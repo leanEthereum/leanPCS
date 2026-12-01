@@ -93,10 +93,10 @@ def leanpcs_verifier(input, gas) -> bool:
     if keccak256(piop + piop_key) != key:
         return False
     # Run the PIOP as EIP-8141 runs a contract verifier, and require it to return the statement.
-    # COLD_ACCOUNT_ACCESS_COST is EIP-2929's.
-    if is_precompile(piop) or gas < COLD_ACCOUNT_ACCESS_COST:
+    # COLD_ACCOUNT_ACCESS is EIP-8038's (3,000 gas).
+    if is_precompile(piop) or gas < COLD_ACCOUNT_ACCESS:
         return False
-    gas -= COLD_ACCOUNT_ACCESS_COST
+    gas -= COLD_ACCOUNT_ACCESS
     ok, output = execute_pure(piop, piop_key + msg + transcript, gas)
     return ok and output == statement
 ```
