@@ -12,7 +12,7 @@ requires: 8141, 8288
 
 ## Abstract
 
-This EIP lets [EIP-8141](./eip-8141.md) transactions use STARKs (post-quantum, hash-based SNARKs) cheaply, including STARKs that sign their transaction. A STARK check splits into a cheap part (the PIOP), run by a **glue** contract in the EVM, and a heavy part (PCS openings, "PCS" for "Polynomial Commitment Scheme"), which every block aggregates into one STARK with [EIP-8288](./eip-8288.md). One new claim-only verifier, `LEANPCS_VERIFIER`, ties the two together, so contracts check a whole STARK with `HASCLAIM`, like a signature. The companion [`MULFIELD`](./eip-draft-mulfield.md) instruction makes the PIOP's $\mathrm{GF}(2^{128})$ arithmetic cheap.
+This EIP lets [EIP-8141](./eip-8141.md) transactions use STARKs (post-quantum, hash-based SNARKs) cheaply, including STARKs that sign their transaction. A STARK check splits into a cheap part (the PIOP), run by a **PIOP contract** in the EVM, and a heavy part (PCS openings, "PCS" for "Polynomial Commitment Scheme"), which every block aggregates into one STARK with [EIP-8288](./eip-8288.md). One new verifier, `LEANPCS_VERIFIER`, ties the two together: a proof frame that names it proves a whole STARK, and contracts read its claim like a signature's. The companion [`MULFIELD`](./eip-draft-mulfield.md) instruction makes the PIOP's $\mathrm{GF}(2^{128})$ arithmetic cheap.
 
 ## Motivation
 
@@ -37,11 +37,10 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 | `LEANPCS_VERIFIER`             | TBD               |
 | `MAX_PCS_VARIABLES`            | `32`              |
 | `MAX_PCS_CLAIMS_PER_STATEMENT` | `256`             |
-| `MAX_PCS_PROOF_BYTES`          | TBD               |
 | `PCS_STATEMENT_GAS`            | `6000` (provisional) |
 | `PCS_VK_HASH`                  | TBD               |
 
-EIP-8141 here is its claims-list version (kevaundray/EIPs#7): claims, segregated witnesses, custom verifiers, the pure context, `HASCLAIM`, the pooled wrapper and `dependency_proof` come from it. The recursive STARK comes from EIP-8288, which this EIP requires to be active.
+EIP-8141 here is its proof-frame version (ethereum/EIPs#12714): proof frames, the pure context, the canonical signature hash and `PROOFPARAM` come from it. Nothing here depends on whether a proof travels inside the transaction or beside it, or on how contracts look up a claim. The recursive STARK, its mempool wrappers and the block's dependency proof come from EIP-8288, which this EIP requires to be active. EIP-8288 predates proof frames; this EIP assumes it is rebased on them, with a value other than `4` for `DEP_VERIFY_FRAME_MODE`.
 
 ### Fields
 
@@ -65,104 +64,105 @@ We start at version `1`: the zero-knowledge variant (ZK-WHIR) of leanVM's WHIR o
 
 ### leanPCS claims
 
-A **glue** contract runs the PIOP in the EVM and outputs a **statement**, the hash of the PCS claims that the openings must prove; the block proves all statements with one recursive STARK ([EIP-8288](./eip-8288.md)).
+A **PIOP contract** runs the PIOP in the EVM and outputs a **statement**, the hash of the PCS claims that the openings must prove; the block proves all statements with one recursive STARK ([EIP-8288](./eip-8288.md)).
 
 ```
 statement = keccak256(keccak256(c_0) || ... || keccak256(c_{k-1}))   # PCS claims c_i, 1 <= k <= MAX_PCS_CLAIMS_PER_STATEMENT
-glue_id   = keccak256(glue || glue_key)                                # glue: 20-byte address, glue_key: 32 bytes
+piop_id   = keccak256(piop || piop_key)                                # piop: 20-byte address, piop_key: 32 bytes
 ```
 
-A statement is **true** if every `c_i` is well-formed and holds. `glue_key` is whatever the glue interprets, for example the hash of an ML-DSA public key or a circuit's verification key.
+A statement is **true** if every `c_i` is well-formed and holds. `piop_key` is whatever the PIOP contract interprets, for example the hash of an ML-DSA public key or a circuit's verification key.
 
-#### The claim
+#### The proof frame
 
-A leanPCS claim is the EIP-8141 claim `[LEANPCS_VERIFIER, glue_id, msg, gas_limit, witness_len]`. `msg` is as in EIP-8141: empty for `compute_sig_hash(tx)`, or an explicit non-zero 32-byte message. `gas_limit` is the glue's execution gas, charged in full. `witness_len` is the witness's exact length. The transaction is invalid unless `len(glue_id) == 32`, `0 < gas_limit < 2**64` and `84 <= witness_len <= MAX_CLAIM_WITNESS_BYTES`.
+A leanPCS claim is the claim `(LEANPCS_VERIFIER, piop_id, msg)` of an EIP-8141 proof frame whose verifier is `LEANPCS_VERIFIER` (a **leanPCS proof frame**). `msg` is as in EIP-8141: zero for `compute_sig_hash(tx)`, or an explicit 32-byte message. The frame's proof is:
 
-Its witness is `statement (32 bytes) || glue (20 bytes) || glue_key (32 bytes) || transcript`. EIP-8141's `verify_dependency` checks a leanPCS dependency with:
+```
+proof = statement (32 bytes) || piop (20 bytes) || piop_key (32 bytes) || transcript
+```
+
+A transaction is invalid if a proof frame targeting `LEANPCS_VERIFIER` has a proof shorter than 84 bytes. EIP-8141 signs each proof's length, so the transcript's length is fixed before the sender signs: a PIOP whose transcript length varies pads it to a fixed length and rejects non-canonical padding.
+
+`LEANPCS_VERIFIER` is a precompile address, so a proof frame's access sets hold it warm. It succeeds only as the verifier of a proof frame: any other call to it fails, consuming all gas given to it. As a proof frame's verifier, it receives `key || msg || proof`, with `msg` resolved as in EIP-8141, and the frame's remaining gas, and succeeds if and only if:
 
 ```python
-def verify_leanpcs_dependency(dep, witness, state, proven) -> bool:
-    _, key, msg, gas, witness_len = dep       # gas = gas_limit + PCS_STATEMENT_GAS
-    if len(witness) != witness_len:
+def leanpcs_verifier(input, gas) -> bool:
+    key, msg, proof = input[0:32], input[32:64], input[64:]
+    statement, piop, piop_key, transcript = proof[:32], proof[32:52], proof[52:84], proof[84:]
+    # No EVM needed for this check.
+    if keccak256(piop + piop_key) != key:
         return False
-    statement, glue, glue_key, transcript = witness[:32], witness[32:52], witness[52:84], witness[84:]
-    # No EVM needed for these two checks.
-    if keccak256(glue + glue_key) != key:
+    # Run the PIOP as EIP-8141 runs a contract verifier, and require it to return the statement.
+    # COLD_ACCOUNT_ACCESS_COST is EIP-2929's.
+    if is_precompile(piop) or gas < PCS_STATEMENT_GAS + COLD_ACCOUNT_ACCESS_COST:
         return False
-    if statement not in proven:
-        return False
-    # Run the glue as EIP-8141 runs a custom verifier, and require it to return the statement.
-    if is_precompile(glue):
-        return False
-    ok, output = execute_pure_verifier(glue, glue_key + msg + transcript, gas - PCS_STATEMENT_GAS, state)
+    gas -= PCS_STATEMENT_GAS + COLD_ACCOUNT_ACCESS_COST
+    ok, output = execute_pure(piop, piop_key + msg + transcript, gas)
     return ok and output == statement
 ```
 
-`state` is the block's pre-state, or the pool's current state in a mempool. `execute_pure_verifier` returns whether the call succeeded and its return data; it already fails on empty or delegated code. `proven` is every statement in `D` (below) if the proof covers `D`, and empty otherwise. The proof is the transaction's `statements_proof` in a mempool, the block's `aggregate` in a block.
+`execute_pure` runs `piop`'s code in EIP-8141's pure context with exactly `gas` (no call charge, no 63/64 reduction) and returns whether the call succeeded and its return data. It fails on empty or delegated code, as a proof frame's verifier does. The verifier does not check that `statement` is true: the block's dependency proof does ([Proving statements](#proving-statements)), so a block with a false statement is invalid.
 
 #### Proving statements
 
-- **Dependency.** Each statement is the EIP-8288 dependency `(LEANSTARK_SCHEME, statement, PCS_VK_HASH)`, read from the witness rather than declared in a frame. The circuit identified by `PCS_VK_HASH`, fixed by the fork, takes PCS claims `c_0, ..., c_{k-1}` and their opening proofs, and checks `1 <= k <= MAX_PCS_CLAIMS_PER_STATEMENT`, `pcs_verify(c_i, opening_proof_i)` for every `i`, and that the ordered `c_i` hash to `statement`. EIP-8288's recursive STARK proves these dependencies from this circuit, or from inner recursive STARKs, under `AGGREGATED_VK`.
-- **Coverage.** The dependencies `D` of a transaction are `(LEANSTARK_SCHEME, w[:32], PCS_VK_HASH)` for each of its leanPCS witnesses `w`, sorted and deduplicated. For a block, `D` also includes EIP-8288's `dependencies(block)`. A proof **covers** `D` if it verifies under `AGGREGATED_VK` with public inputs `[get_deps_hash(D), AGGREGATED_VK]`.
-- **One digest encoding.** This EIP replaces EIP-8288's `get_deps_hash` for every list, in headers, wrappers, recursion and discards: `get_deps_hash(deps) = DEPS_HASH(concat(scheme || data_hash || verification_key_hash for each triple))`, with `scheme` as 31 zero bytes then the scheme byte, so lists of different schemes never share an encoding. Frames naming `LEANSTARK_SCHEME` stay invalid, and EIP-8288's leanSTARK limits and gas do not apply to statements.
-
-#### Transport
-
-- **Pooled wrapper.** A transaction with a leanPCS claim travels in pooled wrapper version `1`, `FRAME_TX_TYPE || rlp([tx_body, 1, witnesses, blob_sidecar, statements_proof])`. `statements_proof`, at most `MAX_PCS_PROOF_BYTES`, covers the transaction's statements. At EIP-8141's acceptance step 2, a node rejects a version `0` wrapper of such a transaction and a version `1` wrapper of any other. At step 5, before reading any state, it checks every `glue_id` and the `statements_proof`. At step 6, it runs each glue. A failing wrapper is rejected; its `tx_hash` is not marked invalid.
-- **Block.** A block with a leanPCS claim carries `dependency_proof` version `1`, `0x01 || rlp([witnesses, aggregate])`, canonical with no trailing bytes. `witnesses` is as in version `0`, one raw witness per dependency in `block_dependencies(block)`, leanPCS witnesses included, since validators run their glue. `aggregate`, at most `MAX_PCS_PROOF_BYTES`, is EIP-8288's dependency proof, and `block_deps_hash = get_deps_hash(D)`. A block with a leanPCS claim is invalid if `aggregate` does not cover `D`, or if its `dependency_proof` has another version.
+- **Dependency.** Each leanPCS proof frame adds the triple `(LEANSTARK_SCHEME, statement, PCS_VK_HASH)` to the list that EIP-8288's `dependencies(tx)` sorts and deduplicates. The zero-`data_hash` rule does not apply: `statement` is read as is from the first 32 bytes of the frame's proof, without running the EVM. The circuit identified by `PCS_VK_HASH`, fixed by the fork, takes PCS claims `c_0, ..., c_{k-1}` and their opening proofs, and checks `1 <= k <= MAX_PCS_CLAIMS_PER_STATEMENT`, `pcs_verify(c_i, opening_proof_i)` for every `i`, and that the ordered `c_i` hash to `statement`. EIP-8288's recursive STARK proves these dependencies from this circuit, or from inner recursive STARKs, under `AGGREGATED_VK`.
+- **Transport.** Everything else is EIP-8288's. A block is valid only if its dependency proof covers `dependencies(block)`. A transaction travels in EIP-8288 mempool wrappers whose proof covers its statements: one STARK per statement (mode `0`) or one recursive STARK (mode `1`). Opening proofs never enter the transaction or the block.
+- **One digest encoding.** This EIP replaces EIP-8288's `get_deps_hash` for every list, in headers, wrappers, recursion and discards: `get_deps_hash(deps) = DEPS_HASH(concat(scheme || data_hash || verification_key_hash for each triple))`, with `scheme` as 31 zero bytes then the scheme byte, so lists of different schemes never share an encoding. Dependency frames naming `LEANSTARK_SCHEME` stay invalid, so statements come only from leanPCS proof frames, and EIP-8288's leanSTARK gas does not apply to them: `PCS_STATEMENT_GAS` pays for verifying and aggregating one statement.
+- **Mempool limits.** EIP-8288's mempool limits apply, counting statements as leanSTARK dependencies (`MAX_STARKS_PER_TX`, `MAX_LEANSTARK_DEPS_PER_WRAPPER`), and a node rejects a wrapper holding a proof longer than `MAX_DEPENDENCY_PROOF_BYTES` before verifying it.
 
 #### Changes to EIP-8141
 
-- **Gas and length.** Unlike EIP-8141's other protocol verifiers, `LEANPCS_VERIFIER` takes its gas and witness length from the claim: its `resolve_claim_gas` is `gas_limit + PCS_STATEMENT_GAS`, and its `resolve_witness_len` is `witness_len`. `PCS_STATEMENT_GAS` pays for verifying and aggregating one statement. The witness is priced as a custom verifier's witness. `statements_proof` is not charged by the byte: it never reaches a block.
-- **Evaluation.** EIP-8141's direct evaluation never applies to a leanPCS claim: a node always runs its glue, and a proof alone never satisfies the claim.
-- **`MULFIELD`** is permitted in the pure context.
+- **Pure context.** `LEANPCS_VERIFIER` runs the PIOP contract's code. Like a contract verifier, the PIOP may call only active precompiles, and `MULFIELD` is permitted in the pure context. If EIP-7928 is active, a leanPCS proof frame adds `LEANPCS_VERIFIER` and `piop` to the block access list, with empty change lists.
+- **Not directly evaluated.** `LEANPCS_VERIFIER` is not one of EIP-8141's verifier precompiles: it runs EVM code, so direct evaluation and step 5's claim check never apply to it: a node always runs the PIOP, at step 6. The PIOP's code counts as a verifier's code in EIP-8141's mempool policy.
+- **Mempool.** A node accepts a transaction with a leanPCS proof frame only with a wrapper whose proof covers its statements. At acceptance step 5, before reading any state, it checks each `piop_id` and that proof; at step 6 it runs each PIOP. A node that rejects a transaction for a missing or invalid wrapper proof does not mark the transaction invalid, since that proof is not part of the transaction.
 
 ### Using leanPCS claims
 
-- **A proof that signs its transaction.** An account stores its `glue_id` and checks `HASCLAIM(LEANPCS_VERIFIER, glue_id, 0)`. The glue runs the PIOP against `compute_sig_hash(tx)`, so it must fit the account's validation gas.
-- **An application proof.** An application whose PIOP does not depend on `compute_sig_hash(tx)` can run the PIOP in its own frame, with state access and no validation gas limit. It uses an **echo glue**: a contract `ECHO_GLUE`, pinned by the application, that always returns bytes 32 to 63 of its calldata (`resolved_msg`). The transaction declares `[LEANPCS_VERIFIER, keccak256(ECHO_GLUE || bytes32(0)), statement, gas_limit, 84]` with witness `statement || ECHO_GLUE || bytes32(0)`. The application binds its public inputs into the transcript, checks the PIOP, derives `statement` itself, and requires `HASCLAIM(LEANPCS_VERIFIER, keccak256(ECHO_GLUE || bytes32(0)), statement)`. Such a claim says only that `statement` is true, never that anything is authorized.
+- **A proof that signs its transaction.** An account stores its `piop_id`, and its `VERIFY` code checks that a proof frame claims `(LEANPCS_VERIFIER, piop_id, 0)`, for example with `PROOFPARAM`. The PIOP runs against `compute_sig_hash(tx)`, and its proof frame counts toward `MAX_VERIFY_GAS`.
+- **An application proof.** An application whose PIOP does not depend on `compute_sig_hash(tx)` can run the PIOP in its own frame, with state access and no validation gas limit. It uses an **echo PIOP**: a contract `ECHO_PIOP`, pinned by the application, that always returns bytes 32 to 63 of its calldata (`msg`). The transaction carries a proof frame targeting `LEANPCS_VERIFIER` with `key = keccak256(ECHO_PIOP || bytes32(0))`, `msg = statement` and proof `statement || ECHO_PIOP || bytes32(0)`. The application binds its public inputs into the transcript, checks the PIOP, derives `statement` itself, and requires a proof frame claiming `(LEANPCS_VERIFIER, keccak256(ECHO_PIOP || bytes32(0)), statement)`. Such a claim says only that `statement` is true, never that anything is authorized.
 
-A contract MUST name `LEANPCS_VERIFIER`, never the glue: a claim naming the glue as a custom verifier holds whenever the call succeeds, with no PCS claim proven. An echo that can return anything other than `resolved_msg` lets a forger pass another true statement under the application's `msg`.
+A contract MUST name `LEANPCS_VERIFIER`, never the PIOP contract: a proof frame targeting the PIOP directly holds whenever the call succeeds, with no PCS claim proven. An echo that can return anything other than `msg` lets a forger pass another true statement under the application's `msg`.
 
 ## Rationale
 
 ### Benchmarks
 
-These figures were measured under an earlier design of this EIP, with the PIOP in a frame, over the prototype's $\mathrm{GF}(2^{192})$. Under this EIP, the PIOP runs as the glue, its gas is the claim's `gas_limit`, its proof is the claim's witness, and each claim adds `PCS_STATEMENT_GAS`; the figures have to be measured again. *PIOP* is the PIOP's frame, *Total* adds the frame of PCS claims and that design's per-claim gas. *Prover* adds 0.1 s per claim for aggregating, client side, every PCS opening, into a common STARK.
+These figures were measured under an earlier design of this EIP, with the PIOP in a frame, over the prototype's $\mathrm{GF}(2^{192})$. Under this EIP, the PIOP runs in the PIOP contract, its gas comes from the proof frame's `limits.execution`, its transcript is in the frame's proof, and each statement adds `PCS_STATEMENT_GAS`; the figures have to be measured again. *PIOP* is the PIOP's frame, *Total* adds the frame of PCS claims and that design's per-claim gas. *Prover* adds 0.1 s per claim for aggregating, client side, every PCS opening, into a common STARK.
 
 | Application | Prover (Apple M4 Max) | Calldata | PIOP | PCS claims | Total |
 |---|---|---|---|---|---|
 | Zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 1.7 s | 273 bytes | 20,085 gas | 3 | 31,680 gas |
 | leanVM verification (here 128 leanXMSS signatures), i.e. any computation thanks to recursion | 3.6 s | 577 bytes | 40,396 gas | 7 | 63,328 gas |
 
-### Why one verifier with a glue
+### Why one verifier with a PIOP contract
 
-A STARK's PCS claims are computed from its transcript, so a transaction cannot list them before it is built, and cannot list them at all when the STARK signs the transaction. Something must compute them after signing: here, the glue. Making "glue plus PCS openings" one protocol verifier changes no transaction format:
+A STARK's PCS claims are computed from its transcript, so a transaction cannot list them before it is built, and cannot list them at all when the STARK signs the transaction. Something must compute them after signing: here, the PIOP contract. Making "PIOP plus PCS openings" one verifier changes no transaction format:
 
-- **Few new concepts.** One verifier, its glue and its statement. A claim names a verifier, and its key names a program and a public key, as for any other verifier. `HASCLAIM` keeps its meaning and other verifiers keep their rules.
-- **Known before execution.** `tx_body` fixes the glue's gas and witness length. Mempools and builders read each statement from its witness, so they know what the block must prove before running any glue.
-- **Fails closed.** The protocol compares the glue's output with `statement`. A glue that returns anything else fails, so a proof cannot be skipped.
-- **Permissionless.** Anyone can deploy a glue, for ML-DSA, Falcon or an application, without a new fork.
+- **Few new concepts.** One verifier, its PIOP contract and its statement. A proof frame names a verifier, and its key names a program and a public key, as for any other verifier. Contracts read the claim like any other, and other verifiers keep their rules.
+- **Known before execution.** The frame's gas and proof length are signed. Mempools and builders read each statement from its proof, so they know what the block must prove before running any PIOP.
+- **Fails closed.** The protocol compares the PIOP's output with `statement`. A PIOP that returns anything else fails, so a proof cannot be skipped.
+- **No readable proof needed.** EIP-8141 sketches another route: readable proof frames, targeting the identity precompile, carry the transcript and the PCS claim hashes, and the account's `VERIFY` code runs the PIOP. There, those proof frames prove nothing, `VERIFY` reads bytes the signature does not cover, and every account must check the hashes itself. Here, a claim under a sound PIOP contract means the STARK is valid.
+- **Permissionless.** Anyone can deploy a PIOP contract, for ML-DSA, Falcon or an application, without a new fork.
 
-Two alternatives were considered. A custom verifier could call a PCS verifier that records each claim for later: the block learns how many claims to prove only by running the verifier, and a verifier that ignores the call's result passes without a proof. A claim could carry an extra field naming the verifier of a derived claim: that adds a field to every claim and gives other verifiers' return data a meaning.
+Two alternatives were considered. A contract verifier could call a PCS verifier that records each claim for later: the block learns how many claims to prove only by running the verifier, and a verifier that ignores the call's result passes without a proof. A proof frame could carry an extra field naming the verifier of a derived claim: that adds a field to every proof frame and gives other verifiers' return data a meaning.
 
 ### Why one statement, proven only in aggregate
 
-The sender aggregates the openings of its transaction's statements, client side, into one STARK, `statements_proof`. The mempool and the block then aggregate one STARK per transaction, whatever its number of PCS claims, so a fixed `PCS_STATEMENT_GAS` per statement pays for this work: verifying and aggregating one more STARK, and one dependency of the block. Raw opening proofs are large, so they never reach a block.
+The sender proves the openings of its transaction's statements client side, as one STARK per statement or one recursive STARK, and sends them in an EIP-8288 wrapper. The mempool and the block then aggregate one STARK per statement, whatever its number of PCS claims, so a fixed `PCS_STATEMENT_GAS` per statement pays for this work: verifying and aggregating one more STARK, and one dependency of the block. Raw opening proofs are large, so they never reach a transaction or a block.
 
 ### How a proof signs its transaction
 
-An account can be protected by a proof instead of a signature. Such a proof must attest to `compute_sig_hash(tx)`, like a signature. The proof and its PCS claims are computed from this hash, so neither can be in `tx_body`. In a `LEANPCS_VERIFIER` claim with an empty `msg`, they are in the claim's witness, which `compute_sig_hash(tx)` does not cover.
+An account can be protected by a proof instead of a signature. Such a proof must attest to `compute_sig_hash(tx)`, like a signature. The proof and its PCS claims are computed from this hash, so neither can be signed. In a `LEANPCS_VERIFIER` proof frame with a zero `msg`, they are in the frame's proof, which `compute_sig_hash(tx)` replaces with its length.
 
 The sender:
 
-1. writes the transaction, with the claim's `gas_limit` and `witness_len`;
+1. writes the transaction, with the proof frame's `limits.execution` and the proof's length;
 2. computes `compute_sig_hash(tx)`;
 3. builds the proof, which attests to this hash, and its statement;
-4. fills the witness;
-5. aggregates the openings into one STARK and broadcasts the transaction.
+4. fills the proof frame;
+5. proves the statement's openings and broadcasts the transaction in an EIP-8288 wrapper.
 
-The glue receives `compute_sig_hash(tx)` as `resolved_msg` and absorbs it into its transcript. Anyone can change the witness bytes, but the claim then holds only with another valid proof for the same key and transaction.
+The PIOP receives `compute_sig_hash(tx)` as `msg` and absorbs it into its transcript. Anyone can change the proof bytes, but the claim then holds only with another valid proof of the same length for the same key and transaction.
 
 ### Why a 128-bit field, with two out-of-domain answers
 
@@ -174,11 +174,11 @@ A commitment carries two out-of-domain answers because one is not enough in a fi
 
 The field cannot change, but the PCS can: a future fork can add a version $v + 1$ that brings the latest performance improvements of PCSs. PCS openings used to commit to witnesses can be adapted without redeploying legacy smart contracts relying on leanPCS. Commitments stored in contracts, typically circuit verification keys, can be migrated, following this idea of JD:
 
-To migrate a stored commitment `com` (version $v$) to `com'` (version $v + 1$, same `n`), a contract derives two independent points $r^{(0)}, r^{(1)}$ from both commitments by Fiat-Shamir, takes from the prover the values $y^{(0)}, y^{(1)}$, and requires a claim (with the echo glue of [Using leanPCS claims](#using-leanpcs-claims)) whose statement hashes the four PCS claims that `com` and `com'` both take value $y^{(k)}$ at $r^{(k)}$. Distinct polynomials pass with probability at most $(n / 2^{128})^2$ per attempt (Schwartz–Zippel). To keep migration trustless, the contract should add `com'` to its accepted commitments rather than replace `com` (see [Security Considerations](#security-considerations)).
+To migrate a stored commitment `com` (version $v$) to `com'` (version $v + 1$, same `n`), a contract derives two independent points $r^{(0)}, r^{(1)}$ from both commitments by Fiat-Shamir, takes from the prover the values $y^{(0)}, y^{(1)}$, and requires a claim (with the echo PIOP of [Using leanPCS claims](#using-leanpcs-claims)) whose statement hashes the four PCS claims that `com` and `com'` both take value $y^{(k)}$ at $r^{(k)}$. Distinct polynomials pass with probability at most $(n / 2^{128})^2$ per attempt (Schwartz–Zippel). To keep migration trustless, the contract should add `com'` to its accepted commitments rather than replace `com` (see [Security Considerations](#security-considerations)).
 
 ## Backwards Compatibility
 
-This EIP adds one protocol verifier that, unlike EIP-8141's others, runs EVM code and reads state. It amends EIP-8141's claim constraints, `resolve_claim_gas`, `resolve_witness_len`, `verify_dependency`, direct evaluation of protocol verifiers, and acceptance steps 2, 5 and 6, and adds pooled wrapper version `1` and `dependency_proof` version `1`. It replaces EIP-8288's `get_deps_hash`. It changes no transaction format and no existing verifier.
+This EIP adds one verifier that, unlike EIP-8141's verifier precompiles, runs EVM code. It amends EIP-8141's pure context, its direct evaluation and its mempool acceptance steps 5 and 6, adds statements to EIP-8288's dependencies, and replaces EIP-8288's `get_deps_hash`. It changes no transaction format and no existing verifier.
 
 ## Reference Implementation
 
@@ -188,9 +188,9 @@ TODO
 
 ## Security Considerations
 
-**An explicit message is not tied to its transaction.** A claim with an explicit `msg` only says that the glue accepts `msg` under `glue_key` and that the statement holds. Anyone who sees a pending transaction can copy the claim, its witness and its proof into another transaction. What the proof authorizes (a payment, a call) has to be part of `msg` or of the application's transcript, with a domain, the action and a nonce the application consumes. A claim with an empty `msg` is bound to its transaction through `compute_sig_hash(tx)`, like a signature.
+**An explicit message is not tied to its transaction.** A proof frame with an explicit `msg` only says that the PIOP contract accepts `msg` under `piop_key` and that the statement holds. Anyone who sees a pending transaction can copy the frame into another transaction. What the proof authorizes (a payment, a call) has to be part of `msg` or of the application's transcript, with a domain, the action and a nonce the application consumes. A proof frame with a zero `msg` is bound to its transaction through `compute_sig_hash(tx)`, like a signature.
 
-**The glue must bind its inputs.** The protocol checks what the glue returns, not how it computed it. A glue must absorb `glue_key` and `resolved_msg` into its transcript before drawing any challenge, derive every PCS claim itself, and return `statement` only once the PIOP checks pass. Its result must not depend on its gas, which the transaction chooses. A glue that skips any of this accepts proofs it should reject, and every contract trusting its `glue_id` inherits the flaw. With the echo glue, these duties fall on the application's frame.
+**The PIOP contract must bind its inputs.** The protocol checks what the PIOP returns, not how it computed it. A PIOP must absorb `piop_key` and `msg` into its transcript before drawing any challenge, derive every PCS claim itself, and return `statement` only once the PIOP checks pass. Its result must not depend on its gas, which the transaction chooses. A PIOP that skips any of this accepts proofs it should reject, and every contract trusting its `piop_id` inherits the flaw. With the echo PIOP, these duties fall on the application.
 
 **Absorb the whole commitment.** A root alone can match several polynomials, and `ood` picks out one of them. When a commitment comes from the proof rather than from the contract, the application must hash both `root` and `ood` into its transcript before it draws any challenge that depends on the commitment, and use that `ood` in every claim on that commitment. If it hashes only the root, the prover chooses `ood` after seeing the challenges, and the application's soundness error is multiplied by up to the number of polynomials the root matches.
 
