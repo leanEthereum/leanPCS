@@ -56,6 +56,8 @@ Execution semantics:
 4. Compute `product = a * b` in $E$ (multiplication is commutative, so operand order does not affect the result).
 5. Push `product` onto the stack, zero-extended to 256 bits (bits 128 through 255 MUST be `0`).
 
+If EIP-8141 is active, `MULFIELD` is permitted in its pure context.
+
 ## Rationale
 
 ### Why binary fields and this tower
@@ -121,7 +123,7 @@ def mulfield(a, b):  # multiplication in E (ignores top 128 bits; top 128 bits o
 
 ## Security Considerations
 
-- **Ignored top 128 bits and malleability.** Because `MULFIELD` ignores bits 128–255 of its operands, contracts that read field elements from unmasked 32-byte words (for example from calldata, including a PIOP contract's transcript) MUST mask or reject nonzero top 128 bits whenever canonical encoding is required (such as before `EQ` comparisons or to prevent transaction/proof malleability).
+- **Ignored top 128 bits and malleability.** Because `MULFIELD` ignores bits 128–255 of its operands, contracts that read field elements from unmasked 32-byte words (for example from calldata, including a PIOP contract's transcript) MUST reject nonzero top 128 bits where the encoding must be unique, as against transaction or proof malleability; masking suffices before `EQ` comparisons.
 - **Denial-of-service / gas pricing.** `MULFIELD` is a pure, fixed-width arithmetic instruction with no memory or state side effects. Its gas cost must be set high enough to prevent worst-case execution or L1 zkEVM proving DoS across client architectures, including hosts without hardware carry-less multiplication instructions.
 
 ## Copyright
