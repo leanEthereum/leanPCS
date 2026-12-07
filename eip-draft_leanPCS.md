@@ -42,7 +42,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 | `PCS_VERIFY_GAS`               | `30000` (provisional, mempool only; benchmark TBD) |
 | `PCS_VK_HASH`                  | TBD               |
 
-Proof frames, protocol verifiers, the pure context, the canonical signature hash and `HASCLAIM` come from EIP-8141. Nothing here depends on whether a proof travels inside the transaction or beside it. Validators always need a leanPCS proof, to run its PIOP. The recursive STARK, its mempool wrappers and the block's dependency proof come from EIP-8288, which this EIP requires to be active. EIP-8288 predates proof frames; this EIP assumes it is rebased on them.
+Proof frames, protocol verifiers, the pure context, the canonical signature hash and `HASCLAIM` come from EIP-8141; the recursive STARK, its mempool wrappers and the block's dependency proof come from EIP-8288, assumed rebased on proof frames.
 
 ### Fields
 
@@ -77,7 +77,7 @@ A statement is **true** if every `c_i` is well-formed and holds. `piop_key` is w
 
 #### The proof frame
 
-A leanPCS claim is the claim `(LEANPCS_VERIFIER, piop_id, msg)` of an EIP-8141 proof frame whose verifier is `LEANPCS_VERIFIER` (a **leanPCS proof frame**). `msg` is EIP-8141's resolved message: `compute_sig_hash(tx)` when the frame's `msg` is zero, otherwise the frame's `msg`. The frame's proof is:
+A leanPCS claim is the claim `(LEANPCS_VERIFIER, piop_id, msg)` of an EIP-8141 proof frame whose verifier is `LEANPCS_VERIFIER` (a **leanPCS proof frame**). The frame's proof is:
 
 ```
 proof = statement (32 bytes) || piop (20 bytes) || piop_key (32 bytes) || transcript
@@ -108,14 +108,14 @@ def leanpcs_verifier(input, gas) -> bool:
 #### Proving statements
 
 - **Dependency.** Each leanPCS proof frame adds the triple `(LEANSTARK_SCHEME, statement, PCS_VK_HASH)` to the list that EIP-8288's `dependencies(tx)` sorts and deduplicates. The zero-`data_hash` rule does not apply: `statement` is read as is from the first 32 bytes of the frame's proof, without running the EVM. The circuit identified by `PCS_VK_HASH`, fixed by the fork, takes PCS claims `c_0, ..., c_{k-1}` and their opening proofs, and checks `1 <= k <= MAX_PCS_CLAIMS_PER_STATEMENT`, `pcs_verify(c_i, opening_proof_i)` for every `i`, and that the ordered `c_i` hash to `statement`. EIP-8288's recursive STARK proves these dependencies from this circuit, or from inner recursive STARKs, under `AGGREGATED_VK`.
-- **Transport.** A block is valid only if its dependency proof covers `dependencies(block)`. A transaction travels in EIP-8288 mempool wrappers whose proof covers its statements: one STARK per statement (mode `0`) or one recursive STARK (mode `1`). Opening proofs never enter the transaction or the block.
+- **Transport.** A transaction travels in EIP-8288 mempool wrappers whose proof covers its statements: one STARK per statement (mode `0`) or one recursive STARK (mode `1`). Opening proofs never enter the transaction or the block.
 - **One digest encoding.** This EIP replaces EIP-8288's `get_deps_hash` for every list, in headers, wrappers, recursion and discards: `get_deps_hash(deps) = DEPS_HASH(concat(scheme || data_hash || verification_key_hash for each triple))`, with `scheme` as 31 zero bytes then the scheme byte, so lists of different schemes never share an encoding. Dependency frames naming `LEANSTARK_SCHEME` stay invalid, so statements come only from leanPCS proof frames.
-- **Gas.** Each leanPCS proof frame adds `PCS_STATEMENT_GAS`, not `LEANSTARK_VERIFICATION_GAS`, to EIP-8288's `dependency_proof_gas(tx)`, which is charged in intrinsic gas and in the calldata floor. It pays for verifying and aggregating one statement, as EIP-8288's frame charge and `dependency_proof_gas` together pay for one leanSTARK. No other EIP-8288 gas applies to leanPCS proof frames.
+- **Gas.** Each leanPCS proof frame adds `PCS_STATEMENT_GAS`, not `LEANSTARK_VERIFICATION_GAS`, to EIP-8288's `dependency_proof_gas(tx)`, which is charged in intrinsic gas and in the calldata floor. No other EIP-8288 gas applies to leanPCS proof frames.
 - **Mempool limits.** A wrapper covers at most `MAX_PCS_STATEMENTS_PER_WRAPPER` statements, with proofs totalling at most `MAX_DEPENDENCY_PROOF_BYTES`; a node checks both before hashing `deps` or verifying any proof. A node whose active transactions do not fit one wrapper rotates fitting subsets across intervals. Statements do not count toward EIP-8288's `MAX_STARKS_PER_TX` or `MAX_LEANSTARK_DEPS_PER_WRAPPER`.
 
 #### EIP-8141 integration
 
-- **Block access list.** If EIP-7928 is active, `piop` and every precompile the PIOP calls are accessed addresses, recorded as for an EIP-8141 contract verifier. Evaluating a leanPCS proof frame does not add `LEANPCS_VERIFIER`; other accesses to it follow EIP-7928.
+- **Block access list.** If EIP-7928 is active, `piop` and every precompile the PIOP calls are accessed addresses, recorded as for an EIP-8141 contract verifier. Evaluating a leanPCS proof frame does not add `LEANPCS_VERIFIER`.
 - **Mempool.** For structural rule 6 and acceptance step 3, each distinct statement adds `PCS_VERIFY_GAS` to the validation prefix's `limits.execution` sum, even if the node holds its proof. After step 4 and before step 9, a node verifies the wrapper's proof of each of the transaction's dependencies for which it holds no verified proof, overriding EIP-8288's verification on receipt. It applies EIP-8141's mempool rules on a proof frame's verifier to `piop`. A node that rejects a transaction for a missing or invalid wrapper proof does not mark the transaction invalid, since that proof is not part of the transaction.
 
 ### Using leanPCS claims
@@ -129,18 +129,18 @@ A contract MUST name `LEANPCS_VERIFIER`, never the PIOP contract: a proof frame 
 
 ### Benchmarks
 
-These figures were measured under an earlier design of this EIP, with the PIOP in a frame, over the prototype's $\mathrm{GF}(2^{192})$. Under this EIP, the PIOP runs in the PIOP contract, its gas comes from the proof frame's `limits.execution`, its transcript is in the frame's proof, and each leanPCS proof frame adds `PCS_STATEMENT_GAS`; the figures have to be measured again. *PIOP* is the PIOP's frame, *Total* adds the frame of PCS claims and that design's per-transaction and per-claim gas. *Prover* adds 0.1 s per claim for aggregating, client side, every PCS opening, into a common STARK.
+These figures were measured under an earlier design of this EIP, with the PIOP in a frame, over the prototype's $\mathrm{GF}(2^{192})$, and have to be measured again. *PIOP* is that frame's gas, without per-transaction and per-frame overheads; each leanPCS proof frame also pays `PCS_STATEMENT_GAS`. *Prover* adds 0.1 s per claim for aggregating, client side, every PCS opening, into a common STARK.
 
-| Application | Prover (Apple M4 Max) | Calldata | PIOP | PCS claims | Total |
-|---|---|---|---|---|---|
-| Zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 1.7 s | 273 bytes | 20,085 gas | 3 | 31,680 gas |
-| leanVM verification (here 128 leanXMSS signatures), i.e. any computation thanks to recursion | 3.6 s | 577 bytes | 40,396 gas | 7 | 63,328 gas |
+| Application | Prover (Apple M4 Max) | Calldata | PIOP | PCS claims |
+|---|---|---|---|---|
+| Zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 1.7 s | 273 bytes | 20,085 gas | 3 |
+| leanVM verification (here 128 leanXMSS signatures), i.e. any computation thanks to recursion | 3.6 s | 577 bytes | 40,396 gas | 7 |
 
 ### Why one verifier with a PIOP contract
 
 A STARK's PCS claims are computed from its transcript, so a transaction cannot list them before it is built, and its signed data cannot hold them when the STARK signs the transaction. Something must compute them after signing: here, the PIOP contract. Making "PIOP plus PCS openings" one verifier changes no transaction format:
 
-- **Few new concepts.** One verifier, its PIOP contract and its statement. A proof frame names a verifier, and its key names a program and a public key, as for any other verifier. Contracts test for the claim with `HASCLAIM` like any other, and other verifiers keep their rules.
+- **Few new concepts.** One verifier, its PIOP contract and its statement. A proof frame names a verifier and a key, as for any other verifier. Contracts test for the claim with `HASCLAIM` like any other, and other verifiers keep their rules.
 - **Known before execution.** The frame's gas and proof length are signed. Mempools and builders read each statement from its proof, so they know what the block must prove before running any PIOP.
 - **Fails closed.** The protocol compares the PIOP's output with `statement`. A PIOP that returns anything else fails, so a proof cannot be skipped.
 - **Permissionless.** Anyone can deploy a PIOP contract, for ML-DSA, Falcon or an application, without a new fork.
@@ -149,7 +149,7 @@ Two alternatives were considered. A contract verifier could call a PCS verifier 
 
 ### Why one statement, proven only in aggregate
 
-The sender proves the openings of its transaction's statements client side, as one STARK per statement or one recursive STARK, and sends them in an EIP-8288 wrapper. The mempool and the block then aggregate at most one STARK per statement, whatever its number of PCS claims, so a fixed `PCS_STATEMENT_GAS` per leanPCS proof frame pays for this work: verifying and aggregating one more STARK, and one dependency of the block. Raw opening proofs are large, so they never reach a transaction or a block.
+The sender proves the openings of its transaction's statements client side, as one STARK per statement or one recursive STARK, and sends them in an EIP-8288 wrapper. The mempool and the block then aggregate at most one STARK per statement, whatever its number of PCS claims, so a fixed `PCS_STATEMENT_GAS` per leanPCS proof frame pays for this work, as EIP-8288's frame charge and `dependency_proof_gas` together do for one leanSTARK. Raw opening proofs are large, so they never reach a transaction or a block.
 
 ### How a proof signs its transaction
 
@@ -173,13 +173,13 @@ A commitment carries two out-of-domain answers because one is not enough in a fi
 
 ### Upgrades
 
-The field cannot change, but the PCS can: a future fork can add a version $v + 1$ that brings the latest performance improvements of PCSs. PCS openings used to commit to witnesses can be adapted without redeploying legacy smart contracts relying on leanPCS. Commitments stored in contracts, typically circuit verification keys, can be migrated, following this idea of JD:
+The field cannot change, but the PCS can: a future fork can add a version $v + 1$ that brings the latest performance improvements of PCSs. Commitments to witnesses can move to the new version without redeploying legacy smart contracts relying on leanPCS. Commitments stored in contracts, typically circuit verification keys, can be migrated, following this idea of JD:
 
 To migrate a stored commitment `com` (version $v$) to `com'` (version $v + 1$, same `n`), a contract derives two independent points $r^{(0)}, r^{(1)}$ from both commitments by Fiat-Shamir, takes from the prover the values $y^{(0)}, y^{(1)}$, and requires a claim (with the echo PIOP of [Using leanPCS claims](#using-leanpcs-claims)) whose statement hashes the four PCS claims that `com` and `com'` both take value $y^{(k)}$ at $r^{(k)}$. Distinct polynomials pass with probability at most $(n / 2^{128})^2$ per attempt (Schwartz–Zippel). To keep migration trustless, the contract should add `com'` to its accepted commitments rather than replace `com` (see [Security Considerations](#security-considerations)).
 
 ## Backwards Compatibility
 
-This EIP adds one protocol verifier that, unlike those EIP-8141 defines, reads and runs a contract's code, adding that contract to the EIP-7928 block access list. It adds one validity rule (a leanPCS proof is at least 84 bytes), adds `PCS_VERIFY_GAS` per distinct statement to EIP-8141's structural rule 6, moves EIP-8288's wrapper verification from receipt to acceptance, applies EIP-8141's mempool rules on proof-frame verifiers to the PIOP, adds statements to EIP-8288's dependencies, gas and mempool limits, and replaces EIP-8288's `get_deps_hash`, which changes `AGGREGATED_VK`. It changes no transaction format and no existing verifier.
+This EIP adds one protocol verifier that, unlike those EIP-8141 defines, runs a contract's code, and replaces EIP-8288's `get_deps_hash`, which changes `AGGREGATED_VK`. It changes no transaction format and no existing verifier.
 
 ## Reference Implementation
 
@@ -191,19 +191,19 @@ TODO
 
 **An explicit message is not tied to its transaction.** A proof frame with an explicit `msg` only says that the PIOP contract accepts `msg` under `piop_key` and that the statement holds. Anyone who sees a pending transaction can copy the frame into another transaction. What the proof authorizes (a payment, a call) has to be part of `msg`, with a domain, the action and a nonce the application consumes. A transcript binds it only for an application that checks that transcript itself, as with the echo PIOP: other code cannot read a proof frame's data. A proof frame with a zero `msg` is bound to its transaction through `compute_sig_hash(tx)`, like a signature.
 
-**The PIOP contract must bind its inputs.** The protocol checks what the PIOP returns, not how it computed it. A PIOP must absorb `piop_key` and `msg` into its transcript before drawing any challenge, derive every PCS claim itself, and return `statement` only once the PIOP checks pass. Its result must not depend on its gas, which the transaction chooses. A PIOP that skips any of this accepts proofs it should reject, and every contract trusting its `piop_id` inherits the flaw. With the echo PIOP, these duties fall on the application, with its public inputs in place of `piop_key` and `msg`. When EIP-8298 is active, a `piop_id`, including the echo PIOP's, also trusts every code its PIOP can adopt: trust only a PIOP whose code contains no `SETCODEFROM` instruction, as EIP-8141's Verifier Trust requires of contract verifiers.
+**The PIOP contract must bind its inputs.** The protocol checks what the PIOP returns, not how it computed it. A PIOP must absorb `piop_key` and `msg` into its transcript before drawing any challenge, derive every PCS claim itself, and return `statement` only once the PIOP checks pass. Its result must not depend on its gas, which the transaction chooses. A PIOP that skips any of this accepts proofs it should reject, and every contract trusting its `piop_id` inherits the flaw. With the echo PIOP, these duties fall on the application, with its public inputs in place of `piop_key` and `msg`. When EIP-8298 is active, a `piop_id`, including the echo PIOP's, also trusts every code its PIOP can adopt: trust only a PIOP whose code contains no `SETCODEFROM` instruction, as EIP-8141's Verifier Trust says of contract verifiers.
 
 **Absorb the whole commitment.** A root alone can match several polynomials, and `ood` picks out one of them. When a commitment comes from the proof rather than from the contract, the application must hash both `root` and `ood` into its transcript before it draws any challenge that depends on the commitment, and use that `ood` in every claim on that commitment. If it hashes only the root, the prover chooses `ood` after seeing the challenges, and the application's soundness error is multiplied by up to the number of polynomials the root matches.
 
-**Out-of-domain answers are public.** `ood_0`, `ood_1` and every claim's `value` are evaluations of $f$ itself, which no opening hides, at public points. An observer can compute them for each candidate witness, for example each leaf of a public Merkle tree, and compare. Entries lie in $K$ and values in $E$, so each revealed value is two $K$-linear combinations of the entries. A zero-knowledge PIOP MUST mask every committed $f$ holding witness data with fresh uniform entries of $K$, counted over every proof that opens it, so that every $K$-linear combination of the revealed coordinates, across all these proofs, in which the fresh entries cancel depends on the witness only through the public inputs, except with negligible probability over the points; full rank on the fresh entries, which takes at least two per value of $E$ revealed, suffices. It MUST NOT reopen a commitment to witness data if a new value would break this. A claim at a Boolean point reveals one entry, whatever the padding.
+**Out-of-domain answers are public.** `ood_0`, `ood_1` and every claim's `value` are evaluations of $f$ itself, which no opening hides, at public points. An observer can compute them for each candidate witness, for example each leaf of a public Merkle tree, and compare. Entries lie in $K$ and values in $E$, so each revealed value is two $K$-linear combinations of the entries. A zero-knowledge PIOP MUST mask every committed $f$ holding witness data with fresh uniform entries of $K$ such that, over all proofs that open $f$, every $K$-linear combination of the revealed coordinates that cancels the fresh entries depends on the witness only through the public inputs, except with negligible probability over the points. Full rank on the fresh entries suffices, and takes at least two of them per revealed value of $E$. It MUST NOT reopen $f$ if a new value would break this. A claim at a Boolean point reveals one entry, whatever the padding.
 
 **Migration can lock a contract to the migrator.** The migration check in [Upgrades](#upgrades) proves that `com'` binds the same polynomial as `com`, so nobody can cheat on the polynomial. It does not prove that anyone else can open `com'`. Opening requires the exact data behind `com'`, and many commitments bind the same polynomial: a migrator can commit with secret blinding (as in ZK-WHIR), or in a code-based PCS like WHIR change one leaf of the encoding to a secret value that opening queries miss. Nobody else knows that secret, so nobody else can produce openings for `com'`. If a contract overwrites `com` with `com'`, only the migrator can open it from then on. Even if the contract keeps `com`, keeping only a single `com'` causes the same lock once the old version is dropped. Migration stays trustless if the contract stores a set of accepted commitments instead of a single one, so anyone can add a commitment they can open before the old version is dropped. Alternatively, a contract can restrict migration to a trusted account.
 
 **Challenges in $E$ give at most 128 bits.** An application draws its challenges from $E$, so a false polynomial identity of degree $d$ still holds at a random challenge with probability up to $d / 2^{128}$ per attempt, which is $2^{-106}$ for $d = 2^{22}$. A random element of $E$ also lies in the subfield $K$ with probability $2^{-64}$, so a check that a prover can pass whenever the challenge lies in $K$ gives at most 64 bits of security. An application that needs more can repeat the check at independent challenges drawn together, once the transcript fixes everything the check tests, which multiplies the error probabilities, or add proof of work. Repetitions separated by a prover message can be ground one at a time, which adds the attacker's work instead of multiplying it.
 
-TODO 
-
 **Unpaid mempool work.** Nodes may verify wrapper proofs before any payer approves, as EIP-8141 simulates validation prefixes, so anyone can make them verify a copied or invalid statement proof in a transaction that never pays. Each such attempt stays within `MAX_VERIFY_GAS`, as for any non-approving prefix, if `PCS_VERIFY_GAS` covers natively verifying, on the scale of EIP-8141's protocol verifiers, one proof of `MAX_DEPENDENCY_PROOF_BYTES`, including `get_deps_hash` over a full wrapper's `deps`; repeated attempts, and mode `1` checks for transactions without statements, are not bounded.
+
+TODO 
 
 ## Copyright
 
