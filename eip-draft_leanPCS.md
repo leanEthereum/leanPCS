@@ -122,7 +122,7 @@ def leanpcs_verifier(input, gas) -> bool:
 - **A proof that signs its transaction.** An account stores its `piop_id`, and its `VERIFY` code requires `HASCLAIM(LEANPCS_VERIFIER, piop_id, TXPARAM(0x08))`. The PIOP runs against `compute_sig_hash(tx)`, and its proof frame counts toward `MAX_VERIFY_GAS`.
 - **An application proof.** An application whose PIOP does not depend on `compute_sig_hash(tx)` can run the PIOP in its own frame, with state access and no validation gas limit. It uses an **echo PIOP**: a contract `ECHO_PIOP`, pinned by the application, that always returns bytes 32 to 63 of its calldata (`msg`). The transaction carries a leanPCS proof frame with `key = keccak256(ECHO_PIOP || bytes32(0))`, `msg = statement` and proof `statement || ECHO_PIOP || bytes32(0)`. The application binds its public inputs into the transcript, checks the PIOP, derives `statement` itself, and requires `HASCLAIM(LEANPCS_VERIFIER, keccak256(ECHO_PIOP || bytes32(0)), statement)`. Such a claim says only that `statement` is true, never that anything is authorized.
 
-A contract MUST name `LEANPCS_VERIFIER`, never the PIOP contract: a proof frame targeting the PIOP directly holds whenever the call succeeds, with no PCS claim proven. An echo that can return anything other than `msg` lets a forger pass another true statement under the application's `msg`.
+A contract MUST name `LEANPCS_VERIFIER`, never the PIOP contract: a proof frame targeting the PIOP directly holds whenever the call succeeds, with no PCS claim proven. An echo that can return a statement other than `msg` lets a forger pass another true statement under the application's `msg`.
 
 ## Rationale
 
