@@ -115,6 +115,18 @@ which the EIP does not specify yet, an application must establish the following 
 
 ## Building
 
-The library was built in a standalone Lake package with Lean `v4.34.1` and Mathlib `d13f23b7`. It was also checked
-with Lean `v4.36.0`. To check the integration, provide the pinned built leanerVM checkout and run
-`lake build TwoPointOod` from `formal/EndToEnd`. That in-place check remains open.
+The library builds in place, in the `formal/EndToEnd` workspace, with Lean `v4.34.1`:
+
+```sh
+cd formal/EndToEnd
+lake build TwoPointOod
+```
+
+The workspace needs the pinned leanerVM checkout (`6175f1a0`) at `formal/leanervm`, with the dependency graph of
+`formal/EndToEnd/lake-manifest.json` at its pinned revisions, Mathlib `d13f23b7` among them. A full leanerVM
+compilation is not needed. The library imports only Mathlib; with Mathlib's compiled modules in place, for example
+from `lake exe cache get` with the Mathlib modules the library imports, the build compiles the five `TwoPointOod`
+modules and no leanerVM module.
+
+The library was also built in a standalone Mathlib-only Lake package with the same pins, and checked with Lean
+`v4.36.0`.
