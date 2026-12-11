@@ -22,12 +22,6 @@ Most of a STARK verification, in proof size and in verification time, is simply 
 
 The goal of this EIP is to get most of the benefits (cheap onchain STARK verification) from [EIP-8288](./eip-8288.md) without the complexity of enshrining a new ISA.
 
-
-## WARNING (TODO delete this)
-
-- I am not a frame expert
-- Gas pricing is not finalized
-
 ## Specification
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174).
@@ -178,9 +172,7 @@ This EIP adds one protocol verifier that, unlike those EIP-8141 defines, runs a 
 
 ## Reference Implementation
 
-### PCS claims
-
-TODO
+**TODO:** replace with a reference implementation of version `1` before submission. Until then, the prototype [`crates/pcs_claim`](./crates/pcs_claim) covers PCS claims: encoding, commitment, opening and `pcs_verify`. [PCS claims](#pcs-claims) states how it differs from version `1`.
 
 ## Security Considerations
 
@@ -199,8 +191,6 @@ TODO
 **Challenges in $E$ give at most 128 bits.** An application draws its challenges from $E$, so a false polynomial identity of degree $d$ still holds at a random challenge with probability up to $d / 2^{128}$ per attempt, which is $2^{-106}$ for $d = 2^{22}$. A random element of $E$ also lies in the subfield $K$ with probability $2^{-64}$, so a check that a prover can pass whenever the challenge lies in $K$ gives at most 64 bits of security. An application that needs more can repeat the check at independent challenges drawn together, once the transcript fixes everything the check tests, which multiplies the error probabilities, or add proof of work. Repetitions separated by a prover message can be ground one at a time, which adds the attacker's work instead of multiplying it.
 
 **Unpaid mempool work.** Nodes may verify wrapper proofs before any payer approves, as EIP-8141 simulates validation prefixes, so anyone can make them verify a copied or invalid statement proof in a transaction that never pays. Each such attempt stays within `MAX_VERIFY_GAS`, as for any non-approving prefix, if `PCS_VERIFY_GAS`, priced like EIP-8141's protocol verifiers, covers natively verifying one proof of `MAX_DEPENDENCY_PROOF_BYTES`, including `get_deps_hash` over a full wrapper's `deps`; repeated attempts, and proofs of other dependencies, are not bounded.
-
-TODO 
 
 ## Copyright
 
