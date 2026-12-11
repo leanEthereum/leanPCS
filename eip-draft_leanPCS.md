@@ -172,7 +172,7 @@ This EIP adds one protocol verifier that, unlike those EIP-8141 defines, runs a 
 
 ## Reference Implementation
 
-[`crates/pcs_claim`](./crates/pcs_claim) prototypes PCS claims: encoding, commitment, opening and `pcs_verify`. [PCS claims](#pcs-claims) states how it differs from version `1`.
+**TODO:** replace with a reference implementation of version `1` before submission. Until then, the prototype [`crates/pcs_claim`](./crates/pcs_claim) covers PCS claims: encoding, commitment, opening and `pcs_verify`. [PCS claims](#pcs-claims) states how it differs from version `1`.
 
 ## Security Considerations
 
