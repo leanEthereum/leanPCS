@@ -17,7 +17,7 @@ This EIP introduces a new EVM instruction, `MULFIELD` (`0x1f`), that multiplies 
 
 Post-quantum, hash-based STARK verifiers perform two main kinds of work: hashing (for Fiat–Shamir and Merkle proofs) and finite-field arithmetic. When PCS openings are aggregated out of the EVM (as in leanPCS), the remaining onchain verifier—the PIOP—is mostly hashes and field multiplications.
 
-Binary extension fields are simple to specify, map naturally onto bit-level operations, and achieve state-of-the-art proving and verification performance. The EVM already supports binary-field addition via `XOR` (`0x18`), but emulating binary-field multiplication in EVM bytecode is expensive in both gas and code size. Adding a dedicated `MULFIELD` instruction makes binary-field PIOP verifiers compact and cheap to execute without enshrining a full zkVM ISA.
+Binary extension fields are simple to specify, map naturally onto bit-level operations, and achieve state-of-the-art proving and verification performance. The EVM already supports binary-field addition via `XOR` (`0x18`), but emulating $\mathrm{GF}(2^{128})$ multiplication in plain EVM bytecode is expensive in both gas and code size: the best implementation found costs `997` gas per multiplication and about 900 bytes of helper code, compared to `10` gas and 1 byte for `MULFIELD` (see Rationale). Adding a dedicated `MULFIELD` instruction makes binary-field PIOP verifiers compact and cheap to execute without enshrining a full zkVM ISA.
 
 Beyond leanPCS, `MULFIELD` is useful for standalone binary-field STARK/WHIR/Binius verifiers and binary-field Reed–Solomon coding in smart contracts.
 
@@ -63,6 +63,18 @@ If EIP-8141 is active, `MULFIELD` is permitted in its pure context.
 ### Why binary fields and this tower
 
 Addition in characteristic 2 is bitwise `XOR`, which the EVM already provides in 3 gas (`0x18`) with no carry propagation. The moduli $Y^{64} + Y^4 + Y^3 + Y + 1$ (the standard irreducible pentanomial of degree 64) and $X^2 + YX + 1$ (irreducible over $K$) have minimal Hamming weight, making both hardware (`PCLMULQDQ` on x86-64, `PMULL` on AArch64) and software implementations fast and concise. This matches the field used by leanVM and leanPCS.
+
+### Cost without `MULFIELD`
+
+To quantify the savings over plain EVM bytecode, the table below compares `MULFIELD` against two Yul implementations of the exact same specification (ignoring the top 128 bits of both inputs and zeroing them in the output), measured as one internal function call (`solc 0.8.31`, optimizer enabled at 200 runs, Osaka EVM rules) on the test cases below, structured operands, and random pairs (including pairs with nonzero top 128 bits on one or both operands):
+
+| Implementation | Gas per multiplication | Code size |
+|---|---|---|
+| `MULFIELD` (`0x1f`) | `10` (constant) | 1 byte per use |
+| Optimized plain EVM: carry-less products via integer `MUL` on bit classes (bit index mod 4), two 128-bit lanes per word, branchless reduction | `997` (constant across all inputs) | about 900 bytes (shared helper) |
+| Naive plain EVM: bit-by-bit carry-less products and reduction | `49,323` to `58,353` (input-dependent) | about 250 bytes (shared helper) |
+
+The plain-EVM code size is paid once per contract by a shared helper (plus a few bytes of call overhead at each call site), whereas `MULFIELD` costs 1 byte at each use. The optimized routine uses stack operations only (no memory or storage access) and came out of an optimization search that plateaued around 1,000 gas (not a proven lower bound), leaving `MULFIELD` about 100 times cheaper per multiplication. For a verifier executing 1,000 field multiplications, multiplication alone drops from about 1,000,000 gas to `10,000` gas, and `MULFIELD` needs no helper bytecode or internal call.
 
 ### Why `MULFIELD` instead of a generic `CLMUL`
 
