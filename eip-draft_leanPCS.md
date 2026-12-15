@@ -106,6 +106,7 @@ def leanpcs_verifier(input, gas) -> bool:
     end = proof_start(input)
     piop = input[2:22]
     statement, transcript = input[end:end+40], input[end+40:]
+    # COLD_ACCOUNT_ACCESS is the cold access cost EIP-8141 charges a contract verifier.
     if is_precompile(piop) or is_protocol_verifier(piop) or gas < COLD_ACCOUNT_ACCESS:
         return False
     gas -= COLD_ACCOUNT_ACCESS
@@ -120,7 +121,7 @@ def leanpcs_verifier(input, gas) -> bool:
 - **Dependency.** Every leanPCS proof frame adds `(LEANPCS_SCHEME, statement, PCS_VK_HASH)` to `dependencies(tx)`, even when the block retains all frame proofs. Read `statement` directly from `data[end:end+40]` with `end = proof_start(data)`, without running the EVM. It is literal even if all zero. Only leanPCS proof frames contribute this scheme. Neither `LEANPCS_SCHEME` nor the reserved `LEANSTARK_SCHEME` is valid in a dependency frame.
 - **Verification.** For `LEANPCS_SCHEME`, direct wrapper verification and the recursive circuit both require the fork's `PCS_VK_HASH` and verify a STARK for that circuit on all 40 bytes of `statement` (five successive 8-byte big-endian $K$ words, in order). The circuit checks `1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT`, one successful `pcs_verify` per claim with its opening proof, and `pcs_statement(claims) == statement`.
 - **Encoding.** Encode each triple as `scheme || data_hash || verification_key_hash`, with 31 zero bytes before the scheme byte. `LEANPCS_SCHEME` takes a 40-byte statement and a 32-byte verification key hash (104 bytes total). `LEANSPHINCS_SCHEME` keeps EIP-8288's widths (32 and 32 bytes in the linked draft, 96 total). Reject other schemes, wrong widths or nonzero padding. Sort bytewise and deduplicate on the entire record. This applies to transactions, both wrapper modes, nested proofs and blocks.
-- **Dependency digest.** Replace `get_deps_hash` everywhere, including singleton hashes for discards, with `DEPS_HASH` of the concatenated canonical records. Its output and the block header field remain 32 bytes. Keep all 40 statement bytes through merging, discarding and comparison with the required dependencies.
+- **Dependency digest.** Replace `get_deps_hash` everywhere, including singleton hashes for discards, with `DEPS_HASH` of the concatenated canonical records. Its output and the block header field remain 32 bytes. Keep all 40 statement bytes through merging and discarding. In both wrapper modes, `deps` MUST equal the sorted, deduplicated union of the transactions' dependencies, as in EIP-8288.
 - **Gas.** Each leanPCS proof frame adds `PCS_STATEMENT_GAS`, not `LEANSTARK_VERIFICATION_GAS`, to EIP-8288's `dependency_proof_gas(tx)`. No other EIP-8288 gas applies to leanPCS proof frames.
 - **Mempool limits.** A wrapper's `deps` holds at most `MAX_PCS_STATEMENTS_PER_WRAPPER` statement triples and `MAX_LEANSIG_DEPS_PER_WRAPPER` other triples, duplicates included, and its proofs total at most `MAX_DEPENDENCY_PROOF_BYTES`; a node checks these before hashing `deps` or verifying any proof. A node whose active transactions do not fit one wrapper rotates fitting subsets across intervals. Statements do not count toward EIP-8288's `MAX_STARKS_PER_TX` or `MAX_LEANSTARK_DEPS_PER_WRAPPER`.
 
@@ -188,7 +189,7 @@ The tree uses SHAKE256. Contracts must compute claim and statement hashes in the
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
-These choices do not give the system 160-bit soundness. The 32-byte dependency digest offers at most 128 bits of generic classical collision resistance. [leanVM aggregation](https://github.com/leanEthereum/leanVM/blob/5e8ac0ac34d008f1debbac9957de3803b3fb7864/README.md#security) targets 128-bit ROM (64-bit QROM) soundness. The opening protocol needs its own analysis.
+These choices do not give the system 160-bit soundness. The 32-byte dependency digest offers at most 128 bits of generic classical collision resistance. A fork can change that digest without changing stored PCS commitments or PIOP contracts. [leanVM aggregation](https://github.com/leanEthereum/leanVM/blob/5e8ac0ac34d008f1debbac9957de3803b3fb7864/README.md#security) targets 128-bit ROM (64-bit QROM) soundness. The opening protocol needs its own analysis.
 
 ### Upgrades
 
@@ -202,7 +203,7 @@ This EIP uses the length-prefixed EIP-8141 frame format without changing it. It 
 
 ## Test Cases
 
-These are encoding tests, not valid opening proofs. Hash the single-byte leaves `0x00` and `0x01` in order. With their parent as `root`, set `c_i = 0x0101 || root || bytes(48) || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
+These are encoding tests, not opening proofs. Hash the single-byte leaves `0x00` and `0x01` in order. Use their parent as `root`, with `version = 1`, `n = 1` and `j = 0` for both out-of-domain points. For the claim hashes, use zero answers and values: `c_i = 0x0101 || root || bytes(48) || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
 
 ```text
 root                         453fff1f0ceb3ac52e6ad7fe17adc9ea0787ab328e711b6c966d6f975b8bfa6774c02966e7ae34f1
@@ -214,9 +215,11 @@ pcs_statement([c_0, c_1])    ea8a7a45951e3bc194642cdd9a87844ec2d97eeda972ae1ac18
 pcs_statement([c_1, c_0])    0cec2ab9ea4811e55071d85340bf1508f345caf5cebe0bf1a363b8f69cbcfc4a2669670010314152
 ```
 
+The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0xea8a7a45951e3bc1`, `0x94642cdd9a87844e`, `0xc2d97eeda972ae1a`, `0xc18457ad9bf7dfd3`, `0x086203e489b9006f`.
+
 For `c = 0x0120 || bytes(880)` (`n = 32`), `h40("leanPCS-claim", c)` is `77b5899941dccf46c32dbeaeae2aa5f6fadfe6f9c6fec82323fc822a92143d047905fd41cb1b9c8d`.
 
-A list with one 96-byte signature record and two 104-byte statement records occupies 304 bytes before `DEPS_HASH`. Two statements differing only in their last byte MUST remain distinct. Changing that byte in the frame proof alone MUST fail the PIOP return check; changing it in a required dependency alone MUST fail exact wrapper coverage.
+A list with one 96-byte signature record and two 104-byte statement records occupies 304 bytes before `DEPS_HASH`. Two statements differing only in their last byte MUST remain distinct. Changing that byte in the frame proof alone MUST fail the PIOP return check. Changing it only in the wrapper's `deps` MUST fail the comparison with the transactions' dependencies.
 
 ## Reference Implementation
 
