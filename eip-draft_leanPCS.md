@@ -67,7 +67,8 @@ Version `1` still has to specify the leaf encoding, tree shapes, supported `n` a
 
 ```python
 def h40(tag, x):
-    return keccak256(tag + b"\x00" + x) + keccak256(tag + b"\x01" + x)[:8]
+    tagged = tag + x
+    return keccak256(tagged + b"\x00") + keccak256(tagged + b"\x01")[:8]
 
 def pcs_statement(claims):
     assert 1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT
@@ -187,7 +188,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-Contracts must compute claim and statement hashes in the EVM, where `KECCAK256` returns only 32 bytes. `h40` hashes the entire input twice with distinct prefixes, not a 32-byte digest a second time. It is neither SHAKE256 nor the extended signing hash in EIP-8141. Its cost in contracts and in the recursive circuit needs benchmarking.
+Contracts compute claim and statement hashes with `KECCAK256`, which returns 32 bytes. `h40` hashes the full tagged input twice, appending `0x00` or `0x01` rather than rehashing a 32-byte digest. Implementations with access to Keccak-f can process the full 136-byte blocks of `tag || x` once for both hashes. `h40` is neither SHAKE256 nor the extended signing hash in EIP-8141. Its cost in contracts and in the recursive circuit needs benchmarking.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -215,15 +216,22 @@ right                        94da6280b240ea6a2ab2cfdf0fb301fd77153d5b748baf79619
 root                         cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91
 z^(0)_0                      6049d4359b553d9c89db1952689f535fa8a06ebf29399cc9
 z^(1)_0                      0c41f68c072dfee67e00f620059e4a78855cd8c03876668e
-h40("leanPCS-claim", c_0)    c776bff7ec1db9ce222039b41734b8409adaac30e1c0be6639256a27afaa543faa5cf5edf39b1ea6
-h40("leanPCS-claim", c_1)    bb6ed817952e14ea55e42e81181c5a326d90f5dff7cd66048ea21e24cbd4394b7173841aa4b79cd5
-pcs_statement([c_0, c_1])    24ef68c53edf5f6e56e8cad32cbd9b4299727be73624ed2363e0961a375f305bf0dfae5e7ee21ffa
-pcs_statement([c_1, c_0])    26b980bb58c92cf88ebe841fed5e9994204df71373067cf09242d2d0e018ce62e8a966d7c5b122f5
+h40("leanPCS-claim", c_0)    fdda5bd720d82e6183394ca2adea1813b252e7b829bb97e091497b8f21ece4d46d267a6b140104b0
+h40("leanPCS-claim", c_1)    69d02867f7891c9f1da4a49125bbd21c62a55a694c143de8209cccedb09bff206c02b81f2c3fe322
+pcs_statement([c_0, c_1])    4eee44dfbb81a97ce81f9eed19adecf5d500b943a89138a95003c38a1903a5fa7e91f9da38f21e06
+pcs_statement([c_1, c_0])    427108fc62ea9743d9405bd4bfe8842438dbf28b84d1d61e5ef4d147b1205a18fecb2fb8e423c16c
 ```
 
-The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0x24ef68c53edf5f6e`, `0x56e8cad32cbd9b42`, `0x99727be73624ed23`, `0x63e0961a375f305b`, `0xf0dfae5e7ee21ffa`.
+The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0x4eee44dfbb81a97c`, `0xe81f9eed19adecf5`, `0xd500b943a89138a9`, `0x5003c38a1903a5fa`, `0x7e91f9da38f21e06`.
 
-For `c = 0x0120 || bytes(880)` (`n = 32`), `h40("leanPCS-claim", c)` is `77b5899941dccf46c32dbeaeae2aa5f6fadfe6f9c6fec82323fc822a92143d047905fd41cb1b9c8d`.
+For `n = 6` and `n = 23`, the final byte fills a 136-byte Keccak block, so padding starts a new block. The last case uses the maximum `n = 32`.
+
+```text
+c                       h40("leanPCS-claim", c)
+0x0106 || bytes(256)    12072eef784950dd5b928329f2f451a418fbcb3290bd6bc85e9bc4ea3f1fc64e4aacf5e03f78b95d
+0x0117 || bytes(664)    ad413f4510f4273a1f71e60541b102d9ad9400ac341aa9f601a12de74f249e15ac6b880250ede2b4
+0x0120 || bytes(880)    929f19a6bb6050ba4061c313a04844e715a0813b432b2d9ba667cfbf9ff46d8f593aa61df8cb0824
+```
 
 A list with one 96-byte signature record and two 104-byte statement records occupies 304 bytes before `DEPS_HASH`. Two statements differing only in their last byte remain distinct. Changing that byte only in the frame proof fails the PIOP return check. Changing it only in the wrapper's `deps` fails the comparison with the transactions' dependencies.
 
