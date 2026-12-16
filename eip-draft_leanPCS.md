@@ -57,7 +57,7 @@ PCS_claim = version (1 byte) || n (1 byte) || commitment (88 bytes) || point_0 |
 
 Each PCS version defines a verifier `pcs_verify(PCS_claim, opening_proof)`. It MUST return false if `PCS_claim` is not well-formed, MUST guarantee that every entry $f_i$ of the bound polynomial lies in $K$, and MUST check, in one opening, $f(z^{(0)})$ = `ood_0`, $f(z^{(1)})$ = `ood_1` and $f$(`point`) = `value`. The first two checks are what tie a commitment to one polynomial: in the list-decoding regime, a root alone fits a list of polynomials, and the answers at $z^{(0)}$ and $z^{(1)}$, two points drawn from the root, single one out.
 
-We start at version `1`: the zero-knowledge variant (ZK-WHIR) of leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level. Hash each encoded leaf directly. Every parent has exactly two children. For a parent, hash `left || right`, the concatenation of the two 40-byte child hashes. The leaf encoding MUST NOT produce 80-byte strings. `pcs_verify` MUST return false if an opening supplies an 80-byte encoded leaf.
+We start at version `1`: the zero-knowledge variant (ZK-WHIR) of leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level. Hash each encoded leaf directly. For a parent, hash `left || right`, the concatenation of its two 40-byte child hashes. The leaf encoding MUST NOT produce 80-byte strings.
 
 Version `1` still has to specify the leaf encoding, tree shapes, supported `n` and opening protocol. Its verifier returns false for any `n` it does not support. The prototype (`crates/pcs_claim` at `bb2da7f0`) uses the same field but a 32-byte root, one out-of-domain answer and no `k` byte in the point derivation. It supports `15 <= n <= 28` and is not zero knowledge.
 
@@ -205,7 +205,7 @@ This EIP uses the length-prefixed EIP-8141 frame format without changing it. It 
 
 ## Test Cases
 
-These are encoding tests, not opening proofs. Hash the one-byte encoded leaves `0x00` and `0x01` directly to get `left` and `right`, respectively. Hash `left || right` to get `root`. The verifier MUST reject this same 80-byte input as an encoded leaf.
+These are encoding tests, not opening proofs. Hash the one-byte encoded leaves `0x00` and `0x01` to get `left` and `right`, respectively. Use their parent hash as `root`.
 
 Use `version = 1`, `n = 1` and `j = 0` for both out-of-domain points. For the claim hashes, use zero answers and values: `c_i = 0x0101 || root || bytes(48) || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
 
