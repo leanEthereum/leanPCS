@@ -79,7 +79,7 @@ Each `c` is the complete `PCS_claim` encoding. Keep duplicates and do not sort. 
 
 #### The proof frame
 
-A **leanPCS proof frame** targets the EIP-8141 protocol verifier `LEANPCS_VERIFIER`. Its `data` is:
+A **leanPCS proof frame** targets the EIP-8141 protocol verifier `LEANPCS_VERIFIER`. Its `data` consists of a **leanPCS claim** and a proof:
 
 ```
 key   = piop_id = piop (20 bytes) || piop_key (32 or 40 bytes)
@@ -118,10 +118,10 @@ def leanpcs_verifier(input, gas) -> bool:
 
 #### Proving statements
 
-- **Dependency.** Every leanPCS proof frame adds `(LEANPCS_SCHEME, statement, PCS_VK_HASH)` to `dependencies(tx)`, even when the block retains all frame proofs. Read `statement` directly from `data[end:end+40]` with `end = proof_start(data)`, without running the EVM. It is literal even if all zero. Only leanPCS proof frames contribute this scheme. Neither `LEANPCS_SCHEME` nor the reserved `LEANSTARK_SCHEME` is valid in a dependency frame.
-- **Verification.** For `LEANPCS_SCHEME`, direct wrapper verification and the recursive circuit both require the fork's `PCS_VK_HASH` and verify a STARK for that circuit on all 40 bytes of `statement` (five successive 8-byte big-endian $K$ words, in order). The circuit checks `1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT`, one successful `pcs_verify` per claim with its opening proof, and `pcs_statement(claims) == statement`.
+- **Dependency.** Every leanPCS proof frame adds `(LEANPCS_SCHEME, statement, PCS_VK_HASH)` to `dependencies(tx)`. Read `statement` from `data[end:end+40]` with `end = proof_start(data)`, without running the EVM. It is literal even if all zero. Neither `LEANPCS_SCHEME` nor the reserved `LEANSTARK_SCHEME` is valid in a dependency frame.
+- **Verification.** For `LEANPCS_SCHEME`, direct wrapper verification and recursive aggregation both require the fork's `PCS_VK_HASH` and verify a STARK for the PCS circuit on all 40 bytes of `statement` (five successive 8-byte big-endian $K$ words, in order). The PCS circuit checks `1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT`, one successful `pcs_verify` per claim with its opening proof, and `pcs_statement(claims) == statement`.
 - **Encoding.** Encode each triple as `scheme || data_hash || verification_key_hash`, with 31 zero bytes before the scheme byte. `LEANPCS_SCHEME` takes a 40-byte statement and a 32-byte verification key hash (104 bytes total). `LEANSPHINCS_SCHEME` keeps EIP-8288's widths (32 and 32 bytes in the linked draft, 96 total). Reject other schemes, wrong widths or nonzero padding. Sort bytewise and deduplicate on the entire record. This applies to transactions, both wrapper modes, nested proofs and blocks.
-- **Dependency digest.** Replace `get_deps_hash` everywhere, including singleton hashes for discards, with `DEPS_HASH` of the concatenated canonical records. Its output and the block header field remain 32 bytes. Keep all 40 statement bytes through merging and discarding. In both wrapper modes, `deps` MUST equal the sorted, deduplicated union of the transactions' dependencies, as in EIP-8288.
+- **Dependency digest.** Replace `get_deps_hash` everywhere, including singleton hashes for discards, with `DEPS_HASH` of the concatenated canonical records. Its output and the block header field remain 32 bytes. Both wrapper modes retain EIP-8288's dependency union check.
 - **Gas.** Each leanPCS proof frame adds `PCS_STATEMENT_GAS`, not `LEANSTARK_VERIFICATION_GAS`, to EIP-8288's `dependency_proof_gas(tx)`. No other EIP-8288 gas applies to leanPCS proof frames.
 - **Mempool limits.** A wrapper's `deps` holds at most `MAX_PCS_STATEMENTS_PER_WRAPPER` statement triples and `MAX_LEANSIG_DEPS_PER_WRAPPER` other triples, duplicates included, and its proofs total at most `MAX_DEPENDENCY_PROOF_BYTES`; a node checks these before hashing `deps` or verifying any proof. A node whose active transactions do not fit one wrapper rotates fitting subsets across intervals. Statements do not count toward EIP-8288's `MAX_STARKS_PER_TX` or `MAX_LEANSTARK_DEPS_PER_WRAPPER`.
 
@@ -157,7 +157,7 @@ Two alternatives were considered. A contract verifier could call a PCS verifier 
 Both examples require `HASCLAIM(LEANPCS_VERIFIER, p, length)` on the exact resolved claim in memory at `p`, excluding the proof.
 
 - **A proof that signs its transaction.** For a 40-byte application key, the account stores the 60-byte `piop_id`. The frame uses 40 zero message bytes. In `VERIFY`, write `0x3c28 || piop_id` at `p`, then `MSTORE(p+62, TXPARAM(0x08))` and `MSTORE(p+70, TXPARAM(0x10))`. The overlapping stores write the 40-byte signing hash. Check `length = 102`. The proof frame counts toward `MAX_VERIFY_GAS`.
-- **An application proof.** The application runs its own PIOP with state access, binds the public inputs, checks the transcript and derives `statement`. It pins an **echo PIOP** at `ECHO_PIOP`. The resolved claim is `0x3429 || ECHO_PIOP || bytes(32) || 0x01 || statement` (`length = 95`), where `bytes(32)` denotes 32 zero bytes. The 41-byte message is literal even for an all-zero statement. The proof is just `statement`. The echo contract requires 95 bytes of calldata, the header `0x3429`, 32 zero bytes at `[22:54]` and `0x01` at byte 54. It returns `calldata[55:95]`. The verifier already used `[2:22]` as the contract address. This proves only that the statement is true, not that anyone is authorized.
+- **An application proof.** The application runs its own PIOP with state access, binds the public inputs, checks the transcript and derives `statement`. It pins an **echo PIOP** at `ECHO_PIOP`. The resolved claim is `0x3429 || ECHO_PIOP || bytes(32) || 0x01 || statement` (`length = 95`), where `bytes(32)` denotes 32 zero bytes. The `0x01` prefix makes `msg` 41 bytes, so even an all-zero statement stays literal. The proof is just `statement`. The echo contract checks the length, the `0x3429` header and `bytes(32) || 0x01` at `[22:55]`, then returns `calldata[55:95]`. The verifier used `[2:22]` to select the contract. This proves only that the statement is true, not that anyone is authorized.
 
 ### Why one statement, proven only in aggregate
 
@@ -201,7 +201,7 @@ To migrate a stored commitment `com` (version $v$) to `com'` (version $v + 1$, s
 
 ## Backwards Compatibility
 
-This EIP uses the length-prefixed EIP-8141 frame format without changing it. It adds a protocol verifier that runs a contract's code and changes EIP-8288's dependency encoding and `AGGREGATED_VK`. Earlier draft commitments, hashed PIOP identifiers and proof layouts are incompatible.
+This EIP uses the length-prefixed EIP-8141 frame format without changing it. It adds a protocol verifier that runs a contract's code and changes EIP-8288's dependency encoding and `AGGREGATED_VK`.
 
 ## Test Cases
 
@@ -225,7 +225,7 @@ The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `
 
 For `c = 0x0120 || bytes(880)` (`n = 32`), `h40("leanPCS-claim", c)` is `77b5899941dccf46c32dbeaeae2aa5f6fadfe6f9c6fec82323fc822a92143d047905fd41cb1b9c8d`.
 
-A list with one 96-byte signature record and two 104-byte statement records occupies 304 bytes before `DEPS_HASH`. Two statements differing only in their last byte MUST remain distinct. Changing that byte in the frame proof alone MUST fail the PIOP return check. Changing it only in the wrapper's `deps` MUST fail the comparison with the transactions' dependencies.
+A list with one 96-byte signature record and two 104-byte statement records occupies 304 bytes before `DEPS_HASH`. Two statements differing only in their last byte remain distinct. Changing that byte only in the frame proof fails the PIOP return check. Changing it only in the wrapper's `deps` fails the comparison with the transactions' dependencies.
 
 ## Reference Implementation
 
@@ -233,9 +233,9 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 ## Security Considerations
 
-**Name `LEANPCS_VERIFIER` in `HASCLAIM`, never the PIOP contract.** The claim of a proof frame whose verifier is the PIOP contract holds whenever the call succeeds, with no PCS claim proven. An echo PIOP must return exactly the statement in the application's message, without the prefix byte.
+**Name `LEANPCS_VERIFIER` in `HASCLAIM`, never the PIOP contract.** The claim of a proof frame whose verifier is the PIOP contract holds whenever the call succeeds, with no PCS claim proven. If an echo PIOP can return a different statement from the one in `msg`, a prover can satisfy the application's claim with an unrelated true statement.
 
-**An explicit message is not tied to its transaction.** A proof frame with an explicit `msg` only says that the PIOP contract accepts `msg` under `piop_key` and that the statement holds. Anyone who sees a pending transaction can copy the frame into another transaction. What the proof authorizes (a payment, a call) has to be part of `msg`, with a domain, the action and a nonce the application consumes. A transcript binds it only for an application that checks that transcript itself, as with the echo PIOP: other code cannot read a proof frame's data. Only 32 or 40 zero message bytes select a transaction signing hash.
+**An explicit message is not tied to its transaction.** A proof frame with an explicit `msg` only says that the PIOP contract accepts `msg` under `piop_key` and that the statement holds. Anyone who sees a pending transaction can copy the frame into another transaction. What the proof authorizes (a payment, a call) has to be part of `msg`, with a domain, the action and a nonce the application consumes. A transcript binds it only for an application that checks that transcript itself, as with the echo PIOP: other code cannot read a proof frame's data. A `msg` of 32 or 40 zero bytes instead binds the frame to its transaction through the signing hash.
 
 **The PIOP contract must bind its inputs.** The protocol checks what the PIOP returns, not how it computed it. A PIOP must check the proof against the exact resolved claim, including both lengths, absorb that claim into its transcript before drawing any challenge, derive every PCS claim itself, and return `statement` only once the PIOP checks pass. Its result must not depend on its gas, which the transaction chooses. A PIOP that skips any of this accepts proofs it should reject, and every contract trusting its `piop_id` inherits the flaw. With the echo PIOP, these duties fall on the application, with its public inputs in place of the resolved claim. When [EIP-8298](./eip-8298.md) is active, trusting a `piop_id`, including the echo PIOP's, also means trusting every code its PIOP can adopt: trust only a PIOP whose code contains no `SETCODEFROM` instruction, as EIP-8141's Verifier Trust says of contract verifiers.
 
