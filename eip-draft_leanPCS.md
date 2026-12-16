@@ -57,7 +57,7 @@ PCS_claim = version (1 byte) || n (1 byte) || commitment (88 bytes) || point_0 |
 
 Each PCS version defines a verifier `pcs_verify(PCS_claim, opening_proof)`. It MUST return false if `PCS_claim` is not well-formed, MUST guarantee that every entry $f_i$ of the bound polynomial lies in $K$, and MUST check, in one opening, $f(z^{(0)})$ = `ood_0`, $f(z^{(1)})$ = `ood_1` and $f$(`point`) = `value`. The first two checks are what tie a commitment to one polynomial: in the list-decoding regime, a root alone fits a list of polynomials, and the answers at $z^{(0)}$ and $z^{(1)}$, two points drawn from the root, single one out.
 
-We start at version `1`: the zero-knowledge variant (ZK-WHIR) of leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level. Hash `0x00 || leaf` for a leaf and `0x01 || left || right` for a parent, with both children 40 bytes. The single-byte prefixes distinguish leaves from parents.
+We start at version `1`: the zero-knowledge variant (ZK-WHIR) of leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level. Hash each encoded leaf directly. Every parent has exactly two children. For a parent, hash `left || right`, the concatenation of the two 40-byte child hashes. The leaf encoding MUST NOT produce 80-byte strings. `pcs_verify` MUST return false if an opening supplies an 80-byte encoded leaf.
 
 Version `1` still has to specify the leaf encoding, tree shapes, supported `n` and opening protocol. Its verifier returns false for any `n` it does not support. The prototype (`crates/pcs_claim` at `bb2da7f0`) uses the same field but a 32-byte root, one out-of-domain answer and no `k` byte in the point derivation. It supports `15 <= n <= 28` and is not zero knowledge.
 
@@ -185,7 +185,9 @@ A root can fit a list of up to $L$ polynomials. For a fixed list of distinct pol
 
 Changing the Merkle hash changes stored commitments. Changing the claim or statement hash changes PIOP contracts. A 40-byte hash targets 160 bits of generic classical collision resistance in the random oracle model. Widening only the root or the outer statement would preserve collisions in the shorter hashes underneath.
 
-The tree uses SHAKE256. Contracts must compute claim and statement hashes in the EVM, where `KECCAK256` returns only 32 bytes. `h40` hashes the entire input twice with distinct prefixes, not a 32-byte digest a second time. It is neither SHAKE256 nor the extended signing hash in EIP-8141. Its cost in contracts and in the recursive circuit needs benchmarking.
+The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
+
+Contracts must compute claim and statement hashes in the EVM, where `KECCAK256` returns only 32 bytes. `h40` hashes the entire input twice with distinct prefixes, not a 32-byte digest a second time. It is neither SHAKE256 nor the extended signing hash in EIP-8141. Its cost in contracts and in the recursive circuit needs benchmarking.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -203,19 +205,23 @@ This EIP uses the length-prefixed EIP-8141 frame format without changing it. It 
 
 ## Test Cases
 
-These are encoding tests, not opening proofs. Hash the single-byte leaves `0x00` and `0x01` in order. Use their parent as `root`, with `version = 1`, `n = 1` and `j = 0` for both out-of-domain points. For the claim hashes, use zero answers and values: `c_i = 0x0101 || root || bytes(48) || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
+These are encoding tests, not opening proofs. Hash the one-byte encoded leaves `0x00` and `0x01` directly to get `left` and `right`, respectively. Hash `left || right` to get `root`. The verifier MUST reject this same 80-byte input as an encoded leaf.
+
+Use `version = 1`, `n = 1` and `j = 0` for both out-of-domain points. For the claim hashes, use zero answers and values: `c_i = 0x0101 || root || bytes(48) || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
 
 ```text
-root                         453fff1f0ceb3ac52e6ad7fe17adc9ea0787ab328e711b6c966d6f975b8bfa6774c02966e7ae34f1
-z^(0)_0                      2735300cfa26a021b6a365a7f73bfca70731385138585d31
-z^(1)_0                      e594d93d5a3f7fdc888203457718723ccf08437ff27858f3
-h40("leanPCS-claim", c_0)    6338e7f04e20eb0da39438a5cb9bd3edba4954c3a195e4d9788425386182cdb68287cce96ba6e294
-h40("leanPCS-claim", c_1)    9f4b116f9c9734fc3bfb39d17e3ad9a6c9fdd8e40addc1720f90612052b9395ec54056108a4c85ad
-pcs_statement([c_0, c_1])    ea8a7a45951e3bc194642cdd9a87844ec2d97eeda972ae1ac18457ad9bf7dfd3086203e489b9006f
-pcs_statement([c_1, c_0])    0cec2ab9ea4811e55071d85340bf1508f345caf5cebe0bf1a363b8f69cbcfc4a2669670010314152
+left                         b8d01df855f7075882c636f6ddeacf41e5de0bbf30042ef0a86e36f4b8600d546c516501a6a3c821
+right                        94da6280b240ea6a2ab2cfdf0fb301fd77153d5b748baf796190856803d977ba5cc356e16eea587f
+root                         cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91
+z^(0)_0                      6049d4359b553d9c89db1952689f535fa8a06ebf29399cc9
+z^(1)_0                      0c41f68c072dfee67e00f620059e4a78855cd8c03876668e
+h40("leanPCS-claim", c_0)    c776bff7ec1db9ce222039b41734b8409adaac30e1c0be6639256a27afaa543faa5cf5edf39b1ea6
+h40("leanPCS-claim", c_1)    bb6ed817952e14ea55e42e81181c5a326d90f5dff7cd66048ea21e24cbd4394b7173841aa4b79cd5
+pcs_statement([c_0, c_1])    24ef68c53edf5f6e56e8cad32cbd9b4299727be73624ed2363e0961a375f305bf0dfae5e7ee21ffa
+pcs_statement([c_1, c_0])    26b980bb58c92cf88ebe841fed5e9994204df71373067cf09242d2d0e018ce62e8a966d7c5b122f5
 ```
 
-The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0xea8a7a45951e3bc1`, `0x94642cdd9a87844e`, `0xc2d97eeda972ae1a`, `0xc18457ad9bf7dfd3`, `0x086203e489b9006f`.
+The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0x24ef68c53edf5f6e`, `0x56e8cad32cbd9b42`, `0x99727be73624ed23`, `0x63e0961a375f305b`, `0xf0dfae5e7ee21ffa`.
 
 For `c = 0x0120 || bytes(880)` (`n = 32`), `h40("leanPCS-claim", c)` is `77b5899941dccf46c32dbeaeae2aa5f6fadfe6f9c6fec82323fc822a92143d047905fd41cb1b9c8d`.
 
