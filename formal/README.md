@@ -317,7 +317,7 @@ lines' vectors are the deployed Rust's.
 3. **Other shapes**: π1's closed bounds are at the reference shape.
 4. **Membership**: `WiringCheck` by a kernel proof; zero knowledge with a pre-proof phase;
    simulation-extractability; a few lemmas duplicated between the soundness and completeness lines
-   (`Soundness/PcsVH*.lean`, `tableEval_eq_mle`, `tau_systemL`).
+   (`Soundness/PcsVH*.lean`, `tau_systemL`).
 5. Declarations in the shared libraries that no end theorem uses (the previous protocol's F1 and F0 in
    `QuotientSecurity`, its layout openings in `WhirBridge`, `Compose`'s `knowledgeSoundness_deployed_rust`,
    `ComposePcs`'s four-root chain, `formal/Circuit`): still built, as the leanVM line imports them.
