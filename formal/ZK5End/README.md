@@ -65,10 +65,27 @@ is a fresh permutation output and the out-of-domain point after it costs `n · �
 (`ideal_bad_le`). **`zeroKnowledge_plain_phase`**: `zeroKnowledge_plain_parts` with `PhaseGood5` replaced by these two
 hypotheses on `GW`, `GT` (`MaskUniformAlg`'s, whose bounds land separately).
 
+**`MaskWUniform`, `MaskTUniform`, discharged** (`ZK5End.MaskUniformAlg`, `ZK5End.MaskUniform`):
+
+- **The good sets**: `GW z` is `|z| = 26`, `z₂₀ ≠ 0` (`a`'s coordinate), `z₀, z₁ ∉ K`; `GT z` is `|z| = 28`,
+  `z₂₂ ≠ 0`, `z₂₅, z₂₆, z₂₇ ≠ 1` (the dense groups `g < 4`), `z₀, z₁ ∉ K`. There the masks' answer maps
+  `r ↦ tableEval (maskOf r) z` are onto `E` (`ansW_surjective`, `ansT_surjective`): the masks reach the sub-cube
+  tables on `a = 1` (`W`: every such word; `T`: those of the groups `g < 4`), whose values are `c`, `c z₀`, `c z₁`,
+  `c z₀ z₁` (`ZkAlg.mle_affine`), and these span `c E` by the separation lemma (`ZkAlg.mleK_surjective_of_two`).
+- **Uniformity** (`maskWUniform : MaskWUniform GW`, `maskTUniform : MaskTUniform GT`): the answer is
+  `c + ansLin z m` with `c` read from the padding rows' words alone (`revG5_oodW_eq`, `revG5_oodT_eq`, by
+  `Statement5`'s `embed_eq_table`), the mask words are uniform (`prEvent_wordsDist`), and a surjective affine map
+  pushes the uniform measure to the uniform one (`prEvent_affine`).
+- **The bad mass**: `Pr{z ← iidE 26}[¬ GW z] ≤ 3 · 2^-128` (`prEvent_not_GW`: `2^-192 + 2 · 2^-128`),
+  `Pr{z ← iidE 28}[¬ GT z] ≤ 3 · 2^-128` (`prEvent_not_GT`: `4 · 2^-192 + 2 · 2^-128`), for `PhaseGood5`.
+- `revealMass5_good`, `stepReveal_masks`, `zeroKnowledge_plain_masks`; with `phaseGood5`
+  (`ZK5End.MaskUniformEnd`): `phaseGood5_masks` (`PhaseGood5 (7 · 2^-128 + εfsSim) (Good5 GW GT)`),
+  `zeroKnowledge_plain_masks_phase` (left: `StepW`, `StepT`, `ValuesClose εRevealBad`) and
+  **`zeroKnowledge_plain_reveal`** (left: `StepW`, `StepT` and `usedR ≤ usedRows`, true by evaluation).
+
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
 `formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
-hypothesis, true by evaluation); `MaskWUniform`, `MaskTUniform` (the masks' answer maps onto `E` at the points of
-`GW`, `GT`); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
+hypothesis, true by evaluation); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
 simulator's phase). WP-O's `Zk5FS` bounds the phase **with uniform roots over the lazily sampled permutation**
 (`challengePhase5`, `fiatShamirUniform5_closed`, `εfs5 ≤ 2^-163`); the simulator's roots are the Merkle hybrid's (the
 tree over fresh leaf digests, `simCommitPre`, under `progOracle` with no programmed edge yet): a bridge from that phase
