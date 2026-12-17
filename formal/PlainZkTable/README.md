@@ -149,6 +149,13 @@ coordinates), `pointOp` (a data point, the value the table's: `openExp`'s claim 
 
 ## `CoinsUniform` (WP-O at the opening's coins: `CoinsAlt*.lean`)
 
+**At the deployed sizes** (`CoinsAltDeployed`): **`coinsUniform_W'`**, **`coinsUniform_T'`**: the honest opening's
+coins (`coinsOf`, `q0 26 = 224`, `q0 28 = 225` positions) are uniform up to **`ε1 + 2^-148`**, given `TopFresh1`
+(level 1's top call, `ε1`) and `CoinsHeads` (the hflag agent's congruence); `TopFresh0` is proved
+(`CoinsAltTop.topFresh0`, `ε0 ≤ 2^-200`: collision-freeness of the lazy run and Merkle heights), `CoinsUnfold` at 26
+and 28 (`coinsUnfold`, `ladderShape_26/28`, `coinPrefixSplit`), the rest `≤ 2^-149` (`CoinsAltNum`: middle and tail
+`≤ 2^-150`, the proof of work's failure `δfail ≤ 2^-256`).
+
 **`coinsUniform_alt`** (`CoinsAltMain.lean`): for `7 ≤ n ≤ 28`, `q0 n ≤ 256` (`nq = q0 n`, the level-0 query count),
 `(honestG L).CoinsUniform bad D p A (coinsOf L (q0 L.n) p) (δfail + (ε0 + ε1 + (εmid n 2^28 + εtail n 2^28)))`, from
 `CoinsCompose.coinsUniform_of` with `eagerFlag` (proved), `coinsPure` (proved), `coinsIdent` (from `CoinsHeads`, the
