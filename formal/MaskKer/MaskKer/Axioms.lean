@@ -59,3 +59,7 @@ import MaskKer.Lemma6
 /-- info: 'V5zCore.MaskKer.blockFree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5zCore.MaskKer.blockFree
+
+/-- info: 'V5zCore.MaskKer.masksInvisible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5zCore.MaskKer.masksInvisible

@@ -234,6 +234,69 @@ theorem blockFree {m nq : ℕ} (c : OpenCoins 28 m nq) (p : Fin 25 → E) (π : 
     simp only [hbits]
     omega
 
+
+/-! ## The masks are invisible to every claim through `kerPoint` -/
+
+theorem maskSel_even (r : Fin kerLayout.maskDim → K) (N N0 : ℕ) (hN : N < 2 ^ 28) (hN0 : N0 < 2 ^ 28)
+    (hg : N / 2 ^ 23 = N0 / 2 ^ 23) (hx : N % 2 ^ 20 = N0 % 2 ^ 20) (ha : N / 2 ^ 22 % 2 = 0)
+    (ha0 : N0 / 2 ^ 22 % 2 = 0) (hf0 : N0 / 2 ^ 20 % 4 = 0) :
+    (kerMaskSel ⟨N, hN⟩).elim 0 r = if N / 2 ^ 20 % 4 = 1 then 0 else (kerMaskSel ⟨N0, hN0⟩).elim 0 r := by
+  simp only [kerMaskSel, hg, hx, ha, ha0, hf0]
+  split_ifs <;> first | rfl | contradiction
+
+/-- A mask's lanes `a = 0` are multiples of `κ`. -/
+theorem maskT_even (r : Fin kerLayout.maskDim → K) {u : Lane} (hu : u 0 = false) (x : Pos) (f : Slot) :
+    toGrid (maskT r) x f u = κ f * toGrid (maskT r) x slot0 u := by
+  have hX := bitsToNat_lt x
+  have hF := bitsToNat_lt f
+  have hU := bitsToNat_lt u
+  have hU2 : bitsToNat u % 2 = 0 := by
+    have h := testBit_bitsToNat u 0
+    rw [hu] at h
+    have h' : (bitsToNat u).testBit 0 = false := h
+    rw [Nat.testBit_zero] at h'
+    simp at h'
+    omega
+  have hS : bitsToNat slot0 = 0 := by
+    rw [← bitsOf_zero_slot, bitsToNat_bitsOf (by norm_num)]
+  have hκ : κ f = if bitsToNat f = 1 then 0 else 1 := by
+    conv_lhs => rw [← bitsOf_bitsToNat f]
+    split_ifs with h
+    · exact slot_one hF h
+    · exact slot_ne_one hF h
+  rw [hκ]
+  show (kerMaskSel (idx x f u)).elim 0 r = _ * (kerMaskSel (idx x slot0 u)).elim 0 r
+  have hi : (idx x f u).val = bitsToNat x + 2 ^ 20 * bitsToNat f + 2 ^ 22 * bitsToNat u := rfl
+  have hi0 : (idx x slot0 u).val = bitsToNat x + 2 ^ 20 * bitsToNat slot0 + 2 ^ 22 * bitsToNat u := rfl
+  rw [hS] at hi0
+  norm_num at hX hF hU
+  have h := maskSel_even r (idx x f u).val (idx x slot0 u).val (idx x f u).isLt (idx x slot0 u).isLt
+    (by rw [hi, hi0]; omega) (by rw [hi, hi0]; omega) (by rw [hi]; omega) (by rw [hi0]; omega)
+    (by rw [hi0]; omega)
+  have h6 : (idx x f u).val / 2 ^ 20 % 4 = bitsToNat f := by rw [hi]; omega
+  rw [h6] at h
+  rw [h]
+  split_ifs
+  · rw [zero_mul]
+  · rw [one_mul]
+
+/-- **The masks are invisible to every claim through `kerPoint`** (`V5zCore.Layout.MasksInvisible`): the lanes
+`a = 1` by the claim's lane bit `0`, the lanes `a = 0` by (C1). -/
+theorem masksInvisible : kerLayout.MasksInvisible := by
+  show ∀ (r : Fin kerLayout.maskDim → K) (p : Fin 25 → E), (maskT r).eval (kerPoint p) = 0
+  intro r p
+  rw [eval_eq]
+  refine Finset.sum_eq_zero fun u _ ↦ ?_
+  by_cases hu : u 0 = true
+  · rw [cubeEq_odd_zero (pL_kerPoint_zero p) hu, zero_mul]
+  · have hu' : u 0 = false := by simpa using hu
+    have hphi : phi (toGrid (maskT r)) (pX (kerPoint p)) (pF (kerPoint p)) u =
+        phi (kapGrid fun x _ ↦ toGrid (maskT r) x slot0 u) (pX (kerPoint p)) (pF (kerPoint p)) u := by
+      simp only [phi, kapGrid]
+      exact Finset.sum_congr rfl fun f _ ↦ congrArg (cubeEq (pF (kerPoint p)) f * ·)
+        (Finset.sum_congr rfl fun x _ ↦ by rw [maskT_even r hu' x f])
+    rw [hphi, phi_kapGrid, eκ_kerPoint, zero_mul, mul_zero]
+
 end
 
 end V5zCore.MaskKer
