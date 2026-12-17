@@ -2081,6 +2081,7 @@ dependencies = [
  "evm_link",
  "fiat_shamir",
  "leanvm_statement",
+ "libc",
  "parallel",
  "pcs",
  "primitives",
@@ -2287,6 +2288,7 @@ version = "0.1.0"
 dependencies = [
  "bench",
  "fiat_shamir",
+ "libc",
  "parallel",
  "pcs",
  "pcs_claim",
