@@ -497,6 +497,13 @@ srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
 
+# v5z (`docs/LEAN_V5Z_PLAN.md` WP-E, `formal/MaskBad`): the share of the opening's coins in the bad sets of Lemmas 3
+# and 6 for `m ≤ 2` out-of-domain points, as proved numbers (`W`'s `h, a` layout, `T`'s kernel layout), the
+# coordinate conditions' consequences (Lemma 4 (b)'s separations), and (N2) at v5z's claim points.
+[[lean_lib]]
+name = "MaskBad"
+srcDir = "../MaskBad"
+globs = ["MaskBad", "MaskBad.+"]
 # WP-C of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskHA`): Lemma 3 for `W`'s `h, a` layout (`docs/ZK_PLAIN_WHIR.md` §3):
 # under (N0)–(N5), every data difference with a zero claim is cancelled in the plain WHIR view by a mask
 # (`V5zCore.Layout.Cancels`), and (V5)'s first block is free (`BlockFree`).
