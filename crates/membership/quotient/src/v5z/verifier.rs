@@ -18,7 +18,8 @@
 //!   Y^3 [(Z'/Z_{P'})(X + v) D_v + Z_{R'}(s + 1) G]`, `G = Y + V + C + X C`.
 //!
 //! The verifier checks one nonzero product (`VerifyError::Degenerate` otherwise): of the inverted `1 + w_k(s)`,
-//! `1 + ζ`, `ζ + D_u D_v`, `s + p_k` (the pins), and of `s` and `Z'(s)`.
+//! `1 + ζ`, `ζ + D_u D_v`, `s + p_k` (the pins), and of `s` and `Z'(s)`. It does not reject `s ∈ K`: soundness does
+//! not need it, and zero knowledge counts `Pr[s ∈ K] = 2^-128` in its `ε_rev` (`V5Z_HIDING.md`).
 
 use fiat_shamir::merkle::Hash;
 use primitives::field::{F64, F192};
@@ -277,8 +278,10 @@ pub fn verify(
 /// The openings of the three claims, one each (plain WHIR: the layouts make them zero knowledge).
 pub struct Openings(pub [opening::Proof; 3]);
 
-/// Open the claims on the tables the proof committed and the index.
-pub fn open(tables: &super::prover::Tables, claims: &Claims, index: &Index) -> Openings {
+/// Open the claims on the tables the proof committed and the index. The tables are taken by value: `W` and `T` are
+/// opened **exactly once each** (`V5Z.md` §2: the zero-knowledge theorems cover one opening a commitment, a second
+/// opening of either at another point would show more than the masks hide), so the API cannot open them twice.
+pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Openings {
     let index: &Committed = index.commit();
     Openings([
         tracing::info_span!("open W").in_scope(|| opening::open(&tables.witness, &claims.witness, Codeword::Free)),

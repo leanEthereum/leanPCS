@@ -11,7 +11,8 @@
 //!   in every group and in-lane position the eight slots `(f, a)` get a vector of `N`, the `K`-kernel of the claim's
 //!   fixed weights (dimension 5): a multiple `μ κ` of `κ = (1, 0, 1, 1)` on the `a = 0` slots (`1 + Y + Y^3 = 0`), the
 //!   four `a = 1` slots uniform. **Dense** in the groups `0 .. MASK_GROUPS` (every position), **sparse** elsewhere
-//!   (positions `x'' < MASK_RUN`), as §9.4 there: the masks Lemma 6's construction needs.
+//!   (positions `x'' <` [`mask_run`]: `2^{r+3}` for the one out-of-domain answer a commitment carries), as §9.4
+//!   there: the masks Lemma 6's construction needs.
 //!
 //! **Randomness.** Every mask word, and the padding rows' words, come from ChaCha12 keyed by the proof's 32-byte key
 //! ([`super::prover::Randomness`]), one stream a task. This is a **CSPRNG**: zero knowledge is then computational
@@ -24,8 +25,23 @@ use rand_chacha::rand_core::{RngCore, SeedableRng};
 /// `T`'s groups whose masks are dense ([`self`], `ZK_PLAIN_WHIR.md` §9.4).
 pub const MASK_GROUPS: usize = 4;
 
-/// The in-lane positions of `T`'s sparse masks: `2^{r+3}`, `2^r > |Q| + 1` (`|Q| ≤ 225` queries at rate `1/2`).
-pub const MASK_RUN: usize = 1 << 11;
+/// The out-of-domain answers a commitment of `T` carries: one ([`pcs_claim`]'s claim; the EIP draft's two would
+/// need a longer [`mask_run`]).
+pub const OOD_ANSWERS: usize = 1;
+
+/// The in-lane positions of `T`'s sparse masks for `2^m` cells (`ZK_PLAIN_WHIR.md` §9.4): `2^{r+3}` for one
+/// out-of-domain answer, `2^{r+5}` for two, `2^r ≥ |Q| + 2` with `|Q|` WHIR's first-round queries on `T`'s `m + 4`
+/// variables at rate `2^-LOG_INV_RATE`. Lemma 6's construction stays inside it (`pcs_claim::mask`'s
+/// `check_kernel_cancellation_at` asserts it, at one and two answers). `2^11` for one answer at `|Q| ≤ 254`.
+pub fn mask_run(m: usize) -> usize {
+    let config = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE).expect("a supported WHIR shape");
+    let r = (config.queries[0] + 2).next_power_of_two().trailing_zeros() as usize;
+    match OOD_ANSWERS {
+        1 => 1 << (r + 3),
+        2 => 1 << (r + 5),
+        _ => unimplemented!("the sparse masks for {OOD_ANSWERS} out-of-domain answers"),
+    }
+}
 
 /// The streams of the key: `W`'s masks, `T`'s, the padding rows.
 pub(crate) const STREAM_W: u64 = 1 << 56;
@@ -196,7 +212,7 @@ pub fn kernel_table(m: usize, data: &TData, key: &[u8; 32]) -> pcs_claim::FreshW
 
 /// `T`'s masks ([`self`]) on `t`, its data written and every other word zero: the four `a = 1` slots uniform, `μ` at
 /// slot `(1,1)` and added at `(0,0)` and `(0,1)`, at every position of the groups `0 .. MASK_GROUPS` and at the
-/// positions `x'' < MASK_RUN` of the others; nothing else written (the rest of the partner lanes stays zero).
+/// positions `x'' <` [`mask_run`]`(m)` of the others; nothing else written (the rest of the partner lanes stays zero).
 /// Stream [`STREAM_T`] `+ 2^24 lane + c` draws the masks of chunk `c` (`2^14` positions) of lane `lane = a + 2 g`.
 pub fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
     let xb = kernel_bits(m);
@@ -204,7 +220,14 @@ pub fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
     assert_eq!(t.len(), 1 << (m + 4));
     const CHUNK: usize = 1 << 14;
     let chunk = CHUNK.min(run);
-    let mask_run = MASK_RUN.min(run);
+    // The sparse run §9.4 asks for: one answer a commitment, `|Q|` from WHIR's configuration of `T`; it holds stage
+    // 1's three positions `< 64`.
+    let mask_run = mask_run(m);
+    assert!(
+        OOD_ANSWERS == 1 && mask_run.is_power_of_two() && mask_run >= 64,
+        "T's sparse masks: 2^(r+3) positions for one out-of-domain answer"
+    );
+    let mask_run = mask_run.min(run);
     // The tasks that mask: `(lane, chunk, words masked)`.
     let tasks: Vec<(usize, usize, usize)> = (0..64)
         .flat_map(|lane| {
@@ -245,4 +268,59 @@ pub fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
             s2[i] += s3[i];
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The prover's pattern on `T` ([`super::super::prover`], the `b` section): the three data columns made from one
+    /// pointer, the first filled with a constant added at its word 0 **through the column** (an `&mut` of the table
+    /// meanwhile would invalidate the other columns' pointer under Stacked Borrows), then the others filled. Small
+    /// enough for Miri: `cargo +nightly miri test -p quotient --lib v5z::layout`.
+    #[test]
+    fn data_columns_are_written_through_their_pointer_alone() {
+        let m = 6;
+        let xb = kernel_bits(m);
+        let mut t = vec![F64::ZERO; 1 << (m + 4)];
+        {
+            // SAFETY: `t` outlives the columns and is not touched but through them while they live. The pointer comes
+            // from a reborrow of the whole table, as `FreshWords`'s `deref_mut` once gave it: an indexed write
+            // `t[..] += ..` between the fills (the old pattern) is then undefined behaviour under Miri.
+            let [q0, q1, p] = unsafe { data_columns(t.as_mut_slice().as_mut_ptr(), m) };
+            let constant = [F64(7), F64(8), F64(9)];
+            let value = |c: usize, l: usize, j: usize| F64((1000 * c + 100 * l + j) as u64);
+            let fill = |c: usize, cols: &[Column; 3], add: bool| {
+                let cols: Vec<&Column> = cols.iter().collect();
+                fill_columns(&cols, 1 << 12, |base, outs| {
+                    for (l, out) in outs.iter_mut().enumerate() {
+                        for (i, o) in out.iter_mut().enumerate() {
+                            *o = value(c, l, base + i);
+                        }
+                    }
+                    if add && base == 0 {
+                        for (out, k) in outs.iter_mut().zip(constant) {
+                            out[0] += k;
+                        }
+                    }
+                });
+            };
+            fill(0, &q0, true);
+            fill(1, &q1, false);
+            fill(2, &p, false);
+            drop((q0, q1, p));
+            for c in 0..3 {
+                for (l, &f) in LIMB_SLOT.iter().enumerate() {
+                    for j in 0..8 << xb {
+                        let at = kernel_index(m, f, 0, 8 * c + (j >> xb), j & ((1 << xb) - 1));
+                        let extra = if c == 0 && j == 0 { constant[l] } else { F64::ZERO };
+                        assert_eq!(t[at], value(c, l, j) + extra, "column {c}, limb {l}, word {j}");
+                    }
+                }
+            }
+        }
+        // Nothing written but the data: slot (1,1), the partner lanes and groups 24.. stay zero.
+        let data = 3 * 3 * (8 << xb);
+        assert_eq!(t.iter().filter(|w| !w.is_zero()).count(), data);
+    }
 }
