@@ -15,7 +15,8 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
 - Membership (`crates/membership`):
   - [`membership/V5Z.md`](membership/V5Z.md): **the protocol (v5z)**: the half domain, three claims, zero knowledge
     over plain WHIR by masked layouts and padding rows; its soundness, zero knowledge, implementation, costs and gas.
-  - [`membership/v5z-overview.tex`](membership/v5z-overview.tex): an informal overview of v5z (LaTeX; build with
+  - [`membership/v5z-overview.tex`](membership/v5z-overview.tex), [`membership/v5z-key-ideas.tex`](membership/v5z-key-ideas.tex):
+    an informal overview of v5z and its key ideas in two pages (LaTeX; build with
     `pdflatex -output-directory=.build`, the PDF stays in the gitignored `.build/`).
   - [`membership/V5Z_POLES.md`](membership/V5Z_POLES.md): v5z's pole condition (P5z), its peeling and proof.
   - [`membership/V5Z_HIDING.md`](membership/V5Z_HIDING.md): v5z's revealed values are uniform by the padding rows.

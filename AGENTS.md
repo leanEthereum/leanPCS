@@ -102,7 +102,7 @@ prover: the earlier protocol ([`docs/membership/PROTOCOL.md`](docs/membership/PR
 
 **Shared.** `crates/pcs_claim` (the EIP's claim, its opening and EVM check); `crates/evm_link` (the compilation and
 assembly into one contract, the claim's wire format, and with the feature `machine` the EVM the contracts run on in
-tests: the membership contract, 4,866 B, and π2's, 14.5 KB, fit EIP-170; π1's own, about 86 KB,
+tests: the membership contract, 4,832 B, and π2's, 14.5 KB, fit EIP-170; π1's own, about 86 KB,
 does not and is built only to test it against its Rust verifier); `crates/vendor/leanvm-c445e3d5` (leanVM's
 `primitives`, `fiat_shamir`, `pcs`, `parallel`, `verifier`, `bench`); `params/` (WHIR's, π1's and π2's soundness bits);
 `formal/` (the Lean 4 proofs, [`formal/README.md`](formal/README.md)).
@@ -116,7 +116,7 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 
 | | ZK Merkle membership (v5z) | leanVM by recursion (128 signatures) |
 |---|---|---|
-| Prover | **1.01 s** (reduction 0.66 s, openings 0.35 s), 12.0 GiB (7.6 without kept codewords): `examples/v5z_bench.rs` on 8 threads of an EPYC 9355P (h4, cores 0–7 idle, the host shared; medians of five, 2026-12-17), not yet `bench.sh`'s interleaved runs on an idle host; 1.82 s on 4 threads (h3), 1.83 s the superseded protocol's | **2.29 s** trace → π1-rec4 → π2 and openings (π1-rec4 0.86 s, its openings 0.18 s, π2 0.74 s, π2's four openings 0.51 s), 15.6 GB |
+| Prover | **1.01 s** (reduction 0.66 s, openings 0.35 s), 11.1 GiB peak (h3): `examples/v5z_bench.rs` on 8 threads of an EPYC 9355P (h4, cores 0–7 idle, the host shared; medians of five, 2026-12-17), not yet `bench.sh`'s interleaved runs on an idle host; **1.82 s on 4 threads** (h3; the superseded protocol 1.83 s there) | **2.29 s** trace → π1-rec4 → π2 and openings (π1-rec4 0.86 s, its openings 0.18 s, π2 0.74 s, π2's four openings 0.51 s), 15.6 GB |
 | The EIP's prover column (+ 0.1 s a claim) | 1.3 s | 3.0 s |
 | Calldata | 321 B (4 zero) | **577 B** (4 zero) |
 | Gas without the frame | 15,580 execution (334 `FIELD_MUL`); the PIOP's frame alone 20,668 (its standard binding) | 31,212 execution; standard 40,396 (the EIP's PIOP column), floor 36,928 |
@@ -124,7 +124,8 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 | With the frame (1 + 32 B a claim) and the PCS gas | **34,752** (97 B, 8,000; floor-bound: 64 · (321 + 97) + 8,000; standard 30,220); +3,072 over the superseded protocol (two more revealed elements) | **63,328** (225 B, `pcs_gas` 12,000 on both sides; the floor binds, standard 55,996) |
 | Deployment | 4,832 B of code, 1,142,221 gas | one contract, 14.3 KB |
 
-- Membership verifier: reduction 0.04 ms, openings 6.1 ms (`examples/v5z_bench.rs`, 2026-12-17). The gas:
+- Membership verifier: reduction 0.04 ms, openings 6.1 ms (301.9 / 277.6 / 334.9 KiB: the witness's, the circuit's
+  and `T`'s; `examples/v5z_bench.rs`, 2026-12-17). The gas:
   `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z.md`](docs/membership/V5Z.md) §8); the
   superseded protocol's figures: [`docs/HISTORY.md`](docs/HISTORY.md).
 - leanVM at 400 signatures (the real proof): 577 B, 35,452 execution; standard 44,624, floor 36,928; 63,328 with the
