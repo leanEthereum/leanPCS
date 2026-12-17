@@ -260,3 +260,15 @@ def evalLinearized (tau : List K) (x : K) : K :=
 
 end PcsQuotient5
 
+
+namespace PcsQuotient5
+
+open PcsQuotient
+
+/-- **The deployed pole condition, as an evaluated check** (the fallback of `docs/LEAN_V5Z_PLAN.md`, WP-K2):
+`peel` resolves every error term of the membership circuit's padded wiring (`2^22` rows). The kernel cannot evaluate
+it at `2^24` cells; `lake exe membership-p5z-check` runs it (compiled), as `membership-wiring-check` runs
+`WiringCheck`. -/
+def P5zChecked : Prop := (peel (paddedSigma (membership 22))).complete = true
+
+end PcsQuotient5

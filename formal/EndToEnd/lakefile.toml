@@ -178,6 +178,12 @@ name = "membership-v5z-differential"
 srcDir = "../Statement5"
 root = "PcsQuotient5Test.Differential"
 
+# The deployed pole condition evaluated (`PcsQuotient5.P5zChecked`: `peel` on the membership circuit's padded wiring).
+[[lean_exe]]
+name = "membership-p5z-check"
+srcDir = "../Statement5"
+root = "PcsQuotient5Test.P5zCheck"
+
 # ---- The end-to-end libraries ----
 
 # `PcsQuotient.KnowledgeSoundness` from the random-permutation transfer and `SoundPcs`'s composition of the EIP's
