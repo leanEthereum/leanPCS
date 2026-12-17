@@ -80,13 +80,13 @@ def emuK : Bool ⊕ β → StateT SimState ProbComp Bool
   | .inl b => pure b
   | .inr x => liftSim (simulateQ (emulate (V x)) (tl x))
 
-/-- **The emulation's error at an outcome**: `2 Qt δ` if the edges do not conflict with the state's and all fits
-below `Lmax`, else `1`. -/
-def emuErr (Qt Lmax : ℕ) : (Bool ⊕ β) × SimState → ℝ≥0∞
+/-- **The emulation's error at an outcome**: `2 Qt δ` if the outcome is `ok` (its tail of at most `Qt` calls), its
+edges do not conflict with the state's and all fits below `Lmax`, else `1`. -/
+def emuErr (ok : β → Prop) (Qt Lmax : ℕ) : (Bool ⊕ β) × SimState → ℝ≥0∞
   | (.inl _, _) => 0
   | (.inr x, s) => by
     classical
-    exact if NoConf (V x) s.2 s.1 ∧ s.1.length + (V x).length + s.2.length + Qt ≤ Lmax then
+    exact if ok x ∧ NoConf (V x) s.2 s.1 ∧ s.1.length + (V x).length + s.2.length + Qt ≤ Lmax then
       2 * Qt * δ (V x) Lmax else 1
 
 variable {V tl}
@@ -106,29 +106,29 @@ theorem run'_emuK (x : β) (s : SimState) :
   rw [Functor.map_map, progImpl_eq]
   simp [emuK, liftSim, StateT.run'_eq]
 
-theorem close_K {Qt Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState)
-    (hQ : ∀ x, QueryCostAtMost (tl x) permutationCallCost Qt) (z : (Bool ⊕ β) × SimState) :
-    CloseF ((progK V tl z.1).run' z.2) ((emuK V tl z.1).run' z.2) (emuErr V Qt Lmax z) ∧
-      CloseF ((emuK V tl z.1).run' z.2) ((progK V tl z.1).run' z.2) (emuErr V Qt Lmax z) := by
+theorem close_K {ok : β → Prop} {Qt Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState)
+    (hQ : ∀ x, ok x → QueryCostAtMost (tl x) permutationCallCost Qt) (z : (Bool ⊕ β) × SimState) :
+    CloseF ((progK V tl z.1).run' z.2) ((emuK V tl z.1).run' z.2) (emuErr V ok Qt Lmax z) ∧
+      CloseF ((emuK V tl z.1).run' z.2) ((progK V tl z.1).run' z.2) (emuErr V ok Qt Lmax z) := by
   rcases z with ⟨b | x, s⟩
   · exact ⟨(CloseF.refl _).mono bot_le, (CloseF.refl _).mono bot_le⟩
   · simp only [emuErr]
     split_ifs with h
-    · obtain ⟨hNC, hlen⟩ := h
+    · obtain ⟨hok, hNC, hlen⟩ := h
       rw [run'_progK, run'_emuK]
       refine ⟨?_, ?_⟩
-      · refine (MerkleHide.CloseF.map (close_prog_emulate (V x) s.2 hL (tl x) (hQ x) s.1 hNC hlen) _).mono ?_
+      · refine (MerkleHide.CloseF.map (close_prog_emulate (V x) s.2 hL (tl x) (hQ x hok) s.1 hNC hlen) _).mono ?_
         calc (Qt : ℝ≥0∞) * δ (V x) Lmax = 1 * Qt * δ (V x) Lmax := by ring
           _ ≤ 2 * Qt * δ (V x) Lmax := by gcongr; norm_num
-      · exact MerkleHide.CloseF.map (close_emulate_prog (V x) s.2 hL (tl x) (hQ x) s.1 hNC hlen) _
+      · exact MerkleHide.CloseF.map (close_emulate_prog (V x) s.2 hL (tl x) (hQ x hok) s.1 hNC hlen) _
     · exact ⟨CloseF.of_one_le le_rfl, CloseF.of_one_le le_rfl⟩
 
 /-- **Programming the edges of an outcome is within the expected `emuErr` of keeping them private.** -/
-theorem within_tl {Qt Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState)
-    (hQ : ∀ x, QueryCostAtMost (tl x) permutationCallCost Qt) (X : StateT SimState ProbComp (Bool ⊕ β))
+theorem within_tl {ok : β → Prop} {Qt Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState)
+    (hQ : ∀ x, ok x → QueryCostAtMost (tl x) permutationCallCost Qt) (X : StateT SimState ProbComp (Bool ⊕ β))
     (s : SimState) :
     Within ((X >>= progK V tl).run' s) ((X >>= emuK V tl).run' s)
-      (∑' z, Pr{let y ← X.run s}[y = z] * emuErr V Qt Lmax z) := by
+      (∑' z, Pr{let y ← X.run s}[y = z] * emuErr V ok Qt Lmax z) := by
   have e : ∀ k : Bool ⊕ β → StateT SimState ProbComp Bool,
       (X >>= k).run' s = X.run s >>= fun z ↦ (k z.1).run' z.2 := by
     intro k
@@ -297,7 +297,7 @@ def bodyX (simX : Bool) {σ γ : Type} (D : Fin wLayout.dataDim → K)
   liftSim (sampleWords wLayout.maskDim) >>= bodyR simX D mid post
 
 /-- The verdict of an outcome that is one. -/
-def verdict {γ : Type} (k : γ → StateT SimState ProbComp Bool) : Bool ⊕ γ → StateT SimState ProbComp Bool
+def verdict {S γ : Type} (k : γ → StateT S ProbComp Bool) : Bool ⊕ γ → StateT S ProbComp Bool
   | .inl b => pure b
   | .inr x => k x
 
@@ -336,6 +336,117 @@ theorem adaptOneBody_eq (simX : Bool) {σ : Type} (D : Fin wLayout.dataDim → K
   · rfl
   · refine bind_congr fun o ↦ ?_
     rw [liftSim_postE, ← h]
+
+/-! ### The hybrid's body after the prefix is `bodyR`, programmed -/
+
+section Hybrid
+
+variable {σ₀ : Type} (simW : Bool) (pre₀ : OracleComp RandomPermutationOracles σ₀)
+  (pre₁ : σ₀ → OracleComp RandomPermutationOracles (Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))))
+  (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+  (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+
+/-- **`W`'s single-table run after the prefix**, `T` programmed: `bodyX` then `progK`. -/
+def coreP (st₁ : σ₁) (D : Fin wLayout.dataDim → K) : StateT SimState ProbComp Bool :=
+  bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁) >>= progK vOf (tTail post₂)
+
+/-- The same, `T`'s leaves kept private: `adaptOne`'s body. -/
+def coreE (st₁ : σ₁) (D : Fin wLayout.dataDim → K) : StateT SimState ProbComp Bool :=
+  bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁) >>= emuK vOf (tTail post₂)
+
+theorem coreE_eq (st₁ : σ₁) (D : Fin wLayout.dataDim → K) :
+    coreE post₁ post₂ simW mid₁ mid₂ st₁ D = adaptOneBody wLayout simW D (midE mid₁ mid₂ st₁) (postE post₁ post₂) :=
+  (adaptOneBody_eq post₁ post₂ simW (σ := σ₃) D (midE mid₁ mid₂ st₁)).symm
+
+/-- **The hybrid's body after the mask**, `bodyR` then `progK`. -/
+theorem hyb_after_mask (st₁ : σ₁) (D : Fin wLayout.dataDim → K) (r : Fin wLayout.maskDim → K) :
+    (do
+      let pW ← (hybPcs simW true).commit wLayout.n (wLayout.table D r).toArray
+      let e₁ ← liftSim (mid₁ st₁ pW.2)
+      match e₁ with
+      | .inl b => pure b
+      | .inr (st₂, tt) => do
+        let pT ← (hybPcs simW true).commit tLayout.n tt
+        let e₂ ← liftSim (mid₂ st₂ pT.2)
+        match e₂ with
+        | .inl b => pure b
+        | .inr (st₃, cW, clW) => do
+          let oW ← simOpen pW.1 cW clW
+          let e₃ ← liftSim (post₁ st₃ oW)
+          match e₃ with
+          | .inl b => pure b
+          | .inr (st₄, cT, clT) => do
+            let oT ← simOpen pT.1 cT clT
+            liftSim (post₂ st₄ oT) : StateT SimState ProbComp Bool) =
+      bodyR simW D (midE mid₁ mid₂ st₁) (postPre post₁) r >>= progK vOf (tTail post₂) := by
+  have h : progK vOf (tTail post₂) = verdict (fun x : TIn σ₄ ↦ progK vOf (tTail post₂) (.inr x)) := by
+    funext z; rcases z with b | x <;> rfl
+  rw [h, bodyR_bind, hybPcs_commit_oneW]
+  refine bind_congr fun pW ↦ ?_
+  simp only [midE, liftSim, simulateQ_bind, bind_assoc]
+  refine bind_congr fun e₁ ↦ ?_
+  rcases e₁ with b | ⟨st₂, tt⟩
+  · simp
+  · dsimp only
+    rw [hybPcs_commit_oneT, oneCommit_T]
+    simp only [simulateQ_bind, bind_assoc, bind_map_left, liftSim]
+    refine bind_congr fun pT ↦ ?_
+    refine bind_congr fun e₂ ↦ ?_
+    rcases e₂ with b | ⟨st₃, cW, clW⟩
+    · simp
+    · simp only [simulateQ_pure, pure_bind]
+      refine bind_congr fun oW ↦ ?_
+      rw [← h, ← postProg_eq]
+      rfl
+
+/-- **The hybrid's body**: the prefix (`pre₀`, the mask, `pre₁`), then `bodyR` and `progK`. -/
+theorem adaptBodyW2_eq :
+    adaptBodyW2 simW true pre₀ pre₁ mid₁ mid₂ post₁ post₂ = (do
+      let st₀ ← liftSim pre₀
+      let r ← liftSim (sampleWords wLayout.maskDim)
+      let e ← liftSim (pre₁ st₀)
+      verdict (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦
+        bodyR simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁) r >>= progK vOf (tTail post₂)) e) := by
+  unfold adaptBodyW2
+  refine bind_congr fun st₀ ↦ bind_congr fun r ↦ bind_congr fun e ↦ ?_
+  rcases e with b | ⟨st₁, D⟩
+  · rfl
+  · exact hyb_after_mask post₁ post₂ simW mid₁ mid₂ st₁ D r
+
+end Hybrid
+
+/-! ### The mask drawn after the prefix -/
+
+/-- **A draw that leaves the state alone commutes with any step**, in distribution. -/
+theorem swap_indep {S α β γ : Type} {m : StateT S ProbComp α} {p : ProbComp α} (hm : StateIndep m p)
+    (n : StateT S ProbComp β) (k : α → β → StateT S ProbComp γ) (s : S) :
+    (do let a ← m; let b ← n; k a b).run s =ᵈ (do let b ← n; let a ← m; k a b).run s := by
+  simp only [StateT.run_bind, hm s, bind_map_left]
+  refine (OracleComp.EvalDistEq.bind_bind_swap p (n.run s) fun a z ↦ (k a z.1).run z.2).trans ?_
+  refine EvalDistEq.bind_right _ fun z ↦ ?_
+  rw [hm z.2, bind_map_left]
+
+theorem verdict_indep {S α γ : Type} {m : StateT S ProbComp α} {p : ProbComp α} (hm : StateIndep m p)
+    (F : γ → α → StateT S ProbComp Bool) (e : Bool ⊕ γ) (s : S) :
+    (do let a ← m; verdict (fun y ↦ F y a) e).run s =ᵈ (verdict (fun y ↦ m >>= F y) e).run s := by
+  rcases e with b | y
+  · simp only [verdict, StateT.run_bind, hm s, bind_map_left, StateT.run_pure]
+    exact OracleComp.EvalDistEq.bind_const _ _
+  · rfl
+
+/-- **The prefix, then the single-table run** (the mask drawn after `pre₁`), in distribution. -/
+theorem prefix_swap {S σ₀ α γ : Type} {m : StateT S ProbComp α} {p : ProbComp α} (hm : StateIndep m p)
+    (A : StateT S ProbComp σ₀) (B : σ₀ → StateT S ProbComp (Bool ⊕ γ)) (F : γ → α → StateT S ProbComp Bool)
+    (s : S) :
+    (do let a ← A; let r ← m; let e ← B a; verdict (fun y ↦ F y r) e).run' s =ᵈ
+      (do let a ← A; let e ← B a; verdict (fun y ↦ m >>= F y) e).run' s := by
+  simp only [StateT.run'_eq]
+  refine EvalDistEq.map_congr _ ?_
+  simp only [StateT.run_bind]
+  refine EvalDistEq.bind_right _ fun z ↦ ?_
+  refine (swap_indep hm (B z.1) (fun r e ↦ verdict (fun y ↦ F y r) e) z.2).trans ?_
+  simp only [StateT.run_bind]
+  exact EvalDistEq.bind_right _ fun w ↦ verdict_indep hm F w.1 w.2
 
 end
 
