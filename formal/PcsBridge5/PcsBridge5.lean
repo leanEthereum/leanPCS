@@ -7,6 +7,9 @@ import PcsBridge5.Tau5
 import PcsBridge5.Constants
 import PcsBridge5.Pins
 import PcsBridge5.Accepts
+import PcsBridge5.Index
+import PcsBridge5.CellsRead
+import PcsBridge5.Deployed
 
 /-!
 # `PcsBridge5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's claims as `formal/Kc5`'s decision
@@ -23,6 +26,9 @@ On `Kc5Deployed.deployedParams5` over mumbai's `K ⊂ E`:
 | `Constants.lean` | the instance's fixed polynomials at `s`: `vT'_eval` (`w₂₃`), `vRows1_eval` (`rowsNextAt5`), `cofPins_mul_nodE` |
 | `Pins.lean` | `kap_eq`: `(Z'/Z_{P'})(s)(x + v(s)) = Z'(s) · pinnedAt5` |
 | `Accepts.lean` | **`accepts_of_claims5`**, `claimsAt5_spec`, `claimsAt5_lengths`, **`y3_not_mem_range`** |
+| `Index.lean` | **`index5`**: the committed wiring table as `Kc5`'s index (`hu`, `hv`) |
+| `CellsRead.lean` | **`cells_readW5`**: the extractor's cells (`cellsOfW5`) are `Kc5.cells` of `readW5` |
+| `Deployed.lean` | **`accepts_of_claims5_deployed`**: at `index5` |
 -/
 
 /-- info: 'PcsBridge5.accepts_of_claims5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -48,3 +54,11 @@ On `Kc5Deployed.deployedParams5` over mumbai's `K ⊂ E`:
 /-- info: 'PcsBridge5.wData_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms PcsBridge5.wData_eq
+
+/-- info: 'PcsBridge5.accepts_of_claims5_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsBridge5.accepts_of_claims5_deployed
+
+/-- info: 'PcsBridge5.cells_readW5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PcsBridge5.cells_readW5
