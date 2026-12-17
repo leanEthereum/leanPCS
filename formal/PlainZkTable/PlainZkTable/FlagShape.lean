@@ -122,6 +122,47 @@ theorem postA_shape (p : Fin L.dv → E) (t₁ t₂ : Table L.n) (arr : Array Di
   refine ShapeEq.bind' (runFromTH_shape false _ _ _ _ _ _ _ _ _ (ts_pcsOpening _ _ _ _ _ _ _)
     (ss_pcsOpeningScript _ _ _ _ _ _ _ _ _) hef (by simp)) fun r r' hr ↦ ?_
   exact ShapeEq.pure' ⟨by simp only [Option.isNone_map]; exact hr.1, rfl, rfl, hr.2⟩
+/-! ## The run in two parts -/
+
+/-- The tree of the table over leaf levels. -/
+def treeA (t : Table L.n) (lv : Array (Array Digest)) : Tree :=
+  ⟨L.n - laneFold + logInvRate, stackWordFast L.n logInvRate t.toArray, lv⟩
+
+/-- The commitment. -/
+def comA (t : Table L.n) (lv : Array (Array Digest)) (z : List E) : Commitment :=
+  ⟨(treeA L t lv).root, tableEval t.toArray z⟩
+
+/-- The claim. -/
+def claimA (p : Fin L.dv → E) (t : Table L.n) : Claim :=
+  ⟨List.ofFn (L.point p), tableEval t.toArray (List.ofFn (L.point p))⟩
+
+/-- The first part, before the table: the levels and the out-of-domain point. -/
+def pre0 (arr : Array Digest) (s : FS) : Array (Array Digest) × List E × FS :=
+  let r0 := (levelsWithHash Hf (L.n - laneFold + logInvRate) arr).run s
+  let r1 := (oodPointWithH Hf L.n (⟨L.n - laneFold + logInvRate, fun _ ↦ [], r0.1.toArray⟩ : Tree).root).run r0.2
+  (r0.1.toArray, r1.1, r1.2)
+
+/-- The second part, from the commitment and the claim: the opening's sponge and out-of-domain point. -/
+def pre1 (σ : FS) (com : Commitment) (claim : Claim) : List E × Sponge × FS :=
+  let r2 := (pcsSpongeWithH Hf fpop com claim).run σ
+  let r3 := (Compile.absorb fpop r2.1 (digestScalars com.root).1 dsObserve).run r2.2
+  let r4 := (Compile.absorb fpop r3.1 (digestScalars com.root).2 dsObserve).run r3.2
+  let r5 := (oodPointWithH Hf claim.point.length com.root).run r4.2
+  (r5.1, r4.1, r5.2)
+
+/-- **The run in parts**: what precedes the opening reads the table only through the commitment and the claim. -/
+theorem postA_run' (p : Fin L.dv → E) (t : Table L.n) (arr : Array Digest) (s : FS) :
+    (postA Hf fpop L p t arr).run s =
+      let q := pre0 L arr s
+      let com := comA L t q.1 q.2.1
+      let cl := claimA L p t
+      let u := pre1 q.2.2 com cl
+      let r6 := (runFromTH Hf fpop nonceFuel (verifyStackedOpening cl.point.length logInvRate
+        (pcsStackClaims u.1 com cl)) (some (pcsOpeningScript cl.point.length t.toArray u.1 com cl))
+        u.2.1 [treeA L t q.1]).run u.2.2
+      (((com, r6.1.1.map fun v ↦ ⟨(digestScalars com.root).1 :: (digestScalars com.root).2 :: v.1, v.2⟩),
+        q.2.1, u.1, r6.1.2), r6.2) := rfl
+
 end
 
 end V5zCore.PlainZkTable

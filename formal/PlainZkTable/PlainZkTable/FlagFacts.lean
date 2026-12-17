@@ -166,6 +166,26 @@ theorem coins_W (nq : ℕ) (p : Fin L.dv → E) (F : KeccakState → KeccakState
       (runA L p t₀ dg (Wf L p F t₀ dg)).1.2.2.2 := by
   rw [run_W, idCoins_eq]
 
+/-! ## Tables with one view make one run -/
+
+/-- A traced run's relation from agreeing along the path. -/
+theorem runFromTH_corrF {γ α β : Type} (strict : Bool) (P : Prog γ) (S₁ : Option (Script α))
+    (S₂ : Option (Script β)) (sp : Sponge) (cs₁ cs₂ : List Tree) (st : FS)
+    (h : CorrF nonceFuel strict P S₁ S₂ sp cs₁ cs₂ st) :
+    ((runFromTH Hf fpop nonceFuel P S₁ sp cs₁).run st).2 = ((runFromTH Hf fpop nonceFuel P S₂ sp cs₂).run st).2 ∧
+    ((runFromTH Hf fpop nonceFuel P S₁ sp cs₁).run st).1.1.isNone =
+      ((runFromTH Hf fpop nonceFuel P S₂ sp cs₂).run st).1.1.isNone ∧
+    (strict = true → (runFromTH Hf fpop nonceFuel P S₁ sp cs₁).run st = (runFromTH Hf fpop nonceFuel P S₂ sp cs₂).run st) ∧
+    ((runFromTH Hf fpop nonceFuel P S₁ sp cs₁).run st).1.2 = ((runFromTH Hf fpop nonceFuel P S₂ sp cs₂).run st).1.2 := by
+  rw [runFromTH_run_feed, runFromTH_run_feed]
+  obtain ⟨h1, h2, h3, h4⟩ := runFrom_corrF nonceFuel strict P S₁ S₂ sp cs₁ cs₂ st h
+  exact ⟨h1, h2, fun hs ↦ by rw [h3 hs, h4], h4⟩
+
+/-- Two trees of one height and levels open alike where their words agree. -/
+theorem opening_word (ht : ℕ) (w₁ w₂ : Word) (lv : Array (Array Digest)) (q : ℕ) (h : w₁ (q % 2 ^ ht) = w₂ (q % 2 ^ ht)) :
+    (⟨ht, w₁, lv⟩ : Tree).opening q = (⟨ht, w₂, lv⟩ : Tree).opening q := by
+  simp only [Tree.opening, h]
+
 end
 
 end V5zCore.PlainZkTable
