@@ -9,3 +9,6 @@ import MerkleHide.Bound
 import MerkleHide.IdealHyb
 import MerkleHide.Leaves
 import MerkleHide.Keccak
+import MerkleHide.Main
+import MerkleHide.KeccakMain
+import MerkleHide.Axioms
