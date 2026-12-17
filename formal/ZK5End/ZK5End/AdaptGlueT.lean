@@ -29,6 +29,9 @@ pointwise (`embedT_toArray`, by `MaskKer.embed_eq_table`).
 * **`adaptiveSimT_of_adaptOne`**: `(∀ Qpre, AdaptOne tLayout good ε Qpre) → AdaptiveSimT good false qo ε`, given
   that `W`'s commitment makes at most `qo` calls and its opening of a claim of at most `wLayout.n` coordinates too
   (`AdaptOne` is applied with `Q - Qpre`, so `ε ((Q - Qpre) + Qpre) = ε Q`).
+* **`adaptiveSimT_of_adaptOne_qoW`**: the same with `W`'s calls explicit, `qoW = max (comCost 26) (qpo 26)`
+  (`queryCost_commitmentWith`: `5 · 2^21 + 26` calls; `queryCost_proveClaimWithW`: `qpo 26`, by mumbai's block counts
+  through `implR`).
 -/
 
 open OracleComp OracleSpec Common
@@ -553,6 +556,71 @@ theorem adaptiveSimT_of_adaptOne {good : List E → Prop} {qo : ℕ} {ε : ℕ �
     rw [kerG_adapt, kerG_adapt, kerG_flag]
     exact h
 
+/-! ### `W`'s calls, explicitly -/
+
+section WCost
+
+open LeanVM.Protocol.Compile.Rom (implH implF)
+open V5zCore.PlainZkTable (implR qpo blk)
+open LeanVM (KeccakCalls)
+
+/-- Absorbing `n + 1` blocks over `π` is `n + 1` calls of `π`. -/
+theorem queryCost_absorbWithR (n : ℕ) : ∀ (s : KeccakState) (d : List UInt8),
+    QueryCostAtMost (absorbWith queryPermutation n s d) permutationCallCost (n + 1) := by
+  induction n with
+  | zero =>
+    intro s d
+    simp only [absorbWith]
+    unfold absorbBlockWith queryPermutation
+    exact isWeightBound_query permutationCallCost _
+  | succ n ih =>
+    intro s d
+    simp only [absorbWith]
+    refine (QueryCostAtMost.bind (b := n + 1)
+      (?_ : QueryCostAtMost (absorbBlockWith queryPermutation s (List.take rate d)) permutationCallCost 1)
+      fun s' ↦ ih s' (List.drop rate d)).mono (by omega)
+    unfold absorbBlockWith queryPermutation
+    exact isWeightBound_query permutationCallCost _
+
+/-- Each call of Keccak-256 or Keccak-f[1600] in the model is at most its blocks' calls of `π`. -/
+theorem queryCost_implR (t : KeccakCalls.Domain) :
+    QueryCostAtMost (implR t) permutationCallCost (LeanVM.Rpm.hashBlocks t) := by
+  rcases t with x | s
+  · simp only [implR, KeccakHash.keccak256With, LeanVM.Rpm.hashBlocks]
+    exact ((queryCost_absorbWithR _ _ _).bind (b := 0) fun _ ↦ isWeightBound_pure _ _ _).mono (by simp [rate])
+  · exact isWeightBound_query permutationCallCost _
+
+/-- **A commitment of `2^μ` words makes at most `comCost μ` calls of `π`** (`5 · 2^(μ − 5) + μ`). -/
+theorem queryCost_commitmentWith (μ : ℕ) (t : Array K) :
+    QueryCostAtMost (commitmentWith queryPermutation μ t) permutationCallCost
+      (E2ECompleteness.Pcs.Cost.comCost μ) := by
+  rw [E2ECompleteness.Pcs.commitmentWith_eqH, show keccak256With queryPermutation = implH implR from rfl,
+    ← E2ECompleteness.Pcs.simulateQ_commitmentWithH]
+  exact isWeightBound_simulateQ implR LeanVM.Rpm.hashBlocks permutationCallCost queryCost_implR
+    (E2ECompleteness.Pcs.Cost.qc_commitmentWithH μ t)
+
+/-- **An opening of a claim of at most `wLayout.n` coordinates makes at most `qpo wLayout.n` calls of `π`.** -/
+theorem queryCost_proveClaimWithW (tree : Tree) (t : Array K) (c : Commitment) (cl : Claim)
+    (hv : cl.point.length ≤ wLayout.n) :
+    QueryCostAtMost (proveClaimWith queryPermutation nonceFuel tree t c cl) permutationCallCost (qpo wLayout.n) := by
+  rw [E2ECompleteness.Pcs.proveClaimWith_eqH, show keccak256With queryPermutation = implH implR from rfl,
+    show queryPermutation = implF implR from rfl, ← E2ECompleteness.Pcs.simulateQ_proveClaimWithH]
+  exact isWeightBound_simulateQ implR LeanVM.Rpm.hashBlocks permutationCallCost queryCost_implR
+    (E2ECompleteness.Pcs.Cost.cost_proveClaimWithH nonceFuel tree t c cl wLayout.n (blk wLayout.n) hv
+      (by unfold blk; rw [V5zCore.wLayout_n]; norm_num))
+
+/-- **`W`'s two operations' calls**: its commitment (`comCost 26 = 5 · 2^21 + 26`) and its opening of a claim of at
+most `26` coordinates (`qpo 26`), the larger. -/
+def qoW : ℕ := max (E2ECompleteness.Pcs.Cost.comCost wLayout.n) (qpo wLayout.n)
+
+/-- **`AdaptiveSimT` from `AdaptOne tLayout`**, `W`'s calls counted `qoW` each. -/
+theorem adaptiveSimT_of_adaptOne_qoW {good : List E → Prop} {ε : ℕ → ℝ≥0∞}
+    (hA : ∀ Qpre, AdaptOne tLayout good ε Qpre) : AdaptiveSimT good false qoW ε :=
+  adaptiveSimT_of_adaptOne hA (fun t ↦ (queryCost_commitmentWith _ t).mono (le_max_left _ _))
+    fun tree t c cl hv ↦ (queryCost_proveClaimWithW tree t c cl hv).mono (le_max_right _ _)
+
+end WCost
+
 end
 
 end V5z.StepWT
@@ -560,3 +628,7 @@ end V5z.StepWT
 /-- info: 'V5z.StepWT.adaptiveSimT_of_adaptOne' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.adaptiveSimT_of_adaptOne
+
+/-- info: 'V5z.StepWT.adaptiveSimT_of_adaptOne_qoW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.adaptiveSimT_of_adaptOne_qoW
