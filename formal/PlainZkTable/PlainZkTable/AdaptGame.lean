@@ -81,15 +81,20 @@ def rstep {β R DS : Type} (c : OracleComp (KeccakState →ₒ KeccakState) β) 
 first's output and the input. A query out of turn is answered `default`, the state kept. -/
 def astep (c₁ : Ω → (Fin N → Digest) → OracleComp (KeccakState →ₒ KeccakState) A) (pub : A → P)
     (c₂ : Ω → (Fin N → Digest) → A → I → OracleComp (KeccakState →ₒ KeccakState) Out) (ω : Ω) :
-    ADS N A I Out → ADQ N I → ADA P Out × ADS N A I Out
-  | _, .inl dg => rstep (c₁ ω dg) (fun a ↦ .inl (pub a)) (dg, .commit []) fun a ↦ (dg, .asked a)
-  | (dg, .commit h), .inr (.inl y) =>
-    rstep (advance (c₁ ω dg) (h ++ [y])) (fun a ↦ .inl (pub a)) (dg, .commit (h ++ [y])) fun a ↦ (dg, .asked a)
-  | (dg, .opening a i h), .inr (.inl y) =>
-    rstep (advance (c₂ ω dg a i) (h ++ [y])) .inr (dg, .opening a i (h ++ [y])) fun o ↦ (dg, .done a i o)
-  | (dg, .asked a), .inr (.inr i) =>
-    rstep (c₂ ω dg a i) .inr (dg, .opening a i []) fun o ↦ (dg, .done a i o)
-  | s, _ => (.inl default, s)
+    ADS N A I Out → ADQ N I → ADA P Out × ADS N A I Out := fun s q ↦
+  match q with
+  | .inl dg => rstep (c₁ ω dg) (fun a ↦ .inl (pub a)) (dg, .commit []) fun a ↦ (dg, .asked a)
+  | .inr (.inl y) =>
+    match s with
+    | (dg, .commit h) =>
+      rstep (advance (c₁ ω dg) (h ++ [y])) (fun a ↦ .inl (pub a)) (dg, .commit (h ++ [y])) fun a ↦ (dg, .asked a)
+    | (dg, .opening a i h) =>
+      rstep (advance (c₂ ω dg a i) (h ++ [y])) .inr (dg, .opening a i (h ++ [y])) fun o ↦ (dg, .done a i o)
+    | s => (.inl default, s)
+  | .inr (.inr i) =>
+    match s with
+    | (dg, .asked a) => rstep (c₂ ω dg a i) .inr (dg, .opening a i []) fun o ↦ (dg, .done a i o)
+    | s => (.inl default, s)
 
 /-- **The two-phase replay oracle**: `astep`; the leaves revealed once the second phase has output (`rev i o`). -/
 def adaptOracle (c₁ : Ω → (Fin N → Digest) → OracleComp (KeccakState →ₒ KeccakState) A) (pub : A → P)
