@@ -72,16 +72,16 @@ check (`V5z/End.lean`).
   deployed prover (mumbai's plain WHIR prover on the masked layouts, the masks and padding words uniform) against the
   explicit simulator `simulator5` (a function of the statement only, `simulator5_eq_with`) in the programmable
   random-permutation model, by the hybrid chain real → `W` simulated → `T` simulated → revealed scalars uniform
-  ([`ZK5End/README.md`](ZK5End/README.md)), `ζ Q = ζW Q + ζT Q + [εRevealBad + (εW + εT + 2^-128 + εfsSim)]`
-  (`εRevealBad = |K|^11/|K|^315,689`, `εfsSim ≤ 2^-160`). The last step is proved but for the masks' uniformity
-  (`V5z.End.stepReveal`): `X, C, Y, V` within `εRevealBad` of uniform (`valuesClose_closed`, from
-  `Zk5Reveal.revealedUniform5` and the row count) and the simulator's challenge phase at good points
-  (`phaseGood5`). **Hypotheses still open**: `StepW ζW`, `StepT ζT` (Theorems 1 and 5 of
-  [`ZK_PLAIN_WHIR.md`](../docs/ZK_PLAIN_WHIR.md) with the claim point chosen after the commitment, lifted to v5z;
-  `PlainZkTable` proves them at a point fixed before it; their bounds are left free until proved), `MaskWUniform GW`,
-  `MaskTUniform GT` (each table's out-of-domain answer uniform over its masks at the points of `GW`, `GT`), with
-  `εW`, `εT` the probabilities of a uniform point outside `GW`, `GT`. Single proof, the distinguisher's queries after
-  it. Deployed, the masks come from ChaCha12 under a Keccak-256 KDF, so zero knowledge is computational there.
+  ([`ZK5End/README.md`](ZK5End/README.md)), `ζ Q = ζW Q + ζT Q + εReveal`, `εReveal = |K|^11/|K|^315,689 +
+  7 · 2^-128 + εfsSim ≈ 2^-125.2` (`εfsSim ≤ 2^-160`). The last step is **proved with no hypothesis**
+  (`V5z.End.stepReveal`): `X, C, Y, V` within `|K|^11/|K|^315,689` of uniform (`valuesClose_closed`, from
+  `Zk5Reveal.revealedUniform5` and the row count), `W`'s and `T`'s out-of-domain answers uniform over their masks at
+  the good points (`MaskUniform.maskWUniform`, `maskTUniform`; a uniform point is bad with probability `3 · 2^-128`
+  each), the simulator's challenge phase at good points (`phaseGood5_masks`). **Hypotheses still open**: `StepW ζW`,
+  `StepT ζT` (Theorems 1 and 5 of [`ZK_PLAIN_WHIR.md`](../docs/ZK_PLAIN_WHIR.md) with the claim point chosen after
+  the commitment, lifted to v5z; `PlainZkTable` proves them at a point fixed before it; their bounds are left free
+  until proved). Single proof, the distinguisher's queries after it. Deployed, the masks come from ChaCha12 under a
+  Keccak-256 KDF, so zero knowledge is computational there.
 - **The EVM contract is the verifier.** `Evm5.evm_accepts_iff_verifyWith` (`Evm5/Contract.lean`;
   `V5z.End.contract_iff_verifier`): on a statement's and proof's calldata (321 bytes, no selector), the contract's
   recorded graph (`Evm5/Graph.lean`, written by `crates/membership/evm/src/lean5.rs`), with the stored index commitment
@@ -302,7 +302,7 @@ on `RecStatement/Data.lean` being the Rust's data.
 | Trusted | the Lean kernel and three axioms; Keccak-f[1600] a random permutation, Keccak-256 its sponge; mumbai's definitions (Keccak, the model, `verifyStackedOpening`, the decoders, its plain WHIR prover); the prover's randomness uniform (v5z's masks and padding rows: ChaCha12 under a Keccak-256 KDF, `Randomness::derive`, so computational ZK) | the same; the deployed Rust provers for completeness |
 | Tested against the Rust | v5z: `Statement5` (`membership-v5z-differential`), the padded wiring's two transcriptions (`membership-sigma-agree`), bytecode = graph (`graph5_lean_is_current`); the superseded protocol (main `7e6d353c`, now frozen vectors): the Statement (`membership-differential`: 121 reductions, 18 honest and tampered proofs at `2^17` rows, the small, toy and membership circuits' commitments, all agreeing); the Statement's prover (the reduction's stream at `2^17` rows, and its proof accepted); the circuit's rows and σ (`kc3-dump-circuit`, SHA-256 `7b73dc3b…`); bytecode = graph (`graph_lean_is_current`, `Implementation/Diff.lean` on 1000 calldata); `FIELD_MUL` = `mulE` by vectors; `pcs_claim::verify` = `pcsOpening` (`WhirBridge/Test/CheckPcs.lean`) | π1's verifier (`UniKeccakTest/Runner.lean`: 134/134 verifier and 14/14 terminal vectors, the real π1-rec4 proofs among them); the verifier's tables, the block's rows and terminal, `sha3Step`; the circuit compiler on π1-rec4's graph (`rec-circuit-diff`, `rec-circuit-keccak`: the Rust's circuit byte for byte; `padCounts` on 202 cases); π2's Lean prover on 3/3 vectors (roots, IV, stream); `RecStatement/Data.lean` is what the Rust emits (`keccak_statement_data_is_current`); the bytecode is π2's Rust verifier by the Rust's tests (`parity`) |
 | Evaluated, not proved | v5z: none in its end theorems ((P5z) and the row count are proved; `membership-p5z-check` evaluates (P5z) too); the superseded protocol: `WiringCheck` (completeness's hypothesis, `membership-wiring-check`) | `GraphsAgreeK4`, `DigestChecked`, `SetupRootChecked`, `IvChecked` (at the reference setup commitment and three IVs) |
-| Not covered | v5z's zero knowledge's open hypotheses (`StepW`, `StepT`, `MaskWUniform`, `MaskTUniform`) and completeness, until proved; simulation-extractability; ZK with queries before the proof, or for several proofs; the RPM theorems and the EVM one do not formally compose; `StatementBinds` (immediate, not proved); pruned Merkle paths | the model gap (π1-rec4 in the RPM, π2's circuit at Keccak-f[1600]); `PatchChecked` and `IvChecked` at other setup commitments; other shapes than the reference; no Lean differential run of π2's verifier |
+| Not covered | v5z's zero knowledge's open hypotheses (`StepW`, `StepT`) and completeness, until proved; simulation-extractability; ZK with queries before the proof, or for several proofs; the RPM theorems and the EVM one do not formally compose; `StatementBinds` (immediate, not proved); pruned Merkle paths | the model gap (π1-rec4 in the RPM, π2's circuit at Keccak-f[1600]); `PatchChecked` and `IvChecked` at other setup commitments; other shapes than the reference; no Lean differential run of π2's verifier |
 
 ## Libraries
 
@@ -340,7 +340,7 @@ on `RecStatement/Data.lean` being the Rust's data.
 | `MaskHA`, `MaskKer`, `MaskBad`, `N2Claims` | Lemma 3 (`W`'s `h, a` layout), Lemma 6 (`T`'s kernel layout), the bad coins' share, (N2) at v5z's claim points |
 | [`PlainZkTable`](PlainZkTable/README.md) | Theorems 1 and 5: one plain WHIR opening of a masked layout hides the data beyond the claim |
 | `Zk5Reveal`, `Zk5FS` | the revealed values uniform by the padding rows; v5z's Fiat–Shamir phase |
-| [`ZK5End`](ZK5End/README.md) | the simulator, the hybrid chain, the revealed scalars' step, the simulator's phase |
+| [`ZK5End`](ZK5End/README.md) | the simulator, the hybrid chain, the revealed scalars' step (the values, the masks' uniformity, the simulator's phase) |
 | `Evm5` | the v5z contract is v5z's verifier |
 | `Statement5` (`PcsQuotient5`) | v5z (`docs/membership/V5Z.md`) transcribed from `crates/membership/quotient/src/v5z`: the half-domain wiring and `peel`, the index, the masked layouts (proved equal to `V5zCore`'s `haLayout`, `kerLayout` and their points: `Bridge.lean`), the reduction to three claims (`reduceWith5`, transcript `membership-v5z` in `V5zCore.transcript5`'s order), the verifier, the honest prover (`proveWithPcs5`) and its randomness (ChaCha12 under a Keccak-256 KDF, `Random.lean`); differential-tested (`membership-v5z-differential`) |
 
@@ -390,7 +390,7 @@ lines' vectors are the deployed Rust's.
    simulation of about 1,200 lines of the builder).
 3. **Other shapes**: π1's closed bounds are at the reference shape.
 4. **Membership (v5z)**: zero knowledge's open hypotheses (`StepW`, `StepT`: Theorems 1 and 5 with the point chosen
-   after the commitment, lifted to v5z; `MaskWUniform`, `MaskTUniform`); completeness (`Completeness5`). The
+   after the commitment, lifted to v5z); completeness (`Completeness5`). The
    superseded protocol: `WiringCheck` by a kernel proof. Both: zero knowledge with a pre-proof phase;
    simulation-extractability; a few lemmas duplicated between the soundness and completeness lines
    (`Soundness/PcsVH*.lean`, `tableEval_eq_mle`, `tau_systemL`).

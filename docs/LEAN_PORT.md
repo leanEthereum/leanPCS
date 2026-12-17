@@ -14,14 +14,12 @@ Ported (`zk-plain-whir`), gathered in `formal/V5z` (`V5z.End.*`, `formal/v5z-bui
 knowledge soundness with no hypothesis (`V5z.knowledgeSoundness`, `ksBound5_le`: 126 bits as `Q/ε`), the contract =
 the verifier (`Evm5.evm_accepts_iff_verifyWith`), (P5z) and the row count proved from the circuit's structure
 (`Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count`), zero knowledge of the deployed prover over plain WHIR with
-no `PcsZeroKnowledge` hypothesis (`V5z.End.zeroKnowledge`; the revealed values and the simulator's challenge phase
-proved). What remains:
+no `PcsZeroKnowledge` hypothesis (`V5z.End.zeroKnowledge`; the revealed scalars' step proved: the values, the masks'
+uniformity, the simulator's challenge phase). What remains:
 
 - **`StepW`, `StepT`**: Theorems 1 and 5 (`PlainZkTable`, at a claim point fixed before the commitment) with the
   point chosen after the commitment, lifted to v5z (the reduction runs the rest of the proof with the witness), at
   the bounds their proofs give.
-- **`MaskWUniform`, `MaskTUniform`**: each table's out-of-domain answer uniform over its masks at the good points
-  (Theorems 1 and 5's (V1)), with the good points' probabilities.
 - **Completeness** (`Completeness5`, WP-Q): the honest tables are F1's messages, `b`'s denominator, the masked
   openings accepted.
 - As for the superseded protocol: zero knowledge with a pre-proof phase; simulation-extractability.

@@ -14,7 +14,7 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
 * `knowledgeSoundness`, `ksBound_le` (`Soundness5`): knowledge soundness of the deployed membership proof, **no
   hypothesis**, and its error in numbers.
 * `zeroKnowledge`, `stepReveal` (`ZK5End`): zero knowledge of the deployed prover over **plain WHIR** (no
-  `PcsZeroKnowledge` hypothesis), under the named hypotheses still open (`StepW`, `StepT`, the masks' uniformity).
+  `PcsZeroKnowledge` hypothesis); the revealed scalars' step proved; `StepW`, `StepT` still hypotheses.
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
 * `poleCondition`, `rowCount` (`Kc5Circuit`): (P5z) of the deployed circuit, proved from its structure; its
   used rows counted in the kernel.
@@ -43,37 +43,35 @@ theorem ksBound_le (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
     Soundness5.ksBound5 Q ≤ ((Q + 2 ^ 22 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 126 + (2 : ℝ≥0∞)⁻¹ ^ 378 :=
   Soundness5.ksBound5_le Q hQ
 
-/-- **The revealed scalars' step, proved but for the masks' uniformity** (`V5z.stepReveal_parts` with
-`V5z.Values.valuesClose_closed` and `V5z.phaseGood5`): with both tables simulated, the hybrid is within
-`εRevealBad + (εW + εT + 2^-128 + εfsSim)` of the simulator, `εfsSim ≤ 2^-160`, given `MaskWUniform GW`,
-`MaskTUniform GT` (each table's out-of-domain answer uniform over its masks at the points of `GW`, `GT`) and the
-probabilities `εW`, `εT` of uniform points outside `GW`, `GT`. -/
-theorem stepReveal {εW εT : ℝ≥0∞} {GW GT : List E → Prop} (hW : MaskWUniform GW) (hT : MaskTUniform GT)
-    (hGW : Pr{let z ← iidE (circuit5.cellVars + 2)}[¬ GW z] ≤ εW)
-    (hGT : Pr{let z ← iidE (circuit5.cellVars + 4)}[¬ GT z] ≤ εT) :
-    StepReveal fun _ ↦ εRevealBad + (εW + εT + ((2 : ℝ≥0∞) ^ 128)⁻¹ + εfsSim) :=
-  stepReveal_parts hW hT V5z.Values.valuesClose_closed (phaseGood5 hGW hGT)
+/-- The revealed scalars' step's bound: `εRevealBad + (3 · 2^-128 + 3 · 2^-128 + 2^-128 + εfsSim)`, about `2^-125.2`
+(`εRevealBad = |K|^11/|K|^315,689`, `εfsSim ≤ 2^-160`). -/
+noncomputable def εReveal : ℝ≥0∞ :=
+  εRevealBad + (3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + 3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + ((2 : ℝ≥0∞) ^ 128)⁻¹ + εfsSim)
 
-/-- **v5z is statistically zero knowledge over plain WHIR** (`V5z.zeroKnowledge_plain_of_steps` with `stepReveal`):
-the deployed prover (`realPcs`, leanerVM `mumbai`'s plain WHIR prover on the masked layouts, the masks and padding
-words uniform) against the explicit simulator `simulator5` with its programmed oracle `progOracle`, within
-`ζW Q + ζT Q + [εRevealBad + (εW + εT + 2^-128 + εfsSim)]`. **No `PcsZeroKnowledge` hypothesis**; the revealed values'
-closeness (`valuesClose_closed`, the row count `Kc5Circuit.usedR_eq_count` in the kernel) and the simulator's
-challenge phase (`phaseGood5`, `εfsSim ≤ 2^-160`) are proved. It assumes, until they are discharged:
+/-- **The revealed scalars' step, proved with no hypothesis** (`V5z.stepReveal_parts` with
+`V5z.MaskUniform.maskWUniform`, `maskTUniform`, `V5z.Values.valuesClose_closed` and
+`V5z.MaskUniform.phaseGood5_masks`): with both tables simulated, the hybrid is within `εReveal` of the simulator:
+`X, C, Y, V` within `εRevealBad` of uniform by the padding rows (the row count proved in the kernel), each table's
+out-of-domain answer uniform over its masks at the good points `GW`, `GT` (missed with probability `3 · 2^-128`
+each), `s ∉ K` but with probability `2^-128`, and the simulator's Fiat–Shamir phase `εfsSim`. -/
+theorem stepReveal : StepReveal fun _ ↦ εReveal :=
+  stepReveal_parts V5z.MaskUniform.maskWUniform V5z.MaskUniform.maskTUniform V5z.Values.valuesClose_closed
+    V5z.MaskUniform.phaseGood5_masks
 
-* `hWs : StepW ζW`, `hTs : StepT ζT` (`W`'s, then `T`'s, opening simulated: Theorems 1 and 5 with the claim point
-  chosen after the commitment, lifted to v5z), at the bounds their proofs give (left free here);
-* `hW`, `hT`: `MaskWUniform GW`, `MaskTUniform GT` (each table's out-of-domain answer uniform over its masks at the
-  points of `GW`, `GT`), with `hGW`, `hGT` the probabilities `εW`, `εT` of a uniform point outside them.
+/-- **v5z is statistically zero knowledge over plain WHIR** (`V5z.zeroKnowledge_plain_of_steps` with
+`stepReveal`): the deployed prover (`realPcs`, leanerVM `mumbai`'s plain WHIR prover on the masked layouts, the masks
+and padding words uniform) against the explicit simulator `simulator5` with its programmed oracle `progOracle`,
+within `ζW Q + ζT Q + εReveal`. **No `PcsZeroKnowledge` hypothesis**; the revealed scalars' step is proved
+(`stepReveal`). It assumes, until they are discharged, only
+
+* `hWs : StepW ζW`, `hTs : StepT ζT`: `W`'s, then `T`'s, opening simulated (Theorems 1 and 5 with the claim point
+  chosen after the commitment, lifted to v5z), at the bounds their proofs give (left free here).
 
 Deployed masks come from ChaCha12 keyed by a Keccak-256 KDF: in deployment the property is computational. -/
-theorem zeroKnowledge {ζW ζT : ℕ → ℝ≥0∞} {εW εT : ℝ≥0∞} {GW GT : List E → Prop}
-    (hWs : StepW ζW) (hTs : StepT ζT) (hW : MaskWUniform GW) (hT : MaskTUniform GT)
-    (hGW : Pr{let z ← iidE (circuit5.cellVars + 2)}[¬ GW z] ≤ εW)
-    (hGT : Pr{let z ← iidE (circuit5.cellVars + 4)}[¬ GT z] ≤ εT) :
+theorem zeroKnowledge {ζW ζT : ℕ → ℝ≥0∞} (hWs : StepW ζW) (hTs : StepT ζT) :
     ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
-      (fun Q ↦ ζW Q + ζT Q + (εRevealBad + (εW + εT + ((2 : ℝ≥0∞) ^ 128)⁻¹ + εfsSim))) :=
-  zeroKnowledge_plain_of_steps hWs hTs (stepReveal hW hT hGW hGT)
+      (fun Q ↦ ζW Q + ζT Q + εReveal) :=
+  zeroKnowledge_plain_of_steps hWs hTs stepReveal
 
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
@@ -86,7 +84,7 @@ of declared claim `k` by `Evm.pcsOpen` (the claim's bytes read back, then the op
 hypothesis. -/
 theorem contract_iff_verifier (index : Commitment) (stmt : Statement) (proof : Proof5) (frame : UInt8)
     (cd : List UInt8) (h : Evm5.calldata stmt proof.reduction frame = some cd) :
-    Implementation.accepts (Evm.pcsOpen proof.openings) (Evm5.deployed index cd) = true ↔
+    Evm5.accepts (Evm.pcsOpen proof.openings) (Implementation.deployed index cd) = true ↔
       Id.run (verifyWith5 (m := Id) (fun s ↦ pure (keccakF1600 s)) 22 index stmt proof) = true :=
   Evm5.evm_accepts_iff_verifyWith index stmt proof frame cd h
 

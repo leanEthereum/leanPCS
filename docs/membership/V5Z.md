@@ -13,7 +13,7 @@ layouts' constructions checked in code at full size (`pcs_claim::mask`). Proved 
 [`../../formal/README.md`](../../formal/README.md), "Membership (v5z)"): knowledge soundness with no hypothesis
 (126 bits as `Q/ε`), the contract = the verifier, (P5z) and the row count from the circuit's structure, zero knowledge
 over plain WHIR with no zero-knowledge-PCS hypothesis but under `StepW`, `StepT` (Theorems 1 and 5 with the point
-chosen after the commitment, lifted to v5z) and the masks' uniformity, still open; completeness in progress. Not yet
+chosen after the commitment, lifted to v5z), still open; completeness in progress. Not yet
 reviewed adversarially. The companion notes:
 [`V5Z_POLES.md`](V5Z_POLES.md) (the pole condition), [`V5Z_HIDING.md`](V5Z_HIDING.md) (the revealed values'
 uniformity), [`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md) (the Lean port).
@@ -156,8 +156,9 @@ true randomness.
   (`phaseGood5`); one opening's bad coins `9/2^128 ≈ 2^-124.8` for each of `W`'s and `T`'s layouts (`MaskBad`'s
   deployed `BadBound`, given (N2) at the claim point, which `N2Claims` proves for `s ∉ K`); the Merkle hybrid
   `2^-1040 + (Q + Q_p) 2^-1062` an opening (`PlainZkTable.two_merkleTerm_le`). `ε_W`, `ε_T` are left as the bounds of
-  `StepW`, `StepT`, whose proofs (Theorems 1 and 5 with the point after the commitment) are in progress, with the
-  masks' uniformity at the good out-of-domain points.
+  `StepW`, `StepT`, whose proofs (Theorems 1 and 5 with the point after the commitment) are in progress; the masks'
+  uniformity at the good out-of-domain points is proved (a uniform point bad with probability `3 · 2^-128` each), so
+  the revealed scalars' step costs `εReveal ≈ 2^-125.2`.
 
 ## 5. Costs
 
@@ -181,7 +182,7 @@ inversion (to measure).
 - The protocol in Rust (`crates/membership`: prover, `reduce`, transcript, openings), the contract and its gas: done
   (§7, §8).
 - The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): soundness, the contract and (P5z) done; zero
-  knowledge done but for `StepW`, `StepT` and the masks' uniformity; completeness in progress.
+  knowledge done but for `StepW`, `StepT`; completeness in progress.
 - `bench.sh`'s figures (8 threads, interleaved, idle host) for v5z.
 - An adversarial review before anything reaches `main`.
 
