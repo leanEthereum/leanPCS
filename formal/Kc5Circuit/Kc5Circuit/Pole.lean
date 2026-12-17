@@ -87,7 +87,7 @@ theorem sigP_zero : sigP 0 = 1 := by
 
 /-! ## Ownership -/
 
-theorem owns_unique {t t' : Term halfR} {c : Cell halfR} (h : wiring5.Owns t c) (h' : wiring5.Owns t' c) :
+theorem owns_unique {t t' : Term R5} {c : Cell R5} (h : wiring5.Owns t c) (h' : wiring5.Owns t' c) :
     t = t' := by
   cases t with
   | inl r =>
@@ -110,16 +110,16 @@ theorem owns_unique {t t' : Term halfR} {c : Cell halfR} (h : wiring5.Owns t c) 
       rw [h] at h'
       exact congrArg Sum.inr (pins5.injective (Prod.mk.inj h').1)
 
-theorem not_owns_out (t : Term halfR) (y : halfR) : ¬ wiring5.Owns t (y, 3) := by
+theorem not_owns_out (t : Term R5) (y : R5) : ¬ wiring5.Owns t (y, 3) := by
   cases t with
   | inl r => rintro (h | h) <;> simp_all
   | inr k => intro h; change (y, (3 : Fin 4)) = wiring5.pinCell k at h; unfold Wiring.pinCell at h; simp_all
 
 /-- A cell whose edge's owner, if any, is peeled. -/
-def Good (c : Cell halfR) : Prop := ∀ t, wiring5.Owns t c → wiring5.Peeled t
+def Good (c : Cell R5) : Prop := ∀ t, wiring5.Owns t c → wiring5.Peeled t
 
 /-- **A good cell's successor is good.** -/
-theorem good_sigma {c : Cell halfR} (h : Good c) : Good (wiring5.σ c) := by
+theorem good_sigma {c : Cell R5} (h : Good c) : Good (wiring5.σ c) := by
   intro t ht
   refine Wiring.Peeled.step t (wiring5.σ c) (Or.inr ht) fun t' hp hne => ?_
   rcases hp with hp | hp
@@ -127,7 +127,7 @@ theorem good_sigma {c : Cell halfR} (h : Good c) : Good (wiring5.σ c) := by
     exact h t' hp
   · exact absurd (owns_unique hp ht) hne
 
-theorem good_pow {c : Cell halfR} (h : Good c) : ∀ k : ℕ, Good ((wiring5.σ ^ k) c) := by
+theorem good_pow {c : Cell R5} (h : Good c) : ∀ k : ℕ, Good ((wiring5.σ ^ k) c) := by
   intro k
   induction k with
   | zero => simpa using h
@@ -136,7 +136,7 @@ theorem good_pow {c : Cell halfR} (h : Good c) : ∀ k : ℕ, Good ((wiring5.σ 
     exact good_sigma ih
 
 /-- **A fixed point is good.** -/
-theorem good_fixed {c : Cell halfR} (h : wiring5.σ c = c) : Good c := by
+theorem good_fixed {c : Cell R5} (h : wiring5.σ c = c) : Good c := by
   intro t ht
   refine Wiring.Peeled.step t c (Or.inr ht) fun t' hp hne => ?_
   have hs : wiring5.σ.symm c = c := by rw [Equiv.symm_apply_eq]; exact h.symm
@@ -145,7 +145,7 @@ theorem good_fixed {c : Cell halfR} (h : wiring5.σ c = c) : Good c := by
   · exact absurd (owns_unique hp ht) hne
 
 /-- **Two cells, one after the other, of one term's edges**: a double pole, the term is peeled. -/
-theorem peeled_double {c : Cell halfR} {t : Term halfR} (hc : wiring5.Owns t c)
+theorem peeled_double {c : Cell R5} {t : Term R5} (hc : wiring5.Owns t c)
     (hd : wiring5.Owns t (wiring5.σ c)) : wiring5.Peeled t := by
   refine Wiring.Peeled.step t (wiring5.σ c) (Or.inr hd) fun t' hp hne => ?_
   rcases hp with hp | hp
@@ -156,7 +156,7 @@ theorem peeled_double {c : Cell halfR} {t : Term halfR} (hc : wiring5.Owns t c)
 
 theorem iter_succ'' (f : ℕ → ℕ) (k x : ℕ) : PcsCircuit.iter f (k + 1) x = PcsCircuit.iter f k (f x) := rfl
 
-theorem idx_sigma5_pow (i : Cell halfR) :
+theorem idx_sigma5_pow (i : Cell R5) :
     ∀ k : ℕ, idx ((sigma5 ^ k) i) = PcsCircuit.iter sigP k (idx i) := by
   intro k
   induction k generalizing i with
@@ -165,8 +165,8 @@ theorem idx_sigma5_pow (i : Cell halfR) :
     rw [pow_succ, Equiv.Perm.mul_apply, ih, iter_succ'', idx_sigma5]
 
 /-- **One good cell makes its padded slot good.** -/
-theorem good_of_slot {a : ℕ} {j : Cell halfR} (hj : slotOfCell PR (idx j) = some a) (hg : Good j)
-    (i : Cell halfR) (hi : slotOfCell PR (idx i) = some a) : Good i := by
+theorem good_of_slot {a : ℕ} {j : Cell R5} (hj : slotOfCell PR (idx j) = some a) (hg : Good j)
+    (i : Cell R5) (hi : slotOfCell PR (idx i) = some a) : Good i := by
   have hsz := prows_size
   obtain ⟨k, hk⟩ := slot_reach _ _ pcell_slots_lt (by rw [hsz]; exact idx_lt j) (by rw [hsz]; exact idx_lt i) hj hi
   rw [← sigP_eq, ← idx_sigma5_pow] at hk
@@ -175,12 +175,12 @@ theorem good_of_slot {a : ℕ} {j : Cell halfR} (hj : slotOfCell PR (idx j) = so
   rwa [show (sigma5 ^ k) j = i from idx_injective hk] at this
 
 /-- The cell of row `r`, role `j`. -/
-noncomputable def cellAt (r : ℕ) (hr : r < 2 ^ 22) (j : Fin 4) : Cell halfR := (rowE ⟨r, hr⟩, j)
+noncomputable def cellAt (r : ℕ) (hr : r < 2 ^ 22) (j : Fin 4) : Cell R5 := (rowE ⟨r, hr⟩, j)
 
 theorem idx_cellAt (r : ℕ) (hr : r < 2 ^ 22) (j : Fin 4) : idx (cellAt r hr j) = 4 * r + j := idx_row _ _
 
 /-- **The zero cycle is good**: anchor `0`'s term is peeled at its `Y` cell, a double pole. -/
-theorem good_zero (i : Cell halfR) (hi : slotOfCell PR (idx i) = some 0) : Good i := by
+theorem good_zero (i : Cell R5) (hi : slotOfCell PR (idx i) = some 0) : Good i := by
   have hX : wiring5.σ (cellAt 0 (by norm_num) 0) = cellAt 0 (by norm_num) 1 := by
     apply idx_injective
     show idx (sigma5 _) = _
@@ -214,7 +214,7 @@ theorem good_anchor_y (k : ℕ) (h9 : 9 ≤ k) (h11 : k < 11) :
   exact anchor_y k (by omega) h11
 
 /-- **Every cell is good.** -/
-theorem good_all (i : Cell halfR) : Good i := by
+theorem good_all (i : Cell R5) : Good i := by
   have hl := idx_lt i
   rcases hs : slotOfCell PR (idx i) with _ | a
   · apply good_fixed

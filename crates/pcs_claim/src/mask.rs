@@ -924,12 +924,15 @@ mod tests {
         }
     }
 
+    /// (K3a) at every in-lane size the PCS commits (`d = n − LANE_FOLD`, `n` from `MIN_VARIABLES` to
+    /// `MAX_VARIABLES`), so at every size of v5z's `T` (`n = log_rows + 6`, 19 to 28).
     #[test]
     fn the_layout_constants_meet_k3a() {
-        for d in [14, 21, 22] {
-            assert!(k3a_holds(&layout_constants(), d), "(K3a) at d = {d}");
-            assert!(k3a_holds(&partner_constants(), d), "(K3a), partner lanes, at d = {d}");
-        }
+        let failing: Vec<(usize, bool, bool)> = (crate::MIN_VARIABLES - LANE_FOLD..=crate::MAX_VARIABLES - LANE_FOLD)
+            .map(|d| (d, k3a_holds(&layout_constants(), d), k3a_holds(&partner_constants(), d)))
+            .filter(|&(_, a, b)| !(a && b))
+            .collect();
+        assert!(failing.is_empty(), "(K3a) fails at (d, kernel layout, partner lanes): {failing:?}");
     }
 
     struct KCoins {
@@ -1234,10 +1237,16 @@ mod tests {
                     assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
                 }
             }
-            // ρ lies in the sparse mask space M of §9.4: outside groups 0..3, only at x'' < 2^(r+5).
+            // ρ lies in the sparse mask space M of §9.4: outside groups 0..3, only at x'' < 2^(r+3) for one
+            // out-of-domain answer (as deployed), 2^(r+5) for two.
             let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
+            let run = match m {
+                1 => r + 3,
+                2 => r + 5,
+                _ => unimplemented!("{m} out-of-domain answers"),
+            };
             for g in 4..32 {
-                for xpp in (1usize << (r + 5)).min(1 << (d - 2))..1usize << (d - 2) {
+                for xpp in (1usize << run).min(1 << (d - 2))..1usize << (d - 2) {
                     for s in 0..8 {
                         let i = kidx(d, g, xpp, s);
                         assert_eq!(t[i] + delta[i], F64::ZERO, "ρ outside M at group {g}, x'' {xpp}");
@@ -1276,11 +1285,22 @@ mod tests {
         check_kernel_cancellation_at(20, &[(320, 1), (321, 2)], partner_constants(), &[0, 1, 2]);
     }
 
-    /// [`the_partner_kernel_layout_cancels_the_view`] at `T`'s size in v5z (`2^28` words).
+    /// [`the_partner_kernel_layout_cancels_the_view`] at `T`'s size in v5z (`2^28` words): one out-of-domain answer
+    /// (as deployed, the masks at `x'' < 2^(r+3)`) and two (`2^(r+5)`).
     #[test]
     #[ignore = "a 2^28-word table: cargo test --release -p pcs_claim --lib -- --ignored partner_kernel"]
     fn the_partner_kernel_layout_cancels_the_view_at_t_size() {
-        check_kernel_cancellation_at(28, &[(330, 2)], partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(28, &[(331, 1), (330, 2)], partner_constants(), &[0, 1, 2]);
+    }
+
+    /// One out-of-domain answer, as deployed, at more coins and at `2^22` words: the construction's masks stay at
+    /// `x'' < 2^(r+3)` outside the dense groups.
+    #[test]
+    #[ignore = "more coins: cargo test --release -p pcs_claim --lib -- --ignored one_answer"]
+    fn the_partner_kernel_layout_with_one_answer_stays_in_the_deployed_run() {
+        let seeds: Vec<(u64, usize)> = (340..346).map(|seed| (seed, 1)).collect();
+        check_kernel_cancellation_at(20, &seeds, partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(22, &[(346, 1)], partner_constants(), &[0, 1, 2]);
     }
 
     /// [`the_kernel_layout_cancels_the_view`] at `T`'s size (`2^27` words).

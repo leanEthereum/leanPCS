@@ -8,7 +8,7 @@ use primitives::test_rng::Rng;
 
 use super::circuit::{HalfCircuit, pins, pole_condition_holds};
 use super::index::Index;
-use super::layout::{self, MASK_GROUPS, MASK_RUN, kernel_index};
+use super::layout::{self, MASK_GROUPS, kernel_index, mask_run};
 use super::prover::{Proved, Randomness, prove_with_randomness, prove_with_seed};
 use super::verifier::{Openings, open, stream, verify, verify_openings};
 use crate::circuit::{PUBLIC_ROWS, anchor_cell};
@@ -212,7 +212,8 @@ fn claims_hold_for_a_witness() {
         [proved.commitments.witness.ood, proved.commitments.table.ood]
     );
     let log_rows = s.circuit.log_rows;
-    let openings = open(&proved.tables, &proved.claims, &s.index);
+    let witness_words = proved.tables.witness.words().to_vec();
+    let openings = open(proved.tables, &proved.claims, &s.index);
     assert_eq!(
         verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &openings),
         Ok(())
@@ -228,7 +229,7 @@ fn claims_hold_for_a_witness() {
         let (_, claims) =
             verify(&s.commitment, &s.statement, &Proof { stream: changed }, log_rows).expect("a reduction");
         let (words, claim) = if at < stream::NEXT {
-            (proved.tables.witness.words(), &claims.witness)
+            (&witness_words[..], &claims.witness)
         } else {
             (s.index.wiring(), &claims.wiring)
         };
@@ -244,7 +245,7 @@ fn claims_hold_for_a_witness() {
 
 /// The layouts: `W`'s data sits at [`pcs_claim::mask::data_index`] and every other word is a mask; `T`'s masks are
 /// in the kernel `N` (the `a = 0` slots' mask a multiple of `κ`, the slot `(1,1)` empty of data), dense in the first
-/// [`MASK_GROUPS`] groups and below [`MASK_RUN`] elsewhere, and **invisible to `T`'s claim** (the unmasked table
+/// [`MASK_GROUPS`] groups and below [`mask_run`] elsewhere, and **invisible to `T`'s claim** (the unmasked table
 /// takes the claim's value) though not to a random point; `P = B_0 + ζ B_1` has `B_0(0) = 0` and `B_1` constant.
 #[test]
 fn the_tables_are_laid_out() {
@@ -280,10 +281,12 @@ fn the_tables_are_laid_out() {
     // T.
     let t = whole(proved.tables.table.words(), m + 4);
     let run = 1usize << layout::kernel_bits(m);
+    let sparse = mask_run(m);
+    assert!(sparse < run, "the toy's T has positions past the sparse masks");
     for g in 0..32 {
         let dense = g < MASK_GROUPS;
-        for x in [0, 1, MASK_RUN - 1, MASK_RUN, run - 1] {
-            let masked = dense || x < MASK_RUN;
+        for x in [0, 1, sparse - 1, sparse, run - 1] {
+            let masked = dense || x < sparse;
             for f in 0..4 {
                 assert_eq!(
                     !t[kernel_index(m, f, 1, g, x)].is_zero(),
@@ -341,8 +344,10 @@ fn the_openings_rows_carry_the_masks() {
         &s.cells,
         &seed(&mut rng),
     );
-    let openings = open(&proved.tables, &proved.claims, &s.index);
     let m = s.circuit.cells().trailing_zeros() as usize;
+    // Without the masks, half of T's lanes (a = 1) are zero: their rows' words would be.
+    let unmasked = unmask(&whole(proved.tables.table.words(), m + 4), m);
+    let openings = open(proved.tables, &proved.claims, &s.index);
     assert_eq!(proved.claims.witness.point.len(), m + 2);
     assert_eq!(proved.claims.copy.point.len(), m + 4);
     for (k, proof) in [(0, &openings.0[0]), (2, &openings.0[2])] {
@@ -356,9 +361,7 @@ fn the_openings_rows_carry_the_masks() {
             );
         }
     }
-    // Without the masks, half of T's lanes (a = 1) are zero: their rows' words would be.
-    let t = unmask(&whole(proved.tables.table.words(), m + 4), m);
-    let zero = pcs_claim::zero_lanes(&t, 1 << (m - 2));
+    let zero = pcs_claim::zero_lanes(&unmasked, 1 << (m - 2));
     assert_eq!(zero.iter().filter(|&&z| z).count(), 32 + 7);
 }
 
@@ -501,6 +504,69 @@ fn absorbed_errors_fail_the_copy_claim() {
     );
 }
 
+/// `D_u D_v(s)` and `ζ` from a copy claim's last two coordinates, `ζ/(1 + ζ)` and `κ = D_u D_v/(ζ + D_u D_v)`.
+fn copy_coins(claims: &super::verifier::Claims) -> (F192, F192) {
+    let point = &claims.copy.point;
+    let (t, kappa) = (point[point.len() - 2], point[point.len() - 1]);
+    let zeta = t * (F192::ONE + t).inv();
+    (kappa * zeta * (F192::ONE + kappa).inv(), zeta)
+}
+
+/// The `next_u` that makes `ζ + D_u D_v(s) = 0`, from the claims of two choices of it (`α`, `s` drawn before it;
+/// `D_u D_v` affine in it).
+fn degenerate_next_u(commitment: &Commitment, statement: &Statement, proof: &Proof, log_rows: usize) -> F192 {
+    let at = |next_u: F192| {
+        let mut stream = proof.stream.clone();
+        stream[stream::NEXT] = next_u;
+        let (_, claims) = verify(commitment, statement, &Proof { stream }, log_rows).expect("a reduction");
+        copy_coins(&claims)
+    };
+    let n1 = proof.stream[stream::NEXT];
+    let n2 = n1 + F192::ONE;
+    let ((d1, zeta), (d2, _)) = (at(n1), at(n2));
+    let slope = (d1 + d2) * (n1 + n2).inv();
+    n1 + (zeta + d1) * slope.inv()
+}
+
+/// A proof whose `next_u` sets `ζ + D_u D_v(s) = 0` is `Degenerate`, and one value off it is not.
+#[test]
+fn a_degenerate_copy_denominator_is_rejected() {
+    let mut rng = Rng::new(0xDE);
+    let s = setup(&mut rng);
+    let proved = prove_with_seed(
+        &s.circuit,
+        &s.index,
+        &s.commitment,
+        &s.statement,
+        &s.cells,
+        &seed(&mut rng),
+    );
+    let log_rows = s.circuit.log_rows;
+    let next_u = degenerate_next_u(&s.commitment, &s.statement, &proved.proof, log_rows);
+    let mut stream = proved.proof.stream.clone();
+    stream[stream::NEXT] = next_u;
+    assert_eq!(
+        verify(&s.commitment, &s.statement, &Proof { stream: stream.clone() }, log_rows).err(),
+        Some(crate::protocol::VerifyError::Degenerate)
+    );
+    stream[stream::NEXT] = next_u + F192::ONE;
+    assert!(verify(&s.commitment, &s.statement, &Proof { stream }, log_rows).is_ok());
+}
+
+/// `T`'s sparse masks run `2^{r+3}` positions (one out-of-domain answer), `2^r ≥ |Q| + 2` the least, at every
+/// supported size; `2^11` at the deployed `2^22` rows.
+#[test]
+fn the_sparse_mask_run_is_derived() {
+    for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {
+        let m = log_rows + 2;
+        let q = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE).unwrap().queries[0];
+        let r = mask_run(m) >> 3;
+        assert!(r.is_power_of_two() && r >= q + 2 && r / 2 < q + 2, "2^{log_rows} rows: |Q| = {q}");
+    }
+    assert_eq!(layout::OOD_ANSWERS, 1);
+    assert_eq!(mask_run(24), 1 << 11);
+}
+
 /// A size outside `2^13 .. 2^22` rows is rejected before anything is read.
 #[test]
 fn unsupported_sizes_are_rejected() {
@@ -552,7 +618,7 @@ fn completeness_on_membership() {
     let cells = circuit.cells(&membership_inputs(&secret));
     let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed(&mut rng));
     assert_eq!(truth(&index, &proved), [true; 3]);
-    let openings = open(&proved.tables, &proved.claims, &index);
+    let openings = open(proved.tables, &proved.claims, &index);
     assert_eq!(
         verify_openings(
             half.log_rows,

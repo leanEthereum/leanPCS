@@ -11,6 +11,10 @@ import Kc5Circuit.Labels
 `crates/membership/quotient/examples/dump_v5z_circuit.rs` (little-endian `u32`s: the number of rows, the rows used,
 the number of cells; the padded σ; the label indices). The two files must have the same SHA-256; the rows used must
 be `V5zCore.usedRows = 3,878,615`. Not part of the proofs.
+
+Measured 2026-12-17 (h4; `lake env lean --run`, 43 s): both files
+`40f80f648170ba51cafb8080c434b332876e0e5c469adabcf89a2e9903a6334f` (4,194,304 rows, 3,878,615 used, 16,777,216 cells);
+the Rust's `half::peel` on the same wiring: 4,194,315 terms, all resolved.
 -/
 
 open PcsQuotient

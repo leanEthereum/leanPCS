@@ -56,9 +56,12 @@ uniform in `K`, `V = Y + C + X C`, every cell a fixed point of `σ`. They make t
   and `(1,1)` (weight `Y^3`) no data (the order `(Y, Y^2)` fails (K3a), `mask::tests::limb_basis_search`). In every
   lane group and in-lane position the eight slots (limbs, `a`) get a mask `k ∈ N`, the `K`-kernel of the claim's fixed
   weights on them (dimension 5: a multiple of `κ` on the `a = 0` slots, the `a = 1` slots free): dense in groups 0–3,
-  at in-lane positions `< 2^{r+5}` (`2^13` at `|Q| ≤ 254`) elsewhere ([`ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4).
+  at in-lane positions `< 2^{r+3}` (`2^r ≥ |Q| + 2`; `2^11` at `|Q| ≤ 254`) elsewhere, for the one out-of-domain
+  answer a commitment carries, as deployed (`layout::mask_run`); two answers (the EIP draft's) would need `2^{r+5}`
+  ([`ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4).
   **`W` and `T` are opened exactly once each** (the theorems cover one opening per commitment): a claim on either is
-  never batched with another nor proven twice.
+  never batched with another nor proven twice; `verifier::open` takes the prover's tables by value, so the API opens
+  each once.
 - The index: `(σ_u, σ_v)`'s coefficients (`2^24`), public, its commitment in the contract's storage.
 
 **The identity** (gate and pins merged with the fixed `Y^3`, as in [`V3.md`](V3.md) §2):
@@ -86,9 +89,10 @@ computes `h` on `T'` (one inverse of `D_u D_v` a point), `P = y h`, `q` on the c
   its value to `rest(s) = X S_u D_v + Y S_v D_u + Y^3[(Z'/Z_{P'})(X + v) D_v + Z_{R'}(s+1) G(s)]` at `s`,
   `G(s) = Y + V + C + X C`.
 
-The verifier: one batched inversion, the three claims' points and values; it rejects degenerate coins: `s ∈ K`
-(which also keeps every `Ŵ_b(s) ∉ K`), `Z'(s) = 0`, `1 + ζ(s) = 0`, `s Z'(s) = (D_u D_v)(s)` (a kind ratio `1`), and the
-witness and wiring claims' own denominators.
+The verifier: one batched inversion, the three claims' points and values; it rejects degenerate coins (one nonzero
+product): `s = 0`, `Z'(s) = 0`, `1 + ζ(s) = 0`, `s Z'(s) = (D_u D_v)(s)` (a kind ratio `1`), the witness and wiring
+claims' own denominators `1 + Ŵ_k(s)`, and the pins' `s + p_k`. It does **not** reject `s ∈ K`: soundness does not
+need it, and zero knowledge counts `Pr[s ∈ K] = 2^{-128}` in `ε_rev` ([`V5Z_HIDING.md`](V5Z_HIDING.md)).
 
 ## 3. Soundness
 
@@ -176,9 +180,9 @@ crate-visible):
 |---|---|
 | `circuit.rs` | `HalfCircuit` (today's circuit, every row from `used_rows` on a padding row: `half::padded_sigma`), `pole_condition_holds` (`half::peel(σ).complete()`, [`V5Z_POLES.md`](V5Z_POLES.md)), the pins at `point(2k + 1)`, `Z_{R'}`'s linearized coefficients `τ` (`Z_{R'+1}(y) = Z_{R'}(y) + τ_0`) |
 | `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words), their values on `T'` and on the coset's halves, `E_0 .. E_3` with `D_u D_v = Σ α^k E_k` (the correction's coefficients, `E_0`'s top `c_u c_v`), `Z'/Z_{P'}` on the coset; about 1 GiB at `2^22` rows |
-| `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `kernel_table` (`T`, §9: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< 2^11` elsewhere) |
+| `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `kernel_table` (`T`, §9: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< mask_run(m)` elsewhere: `2^{r+3}` for one out-of-domain answer, `2^r ≥ |Q| + 2` from WHIR's configuration of `T`, `2^11` at `2^22` rows; `2^{r+5}` would be needed for two) |
 | `prover.rs` | `Randomness` (the padding rows' cells and the masks' key, derived as today's from an OS seed, the label and the cells' digest), `prove`: the columns, `W`, `h` on `T'`, `q` on the coset's halves (gate and pins with `Y^3`), the `b` correction, `A_1 = Q_h / y`, `P = y h + ζ b`, `T`, the revealed values |
-| `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one plain WHIR opening a claim), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |
+| `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one plain WHIR opening a claim; it takes the prover's `Tables` by value, so `W` and `T` are opened once each), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |
 | `tests.rs` | below |
 
 **Tests** (`cargo test --release -p quotient --lib v5z`; the real circuit with `-- --ignored`):
@@ -193,6 +197,10 @@ a copy's, a lone copy's or two padding rows' equal gate errors into `h`, droppin
 it into `P`'s digit 1 or balancing the sum at one point: witness and wiring claims hold, the copy claim fails; the
 negative control, two padding rows' `X` and `Y` cells made two 2-cycles, is refused by `Index::new`, and there the
 two errors cancel and every claim holds); `revealed_values_are_uniform_by_the_padding_rows` (below);
+`a_degenerate_copy_denominator_is_rejected` (`next_u` set, from two choices of it, so that `ζ + D_u D_v(s) = 0`:
+`Degenerate`; the contract reverts on it, `evm`'s `a_degenerate_proof_reverts`); `the_sparse_mask_run_is_derived`
+(`T`'s sparse run `2^{r+3}` at every supported size, `2^11` at `2^22` rows); `layout`'s
+`data_columns_are_written_through_their_pointer_alone` (the prover's writes into `T`'s columns, small enough for Miri);
 `completeness_on_membership` (`2^22` rows, ignored by default, 2.4 s on 16 threads).
 
 **Timings** (`examples/v5z_bench.rs`, h4 = AMD EPYC 9355P, 2026-12-17, medians of five; the host shared, its cores
@@ -226,6 +234,11 @@ dominates; every lane is nonzero (the sparse masks reach all 64), so no lane is 
   by the `Y` words. `V5Z_HIDING.md` should argue it in this order.
 - **`T`'s dense masks** are `5 · 4 · 2^20 ≈ 21 M` words at `2^28` (plus `5 · 28 · 2^11`), not the "about 11 M" of
   [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4.
+- **`T`'s sparse masks** run `2^{r+3}` positions (`2^11` at `|Q| ≤ 254`), enough for the **one** out-of-domain answer
+  a commitment carries (`pcs_claim`); the EIP draft's two answers would need `2^{r+5}` (`2^13`). `layout::mask_run`
+  derives it from WHIR's first-round queries on `T` and `layout::OOD_ANSWERS`;
+  `mask::tests::check_kernel_cancellation_at` asserts the construction stays inside it at one answer (`2^20`, `2^22`,
+  `2^28`) and at two.
 - **Randomness**: the masks and the padding rows come from ChaCha12 (a CSPRNG) keyed by a Keccak-256 KDF of an OS seed
   (`layout::random_fill`, `prover::Randomness::derive`): zero knowledge is then computational; the theorem's
   statistical form needs them truly random.

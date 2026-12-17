@@ -66,7 +66,7 @@ impl Randomness {
     }
 }
 
-/// The two tables a proof commits.
+/// The two tables a proof commits, kept to be opened once each ([`super::verifier::open`] takes them by value).
 pub struct Tables {
     pub witness: Committed,
     pub table: Committed,
@@ -138,7 +138,10 @@ fn times_y3(e: Ex8) -> Ex8 {
     Ex8::from_limbs([c0 + c2, c0 + c1 + c2, c1 + c2])
 }
 
-/// [`prove`] with its randomness given. Panics on a challenge the verifier rejects.
+/// [`prove`] with its randomness given. Panics on a challenge the verifier rejects, and if the `b` correction's
+/// denominator `(D_u D_v)_{n'} + c_u c_v`, a nonzero quadratic in `α` ([`Index::new`] checks it), vanishes at `α`:
+/// probability at most `2/|E|` over `α`, which the verifier does not reject (a completeness error `≤ 2/|E|`, as
+/// `V5.md` §2 states).
 pub(crate) fn prove_with_randomness(
     circuit: &HalfCircuit,
     index: &Index,
@@ -303,7 +306,8 @@ pub(crate) fn prove_with_randomness(
     // made ([`layout::data_columns`]), then its masks ([`layout::kernel_masks`]); no copy of the data.
     let span = tracing::info_span!("b").entered();
     let mut t_words = tracing::info_span!("T alloc").in_scope(|| pcs_claim::FreshWords::new(1 << (m + 4)));
-    // SAFETY: `t_words` outlives the columns (dropped before it is committed), of distinct slots and groups.
+    // SAFETY: `t_words` outlives the columns (dropped before it is committed), of distinct slots and groups; while
+    // they live, `t_words` is not touched but through them (a `&mut` reborrow of it would invalidate their pointer).
     let [t_q0, t_q1, t_p] = unsafe { layout::data_columns(t_words.as_mut_ptr(), m) };
     let target = F192::new(qc[0][np].0, qc[1][np].0, qc[2][np].0);
     let [d0, d1, d2] = index.b_denominator();
@@ -327,6 +331,7 @@ pub(crate) fn prove_with_randomness(
         .map(|&(c, f)| (ntt::ESplat::new(c), f))
         .collect();
         let lo: [&[F64]; 3] = std::array::from_fn(|l| &qc[l][..np]);
+        let constant = [F64(powers[4].c0), F64(powers[4].c1), F64(powers[4].c2)];
         let cols: Vec<&layout::Column> = t_q0.iter().collect();
         layout::fill_columns(&cols, 1 << 12, |base, outs| {
             for s in (0..outs[0].len()).step_by(8) {
@@ -338,10 +343,14 @@ pub(crate) fn prove_with_randomness(
                     (Kx8::load(&q[base + s..]) + l).store_to(&mut out[s..s + 8]);
                 }
             }
+            // b α^4 at coefficient 0, through the column (never `t_words`, whose `&mut` would invalidate the
+            // columns' pointers while `t_q1`, `t_p` still write through them).
+            if base == 0 {
+                for (out, c) in outs.iter_mut().zip(constant) {
+                    out[0] += c;
+                }
+            }
         });
-        for (&f, c) in layout::LIMB_SLOT.iter().zip([powers[4].c0, powers[4].c1, powers[4].c2]) {
-            t_words[layout::kernel_index(m, f, 0, 0, 0)] += F64(c);
-        }
     }
     {
         let mut halves = qc.iter_mut().map(|c| &mut c[np..]);

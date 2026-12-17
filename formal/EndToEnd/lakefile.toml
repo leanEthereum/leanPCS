@@ -104,6 +104,38 @@ name = "ComposePcs"
 srcDir = "../ComposePcs"
 globs = ["ComposePcs", "ComposePcs.+"]
 
+# v5z's two-root chain (`formal/ComposePcs5`, WP-M): the wire, the chain of `reduceWith5`, the bad events with each
+# root's candidates pinned by its out-of-domain answer, the rounds of `formal/Kc5`.
+[[lean_lib]]
+name = "ComposePcs5"
+srcDir = "../ComposePcs5"
+globs = ["ComposePcs5", "ComposePcs5.+"]
+leanOptions = { warningAsError = true }
+
+# v5z's claims as `formal/Kc5`'s decision (`formal/PcsBridge5`, WP-M): the tables read as F1's messages
+# (`W`'s data, `T`'s limbs through the fixed weights, the index's `σ_u, σ_v`), `accepts_of_claims5`.
+[[lean_lib]]
+name = "PcsBridge5"
+srcDir = "../PcsBridge5"
+globs = ["PcsBridge5", "PcsBridge5.+"]
+leanOptions = { warningAsError = true }
+
+# v5z's deployed composition of the EIP's PCS claims (`formal/SoundPcs5`, WP-M): the openings at `26`, `24`, `28`
+# variables, the binding of `W`'s and `T`'s lists, the chain; `knowledgeSoundness_deployed_pcs5_of`.
+[[lean_lib]]
+name = "SoundPcs5"
+srcDir = "../SoundPcs5"
+globs = ["SoundPcs5", "SoundPcs5.+"]
+leanOptions = { warningAsError = true }
+
+# v5z's knowledge soundness end to end (`formal/Soundness5`, WP-M): the experiment, the verifier over Keccak-256,
+# the random-permutation transfer, the extractor; `V5z.knowledgeSoundness`.
+[[lean_lib]]
+name = "Soundness5"
+srcDir = "../Soundness5"
+globs = ["Soundness5", "Soundness5.+"]
+leanOptions = { warningAsError = true }
+
 # Completeness's proof layer, `formal/Completeness`.
 [[lean_lib]]
 name = "Completeness"
@@ -196,6 +228,13 @@ root = "PcsQuotient5Test.Differential"
 name = "membership-p5z-check"
 srcDir = "../Statement5"
 root = "PcsQuotient5Test.P5zCheck"
+
+# The two transcriptions of v5z's padded wiring agree on the deployed circuit (`PcsQuotient5.PaddedSigmaAgree`,
+# `formal/Soundness5/Soundness5/SigmaAgree.lean`), evaluated.
+[[lean_exe]]
+name = "membership-sigma-agree"
+srcDir = "../Soundness5"
+root = "Soundness5Test.SigmaAgree"
 
 # ---- The end-to-end libraries ----
 
@@ -458,6 +497,13 @@ srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
 
+# v5z (`docs/LEAN_V5Z_PLAN.md` WP-E, `formal/MaskBad`): the share of the opening's coins in the bad sets of Lemmas 3
+# and 6 for `m ≤ 2` out-of-domain points, as proved numbers (`W`'s `h, a` layout, `T`'s kernel layout), the
+# coordinate conditions' consequences (Lemma 4 (b)'s separations), and (N2) at v5z's claim points.
+[[lean_lib]]
+name = "MaskBad"
+srcDir = "../MaskBad"
+globs = ["MaskBad", "MaskBad.+"]
 # WP-C of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskHA`): Lemma 3 for `W`'s `h, a` layout (`docs/ZK_PLAIN_WHIR.md` §3):
 # under (N0)–(N5), every data difference with a zero claim is cancelled in the plain WHIR view by a mask
 # (`V5zCore.Layout.Cancels`), and (V5)'s first block is free (`BlockFree`).
@@ -517,3 +563,46 @@ leanOptions = { warningAsError = true }
 name = "membership-v5z-wiring-check"
 srcDir = "../Completeness5"
 root = "Completeness5Test.WiringCheck"
+# WP-I of `docs/LEAN_V5Z_PLAN.md` (`formal/PlainZkTable`): Theorems 1 and 5 of `docs/ZK_PLAIN_WHIR.md` (one plain WHIR
+# opening of `W`'s and `T`'s masked layouts hides the data beyond the claim), assembled from WP-H's Merkle hybrid,
+# WP-F's coupling and the constructions' statements, with explicit bounds at `2^26` and `2^28`.
+[[lean_lib]]
+name = "PlainZkTable"
+srcDir = "../PlainZkTable"
+globs = ["PlainZkTable", "PlainZkTable.+"]
+leanOptions = { warningAsError = true }
+
+# WP-P of `docs/LEAN_V5Z_PLAN.md` (`formal/ZK5End`): v5z over plain WHIR (`realPcs` on the masked layouts) is
+# statistically zero knowledge for an explicit simulator in transcript order, by the hybrid chain real → `W`
+# simulated → `T` simulated → revealed scalars uniform; no `PcsZeroKnowledge` hypothesis.
+[[lean_lib]]
+name = "ZK5End"
+srcDir = "../ZK5End"
+globs = ["ZK5End", "ZK5End.+"]
+# (N2) at v5z's deployed claim points (`formal/N2Claims`): the verifier's digits `w_k = (X² + X)^{∘k}` are
+# linearized with roots in `K`, so for `s ∉ K` the witness and copy claims meet (N2) and `W`'s and `T`'s `BadBound`
+# hold there unconditionally (`9 / 2^128` each).
+[[lean_lib]]
+name = "N2Claims"
+srcDir = "../N2Claims"
+globs = ["N2Claims", "N2Claims.+"]
+leanOptions = { warningAsError = true }
+
+# WP-R of `docs/LEAN_V5Z_PLAN.md` (`formal/Evm5`): the v5z contract is v5z's verifier. Its recorded graph
+# (`Evm5/Graph.lean`, written by `crates/membership/evm/src/lean5.rs`), interpreted as today's (`Implementation`), holds
+# `quotient::v5z::verifier::reduce`'s computation, and on the calldata of a statement and a proof checks declared
+# exactly the EIP encodings of `PcsQuotient5.reduceWith5`'s three claims; the contract accepts exactly what
+# `PcsQuotient5.verifyWith5` accepts.
+[[lean_lib]]
+name = "Evm5"
+srcDir = "../Evm5"
+globs = ["Evm5", "Evm5.+"]
+
+# WP-O of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5FS`): v5z's Fiat–Shamir phase in the random-permutation model (the
+# transcript `membership-v5z`, its challenges and revealed scalars near-uniform; the openings' sponges), after
+# `ZK/PcsPhaseF` … `ZK/PcsFSClosed`.
+[[lean_lib]]
+name = "Zk5FS"
+srcDir = "../Zk5FS"
+globs = ["Zk5FS", "Zk5FS.+"]
+leanOptions = { warningAsError = true }
