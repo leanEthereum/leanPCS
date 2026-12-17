@@ -391,3 +391,11 @@ name = "Coupling"
 srcDir = "../Coupling"
 globs = ["Coupling", "Coupling.+"]
 leanOptions = { warningAsError = true }
+
+# v5z (`docs/LEAN_V5Z_PLAN.md` WP-B): the level-0 view of a plain WHIR opening is linear in the table, and vanishes
+# off its lines' points (`formal/PlainView`).
+[[lean_lib]]
+name = "PlainView"
+srcDir = "../PlainView"
+globs = ["PlainView", "PlainView.+"]
+leanOptions = { warningAsError = true }
