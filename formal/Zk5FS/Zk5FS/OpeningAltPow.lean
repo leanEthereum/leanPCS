@@ -383,4 +383,116 @@ theorem badB_searchF {bits : ℕ} (hb : bits ≠ 0) (hb' : bits ≤ 64) (sp : Sp
               add_tsub_cancel_of_le hq1, one_mul]
           rw [hqB, ← add_assoc]
 
+/-! ## After a tracked answer -/
+
+theorem pendingLanes_length (l : List (E × ℕ)) : (pendingLanes l).length = 4 * l.length := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    have : pendingLanes (a :: l) =
+        [(a.1.limb 0).lane, (a.1.limb 1).lane, (a.1.limb 2).lane, a.2.toUInt64] ++ pendingLanes l := rfl
+    rw [this, List.length_append, ih, List.length_cons]
+    simp only [List.length_cons, List.length_nil]
+    ring
+
+theorem pendingLanes_append_getD (l : List (E × ℕ)) (x : E) (t : ℕ) :
+    (pendingLanes (l ++ [(x, t)])).getD (4 * l.length) 0 = (x.limb 0).lane := by
+  have h : pendingLanes (l ++ [(x, t)]) = pendingLanes l ++ [(x.limb 0).lane, (x.limb 1).lane, (x.limb 2).lane,
+      t.toUInt64] := by
+    simp [pendingLanes, List.flatMap_append]
+  rw [h, List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [pendingLanes_length])]
+  simp [pendingLanes_length]
+
+theorem lane_ofBits (j : ℕ) (hj : j < 2 ^ 64) : (K.ofBits j).lane.toNat = j := by
+  show (BitVec.ofNat 64 j).toNat = j
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hj]
+
+/-- The trials' inputs are distinct: the nonce sits in lane `4 |queue|`. -/
+theorem trialIn_inj (sp : Sponge) (hsp : sp.pending.length ≤ 3) {j j' : ℕ} (hj : j < 2 ^ 64) (hj' : j' < 2 ^ 64)
+    (h : trialIn sp j = trialIn sp j') : j = j' := by
+  have hi : 4 * sp.pending.length < 16 := by omega
+  have := congrArg (fun v : KeccakState ↦ v[4 * sp.pending.length]'(by omega)) h
+  simp only [trialIn, duplexInput, Vector.getElem_ofFn, hi, ite_true, pendingLanes_append_getD,
+    LeanVM.Prover.nonceOf, limb_ofLimbs, Matrix.cons_val_zero] at this
+  have := congrArg UInt64.toNat this
+  rwa [lane_ofBits j hj, lane_ofBits j' hj'] at this
+
+/-- A trial's input carries the sponge's capacity. -/
+theorem trialIn_cap (y : KeccakState) (pend : List (E × ℕ)) (n j : ℕ) (hj : 16 ≤ j) (hj' : j < 25) :
+    (trialIn ⟨y, pend⟩ n)[j] = y[j] := by
+  unfold trialIn duplexInput
+  rw [Vector.getElem_ofFn]
+  rw [ite_eq_right (show ¬ j < 16 by omega)]
+  exact lane_eq' y j hj'
+
+theorem prEvent_trialIn (pend : List (E × ℕ)) (n : ℕ) (z : KeccakState) :
+    Pr{let y ← uState}[trialIn ⟨y, pend⟩ n = z] ≤ pcap := by
+  rw [← prEvent_cap z]
+  refine prEvent_mono _ _ (fun y ↦ ∀ j : Fin 25, 16 ≤ j.val → y[j] = z[j]) fun y h j hj ↦ ?_
+  subst h
+  rw [Fin.getElem_fin, Fin.getElem_fin]
+  exact (trialIn_cap y pend n j.val hj j.isLt).symm
+
+open Classical in
+/-- **The search after a tracked answer `y`**: the trials carry `y`'s capacity, so the whole search costs at most
+`2^bits ((|s| + 1) 2^-576 + L 2^-1600)` in expectation over `y`, plus the continuations'. -/
+theorem badB_searchF_chain {bits : ℕ} (hb : bits ≠ 0) (hb' : bits ≤ 64) (pend : List (E × ℕ))
+    (hpend : pend.length ≤ 3) (x₀ : KeccakState) (s : Edges × A) (c L : ℕ) (hc : c ≤ 2 ^ 64)
+    (hL : s.1.length + 1 + c ≤ L)
+    (Kn : KeccakState → FProg A α) (Ks : KeccakState → E → KeccakState → FProg A α) (B : ℝ≥0∞)
+    (hKn : ∀ y s', badB (Kn y) s' ≤ B)
+    (hKs : ∀ y j (s' : Edges × A), s'.1.length ≤ L →
+      ∑' y', Pr{let z ← uState}[z = y'] * (if powOk bits (LeanVM.Prover.nonceOf j) (challengeOf y') = true then
+        badB (Ks y (LeanVM.Prover.nonceOf j) y') ((trialIn ⟨y, pend⟩ j, y') :: s'.1, s'.2) else 0) ≤
+          qOk bits * B) :
+    ∑' y, Pr{let z ← uState}[z = y] * badB (searchF bits ⟨y, pend⟩ (Kn y) (Ks y) 0 c) ((x₀, y) :: s.1, s.2) ≤
+      2 ^ bits * ((s.1.length + 1) * pcap + L * nInv) + B := by
+  set r := 1 - qOk bits
+  set δ : ℝ≥0∞ := (s.1.length + 1) * pcap + L * nInv
+  have hq1 : qOk bits ≤ 1 := ENNReal.inv_le_one.2 (one_le_pow₀ (by norm_num))
+  have hpt : ∀ y, badB (searchF bits ⟨y, pend⟩ (Kn y) (Ks y) 0 c) ((x₀, y) :: s.1, s.2) ≤
+      geomSum r (fun j ↦ (if inDom ((x₀, y) :: s.1, s.2) (trialIn ⟨y, pend⟩ j) then 1 else 0) + L * nInv) 0 c + B :=
+    fun y ↦ by
+      have := badB_searchF hb hb' ⟨y, pend⟩ (2 ^ 64) L
+        (fun j j' hj hj' h ↦ trialIn_inj ⟨y, pend⟩ hpend hj hj' h) (Kn y) (Ks y) B (hKn y)
+        (fun j s' hs' ↦ hKs y j s' hs') c 0 [] ((x₀, y) :: s.1, s.2) (by simp) (by omega)
+        (by simp only [List.length_nil, List.length_cons]; omega)
+      simpa using this
+  have hterm : ∀ j, ∑' y, Pr{let z ← uState}[z = y] *
+      ((if inDom ((x₀, y) :: s.1, s.2) (trialIn ⟨y, pend⟩ j) then 1 else 0) + L * nInv) ≤ δ := fun j ↦ by
+    rw [tsum_add_const, tsum_ind]
+    refine add_le_add ?_ le_rfl
+    calc Pr{let y ← uState}[inDom ((x₀, y) :: s.1, s.2) (trialIn ⟨y, pend⟩ j)]
+        ≤ Pr{let y ← uState}[trialIn ⟨y, pend⟩ j ∈ x₀ :: s.1.map Prod.fst] := by
+          refine prEvent_mono _ _ _ fun y h ↦ ?_
+          have := mem_of_inDom h
+          simpa using this
+      _ ≤ ((x₀ :: s.1.map Prod.fst).length : ℝ≥0∞) * pcap :=
+          prEvent_mem_le _ (fun y ↦ trialIn ⟨y, pend⟩ j) pcap (prEvent_trialIn pend j) _
+      _ = (s.1.length + 1) * pcap := by simp [add_comm]
+  calc ∑' y, Pr{let z ← uState}[z = y] * badB (searchF bits ⟨y, pend⟩ (Kn y) (Ks y) 0 c) ((x₀, y) :: s.1, s.2)
+      ≤ ∑' y, Pr{let z ← uState}[z = y] *
+          (geomSum r (fun j ↦ (if inDom ((x₀, y) :: s.1, s.2) (trialIn ⟨y, pend⟩ j) then 1 else 0) + L * nInv)
+            0 c + B) := ENNReal.tsum_le_tsum fun y ↦ by gcongr; exact hpt y
+    _ = ∑ i ∈ Finset.range c, r ^ i * ∑' y, Pr{let z ← uState}[z = y] *
+          ((if inDom ((x₀, y) :: s.1, s.2) (trialIn ⟨y, pend⟩ i) then 1 else 0) + L * nInv) + B := by
+        rw [tsum_add_const]
+        congr 1
+        unfold geomSum
+        simp_rw [Finset.mul_sum, zero_add]
+        rw [Summable.tsum_finsetSum (fun _ _ ↦ ENNReal.summable)]
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        rw [← ENNReal.tsum_mul_left]
+        exact tsum_congr fun y ↦ by ring
+    _ ≤ ∑ i ∈ Finset.range c, r ^ i * δ + B := by
+        gcongr with i hi
+        exact hterm i
+    _ ≤ 2 ^ bits * δ + B := by
+        gcongr
+        rw [← Finset.sum_mul]
+        gcongr
+        calc ∑ i ∈ Finset.range c, r ^ i ≤ ∑' i, r ^ i := ENNReal.sum_le_tsum _
+          _ = (1 - r)⁻¹ := ENNReal.tsum_geometric r
+          _ = 2 ^ bits := by rw [ENNReal.sub_sub_cancel ENNReal.one_ne_top hq1, qOk, inv_inv]
+
 end Zk5FS.OpeningAlt
