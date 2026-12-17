@@ -11,15 +11,34 @@ use super::index::Index;
 use super::layout::{self, MASK_GROUPS, kernel_index, mask_run};
 use super::prover::{Proved, Randomness, prove_with_randomness, prove_with_seed};
 use super::verifier::{Openings, open, stream, verify, verify_openings};
-use crate::circuit::{PUBLIC_ROWS, anchor_cell};
+use crate::circuit::{Builder, Circuit, PUBLIC_ROWS, Src, anchor_cell, public_words};
 use crate::domain::point;
 use crate::opening::{self, Commitment};
-use crate::protocol::tests::{toy, toy_cells, toy_statement};
 use crate::statement::Statement;
 use crate::transcript::Proof;
 
+/// A small circuit with the membership statement's shape: `root` is a Keccak-256 of `y`, the input.
+pub(crate) fn toy() -> Circuit {
+    let mut b = Builder::new();
+    let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
+    let digest = b.keccak256_64(&[&x[..], &x[..]].concat());
+    b.finish(17, &public_words(&x, &digest))
+}
+
+pub(crate) fn toy_statement(x: &[u8; 32]) -> Statement {
+    Statement {
+        y: *x,
+        root: crate::statement::pair(x, x),
+    }
+}
+
+pub(crate) fn toy_cells(circuit: &Circuit, x: &[u8; 32]) -> Vec<F64> {
+    let inputs: Vec<bool> = (0..256).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect();
+    circuit.cells(&inputs)
+}
+
 /// The tests' cheating prover: the honest prover with a bad witness's errors absorbed into `h` after `α`
-/// ([`cheat::absorb`], [`cheat::spill`]), as `crate::protocol`'s.
+/// ([`cheat::absorb`], [`cheat::spill`]).
 pub(crate) mod cheat {
     use std::cell::Cell;
 
@@ -187,6 +206,27 @@ fn unmask(t: &[F64], m: usize) -> Vec<F64> {
         }
     }
     d
+}
+
+/// The prover's output, pinned: the proof and its three openings on the toy circuit ([`super::verifier::digest`]), so
+/// that a change to how the prover computes cannot change a byte of what it proves.
+#[test]
+fn proofs_are_pinned() {
+    let mut rng = Rng::new(0x1D);
+    let Setup {
+        circuit,
+        index,
+        commitment,
+        statement,
+        cells,
+    } = setup(&mut rng);
+    let proved = prove_with_seed(&circuit, &index, &commitment, &statement, &cells, &seed(&mut rng));
+    let openings = open(proved.tables, &proved.claims, &index);
+    let hex: String = super::verifier::digest(&proved.proof, &openings)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(hex, "1d79347834cd408c1cad76ca85f457503392b22ba0df7d68b15808a63197af53");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -379,7 +419,7 @@ fn the_index_holds_d_u_d_v() {
         let digits: Vec<F192> = std::iter::successors(Some(at), |&w| Some(w * w + w))
             .take(f.len().trailing_zeros() as usize)
             .collect();
-        crate::protocol::evaluate_interleaved(f, 1, &digits)[0]
+        crate::poly::evaluate_interleaved(f, 1, &digits)[0]
     };
     let (su, sv) = (novel(&index.su_c, z), novel(&index.sv_c, z));
     let gamma = F192::from(point(np));
@@ -547,7 +587,7 @@ fn a_degenerate_copy_denominator_is_rejected() {
     stream[stream::NEXT] = next_u;
     assert_eq!(
         verify(&s.commitment, &s.statement, &Proof { stream: stream.clone() }, log_rows).err(),
-        Some(crate::protocol::VerifyError::Degenerate)
+        Some(crate::scalar::VerifyError::Degenerate)
     );
     stream[stream::NEXT] = next_u + F192::ONE;
     assert!(verify(&s.commitment, &s.statement, &Proof { stream }, log_rows).is_ok());
@@ -584,7 +624,7 @@ fn unsupported_sizes_are_rejected() {
     for log_rows in [0, 12, 23, 40] {
         assert_eq!(
             verify(&index, &statement, &proof, log_rows).err(),
-            Some(crate::protocol::VerifyError::Shape)
+            Some(crate::scalar::VerifyError::Shape)
         );
     }
     for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {

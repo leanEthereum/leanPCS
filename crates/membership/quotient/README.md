@@ -1,11 +1,14 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 # quotient
 
-Zero-knowledge Keccak-256 Merkle membership: the circuit (one χ gate on bits), the prover, the Rust verifier
-(`protocol::reduce`) and the openings (`opening`: two commitments, three one-point PCS claims). Design:
-[`docs/membership/PROTOCOL.md`](../../../docs/membership/PROTOCOL.md).
+Zero-knowledge Keccak-256 Merkle membership, the protocol **v5z** (`quotient::v5z`): the circuit (one χ gate on
+bits, relabelled on the half domain), the prover, the Rust verifier (`v5z::verifier::reduce`) and the openings
+(`opening`: two commitments, `W` masked and `T` in its kernel layout, and three one-point PCS claims, opened by plain
+WHIR). Design: [`docs/membership/V5Z.md`](../../../docs/membership/V5Z.md).
 
 ```sh
-cargo test --release -p quotient                       # protocol, openings, zero knowledge's rank tests
-cargo bench -p quotient --bench membership             # prover / verifier timings and sizes
+cargo test --release -p quotient                                     # v5z, its layouts, openings, hiding tests
+cargo test --release -p quotient --lib v5z -- --ignored             # the real 2^22-row circuit
+cargo bench -p quotient --bench membership                           # prover / verifier timings and sizes
+cargo run --release -p quotient --example v5z_bench                  # the same, REPEAT=5 for medians
 ```

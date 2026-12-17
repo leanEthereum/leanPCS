@@ -30,7 +30,7 @@ use super::{NAME, supported};
 use crate::circuit::{PUBLIC_ROWS, PUBLIC_WORDS, anchor_values};
 use crate::domain::point;
 use crate::opening::{self, Claim, Codeword, Commitment, Committed, PcsClaim};
-use crate::protocol::{Channel, Scalar, Stream, VerifyError, inverse};
+use crate::scalar::{Channel, Scalar, Stream, VerifyError, inverse};
 use crate::statement::Statement;
 use crate::transcript::{Proof, VerifierChain, halves_root};
 
@@ -288,6 +288,40 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
         tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring, Codeword::Keep)),
         tracing::info_span!("open T").in_scope(|| opening::open(&tables.table, &claims.copy, Codeword::Free)),
     ])
+}
+
+/// A fingerprint of a proof and its openings: the Keccak-256 of every scalar, row word and digest they carry, each
+/// list after its length (the earlier protocol's `digest`, unchanged). Two provers that agree on it made the same
+/// proof.
+pub fn digest(proof: &Proof, openings: &Openings) -> Hash {
+    let mut bytes = vec![];
+    let scalars = |bytes: &mut Vec<u8>, xs: &[F192]| {
+        bytes.extend_from_slice(&(xs.len() as u64).to_le_bytes());
+        for x in xs {
+            for limb in [x.c0, x.c1, x.c2] {
+                bytes.extend_from_slice(&limb.to_le_bytes());
+            }
+        }
+    };
+    scalars(&mut bytes, &proof.stream);
+    for opening in &openings.0 {
+        scalars(&mut bytes, &opening.stream);
+        bytes.extend_from_slice(&(opening.merkle.len() as u64).to_le_bytes());
+        for paths in &opening.merkle {
+            bytes.extend_from_slice(&(paths.leaf_data.len() as u64).to_le_bytes());
+            for row in &paths.leaf_data {
+                bytes.extend_from_slice(&(row.len() as u64).to_le_bytes());
+                row.iter()
+                    .for_each(|word| bytes.extend_from_slice(&word.0.to_le_bytes()));
+            }
+            bytes.extend_from_slice(&(paths.sibling_hashes.len() as u64).to_le_bytes());
+            paths
+                .sibling_hashes
+                .iter()
+                .for_each(|hash| bytes.extend_from_slice(hash));
+        }
+    }
+    primitives::hash::hash(&bytes)
 }
 
 /// Check the three openings against the commitments they name.

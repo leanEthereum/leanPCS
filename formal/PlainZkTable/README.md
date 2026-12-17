@@ -126,6 +126,57 @@ the end statements to use are `theorem1_of_prefix`, `theorem5_of_prefix`.
 * The adaptive form with the second world's table chosen after the point (the simulator's table): here `D'` is
   fixed in advance, and the point may be read off the state (`shifts_adaptive`).
 
+## The adaptive game (`Adapt*.lean`)
+
+The claim chosen **after** the commitment (`ZK5End.StepWT`'s `AdaptiveSim`). **`adaptOpenExp L op D mid post E₀`**:
+from the permutation's edges `E₀` (the environment's run before the commitment), the mask uniform, the table
+committed (`commitmentWith`), the environment's `mid` on the commitment (a verdict, or its state and an input `i`),
+the honest opening (`proveClaimWith`) of `op t com i`, then `post`. The opening forms: `claimOp` (the environment's
+commitment and claim, as `StepWT`'s real world opens them), `bclaimOp` (the same, its point of at most `n`
+coordinates), `pointOp` (a data point, the value the table's: `openExp`'s claim at a point chosen late).
+
+* **`adaptTGame`** (a `TGame`, its `p` and `A` dummies, the environment a parameter): its data oracle replays the
+  honest prover after the leaf digests in **two phases** (`adaptOracle`): the commitment (`commitH`: level 0's nodes,
+  the out-of-domain point; answered as the commitment only), then on the input `i` the opening (`openH`); the game
+  (`adaptG`) drives the first, runs `mid`, hands over `i`, drives the second, runs `post`.
+* **`adaptOpenExp_represents`** (`=ᵈ`, any `E₀`, `6 ≤ n ≤ 64`, any form whose points have at most `len i`
+  coordinates): `adaptOpenExp L op D mid post E₀ =ᵈ realExp (Γ.setup D p) (Γ.G p A) E₀ Γ.d₀ ($ᵗ _)`, `Γ =
+  adaptGame L op len rev mid post`; `adaptRepresents_W`, `adaptRepresents_T`. By `run_adaptG` (driving the oracle is
+  running the prover's two phases, `run_driveA`) and `model_eq_adaptRef`.
+* **`adaptGame_queries`**: at most `Qm + Qq + (qpc n + qpo V)` calls (`mid` `Qm`, `post` `Qq`, points of at most `V`
+  coordinates); at `V = n ≤ 28` at most `Qm + Qq + qp n` (`qpc_add_qpo_le`; `adaptQueries_W`, `adaptQueries_T`, for
+  `bclaimOp` and `pointOp`).
+
+## `CoinsUniform` (WP-O at the opening's coins: `CoinsAlt*.lean`)
+
+**At the deployed sizes** (`CoinsAltDeployed`): **`coinsUniform_W'`**, **`coinsUniform_T'`**: the honest opening's
+coins (`coinsOf`, `q0 26 = 224`, `q0 28 = 225` positions) are uniform up to **`ε1 + 2^-148`**, given `TopFresh1`
+(level 1's top call, `ε1`) and `CoinsHeads` (the hflag agent's congruence); `TopFresh0` is proved
+(`CoinsAltTop.topFresh0`, `ε0 ≤ 2^-200`: collision-freeness of the lazy run and Merkle heights), `CoinsUnfold` at 26
+and 28 (`coinsUnfold`, `ladderShape_26/28`, `coinPrefixSplit`), the rest `≤ 2^-149` (`CoinsAltNum`: middle and tail
+`≤ 2^-150`, the proof of work's failure `δfail ≤ 2^-256`).
+
+**`coinsUniform_alt`** (`CoinsAltMain.lean`): for `7 ≤ n ≤ 28`, `q0 n ≤ 256` (`nq = q0 n`, the level-0 query count),
+`(honestG L).CoinsUniform bad D p A (coinsOf L (q0 L.n) p) (δfail + (ε0 + ε1 + (εmid n 2^28 + εtail n 2^28)))`, from
+`CoinsCompose.coinsUniform_of` with `eagerFlag` (proved), `coinsPure` (proved), `coinsIdent` (from `CoinsHeads`, the
+hflag agent's congruence, and `CoinsUnfold`, the path's unfolding) and **`coinsCore_alt`**:
+
+* **the computation with tracked queries** (`CoinsAltCore`: `coinsC`, `interpR_coinsC`; `CoinsAltBridge`:
+  `coinsM_bridge`, naturality of `coinsM`): the out-of-domain point, `λ`, the six lane challenges and the query
+  squeezes are coin queries; the claim's Keccak-256, the seed, level 1's samples, the proof-of-work trials and both
+  Merkle trees' top calls are tracked non-coin queries; the rest of the trees black-box steps;
+* **the ideal run's coins are uniform** but for the proof of work's failure (`CoinsAltIdeal.ideal_coinsC`,
+  `δfail = (1 − 2^-17)^(2^25) ≤ 2^-256`, `CoinsAltFail`): the coin answers are a uniform stream
+  (`OpeningAltCProg.streamC`), the coins its uniform pushforward (`OpeningAltStream.prEvent_coinsOfStream`; the
+  positions are disjoint bit chunks of the post-nonce squeezes);
+* **the cost** (`CoinsAltCost.badB_coinsC`): level 0's top call (`TopFresh0 L ε0`) and level 1's (`TopFresh1 L ε1`)
+  — the Merkle trees' domain separation, left as hypotheses — then the middle (`CoinsAltMid.badB_midC`: the
+  out-of-domain inputs and the claim's first block fresh in level 0's root, `firstBlock_ne_oodX`,
+  `root_of_firstBlock`; the sponge and lane rounds chained by capacity, `CoinsAltChain`), the tail
+  (`CoinsAltTail.badB_tailC`: level 1's samples fresh in level 1's root, then by capacity) with **the proof of work**
+  (`Zk5FS/OpeningAltPow`: `searchF`, `interpR_searchF`, `badB_searchF_chain`: at most `2^17` expected trials, each
+  fresh but for a capacity collision; the accepted trial's capacity is uniform given the test, `prEvent_ok_cap`).
+
 ## Build
 
 ```sh

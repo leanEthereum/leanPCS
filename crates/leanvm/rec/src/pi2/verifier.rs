@@ -333,7 +333,7 @@ pub fn frobenius<S: Limbs>(x: S) -> S {
 
 /// `x^-1` for a nonzero `x`, by its norm to `K`: `m = x^(2^64) x^(2^128)` makes `N = x m` the norm, in `K`, whose
 /// inverse is `N^(2^64 - 2)` by Itoh–Tsujii (`t_k = N^(2^k - 1)`, the chain `1, 2, 3, 6, 7, …, 62, 63`: 63 squarings, 10
-/// products); then `x^-1 = m N^-1`. Two Frobenius maps and 76 products (crates/membership/quotient's `protocol::inverse`).
+/// products); then `x^-1 = m N^-1`. Two Frobenius maps and 76 products (crates/membership/quotient's `scalar::inverse`).
 pub fn inverse<S: Limbs>(x: S) -> S {
     let f = frobenius(x);
     let m = f * frobenius(f);
@@ -357,7 +357,7 @@ pub fn inverse<S: Limbs>(x: S) -> S {
 
 /// The two coordinates of the extension over `K` and the scale of their weights `(1, Y, Y², Y³)`.
 pub fn extension() -> ([F192; 2], F192) {
-    quotient::protocol::extension()
+    quotient::scalar::extension()
 }
 
 /// The verifier: the public data and the proof read from `channel`, down to the claims. `statement` is the

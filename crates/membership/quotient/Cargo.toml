@@ -5,7 +5,7 @@ name = "quotient"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "Zero-knowledge Merkle membership (Keccak-256) reduced to six PCS claims (the EIP draft's encoding)"
+description = "Zero-knowledge Merkle membership (Keccak-256), v5z: three PCS claims (the EIP draft's encoding), zero knowledge with plain WHIR"
 
 [lints]
 workspace = true

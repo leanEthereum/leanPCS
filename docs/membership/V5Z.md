@@ -1,16 +1,24 @@
 # Membership v5z: the half domain, zero knowledge over plain WHIR
 
+**The deployed membership protocol** (2026-12-17): it replaces [`PROTOCOL.md`](PROTOCOL.md) (superseded, its Rust
+removed; [`../HISTORY.md`](../HISTORY.md)).
+
 The membership proof of [`V5.md`](V5.md) (half domain, linear copy argument) made **statistically zero knowledge
 with plain WHIR openings**: the openings are leanVM's WHIR as is, and no wrapper or client-side proof is zero
 knowledge. Zero knowledge comes from what is committed (masked layouts, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md))
-and from random padding rows. Same statement and circuit as [`PROTOCOL.md`](PROTOCOL.md).
+and from random padding rows. Same statement and circuit as the superseded [`PROTOCOL.md`](PROTOCOL.md); "today" below is that protocol.
 
-Status: design and proofs on paper; the layouts' constructions are checked in code at full size
-(`pcs_claim::mask`); the prover is prototyped (`examples/v5_timing.rs`, `MASK=m4`/`m5`). The companion notes:
+Status: built (`crates/membership/quotient/src/v5z`, its contract `crates/membership/evm/src/v5z.rs`; §7, §8), the
+layouts' constructions checked in code at full size (`pcs_claim::mask`). Proved in Lean (`formal/V5z`, `V5z.End.*`;
+[`../../formal/README.md`](../../formal/README.md), "Membership (v5z)"): knowledge soundness with no hypothesis
+(126 bits as `Q/ε`), the contract = the verifier, (P5z) and the row count from the circuit's structure, zero knowledge
+over plain WHIR with no zero-knowledge-PCS hypothesis but under `StepW`, `StepT` (Theorems 1 and 5 with the point
+chosen after the commitment, lifted to v5z), still open; completeness in progress. Not yet
+reviewed adversarially. The companion notes:
 [`V5Z_POLES.md`](V5Z_POLES.md) (the pole condition), [`V5Z_HIDING.md`](V5Z_HIDING.md) (the revealed values'
 uniformity), [`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md) (the Lean port).
 
-| | today | v5z |
+| | superseded (`PROTOCOL.md`) | v5z |
 |---|---|---|
 | prover, 4 threads (h3) | 1.83 s | 1.82 s (`examples/v5z_bench.rs`, 2026-12-17) |
 | tables | `W` `2^24`, `T` `2^28` | `W` `2^26` (masked), `T` `2^28` (kernel layout with partner lanes) |
@@ -143,8 +151,14 @@ true randomness.
   root and answers likewise; `s`; the revealed values (uniform); `c_0, c_23, r`; the claims' points and values; then
   each opening run honestly on a table with that claim value and those answers, its mask uniform given the answers
   (§4 there).
-- **Not yet computed**: the bad sets' exact bounds (`ε_W`, `ε_T` are estimated as Theorem 1's `2^-122`; the Lean
-  package WP-E computes them, for `m ≤ 2` and v5z's points).
+- **The bounds, proved in Lean** (`V5z.End.zeroKnowledge`): `ε_rev = |K|^11/|K|^315,689` (`valuesClose_closed`, the
+  row count proved in the kernel) plus `2^-128` (`s ∈ K`) and the simulator's Fiat–Shamir phase `εfsSim ≤ 2^-160`
+  (`phaseGood5`); one opening's bad coins `9/2^128 ≈ 2^-124.8` for each of `W`'s and `T`'s layouts (`MaskBad`'s
+  deployed `BadBound`, given (N2) at the claim point, which `N2Claims` proves for `s ∉ K`); the Merkle hybrid
+  `2^-1040 + (Q + Q_p) 2^-1062` an opening (`PlainZkTable.two_merkleTerm_le`). `ε_W`, `ε_T` are left as the bounds of
+  `StepW`, `StepT`, whose proofs (Theorems 1 and 5 with the point after the commitment) are in progress; the masks'
+  uniformity at the good out-of-domain points is proved (a uniform point bad with probability `3 · 2^-128` each), so
+  the revealed scalars' step costs `εReveal ≈ 2^-125.2`.
 
 ## 5. Costs
 
@@ -153,12 +167,12 @@ a scatter pass): 2.02 s; `W`'s layout, commitment and opening 0.03 + 0.18 + 0.12
 0.13 s, commitment 0.78 s and opening 0.51 s. The prover (`v5z::prover`, `examples/v5z_bench.rs`), `T` written in
 place in fresh memory (`A_0`, `A_1`, `B_0` into their runs as they are made, then the masks alone, the rest of the
 partner lanes never written) and the PCS skipping zero runs: **1.82 s** (reduction 1.19 s, openings 0.63 s), against
-1.83 s today on the same host (whose openings are not zero knowledge); medians of three interleaved runs, idle h3,
+1.83 s for the superseded protocol on the same host (whose openings are not zero knowledge); medians of three interleaved runs, idle h3,
 2026-12-17. Its stages: randomness 0.01 s; `W` 0.24 s (layout 0.04, commitment 0.18); `h` 0.04 s; `q` 0.15 s; the
 `b` correction with `T`'s data 0.04 s; `T`'s masks 0.02 s and commitment 0.69 s; openings `T` 0.48, `W` 0.13, index
 0.04 s. `T`'s commitment is mostly its codeword's Keccak leaves (`2^29` words), which no layout changes.
 
-Gas: two more elements than today (`Y` and `V` apart, two wiring values): **+3,072** at the floor's 64 gas a byte. The contract also computes `Z_{R'}(s + 1)`, the fixed coordinates' claim weights and the larger
+Gas: two more elements than the superseded protocol (`Y` and `V` apart, two wiring values): **+3,072** at the floor's 64 gas a byte. The contract also computes `Z_{R'}(s + 1)`, the fixed coordinates' claim weights and the larger
 inversion (to measure).
 
 ## 6. To do
@@ -167,14 +181,15 @@ inversion (to measure).
   ([`V5Z_HIDING.md`](V5Z_HIDING.md)).
 - The protocol in Rust (`crates/membership`: prover, `reduce`, transcript, openings), the contract and its gas: done
   (§7, §8).
-- The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): soundness, and zero knowledge with a model of plain
-  WHIR's view in place of the `PcsZeroKnowledge` hypothesis.
+- The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): soundness, the contract and (P5z) done; zero
+  knowledge done but for `StepW`, `StepT`; completeness in progress.
+- `bench.sh`'s figures (8 threads, interleaved, idle host) for v5z.
 - An adversarial review before anything reaches `main`.
 
 ## 7. Implementation
 
-`crates/membership/quotient/src/v5z/` (today's protocol, `protocol.rs`, untouched but for four helpers made
-crate-visible):
+`crates/membership/quotient/src/v5z/` (the superseded protocol's `protocol.rs` was kept beside it while v5z was built,
+then removed):
 
 | module | what |
 |---|---|
@@ -206,7 +221,7 @@ two errors cancel and every claim holds); `revealed_values_are_uniform_by_the_pa
 **Timings** (`examples/v5z_bench.rs`, h4 = AMD EPYC 9355P, 2026-12-17, medians of five; the host shared, its cores
 4–7 idle; codewords kept, `V5Z_KEEP_CODEWORDS=0` to drop them):
 
-| | v5z | today's prover, same host (`cargo bench --bench membership`) |
+| | v5z | the superseded prover, same host (`cargo bench --bench membership`) |
 |---|---|---|
 | 4 threads (`taskset -c 4-7`) | **1.93 s** (reduction 1.27 s, openings 0.67 s; 2.05 s without kept codewords) | 1.96 s |
 | 8 threads (`taskset -c 0-7`) | **1.01 s** (reduction 0.66 s, openings 0.35 s) | 1.09 s |
@@ -245,7 +260,7 @@ dominates; every lane is nonzero (the sparse masks reach all 64), so no lane is 
 - **`q`'s degree `2n'`** after the correction (coefficient `2n'` = `b c_u c_v`) is held as `Q_h = Q_h' + q_{2n'}(Z' +
   1)`, `A_1 = (Q_h' + q_{2n'})/y + q_{2n'} Σ_{j<n'} X_j`, as today's `b_2`.
 
-**Remaining**: the Lean port; an adversarial review; a sparse-mask-aware encoding of `T` would not help much (a lane's encoding costs about the same with its
+**Remaining**: the Lean port's open parts (§6); an adversarial review; a sparse-mask-aware encoding of `T` would not help much (a lane's encoding costs about the same with its
 nonzero coefficients in four runs of `2^11`).
 
 ## 8. Contract and gas
@@ -267,11 +282,11 @@ with another value, answer or point; another frame named; another mode or scheme
 rejected; the entry (length, value, `setIndexCommitment`'s calldata) and the index commitment from storage, changed by
 the owner only; the code fits EIP-170; both bytecodes pinned.
 
-**Gas** (`cargo test --release -p evm -- --ignored --nocapture gas_report`, beside today's on the same build; the
+**Gas** (`cargo test --release -p evm -- --ignored --nocapture gas_report`, beside the superseded protocol's on the same build; the
 conventions of `AGENTS.md`'s "Numbers": transaction gas without the 21,000, EIP-7976's floor of 64 a byte, the EIP
 draft's PCS gas 5,000 + 1,000 a claim):
 
-| | today | v5z |
+| | superseded | v5z |
 |---|---|---|
 | Calldata | 273 B | 321 B (4 zero) |
 | Execution | 15,753 | **15,580** (334 `FIELD_MUL`, 6 transcript hashes) |

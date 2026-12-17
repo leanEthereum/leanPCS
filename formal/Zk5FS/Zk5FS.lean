@@ -8,3 +8,8 @@ import Zk5FS.Closed
 import Zk5FS.Openings
 import Zk5FS.Replay
 import Zk5FS.Axioms
+import Zk5FS.OpeningAltStream
+import Zk5FS.OpeningAltRun
+import Zk5FS.OpeningAltCProg
+import Zk5FS.OpeningAltCost
+import Zk5FS.OpeningAltPow

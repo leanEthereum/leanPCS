@@ -13,7 +13,10 @@ the deployed one, and its hiding comes from the layouts (Theorems 1 and 5).
 
 The chain, each step a named statement about the concrete experiments of `ZK5End.Defs`:
 
-  `realExperiment5  ≈[StepW]  hyb5 true false  ≈[StepT]  hyb5 true true  ≈[StepReveal]  simulator5`
+  `realExperiment5  ≈[StepT]  hyb5 false true  ≈[StepW]  hyb5 true true  ≈[StepReveal]  simulator5`
+
+(`T` first: in `StepT` `W` is real, so the environment programs nothing; in `StepW` `T`'s simulated opening
+programs its leaves only after `W`'s opening.)
 
 * **`StepW ε`**: `W`'s commitment and opening replaced by the plain simulator's (Merkle hybrid root, the table's own
   answer; at the opening a table of `W`'s layout with the claim's value and that answer, its mask uniform on the
@@ -69,11 +72,13 @@ def Step (A B : Statement → Secret → Distinguisher5 → ProbComp Bool) (ε :
   ∀ (D : Distinguisher5) (Q : ℕ), (∀ proof, QueryCostAtMost (D proof) permutationCallCost Q) →
     Within (A stmt w D) (B stmt w D) (ε Q)
 
-/-- **`W`'s opening simulated** (Theorem 1 with the point after the commitment, in v5z). -/
-def StepW (ε : ℕ → ℝ≥0∞) : Prop := Step realExperiment5 (hyb5 true false) ε
+/-- **`T`'s opening simulated first** (Theorem 5 with the point after the commitment, in v5z; `W` real around it,
+so the environment programs nothing). -/
+def StepT (ε : ℕ → ℝ≥0∞) : Prop := Step realExperiment5 (hyb5 false true) ε
 
-/-- **`T`'s opening simulated** (Theorem 5 with the point after the commitment, in v5z). -/
-def StepT (ε : ℕ → ℝ≥0∞) : Prop := Step (hyb5 true false) (hyb5 true true) ε
+/-- **`W`'s opening simulated** (Theorem 1 with the point after the commitment, in v5z; `T` simulated around it,
+its leaves programmed only after `W`'s opening). -/
+def StepW (ε : ℕ → ℝ≥0∞) : Prop := Step (hyb5 false true) (hyb5 true true) ε
 
 /-- **The revealed scalars uniform** (the answers and `X, C, Y, V`; `revealedUniform5`, the masks' (V1), and the
 Fiat–Shamir phase): the hybrid with both tables simulated against the simulator. -/
@@ -85,7 +90,8 @@ theorem zeroKnowledge_plain_of_steps {εW εT εr : ℕ → ℝ≥0∞} (hW : St
     ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
       (fun Q ↦ εW Q + εT Q + εr Q) := by
   intro stmt w hrel D Q hD
-  exact ((hW stmt w hrel D Q hD).trans (hT stmt w hrel D Q hD)).trans (hR stmt w hrel D Q hD)
+  have h := ((hT stmt w hrel D Q hD).trans (hW stmt w hrel D Q hD)).trans (hR stmt w hrel D Q hD)
+  rwa [add_comm (εT Q) (εW Q)] at h
 
 /-! ### At the deployed sizes -/
 
