@@ -83,10 +83,10 @@ theorem n4_of_good {m nq : ℕ} (hm : m ≤ 1) {c : OpenCoins 28 m nq} {P : Fin 
   classical
   have hUQ := Uof_mem wLo leafPt c.Q o
   have hsep := hc.n4hi (hi := fun j : Fin 2 ↦ (⟨8 + j.val, by omega⟩ : Fin 28)) univ
-    (by rw [card_univ, Fintype.card_fin]; omega) (fun b _ ↦ by fin_cases b <;> decide)
+    (by rw [card_univ, Fintype.card_fin]; omega) (fun b _ ↦ by fin_cases b <;> simp [tShape1])
   let zrest : Fin m → Fin 10 → E := fun k j ↦ c.z k ⟨10 + j.val, by omega⟩
   have hrest : ∀ k, cubeEq (zrest k) (fun _ ↦ false) ≠ 0 := fun k ↦
-    cubeEq_false_ne_zero _ fun j ↦ hc.one k _ (by fin_cases j <;> decide)
+    cubeEq_false_ne_zero _ fun j ↦ hc.one k _ (by simp [tShape1]; omega)
   obtain ⟨G0, hG0, hval⟩ := exists_GQ_values_of_separated wHi hUQ
     (fun k j ↦ c.z k (tShape1.lo j)) (fun k j ↦ c.z k ⟨8 + j.val, by omega⟩) (fun k ↦ hc.lo o k) hsep
     (fun k ↦ e k / cubeEq (zrest k) (fun _ ↦ false))
@@ -103,14 +103,12 @@ theorem n4_of_good {m nq : ℕ} (hm : m ≤ 1) {c : OpenCoins 28 m nq} {P : Fin 
       rw [hb'] at this
       rw [hxb] at this
       exact Bool.noConfusion this
-    simp [zeroInd, this]
+    simp only [zeroInd, this, ↓reduceIte, mul_zero]
   · rw [laneVal_eq]
     exact hGQ (Qy j) (hQy j)
   · rw [pX_split, mleK_tensor, mleK_zeroInd]
     have h := hval k
-    simp only at h
-    rw [show (Fin.append (fun j : Fin 8 ↦ c.z k ⟨j.val, by omega⟩) fun j : Fin 2 ↦ c.z k ⟨8 + j.val, by omega⟩) =
-      Fin.append (fun j ↦ c.z k (tShape1.lo j)) (fun j : Fin 2 ↦ c.z k ⟨8 + j.val, by omega⟩) from rfl, h]
+    erw [h]
     exact div_mul_cancel₀ _ (hrest k)
 
 /-! ## (N1): three independent lanes among groups `0–3` -/
@@ -129,7 +127,7 @@ theorem exists_three_independent {ι : Type*} [Fintype ι] (w : ι → E)
       rw [← Algebra.smul_def]
       exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
   have hfin : b.Finite := hli.setFinite
-  haveI := hfin.fintype
+  have := hfin.fintype
   have hcard : Fintype.card b = 3 := by
     have := finrank_span_set_eq_card hli
     rw [hspan, htop, finrank_top, V5zCore.finrank_KE] at this
@@ -252,7 +250,7 @@ theorem tLayout_badBound_deployed {nq : ℕ} (hq : nq + 1 < 2 ^ 8) (p : Fin 25 �
     refine Fin.lastCases ?_ (fun j ↦ ?_) j
     · rw [Fin.snoc_last]
       unfold pts
-      exact mem_union_right _ (by simp [leafPt])
+      exact mem_union_right _ (mem_singleton_self _)
     · rw [Fin.snoc_castSucc]
       exact ofBits_mem_pts c.Q (some π) j
 
