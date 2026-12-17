@@ -64,11 +64,9 @@ theorem badStar_of_runFacts (N2 : (Fin L.dv → E) → Prop)
   set t₀ := runTable L p z.2.2.1
   set F := edgeF z.2.1
   have hC : Consistent L p F t₀ dg ys := by
-    intro j hj x hx
-    obtain ⟨x', hx', hl⟩ := hcons j hj
-    rw [hhd j hj.le, hx'] at hx
-    cases hx
-    simp [F, edgeF, hl]
+    intro j hj
+    obtain ⟨x, hx, hl⟩ := hcons j hj
+    exact ⟨x, by rw [hhd j hj.le, hx], by simp [F, edgeF, hl]⟩
   rw [coinsOf_eq, hdg]
   set c := idCoins L nq p F t₀ dg
   by_contra hB

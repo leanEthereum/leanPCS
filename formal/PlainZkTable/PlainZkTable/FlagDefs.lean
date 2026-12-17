@@ -165,10 +165,11 @@ def idCoins (nq : ℕ) (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t
 theorem coinsOf_eq (nq : ℕ) (p : Fin L.dv → E) (z : Bool × (honestG L).FState) :
     coinsOf L nq p z = idCoins L nq p (edgeF z.2.1) (runTable L p z.2.2.1) (startDigests z.2.2.1.1) := rfl
 
-/-- **`F` answers the stream `ys` along the run of `t₀`**: each call the run makes is answered by `F` as by `ys`. -/
+/-- **`F` answers the stream `ys` along the run of `t₀`**: the run calls `π` before each answer of `ys`, and `F`
+answers each call as `ys` does. -/
 def Consistent (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n) (dg : Fin (nLeaves L) → Digest)
     (ys : List KeccakState) : Prop :=
-  ∀ j (hj : j < ys.length) x, hd L p t₀ dg (ys.take j) = .inl x → F x = ys[j]
+  ∀ j (hj : j < ys.length), ∃ x, hd L p t₀ dg (ys.take j) = .inl x ∧ F x = ys[j]
 
 /-- **Tables with the same calls have the same coins** (to be proved with the prover's facts; the shared lemma the
 freshness argument uses, `runTable` being a choice): if `F` answers the stream `ys` along the run of `t₁`, the run
