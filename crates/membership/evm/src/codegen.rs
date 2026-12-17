@@ -12,12 +12,15 @@ use evm_link::op::{
     KECCAK256, MSTORE, OR, PUSH0, PUSH32, SHL, SHR, SLOAD, SSTORE, STOP, SWAP1, XOR, push, push_fixed, push_usize, word,
 };
 use evm_link::{ClaimWords, Options};
-use quotient::protocol::NAME;
 
 use crate::record::{Graph, Node};
 
-/// Memory below the slots is scratch for hashing: the seed's 136 bytes (at 16), or a state and the scalars it absorbs.
+/// Memory below the slots is scratch for hashing: the seed's label (the name, then 120 bytes, ending at 152), or a
+/// state and the scalars it absorbs.
 const SEED_SCRATCH: usize = 0xa0;
+
+/// The longest transcript name the seed lays out: the low bytes of the word at 0.
+const MAX_NAME: usize = 32;
 
 /// The selector of `setIndexCommitment(bytes32,bytes32)`. A call of the verifier has none: it is calldata of the
 /// verifier's length.
@@ -61,6 +64,8 @@ const UNTAGGED: &str = "";
 /// The graph, with the output words the seed writes: the code of each node.
 struct Nodes<'a> {
     graph: &'a Graph,
+    /// The transcript's name, the label's first bytes.
+    name: &'a [u8],
     stored_root: Option<usize>,
     stored_ood: Option<usize>,
 }
@@ -131,11 +136,14 @@ impl Dag for Nodes<'_> {
                 )
             }
             // The label: the name, the circuit's commitment (its root and out-of-domain answer, read from storage:
-            // two cold `SLOAD`s), then the statement copied from calldata, 136 bytes from 16. The wiring table's
-            // claim takes the commitment too, written to its output words now. The name is the low half of the word
-            // at 0; the answer's word at 56, its top 8 zero bytes under the root's word at 32, written after it.
+            // two cold `SLOAD`s), then the statement copied from calldata, `L + 120` bytes from `32 − L` for a name
+            // of `L` bytes (136 from 16 for 16). The wiring table's claim takes the commitment too, written to its
+            // output words now. The name is the low `L` bytes of the word at 0; the answer's word at 56, its top 8
+            // zero bytes under the root's word at 32, written after it.
             Node::Seed => {
-                let mut code = vec![bytes(&[&push(NAME), &[PUSH0, MSTORE], &push_usize(INDEX_OOD_SLOT.into()), &[SLOAD]])];
+                let name = self.name;
+                let mut code =
+                    vec![bytes(&[&push(name), &[PUSH0, MSTORE], &push_usize(INDEX_OOD_SLOT.into()), &[SLOAD]])];
                 if let Some(k) = self.stored_ood {
                     code.extend([bytes(&[&[DUP1]]), Piece::Output(k)]);
                 }
@@ -146,7 +154,13 @@ impl Dag for Nodes<'_> {
                 code.extend([
                     bytes(&[&push_usize(32), &[MSTORE], &push_usize(64)]),
                     Piece::Calldata { offset: 0, len: 64 },
-                    bytes(&[&push_usize(88), &[CALLDATACOPY], &push_usize(136), &push_usize(16), &[KECCAK256]]),
+                    bytes(&[
+                        &push_usize(88),
+                        &[CALLDATACOPY],
+                        &push_usize(name.len() + 120),
+                        &push_usize(MAX_NAME - name.len()),
+                        &[KECCAK256],
+                    ]),
                 ]);
                 code
             }
@@ -204,13 +218,15 @@ fn set_index(fail: usize) -> (Vec<u8>, Option<usize>) {
     (code, Some(owner))
 }
 
-/// The contract. A call of the verifier is calldata of the arguments, no selector: the statement, the commitments and
+/// The contract, its transcript named `name` (the label's first bytes, 1 to 32 of them). A call of the verifier is
+/// calldata of the arguments, no selector: the statement, the commitments and
 /// `inputs` scalars of the proof, of `SCALAR_BYTES` each, then a byte. On such a call, with no value, it
 /// reverts unless every node of `graph.nonzero` is nonzero (checked after the entry's checks), else writes `outputs`
 /// to a region of fresh memory, one word each, and ends as `ending` says. Any other call is one of
 /// `setIndexCommitment(bytes32 root, bytes32 ood)`, or reverts: from the owner, with no value, it stores them in
 /// slots [`INDEX_ROOT_SLOT`] and [`INDEX_OOD_SLOT`] and returns nothing.
-pub fn compile(graph: &Graph, outputs: &[Word], ending: &Ending, inputs: usize) -> Contract {
+pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, inputs: usize) -> Contract {
+    assert!((1..=MAX_NAME).contains(&name.len()), "a transcript name of 1 to 32 bytes");
     // Then a byte, the index of the transaction's frame of PCS claims (a returning contract reads past it).
     let calldata_len = SCALARS + SCALAR_BYTES * inputs + 1;
     let words = outputs
@@ -230,6 +246,7 @@ pub fn compile(graph: &Graph, outputs: &[Word], ending: &Ending, inputs: usize) 
     let source = Source {
         dag: &Nodes {
             graph,
+            name,
             stored_root: outputs.iter().position(|word| *word == Word::StoredRoot),
             stored_ood: outputs.iter().position(|word| *word == Word::StoredOod),
         },
