@@ -3,6 +3,7 @@
 -- `E2ECompleteness/PcsHBad.lean` (`tPoly`).
 import Completeness5.Bad
 import Completeness5.HonestCells
+import Soundness5.SigmaAgree
 
 /-!
 # The degenerate `s` are rare
@@ -149,11 +150,14 @@ theorem card_badS_le (α : E) : (badS alphaBad α).card ≤ 5 * 2 ^ 23 + 12 := b
 
 /-! ## The padded wirings -/
 
-/-- **The evaluated check that the prover's padded wiring is WP-K1's** (`lake exe membership-v5z-wiring-check`). -/
-def PaddedSigmaCheck : Prop := paddedSigmaB = true
+/-- Soundness5's `PaddedSigmaAgree` (the prover's padded wiring is WP-K1's) gives `PaddedSigmaAgrees`. -/
+theorem halfCircuit_of_sigma (c : Circuit) : (HalfCircuit.of c).sigma = paddedSigma c := rfl
 
-theorem paddedSigmaAgrees_of (h : PaddedSigmaCheck) : PaddedSigmaAgrees := by
-  have e : hc5.sigma = Kc5Circuit.paddedSigma (membership 22) := beq_iff_eq.mp h
+theorem paddedSigmaAgrees_of (h : PaddedSigmaAgree) : PaddedSigmaAgrees := by
+  have e0 : hc5 = HalfCircuit.of (membership 22) := rfl
+  have e : hc5.sigma = Kc5Circuit.paddedSigma (membership 22) := by
+    rw [e0, halfCircuit_of_sigma]
+    exact h
   intro c _
   rw [e, Kc5Circuit.sigP_def]
 

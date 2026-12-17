@@ -12,7 +12,7 @@ import PcsQuotient5
 # v5z's completeness: the statement and the interfaces
 
 **The statement** (`PcsQuotient5.Completeness5 δ`, the analogue of `PcsQuotient.Completeness` for v5z): the setup
-(the deployed index's commitment, `setupWith5`), uniform coins (`sampleCoins5`: the padding rows' words, `W`'s and
+(the deployed index's commitment, `setupC5`), uniform coins (`sampleCoins5`: the padding rows' words, `W`'s and
 `T`'s mask coordinates, `V5zCore.Coins5`), the honest prover (`proveWith5` on the deployed half circuit `hc5`, `2^25`
 nonces a proof of work) and the verifier (`verifyWith5`), in one random permutation; the honest proof of a statement
 with a witness is rejected with probability at most `δ`.
@@ -61,14 +61,14 @@ variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 /-- **The setup** over `F`: the deployed index's WHIR commitment (`σ_u`, `σ_v`'s coefficients, `2^24` words) and its
 tree. -/
-def setupWith5 : m (Tree × Commitment) := commitmentWith F hc5.cellVars hc5.wiringTable5
+def setupC5 : m (Tree × Commitment) := commitmentWith F hc5.cellVars hc5.wiringTable5
 
 /-- **The honest prover** over `F`: `proveWith5` on the deployed half circuit, `2^25` nonces a proof of work. -/
 def prover5 (stmt : Statement) (w : Secret) (coins : V5zCore.Coins5) : m (Option Proof5) :=
   proveWith5 F nonceFuel hc5 stmt (cellsOf5 w) (RunCoins.ofCoins5 coins)
 
 /-- **The verifier** over `F`, on the circuit committed as `index`. -/
-def verifier5 (index : Commitment) (stmt : Statement) (proof : Proof5) : m Bool :=
+def verifierC5 (index : Commitment) (stmt : Statement) (proof : Proof5) : m Bool :=
   verifyWith5 F hc5.logRows index stmt proof
 
 end With
@@ -95,11 +95,11 @@ def sampleCoins5 : OracleComp RandomPermutationOracles V5zCore.Coins5 := coins5O
 verdict, all over `π`; no proof is a failure. -/
 noncomputable def completenessExperiment5 (stmt : Statement) (w : Secret) : ProbComp Bool :=
   runWithRandomPermutation do
-    let (_, index) ← setupWith5 queryPermutation
+    let (_, index) ← setupC5 queryPermutation
     let coins ← sampleCoins5
     match ← prover5 queryPermutation stmt w coins with
     | none => return false
-    | some proof => verifier5 queryPermutation index stmt proof
+    | some proof => verifierC5 queryPermutation index stmt proof
 
 /-- **Completeness in the random-permutation model** (v5z): the honest prover's proof of a statement it has a
 witness for is rejected with probability at most `δ`. -/
@@ -169,7 +169,7 @@ def proveWith5H (fuel : ℕ) (c : HalfCircuit) (stmt : Statement) (cells₀ : Ar
     m (Option Proof5) :=
   proveWithPcs5H H F (realPcsH H F fuel) fuel c stmt cells₀ coins
 
-/-- `setupWith5` with Keccak-256 `H`. -/
+/-- `setupC5` with Keccak-256 `H`. -/
 def setupWith5H : m (Tree × Commitment) := commitmentWithH H hc5.cellVars hc5.wiringTable5
 
 end WithH

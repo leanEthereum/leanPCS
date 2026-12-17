@@ -215,7 +215,8 @@ theorem rowsNext_vRows1 (s : E) : rowsNextAt5 s 23 = (Kc5.mapE (Kc5.vRows1 P5)).
   have hR : (Kc5.mapE (Kc5.vRows1 P5)).eval s = ∏ r ∈ range (2 ^ 22), ((s + 1) - ofK (point (2 * r))) := by
     unfold Kc5.vRows1 Kc5.mapE
     rw [Polynomial.map_prod, Polynomial.eval_prod]
-    show ∏ r ∈ Kc5Circuit.halfR, _ = _
+    show ∏ r ∈ Kc5Deployed.R5, _ = _
+    rw [Kc5Deployed.R5_eq_halfR]
     unfold Kc5Circuit.halfR
     rw [prod_image fun i hi j hj h => by
       have := Kc5Circuit.point_injOn (i := 2 * i) (j := 2 * j) (by simp at hi; omega) (by simp at hj; omega) h

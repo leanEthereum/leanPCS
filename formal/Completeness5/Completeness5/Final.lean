@@ -12,12 +12,15 @@ import Completeness5.BadS
 import Completeness5.HonestH
 import Completeness5.ReadT
 import Completeness5.Scalars
+import Completeness5.ReadW
+import Completeness5.HonestQ5
+import Soundness5.Security
 
 /-!
 # v5z's completeness, end to end
 
-**`completeness5_of`**: `Completeness5 deltaV5` from the two evaluated checks (`WiringCheck5`, `PaddedSigmaCheck`,
-`lake exe membership-v5z-wiring-check`) and the honest algebra's remaining pieces (`HonestIface`, `ValsIface`,
+**`completeness5_of`**: `Completeness5 deltaV5` from the evaluated check `WiringCheck5` (`lake exe membership-v5z-wiring-check`), Soundness5's `PaddedSigmaAgree`
+and the honest algebra's remaining pieces (`HonestIface`, `ValsIface`,
 `ReadWIface`, `ReadIndexIface`), with
 
   `deltaV5 = (2^24 + 4) / 2^192 + (5 · 2^23 + 12) / 2^192 + 2^-256 + 2^-304 + (2^48)² / 2^508`:
@@ -61,7 +64,7 @@ theorem experiment_staged5 (stmt : Statement) (w : Secret) :
   rfl
 
 /-- **v5z's completeness**, from the evaluated checks and the honest algebra's pieces. -/
-theorem completeness5_of (hW : WiringCheck5) (hPS : PaddedSigmaCheck) (hH : HonestIface) (hV : ValsIface)
+theorem completeness5_of (hW : WiringCheck5) (hPS : PaddedSigmaAgree) (hH : HonestIface) (hV : ValsIface)
     (hRW : ReadWIface) (hRX : ReadIndexIface) : Completeness5 deltaV5 := by
   have hI : IndexIface := indexIface_of (paddedSigmaAgrees_of hPS)
   have hHC : HonestClaims5 alphaBad (badS alphaBad) :=
@@ -77,8 +80,68 @@ theorem completeness5_of (hW : WiringCheck5) (hPS : PaddedSigmaCheck) (hH : Hone
       deployed5_holds (experiment_staged5 stmt w) (fun c ↦ duplexVm_stagedRun5 stmt w c)
         (fun c ↦ hcost_deployed5 stmt w c) card_badS_le hdens (fun c ↦ hrej stmt w hrel c)⟩
 
+/-- **The completeness error is below `2^-166`**: `(7 · 2^23 + 16) / 2^192` for the degenerate challenges, the rest
+below `3 / 2^192`. -/
+theorem deltaV5_le : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 := by
+  set c : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ 192 with hc
+  have hdiv : ∀ x : ℝ≥0∞, x / 2 ^ 192 = x * c := fun x ↦ by rw [div_eq_mul_inv, ENNReal.inv_pow]
+  have h0 : (1 : ℝ≥0∞) / 2 ^ 256 ≤ c := by
+    rw [one_div, ← ENNReal.inv_pow]
+    exact E2ECompleteness.inv_pow_le_inv_pow (by norm_num)
+  have h2 : (2 : ℝ≥0∞)⁻¹ ^ 304 ≤ c := E2ECompleteness.inv_pow_le_inv_pow (by norm_num)
+  have h3 : rpmError (2 ^ 48) ≤ c := by
+    calc rpmError (2 ^ 48) = 2 ^ (48 * 2) * (2 : ℝ≥0∞)⁻¹ ^ (412 + 48 * 2) := by
+          rw [rpmError, Nat.cast_pow, Nat.cast_ofNat, ← pow_mul, ENNReal.div_eq_inv_mul,
+            ← ENNReal.inv_pow, mul_comm]
+      _ = (2 : ℝ≥0∞)⁻¹ ^ 412 := E2ECompleteness.two_pow_mul_inv_pow _ 412
+      _ ≤ c := E2ECompleteness.inv_pow_le_inv_pow (by norm_num)
+  unfold deltaV5
+  rw [hdiv, hdiv]
+  calc _ ≤ ((2 ^ 24 + 4 : ℕ) : ℝ≥0∞) * c + ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) * c + c + c + c :=
+        add_le_add (add_le_add (add_le_add le_rfl h0) h2) h3
+    _ = ((7 * 2 ^ 23 + 19 : ℕ) : ℝ≥0∞) * c := by push_cast; ring
+    _ ≤ (2 ^ 26 : ℝ≥0∞) * c := by gcongr; exact_mod_cast (by norm_num : 7 * 2 ^ 23 + 19 ≤ 2 ^ 26)
+    _ = (2 : ℝ≥0∞)⁻¹ ^ 166 := by rw [hc]; exact E2ECompleteness.two_pow_mul_inv_pow 26 166
+
+/-- **v5z's completeness, end to end**: the honest prover is rejected with probability at most `2^-166`, given the
+evaluated check on the deployed index (`WiringCheck5`, `lake exe membership-v5z-wiring-check`) and the agreement
+of the two padded wirings (Soundness5's `PaddedSigmaAgree`). -/
+theorem completeness5_end (hW : WiringCheck5) (hPS : PaddedSigmaAgree) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 166) := by
+  have hI : IndexIface := indexIface_of (paddedSigmaAgrees_of hPS)
+  have hH : HonestIface := honestIface_of cellsIface hI (hIface_of cellsIface hI) scalarIface.2.1
+  intro stmt w hrel
+  exact (completeness5_of hW hPS hH valsIface readWIface readIndexIface stmt w hrel).trans deltaV5_le
+
+/-! ## The setup and the verifier are Soundness5's -/
+
+theorem hc5_eq_halfCircuit22 (h : PaddedSigmaAgree) : hc5 = PcsBridge5.halfCircuit22 := by
+  have e : hc5 = ⟨membership 22, paddedSigma (membership 22)⟩ := rfl
+  rw [e, show paddedSigma (membership 22) = Kc5Circuit.paddedSigma (membership 22) from h]
+  rfl
+
+/-- `setupC5` is Soundness5's `setupWith5`. -/
+theorem setupC5_eq (h : PaddedSigmaAgree) {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) :
+    setupC5 F = setupWith5 F := by
+  unfold setupC5 setupWith5
+  rw [_root_.PcsQuotient5.hc5_cellVars, hc5_eq_halfCircuit22 h]
+
+/-- `verifierC5` is Soundness5's `verifier5`. -/
+theorem verifierC5_eq {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) :
+    verifierC5 F = verifier5 F := by
+  funext index stmt proof
+  unfold verifierC5 verifier5
+  rw [_root_.PcsQuotient5.hc5_logRows]
+
 /-- info: 'PcsQuotient5.completeness5_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms completeness5_of
+
+/-- info: 'PcsQuotient5.completeness5_end' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms completeness5_end
+
+/-- info: 'PcsQuotient5.deltaV5_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms deltaV5_le
 
 end PcsQuotient5

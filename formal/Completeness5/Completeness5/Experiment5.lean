@@ -49,14 +49,14 @@ noncomputable def rawDist5 : ProbComp (List UInt64) :=
 
 /-- The setup's commitment over `π`. -/
 def setupIndex5 : OracleComp RandomPermutationOracles Commitment :=
-  Prod.snd <$> setupWith5 queryPermutation
+  Prod.snd <$> setupC5 queryPermutation
 
 /-- The experiment's body after the setup, for given coins. -/
 noncomputable def body5 (stmt : Statement) (w : Secret) (idx : Commitment) (coins : V5zCore.Coins5) :
     OracleComp RandomPermutationOracles Bool := do
   match ← prover5 queryPermutation stmt w coins with
   | none => return false
-  | some proof => verifier5 queryPermutation idx stmt proof
+  | some proof => verifierC5 queryPermutation idx stmt proof
 
 /-- **The coins first**: the completeness experiment is, in distribution, the raw coins, then the setup, the prover
 and the verifier against the lazy permutation. -/
@@ -98,7 +98,7 @@ theorem experimentBody5_eq (stmt : Statement) (w : Secret) (coins : V5zCore.Coin
       simulateQ keccakCallsOverQueryPermutation (expH5 stmt w coins) := by
   simp only [expH5, setupIndex5, simulateQ_bind, simulateQ_map, simulateQ_setupWith5H,
     simulateQ_proveWith5H, implH_keccakCallsOverQueryPermutation,
-    implF_keccakCallsOverQueryPermutation, body5, prover5, verifier5,
+    implF_keccakCallsOverQueryPermutation, body5, prover5, verifierC5,
     setupWith5_eqH, proveWith5_eqH, verifyWith5_eqH]
   refine bind_congr fun idx ↦ bind_congr fun o ↦ ?_
   cases o with

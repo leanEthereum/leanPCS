@@ -30,6 +30,26 @@ set_option autoImplicit false
 
 attribute [local irreducible] PcsQuotient.membershipBuilder
 
+/-! ## WP-K1's rows and `T'` -/
+
+namespace Kc5Deployed
+
+open Finset
+
+/-- The deployed rows `R' = span(β₁ … β₂₂)` are `{B(2r) : r < 2^22}`. -/
+theorem R5_eq_halfR : R5 = Kc5Circuit.halfR :=
+  (eq_of_subset_of_card_le (fun y hy ↦ by
+      obtain ⟨r, hr, rfl⟩ := mem_image.mp hy
+      exact row_mem ⟨r, mem_range.mp hr⟩)
+    (by rw [Kc5Circuit.card_halfR, Kc5.card_cantorR' Kc5Circuit.cB (by norm_num)])).symm
+
+/-- The deployed `T'` is `{B(j) : j < 2^23}`. -/
+theorem deployedParams5_T' : deployedParams5.T' = Kc5Circuit.halfT := by
+  show R5 ∪ R5.image (· + 1) = Kc5Circuit.halfT
+  rw [R5_eq_halfR, Kc5Circuit.halfT_eq]
+
+end Kc5Deployed
+
 namespace PcsQuotient5.C5
 
 /-- `2^23` coefficients of `K` in the novel basis over `T'`. -/

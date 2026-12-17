@@ -115,7 +115,7 @@ theorem ddGetD (c : HalfCircuit) (hcv : c.cellVars = 24) (stmt : Statement) (α 
       (by norm_num)]
   · rw [coefficientsF_sum]
     refine Finset.sum_congr rfl fun k _ ↦ congrArg (α ^ k * ·) ?_
-    rw [ddCoef, V5zCore.ofK_eq_algebraMap, Bridge.Ntt.coefficients_getD_K' 24 _ _ (by simp [ddArrK]) _ (by norm_num),
+    rw [ddCoef, V5zCore.ofK_eq_algebraMap, Bridge.Ntt.coefficients_getD_K' 24 _ _ (by simp [ddArrK, ddArrWith]) _ (by norm_num),
       coefficientsF_ofK]
     simp only [V5zCore.ofK_eq_algebraMap]
   · intro i hi
@@ -128,16 +128,21 @@ theorem ddGetD (c : HalfCircuit) (hcv : c.cellVars = 24) (stmt : Statement) (α 
 quadratic `c₂ α² + c₁ α + c₀ + c_u c_v` is not zero. -/
 def WiringCheck5 : Prop := wiringCheck5B hc5 = true
 
-theorem wiringCheck5_parts (hW : WiringCheck5) :
-    ddCoef hc5 4 = 0 ∧ ddCoef hc5 3 = 0 ∧ ¬ (ddCoef hc5 2 = 0 ∧ ddCoef hc5 1 = 0 ∧ ddCoef hc5 0 + sigmaTop = 0) := by
-  unfold WiringCheck5 wiringCheck5B at hW
+theorem wiringCheck5B_parts (c : HalfCircuit) (h : wiringCheck5B c = true) :
+    ddCoef c 4 = 0 ∧ ddCoef c 3 = 0 ∧ ¬ (ddCoef c 2 = 0 ∧ ddCoef c 1 = 0 ∧
+      ddCoef c 0 + c.sigmaCoeffs.1.getD (2 ^ 23 - 1) 0 * c.sigmaCoeffs.2.getD (2 ^ 23 - 1) 0 = 0) := by
+  unfold wiringCheck5B at h
   simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Bool.and_eq_false_iff,
-    decide_eq_false_iff_not] at hW
-  refine ⟨hW.1.1, hW.1.2, fun h ↦ ?_⟩
-  rcases hW.2 with (h' | h') | h'
-  · exact h' h.1
-  · exact h' h.2.1
-  · exact h' h.2.2
+    decide_eq_false_iff_not] at h
+  refine ⟨h.1.1, h.1.2, fun h0 ↦ ?_⟩
+  rcases h.2 with (h' | h') | h'
+  · exact h' h0.1
+  · exact h' h0.2.1
+  · exact h' h0.2.2
+
+theorem wiringCheck5_parts (hW : WiringCheck5) :
+    ddCoef hc5 4 = 0 ∧ ddCoef hc5 3 = 0 ∧ ¬ (ddCoef hc5 2 = 0 ∧ ddCoef hc5 1 = 0 ∧ ddCoef hc5 0 + sigmaTop = 0) :=
+  wiringCheck5B_parts hc5 hW
 
 /-- The denominator as a polynomial in `α`. -/
 noncomputable def bdenPoly : E[X] :=

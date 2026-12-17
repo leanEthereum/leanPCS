@@ -2,18 +2,14 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md` WP-Q): the evaluated checks of v5z's completeness, on `formal/Statement5`'s
 -- code and WP-K1's padded wiring (`formal/Kc5Circuit`).
 import PcsQuotient5
-import Kc5Circuit.Padded
 
 /-!
-# The evaluated checks
+# The evaluated check
 
 * **`wiringCheck5B`**: the `b` correction's denominator, a polynomial in `α` (`Bad.lean`), has `c₄ = c₃ = 0` and
   `(c₂, c₁, c₀ + c_u c_v) ≠ 0`, `c_k` the coefficient `n'` on the coset of the `k`-th elementary symmetric function of
   `D_u D_v`'s roots `x, σ_u(x), x + γ, σ_v(x)` (`ddCoef`).
-* **`paddedSigmaB`**: `Statement5`'s padded wiring (`half::padded_sigma`, the prover's) is WP-K1's
-  (`Kc5Circuit.paddedSigma`, the one the deployed instance `Kc5Deployed.deployedParams5` is made of).
-
-Both are computed by `lake exe membership-v5z-wiring-check` (`Completeness5Test/WiringCheck.lean`); the kernel
+It is computed by `lake exe membership-v5z-wiring-check` (`Completeness5Test/WiringCheck.lean`); the kernel
 cannot evaluate them at `2^24` cells.
 -/
 
@@ -42,28 +38,38 @@ def esym (a b c d : K) : ℕ → K
 def ddE (c : HalfCircuit) (k i : ℕ) : K :=
   esym (cosetPt i) (suX5 c i) (cosetPt i + point (2 ^ 23)) (svX5 c i) k
 
-/-- `ddE c k` on the coset, the transforms done once. -/
-def ddArrK (c : HalfCircuit) (k : ℕ) : Array K :=
-  let su := values 24 (cosetOffset 24) (padTo c.sigmaCoeffs.1 (2 * 2 ^ 23))
-  let sv := values 24 (cosetOffset 24) (padTo c.sigmaCoeffs.2 (2 * 2 ^ 23))
+/-- `σ_u`'s and `σ_v`'s values on the coset (`quotientRaw`'s `suX`, `svX`), each transform done once. -/
+def sigArrs (c : HalfCircuit) : Array K × Array K :=
+  let sc := c.sigmaCoeffs
+  (values 24 (cosetOffset 24) (padTo sc.1 (2 * 2 ^ 23)), values 24 (cosetOffset 24) (padTo sc.2 (2 * 2 ^ 23)))
+
+/-- `D_u D_v`'s `k`-th coefficient in `α` on the coset, of the values `su`, `sv`. -/
+def ddArrWith (su sv : Array K) (k : ℕ) : Array K :=
   Array.ofFn (n := 2 ^ 24) fun i ↦
     esym (cosetPt i.val) (su.getD i.val 0) (cosetPt i.val + point (2 ^ 23)) (sv.getD i.val 0) k
 
+/-- `ddE c k` on the coset. -/
+def ddArrK (c : HalfCircuit) (k : ℕ) : Array K := ddArrWith (sigArrs c).1 (sigArrs c).2 k
+
 theorem ddArrK_getD (c : HalfCircuit) (k : ℕ) {i : ℕ} (hi : i < 2 ^ 24) : (ddArrK c k).getD i 0 = ddE c k i := by
-  unfold ddArrK ddE suX5 svX5
+  unfold ddArrK ddArrWith sigArrs ddE suX5 svX5
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hi, dite_true, Option.getD_some]
+
+/-- The coefficient `n'` of `ddArrWith su sv k` on the coset. -/
+def ddCoefWith (su sv : Array K) (k : ℕ) : K :=
+  (coefficients 24 (cosetOffset 24) (ddArrWith su sv k)).getD (2 ^ 23) 0
 
 /-- **`c_k`**: the coefficient `n'` of `ddE k` on the coset. -/
 def ddCoef (c : HalfCircuit) (k : ℕ) : K := (coefficients 24 (cosetOffset 24) (ddArrK c k)).getD (2 ^ 23) 0
 
-/-- **The `b` correction's check** on a half circuit. -/
-def wiringCheck5B (c : HalfCircuit) : Bool :=
-  decide (ddCoef c 4 = 0) && decide (ddCoef c 3 = 0) &&
-    !(decide (ddCoef c 2 = 0) && decide (ddCoef c 1 = 0) &&
-      decide (ddCoef c 0 + c.sigmaCoeffs.1.getD (2 ^ 23 - 1) 0 * c.sigmaCoeffs.2.getD (2 ^ 23 - 1) 0 = 0))
+theorem ddCoef_eq (c : HalfCircuit) (k : ℕ) : ddCoef c k = ddCoefWith (sigArrs c).1 (sigArrs c).2 k := rfl
 
-/-- **The two padded wirings agree** on the membership circuit. -/
-def paddedSigmaB : Bool :=
-  (HalfCircuit.of (membership 22)).sigma == Kc5Circuit.paddedSigma (membership 22)
+/-- **The `b` correction's check** on a half circuit (the coset values computed once). -/
+def wiringCheck5B (c : HalfCircuit) : Bool :=
+  let s := sigArrs c
+  let sc := c.sigmaCoeffs
+  decide (ddCoefWith s.1 s.2 4 = 0) && decide (ddCoefWith s.1 s.2 3 = 0) &&
+    !(decide (ddCoefWith s.1 s.2 2 = 0) && decide (ddCoefWith s.1 s.2 1 = 0) &&
+      decide (ddCoefWith s.1 s.2 0 + sc.1.getD (2 ^ 23 - 1) 0 * sc.2.getD (2 ^ 23 - 1) 0 = 0))
 
 end PcsQuotient5.C5

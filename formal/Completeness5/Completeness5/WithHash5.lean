@@ -65,8 +65,8 @@ theorem proveWith5_eqH (fuel : ℕ) (c : HalfCircuit) (stmt : Statement) (cells�
     proveWith5 F fuel c stmt cells₀ coins = proveWith5H (keccak256With F) F fuel c stmt cells₀ coins := by
   rw [proveWith5, proveWith5H, proveWithPcs5_eqH, realPcs_eqH]
 
-theorem setupWith5_eqH : setupWith5 F = setupWith5H (keccak256With F) := by
-  simp only [setupWith5, setupWith5H, commitmentWith_eqH]
+theorem setupWith5_eqH : setupC5 F = setupWith5H (keccak256With F) := by
+  simp only [setupC5, setupWith5H, commitmentWith_eqH]
 
 end Eq
 
