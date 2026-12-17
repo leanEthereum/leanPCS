@@ -40,11 +40,15 @@ theorem pRow_zero : pRow 0 = ⟨.zero, .zero, .row (qr.2.rows.size + 62)⟩ := b
   unfold pRow
   rw [if_pos (lt_of_lt_of_le (by norm_num) usedR_ge), closedRow_zero]
 
-theorem cellsOf_zero : ∃ L, PcsCircuit.cellsOf (joins PR PR.size) 0 = 0 :: 1 :: L := by
-  rw [prows_size]
+/-- Rows whose row `0` reads zero at `X` and `Y` (and not zero at `C`) put its `X` and `Y` cells first on the zero
+slot. -/
+theorem cellsOf_zero_gen (rows : Array Row) (n : ℕ) (hn : 0 < n) (c : Src) (hc : kSlot c ≠ some 0)
+    (h0 : rows.getD 0 idle = ⟨.zero, .zero, c⟩) :
+    ∃ L, PcsCircuit.cellsOf (joins rows n) 0 = 0 :: 1 :: L := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
   unfold joins PcsCircuit.cellsOf
   rw [List.filter_append, List.map_append]
-  have h1 : (outJoins (2 ^ 22)).filter (fun p => p.1 == 0) = [] := by
+  have h1 : (outJoins (m + 1)).filter (fun p => p.1 == 0) = [] := by
     unfold outJoins
     rw [List.filter_eq_nil_iff]
     intro p hp
@@ -53,27 +57,33 @@ theorem cellsOf_zero : ∃ L, PcsCircuit.cellsOf (joins PR PR.size) 0 = 0 :: 1 :
     simp
   rw [h1, List.map_nil, List.nil_append]
   unfold readJoins
-  rw [show (2 : ℕ) ^ 22 = 4194303 + 1 by norm_num, List.range_succ_eq_map, List.flatMap_cons, List.filter_append,
-    List.map_append, prows_getD 0 (by norm_num), pRow_zero]
-  have hf : List.map Prod.snd (List.filter (fun p => p.1 == 0)
-      (rowJoins ⟨.zero, .zero, .row (qr.2.rows.size + 62)⟩ 0)) = [0, 1] := by
-    simp [rowJoins, kSlot]
+  rw [List.range_succ_eq_map, List.flatMap_cons, List.filter_append, List.map_append, h0]
+  have hf : List.map Prod.snd (List.filter (fun p => p.1 == 0) (rowJoins ⟨.zero, .zero, c⟩ 0)) = [0, 1] := by
+    unfold rowJoins
+    rcases hk : kSlot c with _ | a
+    · simp [kSlot, hk]
+    · have : a ≠ 0 := fun h => hc (by rw [hk, h])
+      simp [kSlot, hk, this]
   rw [hf]
   exact ⟨_, rfl⟩
+
+theorem cellsOf_zero : ∃ L, PcsCircuit.cellsOf (joins PR PR.size) 0 = 0 :: 1 :: L := by
+  refine cellsOf_zero_gen PR PR.size (by rw [prows_size]; norm_num) (.row (qr.2.rows.size + 62))
+    (by simp [kSlot]) ?_
+  rw [prows_getD 0 (by norm_num), pRow_zero]
 
 /-- **The padded σ sends anchor `0`'s `X` cell to its `Y` cell.** -/
 theorem sigP_zero : sigP 0 = 1 := by
   obtain ⟨L, hL⟩ := cellsOf_zero
-  have hinv := joins_inv PR PR.size pcell_slots_lt
-  rw [sigP_eq]
-  generalize (joins PR PR.size).foldl (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ PR.size) = st at hinv ⊢
-  have hc := hinv.cyc 0 (by omega)
+  have hc := (joins_inv PR PR.size pcell_slots_lt).cyc 0 (by rw [prows_size]; norm_num)
   rw [hL] at hc
   have h := hc 0 (by simp only [List.length_cons]; omega)
   have e : (0 + 1) % (0 :: 1 :: L).length = 1 := by
     simp only [List.length_cons]; exact Nat.mod_eq_of_lt (by omega)
   rw [e] at h
-  exact h
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at h
+  -- by terms only: a definitional check of `sig _ 0` against `h` would evaluate the wiring
+  exact (congrFun sigP_eq 0).trans ((Kc3Wiring.sig.eq_1 _ _).trans h)
 
 /-! ## Ownership -/
 
