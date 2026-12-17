@@ -9,3 +9,4 @@ import PlainZkTable.PrefixCompose
 import PlainZkTable.RepresentCompose
 import PlainZkTable.PairCoins
 import PlainZkTable.BadProb
+import PlainZkTable.PrefixWhir

@@ -42,11 +42,20 @@ WP-P of [`docs/LEAN_V5Z_PLAN.md`](../../docs/LEAN_V5Z_PLAN.md) §2(e). Build:
   within `δ` of uniform over the padding words at `s ∉ K`), by the coins' independence.
   **`zeroKnowledge_plain_parts`**: the end theorem with `StepReveal` replaced by these four hypotheses (no free
   Fiat–Shamir parameter: `[εRevealBad + εph]`, `εph` the bound of `PhaseGood5`).
+- **`ValuesClose εRevealBad`, discharged** (`ZK5End.ValuesClose`, `V5z.Values.valuesClose`), given
+  `Kc5Circuit.usedR ≤ 3,878,615` (`PadFits`, `padFits_iff`: the `padRows` padding rows fit in `2^22`; `usedR` is
+  `3,878,615` by evaluation, `kc5-dump-circuit`, the kernel knowing only `≤ 4,002,627`). `valuesAt5`'s novel-basis
+  evaluation at `s`, `s + 1` is `Σ_{i < 2^23} u(B(i)) Λ_i(z)` (`valuesAt5_0` … `_3`, `novSum_coefficients`, after
+  `EndToEnd/ZK/PcsGroup1Weights`), Zk5Reveal's `interp Lw Tp` over `T' = {B(i) : i < 2^23}` with `T'`'s Lagrange weights
+  `Λ_i(z) = w₂₃(z)/(z + B(i))` (`lam23_mul`, `lagrangeAt_Lw`: `LagrangeAt` with `κ = w₂₃(s) ≠ 0`); padding row `k`
+  sits at `B(2r)`, `B(2r) + 1`, `r = usedRows + k` (`cells_u`, `cells_v`, `distinct_tPad`), the rest is the
+  witness's (`u0`, `v0`), so the values are `revealedTable` (`revealed_eq`) and `Zk5Reveal.revealedUniform5_table`
+  with the uniform words (`prEvent_wordsDist_ge`) gives the bound. **`zeroKnowledge_plain_values`**: the end theorem
+  with `ValuesClose` replaced by `usedR ≤ 3,878,615`.
 
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
-`formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `ValuesClose εRevealBad` (`Zk5Reveal.revealedUniform5_lagrange`
-on v5z's columns: `valuesAt5`'s novel-basis evaluation as the Lagrange interpolant over `T'`, the padding rows at
-`point (2r), point (2r) + 1`); `MaskWUniform`, `MaskTUniform` (the masks' answer maps onto `E` at the points of
+`formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
+hypothesis, true by evaluation); `MaskWUniform`, `MaskTUniform` (the masks' answer maps onto `E` at the points of
 `GW`, `GT`); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
 simulator's phase). WP-O's `Zk5FS` bounds the phase **with uniform roots over the lazily sampled permutation**
 (`challengePhase5`, `fiatShamirUniform5_closed`, `εfs5 ≤ 2^-163`); the simulator's roots are the Merkle hybrid's (the
