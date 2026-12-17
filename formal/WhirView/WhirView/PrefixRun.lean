@@ -296,4 +296,214 @@ theorem runFrom_shape {γ γ' α β : Type} (e : Bool) : ∀ (P₁ : Prog γ) (P
       simp only [Option.isNone_map]
       exact h2
 
+/-- **Runs of one shape sending the same scalars**: programs of one shape, scripts sending the same scalars and words
+(`SSo true`), one sponge, as many trees, one state: the same calls and feed left, a proof or none in both, the same
+path. -/
+theorem runFrom_em {γ γ' α β : Type} : ∀ (P₁ : Prog γ) (P₂ : Prog γ') (S₁ : Option (Script α))
+    (S₂ : Option (Script β)) (sp : Sponge) (cs₁ cs₂ : List Tree) (s : FS),
+    TS P₁ P₂ → SSo true S₁ S₂ → cs₁.length = cs₂.length →
+    ((runFrom fpop fuel P₁ S₁ sp cs₁).run s).2 = ((runFrom fpop fuel P₂ S₂ sp cs₂).run s).2 ∧
+    ((runFrom fpop fuel P₁ S₁ sp cs₁).run s).1.isNone = ((runFrom fpop fuel P₂ S₂ sp cs₂).run s).1.isNone ∧
+    traceF fuel P₁ S₁ sp cs₁ s = traceF fuel P₂ S₂ sp cs₂ s := by
+  intro P₁
+  induction P₁ with
+  | ret a =>
+    intro P₂ S₁ S₂ sp cs₁ cs₂ s hT _ _
+    cases P₂ <;> simp only [TS] at hT
+    · exact ⟨rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl⟩
+  | fail =>
+    intro P₂ S₁ S₂ sp cs₁ cs₂ s hT _ _
+    cases P₂ <;> simp only [TS] at hT
+    · exact ⟨rfl, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl⟩
+  | read k ih =>
+    intro P₂ S₁ S₂ sp cs₁ cs₂ s hT hS hcs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i k'
+    rw [runFrom_read, runFrom_read]
+    simp only [traceF]
+    rw [← hS.msgOf]
+    obtain ⟨h1, h2, h3⟩ := ih (Script.msgOf S₁) (k' (Script.msgOf S₁)) (Script.afterSend S₁) (Script.afterSend S₂)
+      _ cs₁ cs₂ _ (hT _ _) hS.afterSend hcs
+    refine ⟨h1, ?_, h3⟩
+    simp only [Option.isNone_map]
+    exact h2
+  | sample k ih =>
+    intro P₂ S₁ S₂ sp cs₁ cs₂ s hT hS hcs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i k'
+    rw [runFrom_sample, runFrom_sample]
+    simp only [traceF]
+    obtain ⟨h1, h2, h3⟩ := ih _ (k' ((squeeze fpop sp).run s).1.1) _ _ _ cs₁ cs₂ _ (hT _) (hS.afterSample _) hcs
+    exact ⟨h1, h2, by rw [h3]⟩
+  | grind bits k ih =>
+    intro P₂ S₁ S₂ sp cs₁ cs₂ s hT hS hcs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i bits' k'
+    obtain ⟨rfl, hT⟩ := hT
+    rw [runFrom_grind, runFrom_grind]
+    simp only [traceF]
+    rcases ((findNonceM fpop bits sp fuel).run s).1 with _ | n
+    · exact ⟨rfl, rfl, rfl⟩
+    · obtain ⟨h1, h2, h3⟩ := ih k' _ _ _ cs₁ cs₂ _ hT hS.afterGrind hcs
+      refine ⟨h1, ?_, h3⟩
+      simp only [Option.isNone_map]
+      exact h2
+  | commit ht w k ih =>
+    intro P₂ S₁ S₂ sp cs₁ cs₂ s hT hS hcs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i ht' w' k'
+    obtain ⟨rfl, hT⟩ := hT
+    rw [runFrom_commit, runFrom_commit]
+    simp only [traceF]
+    rw [← hS.wordOf]
+    obtain ⟨h1, h2, h3⟩ := ih k' (Script.afterCommit S₁) (Script.afterCommit S₂) _
+      (cs₁ ++ [((commitF sp ht (Script.wordOf S₁)).run s).1.1])
+      (cs₂ ++ [((commitF sp ht (Script.wordOf S₁)).run s).1.1]) _ hT hS.afterCommit
+      (by simp only [List.length_append, hcs, List.length_singleton])
+    refine ⟨h1, ?_, h3⟩
+    simp only [Option.isNone_map]
+    exact h2
+  | query i ps k ih =>
+    intro P₂ S₁ S₂ sp cs₁ cs₂ s hT hS hcs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i i' ps' k'
+    obtain ⟨rfl, rfl, hT⟩ := hT
+    rw [runFrom_query, runFrom_query]
+    simp only [traceF]
+    rcases getElem?_both hcs i with ⟨h₁, h₂⟩ | ⟨t₁, t₂, h₁, h₂⟩
+    · rw [h₁, h₂]
+      exact ⟨rfl, rfl, rfl⟩
+    · rw [h₁, h₂]
+      simp only
+      obtain ⟨h1, h2, h3⟩ := ih _ (k' (rowsAt t₂ ps)) _ _ _ cs₁ cs₂ _ (hT _ _) (hS.afterQuery _ _) hcs
+      refine ⟨h1, ?_, by rw [h3]⟩
+      simp only [Option.isNone_map]
+      exact h2
+
+/-! ## Runs that agree along the path -/
+
+/-- **Two scripts and two lists of trees agree along the path of the run on a feed**: the same scalars sent and words
+committed; at each opening the trees open alike (the run goes on as one), or (`strict = false`) the continuations
+are of one shape and send the same scalars. -/
+def CorrF (strict : Bool) {γ α β : Type} :
+    Prog γ → Option (Script α) → Option (Script β) → Sponge → List Tree → List Tree → FS → Prop
+  | .ret _, _, _, _, _, _, _ => True
+  | .fail, _, _, _, _, _, _ => True
+  | .read k, S₁, S₂, sp, cs₁, cs₂, s =>
+    Script.msgOf S₁ = Script.msgOf S₂ ∧
+      CorrF strict (k (Script.msgOf S₁)) (Script.afterSend S₁) (Script.afterSend S₂)
+        ((absorb fpop sp (Script.msgOf S₁) dsObserve).run s).1 cs₁ cs₂
+        ((absorb fpop sp (Script.msgOf S₁) dsObserve).run s).2
+  | .sample k, S₁, S₂, sp, cs₁, cs₂, s =>
+    CorrF strict (k ((squeeze fpop sp).run s).1.1) (Script.afterSample ((squeeze fpop sp).run s).1.1 S₁)
+      (Script.afterSample ((squeeze fpop sp).run s).1.1 S₂) ((squeeze fpop sp).run s).1.2 cs₁ cs₂
+      ((squeeze fpop sp).run s).2
+  | .grind bits k, S₁, S₂, sp, cs₁, cs₂, s =>
+    match ((findNonceM fpop bits sp fuel).run s).1 with
+    | none => True
+    | some n => CorrF strict k (Script.afterGrind S₁) (Script.afterGrind S₂)
+        ((powStepM fpop sp n).run ((findNonceM fpop bits sp fuel).run s).2).1.2 cs₁ cs₂
+        ((powStepM fpop sp n).run ((findNonceM fpop bits sp fuel).run s).2).2
+  | .commit ht _ k, S₁, S₂, sp, cs₁, cs₂, s =>
+    Script.wordOf S₁ = Script.wordOf S₂ ∧
+      CorrF strict k (Script.afterCommit S₁) (Script.afterCommit S₂) ((commitF sp ht (Script.wordOf S₁)).run s).1.2
+        (cs₁ ++ [((commitF sp ht (Script.wordOf S₁)).run s).1.1])
+        (cs₂ ++ [((commitF sp ht (Script.wordOf S₁)).run s).1.1]) ((commitF sp ht (Script.wordOf S₁)).run s).2
+  | .query i ps k, S₁, S₂, sp, cs₁, cs₂, s => match cs₁[i]?, cs₂[i]? with
+    | none, none => True
+    | some t₁, some t₂ =>
+      (ps.map t₁.opening = ps.map t₂.opening ∧
+        CorrF strict (k (rowsAt t₁ ps)) (Script.afterQuery (rowsAt t₁ ps) S₁) (Script.afterQuery (rowsAt t₁ ps) S₂)
+          sp cs₁ cs₂ s) ∨
+      (strict = false ∧ TS (k (rowsAt t₁ ps)) (k (rowsAt t₂ ps)) ∧
+        SSo true (Script.afterQuery (rowsAt t₁ ps) S₁) (Script.afterQuery (rowsAt t₂ ps) S₂) ∧
+        cs₁.length = cs₂.length)
+    | _, _ => False
+
+/-- **Runs that agree along the path** make the same calls, leave the same feed, have a proof or none together and
+the same path; with `strict`, the same proof. -/
+theorem runFrom_corrF (strict : Bool) {γ α β : Type} : ∀ (P : Prog γ) (S₁ : Option (Script α))
+    (S₂ : Option (Script β)) (sp : Sponge) (cs₁ cs₂ : List Tree) (s : FS),
+    CorrF fuel strict P S₁ S₂ sp cs₁ cs₂ s →
+    ((runFrom fpop fuel P S₁ sp cs₁).run s).2 = ((runFrom fpop fuel P S₂ sp cs₂).run s).2 ∧
+    ((runFrom fpop fuel P S₁ sp cs₁).run s).1.isNone = ((runFrom fpop fuel P S₂ sp cs₂).run s).1.isNone ∧
+    (strict = true → (runFrom fpop fuel P S₁ sp cs₁).run s = (runFrom fpop fuel P S₂ sp cs₂).run s) ∧
+    traceF fuel P S₁ sp cs₁ s = traceF fuel P S₂ sp cs₂ s := by
+  intro P
+  induction P with
+  | ret a => intros; exact ⟨rfl, rfl, fun _ ↦ rfl, rfl⟩
+  | fail => intros; exact ⟨rfl, rfl, fun _ ↦ rfl, rfl⟩
+  | read k ih =>
+    intro S₁ S₂ sp cs₁ cs₂ s h
+    obtain ⟨hm, h⟩ := h
+    rw [runFrom_read, runFrom_read]
+    simp only [traceF]
+    rw [← hm]
+    obtain ⟨h1, h2, h3, h4⟩ := ih _ _ _ _ _ _ _ h
+    refine ⟨h1, ?_, fun hs ↦ ?_, h4⟩
+    · simp only [Option.isNone_map]
+      exact h2
+    · rw [h3 hs]
+  | sample k ih =>
+    intro S₁ S₂ sp cs₁ cs₂ s h
+    rw [runFrom_sample, runFrom_sample]
+    simp only [traceF]
+    obtain ⟨h1, h2, h3, h4⟩ := ih _ _ _ _ _ _ _ h
+    exact ⟨h1, h2, h3, by rw [h4]⟩
+  | grind bits k ih =>
+    intro S₁ S₂ sp cs₁ cs₂ s h
+    simp only [CorrF] at h
+    rw [runFrom_grind, runFrom_grind]
+    simp only [traceF]
+    revert h
+    rcases ((findNonceM fpop bits sp fuel).run s).1 with _ | n
+    · intro _
+      exact ⟨rfl, rfl, fun _ ↦ rfl, rfl⟩
+    · intro h
+      obtain ⟨h1, h2, h3, h4⟩ := ih _ _ _ _ _ _ h
+      refine ⟨h1, ?_, fun hs ↦ ?_, h4⟩
+      · simp only [Option.isNone_map]
+        exact h2
+      · simp only
+        rw [h3 hs]
+  | commit ht w k ih =>
+    intro S₁ S₂ sp cs₁ cs₂ s h
+    obtain ⟨hw, h⟩ := h
+    rw [runFrom_commit, runFrom_commit]
+    simp only [traceF]
+    rw [← hw]
+    obtain ⟨h1, h2, h3, h4⟩ := ih _ _ _ _ _ _ h
+    refine ⟨h1, ?_, fun hs ↦ ?_, h4⟩
+    · simp only [Option.isNone_map]
+      exact h2
+    · rw [h3 hs]
+  | query i ps k ih =>
+    intro S₁ S₂ sp cs₁ cs₂ s h
+    simp only [CorrF] at h
+    rw [runFrom_query, runFrom_query]
+    simp only [traceF]
+    revert h
+    rcases h₁ : cs₁[i]? with _ | t₁ <;> rcases h₂ : cs₂[i]? with _ | t₂
+    · intro _
+      exact ⟨rfl, rfl, fun _ ↦ rfl, rfl⟩
+    · intro h
+      exact h.elim
+    · intro h
+      exact h.elim
+    · simp only
+      rintro (⟨ho, h⟩ | ⟨hs, hT, hS, hcs⟩)
+      · have hr : rowsAt t₂ ps = rowsAt t₁ ps := by rw [rowsAt_eq_leaf, rowsAt_eq_leaf, ho]
+        rw [hr]
+        obtain ⟨h1, h2, h3, h4⟩ := ih _ _ _ _ _ _ _ h
+        refine ⟨h1, ?_, fun hs ↦ ?_, by rw [h4]⟩
+        · simp only [Option.isNone_map]
+          exact h2
+        · rw [h3 hs, ho]
+      · obtain ⟨h1, h2, h3⟩ := runFrom_em fuel _ _ _ _ sp cs₁ cs₂ s hT hS hcs
+        refine ⟨h1, ?_, (fun h' ↦ by rw [hs] at h'; cases h'), by rw [h3]⟩
+        simp only [Option.isNone_map]
+        exact h2
+
 end WhirView
