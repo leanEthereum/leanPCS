@@ -24,8 +24,10 @@ attribute [local irreducible] PcsQuotient.membershipBuilder
 
 namespace PcsQuotient5.C5
 
-/-- **The degenerate `s`** at `α`: a vanishing denominator of the reduction, at the honest `next_u, next_v`. -/
-noncomputable def badS (α : E) : Finset E :=
+/-- **The degenerate `s`** at `α ∉ A`: a vanishing denominator of the reduction, at the honest `next_u, next_v`
+(none at `α ∈ A`, where the run is already counted degenerate). -/
+noncomputable def badS (A : Finset E) (α : E) : Finset E :=
+  if α ∈ A then ∅ else
   Finset.univ.filter fun s ↦
     degenerate5 23 α s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = true
 
@@ -128,13 +130,13 @@ theorem copy_claim (hS : ScalarIface) (hT : ReadTIface) (I : Kc5.Index P5) (hIu 
 /-- **The honest tables satisfy the claims off the degenerate challenges.** -/
 theorem honestClaims5_of (hI : IndexIface) (hH : HonestIface) (hS : ScalarIface) (hV : ValsIface)
     (hW : ReadWIface) (hX : ReadIndexIface) (hT : ReadTIface) (A : Finset E)
-    (hA : ∀ stmt α, α ∉ A → α ∉ badAlpha stmt) : HonestClaims5 A badS := by
+    (hA : ∀ stmt α, α ∉ A → α ∉ badAlpha stmt) : HonestClaims5 A (badS A) := by
   obtain ⟨I, hIu, hIv⟩ := hI
   intro stmt w hrel coins α hα
   obtain ⟨a, b0, b, hdt, ha, hb0, hcons⟩ := hH stmt w hrel coins α (hA stmt α hα)
   refine ⟨tdOf a b0 b, hdt, fun s hs c0 c23 r ↦ ?_⟩
   have hnd : degenerate5 23 α s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = false :=
-    Bool.eq_false_iff.mpr fun h ↦ hs (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩)
+    Bool.eq_false_iff.mpr fun h ↦ hs (by simp only [badS, hα, ite_false]; exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩)
   have hco := coordsOK_of hnd
   have hW' := hW w coins s c0 c23 hco
   have hX' := hX w coins s r hco
