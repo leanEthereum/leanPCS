@@ -2,3 +2,4 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md`, WP-G).
 import WhirView.Run
 import WhirView.Lane
+import WhirView.Opening
