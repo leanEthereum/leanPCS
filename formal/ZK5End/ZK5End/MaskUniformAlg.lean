@@ -9,19 +9,19 @@ import LeanVM.Protocol.Whir.Complete.Tables
 # The masks' answer maps are onto `E` at good points
 
 A layout's mask answer map at a point list `z` is `r ↦ tableEval (maskOf r) z`, `K`-linear (`ansLin`). It is onto `E`
-as soon as its image (a `K`-subspace) holds `c`, `c x`, `c y` with `c ≠ 0`, `x ∉ K` and `y ∉ K + K x`
-(`surjective_of_three`: `1, x, y` are a basis of `E` over `K`, `[E : K] = 3`).
+as soon as its image (a `K`-subspace) holds `c`, `c x`, `c y`, `c x y` with `c ≠ 0` and `x, y ∉ K`
+(`surjective_of_two`, by `ZkAlg.mleK_surjective_of_two`: two coordinates outside `K` separate a point's conjugates).
 
 * **Product tables** (`cubeTable S T`, `1` on the words whose bits in `S` are set and in `T` clear, `0` elsewhere):
   their value at `z` is `Π_{b ∈ S} z_b · Π_{b ∈ T} (1 − z_b)` (`tableEval_cubeTable`, by `ZkAlg.mle_affine`).
 * **Selections reach them** (`mem_range_selectLin`): a table supported on words where the selection is defined and
   injective is a mask table.
 * **`W`** (`haLayout 26`): every word with `a = 1` (bit `20`) is its own mask coordinate. The tables `[a = 1]`,
-  `[a = 1, bit j]` give `z₂₀`, `z₂₀ z_j`. **`GW z`**: `|z| = 26`, `z₂₀ ≠ 0`, `z₀ ∉ K`, and `z₁` or `z₂ ∉ K + K z₀`
-  (`ansW_surjective`).
+  `[a = 1, bit 0]`, `[a = 1, bit 1]`, `[a = 1, bits 0, 1]` give `c = z₂₀`, `c z₀`, `c z₁`, `c z₀ z₁`. **`GW z`**:
+  `|z| = 26`, `z₂₀ ≠ 0`, `z₀, z₁ ∉ K` (`ansW_surjective`).
 * **`T`** (`kerLayout`, the deployed sparse support): every word with `a = 1` (bit `22`) in the groups `g < 4` (bits
-  `25–27` clear) is its own mask coordinate. They give `c = z₂₂ (1 − z₂₅)(1 − z₂₆)(1 − z₂₇)`, `c z_j`. **`GT z`**:
-  `|z| = 28`, `z₂₂ ≠ 0`, `z₂₅, z₂₆, z₂₇ ≠ 1`, `z₀ ∉ K`, and `z₁` or `z₂ ∉ K + K z₀` (`ansT_surjective`).
+  `25–27` clear) is its own mask coordinate. They give `c = z₂₂ (1 − z₂₅)(1 − z₂₆)(1 − z₂₇)`, `c z₀`, `c z₁`, `c z₀ z₁`.
+  **`GT z`**: `|z| = 28`, `z₂₂ ≠ 0`, `z₂₅, z₂₆, z₂₇ ≠ 1`, `z₀, z₁ ∉ K` (`ansT_surjective`).
 -/
 
 namespace V5z.MaskUniform
@@ -30,6 +30,7 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.
 open ZkAlg Finset
 
 set_option linter.unusedSimpArgs false
+set_option linter.deprecated false
 
 noncomputable section
 
@@ -131,65 +132,45 @@ theorem mem_range_selectLin {k N : ℕ} (sel : Fin N → Option (Fin k)) (τ : F
       · rfl
     · simp
 
-/-! ## Three values `c, c x, c y` span `E` -/
+/-! ## Four values `c, c x, c y, c x y` reach `E` -/
 
-theorem linearIndependent_three {x y : E} (hx : x ∉ Set.range (algebraMap K E))
-    (hy : ∀ a b : K, y ≠ algebraMap K E a + algebraMap K E b * x) :
-    LinearIndependent K ![1, x, y] := by
-  rw [Fintype.linearIndependent_iff]
-  intro g hg
-  simp only [Fin.sum_univ_three, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-    Matrix.head_cons, Matrix.tail_cons, Algebra.smul_def, mul_one] at hg
-  have inj := (algebraMap K E).injective
-  have h2 : g 2 = 0 := by
-    by_contra h2
-    have h2' : algebraMap K E (g 2) ≠ 0 := by rwa [map_ne_zero]
-    refine hy (-(g 0 / g 2)) (-(g 1 / g 2)) ?_
-    simp only [map_neg, map_div₀]
-    field_simp
-    linear_combination hg
-  have h1 : g 1 = 0 := by
-    by_contra h1
-    have h1' : algebraMap K E (g 1) ≠ 0 := by rwa [map_ne_zero]
-    refine hx ⟨-(g 0 / g 1), ?_⟩
-    simp only [h2, map_zero, zero_mul, add_zero] at hg
-    simp only [map_neg, map_div₀]
-    field_simp
-    linear_combination -hg
-  have h0 : g 0 = 0 := by
-    simp only [h2, h1, map_zero, zero_mul, add_zero] at hg
-    exact (map_eq_zero_iff _ inj).1 hg
-  intro i
-  fin_cases i
-  · exact h0
-  · exact h1
-  · exact h2
-
-theorem span_three {x y : E} (hx : x ∉ Set.range (algebraMap K E))
-    (hy : ∀ a b : K, y ≠ algebraMap K E a + algebraMap K E b * x) :
-    Submodule.span K (Set.range ![1, x, y]) = ⊤ :=
-  (linearIndependent_three hx hy).span_eq_top_of_card_eq_finrank (by simp [finrank_KE])
-
-/-- **Onto `E`**: a `K`-linear map into `E` whose image holds `c`, `c x`, `c y` (`c ≠ 0`, `x ∉ K`,
-`y ∉ K + K x`). -/
-theorem surjective_of_three {M : Type*} [AddCommGroup M] [Module K M] (L : M →ₗ[K] E) {c x y : E} (hc : c ≠ 0)
-    (hx : x ∉ Set.range (algebraMap K E)) (hy : ∀ a b : K, y ≠ algebraMap K E a + algebraMap K E b * x)
-    (h1 : c ∈ Set.range L) (h2 : c * x ∈ Set.range L) (h3 : c * y ∈ Set.range L) : Function.Surjective L := by
-  have hle : Submodule.span K (Set.range ![1, x, y]) ≤ (LinearMap.range L).comap (LinearMap.mulLeft K c) := by
-    rw [Submodule.span_le, Set.range_subset_iff]
-    intro i
-    fin_cases i
-    · simpa using h1
-    · simpa using h2
-    · simpa using h3
+/-- **Onto `E`**: a `K`-linear map into `E` whose image holds `c`, `c x`, `c y`, `c x y` (`c ≠ 0`, `x, y ∉ K`):
+every element of `E` is `mleK V (x, y)` for some `V` on `{0,1}²` (`ZkAlg.mleK_surjective_of_two`, the separation
+lemma), a `K`-combination of `1, x, y, x y`. -/
+theorem surjective_of_two {M : Type*} [AddCommGroup M] [Module K M] (L : M →ₗ[K] E) {c x y : E} (hc : c ≠ 0)
+    (hx : x ∉ Set.range (algebraMap K E)) (hy : y ∉ Set.range (algebraMap K E))
+    (h1 : c ∈ Set.range L) (h2 : c * x ∈ Set.range L) (h3 : c * y ∈ Set.range L)
+    (h4 : c * (x * y) ∈ Set.range L) : Function.Surjective L := by
+  set V' := (LinearMap.range L).comap (LinearMap.mulLeft K c) with hV'
+  have mem : ∀ t, c * t ∈ Set.range L → t ∈ V' := fun t h ↦ by
+    rw [hV', Submodule.mem_comap, LinearMap.mulLeft_apply, LinearMap.mem_range]; exact h
+  have m1 : (1 : E) ∈ V' := mem 1 (by rwa [mul_one])
+  have mx := mem x h2
+  have my := mem y h3
+  have mxy := mem (x * y) h4
+  have hb : ∀ b : Fin 2 → Bool, cubeEq ![x, y] b ∈ V' := by
+    intro b
+    have e2 : cubeEq ![x, y] b = (if b 0 then x else 1 - x) * (if b 1 then y else 1 - y) := by
+      simp [cubeEq, Fin.prod_univ_two]
+    rw [e2]
+    rcases b 0 <;> rcases b 1 <;> simp only [Bool.false_eq_true, if_true, if_false]
+    · rw [show (1 - x) * (1 - y) = 1 - x - y + x * y by ring]
+      exact add_mem (sub_mem (sub_mem m1 mx) my) mxy
+    · rw [show (1 - x) * y = y - x * y by ring]; exact sub_mem my mxy
+    · rw [show x * (1 - y) = x - x * y by ring]; exact sub_mem mx mxy
+    · exact mxy
   intro e
-  have he : c⁻¹ * e ∈ Submodule.span K (Set.range ![1, x, y]) := by rw [span_three hx hy]; trivial
-  obtain ⟨m, hm⟩ := hle he
+  obtain ⟨V, hV⟩ := mleK_surjective_of_two (K := K) ![x, y] (b₁ := 0) (b₂ := 1) (by decide) hx hy (c⁻¹ * e)
+  have he : c⁻¹ * e ∈ V' := by
+    rw [← hV]
+    show mleK V ![x, y] ∈ V'
+    unfold ZkAlg.mleK mle
+    refine Submodule.sum_mem _ fun b _ ↦ ?_
+    rw [← Algebra.smul_def]
+    exact Submodule.smul_mem _ _ (hb b)
+  obtain ⟨m, hm⟩ := (LinearMap.mem_range).1 ((Submodule.mem_comap).1 he)
   refine ⟨m, ?_⟩
   rw [hm, LinearMap.mulLeft_apply, ← mul_assoc, mul_inv_cancel₀ hc, one_mul]
-
-/-- `y ∉ K + K x`. -/
-def NotAff (x y : E) : Prop := ∀ a b : K, y ≠ algebraMap K E a + algebraMap K E b * x
 
 /-! ## The answer map -/
 
@@ -276,27 +257,27 @@ theorem memW (J : Finset (Fin 26)) (p : Fin 26 → E) :
     (fun i hi ↦ haMaskSel_some i ((cubeTable_ne_zero hi).1 _ (Finset.mem_insert_self _ _)))
     (fun i i' hi e ↦ haMaskSel_inj i i' ((cubeTable_ne_zero hi).1 _ (Finset.mem_insert_self _ _)) e)
 
-/-- **`W`'s good out-of-domain points**: `|z| = 26`, `z₂₀ ≠ 0`, `z₀ ∉ K`, and `z₁` or `z₂ ∉ K + K z₀`. -/
+/-- **`W`'s good out-of-domain points**: `|z| = 26`, `z₂₀ ≠ 0` (`a`'s coordinate), `z₀, z₁ ∉ K`. -/
 def GW (z : List E) : Prop :=
   z.length = 26 ∧ z.getD 20 0 ≠ 0 ∧ z.getD 0 0 ∉ Set.range (algebraMap K E) ∧
-    (NotAff (z.getD 0 0) (z.getD 1 0) ∨ NotAff (z.getD 0 0) (z.getD 2 0))
+    z.getD 1 0 ∉ Set.range (algebraMap K E)
 
 /-- **`W`'s mask answer map is onto `E` at the points of `GW`.** -/
 theorem ansW_surjective {z : List E} (hz : GW z) : Function.Surjective (ansLin wLayout z) := by
-  obtain ⟨hl, h20, h0, h12⟩ := hz
+  obtain ⟨hl, h20, h0, h1⟩ := hz
   set p : Fin 26 → E := fun b ↦ z.getD b 0 with hp
   have hz : List.ofFn p = z := ofFn_getD z hl
   rw [← hz]
   have m0 := memW ∅ p
-  have mj : ∀ j : Fin 26, j.val < 3 → p ⟨20, by norm_num⟩ * p j ∈ Set.range (ansLin wLayout (List.ofFn p)) := by
+  rw [Finset.prod_insert (Finset.notMem_empty _), Finset.prod_empty, Finset.prod_empty, mul_one, mul_one] at m0
+  have mj : ∀ j : Fin 26, j.val < 2 → p ⟨20, by norm_num⟩ * p j ∈ Set.range (ansLin wLayout (List.ofFn p)) := by
     intro j hj
     have := memW {j} p
     rwa [Finset.prod_insert (by simp; omega), Finset.prod_singleton, Finset.prod_empty, mul_one] at this
-  rw [Finset.prod_insert (Finset.notMem_empty _), Finset.prod_empty, Finset.prod_empty, mul_one, mul_one] at m0
-  have m1 := mj ⟨0, by norm_num⟩ (by norm_num)
-  rcases h12 with h | h
-  · exact surjective_of_three _ h20 h0 h m0 m1 (mj ⟨1, by norm_num⟩ (by norm_num))
-  · exact surjective_of_three _ h20 h0 h m0 m1 (mj ⟨2, by norm_num⟩ (by norm_num))
+  have m01 := memW {⟨0, by norm_num⟩, ⟨1, by norm_num⟩} p
+  rw [Finset.prod_insert (by simp), Finset.prod_pair (by simp), Finset.prod_empty, mul_one] at m01
+  exact surjective_of_two _ h20 h0 h1 m0 (mj ⟨0, by norm_num⟩ (by norm_num)) (mj ⟨1, by norm_num⟩ (by norm_num))
+    m01
 
 /-! ## `T`: the kernel layout's words with `a = 1` in the groups `g < 4` -/
 
@@ -389,16 +370,15 @@ theorem memT (J : Finset (Fin 28)) (hJ : ∀ j ∈ J, j.val < 22) (p : Fin 28 �
     (fun i hi ↦ kerMaskSel_some i (key i hi).1 (key i hi).2)
     (fun i i' hi e ↦ kerMaskSel_inj i i' (key i hi).1 (key i hi).2 e)
 
-/-- **`T`'s good out-of-domain points**: `|z| = 28`, `z₂₂ ≠ 0`, `z₂₅, z₂₆, z₂₇ ≠ 1`, `z₀ ∉ K`, and `z₁` or
-`z₂ ∉ K + K z₀`. -/
+/-- **`T`'s good out-of-domain points**: `|z| = 28`, `z₂₂ ≠ 0` (`a`'s coordinate), `z₂₅, z₂₆, z₂₇ ≠ 1` (the
+groups `g < 4`), `z₀, z₁ ∉ K`. -/
 def GT (z : List E) : Prop :=
   z.length = 28 ∧ z.getD 22 0 ≠ 0 ∧ z.getD 25 0 ≠ 1 ∧ z.getD 26 0 ≠ 1 ∧ z.getD 27 0 ≠ 1 ∧
-    z.getD 0 0 ∉ Set.range (algebraMap K E) ∧
-    (NotAff (z.getD 0 0) (z.getD 1 0) ∨ NotAff (z.getD 0 0) (z.getD 2 0))
+    z.getD 0 0 ∉ Set.range (algebraMap K E) ∧ z.getD 1 0 ∉ Set.range (algebraMap K E)
 
 /-- **`T`'s mask answer map is onto `E` at the points of `GT`.** -/
 theorem ansT_surjective {z : List E} (hz : GT z) : Function.Surjective (ansLin tLayout z) := by
-  obtain ⟨hl, h22, h25, h26, h27, h0, h12⟩ := hz
+  obtain ⟨hl, h22, h25, h26, h27, h0, h1⟩ := hz
   set p : Fin 28 → E := fun b ↦ z.getD b 0 with hp
   have hz : List.ofFn p = z := ofFn_getD z hl
   rw [← hz]
@@ -408,22 +388,22 @@ theorem ansT_surjective {z : List E} (hz : GT z) : Function.Surjective (ansLin t
       (1 - p ⟨25, by norm_num⟩) * ((1 - p ⟨26, by norm_num⟩) * (1 - p ⟨27, by norm_num⟩)) := by
     rw [Finset.prod_insert (by simp), Finset.prod_insert (by simp), Finset.prod_singleton]
   have m0 := memT ∅ (by simp) p
-  rw [Finset.prod_insert (Finset.notMem_empty _), Finset.prod_empty, mul_one, hT, ← mul_assoc] at m0
-  have mj : ∀ j : Fin 28, j.val < 3 → c * p j ∈ Set.range (ansLin tLayout (List.ofFn p)) := by
+  rw [Finset.prod_insert (Finset.notMem_empty _), Finset.prod_empty, mul_one, hT] at m0
+  have mj : ∀ j : Fin 28, j.val < 2 → c * p j ∈ Set.range (ansLin tLayout (List.ofFn p)) := by
     intro j hj
     have := memT {j} (by simp; omega) p
     rwa [Finset.prod_insert (by simp; omega), Finset.prod_singleton, hT,
       show ∀ a b d : E, a * b * d = a * d * b from fun a b d ↦ by ring] at this
+  have m01 := memT {⟨0, by norm_num⟩, ⟨1, by norm_num⟩} (by simp) p
+  rw [Finset.prod_insert (by simp), Finset.prod_pair (by simp), hT,
+    show ∀ a b d e : E, a * (b * d) * e = a * e * (b * d) from fun a b d e ↦ by ring] at m01
   have hc0 : c ≠ 0 := by
     have s1 : (1 : E) - p ⟨25, by norm_num⟩ ≠ 0 := sub_ne_zero.2 (Ne.symm h25)
     have s2 : (1 : E) - p ⟨26, by norm_num⟩ ≠ 0 := sub_ne_zero.2 (Ne.symm h26)
     have s3 : (1 : E) - p ⟨27, by norm_num⟩ ≠ 0 := sub_ne_zero.2 (Ne.symm h27)
     exact mul_ne_zero h22 (mul_ne_zero s1 (mul_ne_zero s2 s3))
-  have m0' : c ∈ Set.range (ansLin tLayout (List.ofFn p)) := by rw [hc, ← mul_assoc]; exact m0
-  have m1 := mj ⟨0, by norm_num⟩ (by norm_num)
-  rcases h12 with h | h
-  · exact surjective_of_three _ hc0 h0 h m0' m1 (mj ⟨1, by norm_num⟩ (by norm_num))
-  · exact surjective_of_three _ hc0 h0 h m0' m1 (mj ⟨2, by norm_num⟩ (by norm_num))
+  exact surjective_of_two _ hc0 h0 h1 m0 (mj ⟨0, by norm_num⟩ (by norm_num)) (mj ⟨1, by norm_num⟩ (by norm_num))
+    m01
 
 end
 
