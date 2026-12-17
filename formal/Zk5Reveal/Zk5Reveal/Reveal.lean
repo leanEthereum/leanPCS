@@ -12,7 +12,7 @@ import Mathlib.Probability.Distributions.Uniform
   and `V`-cells) in `K`, the `S(t_i) = t_i² + t_i` distinct;
 * the interpolation weights `L p z` of the domain point `p` at `z` (`ũ(z) = Σ_p L p z · u(p)`), given at the padding
   points and `z ∈ {s, s + 1}` by `L p z = κ/(z + p)`, `κ ≠ 0` (`LagrangeAt`: the Lagrange basis of `T'` at `s`, with
-  `κ = Z'(s)/Z'(0)'`, `Z'` linearized; `κ(s + 1) = κ(s)` as `1 ∈ T'`);
+  `κ = Z'(s)/c`, `Lagrange.lean`; the same at `s + 1` as `1 ∈ T'`);
 * padding row `i` has three words `x_i, c_i, e_i ∈ K`: `u(t_i) = x_i`, `u(t_i + 1) = c_i`, `v(t_i) = e_i`,
   `v(t_i + 1) = e_i + c_i + x_i c_i`; the rest of the witness enters `(X, C, Y, V)` as a constant `w ∈ E⁴`
   (`revealed5`).

@@ -6,4 +6,5 @@ import Zk5Reveal.Bad
 import Zk5Reveal.Reveal
 import Zk5Reveal.Lagrange
 import Zk5Reveal.Table
+import Zk5Reveal.Close
 import Zk5Reveal.Axioms
