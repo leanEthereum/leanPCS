@@ -61,6 +61,17 @@ pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
     committed
 }
 
+/// [`commit`] of fresh words ([`pcs_claim::FreshWords`]: zero but where written), every lane kept.
+pub fn commit_fresh(words: pcs_claim::FreshWords, keep_codeword: bool) -> Committed {
+    #[allow(unused_mut)]
+    let mut committed = pcs_claim::commit_fresh(words, keep_codeword);
+    #[cfg(test)]
+    if let Some(z) = fixed_ood_point(committed.n) {
+        committed.commitment.ood = pcs_claim::evaluate_lanes(committed.words(), &z);
+    }
+    committed
+}
+
 #[cfg(test)]
 thread_local! {
     /// Test-only: out-of-domain points in place of the root-derived ones (the hiding test fixes every challenge,
