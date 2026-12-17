@@ -383,3 +383,11 @@ name = "V5zCore"
 srcDir = "../V5zCore"
 globs = ["V5zCore", "V5zCore.+"]
 leanOptions = { warningAsError = true }
+
+# WP-H (`docs/LEAN_V5Z_PLAN.md`): level 0's Merkle data in the random-permutation model, `ZK_PLAIN_WHIR.md` §3 "(V5)":
+# the real commitment against the hybrid with fresh leaf digests, the opened leaves' hashes answered on reveal.
+[[lean_lib]]
+name = "MerkleHide"
+srcDir = "../MerkleHide"
+globs = ["MerkleHide", "MerkleHide.+"]
+leanOptions = { warningAsError = true }
