@@ -2,9 +2,7 @@
 -- Transcribed from `crates/membership/quotient/src/half.rs` (`label_index`, `label`, `Term`, `edges`, `owner`,
 -- `peel`, `seeded`, `double_poles`, `padded_sigma`) and `crates/membership/quotient/src/v5z/circuit.rs`
 -- (`HalfCircuit`, `pins`, `rows_vanishing`). The circuit is `formal/Statement`'s (`PcsQuotient.Circuit`).
-module
-
-public import PcsQuotient.Circuit
+import PcsQuotient.Circuit
 
 /-!
 # v5z's circuit on the half domain
@@ -28,8 +26,6 @@ resolved: then `B ≡ 0` forces every gate and pin error to zero. `seeded` state
 (`V5Z_POLES.md` §3). These are the evaluated forms; the proof that `complete` gives the pole condition is WP-J2's,
 its deployed instance WP-K2's.
 -/
-
-@[expose] public section
 
 namespace PcsQuotient5
 
@@ -264,4 +260,3 @@ def evalLinearized (tau : List K) (x : K) : K :=
 
 end PcsQuotient5
 
-end

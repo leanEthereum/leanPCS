@@ -28,9 +28,9 @@ pub const MASK_GROUPS: usize = 4;
 pub const MASK_RUN: usize = 1 << 11;
 
 /// The streams of the key: `W`'s masks, `T`'s, the padding rows.
-pub(crate) const STREAM_W: u64 = 1 << 56;
-pub(crate) const STREAM_T: u64 = 2 << 56;
-pub(crate) const STREAM_PADDING: u64 = 3 << 56;
+pub const STREAM_W: u64 = 1 << 56;
+pub const STREAM_T: u64 = 2 << 56;
+pub const STREAM_PADDING: u64 = 3 << 56;
 
 /// Uniform words into `out`, from stream `stream` of `key` (ChaCha12: a CSPRNG).
 pub fn random_fill(key: &[u8; 32], stream: u64, out: &mut [F64]) {
