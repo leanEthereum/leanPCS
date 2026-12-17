@@ -9,6 +9,7 @@
 
 pub mod circuit;
 pub mod domain;
+pub mod half;
 pub mod ntt;
 #[cfg(test)]
 mod hiding;
