@@ -286,6 +286,118 @@ theorem hyb5_body_eq (simW : Bool) (stmt : Statement) (w : Secret) (D : Distingu
     show postW simPerm nonceFuel simOpen indexTree _ index (ms.mapH realH) oW >>= _ = _
     erw [postW_mapH simPerm realH nonceFuel (fun h c cl ↦ liftSim (tPcs.openClaim h c cl)) simOpen simOpen_realH]
 
+/-- **`hyb5 simW false` is the adaptive experiment of `W`'s layout** for `W`'s environment, in the world
+`simW, false`. -/
+theorem hyb5_eq_adaptW (simW : Bool) (stmt : Statement) (w : Secret) (D : Distinguisher5) :
+    hyb5 simW false stmt w D =
+      adaptExp wLayout simW false (liftE preW₀) (fun s ↦ liftE (preW₁ w s)) (fun s c ↦ liftE (midWE stmt D s c))
+        (fun s o ↦ liftE (postWE D s o)) := by
+  rw [adaptExp_liftE, ← hyb5_body_eq]
+  rfl
+
+/-! ### The real experiment is `hyb5 false false` -/
+
+theorem permWith_nil : MerkleHide.permWith ([] : PermutationEdges KeccakState) = lazyRandomPermutation := by
+  funext q
+  cases q <;> simp [MerkleHide.permWith, lazyRandomPermutation] <;> rfl
+
+/-- With no programmed edge, the simulator's oracle runs a computation as the lazily sampled permutation. -/
+theorem run_simulateQ_progOracle {α : Type} (X : OracleComp RandomPermutationOracles α) (E : Edges) :
+    (simulateQ progOracle X).run (E, []) =
+      (fun p ↦ (p.1, (p.2, ([] : PermutationEdges KeccakState)))) <$>
+        (simulateQ lazyRandomPermutationOracles X).run E := by
+  induction X using OracleComp.inductionOn generalizing E with
+  | pure a => simp
+  | query_bind t k ih =>
+    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map,
+      StateT.run_bind, map_bind]
+    have ht : (progOracle t).run (E, []) =
+        (fun p ↦ (p.1, (p.2, ([] : PermutationEdges KeccakState)))) <$> (lazyRandomPermutationOracles t).run E := by
+      rcases t with n | q
+      · simp [progOracle, lazyRandomPermutationOracles, StateT.run]
+        rfl
+      · simp only [progOracle, lazyRandomPermutationOracles]
+        show (fun p ↦ (p.1, (p.2, ([] : PermutationEdges KeccakState)))) <$> (MerkleHide.permWith [] q).run E = _
+        rw [permWith_nil]
+        rfl
+    rw [ht, bind_map_left]
+    refine bind_congr fun p ↦ ?_
+    exact ih p.1 p.2
+
+theorem runWithRandomPermutation_eq {α : Type} (X : OracleComp RandomPermutationOracles α) :
+    runWithRandomPermutation X = (simulateQ progOracle X).run' simS₀ := by
+  show _ = Prod.fst <$> (simulateQ progOracle X).run ([], [])
+  rw [run_simulateQ_progOracle, Functor.map_map]
+  rfl
+
+/-- **The prover through a monad morphism**, the PCS read through it. -/
+theorem proveWithPcs5_hom {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n] (φ : MH m n)
+    (F : KeccakState → m KeccakState) {Hd : Type} (pcs : PcsOps m Hd) (fuel : ℕ) (c : HalfCircuit)
+    (stmt : Statement) (cells₀ : Array K) (coins : RunCoins) :
+    φ.app (proveWithPcs5 F pcs fuel c stmt cells₀ coins) =
+      proveWithPcs5 (fun x ↦ φ.app (F x)) (mapPcs pcs φ) fuel c stmt cells₀ coins := by
+  rw [proveWithPcs5_splitW, proveWithPcs5_splitW]
+  simp only [φ.app_bind, commitmentWith_hom]
+  refine bind_congr fun ⟨it, ix⟩ ↦ ?_
+  dsimp only
+  try simp only [φ.app_bind]
+  refine bind_congr fun ⟨wT, wC⟩ ↦ ?_
+  dsimp only
+  simp only [φ.app_bind, midW_hom]
+  refine bind_congr fun e ↦ ?_
+  rcases e with _ | st
+  · simp [φ.app_pure]
+  · simp only [φ.app_bind, postW_hom]
+    rfl
+
+/-- **The prover with its PCS's handles changed by a map.** -/
+theorem proveWithPcs5_mapH {m : Type → Type} [Monad m] [LawfulMonad m] (F : KeccakState → m KeccakState)
+    {Hd Hd' : Type} (f : Hd → Hd') (pcs : PcsOps m Hd) (pcs' : PcsOps m Hd')
+    (hc : ∀ μ t, pcs'.commit μ t = (fun p ↦ (f p.1, p.2)) <$> pcs.commit μ t)
+    (ho : ∀ h c cl, pcs'.openClaim (f h) c cl = pcs.openClaim h c cl) (fuel : ℕ) (c : HalfCircuit)
+    (stmt : Statement) (cells₀ : Array K) (coins : RunCoins) :
+    proveWithPcs5 F pcs' fuel c stmt cells₀ coins = proveWithPcs5 F pcs fuel c stmt cells₀ coins := by
+  rw [proveWithPcs5_splitW, proveWithPcs5_splitW]
+  refine bind_congr fun ⟨it, ix⟩ ↦ ?_
+  dsimp only
+  rw [hc, bind_map_left]
+  refine bind_congr fun ⟨wT, wC⟩ ↦ ?_
+  dsimp only
+  erw [midW_mapH F f (pcs.commit (c.cellVars + 4)) (pcs'.commit (c.cellVars + 4)) (hc _)]
+  rw [bind_map_left]
+  refine bind_congr fun e ↦ ?_
+  rcases e with _ | st
+  · rfl
+  · simp only [Option.map_some]
+    show (pcs'.openClaim (f wT) _ _ >>= fun oW ↦ postW F fuel pcs'.openClaim it c.wiringTable5 ix (st.mapH f) oW) = _
+    rw [ho]
+    refine bind_congr fun oW ↦ ?_
+    exact postW_mapH F f fuel pcs.openClaim pcs'.openClaim ho it c.wiringTable5 ix st oW
+
+/-- **The real experiment is the hybrid with no table simulated.** -/
+theorem realExperiment5_eq (stmt : Statement) (w : Secret) (D : Distinguisher5) :
+    realExperiment5 stmt w D = hyb5 false false stmt w D := by
+  unfold realExperiment5 pcsExperiment5 hyb5
+  rw [runWithRandomPermutation_eq]
+  simp only [simulateQ_bind]
+  refine congrArg (fun x ↦ StateT.run' x simS₀) (bind_congr fun coins ↦ ?_)
+  rw [show simulateQ progOracle (proveWithPcs5 queryPermutation (realPcs queryPermutation nonceFuel) nonceFuel
+      circuit5 stmt (cells5 w) (RunCoins.ofCoins5 coins)) = _ from
+    proveWithPcs5_hom (simHom progOracle) queryPermutation _ _ _ _ _ _]
+  have hc : ∀ μ t, (hybPcs false false).commit μ t = (fun p ↦ (realH p.1, p.2)) <$>
+      (mapPcs (realPcs queryPermutation nonceFuel) (simHom progOracle)).commit μ t := by
+    intro μ t
+    simp only [hybPcs, Bool.false_eq_true, and_false, or_self, if_false, mapPcs, realPcs, simHom, simulateQ_bind,
+      simulateQ_pure, map_bind, map_pure]
+    rw [show simulateQ progOracle (commitmentWith queryPermutation μ t) = commitmentWith simPerm μ t from
+      commitmentWith_hom (simHom progOracle) _ _ _]
+    rfl
+  have ho : ∀ h c cl, (hybPcs false false).openClaim (realH h) c cl =
+      (mapPcs (realPcs queryPermutation nonceFuel) (simHom progOracle)).openClaim h c cl := fun h c cl ↦
+    simOpen_realH h c cl
+  rw [← proveWithPcs5_mapH _ realH _ (hybPcs false false) hc ho]
+  rfl
+
 end
 
 end V5z.StepWT
