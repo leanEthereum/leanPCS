@@ -6,6 +6,8 @@ import Soundness5.VHDuplex
 import Soundness5.VHCost
 import Soundness5.Chain
 import Soundness5.Setup
+import Soundness5.DExp
+import Soundness5.Verifier
 
 /-!
 # `Soundness5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's knowledge soundness end to end
