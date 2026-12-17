@@ -17,7 +17,7 @@
 //!    quadratic form of the cells, `Quadratic`), the ports' `T = Σ I_p (E_p + Φ_k)`, `d_pull`, `d_push = α + P + κ +
 //!    βσ`, `q = (h d_pull d_push + (1 + 1_S)(d_push + d_pull) + T) / Z_V` and `q_P = (P + P_v) / Z_V`; their novel
 //!    coefficients (degree below `2N`);
-//! 4. the stack `Q`: `H = x h` (degree below `N`, as `Σ_V h = 0`: `quotient::protocol::mul_x`) and `q`'s two chunks,
+//! 4. the stack `Q`: `H = x h` (degree below `N`, as `Σ_V h = 0`: `quotient::poly::mul_x`) and `q`'s two chunks,
 //!    three limbs each, `P` and `q_P`'s two chunks, in sixteen slots of `N` words (`verifier::QUOTIENT_SLOTS`, four of
 //!    them zero: `G`, `S`), committed;
 //! 5. `t`; the fold values, `ξ = κ(t) + β σ(t)` (PI2.md §9) and `s = P(t)`; `ρ`; the claims (the verifier's four, each
@@ -1221,10 +1221,10 @@ fn prove_inner(
             [&mut *q0, &mut *q1, &mut *q2],
             qp,
         );
-        // `H = x h` (`quotient::protocol::mul_x`; its coefficient `N`, `h`'s top one, zero for a witness, dropped), then
+        // `H = x h` (`quotient::poly::mul_x`; its coefficient `N`, `h`'s top one, zero for a witness, dropped), then
         // `G`'s slots, which held `h`, zeroed.
         for (h, hh) in [(&mut *h0, &mut *hh0), (&mut *h1, &mut *hh1), (&mut *h2, &mut *hh2)] {
-            quotient::protocol::mul_x(h, hh);
+            quotient::poly::mul_x(h, hh);
             parallel::chunks_mut(h, COPY_RUN, |_, c| c.fill(F64::ZERO));
         }
         match cheat {

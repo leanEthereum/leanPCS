@@ -2,7 +2,8 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 # Reproduces the EIP draft's two benchmarks (eip-draft_leanPCS.md, "Benchmarks"): `sh bench.sh`.
 #
-# 1. Zero-knowledge Keccak-256 Merkle membership: the prover's time, then the contract's gas.
+# 1. Zero-knowledge Keccak-256 Merkle membership (v5z, docs/membership/V5Z.md): the prover's time, then the
+#    contract's gas.
 # 2. leanVM by recursion, at 128 leanXMSS signatures: the prover's time from leanVM's execution trace to the recursive
 #    proof and its openings, then the contract's gas. The trace is written once, by leanVM at commit 9d50c92a3 (the
 #    Keccak VM) patched by crates/leanvm/univariate/src/prover/dump_keccak/apply.sh, and kept in $BENCH_DIR.
@@ -67,7 +68,7 @@ while [ "$run" -le "$repeat" ]; do
 done
 
 echo "== Gas"
-quiet "$logs/membership-gas" cargo test --release -p evm -- --ignored --nocapture --exact quotient::tests::gas_report
+quiet "$logs/membership-gas" cargo test --release -p evm -- --ignored --nocapture --exact v5z::tests::gas_report
 quiet "$logs/leanvm-gas" cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture --test-threads 1 \
     real_end_to_end
 
