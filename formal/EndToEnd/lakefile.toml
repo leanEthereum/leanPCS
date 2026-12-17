@@ -104,6 +104,14 @@ name = "ComposePcs"
 srcDir = "../ComposePcs"
 globs = ["ComposePcs", "ComposePcs.+"]
 
+# v5z's two-root chain (`formal/ComposePcs5`, WP-M): the wire, the chain of `reduceWith5`, the bad events with each
+# root's candidates pinned by its out-of-domain answer, the rounds of `formal/Kc5`.
+[[lean_lib]]
+name = "ComposePcs5"
+srcDir = "../ComposePcs5"
+globs = ["ComposePcs5", "ComposePcs5.+"]
+leanOptions = { warningAsError = true }
+
 # Completeness's proof layer, `formal/Completeness`.
 [[lean_lib]]
 name = "Completeness"
