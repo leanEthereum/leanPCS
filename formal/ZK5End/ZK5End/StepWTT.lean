@@ -35,7 +35,7 @@ noncomputable section
 the parts). -/
 def adaptBodyT (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (σ₁ × Array K))
-    (pre₂ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × (Fin tLayout.dataDim → K))))
+    (pre₂ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × MaskKer.TData)))
     (mid₁ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
     (mid₂ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
     (post : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) :
@@ -48,7 +48,7 @@ def adaptBodyT (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀
   match e with
   | .inl b => pure b
   | .inr (st₂, D) => do
-    let pT ← (hybPcs simW simT).commit tLayout.n (tLayout.table D r).toArray
+    let pT ← (hybPcs simW simT).commit tLayout.n (MaskKer.embed 24 D (RunCoins.ofMaskT r))
     let e₁ ← liftSim (mid₁ st₂ pT.2)
     match e₁ with
     | .inl b => pure b
@@ -64,7 +64,7 @@ def adaptBodyT (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀
 /-- **`T`'s adaptive experiment** from the empty state. -/
 def adaptExpT (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (σ₁ × Array K))
-    (pre₂ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × (Fin tLayout.dataDim → K))))
+    (pre₂ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × MaskKer.TData)))
     (mid₁ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
     (mid₂ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
     (post : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) : ProbComp Bool :=
@@ -75,7 +75,7 @@ the table's, or its point not `good`. -/
 def flagExpT (good : List E → Prop) (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type}
     (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (σ₁ × Array K))
-    (pre₂ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × (Fin tLayout.dataDim → K))))
+    (pre₂ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × MaskKer.TData)))
     (mid₁ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
     (mid₂ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim))) :
     ProbComp Bool :=
@@ -88,7 +88,7 @@ def flagExpT (good : List E → Prop) (simW simT : Bool) {σ₀ σ₁ σ₂ σ�
     match e with
     | .inl _ => pure false
     | .inr (st₂, D) => do
-      let table := (tLayout.table D r).toArray
+      let table := MaskKer.embed 24 D (RunCoins.ofMaskT r)
       let pT ← (hybPcs simW simT).commit tLayout.n table
       let e₁ ← liftSim (mid₁ st₂ pT.2)
       match e₁ with
@@ -101,13 +101,13 @@ def flagExpT (good : List E → Prop) (simW simT : Bool) {σ₀ σ₁ σ₂ σ�
         | .inr (_, cT, clT) => pure (BadOpen good table pT.2 cT clT)).run' simS₀
 
 /-- **The single-table statement for `T`** (Theorem 5 with the claim point chosen after the commitment, `W`
-simulated around it): the worlds `true, false` and `true, true`, for environments of `Q₀ + … + Q₅ + 2 qo ≤ Q`
+around it, simulated if `simW`; `StepT` takes `simW = false`): the worlds `simW, false` and `simW, true`, for environments of `Q₀ + … + Q₅ + 2 qo ≤ Q`
 calls (`W`'s commitment and opening counted `qo` each), within `ε Q` plus the probability of a bad opening of `T`
 in the world `true, false`. -/
-def AdaptiveSimT (good : List E → Prop) (qo : ℕ) (ε : ℕ → ℝ≥0∞) : Prop :=
+def AdaptiveSimT (good : List E → Prop) (simW : Bool) (qo : ℕ) (ε : ℕ → ℝ≥0∞) : Prop :=
   ∀ {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (σ₁ × Array K))
-    (pre₂ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × (Fin tLayout.dataDim → K))))
+    (pre₂ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × MaskKer.TData)))
     (mid₁ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
     (mid₂ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
     (post : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ Q : ℕ),
@@ -117,8 +117,8 @@ def AdaptiveSimT (good : List E → Prop) (qo : ℕ) (ε : ℕ → ℝ≥0∞) :
     (∀ s c, QueryCostAtMost (mid₁ s c) permutationCallCost Q₃) →
     (∀ s o, QueryCostAtMost (mid₂ s o) permutationCallCost Q₄) →
     (∀ s o, QueryCostAtMost (post s o) permutationCallCost Q₅) →
-    Within (adaptExpT true false pre₀ pre₁ pre₂ mid₁ mid₂ post) (adaptExpT true true pre₀ pre₁ pre₂ mid₁ mid₂ post)
-      (ε Q + Pr{let b ← flagExpT good true false pre₀ pre₁ pre₂ mid₁ mid₂}[b = true])
+    Within (adaptExpT simW false pre₀ pre₁ pre₂ mid₁ mid₂ post) (adaptExpT simW true pre₀ pre₁ pre₂ mid₁ mid₂ post)
+      (ε Q + Pr{let b ← flagExpT good simW false pre₀ pre₁ pre₂ mid₁ mid₂}[b = true])
 
 /-! ### v5z's prover cut at `T`'s commitment and opening -/
 
@@ -226,6 +226,238 @@ theorem midT_hom {n : Type → Type} [Monad n] [LawfulMonad n] (φ : MH m n) (c 
   rcases r with _ | r <;> simp only [φ.app_pure]
 
 end Lawful
+
+/-! ### The environment of `T` -/
+
+/-- What `pre₁` hands on: the coins (`T`'s mask zero), the index, the columns. -/
+structure StT where
+  coins : RunCoins
+  indexTree : Tree
+  index : Commitment
+  cells : Array K
+  uC : Array K
+  vC : Array K
+
+/-- **`pre₀`**: the padding rows' coins, `W`'s mask. -/
+def preT₀ : OracleComp RandomPermutationOracles ((Fin padRows → K × K × K) × (Fin wLayout.maskDim → K)) := do
+  let pad ← preW₀
+  let mW ← sampleWords wLayout.maskDim
+  return (pad, mW)
+
+/-- **`pre₁`**: the index's commitment, the cells, the columns; `W`'s table. -/
+def preT₁ (w : Secret) (p : (Fin padRows → K × K × K) × (Fin wLayout.maskDim → K)) :
+    OracleComp RandomPermutationOracles (StT × Array K) := do
+  let coins := RunCoins.ofCoins5 ⟨p.1, p.2, 0⟩
+  let (indexTree, index) ← commitmentWith queryPermutation circuit5.cellVars circuit5.wiringTable5
+  let cells := padCells circuit5 (cells5 w) coins
+  let (uC, vC) := columnCoeffs circuit5 cells
+  return (⟨coins, indexTree, index, cells, uC, vC⟩, witnessTable5 uC vC coins)
+
+/-- **`pre₂`**: `α`, `T`'s data (`preT`); the distinguisher on `none`. -/
+def preT₂ (stmt : Statement) (D : Distinguisher5) (st : StT) (wCom : Commitment) :
+    OracleComp RandomPermutationOracles (Bool ⊕ ((StT × Commitment × PreT) × MaskKer.TData)) := do
+  let e ← preT queryPermutation circuit5 stmt st.index st.cells st.uC st.vC wCom
+  match e with
+  | none => do
+    let b ← D none
+    return .inl b
+  | some (pt, dt) => return .inr ((st, wCom, pt), dt)
+
+/-- **`mid₁`**: `s`, the values, the reduction (`midT`): `W`'s claim. -/
+def midT₁ (stmt : Statement) (D : Distinguisher5) (q : StT × Commitment × PreT) (tCom : Commitment) :
+    OracleComp RandomPermutationOracles
+      (Bool ⊕ ((StT × V5zCore.ReductionProof5 × Reduced) × Commitment × Claim)) := do
+  let e ← midT queryPermutation circuit5 stmt q.1.index q.1.uC q.1.vC q.2.1 q.2.2 tCom
+  match e with
+  | none => do
+    let b ← D none
+    return .inl b
+  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)
+
+/-- **`mid₂`**: the index's opening: `T`'s claim. -/
+def midT₂ (D : Distinguisher5) (q : StT × V5zCore.ReductionProof5 × Reduced) (oW : Option Compile.Proof) :
+    OracleComp RandomPermutationOracles
+      (Bool ⊕ ((V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof) × Commitment × Claim)) :=
+  match oW with
+  | none => do
+    let b ← D none
+    return .inl b
+  | some oW => do
+    let oσ ← proveClaimWith queryPermutation nonceFuel q.1.indexTree circuit5.wiringTable5 q.1.index
+      q.2.2.claims.wiring
+    match oσ with
+    | none => do
+      let b ← D none
+      return .inl b
+    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, q.2.2.claims.copy)
+
+/-- **`post`**: the proof, the distinguisher. -/
+def postT (D : Distinguisher5) (q : V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
+    (oT : Option Compile.Proof) : OracleComp RandomPermutationOracles Bool :=
+  match oT with
+  | none => D none
+  | some oT => D (some ⟨q.1, ⟨q.2.1, q.2.2, oT⟩⟩)
+
+attribute [irreducible] preT₀ preT₁
+
+theorem padCellsT_rfl (pad : Fin padRows → K × K × K) (a : Fin wLayout.maskDim → K) (t t' : Fin tLayout.maskDim → K)
+    (c : HalfCircuit) (cells : Array K) :
+    padCells c cells (RunCoins.ofCoins5 ⟨pad, a, t⟩) = padCells c cells (RunCoins.ofCoins5 ⟨pad, a, t'⟩) := rfl
+
+theorem witnessTableT_rfl (pad : Fin padRows → K × K × K) (a : Fin wLayout.maskDim → K)
+    (t t' : Fin tLayout.maskDim → K) (uC vC : Array K) :
+    witnessTable5 uC vC (RunCoins.ofCoins5 ⟨pad, a, t⟩) = witnessTable5 uC vC (RunCoins.ofCoins5 ⟨pad, a, t'⟩) :=
+  rfl
+
+theorem embedT_coins (dt : MaskKer.TData) (pad : Fin padRows → K × K × K) (a : Fin wLayout.maskDim → K)
+    (t : Fin tLayout.maskDim → K) :
+    MaskKer.embed 24 dt (RunCoins.ofCoins5 ⟨pad, a, t⟩) = MaskKer.embed 24 dt (RunCoins.ofMaskT t) := by
+  simp only [MaskKer.embed, RunCoins.ofCoins5, RunCoins.ofMaskT]
+
+/-- **`T`'s table**: `MaskKer.embed` at the deployed size reads only `T`'s mask coordinates
+(`MaskKer.embed_eq_table`: it is `tLayout.table dt.vec mT`, word for word). -/
+theorem embedT_eq (dt : MaskKer.TData) (pad : Fin padRows → K × K × K) (a : Fin wLayout.maskDim → K)
+    (t : Fin tLayout.maskDim → K) :
+    MaskKer.embed circuit5.cellVars dt (RunCoins.ofCoins5 ⟨pad, a, t⟩) = MaskKer.embed 24 dt (RunCoins.ofMaskT t) := by
+  rw [circuit5_cellVars, embedT_coins]
+
+theorem liftSim_preT₂ (stmt : Statement) (D : Distinguisher5) (st : StT) (wCom : Commitment) :
+    simulateQ progOracle (preT₂ stmt D st wCom) = (do
+      let e ← preT simPerm circuit5 stmt st.index st.cells st.uC st.vC wCom
+      match e with
+      | none => do
+        let b ← simulateQ progOracle (D none)
+        return .inl b
+      | some (pt, dt) => return .inr ((st, wCom, pt), dt)) := by
+  unfold preT₂
+  simp only [simulateQ_bind]
+  rw [show simulateQ progOracle (preT queryPermutation circuit5 stmt st.index st.cells st.uC st.vC wCom) = _ from
+    preT_hom queryPermutation (simHom progOracle) _ _ _ _ _ _ _]
+  refine bind_congr fun e ↦ ?_
+  rcases e with _ | ⟨pt, dt⟩ <;> simp [simulateQ_bind, simulateQ_pure]
+
+theorem liftSim_midT₁ (stmt : Statement) (D : Distinguisher5) (q : StT × Commitment × PreT) (tCom : Commitment) :
+    simulateQ progOracle (midT₁ stmt D q tCom) = (do
+      let e ← midT simPerm circuit5 stmt q.1.index q.1.uC q.1.vC q.2.1 q.2.2 tCom
+      match e with
+      | none => do
+        let b ← simulateQ progOracle (D none)
+        return .inl b
+      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)) := by
+  unfold midT₁
+  simp only [simulateQ_bind]
+  rw [show simulateQ progOracle (midT queryPermutation circuit5 stmt q.1.index q.1.uC q.1.vC q.2.1 q.2.2 tCom) = _
+    from midT_hom queryPermutation (simHom progOracle) _ _ _ _ _ _ _ _]
+  refine bind_congr fun e ↦ ?_
+  rcases e with _ | ⟨proof, r⟩ <;> simp [simulateQ_bind, simulateQ_pure]
+
+/-- **`hyb5 simW simT` is `T`'s adaptive experiment** for `T`'s environment, in the world `simW, simT`. -/
+theorem hyb5_body_eqT (simW simT : Bool) (stmt : Statement) (w : Secret) (D : Distinguisher5) :
+    (do
+      let coins ← liftSim sampleCoins5
+      let proof ← proveWithPcs5 simPerm (hybPcs simW simT) nonceFuel circuit5 stmt (cells5 w)
+        (RunCoins.ofCoins5 coins)
+      simulateQ progOracle (D proof)) =
+    adaptBodyT simW simT preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D) (postT D) := by
+  rw [sampleCoins5_eq]
+  unfold adaptBodyT preT₀ preT₁
+  simp only [liftSim, simulateQ_bind, simulateQ_pure, bind_assoc, pure_bind]
+  refine bind_congr fun pad ↦ ?_
+  refine bind_congr fun mW ↦ ?_
+  refine bind_congr fun mT ↦ ?_
+  rw [proveWithPcs5_splitT,
+    show simulateQ progOracle (commitmentWith queryPermutation circuit5.cellVars circuit5.wiringTable5) = _ from
+      commitmentWith_hom (simHom progOracle) queryPermutation _ _]
+  simp only [bind_assoc]
+  refine bind_congr fun ⟨indexTree, index⟩ ↦ ?_
+  simp only [pure_bind]
+  rw [padCellsT_rfl pad mW mT 0 circuit5 (cells5 w), witnessTableT_rfl pad mW mT 0,
+    show circuit5.cellVars + 2 = wLayout.n from rfl]
+  refine bind_congr fun ⟨wTree, wCom⟩ ↦ ?_
+  dsimp only
+  rw [liftSim_preT₂]
+  simp only [bind_assoc]
+  refine bind_congr fun e ↦ ?_
+  rcases e with _ | ⟨pt, dt⟩
+  · simp
+  · simp only [pure_bind]
+    rw [embedT_eq, show circuit5.cellVars + 4 = tLayout.n from rfl]
+    simp only [bind_assoc]
+    refine bind_congr fun ⟨tTree, tCom⟩ ↦ ?_
+    dsimp only
+    rw [liftSim_midT₁]
+    simp only [bind_assoc]
+    refine bind_congr fun e ↦ ?_
+    rcases e with _ | ⟨proof, r⟩
+    · simp
+    · simp only [pure_bind, bind_assoc]
+      dsimp only [hybPcs]
+      refine bind_congr fun oW ↦ ?_
+      rcases oW with _ | oW
+      · simp [midT₂, simulateQ_bind, simulateQ_pure]
+      · simp only [midT₂, simulateQ_bind, bind_assoc]
+        rw [show simulateQ progOracle (proveClaimWith queryPermutation nonceFuel indexTree circuit5.wiringTable5
+            index r.claims.wiring) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
+        refine bind_congr fun oσ ↦ ?_
+        rcases oσ with _ | oσ
+        · simp [simulateQ_bind, simulateQ_pure]
+        · simp only [simulateQ_pure, pure_bind, bind_assoc]
+          refine bind_congr fun oT ↦ ?_
+          rcases oT with _ | oT <;> simp [postT]
+
+/-- **`hyb5 simW simT` is `T`'s adaptive experiment.** -/
+theorem hyb5_eq_adaptT (simW simT : Bool) (stmt : Statement) (w : Secret) (D : Distinguisher5) :
+    hyb5 simW simT stmt w D =
+      adaptExpT simW simT preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D) (postT D) := by
+  rw [adaptExpT, ← hyb5_body_eqT]
+  rfl
+
+/-! ### `StepT` from the single-table statement -/
+
+/-- **The reduction's calls** (`T`'s environment): at most `Q + QrT` when the distinguisher makes `Q`
+(`W`'s commitment and opening, counted `qo` each in `AdaptiveSimT`, included in `QrT`). -/
+def CostT (qo QrT : ℕ) : Prop :=
+  ∀ (stmt : Statement) (w : Secret) (D : Distinguisher5) (Q : ℕ),
+    (∀ proof, QueryCostAtMost (D proof) permutationCallCost Q) →
+    ∃ Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ : ℕ, Q₀ + Q₁ + Q₂ + Q₃ + Q₄ + Q₅ + 2 * qo ≤ Q + QrT ∧
+      QueryCostAtMost preT₀ permutationCallCost Q₀ ∧
+      (∀ s, QueryCostAtMost (preT₁ w s) permutationCallCost Q₁) ∧
+      (∀ s c, QueryCostAtMost (preT₂ stmt D s c) permutationCallCost Q₂) ∧
+      (∀ s c, QueryCostAtMost (midT₁ stmt D s c) permutationCallCost Q₃) ∧
+      (∀ s o, QueryCostAtMost (midT₂ D s o) permutationCallCost Q₄) ∧
+      (∀ s o, QueryCostAtMost (postT D s o) permutationCallCost Q₅)
+
+/-- `T`'s bad opening in the real world. -/
+def flagT (good : List E → Prop) (stmt : Statement) (w : Secret) (D : Distinguisher5) : ProbComp Bool :=
+  flagExpT good false false preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D)
+
+/-- **`T`'s opening is bad with probability at most `δ`** in the real world (for (N2): only when `s ∈ K`,
+`formal/N2Claims`). -/
+def FlagT (good : List E → Prop) (δ : ℝ≥0∞) : Prop :=
+  ∀ (stmt : Statement) (w : Secret), Relation stmt w → ∀ D : Distinguisher5,
+    Pr{let b ← flagT good stmt w D}[b = true] ≤ δ
+
+set_option maxRecDepth 8000 in
+/-- **`StepT` from the single-table statement for `T`** (`W` real around it), the reduction's calls (`CostT`)
+and the bad opening's probability (`FlagT`): within `ε (Q + QrT) + δ`. -/
+theorem stepT_of_adaptive {good : List E → Prop} {qo QrT : ℕ} {ε : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
+    (hA : AdaptiveSimT good false qo ε) (hcost : CostT qo QrT) (hflag : FlagT good δ) :
+    StepT fun Q ↦ ε (Q + QrT) + δ := by
+  intro stmt w hrel D Q hD
+  obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅⟩ := hcost stmt w D Q hD
+  refine (fun h ↦ ?_) (hA (σ₀ := (Fin padRows → K × K × K) × (Fin wLayout.maskDim → K)) (σ₁ := StT)
+    (σ₂ := StT × Commitment × PreT) (σ₃ := StT × V5zCore.ReductionProof5 × Reduced)
+    (σ₄ := V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
+    preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D) (postT D) Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ (Q + QrT) hsum
+    ?_ ?_ ?_ ?_ ?_ ?_)
+  · rw [realExperiment5_eq, hyb5_eq_adaptT, hyb5_eq_adaptT]
+    exact Within.mono h (add_le_add_right (hflag stmt w hrel D) _)
+  · exact h₀
+  · exact h₁
+  · exact h₂
+  · exact h₃
+  · exact h₄
+  · exact h₅
 
 end
 

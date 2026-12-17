@@ -442,10 +442,11 @@ def FlagW (good : List E → Prop) (δ : ℝ≥0∞) : Prop :=
 set_option maxRecDepth 8000 in
 /-- **`StepW` from the single-table statement for `W`** (Theorem 1 with the claim point chosen after the
 commitment, `AdaptiveSim wLayout good (false, false) (true, false) qo εA`), the reduction's calls (`CostW`) and the
-bad opening's probability (`FlagW`): within `εA (Q + QrW) + δ`. -/
-theorem stepW_of_adaptive {good : List E → Prop} {qo QrW : ℕ} {εA : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
+bad opening's probability (`FlagW`): within `εA (Q + QrW) + δ`. This is the `W`-first chain's step
+(`realExperiment5 ≈ hyb5 true false`); the deployed chain (`End.lean`) simulates `T` first. -/
+theorem stepWFirst_of_adaptive {good : List E → Prop} {qo QrW : ℕ} {εA : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
     (hA : AdaptiveSim wLayout good (false, false) (true, false) qo εA) (hcost : CostW qo QrW)
-    (hflag : FlagW good δ) : StepW fun Q ↦ εA (Q + QrW) + δ := by
+    (hflag : FlagW good δ) : Step realExperiment5 (hyb5 true false) fun Q ↦ εA (Q + QrW) + δ := by
   intro stmt w hrel D Q hD
   obtain ⟨Q₀, Q₁, Q₂, Q₃, hsum, h₀, h₁, h₂, h₃⟩ := hcost stmt w D Q hD
   refine (fun h ↦ ?_) (hA (σ₀ := Fin padRows → K × K × K) (σ₁ := StW) (σ₂ := StW × MidW (Tree × Array K))
