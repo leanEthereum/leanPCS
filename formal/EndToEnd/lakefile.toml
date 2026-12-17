@@ -229,6 +229,13 @@ name = "membership-p5z-check"
 srcDir = "../Statement5"
 root = "PcsQuotient5Test.P5zCheck"
 
+# The two transcriptions of v5z's padded wiring agree on the deployed circuit (`PcsQuotient5.PaddedSigmaAgree`,
+# `formal/Soundness5/Soundness5/SigmaAgree.lean`), evaluated.
+[[lean_exe]]
+name = "membership-sigma-agree"
+srcDir = "../Soundness5"
+root = "Soundness5Test.SigmaAgree"
+
 # ---- The end-to-end libraries ----
 
 # `PcsQuotient.KnowledgeSoundness` from the random-permutation transfer and `SoundPcs`'s composition of the EIP's
