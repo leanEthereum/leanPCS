@@ -5,3 +5,4 @@ import MerkleHide.Lookup
 import MerkleHide.Step
 import MerkleHide.Count
 import MerkleHide.Avg
+import MerkleHide.Keccak
