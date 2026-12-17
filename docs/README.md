@@ -16,6 +16,8 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
     its zero knowledge assuming a zero-knowledge PCS, its gas and how to integrate the contract.
   - [`membership/V3.md`](membership/V3.md): a design, not built: a linear copy argument (`T` 27 lanes instead of 40,
     the same calldata and claims) and zero knowledge over plain WHIR by a zero-knowledge proof of the openings.
+  - [`membership/V5.md`](membership/V5.md): a design, not built: the same proof on a domain of `n/2` points (`T` at
+    `2^27`), an estimated 1.1–1.3 s on 4 threads for two more revealed elements.
 - leanVM line, π1 (`crates/leanvm/univariate`):
   - [`leanvm/univariate/SPEC.md`](leanvm/univariate/SPEC.md): the univariate PIOP, π1-rec4's transcript, the claims'
     points, soundness and gas;
