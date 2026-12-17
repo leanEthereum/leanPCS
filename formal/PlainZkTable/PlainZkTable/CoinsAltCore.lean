@@ -111,6 +111,22 @@ theorem cbind_assoc {γ : Type} (P : CProg A α) (f : α → CProg A β) (g : β
 
 /-! ## The computation -/
 
+/-- **The tail**: level 1's out-of-domain samples, three reads, the proof of work, the query positions. -/
+def tailC (n : ℕ) (sp : Sponge) (S : Option (Script Unit)) (zo : List E) (lam : E) (α : List E) :
+    CProg A (List E × Coins.CoinTail) :=
+  (samplesC (n - 6) sp S).bind fun r4 ↦
+  (readsC 3 r4.1 r4.2).bind fun r5 ↦
+  if r5.1.pending.length ≠ rateScalars then
+    searchC Whir.queryGrindingBits r5.1 (.ret (zo, ⟨lam, α, none⟩)) (fun _ y ↦
+      (queriesC (n - 5) (q0 n) (q0 n) ⟨y, []⟩).bind fun qs ↦ .ret (zo, ⟨lam, α, some qs⟩)) 0 nonceFuel
+  else .step (do
+    match ← findNonceM edgePerm Whir.queryGrindingBits r5.1 nonceFuel with
+    | none => return (zo, (⟨lam, α, none⟩ : Coins.CoinTail))
+    | some nonce => do
+      let r ← powStepM edgePerm r5.1 nonce
+      let qs ← Coins.queriesM edgePerm (n - 5) (q0 n) (q0 n) r.2
+      return (zo, ⟨lam, α, some qs⟩)) .ret
+
 /-- The input of a Merkle tree's top call: its two children's digests. -/
 def topIn (lv : Array Digest) : KeccakState :=
   blockIn zeroSt (padBlock (digestBytes (lv.getD 0 default) ++ digestBytes (lv.getD 1 default)))
@@ -137,18 +153,7 @@ def coinPrefixC (n : ℕ) (t : Array K) (point : List E) (dg : Array Digest) : C
     (r₁.1 ++ [r₁.2, #[PcsQuotient.EndToEnd.digestOf y₁]]).toArray⟩
   absorbC r3.2.1 (digestScalars tree₁.root).1 dsObserve fun sp ↦
   absorbC sp (digestScalars tree₁.root).2 dsObserve fun sp ↦
-  (samplesC (n - 6) sp (Script.afterCommit r3.2.2)).bind fun r4 ↦
-  (readsC 3 r4.1 r4.2).bind fun r5 ↦
-  if r5.1.pending.length ≠ rateScalars then
-    searchC Whir.queryGrindingBits r5.1 (.ret (zo, ⟨r1.1, r3.1, none⟩)) (fun _ y ↦
-      (queriesC (n - 5) (q0 n) (q0 n) ⟨y, []⟩).bind fun qs ↦ .ret (zo, ⟨r1.1, r3.1, some qs⟩)) 0 nonceFuel
-  else .step (do
-    match ← findNonceM edgePerm Whir.queryGrindingBits r5.1 nonceFuel with
-    | none => return (zo, (⟨r1.1, r3.1, none⟩ : Coins.CoinTail))
-    | some nonce => do
-      let r ← powStepM edgePerm r5.1 nonce
-      let qs ← Coins.queriesM edgePerm (n - 5) (q0 n) (q0 n) r.2
-      return (zo, ⟨r1.1, r3.1, some qs⟩)) .ret
+  tailC n sp (Script.afterCommit r3.2.2) zo r1.1 r3.1
 
 /-- **The coins' computation with tracked queries** (`Coins.coinsM`). -/
 def coinsC (L : Layout) (nq : ℕ) (p : Fin L.dv → E) (t : Table L.n) : CProg A (OpenCoins L.n 1 nq) :=
@@ -288,7 +293,7 @@ theorem keccak_top (F : KeccakState → StateT (Edges × A) ProbComp KeccakState
 theorem interpR_coinPrefixC (n : ℕ) (hn : 7 ≤ n) (t : Array K) (point : List E) (dg : Array Digest) :
     interpR (coinPrefixC (A := A) n t point dg).erase = Coins.coinPrefix edgePerm n t point dg := by
   obtain ⟨j, rfl⟩ : ∃ j, n = j + 7 := ⟨n - 7, by omega⟩
-  unfold coinPrefixC Coins.coinPrefix
+  unfold coinPrefixC tailC Coins.coinPrefix
   rw [show j + 7 - 6 = j + 1 by omega, show j + 7 - 7 = j by omega, Coins.levelsM_split]
   simp only [Coins.buildTreeM_split, keccak_top, bind_map_left, LawfulMonad.bind_assoc, LawfulMonad.pure_bind]
   simp only [interpR_step, interpR_qn, interpR_bind, interpR_oodC, interpR_absorbC, interpR_sampleC, interpR_readsC,
