@@ -10,7 +10,7 @@ intermediate protocols of `866ba889` were never ported.
 
 ## Membership (v5z)
 
-Ported (`zk-plain-whir`), gathered in `formal/V5z` (`V5z.End.*`, `formal/v5z-build.sh` builds every v5z library):
+Ported (`zk-with-basic-basic`), gathered in `formal/V5z` (`V5z.End.*`, `formal/v5z-build.sh` builds every v5z library):
 knowledge soundness with no hypothesis (`V5z.knowledgeSoundness`, `ksBound5_le`: 126 bits as `Q/ε`), the contract =
 the verifier (`Evm5.evm_accepts_iff_verifyWith`), (P5z) and the row count proved from the circuit's structure
 (`Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count`), zero knowledge of the deployed prover over plain WHIR with
