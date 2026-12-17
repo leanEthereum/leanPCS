@@ -99,9 +99,13 @@ the end statements to use are `theorem1_of_prefix`, `theorem5_of_prefix`.
 * The prefix view of that game: `cong` and `block` are WP-G's factorization at prefixes (each prover call a function
   of the view at the coins read so far: `κ ds` the prover's outputs so far makes `cong` immediate, and `block` asks
   that these outputs be a function of `view c` for completions `c` of the coins read).
-* `badProb ≤ εbad`: the coins read by the real run are Fiat–Shamir outputs (WP-O, freshness); WP-E's `BadBound`
-  (`9 / 2^128` at uniform coins) bounds the full coins. A prefix is bad only if no completion is good for some
-  unrevealed leaf; before `Q` is drawn this is at most `BadBound`'s share over the share of `Q` missing the leaf.
+* `badProb ≤ εbad` (`BadProb.lean`): **`badProb_repW`, `badProb_repT`: `≤ 10 / 2^128 + εfs`** for `repTGame` at
+  (N2) points (`nq ≤ 254` queries, one out-of-domain point), and `theorem1_rep_bad`, `theorem5_rep_bad` with it. The
+  prefix-bad set `BadStar` (bad coins, or scalars bad for some leaf: no `Q` missing it is good) has share at most
+  `BadBound`'s over `((N − 1)/N)^nq`, the share of `Q` missing the leaf (`card_badStar`), so
+  `9 / 2^128 · (N/(N − 1))^nq ≤ 10 / 2^128` at `N = 2^21` (`W`) and `2^23` (`T`) (`badStar_W`, `badStar_T`).
+  Left as hypotheses: `hflag` (a flagged run ends with coins in `BadStar`: the prefix view's `bad`) and `hfresh`
+  (`CoinsUniform`: the run's coins uniform up to `εfs`, WP-O at the opening's coins).
 * The adaptive form with the second world's table chosen after the point (the simulator's table): here `D'` is
   fixed in advance, and the point may be read off the state (`shifts_adaptive`).
 
