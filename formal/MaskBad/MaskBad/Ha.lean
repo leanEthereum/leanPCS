@@ -118,7 +118,9 @@ theorem blockSpan_of_good {m nq : ℕ} {S : Shape 26} {U : (Fin nq → Fin (2 ^ 
     fun u hu ↦ ?_, ?_⟩
   · have : u (Fin.natAdd 5 (0 : Fin 1)) ≠ false := fun h ↦ nat_lt_47 u h hu
     dsimp only
-    rw [if_neg this]
+    split_ifs with h
+    · exact absurd h this
+    · rfl
   · have hα : c.α = Fin.append (fun b : Fin 5 ↦ c.α (Fin.castAdd 1 b)) (fun _ : Fin 1 ↦ c.α 5) := by
       funext b; fin_cases b <;> rfl
     rw [show (∑ u : Fin 6 → Bool, _) = ∑ u : Fin (5 + 1) → Bool,
