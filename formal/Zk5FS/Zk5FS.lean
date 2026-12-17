@@ -4,3 +4,4 @@ import Zk5FS.Phase
 import Zk5FS.Positions
 import Zk5FS.Ideal
 import Zk5FS.Bad
+import Zk5FS.Closed
