@@ -77,7 +77,7 @@ variable (bad : (Fin L.dv → E) → Γ.DS → Γ.DQ → Prop)
 open Classical in
 /-- **The frozen oracle**: `Γ`'s until the first bad step; then it answers as on the zero table and reveals what
 it had revealed when it froze (the second component: the state where it froze). -/
-def freeze : TGame L where
+abbrev freeze : TGame L where
   DS := Γ.DS × Option Γ.DS
   DQ := Γ.DQ
   DA := Γ.DA
@@ -95,7 +95,7 @@ def freeze : TGame L where
 
 open Classical in
 /-- **The flagged oracle**: `Γ`'s, the state where the first bad step was taken recorded. -/
-def flag : TGame L where
+abbrev flag : TGame L where
   DS := Γ.DS × Option Γ.DS
   DQ := Γ.DQ
   DA := Γ.DA
