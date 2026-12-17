@@ -84,6 +84,48 @@ theorem badB_midC_pt (n L : ℕ) (hn' : n ≤ 256) (t : Array K) (point : List E
         add_le_add (add_le_add hx le_rfl) le_rfl
     _ = _ := by ring
 
+open Classical in
+theorem prEvent_oodX_inDom (n j : ℕ) (x : KeccakState) (s : Edges × A) :
+    Pr{let y ← uState}[inDom ((x, y) :: s.1, s.2) (oodX n (PcsQuotient.EndToEnd.digestOf y) j)] ≤
+      (s.1.length + 1) * pmax := by
+  have hG : ∀ z, Pr{let y ← uState}[oodX n (PcsQuotient.EndToEnd.digestOf y) j = z] ≤ pmax :=
+    fun z ↦ prEvent_uState_digest (fun d ↦ oodX n d j) (oodX_inj_root n j) z
+  calc Pr{let y ← uState}[inDom ((x, y) :: s.1, s.2) (oodX n (PcsQuotient.EndToEnd.digestOf y) j)]
+      ≤ Pr{let y ← uState}[oodX n (PcsQuotient.EndToEnd.digestOf y) j = x] +
+          Pr{let y ← uState}[inDom s (oodX n (PcsQuotient.EndToEnd.digestOf y) j)] :=
+        (prEvent_mono _ _ (fun y ↦ oodX n (PcsQuotient.EndToEnd.digestOf y) j = x ∨
+          inDom s (oodX n (PcsQuotient.EndToEnd.digestOf y) j)) fun y h ↦ by
+          rcases (inDom_cons _ _ _ _ _).1 h with h | h
+          · exact Or.inl h.symm
+          · exact Or.inr h).trans (prEvent_or_le _ _ _)
+    _ ≤ pmax + s.1.length * pmax := add_le_add (hG x) (prEvent_inDom_le _ _ hG s)
+    _ = (s.1.length + 1) * pmax := by ring
+
+open Classical in
+/-- **The middle's cost, averaged over level 0's top answer.** -/
+theorem badB_midC (n L : ℕ) (hn' : n ≤ 256) (t : Array K) (point : List E)
+    (hpt : 3 ≤ point.length) (r0 : List (Array Digest) × Array Digest) (hr0 : r0.1.length = n - 6)
+    (x : KeccakState) (s : Edges × A)
+    (hs : s.1.length + 1 + n + (82 + 24 * point.length) / rate + 10 ≤ L) :
+    ∑' yT, Pr{let z ← uState}[z = yT] * badB (midC (A := A) n t point r0 yT).erase ((x, yT) :: s.1, s.2) ≤
+      n * ((s.1.length + 1) * pmax) + n * (L * nInv) +
+        ((s.1.length + 1) * pmax + L * nInv + (((82 + 24 * point.length) / rate + 1 : ℕ) * δq L + 7 * δq L)) := by
+  refine (ENNReal.tsum_le_tsum fun yT ↦ mul_le_mul_right
+    (badB_midC_pt n L hn' t point hpt r0 hr0 x yT s hs) _).trans ?_
+  simp only [add_zero]
+  rw [tsum_add_le, tsum_add_le, tsum_list_sum, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
+  rw [tsum_add_le, tsum_add_le, tsum_ind, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul,
+    ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
+  refine add_le_add (add_le_add ?_ le_rfl) (add_le_add (add_le_add ?_ le_rfl) le_rfl)
+  · calc ((List.range n).map fun j ↦ ∑' y, Pr{let z ← uState}[z = y] *
+          (if inDom ((x, y) :: s.1, s.2) (oodX n (PcsQuotient.EndToEnd.digestOf y) j) then (1 : ℝ≥0∞) else 0)).sum
+        ≤ ((List.range n).map fun _ ↦ (s.1.length + 1) * pmax).sum := by
+          refine List.sum_le_sum fun j _ ↦ ?_
+          rw [tsum_ind]
+          exact prEvent_oodX_inDom n j x s
+      _ = n * ((s.1.length + 1) * pmax) := by simp
+  · exact prEvent_firstBlock_inDom x s _ fun a r ↦ claimBytes_long _ _ hpt
+
 end
 
 end V5zCore.PlainZkTable.CoinsAlt
