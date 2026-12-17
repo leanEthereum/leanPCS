@@ -35,10 +35,11 @@ open Kc5Deployed (deployedParams5)
 
 /-- The deployed parameters. -/
 
-theorem P_R' : deployedParams5.R' = Kc5Circuit.halfR := rfl
+theorem card_R'_P : deployedParams5.R'.card = 2 ^ 22 :=
+  Kc5.ofCantor5_card_R' Kc5Circuit.cB 22 (by norm_num) Kc5Deployed.wiring5
 
 theorem card_T'_P : deployedParams5.T'.card = 2 ^ 23 := by
-  rw [Kc5.card_T', P_R', Kc5Circuit.card_halfR]; norm_num
+  rw [Kc5.card_T', card_R'_P]; norm_num
 
 /-! ## Index arithmetic -/
 
@@ -56,31 +57,31 @@ theorem idx_insertNth {m : ℕ} (b : Fin m → Bool) (i : ℕ) (hi : i ≤ m) (x
   refine Nat.eq_of_testBit_eq fun k => ?_
   rw [testBit_idx', Nat.testBit_two_pow_mul_add _ (Nat.mod_lt _ (by positivity))]
   by_cases hk : k < i
-  · rw [if_pos hk, Nat.testBit_mod_two_pow, decide_eq_true hk, Bool.true_and, testBit_idx',
-      dif_pos (by omega), dif_pos (by omega)]
+  · rw [ite_eq_left hk, Nat.testBit_mod_two_pow, decide_eq_true hk, Bool.true_and, testBit_idx',
+      dite_eq_left (by omega), dite_eq_left (by omega)]
     have e : (⟨k, by omega⟩ : Fin (m + 1)) = (⟨i, by omega⟩ : Fin (m + 1)).succAbove ⟨k, by omega⟩ := by
       rw [Fin.succAbove_of_castSucc_lt _ _ (by simp [Fin.lt_def, hk])]; rfl
     rw [e, Fin.insertNth_apply_succAbove]
-  · rw [if_neg hk]
+  · rw [ite_eq_right hk]
     have e2 : (if x then 1 else 0) + 2 * (Completeness.idx b / 2 ^ i) =
         2 ^ 1 * (Completeness.idx b / 2 ^ i) + (if x then 1 else 0) := by ring
     rw [e2, Nat.testBit_two_pow_mul_add _ (by split_ifs <;> norm_num)]
     by_cases hki : k = i
     · subst hki
-      rw [dif_pos (by omega), if_pos (by omega), Nat.sub_self]
+      rw [dite_eq_left (by omega), ite_eq_left (by omega), Nat.sub_self]
       have e : (⟨k, by omega⟩ : Fin (m + 1)) = ⟨k, by omega⟩ := rfl
       rw [Fin.insertNth_apply_same]
       cases x <;> simp
-    · rw [if_neg (by omega), Nat.testBit_div_two_pow, testBit_idx']
+    · rw [ite_eq_right (by omega), Nat.testBit_div_two_pow, testBit_idx']
       by_cases hkm : k < m + 1
-      · rw [dif_pos hkm, dif_pos (by omega)]
+      · rw [dite_eq_left hkm, dite_eq_left (by omega)]
         have e : (⟨k, hkm⟩ : Fin (m + 1)) = (⟨i, by omega⟩ : Fin (m + 1)).succAbove ⟨k - 1, by omega⟩ := by
           rw [Fin.succAbove_of_le_castSucc _ _ (by simp [Fin.le_def]; omega)]
           ext; simp; omega
         rw [e, Fin.insertNth_apply_succAbove]
         congr 2
         omega
-      · rw [dif_neg hkm, dif_neg (by omega)]
+      · rw [dite_eq_right hkm, dite_eq_right (by omega)]
 
 /-- **`W`'s data index**: the data word `j` of `W` sits at `MaskHA.dataIndex 26 j`, its bits with `1, 0` inserted
 at `19`. -/
