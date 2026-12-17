@@ -265,9 +265,9 @@ pub struct Openings(pub [opening::Proof; 3]);
 pub fn open(tables: &super::prover::Tables, claims: &Claims, index: &Index) -> Openings {
     let index: &Committed = index.commit();
     Openings([
-        opening::open(&tables.witness, &claims.witness, Codeword::Free),
-        opening::open(index, &claims.wiring, Codeword::Keep),
-        opening::open(&tables.table, &claims.copy, Codeword::Free),
+        tracing::info_span!("open W").in_scope(|| opening::open(&tables.witness, &claims.witness, Codeword::Free)),
+        tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring, Codeword::Keep)),
+        tracing::info_span!("open T").in_scope(|| opening::open(&tables.table, &claims.copy, Codeword::Free)),
     ])
 }
 

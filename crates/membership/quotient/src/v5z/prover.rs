@@ -50,11 +50,10 @@ impl Randomness {
         let mut words = vec![F64::ZERO; 3 * rows];
         random_fill(&key, STREAM_PADDING, &mut words);
         let padding = words
-            .chunks_exact(3)
-            .map(|w| {
-                let (x, y, c) = (w[0], w[1], w[2]);
-                [x, y, c, y + c + x * c]
-            })
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|&[x, y, c]| [x, y, c, y + c + x * c])
             .collect();
         Self { padding, key }
     }
@@ -89,7 +88,7 @@ pub fn prove_with_seed(
     cells: &[F64],
     seed: &[u8; 32],
 ) -> Proved {
-    let randomness = Randomness::derive(seed, circuit, commitment, statement, cells);
+    let randomness = tracing::info_span!("randomness").in_scope(|| Randomness::derive(seed, circuit, commitment, statement, cells));
     prove_with_randomness(circuit, index, commitment, statement, cells, &randomness)
 }
 
@@ -110,6 +109,13 @@ mod cheat {
 }
 #[cfg(test)]
 use super::tests::cheat;
+
+/// Whether the prover keeps `W`'s and `T`'s codewords from their commitments for their openings (which then do not
+/// re-encode: about 0.3 s less at `2^22` rows on four threads, `T`'s codeword `2^29` words, 4 GiB, more memory). On,
+/// but for `V5Z_KEEP_CODEWORDS=0`. The proofs are the same either way.
+pub fn keep_codewords() -> bool {
+    std::env::var("V5Z_KEEP_CODEWORDS").map_or(true, |v| v != "0")
+}
 
 /// `(c_0 + c_1 Y + c_2 Y^2)(1 + Y)`, the product by `Y^3`, limbwise.
 #[inline(always)]
@@ -155,7 +161,8 @@ pub(crate) fn prove_with_randomness(
         let (uc, vc) = w_data.split_at_mut(np);
         ntt::coefficients_from_cols(&[&u_vals[..], &v_vals[..]], &mut [uc, vc], F64::ZERO);
     }
-    let witness = opening::commit(layout::masked_witness(&w_data, key), false);
+    let w_words = tracing::info_span!("W layout").in_scope(|| layout::masked_witness(&w_data, key));
+    let witness = tracing::info_span!("W commit").in_scope(|| opening::commit(w_words, keep_codewords()));
     ps.send_root(&witness.root);
     ps.send(witness.ood);
     drop(span);
@@ -313,7 +320,7 @@ pub(crate) fn prove_with_randomness(
 
     // 4. T in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
-    let t_words = layout::kernel_table(
+    let t_words = tracing::info_span!("T layout").in_scope(|| layout::kernel_table(
         m,
         &TData {
             q: [&qc[0][..], &qc[1][..], &qc[2][..]],
@@ -321,9 +328,9 @@ pub(crate) fn prove_with_randomness(
             b1,
         },
         key,
-    );
+    ));
     drop((qc, pc));
-    let table = opening::commit(t_words, false);
+    let table = tracing::info_span!("T commit").in_scope(|| opening::commit(t_words, keep_codewords()));
     ps.send_root(&table.root);
     ps.send(table.ood);
     drop(span);

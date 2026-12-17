@@ -438,3 +438,105 @@ fn completeness_on_membership() {
     assert_eq!(verify_openings(half.log_rows, &commitment, &proved.commitments, &proved.claims, &openings), Ok(()));
     println!("padding rows: {}", half.padding_rows().len());
 }
+
+/// The rank over `K` of `columns`, each a vector of `K`-coordinates.
+fn rank(mut columns: Vec<Vec<F64>>) -> usize {
+    let rows = columns.first().map_or(0, Vec::len);
+    let mut rank = 0;
+    for row in 0..rows {
+        let Some(pivot) = (rank..columns.len()).find(|&c| !columns[c][row].is_zero()) else {
+            continue;
+        };
+        columns.swap(rank, pivot);
+        let inverse = columns[rank][row].inv();
+        let pivot_column = columns[rank].clone();
+        for (c, column) in columns.iter_mut().enumerate() {
+            if c != rank && !column[row].is_zero() {
+                let factor = column[row] * inverse;
+                for (x, &p) in column.iter_mut().zip(&pivot_column) {
+                    *x += factor * p;
+                }
+            }
+        }
+        rank += 1;
+    }
+    rank
+}
+
+fn coordinates(xs: &[F192]) -> Vec<F64> {
+    xs.iter().flat_map(|x| [F64(x.c0), F64(x.c1), F64(x.c2)]).collect()
+}
+
+/// The revealed values are uniform by the padding rows (`V5Z.md` §4), and how: on `T'` the Lagrange basis is
+/// `L_j(s) = Z'(s) / (s + point(j))` (`Z'`'s linear coefficient is 1), and `L_j(s + 1) = L_{j ⊕ 1}(s)`. A padding
+/// row's `Y` word enters `ṽ` at `y` and `y + 1` alike, so it moves `Y` and `V` **by the same amount**: the `Y` words
+/// make `Y` uniform (rank 3) and leave `Y + V` alone. `Y + V` comes from the gate's product: with the rows' `X` words
+/// fixed, the `C` words move `(X, C, Y + V)` by `(L_{2r+1}, L_{2r}, (1 + X_r)(L_{2r} + L_{2r+1}))` — rank 9 over `K`,
+/// all of `E^3`. Checked against the prover: one padding word changed, every challenge fixed, the revealed values move
+/// as the formulas say.
+#[test]
+fn revealed_values_are_uniform_by_the_padding_rows() {
+    use crate::transcript::FIXED;
+    let mut rng = Rng::new(0x41D);
+    let st = setup(&mut rng);
+    let np = st.circuit.cells() / 2;
+    let h = np.trailing_zeros() as usize;
+    let challenges: Vec<F192> = (0..5).map(|_| random_e(&mut rng)).collect();
+    let s = challenges[1];
+    let z = std::iter::successors(Some(s), |&w| Some(w * w + w)).nth(h).unwrap();
+    let lag = |j: usize| z * (s + F192::from(point(j))).inv();
+    let base = Randomness::derive(&seed(&mut rng), &st.circuit, &st.commitment, &st.statement, &st.cells);
+    let first = st.circuit.used_rows;
+    let rows: Vec<usize> = st.circuit.padding_rows().skip(1000).take(12).collect();
+
+    // With the X words fixed, the C words: rank 9 onto (X, C, Y + V).
+    let c_columns: Vec<Vec<F64>> = rows
+        .iter()
+        .map(|&r| {
+            let (a, b) = (lag(2 * r), lag(2 * r + 1));
+            let x = base.padding[r - first][0];
+            coordinates(&[b, a, (a + b).mul_base(F64::ONE + x)])
+        })
+        .collect();
+    assert_eq!(rank(c_columns), 9);
+    // The Y words: rank 3 onto Y, nothing onto Y + V.
+    let y_columns: Vec<Vec<F64>> = rows.iter().map(|&r| coordinates(&[lag(2 * r) + lag(2 * r + 1)])).collect();
+    assert_eq!(rank(y_columns), 3);
+
+    // Against the prover.
+    FIXED.with(|fixed| *fixed.borrow_mut() = Some(challenges.clone()));
+    let revealed = |randomness: &Randomness| {
+        let proved = prove_with_randomness(&st.circuit, &st.index, &st.commitment, &st.statement, &st.cells, randomness);
+        let v = &proved.proof.stream[stream::ROW_VALUES..stream::NEXT];
+        [v[0], v[1], v[2], v[3]]
+    };
+    let before = revealed(&base);
+    let r = rows[3];
+    let delta = F64(rng.next_u64());
+    for (word, expect) in [
+        // C_r: X += δ L_{2r+1}, C += δ L_{2r}, and V_r = Y_r + C_r (1 + X_r) by δ (1 + X_r): Y += that L_{2r+1},
+        // V += that L_{2r}.
+        (2, {
+            let (a, b) = (lag(2 * r), lag(2 * r + 1));
+            let x = base.padding[r - first][0];
+            let g = delta * (F64::ONE + x);
+            [b.mul_base(delta), a.mul_base(delta), b.mul_base(g), (a + b).mul_base(g)]
+        }),
+        // Y_r: Y and V by δ (L_{2r} + L_{2r+1}), Y + V not.
+        (1, {
+            let e = (lag(2 * r) + lag(2 * r + 1)).mul_base(delta);
+            [F192::ZERO, F192::ZERO, e, F192::ZERO]
+        }),
+    ] {
+        let mut changed = base.clone();
+        let row = &mut changed.padding[r - first];
+        row[word] += delta;
+        row[3] = row[1] + row[2] + row[0] * row[2];
+        let after = revealed(&changed);
+        let moved: [F192; 4] = std::array::from_fn(|i| after[i] + before[i]);
+        // (X, C, Y, V) in the stream; expect is (X, C, Y, Y + V).
+        let moved = [moved[0], moved[1], moved[2], moved[2] + moved[3]];
+        assert_eq!(moved, expect, "padding word {word}");
+    }
+    FIXED.with(|fixed| *fixed.borrow_mut() = None);
+}
