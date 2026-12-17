@@ -127,7 +127,10 @@ impl Column {
         let run = 1usize << self.xb;
         assert!(start % run + len <= run && start + len <= self.len());
         // SAFETY: inside the run of group `start / run` (the caller's words).
-        unsafe { self.base.slice(self.starts[start >> self.xb] + (start & (run - 1)), len) }
+        unsafe {
+            self.base
+                .slice(self.starts[start >> self.xb] + (start & (run - 1)), len)
+        }
     }
 }
 
@@ -208,7 +211,11 @@ pub fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
             let g = lane >> 1;
             (0..run / chunk).filter_map(move |c| {
                 let start = c * chunk;
-                let masked = if g < MASK_GROUPS { chunk } else { mask_run.saturating_sub(start).min(chunk) };
+                let masked = if g < MASK_GROUPS {
+                    chunk
+                } else {
+                    mask_run.saturating_sub(start).min(chunk)
+                };
                 (masked > 0).then_some((lane, c, masked))
             })
         })
