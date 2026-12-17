@@ -406,4 +406,12 @@ leanOptions = { warningAsError = true }
 name = "PlainView"
 srcDir = "../PlainView"
 globs = ["PlainView", "PlainView.+"]
+
+# WP-A of `docs/LEAN_V5Z_PLAN.md` (`formal/ZkAlg`): over abstract `K ⊂ E` with `[E : K] = 3`, the Frobenius and the
+# trace, Lemma 4 (a)–(c) of `docs/ZK_PLAIN_WHIR.md`, the cube's `eq` and its lane–in-lane split, the novel basis,
+# `G_Q` and the `U ⊗ V` construction of (N4); bridged to mumbai's fields and `V5zCore`'s tables.
+[[lean_lib]]
+name = "ZkAlg"
+srcDir = "../ZkAlg"
+globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
