@@ -416,3 +416,12 @@ name = "ZkAlg"
 srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
+
+# WP-D of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskKer`): Lemma 6 of `docs/ZK_PLAIN_WHIR.md` §9 for `T`'s kernel layout
+# with partner lanes (`V5zCore.tLayout`): `KConds → Cancels` and `BlockFree`, the masks in the sparse `M` of §9.4;
+# (C2) = (K3a) by kernel evaluation.
+[[lean_lib]]
+name = "MaskKer"
+srcDir = "../MaskKer"
+globs = ["MaskKer", "MaskKer.+"]
+leanOptions = { warningAsError = true }
