@@ -37,16 +37,19 @@ level 0's leaf digests), and `Game.Sound` lists what the chain needs of it:
 
 | field | what | status |
 |---|---|---|
-| `represents` | `openExp D` is WP-H's `realExp` of the game (leaves hashed by `keccakChain`, rows `rowOf L D r`) | **proved** for `repGame L rev` (`openExp_represents`, `represents_W`, `represents_T`; any `rev`, `6 ≤ n ≤ 28`, `Qp = qp n`) |
+| `represents` | `openExp D` is WP-H's `realExp` of the game (leaves hashed by `keccakChain`, rows `rowOf L D r`) | **proved** for the honest table game `repTGame L rev (qp n)` (`openExp_represents`, `represents_W`, `represents_T`; any `rev`, `6 ≤ n ≤ 28`) |
 | `hist`, `revealed₀` | WP-H's `HistFamily` at `pBlock = 2^-1088` (the first block unpredictable given the data oracle's history) | **proved for the frozen game of a prefix view** (`histAt_freeze`) |
-| `queries` | the game makes `≤ Q + Qp` permutation calls | **proved** for `repGame L rev` (`repGame_queries`): every call of the prover after the leaf digests, `qp 26, qp 28 < 2^46` (`qp_26_lt`, `qp_28_lt`; with the leaves' `4 · 2^(n−5)` calls still `< 2^46`) |
+| `queries` | the game makes `≤ Q + Qp` permutation calls | **proved** for `repTGame` (`repGame_queries`, `Qp = qp n`: every call of the prover after the leaf digests; `qp 26, qp 28 < 2^46`, with the leaves' `4 · 2^(n−5)` calls still `< 2^46`) |
 | `coupled` | the hybrids of data with equal claims are within `εc Q` (Lemma 2 at the coins the run reads, off the bad coins) | **proved for the frozen game, `εc = 0`** (`freeze_hyb_eq`); the bad coins cost `2 εbad` (`CoupleBad`) |
 
 **Proved here**: the chain (`openingZK_of_game`); the leaves' collisions averaged over the mask
 (`expect_leafErr_le`: `E[leafErr] ≤ N² 2^-1088 + 2 (4N)²/2^1600` from `PairShift` for every pair, which
 `pairShift_of_blockFree` gets from `BlockFree` at coins opening the other leaf), discharged by WP-C's
 `MaskHA.blockFree` (`PairCoinsW`: `NCondsAt` with the leaf added and `BlockSpan`, at some coins opening `j` and not
-`i`) and WP-D's `MaskKer.blockFree` (`PairCoinsT`: `KCondsBlock`); the numbers (`Numbers.lean`).
+`i`) and WP-D's `MaskKer.blockFree` (`PairCoinsT`: `KCondsBlock`); **both hypotheses discharged**
+(`PairCoins.lean`: `pairCoinsW`, `pairCoinsT`, from WP-E's counting: one query at `j`, a `2^-21` (`2^-23`) share of
+the coins, against the bad coins' `9/2^128`; the claim point `wData s 0 0`, `tData s 0 0` at an `s ∉ K`), so
+`theorem1'`, `theorem5'` take only `Γ.Sound`; the numbers (`Numbers.lean`).
 
 ## `hist` and `coupled`: from a prefix view, for the frozen game (`Prefix*.lean`, `Couple*.lean`)
 
@@ -85,17 +88,17 @@ prefix route avoids it: `represents` stays exact for the honest table game, and 
 frozen game, the swap costing `badProb` twice. `openingZK_of_game` and `Game.Sound` are kept as the general chain;
 the end statements to use are `theorem1_of_prefix`, `theorem5_of_prefix`.
 
-**`represents`, `queries` (`Represent*.lean`).** The game `repGame L rev` (a table game `repTGame`, its data oracle
-reading the table): the data oracle **replays** the honest prover after the leaf digests (`post`: level 0's nodes, the
-out-of-domain point, the commitment, `proveClaimWith`, Keccak-256 expanded into calls of `π`), its state the leaf
-digests and the answers so far, answering the next call's input or the output (`replayOracle`); `G` drives it at most
-`qp n` rounds, then the distinguisher (`replayGame`). `run_drive`: driving it is running the prover against the
-permutation; `openExp_represents`: the mask first (`sampleMask` uniform, `sampP_uniform`), the commitment with
-Keccak-256 a call, lifted into the game, the leaf digests as `leaves keccakChain (rowOf …)`. `qp n` from
-`E2ECompleteness`'s block counts (`qc_postH`, `queryCost_post`). `rev` (the leaves an output reveals) is free.
-
 ## What remains
 
+* `represents`, `queries`: **proved** (`Represent*.lean`) for `repTGame L rev (qp n)`: its data oracle **replays** the
+  honest prover after the leaf digests (`post`: level 0's nodes, the out-of-domain point, the commitment,
+  `proveClaimWith`, Keccak-256 expanded into calls of `π`), its state the leaf digests and the answers so far, answering
+  the next call's input or the output (`replayOracle`); `G` drives it at most `qp n` rounds, then the distinguisher
+  (`replayGame`). `run_drive`: driving it is running the prover against the permutation; `openExp_represents`: the
+  mask first (`sampleMask` uniform, `sampP_uniform`), the commitment with Keccak-256 a call, lifted into the game, the
+  leaf digests as `leaves keccakChain (rowOf …)`; `qp n` from `E2ECompleteness`'s block counts (`queryCost_post`).
+  `rev` (the leaves an output reveals) is a parameter, for the prefix views to fix. They plug into
+  `theorem1_of_prefix`, `theorem5_of_prefix` as `represents_W`/`represents_T` and `repGame_queries`.
 * The prefix view of that game: `cong` and `block` are WP-G's factorization at prefixes (each prover call a function
   of the view at the coins read so far: `κ ds` the prover's outputs so far makes `cong` immediate, and `block` asks
   that these outputs be a function of `view c` for completions `c` of the coins read).
