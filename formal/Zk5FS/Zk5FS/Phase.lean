@@ -20,7 +20,8 @@ out-of-domain point, its answer), `α`; `T`'s commitment, `s`; `X, C, Y, V, next
   **`interpR_phaseF5`**: run for real, it is `challengePhase5 c stmt uniformReveal5`.
 
 The revealed scalars are drawn in the order `W`'s answer, `T`'s, then `C, Y, V`, then `X` (each drawn last before
-the Fiat–Shamir input it must make unpredictable: `X` is in the first block of `c₀`'s input).
+the Fiat–Shamir input it must make unpredictable: `X` is in the first block of `c₀`'s input). After a squeeze the
+chain is `⟨state, []⟩` (`Chain.squeezeWith`'s), written so, so that each squeeze has a fixed number of blocks.
 -/
 
 open OracleComp OracleSpec Common
@@ -109,14 +110,14 @@ noncomputable def challengePhase5 {A : Type} (c : HalfCircuit) (stmt : Statement
   let zT ← oodPointWith edgePerm (mv + 4) rT
   let oT ← rv (.oodT pα.1 zT)
   let tCom : Commitment := ⟨rT, oT⟩
-  let ps ← (pα.2.absorbCommitment (CommitmentScalars.of tCom)).squeezeWith edgePerm
+  let ps ← ((⟨pα.2.state, []⟩ : Chain).absorbCommitment (CommitmentScalars.of tCom)).squeezeWith edgePerm
   let vC ← rv (.value 1 ps.1)
   let vY ← rv (.value 2 ps.1)
   let vV ← rv (.value 3 ps.1)
   let vX ← rv (.value 0 ps.1)
-  let p0 ← (absorbValues ps.2 (vals5 vX vC vY vV) (nextAt5 c ps.1)).squeezeWith edgePerm
-  let p23 ← p0.2.squeezeWith edgePerm
-  let pr ← p23.2.squeezeWith edgePerm
+  let p0 ← (absorbValues ⟨ps.2.state, []⟩ (vals5 vX vC vY vV) (nextAt5 c ps.1)).squeezeWith edgePerm
+  let p23 ← (⟨p0.2.state, []⟩ : Chain).squeezeWith edgePerm
+  let pr ← (⟨p23.2.state, []⟩ : Chain).squeezeWith edgePerm
   return (⟨zW, pα.1, zT, ps.1, p0.1, p23.1, pr.1⟩,
     phaseOut5 c stmt ix.1 ix.2 wCom tCom ⟨zW, pα.1, zT, ps.1, p0.1, p23.1, pr.1⟩ (vals5 vX vC vY vV))
 
@@ -150,14 +151,14 @@ noncomputable def phaseF5 (c : HalfCircuit) (stmt : Statement) : FProg A (Challe
   (oodF (mv + 4) rT).bind fun zT ↦
   .r fun oT ↦
   let tCom : Commitment := ⟨rT, oT⟩
-  (squeezeF (pα.2.absorbCommitment (CommitmentScalars.of tCom))).bind fun ps ↦
+  (squeezeF ((⟨pα.2.state, []⟩ : Chain).absorbCommitment (CommitmentScalars.of tCom))).bind fun ps ↦
   .r fun vC ↦
   .r fun vY ↦
   .r fun vV ↦
   .r fun vX ↦
-  (squeezeF (absorbValues ps.2 (vals5 vX vC vY vV) (nextAt5 c ps.1))).bind fun p0 ↦
-  (squeezeF p0.2).bind fun p23 ↦
-  (squeezeF p23.2).bind fun pr ↦
+  (squeezeF (absorbValues ⟨ps.2.state, []⟩ (vals5 vX vC vY vV) (nextAt5 c ps.1))).bind fun p0 ↦
+  (squeezeF ⟨p0.2.state, []⟩).bind fun p23 ↦
+  (squeezeF ⟨p23.2.state, []⟩).bind fun pr ↦
   .ret (⟨zW, pα.1, zT, ps.1, p0.1, p23.1, pr.1⟩,
     phaseOut5 c stmt ix.1 ix.2 wCom tCom ⟨zW, pα.1, zT, ps.1, p0.1, p23.1, pr.1⟩ (vals5 vX vC vY vV))
 
