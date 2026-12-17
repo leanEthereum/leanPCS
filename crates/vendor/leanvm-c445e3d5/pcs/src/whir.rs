@@ -41,6 +41,9 @@
 // L0 rows' source `L0Rows`; with the batched openings, `recursive_prover_with_lane_tensors_batch`'s `zero_lanes`).
 // Changed here, every proof unchanged: the skipping commitments' spread rows are lent from a list the commitment
 // owns (and frees), not from a thread-local buffer that kept a tile's whole rows on every worker after it (`Spread`).
+// Added here, for speed, every proof unchanged: the lane passes skip a lane's chunks of zeros (`all_zero`: in
+// `dense_lane_sums` and `collapse_lanes`), which add nothing, for tables whose lanes are mostly zero runs (a masked
+// layout's partner lanes, `crates/membership/quotient/examples/v5_timing.rs`, `MASK=m5`).
 // A test, `vectored_ext_rounds_match_one_product_at_a_time`, states the kernels' contract: the round kernels take a
 // power of two words (upstream's `debug_assert`s), the folds and the terms any even length.
 // `collapse_avx512::stage` asserts its bounds (it checked them only with a `debug_assert`; once a call, a block of
@@ -1875,6 +1878,12 @@ pub fn dense_lane_inner_products_skipping(
         .collect()
 }
 
+/// Whether `words` are all zero: or-ed 64 at a time (vectored), up to the first nonzero group. [Added here.]
+#[inline]
+fn all_zero(words: &[F64]) -> bool {
+    words.chunks(64).all(|c| c.iter().fold(0u64, |a, w| a | w.0) == 0)
+}
+
 /// The lanes of `n_lanes` a pass over them reads: all but those `zero` flags all zero.
 fn read_lanes(n_lanes: usize, zero: Option<&[bool]>) -> Vec<usize> {
     if let Some(zero) = zero {
@@ -1932,6 +1941,10 @@ fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>
                 .collect();
             for &l in lanes {
                 let lane = &f[l * block + x0..l * block + x0 + chunk];
+                // A chunk of zeros adds nothing. [Added here.]
+                if all_zero(lane) {
+                    continue;
+                }
                 for (c, &(w, factor)) in weights.iter().enumerate() {
                     let dot = dot_base(w, lane);
                     acc[c * n_lanes + l] ^= match factor {
@@ -2048,6 +2061,15 @@ fn collapse_lanes(
         let x0 = t * chunk;
         let stream = Stream::new();
         let mut acc = vec![zero; jobs.len()];
+        // The lanes not all zero in this chunk: a lane's chunk of zeros adds nothing to the fold. [Added here.]
+        #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+        let packed: Vec<Vec<(usize, collapse_avx512::Packed)>> = {
+            let mut live = vec![false; n_lanes];
+            for &l in &lanes {
+                live[l] = !all_zero(&f[l * block + x0..l * block + x0 + chunk]);
+            }
+            packed.iter().map(|p| p.iter().filter(|&&(l, _)| live[l]).copied().collect()).collect()
+        };
         for s in (x0..x0 + chunk).step_by(STAGE) {
             let n = STAGE.min(x0 + chunk - s);
             for (j, job) in jobs.iter().enumerate() {
