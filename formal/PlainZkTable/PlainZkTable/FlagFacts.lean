@@ -186,6 +186,118 @@ theorem opening_word (ht : ℕ) (w₁ w₂ : Word) (lv : Array (Array Digest)) (
     (⟨ht, w₁, lv⟩ : Tree).opening q = (⟨ht, w₂, lv⟩ : Tree).opening q := by
   simp only [Tree.opening, h]
 
+set_option linter.unusedSimpArgs false in
+/-- **Tables with one view at the run's coins make one run on the feed** (strictly: the same run; not strictly,
+the view at any query positions: the same calls, and a proof or none together). -/
+theorem runA_congr (strict : Bool) (hadm : Whir.Admissible L.n logInvRate) {nq : ℕ} (p : Fin L.dv → E)
+    (F : KeccakState → KeccakState) (t₀ : Table L.n) (dg : Fin (nLeaves L) → Digest) (co : OpenCoins L.n 1 nq)
+    (hz : co.z = (idCoins L nq p F t₀ dg).z) (hlam : co.lam = (idCoins L nq p F t₀ dg).lam)
+    (hα : co.α = (idCoins L nq p F t₀ dg).α)
+    (hQ : strict = true → co.Q = (idCoins L nq p F t₀ dg).Q ∧ q0 L.n ≤ nq)
+    (t t' : Table L.n) (hv : view co (L.point p) t = view co (L.point p) t') :
+    (runA L p t dg (Wf L p F t₀ dg)).2 = (runA L p t' dg (Wf L p F t₀ dg)).2 ∧
+    (runA L p t dg (Wf L p F t₀ dg)).1.1.2.isNone = (runA L p t' dg (Wf L p F t₀ dg)).1.1.2.isNone ∧
+    (runA L p t dg (Wf L p F t₀ dg)).1.1.1 = (runA L p t' dg (Wf L p F t₀ dg)).1.1.1 ∧
+    (strict = true → runA L p t dg (Wf L p F t₀ dg) = runA L p t' dg (Wf L p F t₀ dg)) := by
+  set W := Wf L p F t₀ dg with hW
+  have hn : (List.ofFn (L.point p)).length = L.n := List.length_ofFn
+  -- the run of `t₀` is its run over `F`
+  have hid : (runA L p t₀ dg W).1.2 =
+      (postA (m := Id) (KeccakHash.keccak256With (m := Id) F) F L p t₀ (Array.ofFn dg)).2 := by
+    rw [run_W, postA'_id]
+  rw [postA_id] at hid
+  have hc := coins_W L nq p F t₀ dg
+  rw [← hW] at hc
+  set Z₀ := oodPoint F L.n ⟨(hybTree F L.n t₀ (Array.ofFn dg)).root, 0⟩ with hZ₀
+  set τ₀ := openTrace F nonceFuel (hybTree F L.n t₀ (Array.ofFn dg)) t₀.toArray
+    ⟨(hybTree F L.n t₀ (Array.ofFn dg)).root, tableEval t₀.toArray Z₀⟩
+    ⟨List.ofFn (L.point p), tableEval t₀.toArray (List.ofFn (L.point p))⟩ with hτ₀
+  have hZl : Z₀.length = L.n := length_oodPoint F L.n _
+  have hz₀ : (runA L p t₀ dg W).1.2.1 = Z₀ := by rw [hid]
+  have hz₀' : (runA L p t₀ dg W).1.2.2.1 = Z₀ := by rw [hid]; simp only [hZ₀, hn]
+  have hτ₀' : (runA L p t₀ dg W).1.2.2.2 = τ₀ := by rw [hid]
+  rw [hz₀, hτ₀'] at hc
+  -- the coins
+  have hcz : List.ofFn (co.z 0) = Z₀ := by
+    rw [hz, hc]
+    refine List.ext_getElem (by simp [hZl]) fun i h₁ h₂ ↦ ?_
+    simp [pathCoins, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h₂]
+  have hcz' : co.z 0 = fun i : Fin L.n ↦ Z₀.getD i 0 := by rw [hz, hc]; rfl
+  -- the shapes: every table's run has `t₀`'s points and path
+  have hsh : ∀ t₁ : Table L.n, (runA L p t₁ dg W).1.2.1 = Z₀ ∧ (runA L p t₁ dg W).1.2.2.1 = Z₀ ∧
+      (runA L p t₁ dg W).1.2.2.2 = τ₀ := fun t₁ ↦ by
+    obtain ⟨⟨-, h1, h2, h3⟩, -⟩ := postA_shape L p t₁ t₀ (Array.ofFn dg) (W, []) (W, []) rfl
+    exact ⟨h1.trans hz₀, h2.trans hz₀', h3.trans hτ₀'⟩
+  -- the commitment and the claim
+  have hcom : ∀ lv, comA L t lv Z₀ = comA L t' lv Z₀ := fun lv ↦ by
+    unfold comA
+    rw [tableEval_eq_eval t Z₀ hZl, tableEval_eq_eval t' Z₀ hZl, ← hcz',
+      show (treeA L t lv).root = (treeA L t' lv).root from root_word _ _ _ _]
+    exact congrArg (Commitment.mk (treeA L t' lv).root) (congrArg (· 0) (congrArg View.answers hv))
+  have hcl : claimA L p t = claimA L p t' := by
+    unfold claimA
+    rw [tableEval_ofFn, tableEval_ofFn]
+    exact congrArg (fun c : Claim ↦ c) (by rw [show t.eval (L.point p) = t'.eval (L.point p) from
+      congrArg View.value hv])
+  -- the runs in parts
+  have hR : ∀ t₁ : Table L.n, runA L p t₁ dg W = _ := fun t₁ ↦ postA_run' L p t₁ (Array.ofFn dg) (W, [])
+  set q := pre0 L (Array.ofFn dg) (W, []) with hq
+  have hq1 : q.2.1 = Z₀ := by have := (hsh t).1; rwa [hR] at this
+  have hsh' := fun t₁ ↦ hsh t₁
+  simp only [hR, hq1] at hsh'
+  rw [hR, hR]
+  simp only [hq1]
+  have hT := (hsh' t).2.2
+  rw [hcom q.1, hcl] at hT
+  rw [hcom q.1, hcl]
+  set com := comA L t' q.1 Z₀
+  set cl := claimA L p t'
+  set u := pre1 q.2.2 com cl with hu
+  have hu1 : u.1 = Z₀ := (hsh' t').2.1
+  have hτt : traceF nonceFuel (verifyStackedOpening cl.point.length logInvRate (pcsStackClaims u.1 com cl))
+      (some (pcsOpeningScript cl.point.length t.toArray u.1 com cl)) u.2.1 [treeA L t q.1] u.2.2 = τ₀ := by
+    rw [← hT, runFromTH_run_feed]
+  have h6 : 6 ≤ L.n := by have := hadm.1; simp only [Whir.minLogStack] at this; omega
+  have h64 : L.n ≤ 64 := by have := hadm.2.1; simp only [Whir.maxLogStack] at this; omega
+  have hadm' : Whir.Admissible (List.ofFn (L.point p)).length logInvRate := by rw [hn]; exact hadm
+  have hαl : 6 ≤ (openAlpha τ₀).length := openAlpha_length F nonceFuel _ _ _ _ hadm'
+  have hC : CorrF nonceFuel strict (verifyStackedOpening cl.point.length logInvRate (pcsStackClaims u.1 com cl))
+      (some (pcsOpeningScript cl.point.length t.toArray u.1 com cl))
+      (some (pcsOpeningScript cl.point.length t'.toArray u.1 com cl)) u.2.1 [treeA L t q.1] [treeA L t' q.1] u.2.2 := by
+    refine openF_corr_view nonceFuel strict _ _ t t' u.1 com cl hn hadm u.2.1 u.2.2 co (L.point p) rfl
+      (hcz.trans hu1.symm) ?_ ?_ (congrArg View.rounds hv) (congrArg View.f₁ hv) ?_
+      (fun _ ↦ q0Ok_pcsOpening _ _ _ _ _ _)
+    · rw [hτt, hlam, hc]
+      rfl
+    · rw [hτt, hα, hc]
+      refine List.ext_getElem (by simp; omega) fun i h₁ h₂ ↦ ?_
+      simp only [List.length_ofFn] at h₁
+      simp only [List.getElem_ofFn, pathCoins, List.getElem_take, List.getD_eq_getElem?_getD,
+        List.getElem?_eq_getElem (show i < (openAlpha τ₀).length by omega), Option.getD_some]
+    · intro hs ps hps
+      obtain ⟨hQ', hnq⟩ := hQ hs
+      rw [hτt] at hps
+      rw [queriesAt_openTrace F nonceFuel _ _ _ _ ps hps]
+      refine List.map_congr_left fun q' hq' ↦ ?_
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hq'
+      have hjl : j < nq := lt_of_lt_of_le hj ((openQ_length F nonceFuel _ _ _ _).trans (by rw [hn]; exact hnq))
+      have hrow : leaf t ((openQ τ₀)[j] % 2 ^ (L.n - 5)) = leaf t' ((openQ τ₀)[j] % 2 ^ (L.n - 5)) := by
+        have h2 := congrFun (congrArg View.rows hv) ⟨j, hjl⟩
+        rw [view, view] at h2
+        simp only [hQ', hc, pathCoins, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj,
+          Option.getD_some] at h2
+        rwa [List.getElem?_eq_getElem hj, Option.getD_some] at h2
+      unfold treeA
+      refine opening_word _ _ _ _ _ ?_
+      rw [stackWordFast_table h64, stackWordFast_table h64]
+      have he : L.n - laneFold + logInvRate = L.n - 5 := by simp only [laneFold, logInvRate]; omega
+      rw [he]
+      exact stackWord_eq_of_leaf t t' _ hrow
+  obtain ⟨r1, r2, r3, -⟩ := runFromTH_corrF strict _ _ _ _ _ _ _ hC
+  refine ⟨r1, ?_, rfl, fun hs ↦ by rw [r3 hs]⟩
+  simp only [Option.isNone_map]
+  exact r2
+
 end
 
 end V5zCore.PlainZkTable
