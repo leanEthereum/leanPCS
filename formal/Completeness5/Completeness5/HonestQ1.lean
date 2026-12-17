@@ -63,7 +63,16 @@ theorem card_halfT : Kc5Circuit.halfT.card = 2 ^ 23 := by
   rw [card_image_of_injOn fun i hi j hj h =>
       Kc5Circuit.point_injOn (by simp at hi; omega) (by simp at hj; omega) h, card_range]
 
-theorem T'_P5 : P5.T' = Kc5Circuit.halfT := Kc5Deployed.deployedParams5_T'
+theorem T'_P5 : P5.T' = Kc5Circuit.halfT := by
+  show Kc5.cantorR' Kc5Circuit.cB 22 ∪ (Kc5.cantorR' Kc5Circuit.cB 22).image (· + 1) = _
+  rw [Kc5.T'_eq]
+  symm
+  refine Finset.eq_of_subset_of_card_le (fun y hy => ?_) ?_
+  · obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hy
+    rw [Kc5Circuit.point_eq_cB (M := 23) (by norm_num) (Finset.mem_range.mp hj)]
+    exact Finset.mem_image_of_mem _ (Finset.mem_univ _)
+  · rw [card_halfT, card_image_of_injective _ (Kc5Circuit.cB.point_injective (m := 23) (by norm_num))]
+    simp
 
 theorem point_root {j : ℕ} (hj : j < 2 ^ 23) : S^[23] (point j) = 0 := by
   rw [Bridge.Ntt.iterate_point (H.cantorUpTo (m := 23) (by norm_num)) (by unfold basisSize; norm_num) hj le_rfl,
