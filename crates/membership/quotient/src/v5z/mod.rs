@@ -2,8 +2,8 @@
 //! Membership **v5z** (`docs/membership/V5Z.md`): the membership statement on the half domain
 //! (`docs/membership/V5.md`), statistically zero knowledge with **plain** WHIR openings, by what is committed: the
 //! witness table `W` in the masked layout (`docs/ZK_PLAIN_WHIR.md` §2, [`pcs_claim::mask`]) and the quotient table
-//! `T` in the kernel layout with partner lanes (§9 there), and random padding rows. Today's protocol
-//! ([`crate::protocol`]) is left as it is.
+//! `T` in the kernel layout with partner lanes (§9 there), and random padding rows. The crate's one membership
+//! protocol.
 //!
 //! - [`circuit`]: the circuit relabelled on the half domain, its padding rows, the pins, `Z_{R'}`, and the pole
 //!   condition ([`circuit::pole_condition_holds`], [`crate::half::peel`]).

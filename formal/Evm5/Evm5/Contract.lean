@@ -52,7 +52,7 @@ theorem claims_lengths (I : Formula.Vals) :
       (Formula.claims I).copy.point.length = 28 := by
   rw [claims_eq]
   refine ⟨?_, ?_, ?_⟩ <;>
-    simp [coords5, MaskHA.embedPoint, MaskKer.point, MaskKer.kernelBits] <;> decide
+    simp [coords5, MaskHA.embedPoint, MaskKer.point, MaskKer.kernelBits]; decide
 
 theorem reduce_some {index : Commitment} {stmt : Statement} {p : V5zCore.ReductionProof5} {frame : UInt8}
     {cd : List UInt8} (h : calldata stmt p frame = some cd) {r : Reduced} (hr : reduce5 22 index stmt p = some r) :

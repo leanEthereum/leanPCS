@@ -1,6 +1,7 @@
-// Part of this repository: v5z's counterpart of `lean.rs`. MIT OR Apache-2.0; see AGENTS.md.
-//! The v5z contract's recorded graph as a Lean term (`formal/Evm5/Evm5/Graph.lean`), as [`crate::lean`] writes
-//! today's.
+// Part of this repository: v5z's counterpart of the earlier contract's `lean.rs` (removed; its helpers `nat`, `base`,
+// `list` moved here). MIT OR Apache-2.0; see AGENTS.md.
+//! The v5z contract's recorded graph as a Lean term (`formal/Evm5/Evm5/Graph.lean`), as the earlier contract's was
+//! written to `formal/Implementation/Graph.lean` (now frozen: its generator left with that contract).
 //!
 //! The graph is what [`crate::v5z::contract`] compiles: `quotient::v5z::verifier::reduce` run on the recorder, with
 //! the outputs the fields of the three PCS claims it checks declared. [`render`] writes it, with the constants the
@@ -11,20 +12,39 @@
 
 use std::fmt::Write;
 
-use primitives::field::F192;
+use primitives::field::{F64, F192};
 use quotient::domain::point;
 use quotient::v5z::NAME;
 use quotient::v5z::circuit::{pins, rows_vanishing};
 use quotient::v5z::verifier::{limb_coordinates, y3};
 
 use crate::codegen::{Ending, Word};
-use crate::lean::{base, list, nat};
-use crate::quotient::Recorded;
 use crate::record::Node;
-use crate::v5z::deployed;
+use crate::v5z::{Recorded, deployed};
 
 /// The rows of the deployed circuit.
 pub const LOG_ROWS: usize = quotient::circuit::LOG_ROWS;
+
+/// An element of `E` as a Lean numeral: its limbs `c0 + 2^64 c1 + 2^128 c2`, in hexadecimal.
+pub(crate) fn nat(x: F192) -> String {
+    let wide = (x.c2 as u128) << 64 | x.c1 as u128;
+    if wide == 0 {
+        format!("0x{:x}", x.c0)
+    } else {
+        format!("0x{wide:x}{:016x}", x.c0)
+    }
+}
+
+/// An element of `K` as a Lean numeral, in hexadecimal.
+pub(crate) fn base(x: F64) -> String {
+    format!("0x{:x}", x.0)
+}
+
+/// A Lean list of `items`, each shown by `show`.
+pub(crate) fn list<T>(items: impl IntoIterator<Item = T>, show: impl Fn(T) -> String) -> String {
+    let items: Vec<String> = items.into_iter().map(show).collect();
+    format!("[{}]", items.join(", "))
+}
 
 /// The Lean file: the graph's nodes, the values it requires nonzero, the words the contract writes and how the
 /// three calls split them, and the constants.

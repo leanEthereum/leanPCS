@@ -1,0 +1,132 @@
+% Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+% An informal overview of the v5z membership protocol (docs/membership/V5Z.md is the reference).
+\documentclass[11pt]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcommand{\F}{\mathbb{F}}
+\title{v5z: a zero-knowledge Merkle membership proof\\ over plain WHIR --- an informal overview}
+\author{}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\section*{What it does}
+
+A prover knows a leaf $x$ and a 32-step Keccak-256 Merkle path from $x$ to a public root. It convinces an
+Ethereum contract of this, and reveals nothing else about $x$ or the path. The proof costs about
+\textbf{34.8k gas} on chain and \textbf{1.8\,s} to produce on 4 cores.
+
+The point of v5z: \emph{zero knowledge does not come from the polynomial commitment}. The openings are leanVM's
+\textbf{plain WHIR}: Merkle roots, rows and sumcheck messages in the clear, no ZK-WHIR, no zero-knowledge wrapper.
+Zero knowledge comes from \emph{what is committed}: masked table layouts, and random padding rows.
+
+\section{Fields, circuit, witness}
+
+\begin{itemize}
+  \item $K=\F_{2^{64}}$, $E=K[Y]/(Y^3+Y+1)$ (192 bits). Tables hold elements of $K$; challenges live in $E$.
+  \item \textbf{Circuit.} $2^{22}$ rows of four cells $(X,Y,C,V)$ and one gate $V = Y + C + X C$ (on bits:
+    $Y\oplus(C\wedge\neg X)$: Keccak's $\chi$, XORs, NOTs). The 34 Keccak-f permutations of the path use
+    3,878,615 rows. A \textbf{wiring} $\sigma$ (a permutation of the $2^{24}$ cells) says which cells must be equal.
+    Eleven cells are pinned to the public values (root, output).
+  \item \textbf{Padding rows.} The 315,689 unused rows are filled with \emph{random} values ($X,C,Y$ uniform,
+    $V=Y+C+XC$), each cell its own cycle of $\sigma$. They cost nothing and make the revealed values uniform.
+  \item \textbf{Half domain.} With $S(x)=x^2+x$, a row's four cells map to two points $y,\,y+1$ of a subspace
+    $T'$ of $2^{23}$ points. The witness becomes two column polynomials $\tilde u$ ($X$ at $y$, $C$ at $y+1$) and
+    $\tilde v$ ($Y$, $V$), of degree $<2^{23}$. Halving the domain halves the quotient table, the prover's main cost.
+\end{itemize}
+
+\section{The PIOP in one page}
+
+\begin{enumerate}
+  \item \textbf{Commit $W=(\tilde u,\tilde v)$.}
+  \item \textbf{Challenge $\alpha\in E$.} \emph{Linear copy argument}: with $D_u=(\alpha+y)(\alpha+\sigma_u(y))$
+    (and $D_v$ alike) define on $T'$
+    \[ h(y)=\frac{\tilde u(y)\,(y+\sigma_u(y))}{D_u(y)}+\frac{\tilde v(y)\,(y+\gamma+\sigma_v(y))}{D_v(y)}. \]
+    Summed over $T'$ this is $\sum_\ell \big(w(\ell)+w(\mathrm{pred}\,\ell)\big)/(\alpha+\ell)$: zero for all $\alpha$
+    iff the witness is constant on every cycle of $\sigma$, i.e.\ all copies hold.
+  \item \textbf{Commit $T=(q,\;P=y\,h)$} where $q$ is the quotient of one identity on $T'$:
+    \[ Z'q = h\,D_uD_v + \tilde u\,S_uD_v + \tilde v\,S_vD_u
+        + Y^3\big[\text{pins}\cdot D_v + Z_{R'+1}\,G\big], \]
+    $G(y)=\tilde v(y)+\tilde v(y{+}1)+\tilde u(y{+}1)+\tilde u(y)\tilde u(y{+}1)$ the gate. The gates and pins ride
+    along with the \emph{fixed} constant $Y^3\notin K$: since every error is in $K$, $\sum h = A(\alpha)+Y^3B(\alpha)$
+    vanishes only if both parts vanish. $\sum_{T'}h=0$ is enforced by the layout ($P=yh$ of degree $<2^{23}$).
+  \item \textbf{Challenge $s\in E$.} The prover reveals $X=\tilde u(s),\ C=\tilde u(s{+}1),\ Y=\tilde v(s),\ V=\tilde
+    v(s{+}1)$ and the wiring values $\sigma_u(s),\sigma_v(s)$.
+  \item \textbf{Three PCS claims}, each one plain WHIR opening: $W$ at a point binding $X,C,Y,V$; the public
+    index (the wiring) at $s$; $T$ at a point where it reads $Z'(s)q(s)+\tfrac{D_uD_v(s)}{s}P(s)$, which the
+    verifier computes from the revealed values.
+\end{enumerate}
+
+\textbf{Soundness (sketch).} The claims bind the revealed values; the identity holds at a random $s$, hence as
+polynomials ($\le 2^{-166}$); the layout forces $\sum h=0$; then $A\equiv 0$ gives the copies and $B\equiv0$ gives
+every gate and pin, thanks to a \emph{pole condition} on the wiring (each error has a pole nobody else can cancel),
+which holds for this circuit. Overall about \textbf{126 bits} ($Q/\varepsilon$), dominated by WHIR's openings, as today.
+
+\section{Zero knowledge with a non-ZK PCS}
+
+\textbf{What a plain WHIR opening shows.} For a table $f$ (64 \emph{lanes} = the first 6 variables folded): the
+out-of-domain answers, the claim value, the 6 lane-folding sumcheck polynomials, the \emph{rows} (all 64 lane values)
+at $\sim$225 random query positions, the Merkle data, and everything else is a function of the folded table
+$f_1=\sum_s \mathrm{eq}(\alpha,s)\,L_s$. All of it is \emph{linear} in $f$ for fixed coins (plus hashes).
+
+\textbf{The masking idea.} Commit $D+R$ where $D$ is the data and $R$ is uniform on a subspace $M$ of positions the
+claim cannot see. If for every data difference $\delta$ with the same claim value there is a mask difference
+$\rho\in M$ that cancels the whole view, then $R\mapsto R+\rho$ shows the two views are \emph{identically
+distributed}. So we must construct $\rho$ --- a linear-algebra problem --- and bound the rare coins where it fails.
+
+\begin{itemize}
+  \item \textbf{$W$: the ``$h,a$'' layout} ($2^{24}\to2^{26}$). Data sits at in-lane bit $h=1$ and lane bit $a=0$;
+    the claim fixes $h=1,a=0$ so never reads the rest. The $h=0$ halves mask the rows; the $a=1$
+    \emph{partner lanes} (folded first) mask $f_1$ and the sumcheck lines.
+  \item \textbf{$T$: the kernel layout with partner lanes} ($2^{27}\to2^{28}$). $T$ stores elements of $E$ as
+    $K$-limbs in 4 slots read with \emph{fixed} weights $(1,Y^2,Y,Y^3)$; vectors with zero weighted sum form a
+    \emph{kernel} the claim cannot see. Together with a partner bit $a$ this gives a 5-dimensional mask space per
+    position: one direction $\kappa$ in each lane (masks the rows, invisible to the claim's whole sumcheck) and
+    the free partner lanes (mask $f_1$ and the claim's lines). The construction follows the $W$ case stage by stage.
+  \item \textbf{Merkle data.} Each unopened row's first absorbed block is uniform given the view (1,088 bits), so
+    in the random-permutation model the roots and sibling hashes reveal nothing ($\approx 2^{-1040}$).
+  \item \textbf{Revealed values.} $(X,C,Y,V)$ is exactly uniform on $E^4$ thanks to the random padding rows (except
+    with probability $\le 2^{-128}$); the wiring values are public; the claim values follow from these.
+  \item \textbf{Simulator.} In transcript order: random roots (Merkle hybrid) and answers, the challenges, uniform
+    revealed values, the claims, then each opening run honestly on a \emph{fake} table with the right claim value
+    and answer. Total distance about $2^{-123}$ (statistical, for truly uniform masks).
+\end{itemize}
+
+Each masked table is opened \textbf{exactly once} (the theorems cover one opening per commitment; the API enforces it).
+
+\section{Costs}
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+ & today (ZK-WHIR assumed) & v5z (plain WHIR) \\
+\midrule
+prover, 4 threads & 1.83 s & \textbf{1.82 s} \\
+tables & $W$ $2^{24}$, $T$ $2^{28}$ & $W$ $2^{26}$ (masked), $T$ $2^{28}$ (kernel) \\
+calldata & 273 B & 321 B \\
+gas (frame and PCS gas, floor) & 31,680 & \textbf{34,752} (+3,072) \\
+contract & 4,866 B & 4,832 B \\
+claims & 3 & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+$T$'s commitment (hashing its $2^{29}$-word codeword) is most of the prover's time.
+
+\section{What is proved (December 2026)}
+
+\begin{itemize}
+  \item \textbf{Lean, done:} knowledge soundness end to end (no hypothesis; the pole condition and the wiring
+    proved in the kernel), the contract equals the verifier, the Lean transcription agrees with the Rust on every
+    test vector, and every building block of zero knowledge: what a plain opening reveals (from leanerVM's own prover),
+    Merkle hiding, both masking lemmas, the bad-coin bounds, the revealed values' uniformity, the Fiat--Shamir phase.
+  \item \textbf{Lean, in progress:} the final zero-knowledge theorem's last steps (the adaptive single-opening
+    theorem, freshness of the opening's own coins) and completeness.
+  \item \textbf{Code:} one prover (v5z), reviewed adversarially; masks drawn with ChaCha12 from OS entropy, so the
+    deployed zero knowledge is computational, statistical in the model with uniform masks.
+\end{itemize}
+
+\end{document}

@@ -9,6 +9,7 @@ import MaskBad.ClaimPoints
 import MaskBad.Ker
 import MaskBad.Axioms
 import MaskBad.Ha
+import MaskBad.Split
 
 /-!
 # `MaskBad` (WP-E of `docs/LEAN_V5Z_PLAN.md`): the opening's coins in the bad sets of Lemmas 3 and 6

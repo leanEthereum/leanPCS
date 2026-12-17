@@ -1,5 +1,17 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 import Evm5.Contract
+import Evm5.Semantics
+import Evm5.Graph
+import Evm5.Tau
+import Evm5.Constants
+import Evm5.Formula
+import Evm5.Program
+import Evm5.Blocks
+import Evm5.Interp
+import Evm5.Leaves
+import Evm5.Reduce
+import Evm5.Calldata
+import Evm5.Verifier
 
 /-!
 # The v5z contract is v5z's verifier (WP-R of `docs/LEAN_V5Z_PLAN.md`)
