@@ -42,7 +42,7 @@ theorem idx_cellE_symm (c : ℕ) (hc : c < 2 ^ 24) : Kc5Deployed.idx (Kc5Deploye
 /-- **At the deployed instance, a reading of `W` whose cells are `cellsOfW5`'s satisfies `StackRel5`**
 (`Kc5Deployed.relation_of_sat_deployed5`, the input bits being the same reads of the same cells). -/
 theorem stackRel5_of_cells (readW : Column 26 → Kc5.Msg₁ Kc5Deployed.deployedParams5)
-    (hcells : ∀ (q : Column 26) (c : V5zCore.Kc5.Cell Kc5Circuit.halfR),
+    (hcells : ∀ (q : Column 26) (c : V5zCore.Kc5.Cell Kc5Deployed.R5),
       Kc5.cells Kc5Deployed.deployedParams5 (readW q).1 c =
         (PcsBridge5.cellsOfW5 q.values.toArray).getD (Kc5Deployed.idx c) 0) :
     StackRel5 Kc5Deployed.deployedParams5 readW := by
@@ -51,7 +51,8 @@ theorem stackRel5_of_cells (readW : Column 26 → Kc5.Msg₁ Kc5Deployed.deploye
   have e : PcsQuotient5.inputBitsOfStack5 PcsBridge5.halfCircuit22 st =
       Kc5Deployed.inputBits (Kc5.cells Kc5Deployed.deployedParams5 (readW ⟨st⟩).1) := by
     unfold PcsQuotient5.inputBitsOfStack5 Kc5Deployed.inputBits
-    rw [show PcsBridge5.halfCircuit22.circuit = PcsQuotient.membership 22 from rfl]
+    unfold PcsBridge5.halfCircuit22
+    dsimp only
     refine List.map_congr_left fun r _ => ?_
     by_cases hc : 4 * r + 3 < 4 * 2 ^ 22
     · have hc' : 4 * r + 3 < 2 ^ 24 := by omega
