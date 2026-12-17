@@ -4,4 +4,5 @@ import Coupling.Basic
 import Coupling.Block
 import Coupling.Adaptive
 import Coupling.Indist
+import Coupling.CloseF
 import Coupling.Axioms

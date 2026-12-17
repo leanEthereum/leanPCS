@@ -4,6 +4,7 @@ import Coupling.Basic
 import Coupling.Block
 import Coupling.Adaptive
 import Coupling.Indist
+import Coupling.CloseF
 
 /-! # The axioms of `Coupling`: no `sorryAx`, no axiom of its own -/
 
@@ -46,3 +47,7 @@ import Coupling.Indist
 /-- info: 'V5z.Coupling.Adaptive.prEvent_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.Coupling.Adaptive.prEvent_block
+
+/-- info: 'V5z.Coupling.Adaptive.closeF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.Coupling.Adaptive.closeF
