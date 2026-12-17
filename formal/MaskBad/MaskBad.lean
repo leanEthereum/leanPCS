@@ -2,3 +2,5 @@
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-E).
 import MaskBad.Count
 import MaskBad.Sep
+import MaskBad.Coins
+import MaskBad.Bound
