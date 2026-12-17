@@ -1,0 +1,84 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- New here (`docs/LEAN_V5Z_PLAN.md` WP-Q): v5z's completeness assembled, in the style of
+-- `E2ECompleteness/PcsDone.lean` (leanerVM `mumbai` 6175f1a0, MIT OR Apache-2.0: `rpmError`, `DuplexVm`,
+-- `hashBlocks`).
+import Completeness5.End5
+import Completeness5.Experiment5
+import Completeness5.Staging5
+import Completeness5.Duplex5
+import Completeness5.Cost5
+import Completeness5.Grinding5
+import Completeness5.BadS
+import Completeness5.HonestH
+import Completeness5.ReadT
+import Completeness5.Scalars
+
+/-!
+# v5z's completeness, end to end
+
+**`completeness5_of`**: `Completeness5 deltaV5` from the two evaluated checks (`WiringCheck5`, `PaddedSigmaCheck`,
+`lake exe membership-v5z-wiring-check`) and the honest algebra's remaining pieces (`HonestIface`, `ValsIface`,
+`ReadWIface`, `ReadIndexIface`), with
+
+  `deltaV5 = (2^24 + 4) / 2^192 + (5 · 2^23 + 12) / 2^192 + 2^-256 + 2^-304 + (2^48)² / 2^508`:
+
+the degenerate `α` (the labels, the `b` correction's two roots, `σ_u(0)`, `σ_v(0)`), the degenerate `s` (a vanishing
+denominator of the reduction), the chain's repeated state, the three openings' proofs of work, the random
+permutation against two random oracles.
+-/
+
+open OracleComp OracleSpec
+open LeanVM LeanVM.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open PcsQuotient
+open scoped ENNReal
+
+set_option autoImplicit false
+
+attribute [local irreducible] PcsQuotient.membershipBuilder
+
+namespace PcsQuotient5
+
+open C5
+
+/-- **v5z's completeness error.** -/
+noncomputable def deltaV5 : ℝ≥0∞ :=
+  ((2 ^ 24 + 4 : ℕ) : ℝ≥0∞) / 2 ^ 192 + ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) / 2 ^ 192 + 1 / 2 ^ 256 +
+    (2 : ℝ≥0∞)⁻¹ ^ 304 + rpmError (2 ^ 48)
+
+/-- The experiment, coins first, staged. -/
+theorem experiment_staged5 (stmt : Statement) (w : Secret) :
+    completenessExperiment5 stmt w =ᵈ ((coins5Of <$> rawDist5) >>= fun c ↦ (fun z ↦ z.1) <$>
+      (simulateQ keccakCallsOverRandomPermutation (stagedRun5 stmt w c)).run' []) := by
+  refine (completenessExperiment5_eq_expH stmt w).trans ?_
+  rw [bind_map_left]
+  have e : (fun c ↦ (simulateQ keccakCallsOverRandomPermutation (expH5 stmt w (coins5Of c))).run' []) =
+      fun c ↦ (fun z ↦ z.1) <$>
+        (simulateQ keccakCallsOverRandomPermutation (stagedRun5 stmt w (coins5Of c))).run' [] := by
+    funext c
+    rw [expH5_eq_staged, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map, Functor.map_map,
+      Functor.map_map]
+  rw [e]
+  rfl
+
+/-- **v5z's completeness**, from the evaluated checks and the honest algebra's pieces. -/
+theorem completeness5_of (hW : WiringCheck5) (hPS : PaddedSigmaCheck) (hH : HonestIface) (hV : ValsIface)
+    (hRW : ReadWIface) (hRX : ReadIndexIface) : Completeness5 deltaV5 := by
+  have hI : IndexIface := indexIface_of (paddedSigmaAgrees_of hPS)
+  have hHC : HonestClaims5 alphaBad (badS alphaBad) :=
+    honestClaims5_of hI hH scalarIface hV hRW hRX readTIface alphaBad (not_badAlpha hW)
+  have hrej := rejectGood5_of_honest (fun stmt w coins ↦ hcost_deployed5 stmt w coins) hHC
+  have hdens : ((alphaBad.card : ℕ) : ℝ≥0∞) / 2 ^ 192 + ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) / 2 ^ 192 ≤
+      ((2 ^ 24 + 4 : ℕ) : ℝ≥0∞) / 2 ^ 192 + ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) / 2 ^ 192 := by
+    gcongr
+    exact_mod_cast card_alphaBad_le hW
+  unfold deltaV5
+  refine completeness5_of_stagedV fun stmt w hrel ↦
+    ⟨deployed5 stmt w (coins5Of <$> rawDist5) alphaBad (badS alphaBad) (5 * 2 ^ 23 + 12),
+      deployed5_holds (experiment_staged5 stmt w) (fun c ↦ duplexVm_stagedRun5 stmt w c)
+        (fun c ↦ hcost_deployed5 stmt w c) card_badS_le hdens (fun c ↦ hrej stmt w hrel c)⟩
+
+/-- info: 'PcsQuotient5.completeness5_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms completeness5_of
+
+end PcsQuotient5
