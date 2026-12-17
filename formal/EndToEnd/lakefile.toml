@@ -422,6 +422,15 @@ srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
 
+# WP-D of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskKer`): Lemma 6 of `docs/ZK_PLAIN_WHIR.md` §9 for `T`'s kernel layout
+# with partner lanes (`V5zCore.tLayout`): `KConds → Cancels` and `BlockFree`, the masks in the sparse `M` of §9.4;
+# (C2) = (K3a) by kernel evaluation.
+[[lean_lib]]
+name = "MaskKer"
+srcDir = "../MaskKer"
+globs = ["MaskKer", "MaskKer.+"]
+leanOptions = { warningAsError = true }
+
 # WP-G of `docs/LEAN_V5Z_PLAN.md` (`formal/WhirView`): what one honest plain WHIR opening (mumbai's prover, run by
 # the Statement's `proveClaimWith`) shows of its table: level 0's lane rounds, `f₁`, the opened leaves and the tree,
 # and nothing else; a run sees its scripts and trees only along its own path.
