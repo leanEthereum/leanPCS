@@ -71,7 +71,8 @@ def adaptExpT (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀ 
   (adaptBodyT simW simT pre₀ pre₁ pre₂ mid₁ mid₂ post).run' simS₀
 
 /-- **`T`'s bad opening**: the run to `T`'s opening, `true` if its claim's commitment is not `T`'s, its value not
-the table's, or its point not `good`. -/
+the table's, or its point not `good` (`BadOpen`), or its point has more than `tLayout.n` coordinates (`AdaptOne`'s
+`BadOne` at `tLayout`). -/
 def flagExpT (good : List E → Prop) (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type}
     (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (σ₁ × Array K))
@@ -98,12 +99,19 @@ def flagExpT (good : List E → Prop) (simW simT : Bool) {σ₀ σ₁ σ₂ σ�
         let e₂ ← liftSim (mid₂ st₃ oW)
         match e₂ with
         | .inl _ => pure false
-        | .inr (_, cT, clT) => pure (BadOpen good table pT.2 cT clT)).run' simS₀
+        | .inr (_, cT, clT) =>
+          pure (BadOpen good table pT.2 cT clT || decide (tLayout.n < clT.point.length))).run' simS₀
+
+/-- **Short claims**: every claim `m` can return has at most `n` coordinates (`W`'s, for `W`'s opening to make at
+most `qo` calls). -/
+def ShortClaims {σ : Type} (n : ℕ) (m : OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) :
+    Prop :=
+  ∀ st c (cl : Claim), (Sum.inr (st, c, cl) : Bool ⊕ (σ × Commitment × Claim)) ∈ support m → cl.point.length ≤ n
 
 /-- **The single-table statement for `T`** (Theorem 5 with the claim point chosen after the commitment, `W`
 around it, simulated if `simW`; `StepT` takes `simW = false`): the worlds `simW, false` and `simW, true`, for environments of `Q₀ + … + Q₅ + 2 qo ≤ Q`
-calls (`W`'s commitment and opening counted `qo` each), within `ε Q` plus the probability of a bad opening of `T`
-in the world `true, false`. -/
+calls (`W`'s commitment and opening counted `qo` each) whose `W` claims have at most `wLayout.n` coordinates
+(`ShortClaims`), within `ε Q` plus the probability of a bad opening of `T` in the world `simW, false`. -/
 def AdaptiveSimT (good : List E → Prop) (simW : Bool) (qo : ℕ) (ε : ℕ → ℝ≥0∞) : Prop :=
   ∀ {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (σ₁ × Array K))
@@ -117,6 +125,7 @@ def AdaptiveSimT (good : List E → Prop) (simW : Bool) (qo : ℕ) (ε : ℕ →
     (∀ s c, QueryCostAtMost (mid₁ s c) permutationCallCost Q₃) →
     (∀ s o, QueryCostAtMost (mid₂ s o) permutationCallCost Q₄) →
     (∀ s o, QueryCostAtMost (post s o) permutationCallCost Q₅) →
+    (∀ s c, ShortClaims wLayout.n (mid₁ s c)) →
     Within (adaptExpT simW false pre₀ pre₁ pre₂ mid₁ mid₂ post) (adaptExpT simW true pre₀ pre₁ pre₂ mid₁ mid₂ post)
       (ε Q + Pr{let b ← flagExpT good simW false pre₀ pre₁ pre₂ mid₁ mid₂}[b = true])
 
@@ -415,7 +424,8 @@ theorem hyb5_eq_adaptT (simW simT : Bool) (stmt : Statement) (w : Secret) (D : D
 /-! ### `StepT` from the single-table statement -/
 
 /-- **The reduction's calls** (`T`'s environment): at most `Q + QrT` when the distinguisher makes `Q`
-(`W`'s commitment and opening, counted `qo` each in `AdaptiveSimT`, included in `QrT`). -/
+(`W`'s commitment and opening, counted `qo` each in `AdaptiveSimT`, included in `QrT`); `W`'s claim has at most
+`wLayout.n` coordinates (the reduction's, `ShortClaims`). -/
 def CostT (qo QrT : ℕ) : Prop :=
   ∀ (stmt : Statement) (w : Secret) (D : Distinguisher5) (Q : ℕ),
     (∀ proof, QueryCostAtMost (D proof) permutationCallCost Q) →
@@ -425,14 +435,15 @@ def CostT (qo QrT : ℕ) : Prop :=
       (∀ s c, QueryCostAtMost (preT₂ stmt D s c) permutationCallCost Q₂) ∧
       (∀ s c, QueryCostAtMost (midT₁ stmt D s c) permutationCallCost Q₃) ∧
       (∀ s o, QueryCostAtMost (midT₂ D s o) permutationCallCost Q₄) ∧
-      (∀ s o, QueryCostAtMost (postT D s o) permutationCallCost Q₅)
+      (∀ s o, QueryCostAtMost (postT D s o) permutationCallCost Q₅) ∧
+      (∀ s c, ShortClaims wLayout.n (midT₁ stmt D s c))
 
 /-- `T`'s bad opening in the real world. -/
 def flagT (good : List E → Prop) (stmt : Statement) (w : Secret) (D : Distinguisher5) : ProbComp Bool :=
   flagExpT good false false preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D)
 
 /-- **`T`'s opening is bad with probability at most `δ`** in the real world (for (N2): only when `s ∈ K`,
-`formal/N2Claims`). -/
+`formal/N2Claims`), or its point longer than `tLayout.n` (never, for v5z's copy claim). -/
 def FlagT (good : List E → Prop) (δ : ℝ≥0∞) : Prop :=
   ∀ (stmt : Statement) (w : Secret), Relation stmt w → ∀ D : Distinguisher5,
     Pr{let b ← flagT good stmt w D}[b = true] ≤ δ
@@ -444,12 +455,12 @@ theorem stepT_of_adaptive {good : List E → Prop} {qo QrT : ℕ} {ε : ℕ → 
     (hA : AdaptiveSimT good false qo ε) (hcost : CostT qo QrT) (hflag : FlagT good δ) :
     StepT fun Q ↦ ε (Q + QrT) + δ := by
   intro stmt w hrel D Q hD
-  obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅⟩ := hcost stmt w D Q hD
+  obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅, hs⟩ := hcost stmt w D Q hD
   refine (fun h ↦ ?_) (hA (σ₀ := (Fin padRows → K × K × K) × (Fin wLayout.maskDim → K)) (σ₁ := StT)
     (σ₂ := StT × Commitment × PreT) (σ₃ := StT × V5zCore.ReductionProof5 × Reduced)
     (σ₄ := V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
     preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D) (postT D) Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ (Q + QrT) hsum
-    ?_ ?_ ?_ ?_ ?_ ?_)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · rw [realExperiment5_eq, hyb5_eq_adaptT, hyb5_eq_adaptT]
     exact Within.mono h (add_le_add_right (hflag stmt w hrel D) _)
   · exact h₀
@@ -458,6 +469,7 @@ theorem stepT_of_adaptive {good : List E → Prop} {qo QrT : ℕ} {ε : ℕ → 
   · exact h₃
   · exact h₄
   · exact h₅
+  · exact hs
 
 end
 
