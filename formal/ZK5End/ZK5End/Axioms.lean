@@ -1,0 +1,13 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-P).
+import ZK5End.End
+
+/-! # The axioms of `ZK5End`: no `sorryAx`, no axiom of its own -/
+
+/-- info: 'V5z.zeroKnowledge_plain_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.zeroKnowledge_plain_of_steps
+
+/-- info: 'V5z.zeroKnowledge_plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.zeroKnowledge_plain

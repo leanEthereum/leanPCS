@@ -38,6 +38,7 @@ use quotient::v5z::{NAME, table_vars};
 pub use crate::codegen::Contract;
 use crate::codegen::{COMMITMENT, Ending, SCALAR_BYTES, SCALARS, Word, compile};
 use crate::contract::Recorder;
+use crate::quotient::Recorded;
 pub use crate::quotient::{PCS_FRAME, VERIFIED, deploy, element_word, init_code, set_index_calldata};
 use crate::record::{Sym, record};
 
@@ -68,6 +69,23 @@ pub fn claims_contract(log_rows: usize) -> Contract {
 }
 
 fn build(log_rows: usize, declared: bool) -> Contract {
+    let Recorded {
+        graph,
+        outputs,
+        ending,
+        inputs,
+    } = recorded(log_rows, declared);
+    compile(NAME, &graph, &outputs, &ending, inputs)
+}
+
+/// What [`contract`] is compiled from (`formal/Evm5` is about this graph). Used by the test that emits it as Lean
+/// (`lean5.rs`).
+#[cfg(test)]
+pub(crate) fn deployed(log_rows: usize) -> Recorded {
+    recorded(log_rows, true)
+}
+
+fn recorded(log_rows: usize, declared: bool) -> Recorded {
     let ((reduced, read), graph) = record(|| {
         let mut recorder = Recorder::new();
         let reduced = reduce(&mut recorder, log_rows).unwrap_or_else(|_| unreachable!("a recorder rejects nothing"));
@@ -108,7 +126,12 @@ fn build(log_rows: usize, declared: bool) -> Contract {
         }
         (outputs, Ending::Return)
     };
-    compile(NAME, &graph, &outputs, &ending, read as usize)
+    Recorded {
+        graph,
+        outputs,
+        ending,
+        inputs: read as usize,
+    }
 }
 
 /// The PCS claims [`contract`] checks declared, in order: those a proof leaves

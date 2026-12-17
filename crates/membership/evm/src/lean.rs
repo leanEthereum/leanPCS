@@ -24,7 +24,7 @@ use crate::record::Node;
 /// The rows of the deployed circuit.
 pub const LOG_ROWS: usize = quotient::circuit::LOG_ROWS;
 
-fn nat(x: F192) -> String {
+pub(crate) fn nat(x: F192) -> String {
     let wide = (x.c2 as u128) << 64 | x.c1 as u128;
     if wide == 0 {
         format!("0x{:x}", x.c0)
@@ -33,11 +33,11 @@ fn nat(x: F192) -> String {
     }
 }
 
-fn base(x: F64) -> String {
+pub(crate) fn base(x: F64) -> String {
     format!("0x{:x}", x.0)
 }
 
-fn list<T>(items: impl IntoIterator<Item = T>, show: impl Fn(T) -> String) -> String {
+pub(crate) fn list<T>(items: impl IntoIterator<Item = T>, show: impl Fn(T) -> String) -> String {
     let items: Vec<String> = items.into_iter().map(show).collect();
     format!("[{}]", items.join(", "))
 }
