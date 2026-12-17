@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-import PcsQuotient5
+import PcsQuotient5.Half
 
 /-!
 # `membership-p5z-check`: the deployed pole condition, evaluated
