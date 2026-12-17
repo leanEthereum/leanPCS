@@ -62,6 +62,7 @@ round), level 1's commitment and every later move are functions of `f₁`, the f
 | **C** `MaskHA` | `V5zCore.Hiding` | `(haLayout n).MasksInvisible`; `NConds c p → wLayout.Cancels c p`; `BlockFree` at `π ∉ Q` under the conditions for `Q ∪ {π}` | `NConds` is WP-C's (shared with WP-E); `m ≤ 2` (R10) |
 | **D** `MaskKer` | `V5zCore.Hiding` | the same for `kerLayout` (`KConds`), masks in `M` as `kerMaskSel` defines it | (C1), (C2): `decide +kernel` or an evaluated `Prop` (R7) |
 | **E** `MaskBad` | C's, D's conditions | `wLayout.BadBound m nq p εBadHA`, `tLayout.BadBound m nq p εBadKer` at points with (N2) | coins uniform and independent; `Q` after `z` is WP-O's |
+| **E** `N2Claims` | E, L | (N2) at the deployed claim points for `s ∉ K` (`wN2`, `tN2`); `wLayout_badBound_claim`, `tLayout_badBound_claim`, `claims_badBound` (`9 / 2^128` each) | the digits `w_k = (X² + X)^{∘k}`: roots in `K`; `s ∈ K` is `2^-128` (`card_s_inK`) |
 | **F** `Coupling` | `V5zCore.Hiding` | `L.Cancels c p → L.ViewIndist c p` (any `L`), `dist_eq`, `block_uniform` | needs B's linearity |
 | **G** `WhirView` | `V5zCore.View` | `honestOpening` (then `openingFast`, `pcsOpeningScript`, `proveClaimWith`) factors through `view` and level 0's tree | in the `Script` language (R3: no assumption) |
 | **H** `MerkleHide` | `V5zCore.Hiding`, G | the level-0 hybrid: real ≈ leaf digests fresh, within `Q · 2^(d+1) · 2^-1088` + collisions | `firstBlock`, `BlockFree`; rows pairwise distinct per layout |
