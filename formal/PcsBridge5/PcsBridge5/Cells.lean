@@ -38,7 +38,8 @@ def cellsOfW5 (entries : Array K) : Array K :=
 (`Kc5Circuit.paddedSigma`, the wiring of the padded rows: the σ of `Kc5Deployed.deployedParams5`, on which the pole
 condition is proved). Statement5's `HalfCircuit.of (membership 22)` uses its own transcription
 (`PcsQuotient5.paddedSigma`, `half::padded_sigma`'s loop); both are differential-tested against the Rust, and their
-agreement is an evaluated check. The setup commits this circuit's `wiringTable5`, so the index the theorems use is
+agreement is proved (`PcsQuotient5.paddedSigma_agree`, `Soundness5/SigmaEq.lean`), so this is `HalfCircuit.of
+(membership 22)` (`V5z.halfCircuit22_eq`). The setup commits this circuit's `wiringTable5`, so the index the theorems use is
 the one `deployedParams5` carries. -/
 def halfCircuit22 : HalfCircuit := ⟨membership 22, Kc5Circuit.paddedSigma (membership 22)⟩
 

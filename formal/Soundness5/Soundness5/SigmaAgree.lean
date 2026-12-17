@@ -11,8 +11,10 @@ loop: each padding cell spliced out of its cycle, then fixed), which `HalfCircui
 use, and `Kc5Circuit.paddedSigma` (the Statement's `wiring` of the rows with the padding rows free), on which
 `Kc5Deployed.deployedParams5`, its pole condition and the soundness theorem's index are built. Each is
 differential-tested against the Rust. **`PaddedSigmaAgree`** says they are equal on the deployed circuit; the kernel
-cannot evaluate it (`2^24` entries), `lake exe membership-sigma-agree` does (compiled), as `WiringCheck` and
-`P5zChecked` are evaluated.
+cannot evaluate it (`2^24` entries), `lake exe membership-sigma-agree` does (compiled). It is also **proved**, by
+program reasoning on the loop, for any circuit whose used rows read only used rows (`SigmaEq.paddedSigma_eq`,
+`SigmaEq.lean`; the deployed instance `PcsQuotient5.paddedSigmaAgree`, `SigmaEqEnd.lean`): the evaluated run is a
+cross-check, no theorem rests on it.
 -/
 
 namespace PcsQuotient5
