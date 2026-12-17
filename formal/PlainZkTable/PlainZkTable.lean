@@ -20,3 +20,9 @@ import PlainZkTable.CoupleBad
 import PlainZkTable.AdaptGame
 import PlainZkTable.AdaptRep
 import PlainZkTable.AdaptRepRun
+import PlainZkTable.CoinsDefs
+import PlainZkTable.CoinsCompose
+import PlainZkTable.CoinsProg
+import PlainZkTable.CoinsCore
+import PlainZkTable.Emulate
+import PlainZkTable.BadSplit
