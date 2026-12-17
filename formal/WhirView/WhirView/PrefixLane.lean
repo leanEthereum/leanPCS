@@ -110,4 +110,35 @@ theorem corrF_trees_q0 {γ β : Type} :
       | none => trivial
       | some t => exact Or.inl ⟨by trivial, ih _ _ _ _ _ _ _ (h.2 (Nat.succ_ne_zero j) _)⟩
 
+/-- **The lane rounds agree along the path on a feed.** `j` fold rounds from the verifier state `sT` and the prover
+state `s`, the weight table `W`, the stack tables `g₁`, `g₂`, then the continuations `K` and `G`: if the lane
+condition holds at the challenges the run of `g₁` draws, and (strictly) the trees at commitment `0` agree wherever
+that run opens it, or (not strictly) level 0's rows reach no call, the runs agree along the path. -/
+theorem corrF_lane (strict : Bool) {γ β : Type} (K : WhirStateT × List E → Prog γ)
+    (G : WhirState × List E × Array E × Array E → Script β) (t₁ t₂ : Tree) (L : List Tree) :
+    ∀ (j : ℕ) (sT : WhirStateT) (s : WhirState) (lf : List E) (W g₁ g₂ : Array E) (sp : Sponge) (st : FS),
+      LaneOK W g₁ g₂ j (chals (traceF fuel ((foldRoundsT j sT lf).bind K)
+        (some ((foldRoundsA j s lf W g₁).bind G)) sp (t₁ :: L) st)) →
+      (strict = true → ∀ ps ∈ queriesAt 0 (traceF fuel ((foldRoundsT j sT lf).bind K)
+        (some ((foldRoundsA j s lf W g₁).bind G)) sp (t₁ :: L) st), ps.map t₁.opening = ps.map t₂.opening) →
+      (strict = false → Q0Ok ((foldRoundsT j sT lf).bind K) (some ((foldRoundsA j s lf W g₁).bind G))) →
+      CorrF fuel strict ((foldRoundsT j sT lf).bind K) (some ((foldRoundsA j s lf W g₁).bind G))
+        (some ((foldRoundsA j s lf W g₂).bind G)) sp (t₁ :: L) (t₂ :: L) st
+  | 0, sT, s, lf, W, g₁, g₂, sp, st, hl, hs, hq => by
+    have hg : g₁ = g₂ := by simpa [LaneOK] using hl.2
+    subst hg
+    cases strict with
+    | true => exact corrF_trees fuel true _ _ _ _ _ _ _ (hs rfl)
+    | false => exact corrF_trees_q0 fuel _ _ _ _ _ _ _ (hq rfl)
+  | j + 1, sT, s, lf, W, g₁, g₂, sp, st, hl, hs, hq => by
+    simp only [foldRoundsT, foldRoundsA, roundA_eq, Prog.bind_eq, Prog.bind_assoc, Prog.sampleChallenge,
+      sumcheckRoundPoly, Prog.readScalar, Prog.readScalars, Prog.bind, Script.bind_eq,
+      Script.sampleE, Script.bind] at hl hs hq ⊢
+    simp only [traceF, chals_chal, queriesAt_chal, Script.afterSample, Script.msgOf, Script.afterSend,
+      CorrF, Q0Ok] at hl hs hq ⊢
+    obtain ⟨hm, hl⟩ := hl.succ
+    simp only [laneMsg, foldsW_nil, Prod.mk.injEq] at hm
+    rw [← hm.1, ← hm.2]
+    exact ⟨rfl, rfl, corrF_lane strict K G t₁ t₂ L j _ _ _ _ _ _ _ _ hl hs (fun h ↦ hq h _)⟩
+
 end WhirView
