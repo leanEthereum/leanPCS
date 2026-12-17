@@ -14,6 +14,8 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
 - Membership (`crates/membership`):
   - [`membership/PROTOCOL.md`](membership/PROTOCOL.md): the protocol (circuit, tables, three claims), its soundness,
     its zero knowledge assuming a zero-knowledge PCS, its gas and how to integrate the contract.
+  - [`membership/V3.md`](membership/V3.md): a design, not built: a linear copy argument (`T` 27 lanes instead of 40,
+    the same calldata and claims) and zero knowledge over plain WHIR by a zero-knowledge proof of the openings.
 - leanVM line, π1 (`crates/leanvm/univariate`):
   - [`leanvm/univariate/SPEC.md`](leanvm/univariate/SPEC.md): the univariate PIOP, π1-rec4's transcript, the claims'
     points, soundness and gas;
