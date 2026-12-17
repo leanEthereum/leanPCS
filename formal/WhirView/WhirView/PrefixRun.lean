@@ -202,33 +202,35 @@ theorem getElem?_both {α β : Type} {l₁ : List α} {l₂ : List β} (h : l₁
   · exact Or.inl ⟨List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)⟩
 
 /-- **Runs of one shape**: programs and scripts of one shape, sponges of one shape, as many trees, one feed: the same
-feed left, a proof or none in both, the same path. -/
+feed left, a proof or none in both, as many calls, the same path. -/
 theorem runFrom_shape {γ γ' α β : Type} (e : Bool) : ∀ (P₁ : Prog γ) (P₂ : Prog γ') (S₁ : Option (Script α))
     (S₂ : Option (Script β)) (sp₁ sp₂ : Sponge) (cs₁ cs₂ : List Tree) (s₁ s₂ : FS),
     TS P₁ P₂ → SSo e S₁ S₂ → SpRel sp₁ sp₂ → cs₁.length = cs₂.length → s₁.1 = s₂.1 →
     ((runFrom fpop fuel P₁ S₁ sp₁ cs₁).run s₁).2.1 = ((runFrom fpop fuel P₂ S₂ sp₂ cs₂).run s₂).2.1 ∧
     ((runFrom fpop fuel P₁ S₁ sp₁ cs₁).run s₁).1.isNone = ((runFrom fpop fuel P₂ S₂ sp₂ cs₂).run s₂).1.isNone ∧
+    ((runFrom fpop fuel P₁ S₁ sp₁ cs₁).run s₁).2.2.length + s₂.2.length =
+      ((runFrom fpop fuel P₂ S₂ sp₂ cs₂).run s₂).2.2.length + s₁.2.length ∧
     traceF fuel P₁ S₁ sp₁ cs₁ s₁ = traceF fuel P₂ S₂ sp₂ cs₂ s₂ := by
   intro P₁
   induction P₁ with
   | ret a =>
     intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT _ _ _ hs
     cases P₂ <;> simp only [TS] at hT
-    · exact ⟨hs, rfl, rfl⟩
-    · exact ⟨hs, rfl, rfl⟩
+    · exact ⟨hs, rfl, Nat.add_comm _ _, rfl⟩
+    · exact ⟨hs, rfl, Nat.add_comm _ _, rfl⟩
   | fail =>
     intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT _ _ _ hs
     cases P₂ <;> simp only [TS] at hT
-    · exact ⟨hs, rfl, rfl⟩
-    · exact ⟨hs, rfl, rfl⟩
+    · exact ⟨hs, rfl, Nat.add_comm _ _, rfl⟩
+    · exact ⟨hs, rfl, Nat.add_comm _ _, rfl⟩
   | read k ih =>
     intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
     cases P₂ <;> simp only [TS] at hT
     rename_i k'
-    obtain ⟨hsp', hs'⟩ := absorb_shape hsp (Script.msgOf S₁) (Script.msgOf S₂) dsObserve s₁ s₂ hs
-    obtain ⟨h1, h2, h3⟩ := ih _ (k' (Script.msgOf S₂)) _ _ _ _ cs₁ cs₂ _ _ (hT _ _) hS.afterSend hsp' hcs hs'
+    obtain ⟨hsp', hs', hl'⟩ := absorb_shape hsp (Script.msgOf S₁) (Script.msgOf S₂) dsObserve s₁ s₂ hs
+    obtain ⟨h1, h2, h4, h3⟩ := ih _ (k' (Script.msgOf S₂)) _ _ _ _ cs₁ cs₂ _ _ (hT _ _) hS.afterSend hsp' hcs hs'
     rw [runFrom_read, runFrom_read]
-    refine ⟨h1, ?_, ?_⟩
+    refine ⟨h1, ?_, by simp only; omega, ?_⟩
     · simp only [Option.isNone_map]
       exact h2
     · simp only [traceF]
@@ -237,29 +239,32 @@ theorem runFrom_shape {γ γ' α β : Type} (e : Bool) : ∀ (P₁ : Prog γ) (P
     intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
     cases P₂ <;> simp only [TS] at hT
     rename_i k'
-    obtain ⟨hv, hs'⟩ := squeeze_shape hsp s₁ s₂ hs
+    obtain ⟨hv, hs', hl'⟩ := squeeze_shape hsp s₁ s₂ hs
     rw [runFrom_sample, runFrom_sample]
     simp only [traceF]
     rw [hv]
-    obtain ⟨h1, h2, h3⟩ := ih _ (k' ((squeeze fpop sp₂).run s₂).1.1) _ _ _ _ cs₁ cs₂ _ _ (hT _)
+    obtain ⟨h1, h2, h4, h3⟩ := ih _ (k' ((squeeze fpop sp₂).run s₂).1.1) _ _ _ _ cs₁ cs₂ _ _ (hT _)
       (hS.afterSample _) ⟨rfl, rfl⟩ hcs hs'
-    exact ⟨h1, h2, by rw [h3]⟩
+    exact ⟨h1, h2, by omega, by rw [h3]⟩
   | grind bits k ih =>
     intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
     cases P₂ <;> simp only [TS] at hT
     rename_i bits' k'
     obtain ⟨rfl, hT⟩ := hT
-    obtain ⟨hn, hs'⟩ := findNonceM_shape hsp bits fuel s₁ s₂ hs
+    obtain ⟨hn, hs', hl'⟩ := findNonceM_shape hsp bits fuel s₁ s₂ hs
     rw [runFrom_grind, runFrom_grind]
     simp only [traceF]
+    revert hl'
     rw [← hn]
     rcases ((findNonceM fpop bits sp₁ fuel).run s₁).1 with _ | n
-    · exact ⟨hs', rfl, rfl⟩
-    · obtain ⟨hv, hs''⟩ := powStepM_shape hsp n _ _ hs'
+    · intro hl'
+      exact ⟨hs', rfl, hl', rfl⟩
+    · intro hl'
+      obtain ⟨hv, hs'', hl''⟩ := powStepM_shape hsp n _ _ hs'
       simp only
       rw [hv]
-      obtain ⟨h1, h2, h3⟩ := ih k' _ _ _ _ cs₁ cs₂ _ _ hT hS.afterGrind ⟨rfl, rfl⟩ hcs hs''
-      refine ⟨h1, ?_, h3⟩
+      obtain ⟨h1, h2, h4, h3⟩ := ih k' _ _ _ _ cs₁ cs₂ _ _ hT hS.afterGrind ⟨rfl, rfl⟩ hcs hs''
+      refine ⟨h1, ?_, by omega, h3⟩
       simp only [Option.isNone_map]
       exact h2
   | commit ht w k ih =>
@@ -267,14 +272,14 @@ theorem runFrom_shape {γ γ' α β : Type} (e : Bool) : ∀ (P₁ : Prog γ) (P
     cases P₂ <;> simp only [TS] at hT
     rename_i ht' w' k'
     obtain ⟨rfl, hT⟩ := hT
-    obtain ⟨⟨_, hsp'⟩, hs'⟩ := commitF_shape hsp ht _ _ hS.wordOf_length s₁ s₂ hs
+    obtain ⟨⟨_, hsp'⟩, hs', hl'⟩ := commitF_shape hsp ht _ _ hS.wordOf_length s₁ s₂ hs
     rw [runFrom_commit, runFrom_commit]
-    obtain ⟨h1, h2, h3⟩ := ih k' (Script.afterCommit S₁) (Script.afterCommit S₂)
+    obtain ⟨h1, h2, h4, h3⟩ := ih k' (Script.afterCommit S₁) (Script.afterCommit S₂)
       ((commitF sp₁ ht (Script.wordOf S₁)).run s₁).1.2 ((commitF sp₂ ht (Script.wordOf S₂)).run s₂).1.2
       (cs₁ ++ [((commitF sp₁ ht (Script.wordOf S₁)).run s₁).1.1])
       (cs₂ ++ [((commitF sp₂ ht (Script.wordOf S₂)).run s₂).1.1]) _ _ hT hS.afterCommit hsp'
       (by simp only [List.length_append, hcs, List.length_singleton]) hs'
-    refine ⟨h1, ?_, ?_⟩
+    refine ⟨h1, ?_, by simp only; omega, ?_⟩
     · simp only [Option.isNone_map]
       exact h2
     · simp only [traceF]
@@ -288,11 +293,12 @@ theorem runFrom_shape {γ γ' α β : Type} (e : Bool) : ∀ (P₁ : Prog γ) (P
     simp only [traceF]
     rcases getElem?_both hcs i with ⟨h₁, h₂⟩ | ⟨t₁, t₂, h₁, h₂⟩
     · rw [h₁, h₂]
-      exact ⟨hs, rfl, rfl⟩
+      exact ⟨hs, rfl, Nat.add_comm _ _, rfl⟩
     · rw [h₁, h₂]
       simp only
-      obtain ⟨h1, h2, h3⟩ := ih _ (k' (rowsAt t₂ ps)) _ _ _ _ cs₁ cs₂ _ _ (hT _ _) (hS.afterQuery _ _) hsp hcs hs
-      refine ⟨h1, ?_, by rw [h3]⟩
+      obtain ⟨h1, h2, h4, h3⟩ :=
+        ih _ (k' (rowsAt t₂ ps)) _ _ _ _ cs₁ cs₂ _ _ (hT _ _) (hS.afterQuery _ _) hsp hcs hs
+      refine ⟨h1, ?_, h4, by rw [h3]⟩
       simp only [Option.isNone_map]
       exact h2
 

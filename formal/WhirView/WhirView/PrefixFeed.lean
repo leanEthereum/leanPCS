@@ -42,30 +42,37 @@ theorem fpop_run (x : KeccakState) (s : FS) :
 
 /-! ## Runs of one shape -/
 
-/-- **Two runs of one shape**: from one feed (any logs), related values and the same feed left. -/
+/-- **Two runs of one shape**: from one feed (any logs), related values, the same feed left and as many calls. -/
 def ShapeEq {α β : Type} (R : α → β → Prop) (x₁ : FM α) (x₂ : FM β) : Prop :=
-  ∀ s₁ s₂ : FS, s₁.1 = s₂.1 → R (x₁.run s₁).1 (x₂.run s₂).1 ∧ (x₁.run s₁).2.1 = (x₂.run s₂).2.1
+  ∀ s₁ s₂ : FS, s₁.1 = s₂.1 → R (x₁.run s₁).1 (x₂.run s₂).1 ∧ (x₁.run s₁).2.1 = (x₂.run s₂).2.1 ∧
+    (x₁.run s₁).2.2.length + s₂.2.length = (x₂.run s₂).2.2.length + s₁.2.length
 
 namespace ShapeEq
 
 variable {α β γ δ : Type}
 
 theorem pure' {R : α → β → Prop} {a : α} {b : β} (h : R a b) : ShapeEq R (pure a) (pure b) :=
-  fun _ _ hs ↦ ⟨h, hs⟩
+  fun s₁ s₂ hs ↦ ⟨h, hs, Nat.add_comm s₁.2.length s₂.2.length⟩
 
 theorem bind' {R : α → β → Prop} {R' : γ → δ → Prop} {x₁ : FM α} {x₂ : FM β} {f₁ : α → FM γ}
     {f₂ : β → FM δ} (hx : ShapeEq R x₁ x₂) (hf : ∀ a b, R a b → ShapeEq R' (f₁ a) (f₂ b)) :
     ShapeEq R' (x₁ >>= f₁) (x₂ >>= f₂) := by
   intro s₁ s₂ hs
-  obtain ⟨h₁, h₂⟩ := hx s₁ s₂ hs
-  exact hf _ _ h₁ _ _ h₂
+  obtain ⟨h₁, h₂, h₃⟩ := hx s₁ s₂ hs
+  obtain ⟨g₁, g₂, g₃⟩ := hf _ _ h₁ _ _ h₂
+  refine ⟨g₁, g₂, ?_⟩
+  show ((f₁ (x₁.run s₁).1).run (x₁.run s₁).2).2.2.length + s₂.2.length =
+    ((f₂ (x₂.run s₂).1).run (x₂.run s₂).2).2.2.length + s₁.2.length
+  omega
 
 theorem fpop' (x y : KeccakState) : ShapeEq Eq (fpop x) (fpop y) := by
   intro s₁ s₂ hs
-  simp [fpop_run, hs]
+  refine ⟨by simp [fpop_run, hs], by simp [fpop_run, hs], ?_⟩
+  simp only [fpop_run, List.length_append, List.length_singleton]
+  omega
 
 theorem mono {R R' : α → β → Prop} {x₁ : FM α} {x₂ : FM β} (h : ShapeEq R x₁ x₂) (hR : ∀ a b, R a b → R' a b) :
-    ShapeEq R' x₁ x₂ := fun s₁ s₂ hs ↦ ⟨hR _ _ (h s₁ s₂ hs).1, (h s₁ s₂ hs).2⟩
+    ShapeEq R' x₁ x₂ := fun s₁ s₂ hs ↦ ⟨hR _ _ (h s₁ s₂ hs).1, (h s₁ s₂ hs).2.1, (h s₁ s₂ hs).2.2⟩
 
 theorem map' {R : α → β → Prop} {R' : γ → δ → Prop} {x₁ : FM α} {x₂ : FM β} {f : α → γ} {g : β → δ}
     (hx : ShapeEq R x₁ x₂) (hf : ∀ a b, R a b → R' (f a) (g b)) : ShapeEq R' (f <$> x₁) (g <$> x₂) := by
@@ -167,14 +174,18 @@ theorem absorb_shape {sp₁ sp₂ : Sponge} (h : SpRel sp₁ sp₂) (x₁ x₂ :
   rw [absorb_run, absorb_run]
   rw [h.2]
   split
-  · exact ⟨⟨by simp [hs], rfl⟩, by simp [hs]⟩
-  · exact ⟨⟨h.1, by simp [h.2]⟩, hs⟩
+  · refine ⟨⟨by simp [hs], rfl⟩, by simp [hs], ?_⟩
+    simp only [List.length_append, List.length_singleton]
+    omega
+  · exact ⟨⟨h.1, by simp [h.2]⟩, hs, Nat.add_comm _ _⟩
 
 theorem squeeze_shape {sp₁ sp₂ : Sponge} (_ : SpRel sp₁ sp₂) :
     ShapeEq Eq (squeeze fpop sp₁) (squeeze fpop sp₂) := by
   intro s₁ s₂ hs
   rw [squeeze_run, squeeze_run, hs]
-  exact ⟨rfl, rfl⟩
+  refine ⟨rfl, rfl, ?_⟩
+  simp only [List.length_append, List.length_singleton]
+  omega
 
 theorem powStepM_shape {sp₁ sp₂ : Sponge} (h : SpRel sp₁ sp₂) (n : E) :
     ShapeEq Eq (powStepM fpop sp₁ n) (powStepM fpop sp₂ n) := by
