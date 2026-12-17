@@ -525,4 +525,11 @@ leanOptions = { warningAsError = true }
 name = "ZK5End"
 srcDir = "../ZK5End"
 globs = ["ZK5End", "ZK5End.+"]
+# (N2) at v5z's deployed claim points (`formal/N2Claims`): the verifier's digits `w_k = (X² + X)^{∘k}` are
+# linearized with roots in `K`, so for `s ∉ K` the witness and copy claims meet (N2) and `W`'s and `T`'s `BadBound`
+# hold there unconditionally (`9 / 2^128` each).
+[[lean_lib]]
+name = "N2Claims"
+srcDir = "../N2Claims"
+globs = ["N2Claims", "N2Claims.+"]
 leanOptions = { warningAsError = true }
