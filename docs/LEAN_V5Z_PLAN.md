@@ -314,6 +314,8 @@ randomness comes from a KDF or ChaCha8 (computational), to say in the README.
 Lines include proofs. Agent-hours assume builds on h3–h6 (never on the Mac) and today's pace (about 100–150 checked
 lines an agent-hour on algebra, 50–80 on oracle and probability code). **WP0 first**: it fixes the shared definitions
 and statements, so the rest proceeds in parallel against stated `def`s and theorem statements; merges are sorry-free.
+**WP0 is done**: [`formal/V5zCore`](../formal/V5zCore/README.md) (its README: the names each package proves, the
+layouts' decisions, the build recipe on h3, h4, h5, and why the end theorem's simulator must program the permutation).
 
 | WP | What | Inputs | Lines | Agent-h | Risk | Uses mumbai's prover |
 |---|---|---|---|---|---|---|

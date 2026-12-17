@@ -116,7 +116,7 @@ fn build(log_rows: usize, declared: bool) -> Contract {
         ending,
         inputs,
     } = recorded(log_rows, declared);
-    compile(&graph, &outputs, &ending, inputs)
+    compile(quotient::protocol::NAME, &graph, &outputs, &ending, inputs)
 }
 
 /// What a contract is compiled from: the graph the recorder leaves, the words the contract writes (the claims'
