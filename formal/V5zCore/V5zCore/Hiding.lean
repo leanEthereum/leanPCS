@@ -21,7 +21,8 @@ Three levels, each a `Prop`-valued definition on a layout `L`; the work packages
    `proveClaimWith` with `nonceFuel` nonces, all over the random permutation `π`) of the data `D` or `D'` with
    uniform mask coordinates, a fixed data point `p` with `D(p) = D'(p)`, then any distinguisher of at most `Q` calls
    of `π`, `π⁻¹` given the commitment and the opening: its verdicts differ in probability by at most `ε Q`.
-   `Theorem1 ε := wLayout.OpeningZK ε`, `Theorem5 ε := tLayout.OpeningZK ε`.
+   `Theorem1 N2 ε := wLayout.OpeningZK N2 ε`, `Theorem5 N2 ε := tLayout.OpeningZK N2 ε`, at the claim points
+   meeting the layout's point condition `N2` ((N2), without which the construction fails for every coin).
 
 **The claim point is fixed** in (3), as in `ZK_PLAIN_WHIR.md`'s Theorem 1. In v5z the points depend on the roots
 (`s` is squeezed after both commitments): the end theorem (WP-P) must handle that, by the hybrid of WP-H (level 0's
@@ -98,20 +99,24 @@ def openExp (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : OpeningDistingui
     A com o
 
 /-- **One opening hides the data beyond the claim** (Theorems 1 and 5), within `ε Q` for a distinguisher of at most
-`Q` calls of `π` and `π⁻¹`: for data `D`, `D'` with the same claim at a fixed point. -/
-def OpeningZK (ε : ℕ → ℝ≥0∞) : Prop :=
-  ∀ (D D' : Fin L.dataDim → K) (p : Fin L.dv → E), L.dataValue D p = L.dataValue D' p →
+`Q` calls of `π` and `π⁻¹`: for data `D`, `D'` with the same claim at a fixed point `p` meeting the point condition
+`N2` (the paper's (N2), `ZK_PLAIN_WHIR.md` §3: the theorem holds only there; the work packages that instantiate it
+name the layout's condition, e.g. WP-C's `Surjective (H ↦ mleK H (pLo p))` for `W`, `MaskBad.N2At` for `T`). -/
+def OpeningZK (N2 : (Fin L.dv → E) → Prop) (ε : ℕ → ℝ≥0∞) : Prop :=
+  ∀ (D D' : Fin L.dataDim → K) (p : Fin L.dv → E), N2 p → L.dataValue D p = L.dataValue D' p →
   ∀ (A : OpeningDistinguisher) (Q : ℕ), (∀ com o, QueryCostAtMost (A com o) permutationCallCost Q) →
     Pr{let b ← L.openExp D p A}[b = true] ≤ Pr{let b ← L.openExp D' p A}[b = true] + ε Q ∧
       Pr{let b ← L.openExp D' p A}[b = true] ≤ Pr{let b ← L.openExp D p A}[b = true] + ε Q
 
 end Layout
 
-/-- **Theorem 1** (`ZK_PLAIN_WHIR.md` §3) for `W`'s layout, within `ε`. -/
-def Theorem1 (ε : ℕ → ℝ≥0∞) : Prop := wLayout.OpeningZK ε
+/-- **Theorem 1** (`ZK_PLAIN_WHIR.md` §3) for `W`'s layout, within `ε`, at the claim points meeting `N2`
+(`PlainZkTable.N2W`: WP-C's (N2)). -/
+def Theorem1 (N2 : (Fin wLayout.dv → E) → Prop) (ε : ℕ → ℝ≥0∞) : Prop := wLayout.OpeningZK N2 ε
 
-/-- **Theorem 5** (`ZK_PLAIN_WHIR.md` §9.2) for `T`'s layout, within `ε`. -/
-def Theorem5 (ε : ℕ → ℝ≥0∞) : Prop := tLayout.OpeningZK ε
+/-- **Theorem 5** (`ZK_PLAIN_WHIR.md` §9.2) for `T`'s layout, within `ε`, at the claim points meeting `N2`
+(`PlainZkTable.N2T` = `MaskBad.N2At`). -/
+def Theorem5 (N2 : (Fin tLayout.dv → E) → Prop) (ε : ℕ → ℝ≥0∞) : Prop := tLayout.OpeningZK N2 ε
 
 end
 
