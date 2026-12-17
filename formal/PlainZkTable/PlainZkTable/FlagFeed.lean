@@ -101,6 +101,47 @@ theorem head_advance_run (c : OracleComp (KeccakState →ₒ KeccakState) α) :
 
 end Feed
 
+/-! ## The prover over the feed -/
+
+/-- Keccak-256 and Keccak-f[1600] over the feed. -/
+def fimplK : QueryImpl KeccakCalls FM := fun q ↦ simulateQ fimpl (implP q)
+
+theorem simulateQ_fimpl_implP {α : Type} (X : OracleComp KeccakCalls α) :
+    simulateQ fimpl (simulateQ implP X) = simulateQ fimplK X := by
+  induction X using OracleComp.inductionOn with
+  | pure a => simp
+  | query_bind q κ ih =>
+    simp only [simulateQ_bind, simulateQ_spec_query, ih]
+    rfl
+
+theorem implH_fimplK : implH fimplK = KeccakHash.keccak256With fpop := by
+  funext x
+  show simulateQ fimpl (KeccakHash.keccak256With _ x) = _
+  rw [Common.simulateQ_keccak256With]
+  congr 1
+
+theorem implF_fimplK : implF fimplK = fpop := rfl
+
+variable (L : Layout)
+
+/-- **The honest prover after the leaf digests, over the feed**: mumbai's code with `π` the feed. -/
+def postF (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) : FM OpenOut := do
+  let levels ← levelsWithHash (KeccakHash.keccak256With fpop) (L.n - laneFold + logInvRate) (Array.ofFn dg)
+  let tree : Tree := ⟨L.n - laneFold + logInvRate, stackWordFast L.n logInvRate t.toArray, levels.toArray⟩
+  let z ← oodPointWith fpop L.n tree.root
+  let com : Commitment := ⟨tree.root, tableEval t.toArray z⟩
+  let point := List.ofFn (L.point p)
+  let o ← proveClaimWith fpop nonceFuel tree t.toArray com ⟨point, tableEval t.toArray point⟩
+  pure (com, o)
+
+theorem post_feed (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) :
+    simulateQ fimpl (post L p t dg) = postF L p t dg := by
+  unfold post postF
+  rw [simulateQ_fimpl_implP]
+  simp only [postH, simulateQ_bind, LeanVM.Protocol.Compile.simulateQ_levelsM, simulateQ_oodPointWithH,
+    simulateQ_proveClaimWithH, simulateQ_pure, implH_fimplK, implF_fimplK, proveClaimWith_eqH]
+  rfl
+
 end
 
 end V5zCore.PlainZkTable
