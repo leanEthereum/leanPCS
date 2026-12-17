@@ -32,29 +32,29 @@ variable {A α β : Type}
 
 /-! ## Masses -/
 
-theorem pcap_le_pmax : pcap ≤ pmax := by
+theorem tail_pcap_le_pmax : pcap ≤ pmax := by
   rw [pcap, pmax_eq]
   exact ENNReal.inv_le_inv.2 (pow_le_pow_right₀ (by norm_num) (by norm_num))
 
 /-- A duplex input carries the sponge state's capacity. -/
-theorem duplexInput_cap (sp : Sponge) (j : ℕ) (hj : 16 ≤ j) (hj' : j < 25) :
+theorem tail_duplexInput_cap (sp : Sponge) (j : ℕ) (hj : 16 ≤ j) (hj' : j < 25) :
     (duplexInput sp)[j] = sp.state[j] := by
   unfold duplexInput
   rw [Vector.getElem_ofFn, ite_eq_right (show ¬ j < 16 by omega)]
   exact lane_eq' sp.state j hj'
 
 /-- **A duplex input's mass in the state**: `2^-576`, whatever the queue (a function of the state). -/
-theorem prEvent_duplexInput (pend : KeccakState → List (E × ℕ)) (z : KeccakState) :
+theorem tail_prEvent_duplexInput (pend : KeccakState → List (E × ℕ)) (z : KeccakState) :
     Pr{let y ← uState}[duplexInput ⟨y, pend y⟩ = z] ≤ pcap := by
   rw [← prEvent_cap z]
   refine prEvent_mono _ _ (fun y ↦ ∀ j : Fin 25, 16 ≤ j.val → y[j] = z[j]) fun y h j hj ↦ ?_
   subst h
   rw [Fin.getElem_fin, Fin.getElem_fin]
-  exact (duplexInput_cap ⟨y, pend y⟩ j.val hj j.isLt).symm
+  exact (tail_duplexInput_cap ⟨y, pend y⟩ j.val hj j.isLt).symm
 
 theorem prEvent_duplexInput_pmax (pend : KeccakState → List (E × ℕ)) (z : KeccakState) :
     Pr{let y ← uState}[duplexInput ⟨y, pend y⟩ = z] ≤ pmax :=
-  (prEvent_duplexInput pend z).trans pcap_le_pmax
+  (tail_prEvent_duplexInput pend z).trans tail_pcap_le_pmax
 
 /-- **A trial passes and the next input is given**: at most `2^-17 · 2^-576`. -/
 theorem prEvent_ok_duplex (nonce : E) (pend : KeccakState → List (E × ℕ)) (z : KeccakState) :
@@ -63,7 +63,7 @@ theorem prEvent_ok_duplex (nonce : E) (pend : KeccakState → List (E × ℕ)) (
   rw [← prEvent_ok_cap (by norm_num) (by norm_num) nonce z]
   refine prEvent_mono _ _ _ fun y h ↦ ⟨h.1, fun j hj ↦ ?_⟩
   rw [← h.2, Fin.getElem_fin, Fin.getElem_fin]
-  exact (duplexInput_cap ⟨y, pend y⟩ j.val hj j.isLt).symm
+  exact (tail_duplexInput_cap ⟨y, pend y⟩ j.val hj j.isLt).symm
 
 /-- The joint event over the edges' inputs. -/
 theorem prEvent_ok_inDom (nonce : E) (pend : KeccakState → List (E × ℕ)) (s : Edges × A) :
@@ -131,7 +131,7 @@ theorem badB_searchF_chain' {bits : ℕ} (hb : bits ≠ 0) (hb' : bits ≤ 64) (
           simpa using this
       _ ≤ ((x₀ :: s.1.map Prod.fst).length : ℝ≥0∞) * pcap :=
           prEvent_mem_le _ (fun y ↦ trialIn ⟨y, pend y⟩ j) pcap
-            (fun z ↦ prEvent_duplexInput (fun y ↦ pend y ++ [(LeanVM.Prover.nonceOf j, dsPowNonce)]) z) _
+            (fun z ↦ tail_prEvent_duplexInput (fun y ↦ pend y ++ [(LeanVM.Prover.nonceOf j, dsPowNonce)]) z) _
       _ = (s.1.length + 1) * pcap := by simp [add_comm]
   calc ∑' y, Pr{let z ← uState}[z = y] * badB (searchF bits ⟨y, pend y⟩ (Kn y) (Ks y) 0 c) ((x₀, y) :: s.1, s.2)
       ≤ ∑' y, Pr{let z ← uState}[z = y] *

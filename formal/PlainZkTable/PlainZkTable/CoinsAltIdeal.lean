@@ -2,6 +2,7 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md`, WP-O at the opening's coins: the ideal run's coins).
 import PlainZkTable.CoinsAltCore
 import Zk5FS.OpeningAltStream
+import PlainZkTable.CoinsAltFail
 
 /-!
 # The ideal run of `coinsC`
@@ -485,9 +486,6 @@ end Pieces
 
 section Stream
 
-/-- The failure bound: every proof-of-work trial fails. -/
-noncomputable def δfail : ℝ≥0∞ := (1 - qOk Whir.queryGrindingBits) ^ nonceFuel
-
 theorem bnd_tailC (n : ℕ) (hn : 7 ≤ n) (per : ℕ) (hp : 192 / (n - 5) = per) (hper : 0 < per) (sp : Sponge)
     (S : Option (Script Unit)) (zo : List E) (lam : E) (α : List E) (zs : List KeccakState) :
     Bnd (tailC (A := A) n sp S zo lam α) zs (fun r ↦ r.1 = zo ∧ r.2.lam = lam ∧ r.2.α = α ∧ ∃ qs, r.2.qs = some qs ∧
@@ -571,31 +569,6 @@ theorem ideal_coinsC (L : Layout) (hn : 7 ≤ L.n) (hper : 0 < 192 / (L.n - 5)) 
     _ = _ := by
         rw [prEvent_coinsOfStream L.n (q0 L.n) (L.n - 5) (q0 L.n) le_rfl hper (Nat.le_mul_of_pos_right _ hper)]
 
-/-! ## The failure bound -/
-
-/-- **Every one of the `2^25` proof-of-work trials fails with probability at most `2^-256`**:
-`(1 − 2^-17)^(2^17) ≤ e^-1 < 1/2`. -/
-theorem δfail_le : δfail ≤ ((2 : ℝ≥0∞) ^ 256)⁻¹ := by
-  have hq : Whir.queryGrindingBits = 17 := rfl
-  set x : ℝ := 1 - 1 / (2 : ℝ) ^ 17 with hx
-  have hx0 : 0 ≤ x := by rw [hx]; norm_num
-  have h1 : (1 : ℝ≥0∞) - qOk Whir.queryGrindingBits = ENNReal.ofReal x := by
-    rw [hx, ENNReal.ofReal_sub _ (by positivity), ENNReal.ofReal_one, one_div,
-      ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat, qOk, hq]
-  have h2 : x ^ (2 ^ 17) ≤ 1 / 2 := by
-    have h := Real.one_sub_div_pow_le_exp_neg (n := 2 ^ 17) (t := 1) (by norm_num)
-    have he := Real.exp_neg_one_lt_half
-    rw [hx]
-    push_cast at h
-    linarith
-  calc δfail = (ENNReal.ofReal (x ^ (2 ^ 17))) ^ (2 ^ 8) := by
-        rw [δfail, h1, nonceFuel, show (2 : ℕ) ^ 25 = 2 ^ 17 * 2 ^ 8 by norm_num, pow_mul,
-          ENNReal.ofReal_pow hx0]
-    _ ≤ (ENNReal.ofReal (1 / 2)) ^ (2 ^ 8) := by gcongr; exact ENNReal.ofReal_le_ofReal h2
-    _ = ((2 : ℝ≥0∞) ^ 256)⁻¹ := by
-        rw [one_div, ENNReal.ofReal_inv_of_pos (by norm_num), ENNReal.ofReal_ofNat, ENNReal.inv_pow]
-        norm_num
-
 end
 
 /-- info: 'V5zCore.PlainZkTable.CoinsAlt.ideal_coinsC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -605,9 +578,5 @@ end
 /-- info: 'V5zCore.PlainZkTable.CoinsAlt.countC_coinsC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms countC_coinsC
-
-/-- info: 'V5zCore.PlainZkTable.CoinsAlt.δfail_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms δfail_le
 
 end V5zCore.PlainZkTable.CoinsAlt
