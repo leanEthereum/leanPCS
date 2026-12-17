@@ -4,6 +4,7 @@ import Soundness5.Security
 import Soundness5.VH
 import Soundness5.VHDuplex
 import Soundness5.VHCost
+import Soundness5.Chain
 
 /-!
 # `Soundness5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's knowledge soundness end to end
