@@ -137,6 +137,9 @@ def postWE (D : Distinguisher5) (p : StW × MidW (Tree × Array K)) (oW : Option
   let proof ← postW queryPermutation nonceFuel tPcs.openClaim p.1.indexTree circuit5.wiringTable5 p.1.index p.2 oW
   D proof
 
+-- The padding rows' draws are `2^22 − usedRows` words: never let the unifier unfold them.
+attribute [irreducible] preW₀ preW₁
+
 /-! ### The pieces' lemmas -/
 
 theorem sampleCoins5_eq : sampleCoins5 = (do
@@ -397,6 +400,67 @@ theorem realExperiment5_eq (stmt : Statement) (w : Secret) (D : Distinguisher5) 
     simOpen_realH h c cl
   rw [← proveWithPcs5_mapH _ realH _ (hybPcs false false) hc ho]
   rfl
+
+/-! ### `StepW` from the single-table statement -/
+
+theorem Within.mono {A B : ProbComp Bool} {ε ε' : ℝ≥0∞} (h : Within A B ε) (hε : ε ≤ ε') : Within A B ε' :=
+  ⟨h.1.trans (by gcongr), h.2.trans (by gcongr)⟩
+
+/-- An environment of the model's computations commits no other table. -/
+theorem sameSize_liftE (L : V5zCore.Layout) {α : Type} (X : OracleComp RandomPermutationOracles α) :
+    QueryCostAtMost (liftE X) (sameSizeCost L) 0 := by
+  induction X using OracleComp.inductionOn with
+  | pure a => simp [liftE, QueryCostAtMost]
+  | query_bind t k ih =>
+    simp only [liftE, simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map,
+      embedImpl] at ih ⊢
+    unfold QueryCostAtMost at ih ⊢
+    rw [isQueryBound_query_bind_iff]
+    exact ⟨by simp [sameSizeCost], fun u ↦ by simpa [sameSizeCost] using ih u⟩
+
+/-- **The reduction's calls** (`W`'s environment): when the distinguisher makes at most `Q` calls, the
+environment's four parts make at most `Q + QrW` (the index's commitment and opening, `T`'s commitment and opening,
+the transcript's calls: the reduction's own calls, counted as the distinguisher's in the single-table statement). -/
+def CostW (qo QrW : ℕ) : Prop :=
+  ∀ (stmt : Statement) (w : Secret) (D : Distinguisher5) (Q : ℕ),
+    (∀ proof, QueryCostAtMost (D proof) permutationCallCost Q) →
+    ∃ Q₀ Q₁ Q₂ Q₃ : ℕ, Q₀ + Q₁ + Q₂ + Q₃ ≤ Q + QrW ∧ QueryCostAtMost (liftE preW₀) (eCost qo) Q₀ ∧
+      (∀ s, QueryCostAtMost (liftE (preW₁ w s)) (eCost qo) Q₁) ∧
+      (∀ s c, QueryCostAtMost (liftE (midWE stmt D s c)) (eCost qo) Q₂) ∧
+      (∀ s o, QueryCostAtMost (liftE (postWE D s o)) (eCost qo) Q₃)
+
+/-- `W`'s bad opening in the real world. -/
+def flagW (good : List E → Prop) (stmt : Statement) (w : Secret) (D : Distinguisher5) : ProbComp Bool :=
+  flagExp wLayout good false false (liftE preW₀) (fun s ↦ liftE (preW₁ w s)) (fun s c ↦ liftE (midWE stmt D s c))
+
+/-- **`W`'s opening is bad with probability at most `δ`** in the real world: the claim's commitment not `W`'s,
+its value not `W`'s, or its point not `good` (for (N2): only when `s ∈ K`, `formal/N2Claims`). -/
+def FlagW (good : List E → Prop) (δ : ℝ≥0∞) : Prop :=
+  ∀ (stmt : Statement) (w : Secret), Relation stmt w → ∀ D : Distinguisher5,
+    Pr{let b ← flagW good stmt w D}[b = true] ≤ δ
+
+set_option maxRecDepth 8000 in
+/-- **`StepW` from the single-table statement for `W`** (Theorem 1 with the claim point chosen after the
+commitment, `AdaptiveSim wLayout good (false, false) (true, false) qo εA`), the reduction's calls (`CostW`) and the
+bad opening's probability (`FlagW`): within `εA (Q + QrW) + δ`. -/
+theorem stepW_of_adaptive {good : List E → Prop} {qo QrW : ℕ} {εA : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
+    (hA : AdaptiveSim wLayout good (false, false) (true, false) qo εA) (hcost : CostW qo QrW)
+    (hflag : FlagW good δ) : StepW fun Q ↦ εA (Q + QrW) + δ := by
+  intro stmt w hrel D Q hD
+  obtain ⟨Q₀, Q₁, Q₂, Q₃, hsum, h₀, h₁, h₂, h₃⟩ := hcost stmt w D Q hD
+  refine (fun h ↦ ?_) (hA (σ₀ := Fin padRows → K × K × K) (σ₁ := StW) (σ₂ := StW × MidW (Tree × Array K))
+    (liftE preW₀) (fun s ↦ liftE (preW₁ w s)) (fun s c ↦ liftE (midWE stmt D s c))
+    (fun s o ↦ liftE (postWE D s o)) Q₀ Q₁ Q₂ Q₃ (Q + QrW) hsum ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+  · rw [realExperiment5_eq, hyb5_eq_adaptW, hyb5_eq_adaptW]
+    exact Within.mono h (add_le_add_right (hflag stmt w hrel D) _)
+  · exact h₀
+  · exact h₁
+  · exact h₂
+  · exact h₃
+  · exact sameSize_liftE _ _
+  · exact fun _ ↦ sameSize_liftE _ _
+  · exact fun _ _ ↦ sameSize_liftE _ _
+  · exact fun _ _ ↦ sameSize_liftE _ _
 
 end
 
