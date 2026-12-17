@@ -21,3 +21,6 @@ import ZK5End.MaskUniformAlg
 import ZK5End.MaskUniform
 import ZK5End.MaskUniformEnd
 import ZK5End.MaskUniformAxioms
+import ZK5End.StepWTT
+import ZK5End.StepWTW2
+import ZK5End.StepWTAxioms
