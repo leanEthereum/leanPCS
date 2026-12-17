@@ -1,0 +1,103 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- New here: v5z's end theorems restated under stable names, with their axiom checks.
+import Soundness5
+import ZK5End
+import Evm5
+import Kc5Circuit
+
+/-!
+# v5z's end theorems
+
+Each theorem below is a restatement, under a stable name, of the end theorem a v5z library proves; its docstring says
+exactly what it assumes. Every one depends on `propext`, `Classical.choice` and `Quot.sound` only (checked below).
+
+* `knowledgeSoundness`, `ksBound_le` (`Soundness5`): knowledge soundness of the deployed membership proof, **no
+  hypothesis**, and its error in numbers.
+* `zeroKnowledge` (`ZK5End`): zero knowledge of the deployed prover over **plain WHIR** (no `PcsZeroKnowledge`
+  hypothesis), under the named hypotheses still open.
+* `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
+* `poleCondition` (`Kc5Circuit`): (P5z) of the deployed circuit, proved from its structure.
+-/
+
+namespace V5z.End
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open PcsQuotient PcsQuotient5 V5zCore
+open scoped ENNReal
+
+/-- **v5z's knowledge soundness** (`V5z.knowledgeSoundness`, `formal/Soundness5`), with **no hypothesis**: in the
+random-permutation model, for every adversary of at most `Q` calls of `π`, `π⁻¹` (after the setup commits the
+deployed index `halfCircuit22.wiringTable5`), the verifier `verifyWith5 … 22` accepts while the computable extractor
+`extractor5` finds no witness of the relation with probability at most `Soundness5.ksBound5 Q`. The pole condition
+(P5z), `Y³ ∉ K`, the rounds' error and the three WHIR openings' soundness (under leanerVM `mumbai`'s) are proved
+inside. -/
+theorem knowledgeSoundness : KnowledgeSoundness5 Soundness5.ksBound5 :=
+  V5z.knowledgeSoundness
+
+/-- **The knowledge-soundness error in numbers** (`Soundness5.ksBound5_le`): for `Q ≤ 2^64`,
+`ksBound5 Q ≤ (Q + 2^22) · 2^-126 + 2^-378` (about 126 bits as `Q/ε`). No hypothesis. -/
+theorem ksBound_le (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
+    Soundness5.ksBound5 Q ≤ ((Q + 2 ^ 22 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 126 + (2 : ℝ≥0∞)⁻¹ ^ 378 :=
+  Soundness5.ksBound5_le Q hQ
+
+/-- **v5z is statistically zero knowledge over plain WHIR** (`V5z.Values.zeroKnowledge_plain_values`,
+`formal/ZK5End`): the deployed prover (`realPcs`, leanerVM `mumbai`'s plain WHIR prover on the masked layouts, the
+masks and padding words uniform) against the explicit simulator `simulator5` with its programmed oracle `progOracle`,
+within `[εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] + [εRevealBad + εph]`. **No
+`PcsZeroKnowledge` hypothesis.** It assumes, until they are discharged:
+
+* `hU`: `Kc5Circuit.usedR ≤ 3,878,615` (true by evaluation, `kc5-dump-circuit`; the kernel knows `≤ 4,002,627`);
+* `hWs`, `hTs`: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z);
+* `hW`, `hT`: `MaskWUniform GW`, `MaskTUniform GT` (each table's out-of-domain answer uniform over its masks at the
+  good points);
+* `hp`: `PhaseGood5 εph (Good5 GW GT)` (the simulator's challenge phase lands at good points, `s ∉ K`, but with
+  probability `εph`).
+
+Deployed masks come from ChaCha12 keyed by a Keccak-256 KDF: in deployment the property is computational. -/
+theorem zeroKnowledge {QpW QpT : ℕ} {εph : ℝ≥0∞} {GW GT : List E → Prop}
+    (hU : Kc5Circuit.usedR ≤ V5zCore.usedRows)
+    (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK)
+    (hW : MaskWUniform GW) (hT : MaskTUniform GT) (hp : PhaseGood5 εph (Good5 GW GT)) :
+    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
+      (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) + (εRevealBad + εph)) :=
+  V5z.Values.zeroKnowledge_plain_values hU hWs hTs hW hT hp
+
+/-- **The v5z contract is v5z's verifier** (`Evm5.evm_accepts_iff_verifyWith`, `formal/Evm5`): on the calldata
+(`321` bytes) of a statement and a proof, with the circuit's commitment `index` in storage and the deployed
+Keccak-256, the contract accepts exactly when `verifyWith5` at Keccak-f[1600] does. It models what the block proves
+of declared claim `k` by `Evm.pcsOpen` (the claim's bytes read back, then the opening check with the proof's opening
+`k`); the bytecode computes the recorded graph `Evm5/Graph.lean` (by tests: `graph5_lean_is_current`). No other
+hypothesis. -/
+theorem contract_iff_verifier (index : Commitment) (stmt : Statement) (proof : Proof5) (frame : UInt8)
+    (cd : List UInt8) (h : Evm5.calldata stmt proof.reduction frame = some cd) :
+    Implementation.accepts (Evm.pcsOpen proof.openings) (Evm5.deployed index cd) = true ↔
+      Id.run (verifyWith5 (m := Id) (fun s ↦ pure (keccakF1600 s)) 22 index stmt proof) = true :=
+  Evm5.evm_accepts_iff_verifyWith index stmt proof frame cd h
+
+/-- **(P5z) of the deployed circuit** (`Kc5Deployed.p5z_deployed`, `formal/Kc5Circuit`): the peeling of
+`docs/membership/V5Z_POLES.md` reaches every gate and pin of the padded wiring, proved from the circuit's structure
+(nothing evaluated). No hypothesis. -/
+theorem poleCondition : Kc5Deployed.deployedParams5.P5z :=
+  Kc5Deployed.p5z_deployed
+
+end V5z.End
+
+/-- info: 'V5z.End.knowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.knowledgeSoundness
+
+/-- info: 'V5z.End.ksBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.ksBound_le
+
+/-- info: 'V5z.End.zeroKnowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge
+
+/-- info: 'V5z.End.contract_iff_verifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.contract_iff_verifier
+
+/-- info: 'V5z.End.poleCondition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.poleCondition
