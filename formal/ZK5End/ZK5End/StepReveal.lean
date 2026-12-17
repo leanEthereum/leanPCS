@@ -146,10 +146,10 @@ theorem log_phaseProg5 (c : HalfCircuit) (stmt : Statement) (ν : Rev5 → ProbC
 def uMass5 (a : List E) : ℝ≥0∞ := (a.map fun r ↦ Pr{let y ← eDist}[y = r]).prod
 
 /-- **The prover's revealed scalars are within `δ` of uniform at good phase outputs** (relative mass): at every phase
-output `Good` holds of, the prover's scalars (`revG5` of uniform `Coins5`) at its queries take its answers with at
-least `1 − δ` times their uniform mass. -/
+output `Good` holds of (and past `α` only where `denom5 α ≠ 0`, as on every run, `log_phaseProg5`), the prover's
+scalars (`revG5` of uniform `Coins5`) at its queries take its answers with at least `1 − δ` times their uniform mass. -/
 def RevealMass5 (δ : ℝ≥0∞) (Good : Statement → PhaseOut5 → Prop) : Prop :=
-  ∀ stmt w, Relation stmt w → ∀ o, Good stmt o →
+  ∀ stmt w, Relation stmt w → ∀ o, Good stmt o → (o.rest.isSome → denom5 circuit5 stmt o.α ≠ 0) →
     (1 - δ) * uMass5 (answersOf5 o) ≤
       Pr{let x ← coinsDist5}[(queriesOf5 o).map (revG5 stmt w x) = answersOf5 o]
 
@@ -208,13 +208,13 @@ theorem stepReveal_of {δ ε : ℝ≥0∞} {Good : Statement → PhaseOut5 → P
           (δ + if Good stmt o.1 then 0 else 1) := by
       intro o
       by_cases ho : o ∈ support (semL (fun _ ↦ eDist) (phaseProg5 circuit5 stmt) simS₀ [])
-      · obtain ⟨h1, h2, -⟩ := log_phaseProg5 _ _ _ _ o ho
+      · obtain ⟨h1, h2, h3⟩ := log_phaseProg5 _ _ _ _ o ho
         gcongr
         split_ifs with hg
         · rw [add_zero]
           refine shortfall_le_of_mass _ _ _ ?_
           rw [weight_eq5, mixMass_eq5, h1, h2]
-          exact hm stmt w hrel o.1 hg
+          exact hm stmt w hrel o.1 hg h3
         · exact (shortfall_le_one _ _ _).trans le_add_self
       · rw [prEvent_eq_zero_of_not_mem_support _ ho, zero_mul, zero_mul]
     refine (ENNReal.tsum_le_tsum hpt).trans ?_
