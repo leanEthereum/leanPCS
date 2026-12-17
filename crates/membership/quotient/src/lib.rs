@@ -17,3 +17,4 @@ pub mod opening;
 pub mod protocol;
 pub mod statement;
 pub mod transcript;
+pub mod v5z;

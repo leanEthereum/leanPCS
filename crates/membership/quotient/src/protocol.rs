@@ -212,7 +212,7 @@ impl Randomness {
 
 /// The cells' digest the key binds: Keccak-256 of its tag, the number of cells, and the digests of their runs of
 /// `2^12` cells (each the Keccak-256 of its cells' words, 8 little-endian bytes each), the runs hashed in parallel.
-fn cells_digest(cells: &[F64]) -> Hash {
+pub(crate) fn cells_digest(cells: &[F64]) -> Hash {
     const RUN: usize = 1 << 12;
     /// Whole runs a task hashes together, as the batched Keccak-256 takes them (`hash_many`: the same digests).
     const BATCH: usize = 16;
@@ -450,7 +450,7 @@ fn top_layer(offset: F64, m: usize, k: usize) -> F64 {
 /// [`domain::evaluate`] of the `step` interleaved polynomials of `coeffs` (the `j`-th of coefficients
 /// `coeffs[j + step * i]`) at once: `sum_i c_i prod_(k in i) digits[k]`, as the products of a table of the low
 /// digits' and one of the high digits', the low sums accumulated unreduced, in parallel over the high index.
-fn evaluate_interleaved(coeffs: &[F64], step: usize, digits: &[F192]) -> Vec<F192> {
+pub(crate) fn evaluate_interleaved(coeffs: &[F64], step: usize, digits: &[F192]) -> Vec<F192> {
     let d = digits.len();
     // A committed table may hold fewer words, its trailing zero lanes left out (`opening::commit`): the rest zero.
     let len = coeffs.len();
@@ -689,7 +689,7 @@ fn batch_inverse_k(values: &mut [Kx8]) {
 
 /// `x^-1` for a nonzero `x`, by its norm to `GF(2^64)`: `m = x^(2^64) x^(2^128)` makes `x m` the norm, whose
 /// inverse is its power `2^64 - 2`, reached through the powers `2^k - 1`.
-fn inverse<S: Scalar>(x: S) -> S {
+pub(crate) fn inverse<S: Scalar>(x: S) -> S {
     let m = x.frobenius() * x.frobenius().frobenius();
     let norm = x * m;
     let (mut ones, mut k) = (norm, 1);
@@ -767,7 +767,7 @@ use tests::cheat;
 
 /// `q_e[j] += limb e of Σ_k c_k f_k[j]` for each limb `e` and word `j`, the `f_k` columns over `K`, eight words a step
 /// and one reduction a limb.
-fn add_mixed(q: [&mut [F64]; 3], terms: &[(F192, &[F64])]) {
+pub(crate) fn add_mixed(q: [&mut [F64]; 3], terms: &[(F192, &[F64])]) {
     let [q0, q1, q2] = q;
     let len = q0.len();
     assert!(len.is_multiple_of(8) && terms.iter().all(|(_, f)| f.len() >= len));

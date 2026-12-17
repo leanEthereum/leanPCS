@@ -40,7 +40,7 @@ with `C = {P, z_1, ..., z_m}` the claim and the out-of-domain points (`m = 1` in
 - **(V3)** level 0's rows at the query positions `Q` (`q_0 = |Q|` = 222..225 at rate `1/2`): row `π` is
   `(L_s(y_π))_{s < 64}`;
 - **(V4)** everything else: a function of `f_1 = Σ_s eq(α, s) L_s` (a polynomial over `E`, `f`'s lanes folded) and of
-  the coins. The next commitment encodes `f_1`; its out-of-domain answer, its sumchecks (whose weights glue the
+  the coins (including level 0's seventh round polynomial, on `f_1`'s first variable, sent before `f_1`'s root). The next commitment encodes `f_1`; its out-of-domain answer, its sumchecks (whose weights glue the
   previous claims at `α` and the query positions), its rows, the later levels and the final polynomial are computed
   from `f_1`, the positions and the challenges (`verify_whir`'s levels `≥ 1`);
 - **(V5)** level 0's Merkle data: its root and the sibling hashes of the opened rows.
@@ -196,12 +196,24 @@ block is uniform on `K^{17}` given the view: 1,088 bits. So the hybrid fails wit
 ## 4. Statistical zero knowledge of an application
 
 Theorem 1 is for one opening per commitment (`pcs_claim::open_batch` on several claims would show `k |Q|` rows and
-`k` folds `f_1`: not covered), with the claim point fixed before the opening's coins. In an application the claim
-point comes from a transcript that includes the commitment's root and answer; the hybrid of (V5) replaces the root by
-a uniform string first, so the point is a function of the hybrid's public values and the theorem applies to each
-fixed point. For an application that commits its witness tables in this layout and reveals, besides openings, only scalars it
-proves uniform itself: the simulator samples those scalars, computes each claim's value, and runs the honest opening
-on any table with that value (e.g. zero data but for three words) and a fresh mask. Theorem 1 per table, the
+`k` folds `f_1`: not covered; an application must never open `W` or `T` twice), with the claim point fixed before the
+opening's coins.
+
+**Under Fiat–Shamir the claim point depends on the commitment**: on its root and on its out-of-domain answers
+`A = (f(z_k))_k`, which are linear in the mask. So the theorems are used **conditioned on the answers**:
+
+- Lemma 2's coupling `R ↦ R + ρ` keeps the answers (`V(δ + ρ) = 0` includes them), so it is a bijection between
+  `{R ∈ M : embed(D) + R has answers A}` and the same set for `D'`; the views agree given `A`, for every `A`.
+- `R ↦ (R(z_k))_k` is onto `E^m` on `M` (stage 3's moves, with `δ = 0`, set the answers to anything and nothing else
+  of the view), so `A` is uniform and independent of `D` and, given `A`, `R` is uniform on an affine subspace of `M`.
+- The root: the hybrid of (V5) replaces the leaf hashes by uniform strings, so the root is uniform and independent of
+  the table.
+
+**The simulator** for an application that commits its witness tables in these layouts and reveals, besides openings,
+only scalars it proves uniform itself: for each commitment it samples a uniform root (hybrid) and uniform answers,
+derives the challenges and the claim points from the transcript, samples the revealed scalars, computes each claim's
+value, and runs the honest opening on any table with that value and those answers (e.g. zero data but for three
+words, the mask drawn uniformly given the answers). Theorem 1 (or 5) per table, conditioned on the answers, the
 tables' masks independent of the application's randomness, gives the distance `Σ_tables (ε_Bad + ε_ROM) +
 ε_application`. Statistical needs true randomness for the masks (not a KDF).
 
@@ -223,6 +235,9 @@ tables' masks independent of the application's randomness, gives the distance `�
   claim's term in (V2) has no partner.
 
 ## 6. The membership protocol
+
+*Superseded for `T` by §9 and [`membership/V5Z.md`](membership/V5Z.md): `T` in the kernel layout with partner lanes
+is `2^28` (within WHIR's configured stacks), not `2^30`. Kept for the record.*
 
 The tables holding witness data are `W` and `T`; the circuit's table is public.
 
@@ -369,9 +384,10 @@ row's first block is uniform given the view.
 
 `M` need only contain the constructions' masks, for every coin: **dense in four fixed groups** (0–3; three of them
 are a `K`-basis for `c'_g` except with probability `≤ 2^{-127}`, and three of their lanes for `c_u`), and at in-lane
-positions `< 2^{r+3}` (stage 1's `H` on three positions `< 64`, stage 2 below `2^r`, stage 3's `U ⊗ V` below
-`2^{r+3}`) elsewhere. So a prover draws about `5 · 4 · 2^{d−2}` words plus `5 · 28 · 2^{r+3}`: for `T` at `2^28`,
-about 11 M words, and `a = 1` lanes outside the four groups are almost all zero.
+positions `< 2^{r+5}` elsewhere: stage 1's `H` on three positions `< 64`, stage 2 below `2^r`, stage 3's `U ⊗ V` with
+`V` on the `3m − 1 ≤ 5` high bits (N4) needs for `m = 2` out-of-domain points (three bits suffice for `m = 1`). So a
+prover draws about `5 · 4 · 2^{d−2}` words plus `5 · 28 · 2^{r+5}`: for `T` at `2^28`, about 22 M words, and `a = 1`
+lanes outside the four groups are almost all zero. The test asserts `ρ ∈ M` (`check_kernel_cancellation_at`).
 
 ### 9.5 The checks in code
 
