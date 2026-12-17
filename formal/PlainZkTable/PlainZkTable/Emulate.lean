@@ -139,9 +139,6 @@ theorem run_emulate {α : Type} (V W : PE) (oa : OracleComp RandomPermutationOra
 /-- **No conflict** between the edges `V` and the edges `E` or `W`: two sharing an input or an output are equal. -/
 def NoConf (V W E : PE) : Prop := ∀ e ∈ V, ∀ e' ∈ E ++ W, (e.1 = e'.1 ∨ e.2 = e'.2) → e = e'
 
-/-- The per-call error: `|V| / (|state| − Lmax)`. -/
-def δ (V : PE) (Lmax : ℕ) : ℝ≥0∞ :=
-  V.length * ((Fintype.card KeccakState - Lmax : ℕ) : ℝ≥0∞)⁻¹
 
 /-! ### Lookups -/
 
@@ -406,6 +403,225 @@ theorem close_fresh' {β γ : Type} {l₁ l₂ Vout : List S} {Lmax : ℕ} (hsub
 
 end Generic
 
+/-! ## The two runs -/
+
+/-- The per-call error: `|V| / (|state| − Lmax)`. -/
+abbrev δ (V : PE) (Lmax : ℕ) : ℝ≥0∞ := V.length * cInv KeccakState Lmax
+
+theorem fl_none {S : Type} [DecidableEq S] {l : List (S × S)} {x : S} (h : forwardLookup l x = none) :
+    ∀ e ∈ l, e.1 ≠ x := by
+  induction l with
+  | nil => simp
+  | cons e l ih =>
+    obtain ⟨a, b⟩ := e
+    simp only [forwardLookup] at h
+    split_ifs at h with hax
+    intro e he
+    rcases List.mem_cons.1 he with rfl | he
+    · exact hax
+    · exact ih h e he
+
+theorem il_none {S : Type} [DecidableEq S] {l : List (S × S)} {y : S} (h : inverseLookup l y = none) :
+    ∀ e ∈ l, e.2 ≠ y := by
+  induction l with
+  | nil => simp
+  | cons e l ih =>
+    obtain ⟨a, b⟩ := e
+    simp only [inverseLookup] at h
+    split_ifs at h with hby
+    intro e he
+    rcases List.mem_cons.1 he with rfl | he
+    · exact hby
+    · exact ih h e he
+
+theorem err_step {Q : ℕ} (hQ : 1 ≤ Q) (V : PE) (Lmax : ℕ) :
+    ((Q - 1 : ℕ) : ℝ≥0∞) * δ V Lmax + V.length * cInv KeccakState Lmax = Q * δ V Lmax ∧
+      2 * ((Q - 1 : ℕ) : ℝ≥0∞) * δ V Lmax + 2 * V.length * cInv KeccakState Lmax = 2 * Q * δ V Lmax := by
+  have h : ((Q - 1 : ℕ) : ℝ≥0∞) + 1 = Q := by exact_mod_cast Nat.sub_add_cancel hQ
+  constructor
+  · rw [← h]; ring
+  · rw [← h]; ring
+
+/-- **The two runs are close**: the simulator's oracle with `V` programmed in front of `W`, and the private lookup
+of `V` in front of the simulator's oracle with `W`, on the edges alone. -/
+theorem close_both (V W : PE) {Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState) {α : Type}
+    (oa : OracleComp RandomPermutationOracles α) :
+    ∀ (Q : ℕ), QueryCostAtMost oa permutationCallCost Q → ∀ E : PE, NoConf V W E →
+      E.length + V.length + W.length + Q ≤ Lmax →
+      CloseF ((simulateQ (progE (V ++ W)) oa).run E) ((simulateQ (privE V W) oa).run E) (Q * δ V Lmax) ∧
+        CloseF ((simulateQ (privE V W) oa).run E) ((simulateQ (progE (V ++ W)) oa).run E)
+          (2 * Q * δ V Lmax) := by
+  induction oa using OracleComp.inductionOn with
+  | pure a =>
+    intro Q _ E _ _
+    simp only [simulateQ_pure, StateT.run_pure]
+    exact ⟨(CloseF.refl _).mono bot_le, (CloseF.refl _).mono bot_le⟩
+  | query_bind t k ih =>
+    intro Q hQ E hNC hlen
+    rw [isWeightBound_query_bind_iff] at hQ
+    rw [run_qb, run_qb]
+    rcases t with n | (x | y)
+    · have hQ' : ∀ u, QueryCostAtMost (k u) permutationCallCost Q := fun u ↦ by
+        simpa [permutationCallCost] using hQ.2 u
+      have e₁ : (progE (V ++ W) (.inl n)).run E =
+          (fun u ↦ (u, E)) <$> (liftM (unifSpec.query n) : ProbComp (Fin (n + 1))) := rfl
+      have e₂ : (privE V W (.inl n)).run E =
+          (fun u ↦ (u, E)) <$> (liftM (unifSpec.query n) : ProbComp (Fin (n + 1))) := rfl
+      rw [e₁, e₂, bind_map_left, bind_map_left]
+      exact ⟨bind_left_const _ fun u ↦ (ih u Q (hQ' u) E hNC hlen).1,
+        bind_left_const _ fun u ↦ (ih u Q (hQ' u) E hNC hlen).2⟩
+    · have hQ1 : 1 ≤ Q := by simpa [permutationCallCost] using hQ.1
+      have hQ' : ∀ u, QueryCostAtMost (k u) permutationCallCost (Q - 1) := fun u ↦ by
+        simpa [permutationCallCost] using hQ.2 u
+      rcases hfx : forwardLookup (E ++ (V ++ W)) x with _ | y
+      · have h3 := hfx
+        rw [forwardLookup_append, forwardLookup_append] at h3
+        have hE : forwardLookup E x = none := by cases h : forwardLookup E x <;> simp_all
+        have hV : forwardLookup V x = none := by cases h : forwardLookup V x <;> simp_all
+        have hW : forwardLookup W x = none := by cases h : forwardLookup W x <;> simp_all
+        have hEW : forwardLookup (E ++ W) x = none := by rw [forwardLookup_append, hE, hW]; rfl
+        have e₁ : (progE (V ++ W) (.inr (.forward x))).run E =
+            (fun z ↦ (z, (x, z) :: E)) <$> uniformAvoiding ((E ++ (V ++ W)).map Prod.snd) :=
+          permWith_fwd_none hfx
+        have e₂ : (privE V W (.inr (.forward x))).run E =
+            (fun z ↦ (z, (x, z) :: E)) <$> uniformAvoiding ((E ++ W).map Prod.snd) := by
+          simp only [privE, hV]
+          exact permWith_fwd_none hEW
+        rw [e₁, e₂]
+        have hsub : ∀ z ∈ (E ++ W).map Prod.snd, z ∈ (E ++ (V ++ W)).map Prod.snd := by
+          intro z hz
+          simp only [List.map_append, List.mem_append] at hz ⊢
+          rcases hz with h | h
+          · exact Or.inl h
+          · exact Or.inr (Or.inr h)
+        have hex : ∀ z ∈ (E ++ (V ++ W)).map Prod.snd, z ∉ (E ++ W).map Prod.snd → z ∈ V.map Prod.snd := by
+          intro z hz hz'
+          simp only [List.map_append, List.mem_append, not_or] at hz hz' ⊢
+          rcases hz with h | h | h
+          · exact absurd h hz'.1
+          · exact h
+          · exact absurd h hz'.2
+        have hl₁ : ((E ++ (V ++ W)).map Prod.snd).length ≤ Lmax := by
+          simp only [List.length_map, List.length_append]; omega
+        have hl₂ : ((E ++ W).map Prod.snd).length ≤ Lmax := by
+          simp only [List.length_map, List.length_append]; omega
+        have hnc : ∀ z, z ∉ (E ++ (V ++ W)).map Prod.snd → NoConf V W ((x, z) :: E) := by
+          intro z hz e he e' he' hshare
+          simp only [List.cons_append, List.mem_cons] at he'
+          rcases he' with rfl | he'
+          · rcases hshare with h1 | h2
+            · exact absurd h1 (fl_none hV e he)
+            · refine absurd ?_ hz
+              simp only [List.map_append, List.mem_append, List.mem_map]
+              exact Or.inr (Or.inl ⟨e, he, h2⟩)
+          · exact hNC e he e' he' hshare
+        have hlen' : ∀ z, ((x, z) :: E).length + V.length + W.length + (Q - 1) ≤ Lmax := by
+          intro z; simp only [List.length_cons]; omega
+        have hVl : (V.map Prod.snd).length = V.length := List.length_map _
+        constructor
+        · refine (close_fresh hsub hex hl₁ hl₂ hL (fun z ↦ (z, (x, z) :: E)) _ _ _
+            fun z hz ↦ (ih z (Q - 1) (hQ' z) _ (hnc z hz) (hlen' z)).1).mono (le_of_eq ?_)
+          rw [hVl]; exact (err_step hQ1 V Lmax).1
+        · refine (close_fresh' hsub hex hl₁ hl₂ hL (fun z ↦ (z, (x, z) :: E)) _ _ _
+            fun z hz ↦ (ih z (Q - 1) (hQ' z) _ (hnc z hz) (hlen' z)).2).mono (le_of_eq ?_)
+          rw [hVl]; exact (err_step hQ1 V Lmax).2
+      · obtain ⟨e₁, e₂⟩ := fwd_some hNC hfx
+        rw [e₁, e₂, pure_bind, pure_bind]
+        have h := ih y (Q - 1) (hQ' y) E hNC (by omega)
+        refine ⟨h.1.mono ?_, h.2.mono ?_⟩
+        · gcongr; omega
+        · gcongr; omega
+    · have hQ1 : 1 ≤ Q := by simpa [permutationCallCost] using hQ.1
+      have hQ' : ∀ u, QueryCostAtMost (k u) permutationCallCost (Q - 1) := fun u ↦ by
+        simpa [permutationCallCost] using hQ.2 u
+      rcases hfy : inverseLookup (E ++ (V ++ W)) y with _ | x
+      · have h3 := hfy
+        rw [inverseLookup_append, inverseLookup_append] at h3
+        have hE : inverseLookup E y = none := by cases h : inverseLookup E y <;> simp_all
+        have hV : inverseLookup V y = none := by cases h : inverseLookup V y <;> simp_all
+        have hW : inverseLookup W y = none := by cases h : inverseLookup W y <;> simp_all
+        have hEW : inverseLookup (E ++ W) y = none := by rw [inverseLookup_append, hE, hW]; rfl
+        have e₁ : (progE (V ++ W) (.inr (.inverse y))).run E =
+            (fun z ↦ (z, (z, y) :: E)) <$> uniformAvoiding ((E ++ (V ++ W)).map Prod.fst) :=
+          permWith_inv_none hfy
+        have e₂ : (privE V W (.inr (.inverse y))).run E =
+            (fun z ↦ (z, (z, y) :: E)) <$> uniformAvoiding ((E ++ W).map Prod.fst) := by
+          simp only [privE, hV]
+          exact permWith_inv_none hEW
+        rw [e₁, e₂]
+        have hsub : ∀ z ∈ (E ++ W).map Prod.fst, z ∈ (E ++ (V ++ W)).map Prod.fst := by
+          intro z hz
+          simp only [List.map_append, List.mem_append] at hz ⊢
+          rcases hz with h | h
+          · exact Or.inl h
+          · exact Or.inr (Or.inr h)
+        have hex : ∀ z ∈ (E ++ (V ++ W)).map Prod.fst, z ∉ (E ++ W).map Prod.fst → z ∈ V.map Prod.fst := by
+          intro z hz hz'
+          simp only [List.map_append, List.mem_append, not_or] at hz hz' ⊢
+          rcases hz with h | h | h
+          · exact absurd h hz'.1
+          · exact h
+          · exact absurd h hz'.2
+        have hl₁ : ((E ++ (V ++ W)).map Prod.fst).length ≤ Lmax := by
+          simp only [List.length_map, List.length_append]; omega
+        have hl₂ : ((E ++ W).map Prod.fst).length ≤ Lmax := by
+          simp only [List.length_map, List.length_append]; omega
+        have hnc : ∀ z, z ∉ (E ++ (V ++ W)).map Prod.fst → NoConf V W ((z, y) :: E) := by
+          intro z hz e he e' he' hshare
+          simp only [List.cons_append, List.mem_cons] at he'
+          rcases he' with rfl | he'
+          · rcases hshare with h1 | h2
+            · refine absurd ?_ hz
+              simp only [List.map_append, List.mem_append, List.mem_map]
+              exact Or.inr (Or.inl ⟨e, he, h1⟩)
+            · exact absurd h2 (il_none hV e he)
+          · exact hNC e he e' he' hshare
+        have hlen' : ∀ z, ((z, y) :: E).length + V.length + W.length + (Q - 1) ≤ Lmax := by
+          intro z; simp only [List.length_cons]; omega
+        have hVl : (V.map Prod.fst).length = V.length := List.length_map _
+        constructor
+        · refine (close_fresh hsub hex hl₁ hl₂ hL (fun z ↦ (z, (z, y) :: E)) _ _ _
+            fun z hz ↦ (ih z (Q - 1) (hQ' z) _ (hnc z hz) (hlen' z)).1).mono (le_of_eq ?_)
+          rw [hVl]; exact (err_step hQ1 V Lmax).1
+        · refine (close_fresh' hsub hex hl₁ hl₂ hL (fun z ↦ (z, (z, y) :: E)) _ _ _
+            fun z hz ↦ (ih z (Q - 1) (hQ' z) _ (hnc z hz) (hlen' z)).2).mono (le_of_eq ?_)
+          rw [hVl]; exact (err_step hQ1 V Lmax).2
+      · obtain ⟨e₁, e₂⟩ := inv_some hNC hfy
+        rw [e₁, e₂, pure_bind, pure_bind]
+        have h := ih x (Q - 1) (hQ' x) E hNC (by omega)
+        refine ⟨h.1.mono ?_, h.2.mono ?_⟩
+        · gcongr; omega
+        · gcongr; omega
+
+/-! ## Programming is a private lookup -/
+
+/-- **Programming `V` in front of `W` is within `Q δ` of keeping `V` private** (output and the permutation's edges,
+every `[0, 1]`-valued observation). -/
+theorem close_prog_emulate (V W : PE) {Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState) {α : Type}
+    (oa : OracleComp RandomPermutationOracles α) {Q : ℕ} (hQ : QueryCostAtMost oa permutationCallCost Q)
+    (E : PE) (hNC : NoConf V W E) (hlen : E.length + V.length + W.length + Q ≤ Lmax) :
+    CloseF ((fun z ↦ (z.1, z.2.1)) <$> (simulateQ progImpl oa).run (E, V ++ W))
+      ((fun z ↦ (z.1, z.2.1)) <$> (simulateQ progImpl (simulateQ (emulate V) oa)).run (E, W)) (Q * δ V Lmax) := by
+  rw [run_progImpl, run_emulate, Functor.map_map, Functor.map_map]
+  simpa using (close_both V W hL oa Q hQ E hNC hlen).1
+
+/-- **Keeping `V` private is within `2 Q δ` of programming it in front of `W`.** -/
+theorem close_emulate_prog (V W : PE) {Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState) {α : Type}
+    (oa : OracleComp RandomPermutationOracles α) {Q : ℕ} (hQ : QueryCostAtMost oa permutationCallCost Q)
+    (E : PE) (hNC : NoConf V W E) (hlen : E.length + V.length + W.length + Q ≤ Lmax) :
+    CloseF ((fun z ↦ (z.1, z.2.1)) <$> (simulateQ progImpl (simulateQ (emulate V) oa)).run (E, W))
+      ((fun z ↦ (z.1, z.2.1)) <$> (simulateQ progImpl oa).run (E, V ++ W)) (2 * Q * δ V Lmax) := by
+  rw [run_emulate, run_progImpl, Functor.map_map, Functor.map_map]
+  simpa using (close_both V W hL oa Q hQ E hNC hlen).2
+
 end
+
+/-- info: 'V5zCore.PlainZkTable.Emulate.close_prog_emulate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms close_prog_emulate
+
+/-- info: 'V5zCore.PlainZkTable.Emulate.close_emulate_prog' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms close_emulate_prog
 
 end V5zCore.PlainZkTable.Emulate
