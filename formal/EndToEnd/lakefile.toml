@@ -55,6 +55,7 @@ root = "Kc3CircuitTest.Dump"
 name = "Kc5Circuit"
 srcDir = "../Kc5Circuit"
 globs = ["Kc5Circuit", "Kc5Circuit.+"]
+leanOptions = { warningAsError = true, linter.deprecated = false }
 
 # The differential test of v5z's wiring against `crates/membership/quotient/examples/dump_v5z_circuit.rs`.
 [[lean_exe]]
@@ -215,6 +216,7 @@ root = "PcsQuotientTest.WiringCheck"
 name = "PcsQuotient5"
 srcDir = "../Statement5"
 globs = ["PcsQuotient5", "PcsQuotient5.+"]
+leanOptions = { warningAsError = true, linter.deprecated = false }
 
 # v5z's differential test against the Rust (`formal/Statement5/PcsQuotient5Test/Differential.lean`), on the vectors
 # `crates/membership/quotient/examples/v5z_statement_vectors.rs` writes.
@@ -464,6 +466,7 @@ leanOptions = { warningAsError = true }
 name = "MerkleHide"
 srcDir = "../MerkleHide"
 globs = ["MerkleHide", "MerkleHide.+"]
+leanOptions = { warningAsError = true }
 
 # v5z's soundness algebra (`docs/LEAN_V5Z_PLAN.md` WP-J1, WP-J2; `docs/membership/V5Z_POLES.md`): cleared numerators
 # at distinct labels, the linear copy argument's residues, the merge by `Y³ ∉ K`, the residue equations, the peeling
@@ -472,6 +475,7 @@ globs = ["MerkleHide", "MerkleHide.+"]
 name = "Kc5"
 srcDir = "../Kc5"
 globs = ["Kc5", "Kc5.+"]
+leanOptions = { warningAsError = true }
 
 # v5z (`docs/LEAN_V5Z_PLAN.md` WP-F): Lemma 2's coupling of two masked views, adaptive, and the uniform first
 # block (`formal/Coupling`).
@@ -487,6 +491,7 @@ leanOptions = { warningAsError = true }
 name = "PlainView"
 srcDir = "../PlainView"
 globs = ["PlainView", "PlainView.+"]
+leanOptions = { warningAsError = true }
 
 # WP-A of `docs/LEAN_V5Z_PLAN.md` (`formal/ZkAlg`): over abstract `K ⊂ E` with `[E : K] = 3`, the Frobenius and the
 # trace, Lemma 4 (a)–(c) of `docs/ZK_PLAIN_WHIR.md`, the cube's `eq` and its lane–in-lane split, the novel basis,
@@ -504,6 +509,7 @@ leanOptions = { warningAsError = true }
 name = "MaskBad"
 srcDir = "../MaskBad"
 globs = ["MaskBad", "MaskBad.+"]
+leanOptions = { warningAsError = true }
 # WP-C of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskHA`): Lemma 3 for `W`'s `h, a` layout (`docs/ZK_PLAIN_WHIR.md` §3):
 # under (N0)–(N5), every data difference with a zero claim is cancelled in the plain WHIR view by a mask
 # (`V5zCore.Layout.Cancels`), and (V5)'s first block is free (`BlockFree`).
@@ -538,6 +544,7 @@ leanOptions = { warningAsError = true }
 name = "Kc5Cantor"
 srcDir = "../Kc5Cantor"
 globs = ["Kc5Cantor"]
+leanOptions = { warningAsError = true }
 
 # WP-N of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5Reveal`; `docs/membership/V5Z_HIDING.md`): the revealed values
 # `(X, C, Y, V)` are exactly uniform on `E⁴` over the padding rows' `c`- and `e`-words, off a set of `x`-words of
@@ -582,6 +589,7 @@ leanOptions = { warningAsError = true }
 name = "Evm5"
 srcDir = "../Evm5"
 globs = ["Evm5", "Evm5.+"]
+leanOptions = { warningAsError = true, linter.deprecated = false }
 
 # WP-O of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5FS`): v5z's Fiat–Shamir phase in the random-permutation model (the
 # transcript `membership-v5z`, its challenges and revealed scalars near-uniform; the openings' sponges), after
@@ -590,4 +598,13 @@ globs = ["Evm5", "Evm5.+"]
 name = "Zk5FS"
 srcDir = "../Zk5FS"
 globs = ["Zk5FS", "Zk5FS.+"]
+leanOptions = { warningAsError = true }
+
+# v5z's end theorems in one library (`formal/V5z`): `V5z.End.knowledgeSoundness`, `ksBound_le`, `zeroKnowledge`,
+# `contract_iff_verifier`, `poleCondition`, restated from `Soundness5`, `ZK5End`, `Evm5`, `Kc5Circuit` with their
+# hypotheses and axiom checks. `formal/v5z-build.sh` builds it with every v5z library.
+[[lean_lib]]
+name = "V5z"
+srcDir = "../V5z"
+globs = ["V5z", "V5z.+"]
 leanOptions = { warningAsError = true }

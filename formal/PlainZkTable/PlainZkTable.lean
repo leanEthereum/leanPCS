@@ -10,3 +10,13 @@ import PlainZkTable.RepresentCompose
 import PlainZkTable.PairCoins
 import PlainZkTable.BadProb
 import PlainZkTable.PrefixWhir
+import PlainZkTable.PrefixDefs
+import PlainZkTable.PrefixHist
+import PlainZkTable.Represent
+import PlainZkTable.RepresentReplay
+import PlainZkTable.RepresentRun
+import PlainZkTable.CoupleTrace
+import PlainZkTable.CoupleBad
+import PlainZkTable.AdaptGame
+import PlainZkTable.AdaptRep
+import PlainZkTable.AdaptRepRun

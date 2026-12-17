@@ -2655,7 +2655,7 @@ fn subset_upper_of<M: Copy + Send + Sync + Add<Output = M> + Default>(bases: &[S
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Split column transforms (`crate::protocol`'s reduction): the layers above a leaf on a whole column, and one
+// Split column transforms (written for the earlier membership prover): the layers above a leaf on a whole column, and one
 // leaf's own layers on one block, so that a caller can fuse its own pointwise work between a forward transform's
 // last layers and an inverse transform's first, a block in cache, rather than make a pass over memory for each.
 // [`values_from`] is [`values_upper_many`] (one column) then [`values_leaf`] on each block of [`LEAF_WORDS`];

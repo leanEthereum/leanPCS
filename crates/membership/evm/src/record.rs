@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::ops::{Add, Mul};
 
 use primitives::field::F192;
-use quotient::protocol::Scalar;
+use quotient::scalar::Scalar;
 
 /// The most scalars a transcript step absorbs (the reduction absorbs at most four: the three row values `X`, `C`,
 /// `V + Y` at `t`, and `next`).

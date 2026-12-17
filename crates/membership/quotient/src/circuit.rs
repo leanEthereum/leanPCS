@@ -13,7 +13,8 @@
 //!
 //! The product is of the row's first cell `X` (role 0, the cell the copy argument reads at `t`) and `C` (role 2), the
 //! rest is `V + Y`: the verifier needs the row's values at `t` only through `X`, `C` and `V + Y`, three linear forms
-//! of the row's four polynomials that one claim of the witness table binds ([`crate::protocol`]).
+//! of the row's four polynomials that one claim of the witness table bound in the earlier protocol
+//! (`docs/membership/PROTOCOL.md`; v5z, [`crate::v5z`], relabels the circuit on the half domain).
 //!
 //! **The public values** are eight `K`-words ([`crate::statement::Statement::words`]), each packed from its 64
 //! bits by 63 rows of Horner's rule (`(X, Y, C) = (3, b, acc)`: `V = b + 2 acc`, `2` the generator of `K`'s
@@ -21,11 +22,11 @@
 //! [`PUBLIC_ROWS`] rows are **anchors**: anchor `k` is `(0, 0, s_k)`, its `C` cell on the cycle of `s_k`, the
 //! packed word `k` for `k < 8`, then the constants `0`, `1` and `3`, whose anchors read their constant as `Y` too:
 //! `(0, 1, 1)` and `(0, 3, 3)`. The verifier pins the anchors' `C` cells to those values ([`anchor_cell`],
-//! `crate::protocol`), which pins every cell on their cycles.
+//! [`crate::v5z::verifier`]), which pins every cell on their cycles.
 //!
 //! **Every cycle of more than one cell holds a cell that is neither a row's first (`X`) cell nor a pinned one**,
-//! outside the random rows ([`Circuit::errors_have_their_own_poles`], which [`crate::protocol::Index::new`]
-//! asserts): the protocol's soundness needs it. A row's output cycle holds its `V` cell; the zero's holds the anchors'
+//! outside the random rows ([`Circuit::errors_have_their_own_poles`], which the earlier protocol's index asserted; v5z's
+//! condition: [`crate::v5z::circuit::pole_condition_holds`]): the protocol's soundness needs it. A row's output cycle holds its `V` cell; the zero's holds the anchors'
 //! `Y` cells; the one's and the three's hold their anchors' `Y` cells, which is why those anchors read their constant
 //! twice. No random row carries the condition.
 
@@ -387,7 +388,7 @@ impl Circuit {
     /// the `X` cells and the pinned ones, to the logarithmic derivative plus a multiple of the gate's or the pin's
     /// error over `d d'`; walking a cycle from a cell of neither kind, each error is then the only term with a pole on
     /// the line of its cell, so the sum vanishes identically in `α, β` only if every error is zero
-    /// (`crate::protocol`, `docs/membership/PROTOCOL.md`).
+    /// (`docs/membership/PROTOCOL.md`).
     pub fn errors_have_their_own_poles(&self) -> bool {
         let pinned = |cell: usize| cell % 4 == 2 && cell / 4 < PUBLIC_ROWS;
         let mut random = vec![false; self.rows.len()];

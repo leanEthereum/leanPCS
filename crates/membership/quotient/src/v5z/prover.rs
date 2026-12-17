@@ -14,6 +14,7 @@
 //!    as they are made, [`layout::data_columns`], then the masks, [`layout::kernel_masks`]), committed.
 //! 5. `s`; `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`, `next_u, next_v = σ_u(s), σ_v(s)`; `c_0, c_23, r`.
 
+use fiat_shamir::merkle::Hash;
 use primitives::field::{F64, F192};
 
 use super::circuit::{HalfCircuit, pin_interpolant, rows_vanishing};
@@ -24,7 +25,7 @@ use crate::circuit::anchor_values;
 use crate::domain::{chain, point};
 use crate::ntt::{self, Ex8, Kx8};
 use crate::opening::{self, Commitment, Committed};
-use crate::protocol::{add_mixed, cells_digest, div_x, evaluate_interleaved, fresh_seed, mul_x_word};
+use crate::poly::{add_mixed, div_x, evaluate_interleaved, mul_x_word};
 use crate::statement::Statement;
 use crate::transcript::{Proof, ProverChain};
 
@@ -64,6 +65,51 @@ impl Randomness {
             .collect();
         Self { padding, key }
     }
+}
+
+/// The tag of the cells' digest ([`cells_digest`]), the earlier membership protocol's.
+const KDF_CELLS: &[u8] = b"pcs-quotient-kdf-v3-cells";
+
+/// The cells' digest the key binds ([`Randomness::derive`]): Keccak-256 of its tag, the number of cells, and the
+/// digests of their runs of `2^12` cells (each the Keccak-256 of its cells' words, 8 little-endian bytes each), the
+/// runs hashed in parallel.
+fn cells_digest(cells: &[F64]) -> Hash {
+    const RUN: usize = 1 << 12;
+    /// Whole runs a task hashes together, as the batched Keccak-256 takes them (`hash_many`: the same digests).
+    const BATCH: usize = 16;
+    let bytes = |run: &[F64]| -> Vec<u8> { run.iter().flat_map(|w| w.0.to_le_bytes()).collect() };
+    let whole = cells.len() / RUN;
+    let mut runs = vec![[0u8; 32]; cells.len().div_ceil(RUN)];
+    parallel::chunks_mut(&mut runs[..whole], BATCH, |b, out| {
+        let words = &cells[b * BATCH * RUN..(b * BATCH + out.len()) * RUN];
+        // The words' little-endian bytes: on a little-endian target, their memory.
+        #[cfg(target_endian = "little")]
+        // SAFETY: `F64` is a transparent `u64`; the bytes of the words, read as they lie.
+        let data = unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), 8 * words.len()) };
+        #[cfg(not(target_endian = "little"))]
+        let data = &bytes(words)[..];
+        primitives::hash::hash_many(data, 8 * RUN, out.as_flattened_mut());
+    });
+    if whole < runs.len() {
+        runs[whole] = primitives::hash::hash(&bytes(&cells[whole * RUN..]));
+    }
+    let mut hasher = primitives::hash::Hasher::new();
+    hasher.update(KDF_CELLS).update(&(cells.len() as u64).to_le_bytes());
+    runs.iter().for_each(|digest| {
+        hasher.update(digest);
+    });
+    hasher.finalize()
+}
+
+/// A proof's 32-byte seed from the operating system's generator (`rand`'s `OsRng`, that is `getrandom`), which
+/// keeps no state in the process: a forked process does not repeat it. [`prove`] draws one per proof.
+pub fn fresh_seed() -> [u8; 32] {
+    use rand::TryRngCore;
+    let mut seed = [0; 32];
+    rand::rngs::OsRng
+        .try_fill_bytes(&mut seed)
+        .expect("the operating system's random generator");
+    seed
 }
 
 /// The two tables a proof commits, kept to be opened once each ([`super::verifier::open`] takes them by value).

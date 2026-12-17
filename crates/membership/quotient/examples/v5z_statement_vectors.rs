@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! Test vectors for the differential test of membership **v5z** (`docs/membership/V5Z.md`; the Lean side in
 //! `formal/Statement5`): statements and proofs, honest and tampered, with what the Rust verifier makes of them, as
-//! `examples/statement_vectors.rs` writes them for today's protocol.
+//! the earlier membership protocol's generator (`examples/statement_vectors.rs`, removed) wrote them.
 //!
 //! `cargo run --release -p quotient --example v5z_statement_vectors -- OUT [--index] [--full]`
 //!
@@ -276,7 +276,7 @@ fn small13() -> Circuit {
     b.finish(13, &public_words(&x, &x))
 }
 
-/// A circuit of one Keccak-256 of a 64-byte block, `root = H(x ‖ x)` (as `protocol.rs`'s test `toy`).
+/// A circuit of one Keccak-256 of a 64-byte block, `root = H(x ‖ x)` (as `v5z/tests.rs`'s `toy`).
 fn toy() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
