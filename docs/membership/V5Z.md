@@ -122,8 +122,9 @@ statistically zero knowledge, within `ε_W + ε_T + ε_rev + ε_ROM` (each `≲ 
 true randomness.
 
 - **Revealed values** ([`V5Z_HIDING.md`](V5Z_HIDING.md)): `(X, C, Y, V)` is uniform on `E^4` given the statement,
-  by the padding rows (`X, C` through `ũ`'s padding words; `Y, V` affine in the padding rows' `Y` words given those),
-  except for `(s, α)` in a set of probability `ε_rev`. `next_u, next_v` are public functions of `s`;
+  by the padding rows: given their `X` words, `(X, C, Y + V)` is affine in their `C` words and onto `E^3`, and `Y` in
+  their `Y` words (which move `Y` and `V` alike), except for `s ∈ K` or `X` words in a set of probability
+  `|K|^{11 − 315,689}`: `ε_rev ≤ 2^-128`, whatever `α`. `next_u, next_v` are public functions of `s`;
   the three claims' values are functions of the revealed values and the coins.
 - **`W`'s opening**: Theorem 1 of [`ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) (one opening, the claim point a function
   of public values): given the claim's value it reveals nothing more (`ε_W`).
@@ -145,7 +146,8 @@ inversion (to measure).
 
 ## 6. To do
 
-- The pole condition on v5's wiring (check and proof), the revealed values' uniformity (test and bound).
+- The pole condition on v5's wiring (check and proof); the revealed values' uniformity is proved and tested
+  ([`V5Z_HIDING.md`](V5Z_HIDING.md)).
 - The protocol in Rust (`crates/membership`: prover, `reduce`, transcript, openings), the contract and its gas.
 - The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): soundness, and zero knowledge with a model of plain
   WHIR's view in place of the `PcsZeroKnowledge` hypothesis.
