@@ -99,9 +99,23 @@ the end statements to use are `theorem1_of_prefix`, `theorem5_of_prefix`.
   leaf digests as `leaves keccakChain (rowOf …)`; `qp n` from `E2ECompleteness`'s block counts (`queryCost_post`).
   `rev` (the leaves an output reveals) is a parameter, for the prefix views to fix. They plug into
   `theorem1_of_prefix`, `theorem5_of_prefix` as `represents_W`/`represents_T` and `repGame_queries`.
-* The prefix view of that game: `cong` and `block` are WP-G's factorization at prefixes (each prover call a function
-  of the view at the coins read so far: `κ ds` the prover's outputs so far makes `cong` immediate, and `block` asks
-  that these outputs be a function of `view c` for completions `c` of the coins read).
+* **The prefix views** (`PrefixWhir.lean`). `repTGame` itself has **no prefix view with informative classes**: a
+  restart query `.inl dg` sends every state to `(dg, [], none)`, so `cong` forces that state's class to determine
+  every class, and `mono` fails there (the output, hence `rev`, is dropped). So the views are built for the
+  **history game** `Γ.histG` (any table game `Γ`): its state is the queries and answers so far and the leaves
+  revealed (`newRev`: the leaves whose rows agree on any two tables giving the step's answer to the same queries); its
+  answer is `Γ`'s from the state `Γ` reaches on the table over the queries (`replay`). **Same real game**
+  (`realExp_histG`, a state projection), so `represents`/`queries` carry over from `repTGame`. **`histView`**: `κ` the
+  prover's outputs so far on the table (`κH`); `cong`, `rows`, `mono`, `revealed₀` proved; `good` = at (N2) points
+  Lemma 2's shift between data with equal claims, and every unrevealed leaf has coins with (V5) whose view refines the
+  class; `bad s d` = some table's step leaves `good`; `block`, `good₀` (`blockFreeW`, `blockFreeT`: (V5) coins at every
+  leaf, WP-E's counting) and the shifts (`histView_shifts`) proved. **`coinsOf L nq p z`**: the run's coins read off
+  the final state (`π` from the run's edges `edgeF`, a table of the run `runTable`, the start digests; `pathCoins` of
+  `openTrace`). **`theorem1_hist`, `theorem5_hist`**: Theorems 1 and 5 for the honest opening within
+  `2 · merkleTerm + 2 (10 / 2^128 + εfs)`, given only `hflag` (for `histView`'s `bad` and `coinsOf`) and `hfresh`.
+  `hflag` is where the **prefix congruence** goes (not proved): if the final coins are not in `BadStar`, every state
+  of the run is good, because the prover's outputs so far are a function of the view at every completion of the coins
+  read so far (WP-G at prefixes, the coins read a function of `π`'s answers), and `newRev` holds the opened leaves.
 * `badProb ≤ εbad` (`BadProb.lean`): **`badProb_repW`, `badProb_repT`: `≤ 10 / 2^128 + εfs`** for `repTGame` at
   (N2) points (`nq ≤ 254` queries, one out-of-domain point), and `theorem1_rep_bad`, `theorem5_rep_bad` with it. The
   prefix-bad set `BadStar` (bad coins, or scalars bad for some leaf: no `Q` missing it is good) has share at most
