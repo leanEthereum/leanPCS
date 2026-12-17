@@ -186,10 +186,8 @@ def adaptTGame {I σ : Type} (op : Table L.n → Commitment → I → Commitment
   DA := ADA Commitment (Option Compile.Proof)
   decDS := Classical.decEq _
   decDA := Classical.decEq _
-  step _ t := astep (Ω := Unit) (fun _ ↦ commitP L t) Prod.snd (fun _ _ a i ↦ openP L op t a i) ()
-  revealed _ s := match s.2 with
-    | .done _ i o => rev i o
-    | _ => ∅
+  step _ t := (adaptOracle (Ω := Unit) (fun _ ↦ commitP L t) Prod.snd (fun _ _ a i ↦ openP L op t a i) rev).step ()
+  revealed _ := (adaptOracle (Ω := Unit) (fun _ ↦ commitP L 0) Prod.snd (fun _ _ a i ↦ openP L op 0 a i) rev).revealed
   d₀ := as₀
   G _ _ dg := adaptG Q₁ Q₂ mid post dg
 
