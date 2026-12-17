@@ -415,3 +415,12 @@ name = "ZkAlg"
 srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
+
+# WP-N of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5Reveal`; `docs/membership/V5Z_HIDING.md`): the revealed values
+# `(X, C, Y, V)` are exactly uniform on `E⁴` over the padding rows' `c`- and `e`-words, off a set of `x`-words of
+# probability at most `|K|^(11 − N)`, over abstract `K ⊂ E` and abstract half-domain data.
+[[lean_lib]]
+name = "Zk5Reveal"
+srcDir = "../Zk5Reveal"
+globs = ["Zk5Reveal", "Zk5Reveal.+"]
+leanOptions = { warningAsError = true }
