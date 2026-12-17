@@ -12,7 +12,7 @@ uniformity), [`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md) (the Lean port).
 
 | | today | v5z |
 |---|---|---|
-| prover, 4 threads (h3) | 1.83 s | 1.85–2.0 s (prototype `MASK=m2`; the optimized `m5` being measured) |
+| prover, 4 threads (h3) | 1.83 s | 1.82 s (`examples/v5z_bench.rs`, 2026-12-17) |
 | tables | `W` `2^24`, `T` `2^28` | `W` `2^26` (masked), `T` `2^28` (kernel layout with partner lanes) |
 | claims | 3 | 3 |
 | revealed elements | 6 | 8 (**+3,072 gas** at 64 a byte) |
@@ -146,8 +146,13 @@ true randomness.
 
 The prover (`examples/v5_timing.rs`, 4 threads, h3, codewords kept), `MASK=m2` (the same table shapes, dense masks,
 a scatter pass): 2.02 s; `W`'s layout, commitment and opening 0.03 + 0.18 + 0.12 s, `h` and `q` 0.16 s, `T`'s layout
-0.13 s, commitment 0.78 s and opening 0.51 s. With `T` laid out in place and sparse masks (`MASK=m5`, being measured)
-about 1.85 s, against 1.83 s today (whose openings are not zero knowledge).
+0.13 s, commitment 0.78 s and opening 0.51 s. The prover (`v5z::prover`, `examples/v5z_bench.rs`), `T` written in
+place in fresh memory (`A_0`, `A_1`, `B_0` into their runs as they are made, then the masks alone, the rest of the
+partner lanes never written) and the PCS skipping zero runs: **1.82 s** (reduction 1.19 s, openings 0.63 s), against
+1.83 s today on the same host (whose openings are not zero knowledge); medians of three interleaved runs, idle h3,
+2026-12-17. Its stages: randomness 0.01 s; `W` 0.24 s (layout 0.04, commitment 0.18); `h` 0.04 s; `q` 0.15 s; the
+`b` correction with `T`'s data 0.04 s; `T`'s masks 0.02 s and commitment 0.69 s; openings `T` 0.48, `W` 0.13, index
+0.04 s. `T`'s commitment is mostly its codeword's Keccak leaves (`2^29` words), which no layout changes.
 
 Gas: two more elements than today (`Y` and `V` apart, two wiring values): **+3,072** at the floor's 64 gas a byte. The contract also computes `Z_{R'}(s + 1)`, the fixed coordinates' claim weights and the larger
 inversion (to measure).

@@ -162,6 +162,28 @@ name = "membership-wiring-check"
 srcDir = "../Statement"
 root = "PcsQuotientTest.WiringCheck"
 
+# v5z's statement (`docs/membership/V5Z.md`, `crates/membership/quotient/src/v5z`), `formal/Statement5`
+# (`PcsQuotient5`): the half-domain circuit's wiring and pole check (`peel`), the index, the masked layouts, the
+# transcript `membership-v5z`, the verifier's reduction to three claims, the verifier, the honest prover and its
+# randomness (ChaCha12 keyed by a Keccak-256 KDF), transcribed from the Rust.
+[[lean_lib]]
+name = "PcsQuotient5"
+srcDir = "../Statement5"
+globs = ["PcsQuotient5", "PcsQuotient5.+"]
+
+# v5z's differential test against the Rust (`formal/Statement5/PcsQuotient5Test/Differential.lean`), on the vectors
+# `crates/membership/quotient/examples/v5z_statement_vectors.rs` writes.
+[[lean_exe]]
+name = "membership-v5z-differential"
+srcDir = "../Statement5"
+root = "PcsQuotient5Test.Differential"
+
+# The deployed pole condition evaluated (`PcsQuotient5.P5zChecked`: `peel` on the membership circuit's padded wiring).
+[[lean_exe]]
+name = "membership-p5z-check"
+srcDir = "../Statement5"
+root = "PcsQuotient5Test.P5zCheck"
+
 # ---- The end-to-end libraries ----
 
 # `PcsQuotient.KnowledgeSoundness` from the random-permutation transfer and `SoundPcs`'s composition of the EIP's
@@ -384,6 +406,12 @@ srcDir = "../V5zCore"
 globs = ["V5zCore", "V5zCore.+"]
 leanOptions = { warningAsError = true }
 
+# WP-H (`docs/LEAN_V5Z_PLAN.md`): level 0's Merkle data in the random-permutation model, `ZK_PLAIN_WHIR.md` §3 "(V5)":
+# the real commitment against the hybrid with fresh leaf digests, the opened leaves' hashes answered on reveal.
+[[lean_lib]]
+name = "MerkleHide"
+srcDir = "../MerkleHide"
+globs = ["MerkleHide", "MerkleHide.+"]
 # v5z's soundness algebra (`docs/LEAN_V5Z_PLAN.md` WP-J1, WP-J2; `docs/membership/V5Z_POLES.md`): cleared numerators
 # at distinct labels, the linear copy argument's residues, the merge by `Y³ ∉ K`, the residue equations, the peeling
 # (P5z)'s theorem and the first challenge's `(2n + d)/|E|` count, proving `V5zCore.Kc5`'s statements.
@@ -423,4 +451,37 @@ leanOptions = { warningAsError = true }
 name = "MaskBad"
 srcDir = "../MaskBad"
 globs = ["MaskBad", "MaskBad.+"]
+# WP-D of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskKer`): Lemma 6 of `docs/ZK_PLAIN_WHIR.md` §9 for `T`'s kernel layout
+# with partner lanes (`V5zCore.tLayout`): `KConds → Cancels` and `BlockFree`, the masks in the sparse `M` of §9.4;
+# (C2) = (K3a) by kernel evaluation.
+[[lean_lib]]
+name = "MaskKer"
+srcDir = "../MaskKer"
+globs = ["MaskKer", "MaskKer.+"]
+leanOptions = { warningAsError = true }
+
+# WP-G of `docs/LEAN_V5Z_PLAN.md` (`formal/WhirView`): what one honest plain WHIR opening (mumbai's prover, run by
+# the Statement's `proveClaimWith`) shows of its table: level 0's lane rounds, `f₁`, the opened leaves and the tree,
+# and nothing else; a run sees its scripts and trees only along its own path.
+[[lean_lib]]
+name = "WhirView"
+srcDir = "../WhirView"
+globs = ["WhirView", "WhirView.+"]
+leanOptions = { warningAsError = true }
+
+# v5z's half domain on a Cantor basis (`docs/LEAN_V5Z_PLAN.md` WP-J3): `Kc5.Params.ofCantor5` (`T'` sums
+# low-degree polynomials to zero by `Kc3.sum_cells_eq_zero`) and the rounds' error at the deployed size. Apart
+# from `Kc5`, which needs only Mathlib and `V5zCore`, because it imports `Kc3.Cantor` (`QuotientSecurity`).
+[[lean_lib]]
+name = "Kc5Cantor"
+srcDir = "../Kc5Cantor"
+globs = ["Kc5Cantor"]
+
+# WP-N of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5Reveal`; `docs/membership/V5Z_HIDING.md`): the revealed values
+# `(X, C, Y, V)` are exactly uniform on `E⁴` over the padding rows' `c`- and `e`-words, off a set of `x`-words of
+# probability at most `|K|^(11 − N)`, over abstract `K ⊂ E` and abstract half-domain data.
+[[lean_lib]]
+name = "Zk5Reveal"
+srcDir = "../Zk5Reveal"
+globs = ["Zk5Reveal", "Zk5Reveal.+"]
 leanOptions = { warningAsError = true }

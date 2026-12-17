@@ -10,20 +10,21 @@
 //!    coefficients (degree `< 2n'`); the `b` correction (`V5.md` §2): `b = q_{n'} / ((D_u D_v)_{n'} + c_u c_v)`,
 //!    `q += b D_u D_v` from the index's `E_k`, so `q = A_0 + ζ A_1` (`ζ = Z' y`, `A_1 = Q_h / y`), and `P = y h + ζ b`
 //!    (`B_0 = y h`, `B_1 = b`).
-//! 4. `T` in the kernel layout with partner lanes ([`layout::kernel_table`], `2^(m+4)` words), committed.
+//! 4. `T` in the kernel layout with partner lanes (`2^(m+4)` fresh words: `A_0`, `A_1`, `B_0` written into their runs
+//!    as they are made, [`layout::data_columns`], then the masks, [`layout::kernel_masks`]), committed.
 //! 5. `s`; `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`, `next_u, next_v = σ_u(s), σ_v(s)`; `c_0, c_23, r`.
 
 use primitives::field::{F64, F192};
 
 use super::circuit::{HalfCircuit, pin_interpolant, rows_vanishing};
 use super::index::{Index, coset, half_offset};
-use super::layout::{self, STREAM_PADDING, TData, random_fill};
+use super::layout::{self, STREAM_PADDING, random_fill};
 use super::verifier::{Claims, Commitments, label, verify};
 use crate::circuit::anchor_values;
 use crate::domain::{chain, point};
 use crate::ntt::{self, Ex8, Kx8};
 use crate::opening::{self, Commitment, Committed};
-use crate::protocol::{add_mixed, cells_digest, div_x, evaluate_interleaved, fresh_seed, mul_x};
+use crate::protocol::{add_mixed, cells_digest, div_x, evaluate_interleaved, fresh_seed, mul_x_word};
 use crate::statement::Statement;
 use crate::transcript::{Proof, ProverChain};
 
@@ -298,7 +299,12 @@ pub(crate) fn prove_with_randomness(
     drop(span);
 
     // The b correction: q_{n'} + q_{2n'} + b ((D_u D_v)_{n'} + c_u c_v) = 0 (q_{2n'} = 0 before it).
+    // `T`, fresh (zero but where written): the b correction, `A_1` and `P` are written into its data runs as they are
+    // made ([`layout::data_columns`]), then its masks ([`layout::kernel_masks`]); no copy of the data.
     let span = tracing::info_span!("b").entered();
+    let mut t_words = tracing::info_span!("T alloc").in_scope(|| pcs_claim::FreshWords::new(1 << (m + 4)));
+    // SAFETY: `t_words` outlives the columns (dropped before it is committed), of distinct slots and groups.
+    let [t_q0, t_q1, t_p] = unsafe { layout::data_columns(t_words.as_mut_ptr(), m) };
     let target = F192::new(qc[0][np].0, qc[1][np].0, qc[2][np].0);
     let [d0, d1, d2] = index.b_denominator();
     let denominator = F192::from(d0) + alpha.mul_base(d1) + a2.mul_base(d2);
@@ -308,19 +314,39 @@ pub(crate) fn prove_with_randomness(
     );
     let b = target * denominator.inv();
     let powers = [b, b * alpha, b * a2, b * a2 * alpha, b * a2 * a2];
+    // A_0 = q's low half + Σ_k b α^k E_k's (and b α^4 at coefficient 0), into T.
     {
-        let mut halves = qc.iter_mut().map(|c| c.split_at_mut(np));
-        let [(l0, h0), (l1, h1), (l2, h2)] = std::array::from_fn(|_| halves.next().expect("three limbs"));
         let e = &index.e;
-        add_mixed(
-            [&mut *l0, &mut *l1, &mut *l2],
-            &[
-                (powers[0], &e[0][..np]),
-                (powers[1], &e[1][..np]),
-                (powers[2], &e[2][..np]),
-                (powers[3], &index.e3),
-            ],
-        );
+        let terms: Vec<(ntt::ESplat, &[F64])> = [
+            (powers[0], &e[0][..np]),
+            (powers[1], &e[1][..np]),
+            (powers[2], &e[2][..np]),
+            (powers[3], &index.e3[..]),
+        ]
+        .iter()
+        .map(|&(c, f)| (ntt::ESplat::new(c), f))
+        .collect();
+        let lo: [&[F64]; 3] = std::array::from_fn(|l| &qc[l][..np]);
+        let cols: Vec<&layout::Column> = t_q0.iter().collect();
+        layout::fill_columns(&cols, 1 << 12, |base, outs| {
+            for s in (0..outs[0].len()).step_by(8) {
+                let mut acc = ntt::MixedSum::default();
+                for (c, f) in &terms {
+                    acc.add(c, Kx8::load(&f[base + s..]));
+                }
+                for ((out, q), l) in outs.iter_mut().zip(&lo).zip(acc.reduce().limbs()) {
+                    (Kx8::load(&q[base + s..]) + l).store_to(&mut out[s..s + 8]);
+                }
+            }
+        });
+        for (&f, c) in layout::LIMB_SLOT.iter().zip([powers[4].c0, powers[4].c1, powers[4].c2]) {
+            t_words[layout::kernel_index(m, f, 0, 0, 0)] += F64(c);
+        }
+    }
+    {
+        let mut halves = qc.iter_mut().map(|c| &mut c[np..]);
+        let [h0, h1, h2] = std::array::from_fn(|_| halves.next().expect("three limbs"));
+        let e = &index.e;
         add_mixed(
             [&mut *h0, &mut *h1, &mut *h2],
             &[
@@ -329,57 +355,49 @@ pub(crate) fn prove_with_randomness(
                 (powers[2], &e[2][np..]),
             ],
         );
-        for (l, c) in [&mut *l0, &mut *l1, &mut *l2]
-            .into_iter()
-            .zip([powers[4].c0, powers[4].c1, powers[4].c2])
-        {
-            l[0] += F64(c);
-        }
     }
-    // q's coefficient 2n' and A_1 = Q_h / y: Q_h = (q[n'..] with q_{2n'} added at 0) + q_{2n'} Z', Z'/y = Σ_{j<n'} X_j.
+    // q's coefficient 2n' and A_1 = Q_h / y: Q_h = (q[n'..] with q_{2n'} added at 0) + q_{2n'} Z', Z'/y = Σ_{j<n'} X_j;
+    // A_1 into T.
     let q_top = b.mul_base(index.top);
     let top_limbs = [F64(q_top.c0), F64(q_top.c1), F64(q_top.c2)];
     {
         let mut scratch = unsafe { pcs_claim::mapped_words(np) };
-        for (column, &lc) in qc.iter_mut().zip(&top_limbs) {
+        for ((column, &lc), col) in qc.iter_mut().zip(&top_limbs).zip(&t_q1) {
             let high = &mut column[np..];
             high[0] += lc;
             let remainder = div_x(high, &mut scratch);
             assert!(remainder.is_zero(), "b zeroes q's coefficient n'");
-            parallel::chunks_mut_zip(high, &scratch, 1 << 16, |_, a, s| {
-                for (a, &s) in a.iter_mut().zip(s) {
-                    *a = s + lc;
+            let scratch = &scratch;
+            layout::fill_columns(&[col], 1 << 16, |start, outs| {
+                for (o, &s) in outs[0].iter_mut().zip(&scratch[start..]) {
+                    *o = s + lc;
                 }
             });
         }
     }
-    // P = y h + ζ b: B_0 = y h (its coefficient n' is h's top one, zero when Σ_{T'} h is), B_1 = b.
-    let mut overflow = [F64::ZERO; 3];
-    let pc: [Vec<F64>; 3] = std::array::from_fn(|l| {
-        let mut out = unsafe { pcs_claim::mapped_words(np) };
-        overflow[l] = mul_x(&hc[l], &mut out);
-        out
+    drop(qc);
+    // P = y h + ζ b: B_0 = y h (its coefficient n' is h's top one, zero when Σ_{T'} h is) into T, B_1 = b.
+    let overflow: [F64; 3] = std::array::from_fn(|l| {
+        let f = &hc[l][..];
+        layout::fill_columns(&[&t_p[l]], 1 << 16, |start, outs| {
+            for (i, o) in outs[0].iter_mut().enumerate() {
+                *o = mul_x_word(f, start + i);
+            }
+        });
+        f[np - 1]
     });
-    drop(hc);
+    drop((hc, t_q0, t_q1, t_p));
     let spill = cheat::spill(overflow);
     let b1 = [F64(b.c0) + spill[0], F64(b.c1) + spill[1], F64(b.c2) + spill[2]];
     drop(span);
 
-    // 4. T in the kernel layout with partner lanes, committed.
+    // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
-    let t_words = tracing::info_span!("T layout").in_scope(|| {
-        layout::kernel_table(
-            m,
-            &TData {
-                q: [&qc[0][..], &qc[1][..], &qc[2][..]],
-                p: [&pc[0][..], &pc[1][..], &pc[2][..]],
-                b1,
-            },
-            key,
-        )
+    tracing::info_span!("T layout").in_scope(|| {
+        layout::put_b1(m, &mut t_words, b1);
+        layout::kernel_masks(m, &mut t_words, key);
     });
-    drop((qc, pc));
-    let table = tracing::info_span!("T commit").in_scope(|| opening::commit(t_words, keep_codewords()));
+    let table = tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords()));
     ps.send_root(&table.root);
     ps.send(table.ood);
     drop(span);

@@ -945,6 +945,26 @@ unsafe fn tile_layers<T: Kind>(
     shift: usize,
     from_src: bool,
 ) {
+    // SAFETY: the caller's; line `u`'s rows are at `data`'s row `line(u)`.
+    unsafe { tile_layers_at(kind, &|u: usize| data.add(8 * line(u)), line, a, g, width, shift, from_src) }
+}
+
+/// [`tile_layers`] with line `u`'s rows at `at(u)` (a column in [`Blocks`]): `line(u)` its row in the column.
+///
+/// # Safety
+/// The tile's rows are the caller's own, `width` of them at each `at(u)`.
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+unsafe fn tile_layers_at<T: Kind>(
+    kind: &T,
+    at: &impl Fn(usize) -> *mut u64,
+    line: &impl Fn(usize) -> usize,
+    a: usize,
+    g: usize,
+    width: usize,
+    shift: usize,
+    from_src: bool,
+) {
     let lines = 1usize << g;
     // SAFETY: the tile's rows, the caller's.
     unsafe {
@@ -954,7 +974,7 @@ unsafe fn tile_layers<T: Kind>(
             for ub in (0..lines).step_by(2 * hs) {
                 let t = splat(kind.twiddle(k + shift, line(ub) >> (k + 1)).0);
                 for u in ub..ub + hs {
-                    pairs::<T>(data.add(8 * line(u)), data.add(8 * line(u + hs)), width, t);
+                    pairs::<T>(at(u), at(u + hs), width, t);
                 }
             }
         };
@@ -967,7 +987,7 @@ unsafe fn tile_layers<T: Kind>(
                 let t2a = splat(kind.twiddle(k - 1 + shift, line(ub) >> k).0);
                 let t2b = splat(kind.twiddle(k - 1 + shift, line(ub + hs) >> k).0);
                 for u in ub..ub + q {
-                    let p = [u, u + q, u + hs, u + hs + q].map(|v| data.add(8 * line(v)));
+                    let p = [u, u + q, u + hs, u + hs + q].map(at);
                     quads::<T>(p, width, t1, t2a, t2b);
                 }
             }
@@ -2757,6 +2777,136 @@ pub fn coefficients_upper(data: &mut [F64], offset: F64) {
     }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Columns in blocks: a column whose runs of `2^b` words lie apart, in a committed table's layout that interleaves
+// several columns' runs (`examples/v5_timing.rs`, `MASK=m5`), transformed there in place, so that no pass copies the
+// column into the layout. Every pass reads and writes runs of at most a tile's rows inside one block: the same
+// butterflies, in the same order, as on a contiguous column, so the same values.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// A column of `count 2^b` words held in `count` blocks of `2^b` words (`2^b ≥` [`LEAF_WORDS`]): its word `i` is word
+/// `i mod 2^b` of block `i >> b`.
+pub struct Blocks<'a> {
+    ptrs: Vec<SendPtr<u64>>,
+    log_rows: usize,
+    _blocks: std::marker::PhantomData<&'a mut [F64]>,
+}
+
+impl<'a> Blocks<'a> {
+    /// The column of `blocks`, in order (a power of two of them, each of one power-of-two length `≥ LEAF_WORDS`).
+    pub fn new(blocks: Vec<&'a mut [F64]>) -> Self {
+        let size = blocks.first().map_or(0, |b| b.len());
+        assert!(blocks.len().is_power_of_two() && size.is_power_of_two() && size >= LEAF_WORDS);
+        assert!(blocks.iter().all(|b| b.len() == size), "blocks of one length");
+        Self {
+            ptrs: blocks.into_iter().map(|b| SendPtr(b.as_mut_ptr().cast::<u64>())).collect(),
+            log_rows: size.trailing_zeros() as usize - 3,
+            _blocks: std::marker::PhantomData,
+        }
+    }
+
+    /// The column's words.
+    pub fn len(&self) -> usize {
+        self.ptrs.len() << (self.log_rows + 3)
+    }
+
+    /// Whether it holds no word (never: a block holds `LEAF_WORDS` at least).
+    pub fn is_empty(&self) -> bool {
+        self.ptrs.is_empty()
+    }
+
+    /// Word `i`.
+    pub fn word(&self, i: usize) -> F64 {
+        assert!(i < self.len());
+        let b = self.log_rows + 3;
+        // SAFETY: inside block `i >> b`, which `self` borrows.
+        unsafe { F64(*self.ptrs[i >> b].add(i & ((1 << b) - 1))) }
+    }
+
+    /// Row `r`'s eight words.
+    ///
+    /// # Safety
+    /// `r` is a row of the column (`8 r < len`).
+    #[inline(always)]
+    unsafe fn row(&self, r: usize) -> *mut u64 {
+        // SAFETY: the caller's row, inside its block.
+        unsafe { self.ptrs[r >> self.log_rows].add(8 * (r & ((1 << self.log_rows) - 1))) }
+    }
+}
+
+/// [`coefficients`] on columns in blocks, in place (all of one length): [`coefficients_leaf`] on each block of
+/// [`LEAF_WORDS`], then [`coefficients_upper`]'s passes, each pass's tasks for every column in one dispatch.
+pub fn coefficients_blocks(cols: &mut [Blocks<'_>], offset: F64) {
+    let Some(len) = cols.first().map(Blocks::len) else { return };
+    assert!(cols.iter().all(|c| c.len() == len), "columns of one length");
+    let rows = len / 8;
+    let kind = Inverse(Twiddles::new(offset, len.trailing_zeros() as usize));
+    let cols: &[Blocks<'_>] = cols;
+    let per = len / LEAF_WORDS;
+    tasks(per * cols.len(), false, |t| {
+        let (col, start) = (&cols[t / per], (t % per) * LEAF_WORDS);
+        // SAFETY: the leaf's words, inside one block (`LEAF_WORDS` divides a block's), this task's own.
+        let block = unsafe { std::slice::from_raw_parts_mut(col.row(start / 8).cast::<F64>(), LEAF_WORDS) };
+        leaf(block, start, &kind);
+    });
+    for (a, g) in upper_groups(rows).into_iter().rev() {
+        let width = (TILE_ROWS >> g).clamp(1, 1 << a);
+        let per_group = (1usize << a) / width;
+        let per = (rows >> (a + g)) * per_group;
+        tasks(per * cols.len(), false, |t| {
+            let (col, task) = (&cols[t / per], t % per);
+            let row0 = ((task / per_group) << (a + g)) + (task % per_group) * width;
+            let line = |u: usize| row0 + (u << a);
+            // SAFETY: a task touches rows `line(u) + [0, width)`, `u < 2^g`: its own, each run inside one block
+            // (`width` divides a block's rows, and `line(u)` is a multiple of `width`).
+            unsafe { tile_layers_at(&kind, &|u: usize| col.row(line(u)), &line, a, g, width, 3, false) }
+        });
+    }
+}
+
+/// [`values_from`] of a column in blocks into each of `dsts` (contiguous, of its length) at its offset (`offsets[i]`
+/// for `dsts[i]`): the first pass reads each run of `src` once for all of them, then [`values_leaf`] on each block.
+pub fn values_from_blocks(src: &Blocks<'_>, dsts: &mut [&mut [F64]], offsets: &[F64]) {
+    assert_eq!(dsts.len(), offsets.len());
+    let len = src.len();
+    assert!(dsts.iter().all(|d| d.len() == len));
+    let rows = len / 8;
+    let groups = upper_groups(rows);
+    assert!(!groups.is_empty(), "a column of more than one leaf");
+    let log = len.trailing_zeros() as usize;
+    let kinds: Vec<Forward> = offsets.iter().map(|&o| Forward(Twiddles::new(o, log))).collect();
+    let datas: Vec<SendPtr<u64>> = dsts.iter_mut().map(|d| SendPtr(d.as_mut_ptr().cast::<u64>())).collect();
+    let (a, g) = groups[0];
+    let width = (TILE_ROWS >> g).clamp(1, 1 << a);
+    let per_group = (1usize << a) / width;
+    tasks((rows >> (a + g)) * per_group, false, |task| {
+        let row0 = ((task / per_group) << (a + g)) + (task % per_group) * width;
+        let line = |u: usize| row0 + (u << a);
+        for (&data, kind) in datas.iter().zip(&kinds) {
+            // SAFETY: a task reads `src`'s rows `line(u) + [0, width)` (each run inside one block) and writes the
+            // same rows of each column: its own.
+            unsafe {
+                for u in 0..1usize << g {
+                    std::ptr::copy_nonoverlapping(src.row(line(u)), data.add(8 * line(u)), 8 * width);
+                }
+                tile_layers(kind, data, &line, a, g, width, 3, false);
+            }
+        }
+    });
+    for &(a, g) in &groups[1..] {
+        for (data, kind) in datas.iter().zip(&kinds) {
+            upper(*data, None, rows, a, g, kind);
+        }
+    }
+    let per = len / LEAF_WORDS;
+    tasks(per * datas.len(), false, |t| {
+        let (c, start) = (t / per, (t % per) * LEAF_WORDS);
+        // SAFETY: the leaf's words of column `c`, this task's own.
+        let block = unsafe { std::slice::from_raw_parts_mut(datas[c].add(start).cast::<F64>(), LEAF_WORDS) };
+        leaf(block, start, &kinds[c]);
+    });
+}
+
 /// A transform whose rows' own layers take their twiddles given ([`Twiddles::row`]'s), for [`leaf`], which steps
 /// them from row to row rather than computing each row's.
 trait RowLanes: Kind {
@@ -3725,6 +3875,43 @@ mod tests {
             for (values, coset) in got {
                 assert_eq!(values, want_values, "values_from_serial, 2^{m}");
                 assert_eq!(coset, want_coset, "on_coset_prefix_serial, 2^{m}");
+            }
+        }
+    }
+
+    /// A column in blocks, its blocks shuffled in one buffer: [`coefficients_blocks`] and [`values_from_blocks`] are
+    /// the contiguous transforms.
+    #[test]
+    fn blocks_transform_as_a_column() {
+        let mut next = rng(0xB10C);
+        let offset = point(1 << 20);
+        for (log_len, log_block) in [(17, 15), (21, 16), (20, 20)] {
+            let (len, size) = (1usize << log_len, 1usize << log_block);
+            let count = len / size;
+            let data: Vec<F64> = (0..len).map(|_| F64(next())).collect();
+            // Block `b` of the column at slot `perm(b)` of the buffer.
+            let perm = |b: usize| (b * 5 + 3) % count;
+            let mut buf = vec![F64::ZERO; len];
+            for b in 0..count {
+                buf[perm(b) * size..(perm(b) + 1) * size].copy_from_slice(&data[b * size..(b + 1) * size]);
+            }
+            let mut slots: Vec<Option<&mut [F64]>> = buf.chunks_exact_mut(size).map(Some).collect();
+            let blocks: Vec<&mut [F64]> = (0..count).map(|b| slots[perm(b)].take().unwrap()).collect();
+            let mut cols = [Blocks::new(blocks)];
+            coefficients_blocks(&mut cols, offset);
+            let mut want = data.clone();
+            coefficients(&mut want, offset);
+            assert!((0..len).all(|i| cols[0].word(i) == want[i]), "coefficients at 2^{log_len}");
+            let offsets = [F64::ZERO, offset];
+            let mut outs = [vec![F64::ZERO; len], vec![F64::ZERO; len]];
+            {
+                let [o0, o1] = &mut outs;
+                values_from_blocks(&cols[0], &mut [&mut o0[..], &mut o1[..]], &offsets);
+            }
+            for (out, &o) in outs.iter().zip(&offsets) {
+                let mut want_v = want.clone();
+                values(&mut want_v, o);
+                assert_eq!(out, &want_v, "values at 2^{log_len}");
             }
         }
     }
