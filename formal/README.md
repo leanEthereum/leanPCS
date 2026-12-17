@@ -275,6 +275,7 @@ on `RecStatement/Data.lean` being the Rust's data.
 | [`RecCircuit`](RecCircuit/README.md), `RecPiop` | π2's circuit compiler (π1-rec4's `wide` nodes, hashed claims); π2's PIOP (π2v4) |
 | [`RecStatement`](RecStatement/README.md) | π2's verifier (π2v4), the contract's seven claims, the recursion's end statements |
 | [`RecCompose`](RecCompose/README.md) | their proofs |
+| `Statement5` (`PcsQuotient5`) | v5z (`docs/membership/V5Z.md`) transcribed from `crates/membership/quotient/src/v5z`: the half-domain wiring and `peel`, the index, the masked layouts (proved equal to `V5zCore`'s `haLayout`, `kerLayout` and their points: `Bridge.lean`), the reduction to three claims (`reduceWith5`, transcript `membership-v5z` in `V5zCore.transcript5`'s order), the verifier, the honest prover (`proveWithPcs5`) and its randomness (ChaCha12 under a Keccak-256 KDF, `Random.lean`); differential-tested (`membership-v5z-differential`) |
 
 ## Building
 
@@ -289,6 +290,7 @@ systemd-run --scope -p MemoryMax=12G lake build Kc3 Kc3Circuit PcsBridge SoundPc
 systemd-run --scope -p MemoryMax=12G lake exe membership-wiring-check                 # WiringCheck
 systemd-run --scope -p MemoryMax=32G lake exe membership-differential vectors.txt     # against statement_vectors' vectors
 systemd-run --scope -p MemoryMax=12G lake exe kc3-dump-circuit OUT                    # against dump_circuit's
+systemd-run --scope -p MemoryMax=48G lake exe membership-v5z-differential v5z.txt     # v5z, against v5z_statement_vectors' vectors
 systemd-run --scope -p MemoryMax=12G lake build KeccakVm KeccakArith KeccakFlushes KeccakFlock UniKeccak UniKeccak.Fits \
   UniStatement.KeccakTables UniKeccakSound UniKeccakComplete RecGraphKeccak RecCircuit rec-circuit-keccak RecStatement \
   RecPiop RecCompose                                                                   # the leanVM line
