@@ -150,7 +150,8 @@ def simulator5With (fd : FakeDataFn) (ms : MaskShiftFn) (stmt : Statement) :
   let ch ← Chain.startWith simPerm (label5 index stmt)
   let wS := CommitmentScalars.of wCom
   let ch := ch.absorbCommitment wS
-  let (_, ch) ← ch.squeezeWith simPerm
+  let (α, ch) ← ch.squeezeWith simPerm
+  if denom5 c stmt α = 0 then return none
   let (hT, tCom) ← simCommit (mv + 4) fun _ ↦ simCoinE
   let tS := CommitmentScalars.of tCom
   let ch := ch.absorbCommitment tS
