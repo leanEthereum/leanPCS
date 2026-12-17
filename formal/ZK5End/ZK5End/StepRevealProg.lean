@@ -166,6 +166,80 @@ theorem simulator5_eq (c : HalfCircuit) (stmt : Statement) :
     ite_bind', finish5, openings5]
   rfl
 
+/-! ### The hybrid is the program with the prover's answers -/
+
+/-- The columns' coefficients, the padding rows filled from the coins. -/
+def colsOf (c : HalfCircuit) (cells₀ : Array K) (coins : RunCoins) : Array K × Array K :=
+  columnCoeffs c (padCells c cells₀ coins)
+
+/-- **The prover's revealed scalars**, functions of the witness's cells and the coins: `W`'s table's answer at `z`;
+`T`'s table (built at `α`) at `z`, `0` where the prover stops; `X, C, Y, V` at `s` (`valuesAt5`). -/
+def revAns5 (c : HalfCircuit) (stmt : Statement) (cells₀ : Array K) (coins : RunCoins) : Rev5 → E
+  | .oodW z => tableEval (witnessTable5 (colsOf c cells₀ coins).1 (colsOf c cells₀ coins).2 coins) z
+  | .oodT α z =>
+    match tableData (2 ^ (c.cellVars - 1))
+        (quotientRaw c stmt (padCells c cells₀ coins) (colsOf c cells₀ coins).1 (colsOf c cells₀ coins).2
+          (hCoeffs c (padCells c cells₀ coins) α) α).1
+        (quotientRaw c stmt (padCells c cells₀ coins) (colsOf c cells₀ coins).1 (colsOf c cells₀ coins).2
+          (hCoeffs c (padCells c cells₀ coins) α) α).2
+        (hCoeffs c (padCells c cells₀ coins) α) (bTop c) with
+    | some dt => tableEval (MaskKer.embed c.cellVars dt coins) z
+    | none => 0
+  | .value j s => (valuesAt5 c (colsOf c cells₀ coins).1 (colsOf c cells₀ coins).2 s).1 j
+
+theorem wLayout_n : wLayout.n = 26 := rfl
+theorem tLayout_n : tLayout.n = 28 := rfl
+
+theorem hybPcs_commit_W (c : HalfCircuit) (hc : c.cellVars = 24) (table : Array K) :
+    (hybPcs true true).commit (c.cellVars + 2) table =
+      simCommit (c.cellVars + 2) fun z ↦ pure (tableEval table z) := by
+  simp [hybPcs, hc, wLayout_n]
+
+theorem hybPcs_commit_T (c : HalfCircuit) (hc : c.cellVars = 24) (table : Array K) :
+    (hybPcs true true).commit (c.cellVars + 4) table =
+      simCommit (c.cellVars + 4) fun z ↦ pure (tableEval table z) := by
+  simp [hybPcs, hc, tLayout_n]
+
+theorem hybPcs_open (a b : Bool) : (hybPcs a b).openClaim = simOpen := rfl
+
+theorem vals_eta (f : Fin 4 → E) : ![f 0, f 1, f 2, f 3] = f := by
+  funext i
+  fin_cases i <;> rfl
+
+theorem valuesAt5_snd (c : HalfCircuit) (uC vC : Array K) (s : E) :
+    (valuesAt5 c uC vC s).2 = (valuesAt5 c #[] #[] s).2 := by
+  simp only [valuesAt5]
+
+/-- `tableData` at the prover's arrays stops exactly where `denom5` vanishes. -/
+theorem tableData_none_iff_denom5 (c : HalfCircuit) (stmt : Statement) (cells uC vC : Array K) (hC : Array E)
+    (α : E) :
+    tableData (2 ^ (c.cellVars - 1)) (quotientRaw c stmt cells uC vC hC α).1 (quotientRaw c stmt cells uC vC hC α).2
+        hC (c.sigmaCoeffs.1.getD (2 ^ (c.cellVars - 1) - 1) 0 * c.sigmaCoeffs.2.getD (2 ^ (c.cellVars - 1) - 1) 0)
+        = none ↔ denom5 c stmt α = 0 := by
+  rw [tableData_eq_none_iff (by positivity), quotientRaw_snd]
+  rfl
+
+theorem hybrid_prove_eq (c : HalfCircuit) (hc : c.cellVars = 24) (stmt : Statement) (cells₀ : Array K)
+    (coins : RunCoins) :
+    proveWithPcs5 simPerm (hybPcs true true) nonceFuel c stmt cells₀ coins =
+      RProg.interp (fun q ↦ pure (revAns5 c stmt cells₀ coins q)) (phaseProg5 c stmt) >>= finish5 c stmt := by
+  simp only [proveWithPcs5, phaseProg5, RProg.interp, hybPcs_commit_W c hc, hybPcs_commit_T c hc, hybPcs_open,
+    simCommit_eq, bind_assoc, pure_bind, interp_ite, ite_bind', finish5, openings5, revAns5, colsOf, bTop]
+  refine congrArg (_ >>= ·) (funext fun ix ↦ ?_)
+  refine congrArg (_ >>= ·) (funext fun pW ↦ ?_)
+  refine congrArg (_ >>= ·) (funext fun ch ↦ ?_)
+  refine congrArg (_ >>= ·) (funext fun pα ↦ ?_)
+  split
+  · rename_i dt heq
+    have hd : ¬ denom5 c stmt pα.1 = 0 := fun h ↦ by
+      rw [← tableData_none_iff_denom5, heq] at h
+      cases h
+    simp only [hd, ↓reduceIte, heq, vals_eta, valuesAt5_snd]
+    rfl
+  · rename_i heq
+    have hn : tableData _ _ _ _ _ = none := Option.eq_none_iff_forall_ne_some.2 fun dt h ↦ heq dt h
+    simp only [(tableData_none_iff_denom5 _ _ _ _ _ _ _).1 hn, ↓reduceIte]
+
 end
 
 end V5z
