@@ -18,7 +18,7 @@ import WhirView.Lane
 namespace WhirView
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Prover
+open LeanVM.Protocol.Verifier LeanVM.Prover PcsQuotient
 
 set_option autoImplicit false
 
@@ -140,5 +140,48 @@ theorem corrF_lane (strict : Bool) {γ β : Type} (K : WhirStateT × List E → 
     simp only [laneMsg, foldsW_nil, Prod.mk.injEq] at hm
     rw [← hm.1, ← hm.2]
     exact ⟨rfl, rfl, corrF_lane strict K G t₁ t₂ L j _ _ _ _ _ _ _ _ hl hs (fun h ↦ hq h _)⟩
+
+/-! ## One opening on a feed -/
+
+/-- **One opening agrees along the path on a feed** (as `proveClaimWith_congr`): two tables `a₁`, `a₂` and two
+trees, one out-of-domain point `z`, one commitment and claim: if the round polynomials `P₀ … P₅` and `f₁` agree at
+the challenges of the path of `(t₁, a₁)`, and (strictly) the trees open alike where that path opens them, or (not
+strictly) level 0's rows reach no call, the runs agree along the path. -/
+theorem openF_corr (strict : Bool) (t₁ t₂ : Tree) (a₁ a₂ : Array K) (z : List E) (c : Commitment) (claim : Claim)
+    (hadm : Whir.Admissible claim.point.length logInvRate) (sp : Sponge) (st : FS)
+    (h₀ : laneMsg [] (pcsWeightTable claim.point.length z claim.point (openLam (traceF fuel
+        (verifyStackedOpening claim.point.length logInvRate (pcsStackClaims z c claim))
+        (some (pcsOpeningScript claim.point.length a₁ z c claim)) sp [t₁] st)))
+        (stack₀A claim.point.length a₁) =
+      laneMsg [] (pcsWeightTable claim.point.length z claim.point (openLam (traceF fuel
+        (verifyStackedOpening claim.point.length logInvRate (pcsStackClaims z c claim))
+        (some (pcsOpeningScript claim.point.length a₁ z c claim)) sp [t₁] st)))
+        (stack₀A claim.point.length a₂))
+    (hlane : LaneOK (pcsWeightTable claim.point.length z claim.point (openLam (traceF fuel
+        (verifyStackedOpening claim.point.length logInvRate (pcsStackClaims z c claim))
+        (some (pcsOpeningScript claim.point.length a₁ z c claim)) sp [t₁] st)))
+      (stack₀A claim.point.length a₁) (stack₀A claim.point.length a₂) 6 (openAlpha (traceF fuel
+        (verifyStackedOpening claim.point.length logInvRate (pcsStackClaims z c claim))
+        (some (pcsOpeningScript claim.point.length a₁ z c claim)) sp [t₁] st)))
+    (hs : strict = true → ∀ ps ∈ queriesAt 0 (traceF fuel
+        (verifyStackedOpening claim.point.length logInvRate (pcsStackClaims z c claim))
+        (some (pcsOpeningScript claim.point.length a₁ z c claim)) sp [t₁] st),
+      ps.map t₁.opening = ps.map t₂.opening)
+    (hq : strict = false → Q0Ok (verifyStackedOpening claim.point.length logInvRate (pcsStackClaims z c claim))
+      (some (pcsOpeningScript claim.point.length a₁ z c claim))) :
+    CorrF fuel strict (verifyStackedOpening claim.point.length logInvRate (pcsStackClaims z c claim))
+      (some (pcsOpeningScript claim.point.length a₁ z c claim))
+      (some (pcsOpeningScript claim.point.length a₂ z c claim)) sp [t₁] [t₂] st := by
+  obtain ⟨q₀, rest, hc, -⟩ := Whir.Complete.exists_ladder hadm
+  unfold openLam openAlpha stack₀A at *
+  simp only [verifyStackedOpening, verifyWhir_eq_target, verifyWhirT, pcsOpeningScript,
+    hc, Verifier.liftOption, sumcheckRoundPoly, Prog.readScalar, Prog.readScalars, Prog.sampleChallenge,
+    Prog.bind_eq, Prog.pure_eq, Prog.bind, whirLevelsT, levelsA, roundA_eq, Script.bind_eq, Script.pure_eq,
+    Script.sampleE, Script.bind] at h₀ hlane hs hq ⊢
+  simp only [traceF, chals_chal, queriesAt_chal, Script.afterSample, Script.msgOf, Script.afterSend, CorrF,
+    Q0Ok, List.headD_cons, List.drop_succ_cons, List.drop_zero] at h₀ hlane hs hq ⊢
+  simp only [laneMsg, foldsW_nil, Prod.mk.injEq] at h₀
+  rw [← h₀.1, ← h₀.2]
+  exact ⟨rfl, rfl, corrF_lane fuel strict _ _ t₁ t₂ [] _ _ _ _ _ _ _ _ _ hlane hs (fun h ↦ hq h _)⟩
 
 end WhirView
