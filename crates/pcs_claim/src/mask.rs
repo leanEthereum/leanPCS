@@ -897,11 +897,38 @@ mod tests {
         })
     }
 
+    /// `T`'s layout in v5z: the limb bits in-lane, the lane bit `a` at the Boolean coordinate `0` (partner lanes,
+    /// as in the masked layout). Limb bit 0 reads `Y^2`, limb bit 1 `Y` (limbs `(c_0, c_2, c_1)` of
+    /// `c_0 + c_1 Y + c_2 Y^2`): the order `(Y, Y^2)` fails (K3a) ([`limb_basis_search`]).
+    fn partner_constants() -> [F192; 3] {
+        let ratio = |r: F192| r * (F192::ONE + r).inv();
+        [ratio(F192::Y * F192::Y), ratio(F192::Y), F192::ZERO]
+    }
+
+    #[test]
+    #[ignore = "a search: cargo test --release -p pcs_claim --lib -- --ignored --nocapture limb_basis_search"]
+    fn limb_basis_search() {
+        let ratio = |r: F192| r * (F192::ONE + r).inv();
+        let y = F192::Y;
+        let one = F192::ONE;
+        let cands = [("Y", y), ("Y+1", y + one), ("Y^2", y * y), ("Y^2+1", y * y + one), ("Y^2+Y", y * y + y), ("Y^2+Y+1", y * y + y + one)];
+        for (na, a) in cands {
+            for (nb, b) in cands {
+                if na == nb {
+                    continue;
+                }
+                let fixed = [ratio(a), ratio(b), F192::ZERO];
+                let ok = [14, 20, 21, 22].iter().all(|&d| k3a_holds(&fixed, d));
+                eprintln!("a = {na}, b = {nb}: {ok}");
+            }
+        }
+    }
+
     #[test]
     fn the_layout_constants_meet_k3a() {
-        let fixed = layout_constants();
-        for d in [14, 21] {
-            assert!(k3a_holds(&fixed, d), "(K3a) at d = {d}");
+        for d in [14, 21, 22] {
+            assert!(k3a_holds(&layout_constants(), d), "(K3a) at d = {d}");
+            assert!(k3a_holds(&partner_constants(), d), "(K3a), partner lanes, at d = {d}");
         }
     }
 
@@ -1158,13 +1185,18 @@ mod tests {
     }
 
     fn check_kernel_cancellation(n: usize, cases: &[(u64, usize)]) {
+        check_kernel_cancellation_at(n, cases, layout_constants(), &[0, 1, 2, 3, 4, 6]);
+    }
+
+    /// `data_slots`: the slots `f + 4 B` holding data (the rest hold masks only).
+    fn check_kernel_cancellation_at(n: usize, cases: &[(u64, usize)], fixed: [F192; 3], data_slots: &[usize]) {
         let config = pcs::whir::config_for_rate(n, LOG_INV_RATE).unwrap();
         let q = config.queries[0];
         let d = in_lane(n);
         for &(seed, m) in cases {
             let mut rng = Rng::new(seed);
             let mut point = rng.ext_vec(n);
-            point[d - 2..d + 1].copy_from_slice(&layout_constants());
+            point[d - 2..d + 1].copy_from_slice(&fixed);
             let mut queries = Vec::new();
             while queries.len() < q {
                 let pi = (rng.next_u64() as usize) & ((1 << (d + 1)) - 1);
@@ -1177,7 +1209,7 @@ mod tests {
             let mut delta = vec![F64::ZERO; 1 << n];
             for g in 0..32 {
                 for xpp in 0..1usize << (d - 2) {
-                    for s in [0, 1, 2, 3, 4, 6] {
+                    for &s in data_slots {
                         delta[kidx(d, g, xpp, s)] = random_k(&mut rng);
                     }
                 }
@@ -1225,6 +1257,20 @@ mod tests {
     #[test]
     fn the_kernel_layout_cancels_the_view() {
         check_kernel_cancellation(20, &[(300, 1), (301, 2)]);
+    }
+
+    /// The kernel layout with partner lanes (`T` in v5z: the limbs in-lane, `a` Boolean): data in limbs 0..2 of
+    /// the lanes `a = 0`.
+    #[test]
+    fn the_partner_kernel_layout_cancels_the_view() {
+        check_kernel_cancellation_at(20, &[(320, 1), (321, 2)], partner_constants(), &[0, 1, 2]);
+    }
+
+    /// [`the_partner_kernel_layout_cancels_the_view`] at `T`'s size in v5z (`2^28` words).
+    #[test]
+    #[ignore = "a 2^28-word table: cargo test --release -p pcs_claim --lib -- --ignored partner_kernel"]
+    fn the_partner_kernel_layout_cancels_the_view_at_t_size() {
+        check_kernel_cancellation_at(28, &[(330, 2)], partner_constants(), &[0, 1, 2]);
     }
 
     /// [`the_kernel_layout_cancels_the_view`] at `T`'s size (`2^27` words).
