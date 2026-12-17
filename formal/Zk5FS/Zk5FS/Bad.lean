@@ -47,16 +47,25 @@ theorem inj_c0 (d : Digest) (vC vY vV : E) (nx : E × E) : Function.Injective fu
   apply inj_mid d [] [vC, vY, vV, nx.1, nx.2] (by norm_num) (by norm_num)
   simpa [absorbValues_eq] using h
 
-/-- **The phase's cost** at `m = 24`, from no edge. -/
-theorem phase_bound5 (c : HalfCircuit) (hc : c.cellVars = 24) (stmt : Statement) (s : Edges × A)
-    (hs : s.1.length = 0) : badB (phaseF5 (A := A) c stmt) s ≤ 60 * δq phaseL := by
-  simp only [phaseF5, hc, squeezeF_bind]
+theorem FProg.bind_ret' {α : Type} : ∀ P : FProg A α, P.bind FProg.ret = P
+  | .ret _ => rfl
+  | .step m k => by simp only [FProg.bind, FProg.bind_ret' (k _)]
+  | .q x k => by simp only [FProg.bind, FProg.bind_ret' (k _)]
+  | .r k => by simp only [FProg.bind, FProg.bind_ret' (k _)]
+
+/-- **The phase's cost, then a continuation's**, at `m = 24`, from no edge: `60 · δq L` and the continuation's cost
+`B` at any state of at most `L` edges (the phase leaves at most `5 · 2^19 + 85`). -/
+theorem phase_bound5_bind {β : Type} (c : HalfCircuit) (hc : c.cellVars = 24) (stmt : Statement) (s : Edges × A)
+    (hs : s.1.length = 0) (k : Challenges5 × PhaseOut5 → FProg A β) (B : ℝ≥0∞)
+    (hk : ∀ o (s' : Edges × A), s'.1.length ≤ phaseL → badB (k o) s' ≤ B) :
+    badB ((phaseF5 (A := A) c stmt).bind k) s ≤ 60 * δq phaseL + B := by
+  simp only [phaseF5, hc, squeezeF_bind, FProg.bind, FProg.bind_assoc]
   simp (disch := simp [chainMsg_length, Chain.absorbCommitment, Chain.absorb, absorbValues_pending, rate]) only
     [keccakF_bind_one, keccakF_bind_two]
   refine badB_step_le _ _ _ _ fun p1 hp1 ↦ ?_
   have h1 := addsS_setup _ s p1 hp1
   rw [hs] at h1
-  refine (badB_oodBlock phaseL (24 + 2) (by norm_num) _ p1.2 (by unfold phaseL; omega) (34 * δq phaseL)
+  refine (badB_oodBlock phaseL (24 + 2) (by norm_num) _ p1.2 (by unfold phaseL; omega) (34 * δq phaseL + B)
     fun rW zW s2 hs2 ↦ ?_).trans (le_of_eq (by push_cast; ring))
   refine badB_step_le _ _ _ _ fun p3 hp3 ↦ ?_
   have h3 := addsS_keccak_le (A := A) (label5 p1.1.2 stmt) 1 (by rw [label5_length]; rfl) s2 p3 hp3
@@ -64,16 +73,16 @@ theorem phase_bound5 (c : HalfCircuit) (hc : c.cellVars = 24) (stmt : Statement)
   rw [badB_r]
   refine (badB_ent phaseL _ eDist rDraw_indep _
     (fun z ↦ prEvent_inj_le _ _ (inj_alpha p3.1 rW) _ (fun e ↦ (prEvent_eDist e).le) z) _ p3.2
-    (by unfold phaseL; omega) (33 * δq phaseL) fun oW ↦ ?_).trans (le_of_eq (by ring))
+    (by unfold phaseL; omega) (33 * δq phaseL + B) fun oW ↦ ?_).trans (le_of_eq (by ring))
   refine badB_last _ _ p3.2 _ fun yα ↦ ?_
   -- `T`'s out-of-domain point.
-  refine (badB_oodBlock phaseL (24 + 4) (by norm_num) _ _ (by simp; unfold phaseL; omega) (5 * δq phaseL)
+  refine (badB_oodBlock phaseL (24 + 4) (by norm_num) _ _ (by simp; unfold phaseL; omega) (5 * δq phaseL + B)
     fun rT zT s5 hs5 ↦ ?_).trans (le_of_eq (by push_cast; ring))
   -- `s`: `T`'s out-of-domain answer drawn last.
   rw [badB_r]
   refine (badB_ent phaseL _ eDist rDraw_indep _
     (fun z ↦ prEvent_inj_le _ _ (inj_alpha _ rT) _ (fun e ↦ (prEvent_eDist e).le) z) _ s5
-    (by simp at hs5 ⊢; unfold phaseL; omega) (4 * δq phaseL) fun oT ↦ ?_).trans (le_of_eq (by ring))
+    (by simp at hs5 ⊢; unfold phaseL; omega) (4 * δq phaseL + B) fun oT ↦ ?_).trans (le_of_eq (by ring))
   refine badB_last _ _ s5 _ fun ys ↦ ?_
   -- `C, Y, V` drawn.
   rw [badB_r]
@@ -88,20 +97,26 @@ theorem phase_bound5 (c : HalfCircuit) (hc : c.cellVars = 24) (stmt : Statement)
   -- `c₀`: `X` drawn last, then its two blocks.
   rw [badB_r]
   refine (badB_ent phaseL _ eDist rDraw_indep _ (prEvent_eDist_inj _ (inj_c0 _ _ _ _ _)) _ p12.2
-    (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega) (3 * δq phaseL) fun vX ↦ ?_).trans
+    (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega) (3 * δq phaseL + B) fun vX ↦ ?_).trans
     (le_of_eq (by ring))
   refine (badB_chain phaseL _ _ (prEvent_state_inj _) _ p12.2
-    (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega) (2 * δq phaseL) fun y0 ↦ ?_).trans
+    (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega) (2 * δq phaseL + B) fun y0 ↦ ?_).trans
     (le_of_eq (by ring))
   -- `c₂₃`, `r`: each after the previous answer.
   refine (badB_chain phaseL _ (fun y ↦ blockIn zeroSt (padBlock (chainMsg ⟨digestOf y, []⟩)))
     (fun z ↦ prEvent_uState_digest _ inj_digest z) _ (_ :: p12.2.1, p12.2.2)
-    (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega) (1 * δq phaseL) fun y1 ↦ ?_).trans
+    (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega) (1 * δq phaseL + B) fun y1 ↦ ?_).trans
     (le_of_eq (by ring))
   refine (badB_chain phaseL _ (fun y ↦ blockIn zeroSt (padBlock (chainMsg ⟨digestOf y, []⟩)))
     (fun z ↦ prEvent_uState_digest _ inj_digest z) _ (_ :: _ :: p12.2.1, p12.2.2)
-    (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega) 0 fun y2 ↦ ?_).trans (le_of_eq (by ring))
+    (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega) B fun y2 ↦ ?_).trans (le_of_eq (by ring))
   refine badB_last _ _ (_ :: _ :: _ :: p12.2.1, p12.2.2) _ fun y3 ↦ ?_
-  exact le_of_eq (by rw [badB])
+  exact hk _ _ (by simp at hs5 h10 h11 h12 ⊢; unfold phaseL; omega)
+
+/-- **The phase's cost** at `m = 24`, from no edge. -/
+theorem phase_bound5 (c : HalfCircuit) (hc : c.cellVars = 24) (stmt : Statement) (s : Edges × A)
+    (hs : s.1.length = 0) : badB (phaseF5 (A := A) c stmt) s ≤ 60 * δq phaseL := by
+  have := phase_bound5_bind c hc stmt s hs FProg.ret 0 fun o s' _ ↦ by rw [badB]
+  rwa [FProg.bind_ret', add_zero] at this
 
 end Zk5FS
