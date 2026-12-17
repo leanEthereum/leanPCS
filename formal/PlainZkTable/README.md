@@ -32,9 +32,9 @@ level 0's leaf digests), and `Game.Sound` lists what the chain needs of it:
 
 | field | what | status |
 |---|---|---|
-| `represents` | `openExp D` is WP-H's `realExp` of the game (leaves hashed by `keccakChain`, rows `rowOf L D r`) | **open** |
+| `represents` | `openExp D` is WP-H's `realExp` of the game (leaves hashed by `keccakChain`, rows `rowOf L D r`) | **proved** for `repGame L rev` (`openExp_represents`, `represents_W`, `represents_T`; any `rev`, `6 ≤ n ≤ 28`, `Qp = qp n`) |
 | `hist`, `revealed₀` | WP-H's `HistFamily` at `pBlock = 2^-1088` (the first block unpredictable given the data oracle's history) | **open** |
-| `queries` | the game makes `≤ Q + Qp` permutation calls | **open** |
+| `queries` | the game makes `≤ Q + Qp` permutation calls | **proved** for `repGame L rev` (`repGame_queries`): every call of the prover after the leaf digests, `qp 26, qp 28 < 2^46` (`qp_26_lt`, `qp_28_lt`; with the leaves' `4 · 2^(n−5)` calls still `< 2^46`) |
 | `coupled` | the hybrids of data with equal claims are within `εc Q` (Lemma 2 at the coins the run reads, off the bad coins) | **open** |
 
 **Proved here**: the chain (`openingZK_of_game`); the leaves' collisions averaged over the mask
@@ -48,6 +48,17 @@ level 0's leaf digests), and `Game.Sound` lists what the chain needs of it:
 The missing piece is the prover's interaction with `π` as a function of the view. WP-G proves the opening congruent
 in the view **for a fixed function `F`** (`proveClaimWith (m := Id)`, `proveClaimWith_hybrid_path`); the game needs
 it in the random-permutation model, where the prover's calls interleave with the lazily sampled answers:
+
+**`represents`, `queries` (`Represent*.lean`).** The game `repGame L rev` (a table game `repTGame`, its data oracle
+reading the table): the data oracle **replays** the honest prover after the leaf digests (`post`: level 0's nodes, the
+out-of-domain point, the commitment, `proveClaimWith`, Keccak-256 expanded into calls of `π`), its state the leaf
+digests and the answers so far, answering the next call's input or the output (`replayOracle`); `G` drives it at most
+`qp n` rounds, then the distinguisher (`replayGame`). `run_drive`: driving it is running the prover against the
+permutation; `openExp_represents`: the mask first (`sampleMask` uniform, `sampP_uniform`), the commitment with
+Keccak-256 a call, lifted into the game, the leaf digests as `leaves keccakChain (rowOf …)`. `qp n` from
+`E2ECompleteness`'s block counts (`qc_postH`, `queryCost_post`). `rev` (the leaves an output reveals) is free.
+
+The original plan for these two fields:
 
 * `represents`: write `commitmentWith` + `proveClaimWith queryPermutation` + the distinguisher as
   `leaves keccakChain (rowOf …) >>= G` (`leafDigestsM` = `leaves` by `keccak256With_fwd`, the order of the leaves;
