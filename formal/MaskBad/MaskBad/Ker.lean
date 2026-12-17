@@ -2,6 +2,7 @@
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-E with WP-D's `MaskKer`; `docs/ZK_PLAIN_WHIR.md` §9.3–9.4).
 import MaskBad.Layouts
 import MaskKer.Lemma6
+import MaskHA.Interp
 
 /-!
 # `T`'s `BadBound` with WP-D's conditions: `GoodT → KConds`, so Lemma 6 holds off `9 / 2^128`
@@ -16,11 +17,11 @@ Here the coordinate conditions of the deployed shape (`GoodT tShape1`, one out-o
   `U(z_lo) ≠ 0`), `V` on the bits `8, 9` from the separated conjugates (`ZkAlg.exists_GQ_values_of_separated`),
   and the indicator of `0` on the bits `10–19` (`z_b ≠ 1` there), so `G` lies below `2^10 ⊂ 2^11` (`lowSupp`);
 * `k2` (`α_0 ∉ K`), `ez` (`kappaPair`), `lineP`, `lineZ` (`Good.line_P`, `Good.line_z`);
-* `n2` (the claim point's own condition) and `interp` (interpolation at `≤ |Q| + 1` points below `2^11`, no coin
-  involved) are hypotheses of `tLayout_badBound_deployed`: (N2) holds at v5z's points off `s ∈ K`
-  (`MaskBad.ClaimPoints`); `interp` is a fact about the novel basis, not proved here.
+* `interp` holds outright (`interp_of_le`: WP-C's Lagrange interpolation in the novel basis at `11` bits);
+* `n2` (the claim point's own condition) is the one hypothesis of `tLayout_badBound_deployed`: (N2) holds at v5z's
+  points off `s ∈ K` (`MaskBad.ClaimPoints`).
 
-**`tLayout_badBound_deployed`**: `tLayout.BadBound 1 nq p (9 / 2^128)` for `|Q| ≤ 254`, under those two.
+**`tLayout_badBound_deployed`**: `tLayout.BadBound 1 nq p (9 / 2^128)` for `|Q| ≤ 254`, under (N2) at `p`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -208,6 +209,40 @@ theorem eκ_pF (q : Fin 28 → E) : eκ (pF q) = kappaPair (q 20) (q 21) := by
 def Interp (N : ℕ) : Prop :=
   ∀ N' ≤ N, ∀ (Qy : Fin N' → K) (v : K → K), ∃ A : Pos → K, lowSupp A ∧ ∀ j, laneVal A (Qy j) = v (Qy j)
 
+theorem wx_split11 (y : K) : (fun b : Fin (11 + 9) ↦ Wx y b) =
+    Fin.append (fun b : Fin 11 ↦ MaskHA.Wlo 11 b y) (fun b : Fin 9 ↦ Wx y ⟨11 + b.val, by omega⟩) := by
+  funext b
+  fin_cases b <;> rfl
+
+theorem novel_zeroInd {s : ℕ} (Wd : Fin s → K) : ZkAlg.novel Wd (zeroInd s) = 1 := by
+  classical
+  unfold ZkAlg.novel zeroInd
+  rw [Finset.sum_eq_single (fun _ ↦ false) (fun x _ hx ↦ by simp [hx]) (by simp)]
+  simp [prodW]
+
+/-- **`interp` holds outright** for at most `2^11` query points (WP-C's `interp_of_card` at `11` bits, extended by
+`0` on the bits `11–19`). -/
+theorem interp_of_le {N : ℕ} (hN : N ≤ 2 ^ 11) : Interp N := by
+  classical
+  intro N' hN' Qy v
+  obtain ⟨A', hA'⟩ := MaskHA.interp_of_card (e := 11) (by norm_num) (Finset.univ.image Qy)
+    ((Finset.card_image_le.trans (by simp)).trans (hN'.trans hN)) (Set.range Qy)
+    (fun y ⟨j, hj⟩ ↦ by rw [← hj]; simp) v
+  refine ⟨tensor A' (zeroInd 9), fun x hx ↦ ?_, fun j ↦ ?_⟩
+  · obtain ⟨b, hb, hxb⟩ := hx
+    show A' _ * zeroInd 9 _ = 0
+    have : (fun b' : Fin 9 ↦ x (Fin.natAdd 11 b')) ≠ fun _ ↦ false := by
+      intro h
+      have := congrFun h ⟨b.val - 11, by omega⟩
+      have hb' : (Fin.natAdd 11 (⟨b.val - 11, by omega⟩ : Fin 9) : Fin 20) = b := Fin.ext (by simp; omega)
+      rw [hb', hxb] at this
+      exact Bool.noConfusion this
+    simp only [zeroInd, this, ↓reduceIte, mul_zero]
+  · rw [laneVal_eq]
+    show ZkAlg.novel (fun b : Fin (11 + 9) ↦ Wx (Qy j) b) (tensor A' (zeroInd 9)) = _
+    rw [wx_split11, novel_tensor, novel_zeroInd, mul_one]
+    exact hA' (Qy j) ⟨j, rfl⟩
+
 /-- (N2) at the claim point. -/
 def N2At (p : Fin 25 → E) : Prop := ∀ e : E, ∃ H : Pos → K, lowSupp H ∧ mleK H (pX (kerPoint p)) = e
 
@@ -236,10 +271,10 @@ theorem ofBits_mem_pts {nq : ℕ} (Q : Fin nq → Fin (2 ^ 23)) (o : Option (Fin
   exact mem_union_left _ (mem_image.2 ⟨j, mem_univ _, rfl⟩)
 
 /-- **`T`'s `BadBound`, deployed, with WP-D's Lemma 6**: one out-of-domain point, `|Q| ≤ 254`, the claim point
-meeting (N2), interpolation below `2^11` at `≤ |Q| + 1` points: off `9 / 2^128` of the coins, Lemma 6's
-construction and (V5)'s hold. -/
-theorem tLayout_badBound_deployed {nq : ℕ} (hq : nq + 1 < 2 ^ 8) (p : Fin 25 → E) (hN2 : N2At p)
-    (hI : Interp (nq + 1)) : tLayout.BadBound 1 nq p (9 / 2 ^ 128) := by
+meeting (N2): off `9 / 2^128` of the coins, Lemma 6's construction and (V5)'s hold. -/
+theorem tLayout_badBound_deployed {nq : ℕ} (hq : nq + 1 < 2 ^ 8) (p : Fin 25 → E) (hN2 : N2At p) :
+    tLayout.BadBound 1 nq p (9 / 2 ^ 128) := by
+  have hI : Interp (nq + 1) := interp_of_le (by omega)
   refine tLayout_badBound hq wLo leafPt Polynomial.X Polynomial.X_ne_zero
     (by rw [Polynomial.natDegree_X]; norm_num) p fun c hc ↦ ⟨?_, fun π hπ ↦ ?_⟩
   · exact cancels c p (kConds_of_goodT le_rfl hc hN2 hI none (Nat.le_succ nq) _
