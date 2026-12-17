@@ -4,4 +4,6 @@ import Zk5Reveal.Quad
 import Zk5Reveal.Recip
 import Zk5Reveal.Bad
 import Zk5Reveal.Reveal
+import Zk5Reveal.Lagrange
+import Zk5Reveal.Table
 import Zk5Reveal.Axioms

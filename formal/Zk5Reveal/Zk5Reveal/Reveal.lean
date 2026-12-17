@@ -84,15 +84,17 @@ theorem map_uniform_of_card_fiber {α β : Type*} [Fintype α] [Fintype β] [Dec
 
 end Fibers
 
-variable {K E : Type*} [Field K] [Fintype K] [DecidableEq K] [Field E] [Fintype E] [Algebra K E]
-  [CubicOver K E] [CharP E 2]
-variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+section Model
+
+variable {K E : Type*} [Field K] [Field E] [Algebra K E] {ι : Type*}
 
 /-- **The interpolation weights at `s` and `s + 1`** at the padding points: `L p z (z + p) = κ`, `κ ≠ 0`. -/
 structure LagrangeAt (L : K → E → E) (κ s : E) (t : ι → K) : Prop where
   ne : κ ≠ 0
   weight : ∀ i (p : K) (z : E), (p = t i ∨ p = t i + 1) → (z = s ∨ z = s + 1) →
     L p z * (z + algebraMap K E p) = κ
+
+variable [Fintype ι]
 
 /-- The padding rows' part of `ũ(z)`: `Σ_i x_i L_{t_i}(z) + c_i L_{t_i + 1}(z)`. -/
 noncomputable def padU (L : K → E → E) (t x c : ι → K) (z : E) : E :=
@@ -108,6 +110,12 @@ noncomputable def revealed5 (L : K → E → E) (s : E) (t : ι → K) (w : E ×
     E × E × E × E :=
   (w.1 + padU L t x c s, w.2.1 + padU L t x c (s + 1), w.2.2.1 + padV L t x c e s,
     w.2.2.2 + padV L t x c e (s + 1))
+
+end Model
+
+variable {K E : Type*} [Field K] [Fintype K] [DecidableEq K] [Field E] [Fintype E] [Algebra K E]
+  [CubicOver K E] [CharP E 2]
+variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
 /-- The linear part in `(c, e)`, `x` fixed. -/
 noncomputable def lin (L : K → E → E) (s : E) (t x : ι → K) : ((ι → K) × (ι → K)) →+ E × E × E × E where

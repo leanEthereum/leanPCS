@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-N).
-import Zk5Reveal.Reveal
+import Zk5Reveal.Table
 
 /-! # The axioms of `Zk5Reveal`: no `sorryAx`, no axiom of its own -/
 
@@ -19,3 +19,15 @@ import Zk5Reveal.Reveal
 /-- info: 'Zk5Reveal.revealedUniform5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Zk5Reveal.revealedUniform5
+
+/-- info: 'Zk5Reveal.lagrangeAt_lagrangeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Zk5Reveal.lagrangeAt_lagrangeW
+
+/-- info: 'Zk5Reveal.revealedUniform5_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Zk5Reveal.revealedUniform5_table
+
+/-- info: 'Zk5Reveal.revealedUniform5_lagrange' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Zk5Reveal.revealedUniform5_lagrange
