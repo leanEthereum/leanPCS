@@ -294,8 +294,187 @@ theorem ts_pcsOpening (n logInvRate : ℕ) (z : List E) (c₁ c₂ : PcsQuotient
 
 end Program
 
+/-! ## The honest script (H2, and H3's sends) -/
+
+section Script
+
+variable (eqv : Bool)
+
+theorem ss_sendList : ∀ (l₁ l₂ : List E), l₁.length = l₂.length → (eqv = true → l₁ = l₂) →
+    SS eqv (fun _ _ ↦ True) (Script.sendList l₁) (Script.sendList l₂)
+  | [], [], _, _ => trivial
+  | x :: l₁, y :: l₂, hl, he => by
+    simp only [Script.sendList, SS]
+    exact ⟨fun h ↦ by have := he h; simp only [List.cons.injEq] at this; exact this.1,
+      ss_sendList l₁ l₂ (by simpa using hl) fun h ↦ by have := he h; simp only [List.cons.injEq] at this; exact this.2⟩
+
+theorem ss_sampleE : SS eqv Eq Script.sampleE Script.sampleE := fun _ ↦ rfl
+
+theorem ss_sampleN : ∀ j, SS eqv Eq (Script.sampleN j) (Script.sampleN j)
+  | 0 => rfl
+  | j + 1 => by
+    simp only [Script.sampleN, Script.bind_eq]
+    refine SS.bind (fun a b hab ↦ ?_) _ _ (ss_sampleE eqv)
+    subst hab
+    refine SS.bind (fun c d hcd ↦ ?_) _ _ (ss_sampleN j)
+    subst hcd
+    rfl
+
+theorem ss_sampleQueriesS (depth : ℕ) :
+    ∀ fuel rem, SS eqv Eq (sampleQueriesS depth fuel rem) (sampleQueriesS depth fuel rem)
+  | 0, _ => rfl
+  | fuel + 1, rem => by
+    simp only [sampleQueriesS]
+    split
+    · rfl
+    · simp only [Script.bind_eq]
+      refine SS.bind (fun a b hab ↦ ?_) _ _ (ss_sampleE eqv)
+      subst hab
+      refine SS.bind (fun c d hcd ↦ ?_) _ _ (ss_sampleQueriesS depth fuel _)
+      subst hcd
+      rfl
+
+theorem ss_roundA (c₁ c₂ : E) (W₁ W₂ g₁ g₂ : Array E) (h : eqv = true → W₁ = W₂ ∧ g₁ = g₂) :
+    SS eqv (fun _ _ ↦ True) (roundA c₁ W₁ g₁) (roundA c₂ W₂ g₂) := by
+  simp only [roundA, Script.bind_eq, Script.sendE, Script.sendList, Script.bind, SS]
+  refine ⟨fun he ↦ by rw [(h he).1, (h he).2], fun he ↦ by rw [(h he).1, (h he).2], trivial⟩
+
+theorem size_foldPairsW (r : E) (t : Array E) : (foldPairsW r t).size = t.size / 2 := by
+  simp [foldPairsW]
+
+/-- `j` fold rounds of the honest script from states with the same folds, tables of one size (the same tables
+with `eqv`). -/
+theorem ss_foldRoundsA : ∀ (j : ℕ) (s₁ s₂ : WhirState) (lf : List E) (W₁ W₂ g₁ g₂ : Array E),
+    s₁.folds = s₂.folds → g₁.size = g₂.size → (eqv = true → W₁ = W₂ ∧ g₁ = g₂) →
+    SS eqv (fun x y : WhirState × List E × Array E × Array E ↦ x.1.folds = y.1.folds ∧ x.2.1 = y.2.1 ∧
+        x.2.2.2.size = y.2.2.2.size ∧ (eqv = true → x.2.2.1 = y.2.2.1 ∧ x.2.2.2 = y.2.2.2))
+      (foldRoundsA j s₁ lf W₁ g₁) (foldRoundsA j s₂ lf W₂ g₂)
+  | 0, _, _, _, _, _, _, _, hs, hg, he => ⟨hs, rfl, hg, he⟩
+  | j + 1, s₁, s₂, lf, W₁, W₂, g₁, g₂, hs, hg, he => by
+    simp only [foldRoundsA, Script.bind_eq]
+    refine SS.bind (fun a b hab ↦ ?_) _ _ (ss_sampleE eqv)
+    subst hab
+    refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_roundA eqv _ _ _ _ _ _ fun h ↦ by obtain ⟨h1, h2⟩ := he h; exact ⟨by rw [h1], by rw [h2]⟩)
+    exact ss_foldRoundsA j _ _ _ _ _ _ _ (by simp [hs]) (by simp [size_foldPairsW, hg])
+      fun h ↦ by obtain ⟨h1, h2⟩ := he h; exact ⟨by rw [h1], by rw [h2]⟩
+
+theorem ss_tailRoundsA : ∀ (j : ℕ) (q₁ q₂ : List E) (W₁ W₂ g₁ g₂ : Array E), (eqv = true → W₁ = W₂ ∧ g₁ = g₂) →
+    SS eqv (fun _ _ ↦ True) (tailRoundsA j q₁ W₁ g₁) (tailRoundsA j q₂ W₂ g₂)
+  | 0, _, _, _, _, _, _, _ => trivial
+  | j + 1, q₁, q₂, W₁, W₂, g₁, g₂, he => by
+    simp only [tailRoundsA, Script.bind_eq]
+    refine SS.bind (fun a b hab ↦ ?_) _ _ (ss_sampleE eqv)
+    subst hab
+    split
+    · exact trivial
+    · refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_roundA eqv _ _ _ _ _ _ fun h ↦ by obtain ⟨h1, h2⟩ := he h; exact ⟨by rw [h1], by rw [h2]⟩)
+      exact ss_tailRoundsA j _ _ _ _ _ _ fun h ↦ by obtain ⟨h1, h2⟩ := he h; exact ⟨by rw [h1], by rw [h2]⟩
+
+theorem glue_folds (lam : E) (s : WhirState) (pending : List (List E × (List E → E))) :
+    (glue lam s pending).folds = s.folds := by
+  unfold glue
+  suffices h : ∀ acc : WhirState × E, (pending.foldl (fun (acc : WhirState × E) (x : List E × (List E → E)) ↦
+      ({ acc.1 with quad := List.zipWith (fun q i ↦ q + acc.2 * lam * i) acc.1.quad x.1,
+                    glued := acc.1.glued ++ [⟨acc.2 * lam, acc.1.folds.length, x.2⟩] }, acc.2 * lam)) acc).1.folds =
+      acc.1.folds from h (s, 1)
+  induction pending with
+  | nil => intro acc; rfl
+  | cons x p ih => intro acc; rw [List.foldl_cons, ih]
+
+theorem length_levelWordFast (κ k R : ℕ) (g : Array E) (p : ℕ) :
+    (levelWordFast κ k R g p).length = 3 * 2 ^ k := by
+  simp only [levelWordFast, levelWordFast.levelWordOf]
+  split
+  · rw [List.length_flatMap]
+    simp [Nat.mul_comm]
+  · simp [Whir.Complete.levelWord, Whir.Complete.laneCodes, Whir.Complete.limbsOf, List.length_flatMap,
+      Function.comp_def, List.map_const', List.sum_replicate, Nat.mul_comm]
+
+/-- **The honest script's levels** from states with the same folds and stack tables of one size (the same weight
+and stack tables with `eqv`). -/
+theorem ss_levelsA (μ : ℕ) : ∀ (levels : List Whir.Level) (index : ℕ) (s₁ s₂ : WhirState) (W₁ W₂ g₁ g₂ : Array E),
+    s₁.folds = s₂.folds → g₁.size = g₂.size → (eqv = true → W₁ = W₂ ∧ g₁ = g₂) →
+    SS eqv (fun _ _ ↦ True) (levelsA μ index levels s₁ W₁ g₁) (levelsA μ index levels s₂ W₂ g₂)
+  | [], _, _, _, _, _, _, _, _, _, _ => trivial
+  | level :: rest, index, s₁, s₂, W₁, W₂, g₁, g₂, hs, hg, he => by
+    have ih := ss_levelsA μ rest (index + 1)
+    simp only [levelsA, Script.bind_eq]
+    refine SS.bind (fun a b hab ↦ ?_) _ _ (ss_foldRoundsA eqv _ _ _ _ _ _ _ _ hs hg he)
+    rcases a with ⟨sa, lfa, Wa, ga⟩
+    rcases b with ⟨sb, lfb, Wb, gb⟩
+    obtain ⟨hf, hl, hgs, hab⟩ := hab
+    simp only at hf hl hgs hab
+    subst hl
+    rw [hf]
+    cases rest with
+    | nil =>
+      dsimp only
+      refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_sendList eqv _ _ (by simp [hgs])
+        fun h ↦ by rw [(hab h).2])
+      refine SS.bind (R := fun x y : Array E × List (List E × (List E → E)) × List (Array E) ↦
+        x.2.2 = y.2.2 ∧ (eqv = true → x.1 = y.1)) (fun m m' hm ↦ ?_) _ _
+        ⟨rfl, fun h ↦ (hab h).2⟩
+      rcases m with ⟨ra, pa, ta⟩
+      rcases m' with ⟨rb, pb, tb⟩
+      obtain ⟨ht, hr⟩ := hm
+      simp only at ht hr
+      subst ht
+      dsimp only
+      refine SS.bind (R := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+      refine SS.bind (fun q q' hq ↦ ?_) _ _ (ss_sampleQueriesS eqv _ _ _)
+      subst hq
+      refine SS.bind (fun l l' hl ↦ ?_) _ _ (ss_sampleE eqv)
+      subst hl
+      refine SS.bind (R := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ (fun _ _ ↦ trivial)
+      refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_roundA eqv _ _ _ _ _ _ fun h ↦ ⟨rfl, (hab h).2⟩)
+      exact ss_tailRoundsA eqv _ _ _ _ _ _ _ fun h ↦ ⟨by rw [(hab h).1], hr h⟩
+    | cons next rest' =>
+      dsimp only
+      refine SS.bind (R := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _
+        ⟨fun i ↦ by rw [length_levelWordFast, length_levelWordFast], fun h ↦ by rw [(hab h).2], trivial⟩
+      refine SS.bind (fun o o' ho ↦ ?_) _ _ (ss_sampleN eqv _)
+      subst ho
+      refine SS.bind (R := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ ⟨fun h ↦ by rw [(hab h).2], trivial⟩
+      refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_roundA eqv _ _ _ _ _ _ fun h ↦ ⟨rfl, (hab h).2⟩)
+      refine SS.bind (R := fun x y : Array E × List (List E × (List E → E)) × List (Array E) ↦
+        x.2.2 = y.2.2 ∧ (eqv = true → x.1 = y.1)) (fun m m' hm ↦ ?_) _ _ ⟨rfl, fun _ ↦ rfl⟩
+      rcases m with ⟨ra, pa, ta⟩
+      rcases m' with ⟨rb, pb, tb⟩
+      obtain ⟨ht, -⟩ := hm
+      simp only at ht
+      subst ht
+      dsimp only
+      refine SS.bind (R := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+      refine SS.bind (fun q q' hq ↦ ?_) _ _ (ss_sampleQueriesS eqv _ _ _)
+      subst hq
+      refine SS.bind (fun l l' hl ↦ ?_) _ _ (ss_sampleE eqv)
+      subst hl
+      refine SS.bind (R := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ (fun _ _ ↦ trivial)
+      refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_roundA eqv _ _ _ _ _ _ fun h ↦ ⟨rfl, (hab h).2⟩)
+      exact ih _ _ _ _ _ _ (by rw [glue_folds, glue_folds, hf]) hgs fun h ↦ ⟨by rw [(hab h).1], (hab h).2⟩
+
+/-- **(H2) The honest scripts of two tables are of one shape** (at any out-of-domain points, commitments and
+claims): the stack tables have `2^n` entries, the committed words' rows `3 · 2^k` words. -/
+theorem ss_pcsOpeningScript (n : ℕ) (a₁ a₂ : Array K) (z₁ z₂ : List E) (c₁ c₂ : PcsQuotient.Commitment)
+    (claim₁ claim₂ : PcsQuotient.Claim) :
+    SS false (fun _ _ ↦ True) (PcsQuotient.pcsOpeningScript n a₁ z₁ c₁ claim₁)
+      (PcsQuotient.pcsOpeningScript n a₂ z₂ c₂ claim₂) := by
+  simp only [PcsQuotient.pcsOpeningScript, Script.bind_eq]
+  refine SS.bind (fun l l' hl ↦ ?_) _ _ (ss_sampleE false)
+  subst hl
+  split
+  · exact trivial
+  · refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_roundA false _ _ _ _ _ _ fun h ↦ absurd h (by decide))
+    exact ss_levelsA false n _ _ _ _ _ _ _ _ rfl (by simp [stackTableA]) fun h ↦ absurd h (by decide)
+
+end Script
+
 /-- info: 'WhirView.ts_verifyStackedOpening' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ts_verifyStackedOpening
+
+/-- info: 'WhirView.ss_pcsOpeningScript' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ss_pcsOpeningScript
 
 end WhirView
