@@ -175,6 +175,28 @@ name = "membership-wiring-check"
 srcDir = "../Statement"
 root = "PcsQuotientTest.WiringCheck"
 
+# v5z's statement (`docs/membership/V5Z.md`, `crates/membership/quotient/src/v5z`), `formal/Statement5`
+# (`PcsQuotient5`): the half-domain circuit's wiring and pole check (`peel`), the index, the masked layouts, the
+# transcript `membership-v5z`, the verifier's reduction to three claims, the verifier, the honest prover and its
+# randomness (ChaCha12 keyed by a Keccak-256 KDF), transcribed from the Rust.
+[[lean_lib]]
+name = "PcsQuotient5"
+srcDir = "../Statement5"
+globs = ["PcsQuotient5", "PcsQuotient5.+"]
+
+# v5z's differential test against the Rust (`formal/Statement5/PcsQuotient5Test/Differential.lean`), on the vectors
+# `crates/membership/quotient/examples/v5z_statement_vectors.rs` writes.
+[[lean_exe]]
+name = "membership-v5z-differential"
+srcDir = "../Statement5"
+root = "PcsQuotient5Test.Differential"
+
+# The deployed pole condition evaluated (`PcsQuotient5.P5zChecked`: `peel` on the membership circuit's padded wiring).
+[[lean_exe]]
+name = "membership-p5z-check"
+srcDir = "../Statement5"
+root = "PcsQuotient5Test.P5zCheck"
+
 # ---- The end-to-end libraries ----
 
 # `PcsQuotient.KnowledgeSoundness` from the random-permutation transfer and `SoundPcs`'s composition of the EIP's
