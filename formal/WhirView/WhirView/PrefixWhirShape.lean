@@ -469,6 +469,223 @@ theorem ss_pcsOpeningScript (n : ℕ) (a₁ a₂ : Array K) (z₁ z₂ : List E)
 
 end Script
 
+/-! ## Level 0's rows reach no call (H3) -/
+
+section Q0
+
+/-- **A program and a script in lockstep** (every read meets a send, every challenge a challenge, …; no opening of
+commitment `0`), results related by `Rel`. -/
+def LS {γ α : Type} (Rel : γ → α → Prop) : Prog γ → Script α → Prop
+  | .ret a, .ret b => Rel a b
+  | .fail, _ => True
+  | .read k, .send x S => LS Rel (k x) S
+  | .sample k, .sample S => ∀ c, LS Rel (k c) (S c)
+  | .grind _ k, .grind S => LS Rel k S
+  | .commit _ _ k, .commit _ S => LS Rel k S
+  | .query i _ k, .query S => i ≠ 0 ∧ ∀ r, LS Rel (k r) (S r)
+  | _, _ => False
+
+variable {α β γ δ : Type}
+
+theorem LS.bind {Rel : γ → α → Prop} {Rel' : δ → β → Prop} {f : γ → Prog δ} {g : α → Script β}
+    (hf : ∀ a b, Rel a b → LS Rel' (f a) (g b)) (P : Prog γ) :
+    ∀ S : Script α, LS Rel P S → LS Rel' (P.bind f) (S.bind g) := by
+  induction P with
+  | ret a => intro S h; cases S <;> simp only [LS] at h; exact hf _ _ h
+  | fail => intro S _; exact trivial
+  | read k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    simp only [Prog.bind, Script.bind, LS]
+    exact ih _ _ h
+  | sample k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    simp only [Prog.bind, Script.bind, LS]
+    exact fun c ↦ ih c _ (h c)
+  | grind b k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    simp only [Prog.bind, Script.bind, LS]
+    exact ih _ h
+  | commit ht w k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    simp only [Prog.bind, Script.bind, LS]
+    exact ih _ h
+  | query i ps k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    simp only [Prog.bind, Script.bind, LS]
+    exact ⟨h.1, fun r ↦ ih r _ (h.2 r)⟩
+
+/-- **`Q0Ok` along a lockstep prefix.** -/
+theorem q0Ok_bind_of_LS {Rel : γ → α → Prop} {f : γ → Prog δ} {g : α → Script β}
+    (hf : ∀ a b, Rel a b → Q0Ok (f a) (some (g b))) (P : Prog γ) :
+    ∀ S : Script α, LS Rel P S → Q0Ok (P.bind f) (some (S.bind g)) := by
+  induction P with
+  | ret a => intro S h; cases S <;> simp only [LS] at h; exact hf _ _ h
+  | fail => intro S _; exact trivial
+  | read k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    exact ih _ _ h
+  | sample k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    exact fun c ↦ ih c _ (h c)
+  | grind b k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    exact ih _ h
+  | commit ht w k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    exact ih _ h
+  | query i ps k ih =>
+    intro S h; cases S <;> simp only [LS] at h
+    exact ⟨fun h0 ↦ absurd h0 h.1, fun _ r ↦ ih r _ (h.2 r)⟩
+
+theorem LSmono {Rel Rel' : γ → α → Prop} {P : Prog γ} {S : Script α} (h : LS Rel P S)
+    (hR : ∀ a b, Rel a b → Rel' a b) : LS Rel' P S := by
+  have := LS.bind (f := Prog.ret) (g := Script.ret) (Rel' := Rel') (fun a b hab ↦ hR a b hab) P S h
+  rwa [Prog.bind_ret, Script.bind_ret] at this
+
+theorem ls_sample : LS Eq Prog.sampleChallenge Script.sampleE := fun _ ↦ rfl
+
+theorem ls_sumcheck_roundA (t c : E) (W g : Array E) :
+    LS (fun _ _ ↦ True) (sumcheckRoundPoly 3 t none) (roundA c W g) := by
+  simp only [sumcheckRoundPoly, roundA, Prog.bind_eq, Script.bind_eq, Prog.readScalar, Prog.readScalars,
+    Script.sendE, Script.sendList, Prog.bind, Script.bind, LS]
+  exact trivial
+
+theorem ls_foldRounds : ∀ (j : ℕ) (sT : WhirStateT) (s : WhirState) (lf : List E) (W g : Array E) (m : ℕ),
+    sT.folds = s.folds → g.size = 2 ^ m → j ≤ m →
+    LS (fun x y ↦ x.1.folds = y.1.folds ∧ x.2 = y.2.1 ∧ y.2.2.2.size = 2 ^ (m - j) ∧
+        y.1.folds.length = s.folds.length + j)
+      (foldRoundsT j sT lf) (foldRoundsA j s lf W g)
+  | 0, _, _, _, _, _, m, hs, hg, _ => ⟨hs, rfl, by simpa using hg, rfl⟩
+  | j + 1, sT, s, lf, W, g, m, hs, hg, hj => by
+    simp only [foldRoundsT, foldRoundsA, Prog.bind_eq, Script.bind_eq]
+    refine LS.bind (fun c c' hc ↦ ?_) _ _ ls_sample
+    subst hc
+    refine LS.bind (fun q₁ q₂ _ ↦ ?_) _ _ (ls_sumcheck_roundA _ _ _ _)
+    rw [show m - (j + 1) = m - 1 - j by omega]
+    have h := ls_foldRounds j { target := polyEval sT.quad c, quad := q₁, folds := sT.folds ++ [c], glued := sT.glued }
+      { quad := q₂, folds := s.folds ++ [c], glued := s.glued } (lf ++ [c]) (foldPairsW c W) (foldPairsW c g)
+      (m - 1) (by simp [hs]) ?_ (by omega)
+    · refine LSmono h fun x y hxy ↦ ⟨hxy.1, hxy.2.1, hxy.2.2.1, by rw [hxy.2.2.2]; simp; omega⟩
+    · rw [size_foldPairsW, hg]
+      obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+      simp [Nat.pow_succ]
+
+theorem ls_readScalars_sendList : ∀ l : List E,
+    LS (fun _ _ ↦ True) (Prog.readScalars l.length) (Script.sendList l)
+  | [] => trivial
+  | x :: l => by
+    simp only [List.length_cons, Prog.readScalars, Prog.bind_eq, Prog.readScalar, Script.sendList, Prog.bind, LS]
+    rw [← Script.bind_ret (Script.sendList l)]
+    refine LS.bind (fun _ _ _ ↦ ?_) _ _ (ls_readScalars_sendList l)
+    exact trivial
+
+theorem ls_sampleChallenges_sampleN : ∀ j, LS Eq (Prog.sampleChallenges j) (Script.sampleN j)
+  | 0 => rfl
+  | j + 1 => by
+    simp only [Prog.sampleChallenges, Script.sampleN, Prog.bind_eq, Script.bind_eq]
+    refine LS.bind (fun a b hab ↦ ?_) _ _ ls_sample
+    subst hab
+    refine LS.bind (fun c d hcd ↦ ?_) _ _ (ls_sampleChallenges_sampleN j)
+    subst hcd
+    rfl
+
+theorem ls_sampleQueries (depth : ℕ) :
+    ∀ fuel rem, LS Eq (sampleQueriesAux depth fuel rem) (sampleQueriesS depth fuel rem)
+  | 0, _ => rfl
+  | fuel + 1, rem => by
+    simp only [sampleQueriesAux, sampleQueriesS]
+    split
+    · rfl
+    · simp only [Prog.bind_eq, Script.bind_eq]
+      refine LS.bind (fun a b hab ↦ ?_) _ _ ls_sample
+      subst hab
+      refine LS.bind (fun c d hcd ↦ ?_) _ _ (ls_sampleQueries depth fuel _)
+      subst hcd
+      rfl
+
+theorem q0Ok_whirLevels0 (n laneFolds : ℕ) (B : List E → E) (level : Whir.Level) (rest : List Whir.Level)
+    (sT : WhirStateT) (s : WhirState) (W g : Array E) (hs : sT.folds = s.folds)
+    (hg : g.size = 2 ^ (n - s.folds.length)) (hle : s.folds.length + level.fold ≤ n) :
+    Q0Ok (whirLevelsT n laneFolds B 0 (level :: rest) sT) (some (levelsA n 0 (level :: rest) s W g)) := by
+  simp only [whirLevelsT, levelsA, Prog.bind_eq, Script.bind_eq]
+  refine q0Ok_bind_of_LS (fun a b hab ↦ ?_) _ _
+    (ls_foldRounds level.fold sT s [] W g (n - s.folds.length) hs hg (by omega))
+  rcases a with ⟨sa, lfa⟩
+  rcases b with ⟨sb, lfb, Wb, gb⟩
+  obtain ⟨hf, hl, hsz, hlen⟩ := hab
+  simp only at hf hl hsz hlen
+  subst hl
+  rw [hf]
+  cases rest with
+  | nil =>
+    dsimp only
+    have hN : 2 ^ (n - sb.folds.length) = gb.toList.length := by
+      rw [Array.length_toList, hsz, hlen]
+      congr 1
+      omega
+    rw [hN]
+    refine q0Ok_bind_of_LS (fun _ _ _ ↦ ?_) _ _ (ls_readScalars_sendList _)
+    refine q0Ok_bind_of_LS (Rel := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+    refine q0Ok_bind_of_LS (Rel := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+    refine q0Ok_bind_of_LS (fun q q' hq ↦ ?_) _ _ (ls_sampleQueries _ _ _)
+    subst hq
+    refine q0Ok_bind_of_LS (fun l l' hl ↦ ?_) _ _ ls_sample
+    subst hl
+    refine ⟨fun _ r₁ r₂ ↦ ⟨?_, ?_⟩, fun h ↦ absurd rfl h⟩
+    · dsimp only [Prog.bind]
+      refine TS.bind_of_PS (fun _ _ _ ↦ ?_) _ _ (ps_sumcheckRoundPoly _ _ _)
+      refine TS.bind_of_PS (fun _ _ _ ↦ ?_) _ _ (ps_tailRoundsT _ _ _ _ _)
+      exact TS.require _ _
+    · dsimp only [Script.afterQuery, Script.bind, SSo]
+      refine SS.bind (R := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+      refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_roundA true _ _ _ _ _ _ fun _ ↦ ⟨rfl, rfl⟩)
+      exact ss_tailRoundsA true _ _ _ _ _ _ _ fun _ ↦ ⟨rfl, rfl⟩
+  | cons next rest' =>
+    dsimp only
+    refine q0Ok_bind_of_LS (Rel := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+    refine q0Ok_bind_of_LS (fun o o' ho ↦ ?_) _ _ (ls_sampleChallenges_sampleN _)
+    subst ho
+    refine q0Ok_bind_of_LS (Rel := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+    refine q0Ok_bind_of_LS (fun _ _ _ ↦ ?_) _ _ (ls_sumcheck_roundA _ _ _ _)
+    refine q0Ok_bind_of_LS (Rel := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+    refine q0Ok_bind_of_LS (Rel := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+    refine q0Ok_bind_of_LS (fun q q' hq ↦ ?_) _ _ (ls_sampleQueries _ _ _)
+    subst hq
+    refine q0Ok_bind_of_LS (fun l l' hl ↦ ?_) _ _ ls_sample
+    subst hl
+    refine ⟨fun _ r₁ r₂ ↦ ⟨?_, ?_⟩, fun h ↦ absurd rfl h⟩
+    · dsimp only [Prog.bind]
+      refine TS.bind_of_PS (fun _ _ _ ↦ ?_) _ _ (ps_sumcheckRoundPoly _ _ _)
+      exact ts_whirLevelsT _ _ _ _ _ _ _ _ (by rw [glueT_folds, glueT_folds])
+    · dsimp only [Script.afterQuery, Script.bind, SSo]
+      refine SS.bind (R := fun _ _ ↦ True) (fun _ _ _ ↦ ?_) _ _ trivial
+      refine SS.bind (fun _ _ _ ↦ ?_) _ _ (ss_roundA true _ _ _ _ _ _ fun _ ↦ ⟨rfl, rfl⟩)
+      exact ss_levelsA true _ _ _ _ _ _ _ _ _ (by rw [glue_folds, glue_folds]) rfl fun _ ↦ ⟨rfl, rfl⟩
+
+/-- **(H3) Level 0's rows reach no call**: the opening's verifier program (any claims) run with the honest script
+(any table, point, commitment and claim). -/
+theorem q0Ok_pcsOpening (n : ℕ) (cl : List StackClaim) (a : Array K) (z : List E) (c : PcsQuotient.Commitment)
+    (claim : PcsQuotient.Claim) :
+    Q0Ok (verifyStackedOpening n PcsQuotient.logInvRate cl) (some (PcsQuotient.pcsOpeningScript n a z c claim)) := by
+  simp only [verifyStackedOpening, PcsQuotient.pcsOpeningScript, Prog.bind_eq, Script.bind_eq]
+  refine q0Ok_bind_of_LS (fun l l' hl ↦ ?_) _ _ ls_sample
+  subst hl
+  rw [verifyWhir_eq_target]
+  simp only [verifyWhirT, Prog.bind_eq]
+  cases h : Whir.ladder n PcsQuotient.logInvRate with
+  | none => exact trivial
+  | some config =>
+    dsimp only [Verifier.liftOption, Prog.bind]
+    refine q0Ok_bind_of_LS (fun _ _ _ ↦ ?_) _ _ (ls_sumcheck_roundA _ _ _ _)
+    cases config with
+    | nil => exact trivial
+    | cons level rest =>
+      have hsum := WhirTarget.ladder_sum_lt h
+      simp only [List.map_cons, List.sum_cons] at hsum
+      exact q0Ok_whirLevels0 n _ _ level rest _ _ _ _ rfl (by simp [stackTableA]) (by simp; omega)
+
+end Q0
+
 /-- info: 'WhirView.ts_verifyStackedOpening' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ts_verifyStackedOpening
@@ -476,5 +693,9 @@ end Script
 /-- info: 'WhirView.ss_pcsOpeningScript' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ss_pcsOpeningScript
+
+/-- info: 'WhirView.q0Ok_pcsOpening' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms q0Ok_pcsOpening
 
 end WhirView
