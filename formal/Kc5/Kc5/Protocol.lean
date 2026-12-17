@@ -222,8 +222,7 @@ noncomputable def E1 : ℕ := 2 * Fintype.card (Cell P.R') + dCount P.wiring.σ 
 /-- The second challenge's: the identity's degree, at most `4 n'`. -/
 def D2 : ℕ := 4 * P.T'.card
 
-variable (E) in
-/-- **The rounds' error** `E1 / |E|`. -/
-noncomputable def roundError [Fintype E] : ENNReal := (E1 P : ENNReal) / (Fintype.card E : ENNReal)
+/-- **The rounds' error** `E1 / |F|`, `F` the challenges' field (`E`). -/
+noncomputable def roundError (F : Type*) [Fintype F] : ENNReal := (E1 P : ENNReal) / (Fintype.card F : ENNReal)
 
 end Kc5
