@@ -183,4 +183,117 @@ theorem SSo.wordOf {S₁ : Option (Script α)} {S₂ : Option (Script β)} (h : 
 
 end Scripts
 
+/-! ## Runs of one shape -/
+
+theorem commitF_shape {sp₁ sp₂ : Sponge} (hsp : SpRel sp₁ sp₂) (ht : ℕ) (w₁ w₂ : Word)
+    (hw : ∀ i, (w₁ i).length = (w₂ i).length) :
+    ShapeEq (fun a b : Tree × Sponge ↦ a.1.root = b.1.root ∧ SpRel a.2 b.2) (commitF sp₁ ht w₁) (commitF sp₂ ht w₂) := by
+  unfold commitF
+  refine ShapeEq.bind' (buildTreeM_shape ht w₁ w₂ hw) fun t₁ t₂ ht₁ ↦ ?_
+  have hr : t₁.root = t₂.root := by unfold Tree.root; rw [ht₁.1, ht₁.2.1]
+  refine ShapeEq.bind' (absorb_shape hsp _ _ _) fun a b hab ↦ ?_
+  refine ShapeEq.bind' (absorb_shape hab _ _ _) fun c d hcd ↦ ?_
+  exact ShapeEq.pure' ⟨hr, hcd⟩
+
+theorem getElem?_both {α β : Type} {l₁ : List α} {l₂ : List β} (h : l₁.length = l₂.length) (i : ℕ) :
+    (l₁[i]? = none ∧ l₂[i]? = none) ∨ (∃ a b, l₁[i]? = some a ∧ l₂[i]? = some b) := by
+  by_cases hi : i < l₁.length
+  · exact Or.inr ⟨l₁[i], l₂[i]'(h ▸ hi), List.getElem?_eq_getElem hi, List.getElem?_eq_getElem (h ▸ hi)⟩
+  · exact Or.inl ⟨List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)⟩
+
+/-- **Runs of one shape**: programs and scripts of one shape, sponges of one shape, as many trees, one feed: the same
+feed left, a proof or none in both, the same path. -/
+theorem runFrom_shape {γ γ' α β : Type} (e : Bool) : ∀ (P₁ : Prog γ) (P₂ : Prog γ') (S₁ : Option (Script α))
+    (S₂ : Option (Script β)) (sp₁ sp₂ : Sponge) (cs₁ cs₂ : List Tree) (s₁ s₂ : FS),
+    TS P₁ P₂ → SSo e S₁ S₂ → SpRel sp₁ sp₂ → cs₁.length = cs₂.length → s₁.1 = s₂.1 →
+    ((runFrom fpop fuel P₁ S₁ sp₁ cs₁).run s₁).2.1 = ((runFrom fpop fuel P₂ S₂ sp₂ cs₂).run s₂).2.1 ∧
+    ((runFrom fpop fuel P₁ S₁ sp₁ cs₁).run s₁).1.isNone = ((runFrom fpop fuel P₂ S₂ sp₂ cs₂).run s₂).1.isNone ∧
+    traceF fuel P₁ S₁ sp₁ cs₁ s₁ = traceF fuel P₂ S₂ sp₂ cs₂ s₂ := by
+  intro P₁
+  induction P₁ with
+  | ret a =>
+    intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT _ _ _ hs
+    cases P₂ <;> simp only [TS] at hT
+    · exact ⟨hs, rfl, rfl⟩
+    · exact ⟨hs, rfl, rfl⟩
+  | fail =>
+    intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT _ _ _ hs
+    cases P₂ <;> simp only [TS] at hT
+    · exact ⟨hs, rfl, rfl⟩
+    · exact ⟨hs, rfl, rfl⟩
+  | read k ih =>
+    intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i k'
+    obtain ⟨hsp', hs'⟩ := absorb_shape hsp (Script.msgOf S₁) (Script.msgOf S₂) dsObserve s₁ s₂ hs
+    obtain ⟨h1, h2, h3⟩ := ih _ (k' (Script.msgOf S₂)) _ _ _ _ cs₁ cs₂ _ _ (hT _ _) hS.afterSend hsp' hcs hs'
+    rw [runFrom_read, runFrom_read]
+    refine ⟨h1, ?_, ?_⟩
+    · simp only [Option.isNone_map]
+      exact h2
+    · simp only [traceF]
+      exact h3
+  | sample k ih =>
+    intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i k'
+    obtain ⟨hv, hs'⟩ := squeeze_shape hsp s₁ s₂ hs
+    rw [runFrom_sample, runFrom_sample]
+    simp only [traceF]
+    rw [hv]
+    obtain ⟨h1, h2, h3⟩ := ih _ (k' ((squeeze fpop sp₂).run s₂).1.1) _ _ _ _ cs₁ cs₂ _ _ (hT _)
+      (hS.afterSample _) ⟨rfl, rfl⟩ hcs hs'
+    exact ⟨h1, h2, by rw [h3]⟩
+  | grind bits k ih =>
+    intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i bits' k'
+    obtain ⟨rfl, hT⟩ := hT
+    obtain ⟨hn, hs'⟩ := findNonceM_shape hsp bits fuel s₁ s₂ hs
+    rw [runFrom_grind, runFrom_grind]
+    simp only [traceF]
+    rw [← hn]
+    rcases ((findNonceM fpop bits sp₁ fuel).run s₁).1 with _ | n
+    · exact ⟨hs', rfl, rfl⟩
+    · obtain ⟨hv, hs''⟩ := powStepM_shape hsp n _ _ hs'
+      simp only
+      rw [hv]
+      obtain ⟨h1, h2, h3⟩ := ih k' _ _ _ _ cs₁ cs₂ _ _ hT hS.afterGrind ⟨rfl, rfl⟩ hcs hs''
+      refine ⟨h1, ?_, h3⟩
+      simp only [Option.isNone_map]
+      exact h2
+  | commit ht w k ih =>
+    intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i ht' w' k'
+    obtain ⟨rfl, hT⟩ := hT
+    obtain ⟨⟨_, hsp'⟩, hs'⟩ := commitF_shape hsp ht _ _ hS.wordOf_length s₁ s₂ hs
+    rw [runFrom_commit, runFrom_commit]
+    obtain ⟨h1, h2, h3⟩ := ih k' (Script.afterCommit S₁) (Script.afterCommit S₂)
+      ((commitF sp₁ ht (Script.wordOf S₁)).run s₁).1.2 ((commitF sp₂ ht (Script.wordOf S₂)).run s₂).1.2
+      (cs₁ ++ [((commitF sp₁ ht (Script.wordOf S₁)).run s₁).1.1])
+      (cs₂ ++ [((commitF sp₂ ht (Script.wordOf S₂)).run s₂).1.1]) _ _ hT hS.afterCommit hsp'
+      (by simp only [List.length_append, hcs, List.length_singleton]) hs'
+    refine ⟨h1, ?_, ?_⟩
+    · simp only [Option.isNone_map]
+      exact h2
+    · simp only [traceF]
+      exact h3
+  | query i ps k ih =>
+    intro P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
+    cases P₂ <;> simp only [TS] at hT
+    rename_i i' ps' k'
+    obtain ⟨rfl, rfl, hT⟩ := hT
+    rw [runFrom_query, runFrom_query]
+    simp only [traceF]
+    rcases getElem?_both hcs i with ⟨h₁, h₂⟩ | ⟨t₁, t₂, h₁, h₂⟩
+    · rw [h₁, h₂]
+      exact ⟨hs, rfl, rfl⟩
+    · rw [h₁, h₂]
+      simp only
+      obtain ⟨h1, h2, h3⟩ := ih _ (k' (rowsAt t₂ ps)) _ _ _ _ cs₁ cs₂ _ _ (hT _ _) (hS.afterQuery _ _) hsp hcs hs
+      refine ⟨h1, ?_, by rw [h3]⟩
+      simp only [Option.isNone_map]
+      exact h2
+
 end WhirView
