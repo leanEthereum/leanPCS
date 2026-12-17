@@ -15,6 +15,7 @@ import Completeness5.Scalars
 import Completeness5.ReadW
 import Completeness5.HonestQ5
 import Soundness5.Security
+import Soundness5.SigmaEq
 
 /-!
 # v5z's completeness, end to end
@@ -104,9 +105,10 @@ theorem deltaV5_le : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 := by
     _ = (2 : ℝ≥0∞)⁻¹ ^ 166 := by rw [hc]; exact E2ECompleteness.two_pow_mul_inv_pow 26 166
 
 /-- **v5z's completeness, end to end**: the honest prover is rejected with probability at most `2^-166`, given the
-evaluated check on the deployed index (`WiringCheck5`, `lake exe membership-v5z-wiring-check`) and the agreement
-of the two padded wirings (Soundness5's `PaddedSigmaAgree`). -/
-theorem completeness5_end (hW : WiringCheck5) (hPS : PaddedSigmaAgree) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 166) := by
+evaluated check on the deployed index (`WiringCheck5`, `lake exe membership-v5z-wiring-check`); the two padded
+wirings agree by Soundness5's kernel proof (`paddedSigma_agree`). -/
+theorem completeness5_end (hW : WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 166) := by
+  have hPS : PaddedSigmaAgree := paddedSigma_agree
   have hI : IndexIface := indexIface_of (paddedSigmaAgrees_of hPS)
   have hH : HonestIface := honestIface_of cellsIface hI (hIface_of cellsIface hI) scalarIface.2.1
   intro stmt w hrel
@@ -114,16 +116,16 @@ theorem completeness5_end (hW : WiringCheck5) (hPS : PaddedSigmaAgree) : Complet
 
 /-! ## The setup and the verifier are Soundness5's -/
 
-theorem hc5_eq_halfCircuit22 (h : PaddedSigmaAgree) : hc5 = PcsBridge5.halfCircuit22 := by
+theorem hc5_eq_halfCircuit22 : hc5 = PcsBridge5.halfCircuit22 := by
   have e : hc5 = ⟨membership 22, paddedSigma (membership 22)⟩ := rfl
-  rw [e, show paddedSigma (membership 22) = Kc5Circuit.paddedSigma (membership 22) from h]
+  rw [e, paddedSigma_agree]
   rfl
 
 /-- `setupC5` is Soundness5's `setupWith5`. -/
-theorem setupC5_eq (h : PaddedSigmaAgree) {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) :
+theorem setupC5_eq {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) :
     setupC5 F = setupWith5 F := by
   unfold setupC5 setupWith5
-  rw [_root_.PcsQuotient5.hc5_cellVars, hc5_eq_halfCircuit22 h]
+  rw [_root_.PcsQuotient5.hc5_cellVars, hc5_eq_halfCircuit22]
 
 /-- `verifierC5` is Soundness5's `verifier5`. -/
 theorem verifierC5_eq {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) :
