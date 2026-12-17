@@ -1,8 +1,10 @@
 // Part of this repository. The harness (`bench`, the allocator, tracing) is leanVM's
 // (https://github.com/leanEthereum/leanVM, commit c445e3d5), MIT OR Apache-2.0; see AGENTS.md.
-//! One membership proof, timed stage by stage, with its sizes and the prover's peak memory.
+//! One v5z membership proof (`docs/membership/V5Z.md`) at the real size, timed stage by stage, with its sizes and
+//! the prover's peak memory.
 //!
-//! `cargo bench -p quotient --bench membership`; `TRACING=1` for the span tree.
+//! `cargo bench -p quotient --bench membership`; `TRACING=1` for the span tree. `bench.sh` reads its line
+//! `prover total`. (`examples/v5z_bench.rs` repeats proofs for medians.)
 
 use std::time::Instant;
 
@@ -10,8 +12,11 @@ use fiat_shamir::transcript::Proof as WhirProof;
 use primitives::test_rng::Rng;
 use quotient::circuit::{membership, membership_inputs};
 use quotient::opening::Commitment;
-use quotient::protocol::{Index, digest, open, prove_with_seed, verify, verify_openings};
 use quotient::statement::{DEPTH, Secret};
+use quotient::v5z::circuit::HalfCircuit;
+use quotient::v5z::index::Index;
+use quotient::v5z::prover::prove_with_seed;
+use quotient::v5z::verifier::{digest, open, verify, verify_openings};
 
 #[global_allocator]
 static ALLOCATOR: bench::Jemalloc = bench::Jemalloc;
@@ -36,20 +41,21 @@ fn main() {
 
     let start = Instant::now();
     let circuit = membership();
-    time("circuit", start);
+    let half = HalfCircuit::of(&circuit);
+    time("circuit (on the half domain)", start);
     println!(
-        "{:<34}: {} of {} ({:.1}%)",
+        "{:<34}: {} of {} ({:.1}%), {} padding rows",
         "rows used",
         circuit.used_rows,
         1usize << circuit.log_rows,
-        100.0 * circuit.used_rows as f64 / (1usize << circuit.log_rows) as f64
+        100.0 * circuit.used_rows as f64 / (1usize << circuit.log_rows) as f64,
+        half.padding_rows().len()
     );
     // The peak resident set so far: it only grows, so read after each stage it says which one reached it.
     let peak = || bench::peak_rss_bytes() as f64 / f64::powi(1024.0, 3);
     let start = Instant::now();
-    let index = Index::new(&circuit);
-    let index_committed = index.commit();
-    let commitment = Commitment::of(index_committed);
+    let index = Index::new(&half);
+    let commitment = Commitment::of(index.commit());
     time("index (wiring table, committed)", start);
     let peak_index = peak();
 
@@ -67,11 +73,13 @@ fn main() {
     let cells = circuit.cells(&membership_inputs(&secret));
     let witness_secs = time("witness (cells)", start);
     let start = Instant::now();
-    let proved = prove_with_seed(&circuit, &index, &commitment, &statement, &cells, &seed);
-    let reduction_secs = time("reduction (commit two tables)", start);
+    let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed);
+    let reduction_secs = time("reduction (commit W and T)", start);
     let peak_reduction = peak();
+    let proof = proved.proof.clone();
     let start = Instant::now();
-    let openings = open(&proved.tables, &proved.claims, index_committed);
+    // `W` and `T` are opened once each: `open` takes the tables.
+    let openings = open(proved.tables, &proved.claims, &index);
     let opening_secs = time("openings (three WHIR)", start);
     let peak_openings = peak();
     println!(
@@ -81,30 +89,34 @@ fn main() {
     );
 
     let start = Instant::now();
-    let (commitments, claims) = verify(&commitment, &statement, &proved.proof, circuit.log_rows).expect("accepts");
+    let (commitments, claims) = verify(&commitment, &statement, &proof, half.log_rows).expect("accepts");
     time("verify: reduction", start);
     assert_eq!(commitments, proved.commitments);
     let start = Instant::now();
-    verify_openings(circuit.log_rows, &commitment, &commitments, &claims, &openings).expect("openings hold");
+    verify_openings(half.log_rows, &commitment, &commitments, &claims, &openings).expect("openings hold");
     time("verify: openings", start);
 
     println!(
         "{:<34}: {} bytes (statement 64, two roots, {} field elements)",
         "calldata",
-        64 + 2 * 32 + 24 * (proved.proof.stream.len() - 4),
-        proved.proof.stream.len() - 4
+        64 + 2 * 32 + 24 * (proof.stream.len() - 4),
+        proof.stream.len() - 4
     );
-    for (name, proof) in ["witness", "wiring", "copy (on T)"].into_iter().zip(&openings.0) {
-        println!("{:<34}: {:.1} KiB", format!("opening: {name}"), opening_bytes(proof) as f64 / 1024.0);
+    let vars = [&claims.witness, &claims.wiring, &claims.copy].map(|claim| claim.point.len());
+    for ((name, proof), vars) in ["witness (on W)", "wiring", "copy (on T)"].into_iter().zip(&openings.0).zip(vars) {
+        println!(
+            "{:<34}: {:.1} KiB (2^{vars} words)",
+            format!("opening: {name}"),
+            opening_bytes(proof) as f64 / 1024.0
+        );
     }
-    // Pinned by hand: `dfcbadec8510a4f447488cef75b7c0b12ac17d40bdb4114a181e0df1c27a63e2` with the hidden layouts,
-    // before the EIP's PCS claims; `95df593db793e449baf7c43ace4d0f92db70ecb36572f53ec53253ab1751036d` with six claims on
-    // four commitments, before the one quotient table.
-    let hex: String = digest(&proved.proof, &openings)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    println!("{:<34}: {hex}", "proof digest");
+    // `examples/v5z_bench.rs`'s digest (the proof's stream alone), then the whole proof's with its openings.
+    let stream_digest = primitives::hash::hash(
+        &proof.stream.iter().flat_map(|e| [e.c0, e.c1, e.c2]).flat_map(u64::to_le_bytes).collect::<Vec<u8>>(),
+    );
+    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    println!("{:<34}: {}", "proof digest (stream)", hex(&stream_digest[..8]));
+    println!("{:<34}: {}", "proof digest (with openings)", hex(&digest(&proof, &openings)));
     println!(
         "{:<34}: {peak_index:.2} / {peak_reduction:.2} / {peak_openings:.2} GiB",
         "peak after index / reduction / open"

@@ -91,7 +91,7 @@ def padTo {M : Type} [Inhabited M] (a : Array M) (len : ℕ) : Array M :=
 
 /-- **`q`'s coefficients before the correction and `D_u D_v`'s** on the coset (step 3): both `2n'` coefficients,
 `D_u D_v`'s top coefficient `c_u c_v` (the `X_{2n'}` one) taken back from coefficient `0`. -/
-def quotientRaw (c : HalfCircuit) (stmt : Statement) (cells : Array K) (uC vC : Array K) (hC : Array E) (α : E) :
+def quotientRaw (c : HalfCircuit) (stmt : Statement) (_cells : Array K) (uC vC : Array K) (hC : Array E) (α : E) :
     Array E × Array E :=
   let m := c.cellVars
   let h := m - 1

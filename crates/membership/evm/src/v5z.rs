@@ -1,14 +1,18 @@
-// Part of this repository: the v5z membership verifier as a contract, following `quotient.rs` (adapted from leanVM's
-// branch PCS-openings-aggregation) with v5z's reduction, transcript name and stream. MIT OR Apache-2.0; see AGENTS.md.
-//! The v5z membership verifier (`quotient::v5z::verifier::reduce`, `docs/membership/V5Z.md`) as a contract, its ABI,
+// Part of this repository: the v5z membership verifier as a contract. Adapted from leanVM
+// (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6, file
+// crates/membership/evm/src/quotient.rs, through the earlier membership contract (`quotient.rs` here, removed: its
+// ABI, deployment and `setIndexCommitment` moved here unchanged); new here: v5z's reduction, transcript name and
+// stream, the checks of the declared claims, the entry by calldata's length (no selector), the index commitment in
+// storage. MIT OR Apache-2.0; see AGENTS.md.
+//! The membership verifier (`quotient::v5z::verifier::reduce`, `docs/membership/V5Z.md`) as a contract, its ABI,
 //! and its deployment.
 //!
-//! Made as today's ([`crate::quotient`]): the recorder runs v5z's `reduce` and the graph is compiled. The contract
-//! ([`contract`]) checks that its transaction declares the three PCS claims a proof leaves ([`pcs_claims`]) in its
-//! frame of PCS claims, and returns the word 1; without the checks ([`claims_contract`]), it returns the commitments
-//! and the claims. The circuit's commitment (the wiring table's root and out-of-domain answer) is in storage, set and
-//! changed as today's: the deployment ([`crate::quotient::init_code`], [`crate::quotient::deploy`]) and
-//! `setIndexCommitment` ([`crate::quotient::set_index_calldata`]) are the same.
+//! The recorder runs v5z's `reduce` and the graph is compiled. The contract ([`contract`]) checks that its
+//! transaction declares the three PCS claims a proof leaves ([`pcs_claims`]: the EIP's encoding, `crates/pcs_claim`)
+//! in its frame of PCS claims (`evm_link::machine`), and returns the word 1; without the checks
+//! ([`claims_contract`]), it returns the commitments and the claims. Its code depends on the circuit's size alone:
+//! the circuit's commitment (the wiring table's root and out-of-domain answer) is in storage, where its owner can
+//! change it.
 //!
 //! # ABI
 //!
@@ -23,10 +27,29 @@
 //! | `128..320` | the proof's eight other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `Y`, `V`, `next_u`, `next_v` |
 //! | `320`      | the index of the transaction's frame of PCS claims                                            |
 //!
-//! It reverts on calldata of another length, on value, and on a proof the verifier rejects or whose claims the
-//! transaction does not declare (payloads `0 .. 2` of the named frame: the witness claim on `W`, the wiring claim on
-//! the circuit's commitment, the copy claim on `T`); otherwise it returns [`VERIFIED`]. It writes nothing.
+//! `proof` is bytes `64..320`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
+//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 320
+//! names must be a dependency verification frame of PCS claims, and its payloads `0 .. 2` the hashes of the three
+//! claims, in order: the witness claim on `W`, the wiring claim on the circuit's commitment, the copy claim on `T`);
+//! otherwise it returns [`VERIFIED`], the word 1, as `abi.encode(true)`. It writes nothing, so a `STATICCALL` will
+//! do:
+//!
+//! ```solidity
+//! (bool ok, bytes memory ret) = verifier.staticcall(abi.encodePacked(y, root, proof, frame));
+//! require(ok && ret.length == 32 && abi.decode(ret, (bool)));
+//! ```
+//!
+//! **`setIndexCommitment(bytes32 indexRoot, bytes32 indexOod)`**, selector [`SET_INDEX`], ABI-encoded (68 bytes, not
+//! the verifier's length): from the owner, with no value, it stores the circuit's commitment in slots 0 and 1 and
+//! returns nothing; otherwise it reverts. The owner is fixed at deployment; an owner of 0 fixes the commitment for
+//! good.
+//!
+//! **Deployment**: `constructor(bytes32 indexRoot, bytes32 indexOod, address owner)`. The init code ([`init_code`])
+//! is the creation code, then the three arguments ABI-encoded (96 bytes); it stores the circuit's commitment (the
+//! root as its 32 bytes, the out-of-domain answer as a word) in slots 0 and 1, writes `owner` into the code, and
+//! reverts on value or on arguments of another length.
 
+use evm_link::machine::Chain;
 use pcs_claim::{PcsClaim, element_bytes, element_of};
 use primitives::field::F192;
 use quotient::opening::{Claim, Commitment};
@@ -34,13 +57,24 @@ use quotient::statement::Statement;
 use quotient::transcript::{Proof, TranscriptError, halves_root, root_halves};
 use quotient::v5z::verifier::{Claims, Commitments, Reduced, reduce, stream};
 use quotient::v5z::{NAME, table_vars};
+use revm::primitives::Address;
 
-pub use crate::codegen::Contract;
 use crate::codegen::{COMMITMENT, Ending, SCALAR_BYTES, SCALARS, Word, compile};
+pub use crate::codegen::{Contract, SET_INDEX, creation_code};
 use crate::contract::Recorder;
-use crate::quotient::Recorded;
-pub use crate::quotient::{PCS_FRAME, VERIFIED, deploy, element_word, init_code, set_index_calldata};
-use crate::record::{Sym, record};
+use crate::record::{Graph, Sym, record};
+
+/// An element as a contract holds it, a word: limb 0 lowest, the top 64 bits zero.
+pub fn element_word(x: F192) -> [u8; 32] {
+    evm_link::op::word([x.c0, x.c1, x.c2])
+}
+
+/// What the contract returns on a proof it accepts: the word 1, `abi.encode(true)`.
+pub const VERIFIED: [u8; 32] = {
+    let mut word = [0; 32];
+    word[31] = 1;
+    word
+};
 
 /// The proof's scalars that are not roots' halves: the two out-of-domain answers and the six revealed values.
 pub const INPUTS: usize = stream::LEN - 4;
@@ -68,6 +102,25 @@ pub fn claims_contract(log_rows: usize) -> Contract {
     build(log_rows, false)
 }
 
+/// The init code deploying `contract` (either of the two above) for the circuit committed as `index`, owned by
+/// `owner`: its creation code, then the constructor's three arguments.
+pub fn init_code(contract: &Contract, index: &Commitment, owner: Address) -> Vec<u8> {
+    [&creation_code(contract)[..], &index.root, &element_word(index.ood), owner.into_word().as_slice()].concat()
+}
+
+/// Deploy `contract` on `chain` for the circuit committed as `index`, owned by `owner`, by a transaction: its
+/// address, unless the creation failed, and the transaction's init code and execution gas.
+pub fn deploy(
+    chain: &mut Chain,
+    contract: &Contract,
+    index: &Commitment,
+    owner: Address,
+) -> (Option<Address>, (Vec<u8>, u64)) {
+    let init = init_code(contract, index, owner);
+    let (address, outcome) = chain.deploy(&init);
+    (address, (init, outcome.execution))
+}
+
 fn build(log_rows: usize, declared: bool) -> Contract {
     let Recorded {
         graph,
@@ -76,6 +129,15 @@ fn build(log_rows: usize, declared: bool) -> Contract {
         inputs,
     } = recorded(log_rows, declared);
     compile(NAME, &graph, &outputs, &ending, inputs)
+}
+
+/// What a contract is compiled from: the graph the recorder leaves, the words the contract writes (the claims'
+/// fields, or what it returns), how it ends, and how many scalars of the proof it reads.
+pub(crate) struct Recorded {
+    pub(crate) graph: Graph,
+    pub(crate) outputs: Vec<Word>,
+    pub(crate) ending: Ending,
+    pub(crate) inputs: usize,
 }
 
 /// What [`contract`] is compiled from (`formal/Evm5` is about this graph). Used by the test that emits it as Lean
@@ -140,6 +202,14 @@ fn recorded(log_rows: usize, declared: bool) -> Recorded {
 pub fn pcs_claims(index: &Commitment, commitments: &Commitments, claims: &Claims) -> Vec<PcsClaim> {
     claims.pcs_claims(index, commitments).to_vec()
 }
+
+/// The calldata of `setIndexCommitment(index)`.
+pub fn set_index_calldata(index: &Commitment) -> Vec<u8> {
+    [&SET_INDEX[..], &index.root, &element_word(index.ood)].concat()
+}
+
+/// The index of the transaction's frame of PCS claims that calldata names ([`calldata`]): the first frame.
+pub const PCS_FRAME: u8 = 0;
 
 /// A statement and its proof as calldata verifying them: the statement, the two roots (each the word of its bytes),
 /// the other scalars in the stream's order, then the frame's index ([`PCS_FRAME`]). A proof with a root scalar past
@@ -226,8 +296,8 @@ mod tests {
     use std::sync::LazyLock;
 
     use super::*;
-    use crate::codegen::{INDEX_OOD_SLOT, INDEX_ROOT_SLOT, SET_INDEX};
-    use evm_link::machine::{CALLER, Chain, DEPLOYER, Frame, PcsFrame, transaction_gas};
+    use crate::codegen::{INDEX_OOD_SLOT, INDEX_ROOT_SLOT};
+    use evm_link::machine::{CALLER, DEPLOYER, Frame, PcsFrame, transaction_gas};
     use primitives::test_rng::Rng;
     use quotient::circuit::{LOG_ROWS, membership, membership_inputs};
     use quotient::statement::{DEPTH, Secret};
@@ -235,7 +305,7 @@ mod tests {
     use quotient::v5z::index::Index;
     use quotient::v5z::prover::prove_with_seed;
     use quotient::v5z::verifier::{label, open, verify, verify_openings};
-    use revm::primitives::{Address, TxKind, U256};
+    use revm::primitives::{TxKind, U256};
 
     /// Who may change the circuit's commitment.
     const OWNER: Address = Address::with_last_byte(0x0e);
@@ -380,7 +450,7 @@ mod tests {
         let degenerate = Proof { stream };
         assert_eq!(
             verify(&index, &statement, &degenerate, LOG_ROWS).err(),
-            Some(quotient::protocol::VerifyError::Degenerate)
+            Some(quotient::scalar::VerifyError::Degenerate)
         );
         let data = calldata(&statement, &degenerate).unwrap();
         let (claims_chain, claims_at) = deployed(&claims_contract(LOG_ROWS), &index);
@@ -579,7 +649,7 @@ mod tests {
         out
     }
 
-    /// What a call costs, v5z's contract beside today's on the same machine:
+    /// What a call costs (`bench.sh` reads its line `BENCH membership`):
     /// `cargo test --release -p evm -- --ignored --nocapture --exact v5z::tests::gas_report`.
     #[test]
     #[ignore]
@@ -621,7 +691,7 @@ mod tests {
             grouped(piop.floor)
         );
         println!(
-            "BENCH membership-v5z calldata={} piop={} claims={} total={}",
+            "BENCH membership calldata={} piop={} claims={} total={}",
             data.len(),
             piop.total,
             block.claims().len(),

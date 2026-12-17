@@ -1,15 +1,32 @@
 # The Lean port
 
-Both lines are ported. `formal/` states and proves the deployed **membership** protocol
-([`membership/PROTOCOL.md`](membership/PROTOCOL.md): three claims on two commitments and the circuit's;
-[`../formal/README.md`](../formal/README.md), "Membership: the end theorems") and the deployed **recursion**
+Both lines are ported. `formal/` states and proves the deployed **membership** protocol, v5z
+([`membership/V5Z.md`](membership/V5Z.md): three claims on two commitments and the circuit's, zero knowledge over
+plain WHIR; [`../formal/README.md`](../formal/README.md), "Membership (v5z): the end theorems"; the plan and its work
+packages: [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md)) and the deployed **recursion**
 ([`leanvm/rec/SPEC-REC.md`](leanvm/rec/SPEC-REC.md): π2v4 over π1-rec4, π1's three claims hashed in π2's circuit, the
 copy sum forced by `Q`'s layout; "leanVM by recursion: the end theorems"). This is what each port leaves; the
 intermediate protocols of `866ba889` were never ported.
 
-## Membership
+## Membership (v5z)
 
-Ported (`lean/membership`). What remains:
+Ported (`zk-with-basic-basic`), gathered in `formal/V5z` (`V5z.End.*`, `formal/v5z-build.sh` builds every v5z library):
+knowledge soundness with no hypothesis (`V5z.knowledgeSoundness`, `ksBound5_le`: 126 bits as `Q/ε`), the contract =
+the verifier (`Evm5.evm_accepts_iff_verifyWith`), (P5z) and the row count proved from the circuit's structure
+(`Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count`), zero knowledge of the deployed prover over plain WHIR with
+no `PcsZeroKnowledge` hypothesis (`V5z.End.zeroKnowledge`; the revealed scalars' step proved: the values, the masks'
+uniformity, the simulator's challenge phase). What remains:
+
+- **`StepW`, `StepT`**: Theorems 1 and 5 (`PlainZkTable`, at a claim point fixed before the commitment) with the
+  point chosen after the commitment, lifted to v5z (the reduction runs the rest of the proof with the witness), at
+  the bounds their proofs give.
+- **Completeness** (`Completeness5`, WP-Q): the honest tables are F1's messages, `b`'s denominator, the masked
+  openings accepted.
+- As for the superseded protocol: zero knowledge with a pre-proof phase; simulation-extractability.
+
+## Membership, superseded (`pcs-quotient-kc3`)
+
+Ported (`lean/membership`); its Rust is removed ([`HISTORY.md`](HISTORY.md)), its theorems stay built. What remained:
 
 - **The PCS's zero knowledge.** Zero knowledge is proved for the protocol over any PCS `pcs` with
   `PcsZeroKnowledge pcs sim εpcs` its only hypothesis (`zeroKnowledge_of_pcs`; the revealed scalars' uniformity,
@@ -47,14 +64,17 @@ Left:
 
 ## Lean-facing files
 
-The Rust at main writes the deployed protocols, and both lines' writers are current: their outputs are the Lean's
-inputs.
+The Rust writes the deployed protocols, and both lines' writers are current: their outputs are the Lean's inputs.
+The superseded membership protocol's writers are removed with its Rust; its Lean runners keep their last outputs.
 
 | writer | Lean file | state |
 |---|---|---|
-| `crates/membership/evm/src/lean.rs` (`graph_lean_is_current`) | `formal/Implementation/Graph.lean` | the deployed graph: 537 nodes, 39 output words, three claims |
-| `crates/membership/quotient/examples/statement_vectors.rs` | `formal/Statement`'s `membership-differential` | the deployed protocol's streams and three claims |
-| `crates/membership/quotient/examples/dump_circuit.rs` | `formal/Kc3Circuit`'s `kc3-dump-circuit` | the deployed circuit's rows and σ |
+| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`) | `formal/Evm5/Evm5/Graph.lean` | v5z's graph: the deployed contract's |
+| `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | v5z's streams and three claims |
+| `crates/membership/quotient/examples/dump_v5z_circuit.rs` | `formal/Kc5Circuit`'s `kc5-dump-circuit` | v5z's padded wiring |
+| (removed with the superseded protocol's Rust) `crates/membership/evm/src/lean.rs` | `formal/Implementation/Graph.lean`, `Implementation/Diff.lean`'s inputs | the superseded graph: 537 nodes, 39 output words, three claims (frozen, no generator left; `Evm5` imports `Implementation`) |
+| (removed) `crates/membership/quotient/examples/statement_vectors.rs` | `formal/Statement`'s `membership-differential` | the superseded protocol's streams and claims (frozen vectors) |
+| `crates/membership/quotient/examples/dump_circuit.rs` | `formal/Kc3Circuit`'s `kc3-dump-circuit` | the circuit's rows and σ (the circuit v5z pads) |
 | `crates/membership/quotient/tests/{whir_bridge_vector,whir_large_params}.rs` | `formal/WhirBridge/Test/CheckPcs.lean`'s input | version-1 PCS claims |
 | `crates/leanvm/rec/tests/lean_statement_keccak.rs` (`keccak_statement_data_is_current`, ignored: slow) | `formal/RecStatement/RecStatement/Data.lean` | **π1-rec4's** circuit (regenerated; the test passes) |
 | `crates/leanvm/rec/tests/lean_graph_keccak.rs` | `RecGraphKeccak/Emitted.lean` | **π1-rec4's** (`GraphsAgreeK4` holds) |

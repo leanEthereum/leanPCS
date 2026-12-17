@@ -8,3 +8,16 @@ import ZK5End.StepRevealProg
 import ZK5End.StepReveal
 import ZK5End.StepRevealMass
 import ZK5End.ValuesClose
+import ZK5End.RowCount
+import ZK5End.PhaseGoodDefs
+import ZK5End.PhaseGoodTree
+import ZK5End.PhaseGoodIdeal
+import ZK5End.PhaseGoodBound
+import ZK5End.StepWTHom
+import ZK5End.StepWTSplit
+import ZK5End.StepWT
+import ZK5End.StepWTW
+import ZK5End.MaskUniformAlg
+import ZK5End.MaskUniform
+import ZK5End.MaskUniformEnd
+import ZK5End.MaskUniformAxioms

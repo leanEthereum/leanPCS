@@ -27,7 +27,7 @@ pub struct Statement {
 
 impl Statement {
     /// `y` then `root`, each as its four [`words`]: the eight `K`-words the circuit packs its public bits into and
-    /// the verifier pins (`quotient::protocol`).
+    /// the verifier pins (`quotient::v5z`).
     pub fn words(&self) -> [F64; 8] {
         let ([a, b, c, d], [e, f, g, h]) = (words(&self.y), words(&self.root));
         [a, b, c, d, e, f, g, h]

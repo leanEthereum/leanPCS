@@ -2,7 +2,7 @@
 
 # Lean plan for v5z: soundness and zero knowledge over plain WHIR
 
-A plan, not proofs (2026-12-17). **v5z** is the membership protocol of [`membership/V5Z.md`](membership/V5Z.md): the
+A plan (2026-12-17), now mostly carried out: see "Status" below. **v5z** is the membership protocol of [`membership/V5Z.md`](membership/V5Z.md): the
 half domain of [`membership/V5.md`](membership/V5.md), **statistically zero knowledge over plain WHIR** (leanVM's
 WHIR as is; no zero-knowledge PCS, no zero-knowledge wrapper), the masks in the committed layouts
 ([`ZK_PLAIN_WHIR.md`](ZK_PLAIN_WHIR.md)) and in the padding rows.
@@ -36,6 +36,19 @@ theorem V5z.zeroKnowledge_plain (fuel : ℕ) :
 Boolean distinguisher's acceptance probability, its at most `Q` permutation calls after the proof) for v5z's proof
 type. The simulator sees the statement only and programs nothing: it runs the real WHIR prover on dummy tables with
 fresh masks.
+
+## Status (2026-12-17)
+
+v5z is the deployed membership protocol. `formal/V5z` gathers the end theorems (`V5z.End.*`, each with its axiom
+check); `formal/v5z-build.sh` builds every v5z library, the executables and `V5z`.
+
+| | state |
+|---|---|
+| **Knowledge soundness** | **done, no hypothesis**: `V5z.knowledgeSoundness`, `ksBound5_le` (`(Q + 2^22) · 2^-126 + 2^-378`), WP0, J1–J3, K1, K2, L, M |
+| **The contract** | **done**: `Evm5.evm_accepts_iff_verifyWith` (WP-R) |
+| **(P5z), the row count** | **done, by structure**: `Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count` |
+| **Zero knowledge over plain WHIR** | the chain and the simulator done (WP-P), no `PcsZeroKnowledge` hypothesis: `V5z.End.zeroKnowledge`; the revealed scalars' step proved (`V5z.End.stepReveal`: WP-N's values, `valuesClose_closed`; the masks' uniformity, `maskWUniform`, `maskTUniform`; WP-O's phase, `phaseGood5_masks`); Theorems 1 and 5 at a fixed point (WP-A–I); **open**: `StepW`, `StepT` (the point after the commitment, lifted to v5z) |
+| **Completeness** | in progress (WP-Q, `Completeness5`) |
 
 ## 0. What exists
 

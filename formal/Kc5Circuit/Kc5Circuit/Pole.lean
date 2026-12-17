@@ -61,9 +61,9 @@ theorem cellsOf_zero_gen (rows : Array Row) (n : ℕ) (hn : 0 < n) (c : Src) (hc
   have hf : List.map Prod.snd (List.filter (fun p => p.1 == 0) (rowJoins ⟨.zero, .zero, c⟩ 0)) = [0, 1] := by
     unfold rowJoins
     rcases hk : kSlot c with _ | a
-    · simp [kSlot, hk]
+    · simp [kSlot]
     · have : a ≠ 0 := fun h => hc (by rw [hk, h])
-      simp [kSlot, hk, this]
+      simp [kSlot, this]
   rw [hf]
   exact ⟨_, rfl⟩
 
