@@ -170,6 +170,14 @@ def Consistent (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Ta
     (ys : List KeccakState) : Prop :=
   ∀ j (hj : j < ys.length) x, hd L p t₀ dg (ys.take j) = .inl x → F x = ys[j]
 
+/-- **Tables with the same calls have the same coins** (to be proved with the prover's facts; the shared lemma the
+freshness argument uses, `runTable` being a choice): if `F` answers the stream `ys` along the run of `t₁`, the run
+of `t₂` makes the same calls and both end with an output after `ys`, their coins over `F` are the same. -/
+def SameCallsCoins (p : Fin L.dv → E) (nq : ℕ) : Prop :=
+  ∀ F t₁ t₂ dg ys, Consistent L p F t₁ dg ys →
+    (∀ j ≤ ys.length, hd L p t₁ dg (ys.take j) = hd L p t₂ dg (ys.take j)) →
+    (∃ o, hd L p t₁ dg ys = .inr o) → idCoins L nq p F t₁ dg = idCoins L nq p F t₂ dg
+
 /-- **What the honest prover gives** at the claim point `p`, `nq` query positions (the prefix congruence and the
 opened leaves; deterministic, about `post` alone). -/
 structure ProverFacts (p : Fin L.dv → E) (nq : ℕ) : Prop where
