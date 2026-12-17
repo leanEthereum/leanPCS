@@ -5,3 +5,4 @@ import Zk5FS.Positions
 import Zk5FS.Ideal
 import Zk5FS.Bad
 import Zk5FS.Closed
+import Zk5FS.Openings
