@@ -148,6 +148,9 @@ const DENSE_GROUPS: usize = 4;
 const SPARSE: usize = 1 << 11;
 
 fn main() {
+    if std::env::var("TRACE").is_ok() {
+        bench::init_tracing(); // the PCS's spans, a tree at exit (a diagnostic: not for the timings)
+    }
     let threads = std::env::var("LEANVM_NUM_THREADS").unwrap_or_default();
     let mode = std::env::var("MASK").unwrap_or_else(|_| "none".into());
     assert!(["none", "m2", "m3", "m4", "m5"].contains(&mode.as_str()), "MASK = none | m2 | m3 | m4 | m5");
@@ -592,6 +595,8 @@ fn main() {
     lap("W openings", start, &mut stages);
     let start = Instant::now();
     let t_claim = t.commitment().claim(t_point.clone(), evaluate_lanes(t.words(), &t_point));
+    lap("T claim value", start, &mut stages);
+    let start = Instant::now();
     let t_proof = open(t.words(), t.commitment(), &t_claim, keep);
     lap("T opening", start, &mut stages);
     let start = Instant::now();
