@@ -41,7 +41,10 @@ level 0's leaf digests), and `Game.Sound` lists what the chain needs of it:
 (`expect_leafErr_le`: `E[leafErr] ≤ N² 2^-1088 + 2 (4N)²/2^1600` from `PairShift` for every pair, which
 `pairShift_of_blockFree` gets from `BlockFree` at coins opening the other leaf), discharged by WP-C's
 `MaskHA.blockFree` (`PairCoinsW`: `NCondsAt` with the leaf added and `BlockSpan`, at some coins opening `j` and not
-`i`) and WP-D's `MaskKer.blockFree` (`PairCoinsT`: `KCondsBlock`); the numbers (`Numbers.lean`).
+`i`) and WP-D's `MaskKer.blockFree` (`PairCoinsT`: `KCondsBlock`); **both hypotheses discharged**
+(`PairCoins.lean`: `pairCoinsW`, `pairCoinsT`, from WP-E's counting: one query at `j`, a `2^-21` (`2^-23`) share of
+the coins, against the bad coins' `9/2^128`; the claim point `wData s 0 0`, `tData s 0 0` at an `s ∉ K`), so
+`theorem1'`, `theorem5'` take only `Γ.Sound`; the numbers (`Numbers.lean`).
 
 ## What remains (the four fields)
 
