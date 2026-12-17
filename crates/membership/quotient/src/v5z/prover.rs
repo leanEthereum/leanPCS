@@ -44,7 +44,13 @@ impl Randomness {
     /// (the label binds the index commitment and the statement), from which ChaCha12 draws the padding rows
     /// (stream [`STREAM_PADDING`]) and the masks. A seed reused for another witness or statement gives unrelated
     /// randomness; it must still be fresh and secret ([`prove`] draws it from the operating system).
-    pub fn derive(seed: &[u8; 32], circuit: &HalfCircuit, index: &Commitment, statement: &Statement, cells: &[F64]) -> Self {
+    pub fn derive(
+        seed: &[u8; 32],
+        circuit: &HalfCircuit,
+        index: &Commitment,
+        statement: &Statement,
+        cells: &[F64],
+    ) -> Self {
         let key = primitives::hash::hash(&[KDF_KEY, seed, &label(index, statement), &cells_digest(cells)].concat());
         let rows = circuit.padding_rows().len();
         let mut words = vec![F64::ZERO; 3 * rows];
@@ -75,7 +81,13 @@ pub struct Proved {
 
 /// Prove `statement` from a witness's `cells` (today's [`crate::circuit::Circuit::cells`]; the padding rows'
 /// overwritten), with a fresh seed from the operating system.
-pub fn prove(circuit: &HalfCircuit, index: &Index, commitment: &Commitment, statement: &Statement, cells: &[F64]) -> Proved {
+pub fn prove(
+    circuit: &HalfCircuit,
+    index: &Index,
+    commitment: &Commitment,
+    statement: &Statement,
+    cells: &[F64],
+) -> Proved {
     prove_with_seed(circuit, index, commitment, statement, cells, &fresh_seed())
 }
 
@@ -88,7 +100,8 @@ pub fn prove_with_seed(
     cells: &[F64],
     seed: &[u8; 32],
 ) -> Proved {
-    let randomness = tracing::info_span!("randomness").in_scope(|| Randomness::derive(seed, circuit, commitment, statement, cells));
+    let randomness =
+        tracing::info_span!("randomness").in_scope(|| Randomness::derive(seed, circuit, commitment, statement, cells));
     prove_with_randomness(circuit, index, commitment, statement, cells, &randomness)
 }
 
@@ -181,8 +194,11 @@ pub(crate) fn prove_with_randomness(
         parallel::chunks_mut3(h0, h1, h2, 1 << 12, |chunk, h0, h1, h2| {
             let base = chunk << 12;
             let steps = h0.len() / 8;
-            let (mut dds, mut nums, mut prefix) =
-                (Vec::with_capacity(steps), Vec::with_capacity(steps), Vec::with_capacity(steps));
+            let (mut dds, mut nums, mut prefix) = (
+                Vec::with_capacity(steps),
+                Vec::with_capacity(steps),
+                Vec::with_capacity(steps),
+            );
             let mut acc = Ex8::splat(F192::ONE);
             for st in 0..steps {
                 let i = base + 8 * st;
@@ -211,7 +227,14 @@ pub(crate) fn prove_with_randomness(
     }
     {
         let [h0, h1, h2] = &mut hc;
-        cheat::absorb(index, statement, &u_vals, &v_vals, alpha, [&mut h0[..], &mut h1[..], &mut h2[..]]);
+        cheat::absorb(
+            index,
+            statement,
+            &u_vals,
+            &v_vals,
+            alpha,
+            [&mut h0[..], &mut h1[..], &mut h2[..]],
+        );
         ntt::coefficients_cols(&mut [&mut h0[..], &mut h1[..], &mut h2[..]], F64::ZERO);
     }
     drop((u_vals, v_vals));
@@ -225,12 +248,18 @@ pub(crate) fn prove_with_randomness(
     for k in 0..2 {
         let at = half(k);
         let ([uk, vk], [h0, h1, h2]) = {
-            let (mut uk, mut vk) = (unsafe { pcs_claim::mapped_words(np) }, unsafe { pcs_claim::mapped_words(np) });
+            let (mut uk, mut vk) = (unsafe { pcs_claim::mapped_words(np) }, unsafe {
+                pcs_claim::mapped_words(np)
+            });
             ntt::values_from_cols(&[&w_data[..np], &w_data[np..]], &mut [&mut uk[..], &mut vk[..]], at);
             let mut hk: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(np) });
             {
                 let [a, b, c] = &mut hk;
-                ntt::values_from_cols(&[&hc[0][..], &hc[1][..], &hc[2][..]], &mut [&mut a[..], &mut b[..], &mut c[..]], at);
+                ntt::values_from_cols(
+                    &[&hc[0][..], &hc[1][..], &hc[2][..]],
+                    &mut [&mut a[..], &mut b[..], &mut c[..]],
+                    at,
+                );
             }
             ([uk, vk], hk)
         };
@@ -251,7 +280,10 @@ pub(crate) fn prove_with_randomness(
             let (du, dv) = (pair8(y, su), pair8(y + gamma8, sv));
             let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
             let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v * (y + gamma8 + sv));
-            let pv = interpolant.iter().rev().fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
+            let pv = interpolant
+                .iter()
+                .rev()
+                .fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
             let pin = Kx8::load(&rho[i..]) * (u + pv);
             let (u1, v1) = (u.xor_lanes(1), v.xor_lanes(1));
             let g = v + v1 + u1 + u * u1;
@@ -270,7 +302,10 @@ pub(crate) fn prove_with_randomness(
     let target = F192::new(qc[0][np].0, qc[1][np].0, qc[2][np].0);
     let [d0, d1, d2] = index.b_denominator();
     let denominator = F192::from(d0) + alpha.mul_base(d1) + a2.mul_base(d2);
-    assert!(!denominator.is_zero(), "a challenge to reject: the b correction's denominator vanishes");
+    assert!(
+        !denominator.is_zero(),
+        "a challenge to reject: the b correction's denominator vanishes"
+    );
     let b = target * denominator.inv();
     let powers = [b, b * alpha, b * a2, b * a2 * alpha, b * a2 * a2];
     {
@@ -279,13 +314,25 @@ pub(crate) fn prove_with_randomness(
         let e = &index.e;
         add_mixed(
             [&mut *l0, &mut *l1, &mut *l2],
-            &[(powers[0], &e[0][..np]), (powers[1], &e[1][..np]), (powers[2], &e[2][..np]), (powers[3], &index.e3)],
+            &[
+                (powers[0], &e[0][..np]),
+                (powers[1], &e[1][..np]),
+                (powers[2], &e[2][..np]),
+                (powers[3], &index.e3),
+            ],
         );
         add_mixed(
             [&mut *h0, &mut *h1, &mut *h2],
-            &[(powers[0], &e[0][np..]), (powers[1], &e[1][np..]), (powers[2], &e[2][np..])],
+            &[
+                (powers[0], &e[0][np..]),
+                (powers[1], &e[1][np..]),
+                (powers[2], &e[2][np..]),
+            ],
         );
-        for (l, c) in [&mut *l0, &mut *l1, &mut *l2].into_iter().zip([powers[4].c0, powers[4].c1, powers[4].c2]) {
+        for (l, c) in [&mut *l0, &mut *l1, &mut *l2]
+            .into_iter()
+            .zip([powers[4].c0, powers[4].c1, powers[4].c2])
+        {
             l[0] += F64(c);
         }
     }
@@ -320,15 +367,17 @@ pub(crate) fn prove_with_randomness(
 
     // 4. T in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
-    let t_words = tracing::info_span!("T layout").in_scope(|| layout::kernel_table(
-        m,
-        &TData {
-            q: [&qc[0][..], &qc[1][..], &qc[2][..]],
-            p: [&pc[0][..], &pc[1][..], &pc[2][..]],
-            b1,
-        },
-        key,
-    ));
+    let t_words = tracing::info_span!("T layout").in_scope(|| {
+        layout::kernel_table(
+            m,
+            &TData {
+                q: [&qc[0][..], &qc[1][..], &qc[2][..]],
+                p: [&pc[0][..], &pc[1][..], &pc[2][..]],
+                b1,
+            },
+            key,
+        )
+    });
     drop((qc, pc));
     let table = tracing::info_span!("T commit").in_scope(|| opening::commit(t_words, keep_codewords()));
     ps.send_root(&table.root);
@@ -337,7 +386,9 @@ pub(crate) fn prove_with_randomness(
 
     // 5. s and the revealed values.
     let s = ps.sample();
-    let digits: Vec<F192> = std::iter::successors(Some(s), |&w| Some(w * w + w)).take(h_bits).collect();
+    let digits: Vec<F192> = std::iter::successors(Some(s), |&w| Some(w * w + w))
+        .take(h_bits)
+        .collect();
     let pair = |coeffs: &[F64]| {
         let ab = evaluate_interleaved(coeffs, 2, &digits[1..]);
         (ab[0] + s * ab[1], ab[0] + (s + F192::ONE) * ab[1])

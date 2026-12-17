@@ -57,7 +57,14 @@ pub(crate) mod cheat {
     /// `h(y) += Y^3 e(y) / (D_u D_v)(y)` at every error: a row's gate error `G_r` at `y = point(2r)` times
     /// `Z_{R'}(1) = τ_0`, a pin's `ũ(p_k) + v_k` at `p_k` times `(Z'/Z_{P'})(p_k) D_v(p_k) = λ_k D_v(p_k)` (`Z'`'s
     /// linear coefficient is 1), so that `q` is a polynomial whatever the witness.
-    pub(crate) fn absorb(index: &Index, statement: &Statement, u: &[F64], v: &[F64], alpha: F192, mut h: [&mut [F64]; 3]) {
+    pub(crate) fn absorb(
+        index: &Index,
+        statement: &Statement,
+        u: &[F64],
+        v: &[F64],
+        alpha: F192,
+        mut h: [&mut [F64]; 3],
+    ) {
         let how = HOW.get();
         if how == Cheat::Honest {
             return;
@@ -103,7 +110,11 @@ pub(crate) mod cheat {
     }
 
     pub(crate) fn spill(overflow: [F64; 3]) -> [F64; 3] {
-        if HOW.get() == Cheat::AbsorbSpill { overflow } else { [F64::ZERO; 3] }
+        if HOW.get() == Cheat::AbsorbSpill {
+            overflow
+        } else {
+            [F64::ZERO; 3]
+        }
     }
 }
 
@@ -124,7 +135,13 @@ fn setup(rng: &mut Rng) -> Setup {
     let x: [u8; 32] = std::array::from_fn(|_| rng.next_u64() as u8);
     let statement = toy_statement(&x);
     let cells = toy_cells(&toy(), &x);
-    Setup { circuit, index, commitment, statement, cells }
+    Setup {
+        circuit,
+        index,
+        commitment,
+        statement,
+        cells,
+    }
 }
 
 fn seed(rng: &mut Rng) -> [u8; 32] {
@@ -145,8 +162,12 @@ fn whole(words: &[F64], n: usize) -> Vec<F64> {
 /// Whether each claim holds on its committed table.
 fn truth(index: &Index, proved: &Proved) -> [bool; 3] {
     let c = &proved.claims;
-    [(proved.tables.witness.words(), &c.witness), (index.wiring(), &c.wiring), (proved.tables.table.words(), &c.copy)]
-        .map(|(words, claim)| opening::evaluate(words, &claim.point) == claim.value)
+    [
+        (proved.tables.witness.words(), &c.witness),
+        (index.wiring(), &c.wiring),
+        (proved.tables.table.words(), &c.copy),
+    ]
+    .map(|(words, claim)| opening::evaluate(words, &claim.point) == claim.value)
 }
 
 /// `T` without its masks: in every group and position, the `a = 0` slots less `μ κ` (`μ` the slot `(1,1)` word) and
@@ -175,14 +196,27 @@ fn unmask(t: &[F64], m: usize) -> Vec<F64> {
 fn claims_hold_for_a_witness() {
     let mut rng = Rng::new(0x5A);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    let proved = prove_with_seed(
+        &s.circuit,
+        &s.index,
+        &s.commitment,
+        &s.statement,
+        &s.cells,
+        &seed(&mut rng),
+    );
     assert_eq!(truth(&s.index, &proved), [true; 3]);
     let st = &proved.proof.stream;
     assert_eq!(st.len(), stream::LEN);
-    assert_eq!([st[stream::WITNESS_OOD], st[stream::TABLE_OOD]], [proved.commitments.witness.ood, proved.commitments.table.ood]);
+    assert_eq!(
+        [st[stream::WITNESS_OOD], st[stream::TABLE_OOD]],
+        [proved.commitments.witness.ood, proved.commitments.table.ood]
+    );
     let log_rows = s.circuit.log_rows;
     let openings = open(&proved.tables, &proved.claims, &s.index);
-    assert_eq!(verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &openings), Ok(()));
+    assert_eq!(
+        verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &openings),
+        Ok(())
+    );
     let mut swapped = Openings(openings.0.clone());
     swapped.0.swap(0, 2);
     assert!(verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &swapped).is_err());
@@ -191,7 +225,8 @@ fn claims_hold_for_a_witness() {
     for at in stream::ROW_VALUES..stream::LEN {
         let mut changed = proved.proof.stream.clone();
         changed[at] += random_e(&mut rng);
-        let (_, claims) = verify(&s.commitment, &s.statement, &Proof { stream: changed }, log_rows).expect("a reduction");
+        let (_, claims) =
+            verify(&s.commitment, &s.statement, &Proof { stream: changed }, log_rows).expect("a reduction");
         let (words, claim) = if at < stream::NEXT {
             (proved.tables.witness.words(), &claims.witness)
         } else {
@@ -215,7 +250,14 @@ fn claims_hold_for_a_witness() {
 fn the_tables_are_laid_out() {
     let mut rng = Rng::new(0x1A);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    let proved = prove_with_seed(
+        &s.circuit,
+        &s.index,
+        &s.commitment,
+        &s.statement,
+        &s.cells,
+        &seed(&mut rng),
+    );
     let m = s.circuit.cells().trailing_zeros() as usize;
     let np = 1usize << (m - 1);
 
@@ -243,16 +285,32 @@ fn the_tables_are_laid_out() {
         for x in [0, 1, MASK_RUN - 1, MASK_RUN, run - 1] {
             let masked = dense || x < MASK_RUN;
             for f in 0..4 {
-                assert_eq!(!t[kernel_index(m, f, 1, g, x)].is_zero(), masked, "a = 1, group {g}, position {x}, slot {f}");
+                assert_eq!(
+                    !t[kernel_index(m, f, 1, g, x)].is_zero(),
+                    masked,
+                    "a = 1, group {g}, position {x}, slot {f}"
+                );
             }
-            assert_eq!(!t[kernel_index(m, 3, 0, g, x)].is_zero(), masked, "μ, group {g}, position {x}");
+            assert_eq!(
+                !t[kernel_index(m, 3, 0, g, x)].is_zero(),
+                masked,
+                "μ, group {g}, position {x}"
+            );
         }
     }
     let d = unmask(&t, m);
     let claim = &proved.claims.copy;
-    assert_eq!(opening::evaluate(&d, &claim.point), claim.value, "the unmasked table takes the claim's value");
+    assert_eq!(
+        opening::evaluate(&d, &claim.point),
+        claim.value,
+        "the unmasked table takes the claim's value"
+    );
     let diff: Vec<F64> = t.iter().zip(&d).map(|(&a, &b)| a + b).collect();
-    assert_eq!(opening::evaluate(&diff, &claim.point), F192::ZERO, "the masks are invisible to the claim");
+    assert_eq!(
+        opening::evaluate(&diff, &claim.point),
+        F192::ZERO,
+        "the masks are invisible to the claim"
+    );
     let z: Vec<F192> = (0..m + 4).map(|_| random_e(&mut rng)).collect();
     assert_ne!(opening::evaluate(&diff, &z), F192::ZERO, "but not to a random point");
     // P's digit 0 has no constant term (`y h`); its digit 1 is one word (b) a limb.
@@ -261,7 +319,10 @@ fn the_tables_are_laid_out() {
         assert!(d[kernel_index(m, f, 0, 16, 0)].is_zero(), "B_0(0) = 0, limb {l}");
         assert!(!d[kernel_index(m, f, 0, 24, 0)].is_zero(), "b, limb {l}");
         for g in 24..32 {
-            assert!((0..run).all(|x| (g == 24 && x == 0) || d[kernel_index(m, f, 0, g, x)].is_zero()), "B_1, group {g}");
+            assert!(
+                (0..run).all(|x| (g == 24 && x == 0) || d[kernel_index(m, f, 0, g, x)].is_zero()),
+                "B_1, group {g}"
+            );
         }
     }
 }
@@ -272,7 +333,14 @@ fn the_tables_are_laid_out() {
 fn the_openings_rows_carry_the_masks() {
     let mut rng = Rng::new(0x0E);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    let proved = prove_with_seed(
+        &s.circuit,
+        &s.index,
+        &s.commitment,
+        &s.statement,
+        &s.cells,
+        &seed(&mut rng),
+    );
     let openings = open(&proved.tables, &proved.claims, &s.index);
     let m = s.circuit.cells().trailing_zeros() as usize;
     assert_eq!(proved.claims.witness.point.len(), m + 2);
@@ -282,7 +350,10 @@ fn the_openings_rows_carry_the_masks() {
         assert!(rows.len() > 100, "queried rows");
         for row in rows {
             assert_eq!(row.len(), 64);
-            assert!(row.iter().all(|w| !w.is_zero()), "opening {k}: every lane of a row is masked or data");
+            assert!(
+                row.iter().all(|w| !w.is_zero()),
+                "opening {k}: every lane of a row is masked or data"
+            );
         }
     }
     // Without the masks, half of T's lanes (a = 1) are zero: their rows' words would be.
@@ -302,18 +373,26 @@ fn the_index_holds_d_u_d_v() {
     let np = circuit.cells() / 2;
     let (z, alpha) = (random_e(&mut rng), random_e(&mut rng));
     let novel = |f: &[F64], at: F192| {
-        let digits: Vec<F192> = std::iter::successors(Some(at), |&w| Some(w * w + w)).take(f.len().trailing_zeros() as usize).collect();
+        let digits: Vec<F192> = std::iter::successors(Some(at), |&w| Some(w * w + w))
+            .take(f.len().trailing_zeros() as usize)
+            .collect();
         crate::protocol::evaluate_interleaved(f, 1, &digits)[0]
     };
     let (su, sv) = (novel(&index.su_c, z), novel(&index.sv_c, z));
     let gamma = F192::from(point(np));
     let direct = (alpha + z) * (alpha + su) * (alpha + z + gamma) * (alpha + sv);
     // X_{2n'} at z: w_{m}(z).
-    let x2n = std::iter::successors(Some(z), |&w| Some(w * w + w)).nth(np.trailing_zeros() as usize + 1).unwrap();
+    let x2n = std::iter::successors(Some(z), |&w| Some(w * w + w))
+        .nth(np.trailing_zeros() as usize + 1)
+        .unwrap();
     let e: Vec<F192> = (0..3).map(|k| novel(&index.e[k], z)).collect();
     let mut e3 = index.e3.clone();
     e3.resize(2 * np, F64::ZERO);
-    let via = e[0] + x2n.mul_base(index.top) + alpha * e[1] + alpha * alpha * e[2] + alpha * alpha * alpha * novel(&e3, z)
+    let via = e[0]
+        + x2n.mul_base(index.top)
+        + alpha * e[1]
+        + alpha * alpha * e[2]
+        + alpha * alpha * alpha * novel(&e3, z)
         + alpha * alpha * alpha * alpha;
     assert_eq!(via, direct);
     assert!(index.b_denominator().iter().any(|c| !c.is_zero()));
@@ -335,12 +414,18 @@ fn absorbed_errors_fail_the_copy_claim() {
     let base = Randomness::derive(&seed(&mut rng), &s.circuit, &s.commitment, &s.statement, &s.cells);
     let run = |circuit: &HalfCircuit, index: &Index, cells: &[F64], randomness: &Randomness, how: Cheat| {
         let commitment = Commitment::of(index.commit());
-        let proved = cheat::with(how, || prove_with_randomness(circuit, index, &commitment, &s.statement, cells, randomness));
+        let proved = cheat::with(how, || {
+            prove_with_randomness(circuit, index, &commitment, &s.statement, cells, randomness)
+        });
         truth(index, &proved)
     };
     const CHEATS: [Cheat; 3] = [Cheat::Absorb, Cheat::AbsorbSpill, Cheat::AbsorbBalance];
     for how in CHEATS {
-        assert_eq!(run(&s.circuit, &s.index, &s.cells, &base, how), [true; 3], "{how:?}: a witness has no errors");
+        assert_eq!(
+            run(&s.circuit, &s.index, &s.cells, &base, how),
+            [true; 3],
+            "{how:?}: a witness has no errors"
+        );
     }
     let sigma = &s.circuit.sigma;
     let cycle_of = |start: usize| {
@@ -358,8 +443,14 @@ fn absorbed_errors_fail_the_copy_claim() {
     let first = s.circuit.used_rows;
     type Tamper<'a> = &'a dyn Fn(&mut Vec<F64>, &mut Randomness);
     let cases: [(&str, Tamper); 5] = [
-        ("gate", &|cells, _| cycle_of(4 * some_row + 3).into_iter().for_each(|i| cells[i] += F64::ONE)),
-        ("pin", &|cells, _| cycle_of(anchor_cell(2)).into_iter().for_each(|i| cells[i] += F64::ONE)),
+        ("gate", &|cells, _| {
+            cycle_of(4 * some_row + 3)
+                .into_iter()
+                .for_each(|i| cells[i] += F64::ONE)
+        }),
+        ("pin", &|cells, _| {
+            cycle_of(anchor_cell(2)).into_iter().for_each(|i| cells[i] += F64::ONE)
+        }),
         ("copy", &|cells, _| cells[4 * some_row] += F64::ONE),
         ("copy only", &|cells, _| {
             cells[4 * some_row + 1] += F64::ONE;
@@ -374,7 +465,11 @@ fn absorbed_errors_fail_the_copy_claim() {
         let (mut cells, mut randomness) = (s.cells.clone(), base.clone());
         tamper(&mut cells, &mut randomness);
         for how in CHEATS {
-            assert_eq!(run(&s.circuit, &s.index, &cells, &randomness, how), [true, true, false], "{name}, {how:?}");
+            assert_eq!(
+                run(&s.circuit, &s.index, &cells, &randomness, how),
+                [true, true, false],
+                "{name}, {how:?}"
+            );
         }
     }
 
@@ -392,23 +487,46 @@ fn absorbed_errors_fail_the_copy_claim() {
     // The two rows' X and Y equal (their copies hold), their gates honest: a witness of the broken circuit.
     let [x, y, c, _] = randomness.padding[r1 - first];
     randomness.padding[r2 - first] = [x, y, c, y + c + x * c];
-    assert_eq!(run(&broken, &unchecked, &s.cells, &randomness, Cheat::Absorb), [true; 3], "a witness");
+    assert_eq!(
+        run(&broken, &unchecked, &s.cells, &randomness, Cheat::Absorb),
+        [true; 3],
+        "a witness"
+    );
     randomness.padding[r1 - first][3] += F64::ONE;
     randomness.padding[r2 - first][3] += F64::ONE;
-    assert_eq!(run(&broken, &unchecked, &s.cells, &randomness, Cheat::Absorb), [true; 3], "the two errors cancel");
+    assert_eq!(
+        run(&broken, &unchecked, &s.cells, &randomness, Cheat::Absorb),
+        [true; 3],
+        "the two errors cancel"
+    );
 }
 
 /// A size outside `2^13 .. 2^22` rows is rejected before anything is read.
 #[test]
 fn unsupported_sizes_are_rejected() {
-    let statement = Statement { y: [1; 32], root: [2; 32] };
-    let index = Commitment { root: [0; 32], ood: F192::ZERO };
-    let proof = Proof { stream: vec![F192::ZERO; stream::LEN] };
+    let statement = Statement {
+        y: [1; 32],
+        root: [2; 32],
+    };
+    let index = Commitment {
+        root: [0; 32],
+        ood: F192::ZERO,
+    };
+    let proof = Proof {
+        stream: vec![F192::ZERO; stream::LEN],
+    };
     for log_rows in [0, 12, 23, 40] {
-        assert_eq!(verify(&index, &statement, &proof, log_rows).err(), Some(crate::protocol::VerifyError::Shape));
+        assert_eq!(
+            verify(&index, &statement, &proof, log_rows).err(),
+            Some(crate::protocol::VerifyError::Shape)
+        );
     }
     for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {
-        assert!(super::table_vars(log_rows).iter().all(|&n| (opening::MIN_VARIABLES..=opening::MAX_VARIABLES).contains(&n)));
+        assert!(
+            super::table_vars(log_rows)
+                .iter()
+                .all(|&n| (opening::MIN_VARIABLES..=opening::MAX_VARIABLES).contains(&n))
+        );
     }
 }
 
@@ -435,7 +553,16 @@ fn completeness_on_membership() {
     let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed(&mut rng));
     assert_eq!(truth(&index, &proved), [true; 3]);
     let openings = open(&proved.tables, &proved.claims, &index);
-    assert_eq!(verify_openings(half.log_rows, &commitment, &proved.commitments, &proved.claims, &openings), Ok(()));
+    assert_eq!(
+        verify_openings(
+            half.log_rows,
+            &commitment,
+            &proved.commitments,
+            &proved.claims,
+            &openings
+        ),
+        Ok(())
+    );
     println!("padding rows: {}", half.padding_rows().len());
 }
 
@@ -500,13 +627,23 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
         .collect();
     assert_eq!(rank(c_columns), 9);
     // The Y words: rank 3 onto Y, nothing onto Y + V.
-    let y_columns: Vec<Vec<F64>> = rows.iter().map(|&r| coordinates(&[lag(2 * r) + lag(2 * r + 1)])).collect();
+    let y_columns: Vec<Vec<F64>> = rows
+        .iter()
+        .map(|&r| coordinates(&[lag(2 * r) + lag(2 * r + 1)]))
+        .collect();
     assert_eq!(rank(y_columns), 3);
 
     // Against the prover.
     FIXED.with(|fixed| *fixed.borrow_mut() = Some(challenges.clone()));
     let revealed = |randomness: &Randomness| {
-        let proved = prove_with_randomness(&st.circuit, &st.index, &st.commitment, &st.statement, &st.cells, randomness);
+        let proved = prove_with_randomness(
+            &st.circuit,
+            &st.index,
+            &st.commitment,
+            &st.statement,
+            &st.cells,
+            randomness,
+        );
         let v = &proved.proof.stream[stream::ROW_VALUES..stream::NEXT];
         [v[0], v[1], v[2], v[3]]
     };

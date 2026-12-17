@@ -108,7 +108,9 @@ pub fn rows_vanishing(h: usize) -> Vec<F64> {
     let unknowns = h - 1;
     let mut rows: Vec<Vec<F64>> = (1..h)
         .map(|j| {
-            let mut row: Vec<F64> = (0..unknowns).map(|k| if k <= j { beta[j - k] } else { F64::ZERO }).collect();
+            let mut row: Vec<F64> = (0..unknowns)
+                .map(|k| if k <= j { beta[j - k] } else { F64::ZERO })
+                .collect();
             row.push(if j + 1 >= h { beta[j + 1 - h] } else { F64::ZERO });
             row
         })
@@ -131,7 +133,10 @@ pub fn rows_vanishing(h: usize) -> Vec<F64> {
 
 /// `Σ_k τ_k w_k(x)`.
 pub fn eval_linearized(tau: &[F64], x: F64) -> F64 {
-    crate::domain::chain(x, tau.len()).iter().zip(tau).fold(F64::ZERO, |acc, (&w, &t)| acc + t * w)
+    crate::domain::chain(x, tau.len())
+        .iter()
+        .zip(tau)
+        .fold(F64::ZERO, |acc, (&w, &t)| acc + t * w)
 }
 
 #[cfg(test)]

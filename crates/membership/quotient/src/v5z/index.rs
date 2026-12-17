@@ -87,7 +87,11 @@ impl Index {
         let (su_c, sv_c) = (words[..np].to_vec(), words[np..].to_vec());
         let sigma_on: [[Vec<F64>; 2]; 2] = std::array::from_fn(|k| {
             let (mut a, mut b) = (vec![F64::ZERO; np], vec![F64::ZERO; np]);
-            ntt::values_from_cols(&[&su_c[..], &sv_c[..]], &mut [&mut a[..], &mut b[..]], half_offset(m, k));
+            ntt::values_from_cols(
+                &[&su_c[..], &sv_c[..]],
+                &mut [&mut a[..], &mut b[..]],
+                half_offset(m, k),
+            );
             [a, b]
         });
 
@@ -100,18 +104,24 @@ impl Index {
                 let base = half_offset(m, k);
                 let [su, sv] = &sigma_on[k];
                 let range = k * np..(k + 1) * np;
-                parallel::chunks_mut3(&mut e0[range.clone()], &mut e1[range.clone()], &mut e2[range], 1 << 12, |c, e0, e1, e2| {
-                    for i in 0..e0.len() {
-                        let at = (c << 12) + i;
-                        let x = base + point(at);
-                        let (u, v) = (su[at], sv[at]);
-                        let (xu, xgv) = (x + u, x + gamma + v);
-                        let (xs, xgs) = (x * u, (x + gamma) * v);
-                        e0[i] = xs * xgs;
-                        e1[i] = xu * xgs + xs * xgv;
-                        e2[i] = xs + xgs + xu * xgv;
-                    }
-                });
+                parallel::chunks_mut3(
+                    &mut e0[range.clone()],
+                    &mut e1[range.clone()],
+                    &mut e2[range],
+                    1 << 12,
+                    |c, e0, e1, e2| {
+                        for i in 0..e0.len() {
+                            let at = (c << 12) + i;
+                            let x = base + point(at);
+                            let (u, v) = (su[at], sv[at]);
+                            let (xu, xgv) = (x + u, x + gamma + v);
+                            let (xs, xgs) = (x * u, (x + gamma) * v);
+                            e0[i] = xs * xgs;
+                            e1[i] = xu * xgs + xs * xgv;
+                            e2[i] = xs + xgs + xu * xgv;
+                        }
+                    },
+                );
             }
             ntt::coefficients_cols(&mut [&mut e0[..], &mut e1[..], &mut e2[..]], coset(m));
         }

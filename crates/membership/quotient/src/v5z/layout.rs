@@ -124,7 +124,11 @@ pub fn kernel_table(m: usize, data: &TData, key: &[u8; 32]) -> Vec<F64> {
         let start = c * chunk;
         // SAFETY: slot `f`'s positions `start .. start + chunk` of lane `lane` are this task's alone.
         let slot = |f: usize| unsafe { ptr.slice(kernel_index(m, f, a, g, start), chunk) };
-        let masked = if g < MASK_GROUPS { chunk } else { mask_run.saturating_sub(start).min(chunk) };
+        let masked = if g < MASK_GROUPS {
+            chunk
+        } else {
+            mask_run.saturating_sub(start).min(chunk)
+        };
         let stream = STREAM_T + ((lane as u64) << 24) + c as u64;
         if a == 1 {
             let mut words = vec![F64::ZERO; 4 * masked];

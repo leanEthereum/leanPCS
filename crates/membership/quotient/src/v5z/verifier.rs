@@ -35,7 +35,14 @@ use crate::transcript::{Proof, VerifierChain, halves_root};
 
 /// The transcript's seed: [`NAME`], the index commitment (root and answer), the statement.
 pub fn label(index: &Commitment, statement: &Statement) -> Vec<u8> {
-    [NAME, &index.root, &pcs_claim::element_bytes(index.ood), &statement.y, &statement.root].concat()
+    [
+        NAME,
+        &index.root,
+        &pcs_claim::element_bytes(index.ood),
+        &statement.y,
+        &statement.root,
+    ]
+    .concat()
 }
 
 /// Where the scalars sit in a proof's stream.
@@ -194,7 +201,12 @@ pub fn reduce<S: Scalar>(channel: &mut impl Channel<S>, log_rows: usize) -> Resu
 fn embed_point<S: Scalar>(p: &[S]) -> Vec<S> {
     let n = p.len() + 2;
     let d = n - pcs_claim::LANE_FOLD;
-    [&p[..d - 1], &[S::constant(F192::ONE), S::constant(F192::ZERO)], &p[d - 1..]].concat()
+    [
+        &p[..d - 1],
+        &[S::constant(F192::ONE), S::constant(F192::ZERO)],
+        &p[d - 1..],
+    ]
+    .concat()
 }
 
 /// The commitments a proof names.
@@ -215,7 +227,11 @@ pub struct Claims {
 impl Claims {
     /// The claims in the order of [`Openings`], each with its commitment.
     pub fn on<'a>(&'a self, index: &Commitment, commitments: &Commitments) -> [(Commitment, &'a Claim); 3] {
-        [(commitments.witness, &self.witness), (*index, &self.wiring), (commitments.table, &self.copy)]
+        [
+            (commitments.witness, &self.witness),
+            (*index, &self.wiring),
+            (commitments.table, &self.copy),
+        ]
     }
 
     /// The PCS claims, in that order.
