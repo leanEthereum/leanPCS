@@ -312,10 +312,104 @@ pub unsafe fn mapped_words(len: usize) -> Vec<F64> {
     v
 }
 
+/// `len` words in fresh anonymous memory, zero until written, on transparent huge pages where the system has them:
+/// a table whose zero runs are never written (`crates/membership/quotient`'s `T`, mostly zero partner lanes), so
+/// that they are neither cleared nor mapped before the commitment reads them (as the zero page). Committed by
+/// [`commit_fresh`].
+pub struct FreshWords {
+    words: *mut F64,
+    len: usize,
+    #[cfg(unix)]
+    map: (*mut libc::c_void, usize),
+    #[cfg(not(unix))]
+    vec: Vec<F64>,
+}
+
+// SAFETY: the mapping is owned, as a `Vec`'s buffer is.
+unsafe impl Send for FreshWords {}
+// SAFETY: shared access reads only.
+unsafe impl Sync for FreshWords {}
+
+impl FreshWords {
+    /// `len` zero words.
+    #[cfg(unix)]
+    pub fn new(len: usize) -> Self {
+        const HUGE: usize = 2 << 20;
+        let bytes = len * size_of::<F64>() + HUGE;
+        // SAFETY: a new private anonymous mapping, its pages zero.
+        let map = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                bytes,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+                -1,
+                0,
+            )
+        };
+        assert_ne!(map, libc::MAP_FAILED, "mmap of {bytes} bytes");
+        let words = (map as usize).next_multiple_of(HUGE) as *mut F64;
+        #[cfg(target_os = "linux")]
+        // SAFETY: inside the mapping; a hint, whose failure changes no word.
+        unsafe {
+            libc::madvise(words.cast(), len * size_of::<F64>(), libc::MADV_HUGEPAGE)
+        };
+        Self { words, len, map: (map, bytes) }
+    }
+
+    /// `len` zero words.
+    #[cfg(not(unix))]
+    pub fn new(len: usize) -> Self {
+        let mut vec = vec![F64::ZERO; len];
+        Self { words: vec.as_mut_ptr(), len, vec }
+    }
+}
+
+impl std::ops::Deref for FreshWords {
+    type Target = [F64];
+
+    fn deref(&self) -> &[F64] {
+        // SAFETY: `len` words of the mapping, zero or written.
+        unsafe { std::slice::from_raw_parts(self.words, self.len) }
+    }
+}
+
+impl std::ops::DerefMut for FreshWords {
+    fn deref_mut(&mut self) -> &mut [F64] {
+        // SAFETY: as `deref`, borrowed mutably through `self`.
+        unsafe { std::slice::from_raw_parts_mut(self.words, self.len) }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for FreshWords {
+    fn drop(&mut self) {
+        // SAFETY: the mapping `new` made, unmapped once.
+        unsafe { libc::munmap(self.map.0, self.map.1) };
+    }
+}
+
+/// A committed table's words: moved in ([`commit`]), or fresh memory ([`commit_fresh`]).
+enum Words {
+    Vec(Vec<F64>),
+    Fresh(FreshWords),
+}
+
+impl std::ops::Deref for Words {
+    type Target = [F64];
+
+    fn deref(&self) -> &[F64] {
+        match self {
+            Words::Vec(v) => v,
+            Words::Fresh(f) => f,
+        }
+    }
+}
+
 /// A commitment with its words ([`commit`]); it reads as its [`Commitment`].
 pub struct Committed {
     pub commitment: Commitment,
-    words: Vec<F64>,
+    words: Words,
 }
 
 impl std::ops::Deref for Committed {
@@ -359,7 +453,22 @@ pub fn commit(mut words: Vec<F64>, keep_codeword: bool) -> Committed {
     words.shrink_to_fit();
     Committed {
         commitment: commit_flagged(&words, n, keep_codeword, zero),
-        words,
+        words: Words::Vec(words),
+    }
+}
+
+/// [`commit`] of fresh words ([`FreshWords`], `2^n` of them), every lane kept (the zero lanes are not encoded).
+pub fn commit_fresh(words: FreshWords, keep_codeword: bool) -> Committed {
+    assert!(words.len().is_power_of_two(), "2^n words");
+    let n = words.len().trailing_zeros() as usize;
+    assert!(
+        (MIN_VARIABLES..=MAX_VARIABLES).contains(&n),
+        "n from {MIN_VARIABLES} to {MAX_VARIABLES}"
+    );
+    let zero = zero_lanes(&words, 1usize << (n - LANE_FOLD));
+    Committed {
+        commitment: commit_flagged(&words, n, keep_codeword, zero),
+        words: Words::Fresh(words),
     }
 }
 
