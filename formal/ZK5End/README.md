@@ -100,6 +100,16 @@ and `StepW` (`AdaptiveSimW2`) reduce to at `tLayout` and `wLayout`:
   `adaptCut_le`). `CutCore` and `FlagStep` are open (the Merkle hybrid of the adaptive game, the table swapped to
   `fakeData` at the open query, `simOpen`'s programming of every leaf).
 
+**The reductions' calls, discharged** (`ZK5End.StepWTCost`): `costT qo : CostT qo (2 qo + qIdx)`, `costW2 qo :
+CostW2 qo (2 qo + qIdx)`, `qIdx = comCost 24 + 10 + qpo 24 = 38,032,877,632,644 < 2^46` (the index's commitment, the
+transcript's ten calls, the index's opening); at `qo = qoW`, `QrTW = 114,098,627,654,990 < 2^47` (`costT_qoW`,
+`costW2_qoW`). The distinguisher counts four times (`CostT`, `CostW2` are `≤ 4 Q + Qr`: it is a part of four of the
+environment's computations, each bounded on its own). The environments' claims are clamped (`clampN`: `W`'s to `26`
+coordinates, the index's to `24`, `T`'s to `28`), which changes nothing at the reduction's claims (`midT_clamp`), so
+`ShortClaims` holds and `T`'s long-claim flag never fires; `midT` reads only the chain's state. With them:
+`stepT_of_adaptiveSim`, `stepT_of_adaptOne` (`StepT (ε (4 Q + QrTW) + δ)` from `AdaptiveSimT`/`AdaptOne tLayout` and
+`FlagT good δ`) and `stepW_of_adaptiveSim`; axioms in `ZK5End.CostFlagAxioms`. `FlagT`, `FlagW2` remain.
+
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
 `formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
 hypothesis, true by evaluation); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the

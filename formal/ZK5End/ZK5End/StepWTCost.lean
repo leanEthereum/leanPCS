@@ -309,6 +309,26 @@ theorem costT_qoW : CostT qoW QrTW := costT qoW
 /-- **`CostW2` at `qoW`**. -/
 theorem costW2_qoW : CostW2 qoW QrTW := costW2 qoW
 
+/-! ### The steps with the costs discharged -/
+
+/-- **`StepT` from `T`'s single-table statement and the bad opening's bound**, the reduction's calls discharged
+(`costT_qoW`): within `ε (4 Q + QrTW) + δ`, `QrTW = 114,098,627,654,990 < 2^47`. -/
+theorem stepT_of_adaptiveSim {good : List E → Prop} {ε : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
+    (hA : AdaptiveSimT good false qoW ε) (hflag : FlagT good δ) : StepT fun Q ↦ ε (4 * Q + QrTW) + δ :=
+  stepT_of_adaptive hA costT_qoW hflag
+
+/-- **`StepT` from `AdaptOne tLayout`** (`adaptiveSimT_of_adaptOne_qoW`) and the bad opening's bound. -/
+theorem stepT_of_adaptOne {good : List E → Prop} {ε : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
+    (hA : ∀ Qpre, AdaptOne tLayout good ε Qpre) (hflag : FlagT good δ) : StepT fun Q ↦ ε (4 * Q + QrTW) + δ :=
+  stepT_of_adaptiveSim (adaptiveSimT_of_adaptOne_qoW hA) hflag
+
+/-- **`StepW` from `W`'s single-table statement** (`T` around it, its two operations counted `qo` each) and the
+bad opening's bound, the reduction's calls discharged (`costW2`): within `ε (4 Q + 2 qo + qIdx) + δ`. -/
+theorem stepW_of_adaptiveSim {good : List E → Prop} {qo : ℕ} {ε : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
+    (hA : AdaptiveSimW2 good true qo ε) (hflag : FlagW2 good δ) :
+    StepW fun Q ↦ ε (4 * Q + (2 * qo + qIdx)) + δ :=
+  stepW_of_adaptive hA (costW2 qo) hflag
+
 end
 
 end V5z.StepWT

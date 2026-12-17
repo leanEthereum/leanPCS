@@ -15,3 +15,15 @@ import ZK5End.StepWTCost
 /-- info: 'V5z.StepWT.QrTW_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.QrTW_lt
+
+/-- info: 'V5z.StepWT.stepT_of_adaptiveSim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.stepT_of_adaptiveSim
+
+/-- info: 'V5z.StepWT.stepT_of_adaptOne' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.stepT_of_adaptOne
+
+/-- info: 'V5z.StepWT.stepW_of_adaptiveSim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.stepW_of_adaptiveSim
