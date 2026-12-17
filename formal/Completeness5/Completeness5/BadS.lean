@@ -147,4 +147,14 @@ theorem card_badS_le (α : E) : (badS alphaBad α).card ≤ 5 * 2 ^ 23 + 12 := b
   · refine (card_le_card fun s hs ↦ ?_).trans ((card_filter_eval_le _ (dPoly_ne α hα)).trans (natDegree_dPoly_le α))
     exact mem_filter.mpr ⟨mem_univ _, eval_dPoly_of_degenerate α s (mem_filter.mp hs).2⟩
 
+/-! ## The padded wirings -/
+
+/-- **The evaluated check that the prover's padded wiring is WP-K1's** (`lake exe membership-v5z-wiring-check`). -/
+def PaddedSigmaCheck : Prop := paddedSigmaB = true
+
+theorem paddedSigmaAgrees_of (h : PaddedSigmaCheck) : PaddedSigmaAgrees := by
+  have e : hc5.sigma = Kc5Circuit.paddedSigma (membership 22) := beq_iff_eq.mp h
+  intro c _
+  rw [e, Kc5Circuit.sigP_def]
+
 end PcsQuotient5.C5

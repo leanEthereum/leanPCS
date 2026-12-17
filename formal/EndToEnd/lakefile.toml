@@ -510,3 +510,10 @@ name = "Completeness5"
 srcDir = "../Completeness5"
 globs = ["Completeness5", "Completeness5.+"]
 leanOptions = { warningAsError = true }
+
+# The runner of v5z's completeness checks (`PcsQuotient5.C5.wiringCheck5B`, `paddedSigmaB`;
+# `formal/Completeness5/Completeness5Test/WiringCheck.lean`).
+[[lean_exe]]
+name = "membership-v5z-wiring-check"
+srcDir = "../Completeness5"
+root = "Completeness5Test.WiringCheck"

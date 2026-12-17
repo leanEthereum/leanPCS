@@ -2,6 +2,7 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md` WP-Q; `docs/membership/V5.md` §2, the `b` correction): the degenerate challenges
 -- of v5z's honest run and the evaluated check `WiringCheck5`, in the style of `E2ECompleteness/PcsHBad.lean`.
 import Completeness5.Claims
+import Completeness5.Check
 import E2ECompleteness.PcsHBad
 
 /-!
@@ -88,31 +89,6 @@ end Linear
 
 /-! ## The denominator of the `b` correction -/
 
-/-- The coset's point `i`: `β₂₄ + B(i)`. -/
-def cosetPt (i : ℕ) : K := cosetOffset 24 + point i
-
-/-- `σ_u`'s value at the coset's point `i` (`quotientRaw`'s `suX`). -/
-def suX5 (c : HalfCircuit) (i : ℕ) : K := (values 24 (cosetOffset 24) (padTo c.sigmaCoeffs.1 (2 ^ 24))).getD i 0
-
-/-- `σ_v`'s value at the coset's point `i`. -/
-def svX5 (c : HalfCircuit) (i : ℕ) : K := (values 24 (cosetOffset 24) (padTo c.sigmaCoeffs.2 (2 ^ 24))).getD i 0
-
-/-- The elementary symmetric function `e_k` of `a, b, c, d` (`(α + a)(α + b)(α + c)(α + d) = Σ_k α^k e_{4−k}`). -/
-def esym (a b c d : K) : ℕ → K
-  | 0 => a * b * c * d
-  | 1 => a * b * c + a * b * d + a * c * d + b * c * d
-  | 2 => a * b + a * c + a * d + b * c + b * d + c * d
-  | 3 => a + b + c + d
-  | _ => 1
-
-/-- `D_u D_v`'s `k`-th coefficient in `α` at the coset's point `i`. -/
-def ddE (c : HalfCircuit) (k i : ℕ) : K :=
-  esym (cosetPt i) (suX5 c i) (cosetPt i + point (2 ^ 23)) (svX5 c i) k
-
-/-- **`c_k`**: the coefficient `n'` of `ddE k` on the coset. -/
-def ddCoef (c : HalfCircuit) (k : ℕ) : K :=
-  (coefficients 24 (cosetOffset 24) (Array.ofFn (n := 2 ^ 24) fun i ↦ ddE c k i.val)).getD (2 ^ 23) 0
-
 theorem pairD_mul (α : E) (a b c d : K) :
     pairD α a b * pairD α c d = ∑ k ∈ range 5, α ^ k * ofK (esym a b c d k) := by
   simp only [pairD, Finset.sum_range_succ, Finset.sum_range_zero, esym, V5zCore.ofK_eq_algebraMap, map_add,
@@ -135,23 +111,33 @@ theorem ddGetD (c : HalfCircuit) (hcv : c.cellVars = 24) (stmt : Statement) (α 
   simp only [show (0 : ℕ) ≠ 2 ^ 23 by norm_num, ite_false]
   rw [← Array.getD_eq_getD_getElem?, Bridge.Ntt.coefficients_getD_E' 24 _ _ (by simp [hcv]) _ (by norm_num)]
   rw [coefficientsF_congr _ 24 (b := fun i ↦ ∑ k ∈ range 5, α ^ k *
-      (fun k i ↦ ofK ((Array.ofFn (n := 2 ^ 24) fun i : Fin (2 ^ 24) ↦ ddE c k i.val).getD i 0)) k i) ?_
+      (fun k i ↦ ofK ((ddArrK c k).getD i 0)) k i) ?_
       (by norm_num)]
   · rw [coefficientsF_sum]
     refine Finset.sum_congr rfl fun k _ ↦ congrArg (α ^ k * ·) ?_
-    rw [ddCoef, V5zCore.ofK_eq_algebraMap, Bridge.Ntt.coefficients_getD_K' 24 _ _ (by simp) _ (by norm_num),
+    rw [ddCoef, V5zCore.ofK_eq_algebraMap, Bridge.Ntt.coefficients_getD_K' 24 _ _ (by simp [ddArrK]) _ (by norm_num),
       coefficientsF_ofK]
     simp only [V5zCore.ofK_eq_algebraMap]
   · intro i hi
     have hi' : i < 2 * 2 ^ (c.cellVars - 1) := by rw [hcv]; norm_num at hi ⊢; omega
     rw [getD_ofFn_lt _ hi']
-    simp only [getD_ofFn_lt _ hi]
+    simp only [ddArrK_getD c _ hi]
     exact pairD_mul _ _ _ _ _
 
-/-- **The evaluated check on the deployed index**: `c₄ = c₃ = 0` and the quadratic `c₂ α² + c₁ α + c₀ + c_u c_v` is
-not zero (`lake exe membership-v5z-wiring-check`). -/
-def WiringCheck5 : Prop :=
-  ddCoef hc5 4 = 0 ∧ ddCoef hc5 3 = 0 ∧ ¬ (ddCoef hc5 2 = 0 ∧ ddCoef hc5 1 = 0 ∧ ddCoef hc5 0 + sigmaTop = 0)
+/-- **The evaluated check on the deployed index** (`lake exe membership-v5z-wiring-check`): `c₄ = c₃ = 0` and the
+quadratic `c₂ α² + c₁ α + c₀ + c_u c_v` is not zero. -/
+def WiringCheck5 : Prop := wiringCheck5B hc5 = true
+
+theorem wiringCheck5_parts (hW : WiringCheck5) :
+    ddCoef hc5 4 = 0 ∧ ddCoef hc5 3 = 0 ∧ ¬ (ddCoef hc5 2 = 0 ∧ ddCoef hc5 1 = 0 ∧ ddCoef hc5 0 + sigmaTop = 0) := by
+  unfold WiringCheck5 wiringCheck5B at hW
+  simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Bool.and_eq_false_iff,
+    decide_eq_false_iff_not] at hW
+  refine ⟨hW.1.1, hW.1.2, fun h ↦ ?_⟩
+  rcases hW.2 with (h' | h') | h'
+  · exact h' h.1
+  · exact h' h.2.1
+  · exact h' h.2.2
 
 /-- The denominator as a polynomial in `α`. -/
 noncomputable def bdenPoly : E[X] :=
@@ -160,7 +146,7 @@ noncomputable def bdenPoly : E[X] :=
 theorem bden5_eq (hW : WiringCheck5) (stmt : Statement) (α : E) : bden5 stmt α = bdenPoly.eval α := by
   unfold bden5 ddArr
   rw [ddGetD hc5 cellVars_hc5]
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, bdenPoly, hW.1, hW.2.1, V5zCore.ofK_eq_algebraMap,
+  simp only [Finset.sum_range_succ, Finset.sum_range_zero, bdenPoly, (wiringCheck5_parts hW).1, (wiringCheck5_parts hW).2.1, V5zCore.ofK_eq_algebraMap,
     map_zero, map_add, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow,
     Polynomial.eval_X]
   ring
@@ -173,7 +159,7 @@ theorem bdenPoly_ne (hW : WiringCheck5) : bdenPoly ≠ 0 := by
   have h0 := congrArg (fun p : E[X] ↦ p.coeff 0) h
   simp only [bdenPoly, coeff_add, coeff_C_mul, coeff_X_pow, coeff_X, coeff_C, coeff_zero] at h2 h1 h0
   norm_num at h2 h1 h0
-  refine hW.2.2 ⟨hinj (by simpa using h2), hinj (by simpa using h1), hinj (by simpa using h0)⟩
+  refine (wiringCheck5_parts hW).2.2 ⟨hinj (by simpa using h2), hinj (by simpa using h1), hinj (by simpa using h0)⟩
 
 theorem natDegree_bdenPoly : bdenPoly.natDegree ≤ 2 := by
   unfold bdenPoly
