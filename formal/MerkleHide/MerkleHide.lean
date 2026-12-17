@@ -3,3 +3,5 @@ import MerkleHide.CloseSim
 import MerkleHide.Defs
 import MerkleHide.Lookup
 import MerkleHide.Step
+import MerkleHide.Count
+import MerkleHide.Avg
