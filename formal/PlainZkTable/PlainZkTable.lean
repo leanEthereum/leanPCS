@@ -52,3 +52,4 @@ import PlainZkTable.CoinsAltMain
 import PlainZkTable.CoinsAltDeployed
 import PlainZkTable.FlagDefs
 import PlainZkTable.FlagWhir
+import PlainZkTable.CoinsAltLazyStmt
