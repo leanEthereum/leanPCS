@@ -5,6 +5,8 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
 [`../eip-draft_leanPCS.md`](../eip-draft_leanPCS.md).
 
 - [`PCS_CLAIM.md`](PCS_CLAIM.md): the EIP draft's PCS claim as `crates/pcs_claim` implements it (version 1).
+- [`ZK_PLAIN_WHIR.md`](ZK_PLAIN_WHIR.md): zero knowledge over plain (not zero-knowledge) WHIR openings by a masked
+  layout of the committed table: the construction, its proof, its cost for the membership tables.
 - [`PERF_PROVER.md`](PERF_PROVER.md): how the provers are measured, where their time goes, their speedups (the same
   proofs) and what was rejected.
 - [`LEAN_PORT.md`](LEAN_PORT.md): the Lean port of the deployed protocols (both lines are ported) and what it leaves.

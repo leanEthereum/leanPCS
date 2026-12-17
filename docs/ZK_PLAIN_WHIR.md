@@ -1,0 +1,283 @@
+# Zero knowledge over plain WHIR, by the committed layout
+
+**Question.** The membership proof's zero knowledge is proved over a zero-knowledge PCS (ZK-WHIR); the openings the
+code makes are leanVM's WHIR, which is not zero knowledge. Can the proof stay statistically zero knowledge when the
+openings are plain WHIR, by changing only what is committed?
+
+**Answer.** Yes, for any table: commit it in a **masked layout** (below), four times its size, and plain WHIR's
+opening reveals nothing about the data beyond the claim's value (Theorem 1). The layout follows
+[`zk_whir_for_free.tex`](../../zk-for-free/zk_whir_for_free.tex) (random values in a half that the claim does not read,
+and a random partner of the first folded variable), adapted to three things that note does not have: entries in
+`K = GF(2^64)` with challenges in `E = GF(2^192)`, WHIR's first round folding six variables (the lanes) by a sumcheck,
+and the commitment's out-of-domain answers. Two of the adaptations are forced, and the obvious alternatives leak
+(section 5).
+
+For the membership protocol: `W` (`2^24` words) becomes `2^26`, within leanVM's WHIR; `T` (`2^28`) becomes `2^30`,
+beyond the stacks leanVM's WHIR is configured and certified for (`2^15 .. 2^28`, `verifier/src/whir.rs`). Section 6
+has the protocol and its costs; `crates/pcs_claim/src/mask.rs` builds the layout and checks the proof's construction
+on real WHIR encodings (section 7).
+
+Notation: `K = GF(2^64)`, `E = K[X]/(X^3 + X + 1)`, `q = 2^64`, `φ(x) = x^q` the Frobenius of `E/K` (order 3), `Tr`
+the trace `E → K`. Characteristic 2: `−x = x`. For `p ∈ E^m` and `i ∈ {0,1}^m`, `eq(p, i) = Π_b (1 + p_b + i_b)`; the
+multilinear extension of `g : {0,1}^m → E` is `g(p) = Σ_i g(i) eq(p, i)`; `φ` acts on points coordinatewise, and
+`φ(eq(p, i)) = eq(φ(p), i)`.
+
+## 1. What a plain WHIR opening reveals
+
+`pcs_claim::open` proves a claim `f(P) = v` on a table `f ∈ K^{2^n}` (`n = d + 6`) with leanVM's WHIR
+(`c445e3d5`, rate `1/2`). Index `i = x + 2^d s`: `x ∈ [0, 2^d)` the **in-lane** index, `s ∈ [0, 64)` the **lane**; a
+point `p ∈ E^n` is `(p^in, p^lane)`, coordinate `b` for bit `b`. Lane `s` is the polynomial
+`L_s(Y) = Σ_x f(x, s) X_x(Y)` in the novel basis `X_x = Π_{b ∈ x} Ŵ_b` of the PCS's NTT (`Ŵ_b` the normalized
+subspace polynomial of `span(1, Y, ..., Y^{b−1})` in `K`'s polynomial basis), encoded at the `2^{d+1}` points
+`y_π ∈ K` (`π`'s bits as `K`'s). The opening (`pcs_claim::verify_claim_paths`, `verifier::whir::verify_whir`) is,
+with `C = {P, z_1, ..., z_m}` the claim and the out-of-domain points (`m = 1` in `pcs_claim`, `2` in the EIP draft),
+`λ` the first challenge and `W = Σ_{c ∈ C} γ_c eq(c, ·)` (`γ_P = λ`, `γ_{z_k}` fixed):
+
+- **(V1)** the commitment's answers `f(z_k)` and the claim's value `v`;
+- **(V2)** level 0's sumcheck: six round polynomials `S_i(Y) = Σ_{u_{>i} ∈ {0,1}} F(α_{<i}, Y, u_{>i})` of
+  `F(u) = Σ_c γ_c eq(c^lane, u) φ_c(u)`, `φ_c(u) = f(c^in, u)` (multilinear in the lane coordinates `u`), folding lane
+  bits `0, ..., 5` with challenges `α_1, ..., α_6`;
+- **(V3)** level 0's rows at the query positions `Q` (`q_0 = |Q|` = 222..225 at rate `1/2`): row `π` is
+  `(L_s(y_π))_{s < 64}`;
+- **(V4)** everything else: a function of `f_1 = Σ_s eq(α, s) L_s` (a polynomial over `E`, `f`'s lanes folded) and of
+  the coins. The next commitment encodes `f_1`; its out-of-domain answer, its sumchecks (whose weights glue the
+  previous claims at `α` and the query positions), its rows, the later levels and the final polynomial are computed
+  from `f_1`, the positions and the challenges (`verify_whir`'s levels `≥ 1`);
+- **(V5)** level 0's Merkle data: its root and the sibling hashes of the opened rows.
+
+(V1)–(V3) are `K`-linear in `f` for fixed coins; (V4) is a function of `f_1` (itself linear in `f`) and the coins,
+with the later levels' Merkle data and the grinding nonce. Write `V(f)` for (V1)–(V3) and `f_1`; the proof makes all
+of them vanish, so (V4) follows.
+
+Unmasked, each of them leaks: (V3) is `64 · q_0` linear forms of the data, (V2) partial evaluations of the data at
+public points (section 5), (V1) and (V4) more.
+
+## 2. The masked layout
+
+For data `D ∈ K^{2^{n−2}}` the masked table `f ∈ K^{2^n}` has two more variables:
+
+- **`h`**, bit `d − 1`, the top in-lane bit. The data lies at `h = 1`; the half `h = 0` is random. Write each lane
+  `L_s = A_s + Ŵ_{d−1} · B_s`, `A_s` its `h = 0` half and `B_s` its `h = 1` half (`X_{x + 2^{d−1}} = Ŵ_{d−1} X_x`).
+- **`a`**, bit `d`, lane bit `0`: **the first variable WHIR folds**. The data lies at `a = 0`; the lanes `a = 1` are
+  random (both halves).
+
+So the data's word `j = x' + 2^{d−1} u` (`x' < 2^{d−1}`, `u < 32`) sits at in-lane index `x' + 2^{d−1}` of lane
+`2u`, and every other word of `f` is uniform in `K`. A claim `D(p) = v` becomes `f(P) = v` at `P = (p_{<d−1}, 1, 0,
+p_{≥ d−1})`: `eq(P, ·)` vanishes off the data. Index the lanes `u = (a, u_B)`, `u_B ∈ {0,1}^5`, and write
+`α = (α_1, α_B)`.
+
+## 3. The theorem
+
+**Theorem 1** (one opening per commitment, the claim point and the data fixed independently of the mask). Let `D, D'`
+be data with `D(p) = D'(p)`. Except for coins in a set `Bad` (below), the views
+`V(embed(D) + R)` and `V(embed(D') + R)`, `R` uniform on the random part, are identically distributed. With (V5) in
+the random-permutation model, the whole openings are within `ε_Bad + ε_ROM` of each other.
+
+**Lemma 2 (coupling).** If for `δ = D' − D` there is `ρ` on the random part with `V(embed(δ) + ρ) = 0`, then
+`V(embed(D') + R) = V(embed(D) + R')` with `R' = R + ρ`, and `R ↦ R + ρ` preserves the uniform distribution. ∎
+
+So Theorem 1 is the following construction of `ρ` for every `δ` with `δ(p) = 0`. Write `Δ = embed(δ) + ρ`, `A_u`,
+`B_u` its halves (`B_{(0, u_B)} = δ_{u_B}` fixed, `B_{(1, u_B)} =: S_{u_B}` free, every `A_u` free), and
+`c_u = eq(α, u) = eq(α_1, a) eq(α_B, u_B)`. The conditions `V(Δ) = 0` are:
+
+- **(f₁)** `f_1 = Σ_u c_u L_u = 0`: its `h = 1` half, `Σ_u c_u B_u = 0`, and its `h = 0` half, `Σ_u c_u A_u = 0`;
+- **(rows)** `A_u(y_π) + Ŵ_{d−1}(y_π) B_u(y_π) = 0` for every lane `u` and `π ∈ Q`;
+- **(sum)** `S_1 = ... = S_6 = 0` and the answers `Δ(z_k) = 0`.
+
+A sufficient form of (sum). The sum over the remaining lane bits of `eq(c^lane, ·) φ_c` on round `i`'s line is
+`Σ_{u_{>i}} eq(c^lane, (α_{<i}, Y, u_{>i})) φ_c(α_{<i}, Y, u_{>i}) = eq(c^lane_{<i}, α_{<i}) eq(c^lane_i, Y)
+φ_c(α_{<i}, Y, c^lane_{>i})` (`φ_c` multilinear), so (sum) holds when
+
+- **(P)** `φ_P(α_{<i}, Y, P^lane_{>i}) = 0` for all `Y` and `i = 1..6`, and
+- **(Z)** `φ_{z_k}(α_{<i}, Y, z^lane_{k,>i}) = 0` for all `Y`, `i`, `k`: then also `Δ(z_k) = φ_{z_k}(z_k^lane) = 0`.
+
+Line `i` meets line `i + 1` at `(α_{≤ i}, c^lane_{>i})`, and `φ_c` is linear on a line, so (P) and (Z) are conditions
+at the points `R^c_j = (α_{≤ j}, c^lane_{>j})`, `j = 0..6` (`R^c_0 = c^lane`, `R^c_6 = α`), given that each line has
+two distinct points (`α_i ≠ c^lane_i`).
+
+### Lemma 3 (the construction)
+
+**Stage 1: `f_1`'s data half, and (P).** `Σ_u c_u B_u = 0` reads
+`α_1 Σ_{u_B} eq(α_B, u_B) S_{u_B} = (1 + α_1) Σ_{u_B} eq(α_B, u_B) δ_{u_B}` coefficientwise: each coefficient is an
+`E`-value to write as a `K`-combination of the 32 weights `eq(α_B, u_B)`. When they span `E` over `K` (N1), take three
+that form a `K`-basis and solve each coefficient in their lanes (a `3 × 3` system over `K`). The solutions form
+`S^0 + N'_α ⊗ K^{2^{d−1}}`, `N'_α = {ν ∈ K^32 : Σ ν_{u_B} eq(α_B, u_B) = 0}` (dimension 29).
+
+For (P): since `P^lane = (0, p^lane)` and `P^h = 1`, `φ_P(a, u_B) = (1 + a) δ(u_B, P^in) + a σ(u_B)` with
+`σ(u_B) = S_{u_B}(P^{x'})` (the `h = 1` half read at `P`'s in-lane point). On line 1, `φ_P(Y, P_B) = Y σ(P_B)` (as
+`δ(p) = 0`); on lines `i ≥ 2`, `φ_P = (1 + α_1) δ + α_1 σ` at `(α_B^{<i−1}, Y, P_B^{>i−1})`. So (P) asks
+`σ = T := ((1 + α_1)/α_1) δ(·, P^in)` at `R'_j = (α_{B,≤ j}, P_{B,>j})`, `j = 0..5` — and `R'_5 = α_B` holds already:
+stage 1's equation read at `P^{x'}` is `σ(α_B) = T(α_B)`. **This is why `a` is folded first**: the line that would
+otherwise end at a point other than `α` (section 5) ends at `α_B` (the leak of section 5 is shown for `m = 1`).
+
+Adding `ν ⊗ H` (`ν ∈ N'_α`, `H ∈ K^{2^{d−1}}`) moves `σ` by `ν · H(P^{x'})`. When `H ↦ H(P^{x'})` is onto `E` (N2),
+these moves span `N'_α ⊗ E`, which is the annihilator of `{eq(φ^t(α_B), ·)}_{t < 3}` in `E^32` (Lemma 4c). So the five
+values `σ(R'_0..R'_4)` can be set to anything when `eq(R'_0..R'_4, ·)` are independent modulo `eq(φ^t(α_B), ·)` (N3).
+
+**Stage 2: the rows, and `f_1`'s random half.** With every `B_u` fixed, each row condition prescribes
+`A_u(y_π) = t_{u,π} := Ŵ_{d−1}(y_π) B_u(y_π)` at the `|Q| ≤ 2^{d−1}` distinct points. For all lanes but three whose
+weights `c_u` are a `K`-basis of `E`, take `A_u` the interpolant (degree `< |Q|`, a `K`-system the same for every
+lane); for the three, solve `Σ_u c_u A_u = 0` coefficientwise. The three meet their row conditions too: `Σ_u c_u
+t_{u,π} = Ŵ_{d−1}(y_π) Σ_u c_u B_u(y_π) = 0` by stage 1, evaluation at `y_π ∈ K` commuting with `K`-coordinates.
+The solutions are `A^0 + N_α ⊗ G_Q`, `N_α = {ν ∈ K^64 : Σ ν_u c_u = 0}` (dimension 61), `G_Q` the polynomials of
+degree `< 2^{d−1}` vanishing on `Q`. They leave `σ` alone (`P^h = 1`).
+
+**Stage 3: (Z).** Adding `ν ⊗ G` (`ν ∈ N_α`, `G ∈ G_Q`) keeps stages 1–2 and moves `φ_{z_k}` by
+`ν · (1 + z_k^h) G(z_k^{x'})`. When `G ↦ (G(z_k^{x'}))_k` is onto `E^m` from `G_Q` (N4), these moves span `(N_α ⊗
+E)^m`, and `N_α ⊗ E` is the annihilator of `{eq(φ^t(α), ·)}_{t<3}`. (Z) asks `φ_{z_k}(R^{z_k}_j) = 0` for
+`j = 0..5`, `R^{z_k}_6 = α` holding by (f₁) (`Σ_u c_u φ_c(u) = f_1(c^in)`). So stage 3 succeeds when, for each `k`,
+`eq(R^{z_k}_0..R^{z_k}_5, ·)` are independent modulo `eq(φ^t(α), ·)` (N5). ∎
+
+### Lemma 4 (the tools)
+
+**(a) `K`-surjectivity.** Let `e_1, ..., e_m ∈ E^N`. The `K`-linear map `K^N → E^m`, `x ↦ (Σ_n x_n e_k(n))_k`, is
+onto if the `3m` vectors `φ^t(e_k)` are linearly independent over `E`. *Proof*: otherwise some nonzero `θ ∈ E^m` has
+`Σ_k Tr(θ_k e_k(n)) = Σ_{k,t} φ^t(θ_k) φ^t(e_k(n)) = 0` for all `n`. ∎ For `e_k = eq(w_k, ·)`, `φ^t(e_k) =
+eq(φ^t(w_k), ·)`.
+
+**(b) Separation.** `eq(p_1, ·), ..., eq(p_M, ·)` (points of `E^D`) are independent if for each `i` there is a
+product `F_i(t) = Π_{b ∈ B_i} (t_b − κ_b)` over distinct coordinates `B_i`, one value `κ_b` each, with
+`F_i(p_i) ≠ 0` and `F_i(p_j) = 0` for `j ≠ i` (each `p_j` has `p_{j,b} = κ_b` at some `b ∈ B_i`; one factor serves
+several `j` only when they agree at that coordinate). *Proof*: `F_i` is multilinear, so `F_i(p) = Σ_x F_i(x) eq(p, x)`; a relation `Σ_j r_j eq(p_j, ·) = 0` paired
+with `F_i` gives `r_i F_i(p_i) = 0`. ∎
+
+**(c) Annihilators.** If `{w(u)}_u ⊂ E` spans `E` over `K` and the three vectors `φ^t(w) ∈ E^U` are independent, then
+`N = {ν ∈ K^U : Σ ν_u w(u) = 0}` has `N ⊗ E = {ℓ ∈ E^U : Σ_u ℓ_u φ^t(w(u)) = 0, t < 3}`. *Proof*: `⊆` by applying
+`φ^t` to `ν`'s relation; both sides have dimension `|U| − 3`. ∎
+
+### The bad set
+
+The construction needs (N1)–(N5). Each follows from Lemma 4 under conditions on single coordinates:
+
+- **(N1)** the weights `eq(α_B, ·)`, and so `c_u`, span `E` over `K`: by (a) and (b), when two coordinates of `α_B`
+  lie outside `K`.
+- **(N3)** the eight points `R'_0, ..., R'_4, α_B, φ(α_B), φ^2(α_B)` of `E^5`: the products of (b) use, for `R'_j`,
+  the coordinates `j` (killing `R'_{<j}`), `j + 1` (killing `R'_{>j}` and `α_B`) and two more for the conjugates;
+  for `α_B` coordinate 5 and two others; for `φ^t(α_B)` coordinates 1, 2, 3. They need `α_{B,b} ∉ K` for each `b`
+  used against a conjugate, `α_{B,b} ≠ φ^t(P_{B,b})` and `P_{B,b} ≠ φ^t(α_{B,b})`.
+- **(N5)** the nine points `R^z_0..R^z_5, α, φ(α), φ^2(α)` of `E^6`, the same way: `α_b ∉ K`, `z^lane_b ∉
+  {φ^t(α_b)}`.
+- **(N2)** `H ↦ H(P^{x'})` onto `E`: by (a) and (b), two coordinates of `P^{x'}` outside `K`.
+- **(N4)** (sizes: `|Q| + 2 ≤ 2^{d−1}`, `2^r > |Q| + 1`, and `d − 1 − r ≥ 3m − 1` high bits for the separation below:
+  `n ≥ 20` at `m = 2`, `r = 8`) split `G`'s index into `r` low and `d − 1 − r` high bits, and take `G = U ⊗ V` (coefficients
+  `u_{j_lo} v_{j_hi}`): `G = U · V'(Ŵ_r, ...)` (`X_{j_lo + 2^r j_hi} = X_{j_lo} X_{2^r j_hi}`), so `G ∈ G_Q` when
+  `U ∈ G_Q` has degree `< 2^r`, and `G(w) = U(w_lo) V(w_hi)`. One `U` with `U(z_{k,lo}) ≠ 0` for all `k` exists
+  unless `eq(z_{k,lo}, ·)` lies in the span of the `|Q|` evaluation vectors `(X_j(y_π))_j` (a proper subspace of
+  `E^{2^r}`); some linear form vanishing on that span is a nonzero multilinear polynomial in `z_{k,lo}` of degree
+  `≤ r`, so this has probability `≤ m r / |E|` for each fixed `Q` (`z` comes from the root, `Q` later from fresh
+  random-oracle outputs, so they are independent). Then `V ↦ (V(z_{k,hi}))_k` onto `E^m` by (a) and (b): `3m`
+  conjugate points pairwise distinct in `3m − 1` coordinates. Also `z_k^h ≠ 1`.
+
+With `α` uniform (the opening's challenges, drawn after the claim and the commitment) and `z` uniform (random oracle
+on the root), each condition `x ∉ K` fails with probability `2^{−128}` and each `x ≠ φ^t(y)` with `3 · 2^{−192}` for
+`y` fixed before `x`. Requiring all of `α`'s and `z`'s coordinates outside `K` (`(6 + n m) · 2^{−128}`), the few hundred
+distinctness conditions and (N4)'s `m r / |E|` keeps `ε_Bad` below about **`2^{−122}`** for `m ≤ 2` and `n ≤ 30`, given
+the claim point's own condition (N2), which section 6 bounds for the membership points.
+
+### (V5), Merkle in the random-permutation model
+
+The repository's model is Keccak-f[1600] as a random permutation. A row (64 words, 512 bytes) is absorbed in four
+blocks, so what must be unpredictable is each unopened row's first block (17 words, 17 of its lanes).
+
+**The hybrid.** Replace the `2^{d+1}` leaf hashes by independent uniform strings (the rows are pairwise distinct
+except with negligible probability), build the tree on them, draw `Q` from the resulting root through the transcript,
+and program the permutation at the opened rows. The real and hybrid openings differ only if the distinguisher queries
+the permutation on an unopened row's first block. In the hybrid the coins are fresh, and Lemma 2's coupling applies
+(the prefixes agree, so the coins agree by induction).
+
+**The first block is uniform given the view.** Fix `π ∉ Q` and a shift `τ ∈ K^{17}` of row `π`'s first block. Lemma
+3's construction with the query set `Q ∪ {π}` (stage 2 prescribing `0` at `Q` and `τ` at `π` for the block's lanes,
+`|Q| + 2 ≤ 2^{d−1}`; stage 3's `G` vanishing on `Q ∪ {π}`, `2^r > |Q| + 1`), with stage 2's three basis lanes chosen
+among the 47 lanes outside the block (their weights span `E` over `K` except with negligible probability), and with
+`δ = 0`, gives a mask difference `ρ_τ` with `V(ρ_τ) = 0` that moves the block by `τ`. The mask being uniform, the
+block is uniform on `K^{17}` given the view: 1,088 bits. So the hybrid fails with probability at most
+`Q_H · 2^{d+1} · 2^{−1088}`, plus the permutation's collisions.
+
+## 4. Statistical zero knowledge of an application
+
+Theorem 1 is for one opening per commitment (`pcs_claim::open_batch` on several claims would show `k |Q|` rows and
+`k` folds `f_1`: not covered), with the claim point fixed before the opening's coins. In an application the claim
+point comes from a transcript that includes the commitment's root and answer; the hybrid of (V5) replaces the root by
+a uniform string first, so the point is a function of the hybrid's public values and the theorem applies to each
+fixed point. For an application that commits its witness tables in this layout and reveals, besides openings, only scalars it
+proves uniform itself: the simulator samples those scalars, computes each claim's value, and runs the honest opening
+on any table with that value (e.g. zero data but for three words) and a fresh mask. Theorem 1 per table, the
+tables' masks independent of the application's randomness, gives the distance `Σ_tables (ε_Bad + ε_ROM) +
+ε_application`. Statistical needs true randomness for the masks (not a KDF).
+
+## 5. What does not work
+
+- **`a` folded last** (shown for `m = 1`; with two out-of-domain points the two `z`-terms span every quadratic, and
+  the leak is not proven). Then rounds 1–5 read `φ_P` on lines inside the data lanes, where no random value reaches the
+  claim (`P^a = 0`): `S_i(1 + z_i)`, a multiple of `δ(α_{<i}, 1 + z_i, P_{>i}, P^in)`, is revealed for `i ≤ 5` —
+  five partial evaluations of the data per opening.
+- **The limbs instead of `a` (for `T`).** `T`'s four `K`-limbs of an `E`-coefficient, read with fixed weights
+  `(1, Y, Y^2, Y^3)`, have a one-dimensional kernel `(s, s, 0, s)`, invisible to every claim. As the partner of the
+  first folded variable it fails: the claim reads two limb bits, so two rounds read `φ_P` on limb lines while the
+  kernel adds one function `σ`; the second round's slope, or (limb bit last) the endpoint `α`, adds a condition `σ`
+  cannot meet. One `E`-value of `T`'s data leaks per opening. A kernel cannot replace the half `h` either: a row shows
+  the four limb lanes separately, and the kernel moves them along one direction.
+- **Without `h`.** Rows show each data lane at `|Q|` points; only randomness inside the lane, invisible to the claim
+  (a coordinate `0` or `1`), masks them: half the lane.
+- **Without `a`.** `f_1`'s data half then has no free part (the `h` half sits in the other coefficients), and the
+  claim's term in (V2) has no partner.
+
+## 6. The membership protocol
+
+The tables holding witness data are `W` and `T`; the circuit's table is public.
+
+| table | now | masked | WHIR |
+|---|---|---|---|
+| `W` (the cells) | `2^24` | `2^26` | configured (`n ≤ 28`) |
+| `T` (`q`, `x h`) | `2^28` | `2^30` | **not**: leanVM's tables and certified lists stop at `2^28` |
+
+- **Claims and the contract.** Each claim gains two coordinates (`1` at `h`, `0` at `a`): 48 more bytes of claim,
+  which the contract builds and hashes; calldata and the PIOP are unchanged.
+- **The PIOP's randomness.** The random rows stay (they make `X`, `C`, `V + Y` at `t` uniform). The answers of `W` and
+  `T` are part of each opening's view, which Theorem 1 makes independent of the data given the claim's value, so the
+  slack words and the blinding `b_0, b_1` are no longer needed for zero knowledge (`b_2` stays, for completeness).
+- **Cost.** One commitment and one opening of random words, 8 threads of h3 (`examples/open_timing.rs`): `2^24`
+  0.11 s, `2^26` 0.34 s, `2^28` 1.27 s (4.5 GiB). Masking `W` adds about 0.25 s. `T` today commits 40 of its 64 lanes (limb 3 and
+  `x h`'s second digit are empty, `protocol.rs`), which a mask fills, so its encoding grows about 6×; at `2^30` its
+  commitment and opening would take about 5 s (8 threads) and 8 GiB of words plus 16 GiB of codeword if kept, against
+  1.01 s and 6.0 GiB for the whole prover now. The limits are `pcs_claim::MAX_VARIABLES = 28` and the verifier's
+  configured stacks; WHIR's soundness at `n = 26` and `30` is not computed here.
+- **Within `2^28`.** Splitting `T` into four tables of `2^26` (by kind and digit) fits WHIR, but the verifier then
+  needs each table's value: `q`'s two digits `A_0(t)`, `A_1(t)` separately, one `E`-value the PIOP does not mask
+  (the digit split of `q` is unique), plus three commitments and three claims (about 24,000 more gas).
+- **The claim points (N2).** `W`'s and `T`'s claim points have in-lane coordinates that are rational functions of the
+  uniform `t` (`domain.rs`'s univariate points) and `ρ`; each lies in `K` for at most a few `2^{64}` values of `t`
+  out of `2^{192}`.
+
+## 7. The check in code
+
+`crates/pcs_claim/src/mask.rs` builds the layout (`embed`, `embed_point`, `data_index`); its tests:
+
+1. `a_plain_opening_shows_section_1s_view`: a real opening of a masked table (`2^18` words) verifies, and the
+   verifier's replay shows rows `(L_s(y_π))_s` at the queried positions (lane `s` at row word `63 − s`) and round
+   polynomials `S_1 .. S_6` equal to section 1's formula at the replayed coins.
+2. `the_construction_cancels_the_view` (`2^18`, one and two out-of-domain points) and
+   `the_construction_cancels_the_view_at_w_size` (`2^26`, ignored by default, 31 s on h3): for fresh coins and a
+   random data difference with `δ(p) = 0`, Lemma 3's construction (`cancel`) keeps the data and gives
+   `V(embed(δ) + ρ) = 0`: `f_1 = 0`, every row at the queries zero by the PCS's own encoder (`encoded_rows`), the six
+   round polynomials of the claim's and each answer's part zero, the answers and the claim zero.
+3. `without_partner_lanes_round_1_leaks`: with data in every lane, round 1 at `Y = 1 + z^lane_1` differs between two
+   data with the same claim value and does not move with the masks (section 5).
+
+## 8. Remaining
+
+- WHIR at `2^29..2^30` (configuration, query counts and certified lists), or a PIOP whose witness tables stay within
+  `2^26` before masking.
+- The membership protocol in this layout: prover, verifier, contract, figures; its Lean statement (`PcsZeroKnowledge`
+  for plain WHIR on masked tables). Dropping the slack words and `b_0, b_1` changes the Lean zero-knowledge statement
+  (`εgroup1`, `εslack`) and the `hiding` tests.
+- Several openings of one commitment (Lemma 3 for `k` folds).
+- An end-to-end test of the inventory: a prover hook fixing the coins, and the whole streams of `embed(D) + R` and
+  `embed(D') + R + ρ` compared but for level 0's Merkle data (the tests check (V2) by the document's formula, checked
+  against the prover on one table).
+- **A cheaper variant** (not checked yet): the random region need only contain the construction's corrections, so the
+  masks can be sparse (about 256 low coefficients a lane, about ten nonzero partner lanes, all-zero lanes skipped by
+  the commitment); and for `T` the limb kernel, with the limbs as in-lane bits and generic limb weights `(1, a, b,
+  ab)`, can mask the rows in place of `h`. `T` split into `T_q` and `T_P` (`2^28` each) then fits WHIR, at one more
+  commitment, claim and revealed value (39,848 gas with one out-of-domain answer); the prover is estimated at about
+  1.5× today's.

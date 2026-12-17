@@ -547,6 +547,9 @@ pub fn verify_claim_paths(
     transcript.finish()
 }
 
+/// The masked layout that makes a plain opening reveal nothing beyond the claim (`docs/ZK_PLAIN_WHIR.md`).
+pub mod mask;
+
 /// The text the Lean checks of `formal/WhirBridge` read: lines of a tag and decimal numbers.
 pub mod lean {
     use super::*;
