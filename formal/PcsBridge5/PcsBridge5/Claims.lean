@@ -222,4 +222,47 @@ theorem colEval_witness (q : Column 26) (c0 c23 s : E) (hs : ∀ k < 23, 1 + sq^
     mle_claimPoint_one _ s hs, trueVals_readW5, ← wRead_split]
   simp only [half0, half1, uTab, vTab, wData]
 
+/-! ## The wiring claim -/
+
+/-- **The index's claim** at `(p₀ … p₂₂, r)`: `(1 + r) σ_u(s) + r σ_v(s)` over `claimScale 0 23 s`. -/
+theorem colEval_wiring (r s : E) (hs : ∀ k < 23, 1 + sq^[k] s ≠ 0) :
+    WhirBridge.Pcs.colEval wiringCol5 (coords5 s 23 ++ [r]) =
+      ((1 + r) * (Kc5.mapE (tablePoly suTab) : E[X]).eval s + r * (Kc5.mapE (tablePoly svTab) : E[X]).eval s) /
+        claimScale 0 23 s := by
+  have ht : ∀ k : Fin 23, 1 + sq^[(k : ℕ)] s ≠ 0 := fun k => hs k k.isLt
+  rw [colEval_eq _ _ (by simp [length_coords5]), getD_snoc _ (length_coords5 s) r, coords5_getD, mle_snoc,
+    mle_claimPoint_zero _ s ht, mle_claimPoint_zero _ s ht]
+  simp only [suTab, svTab, Kc5.mapE, Compose.map_tablePoly]
+  ring
+
+/-! ## The copy claim -/
+
+theorem one_add_e0 : 1 + limbCoordinates.1.1 = (1 + ey * ey)⁻¹ := by
+  have h : (1 : E) + ey * ey ≠ 0 := by rw [← pow_two]; exact PcsBridge.Kc3.one_add_ey_sq_ne_zero
+  simp only [limbCoordinates]
+  refine eq_inv_of_mul_eq_one_left ?_
+  rw [add_mul, one_mul, mul_assoc, inv_mul_cancel₀ h, mul_one, add_assoc, CharTwo.add_self_eq_zero, add_zero]
+
+theorem one_add_e1 : 1 + limbCoordinates.1.2 = (1 + ey)⁻¹ := by
+  have h : (1 : E) + ey ≠ 0 := PcsBridge.Kc3.one_add_ey_ne_zero
+  simp only [limbCoordinates]
+  refine eq_inv_of_mul_eq_one_left ?_
+  rw [add_mul, one_mul, mul_assoc, inv_mul_cancel₀ h, mul_one, add_assoc, CharTwo.add_self_eq_zero, add_zero]
+
+/-- **`T`'s claim** at `MaskKer.point (p, ε₀, ε₁, ζ', κ)`: the digits and kinds of the four slot-weighted polynomials
+at `s`, scaled by `((1 + Y)(1 + Y²))⁻¹` over `claimScale 0 23 s`. -/
+theorem colEval_copy (q : Column 28) (s ζ' κ : E) (hs : ∀ k < 23, 1 + sq^[k] s ≠ 0) :
+    WhirBridge.Pcs.colEval q (MaskKer.point 24 (coords5 s 23) limbCoordinates.1.1 limbCoordinates.1.2 ζ' κ) =
+      ((1 + κ) * ((1 + ζ') * (limbPoly5 q false false).eval s + ζ' * (limbPoly5 q true false).eval s) +
+        κ * ((1 + ζ') * (limbPoly5 q false true).eval s + ζ' * (limbPoly5 q true true).eval s)) *
+        limbCoordinates.2 / claimScale 0 23 s := by
+  have ht : ∀ k : Fin 23, 1 + sq^[(k : ℕ)] s ≠ 0 := fun k => hs k k.isLt
+  have hlen : (MaskKer.point 24 (coords5 s 23) limbCoordinates.1.1 limbCoordinates.1.2 ζ' κ).length = 28 := by
+    simp [MaskKer.point, MaskKer.kernelBits, length_coords5]
+  rw [colEval_eq _ _ hlen, copyPoint_fun _ (length_coords5 s), coords5_getD, mle_snoc, mle_snoc, mle_snoc]
+  simp only [mle_insertNth, add_zero, zero_mul, mle_claimPoint_zero _ s ht, one_add_e0, one_add_e1]
+  simp only [limbPoly5, tSub, Kc5.mapE, Compose.map_tablePoly, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, limbCoordinates,
+    div_eq_mul_inv, mul_inv]
+  ring
+
 end PcsBridge5

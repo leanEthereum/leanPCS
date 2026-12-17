@@ -2,6 +2,7 @@
 import PcsBridge5.Cells
 import PcsBridge5.Basic
 import PcsBridge5.Read
+import PcsBridge5.Claims
 
 /-!
 # `PcsBridge5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's claims as `formal/Kc5`'s decision
