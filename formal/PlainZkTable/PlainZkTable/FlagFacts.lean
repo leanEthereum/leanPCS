@@ -119,6 +119,53 @@ theorem postA_id (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t : Tab
   rw [ht, ← snd_runFromTH_id]
   rfl
 
+/-! ## The feed of `F`'s answers -/
+
+/-- **The feed of `F`'s answers** to the calls of the run of `t₀` over `F`. -/
+def Wf (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n) (dg : Fin (nLeaves L) → Digest) :
+    List KeccakState :=
+  (callsF F (postA' L p t₀ dg)).map F
+
+/-- The run of the prover with its path on a feed. -/
+def runA (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) (W : List KeccakState) :
+    (OpenOut × List E × List E × List TEv) × FS :=
+  (postA Hf fpop L p t (Array.ofFn dg)).run (W, [])
+
+/-- **On the feed of `F`'s answers, `t₀`'s run is its run over `F`.** -/
+theorem run_W (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n) (dg : Fin (nLeaves L) → Digest) :
+    runA L p t₀ dg (Wf L p F t₀ dg) = (valF F (postA' L p t₀ dg), ([], callsF F (postA' L p t₀ dg))) := by
+  unfold runA Wf
+  rw [← postA'_feed]
+  have h := feed_bridge F (postA' L p t₀ dg) [] []
+  simp only [List.append_nil, List.nil_append] at h
+  exact h
+
+/-- **The heads on a feed** are its run's calls, then its output. -/
+theorem hd_run (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) (W : List KeccakState) (k : ℕ)
+    (hk : k ≤ W.length) :
+    hd L p t dg (W.take k) =
+      if h : k < (runA L p t dg W).2.2.length then .inl ((runA L p t dg W).2.2[k]) else .inr (runA L p t dg W).1.1 := by
+  unfold hd
+  rw [head_advance_run _ W [] k hk, post_eq_map, simulateQ_map, StateT.run_map, postA'_feed]
+  simp only [List.length_nil, Nat.zero_add]
+  rfl
+
+/-- **`F`'s answers extend the run's**: the feed of `F`'s answers begins with `ys`. -/
+theorem ys_prefix (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n)
+    (dg : Fin (nLeaves L) → Digest) (ys : List KeccakState) (hC : Consistent L p F t₀ dg ys) :
+    ys.length ≤ (Wf L p F t₀ dg).length ∧ ys = (Wf L p F t₀ dg).take ys.length := by
+  have h := calls_prefix F (post L p t₀ dg) ys hC
+  rw [post_eq_map, callsF_map] at h
+  unfold Wf
+  simpa using h
+
+/-- **The coins over `F` are the feed's path's.** -/
+theorem coins_W (nq : ℕ) (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n)
+    (dg : Fin (nLeaves L) → Digest) :
+    idCoins L nq p F t₀ dg = pathCoins L.n nq (runA L p t₀ dg (Wf L p F t₀ dg)).1.2.1
+      (runA L p t₀ dg (Wf L p F t₀ dg)).1.2.2.2 := by
+  rw [run_W, idCoins_eq]
+
 end
 
 end V5zCore.PlainZkTable
