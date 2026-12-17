@@ -61,16 +61,19 @@ mod tests {
         Copy + PartialEq + std::ops::Add<Output = Self> + std::ops::Mul<Output = Self> + std::ops::AddAssign + std::ops::MulAssign
     {
         const ZERO: Self;
+        const ONE: Self;
         fn inv(self) -> Self;
     }
     impl Field for F64 {
         const ZERO: Self = F64::ZERO;
+        const ONE: Self = F64::ONE;
         fn inv(self) -> Self {
             F64::inv(self)
         }
     }
     impl Field for F192 {
         const ZERO: Self = F192::ZERO;
+        const ONE: Self = F192::ONE;
         fn inv(self) -> Self {
             F192::inv(self)
         }
@@ -761,5 +764,443 @@ mod tests {
         assert_eq!(evaluate(&t1, &point), evaluate(&t2, &point), "the same claim value");
         assert_eq!(round1_at(&t1), round1_at(&t1b), "the masks do not reach it");
         assert_ne!(round1_at(&t1), round1_at(&t2), "the data does");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // 4. The kernel layout: three bits read with fixed weights, no `h` and no `a` (`docs/ZK_PLAIN_WHIR.md` §9).
+
+    /// Gaussian elimination of `m` (`rows × cols`) once, for many right sides: some `x` with `m x = b`, the free
+    /// unknowns zero.
+    struct Solver<T: Field> {
+        tm: Vec<Vec<T>>,
+        pivots: Vec<usize>,
+        cols: usize,
+    }
+
+    impl<T: Field> Solver<T> {
+        fn new(mut m: Vec<Vec<T>>, cols: usize) -> Self {
+            let rows = m.len();
+            let mut tm: Vec<Vec<T>> =
+                (0..rows).map(|i| (0..rows).map(|j| if i == j { T::ONE } else { T::ZERO }).collect()).collect();
+            let mut pivots = Vec::new();
+            let mut row = 0;
+            for col in 0..cols {
+                if row == rows {
+                    break;
+                }
+                let Some(p) = (row..rows).find(|&r| m[r][col] != T::ZERO) else { continue };
+                m.swap(row, p);
+                tm.swap(row, p);
+                let inv = m[row][col].inv();
+                for x in m[row].iter_mut() {
+                    *x *= inv;
+                }
+                for x in tm[row].iter_mut() {
+                    *x *= inv;
+                }
+                for r in 0..rows {
+                    let f = m[r][col];
+                    if r != row && f != T::ZERO {
+                        for c in 0..cols {
+                            let v = m[row][c];
+                            m[r][c] += f * v;
+                        }
+                        for c in 0..rows {
+                            let v = tm[row][c];
+                            tm[r][c] += f * v;
+                        }
+                    }
+                }
+                pivots.push(col);
+                row += 1;
+            }
+            Self { tm, pivots, cols }
+        }
+
+        fn rank(&self) -> usize {
+            self.pivots.len()
+        }
+
+        fn solve(&self, b: &[T]) -> Option<Vec<T>> {
+            let y: Vec<T> =
+                self.tm.iter().map(|r| r.iter().zip(b).fold(T::ZERO, |a, (&x, &v)| a + x * v)).collect();
+            if y[self.pivots.len()..].iter().any(|&v| v != T::ZERO) {
+                return None;
+            }
+            let mut x = vec![T::ZERO; self.cols];
+            for (r, &p) in self.pivots.iter().enumerate() {
+                x[p] = y[r];
+            }
+            Some(x)
+        }
+    }
+
+    /// The kernel layout's index (`d` in-lane bits): in-lane `x'' + 2^{d-2} f` (`f = f_0 + 2 f_1`, the fixed
+    /// in-lane bits `d - 2`, `d - 1`), lane `B + 2 g` (`B` the fixed lane bit, lane bit `0`, folded first; `g` the
+    /// group, lane bits `1 .. 5`); slot `s = f + 4 B`.
+    fn kidx(d: usize, g: usize, xpp: usize, s: usize) -> usize {
+        xpp + ((s & 3) << (d - 2)) + (((s >> 2) + 2 * g) << d)
+    }
+
+    /// The claim's weights on the eight slots: `eq((P_{d-2}, P_{d-1}, P_d), s)`.
+    fn slot_weights(point: &[F192], d: usize) -> [F192; 8] {
+        let bit = |p: F192, b: usize| if b == 1 { p } else { F192::ONE + p };
+        std::array::from_fn(|s| bit(point[d - 2], s & 1) * bit(point[d - 1], (s >> 1) & 1) * bit(point[d], s >> 2))
+    }
+
+    /// A basis of `N = {k ∈ K^8 : Σ_s w_s k_s = 0}`: the masks the claim does not read.
+    fn slot_kernel(w: &[F192; 8]) -> Vec<Vec<F64>> {
+        let m: Vec<Vec<F64>> = (0..3).map(|c| (0..8).map(|s| coords(w[s])[c]).collect()).collect();
+        let n = kernel(m, 8);
+        assert_eq!(n.len(), 5, "the weights span E over K");
+        n
+    }
+
+    /// Rows `[query][lane]` of the PCS's encoding (re-indexed so that lane `u` is at `u`), checked against [`novel_eval`].
+    fn lane_rows(t: &[F64], n: usize, queries: &[usize], sub: &Subspace) -> Vec<Vec<F64>> {
+        let rows = pcs::whir::encoded_rows(t, n, LANE_FOLD, LOG_INV_RATE, queries);
+        let w = sub.at(F64(queries[0] as u64));
+        let want = novel_eval(lane(t, n, 3), &w);
+        if rows[0][3] == want {
+            return rows;
+        }
+        assert_eq!(rows[0][60], want, "encoded_rows: lane u at index u or 63 - u");
+        rows.into_iter().map(|r| r.into_iter().rev().collect()).collect()
+    }
+
+    struct KCoins {
+        alpha: Vec<F192>,
+        z: Vec<Vec<F192>>,
+        point: Vec<F192>,
+        queries: Vec<usize>,
+    }
+
+    /// The kernel layout's construction: `Δ = δ + ρ` with `ρ` a mask (in every group and `x''`, a vector of `N` on
+    /// the eight slots) and `V(Δ) = 0`, for `δ(P) = 0`. Stages: (A) the rows of the 28 groups outside `G_b`; (B)
+    /// `f_1 = 0`, by `G_b`'s four groups; (C) `G_b`'s rows, by the masks of `G_b` that leave `f_1` alone; (D) the
+    /// claim's round points `R_1 .. R_5`, by masks vanishing on the queries; (E) the answers' round points, by masks
+    /// vanishing on the queries and at `P`.
+    fn cancel_kernel(delta: &[F64], c: &KCoins) -> Vec<F64> {
+        let n = delta.len().trailing_zeros() as usize;
+        let d = in_lane(n);
+        let xb = d - 2;
+        let (alpha, point) = (&c.alpha, &c.point);
+        let one = F192::ONE;
+        let nk = slot_kernel(&slot_weights(point, d));
+        let mut t = delta.to_vec();
+        let add = |t: &mut [F64], g: usize, xpp: usize, k: &[F64]| {
+            for s in 0..8 {
+                t[kidx(d, g, xpp, s)] += k[s];
+            }
+        };
+        let comb = |coef: &[F64]| -> Vec<F64> {
+            (0..8).map(|s| coef.iter().zip(&nk).fold(F64::ZERO, |a, (&x, b)| a + x * b[s])).collect()
+        };
+        let scale = |k: &[F64], x: F64| -> Vec<F64> { k.iter().map(|&v| v * x).collect() };
+        let cg: Vec<F192> = (0..32).map(|g| eq_bits(&alpha[1..LANE_FOLD], g)).collect();
+        let cu: Vec<F192> = (0..64).map(|u| eq_bits(alpha, u)).collect();
+        // Π(k)_f = Σ_B eq(α_0, B) k(f, B): a group's mask folded into f_1.
+        let pi = |k: &[F64]| -> [F192; 4] {
+            std::array::from_fn(|f| (one + alpha[0]).mul_base(k[f]) + alpha[0].mul_base(k[f + 4]))
+        };
+
+        let sub = Subspace::new(d);
+        let ws: Vec<Vec<F64>> = c.queries.iter().map(|&p| sub.at(F64(p as u64))).collect();
+        let q = c.queries.len();
+        let xf = |k: usize, f: usize| -> F64 {
+            let mut v = F64::ONE;
+            if f & 1 == 1 {
+                v *= ws[k][d - 2];
+            }
+            if f & 2 == 2 {
+                v *= ws[k][d - 1];
+            }
+            v
+        };
+        // λ_{B,k}(m) = Σ_f X_f(y_k) m(f, B): a mask's coefficient into lane (B, g)'s row at query k.
+        let lam = |k: usize, b: usize, m: &[F64]| -> F64 { (0..4).fold(F64::ZERO, |a, f| a + xf(k, f) * m[f + 4 * b]) };
+        let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
+        assert!(r + 4 <= xb, "room for the high part");
+        let vand: Vec<Vec<F64>> = (0..q)
+            .map(|k| {
+                (0..1usize << r)
+                    .map(|j| (0..r).filter(|b| (j >> b) & 1 == 1).fold(F64::ONE, |a, b| a * ws[k][b]))
+                    .collect()
+            })
+            .collect();
+        let interp = Solver::new(vand.clone(), 1 << r);
+        assert_eq!(interp.rank(), q, "distinct queries");
+        // Masks n ⊗ U (U of degree < 2^r) with U(y_k) = vals[k].
+        let add_interp = |t: &mut [F64], g: usize, k: &[F64], vals: &[F64]| {
+            let u = interp.solve(vals).unwrap();
+            for (xpp, &uj) in u.iter().enumerate() {
+                if uj != F64::ZERO {
+                    add(t, g, xpp, &scale(k, uj));
+                }
+            }
+        };
+
+        let basis_g = [0usize, 1, 2, 3];
+        let others: Vec<usize> = (0..32).filter(|g| !basis_g.contains(g)).collect();
+
+        // (A) Each group outside G_b: its two lanes' rows, by N's five directions (rank 2 at each query: (K1)).
+        let rows = lane_rows(&t, n, &c.queries, &sub);
+        for &g in &others {
+            let mut vals = vec![vec![F64::ZERO; q]; 5];
+            for k in 0..q {
+                let m: Vec<Vec<F64>> = (0..2).map(|b| nk.iter().map(|v| lam(k, b, v)).collect()).collect();
+                let a = solve_any(m, vec![rows[k][2 * g], rows[k][2 * g + 1]], 5).expect("(K1)");
+                for i in 0..5 {
+                    vals[i][k] = a[i];
+                }
+            }
+            for i in 0..5 {
+                add_interp(&mut t, g, &nk[i], &vals[i]);
+            }
+        }
+
+        // (B) f_1 = 0 at every x'': (k_g)_{g ∈ G_b} ↦ Σ c'_g Π(k_g), onto E^4 = K^12 ((K2)).
+        let mut cols: Vec<[F192; 4]> = Vec::new();
+        for &g in &basis_g {
+            for m in &nk {
+                let p = pi(m);
+                cols.push(std::array::from_fn(|f| cg[g] * p[f]));
+            }
+        }
+        let fmat: Vec<Vec<F64>> = (0..12).map(|rr| cols.iter().map(|col| coords(col[rr / 3])[rr % 3]).collect()).collect();
+        let fsolve = Solver::new(fmat.clone(), 20);
+        assert_eq!(fsolve.rank(), 12, "(K2)");
+        let to_k = |v: &[F192]| -> Vec<F64> { v.iter().flat_map(|&e| coords(e)).collect() };
+        for xpp in 0..1usize << xb {
+            let f1: Vec<F192> = (0..4)
+                .map(|f| (0..64).fold(F192::ZERO, |a, u| a + cu[u].mul_base(t[xpp + (f << (d - 2)) + (u << d)])))
+                .collect();
+            let x = fsolve.solve(&to_k(&f1)).unwrap();
+            for (gi, &g) in basis_g.iter().enumerate() {
+                add(&mut t, g, xpp, &comb(&x[5 * gi..5 * gi + 5]));
+            }
+        }
+
+        // (C) G_b's eight rows, by the eight f_1-neutral directions of G_b ((K3)); the rows satisfy
+        // Σ_u c_u row_u = f_1(y) = 0, so five conditions a query.
+        let neutral = kernel(fmat, 20);
+        assert_eq!(neutral.len(), 8);
+        let nmask: Vec<Vec<Vec<F64>>> =
+            neutral.iter().map(|nv| (0..4).map(|gi| comb(&nv[5 * gi..5 * gi + 5])).collect()).collect();
+        let rows = lane_rows(&t, n, &c.queries, &sub);
+        let mut vals = vec![vec![F64::ZERO; q]; 8];
+        for k in 0..q {
+            let m: Vec<Vec<F64>> = (0..8)
+                .map(|lr| (0..8).map(|j| lam(k, lr % 2, &nmask[j][lr / 2])).collect())
+                .collect();
+            let target: Vec<F64> = (0..8).map(|lr| rows[k][2 * basis_g[lr / 2] + lr % 2]).collect();
+            let a = solve_any(m, target, 8).expect("(K3)");
+            for j in 0..8 {
+                vals[j][k] = a[j];
+            }
+        }
+        for j in 0..8 {
+            let u = interp.solve(&vals[j]).unwrap();
+            for (xpp, &uj) in u.iter().enumerate() {
+                if uj != F64::ZERO {
+                    for (gi, &g) in basis_g.iter().enumerate() {
+                        add(&mut t, g, xpp, &scale(&nmask[j][gi], uj));
+                    }
+                }
+            }
+        }
+
+        // Moves: m in group g ∉ G_b, G_b compensating its fold: f_1-neutral across groups.
+        let make_move = |g: usize, m: &[F64]| -> Vec<(usize, Vec<F64>)> {
+            let p = pi(m);
+            let rhs: Vec<F192> = (0..4).map(|f| cg[g] * p[f]).collect();
+            let x = fsolve.solve(&to_k(&rhs)).unwrap();
+            let mut v = vec![(g, m.to_vec())];
+            for (gi, &gb) in basis_g.iter().enumerate() {
+                v.push((gb, comb(&x[5 * gi..5 * gi + 5])));
+            }
+            v
+        };
+        // A move's lanes read at in-lane point c^in with H(c^{x''}) = 1: Σ_f eq(c^f, f) n_g(f, B) at lane B + 2g.
+        let lanes_of = |mv: &[(usize, Vec<F64>)], cf: &[F192]| -> Vec<F192> {
+            let fw: [F192; 4] = std::array::from_fn(|f| eq_bits(cf, f));
+            let mut lv = vec![F192::ZERO; 64];
+            for (g, k) in mv {
+                for b in 0..2 {
+                    lv[b + 2 * g] += (0..4).fold(F192::ZERO, |a, f| a + fw[f].mul_base(k[f + 4 * b]));
+                }
+            }
+            lv
+        };
+        let add_move = |t: &mut [F64], mv: &[(usize, Vec<F64>)], u: &[F64], v: &[F64]| {
+            for (jh, &vj) in v.iter().enumerate() {
+                if vj == F64::ZERO {
+                    continue;
+                }
+                for (jl, &uj) in u.iter().enumerate() {
+                    if uj != F64::ZERO {
+                        for (g, k) in mv {
+                            add(t, *g, jl + (jh << r), &scale(k, uj * vj));
+                        }
+                    }
+                }
+            }
+        };
+        // U: degree < 2^r, vanishing on the queries, nonzero at P's and the answers' low points ((K4)).
+        let u = kernel(vand, 1 << r)
+            .into_iter()
+            .find(|u| std::iter::once(point).chain(&c.z).all(|w| ml_k(u, &w[..r]) != F192::ZERO))
+            .expect("(K4)");
+        let hi = xb - r;
+        // V on the high bits with V(w_hi) = target for each (w, target): K-coordinates.
+        let solve_v = |conds: &[(&[F192], F192)]| -> Vec<F64> {
+            let mut rows_v = Vec::new();
+            let mut rhs = Vec::new();
+            for &(w, target) in conds {
+                let eq = build_eq_table_ext(&w[r..xb]);
+                for cc in 0..3 {
+                    rows_v.push((0..1usize << hi).map(|j| coords(eq[j])[cc]).collect::<Vec<F64>>());
+                }
+                rhs.extend(coords(target));
+            }
+            solve_any(rows_v, rhs, 1 << hi).expect("(K4): V's values")
+        };
+
+        // (D) The claim's points R_1 .. R_5 (R_0 the claim, R_6 = α by f_1 = 0), by five moves times H = U ⊗ V
+        // with H(P^{x''}) set.
+        let p_lane = &point[d..];
+        let rj: Vec<Vec<F192>> = (1..6).map(|j| [&alpha[..j], &p_lane[j..]].concat()).collect();
+        let phi_p = phi(&t, n, &point[..d]);
+        let resid: Vec<F192> = rj.iter().map(|rp| ml_e(&phi_p, rp)).collect();
+        // A direction the claim's lines read: ν(k) = Σ_f eq(P^f, f) (k(f, 0) + k(f, 1)) ≠ 0 (N has some).
+        let nu = |k: &[F64]| -> F192 {
+            let fw: [F192; 4] = std::array::from_fn(|f| eq_bits(&point[d - 2..d], f));
+            (0..4).fold(F192::ZERO, |a, f| a + fw[f].mul_base(k[f] + k[f + 4]))
+        };
+        let m_p = nk.iter().find(|k| nu(k) != F192::ZERO).expect("ν ≠ 0 on N");
+        let moves: Vec<_> = others.iter().map(|&g| make_move(g, m_p)).collect();
+        let effects: Vec<Vec<F192>> = moves
+            .iter()
+            .map(|mv| {
+                let lv = lanes_of(mv, &point[d - 2..d]);
+                rj.iter().map(|rp| ml_e(&lv, rp)).collect()
+            })
+            .collect();
+        let m: Vec<Vec<F192>> = (0..5).map(|j| (0..moves.len()).map(|i| effects[i][j]).collect()).collect();
+        let e = solve_any(m, resid, moves.len()).expect("(K5): the moves reach R_1 .. R_5");
+        let u_p = ml_k(&u, &point[..r]);
+        for (mv, &ei) in moves.iter().zip(&e).filter(|(_, ei)| **ei != F192::ZERO) {
+            let v = solve_v(&[(&point[..], ei * u_p.inv())]);
+            add_move(&mut t, mv, &u, &v);
+        }
+
+        // (E) Each answer's points R^z_0 .. R^z_5, by six moves times G = U ⊗ V, G vanishing at P^{x''} and at the
+        // other answers' points.
+        for (kz, zk) in c.z.iter().enumerate() {
+            let z_lane = &zk[d..];
+            let rz: Vec<Vec<F192>> = (0..6).map(|j| [&alpha[..j], &z_lane[j..]].concat()).collect();
+            let phi_z = phi(&t, n, &zk[..d]);
+            let resid: Vec<F192> = rz.iter().map(|rp| ml_e(&phi_z, rp)).collect();
+            let moves: Vec<_> = others.iter().flat_map(|&g| nk.iter().map(move |k| (g, k))).map(|(g, k)| make_move(g, k)).collect();
+            let effects: Vec<Vec<F192>> = moves
+                .iter()
+                .map(|mv| {
+                    let lv = lanes_of(mv, &zk[d - 2..d]);
+                    rz.iter().map(|rp| ml_e(&lv, rp)).collect()
+                })
+                .collect();
+            let m: Vec<Vec<F192>> = (0..6).map(|j| (0..moves.len()).map(|i| effects[i][j]).collect()).collect();
+            let e = solve_any(m, resid, moves.len()).expect("(K6): the moves reach R^z_0 .. R^z_5");
+            let u_z = ml_k(&u, &zk[..r]);
+            for (mv, &ei) in moves.iter().zip(&e).filter(|(_, ei)| **ei != F192::ZERO) {
+                let mut conds: Vec<(&[F192], F192)> = vec![(&point[..], F192::ZERO), (&zk[..], ei * u_z.inv())];
+                for (ko, zo) in c.z.iter().enumerate() {
+                    if ko != kz {
+                        conds.push((&zo[..], F192::ZERO));
+                    }
+                }
+                let v = solve_v(&conds);
+                add_move(&mut t, mv, &u, &v);
+            }
+        }
+        t
+    }
+
+    fn check_kernel_cancellation(n: usize, cases: &[(u64, usize)]) {
+        let config = pcs::whir::config_for_rate(n, LOG_INV_RATE).unwrap();
+        let q = config.queries[0];
+        let d = in_lane(n);
+        for &(seed, m) in cases {
+            let mut rng = Rng::new(seed);
+            let mut point = rng.ext_vec(n);
+            let fixed = rng.ext_vec(3);
+            point[d - 2..d + 1].copy_from_slice(&fixed);
+            let mut queries = Vec::new();
+            while queries.len() < q {
+                let pi = (rng.next_u64() as usize) & ((1 << (d + 1)) - 1);
+                if !queries.contains(&pi) {
+                    queries.push(pi);
+                }
+            }
+            let c = KCoins { alpha: rng.ext_vec(LANE_FOLD), z: (0..m).map(|_| rng.ext_vec(n)).collect(), point, queries };
+            // δ on the data slots (limb 3, f_0 = B = 1, excluded), δ(P) = 0 by three words of slot 0.
+            let mut delta = vec![F64::ZERO; 1 << n];
+            for g in 0..32 {
+                for xpp in 0..1usize << (d - 2) {
+                    for s in [0, 1, 2, 3, 4, 6] {
+                        delta[kidx(d, g, xpp, s)] = random_k(&mut rng);
+                    }
+                }
+            }
+            let eq = build_eq_table_ext(&c.point);
+            let (idx, kb) = k_basis(&eq[..64]);
+            for (i, k) in kb.of(evaluate(&delta, &c.point)).into_iter().enumerate() {
+                delta[idx[i]] += k;
+            }
+            assert_eq!(evaluate(&delta, &c.point), F192::ZERO);
+
+            let t = cancel_kernel(&delta, &c);
+
+            // ρ = Δ − δ is a mask: a vector of N in every group and x''.
+            let w = slot_weights(&c.point, d);
+            for g in 0..32 {
+                for xpp in 0..1usize << (d - 2) {
+                    let read = (0..8).fold(F192::ZERO, |a, s| {
+                        let i = kidx(d, g, xpp, s);
+                        a + w[s].mul_base(t[i] + delta[i])
+                    });
+                    assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
+                }
+            }
+            // f_1 = 0.
+            let c_s: Vec<F192> = (0..64).map(|s| eq_bits(&c.alpha, s)).collect();
+            for x in 0..1usize << d {
+                let f1 = (0..64).fold(F192::ZERO, |acc, s| acc + c_s[s].mul_base(t[(s << d) | x]));
+                assert_eq!(f1, F192::ZERO, "f_1 at {x}");
+            }
+            // The rows at the queries, by the PCS's encoding.
+            let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+            assert!(rows.iter().flatten().all(|&w| w == F64::ZERO), "every opened row is zero");
+            // The six round polynomials of the claim's and each answer's part, the claim and the answers.
+            for point in std::iter::once(&c.point).chain(&c.z) {
+                for (i, s) in level0_rounds(&t, n, &[(F192::ONE, &point[..])], &c.alpha).iter().enumerate() {
+                    assert_eq!(*s, [F192::ZERO; 3], "round {}", i + 1);
+                }
+                assert_eq!(evaluate(&t, point), F192::ZERO, "the claim and the answers");
+            }
+        }
+    }
+
+    /// The kernel layout's construction on random coins, one and two out-of-domain points.
+    #[test]
+    fn the_kernel_layout_cancels_the_view() {
+        check_kernel_cancellation(20, &[(300, 1), (301, 2)]);
+    }
+
+    /// [`the_kernel_layout_cancels_the_view`] at `T`'s size (`2^27` words).
+    #[test]
+    #[ignore = "a 2^27-word table: cargo test --release -p pcs_claim --lib -- --ignored kernel_layout"]
+    fn the_kernel_layout_cancels_the_view_at_t_size() {
+        check_kernel_cancellation(27, &[(310, 2)]);
     }
 }
