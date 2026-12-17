@@ -229,6 +229,13 @@ name = "membership-p5z-check"
 srcDir = "../Statement5"
 root = "PcsQuotient5Test.P5zCheck"
 
+# The two transcriptions of v5z's padded wiring agree on the deployed circuit (`PcsQuotient5.PaddedSigmaAgree`,
+# `formal/Soundness5/Soundness5/SigmaAgree.lean`), evaluated.
+[[lean_exe]]
+name = "membership-sigma-agree"
+srcDir = "../Soundness5"
+root = "Soundness5Test.SigmaAgree"
+
 # ---- The end-to-end libraries ----
 
 # `PcsQuotient.KnowledgeSoundness` from the random-permutation transfer and `SoundPcs`'s composition of the EIP's
@@ -457,6 +464,7 @@ leanOptions = { warningAsError = true }
 name = "MerkleHide"
 srcDir = "../MerkleHide"
 globs = ["MerkleHide", "MerkleHide.+"]
+
 # v5z's soundness algebra (`docs/LEAN_V5Z_PLAN.md` WP-J1, WP-J2; `docs/membership/V5Z_POLES.md`): cleared numerators
 # at distinct labels, the linear copy argument's residues, the merge by `Y³ ∉ K`, the residue equations, the peeling
 # (P5z)'s theorem and the first challenge's `(2n + d)/|E|` count, proving `V5zCore.Kc5`'s statements.
@@ -487,6 +495,15 @@ globs = ["PlainView", "PlainView.+"]
 name = "ZkAlg"
 srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
+leanOptions = { warningAsError = true }
+
+# WP-C of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskHA`): Lemma 3 for `W`'s `h, a` layout (`docs/ZK_PLAIN_WHIR.md` §3):
+# under (N0)–(N5), every data difference with a zero claim is cancelled in the plain WHIR view by a mask
+# (`V5zCore.Layout.Cancels`), and (V5)'s first block is free (`BlockFree`).
+[[lean_lib]]
+name = "MaskHA"
+srcDir = "../MaskHA"
+globs = ["MaskHA", "MaskHA.+"]
 leanOptions = { warningAsError = true }
 
 # WP-D of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskKer`): Lemma 6 of `docs/ZK_PLAIN_WHIR.md` §9 for `T`'s kernel layout
@@ -522,4 +539,13 @@ globs = ["Kc5Cantor"]
 name = "Zk5Reveal"
 srcDir = "../Zk5Reveal"
 globs = ["Zk5Reveal", "Zk5Reveal.+"]
+leanOptions = { warningAsError = true }
+
+# WP-I of `docs/LEAN_V5Z_PLAN.md` (`formal/PlainZkTable`): Theorems 1 and 5 of `docs/ZK_PLAIN_WHIR.md` (one plain WHIR
+# opening of `W`'s and `T`'s masked layouts hides the data beyond the claim), assembled from WP-H's Merkle hybrid,
+# WP-F's coupling and the constructions' statements, with explicit bounds at `2^26` and `2^28`.
+[[lean_lib]]
+name = "PlainZkTable"
+srcDir = "../PlainZkTable"
+globs = ["PlainZkTable", "PlainZkTable.+"]
 leanOptions = { warningAsError = true }
