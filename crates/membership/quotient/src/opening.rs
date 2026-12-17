@@ -4,8 +4,8 @@
 //! (leanVM's WHIR, rate `1/2`), with its out-of-domain answer, which binds the root to one table; a claim is a plain
 //! evaluation of that multilinear at a point, one point a claim, each opened by one WHIR opening.
 //!
-//! The openings are leanVM's WHIR, which is not zero-knowledge: the protocol's zero knowledge assumes a
-//! zero-knowledge PCS opening (ZK-WHIR), as the EIP does (`docs/membership/PROTOCOL.md`, "Zero knowledge").
+//! The openings are leanVM's WHIR, which is not zero-knowledge: v5z's zero knowledge comes from what it commits
+//! (`docs/membership/V5Z.md`).
 
 use fiat_shamir::merkle::Hash;
 pub use pcs_claim::{Codeword, Committed, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, wire_proof};

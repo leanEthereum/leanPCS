@@ -1,5 +1,5 @@
-// Part of this repository; the deployment follows this repository's crates/membership/evm/src/quotient.rs. MIT OR Apache-2.0;
-// see AGENTS.md.
+// Part of this repository; the deployment follows this repository's crates/membership/evm/src/quotient.rs (now in
+// v5z.rs). MIT OR Apache-2.0; see AGENTS.md.
 //! What a contract's call costs: its gas by phase ([`phases`]), on sample calldata ([`sample_stream`],
 //! [`sample_tx_gas`]), and the gas of a verifier fragment measured alone ([`measure_fragment`]).
 
