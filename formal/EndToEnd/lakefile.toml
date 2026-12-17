@@ -49,6 +49,19 @@ name = "kc3-dump-circuit"
 srcDir = "../Kc3Circuit"
 root = "Kc3CircuitTest.Dump"
 
+# v5z's circuit on the half domain (`formal/Kc5Circuit`, `docs/membership/V5Z.md` §1): the padding rows and their
+# wiring (`half::padded_sigma`), the half-domain labels, the relation from v5z's cells and back.
+[[lean_lib]]
+name = "Kc5Circuit"
+srcDir = "../Kc5Circuit"
+globs = ["Kc5Circuit", "Kc5Circuit.+"]
+
+# The differential test of v5z's wiring against `crates/membership/quotient/examples/dump_v5z_circuit.rs`.
+[[lean_exe]]
+name = "kc5-dump-circuit"
+srcDir = "../Kc5Circuit"
+root = "Kc5CircuitTest.Dump"
+
 # The reduction's Keccak-256 chain (F4a), `formal/QuotientRpm`.
 [[lean_lib]]
 name = "QuotientRpm"
