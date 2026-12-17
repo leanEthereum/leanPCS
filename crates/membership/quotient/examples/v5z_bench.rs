@@ -72,6 +72,11 @@ fn main() {
             .iter()
             .map(|c| c.point.len())
             .collect();
+        // The proof's digest: the same seed gives the same proof, whatever the prover's speedups.
+        let digest = primitives::hash::hash(
+            &proved.proof.stream.iter().flat_map(|e| [e.c0, e.c1, e.c2]).flat_map(u64::to_le_bytes).collect::<Vec<u8>>(),
+        );
+        println!("  proof digest {}", digest[..8].iter().map(|b| format!("{b:02x}")).collect::<String>());
         println!(
             "  proof: cells {:.3} s, reduction {:.3} s, openings {:.3} s; verifier {:.2} ms + openings {:.1} ms; \
              tables 2^{:?}",
