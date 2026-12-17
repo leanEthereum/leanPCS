@@ -4,6 +4,7 @@
 import PlainZkTable.LeafErr
 import MaskHA
 import MaskKer
+import MaskBad
 
 /-!
 # Theorems 1 and 5, at the deployed sizes
@@ -52,6 +53,21 @@ theorem expect_leafErr_le_bound (L : Layout) [SampleableType (Fin L.maskDim → 
   unfold leafBound pBlock
   simp only [Nat.cast_pow, Nat.cast_ofNat]
 
+/-! ## (N2): the claim points where Theorems 1 and 5 hold -/
+
+section N2
+open MaskHA LeanVM.Protocol ZkAlg
+
+/-- **(N2) for `W`** (WP-C's claim form, `MaskBad.wLayout_badBound_deployed`'s hypothesis): the low in-lane
+coordinates' `mleK` is onto `E`. -/
+def N2W (p : Fin wLayout.dv → E) : Prop :=
+  Function.Surjective fun H : (Fin 19 → Bool) → K ↦ mleK H (pLo (e := 19) p)
+
+/-- **(N2) for `T`** (`MaskBad.N2At`, `tLayout_badBound_deployed`'s hypothesis). -/
+def N2T (p : Fin tLayout.dv → E) : Prop := MaskBad.N2At p
+
+end N2
+
 /-! ## Theorem 1: `W` -/
 
 /-- **(V5)'s coins for every pair of `W`'s leaves**: coins (one out-of-domain point) opening `j` and not `i`, at
@@ -75,8 +91,8 @@ theorem pairShift_W (h : PairCoinsW) :
 `2 (leafBound 2^21 + (Q + Qp) β) + εc Q`, for a sound game of the opening and WP-C's conditions at some coins for
 every pair of leaves. -/
 theorem theorem1 [Fintype Digest] [SampleableType (Fin wLayout.maskDim → K)] {Γ : Game wLayout} {Qp : ℕ}
-    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound ($ᵗ (Fin wLayout.maskDim → K)) Qp pBlock εc) (hpair : PairCoinsW) :
-    Theorem1 fun Q ↦ 2 * merkleTerm wLayout (leafBound (2 ^ 21)) pBlock Qp Q + εc Q :=
+    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound N2W ($ᵗ (Fin wLayout.maskDim → K)) Qp pBlock εc) (hpair : PairCoinsW) :
+    Theorem1 N2W fun Q ↦ 2 * merkleTerm wLayout (leafBound (2 ^ 21)) pBlock Qp Q + εc Q :=
   openingZK_of_game hΓ fun D ↦ expect_leafErr_le_bound wLayout D (pairShift_W hpair)
 
 /-! ## Theorem 5: `T` -/
@@ -99,8 +115,8 @@ theorem pairShift_T (h : PairCoinsT) :
 within `2 (leafBound 2^23 + (Q + Qp) β) + εc Q`, for a sound game of the opening and WP-D's conditions at some
 coins for every pair of leaves. -/
 theorem theorem5 [Fintype Digest] [SampleableType (Fin tLayout.maskDim → K)] {Γ : Game tLayout} {Qp : ℕ}
-    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound ($ᵗ (Fin tLayout.maskDim → K)) Qp pBlock εc) (hpair : PairCoinsT) :
-    Theorem5 fun Q ↦ 2 * merkleTerm tLayout (leafBound (2 ^ 23)) pBlock Qp Q + εc Q :=
+    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound N2T ($ᵗ (Fin tLayout.maskDim → K)) Qp pBlock εc) (hpair : PairCoinsT) :
+    Theorem5 N2T fun Q ↦ 2 * merkleTerm tLayout (leafBound (2 ^ 23)) pBlock Qp Q + εc Q :=
   openingZK_of_game hΓ fun D ↦ expect_leafErr_le_bound tLayout D (pairShift_T hpair)
 
 end
