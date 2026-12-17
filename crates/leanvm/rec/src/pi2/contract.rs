@@ -1,6 +1,6 @@
 // Part of this repository. The recording, compilation, measurement and parity follow
-// crates/leanvm/univariate/src/contract.rs (itself after crates/membership/evm/src/quotient.rs). MIT OR Apache-2.0; see
-// AGENTS.md.
+// crates/leanvm/univariate/src/contract.rs (itself after crates/membership/evm/src/quotient.rs, now v5z.rs). MIT OR
+// Apache-2.0; see AGENTS.md.
 //! π2's verifier as a contract: [`super::verifier::reduce`] recorded on `leanvm_statement`'s symbol, compiled to
 //! straight-line EVM code (`leanvm_statement::evm::codegen`, `crates/evm_link`), run on revm with `FIELD_MUL` and
 //! EIP-8141's frame introspection over a frame of PCS claims (`leanvm_statement::evm::machine`).

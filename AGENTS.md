@@ -46,17 +46,21 @@ verification frame of scheme `PCS_SCHEME`), which the contract reads with EIP-81
 opening is the EIP draft's PCS claim (`crates/pcs_claim`: a root and an out-of-domain answer, one point per claim, one
 opening per claim, PCS version 1).
 
-**Zero-knowledge Merkle membership** (depth 32, Keccak-256), reduced to three PCS claims by six field elements, as in
-leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,878,615 of 2^22 rows, the public values packed
-into eight pinned `K`-words); design: [`docs/membership/PROTOCOL.md`](docs/membership/PROTOCOL.md).
+**Zero-knowledge Merkle membership** (depth 32, Keccak-256), the protocol **v5z**, reduced to three PCS claims by
+eight field elements, as in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,878,615 of 2^22 rows,
+the public values packed into eight pinned `K`-words), relabelled on the half domain; zero knowledge with plain WHIR
+openings by what is committed; design: [`docs/membership/V5Z.md`](docs/membership/V5Z.md). It is the one membership
+prover: the earlier protocol ([`docs/membership/PROTOCOL.md`](docs/membership/PROTOCOL.md)) has no Rust left.
 
-- `crates/membership/quotient`: circuit, prover, Rust verifier (`protocol::reduce`) and openings (`opening`): two
-  commitments with out-of-domain answers (the witness `W`; the quotient table `T`: the quotient `q` and `x h`) and
-  three one-point claims. The prover's transforms are `ntt`'s (AVX-512, AVX2 or NEON lanes); the `Index` keeps σ's
-  values on the quotient's coset (256 MiB at 2^22 rows), which every proof reads.
+- `crates/membership/quotient`: the circuit (`circuit::membership`), and v5z (`v5z`): its circuit on the half domain,
+  index, layouts, prover and Rust verifier (`v5z::verifier::reduce`); openings (`opening`): two commitments with
+  out-of-domain answers (the witness `W` in its masked layout; the quotient table `T` in its kernel layout) and three
+  one-point claims. Shared: `domain`, `ntt` (the prover's transforms: AVX-512, AVX2 or NEON lanes), `half`, `poly`
+  (the prover's novel-basis kernels), `scalar` (the verifier's scalar and channel), `transcript`, `statement`. The
+  `v5z::index::Index` keeps what every proof reads (σ on the quotient's coset, the correction's coefficients).
 - `crates/membership/evm`: the verifier as EVM bytecode, run on revm with `FIELD_MUL` (10 gas), EIP-8141's
-  `FRAMEPARAM` and `FRAMEDATALOAD`, and a mock frame of PCS claims (`PcsFrame`). ABI and deployment in `quotient.rs`:
-  no selector, 272 bytes of packed arguments, then the frame's index; the circuit's commitment (root and out-of-domain
+  `FRAMEPARAM` and `FRAMEDATALOAD`, and a mock frame of PCS claims (`PcsFrame`). ABI and deployment in `v5z.rs`:
+  no selector, 320 bytes of packed arguments, then the frame's index; the circuit's commitment (root and out-of-domain
   answer) is a constructor argument kept in storage slots 0 and 1, which a fixed owner may change
   (`setIndexCommitment`). It fails closed: the named frame must be a dependency verification frame whose first byte is
   `PCS_SCHEME`, and its payloads `0 .. 2` the claims' hashes, in order; calls with value, other calldata lengths and
@@ -253,14 +257,18 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
 - **Committed vectors** (`crates/leanvm/univariate/tests/vectors/*.txt`) are real proofs: never edit them by hand.
   `tests/evm_vectors.rs` replays them; `tests/prove_real.rs` writes them (`WRITE_VECTORS=<dir>`, `VECTOR_FILE`).
 - **Lean-facing outputs.** Some tests write the inputs of `formal/`'s differential runners or check files there:
-  `crates/membership/evm/src/lean.rs` (`formal/Implementation/Graph.lean`, `UPDATE_LEAN=1`), its v5z counterpart
   `crates/membership/evm/src/lean5.rs` (`formal/Evm5/Evm5/Graph.lean`, `UPDATE_LEAN=1 cargo test -p evm
   graph5_lean_is_current`), `crates/membership/quotient`'s
-  `tests/{lean_beta_vector,lean_field_vectors,whir_bridge_vector,whir_large_params}.rs` and
-  `examples/statement_vectors.rs`, `crates/leanvm/statement/tests/{lean_keccak_tables,lean_keccak_block}.rs`,
+  `tests/{lean_beta_vector,lean_field_vectors,whir_bridge_vector,whir_large_params}.rs` (`whir_bridge_vector`'s three
+  membership openings are v5z's), `examples/{v5z_statement_vectors,dump_v5z_circuit,dump_circuit}.rs`,
+  `crates/leanvm/statement/tests/{lean_keccak_tables,lean_keccak_block}.rs`,
   `crates/leanvm/univariate/tests/lean_keccak_vectors.rs`, `crates/leanvm/rec/tests/{lean_circuit_keccak,
   lean_pad_counts,lean_pi2_prover,lean_graph_keccak,lean_statement_keccak}.rs`. A change of their output must go
-  with the Lean side. Both lines' are current ([`docs/LEAN_PORT.md`](docs/LEAN_PORT.md), "Lean-facing files").
+  with the Lean side. Both lines' are current ([`docs/LEAN_PORT.md`](docs/LEAN_PORT.md), "Lean-facing files"). Frozen
+  with the earlier membership protocol's Rust (no generator left): `formal/Implementation/Graph.lean` (written by the
+  removed `evm/src/lean.rs`; `Evm5` imports `Implementation`), the inputs of `formal/Statement`'s
+  `membership-differential` (the removed `examples/statement_vectors.rs`) and of `Implementation/Diff.lean`
+  (`write_lean_vectors`, removed with `lean.rs`).
 
 ## Build and test
 
@@ -275,7 +283,7 @@ cargo test --release --workspace                                         # every
 # the membership proof
 cargo test --release -p quotient -p evm                                  # incl. the contract == the Rust verifier
 cargo bench -p quotient --bench membership                               # prover / verifier timings and sizes
-cargo test --release -p evm -- --ignored --nocapture gas_report          # the contract's gas
+cargo test --release -p evm -- --ignored --nocapture gas_report          # the contract's gas (v5z)
 
 # the leanVM line
 cargo test --release -p leanvm_univariate -p leanvm_rec
