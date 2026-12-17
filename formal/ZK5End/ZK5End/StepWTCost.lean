@@ -5,6 +5,7 @@
 -- (`queryCost_absorbWith`, `queryCost_implP`); leanerVM `mumbai` (6175f1a0, MIT OR Apache-2.0): `QueryCostAtMost`,
 -- `isWeightBound_simulateQ`, `hashBlocks`.
 import ZK5End.StepWTW2
+import ZK5End.AdaptGlueT
 import PlainZkTable.AdaptRepRun
 import Soundness5.VHCost
 
@@ -81,30 +82,10 @@ theorem queryCost_preT₀ : QCR preT₀ 0 := by
 
 /-! ### Keccak-256 over `π`, and the two calls carried to `π` -/
 
-/-- A call of `π`. -/
-theorem queryCost_queryPermutation (x : KeccakState) : QCR (queryPermutation x) 1 :=
-  isWeightBound_query permutationCallCost _
-
-/-- Absorbing `n + 1` blocks is `n + 1` calls of `π`. -/
-theorem queryCost_absorbWithR : ∀ (n : ℕ) (s : KeccakState) (d : List UInt8),
-    QCR (absorbWith queryPermutation n s d) (n + 1)
-  | 0, s, d => queryCost_queryPermutation _
-  | n + 1, s, d => by
-    simp only [absorbWith, absorbBlockWith]
-    exact (queryCost_queryPermutation _).bind_le (b := n + 1) (fun s' ↦ queryCost_absorbWithR n s' _)
-      (by omega)
-
 /-- **Keccak-256 of `x` over `π`**: `⌊|x| / 136⌋ + 1` calls. -/
 theorem queryCost_keccak256 (x : List UInt8) : QCR (keccak256With queryPermutation x) (x.length / 136 + 1) := by
   simp only [KeccakHash.keccak256With]
   exact ((queryCost_absorbWithR _ _ _).bind (b := 0) fun _ ↦ qcr_pure _ _).mono (by simp [rate])
-
-/-- Each call of Keccak-256 or Keccak-f[1600] is at most its blocks' calls of `π`. -/
-theorem queryCost_implR (t : KeccakCalls.Domain) :
-    QCR (V5zCore.PlainZkTable.implR t) (LeanVM.Rpm.hashBlocks t) := by
-  rcases t with x | s
-  · exact queryCost_keccak256 x
-  · exact isWeightBound_query permutationCallCost _
 
 /-- **A computation of the two calls, over `π`**: as many calls of `π` as its blocks. -/
 theorem costR {α : Type} {X : OracleComp KeccakCalls α} {n : ℕ} (h : QueryCostAtMost X LeanVM.Rpm.hashBlocks n) :
@@ -112,16 +93,6 @@ theorem costR {α : Type} {X : OracleComp KeccakCalls α} {n : ℕ} (h : QueryCo
   isWeightBound_simulateQ V5zCore.PlainZkTable.implR LeanVM.Rpm.hashBlocks permutationCallCost queryCost_implR h
 
 /-! ### The pieces -/
-
-/-- **A commitment** of `2^μ` words: `comCost μ` calls. -/
-theorem queryCost_commitmentWith (μ : ℕ) (table : Array K) :
-    QCR (commitmentWith queryPermutation μ table) (E2ECompleteness.Pcs.Cost.comCost μ) := by
-  rw [E2ECompleteness.Pcs.commitmentWith_eqH]
-  have e : E2ECompleteness.Pcs.commitmentWithH (keccak256With queryPermutation) μ table =
-      simulateQ V5zCore.PlainZkTable.implR (E2ECompleteness.Pcs.commitmentWithH callKeccak256 μ table) :=
-    (E2ECompleteness.Pcs.simulateQ_commitmentWithH V5zCore.PlainZkTable.implR μ table).symm
-  rw [e]
-  exact costR (E2ECompleteness.Pcs.Cost.qc_commitmentWithH μ table)
 
 /-- **An opening** of a claim of at most `24` coordinates: `qpo 24` calls. -/
 theorem queryCost_proveClaimWith (tree : LeanVM.Prover.Tree) (table : Array K) (c : Commitment) (claim : Claim)
@@ -240,26 +211,43 @@ theorem queryCost_postW₁ (q : StW × V5zCore.ReductionProof5 × Reduced) (oW :
     · exact (hD none).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl
     · exact qcr_pure _ _
 
+theorem shortClaims_midT₁ (q : StT × Commitment × PreT) (tCom : Commitment) :
+    ShortClaims wLayout.n (midT₁ stmt D q tCom) := by
+  intro st c cl h
+  unfold midT₁ at h
+  rw [mem_support_bind_iff] at h
+  obtain ⟨e, -, he⟩ := h
+  rcases e with _ | ⟨proof, r⟩
+  · simp at he
+  · simp only [support_pure, Set.mem_singleton_iff, Sum.inr.injEq, Prod.mk.injEq] at he
+    obtain ⟨-, -, rfl⟩ := he
+    exact clampN_length 26 _
+
 end Parts
 
 theorem queryCost_preT₁ (w : Secret) (p : (Fin padRows → K × K × K) × (Fin wLayout.maskDim → K)) :
     QCR (preT₁ w p) (E2ECompleteness.Pcs.Cost.comCost 24) := by
   unfold preT₁
   rw [← circuit5_cellVars]
-  refine (queryCost_commitmentWith _ _).bind_le (b := 0) (fun x ↦ ?_) (le_of_eq rfl)
+  refine QCR.bind_le (queryCost_commitmentWith _ _) (b := 0) (fun x ↦ ?_) (le_of_eq rfl)
   rcases x with ⟨a, b⟩
   dsimp only
   exact qcr_pure _ _
 
-set_option maxRecDepth 8000 in
+/-- Coin draws are free, stated with the draw named (at a closed size, `QCR (sampleWords n) 0` is reduced by the
+elaborator: keep the size out of any cost statement). -/
+theorem qcr_of_sampleWords_eq {n : ℕ} {X : OracleComp RandomPermutationOracles (Fin n → K)}
+    (h : sampleWords n = X) : QCR X 0 := h ▸ queryCost_sampleWords n
+
 theorem queryCost_preW₁ (w : Secret) (pad : Fin padRows → K × K × K) :
     QCR (preW₁ w pad) (E2ECompleteness.Pcs.Cost.comCost 24) := by
   unfold preW₁
   rw [circuit5_cellVars]
-  refine QCR.bind_le (b := E2ECompleteness.Pcs.Cost.comCost 24) (queryCost_sampleWords _) ?_
+  generalize hX : sampleWords tLayout.maskDim = X
+  refine QCR.bind_le (b := E2ECompleteness.Pcs.Cost.comCost 24) (qcr_of_sampleWords_eq hX) ?_
     (le_of_eq (Nat.zero_add _))
   intro mT
-  refine (queryCost_commitmentWith _ _).bind_le (b := 0) (fun x ↦ ?_) (le_of_eq rfl)
+  refine QCR.bind_le (queryCost_commitmentWith _ _) (b := 0) (fun x ↦ ?_) (le_of_eq rfl)
   rcases x with ⟨a, b⟩
   dsimp only
   exact qcr_pure _ _
@@ -284,7 +272,7 @@ theorem costT (qo : ℕ) : CostT qo (2 * qo + qIdx) := by
   intro stmt w D Q hD
   refine ⟨0, E2ECompleteness.Pcs.Cost.comCost 24, 2 + Q, 8 + Q, V5zCore.PlainZkTable.qpo 24 + Q, Q, ?_,
     queryCost_preT₀, queryCost_preT₁ w, queryCost_preT₂ stmt D hD, queryCost_midT₁ stmt D hD,
-    queryCost_midT₂ D hD, queryCost_postT D hD⟩
+    queryCost_midT₂ D hD, queryCost_postT D hD, shortClaims_midT₁ stmt D hD⟩
   unfold qIdx
   omega
 
@@ -296,6 +284,30 @@ theorem costW2 (qo : ℕ) : CostW2 qo (2 * qo + qIdx) := by
     queryCost_postW₁ D hD, queryCost_postT D hD⟩
   unfold qIdx
   omega
+
+/-! ### At `W`'s two operations counted `qoW` each -/
+
+/-- **The reductions' calls at `qo = qoW`**: `QrT = QrW = 2 qoW + qIdx`. -/
+def QrTW : ℕ := 2 * qoW + qIdx
+
+theorem qoW_eq : qoW = 38032875011173 := by
+  simp only [qoW, E2ECompleteness.Pcs.Cost.comCost, V5zCore.PlainZkTable.qpo, V5zCore.PlainZkTable.blk,
+    E2ECompleteness.Pcs.Cost.whirQ, E2ECompleteness.Pcs.Cost.blockFactor, LeanVM.Protocol.Verifier.costHeight,
+    LeanVM.Protocol.Verifier.whirBound, nonceFuel, V5zCore.wLayout_n]
+  norm_num
+
+theorem QrTW_eq : QrTW = 114098627654990 := by
+  rw [QrTW, qoW_eq, qIdx_eq]
+
+theorem QrTW_lt : QrTW < 2 ^ 47 := by
+  rw [QrTW_eq]
+  norm_num
+
+/-- **`CostT` at `qoW`**: `T`'s environment makes at most `4 Q + 114,098,627,654,990` (`< 2^47`) calls. -/
+theorem costT_qoW : CostT qoW QrTW := costT qoW
+
+/-- **`CostW2` at `qoW`**. -/
+theorem costW2_qoW : CostW2 qoW QrTW := costW2 qoW
 
 end
 
