@@ -42,11 +42,11 @@ theorem card_le (v v' : R → V) (ρ : V → R) (good : V → Prop)
       ≤ (Finset.univ.filter fun r => S (v' r) ∧ good (v' r)).card := by
   refine Finset.card_le_card_of_injOn (fun r => r + ρ (v r)) ?_ ?_
   · intro r hr
-    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_setOf_eq] at hr ⊢
+    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq] at hr ⊢
     rw [h r hr.2]
     exact hr
   · intro r₁ hr₁ r₂ hr₂ he
-    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_setOf_eq] at hr₁ hr₂
+    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq] at hr₁ hr₂
     have hv : v r₁ = v r₂ := by
       rw [← h r₁ hr₁.2, ← h r₂ hr₂.2]
       exact congrArg v' he
@@ -111,7 +111,7 @@ theorem prEvent_bad_eq (v v' : R → V) (ρ : V → R) (good : V → Prop)
 theorem probOutput_eq (v v' : R → V) (ρ : V → R) (good : V → Prop)
     (h : ∀ r, good (v r) → v' (r + ρ (v r)) = v r)
     (h' : ∀ r, good (v' r) → v (r - ρ (v' r)) = v' r) (x : V) (hx : good x) :
-    Pr{let y ← v <$> $ᵗ R}[y = x] = Pr{let y ← v' <$> $ᵗ R}[y = x] := by
+    Pr{let y ← v <$> ($ᵗ R)}[y = x] = Pr{let y ← v' <$> ($ᵗ R)}[y = x] := by
   rw [prEvent_map, prEvent_map]
   have e := prEvent_eq v v' ρ good h h' (· = x)
   have k : ∀ w : R → V, Pr{let r ← $ᵗ R}[w r = x ∧ good (w r)] = Pr{let r ← $ᵗ R}[w r = x] := by
@@ -150,14 +150,14 @@ theorem mono {X Y : ProbComp γ} {ε ε' : ℝ≥0∞} (h : Close X Y ε) (hε :
 weight of `Y`. -/
 theorem of_le_on_good {X Y : ProbComp γ} (good : γ → Prop) [DecidablePred good]
     (hle : ∀ a, good a → Pr{let y ← X}[y = a] ≤ Pr{let y ← Y}[y = a]) :
-    Close X Y Pr{let y ← X}[¬ good y] := fun g hg ↦ by
+    Close X Y (Pr{let y ← X}[¬ good y]) := fun g hg ↦ by
   rw [prEvent_eq_tsum_ite X (fun y ↦ ¬ good y), ← ENNReal.tsum_add]
   refine ENNReal.tsum_le_tsum fun a ↦ ?_
   by_cases ha : good a
-  · simp only [ha, not_true_eq_false, if_false, add_zero]
+  · simp only [ha, not_true_eq_false, ite_false, add_zero]
     gcongr
     exact hle a ha
-  · simp only [ha, not_false_eq_true, if_true]
+  · simp only [ha, not_false_eq_true, ite_true]
     exact le_add_left (mul_le_of_le_one_right' (hg a))
 
 /-- **A common prefix**, the continuations' distances averaged. -/
@@ -180,9 +180,9 @@ variable {R V Ω : Type} [Fintype R] [AddCommGroup R] [SampleableType R]
 theorem close_of_coupling (v v' : R → V) (ρ : V → R) (good : V → Prop)
     (h : ∀ r, good (v r) → v' (r + ρ (v r)) = v r)
     (h' : ∀ r, good (v' r) → v (r - ρ (v' r)) = v' r) :
-    Close (v <$> $ᵗ R) (v' <$> $ᵗ R) Pr{let r ← $ᵗ R}[¬ good (v r)] := by
+    Close (v <$> ($ᵗ R)) (v' <$> ($ᵗ R)) (Pr{let r ← $ᵗ R}[¬ good (v r)]) := by
   classical
-  have hc := Close.of_le_on_good (X := v <$> $ᵗ R) (Y := v' <$> $ᵗ R) good
+  have hc := Close.of_le_on_good (X := v <$> ($ᵗ R)) (Y := v' <$> ($ᵗ R)) good
     fun x hx ↦ (probOutput_eq v v' ρ good h h' x hx).le
   rwa [prEvent_map] at hc
 
@@ -191,8 +191,8 @@ first; the views, the shifts and the good set may depend on it. The distance is 
 theorem close_bind (X : ProbComp Ω) (v v' : Ω → R → V) (ρ : Ω → V → R) (good : Ω → V → Prop)
     (h : ∀ ω r, good ω (v ω r) → v' ω (r + ρ ω (v ω r)) = v ω r)
     (h' : ∀ ω r, good ω (v' ω r) → v ω (r - ρ ω (v' ω r)) = v' ω r) :
-    Close (X >>= fun ω ↦ v ω <$> $ᵗ R) (X >>= fun ω ↦ v' ω <$> $ᵗ R)
-      Pr{let ω ← X; let r ← $ᵗ R}[¬ good ω (v ω r)] := by
+    Close (X >>= fun ω ↦ v ω <$> ($ᵗ R)) (X >>= fun ω ↦ v' ω <$> ($ᵗ R))
+      (Pr{let ω ← X; let r ← $ᵗ R}[¬ good ω (v ω r)]) := by
   refine (Close.bind_left X (fun ω ↦ Pr{let r ← $ᵗ R}[¬ good ω (v ω r)])
     fun ω ↦ close_of_coupling (v ω) (v' ω) (ρ ω) (good ω) (h ω) (h' ω)).mono (le_of_eq ?_)
   exact (prEvent_bind_eq_tsum_prEvent _ _).symm
