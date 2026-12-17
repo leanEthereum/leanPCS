@@ -4,3 +4,5 @@ import MaskBad.Count
 import MaskBad.Sep
 import MaskBad.Coins
 import MaskBad.Bound
+import MaskBad.Layouts
+import MaskBad.ClaimPoints

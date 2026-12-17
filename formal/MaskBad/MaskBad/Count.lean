@@ -83,8 +83,8 @@ theorem card_filter_mul_le_of_imp {Ω : Type*} [Fintype Ω] {S T : Ω → Prop} 
     simp only [mem_filter, mem_univ, true_and] at hω ⊢; exact hST ω hω)).trans hT
 
 /-- `card_filter_mul_le_of_imp` with the decidability instances taken from the arguments. -/
-theorem card_filter_mul_le_of_imp' {Ω : Type*} [Fintype Ω] {S T : Ω → Prop} {_ : DecidablePred S}
-    {_ : DecidablePred T} (hST : ∀ ω, S ω → T ω) {w b : ℕ}
+theorem card_filter_mul_le_of_imp' {Ω : Type*} [Fintype Ω] {S T : Ω → Prop} {iS : DecidablePred S}
+    {iT : DecidablePred T} (hST : ∀ ω, S ω → T ω) {w b : ℕ}
     (hT : (univ.filter T).card * w ≤ b * Fintype.card Ω) : (univ.filter S).card * w ≤ b * Fintype.card Ω :=
   card_filter_mul_le_of_imp hST hT
 
