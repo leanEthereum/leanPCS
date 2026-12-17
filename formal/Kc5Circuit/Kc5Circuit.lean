@@ -19,6 +19,7 @@ import Kc5Circuit.Pole
   the pins (`sat_honest5`);
 * `Labels`: `half::label` is a bijection of the cells onto `span(β₀ … β₂₃)` (`halfLabel_bijective`), row `r`'s
   cells at `y, y + γ, y + 1, y + 1 + γ` (`halfLabel_row`), and `T'` sums low-degree polynomials to zero;
+* `Pole`: (P5z) of the deployed wiring, by the structure (`Kc5Deployed.p5z_deployed`);
 * `Deployed`: the instance `Kc5Deployed.deployedParams5 : V5zCore.Kc5.Params K`, `relation_of_sat_deployed5`,
   `sat_honest_deployed5`.
 -/
@@ -54,3 +55,7 @@ import Kc5Circuit.Pole
 /-- info: 'Kc5Deployed.sat_honest_deployed5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Kc5Deployed.sat_honest_deployed5
+
+/-- info: 'Kc5Deployed.p5z_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Kc5Deployed.p5z_deployed

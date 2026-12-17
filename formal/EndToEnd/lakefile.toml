@@ -540,3 +540,12 @@ name = "Zk5Reveal"
 srcDir = "../Zk5Reveal"
 globs = ["Zk5Reveal", "Zk5Reveal.+"]
 leanOptions = { warningAsError = true }
+
+# WP-I of `docs/LEAN_V5Z_PLAN.md` (`formal/PlainZkTable`): Theorems 1 and 5 of `docs/ZK_PLAIN_WHIR.md` (one plain WHIR
+# opening of `W`'s and `T`'s masked layouts hides the data beyond the claim), assembled from WP-H's Merkle hybrid,
+# WP-F's coupling and the constructions' statements, with explicit bounds at `2^26` and `2^28`.
+[[lean_lib]]
+name = "PlainZkTable"
+srcDir = "../PlainZkTable"
+globs = ["PlainZkTable", "PlainZkTable.+"]
+leanOptions = { warningAsError = true }
