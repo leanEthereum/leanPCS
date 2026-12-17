@@ -21,7 +21,7 @@ Gas is without the 21,000 base; "frame transaction" is EIP-8141 under EIP-7976's
 | standard price | | 40,315 | 32,270 | 29,625 (29,649 before the slack words: the measured proof's zero bytes) | 30,220 |
 | transaction (EIP-8141, `pcs_gas` in the floor) | 30,400 (with `PCS_OPEN`) | 52,856 (`64 · (461 + 193) + 11,000`) | 36,520 | 31,680 | 34,752 |
 | code / deployment | | 6,667 B / 1,536,984 gas | 5,304 B / 1,242,838 gas | 4,866 B / 1,149,640 gas | 4,832 B / 1,142,221 gas |
-| prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads | 1.01 s on 8 threads (h4, `v5z_bench.rs`), 1.82 s on 4 (h3) |
+| prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads | 1.01 s on 8 threads (0.66, 0.34), 11.0 GiB; 1.82 s on 4 |
 | openings' sizes | | 291 / 278 / 313 / 335 / 288 / 311 KiB | 279 / 279 / 335 / 335 KiB | 278 / 276 / 336 KiB | |
 | soundness as `Q/ε` | | 125.4 bits (proved) | 126.0 bits | 126.4 bits | 126 bits (proved, `ksBound5_le`) |
 

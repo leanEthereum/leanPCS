@@ -110,13 +110,14 @@ does not and is built only to test it against its Rust verifier); `crates/vendor
 ## Numbers
 
 The single home of the current figures; how they are measured: [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md). Provers:
-medians of five interleaved runs of `bench.sh` on 8 physical cores of an idle AMD EPYC 9355P (2026-11-11). Gas is
+medians of five interleaved runs of `bench.sh` on 8 physical cores of an idle AMD EPYC 9355P (2026-11-11; the
+membership prover, v5z, re-measured alone the same way on 2026-12-17). Gas is
 transaction gas without the 21,000 base (EIP-7623) and without the frame's per-frame costs; the EIP draft's PCS gas is
 5,000 a transaction with claims and 1,000 a claim, in the floor.
 
 | | ZK Merkle membership (v5z) | leanVM by recursion (128 signatures) |
 |---|---|---|
-| Prover | **1.01 s** (reduction 0.66 s, openings 0.35 s), 11.1 GiB peak (h3): `examples/v5z_bench.rs` on 8 threads of an EPYC 9355P (h4, cores 0–7 idle, the host shared; medians of five, 2026-12-17), not yet `bench.sh`'s interleaved runs on an idle host; **1.82 s on 4 threads** (h3; the superseded protocol 1.83 s there) | **2.29 s** trace → π1-rec4 → π2 and openings (π1-rec4 0.86 s, its openings 0.18 s, π2 0.74 s, π2's four openings 0.51 s), 15.6 GB |
+| Prover | **1.01 s** (reduction 0.66 s, openings 0.34 s), 11.0 GiB: `bench.sh`'s membership benchmark alone (`cargo bench -p quotient --bench membership`, `LEANVM_NUM_THREADS=8`, `taskset -c 0-7`), median of five runs on idle h3, 2026-12-17, not interleaved with leanVM's; 1.82 s on 4 threads (the superseded protocol 1.83 s) | **2.29 s** trace → π1-rec4 → π2 and openings (π1-rec4 0.86 s, its openings 0.18 s, π2 0.74 s, π2's four openings 0.51 s), 15.6 GB |
 | The EIP's prover column (+ 0.1 s a claim) | 1.3 s | 3.0 s |
 | Calldata | 321 B (4 zero) | **577 B** (4 zero) |
 | Gas without the frame | 15,580 execution (334 `FIELD_MUL`); the PIOP's frame alone 20,668 (its standard binding) | 31,212 execution; standard 40,396 (the EIP's PIOP column), floor 36,928 |
