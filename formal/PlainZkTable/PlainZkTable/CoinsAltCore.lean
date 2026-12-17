@@ -3,6 +3,7 @@
 -- `CoinsDefs.lean`'s `coinsM` (leanerVM `mumbai`'s WHIR prover, 6175f1a0, MIT OR Apache-2.0).
 import PlainZkTable.CoinsDefs
 import Zk5FS.OpeningAltRun
+import PlainZkTable.CoinsAltBridge
 
 /-!
 # The coins' computation with tracked queries (`coinsC`)
@@ -110,19 +111,30 @@ theorem cbind_assoc {γ : Type} (P : CProg A α) (f : α → CProg A β) (g : β
 
 /-! ## The computation -/
 
-/-- **The opening up to its query positions, with tracked queries** (`Coins.coinPrefix`). -/
+/-- The input of a Merkle tree's top call: its two children's digests. -/
+def topIn (lv : Array Digest) : KeccakState :=
+  blockIn zeroSt (padBlock (digestBytes (lv.getD 0 default) ++ digestBytes (lv.getD 1 default)))
+
+/-- **The opening up to its query positions, with tracked queries** (`Coins.coinPrefix`): both Merkle trees' top
+calls are tracked (non-coin) queries, the rest of the trees black-box steps. -/
 def coinPrefixC (n : ℕ) (t : Array K) (point : List E) (dg : Array Digest) : CProg A (List E × Coins.CoinTail) :=
-  .step (levelsM edgePerm (n - 6 + 1) dg) fun levels ↦
-  (oodC n (Tree.root ⟨n - 6 + 1, stackWordFast n 1 t, levels.toArray⟩) (List.range n)).bind fun zo ↦
-  (ofF (Zk5FS.spongeF ⟨Tree.root ⟨n - 6 + 1, stackWordFast n 1 t, levels.toArray⟩,
-      tableEval t zo⟩ ⟨point, tableEval t point⟩)).bind fun sp ↦
-  absorbC sp (digestScalars (Tree.root ⟨n - 6 + 1, stackWordFast n 1 t, levels.toArray⟩)).1 dsObserve fun sp ↦
-  absorbC sp (digestScalars (Tree.root ⟨n - 6 + 1, stackWordFast n 1 t, levels.toArray⟩)).2 dsObserve fun sp ↦
-  (sampleC true sp (some (pcsOpeningScript n t zo ⟨Tree.root ⟨n - 6 + 1, stackWordFast n 1 t, levels.toArray⟩,
-      tableEval t zo⟩ ⟨point, tableEval t point⟩))).bind fun r1 ↦
+  .step (Coins.lowM edgePerm (n - 6) dg) fun r0 ↦
+  .qn (topIn r0.2) fun yT ↦
+  let tree : Tree := ⟨n - 6 + 1, stackWordFast n 1 t,
+    (r0.1 ++ [r0.2, #[PcsQuotient.EndToEnd.digestOf yT]]).toArray⟩
+  (oodC n tree.root (List.range n)).bind fun zo ↦
+  (ofF (Zk5FS.spongeF ⟨tree.root, tableEval t zo⟩ ⟨point, tableEval t point⟩)).bind fun sp ↦
+  absorbC sp (digestScalars tree.root).1 dsObserve fun sp ↦
+  absorbC sp (digestScalars tree.root).2 dsObserve fun sp ↦
+  (sampleC true sp (some (pcsOpeningScript n t zo ⟨tree.root, tableEval t zo⟩ ⟨point, tableEval t point⟩))).bind
+    fun r1 ↦
   (readsC 2 r1.2.1 r1.2.2).bind fun r2 ↦
   (laneRoundsC 6 r2.1 r2.2).bind fun r3 ↦
-  .step (buildTreeM edgePerm (n - 6) (Script.wordOf r3.2.2)) fun tree₁ ↦
+  .step (leafDigestsM edgePerm (n - 7 + 1) (Script.wordOf r3.2.2)) fun leaves₁ ↦
+  .step (Coins.lowM edgePerm (n - 7) leaves₁) fun r₁ ↦
+  .qn (topIn r₁.2) fun y₁ ↦
+  let tree₁ : Tree := ⟨n - 7 + 1, Script.wordOf r3.2.2,
+    (r₁.1 ++ [r₁.2, #[PcsQuotient.EndToEnd.digestOf y₁]]).toArray⟩
   absorbC r3.2.1 (digestScalars tree₁.root).1 dsObserve fun sp ↦
   absorbC sp (digestScalars tree₁.root).2 dsObserve fun sp ↦
   (samplesC (n - 6) sp (Script.afterCommit r3.2.2)).bind fun r4 ↦
@@ -154,6 +166,9 @@ theorem interpR_ret (a : α) : interpR (CProg.ret (A := A) a).erase = pure a := 
 
 theorem interpR_step {γ : Type} (m : StateT (Edges × A) ProbComp γ) (k : γ → CProg A α) :
     interpR (CProg.step m k).erase = m >>= fun b ↦ interpR (k b).erase := rfl
+
+theorem interpR_qn (x : KeccakState) (k : KeccakState → CProg A α) :
+    interpR (CProg.qn x k).erase = edgePerm x >>= fun y ↦ interpR (k y).erase := rfl
 
 theorem interpR_readsC : ∀ (k : ℕ) (sp : Sponge) (S : Option (Script Unit)),
     interpR (readsC (A := A) k sp S).erase = Coins.readsM edgePerm k sp S
@@ -265,13 +280,27 @@ theorem interpR_tail (n : ℕ) (sp : Sponge) (zo : List E) (lam : E) (α : List 
     rw [bind_pure]
 
 /-- **`coinPrefixC` run for real is `coinPrefix` over the lazily sampled permutation.** -/
-theorem interpR_coinPrefixC (n : ℕ) (t : Array K) (point : List E) (dg : Array Digest) :
+theorem keccak_top (F : KeccakState → StateT (Edges × A) ProbComp KeccakState) (lv : Array Digest) :
+    KeccakHash.keccak256With F (digestBytes (lv.getD 0 default) ++ digestBytes (lv.getD 1 default)) =
+      PcsQuotient.EndToEnd.digestOf <$> F (topIn lv) :=
+  Coins.keccak256With_short F _ (by simp [digestBytes_len])
+
+theorem interpR_coinPrefixC (n : ℕ) (hn : 7 ≤ n) (t : Array K) (point : List E) (dg : Array Digest) :
     interpR (coinPrefixC (A := A) n t point dg).erase = Coins.coinPrefix edgePerm n t point dg := by
+  obtain ⟨j, rfl⟩ : ∃ j, n = j + 7 := ⟨n - 7, by omega⟩
   unfold coinPrefixC Coins.coinPrefix
-  simp only [interpR_step, interpR_bind, interpR_oodC, interpR_absorbC, interpR_sampleC, interpR_readsC,
+  rw [show j + 7 - 6 = j + 1 by omega, show j + 7 - 7 = j by omega, Coins.levelsM_split]
+  simp only [Coins.buildTreeM_split, keccak_top, bind_map_left, LawfulMonad.bind_assoc, LawfulMonad.pure_bind]
+  simp only [interpR_step, interpR_qn, interpR_bind, interpR_oodC, interpR_absorbC, interpR_sampleC, interpR_readsC,
     interpR_laneRoundsC, interpR_samplesC, CoinsAlt.interpR_ofF, Zk5FS.interpR_spongeF]
   repeat refine bind_congr fun _ ↦ ?_
-  exact (interpR_tail n _ _ _ _).trans rfl
+  exact (interpR_tail _ _ _ _ _).trans rfl
+
+/-- **`coinsC` run for real is `coinsM` over the lazily sampled permutation.** -/
+theorem interpR_coinsC (L : Layout) (hn : 7 ≤ L.n) (nq : ℕ) (p : Fin L.dv → E) (t : Table L.n) :
+    interpR (coinsC (A := A) L nq p t).erase = Coins.coinsM edgePerm L nq p t := by
+  unfold coinsC Coins.coinsM
+  simp only [interpR_step, CProg.map, interpR_bind, interpR_coinPrefixC _ hn, interpR_ret]
 
 end
 
