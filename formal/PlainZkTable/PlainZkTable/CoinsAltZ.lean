@@ -138,6 +138,65 @@ theorem prEvent_firstBlock_inDom (x : KeccakState) (s : Edges × A) (claim : Cla
         simpa using this
     _ = (s.1.length + 1) * pmax := by ring
 
+/-! ## The out-of-domain coordinates -/
+
+open Classical in
+/-- **The out-of-domain coordinates' cost** (`badB_listF_ood` with the continuation's states described: the edges
+before, and out-of-domain inputs). -/
+theorem badB_listF_ood' (L n : ℕ) (hn : n ≤ 256) (r : Digest) (s₀ : Edges × A) (B : ℝ≥0∞) :
+    ∀ (l : List ℕ) (s : Edges × A) (K : List E → FProg A α), (∀ j ∈ l, j < n) → l.Nodup →
+      (∀ z, inDom s z → inDom s₀ z ∨ ∃ j, j < n ∧ j ∉ l ∧ z = oodX n r j) → s.1.length + l.length ≤ L →
+      (∀ cs (s' : Edges × A), (∀ z, inDom s' z → inDom s₀ z ∨ ∃ j, j < n ∧ z = oodX n r j) →
+        s'.1.length = s.1.length + l.length → badB (K cs) s' ≤ B) →
+      badB ((listF l fun j ↦ (keccakF (oodInput n r j)).bind fun d ↦
+        .ret (elementOf ((digestBytes d).drop 8))).bind K) s ≤
+        (l.map fun j ↦ if inDom s₀ (oodX n r j) then (1 : ℝ≥0∞) else 0).sum + l.length * (L * nInv) + B
+  | [], s, K, _, _, hdom, _, hK => by
+    simp only [listF, FProg.bind, List.map_nil, List.sum_nil, List.length_nil, Nat.cast_zero, zero_mul, zero_add]
+    exact hK [] s (fun z hz ↦ (hdom z hz).imp id fun ⟨j, hj, _, h⟩ ↦ ⟨j, hj, h⟩) (by simp)
+  | j :: l, s, K, hl, hnd, hdom, hsz, hK => by
+    rw [listF_ood_cons, badB_q]
+    have hj : j < n := hl j (List.mem_cons_self ..)
+    have hjl : j ∉ l := (List.nodup_cons.1 hnd).1
+    have hind : (if inDom s (oodX n r j) then (1 : ℝ≥0∞) else 0) ≤ if inDom s₀ (oodX n r j) then 1 else 0 := by
+      split_ifs with h1 h2
+      · exact le_rfl
+      · exfalso
+        rcases hdom _ h1 with h | ⟨i, hi, hil, hz⟩
+        · exact h2 h
+        · have := oodX_inj_coord (by omega) (by omega) hz
+          subst this
+          exact hil (List.mem_cons_self ..)
+      · exact zero_le
+      · exact le_rfl
+    have hrest : ∀ y, badB ((listF l fun j ↦ (keccakF (oodInput n r j)).bind fun d ↦
+        .ret (elementOf ((digestBytes d).drop 8))).bind fun cs ↦
+          K (elementOf ((digestBytes (PcsQuotient.EndToEnd.digestOf y)).drop 8) :: cs)) ((oodX n r j, y) :: s.1, s.2) ≤
+        (l.map fun j ↦ if inDom s₀ (oodX n r j) then (1 : ℝ≥0∞) else 0).sum + l.length * (L * nInv) + B := by
+      intro y
+      refine badB_listF_ood' L n hn r s₀ B l _ _ (fun i hi ↦ hl i (List.mem_cons_of_mem _ hi))
+        (List.nodup_cons.1 hnd).2 (fun z hz ↦ ?_) (by simp at hsz ⊢; omega)
+        fun cs s' hd hs' ↦ hK _ s' hd (by simp at hs' ⊢; omega)
+      rcases (inDom_cons _ _ _ _ _).1 hz with h | h
+      · exact Or.inr ⟨j, hj, hjl, h.symm⟩
+      · rcases hdom z h with h' | ⟨i, hi, hil, hz'⟩
+        · exact Or.inl h'
+        · exact Or.inr ⟨i, hi, fun h ↦ hil (List.mem_cons_of_mem _ h), hz'⟩
+    calc εq s (oodX n r j) + ∑' y, Pr{let z ← uState}[z = y] * badB _ ((oodX n r j, y) :: s.1, s.2)
+        ≤ ((if inDom s (oodX n r j) then 1 else 0) + s.1.length * nInv) +
+            ((l.map fun j ↦ if inDom s₀ (oodX n r j) then (1 : ℝ≥0∞) else 0).sum + l.length * (L * nInv) + B) :=
+          add_le_add (εq_le _ _) (badB_last _ _ _ _ hrest)
+      _ ≤ _ := by
+          simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.cast_succ]
+          have hL : (s.1.length : ℝ≥0∞) * nInv ≤ L * nInv := by
+            gcongr; simp at hsz; exact_mod_cast (by omega : s.1.length ≤ L)
+          calc (if inDom s (oodX n r j) then (1 : ℝ≥0∞) else 0) + s.1.length * nInv +
+                ((l.map fun j ↦ if inDom s₀ (oodX n r j) then (1 : ℝ≥0∞) else 0).sum + l.length * (L * nInv) + B)
+              ≤ (if inDom s₀ (oodX n r j) then (1 : ℝ≥0∞) else 0) + L * nInv +
+                ((l.map fun j ↦ if inDom s₀ (oodX n r j) then (1 : ℝ≥0∞) else 0).sum + l.length * (L * nInv) + B) := by
+                gcongr
+            _ = _ := by ring
+
 end
 
 end V5zCore.PlainZkTable.CoinsAlt
