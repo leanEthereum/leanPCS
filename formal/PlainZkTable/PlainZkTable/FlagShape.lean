@@ -77,6 +77,51 @@ theorem pcsSpongeWithH_shape (c₁ c₂ : Commitment) (claim₁ claim₂ : Claim
   simp only [pcsClaimBytes, List.length_append, hr, hp, length_elementBytes c₁.ood c₂.ood,
     length_elementBytes claim₁.value claim₂.value, List.length_cons]
 
+/-- A tree's root does not read its word. -/
+theorem root_word (ht : ℕ) (w w' : Word) (lv : Array (Array Digest)) :
+    (⟨ht, w, lv⟩ : Tree).root = (⟨ht, w', lv⟩ : Tree).root := rfl
+
+theorem oodPointWithH_shape' (n : ℕ) (r₁ r₂ : Digest) (h : r₁ = r₂) :
+    ShapeEq Eq (oodPointWithH Hf n r₁) (oodPointWithH Hf n r₂) := by
+  subst h
+  exact oodPointWithH_shape n r₁
+
+theorem levelsWithHash_shape (k : ℕ) (arr : Array Digest) :
+    ShapeEq Eq (levelsWithHash Hf k arr) (levelsWithHash Hf k arr) := by
+  rw [← LeanVM.Prover.levelsM_eq_withHash]
+  exact levelsM_shape k arr
+
+/-- Traced runs of one shape. -/
+theorem runFromTH_shape {γ γ' α β : Type} (e : Bool) (fuel : ℕ) (P₁ : Prog γ) (P₂ : Prog γ')
+    (S₁ : Option (Script α)) (S₂ : Option (Script β)) (sp₁ sp₂ : Sponge) (cs₁ cs₂ : List Tree)
+    (hT : TS P₁ P₂) (hS : SSo e S₁ S₂) (hsp : SpRel sp₁ sp₂) (hcs : cs₁.length = cs₂.length) :
+    ShapeEq (fun a b ↦ a.1.isNone = b.1.isNone ∧ a.2 = b.2) (runFromTH Hf fpop fuel P₁ S₁ sp₁ cs₁)
+      (runFromTH Hf fpop fuel P₂ S₂ sp₂ cs₂) := by
+  intro s₁ s₂ hs
+  rw [runFromTH_run_feed, runFromTH_run_feed]
+  obtain ⟨h1, h2, h4, h3⟩ := runFrom_shape fuel e P₁ P₂ S₁ S₂ sp₁ sp₂ cs₁ cs₂ s₁ s₂ hT hS hsp hcs hs
+  exact ⟨⟨h2, h3⟩, h1, h4⟩
+
+/-- **The honest prover's moves on a feed do not depend on the table**: from one feed, the same feed left, as many
+calls, a proof or none together, the same out-of-domain points and the same path. -/
+theorem postA_shape (p : Fin L.dv → E) (t₁ t₂ : Table L.n) (arr : Array Digest) :
+    ShapeEq (fun a b : OpenOut × List E × List E × List TEv ↦
+        a.1.2.isNone = b.1.2.isNone ∧ a.2.1 = b.2.1 ∧ a.2.2.1 = b.2.2.1 ∧ a.2.2.2 = b.2.2.2)
+      (postA Hf fpop L p t₁ arr) (postA Hf fpop L p t₂ arr) := by
+  unfold postA
+  refine ShapeEq.bind' (levelsWithHash_shape _ arr) fun l l' hl ↦ ?_
+  subst hl
+  refine ShapeEq.bind' (oodPointWithH_shape' _ _ _ (root_word _ _ _ _)) fun z z' hz ↦ ?_
+  subst hz
+  refine ShapeEq.bind' (pcsSpongeWithH_shape _ _ _ _ (root_word _ _ _ _) rfl) fun a b hab ↦ ?_
+  subst hab
+  refine ShapeEq.bind' (absorb_shape ⟨rfl, rfl⟩ _ _ _) fun c d hcd ↦ ?_
+  refine ShapeEq.bind' (absorb_shape hcd _ _ _) fun e f hef ↦ ?_
+  refine ShapeEq.bind' (oodPointWithH_shape' _ _ _ (root_word _ _ _ _)) fun y y' hy ↦ ?_
+  subst hy
+  refine ShapeEq.bind' (runFromTH_shape false _ _ _ _ _ _ _ _ _ (ts_pcsOpening _ _ _ _ _ _ _)
+    (ss_pcsOpeningScript _ _ _ _ _ _ _ _ _) hef (by simp)) fun r r' hr ↦ ?_
+  exact ShapeEq.pure' ⟨by simp only [Option.isNone_map]; exact hr.1, rfl, rfl, hr.2⟩
 end
 
 end V5zCore.PlainZkTable
