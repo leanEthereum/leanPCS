@@ -501,3 +501,12 @@ name = "Zk5Reveal"
 srcDir = "../Zk5Reveal"
 globs = ["Zk5Reveal", "Zk5Reveal.+"]
 leanOptions = { warningAsError = true }
+
+# WP-Q of `docs/LEAN_V5Z_PLAN.md` (`formal/Completeness5`): v5z's completeness. The honest tables are the messages
+# `Kc5`'s identity needs, the `b` correction's denominator is nonzero off two `α` (`WiringCheck5`, evaluated on the
+# deployed index), the masked openings are accepted, and the end statement over the random permutation.
+[[lean_lib]]
+name = "Completeness5"
+srcDir = "../Completeness5"
+globs = ["Completeness5", "Completeness5.+"]
+leanOptions = { warningAsError = true }
