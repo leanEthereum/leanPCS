@@ -556,3 +556,12 @@ name = "PlainZkTable"
 srcDir = "../PlainZkTable"
 globs = ["PlainZkTable", "PlainZkTable.+"]
 leanOptions = { warningAsError = true }
+
+# WP-P of `docs/LEAN_V5Z_PLAN.md` (`formal/ZK5End`): v5z over plain WHIR (`realPcs` on the masked layouts) is
+# statistically zero knowledge for an explicit simulator in transcript order, by the hybrid chain real → `W`
+# simulated → `T` simulated → revealed scalars uniform; no `PcsZeroKnowledge` hypothesis.
+[[lean_lib]]
+name = "ZK5End"
+srcDir = "../ZK5End"
+globs = ["ZK5End", "ZK5End.+"]
+leanOptions = { warningAsError = true }
