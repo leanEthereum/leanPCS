@@ -6,6 +6,12 @@
 //! divides exactly, `q` has degree `< 2n'`.
 //!
 //! `cargo run --release -p quotient --example v5_timing` (`LEANVM_NUM_THREADS=4` to time on four threads).
+//!
+//! `MASK` selects zero knowledge over plain WHIR (`docs/membership/V5.md` §6): `none` (v5 as designed, `ĝ` in `W`);
+//! `m2` and `m3` fold the gate into `q` (`W = (ũ, ṽ)`, one claim) and commit `W` in `docs/ZK_PLAIN_WHIR.md`'s masked
+//! layout (`2^26`); `m2` commits `T` in the limb-kernel layout with partner lanes (`2^28`), `m3` in v5's own (`2^27`),
+//! its masks the padding rows' random cycles (no table space); `m4` as `m3` with the limb kernel on `T`'s limb lanes
+//! (v5's layout: the limbs are lane bits), limb 3 uniform. The masks are ChaCha8 words.
 
 use std::time::Instant;
 
@@ -16,6 +22,8 @@ use quotient::circuit::{membership, membership_inputs};
 use quotient::domain::{beta_ext, point};
 use quotient::ntt::{self, Ex8, Kx8};
 use quotient::statement::{DEPTH, Secret};
+use rand_chacha::ChaCha8Rng;
+use rand_chacha::rand_core::{RngCore, SeedableRng};
 
 #[global_allocator]
 static ALLOCATOR: bench::Jemalloc = bench::Jemalloc;
@@ -35,12 +43,25 @@ fn vanishing(basis: &[F64], x: F64) -> F64 {
     w
 }
 
+/// Uniform words into `out`, from the stream `stream` of the key `seed`.
+fn random_fill(seed: [u8; 32], stream: u64, out: &mut [F64]) {
+    let mut rng = ChaCha8Rng::from_seed(seed);
+    rng.set_stream(stream);
+    // SAFETY: `F64` is `repr(transparent)` over `u64`; every bit pattern is a word.
+    let bytes = unsafe { std::slice::from_raw_parts_mut(out.as_mut_ptr().cast::<u8>(), out.len() * 8) };
+    rng.fill_bytes(bytes);
+}
+
 fn limbs(len: usize) -> [Vec<F64>; 3] {
     std::array::from_fn(|_| vec![F64::ZERO; len])
 }
 
 fn main() {
     let threads = std::env::var("LEANVM_NUM_THREADS").unwrap_or_default();
+    let mode = std::env::var("MASK").unwrap_or_else(|_| "none".into());
+    assert!(["none", "m2", "m3", "m4"].contains(&mode.as_str()), "MASK = none | m2 | m3 | m4");
+    let masked = mode != "none";
+    let seed: [u8; 32] = rand::random();
     let mut rng = Rng::new(0x5EC);
     let circuit = membership();
     let n = 4usize << circuit.log_rows; // cells
@@ -92,7 +113,7 @@ fn main() {
     let u_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j]);
     let v_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j + 1]);
     // SAFETY: every word is written below (ũ, ṽ by their transforms, ĝ's digits by the coset's).
-    let mut w_words = unsafe { pcs_claim::mapped_words(4 * np) };
+    let mut w_words = unsafe { pcs_claim::mapped_words(if masked { 2 * np } else { 4 * np }) };
     let (uv, g_all) = w_words.split_at_mut(2 * np);
     let (u_c, v_c) = uv.split_at_mut(np);
     ntt::coefficients_from_cols(&[&u_vals[..], &v_vals[..]], &mut [&mut *u_c, &mut *v_c], F64::ZERO);
@@ -101,22 +122,58 @@ fn main() {
     // 2. The gate quotient on the coset, then its coefficients (degree < 1.5 n').
     let start = Instant::now();
     let mut on: Vec<[Vec<F64>; 2]> = Vec::new();
+    // Masked modes: `G(y) Z_{R'}(y + 1)` on the coset, `q`'s gate term (it vanishes on `T'` iff the gates hold).
+    let mut gz: Vec<Vec<F64>> = Vec::new();
     for k in 0..2 {
         let (mut uk, mut vk) = (vec![F64::ZERO; np], vec![F64::ZERO; np]);
         ntt::values_from_cols(&[&*u_c, &*v_c], &mut [uk.as_mut_slice(), vk.as_mut_slice()], half(k));
-        let inv_r = [z_r[k][0].inv(), z_r[k][1].inv()];
-        let g: Vec<F64> = parallel::map_collect(np, |i| {
-            let (u0, u1, v0, v1) = (uk[i], uk[i ^ 1], vk[i], vk[i ^ 1]);
-            (v0 + v1 + u1 + u0 * u1) * inv_r[i & 1]
-        });
-        g_all[k * np..(k + 1) * np].copy_from_slice(&g);
+        if masked {
+            let zr = z_r[k];
+            gz.push(parallel::map_collect(np, |i| {
+                let (u0, u1, v0, v1) = (uk[i], uk[i ^ 1], vk[i], vk[i ^ 1]);
+                (v0 + v1 + u1 + u0 * u1) * zr[(i & 1) ^ 1]
+            }));
+        } else {
+            let inv_r = [z_r[k][0].inv(), z_r[k][1].inv()];
+            let g: Vec<F64> = parallel::map_collect(np, |i| {
+                let (u0, u1, v0, v1) = (uk[i], uk[i ^ 1], vk[i], vk[i ^ 1]);
+                (v0 + v1 + u1 + u0 * u1) * inv_r[i & 1]
+            });
+            g_all[k * np..(k + 1) * np].copy_from_slice(&g);
+        }
         on.push([uk, vk]);
     }
-    ntt::coefficients(g_all, offset);
-    let g_top_zero = g_all[3 * np / 2..].iter().all(|w| w.is_zero());
+    let g_top_zero = if masked {
+        true
+    } else {
+        ntt::coefficients(g_all, offset);
+        g_all[3 * np / 2..].iter().all(|w| w.is_zero())
+    };
     lap("gate quotient", start, &mut stages);
 
     // 3. W = (ũ, ṽ, ĝ's two digits): 2^(m+1) words.
+    let start = Instant::now();
+    let w_words = if masked {
+        // The masked layout: (ũ, ṽ) at h = 1, a = 0 (runs of 2^(d-1)), every other word uniform.
+        let n = (8 * np).trailing_zeros() as usize;
+        let d = n - pcs_claim::LANE_FOLD;
+        let half = 1usize << (d - 1);
+        let mut table = unsafe { pcs_claim::mapped_words(8 * np) };
+        let data = &w_words;
+        parallel::chunks_mut(&mut table, 1 << d, |lane, block| {
+            if lane & 1 == 1 {
+                random_fill(seed, lane as u64, block);
+            } else {
+                random_fill(seed, lane as u64, &mut block[..half]);
+                let r = lane >> 1;
+                block[half..].copy_from_slice(&data[r * half..(r + 1) * half]);
+            }
+        });
+        lap("W layout", start, &mut stages);
+        table
+    } else {
+        w_words
+    };
     let start = Instant::now();
     let w = commit(w_words, std::env::var("KEEP").is_ok());
     lap("W commit", start, &mut stages);
@@ -125,6 +182,7 @@ fn main() {
     // `(α + a)(α + b) = α^2 + α (a + b) + a b`: one product in `E` by `K`.
     let start = Instant::now();
     let alpha = F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64());
+    let lam8 = Ex8::splat(F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64()));
     let a2 = alpha * alpha;
     let (alpha8, a28, gamma8) = (Ex8::splat(alpha), Ex8::splat(a2), Kx8::splat(gamma));
     let points8 = Kx8::new(std::array::from_fn(point));
@@ -191,6 +249,7 @@ fn main() {
         }
         let ([uk, vk], [suk, svk]) = (&on[k], &sigma_on[k]);
         let inv_z = Kx8::splat(z_t[k].inv());
+        let gzk: &[F64] = if masked { &gz[k] } else { &[] };
         let start_k = half(k);
         let base = k * np;
         let [q0, q1, q2] = &mut qcols[..] else { unreachable!() };
@@ -202,9 +261,12 @@ fn main() {
                 let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
                 let (du, dv) = (pair8(y, su), pair8(y + gamma8, sv));
                 let hv = Ex8::from_limbs([Kx8::load(&hk[0][i..]), Kx8::load(&hk[1][i..]), Kx8::load(&hk[2][i..])]);
-                let rhs = hv * (du * dv)
+                let mut rhs = hv * (du * dv)
                     + dv.mul_k(Kx8::load(&uk[i..]) * (y + su))
                     + du.mul_k(Kx8::load(&vk[i..]) * (y + gamma8 + sv));
+                if masked {
+                    rhs = rhs + lam8.mul_k(Kx8::load(&gzk[i..]));
+                }
                 rhs.mul_k(inv_z)
             },
         );
@@ -218,6 +280,68 @@ fn main() {
     lap("q", start, &mut stages);
 
     // 6. T = (q's two digits, P's first) x three limbs, the fourth limb zero: 2^(m+3) words, 40 lanes nonzero.
+    let t_words = if mode == "m2" {
+        // The limb-kernel layout with partner lanes, 2^(m+4) words: in-lane = (coefficient bits 0..19, limb), lane =
+        // (a, kind, digit, coefficient bits 20..22). Data at a = 0; limb 3 a uniform `m`, limb l += κ_l m (the claim's
+        // fixed limb weights annihilate (κ_0, κ_1, κ_2, 1)); lanes a = 1 uniform.
+        let start = Instant::now();
+        let kappa: [F64; 3] = std::array::from_fn(|_| F64(rng.next_u64()));
+        let run = 1usize << 20;
+        let mut table = unsafe { pcs_claim::mapped_words(32 * np) };
+        let src = &t_words;
+        parallel::chunks_mut(&mut table, 4 * run, |lane, block| {
+            if lane & 1 == 1 {
+                random_fill(seed, 1000 + lane as u64, block);
+                return;
+            }
+            let (kind, digit, c) = ((lane >> 1) & 1, (lane >> 2) & 1, lane >> 3);
+            let (data, m) = block.split_at_mut(3 * run);
+            random_fill(seed, 1000 + lane as u64, m);
+            for (l, out) in data.chunks_exact_mut(run).enumerate() {
+                let slot = 8 * kind + 2 * l + digit;
+                let from = &src[slot * np + c * run..slot * np + (c + 1) * run];
+                let kl = kappa[l];
+                for ((o, &f), &mw) in out.iter_mut().zip(from).zip(m.iter()) {
+                    *o = f + kl * mw;
+                }
+            }
+        });
+        drop(t_words);
+        lap("T layout", start, &mut stages);
+        table
+    } else if mode == "m4" {
+        // In place: slots 8 kind + 2 l + digit; limb 3 (l = 3) uniform, limbs 0..2 += κ_l m.
+        let start = Instant::now();
+        let kappa: [Kx8; 3] = std::array::from_fn(|_| Kx8::splat(F64(rng.next_u64())));
+        let mut t_words = t_words;
+        let chunk = 1usize << 16;
+        let per_slot = np / chunk;
+        // Task (kind, digit, chunk): the four limb slots' chunk.
+        let base = t_words.as_mut_ptr() as usize;
+        parallel::for_each(4 * per_slot, |task| {
+            let (kd, c) = (task / per_slot, task % per_slot);
+            let (kind, digit) = (kd >> 1, kd & 1);
+            // SAFETY: tasks touch disjoint chunks of the four limb slots of their (kind, digit).
+            let at = |l: usize| unsafe {
+                std::slice::from_raw_parts_mut(
+                    (base as *mut F64).add((8 * kind + 2 * l + digit) * np + c * chunk),
+                    chunk,
+                )
+            };
+            let m = at(3);
+            random_fill(seed, 1000 + task as u64, m);
+            for l in 0..3 {
+                let out = at(l);
+                for i in (0..chunk).step_by(8) {
+                    (Kx8::load(&out[i..]) + kappa[l] * Kx8::load(&m[i..])).store_to(&mut out[i..i + 8]);
+                }
+            }
+        });
+        lap("T layout", start, &mut stages);
+        t_words
+    } else {
+        t_words
+    };
     let start = Instant::now();
     let t = commit(t_words, std::env::var("KEEP").is_ok());
     lap("T commit", start, &mut stages);
@@ -228,8 +352,11 @@ fn main() {
     };
     let keep = if std::env::var("KEEP").is_ok() { Codeword::Free } else { Codeword::Free };
     let start = Instant::now();
-    let (pw1, pw2) = (random_point(&mut rng, w.n), random_point(&mut rng, w.n));
-    let w_claims = [w.claim_at(pw1), w.claim_at(pw2)];
+    let w_claims: Vec<_> = if masked {
+        vec![w.claim_at(pcs_claim::mask::embed_point(&random_point(&mut rng, w.n - 2)))]
+    } else {
+        vec![w.claim_at(random_point(&mut rng, w.n)), w.claim_at(random_point(&mut rng, w.n))]
+    };
     let w_proofs = open_batch(w.words(), &w, &w_claims, keep);
     lap("W openings", start, &mut stages);
     let start = Instant::now();
@@ -245,7 +372,7 @@ fn main() {
     for (claim, proof) in w_claims.iter().zip(&w_proofs).chain([(&t_claim, &t_proof), (&i_claim, &i_proof)]) {
         assert!(pcs_claim::verify_claim(claim, &pcs_claim::wire_proof(proof)).is_ok(), "an opening verifies");
     }
-    println!("v5 prover prototype, n = 2^{m} cells, threads {threads}:");
+    println!("v5 prover prototype, n = 2^{m} cells, threads {threads}, MASK={mode}:");
     for (name, secs) in &stages {
         println!("  {name:<14} {secs:>7.3} s");
     }
