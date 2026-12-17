@@ -3,6 +3,7 @@
 import PlainZkTable.CoinsAltMain
 import PlainZkTable.CoinsAltNum
 import PlainZkTable.CoinsAltSplit
+import PlainZkTable.CoinsAltTop
 
 /-!
 # `CoinsUniform` at `W` (`2^26` words) and `T` (`2^28` words)
@@ -51,6 +52,34 @@ theorem coinsUniform_T [SampleableType (Fin tLayout.maskDim → K)] {ε0 ε1 : �
   exact coinsUniform_mono (coinsUniform_alt tLayout (by decide) (by decide) hq (by decide) h0 h1 hH hU bad D p A)
     (fail_add_le 28 (by decide) hq' ε0 ε1)
 
+theorem two_inv_add (a : ℕ) : ((2 : ℝ≥0∞) ^ (a + 1))⁻¹ + ((2 : ℝ≥0∞) ^ (a + 1))⁻¹ = ((2 : ℝ≥0∞) ^ a)⁻¹ := by
+  rw [← two_mul, pow_succ, ENNReal.mul_inv (by simp) (by simp), ← mul_assoc, mul_comm (2 : ℝ≥0∞),
+    mul_assoc, ENNReal.mul_inv_cancel (by simp) (by simp), mul_one]
+
+theorem eps_W (n : ℕ) (hn : n ≤ 28) (ε1 : ℝ≥0∞) :
+    ε0 n + ε1 + ((2 : ℝ≥0∞) ^ 149)⁻¹ ≤ ε1 + ((2 : ℝ≥0∞) ^ 148)⁻¹ := by
+  have h0 : ε0 n ≤ ((2 : ℝ≥0∞) ^ 149)⁻¹ :=
+    (ε0_le n hn).trans (ENNReal.inv_le_inv.2 (pow_le_pow_right₀ (by norm_num) (by norm_num)))
+  calc ε0 n + ε1 + ((2 : ℝ≥0∞) ^ 149)⁻¹ ≤ ((2 : ℝ≥0∞) ^ 149)⁻¹ + ε1 + ((2 : ℝ≥0∞) ^ 149)⁻¹ := by gcongr
+    _ = ε1 + (((2 : ℝ≥0∞) ^ (148 + 1))⁻¹ + ((2 : ℝ≥0∞) ^ (148 + 1))⁻¹) := by ring
+    _ = ε1 + ((2 : ℝ≥0∞) ^ 148)⁻¹ := by rw [two_inv_add]
+
+/-- **`W`'s opening coins are uniform up to `ε1 + 2^-148`**, `ε1` level 1's top call's freshness. -/
+theorem coinsUniform_W' [SampleableType (Fin wLayout.maskDim → K)] {ε1 : ℝ≥0∞}
+    (h1 : TopFresh1 wLayout ε1) (hH : Coins.CoinsHeads wLayout (WhirView.q0 26))
+    (bad : (Fin wLayout.dv → E) → (honestG wLayout).DS → (honestG wLayout).DQ → Prop) (D : Fin wLayout.dataDim → K)
+    (p : Fin wLayout.dv → E) (A : Layout.OpeningDistinguisher) :
+    (honestG wLayout).CoinsUniform bad D p A (coinsOf wLayout (WhirView.q0 26) p) (ε1 + ((2 : ℝ≥0∞) ^ 148)⁻¹) :=
+  coinsUniform_mono (coinsUniform_W (topFresh0 wLayout (by decide)) h1 hH bad D p A) (eps_W 26 (by decide) ε1)
+
+/-- **`T`'s opening coins are uniform up to `ε1 + 2^-148`**. -/
+theorem coinsUniform_T' [SampleableType (Fin tLayout.maskDim → K)] {ε1 : ℝ≥0∞}
+    (h1 : TopFresh1 tLayout ε1) (hH : Coins.CoinsHeads tLayout (WhirView.q0 28))
+    (bad : (Fin tLayout.dv → E) → (honestG tLayout).DS → (honestG tLayout).DQ → Prop) (D : Fin tLayout.dataDim → K)
+    (p : Fin tLayout.dv → E) (A : Layout.OpeningDistinguisher) :
+    (honestG tLayout).CoinsUniform bad D p A (coinsOf tLayout (WhirView.q0 28) p) (ε1 + ((2 : ℝ≥0∞) ^ 148)⁻¹) :=
+  coinsUniform_mono (coinsUniform_T (topFresh0 tLayout (by decide)) h1 hH bad D p A) (eps_W 28 (by decide) ε1)
+
 end
 
 end V5zCore.PlainZkTable.CoinsAlt
@@ -62,3 +91,11 @@ end V5zCore.PlainZkTable.CoinsAlt
 /-- info: 'V5zCore.PlainZkTable.CoinsAlt.coinsUniform_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5zCore.PlainZkTable.CoinsAlt.coinsUniform_T
+
+/-- info: 'V5zCore.PlainZkTable.CoinsAlt.coinsUniform_W'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5zCore.PlainZkTable.CoinsAlt.coinsUniform_W'
+
+/-- info: 'V5zCore.PlainZkTable.CoinsAlt.coinsUniform_T'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5zCore.PlainZkTable.CoinsAlt.coinsUniform_T'
