@@ -451,6 +451,12 @@ srcDir = "../V5zCore"
 globs = ["V5zCore", "V5zCore.+"]
 leanOptions = { warningAsError = true }
 
+# WP-H (`docs/LEAN_V5Z_PLAN.md`): level 0's Merkle data in the random-permutation model, `ZK_PLAIN_WHIR.md` §3 "(V5)":
+# the real commitment against the hybrid with fresh leaf digests, the opened leaves' hashes answered on reveal.
+[[lean_lib]]
+name = "MerkleHide"
+srcDir = "../MerkleHide"
+globs = ["MerkleHide", "MerkleHide.+"]
 # v5z's soundness algebra (`docs/LEAN_V5Z_PLAN.md` WP-J1, WP-J2; `docs/membership/V5Z_POLES.md`): cleared numerators
 # at distinct labels, the linear copy argument's residues, the merge by `Y³ ∉ K`, the residue equations, the peeling
 # (P5z)'s theorem and the first challenge's `(2n + d)/|E|` count, proving `V5zCore.Kc5`'s statements.
@@ -483,6 +489,15 @@ srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
 
+# WP-D of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskKer`): Lemma 6 of `docs/ZK_PLAIN_WHIR.md` §9 for `T`'s kernel layout
+# with partner lanes (`V5zCore.tLayout`): `KConds → Cancels` and `BlockFree`, the masks in the sparse `M` of §9.4;
+# (C2) = (K3a) by kernel evaluation.
+[[lean_lib]]
+name = "MaskKer"
+srcDir = "../MaskKer"
+globs = ["MaskKer", "MaskKer.+"]
+leanOptions = { warningAsError = true }
+
 # WP-G of `docs/LEAN_V5Z_PLAN.md` (`formal/WhirView`): what one honest plain WHIR opening (mumbai's prover, run by
 # the Statement's `proveClaimWith`) shows of its table: level 0's lane rounds, `f₁`, the opened leaves and the tree,
 # and nothing else; a run sees its scripts and trees only along its own path.
@@ -499,4 +514,12 @@ leanOptions = { warningAsError = true }
 name = "Kc5Cantor"
 srcDir = "../Kc5Cantor"
 globs = ["Kc5Cantor"]
+
+# WP-N of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5Reveal`; `docs/membership/V5Z_HIDING.md`): the revealed values
+# `(X, C, Y, V)` are exactly uniform on `E⁴` over the padding rows' `c`- and `e`-words, off a set of `x`-words of
+# probability at most `|K|^(11 − N)`, over abstract `K ⊂ E` and abstract half-domain data.
+[[lean_lib]]
+name = "Zk5Reveal"
+srcDir = "../Zk5Reveal"
+globs = ["Zk5Reveal", "Zk5Reveal.+"]
 leanOptions = { warningAsError = true }

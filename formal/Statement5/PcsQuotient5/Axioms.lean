@@ -17,3 +17,9 @@ import PcsQuotient5.Bridge
 
 /-- info: 'PcsQuotient5.ofStream5_stream5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms PcsQuotient5.ofStream5_stream5
+
+/-- info: 'PcsQuotient5.claimsAt5_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms PcsQuotient5.claimsAt5_eq
+
+/-- info: 'PcsQuotient5.wRead5_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms PcsQuotient5.wRead5_eq
