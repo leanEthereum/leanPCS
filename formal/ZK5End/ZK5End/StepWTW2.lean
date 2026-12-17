@@ -139,7 +139,7 @@ def midW₂ (stmt : Statement) (D : Distinguisher5) (q : StW × Commitment × Pr
   | none => do
     let b ← D none
     return .inl b
-  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)
+  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, clampN 26 r.claims.witness)
 
 /-- **`post₁`**: the index's opening: `T`'s claim. -/
 def postW₁ (D : Distinguisher5) (q : StW × V5zCore.ReductionProof5 × Reduced) (oW : Option Compile.Proof) :
@@ -151,12 +151,12 @@ def postW₁ (D : Distinguisher5) (q : StW × V5zCore.ReductionProof5 × Reduced
     return .inl b
   | some oW => do
     let oσ ← proveClaimWith queryPermutation nonceFuel q.1.indexTree circuit5.wiringTable5 q.1.index
-      (clampC q.2.2.claims.wiring)
+      (clampN 24 q.2.2.claims.wiring)
     match oσ with
     | none => do
       let b ← D none
       return .inl b
-    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, q.2.2.claims.copy)
+    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, clampN 28 q.2.2.claims.copy)
 
 theorem embed_coinsW (m : ℕ) (dt : MaskKer.TData) (pad : Fin padRows → K × K × K) (a b : Fin wLayout.maskDim → K)
     (t : Fin tLayout.maskDim → K) :
@@ -185,7 +185,7 @@ theorem liftSim_midW₂ (stmt : Statement) (D : Distinguisher5) (q : StW × Comm
       | none => do
         let b ← simulateQ progOracle (D none)
         return .inl b
-      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)) := by
+      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, clampN 26 r.claims.witness)) := by
   unfold midW₂
   simp only [simulateQ_bind]
   rw [show simulateQ progOracle (midT queryPermutation circuit5 stmt q.1.index q.1.uC q.1.vC q.2.1 q.2.2 tCom) = _
@@ -241,7 +241,7 @@ theorem hyb5_body_eqW2 (simW simT : Bool) (stmt : Statement) (w : Secret) (D : D
       · simp [postW₁, simulateQ_pure]
       · simp only [postW₁, simulateQ_bind, bind_assoc]
         rw [show simulateQ progOracle (proveClaimWith queryPermutation nonceFuel indexTree circuit5.wiringTable5
-            index (clampC r.claims.wiring)) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
+            index (clampN 24 r.claims.wiring)) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
         refine bind_congr fun oσ ↦ ?_
         rcases oσ with _ | oσ
         · simp [simulateQ_pure]

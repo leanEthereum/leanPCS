@@ -14,7 +14,7 @@ import Soundness5.VHCost
 The environment of `StepT` (`preT₀ … postT`) and of `StepW` (`preW₀ … postT`) make, besides the distinguisher's
 calls, the index's commitment (`comCost 24` block calls), the transcript's (`2` before `T`'s commitment, `8` after:
 `s` and the prover's own reduction), and the index's opening (`qpo 24`, its claim clamped to `24` coordinates,
-`clampC`); coins are free. So **`costT qo : CostT qo (2 qo + qIdx)`** and **`costW2 qo : CostW2 qo (2 qo + qIdx)`**,
+`clampN`); coins are free. So **`costT qo : CostT qo (2 qo + qIdx)`** and **`costW2 qo : CostW2 qo (2 qo + qIdx)`**,
 
   `qIdx = comCost 24 + 10 + qpo 24 = 38,032,877,632,644 < 2^46` (`qIdx_eq`, `qIdx_lt`),
 
@@ -204,7 +204,7 @@ theorem queryCost_midT₂ (q : StT × V5zCore.ReductionProof5 × Reduced) (oW : 
   unfold midT₂
   rcases oW with _ | oW
   · exact (hD none).bind_le (fun _ ↦ qcr_pure _ 0) (by omega)
-  · refine (queryCost_proveClaimWith _ _ _ _ (clampC_length _)).bind_le (fun e ↦ ?_) le_rfl
+  · refine (queryCost_proveClaimWith _ _ _ _ (clampN_length 24 _)).bind_le (fun e ↦ ?_) le_rfl
     rcases e with _ | oσ
     · exact (hD none).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl
     · exact qcr_pure _ _
@@ -235,7 +235,7 @@ theorem queryCost_postW₁ (q : StW × V5zCore.ReductionProof5 × Reduced) (oW :
   unfold postW₁
   rcases oW with _ | oW
   · exact (hD none).bind_le (fun _ ↦ qcr_pure _ 0) (by omega)
-  · refine (queryCost_proveClaimWith _ _ _ _ (clampC_length _)).bind_le (fun e ↦ ?_) le_rfl
+  · refine (queryCost_proveClaimWith _ _ _ _ (clampN_length 24 _)).bind_le (fun e ↦ ?_) le_rfl
     rcases e with _ | oσ
     · exact (hD none).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl
     · exact qcr_pure _ _

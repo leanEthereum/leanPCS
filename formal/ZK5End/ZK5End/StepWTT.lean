@@ -72,7 +72,8 @@ def adaptExpT (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀ 
   (adaptBodyT simW simT pre₀ pre₁ pre₂ mid₁ mid₂ post).run' simS₀
 
 /-- **`T`'s bad opening**: the run to `T`'s opening, `true` if its claim's commitment is not `T`'s, its value not
-the table's, or its point not `good`. -/
+the table's, or its point not `good` (`BadOpen`), or its point has more than `tLayout.n` coordinates (`AdaptOne`'s
+`BadOne` at `tLayout`). -/
 def flagExpT (good : List E → Prop) (simW simT : Bool) {σ₀ σ₁ σ₂ σ₃ σ₄ : Type}
     (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (σ₁ × Array K))
@@ -99,12 +100,19 @@ def flagExpT (good : List E → Prop) (simW simT : Bool) {σ₀ σ₁ σ₂ σ�
         let e₂ ← liftSim (mid₂ st₃ oW)
         match e₂ with
         | .inl _ => pure false
-        | .inr (_, cT, clT) => pure (BadOpen good table pT.2 cT clT)).run' simS₀
+        | .inr (_, cT, clT) =>
+          pure (BadOpen good table pT.2 cT clT || decide (tLayout.n < clT.point.length))).run' simS₀
+
+/-- **Short claims**: every claim `m` can return has at most `n` coordinates (`W`'s, for `W`'s opening to make at
+most `qo` calls). -/
+def ShortClaims {σ : Type} (n : ℕ) (m : OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) :
+    Prop :=
+  ∀ st c (cl : Claim), (Sum.inr (st, c, cl) : Bool ⊕ (σ × Commitment × Claim)) ∈ support m → cl.point.length ≤ n
 
 /-- **The single-table statement for `T`** (Theorem 5 with the claim point chosen after the commitment, `W`
 around it, simulated if `simW`; `StepT` takes `simW = false`): the worlds `simW, false` and `simW, true`, for environments of `Q₀ + … + Q₅ + 2 qo ≤ Q`
-calls (`W`'s commitment and opening counted `qo` each), within `ε Q` plus the probability of a bad opening of `T`
-in the world `true, false`. -/
+calls (`W`'s commitment and opening counted `qo` each) whose `W` claims have at most `wLayout.n` coordinates
+(`ShortClaims`), within `ε Q` plus the probability of a bad opening of `T` in the world `simW, false`. -/
 def AdaptiveSimT (good : List E → Prop) (simW : Bool) (qo : ℕ) (ε : ℕ → ℝ≥0∞) : Prop :=
   ∀ {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (σ₁ × Array K))
@@ -118,6 +126,7 @@ def AdaptiveSimT (good : List E → Prop) (simW : Bool) (qo : ℕ) (ε : ℕ →
     (∀ s c, QueryCostAtMost (mid₁ s c) permutationCallCost Q₃) →
     (∀ s o, QueryCostAtMost (mid₂ s o) permutationCallCost Q₄) →
     (∀ s o, QueryCostAtMost (post s o) permutationCallCost Q₅) →
+    (∀ s c, ShortClaims wLayout.n (mid₁ s c)) →
     Within (adaptExpT simW false pre₀ pre₁ pre₂ mid₁ mid₂ post) (adaptExpT simW true pre₀ pre₁ pre₂ mid₁ mid₂ post)
       (ε Q + Pr{let b ← flagExpT good simW false pre₀ pre₁ pre₂ mid₁ mid₂}[b = true])
 
@@ -234,32 +243,36 @@ theorem midT_hom {n : Type → Type} [Monad n] [LawfulMonad n] (φ : MH m n) (c 
 
 end Lawful
 
-/-! ### The index's claim, of at most `24` coordinates
+/-! ### The claims, of bounded length
 
-The environment's parts are run from any state, so their calls are bounded only if the index's claim, which they
-open, has a bounded point: `clampC` keeps a claim of at most `24` coordinates and empties a longer one's point. The
-reduction's claims have `24` (`PcsKS5.VH.claimsAt5_lengths`), so clamping them changes nothing (`midT_clamp`). -/
+The environment's parts are run from any state, so their calls are bounded only if the claims they open or hand on
+have bounded points: `clampN n` keeps a claim of at most `n` coordinates and empties a longer one's point. The
+reduction's claims have `26`, `24`, `28` (`PcsKS5.VH.claimsAt5_lengths`), so clamping them there changes nothing
+(`midT_clamp`). -/
 
-/-- A claim of at most `24` coordinates as is; a longer one's point emptied. -/
-def clampC (cl : Claim) : Claim := if cl.point.length ≤ 24 then cl else ⟨[], cl.value⟩
+/-- A claim of at most `n` coordinates as is; a longer one's point emptied. -/
+def clampN (n : ℕ) (cl : Claim) : Claim := if cl.point.length ≤ n then cl else ⟨[], cl.value⟩
 
-/-- The reduction's index claim clamped. -/
-def clampR (r : Reduced) : Reduced := ⟨r.commitments, ⟨r.claims.witness, clampC r.claims.wiring, r.claims.copy⟩⟩
+/-- The reduction's claims clamped: `W`'s to `26` coordinates, the index's to `24`, `T`'s to `28`. -/
+def clampR (r : Reduced) : Reduced :=
+  ⟨r.commitments, ⟨clampN 26 r.claims.witness, clampN 24 r.claims.wiring, clampN 28 r.claims.copy⟩⟩
 
-theorem clampC_length (cl : Claim) : (clampC cl).point.length ≤ 24 := by
-  unfold clampC
+theorem clampN_length (n : ℕ) (cl : Claim) : (clampN n cl).point.length ≤ n := by
+  unfold clampN
   split_ifs with h
   · exact h
   · simp
 
-@[simp] theorem clampC_clampC (cl : Claim) : clampC (clampC cl) = clampC cl := by
-  unfold clampC
-  split_ifs with h h' <;> simp_all
+theorem clampN_of_le {n : ℕ} {cl : Claim} (h : cl.point.length ≤ n) : clampN n cl = cl := by
+  simp [clampN, h]
+
+@[simp] theorem clampN_clampN (n : ℕ) (cl : Claim) : clampN n (clampN n cl) = clampN n cl :=
+  clampN_of_le (clampN_length n cl)
 
 @[simp] theorem clampR_commitments (r : Reduced) : (clampR r).commitments = r.commitments := rfl
-@[simp] theorem clampR_witness (r : Reduced) : (clampR r).claims.witness = r.claims.witness := rfl
-@[simp] theorem clampR_wiring (r : Reduced) : (clampR r).claims.wiring = clampC r.claims.wiring := rfl
-@[simp] theorem clampR_copy (r : Reduced) : (clampR r).claims.copy = r.claims.copy := rfl
+@[simp] theorem clampR_witness (r : Reduced) : (clampR r).claims.witness = clampN 26 r.claims.witness := rfl
+@[simp] theorem clampR_wiring (r : Reduced) : (clampR r).claims.wiring = clampN 24 r.claims.wiring := rfl
+@[simp] theorem clampR_copy (r : Reduced) : (clampR r).claims.copy = clampN 28 r.claims.copy := rfl
 
 /-- **The reduction's claims are unchanged by the clamp** at the deployed `22` rows. -/
 theorem clampR_map_claimsAt5 (cms : Commitments) (stmt : Statement) (α s c0 c23 r : E) (vals : Fin 4 → E)
@@ -268,9 +281,10 @@ theorem clampR_map_claimsAt5 (cms : Commitments) (stmt : Statement) (α s c0 c23
       Option.map (fun cl ↦ (⟨cms, cl⟩ : Reduced)) (claimsAt5 22 stmt α s c0 c23 r vals nU nV) := by
   rcases h : claimsAt5 22 stmt α s c0 c23 r vals nU nV with _ | cl
   · rfl
-  · have hl := (PcsKS5.VH.claimsAt5_lengths (by norm_num) h).2.1
+  · obtain ⟨h1, h2, h3⟩ := PcsKS5.VH.claimsAt5_lengths (by norm_num) h
     simp only [Option.map_some, Option.some.injEq]
-    simp only [clampR, clampC, hl, cellVars, show 22 + 2 ≤ 24 by norm_num, ↓reduceIte]
+    simp only [cellVars] at h1 h2 h3
+    simp only [clampR, clampN_of_le (le_of_eq h1), clampN_of_le (le_of_eq h2), clampN_of_le (le_of_eq h3)]
 
 section Clamp
 
@@ -379,7 +393,7 @@ def midT₁ (stmt : Statement) (D : Distinguisher5) (q : StT × Commitment × Pr
   | none => do
     let b ← D none
     return .inl b
-  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)
+  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, clampN 26 r.claims.witness)
 
 /-- **`mid₂`**: the index's opening: `T`'s claim. -/
 def midT₂ (D : Distinguisher5) (q : StT × V5zCore.ReductionProof5 × Reduced) (oW : Option Compile.Proof) :
@@ -391,12 +405,12 @@ def midT₂ (D : Distinguisher5) (q : StT × V5zCore.ReductionProof5 × Reduced)
     return .inl b
   | some oW => do
     let oσ ← proveClaimWith queryPermutation nonceFuel q.1.indexTree circuit5.wiringTable5 q.1.index
-      (clampC q.2.2.claims.wiring)
+      (clampN 24 q.2.2.claims.wiring)
     match oσ with
     | none => do
       let b ← D none
       return .inl b
-    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, q.2.2.claims.copy)
+    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, clampN 28 q.2.2.claims.copy)
 
 /-- **`post`**: the proof, the distinguisher. -/
 def postT (D : Distinguisher5) (q : V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
@@ -450,7 +464,7 @@ theorem liftSim_midT₁ (stmt : Statement) (D : Distinguisher5) (q : StT × Comm
       | none => do
         let b ← simulateQ progOracle (D none)
         return .inl b
-      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)) := by
+      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, clampN 26 r.claims.witness)) := by
   unfold midT₁
   simp only [simulateQ_bind]
   rw [show simulateQ progOracle (midT queryPermutation circuit5 stmt q.1.index q.1.uC q.1.vC q.2.1 q.2.2 tCom) = _
@@ -506,7 +520,7 @@ theorem hyb5_body_eqT (simW simT : Bool) (stmt : Statement) (w : Secret) (D : Di
       · simp [midT₂, simulateQ_bind, simulateQ_pure]
       · simp only [midT₂, simulateQ_bind, bind_assoc]
         rw [show simulateQ progOracle (proveClaimWith queryPermutation nonceFuel indexTree circuit5.wiringTable5
-            index (clampC r.claims.wiring)) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
+            index (clampN 24 r.claims.wiring)) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
         refine bind_congr fun oσ ↦ ?_
         rcases oσ with _ | oσ
         · simp [simulateQ_bind, simulateQ_pure]
@@ -526,7 +540,7 @@ theorem hyb5_eq_adaptT (simW simT : Bool) (stmt : Statement) (w : Secret) (D : D
 /-- **The reduction's calls** (`T`'s environment): at most `4 Q + QrT` when the distinguisher makes `Q` (`W`'s
 commitment and opening, counted `qo` each in `AdaptiveSimT`, included in `QrT`). The distinguisher is in four
 parts (`pre₂`, `mid₁`, `mid₂` call it where the prover stops, `post` on the proof), each bounded on its own, so
-`Q` counts four times. -/
+`Q` counts four times. `W`'s claim has at most `wLayout.n` coordinates (the reduction's, `ShortClaims`). -/
 def CostT (qo QrT : ℕ) : Prop :=
   ∀ (stmt : Statement) (w : Secret) (D : Distinguisher5) (Q : ℕ),
     (∀ proof, QueryCostAtMost (D proof) permutationCallCost Q) →
@@ -536,14 +550,15 @@ def CostT (qo QrT : ℕ) : Prop :=
       (∀ s c, QueryCostAtMost (preT₂ stmt D s c) permutationCallCost Q₂) ∧
       (∀ s c, QueryCostAtMost (midT₁ stmt D s c) permutationCallCost Q₃) ∧
       (∀ s o, QueryCostAtMost (midT₂ D s o) permutationCallCost Q₄) ∧
-      (∀ s o, QueryCostAtMost (postT D s o) permutationCallCost Q₅)
+      (∀ s o, QueryCostAtMost (postT D s o) permutationCallCost Q₅) ∧
+      (∀ s c, ShortClaims wLayout.n (midT₁ stmt D s c))
 
 /-- `T`'s bad opening in the real world. -/
 def flagT (good : List E → Prop) (stmt : Statement) (w : Secret) (D : Distinguisher5) : ProbComp Bool :=
   flagExpT good false false preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D)
 
 /-- **`T`'s opening is bad with probability at most `δ`** in the real world (for (N2): only when `s ∈ K`,
-`formal/N2Claims`). -/
+`formal/N2Claims`), or its point longer than `tLayout.n` (never, for v5z's copy claim). -/
 def FlagT (good : List E → Prop) (δ : ℝ≥0∞) : Prop :=
   ∀ (stmt : Statement) (w : Secret), Relation stmt w → ∀ D : Distinguisher5,
     Pr{let b ← flagT good stmt w D}[b = true] ≤ δ
@@ -555,12 +570,12 @@ theorem stepT_of_adaptive {good : List E → Prop} {qo QrT : ℕ} {ε : ℕ → 
     (hA : AdaptiveSimT good false qo ε) (hcost : CostT qo QrT) (hflag : FlagT good δ) :
     StepT fun Q ↦ ε (4 * Q + QrT) + δ := by
   intro stmt w hrel D Q hD
-  obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅⟩ := hcost stmt w D Q hD
+  obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅, hs⟩ := hcost stmt w D Q hD
   refine (fun h ↦ ?_) (hA (σ₀ := (Fin padRows → K × K × K) × (Fin wLayout.maskDim → K)) (σ₁ := StT)
     (σ₂ := StT × Commitment × PreT) (σ₃ := StT × V5zCore.ReductionProof5 × Reduced)
     (σ₄ := V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
     preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D) (postT D) Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ (4 * Q + QrT) hsum
-    ?_ ?_ ?_ ?_ ?_ ?_)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · rw [realExperiment5_eq, hyb5_eq_adaptT, hyb5_eq_adaptT]
     exact Within.mono h (add_le_add_right (hflag stmt w hrel D) _)
   · exact h₀
@@ -569,6 +584,7 @@ theorem stepT_of_adaptive {good : List E → Prop} {qo QrT : ℕ} {ε : ℕ → 
   · exact h₃
   · exact h₄
   · exact h₅
+  · exact hs
 
 end
 

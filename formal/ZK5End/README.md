@@ -83,6 +83,23 @@ hypotheses on `GW`, `GT` (`MaskUniformAlg`'s, whose bounds land separately).
   `zeroKnowledge_plain_masks_phase` (left: `StepW`, `StepT`, `ValuesClose εRevealBad`) and
   **`zeroKnowledge_plain_reveal`** (left: `StepW`, `StepT` and `usedR ≤ usedRows`, true by evaluation).
 
+**The adaptive single-table statement** (`ZK5End.AdaptOne`, `ZK5End.AdaptOneCut`), which `StepT` (`AdaptiveSimT`)
+and `StepW` (`AdaptiveSimW2`) reduce to at `tLayout` and `wLayout`:
+
+- `adaptOne L simX D mid post E₀`: from the edges `E₀` (no programmed edge), the mask uniform, the table committed
+  (`oneCommit`: `simCommit` with the table's own answer if `simX`, WHIR's `commitmentWith` otherwise; `hybPcs`'s
+  commitment at the tested size, `hybPcs_commit_oneW`, `hybPcs_commit_oneT`), `mid` (a verdict, or a commitment and
+  a claim chosen after the commitment), `simOpen`, `post`. `adaptOne_false_eq`: the real world is
+  `PlainZkTable.adaptOpenExp L (claimOp L)`. `flagOne`: the claim bad (`BadOpen`) or longer than `L.n` coordinates
+  (`BadOne`). **`AdaptOne L good ε Qpre`**: `Within (adaptOne false) (adaptOne true) (ε (Q + Qpre) + Pr[flagOne])`
+  for `|E₀| ≤ Qpre` and environments of `Q` calls.
+- **`adaptOne_of_cut`**: `CutCore L good εc Qpre → FlagStep L good εf Qpre → AdaptOne L good (εc + εf) Qpre`. The
+  cut experiments (`adaptCut`) open only good claims (a bad one answered `false`): `CutCore` is the hiding of one
+  adaptive opening of a good claim, no flag term; `FlagStep` bounds the bad claim's probability in the simulated
+  world by the real world's plus `εf` (no opening). The bad claims are counted once (`adaptOne_le_cut_add`,
+  `adaptCut_le`). `CutCore` and `FlagStep` are open (the Merkle hybrid of the adaptive game, the table swapped to
+  `fakeData` at the open query, `simOpen`'s programming of every leaf).
+
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
 `formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
 hypothesis, true by evaluation); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
