@@ -188,6 +188,22 @@ theorem postA'_id (F : KeccakState → KeccakState) (p : Fin L.dv → E) (t : Ta
     valF F (postA' L p t dg) = postA (m := Id) (KeccakHash.keccak256With (m := Id) F) F L p t (Array.ofFn dg) := by
   rw [valF_eq, postA', simulateQ_idImpl_implP, simulateQ_postA, implH_idImplK, implF_idImplK]
 
+/-- **The coins of the run over `F` are read off the prover with its path** run over `F`. -/
+theorem idCoins_eq (nq : ℕ) (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t : Table L.n)
+    (dg : Fin (nLeaves L) → Digest) :
+    idCoins L nq p F t dg = pathCoins L.n nq (valF F (postA' L p t dg)).2.1 (valF F (postA' L p t dg)).2.2.2 := by
+  rw [postA'_id]
+  have ht : hybTree F L.n t (Array.ofFn dg) = ⟨L.n - laneFold + logInvRate, stackWordFast L.n logInvRate t.toArray,
+      (levelsWithHash (m := Id) (KeccakHash.keccak256With F) (L.n - laneFold + logInvRate) (Array.ofFn dg)).toArray⟩ := by
+    unfold hybTree treeOfLeaves
+    rw [LeanVM.Prover.levelsM_eq_withHash]
+    rfl
+  unfold idCoins openTrace
+  rw [ht]
+  dsimp only
+  rw [← snd_runFromTH_id]
+  rfl
+
 end
 
 end V5zCore.PlainZkTable
