@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-C).
 import MaskHA.Construction
+import MaskHA.Interp
 
 /-! # The axioms of `MaskHA`: no `sorryAx`, no axiom of its own -/
 
@@ -31,3 +32,11 @@ import MaskHA.Construction
 /-- info: 'MaskHA.wLayout_masksInvisible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms MaskHA.wLayout_masksInvisible
+
+/-- info: 'MaskHA.interp_of_card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms MaskHA.interp_of_card
+
+/-- info: 'MaskHA.qset_insert_interp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms MaskHA.qset_insert_interp
