@@ -17,6 +17,7 @@ The bad sets of `ZK_PLAIN_WHIR.md` §3 and §9.3 are counted over finite coin sp
 -/
 
 set_option linter.unusedSectionVars false
+set_option linter.unusedSimpArgs false
 
 namespace MaskBad
 
@@ -129,10 +130,12 @@ theorem card_filter_block [Fintype ι] [DecidableEq ι] [Fintype F] {R : Type*} 
     (h : ∀ f q, (univ.filter fun x : Fin r → F ↦ S (fill lo f x, q)).card * w ≤ b * Fintype.card F ^ r) :
     (univ.filter S).card * w ≤ b * Fintype.card ((ι → F) × R) := by
   classical
-  rcases isEmpty_or_nonempty (Fin r → F) with hE | ⟨x0⟩
+  rcases isEmpty_or_nonempty (Fin r → F) with hE | hne
   · have : (univ.filter S) = ∅ := filter_eq_empty_iff.2 fun ω _ _ ↦
       hE.false (fun j ↦ ω.1 (lo j))
-    simp [this]
+    rw [this, card_empty, zero_mul]
+    exact Nat.zero_le _
+  let x0 : Fin r → F := Classical.arbitrary _
   let e : (ι → F) × R ≃ (Fin r → F) × (({i // i ∉ Set.range lo} → F) × R) :=
     ((splitEquiv lo).prodCongr (Equiv.refl R)).trans (Equiv.prodAssoc _ _ _)
   refine card_filter_mul_le e S w b fun y ↦ ?_
@@ -233,7 +236,8 @@ theorem card_mle_eq_zero : ∀ {r : ℕ} (G : (Fin r → Bool) → F), G ≠ 0 �
       exact hG (funext fun x ↦ by rw [Subsingleton.elim x (fun i ↦ i.elim0)]; exact h0)
     have : (univ.filter fun p : Fin 0 → F ↦ mle G p = 0) = ∅ :=
       filter_eq_empty_iff.2 fun p _ h ↦ hG' (by rw [← hm p]; exact h)
-    simp [this]
+    rw [this, card_empty, zero_mul]
+    exact Nat.zero_le _
   | r + 1, G, hG => by
     classical
     set G0 : (Fin r → Bool) → F := fun x ↦ G (Fin.cons false x) with hG0d
