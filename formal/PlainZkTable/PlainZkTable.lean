@@ -7,3 +7,4 @@ import PlainZkTable.Numbers
 import PlainZkTable.Axioms
 import PlainZkTable.PrefixCompose
 import PlainZkTable.RepresentCompose
+import PlainZkTable.PairCoins
