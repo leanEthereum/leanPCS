@@ -2,6 +2,7 @@
 -- Adapted from this repository's `formal/EndToEnd/Soundness/PcsDeployed.lean` (`knowledgeSoundness`) to v5z.
 import Soundness5.Match
 import Soundness5.FinalBound
+import PcsBridge5.Accepts
 
 /-!
 # v5z's knowledge soundness at the deployed instance
@@ -42,8 +43,25 @@ theorem knowledgeSoundness5_of_bridge (I : Kc5.Index Kc5Deployed.deployedParams5
     PcsQuotient5.KnowledgeSoundness5 ksBound5 :=
   knowledgeSoundness5_of_match I hY (claimsMatch5_of I readW readT hacc) (stackRel5_of_cells readW hcells)
 
+/-- **v5z's knowledge soundness for an index of the deployed wiring table**: `I`'s `σ_u, σ_v` the index table's
+halves' polynomials (`hIu`, `hIv`), `W`'s reading `PcsBridge5.readW5` with the extractor's cells (`hcells`);
+the claims by `PcsBridge5.accepts_of_claims5`, `Y³ ∉ K` by `y3_not_mem_range`. -/
+theorem knowledgeSoundness5_of_index (I : Kc5.Index Kc5Deployed.deployedParams5)
+    (hIu : I.sigmaU = QuotientSecurity.tablePoly PcsBridge5.suTab) (hIv : I.sigmaV = QuotientSecurity.tablePoly PcsBridge5.svTab)
+    (hcells : ∀ (q : Column 26) (c : V5zCore.Kc5.Cell Kc5Deployed.R5),
+      Kc5.cells Kc5Deployed.deployedParams5 (PcsBridge5.readW5 q).1 c =
+        (PcsBridge5.cellsOfW5 q.values.toArray).getD (Kc5Deployed.idx c) 0) :
+    PcsQuotient5.KnowledgeSoundness5 ksBound5 :=
+  knowledgeSoundness5_of_bridge I PcsBridge5.readW5 PcsBridge5.readT5
+    (fun _ _ _ _ _ _ _ _ _ _ qW qT h hW hσ hT => PcsBridge5.accepts_of_claims5 I hIu hIv h qW qT hW hσ hT)
+    hcells PcsBridge5.y3_not_mem_range
+
 end Soundness5
 
 /-- info: 'Soundness5.knowledgeSoundness5_of_bridge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Soundness5.knowledgeSoundness5_of_bridge
+
+/-- info: 'Soundness5.knowledgeSoundness5_of_index' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Soundness5.knowledgeSoundness5_of_index
