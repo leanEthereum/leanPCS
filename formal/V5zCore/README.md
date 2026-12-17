@@ -17,7 +17,7 @@ here). Merges are sorry-free. A package that needs an interface changed says so 
 | `V5zCore.Field` | `CubicOver K E` (`finrank K E = 3`); `finrank_KE` and `instance : CubicOver K E` for mumbai's `K = BF64`, `E = BF64.Ext3`; `ofK_eq_algebraMap` |
 | `V5zCore.View` | `Table n := Fin (2^n) → K`, `Table.eval` (`Σ_i eq(p, bits i) t_i`), `toColumn`, `toArray`; `OpenCoins n m nq` (`z`, `lam`, `α`, `Q`; a `Fintype`); `View n m nq` (`answers`, `value`, `rounds`, `rows`, `f₁`; a `K`-module); `view c P t`; its parts `stackClaims`, `weight₀`, `stack₀`, `foldsUpTo`, `roundAt`, `fold₁`, `leaf`, `firstBlock` |
 | `V5zCore.Layout` | `Layout` (`n`, `dv`, `point`, `dataDim`, `dataOf`, `maskDim`, `maskOf`), `Layout.table`, `MasksInvisible`, `dataValue`; `selectLin`; `haLayout n` (`haDataSel`, `haMaskSel`, `haPoint`); `kerLayout` (`kerDataSel`, `kerMaskSel`, `kerPoint`, `kerSupport`, `kerPlace`, `kerSupportCard`); `Y`; `wLayout = haLayout 26`, `tLayout = kerLayout` |
-| `V5zCore.Hiding` | `Layout.Cancels`, `BlockFree`, `ViewIndist`, `BadBound`, `sampleMask`, `OpeningDistinguisher`, `openExp`, `OpeningZK`; `Theorem1 ε`, `Theorem5 ε` |
+| `V5zCore.Hiding` | `Layout.Cancels`, `BlockFree`, `ViewIndist`, `BadBound`, `sampleMask`, `OpeningDistinguisher`, `openExp`, `OpeningZK N2 ε` (at claim points meeting the point condition `N2`, the paper's (N2)); `Theorem1 N2 ε`, `Theorem5 N2 ε` |
 | `V5zCore.Kc5` | `Kc5.gate`, `Cell`, `Term = Row ⊕ Fin 11`, `Wiring` (`σ`, `pins`), `pinCell`, `Owns`, `PoleAt`, `Peeled`, `P5z`, `edgeDen`, `termDen`, `errorsPart` (`B`), `copyPart` (`A`); statements `Wiring.ErrorsZero`, `Wiring.LinearCopyResidues`, `MergeY3`; `Kc5.label`, `Kc5.Params` (`R'`, `γ`, `wiring`, `hLabel`, `hSum`), `T'`, `ℓ`, `Sat`, `Params.P5z` |
 | `V5zCore.Protocol5` | `logRows5`, `usedRows`, `padRows` (`= 315,689`), `indexVars`; `Event5`, `transcript5`; `Coins5` (`pad`, `maskW`, `maskT`); `ReductionProof5` |
 | `V5zCore.Axioms` | the axiom checks |
@@ -66,7 +66,7 @@ round), level 1's commitment and every later move are functions of `f₁`, the f
 | **F** `Coupling` | `V5zCore.Hiding` | `L.Cancels c p → L.ViewIndist c p` (any `L`), `dist_eq`, `block_uniform` | needs B's linearity |
 | **G** `WhirView` | `V5zCore.View` | `honestOpening` (then `openingFast`, `pcsOpeningScript`, `proveClaimWith`) factors through `view` and level 0's tree | in the `Script` language (R3: no assumption) |
 | **H** `MerkleHide` | `V5zCore.Hiding`, G | the level-0 hybrid: real ≈ leaf digests fresh, within `Q · 2^(d+1) · 2^-1088` + collisions | `firstBlock`, `BlockFree`; rows pairwise distinct per layout |
-| **I** `PlainZkTable` | all of the above | `Theorem1 ε`, `Theorem5 ε` with explicit `ε` | fixed claim point: see "Composition" |
+| **I** `PlainZkTable` | all of the above | `Theorem1 N2W ε`, `Theorem5 N2T ε` with explicit `ε` ((N2) at the point) | fixed claim point: see "Composition" |
 | **J1** | `V5zCore.Kc5` | `MergeY3 K E` (any `K ⊂ E`), `∀ W ℓ, W.LinearCopyResidues ℓ`; `sum_eq_A_add_Y3B` on its own `identity5` | |
 | **J2** | `V5zCore.Kc5` | `∀ (W : Wiring Row) ℓ, W.ErrorsZero ℓ`; the `(2n + d)/|E|` count | cleared numerators, a derivative at a label (R2) |
 | **J3** | `V5zCore.Kc5` | the protocol on `Kc5.Params` (identity, `consistent_sum5`, rounds, `roundError_deployed`) | `hSum` is over `K[X]`; the `E[X]` form by coordinates |

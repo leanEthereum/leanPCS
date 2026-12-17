@@ -96,16 +96,16 @@ game's own, the first blocks' unpredictability `pU`, and the hybrids' distance `
   leaf revealed at the start;
 * `queries`: the game makes at most `Q + Qp` calls of `π`, `π⁻¹` when the distinguisher makes `Q`;
 * `coupled`: for data with equal claims, the hybrids are within `εc Q`, both ways. -/
-structure Game.Sound (Γ : Game L) (samp : ProbComp (Fin L.maskDim → K)) (Qp : ℕ) (pU : ℝ≥0∞)
-    (εc : ℕ → ℝ≥0∞) : Prop where
+structure Game.Sound (Γ : Game L) (N2 : (Fin L.dv → E) → Prop) (samp : ProbComp (Fin L.maskDim → K)) (Qp : ℕ)
+    (pU : ℝ≥0∞) (εc : ℕ → ℝ≥0∞) : Prop where
   represents : ∀ D p A, Pr{let b ← L.openExp D p A}[b = true] =
     Pr{let b ← realExp (Γ.setup D p) (Γ.G p A) [] Γ.d₀ samp}[b = true]
-  hist : ∀ D p, Γ.HistAt samp pU D p
+  hist : ∀ D p, N2 p → Γ.HistAt samp pU D p
   revealed₀ : ∀ D p, (Γ.data D p).revealed Γ.d₀ = ∅
   queries : ∀ p (A : Layout.OpeningDistinguisher) (Q : ℕ),
     (∀ com o, QueryCostAtMost (A com o) permutationCallCost Q) →
       ∀ dg, QueryCostAtMost (Γ.G p A dg) (permCost (S := KeccakState) (DQ := Γ.DQ) (DA := Γ.DA)) (Q + Qp)
-  coupled : ∀ D D' p, L.dataValue D p = L.dataValue D' p → ∀ (A : Layout.OpeningDistinguisher) (Q : ℕ),
+  coupled : ∀ D D' p, N2 p → L.dataValue D p = L.dataValue D' p → ∀ (A : Layout.OpeningDistinguisher) (Q : ℕ),
     (∀ com o, QueryCostAtMost (A com o) permutationCallCost Q) →
       CloseF (hybExp (Γ.setup D p) (Γ.G p A) [] Γ.d₀ samp) (hybExp (Γ.setup D' p) (Γ.G p A) [] Γ.d₀ samp) (εc Q)
 
@@ -117,10 +117,10 @@ def merkleTerm (L : Layout) (εleaf pU : ℝ≥0∞) (Qp Q : ℕ) : ℝ≥0∞ :
 variable [Fintype Digest]
 
 /-- One side of the chain: the real game is within the Merkle term of the hybrid, both ways. -/
-theorem real_close_hyb_game {Γ : Game L} {samp : ProbComp (Fin L.maskDim → K)} {Qp : ℕ} {pU : ℝ≥0∞}
-    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound samp Qp pU εc) {εleaf : ℝ≥0∞}
+theorem real_close_hyb_game {Γ : Game L} {N2 : (Fin L.dv → E) → Prop} {samp : ProbComp (Fin L.maskDim → K)}
+    {Qp : ℕ} {pU : ℝ≥0∞} {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound N2 samp Qp pU εc) {εleaf : ℝ≥0∞}
     (hleaf : ∀ D, ∑' ω, Pr{let w ← samp}[w = ω] * leafErr keccakChain (rowOf L D ω) [] ≤ εleaf)
-    (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher) (Q : ℕ)
+    (D : Fin L.dataDim → K) (p : Fin L.dv → E) (hN : N2 p) (A : Layout.OpeningDistinguisher) (Q : ℕ)
     (hA : ∀ com o, QueryCostAtMost (A com o) permutationCallCost Q) :
     CloseF (realExp (Γ.setup D p) (Γ.G p A) [] Γ.d₀ samp) (hybExp (Γ.setup D p) (Γ.G p A) [] Γ.d₀ samp)
         (merkleTerm L εleaf pU Qp Q) ∧
@@ -128,7 +128,7 @@ theorem real_close_hyb_game {Γ : Game L} {samp : ProbComp (Fin L.maskDim → K)
         (merkleTerm L εleaf pU Qp Q) := by
   letI := Γ.decDS
   letI := Γ.decDA
-  obtain ⟨HF, hH0⟩ := hΓ.hist D p
+  obtain ⟨HF, hH0⟩ := hΓ.hist D p hN
   have hQ := hΓ.queries p A Q hA
   have h₁ := real_close_hyb (Γ.setup D p) [] Γ.d₀ samp HF hH0 (hΓ.revealed₀ D p) next_injective (2 ^ 1344)
     (by positivity) card_out_fibre (Γ.G p A) (Q + Qp) hQ
@@ -144,18 +144,18 @@ theorem real_close_hyb_game {Γ : Game L} {samp : ProbComp (Fin L.maskDim → K)
 /-- **Theorems 1 and 5 from a sound game** (`ZK_PLAIN_WHIR.md` §3, §9.2): one plain WHIR opening of data with
 equal claims, the distinguisher of at most `Q` calls of `π`, `π⁻¹` given the commitment and the opening, within
 `2 (εleaf + (Q + Qp) β) + εc Q`. -/
-theorem openingZK_of_game {Γ : Game L} {samp : ProbComp (Fin L.maskDim → K)} {Qp : ℕ} {pU : ℝ≥0∞}
-    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound samp Qp pU εc) {εleaf : ℝ≥0∞}
+theorem openingZK_of_game {Γ : Game L} {N2 : (Fin L.dv → E) → Prop} {samp : ProbComp (Fin L.maskDim → K)}
+    {Qp : ℕ} {pU : ℝ≥0∞} {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound N2 samp Qp pU εc) {εleaf : ℝ≥0∞}
     (hleaf : ∀ D, ∑' ω, Pr{let w ← samp}[w = ω] * leafErr keccakChain (rowOf L D ω) [] ≤ εleaf) :
-    L.OpeningZK fun Q ↦ 2 * merkleTerm L εleaf pU Qp Q + εc Q := by
-  intro D D' p hp A Q hA
+    L.OpeningZK N2 fun Q ↦ 2 * merkleTerm L εleaf pU Qp Q + εc Q := by
+  intro D D' p hN hp A Q hA
   have side : ∀ D₁ D₂ : Fin L.dataDim → K, L.dataValue D₁ p = L.dataValue D₂ p →
       Pr{let b ← L.openExp D₁ p A}[b = true] ≤
         Pr{let b ← L.openExp D₂ p A}[b = true] + (2 * merkleTerm L εleaf pU Qp Q + εc Q) := by
     intro D₁ D₂ h₁₂
-    have c₁ := (real_close_hyb_game hΓ hleaf D₁ p A Q hA).1
-    have c₂ := hΓ.coupled D₁ D₂ p h₁₂ A Q hA
-    have c₃ := (real_close_hyb_game hΓ hleaf D₂ p A Q hA).2
+    have c₁ := (real_close_hyb_game hΓ hleaf D₁ p hN A Q hA).1
+    have c₂ := hΓ.coupled D₁ D₂ p hN h₁₂ A Q hA
+    have c₃ := (real_close_hyb_game hΓ hleaf D₂ p hN A Q hA).2
     have c := (c₁.trans c₂).trans c₃
     have := c.prEvent_le (· = true)
     rw [hΓ.represents D₁ p A, hΓ.represents D₂ p A]
