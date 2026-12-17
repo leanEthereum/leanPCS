@@ -133,7 +133,7 @@ theorem claimsAt5_lengths {logRows : ℕ} {stmt : Statement} {α s c0 c23 r : E}
   · cases h
   · obtain rfl := Option.some.inj h
     simp only [length_embedPoint, MaskKer.point, MaskKer.kernelBits, List.length_append, List.length_cons,
-      List.length_nil, List.length_take, List.length_drop, List.length_map, List.length_range, cellVars]
+      List.length_nil, List.length_take, List.length_drop, List.length_map, List.length_range, cellVars, coords5]
     refine ⟨?_, ?_, ?_⟩ <;> omega
 
 end PcsKS5.VH
