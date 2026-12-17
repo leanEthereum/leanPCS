@@ -23,10 +23,33 @@ WP-P of [`docs/LEAN_V5Z_PLAN.md`](../../docs/LEAN_V5Z_PLAN.md) §2(e). Build:
   `εRevealBad = |K|^11/|K|^padRows`), by the chain `realExperiment5 ≈ hyb5 true false ≈ hyb5 true true ≈ simulator5`
   (`zeroKnowledge_plain_of_steps`).
 
-**What remains**: the three steps are hypotheses, `StepW`, `StepT`, `StepReveal` (each a closeness of two concrete
-experiments above). `StepW`/`StepT` are Theorems 1 and 5 (`PlainZkTable.theorem1`, `theorem5`, numbers
-`two_merkleTerm_le`, WP-E's `BadBound … (9/2^128)`) **with the claim point chosen after the commitment**, lifted to
-v5z by a reduction running the rest of the proof with the witness; today's `OpeningZK` fixes the point first
-(`formal/V5zCore/README.md`, "Composition"). `StepReveal` is `Zk5Reveal.revealedUniform5` on v5z's tables, the
-answers' uniformity from the masks, and WP-O's Fiat–Shamir phase (as `formal/EndToEnd/ZK/PcsTrace.lean` does for the
-current protocol).
+**`StepReveal`, reduced** (`ZK5End.StepRevealProg`, `StepReveal`, `StepRevealMass`):
+
+- **The program** (`StepRevealProg`): with both tables simulated, the hybrid and the simulator are one program
+  (`phaseProg5` then `finish5`, `RProg` of `formal/EndToEnd/ZK/PcsTrace.lean`) with six reveal queries (`Rev5`: `W`'s
+  and `T`'s out-of-domain answers, `X, C, Y, V`). `hybrid_prove_eq`: the hybrid prover is the program answered by
+  `revAns5` (functions of the witness and `Coins5`); `simulator5_eq`: the simulator is it answered by uniform draws.
+  **The simulator now stops where the prover does**: the prover returns `none` when `T`'s correction `b` has a
+  vanishing denominator (`tableData`); that denominator is a public function of `α` (`denom5`, `quotientRaw_snd`,
+  `tableData_none_iff_denom5`), so `simulator5` checks it too (a change to `Defs.lean`, and to `Explicit.lean`'s
+  template). No error term is paid for it.
+- **`stepReveal_of`** (`StepReveal`): `RevealMass5 δ Good → PhaseGood5 ε Good → StepReveal (fun _ ↦ δ + ε)`, by
+  `RProg.trace_le_approx`: `RevealMass5` says the prover's six scalars at a good phase output's queries take its
+  answers with at least `1 − δ` of their uniform mass; `PhaseGood5` that the simulator's phase is good but with
+  probability `ε`.
+- **`revealMass5_of`** (`StepRevealMass`): `RevealMass5 δ (Good5 GW GT)` from `MaskWUniform GW` (`W`'s answer
+  uniform over `W`'s masks at `z ∈ GW`), `MaskTUniform GT` (the same for `T`) and `ValuesClose δ` (`X, C, Y, V`
+  within `δ` of uniform over the padding words at `s ∉ K`), by the coins' independence.
+  **`zeroKnowledge_plain_parts`**: the end theorem with `StepReveal` replaced by these four hypotheses (no free
+  Fiat–Shamir parameter: `[εRevealBad + εph]`, `εph` the bound of `PhaseGood5`).
+
+**What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
+`formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `ValuesClose εRevealBad` (`Zk5Reveal.revealedUniform5_lagrange`
+on v5z's columns: `valuesAt5`'s novel-basis evaluation as the Lagrange interpolant over `T'`, the padding rows at
+`point (2r), point (2r) + 1`); `MaskWUniform`, `MaskTUniform` (the masks' answer maps onto `E` at the points of
+`GW`, `GT`); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
+simulator's phase). WP-O's `Zk5FS` bounds the phase **with uniform roots over the lazily sampled permutation**
+(`challengePhase5`, `fiatShamirUniform5_closed`, `εfs5 ≤ 2^-163`); the simulator's roots are the Merkle hybrid's (the
+tree over fresh leaf digests, `simCommitPre`, under `progOracle` with no programmed edge yet): a bridge from that phase
+to `challengePhase5` (the root a fresh permutation output, as a tracked query) is needed before `PhaseGood5` follows
+at `εSinK + εfs5 +` the out-of-domain points' bad mass.

@@ -208,6 +208,25 @@ theorem revealMass5_of {δ : ℝ≥0∞} {GW GT : List E → Prop} (hW : MaskWUn
           (Pr{let y ← eDist}[y = oW] * Pr{let y ← eDist}[y = oT]) := by ring
       _ ≤ _ := mul_le_mul' hv' le_rfl
 
+/-! ### `StepReveal` and the end theorem from the parts -/
+
+/-- **`StepReveal` from its parts**: the masks' answers uniform at good points, `X, C, Y, V` within `δ` of uniform at
+`s ∉ K`, and the simulator's phase good but with probability `εph`. -/
+theorem stepReveal_parts {δ εph : ℝ≥0∞} {GW GT : List E → Prop} (hW : MaskWUniform GW) (hT : MaskTUniform GT)
+    (hV : ValuesClose δ) (hp : PhaseGood5 εph (Good5 GW GT)) : StepReveal fun _ ↦ δ + εph :=
+  stepReveal_of (revealMass5_of hW hT hV) hp
+
+/-- **v5z is zero knowledge over plain WHIR, `StepReveal` replaced by its parts** (no free Fiat–Shamir term): within
+`[εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] + [εRevealBad + εph]`, `εph` the probability that
+the simulator's challenge phase leaves `Good5 GW GT` (`PhaseGood5`). -/
+theorem zeroKnowledge_plain_parts {QpW QpT : ℕ} {εph : ℝ≥0∞} {GW GT : List E → Prop}
+    (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK)
+    (hW : MaskWUniform GW) (hT : MaskTUniform GT) (hV : ValuesClose εRevealBad)
+    (hp : PhaseGood5 εph (Good5 GW GT)) :
+    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
+      (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) + (εRevealBad + εph)) :=
+  zeroKnowledge_plain_of_steps hWs hTs (stepReveal_parts hW hT hV hp)
+
 end
 
 end V5z
