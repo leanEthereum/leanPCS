@@ -2,6 +2,7 @@
 -- New here (WP-M): the computable reading of `W` that v5z's extractor and the bridge share.
 import PcsQuotient5.Index
 import PcsQuotient5.Layout
+import Kc5Circuit.Padded
 
 /-!
 # `W`'s cells, read off its table (computable)
@@ -13,8 +14,8 @@ odd ones `ṽ` there (`Prover.lean`'s `columnCoeffs` inverted):
 
 * `dataOfW5`: the `2^24` data words of a `2^26`-word table;
 * `cellsOfW5`: the `2^24` cell values, `ũ` and `ṽ` evaluated on `T'` (`Domain.values 23 0`);
-* `halfCircuit22`: the deployed half circuit (`membership 22`, its padded wiring), whose `wiringTable5` the setup
-  commits (the index, `24` variables).
+* `halfCircuit22`: the deployed half circuit (`membership 22`, its padded wiring as `Kc5Circuit` transcribes it),
+  whose `wiringTable5` the setup commits (the index, `24` variables).
 -/
 
 namespace PcsBridge5
@@ -33,7 +34,12 @@ def cellsOfW5 (entries : Array K) : Array K :=
   let vv := values 23 0 (d.extract (2 ^ 23) (2 ^ 24))
   Array.ofFn (n := 2 ^ 24) fun c ↦ if c.val % 2 = 0 then uv.getD (c.val / 2) 0 else vv.getD (c.val / 2) 0
 
-/-- **The deployed half circuit**: `membership 22` with its padded wiring (`HalfCircuit.of`). -/
-def halfCircuit22 : HalfCircuit := HalfCircuit.of (membership 22)
+/-- **The deployed half circuit**: `membership 22` with its padded wiring as `formal/Kc5Circuit` transcribes it
+(`Kc5Circuit.paddedSigma`, the wiring of the padded rows: the σ of `Kc5Deployed.deployedParams5`, on which the pole
+condition is proved). Statement5's `HalfCircuit.of (membership 22)` uses its own transcription
+(`PcsQuotient5.paddedSigma`, `half::padded_sigma`'s loop); both are differential-tested against the Rust, and their
+agreement is an evaluated check. The setup commits this circuit's `wiringTable5`, so the index the theorems use is
+the one `deployedParams5` carries. -/
+def halfCircuit22 : HalfCircuit := ⟨membership 22, Kc5Circuit.paddedSigma (membership 22)⟩
 
 end PcsBridge5
