@@ -48,7 +48,9 @@ theorem paddedRows_size (c : Circuit) : (paddedRows c).size = c.rows.size := by
 theorem paddedRows_getD (c : Circuit) (r : ℕ) (hr : r < c.rows.size) :
     (paddedRows c).getD r idle = if r < c.usedRows then c.rows.getD r idle else freeRow := by
   unfold paddedRows
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dif_pos hr, Option.getD_some]
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dif_pos hr, Option.getD_some,
+    Array.getElem?_eq_getElem hr]
+  rfl
 
 /-! ## The deployed circuit's padded rows -/
 
@@ -57,11 +59,11 @@ def usedR : ℕ := qr.2.rows.size + 504
 
 theorem usedR_eq : usedR = qr.2.rows.size + 504 := rfl
 
-theorem usedR_le : usedR ≤ 2 ^ 22 - 16 := by rw [usedR_eq]; exact size_lt_random
+theorem usedR_le : usedR ≤ 2 ^ 22 - 16 := (le_of_eq usedR_eq).trans size_lt_random
 
-theorem usedR_ge : 11 ≤ usedR := by have := S_ge; rw [usedR_eq]; omega
+theorem usedR_ge : 11 ≤ usedR := S_ge.trans ((Nat.le_add_right _ 504).trans (le_of_eq usedR_eq.symm))
 
-theorem S_lt_usedR : qr.2.rows.size < usedR := by rw [usedR_eq]; omega
+theorem S_lt_usedR : qr.2.rows.size < usedR := (Nat.lt_add_of_pos_right (by norm_num)).trans_le (le_of_eq usedR_eq.symm)
 
 theorem logRows_eq : (membership 22).logRows = 22 := by rw [membership_eq]; rfl
 
@@ -91,6 +93,7 @@ theorem prows_getD (r : ℕ) (hr : r < 2 ^ 22) : PR.getD r idle = pRow r := by
 theorem closedRow_pad {r : ℕ} (h1 : usedR ≤ r) (h2 : r < 2 ^ 22) :
     closedRow r = idle ∨ ∃ k, closedRow r = (RandomShape.of k).row := by
   have hu := usedR_ge
+  have hU := usedR_eq
   by_cases hR : 2 ^ 22 - 16 ≤ r
   · exact Or.inr ⟨_, closedRow_random (by omega) hR⟩
   · left
@@ -156,18 +159,18 @@ theorem pslot_out (r : ℕ) : slotOfCell PR (4 * r + 3) = some (3 + r) := by
 theorem pslot_used {c : ℕ} (hc : c < 4 * usedR) : slotOfCell PR c = slotOfCell (membership 22).rows c := by
   have hu := usedR_le
   have hr : c / 4 < 2 ^ 22 := by omega
+  have h' : c / 4 < usedR := by omega
   unfold slotOfCell
   rw [prows_getD _ hr, rows_getD _ hr]
-  unfold pRow
-  rw [if_pos (by omega)]
+  simp only [pRow, if_pos h']
 
 /-- A padding row's `X`, `Y`, `C` cells read nothing. -/
 theorem pslot_pad {c : ℕ} (h1 : 4 * usedR ≤ c) (h2 : c < 4 * 2 ^ 22) (h3 : c % 4 ≠ 3) : slotOfCell PR c = none := by
   have hr : c / 4 < 2 ^ 22 := by omega
+  have h' : ¬ c / 4 < usedR := by omega
   unfold slotOfCell
   rw [prows_getD _ hr]
-  unfold pRow
-  rw [if_neg (by omega)]
+  simp only [pRow, if_neg h']
   simp only [freeRow, kSlot]
   split_ifs <;> first | rfl | omega
 
@@ -199,7 +202,8 @@ theorem sigP_fixed {c : ℕ} (h1 : 4 * usedR ≤ c) (h2 : c < 4 * 2 ^ 22) : sigP
   · have e : c = 4 * (c / 4) + 3 := by omega
     have hs : slotOfCell PR c = some (3 + c / 4) := by rw [e, pslot_out]; congr 2; omega
     obtain ⟨hlt, hsl⟩ := sigma_slot _ _ pcell_slots_lt hc' hs
-    rw [← sigP_eq, prows_size] at hlt hsl
+    rw [← sigP_eq] at hlt hsl
+    rw [prows_size] at hlt
     rcases pslot_row hlt hsl with h | ⟨-, h⟩
     · omega
     · omega
@@ -212,7 +216,8 @@ theorem sigP_used {c a : ℕ} (hc : c < 4 * usedR) (h : slotOfCell (membership 2
   have hc' : c < 4 * PR.size := by rw [prows_size]; omega
   rw [← pslot_used hc] at h
   obtain ⟨hlt, hsl⟩ := sigma_slot _ _ pcell_slots_lt hc' h
-  rw [← sigP_eq, prows_size] at hlt hsl
+  rw [← sigP_eq] at hlt hsl
+  rw [prows_size] at hlt
   have hU : sigP c < 4 * usedR := by
     by_contra hU
     by_cases h3 : sigP c % 4 = 3
