@@ -5,6 +5,7 @@ import Kc5Circuit.Honest
 import Kc5Circuit.Labels
 import Kc5Circuit.Deployed
 import Kc5Circuit.Pole
+import Kc5Circuit.RowCount
 
 /-!
 # `Kc5Circuit`: v5z's circuit on the half domain (WP-K1 of `docs/LEAN_V5Z_PLAN.md`)

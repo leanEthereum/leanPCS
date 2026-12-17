@@ -16,7 +16,8 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
 * `zeroKnowledge` (`ZK5End`): zero knowledge of the deployed prover over **plain WHIR** (no `PcsZeroKnowledge`
   hypothesis), under the named hypotheses still open.
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
-* `poleCondition` (`Kc5Circuit`): (P5z) of the deployed circuit, proved from its structure.
+* `poleCondition`, `rowCount` (`Kc5Circuit`): (P5z) of the deployed circuit, proved from its structure; its
+  used rows counted in the kernel.
 -/
 
 namespace V5z.End
@@ -40,13 +41,13 @@ theorem ksBound_le (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
     Soundness5.ksBound5 Q ≤ ((Q + 2 ^ 22 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 126 + (2 : ℝ≥0∞)⁻¹ ^ 378 :=
   Soundness5.ksBound5_le Q hQ
 
-/-- **v5z is statistically zero knowledge over plain WHIR** (`V5z.Values.zeroKnowledge_plain_values`,
+/-- **v5z is statistically zero knowledge over plain WHIR** (`V5z.Values.zeroKnowledge_plain_closed`,
 `formal/ZK5End`): the deployed prover (`realPcs`, leanerVM `mumbai`'s plain WHIR prover on the masked layouts, the
 masks and padding words uniform) against the explicit simulator `simulator5` with its programmed oracle `progOracle`,
 within `[εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] + [εRevealBad + εph]`. **No
-`PcsZeroKnowledge` hypothesis.** It assumes, until they are discharged:
+`PcsZeroKnowledge` hypothesis**; the revealed values' closeness is proved (`valuesClose_closed`, the row count
+`Kc5Circuit.usedR_eq_count` in the kernel). It assumes, until they are discharged:
 
-* `hU`: `Kc5Circuit.usedR ≤ 3,878,615` (true by evaluation, `kc5-dump-circuit`; the kernel knows `≤ 4,002,627`);
 * `hWs`, `hTs`: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z);
 * `hW`, `hT`: `MaskWUniform GW`, `MaskTUniform GT` (each table's out-of-domain answer uniform over its masks at the
   good points);
@@ -55,12 +56,11 @@ within `[εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] + 
 
 Deployed masks come from ChaCha12 keyed by a Keccak-256 KDF: in deployment the property is computational. -/
 theorem zeroKnowledge {QpW QpT : ℕ} {εph : ℝ≥0∞} {GW GT : List E → Prop}
-    (hU : Kc5Circuit.usedR ≤ V5zCore.usedRows)
     (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK)
     (hW : MaskWUniform GW) (hT : MaskTUniform GT) (hp : PhaseGood5 εph (Good5 GW GT)) :
     ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
       (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) + (εRevealBad + εph)) :=
-  V5z.Values.zeroKnowledge_plain_values hU hWs hTs hW hT hp
+  V5z.Values.zeroKnowledge_plain_closed hWs hTs hW hT hp
 
 /-- **The v5z contract is v5z's verifier** (`Evm5.evm_accepts_iff_verifyWith`, `formal/Evm5`): on the calldata
 (`321` bytes) of a statement and a proof, with the circuit's commitment `index` in storage and the deployed
@@ -79,6 +79,11 @@ theorem contract_iff_verifier (index : Commitment) (stmt : Statement) (proof : P
 (nothing evaluated). No hypothesis. -/
 theorem poleCondition : Kc5Deployed.deployedParams5.P5z :=
   Kc5Deployed.p5z_deployed
+
+/-- **The deployed circuit uses `3,878,615` rows** (`Kc5Circuit.usedR_eq_count`, a structural count in the kernel),
+so the `315,689` padding rows fit in `2^22`. No hypothesis. -/
+theorem rowCount : Kc5Circuit.usedR = 3878615 :=
+  Kc5Circuit.usedR_eq_count
 
 end V5z.End
 
@@ -101,3 +106,7 @@ end V5z.End
 /-- info: 'V5z.End.poleCondition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.poleCondition
+
+/-- info: 'V5z.End.rowCount' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.rowCount
