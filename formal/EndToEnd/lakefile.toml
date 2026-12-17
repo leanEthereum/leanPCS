@@ -412,6 +412,7 @@ leanOptions = { warningAsError = true }
 name = "MerkleHide"
 srcDir = "../MerkleHide"
 globs = ["MerkleHide", "MerkleHide.+"]
+
 # v5z's soundness algebra (`docs/LEAN_V5Z_PLAN.md` WP-J1, WP-J2; `docs/membership/V5Z_POLES.md`): cleared numerators
 # at distinct labels, the linear copy argument's residues, the merge by `Y³ ∉ K`, the residue equations, the peeling
 # (P5z)'s theorem and the first challenge's `(2n + d)/|E|` count, proving `V5zCore.Kc5`'s statements.
@@ -451,6 +452,15 @@ leanOptions = { warningAsError = true }
 name = "MaskBad"
 srcDir = "../MaskBad"
 globs = ["MaskBad", "MaskBad.+"]
+# WP-C of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskHA`): Lemma 3 for `W`'s `h, a` layout (`docs/ZK_PLAIN_WHIR.md` §3):
+# under (N0)–(N5), every data difference with a zero claim is cancelled in the plain WHIR view by a mask
+# (`V5zCore.Layout.Cancels`), and (V5)'s first block is free (`BlockFree`).
+[[lean_lib]]
+name = "MaskHA"
+srcDir = "../MaskHA"
+globs = ["MaskHA", "MaskHA.+"]
+leanOptions = { warningAsError = true }
+
 # WP-D of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskKer`): Lemma 6 of `docs/ZK_PLAIN_WHIR.md` §9 for `T`'s kernel layout
 # with partner lanes (`V5zCore.tLayout`): `KConds → Cancels` and `BlockFree`, the masks in the sparse `M` of §9.4;
 # (C2) = (K3a) by kernel evaluation.
