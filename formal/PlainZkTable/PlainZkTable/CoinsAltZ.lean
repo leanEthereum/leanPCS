@@ -81,6 +81,63 @@ theorem root_of_firstBlock {c c' : Commitment} {claim claim' : Claim} (h : 136 �
   simpa [pcsClaimBytes, List.getElem?_append_right, List.getElem?_append_left, digestBytes_len, hk,
     List.getD_eq_getElem?_getD] using hb
 
+/-! ## Masses in the top answer -/
+
+theorem prEvent_exists_mem_le {γ : Type} (D : ProbComp γ) (P : γ → KeccakState → Prop) (p : ℝ≥0∞)
+    (hP : ∀ e, Pr{let u ← D}[P u e] ≤ p) :
+    ∀ l : List KeccakState, Pr{let u ← D}[∃ e ∈ l, P u e] ≤ l.length * p
+  | [] => by rw [(prEvent_eq_zero_iff _ _).2 fun _ _ ⟨e, he, _⟩ ↦ List.not_mem_nil he]; exact zero_le
+  | a :: l => by
+    calc Pr{let u ← D}[∃ e ∈ a :: l, P u e] ≤ Pr{let u ← D}[P u a ∨ ∃ e ∈ l, P u e] :=
+          prEvent_mono _ _ _ fun u ⟨e, he, h⟩ ↦ by
+            rcases List.mem_cons.1 he with rfl | he
+            · exact Or.inl h
+            · exact Or.inr ⟨e, he, h⟩
+      _ ≤ p + l.length * p := (prEvent_or_le _ _ _).trans (add_le_add (hP a) (prEvent_exists_mem_le D P p hP l))
+      _ = (a :: l).length * p := by rw [List.length_cons, Nat.cast_succ]; ring
+
+theorem prEvent_digestOf (d : Digest) : Pr{let y ← uState}[PcsQuotient.EndToEnd.digestOf y = d] ≤ pmax := by
+  have h := prEvent_uState_digest (fun d ↦ oodX 0 d 0) (oodX_inj_root 0 0) (oodX 0 d 0)
+  refine le_trans (prEvent_mono _ _ (fun y ↦ oodX 0 (PcsQuotient.EndToEnd.digestOf y) 0 = oodX 0 d 0)
+    fun y hy ↦ ?_) h
+  rw [hy]
+
+open Classical in
+/-- **The claim's first block, any out-of-domain answer, is fresh** after the top answer `y`, but for `2^-192` an
+edge. -/
+theorem prEvent_firstBlock_inDom (x : KeccakState) (s : Edges × A) (claim : Claim)
+    (hc : ∀ a r, 136 ≤ (pcsClaimBytes ⟨r, a⟩ claim).length) :
+    Pr{let y ← uState}[∃ a, inDom ((x, y) :: s.1, s.2)
+      (Zk5FS.firstBlock (pcsClaimBytes ⟨PcsQuotient.EndToEnd.digestOf y, a⟩ claim))] ≤
+      (s.1.length + 1) * pmax := by
+  have key : ∀ z : KeccakState, Pr{let y ← uState}[∃ a,
+      Zk5FS.firstBlock (pcsClaimBytes ⟨PcsQuotient.EndToEnd.digestOf y, a⟩ claim) = z] ≤ pmax := by
+    intro z
+    by_cases hz : ∃ r a, Zk5FS.firstBlock (pcsClaimBytes ⟨r, a⟩ claim) = z
+    · obtain ⟨r, a, hra⟩ := hz
+      refine le_trans (prEvent_mono _ _ _ fun y hy ↦ ?_) (prEvent_digestOf r)
+      obtain ⟨a', ha'⟩ := hy
+      exact root_of_firstBlock (c := ⟨_, a'⟩) (c' := ⟨r, a⟩) (hc _ _) (hc _ _) (ha'.trans hra.symm)
+    · push Not at hz
+      rw [(prEvent_eq_zero_iff _ _).2 fun y _ ⟨a, ha⟩ ↦ hz _ a ha]
+      exact zero_le
+  calc Pr{let y ← uState}[∃ a, inDom ((x, y) :: s.1, s.2)
+        (Zk5FS.firstBlock (pcsClaimBytes ⟨PcsQuotient.EndToEnd.digestOf y, a⟩ claim))]
+      ≤ Pr{let y ← uState}[(∃ a, Zk5FS.firstBlock (pcsClaimBytes ⟨PcsQuotient.EndToEnd.digestOf y, a⟩ claim) = x) ∨
+          ∃ e ∈ s.1.map Prod.fst, ∃ a,
+            Zk5FS.firstBlock (pcsClaimBytes ⟨PcsQuotient.EndToEnd.digestOf y, a⟩ claim) = e] := by
+        refine prEvent_mono _ _ _ fun y ⟨a, ha⟩ ↦ ?_
+        rcases (inDom_cons _ _ _ _ _).1 ha with h | h
+        · exact Or.inl ⟨a, h.symm⟩
+        · exact Or.inr ⟨_, mem_of_inDom h, a, rfl⟩
+    _ ≤ pmax + (s.1.length : ℝ≥0∞) * pmax := by
+        refine (prEvent_or_le _ _ _).trans (add_le_add (key x) ?_)
+        have := prEvent_exists_mem_le uState (fun y e ↦ ∃ a,
+          Zk5FS.firstBlock (pcsClaimBytes ⟨PcsQuotient.EndToEnd.digestOf y, a⟩ claim) = e) pmax key
+          (s.1.map Prod.fst)
+        simpa using this
+    _ = (s.1.length + 1) * pmax := by ring
+
 end
 
 end V5zCore.PlainZkTable.CoinsAlt
