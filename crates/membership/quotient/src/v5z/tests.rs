@@ -1,0 +1,440 @@
+// Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+//! v5z's tests: completeness, the claims against the committed tables, the layouts (the masks invisible to the
+//! claims, present in the openings' rows), the cheating prover's absorbed errors, the index's correction
+//! polynomials, and (ignored by default) the real membership circuit.
+
+use primitives::field::{F64, F192};
+use primitives::test_rng::Rng;
+
+use super::circuit::{HalfCircuit, pins, pole_condition_holds};
+use super::index::Index;
+use super::layout::{self, MASK_GROUPS, MASK_RUN, kernel_index};
+use super::prover::{Proved, Randomness, prove_with_randomness, prove_with_seed};
+use super::verifier::{Openings, open, stream, verify, verify_openings};
+use crate::circuit::{PUBLIC_ROWS, anchor_cell};
+use crate::domain::point;
+use crate::opening::{self, Commitment};
+use crate::protocol::tests::{toy, toy_cells, toy_statement};
+use crate::statement::Statement;
+use crate::transcript::Proof;
+
+/// The tests' cheating prover: the honest prover with a bad witness's errors absorbed into `h` after `α`
+/// ([`cheat::absorb`], [`cheat::spill`]), as `crate::protocol`'s.
+pub(crate) mod cheat {
+    use std::cell::Cell;
+
+    use primitives::field::{F64, F192};
+
+    use super::super::circuit::{pins, rows_vanishing};
+    use super::super::index::Index;
+    use super::super::verifier::y3;
+    use crate::circuit::{PUBLIC_ROWS, anchor_values};
+    use crate::domain::point;
+    use crate::statement::Statement;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(crate) enum Cheat {
+        Honest,
+        /// The errors absorbed into `h` on `T'`, `y h`'s coefficient `n'` dropped.
+        Absorb,
+        /// The same, the coefficient `n'` put in `P`'s digit 1 (read through `ζ = Z' y`, not `Z'`).
+        AbsorbSpill,
+        /// The same, then `Σ_{T'} h` made zero at one point, which the identity then misses.
+        AbsorbBalance,
+    }
+
+    thread_local! {
+        static HOW: Cell<Cheat> = const { Cell::new(Cheat::Honest) };
+    }
+
+    pub(crate) fn with<R>(how: Cheat, f: impl FnOnce() -> R) -> R {
+        HOW.set(how);
+        let out = f();
+        HOW.set(Cheat::Honest);
+        out
+    }
+
+    /// `h(y) += Y^3 e(y) / (D_u D_v)(y)` at every error: a row's gate error `G_r` at `y = point(2r)` times
+    /// `Z_{R'}(1) = τ_0`, a pin's `ũ(p_k) + v_k` at `p_k` times `(Z'/Z_{P'})(p_k) D_v(p_k) = λ_k D_v(p_k)` (`Z'`'s
+    /// linear coefficient is 1), so that `q` is a polynomial whatever the witness.
+    pub(crate) fn absorb(index: &Index, statement: &Statement, u: &[F64], v: &[F64], alpha: F192, mut h: [&mut [F64]; 3]) {
+        let how = HOW.get();
+        if how == Cheat::Honest {
+            return;
+        }
+        let np = u.len();
+        let gamma = point(np);
+        let tau0 = rows_vanishing(np.trailing_zeros() as usize)[0];
+        let (_, lambda) = pins();
+        let values = anchor_values(&statement.words());
+        let d = |j: usize| {
+            let y = point(j);
+            let du = (alpha + F192::from(y)) * (alpha + F192::from(index.su_vals[j]));
+            let dv = (alpha + F192::from(y + gamma)) * (alpha + F192::from(index.sv_vals[j]));
+            (du, dv)
+        };
+        let mut add = |j: usize, e: F192| {
+            for (h, c) in h.iter_mut().zip([e.c0, e.c1, e.c2]) {
+                h[j] += F64(c);
+            }
+        };
+        for r in 0..np / 2 {
+            let j = 2 * r;
+            let g = v[j] + v[j + 1] + u[j + 1] + u[j] * u[j + 1];
+            if !g.is_zero() {
+                let (du, dv) = d(j);
+                add(j, (y3() * F192::from(tau0 * g)) * (du * dv).inv());
+            }
+        }
+        for k in 0..PUBLIC_ROWS {
+            let j = 2 * k + 1;
+            let e = lambda[k] * (u[j] + values[k]);
+            if !e.is_zero() {
+                let (du, _) = d(j);
+                add(j, (y3() * F192::from(e)) * du.inv());
+            }
+        }
+        if how == Cheat::AbsorbBalance {
+            for h in h.iter_mut() {
+                let sum = h.iter().fold(F64::ZERO, |acc, &x| acc + x);
+                h[np / 2] += sum;
+            }
+        }
+    }
+
+    pub(crate) fn spill(overflow: [F64; 3]) -> [F64; 3] {
+        if HOW.get() == Cheat::AbsorbSpill { overflow } else { [F64::ZERO; 3] }
+    }
+}
+
+use cheat::Cheat;
+
+struct Setup {
+    circuit: HalfCircuit,
+    index: Index,
+    commitment: Commitment,
+    statement: Statement,
+    cells: Vec<F64>,
+}
+
+fn setup(rng: &mut Rng) -> Setup {
+    let circuit = HalfCircuit::of(&toy());
+    let index = Index::new(&circuit);
+    let commitment = Commitment::of(index.commit());
+    let x: [u8; 32] = std::array::from_fn(|_| rng.next_u64() as u8);
+    let statement = toy_statement(&x);
+    let cells = toy_cells(&toy(), &x);
+    Setup { circuit, index, commitment, statement, cells }
+}
+
+fn seed(rng: &mut Rng) -> [u8; 32] {
+    std::array::from_fn(|_| rng.next_u8())
+}
+
+fn random_e(rng: &mut Rng) -> F192 {
+    F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64())
+}
+
+/// A table's `2^n` words from the committed leading lanes.
+fn whole(words: &[F64], n: usize) -> Vec<F64> {
+    let mut w = words.to_vec();
+    w.resize(1 << n, F64::ZERO);
+    w
+}
+
+/// Whether each claim holds on its committed table.
+fn truth(index: &Index, proved: &Proved) -> [bool; 3] {
+    let c = &proved.claims;
+    [(proved.tables.witness.words(), &c.witness), (index.wiring(), &c.wiring), (proved.tables.table.words(), &c.copy)]
+        .map(|(words, claim)| opening::evaluate(words, &claim.point) == claim.value)
+}
+
+/// `T` without its masks: in every group and position, the `a = 0` slots less `μ κ` (`μ` the slot `(1,1)` word) and
+/// the `a = 1` slots cleared.
+fn unmask(t: &[F64], m: usize) -> Vec<F64> {
+    let mut d = t.to_vec();
+    let run = 1usize << layout::kernel_bits(m);
+    for g in 0..32 {
+        for x in 0..run {
+            let mu = d[kernel_index(m, 3, 0, g, x)];
+            d[kernel_index(m, 0, 0, g, x)] += mu;
+            d[kernel_index(m, 2, 0, g, x)] += mu;
+            d[kernel_index(m, 3, 0, g, x)] = F64::ZERO;
+            for f in 0..4 {
+                d[kernel_index(m, f, 1, g, x)] = F64::ZERO;
+            }
+        }
+    }
+    d
+}
+
+/// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
+/// [`stream`] says; an opening of one claim does not open another; a changed revealed value leaves a false witness
+/// or wiring claim; a proof read against another statement leaves a false claim.
+#[test]
+fn claims_hold_for_a_witness() {
+    let mut rng = Rng::new(0x5A);
+    let s = setup(&mut rng);
+    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    assert_eq!(truth(&s.index, &proved), [true; 3]);
+    let st = &proved.proof.stream;
+    assert_eq!(st.len(), stream::LEN);
+    assert_eq!([st[stream::WITNESS_OOD], st[stream::TABLE_OOD]], [proved.commitments.witness.ood, proved.commitments.table.ood]);
+    let log_rows = s.circuit.log_rows;
+    let openings = open(&proved.tables, &proved.claims, &s.index);
+    assert_eq!(verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &openings), Ok(()));
+    let mut swapped = Openings(openings.0.clone());
+    swapped.0.swap(0, 2);
+    assert!(verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &swapped).is_err());
+
+    // A revealed value changed: X, C, Y, V fail the witness claim, next_u, next_v the wiring claim.
+    for at in stream::ROW_VALUES..stream::LEN {
+        let mut changed = proved.proof.stream.clone();
+        changed[at] += random_e(&mut rng);
+        let (_, claims) = verify(&s.commitment, &s.statement, &Proof { stream: changed }, log_rows).expect("a reduction");
+        let (words, claim) = if at < stream::NEXT {
+            (proved.tables.witness.words(), &claims.witness)
+        } else {
+            (s.index.wiring(), &claims.wiring)
+        };
+        assert_ne!(opening::evaluate(words, &claim.point), claim.value, "scalar {at}");
+    }
+
+    // Another statement.
+    let mut other = s.statement;
+    other.root[5] ^= 0x01;
+    let wrong = prove_with_seed(&s.circuit, &s.index, &s.commitment, &other, &s.cells, &seed(&mut rng));
+    assert!(truth(&s.index, &wrong).contains(&false));
+}
+
+/// The layouts: `W`'s data sits at [`pcs_claim::mask::data_index`] and every other word is a mask; `T`'s masks are
+/// in the kernel `N` (the `a = 0` slots' mask a multiple of `κ`, the slot `(1,1)` empty of data), dense in the first
+/// [`MASK_GROUPS`] groups and below [`MASK_RUN`] elsewhere, and **invisible to `T`'s claim** (the unmasked table
+/// takes the claim's value) though not to a random point; `P = B_0 + ζ B_1` has `B_0(0) = 0` and `B_1` constant.
+#[test]
+fn the_tables_are_laid_out() {
+    let mut rng = Rng::new(0x1A);
+    let s = setup(&mut rng);
+    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    let m = s.circuit.cells().trailing_zeros() as usize;
+    let np = 1usize << (m - 1);
+
+    // W: the data words are the columns' coefficients (ũ's top one, coefficient n' − 1, in place).
+    let w = whole(proved.tables.witness.words(), m + 2);
+    // Below the padding rows the columns are the cells'.
+    let used = 2 * s.circuit.used_rows;
+    let data: Vec<F64> = (0..2 * np).map(|j| w[pcs_claim::mask::data_index(m + 2, j)]).collect();
+    let (mut du, mut dv) = (data[..np].to_vec(), data[np..].to_vec());
+    crate::ntt::values(&mut du, F64::ZERO);
+    crate::ntt::values(&mut dv, F64::ZERO);
+    assert_eq!(&du[..used], (0..used).map(|j| s.cells[2 * j]).collect::<Vec<_>>());
+    assert_eq!(&dv[..used], (0..used).map(|j| s.cells[2 * j + 1]).collect::<Vec<_>>());
+    // The padding rows' gates hold, their cells not the witness's zeros.
+    for r in s.circuit.padding_rows() {
+        let (x, y, c, v) = (du[2 * r], dv[2 * r], du[2 * r + 1], dv[2 * r + 1]);
+        assert_eq!(v, y + c + x * c);
+        assert!(!x.is_zero() && !y.is_zero() && !c.is_zero());
+    }
+    // T.
+    let t = whole(proved.tables.table.words(), m + 4);
+    let run = 1usize << layout::kernel_bits(m);
+    for g in 0..32 {
+        let dense = g < MASK_GROUPS;
+        for x in [0, 1, MASK_RUN - 1, MASK_RUN, run - 1] {
+            let masked = dense || x < MASK_RUN;
+            for f in 0..4 {
+                assert_eq!(!t[kernel_index(m, f, 1, g, x)].is_zero(), masked, "a = 1, group {g}, position {x}, slot {f}");
+            }
+            assert_eq!(!t[kernel_index(m, 3, 0, g, x)].is_zero(), masked, "μ, group {g}, position {x}");
+        }
+    }
+    let d = unmask(&t, m);
+    let claim = &proved.claims.copy;
+    assert_eq!(opening::evaluate(&d, &claim.point), claim.value, "the unmasked table takes the claim's value");
+    let diff: Vec<F64> = t.iter().zip(&d).map(|(&a, &b)| a + b).collect();
+    assert_eq!(opening::evaluate(&diff, &claim.point), F192::ZERO, "the masks are invisible to the claim");
+    let z: Vec<F192> = (0..m + 4).map(|_| random_e(&mut rng)).collect();
+    assert_ne!(opening::evaluate(&diff, &z), F192::ZERO, "but not to a random point");
+    // P's digit 0 has no constant term (`y h`); its digit 1 is one word (b) a limb.
+    for l in 0..3 {
+        let f = layout::LIMB_SLOT[l];
+        assert!(d[kernel_index(m, f, 0, 16, 0)].is_zero(), "B_0(0) = 0, limb {l}");
+        assert!(!d[kernel_index(m, f, 0, 24, 0)].is_zero(), "b, limb {l}");
+        for g in 24..32 {
+            assert!((0..run).all(|x| (g == 24 && x == 0) || d[kernel_index(m, f, 0, g, x)].is_zero()), "B_1, group {g}");
+        }
+    }
+}
+
+/// The openings' level-0 rows show the masks: in a row of `T` every lane is nonzero (the partner lanes `a = 1` and
+/// the empty groups would be zero without them), and `W`'s and `T`'s openings are of `m + 2` and `m + 4` variables.
+#[test]
+fn the_openings_rows_carry_the_masks() {
+    let mut rng = Rng::new(0x0E);
+    let s = setup(&mut rng);
+    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    let openings = open(&proved.tables, &proved.claims, &s.index);
+    let m = s.circuit.cells().trailing_zeros() as usize;
+    assert_eq!(proved.claims.witness.point.len(), m + 2);
+    assert_eq!(proved.claims.copy.point.len(), m + 4);
+    for (k, proof) in [(0, &openings.0[0]), (2, &openings.0[2])] {
+        let rows = &proof.merkle[0].leaf_data;
+        assert!(rows.len() > 100, "queried rows");
+        for row in rows {
+            assert_eq!(row.len(), 64);
+            assert!(row.iter().all(|w| !w.is_zero()), "opening {k}: every lane of a row is masked or data");
+        }
+    }
+    // Without the masks, half of T's lanes (a = 1) are zero: their rows' words would be.
+    let t = unmask(&whole(proved.tables.table.words(), m + 4), m);
+    let zero = pcs_claim::zero_lanes(&t, 1 << (m - 2));
+    assert_eq!(zero.iter().filter(|&&z| z).count(), 32 + 7);
+}
+
+/// The index: `D_u D_v = Σ_k α^k E_k` from its coefficients equals the product of `σ_u, σ_v` at a random point; the
+/// `b` correction's denominator is a nonzero polynomial; the pole condition holds.
+#[test]
+fn the_index_holds_d_u_d_v() {
+    let mut rng = Rng::new(0x1D);
+    let circuit = HalfCircuit::of(&toy());
+    assert!(pole_condition_holds(&circuit.sigma));
+    let index = Index::new(&circuit);
+    let np = circuit.cells() / 2;
+    let (z, alpha) = (random_e(&mut rng), random_e(&mut rng));
+    let novel = |f: &[F64], at: F192| {
+        let digits: Vec<F192> = std::iter::successors(Some(at), |&w| Some(w * w + w)).take(f.len().trailing_zeros() as usize).collect();
+        crate::protocol::evaluate_interleaved(f, 1, &digits)[0]
+    };
+    let (su, sv) = (novel(&index.su_c, z), novel(&index.sv_c, z));
+    let gamma = F192::from(point(np));
+    let direct = (alpha + z) * (alpha + su) * (alpha + z + gamma) * (alpha + sv);
+    // X_{2n'} at z: w_{m}(z).
+    let x2n = std::iter::successors(Some(z), |&w| Some(w * w + w)).nth(np.trailing_zeros() as usize + 1).unwrap();
+    let e: Vec<F192> = (0..3).map(|k| novel(&index.e[k], z)).collect();
+    let mut e3 = index.e3.clone();
+    e3.resize(2 * np, F64::ZERO);
+    let via = e[0] + x2n.mul_base(index.top) + alpha * e[1] + alpha * alpha * e[2] + alpha * alpha * alpha * novel(&e3, z)
+        + alpha * alpha * alpha * alpha;
+    assert_eq!(via, direct);
+    assert!(index.b_denominator().iter().any(|c| !c.is_zero()));
+    // The pins are ũ-positions of the first rows' C cells.
+    let (p, _) = pins();
+    assert!((0..PUBLIC_ROWS).all(|k| p[k] == point(crate::half::label_index(anchor_cell(k), 2 * np))));
+}
+
+/// A cheating prover absorbs a bad witness's errors into `h` after `α` ([`cheat`]): the witness and wiring claims
+/// hold and the copy claim fails, whether it drops `y h`'s coefficient `n'`, spills it into `P`'s digit 1, or zeroes
+/// the sum at one point; for a gate's error (a row's output and its readers), a pin's, a copy's, a copy alone, and
+/// two equal gate errors in two padding rows. The negative control: two padding rows' `X` and `Y` cells made two
+/// 2-cycles (a wiring the pole condition refuses, and so [`Index::new`]): the same two errors cancel and every claim
+/// holds.
+#[test]
+fn absorbed_errors_fail_the_copy_claim() {
+    let mut rng = Rng::new(0xAB5);
+    let s = setup(&mut rng);
+    let base = Randomness::derive(&seed(&mut rng), &s.circuit, &s.commitment, &s.statement, &s.cells);
+    let run = |circuit: &HalfCircuit, index: &Index, cells: &[F64], randomness: &Randomness, how: Cheat| {
+        let commitment = Commitment::of(index.commit());
+        let proved = cheat::with(how, || prove_with_randomness(circuit, index, &commitment, &s.statement, cells, randomness));
+        truth(index, &proved)
+    };
+    const CHEATS: [Cheat; 3] = [Cheat::Absorb, Cheat::AbsorbSpill, Cheat::AbsorbBalance];
+    for how in CHEATS {
+        assert_eq!(run(&s.circuit, &s.index, &s.cells, &base, how), [true; 3], "{how:?}: a witness has no errors");
+    }
+    let sigma = &s.circuit.sigma;
+    let cycle_of = |start: usize| {
+        let mut cycle = vec![start];
+        let mut i = sigma[start] as usize;
+        while i != start {
+            cycle.push(i);
+            i = sigma[i] as usize;
+        }
+        cycle
+    };
+    let some_row = PUBLIC_ROWS + 256 + 9000;
+    assert!(some_row < s.circuit.used_rows);
+    let (r1, r2) = (s.circuit.used_rows + 1, s.circuit.used_rows + 2);
+    let first = s.circuit.used_rows;
+    type Tamper<'a> = &'a dyn Fn(&mut Vec<F64>, &mut Randomness);
+    let cases: [(&str, Tamper); 5] = [
+        ("gate", &|cells, _| cycle_of(4 * some_row + 3).into_iter().for_each(|i| cells[i] += F64::ONE)),
+        ("pin", &|cells, _| cycle_of(anchor_cell(2)).into_iter().for_each(|i| cells[i] += F64::ONE)),
+        ("copy", &|cells, _| cells[4 * some_row] += F64::ONE),
+        ("copy only", &|cells, _| {
+            cells[4 * some_row + 1] += F64::ONE;
+            cells[4 * some_row + 3] += F64::ONE;
+        }),
+        ("two padding gates", &|_, r| {
+            r.padding[r1 - first][3] += F64::ONE;
+            r.padding[r2 - first][3] += F64::ONE;
+        }),
+    ];
+    for (name, tamper) in cases {
+        let (mut cells, mut randomness) = (s.cells.clone(), base.clone());
+        tamper(&mut cells, &mut randomness);
+        for how in CHEATS {
+            assert_eq!(run(&s.circuit, &s.index, &cells, &randomness, how), [true, true, false], "{name}, {how:?}");
+        }
+    }
+
+    // The negative control.
+    let mut broken = s.circuit.clone();
+    for (a, b) in [(4 * r1, 4 * r2), (4 * r1 + 1, 4 * r2 + 1)] {
+        broken.sigma[a] = b as u32;
+        broken.sigma[b] = a as u32;
+    }
+    assert!(!pole_condition_holds(&broken.sigma));
+    let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Index::new(&broken)));
+    assert!(refused.is_err(), "the index refuses the wiring");
+    let unchecked = Index::new_unchecked(&broken);
+    let mut randomness = base.clone();
+    // The two rows' X and Y equal (their copies hold), their gates honest: a witness of the broken circuit.
+    let [x, y, c, _] = randomness.padding[r1 - first];
+    randomness.padding[r2 - first] = [x, y, c, y + c + x * c];
+    assert_eq!(run(&broken, &unchecked, &s.cells, &randomness, Cheat::Absorb), [true; 3], "a witness");
+    randomness.padding[r1 - first][3] += F64::ONE;
+    randomness.padding[r2 - first][3] += F64::ONE;
+    assert_eq!(run(&broken, &unchecked, &s.cells, &randomness, Cheat::Absorb), [true; 3], "the two errors cancel");
+}
+
+/// A size outside `2^13 .. 2^22` rows is rejected before anything is read.
+#[test]
+fn unsupported_sizes_are_rejected() {
+    let statement = Statement { y: [1; 32], root: [2; 32] };
+    let index = Commitment { root: [0; 32], ood: F192::ZERO };
+    let proof = Proof { stream: vec![F192::ZERO; stream::LEN] };
+    for log_rows in [0, 12, 23, 40] {
+        assert_eq!(verify(&index, &statement, &proof, log_rows).err(), Some(crate::protocol::VerifyError::Shape));
+    }
+    for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {
+        assert!(super::table_vars(log_rows).iter().all(|&n| (opening::MIN_VARIABLES..=opening::MAX_VARIABLES).contains(&n)));
+    }
+}
+
+/// The real membership circuit (`2^22` rows) and a random secret: three true claims, the openings verify, the pole
+/// condition and the index's checks hold. Ignored by default (`cargo test --release -p quotient --lib v5z --
+/// --ignored`).
+#[test]
+#[ignore = "the real circuit: cargo test --release -p quotient --lib v5z -- --ignored"]
+fn completeness_on_membership() {
+    use crate::circuit::{membership, membership_inputs};
+    use crate::statement::{DEPTH, Secret};
+    let mut rng = Rng::new(0x7E);
+    let circuit = membership();
+    let half = HalfCircuit::of(&circuit);
+    let index = Index::new(&half);
+    let commitment = Commitment::of(index.commit());
+    let secret = Secret {
+        x: std::array::from_fn(|_| rng.next_u64() as u8),
+        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
+        directions: rng.next_u64() as u32,
+    };
+    let statement = secret.statement();
+    let cells = circuit.cells(&membership_inputs(&secret));
+    let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed(&mut rng));
+    assert_eq!(truth(&index, &proved), [true; 3]);
+    let openings = open(&proved.tables, &proved.claims, &index);
+    assert_eq!(verify_openings(half.log_rows, &commitment, &proved.commitments, &proved.claims, &openings), Ok(()));
+    println!("padding rows: {}", half.padding_rows().len());
+}
