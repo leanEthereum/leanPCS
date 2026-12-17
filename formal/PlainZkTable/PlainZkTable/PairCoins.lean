@@ -125,14 +125,14 @@ theorem pairCoinsT : PairCoinsT := by
 
 /-- **Theorem 1** for `W`'s layout, the pairs' coins discharged (`pairCoinsW`): only the game's soundness. -/
 theorem theorem1' [Fintype Digest] [SampleableType (Fin wLayout.maskDim → K)] {Γ : Game wLayout} {Qp : ℕ}
-    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound ($ᵗ (Fin wLayout.maskDim → K)) Qp pBlock εc) :
-    Theorem1 fun Q ↦ 2 * merkleTerm wLayout (leafBound (2 ^ 21)) pBlock Qp Q + εc Q :=
+    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound N2W ($ᵗ (Fin wLayout.maskDim → K)) Qp pBlock εc) :
+    Theorem1 N2W fun Q ↦ 2 * merkleTerm wLayout (leafBound (2 ^ 21)) pBlock Qp Q + εc Q :=
   theorem1 hΓ pairCoinsW
 
 /-- **Theorem 5** for `T`'s layout, the pairs' coins discharged (`pairCoinsT`): only the game's soundness. -/
 theorem theorem5' [Fintype Digest] [SampleableType (Fin tLayout.maskDim → K)] {Γ : Game tLayout} {Qp : ℕ}
-    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound ($ᵗ (Fin tLayout.maskDim → K)) Qp pBlock εc) :
-    Theorem5 fun Q ↦ 2 * merkleTerm tLayout (leafBound (2 ^ 23)) pBlock Qp Q + εc Q :=
+    {εc : ℕ → ℝ≥0∞} (hΓ : Γ.Sound N2T ($ᵗ (Fin tLayout.maskDim → K)) Qp pBlock εc) :
+    Theorem5 N2T fun Q ↦ 2 * merkleTerm tLayout (leafBound (2 ^ 23)) pBlock Qp Q + εc Q :=
   theorem5 hΓ pairCoinsT
 
 end
