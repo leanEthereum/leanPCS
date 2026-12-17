@@ -126,6 +126,27 @@ the end statements to use are `theorem1_of_prefix`, `theorem5_of_prefix`.
 * The adaptive form with the second world's table chosen after the point (the simulator's table): here `D'` is
   fixed in advance, and the point may be read off the state (`shifts_adaptive`).
 
+## The adaptive game (`Adapt*.lean`)
+
+The claim chosen **after** the commitment (`ZK5End.StepWT`'s `AdaptiveSim`). **`adaptOpenExp L op D mid post E₀`**:
+from the permutation's edges `E₀` (the environment's run before the commitment), the mask uniform, the table
+committed (`commitmentWith`), the environment's `mid` on the commitment (a verdict, or its state and an input `i`),
+the honest opening (`proveClaimWith`) of `op t com i`, then `post`. The opening forms: `claimOp` (the environment's
+commitment and claim, as `StepWT`'s real world opens them), `bclaimOp` (the same, its point of at most `n`
+coordinates), `pointOp` (a data point, the value the table's: `openExp`'s claim at a point chosen late).
+
+* **`adaptTGame`** (a `TGame`, its `p` and `A` dummies, the environment a parameter): its data oracle replays the
+  honest prover after the leaf digests in **two phases** (`adaptOracle`): the commitment (`commitH`: level 0's nodes,
+  the out-of-domain point; answered as the commitment only), then on the input `i` the opening (`openH`); the game
+  (`adaptG`) drives the first, runs `mid`, hands over `i`, drives the second, runs `post`.
+* **`adaptOpenExp_represents`** (`=ᵈ`, any `E₀`, `6 ≤ n ≤ 64`, any form whose points have at most `len i`
+  coordinates): `adaptOpenExp L op D mid post E₀ =ᵈ realExp (Γ.setup D p) (Γ.G p A) E₀ Γ.d₀ ($ᵗ _)`, `Γ =
+  adaptGame L op len rev mid post`; `adaptRepresents_W`, `adaptRepresents_T`. By `run_adaptG` (driving the oracle is
+  running the prover's two phases, `run_driveA`) and `model_eq_adaptRef`.
+* **`adaptGame_queries`**: at most `Qm + Qq + (qpc n + qpo V)` calls (`mid` `Qm`, `post` `Qq`, points of at most `V`
+  coordinates); at `V = n ≤ 28` at most `Qm + Qq + qp n` (`qpc_add_qpo_le`; `adaptQueries_W`, `adaptQueries_T`, for
+  `bclaimOp` and `pointOp`).
+
 ## Build
 
 ```sh
