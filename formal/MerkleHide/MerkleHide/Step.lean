@@ -30,11 +30,6 @@ def hidIn (c : Chain S Row Dg L) (row : Fin N → Row) (ys : Ys N L S) (R : Fins
 def hidOut (ys : Ys N L S) (R : Finset (Fin N)) (z : S) : Prop :=
   ∃ i ∉ R, ∃ k, ys i k = z
 
-theorem CloseF.map {γ δ : Type} {A B : ProbComp γ} {ε : ℝ≥0∞} (h : CloseF A B ε) (f : γ → δ) :
-    CloseF (f <$> A) (f <$> B) ε := by
-  rw [map_eq_bind_pure_comp, map_eq_bind_pure_comp]
-  exact h.bind_right _
-
 variable [DecidableEq S] [Fintype S] [SampleableType S]
 
 /-- **A fresh draw avoiding the revealed chains' states is close to one avoiding every chain's**, within the

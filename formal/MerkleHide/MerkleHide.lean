@@ -5,6 +5,7 @@ import MerkleHide.Lookup
 import MerkleHide.Step
 import MerkleHide.Count
 import MerkleHide.Avg
-import MerkleHide.Keccak
 import MerkleHide.Bound
 import MerkleHide.IdealHyb
+import MerkleHide.Leaves
+import MerkleHide.Keccak

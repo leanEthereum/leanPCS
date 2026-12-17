@@ -23,6 +23,12 @@ namespace MerkleHide
 
 open PcsQuotient.EndToEnd (CloseF)
 
+/-- A common map keeps closeness. -/
+theorem CloseF.map {γ δ : Type} {A B : ProbComp γ} {ε : ℝ≥0∞} (h : CloseF A B ε) (f : γ → δ) :
+    CloseF (f <$> A) (f <$> B) ε := by
+  rw [map_eq_bind_pure_comp, map_eq_bind_pure_comp]
+  exact h.bind_right _
+
 section Cost
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {σ α β : Type}
