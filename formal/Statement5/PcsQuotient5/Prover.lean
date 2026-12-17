@@ -144,7 +144,10 @@ def tableData (np : ℕ) (qC ddC hC : Array E) (top : K) : Option MaskKer.TData 
       let a1 := (divX high).map (· + qTop)
       let a := (q.extract 0 np) ++ a1
       let b0 := mulX hC
-      some ⟨limbs a, limbs b0, fun l ↦ limbOf b l⟩
+      -- The limb arrays made once (the layout reads them at every word).
+      let qs : Array (Array K) := #[limbs a 0, limbs a 1, limbs a 2]
+      let ps : Array (Array K) := #[limbs b0 0, limbs b0 1, limbs b0 2]
+      some ⟨fun l ↦ qs.getD l #[], fun l ↦ ps.getD l #[], fun l ↦ limbOf b l⟩
 
 /-- **The values at `s`** (step 5): `X, C, Y, V` and `next_u, next_v`. -/
 def valuesAt5 (c : HalfCircuit) (uC vC : Array K) (s : E) : (Fin 4 → E) × E × E :=

@@ -73,71 +73,96 @@ def limbCoordinates : (E × E) × E :=
 /-- **`y3`**: `Y³ = Y + 1`. -/
 def y3 : E := ey + 1
 
+/-! ### The claims' pieces, in `Kc5`'s terms
+
+The claims' values are written with `formal/Kc5`'s reading of them (`wRead5` is `Kc5.wRead`, `restAt5` the `rest` of `Kc5.copyCheck`), so
+that "the claims hold" unfolds to `Kc5.Accepts5` (WP-M): the witness value is `N' · wRead c₀ c₂₃ s (X, C, Y, V)`, the
+wiring value `N ((1 + r) next_u + r next_v)`, the copy value `ε N (1 + ζ)⁻¹ (ζ + D_u D_v)⁻¹ s · rest`, `rest` the
+`rest` of `Kc5.copyCheck` at `θ = Y³` with `(Z'/Z_{P'})(s)(X + v(s))` and `Z_{R'+1}(s)` evaluated (`pinnedAt5`,
+`rowsNextAt5`). -/
+
+/-- `Kc5.partials`: the partial values `(u₀, u₁, v₀, v₁)` of `(X, C, Y, V)` at `s`, `u₁ = X + C`, `u₀ = X + s u₁`. -/
+def partials5 (s : E) (x : Fin 4 → E) : Fin 4 → E :=
+  ![x 0 + s * (x 0 + x 1), x 0 + x 1, x 2 + s * (x 2 + x 3), x 2 + x 3]
+
+/-- `Kc5.rankOne`: the witness claim's rank-one point `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)`. -/
+def rankOne5 (c0 c23 : E) : Fin 4 → E :=
+  ![(1 + c23) * (1 + c0), (1 + c23) * c0, c23 * (1 + c0), c23 * c0]
+
+/-- `Kc5.wRead` (`Bridge.lean`: `wRead5_eq`): the witness claim's reading of `x = (X, C, Y, V)` at `s`. -/
+def wRead5 (c0 c23 s : E) (x : Fin 4 → E) : E := ∑ j, rankOne5 c0 c23 j * partials5 s x j
+
+/-- `w_k(s)`, `k ≤ h`: `w₀ = s`, `w_{k+1} = w_k² + w_k`; `w_h = Z'(s)`. -/
+def wAt5 (s : E) (h k : ℕ) : E := (digitsOf s h).getD k 0
+
+/-- `N' = Π_{1 ≤ k < h} (1 + w_k(s))⁻¹`, the witness claim's scale. -/
+def normRest5 (s : E) (h : ℕ) : E := (List.range' 2 (h - 2)).foldl (fun acc k ↦ acc * (1 + wAt5 s h k)⁻¹)
+  (1 + wAt5 s h 1)⁻¹
+
+/-- `N = N' (1 + s)⁻¹`, the wiring and copy claims' scale. -/
+def normAll5 (s : E) (h : ℕ) : E := normRest5 s h * (1 + wAt5 s h 0)⁻¹
+
+/-- The coordinates `p_k = w_k(s) / (1 + w_k(s))`, `k < h`. -/
+def coords5 (s : E) (h : ℕ) : List E := (List.range h).map fun k ↦ wAt5 s h k * (1 + wAt5 s h k)⁻¹
+
+/-- `(X + v)/Z_{P'}` at `s`: `X Π_k (s + p_k)⁻¹ + Σ_k v_k λ_k (s + p_k)⁻¹`, the words, then the constants `0` (no
+term), `1`, `3` (`reduce`'s `pinned`). -/
+def pinnedAt5 (stmt : Statement) (s x : E) : E :=
+  (List.range publicRows).foldl
+    (fun acc k ↦
+      if k < publicWords then
+        acc + ofK (stmt.words.getD k 0) * ofK (pinWeights5.getD k 0) * (s + ofK (pinPoints5.getD k 0))⁻¹
+      else if anchorValues [] k = 0 then acc
+      else acc + ofK (pinWeights5.getD k 0 * anchorValues [] k) * (s + ofK (pinPoints5.getD k 0))⁻¹)
+    (x * (List.range publicRows).foldl (fun acc k ↦ acc * (s + ofK (pinPoints5.getD k 0))⁻¹) 1)
+
+/-- `Z_{R'+1}(s) = Z_{R'}(s + 1) = τ₀ + Σ_{k < h} τ_k w_k(s)`. -/
+def rowsNextAt5 (s : E) (h : ℕ) : E :=
+  let tau := rowsVanishing5 h
+  (List.range h).foldl (fun acc k ↦ acc + ofK (tau.getD k 0) * wAt5 s h k) (ofK (tau.getD 0 0))
+
+/-- **`rest(s)`** as `Kc5.copyCheck` writes it, `θ` the merge constant (`Y³`), `kap = (Z'/Z_{P'})(s)(X + v(s))`,
+`zr1 = Z_{R'+1}(s)`. -/
+def restAt5 (θ α s γ nU nV kap zr1 : E) (vals : Fin 4 → E) : E :=
+  let du := (α + s) * (α + nU)
+  let dv := (α + s + γ) * (α + nV)
+  let G := vals 2 + vals 3 + vals 1 + vals 0 * vals 1
+  vals 0 * (s + nU) * dv + vals 2 * (s + γ + nV) * du + θ * (kap * dv + zr1 * G)
+
+/-- The challenge is degenerate (`VerifyError::Degenerate`): a zero among `1 + w_k(s)` (`k < h`), `1 + ζ`,
+`ζ + D_u D_v`, `s + p_k`, `s`, `Z'(s)`. -/
+def degenerate5 (h : ℕ) (α s nU nV : E) : Bool :=
+  let z := wAt5 s h h
+  let zeta := z * s
+  let gamma : E := ofK (point (2 ^ h))
+  let dd := (α + s) * (α + nU) * ((α + s + gamma) * (α + nV))
+  let denominators : List E := (List.range h).map (fun k ↦ 1 + wAt5 s h k) ++ [1 + zeta, zeta + dd] ++
+    pinPoints5.map (fun p ↦ s + ofK p)
+  denominators.any (· = 0) || s = 0 || z = 0
+
 /-! ### The claims at given challenges (`reduce`, `v5z/verifier.rs`) -/
 
 /-- **The claims of a proof at the challenges** `α, s, c₀, c₂₃, r`, the values `X, C, Y, V` and `next_u, next_v`,
-or `none` if a denominator vanishes (`VerifyError::Degenerate`). Line by line `reduce` after its transcript reads. -/
+or `none` if a denominator vanishes (`VerifyError::Degenerate`): `reduce` after its transcript reads, its values
+in `Kc5`'s terms (above). -/
 def claimsAt5 (logRows : ℕ) (stmt : Statement) (α s c0 c23 r : E) (vals : Fin 4 → E) (nextU nextV : E) :
     Option Claims :=
   let m := cellVars logRows
   let h := m - 1
-  -- `w_k(s)`, `k ≤ h`: `w_h = Z'(s)`.
-  let w := digitsOf s h
-  let wAt (k : ℕ) : E := w.getD k 0
-  let z := wAt h
-  let zeta := z * s
-  let gamma : E := ofK (point (2 ^ h))
-  let du := (α + s) * (α + nextU)
-  let dv := (α + s + gamma) * (α + nextV)
-  let dd := du * dv
-  -- One inversion: `1 + w_k` (`k < h`), `1 + ζ`, `ζ + D_u D_v`, `s + p_k`; `s` and `Z'(s)` only checked nonzero.
-  let denominators : List E := (List.range h).map (fun k ↦ 1 + wAt k) ++ [1 + zeta, zeta + dd] ++
-    pinPoints5.map (fun p ↦ s + ofK p)
-  if denominators.any (· = 0) || s = 0 || z = 0 then none
+  if degenerate5 h α s nextU nextV then none
   else
-    let inv (k : ℕ) : E := (denominators.getD k 1)⁻¹
-    let p : List E := (List.range h).map fun k ↦ wAt k * inv k
-    let zetaInverse := inv h
-    let copyInverse := inv (h + 1)
-    let pinInverse (k : ℕ) : E := inv (h + 2 + k)
-    let nRest := (List.range' 2 (h - 2)).foldl (fun acc k ↦ acc * inv k) (inv 1)
-    let nAll := nRest * inv 0
-    let x := vals 0
-    let c := vals 1
-    let y := vals 2
-    let v := vals 3
-    -- The witness claim.
-    let bu := x + c
-    let bv := y + v
-    let au := x + s * bu
-    let av := y + s * bv
-    let c01 := 1 + c0
-    let witnessValue := nRest * ((1 + c23) * (c01 * au + c0 * bu) + c23 * (c01 * av + c0 * bv))
-    let witnessPoint := [c0] ++ (p.drop 1).take (h - 1) ++ [c23]
-    -- The wiring claim.
-    let wiringValue := nAll * ((1 + r) * nextU + r * nextV)
-    let wiringPoint := p ++ [r]
-    -- The copy claim: `rest(s)`.
-    let gate := y + v + c + x * c
-    let tau := rowsVanishing5 h
-    let zRowsNext := (List.range h).foldl (fun acc k ↦ acc + ofK (tau.getD k 0) * wAt k) (ofK (tau.getD 0 0))
-    let pubWords := stmt.words
-    -- `(X + v)/Z_{P'} = X Π_k 1/(s + p_k) + Σ_k v_k λ_k/(s + p_k)`: the words, then the constants `0` (no term),
-    -- `1`, `3`.
-    let pinned := (List.range publicRows).foldl
-      (fun acc k ↦
-        if k < publicWords then acc + ofK (pubWords.getD k 0) * ofK (pinWeights5.getD k 0) * pinInverse k
-        else if anchorValues [] k = 0 then acc
-        else acc + ofK (pinWeights5.getD k 0 * anchorValues [] k) * pinInverse k)
-      (x * (List.range publicRows).foldl (fun acc k ↦ acc * pinInverse k) 1)
-    let rest := x * (s + nextU) * dv + y * (s + gamma + nextV) * du + y3 * (z * pinned * dv + zRowsNext * gate)
-    let copyValue := limbCoordinates.2 * nAll * zetaInverse * s * rest * copyInverse
-    let kappa := dd * copyInverse
-    let copyPoint := MaskKer.point m p limbCoordinates.1.1 limbCoordinates.1.2 (zeta * zetaInverse) kappa
+    let z := wAt5 s h h
+    let zeta := z * s
+    let gamma : E := ofK (point (2 ^ h))
+    let dd := (α + s) * (α + nextU) * ((α + s + gamma) * (α + nextV))
+    let p := coords5 s h
+    let rest := restAt5 y3 α s gamma nextU nextV (z * pinnedAt5 stmt s (vals 0)) (rowsNextAt5 s h) vals
     some
-      { witness := ⟨MaskHA.embedPoint witnessPoint, witnessValue⟩
-        wiring := ⟨wiringPoint, wiringValue⟩
-        copy := ⟨copyPoint, copyValue⟩ }
+      { witness := ⟨MaskHA.embedPoint ([c0] ++ (p.drop 1).take (h - 1) ++ [c23]),
+          normRest5 s h * wRead5 c0 c23 s vals⟩
+        wiring := ⟨p ++ [r], normAll5 s h * ((1 + r) * nextU + r * nextV)⟩
+        copy := ⟨MaskKer.point m p limbCoordinates.1.1 limbCoordinates.1.2 (zeta * (1 + zeta)⁻¹) (dd * (zeta + dd)⁻¹),
+          limbCoordinates.2 * normAll5 s h * (1 + zeta)⁻¹ * s * rest * (zeta + dd)⁻¹⟩ }
 
 /-! ### The reduction's verifier, over a permutation -/
 
