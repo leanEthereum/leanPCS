@@ -44,15 +44,13 @@ theorem pairShift_of_blockFree {m nq : ℕ} (c : OpenCoins L.n m nq) (p : Fin L.
     have := congrArg (fun v : View L.n m nq ↦ v.rows k) hv
     simpa only [view, h0] using this
   funext j
-  simp only [firstBlock, hrow, Pi.zero_apply]
+  simp [firstBlock, hrow]
 
 /-- The first input of leaf `i`'s chain is the state of its first block. -/
 theorem start_rowOf (D : Fin L.dataDim → K) (r : Fin L.maskDim → K) (i : Fin (nLeaves L)) :
     keccakChain.start (rowOf L D r i) = firstState (firstBlock (L.table D r) i.val) := by
   rw [start_eq_firstState _ (by rw [length_rowOf]; omega)]
   congr 1
-  funext j
-  simp [rowOf, firstBlock, List.getD_eq_getElem?_getD, show j.val < 64 by omega]
 
 theorem table_add_mask (D : Fin L.dataDim → K) (r ρ : Fin L.maskDim → K) :
     L.table D (r + ρ) = L.table D r + L.maskOf ρ := by
@@ -71,7 +69,11 @@ theorem prEvent_firstBlock_eq [SampleableType (Fin L.maskDim → K)] (D : Fin L.
       refine ⟨ρ, fun r _ ↦ ⟨rfl, ?_⟩⟩
       rw [table_add_mask, Layout.firstBlock_add, Layout.firstBlock_add, hi, hj]
       abel) 0
-  simpa only [true_and, sub_eq_zero, probEvent_const, one_mul, if_true] using key
+  have hT : Pr{let r ← ($ᵗ (Fin L.maskDim → K) : ProbComp _)}[True] = 1 := by
+    rw [prEvent_eq_tsum_ite]
+    simp only [ite_true]
+    exact tsum_prEvent_eq_one _
+  simpa only [true_and, sub_eq_zero, hT, one_mul] using key
 
 open Classical in
 /-- **The leaves' collisions, averaged over a uniform mask**: under `PairShift i j` for every pair `j < i` of
@@ -103,10 +105,10 @@ theorem expect_leafErr_le [SampleableType (Fin L.maskDim → K)] [Fintype Keccak
     · rcases hi with hi | ⟨j, hj, he⟩
       · simp at hi
       · rw [start_rowOf, start_rowOf, firstState_injective.eq_iff] at he
-        refine le_trans ?_ (Finset.single_le_sum (f := fun j ↦ ind i j ω) (fun _ _ ↦ zero_le _)
+        refine le_trans ?_ (Finset.single_le_sum (f := fun j ↦ ind i j ω) (fun _ _ ↦ zero_le)
           (Finset.mem_univ j))
         simp [ind, hj, he]
-    · exact zero_le _
+    · exact zero_le
   have hleaf : ∀ ω, leafErr keccakChain (rowOf L D ω) [] ≤ (∑ i, ∑ j, ind i j ω) + B := by
     intro ω
     unfold leafErr
@@ -125,7 +127,7 @@ theorem expect_leafErr_le [SampleableType (Fin L.maskDim → K)] [Fintype Keccak
     · simp [ind, hji]
   calc ∑' ω, Pr{let w ← X}[w = ω] * leafErr keccakChain (rowOf L D ω) []
       ≤ ∑' ω, Pr{let w ← X}[w = ω] * ((∑ i, ∑ j, ind i j ω) + B) :=
-        ENNReal.tsum_le_tsum fun ω ↦ mul_le_mul_left' (hleaf ω) _
+        ENNReal.tsum_le_tsum fun ω ↦ by gcongr; exact hleaf ω
     _ = ∑' ω, Pr{let w ← X}[w = ω] * (∑ i, ∑ j, ind i j ω) + B := by
         rw [expect_add X (fun ω ↦ ∑ i, ∑ j, ind i j ω) (fun _ ↦ B), expect_const]
     _ = ∑ i, ∑ j, ∑' ω, Pr{let w ← X}[w = ω] * ind i j ω + B := by

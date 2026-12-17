@@ -36,8 +36,11 @@ namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec Common MerkleHide MerkleHide.KeccakLeaf
-open PcsQuotient PcsQuotient.EndToEnd (CloseF)
+open PcsQuotient
+open PcsQuotient.EndToEnd (CloseF)
 open scoped ENNReal
+
+set_option linter.style.haveILetI false
 
 noncomputable section
 
