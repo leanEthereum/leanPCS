@@ -478,3 +478,12 @@ name = "Zk5Reveal"
 srcDir = "../Zk5Reveal"
 globs = ["Zk5Reveal", "Zk5Reveal.+"]
 leanOptions = { warningAsError = true }
+
+# WP-O of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5FS`): v5z's Fiat–Shamir phase in the random-permutation model (the
+# transcript `membership-v5z`, its challenges and revealed scalars near-uniform; the openings' sponges), after
+# `ZK/PcsPhaseF` … `ZK/PcsFSClosed`.
+[[lean_lib]]
+name = "Zk5FS"
+srcDir = "../Zk5FS"
+globs = ["Zk5FS", "Zk5FS.+"]
+leanOptions = { warningAsError = true }
