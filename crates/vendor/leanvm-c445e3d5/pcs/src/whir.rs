@@ -1880,6 +1880,7 @@ pub fn dense_lane_inner_products_skipping(
 
 /// Whether `words` are all zero: or-ed 64 at a time (vectored), up to the first nonzero group. [Added here.]
 #[inline]
+#[cfg_attr(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")), allow(dead_code))]
 fn all_zero(words: &[F64]) -> bool {
     words.chunks(64).all(|c| c.iter().fold(0u64, |a, w| a | w.0) == 0)
 }

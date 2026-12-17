@@ -86,7 +86,10 @@ impl Fresh {
         assert_ne!(map, libc::MAP_FAILED, "mmap");
         let aligned = (map as usize).next_multiple_of(HUGE);
         // SAFETY: inside the mapping (a hint: its failure changes no value).
-        unsafe { libc::madvise(aligned as *mut libc::c_void, len * 8, libc::MADV_HUGEPAGE) };
+        #[cfg(target_os = "linux")]
+        unsafe {
+            libc::madvise(aligned as *mut libc::c_void, len * 8, libc::MADV_HUGEPAGE)
+        };
         Self { map, bytes, words: aligned as *mut F64, len }
     }
 
