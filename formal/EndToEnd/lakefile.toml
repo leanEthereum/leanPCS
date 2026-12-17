@@ -104,6 +104,38 @@ name = "ComposePcs"
 srcDir = "../ComposePcs"
 globs = ["ComposePcs", "ComposePcs.+"]
 
+# v5z's two-root chain (`formal/ComposePcs5`, WP-M): the wire, the chain of `reduceWith5`, the bad events with each
+# root's candidates pinned by its out-of-domain answer, the rounds of `formal/Kc5`.
+[[lean_lib]]
+name = "ComposePcs5"
+srcDir = "../ComposePcs5"
+globs = ["ComposePcs5", "ComposePcs5.+"]
+leanOptions = { warningAsError = true }
+
+# v5z's claims as `formal/Kc5`'s decision (`formal/PcsBridge5`, WP-M): the tables read as F1's messages
+# (`W`'s data, `T`'s limbs through the fixed weights, the index's `σ_u, σ_v`), `accepts_of_claims5`.
+[[lean_lib]]
+name = "PcsBridge5"
+srcDir = "../PcsBridge5"
+globs = ["PcsBridge5", "PcsBridge5.+"]
+leanOptions = { warningAsError = true }
+
+# v5z's deployed composition of the EIP's PCS claims (`formal/SoundPcs5`, WP-M): the openings at `26`, `24`, `28`
+# variables, the binding of `W`'s and `T`'s lists, the chain; `knowledgeSoundness_deployed_pcs5_of`.
+[[lean_lib]]
+name = "SoundPcs5"
+srcDir = "../SoundPcs5"
+globs = ["SoundPcs5", "SoundPcs5.+"]
+leanOptions = { warningAsError = true }
+
+# v5z's knowledge soundness end to end (`formal/Soundness5`, WP-M): the experiment, the verifier over Keccak-256,
+# the random-permutation transfer, the extractor; `V5z.knowledgeSoundness`.
+[[lean_lib]]
+name = "Soundness5"
+srcDir = "../Soundness5"
+globs = ["Soundness5", "Soundness5.+"]
+leanOptions = { warningAsError = true }
+
 # Completeness's proof layer, `formal/Completeness`.
 [[lean_lib]]
 name = "Completeness"
@@ -196,6 +228,13 @@ root = "PcsQuotient5Test.Differential"
 name = "membership-p5z-check"
 srcDir = "../Statement5"
 root = "PcsQuotient5Test.P5zCheck"
+
+# The two transcriptions of v5z's padded wiring agree on the deployed circuit (`PcsQuotient5.PaddedSigmaAgree`,
+# `formal/Soundness5/Soundness5/SigmaAgree.lean`), evaluated.
+[[lean_exe]]
+name = "membership-sigma-agree"
+srcDir = "../Soundness5"
+root = "Soundness5Test.SigmaAgree"
 
 # ---- The end-to-end libraries ----
 
