@@ -386,7 +386,7 @@ row's first block is uniform given the view.
 are a `K`-basis for `c'_g` except with probability `≤ 2^{-127}`, and three of their lanes for `c_u`), and at in-lane
 positions `< 2^{r+5}` elsewhere: stage 1's `H` on three positions `< 64`, stage 2 below `2^r`, stage 3's `U ⊗ V` with
 `V` on the `3m − 1 ≤ 5` high bits (N4) needs for `m = 2` out-of-domain points (three bits suffice for `m = 1`). So a
-prover draws about `5 · 4 · 2^{d−2}` words plus `5 · 28 · 2^{r+5}`: for `T` at `2^28`, about 12 M words, and `a = 1`
+prover draws about `5 · 4 · 2^{d−2}` words plus `5 · 28 · 2^{r+5}`: for `T` at `2^28`, about 22 M words, and `a = 1`
 lanes outside the four groups are almost all zero. The test asserts `ρ ∈ M` (`check_kernel_cancellation_at`).
 
 ### 9.5 The checks in code

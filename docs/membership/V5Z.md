@@ -78,7 +78,7 @@ computes `h` on `T'` (one inverse of `D_u D_v` a point), `P = y h`, `q` on the c
 - **witness**, on `W` at `embed_point(p)`: `p` has coordinate 0 `= c_0`, coordinates `1..22` those of `s` in the
   novel basis, coordinate 23 `= c_23`. It reads `(1 + c_23)[(1 + c_0) u_0 + c_0 u_1] + c_23[(1 + c_0) v_0 + c_0 v_1]`
   (times public scales), `u_0, u_1` (`v_0, v_1`) `ũ`'s (`ṽ`'s) partial evaluations with bit 0 fixed, which `X, C`
-  (`Y, V`) determine through `X = (1 + s) u_0 + s u_1`, `C = s u_0 + (1 + s) u_1`.
+  (`Y, V`) determine: `u_1 ∝ X + C`, `u_0 ∝ (1 + s) X + s C` (up to the public scales of bit 0's normalisation).
 - **wiring**, on the index at `s` with coordinate 23 `= r`: `(1 + r) next_u + r next_v`.
 - **copy**, on `T` at `embed`-style point: `s`'s coefficient coordinates, the limbs' fixed coordinates (weights `Y^2`,
   `Y`), `a = 0`, digit coordinate `ζ(s)/(1 + ζ(s))`, kind coordinate `k_s` with `k_s/(1 + k_s) = (D_u D_v)(s) / (s Z'(s))`
