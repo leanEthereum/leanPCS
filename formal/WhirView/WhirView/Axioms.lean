@@ -3,6 +3,7 @@
 import WhirView.Tree
 import WhirView.Factor
 import WhirView.Path
+import WhirView.PureLift
 
 /-! # The axiom checks of `WhirView` -/
 
@@ -50,3 +51,13 @@ info: 'WhirView.openAlpha_length' depends on axioms: [propext, Classical.choice,
 info: 'WhirView.openQ_length' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms WhirView.openQ_length
+
+/--
+info: 'WhirView.proveClaimWith_pure' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms WhirView.proveClaimWith_pure
+
+/--
+info: 'WhirView.commitmentWith_pure' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms WhirView.commitmentWith_pure

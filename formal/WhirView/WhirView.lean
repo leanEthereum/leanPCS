@@ -8,4 +8,5 @@ import WhirView.Queries
 import WhirView.Tree
 import WhirView.Factor
 import WhirView.Path
+import WhirView.PureLift
 import WhirView.Axioms
