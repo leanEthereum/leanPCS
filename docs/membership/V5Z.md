@@ -150,3 +150,72 @@ inversion (to measure).
 - The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): soundness, and zero knowledge with a model of plain
   WHIR's view in place of the `PcsZeroKnowledge` hypothesis.
 - An adversarial review before anything reaches `main`.
+
+## 7. Implementation
+
+`crates/membership/quotient/src/v5z/` (today's protocol, `protocol.rs`, untouched but for four helpers made
+crate-visible):
+
+| module | what |
+|---|---|
+| `circuit.rs` | `HalfCircuit` (today's circuit, every row from `used_rows` on a padding row: `half::padded_sigma`), `pole_condition_holds` (`half::peel(σ).complete()`, [`V5Z_POLES.md`](V5Z_POLES.md)), the pins at `point(2k + 1)`, `Z_{R'}`'s linearized coefficients `τ` (`Z_{R'+1}(y) = Z_{R'}(y) + τ_0`) |
+| `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words), their values on `T'` and on the coset's halves, `E_0 .. E_3` with `D_u D_v = Σ α^k E_k` (the correction's coefficients, `E_0`'s top `c_u c_v`), `Z'/Z_{P'}` on the coset; about 1 GiB at `2^22` rows |
+| `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `kernel_table` (`T`, §9: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< 2^11` elsewhere) |
+| `prover.rs` | `Randomness` (the padding rows' cells and the masks' key, derived as today's from an OS seed, the label and the cells' digest), `prove`: the columns, `W`, `h` on `T'`, `q` on the coset's halves (gate and pins with `Y^3`), the `b` correction, `A_1 = Q_h / y`, `P = y h + ζ b`, `T`, the revealed values |
+| `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one plain WHIR opening a claim), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |
+| `tests.rs` | below |
+
+**Tests** (`cargo test --release -p quotient --lib v5z`; the real circuit with `-- --ignored`):
+`claims_hold_for_a_witness` (the toy circuit, `2^17` rows: three true claims, the openings verify, swapped openings
+fail, each revealed value changed fails the witness or wiring claim, another statement fails);
+`the_tables_are_laid_out` (`W`'s data at `data_index` is the padded columns, the padding rows' gates hold; `T`'s masks
+lie where §9.4 puts them, `T` unmasked takes the copy claim's value, the masks alone read zero at the claim's point
+and not at a random one, `B_0(0) = 0`, `B_1 = b`); `the_openings_rows_carry_the_masks` (every opened row of `W` and
+`T` is nonzero in all 64 lanes; unmasked, 39 of `T`'s lanes are zero); `the_index_holds_d_u_d_v` (`Σ α^k E_k` is
+`D_u D_v` at a random point); `absorbed_errors_fail_the_copy_claim` (a cheating prover absorbing a gate's, a pin's,
+a copy's, a lone copy's or two padding rows' equal gate errors into `h`, dropping `y h`'s coefficient `n'`, spilling
+it into `P`'s digit 1 or balancing the sum at one point: witness and wiring claims hold, the copy claim fails; the
+negative control, two padding rows' `X` and `Y` cells made two 2-cycles, is refused by `Index::new`, and there the
+two errors cancel and every claim holds); `revealed_values_are_uniform_by_the_padding_rows` (below);
+`completeness_on_membership` (`2^22` rows, ignored by default, 2.4 s on 16 threads).
+
+**Timings** (`examples/v5z_bench.rs`, h4 = AMD EPYC 9355P, 2026-12-17, medians of five; the host shared, its cores
+4–7 idle; codewords kept, `V5Z_KEEP_CODEWORDS=0` to drop them):
+
+| | v5z | today's prover, same host (`cargo bench --bench membership`) |
+|---|---|---|
+| 4 threads (`taskset -c 4-7`) | **1.93 s** (reduction 1.27 s, openings 0.67 s; 2.05 s without kept codewords) | 1.96 s |
+| 8 threads (`taskset -c 0-7`) | **1.01 s** (reduction 0.66 s, openings 0.35 s) | 1.09 s |
+| peak memory | 12.0 GiB (7.6 GiB without kept codewords) | 5.9 GiB |
+| verifier | reduction 0.04 ms, openings 6.1 ms | |
+
+Stages on 4 threads (`BENCH_TRACING=1`, which adds a little): the randomness 0.01 s; `W`'s layout 0.04 s and
+commitment 0.19 s; `h` 0.04 s; `q` 0.16 s; the `b` correction and `A_1` 0.04 s; `T`'s layout 0.10 s and commitment
+0.83 s (the encoding of 64 lanes of `2^22`); the openings: `W` 0.13 s, the index 0.04 s, `T` 0.52 s. `T`'s encoding
+dominates; every lane is nonzero (the sparse masks reach all 64), so no lane is skipped.
+
+**Points the implementation settles or corrects**:
+
+- **The witness claim's partial evaluations** (§2): with `u_b` the multilinear's partial sums at bit 0 `= b`,
+  `ũ(s) = (u_0 + s u_1)/N'` and `ũ(s + 1) = (u_0 + (s + 1) u_1)/N'`, so `u_1 = N'(X + C)` and `u_0 = N'((1 + s) X +
+  s C)` (`N' = Π_{1 ≤ k < m−1} 1/(1 + w_k(s))`); §2's `X = (1 + s) u_0 + s u_1, C = s u_0 + (1 + s) u_1` is not this
+  relation. The binding argument (the rank-one points span `E^4`) is unchanged.
+- **The revealed values' uniformity** (§1, §4): a padding row's `Y` word enters `ṽ` at `y` and `y + 1` alike
+  (`L_j(s + 1) = L_{j ⊕ 1}(s)`, `L_j(s) = Z'(s)/(s + point(j))`), so the `Y` words move `Y` and `V` by the same amount:
+  they make `Y` uniform (rank 3) and leave `Y + V` fixed. `Y + V` is reached through the gate's product: given the
+  padding rows' `X` words, their `C` words move `(X, C, Y + V)` by `(L_{2r+1}, L_{2r}, (1 + X_r)(L_{2r} + L_{2r+1}))`,
+  rank 9 over `K` at random `s` (`revealed_values_are_uniform_by_the_padding_rows`, which also checks these formulas
+  against the prover). So "`Y, V` affine in the padding rows' `Y` words" (§4) must read: `(X, C, Y + V)` uniform by the
+  `C` words given the `X` words (a bad set that includes `X` words with too few distinct values of `1 + X_r`), then `Y`
+  by the `Y` words. `V5Z_HIDING.md` should argue it in this order.
+- **`T`'s dense masks** are `5 · 4 · 2^20 ≈ 21 M` words at `2^28` (plus `5 · 28 · 2^11`), not the "about 11 M" of
+  [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4.
+- **Randomness**: the masks and the padding rows come from ChaCha12 (a CSPRNG) keyed by a Keccak-256 KDF of an OS seed
+  (`layout::random_fill`, `prover::Randomness::derive`): zero knowledge is then computational; the theorem's
+  statistical form needs them truly random.
+- **`q`'s degree `2n'`** after the correction (coefficient `2n'` = `b c_u c_v`) is held as `Q_h = Q_h' + q_{2n'}(Z' +
+  1)`, `A_1 = (Q_h' + q_{2n'})/y + q_{2n'} Σ_{j<n'} X_j`, as today's `b_2`.
+
+**Remaining**: the contract (`reduce` is generic in its scalar for it) and its gas; the Lean port; an adversarial
+review; a sparse-mask-aware encoding of `T` would not help much (a lane's encoding costs about the same with its
+nonzero coefficients in four runs of `2^11`).
