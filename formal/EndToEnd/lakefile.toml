@@ -415,3 +415,12 @@ name = "ZkAlg"
 srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
+
+# WP-G of `docs/LEAN_V5Z_PLAN.md` (`formal/WhirView`): what one honest plain WHIR opening (mumbai's prover, run by
+# the Statement's `proveClaimWith`) shows of its table: level 0's lane rounds, `f₁`, the opened leaves and the tree,
+# and nothing else; a run sees its scripts and trees only along its own path.
+[[lean_lib]]
+name = "WhirView"
+srcDir = "../WhirView"
+globs = ["WhirView", "WhirView.+"]
+leanOptions = { warningAsError = true }
