@@ -17,6 +17,8 @@ import Soundness5.Match
 import Soundness5.Deployed
 import Soundness5.SigmaAgree
 import Soundness5.End
+import Soundness5.SigmaEq
+import Soundness5.SigmaEqEnd
 
 /-!
 # `Soundness5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's knowledge soundness end to end
@@ -33,6 +35,10 @@ import Soundness5.End
   verdict (`map_dExp5`, `le_dExp5`).
 * `Verifier.lean`: the verifier is `dExp5`'s chain and three gated openings (`verifyWithH5_eq_contD5`), or rejects
   (`verifyWithH5_reject`).
+* `SigmaEq.lean`: the two transcriptions of the padded wiring are equal, proved by program reasoning on the loop,
+  generic in the circuit (`SigmaEq.paddedSigma_eq`; deployed: `PcsQuotient5.paddedSigma_agree`).
+* `SigmaEqEnd.lean`: so the soundness index is the Statement's (`V5z.halfCircuit22_eq`), and `V5z.knowledgeSoundness`
+  at `HalfCircuit.of (membership 22)` (`V5z.knowledgeSoundness_statementIndex`).
 -/
 
 /-- info: 'PcsKS5.reduceWithH5_eq_chain5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
