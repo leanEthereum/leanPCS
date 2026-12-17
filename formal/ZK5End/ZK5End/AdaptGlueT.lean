@@ -443,7 +443,7 @@ theorem flagExpT_eq (good : List E → Prop) (pre₀ : OracleComp RandomPermutat
     · refine bind_congr fun oW ↦ bind_congr fun e₂ ↦ ?_
       rcases e₂ with b | ⟨st₄, cT, clT⟩ <;> rfl
 
-theorem adaptOneBody_eq (simT : Bool) (D : Fin tLayout.dataDim → K)
+theorem adaptOneBody_eq_oneG (simT : Bool) (D : Fin tLayout.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
     (post : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) :
     adaptOneBody tLayout simT D mid post = oneG simT id (tailA post) D mid := by
@@ -469,7 +469,7 @@ theorem kerG_adapt (simT : Bool)
     kerG simT id (tailA post) mid₁ mid₂ (.inr (st₂, D, wh), E₀) =
       adaptOne tLayout simT D.vec (midRunT mid₁ mid₂ st₂ wh) post E₀ := by
   show (oneG simT id (tailA post) D.vec (midRunT mid₁ mid₂ st₂ wh)).run' (E₀, []) = _
-  exact congrArg (fun x ↦ StateT.run' x (E₀, [])) (adaptOneBody_eq simT D.vec _ post).symm
+  exact congrArg (fun x ↦ StateT.run' x (E₀, [])) (adaptOneBody_eq_oneG simT D.vec _ post).symm
 
 theorem kerG_flag (good : List E → Prop)
     (mid₁ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
