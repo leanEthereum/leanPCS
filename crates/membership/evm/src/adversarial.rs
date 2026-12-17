@@ -1,9 +1,10 @@
 // Part of this repository: adversarial tests (commit 5ff0904), adapted to the entry by calldata's length (no selector),
 // the index commitment in storage, the checks of the declared PCS claims and the word 1 returned; the test of
-// calldata dropping a root's third limb is turned around. MIT OR Apache-2.0; see AGENTS.md.
-//! Adversarial tests of the verifier contract and of its checks of the claims its transaction declares, none of
+// calldata dropping a root's third limb is turned around; moved from the earlier membership contract to v5z's (the
+// degenerate proofs made from the Rust verifier's claims, not the transcript). MIT OR Apache-2.0; see AGENTS.md.
+//! Adversarial tests of the v5z verifier contract and of its checks of the claims its transaction declares, none of
 //! which needs a proof: the contract's claims are compared with the Rust verifier's on random and tampered calldata,
-//! degenerate proofs are built from the transcript, the bytecode is walked for its stack, jumps and gas, and the
+//! degenerate proofs are built from the Rust verifier's claims, the bytecode is walked for its stack, jumps and gas, and the
 //! frame of PCS claims is made of other kinds.
 
 use std::collections::BTreeMap;
@@ -13,24 +14,25 @@ use evm_link::op::{DEP_VERIFY_FRAME_MODE, FIELD_MUL};
 use primitives::field::F192;
 use primitives::test_rng::Rng;
 use quotient::opening::Commitment;
-use quotient::protocol::{VerifyError, verify};
+use quotient::scalar::VerifyError;
 use quotient::statement::Statement;
-use quotient::transcript::{Proof, ProverChain, TranscriptError, halves_root, root_halves};
+use quotient::transcript::{Proof, TranscriptError, halves_root, root_halves};
+use quotient::v5z::verifier::{stream, verify};
 use revm::primitives::Address;
 
-use crate::quotient::{
+use crate::v5z::{
     CALLDATA_LEN, Contract, PCS_FRAME, VERIFIED, calldata, claims_contract, contract, decode, pcs_claims,
 };
 
 /// The sizes of circuit the contract takes.
-const LOG_ROWS: std::ops::RangeInclusive<usize> = quotient::protocol::MIN_LOG_ROWS..=quotient::protocol::MAX_LOG_ROWS;
+const LOG_ROWS: std::ops::RangeInclusive<usize> = quotient::v5z::MIN_LOG_ROWS..=quotient::v5z::MAX_LOG_ROWS;
 /// The statement, the two roots and the proof's other scalars; then the index of the frame of PCS claims.
 const ARGS_LEN: usize = CALLDATA_LEN - 1;
 
 /// Calldata as the statement and proof it stands for: the inverse of [`calldata`].
 fn parse(data: &[u8]) -> (Statement, Proof) {
     assert_eq!(data.len(), CALLDATA_LEN);
-    crate::quotient::parse(&data[..ARGS_LEN])
+    crate::v5z::parse(&data[..ARGS_LEN])
 }
 
 fn random_index(rng: &mut Rng) -> Commitment {
@@ -49,34 +51,31 @@ fn random_calldata(rng: &mut Rng) -> Vec<u8> {
     (0..ARGS_LEN).map(|_| rng.next_u8()).chain([PCS_FRAME]).collect()
 }
 
-/// Calldata the Rust verifier rejects as degenerate: the copy identity's denominator `d · d' + w_m t` is zero, which
-/// the prover controls through `next`, sent after `t`.
+/// Where the scalar `next_u` sits in calldata: after the statement, the two roots and the stream's other scalars before
+/// it (the roots' four halves are not scalars of calldata).
+const NEXT_U_AT: usize = 128 + 24 * (stream::NEXT - 4);
+
+/// Calldata the Rust verifier rejects as degenerate: the copy claim's denominator `ζ + D_u D_v(s)` is zero, which the
+/// prover controls through `next_u`, sent after `s` (`D_u D_v(s)` is affine in it; `α`, `s` and so `ζ` are drawn
+/// before it). Random calldata, its `next_u` solved for from the copy claim's last two coordinates (`ζ/(1 + ζ)` and
+/// `κ = D_u D_v/(ζ + D_u D_v)`) at two values of it.
 fn degenerate(index: &Commitment, log_rows: usize, rng: &mut Rng) -> Vec<u8> {
-    let statement = Statement {
-        y: random_bytes(rng),
-        root: random_bytes(rng),
+    let (statement, proof) = parse(&random_calldata(rng));
+    let at = |next_u: F192| {
+        let mut stream = proof.stream.clone();
+        stream[stream::NEXT] = next_u;
+        let (_, claims) = verify(index, &statement, &Proof { stream }, log_rows).expect("a reduction");
+        let point = &claims.copy.point;
+        let (t, kappa) = (point[point.len() - 2], point[point.len() - 1]);
+        let zeta = t * (F192::ONE + t).inv();
+        (kappa * zeta * (F192::ONE + kappa).inv(), zeta)
     };
-    let mut chain = ProverChain::new(&quotient::protocol::label(index, &statement));
-    chain.send_root(&random_bytes(rng));
-    chain.send(rng.ext());
-    let (alpha, beta) = (chain.sample(), chain.sample());
-    let _mu = chain.sample();
-    chain.send_root(&random_bytes(rng));
-    chain.send(rng.ext());
-    let t = chain.sample();
-    let row: [F192; 3] = std::array::from_fn(|_| rng.ext());
-    row.iter().for_each(|&x| chain.send(x));
-    let m = log_rows + 2;
-    let mut w = vec![t];
-    for k in 0..m {
-        w.push(w[k] * w[k] + w[k]);
-    }
-    let x = row[0];
-    let d = alpha + x + beta * t;
-    let next = (w[m] * t * d.inv() + alpha + x) * beta.inv();
-    chain.send(next);
-    let _rho = chain.sample();
-    calldata(&statement, &chain.into_proof()).expect("roots of 128 bits")
+    let n1 = proof.stream[stream::NEXT];
+    let n2 = n1 + F192::ONE;
+    let ((d1, zeta), (d2, _)) = (at(n1), at(n2));
+    let mut stream = proof.stream.clone();
+    stream[stream::NEXT] = n1 + (zeta + d1) * ((n1 + n2) * (d1 + d2).inv());
+    calldata(&statement, &Proof { stream }).expect("roots of 128 bits")
 }
 
 /// The frame declaring the claims the Rust verifier leaves on `data`, if it leaves any.
@@ -97,7 +96,7 @@ struct Deployed {
 
 fn deploy(contract: &Contract, index: &Commitment) -> Deployed {
     let mut chain = Chain::default();
-    let address = crate::quotient::deploy(&mut chain, contract, index, Address::ZERO)
+    let address = crate::v5z::deploy(&mut chain, contract, index, Address::ZERO)
         .0
         .expect("a deployment");
     Deployed { chain, address }
@@ -220,8 +219,8 @@ fn degenerate_proofs_revert() {
             );
             assert!(!agree(&index, log_rows, &codes, &data, &other));
             let mut near = data.clone();
-            // `next`'s last byte: the scalar the prover chose to make the denominator vanish.
-            near[128 + 24 * 5 + 23] ^= 1;
+            // `next_u`'s last byte: the scalar the prover chose to make the denominator vanish.
+            near[NEXT_U_AT + 23] ^= 1;
             assert!(agree(&index, log_rows, &codes, &near, &other));
             let near_claims = block_for(&index, &near, log_rows);
             let outcome = call(&codes.1, &data, &near_claims);
@@ -594,10 +593,10 @@ fn gas_by_opcode() {
             }
             assert!(code.len() <= 24_576, "{name}: {} bytes", code.len());
         }
-        // The claims hashed are the EIP's encoding, `82 + 24 n` bytes: the witness table's and the wiring table's in
-        // `m` variables, the quotient table's in `m + 4`.
+        // The claims hashed are the EIP's encoding, `82 + 24 n` bytes: the witness table's in `m + 2` variables (its
+        // masked layout), the wiring table's in `m`, the quotient table's in `m + 4`.
         let sizes: Vec<u64> = walk(&calling.code).calls.iter().map(|&(_, size)| size).collect();
-        let vars = quotient::protocol::table_vars(log_rows);
+        let vars = quotient::v5z::table_vars(log_rows);
         let expected: Vec<u64> = [0, 1, 2].iter().map(|&k| evm_link::wire::claim_len(vars[k]) as u64).collect();
         assert_eq!(sizes, expected);
         if log_rows == 22 {
