@@ -21,6 +21,10 @@
 // Added here, every codeword unchanged: the two-sweep encodes of a lane-major message given block by block
 // (`encode_two_sweep_blocks_with`, `encoded_rows_two_sweep_blocks`; the message's `Source`), for a commitment that
 // skips its all-zero lanes, and into a kept codeword of those lanes alone (`encode_two_sweep_blocks_into`).
+// Added here, for speed, every codeword unchanged: the first sweep of a two-sweep encode, its gathered rows zero but
+// at multiples of `2^k` (`sparse_log`: a lane of mostly zero runs, as a masked layout's partner lanes), runs its top
+// `g - k` layers on those rows alone and copies each to the `2^k` rows below it, which is what the lower `k` layers
+// do to rows of zeros (`a + t·0 = a`, `0 + a = a`).
 // Changed here, every codeword unchanged: `transpose_tile` asserts its tile's length (it checked it only with a
 // `debug_assert`, and `transpose_8x8`'s unchecked stores rely on it), once a tile.
 //! Additive NTT over GF(2^64) in the Lin-Chung-Han novel polynomial basis.
@@ -816,6 +820,23 @@ impl<'m> Source<'m> {
     }
 }
 
+/// The least `k <= g` such that the `2^g` rows of `width` words in `buf` are zero but at multiples of `2^k`: a row
+/// whose index has `k` or more trailing zeros is not read, so a buffer with a nonzero row 1 is read to it alone.
+/// [Added here.]
+fn sparse_log(buf: &[F64], width: usize, g: usize) -> usize {
+    let mut k = g;
+    for (i, row) in buf.chunks_exact(width).enumerate().skip(1) {
+        let tz = i.trailing_zeros() as usize;
+        if tz < k && row.chunks(64).any(|c| c.iter().fold(0u64, |a, w| a | w.0) != 0) {
+            k = tz;
+            if k == 0 {
+                break;
+            }
+        }
+    }
+    k
+}
+
 /// The plan of a two-sweep encode of one replica: `2^log_rows` rows of `n` words, `g` layers in the first sweep,
 /// tiles of `2^t` rows, first-sweep tasks of `per` residues, whose gathered rows are `width` words.
 #[derive(Clone, Copy, Debug)]
@@ -1171,6 +1192,8 @@ impl AdditiveNttF64 {
         let (g, width) = (plan.g, plan.width);
         let len = width << g;
         let copies = replicas.len() > 1;
+        // The least `k` worth running the top layers alone for: below it the copies cost about what the layers save.
+        const SPARSE_MIN_LOG: usize = 2;
         parallel::for_each_chunk(plan.tasks(), |lo, hi| {
             with_scratch(if copies { 2 * len } else { len }, |scratch| {
                 let (gathered, work) = scratch.split_at_mut(len);
@@ -1184,6 +1207,30 @@ impl AdditiveNttF64 {
                             prefetch(rows[(i + PREFETCH_ROWS) * stride..].as_ptr(), width);
                         }
                         copy_words(dst, &rows[i * stride..][..width]);
+                    }
+                    // Rows zero but at multiples of `2^k`: compacted, the top `g - k` layers on them alone, then each
+                    // copied to the `2^k` rows below it. [Added here.]
+                    let k = if wanted.is_none() { sparse_log(gathered, width, g) } else { 0 };
+                    if k >= SPARSE_MIN_LOG {
+                        let compact = width << (g - k);
+                        for m in 1..1usize << (g - k) {
+                            gathered.copy_within((m << k) * width..((m << k) + 1) * width, m * width);
+                        }
+                        for (r, ntt) in replicas.iter().enumerate() {
+                            let buf = if copies {
+                                work[..compact].copy_from_slice(&gathered[..compact]);
+                                &mut work[..]
+                            } else {
+                                &mut gathered[..]
+                            };
+                            ntt.run_layers(&mut buf[..compact], g - k, width, 0, g - k, 0, 0);
+                            for i in (1..1usize << g).rev() {
+                                let from = (i >> k) * width;
+                                buf.copy_within(from..from + width, i * width);
+                            }
+                            out(task, r, buf, &stream);
+                        }
+                        continue;
                     }
                     for (r, ntt) in replicas.iter().enumerate() {
                         // Layers 0..g of a g-layer domain whose one block is the whole transform's block 0.
@@ -2488,47 +2535,62 @@ mod tests {
         ] {
             let shape = format!("{layout:?} {log_rows}/{n}/{log_inv_rate}");
             let rows = 1usize << log_rows;
-            let msg: Vec<F64> = (0..n << log_rows).map(|_| F64(rng.next_u64())).collect();
-            let ntt = AdditiveNttF64::standard(log_rows + log_inv_rate);
-            let mut want = vec![F64::ZERO; msg.len() << log_inv_rate];
-            match layout {
-                MsgLayout::LaneMajor => {
-                    transpose_lane_major(&mut want[..msg.len()], &msg, n, log_rows);
-                    ntt.encode_interleaved_in_place(&mut want, n, log_inv_rate);
+            let dense: Vec<F64> = (0..n << log_rows).map(|_| F64(rng.next_u64())).collect();
+            // Also with every other lane zero but at the positions whose bits 3 .. log_rows - 2 are clear (a
+            // first sweep's rows zero but at multiples of a power of two: `sparse_log`).
+            for sparse in [false, true] {
+                let shape = format!("{shape}, sparse {sparse}");
+                let msg: Vec<F64> = (0..dense.len())
+                    .map(|w| {
+                        let (l, p) = match layout {
+                            MsgLayout::LaneMajor => (w / rows, w % rows),
+                            MsgLayout::RowMajor => (w % n, w / n),
+                        };
+                        let hole = p & ((rows >> 2) - 1) & !7 != 0;
+                        if sparse && l % 2 == 0 && hole { F64::ZERO } else { dense[w] }
+                    })
+                    .collect();
+                let ntt = AdditiveNttF64::standard(log_rows + log_inv_rate);
+                let mut want = vec![F64::ZERO; msg.len() << log_inv_rate];
+                match layout {
+                    MsgLayout::LaneMajor => {
+                        transpose_lane_major(&mut want[..msg.len()], &msg, n, log_rows);
+                        ntt.encode_interleaved_in_place(&mut want, n, log_inv_rate);
+                    }
+                    MsgLayout::RowMajor => ntt.encode_interleaved_with(&mut want, &msg, n, log_inv_rate, &|_, _| {}),
                 }
-                MsgLayout::RowMajor => ntt.encode_interleaved_with(&mut want, &msg, n, log_inv_rate, &|_, _| {}),
-            }
 
-            for batch in [1usize, 3] {
+                for batch in [1usize, 3] {
+                    let got = std::sync::Mutex::new(vec![F64::ZERO; want.len()]);
+                    let mut work = vec![F64::ZERO; batch * msg.len()];
+                    let sink = |row: usize, block: &[F64]| {
+                        got.lock().unwrap()[row * n..][..block.len()].copy_from_slice(block);
+                    };
+                    assert!(ntt.encode_two_sweep_with(&mut work, &msg, layout, n, log_inv_rate, &sink));
+                    assert!(*got.lock().unwrap() == want, "every row, batch {batch}, {shape}");
+                }
+                // Straight into the codeword: the codeword, and every row handed over.
                 let got = std::sync::Mutex::new(vec![F64::ZERO; want.len()]);
-                let mut work = vec![F64::ZERO; batch * msg.len()];
                 let sink = |row: usize, block: &[F64]| {
                     got.lock().unwrap()[row * n..][..block.len()].copy_from_slice(block);
                 };
-                assert!(ntt.encode_two_sweep_with(&mut work, &msg, layout, n, log_inv_rate, &sink));
-                assert!(*got.lock().unwrap() == want, "every row, batch {batch}, {shape}");
-            }
-            // Straight into the codeword: the codeword, and every row handed over.
-            let got = std::sync::Mutex::new(vec![F64::ZERO; want.len()]);
-            let sink = |row: usize, block: &[F64]| {
-                got.lock().unwrap()[row * n..][..block.len()].copy_from_slice(block);
-            };
-            let mut codeword: Vec<F64> = (0..want.len()).map(|_| F64(rng.next_u64())).collect();
-            assert!(ntt.encode_two_sweep_into(&mut codeword, &msg, layout, n, log_inv_rate, &sink));
-            assert!(codeword == want, "the codeword, {shape}");
-            assert!(*got.lock().unwrap() == want, "every row into the codeword, {shape}");
+                let mut codeword: Vec<F64> = (0..want.len()).map(|_| F64(rng.next_u64())).collect();
+                assert!(ntt.encode_two_sweep_into(&mut codeword, &msg, layout, n, log_inv_rate, &sink));
+                assert!(codeword == want, "the codeword, {shape}");
+                assert!(*got.lock().unwrap() == want, "every row into the codeword, {shape}");
 
-            let mut wanted: Vec<usize> = (0..40)
-                .map(|_| rng.next_u64() as usize % (rows << log_inv_rate))
-                .collect();
-            wanted.extend([0, (rows << log_inv_rate) - 1, rows, rows - 1]);
-            wanted.sort_unstable();
-            wanted.dedup();
-            let found = ntt
-                .encoded_rows_two_sweep(&msg, layout, n, log_inv_rate, &wanted)
-                .expect("a two-sweep shape");
-            for (i, &q) in wanted.iter().enumerate() {
-                assert_eq!(found[i * n..(i + 1) * n], want[q * n..(q + 1) * n], "row {q}, {shape}");
+                let mut wanted: Vec<usize> = (0..40)
+                    .map(|_| rng.next_u64() as usize % (rows << log_inv_rate))
+                    .collect();
+                wanted.extend([0, (rows << log_inv_rate) - 1, rows, rows - 1]);
+                wanted.sort_unstable();
+                wanted.dedup();
+                let found = ntt
+                    .encoded_rows_two_sweep(&msg, layout, n, log_inv_rate, &wanted)
+                    .expect("a two-sweep shape");
+                for (i, &q) in wanted.iter().enumerate() {
+                    assert_eq!(found[i * n..(i + 1) * n], want[q * n..(q + 1) * n], "row {q}, {shape}");
+                }
             }
         }
     }

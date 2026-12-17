@@ -364,11 +364,16 @@ pub fn mul_x(f: &[F64], out: &mut [F64]) -> F64 {
     parallel::chunks_mut(out, COPY_RUN, |chunk, out| {
         let base = chunk * COPY_RUN;
         for (i, o) in out.iter_mut().enumerate() {
-            let j = base + i;
-            *o = if j == 0 { F64::ZERO } else { f[j - 1] + f[j + low(j) - 1] };
+            *o = mul_x_word(f, base + i);
         }
     });
     f[len - 1]
+}
+
+/// Coefficient `j < f.len()` of [`mul_x`]'s product.
+#[inline(always)]
+pub(crate) fn mul_x_word(f: &[F64], j: usize) -> F64 {
+    if j == 0 { F64::ZERO } else { f[j - 1] + f[j + low(j) - 1] }
 }
 
 /// `w_1 F` in the novel basis (`w_1 = X_2 = x^2 + x`), `F` of `f.len() = 2^k ≥ 2` coefficients: the product's first
