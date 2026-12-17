@@ -60,7 +60,7 @@ fn main() {
         let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed);
         reduce_t.push(start.elapsed().as_secs_f64());
         let start = Instant::now();
-        let openings = open(&proved.tables, &proved.claims, &index);
+        let openings = open(proved.tables, &proved.claims, &index);
         open_t.push(start.elapsed().as_secs_f64());
         let start = Instant::now();
         let (commitments, claims) = verify(&commitment, &statement, &proved.proof, half.log_rows).expect("a proof");
