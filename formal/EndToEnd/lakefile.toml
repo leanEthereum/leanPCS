@@ -424,3 +424,12 @@ name = "WhirView"
 srcDir = "../WhirView"
 globs = ["WhirView", "WhirView.+"]
 leanOptions = { warningAsError = true }
+
+# v5z's half domain on a Cantor basis (`docs/LEAN_V5Z_PLAN.md` WP-J3): `Kc5.Params.ofCantor5` (`T'` sums
+# low-degree polynomials to zero by `Kc3.sum_cells_eq_zero`) and the rounds' error at the deployed size. Apart
+# from `Kc5`, which needs only Mathlib and `V5zCore`, because it imports `Kc3.Cantor` (`QuotientSecurity`).
+[[lean_lib]]
+name = "Kc5Cantor"
+srcDir = "../Kc5Cantor"
+globs = ["Kc5Cantor"]
+leanOptions = { warningAsError = true }
