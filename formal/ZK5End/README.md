@@ -12,6 +12,11 @@ WP-P of [`docs/LEAN_V5Z_PLAN.md`](../../docs/LEAN_V5Z_PLAN.md) §2(e). Build:
   digests, the out-of-domain point from the root; `simOpen`: a table of the layout with the claim's value and the
   committed answer, its mask uniform on the answer's fibre, every leaf's chain programmed, then mumbai's honest
   prover with the committed levels), the hybrids `hyb5 simW simT`, and **`simulator5`** in v5z's transcript order.
+- **`ZK5End.Solve`**, **`ZK5End.Explicit`**: the simulator makes no choice. `fakeData` and `maskShift` are explicit
+  linear solves (`Solve.solveLin`: a greedy scan keeps at most three coordinates whose weights are independent, then
+  the unique solution on them, `fakeData_unique`, `maskShift_unique`), meeting their specifications (`fakeData_spec`,
+  `maskShift_spec`, `fixMask_spec`); `simulator5_eq_with`: `simulator5` is the template `simulator5With` at those two
+  functions, a function of the statement only.
 - **`ZK5End.End`**: **`V5z.zeroKnowledge_plain`**, `ZeroKnowledgeWith5 (realPcs …) simS₀ simulator5 progOracle ζ`
   with no `PcsZeroKnowledge` hypothesis, `ζ Q = [εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] +
   [εRevealBad + εSinK + εfs Q]` (`εMerkle Qp Q = 2^-1040 + (Q + Qp) 2^-1062`, `εBad = 9/2^128`, `εSinK = 2^-128`,

@@ -6,6 +6,7 @@
 import PcsQuotient5
 import MerkleHide
 import PcsQuotient.Zk
+import ZK5End.Solve
 
 /-!
 # v5z over plain WHIR: the experiments and the simulator
@@ -31,8 +32,9 @@ import PcsQuotient.Zk
   the public index's; `c₀, c₂₃, r`; the claims (`reduceWith5`, as the verifier); `W`'s opening, the index's (real),
   `T`'s.
 
-The simulator reads no witness. It is statistical (`Classical.choose` picks the fake data and the mask shifts), as
-the zero-knowledge statement is.
+The simulator reads no witness and makes no choice: the fake data and the mask shifts are explicit linear solves
+(`ZK5End.Solve`: a greedy basis of at most three coordinates, the unique solution on it), and `simulator5` is the
+simulator template `simulator5With` at those two solves (`ZK5End.Explicit`, `simulator5_eq_with`).
 -/
 
 namespace V5z
@@ -167,16 +169,19 @@ def simCommit (μ : ℕ) (ans : List E → StateT SimState ProbComp E) : StateT 
   let o ← ans z
   return (.sim μ ys levels z, ⟨root, o⟩)
 
-open Classical in
 /-- **The fake data**: data of the layout whose table has the value `v` at the point `pt` with the zero mask (the
-masks are invisible at the claim's point, `MasksInvisible`); zero if none. -/
+masks are invisible at the claim's point, `MasksInvisible`); zero if none. **Explicit** (`ZK5End.Solve`): the
+solve of the `K`-linear map `D ↦ tableEval (dataOf D) pt` on its greedy basis (at most three data coordinates,
+`v`'s coordinates there, zero elsewhere), the unique such solution (`Solve.solveLin_unique`); no choice. Its
+specification: `fakeData_spec`, `fakeData_of_not` (`ZK5End.Explicit`). -/
 def fakeData (L : V5zCore.Layout) (pt : List E) (v : E) : Fin L.dataDim → K :=
-  if h : ∃ D : Fin L.dataDim → K, tableEval (L.table D 0).toArray pt = v then h.choose else 0
+  Solve.solveLin ((Solve.tabEvalLin L.n pt).comp L.dataOf) v
 
-open Classical in
-/-- A mask with the answer `t` at `z` (a choice in the fibre), zero if none. -/
+/-- **A mask with the answer `t` at `z`**, zero if none. **Explicit**: the solve of `ρ ↦ tableEval (maskOf ρ) z`
+on its greedy basis (`ZK5End.Solve`), no choice. Its specification: `maskShift_spec`, `maskShift_of_not`
+(`ZK5End.Explicit`). -/
 def maskShift (L : V5zCore.Layout) (z : List E) (t : E) : Fin L.maskDim → K :=
-  if h : ∃ ρ : Fin L.maskDim → K, tableEval (L.maskOf ρ).toArray z = t then h.choose else 0
+  Solve.solveLin ((Solve.tabEvalLin L.n z).comp L.maskOf) t
 
 /-- **The mask moved onto the answer's fibre**: `r + ρ`, `ρ` the shift that makes the table's answer at `z` equal
 to `o`. For uniform `r` it is uniform on the fibre where the fibres are equal (the map onto the answer is onto). -/

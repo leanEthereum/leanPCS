@@ -525,4 +525,21 @@ leanOptions = { warningAsError = true }
 name = "ZK5End"
 srcDir = "../ZK5End"
 globs = ["ZK5End", "ZK5End.+"]
+# (N2) at v5z's deployed claim points (`formal/N2Claims`): the verifier's digits `w_k = (X² + X)^{∘k}` are
+# linearized with roots in `K`, so for `s ∉ K` the witness and copy claims meet (N2) and `W`'s and `T`'s `BadBound`
+# hold there unconditionally (`9 / 2^128` each).
+[[lean_lib]]
+name = "N2Claims"
+srcDir = "../N2Claims"
+globs = ["N2Claims", "N2Claims.+"]
 leanOptions = { warningAsError = true }
+
+# WP-R of `docs/LEAN_V5Z_PLAN.md` (`formal/Evm5`): the v5z contract is v5z's verifier. Its recorded graph
+# (`Evm5/Graph.lean`, written by `crates/membership/evm/src/lean5.rs`), interpreted as today's (`Implementation`), holds
+# `quotient::v5z::verifier::reduce`'s computation, and on the calldata of a statement and a proof checks declared
+# exactly the EIP encodings of `PcsQuotient5.reduceWith5`'s three claims; the contract accepts exactly what
+# `PcsQuotient5.verifyWith5` accepts.
+[[lean_lib]]
+name = "Evm5"
+srcDir = "../Evm5"
+globs = ["Evm5", "Evm5.+"]
