@@ -7,6 +7,8 @@ import PcsBridge5.Tau5
 import PcsBridge5.Constants
 import PcsBridge5.Pins
 import PcsBridge5.Accepts
+import PcsBridge5.Index
+import PcsBridge5.CellsRead
 
 /-!
 # `PcsBridge5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's claims as `formal/Kc5`'s decision

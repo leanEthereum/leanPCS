@@ -8,6 +8,15 @@ import Soundness5.Chain
 import Soundness5.Setup
 import Soundness5.DExp
 import Soundness5.Verifier
+import Soundness5.F1
+import Soundness5.Extract
+import Soundness5.Game
+import Soundness5.Final
+import Soundness5.FinalBound
+import Soundness5.Match
+import Soundness5.Deployed
+import Soundness5.SigmaAgree
+import Soundness5.End
 
 /-!
 # `Soundness5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's knowledge soundness end to end
