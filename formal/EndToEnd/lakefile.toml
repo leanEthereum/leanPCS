@@ -373,3 +373,10 @@ leanOptions = { warningAsError = true }
 name = "SoundPcs"
 srcDir = "../SoundPcs"
 globs = ["SoundPcs", "SoundPcs.+"]
+
+# v5z (`docs/LEAN_V5Z_PLAN.md` WP-F): Lemma 2's coupling of two masked views, adaptive, and the uniform first
+# block (`formal/Coupling`).
+[[lean_lib]]
+name = "Coupling"
+srcDir = "../Coupling"
+globs = ["Coupling", "Coupling.+"]
