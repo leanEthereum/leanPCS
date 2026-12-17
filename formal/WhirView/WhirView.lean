@@ -5,3 +5,4 @@ import WhirView.Lane
 import WhirView.Opening
 import WhirView.ViewBridge
 import WhirView.Queries
+import WhirView.Tree
