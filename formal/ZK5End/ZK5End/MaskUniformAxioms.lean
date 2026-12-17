@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-P).
-import ZK5End.MaskUniform
+import ZK5End.MaskUniformEnd
 
 /-! # The axioms of `ZK5End.MaskUniform`: no `sorryAx`, no axiom of its own -/
 
@@ -35,3 +35,15 @@ import ZK5End.MaskUniform
 /-- info: 'V5z.MaskUniform.zeroKnowledge_plain_masks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.MaskUniform.zeroKnowledge_plain_masks
+
+/-- info: 'V5z.MaskUniform.phaseGood5_masks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.MaskUniform.phaseGood5_masks
+
+/-- info: 'V5z.MaskUniform.zeroKnowledge_plain_masks_phase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.MaskUniform.zeroKnowledge_plain_masks_phase
+
+/-- info: 'V5z.MaskUniform.zeroKnowledge_plain_reveal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.MaskUniform.zeroKnowledge_plain_reveal
