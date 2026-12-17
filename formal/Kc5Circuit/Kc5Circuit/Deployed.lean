@@ -82,7 +82,7 @@ theorem idx_eq (i : Cell R5) : idx i = 4 * rowIdx i.1 + i.2 := by
 theorem idx_lt (i : Cell R5) : idx i < 4 * 2 ^ 22 := by
   have := (cellE i).isLt; unfold idx; norm_num at this ⊢; omega
 
-theorem idx_injective : Function.Injective idx := fun i j h => cellE.injective (Fin.ext h)
+theorem idx_injective : Function.Injective idx := fun _ _ h => cellE.injective (Fin.ext h)
 
 theorem idx_row (r : Fin (2 ^ 22)) (j : Fin 4) : idx (rowE r, j) = 4 * (r : ℕ) + j := by
   rw [idx_eq, rowIdx_rowE]

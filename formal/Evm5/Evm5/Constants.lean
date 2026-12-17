@@ -108,7 +108,7 @@ theorem elem_pinConst (k : ℕ) (hk : 9 ≤ k ∧ k < 11) :
   congr 1
   obtain ⟨h9, h11⟩ := hk
   rcases (by omega : k = 9 ∨ k = 10) with rfl | rfl
-  · simp [anchorValues, publicWords, elem_one isF192_primitives, Implementation.ofK_one]
+  · simp [anchorValues, publicWords, elem_one isF192_primitives]
   · simp [anchorValues, publicWords, elem_three]
 
 /-! ## `Y³` and the limb coordinates -/

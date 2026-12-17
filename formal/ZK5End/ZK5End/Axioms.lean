@@ -3,6 +3,7 @@
 import ZK5End.End
 import ZK5End.StepRevealMass
 import ZK5End.ValuesClose
+import ZK5End.RowCount
 
 /-! # The axioms of `ZK5End`: no `sorryAx`, no axiom of its own -/
 
@@ -41,3 +42,15 @@ import ZK5End.ValuesClose
 /-- info: 'V5z.Values.zeroKnowledge_plain_values' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.Values.zeroKnowledge_plain_values
+
+/-- info: 'Kc5Circuit.usedR_eq_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Kc5Circuit.usedR_eq_count
+
+/-- info: 'V5z.Values.valuesClose_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.Values.valuesClose_closed
+
+/-- info: 'V5z.Values.zeroKnowledge_plain_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.Values.zeroKnowledge_plain_closed

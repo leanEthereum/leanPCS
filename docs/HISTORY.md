@@ -11,22 +11,34 @@ Gas is without the 21,000 base; "frame transaction" is EIP-8141 under EIP-7976's
 
 ## Membership
 
-| | hidden layouts | `f96a7938` (six claims; `formal/` proved it before the port) | `866ba889` (four claims) | now (three claims; `formal/` proves it) |
-|---|---|---|---|---|
-| commitments | 2 (`2^25`, `2^28`) + index | 4 (`W` `2^25`, `H` `2^27`, `Q` `2^28`, `G` `2^25`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^24`, `T` `2^28`) + index |
-| claims | 4, in 3 declared (claims on a layout) | 6 | 4 (W, wiring, copy and sum on `T`) | 3 (W, wiring, copy on `T`) |
-| calldata | 253 B | 461 B (selector `0xde12c640`) | 301 B | 273 B (no selector) |
-| frame of PCS claims | | 193 B | 129 B | 97 B |
-| execution | 14,831 | 18,899 | 16,414 | 15,753 |
-| standard price | | 40,315 | 32,270 | 29,625 (29,649 before the slack words: the measured proof's zero bytes) |
-| transaction (EIP-8141, `pcs_gas` in the floor) | 30,400 (with `PCS_OPEN`) | 52,856 (`64 · (461 + 193) + 11,000`) | 36,520 | 31,680 |
-| code / deployment | | 6,667 B / 1,536,984 gas | 5,304 B / 1,242,838 gas | 4,866 B / 1,149,640 gas |
-| prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads |
-| openings' sizes | | 291 / 278 / 313 / 335 / 288 / 311 KiB | 279 / 279 / 335 / 335 KiB | 278 / 276 / 336 KiB |
-| soundness as `Q/ε` | | 125.4 bits (proved) | 126.0 bits | 126.4 bits |
+| | hidden layouts | `f96a7938` (six claims; `formal/` proved it before the port) | `866ba889` (four claims) | `pcs-quotient-kc3` (three claims; superseded by v5z, 2026-12-17; `formal/` proves it) | v5z (now; [`membership/V5Z.md`](membership/V5Z.md)) |
+|---|---|---|---|---|---|
+| commitments | 2 (`2^25`, `2^28`) + index | 4 (`W` `2^25`, `H` `2^27`, `Q` `2^28`, `G` `2^25`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^26` masked, `T` `2^28` kernel layout) + index |
+| claims | 4, in 3 declared (claims on a layout) | 6 | 4 (W, wiring, copy and sum on `T`) | 3 (W, wiring, copy on `T`) | 3 (W, wiring, copy on `T`) |
+| calldata | 253 B | 461 B (selector `0xde12c640`) | 301 B | 273 B (no selector) | 321 B |
+| frame of PCS claims | | 193 B | 129 B | 97 B | 97 B |
+| execution | 14,831 | 18,899 | 16,414 | 15,753 | 15,580 |
+| standard price | | 40,315 | 32,270 | 29,625 (29,649 before the slack words: the measured proof's zero bytes) | 30,220 |
+| transaction (EIP-8141, `pcs_gas` in the floor) | 30,400 (with `PCS_OPEN`) | 52,856 (`64 · (461 + 193) + 11,000`) | 36,520 | 31,680 | 34,752 |
+| code / deployment | | 6,667 B / 1,536,984 gas | 5,304 B / 1,242,838 gas | 4,866 B / 1,149,640 gas | 4,832 B / 1,142,221 gas |
+| prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads | 1.01 s on 8 threads (0.66, 0.34), 11.0 GiB; 1.82 s on 4 |
+| openings' sizes | | 291 / 278 / 313 / 335 / 288 / 311 KiB | 279 / 279 / 335 / 335 KiB | 278 / 276 / 336 KiB | |
+| soundness as `Q/ε` | | 125.4 bits (proved) | 126.0 bits | 126.4 bits | 126 bits (proved, `ksBound5_le`) |
 
 At `f96a7938`, checking the claims declared cost 61 gas once (the frame's mode and scheme) and 43 a claim beyond its
 `KECCAK256` (not re-measured; [`PCS_CLAIM.md`](PCS_CLAIM.md) gives the per-claim gas now).
+
+### Membership `pcs-quotient-kc3` (superseded by v5z, 2026-12-17)
+
+The protocol deployed before v5z (to 2026-12-17): three one-point claims on `W` (`2^24`), `T`
+(`2^28`) and the circuit's commitment, zero knowledge **only over a zero-knowledge PCS** (the EIP's ZK-WHIR; the
+deployed plain WHIR openings were not zero knowledge). Its design document stays at
+[`membership/PROTOCOL.md`](membership/PROTOCOL.md) (v5z keeps its statement, circuit, claims' form and integration
+notes); its Rust (`quotient::protocol`, its contract, its bench) is removed, and v5z
+([`membership/V5Z.md`](membership/V5Z.md)) replaces it: zero knowledge over plain WHIR by masked layouts and padding
+rows, two more revealed elements (+3,072 gas), the same prover time. Its Lean end theorems (`Soundness`,
+`E2ECompleteness`, `ZK`, `Evm`, `PcsQuotient`) stay in `formal/` and build; its differential runners now run on the
+frozen vectors last written by its Rust.
 
 ### Membership at f96a7938
 
