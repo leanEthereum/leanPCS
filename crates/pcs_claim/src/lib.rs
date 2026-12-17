@@ -1,7 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The commitment and the opening call leanVM's WHIR
 // (https://github.com/leanEthereum/leanVM, commit c445e3d5, vendored in crates/vendor/leanvm-c445e3d5) unchanged, as
 // crates/membership/quotient/src/opening.rs does (its transcript shape and lane-tensor weights are reused here).
-//! The EIP draft's PCS claim (`eip-draft_leanPCS.md`, "PCS claims"; `docs/PCS_CLAIM.md`): that the multilinear
+//! The prototype PCS claim (`docs/PCS_CLAIM.md`). The draft v1 encoding uses 16-byte elements and two
+//! out-of-domain answers. Here, a claim states that the multilinear
 //! polynomial `f` over `K = GF(2^64)` in `n` variables committed to as `commitment` takes the value `value` (in
 //! `E = GF(2^192)`) at `point` (in `E^n`), encoded as
 //!
@@ -20,7 +21,7 @@
 //! - [`commit`] (owning the words) and [`commit_words`] (borrowing them): the commitment to `2^n` words (`n` from
 //!   [`MIN_VARIABLES`] to [`MAX_VARIABLES`]), its root and out-of-domain answer.
 //! - [`open`] ([`open_batch`] for several claims on one commitment): one opening proving `f(z) = ood` and
-//!   `f(point) = value` together, at one random combination; [`verify`]: the EIP's `pcs_verify(PCS_claim,
+//!   `f(point) = value` together, at one random combination; [`verify`]: the prototype's `pcs_verify(PCS_claim,
 //!   opening_proof)` for [`VERSION`].
 //!
 //! **Variables.** `f(x) = Σ_i f_i Π_j (x_j if bit j of i is 1, else 1 - x_j)`, `f_i` the `i`-th committed word,
@@ -495,7 +496,7 @@ pub fn wire_proof(proof: &Proof) -> verifier::Proof {
     }
 }
 
-/// The EIP's `pcs_verify(PCS_claim, opening_proof)` for [`VERSION`]: false unless `claim_bytes` is a well-formed
+/// The prototype's `pcs_verify(PCS_claim, opening_proof)` for [`VERSION`]: false unless `claim_bytes` is a well-formed
 /// claim with `n` in `MIN_VARIABLES..=MAX_VARIABLES` and `proof` an opening of it, with leanVM's WHIR verifier.
 pub fn verify(claim_bytes: &[u8], proof: &verifier::Proof) -> bool {
     PcsClaim::decode(claim_bytes).is_some_and(|claim| verify_claim(&claim, proof).is_ok())

@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The EIP draft's PCS claim on the wire (`eip-draft_leanPCS.md`, `docs/PCS_CLAIM.md`): `version || n || root || ood
+//! The GF(2^192) prototype's PCS claim on the wire (`docs/PCS_CLAIM.md`): `version || n || root || ood
 //! || point || value`, `82 + 24 n` bytes, an element of `E` in 24 bytes. The contracts pack claims in this format
 //! ([`crate::Item::DeclaredClaim`]); `crates/pcs_claim` encodes, decodes and opens them.
 
-/// The PCS version a claim's first byte names (the EIP draft's version `1`: leanVM's WHIR, `crates/pcs_claim`).
+/// The prototype and the draft both use version byte `1`, with different element widths.
 pub const VERSION: u8 = 1;
 
 /// The EIP's bound on a claim's variables `n` (`MAX_PCS_VARIABLES`): a claim with more is not well-formed.
