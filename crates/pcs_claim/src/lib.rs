@@ -363,6 +363,12 @@ impl FreshWords {
         let mut vec = vec![F64::ZERO; len];
         Self { words: vec.as_mut_ptr(), len, vec }
     }
+
+    /// The words' base pointer, not derived from a borrow of the whole table (for writers that split it, such as
+    /// `crates/membership/quotient`'s `T` columns: no `&mut` of the table may be made while they write).
+    pub fn as_mut_ptr(&mut self) -> *mut F64 {
+        self.words
+    }
 }
 
 impl std::ops::Deref for FreshWords {

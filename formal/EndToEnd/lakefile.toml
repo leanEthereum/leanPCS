@@ -49,6 +49,19 @@ name = "kc3-dump-circuit"
 srcDir = "../Kc3Circuit"
 root = "Kc3CircuitTest.Dump"
 
+# v5z's circuit on the half domain (`formal/Kc5Circuit`, `docs/membership/V5Z.md` §1): the padding rows and their
+# wiring (`half::padded_sigma`), the half-domain labels, the relation from v5z's cells and back.
+[[lean_lib]]
+name = "Kc5Circuit"
+srcDir = "../Kc5Circuit"
+globs = ["Kc5Circuit", "Kc5Circuit.+"]
+
+# The differential test of v5z's wiring against `crates/membership/quotient/examples/dump_v5z_circuit.rs`.
+[[lean_exe]]
+name = "kc5-dump-circuit"
+srcDir = "../Kc5Circuit"
+root = "Kc5CircuitTest.Dump"
+
 # The reduction's Keccak-256 chain (F4a), `formal/QuotientRpm`.
 [[lean_lib]]
 name = "QuotientRpm"
@@ -412,6 +425,7 @@ leanOptions = { warningAsError = true }
 name = "MerkleHide"
 srcDir = "../MerkleHide"
 globs = ["MerkleHide", "MerkleHide.+"]
+
 # v5z's soundness algebra (`docs/LEAN_V5Z_PLAN.md` WP-J1, WP-J2; `docs/membership/V5Z_POLES.md`): cleared numerators
 # at distinct labels, the linear copy argument's residues, the merge by `Y³ ∉ K`, the residue equations, the peeling
 # (P5z)'s theorem and the first challenge's `(2n + d)/|E|` count, proving `V5zCore.Kc5`'s statements.
@@ -442,6 +456,22 @@ globs = ["PlainView", "PlainView.+"]
 name = "ZkAlg"
 srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
+leanOptions = { warningAsError = true }
+
+# v5z (`docs/LEAN_V5Z_PLAN.md` WP-E, `formal/MaskBad`): the share of the opening's coins in the bad sets of Lemmas 3
+# and 6 for `m ≤ 2` out-of-domain points, as proved numbers (`W`'s `h, a` layout, `T`'s kernel layout), the
+# coordinate conditions' consequences (Lemma 4 (b)'s separations), and (N2) at v5z's claim points.
+[[lean_lib]]
+name = "MaskBad"
+srcDir = "../MaskBad"
+globs = ["MaskBad", "MaskBad.+"]
+# WP-C of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskHA`): Lemma 3 for `W`'s `h, a` layout (`docs/ZK_PLAIN_WHIR.md` §3):
+# under (N0)–(N5), every data difference with a zero claim is cancelled in the plain WHIR view by a mask
+# (`V5zCore.Layout.Cancels`), and (V5)'s first block is free (`BlockFree`).
+[[lean_lib]]
+name = "MaskHA"
+srcDir = "../MaskHA"
+globs = ["MaskHA", "MaskHA.+"]
 leanOptions = { warningAsError = true }
 
 # WP-D of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskKer`): Lemma 6 of `docs/ZK_PLAIN_WHIR.md` §9 for `T`'s kernel layout
@@ -478,6 +508,41 @@ name = "Zk5Reveal"
 srcDir = "../Zk5Reveal"
 globs = ["Zk5Reveal", "Zk5Reveal.+"]
 leanOptions = { warningAsError = true }
+
+# WP-I of `docs/LEAN_V5Z_PLAN.md` (`formal/PlainZkTable`): Theorems 1 and 5 of `docs/ZK_PLAIN_WHIR.md` (one plain WHIR
+# opening of `W`'s and `T`'s masked layouts hides the data beyond the claim), assembled from WP-H's Merkle hybrid,
+# WP-F's coupling and the constructions' statements, with explicit bounds at `2^26` and `2^28`.
+[[lean_lib]]
+name = "PlainZkTable"
+srcDir = "../PlainZkTable"
+globs = ["PlainZkTable", "PlainZkTable.+"]
+leanOptions = { warningAsError = true }
+
+# WP-P of `docs/LEAN_V5Z_PLAN.md` (`formal/ZK5End`): v5z over plain WHIR (`realPcs` on the masked layouts) is
+# statistically zero knowledge for an explicit simulator in transcript order, by the hybrid chain real → `W`
+# simulated → `T` simulated → revealed scalars uniform; no `PcsZeroKnowledge` hypothesis.
+[[lean_lib]]
+name = "ZK5End"
+srcDir = "../ZK5End"
+globs = ["ZK5End", "ZK5End.+"]
+# (N2) at v5z's deployed claim points (`formal/N2Claims`): the verifier's digits `w_k = (X² + X)^{∘k}` are
+# linearized with roots in `K`, so for `s ∉ K` the witness and copy claims meet (N2) and `W`'s and `T`'s `BadBound`
+# hold there unconditionally (`9 / 2^128` each).
+[[lean_lib]]
+name = "N2Claims"
+srcDir = "../N2Claims"
+globs = ["N2Claims", "N2Claims.+"]
+leanOptions = { warningAsError = true }
+
+# WP-R of `docs/LEAN_V5Z_PLAN.md` (`formal/Evm5`): the v5z contract is v5z's verifier. Its recorded graph
+# (`Evm5/Graph.lean`, written by `crates/membership/evm/src/lean5.rs`), interpreted as today's (`Implementation`), holds
+# `quotient::v5z::verifier::reduce`'s computation, and on the calldata of a statement and a proof checks declared
+# exactly the EIP encodings of `PcsQuotient5.reduceWith5`'s three claims; the contract accepts exactly what
+# `PcsQuotient5.verifyWith5` accepts.
+[[lean_lib]]
+name = "Evm5"
+srcDir = "../Evm5"
+globs = ["Evm5", "Evm5.+"]
 
 # WP-O of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5FS`): v5z's Fiat–Shamir phase in the random-permutation model (the
 # transcript `membership-v5z`, its challenges and revealed scalars near-uniform; the openings' sponges), after

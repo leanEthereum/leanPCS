@@ -38,6 +38,7 @@ use quotient::v5z::{NAME, table_vars};
 pub use crate::codegen::Contract;
 use crate::codegen::{COMMITMENT, Ending, SCALAR_BYTES, SCALARS, Word, compile};
 use crate::contract::Recorder;
+use crate::quotient::Recorded;
 pub use crate::quotient::{PCS_FRAME, VERIFIED, deploy, element_word, init_code, set_index_calldata};
 use crate::record::{Sym, record};
 
@@ -68,6 +69,23 @@ pub fn claims_contract(log_rows: usize) -> Contract {
 }
 
 fn build(log_rows: usize, declared: bool) -> Contract {
+    let Recorded {
+        graph,
+        outputs,
+        ending,
+        inputs,
+    } = recorded(log_rows, declared);
+    compile(NAME, &graph, &outputs, &ending, inputs)
+}
+
+/// What [`contract`] is compiled from (`formal/Evm5` is about this graph). Used by the test that emits it as Lean
+/// (`lean5.rs`).
+#[cfg(test)]
+pub(crate) fn deployed(log_rows: usize) -> Recorded {
+    recorded(log_rows, true)
+}
+
+fn recorded(log_rows: usize, declared: bool) -> Recorded {
     let ((reduced, read), graph) = record(|| {
         let mut recorder = Recorder::new();
         let reduced = reduce(&mut recorder, log_rows).unwrap_or_else(|_| unreachable!("a recorder rejects nothing"));
@@ -108,7 +126,12 @@ fn build(log_rows: usize, declared: bool) -> Contract {
         }
         (outputs, Ending::Return)
     };
-    compile(NAME, &graph, &outputs, &ending, read as usize)
+    Recorded {
+        graph,
+        outputs,
+        ending,
+        inputs: read as usize,
+    }
 }
 
 /// The PCS claims [`contract`] checks declared, in order: those a proof leaves
@@ -239,7 +262,7 @@ mod tests {
         let seed = std::array::from_fn(|_| rng.next_u64() as u8);
         let proved = prove_with_seed(circuit, index, commitment, &statement, &cells, &seed);
         if open_too {
-            let openings = open(&proved.tables, &proved.claims, index);
+            let openings = open(proved.tables, &proved.claims, index);
             assert_eq!(
                 verify_openings(LOG_ROWS, commitment, &proved.commitments, &proved.claims, &openings),
                 Ok(())
@@ -326,6 +349,55 @@ mod tests {
         let none = PcsFrame::default();
         assert!(chain.call(address, &long, &none).output.is_none());
         assert!(chain.call(address, &data[..data.len() - 1], &none).output.is_none());
+    }
+
+    /// The `next_u` that makes the copy claim's denominator `ζ + D_u D_v(s)` vanish: `D_u D_v` is affine in it (`α`,
+    /// `s` drawn before it), read off the copy claim's last two coordinates (`ζ/(1 + ζ)`, `D_u D_v/(ζ + D_u D_v)`) at
+    /// two choices of it.
+    fn degenerate_next_u(index: &Commitment, statement: &Statement, proof: &Proof) -> F192 {
+        let at = |next_u: F192| {
+            let mut stream = proof.stream.clone();
+            stream[stream::NEXT] = next_u;
+            let (_, claims) = verify(index, statement, &Proof { stream }, LOG_ROWS).expect("a reduction");
+            let point = &claims.copy.point;
+            let (t, kappa) = (point[point.len() - 2], point[point.len() - 1]);
+            let zeta = t * (F192::ONE + t).inv();
+            (kappa * zeta * (F192::ONE + kappa).inv(), zeta)
+        };
+        let n1 = proof.stream[stream::NEXT];
+        let n2 = n1 + F192::ONE;
+        let ((d1, zeta), (d2, _)) = (at(n1), at(n2));
+        n1 + (zeta + d1) * ((n1 + n2) * (d1 + d2).inv())
+    }
+
+    /// A proof driven to `ζ + D_u D_v(s) = 0` by its `next_u`: the Rust verifier returns `Degenerate`, both contracts
+    /// revert (against the honest frame too); one value off it, they agree with the Rust verifier again.
+    #[test]
+    fn a_degenerate_proof_reverts() {
+        let (index, statement, proof) = HONEST.clone();
+        let mut stream = proof.stream.clone();
+        stream[stream::NEXT] = degenerate_next_u(&index, &statement, &proof);
+        let degenerate = Proof { stream };
+        assert_eq!(
+            verify(&index, &statement, &degenerate, LOG_ROWS).err(),
+            Some(quotient::protocol::VerifyError::Degenerate)
+        );
+        let data = calldata(&statement, &degenerate).unwrap();
+        let (claims_chain, claims_at) = deployed(&claims_contract(LOG_ROWS), &index);
+        assert!(claims_chain.call(claims_at, &data, &PcsFrame::default()).output.is_none());
+        let (chain, address) = deployed(&contract(LOG_ROWS), &index);
+        let honest = block_for(&index, &statement, &proof);
+        assert!(chain.call(address, &data, &honest).output.is_none());
+        assert!(chain.call(address, &data, &PcsFrame::default()).output.is_none());
+
+        let mut off = degenerate.clone();
+        off.stream[stream::NEXT] += F192::ONE;
+        let expected = verify(&index, &statement, &off, LOG_ROWS).expect("a reduction");
+        let data = calldata(&statement, &off).unwrap();
+        let output = claims_chain.call(claims_at, &data, &PcsFrame::default()).output;
+        assert_eq!(output.and_then(|output| decode(&output, LOG_ROWS)), Some(expected));
+        let block = block_for(&index, &statement, &off);
+        assert_eq!(chain.call(address, &data, &block).output, Some(VERIFIED.to_vec()));
     }
 
     /// The contract succeeds, returning the word 1, exactly when the frame declares the three claims the Rust verifier

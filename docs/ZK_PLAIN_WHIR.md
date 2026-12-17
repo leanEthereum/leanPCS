@@ -384,10 +384,13 @@ row's first block is uniform given the view.
 
 `M` need only contain the constructions' masks, for every coin: **dense in four fixed groups** (0–3; three of them
 are a `K`-basis for `c'_g` except with probability `≤ 2^{-127}`, and three of their lanes for `c_u`), and at in-lane
-positions `< 2^{r+5}` elsewhere: stage 1's `H` on three positions `< 64`, stage 2 below `2^r`, stage 3's `U ⊗ V` with
-`V` on the `3m − 1 ≤ 5` high bits (N4) needs for `m = 2` out-of-domain points (three bits suffice for `m = 1`). So a
-prover draws about `5 · 4 · 2^{d−2}` words plus `5 · 28 · 2^{r+5}`: for `T` at `2^28`, about 22 M words, and `a = 1`
-lanes outside the four groups are almost all zero. The test asserts `ρ ∈ M` (`check_kernel_cancellation_at`).
+positions `< 2^{r+3}` elsewhere for **one** out-of-domain answer (`2^11` at `|Q| ≤ 254`; as deployed: `pcs_claim`'s
+commitment carries one answer, v5z's `layout::mask_run`), `< 2^{r+5}` for **two** (the EIP draft's): stage 1's `H` on
+three positions `< 64`, stage 2 below `2^r`, stage 3's `U ⊗ V` with `V` on the high bits (N4) needs: three bits
+suffice for `m = 1` out-of-domain point, five for `m = 2`. So a prover draws about `5 · 4 · 2^{d−2}` words plus
+`5 · 28 · 2^{r+3}` (one answer): for `T` at `2^28`, about 21 M words, and `a = 1` lanes outside the four groups are
+almost all zero. The test asserts `ρ ∈ M` (`check_kernel_cancellation_at`: `2^{r+3}` at one answer, `2^{r+5}` at
+two).
 
 ### 9.5 The checks in code
 
@@ -395,4 +398,5 @@ lanes outside the four groups are almost all zero. The test asserts `ρ ∈ M` (
 random coins and `δ` with `δ(P) = 0`, that `ρ` lies in `N` at every `(g, x'')`, that `f_1 = 0`, every opened row is
 zero by the PCS's encoder, the six round polynomials of the claim's and each answer's part are zero, and the claim
 and the answers are zero; with one and two out-of-domain points, at `2^20`, `2^27` (generic) and `2^28` (`T`'s
-partner layout). `the_layout_constants_meet_k3a` checks (C2) at `d ∈ {14, 21, 22}`.
+partner layout). `the_layout_constants_meet_k3a` checks (C2) at every in-lane size the PCS commits, `d = 9 .. 22`
+(`2^15` to `2^28` words; v5z's `T`, `2^19` to `2^28`).

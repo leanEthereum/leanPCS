@@ -392,7 +392,7 @@ fn proofs(
         if !whole {
             continue;
         }
-        let openings = open(&proved.tables, &proved.claims, &s.index);
+        let openings = open(proved.tables, &proved.claims, &s.index);
         let honest = Whole::of(
             s.circuit.log_rows,
             &s.commitment,
