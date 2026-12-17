@@ -458,6 +458,13 @@ srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
 leanOptions = { warningAsError = true }
 
+# v5z (`docs/LEAN_V5Z_PLAN.md` WP-E, `formal/MaskBad`): the share of the opening's coins in the bad sets of Lemmas 3
+# and 6 for `m ≤ 2` out-of-domain points, as proved numbers (`W`'s `h, a` layout, `T`'s kernel layout), the
+# coordinate conditions' consequences (Lemma 4 (b)'s separations), and (N2) at v5z's claim points.
+[[lean_lib]]
+name = "MaskBad"
+srcDir = "../MaskBad"
+globs = ["MaskBad", "MaskBad.+"]
 # WP-C of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskHA`): Lemma 3 for `W`'s `h, a` layout (`docs/ZK_PLAIN_WHIR.md` §3):
 # under (N0)–(N5), every data difference with a zero claim is cancelled in the plain WHIR view by a mask
 # (`V5zCore.Layout.Cancels`), and (V5)'s first block is free (`BlockFree`).
@@ -510,3 +517,29 @@ name = "PlainZkTable"
 srcDir = "../PlainZkTable"
 globs = ["PlainZkTable", "PlainZkTable.+"]
 leanOptions = { warningAsError = true }
+
+# WP-P of `docs/LEAN_V5Z_PLAN.md` (`formal/ZK5End`): v5z over plain WHIR (`realPcs` on the masked layouts) is
+# statistically zero knowledge for an explicit simulator in transcript order, by the hybrid chain real → `W`
+# simulated → `T` simulated → revealed scalars uniform; no `PcsZeroKnowledge` hypothesis.
+[[lean_lib]]
+name = "ZK5End"
+srcDir = "../ZK5End"
+globs = ["ZK5End", "ZK5End.+"]
+# (N2) at v5z's deployed claim points (`formal/N2Claims`): the verifier's digits `w_k = (X² + X)^{∘k}` are
+# linearized with roots in `K`, so for `s ∉ K` the witness and copy claims meet (N2) and `W`'s and `T`'s `BadBound`
+# hold there unconditionally (`9 / 2^128` each).
+[[lean_lib]]
+name = "N2Claims"
+srcDir = "../N2Claims"
+globs = ["N2Claims", "N2Claims.+"]
+leanOptions = { warningAsError = true }
+
+# WP-R of `docs/LEAN_V5Z_PLAN.md` (`formal/Evm5`): the v5z contract is v5z's verifier. Its recorded graph
+# (`Evm5/Graph.lean`, written by `crates/membership/evm/src/lean5.rs`), interpreted as today's (`Implementation`), holds
+# `quotient::v5z::verifier::reduce`'s computation, and on the calldata of a statement and a proof checks declared
+# exactly the EIP encodings of `PcsQuotient5.reduceWith5`'s three claims; the contract accepts exactly what
+# `PcsQuotient5.verifyWith5` accepts.
+[[lean_lib]]
+name = "Evm5"
+srcDir = "../Evm5"
+globs = ["Evm5", "Evm5.+"]
