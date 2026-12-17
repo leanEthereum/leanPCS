@@ -129,10 +129,11 @@ structure PrefixView (p : Fin L.dv → E) where
     ∀ i ∈ Γ.revealed p (Γ.step p t ds d).2, i ∉ Γ.revealed p ds → leaf t' i.val = leaf t i.val
   mono : ∀ t ds d, Γ.revealed p ds ⊆ Γ.revealed p (Γ.step p t ds d).2
   revealed₀ : Γ.revealed p Γ.d₀ = ∅
-  /-- **(V5) at the good states**: for every unrevealed leaf, a completion of the coins at which (V5) holds for the
-  leaf and the class is a union of the view's classes. -/
-  block : ∀ ds, good ds → ∀ i ∉ Γ.revealed p ds, ∃ (m nq : ℕ) (c : OpenCoins L.n m nq),
-    L.BlockFree c p i.val ∧ ∀ t t', view c (L.point p) t = view c (L.point p) t' → κ ds t = κ ds t'
+  /-- **(V5) at the good states**: for every unrevealed leaf, a completion of the coins and a claim point (`p`, or
+  for an adaptive point, the one the state will choose) at which (V5) holds for the leaf and the class is a union of
+  the view's classes. -/
+  block : ∀ ds, good ds → ∀ i ∉ Γ.revealed p ds, ∃ (q : Fin L.dv → E) (m nq : ℕ) (c : OpenCoins L.n m nq),
+    L.BlockFree c q i.val ∧ ∀ t t', view c (L.point q) t = view c (L.point q) t' → κ ds t = κ ds t'
 
 namespace PrefixView
 
@@ -145,18 +146,26 @@ def Shifts (D D' : Fin L.dataDim → K) : Prop :=
 
 /-- **The shift from Lemma 3's construction**: at a good state, a completion of the coins with `Cancels` whose
 view's classes refine the state's; data with equal claims. -/
-theorem shifts_of_cancels {D D' : Fin L.dataDim → K} (hD : L.dataValue D p = L.dataValue D' p)
-    (h : ∀ ds, P.good ds → ∃ (m nq : ℕ) (c : OpenCoins L.n m nq), L.Cancels c p ∧
-      ∀ t t', view c (L.point p) t = view c (L.point p) t' → P.κ ds t = P.κ ds t') :
-    P.Shifts D D' := by
-  intro ds hds
-  obtain ⟨m, nq, c, hc, hf⟩ := h ds hds
+theorem shift_of_cancels {D D' : Fin L.dataDim → K} {q : Fin L.dv → E}
+    (hD : L.dataValue D q = L.dataValue D' q) {m nq : ℕ} (c : OpenCoins L.n m nq) (hc : L.Cancels c q) (ds : Γ.DS)
+    (hf : ∀ t t', view c (L.point q) t = view c (L.point q) t' → P.κ ds t = P.κ ds t') :
+    ∃ ρ : Fin L.maskDim → K, ∀ r, P.κ ds (L.table D' (r + ρ)) = P.κ ds (L.table D r) := by
   obtain ⟨ρ, hρ⟩ := hc (D' - D) (by rw [Layout.dataValue_sub, hD, sub_self])
   refine ⟨ρ, fun r ↦ hf _ _ ?_⟩
   have e : L.table D' (r + ρ) = L.table D r + (L.dataOf (D' - D) + L.maskOf ρ) := by
     simp only [Layout.table, map_add, map_sub]
     abel
   rw [e, PlainView.view_add, hρ, add_zero]
+
+/-- **The shifts from Lemma 3's construction** at a fixed claim point: at each good state, a completion of the
+coins with `Cancels` whose view's classes refine the state's; data with equal claims. -/
+theorem shifts_of_cancels {D D' : Fin L.dataDim → K} (hD : L.dataValue D p = L.dataValue D' p)
+    (h : ∀ ds, P.good ds → ∃ (m nq : ℕ) (c : OpenCoins L.n m nq), L.Cancels c p ∧
+      ∀ t t', view c (L.point p) t = view c (L.point p) t' → P.κ ds t = P.κ ds t') :
+    P.Shifts D D' := by
+  intro ds hds
+  obtain ⟨m, nq, c, hc, hf⟩ := h ds hds
+  exact P.shift_of_cancels hD c hc ds hf
 
 /-- **The shift when the class is onto** (the out-of-domain answers before the claim point, `ZK_PLAIN_WHIR.md` §4:
 `R ↦ R(z)` is onto on the masks): if the class is a function of an additive map `ℓ` that the masks cover, any two
@@ -171,6 +180,21 @@ theorem shift_of_onto {W : Type} [AddCommGroup W] (ℓ : Table L.n →+ W) (hℓ
     simp only [Layout.table, map_add, map_sub]
     abel
   rw [e, map_add, map_add, hρ, add_neg_cancel, add_zero]
+
+/-- **The shifts with an adaptive claim point** (`ZK_PLAIN_WHIR.md` §4): at each good state either the classes are
+a function of an additive map the masks cover (before the point: the out-of-domain answers), or a point `q` chosen by
+then, where the data agree, with a completion with `Cancels` at `q` refining the classes. -/
+theorem shifts_adaptive {D D' : Fin L.dataDim → K}
+    (h : ∀ ds, P.good ds →
+      (∃ (W : Type) (_ : AddCommGroup W) (ℓ : Table L.n →+ W), (∀ w, ∃ ρ, ℓ (L.maskOf ρ) = w) ∧
+        ∀ t t', ℓ t = ℓ t' → P.κ ds t = P.κ ds t') ∨
+      ∃ (q : Fin L.dv → E) (m nq : ℕ) (c : OpenCoins L.n m nq), L.dataValue D q = L.dataValue D' q ∧
+        L.Cancels c q ∧ ∀ t t', view c (L.point q) t = view c (L.point q) t' → P.κ ds t = P.κ ds t') :
+    P.Shifts D D' := by
+  intro ds hds
+  rcases h ds hds with ⟨W, _, ℓ, hℓ, hf⟩ | ⟨q, m, nq, c, hD, hc, hf⟩
+  · exact P.shift_of_onto ℓ hℓ D D' ds hf
+  · exact P.shift_of_cancels hD c hc ds hf
 
 end PrefixView
 

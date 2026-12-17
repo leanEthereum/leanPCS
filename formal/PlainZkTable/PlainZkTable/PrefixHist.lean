@@ -325,8 +325,8 @@ theorem unpredF [SampleableType (Fin L.maskDim → K)] (D : Fin L.dataDim → K)
       pBlock * ∑ ω with P.κF s (L.table D ω) = P.κF s (L.table D ω₀),
         Pr{let w ← ($ᵗ (Fin L.maskDim → K) : ProbComp _)}[w = ω] := by
   rw [freeze_revealed] at hi
-  obtain ⟨m, nq, c, hB, hf⟩ := P.block (frozenAt s) hg i hi
-  exact sum_class_start_le c p i hB D (P.κ (frozenAt s)) hf ω₀ x
+  obtain ⟨q, m, nq, c, hB, hf⟩ := P.block (frozenAt s) hg i hi
+  exact sum_class_start_le c q i hB D (P.κ (frozenAt s)) hf ω₀ x
 
 /-- **`hist` for the frozen game**: WP-H's history sets at `pBlock = 2^-1088`, from the prefix view. -/
 theorem histAt_freeze [SampleableType (Fin L.maskDim → K)] (D : Fin L.dataDim → K) :
