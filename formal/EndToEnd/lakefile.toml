@@ -572,3 +572,22 @@ name = "N2Claims"
 srcDir = "../N2Claims"
 globs = ["N2Claims", "N2Claims.+"]
 leanOptions = { warningAsError = true }
+
+# WP-R of `docs/LEAN_V5Z_PLAN.md` (`formal/Evm5`): the v5z contract is v5z's verifier. Its recorded graph
+# (`Evm5/Graph.lean`, written by `crates/membership/evm/src/lean5.rs`), interpreted as today's (`Implementation`), holds
+# `quotient::v5z::verifier::reduce`'s computation, and on the calldata of a statement and a proof checks declared
+# exactly the EIP encodings of `PcsQuotient5.reduceWith5`'s three claims; the contract accepts exactly what
+# `PcsQuotient5.verifyWith5` accepts.
+[[lean_lib]]
+name = "Evm5"
+srcDir = "../Evm5"
+globs = ["Evm5", "Evm5.+"]
+
+# WP-O of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5FS`): v5z's Fiat–Shamir phase in the random-permutation model (the
+# transcript `membership-v5z`, its challenges and revealed scalars near-uniform; the openings' sponges), after
+# `ZK/PcsPhaseF` … `ZK/PcsFSClosed`.
+[[lean_lib]]
+name = "Zk5FS"
+srcDir = "../Zk5FS"
+globs = ["Zk5FS", "Zk5FS.+"]
+leanOptions = { warningAsError = true }

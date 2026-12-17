@@ -6,6 +6,7 @@
 import PcsQuotient5
 import MerkleHide
 import PcsQuotient.Zk
+import ZK5End.Solve
 
 /-!
 # v5z over plain WHIR: the experiments and the simulator
@@ -26,12 +27,14 @@ import PcsQuotient.Zk
 * **The hybrids** (`hyb5 simW simT`): the honest prover with the witness, `W` (`simW`) and `T` (`simT`) committed and
   opened by the plain simulator with the tables' own out-of-domain answers, the index and its opening real.
 * **The simulator** (`simulator5`), in v5z's transcript order (`V5zCore.transcript5`): the index (public, real);
-  `W`'s root (Merkle hybrid) and a uniform answer; `α`; `T`'s likewise; `s`; `X, C, Y, V` uniform, `next_u`, `next_v`
+  `W`'s root (Merkle hybrid) and a uniform answer; `α` (stopping where the prover does, `denom5 α = 0`, `T`'s
+  correction's denominator, public); `T`'s likewise; `s`; `X, C, Y, V` uniform, `next_u`, `next_v`
   the public index's; `c₀, c₂₃, r`; the claims (`reduceWith5`, as the verifier); `W`'s opening, the index's (real),
   `T`'s.
 
-The simulator reads no witness. It is statistical (`Classical.choose` picks the fake data and the mask shifts), as
-the zero-knowledge statement is.
+The simulator reads no witness and makes no choice: the fake data and the mask shifts are explicit linear solves
+(`ZK5End.Solve`: a greedy basis of at most three coordinates, the unique solution on it), and `simulator5` is the
+simulator template `simulator5With` at those two solves (`ZK5End.Explicit`, `simulator5_eq_with`).
 -/
 
 namespace V5z
@@ -166,16 +169,19 @@ def simCommit (μ : ℕ) (ans : List E → StateT SimState ProbComp E) : StateT 
   let o ← ans z
   return (.sim μ ys levels z, ⟨root, o⟩)
 
-open Classical in
 /-- **The fake data**: data of the layout whose table has the value `v` at the point `pt` with the zero mask (the
-masks are invisible at the claim's point, `MasksInvisible`); zero if none. -/
+masks are invisible at the claim's point, `MasksInvisible`); zero if none. **Explicit** (`ZK5End.Solve`): the
+solve of the `K`-linear map `D ↦ tableEval (dataOf D) pt` on its greedy basis (at most three data coordinates,
+`v`'s coordinates there, zero elsewhere), the unique such solution (`Solve.solveLin_unique`); no choice. Its
+specification: `fakeData_spec`, `fakeData_of_not` (`ZK5End.Explicit`). -/
 def fakeData (L : V5zCore.Layout) (pt : List E) (v : E) : Fin L.dataDim → K :=
-  if h : ∃ D : Fin L.dataDim → K, tableEval (L.table D 0).toArray pt = v then h.choose else 0
+  Solve.solveLin ((Solve.tabEvalLin L.n pt).comp L.dataOf) v
 
-open Classical in
-/-- A mask with the answer `t` at `z` (a choice in the fibre), zero if none. -/
+/-- **A mask with the answer `t` at `z`**, zero if none. **Explicit**: the solve of `ρ ↦ tableEval (maskOf ρ) z`
+on its greedy basis (`ZK5End.Solve`), no choice. Its specification: `maskShift_spec`, `maskShift_of_not`
+(`ZK5End.Explicit`). -/
 def maskShift (L : V5zCore.Layout) (z : List E) (t : E) : Fin L.maskDim → K :=
-  if h : ∃ ρ : Fin L.maskDim → K, tableEval (L.maskOf ρ).toArray z = t then h.choose else 0
+  Solve.solveLin ((Solve.tabEvalLin L.n z).comp L.maskOf) t
 
 /-- **The mask moved onto the answer's fibre**: `r + ρ`, `ρ` the shift that makes the table's answer at `z` equal
 to `o`. For uniform `r` it is uniform on the fibre where the fibres are equal (the map onto the answer is onto). -/
@@ -233,12 +239,22 @@ def hyb5 (simW simT : Bool) (stmt : Statement) (w : Secret) (D : Distinguisher5)
 /-- A uniform element of `E` in the simulator's model. -/
 def simCoinE : StateT SimState ProbComp E := liftSim coinE
 
+/-- `c_u c_v`: the public wiring columns' top coefficients' product (`T`'s correction `b`). -/
+def bTop (c : HalfCircuit) : K :=
+  c.sigmaCoeffs.1.getD (2 ^ (c.cellVars - 1) - 1) 0 * c.sigmaCoeffs.2.getD (2 ^ (c.cellVars - 1) - 1) 0
+
+/-- **The `b` correction's denominator** `(D_u D_v)_{n'} + c_u c_v` (`tableData`): a function of `α` and the public
+wiring (`D_u D_v`'s coefficients read no witness, `StepRevealProg.quotientRaw_snd`). The prover stops where it
+vanishes, so the simulator does. -/
+def denom5 (c : HalfCircuit) (stmt : Statement) (α : E) : E :=
+  (quotientRaw c stmt #[] #[] #[] #[] α).2.getD (2 ^ (c.cellVars - 1)) 0 + ofK (bTop c)
+
 /-- **The simulator** (`docs/membership/V5Z.md` §4), in v5z's transcript order: the index (public, real); `W`'s root
 by the Merkle hybrid and a uniform answer; `α`; `T`'s likewise; `s`; `X, C, Y, V` uniform, `next_u, next_v` the
 public index's at `s`; `c₀, c₂₃, r` and the claims (`reduceWith5`, as the verifier); the openings: `W`'s and `T`'s
-simulated (`simOpen`), the index's real. It reads the statement only. -/
-def simulator5 (stmt : Statement) : StateT SimState ProbComp (Option Proof5) := do
-  let c := circuit5
+simulated (`simOpen`), the index's real. It stops (`none`) where the prover does before `T` (`denom5 α = 0`: `T`'s
+correction `b` has a vanishing denominator, a public function of `α`). It reads the statement only. -/
+def simulator5Of (c : HalfCircuit) (stmt : Statement) : StateT SimState ProbComp (Option Proof5) := do
   let mv := c.cellVars
   let sigmaHat := c.wiringTable5
   let (indexTree, index) ← commitmentWith simPerm mv sigmaHat
@@ -246,7 +262,8 @@ def simulator5 (stmt : Statement) : StateT SimState ProbComp (Option Proof5) := 
   let ch ← Chain.startWith simPerm (label5 index stmt)
   let wS := CommitmentScalars.of wCom
   let ch := ch.absorbCommitment wS
-  let (_, ch) ← ch.squeezeWith simPerm
+  let (α, ch) ← ch.squeezeWith simPerm
+  if denom5 c stmt α = 0 then return none
   let (hT, tCom) ← simCommit (mv + 4) fun _ ↦ simCoinE
   let tS := CommitmentScalars.of tCom
   let ch := ch.absorbCommitment tS
@@ -262,6 +279,9 @@ def simulator5 (stmt : Statement) : StateT SimState ProbComp (Option Proof5) := 
   let some oσ ← proveClaimWith simPerm nonceFuel indexTree sigmaHat index r.claims.wiring | return none
   let some oT ← simOpen hT r.commitments.table r.claims.copy | return none
   return some ⟨proof, ⟨oW, oσ, oT⟩⟩
+
+/-- **The simulator** of the deployed circuit. -/
+def simulator5 (stmt : Statement) : StateT SimState ProbComp (Option Proof5) := simulator5Of circuit5 stmt
 
 end
 
