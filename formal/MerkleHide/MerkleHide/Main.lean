@@ -13,6 +13,20 @@ at most `Q` calls of `π`, `π⁻¹`) is within `E_ω[leafErr] + Q · β` of the
 the opened leaves' chains answered on reveal, the unopened ones absent), in both directions
 (`real_close_hyb_symm`); `β = N (p + L/|S|) + N (L/|S| + 1/F)`, `p` the unpredictability of an unrevealed
 leaf's first input given the data oracle's history (`HistFamily`).
+
+**Using it (WP-I, reconciliation with WP-G).** The game `G ds` is the honest opening after level 0's leaf digests
+`ds` (the tree from the digests, `WhirView.treeOfLeaves`; root and paths depend on the digests only,
+`root_treeOfLeaves`, `opening_treeOfLeaves`), then the distinguisher, with the table reached only through the data
+oracle: its state the coins so far, its answers the view's next part at them (`V5zCore.view`) and the opened rows,
+`revealed` the opened leaves. `Hist` are the affine sets of masks with a given partial view; `unpred` with
+`p = 2^-1088` is `BlockFree` (`ZK_PLAIN_WHIR.md` §3: the first block uniform given the view), at good coins (at bad
+coins the data oracle may answer independently of the mask, which costs the bad coins' share, `BadBound`). The
+hybrid depends on the mask only through the data oracle's answers and the opened rows, so Lemma 2's coupling
+(`Coupling`) gives equal hybrids for data with equal claims; `leafErr` is the first blocks' collisions, again
+`2^-1088` a pair by `BlockFree`. Real runs of `openExp` are over `RandomPermutationOracles`: `KeccakLeaf.run_liftComp_worldImpl`
+carries them to `worldImpl`, `keccak256With_fwd` identifies `leaves` with leanerVM's leaf hashing. No programming of
+the permutation and no lazy-to-eager step is needed: the hybrid's permutation is the lazily sampled one with the
+opened leaves' chains behind its edges.
 -/
 
 open OracleComp OracleSpec Common
