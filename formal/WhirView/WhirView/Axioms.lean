@@ -2,6 +2,7 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md`, WP-G).
 import WhirView.Tree
 import WhirView.Factor
+import WhirView.Path
 
 /-! # The axiom checks of `WhirView` -/
 
@@ -34,3 +35,18 @@ info: 'WhirView.proveClaimWith_hybrid' depends on axioms: [propext, Classical.ch
 info: 'WhirView.proveClaimWith_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms WhirView.proveClaimWith_factor
+
+/--
+info: 'WhirView.proveClaimWith_hybrid_path' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms WhirView.proveClaimWith_hybrid_path
+
+/--
+info: 'WhirView.openAlpha_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms WhirView.openAlpha_length
+
+/--
+info: 'WhirView.openQ_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms WhirView.openQ_length
