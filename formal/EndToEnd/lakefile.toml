@@ -374,9 +374,20 @@ name = "SoundPcs"
 srcDir = "../SoundPcs"
 globs = ["SoundPcs", "SoundPcs.+"]
 
+# v5z's shared interfaces (`formal/V5zCore`, `docs/LEAN_V5Z_PLAN.md` WP0): the abstract `K ⊂ E`, the level-0 view of a
+# plain WHIR opening in mumbai's prover's terms, the masked layouts of `W` and `T`, Theorems 1 and 5 as statements,
+# `Kc5`'s wiring, terms, ownership and (P5z), the transcript order and the prover's randomness. Definitions and
+# `Prop`-valued statements only; the work packages prove them (`formal/V5zCore/README.md`).
+[[lean_lib]]
+name = "V5zCore"
+srcDir = "../V5zCore"
+globs = ["V5zCore", "V5zCore.+"]
+leanOptions = { warningAsError = true }
+
 # v5z (`docs/LEAN_V5Z_PLAN.md` WP-F): Lemma 2's coupling of two masked views, adaptive, and the uniform first
 # block (`formal/Coupling`).
 [[lean_lib]]
 name = "Coupling"
 srcDir = "../Coupling"
 globs = ["Coupling", "Coupling.+"]
+leanOptions = { warningAsError = true }
