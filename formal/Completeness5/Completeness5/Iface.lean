@@ -83,6 +83,17 @@ def CellsIface : Prop :=
   ∀ (stmt : Statement) (w : Secret), Relation stmt w → ∀ coins : V5zCore.Coins5,
     P5.Sat (Kc5Deployed.stmtOf stmt) (Kc5.cells P5 (gOf w coins))
 
+/-- **`h`** (`hCoeffs`) off the labels: `n'` coefficients, its top one zero (so `mul_x` is exact: `Σ_{T'} h = 0`, the
+copies), and on `T'` it is `(ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)`. -/
+def HIface : Prop :=
+  ∀ (stmt : Statement) (w : Secret), Relation stmt w → ∀ (coins : V5zCore.Coins5) (α : E), α ∉ labelsE →
+    (honestH w coins α).size = 2 ^ 23 ∧ (honestH w coins α).getD (2 ^ 23 - 1) 0 = 0 ∧
+    ∀ I : Kc5.Index P5, I.sigmaU = sigmaU5 → I.sigmaV = sigmaV5 → ∀ y ∈ P5.T',
+      (novE (honestH w coins α)).eval (algebraMap K E y) *
+          ((Kc5.DuPoly I α).eval (algebraMap K E y) * (Kc5.DvPoly I α).eval (algebraMap K E y)) =
+        (Kc5.mapE ((gOf w coins).u * Kc5.SuPoly I) * Kc5.DvPoly I α +
+          Kc5.mapE ((gOf w coins).v * Kc5.SvPoly I) * Kc5.DuPoly I α).eval (algebraMap K E y)
+
 /-- **The honest second message is consistent** off `badAlpha`: the prover's `T` data is `tdOf a b0 b` and the
 identity holds (`θ = Y³ = y3`). -/
 def HonestIface : Prop :=

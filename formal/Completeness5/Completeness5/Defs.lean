@@ -243,20 +243,24 @@ variable {α β : Type}
 
 /-- **The shape of the staged run**: `A` up to the seeded state `s₀` and `W`'s commitment; `s₁ = H(s₀ ‖ W)`
 (`α = chal s₁`); `B` from `s₁` to `T`'s commitment, or `none` (the prover fails); `s₂ = H(s₁ ‖ T)` (`s = chal s₂`);
-`C` the rest (the prover's reduction and openings, the verifier). Its output carries the verdict and `(α, s)`
-(`(α, α)` when `B` fails). -/
+`C` the rest (the prover's reduction and openings, the verifier). Its output carries the verdict, `α` and `s`
+(`none` when `B` fails). -/
 def stagedV (chal : Digest → E) (A : OracleComp KeccakCalls (α × Digest × CommitmentScalars))
     (B : α → Digest → OracleComp KeccakCalls (Option (β × CommitmentScalars)))
     (C : α → β → Digest → Digest → OracleComp KeccakCalls Bool) :
-    OracleComp KeccakCalls (Bool × (E × E)) := do
+    OracleComp KeccakCalls (Bool × (E × Option E)) := do
   let x ← A
   let s₁ ← callKeccak256 (in3 x.2.1 x.2.2)
   match ← B x.1 s₁ with
-  | none => return (false, (chal s₁, chal s₁))
+  | none => return (false, (chal s₁, none))
   | some y =>
     let s₂ ← callKeccak256 (in3 s₁ y.2)
     let v ← C x.1 y.1 s₁ s₂
-    return (v, (chal s₁, chal s₂))
+    return (v, (chal s₁, some (chal s₂)))
+
+/-- **The degenerate challenges** of a staged run's output: `α ∈ A`, or `s ∈ S α`. -/
+def BadV (A : Finset E) (S : E → Finset E) (z : E × Option E) : Prop :=
+  z.1 ∈ A ∨ ∃ s, z.2 = some s ∧ s ∈ S z.1
 
 end Stages
 
@@ -311,7 +315,7 @@ def stageC5 (a : AuxA5) (b : AuxB5) (_s₁ s₂ : Digest) : OracleComp KeccakCal
   | some proof => verifyWith5H callKeccak256 callKeccakF1600 hc5.logRows a.1 stmt proof
 
 /-- **The staged run** of the deployed two-call experiment. -/
-def stagedRun5 : OracleComp KeccakCalls (Bool × (E × E)) :=
+def stagedRun5 : OracleComp KeccakCalls (Bool × (E × Option E)) :=
   stagedV challengeOf (stageA5 stmt w coins) (stageB5 stmt w coins) (stageC5 stmt w coins)
 
 end DeployedStages
