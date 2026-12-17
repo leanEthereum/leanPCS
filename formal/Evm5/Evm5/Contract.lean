@@ -52,7 +52,7 @@ theorem claims_lengths (I : Formula.Vals) :
       (Formula.claims I).copy.point.length = 28 := by
   rw [claims_eq]
   refine ⟨?_, ?_, ?_⟩ <;>
-    simp [coords5, MaskHA.embedPoint, MaskKer.point, MaskKer.kernelBits]
+    simp [coords5, MaskHA.embedPoint, MaskKer.point, MaskKer.kernelBits] <;> decide
 
 theorem reduce_some {index : Commitment} {stmt : Statement} {p : V5zCore.ReductionProof5} {frame : UInt8}
     {cd : List UInt8} (h : calldata stmt p frame = some cd) {r : Reduced} (hr : reduce5 22 index stmt p = some r) :
@@ -106,7 +106,7 @@ theorem revert_of_degenerate (attest : ℕ → List UInt8 → Bool) (index : Com
     set I := chainVals index stmt p
     rw [show claimsAt5 22 stmt I.α I.s I.c0 I.c23 I.r p.vals p.nextU p.nextV =
         claimsAt5 22 I.stmt I.α I.s I.c0 I.c23 I.r I.vals I.nU I.nV from rfl,
-      Formula.claimsAt5_eq, if_pos hd]
+      Formula.claimsAt5_eq, if_pos (show degenerate5 23 I.α I.s I.nU I.nV = true from hd)]
     rfl
   have hr := (run_none_iff index stmt p frame cd h).mpr hn
   refine ⟨hr, ?_⟩

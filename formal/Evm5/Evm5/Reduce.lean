@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- `formal/Implementation/Reduce.lean` for v5z's reduction.
 import Evm5.Constants
+import Implementation.Reduce
 
 /-!
 # v5z's graph's nodes hold the Statement's formulas
@@ -99,7 +100,8 @@ theorem stageA_spec (I : Formula.Vals) (hI : LeafOK e I) : Spec (stageA leaves�
   stp5 (ADD _ _) => asg hasg
   stp5 (ADD _ _) => anv hanv
   stp5 (MUL _ _) => dv hdv
-  refine (MUL _ _).weaken fun dd hdd => ?_
+  stp5 (MUL _ _) => dd hdd
+  apply Spec.pure
   have hG : V gamma = Formula.gamma := by rw [hgamma, elem_gamma]; rfl
   have hDu : V du = (I.α + I.s) * (I.α + I.nU) := by rw [hdu, has, hanu, hα, ht, hnu]
   have hDv : V dv = (I.α + I.s + Formula.gamma) * (I.α + I.nV) := by
@@ -133,7 +135,8 @@ theorem stageB_spec (I : Formula.Vals) (hI : LeafOK e I) (A : StageA) (hA : AOK 
   stp5 (prefixes_spec (e := e) hF (ws ++ [oz, zp] ++ ps) leaves₀.one) => pre hpre
   obtain ⟨-, hprev⟩ := hpre
   stp5 (MUL _ _) => as has
-  refine (MUL _ _).weaken fun check hcheck => ?_
+  stp5 (MUL _ _) => check hcheck
+  apply Spec.pure
   refine ⟨?_, fun i hi => by rw [hprev i hi, hone, one_mul], rfl, ?_⟩
   · simp only [List.map_append, List.map_cons, List.map_nil, hws, hps, hoz, hzp, hone, hA.zeta, hA.dd,
       Formula.den, pinPoints_map]
@@ -260,7 +263,7 @@ theorem claims_eq (I : Formula.Vals) : Formula.claims I =
       copy := ⟨MaskKer.point 24 (coords5 I.s 23) limbCoordinates.1.1 limbCoordinates.1.2
           (Formula.zeta I * (1 + Formula.zeta I)⁻¹) (Formula.dd I * (Formula.zeta I + Formula.dd I)⁻¹),
         limbCoordinates.2 * normAll5 I.s 23 * (1 + Formula.zeta I)⁻¹ * I.s *
-          restAt5 y3 I.α I.s Formula.gamma I.nU I.nV (Formula.z I * pinnedAt5 I.stmt I.s (I.vals 0))
+          restAt5 PcsQuotient5.y3 I.α I.s Formula.gamma I.nU I.nV (Formula.z I * pinnedAt5 I.stmt I.s (I.vals 0))
             (rowsNextAt5 I.s 23) I.vals * (Formula.zeta I + Formula.dd I)⁻¹⟩ } := rfl
 
 /-- **The claims' nodes** (`stageC`): when the denominators do not vanish, the nodes it leaves hold the
@@ -348,7 +351,7 @@ theorem stageC_spec (I : Formula.Vals) (hI : LeafOK e I) (A : StageA) (hA : AOK 
     rw [hwVal, hNR, ht9, ht4, ht8, ht3, ht7, ht1, ht2, ht5, ht6, hc231, hc01, hau, hav, hsbu, hsbv, hbu, hbv,
       hone, hc0, hc23, ht, hx, hc, hy, hv]
     simp only [wRead5, rankOne5, partials5, Fin.sum_univ_four, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons]
+      Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
     ring
   -- the wiring claim
   stp5 (ADD _ _) => r1 hr1
@@ -395,7 +398,7 @@ theorem stageC_spec (I : Formula.Vals) (hI : LeafOK e I) (A : StageA) (hA : AOK 
   stp5 (ADD _ _) => inner hinner
   stp5 (MUL _ _) => yi hyi
   stp5 (ADD _ _) => rest hrest
-  have hRest : V rest = restAt5 y3 I.α I.s Formula.gamma I.nU I.nV (Formula.z I * pinnedAt5 I.stmt I.s (I.vals 0))
+  have hRest : V rest = restAt5 PcsQuotient5.y3 I.α I.s Formula.gamma I.nU I.nV (Formula.z I * pinnedAt5 I.stmt I.s (I.vals 0))
       (rowsNextAt5 I.s 23) I.vals := by
     rw [hrest, hyi, hinner, hzg, hzpd, hzp, ha3, ha2, ha1, hys, hsgn, hsg, hxs, hns, hy3n, elem_y3, hPin, hZR,
       hgate, hg3, hg2, hg1, hA.du, hA.dv, hA.gamma, hW 23 (by norm_num), ht, hx, hc, hy, hv, hnu, hnv]
@@ -410,9 +413,10 @@ theorem stageC_spec (I : Formula.Vals) (hI : LeafOK e I) (A : StageA) (hA : AOK 
   stp5 (MUL _ _) => kappa hkappa
   stp5 (MUL _ _) => digit hdigit
   stp5 (CNST _) => e0 he0
-  refine (CNST _).weaken fun e1 he1 => ?_
+  stp5 (CNST _) => e1 he1
+  apply Spec.pure
   have hCV : V cVal = limbCoordinates.2 * normAll5 I.s 23 * (1 + Formula.zeta I)⁻¹ * I.s *
-      restAt5 y3 I.α I.s Formula.gamma I.nU I.nV (Formula.z I * pinnedAt5 I.stmt I.s (I.vals 0))
+      restAt5 PcsQuotient5.y3 I.α I.s Formula.gamma I.nU I.nV (Formula.z I * pinnedAt5 I.stmt I.s (I.vals 0))
         (rowsNextAt5 I.s 23) I.vals * (Formula.zeta I + Formula.dd I)⁻¹ := by
     rw [hcVal, hv4, hv3, hv2, hv1, hsc, elem_scale5, hNA, hIz, ht, hRest, hIc]
   refine ⟨?_, hWV, ?_, hFV, ?_, hCV⟩

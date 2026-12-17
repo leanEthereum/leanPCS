@@ -32,8 +32,8 @@ theorem getD_outputs_map (f : Word → ℕ) (hf : f (.const 0) = 0) (i : ℕ) :
   cases outputs[i]? <;> simp [hf]
 
 theorem claimBytes_map (f : Word → ℕ) (hf : f (.const 0) = 0) (c : ℕ × ℕ × List ℕ × ℕ) :
-    claimBytes (outputs.map f) c = wordsBytes f (resolve c) := by
-  simp only [claimBytes, wordsBytes, resolve, List.length_map, getD_outputs_map f hf, List.flatMap_cons,
+    Implementation.claimBytes (outputs.map f) c = wordsBytes f (resolve c) := by
+  simp only [Implementation.claimBytes, wordsBytes, resolve, List.length_map, getD_outputs_map f hf, List.flatMap_cons,
     List.flatMap_append, List.flatMap_map, List.flatMap_nil]
 
 theorem node_word (e : Env) (k : ℕ) :

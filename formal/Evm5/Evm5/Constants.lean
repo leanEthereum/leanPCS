@@ -80,7 +80,7 @@ theorem fold_pinProd (k : ℕ) : ∀ (l : List ℕ) (a : K) (n : ℕ), ofK a = E
     apply fold_pinProd k l
     split_ifs
     · exact h
-    · rw [Implementation.ofK_mul, ofK_add, h, elem_mulE isF192_primitives, elem_xor isF192_primitives, elem_pinPoint,
+    · rw [Implementation.ofK_mul, Implementation.ofK_add, h, elem_mulE isF192_primitives, elem_xor isF192_primitives, elem_pinPoint,
         elem_pinPoint]
 
 theorem pinWeights_getD (k : ℕ) (hk : k < 11) :
@@ -93,7 +93,7 @@ theorem elem_pinWeight (k : ℕ) (hk : k < 11) :
     EL (Evm5.Emitted.pinWeights.getD k 0) = ofK (pinWeights5.getD k 0) := by
   have hp : ofK ((List.range 11).foldl (fun acc j ↦ if j = k then acc else
         acc * (pinPoints5.getD k 0 + pinPoints5.getD j 0)) 1) = EL (pinProd k) :=
-    fold_pinProd k _ 1 1 (by rw [ofK_one, elem_one isF192_primitives])
+    fold_pinProd k _ 1 1 (by rw [Implementation.ofK_one, elem_one isF192_primitives])
   have h1 : EL (Evm5.Emitted.pinWeights.getD k 0) * EL (pinProd k) = 1 := by
     rw [← elem_mulE isF192_primitives, pinWeights_mul k hk, elem_one isF192_primitives]
   have hinv : ∀ x : K, ofK x⁻¹ = (ofK x)⁻¹ := fun x => map_inv₀ (algebraMap K E) x
@@ -108,7 +108,7 @@ theorem elem_pinConst (k : ℕ) (hk : 9 ≤ k ∧ k < 11) :
   congr 1
   obtain ⟨h9, h11⟩ := hk
   rcases (by omega : k = 9 ∨ k = 10) with rfl | rfl
-  · simp [anchorValues, publicWords, elem_one isF192_primitives, ofK_one]
+  · simp [anchorValues, publicWords, elem_one isF192_primitives, Implementation.ofK_one]
   · simp [anchorValues, publicWords, elem_three]
 
 /-! ## `Y³` and the limb coordinates -/
