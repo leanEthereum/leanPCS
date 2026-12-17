@@ -281,3 +281,102 @@ The tables holding witness data are `W` and `T`; the circuit's table is public.
   ab)`, can mask the rows in place of `h`. `T` split into `T_q` and `T_P` (`2^28` each) then fits WHIR, at one more
   commitment, claim and revealed value (39,848 gas with one out-of-domain answer); the prover is estimated at about
   1.5× today's.
+
+## 9. The kernel layout (for `T`)
+
+The masked layout of §2 spends two Boolean coordinates (`h`, `a`) on a table: four times its size. A table whose
+claim reads some bits with **fixed weights** has free room already: the words a claim cannot see. `T`'s two limb bits
+are such bits (a coefficient's `K`-limbs read as an element of `E`), so `T` needs only `a` (`2^27 → 2^28`).
+`crates/pcs_claim/src/mask.rs` checks the construction below on real WHIR encodings (section 9.5).
+
+### 9.1 The layout
+
+A table of `n` variables, `d = n − 6` in-lane bits, with **three fixed bits**: the in-lane bits `d − 2`, `d − 1`
+(`f = (f_0, f_1)`) and lane bit `0` (`B`, the first variable WHIR folds). Every claim point has the same constants
+`p* = (p_0, p_1, p_B)` there. For a lane group `g` (lane bits `1..5`) and in-lane position `x''` (bits `0..d−3`) the
+eight **slots** `(f, B)` are read with the weights `w(f, B) = e_P(f) e_B(B)`, `e_P = eq((p_0, p_1), ·) ∈ E^4`,
+`e_B = eq(p_B, ·)`. The masks:
+
+  `N = {k ∈ K^8 : Σ_{f,B} w(f, B) k(f, B) = 0}` (dimension 5 when `w` spans `E` over `K`),
+
+and a masked table is `D + R` with `R(g, x'', ·) ∈ N` for every `g, x''`, uniform on a fixed subspace `M` of such
+masks (below). Every claim with the constants `p*` reads `D` alone. Two instances:
+
+- **`T` in v5z** (`p_B = 0`, partner lanes): the limb bits in-lane with weights `Y^2`, `Y`, data at `B = a = 0` in the
+  slots `(0,0), (1,0), (0,1)`. Then `N` = (a multiple of `κ` on the `a = 0` slots) ⊕ (the `a = 1` slots, free).
+  `mask::tests::the_partner_kernel_layout_cancels_the_view{,_at_t_size}` (`2^20`, `2^28`).
+- **Three generic constants** (`p_B ∉ K`, no partner lanes): the same construction with `B` a data bit;
+  `the_kernel_layout_cancels_the_view{,_at_t_size}` (`2^20`, `2^27`). Not usable for `T`: its third fixed bit would
+  have to be the digit, and `q`'s digits must then be read apart, which one claim does not do (`V5Z.md`).
+
+**The constants' conditions** (checked once, `the_layout_constants_meet_k3a`):
+
+- **(C1)** `e_P`'s four entries span `E` over `K`: one `K`-relation `κ ∈ K^4`, `⟨e_P, κ⟩ = 0`.
+- **(C2) = (K3a)** for each value of `X(y) = (1, Ŵ_{d−2}(y), Ŵ_{d−1}(y), Ŵ_{d−2} Ŵ_{d−1}(y))` on the encoding domain
+  (eight values), `e_P, φ(e_P), φ²(e_P), X(y)` are independent over `E`; equivalently `⟨X(y), κ⟩ ≠ 0`. With `T`'s
+  limb weights in the order `(Y, Y^2)` it fails; `(Y^2, Y)` meets it (`limb_basis_search`).
+
+### 9.2 The theorem
+
+**Theorem 5** (one opening, the claim point with the constants `p*` and fixed independently of the mask). For data
+`D, D'` with `D(P) = D'(P)`, except for coins in a set `Bad'`, `V(D + R)` and `V(D' + R)` are identically distributed;
+with (V5) in the random-permutation model, the openings are within `ε_Bad' + ε_ROM`.
+
+As for Theorem 1, Lemma 2 reduces it to a mask difference `ρ ∈ M` with `V(δ + ρ) = 0` for every `δ` with
+`δ(P) = 0` (`V`: (V1)–(V3) and `f_1`).
+
+### 9.3 Lemma 6 (the construction)
+
+Split `N = N_κ ⊕ N'`: `N_κ` is spanned by `k*_B` = `κ` on lane `B`'s four slots, zero on the other's; `N'` is any
+complement (dimension 3). Write `Π(k) = Σ_B eq(α_1, B) k(·, B) ∈ E^4` (`α_1` folds `B`), `c'_g = eq(α_{2..6}, g)`,
+`c_u = eq(α, u)`.
+
+- **`N_κ` is invisible to the claim's whole sumcheck**: a point whose in-lane fixed coordinates are `p*`'s reads a
+  mask through `Σ_f e_P(f) k(f, B) = κ`-multiple `· ⟨e_P, κ⟩ = 0`, whatever its lane coordinates. So `N_κ` plays
+  Lemma 3's half `h = 0` (`A`), and `N'` its partner half `S`.
+- `a·k*_B` in lane `(B, g)` adds `a(y) ⟨X(y), κ⟩` to the lane's row at `y` and `c_u a κ` to `f_1`.
+
+**Stage 1 (`N'`; `f_1` modulo `E κ`, then (P)).** Writing `Π̄ = Π mod E κ`, take three groups `G_b` whose `c'_g` are a
+`K`-basis of `E` (N1) and solve, at every `x''`, `Σ_{g ∈ G_b} c'_g Π̄(k_g) = −Π̄(f_1(x''))`: nine `K`-equations in nine
+unknowns, invertible when `Π̄(N')` spans `E^4/Eκ` over `E` (**(K2')**: a `3 × 3` determinant over `E`, a polynomial of
+degree `≤ 3` in `α_1`, nonzero at the constants: `≤ 3/|E|`). Then (P): the claim's points `R_1 .. R_5` (`R_0` is the
+claim, zero as `δ(P) = 0` and masks are invisible; `R_6 = α` reads `f_1(P^in) = ⟨e_P ⊗ eq(P^{x''}), f_1⟩`, zero once
+`f_1 ∈ E κ`). Moves: `N'`-masks in a group `g ∉ G_b` compensated in `G_b` modulo `E κ`, times `H` with
+`H(P^{x''}) = e` arbitrary (N2). With `z^1, z^2, z^3` the images `Π̄(n'_i)` (an `E`-basis of `E^4/Eκ` by (K2')), a move
+is neutral iff its coefficients `x_{·,i}` lie in `N'_α` (the `K`-relations of the `c'_g`), and its effect on the
+claim's lines is `(Σ_i μ_i x_{g,i})_g`, `μ_i = ⟨e_P, z^i⟩` (well defined modulo `κ`, as `⟨e_P, κ⟩ = 0`; not all zero, as `⟨e_P, ·⟩` is a nonzero form on
+`E^4/Eκ`). So the moves span `N'_α ⊗ E`, the
+annihilator of `eq(φ^t(α_{2..6}), ·)` (Lemma 4c), and (P) is solvable under **(N3)** verbatim.
+
+**Stage 2 (`N_κ`; every row, and `f_1`'s `κ`-part).** Now `f_1(x'') = φ(x'') κ`. For all lanes but three whose `c_u`
+are a `K`-basis of `E`: `a_u` the interpolant (degree `< 2^r`, `2^r > |Q| + 1`) of `−row_u(y_π) / ⟨X(y_π), κ⟩`
+((C2)). For the three: `Σ c_u a_u(x'') = −φ(x'') − Σ_{others} c_u a_u(x'')` coefficientwise. They meet their rows:
+`Σ_u c_u row_u(y) = ⟨X(y), f_1(y)⟩ = 0` with the other rows zero and `row_u ∈ K`. `N_κ` leaves (P) alone.
+
+**Stage 3 (`N_κ ⊗ G`; the answers).** Lemma 3's stage 3 verbatim with `ν ∈ N_α ⊂ K^64` (lanes), the mask
+`ν_u G(x'') k*_{B(u)}`, `G ∈ G_Q`, the factor `⟨e_{z}, κ⟩` (`e_z = eq(z^f, ·)`) in place of `1 + z^h`: nonzero unless
+`z^f` lies on a curve (`≤ 2/|E|`), and (N4), (N5) verbatim (`x''` has `d − 2` bits). It keeps `f_1` (`ν ∈ N_α`), the
+rows (`G` vanishes on `Q`) and (P) (`N_κ` invisible). ∎
+
+**The bad set** `Bad'`: Lemma 3's (N1)–(N5) (with `d − 2` in place of `d − 1`), (K2') (`≤ 3/|E|`), `⟨e_z, κ⟩ ≠ 0`
+(`2m/|E|`), and for three generic constants `α_1 ∉ {φ^t(p_B)}`: about `2^{-122}` as for Theorem 1.
+
+### 9.4 (V5) and the masks a prover draws
+
+(V5) as for Theorem 1: Lemma 6 with `δ = 0` and an extra query `π` whose first block (17 lanes) is set to `τ` (stage 2
+interpolates any row values in its lanes; its three basis lanes and `G_b` lie outside the block), so each unopened
+row's first block is uniform given the view.
+
+`M` need only contain the constructions' masks, for every coin: **dense in four fixed groups** (0–3; three of them
+are a `K`-basis for `c'_g` except with probability `≤ 2^{-127}`, and three of their lanes for `c_u`), and at in-lane
+positions `< 2^{r+3}` (stage 1's `H` on three positions `< 64`, stage 2 below `2^r`, stage 3's `U ⊗ V` below
+`2^{r+3}`) elsewhere. So a prover draws about `5 · 4 · 2^{d−2}` words plus `5 · 28 · 2^{r+3}`: for `T` at `2^28`,
+about 11 M words, and `a = 1` lanes outside the four groups are almost all zero.
+
+### 9.5 The checks in code
+
+`crates/pcs_claim/src/mask.rs`: `cancel_kernel` is Lemma 6's three stages; `check_kernel_cancellation_at` checks, for
+random coins and `δ` with `δ(P) = 0`, that `ρ` lies in `N` at every `(g, x'')`, that `f_1 = 0`, every opened row is
+zero by the PCS's encoder, the six round polynomials of the claim's and each answer's part are zero, and the claim
+and the answers are zero; with one and two out-of-domain points, at `2^20`, `2^27` (generic) and `2^28` (`T`'s
+partner layout). `the_layout_constants_meet_k3a` checks (C2) at `d ∈ {14, 21, 22}`.
