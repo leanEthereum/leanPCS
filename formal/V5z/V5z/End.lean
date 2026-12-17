@@ -11,8 +11,8 @@ import Kc5Circuit
 Each theorem below is a restatement, under a stable name, of the end theorem a v5z library proves; its docstring says
 exactly what it assumes. Every one depends on `propext`, `Classical.choice` and `Quot.sound` only (checked below).
 
-* `knowledgeSoundness`, `ksBound_le` (`Soundness5`): knowledge soundness of the deployed membership proof, **no
-  hypothesis**, and its error in numbers.
+* `knowledgeSoundness`, `index_eq`, `ksBound_le` (`Soundness5`): knowledge soundness of the deployed membership
+  proof, **no hypothesis**, at the Statement's index, and its error in numbers.
 * `zeroKnowledge`, `stepReveal` (`ZK5End`): zero knowledge of the deployed prover over **plain WHIR** (no
   `PcsZeroKnowledge` hypothesis); the revealed scalars' step proved; `StepW`, `StepT` still hypotheses.
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
@@ -36,6 +36,14 @@ deployed index `halfCircuit22.wiringTable5`), the verifier `verifyWith5 … 22` 
 inside. -/
 theorem knowledgeSoundness : KnowledgeSoundness5 Soundness5.ksBound5 :=
   V5z.knowledgeSoundness
+
+/-- **The soundness theorem's index is the Statement's** (`V5z.halfCircuit22_eq`, `formal/Soundness5/SigmaEqEnd.lean`):
+the circuit `knowledgeSoundness` commits (`PcsBridge5.halfCircuit22`, the padded wiring of `Kc5Circuit`, on which
+(P5z) is proved) is `HalfCircuit.of (membership 22)`, the one the Statement's prover, completeness and zero knowledge
+use; the two transcriptions of the padded wiring are proved equal in the kernel (`PcsQuotient5.paddedSigma_agree`).
+`V5z.knowledgeSoundness_statementIndex` states the experiment's setup and extractor at it. No hypothesis. -/
+theorem index_eq : PcsBridge5.halfCircuit22 = HalfCircuit.of (membership 22) :=
+  V5z.halfCircuit22_eq
 
 /-- **The knowledge-soundness error in numbers** (`Soundness5.ksBound5_le`): for `Q ≤ 2^64`,
 `ksBound5 Q ≤ (Q + 2^22) · 2^-126 + 2^-378` (about 126 bits as `Q/ε`). No hypothesis. -/
@@ -132,3 +140,7 @@ end V5z.End
 /-- info: 'V5z.End.rowCount' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.rowCount
+
+/-- info: 'V5z.End.index_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.index_eq

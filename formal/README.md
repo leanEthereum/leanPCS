@@ -55,7 +55,8 @@ check (`V5z/End.lean`).
   (`halfCircuit22.wiringTable5`) over one random permutation, the adversary makes at most `Q` calls of `π`, `π⁻¹`, the
   verifier `verifyWith5 … 22` runs over `π`, the extractor `extractor5` is explicit and computable. `ksBound5_le`: for
   `Q ≤ 2^64`, `ksBound5 Q ≤ (Q + 2^22) · 2^-126 + 2^-378` (about `2^-104` at `Q = 0`, `2^-62` at `2^64`; 126 bits as
-  `Q/ε`), from `SoundPcs5.deployedBound5` (three WHIR openings at 26, 24 and 28 variables, `2^-128` a query each,
+  `Q/ε`), at the Statement's index (`V5z.End.index_eq`: the padded wiring the pole condition is proved on is the
+  Statement's, `paddedSigma_agree` in the kernel), from `SoundPcs5.deployedBound5` (three WHIR openings at 26, 24 and 28 variables, `2^-128` a query each,
   under mumbai's soundness; the binding of `W`'s and `T`'s lists by their out-of-domain answers; the chain
   `ComposePcs5.chainWith5` at `2^-164` a query) and the random-permutation transfer. The layers:
   - **F1** (`Kc5`, `Kc5Cantor`): v5z's identity, the linear copy argument's residues, the merge by `Y³ ∉ K`, the

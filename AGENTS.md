@@ -190,8 +190,9 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - **Argued and tested (current code)**: v5z's layouts at full size (`pcs_claim::mask`), its tables, openings,
   revealed values' uniformity and cheating provers (`cargo test --release -p quotient --lib v5z`,
   [`V5Z.md`](docs/membership/V5Z.md) §7); the Lean Statement `Statement5` against the Rust v5z
-  (`membership-v5z-differential`), (P5z) evaluated (`membership-p5z-check`) and the two transcriptions of the padded
-  wiring equal (`membership-sigma-agree`); each contract equals
+  (`membership-v5z-differential`), (P5z) evaluated as well as proved (`membership-p5z-check`), the two transcriptions
+  of the padded wiring evaluated equal (`membership-sigma-agree`; proved too, `PcsQuotient5.paddedSigma_agree`); each
+  contract equals
   its Rust verifier; the real π1 proofs at 32, 128 and 400 signatures (committed vectors) are accepted with their frame
   declaring exactly the claims their openings prove; π2's proof of the real 128-signature π1-rec4 proof is accepted,
   its openings verify, and every calldata byte but the frame's index flipped at bits 0 and 7 and the frame's attacks
