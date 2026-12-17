@@ -56,7 +56,9 @@ uniform in `K`, `V = Y + C + X C`, every cell a fixed point of `σ`. They make t
   and `(1,1)` (weight `Y^3`) no data (the order `(Y, Y^2)` fails (K3a), `mask::tests::limb_basis_search`). In every
   lane group and in-lane position the eight slots (limbs, `a`) get a mask `k ∈ N`, the `K`-kernel of the claim's fixed
   weights on them (dimension 5: a multiple of `κ` on the `a = 0` slots, the `a = 1` slots free): dense in groups 0–3,
-  at in-lane positions `< 2^11` elsewhere.
+  at in-lane positions `< 2^{r+5}` (`2^13` at `|Q| ≤ 254`) elsewhere ([`ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4).
+  **`W` and `T` are opened exactly once each** (the theorems cover one opening per commitment): a claim on either is
+  never batched with another nor proven twice.
 - The index: `(σ_u, σ_v)`'s coefficients (`2^24`), public, its commitment in the contract's storage.
 
 **The identity** (gate and pins merged with the fixed `Y^3`, as in [`V3.md`](V3.md) §2):
@@ -79,12 +81,14 @@ computes `h` on `T'` (one inverse of `D_u D_v` a point), `P = y h`, `q` on the c
   (`Y, V`) determine through `X = (1 + s) u_0 + s u_1`, `C = s u_0 + (1 + s) u_1`.
 - **wiring**, on the index at `s` with coordinate 23 `= r`: `(1 + r) next_u + r next_v`.
 - **copy**, on `T` at `embed`-style point: `s`'s coefficient coordinates, the limbs' fixed coordinates (weights `Y^2`,
-  `Y`), `a = 0`, digit coordinate `ζ(s)/(1 + ζ(s))`, kind coordinate `κ` with `κ/(1 + κ) = (D_u D_v)(s) / (s Z'(s))`
+  `Y`), `a = 0`, digit coordinate `ζ(s)/(1 + ζ(s))`, kind coordinate `k_s` with `k_s/(1 + k_s) = (D_u D_v)(s) / (s Z'(s))`
   (as [`V5.md`](V5.md) §3). It reads `Z'(s) q(s) + ((D_u D_v)(s)/s) P(s)` up to a public scale, and the verifier sets
   its value to `rest(s) = X S_u D_v + Y S_v D_u + Y^3[(Z'/Z_{P'})(X + v) D_v + Z_{R'}(s+1) G(s)]` at `s`,
   `G(s) = Y + V + C + X C`.
 
-The verifier: one batched inversion, the three claims' points and values, `s ∉ T'`, `s ≠ 0`, `Z'(s) ≠ 0`.
+The verifier: one batched inversion, the three claims' points and values; it rejects degenerate coins: `s ∈ K`
+(which also keeps every `Ŵ_b(s) ∉ K`), `Z'(s) = 0`, `1 + ζ(s) = 0`, `s Z'(s) = (D_u D_v)(s)` (a kind ratio `1`), and the
+witness and wiring claims' own denominators.
 
 ## 3. Soundness
 
@@ -126,13 +130,17 @@ true randomness.
   their `Y` words (which move `Y` and `V` alike), except for `s ∈ K` or `X` words in a set of probability
   `|K|^{11 − 315,689}`: `ε_rev ≤ 2^-128`, whatever `α`. `next_u, next_v` are public functions of `s`;
   the three claims' values are functions of the revealed values and the coins.
-- **`W`'s opening**: Theorem 1 of [`ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) (one opening, the claim point a function
-  of public values): given the claim's value it reveals nothing more (`ε_W`).
-- **`T`'s opening**: Theorem 5 (the kernel layout with partner lanes, §9 there): the same (`ε_T`).
+- **`W`'s opening**: Theorem 1 of [`ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md), **conditioned on `W`'s out-of-domain
+  answers** (§4 there: the claim point depends on them through the transcript; the coupling keeps them, and they are
+  uniform over the mask): given the answers and the claim's value it reveals nothing more (`ε_W`).
+- **`T`'s opening**: Theorem 5 (the kernel layout with partner lanes, §9 there), the same way (`ε_T`).
 - **The index**: public.
-- **The simulator** samples the revealed values uniformly, computes the claims' points and values, and runs each
-  honest opening on any table with that claim value and fresh masks (§4 there); the commitments' roots and answers
-  are those openings'.
+- **The simulator**, in transcript order: `W`'s root (uniform, the hybrid of (V5)) and answers (uniform); `α`; `T`'s
+  root and answers likewise; `s`; the revealed values (uniform); `c_0, c_23, r`; the claims' points and values; then
+  each opening run honestly on a table with that claim value and those answers, its mask uniform given the answers
+  (§4 there).
+- **Not yet computed**: the bad sets' exact bounds (`ε_W`, `ε_T` are estimated as Theorem 1's `2^-122`; the Lean
+  package WP-E computes them, for `m ≤ 2` and v5z's points).
 
 ## 5. Costs
 

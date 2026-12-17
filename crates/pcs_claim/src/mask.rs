@@ -1234,6 +1234,16 @@ mod tests {
                     assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
                 }
             }
+            // ρ lies in the sparse mask space M of §9.4: outside groups 0..3, only at x'' < 2^(r+5).
+            let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
+            for g in 4..32 {
+                for xpp in (1usize << (r + 5)).min(1 << (d - 2))..1usize << (d - 2) {
+                    for s in 0..8 {
+                        let i = kidx(d, g, xpp, s);
+                        assert_eq!(t[i] + delta[i], F64::ZERO, "ρ outside M at group {g}, x'' {xpp}");
+                    }
+                }
+            }
             // f_1 = 0.
             let c_s: Vec<F192> = (0..64).map(|s| eq_bits(&c.alpha, s)).collect();
             for x in 0..1usize << d {
