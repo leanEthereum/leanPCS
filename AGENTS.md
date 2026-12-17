@@ -145,15 +145,16 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   `Kc5Deployed.p5z_deployed`; `Y³ ∉ K`; the rounds' error ≤ 2^-166); **its contract = its verifier**
   (`Evm5.evm_accepts_iff_verifyWith`, 321 bytes of calldata, what the block proves of a declared claim modelled by
   `pcsOpen`); **zero knowledge of the deployed prover over plain WHIR, with no `PcsZeroKnowledge` hypothesis**
-  (`V5z.Values.zeroKnowledge_plain_closed`: `realPcs`, the masks and padding words uniform, against the explicit
-  simulator `simulator5` in the programmable random-permutation model, within
-  `[εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] + [εRevealBad + εph]`, `εMerkle Qp Q = 2^-1040 +
-  (Q + Qp) 2^-1062`, `εBad = 9/2^128`, `εSinK = 2^-128`, `εRevealBad = |K|^11/|K|^315,689`; the revealed values'
-  closeness proved, `valuesClose_closed`, the row count `usedR = 3,878,615` in the kernel), **under hypotheses still
-  open**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z; WP-I
-  proves them at a point fixed before the commitment, `PlainZkTable`), `MaskWUniform`, `MaskTUniform` (each table's
-  out-of-domain answer uniform over its masks at the good points) and `PhaseGood5 εph` (the simulator's challenge phase
-  at good points but with probability `εph`); its completeness is in progress (`Completeness5`). The superseded
+  (`V5z.End.zeroKnowledge`, by `ZK5End`'s hybrid chain: `realPcs`, the masks and padding words uniform, against the
+  explicit simulator `simulator5` in the programmable random-permutation model, within
+  `ζW Q + ζT Q + [εRevealBad + (εW + εT + 2^-128 + εfsSim)]`, `εRevealBad = |K|^11/|K|^315,689`, `εfsSim ≤ 2^-160`;
+  the revealed values' closeness (`valuesClose_closed`, the row count `usedR = 3,878,615` in the kernel) and the
+  simulator's challenge phase (`phaseGood5`) proved), **under hypotheses still open**: `StepW ζW`, `StepT ζT`
+  (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z; `PlainZkTable` proves them at a
+  point fixed before the commitment; their bounds left free until proved) and `MaskWUniform GW`, `MaskTUniform GT`
+  (each table's out-of-domain answer uniform over its masks at the points of `GW`, `GT`; `εW`, `εT` the probabilities
+  of a uniform point outside them); its completeness is in progress (`Completeness5`).
+  The superseded
   protocol (`pcs-quotient-kc3`, [`docs/HISTORY.md`](docs/HISTORY.md)) keeps its theorems: knowledge soundness with no
   hypothesis (`Soundness.knowledgeSoundness`, 126.4 bits), completeness under `WiringCheck`, zero knowledge over any
   zero-knowledge PCS (`zeroKnowledge_of_pcs`, `PcsZeroKnowledge` its hypothesis), its contract = its verifier.
@@ -220,7 +221,7 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - What the Lean port leaves, by line: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
 - Membership (v5z): an adversarial review (soundness, zero knowledge, the contract, the prover); `bench.sh`'s
   figures for v5z; in Lean, completeness (`Completeness5`, WP-Q) and zero knowledge's open hypotheses (`StepW`,
-  `StepT`, `MaskWUniform`, `MaskTUniform`, `PhaseGood5`); zero knowledge with a pre-proof phase (the distinguisher's
+  `StepT`, `MaskWUniform`, `MaskTUniform`); zero knowledge with a pre-proof phase (the distinguisher's
   queries before the proof); simulation-extractability.
 - leanVM in Lean: the model gap (π2's circuit computes π1's Fiat–Shamir at the real Keccak-f[1600], π1's theorems are
   in the random-permutation model); the compiler's IV uniformity (`RecCompose.PatchChecked`) and `IvChecked` at other

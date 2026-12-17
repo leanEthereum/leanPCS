@@ -10,14 +10,20 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
 - [`PERF_PROVER.md`](PERF_PROVER.md): how the provers are measured, where their time goes, their speedups (the same
   proofs) and what was rejected.
 - [`LEAN_PORT.md`](LEAN_PORT.md): the Lean port of the deployed protocols (both lines are ported) and what it leaves.
+- [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md): the plan of v5z's Lean port (work packages), with its status.
 - [`HISTORY.md`](HISTORY.md): superseded protocols and figures, by line and commit.
 - Membership (`crates/membership`):
-  - [`membership/PROTOCOL.md`](membership/PROTOCOL.md): the protocol (circuit, tables, three claims), its soundness,
-    its zero knowledge assuming a zero-knowledge PCS, its gas and how to integrate the contract.
+  - [`membership/V5Z.md`](membership/V5Z.md): **the protocol (v5z)**: the half domain, three claims, zero knowledge
+    over plain WHIR by masked layouts and padding rows; its soundness, zero knowledge, implementation, costs and gas.
+  - [`membership/V5Z_POLES.md`](membership/V5Z_POLES.md): v5z's pole condition (P5z), its peeling and proof.
+  - [`membership/V5Z_HIDING.md`](membership/V5Z_HIDING.md): v5z's revealed values are uniform by the padding rows.
+  - [`membership/PROTOCOL.md`](membership/PROTOCOL.md): **superseded** by v5z (its Rust removed): the previous
+    protocol (circuit, tables, three claims), its soundness, its zero knowledge assuming a zero-knowledge PCS, its gas
+    and how to integrate the contract (which applies to v5z's).
   - [`membership/V3.md`](membership/V3.md): a design, not built: a linear copy argument (`T` 27 lanes instead of 40,
     the same calldata and claims) and zero knowledge over plain WHIR by a zero-knowledge proof of the openings.
-  - [`membership/V5.md`](membership/V5.md): a design, not built: the same proof on a domain of `n/2` points (`T` at
-    `2^27`), 1.03 s on 4 threads in a prototype (today 1.83 s) for two more revealed elements.
+  - [`membership/V5.md`](membership/V5.md): the half-domain design v5z builds on (`T` at `2^27`, not zero knowledge
+    over plain WHIR).
 - leanVM line, π1 (`crates/leanvm/univariate`):
   - [`leanvm/univariate/SPEC.md`](leanvm/univariate/SPEC.md): the univariate PIOP, π1-rec4's transcript, the claims'
     points, soundness and gas;
