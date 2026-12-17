@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- The parser is `formal/Statement/PcsQuotientTest/Differential.lean`'s.
-import PcsQuotient5
+import PcsQuotient5.Prover
+import PcsQuotient5.Random
 
 /-!
 # v5z's differential test

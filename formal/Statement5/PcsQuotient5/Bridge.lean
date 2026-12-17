@@ -2,6 +2,7 @@
 -- New here: the executable layouts of `Layout.lean` against `formal/V5zCore`'s (`haLayout`, `kerLayout`).
 import PcsQuotient5.Reduction
 import V5zCore.Protocol5
+import Kc5.Protocol
 
 /-!
 # The executable layouts are `V5zCore`'s
@@ -211,6 +212,32 @@ theorem MaskKer.point_ofFn (p : Fin 25 → E) :
     simp only [List.getElem_ofFn, kerPoint]
     simp only [MaskKer.point, MaskKer.kernelBits, show (24 : ℕ) - 4 = 20 from rfl]
     interval_cases k <;> simp
+
+/-- **The claims at a challenge that is not degenerate**, in `Kc5`'s terms: what `reduce` leaves, written out
+(`claimsAt5` unfolded), for the bridge to `Kc5.Accepts5`. -/
+theorem claimsAt5_eq (logRows : ℕ) (stmt : Statement) (α s c0 c23 r : E) (vals : Fin 4 → E) (nU nV : E)
+    (hd : degenerate5 (cellVars logRows - 1) α s nU nV = false) :
+    claimsAt5 logRows stmt α s c0 c23 r vals nU nV =
+      let h := cellVars logRows - 1
+      let z := wAt5 s h h
+      let zeta := z * s
+      let gamma : E := ofK (Domain.point (2 ^ h))
+      let dd := (α + s) * (α + nU) * ((α + s + gamma) * (α + nV))
+      let p := coords5 s h
+      some
+        { witness := ⟨MaskHA.embedPoint ([c0] ++ (p.drop 1).take (h - 1) ++ [c23]),
+            normRest5 s h * wRead5 c0 c23 s vals⟩
+          wiring := ⟨p ++ [r], normAll5 s h * ((1 + r) * nU + r * nV)⟩
+          copy := ⟨MaskKer.point (cellVars logRows) p limbCoordinates.1.1 limbCoordinates.1.2
+              (zeta * (1 + zeta)⁻¹) (dd * (zeta + dd)⁻¹),
+            limbCoordinates.2 * normAll5 s h * (1 + zeta)⁻¹ * s *
+              restAt5 y3 α s gamma nU nV (z * pinnedAt5 stmt s (vals 0)) (rowsNextAt5 s h) vals *
+              (zeta + dd)⁻¹⟩ } := by
+  unfold claimsAt5
+  rw [if_neg (by simp [hd])]
+
+/-- `wRead5` is `Kc5.wRead`. -/
+theorem wRead5_eq (c0 c23 s : E) (x : Fin 4 → E) : wRead5 c0 c23 s x = Kc5.wRead c0 c23 s x := rfl
 
 /-- The stream of a proof reads back as the proof. -/
 theorem ofStream5_stream5 (p : V5zCore.ReductionProof5) : ofStream5 (stream5 p) = some p := by
