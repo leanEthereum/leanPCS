@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 import PcsBridge5.Cells
 import PcsBridge5.Basic
+import PcsBridge5.Read
 
 /-!
 # `PcsBridge5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's claims as `formal/Kc5`'s decision
