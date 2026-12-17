@@ -156,7 +156,8 @@ inversion (to measure).
 
 - The pole condition on v5's wiring (check and proof); the revealed values' uniformity is proved and tested
   ([`V5Z_HIDING.md`](V5Z_HIDING.md)).
-- The protocol in Rust (`crates/membership`: prover, `reduce`, transcript, openings), the contract and its gas.
+- The protocol in Rust (`crates/membership`: prover, `reduce`, transcript, openings), the contract and its gas: done
+  (§7, §8).
 - The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): soundness, and zero knowledge with a model of plain
   WHIR's view in place of the `PcsZeroKnowledge` hypothesis.
 - An adversarial review before anything reaches `main`.
@@ -226,6 +227,40 @@ dominates; every lane is nonzero (the sparse masks reach all 64), so no lane is 
 - **`q`'s degree `2n'`** after the correction (coefficient `2n'` = `b c_u c_v`) is held as `Q_h = Q_h' + q_{2n'}(Z' +
   1)`, `A_1 = (Q_h' + q_{2n'})/y + q_{2n'} Σ_{j<n'} X_j`, as today's `b_2`.
 
-**Remaining**: the contract (`reduce` is generic in its scalar for it) and its gas; the Lean port; an adversarial
-review; a sparse-mask-aware encoding of `T` would not help much (a lane's encoding costs about the same with its
+**Remaining**: the Lean port; an adversarial review; a sparse-mask-aware encoding of `T` would not help much (a lane's encoding costs about the same with its
 nonzero coefficients in four runs of `2^11`).
+
+## 8. Contract and gas
+
+`crates/membership/evm/src/v5z.rs`, made as today's contract: the recorder runs `v5z::verifier::reduce` and the graph
+is compiled (the seed's label now takes the transcript's name, 14 bytes here, 16 today's; today's bytecode unchanged,
+its pin holds). ABI: no selector, 321 bytes: `y`, `root`, the roots of `W` and `T`, then eight scalars of 24 bytes in
+the stream's order (`W`'s and `T`'s answers, `X, C, Y, V, next_u, next_v`), then the frame's index. The circuit's
+commitment (the wiring table's root and answer) in storage slots 0 and 1, deployment and `setIndexCommitment` as
+today's; it fails closed as today's (calldata of another length, value, a zero product, a frame not of PCS claims,
+claims `0 .. 2` not the witness, wiring and copy claims in order).
+
+**Tests** (`cargo test --release -p evm v5z`, a real `2^22`-row v5z proof whose three openings verify, 2.5 s on 16
+threads): the claims contract returns exactly the Rust verifier's commitments and claims, on the honest proof and on
+every calldata byte but the frame's index flipped at bit 0 and at bit 7 (640 calldatas); the contract accepts the
+honest proof with its frame, rejects each of those calldatas against the honest frame and accepts each exactly when
+the Rust verifier does against its own claims; the frame's attacks (claims missing, swapped, on another commitment,
+with another value, answer or point; another frame named; another mode or scheme; the claims in a later frame) are
+rejected; the entry (length, value, `setIndexCommitment`'s calldata) and the index commitment from storage, changed by
+the owner only; the code fits EIP-170; both bytecodes pinned.
+
+**Gas** (`cargo test --release -p evm -- --ignored --nocapture gas_report`, beside today's on the same build; the
+conventions of `AGENTS.md`'s "Numbers": transaction gas without the 21,000, EIP-7976's floor of 64 a byte, the EIP
+draft's PCS gas 5,000 + 1,000 a claim):
+
+| | today | v5z |
+|---|---|---|
+| Calldata | 273 B | 321 B (4 zero) |
+| Execution | 15,753 | **15,580** (334 `FIELD_MUL`, 6 transcript hashes) |
+| The PIOP's frame alone (standard; floor) | 20,085 (17,472) | 20,668 (20,544) |
+| With the frame (97 B) and the PCS gas (8,000): standard | 29,625 | 30,220 |
+| floor, which binds | **31,680** | **34,752** (64 · (321 + 97) + 8,000) |
+| Code; deployment | 4,866 B; 1,149,640 | 4,832 B; 1,142,221 |
+
+The difference is **+3,072** at the floor, the two more revealed elements (48 bytes); execution is 173 less (334
+`FIELD_MUL` against 343).
