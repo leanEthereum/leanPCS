@@ -1,8 +1,8 @@
 // Part of this repository. Moved here, unchanged, from the earlier membership protocol's `protocol.rs`.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! The prover's polynomial kernels in the novel basis (`crate::domain`): products and quotients by the variable
-//! ([`mul_x`], [`div_x`]), evaluations of interleaved polynomials ([`evaluate_interleaved`]), and the accumulation of
-//! `K`-columns into `E`-limbs ([`add_mixed`]). Used by v5z's prover ([`crate::v5z::prover`]) and by
+//! ([`mul_x`], [`div_x`]), evaluations of interleaved polynomials (`evaluate_interleaved`), and the accumulation of
+//! `K`-columns into `E`-limbs (`add_mixed`). Used by v5z's prover ([`crate::v5z::prover`]) and by
 //! `crates/leanvm/rec`'s.
 
 use primitives::field::{F64, F192, F192Unreduced};

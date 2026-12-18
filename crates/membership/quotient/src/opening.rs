@@ -70,8 +70,9 @@ pub fn evaluate(words: &[F64], point: &[F192]) -> F192 {
     }
 }
 
-/// Open `claim` on `committed`; a kept codeword serves it, and is freed or kept for another opening.
-pub fn open(committed: &Committed, claim: &Claim, codeword: Codeword) -> Proof {
+/// Open `claim` on `committed`; a kept codeword serves it, and is freed or kept for another opening. Crate-private: a
+/// masked table is opened once, by [`crate::v5z::verifier::open`].
+pub(crate) fn open(committed: &Committed, claim: &Claim, codeword: Codeword) -> Proof {
     let claim = Commitment::of(committed).pcs_claim(claim);
     pcs_claim::open(committed.words(), committed, &claim, codeword)
 }

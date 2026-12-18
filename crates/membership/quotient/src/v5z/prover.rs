@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! v5z's prover (`docs/membership/V5Z.md` §2).
 //!
-//! 1. The cells, the padding rows filled ([`Randomness::padding`]), as two columns `ũ`, `ṽ` over `T'`; their
+//! 1. The cells, the padding rows filled ([`Randomness`]), as two columns `ũ`, `ṽ` over `T'`; their
 //!    coefficients `W`'s data, laid out masked ([`layout::masked_witness`], `2^(m+2)` words) and committed.
 //! 2. `α`; `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'` (one inverse a point, Montgomery's trick), its
 //!    coefficients.
@@ -29,13 +29,13 @@ use crate::statement::Statement;
 use crate::transcript::{Proof, ProverChain};
 
 /// A proof's secret randomness: the padding rows' cells, and the key the masks are drawn from (ChaCha12, a CSPRNG:
-/// [`layout`]). Fresh per proof, secret, never reused.
-#[derive(Clone)]
+/// [`layout`]). Fresh per proof, secret, never reused; no public prover takes it.
+#[cfg_attr(test, derive(Clone))]
 pub struct Randomness {
     /// The padding rows' cells `(X, Y, C, V)`, from row `used_rows` on: `X, C, Y` uniform, `V = Y + C + X C`.
-    pub padding: Vec<[F64; 4]>,
+    pub(crate) padding: Vec<[F64; 4]>,
     /// The masks' key.
-    pub key: [u8; 32],
+    pub(crate) key: [u8; 32],
 }
 
 const KDF_KEY: &[u8] = b"membership-v5z-kdf-key";
@@ -44,7 +44,9 @@ impl Randomness {
     /// The randomness of a proof from its 32-byte `seed`: a key `Keccak-256(tag ‖ seed ‖ label ‖ cells' digest)`
     /// (the label binds the index commitment and the statement), from which ChaCha12 draws the padding rows
     /// (stream [`STREAM_PADDING`]) and the masks. A seed reused for another witness or statement gives unrelated
-    /// randomness; it must still be fresh and secret ([`prove`] draws it from the operating system).
+    /// randomness; it must still be fresh and secret ([`prove`] draws it from the operating system). Public for the
+    /// Lean vectors (`examples/v5z_statement_vectors.rs`, [`Randomness::key`]), as [`prove_with_seed`] is.
+    #[doc(hidden)]
     pub fn derive(
         seed: &[u8; 32],
         circuit: &HalfCircuit,
@@ -63,6 +65,12 @@ impl Randomness {
             .map(|&[x, y, c]| [x, y, c, y + c + x * c])
             .collect();
         Self { padding, key }
+    }
+
+    /// The masks' key (the Lean vectors carry it).
+    #[doc(hidden)]
+    pub fn key(&self) -> &[u8; 32] {
+        &self.key
     }
 }
 
@@ -111,10 +119,11 @@ pub fn fresh_seed() -> [u8; 32] {
     seed
 }
 
-/// The two tables a proof commits, kept to be opened once each ([`super::verifier::open`] takes them by value).
+/// The two tables a proof commits, kept to be opened once each: opaque, [`super::verifier::open`] takes them by value
+/// and is the only way to open them.
 pub struct Tables {
-    pub witness: Committed,
-    pub table: Committed,
+    pub(crate) witness: Committed,
+    pub(crate) table: Committed,
 }
 
 /// A proof and what the prover keeps to open its claims.
@@ -137,7 +146,9 @@ pub fn prove(
     prove_with_seed(circuit, index, commitment, statement, cells, &fresh_seed())
 }
 
-/// [`prove`] with its seed given (tests and benchmarks).
+/// [`prove`] with its seed given: **deterministic**, for tests, benchmarks and test vectors only. A seed the caller
+/// chooses, or one used twice, voids zero knowledge: deployed proofs come from [`prove`].
+#[doc(hidden)]
 pub fn prove_with_seed(
     circuit: &HalfCircuit,
     index: &Index,

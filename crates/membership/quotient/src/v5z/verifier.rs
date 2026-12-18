@@ -280,7 +280,8 @@ pub struct Openings(pub [opening::Proof; 3]);
 
 /// Open the claims on the tables the proof committed and the index. The tables are taken by value: `W` and `T` are
 /// opened **exactly once each** (`V5Z.md` §2: the zero-knowledge theorems cover one opening a commitment, a second
-/// opening of either at another point would show more than the masks hide), so the API cannot open them twice.
+/// opening of either at another point would show more than the masks hide). [`super::prover::Tables`] is opaque and
+/// not `Clone`, and nothing else in the crate's API opens a table, so `W` and `T` cannot be opened twice through it.
 pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Openings {
     let index: &Committed = index.commit();
     Openings([

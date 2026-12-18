@@ -5,7 +5,7 @@
 //! A table of `n` variables (`d = n - 6` in-lane bits, six lane bits) holds data of `n - 2` variables at two fixed
 //! coordinates: bit `d - 1` (`h`, the top in-lane bit) is `1` and bit `d` (`a`, lane bit `0`, the first variable WHIR
 //! folds) is `0`. Every other word is uniform. A claim `D(p) = v` on the data is the claim `f(P) = v` at
-//! [`embed_point`]`(p)`.
+//! [`embed_point`](crate::mask::embed_point)`(p)`.
 //!
 //! The tests check the document's construction (Lemma 3) on real WHIR encodings: the rows a plain opening shows and
 //! its first six round polynomials are section 1's, and for a data difference `δ` with `δ(p) = 0` the construction

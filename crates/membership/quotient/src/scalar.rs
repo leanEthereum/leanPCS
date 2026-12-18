@@ -3,7 +3,7 @@
 // here from the earlier membership protocol's `protocol.rs`, unchanged. MIT OR Apache-2.0; see AGENTS.md.
 //! What the verifier ([`crate::v5z::verifier::reduce`]) computes with and reads from: its scalar ([`Scalar`]: the
 //! field, or a recorder of its operations, which is how the EVM contract is written), its channel ([`Channel`], and
-//! [`Stream`], the proof as the field verifier reads it), its errors, and the field facts it uses ([`inverse`],
+//! [`Stream`], the proof as the field verifier reads it), its errors, and the field facts it uses (`inverse`,
 //! [`extension`]).
 
 use std::ops::{Add, Mul};

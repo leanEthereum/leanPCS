@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The membership circuit on v5z's half domain (`docs/membership/V5Z.md` §1, `V5.md` §1): the
-//! [`Circuit`](crate::circuit::Circuit) relabelled, its idle rows and random rows made **padding rows**.
+//! [`crate::circuit::Circuit`] relabelled, its idle rows and random rows made **padding rows**.
 //!
 //! **Labels** ([`crate::half::label`]): cell `c` is position `c >> 1` of the column `ũ` (`c` even) or `ṽ` (`c` odd)
 //! over `T'`; row `r`'s cells `X, Y, C, V` are `ũ(y), ṽ(y), ũ(y + 1), ṽ(y + 1)`, `y = point(2r) ∈ R'`. A `ũ`-position

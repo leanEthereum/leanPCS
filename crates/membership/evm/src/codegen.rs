@@ -327,8 +327,8 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
 
 /// The creation code of `contract`, which its constructor's arguments follow in the init code: those of
 /// `constructor(bytes32 indexRoot, bytes32 indexOod, address owner)`, ABI-encoded (96 bytes). It reverts on value, or
-/// on arguments of another length; else it stores `indexRoot` and `indexOod` in slots [`INDEX_ROOT_SLOT`] and
-/// [`INDEX_OOD_SLOT`], writes the `owner` word into the code, and returns the code.
+/// on arguments of another length; else it stores `indexRoot` and `indexOod` in slots 0 and 1
+/// (`INDEX_ROOT_SLOT`, `INDEX_OOD_SLOT`), writes the `owner` word into the code, and returns the code.
 pub fn creation_code(contract: &Contract) -> Vec<u8> {
     evm_link::creation_code(
         &contract.code,
