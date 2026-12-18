@@ -135,12 +135,12 @@ def ViewClasses (good : List E → Prop) (rev : RevF L) (δ : ℝ≥0∞) : Prop
     ∃ B : Option Compile.Proof × SimState → Prop,
       (∑ m ∈ fib L D' q.2.2 o, μm L m * Pr{let x ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m}[B x] ≤
         δ * ∑ m ∈ fib L D' q.2.2 o, μm L m) ∧
-      (∀ x, ¬ B x → ∀ i ∈ rev (⟨q.2.1, o⟩, claim) x.1, ∀ m ∈ fib L D' q.2.2 o, ∀ m' ∈ fib L D' q.2.2 o,
+      (∀ x, ¬ B x → ∀ i ∈ rev q.1.toArray (⟨q.2.1, o⟩, claim) x.1, ∀ m ∈ fib L D' q.2.2 o, ∀ m' ∈ fib L D' q.2.2 o,
         Pr{let y ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m}[y = x] ≠ 0 →
         Pr{let y ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m'}[y = x] ≠ 0 →
         rowW L (L.table D' m).toArray i = rowW L (L.table D' m').toArray i) ∧
       (∀ x, ¬ B x → ∃ (mq nq : ℕ) (c : OpenCoins L.n mq nq) (pt : Fin L.dv → E),
-        (∀ i : Fin (PlainZkTable.nLeaves L), i ∉ rev (⟨q.2.1, o⟩, claim) x.1 → L.BlockFree c pt i.val) ∧
+        (∀ i : Fin (PlainZkTable.nLeaves L), i ∉ rev q.1.toArray (⟨q.2.1, o⟩, claim) x.1 → L.BlockFree c pt i.val) ∧
         ∀ m m', view c (L.point pt) (L.table D' m) = view c (L.point pt) (L.table D' m') →
           (m ∈ fib L D' q.2.2 o ↔ m' ∈ fib L D' q.2.2 o) ∧
           Pr{let y ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m}[y = x] =

@@ -9,12 +9,12 @@ import ZK5End.ProverSwap
 # `PostSwap` from the prover's output classes: `postSwap_of_classes`
 
 `PostSwap L good rev post ε₂` compares `midRun` (mumbai's prover on the table `L.table D' m`, then every leaf's
-chain programmed, then `post`) with `openRun` (the prover, then the opened leaves `rev (c, claim) o` only, then
+chain programmed, then `post`) with `openRun` (the prover, then the opened leaves `rev levels (c, claim) o` only, then
 `post`), averaged over the masks `m` of the fibre `fib L D' z o` and the chain answers with digests `d`.
 
 * **The runs** (`midP_eq`, `openP_eq`): both are the prover's run from `s` (`proverRun`, an output `x = (o, E, V)`)
   followed by `post st o` under `LeafProgOpen.pImpl` with the programmed edges `allChains … ++ V`, resp.
-  `openChains … (rev (c, claim) o) ++ V`, from `E` (`ProverSwap.run_progOracle_pImpl`); the chain answers as
+  `openChains … (rev levels (c, claim) o) ++ V`, from `E` (`ProverSwap.run_progOracle_pImpl`); the chain answers as
   `Ys` (`ProverSwap.yOf`), the leaves'
   rows the table's stack word (`rowW`).
 * **The chain answers' law** (`ProverSwap.tsum_ysW`): uniform on the answers with digests `d` (weight `wY N d`).
@@ -127,7 +127,7 @@ theorem openP_eq (rev : RevF L) (post : σ → Option Compile.Proof → OracleCo
       ∑' x, Pr{let y ← (proveClaimWith simPerm nonceFuel ⟨height L.n, stackWordFast L.n logInvRate t,
           w.levels.toArray⟩ t c claim).run s}[y = x] *
         LeafProg.accP (LeafProg.openChains keccakChain (rowW L t) (ProverSwap.yOf (PlainZkTable.nLeaves L) w.ys)
-          (rev (c, claim) x.1) ++ x.2.2) (post st x.1) x.2.1 := by
+          (rev w.levels.toArray (c, claim) x.1) ++ x.2.2) (post st x.1) x.2.1 := by
   unfold openP openRun programOpened
   rw [prob_prog]
   refine tsum_congr fun x ↦ ?_
@@ -146,11 +146,11 @@ def PostClasses (good : List E → Prop) (rev : RevF L) (p δ : ℝ≥0∞) : Pr
     ∃ B : Option Compile.Proof × SimState → Prop,
       (∑ m ∈ fib L D' q.2.2 o, μm L m * Pr{let x ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m}[B x] ≤
         δ * ∑ m ∈ fib L D' q.2.2 o, μm L m) ∧
-      (∀ x, ¬ B x → ∀ i ∈ rev (⟨q.2.1, o⟩, claim) x.1, ∀ m ∈ fib L D' q.2.2 o, ∀ m' ∈ fib L D' q.2.2 o,
+      (∀ x, ¬ B x → ∀ i ∈ rev q.1.toArray (⟨q.2.1, o⟩, claim) x.1, ∀ m ∈ fib L D' q.2.2 o, ∀ m' ∈ fib L D' q.2.2 o,
         Pr{let y ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m}[y = x] ≠ 0 →
         Pr{let y ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m'}[y = x] ≠ 0 →
         rowW L (L.table D' m).toArray i = rowW L (L.table D' m').toArray i) ∧
-      (∀ x, ¬ B x → ∀ i ∉ rev (⟨q.2.1, o⟩, claim) x.1, ∀ y : KeccakState,
+      (∀ x, ¬ B x → ∀ i ∉ rev q.1.toArray (⟨q.2.1, o⟩, claim) x.1, ∀ y : KeccakState,
         ∑ m ∈ fib L D' q.2.2 o with keccakChain.start (rowW L (L.table D' m).toArray i) = y,
             μm L m * Pr{let z ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m}[z = x] ≤
           p * ∑ m ∈ fib L D' q.2.2 o, μm L m * Pr{let z ← proverRun L D' q.1 ⟨q.2.1, o⟩ claim s m}[z = x])
@@ -172,7 +172,7 @@ theorem postSwap_of_classes (hN : 2 ^ height L.n = PlainZkTable.nLeaves L)
     rw [ProverSwap.pCost_eq]; exact hQ st o'
   have main := LeafProg.avg_post_le keccakChain next_injective (2 ^ 1344) (by positivity) card_out_fibre
     (fun m ↦ rowW L (L.table D' m).toArray) (fib L D' q.2.2 o) (μm L)
-    (proverRun L D' q.1 c claim s) (fun x ↦ rev (c, claim) x) B p δ hB hrows hunpred (fun x ↦ post st x) Q hQ'
+    (proverRun L D' q.1 c claim s) (fun x ↦ rev q.1.toArray (c, claim) x) B p δ hB hrows hunpred (fun x ↦ post st x) Q hQ'
     (ProverSwap.dgOf NL d) (ProverSwap.wY NL d)
   have hset : ysSet keccakChain (ProverSwap.dgOf NL d) ∅ (fun _ _ ↦ default) =
       Finset.univ.filter (fun y : Ys NL 3 KeccakState ↦ keccakChain.digests y = ProverSwap.dgOf NL d) := by
@@ -197,14 +197,14 @@ theorem postSwap_of_classes (hN : 2 ^ height L.n = PlainZkTable.nLeaves L)
         ProverSwap.wY NL d * ∑ m ∈ fib L D' q.2.2 o, μm L m * ∑' x,
           Pr{let z ← proverRun L D' q.1 c claim s m}[z = x] *
             LeafProg.accP (LeafProg.openChains keccakChain (rowW L (L.table D' m).toArray) y
-              (rev (c, claim) x.1) ++ x.2.2) (post st x.1) x.2.1 := by
+              (rev q.1.toArray (c, claim) x.1) ++ x.2.2) (post st x.1) x.2.1 := by
     unfold avgFib
     simp_rw [openP_eq L rev]
     rw [hN, ← hset]
     exact ProverSwap.tsum_ysW NL d fun y ↦ ∑ m ∈ fib L D' q.2.2 o, μm L m * ∑' x,
       Pr{let z ← proverRun L D' q.1 c claim s m}[z = x] *
         LeafProg.accP (LeafProg.openChains keccakChain (rowW L (L.table D' m).toArray) y
-          (rev (c, claim) x.1) ++ x.2.2) (post st x.1) x.2.1
+          (rev q.1.toArray (c, claim) x.1) ++ x.2.2) (post st x.1) x.2.1
   have hmass : massFib L D' d q o =
       (∑ y ∈ Finset.univ.filter (fun y : Ys NL 3 KeccakState ↦ keccakChain.digests y = ProverSwap.dgOf NL d),
         ProverSwap.wY NL d) * ∑ m ∈ fib L D' q.2.2 o, μm L m := by
