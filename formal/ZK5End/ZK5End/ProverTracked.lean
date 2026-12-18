@@ -3,6 +3,7 @@
 -- (`Statement/Prover/Run.lean`'s `runFrom`, its sponge `absorb`/`squeeze`/`findNonceM`/`powStepM` and Merkle trees
 -- `buildTreeM`) with every permutation call a tracked query (`EndToEnd/ZK/PcsFresh.lean`'s `FProg`).
 import ZK.PcsPhaseF
+import PlainZkTable.CoinsDefs
 
 /-!
 # The WHIR prover's run with tracked queries
@@ -27,7 +28,7 @@ or the ideal uniform answers), `interpWith P (runF P fuel prog S sp cs) = runFro
 are stated for every `P` too, for reuse.
 -/
 
-open OracleComp OracleSpec Common
+open OracleComp OracleSpec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Prover
 open PcsQuotient PcsQuotient.EndToEnd
@@ -90,12 +91,12 @@ def powStepF (sp : Sponge) (n : E) : FProg A (E × Sponge) :=
 /-- **The nonce search, tracked.** -/
 def searchF (bits : ℕ) (sp : Sponge) : ℕ → ℕ → FProg A (Option E)
   | _, 0 => .ret none
-  | n, count + 1 => (powStepF sp (nonceOf n)).bind fun r ↦
-    if powOk bits (nonceOf n) r.1 then .ret (some (nonceOf n)) else searchF bits sp (n + 1) count
+  | n, count + 1 => (powStepF sp (LeanVM.Prover.nonceOf n)).bind fun r ↦
+    if powOk bits (LeanVM.Prover.nonceOf n) r.1 then .ret (some (LeanVM.Prover.nonceOf n)) else searchF bits sp (n + 1) count
 
 /-- **The proof-of-work search, tracked.** -/
 def findNonceF (bits : ℕ) (sp : Sponge) (fuel : ℕ) : FProg A (Option E) :=
-  if bits = 0 then .ret (some (nonceOf 0)) else searchF bits sp 0 fuel
+  if bits = 0 then .ret (some (LeanVM.Prover.nonceOf 0)) else searchF bits sp 0 fuel
 
 section Interp
 
@@ -106,7 +107,7 @@ theorem interpWith_duplexF (sp : Sponge) : interpWith P (duplexF (A := A) sp) = 
 
 theorem interpWith_absorbSF (sp : Sponge) (x : E) (tag : ℕ) :
     interpWith P (absorbSF (A := A) sp x tag) = absorb P sp x tag := by
-  unfold absorbSF absorb
+  unfold absorbSF Compile.absorb
   rw [interpWith_bind]
   split_ifs
   · simp [interpWith_duplexF, interpWith]
@@ -288,3 +289,156 @@ end V5z.Tracked
 /-- info: 'V5z.Tracked.interpWith_runF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.Tracked.interpWith_runF
+
+/-! ### The split after `λ` -/
+
+namespace V5z.Tracked
+
+open FProg
+
+noncomputable section
+
+variable {A : Type} (P : KeccakState → StateT (Edges × A) ProbComp KeccakState)
+
+/-- **The opening before its table is read** (`proveClaimWith` up to `λ`): the claim's sponge, the root's halves,
+the out-of-domain point, the batching challenge `λ` squeezed. Returns the sponge after `λ`, the out-of-domain point
+and `λ`; nothing here reads the table. -/
+def prefixP (root : Digest) (c : Commitment) (claim : Claim) :
+    StateT (Edges × A) ProbComp (Sponge × List E × E) := do
+  let sp ← pcsSpongeWith P c claim
+  let sp ← absorb P sp (digestScalars root).1 dsObserve
+  let sp ← absorb P sp (digestScalars root).2 dsObserve
+  let z ← oodPointWith P claim.point.length c.root
+  let r ← squeeze P sp
+  pure (r.2, z, r.1)
+
+/-- A program's continuation after a sample at `lam` (the program itself if it does not sample first). -/
+def afterSampleP {α : Type} : Prog α → E → Prog α
+  | .sample k, lam => k lam
+  | p, _ => p
+
+/-- **The opening's program after `λ`.** -/
+def progAfter (z : List E) (c : Commitment) (claim : Claim) (lam : E) : Prog Unit :=
+  afterSampleP (verifyStackedOpening claim.point.length logInvRate (pcsStackClaims z c claim)) lam
+
+/-- **The opening's script after `λ`.** -/
+def scriptAfter (table : Array K) (z : List E) (c : Commitment) (claim : Claim) (lam : E) : Option (Script Unit) :=
+  Script.afterSample lam (some (pcsOpeningScript claim.point.length table z c claim))
+
+/-- **The opening after `λ`, tracked**: `runF` from the sponge after `λ`, the table's tree as commitment `0`, the
+root's halves put in front of the proof's stream. -/
+def restF (fuel : ℕ) (tree : Tree) (table : Array K) (c : Commitment) (claim : Claim)
+    (pre : Sponge × List E × E) : FProg A (Option Compile.Proof) :=
+  (runF P fuel (progAfter pre.2.1 c claim pre.2.2) (scriptAfter table pre.2.1 c claim pre.2.2) pre.1 [tree]).bind
+    fun r ↦ .ret (r.map fun t ↦ ⟨(digestScalars tree.root).1 :: (digestScalars tree.root).2 :: t.1, t.2⟩)
+
+theorem verifyStackedOpening_sample (n R : ℕ) (cl : List StackClaim) :
+    verifyStackedOpening n R cl = .sample fun lam ↦ afterSampleP (verifyStackedOpening n R cl) lam := rfl
+
+/-- **The opening is its table-free prefix, then the tracked rest** (any answers `P`). -/
+theorem proveClaimWith_split_lam (fuel : ℕ) (tree : Tree) (table : Array K) (c : Commitment) (claim : Claim) :
+    proveClaimWith P fuel tree table c claim =
+      prefixP P tree.root c claim >>= fun pre ↦ interpWith P (restF P fuel tree table c claim pre) := by
+  unfold proveClaimWith prefixP restF
+  simp only [bind_assoc, pure_bind, interpWith_bind, interpWith_runF, interpWith]
+  refine bind_congr fun sp ↦ bind_congr fun sp0 ↦ bind_congr fun sp1 ↦ bind_congr fun z ↦ ?_
+  rw [verifyStackedOpening_sample]
+  simp only [runFrom, bind_assoc, progAfter, scriptAfter]
+
+/-! ### The coins' steps (`PlainZkTable.Coins`), tracked -/
+
+open V5zCore.PlainZkTable
+
+/-- `Coins.readM`, tracked. -/
+def readF (sp : Sponge) (S : Option (Script Unit)) : FProg A (Sponge × Option (Script Unit)) :=
+  (absorbSF sp (Script.msgOf S) dsObserve).bind fun sp ↦ .ret (sp, Script.afterSend S)
+
+/-- `Coins.readsM`, tracked. -/
+def readsF : ℕ → Sponge → Option (Script Unit) → FProg A (Sponge × Option (Script Unit))
+  | 0, sp, S => .ret (sp, S)
+  | k + 1, sp, S => (readF sp S).bind fun r ↦ readsF k r.1 r.2
+
+/-- `Coins.sampleM`, tracked. -/
+def sampleF (sp : Sponge) (S : Option (Script Unit)) : FProg A (E × Sponge × Option (Script Unit)) :=
+  (squeezeSF sp).bind fun r ↦ .ret (r.1, r.2, Script.afterSample r.1 S)
+
+/-- `Coins.laneRoundsM`, tracked. -/
+def laneRoundsF : ℕ → Sponge → Option (Script Unit) → FProg A (List E × Sponge × Option (Script Unit))
+  | 0, sp, S => .ret ([], sp, S)
+  | k + 1, sp, S => (sampleF sp S).bind fun a ↦ (readsF 2 a.2.1 a.2.2).bind fun b ↦
+      (laneRoundsF k b.1 b.2).bind fun c ↦ .ret (a.1 :: c.1, c.2.1, c.2.2)
+
+/-- `Coins.samplesM`, tracked. -/
+def samplesF : ℕ → Sponge → Option (Script Unit) → FProg A (Sponge × Option (Script Unit))
+  | 0, sp, S => .ret (sp, S)
+  | k + 1, sp, S => (sampleF sp S).bind fun a ↦ samplesF k a.2.1 a.2.2
+
+/-- `Coins.queriesM`, tracked. -/
+def queriesF (depth : ℕ) : ℕ → ℕ → Sponge → FProg A (List ℕ)
+  | 0, _, _ => .ret []
+  | fuel + 1, remaining, sp =>
+    if remaining = 0 then .ret []
+    else (squeezeSF sp).bind fun r ↦
+      let bits := eToNat r.1
+      let k := min (192 / depth) remaining
+      let chunk := (List.range k).map fun i ↦ (bits >>> (i * depth)) % 2 ^ depth
+      (queriesF depth fuel (remaining - k) r.2).bind fun rest ↦ .ret (chunk ++ rest)
+
+theorem interpWith_readF (sp : Sponge) (S : Option (Script Unit)) :
+    interpWith P (readF (A := A) sp S) = Coins.readM P sp S := by
+  simp [readF, Coins.readM, interpWith_bind, interpWith_absorbSF, interpWith]
+
+theorem interpWith_readsF : ∀ (k : ℕ) (sp : Sponge) (S : Option (Script Unit)),
+    interpWith P (readsF (A := A) k sp S) = Coins.readsM P k sp S
+  | 0, sp, S => by simp [readsF, Coins.readsM, interpWith]
+  | k + 1, sp, S => by
+    simp only [readsF, Coins.readsM, interpWith_bind, interpWith_readF]
+    exact bind_congr fun r ↦ interpWith_readsF k r.1 r.2
+
+theorem interpWith_sampleF (sp : Sponge) (S : Option (Script Unit)) :
+    interpWith P (sampleF (A := A) sp S) = Coins.sampleM P sp S := by
+  simp [sampleF, Coins.sampleM, interpWith_bind, interpWith_squeezeSF, interpWith]
+
+theorem interpWith_laneRoundsF : ∀ (k : ℕ) (sp : Sponge) (S : Option (Script Unit)),
+    interpWith P (laneRoundsF (A := A) k sp S) = Coins.laneRoundsM P k sp S
+  | 0, sp, S => by simp [laneRoundsF, Coins.laneRoundsM, interpWith]
+  | k + 1, sp, S => by
+    simp only [laneRoundsF, Coins.laneRoundsM, interpWith_bind, interpWith_sampleF, interpWith_readsF]
+    refine bind_congr fun a ↦ bind_congr fun b ↦ ?_
+    rw [interpWith_laneRoundsF k b.1 b.2]
+    simp [interpWith]
+
+theorem interpWith_samplesF : ∀ (k : ℕ) (sp : Sponge) (S : Option (Script Unit)),
+    interpWith P (samplesF (A := A) k sp S) = Coins.samplesM P k sp S
+  | 0, sp, S => by simp [samplesF, Coins.samplesM, interpWith]
+  | k + 1, sp, S => by
+    simp only [samplesF, Coins.samplesM, interpWith_bind, interpWith_sampleF]
+    exact bind_congr fun a ↦ interpWith_samplesF k a.2.1 a.2.2
+
+theorem interpWith_queriesF (depth : ℕ) : ∀ (fuel remaining : ℕ) (sp : Sponge),
+    interpWith P (queriesF (A := A) depth fuel remaining sp) = Coins.queriesM P depth fuel remaining sp
+  | 0, _, _ => by simp [queriesF, Coins.queriesM, interpWith]
+  | fuel + 1, remaining, sp => by
+    unfold queriesF Coins.queriesM
+    split_ifs
+    · simp [interpWith]
+    · simp only [interpWith_bind, interpWith_squeezeSF]
+      refine bind_congr fun r ↦ ?_
+      rw [interpWith_queriesF depth fuel _ r.2]
+      simp [interpWith]
+
+end
+
+end V5z.Tracked
+
+/-- info: 'V5z.Tracked.proveClaimWith_split_lam' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.Tracked.proveClaimWith_split_lam
+
+/-- info: 'V5z.Tracked.interpWith_queriesF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.Tracked.interpWith_queriesF
+
+/-- info: 'V5z.Tracked.interpWith_laneRoundsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.Tracked.interpWith_laneRoundsF
