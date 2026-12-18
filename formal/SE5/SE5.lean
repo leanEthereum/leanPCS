@@ -3,3 +3,5 @@ import SE5.Defs
 import SE5.Shadow
 import SE5.Couple
 import SE5.Fuse
+import SE5.Emul
+import SE5.Reduce
