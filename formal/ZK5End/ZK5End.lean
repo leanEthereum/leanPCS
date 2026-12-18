@@ -76,3 +76,4 @@ import ZK5End.SimCoinsPre
 import ZK5End.SimCoinsGrind
 import ZK5End.SimCoinsDrift
 import ZK5End.SimCoinsGood
+import ZK5End.SimCoinsDet
