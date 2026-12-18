@@ -14,6 +14,7 @@ import Completeness5.ReadT
 import Completeness5.Scalars
 import Completeness5.ReadW
 import Completeness5.HonestQ5
+import Completeness5.HonestClaims
 import Soundness5.Security
 import Soundness5.SigmaEq
 
@@ -62,7 +63,6 @@ theorem experiment_staged5 (stmt : Statement) (w : Secret) :
     rw [expH5_eq_staged, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map, Functor.map_map,
       Functor.map_map]
   rw [e]
-  rfl
 
 /-- **v5z's completeness**, from the evaluated checks and the honest algebra's pieces. -/
 theorem completeness5_of (hW : WiringCheck5) (hPS : PaddedSigmaAgree) (hH : HonestIface) (hV : ValsIface)
@@ -87,7 +87,7 @@ theorem deltaV5_le : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 := by
   set c : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ 192 with hc
   have hdiv : ∀ x : ℝ≥0∞, x / 2 ^ 192 = x * c := fun x ↦ by rw [div_eq_mul_inv, ENNReal.inv_pow]
   have h0 : (1 : ℝ≥0∞) / 2 ^ 256 ≤ c := by
-    rw [one_div, ← ENNReal.inv_pow]
+    rw [hc, one_div, ENNReal.inv_pow]
     exact E2ECompleteness.inv_pow_le_inv_pow (by norm_num)
   have h2 : (2 : ℝ≥0∞)⁻¹ ^ 304 ≤ c := E2ECompleteness.inv_pow_le_inv_pow (by norm_num)
   have h3 : rpmError (2 ^ 48) ≤ c := by
@@ -113,6 +113,10 @@ theorem completeness5_end (hW : WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)�
   have hH : HonestIface := honestIface_of cellsIface hI (hIface_of cellsIface hI) scalarIface.2.1
   intro stmt w hrel
   exact (completeness5_of hW hPS hH valsIface readWIface readIndexIface stmt w hrel).trans deltaV5_le
+
+/-- **The honest tables satisfy the claims off `alphaBad` and `badS alphaBad`**, given only `WiringCheck5`. -/
+theorem honestClaims5_end (hW : WiringCheck5) : HonestClaims5 alphaBad (badS alphaBad) :=
+  honestClaims5_deployed hW (honestIface_of cellsIface indexIface (hIface_of cellsIface indexIface) scalarIface.2.1)
 
 /-! ## The setup and the verifier are Soundness5's -/
 
@@ -145,5 +149,9 @@ theorem verifierC5_eq {m : Type → Type} [Monad m] (F : KeccakState → m Kecca
 /-- info: 'PcsQuotient5.deltaV5_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms deltaV5_le
+
+/-- info: 'PcsQuotient5.honestClaims5_end' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms honestClaims5_end
 
 end PcsQuotient5

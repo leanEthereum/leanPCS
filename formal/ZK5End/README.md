@@ -110,6 +110,27 @@ coordinates, the index's to `24`, `T`'s to `28`), which changes nothing at the r
 `stepT_of_adaptiveSim`, `stepT_of_adaptOne` (`StepT (ε (4 Q + QrTW) + δ)` from `AdaptiveSimT`/`AdaptOne tLayout` and
 `FlagT good δ`) and `stepW_of_adaptiveSim`; axioms in `ZK5End.CostFlagAxioms`. `FlagT`, `FlagW2` remain.
 
+**`CutCore`'s last hybrid, C2 ≈ C3** (`adaptHyb L true` against `adaptCut L true`; `ZK5End.LeafProgOpen`,
+`ZK5End.MaskSwap`), two of its three parts:
+
+- **Every leaf programmed against the opened ones only** (`LeafProgOpen`, generic `S`, after WP-H's
+  `step_close`/`avg_hybCost`): on the simulator's state (own edges, programmed edges behind), `allChains` (every
+  leaf, leaf 0 first: `simOpen`'s `programLeaves`) against `openChains` (the opened leaves in increasing order:
+  `programOpened` on `revList`) in front of the same `W`. `step_close_open`: a step is within `openCost` (`1` at a
+  call reaching an unopened chain, plus a fresh answer landing on one); `avg_open`: over `HΩ ×ˢ ysSet c dg R yr`
+  (masks agreeing on the opened rows, each unopened leaf's first input taking any value on at most `p` of the
+  weight: `sum_class_start_le`'s form; the answers with the given digests and opened answers) a computation of `Q`
+  calls costs at most `Q · hybBeta` (`β = N (p + L/|S|) + N (L/|S| + 1/F)`); **`close_all_open`**,
+  `close_open_all`: mixed over any distribution carried by such a set, the two runs are within `Q · β`, both ways.
+- **The commitment's mask against a fresh one** (`MaskSwap`): `fixMask L D' z o r` of the commitment's own `r` (C2)
+  and `fixMask L D' z o r'` of a fresh `r'` (C3) are equal in distribution jointly with any computation of the
+  committed answer `o` (the fake data chosen from its output) where the mask's answer map at `z` is onto
+  (**`fixMask_swap`**; generic `mask_swap`, `pair_law`: `(mE r, Π r)` and `(mE r, Π r')` have the same law).
+- **Left**: the prefix's restructuring (the mask drawn after `simCommit`'s out-of-domain point, read only through
+  the answer; the flag independent of the mask at good points; the bad out-of-domain points' mass), the prover's
+  calls before the opened leaves are programmed (none reaches a leaf's chain but by a first-block guess), and the
+  disintegration of the run after the proof into the classes `close_all_open` takes.
+
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
 `formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
 hypothesis, true by evaluation); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the

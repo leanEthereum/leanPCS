@@ -106,7 +106,7 @@ theorem natDegree_cofPins : (Kc5.cofPins P5).natDegree ≤ 2 ^ 23 := by
 theorem natDegree_vRows1 : (Kc5.vRows1 P5).natDegree ≤ 2 ^ 22 := by
   unfold Kc5.vRows1
   refine (natDegree_prod_X_sub_C _ (· + 1)).trans ?_
-  exact (Kc5Circuit.card_halfR).le
+  exact (Kc5.ofCantor5_card_R' Kc5Circuit.cB 22 (by norm_num) Kc5Deployed.wiring5).le
 
 theorem natDegree_pinPoly (st : V5zCore.Kc5.Params.Stmt K) : (Kc5.pinPoly P5 st).natDegree ≤ 10 := by
   have hd := Lagrange.degree_interpolate_lt (s := (univ : Finset (Fin V5zCore.Kc5.pinCount))) (v := Kc5.pinPos P5)

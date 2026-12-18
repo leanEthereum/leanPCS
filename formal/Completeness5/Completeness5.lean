@@ -14,12 +14,13 @@ import Completeness5.Final
 import Completeness5.Grinding5
 import Completeness5.HashLen5
 import Completeness5.HonestCells
-import Completeness5.HonestH
 import Completeness5.HonestQ1
 import Completeness5.HonestQ2
 import Completeness5.HonestQ3
 import Completeness5.HonestQ4
 import Completeness5.HonestQ5
+import Completeness5.HonestClaims
+import Completeness5.HonestH
 import Completeness5.Iface
 import Completeness5.ReadT
 import Completeness5.ReadW
