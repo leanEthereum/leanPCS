@@ -307,6 +307,42 @@ theorem restGrind (L : V5zCore.Layout) : RestGrind L (εrest L.n) := by
             = (Q + kP1 L.n) * εstep Mt + 1 * (Mt : ℝ≥0∞) * nInv := by ring
           _ ≤ (Q + kP1 L.n) * εstep Mt + 3 * (Mt : ℝ≥0∞) * nInv := by gcongr; norm_num
 
+/-! ### Closed forms -/
+
+theorem inv_pow_le_pdig {k : ℕ} (hk : 256 ≤ k) : ((2 : ℝ≥0∞) ^ k)⁻¹ ≤ pdig :=
+  ENNReal.inv_le_inv.2 (pow_le_pow_right₀ (by norm_num) hk)
+
+/-- **One call's error, closed**: `εstep m ≤ 8 (m + 2) 2^-256`. -/
+theorem εstep_le (m : ℕ) : εstep m ≤ ((m : ℝ≥0∞) + 2) * 8 * pdig := by
+  have hN : nInv ≤ pdig := by rw [nInv_eq]; exact inv_pow_le_pdig (by norm_num)
+  have hA : ((2 : ℝ≥0∞) ^ 512)⁻¹ ≤ pdig := inv_pow_le_pdig (by norm_num)
+  have hB : ((2 : ℝ≥0∞) ^ 1024)⁻¹ ≤ pdig := inv_pow_le_pdig (by norm_num)
+  have hm : (m : ℝ≥0∞) ≤ m + 2 := le_self_add
+  have h2 : (2 : ℝ≥0∞) ≤ m + 2 := le_add_self
+  unfold εstep δY
+  calc (m : ℝ≥0∞) * nInv + 2 * ((2 : ℝ≥0∞) ^ 1024)⁻¹ +
+        2 * (((m : ℝ≥0∞) + 2) * (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig) + m * nInv)
+      ≤ (m + 2) * pdig + (m + 2) * pdig + 2 * ((m + 2) * (pdig + pdig) + (m + 2) * pdig) := by
+        gcongr
+    _ = ((m : ℝ≥0∞) + 2) * 8 * pdig := by ring
+
+/-- **`RestGrind`'s error, closed**: `εrest n Q M ≤ 8 (Q + kP1 n + 3) (M + Q + kP1 n + 2) 2^-256`. -/
+theorem εrest_le (n Q M : ℕ) :
+    εrest n Q M ≤ ((Q : ℝ≥0∞) + kP1 n + 3) * (((M + Q + kP1 n : ℕ) : ℝ≥0∞) + 2) * 8 * pdig := by
+  have hN : nInv ≤ pdig := by rw [nInv_eq]; exact inv_pow_le_pdig (by norm_num)
+  set x : ℝ≥0∞ := ((M + Q + kP1 n : ℕ) : ℝ≥0∞)
+  unfold εrest
+  rw [mul_assoc 3 x nInv]
+  calc ((Q : ℝ≥0∞) + kP1 n) * εstep (M + Q + kP1 n) + 3 * (x * nInv)
+      ≤ ((Q : ℝ≥0∞) + kP1 n) * ((x + 2) * 8 * pdig) + 3 * ((x + 2) * 8 * pdig) := by
+        have hx : x * nInv ≤ (x + 2) * 8 * pdig :=
+          calc x * nInv ≤ (x + 2) * pdig := mul_le_mul' le_self_add hN
+            _ ≤ (x + 2) * 8 * pdig := by
+              rw [mul_assoc (x + 2)]
+              exact mul_le_mul' le_rfl (le_mul_of_one_le_left' (by norm_num))
+        exact add_le_add (mul_le_mul' le_rfl (εstep_le _)) (mul_le_mul' le_rfl hx)
+    _ = ((Q : ℝ≥0∞) + kP1 n + 3) * (x + 2) * 8 * pdig := by ring
+
 /-! ### `PreLam` at any layout -/
 
 /-- **`PreLam`, closed**: `εpre Q Qpre = εz L.n Qpre + εrootPre L.n Qpre + εrest L.n Q (Qpre + 2^height L.n + L.n)`. -/
