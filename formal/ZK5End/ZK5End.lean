@@ -109,3 +109,5 @@ import ZK5End.EmulateShadow
 import ZK5End.WFilterLog
 import ZK5End.WFilterGlue
 import ZK5End.WFilterConf
+import ZK5End.TightCost
+import ZK5End.TightSteps
