@@ -25,9 +25,6 @@ value is the data's (else both cut, the masks invisible at good points: `flagOf_
 So at `rev = revOpen L` the two fibre sums are equal (`fibSum_c2_c3`), with no leaf-programming argument:
 **`c2c3`**: `Within C2 C3 Pr[¬ Surj z]`; **`c2c3_W`**, **`c2c3_T`**: within `3 · 2^-128 + εzW Qpre` (`εzT`), with
 `SurjZ`'s `prSurjZ_W`, `prSurjZ_T`.
-
-**Superseded** (kept so the `LeafSwap` files build, unused by the chain): `allRun`, `allP` (every leaf programmed
-before the prover, the earlier `simOpen`'s order) and `LeafSwap` (`AdaptCutLeaf`, `ProverSwap*`, `PostSwap*`).
 -/
 
 open OracleComp OracleSpec Common
@@ -55,21 +52,6 @@ theorem layoutOf_T : layoutOf tLayout.n = tLayout := by
 variable (L : V5zCore.Layout)
 
 /-! ### The opening with every leaf programmed first -/
-
-/-- **One opening with every leaf programmed first** (the superseded `simOpen`'s order; unused by the chain): every
-leaf's chain of the table's word programmed onto the committed chain answers, mumbai's prover with the committed
-levels, `post`. -/
-def allRun {σ : Type} (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
-    (w : SimPre) (st : σ) (c : Commitment) (claim : Claim) (t : Array K) : StateT SimState ProbComp Bool := do
-  let word := stackWordFast L.n logInvRate t
-  programLeaves (2 ^ height L.n) word w.ys
-  let o ← proveClaimWith simPerm nonceFuel ⟨height L.n, word, w.levels.toArray⟩ t c claim
-  liftSim (post st o)
-
-/-- Its probability. -/
-def allP {σ : Type} (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
-    (w : SimPre) (st : σ) (c : Commitment) (claim : Claim) (s : SimState) (t : Array K) : ℝ≥0∞ :=
-  Pr{let b ← (allRun L post w st c claim t).run' s}[b = true]
 
 /-! ### The fibres -/
 
@@ -199,25 +181,6 @@ theorem cutCont_eq_of_cut (good : List E → Prop) (D : Fin L.dataDim → K)
   simp only [cutCont, hf, ite_true]
 
 /-! ### C2 = C3 on each fibre -/
-
-/-- **Superseded** (the earlier `simOpen` programmed every leaf before the prover; unused by the chain, kept for
-`AdaptCutLeaf`, `ProverSwap`, `PostSwap`): the leaves' programming moved, for one opening on a fibre: `openP` against
-`allP`, weighted over `m ∈ fib L D' z o` and averaged over the chain answers with digests `d`, within `ε` times the
-weights' mass, both ways. -/
-def LeafSwap (good : List E → Prop) (rev : RevF L)
-    (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (ε : ℝ≥0∞) : Prop :=
-  ∀ (D' : Fin L.dataDim → K) (d : Array Digest) (q : List (Array Digest) × Digest × List E) (o : E) (st : σ)
-    (claim : Claim) (s : SimState), Surj L q.2.2 → good claim.point → claim.point.length ≤ L.n →
-    (∑' ys, ysW (2 ^ height L.n) d ys * ∑ m ∈ fib L D' q.2.2 o, μm L m *
-        openP L rev post (mkPre ys q) st ⟨q.2.1, o⟩ claim s (L.table D' m).toArray ≤
-      ∑' ys, ysW (2 ^ height L.n) d ys * ∑ m ∈ fib L D' q.2.2 o, μm L m *
-        allP L post (mkPre ys q) st ⟨q.2.1, o⟩ claim s (L.table D' m).toArray +
-      ε * (∑' ys, ysW (2 ^ height L.n) d ys) * ∑ m ∈ fib L D' q.2.2 o, μm L m) ∧
-    (∑' ys, ysW (2 ^ height L.n) d ys * ∑ m ∈ fib L D' q.2.2 o, μm L m *
-        allP L post (mkPre ys q) st ⟨q.2.1, o⟩ claim s (L.table D' m).toArray ≤
-      ∑' ys, ysW (2 ^ height L.n) d ys * ∑ m ∈ fib L D' q.2.2 o, μm L m *
-        openP L rev post (mkPre ys q) st ⟨q.2.1, o⟩ claim s (L.table D' m).toArray +
-      ε * (∑' ys, ysW (2 ^ height L.n) d ys) * ∑ m ∈ fib L D' q.2.2 o, μm L m)
 
 /-- **C2's and C3's fibre sums are equal** at `rev = revOpen L`, at every commitment rest whose out-of-domain point
 is `Surj`, every answer, outcome of `mid` and state. -/

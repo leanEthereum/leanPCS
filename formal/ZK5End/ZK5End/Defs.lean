@@ -199,13 +199,6 @@ def fakeTable (L : V5zCore.Layout) (claim : Claim) (z : List E) (o : E) :
   let D := fakeData L claim.point claim.value
   return (L.table D (fixMask L D z o r)).toArray
 
-/-- **Program every level-0 leaf's chain** of the word `word` onto the chain answers `ys` (WP-H's ideal game). No
-longer `simOpen`'s (which programs the opened leaves only, `programOpened`); kept for the superseded `LeafSwap`
-files. -/
-def programLeaves (N : ℕ) (word : Word) (ys : Array (Array KeccakState)) : StateT SimState ProbComp Unit :=
-  modify fun s ↦ (s.1, (List.range N).flatMap
-    (fun i ↦ MerkleHide.KeccakLeaf.keccakChain.edges (word i) (ysAt ys i)) ++ s.2)
-
 /-- **Program the chains of the leaves `R`** of the word `word` onto the chain answers `ys` (the first of `R`
 first). -/
 def programOpened (word : Compile.Word) (ys : Array (Array KeccakState)) (R : List ℕ) : StateT SimState ProbComp Unit :=
