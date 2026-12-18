@@ -224,6 +224,20 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   flags of `flagOpen L (badO L rev) (qpo n)` and `3 · 2^-128 + εzW Qpre` (`εzT`). Left: the two flags' probability
   (`badO`'s rows part is deterministic for a `rev` the proof shows, `ProverFacts.reveal`'s analogue).
 
+**`CutCore`'s first hybrid C0 ≈ C1: the edge order** (`ZK5End.EdgeOrder`, `ZK5End.EdgeOrderWT`). WP-H's hybrid
+(`hybImpl`) looks a call up in `new ++ chains(revealed) ++ E₀` (the last leaf first), the simulator (`progOracle`
+from `(E₀, [])`, `programOpened`) in `new ++ E₀ ++ openChains(revealed)` (the first leaf first). On **clean** chains
+(`Clean (chains univ) E₀`: no chain edge shares an input or an output with another chain edge or an edge of `E₀` but
+itself) the two agree for any computation: `permWith_swap` (`E₀` moved into the state, `Compat`), `permWith_congr`
+(a functional list's order), `uniformAvoiding_congr` (a fresh draw reads the avoided list's members only);
+**`hyb_run_open`**: the hybrid from `([], d₀)` is `openImpl` (`worldImpl` with `openChains(revealed)`) from
+`(E₀, d₀)`, the state mapped by `· ++ E₀`. **`prEvent_not_clean`**: the chains are not clean with probability at most
+WP-H's `leafErr c row E₀` over uniform answers (`next` injective: a later input or an output is a fresh state).
+**`hyb_close_openW(S)`**, **`open_close_hybW(S)`**: `MerkleTagged.hybExpW(S)` against `openExpW(S)` within
+`E_ω[leafErr]`, both ways. At `W` and `T` (**`edgeOrder_W`**, **`edgeOrder_T`**: `EdgeOrderAt`, any data oracle on
+the masks): within `εcoll L |E₀| = leafBound N + N |E₀| 2^-1088 + 8 N |E₀| / 2^1600` (`expect_leafErr_E₀`;
+`εcoll_le`: `≤ 2^-1041 + N |E₀| (2^-1088 + 8 / 2^1600)` at `N ≤ 2^23`).
+
 **The good points and the out-of-domain point** (`ZK5End.GoodPoints`, `ZK5End.SurjZ`), for `CutCore`'s hybrids:
 
 - **The deployed `good`**: `goodW = LayoutGood wLayout N2W`, `goodT = LayoutGood tLayout N2T` (the layout's points
@@ -245,3 +259,14 @@ simulator's phase). WP-O's `Zk5FS` bounds the phase **with uniform roots over th
 tree over fresh leaf digests, `simCommitPre`, under `progOracle` with no programmed edge yet): a bridge from that phase
 to `challengePhase5` (the root a fresh permutation output, as a tracked query) is needed before `PhaseGood5` follows
 at `εSinK + εfs5 +` the out-of-domain points' bad mass.
+
+**`NoConfBoundW`, discharged** (`ZK5End.NoConfW`): in `W`'s step, `T`'s programmed leaves (`vOf`) conflict with the
+run's edges or `W`'s programmed ones with probability at most `κW Q = (Q + cW)(2^23 · |E| · c64^17 + 2^23 · 8 · c64^8)`
+(`κW_le`: `≤ (Q + 2^48) · 2^-485`), `noConfBoundW : NoConfBoundW qoT κW`. A conflict is a chain answer's capacity
+(lanes `17 … 24`) on an edge, or a leaf's first block on an edge's input (`conf_cases`). The capacities are deferred:
+XORing a uniform shift into one chain answer's capacity keeps the chain answers' law and digests, so the run's law
+(`run_shift`: `tCommit_deq`, the congruence `bodyX_deq` and the naturality `bodyX_map`); averaged over the shift, `2 · L ·
+2^-512` an answer (`capBad_le`). The fake table is drawn last (`bodyX_bindK`), its mask uniform up to the answer's
+`2^192` values and every leaf's first block onto `K^17` from it (`blockFreeT`): `L · 2^192 · 2^-1088` a leaf
+(`startBad_le`). **`stepW_closed`**: `StepW (fun Q ↦ epsW ε κW (4 Q + QrWT) + δT)` from `C5.WiringCheck5` and
+`AdaptOne wLayout goodW ε` alone.
