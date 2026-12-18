@@ -32,7 +32,7 @@ theorem coordPoly_eval (k : ℕ) (t : F) :
 
 /-- On a basis vector of the region, coordinate `k` is one at the `k`-th and zero elsewhere, when
 `b` inverts the basis: `b 0 = 1` and `sum_e b e * beta (d - e) = 0`, the recurrence
-`quotient::domain::coordinates` computes. -/
+`quotient::domain::coordinates` computed (removed with the earlier protocol's Rust; on `main`, `c990b3ee`). -/
 theorem coord_basis (hR : R ≤ N) (hb0 : b 0 = 1)
     (hb : ∀ d, 1 ≤ d → d < R → ∑ e ∈ Finset.range (d + 1), b e * B.β (d - e) = 0)
     (i k : ℕ) (hi : i < R) :
@@ -325,8 +325,8 @@ end Sizes
 
 /-! ## The constants that invert a basis -/
 
-/-- `b 0 = 1`, `b d = sum_{e < d} b e * beta (d - e)`: what `quotient::domain::coordinates`
-computes. -/
+/-- `b 0 = 1`, `b d = sum_{e < d} b e * beta (d - e)`: what `quotient::domain::coordinates` computed (removed
+with the earlier protocol's Rust; on `main`, `c990b3ee`). -/
 noncomputable def invSeq {F : Type} [Field F] (β : ℕ → F) : ℕ → F
   | 0 => 1
   | d + 1 => ∑ e : Fin (d + 1), invSeq β e * β (d + 1 - e)

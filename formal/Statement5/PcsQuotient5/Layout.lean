@@ -1,7 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Transcribed from `crates/pcs_claim/src/mask.rs` (`data_index`, `embed`, `embed_point`) and
 -- `crates/membership/quotient/src/v5z/layout.rs` (`masked_witness`, `kernel_bits`, `kernel_index`, `LIMB_SLOT`,
--- `TData`, `kernel_table`, `MASK_GROUPS`, `MASK_RUN`); `docs/ZK_PLAIN_WHIR.md` §2, §9.
+-- `data_columns`, `put_b1`, `kernel_masks`, `MASK_GROUPS`, `mask_run`: the prover writes `T` in place);
+-- `docs/ZK_PLAIN_WHIR.md` §2, §9.
 import PcsQuotient5.Coins
 import PcsQuotient.Opening
 
@@ -68,7 +69,8 @@ namespace MaskKer
 /-- **`MASK_GROUPS`** (`layout.rs`): the groups whose masks are dense. -/
 def maskGroups : ℕ := 4
 
-/-- **`MASK_RUN`** (`layout.rs`): the in-lane positions of the sparse masks, `2^11`. -/
+/-- **`MASK_RUN`** (`layout.rs`'s `mask_run` at the deployed size): the in-lane positions of the sparse masks,
+`2^11`. -/
 def maskRun : ℕ := 2 ^ 11
 
 /-- **`kernel_bits`** (`layout.rs`): the in-lane coefficient bits `x'' = m − 4`. -/
@@ -84,18 +86,18 @@ def limbSlot (l : ℕ) : ℕ := if l = 0 then 0 else if l = 1 then 2 else 1
 /-- The limb a data slot `f < 3` holds (`limbSlot`'s inverse). -/
 def slotLimb (f : ℕ) : ℕ := if f = 0 then 0 else if f = 2 then 1 else 2
 
-/-- Whether group `g`'s in-lane position `x` is masked (`kernel_table`'s `masked`): every position of the groups below
+/-- Whether group `g`'s in-lane position `x` is masked (`kernel_masks`'s `masked`): every position of the groups below
 `maskGroups`, the positions below `min(MASK_RUN, 2^xb)` elsewhere. -/
 def masked (m g x : ℕ) : Bool := g < maskGroups || x < min maskRun (2 ^ kernelBits m)
 
-/-- **`TData`** (`layout.rs`): `T`'s data polynomials, three `K`-limbs each: `q`'s two digits (`A₀`, `A₁`: limb `l`
+/-- **`TData`**: `T`'s data polynomials (the Rust's `data_columns` and `put_b1`), three `K`-limbs each: `q`'s two digits (`A₀`, `A₁`: limb `l`
 of `q l`'s first and second `n'` words), `P`'s digit 0 (`B₀`, `p l`), `P`'s digit 1 the constant `B₁ = b1 l`. -/
 structure TData where
   q : ℕ → Array K
   p : ℕ → Array K
   b1 : ℕ → K
 
-/-- The data word of limb `l` of group `g` at in-lane position `x` (`TData::run`): kind `0` reads `q`'s digit,
+/-- The data word of limb `l` of group `g` at in-lane position `x` (`data_columns`' column): kind `0` reads `q`'s digit,
 kind `1` digit `0` reads `B₀`, kind `1` digit `1` the constant `B₁` at position `0` of `c_hi = 0`. -/
 def TData.word (dt : TData) (m l g x : ℕ) : K :=
   let run := 2 ^ kernelBits m
@@ -107,9 +109,9 @@ def TData.word (dt : TData) (m l g x : ℕ) : K :=
   else if digit = 0 then (dt.p l).getD (cHi * run + x) 0
   else if cHi = 0 ∧ x = 0 then dt.b1 l else 0
 
-/-- **`kernel_table`** (`layout.rs`): `T` in the kernel layout with partner lanes, `2^(m+4)` words. At `a = 1`, slot
-`f`'s mask word where masked; at `a = 0`, slot `f < 3` its limb's data word plus `μ` at `f ∈ {0, 2}`, slot `3` the
-mask `μ` (`μ κ`, `κ = (1, 0, 1, 1)`), `μ = muT g x` where masked. -/
+/-- **`T`** (`layout.rs`'s `data_columns`, `put_b1`, `kernel_masks`): `T` in the kernel layout with partner lanes,
+`2^(m+4)` words. At `a = 1`, slot `f`'s mask word where masked; at `a = 0`, slot `f < 3` its limb's data word plus
+`μ` at `f ∈ {0, 2}`, slot `3` the mask `μ` (`μ κ`, `κ = (1, 0, 1, 1)`), `μ = muT g x` where masked. -/
 def embed (m : ℕ) (dt : TData) (coins : RunCoins) : Array K :=
   let xb := kernelBits m
   Array.ofFn (n := 2 ^ (m + 4)) fun i ↦
