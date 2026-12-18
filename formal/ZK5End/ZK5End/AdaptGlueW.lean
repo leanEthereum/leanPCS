@@ -162,6 +162,8 @@ def tCommitM (tt : Array K) : OracleComp RandomPermutationOracles (TH × Commitm
   let z ← oodPointWith queryPermutation tLayout.n root
   return ((ys, levels, z), ⟨root, tableEval tt z⟩)
 
+attribute [irreducible] tCommitM
+
 theorem oneCommit_T (tt : Array K) :
     oneCommit tLayout true tt = (fun p : TH × Commitment ↦ (thd p.1, p.2)) <$> liftSim (tCommitM tt) := by
   unfold oneCommit simCommit tCommitM
@@ -818,6 +820,81 @@ theorem queryCost_postE (h₄ : ∀ s o, QCR (post₁ s o) Q₄) (h₅ : ∀ s o
 
 end Cost
 
+/-! ### `AdaptiveSimW2` from `AdaptOne wLayout` -/
+
+section Final
+
+/-- **The emulation of `T`'s leaves costs at most `η Q`** (`errW`, at every prefix outcome of at most `Qp` edges),
+for every environment of at most `Q` calls with short claims: the hypothesis the NoConf and length bounds
+discharge. -/
+def EmuBoundW (qo Lmax : ℕ) (η : ℕ → ℝ≥0∞) : Prop :=
+  ∀ {σ₁ σ₂ σ₃ σ₄ : Type}
+    (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+    (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+    (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
+    (Qp Q₂ Q₃ Q₄ Q₅ Q : ℕ), Qp + Q₂ + Q₃ + Q₄ + Q₅ + 2 * qo ≤ Q →
+    (∀ s c, QCR (mid₁ s c) Q₂) → (∀ s c, QCR (mid₂ s c) Q₃) → (∀ s o, QCR (post₁ s o) Q₄) →
+    (∀ s c, ShortClaims wLayout.n (mid₂ s c)) → (∀ s o, ShortClaims tLayout.n (post₁ s o)) →
+    ∀ (simW : Bool) (y : σ₁ × (Fin wLayout.dataDim → K)) (E₀ : Edges), E₀.length ≤ Qp →
+      errW (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) simW (okT (σ₄ := σ₄)) (qo + Q₅) Lmax y E₀ ≤ η Q
+
+/-- **`AdaptiveSimW2` from `AdaptOne wLayout`** (at every `Qpre`), `T`'s commitment and its opening of a claim of
+at most `tLayout.n` coordinates making at most `qo` calls each, and the emulation's bound: within
+`ε Q + 2 η Q` plus `W`'s bad opening. -/
+theorem adaptiveSimW2_of_adaptOne {good : List E → Prop} {ε : ℕ → ℝ≥0∞} {qo Lmax : ℕ} {η : ℕ → ℝ≥0∞}
+    (hA : ∀ Qpre, AdaptOne wLayout good ε Qpre) (hqc : ∀ tt, QCR (tCommitM tt) qo)
+    (hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
+      QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) qo)
+    (hL : Lmax < Fintype.card KeccakState) (hE : EmuBoundW qo Lmax η) :
+    AdaptiveSimW2 good true qo fun Q ↦ ε Q + 2 * η Q := by
+  intro σ₀ σ₁ σ₂ σ₃ σ₄ pre₀ pre₁ mid₁ mid₂ post₁ post₂ Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ Q hsum h₀ h₁ h₂ h₃ h₄ h₅ hs₂ hs₄
+  have hpre : QCR (pre₀ >>= pre₁) (Q₀ + Q₁) := QCR.bind_le h₀ h₁ le_rfl
+  have hm : ∀ st₁ c, QCR (midE mid₁ mid₂ st₁ c) (Q₂ + (qo + Q₃)) := queryCost_midE hqc mid₁ mid₂ h₂ h₃
+  have hp : ∀ q o, QCR (postE post₁ post₂ q o) (Q₄ + (qo + Q₅)) := queryCost_postE post₁ post₂ hqo h₄ h₅ hs₄
+  have ht : ∀ x : TIn σ₄, okT x → QCR (tTail post₂ x) (qo + Q₅) := queryCost_tTail post₂ hqo h₅
+  have hW := within_hybW post₁ post₂ pre₀ pre₁ mid₁ mid₂ hA hL ht
+    (Qp := Q₀ + Q₁) (Q₁ := Q₂ + (qo + Q₃)) (Q₂ := Q₄ + (qo + Q₅)) (Qtot := Q) (by omega) hpre hm hp
+  refine Within.mono hW ?_
+  set c : ℝ≥0∞ := ε Q + 2 * η Q
+  set fl : (Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))) × Edges → ℝ≥0∞ := fun z ↦
+    Pr{let b ← (Sum.elim (fun _ ↦ (pure false : ProbComp Bool))
+      (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦ flagOne wLayout good y.2 (midE mid₁ mid₂ y.1) z.2) z.1)}[b = true]
+  have hpt : ∀ z ∈ support (preRunW pre₀ pre₁),
+      stepErr (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) good ε okT (qo + Q₅) Lmax Q z ≤ c + fl z := by
+    rintro ⟨b | ⟨st₁, D⟩, E₀⟩ hz
+    · exact zero_le
+    · have hE₀ : E₀.length ≤ Q₀ + Q₁ := by
+        simpa using length_run_lazy (pre₀ >>= pre₁) hpre [] _ hz
+      have ef := hE mid₁ mid₂ post₁ (Q₀ + Q₁) Q₂ Q₃ Q₄ Q₅ Q (by omega) h₂ h₃ h₄ hs₂ hs₄ false (st₁, D) E₀ hE₀
+      have et := hE mid₁ mid₂ post₁ (Q₀ + Q₁) Q₂ Q₃ Q₄ Q₅ Q (by omega) h₂ h₃ h₄ hs₂ hs₄ true (st₁, D) E₀ hE₀
+      show _ + (ε Q + _) + _ ≤ c + Pr{let b ← (Sum.elim (fun _ ↦ (pure false : ProbComp Bool))
+        (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦ flagOne wLayout good y.2 (midE mid₁ mid₂ y.1) E₀)
+          (Sum.inr (st₁, D)))}[b = true]
+      rw [Sum.elim_inr]
+      calc _ ≤ η Q + (ε Q + Pr{let b ← flagOne wLayout good D (midE mid₁ mid₂ st₁) E₀}[b = true]) + η Q :=
+            add_le_add (add_le_add ef le_rfl) et
+        _ = c + Pr{let b ← flagOne wLayout good D (midE mid₁ mid₂ st₁) E₀}[b = true] := by
+            simp only [c]; ring
+  calc ∑' z, Pr{let w ← preRunW pre₀ pre₁}[w = z] *
+        stepErr (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) good ε okT (qo + Q₅) Lmax Q z
+      ≤ ∑' z, Pr{let w ← preRunW pre₀ pre₁}[w = z] * (c + fl z) := by
+        refine ENNReal.tsum_le_tsum fun z ↦ ?_
+        by_cases hz : z ∈ support (preRunW pre₀ pre₁)
+        · gcongr
+          exact hpt z hz
+        · simp [prEvent_eq_zero_of_not_mem_support _ hz]
+    _ = c + ∑' z, Pr{let w ← preRunW pre₀ pre₁}[w = z] * fl z := by
+        simp only [mul_add]
+        rw [ENNReal.tsum_add, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
+    _ = c + Pr{let b ← flagExpW2 good false true pre₀ pre₁ mid₁ mid₂}[b = true] := by
+        rw [(flagExpW2_eqd pre₀ pre₁ mid₁ mid₂ good hs₂).prEvent_eq, prEvent_bind_eq_tsum]
+
+end Final
+
 end
 
 end V5z.StepWT.GlueW
+
+/-- info: 'V5z.StepWT.GlueW.adaptiveSimW2_of_adaptOne' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.GlueW.adaptiveSimW2_of_adaptOne
