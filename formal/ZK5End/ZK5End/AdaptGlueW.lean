@@ -959,6 +959,107 @@ theorem adaptiveSimW2_of_adaptOne_qoT {good : List E → Prop} {ε : ℕ → ℝ
 
 end TCost
 
+/-! ### The emulation's bound from the bad outcomes' probability -/
+
+section EmuBad
+
+open V5zCore.PlainZkTable.Emulate (cInv)
+
+/-- **A bad outcome for the emulation**: a tail whose claim is long, or whose edges conflict with the state's, or
+that does not fit below `Lmax`. -/
+def EmuBad {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax : ℕ) : (Bool ⊕ β) × SimState → Prop
+  | (.inl _, _) => False
+  | (.inr x, s) => ¬ (ok x ∧ NoConf (V x) s.2 s.1 ∧ s.1.length + (V x).length + s.2.length + Qt ≤ Lmax)
+
+theorem emuErr_le {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax n : ℕ) (hV : ∀ x, (V x).length = n)
+    (z : (Bool ⊕ β) × SimState) :
+    emuErr V ok Qt Lmax z ≤ 2 * Qt * (n * cInv KeccakState Lmax) +
+      (by classical exact if EmuBad V ok Qt Lmax z then 1 else 0) := by
+  classical
+  rcases z with ⟨b | x, s⟩
+  · exact zero_le
+  · by_cases h : ok x ∧ NoConf (V x) s.2 s.1 ∧ s.1.length + (V x).length + s.2.length + Qt ≤ Lmax
+    · have e1 : emuErr V ok Qt Lmax (.inr x, s) = 2 * Qt * δ (V x) Lmax := by
+        simp only [emuErr]; exact if_pos h
+      have e2 : (if EmuBad V ok Qt Lmax (.inr x, s) then (1 : ℝ≥0∞) else 0) = 0 :=
+        if_neg (by simp only [EmuBad]; exact not_not.2 h)
+      rw [e1, e2, add_zero]
+      show 2 * (Qt : ℝ≥0∞) * ((V x).length * cInv KeccakState Lmax) ≤ _
+      rw [hV x]
+    · have e1 : emuErr V ok Qt Lmax (.inr x, s) = 1 := by
+        simp only [emuErr]; exact if_neg h
+      have e2 : (if EmuBad V ok Qt Lmax (.inr x, s) then (1 : ℝ≥0∞) else 0) = 1 :=
+        if_pos (by simp only [EmuBad]; exact h)
+      rw [e1, e2]
+      exact le_add_self
+
+/-- **The emulation's expected error** is at most `2 Qt n / (|state| − Lmax)` plus the probability of a bad
+outcome (`n` edges a tail). -/
+theorem tsum_emuErr_le {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax n : ℕ) (hV : ∀ x, (V x).length = n)
+    (X : ProbComp ((Bool ⊕ β) × SimState)) :
+    ∑' z, Pr{let y ← X}[y = z] * emuErr V ok Qt Lmax z ≤
+      2 * Qt * (n * cInv KeccakState Lmax) + Pr{let z ← X}[EmuBad V ok Qt Lmax z] := by
+  classical
+  calc ∑' z, Pr{let y ← X}[y = z] * emuErr V ok Qt Lmax z
+      ≤ ∑' z, Pr{let y ← X}[y = z] * (2 * Qt * (n * cInv KeccakState Lmax) +
+          if EmuBad V ok Qt Lmax z then 1 else 0) :=
+        ENNReal.tsum_le_tsum fun z ↦ by gcongr; exact emuErr_le V ok Qt Lmax n hV z
+    _ = 2 * Qt * (n * cInv KeccakState Lmax) + Pr{let z ← X}[EmuBad V ok Qt Lmax z] := by
+        simp only [mul_add, mul_ite, mul_one, mul_zero]
+        rw [ENNReal.tsum_add, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul,
+          prEvent_eq_tsum_ite X]
+
+theorem length_edges (r : List K) (y : Fin 4 → KeccakState) :
+    (MerkleHide.KeccakLeaf.keccakChain.edges r y).length = 4 := by
+  simp [MerkleHide.Chain.edges]
+
+theorem length_VT (table : Array K) (ys : Array (Array KeccakState)) :
+    (VT table ys).length = 4 * 2 ^ height tLayout.n := by
+  unfold VT
+  generalize 2 ^ height tLayout.n = N
+  rw [List.length_flatMap]
+  simp only [length_edges, List.map_const', List.length_range, List.sum_replicate, smul_eq_mul]
+  ring
+
+theorem length_vOf {σ₄ : Type} (x : TIn σ₄) : (vOf x).length = 4 * 2 ^ height tLayout.n :=
+  length_VT x.2.2.2.2 x.1.1
+
+/-- **The conflicts' bound**: in either world, for every environment of at most `Q` calls with short claims, the
+probability of a bad outcome for the emulation of `T`'s leaves (`EmuBad`) is at most `κ Q`. -/
+def ConfBoundW (qo Lmax : ℕ) (κ : ℕ → ℝ≥0∞) : Prop :=
+  ∀ {σ₁ σ₂ σ₃ σ₄ : Type}
+    (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+    (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+    (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
+    (Qp Q₂ Q₃ Q₄ Q₅ Q : ℕ), Qp + Q₂ + Q₃ + Q₄ + Q₅ + 2 * qo ≤ Q →
+    (∀ s c, QCR (mid₁ s c) Q₂) → (∀ s c, QCR (mid₂ s c) Q₃) → (∀ s o, QCR (post₁ s o) Q₄) →
+    (∀ s c, ShortClaims wLayout.n (mid₂ s c)) → (∀ s o, ShortClaims tLayout.n (post₁ s o)) →
+    ∀ (simW : Bool) (y : σ₁ × (Fin wLayout.dataDim → K)) (E₀ : Edges), E₀.length ≤ Qp →
+      Pr{let z ← (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, [])}[
+        EmuBad (vOf (σ₄ := σ₄)) okT (qo + Q₅) Lmax z] ≤ κ Q
+
+/-- **The emulation's bound from the conflicts'**: `η Q = 2 Q · 4 · 2^23 / (2^1600 − Lmax) + κ Q`. -/
+theorem emuBoundW_of_conf {qo Lmax : ℕ} {κ : ℕ → ℝ≥0∞} (hC : ConfBoundW qo Lmax κ) :
+    EmuBoundW qo Lmax fun Q ↦ 2 * Q * ((4 * 2 ^ height tLayout.n : ℕ) * cInv KeccakState Lmax) + κ Q := by
+  intro σ₁ σ₂ σ₃ σ₄ mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀
+  unfold errW
+  refine (tsum_emuErr_le (vOf (σ₄ := σ₄)) okT (qo + Q₅) Lmax (4 * 2 ^ height tLayout.n) length_vOf _).trans ?_
+  refine add_le_add ?_ (hC mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀)
+  have hq : ((qo + Q₅ : ℕ) : ℝ≥0∞) ≤ Q := by exact_mod_cast (by omega : qo + Q₅ ≤ Q)
+  exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hq zero_le) zero_le
+
+/-- **`AdaptiveSimW2` from `AdaptOne wLayout` and the conflicts' bound**, `T`'s operations counted `qoT` each:
+within `ε Q + 2 (2 Q · 4 · 2^23 / (2^1600 − Lmax) + κ Q)` plus `W`'s bad opening. -/
+theorem adaptiveSimW2_of_conf {good : List E → Prop} {ε : ℕ → ℝ≥0∞} {Lmax : ℕ} {κ : ℕ → ℝ≥0∞}
+    (hA : ∀ Qpre, AdaptOne wLayout good ε Qpre) (hL : Lmax < Fintype.card KeccakState)
+    (hC : ConfBoundW qoT Lmax κ) :
+    AdaptiveSimW2 good true qoT fun Q ↦
+      ε Q + 2 * (2 * Q * ((4 * 2 ^ height tLayout.n : ℕ) * V5zCore.PlainZkTable.Emulate.cInv KeccakState Lmax) +
+        κ Q) :=
+  adaptiveSimW2_of_adaptOne_qoT hA hL (emuBoundW_of_conf hC)
+
+end EmuBad
+
 end
 
 end V5z.StepWT.GlueW
@@ -966,3 +1067,7 @@ end V5z.StepWT.GlueW
 /-- info: 'V5z.StepWT.GlueW.adaptiveSimW2_of_adaptOne' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.adaptiveSimW2_of_adaptOne
+
+/-- info: 'V5z.StepWT.GlueW.adaptiveSimW2_of_conf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.GlueW.adaptiveSimW2_of_conf
