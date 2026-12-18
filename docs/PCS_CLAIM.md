@@ -35,8 +35,9 @@ commitment = root (40 bytes) || ood (24 bytes)
   as two words: its first 32 bytes, and a word whose top 8 bytes are its last 8), writes the suffix byte, hashes
   twice and compares with `FRAMEDATALOAD(1 + 40 j)` and the top 8 bytes of `FRAMEDATALOAD(33 + 40 j)`: 752 / 800 /
   836 gas a claim at `n = 24 / 26 / 28` (`tests/evm_lean_packing.rs`, `lean_gas_per_claim`).
-- **One answer binds**: with leanPCS's table the level-0 lists are 58 / 35 / 25 (sharp Johnson) at `n = 24 / 26 / 28`,
-  so two members agree at `z` with probability `≤ 2^-176.7` a root tried (`V5Z160.md` §2; the argument below).
+- **One answer binds**: with leanPCS's table the level-0 lists are 171 / 86 / 58 (sharp Johnson; `listHi` 825 / 414 /
+  277) at `n = 24 / 26 / 28`, so two members agree at `z` with probability `≤ 2^-173.6` a root tried at `n = 24`
+  (`2^-175.5`, `2^-176.5` at 26, 28; with `listHi`, `≤ 2^-169.0`) (`V5Z160.md` §2; the argument below).
   `formal/` does not yet model leanPCS.
 
 ## Elements and variables
@@ -63,6 +64,7 @@ fixed; two distinct multilinear polynomials in `n` variables agree at a uniform 
 `C(L, 2) · n / 2^192`. An adversary trying `Q` roots succeeds with probability at most `Q · C(L, 2) · n / 2^192` (plus
 the hash's collisions). `formal/WhirBridge` proves it for version 1 (`WhirBridge.Pcs.ood_binding_rom`: leanerVM's
 certified lists, `L` from 87,315 at `n = 15` down to 3,564 at `n = 28`, at least 156 bits as `Q/ε`); with leanPCS's
-sharp Johnson lists (58 / 35 / 25 at `n = 24 / 26 / 28`) it is `≤ 2^-176.7` a root tried. Every claim opened against
+sharp Johnson lists (171 / 86 / 58 at `n = 24 / 26 / 28`; `listHi` 825 / 414 / 277) it is `≤ 2^-173.6` a root tried
+(`≤ 2^-169.0` with `listHi`), the worst at `n = 24`. Every claim opened against
 `(root, ood)` is therefore of the one list member with that answer, and claims on one commitment may be opened,
 aggregated and proven separately.

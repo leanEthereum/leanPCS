@@ -1,7 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! v5z's tests: completeness, the claims against the committed tables, the layouts (the masks invisible to the
 //! claims, present in the openings' rows), the cheating prover's absorbed errors, the index's correction
-//! polynomials, and (ignored by default) the real membership circuit.
+//! polynomials, the coins of the openings of `W` and `T` for `pcs_claim::mask`'s real-coins tests (adopted from the
+//! adversarial review of the switch to leanPCS), and (ignored by default) the real membership circuit.
 
 use primitives::field::{F64, F192};
 use primitives::test_rng::Rng;
@@ -790,4 +791,107 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
         assert_eq!(moved, expect, "padding word {word}");
     }
     FIXED.with(|fixed| *fixed.borrow_mut() = None);
+}
+
+/// The coins of an opening of `claim` (leanPCS) read off `proof`, in the format `pcs_claim::mask`'s ignored tests
+/// `lemma_6_at_the_real_coins_of_t` and `lemma_3_at_the_real_coins_of_w` read (`MASK_COINS_T`, `MASK_COINS_W`): `n`,
+/// level 0's six fold challenges, the commitment's out-of-domain point, the claim's point (each element `c0 c1 c2` in
+/// hex), the level-0 queries as drawn. Every word of every row the opening shows is nonzero (masks and data).
+/// Returns the text and the query count, distinct and not. [Adopted from the adversarial review of the switch to
+/// leanPCS.]
+fn level0_coins(claim: &pcs_claim::lean_pcs::PcsClaim, proof: &[u8]) -> (String, usize, usize) {
+    use std::fmt::Write;
+    let n = claim.n as usize;
+    let shape = pcs_claim::lean_pcs::config(n);
+    let [iv, public_input] = pcs_claim::lean_pcs::seed(claim).map(|words| {
+        let mut digest = [0u8; 32];
+        for (k, word) in words.iter().enumerate() {
+            digest[8 * k..8 * k + 8].copy_from_slice(&word.to_le_bytes());
+        }
+        leanvm_verifier::Digest(digest)
+    });
+    let mut tr = leanvm_verifier::Transcript::new(proof, iv, public_input, false);
+    tr.sample();
+    let mut out = format!("{n}\n");
+    for _ in 0..shape.initial_k {
+        tr.next_scalars(2).expect("a round's message");
+        tr.grind_check(shape.fold_grinding_bits[0]).expect("the grind");
+        let a = tr.sample();
+        writeln!(out, "{:x} {:x} {:x}", a.c0, a.c1, a.c2).unwrap();
+    }
+    for x in pcs_claim::lean_pcs::ood_point(n, &claim.root).iter().chain(&claim.point) {
+        writeln!(out, "{:x} {:x} {:x}", x.c0, x.c1, x.c2).unwrap();
+    }
+    let (queries, rows) = pcs_claim::lean_pcs::first_level_rows(claim, proof).expect("the rows");
+    assert_eq!(queries.len(), pcs_claim::lean_pcs::first_level_queries(n));
+    assert!(
+        rows.iter().all(|row| row.len() == 64 && row.iter().all(|w| *w != F64::ZERO)),
+        "every word of every opened row nonzero"
+    );
+    let mut distinct = queries.clone();
+    distinct.sort_unstable();
+    distinct.dedup();
+    let line: Vec<String> = queries.iter().map(|q| q.to_string()).collect();
+    writeln!(out, "{}", line.join(" ")).unwrap();
+    (out, queries.len(), distinct.len())
+}
+
+/// `W`'s and `T`'s openings (claims 0 and 2): their coins ([`level0_coins`]), written to `V5Z_COINS_DIR` as
+/// `<prefix>_w.txt`, `<prefix>_t.txt` if it is set.
+fn write_level0_coins(
+    prefix: &str,
+    index: &Commitment,
+    claims: &super::verifier::Claims,
+    commitments: &super::verifier::Commitments,
+    openings: &Openings,
+) {
+    let claims = claims.pcs_claims(index, commitments);
+    for (k, name) in [(0, "w"), (2, "t")] {
+        let (text, count, distinct) = level0_coins(&claims[k], &openings.0[k]);
+        println!("{prefix} {name}: n = {}, {count} queries, {distinct} distinct", claims[k].n);
+        if let Some(dir) = std::env::var_os("V5Z_COINS_DIR") {
+            let path = std::path::Path::new(&dir).join(format!("{prefix}_{name}.txt"));
+            std::fs::write(&path, text).expect("the coins file");
+        }
+    }
+}
+
+/// The coins of a toy proof's openings of `W` and `T`, read off the proof; with `V5Z_COINS_DIR` set, written there
+/// for `pcs_claim::mask`'s real-coins tests:
+/// `V5Z_COINS_DIR=$d cargo test --release -p quotient --lib v5z_level0_coins -- --include-ignored`, then
+/// `MASK_COINS_W=$d/toy_w.txt MASK_COINS_T=$d/toy_t.txt cargo test --release -p pcs_claim --lib -- --ignored
+/// real_coins` (`full_*` the real circuit's).
+#[test]
+fn v5z_level0_coins() {
+    let mut rng = Rng::new(0x0E);
+    let s = setup(&mut rng);
+    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    let openings = open(proved.tables, &proved.claims, &s.index);
+    write_level0_coins("toy", &s.commitment, &proved.claims, &proved.commitments, &openings);
+}
+
+/// [`v5z_level0_coins`] on the real membership circuit.
+#[test]
+#[ignore = "the real circuit: V5Z_COINS_DIR=<dir> cargo test --release -p quotient --lib -- --ignored v5z_level0_coins"]
+fn v5z_level0_coins_on_membership() {
+    use crate::circuit::{membership, membership_inputs};
+    use crate::statement::{DEPTH, Secret};
+    let mut rng = Rng::new(0x7E);
+    let circuit = membership();
+    let half = HalfCircuit::of(&circuit);
+    let index = Index::new(&half);
+    let commitment = Commitment::of(index.commit());
+    let secret = Secret {
+        x: std::array::from_fn(|_| rng.next_u64() as u8),
+        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
+        directions: rng.next_u64() as u32,
+    };
+    let cells = circuit.cells(&membership_inputs(&secret));
+    let proved = prove_with_seed(&half, &index, &commitment, &secret.statement(), &cells, &seed(&mut rng));
+    let openings = open(proved.tables, &proved.claims, &index);
+    assert_eq!(
+        verify_openings(half.log_rows, &commitment, &proved.commitments, &proved.claims, &openings),
+        Ok(())
+    );
+    write_level0_coins("full", &commitment, &proved.claims, &proved.commitments, &openings);
 }

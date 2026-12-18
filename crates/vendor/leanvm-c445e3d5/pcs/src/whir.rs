@@ -68,7 +68,8 @@
 // `c445e3d5`'s own proof format (Keccak-256 trees, its transcript and pruned paths) and its 128-bit profile
 // (`config_for_rate`) are removed. And, for memory, every proof unchanged: an opening told that its level-0
 // tree's leaf digests were released (`l0_leaves` false: `crates/pcs_claim`'s leanPCS commitments) encodes the rows of
-// the leaves whose digests it sends with the queried ones, and hashes them.
+// the leaves whose digests it sends with the queried ones, and hashes them; an opening told they were kept
+// (`recursive_prover`'s `l0_leaves` true) checks, in debug builds, that they are the opened rows' hashes.
 
 //! WHIR with `K = GF(2)[x]/(x^64+x^4+x^3+x+1)` and
 //! `E = K[y]/(y^3+y+1)`.
@@ -3152,6 +3153,18 @@ fn after_lane_rounds<P: WhirTranscript>(
     // the sorted-unique positions (the verifier re-fans them to ordered).
     let l0_row = row_at(&queries_0, &images_0);
     let tree_node = tree_nodes(l0_tree.as_ref(), block_len_0);
+    // With `l0_leaves` (as `recursive_prover` always says), the tree's leaf digests are the opened rows' hashes: a
+    // tree whose leaf digests were released must be opened with `l0_leaves` false. Checked in debug builds. [Added
+    // here.]
+    debug_assert!(
+        !l0_leaves
+            || queries_0.iter().zip(&images_0).all(|(&q, row)| {
+                let mut image = vec![0u8; 8 * (num_interleaved_0 - row.len())];
+                image.extend(row.iter().flat_map(|w| w.0.to_le_bytes()));
+                <P::Tree as TreeHash>::hash(&image) == tree_node(0, q)
+            }),
+        "an opening told the level-0 tree holds its leaf digests, of a tree that does not"
+    );
     let node = |level: usize, i: usize| match level {
         0 if !l0_leaves => sibling_digests[siblings.binary_search(&i).expect("a sibling encoded")],
         _ => tree_node(level, i),

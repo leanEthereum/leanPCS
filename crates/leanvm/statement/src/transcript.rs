@@ -169,7 +169,8 @@ pub enum FsShape {
     /// drawn from one Keccak-f ([`Channel::sample_wide`]), and the ring switch's map drawn after `C2`'s commitment:
     /// `α`'s `c`, `β`, `γ` and the zerocheck's `c` from the call that absorbs `C1`'s commitment; the slices absorbed
     /// with `C2`'s commitment, then `t` and the map's `f_0 … f_3`; after the values at `t`, `ρ`, the batch's `λ` and
-    /// `f_4`, `f_5`. 106 Keccak-f in π1's transcript at the reference shape instead of 116.
+    /// `f_4`, `f_5`. 107 Keccak-f in π1's transcript at the reference shape on leanPCS (106 on version 1's 32-byte
+    /// roots, against π1-rec3's 116 there).
     Rec4 = 4,
 }
 

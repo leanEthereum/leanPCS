@@ -140,6 +140,24 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                 Item::DeclaredLeanClaim(ref words) => {
                     let n = words.point.len();
                     let len = words.claim_len();
+                    // What the packing takes of the fields' words, checked as the code is laid out: each an output
+                    // word; `n` in the header's one byte (1 to 32); the root's head a word of its own, its tail
+                    // another (whose top 8 bytes are ORed into the answer's word: the answer is that same word, a slot
+                    // `root[32..40] || ood`, or an element's, its top 8 bytes zero). The words' top bytes themselves
+                    // are the code generator's to keep so (elements read as 24 bytes or computed below `2^192`).
+                    assert!(
+                        words.words().iter().all(|&at| at < program.outputs),
+                        "a declared claim's fields are output words"
+                    );
+                    assert!(
+                        (1..=crate::wire::MAX_PCS_VARIABLES).contains(&n),
+                        "a declared claim of 1 to {} variables, not {n}",
+                        crate::wire::MAX_PCS_VARIABLES
+                    );
+                    assert!(
+                        words.root[0] != words.root[1] && words.root[0] != words.ood,
+                        "a declared claim's root head is a word of its own, not its tail's nor the answer's"
+                    );
                     let mut bytes = Vec::new();
                     let elements: Vec<usize> = [words.ood]
                         .into_iter()

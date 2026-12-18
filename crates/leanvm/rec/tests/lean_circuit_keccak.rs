@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The Keccak VM's π1-rec4 (`leanvm_rec::PI1`) at the reference shape (128 signatures, `leanvm_rec::REFERENCE`) as a
 //! vector of `formal/RecCircuit`'s differential runner (`RecCircuitTest/Main.lean`): its recorded graph as text (with
-//! the claims π2's circuit hashes, `compile::hashed_claims` of π1's Fiat–Shamir shape) and the circuit the Rust
-//! compiler makes of it (D16v), in the format of the runner's vectors: its ports (the claims' hashes `H j` among them),
-//! the encoded calls, the hashed claims and the narrow elements. The circuit exercises `layout::pad_counts`'s
+//! the claims π2's circuit hashes, `Circuit::hashed`: as many of `compile::hashed_claims` as fit) and the circuit the
+//! Rust compiler makes of it (D16v), in the format of the runner's vectors: its ports (the claims' hashes `H j` among
+//! them), the encoded calls, the hashed claims and the narrow elements. The circuit exercises `layout::pad_counts`'s
 //! look-ahead (at 400 signatures the one-digit greedy made 70).
 //!
 //! `LEAN_CIRCUIT_OUT=dir cargo test --release -p leanvm_rec --test lean_circuit_keccak -- --ignored --nocapture`
@@ -14,7 +14,7 @@ use leanvm_statement::VerifierError;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_rec::circuit::compile::{Inputs, hashed_claims, pi2};
+use leanvm_rec::circuit::compile::{Inputs, pi2};
 use leanvm_rec::circuit::spec::{CallWord, Circuit, Formula, Source};
 use leanvm_univariate::contract::{Recorded, calls, record_verifier};
 use leanvm_rec::REFERENCE;
@@ -58,8 +58,8 @@ fn node_line(node: &Node) -> String {
     }
 }
 
-/// The graph as the Lean runner reads it.
-fn graph_text(recorded: &Recorded) -> String {
+/// The graph as the Lean runner reads it, with the claims the circuit hashes (`Circuit::hashed`).
+fn graph_text(recorded: &Recorded, hashed: &[u32]) -> String {
     let g = &recorded.graph;
     let mut out = String::new();
     let o = &mut out;
@@ -67,7 +67,6 @@ fn graph_text(recorded: &Recorded) -> String {
     writeln!(o, "iv {}", hex(&recorded.iv(&PROGRAM_IV))).unwrap();
     writeln!(o, "stream_len {}", recorded.stream_len).unwrap();
     writeln!(o, "roots_at {} {}", recorded.roots_at[0], recorded.roots_at[1]).unwrap();
-    let hashed = hashed_claims(recorded.variant.fs);
     writeln!(o, "hashed {}{}", hashed.len(), hashed.iter().map(|i| format!(" {i}")).collect::<String>()).unwrap();
     writeln!(o, "nodes {}", g.nodes.len()).unwrap();
     for n in &g.nodes {
@@ -191,7 +190,7 @@ fn emit(name: &str, recorded: &Recorded) {
             stream: &stream,
         },
     );
-    let graph = graph_text(recorded);
+    let graph = graph_text(recorded, &c.finished.circuit.hashed);
     let circuit = circuit_text(&c.finished.circuit);
     println!(
         "{name}: {} nodes ({} expanded), N = 2^{}, {} regions, {} blocks, {} ports, {} κ, {} permutations ({} planes \

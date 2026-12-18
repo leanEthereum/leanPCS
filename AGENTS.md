@@ -16,33 +16,41 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     claims on two commitments and the circuit's, **zero knowledge over plain WHIR** by masked layouts of `W` and `T`
     and random padding rows), on leanPCS as [`docs/membership/V5Z160.md`](docs/membership/V5Z160.md) has it. Its
     statement (the Merkle tree) and its own transcript stay Keccak-256, 128-bit.
-  - **leanVM by recursion**: π2v4 over π1-rec4 ([`docs/leanvm/rec/SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md); π1's
+  - **leanVM by recursion**: π2 over π1-rec4 ([`docs/leanvm/rec/SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md); π1's
     three claims hashed into their `K320` payloads in π2's circuit, the copy sum forced by `Q`'s layout), on leanPCS as
-    [`docs/leanvm/rec/LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) has it.
+    [`docs/leanvm/rec/LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) has it: **π2v5**, π2v4's PIOP on leanPCS (transcript
+    `leanvm-rec-pi2v5`, IV tag `leanvm-rec-iv-v4`, 40-byte roots, five-limb ports, D16v's `k4` rows and fused bit+XOR
+    units, the `K320` fork in the circuit's sponge).
   - **The security split**, as decided: what is enshrined in Ethereum (leanPCS, the frame's payload) is at 160
     bits; the applications on top (the contracts' PIOPs and transcripts) stay at 128 bits for now.
-  - Reviews: each earlier change was reviewed adversarially (soundness, zero knowledge, the contract against the
-    verifier, the prover's unsafe code and determinism) before it was merged; v5z as a whole has not yet had its
-    review, and the leanPCS switch's is running. The provers' speedups ([`docs/PERF_PROVER.md`](docs/PERF_PROVER.md))
-    change no proof. The membership protocol before v5z ([`docs/membership/PROTOCOL.md`](docs/membership/PROTOCOL.md),
+  - Reviews: each change was reviewed adversarially (soundness, zero knowledge, the contract against the verifier, the
+    prover's unsafe code and determinism) before it was merged. v5z as a whole was reviewed on the previous PCS
+    (2026-12-18), and the leanPCS switch (both lines) on 2026-12-18: no critical findings; the switch's findings are
+    fixed and its reviewers' attack tests committed (Lean build restored, docs, π1's stack floor, π2's hashed claims
+    dropped while the circuit does not fit, API asserts). The provers' speedups
+    ([`docs/PERF_PROVER.md`](docs/PERF_PROVER.md)) change no proof. The membership protocol before v5z ([`docs/membership/PROTOCOL.md`](docs/membership/PROTOCOL.md),
     transcript `pcs-quotient-kc3`: zero knowledge only over a zero-knowledge PCS) is superseded, its Rust removed
     ([`docs/HISTORY.md`](docs/HISTORY.md)).
-- **The Lean** (`formal/`) **describes both lines on the previous PCS**, not yet on leanPCS: v5z (knowledge soundness
-  with no hypothesis, the contract = the verifier, completeness and zero knowledge over plain WHIR under one evaluated
-  hypothesis, `WiringCheck5`; simulation-extractability with the challenge proof verified without the simulator's
-  programmed edges, no hypothesis, `formal/SE5`; `formal/V5z` gathers the end theorems, `V5z.End.*`) and the recursion
-  (π2v4 over π1-rec4). At this commit `Evm5` does not build (its `Graph.lean` was regenerated for leanPCS's claims),
-  nor `V5z`, which imports it; the differential runners cannot read leanPCS's openings; WhirBridge's version-1 vectors
-  are frozen (their Rust writers are removed). The superseded membership protocol's proofs stay in `formal/` and build.
-  What the port leaves: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
+- **The Lean** (`formal/`) **describes both lines on the previous PCS**, not the deployed code: v5z on PCS claim
+  version 1 (knowledge soundness with no hypothesis, the contract = the verifier, completeness and zero knowledge over
+  plain WHIR under one evaluated hypothesis, `WiringCheck5`; simulation-extractability with the challenge proof
+  verified without the simulator's programmed edges, no hypothesis, `formal/SE5`; `formal/V5z` gathers the end
+  theorems, `V5z.End.*`) and the recursion as it was on version 1 (π2v4 over π1-rec4: 32-byte roots, Keccak-256
+  payloads, four-limb ports). Everything builds, `Evm5` and `V5z` included (2026-12-18, h3, every axiom check): `Evm5`'s
+  `Graph.lean` is the previous PCS's contract's, and the Rust test comparing it with the deployed contract's graph
+  (`graph5_lean_is_current`) is ignored, as the recursion's (`keccak_graph_lean_is_current`) is. **The deployed code
+  rests on tests**: v5z on leanPCS (337 B) and π2v5 (`k4`, fused bit+XOR, five-limb ports, the `K320` fork, 40-byte
+  roots) have no Lean theorem, and no Lean-to-Rust check covers them; the differential runners cannot read leanPCS's
+  openings; WhirBridge's version-1 vectors are frozen (their Rust writers are removed). The superseded membership
+  protocol's proofs stay in `formal/` and build. What the port leaves: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
 
 ## What the implementation adds to the design note
 
 - **The out-of-domain answer binds a root to one table**, as the EIP draft has it ([`docs/PCS_CLAIM.md`](docs/PCS_CLAIM.md)).
   WHIR takes no out-of-domain sample at its first commitment, so a root alone binds only to a list of tables. The
   commitment's answer `ood = f(z)`, `z` derived from the root by Keccak-256, singles one out except with probability
-  `Q · C(L, 2) · n / 2^192`: with leanPCS's sharp Johnson lists (58 / 35 / 25 at `n = 24 / 26 / 28`), `≤ 2^-176.7` a
-  root tried. `formal/WhirBridge` proves it for version 1 (`WhirBridge.Pcs.ood_binding_rom`: leanerVM's certified
+  `Q · C(L, 2) · n / 2^192`: with leanPCS's sharp Johnson lists (171 / 86 / 58 at `n = 24 / 26 / 28`), `≤ 2^-173.6` a
+  root tried (`≤ 2^-169.0` with leanerVM's coarser `listHi`, 825 / 414 / 277). `formal/WhirBridge` proves it for version 1 (`WhirBridge.Pcs.ood_binding_rom`: leanerVM's certified
   lists, at least 156 bits as `Q/ε`). So claims on one commitment are opened, aggregated and proven separately, one
   opening a claim.
 - **The opening's Fiat–Shamir seed** is the claim alone: leanPCS's transcript starts from `SHAKE256-320(PCS_claim)`
@@ -107,9 +115,9 @@ are **leanPCS**'s (`pcs_claim::lean_pcs`: 40-byte roots, `K320` frame payloads; 
   `KECCAK.md`, `PROVER.md`).
 - `crates/leanvm/rec` (π2): a univariate SNARK of π1-rec4's verifier (`leanvm_rec::PI1`) minus its openings: the
   recorded verifier compiled into π2's circuit (`circuit`, D16v, `2^24` positions; π1's three claims hashed in it; the
-  witness replayed per proof from a plan made once per circuit, `circuit::plan`), π2's PIOP (π2v4, transcript
-  `leanvm-rec-pi2v5` on leanPCS; `leanvm-rec-pi2v4` on version 1, which the Lean states) and its contract (`pi2`), which runs π2's verifier and checks π1's three and π2's four claims
-  declared. Design: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md), [`PI2.md`](docs/leanvm/rec/PI2.md).
+  witness replayed per proof from a plan made once per circuit, `circuit::plan`), π2's PIOP (π2v5 on leanPCS,
+  transcript `leanvm-rec-pi2v5`: π2v4's PIOP, which the Lean states on version 1 with `leanvm-rec-pi2v4`) and its
+  contract (`pi2`), which runs π2's verifier and checks π1's three and π2's four claims declared. Design: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md), [`PI2.md`](docs/leanvm/rec/PI2.md).
 - `crates/leanvm/statement` (`leanvm_statement`): the VM's tables, flushes and constraints, Flock's verifier and the
   Keccak-f block's structured terminal, the Keccak-256 chain, the EVM recorder, code and machine, the workloads.
 - `crates/leanvm/gf2_linear`: the prover's GF(2)-linear maps.
@@ -122,7 +130,7 @@ are **leanPCS**'s (`pcs_claim::lean_pcs`: 40-byte roots, `K320` frame payloads; 
 **Shared.** `crates/pcs_claim` (the PCS claims, their commitments and openings: `lean_pcs`, leanPCS by our prover,
 checked by `lean_pcs_verifier`; the commitments' machinery at the root); `crates/evm_link` (the compilation and assembly into one
 contract, the claims' wire formats and checks, and with the feature `machine` the EVM the contracts run on in tests:
-the membership contract, 4,977 B, and π2's, about 15.5 KB, fit EIP-170; π1's own, about 86 KB,
+the membership contract, 4,977 B, and π2's, 15,539 B at 128 signatures (19,319 B at 400), fit EIP-170; π1's own, about 86 KB,
 does not and is built only to test it against its Rust verifier); `crates/vendor/leanvm-c445e3d5` (leanVM's
 `primitives`, `pcs`, `parallel`, `allocator`: the provers' fields, hashes, pool, WHIR and jemalloc,
 [`crates/vendor/README.md`](crates/vendor/README.md)); leanVM `acec1409`'s `verifier` (as `leanvm_verifier`),
@@ -145,7 +153,7 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 | Gas without the frame | 16,305 execution (334 `FIELD_MUL`); the PIOP's frame alone 21,661 (its standard binding) | 34,345 execution; standard 43,809 (the EIP's PIOP column), floor 37,952 |
 | Claims | 3 | 7 (π1's 3, π2's 4) |
 | With the frame and the PCS gas | **37,312** (1 + 40 B a claim: 121 B, 8,000; floor-bound: 64 · (337 + 121) + 8,000; standard 31,597); 34,752 on the previous PCS | **67,936** (1 + 40 B a claim, `K320` payloads: 281 B; `pcs_gas` 12,000 on both sides; the floor binds, standard 60,293) |
-| Deployment | 4,977 B of code, 1,173,668 gas | one contract, 15.5 KB |
+| Deployment | 4,977 B of code, 1,173,668 gas | one contract, 15,539 B of code (19,319 B at 400 signatures) |
 
 - Membership verifier: reduction 0.04 ms, openings 9 ms (424.0 / 386.7 / 474.5 KiB: the witness's, the circuit's
   and `T`'s, leanPCS's bytes; 301.9 / 277.6 / 334.9 KiB on the previous PCS). The gas:
@@ -154,8 +162,9 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - leanVM at 400 signatures (the real proof, leanPCS): 593 B, 42,605 execution; standard 52,021, floor 37,952; 68,481
   with the frame and the PCS gas (`tests/pi2_real.rs`, `real_end_to_end`). π2's circuit fills 98.1% of `2^24` at 128 signatures
   and 99.6% at 400, π1's three claims hashed into their `K320` payloads (D16v's plane 4 makes a fifth of the D values,
-  a later block's free bit XORs at its own slot: [`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) §3); a larger shape would
-  hash fewer, the last dropped first ([`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §2.4.6).
+  a later block's free bit XORs at its own slot: [`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) §3); a larger shape
+  hashes fewer, the compiler dropping the last first while the circuit does not fit (tested by bounding the fit: `F`'s
+  claim dropped at 128 signatures, 857 B of calldata, 84,832 gas; [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §2.4.6).
 - π1 alone as a contract (the main line, 128 signatures, leanPCS): 8,081 B calldata, 232,243 execution, 3 claims;
   standard 361,179, floor 517,184 (`keccak_gas_report`).
 - Capacity: π2's `2^24` positions hold π1-rec4 at 400 signatures with its three claims hashed (99.6%); leanPCS commits
@@ -163,22 +172,26 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   [`docs/leanvm/univariate/KECCAK.md`](docs/leanvm/univariate/KECCAK.md)).
 - Soundness, as `Q/ε`, on the previous PCS with the openings charged at WhirBridge's `269 · 2^-137` a query
   (`params/`; what the Lean proves): membership about 126 bits (`V5z.End.ksBound_le`: `(Q + 2^22) · 2^-126 + 2^-378`
-  for `Q ≤ 2^64`; about 126 bits on leanPCS too, the PIOP the limit, [`V5Z160.md`](docs/membership/V5Z160.md) §5;
+  for `Q ≤ 2^64`; about 126 bits on leanPCS too, the PIOP the limit, asserted (the previous PCS's bound carried over,
+  not proved: [`V5Z160.md`](docs/membership/V5Z160.md) §5);
   zero knowledge about 119 bits as `Q/ε`, `V5z.End.zkBound_le'`: `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`,
-  about `2^-89 + Q · 2^-119`, one proof); at 128 signatures, π1 128.93 (main line), π1-rec4 128.79, π2 128.93, the recursion 127.86
+  about `2^-89 + Q · 2^-119`, one proof; on leanPCS about `2^-86.6 + Q · 2^-119`, an extrapolation in the Lean's cost
+  model, not proved: [`V5Z160.md`](docs/membership/V5Z160.md) §5); at 128 signatures, π1 128.93 (main line), π1-rec4 128.79, π2 128.93, the recursion 127.86
   (WHIR charged twice: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §5). The leanVM line on leanPCS (its openings at
   `2^-160` a query, its lists): π1-rec4 139.61, π2 147.88, the recursion 139.61 bits, the PIOPs' narrow batch
   challenges the limit ([`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) §5; the Lean states the previous PCS).
 
 ## What is proved and tested
 
-**The Lean describes both lines on the previous PCS.** Since 2026-12-18 both lines open their claims with leanPCS
-(160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320` payloads; membership 337 B of calldata and `T`'s
-masks at `r = 9`, the recursion 593 B and `K320` hashed in π2's circuit). Every theorem below is about the protocols on
-PCS claim version 1 (leanVM `c445e3d5`'s WHIR, 128 bits, Keccak-256 trees, 32-byte roots and `keccak256` payloads;
-membership 321 B and `r = 8`). The Rust's Lean-facing outputs are leanPCS's now: `Evm5`'s regenerated graph breaks
-`Evm5`'s build (and `V5z`'s, which imports it), and the differential runners cannot read leanPCS's openings, so no
-Lean-to-Rust differential test covers the current code; WhirBridge's version-1 vectors are frozen. leanPCS's openings
+**The Lean describes both lines on the previous PCS; the deployed code rests on tests.** Since 2026-12-18 both lines
+open their claims with leanPCS (160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320` payloads; membership
+337 B of calldata and `T`'s masks at `r = 9`; the recursion π2v5, 593 B, `K320` hashed in π2's circuit by `k4` rows,
+fused bit+XOR units and five-limb ports). Every theorem below is about the protocols on PCS claim version 1 (leanVM
+`c445e3d5`'s WHIR, 128 bits, Keccak-256 trees, 32-byte roots and `keccak256` payloads; membership 321 B and `r = 8`;
+π2v4). The Lean builds (`Evm5` and `V5z` included, `Evm5`'s graph the previous PCS's contract's); the Rust's
+Lean-facing outputs that depend on the PCS are leanPCS's, so their checks against `formal/` are ignored
+(`graph5_lean_is_current`, `keccak_graph_lean_is_current`) and the differential runners cannot read leanPCS's
+openings: no Lean-to-Rust test covers the current code; WhirBridge's version-1 vectors are frozen. leanPCS's openings
 are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Lean
 ([`docs/membership/V5Z160.md`](docs/membership/V5Z160.md) §9, [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md)).
 
@@ -217,11 +230,12 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   protocol (`pcs-quotient-kc3`, [`docs/HISTORY.md`](docs/HISTORY.md)) keeps its theorems: knowledge soundness with no
   hypothesis (`Soundness.knowledgeSoundness`, 126.4 bits), completeness under `WiringCheck`, zero knowledge over any
   zero-knowledge PCS (`zeroKnowledge_of_pcs`, `PcsZeroKnowledge` its hypothesis), its contract = its verifier.
-  The leanVM line, of the deployed protocols on the previous PCS: the Keccak VM's statement, the Keccak-f
+  The leanVM line, of the protocols as deployed on the previous PCS (π2v4 over π1-rec4; not the deployed π2v5): the Keccak VM's statement, the Keccak-f
   block, π1's knowledge soundness (≤ 2^-64 at 2^64 queries) and completeness (< 2^-169, given a program IV of 32 to
   2^16 bytes), π1-rec4's verifier (differential-tested on the real proofs),
   recorded graph = verifier at every setup commitment, and knowledge soundness (`uniKnowledgeSoundnessKeccakRec4_closed`);
-  π2v4's PIOP, circuit compiler (identical to the Rust's on π1-rec4's graph) and contract model; **the recursion's
+  π2v4's PIOP, circuit compiler (identical to the Rust's of version 1 on π1-rec4's graph; the current Rust compiler's
+  `k4` rows, fused units, five-limb ports and `K320` are not in it) and contract model; **the recursion's
   knowledge soundness at the real deployment as an explicit reduction** (`RecCompose.recKnowledgeSoundness_reduction_real`:
   `pi2Bound ≤ 2^-64` at 2^64 queries, 128.93 bits, plus π1-rec4's break at Keccak-f[1600], the merge hazard and a
   Keccak-256 collision for three explicit adversaries), its hypotheses the evaluated checks (`GraphsAgreeK4`,
@@ -240,10 +254,15 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   (`delta2Closed ≤ 2^-164`); **the recursion's completeness at the real deployment** (`RecCompose.Pi1K.recCompleteness_real`:
   the composed Lean prover rejected with probability at most δ1 + δh + 2^-164, under the evaluated checks and the two
   premises `Pi1CompletenessKeccak δ1`, `Pi1HazardKeccakHonest δh` about the honest π1-rec4 run at Keccak-f[1600]).
-- **Argued and tested (current code)**: v5z's layouts at full size and at leanPCS's query counts (`pcs_claim::mask`),
-  its tables, openings, revealed values' uniformity and cheating provers (`cargo test --release -p quotient --lib v5z`,
+- **Argued and tested (current code)**: v5z's layouts at full size and at leanPCS's query counts (`pcs_claim::mask`,
+  from `W` at `2^18` and `T` at `2^20`: the opening's full inventory equal at the same coins but level 0's sibling
+  digests, the unopened rows' first block free; ignored, at the real proof's coins), its tables, openings, revealed
+  values' uniformity and cheating provers (`cargo test --release -p quotient --lib v5z`,
   [`V5Z.md`](docs/membership/V5Z.md) §7, [`V5Z160.md`](docs/membership/V5Z160.md) §7); every leanPCS opening
-  byte-equal to `lean_pcs_prover`'s and accepted by `lean_pcs_verifier` (`pcs_claim::lean_pcs`); (P5z) evaluated as
+  byte-equal to `lean_pcs_prover`'s and accepted by `lean_pcs_verifier` (`pcs_claim::lean_pcs`,
+  `tests/lean_pcs_reference.rs`), a claim whose `n` and point disagree rejected cleanly; π2's circuit: its free values
+  pinned, its structure audited and targeted cheats rejected (`leanvm_rec`'s `tests/circuit_audit.rs`, ignored),
+  `K320` at every length, the root and raw-frame attacks (`pi2_real.rs`); (P5z) evaluated as
   well as proved (`membership-p5z-check`), the two transcriptions of the padded wiring evaluated equal
   (`membership-sigma-agree`; proved too, `PcsQuotient5.paddedSigma_agree`); each contract equals its Rust verifier;
   the real π1 proofs at 32, 128 and 400 signatures (committed vectors) are accepted with their frame
@@ -263,10 +282,12 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 - **Claims on one commitment may be proven separately**: the out-of-domain answer binds the root, so the block's
   aggregation needs no grouping of declared claims. Soundness only: for zero knowledge, see the next point.
 - **leanPCS.** Both lines' openings are leanPCS's (leanVM `acec1409`), checked by `lean_pcs_verifier` (a git
-  dependency, the reference); our prover emits leanPCS's bytes (byte-equal to `lean_pcs_prover`'s, tested up to
-  `2^28` words). The frame's payload `K320(claim)` is 320 bits from two Keccak-256 calls with distinct suffixes,
+  dependency, the reference); our prover emits leanPCS's bytes (byte-equal to `lean_pcs_prover`'s, tested at `2^16`
+  and `2^17` by default and, ignored, up to `2^32` words, at π1's stacks and on π2's real path:
+  `pcs_claim/tests/lean_pcs_reference.rs`). The frame's payload `K320(claim)` is 320 bits from two Keccak-256 calls with distinct suffixes,
   collisions at `2^160`. What is enshrined (the PCS, the frame) is at 160 bits; the PIOPs and their transcripts stay at
-  128 bits (membership about 126 bits as `Q/ε`; the recursion's PIOPs limit it, not the PCS). leanPCS's tables rest
+  128 bits (membership about 126 bits as `Q/ε`, the previous PCS's Lean bound carried over, not proved on leanPCS;
+  the recursion's PIOPs limit it, not the PCS, as modelled by `params/`). leanPCS's tables rest
   on [Jo26] and the sharp Johnson list, which `formal/` does not have. A leanPCS commitment releases its tree's leaf
   digests (`pcs_claim::release_leaves`): the proofs are unchanged.
 - **One opening per masked commitment.** The membership proof's `W` and `T` are opened exactly once each, one claim
@@ -275,7 +296,9 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   `W` and `T` once each at the caller's claims, `quotient::opening::open` is crate-private, and `prove_with_seed`
   (deterministic) is for tests and vectors only.
 - **Hiding.** The openings (leanPCS's, plain) are not zero knowledge; the membership proof is zero knowledge
-  over them by its masked layouts and padding rows. Its masks and padding rows come from ChaCha12 keyed by a
+  over them by its masked layouts and padding rows: argued and tested on leanPCS (the opening's inventory of rows,
+  the unopened rows' uniformity), proved in Lean on the previous PCS only, its bound on leanPCS an extrapolation
+  ([`V5Z160.md`](docs/membership/V5Z160.md) §5). Its masks and padding rows come from ChaCha12 keyed by a
   Keccak-256 KDF of an OS seed, the label and the cells' digest (`prover::Randomness::derive`,
   `layout::random_fill`): deployed, zero knowledge is computational (ChaCha12 a PRF); the Lean proves it statistical
   for the prover reading an ideal stream at the same positions (`V5z.End.zeroKnowledge_plainWhir_stream`, on the
@@ -291,12 +314,11 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 
 - **The Lean on leanPCS**, both lines: leanPCS's WHIR at 160 bits with fold grinds and 40-byte digests (its tables
   rest on [Jo26] and the sharp Johnson list), the claim's bytes and seed, the roots' two scalars, `K320` payloads (in
-  the frame and in π2's circuit), `T`'s masks at `r = 9`; `Evm5` and `V5z` building again, and the differential
-  runners reading leanPCS's openings ([`V5Z160.md`](docs/membership/V5Z160.md) §9,
+  the frame and in π2's circuit), `T`'s masks at `r = 9`, π2v5's circuit (`k4`, fused bit+XOR, five-limb ports);
+  `Evm5` on leanPCS's graph (then `graph5_lean_is_current` and `keccak_graph_lean_is_current` restored), and the
+  differential runners reading leanPCS's openings ([`V5Z160.md`](docs/membership/V5Z160.md) §9,
   [`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md), [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md)).
 - **The Lean build's speed-up.**
-- **Reviews**: the adversarial review of the leanPCS switch (running); v5z's own (soundness, zero knowledge, the
-  contract, the prover).
 - Membership: the prover's memory on leanPCS (4.34 GiB against 3.98 GiB, [`V5Z160.md`](docs/membership/V5Z160.md)
   §6); in Lean, `WiringCheck5` by a kernel proof (it is evaluated), zero knowledge's floor `2^-89`,
   simulation-extractability in the fully programmable notion (the challenge proof verified through programmed edges:
@@ -383,8 +405,9 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   `crates/leanvm/univariate/tests/lean_keccak_vectors.rs`, `crates/leanvm/rec/tests/{lean_circuit_keccak,
   lean_pad_counts,lean_pi2_prover,lean_graph_keccak,lean_statement_keccak}.rs`. A change of their output must go
   with the Lean side. Since 2026-12-18 those that depend on the PCS write leanPCS's (roots, openings, `K320`), ahead
-  of the Lean, which describes the previous PCS until it is adapted: `Evm5`'s graph is leanPCS's (so `Evm5` does not
-  build), the leanVM line's checked-in Lean files are still version 1's (`keccak_graph_lean_is_current` is ignored);
+  of the Lean, which describes the previous PCS until it is adapted: the checked-in `Evm5/Evm5/Graph.lean` and the
+  leanVM line's Lean files are still version 1's, and their checks are ignored (`graph5_lean_is_current`,
+  `keccak_graph_lean_is_current`);
   [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md), "Lean-facing files". Frozen
   with the earlier membership protocol's Rust (no generator left): `formal/Implementation/Graph.lean` (written by the
   removed `evm/src/lean.rs`; `Evm5` imports `Implementation`), the inputs of `formal/Statement`'s
@@ -449,8 +472,8 @@ systemd-run --scope -p MemoryMax=48G lake build \
 sh ../v5z-build.sh     # membership v5z: every v5z library, its executables and `V5z` (the end theorems), by name
 ```
 
-Jobs, counted on a cached build (2026-12-18): 21,425 for the list above, 20,163 for `v5z-build.sh`; at this commit
-`Evm5` and `V5z` fail in the latter (the Lean is not yet adapted to leanPCS). A clean build of the leanVM line and the
+Jobs, counted on a cached build (2026-12-18): 21,425 for the list above, 20,163 for `v5z-build.sh`, which passes,
+`Evm5` and `V5z` (rebuilt from scratch, every axiom check) included (h3, 2026-12-18; they state the previous PCS). A clean build of the leanVM line and the
 superseded membership protocol (every in-repo module from scratch, the dependencies replayed from leanerVM's
 `.lake/packages`): 14 min on h3 (2026-11-12, before v5z). The evaluated checks and differential runs:
 [`formal/README.md`](formal/README.md), "Building".

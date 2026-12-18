@@ -8,7 +8,7 @@ import Implementation.Node
 # The deployed v5z contract's graph
 
 `quotient::v5z::verifier::reduce` run on `crates/membership/evm/src/record.rs`'s recorder, at `2^22` rows: 529 nodes,
-1 values required nonzero, 43 output words, 3 PCS claims checked declared, 8 scalars of the proof read.
+1 values required nonzero, 41 output words, 3 PCS claims checked declared, 8 scalars of the proof read.
 -/
 
 namespace Evm5.Emitted
@@ -560,7 +560,6 @@ def nonzero : List Nat := [169]
 /-- The words the contract writes, each once: the fields of the claims it checks declared. -/
 def outputs : List Word := [
   Word.calldata 64,
-  Word.calldata 96,
   Word.node 13,
   Word.node 28,
   Word.node 320,
@@ -594,8 +593,7 @@ def outputs : List Word := [
   Word.node 319,
   Word.node 32,
   Word.node 386,
-  Word.calldata 104,
-  Word.calldata 136,
+  Word.calldata 96,
   Word.node 18,
   Word.node 514,
   Word.node 521,
@@ -604,8 +602,8 @@ def outputs : List Word := [
   Word.node 526
 ]
 
-/-- Each PCS claim, in order: the output words of its root (its first 32 bytes; its last 8, the top of the second), its out-of-domain answer, its point, its value. -/
-def claims : List ((Nat × Nat) × Nat × List Nat × Nat) := [((0, 1), 2, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28], 29), ((30, 31), 31, [32, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 27, 33], 34), ((35, 36), 37, [32, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 38, 39, 23, 25, 26, 27, 40, 41], 42)]
+/-- Each PCS claim, in order: the output words of its root, its out-of-domain answer, its point, its value. -/
+def claims : List (Nat × Nat × List Nat × Nat) := [(0, 1, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], 28), (29, 30, [31, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 26, 32], 33), (34, 35, [31, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23, 36, 37, 22, 24, 25, 26, 38, 39], 40)]
 
 /-- The transcript's name (`quotient::v5z::NAME`), the label's first bytes. -/
 def name : List Nat := [0x6d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x68, 0x69, 0x70, 0x2d, 0x76, 0x35, 0x7a]

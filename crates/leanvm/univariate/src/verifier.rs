@@ -368,8 +368,8 @@ pub const KECCAK_MAIN: Variant = Variant { skip: 3, fs: FsShape::Main };
 pub const KECCAK_REC3: Variant = Variant { skip: 3, fs: FsShape::Rec3 };
 
 /// The Keccak VM's π1 under the recursion since π1-rec4 (`docs/leanvm/univariate/SPEC.md` §14.4): [`KECCAK_REC3`] with the
-/// challenges no message separates drawn from one Keccak-f each (`FsShape::Rec4`), 106 Keccak-f in its transcript at
-/// the reference shape instead of 116. It has no EVM contract of its own (`KECCAK256` gives no sponge rate): π2's
+/// challenges no message separates drawn from one Keccak-f each (`FsShape::Rec4`), 107 Keccak-f in its transcript at
+/// the reference shape on leanPCS (106 on version 1's 32-byte roots, against π1-rec3's 116 there). It has no EVM contract of its own (`KECCAK256` gives no sponge rate): π2's
 /// circuit runs it.
 pub const KECCAK_REC4: Variant = Variant { skip: 3, fs: FsShape::Rec4 };
 

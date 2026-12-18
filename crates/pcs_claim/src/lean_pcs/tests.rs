@@ -316,3 +316,36 @@ fn openings_survive_a_poisoned_codeword_lock() {
         assert!(verify(&other.encode(), &proof), "after (codeword taken: {take})");
     }
 }
+
+/// A claim whose `n` and point disagree, or whose `n` leanPCS has no table for, is rejected where a result is returned
+/// ([`verify_claim`], [`first_level_rows`]) and refused with a message where it would be encoded.
+#[test]
+fn inconsistent_claims_are_rejected() {
+    let n = 16;
+    let w = words(n, 64, 13);
+    let commitment = commit_words(&w, n, false);
+    let p = point(n, 14);
+    let claim = commitment.claim(p.clone(), evaluate(&w, &p));
+    let proof = open(&w, &commitment, &claim, Codeword::Keep);
+    assert!(claim.is_consistent() && first_level_rows(&claim, &proof).is_some());
+    let mut short = claim.clone();
+    short.point.pop();
+    let mut long = claim.clone();
+    long.point.push(F192::ONE);
+    let mut small = claim.clone();
+    small.n = 15;
+    small.point.pop();
+    let mut large = claim.clone();
+    large.n = 33;
+    large.point.resize(33, F192::ZERO);
+    for (bad, name) in [(&short, "short"), (&long, "long"), (&small, "n = 15"), (&large, "n = 33")] {
+        assert!(verify_claim(bad, &proof).is_err(), "{name}");
+        assert!(first_level_rows(bad, &proof).is_none(), "{name}");
+    }
+    assert!(!short.is_consistent() && !long.is_consistent() && small.is_consistent());
+    let refused = std::panic::catch_unwind(|| short.encode());
+    assert!(refused.is_err(), "an inconsistent claim has no encoding");
+    let mut words = claim.words(0);
+    words.point.resize(256, words.point[0]);
+    assert!(std::panic::catch_unwind(|| PcsClaim::of_words(&words)).is_err(), "n is one byte");
+}
