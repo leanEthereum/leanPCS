@@ -156,6 +156,18 @@ coins (`coinsOf`, `q0 26 = 224`, `q0 28 = 225` positions) are uniform up to **`�
 and 28 (`coinsUnfold`, `ladderShape_26/28`, `coinPrefixSplit`), the rest `≤ 2^-149` (`CoinsAltNum`: middle and tail
 `≤ 2^-150`, the proof of work's failure `δfail ≤ 2^-256`).
 
+**Unconditional** (`CoinsAltDrop*`, `CoinsAltUncond`): **`coinsUniform_W_uncond`**, **`coinsUniform_T_uncond`**:
+within **`2^-148`**, no hypothesis (`TopFresh1` dropped, `CoinsHeads` by `coinsHeads_W/T`). Level 1's tree is one
+untracked step (`coinsC1`); the first sponge call after level 1's commitment is fresh because its input carries the
+last lane answer's capacity, which no input of level 1's tree carries (`prEvent_capHit_le`: rows of 48 words, so
+Keccak chains of depth at most 2, against the lane answers' ancestry; `(6 + K1 n) δI`).
+
+**From a start state** (`CoinsAltE0*`, `CoinsAltLazy*`): **`coinsLazyE₀_W`**, **`coinsLazyE₀_T`**: the coins of
+`coinsM` run lazily from any `E₀` of at most `Qpre` edges, the mask uniform, are uniform up to
+`εLazy Qpre = (Qpre + 2^29) 2^-180` (`prEvent_coinsM_le` from any start state; level 0's top call fresh above `E₀`,
+`top0Cost_le`; no leaf's first block an input of `E₀` but with probability `2^(n−5) Qpre 2^-1088`). The two-stage
+form (claim chosen after the commitment, `CoinsAdaptE₀Statement`, `(Q₁ + 1)` grinding factor) is stated, not proved.
+
 **`coinsUniform_alt`** (`CoinsAltMain.lean`): for `7 ≤ n ≤ 28`, `q0 n ≤ 256` (`nq = q0 n`, the level-0 query count),
 `(honestG L).CoinsUniform bad D p A (coinsOf L (q0 L.n) p) (δfail + (ε0 + ε1 + (εmid n 2^28 + εtail n 2^28)))`, from
 `CoinsCompose.coinsUniform_of` with `eagerFlag` (proved), `coinsPure` (proved), `coinsIdent` (from `CoinsHeads`, the

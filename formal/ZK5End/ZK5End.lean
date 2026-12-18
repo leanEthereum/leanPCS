@@ -50,4 +50,10 @@ import ZK5End.AdaptCutMid
 import ZK5End.AdaptCutYs
 import ZK5End.AdaptCutAll
 import ZK5End.AdaptCutLeaf
+import ZK5End.MerkleTagged
+import ZK5End.FlagGame
+import ZK5End.FlagRun
+import ZK5End.FlagStep
+import ZK5End.ProverSwapCost
+import ZK5End.ProverSwap
 import ZK5End.AdaptCutRel
