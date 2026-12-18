@@ -13,7 +13,7 @@ matters: the mask is drawn first and changes no edge (`liftSim_len`), the commit
 out-of-domain point once the mask is fixed, a cut claim gives nothing, and after `λ` the coins' computation
 (`tailAfter`) keeps `λ`. So `PreLam` follows from **`CoreGrind L εpre`**: for every function `o` of the
 out-of-domain point (the committed answer) and every `mid`, the run **`lamRun L o mid`** (the simulated commitment,
-`mid` on it, then for a claim on the commitment's root `lamPre`: the claim's sponge, the root's halves, the
+`mid` on it, then for a claim on the commitment's root of at most `L.n` coordinates `lamPre`: the claim's sponge, the root's halves, the
 out-of-domain point, `λ`) has `E[g z λ] ≤ (Q + 1) avgZL g + εpre Q Qpre` from every `E₀` of at most `Qpre` edges.
 
 * **`preLam_of_core`**: `CoreGrind L εpre → PreLam L nq good εpre`, for every `nq`, `good`.
@@ -123,17 +123,25 @@ def lamVal {n : ℕ} (g : (Fin 1 → Fin n → E) → E → ℝ≥0∞) : Option
 
 variable (L : V5zCore.Layout)
 
-/-- **The run up to `λ`**: the simulated commitment, `mid` on its root and the answer `o z`, then for a claim on that
-root the opening up to `λ` (`lamPre`). Returns the commitment's out-of-domain point and `λ`. -/
-def lamRun (o : List E → E) {σ : Type}
+/-- **After the commitment, the run up to `λ`**: `mid` on the commitment's root and the answer `o z`, then for a
+claim on that root of at most `L.n` coordinates the opening up to `λ` (`lamPre`). Returns the commitment's
+out-of-domain point and `λ`. -/
+def lamRest (w : SimPre) (o : List E → E) {σ : Type}
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) :
     StateT SimState ProbComp (Option (List E × E)) := do
-  let w ← simCommitPre L.n
   let e ← liftSim (mid ⟨w.root, o w.z⟩)
   match e with
   | .inl _ => pure none
   | .inr (_, c, claim) =>
-    if c.root = w.root then (fun q ↦ some (w.z, q.2.1)) <$> lamPre simPerm w.root c claim else pure none
+    if c.root = w.root ∧ claim.point.length ≤ L.n then
+      (fun q ↦ some (w.z, q.2.1)) <$> lamPre simPerm w.root c claim
+    else pure none
+
+/-- **The run up to `λ`**: the simulated commitment, then `lamRest`. -/
+def lamRun (o : List E → E) {σ : Type}
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) :
+    StateT SimState ProbComp (Option (List E × E)) :=
+  simCommitPre L.n >>= fun w ↦ lamRest L w o mid
 
 /-- **The grinding core**: from every `E₀` of at most `Qpre` edges, for every committed answer `o` (a function of
 the out-of-domain point) and every `mid` of at most `Q` calls, `E[g z λ] ≤ (Q + 1) avgZL g + εpre Q Qpre` for every
@@ -156,7 +164,9 @@ theorem expect_coinsContM_le (fake : Bool) (good : List E → Prop) {σ : Type} 
       expect ((match e with
         | .inl _ => pure none
         | .inr (_, c, claim) =>
-          if c.root = w.root then (fun q ↦ some (w.z, q.2.1)) <$> lamPre simPerm w.root c claim else pure none :
+          if c.root = w.root ∧ claim.point.length ≤ L.n then
+            (fun q ↦ some (w.z, q.2.1)) <$> lamPre simPerm w.root c claim
+          else pure none :
           StateT SimState ProbComp (Option (List E × E))).run' s) (lamVal g) := by
   classical
   unfold coinsContM
@@ -167,9 +177,9 @@ theorem expect_coinsContM_le (fake : Bool) (good : List E → Prop) {σ : Type} 
   · rw [if_neg hf]
     rcases e with b | ⟨st, c, claim⟩
     · simp only [StateT.run'_eq, StateT.run_pure, map_pure, expect_pure, optVal, lamVal, le_refl]
-    · obtain ⟨hc, -, -⟩ := flagOf_false L good D r _ _ st c claim hf
-      have hroot : c.root = w.root := by rw [hc]
-      simp only [hroot, if_true]
+    · obtain ⟨hc, -, hl⟩ := flagOf_false L good D r _ _ st c claim hf
+      have hroot : c.root = w.root ∧ claim.point.length ≤ L.n := ⟨by rw [hc], hl⟩
+      simp only [hroot, and_self, if_true]
       rw [run'_map_eq, run'_map_eq, coinTail, run'_bind_eq, expect_map, expect_map, expect_bind,
         StateT.run'_eq, expect_map, expect_def]
       refine ENNReal.tsum_le_tsum fun p ↦ mul_le_mul' le_rfl ?_
@@ -190,7 +200,7 @@ theorem preLam_of_core {εpre : ℕ → ℕ → ℝ≥0∞} (h : CoreGrind L εp
   rw [hs]
   have hE' : z.2.1.length ≤ Qpre := by simp at hlen; omega
   refine le_trans ?_ (h mid Q Qpre z.2.1 hE' hQ (fun zz ↦ tableEval (L.table D z.1).toArray zz) g hg)
-  unfold oneCommit lamRun
+  unfold oneCommit lamRun lamRest
   rw [if_pos rfl, simCommit_eq]
   simp only [bind_assoc, pure_bind]
   apply expect_run_bind_le
