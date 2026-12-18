@@ -1,7 +1,9 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/pcs/src/merkle.rs.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
-//! Binary Merkle tree with Keccak-256, built in cache-resident subtree blocks.
+// Changed here: the tree's hash is a parameter (`MerkleBuilder<H: TreeHash>`, Keccak-256 by default): leanPCS's
+// SHAKE256-320 and 40-byte digests (leanVM `acec1409`) beside Keccak-256's, built the same way.
+//! Binary Merkle tree with Keccak-256 (or another [`TreeHash`]), built in cache-resident subtree blocks.
 //!
 //! The committer's half. What a proof carries lives in [`fiat_shamir::merkle`].
 //!
@@ -26,10 +28,10 @@ use std::mem::MaybeUninit;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-pub use fiat_shamir::merkle::{Hash, hash_leaf, hash_pair};
+pub use fiat_shamir::merkle::{Hash, Keccak256, Shake320, TreeHash, hash_leaf, hash_pair};
 use parallel::SendPtr;
 use primitives::field::F64;
-use primitives::hash::{LANES, OUT_LEN, RATE, STATE_LANES, hash_many, hash_many_from_state, zero_prefix_state};
+use primitives::hash::{LANES, RATE, STATE_LANES, zero_prefix_state};
 use primitives::pretty_integer;
 
 /// Nodes one climb takes at most: 32 KiB of digests, which stay in L1.
@@ -57,7 +59,7 @@ pub fn merkle_tree(data: &[u8], num_leaves: usize) -> Vec<Hash> {
         "data length must be a multiple of num_leaves"
     );
     let leaf_bytes = data.len() / num_leaves;
-    let builder = MerkleBuilder::with_bytes(num_leaves, leaf_bytes, leaf_bytes);
+    let builder = MerkleBuilder::<Keccak256>::with_bytes(num_leaves, leaf_bytes, leaf_bytes);
     builder.absorb_all(data);
     builder.finish()
 }
@@ -67,13 +69,13 @@ pub fn merkle_tree(data: &[u8], num_leaves: usize) -> Vec<Hash> {
 /// Leaf `i` is `zeros(leaf_words - row_words) ‖ row_i`.
 ///
 /// Blocks must all have the same power-of-two size, and together cover every leaf once.
-pub struct MerkleBuilder {
-    nodes: Nodes,
-    leaves: LeafHasher,
+pub struct MerkleBuilder<H: TreeHash = Keccak256> {
+    nodes: Nodes<H>,
+    leaves: LeafHasher<H>,
     progress: Progress,
 }
 
-impl MerkleBuilder {
+impl<H: TreeHash> MerkleBuilder<H> {
     /// An empty tree of `num_leaves` leaves of `leaf_words`, each committing `row_words`.
     pub fn new(num_leaves: usize, row_words: usize, leaf_words: usize) -> Self {
         Self::with_bytes(num_leaves, 8 * row_words, 8 * leaf_words)
@@ -151,7 +153,7 @@ impl MerkleBuilder {
     /// # Panics
     ///
     /// Panics unless every leaf was absorbed.
-    pub fn finish(self) -> Vec<Hash> {
+    pub fn finish(self) -> Vec<H::Digest> {
         assert!(self.progress.all_claimed(), "every leaf absorbed");
         // SAFETY: every block was absorbed once, and the last arrivals climbed every level above.
         unsafe { self.nodes.assume_init() }
@@ -159,13 +161,13 @@ impl MerkleBuilder {
 }
 
 /// The flat tree, written at disjoint nodes by concurrent climbs.
-struct Nodes {
-    tree: Vec<MaybeUninit<Hash>>,
-    base: SendPtr<MaybeUninit<Hash>>,
+struct Nodes<H: TreeHash> {
+    tree: Vec<MaybeUninit<H::Digest>>,
+    base: SendPtr<MaybeUninit<H::Digest>>,
     num_leaves: usize,
 }
 
-impl Nodes {
+impl<H: TreeHash> Nodes<H> {
     fn new(num_leaves: usize) -> Self {
         let mut tree = Box::new_uninit_slice(2 * num_leaves - 1).into_vec();
         let base = SendPtr(tree.as_mut_ptr());
@@ -188,7 +190,7 @@ impl Nodes {
     ///
     /// No other live slice overlaps them.
     #[allow(clippy::mut_from_ref)]
-    unsafe fn level_mut(&self, level: usize, first: usize, n: usize) -> &mut [MaybeUninit<Hash>] {
+    unsafe fn level_mut(&self, level: usize, first: usize, n: usize) -> &mut [MaybeUninit<H::Digest>] {
         debug_assert!(first + n <= self.width(level));
         // SAFETY: in bounds, and exclusive by the caller.
         unsafe { self.base.slice(self.start(level) + first, n) }
@@ -204,7 +206,12 @@ impl Nodes {
         for j in level..level + height {
             // SAFETY: level `j` of the subtree is initialized, and level `j + 1` is ours to write.
             let (children, parents) = unsafe { (self.level_mut(j, first, n), self.level_mut(j + 1, first / 2, n / 2)) };
-            hash_many(digests_as_bytes(children), 2 * OUT_LEN, digests_as_bytes(parents));
+            H::hash_many_from_state(
+                digests_as_bytes::<H>(children),
+                2 * H::BYTES,
+                &[0; STATE_LANES],
+                digests_as_bytes::<H>(parents),
+            );
             (first, n) = (first / 2, n / 2);
         }
     }
@@ -212,7 +219,7 @@ impl Nodes {
     /// # Safety
     ///
     /// Every node is written.
-    unsafe fn assume_init(self) -> Vec<Hash> {
+    unsafe fn assume_init(self) -> Vec<H::Digest> {
         // SAFETY: forwarded.
         unsafe { self.tree.into_boxed_slice().assume_init() }.into_vec()
     }
@@ -276,34 +283,38 @@ impl Progress {
 /// How rows become leaf digests, chosen once from the leaf shape.
 ///
 /// Whole blocks of leading zeros are one sponge state, absorbed once for every leaf.
-enum LeafHasher {
+enum LeafHasher<H: TreeHash> {
     /// Past the shared prefix, each row is its own image.
     Direct {
         row_bytes: usize,
         state: [u64; STATE_LANES],
+        hash: std::marker::PhantomData<H>,
     },
     /// The rest of the padding does not fill a block, so rows are zero-extended in a tile first.
     Staged {
         row_bytes: usize,
         image: usize,
         state: [u64; STATE_LANES],
+        hash: std::marker::PhantomData<H>,
     },
 }
 
-impl LeafHasher {
+impl<H: TreeHash> LeafHasher<H> {
     fn new(row_bytes: usize, leaf_bytes: usize) -> Self {
         assert!(0 < row_bytes && row_bytes <= leaf_bytes, "a leaf holds its row");
         let zero_blocks = (leaf_bytes - row_bytes) / RATE;
         let state = zero_prefix_state(zero_blocks);
         let image = leaf_bytes - zero_blocks * RATE;
+        let hash = std::marker::PhantomData;
         if image == row_bytes {
-            Self::Direct { row_bytes, state }
+            Self::Direct { row_bytes, state, hash }
         } else {
             assert!(image <= STAGE_TILE_BYTES, "a padded leaf fits the tile");
             Self::Staged {
                 row_bytes,
                 image,
                 state,
+                hash,
             }
         }
     }
@@ -315,15 +326,16 @@ impl LeafHasher {
     }
 
     /// Hash one leaf per row into `out`.
-    fn hash(&self, rows: &[u8], out: &mut [MaybeUninit<Hash>]) {
+    fn hash(&self, rows: &[u8], out: &mut [MaybeUninit<H::Digest>]) {
         match *self {
-            Self::Direct { row_bytes, state } => {
-                hash_many_from_state(rows, row_bytes, &state, digests_as_bytes(out));
+            Self::Direct { row_bytes, state, .. } => {
+                H::hash_many_from_state(rows, row_bytes, &state, digests_as_bytes::<H>(out));
             }
             Self::Staged {
                 row_bytes,
                 image,
                 state,
+                ..
             } => {
                 // Whole batches per tile.
                 let per_tile = STAGE_TILE_BYTES / image;
@@ -335,7 +347,7 @@ impl LeafHasher {
                 let mut tile = Tile::new();
                 for (out, rows) in out.chunks_mut(per_tile).zip(rows.chunks(per_tile * row_bytes)) {
                     let images = tile.extend(rows, row_bytes, image);
-                    hash_many_from_state(images, image, &state, digests_as_bytes(out));
+                    H::hash_many_from_state(images, image, &state, digests_as_bytes::<H>(out));
                 }
             }
         }
@@ -369,9 +381,11 @@ fn words_as_bytes(words: &[F64]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(words.as_ptr().cast(), std::mem::size_of_val(words)) }
 }
 
-fn digests_as_bytes(out: &mut [MaybeUninit<Hash>]) -> &mut [u8] {
-    // SAFETY: a digest is 32 bytes with no padding, and the hasher only writes.
-    unsafe { std::slice::from_raw_parts_mut(out.as_mut_ptr().cast(), out.len() * OUT_LEN) }
+fn digests_as_bytes<H: TreeHash>(out: &mut [MaybeUninit<H::Digest>]) -> &mut [u8] {
+    const { assert!(std::mem::align_of::<H::Digest>() == 1) };
+    assert_eq!(std::mem::size_of::<H::Digest>(), H::BYTES, "a digest is its bytes");
+    // SAFETY: a digest is `H::BYTES` bytes with no padding (a byte array), and the hasher only writes.
+    unsafe { std::slice::from_raw_parts_mut(out.as_mut_ptr().cast(), out.len() * H::BYTES) }
 }
 
 #[cfg(test)]
@@ -381,7 +395,7 @@ mod tests {
     /// The tree over `num_leaves` rows of `row_words`, each hashed as `zeros(leaf_words - row_words) ‖ row`.
     fn merkle_tree_padded_rows(data: &[F64], num_leaves: usize, row_words: usize, leaf_words: usize) -> Vec<Hash> {
         assert_eq!(data.len(), row_words * num_leaves);
-        let builder = MerkleBuilder::new(num_leaves, row_words, leaf_words);
+        let builder = MerkleBuilder::<Keccak256>::new(num_leaves, row_words, leaf_words);
         builder.absorb_all(words_as_bytes(data));
         builder.finish()
     }
@@ -473,6 +487,41 @@ mod tests {
         }
     }
 
+    /// [Added here.] With SHAKE256-320, each leaf hashes as its zero-extended row and each node as its two 40-byte
+    /// children, as `lean_pcs_verifier` reads them.
+    #[test]
+    fn shake_tree_matches_the_sequential_one() {
+        for (num_leaves, row_words, leaf_words) in
+            [(8usize, 64usize, 64usize), (256, 27, 64), (1 << 12, 48, 48), (64, 3, 5)]
+        {
+            let data: Vec<F64> = (0..row_words * num_leaves)
+                .map(|i| F64(i.wrapping_mul(0x9E37_79B9_7F4A_7C15) as u64 | 1))
+                .collect();
+            let mut tree: Vec<[u8; 40]> = data
+                .chunks(row_words)
+                .map(|row| {
+                    let mut image = vec![0u8; 8 * (leaf_words - row_words)];
+                    image.extend_from_slice(words_as_bytes(row));
+                    primitives::hash::shake256_320(&image)
+                })
+                .collect();
+            let (mut start, mut len) = (0, num_leaves);
+            while len > 1 {
+                for i in 0..len / 2 {
+                    tree.push(Shake320::pair(&tree[start + 2 * i], &tree[start + 2 * i + 1]));
+                }
+                (start, len) = (start + len, len / 2);
+            }
+            let builder = MerkleBuilder::<Shake320>::new(num_leaves, row_words, leaf_words);
+            builder.absorb_all(words_as_bytes(&data));
+            assert_eq!(
+                builder.finish(),
+                tree,
+                "num_leaves={num_leaves} row_words={row_words} leaf_words={leaf_words}"
+            );
+        }
+    }
+
     #[test]
     fn blocks_of_any_size_build_one_tree() {
         // Invariant: the tree does not depend on the block size the encoder picks.
@@ -480,7 +529,7 @@ mod tests {
         let data: Vec<F64> = (0..row_words * num_leaves).map(|i| F64(i as u64 * 7 + 1)).collect();
         let want = merkle_tree_padded_rows(&data, num_leaves, row_words, row_words);
         for log_block in [0usize, 3, 5, 6, 9, 12] {
-            let builder = MerkleBuilder::new(num_leaves, row_words, row_words);
+            let builder = MerkleBuilder::<Keccak256>::new(num_leaves, row_words, row_words);
             // Blocks arrive out of order, as the encoder's tasks finish.
             for b in (0..num_leaves >> log_block).rev() {
                 let rows = row_words << log_block;
@@ -494,7 +543,7 @@ mod tests {
     #[should_panic(expected = "every leaf absorbed")]
     fn a_missing_block_is_rejected() {
         let data = vec![F64::ZERO; 8 * 16];
-        let builder = MerkleBuilder::new(16, 8, 8);
+        let builder = MerkleBuilder::<Keccak256>::new(16, 8, 8);
         builder.absorb(0, &data[..64]);
         let _ = builder.finish();
     }
@@ -503,7 +552,7 @@ mod tests {
     #[should_panic(expected = "a block absorbed twice")]
     fn a_repeated_block_is_rejected() {
         let data = vec![F64::ZERO; 8 * 16];
-        let builder = MerkleBuilder::new(16, 8, 8);
+        let builder = MerkleBuilder::<Keccak256>::new(16, 8, 8);
         builder.absorb(8, &data[..64]);
         builder.absorb(8, &data[..64]);
     }

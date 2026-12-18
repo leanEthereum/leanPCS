@@ -115,9 +115,10 @@ fn d16_keccak256_on_random_inputs() {
     check_keccak();
 }
 
-/// D16v's rows a permutation (SPEC-REC.md §2.4.1): 1,536 `k0`, 6,144 `k1`, 160 `kprep`, and 344 `kd` for the D units
-/// the `k0` and `kprep` rows lack. So 8,184 rows, 130,944 positions; a digest's last round makes plane 0's rows alone
-/// (its lanes 0 … 3): 256 `k1` rows fewer, 7,928 rows, 126,848 positions.
+/// D16v's rows a permutation (SPEC-REC.md §2.4.1): 1,536 `k0`; 6,144 `k1` and `k4` (plane 4 of rounds 0 … 22 is
+/// `k4`, whose role 15 makes `D[0][z]`: 1,472 rows); 160 `kprep`; and 160 `kd` for the D units the `k0`, `k4` and
+/// `kprep` rows lack. So 8,000 rows, 128,000 positions; a digest's last round makes plane 0's rows alone (its lanes
+/// 0 … 3): 256 `k1` rows fewer, 7,744 rows, 123,904 positions.
 #[test]
 fn d16_rows_a_permutation() {
     let perms = 4;
@@ -125,12 +126,13 @@ fn d16_rows_a_permutation() {
     let (f, _) = hash_all(&messages);
     let rows = |name: &str| f.stats.rows.get(name).copied().unwrap_or(0);
     assert_eq!(rows("keccak16/k0"), 1536 * perms);
-    assert_eq!(rows("keccak16/k1"), (6144 - 256) * perms);
+    assert_eq!(rows("keccak16/k1"), (6144 - 1472 - 256) * perms);
+    assert_eq!(rows("keccak16/k4"), 1472 * perms);
     assert_eq!(rows("keccak16/kprep"), 160 * perms);
-    assert_eq!(rows("keccak16/kd"), 344 * perms);
-    let steady = 1536 + 6144 + 160 + 344;
-    assert_eq!((steady, 16 * steady), (8184, 130_944));
-    assert_eq!(16 * (steady - 256), 126_848);
+    assert_eq!(rows("keccak16/kd"), 160 * perms);
+    let steady = 1536 + 6144 + 160 + 160;
+    assert_eq!((steady, 16 * steady), (8000, 128_000));
+    assert_eq!(16 * (steady - 256), 123_904);
     // The constants (padding, the first block's capacity) are in `k1`'s spare role: no rows of their own.
     assert_eq!(rows("const"), 0);
     println!("{:?}", f.stats);
@@ -182,4 +184,59 @@ fn d16_rate_lanes_on_random_inputs() {
         w[i] = w[i] + K(1 + k);
         assert!(f.circuit.check(&w, &no_public()).is_err(), "a change at {i} is caught");
     }
+}
+
+/// `K320` (`Sponge::k320`, the frame payload of a leanPCS claim) on messages of every block case (shorter than a block,
+/// a block's last bytes holding the suffix and padding, the suffix alone in a new block, several blocks), the later
+/// blocks' bits XORed at their own slots as the compiler makes them: the circuit holds, the payloads are
+/// `pcs_claim::lean_pcs::k320`'s, and changed words at wired positions are caught.
+#[test]
+fn d16_k320_on_random_inputs() {
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let lens = [0usize, 90, 134, 135, 136, 271, 642, 714, 738, 762];
+    let messages: Vec<Vec<u8>> = lens.iter().map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect()).collect();
+    let mut b = Builder::new(LOG_WIDTH);
+    let mut sponge = Sponge::new(&mut b);
+    let mut bools = Bools::new(&mut b);
+    let mut copies = super::units::Copies::new(&mut b);
+    let mut payloads = Vec::new();
+    for m in &messages {
+        let bits: Vec<Bit> = m
+            .iter()
+            .flat_map(|byte| (0..8).map(move |j| byte >> j & 1 == 1))
+            .enumerate()
+            .map(|(i, bit)| {
+                Bit::V(if i < super::keccak::RATE_BITS {
+                    bools.bit_and_copy(&mut b, bit).1
+                } else {
+                    let (v, slot) = bools.bit_fused(&mut b, bit);
+                    sponge.fused.insert(v, slot);
+                    v
+                })
+            })
+            .collect();
+        payloads.push(sponge.k320(&mut b, &mut copies, &bits));
+    }
+    assert_eq!(sponge.close_fused(&mut b), 0, "every later block's bit XORed at its slot");
+    let f = b.finish();
+    assert_eq!(f.circuit.check(&f.witness, &no_public()), Ok(()), "every pull equals its push");
+    for (m, p) in messages.iter().zip(&payloads) {
+        let mut got = [0u8; 40];
+        for (i, &v) in p.iter().enumerate() {
+            let w = f.words[v as usize];
+            assert!(w == K(0) || w == K(1), "a payload bit is a bit");
+            got[i / 8] |= (w.0 as u8) << (i % 8);
+        }
+        assert_eq!(got, pcs_claim::lean_pcs::k320(m), "K320 of {} bytes", m.len());
+    }
+    let wired: Vec<usize> = (0..f.stats.positions_used)
+        .filter(|&i| f.circuit.sigma[i] as usize != i)
+        .collect();
+    for k in 0..20 {
+        let mut w = f.witness.clone();
+        let i = wired[(xorshift(&mut seed) as usize) % wired.len()];
+        w[i] = w[i] + K(1 + k);
+        assert!(f.circuit.check(&w, &no_public()).is_err(), "a change at {i} is caught");
+    }
+    println!("{:?}", f.stats);
 }

@@ -232,7 +232,7 @@ impl Channel<Sym> for Recorder {
 
     fn next_root(&mut self) -> Result<[Sym; 2], VerifierError> {
         self.roots.push(self.cursor);
-        Ok([self.input(16), self.input(16)])
+        Ok([self.input(16), self.input(24)])
     }
 
     fn sample(&mut self) -> Sym {
@@ -279,8 +279,8 @@ impl Channel<Sym> for Recorder {
         Ok(self.input(20))
     }
 
-    /// The `j`-th frame word read, as four 64-bit words (`codegen::Entry::frame`'s payload `j`).
-    fn next_frame(&mut self) -> Result<[Sym; 4], VerifierError> {
+    /// The `j`-th frame payload read, as its 64-bit words (`codegen::Entry::frame`'s payload `j`).
+    fn next_frame(&mut self) -> Result<[Sym; crate::transcript::PAYLOAD_WORDS], VerifierError> {
         let _phase = crate::scalar::enter(CALLDATA);
         let j = self.frames as u8;
         self.frames += 1;

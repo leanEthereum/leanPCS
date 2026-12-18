@@ -34,10 +34,11 @@ pub mod verifier;
 /// The transcript's name, the label's first bytes ([`verifier::label`]).
 pub const NAME: &[u8] = b"membership-v5z";
 
-/// The fewest rows: the wiring table (`m` variables) must have the `2^15` words WHIR commits.
-pub const MIN_LOG_ROWS: usize = 13;
+/// The fewest rows: the wiring table (`m` variables) must have the `2^16` words leanPCS commits.
+pub const MIN_LOG_ROWS: usize = 14;
 
-/// The most rows: `T` (`m + 4` variables) must fit WHIR's `2^28`.
+/// The most rows: `T` (`m + 4` variables) at `2^28` words, the largest the prover is measured at (leanPCS goes to
+/// `2^32`).
 pub const MAX_LOG_ROWS: usize = 22;
 
 /// Whether v5z's tables support a circuit of `2^log_rows` rows.

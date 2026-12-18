@@ -5,7 +5,6 @@
 //!
 //! It is committed as every stack is (`opening::commit`: the EIP draft's PCS version 1, `crates/pcs_claim`).
 
-use fiat_shamir::merkle::Hash;
 use primitives::field::F64;
 use quotient::ntt::Fill;
 
@@ -42,7 +41,7 @@ pub fn shape_roots(shape: &Shape, setup: &SetupPolys) -> SetupRoots {
     }
 }
 
-/// A root as 64 hex digits.
-pub fn hex(root: &Hash) -> String {
+/// A root as hex digits.
+pub fn hex(root: &[u8]) -> String {
     root.iter().map(|b| format!("{b:02x}")).collect()
 }

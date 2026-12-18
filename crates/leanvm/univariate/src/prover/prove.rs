@@ -8,7 +8,6 @@
 
 use std::time::Instant;
 
-use fiat_shamir::merkle::Hash;
 use leanvm_statement::field::E;
 use leanvm_statement::layout::{Form, SEP_MEM, tables};
 use leanvm_statement::transcript::{Checks, KeccakChannel, KeccakWriter, keccak_seed, root_halves, statement_words};
@@ -44,18 +43,19 @@ pub struct Proof {
 /// ood)`, at `point`, of value `value`) and its opening.
 pub struct OpeningProof {
     pub commitment: Commitment,
-    pub root: Hash,
+    pub root: pcs_claim::lean_pcs::Root,
     pub ood: F192,
     pub vars: usize,
     pub point: Vec<F192>,
     pub value: F192,
-    pub proof: fiat_shamir::transcript::Proof,
+    /// The opening's bytes, as leanPCS's verifier reads them.
+    pub proof: opening::Proof,
 }
 
 impl OpeningProof {
     /// The PCS claim it proves.
-    pub fn claim(&self) -> pcs_claim::PcsClaim {
-        pcs_claim::PcsClaim {
+    pub fn claim(&self) -> pcs_claim::lean_pcs::PcsClaim {
+        pcs_claim::lean_pcs::PcsClaim {
             n: self.vars as u8,
             root: self.root,
             ood: self.ood,
@@ -520,7 +520,7 @@ pub fn prove_streaming(
     report.stream_bytes = writer.stream.len();
     report.opening_bytes = openings
         .iter()
-        .map(|o| 24 * o.proof.stream.len() + o.proof.merkle.iter().map(merkle_bytes).sum::<usize>())
+        .map(|o| o.proof.len())
         .collect();
     Ok((
         Proof {
@@ -529,10 +529,6 @@ pub fn prove_streaming(
         },
         report,
     ))
-}
-
-fn merkle_bytes(paths: &fiat_shamir::merkle::PrunedMerklePaths) -> usize {
-    paths.leaf_data.iter().map(|row| 8 * row.len()).sum::<usize>() + 32 * paths.sibling_hashes.len()
 }
 
 /// Verify a proof: the verifier's `reduce` on the stream (its zero and nonzero checks held to account) and every
@@ -580,7 +576,7 @@ pub fn verify(
         if stack_vars != Some(mine.vars) {
             return Err(format!("{commitment:?}: the claim's variables are not the stack's"));
         }
-        opening::verify(&mine.claim(), &opening::wire_proof(&mine.proof))
+        opening::verify(&mine.claim(), &mine.proof)
             .map_err(|e| format!("{commitment:?}: WHIR rejects: {e:?}"))?;
     }
     Ok(())

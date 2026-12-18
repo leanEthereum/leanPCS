@@ -32,7 +32,7 @@ use leanvm_statement::evm::record::{Graph, Node, Sym, record};
 use leanvm_statement::field::{E, K};
 use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::Scalar;
-use leanvm_statement::transcript::FsShape;
+use leanvm_statement::transcript::{FsShape, PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
 use leanvm_univariate::contract::{NAME, Recorded, calls};
 
 use super::keccak::{Bit, Constants, Sponge};
@@ -251,7 +251,7 @@ pub struct Trace {
     pub runs: Vec<super::keccak::Run>,
     pub elements: Vec<Limbs>,
     /// Each hashed claim's digest, its four statement-order limbs.
-    pub claim_hashes: Vec<[Value; 4]>,
+    pub claim_hashes: Vec<[Value; PAYLOAD_WORDS]>,
 }
 
 /// Compile `recorded` on a real proof's inputs, π1's claims [`hashed_claims`] hashed in the circuit; with `keep`, its
@@ -324,7 +324,9 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
                 free_bits[1] += 1;
                 v
             } else {
-                let v = bools.bit(&mut b, bit);
+                // A later block's bit: XORed into the state at its own slot.
+                let (v, slot) = bools.bit_fused(&mut b, bit);
+                sponge.fused.insert(v, slot);
                 bit_self[8 * i + j] = Some(v);
                 free_bits[0] += 1;
                 v
@@ -570,15 +572,15 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
     // its Keccak-256; the digest's four big-endian words, a port. A root's bytes and a hashed read's are the stream's
     // bits (forwarded, or a copy where the first block ends them at the permutation's input); another element's 24
     // bytes are free bits, packed into limbs checked equal to its own (a sum, a zero port).
-    let mut claim_hash_limbs: Vec<[Value; 4]> = Vec::new();
-    let mut claim_hashes: Vec<[u8; 32]> = Vec::new();
+    let mut claim_hash_limbs: Vec<[Value; PAYLOAD_WORDS]> = Vec::new();
+    let mut claim_hashes: Vec<[u8; PAYLOAD_BYTES]> = Vec::new();
     if !hashed_claims.is_empty() {
         let seed = leanvm_statement::transcript::keccak_seed(&NAME, &pi1_iv, &inputs.public);
         let values = crate::eval::evaluate(&g, seed, &inputs.public, stream);
         for (j, &ci) in hashed_claims.iter().enumerate() {
             let words = &call_words[ci];
-            let n = words.len() - 3;
-            let mut encoding: Vec<u8> = vec![pcs_claim::VERSION, n as u8];
+            let n = words.len() - 4;
+            let mut encoding: Vec<u8> = vec![pcs_claim::lean_pcs::VERSION, n as u8];
             let mut message: Vec<Bit> = constant_bits(&encoding);
             // A forwarded bit at the message's next position.
             let mut forwarded = |message: &mut Vec<Bit>, b: &mut Builder, v: Value| {
@@ -587,16 +589,23 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
             };
             for (k, w) in words.iter().enumerate() {
                 match (k, *w) {
+                    // The root: its 40 bytes, the stream's (the second word, its tail's, is the same bytes').
                     (0, Word::Stream(at)) => {
-                        assert!(hashed[at..at + 32].iter().all(|&h| h), "a root is hashed");
-                        encoding.extend(&stream[at..at + 32]);
-                        for i in 8 * at..8 * (at + 32) {
+                        assert!(hashed[at..at + ROOT_BYTES].iter().all(|&h| h), "a root is hashed");
+                        encoding.extend(&stream[at..at + ROOT_BYTES]);
+                        for i in 8 * at..8 * (at + ROOT_BYTES) {
                             forwarded(&mut message, &mut b, stream_bit(i));
                         }
                     }
+                    (1, Word::Stream(at)) => assert_eq!(Word::Stream(at - 32), words[0], "the root's tail word"),
+                    // A constant root (the setup's): its first 32 bytes, then its tail word's top 8.
                     (0, Word::Const(bytes)) => {
                         encoding.extend(bytes);
                         message.extend(constant_bits(&bytes));
+                    }
+                    (1, Word::Const(bytes)) => {
+                        encoding.extend(&bytes[..ROOT_BYTES - 32]);
+                        message.extend(constant_bits(&bytes[..ROOT_BYTES - 32]));
                     }
                     (_, Word::Const(bytes)) => {
                         assert!(bytes[..8].iter().all(|&x| x == 0), "an element word");
@@ -631,7 +640,8 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
                                             free_bits[1] += 1;
                                             v
                                         } else {
-                                            let v = bools.bit(&mut b, one);
+                                            let (v, slot) = bools.bit_fused(&mut b, one);
+                                            sponge.fused.insert(v, slot);
                                             message.push(Bit::V(v));
                                             free_bits[0] += 1;
                                             v
@@ -652,18 +662,24 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
                     other => panic!("a claim's word {other:?}"),
                 }
             }
-            assert_eq!(encoding.len(), pcs_claim::claim_len(n), "the claim's encoding");
-            let digest = sponge.keccak256(&mut b, &message);
-            let digest_bit = |i: usize| digest[i];
-            let limbs4: [Value; 4] = std::array::from_fn(|l| {
-                packer.pack(&mut b, &mut sponge.constants, &be_bits(&digest_bit, 8 * l, 8))
+            assert_eq!(encoding.len(), pcs_claim::lean_pcs::claim_len(n), "the claim's encoding");
+            // Its frame payload, K320: two Keccak-256 sharing the claim's whole blocks.
+            let payload = sponge.k320(&mut b, &mut copies, &message);
+            let payload_bit = |i: usize| payload[i];
+            let limbs: [Value; PAYLOAD_WORDS] = std::array::from_fn(|l| {
+                packer.pack(&mut b, &mut sponge.constants, &be_bits(&payload_bit, 8 * l, 8))
             });
             packings += 1;
-            ports.port(&mut b, &limbs4, Source::ClaimHash(j as u32));
-            claim_hash_limbs.push(limbs4);
-            claim_hashes.push(leanvm_statement::transcript::keccak256(&encoding));
+            ports.port(&mut b, &limbs, Source::ClaimHash(j as u32));
+            claim_hash_limbs.push(limbs);
+            claim_hashes.push(pcs_claim::lean_pcs::k320(&encoding));
         }
     }
+
+    // Every later block's free bit was XORed at its own slot (a stream bit is hashed in one call, a claim's in its
+    // encoding's hash).
+    let unused = sponge.close_fused(&mut b);
+    assert_eq!(unused, 0, "every fused free bit is XORed once");
 
     // Ports: the zero checks first, padded with constant zeros to a power of two, so that their outside tags
     // `N … N + 2^k` are an aligned coset (PI2.md §9, lever 3c: π2v1's verifier summed them in closed form; π2v2's reads
@@ -686,7 +702,7 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
         }
     }
     ports.port(&mut b, &statement_limb, Source::Statement);
-    let mut roots: Vec<[u8; 32]> = Vec::new();
+    let mut roots: Vec<[u8; ROOT_BYTES]> = Vec::new();
     let mut root_of: BTreeMap<usize, u32> = BTreeMap::new();
     // The roots a call the contract encodes names (a hashed claim's root is the circuit's alone).
     let encoded = |ci: &usize| !hashed_claims.contains(ci);
@@ -699,19 +715,19 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
         })
         .collect();
     let mut roots_at: Vec<usize> = Vec::new();
-    // A root is public as a claim encodes it, the stream's 32 bytes as they are: π1's prover sends a root's bytes
-    // (`KeccakWriter::send_root`), and π1's own contract passes them so. Its limbs `L_l` are the
-    // big-endian words of the stream's bytes `24 − 8l .. 32 − 8l` (`spec::word_limbs`).
+    // A root is public as a claim encodes it, the stream's 40 bytes as they are: π1's prover sends a root's bytes
+    // (`KeccakWriter::send_root`), and π1's own contract passes them so. Its limbs `L_l` are the big-endian words of
+    // the stream's bytes `32 − 8l .. 40 − 8l` (`spec::root_limbs`).
     for &at in recorded.roots_at.iter().filter(|at| named.contains(at)) {
         roots_at.push(at);
-        assert!(hashed[at..at + 32].iter().all(|&h| h), "a root is hashed");
-        let root_limbs: Vec<Value> = (0..4)
-            .map(|l| packer.pack(&mut b, &mut sponge.constants, &be_bits(&stream_bit, at + 24 - 8 * l, 8)))
+        assert!(hashed[at..at + ROOT_BYTES].iter().all(|&h| h), "a root is hashed");
+        let root_limbs: Vec<Value> = (0..ROOT_BYTES / 8)
+            .map(|l| packer.pack(&mut b, &mut sponge.constants, &be_bits(&stream_bit, at + ROOT_BYTES - 8 - 8 * l, 8)))
             .collect();
         packings += 1;
         root_of.insert(at, roots.len() as u32);
         ports.port(&mut b, &root_limbs, Source::Root(roots.len() as u32));
-        roots.push(stream[at..at + 32].try_into().expect("32 bytes"));
+        roots.push(stream[at..at + ROOT_BYTES].try_into().expect("a root's bytes"));
     }
     let mut element_of: BTreeMap<u32, u32> = BTreeMap::new();
     let mut element_nodes: Vec<u32> = Vec::new();
@@ -722,7 +738,10 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
             words.push(match *w {
                 // A constant: the setup commitment's root and out-of-domain answer, a constant element.
                 Word::Const(bytes) => CallWord::Const(bytes),
-                Word::Stream(at) => CallWord::Root(root_of[&at]),
+                Word::Stream(at) => match root_of.get(&at) {
+                    Some(&i) => CallWord::Root(i),
+                    None => CallWord::RootTail(root_of[&(at - 32)]),
+                },
                 Word::Node(id) => match (g.nodes[id as usize], pair_coordinate(&g, id)) {
                     (Node::Const([c0, c1, c2]), _) => CallWord::Const(super::spec::element_word(E::new(c0, c1, c2))),
                     // π1-rec3: a pair's coordinate, its challenge the port (univariate SPEC.md §14.1).
@@ -780,9 +799,9 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
         elements: element_nodes.iter().map(|id| limbs[id]).collect(),
         claim_hashes: claim_hash_limbs.clone(),
     });
-    for (limbs4, hash) in claim_hash_limbs.iter().zip(&claim_hashes) {
-        let words = limbs4.map(|v| finished.words[v as usize].0);
-        assert_eq!(words, super::spec::statement_limbs(hash), "the circuit's claim hash is the encoding's Keccak-256");
+    for (limbs, payload) in claim_hash_limbs.iter().zip(&claim_hashes) {
+        let words = limbs.map(|v| finished.words[v as usize].0);
+        assert_eq!(words, super::spec::payload_limbs(payload), "the circuit's claim payload is the encoding's K320");
     }
     let compiled = Compiled {
         public: PublicInputs {

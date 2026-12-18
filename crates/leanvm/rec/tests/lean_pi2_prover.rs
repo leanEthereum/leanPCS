@@ -49,7 +49,7 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
     if variant {
         c.narrow = vec![0];
         c.hashed = vec![0];
-        public.claim_hashes = vec![[0x5a; 32]];
+        public.claim_hashes = vec![[0x5a; 40]];
     }
     assert_eq!(c.check(&w, &public), Ok(()));
     let circuit = adapt::adapt(&c);

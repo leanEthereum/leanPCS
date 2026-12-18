@@ -60,7 +60,7 @@ struct Constants {
     /// π1's contract IV (`Compiled::pi1_iv`).
     pi1_iv: [u8; 32],
     /// The setup's root (`prover::Setup::new(circuit).root()`).
-    setup_root: [u8; 32],
+    setup_root: [u8; 40],
     /// `circuit.digest()`.
     digest: [u8; 32],
 }
@@ -112,6 +112,7 @@ fn call_word_text(w: &CallWord) -> String {
     match *w {
         CallWord::Const(bytes) => format!(".const (hexBytes \"{}\")", hex(&bytes)),
         CallWord::Root(i) => format!(".root {i}"),
+        CallWord::RootTail(i) => format!(".rootTail {i}"),
         CallWord::Element(i) => format!(".element {i}"),
         CallWord::Pair { element, coordinate } => format!(".pair {element} {coordinate}"),
     }
@@ -380,7 +381,7 @@ fn keccak_statement_data_is_current() {
         let a = make(&recorded, 0, [3; 32]);
         let placeholder = |m: &Made| Constants {
             pi1_iv: m.pi1_iv,
-            setup_root: [0; 32],
+            setup_root: [0; 40],
             digest: m.circuit.digest(),
         };
         let text_a = render(&a.circuit, &a.calls, &a.hashed, &placeholder(&a));

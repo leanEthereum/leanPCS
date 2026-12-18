@@ -30,7 +30,8 @@ pub trait Channel<S: Scalar> {
         (0..count).map(|_| self.next_scalar()).collect()
     }
 
-    /// A commitment: its root's two 128-bit halves, low first.
+    /// A commitment's root ([`ROOT_BYTES`], leanPCS's SHAKE256-320 digest) as two elements: its bytes `0..16` as a
+    /// 128-bit one, then its bytes `16..40` as a scalar ([`root_halves`]).
     fn next_root(&mut self) -> Result<[S; 2], VerifierError>;
 
     fn sample(&mut self) -> S;
@@ -63,9 +64,9 @@ pub trait Channel<S: Scalar> {
         unimplemented!("this channel reads no narrow elements")
     }
 
-    /// The next word of the transaction's frame of PCS claims that the verifier reads (not the stream's: the seed
-    /// hashes it after the public input), as the statement's four big-endian 64-bit words.
-    fn next_frame(&mut self) -> Result<[S; 4], VerifierError> {
+    /// The next payload of the transaction's frame of PCS claims that the verifier reads (not the stream's: the seed
+    /// hashes it after the public input), as its [`PAYLOAD_WORDS`] big-endian 64-bit words ([`payload_words`]).
+    fn next_frame(&mut self) -> Result<[S; PAYLOAD_WORDS], VerifierError> {
         unimplemented!("this channel reads no frame words")
     }
 
@@ -353,11 +354,23 @@ pub fn scalar_bytes(x: E) -> [u8; 24] {
     bytes
 }
 
-/// A root's two 128-bit halves as the stream carries them ([`Channel::next_root`]: each 16-byte half big-endian, `c1`
-/// then `c0`), so that the stream's 32 bytes are the root's bytes as they are.
-pub fn root_halves(root: &[u8; 32]) -> [E; 2] {
+/// A commitment's root: leanPCS's SHAKE256-320 digest (`pcs_claim::lean_pcs::Root`).
+pub const ROOT_BYTES: usize = 40;
+
+/// A frame payload: `K320` of a PCS claim (`pcs_claim::lean_pcs::k320`).
+pub const PAYLOAD_BYTES: usize = 40;
+pub const PAYLOAD_WORDS: usize = PAYLOAD_BYTES / 8;
+
+/// A root as the stream carries it ([`Channel::next_root`]): its bytes `0..16` big-endian as `c1` then `c0`, its
+/// bytes `16..40` as a scalar (`c2`, `c1`, `c0`), so that the stream's 40 bytes are the root's bytes as they are.
+pub fn root_halves(root: &[u8; ROOT_BYTES]) -> [E; 2] {
     let word = |at: usize| u64::from_be_bytes(root[at..at + 8].try_into().expect("8 bytes"));
-    [E::new(word(8), word(0), 0), E::new(word(24), word(16), 0)]
+    [E::new(word(8), word(0), 0), E::new(word(32), word(24), word(16))]
+}
+
+/// A frame payload's words ([`Channel::next_frame`]): its big-endian 64-bit words, each an element's low limb.
+pub fn payload_words(payload: &[u8; PAYLOAD_BYTES]) -> [E; PAYLOAD_WORDS] {
+    std::array::from_fn(|k| E::new(u64::from_be_bytes(payload[8 * k..8 * k + 8].try_into().expect("8 bytes")), 0, 0))
 }
 
 /// A 32-byte word as the statement reads it: four big-endian 64-bit words, each an element's low limb (the public
@@ -423,8 +436,8 @@ pub struct KeccakChannel<'a> {
     absorbed: usize,
     state: [u8; 32],
     pub checks: Checks,
-    /// The frame words [`Channel::next_frame`] reads, in order (the seed hashed them).
-    pub frame: Vec<[u8; 32]>,
+    /// The frame payloads [`Channel::next_frame`] reads, in order (the seed hashed them).
+    pub frame: Vec<[u8; PAYLOAD_BYTES]>,
 }
 
 impl<'a> KeccakChannel<'a> {
@@ -462,12 +475,10 @@ impl Channel<E> for KeccakChannel<'_> {
     }
 
     fn next_root(&mut self) -> Result<[E; 2], VerifierError> {
-        let mut half = || -> Result<E, VerifierError> {
-            let bytes = self.take::<16>()?;
-            let limb = |i: usize| u64::from_be_bytes(bytes[8 - 8 * i..16 - 8 * i].try_into().unwrap());
-            Ok(E::new(limb(0), limb(1), 0))
-        };
-        Ok([half()?, half()?])
+        let bytes = self.take::<16>()?;
+        let limb = |i: usize| u64::from_be_bytes(bytes[8 - 8 * i..16 - 8 * i].try_into().unwrap());
+        let head = E::new(limb(0), limb(1), 0);
+        Ok([head, self.next_scalar()?])
     }
 
     fn sample(&mut self) -> E {
@@ -519,9 +530,9 @@ impl Channel<E> for KeccakChannel<'_> {
         Ok(E::new(data.iter().fold(0u64, |acc, &b| acc << 8 | b as u64), 0, 0))
     }
 
-    fn next_frame(&mut self) -> Result<[E; 4], VerifierError> {
+    fn next_frame(&mut self) -> Result<[E; PAYLOAD_WORDS], VerifierError> {
         require(!self.frame.is_empty(), VerifierError::StreamExhausted)?;
-        Ok(statement_words(&self.frame.remove(0)))
+        Ok(payload_words(&self.frame.remove(0)))
     }
 
     fn next_narrow(&mut self) -> Result<E, VerifierError> {
@@ -557,8 +568,9 @@ impl KeccakWriter {
         self.stream.extend(&scalar_bytes(x)[4..]);
     }
 
-    /// A commitment's root, its 32 bytes as they are ([`Channel::next_root`] reads them as [`root_halves`]).
-    pub fn send_root(&mut self, root: &[u8; 32]) {
+    /// A commitment's root, its [`ROOT_BYTES`] bytes as they are ([`Channel::next_root`] reads them as
+    /// [`root_halves`]).
+    pub fn send_root(&mut self, root: &[u8; ROOT_BYTES]) {
         self.stream.extend(root);
     }
 
@@ -599,7 +611,7 @@ mod tests {
         let seed = keccak_seed(b"leanVM-flock-gas", &[7; 32], &[9; 32]);
         let mut writer = KeccakWriter::new(seed);
         writer.send(E::new(8, 0, 0));
-        let root: [u8; 32] = std::array::from_fn(|i| i as u8 * 7 + 1);
+        let root: [u8; ROOT_BYTES] = std::array::from_fn(|i| i as u8 * 7 + 1);
         writer.send_root(&root);
         let a = writer.sample();
         let b = writer.sample();
@@ -612,7 +624,7 @@ mod tests {
         assert_eq!(channel.next_scalar(), Ok(E::new(5, 6, 7)));
         assert_eq!(channel.sample(), c);
         assert_eq!(channel.finish(), Ok(()));
-        assert_eq!(writer.stream.len(), 24 + 32 + 24);
+        assert_eq!(writer.stream.len(), 24 + ROOT_BYTES + 24);
     }
 
     /// The wide draw's rate starts with Keccak-256's digest at every padding case (a block's last byte holding both

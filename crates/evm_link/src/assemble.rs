@@ -71,6 +71,7 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
     let buffer = (program.items.iter())
         .filter_map(|(item, _)| match item {
             Item::DeclaredClaim(words) => Some(words.buffer()),
+            Item::DeclaredLeanClaim(words) => Some(words.buffer()),
             _ => None,
         })
         .max()
@@ -161,6 +162,65 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                     bytes.extend([KECCAK256, SWAP1]);
                     bytes.extend(push_usize(1 + 32 * words.index));
                     bytes.extend([FRAMEDATALOAD, XOR]);
+                    put(&mut code, &mut tag_of, &bytes, tag);
+                    check_at(&mut code, &mut tag_of, tag);
+                }
+                // A leanPCS claim, the frame's index on the stack: packed past the outputs at `pack + 30` as a
+                // version-1 claim but for its 40-byte root, `pack + 32 .. pack + 72`, the elements from `pack + 72`
+                // on, stored last first, each 8 bytes before its place; the out-of-domain answer's word with the
+                // root's last 8 bytes (the tail word's top 8) as its top 8, at `pack + 64`; the root's first 32 bytes
+                // at `pack + 32`; then the header. Then `K320`: the suffix byte after the claim, two hashes, and the
+                // two payload words compared.
+                Item::DeclaredLeanClaim(ref words) => {
+                    let n = words.point.len();
+                    let len = words.claim_len();
+                    let mut bytes = Vec::new();
+                    let elements: Vec<usize> = [words.ood]
+                        .into_iter()
+                        .chain(words.point.iter().copied())
+                        .chain([words.value])
+                        .collect();
+                    for (k, &at) in elements.iter().enumerate().skip(1).rev() {
+                        bytes.extend(push_usize(returned + 32 * at));
+                        bytes.push(MLOAD);
+                        bytes.extend(push_usize(pack + 72 + 24 * k - 8));
+                        bytes.push(MSTORE);
+                    }
+                    bytes.extend(push_usize(returned + 32 * words.root[1]));
+                    bytes.push(MLOAD);
+                    bytes.extend(push_usize(192));
+                    bytes.push(SHR);
+                    bytes.extend(push_usize(192));
+                    bytes.push(SHL);
+                    bytes.extend(push_usize(returned + 32 * words.ood));
+                    bytes.extend([MLOAD, OR]);
+                    bytes.extend(push_usize(pack + 64));
+                    bytes.push(MSTORE);
+                    bytes.extend(push_usize(returned + 32 * words.root[0]));
+                    bytes.push(MLOAD);
+                    bytes.extend(push_usize(pack + 32));
+                    bytes.push(MSTORE);
+                    bytes.extend(push_usize(((crate::wire::VERSION as usize) << 8) | n));
+                    bytes.extend(push_usize(pack));
+                    bytes.push(MSTORE);
+                    let (start, end) = (pack + 30, pack + 30 + len);
+                    for suffix in [0usize, 1] {
+                        bytes.extend(push_usize(suffix));
+                        bytes.extend(push_usize(end));
+                        bytes.push(MSTORE8);
+                        bytes.extend(push_usize(len + 1));
+                        bytes.extend(push_usize(start));
+                        bytes.push(KECCAK256);
+                    }
+                    // [index, h0, h1]: the second payload word's top 8 bytes against h1's, then the first against h0.
+                    let width = crate::wire::LEAN_PAYLOAD_BYTES;
+                    bytes.push(DUP3);
+                    bytes.extend(push_usize(crate::wire::payload_offset(words.index, width) + 32));
+                    bytes.extend([FRAMEDATALOAD, XOR]);
+                    bytes.extend(push_usize(192));
+                    bytes.extend([SHR, SWAP2]);
+                    bytes.extend(push_usize(crate::wire::payload_offset(words.index, width)));
+                    bytes.extend([FRAMEDATALOAD, XOR, OR]);
                     put(&mut code, &mut tag_of, &bytes, tag);
                     check_at(&mut code, &mut tag_of, tag);
                 }

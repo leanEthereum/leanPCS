@@ -11,6 +11,10 @@
 // Also changed here (a soundness fix of unsafe code, to report upstream): `hash_many_from_state` checked
 // `data.len() == n * len` with a product that wraps in release, so a huge `len` passed it and the scalar backend read
 // past `data`; the product is now checked (`checked_mul`). The digests are unchanged.
+// Added here: SHAKE256 read to 320 bits (`shake256_320`, `shake256_320_many_from_state`), leanPCS's hash (leanVM
+// `acec1409`, `crates/lean_pcs/verifier/src/hash.rs`): the same sponge with the suffix `0x1F` and five lanes out, on
+// the same batched backends (`hash_group` and `hash_many_with` take the suffix and the digest's length). Keccak-256's
+// digests are unchanged.
 //! Keccak-256, the repo's one hash function: Ethereum's, which is the 256-bit hash of FIPS
 //! 202 with Keccak's original padding.
 //!
@@ -320,10 +324,16 @@ fn block_of(bytes: &[u8; RATE]) -> [u64; RATE_LANES] {
 /// The final block: the last `tail.len() < RATE` message bytes, then the padding, as rate lanes.
 #[inline]
 fn final_block(tail: &[u8]) -> [u64; RATE_LANES] {
+    final_block_with(tail, PAD_FIRST)
+}
+
+/// [`final_block`] with the suffix `pad` in place of Keccak's [`PAD_FIRST`] (SHAKE's `0x1F`).
+#[inline]
+fn final_block_with(tail: &[u8], pad: u8) -> [u64; RATE_LANES] {
     assert!(tail.len() < RATE, "a final block holds fewer than RATE message bytes");
     let mut bytes = [0u8; RATE];
     bytes[..tail.len()].copy_from_slice(tail);
-    bytes[tail.len()] ^= PAD_FIRST;
+    bytes[tail.len()] ^= pad;
     bytes[RATE - 1] ^= PAD_LAST;
     block_of(&bytes)
 }
@@ -406,13 +416,41 @@ pub fn zero_prefix_state(n_blocks: usize) -> [u64; STATE_LANES] {
 /// [`hash`] continued from a sponge state that has absorbed whole blocks (see
 /// [`zero_prefix_state`]): `data` is the rest of the message.
 fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
+    sponge_from_state::<PAD_FIRST, OUT_LEN>(data, state)
+}
+
+/// The sponge of `data` continued from `state`, with the suffix `PAD` and `OUT` bytes out (a multiple of 8, at most
+/// the rate): Keccak-256 or SHAKE256-320.
+fn sponge_from_state<const PAD: u8, const OUT: usize>(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT] {
     let mut state = *state;
     let (blocks, tail) = data.as_chunks::<RATE>();
     for block in blocks {
         absorb(&mut state, &block_of(block));
     }
-    absorb(&mut state, &final_block(tail));
-    digest_of(&state)
+    absorb(&mut state, &final_block_with(tail, PAD));
+    let mut out = [0u8; OUT];
+    for (chunk, lane) in out.as_chunks_mut::<8>().0.iter_mut().zip(state) {
+        *chunk = lane.to_le_bytes();
+    }
+    out
+}
+
+/// SHAKE256's suffix, the byte XORed right after the message (FIPS 202's `1111` and the padding's first bit).
+pub const SHAKE_PAD_FIRST: u8 = 0x1F;
+
+/// The bytes of a SHAKE256-320 digest.
+pub const SHAKE320_LEN: usize = 40;
+
+/// SHAKE256 (FIPS 202) of `data` read to 320 bits: leanPCS's hash (leanVM `acec1409`, `lean_pcs_verifier::shake256_320`).
+/// [Added here.]
+pub fn shake256_320(data: &[u8]) -> [u8; SHAKE320_LEN] {
+    sponge_from_state::<SHAKE_PAD_FIRST, SHAKE320_LEN>(data, &[0; STATE_LANES])
+}
+
+/// [`hash_many_from_state`] for SHAKE256-320: one 40-byte digest per `len`-byte input of `data`, continued from
+/// `state` (a [`zero_prefix_state`]: a zero prefix's permutations are the same for both suffixes). [Added here.]
+pub fn shake256_320_many_from_state(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [u8]) {
+    many_from_state::<SHAKE_PAD_FIRST, SHAKE320_LEN>(data, len, state, out);
 }
 
 // ---------------------------------------------------------------------------
@@ -786,7 +824,12 @@ const MAX_WIDTH: usize = 8;
 /// Every `inputs[l]` must be valid for `len` readable bytes, and `out` for
 /// `S::WIDTH * OUT_LEN` writable bytes.
 #[inline(always)]
-unsafe fn hash_group<S: Lanes64>(inputs: &[*const u8], len: usize, init: &[u64; STATE_LANES], out: *mut u8) {
+unsafe fn hash_group<S: Lanes64, const PAD: u8, const OUT: usize>(
+    inputs: &[*const u8],
+    len: usize,
+    init: &[u64; STATE_LANES],
+    out: *mut u8,
+) {
     debug_assert_eq!(inputs.len(), S::WIDTH);
     let mut st: [S; STATE_LANES] = std::array::from_fn(|i| S::splat(init[i]));
     let (blocks, tail) = (len / RATE, len % RATE);
@@ -811,11 +854,28 @@ unsafe fn hash_group<S: Lanes64>(inputs: &[*const u8], len: usize, init: &[u64; 
         // SAFETY: `buf` holds MAX_WIDTH >= WIDTH words.
         st[words] = st[words].xor(unsafe { S::load(buf.as_ptr()) });
     }
-    st[words] = st[words].xor(S::splat(u64::from(PAD_FIRST) << (8 * part)));
+    st[words] = st[words].xor(S::splat(u64::from(PAD) << (8 * part)));
     st[RATE_LANES - 1] = st[RATE_LANES - 1].xor(S::splat(END_BIT));
     S::permute(&mut st);
-    // SAFETY: the caller vouches for `WIDTH * OUT_LEN` writable bytes at `out`.
-    unsafe { S::squeeze(&st, out) };
+    if OUT == OUT_LEN {
+        // SAFETY: the caller vouches for `WIDTH * OUT_LEN` writable bytes at `out`.
+        unsafe { S::squeeze(&st, out) };
+    } else {
+        // Another digest length (SHAKE256-320's five lanes), through a buffer.
+        let lanes_out = OUT / 8;
+        let mut lanes = [0u64; RATE_LANES * MAX_WIDTH];
+        for (w, lane) in st[..lanes_out].iter().enumerate() {
+            // SAFETY: `lanes` holds RATE_LANES * MAX_WIDTH >= (w + 1) * WIDTH words.
+            unsafe { lane.store(lanes.as_mut_ptr().add(w * S::WIDTH)) };
+        }
+        for l in 0..S::WIDTH {
+            for w in 0..lanes_out {
+                let bytes = lanes[w * S::WIDTH + l].to_le_bytes();
+                // SAFETY: `l * OUT + 8 * w + 8 <= WIDTH * OUT`, which the caller vouches for.
+                unsafe { out.add(l * OUT + 8 * w).copy_from_nonoverlapping(bytes.as_ptr(), 8) };
+            }
+        }
+    }
 }
 
 /// The batched hash over one backend.
@@ -823,8 +883,13 @@ unsafe fn hash_group<S: Lanes64>(inputs: &[*const u8], len: usize, init: &[u64; 
 /// # Safety
 /// `data.len() == n * len` and `out.len() == n * OUT_LEN` for some `n`.
 #[inline(always)]
-unsafe fn hash_many_with<S: Lanes64>(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [u8]) {
-    let n = out.len() / OUT_LEN;
+unsafe fn hash_many_with<S: Lanes64, const PAD: u8, const OUT: usize>(
+    data: &[u8],
+    len: usize,
+    state: &[u64; STATE_LANES],
+    out: &mut [u8],
+) {
+    let n = out.len() / OUT;
     let groups = n / S::WIDTH;
     let mut ptrs = [core::ptr::null::<u8>(); MAX_WIDTH];
     for g in 0..groups {
@@ -834,11 +899,11 @@ unsafe fn hash_many_with<S: Lanes64>(data: &[u8], len: usize, state: &[u64; STAT
         }
         // SAFETY: each pointer has `len` readable bytes, and the output window
         // `[base, base + WIDTH)` is inside `out`.
-        unsafe { hash_group::<S>(&ptrs[..S::WIDTH], len, state, out.as_mut_ptr().add(base * OUT_LEN)) };
+        unsafe { hash_group::<S, PAD, OUT>(&ptrs[..S::WIDTH], len, state, out.as_mut_ptr().add(base * OUT)) };
     }
     for i in groups * S::WIDTH..n {
-        let d = hash_from_state(&data[i * len..(i + 1) * len], state);
-        out[i * OUT_LEN..(i + 1) * OUT_LEN].copy_from_slice(&d);
+        let d = sponge_from_state::<PAD, OUT>(&data[i * len..(i + 1) * len], state);
+        out[i * OUT..(i + 1) * OUT].copy_from_slice(&d);
     }
 }
 
@@ -852,23 +917,33 @@ pub fn hash_many(data: &[u8], len: usize, out: &mut [u8]) {
 /// [`hash_many`] continued from one sponge state shared by every input, which has absorbed
 /// whole blocks (see [`zero_prefix_state`]). Byte-identical to hashing each full image.
 pub fn hash_many_from_state(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [u8]) {
-    let n = out.len() / OUT_LEN;
-    assert_eq!(out.len(), n * OUT_LEN);
+    many_from_state::<PAD_FIRST, OUT_LEN>(data, len, state, out);
+}
+
+/// The batched sponge of `len`-byte inputs, the suffix `PAD` and `OUT` bytes out each.
+fn many_from_state<const PAD: u8, const OUT: usize>(
+    data: &[u8],
+    len: usize,
+    state: &[u64; STATE_LANES],
+    out: &mut [u8],
+) {
+    let n = out.len() / OUT;
+    assert_eq!(out.len(), n * OUT);
     assert_eq!(n.checked_mul(len), Some(data.len()), "`len`-byte inputs, one a digest");
     // SAFETY: the asserts pin the buffer sizes, and the backend is gated on the features its intrinsics need.
     #[cfg(not(target_arch = "aarch64"))]
     unsafe {
-        hash_many_with::<Backend>(data, len, state, out)
+        hash_many_with::<Backend, PAD, OUT>(data, len, state, out)
     };
     #[cfg(target_arch = "aarch64")]
     {
         let bulk = n / LANES * LANES;
         let (data, rest) = data.split_at(bulk * len);
-        let (out, out_rest) = out.split_at_mut(bulk * OUT_LEN);
+        let (out, out_rest) = out.split_at_mut(bulk * OUT);
         // SAFETY: as above, for each part.
         unsafe {
-            hash_many_with::<Backend>(data, len, state, out);
-            hash_many_with::<Narrow>(rest, len, state, out_rest);
+            hash_many_with::<Backend, PAD, OUT>(data, len, state, out);
+            hash_many_with::<Narrow, PAD, OUT>(rest, len, state, out_rest);
         }
     }
 }
@@ -938,6 +1013,55 @@ mod tests {
             let mut out = vec![0u8; n * OUT_LEN];
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hash_many(&data, len, &mut out)));
             assert!(r.is_err(), "{n} inputs of {len} bytes from {} bytes", data.len());
+        }
+    }
+
+    /// SHAKE256 read to 320 bits, as leanPCS pins it (`lean_pcs_verifier`'s `hash.rs`, from Python's `hashlib`), on
+    /// each side of a block boundary; and its batched form, from a zero prefix too, against it. [Added here.]
+    #[test]
+    fn shake256_320_matches_the_reference() {
+        for (len, want) in [
+            (
+                0,
+                "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762fd75dc4ddd8c0f200",
+            ),
+            (
+                1,
+                "b8d01df855f7075882c636f6ddeacf41e5de0bbf30042ef0a86e36f4b8600d546c516501a6a3c821",
+            ),
+            (
+                135,
+                "c45dae624ad8a2f5aa7bac9d7557737fd91c96eedb70a6be5574d57a844eade07f4056bf081a1098",
+            ),
+            (
+                136,
+                "b7ff4073b3f5a8eabd6e17705ca7f6761a31058f9df781a6a47e3a3063b9d67a757e8dbf043dac48",
+            ),
+            (
+                137,
+                "01d90952c642a5eb2a8fc9d713f843a45d7ac05132dddcb2efc9bebc27e37bcbe42130c36f354025",
+            ),
+            (
+                300,
+                "bced6f4208dce0e6bc155ae057d0589bbfa798b46c7866d107e8d14aee3a46e9a292d82d60f77802",
+            ),
+        ] {
+            let data: Vec<u8> = (0..len).map(|i| i as u8).collect();
+            assert_eq!(hex(&shake256_320(&data)), want, "{len} bytes");
+        }
+        for zero_blocks in [0usize, 1, 3] {
+            for rest in [8usize, 80, 104, 136, 384, 512] {
+                for n in [1usize, 3, 8, 17] {
+                    let data: Vec<u8> = (0..n * rest).map(|i| (i * 13 + zero_blocks) as u8).collect();
+                    let mut out = vec![0u8; n * SHAKE320_LEN];
+                    shake256_320_many_from_state(&data, rest, &zero_prefix_state(zero_blocks), &mut out);
+                    for i in 0..n {
+                        let mut image = vec![0u8; zero_blocks * RATE];
+                        image.extend_from_slice(&data[i * rest..(i + 1) * rest]);
+                        assert_eq!(out[i * SHAKE320_LEN..(i + 1) * SHAKE320_LEN], shake256_320(&image));
+                    }
+                }
+            }
         }
     }
 
@@ -1016,7 +1140,7 @@ mod tests {
                     let data: Vec<u8> = (0..n * len).map(|i| ((i * 37 + 11) & 0xff) as u8).collect();
                     let mut got = vec![0u8; n * OUT_LEN];
                     // SAFETY: `data` holds `n * len` bytes and `got` `n * 32`.
-                    unsafe { hash_many_with::<S>(&data, len, &[0; STATE_LANES], &mut got) };
+                    unsafe { hash_many_with::<S, PAD_FIRST, OUT_LEN>(&data, len, &[0; STATE_LANES], &mut got) };
                     for i in 0..n {
                         assert_eq!(
                             &got[i * OUT_LEN..(i + 1) * OUT_LEN],
@@ -1115,7 +1239,7 @@ mod tests {
             let mut out = vec![0u8; n * OUT_LEN];
             let state = zero_prefix_state(1);
             let t = Instant::now();
-            unsafe { hash_many_with::<S>(&data, len, &state, &mut out) };
+            unsafe { hash_many_with::<S, PAD_FIRST, OUT_LEN>(&data, len, &state, &mut out) };
             std::hint::black_box(&mut out);
             t.elapsed().as_secs_f64() * 1e9 / (n * perms) as f64
         }

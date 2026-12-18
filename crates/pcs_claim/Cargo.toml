@@ -17,8 +17,13 @@ pcs.workspace = true
 verifier.workspace = true
 parallel.workspace = true
 libc.workspace = true
+lean_pcs_verifier.workspace = true
+leanvm_verifier.workspace = true
 
 [dev-dependencies]
+# leanPCS's own prover, for byte equality with ours.
+lean_pcs_prover.workspace = true
+stable_primitives.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
 leanvm_statement.workspace = true
 # The peak memory `examples/open_timing.rs` reports.

@@ -7,31 +7,35 @@
 //! The state is a 256-bit word. A challenge is one Keccak-256 of the state and of every scalar sent since
 //! the last challenge, each a 256-bit big-endian word (limb 0 lowest, which is how the EVM holds a field
 //! element); the digest is the new state, and its low 192 bits the challenge. The protocol fixes how many
-//! scalars precede each challenge, so no length or tag is hashed. A commitment rides the stream as the two
-//! scalars of [`root_halves`]; the seed is the Keccak-256 of a label that holds the statement.
+//! scalars precede each challenge, so no length or tag is hashed. A commitment's 40-byte root (leanPCS's) rides the
+//! stream as the two scalars of [`root_halves`]; the seed is the Keccak-256 of a label that holds the statement.
 
-use fiat_shamir::merkle::Hash;
+use pcs_claim::lean_pcs::Root;
 use primitives::field::F192;
 use primitives::hash::hash as keccak256;
 
-/// A root as the two scalars the membership stream carries: its 128-bit halves, each a big-endian number (`c1` its
-/// first 8 bytes, `c0` the next 8), so that `s_0 · 2^128 + s_1` is the word whose big-endian bytes are the root: the
-/// word the EVM reads it as from calldata or storage, and the root a PCS claim encodes.
-pub fn root_halves(root: &Hash) -> [F192; 2] {
+/// A 40-byte root as the two scalars the membership stream carries: its first 16 bytes as a big-endian number (`c1`
+/// its first 8 bytes, `c0` the next 8, `c2` zero), then its last 24 as an element (`pcs_claim::element_of`: `c2`
+/// bytes 16..24, `c1` 24..32, `c0` 32..40). As 32-byte words, as the chain hashes them: the root's first 16 bytes
+/// right-aligned (`CALLDATALOAD(at) >> 128` in the EVM), then its last 24 right-aligned (the low 24 bytes of
+/// `CALLDATALOAD(at + 8)`).
+pub fn root_halves(root: &Root) -> [F192; 2] {
     let word = |at: usize| u64::from_be_bytes(root[at..at + 8].try_into().expect("8 bytes"));
-    [F192::new(word(8), word(0), 0), F192::new(word(24), word(16), 0)]
+    [
+        F192::new(word(8), word(0), 0),
+        pcs_claim::element_of(root[16..].try_into().expect("24 bytes")),
+    ]
 }
 
-/// The root two scalars of [`root_halves`] stand for, if they are two halves (no third limb).
-pub fn halves_root(scalars: &[F192; 2]) -> Result<Hash, TranscriptError> {
-    if scalars.iter().any(|s| s.c2 != 0) {
+/// The root two scalars of [`root_halves`] stand for, if the first is a 128-bit number (no third limb).
+pub fn halves_root(scalars: &[F192; 2]) -> Result<Root, TranscriptError> {
+    if scalars[0].c2 != 0 {
         return Err(TranscriptError::NotARoot);
     }
-    let mut root = [0u8; 32];
-    for (h, s) in scalars.iter().enumerate() {
-        root[16 * h..16 * h + 8].copy_from_slice(&s.c1.to_be_bytes());
-        root[16 * h + 8..16 * h + 16].copy_from_slice(&s.c0.to_be_bytes());
-    }
+    let mut root = [0u8; 40];
+    root[..8].copy_from_slice(&scalars[0].c1.to_be_bytes());
+    root[8..16].copy_from_slice(&scalars[0].c0.to_be_bytes());
+    root[16..].copy_from_slice(&pcs_claim::element_bytes(scalars[1]));
     Ok(root)
 }
 
@@ -41,7 +45,7 @@ pub enum TranscriptError {
     Exhausted,
     /// The stream holds more than the verifier reads.
     Trailing,
-    /// A commitment's scalars are not two 128-bit halves.
+    /// A commitment's first scalar is not a 128-bit number.
     NotARoot,
 }
 
@@ -112,7 +116,7 @@ impl ProverChain {
         self.stream.push(x);
     }
 
-    pub fn send_root(&mut self, root: &Hash) {
+    pub fn send_root(&mut self, root: &Root) {
         root_halves(root).into_iter().for_each(|x| self.send(x));
     }
 
@@ -171,7 +175,7 @@ mod tests {
 
     #[test]
     fn roots_round_trip_and_sides_agree() {
-        let root: Hash = std::array::from_fn(|i| (7 * i + 3) as u8);
+        let root: Root = std::array::from_fn(|i| (7 * i + 3) as u8);
         assert_eq!(halves_root(&root_halves(&root)), Ok(root));
         let mut p = ProverChain::new(b"label");
         p.send_root(&root);

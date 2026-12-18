@@ -25,7 +25,7 @@ mod vectors;
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2};
 use leanvm_rec::pi2::adapt;
-use pcs_claim::PcsClaim;
+use pcs_claim::lean_pcs::PcsClaim;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
 use leanvm_rec::pi2::verifier::Spec;
@@ -82,7 +82,7 @@ fn gas(name: &str) {
         c.finished.circuit.calls.len()
     );
     // The setup commitment does not change the gas: a placeholder, as the univariate contract's reports.
-    let inst = Instance::new(&circuit, &spec, [0x44; 32], F192::new(5, 6, 7), &pi1_iv, &c.finished.circuit.calls);
+    let inst = Instance::new(&circuit, &spec, [0x44; 40], F192::new(5, 6, 7), &pi1_iv, &c.finished.circuit.calls);
     let recorded = record_verifier(&spec);
     let report = contract::measure(&inst, &recorded);
     print!("{}", report.table(&format!("{name} × D16v (real circuit)")));
@@ -226,17 +226,10 @@ fn real_end_to_end() {
         println!("pi2 roots {} {}", hex(&roots[0]), hex(&roots[1]));
         println!(
             "pi2 openings keccak {}",
-            hex(&primitives::hash::hash(
-                format!("{:?}", &openings.proofs).as_bytes()
-            ))
+            hex(&primitives::hash::hash(&openings.proofs.concat()))
         );
-        // The openings' sizes: the scalars (24 bytes) and the Merkle rows and siblings.
-        let bytes = |p: &fiat_shamir::transcript::Proof| {
-            24 * p.stream.len()
-                + (p.merkle.iter())
-                    .map(|m| m.leaf_data.iter().map(|r| 8 * r.len()).sum::<usize>() + 32 * m.sibling_hashes.len())
-                    .sum::<usize>()
-        };
+        // The openings' sizes, as leanPCS's verifier reads them.
+        let bytes = |p: &Vec<u8>| p.len();
         println!(
             "pi2 openings W, setup, Q (identity, pushes): {:?} bytes",
             openings.proofs.iter().map(bytes).collect::<Vec<_>>()
@@ -263,9 +256,9 @@ fn real_end_to_end() {
             contract::frame_payloads(&spec).iter().map(|&p| block[p as usize].encode()).collect();
         let words = prover::frame_words(&values);
         assert_eq!(
-            hashed.iter().map(|c| leanvm_statement::transcript::keccak256(c)).collect::<Vec<_>>(),
+            hashed.iter().map(|c| pcs_claim::lean_pcs::k320(c)).collect::<Vec<_>>(),
             words,
-            "π2's public claim hashes are the Keccak-256s of the vector's claims"
+            "π2's public claim payloads are the K320s of the vector's claims"
         );
         println!(
             "π1's claims hashed in π2's circuit: payloads {:?}; the contract encodes payloads {payloads:?}",

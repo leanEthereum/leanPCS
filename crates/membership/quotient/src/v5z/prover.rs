@@ -124,7 +124,7 @@ pub fn fresh_seed() -> [u8; 32] {
 /// masks' key ([`layout::masked_witness`], `2^(m+2)` words), so that they do not take memory through `T`'s
 /// commitment.
 pub struct Tables {
-    pub(crate) witness: pcs_claim::Commitment,
+    pub(crate) witness: pcs_claim::lean_pcs::Commitment,
     pub(crate) w_data: Vec<F64>,
     pub(crate) key: [u8; 32],
     pub(crate) table: Committed,

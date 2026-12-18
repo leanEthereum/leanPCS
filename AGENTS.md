@@ -77,7 +77,9 @@ prover: the earlier protocol ([`docs/membership/PROTOCOL.md`](docs/membership/PR
   degenerate proofs revert.
 
 **leanVM proofs on the EVM, by recursion**: a leaf aggregate of leanXMSS signatures by leanVM's Keccak VM (commit
-`9d50c92a3`: leanVM `42422001` with a `SHA3` table, one Keccak-f step a row).
+`9d50c92a3`: leanVM `42422001` with a `SHA3` table, one Keccak-f step a row). Its commitments, openings and claims
+are **leanPCS**'s (`pcs_claim::lean_pcs`: 40-byte roots, `K320` frame payloads; its PIOPs and transcripts stay at
+128 bits): [`docs/leanvm/rec/LEANPCS.md`](docs/leanvm/rec/LEANPCS.md).
 
 - `crates/leanvm/univariate` (π1): a univariate PIOP for the Keccak VM's statement (two proof commitments and one setup
   commitment, the bus as a grand product in a committed heap, every identity checked at one point, Flock on the
@@ -118,30 +120,35 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 
 | | ZK Merkle membership (v5z) | leanVM by recursion (128 signatures) |
 |---|---|---|
-| Prover | **0.99 s** (reduction 0.56 s, openings 0.42 s), 4.0 GiB: `bench.sh`'s membership benchmark alone (`cargo bench -p quotient --bench membership`, `LEANVM_NUM_THREADS=8`, `taskset -c 0-7`), median of five runs on idle h4, 2026-12-18, interleaved with the 2026-12-17 prover's (1.06 s, 11.0 GiB there), not with leanVM's; 1.86 s on 4 threads (the superseded protocol 1.83 s on h3) | **2.29 s** trace → π1-rec4 → π2 and openings (π1-rec4 0.86 s, its openings 0.18 s, π2 0.74 s, π2's four openings 0.51 s), 15.6 GB |
+| Prover | **0.99 s** (reduction 0.56 s, openings 0.42 s), 4.0 GiB: `bench.sh`'s membership benchmark alone (`cargo bench -p quotient --bench membership`, `LEANVM_NUM_THREADS=8`, `taskset -c 0-7`), median of five runs on idle h4, 2026-12-18, interleaved with the 2026-12-17 prover's (1.06 s, 11.0 GiB there), not with leanVM's; 1.86 s on 4 threads (the superseded protocol 1.83 s on h3) | **2.41 s** trace → π1-rec4 → π2 and openings on leanPCS (π1-rec4 0.90 s, its openings 0.20 s, π2 0.76 s, π2's four openings 0.55 s), 15.8 GB: the pipeline, median of five runs interleaved with the previous PCS's (2.38 s, 15.3 GB) on h4, 8 threads, 2026-12-18 ([`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md)) |
 | The EIP's prover column (+ 0.1 s a claim) | 1.3 s | 3.0 s |
-| Calldata | 321 B (4 zero) | **577 B** (4 zero) |
-| Gas without the frame | 15,580 execution (334 `FIELD_MUL`); the PIOP's frame alone 20,668 (its standard binding) | 31,212 execution; standard 40,396 (the EIP's PIOP column), floor 36,928 |
+| Calldata | 321 B (4 zero) | **593 B** (2 zero; two 40-byte roots) |
+| Gas without the frame | 15,580 execution (334 `FIELD_MUL`); the PIOP's frame alone 20,668 (its standard binding) | 34,345 execution; standard 43,809 (the EIP's PIOP column), floor 37,952 |
 | Claims | 3 | 7 (π1's 3, π2's 4) |
-| With the frame (1 + 32 B a claim) and the PCS gas | **34,752** (97 B, 8,000; floor-bound: 64 · (321 + 97) + 8,000; standard 30,220); +3,072 over the superseded protocol (two more revealed elements) | **63,328** (225 B, `pcs_gas` 12,000 on both sides; the floor binds, standard 55,996) |
-| Deployment | 4,832 B of code, 1,142,221 gas | one contract, 14.3 KB |
+| With the frame (1 + 32 B a claim) and the PCS gas | **34,752** (97 B, 8,000; floor-bound: 64 · (321 + 97) + 8,000; standard 30,220); +3,072 over the superseded protocol (two more revealed elements) | **67,936** (1 + 40 B a claim, `K320` payloads: 281 B; `pcs_gas` 12,000 on both sides; the floor binds, standard 60,293) |
+| Deployment | 4,832 B of code, 1,142,221 gas | one contract, 15.5 KB |
 
 - Membership verifier: reduction 0.04 ms, openings 6.1 ms (301.9 / 277.6 / 334.9 KiB: the witness's, the circuit's
   and `T`'s; `examples/v5z_bench.rs`, 2026-12-17). The gas:
   `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z.md`](docs/membership/V5Z.md) §8); the
   superseded protocol's figures: [`docs/HISTORY.md`](docs/HISTORY.md).
-- leanVM at 400 signatures (the real proof): 577 B, 35,452 execution; standard 44,624, floor 36,928; 63,328 with the
-  frame and the PCS gas (`tests/pi2_real.rs`, `real_end_to_end`). π2's circuit fills 97.8% of `2^24` at 128 signatures
-  and 99.4% at 400; past it, fewer of π1's claims are hashed, the last dropped first, down to all encoded by the
-  contract ([`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md)).
-- π1 alone as a contract (the main line, 128 signatures): 8,065 B calldata, 231,489 execution, 3 claims; standard
-  360,169, floor 516,160 (`keccak_gas_report`).
-- Capacity: about 470 signatures ([`docs/leanvm/univariate/KECCAK.md`](docs/leanvm/univariate/KECCAK.md)).
+- leanVM at 400 signatures (the real proof, leanPCS): 593 B, 42,605 execution; standard 52,021, floor 37,952; 68,481
+  with the frame and the PCS gas (`tests/pi2_real.rs`, `real_end_to_end`). π2's circuit fills 98.1% of `2^24` at 128 signatures
+  and 99.6% at 400, π1's three claims hashed into their `K320` payloads (D16v's plane 4 makes a fifth of the D values,
+  a later block's free bit XORs at its own slot: [`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) §3); a larger shape would
+  hash fewer, the last dropped first ([`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §2.4.6).
+- π1 alone as a contract (the main line, 128 signatures, leanPCS): 8,081 B calldata, 232,243 execution, 3 claims;
+  standard 361,179, floor 517,184 (`keccak_gas_report`).
+- Capacity: π2's `2^24` positions hold π1-rec4 at 400 signatures with its three claims hashed (99.6%); leanPCS commits
+  up to `2^32` words, so π1's `C1` no longer stops at `2^28` (about 470 signatures before,
+  [`docs/leanvm/univariate/KECCAK.md`](docs/leanvm/univariate/KECCAK.md)).
 - Soundness at 128 signatures, as `Q/ε` with the openings charged at WhirBridge's `269 · 2^-137` a query
   (`params/`): membership about 126 bits (`V5z.End.ksBound_le`: `(Q + 2^22) · 2^-126 + 2^-378` for `Q ≤ 2^64`;
   zero knowledge about 119 bits as `Q/ε`, `V5z.End.zkBound_le'`: `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`,
   about `2^-89 + Q · 2^-119`); π1 128.93 (main line), π1-rec4 128.79, π2 128.93, the recursion 127.86
-  (WHIR charged twice: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §5).
+  (WHIR charged twice: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §5). The leanVM line on leanPCS (its openings at
+  `2^-160` a query, its lists): π1-rec4 139.61, π2 147.88, the recursion 139.61 bits, the PIOPs' narrow batch
+  challenges the limit ([`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) §5; the Lean states the previous PCS).
 
 ## What is proved and tested
 

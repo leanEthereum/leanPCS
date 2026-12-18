@@ -45,7 +45,7 @@ pub enum Free {
 pub enum Sink {
     /// An element of `E` from three `K` limbs (a claim's coordinate or value): `v_a + Y v_b + Y² v_c`.
     Element,
-    /// A root's two halves: `(v_a + Y v_b) + γ (v_c + Y v_d)`.
+    /// A root's 40 bytes: `(v_a + Y v_b + Y² v_c) + γ (v_d + Y v_e)`.
     Root,
     /// Three 4-byte row counts: `v_a + Y v_b + Y² v_c`.
     Counts,
@@ -109,7 +109,8 @@ fn y2() -> F192 {
 /// The fingerprint formula of a sink on its cells: the adapter's port fingerprint (`pi2::adapt`).
 fn sink_formula(kind: Sink, cells: &[usize]) -> Formula {
     let limbs = match kind {
-        Sink::Root | Sink::Statement => 4,
+        Sink::Root => 5,
+        Sink::Statement => 4,
         _ => 3,
     };
     assert_eq!(cells.len(), limbs);
@@ -261,12 +262,12 @@ pub fn build(design: &Design, seed: u64) -> Built {
                                     scalars += 1;
                                 }
                                 Sink::Root => {
-                                    // Limb `l` is bytes `24 - 8l .. 32 - 8l`, big-endian; the halves are bytes 0..16
-                                    // and 16..32, and the fingerprint half 1 + γ half 0.
+                                    // Limb `l` is bytes `32 - 8l .. 40 - 8l`, big-endian; the scalars are bytes 0..16
+                                    // and 16..40, and the fingerprint the second + γ the first.
                                     reads.push(Read::Root);
-                                    let mut root = [0u8; 32];
+                                    let mut root = [0u8; 40];
                                     for (l, &limb) in v.iter().enumerate() {
-                                        root[24 - 8 * l..32 - 8 * l].copy_from_slice(&limb.to_be_bytes());
+                                        root[32 - 8 * l..40 - 8 * l].copy_from_slice(&limb.to_be_bytes());
                                     }
                                     values.push(PublicValue::Root(root));
                                     lin.terms.push((Coeff::ONE, scalars as u16 + 1));
@@ -487,7 +488,7 @@ fn sinks(width: usize) -> Vec<RowType> {
     [
         (Sink::Element, "SinkElement", 3, false),
         (Sink::Zero, "SinkZero", 3, true),
-        (Sink::Root, "SinkRoot", 4, false),
+        (Sink::Root, "SinkRoot", 5, false),
         (Sink::Counts, "SinkCounts", 3, true),
         (Sink::Statement, "SinkStatement", 4, false),
     ]

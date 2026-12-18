@@ -154,7 +154,7 @@ pub fn read(text: &str) -> Vector {
 /// The setup commitment a vector's contract binds: its setup claim's (the third), `F`'s root and out-of-domain
 /// answer, its program's and shape's own.
 pub fn setup_roots(v: &Vector) -> leanvm_univariate::contract::SetupRoots {
-    let claim = pcs_claim::PcsClaim::decode(&v.claims[2]).expect("a well-formed setup claim");
+    let claim = pcs_claim::lean_pcs::PcsClaim::decode(&v.claims[2]).expect("a well-formed setup claim");
     leanvm_univariate::contract::SetupRoots {
         f: claim.root,
         f_ood: claim.ood.into(),

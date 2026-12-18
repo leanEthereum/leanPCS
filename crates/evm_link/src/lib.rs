@@ -50,6 +50,15 @@ pub enum Item {
     /// past the outputs, hashed, and compared with `FRAMEDATALOAD(1 + 32 index)`. Pops the index. The words may be
     /// any outputs, in any order (claims may share a point's words).
     DeclaredClaim(ClaimWords),
+    /// [`Item::DeclaredClaim`] of a leanPCS claim ([`wire::lean_claim_len`]): revert unless payload `index` of the
+    /// frame (40 bytes, at [`wire::payload_offset`]`(index, 40)`) is `K320` of the claim whose fields are these
+    /// output words: the root's first 32 bytes (one word, as the claim has them), its last 8 bytes (the top 8 bytes of
+    /// another word, whatever its others), the out-of-domain answer (its top 64 bits zero or the root's last 8 bytes,
+    /// as a storage slot `root[32..40] || ood` holds them), the point's `n` coordinates and the value. The
+    /// claim's `90 + 24 n` bytes are packed past the outputs, a suffix byte written after them, and hashed twice
+    /// (`0x00`, then `0x01`): the first digest is compared with `FRAMEDATALOAD(1 + 40 index)`, the top 8 bytes of the
+    /// second with the top 8 of `FRAMEDATALOAD(33 + 40 index)`. Pops the index. [Added with leanPCS.]
+    DeclaredLeanClaim(LeanClaimWords),
     /// Push `offset`, where bytes `offset..offset + len` of the call's calldata are, which the code reads.
     Calldata { offset: usize, len: usize },
     /// Pop, and revert if it is nonzero.
@@ -73,13 +82,90 @@ pub struct Claim<W> {
 /// Where a PCS claim's fields are among the outputs, and its payload's index in the frame ([`Item::DeclaredClaim`]).
 pub type ClaimWords = Claim<usize>;
 
+/// A leanPCS claim's fields as words ([`Item::DeclaredLeanClaim`]): its root's first 32 bytes and, in the top 8 bytes
+/// of a second word, its last 8 (its other bytes ignored: the word `CALLDATALOAD` reads at the root's byte 32, or a
+/// slot `root[32..40] || ood`); its out-of-domain answer, point and value as a version-1 claim's (the answer's top 64
+/// bits zero, or the root's last 8 bytes); and the index of its 40-byte payload in the frame. [Added with leanPCS.]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeanClaim<W> {
+    pub root: [W; 2],
+    pub ood: W,
+    pub point: Vec<W>,
+    pub value: W,
+    pub index: usize,
+}
+
+/// Where a leanPCS claim's fields are among the outputs ([`Item::DeclaredLeanClaim`]).
+pub type LeanClaimWords = LeanClaim<usize>;
+
+impl<W> LeanClaim<W> {
+    /// Its fields in the claim's order: the root's two words, the out-of-domain answer, the point, the value.
+    pub fn words(&self) -> Vec<W>
+    where
+        W: Clone,
+    {
+        self.root
+            .iter()
+            .chain([&self.ood])
+            .chain(&self.point)
+            .chain([&self.value])
+            .cloned()
+            .collect()
+    }
+
+    /// The same claim, each field mapped.
+    pub fn map<V>(&self, mut f: impl FnMut(&W) -> V) -> LeanClaim<V> {
+        LeanClaim {
+            root: [f(&self.root[0]), f(&self.root[1])],
+            ood: f(&self.ood),
+            point: self.point.iter().map(&mut f).collect(),
+            value: f(&self.value),
+            index: self.index,
+        }
+    }
+
+    /// The claim's bytes: `90 + 24 n`.
+    pub fn claim_len(&self) -> usize {
+        wire::lean_claim_len(self.point.len())
+    }
+
+    /// Bytes of memory the packing takes past the outputs: the header's word, the root's 40 bytes, the elements' and
+    /// the suffix byte (the claim's bytes start at 30).
+    pub fn buffer(&self) -> usize {
+        30 + self.claim_len() + 1
+    }
+}
+
+/// [`claim_outputs`] of leanPCS claims.
+pub fn lean_claim_outputs<W: Clone + PartialEq>(claims: &[LeanClaim<W>]) -> (Vec<W>, Vec<LeanClaimWords>) {
+    let mut words: Vec<W> = Vec::new();
+    let fields = claims
+        .iter()
+        .map(|claim| {
+            claim.map(|w| match words.iter().position(|x| x == w) {
+                Some(k) => k,
+                None => {
+                    words.push(w.clone());
+                    words.len() - 1
+                }
+            })
+        })
+        .collect();
+    (words, fields)
+}
+
 impl<W> Claim<W> {
     /// Its fields in the claim's order: the root, the out-of-domain answer, the point, the value.
     pub fn words(&self) -> Vec<W>
     where
         W: Clone,
     {
-        [&self.root, &self.ood].into_iter().chain(&self.point).chain([&self.value]).cloned().collect()
+        [&self.root, &self.ood]
+            .into_iter()
+            .chain(&self.point)
+            .chain([&self.value])
+            .cloned()
+            .collect()
     }
 
     /// The same claim, each field mapped.
@@ -158,7 +244,7 @@ impl Program {
 
     /// The program's checks, each one `JUMPDEST` in a measuring build.
     pub fn checks(&self) -> usize {
-        let checks = |item: &Item| matches!(item, Item::FailIf | Item::DeclaredClaim(_));
+        let checks = |item: &Item| matches!(item, Item::FailIf | Item::DeclaredClaim(_) | Item::DeclaredLeanClaim(_));
         self.items.iter().filter(|(item, _)| checks(item)).count()
     }
 }
@@ -201,6 +287,22 @@ pub fn pcs_frame_check(calldata_len: usize) -> Vec<Item> {
 pub fn declare_claim(calldata_len: usize, words: ClaimWords) -> Vec<Item> {
     let mut items = frame_index(calldata_len);
     items.push(Item::DeclaredClaim(words));
+    items
+}
+
+/// Items that revert unless the leanPCS claim of `words` is payload `words.index` of the frame the caller names.
+pub fn declare_lean_claim(calldata_len: usize, words: LeanClaimWords) -> Vec<Item> {
+    let mut items = frame_index(calldata_len);
+    items.push(Item::DeclaredLeanClaim(words));
+    items
+}
+
+/// [`pcs_frame_check`], then [`declare_lean_claim`] of each claim.
+pub fn declared_lean_claims(calldata_len: usize, claims: &[LeanClaimWords]) -> Vec<Item> {
+    let mut items = pcs_frame_check(calldata_len);
+    for words in claims {
+        items.extend(declare_lean_claim(calldata_len, words.clone()));
+    }
     items
 }
 

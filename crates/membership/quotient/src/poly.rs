@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn a_trimmed_witness_table_evaluates_as_the_whole() {
         let mut rng = Rng::new(0x7E1);
-        let m = 15;
+        let m = 16;
         let n = 1usize << m;
         let mut table: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();
         table[n - n / 64..].fill(F64::ZERO);

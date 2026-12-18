@@ -45,6 +45,7 @@
 //! distinct elements. Each port's [`Source`] says which; [`Circuit::calls`] rebuilds `π1`'s claims from
 //! them, as `π2`'s contract will (`machine.rs`'s ABI: 32-byte words).
 
+use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
 use leanvm_statement::field::{E, K};
 
 /// The witness: one `K` word a position, `N` of them.
@@ -149,12 +150,12 @@ pub struct Block {
 pub enum Source {
     /// The statement's four 64-bit words, big-endian, word `l` (bytes `8l..8l+8`) limb `l`.
     Statement,
-    /// Root `i`'s 32 bytes as four big-endian words, bytes `24−8l..32−8l` limb `l` (as [`word_limbs`]).
+    /// Root `i`'s 40 bytes as five big-endian words, bytes `32−8l..40−8l` limb `l` (as [`root_limbs`]).
     Root(u32),
     /// Element `i`: its limbs `c0, c1, c2`.
     Element(u32),
-    /// The Keccak-256 of `π1`'s claim [`Circuit::hashed`]`[i]` (the EIP draft's encoding, a payload of the
-    /// transaction's frame of PCS claims), as the statement: its four big-endian words, bytes `8l..8l+8` limb `l`.
+    /// The frame payload `K320` of `π1`'s claim [`Circuit::hashed`]`[i]` (leanPCS's encoding, a payload of the
+    /// transaction's frame of PCS claims): its five big-endian words, bytes `8l..8l+8` limb `l` ([`payload_limbs`]).
     ClaimHash(u32),
     /// A check of `π1`'s verifier: three zero limbs.
     Zero,
@@ -168,7 +169,9 @@ pub enum Source {
 impl Source {
     pub fn limbs(self) -> usize {
         match self {
-            Source::Statement | Source::Root(_) | Source::ClaimHash(_) => 4,
+            Source::Statement => 4,
+            Source::Root(_) => ROOT_BYTES / 8,
+            Source::ClaimHash(_) => PAYLOAD_WORDS,
             Source::Element(_) | Source::Zero | Source::Pad => 3,
         }
     }
@@ -185,7 +188,10 @@ pub struct Port {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CallWord {
     Const([u8; 32]),
+    /// Root `i`'s first 32 bytes.
     Root(u32),
+    /// Root `i`'s tail word (`evm_link::LeanClaim`): its last 8 bytes on top, zeros below.
+    RootTail(u32),
     /// An element, as `machine::element_word`: `c2, c1, c0` big-endian in bytes `8..32`.
     Element(u32),
     /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (π1-rec3's paired batch,
@@ -205,12 +211,30 @@ pub struct PublicInputs {
     /// `π1`'s public input.
     pub statement: [u8; 32],
     /// `π1`'s commitments' roots, in stream order (`C1`, `C2`).
-    pub roots: Vec<[u8; 32]>,
+    pub roots: Vec<[u8; ROOT_BYTES]>,
     /// `π1`'s claims' distinct elements (coordinates, values), in first appearance in the calls.
     pub elements: Vec<E>,
     /// The Keccak-256 of each of `π1`'s claims hashed in the circuit ([`Circuit::hashed`]): what the transaction's frame
     /// of PCS claims declares for them.
-    pub claim_hashes: Vec<[u8; 32]>,
+    pub claim_hashes: Vec<[u8; PAYLOAD_BYTES]>,
+}
+
+/// A frame payload's limbs: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
+pub fn payload_limbs(payload: &[u8; PAYLOAD_BYTES]) -> [u64; PAYLOAD_WORDS] {
+    std::array::from_fn(|l| u64::from_be_bytes(payload[8 * l..8 * l + 8].try_into().expect("8 bytes")))
+}
+
+/// A root's limbs: limb `l` the big-endian `u64` of bytes `32−8l..40−8l`, so that `L_0 + Y L_1 + Y² L_2` is its bytes
+/// `16..40` as a scalar and `L_3 + Y L_4` its bytes `0..16` (`transcript::root_halves`).
+pub fn root_limbs(root: &[u8; ROOT_BYTES]) -> [u64; ROOT_BYTES / 8] {
+    std::array::from_fn(|l| u64::from_be_bytes(root[ROOT_BYTES - 8 - 8 * l..ROOT_BYTES - 8 * l].try_into().expect("8 bytes")))
+}
+
+/// A root's tail word (`CallWord::RootTail`).
+pub fn root_tail(root: &[u8; ROOT_BYTES]) -> [u8; 32] {
+    let mut word = [0u8; 32];
+    word[..ROOT_BYTES - 32].copy_from_slice(&root[32..]);
+    word
 }
 
 /// A 32-byte word's four limbs in the statement's order: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
@@ -355,8 +379,8 @@ impl Circuit {
             .iter()
             .map(|p| match p.source {
                 Source::Statement => statement_limbs(&public.statement).to_vec(),
-                Source::ClaimHash(i) => statement_limbs(&public.claim_hashes[i as usize]).to_vec(),
-                Source::Root(i) => word_limbs(&public.roots[i as usize]).to_vec(),
+                Source::ClaimHash(i) => payload_limbs(&public.claim_hashes[i as usize]).to_vec(),
+                Source::Root(i) => root_limbs(&public.roots[i as usize]).to_vec(),
                 Source::Element(i) => {
                     let x = public.elements[i as usize];
                     vec![x.c0, x.c1, x.c2]
@@ -375,7 +399,8 @@ impl Circuit {
                     .iter()
                     .flat_map(|w| match *w {
                         CallWord::Const(bytes) => bytes,
-                        CallWord::Root(i) => public.roots[i as usize],
+                        CallWord::Root(i) => public.roots[i as usize][..32].try_into().expect("32 bytes"),
+                        CallWord::RootTail(i) => root_tail(&public.roots[i as usize]),
                         CallWord::Element(i) => element_word(public.elements[i as usize]),
                         CallWord::Pair { element, coordinate } => pair_word(public.elements[element as usize], coordinate),
                     })
@@ -388,7 +413,7 @@ impl Circuit {
     /// on a repeated element).
     pub fn public_from_calls(&self, statement: [u8; 32], inputs: &[Vec<u8>]) -> Option<PublicInputs> {
         let roots_len = self.calls.iter().flatten().filter_map(|w| match w {
-            CallWord::Root(i) => Some(*i as usize + 1),
+            CallWord::Root(i) | CallWord::RootTail(i) => Some(*i as usize + 1),
             _ => None,
         });
         let elements_len = self.calls.iter().flatten().filter_map(|w| match w {
@@ -397,7 +422,9 @@ impl Circuit {
         });
         // A pair's coordinates as the calls give them, then its element `z = y_0 + β_1 y_1`.
         let mut pair_coordinates: std::collections::BTreeMap<u32, [Option<E>; 2]> = Default::default();
-        let mut roots: Vec<Option<[u8; 32]>> = vec![None; roots_len.max().unwrap_or(0)];
+        // Each root's head and tail words.
+        let mut heads: Vec<Option<[u8; 32]>> = vec![None; roots_len.max().unwrap_or(0)];
+        let mut tails: Vec<Option<[u8; 32]>> = heads.clone();
         let mut elements: Vec<Option<E>> = vec![None; elements_len.max().unwrap_or(0)];
         if inputs.len() != self.calls.len() {
             return None;
@@ -410,10 +437,19 @@ impl Circuit {
                 match *w {
                     CallWord::Const(c) if c != *bytes => return None,
                     CallWord::Const(_) => {}
-                    CallWord::Root(i) => match roots[i as usize] {
+                    CallWord::Root(i) => match heads[i as usize] {
                         Some(r) if r != *bytes => return None,
-                        _ => roots[i as usize] = Some(*bytes),
+                        _ => heads[i as usize] = Some(*bytes),
                     },
+                    // The tail word's top 8 bytes; the others ignored, as the contract's packing ignores them.
+                    CallWord::RootTail(i) => {
+                        let mut tail = [0u8; 32];
+                        tail[..ROOT_BYTES - 32].copy_from_slice(&bytes[..ROOT_BYTES - 32]);
+                        match tails[i as usize] {
+                            Some(r) if r != tail => return None,
+                            _ => tails[i as usize] = Some(tail),
+                        }
+                    }
                     CallWord::Element(i) => {
                         let l = word_limbs(bytes);
                         if l[3] != 0 {
@@ -453,7 +489,14 @@ impl Circuit {
         }
         Some(PublicInputs {
             statement,
-            roots: roots.into_iter().collect::<Option<_>>()?,
+            roots: heads
+                .into_iter()
+                .zip(tails)
+                .map(|(head, tail)| {
+                    let (head, tail) = (head?, tail?);
+                    Some(std::array::from_fn(|k| if k < 32 { head[k] } else { tail[k - 32] }))
+                })
+                .collect::<Option<_>>()?,
             elements: elements.into_iter().collect::<Option<_>>()?,
             claim_hashes: Vec::new(),
         })

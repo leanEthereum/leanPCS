@@ -10,6 +10,11 @@ draft's PCS claims (§2, §8), the copy argument's sum forced by `Q`'s layout ra
 π1-rec4 (§10). Numbers are **measured** unless marked
 modelled; superseded versions (π2v1, π2v2 before the PCS claims) are in `docs/HISTORY.md`, "leanVM".
 
+**On leanPCS (2026-12-18)**: the same PIOP on leanPCS's commitments and claims, transcript `leanvm-rec-pi2v5` and IV
+tag `leanvm-rec-iv-v4` (40-byte roots absorbed whole; five-limb ports `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)` for
+π1's `K320` payloads and roots). Figures and what changed: [`LEANPCS.md`](LEANPCS.md); the figures below are the
+previous PCS's where they are not restated.
+
 ```sh
 export RUSTFLAGS="-C target-cpu=native"   # the field's native SIMD paths (AVX-512/GFNI on x86)
 cargo test --release -p leanvm_rec --lib pi2                                                  # indicators, Φ's basis, inverse, WHIR queries
