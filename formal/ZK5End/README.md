@@ -190,6 +190,22 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   constant, `close_all_open`'s `hunpred` the first block's unpredictability given the opening's view: WP-H's history
   sets for this opening; plus the chain answers' law, `ysDist` uniform on `Ys` given the digests).
 
+**`CutCore`'s middle hybrid, C1 ≈ C2** (`adaptHyb L false` against `adaptHyb L true`; `ZK5End.AdaptCutStatic`,
+`AdaptCutDrive`, `AdaptCutFrozen`, `AdaptCutMid`, `AdaptCutRel`):
+
+- `cutSwap_of_rel`: within the two hybrids' flags (`flagOpen L bad (qpo n)`: the honest opening's answers have a bad
+  prefix) and `Pr[¬ Surj z]`, given **`FrozenRel L good rev D bad t₀`** (Lemma 2 along the opening frozen at the bad
+  histories, on the answer's fibres).
+- **`FrozenRel`, proved** (`AdaptCutRel`, the opening-only `histView`): the class of a table at the answers `h` is
+  `openC`'s moves along `h` (`clsO`, `movesAlong`); a history is good (`GoodO`) where, at a `Surj` point, data with
+  equal values at the claim's point have a mask shift keeping the out-of-domain answer and carrying classes onto
+  classes (`ShiftAt`), and two tables with the same proof after `h` agree on the leaves `rev` reveals of it
+  (`RowsAt`); **`badO L rev`** = not good. **`frozenRel_badO`**: `FrozenRel L good rev D (badO L rev) t₀` for every
+  layout, `good`, `rev`, `D`, `t₀` (generic part over any masks and moves: `frzRelO`, `frz_shift`,
+  `frzRelO_mass`). **`cutSwapO_W`**, **`cutSwapO_T`**: C1 ≈ C2 at `goodW`, `goodT`, the zero table, within the two
+  flags of `flagOpen L (badO L rev) (qpo n)` and `3 · 2^-128 + εzW Qpre` (`εzT`). Left: the two flags' probability
+  (`badO`'s rows part is deterministic for a `rev` the proof shows, `ProverFacts.reveal`'s analogue).
+
 **The good points and the out-of-domain point** (`ZK5End.GoodPoints`, `ZK5End.SurjZ`), for `CutCore`'s hybrids:
 
 - **The deployed `good`**: `goodW = LayoutGood wLayout N2W`, `goodT = LayoutGood tLayout N2T` (the layout's points
