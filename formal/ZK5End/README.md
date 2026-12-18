@@ -300,6 +300,18 @@ inputs are not `T`'s claim sponge's states); or a hybrid moving `W`'s and the in
 (into `post`, `2^-870` a call): free in the real world, in `T`'s simulated world it costs `W`'s calls hitting `T`'s
 programmed leaves.
 
+**The floor, mostly an artifact of the call count** (`ZK5End.TightCost`, `TightSteps`, `TightTotal`): `qpo n`
+charges each of WHIR's `40,481` quarters (`Prog.Costs`) a full tree of `13 · 2^26` blocks and a proof of work,
+`qpo ≈ 2^45.1`, 13/14 of it the trees. `TightCost.PCosts G` charges each operation its own blocks (a read or a
+sample `1`, a proof of work `G = 2 fuel + 2`, a commitment of height `h` `13 · 2^h + 2`, an opening `0`);
+`costsP_whirLevels` follows `Verifier/Cost.lean`'s WHIR chain (`whirCostP`), `cost_runFromWithHashP` the prover's
+runner, `queryCost_proveClaimWith_tight` the opening. Decided over the ladders at rate `1` (`whirLE_24`, `_26`,
+`_28`): `qpo24T = 341,934,320`, `qpo26T = 361,103,634`, `qpo28T = 508,297,516` (five or six proofs of work of
+`2^26 + 2` blocks, the level trees about `2^24.7`). So `QrTWT = 2 qoWT + qIdxT = 1,066,763,062`,
+`QrWTT = 2 qoTT + qIdxT = 1,361,150,826` (`< 2^31`), `stepT_tight`, `GlueW.stepW_tight` (`W`'s lookups' bound at
+the smaller count by `noConf_shift`), and **`V5z.End.zeroKnowledge_unconditional'`**, **`V5z.End.zkBound_le'`**:
+`ζ Q ≤ (Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`, about `2^-89 + Q · 2^-119`.
+
 **Superseded** (kept building): `StartBoundW`, `ProverStartT`, `RestCostT`, `RestIdealT`, `GoodTHBoundW`
 (`stepW_closed'`, `stepW_closed''`, `stepW_of_rest`): `W`'s step by `stepW_final` instead. `usedR ≤ 3,878,615` and
 `PhaseGood5` are proved (`stepReveal`).

@@ -170,6 +170,51 @@ theorem zkBound_le (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
           _ = 2 ^ 1 * V5z.Assemble.hw ^ (123 + 1) := by ring
           _ = V5z.Assemble.hw ^ 123 := V5z.Assemble.two_pow_mul_hw' 123 1
 
+/-- **v5z is zero knowledge over plain WHIR, given only `WiringCheck5`, the honest openings' calls counted tight**
+(`zeroKnowledge_unconditional` with `V5z.StepWT.stepT_tight` and `V5z.StepWT.GlueW.stepW_tight`,
+`formal/ZK5End/ZK5End/TightSteps.lean`). The reductions' own calls are counted by `ZK5End.TightCost`, each WHIR
+operation charged its own blocks (a proof of work `2 nonceFuel + 2`, a commitment of height `h` `13 · 2^h + 2`, a
+read or a sample `1`), not mumbai's quarters at the worst operation (`qpo`): `QrTWT = 1,066,763,062` and
+`QrWTT = 1,361,150,826` (both `< 2^31`, `tightCalls`) against `QrTW`, `QrWT ≈ 2^46.7`. Within
+
+`ζWT εOneW Q + (εOneT (4 Q + QrTWT) + δT) + εReveal`,
+
+`ζWT ε Q = epsW ε κT (4 Q + QrWTT) + δT`, `κT Q = κW (ρW 0) (Q + 2 (qoT − qoTT))`; in closed form `zkBound_le'`.
+It assumes only `hW : WiringCheck5`. -/
+theorem zeroKnowledge_unconditional' [SampleableType (Fin wLayout.maskDim → K)]
+    [SampleableType (Fin tLayout.maskDim → K)] [Fintype Digest] (hW : C5.WiringCheck5) :
+    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
+      (fun Q ↦ V5z.StepWT.GlueW.ζWT V5z.Assemble.εOneW Q +
+        (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTWT) + V5z.StepWT.δT) + εReveal) :=
+  zeroKnowledge (V5z.StepWT.GlueW.stepW_tight hW V5z.Assemble.adaptOne_W) (V5z.StepWT.stepT_tight hW)
+
+/-- **The tight reductions' calls in numbers** (`V5z.StepWT.QrTWT_eq`, `QrWTT_eq`). No hypothesis. -/
+theorem tightCalls : V5z.StepWT.QrTWT = 1066763062 ∧ V5z.StepWT.QrWTT = 1361150826 :=
+  ⟨V5z.StepWT.QrTWT_eq, V5z.StepWT.QrWTT_eq⟩
+
+/-- **`zeroKnowledge_unconditional'`'s error in closed form**: for `Q ≤ 2^64`,
+`ζ Q ≤ (Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`, about `2^-89 + Q · 2^-119` (`zkBound_le` with
+`2^46` in place of `2^30`). The floor is the grinding of `λ` charged on the reductions' calls, now counted tight
+(`V5z.Assemble.steps_le'`). -/
+theorem zkBound_le' (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
+    V5z.StepWT.GlueW.ζWT V5z.Assemble.εOneW Q + (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTWT) + V5z.StepWT.δT) +
+        εReveal ≤
+      ((Q : ℝ≥0∞) + 2 ^ 30) * ((2 : ℝ≥0∞) ^ 119)⁻¹ + ((Q : ℝ≥0∞) + 2 ^ 30) ^ 2 * ((2 : ℝ≥0∞) ^ 195)⁻¹ +
+        ((2 : ℝ≥0∞) ^ 123)⁻¹ := by
+  have h := V5z.Assemble.steps_le' Q hQ
+  have hr := εReveal_le
+  simp only [V5z.Assemble.inv_two_pow] at h hr ⊢
+  calc _ ≤ (((Q : ℝ≥0∞) + 2 ^ 30) * V5z.Assemble.hw ^ 119 + ((Q : ℝ≥0∞) + 2 ^ 30) ^ 2 * V5z.Assemble.hw ^ 195 +
+        V5z.Assemble.hw ^ 125) + V5z.Assemble.hw ^ 124 := add_le_add h hr
+    _ = ((Q : ℝ≥0∞) + 2 ^ 30) * V5z.Assemble.hw ^ 119 + ((Q : ℝ≥0∞) + 2 ^ 30) ^ 2 * V5z.Assemble.hw ^ 195 +
+        (V5z.Assemble.hw ^ 125 + V5z.Assemble.hw ^ 124) := by ring
+    _ ≤ _ := by
+        refine add_le_add le_rfl ?_
+        calc V5z.Assemble.hw ^ 125 + V5z.Assemble.hw ^ 124 ≤ V5z.Assemble.hw ^ 124 + V5z.Assemble.hw ^ 124 :=
+              add_le_add (V5z.Assemble.hw_le (by norm_num)) le_rfl
+          _ = 2 ^ 1 * V5z.Assemble.hw ^ (123 + 1) := by ring
+          _ = V5z.Assemble.hw ^ 123 := V5z.Assemble.two_pow_mul_hw' 123 1
+
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
 
@@ -264,3 +309,15 @@ end V5z.End
 /-- info: 'V5z.End.index_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.index_eq
+
+/-- info: 'V5z.End.zeroKnowledge_unconditional'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_unconditional'
+
+/-- info: 'V5z.End.tightCalls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.tightCalls
+
+/-- info: 'V5z.End.zkBound_le'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zkBound_le'

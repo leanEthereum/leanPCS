@@ -113,3 +113,4 @@ import ZK5End.WFilterConf
 import ZK5End.AssembleTotal
 import ZK5End.TightCost
 import ZK5End.TightSteps
+import ZK5End.TightTotal
