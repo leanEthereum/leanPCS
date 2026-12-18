@@ -207,6 +207,12 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   nothing (where it fails the bound is `≥ 1`), so **`cutSwapR_W_final`**, **`cutSwapR_T_final`**: C1 ≈ C2 at
   `revOpen` within `2 ((Q + 1) 2^-124 + εC Q Qpre + εP Q Qpre + 2^-214) + 3 · 2^-128 + εzW Qpre` (`2^-210`, `εzT`
   at `T`) from `SimCoinsFree` and `SimCoinsPoint` alone.
+  For the other consumers: **`OodRec n root z s`** (the point recorded at `s`; `oodAt_iff`), `OodRec.keeps`,
+  **`oodPointWith_simPerm_rec`** (recomputing a recorded point returns it on the whole support, keeping the recorded
+  answers), `simCommitPre_oodRec`, **`simCommit_oodRec`** (`simCommit` records its point, its answer keeping the
+  recorded answers, e.g. `keeps_pure`), `keeps_simImpl`, `liftSim_keeps`; **`lamPre_ood`**, **`preOne_lamPre`** (`_W`,
+  `_T`): after the prefix, a kept claim of `L.n` coordinates on the commitment's root has `lamPre`'s out-of-domain
+  point the commitment's `z` (PostLam's replay).
 
 **The simulated coins' bridge, `SimBridge`, proved with no error** (`ZK5End.SimBridge`): the coins read off the
 final edges after the opening (`simCoinsExp`) have the law of the coins the opening computes (`simCoinsM`).

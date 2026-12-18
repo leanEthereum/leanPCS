@@ -3,6 +3,7 @@
 -- C1 ≈ C2 at `revOpen` from the coins' two statements only.
 import ZK5End.AdaptCutOod
 import ZK5End.AdaptGlueW
+import ZK5End.SimCoins
 
 /-!
 # The prefix keeps the out-of-domain point: `preInv_oodAt`, `cutSwapR_W_final`, `cutSwapR_T_final`
@@ -272,13 +273,9 @@ theorem preInv_oodAt (L : V5zCore.Layout) {σ : Type} (D : Fin L.dataDim → K)
   rw [hc]
   exact hO F fun x y h ↦ hF x y (hk x y h)
 
-/-- **`PreInv … (OodAt …)` at `W`**, for `Qpre + Q < 2^1599`. -/
-theorem preInv_oodAt_W {σ : Type} (D : Fin wLayout.dataDim → K)
-    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
-    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q)
-    (hsz : Qpre + Q < 2 ^ 1599) :
-    PreInv wLayout (OodAt wLayout) (preOne wLayout true D mid) (E₀, []) := by
-  refine preInv_oodAt wLayout D mid Q Qpre E₀ hE hQ ?_
+/-- The size condition at `W` from `Qpre + Q < 2^1599`. -/
+theorem size_W {Q Qpre : ℕ} (hsz : Qpre + Q < 2 ^ 1599) :
+    Qpre + (2 ^ height wLayout.n + wLayout.n) + Q < Fintype.card KeccakState := by
   rw [MerkleHide.KeccakLeaf.card_keccakState, show height wLayout.n = 21 from rfl, show wLayout.n = 26 from rfl]
   have h1 : (2 : ℕ) ^ 1600 = 2 ^ 1599 * 2 := pow_succ 2 1599
   have h2 : (2 : ℕ) ^ 21 + 26 < 2 ^ 1599 :=
@@ -288,13 +285,9 @@ theorem preInv_oodAt_W {σ : Type} (D : Fin wLayout.dataDim → K)
   generalize (2 : ℕ) ^ 1599 = A at h2 hsz ⊢
   omega
 
-/-- **`PreInv … (OodAt …)` at `T`**, for `Qpre + Q < 2^1599`. -/
-theorem preInv_oodAt_T {σ : Type} (D : Fin tLayout.dataDim → K)
-    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
-    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q)
-    (hsz : Qpre + Q < 2 ^ 1599) :
-    PreInv tLayout (OodAt tLayout) (preOne tLayout true D mid) (E₀, []) := by
-  refine preInv_oodAt tLayout D mid Q Qpre E₀ hE hQ ?_
+/-- The size condition at `T` from `Qpre + Q < 2^1599`. -/
+theorem size_T {Q Qpre : ℕ} (hsz : Qpre + Q < 2 ^ 1599) :
+    Qpre + (2 ^ height tLayout.n + tLayout.n) + Q < Fintype.card KeccakState := by
   rw [MerkleHide.KeccakLeaf.card_keccakState, show height tLayout.n = 23 from rfl, show tLayout.n = 28 from rfl]
   have h1 : (2 : ℕ) ^ 1600 = 2 ^ 1599 * 2 := pow_succ 2 1599
   have h2 : (2 : ℕ) ^ 23 + 28 < 2 ^ 1599 :=
@@ -303,6 +296,22 @@ theorem preInv_oodAt_T {σ : Type} (D : Fin tLayout.dataDim → K)
   rw [h1]
   generalize (2 : ℕ) ^ 1599 = A at h2 hsz ⊢
   omega
+
+/-- **`PreInv … (OodAt …)` at `W`**, for `Qpre + Q < 2^1599`. -/
+theorem preInv_oodAt_W {σ : Type} (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q)
+    (hsz : Qpre + Q < 2 ^ 1599) :
+    PreInv wLayout (OodAt wLayout) (preOne wLayout true D mid) (E₀, []) :=
+  preInv_oodAt wLayout D mid Q Qpre E₀ hE hQ (size_W hsz)
+
+/-- **`PreInv … (OodAt …)` at `T`**, for `Qpre + Q < 2^1599`. -/
+theorem preInv_oodAt_T {σ : Type} (D : Fin tLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q)
+    (hsz : Qpre + Q < 2 ^ 1599) :
+    PreInv tLayout (OodAt tLayout) (preOne tLayout true D mid) (E₀, []) :=
+  preInv_oodAt tLayout D mid Q Qpre E₀ hE hQ (size_T hsz)
 
 /-- The calls of the non-degenerate case fit: `Q < 2^124`, `Qpre < 2^192` give `Qpre + Q < 2^1599`. -/
 theorem calls_fit {Q Qpre : ℕ} (h : Q < 2 ^ 124 ∧ Qpre < 2 ^ 192) : Qpre + Q < 2 ^ 1599 := by
@@ -390,6 +399,137 @@ theorem cutSwapR_T_final
     · exact Or.inl (one_le_calls Q (by omega))
     · exact Or.inr (one_le_εzT (by omega))
 
+/-! ### The recorded out-of-domain point, for the other consumers -/
+
+/-- **The point `z` of the root `root` on `n` variables is recorded at `s`**: every function agreeing with `s`'s
+recorded forward answers draws `z` from `root`. `OodAt L w c s` is `OodRec L.n c.root w.z s` (`oodAt_iff`). -/
+def OodRec (n : ℕ) (root : Digest) (z : List E) (s : SimState) : Prop :=
+  ∀ F : KeccakState → KeccakState, (∀ x y, forwardLookup (s.1 ++ s.2) x = some y → F x = y) →
+    oodPointWith (m := Id) F n root = z
+
+theorem oodAt_iff (L : V5zCore.Layout) (w : SimPre) (c : Commitment) (s : SimState) :
+    OodAt L w c s ↔ OodRec L.n c.root w.z s := Iff.rfl
+
+/-- A recorded point stays recorded where the recorded forward answers stay. -/
+theorem OodRec.keeps {n : ℕ} {root : Digest} {z : List E} {s s' : SimState} (h : OodRec n root z s)
+    (hk : Keeps s s') : OodRec n root z s' :=
+  fun F hF ↦ h F fun x y hxy ↦ hF x y (hk x y hxy)
+
+/-- **Recomputing a recorded point returns it**, on the whole support, keeping the recorded answers. -/
+theorem oodPointWith_simPerm_rec {n : ℕ} {root : Digest} {z : List E} {s : SimState} (h : OodRec n root z s) :
+    ∀ q ∈ support ((oodPointWith simPerm n root).run s), q.1 = z ∧ Keeps s q.2 := by
+  intro q hq
+  rw [oodPointWith_simImpl] at hq
+  obtain ⟨hk, hv⟩ := simImpl_val _ s q hq
+  refine ⟨?_, hk⟩
+  have hF : ∀ x y, forwardLookup (q.2.1 ++ q.2.2) x = some y → PlainZkTable.edgeF (q.2.1 ++ q.2.2) x = y :=
+    fun x y hxy ↦ by simp [PlainZkTable.edgeF, hxy]
+  rw [← hv _ hF, valF_oodPointWith]
+  exact h _ fun x y hxy ↦ hF x y (hk x y hxy)
+
+/-- **A simulated commitment records its point** at the state after it. -/
+theorem simCommitPre_oodRec (μ : ℕ) (s : SimState) (w : SimPre × SimState)
+    (hw : w ∈ support ((simCommitPre μ).run s)) : OodRec μ w.1.root w.1.z w.2 :=
+  (simCommitPre_ood μ s w hw).1
+
+/-- **`simCommit` records its point**, the answer `ans` keeping the recorded answers (e.g. `pure`,
+`keeps_pure`). -/
+theorem simCommit_oodRec (μ : ℕ) (ans : List E → StateT SimState ProbComp E)
+    (hans : ∀ z s, ∀ o ∈ support ((ans z).run s), Keeps s o.2) (s : SimState) (w : (Hd5 × Commitment) × SimState)
+    (hw : w ∈ support ((simCommit μ ans).run s)) {μ' : ℕ} {ys : Array (Array KeccakState)}
+    {levels : List (Array Digest)} {z : List E} (hh : w.1.1 = Hd5.sim μ' ys levels z) :
+    OodRec μ w.1.2.root z w.2 := by
+  rw [simCommit_eq] at hw
+  simp only [StateT.run_bind, mem_support_bind_iff, StateT.run_pure, support_pure,
+    Set.mem_singleton_iff] at hw
+  obtain ⟨a, ha, o, ho, rfl⟩ := hw
+  dsimp only at hh ⊢
+  injection hh with h1 h2 h3 h4
+  subst h4
+  exact (simCommitPre_oodRec μ s a ha).keeps (hans _ _ o ho)
+
+theorem keeps_pure {α : Type} (x : α) (s : SimState) :
+    ∀ o ∈ support ((pure x : StateT SimState ProbComp α).run s), Keeps s o.2 := by
+  intro o ho
+  simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at ho
+  subst ho
+  exact Keeps.refl s
+
+/-- A computation over one function, run by the simulator's `π`, keeps the recorded answers. -/
+theorem keeps_simImpl {α : Type} (X : OracleComp (KeccakState →ₒ KeccakState) α) (s : SimState) :
+    ∀ q ∈ support ((simulateQ simImpl X).run s), Keeps s q.2 := fun q hq ↦ (simImpl_val X s q hq).1
+
+theorem simImpl_fun : (fun x ↦ (simHom simImpl).app (callS x)) = simPerm := funext simulateQ_callS
+
+theorem pcsSpongeWith_simImpl (c : Commitment) (claim : Claim) :
+    pcsSpongeWith simPerm c claim = simulateQ simImpl (pcsSpongeWith callS c claim) := by
+  rw [← simImpl_fun, ← pcsSpongeWith_hom]
+  rfl
+
+theorem absorb_simImpl (sp : Compile.Sponge) (x : E) (tag : ℕ) :
+    Compile.absorb simPerm sp x tag = simulateQ simImpl (Compile.absorb callS sp x tag) := by
+  rw [← simImpl_fun, ← absorb_hom]
+  rfl
+
+/-- **`λ`'s first part recomputes the recorded point** (PostLam's replay): at a state where the claim's commitment
+records `w.z` (`OodAt`), a claim of `L.n` coordinates, `lamPre`'s out-of-domain point is `w.z` on its whole
+support. -/
+theorem lamPre_ood (L : V5zCore.Layout) (w : SimPre) (c : Commitment) (claim : Claim) (s : SimState)
+    (hO : OodAt L w c s) (hn : claim.point.length = L.n) (root : Digest) :
+    ∀ q ∈ support ((lamPre simPerm root c claim).run s), q.1.1 = w.z := by
+  intro q hq
+  unfold lamPre at hq
+  simp only [StateT.run_bind, mem_support_bind_iff] at hq
+  obtain ⟨a, ha, b, hb, d, hd, e, he, f, -, hq⟩ := hq
+  rw [pcsSpongeWith_simImpl] at ha
+  rw [absorb_simImpl] at hb hd
+  have hk := ((keeps_simImpl _ s a ha).trans (keeps_simImpl _ a.2 b hb)).trans (keeps_simImpl _ b.2 d hd)
+  rw [hn] at he
+  have hz := (oodPointWith_simPerm_rec (((oodAt_iff L w c s).1 hO).keeps hk) e he).1
+  obtain ⟨⟨lam, sp⟩, st⟩ := f
+  simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hq
+  subst hq
+  exact hz
+
+/-- **PostLam's replay after the prefix**: after `preOne L true D mid` (as `preInv_oodAt`), a kept claim on the
+commitment's root of `L.n` coordinates has `lamPre`'s out-of-domain point the commitment's `z`. -/
+theorem preOne_lamPre (L : V5zCore.Layout) {σ : Type} (D : Fin L.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q)
+    (hsz : Qpre + (2 ^ height L.n + L.n) + Q < Fintype.card KeccakState) :
+    ∀ p ∈ support ((preOne L true D mid).run (E₀, [])), ∀ (μ : ℕ) (ys : Array (Array KeccakState))
+      (levels : List (Array Digest)) (z : List E) (st : σ) (c : Commitment) (claim : Claim),
+      p.1.2.1.1 = Hd5.sim μ ys levels z → p.1.2.2 = .inr (st, c, claim) → c.root = p.1.2.1.2.root →
+      claim.point.length = L.n → ∀ (root : Digest), ∀ q ∈ support ((lamPre simPerm root c claim).run p.2),
+        q.1.1 = z := by
+  intro p hp μ ys levels z st c claim hh he hc hn root q hq
+  have hO := preInv_oodAt L D mid Q Qpre E₀ hE hQ hsz p hp μ ys levels z st c claim hh he hc
+  exact lamPre_ood L ⟨ys, levels, p.1.2.1.2.root, z⟩ c claim p.2 hO hn root q hq
+
+/-- `preOne_lamPre` at `W`, for `Qpre + Q < 2^1599`. -/
+theorem preOne_lamPre_W {σ : Type} (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q)
+    (hsz : Qpre + Q < 2 ^ 1599) :
+    ∀ p ∈ support ((preOne wLayout true D mid).run (E₀, [])), ∀ (μ : ℕ) (ys : Array (Array KeccakState))
+      (levels : List (Array Digest)) (z : List E) (st : σ) (c : Commitment) (claim : Claim),
+      p.1.2.1.1 = Hd5.sim μ ys levels z → p.1.2.2 = .inr (st, c, claim) → c.root = p.1.2.1.2.root →
+      claim.point.length = wLayout.n → ∀ (root : Digest), ∀ q ∈ support ((lamPre simPerm root c claim).run p.2),
+        q.1.1 = z :=
+  preOne_lamPre wLayout D mid Q Qpre E₀ hE hQ (size_W hsz)
+
+/-- `preOne_lamPre` at `T`, for `Qpre + Q < 2^1599`. -/
+theorem preOne_lamPre_T {σ : Type} (D : Fin tLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q)
+    (hsz : Qpre + Q < 2 ^ 1599) :
+    ∀ p ∈ support ((preOne tLayout true D mid).run (E₀, [])), ∀ (μ : ℕ) (ys : Array (Array KeccakState))
+      (levels : List (Array Digest)) (z : List E) (st : σ) (c : Commitment) (claim : Claim),
+      p.1.2.1.1 = Hd5.sim μ ys levels z → p.1.2.2 = .inr (st, c, claim) → c.root = p.1.2.1.2.root →
+      claim.point.length = tLayout.n → ∀ (root : Digest), ∀ q ∈ support ((lamPre simPerm root c claim).run p.2),
+        q.1.1 = z :=
+  preOne_lamPre tLayout D mid Q Qpre E₀ hE hQ (size_T hsz)
+
 end
 
 end V5z.StepWT
@@ -413,3 +553,19 @@ end V5z.StepWT
 /-- info: 'V5z.StepWT.preInv_oodAt_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.preInv_oodAt_T
+
+/-- info: 'V5z.StepWT.oodPointWith_simPerm_rec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.oodPointWith_simPerm_rec
+
+/-- info: 'V5z.StepWT.simCommit_oodRec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.simCommit_oodRec
+
+/-- info: 'V5z.StepWT.preOne_lamPre_W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.preOne_lamPre_W
+
+/-- info: 'V5z.StepWT.preOne_lamPre_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.preOne_lamPre_T
