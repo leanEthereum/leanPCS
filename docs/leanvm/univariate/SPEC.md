@@ -28,10 +28,10 @@ the sixth (§1). The proof of it is not leanVM's:
   stacks turns every commitment's relations into one point claim: 3 claims, declared as 3 (`C1`, `C2`, `F`). Extension
   W (weighted claims) drops that sumcheck.
 - **Three Fiat–Shamir shapes** (§4): `KECCAK_MAIN` (π1's own contract), `KECCAK_REC3` (π1-rec3, the recursion's
-  inner proof as the Lean states it) and `KECCAK_REC4` (π1-rec4, the deployed recursion's inner proof). The last two
+  earlier inner proof) and `KECCAK_REC4` (π1-rec4, the deployed recursion's inner proof); the Lean states all three. The last two
   run the batch two variables a round and π1-rec4 draws several challenges from one Keccak-f (§14).
-- **Result** at the reference workload (128 signatures), measured, π1 alone as a contract (`KECCAK_MAIN`): 8,065 B of
-  calldata, 231,489 gas of execution; as an EIP-8141 frame transaction, standard 360,169, EIP-7976 floor 516,160,
+- **Result** at the reference workload (128 signatures), measured, π1 alone as a contract (`KECCAK_MAIN`): 8,081 B of
+  calldata, 232,243 gas of execution; as an EIP-8141 frame transaction, standard 361,179, EIP-7976 floor 517,184,
   without its frame of claims (§10). Under the recursion π1 is not on chain: π2 verifies it
   (`docs/leanvm/rec/SPEC-REC.md`).
 
@@ -117,8 +117,9 @@ unchanged would cost the contract a byte swap of the four words, about 110 gas (
 nothing. It is documented here and in `contract.rs`.
 
 The transcript is a Keccak-256 chain (`leanvm_statement::transcript::KeccakChannel`). A challenge is one Keccak-256
-of the state and the calldata bytes read since the last one. A scalar is 24 bytes, a root half 16 (big-endian, so
-that a root's 32 bytes are its bytes as they are, the root a PCS claim encodes, which the contract passes as it is). A
+of the state and the calldata bytes read since the last one. A scalar is 24 bytes; a root is its 40 bytes as they are
+(`Channel::next_root`: bytes `0..16` a 128-bit element, then `16..40` a scalar), the root a PCS claim encodes, which the
+contract passes as it is (leanPCS's SHAKE256-320 root; 32 bytes on version 1). A
 commitment is the EIP draft's (`crates/pcs_claim`, `docs/PCS_CLAIM.md`): its root, then its out-of-domain answer
 `f(z)` (a scalar), `z` derived from the root alone, which binds the root to one polynomial before any challenge. The
 seed is the Keccak-256 of the name `leanVM-univar-v1`, the contract's IV (§13, F2: it binds the program, the setup
@@ -135,14 +136,14 @@ shape class per contract. The order:
    end values.
 
 **The Fiat–Shamir shapes** (`flock_min::Variant::fs`). `KECCAK_MAIN` (`FsShape::Main`) draws every challenge by
-its own hash. `KECCAK_REC3` (`FsShape::Rec3`, π1-rec3, the recursion's inner proof as the Lean states it) draws `α`
+its own hash. `KECCAK_REC3` (`FsShape::Rec3`, π1-rec3, the recursion's earlier inner proof) draws `α`
 as `(c, c², c⁴, c⁸)` of one challenge and Flock's zerocheck coordinates after the seven fixed ones as successive
 squares of one challenge (`docs/leanvm/rec/SPEC-REC.md` §1.4), and runs the batching sumcheck two variables a round
-with narrow (160-bit) challenges (§14.1). At 128 signatures π1-rec3's verifier makes 70 Keccak-256 calls (116
-Keccak-f) over a 9,280-byte stream. `KECCAK_REC4` (`FsShape::Rec4`, π1-rec4, the deployed recursion's inner proof)
+with narrow (160-bit) challenges (§14.1). At 128 signatures on version 1 π1-rec3's verifier made 70 Keccak-256 calls
+(116 Keccak-f) over a 9,280-byte stream. `KECCAK_REC4` (`FsShape::Rec4`, π1-rec4, the deployed recursion's inner proof)
 is π1-rec3 with the challenges no message separates drawn from one Keccak-f each, and the ring map drawn after `C2`'s
-commitment (§14.4): 60 calls, 106 Keccak-f at the reference shape. It has no EVM contract of its own (`KECCAK256`
-gives no sponge rate); π2's circuit runs it, and the Lean does not state it. π1's contract IV binds the shape (§13,
+commitment (§14.4): 60 calls, 107 Keccak-f over a 9,296-byte stream at the reference shape (106 and 9,280 on version
+1). It has no EVM contract of its own (`KECCAK256` gives no sponge rate); π2's circuit runs it. π1's contract IV binds the shape (§13,
 F2), so a proof of one shape is not a proof of another.
 
 ## 5. The bus as a product heap
@@ -293,7 +294,9 @@ cover it (`tests/lean_keccak_vectors.rs`), and the prover writes its weights fro
 ## 9. Soundness
 
 Modelled round by round by `params/leanvm_univariate_params.py` (`python3 -I`), at every workload; proved in Lean at
-the reference shape (below).
+the reference shape (below). **This section is version 1's** (WHIR at `269 · 2^-137` a query, its certified lists),
+which the Lean states. On leanPCS (openings at `2^-160` a query, leanPCS's lists) π1-rec4 has 139.61 bits as `Q/ε` at
+`Q = 2^64`, its narrow pairs the limit ([`../rec/LEANPCS.md`](../rec/LEANPCS.md) §5).
 
 Each challenge's error is a Schwartz–Zippel bound times the number of committed tables it is drawn against: `L_1`
 before `C2` and `L_1 L_2` after it, `L` the certified level-0 Johnson list of a stack's WHIR commitment (leanerVM's
@@ -320,35 +323,34 @@ bits; π1-rec3's and π1-rec4's pairs 131.1 and 133.4.
 **Fiat–Shamir and the PCS (§13, F3).** WHIR is leanVM's, unchanged. In the query-bounded random-permutation model of
 the end theorems an adversary of `Q` permutation queries breaks π1 with probability about `Q (ε_WHIR + ε_round)`,
 `ε_round` the weakest round after its lists: the openings' Fiat–Shamir transcripts are domain-separated (each seeded
-by its own PCS claim, `keccak256(PCS_claim)`) and share the adversary's queries, so the three openings (`C1`, `C2`, `F`) are
+by its own PCS claim: `keccak256(PCS_claim)` on version 1, `SHAKE256-320(PCS_claim)` on leanPCS) and share the adversary's queries, so the three openings (`C1`, `C2`, `F`) are
 charged once, at `WhirBridge`'s exact certified bound `269 · 2^-137 = 2^-128.93` a query (the setup's `2^23` stack is
 certified too). That is **128.93 bits** as `Q/ε` on the main line and **128.79** at π1-rec3 and π1-rec4
 (`Q = 2^64`); 128.64 and 128.86 at their 32 and 400 signatures. The setup's `F` cannot join a proof commitment
 without losing its `L = 1`. Under the recursion π1-rec4's bound enters the recursion's (127.86 bits,
 `docs/leanvm/rec/SPEC-REC.md` §5).
 
-**Lean.** `formal/UniKeccakSound` proves knowledge soundness of both variants at the reference shape, in one random
+**Lean** (version 1). `formal/UniKeccakSound` proves knowledge soundness of the three variants at the reference shape, in one random
 permutation and with an explicit extractor: **128.87 bits** (main line) and **128.49** (π1-rec3) as `Q/ε` at
 `Q ≤ 2^64` (`uniBound128`); completeness is `formal/UniKeccakComplete`'s (`δ < 2^-169`). The calculator reproduces
 `uniBound128` from its terms, and the gap to its own figures is the Lean's coarser rounds: it caps every round's error
 before the lists at one bound, `2^32/|E|` on the main line (the largest is `t`'s `2^24.07/|E|`) and `2^35/|E|` at
 π1-rec3 (its narrow pairs' `8/2^160`, exactly), and multiplies every round, those before `C2` included, by the largest
 certified list squared, `9,952² ≈ 2^26.6` (against `4,473 · 6,296 ≈ 2^24.7`). WHIR's `2^-128.93` a query is the same
-in both; the rounds cost the Lean 0.06 bits (main line) and 0.44 (π1-rec3), the calculator 0.00 and 0.14. The Lean
-does not state π1-rec4; its uniform cap holds for π1-rec4's summed queries too (the largest is the batch's pairs,
-`2^35/|E|`; `α`'s query sums to below `2^26/|E|`), so the 128.49 bits carry over once it is stated
-([`docs/LEAN_PORT.md`](../../LEAN_PORT.md)).
+in both; the rounds cost the Lean 0.06 bits (main line) and 0.44 (π1-rec3), the calculator 0.00 and 0.14. π1-rec4's
+summed queries stay under the same cap (the largest is the batch's pairs, `2^35/|E|`; `α`'s query sums to below
+`2^26/|E|`): `uniKnowledgeSoundnessKeccakRec4_closed`, 128.49 bits ([`docs/LEAN_PORT.md`](../../LEAN_PORT.md)).
 
 ## 10. Gas
 
 Measured on revm (`tests/keccak_vm.rs`, `keccak_gas_report`, which prints every workload and the phases at 128
-and 400 signatures), `KECCAK_MAIN`, point claims, π1 alone as a contract at 128 signatures: **8,065 B** of calldata,
-**231,489** execution, 3 claims. As an EIP-8141 frame transaction (without the 21,000 base, `FRAME_TX_INTRINSIC_COST`
+and 400 signatures), `KECCAK_MAIN`, point claims, π1 alone as a contract at 128 signatures, on leanPCS: **8,081 B** of
+calldata, **232,243** execution, 3 claims (version 1: 8,065 B, 231,489). As an EIP-8141 frame transaction (without the 21,000 base, `FRAME_TX_INTRINSIC_COST`
 and the per-frame costs, and without its frame of claims and the PCS gas): standard (`16` a nonzero byte, `4` a zero
-byte, plus execution) 360,169; EIP-7976's floor (`64` a byte) **516,160**, which binds.
+byte, plus execution) 361,179; EIP-7976's floor (`64` a byte) **517,184**, which binds.
 
 **Calldata at 128 signatures** (no selector: the length and the value alone are checked): public input 32 B, row counts 24 B, `C1`'s and `C2`'s commitments
-(root and out-of-domain answer) 112 B, Flock's 154 scalars 3,696 B, the 118 values at `t` 2,832 B, the batching
+(40-byte root and out-of-domain answer) 128 B, Flock's 154 scalars 3,696 B, the 118 values at `t` 2,832 B, the batching
 sumcheck (27 rounds of 2 scalars, 3 values) 1,368 B, the frame's index 1 B. The design is almost size-independent:
 the values at `t` are fixed, and Flock's rounds and the batch grow only with the logarithms of the sizes. The gas is a
 function of the shape: the real proofs run at the gas a sample stream of their shape gives (`tests/evm_vectors.rs`
@@ -361,7 +363,8 @@ replays them at their recorded gas). The recursion's contract is π2's (`docs/le
 
 ## 12. Risks and open questions
 
-1. **Capacity.** `C1` exceeds WHIR's `2^28` words past the workloads [`KECCAK.md`](KECCAK.md) ("Capacity") gives.
+1. **Capacity.** `C1` is `2^(h_SHA3 + 11)` words and more; leanPCS commits up to `2^32` words (version 1 stopped at
+   `2^28`, [`KECCAK.md`](KECCAK.md), "Capacity").
 2. **The main line pays for faithfulness in execution.**
    - The point ABI forces a batching sumcheck, whose weight carries the ring switch's 64 Frobenius-twisted eq terms:
      the cost leanVM's verifier pays at WHIR's terminal point. Extension W moves it to the block's openings.
@@ -445,7 +448,7 @@ The design's refinements, by the labels the code cites. Each entry states the ru
 8. **F2: the IV, the setup commitment, the claims.**
    - `contract::SetupRoots`: the commitment the IV binds is a code constant, the setup commitment `F`'s root and
      out-of-domain answer (from the program and the shape, `prover::setup::shape_roots`; `REFERENCE` is the
-     128-signature shape's, root `067244be…`). The gas reports use `REFERENCE` for every shape (the gas does not depend
+     128-signature shape's, root `b01dc755…`). The gas reports use `REFERENCE` for every shape (the gas does not depend
      on it); a deployment for another shape takes its own `F`.
    - Each claim is the EIP draft's PCS claim (`crates/pcs_claim`): the stack in its `vars` variables (its `2^vars`
      words, the zero tail past its blocks included: the claim is a point of the whole stack, as the batching sumcheck
@@ -465,8 +468,8 @@ The design's refinements, by the labels the code cites. Each entry states the ru
      and out-of-domain answer; open each claim.
 
 9. **F3, F6, F7, F8** (documentation):
-   - F3: §9's PCS figure (the three openings charged once at `269 · 2^-137` a query, in the query-bounded model);
-     proof stacks below `2^24` have no certified list.
+   - F3: §9's PCS figure (the three openings charged once at `269 · 2^-137` a query on version 1, in the
+     query-bounded model); version 1's proof stacks below `2^24` have no certified list.
    - F6: §2's restriction formula takes the high factors only (`B_(k - k mod 2^r)(o)` would add the constant
      `Π_(l<r)(1 + w_l(o))`); §12: the extracted witness is `C1` as committed.
    - F7: §4 and `contract.rs`: the public input's word order.
@@ -515,7 +518,7 @@ The design's refinements, by the labels the code cites. Each entry states the ru
     all at the batch's point.
 
 17. **π1-rec4: the wide draws** (`FsShape::Rec4`): the challenges no message separates drawn from one Keccak-f, the
-    ring map after `C2`'s commitment, 106 Keccak-f instead of 116: §14.4 and §14.5.
+    ring map after `C2`'s commitment, 106 Keccak-f instead of 116 on version 1 (107 on leanPCS): §14.4 and §14.5.
 
 ### The floor
 
@@ -542,7 +545,7 @@ subtracted). Modelled: the public input's byte swap (about 110 gas, not built). 
 ## 14. The recursion's Fiat–Shamir shapes: the paired batch and the wide draws
 
 π2's circuit runs π1's verifier (`docs/leanvm/rec/SPEC-REC.md`), so π1's transcript is what π2 pays for: a Keccak-f
-is 130,944 of π2's `2^24` positions (SPEC-REC.md §2.4.1). π1-rec3 and π1-rec4 shape the transcript for π2 and keep
+is 128,000 of π2's `2^24` positions (SPEC-REC.md §2.4.1; 130,944 when these shapes were chosen). π1-rec3 and π1-rec4 shape the transcript for π2 and keep
 π1's stream, statement, relations and claims. π1-rec3 is `FsShape::Rec3`: the derived runs of `Rec` (`α` and Flock's
 zerocheck point as successive squares, SPEC-REC.md §1.4), the narrow batch challenges of `Rec2` (§13, entry 14) and
 the paired batch (§14.1). π1-rec4 is `FsShape::Rec4`: π1-rec3 with the wide draws (§14.4).
@@ -634,15 +637,16 @@ does better: a curve through the `2^k` corners on `2^k` points has coordinates o
 
 - **Pairs cost no permutation.** A plain round's 2 scalars and the 32-byte state are 80 bytes, one block. A pair's 8
   scalars and the state are 224 bytes: one hash of two blocks, where two plain rounds take two hashes of one block.
-- **Triples do not pay**: each costs 2 more permutations against pairs and saves half a challenge; π2 has about 0.36M
-  positions left at 128 signatures and 0.09M at 400 (SPEC-REC.md §2.4.5).
+- **Triples do not pay**: each costs 2 more permutations against pairs and saves half a challenge; π2 has about 0.33M
+  positions left at 128 signatures and 0.06M at 400 (SPEC-REC.md §2.4.5).
 - **In π2** the pairs send more stream scalars (8 where two plain rounds send 4), fewer challenge packings, one later
   block a pair, and about twice the batch's `E` operations (278 against 135, recorded); π2's verifier has 13 fewer
   ports.
 
 ### 14.4 The wide draws (π1-rec4)
 
-π1-rec3's transcript (`tests/counts.rs`, `transcript_shape`; bytes each call absorbs besides the 32-byte state):
+π1-rec3's transcript on version 1 (`tests/counts.rs`, `transcript_shape`; bytes each call absorbs besides the 32-byte
+state):
 `80 | 0 0 0 | 192 | 48 ×41 | 1536 | 0 ×5 | 56 | 2832 | 0 | 192 ×13 | 48`, plus the seed: 70 calls, 116 Keccak-f. Nine
 calls absorb nothing (`β`, `γ`, the zerocheck's `c`; the ring map's `f_1 … f_5`; the batch's `λ`): a whole
 permutation for 192 bits each, while a Keccak-f's rate holds 1,088.
@@ -654,21 +658,23 @@ is the rate's bytes `8 + 24k .. 32 + 24k` read as `challenge_of` reads the state
 `sample`'s and a draw gives up to five (`WIDE_MAX`). In π2's circuit a challenge `k` is three more lanes of the same
 permutation's output (lanes `1 + 3k … 3 + 3k`), packed as `Low`'s.
 
-**π1-rec4's transcript** (the stream is π1-rec3's byte for byte; only the challenges' derivation changes):
+**π1-rec4's transcript** on leanPCS (the stream is π1-rec3's byte for byte; only the challenges' derivation changes;
+version 1's 32-byte roots made the two commitments' calls 8 bytes shorter each):
 
 | call | absorbs | Keccak-f | draws |
 |---|---:|---:|---|
 | the seed | name, IV, public input | 1 | — |
-| after `C1`'s commitment | row counts, `C1`'s root and answer (80 B) | 1 | `α`'s `c`, `β`, `γ`, the zerocheck's `c` (wide, 4) |
+| after `C1`'s commitment | row counts, `C1`'s root and answer (88 B) | 1 | `α`'s `c`, `β`, `γ`, the zerocheck's `c` (wide, 4) |
 | the skip, the zerocheck's and lincheck's rounds | as π1-rec3 (192 B, 41 × 48 B) | 2 + 41 | one each |
-| after `C2`'s commitment | the slices (1,536 B) and `C2`'s root and answer (56 B) | 12 | `t`, the ring map's `f_0 … f_3` (wide, 5) |
+| after `C2`'s commitment | the slices (1,536 B) and `C2`'s root and answer (64 B) | 13 (12 on version 1) | `t`, the ring map's `f_0 … f_3` (wide, 5) |
 | after the values at `t` | 2,832 B | 22 | `ρ`, the batch's `λ`, `f_4`, `f_5` (wide, 4) |
 | the batch | 13 pairs × 192 B, 48 B | 26 + 1 | one each (narrow) |
-| | | **106** (π1-rec3: 116) | 60 calls (70) |
+| | | **107** (version 1: 106; π1-rec3 116) | 60 calls (70) |
 
-Moving the slices into `t`'s call costs nothing (`32 + 1,592 + 1 = 1,625` bytes fill 12 blocks, as `32 + 1,536`
-did alone) and saves the map's own call. At 400 signatures: 108 against 118. The minimum for any sponge on this
-stream, every message absorbed before the challenge that follows it, is 105 (the values at `t` are 9 bytes past 21
+On version 1 moving the slices into `t`'s call cost nothing (`32 + 1,592 + 1 = 1,625` bytes filled 12 blocks, as
+`32 + 1,536` did alone) and saved the map's own call; leanPCS's 40-byte root takes it to `1,633` bytes, one past 12
+blocks ([`../rec/LEANPCS.md`](../rec/LEANPCS.md) §2). At 400 signatures: 109 (version 1: 108, π1-rec3 118). The minimum
+for any sponge on version 1's stream, every message absorbed before the challenge that follows it, was 105 (the values at `t` are 9 bytes past 21
 blocks with the 32-byte state; a duplex sponge without it would save that one, at the cost of leaving Keccak-256's
 chain, which π1's main line, its contract and the Lean's model share). Narrow ring-map challenges, six in one rate,
 would save no permutation over drawing `f_4, f_5` with `ρ`, and would weaken the ring switch.
@@ -734,5 +740,6 @@ At 128 signatures, bits after the lists (`python3 -I params/leanvm_univariate_pa
 | `ρ`'s call | `ρ` 115 (+ `λ` 2 + the map's 6) | 160.4 (`λ` 166.3, the map 177.3) | 160.3 |
 | the batch's pairs | `8/2^160` | **132.3** | **132.3** |
 
-With the three openings charged once (`269 · 2^-137` a query), **128.79 bits as `Q/ε` at `Q = 2^64`** for both (400
-signatures: 128.86).
+With the three openings charged once (`269 · 2^-137` a query, version 1), **128.79 bits as `Q/ε` at `Q = 2^64`** for
+both (400 signatures: 128.86). On leanPCS's openings and lists, π1-rec4 has 139.61 (400 signatures: 140.77;
+[`../rec/LEANPCS.md`](../rec/LEANPCS.md) §5).

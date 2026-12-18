@@ -12,6 +12,13 @@ signatures** (leanVM 9d50c92a3; rows XOR, MUL, SET, DEREF, JUMP, SHA3 `[24260, 3
 Rust's `leanvm_rec::REFERENCE` = `leanvm_statement::shapes::reference()`, and `UniKeccak.keccakRuns`' 128-signature
 run).
 
+**On the previous PCS.** This library states the leanVM line on PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
+bits, Keccak-256 trees, 32-byte roots, `keccak256(claim)` frame payloads), as deployed until 2026-12-18. The Rust now
+commits, opens and claims with leanPCS (40-byte roots, SHAKE256-320 trees, `K320` payloads;
+[`docs/leanvm/rec/LEANPCS.md`](../../docs/leanvm/rec/LEANPCS.md)), which `formal/` does not yet state. `Emitted.lean`
+is version 1's graph; `lean_graph_keccak.rs`'s `keccak_graph_lean_is_current` is ignored until the Lean states leanPCS
+(π1's 40-byte roots).
+
 It is a library of `formal/EndToEnd` (`RecGraphKeccak`, `srcDir = "../RecGraphKeccak"`, `warningAsError`).
 
 ```sh
@@ -21,18 +28,14 @@ systemd-run --scope -q -p MemoryMax=16G lake env lean ../RecGraphKeccak/RecGraph
 UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_graph_keccak   # (repository root) rewrites Emitted.lean
 ```
 
-`lake build RecGraphKeccak` (the whole library) also builds `Circuit.lean`, which imports `formal/RecCircuit`; that
-library does not yet handle `RecGraph.Node.wide` (π1-rec4's), so build the root module (`+RecGraphKeccak`), which does
-not import `Circuit.lean`.
-
 ## Files
 
 - [`Emitted.lean`](RecGraphKeccak/Emitted.lean): **the Keccak π1-rec4 graph**, written by
   `crates/leanvm/rec/tests/lean_graph_keccak.rs` (a self-contained renderer on `leanvm_univariate::contract::
   {record_verifier, calls, Recorded}` and `leanvm_statement::evm::{record::Node, codegen::Word}`): 10,840 nodes (59
   Keccak-256 calls, 10 `wide` nodes), 14 zero checks, no nonzero check, 1 ring-weight kernel, 3 claims (calls of 30, 29,
-  26 words: each claim's root, out-of-domain answer, point and value, `pcsClaimWordsK`), a stream of 9,280 bytes. Data
-  only.
+  26 words: each claim's root, out-of-domain answer, point and value, `pcsClaimWordsK`), a stream of 9,280 bytes
+  (version 1's). Data only.
 - [`Pi1/Flock.lean`](RecGraphKeccak/Pi1/Flock.lean), [`Pi1/Verifier.lean`](RecGraphKeccak/Pi1/Verifier.lean): **the
   Keccak verifier at π1-rec3 as a `RecGraph.Prog` program**, in the Rust's operation order: `frontK` (the lincheck's 11
   rounds), `structuredTerminalS` (`keccak_flock::structured_terminal`, its memoised partial correlations, lazy
@@ -77,8 +80,8 @@ not import `Circuit.lean`.
 - [`Hazard.lean`](RecGraphKeccak/Hazard.lean), [`Functionals15.lean`](RecGraphKeccak/Functionals15.lean): the merge
   hazard's probability at `keccak128`: `hazard_cardK`, `hazard_probK` (the polynomial is the same at π1-rec3 and
   π1-rec4; only the challenges' indices differ).
-- [`Circuit.lean`](RecGraphKeccak/Circuit.lean): `pi1rec3K_end`, `RecCircuit.Compiled.compile_sound_end` at
-  `Emitted.graph`. Not in the root: `formal/RecCircuit` does not yet compile `wide` nodes (the π2 port's).
+- [`Circuit.lean`](RecGraphKeccak/Circuit.lean): `pi1rec4K_end`, `RecCircuit.Compiled.compile_sound_end` at
+  `Emitted.graph` with π1's three claims hashed, and `pi1rec4K_claimHashes`.
 
 ## What is proved, what is left
 

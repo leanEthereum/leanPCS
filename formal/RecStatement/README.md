@@ -3,7 +3,7 @@
 # RecStatement
 
 The recursion's outer proof π2 (`crates/leanvm/rec`, [`docs/leanvm/rec/PI2.md`](../../docs/leanvm/rec/PI2.md) §2,
-§7, §8), **π2v4** as deployed (main `7e6d353c`; transcript `leanvm-rec-pi2v4`): the ports out of the copy argument
+§7, §8), **π2v4** as deployed on version 1 (main `7e6d353c`; transcript `leanvm-rec-pi2v4`): the ports out of the copy argument
 (the ports' term `T = Σ_{port pairs} I_p (E_p + Φ_k)`), the internal pushes `P` committed in `Q` with `P = P_v + Z_V
 q_P`, `q`, `q_P` below `2N`, `s = P(t)` sent; `Q`'s sixteen slots `b_0 + 2 b_1 + 4 limb` (`H = x h`, `q`'s two digits,
 `G`; `P`, `q_P`'s two digits, `S`) and **two claims on `Q`**, the identity's at `(u, z_0, z_1, y_0, y_1)` (whose layout
@@ -17,7 +17,7 @@ claims (payloads 0, 1, 2) into π2's seed and encodes none of them. In the files
 * **π2's verifier as computable Lean**, step by step as `pi2/verifier.rs` and the contract's order;
 * the circuit's tables as **data the Rust emitted** (`Data.lean`; never `σ`);
 * **the seven declared claims** (π1's three as the frame declares them, π2's four word for word) and their openings
-  (`WhirBridge`'s transcription of `pcs_claim::verify_claim`);
+  (`WhirBridge`'s transcription of version 1's `pcs_claim::verify_claim`);
 * the **verifier-arithmetic lemmas** `RecPiop`'s rounds consume, proved;
 * the **end statements**, proved in [`RecCompose`](../RecCompose/README.md): π2's part in the random-permutation model
   (`RecKnowledgeSoundness2`, `RecCompleteness2`), end-to-end knowledge soundness against `KeccakVm.KvHolds` as an
@@ -25,6 +25,13 @@ claims (payloads 0, 1, 2) into π2's seed and encodes none of them. In the files
   adversaries — π1-rec4 at Keccak-f[1600], the merge hazard, **a Keccak-256 collision**), and Prop-premise forms under
   hypotheses about π1-rec4 at Keccak-f[1600] (`Pi1FsKeccak`, `Pi1HazardKeccak`, `Keccak256CR`: false as stated for
   unbounded adversaries, read them as the Fiat–Shamir heuristic and collision resistance for bounded ones).
+
+**On the previous PCS.** This library states the leanVM line on PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
+bits, Keccak-256 trees, 32-byte roots, `keccak256(claim)` frame payloads), as deployed until 2026-12-18. The Rust now
+commits, opens and claims with leanPCS (40-byte roots, SHAKE256-320 trees, `K320` payloads;
+[`docs/leanvm/rec/LEANPCS.md`](../../docs/leanvm/rec/LEANPCS.md)), which `formal/` does not yet state. The deployed π2
+is π2v4 on leanPCS (transcript `leanvm-rec-pi2v5`, IV tag `leanvm-rec-iv-v4`, π1's claims hashed into their `K320`
+payloads).
 
 No `sorry`, no `native_decide`, every headline definition and theorem on Lean's three axioms (`RecStatement.lean`'s
 `#guard_msgs`). A library of `formal/EndToEnd` (`srcDir = "../RecStatement"`).

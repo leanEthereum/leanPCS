@@ -9,6 +9,11 @@ Completeness of the Keccak VM's univariate verifier (`formal/UniKeccak`, `docs/l
 signatures). A library of `formal/EndToEnd` (`UniKeccakComplete`, `srcDir = "../UniKeccakComplete"`,
 `warningAsError`), plain (non-`module`) Lean files. Sorry-free, no `native_decide`, no new axioms.
 
+**On the previous PCS.** This library states the leanVM line on PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
+bits, Keccak-256 trees, 32-byte roots, `keccak256(claim)` frame payloads), as deployed until 2026-12-18. The Rust now
+commits, opens and claims with leanPCS (40-byte roots, SHAKE256-320 trees, `K320` payloads;
+[`docs/leanvm/rec/LEANPCS.md`](../../docs/leanvm/rec/LEANPCS.md)), which `formal/` does not yet state.
+
 ```sh
 cd formal/EndToEnd   # on h1, under /root/pcs-quotient-fv/ only, with formal/leanervm linked
 systemd-run --scope -p MemoryMax=12G lake build UniKeccakComplete   # every file; the root's #guard_msgs check the axioms

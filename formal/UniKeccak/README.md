@@ -21,6 +21,13 @@ statements in [`formal/UniKeccakComplete`](../UniKeccakComplete/README.md) (`uni
 `uniCompletenessKeccakRec3_closed`, error `Prob.deltaK < 2^-169`, for program IVs of 32 to `2^16` bytes). There is no `sorry` and no `native_decide`. The root's guards (`UniKeccak.lean`) check
 that the verifier and every statement rest on Lean's three axioms.
 
+**On the previous PCS.** This library states the leanVM line on PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
+bits, Keccak-256 trees, 32-byte roots, `keccak256(claim)` frame payloads), as deployed until 2026-12-18. The Rust now
+commits, opens and claims with leanPCS (40-byte roots, SHAKE256-320 trees, `K320` payloads;
+[`docs/leanvm/rec/LEANPCS.md`](../../docs/leanvm/rec/LEANPCS.md)), which `formal/` does not yet state. The
+differential results below are on version 1's vectors; the committed proofs are now leanPCS's (40-byte roots), to which
+neither the runner nor its writer `lean_keccak_vectors.rs` (its cursor steps 32 bytes a root) is adapted.
+
 It is a library of `formal/EndToEnd` (`UniKeccak`, `srcDir = "../UniKeccak"`, `warningAsError`). It reuses
 `UniStatement` (its verifier's unchanged steps, `Rec.lean`'s Fiat–Shamir shapes, `KeccakTables.lean`'s tables, the
 openings, the model) and `KeccakVm` (the relation).
@@ -141,7 +148,7 @@ openings would reject); 14/14 terminals; 6/6 self-tests; 528 s for the vectors, 
 14 Lean walks of the `2^17`-position block in the interpreter).
 
 **Defined, not tested**: the claims' WHIR (the Rust only mocks the frame; `pcsVerifyWithHash` is `formal/WhirBridge`'s
-transcription of `verify_claim`), the setup's commitment and out-of-domain answer, `kvColumn`/`kvStack`,
+transcription of version 1's `verify_claim`, removed from the Rust), the setup's commitment and out-of-domain answer, `kvColumn`/`kvStack`,
 `setupStackK`, the extractor, the experiments, the Props. `verifyWithK`'s run and claims are the tested `runK` and
 `pcsClaimsK`.
 

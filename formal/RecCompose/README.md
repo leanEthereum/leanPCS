@@ -2,7 +2,7 @@
 
 # RecCompose: the recursive verifier's end theorems
 
-The deployed recursion (main `7e6d353c`): π2v4 over π1-rec4 at the 128-signature reference, π1's three claims declared
+The recursion as deployed on PCS claim version 1 (main `7e6d353c`): π2v4 over π1-rec4 at the 128-signature reference, π1's three claims declared
 in the transaction's frame of PCS claims and hashed in π2's circuit. The contract runs π2's verifier (its seed over the
 three frame words, payloads `0 … 2`), then checks seven claims, each the EIP draft's PCS claim
 `[root, ood, point…, value]`: π1's `C1`, `C2`, `F` (the declared words), π2's `W`, the setup, `Q`'s identity and
@@ -38,6 +38,13 @@ through `WhirBridge.Pcs.UnionO.pcs_union_sound_oracle`), with `Q`'s two claims b
 out-of-domain answer (`FsBind.qOodBinding`). `W`'s and `Q`'s openings read their point off Keccak-256
 (`RecStatement.pcsOpenKO`); π1's three declared claims and the setup's keep the fixed `WhirBridge.Pcs.oodPoint`.
 `pi2Bound_le_bits`: `pi2Bound Q ≤ 2^-64` at `Q ≤ 2^64` (128.93 bits as `Q/ε2`).
+
+**On the previous PCS.** This library states the leanVM line on PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
+bits, Keccak-256 trees, 32-byte roots, `keccak256(claim)` frame payloads), as deployed until 2026-12-18. The Rust now
+commits, opens and claims with leanPCS (40-byte roots, SHAKE256-320 trees, `K320` payloads;
+[`docs/leanvm/rec/LEANPCS.md`](../../docs/leanvm/rec/LEANPCS.md)), which `formal/` does not yet state. On leanPCS π1's
+frame payloads are `K320`s and the openings leanPCS's (`2^-160` a query): the reduction's collision term and
+`pi2OpenErr` would change with them.
 
 ## The end theorems
 

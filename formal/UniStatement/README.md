@@ -35,7 +35,7 @@ lake env lean ../UniStatement/UniStatementTest/KeccakTables.lean    # the Keccak
 5. [`Heap.lean`](UniStatement/Heap.lean): the product heap's blocks.
 6. [`Claims.lean`](UniStatement/Claims.lean): columns, relations, `combine` (the powers of `ρ`, the prefix merge).
 7. [`FlockBase.lean`](UniStatement/FlockBase.lean), [`Flock.lean`](UniStatement/Flock.lean): Flock's verifier (`flock_min::verify`,
-   `verify_deferred`, `Pending`), the ring map in tower order (`ring_tower.rs`), which `UniKeccak` runs on the Keccak-f
+   `verify_deferred`, `Pending` at `ad49e74`), the ring map in tower order (`ring_tower.rs`), which `UniKeccak` runs on the Keccak-f
    block.
 8. [`Stacks.lean`](UniStatement/Stacks.lean): the stacks' layouts and a claim's weight at a point (the ring-switch
    term by its map).
@@ -113,7 +113,7 @@ holds row counts, of which only `⌈log₂ rows⌉` is read: `shapeWith`); the r
 
 The verifier is tested through `UniKeccak`'s runner (`UniKeccakTest/Runner.lean`, 90/90 vectors of
 `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` agree with the Rust on every value, the real Keccak proofs'
-claims word for word) and `UniStatementTest/KeccakTables.lean` (the Keccak VM's tables against
+claims word for word; on version 1's vectors: `formal/UniKeccak/README.md`) and `UniStatementTest/KeccakTables.lean` (the Keccak VM's tables against
 `tables_keccak()`).
 
 ## Open points

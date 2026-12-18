@@ -10,6 +10,13 @@ graph's outputs on the stream its witness's free bits encode. The compiler is ge
 rounds, and π1's three claims hashed in the circuit (`compile::hashed_claims`: none on the main line, `[0]` for
 π1-rec3, `[0, 1, 2]` for π1-rec4), each claim's Keccak-256 a `ClaimHash` port.
 
+**On the previous PCS.** This library states the leanVM line on PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
+bits, Keccak-256 trees, 32-byte roots, `keccak256(claim)` frame payloads), as deployed until 2026-12-18. The Rust now
+commits, opens and claims with leanPCS (40-byte roots, SHAKE256-320 trees, `K320` payloads;
+[`docs/leanvm/rec/LEANPCS.md`](../../docs/leanvm/rec/LEANPCS.md)), which `formal/` does not yet state. The circuit
+`rec-circuit-keccak` compares is version 1's (four-limb root and claim-hash ports, each claim's Keccak-256); the
+leanPCS circuit (`K320` payloads, five-limb ports, D16v's `k4` rows and fused XORs) is not transcribed.
+
 ## The end theorem (`RecCircuit/End.lean`), no hypotheses left
 
 ```lean

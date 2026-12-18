@@ -9,14 +9,14 @@ verifies π1 ([`docs/leanvm/rec/SPEC-REC.md`](../rec/SPEC-REC.md), its gas §6).
 
 **Status: proven end to end on real executions** of leanVM `9d50c92a3` (`cargo leanvm aggregate --xmss N`, N = 32, 128,
 400):
-- the Rust verifier accepts and the three WHIR openings verify, for `KECCAK_MAIN`, `KECCAK_REC3` and `KECCAK_REC4`;
+- the Rust verifier accepts and the three openings (leanPCS's) verify, for `KECCAK_MAIN`, `KECCAK_REC3` and `KECCAK_REC4`;
 - π1's contract (`KECCAK_MAIN`, `KECCAK_REC3`: the verifier recorded, compiled to EVM code, run on revm) equals the
   Rust verifier word for word and accepts the real calldata, its frame declaring exactly the claims the openings prove;
   mutated proofs are rejected. π1-rec4 has no contract (SPEC.md §14.4): its claims are checked against the Rust
   verifier's;
 - π2 (`crates/leanvm/rec`) proves the real 128- and 400-signature π1-rec4 proofs, and the recursion's contract accepts
-  them with its frame declaring its 8 claims (`tests/pi2_real.rs`, `real_end_to_end`). It rejects 21 chosen calldata
-  bytes flipped at bit 0, and every one of the 576 calldata bytes before the frame's index flipped at bits 0 and 7,
+  them with its frame declaring its 7 claims (`tests/pi2_real.rs`, `real_end_to_end`). It rejects 21 chosen calldata
+  bytes flipped at bit 0, and every one of the 592 calldata bytes before the frame's index flipped at bits 0 and 7,
   with the frame's attacks (`frame_and_calldata_attacks`).
 
 **The reference workload is 128 signatures** (`leanvm_statement::shapes::reference()`, `leanvm_rec::REFERENCE`): the
@@ -68,14 +68,17 @@ A signature takes about 138 Keccak-f: 128 bytes are absorbed per permutation.
 
 ## Capacity
 
-`q_flock` is `2^11` words per permutation, so `C1` reaches WHIR's `2^28` words at `2^16` permutations, **about 470
+`q_flock` is `2^11` words per permutation, so `C1` reaches `2^28` words at `2^16` permutations, **about 470
 signatures**. At 400 signatures `C1` is `2^28` words. At 1,000 signatures (138,266 permutations) `q_flock` alone is
-`2^29` words: **no proof** (`tests/keccak_vm.rs`, `keccak_stacks_against_whir`). π2's circuit keeps the recursion's
-capacity: past `2^24` positions it hashes fewer of π1's claims (SPEC-REC.md).
+`2^29` words. Version 1's WHIR stopped at `2^28` words, so there was no proof past about 470 signatures
+(`tests/keccak_vm.rs`, `keccak_stacks_against_whir`, still checks that bound); leanPCS commits up to `2^32` words, so
+the PCS no longer stops π1 there, but no workload past 400 signatures has been proved. π2's circuit is the recursion's
+limit: at 400 signatures it fills 99.6% of `2^24` positions, and past it would hash fewer of π1's claims (SPEC-REC.md
+§2.4.6).
 
-Beyond 470 signatures: commit `q_flock` in two commitments (one more claim), or a denser Keccak-f block that keeps a
-cheap terminal; the block with `k_log = 16` and a general `C` (FLOCK.md, "The block") would be `2^10` words per
-permutation, putting 1,000 signatures' `q_flock` at `2^28`.
+A smaller `C1`: commit `q_flock` in two commitments (one more claim), or a denser Keccak-f block that keeps a cheap
+terminal; the block with `k_log = 16` and a general `C` (FLOCK.md, "The block") would be `2^10` words per permutation,
+putting 1,000 signatures' `q_flock` at `2^28`.
 
 ## Vectors
 
@@ -96,12 +99,13 @@ transcription's vectors from them. Their header lines cite this file. How to wri
 
 ## What remains
 
-1. **Capacity** beyond about 470 signatures (above).
+1. **Capacity** beyond 400 signatures: π2's `2^24` positions, and π1 proved past 400 signatures on leanPCS (above).
 2. **The prover's speed** against leanVM `9d50c92a3`'s own prover on the same workload: most of the gap is the
    protocol's (two proof commitments, their openings and the quotients, against leanVM's single commitment);
    [`docs/PERF_PROVER.md`](../../PERF_PROVER.md).
-3. **Lean.** The statement, π1's knowledge soundness and completeness (main line and π1-rec3) and the recursion over
-   π1-rec3 are proved at the reference shape (`formal/README.md`); π1-rec4 and π2 hashing π1's claims are not yet
-   stated ([`docs/LEAN_PORT.md`](../../LEAN_PORT.md)).
+3. **Lean.** The statement, π1's knowledge soundness and completeness (main line, π1-rec3, π1-rec4) and the recursion
+   (π2v4 over π1-rec4, π1's claims hashed in π2) are proved at the reference shape (`formal/README.md`), on PCS claim
+   version 1 (32-byte roots, Keccak-256 payloads); the vectors are now leanPCS's, which the Lean does not yet read
+   ([`docs/LEAN_PORT.md`](../../LEAN_PORT.md)).
 4. **Soundness at other shapes** is modelled only: `params/leanvm_univariate_params.py` gives every workload's rounds
    (SPEC.md §9).

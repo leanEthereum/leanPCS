@@ -109,6 +109,13 @@ no selector (−4 B, 96,072), `C1`'s claim hashed (`HASHED_CLAIMS = [0]`, −100
 −23,296 gas): π1-rec4, D16v's trimmed last rounds, all three claims hashed; the three hashes needed 17,972,736
 positions (107.1%) with `866ba889`'s transcript, 16,664,192 with π1-rec4, 16,413,312 with the trimmed rounds.
 
+π2v4 on PCS claim version 1 → leanPCS (2026-12-18, [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md)): transcript
+`leanvm-rec-pi2v4` → `leanvm-rec-pi2v5`, IV tag `leanvm-rec-iv-v3` → `v4`; π1-rec4 106 → 107 Keccak-f (9,280 → 9,296 B
+of stream); π1's claims hashed into `K320` payloads in π2's circuit (D16v's `k4` rows, 130,944 → 128,000 positions a
+Keccak-f; 176 → 197 selector pairs); π2's contract 14,328 B (16,287 at 400) → about 15.5 KB; the prover 2.29 s,
+15.6 GB on h3 (2026-11-11) → 2.41 s, 15.8 GB on h4; soundness as `Q/ε` 127.86 → 139.61 bits (modelled). π1's main
+line alone: 8,065 B, 231,489 execution → 8,081 B, 232,243.
+
 π2v3 → π2v4 (`perf3/leanvm-claims`, −3,048 gas): `Q`'s sum claim (`h`'s top coefficient at `(1^m, 0, 0, y_0, y_1)`)
 replaced by `Q`'s layout (`H = x h` in one slot, `q`'s digits on the slot bits' anti-diagonal, the fourth slot read
 through `x² Z_V³`; `PI2.md` §7), one Q opening fewer. π2v3's slots: `h` at `(0, 0)`, its second digit (zero) at `(1,

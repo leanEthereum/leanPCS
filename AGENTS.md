@@ -102,13 +102,13 @@ are **leanPCS**'s (`pcs_claim::lean_pcs`: 40-byte roots, `K320` frame payloads; 
   Keccak-f block, one point claim per commitment), its verifier (`verifier::reduce`, generic over the scalar: on `E` the
   Rust verifier, on the recorder's symbol the graph `contract` compiles), its contract and its prover (`prover/`).
   Variants: `KECCAK_MAIN`; `KECCAK_REC3` (π1-rec3, the inner proof the Lean states); `KECCAK_REC4` (π1-rec4, the
-  deployed inner proof: the challenges no message separates drawn from one Keccak-f, 106 Keccak-f in its transcript;
+  deployed inner proof: the challenges no message separates drawn from one Keccak-f, 107 Keccak-f in its transcript on leanPCS, 106 on version 1;
   no contract of its own). Design: [`docs/leanvm/univariate/`](docs/leanvm/univariate/) (`SPEC.md`, `FLOCK.md`,
   `KECCAK.md`, `PROVER.md`).
 - `crates/leanvm/rec` (π2): a univariate SNARK of π1-rec4's verifier (`leanvm_rec::PI1`) minus its openings: the
   recorded verifier compiled into π2's circuit (`circuit`, D16v, `2^24` positions; π1's three claims hashed in it; the
   witness replayed per proof from a plan made once per circuit, `circuit::plan`), π2's PIOP (π2v4, transcript
-  `leanvm-rec-pi2v4`) and its contract (`pi2`), which runs π2's verifier and checks π1's three and π2's four claims
+  `leanvm-rec-pi2v5` on leanPCS; `leanvm-rec-pi2v4` on version 1, which the Lean states) and its contract (`pi2`), which runs π2's verifier and checks π1's three and π2's four claims
   declared. Design: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md), [`PI2.md`](docs/leanvm/rec/PI2.md).
 - `crates/leanvm/statement` (`leanvm_statement`): the VM's tables, flushes and constraints, Flock's verifier and the
   Keccak-f block's structured terminal, the Keccak-256 chain, the EVM recorder, code and machine, the workloads.

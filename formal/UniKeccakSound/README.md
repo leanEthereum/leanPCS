@@ -9,6 +9,12 @@ wide draws; "π1-rec4" below). All three are proved at the Keccak-f block
 with leanVM's program IV, and with no other hypothesis. The proofs are sorry-free, use no `native_decide`, and rest
 on Lean's three axioms; the root's `#guard_msgs` checks this.
 
+**On the previous PCS.** This library states the leanVM line on PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
+bits, Keccak-256 trees, 32-byte roots, `keccak256(claim)` frame payloads), as deployed until 2026-12-18. The Rust now
+commits, opens and claims with leanPCS (40-byte roots, SHAKE256-320 trees, `K320` payloads;
+[`docs/leanvm/rec/LEANPCS.md`](../../docs/leanvm/rec/LEANPCS.md)), which `formal/` does not yet state. Its openings
+are WhirBridge's, charged at `269 · 2^-137` a query.
+
 It is a library of `formal/EndToEnd` (`UniKeccakSound`, `srcDir = "../UniKeccakSound"`, `warningAsError`). Its files
 are plain, non-`module` Lean.
 
