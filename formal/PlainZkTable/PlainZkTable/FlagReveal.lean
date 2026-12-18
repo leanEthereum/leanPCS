@@ -89,6 +89,92 @@ theorem runA_openings (hadm : Whir.Admissible L.n logInvRate) (p : Fin L.dv → 
   rw [← h2]
   exact hops
 
+theorem runA_logLength (p : Fin L.dv → E) (t t₀ : Table L.n) (dg : Fin (nLeaves L) → Digest) (W : List KeccakState) :
+    (runA L p t dg W).2.2.length = (runA L p t₀ dg W).2.2.length := by
+  obtain ⟨-, -, h⟩ := postA_shape L p t t₀ (Array.ofFn dg) (W, []) (W, []) rfl
+  dsimp only at h
+  simp only [List.length_nil, Nat.add_zero] at h
+  exact h
+
+theorem log_W (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n) (dg : Fin (nLeaves L) → Digest) :
+    (runA L p t₀ dg (Wf L p F t₀ dg)).2.2.length = (Wf L p F t₀ dg).length := by
+  rw [run_W]
+  simp [Wf]
+
+/-- **A run ending after the answers `ys`**, `F` answering its calls along `ys`: the feed of `F`'s answers is `ys`. -/
+theorem Wf_eq_calls (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n)
+    (dg : Fin (nLeaves L) → Digest) (ys : List KeccakState) (o : OpenOut) (hC : Calls L p F t₀ dg ys)
+    (ho : hd L p t₀ dg ys = .inr o) : Wf L p F t₀ dg = ys := by
+  obtain ⟨hle, hys⟩ := ys_prefix L p F t₀ dg ys hC
+  by_cases hlt : ys.length < (Wf L p F t₀ dg).length
+  · have h := hd_run_lt L p t₀ dg (Wf L p F t₀ dg) ys.length hle (by rw [log_W]; exact hlt)
+    rw [← hys, ho] at h
+    cases h
+  · rw [hys, List.take_of_length_le (by omega)]
+
+/-- **An output with a proof shows the leaves at the query positions.** -/
+theorem pf_reveal (hadm : Whir.Admissible L.n logInvRate) (p : Fin L.dv → E) :
+    ∀ F t₀ dg ys, Calls L p F t₀ dg ys → ∀ o, hd L p t₀ dg ys = .inr o → o.2.isSome →
+      ∀ t₁ t₂, hd L p t₁ dg ys = hd L p t₂ dg ys →
+      ∀ j, leaf t₁ ((idCoins L (q0 L.n) p F t₀ dg).Q j) = leaf t₂ ((idCoins L (q0 L.n) p F t₀ dg).Q j) := by
+  intro F t₀ dg ys hC o ho hso t₁ t₂ h12 j
+  have hW := Wf_eq_calls L p F t₀ dg ys o hC ho
+  have hc := coins_W L (q0 L.n) p F t₀ dg
+  rw [hW] at hc
+  rw [hc]
+  have h64 : L.n ≤ 64 := by have := hadm.2.1; simp only [Whir.maxLogStack] at this; omega
+  have hl₀ : (runA L p t₀ dg ys).2.2.length = ys.length := by
+    have := log_W L p F t₀ dg
+    rwa [hW] at this
+  have hout : ∀ t, hd L p t dg ys = .inr (runA L p t dg ys).1.1 := fun t ↦ by
+    have := hd_run_ge L p t dg ys ys.length le_rfl (by rw [runA_logLength L p t t₀, hl₀])
+    rwa [List.take_length] at this
+  have ho₀ : (runA L p t₀ dg ys).1.1 = o := Sum.inr.inj ((hout t₀).symm.trans ho)
+  have h12' : (runA L p t₁ dg ys).1.1 = (runA L p t₂ dg ys).1.1 :=
+    Sum.inr.inj ((hout t₁).symm.trans (h12.trans (hout t₂)))
+  -- the path and the proof
+  have hsh : ∀ t, (runA L p t dg ys).1.1.2.isNone = (runA L p t₀ dg ys).1.1.2.isNone ∧
+      (runA L p t dg ys).1.2.2.2 = (runA L p t₀ dg ys).1.2.2.2 := fun t ↦ by
+    obtain ⟨⟨h1, -, -, h3⟩, -⟩ := postA_shape L p t t₀ (Array.ofFn dg) (ys, []) (ys, []) rfl
+    exact ⟨h1, h3⟩
+  obtain ⟨pr, hpr⟩ : ∃ pr, (runA L p t₁ dg ys).1.1.2 = some pr := by
+    have h1 := (hsh t₁).1
+    rw [ho₀] at h1
+    cases hX : (runA L p t₁ dg ys).1.1.2 with
+    | none =>
+      rw [hX] at h1
+      cases h : o.2 <;> simp_all
+    | some pr => exact ⟨pr, rfl⟩
+  have hpr₂ : (runA L p t₂ dg ys).1.1.2 = some pr := by rw [← h12', hpr]
+  obtain ⟨hq₁, rest₁, hops₁⟩ := runA_openings L hadm p t₁ dg ys pr hpr
+  obtain ⟨-, rest₂, hops₂⟩ := runA_openings L hadm p t₂ dg ys pr hpr₂
+  rw [(hsh t₁).2] at hq₁ hops₁
+  rw [(hsh t₂).2] at hops₂
+  set τ₀ := (runA L p t₀ dg ys).1.2.2.2
+  have hmap : (openQ τ₀).map (treeA L t₁ (qA L dg ys).1).opening =
+      (openQ τ₀).map (treeA L t₂ (qA L dg ys).1).opening :=
+    (List.append_inj (hops₁.symm.trans hops₂) (by simp)).1
+  have hj : j.val < (openQ τ₀).length := by rw [hq₁]; exact j.isLt
+  have hop := congrArg (fun l ↦ l[j.val]?) hmap
+  simp only [List.getElem?_map, List.getElem?_eq_getElem hj, Option.map_some, Option.some.injEq] at hop
+  have hrow := congrArg Opening.leaf hop
+  simp only [Tree.opening, treeA] at hrow
+  rw [stackWordFast_table h64, stackWordFast_table h64] at hrow
+  have he : L.n - laneFold + logInvRate = L.n - 5 := by
+    have := hadm.1; simp only [Whir.minLogStack] at this; simp only [laneFold, logInvRate]; omega
+  rw [he] at hrow
+  funext i
+  simp only [leaf, pathCoins, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
+  rw [hrow]
+
+/-- **The honest prover's facts** at every admissible size. -/
+theorem proverFacts (hadm : Whir.Admissible L.n logInvRate) (p : Fin L.dv → E) : ProverFacts L p (q0 L.n) :=
+  proverFacts_of_reveal L hadm p (pf_reveal L hadm p)
+
 end
+
+/-- info: 'V5zCore.PlainZkTable.proverFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms proverFacts
 
 end V5zCore.PlainZkTable
