@@ -3,6 +3,7 @@
 -- simulated commitment, from the potential of `λ`'s shape (`SimCoinsGood`), its drift (`SimCoinsDrift`), the
 -- claim's chain (`SimCoinsDet`) and the opening's calls before `λ` (`SimCoinsP1`).
 import ZK5End.SimCoinsP1
+import ZK5End.IdealPre
 
 /-!
 # `RestGrind`: the grinding of `λ` after the commitment
@@ -234,6 +235,112 @@ theorem open_le (Eg E' : Edges) (root : Digest) (hR : RootFresh Eg root) (G : E 
         rw [add_assoc (phiRel Eg φ E' + expect uState h)]
         exact add_le_add (add_le_add (phiRel_le_potF _ _ _ _) le_rfl) le_rfl
 
+/-! ### `RestGrind` -/
+
+/-- **`RestGrind`'s error**: `(Q + kP1 n) εstep Mt + 3 Mt / 2^1600`, `Mt = M + Q + kP1 n`. -/
+def εrest (n Q M : ℕ) : ℝ≥0∞ :=
+  ((Q : ℝ≥0∞) + kP1 n) * εstep (M + Q + kP1 n) + 3 * ((M + Q + kP1 n : ℕ) : ℝ≥0∞) * nInv
+
+theorem one_le_of_big {Mt : ℕ} (h : ¬ 2 * Mt ≤ Fintype.card KeccakState) : 1 ≤ 3 * (Mt : ℝ≥0∞) * nInv := by
+  have hN : (Fintype.card KeccakState : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 Fintype.card_pos.ne'
+  have hNt : (Fintype.card KeccakState : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
+  have h2 : (Fintype.card KeccakState : ℝ≥0∞) ≤ 3 * Mt := by
+    have : Fintype.card KeccakState ≤ 3 * Mt := by omega
+    exact_mod_cast this
+  calc (1 : ℝ≥0∞) = Fintype.card KeccakState * nInv := (ENNReal.mul_inv_cancel hN hNt).symm
+    _ ≤ 3 * Mt * nInv := by gcongr
+
+set_option maxHeartbeats 1000000 in
+/-- **The grinding of `λ` after the commitment.** -/
+theorem restGrind (L : V5zCore.Layout) : RestGrind L (εrest L.n) := by
+  classical
+  intro σ mid Q M Eg w o g hg hEg hR hQ
+  set Mt := M + Q + kP1 L.n with hMt
+  have hv : expect ((lamRest L w o mid).run' (Eg, [])) (lamVal g) ≤ 1 :=
+    expect_le_one _ _ (lamVal_le_one g hg)
+  by_cases hbig : 2 * Mt ≤ Fintype.card KeccakState
+  swap
+  · refine hv.trans ((one_le_of_big hbig).trans ?_)
+    unfold εrest
+    exact le_add_left (le_add_left le_rfl)
+  set G : E → ℝ≥0∞ := g (zf w.z) with hGdef
+  set h : KeccakState → ℝ≥0∞ := fun y ↦ G (challengeOf y) with hhdef
+  have hh : ∀ y, h y ≤ 1 := fun y ↦ hg _ _
+  unfold lamRest
+  rw [run'_bind_eq]
+  refine (expect_bind_le_fun _ _ _ (fun p ↦ potF Eg w.root h p.2.1 + (expect uState h + εopen L.n Mt))
+    fun p hp ↦ ?_).trans ?_
+  · obtain ⟨hlen, h2⟩ := GlueW.liftSim_len _ Q (hQ _) (Eg, []) p hp
+    have hs : p.2 = (p.2.1, []) := Prod.ext rfl h2
+    rcases p with ⟨_ | ⟨st, c, claim⟩, s'⟩
+    · simp only [StateT.run'_eq, StateT.run_pure, map_pure, expect_pure, lamVal]
+      exact zero_le
+    · simp only
+      split_ifs with hcond
+      · have hs' : s' = (s'.1, []) := Prod.ext rfl (by simpa using h2)
+        rw [hs', run'_map_eq, expect_map, lamPre_lift, StateT.run'_eq, liftSim, simulateQ_progOracle_nil,
+          Functor.map_map, expect_map]
+        have := open_le Eg s'.1 w.root hR G (fun e ↦ hg _ _) c claim hcond.1 L.n hcond.2 Mt
+          (by simp at hlen; omega) hbig
+        exact this.trans_eq (add_assoc _ _ _)
+      · simp only [StateT.run'_eq, StateT.run_pure, map_pure, expect_pure, lamVal]
+        exact zero_le
+  · rw [expect_add, expect_const]
+    have hd := drift_liftSim (potF Eg w.root h) (expect uState h + εstep Mt) Mt
+      (fun t E hE ↦ (step_pot Eg w.root h hh t E (by omega)).trans
+        (add_le_add le_rfl (mul_le_mul' le_rfl (add_le_add le_rfl (εstep_mono (by omega))))))
+      (mid ⟨w.root, o w.z⟩) Q (hQ _) Eg (by omega)
+    rw [potF_base, zero_add] at hd
+    have havg : expect uState h = avgL g w.z := by
+      rw [hhdef, expect_uState_chal]
+      rfl
+    rw [havg] at hd ⊢
+    calc expect ((liftSim (mid ⟨w.root, o w.z⟩)).run (Eg, [])) (fun p ↦ potF Eg w.root h p.2.1) +
+          (avgL g w.z + εopen L.n Mt)
+        ≤ Q * (avgL g w.z + εstep Mt) + (avgL g w.z + εopen L.n Mt) := add_le_add hd le_rfl
+      _ = (Q + 1) * avgL g w.z + (Q * εstep Mt + εopen L.n Mt) := by ring
+      _ ≤ (Q + 1) * avgL g w.z + εrest L.n Q M := by
+        gcongr
+        unfold εopen εrest
+        rw [← hMt]
+        calc (Q : ℝ≥0∞) * εstep Mt + ((Mt : ℕ) * nInv + kP1 L.n * εstep Mt)
+            = (Q + kP1 L.n) * εstep Mt + 1 * (Mt : ℝ≥0∞) * nInv := by ring
+          _ ≤ (Q + kP1 L.n) * εstep Mt + 3 * (Mt : ℝ≥0∞) * nInv := by gcongr; norm_num
+
+/-! ### `PreLam` at any layout -/
+
+/-- **`PreLam`, closed**: `εpre Q Qpre = εz L.n Qpre + εrootPre L.n Qpre + εrest L.n Q (Qpre + 2^height L.n + L.n)`. -/
+theorem preLam (L : V5zCore.Layout) (hh : 1 ≤ height L.n) (hn : L.n ≤ 256) (nq : ℕ) (good : List E → Prop) :
+    PreLam L nq good (fun Q Qpre ↦ εz L.n Qpre + εrootPre L.n Qpre +
+      εrest L.n Q (Qpre + 2 ^ height L.n + L.n)) :=
+  preLam_of_core L (coreGrind_of_rest L hh hn (restGrind L)) nq good
+
+/-- **`PreLam` at `W`.** -/
+theorem preLam_W (nq : ℕ) (good : List E → Prop) :
+    PreLam wLayout nq good (fun Q Qpre ↦ εz wLayout.n Qpre + εrootPre wLayout.n Qpre +
+      εrest wLayout.n Q (Qpre + 2 ^ height wLayout.n + wLayout.n)) :=
+  preLam wLayout (by rw [show wLayout.n = 26 from rfl, height_26]; omega) (by rw [show wLayout.n = 26 from rfl]; omega)
+    nq good
+
+/-- **`PreLam` at `T`.** -/
+theorem preLam_T (nq : ℕ) (good : List E → Prop) :
+    PreLam tLayout nq good (fun Q Qpre ↦ εz tLayout.n Qpre + εrootPre tLayout.n Qpre +
+      εrest tLayout.n Q (Qpre + 2 ^ height tLayout.n + tLayout.n)) :=
+  preLam tLayout (by rw [show tLayout.n = 28 from rfl, height_28]; omega) (by rw [show tLayout.n = 28 from rfl]; omega)
+    nq good
+
 end
 
 end V5z.StepWT
+
+/-- info: 'V5z.StepWT.restGrind' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.restGrind
+
+/-- info: 'V5z.StepWT.preLam_W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.preLam_W
+
+/-- info: 'V5z.StepWT.preLam_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.preLam_T
