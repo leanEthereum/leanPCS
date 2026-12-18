@@ -6,6 +6,7 @@ import Evm5
 import Kc5Circuit
 import Completeness5
 import V5z.Stream
+import SE5
 
 /-!
 # v5z's end theorems
@@ -26,6 +27,10 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
   the same with a pre-proof phase (the distinguisher's queries before the proof, its statement and witness chosen
   after them), within `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre`; `zeroKnowledge_of_pre`: it
   contains the one-proof statement.
+* `simulationExtractable`, `simulationExtractable_exists`, `seExperiment5_view` (`SE5`): simulation-extractability
+  with **no hypothesis**, the challenge proof verified without the simulator's programmed edges; error
+  `(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` for `Q + k · 2^32 ≤ 2^63` (`k` simulated proofs, `Q` calls). Not
+  covered: a challenge proof whose verification passes through a programmed edge (`docs/membership/V5Z.md` §6).
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
 * `completeness`, `completenessBound` (`Completeness5`): the honest prover is rejected with probability at most
   `2^-166`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
@@ -367,6 +372,51 @@ theorem zeroKnowledge_plainWhir_multi_exists (hW : C5.WiringCheck5) :
       V5z.Multi.ZeroKnowledgeMulti5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle ζ :=
   ⟨V5z.Multi.ζMulti, fun k Q h ↦ by unfold V5z.Multi.ζMulti; rw [ite_eq_left_iff.mpr (fun h' ↦ absurd h h')], zeroKnowledge_plainWhir_multi hW⟩
 
+/-- **v5z is simulation-extractable, the challenge proof verified on the permutation's own edges**
+(`V5z.SE.simulationExtractable`, `formal/SE5`), with **no hypothesis** (not even `WiringCheck5`). The adversary
+(`V5z.SE.SEAdv5`) is given the index commitment and interleaves, adaptively, at most `Q` calls of `π`, `π⁻¹` with at
+most `k` requests for simulated proofs of statements of its choice (true or false, no witness), answered by
+`simulator5`; every call (the adversary's, the simulations', the verifier's) is answered by `progOracle` from one
+state (`V5z.SE.seExperiment5`; read without its record it is the natural experiment, `seExperiment5_view`). It wins
+(`V5z.SE.BreaksSE5`) if `verifier5` accepts its statement and proof, **none of the verifier's calls of `π` is
+answered by a programmed edge** (`touched = false`), and the straight-line extractor `extractor5` (knowledge
+soundness's) finds no witness, reading the setup's evaluations and the record of the experiment's calls of `π`,
+`π⁻¹`: the adversary's, the simulator's own and the verifier's, the first of each per direction, without the calls a
+programmed edge answered (it reads no programmed edge, no coin of the simulator, no fake table). No freshness is
+asked: a simulated proof verifies only through its programmed leaves, so returning one does not win. Error
+`V5z.SE.seErr k Q`: knowledge soundness's `ksBound5` at `Q + k · Csim + QV` calls, plus the private emulation's
+coupling (`Qπ · k · Pmax · cInv`) and the simulated proofs' bad programming (`(Q + (Csim + Pmax) k) · βcall`).
+Proof: the private emulation of the programming (`V5z.Multi.layerF`) is a knowledge-soundness adversary
+(`V5z.SE.advKS`); the coupling (`V5z.Multi.close_core`) moves the experiment to it; where the challenge proof's
+verification avoids the programmed edges, its verdict is replayed on the real permutation and the extractor's input
+is the adversary's transcript.
+
+**Scope.** Not covered: the fully programmable notion, where the challenge proof may verify through a programmed edge
+(an opened leaf of a simulated proof reused in the challenge proof); there the reduction to knowledge soundness does
+not apply and the needed extraction argument in the programmed model is not proved. Strong simulation-extractability
+fails in that notion (`docs/membership/V5Z.md` §6). -/
+theorem simulationExtractable : V5z.SE.SimulationExtractable5 V5z.SE.seErr :=
+  V5z.SE.simulationExtractable
+
+/-- **`simulationExtractable` with its error in closed form** (`V5z.SE.seErr_le`): for `Q + k · 2^32 ≤ 2^63`,
+`(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` (about `2^-103` at `Q = 2^23`, `k = 0`; `2^-62` at `Q = 2^63`). No
+hypothesis. -/
+theorem simulationExtractable_exists :
+    ∃ ε : ℕ → ℕ → ℝ≥0∞,
+      (∀ k Q, Q + k * 2 ^ 32 ≤ 2 ^ 63 → ε k Q ≤ ((Q + k * 2 ^ 31 + 2 ^ 23 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 126)⁻¹ +
+        ((2 : ℝ≥0∞) ^ 234)⁻¹) ∧
+      V5z.SE.SimulationExtractable5 ε :=
+  ⟨V5z.SE.seErr, fun _ _ h ↦ by
+    rw [V5z.Assemble.inv_two_pow, V5z.Assemble.inv_two_pow]
+    exact V5z.SE.seErr_le h, simulationExtractable⟩
+
+/-- **The simulation-extractability experiment is the natural one** (`V5z.SE.seExperiment5_view`): its statement,
+proof and verdict are those of the setup, the adversary against `progOracle` and `simulator5` on one state, then
+`verifier5` over `progOracle` on the same state. -/
+theorem seExperiment5_view (B : V5z.SE.SEAdv5) :
+    (fun z ↦ (z.1.stmt, z.1.proof, z.1.accepted)) <$> V5z.SE.seExperiment5 B = V5z.SE.seNatural B :=
+  V5z.SE.seExperiment5_view B
+
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
 
@@ -614,3 +664,15 @@ end V5z.End
 /-- info: 'V5z.End.zeroKnowledge_plainWhir_multi_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.zeroKnowledge_plainWhir_multi_exists
+
+/-- info: 'V5z.End.simulationExtractable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.simulationExtractable
+
+/-- info: 'V5z.End.simulationExtractable_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.simulationExtractable_exists
+
+/-- info: 'V5z.End.seExperiment5_view' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.seExperiment5_view

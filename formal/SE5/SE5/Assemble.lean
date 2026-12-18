@@ -56,8 +56,8 @@ theorem queryCost_setup : QueryCostAtMost (setupWith5 queryPermutation) permutat
 theorem seExperiment5_eq (B : SEAdv5) :
     seExperiment5 B = (liftSim (setupWith5 queryPermutation)).run simS₀ >>= fun z ↦
       (fun o ↦ (o, Tree.evaluations z.1.1)) <$> (simulateQ trueF (seProg B z.1.2)).run' z.2 := by
-  simp only [seExperiment5, StateT.run'_eq, StateT.run_bind, map_bind, StateT.run_pure, map_pure,
-    Functor.map_map, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply]
+  simp only [seExperiment5, StateT.run'_eq, StateT.run_bind, StateT.run_pure, map_eq_bind_pure_comp, bind_assoc,
+    pure_bind, Function.comp_apply]
 
 /-- **Knowledge soundness's experiment, the setup drawn first.** -/
 theorem soundnessExperiment5_eq (A : Adversary5) :
@@ -137,7 +137,7 @@ theorem seErr_le {k Q : ℕ} (h : Q + k * 2 ^ 32 ≤ 2 ^ 63) :
   have hL : Lm k Q ≤ 2 ^ 100 := by
     unfold Lm; rw [QS_eq, h2, h3]; omega
   unfold seErr
-  rw [if_pos (by omega)]
+  simp only [show Lm k Q < 2 ^ 1600 by omega, ↓reduceIte]
   have hks := Soundness5.ksBound5_le (Q + k * Csim + QV) (by rw [h2]; omega)
   have hA : ((Q + k * Csim + QV + 2 ^ 22 : ℕ) : ℝ≥0∞) ≤ ((Q + k * 2 ^ 31 + 2 ^ 23 : ℕ) : ℝ≥0∞) := by
     rw [h2]; exact_mod_cast (show Q + k * 1224442758 + QV + 2 ^ 22 ≤ Q + k * 2 ^ 31 + 2 ^ 23 by omega)

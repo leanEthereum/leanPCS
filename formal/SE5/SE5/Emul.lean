@@ -52,14 +52,6 @@ theorem exists_not_mem_of_length {α : Type} [Fintype α] [DecidableEq α] (l : 
   have h2 := List.toFinset_card_le l
   omega
 
-theorem not_mem_of_uniformAvoiding {α : Type} [Fintype α] [DecidableEq α] [SampleableType α] {l : List α}
-    (h : ∃ y, y ∉ l) {a : α} (ha : a ∈ support (uniformAvoiding l)) : a ∉ l := by
-  unfold uniformAvoiding at ha
-  rw [dif_pos h] at ha
-  simp only [support_map, Set.mem_image] at ha
-  obtain ⟨b, -, rfl⟩ := ha
-  exact b.2
-
 theorem lazy_fwd (x : KeccakState) (S : PE) {a : KeccakState} {b : PE}
     (h : (a, b) ∈ support ((lazyRandomPermutation (.forward x)).run S)) :
     forwardLookup b x = some a ∧ Ext S b ∧ b.length ≤ S.length + 1 := by
@@ -87,8 +79,7 @@ theorem lazy_inv (y : KeccakState) (S : PE) (hS : S.length < Fintype.card Keccak
     have hex := exists_not_mem_of_length (S.map Prod.fst) (by rw [List.length_map]; exact hS)
     have hnot : c ∉ S.map Prod.fst := by
       unfold uniformAvoiding at hc
-      rw [dif_pos hex] at hc
-      simp only [support_map, Set.mem_image] at hc
+      simp only [hex, ↓reduceDIte, support_map, Set.mem_image] at hc
       obtain ⟨d, -, rfl⟩ := hc
       exact d.2
     refine ⟨fun a' b' h' ↦ ?_, by simp⟩

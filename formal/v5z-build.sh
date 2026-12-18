@@ -21,7 +21,7 @@ export PATH="$HOME/.elan/bin:$PATH"
 export LEAN_NUM_THREADS="${V5Z_JOBS:-${LEAN_NUM_THREADS:-8}}"
 
 libs="V5zCore ZkAlg PlainView WhirView MerkleHide Coupling MaskBad MaskHA MaskKer N2Claims PlainZkTable Zk5Reveal \
-Zk5FS Kc5 Kc5Cantor Kc5Circuit PcsQuotient5 ComposePcs5 PcsBridge5 SoundPcs5 Soundness5 Completeness5 ZK5End Evm5 \
+Zk5FS Kc5 Kc5Cantor Kc5Circuit PcsQuotient5 ComposePcs5 PcsBridge5 SoundPcs5 Soundness5 Completeness5 ZK5End SE5 Evm5 \
 V5z"
 exes="membership-v5z-differential membership-p5z-check membership-v5z-wiring-check membership-sigma-agree \
 kc5-dump-circuit"
