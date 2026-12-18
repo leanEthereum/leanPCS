@@ -240,3 +240,69 @@ fn d16_k320_on_random_inputs() {
     }
     println!("{:?}", f.stats);
 }
+
+/// `Sponge::k320` (from the adversarial review of the leanPCS switch) on every message length `0 ..= 420` bytes, around
+/// the 5- and 6-block boundaries and at π1's claims' lengths (`90 + 24n` bytes), the bits of several kinds (a copy in
+/// the first block; after it, a fused bit, a plain bit through an XOR unit, or a constant): the circuit holds and the
+/// payloads are `pcs_claim::lean_pcs::k320`'s.
+#[test]
+fn d16_k320_at_all_lengths() {
+    let mut seed = 0x1234_5678_9abc_def1u64;
+    let mut lens: Vec<usize> = (0..=420).collect();
+    lens.extend(540..=548);
+    lens.extend(676..=684);
+    lens.extend([738, 714, 642, 762, 810, 815, 816, 817, 858]);
+    let mut checked = 0;
+    for batch in lens.chunks(40) {
+        let messages: Vec<Vec<u8>> =
+            batch.iter().map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect()).collect();
+        let mut b = Builder::new(LOG_WIDTH);
+        let mut sponge = Sponge::new(&mut b);
+        let mut bools = Bools::new(&mut b);
+        let mut copies = super::units::Copies::new(&mut b);
+        let mut payloads = Vec::new();
+        for m in &messages {
+            let bits: Vec<Bit> = m
+                .iter()
+                .flat_map(|byte| (0..8).map(move |j| byte >> j & 1 == 1))
+                .enumerate()
+                .map(|(i, bit)| {
+                    if i < super::keccak::RATE_BITS {
+                        Bit::V(bools.bit_and_copy(&mut b, bit).1)
+                    } else {
+                        match xorshift(&mut seed) % 4 {
+                            0 => Bit::V(bools.bit(&mut b, bit)),
+                            1 => {
+                                if bit {
+                                    Bit::One
+                                } else {
+                                    Bit::Zero
+                                }
+                            }
+                            _ => {
+                                let (v, slot) = bools.bit_fused(&mut b, bit);
+                                sponge.fused.insert(v, slot);
+                                Bit::V(v)
+                            }
+                        }
+                    }
+                })
+                .collect();
+            payloads.push(sponge.k320(&mut b, &mut copies, &bits));
+        }
+        assert_eq!(sponge.close_fused(&mut b), 0);
+        let f = b.finish();
+        assert_eq!(f.circuit.check(&f.witness, &no_public()), Ok(()), "every pull equals its push");
+        for (m, p) in messages.iter().zip(&payloads) {
+            let mut got = [0u8; 40];
+            for (i, &v) in p.iter().enumerate() {
+                let w = f.words[v as usize];
+                assert!(w == K(0) || w == K(1));
+                got[i / 8] |= (w.0 as u8) << (i % 8);
+            }
+            assert_eq!(got, pcs_claim::lean_pcs::k320(m), "K320 of {} bytes", m.len());
+            checked += 1;
+        }
+    }
+    println!("K320 agrees on {checked} lengths");
+}
