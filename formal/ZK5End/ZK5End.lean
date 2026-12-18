@@ -41,9 +41,12 @@ import ZK5End.CostFlagAxioms
 import ZK5End.LeafProgOpen
 import ZK5End.MaskSwap
 import ZK5End.AdaptCutStatic
+import ZK5End.AdaptCutDrive
 import ZK5End.AdaptGlueW
 import ZK5End.GoodPoints
 import ZK5End.SurjZ
+import ZK5End.AdaptCutFrozen
+import ZK5End.AdaptCutMid
 import ZK5End.AdaptCutYs
 import ZK5End.AdaptCutAll
 import ZK5End.AdaptCutLeaf
@@ -51,3 +54,5 @@ import ZK5End.MerkleTagged
 import ZK5End.FlagGame
 import ZK5End.FlagRun
 import ZK5End.FlagStep
+import ZK5End.ProverSwapCost
+import ZK5End.ProverSwap
