@@ -198,7 +198,7 @@ theorem cutCore_W (hV : GlueV wLayout PlainZkTable.N2W nqW)
   have hq : ((Q₁ + Q₂ + qpc wLayout.n + qpo wLayout.n : ℕ) : ℝ≥0∞) ≤
       ((Q + qpc wLayout.n + qpo wLayout.n : ℕ) : ℝ≥0∞) := Nat.cast_le.2 (by omega)
   unfold cutW
-  exact add_le_add (add_le_add (add_le_add (add_le_add le_rfl (mul_le_mul_left' (mul_le_mul_right' hq _) _))
+  exact add_le_add (add_le_add (add_le_add (add_le_add le_rfl (mul_le_mul' le_rfl (mul_le_mul' hq le_rfl)))
     le_rfl) le_rfl) le_rfl
 
 /-- **`CutCore` at `T`**: C0 ≈ C1 ≈ C2 ≈ C3. -/
@@ -217,7 +217,7 @@ theorem cutCore_T (hV : GlueV tLayout PlainZkTable.N2T nqT)
   have hq : ((Q₁ + Q₂ + qpc tLayout.n + qpo tLayout.n : ℕ) : ℝ≥0∞) ≤
       ((Q + qpc tLayout.n + qpo tLayout.n : ℕ) : ℝ≥0∞) := Nat.cast_le.2 (by omega)
   unfold cutT
-  exact add_le_add (add_le_add (add_le_add (add_le_add le_rfl (mul_le_mul_left' (mul_le_mul_right' hq _) _))
+  exact add_le_add (add_le_add (add_le_add (add_le_add le_rfl (mul_le_mul' le_rfl (mul_le_mul' hq le_rfl)))
     le_rfl) le_rfl) le_rfl
 
 /-- **`AdaptOne`'s error at `W`**: the cut core's and `FlagStep`'s. -/
