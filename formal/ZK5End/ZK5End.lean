@@ -38,3 +38,5 @@ import ZK5End.AdaptCutStatic
 import ZK5End.AdaptGlueW
 import ZK5End.GoodPoints
 import ZK5End.SurjZ
+import ZK5End.AdaptCutYs
+import ZK5End.AdaptCutAll
