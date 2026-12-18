@@ -225,6 +225,42 @@ theorem until_bad (nxt0 nxt : List KeccakState → KeccakState ⊕ Out)
       · rw [drv_succ_out nxt k h o hn, drv_succ_out _ k h o (hf.trans hn), hf, pure_bind, pure_bind, hfin ((nxt h).getRight?, h) hb]
         exact le_self_add
 
+/-- **The frozen swap, the other way**: the frozen run is within the run of `nxt` plus the flag's probability. -/
+theorem until_bad_symm (nxt0 nxt : List KeccakState → KeccakState ⊕ Out)
+    (fin finF : Option Out × List KeccakState → StateT SimState ProbComp Bool)
+    (hfin : ∀ p, ¬ anyBad bad p.2 → finF p = fin p) :
+    ∀ (k : ℕ) (h : List KeccakState) (s : SimState),
+      Pr{let b ← (drv (frz bad nxt0 nxt) k h >>= finF).run' s}[b = true] ≤
+        Pr{let b ← (drv nxt k h >>= fin).run' s}[b = true] +
+          Pr{let b ← (drv nxt k h >>= flagEnd bad).run' s}[b = true] := by
+  classical
+  intro k
+  induction k with
+  | zero =>
+    intro h s
+    by_cases hb : anyBad bad h
+    · rw [drv_flag_one bad nxt 0 h s hb]
+      exact (prEvent_le_one _).trans le_add_self
+    · have hf : frz bad nxt0 nxt h = nxt h := by simp [frz, hb]
+      rw [drv_zero, drv_zero, hf, pure_bind, pure_bind, hfin ((nxt h).getRight?, h) hb]
+      exact le_self_add
+  | succ k ih =>
+    intro h s
+    by_cases hb : anyBad bad h
+    · rw [drv_flag_one bad nxt (k + 1) h s hb]
+      exact (prEvent_le_one _).trans le_add_self
+    · have hf : frz bad nxt0 nxt h = nxt h := by simp [frz, hb]
+      rcases hn : nxt h with x | o
+      · rw [drv_succ_call nxt k h x hn, drv_succ_call _ k h x (hf.trans hn), bind_assoc, bind_assoc, bind_assoc,
+          prEvent_run'_bind, prEvent_run'_bind, prEvent_run'_bind, ← ENNReal.tsum_add]
+        refine ENNReal.tsum_le_tsum fun p ↦ ?_
+        rw [← mul_add]
+        gcongr
+        exact ih _ _
+      · rw [drv_succ_out nxt k h o hn, drv_succ_out _ k h o (hf.trans hn), hf, pure_bind, pure_bind,
+          hfin ((nxt h).getRight?, h) hb]
+        exact le_self_add
+
 end Frozen
 
 end
