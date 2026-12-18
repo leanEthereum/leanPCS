@@ -36,3 +36,5 @@ import ZK5End.LeafProgOpen
 import ZK5End.MaskSwap
 import ZK5End.AdaptCutStatic
 import ZK5End.AdaptGlueW
+import ZK5End.GoodPoints
+import ZK5End.SurjZ

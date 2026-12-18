@@ -131,6 +131,19 @@ coordinates, the index's to `24`, `T`'s to `28`), which changes nothing at the r
   calls before the opened leaves are programmed (none reaches a leaf's chain but by a first-block guess), and the
   disintegration of the run after the proof into the classes `close_all_open` takes.
 
+**The good points and the out-of-domain point** (`ZK5End.GoodPoints`, `ZK5End.SurjZ`), for `CutCore`'s hybrids:
+
+- **The deployed `good`**: `goodW = LayoutGood wLayout N2W`, `goodT = LayoutGood tLayout N2T` (the layout's points
+  `List.ofFn (L.point p)` at data points meeting (N2)); `masksInvisibleAt_W`, `masksInvisibleAt_T`
+  (`MasksInvisibleAt`, from `MasksInvisible`); `claims_good`: the verifier's witness and copy claims are good for
+  `s ∉ K`.
+- **`prEvent_simCommitPre_le`**: an event `R` of `simCommitPre μ`'s point, run from `(E₀, [])` with `|E₀| ≤ Qpre`,
+  has probability at most `Pr_{z ← iidE μ}[R z] + εz μ Qpre`, `εz μ Qpre = (height μ + μ) · δq (Qpre + 2^height μ + μ)`
+  (the tracked spine, `badB_simPreF`, from any state; the ideal run, `IdealLe.simPre`). **`prSurjZ_W`**,
+  **`prSurjZ_T`** (`cutSwap_of_static`'s `Pr[surjB L z = false]`) and `prNotGW_W`, `prNotGT_T`: at most
+  `3 · 2^-128 + εzW Qpre` (`47 · δq (Qpre + 2^21 + 26) ≤ (Qpre + 2^22) · 2^-185`), `3 · 2^-128 + εzT Qpre`
+  (`51 · δq (Qpre + 2^23 + 28) ≤ (Qpre + 2^24) · 2^-185`).
+
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
 `formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
 hypothesis, true by evaluation); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
