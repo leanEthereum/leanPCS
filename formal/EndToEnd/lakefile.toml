@@ -616,8 +616,10 @@ globs = ["Zk5FS", "Zk5FS.+"]
 leanOptions = { warningAsError = true }
 
 # v5z's end theorems in one library (`formal/V5z`): `V5z.End.knowledgeSoundness`, `ksBound_le`, `zeroKnowledge`,
-# `contract_iff_verifier`, `poleCondition`, restated from `Soundness5`, `ZK5End`, `Evm5`, `Kc5Circuit` with their
-# hypotheses and axiom checks. `formal/v5z-build.sh` builds it with every v5z library.
+# `contract_iff_verifier`, `poleCondition`, `completeness`, restated from `Soundness5`, `ZK5End`, `Evm5`,
+# `Kc5Circuit`, `Completeness5` with their hypotheses and axiom checks; with `V5z/Coins.lean` (one coin sampler for
+# completeness and zero knowledge) and `V5z/Stream.lean` (the deployed ChaCha12 coins read from an ideal stream).
+# `formal/v5z-build.sh` builds it with every v5z library.
 [[lean_lib]]
 name = "V5z"
 srcDir = "../V5z"

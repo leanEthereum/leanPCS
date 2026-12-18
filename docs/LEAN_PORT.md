@@ -20,15 +20,17 @@ about `2^-89 + Q · 2^-119`, 119 bits as `Q/ε`; all three steps of its hybrid c
 hypothesis, `WiringCheck5` (the `b` correction's denominator a nonzero quadratic in `α`), evaluated by
 `lake exe membership-v5z-wiring-check` (it holds). Zero knowledge is about one proof, the distinguisher's queries
 after it, and with a pre-proof phase (`V5z.End.zeroKnowledge_plainWhir_pre`: `Qpre` calls before the proof, the
-statement and witness chosen from them; the bound at `N = Q + Qpre`, constant `2^-109`), the prover's coins uniform
-(the Rust's come from ChaCha12, so deployed zero knowledge is computational).
+statement and witness chosen from them; the bound at `N = Q + Qpre`, constant `2^-109`). Completeness and zero
+knowledge are stated for one coin sampler and one prover run (`V5z.End.samplers_eqd`,
+`completeness_shared`); the deployed coins (ChaCha12 under a Keccak-256 KDF, `RunCoins.ofKey`) are proved read from the
+keystream at distinct positions (`deployed_coins`, `enc_injective`, `deployed_prove`) and the deployed prover zero
+knowledge with an ideal stream (`zeroKnowledge_plainWhir_stream`), so deployed zero knowledge rests only on ChaCha12's
+pseudorandomness under the KDF's key (computational, outside the model).
 What remains:
 
 - **`WiringCheck5`** by a kernel proof (the kernel cannot run the transforms of `2^24` points it takes).
 - **Zero knowledge's floor** `2^-89`: the grinding of `λ` charged on the reductions' calls after the tested table's
   commitment (`formal/ZK5End/README.md`, "The bound").
-- The two coin samplers (`PcsQuotient5.sampleCoins5` for completeness, `V5z.sampleCoins5` for zero knowledge) are
-  both uniform `Coins5` but different programs; no lemma equates their laws.
 - Zero knowledge for several proofs; simulation-extractability (the superseded protocol also lacks a pre-proof
   phase).
 
@@ -78,7 +80,7 @@ The superseded membership protocol's writers are removed with its Rust; its Lean
 | writer | Lean file | state |
 |---|---|---|
 | `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`) | `formal/Evm5/Evm5/Graph.lean` | v5z's graph: the deployed contract's |
-| `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | v5z's streams and three claims |
+| `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | v5z's streams, three claims and the honest prover's three openings (raw form) |
 | `crates/membership/quotient/examples/dump_v5z_circuit.rs` | `formal/Kc5Circuit`'s `kc5-dump-circuit` | v5z's padded wiring |
 | (removed with the superseded protocol's Rust) `crates/membership/evm/src/lean.rs` | `formal/Implementation/Graph.lean`, `Implementation/Diff.lean`'s inputs | the superseded graph: 537 nodes, 39 output words, three claims (frozen, no generator left; `Evm5` imports `Implementation`) |
 | (removed) `crates/membership/quotient/examples/statement_vectors.rs` | `formal/Statement`'s `membership-differential` | the superseded protocol's streams and claims (frozen vectors) |

@@ -96,12 +96,24 @@ check (`V5z/End.lean`).
   (`V5z.Assemble.ζPre_expr_le`): the pre-proof calls count like the post-proof ones. It contains the one-proof
   statement (`V5z.zeroKnowledgeWith5_of_pre`, at `Qpre = 0`). Neither has a second proof under the same `π` or
   simulation-extractability. The model is one lazily sampled uniform permutation of Keccak-f[1600] (`π`, `π⁻¹`),
-  programmed by the simulator (`progOracle`); the relation uses the real Keccak-256. The prover's coins are uniform in
-  the theorem; the Rust derives the masks and padding words with ChaCha12 keyed by a Keccak-256 KDF
-  (`Randomness::derive`), so deployed zero knowledge is computational (and the KDF uses the Keccak-f the model
-  idealises). The completeness experiment draws its coins by `PcsQuotient5.sampleCoins5` (one list of uniform words,
-  the padding rows interleaved), the zero-knowledge one by `V5z.sampleCoins5` (`X`, `Y`, `C`, then the masks, each a
-  block): both are uniform `Coins5`, but they are different programs and no lemma equates their laws.
+  programmed by the simulator (`progOracle`); the relation uses the real Keccak-256. **One sampler** (`V5z/Coins.lean`):
+  completeness's coins (`PcsQuotient5.sampleCoins5`: one list of uniform words, the padding rows interleaved) and zero
+  knowledge's (`V5z.sampleCoins5`: `X`, `Y`, `C`, then the masks) are equal in law (`V5z.End.samplers_eqd`: both
+  uniform on `Coins5`, proved at generic sizes), interchangeable in any run against the lazy permutation
+  (`V5z.Coins.sampler_swap`); zero knowledge's real experiment is one prover run `V5z.Coins.realProof5` then the
+  distinguisher (`V5z.End.realExperiment5_eq`), and `V5z.End.completeness_shared` states completeness (`≤ 2^-166`,
+  under `WiringCheck5`) for that same run followed by the verifier. **The deployed coins** (`V5z/Stream.lean`): the
+  Rust derives the masks and padding words with ChaCha12 keyed by a Keccak-256 KDF (`Randomness::derive`;
+  `RunCoins.ofKey`). `V5z.End.deployed_coins`: `RunCoins.ofKey key` is `RunCoins.ofStream (chachaStream key)`, the
+  coins read from the keystream as a function of (stream, word index) (`chachaWord`: block `⌊i/8⌋`'s little-endian
+  word `i mod 8`, proved equal to the bytes the prover computes, `PcsQuotient5.wordLE_keystreamWords`); coin `j` is read
+  at position `V5z.Stream.enc j`, distinct coins at distinct positions (`V5z.End.enc_injective`, by a left inverse
+  `dec`); the prover reads its coins only there, so the deployed proof is the theorems' proof of the words read
+  (`V5z.End.deployed_prove`). With an ideal stream (uniform words at the positions read, any elsewhere;
+  `V5z.Stream.idealStream` meets it) the deployed prover is zero knowledge at `zeroKnowledge_plainWhir`'s bound
+  (`V5z.End.zeroKnowledge_plainWhir_stream`, `zeroKnowledge_idealStream`). The one step outside the model is
+  computational: ChaCha12 as a pseudorandom function of its key, the key the KDF's Keccak-256 of a fresh secret seed
+  (which also calls the Keccak-f the model idealises).
   Superseded, kept building: `V5z.zeroKnowledge_plain` (the chain under the three steps as hypotheses, at the bounds
   first expected) and the route through `StartBoundW`, `ProverStartT`, `RestCostT`, `RestIdealT`, `GoodTHBoundW`
   (`W`'s step is `stepW_final`'s).
@@ -331,10 +343,10 @@ on `RecStatement/Data.lean` being the Rust's data.
 
 | | Membership | Recursion |
 |---|---|---|
-| Trusted | the Lean kernel and three axioms; Keccak-f[1600] a random permutation, Keccak-256 its sponge; mumbai's definitions (Keccak, the model, `verifyStackedOpening`, the decoders, its plain WHIR prover); the prover's randomness uniform (v5z's masks and padding rows: ChaCha12 under a Keccak-256 KDF, `Randomness::derive`, so computational ZK) | the same; the deployed Rust provers for completeness |
-| Tested against the Rust | v5z: `Statement5` (`membership-v5z-differential`), the padded wiring's two transcriptions (`membership-sigma-agree`), bytecode = graph (`graph5_lean_is_current`); the superseded protocol (main `7e6d353c`, now frozen vectors): the Statement (`membership-differential`: 121 reductions, 18 honest and tampered proofs at `2^17` rows, the small, toy and membership circuits' commitments, all agreeing); the Statement's prover (the reduction's stream at `2^17` rows, and its proof accepted); the circuit's rows and σ (`kc3-dump-circuit`, SHA-256 `7b73dc3b…`); bytecode = graph (`graph_lean_is_current`, `Implementation/Diff.lean` on 1000 calldata); `FIELD_MUL` = `mulE` by vectors; `pcs_claim::verify` = `pcsOpening` (`WhirBridge/Test/CheckPcs.lean`) | π1's verifier (`UniKeccakTest/Runner.lean`: 134/134 verifier and 14/14 terminal vectors, the real π1-rec4 proofs among them); the verifier's tables, the block's rows and terminal, `sha3Step`; the circuit compiler on π1-rec4's graph (`rec-circuit-diff`, `rec-circuit-keccak`: the Rust's circuit byte for byte; `padCounts` on 202 cases); π2's Lean prover on 3/3 vectors (roots, IV, stream); `RecStatement/Data.lean` is what the Rust emits (`keccak_statement_data_is_current`); the bytecode is π2's Rust verifier by the Rust's tests (`parity`) |
+| Trusted | the Lean kernel and three axioms; Keccak-f[1600] a random permutation, Keccak-256 its sponge; mumbai's definitions (Keccak, the model, `verifyStackedOpening`, the decoders, its plain WHIR prover); for v5z's deployed zero knowledge, ChaCha12's pseudorandomness under the KDF's key (the deployed coins are proved read from the keystream at distinct positions and zero knowledge proved with an ideal stream: `V5z.End.deployed_coins`, `zeroKnowledge_plainWhir_stream`; computational ZK) | the same; the deployed Rust provers for completeness |
+| Tested against the Rust | v5z: `Statement5` (`membership-v5z-differential`: 143 reductions, 36 honest and tampered proofs at `2^13` rows, the small13 and toy circuits' commitments, 4 peelings, 50 ChaCha12 streams; the honest prover at `2^13` and `2^17` rows on 3 vectors, its KDF key, stream and proof accepted, and its three openings the Rust's `open` exactly, every scalar, row word and digest of their raw form, 9/9; all agreeing, 11 min 46 s on h3, the `2^17` prover 10 min of it; with `--full`, the membership circuit's commitment, peelings and 18 proofs at `2^22` rows too, 257 vectors without the prover's line in 4 min 30 s; the prover's line at `2^22` rows, about 32 times the `2^17` one's work, is left to a long run), the padded wiring's two transcriptions (`membership-sigma-agree`), bytecode = graph (`graph5_lean_is_current`); the superseded protocol (main `7e6d353c`, now frozen vectors): the Statement (`membership-differential`: 121 reductions, 18 honest and tampered proofs at `2^17` rows, the small, toy and membership circuits' commitments, all agreeing); the Statement's prover (the reduction's stream at `2^17` rows, and its proof accepted); the circuit's rows and σ (`kc3-dump-circuit`, SHA-256 `7b73dc3b…`); bytecode = graph (`graph_lean_is_current`, `Implementation/Diff.lean` on 1000 calldata); `FIELD_MUL` = `mulE` by vectors; `pcs_claim::verify` = `pcsOpening` (`WhirBridge/Test/CheckPcs.lean`) | π1's verifier (`UniKeccakTest/Runner.lean`: 134/134 verifier and 14/14 terminal vectors, the real π1-rec4 proofs among them); the verifier's tables, the block's rows and terminal, `sha3Step`; the circuit compiler on π1-rec4's graph (`rec-circuit-diff`, `rec-circuit-keccak`: the Rust's circuit byte for byte; `padCounts` on 202 cases); π2's Lean prover on 3/3 vectors (roots, IV, stream); `RecStatement/Data.lean` is what the Rust emits (`keccak_statement_data_is_current`); the bytecode is π2's Rust verifier by the Rust's tests (`parity`) |
 | Evaluated, not proved | v5z: `WiringCheck5` (completeness's and zero knowledge's one hypothesis, `membership-v5z-wiring-check`; (P5z) and the row count are proved, `membership-p5z-check` evaluates (P5z) too); the superseded protocol: `WiringCheck` (completeness's hypothesis, `membership-wiring-check`) | `GraphsAgreeK4`, `DigestChecked`, `SetupRootChecked`, `IvChecked` (at the reference setup commitment and three IVs) |
-| Not covered | v5z: zero knowledge's bound below `2^-89` (the grinding of `λ` on the reductions' calls); zero knowledge of the deployed ChaCha12 coins (the theorems take them uniform); simulation-extractability; ZK with queries before the proof, or for several proofs; the RPM theorems and the EVM one do not formally compose; `StatementBinds` (immediate, not proved); pruned Merkle paths | the model gap (π1-rec4 in the RPM, π2's circuit at Keccak-f[1600]); `PatchChecked` and `IvChecked` at other setup commitments; other shapes than the reference; no Lean differential run of π2's verifier |
+| Not covered | v5z: zero knowledge's bound below `2^-89` (the grinding of `λ` on the reductions' calls); simulation-extractability; ZK with queries before the proof, or for several proofs; the RPM theorems and the EVM one do not formally compose; `StatementBinds` (immediate, not proved); pruned Merkle paths | the model gap (π1-rec4 in the RPM, π2's circuit at Keccak-f[1600]); `PatchChecked` and `IvChecked` at other setup commitments; other shapes than the reference; no Lean differential run of π2's verifier |
 
 ## Libraries
 
@@ -427,8 +439,7 @@ lines' vectors are the deployed Rust's.
 3. **Other shapes**: π1's closed bounds are at the reference shape.
 4. **Membership (v5z)**: `WiringCheck5` by a kernel proof; zero knowledge's floor `2^-89` (`V5z.End.zkBound_le'`:
    the grinding of `λ` charged on the reductions' calls after the tested table's commitment;
-   [`ZK5End/README.md`](ZK5End/README.md), "The bound"); zero knowledge for the deployed ChaCha12 coins (computational,
-   not modelled); the two coin samplers' laws equated (`PcsQuotient5.sampleCoins5`, `V5z.sampleCoins5`). The
+   [`ZK5End/README.md`](ZK5End/README.md), "The bound"). The
    superseded protocol: `WiringCheck` by a kernel proof, zero knowledge with a pre-proof phase. Both: zero knowledge
    for several proofs; simulation-extractability; a few lemmas duplicated between the soundness and completeness lines
    (`Soundness/PcsVH*.lean`, `tableEval_eq_mle`, `tau_systemL`).

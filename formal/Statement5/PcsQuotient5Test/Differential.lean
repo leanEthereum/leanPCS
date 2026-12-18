@@ -17,14 +17,42 @@ prover, the slowest) are skipped; with `--only KINDS` (e.g. `--only RK`), only t
 * `I` lines: a circuit's size, inputs and v5z index commitment (`indexCommitmentWith5`), which the Lean builder and
   commitment reproduce.
 * `K` lines: the pole condition's peeling (`peel`), `seeded`, `doublePoles` on the padded and the plain wiring.
-* `Q` lines: the honest prover's inputs, seed and key: the Lean KDF gives the key (`kdfKey`), the Lean prover
-  (`proveWith5`, its randomness `RunCoins.ofKey`) the Rust's stream, and the Lean verifier accepts its proof.
+* `Q` lines: the honest prover's inputs, seed and key, its stream and its three openings in raw form: the Lean KDF
+  gives the key (`kdfKey`), the Lean prover (`proveWith5`, its randomness `RunCoins.ofKey`) the Rust's stream, and the
+  Lean verifier accepts its proof (counted as `Q`); and each of the Lean prover's three openings (`proveClaimWith`:
+  witness, wiring, copy) is the Rust's (`v5z::verifier::open`), scalar for scalar, row word for row word and digest
+  for digest (counted as `Q opening`, three a line; on a difference, the first is printed).
+  The nonces of the proofs of work agree by their rule, the smallest that passes (`grind_pow`, leanVM's
+  `fiat_shamir`); the Lean prover tries the first `2^25` (`fuel`) and fails past them, where the Rust searches on: a
+  grind of WHIR's `17` bits finds none below `2^25` with probability `(1 − 2^-17)^(2^25) < e^-256 < 2^-369`, and a
+  Lean failure would show here as a disagreement.
 * `C` lines: ChaCha12 words (`randomFill`).
 -/
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile PcsQuotient PcsQuotient5
 
 namespace PcsQuotient5Test
+
+/-- The first index where two lists of the same length differ. -/
+def firstDiff {α : Type} [DecidableEq α] (xs ys : List α) : Option ℕ :=
+  ((xs.zip ys).zipIdx.find? fun ((a, b), _) ↦ !decide (a = b)).map (·.2)
+
+/-- The first place two openings in raw form differ, or `none` if they are equal: their scalars, then their
+paths (a path's leaf words, then its siblings). -/
+def openingDiff (lean rust : Compile.Proof) : Option String :=
+  if lean.stream.length ≠ rust.stream.length then
+    some s!"{lean.stream.length} scalars against the Rust's {rust.stream.length}"
+  else if let some i := firstDiff lean.stream rust.stream then some s!"scalar {i}"
+  else if lean.openings.length ≠ rust.openings.length then
+    some s!"{lean.openings.length} paths against the Rust's {rust.openings.length}"
+  else
+    let pathDiff := (lean.openings.zip rust.openings).zipIdx.findSome? fun ((a, b), i) ↦
+      if a.leaf.length ≠ b.leaf.length then some s!"path {i}: {a.leaf.length} leaf words against {b.leaf.length}"
+      else if let some j := firstDiff a.leaf b.leaf then some s!"path {i}: leaf word {j}"
+      else if a.path.length ≠ b.path.length then some s!"path {i}: {a.path.length} siblings against {b.path.length}"
+      else if let some j := firstDiff a.path b.path then some s!"path {i}: sibling {j}"
+      else none
+    pathDiff
 
 /-- A parser of a line's tokens. -/
 abbrev Parse := StateT (List String) (Except String)
@@ -142,8 +170,8 @@ def statementOf (name : String) (bits : List Bool) : Statement :=
 def keccak : LeanVM.Semantics.KeccakState → Id LeanVM.Semantics.KeccakState :=
   fun s ↦ pure (LeanVM.Semantics.keccakF1600 s)
 
-/-- Check one line: whether Lean and Rust agree, and the line's kind. -/
-def checkLine (line : String) : Except String (String × Bool) := do
+/-- Check one line: its checks, each a kind, whether Lean and Rust agree, and where they differ if known. -/
+def checkLine (line : String) : Except String (List (String × Bool × String)) := do
   let tokens := (line.splitOn " ").filter (· ≠ "")
   let (kind, rest) := match tokens with
     | k :: r => (k, r)
@@ -167,7 +195,7 @@ def checkLine (line : String) : Except String (String × Bool) := do
       | none, none => true
       | some r, some (cs, c) => decide (r.commitments = cs) && decide (r.claims = c)
       | _, _ => false
-    pure ("R", agree)
+    pure [("R", agree, "")]
   | "P" =>
     let ((logRows, index, stmt, stream), rest) ← lineHead.run rest
     let ((os, verdict), _) ← (do
@@ -177,7 +205,7 @@ def checkLine (line : String) : Except String (String × Bool) := do
     let lean := match ofStream5 stream, os with
       | some p, [oW, oσ, oT] => verify5 logRows index stmt ⟨p, ⟨oW, oσ, oT⟩⟩
       | _, _ => false
-    pure ("P", lean == (verdict == "ACCEPT"))
+    pure [("P", lean == (verdict == "ACCEPT"), "")]
   | "I" =>
     let ((name, logRows, used, inputs, index), _) ← (do
         let name ← token
@@ -191,8 +219,8 @@ def checkLine (line : String) : Except String (String × Bool) := do
     | some c =>
       let hc := HalfCircuit.of c
       let lean := Id.run (hc.indexCommitmentWith5 (m := Id) keccak)
-      pure ("I", c.logRows == logRows && c.usedRows == used && c.inputs.size == inputs &&
-        decide (lean = index))
+      pure [("I", c.logRows == logRows && c.usedRows == used && c.inputs.size == inputs &&
+        decide (lean = index), "")]
   | "K" =>
     let ((name, variant, counts), _) ← (do
         let name ← token
@@ -204,16 +232,16 @@ def checkLine (line : String) : Except String (String × Bool) := do
     | some c =>
       let sigma := if variant = "padded" then paddedSigma c else c.sigma
       let p := peel sigma
-      pure ("K", [p.terms, p.resolved, p.atDoublePoles, seeded sigma, doublePoles sigma] == counts)
+      pure [("K", [p.terms, p.resolved, p.atDoublePoles, seeded sigma, doublePoles sigma] == counts, "")]
   | "C" =>
     let ((key, stream, words), _) ← (do
         let key ← bytes32
         let stream ← hexNat (← token)
         let words ← many kWord
         pure (key, stream, words) : Parse _).run rest
-    pure ("C", (randomFill key.toList (UInt64.ofNat stream) words.length).toList == words)
+    pure [("C", (randomFill key.toList (UInt64.ofNat stream) words.length).toList == words, "")]
   | "Q" =>
-    let ((name, bits, seed, key, stream), _) ← (do
+    let ((name, bits, seed, key, stream, rustOpenings), _) ← (do
         let name ← token
         let count ← nat
         let bytes ← (List.range ((count + 7) / 8)).mapM fun _ ↦ do pure (← hexNat (← token))
@@ -221,7 +249,8 @@ def checkLine (line : String) : Except String (String × Bool) := do
         let seed ← bytes32
         let key ← bytes32
         let stream ← many eElem
-        pure (name, bits, seed, key, stream) : Parse _).run rest
+        let os ← (List.range 3).mapM fun _ ↦ openingProof
+        pure (name, bits, seed, key, stream, os) : Parse _).run rest
     match circuitNamed name with
     | none => throw s!"unknown circuit {name}"
     | some c =>
@@ -232,10 +261,16 @@ def checkLine (line : String) : Except String (String × Bool) := do
       let kdf := kdfKey seed.toList (label5 index stmt) cells
       let coins := RunCoins.ofKey key.toList hc.cellVars hc.padRows
       match Id.run (proveWith5 (m := Id) keccak (2 ^ 25) hc stmt cells coins) with
-      | none => pure ("Q", false)
+      | none => pure [("Q", false, "the Lean prover failed")]
       | some proof =>
-        pure ("Q", kdf == key.toList && decide (stream5 proof.reduction = stream) &&
-          verify5 c.logRows index stmt proof)
+        let names := ["witness", "wiring", "copy"]
+        let leanOpenings := [proof.openings.witness, proof.openings.wiring, proof.openings.copy]
+        let openingChecks := ((names.zip leanOpenings).zip rustOpenings).map fun ((n, l), r) ↦
+          match openingDiff l r with
+          | none => ("Q opening", true, "")
+          | some d => ("Q opening", false, s!"the {n} opening differs: {d}")
+        pure (("Q", kdf == key.toList && decide (stream5 proof.reduction = stream) &&
+          verify5 c.logRows index stmt proof, "") :: openingChecks)
   | k => throw s!"unknown line kind {k}"
 
 end PcsQuotient5Test
@@ -258,10 +293,12 @@ def main (args : List String) : IO UInt32 := do
       if !ks.contains (kind.get 0) then continue
     checked := checked + 1
     match checkLine line with
-    | .ok (kind, true) => agreed := agreed.insert kind (agreed.getD kind 0 + 1)
-    | .ok (kind, false) =>
-      failures := failures + 1
-      IO.println s!"line {n + 1} ({kind}): Lean and Rust disagree"
+    | .ok checks =>
+      for (kind, ok, note) in checks do
+        if ok then agreed := agreed.insert kind (agreed.getD kind 0 + 1)
+        else
+          failures := failures + 1
+          IO.println s!"line {n + 1} ({kind}): Lean and Rust disagree{if note = "" then "" else s!": {note}"}"
     | .error e =>
       failures := failures + 1
       IO.println s!"line {n + 1}: unreadable: {e}"

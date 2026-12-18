@@ -164,12 +164,18 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   the kernel, `W`'s and `T`'s out-of-domain answers uniform over their masks, the simulator's challenge phase;
   `εReveal ≤ 2^-124`), `T`'s opening and `W`'s (Theorems 1 and 5 with the claim point chosen after the commitment,
   lifted to v5z). Its scope: one proof, the distinguisher's queries after it, the statement and witness fixed before
-  the permutation. **With a pre-proof phase** (`V5z.End.zeroKnowledge_plainWhir_pre`, `ZeroKnowledgeWith5Pre`, the same
-  one hypothesis): the distinguisher first makes `Qpre` calls of `π`, `π⁻¹`, then chooses the statement and witness from their answers (a pair outside the relation gives `false` in both worlds), receives the proof and makes `Q` more calls; within
-  `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre ≤ 2^64` (`V5z.Assemble.ζPre_expr_le`); it
-  contains the one-proof statement (`V5z.zeroKnowledgeWith5_of_pre`). Neither covers a second proof or
-  simulation-extractability; the prover's coins uniform (the Rust's come from ChaCha12 under a Keccak-256 KDF, so
-  deployed zero knowledge is computational). Superseded, kept
+  the permutation. **With a pre-proof phase** (`V5z.End.zeroKnowledge_plainWhir_pre`, `ZeroKnowledgeWith5Pre`, the
+  same one hypothesis): the distinguisher first makes `Qpre` calls of `π`, `π⁻¹`, then chooses the statement and
+  witness from their answers (a pair outside the relation gives `false` in both worlds), receives the proof and makes
+  `Q` more calls; within `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre ≤ 2^64`
+  (`V5z.End.zeroKnowledge_plainWhir_pre_exists`); it contains the one-proof statement (`V5z.End.zeroKnowledge_of_pre`).
+  Neither covers a second proof or simulation-extractability. Completeness and zero knowledge
+  are stated for one sampler and one prover run (`V5z.End.samplers_eqd`, `completeness_shared`). The deployed coins
+  (ChaCha12 under a Keccak-256 KDF, `RunCoins.ofKey`) are proved read from the keystream at distinct positions, the
+  deployed proof the theorems' proof of the words read (`V5z.End.deployed_coins`, `enc_injective`, `deployed_prove`),
+  and the deployed prover zero knowledge with an ideal stream at the same bound
+  (`V5z.End.zeroKnowledge_plainWhir_stream`); deployed zero knowledge is computational only through ChaCha12's
+  pseudorandomness under the KDF's key. Superseded, kept
   building: `V5z.zeroKnowledge_plain` and the `StartBoundW`/`ProverStartT`/`RestCostT`/`RestIdealT` route.
   The superseded
   protocol (`pcs-quotient-kc3`, [`docs/HISTORY.md`](docs/HISTORY.md)) keeps its theorems: knowledge soundness with no
@@ -201,7 +207,7 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - **Argued and tested (current code)**: v5z's layouts at full size (`pcs_claim::mask`), its tables, openings,
   revealed values' uniformity and cheating provers (`cargo test --release -p quotient --lib v5z`,
   [`V5Z.md`](docs/membership/V5Z.md) §7); the Lean Statement `Statement5` against the Rust v5z
-  (`membership-v5z-differential`), (P5z) evaluated as well as proved (`membership-p5z-check`), the two transcriptions
+  (`membership-v5z-differential`, the honest prover's stream and three openings exactly included), (P5z) evaluated as well as proved (`membership-p5z-check`), the two transcriptions
   of the padded wiring evaluated equal (`membership-sigma-agree`; proved too, `PcsQuotient5.paddedSigma_agree`); each
   contract equals
   its Rust verifier; the real π1 proofs at 32, 128 and 400 signatures (committed vectors) are accepted with their frame
@@ -210,8 +216,9 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   are rejected (`pi2_real.rs`, `frame_and_calldata_attacks`). π1-rec4 has no contract; its vectors are checked against
   the Rust verifier.
 - **Trusted**: the deployed Rust provers, for completeness; Keccak-f[1600] as a random permutation; the bytecode
-  computes the recorded graph (by tests); for zero knowledge, the membership prover's masks and padding rows as
-  uniform (they come from ChaCha12 under a Keccak-256 KDF).
+  computes the recorded graph (by tests); for the membership prover's deployed zero knowledge, ChaCha12's
+  pseudorandomness under its Keccak-256 KDF's key (zero knowledge is proved for the deployed prover with an ideal
+  stream, `V5z.End.zeroKnowledge_plainWhir_stream`).
 
 ## Security notes
 
@@ -225,8 +232,8 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - **Hiding.** The reference openings (leanVM's WHIR) are not zero knowledge; the membership proof is zero knowledge
   over them by its masked layouts and padding rows. Its masks and padding rows come from ChaCha12 keyed by a
   Keccak-256 KDF of an OS seed, the label and the cells' digest (`prover::Randomness::derive`,
-  `layout::random_fill`): deployed, zero knowledge is computational (ChaCha12 a PRG); the proofs' statistical form is
-  for uniform masks.
+  `layout::random_fill`): deployed, zero knowledge is computational (ChaCha12 a PRF); the Lean proves it statistical
+  for the deployed prover reading an ideal stream at the same positions (`V5z.End.zeroKnowledge_plainWhir_stream`).
 - **Integrating the membership contract**: deploy with no owner; a proof carries no application context; never
   `DELEGATECALL` it (the superseded protocol's [`PROTOCOL.md`](docs/membership/PROTOCOL.md), "Integration", applies
   to v5z's contract unchanged).
@@ -304,7 +311,9 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   `crates/membership/evm/src/lean5.rs` (`formal/Evm5/Evm5/Graph.lean`, `UPDATE_LEAN=1 cargo test -p evm
   graph5_lean_is_current`), `crates/membership/quotient`'s
   `tests/{lean_beta_vector,lean_field_vectors,whir_bridge_vector,whir_large_params}.rs` (`whir_bridge_vector`'s three
-  membership openings are v5z's), `examples/{v5z_statement_vectors,dump_v5z_circuit,dump_circuit}.rs`,
+  membership openings are v5z's), `examples/{v5z_statement_vectors,dump_v5z_circuit,dump_circuit}.rs` (`v5z_statement_vectors`'s
+  `Q` lines carry the honest prover's three openings in raw form, which `membership-v5z-differential` compares with the
+  Lean prover's),
   `crates/leanvm/statement/tests/{lean_keccak_tables,lean_keccak_block}.rs`,
   `crates/leanvm/univariate/tests/lean_keccak_vectors.rs`, `crates/leanvm/rec/tests/{lean_circuit_keccak,
   lean_pad_counts,lean_pi2_prover,lean_graph_keccak,lean_statement_keccak}.rs`. A change of their output must go
