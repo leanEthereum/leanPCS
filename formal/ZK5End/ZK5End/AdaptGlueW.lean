@@ -1060,6 +1060,124 @@ theorem adaptiveSimW2_of_conf {good : List E → Prop} {ε : ℕ → ℝ≥0∞}
 
 end EmuBad
 
+/-! ### The run's edges and programmed edges, and the claims, on its support -/
+
+theorem levelsM_simPerm (k : ℕ) (level : Array Digest) :
+    levelsM simPerm k level = liftSim (levelsM queryPermutation k level) :=
+  (levelsM_hom (simHom progOracle) queryPermutation k level).symm
+
+theorem oodPointWith_simPerm (n : ℕ) (root : Digest) :
+    oodPointWith simPerm n root = liftSim (oodPointWith queryPermutation n root) :=
+  (oodPointWith_hom (simHom progOracle) queryPermutation n root).symm
+
+theorem proveClaimWith_simPerm (tree : LeanVM.Prover.Tree) (table : Array K) (c : Commitment) (claim : Claim) :
+    proveClaimWith simPerm nonceFuel tree table c claim =
+      liftSim (proveClaimWith queryPermutation nonceFuel tree table c claim) :=
+  (proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _).symm
+
+section Inv
+
+variable {S α β : Type}
+
+/-- **An invariant of a run**: from any state, at most `k` new edges, at most `m` new programmed edges, and its
+outcome satisfies `P`. -/
+def Inv (k m : ℕ) (P : α → Prop) (X : StateT SimState ProbComp α) : Prop :=
+  ∀ s z, z ∈ support (X.run s) → z.2.1.length ≤ s.1.length + k ∧ z.2.2.length ≤ s.2.length + m ∧ P z.1
+
+theorem Inv.mono {k m k' m' : ℕ} {P P' : α → Prop} {X : StateT SimState ProbComp α} (h : Inv k m P X)
+    (hk : k ≤ k') (hm : m ≤ m') (hP : ∀ a, P a → P' a) : Inv k' m' P' X := fun s z hz ↦ by
+  obtain ⟨h1, h2, h3⟩ := h s z hz
+  exact ⟨by omega, by omega, hP _ h3⟩
+
+theorem inv_pure (a : α) : Inv 0 0 (· = a) (pure a : StateT SimState ProbComp α) := fun s z hz ↦ by
+  simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
+  subst hz
+  simp
+
+theorem Inv.bind {k m k' m' : ℕ} {P : α → Prop} {P' : β → Prop} {X : StateT SimState ProbComp α}
+    {f : α → StateT SimState ProbComp β} (hX : Inv k m P X) (hf : ∀ a, P a → Inv k' m' P' (f a)) :
+    Inv (k + k') (m + m') P' (X >>= f) := fun s z hz ↦ by
+  simp only [StateT.run_bind, mem_support_bind_iff] at hz
+  obtain ⟨w, hw, hz⟩ := hz
+  obtain ⟨h1, h2, h3⟩ := hX s w hw
+  obtain ⟨h4, h5, h6⟩ := hf w.1 h3 w.2 z hz
+  exact ⟨by omega, by omega, h6⟩
+
+theorem inv_liftSim {X : OracleComp RandomPermutationOracles α} {Q : ℕ} (hX : QCR X Q) :
+    Inv Q 0 (· ∈ support X) (liftSim X) := fun s z hz ↦ by
+  obtain ⟨h1, h2⟩ := liftSim_len X Q hX s z hz
+  exact ⟨h1, by rw [h2]; omega, mem_support_liftSim hz⟩
+
+theorem inv_programLeaves (N : ℕ) (word) (ys : Array (Array KeccakState)) :
+    Inv 0 (4 * N) (fun _ ↦ True) (programLeaves N word ys) := fun s z hz ↦ by
+  simp only [programLeaves, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, StateT.run_mk,
+    support_pure, Set.mem_singleton_iff] at hz
+  subst hz
+  refine ⟨le_self_add, ?_, trivial⟩
+  simp only [List.length_append, List.length_flatMap, length_edges, List.map_const', List.length_range,
+    List.sum_replicate, smul_eq_mul]
+  omega
+
+/-- `W`'s handles: real, or simulated at `W`'s size. -/
+def WHd : Hd5 → Prop
+  | .real _ _ => True
+  | .sim μ _ _ _ => μ = wLayout.n
+
+theorem inv_oneCommitW (simW : Bool) (t : Array K) :
+    Inv (E2ECompleteness.Pcs.Cost.comCost wLayout.n) 0 (fun p ↦ WHd p.1) (oneCommit wLayout simW t) := by
+  cases simW
+  · simp only [oneCommit, Bool.false_eq_true, ite_false]
+    rw [show commitmentWith simPerm wLayout.n t = liftSim (commitmentWith queryPermutation wLayout.n t) from
+      (commitmentWith_hom (simHom progOracle) queryPermutation _ _).symm]
+    refine ((inv_liftSim (queryCost_commitmentWith _ t)).bind (k' := 0) (m' := 0) fun a _ ↦
+      (inv_pure _).mono le_rfl le_rfl ?_).mono (by omega) le_rfl (fun _ h ↦ h)
+    rintro _ rfl
+    trivial
+  · simp only [oneCommit, ite_true, simCommit, levelsM_simPerm, oodPointWith_simPerm, pure_bind]
+    have hc : 2 ^ height wLayout.n + wLayout.n ≤ E2ECompleteness.Pcs.Cost.comCost wLayout.n := by
+      simp only [height, E2ECompleteness.Pcs.Cost.comCost, V5zCore.wLayout_n, PcsQuotient.laneFold, logInvRate]
+      norm_num
+    generalize height wLayout.n = h at hc ⊢
+    generalize hY : sampleYs (2 ^ h) = Y
+    have hYc : QCR Y 0 := hY ▸ queryCost_sampleYs _
+    have hl := queryCost_levelsM h
+    have ho := queryCost_oodPointWith wLayout.n
+    generalize levelsM queryPermutation h = LV at hl ⊢
+    generalize oodPointWith queryPermutation wLayout.n = OD at ho ⊢
+    generalize 2 ^ h = N at hc hl ⊢
+    refine (Inv.bind (k := 0) (m := 0) (k' := N + (wLayout.n + 0)) (m' := 0 + (0 + 0))
+      (P' := fun p : Hd5 × Commitment ↦ WHd p.1) (inv_liftSim hYc) fun ys _ ↦
+      Inv.bind (k := N) (m := 0) (k' := wLayout.n + 0) (m' := 0 + 0)
+        (P' := fun p : Hd5 × Commitment ↦ WHd p.1) (inv_liftSim (hl _)) fun levels _ ↦
+        Inv.bind (k := wLayout.n) (m := 0) (k' := 0) (m' := 0)
+          (P' := fun p : Hd5 × Commitment ↦ WHd p.1) (inv_liftSim (ho _)) fun z _ ↦
+          (inv_pure _).mono le_rfl le_rfl fun a ha ↦ by subst ha; rfl).mono (by omega) le_rfl (fun _ h ↦ h)
+
+theorem inv_simOpenW {h : Hd5} (hh : WHd h) (c : Commitment) {claim : Claim}
+    (hl : claim.point.length ≤ wLayout.n) :
+    Inv (V5zCore.PlainZkTable.qpo wLayout.n) (4 * 2 ^ height wLayout.n) (fun _ ↦ True) (simOpen h c claim) := by
+  rcases h with ⟨tree, table⟩ | ⟨μ, ys, levels, z⟩
+  · simp only [simOpen, proveClaimWith_simPerm]
+    exact (inv_liftSim (queryCost_proveClaimWithW tree table c claim hl)).mono le_rfl (Nat.zero_le _)
+      (fun _ _ ↦ trivial)
+  · simp only [WHd] at hh
+    subst hh
+    simp only [simOpen, proveClaimWith_simPerm]
+    generalize hF : fakeTable (layoutOf wLayout.n) claim z c.ood = F
+    generalize 2 ^ height wLayout.n = N
+    generalize stackWordFast wLayout.n logInvRate = sw
+    generalize height wLayout.n = ht
+    have hc := queryCost_fakeTable hF
+    have hp := fun table ↦ queryCost_proveClaimWithW ⟨ht, sw table, levels.toArray⟩ table c claim hl
+    generalize V5zCore.PlainZkTable.qpo wLayout.n = qp at hp ⊢
+    generalize proveClaimWith queryPermutation nonceFuel = P at hp ⊢
+    refine (Inv.bind (k := 0) (m := 0) (k' := qp) (m' := 4 * N) (inv_liftSim hc) fun table _ ↦
+      (Inv.bind (k := 0) (m := 4 * N) (k' := qp) (m' := 0) (inv_programLeaves N _ ys) fun _ _ ↦
+        inv_liftSim (hp table)).mono (by omega) (by omega) (fun _ _ ↦ trivial)).mono (by omega) (by omega)
+        (fun _ _ ↦ trivial)
+
+end Inv
+
 end
 
 end V5z.StepWT.GlueW
