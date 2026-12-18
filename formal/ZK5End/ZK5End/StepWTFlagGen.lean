@@ -4,6 +4,7 @@
 -- `E2ECompleteness`'s two-call forms (`startWithH`, `squeezeWithH`, `commitmentWithH`); leanerVM `mumbai`
 -- (6175f1a0, MIT OR Apache-2.0).
 import ZK5End.StepWTFlagRom
+import Completeness5.Staging5
 
 /-!
 # `T`'s flag run in the stages' shape, generic
@@ -163,24 +164,26 @@ theorem psiG_eq_simulateQ :
     psiG good c stmt cells₀ rc Tt =
       simulateQ keccakCallsOverQueryPermutation (psiGH good c stmt cells₀ rc Tt) := by
   unfold psiG psiGH
-  simp only [simulateQ_bind, simulateQ_commitmentWithH, implH_keccakCallsOverQueryPermutation,
+  simp only [simulateQ_bind, simulateQ_commitmentWithH, E2ECompleteness.Pcs.implH_keccakCallsOverQueryPermutation,
     E2ECompleteness.Pcs.commitmentWith_eqH]
   refine bind_congr fun x ↦ ?_
   rcases x with ⟨it, idx⟩
   dsimp only
-  simp only [simulateQ_bind, simulateQ_commitmentWithH, implH_keccakCallsOverQueryPermutation]
+  try simp only [simulateQ_bind, simulateQ_commitmentWithH, E2ECompleteness.Pcs.implH_keccakCallsOverQueryPermutation]
   refine bind_congr fun y ↦ ?_
   rcases y with ⟨wt, wc⟩
   dsimp only
-  rw [simulateQ_preTH, implH_keccakCallsOverQueryPermutation, preT_eqH]
+  try simp only [simulateQ_bind]
+  rw [simulateQ_preTH, E2ECompleteness.Pcs.implH_keccakCallsOverQueryPermutation, preT_eqH]
   refine bind_congr fun e ↦ ?_
   rcases e with _ | ⟨pt, dt⟩
   · simp only [simulateQ_pure]
-  · simp only [simulateQ_bind, simulateQ_commitmentWithH, implH_keccakCallsOverQueryPermutation]
+  · try simp only [simulateQ_bind, simulateQ_commitmentWithH, E2ECompleteness.Pcs.implH_keccakCallsOverQueryPermutation]
     refine bind_congr fun z ↦ ?_
     rcases z with ⟨tt, tc⟩
     dsimp only
-    rw [simulateQ_midTH, implH_keccakCallsOverQueryPermutation, midT_eqH]
+    try simp only [simulateQ_bind]
+    rw [simulateQ_midTH, E2ECompleteness.Pcs.implH_keccakCallsOverQueryPermutation, midT_eqH]
     refine bind_congr fun o ↦ ?_
     rcases o with _ | ⟨_, rd⟩ <;> simp only [simulateQ_pure]
 
