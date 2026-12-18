@@ -301,10 +301,6 @@ theorem repGame_queries (rev : (Fin L.dv → E) → OpenOut → Finset (Fin (nLe
       (permCost (S := KeccakState) (DQ := (repGame L rev).DQ) (DA := (repGame L rev).DA)) (Q + qp L.n) :=
   repTGame_queries L rev (qp L.n) p A Q hA dg
 
-/-- `revealed₀` for `repGame`: nothing revealed at the start. -/
-theorem repGame_revealed₀ (rev : (Fin L.dv → E) → OpenOut → Finset (Fin (nLeaves L))) (D : Fin L.dataDim → K)
-    (p : Fin L.dv → E) : ((repGame L rev).data D p).revealed (repGame L rev).d₀ = ∅ := rfl
-
 /-! ## The deployed layouts -/
 
 theorem wLayout_n : wLayout.n = 26 := rfl

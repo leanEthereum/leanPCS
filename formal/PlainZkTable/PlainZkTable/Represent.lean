@@ -154,14 +154,6 @@ def repTGame (rev : (Fin L.dv → E) → OpenOut → Finset (Fin (nLeaves L))) (
   d₀ := rs₀
   G _ A dg := replayGame Qp (fun o ↦ A o.1 o.2) dg
 
-theorem repTGame_data (rev : (Fin L.dv → E) → OpenOut → Finset (Fin (nLeaves L))) (Qp : ℕ)
-    (D : Fin L.dataDim → K) (p : Fin L.dv → E) :
-    (repTGame L rev Qp).toGame.data D p = replayOracle (fun r ↦ post L p (L.table D r)) (rev p) := rfl
-
-theorem repTGame_revealed₀ (rev : (Fin L.dv → E) → OpenOut → Finset (Fin (nLeaves L))) (Qp : ℕ)
-    (D : Fin L.dataDim → K) (p : Fin L.dv → E) :
-    ((repTGame L rev Qp).toGame.data D p).revealed (repTGame L rev Qp).toGame.d₀ = ∅ := rfl
-
 /-! ## The prover's calls of `π` -/
 
 /-- **The honest prover's calls after the leaf digests** at `n` variables: level 0's nodes, the out-of-domain point,

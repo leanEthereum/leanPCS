@@ -115,10 +115,6 @@ theorem Creal_eq : Creal = 1266385798 := by
   simp only [E2ECompleteness.Pcs.Cost.comCost]
   norm_num
 
-theorem Creal_lt : Creal < 2 ^ 31 := by
-  rw [Creal_eq]
-  norm_num
-
 theorem queryCost_realCommit (μ : ℕ) (t : Array K) :
     QCR ((realPcs queryPermutation nonceFuel).commit μ t) (E2ECompleteness.Pcs.Cost.comCost μ) := by
   show QCR (do
@@ -403,10 +399,6 @@ def Pmax : ℕ := 4 * (2 ^ 21 + 2 ^ 23)
 
 theorem Pmax_eq : Pmax = 41943040 := by
   unfold Pmax
-  norm_num
-
-theorem Pmax_lt : Pmax < 2 ^ 26 := by
-  rw [Pmax_eq]
   norm_num
 
 theorem layoutOf_26 : layoutOf 26 = wLayout := by

@@ -1023,14 +1023,6 @@ theorem length_edges (r : List K) (y : Fin 4 → KeccakState) :
     (MerkleHide.KeccakLeaf.keccakChain.edges r y).length = 4 := by
   simp [MerkleHide.Chain.edges]
 
-theorem length_VT (table : Array K) (ys : Array (Array KeccakState)) :
-    (VT table ys).length = 4 * 2 ^ height tLayout.n := by
-  unfold VT
-  generalize 2 ^ height tLayout.n = N
-  rw [List.length_flatMap]
-  simp only [length_edges, List.map_const', List.length_range, List.sum_replicate, smul_eq_mul]
-  ring
-
 /-- **A set's leaves are at most all of them.** -/
 theorem length_revList (L : V5zCore.Layout) (R : Finset (Fin (V5zCore.PlainZkTable.nLeaves L))) :
     (revList L R).length ≤ V5zCore.PlainZkTable.nLeaves L := by
@@ -1139,16 +1131,6 @@ theorem inv_liftSim {X : OracleComp RandomPermutationOracles α} {Q : ℕ} (hX :
     Inv Q 0 (· ∈ support X) (liftSim X) := fun s z hz ↦ by
   obtain ⟨h1, h2⟩ := liftSim_len X Q hX s z hz
   exact ⟨h1, by rw [h2]; omega, mem_support_liftSim hz⟩
-
-theorem inv_programLeaves (N : ℕ) (word) (ys : Array (Array KeccakState)) :
-    Inv 0 (4 * N) (fun _ ↦ True) (programLeaves N word ys) := fun s z hz ↦ by
-  simp only [programLeaves, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, StateT.run_mk,
-    support_pure, Set.mem_singleton_iff] at hz
-  subst hz
-  refine ⟨le_self_add, ?_, trivial⟩
-  simp only [List.length_append, List.length_flatMap, length_edges, List.map_const', List.length_range,
-    List.sum_replicate, smul_eq_mul]
-  omega
 
 theorem inv_programOpened (word) (ys : Array (Array KeccakState)) (R : List ℕ) :
     Inv 0 (4 * R.length) (fun _ ↦ True) (programOpened word ys R) := fun s z hz ↦ by

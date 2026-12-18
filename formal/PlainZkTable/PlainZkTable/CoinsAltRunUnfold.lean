@@ -216,11 +216,6 @@ theorem queriesAt_map_chal' (i : ℕ) (l : List E) : queriesAt i (l.map TEv.chal
   | nil => rfl
   | cons a l ih => simp [ih]
 
-theorem queriesAt_map_chal (i : ℕ) (l : List E) (τ : List TEv) : queriesAt i (l.map TEv.chal ++ τ) = queriesAt i τ := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => simp [ih]
-
 /-- **The path's coins**, level 0: `λ`, the lane challenges, and the first opening of the table. -/
 theorem trace_parts (n : ℕ) (q : ℕ) (next : Whir.Level) (rest : List Whir.Level)
     (hc : Whir.ladder n logInvRate = some (⟨6, 1, q⟩ :: next :: rest))

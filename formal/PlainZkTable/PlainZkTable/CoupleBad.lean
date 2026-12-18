@@ -61,9 +61,6 @@ def flagRun (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDi
     ProbComp (Bool × Γ.FState) :=
   (simulateQ (Γ.implFlag bad D p ω) (Γ.realComp D p A ω)).run ([], (Γ.d₀, none))
 
-theorem flagRunFrom_nil (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
-    (ω : Fin L.maskDim → K) : Γ.flagRunFrom bad D p A [] ω = Γ.flagRun bad D p A ω := rfl
-
 /-- A state is flagged. -/
 def Flagged (s : Γ.FState) : Prop := s.2.2.isSome = true
 
@@ -275,9 +272,6 @@ def badProb (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDi
 def badProbFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
     (E₀ : PermutationEdges KeccakState) : ℝ≥0∞ :=
   Pr{let z ← ($ᵗ (Fin L.maskDim → K) : ProbComp _) >>= Γ.flagRunFrom bad D p A E₀}[Γ.Flagged z.2]
-
-theorem badProbFrom_nil (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher) :
-    Γ.badProbFrom bad D p A [] = Γ.badProb bad D p A := rfl
 
 theorem prEvent_realExp_freeze (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher) :
     Pr{let b ← realExp ((Γ.freeze bad).toGame.setup D p) ((Γ.freeze bad).toGame.G p A) []

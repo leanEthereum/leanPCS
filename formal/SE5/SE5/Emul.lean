@@ -295,22 +295,6 @@ theorem rerun {β : Type} (V : OracleComp RandomPermutationOracles β) :
         exact ih u S b h
     · simp [optImpl] at h
 
-theorem evalOpt_ext {β : Type} (V : OracleComp RandomPermutationOracles β) :
-    ∀ (S S' : PE) (b : β), Ext S S' → evalOpt S V = some b → evalOpt S' V = some b := by
-  induction V using OracleComp.inductionOn with
-  | pure a => intro S S' b _ h; rwa [evalOpt_pure] at h ⊢
-  | query_bind t k ih =>
-    intro S S' b hE h
-    rw [evalOpt_query_bind] at h ⊢
-    rcases t with m | (x | y)
-    · simp [optImpl] at h
-    · rcases hx : forwardLookup S x with _ | u
-      · simp [optImpl, hx] at h
-      · simp only [optImpl, hx] at h
-        simp only [optImpl, hE x u hx]
-        exact ih u S S' b hE h
-    · simp [optImpl] at h
-
 /-- **The verifier's phase, fused**: calls of `π` only; the invariant and the lookups kept; unless a programmed edge
 answered one of its calls, its output is its evaluation on the final edges. -/
 theorem fz_verifier {β : Type} (V : OracleComp RandomPermutationOracles β) (hV : FwdOnly V) :

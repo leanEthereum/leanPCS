@@ -36,9 +36,6 @@ def AbsTr : ℕ → KeccakState → List UInt8 → List (KeccakState × KeccakSt
   | 0, st, d, tr => ∃ y, tr = [(blockIn st (padBlock d), y)]
   | b + 1, st, d, tr => ∃ y rest, tr = (blockIn st (d.take rate), y) :: rest ∧ AbsTr b y (d.drop rate) rest
 
-theorem lane_ge (s : KeccakState) (j : Fin 25) : Keccak.lane s j.val = s[j] :=
-  Zk5FS.OpeningAlt.lane_eq' s j.val j.isLt
-
 theorem capEq_blockIn (st : KeccakState) (blk : List UInt8) : CapEq 17 (blockIn st blk) st := by
   intro j hj
   simp only [blockIn, Fin.getElem_fin, Vector.getElem_ofFn]
@@ -147,20 +144,6 @@ theorem yGood_of_older (h : InvG Eg E'') (j : ℕ) (hj : j < E''.length - Eg.len
   rcases (invG_at h j hj).2.2 with hY | hX
   · exact hY
   · exact absurd hc (hX.2 _ (mem_drop_idx hi hji))
-
-/-- An input recorded in the edges, not an input of `Eg`, is at a new position. -/
-theorem new_of_not_Eg (h : InvG Eg E'') {x y : KeccakState} (hl : forwardLookup E'' x = some y)
-    (hx : ∀ e ∈ Eg, e.1 ≠ x) :
-    ∃ i, ∃ hi : i < E''.length - Eg.length, E''[i]'(by omega) = (x, y) ∧
-      ∀ j (hj : j < i), (E''[j]'(by omega)).1 ≠ x := by
-  obtain ⟨i, hi, he, hm⟩ := forwardLookup_idx hl
-  refine ⟨i, ?_, he, hm⟩
-  by_contra hc
-  obtain ⟨N, rfl, -⟩ := h
-  have hmem : (N ++ Eg)[i] ∈ Eg := by
-    rw [List.getElem_append_right (by simp at hc ⊢; omega)]
-    exact List.getElem_mem _
-  exact hx _ hmem (by rw [he])
 
 /-! ### The chain -/
 

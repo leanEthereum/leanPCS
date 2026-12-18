@@ -105,9 +105,6 @@ theorem laneEval_zero' (Wh : Fin e → K → K) (y : K) : laneEval Wh (fun _ : F
 
 theorem mleK_zero' {r : ℕ} (p : Fin r → E) : mleK (fun _ : Fin r → Bool ↦ (0 : K)) p = 0 := mleK_zero p
 
-theorem laneEval_zero (Wh : Fin e → K → K) (y : K) : laneEval Wh (0 : (Fin e → Bool) → K) y = 0 := by
-  simp [laneEval, ZkAlg.novel]
-
 theorem frob_family {r : ℕ} {J : Type*} (R : J → (Fin r → Bool) → E) (ρ : Fin r → E) :
     Sum.elim R (fun t : Fin 3 ↦ fun u ↦ (frob K E)^[t] (cubeEq ρ u)) =
       Sum.elim R (fun t : Fin 3 ↦ cubeEq (fun b ↦ (frob K E)^[t] (ρ b))) := by

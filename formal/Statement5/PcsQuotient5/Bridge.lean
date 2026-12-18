@@ -46,15 +46,6 @@ def RunCoins.ofCoins5 (c : V5zCore.Coins5) : RunCoins where
 
 /-! ### Arithmetic -/
 
-theorem finOpt_elim_getD (a : Array K) (k j : ℕ) (hk : a.size = k) :
-    (finOpt k j).elim 0 (fun j ↦ a.getD j.val 0) = a.getD j 0 := by
-  unfold finOpt
-  split
-  · rfl
-  · simp only [Option.elim_none]
-    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]
-    rfl
-
 /-! ### `W` -/
 
 theorem MaskHA.embed_getD (data : Array K) (mw : ℕ → K) (v : ℕ) (hv : v < 4 * data.size) :
@@ -238,14 +229,5 @@ theorem claimsAt5_eq (logRows : ℕ) (stmt : Statement) (α s c0 c23 r : E) (val
 
 /-- `wRead5` is `Kc5.wRead`. -/
 theorem wRead5_eq (c0 c23 s : E) (x : Fin 4 → E) : wRead5 c0 c23 s x = Kc5.wRead c0 c23 s x := rfl
-
-/-- The stream of a proof reads back as the proof. -/
-theorem ofStream5_stream5 (p : V5zCore.ReductionProof5) : ofStream5 (stream5 p) = some p := by
-  obtain ⟨⟨⟨w0, w1⟩, wo⟩, ⟨⟨t0, t1⟩, tz⟩, vals, nu, nv⟩ := p
-  simp only [stream5, CommitmentScalars.stream, List.ofFn_succ, List.ofFn_zero, ofStream5,
-    List.cons_append, List.nil_append, Option.some.injEq]
-  congr 1
-  funext i
-  fin_cases i <;> rfl
 
 end PcsQuotient5

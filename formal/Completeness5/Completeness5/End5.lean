@@ -114,10 +114,6 @@ def deployed5 (stmt : Statement) (w : Secret) (coins : ProbComp V5zCore.Coins5) 
   S := fun _ ↦ S
   Bnd := Bnd
 
-theorem deployed5_run (stmt : Statement) (w : Secret) (coins : ProbComp V5zCore.Coins5) (Aset : Finset E)
-    (S : E → Finset E) (Bnd : ℕ) (c : V5zCore.Coins5) :
-    (deployed5 stmt w coins Aset S Bnd).run c = stagedRun5 stmt w c := rfl
-
 /-- **The deployed stages' bridge**, the hash lengths discharged: the experiment, the duplex discipline, the cost,
 the bound on `S`, the density and the rejection off the degenerate challenges, all of `stagedRun5`. -/
 theorem deployed5_holds {stmt : Statement} {w : Secret} {coins : ProbComp V5zCore.Coins5} {Aset : Finset E}

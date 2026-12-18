@@ -298,13 +298,6 @@ theorem shareAfter_le_one {n nq : ℕ} (B : OpenCoins n 1 nq → Prop) (z : Fin 
   rw [one_mul]
   exact_mod_cast (Finset.card_filter_le _ _).trans (by simp)
 
-theorem expect_optVal_le_one {n nq : ℕ} (X : ProbComp (Option (List E × OpenCoins n 1 nq)))
-    (f : List E → OpenCoins n 1 nq → ℝ≥0∞) (hf : ∀ pt co, f pt co ≤ 1) : expect X (optVal f) ≤ 1 :=
-  PcsQuotient.EndToEnd.CloseF.tsum_mul_le_one X _ fun o ↦ by
-    rcases o with _ | ⟨pt, co⟩
-    · simp [optVal]
-    · exact hf pt co
-
 theorem expect_optVal_le_const {n nq : ℕ} (X : ProbComp (Option (List E × OpenCoins n 1 nq)))
     (f : List E → OpenCoins n 1 nq → ℝ≥0∞) (c : ℝ≥0∞) (hf : ∀ pt co, f pt co ≤ c) : expect X (optVal f) ≤ c := by
   unfold expect

@@ -186,7 +186,7 @@ theorem εReveal_le : εReveal ≤ ((2 : ℝ≥0∞) ^ 124)⁻¹ := by
 `ζ Q ≤ (Q + 2^46) · 2^-119 + (Q + 2^46)² · 2^-195 + 2^-123`, about `2^-73 + Q · 2^-119`. The floor `2^-73` is the
 grinding of `λ` (`PreLam`'s `(Q + 1)` factor, `2^-124` a call, four times in each step's chain) charged on the
 reductions' calls after the tested table's commitment: in `T`'s step these include `W`'s opening and the index's
-opening, about `2^45` calls each (mostly the proofs of work); see `formal/ZK5End/README.md`, "The bound". -/
+opening, about `2^45` calls each (mostly the proofs of work); see `formal/ZK5End/README.md`, "The theorem". -/
 theorem zkBound_le (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
     V5z.StepWT.GlueW.ζW V5z.Assemble.εOneW Q + (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) +
         εReveal ≤

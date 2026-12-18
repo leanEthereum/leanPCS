@@ -418,11 +418,6 @@ theorem outE_qb (P₀ : PE) {α : Type} (q : FSpec.Domain) (k : FSpec.Range q �
     outE P₀ (liftM (FSpec.query q) >>= k) se = (emulF P₀ q).run se >>= fun z ↦ outE P₀ (k z.1) z.2 := by
   rw [outE, run_qbF, map_bind]
 
-theorem prFlag_qb {α : Type} (q : FSpec.Domain) (k : FSpec.Range q → OracleComp FSpec α) (st : SimState × Ghost) :
-    prFlag (liftM (FSpec.query q) >>= k) st =
-      ∑' z, Pr{let w ← (trueG q).run st}[w = z] * prFlag (k z.1) z.2 := by
-  rw [prFlag, run_qbF, prEvent_bind_eq_tsum]
-
 theorem prFlag_map_qb {α γ : Type} (q : FSpec.Domain) (k : FSpec.Range q → OracleComp FSpec α)
     (st : SimState × Ghost) (X : ProbComp γ) (h : γ → FSpec.Range q × (SimState × Ghost))
     (hq : (trueG q).run st = h <$> X) :

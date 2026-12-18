@@ -154,9 +154,6 @@ theorem buildTreeM_shape (ht : ℕ) (w₁ w₂ : Word) (hw : ∀ i, (w₁ i).len
 /-- **Sponges of one shape**: the same state, queues of the same length. -/
 def SpRel (sp₁ sp₂ : Sponge) : Prop := sp₁.state = sp₂.state ∧ sp₁.pending.length = sp₂.pending.length
 
-theorem duplex_run (sp : Sponge) (s : FS) :
-    (duplex fpop sp).run s = (⟨s.1.headD default, []⟩, (s.1.tail, s.2 ++ [duplexInput sp])) := rfl
-
 theorem absorb_run (sp : Sponge) (x : E) (tag : ℕ) (s : FS) :
     (absorb fpop sp x tag).run s =
       if sp.pending.length = rateScalars then (⟨s.1.headD default, [(x, tag)]⟩, (s.1.tail, s.2 ++ [duplexInput sp]))

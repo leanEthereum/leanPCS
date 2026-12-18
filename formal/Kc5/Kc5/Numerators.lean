@@ -129,10 +129,6 @@ theorem map_numB (a : ι → K) (k : ι → ℕ) (σ : Equiv.Perm ι) (own : τ 
       numB (fun x => algebraMap K E (a x)) k σ own (fun t => algebraMap K E (e t)) := by
   simp [numB, Polynomial.map_sum, map_cof]
 
-theorem map_denom (a : ι → K) (k : ι → ℕ) :
-    (denom a k).map (algebraMap K E) = denom (fun x => algebraMap K E (a x)) k := by
-  simp [denom, Polynomial.map_prod]
-
 /-- **The merge by `Y³`** (`V5Z_POLES.md` §1, `V3.md` §2): `1` and `Y³ ∉ K` are independent over `K`, so
 `p + Y³ q = 0` over `E`, with `p q : K[X]`, forces `p = q = 0`. -/
 theorem merge_Y3 {Y3 : E} (hY : Y3 ∉ Set.range (algebraMap K E)) {p q : K[X]}

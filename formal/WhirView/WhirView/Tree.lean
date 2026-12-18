@@ -38,10 +38,6 @@ variable (F : KeccakState → KeccakState)
 def treeOfLeaves (ht : ℕ) (word : Word) (leaves : Array Digest) : Tree :=
   ⟨ht, word, (levelsM (m := Id) F ht leaves).toArray⟩
 
-/-- **The honest tree** is `treeOfLeaves` of the honest leaf digests. -/
-theorem buildTreeM_eq (ht : ℕ) (word : Word) :
-    buildTreeM (m := Id) F ht word = treeOfLeaves F ht word (leafDigestsM (m := Id) F ht word) := rfl
-
 /-- **The commitment's tree** (`commitWith`): `2^(n − 5)` leaves, leaf `p` the stack word's (`stackWordFast`). -/
 theorem commitWith_eq (n : ℕ) (table : Array K) :
     commitWith (m := Id) F n table =

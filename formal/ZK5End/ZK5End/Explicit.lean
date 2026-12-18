@@ -46,9 +46,6 @@ theorem dataEval_eq (L : V5zCore.Layout) (pt : List E) (D : Fin L.dataDim → K)
   rw [table_zero]
   rfl
 
-theorem maskEval_eq (L : V5zCore.Layout) (z : List E) (ρ : Fin L.maskDim → K) :
-    tableEval (L.maskOf ρ).toArray z = ((Solve.tabEvalLin L.n z).comp L.maskOf) ρ := rfl
-
 /-- **`fakeData` is the explicit solve** of the data's value map. -/
 theorem fakeData_eq (L : V5zCore.Layout) (pt : List E) (v : E) :
     fakeData L pt v = Solve.solveLin ((Solve.tabEvalLin L.n pt).comp L.dataOf) v := rfl
@@ -169,10 +166,6 @@ def simulator5With (fd : FakeDataFn) (ms : MaskShiftFn) (stmt : Statement) :
   let some oσ ← proveClaimWith simPerm nonceFuel indexTree sigmaHat index r.claims.wiring | return none
   let some oT ← simOpenWith fd ms hT r.commitments.table r.claims.copy | return none
   return some ⟨proof, ⟨oW, oσ, oT⟩⟩
-
-theorem fakeTable_eq_with : fakeTable = fakeTableWith fakeData maskShift := rfl
-
-theorem simOpen_eq_with : simOpen = simOpenWith fakeData maskShift := rfl
 
 /-- **`simulator5` factors through the statement and the two explicit solves**: it is the template at `fakeData`
 and `maskShift`, which are `Solve.solveLin` of explicit linear maps (`fakeData_eq`, `maskShift_eq`), each the unique

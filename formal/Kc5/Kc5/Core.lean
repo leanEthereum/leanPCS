@@ -150,20 +150,6 @@ section Count
 variable {Row : Type*} [Fintype Row] [DecidableEq Row] (W : Wiring Row)
 variable {K E : Type*} [Field K] [Field E] [Algebra K E] [CharP K 2]
 
-/-- A term's denominator over `E` at `α`. -/
-theorem eval_map_termDen (ℓ : Cell Row → K) (t : Term Row) (α : E) :
-    ((W.termDen ℓ t).map (algebraMap K E)).eval α =
-      ∏ c ∈ own W t, ((α + algebraMap K E (ℓ c)) * (α + algebraMap K E (ℓ (W.σ c)))) := by
-  rw [termDen_eq, denom_mu]
-  simp [Polynomial.map_prod, eval_prod]
-
-/-- The errors' part over `E`, term by term over `termDen`. -/
-theorem errSum_own (ℓ : Cell Row → K) (ε : Term Row → K) (α : E) :
-    errSum (fun x => algebraMap K E (ℓ x)) W.σ (own W) (fun t => algebraMap K E (ε t)) α =
-      ∑ t, algebraMap K E (ε t) * (((W.termDen ℓ t).map (algebraMap K E)).eval α)⁻¹ := by
-  unfold errSum
-  simp only [eval_map_termDen]
-
 /-- **The first challenge's count** (`V5Z_POLES.md` §1; WP-J2): under (P5z), with distinct labels and
 `Y³ ∉ K`, unless `w` is constant on `σ`'s cycles and every error is zero, at most `n + d` values `α ∈ E` off the
 labels make `A(α) + Y³ B(α)` vanish. -/

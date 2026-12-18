@@ -41,27 +41,6 @@ theorem phaseGood5_masks :
       (Good5 GW GT) :=
   phaseGood5 prEvent_not_GW5 prEvent_not_GT5
 
-/-- **v5z is zero knowledge over plain WHIR, `StepReveal`'s masks and phase discharged** at `GW`, `GT`: left
-`StepW`, `StepT`, `ValuesClose εRevealBad`; the phase's term `7 · 2^-128 + εfsSim`. -/
-theorem zeroKnowledge_plain_masks_phase {QpW QpT : ℕ}
-    (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK)
-    (hV : ValuesClose εRevealBad) :
-    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
-      (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) +
-        (εRevealBad + (3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + 3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + ((2 : ℝ≥0∞) ^ 128)⁻¹ +
-          εfsSim))) :=
-  zeroKnowledge_plain_phase hWs hTs maskWUniform maskTUniform hV prEvent_not_GW5 prEvent_not_GT5
-
-/-- **v5z is zero knowledge over plain WHIR, `StepReveal` discharged**: left `StepW`, `StepT` and
-`usedR ≤ usedRows` (`ValuesClose`'s hypothesis, true by evaluation). -/
-theorem zeroKnowledge_plain_reveal {QpW QpT : ℕ} (hU : Kc5Circuit.usedR ≤ V5zCore.usedRows)
-    (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK) :
-    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
-      (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) +
-        (εRevealBad + (3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + 3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + ((2 : ℝ≥0∞) ^ 128)⁻¹ +
-          εfsSim))) :=
-  zeroKnowledge_plain_masks_phase hWs hTs (V5z.Values.valuesClose hU)
-
 end
 
 end V5z.MaskUniform

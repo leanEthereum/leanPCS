@@ -85,8 +85,6 @@ theorem revealedG (s : Γ.DS × Option Γ.DS) :
 
 theorem frozenAt_none (x : Γ.DS) : TGame.frozenAt ((x, none) : Γ.DS × Option Γ.DS) = x := rfl
 
-theorem frozenAt_some (x y : Γ.DS) : TGame.frozenAt ((x, some y) : Γ.DS × Option Γ.DS) = y := rfl
-
 theorem stepG_none_bad (ω : Fin L.maskDim → K) (ds : Γ.DS) (d : Γ.DQ) (hb : F.bad ds d) :
     (F.Γf.toGame.setup D p).data.step ω (ds, none) d = ((Γ.step p 0 ds d).1, ((Γ.step p 0 ds d).2, some ds)) :=
   F.step_none_bad (L.table D ω) ds d hb

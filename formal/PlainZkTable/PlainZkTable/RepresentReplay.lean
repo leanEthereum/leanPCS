@@ -107,9 +107,6 @@ def replayOracle (post : Ω → (Fin N → Digest) → OracleComp (KeccakState �
 /-- The replay oracle's start state: nothing started, nothing revealed. -/
 def rs₀ : RDS N Out := (fun _ ↦ default, [], none)
 
-theorem replayOracle_revealed_rs₀ (post : Ω → (Fin N → Digest) → OracleComp (KeccakState →ₒ KeccakState) Out)
-    (rev : Out → Finset (Fin N)) : (replayOracle post rev).revealed rs₀ = ∅ := rfl
-
 /-- A query of the data oracle. -/
 def dataQ (q : RDQ N) : OracleComp (RSpec N Out) (RDA Out) :=
   liftM ((RSpec N Out).query (.inr q))

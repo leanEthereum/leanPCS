@@ -153,12 +153,6 @@ theorem not_mem_T'_coset {i : ℕ} (hi : i < 2 ^ 24) : cosetOffset 24 + point i 
   rw [vT'_eval] at e
   exact w23_coset_ne hi e
 
-theorem digit23_coset_ne {i : ℕ} (hi : i < 2 ^ 24) :
-    (digitPoly 23 : E[X]).eval (ofK (cosetOffset 24 + point i)) ≠ 0 := by
-  rw [digitPoly_eval, ← H.ofK_S_iterate]
-  intro h0
-  exact w23_coset_ne hi (Kc5Deployed.ofK_injective (h0.trans Compose.Reduce.ofK_zero.symm))
-
 theorem digit24_coset {i : ℕ} (hi : i < 2 ^ 24) :
     (digitPoly 24 : E[X]).eval (ofK (cosetOffset 24 + point i)) = 1 := by
   rw [digitPoly_eval, ← H.ofK_S_iterate, w24_coset hi, Compose.Reduce.ofK_one]
@@ -221,9 +215,6 @@ theorem honestUV_size (w : Secret) (coins : V5zCore.Coins5) :
   simp only [honestUV, columnCoeffs, Bridge.Ntt.coefficients_size, Array.size_ofFn, hc5_cellVars]
   norm_num
 
-/-- `σ_u`'s and `σ_v`'s coset values are `sigmaU5`, `sigmaV5`. -/
-theorem sigmaU5_eq : sigmaU5 = novK hc5.sigmaCoeffs.1 := rfl
-theorem sigmaV5_eq : sigmaV5 = novK hc5.sigmaCoeffs.2 := rfl
 
 /-! ## Axioms -/
 

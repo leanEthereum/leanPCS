@@ -75,18 +75,9 @@ theorem wShape1_hi_card : wShape1.hi.card = 2 := by decide
 theorem wShape1_one_card : wShape1.one.card = 10 := by decide
 theorem tShape1_hi_card : tShape1.hi.card = 2 := by decide
 theorem tShape1_one_card : tShape1.one.card = 10 := by decide
-theorem wShape2_hi_card : wShape2.hi.card = 5 := by decide
-theorem wShape2_one_card : wShape2.one.card = 7 := by decide
-theorem tShape2_hi_card : tShape2.hi.card = 5 := by decide
-theorem tShape2_one_card : tShape2.one.card = 7 := by decide
 
 /-- **`⟨e_z, κ⟩`** for `T`'s limb coordinates `(x, y) = (z_20, z_21)`: `κ = 1` on the slots `(0,0), (0,1), (1,1)`. -/
 def kappaPair (x y : E) : E := (1 - x) * (1 - y) + (1 - x) * y + x * y
-
-theorem kappaPair_eq_cubeEq (x y : E) :
-    kappaPair x y = cubeEq ![x, y] ![false, false] + cubeEq ![x, y] ![false, true] +
-      cubeEq ![x, y] ![true, true] := by
-  simp [kappaPair, cubeEq, Fin.prod_univ_two]
 
 theorem kappaPair_eq (x y : E) : kappaPair x y = 1 + x * (y - 1) := by unfold kappaPair; ring
 
@@ -233,20 +224,6 @@ theorem badAT_tShape1_le (hm : m ≤ 1) : badA tShape1 m + (m + 3) ≤ 9 * 2 ^ 6
 
 theorem badAT_tShape1 : badA tShape1 1 + (1 + 3) ≤ 9 * 2 ^ 64 := badAT_tShape1_le le_rfl
 
-/-- `W`'s numerator at `m ≤ 2`: `16 · 2^64 + 2^25 + 114 ≤ 17 · 2^64` at `m = 2`. -/
-theorem badA_wShape2 (hm : m ≤ 2) : badA wShape2 m ≤ 17 * 2 ^ 64 := by
-  unfold badA
-  rw [wShape2_hi_card, wShape2_one_card, card_K]
-  show _ + _ + _ + _ + _ + (2 ^ (26 - 5) + 1) * m * 8 ≤ _
-  interval_cases m <;> norm_num
-
-/-- `T`'s numerator at `m ≤ 2`: `16 · 2^64 + 2^27 + 119 ≤ 17 · 2^64` at `m = 2`. -/
-theorem badAT_tShape2 (hm : m ≤ 2) : badA tShape2 m + (m + 3) ≤ 17 * 2 ^ 64 := by
-  unfold badA
-  rw [tShape2_hi_card, tShape2_one_card, card_K]
-  show _ + _ + _ + _ + _ + (2 ^ (28 - 5) + 1) * m * 8 + _ ≤ _
-  interval_cases m <;> norm_num
-
 end Counts
 
 /-! ## `BadBound` -/
@@ -305,28 +282,6 @@ theorem tLayout_badBound {nq : ℕ} (hq : nq + 1 < 2 ^ 8) (Wlo : Fin 8 → K →
     (card_not_goodT tShape1 hq Wlo ys k2 hk2 hdeg p)) ?_
   rw [LeanVM.Protocol.card_E]
   exact share_le badAT_tShape1
-
-/-- **`W`'s `BadBound` at `m ≤ 2`** (the EIP draft's two out-of-domain points): `17 / 2^128`. -/
-theorem wLayout_badBound₂ {m nq : ℕ} (hm : m ≤ 2) (hq : nq + 1 < 2 ^ 8) (Wlo : Fin 8 → K → K)
-    (ys : Fin (2 ^ 21) → K) (p : Fin wLayout.dv → E)
-    (hC : ∀ c : OpenCoins wLayout.n m nq, GoodW wShape2 Wlo ys p c →
-      wLayout.Cancels c p ∧ ∀ π : Fin (2 ^ (wLayout.n - 5)), (∀ j, c.Q j ≠ π) → wLayout.BlockFree c p π) :
-    wLayout.BadBound m nq p (17 / 2 ^ 128) := by
-  refine BadBound.mono (badBound_of_count wLayout p _ hC _ (card_not_goodW wShape2 hq Wlo ys p)) ?_
-  rw [LeanVM.Protocol.card_E]
-  exact share_le (badA_wShape2 hm)
-
-/-- **`T`'s `BadBound` at `m ≤ 2`**: `17 / 2^128`, for a mask space whose sparse support reaches `x'' < 2^13`
-(`tShape2`; the deployed `kerLayout` stops at `2^11`, enough for `m = 1` only). -/
-theorem tLayout_badBound₂ {m nq : ℕ} (hm : m ≤ 2) (hq : nq + 1 < 2 ^ 8) (Wlo : Fin 8 → K → K)
-    (ys : Fin (2 ^ 23) → K) (k2 : Polynomial E) (hk2 : k2 ≠ 0) (hdeg : k2.natDegree ≤ 3) (p : Fin tLayout.dv → E)
-    (hC : ∀ c : OpenCoins tLayout.n m nq, GoodT tShape2 Wlo ys k2 p c →
-      tLayout.Cancels c p ∧ ∀ π : Fin (2 ^ (tLayout.n - 5)), (∀ j, c.Q j ≠ π) → tLayout.BlockFree c p π) :
-    tLayout.BadBound m nq p (17 / 2 ^ 128) := by
-  refine BadBound.mono (badBound_of_count tLayout p _ hC _
-    (card_not_goodT tShape2 hq Wlo ys k2 hk2 hdeg p)) ?_
-  rw [LeanVM.Protocol.card_E]
-  exact share_le (badAT_tShape2 hm)
 
 end
 

@@ -22,15 +22,6 @@ open FProg CProg
 
 /-! ## Independent coordinates of a uniform stream -/
 
-theorem length_of_mem_iidS (n : ℕ) (l : List KeccakState) (hl : l ∈ support (iidS n)) : l.length = n := by
-  induction n generalizing l with
-  | zero => simp [iidS_zero] at hl; simp [hl]
-  | succ n ih =>
-    rw [iidS_succ] at hl
-    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hl
-    obtain ⟨e, -, l', hl', rfl⟩ := hl
-    simp [ih l' hl']
-
 /-- **The coordinates of a uniform stream are independent**: an event on each is the product of their
 probabilities. -/
 theorem prEvent_iidS_forall : ∀ (m : ℕ) (P : ℕ → KeccakState → Prop),
@@ -119,8 +110,6 @@ theorem prEvent_laneE_digestOf (e : E) : Pr{let y ← uState}[laneE (digestOf y)
   · simp
 
 /-! ## The query positions -/
-
-theorem kToNat_ofLane (w : UInt64) : Verifier.kToNat (K.ofLane w) = w.toNat := rfl
 
 /-- The 192-bit integer of a state's challenge: its first three lanes. -/
 theorem eToNat_challengeOf (y : KeccakState) :

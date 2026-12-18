@@ -58,10 +58,6 @@ theorem prT_bind_le {α : Type} (X : StateT σ ProbComp α) (k : α → StateT �
 theorem prT_pure_false (s : σ) : Pr{let b ← (pure false : StateT σ ProbComp Bool).run' s}[b = true] = 0 := by
   simp
 
-theorem prT_pure_le (b : Bool) (s : σ) :
-    Pr{let x ← (pure b : StateT σ ProbComp Bool).run' s}[x = true] ≤
-      Pr{let x ← (pure b : StateT σ ProbComp Bool).run' s}[x = true] := le_rfl
-
 end Mono
 
 /-! ### The flag's run over `π` -/

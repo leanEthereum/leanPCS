@@ -35,10 +35,6 @@ section Step
 variable (c₁ : Ω → (Fin N → Digest) → OracleComp (KeccakState →ₒ KeccakState) A) (pub : A → P)
   (c₂ : Ω → (Fin N → Digest) → A → I → OracleComp (KeccakState →ₒ KeccakState) Out) (ω : Ω)
 
-theorem astep_start (s : ADS N A I Out) (dg : Fin N → Digest) :
-    astep c₁ pub c₂ ω s (.inl dg) =
-      rstep (c₁ ω dg) (fun a ↦ .inl (pub a)) (dg, .commit []) fun a ↦ (dg, .asked a) := rfl
-
 theorem astep_commit (dg : Fin N → Digest) (h : List KeccakState) (y : KeccakState) :
     astep c₁ pub c₂ ω (dg, .commit h) (.inr (.inl y)) =
       rstep (advance (c₁ ω dg) (h ++ [y])) (fun a ↦ .inl (pub a)) (dg, .commit (h ++ [y]))
@@ -48,10 +44,6 @@ theorem astep_opening (dg : Fin N → Digest) (a : A) (i : I) (h : List KeccakSt
     astep c₁ pub c₂ ω (dg, .opening a i h) (.inr (.inl y)) =
       rstep (advance (c₂ ω dg a i) (h ++ [y])) .inr (dg, .opening a i (h ++ [y]))
         fun o ↦ (dg, .done a i o) := rfl
-
-theorem astep_asked (dg : Fin N → Digest) (a : A) (i : I) :
-    astep c₁ pub c₂ ω (dg, .asked a) (.inr (.inr i)) =
-      rstep (c₂ ω dg a i) .inr (dg, .opening a i []) fun o ↦ (dg, .done a i o) := rfl
 
 end Step
 

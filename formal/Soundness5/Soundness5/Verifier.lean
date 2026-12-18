@@ -44,9 +44,6 @@ there, `setc5`). -/
 def conv5 (a : Statement × Proof5) : RootProof5 E × Rest :=
   (rootProofOf5 ⟨default, 0⟩ a.1 a.2.reduction, restOf5 a.2)
 
-theorem setc5_conv5 (index : Commitment) (a : Statement × Proof5) :
-    setc5 (toB index.root, index.ood) (conv5 a) = (rootProofOf5 index a.1 a.2.reduction, restOf5 a.2) := rfl
-
 theorem claimsD5_conv (index : Commitment) (stmt : Statement) (proof : Proof5) (tA : Transcript)
     (ch : Chals5 E) :
     claimsD5 ⟨rootProofOf5 index stmt proof.reduction, restOf5 proof, tA, ch⟩ =

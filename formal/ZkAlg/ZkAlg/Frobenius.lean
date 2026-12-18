@@ -79,10 +79,6 @@ theorem frob_iter_prod {ι : Type*} (s : Finset ι) (t : ℕ) (f : ι → E) :
     (frob K E)^[t] (∏ i ∈ s, f i) = ∏ i ∈ s, (frob K E)^[t] (f i) := by
   simp only [frob_iter_apply, Finset.prod_pow]
 
-/-- `φ^t (a • y) = a • φ^t y` for `a ∈ K`. -/
-theorem frob_iter_smul (t : ℕ) (a : K) (y : E) : (frob K E)^[t] (a • y) = a • (frob K E)^[t] y := by
-  rw [Algebra.smul_def, frob_iter_mul, frob_iter_algebraMap, ← Algebra.smul_def]
-
 theorem frob_injective : Function.Injective (frob K E) := (frob K E).toRingHom.injective
 
 theorem frob_iter_injective (t : ℕ) : Function.Injective ((frob K E)^[t]) :=
@@ -164,9 +160,6 @@ theorem frob_frob_ne_self_of_notMem {x : E} (hx : x ∉ Set.range (algebraMap K 
 
 /-- **The trace** `Tr x = x + φ x + φ² x`, as a map `E → E`. -/
 noncomputable def tr (x : E) : E := x + frob K E x + frob K E (frob K E x)
-
-omit [Fintype E] [CubicOver K E] in
-theorem tr_def (x : E) : tr (K := K) x = x + frob K E x + frob K E (frob K E x) := rfl
 
 theorem frob_tr (x : E) : frob K E (tr (K := K) x) = tr (K := K) x := by
   simp only [tr, map_add, frob_frob_frob]; ring

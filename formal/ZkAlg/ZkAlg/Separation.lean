@@ -77,14 +77,6 @@ theorem frob_iter_cubeEq (t : ℕ) (p : Fin m → E) (x : Fin m → Bool) :
 /-- The multilinear extension of a `K`-valued function at an `E`-point. -/
 def mleK (V : (Fin m → Bool) → K) (p : Fin m → E) : E := mle (fun x ↦ algebraMap K E (V x)) p
 
-/-- `φ^t (V(p)) = V(φ^t p)` for `K`-valued `V`. -/
-theorem frob_iter_mleK (t : ℕ) (V : (Fin m → Bool) → K) (p : Fin m → E) :
-    (frob K E)^[t] (mleK V p) = mleK V (fun b ↦ (frob K E)^[t] (p b)) := by
-  unfold mleK mle
-  rw [frob_iter_sum]
-  refine Finset.sum_congr rfl fun x _ ↦ ?_
-  rw [frob_iter_mul, frob_iter_algebraMap, frob_iter_cubeEq]
-
 /-- **Lemma 4 (a) for `eq` vectors.** If the `eq` vectors of the conjugates `φ^t(z_k)` are independent, then
 `V ↦ (V(z_k))_k` maps `K^{2^m}` onto `E^κ`. -/
 theorem mleK_pi_surjective {κ : Type*} [Fintype κ] [DecidableEq κ] (z : κ → Fin m → E)

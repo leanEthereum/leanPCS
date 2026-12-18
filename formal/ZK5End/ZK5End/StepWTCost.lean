@@ -332,9 +332,6 @@ theorem QrTW_lt : QrTW < 2 ^ 47 := by
 /-- **`CostT` at `qoW`**: `T`'s environment makes at most `4 Q + 114,098,627,654,990` (`< 2^47`) calls. -/
 theorem costT_qoW : CostT qoW QrTW := costT qoW
 
-/-- **`CostW2` at `qoW`**. -/
-theorem costW2_qoW : CostW2 qoW QrTW := costW2 qoW
-
 /-! ### The steps with the costs discharged -/
 
 /-- **`StepT` from `T`'s single-table statement and the bad opening's bound**, the reduction's calls discharged

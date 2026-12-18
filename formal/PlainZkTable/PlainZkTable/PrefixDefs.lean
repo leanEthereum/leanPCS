@@ -157,16 +157,6 @@ theorem shift_of_cancels {D D' : Fin L.dataDim → K} {q : Fin L.dv → E}
     abel
   rw [e, PlainView.view_add, hρ, add_zero]
 
-/-- **The shifts from Lemma 3's construction** at a fixed claim point: at each good state, a completion of the
-coins with `Cancels` whose view's classes refine the state's; data with equal claims. -/
-theorem shifts_of_cancels {D D' : Fin L.dataDim → K} (hD : L.dataValue D p = L.dataValue D' p)
-    (h : ∀ ds, P.good ds → ∃ (m nq : ℕ) (c : OpenCoins L.n m nq), L.Cancels c p ∧
-      ∀ t t', view c (L.point p) t = view c (L.point p) t' → P.κ ds t = P.κ ds t') :
-    P.Shifts D D' := by
-  intro ds hds
-  obtain ⟨m, nq, c, hc, hf⟩ := h ds hds
-  exact P.shift_of_cancels hD c hc ds hf
-
 /-- **The shift when the class is onto** (the out-of-domain answers before the claim point, `ZK_PLAIN_WHIR.md` §4:
 `R ↦ R(z)` is onto on the masks): if the class is a function of an additive map `ℓ` that the masks cover, any two
 data have a shift. -/

@@ -589,17 +589,6 @@ theorem valuesClose_of (hfit : PadFits) : ValuesClose εRevealBad := by
 theorem valuesClose (h : Kc5Circuit.usedR ≤ V5zCore.usedRows) : ValuesClose εRevealBad :=
   valuesClose_of (padFits_iff.2 h)
 
-/-- **v5z is zero knowledge over plain WHIR**, `StepReveal`'s parts with `ValuesClose` discharged: within
-`[εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] + [εRevealBad + εph]`, given `usedR ≤ 3,878,615`
-(`PadFits`), `StepW`, `StepT`, the masks' uniformity (`MaskWUniform`, `MaskTUniform`) and `PhaseGood5`. -/
-theorem zeroKnowledge_plain_values {QpW QpT : ℕ} {εph : ℝ≥0∞} {GW GT : List E → Prop}
-    (hU : Kc5Circuit.usedR ≤ V5zCore.usedRows)
-    (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK)
-    (hW : MaskWUniform GW) (hT : MaskTUniform GT) (hp : PhaseGood5 εph (Good5 GW GT)) :
-    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
-      (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) + (εRevealBad + εph)) :=
-  zeroKnowledge_plain_parts hWs hTs hW hT (valuesClose hU) hp
-
 end
 
 end V5z.Values

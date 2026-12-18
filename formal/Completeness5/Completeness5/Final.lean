@@ -120,24 +120,6 @@ theorem honestClaims5_end (hW : WiringCheck5) : HonestClaims5 alphaBad (badS alp
 
 /-! ## The setup and the verifier are Soundness5's -/
 
-theorem hc5_eq_halfCircuit22 : hc5 = PcsBridge5.halfCircuit22 := by
-  have e : hc5 = ⟨membership 22, paddedSigma (membership 22)⟩ := rfl
-  rw [e, paddedSigma_agree]
-  rfl
-
-/-- `setupC5` is Soundness5's `setupWith5`. -/
-theorem setupC5_eq {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) :
-    setupC5 F = setupWith5 F := by
-  unfold setupC5 setupWith5
-  rw [_root_.PcsQuotient5.hc5_cellVars, hc5_eq_halfCircuit22]
-
-/-- `verifierC5` is Soundness5's `verifier5`. -/
-theorem verifierC5_eq {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) :
-    verifierC5 F = verifier5 F := by
-  funext index stmt proof
-  unfold verifierC5 verifier5
-  rw [_root_.PcsQuotient5.hc5_logRows]
-
 /-- info: 'PcsQuotient5.completeness5_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms completeness5_of
