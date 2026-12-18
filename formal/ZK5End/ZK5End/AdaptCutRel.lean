@@ -271,10 +271,12 @@ theorem table_zero_mask (d : Fin L.dataDim → K) : L.table d 0 = L.dataOf d := 
 
 /-! ### `FrozenRel` -/
 
-/-- **Lemma 2 along the frozen opening, at the bad histories `badO`**: for every layout, good points, revealed
-leaves, data and fallback table. -/
-theorem frozenRel_badO (good : List E → Prop) (rev : RevF L) (D : Fin L.dataDim → K) (t₀ : Array K) :
-    FrozenRel L good rev D (badO L rev) t₀ := by
+/-- **Lemma 2 along the frozen opening, at any bad histories off which the history is good**: for every layout,
+good points, revealed leaves, data and fallback table. -/
+theorem frozenRel_of_good (good : List E → Prop) (rev : RevF L) (D : Fin L.dataDim → K) (t₀ : Array K)
+    (bad : SimPre → Commitment → Claim → List KeccakState → Prop)
+    (hbad : ∀ w c claim h, Surj L w.z → ¬ bad w c claim h → ShiftAt L w c claim h ∧ RowsAt L rev w c claim h) :
+    FrozenRel L good rev D bad t₀ := by
   classical
   intro w o c claim hs _ _ _ hv
   -- the fake data has the data's value at the claim's point
@@ -284,9 +286,9 @@ theorem frozenRel_badO (good : List E → Prop) (rev : RevF L) (D : Fin L.dataDi
     rw [table_zero_mask] at h1
     rw [h1, hv]
   -- off a bad prefix the history is good
-  have hgood : ∀ h, ¬ anyBad (badO L rev w c claim) h → ShiftAt L w c claim h ∧ RowsAt L rev w c claim h :=
-    fun h hb ↦ (not_not.1 (not_bad_of_not_anyBad _ h hb)) hs
-  have hmass := frzRelO_mass (badO L rev w c claim) (nxtT L w c claim t₀)
+  have hgood : ∀ h, ¬ anyBad (bad w c claim) h → ShiftAt L w c claim h ∧ RowsAt L rev w c claim h :=
+    fun h hb ↦ hbad w c claim h hs (not_bad_of_not_anyBad _ h hb)
+  have hmass := frzRelO_mass (bad w c claim) (nxtT L w c claim t₀)
     (fun r ↦ nxtT L w c claim (L.table D r).toArray)
     (fun r ↦ nxtT L w c claim (L.table (fakeData L claim.point claim.value) r).toArray)
     (fib L D w.z o) (fib L (fakeData L claim.point claim.value) w.z o)
@@ -296,7 +298,7 @@ theorem frozenRel_badO (good : List E → Prop) (rev : RevF L) (D : Fin L.dataDi
     (fun ρ hρ r ↦ mem_fib_shift L D _ w.z o ρ hρ r)
     ⟨_, shift0_spec L D (fakeData L claim.point claim.value) w.z hs⟩
     (fun h hb ↦ (hgood h hb).1 D _ hD')
-  exact ⟨frzRelO (badO L rev w c claim) (nxtT L w c claim t₀) (fun r ↦ nxtT L w c claim (L.table D r).toArray)
+  exact ⟨frzRelO (bad w c claim) (nxtT L w c claim t₀) (fun r ↦ nxtT L w c claim (L.table D r).toArray)
       (fun r ↦ nxtT L w c claim (L.table (fakeData L claim.point claim.value) r).toArray)
       (fib L D w.z o) (fib L (fakeData L claim.point claim.value) w.z o),
     frzRelO_start _ _ _ _ _ _,
@@ -306,6 +308,12 @@ theorem frozenRel_badO (good : List E → Prop) (rev : RevF L) (D : Fin L.dataDi
     fun H H' h _ y hR _ _ ↦ frzRelO_append _ _ _ _ _ _ H H' h y hR,
     fun H H' h pr _ hb hH hH' ↦ frzRelO_rows _ _ _ _ _
       (fun h hb pr r r' e e' ↦ (hgood h hb).2 pr D _ r r' e e') H H' h pr hb hH hH'⟩
+
+/-- **Lemma 2 along the frozen opening, at the bad histories `badO`**: for every layout, good points, revealed
+leaves, data and fallback table. -/
+theorem frozenRel_badO (good : List E → Prop) (rev : RevF L) (D : Fin L.dataDim → K) (t₀ : Array K) :
+    FrozenRel L good rev D (badO L rev) t₀ :=
+  frozenRel_of_good L good rev D t₀ (badO L rev) fun _ _ _ _ hs hb ↦ (not_not.1 hb) hs
 
 /-! ### C1 ≈ C2 at `W` and `T` -/
 
