@@ -4,6 +4,7 @@ import Soundness5
 import ZK5End
 import Evm5
 import Kc5Circuit
+import Completeness5
 
 /-!
 # v5z's end theorems
@@ -16,6 +17,9 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
 * `zeroKnowledge`, `stepReveal` (`ZK5End`): zero knowledge of the deployed prover over **plain WHIR** (no
   `PcsZeroKnowledge` hypothesis); the revealed scalars' step proved; `StepW`, `StepT` still hypotheses.
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
+* `completeness`, `completenessBound` (`Completeness5`): the honest prover is rejected with probability at most
+  `2^-166`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
+  `α`; `lake exe membership-v5z-wiring-check`).
 * `poleCondition`, `rowCount` (`Kc5Circuit`): (P5z) of the deployed circuit, proved from its structure; its
   used rows counted in the kernel.
 -/
@@ -107,7 +111,26 @@ so the `315,689` padding rows fit in `2^22`. No hypothesis. -/
 theorem rowCount : Kc5Circuit.usedR = 3878615 :=
   Kc5Circuit.usedR_eq_count
 
+/-- **v5z's completeness** (`PcsQuotient5.completeness5_end`, `formal/Completeness5`): for every statement and
+witness of the relation, the completeness experiment (the deployed index's commitment, uniform coins: the padding
+rows' words and `W`'s and `T`'s masks, the honest prover `proveWith5` with `2^25` nonces a proof of work, the verifier
+`verifyWith5`, all over one random permutation) rejects with probability at most `2^-166`:
+`(2^24 + 4)/2^192` degenerate `α` (the labels, the `b` correction's two roots, `σ_u(0)`, `σ_v(0)`), `(5 · 2^23 + 12)/2^192`
+degenerate `s`, `2^-256` (a repeated chain state), `2^-304` (the three openings' proofs of work) and `(2^48)²/2^508`
+(the random permutation against two random oracles). It assumes only `WiringCheck5`, an evaluated check on the
+deployed index (`lake exe membership-v5z-wiring-check` prints `wiringCheck5B = true`: `c₃ = c₄ = 0`, `c₂ ≠ 0`). -/
+theorem completeness (hW : C5.WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 166) :=
+  completeness5_end hW
+
+/-- **The completeness error in numbers** (`PcsQuotient5.deltaV5_le`): `deltaV5 ≤ 2^-166`. No hypothesis. -/
+theorem completenessBound : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 :=
+  deltaV5_le
+
 end V5z.End
+
+/-- info: 'V5z.End.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.completeness
 
 /-- info: 'V5z.End.knowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
