@@ -430,3 +430,49 @@ answers, then make `Q` calls on the proof (`D st`); outside the relation both wo
   `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109` (`steps_le'` at `4 Q + Qr + Qpre` calls; the flags' `εH`,
   about `2^-124`, the swaps' `εFlag` and `εRevealPre` folded into `2^-109`). The pre-proof calls count like the
   post-proof ones (they enter `AdaptOne`'s one-argument `ε` through the prefix's edges).
+
+**Zero knowledge for several proofs under one permutation** (`ZK5End.Multi*`). The distinguisher is an interactive
+computation `A : OracleComp MultiSpec Bool` (`MultiSpec`: the model's oracles and proof requests, a statement and a
+witness answered by a proof or `none`), of at most `k` requests and `Q` calls of `π`, `π⁻¹`, interleaved as it likes.
+
+- **`MultiDefs`**: the real world (`pcsExperiment5Multi`: one lazily sampled permutation, each request in the relation
+  answered by the honest prover with fresh coins, `none` outside it), the ideal world (`idealExperiment5Multi`: the
+  simulator's oracle answers every call, the simulator every request in the relation, one state shared by all),
+  **`ZeroKnowledgeMulti5 pcs s₀ sim simOracle ζ`** (within `ζ k Q`, both ways).
+- **`MultiSim`**, **`MultiFree`**: `simulator5` over its five operations (`simulatorG`; `simulator5_eq_G`, by
+  definition; `simulatorG_hom` through a monad morphism), as a free program (`simFree`: `π`, the coins, programming
+  `progQ`, and a mark `markQ` at each simulated proof's start); the distinguisher with each request replaced by a mark
+  and `simFree` (`flat`). Its runs: the simulator's world (`trueF`, `trueMulti_eq`), with a **ghost** (`trueG`: the
+  state at the last mark `ref`, the inverse calls' edges since `invNew`, a **flag** set by a programming one of
+  whose edges has its input an input of `ref` or `invNew`, or its output an output of `ref` or of the state:
+  `badProg`), and **the private emulation** (`layerF`, `emulRun`: a computation of the model keeping its own log of
+  forward answers, of inverse answers and the edges it programmed, `π` asked otherwise; `run_layerF`: in the simulator's
+  model it is `emulF`).
+- **`MultiCouple`**: **`close_core`**: the simulator's world and the emulation are within
+  `Qπ · (D · cInv) + Pr[flag]`, both ways (the invariant `Inv`: the lookups agree in both directions, the logs hold
+  the underlying answers, an edge whose input is neither `ref`'s nor an inverse call's since is in the forward log; a
+  programming keeps it unless it is bad, `Inv.prog`).
+- **`MultiHyb`**: the hybrids `hybRun j A` (the first `j` requests in the relation real, the rest simulated;
+  `real_eq_hyb`, `ideal_eq_hyb`), the cut at the `i`-th request (`cut`, `hybRun_cut`, `cut_supp`, `qca_cutW`), a
+  budget cap (`capRPO`).
+- **`MultiCost`**: the calls of a proof: `Creal = 1,266,385,798` (`queryCost_pcsAnswer`), `Csim = 1,224,442,758`
+  (`costPi_simFree`), the programmed edges `Pmax = 4 (2^21 + 2^23)` (`costProg_simFree`); the flattened and emulated
+  distinguisher's (`costPi_flat`, `queryCost_emulRun`).
+- **`MultiBudget`**: sizes along the runs (`size_liftSim`, `size_simulator5`), **`close_emulate`** (the ideal world's
+  continuation against its emulation), **`prFlag_flat_le`** (the flag's budget, `Common.prEvent_run_bad_le`: at most
+  `(Q + k (Csim + Pmax)) β` given one simulated proof's bound `FlagCall β N`).
+- **`MultiFlag`**: `FlagCall` discharged (one simulated proof's programmed edges are its opened leaves' chains: their
+  first inputs from the fake table's uniform mask, their later inputs' capacities and their outputs fresh uniform chain
+  answers, against the state at the mark and the simulated proof's own fresh answers).
+- **`MultiStep`**, **`MultiChain`**: step `i` (`G_{i+1}` against `G_i`) is one application of `zeroKnowledge_pre`: the
+  pre-proof phase is the distinguisher cut at its `i`-th request, the earlier proofs real (a computation of the model,
+  `Q + i · Creal` calls); the post-proof phase is the continuation with the later requests simulated and their
+  programming kept privately (`emulRun`, at most `Q + k · Csim` calls); `step_real`, `step_ideal` within `eD` of the
+  hybrids; **`chain`**: the sum over `i < k`.
+- **`MultiBound`**, **`MultiEnd`**: `eD ≤ 2^-111`, each step at most the pre-proof closed form at
+  `N = 2 Q + k · 2^32` with `2^-108`; **`V5z.zeroKnowledge_multi`**: `ZeroKnowledgeMulti5 (realPcs …) simS₀ simulator5
+  progOracle ζMulti` given `WiringCheck5`, `ζMulti k Q = k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)` for
+  `N ≤ 2^64` (`1` otherwise). The order of the hybrids matters: with the earlier proofs simulated, the challenged honest
+  prover would run against programmed edges it cannot see privately (and the distinguisher chooses its witness after
+  the earlier proofs); with the earlier proofs real, the pre-proof phase is a computation of the model and every
+  emulated programming is checked only against edges fixed before its simulated proof drew its randomness.

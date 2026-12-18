@@ -144,8 +144,7 @@ hybrid cost far less (below).
 With a pre-proof phase (`V5z.End.zeroKnowledge_plainWhir_pre`): the distinguisher first makes `Qpre` calls of `π`,
 `π⁻¹`, then chooses the statement and witness from their answers (a pair outside the relation gives `false` in both
 worlds), receives the proof and makes `Q` more calls; within the same bound at `N = Q + Qpre` in place of `Q`, the
-constant `2^-109` (`V5z.Assemble.ζPre_expr_le`, `N ≤ 2^64`): the pre-proof calls count like the post-proof ones. A
-second proof under the same permutation and simulation-extractability are not covered.
+constant `2^-109` (`V5z.Assemble.ζPre_expr_le`, `N ≤ 2^64`): the pre-proof calls count like the post-proof ones. **For several proofs under one `π`** (`V5z.End.zeroKnowledge_plainWhir_multi`, `ZeroKnowledgeMulti5`, `formal/ZK5End/ZK5End/MultiDefs.lean`, the same one hypothesis): the distinguisher interleaves its calls of `π`, `π⁻¹` with up to `k` requests for proofs of statements and witnesses of its choice (a pair outside the relation answered `none` in both worlds), each answered by the deployed prover with fresh coins, or in the ideal world by `simulator5`, all simulations sharing one `progOracle` state; within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, `N = 2 Q + k · 2^32 ≤ 2^64` (`V5z.Multi.ζMulti`; a hybrid over the proofs, each step the pre-proof theorem, the later simulated proofs' programming kept privately in its post-proof phase). Simulation-extractability is not covered.
 
 - **Revealed values** ([`V5Z_HIDING.md`](V5Z_HIDING.md)): `(X, C, Y, V)` is uniform on `E^4` given the statement,
   by the padding rows: given their `X` words, `(X, C, Y + V)` is affine in their `C` words and onto `E^3`, and `Y` in
@@ -195,7 +194,7 @@ inversion (to measure).
   (§7, §8).
 - The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): done (soundness, the contract, (P5z), completeness
   and zero knowledge, the last two under the evaluated `WiringCheck5`); left: `WiringCheck5` by a kernel proof, zero
-  knowledge's floor `2^-89`, several proofs.
+  knowledge's floor `2^-89`.
 - `bench.sh`'s figures (8 threads, interleaved, idle host) for v5z.
 - An adversarial review before anything reaches `main`.
 
