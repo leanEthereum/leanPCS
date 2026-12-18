@@ -455,6 +455,24 @@ theorem keeps_pure {α : Type} (x : α) (s : SimState) :
   subst ho
   exact Keeps.refl s
 
+theorem forwardLookup_append_of_some {l m : PermutationEdges KeccakState} {x y : KeccakState}
+    (h : forwardLookup l x = some y) : forwardLookup (l ++ m) x = some y := by
+  induction l with
+  | nil => cases h
+  | cons e l ih =>
+    obtain ⟨a, b⟩ := e
+    by_cases hax : a = x
+    · simpa [List.cons_append, forwardLookup, hax] using h
+    · simp only [List.cons_append, forwardLookup, hax, ↓reduceIte] at h ⊢
+      exact ih h
+
+/-- **Programming edges behind the state's own keeps the recorded answers** where nothing was programmed before. -/
+theorem keeps_program_nil (s : SimState) (R : PermutationEdges KeccakState) (h : s.2 = []) :
+    Keeps s (s.1, R ++ s.2) := by
+  intro x y hxy
+  rw [h, List.append_nil] at hxy
+  exact forwardLookup_append_of_some hxy
+
 /-- A computation over one function, run by the simulator's `π`, keeps the recorded answers. -/
 theorem keeps_simImpl {α : Type} (X : OracleComp (KeccakState →ₒ KeccakState) α) (s : SimState) :
     ∀ q ∈ support ((simulateQ simImpl X).run s), Keeps s q.2 := fun q hq ↦ (simImpl_val X s q hq).1
@@ -530,6 +548,114 @@ theorem preOne_lamPre_T {σ : Type} (D : Fin tLayout.dataDim → K)
         q.1.1 = z :=
   preOne_lamPre tLayout D mid Q Qpre E₀ hE hQ (size_T hsz)
 
+/-! ### `lamPre`'s edges, and the replay after a simulated commitment and any run -/
+
+section LamLen
+
+open LeanVM.Protocol.Compile.Rom (implH implF)
+open V5zCore.PlainZkTable (implR)
+
+theorem qcr_queryPermutation (x : KeccakState) : QCR (queryPermutation x) 1 := by
+  unfold queryPermutation
+  exact isWeightBound_query permutationCallCost _
+
+theorem qcr_duplex (sp : Compile.Sponge) : QCR (Compile.duplex queryPermutation sp) 1 := by
+  unfold Compile.duplex
+  exact (qcr_queryPermutation _).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl
+
+theorem qcr_absorb (sp : Compile.Sponge) (x : E) (tag : ℕ) : QCR (Compile.absorb queryPermutation sp x tag) 1 := by
+  unfold Compile.absorb
+  split
+  · exact (qcr_duplex sp).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl
+  · exact (qcr_pure _ 1).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl
+
+theorem qcr_squeeze (sp : Compile.Sponge) : QCR (Compile.squeeze queryPermutation sp) 1 := by
+  unfold Compile.squeeze
+  exact (qcr_duplex sp).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl
+
+/-- The claim's sponge: its bytes' `B` blocks and one permutation. -/
+theorem qcr_pcsSpongeWith (c : Commitment) (claim : Claim) (B : ℕ) (hB : 82 + 24 * claim.point.length < 136 * B) :
+    QCR (pcsSpongeWith queryPermutation c claim) (B + 1) := by
+  rw [E2ECompleteness.Pcs.pcsSpongeWith_eqH, show keccak256With queryPermutation = implH implR from rfl,
+    show queryPermutation = implF implR from rfl, ← E2ECompleteness.Pcs.simulateQ_pcsSpongeWithH]
+  exact isWeightBound_simulateQ implR LeanVM.Rpm.hashBlocks permutationCallCost queryCost_implR
+    (E2ECompleteness.Pcs.Cost.qc_pcsSpongeWithH c claim B hB)
+
+theorem pcsSpongeWith_simPerm (c : Commitment) (claim : Claim) :
+    pcsSpongeWith simPerm c claim = liftSim (pcsSpongeWith queryPermutation c claim) :=
+  (pcsSpongeWith_hom (simHom progOracle) queryPermutation c claim).symm
+
+theorem absorb_simPerm (sp : Compile.Sponge) (x : E) (tag : ℕ) :
+    Compile.absorb simPerm sp x tag = liftSim (Compile.absorb queryPermutation sp x tag) :=
+  (absorb_hom (simHom progOracle) queryPermutation sp x tag).symm
+
+theorem squeeze_simPerm (sp : Compile.Sponge) : Compile.squeeze simPerm sp = liftSim (Compile.squeeze queryPermutation sp) :=
+  (squeeze_hom (simHom progOracle) queryPermutation sp).symm
+
+/-- **`lamPre`'s new edges**: at most `B + 4 + n` (the claim's `B` blocks, its seed, the root's two absorptions,
+the `n` hashes of the point, `λ`'s squeeze), no programmed one. -/
+theorem lamPre_len (root : Digest) (c : Commitment) (claim : Claim) (B : ℕ)
+    (hB : 82 + 24 * claim.point.length < 136 * B) (s : SimState) :
+    ∀ q ∈ support ((lamPre simPerm root c claim).run s),
+      q.2.1.length ≤ s.1.length + (B + 4 + claim.point.length) ∧ q.2.2 = s.2 := by
+  intro q hq
+  unfold lamPre at hq
+  simp only [StateT.run_bind, mem_support_bind_iff] at hq
+  obtain ⟨a, ha, b, hb, d, hd, e, he, f, hf, hq⟩ := hq
+  rw [pcsSpongeWith_simPerm] at ha
+  rw [absorb_simPerm] at hb hd
+  rw [GlueW.oodPointWith_simPerm] at he
+  rw [squeeze_simPerm] at hf
+  obtain ⟨ha1, ha2⟩ := GlueW.liftSim_len _ _ (qcr_pcsSpongeWith c claim B hB) s a ha
+  obtain ⟨hb1, hb2⟩ := GlueW.liftSim_len _ _ (qcr_absorb _ _ _) a.2 b hb
+  obtain ⟨hd1, hd2⟩ := GlueW.liftSim_len _ _ (qcr_absorb _ _ _) b.2 d hd
+  obtain ⟨he1, he2⟩ := GlueW.liftSim_len _ _ (GlueW.queryCost_oodPointWith _ _) d.2 e he
+  obtain ⟨hf1, hf2⟩ := GlueW.liftSim_len _ _ (qcr_squeeze _) e.2 f hf
+  obtain ⟨⟨lam, sp⟩, st⟩ := f
+  simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hq
+  subst hq
+  dsimp only at hf1 hf2 ⊢
+  refine ⟨by omega, ?_⟩
+  rw [hf2, he2, hd2, hb2, ha2]
+
+end LamLen
+
+/-- **PostLam's replay**: after a simulated commitment from `E₀` (at most `Qpre` edges) and any run of at most `Q`
+calls, a claim of `L.n` coordinates on a commitment of the simulated root has `lamPre`'s out-of-domain point the
+commitment's `z`, given `Qpre + 2^height n + n + Q < |KeccakState|`. -/
+theorem simCommitPre_run_lamPre (L : V5zCore.Layout) {β : Type} (X : OracleComp RandomPermutationOracles β)
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hX : QueryCostAtMost X permutationCallCost Q)
+    (hsz : Qpre + (2 ^ height L.n + L.n) + Q < Fintype.card KeccakState) :
+    ∀ ws ∈ support ((simCommitPre L.n).run (E₀, [])), ∀ y ∈ support ((liftSim X).run ws.2),
+      ∀ (c : Commitment) (claim : Claim), c.root = ws.1.root → claim.point.length = L.n → ∀ (root : Digest),
+        ∀ q ∈ support ((lamPre simPerm root c claim).run y.2), q.1.1 = ws.1.z := by
+  intro ws hws y hy c claim hc hn root
+  obtain ⟨hO, hw1, hw2⟩ := simCommitPre_ood L.n (E₀, []) ws hws
+  dsimp only at hw1 hw2
+  have hk := liftSim_keeps X Q hX ws.2 (by rw [hw2, List.length_nil]; omega) y hy
+  have hR : OodRec L.n c.root ws.1.z y.2 := by
+    rw [hc]
+    exact OodRec.keeps hO hk
+  exact lamPre_ood L ⟨ws.1.ys, ws.1.levels, ws.1.root, ws.1.z⟩ c claim y.2 hR hn root
+
+/-- `simCommitPre_run_lamPre` at `W`, for `Qpre + Q < 2^1599`. -/
+theorem simCommitPre_run_lamPre_W {β : Type} (X : OracleComp RandomPermutationOracles β)
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hX : QueryCostAtMost X permutationCallCost Q)
+    (hsz : Qpre + Q < 2 ^ 1599) :
+    ∀ ws ∈ support ((simCommitPre wLayout.n).run (E₀, [])), ∀ y ∈ support ((liftSim X).run ws.2),
+      ∀ (c : Commitment) (claim : Claim), c.root = ws.1.root → claim.point.length = wLayout.n → ∀ (root : Digest),
+        ∀ q ∈ support ((lamPre simPerm root c claim).run y.2), q.1.1 = ws.1.z :=
+  simCommitPre_run_lamPre wLayout X Q Qpre E₀ hE hX (size_W hsz)
+
+/-- `simCommitPre_run_lamPre` at `T`, for `Qpre + Q < 2^1599`. -/
+theorem simCommitPre_run_lamPre_T {β : Type} (X : OracleComp RandomPermutationOracles β)
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hX : QueryCostAtMost X permutationCallCost Q)
+    (hsz : Qpre + Q < 2 ^ 1599) :
+    ∀ ws ∈ support ((simCommitPre tLayout.n).run (E₀, [])), ∀ y ∈ support ((liftSim X).run ws.2),
+      ∀ (c : Commitment) (claim : Claim), c.root = ws.1.root → claim.point.length = tLayout.n → ∀ (root : Digest),
+        ∀ q ∈ support ((lamPre simPerm root c claim).run y.2), q.1.1 = ws.1.z :=
+  simCommitPre_run_lamPre tLayout X Q Qpre E₀ hE hX (size_T hsz)
+
 end
 
 end V5z.StepWT
@@ -569,3 +695,15 @@ end V5z.StepWT
 /-- info: 'V5z.StepWT.preOne_lamPre_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.preOne_lamPre_T
+
+/-- info: 'V5z.StepWT.lamPre_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.lamPre_len
+
+/-- info: 'V5z.StepWT.simCommitPre_run_lamPre_W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.simCommitPre_run_lamPre_W
+
+/-- info: 'V5z.StepWT.simCommitPre_run_lamPre_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.simCommitPre_run_lamPre_T

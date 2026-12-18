@@ -212,7 +212,9 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   answers), `simCommitPre_oodRec`, **`simCommit_oodRec`** (`simCommit` records its point, its answer keeping the
   recorded answers, e.g. `keeps_pure`), `keeps_simImpl`, `liftSim_keeps`; **`lamPre_ood`**, **`preOne_lamPre`** (`_W`,
   `_T`): after the prefix, a kept claim of `L.n` coordinates on the commitment's root has `lamPre`'s out-of-domain
-  point the commitment's `z` (PostLam's replay).
+  point the commitment's `z` (PostLam's replay); **`simCommitPre_run_lamPre`** (`_W`, `_T`): the same after
+  `simCommitPre` and any run of at most `Q` calls; **`lamPre_len`**: `lamPre` adds at most `B + 4 + n` edges
+  (`B` the claim's blocks); `keeps_program_nil`.
 
 **The simulated coins' bridge, `SimBridge`, proved with no error** (`ZK5End.SimBridge`): the coins read off the
 final edges after the opening (`simCoinsExp`) have the law of the coins the opening computes (`simCoinsM`).
