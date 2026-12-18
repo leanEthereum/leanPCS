@@ -62,3 +62,5 @@ import PlainZkTable.CoinsAltE0a
 import PlainZkTable.CoinsAltE0b
 import PlainZkTable.CoinsAltE0c
 import PlainZkTable.CoinsAltE0d
+import PlainZkTable.CoinsAltLazyE0
+import PlainZkTable.CoinsAltLazyE0b
