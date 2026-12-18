@@ -461,7 +461,8 @@ witness answered by a proof or `none`), of at most `k` requests and `Q` calls of
 - **`MultiBudget`**: sizes along the runs (`size_liftSim`, `size_simulator5`), **`close_emulate`** (the ideal world's
   continuation against its emulation), **`prFlag_flat_le`** (the flag's budget, `Common.prEvent_run_bad_le`: at most
   `(Q + k (Csim + Pmax)) β` given one simulated proof's bound `FlagCall β N`).
-- **`MultiFlag`**: `FlagCall` discharged (one simulated proof's programmed edges are its opened leaves' chains: their
+- **`MultiFlag`**, `MultiFlagSeg`, `MultiFlagHT`: `FlagCall` discharged (`flag_call_le`, `βcall_le`: at most
+  `(N + C + 2^32) · 2^-480`; by Hoare-style triples over the free program, `Flag.HT`) (one simulated proof's programmed edges are its opened leaves' chains: their
   first inputs from the fake table's uniform mask, their later inputs' capacities and their outputs fresh uniform chain
   answers, against the state at the mark and the simulated proof's own fresh answers).
 - **`MultiStep`**, **`MultiChain`**: step `i` (`G_{i+1}` against `G_i`) is one application of `zeroKnowledge_pre`: the

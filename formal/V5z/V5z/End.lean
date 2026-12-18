@@ -296,7 +296,10 @@ layouts) or `simulator5` (its oracle `progOracle` answering both phases); then t
 `Q` calls, on the proof. The two verdicts are within `ζPre Qpre Q`, in closed form `zeroKnowledge_plainWhir_pre_exists`:
 for `Q + Qpre ≤ 2^64`, `N = Q + Qpre`, at most `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109` (the pre-proof
 calls count as the post-proof ones). It contains `zeroKnowledge_plainWhir`'s statement (`zeroKnowledge_of_pre`: the
-pre-proof phase that returns a fixed statement and witness).
+pre-proof phase that returns a fixed statement and witness). `zeroKnowledge_plainWhir_multi`,
+  `zeroKnowledge_plainWhir_multi_exists` (`ZK5End.MultiEnd`): several proofs under one permutation, up to `k` proof
+  requests interleaved with `Q` calls, within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`,
+  `N = 2 Q + k · 2^32 ≤ 2^64`.
 
 **Scope.** One proof; the distinguisher's queries before and after it, the statement and witness chosen adaptively
 after the pre-proof queries; no second proof under the same `π`, no simulation-extractability. The model and the
@@ -328,6 +331,41 @@ theorem zeroKnowledge_of_pre {Hd : Type} {pcs : PcsOps (OracleComp RandomPermuta
     {simOracle : QueryImpl RandomPermutationOracles (StateT S ProbComp)} {ζ : ℕ → ℕ → ℝ≥0∞}
     (h : ZeroKnowledgeWith5Pre pcs s₀ sim simOracle ζ) : ZeroKnowledgeWith5 pcs s₀ sim simOracle (ζ 0) :=
   V5z.zeroKnowledgeWith5_of_pre h
+
+/-- **v5z is zero knowledge over plain WHIR for several proofs under one permutation, given only `WiringCheck5`**
+(`V5z.zeroKnowledge_multi`, `formal/ZK5End/ZK5End/MultiEnd.lean`, its instance arguments supplied as in
+`zeroKnowledge_plainWhir`). The distinguisher is an interactive computation (`V5z.Multi.MultiAdv5`) that interleaves
+its calls of `π`, `π⁻¹` (at most `Q`) with requests for proofs of statements and witnesses of its choice (at most `k`),
+chosen adaptively. In the real world each request in the relation is answered by the deployed prover (`realPcs`,
+fresh uniform coins), all against one lazily sampled permutation; in the ideal world by `simulator5` on the statement,
+every call (the distinguisher's and the simulations') answered by `progOracle` from one shared state; a request
+outside the relation is answered `none` in both. The verdicts are within `V5z.Multi.ζMulti k Q`, in closed form
+`zeroKnowledge_plainWhir_multi_exists`: `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)` with
+`N = 2 Q + k · 2^32 ≤ 2^64`. Proof: a hybrid over the proofs (the first `j` real, the rest simulated), each step the
+pre-proof theorem `zeroKnowledge_plainWhir_pre` (the earlier proofs real, so the pre-proof phase is a computation of
+the model; the later simulated proofs' programming kept privately in the post-proof phase, `V5z.Multi.emulRun`, within
+`2^-111`).
+
+**Scope.** Several proofs under one `π`, the distinguisher's queries before, between and after them; no
+simulation-extractability. The model and the coins are as in `zeroKnowledge_plainWhir`. -/
+theorem zeroKnowledge_plainWhir_multi (hW : C5.WiringCheck5) :
+    V5z.Multi.ZeroKnowledgeMulti5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
+      V5z.Multi.ζMulti :=
+  letI : SampleableType (Fin wLayout.maskDim → K) := @instSampleableTypeFinFunc wLayout.maskDim K _
+  letI : SampleableType (Fin tLayout.maskDim → K) := @instSampleableTypeFinFunc tLayout.maskDim K _
+  letI : Fintype Digest := instFintypeVector UInt64 4
+  V5z.zeroKnowledge_multi hW
+
+/-- **`zeroKnowledge_plainWhir_multi` with its error in closed form**: given `WiringCheck5`, v5z over plain WHIR is
+zero knowledge for several proofs under one permutation within some `ζ` with, for `N = 2 Q + k · 2^32 ≤ 2^64`,
+`ζ k Q ≤ k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`. -/
+theorem zeroKnowledge_plainWhir_multi_exists (hW : C5.WiringCheck5) :
+    ∃ ζ : ℕ → ℕ → ℝ≥0∞,
+      (∀ k Q, 2 * Q + k * 2 ^ 32 ≤ 2 ^ 64 → ζ k Q ≤ (k : ℝ≥0∞) *
+        ((((2 * Q + k * 2 ^ 32 : ℕ) : ℝ≥0∞) + 2 ^ 30) * ((2 : ℝ≥0∞) ^ 119)⁻¹ +
+          (((2 * Q + k * 2 ^ 32 : ℕ) : ℝ≥0∞) + 2 ^ 30) ^ 2 * ((2 : ℝ≥0∞) ^ 195)⁻¹ + ((2 : ℝ≥0∞) ^ 108)⁻¹)) ∧
+      V5z.Multi.ZeroKnowledgeMulti5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle ζ :=
+  ⟨V5z.Multi.ζMulti, fun k Q h ↦ by unfold V5z.Multi.ζMulti; rw [ite_eq_left_iff.mpr (fun h' ↦ absurd h h')], zeroKnowledge_plainWhir_multi hW⟩
 
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
@@ -568,3 +606,11 @@ end V5z.End
 /-- info: 'V5z.End.zeroKnowledge_idealStream' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.zeroKnowledge_idealStream
+
+/-- info: 'V5z.End.zeroKnowledge_plainWhir_multi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_plainWhir_multi
+
+/-- info: 'V5z.End.zeroKnowledge_plainWhir_multi_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_plainWhir_multi_exists

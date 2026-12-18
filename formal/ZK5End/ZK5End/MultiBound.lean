@@ -15,7 +15,7 @@ For `k` requests and `Q` calls with `N = 2 Q + k · 2^32 ≤ 2^64`:
 * **`ζMulti k Q = k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`** (and `1` past `N ≤ 2^64`).
 
 **`zeroKnowledgeMulti_of_flag`**: given `WiringCheck5` and a bound `βf N ≤ 2^-300` on one simulated proof's bad
-programming from states of at most `N ≤ 2^128` edges (`FlagCall`), `ZeroKnowledgeMulti5 … ζMulti`.
+programming from states of at most `N ≤ 2^127` edges (`FlagCall`), `ZeroKnowledgeMulti5 … ζMulti`.
 -/
 
 namespace V5z.Multi
@@ -131,7 +131,7 @@ theorem stepErr_le (hW : C5.WiringCheck5) {k Q : ℕ} (h : 2 * Q + k * 2 ^ 32 �
 /-- **Zero knowledge for several proofs, given a bound on one simulated proof's bad programming.** -/
 theorem zeroKnowledgeMulti_of_flag [SampleableType (Fin wLayout.maskDim → K)]
     [SampleableType (Fin tLayout.maskDim → K)] [Fintype Digest] (hW : C5.WiringCheck5) (βf : ℕ → ℝ≥0∞)
-    (hF : ∀ N, N ≤ 2 ^ 128 → FlagCall (βf N) N) (hβ : ∀ N, N ≤ 2 ^ 128 → βf N ≤ hw ^ 300) :
+    (hF : ∀ N, N ≤ 2 ^ 127 → FlagCall (βf N) N) (hβ : ∀ N, N ≤ 2 ^ 127 → βf N ≤ hw ^ 300) :
     ZeroKnowledgeMulti5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle ζMulti := by
   intro A k Q hk hQ
   by_cases h : 2 * Q + k * 2 ^ 32 ≤ 2 ^ 64
