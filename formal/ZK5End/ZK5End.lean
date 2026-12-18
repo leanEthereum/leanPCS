@@ -77,3 +77,6 @@ import ZK5End.SimCoinsGrind
 import ZK5End.SimCoinsDrift
 import ZK5End.SimCoinsGood
 import ZK5End.SimCoinsDet
+import ZK5End.SimBridge
+import ZK5End.RankFirstMsg
+import ZK5End.IdealPre
