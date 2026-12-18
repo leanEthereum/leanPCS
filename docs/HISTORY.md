@@ -164,6 +164,16 @@ prover's optimisations, 4.4 s + 1.7 s openings and 3.8 s of witness, 9.8 GB.
 - **The BLAKE2s VM** (leanVM `42422001`'s BLAKE2s block and π1 over it): removed from the Rust and from `formal/`
   (`Lv42`, `UniStatement` keep comments of that era). `formal/README.upstream.md` (deleted) was leanVM's
   `formal/quotient` README for the upstream full-adder circuit, `QuotientSecurity`'s starting point.
+- **PCS claim version 1** (removed 2026-12-18, once both lines ran on leanPCS): leanVM `c445e3d5`'s WHIR at 128 bits
+  (its Johnson/OOD profile, `config_for_rate`; rate `1/2`, 224 / 224 / 225 first-level queries at `n = 24 / 26 / 28`,
+  17-bit query grinds, no fold grinds), Keccak-256 trees and 32-byte roots; claims `1 ‖ n ‖ root (32) ‖ ood ‖ point ‖
+  value` (`82 + 24 n` B, `15 ≤ n ≤ 28`), the frame payload `keccak256(claim)` (32 B; `evm_link::Item::DeclaredClaim`,
+  531 gas a claim at `n = 24`, 597 at 28); the opening seeded by the IV `keccak256(claim)` and a zero public digest,
+  the root re-sent as its first two scalars, `λ` first (`ood + λ value`); proofs a scalar stream and pruned Merkle
+  paths, checked by the vendored `c445e3d5` `verifier`. `formal/WhirBridge` states and proves it; its Lean vectors'
+  writers (`pcs_claim`'s `examples/lean_vector.rs`, `quotient`'s `tests/whir_bridge_vector.rs` and
+  `tests/whir_large_params.rs`) went with it. The vendored `verifier`, `fiat_shamir` and `bench` went too, replaced by
+  leanVM `acec1409`'s (`crates/vendor/README.md`). In git before `42569318`.
 - **`formal/Compose`'s layout-opening statements** and `Completeness`'s own end theorems stay built, superseded for the
   end theorems by `SoundPcs.knowledgeSoundness_deployed_pcs` and `EndToEnd`.
 

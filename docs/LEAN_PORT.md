@@ -92,7 +92,7 @@ The superseded membership protocol's writers are removed with its Rust; its Lean
 | (removed with the superseded protocol's Rust) `crates/membership/evm/src/lean.rs` | `formal/Implementation/Graph.lean`, `Implementation/Diff.lean`'s inputs | the superseded graph: 537 nodes, 39 output words, three claims (frozen, no generator left; `Evm5` imports `Implementation`) |
 | (removed) `crates/membership/quotient/examples/statement_vectors.rs` | `formal/Statement`'s `membership-differential` | the superseded protocol's streams and claims (frozen vectors) |
 | `crates/membership/quotient/examples/dump_circuit.rs` | `formal/Kc3Circuit`'s `kc3-dump-circuit` | the circuit's rows and σ (the circuit v5z pads) |
-| `crates/membership/quotient/tests/{whir_bridge_vector,whir_large_params}.rs` | `formal/WhirBridge/Test/CheckPcs.lean`'s input | version-1 PCS claims |
+| (removed) `crates/membership/quotient/tests/{whir_bridge_vector,whir_large_params}.rs`, `crates/pcs_claim/examples/lean_vector.rs` | `formal/WhirBridge/Test/CheckPcs.lean`'s input | version-1 PCS claims (frozen: version 1's Rust removed) |
 | `crates/leanvm/rec/tests/lean_statement_keccak.rs` (`keccak_statement_data_is_current`, ignored: slow) | `formal/RecStatement/RecStatement/Data.lean` | **π1-rec4's** circuit (regenerated; the test passes) |
 | `crates/leanvm/rec/tests/lean_graph_keccak.rs` | `RecGraphKeccak/Emitted.lean` | **π1-rec4's** (`GraphsAgreeK4` holds) |
 | `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` | `UniKeccakTest/Runner.lean`'s input | writes π1-rec4's vectors too (`keccak_rec4`, the real `keccak{128,}_rec4.txt`) |

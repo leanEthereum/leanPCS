@@ -450,12 +450,13 @@ The design's refinements, by the labels the code cites. Each entry states the ru
    - Each claim is the EIP draft's PCS claim (`crates/pcs_claim`): the stack in its `vars` variables (its `2^vars`
      words, the zero tail past its blocks included: the claim is a point of the whole stack, as the batching sumcheck
      leaves it, §8), committed as `(root, ood)`, at the batch's point, of the value the prover sends; its encoding
-     `version || n || root || ood || point || value` hashed is a payload of the transaction's frame of PCS claims
-     (`evm_link::declared_claims`). No layout word: a verifier knows the stack's size from `n`, and the commitment of
-     a stack's leading lanes is the whole stack's (`pcs_claim::commit_words`).
-   - The openings (`prover::opening`, `crates/pcs_claim`): one a claim, the PCS version 1's: leanVM's WHIR at rate
-     `1/2` on its ladder (`pcs::whir::DEPLOYED_SCHEDULE`), its transcript seeded by `keccak256(PCS_claim)`, proving
-     `f(z) = ood` and `f(point) = value` at one random combination.
+     `version || n || root || ood || point || value`, its `K320`, is a payload of the transaction's frame of PCS claims
+     (`evm_link::declared_lean_claims`). No layout word: a verifier knows the stack's size from `n`, and the commitment
+     of a stack's leading lanes is the whole stack's (`pcs_claim::lean_pcs::commit_words`).
+   - The openings (`prover::opening`, `crates/pcs_claim`): one a claim, leanPCS's (leanVM `acec1409`: WHIR at rate
+     `1/2` with leanPCS's tables, its transcript seeded by `SHAKE256-320(PCS_claim)`), proving `f(point) = value` and
+     `f(z) = ood` at one random combination ([`../rec/LEANPCS.md`](../rec/LEANPCS.md); PCS version 1, removed, was
+     leanVM `c445e3d5`'s WHIR seeded by `keccak256(PCS_claim)`).
    - `verifier::layouts(shape)` is public (and `Reduced::layouts`): the stacks depend on the shape alone.
    - The contract's IV is `keccak("leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's out-of-domain answer ‖ shape bytes
      ‖ variant bytes)` (`contract::contract_iv`; the variant bytes are `"keccak-vm"`, the skip and the Fiat–Shamir

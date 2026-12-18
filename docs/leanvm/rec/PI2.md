@@ -114,8 +114,8 @@ included), and every claim a point of it.
 (`verifier::{h_slot, q_slot, P_SLOT, QP_SLOT, EMPTY_SLOTS}`; a two-digit polynomial's digits are contiguous slots, on
 the slot bits' anti-diagonal.) A point of `Q`'s stack is then `(position (m), b_0, b_1, limb bit 0, limb bit 1)`, and
 its weight on the slots is a product over these bits: the claims below choose them so as to weigh what each needs. The stacks are at least `2^24` words, the smallest leanerVM's
-certified parameters cover; every opening is the PCS version 1's (leanVM's WHIR at rate `1/2` on its ladder). Small
-test circuits take `2^15` stacks.
+certified parameters cover; every opening is leanPCS's ([`LEANPCS.md`](LEANPCS.md)). Small test circuits take `2^16`
+stacks, leanPCS's smallest.
 
 **The verifier at `t`** (`verifier::reduce`, generic over `Scalar`):
 
@@ -169,8 +169,8 @@ coordinates (the contract writes them once). The honest prover leaves `G` and `S
 
 **The contract** (`contract`): reads π1's three claims' hashes from the frame's payloads 0 … 2 into the seed (π2's
 circuit computes them from π1's run), reads the stream, runs the verifier, then checks π2's four claims declared at
-payloads 3 … 6, each the EIP draft's PCS claim (`evm_link::declared_claims`: its `82 + 24 n` bytes packed and hashed,
-the hash a payload of the frame): `W`'s, the setup's (its commitment a constant) and `Q`'s two. With the fallback
+payloads 3 … 6, each the EIP draft's PCS claim (`evm_link::declared_lean_claims`: its `90 + 24 n` bytes packed and
+hashed into `K320`, the 40-byte payload of the frame): `W`'s, the setup's (its commitment a constant) and `Q`'s two. With the fallback
 (`SPEC-REC.md` §2.4.6) it encodes the claims the circuit does not hash, from the stream and constants.
 
 ## 3. The prover (`prover`)
@@ -370,9 +370,9 @@ stacks. With the openings charged once (`269 · 2^-137` a query; seven openings)
   - every out-of-domain answer is an element: π1's two are elements of its stream, π2's two after their roots, the
     setups' constants;
   - every claim is a point of its commitment's whole stack (`n` its variables), its value the polynomial's there;
-  - **one PCS version** (1): leanVM's WHIR at rate `1/2` on its ladder (`pcs::whir::DEPLOYED_SCHEDULE`), every opening
-    one claim's (`pcs_claim::open`, `verify_claim`); the stacks' leading lanes are committed alone (the
-    commitment of the whole stack), the opening's rows padded back (`pcs_claim::commit_words`).
+  - **one PCS version** (1, leanPCS's): leanVM `acec1409`'s WHIR at rate `1/2` with leanPCS's tables, every opening
+    one claim's (`pcs_claim::lean_pcs::open`, `verify_claim`); the stacks' leading lanes are committed alone (the
+    commitment of the whole stack), the opening's rows whole leaves (`pcs_claim::lean_pcs::commit_words`).
 - **The mock frame** (`leanvm_statement::evm::machine::PcsFrame`) declares encoded claims; a measuring run declares any
   well-formed one. The end-to-end tests declare π1's claims from the vector (written by π1's prover from its openings)
   and π2's from the proof's commitments and reduction (`prover::claims`), so a claim in another format fails them.

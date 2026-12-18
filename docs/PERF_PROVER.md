@@ -89,7 +89,8 @@ Each in the file its header names; every one keeps the proofs.
   `tile_layers`): forward 7.66 → 6.34, inverse 10.3 → 5.9 cycles a vector of butterflies.
 - **AVX-512 Keccak-256** with its transposes in registers (`primitives/src/hash.rs`); affine dispatches, each worker
   the same contiguous range every call (`parallel/src/lib.rs`); jemalloc's extents on transparent huge pages
-  (`bench/src/allocator.rs`).
+  (the vendored `bench`'s `allocator.rs`; now leanVM `acec1409`'s `allocator`, which also advises its metadata,
+`metadata_thp:auto`).
 
 ## Rejected
 
@@ -111,7 +112,8 @@ Measured, no gain or a loss:
 
 ## What bounds it
 
-About 40% of both provers is two kernels near their bounds, their counts fixed by PCS version 1 (the Merkle leaves
+About 40% of both provers is two kernels near their bounds, their counts fixed by the PCS (version 1's when measured; leanPCS's openings take 1.29 times the queried rows,
+[`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §4) (the Merkle leaves
 and nodes, the codewords' sizes):
 
 - **Keccak-f[1600], eight states a ZMM** (`primitives::hash`): 100 cycles a permutation on one core (42-45 M/s).

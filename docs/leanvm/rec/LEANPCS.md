@@ -121,3 +121,11 @@ lists are leanPCS's, its openings charged once at `2^-160` a query. As `Q/ε` at
 - At 400 signatures the selector pairs (305) put the execution above the floor (68,481 against 67,936): fewer pairs
   need slack in `2^24`.
 - `formal/` on leanPCS, and the Lean-facing outputs of §3 with it.
+
+## 7. The previous PCS's code, removed
+
+Once both lines ran on leanPCS (2026-12-18), the previous PCS's Rust went: PCS claim version 1 (`pcs_claim`'s root,
+`evm_link`'s `Item::DeclaredClaim` and 32-byte payloads), leanVM `c445e3d5`'s own WHIR profile, transcript and
+Keccak-256 trees in the vendored `pcs`, and the vendored `verifier`, `fiat_shamir` and `bench`, replaced by leanVM
+`acec1409`'s `verifier`, `fiat_shamir_prover`, `bench_harness` and `allocator` (git dependencies at that commit). Every
+proof, vector and gas figure above is unchanged ([`../../../crates/vendor/README.md`](../../../crates/vendor/README.md)).

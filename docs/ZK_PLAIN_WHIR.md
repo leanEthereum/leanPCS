@@ -29,7 +29,8 @@ multilinear extension of `g : {0,1}^m → E` is `g(p) = Σ_i g(i) eq(p, i)`; `φ
 point `p ∈ E^n` is `(p^in, p^lane)`, coordinate `b` for bit `b`. Lane `s` is the polynomial
 `L_s(Y) = Σ_x f(x, s) X_x(Y)` in the novel basis `X_x = Π_{b ∈ x} Ŵ_b` of the PCS's NTT (`Ŵ_b` the normalized
 subspace polynomial of `span(1, Y, ..., Y^{b−1})` in `K`'s polynomial basis), encoded at the `2^{d+1}` points
-`y_π ∈ K` (`π`'s bits as `K`'s). The opening (`pcs_claim::verify_claim_paths`, `verifier::whir::verify_whir`) is,
+`y_π ∈ K` (`π`'s bits as `K`'s). The opening (PCS claim version 1's, whose Rust is removed; leanPCS's,
+`lean_pcs_verifier::verify`, takes `γ_P = 1` and `γ_z = ε`, its first challenge, with the same view) is,
 with `C = {P, z_1, ..., z_m}` the claim and the out-of-domain points (`m = 1` in `pcs_claim`, `2` in the EIP draft),
 `λ` the first challenge and `W = Σ_{c ∈ C} γ_c eq(c, ·)` (`γ_P = λ`, `γ_{z_k}` fixed):
 
@@ -251,7 +252,7 @@ The tables holding witness data are `W` and `T`; the circuit's table is public.
 - **The PIOP's randomness.** The random rows stay (they make `X`, `C`, `V + Y` at `t` uniform). The answers of `W` and
   `T` are part of each opening's view, which Theorem 1 makes independent of the data given the claim's value, so the
   slack words and the blinding `b_0, b_1` are no longer needed for zero knowledge (`b_2` stays, for completeness).
-- **Cost.** One commitment and one opening of random words, 8 threads of h3 (`examples/open_timing.rs`): `2^24`
+- **Cost.** One commitment and one opening of random words, 8 threads of h3 (version 1's `examples/open_timing.rs`, removed): `2^24`
   0.11 s, `2^26` 0.34 s, `2^28` 1.27 s (4.5 GiB). Masking `W` adds about 0.25 s. `T` today commits 40 of its 64 lanes (limb 3 and
   `x h`'s second digit are empty, `protocol.rs`), which a mask fills, so its encoding grows about 6×; at `2^30` its
   commitment and opening would take about 5 s (8 threads) and 8 GiB of words plus 16 GiB of codeword if kept, against

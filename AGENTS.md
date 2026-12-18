@@ -37,9 +37,10 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
   `ood = f(z)`, `z` derived from the root by Keccak-256, singles one out except with probability
   `Q · C(L, 2) · n / 2^192` (at least 156 bits as `Q/ε`; `WhirBridge.Pcs.ood_binding_rom`), so claims on one
   commitment are opened, aggregated and proven separately, one opening a claim.
-- **The opening's Fiat–Shamir seed** is the claim alone: leanVM's transcript started from `keccak256(PCS_claim)` (the
-  dependency's payload) and a zero public digest, the root as the proof's first two scalars, which the verifier checks
-  (`pcs_claim::verify`), the form `formal/WhirBridge` proves sound (`WhirBridge.Pcs.pcs_sound`).
+- **The opening's Fiat–Shamir seed** is the claim alone: leanPCS's transcript starts from `SHAKE256-320(PCS_claim)`
+  (`lean_pcs_verifier::claim_seed`). Version 1's form (the IV `keccak256(PCS_claim)`, a zero public digest, the root as
+  the proof's first two scalars) is the one `formal/WhirBridge` proves sound (`WhirBridge.Pcs.pcs_sound`); its Rust is
+  removed.
 - **The Fiat–Shamir states need not be in the header**, given the two points above.
 - **The forward-compatibility upgrade by one Schwartz–Zippel point** needs the new commitment to bind one table: the
   out-of-domain answer gives it.
@@ -58,9 +59,9 @@ Both lines use Keccak-256 Fiat–Shamir, and both contracts check that their tra
 EIP draft has it: a claim's payload in the transaction's frame of PCS claims (an EIP-8288 dependency verification
 frame of scheme `PCS_SCHEME`), which the contract reads with EIP-8141's `FRAMEPARAM` and `FRAMEDATALOAD`, the frame's
 index being the last byte of calldata. Every commitment and opening is a PCS claim (`crates/pcs_claim`: a root and an
-out-of-domain answer, one point per claim, one opening per claim): **leanPCS** for the membership proof
-(`pcs_claim::lean_pcs`, 40-byte roots, payload `K320(claim)`, `evm_link::declared_lean_claims`), PCS version 1 for the
-recursion line until it moves (32-byte roots, payload `keccak256(claim)`, `evm_link::declared_claims`).
+out-of-domain answer, one point per claim, one opening per claim), **leanPCS**'s in both lines (`pcs_claim::lean_pcs`,
+40-byte roots, payload `K320(claim)`, `evm_link::declared_lean_claims`). PCS claim version 1 (32-byte roots, payload
+`keccak256(claim)`) is removed (2026-12-18).
 
 **Zero-knowledge Merkle membership** (depth 32, Keccak-256), the protocol **v5z**, reduced to three PCS claims by
 eight field elements, as in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,878,615 of 2^22 rows,
@@ -110,11 +111,13 @@ are **leanPCS**'s (`pcs_claim::lean_pcs`: 40-byte roots, `K320` frame payloads; 
   `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt` (π1-rec3's: `keccak128_rec3.txt`).
 
 **Shared.** `crates/pcs_claim` (the PCS claims, their commitments and openings: `lean_pcs`, leanPCS by our prover,
-checked by `lean_pcs_verifier`; version 1 at the root); `crates/evm_link` (the compilation and assembly into one
+checked by `lean_pcs_verifier`; the commitments' machinery at the root); `crates/evm_link` (the compilation and assembly into one
 contract, the claims' wire formats and checks, and with the feature `machine` the EVM the contracts run on in tests:
 the membership contract, 4,977 B, and π2's, 14.5 KB, fit EIP-170; π1's own, about 86 KB,
 does not and is built only to test it against its Rust verifier); `crates/vendor/leanvm-c445e3d5` (leanVM's
-`primitives`, `fiat_shamir`, `pcs`, `parallel`, `verifier`, `bench`); `params/` (WHIR's, π1's and π2's soundness bits);
+`primitives`, `pcs`, `parallel`: the provers' fields, hashes, pool and WHIR, [`crates/vendor/README.md`](crates/vendor/README.md));
+leanVM `acec1409`'s `verifier` (as `leanvm_verifier`), `fiat_shamir_prover`, `bench_harness` and `allocator`, git
+dependencies; `params/` (WHIR's, π1's and π2's soundness bits);
 `formal/` (the Lean 4 proofs, [`formal/README.md`](formal/README.md)).
 
 ## Numbers
@@ -294,14 +297,18 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
 2.0 ([`LICENSE-APACHE`](LICENSE-APACHE)), at your option. Every file says where it comes from in its first lines.
 
 - **Vendored, leanVM `c445e3d5`** (the commit [leanerVM](https://github.com/Verified-zkEVM/leanerVM)'s `mumbai`
-  formalizes): `crates/vendor/leanvm-c445e3d5/*`, unchanged but for a header line, except: `verifier/src/lib.rs`
-  makes the WHIR verifier public; `pcs`'s `src/whir.rs`, `src/whir_ntt_ext.rs` and `src/ntt/additive_ntt_f64.rs` add
-  low-memory paths (the last also fixes an aliasing bug of the in-place encodes); a lane tensor may carry a scale for
-  every lane of the cube (`pcs`'s `LaneTensor`, `tensor_lane_rounds`), for `crates/pcs_claim`; robustness asserts and
-  bounds checks; prover speedups, the same commitments and proofs (`pcs`, `primitives/src/hash.rs`,
-  `parallel/src/lib.rs`, `bench/src/allocator.rs`; tests in `pcs`'s `src/whir/adversarial.rs`). Each file's header
-  lists its changes; the speedups: [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md). The workspace `Cargo.toml` and
-  `rustfmt.toml` follow leanVM's.
+  formalizes): `crates/vendor/leanvm-c445e3d5/{primitives,parallel,pcs}`, unchanged but for a header line, except:
+  `pcs`'s `src/whir.rs`, `src/whir_ntt_ext.rs` and `src/ntt/additive_ntt_f64.rs` add low-memory paths (the last also
+  fixes an aliasing bug of the in-place encodes); a lane tensor may carry a scale for every lane of the cube (`pcs`'s
+  `LaneTensor`, `tensor_lane_rounds`), for `crates/pcs_claim`; robustness asserts and bounds checks; prover speedups,
+  the same commitments and proofs (`pcs`, `primitives/src/hash.rs`, `parallel/src/lib.rs`; tests in `pcs`'s
+  `src/whir/adversarial.rs`); the WHIR prover writes leanPCS's openings (leanVM `acec1409`: `pcs`'s `src/whir.rs`, its
+  trees and transcript trait in `src/transcript.rs`, new here). Removed (2026-12-18): `c445e3d5`'s own PCS (its 128-bit
+  profile in `pcs/src/whir_config.rs`, `config_for_rate`, its transcript, Keccak-256 trees and proof format), `pcs`'s
+  `ring_switch`, `stack_open`, `tensor_algebra` and benches, `primitives`' unused helpers, and the crates `verifier`,
+  `fiat_shamir` and `bench`, replaced by `acec1409`'s (below). Each file's header lists its changes; the speedups:
+  [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md); what is kept and why: [`crates/vendor/README.md`](crates/vendor/README.md).
+  The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
 - **Vendored, leanVM `42422001`** (its Flock prover): `crates/vendor/flock-42422001` (package `flock`), ported onto
   `c445e3d5`'s `primitives`, `parallel` and `pcs`, so that one leanVM commit is vendored. Without the BLAKE2s block;
   byte rows in the zerocheck, given row weights in the lincheck; new here: the Keccak-f block (`src/keccak.rs`) and the
@@ -316,11 +323,12 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   scalar; new here: the Keccak-256 chain, the tower-order ring map, the Keccak-f terminal, the workloads, the EVM
   recorder). Its `SHA3` table and the workloads follow leanVM **`9d50c92a3`**, which `prover/dump_keccak/` patches to
   write its traces.
-- **leanPCS, a git dependency** (leanVM, branch `lean-pcs-zk-for-free`, commit `acec1409`, MIT OR Apache-2.0):
-  `lean_pcs_verifier` (the reference verifier of `pcs_claim::lean_pcs`), leanVM's `verifier` crate as
-  `leanvm_verifier`; `lean_pcs_prover` and `stable_primitives` in tests only. `fiat_shamir`'s `lean_pcs` module
-  follows that commit's `fiat_shamir_prover` (its duplex, grind and proof bytes); `primitives`' SHAKE256-320 its
-  `hash.rs`.
+- **leanVM `acec1409`, git dependencies** (leanVM, branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0):
+  `lean_pcs_verifier` (the reference verifier of `pcs_claim::lean_pcs`); its `verifier` crate as `leanvm_verifier`
+  (leanPCS's field, transcript and errors; it replaces the vendored `c445e3d5` one); `fiat_shamir_prover` (the
+  provers' leanPCS transcript, `primitives::transcript` its adapter from `stable_primitives`, and the Merkle
+  openings' bytes); `bench_harness` and `allocator` (the benches' and tests' harness and jemalloc); `lean_pcs_prover`
+  and `stable_primitives` in tests only. `primitives`' SHAKE256-320 follows that commit's `hash.rs`.
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`, `params/`,
   `formal/Statement`.
 - **Lean**: built on leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0; `formal/WhirBridge`, `formal/Statement`'s
@@ -348,8 +356,7 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
 - **Lean-facing outputs.** Some tests write the inputs of `formal/`'s differential runners or check files there:
   `crates/membership/evm/src/lean5.rs` (`formal/Evm5/Evm5/Graph.lean`, `UPDATE_LEAN=1 cargo test -p evm
   graph5_lean_is_current`), `crates/membership/quotient`'s
-  `tests/{lean_beta_vector,lean_field_vectors,whir_bridge_vector,whir_large_params}.rs` (`whir_bridge_vector` keeps
-  version 1's `public` vector only: `formal/WhirBridge` does not model leanPCS), `examples/{v5z_statement_vectors,dump_v5z_circuit,dump_circuit}.rs` (`v5z_statement_vectors`'s
+  `tests/{lean_beta_vector,lean_field_vectors}.rs`, `examples/{v5z_statement_vectors,dump_v5z_circuit,dump_circuit}.rs` (`v5z_statement_vectors`'s
   `Q` lines carry the honest prover's three openings, now leanPCS's bytes, which `membership-v5z-differential` compared
   in version 1's raw form with the Lean prover's: to adapt),
   `crates/leanvm/statement/tests/{lean_keccak_tables,lean_keccak_block}.rs`,
@@ -360,7 +367,13 @@ membership's are leanPCS's, ahead of the Lean, which describes the previous PCS 
   with the earlier membership protocol's Rust (no generator left): `formal/Implementation/Graph.lean` (written by the
   removed `evm/src/lean.rs`; `Evm5` imports `Implementation`), the inputs of `formal/Statement`'s
   `membership-differential` (the removed `examples/statement_vectors.rs`) and of `Implementation/Diff.lean`
-  (`write_lean_vectors`, removed with `lean.rs`).
+  (`write_lean_vectors`, removed with `lean.rs`). Frozen with PCS claim version 1's Rust (removed 2026-12-18):
+  `formal/WhirBridge/Test/CheckPcs.lean`'s inputs (written by the removed `pcs_claim` example `lean_vector.rs` and
+  `quotient`'s `tests/whir_bridge_vector.rs` and `tests/whir_large_params.rs`, `pcs_claim::lean::pcs_vector`),
+  `formal/WhirBridge/WhirBridge/LargeParams.lean` (its ladder and query table, checked against `c445e3d5`'s
+  `config_for_rate` and `WHIR_QUERIES` by the removed `whir_large_params_match_lean`) and `WhirBridge`'s transcription
+  of `crates/pcs_claim`'s version 1 (`WhirBridge/{PcsClaim,Pcs,PcsOracle,PcsUnion,PcsUnionOracle,PcsBindingCoords}.lean`
+  name its Rust); `formal/WhirBridge/README.md` still names those commands.
 
 ## Build and test
 
