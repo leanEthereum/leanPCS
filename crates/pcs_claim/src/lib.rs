@@ -34,8 +34,8 @@ use fiat_shamir::transcript::{Proof, ProverState};
 use std::sync::Mutex;
 
 use pcs::whir::{
-    KeptCodeword, LaneJob, LaneTensor, Low, commit_tree_skipping_in, config_for_rate, eq_bits,
-    recursive_prover_with_lane_tensors_batch,
+    KeptCodeword, LaneJob, LaneTensor, Low, commit_tree_skipping_into, config_for_rate, eq_bits,
+    recursive_prover_with_lane_tensors_batch, recursive_prover_with_lane_tensors_owned,
 };
 use primitives::field::{F64, F192};
 use primitives::hash::hash as keccak256;
@@ -246,20 +246,19 @@ pub fn commit_words(words: &[F64], n: usize, keep_codeword: bool) -> Commitment 
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole leading lanes of the 2^n words"
     );
-    commit_flagged(words, n, keep_codeword, zero_lanes(words, lane))
+    commit_flagged(words, n, keep_codeword, zero_lanes(words, lane), &mut Vec::new())
 }
 
-/// [`commit_words`], the all-zero lanes `zero` (a flag a lane of `words`) already found.
-fn commit_flagged(words: &[F64], n: usize, keep_codeword: bool, zero: Vec<bool>) -> Commitment {
+/// [`commit_words`], the all-zero lanes `zero` (a flag a lane of `words`) already found, the encoding buffer in
+/// `scratch`'s allocation when that holds it (else in fresh memory, left in `scratch`).
+fn commit_flagged(words: &[F64], n: usize, keep_codeword: bool, zero: Vec<bool>, scratch: &mut Vec<F64>) -> Commitment {
     let (root, tree, codeword) = if keep_codeword {
         let (commitment, codeword, tree) = pcs::whir::commit_skipping(words, n, LANE_FOLD, LOG_INV_RATE, &zero);
         (commitment.root, tree, Some(codeword))
     } else {
-        // The encoding buffer, one replica of the codeword, mapped by the workers: as many words as `words`, though
-        // the zero lanes take none of them, so that an opening's buffers find this memory again once it is freed.
-        // SAFETY: the encoding clears this buffer and writes every word it reads (`commit_tree_skipping_in`).
-        let scratch = unsafe { mapped_words(words.len()) };
-        let (commitment, tree) = commit_tree_skipping_in(words, n, LANE_FOLD, LOG_INV_RATE, &zero, scratch);
+        // The encoding buffer, one replica of the codeword with its compact lanes compact: `scratch`, or memory
+        // mapped by the workers (`commit_tree_skipping_in`).
+        let (commitment, tree) = commit_tree_skipping_into(words, n, LANE_FOLD, LOG_INV_RATE, &zero, scratch);
         (commitment.root, tree, None)
     };
     // The answer from the committed lanes' products with the point's low weight, which the openings reuse.
@@ -376,6 +375,23 @@ impl FreshWords {
         }
     }
 
+    /// Leave the words `range` on the system's small pages: a run of which only a few words are written (the rest
+    /// zero, never touched), which a transparent huge page would map whole for them. A hint: no word changes.
+    pub fn small_pages(&mut self, range: std::ops::Range<usize>) {
+        assert!(range.start <= range.end && range.end <= self.len);
+        #[cfg(target_os = "linux")]
+        {
+            const PAGE: usize = 4096;
+            // The whole small pages inside the range.
+            let start = (self.words as usize + range.start * size_of::<F64>()).next_multiple_of(PAGE);
+            let end = (self.words as usize + range.end * size_of::<F64>()) / PAGE * PAGE;
+            if start < end {
+                // SAFETY: inside the mapping; a hint, whose failure changes no word.
+                unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_NOHUGEPAGE) };
+            }
+        }
+    }
+
     /// The words' base pointer, not derived from a borrow of the whole table (for writers that split it, such as
     /// `crates/membership/quotient`'s `T` columns: no `&mut` of the table may be made while they write).
     pub fn as_mut_ptr(&mut self) -> *mut F64 {
@@ -408,9 +424,15 @@ impl Drop for FreshWords {
 }
 
 /// A committed table's words: moved in ([`commit`]), or fresh memory ([`commit_fresh`]).
-enum Words {
+pub enum Words {
     Vec(Vec<F64>),
     Fresh(FreshWords),
+}
+
+impl AsRef<[F64]> for Words {
+    fn as_ref(&self) -> &[F64] {
+        self
+    }
 }
 
 impl std::ops::Deref for Words {
@@ -444,6 +466,18 @@ impl Committed {
         &self.words
     }
 
+    /// The commitment alone, its words freed: for a caller that can make them again for the openings ([`open`]
+    /// takes them apart from the commitment).
+    pub fn into_commitment(self) -> Commitment {
+        self.commitment
+    }
+
+    /// [`open`] of `claim`, the commitment's one opening: its words, tree and kept codeword are freed as the opening
+    /// is done with them ([`open_owned`]).
+    pub fn open_once(self, claim: &PcsClaim) -> Proof {
+        open_owned(self.words, self.commitment, claim)
+    }
+
     /// The claim at `point` with `f`'s value there.
     pub fn claim_at(&self, point: Vec<F192>) -> PcsClaim {
         let value = evaluate_lanes(&self.words, &point);
@@ -455,7 +489,13 @@ impl Committed {
 /// ([`pcs::whir::commit`]'s root and tree) of the `64` lanes of `2^(n-6)` words, and the out-of-domain answer, its
 /// trailing all-zero lanes left out of the words kept ([`commit_words`]: the commitment and every opening are the
 /// whole table's). The words are moved in: an opening reads them. `keep_codeword` as [`commit_words`]'s.
-pub fn commit(mut words: Vec<F64>, keep_codeword: bool) -> Committed {
+pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
+    commit_in(words, keep_codeword, &mut Vec::new())
+}
+
+/// [`commit`], its encoding buffer in `scratch`'s allocation when that holds it (a buffer the caller is done with,
+/// its pages mapped), else in fresh memory; the buffer is left in `scratch` for the caller's next use.
+pub fn commit_in(mut words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     let n = words.len().trailing_zeros() as usize;
     assert!(
@@ -470,13 +510,14 @@ pub fn commit(mut words: Vec<F64>, keep_codeword: bool) -> Committed {
     // The allocation past them returned (the allocator shrinks a large one in place), for the memory to come.
     words.shrink_to_fit();
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero),
+        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch),
         words: Words::Vec(words),
     }
 }
 
-/// [`commit`] of fresh words ([`FreshWords`], `2^n` of them), every lane kept (the zero lanes are not encoded).
-pub fn commit_fresh(words: FreshWords, keep_codeword: bool) -> Committed {
+/// [`commit`] of fresh words ([`FreshWords`], `2^n` of them), every lane kept (the zero lanes are not encoded); the
+/// encoding buffer as [`commit_in`]'s.
+pub fn commit_fresh(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     let n = words.len().trailing_zeros() as usize;
     assert!(
@@ -485,7 +526,7 @@ pub fn commit_fresh(words: FreshWords, keep_codeword: bool) -> Committed {
     );
     let zero = zero_lanes(&words, 1usize << (n - LANE_FOLD));
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero),
+        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch),
         words: Words::Fresh(words),
     }
 }
@@ -591,6 +632,52 @@ pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], c
     drop(jobs);
     drop((taken, kept));
     states.into_iter().map(|ps| whole_rows(ps.into_proof())).collect()
+}
+
+/// [`open`] of `claim` on `commitment` of `words`, both given to own: the words and the level-0 tree are freed as soon
+/// as the opening's level-0 queries are answered, before its deeper levels' commitments, and a kept codeword as it is
+/// done with (`pcs::whir::recursive_prover_with_lane_tensors_owned`). The same proof as [`open`]'s.
+pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsClaim) -> Proof {
+    let Commitment {
+        n,
+        root,
+        ood,
+        tree,
+        codeword,
+        ood_lanes,
+        zero_lanes,
+    } = commitment;
+    assert!(
+        claim.n as usize == n && claim.root == root && claim.ood == ood,
+        "a claim on this commitment"
+    );
+    let config = config_for_rate(n, LOG_INV_RATE).expect("a supported WHIR shape");
+    let mut ps = ProverState::new(digest_words(&iv(claim)), digest_words(&PUBLIC_DIGEST));
+    ps.add_root(&root);
+    let lambda = ps.sample();
+    let weight = [
+        eq_tensor(&ood_point(n, &root), F192::ONE),
+        eq_tensor(&claim.point, lambda),
+    ];
+    let known = [Some(&ood_lanes[..]), None];
+    let job = LaneJob {
+        tensors: vec![0, 1],
+        target: claim.ood + lambda * claim.value,
+        ps: &mut ps,
+    };
+    let codeword = codeword.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
+    recursive_prover_with_lane_tensors_owned(
+        &config,
+        n,
+        words,
+        &weight,
+        &known,
+        job,
+        codeword.as_ref(),
+        Some(&zero_lanes),
+        tree,
+    );
+    whole_rows(ps.into_proof())
 }
 
 /// `proof` with level 0's rows padded to the whole stack's: they hold the committed lanes alone, the tail of a leaf's

@@ -7,7 +7,7 @@
 //! - Their values on `T'` (the prover's `h`) and on the quotient's coset's two halves (the prover's `q`).
 //! - The coefficients of `D_u D_v = Σ_k α^k E_k` (`E_4 = 1`, `E_3 = σ_u + σ_v + γ`), the `K`-polynomials the `b`
 //!   correction adds `b α^k E_k` of to `q` (`V5.md` §2): `E_0 .. E_2` of degree `≤ 2n'`, `E_0`'s top coefficient
-//!   `c_u c_v` (the half wirings' top coefficients' product).
+//!   `c_u c_v` (the half wirings' top coefficients' product); `E_3` is read from the committed table.
 //! - `Z'/Z_{P'}` on the coset, the pins' weight in `q`.
 
 use primitives::field::F64;
@@ -25,18 +25,13 @@ pub struct Index {
     /// The committed wiring table: `σ_u`'s coefficients then `σ_v`'s. Private: an index is made by [`Index::new`],
     /// which checks the circuit.
     committed: Committed,
-    /// `σ_u`, `σ_v`'s coefficients (`n'` each).
-    pub(crate) su_c: Vec<F64>,
-    pub(crate) sv_c: Vec<F64>,
-    /// `σ_u`, `σ_v` on `T'` (`n'` each): `point(label_index(σ(cell)))`.
-    pub(crate) su_vals: Vec<F64>,
-    pub(crate) sv_vals: Vec<F64>,
+    /// The whole table, only when the commitment left trailing zero lanes out of [`Committed::words`] (else
+    /// [`Index::sigma_coefficients`] reads the committed words).
+    whole: Option<Vec<F64>>,
     /// `[half k][σ_u, σ_v]` on the quotient's coset's half `k` (`n'` each).
     pub(crate) sigma_on: [[Vec<F64>; 2]; 2],
     /// `E_0, E_1, E_2`'s coefficients below `2n'` (`2n'` words each, `E_0`'s coefficient `2n'` in [`Index::top`]).
     pub(crate) e: [Vec<F64>; 3],
-    /// `E_3 = σ_u + σ_v + γ`'s coefficients (`n'`).
-    pub(crate) e3: Vec<F64>,
     /// `c_u c_v`, `D_u D_v`'s coefficient `2n'` (`E_0`'s).
     pub(crate) top: F64,
     /// `Z'/Z_{P'}` on the coset, both halves (`2n'`).
@@ -84,14 +79,10 @@ impl Index {
             let (su_c, sv_c) = words.split_at_mut(np);
             ntt::coefficients_from_cols(&[&su_vals[..], &sv_vals[..]], &mut [su_c, sv_c], F64::ZERO);
         }
-        let (su_c, sv_c) = (words[..np].to_vec(), words[np..].to_vec());
+        let (su_c, sv_c) = words.split_at(np);
         let sigma_on: [[Vec<F64>; 2]; 2] = std::array::from_fn(|k| {
             let (mut a, mut b) = (vec![F64::ZERO; np], vec![F64::ZERO; np]);
-            ntt::values_from_cols(
-                &[&su_c[..], &sv_c[..]],
-                &mut [&mut a[..], &mut b[..]],
-                half_offset(m, k),
-            );
+            ntt::values_from_cols(&[su_c, sv_c], &mut [&mut a[..], &mut b[..]], half_offset(m, k));
             [a, b]
         });
 
@@ -127,8 +118,6 @@ impl Index {
         }
         let top = su_c[np - 1] * sv_c[np - 1];
         e[0][0] += top;
-        let mut e3: Vec<F64> = su_c.iter().zip(&sv_c).map(|(&a, &b)| a + b).collect();
-        e3[0] += gamma;
 
         // Z'/Z_{P'} on the coset: Z' = w_{m-1} is a constant a half (`w_{m-1}(β_m + point(k n') + T') = β_1 + k`).
         let (pin_points, _) = pins();
@@ -157,24 +146,31 @@ impl Index {
             });
         }
 
-        let committed = opening::commit(words, true);
+        let committed = opening::commit(words, false);
+        let whole = (committed.words().len() < n).then(|| {
+            let mut whole = committed.words().to_vec();
+            whole.resize(n, F64::ZERO);
+            whole
+        });
         Self {
             log_rows: circuit.log_rows,
             used_rows: circuit.used_rows,
             committed,
-            su_c,
-            sv_c,
-            su_vals,
-            sv_vals,
+            whole,
             sigma_on,
             e,
-            e3,
             top,
             pin_weight,
         }
     }
 
-    /// The circuit's commitment: its wiring table's (the codeword kept for every proof's opening).
+    /// `σ_u`, `σ_v`'s coefficients (`n'` each): the committed table's halves.
+    pub(crate) fn sigma_coefficients(&self) -> (&[F64], &[F64]) {
+        let words = self.whole.as_deref().unwrap_or(self.committed.words());
+        words.split_at(words.len() / 2)
+    }
+
+    /// The circuit's commitment: its wiring table's (its codeword encoded again at every proof's opening).
     pub fn commit(&self) -> &Committed {
         &self.committed
     }
@@ -188,7 +184,7 @@ impl Index {
     /// `E_0[n'] + c_u c_v`, `E_1[n']`, `E_2[n']` (`E_3`, `E_4` have no coefficient `n'`). The prover solves `b` at the
     /// drawn `α`; a nonzero quadratic vanishes at two `α` at most (completeness error `≤ 2/|E|`).
     pub fn b_denominator(&self) -> [F64; 3] {
-        let np = self.su_c.len();
+        let np = self.e[0].len() / 2;
         [self.e[0][np] + self.top, self.e[1][np], self.e[2][np]]
     }
 }

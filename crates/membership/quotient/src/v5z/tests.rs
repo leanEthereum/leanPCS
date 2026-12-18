@@ -44,8 +44,8 @@ pub(crate) mod cheat {
 
     use primitives::field::{F64, F192};
 
+    use super::super::circuit::HalfCircuit;
     use super::super::circuit::{pins, rows_vanishing};
-    use super::super::index::Index;
     use super::super::verifier::y3;
     use crate::circuit::{PUBLIC_ROWS, anchor_values};
     use crate::domain::point;
@@ -77,7 +77,7 @@ pub(crate) mod cheat {
     /// `Z_{R'}(1) = τ_0`, a pin's `ũ(p_k) + v_k` at `p_k` times `(Z'/Z_{P'})(p_k) D_v(p_k) = λ_k D_v(p_k)` (`Z'`'s
     /// linear coefficient is 1), so that `q` is a polynomial whatever the witness.
     pub(crate) fn absorb(
-        index: &Index,
+        circuit: &HalfCircuit,
         statement: &Statement,
         u: &[F64],
         v: &[F64],
@@ -95,8 +95,9 @@ pub(crate) mod cheat {
         let values = anchor_values(&statement.words());
         let d = |j: usize| {
             let y = point(j);
-            let du = (alpha + F192::from(y)) * (alpha + F192::from(index.su_vals[j]));
-            let dv = (alpha + F192::from(y + gamma)) * (alpha + F192::from(index.sv_vals[j]));
+            let sigma = |cell: usize| crate::half::label(circuit.sigma[cell] as usize, 2 * np);
+            let du = (alpha + F192::from(y)) * (alpha + F192::from(sigma(2 * j)));
+            let dv = (alpha + F192::from(y + gamma)) * (alpha + F192::from(sigma(2 * j + 1)));
             (du, dv)
         };
         let mut add = |j: usize, e: F192| {
@@ -182,7 +183,7 @@ fn whole(words: &[F64], n: usize) -> Vec<F64> {
 fn truth(index: &Index, proved: &Proved) -> [bool; 3] {
     let c = &proved.claims;
     [
-        (proved.tables.witness.words(), &c.witness),
+        (&proved.tables.witness_words()[..], &c.witness),
         (index.wiring(), &c.wiring),
         (proved.tables.table.words(), &c.copy),
     ]
@@ -252,7 +253,7 @@ fn claims_hold_for_a_witness() {
         [proved.commitments.witness.ood, proved.commitments.table.ood]
     );
     let log_rows = s.circuit.log_rows;
-    let witness_words = proved.tables.witness.words().to_vec();
+    let witness_words = proved.tables.witness_words();
     let openings = open(proved.tables, &proved.claims, &s.index);
     assert_eq!(
         verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &openings),
@@ -303,7 +304,7 @@ fn the_tables_are_laid_out() {
     let np = 1usize << (m - 1);
 
     // W: the data words are the columns' coefficients (ũ's top one, coefficient n' − 1, in place).
-    let w = whole(proved.tables.witness.words(), m + 2);
+    let w = whole(&proved.tables.witness_words(), m + 2);
     // Below the padding rows the columns are the cells'.
     let used = 2 * s.circuit.used_rows;
     let data: Vec<F64> = (0..2 * np).map(|j| w[pcs_claim::mask::data_index(m + 2, j)]).collect();
@@ -421,7 +422,8 @@ fn the_index_holds_d_u_d_v() {
             .collect();
         crate::poly::evaluate_interleaved(f, 1, &digits)[0]
     };
-    let (su, sv) = (novel(&index.su_c, z), novel(&index.sv_c, z));
+    let (su_c, sv_c) = index.sigma_coefficients();
+    let (su, sv) = (novel(su_c, z), novel(sv_c, z));
     let gamma = F192::from(point(np));
     let direct = (alpha + z) * (alpha + su) * (alpha + z + gamma) * (alpha + sv);
     // X_{2n'} at z: w_{m}(z).
@@ -429,7 +431,9 @@ fn the_index_holds_d_u_d_v() {
         .nth(np.trailing_zeros() as usize + 1)
         .unwrap();
     let e: Vec<F192> = (0..3).map(|k| novel(&index.e[k], z)).collect();
-    let mut e3 = index.e3.clone();
+    // E_3 = σ_u + σ_v + γ.
+    let mut e3: Vec<F64> = su_c.iter().zip(sv_c).map(|(&a, &b)| a + b).collect();
+    e3[0] += point(np);
     e3.resize(2 * np, F64::ZERO);
     let via = e[0]
         + x2n.mul_base(index.top)
