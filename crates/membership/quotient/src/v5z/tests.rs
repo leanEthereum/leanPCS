@@ -421,7 +421,8 @@ fn the_index_holds_d_u_d_v() {
             .collect();
         crate::poly::evaluate_interleaved(f, 1, &digits)[0]
     };
-    let (su, sv) = (novel(&index.su_c, z), novel(&index.sv_c, z));
+    let (su_c, sv_c) = index.sigma_coefficients();
+    let (su, sv) = (novel(su_c, z), novel(sv_c, z));
     let gamma = F192::from(point(np));
     let direct = (alpha + z) * (alpha + su) * (alpha + z + gamma) * (alpha + sv);
     // X_{2n'} at z: w_{m}(z).
@@ -429,7 +430,9 @@ fn the_index_holds_d_u_d_v() {
         .nth(np.trailing_zeros() as usize + 1)
         .unwrap();
     let e: Vec<F192> = (0..3).map(|k| novel(&index.e[k], z)).collect();
-    let mut e3 = index.e3.clone();
+    // E_3 = σ_u + σ_v + γ.
+    let mut e3: Vec<F64> = su_c.iter().zip(sv_c).map(|(&a, &b)| a + b).collect();
+    e3[0] += point(np);
     e3.resize(2 * np, F64::ZERO);
     let via = e[0]
         + x2n.mul_base(index.top)

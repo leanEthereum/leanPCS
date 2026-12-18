@@ -255,11 +255,9 @@ fn commit_flagged(words: &[F64], n: usize, keep_codeword: bool, zero: Vec<bool>)
         let (commitment, codeword, tree) = pcs::whir::commit_skipping(words, n, LANE_FOLD, LOG_INV_RATE, &zero);
         (commitment.root, tree, Some(codeword))
     } else {
-        // The encoding buffer, one replica of the codeword, mapped by the workers: as many words as `words`, though
-        // the zero lanes take none of them, so that an opening's buffers find this memory again once it is freed.
-        // SAFETY: the encoding clears this buffer and writes every word it reads (`commit_tree_skipping_in`).
-        let scratch = unsafe { mapped_words(words.len()) };
-        let (commitment, tree) = commit_tree_skipping_in(words, n, LANE_FOLD, LOG_INV_RATE, &zero, scratch);
+        // The encoding buffer, one replica of the codeword with its compact lanes compact, mapped by the workers
+        // (`commit_tree_skipping_in`).
+        let (commitment, tree) = commit_tree_skipping_in(words, n, LANE_FOLD, LOG_INV_RATE, &zero, Vec::new());
         (commitment.root, tree, None)
     };
     // The answer from the committed lanes' products with the point's low weight, which the openings reuse.

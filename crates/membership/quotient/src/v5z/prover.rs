@@ -189,6 +189,9 @@ pub fn keep_codewords() -> bool {
     std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
 
+/// Words of a transparent huge page (2 MiB): what [`quotient_data`] leaves `T`'s sparse runs on small pages for.
+const SMALL_PAGES: usize = (2 << 20) / size_of::<F64>();
+
 /// `(c_0 + c_1 Y + c_2 Y^2)(1 + Y)`, the product by `Y^3`, limbwise.
 #[inline(always)]
 fn times_y3(e: Ex8) -> Ex8 {
@@ -458,8 +461,11 @@ fn quotient_data(
     let a2 = alpha * alpha;
     let mut t_words = tracing::info_span!("T alloc").in_scope(|| {
         let mut t = pcs_claim::FreshWords::new(1 << (m + 4));
-        // The runs of a few mask words on small pages: on huge ones they would map 2 MiB for each 16 KiB.
-        layout::sparse_runs(m).for_each(|run| t.small_pages(run));
+        // The runs of a few mask words on small pages where they are written: a huge page would map 2 MiB for each
+        // 16 KiB. The rest of each run, never written, stays on huge pages, whose reads (the commitment's scans) map
+        // the huge zero page.
+        let written = layout::mask_run(m).next_multiple_of(SMALL_PAGES);
+        layout::sparse_runs(m).for_each(|run| t.small_pages(run.start..run.end.min(run.start + written)));
         t
     });
     // SAFETY: `t_words` outlives the columns (dropped before it is returned), of distinct slots and groups; while
@@ -474,20 +480,23 @@ fn quotient_data(
     );
     let b = target * denominator.inv();
     let powers = [b, b * alpha, b * a2, b * a2 * alpha, b * a2 * a2];
-    // A_0 = q's low half + Σ_k b α^k E_k's (and b α^4 at coefficient 0), into T.
+    // A_0 = q's low half + Σ_k b α^k E_k's (E_3 = σ_u + σ_v + γ, and b α^4 at coefficient 0), into T.
     {
         let e = &index.e;
+        let (su_c, sv_c) = index.sigma_coefficients();
         let terms: Vec<(ntt::ESplat, &[F64])> = [
             (powers[0], &e[0][..np]),
             (powers[1], &e[1][..np]),
             (powers[2], &e[2][..np]),
-            (powers[3], &index.e3[..]),
+            (powers[3], su_c),
+            (powers[3], sv_c),
         ]
         .iter()
         .map(|&(c, f)| (ntt::ESplat::new(c), f))
         .collect();
         let lo: [&[F64]; 3] = std::array::from_fn(|l| &qc[l][..np]);
-        let constant = [F64(powers[4].c0), F64(powers[4].c1), F64(powers[4].c2)];
+        let constant = powers[4] + powers[3].mul_base(point(np));
+        let constant = [F64(constant.c0), F64(constant.c1), F64(constant.c2)];
         let cols: Vec<&layout::Column> = t_q0.iter().collect();
         layout::fill_columns(&cols, 1 << 12, |base, outs| {
             for s in (0..outs[0].len()).step_by(8) {
@@ -571,7 +580,8 @@ fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 6] {
     };
     let (x, c) = pair(&w_data[..np]);
     let (y, v) = pair(&w_data[np..]);
-    let next_u = evaluate_interleaved(&index.su_c, 1, &digits)[0];
-    let next_v = evaluate_interleaved(&index.sv_c, 1, &digits)[0];
+    let (su_c, sv_c) = index.sigma_coefficients();
+    let next_u = evaluate_interleaved(su_c, 1, &digits)[0];
+    let next_v = evaluate_interleaved(sv_c, 1, &digits)[0];
     [x, c, y, v, next_u, next_v]
 }

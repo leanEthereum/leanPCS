@@ -25,6 +25,10 @@
 // at multiples of `2^k` (`sparse_log`: a lane of mostly zero runs, as a masked layout's partner lanes), runs its top
 // `g - k` layers on those rows alone and copies each to the `2^k` rows below it, which is what the lower `k` layers
 // do to rows of zeros (`a + t·0 = a`, `0 + a = a`).
+// Added here, for memory, every codeword unchanged: a two-sweep encode by replica whose lanes are zero but at the
+// tiles of indices a multiple of `2^k` keeps such a lane's first-sweep output compact, one tile for `2^k`
+// (`compact_lanes`, `CompactLanes`, `encode_two_sweep_compact_with`; `two_sweep_gathered`'s `CompactTasks`, which
+// gathers their nonzero rows alone and runs the whole lanes' tasks and the compact lanes' in two calls).
 // Changed here, every codeword unchanged: `transpose_tile` asserts its tile's length (it checked it only with a
 // `debug_assert`, and `transpose_8x8`'s unchecked stores rely on it), once a tile.
 //! Additive NTT over GF(2^64) in the Lin-Chung-Han novel polynomial basis.
@@ -960,6 +964,24 @@ impl TwoSweep {
     }
 }
 
+/// The first-sweep tasks a compact encode runs in one call, and the compaction of each
+/// ([`AdditiveNttF64::two_sweep_gathered`]). [Added here.]
+struct CompactTasks<'a> {
+    tasks: &'a [usize],
+    log: &'a (dyn Fn(usize) -> usize + Sync),
+}
+
+/// The lanes of a lane-major message a two-sweep encode keeps compact between its sweeps
+/// ([`AdditiveNttF64::compact_lanes`]): lane `b`'s first-sweep output repeats every `2^logs[b]` tiles, so its work
+/// buffer holds `2^(d - logs[b])` words of it, at `offsets[b]` (`logs[b] = 0`: the whole lane). [Added here.]
+#[derive(Clone, Debug)]
+pub struct CompactLanes {
+    pub logs: Vec<usize>,
+    pub offsets: Vec<usize>,
+    /// The words of one replica's work buffer.
+    pub replica_len: usize,
+}
+
 impl AdditiveNttF64 {
     /// RS-encode `msg` (laid out as `layout` says, `2^d` rows of `n` words, one replica long) by this whole
     /// codeword's transform at log inverse rate `log_inv_rate`, handing `on_rows(first_row, rows)` every
@@ -994,6 +1016,135 @@ impl AdditiveNttF64 {
     ) -> bool {
         let n = blocks.len();
         self.encode_two_sweep_of(work, Source::Blocks(blocks), MsgLayout::LaneMajor, n, log_inv_rate, on_rows)
+    }
+
+    /// The lanes of the lane-major message whose block `b` is `blocks[b]` (`2^d` words each) that a two-sweep encode
+    /// at log inverse rate `log_inv_rate` may keep compact between its sweeps: a lane zero but at the rows `i 2^t + x`
+    /// (`2^t` the plan's tile rows, `x < 2^t`) with `i` a multiple of `2^k`, `k >= 2`, whose first sweep makes the
+    /// same tile `2^k` times over, so that the work buffer holds one of each (`2^(d - k)` words of the lane). Its
+    /// largest such `k`, at most the first sweep's layers. `None` when no lane is compact or the shape takes no two
+    /// sweeps with a first sweep. Reads every word of the lanes that are compact, and little of the others.
+    /// [Added here.]
+    pub fn compact_lanes(&self, blocks: &[&[F64]], log_inv_rate: usize) -> Option<CompactLanes> {
+        const MIN_LOG: usize = 2;
+        let n = blocks.len();
+        let log_rows = log2_strict_usize(blocks.first()?.len());
+        assert!(blocks.iter().all(|b| b.len() == 1 << log_rows), "blocks of one length");
+        assert_eq!(log_rows + log_inv_rate, self.log_domain_size(), "the codeword's own transform");
+        let plan = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true)?;
+        let (g, t) = (plan.g, plan.t);
+        if g < MIN_LOG {
+            return None;
+        }
+        let tile = |b: usize, i: usize| &blocks[b][i << t..][..1 << t];
+        let zero = |words: &[F64]| words.chunks(64).all(|c| c.iter().fold(0u64, |a, w| a | w.0) == 0);
+        // A lane whose tile 1 (or 2) is not zero is not compact: most lanes are told by one tile.
+        let candidates: Vec<usize> = (0..n).filter(|&b| zero(tile(b, 1)) && zero(tile(b, 2))).collect();
+        if candidates.is_empty() {
+            return None;
+        }
+        // Then each candidate's tiles, a run of them a task: the least trailing-zero count of a nonzero tile's index.
+        const RUN: usize = 64;
+        let runs = (1usize << g).div_ceil(RUN);
+        let least = parallel::map_collect(candidates.len() * runs, |task| {
+            let (b, run) = (candidates[task / runs], task % runs);
+            (run * RUN..((run + 1) * RUN).min(1 << g))
+                .filter(|&i| i > 0 && !zero(tile(b, i)))
+                .map(|i| i.trailing_zeros() as usize)
+                .min()
+                .unwrap_or(g)
+        });
+        let mut logs = vec![0; n];
+        for (c, &b) in candidates.iter().enumerate() {
+            let k = least[c * runs..(c + 1) * runs].iter().copied().min().unwrap_or(g).min(g);
+            logs[b] = if k >= MIN_LOG { k } else { 0 };
+        }
+        if logs.iter().all(|&k| k == 0) {
+            return None;
+        }
+        let mut offsets = Vec::with_capacity(n);
+        let mut replica_len = 0;
+        for &k in &logs {
+            offsets.push(replica_len);
+            replica_len += 1usize << (log_rows - k);
+        }
+        Some(CompactLanes {
+            logs,
+            offsets,
+            replica_len,
+        })
+    }
+
+    /// [`Self::encode_two_sweep_blocks_with`] with the lanes `compact` names ([`Self::compact_lanes`], of these blocks
+    /// and rate) kept compact in `work` between the sweeps: `work` holds a batch of replicas of
+    /// `compact.replica_len` words (at least one). The same codeword rows, handed to `on_rows` as that encode hands
+    /// them. Returns false, having done nothing, for a shape two sweeps do not cover. [Added here.]
+    pub fn encode_two_sweep_compact_with(
+        &self,
+        work: &mut [F64],
+        blocks: &[&[F64]],
+        compact: &CompactLanes,
+        log_inv_rate: usize,
+        on_rows: &RowSink<'_>,
+    ) -> bool {
+        let n = blocks.len();
+        let source = Source::Blocks(blocks);
+        let log_rows = log2_strict_usize(source.len() / n);
+        assert_eq!(log_rows + log_inv_rate, self.log_domain_size(), "the codeword's own transform");
+        assert_eq!(compact.logs.len(), n, "a log a lane");
+        let Some(plan) = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true) else {
+            return false;
+        };
+        let (g, t) = (plan.g, plan.t);
+        if g == 0 {
+            return false;
+        }
+        assert!(compact.logs.iter().all(|&k| k <= g), "a lane's log within the first sweep");
+        let len = compact.replica_len;
+        assert!(work.len() >= len, "the work buffer holds a replica");
+        let replicas: Vec<AdditiveNttF64> = (0..1usize << log_inv_rate)
+            .map(|r| self.replica(log_inv_rate, r))
+            .collect();
+        let batch = (work.len() / len).min(replicas.len());
+        let per_lane = plan.blocks();
+        let log_of = |task: usize| compact.logs[task / per_lane];
+        // The whole lanes' tasks and the compact lanes', in two calls so that each spreads over the workers.
+        let (dense, sparse): (Vec<usize>, Vec<usize>) = (0..plan.tasks()).partition(|&task| log_of(task) == 0);
+        let msg_at = |task: usize| source.at_task(&plan, task);
+        for (first, group) in replicas.chunks(batch).enumerate().map(|(i, c)| (i * batch, c)) {
+            let work_ptr = parallel::SendPtr(work.as_mut_ptr());
+            let stream = len >= STREAM_MIN_WORDS;
+            let refs: Vec<&AdditiveNttF64> = group.iter().collect();
+            for tasks in [&dense, &sparse] {
+                let tasks = CompactTasks { tasks, log: &log_of };
+                self.two_sweep_gathered(&plan, &refs, None, Some(tasks), msg_at, |task, r, rows, stream_out| {
+                    let b = task / per_lane;
+                    let at = r * len + compact.offsets[b] + (task % per_lane) * plan.per;
+                    for (i, src) in rows.chunks_exact(plan.width).enumerate() {
+                        // SAFETY: each (task, replica) alone writes these words of the replica's work buffer: the
+                        // task's residues of tile `i` of its lane's (compact) run.
+                        let dst = unsafe { work_ptr.slice(at + (i << t), plan.width) };
+                        match stream {
+                            true => stream_words(stream_out, dst, src),
+                            false => copy_words(dst, src),
+                        }
+                    }
+                });
+            }
+            let work = &work[..];
+            parallel::for_each(group.len() << g, |task| {
+                let (r, tile) = (task >> g, task & ((1 << g) - 1));
+                let replica = &work[r * len..][..len];
+                with_scratch(plan.tile_words(), |buf| {
+                    transpose_tile(buf, n, 1 << t, |b| {
+                        &replica[compact.offsets[b] + ((tile >> compact.logs[b]) << t)..][..1 << t]
+                    });
+                    group[r].run_layers(buf, log_rows, n, g, log_rows, g, tile);
+                    on_rows(((first + r) << log_rows) + (tile << t), buf);
+                })
+            });
+        }
+        true
     }
 
     fn encode_two_sweep_of(
@@ -1034,7 +1185,7 @@ impl AdditiveNttF64 {
                 let stream = len >= STREAM_MIN_WORDS;
                 let group: Vec<&AdditiveNttF64> = group.iter().collect();
                 let stride = plan.row_stride();
-                self.two_sweep_gathered(&plan, &group, None, msg_at, |task, r, rows, stream_out| {
+                self.two_sweep_gathered(&plan, &group, None, None, msg_at, |task, r, rows, stream_out| {
                     let first = r * len + plan.row_offset(task, 0);
                     for (i, src) in rows.chunks_exact(plan.width).enumerate() {
                         // SAFETY: each (task, replica) alone writes these words of the replica's work buffer.
@@ -1139,7 +1290,7 @@ impl AdditiveNttF64 {
             let data_ptr = parallel::SendPtr(data.as_mut_ptr());
             let refs: Vec<&AdditiveNttF64> = replicas.iter().collect();
             let msg_at = |task: usize| source.at_task(&plan, task);
-            self.two_sweep_gathered(&plan, &refs, None, msg_at, |task, r, rows, stream_out| {
+            self.two_sweep_gathered(&plan, &refs, None, None, msg_at, |task, r, rows, stream_out| {
                 let first = r * len + plan.in_tile(task);
                 for (i, src) in rows.chunks_exact(plan.width).enumerate() {
                     // SAFETY: each (task, replica) alone writes these words of tile `i` of the replica's region.
@@ -1181,11 +1332,17 @@ impl AdditiveNttF64 {
     /// and for each of `replicas` runs layers `0..g` on them and hands them to `out(task, replica, rows,
     /// stream)`, `stream` a streaming-store handle the task fences at its end. With `wanted`, replica `r`'s rows
     /// are final at the rows `wanted[r]` (sorted, distinct) alone ([`Self::run_layers_toward`]).
+    ///
+    /// With `compact`, the tasks `compact.tasks` alone, each task's rows zero but at multiples of `2^k`, `k =
+    /// (compact.log)(task)` (the caller's word): a task with `k > 0` gathers those rows alone, runs the top `g - k`
+    /// layers on them and hands `out` those `2^(g - k)` rows (row `i` of the whole sweep being row `i >> k` of them).
+    /// [Added here.]
     fn two_sweep_gathered<'m>(
         &self,
         plan: &TwoSweep,
         replicas: &[&AdditiveNttF64],
         wanted: Option<&[Vec<usize>]>,
+        compact: Option<CompactTasks<'_>>,
         msg: impl Fn(usize) -> &'m [F64] + Sync,
         out: impl Fn(usize, usize, &[F64], &Stream) + Sync,
     ) {
@@ -1194,12 +1351,35 @@ impl AdditiveNttF64 {
         let copies = replicas.len() > 1;
         // The least `k` worth running the top layers alone for: below it the copies cost about what the layers save.
         const SPARSE_MIN_LOG: usize = 2;
-        parallel::for_each_chunk(plan.tasks(), |lo, hi| {
+        let count = compact.as_ref().map_or(plan.tasks(), |c| c.tasks.len());
+        parallel::for_each_chunk(count, |lo, hi| {
             with_scratch(if copies { 2 * len } else { len }, |scratch| {
                 let (gathered, work) = scratch.split_at_mut(len);
                 let stream = Stream::new();
                 let (n, stride) = (1usize << g, plan.row_stride());
-                for task in lo..hi {
+                for at in lo..hi {
+                    let task = compact.as_ref().map_or(at, |c| c.tasks[at]);
+                    let forced = compact.as_ref().map_or(0, |c| (c.log)(task));
+                    if forced > 0 {
+                        // Rows zero but at multiples of `2^forced`: those alone gathered, the top layers run on them,
+                        // and handed over as they are.
+                        let rows = msg(task);
+                        let m = 1usize << (g - forced);
+                        for (j, dst) in gathered[..m * width].chunks_exact_mut(width).enumerate() {
+                            copy_words(dst, &rows[(j << forced) * stride..][..width]);
+                        }
+                        for (r, ntt) in replicas.iter().enumerate() {
+                            let buf = if copies {
+                                work[..m * width].copy_from_slice(&gathered[..m * width]);
+                                &mut work[..m * width]
+                            } else {
+                                &mut gathered[..m * width]
+                            };
+                            ntt.run_layers(buf, g - forced, width, 0, g - forced, 0, 0);
+                            out(task, r, buf, &stream);
+                        }
+                        continue;
+                    }
                     let rows = &msg(task)[..(n - 1) * stride + width];
                     for (i, dst) in gathered.chunks_exact_mut(width).enumerate() {
                         // No prefetcher follows rows this far apart.
@@ -1337,15 +1517,39 @@ impl AdditiveNttF64 {
                     tiles[used[u].1..end].iter().map(|&(_, tile)| tile).collect()
                 })
                 .collect();
-            self.two_sweep_gathered(&plan, &refs, Some(&rows), msg_at, |task, u, buf, _| {
+            // A lane-major message's compact lanes ([`Self::compact_lanes`]): their first sweep on their nonzero
+            // rows alone, each tile of the sweep's the compact tile it repeats. [Added here.]
+            let lanes: Option<Vec<&[F64]>> = match (layout, source) {
+                (MsgLayout::LaneMajor, Source::Whole(msg)) => Some(msg.chunks_exact(1 << log_rows).collect()),
+                (MsgLayout::LaneMajor, Source::Blocks(blocks)) => Some(blocks.to_vec()),
+                (MsgLayout::RowMajor, _) => None,
+            };
+            let compact = lanes.and_then(|lanes| self.compact_lanes(&lanes, log_inv_rate));
+            let per_lane = plan.blocks();
+            let log_of = |task: usize| compact.as_ref().map_or(0, |c| c.logs[task / per_lane]);
+            let out = |task: usize, u: usize, buf: &[F64], _: &Stream| {
                 let first = used[u].1;
                 let end = used.get(u + 1).map_or(tiles.len(), |&(_, k)| k);
+                let log = log_of(task);
                 for (k, &(_, tile)) in tiles.iter().enumerate().take(end).skip(first) {
-                    let src = &buf[tile * plan.width..][..plan.width];
+                    let src = &buf[(tile >> log) * plan.width..][..plan.width];
                     // SAFETY: each (task, wanted tile) alone writes these words of `kept`.
                     unsafe { kept_ptr.slice(k * tile_words + plan.in_tile(task), plan.width) }.copy_from_slice(src);
                 }
-            });
+            };
+            match &compact {
+                None => self.two_sweep_gathered(&plan, &refs, Some(&rows), None, msg_at, &out),
+                Some(_) => {
+                    // The whole lanes' tasks and the compact lanes', in two calls so that each spreads over the
+                    // workers.
+                    let (dense, sparse): (Vec<usize>, Vec<usize>) =
+                        (0..plan.tasks()).partition(|&task| log_of(task) == 0);
+                    for tasks in [&dense, &sparse] {
+                        let tasks = CompactTasks { tasks, log: &log_of };
+                        self.two_sweep_gathered(&plan, &refs, Some(&rows), Some(tasks), msg_at, &out);
+                    }
+                }
+            }
         }
         let mut out = vec![F64::ZERO; wanted.len() * n];
         let out_ptr = parallel::SendPtr(out.as_mut_ptr());
