@@ -30,12 +30,14 @@ pub const MASK_GROUPS: usize = 4;
 pub const OOD_ANSWERS: usize = 1;
 
 /// The in-lane positions of `T`'s sparse masks for `2^m` cells (`ZK_PLAIN_WHIR.md` §9.4): `2^{r+3}` for one
-/// out-of-domain answer, `2^{r+5}` for two, `2^r ≥ |Q| + 2` with `|Q|` WHIR's first-round queries on `T`'s `m + 4`
-/// variables at rate `2^-LOG_INV_RATE`. Lemma 6's construction stays inside it (`pcs_claim::mask`'s
-/// `check_kernel_cancellation_at` asserts it, at one and two answers). `2^11` for one answer at `|Q| ≤ 254`.
+/// out-of-domain answer, `2^{r+5}` for two, `2^r ≥ |Q| + 2` with `|Q|` leanPCS's first-level queries on `T`'s
+/// `m + 4` variables (`pcs_claim::lean_pcs::first_level_queries`). Lemma 6's construction stays inside it
+/// (`pcs_claim::mask`'s `check_kernel_cancellation_at` asserts it, at one and two answers). `2^12` for one answer at
+/// leanPCS's `|Q| = 289` (`2^28` words: `r = 9`).
 pub fn mask_run(m: usize) -> usize {
-    let config = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE).expect("a supported WHIR shape");
-    let r = (config.queries[0] + 2).next_power_of_two().trailing_zeros() as usize;
+    let r = (pcs_claim::lean_pcs::first_level_queries(m + 4) + 2)
+        .next_power_of_two()
+        .trailing_zeros() as usize;
     match OOD_ANSWERS {
         1 => 1 << (r + 3),
         2 => 1 << (r + 5),
@@ -64,8 +66,10 @@ pub fn masked_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
     let n = len.trailing_zeros() as usize;
     let d = n - pcs_claim::LANE_FOLD;
     let half = 1usize << (d - 1);
-    // SAFETY: every word is written below, by a lane's task.
-    let mut table = unsafe { pcs_claim::mapped_words(len) };
+    // SAFETY: every word is written below, by a lane's task. Its allocation holds `T`'s Merkle tree too (`2^(m+2)`
+    // nodes of 40 bytes: five words a cell, `W` being four): freed after `W`'s commitment, it serves `T`'s tree,
+    // which no freed allocation would hold otherwise (the allocator keeps freed pages, `bench::Jemalloc`).
+    let mut table = unsafe { pcs_claim::mapped_words_reserving(len, len / 4 * 5) };
     parallel::chunks_mut(&mut table, 1 << d, |lane, block| {
         if lane & 1 == 1 {
             random_fill(key, STREAM_W + lane as u64, block);

@@ -218,6 +218,30 @@ pub struct Commitment<H: TreeHash = Keccak256> {
     /// Which committed lanes are all zero ([`zero_lanes`]): not encoded, at the commitment nor at an opening's queried
     /// rows, and left out of the openings' lane passes. A kept codeword says itself which lanes it holds.
     zero_lanes: Vec<bool>,
+    /// Whether `tree` holds its leaf digests: else ([`release_leaves`]) their memory is returned, and an opening
+    /// hashes the rows of the leaves it sends again.
+    leaves: bool,
+}
+
+/// Return the memory of `commitment`'s leaf digests (half its tree) to the system: an opening encodes and hashes the
+/// rows of the leaves whose digests it sends instead (`pcs::whir`'s `l0_leaves`). The same proofs. On Linux; elsewhere
+/// only the flag changes.
+pub fn release_leaves<H: TreeHash>(commitment: &mut Commitment<H>) {
+    commitment.leaves = false;
+    let leaves = commitment.tree.len().div_ceil(2);
+    #[cfg(target_os = "linux")]
+    {
+        const PAGE: usize = 4096;
+        let base = commitment.tree.as_ptr() as usize;
+        let (start, end) = (base.next_multiple_of(PAGE), (base + leaves * H::BYTES) / PAGE * PAGE);
+        if start < end {
+            // SAFETY: whole pages inside the tree's level 0, which nothing reads again (`leaves` false); they read as
+            // zeros if touched. A hint whose failure changes nothing.
+            unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED) };
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = leaves;
 }
 
 impl Commitment {
@@ -291,6 +315,7 @@ fn commit_flagged<H: TreeHash>(
         codeword: Mutex::new(codeword),
         ood_lanes,
         zero_lanes: zero,
+        leaves: true,
     }
 }
 
@@ -315,11 +340,21 @@ pub fn zero_lanes(words: &[F64], lane: usize) -> Vec<bool> {
 /// # Safety
 /// The words are uninitialised: the caller must write every word before reading it.
 pub unsafe fn mapped_words(len: usize) -> Vec<F64> {
+    // SAFETY: forwarded.
+    unsafe { mapped_words_reserving(len, len) }
+}
+
+/// [`mapped_words`] in an allocation of `capacity >= len` words, the words past `len` not touched: for a buffer whose
+/// memory, once freed, is to serve a larger allocation (the allocator reuses a freed extent of the size asked).
+///
+/// # Safety
+/// As [`mapped_words`].
+pub unsafe fn mapped_words_reserving(len: usize, capacity: usize) -> Vec<F64> {
     /// A run of pages one task touches: a transparent huge page.
     const RUN: usize = (2 << 20) / size_of::<F64>();
     /// The words of the smallest page, one touched in each.
     const PAGE: usize = 4096 / size_of::<F64>();
-    let mut v: Vec<F64> = Vec::with_capacity(len);
+    let mut v: Vec<F64> = Vec::with_capacity(capacity.max(len));
     let base = parallel::SendPtr(v.as_mut_ptr());
     parallel::for_each(len.div_ceil(RUN), |r| {
         for i in (r * RUN..len.min((r + 1) * RUN)).step_by(PAGE) {
@@ -675,6 +710,7 @@ pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], c
         l0_codeword,
         Some(&commitment.zero_lanes),
         &commitment.tree[..],
+        commitment.leaves,
     );
     drop(jobs);
     drop((taken, kept));
@@ -693,6 +729,7 @@ pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsC
         codeword,
         ood_lanes,
         zero_lanes,
+        leaves,
     } = commitment;
     assert!(
         claim.n as usize == n && claim.root == root && claim.ood == ood,
@@ -723,6 +760,7 @@ pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsC
         codeword.as_ref(),
         Some(&zero_lanes),
         tree,
+        leaves,
     );
     whole_rows(ps.into_proof())
 }

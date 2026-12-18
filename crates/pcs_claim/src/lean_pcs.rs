@@ -22,7 +22,8 @@
 //! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::payload`] (its frame payload,
 //!   [`k320`]).
 //! - [`commit`], [`commit_in`], [`commit_fresh`], [`commit_words`]: as the crate's version-1 functions, with
-//!   SHAKE256-320 trees and leanPCS's out-of-domain point.
+//!   SHAKE256-320 trees and leanPCS's out-of-domain point; the trees' leaf digests released
+//!   ([`crate::release_leaves`]: half a tree's memory, the openings hashing the rows they send again).
 //! - [`open`], [`open_batch`], [`open_owned`]: the opening's bytes, which `lean_pcs_verifier::verify` reads;
 //!   [`verify`], [`verify_claim`]: that verifier.
 //!
@@ -237,14 +238,16 @@ pub fn commit_words(words: &[F64], n: usize, keep_codeword: bool) -> Commitment 
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole leading lanes of the 2^n words"
     );
-    crate::commit_flagged::<Shake320>(
+    let mut commitment = crate::commit_flagged::<Shake320>(
         words,
         n,
         keep_codeword,
         zero_lanes(words, lane),
         &mut Vec::new(),
         &ood_point,
-    )
+    );
+    crate::release_leaves(&mut commitment);
+    commitment
 }
 
 /// [`crate::commit`] with leanPCS's trees and out-of-domain point.
@@ -256,14 +259,18 @@ pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
 pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    crate::commit_trimmed::<Shake320>(words, keep_codeword, scratch, &ood_point)
+    let mut committed = crate::commit_trimmed::<Shake320>(words, keep_codeword, scratch, &ood_point);
+    crate::release_leaves(&mut committed.commitment);
+    committed
 }
 
 /// [`crate::commit_fresh`] with leanPCS's trees and out-of-domain point.
 pub fn commit_fresh(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    crate::commit_fresh_with::<Shake320>(words, keep_codeword, scratch, &ood_point)
+    let mut committed = crate::commit_fresh_with::<Shake320>(words, keep_codeword, scratch, &ood_point);
+    crate::release_leaves(&mut committed.commitment);
+    committed
 }
 
 impl Commitment {
@@ -372,6 +379,7 @@ pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], c
         l0_codeword,
         Some(&commitment.zero_lanes),
         &commitment.tree[..],
+        commitment.leaves,
     );
     drop(jobs);
     drop((taken, kept));
@@ -389,6 +397,7 @@ pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsC
         codeword,
         ood_lanes,
         zero_lanes,
+        leaves,
         ..
     } = commitment;
     let config = config(n);
@@ -414,6 +423,7 @@ pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsC
         codeword.as_ref(),
         Some(&zero_lanes),
         tree,
+        leaves,
     );
     ps.into_proof()
 }

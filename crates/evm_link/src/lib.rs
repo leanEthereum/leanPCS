@@ -129,10 +129,10 @@ impl<W> LeanClaim<W> {
         wire::lean_claim_len(self.point.len())
     }
 
-    /// Bytes of memory the packing takes past the outputs: the header's word, the root's 40 bytes, the elements', and
-    /// the suffix byte's word.
+    /// Bytes of memory the packing takes past the outputs: the header's word, the root's 40 bytes, the elements' and
+    /// the suffix byte (the claim's bytes start at 30).
     pub fn buffer(&self) -> usize {
-        72 + wire::ELEMENT_BYTES * (self.point.len() + 2) + 32
+        30 + self.claim_len() + 1
     }
 }
 

@@ -264,6 +264,7 @@ fn zero_lanes_left_out_change_no_proof() {
         })),
         ood_lanes,
         zero_lanes: vec![false; 1 << LANE_FOLD],
+        leaves: true,
     };
     let claims: Vec<PcsClaim> = (0..3)
         .map(|_| {

@@ -2,7 +2,8 @@
 // file crates/membership/evm/src/codegen.rs; new here: the checks of the declared claims, the entry by calldata's length
 // (no selector), the index commitment in storage, `setIndexCommitment` and the creation code; the compilation and the
 // assembly are now `crates/evm_link`'s (`front`, `assemble`), this file the code of each node, the entry and the
-// outputs. MIT OR Apache-2.0; see AGENTS.md.
+// outputs; and, with leanPCS, 40-byte roots (in calldata and in the two storage slots) and the claims' 40-byte frame
+// payloads (`evm_link::Item::DeclaredLeanClaim`). MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode: straight-line code, a value used once left on the stack and a shared one
 //! kept in a memory slot, which is reused after its last read.
 
@@ -12,11 +13,11 @@ use evm_link::op::{
     KECCAK256, MSTORE, OR, PUSH0, PUSH32, SHL, SHR, SLOAD, SSTORE, STOP, SWAP1, XOR, push, push_fixed, push_usize,
     word,
 };
-use evm_link::{ClaimWords, Options};
+use evm_link::{LeanClaimWords, Options};
 
 use crate::record::{Graph, Node};
 
-/// Memory below the slots is scratch for hashing: the seed's label (the name, then 120 bytes, ending at 152), or a
+/// Memory below the slots is scratch for hashing: the seed's label (the name, then 128 bytes, ending at 160), or a
 /// state and the scalars it absorbs.
 const SEED_SCRATCH: usize = 0xa0;
 
@@ -26,15 +27,18 @@ const MAX_NAME: usize = 32;
 /// The selector of `setIndexCommitment(bytes32,bytes32)`. A call of the verifier has none: it is calldata of the
 /// verifier's length.
 pub const SET_INDEX: [u8; 4] = [0xda, 0xb9, 0x9d, 0xbd];
-/// The storage slots holding the circuit's commitment: its root, and its out-of-domain answer (as a word, the top
-/// 64 bits zero).
+/// The storage slots holding the circuit's commitment (a 40-byte root and an answer): the root's first 32 bytes, then
+/// its last 8 and the answer's 24 (`root[32..40] || ood`): the commitment's 64 bytes as a claim and the label hold
+/// them.
 pub const INDEX_ROOT_SLOT: u8 = 0;
 pub const INDEX_OOD_SLOT: u8 = 1;
 
-/// Where the arguments (calldata) hold the statement's two words, then the two commitments' roots; the proof's other
-/// scalars follow them.
+/// Where the arguments (calldata) hold the statement's two words, then the two commitments' 40-byte roots; the
+/// proof's other scalars follow them.
 pub const COMMITMENT: usize = 64;
-pub const SCALARS: usize = COMMITMENT + 2 * 32;
+/// The bytes of a root (leanPCS's, SHAKE256-320).
+pub const ROOT_BYTES: usize = 40;
+pub const SCALARS: usize = COMMITMENT + 2 * ROOT_BYTES;
 pub const SCALAR_BYTES: usize = 24;
 
 /// A word the contract writes to its output region.
@@ -44,7 +48,8 @@ pub enum Word {
     Node(u32),
     /// The word of the arguments at this offset.
     Calldata(usize),
-    /// The circuit's commitment's root and out-of-domain answer, in storage: the seed writes them, having read them.
+    /// The circuit's commitment in storage, its two slots (the root's first 32 bytes; its last 8 and the answer): the
+    /// seed writes them, having read them.
     StoredRoot,
     StoredOod,
 }
@@ -53,10 +58,10 @@ pub enum Word {
 pub enum Ending {
     /// Return it.
     Return,
-    /// Revert unless the transaction declares these PCS claims, their fields words of the region, as payloads `0,
-    /// 1, ...` of the frame of PCS claims the caller names in the last byte of calldata
-    /// ([`evm_link::declared_claims`]); return the word 1.
-    Declared(Vec<ClaimWords>),
+    /// Revert unless the transaction declares these leanPCS claims, their fields words of the region, as payloads
+    /// `0, 1, ...` (40 bytes each, `K320`) of the frame of PCS claims the caller names in the last byte of calldata
+    /// ([`evm_link::declared_lean_claims`]); return the word 1.
+    Declared(Vec<LeanClaimWords>),
 }
 
 /// No tags: this contract's gas is not broken down by phase.
@@ -103,17 +108,15 @@ impl Dag for Nodes<'_> {
                 read(8 * k as usize),
                 bytes(&[&[CALLDATALOAD], &push_usize(192), &[SHR]]),
             ],
+            // A root's two scalars (`quotient::transcript::root_halves`): its first 16 bytes, its last 24.
             Node::Root(k) => {
-                let half = if k % 2 == 0 {
-                    bytes(&[&push_usize(128), &[SHR]])
+                let at = COMMITMENT + ROOT_BYTES * (k as usize / 2);
+                let (offset, part) = if k % 2 == 0 {
+                    (at, bytes(&[&push_usize(128), &[SHR]]))
                 } else {
-                    bytes(&[&push(&[0xff; 16]), &[AND]])
+                    (at + 8, bytes(&[&push(&[0xff; 24]), &[AND]]))
                 };
-                vec![
-                    read(COMMITMENT + 32 * (k as usize / 2)),
-                    bytes(&[&[CALLDATALOAD]]),
-                    half,
-                ]
+                vec![read(offset), bytes(&[&[CALLDATALOAD]]), part]
             }
             Node::Input(i) => vec![
                 read(SCALARS + SCALAR_BYTES * i as usize),
@@ -143,11 +146,10 @@ impl Dag for Nodes<'_> {
                     .concat(),
                 )
             }
-            // The label: the name, the circuit's commitment (its root and out-of-domain answer, read from storage:
-            // two cold `SLOAD`s), then the statement copied from calldata, `L + 120` bytes from `32 − L` for a name
-            // of `L` bytes (136 from 16 for 16). The wiring table's claim takes the commitment too, written to its
-            // output words now. The name is the low `L` bytes of the word at 0; the answer's word at 56, its top 8
-            // zero bytes under the root's word at 32, written after it.
+            // The label: the name, the circuit's commitment (its 40-byte root and out-of-domain answer, the two storage
+            // slots: two cold `SLOAD`s), then the statement copied from calldata, `L + 128` bytes from `32 − L` for a
+            // name of `L` bytes. The wiring table's claim takes the commitment too, written to its output words now.
+            // The name is the low `L` bytes of the word at 0; the slots' words at 32 and 64, the statement at 96.
             Node::Seed => {
                 let name = self.name;
                 let mut code = vec![bytes(&[
@@ -160,7 +162,7 @@ impl Dag for Nodes<'_> {
                     code.extend([bytes(&[&[DUP1]]), Piece::Output(k)]);
                 }
                 code.push(bytes(&[
-                    &push_usize(56),
+                    &push_usize(64),
                     &[MSTORE],
                     &push_usize(INDEX_ROOT_SLOT.into()),
                     &[SLOAD],
@@ -172,9 +174,9 @@ impl Dag for Nodes<'_> {
                     bytes(&[&push_usize(32), &[MSTORE], &push_usize(64)]),
                     Piece::Calldata { offset: 0, len: 64 },
                     bytes(&[
-                        &push_usize(88),
+                        &push_usize(96),
                         &[CALLDATACOPY],
-                        &push_usize(name.len() + 120),
+                        &push_usize(name.len() + 128),
                         &push_usize(MAX_NAME - name.len()),
                         &[KECCAK256],
                     ]),
@@ -297,7 +299,8 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
         entry_tag: UNTAGGED,
         checks: graph.nonzero.iter().map(|&id| (id, Check::Nonzero)).collect(),
         outputs: words,
-        claims: match ending {
+        claims: Vec::new(),
+        lean_claims: match ending {
             Ending::Return => Vec::new(),
             Ending::Declared(claims) => claims.clone(),
         },

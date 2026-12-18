@@ -8,7 +8,6 @@
 
 use std::time::Instant;
 
-use fiat_shamir::transcript::Proof as WhirProof;
 use primitives::test_rng::Rng;
 use quotient::circuit::{membership, membership_inputs};
 use quotient::opening::Commitment;
@@ -21,13 +20,8 @@ use quotient::v5z::verifier::{digest, open, verify, verify_openings};
 #[global_allocator]
 static ALLOCATOR: bench::Jemalloc = bench::Jemalloc;
 
-fn opening_bytes(proof: &WhirProof) -> usize {
-    24 * proof.stream.len()
-        + proof
-            .merkle
-            .iter()
-            .map(|m| 32 * m.sibling_hashes.len() + m.leaf_data.iter().map(|row| 8 * row.len()).sum::<usize>())
-            .sum::<usize>()
+fn opening_bytes(proof: &[u8]) -> usize {
+    proof.len()
 }
 
 fn main() {
@@ -97,9 +91,9 @@ fn main() {
     time("verify: openings", start);
 
     println!(
-        "{:<34}: {} bytes (statement 64, two roots, {} field elements)",
+        "{:<34}: {} bytes (statement 64, two 40-byte roots, {} field elements, the frame's index)",
         "calldata",
-        64 + 2 * 32 + 24 * (proof.stream.len() - 4),
+        64 + 2 * 40 + 24 * (proof.stream.len() - 4) + 1,
         proof.stream.len() - 4
     );
     let vars = [&claims.witness, &claims.wiring, &claims.copy].map(|claim| claim.point.len());
