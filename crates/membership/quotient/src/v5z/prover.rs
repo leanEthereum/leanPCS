@@ -179,10 +179,10 @@ pub fn prove_with_seed(
 mod cheat {
     use primitives::field::{F64, F192};
 
-    use super::{Index, Statement};
+    use super::{HalfCircuit, Statement};
 
     #[inline(always)]
-    pub(super) fn absorb(_: &Index, _: &Statement, _: &[F64], _: &[F64], _: F192, _: [&mut [F64]; 3]) {}
+    pub(super) fn absorb(_: &HalfCircuit, _: &Statement, _: &[F64], _: &[F64], _: F192, _: [&mut [F64]; 3]) {}
 
     #[inline(always)]
     pub(super) fn spill(_: [F64; 3]) -> [F64; 3] {
@@ -284,11 +284,11 @@ pub(crate) fn prove_with_randomness(
 
     // 2. h on T', then its coefficients.
     let span = tracing::info_span!("h").entered();
-    h_values(index, &u_vals, &v_vals, alpha, &mut hc);
+    h_values(circuit, &u_vals, &v_vals, alpha, &mut hc);
     {
         let [h0, h1, h2] = &mut hc;
         cheat::absorb(
-            index,
+            circuit,
             statement,
             &u_vals,
             &v_vals,
@@ -386,12 +386,24 @@ fn points8() -> Kx8 {
 }
 
 /// `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'`, three limb columns of `n'` words: one inverse a run of `2^12`
-/// points (Montgomery's trick on eight lanes).
-fn h_values(index: &Index, u_vals: &[F64], v_vals: &[F64], alpha: F192, hc: &mut [&mut [F64]; 3]) {
+/// points (Montgomery's trick on eight lanes). `σ_u`, `σ_v` on `T'` are the circuit's wiring's labels
+/// (`point(label_index(σ(cell)))`), the index's polynomials' values there.
+fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, hc: &mut [&mut [F64]; 3]) {
     let np = u_vals.len();
     let pair8 = Pair8::new(alpha);
     let (gamma8, points8) = (Kx8::splat(point(np)), points8());
-    let (su_vals, sv_vals) = (&index.su_vals, &index.sv_vals);
+    let sigma = &circuit.sigma;
+    assert_eq!(sigma.len(), 2 * np);
+    // `point` is F_2-linear in its index's bits: two tables of 2^12 points, the label index's low and high bits.
+    let m = (2 * np).trailing_zeros() as usize;
+    assert!(m <= 24);
+    let (low, high): (Vec<F64>, Vec<F64>) = (0..1 << 12).map(|i| (point(i), point(i << 12))).unzip();
+    let labels = |i: usize, odd: usize| {
+        Kx8::new(std::array::from_fn(|l| {
+            let j = crate::half::label_index(sigma[2 * (i + l) + odd] as usize, 2 * np);
+            low[j & 0xfff] + high[j >> 12]
+        }))
+    };
     let [h0, h1, h2] = hc;
     assert!([&h0, &h1, &h2].iter().all(|h| h.len() == np));
     parallel::chunks_mut3(h0, h1, h2, 1 << 12, |chunk, h0, h1, h2| {
@@ -406,7 +418,7 @@ fn h_values(index: &Index, u_vals: &[F64], v_vals: &[F64], alpha: F192, hc: &mut
         for st in 0..steps {
             let i = base + 8 * st;
             let y = Kx8::splat(point(i)) + points8;
-            let (su, sv) = (Kx8::load(&su_vals[i..]), Kx8::load(&sv_vals[i..]));
+            let (su, sv) = (labels(i, 0), labels(i, 1));
             let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]));
             let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
             let dd = du * dv;

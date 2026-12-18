@@ -28,9 +28,6 @@ pub struct Index {
     /// The whole table, only when the commitment left trailing zero lanes out of [`Committed::words`] (else
     /// [`Index::sigma_coefficients`] reads the committed words).
     whole: Option<Vec<F64>>,
-    /// `σ_u`, `σ_v` on `T'` (`n'` each): `point(label_index(σ(cell)))`.
-    pub(crate) su_vals: Vec<F64>,
-    pub(crate) sv_vals: Vec<F64>,
     /// `[half k][σ_u, σ_v]` on the quotient's coset's half `k` (`n'` each).
     pub(crate) sigma_on: [[Vec<F64>; 2]; 2],
     /// `E_0, E_1, E_2`'s coefficients below `2n'` (`2n'` words each, `E_0`'s coefficient `2n'` in [`Index::top`]).
@@ -164,8 +161,6 @@ impl Index {
             used_rows: circuit.used_rows,
             committed,
             whole,
-            su_vals,
-            sv_vals,
             sigma_on,
             e,
             top,

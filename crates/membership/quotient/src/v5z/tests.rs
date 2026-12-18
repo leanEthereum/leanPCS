@@ -45,7 +45,7 @@ pub(crate) mod cheat {
     use primitives::field::{F64, F192};
 
     use super::super::circuit::{pins, rows_vanishing};
-    use super::super::index::Index;
+    use super::super::circuit::HalfCircuit;
     use super::super::verifier::y3;
     use crate::circuit::{PUBLIC_ROWS, anchor_values};
     use crate::domain::point;
@@ -77,7 +77,7 @@ pub(crate) mod cheat {
     /// `Z_{R'}(1) = τ_0`, a pin's `ũ(p_k) + v_k` at `p_k` times `(Z'/Z_{P'})(p_k) D_v(p_k) = λ_k D_v(p_k)` (`Z'`'s
     /// linear coefficient is 1), so that `q` is a polynomial whatever the witness.
     pub(crate) fn absorb(
-        index: &Index,
+        circuit: &HalfCircuit,
         statement: &Statement,
         u: &[F64],
         v: &[F64],
@@ -95,8 +95,9 @@ pub(crate) mod cheat {
         let values = anchor_values(&statement.words());
         let d = |j: usize| {
             let y = point(j);
-            let du = (alpha + F192::from(y)) * (alpha + F192::from(index.su_vals[j]));
-            let dv = (alpha + F192::from(y + gamma)) * (alpha + F192::from(index.sv_vals[j]));
+            let sigma = |cell: usize| crate::half::label(circuit.sigma[cell] as usize, 2 * np);
+            let du = (alpha + F192::from(y)) * (alpha + F192::from(sigma(2 * j)));
+            let dv = (alpha + F192::from(y + gamma)) * (alpha + F192::from(sigma(2 * j + 1)));
             (du, dv)
         };
         let mut add = |j: usize, e: F192| {
