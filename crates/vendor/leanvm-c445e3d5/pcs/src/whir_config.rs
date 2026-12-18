@@ -119,19 +119,16 @@ pub fn udr_queries(log_inv_rate: usize) -> usize {
     (UDR_TARGET_BITS / per_q).ceil() as usize
 }
 
-/// Build an ad-hoc WHIR config from the raw PCS shape, WITHOUT the
-/// per-level soundness derivation of
-/// [`WhirSecurityConfig::derive_config_with_log_inv_rate`].
-/// `log_n` is the packed-witness log size (= `m - LOG_PACKING`).
+/// Build an ad-hoc WHIR config from the raw PCS shape, WITHOUT any per-level
+/// soundness derivation. `log_n` is the packed-witness log size.
 ///
-/// Strategy: 3-bit recursive folds (`k_i = 3`) with **decreasing rate** (one
-/// rate step per level) until the residual is small (`≤ 5` bits), asserting
-/// `block_len ≥ udr_queries(rate)` at every level. Returns `Err` when no
-/// feasible config exists (e.g. `log_n` too small for the chosen rate).
+/// Strategy: recursive folds of [`SUBSEQUENT_FOLDING_FACTOR`] with **decreasing
+/// rate** (one rate step per level at least) until the residual is small (`≤ 5`
+/// bits), asserting `block_len ≥ udr_queries(rate)` at every level. Returns `Err`
+/// when no feasible config exists (e.g. `log_n` too small for the chosen rate).
 ///
-/// Test-support only: the small F64 PCS tests exercise sizes below the
-/// production derivation's feasibility floor, where they fall back to this
-/// shape. Production callers use the audited, per-level-sound path.
+/// Test-support only: the small F64 PCS tests exercise sizes below leanPCS's
+/// tables, where they fall back to this shape.
 #[cfg(test)]
 pub fn default_config(log_n: usize, log_batch_size: usize, log_inv_rate: usize) -> Result<ProverConfig, String> {
     let initial_k = log_batch_size;

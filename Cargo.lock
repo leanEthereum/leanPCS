@@ -26,9 +26,7 @@ dependencies = [
 [[package]]
 name = "allocator"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
 dependencies = [
- "tikv-jemalloc-sys",
  "tikv-jemallocator",
 ]
 

@@ -172,8 +172,8 @@ prover's optimisations, 4.4 s + 1.7 s openings and 3.8 s of witness, 9.8 GB.
   the root re-sent as its first two scalars, `λ` first (`ood + λ value`); proofs a scalar stream and pruned Merkle
   paths, checked by the vendored `c445e3d5` `verifier`. `formal/WhirBridge` states and proves it; its Lean vectors'
   writers (`pcs_claim`'s `examples/lean_vector.rs`, `quotient`'s `tests/whir_bridge_vector.rs` and
-  `tests/whir_large_params.rs`) went with it. The vendored `verifier`, `fiat_shamir` and `bench` went too, replaced by
-  leanVM `acec1409`'s (`crates/vendor/README.md`). In git before `42569318`.
+  `tests/whir_large_params.rs`) went with it. The vendored `verifier`, `fiat_shamir` and `bench` (but its allocator)
+  went too, replaced by leanVM `acec1409`'s (`crates/vendor/README.md`). In git before `42569318`.
 - **`formal/Compose`'s layout-opening statements** and `Completeness`'s own end theorems stay built, superseded for the
   end theorems by `SoundPcs.knowledgeSoundness_deployed_pcs` and `EndToEnd`.
 

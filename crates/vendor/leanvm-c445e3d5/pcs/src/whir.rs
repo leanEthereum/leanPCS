@@ -2670,8 +2670,8 @@ fn ext_row_words(row: &[F192]) -> Vec<F64> {
 /// `[witness.len(), 2^log_n)`. The lane rounds treat the absent blocks as zero
 /// while a verifier evaluates the weight's closed form over the whole cube,
 /// so a weight that is nonzero out there produces a proof that fails only at the
-/// terminal check. `stack_open` discharges this by bounding every claim's support
-/// by `stack.len()`; `ood_samples[0] == 0` is what keeps a full-tensor OOD weight
+/// terminal check. A claim on the leading lanes discharges this by bounding its
+/// support by them; `ood_samples[0] == 0` is what keeps a full-tensor OOD weight
 /// out of these rounds.
 ///
 /// Scalars enter the shared transcript as they are transmitted, and authenticated Merkle openings travel as one phase per level. The caller has already bound the initial commitment and target.
@@ -3108,9 +3108,8 @@ fn after_lane_rounds<P: WhirTranscript>(
     // MLE evaluation is introduced into the running sumcheck.
     send_ood(&mut sc_prover, ps, n1, ood_count(1));
 
-    // Query-phase PoW grinding for L0 (`QUERY_GRINDING_BITS = 17` bits in the
-    // production profile, as at every level; 0 bits, the canonical 0 nonce still
-    // absorbed to keep the transcript in lockstep, only in the test-only
+    // Query-phase PoW grinding for L0 (`QUERY_GRINDING_BITS = 17` bits in
+    // leanPCS's tables, as at every level; 0 bits, no grind, only in the test-only
     // `default_config`). [Comment corrected here: leanVM's said 0 bits.]
     ps.grind(config.grinding_bits[0] as u32);
 

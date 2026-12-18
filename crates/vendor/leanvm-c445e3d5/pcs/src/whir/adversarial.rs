@@ -2,7 +2,8 @@
 // Apache-2.0; see AGENTS.md.
 //! Adversarial tests of the lean prover paths (commit 411866f): `commit_tree_in`, `encoded_rows`, the lean
 //! deeper levels and `recursive_prover_with_lane_tensors`, each against the untouched `commit` /
-//! `recursive_prover_with_basis` on randomized shapes.
+//! `recursive_prover_with_basis` on randomized shapes. [On leanPCS's transcript, trees and tables since leanVM
+//! `c445e3d5`'s own were removed.]
 
 use super::*;
 use super::tests::test_ps;
@@ -302,8 +303,8 @@ fn check_case(pc: &ProverConfig, log_n: usize, n_lanes: usize, claims: usize, ho
     assert!(lean_dense == expected, "dense prover, lean deeper levels: {ctx}");
 }
 
-/// The lane-tensor prover proves, byte for byte, what the dense prover proves on the weight written out: on the
-/// production profile at log_n = 15..=20 and rates 2^-1..2^-3, on the test fallback below it, at any lane
+/// The lane-tensor prover proves, byte for byte, what the dense prover proves on the weight written out: on
+/// leanPCS's tables at log_n = 16..=20 and rates 2^-1..2^-3, on the test fallback below them, at any lane
 /// count, with 1..=5 claims whose scales are random, partly zero, boolean or all zero.
 #[test]
 fn lane_tensor_prover_is_the_dense_prover() {
@@ -348,7 +349,7 @@ fn lane_tensor_prover_is_the_dense_prover() {
     eprintln!("{cases} cases");
 }
 
-/// Which deeper levels the production profile keeps lean (codeword >= 1 GiB), for the sizes the openings use.
+/// Which deeper levels leanPCS's tables keep lean (codeword >= 1 GiB), for the sizes the openings use.
 #[test]
 fn print_lean_levels() {
     for log_n in 15..=28usize {

@@ -115,9 +115,9 @@ checked by `lean_pcs_verifier`; the commitments' machinery at the root); `crates
 contract, the claims' wire formats and checks, and with the feature `machine` the EVM the contracts run on in tests:
 the membership contract, 4,977 B, and π2's, 14.5 KB, fit EIP-170; π1's own, about 86 KB,
 does not and is built only to test it against its Rust verifier); `crates/vendor/leanvm-c445e3d5` (leanVM's
-`primitives`, `pcs`, `parallel`: the provers' fields, hashes, pool and WHIR, [`crates/vendor/README.md`](crates/vendor/README.md));
-leanVM `acec1409`'s `verifier` (as `leanvm_verifier`), `fiat_shamir_prover`, `bench_harness` and `allocator`, git
-dependencies; `params/` (WHIR's, π1's and π2's soundness bits);
+`primitives`, `pcs`, `parallel`, `allocator`: the provers' fields, hashes, pool, WHIR and jemalloc,
+[`crates/vendor/README.md`](crates/vendor/README.md)); leanVM `acec1409`'s `verifier` (as `leanvm_verifier`),
+`fiat_shamir_prover` and `bench_harness`, git dependencies; `params/` (WHIR's, π1's and π2's soundness bits);
 `formal/` (the Lean 4 proofs, [`formal/README.md`](formal/README.md)).
 
 ## Numbers
@@ -297,16 +297,17 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
 2.0 ([`LICENSE-APACHE`](LICENSE-APACHE)), at your option. Every file says where it comes from in its first lines.
 
 - **Vendored, leanVM `c445e3d5`** (the commit [leanerVM](https://github.com/Verified-zkEVM/leanerVM)'s `mumbai`
-  formalizes): `crates/vendor/leanvm-c445e3d5/{primitives,parallel,pcs}`, unchanged but for a header line, except:
+  formalizes): `crates/vendor/leanvm-c445e3d5/{primitives,parallel,pcs,allocator}` (`allocator` its `bench`'s
+  `src/allocator.rs`), unchanged but for a header line, except:
   `pcs`'s `src/whir.rs`, `src/whir_ntt_ext.rs` and `src/ntt/additive_ntt_f64.rs` add low-memory paths (the last also
   fixes an aliasing bug of the in-place encodes); a lane tensor may carry a scale for every lane of the cube (`pcs`'s
   `LaneTensor`, `tensor_lane_rounds`), for `crates/pcs_claim`; robustness asserts and bounds checks; prover speedups,
-  the same commitments and proofs (`pcs`, `primitives/src/hash.rs`, `parallel/src/lib.rs`; tests in `pcs`'s
+  the same commitments and proofs (`pcs`, `primitives/src/hash.rs`, `parallel/src/lib.rs`, `allocator`; tests in `pcs`'s
   `src/whir/adversarial.rs`); the WHIR prover writes leanPCS's openings (leanVM `acec1409`: `pcs`'s `src/whir.rs`, its
   trees and transcript trait in `src/transcript.rs`, new here). Removed (2026-12-18): `c445e3d5`'s own PCS (its 128-bit
   profile in `pcs/src/whir_config.rs`, `config_for_rate`, its transcript, Keccak-256 trees and proof format), `pcs`'s
   `ring_switch`, `stack_open`, `tensor_algebra` and benches, `primitives`' unused helpers, and the crates `verifier`,
-  `fiat_shamir` and `bench`, replaced by `acec1409`'s (below). Each file's header lists its changes; the speedups:
+  `fiat_shamir` and `bench` (but its allocator), replaced by `acec1409`'s (below). Each file's header lists its changes; the speedups:
   [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md); what is kept and why: [`crates/vendor/README.md`](crates/vendor/README.md).
   The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
 - **Vendored, leanVM `42422001`** (its Flock prover): `crates/vendor/flock-42422001` (package `flock`), ported onto
@@ -327,7 +328,7 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   `lean_pcs_verifier` (the reference verifier of `pcs_claim::lean_pcs`); its `verifier` crate as `leanvm_verifier`
   (leanPCS's field, transcript and errors; it replaces the vendored `c445e3d5` one); `fiat_shamir_prover` (the
   provers' leanPCS transcript, `primitives::transcript` its adapter from `stable_primitives`, and the Merkle
-  openings' bytes); `bench_harness` and `allocator` (the benches' and tests' harness and jemalloc); `lean_pcs_prover`
+  openings' bytes); `bench_harness` (the benches' and tests' harness); `lean_pcs_prover`
   and `stable_primitives` in tests only. `primitives`' SHAKE256-320 follows that commit's `hash.rs`.
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`, `params/`,
   `formal/Statement`.
