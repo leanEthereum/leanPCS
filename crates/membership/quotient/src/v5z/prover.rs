@@ -13,7 +13,6 @@
 //!    as they are made, [`layout::data_columns`], then the masks, [`layout::kernel_masks`]), committed.
 //! 5. `s`; `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`, `next_u, next_v = σ_u(s), σ_v(s)`; `c_0, c_23, r`.
 
-use fiat_shamir::merkle::Hash;
 use primitives::field::{F64, F192};
 
 use super::circuit::{HalfCircuit, pin_interpolant, rows_vanishing};
@@ -80,7 +79,7 @@ const KDF_CELLS: &[u8] = b"pcs-quotient-kdf-v3-cells";
 /// The cells' digest the key binds ([`Randomness::derive`]): Keccak-256 of its tag, the number of cells, and the
 /// digests of their runs of `2^12` cells (each the Keccak-256 of its cells' words, 8 little-endian bytes each), the
 /// runs hashed in parallel.
-fn cells_digest(cells: &[F64]) -> Hash {
+fn cells_digest(cells: &[F64]) -> [u8; 32] {
     const RUN: usize = 1 << 12;
     /// Whole runs a task hashes together, as the batched Keccak-256 takes them (`hash_many`: the same digests).
     const BATCH: usize = 16;

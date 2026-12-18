@@ -59,13 +59,14 @@
 // a work buffer the workers map (`work_buffer`), or the caller's, which it gets back (`commit_tree_into`,
 // `commit_tree_skipping_into`); test `compact_lanes_commit_the_codeword`. And an opening that owns its committed
 // message and level-0 tree, freed once its level-0 queries are answered (`recursive_prover_with_lane_tensors_owned`).
-// Added here: leanPCS's opening (leanVM `acec1409`, `lean_pcs_verifier` on that commit's `verify_whir`), for a
-// transcript that says so (`WhirTranscript::LEAN_PCS`, `fiat_shamir::lean_pcs::ProverState`): its trees of
-// SHAKE256-320 (the commitments generic in the tree's hash, `TreeHash`), each fold round's message sent before its
-// challenge, a proof of work before each fold challenge (`ProverConfig::fold_grinding_bits`), no introduction
-// messages (the level's claims glued into the next round's message), and the last level's queries opened with no
-// batching challenge, the tail sumcheck on the weight before them. The same kernels, memory and proofs otherwise;
-// leanVM `c445e3d5`'s proofs are unchanged. And, for memory, every proof unchanged: an opening told that its level-0
+// Changed here: the opening is leanPCS's (leanVM `acec1409`, `lean_pcs_verifier` on that commit's `verify_whir`),
+// its transcript `fiat_shamir::lean_pcs::ProverState` (`WhirTranscript`): its trees of SHAKE256-320 (the commitments
+// generic in the tree's hash, `TreeHash`), each fold round's message sent before its challenge, a proof of work before
+// each fold challenge (`ProverConfig::fold_grinding_bits`), no introduction messages (the level's claims glued into
+// the next round's message), the level-0 rows sent as whole leaves, and the last level's queries opened with no
+// batching challenge, the tail sumcheck on the weight before them. The same kernels and memory otherwise. leanVM
+// `c445e3d5`'s own proof format (Keccak-256 trees, its transcript and pruned paths) and its 128-bit profile
+// (`config_for_rate`) are removed. And, for memory, every proof unchanged: an opening told that its level-0
 // tree's leaf digests were released (`l0_leaves` false: `crates/pcs_claim`'s leanPCS commitments) encodes the rows of
 // the leaves whose digests it sends with the queried ones, and hashes them.
 
@@ -84,14 +85,13 @@
 //!   deeper-level (E-valued) encodes use K-twiddles via the mixed product
 //!   [`F192::mul_base`] (3 PMULL) instead of a full E multiplication.
 //!
-//! Soundness note: [`WhirSecurityConfig`] analyzes the actual challenge
-//! field size `q = 2^192`; the committed alphabet remains `K = GF(2^64)`.
+//! Soundness: the configuration ([`ProverConfig`]) is the caller's (leanPCS's tables, `lean_pcs_verifier::config`,
+//! for `q = 2^192`); the committed alphabet remains `K = GF(2^64)`.
 
-use crate::merkle::{self, Keccak256, TreeHash};
+use crate::merkle::{self, Shake320, TreeHash};
 use crate::ntt::AdditiveNttF64;
 use crate::ntt::additive_ntt_f64::MsgLayout;
-use fiat_shamir::lean_pcs::WhirTranscript;
-use fiat_shamir::transcript::ProverState;
+use fiat_shamir::lean_pcs::{ProverState, WhirTranscript};
 
 /// The digest of the trees of a transcript's opening.
 type Digest<P> = <<P as WhirTranscript>::Tree as TreeHash>::Digest;
@@ -100,13 +100,7 @@ use primitives::{
     stream::Stream,
 };
 
-pub use super::whir_config::{
-    FinalBlockConfig, INITIAL_FOLDING_FACTOR, LOG_INV_RATE_0, LevelShapes, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE,
-    ProverConfig, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG, RS_DOMAIN_INITIAL_REDUCTION_FACTOR, SECURITY_BITS,
-    SUBSEQUENT_FOLDING_FACTOR, WhirLevelConfig, WhirSecurityConfig, validate_log_inv_rate,
-};
-#[cfg(test)]
-pub use super::whir_config::{default_config, udr_queries};
+pub use super::whir_config::{LevelShapes, ProverConfig};
 
 pub use crate::whir_induce::*;
 use crate::whir_ntt_ext::*;
@@ -157,30 +151,18 @@ pub fn inner_product_base_ext(witness: &[F64], b: &[F192]) -> F192 {
 }
 
 // ===================================================================
-// Config reuse
-// ===================================================================
-
-/// Derive the shared prover/verifier config for a K-witness of `2^log_n` F64
-/// elements at L0 inverse-rate logarithm `log_inv_rate`, using the production
-/// 128-bit Johnson/OOD profile at `m = log_n + LOG_PACKING`.
-pub fn config_for_rate(log_n: usize, log_inv_rate: usize) -> Result<ProverConfig, String> {
-    let sec = WhirSecurityConfig::derive_config_with_log_inv_rate(log_n + crate::LOG_PACKING, log_inv_rate)?;
-    sec.to_config()
-}
-
-// ===================================================================
 // Commit: F64 message -> interleaved RS codeword -> Merkle root
 // ===================================================================
 
 /// Public commitment for an `F64` message: the L0 Merkle root.
 #[derive(Clone, Debug)]
-pub struct Commitment<H: TreeHash = Keccak256> {
+pub struct Commitment<H: TreeHash = Shake320> {
     pub root: H::Digest,
 }
 
 /// Prover-side state retained after commit for the opening phase. The message
 /// itself is not stored; the caller retains it for opening.
-pub struct ProverData<H: TreeHash = Keccak256> {
+pub struct ProverData<H: TreeHash = Shake320> {
     pub codeword: Vec<F64>,
     pub merkle_tree: Vec<H::Digest>,
 }
@@ -697,7 +679,7 @@ fn each_replica(
 /// Codeword + Merkle tree for one deeper WHIR commitment level.
 /// `mat[pos * num_interleaved + lane]`; each row (one `pos` across all lanes)
 /// is one Merkle leaf of `num_interleaved * 16` bytes.
-pub(crate) struct LigeroWitness<H: TreeHash = Keccak256> {
+pub(crate) struct LigeroWitness<H: TreeHash = Shake320> {
     rows: LigeroRows,
     pub tree: Vec<H::Digest>,
     pub block_len: usize,
@@ -967,14 +949,8 @@ pub(crate) struct SumcheckMessage {
     u_2: F192,
 }
 
-/// Transmit the constant and quadratic coefficients; the claim fixes the linear coefficient.
-fn send_msg<P: WhirTranscript>(ps: &mut P, m: SumcheckMessage, _claim: F192) {
-    // `add_round_poly(&[u_0, claim + u_2, u_2], false)`: every coefficient but the linear one.
-    ps.add_scalars(&[m.u_0, m.u_2]);
-}
-
-/// leanPCS: transmit a round's quadratic (its constant and quadratic coefficients, the claim fixing the linear one)
-/// before its challenge, the level's claims glued into it. [Added here.]
+/// Transmit a round's quadratic (its constant and quadratic coefficients, the claim fixing the linear one) before its
+/// challenge, the level's claims glued into it (leanPCS's). [Added here.]
 fn send_quad<P: WhirTranscript>(ps: &mut P, q: &RoundQuad) {
     ps.add_scalars(&[q.c, q.a]);
 }
@@ -1437,52 +1413,6 @@ fn round_msg_blocks<T: RoundWitness>(f: &[T], b: &[F192], block: usize) -> Sumch
         u_0: T::reduce(u_0),
         u_2: T::reduce(u_2),
     }
-}
-
-pub(crate) const INITIAL_BASIS_CHUNK: usize = 256;
-
-pub(crate) fn build_initial_basis(
-    f: &[F64],
-    block: usize,
-    fill: impl Fn(usize, &mut [F192]) + Sync,
-) -> (Vec<F192>, SumcheckMessage) {
-    assert!(block.is_power_of_two() && f.len().is_multiple_of(block));
-    let n_blocks = f.len() / block;
-    let per = block.div_ceil(INITIAL_BASIS_CHUNK);
-    // SAFETY: each task fills and publishes its disjoint lane windows before returning.
-    let mut basis = unsafe { primitives::uninit_vec::<F192>(f.len()) };
-    let dst = parallel::SendPtr(basis.as_mut_ptr());
-    let task = |t: usize| {
-        let (pair, chunk) = (t / per, t % per);
-        let offset = chunk * INITIAL_BASIS_CHUNK;
-        let len = INITIAL_BASIS_CHUNK.min(block - offset);
-        let lo = 2 * pair * block + offset;
-        let mut b0 = [F192::ZERO; INITIAL_BASIS_CHUNK];
-        let mut b1 = [F192::ZERO; INITIAL_BASIS_CHUNK];
-        fill(lo, &mut b0[..len]);
-        let stream = Stream::new();
-        let message = if 2 * pair + 1 < n_blocks {
-            let hi = lo + block;
-            fill(hi, &mut b1[..len]);
-            let message = msg_terms_pair(&f[lo..lo + len], &f[hi..hi + len], &b0[..len], &b1[..len]);
-            // SAFETY: this task owns the high lane window, disjoint from every other task.
-            unsafe { stream.copy(dst.slice(hi, len), &b1[..len]) };
-            message
-        } else {
-            msg_terms_lone(&f[lo..lo + len], &b0[..len])
-        };
-        // SAFETY: this task owns the low lane window, disjoint from every other task.
-        unsafe { stream.copy(dst.slice(lo, len), &b0[..len]) };
-        message
-    };
-    let (u_0, u_2) = accumulate_msg(n_blocks.div_ceil(2) * per, f.len() / 2, F192Unreduced::ZERO, task);
-    (
-        basis,
-        SumcheckMessage {
-            u_0: u_0.reduce(),
-            u_2: u_2.reduce(),
-        },
-    )
 }
 
 /// Words a lane round folds at a time, in an L1-resident stage.
@@ -2422,17 +2352,12 @@ fn tensor_lane_rounds<P: WhirTranscript>(
         let mut scales: Vec<Vec<F192>> = job.tensors.iter().map(|&c| padded(weight[c].scales.clone())).collect();
         let mut inner: Vec<Vec<F192>> = job.tensors.iter().map(|&c| padded(all_inner[at(c)].clone())).collect();
         let msg = tensor_msg(&scales, &inner);
-        if !P::LEAN_PCS {
-            send_msg(ps, msg, job.target);
-        }
         let (mut t_r, mut quad) = (job.target, RoundQuad::from_msg(msg, job.target));
         let mut rs = Vec::with_capacity(initial_k);
         for j in 0..initial_k {
-            // leanPCS: the round's message, then a grind, before its challenge.
-            if P::LEAN_PCS {
-                send_quad(ps, &quad);
-                ps.grind(fold_bits);
-            }
+            // The round's message, then a grind, before its challenge.
+            send_quad(ps, &quad);
+            ps.grind(fold_bits);
             let r = ps.sample();
             rs.push(r);
             t_r = quad.eval(r);
@@ -2440,9 +2365,6 @@ fn tensor_lane_rounds<P: WhirTranscript>(
             if j + 1 < initial_k {
                 let msg = tensor_msg(&scales, &inner);
                 quad = RoundQuad::from_msg(msg, t_r);
-                if !P::LEAN_PCS {
-                    send_msg(ps, msg, t_r);
-                }
             }
         }
         let last: Vec<F192> = scales.iter().map(|s| s[0]).collect();
@@ -2464,15 +2386,11 @@ fn tensor_lane_rounds<P: WhirTranscript>(
         .collect();
     let collapsed = collapse_lanes(f, block, &collapses, zero);
     drop(span);
-    jobs.iter_mut()
-        .zip(ends)
+    ends.into_iter()
         .zip(collapsed)
-        .map(|((job, (rs, t_r, _)), (nf, nb, msg))| {
+        .map(|((rs, t_r, _), (nf, nb, msg))| {
+            // The next level's first message goes out once the level's claims are glued into it.
             let quad = RoundQuad::from_msg(msg, t_r);
-            // leanPCS: the next level's first message goes out once the level's claims are glued into it.
-            if !P::LEAN_PCS {
-                send_msg(job.ps, msg, t_r);
-            }
             let prover = SumcheckProver {
                 f: Witness::Ext(nf),
                 combined_basis: nb,
@@ -2551,12 +2469,6 @@ impl<'a> SumcheckProver<'a> {
             round: self.round,
             pending: self.pending,
         }
-    }
-
-    /// The claim that fixes the next message's linear coefficient.
-    #[inline]
-    fn claim(&self) -> F192 {
-        self.t_r
     }
 
     /// One lane round: fold block `2i` with block `2i+1` (the last one with the
@@ -2733,10 +2645,8 @@ fn send_ood<P: WhirTranscript>(sc: &mut SumcheckProver<'_>, ps: &mut P, n_vars: 
         let z = ps.sample_vec(n_vars);
         let (intro, y) = sc.introduce_new_with_eval(build_eq_table_ext_parallel(&z));
         ps.add_scalar(y);
-        // leanPCS sends no introduction message: the claim is glued into the next round's.
-        if !P::LEAN_PCS {
-            send_msg(ps, intro, y);
-        }
+        // No introduction message: the claim is glued into the next round's.
+        let _ = intro;
     }
 }
 
@@ -2935,24 +2845,16 @@ fn recursive_prover<P: WhirTranscript>(
     let sumcheck_span = tracing::info_span!("Sumcheck");
     let (sc_prover, r_lane_fold) = match initial {
         Initial::Dense(b_initial, initial_message) => {
-            let (mut sc_prover, start_msg) =
+            let (mut sc_prover, _) =
                 sumcheck_span.in_scope(|| SumcheckProver::new(message, b_initial, target, lane_block, initial_message));
-            if !P::LEAN_PCS {
-                send_msg(ps, start_msg, target);
-            }
 
             let mut r_lane_fold = Vec::with_capacity(initial_k);
             for j in 0..initial_k {
-                // leanPCS: the round's message, then a grind, before its challenge.
-                if P::LEAN_PCS {
-                    send_quad(ps, &sc_prover.quad);
-                    ps.grind(config.fold_grinding_bits[0]);
-                }
+                // The round's message, then a grind, before its challenge.
+                send_quad(ps, &sc_prover.quad);
+                ps.grind(config.fold_grinding_bits[0]);
                 let r_j = ps.sample();
-                let msg = sumcheck_span.in_scope(|| sc_prover.fold_lane(r_j, lane_block, j + 1 == initial_k));
-                if !P::LEAN_PCS {
-                    send_msg(ps, msg, sc_prover.claim());
-                }
+                sumcheck_span.in_scope(|| sc_prover.fold_lane(r_j, lane_block, j + 1 == initial_k));
                 r_lane_fold.push(r_j);
             }
             (sc_prover.into_ext(), r_lane_fold)
@@ -3254,17 +3156,13 @@ fn after_lane_rounds<P: WhirTranscript>(
         0 if !l0_leaves => sibling_digests[siblings.binary_search(&i).expect("a sibling encoded")],
         _ => tree_node(level, i),
     };
-    if P::LEAN_PCS {
-        // leanPCS's level-0 rows are whole leaves: the absent lanes' zeros leading.
-        ps.open(block_len_0, &queries_0, node, move |q| {
-            let row = l0_row(q);
-            let mut leaf = vec![F64::ZERO; num_interleaved_0 - row.len()];
-            leaf.extend_from_slice(row);
-            leaf
-        });
-    } else {
-        ps.open(block_len_0, &queries_0, node, move |q| l0_row(q).to_vec());
-    }
+    // leanPCS's level-0 rows are whole leaves: the absent lanes' zeros leading.
+    ps.open(block_len_0, &queries_0, node, move |q| {
+        let row = l0_row(q);
+        let mut leaf = vec![F64::ZERO; num_interleaved_0 - row.len()];
+        leaf.extend_from_slice(row);
+        leaf
+    });
     drop(tree_node);
     drop((images_0, sibling_digests, l0_tree));
     drop(span);
@@ -3286,10 +3184,7 @@ fn after_lane_rounds<P: WhirTranscript>(
 
     // Introduce basis_0, then batch the level's claims with powers of lambda_0.
     let span = tracing::info_span!("Introduce", level = 0).entered();
-    let intro_msg_0 = sc_prover.introduce_new(basis_0_induced, enforced_sum_0);
-    if !P::LEAN_PCS {
-        send_msg(ps, intro_msg_0, enforced_sum_0);
-    }
+    sc_prover.introduce_new(basis_0_induced, enforced_sum_0);
     sc_prover.glue_pending(lambda_0);
     drop(span);
 
@@ -3301,16 +3196,11 @@ fn after_lane_rounds<P: WhirTranscript>(
         let mut level_rs = Vec::with_capacity(k_i);
         let sumcheck_span = tracing::info_span!("Sumcheck");
         for _ in 0..k_i {
-            // leanPCS: the round's message (the level's claims glued in), then a grind, before its challenge.
-            if P::LEAN_PCS {
-                send_quad(ps, &sc_prover.quad);
-                ps.grind(config.fold_grinding_bits[i + 1]);
-            }
+            // The round's message (the level's claims glued in), then a grind, before its challenge.
+            send_quad(ps, &sc_prover.quad);
+            ps.grind(config.fold_grinding_bits[i + 1]);
             let ri = ps.sample();
-            let msg = sumcheck_span.in_scope(|| sc_prover.fold(ri));
-            if !P::LEAN_PCS {
-                send_msg(ps, msg, sc_prover.claim());
-            }
+            sumcheck_span.in_scope(|| sc_prover.fold(ri));
             level_rs.push(ri);
         }
         drop(sumcheck_span);
@@ -3321,59 +3211,18 @@ fn after_lane_rounds<P: WhirTranscript>(
             ps.grind(config.grinding_bits[i + 1] as u32);
             let num_queries_last = config.queries[i + 1];
             let queries_last = sample_queries_ordered(ps, wtns_prev.block_len, num_queries_last);
-            if P::LEAN_PCS {
-                // leanPCS: the queries checked against the polynomial sent, no batching challenge; then the tail
-                // sumcheck on the weight as it stands, each round's message before its challenge.
-                let span = tracing::info_span!("Final level").entered();
-                let rows_last: Vec<Vec<F192>> = wtns_prev.rows(&queries_last);
-                let row = row_at(&queries_last, &rows_last);
-                let node = fiat_shamir::merkle::tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
-                ps.open(wtns_prev.block_len, &queries_last, node, |q| ext_row_words(row(q)));
-                let n_res = sc_prover.f_ext().len().trailing_zeros() as usize;
-                for _ in 0..n_res {
-                    send_quad(ps, &sc_prover.quad);
-                    let ri = ps.sample();
-                    sc_prover.fold(ri);
-                }
-                drop(span);
-                return;
-            }
-            // The final level's batching challenge is drawn only after `yr`
-            // and its queries are bound, matching the verifier exactly.
-            let lambda_last = ps.sample();
-            let weights_last = powers(lambda_last, num_queries_last);
+            // The queries checked against the polynomial sent, no batching challenge; then the tail sumcheck on the
+            // weight as it stands, each round's message before its challenge.
             let span = tracing::info_span!("Final level").entered();
-            // Final level: stored (sorted-unique) only, no local induce; the
-            // verifier fans these to ordered for its last-level induce.
             let rows_last: Vec<Vec<F192>> = wtns_prev.rows(&queries_last);
             let row = row_at(&queries_last, &rows_last);
             let node = fiat_shamir::merkle::tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
             ps.open(wtns_prev.block_len, &queries_last, node, |q| ext_row_words(row(q)));
-            // Tie the last commitment into the running claim through the same
-            // intro/glue step as every other level, then finish the remaining
-            // sumcheck rounds. This closes on one weight evaluation instead of
-            // a sweep over the residual cube.
-            let enforced_sum_last = induce_sumcheck_enforced_sum(&rows_last, &level_rs, &queries_last, &weights_last);
             let n_res = sc_prover.f_ext().len().trailing_zeros() as usize;
-            let basis_last = induce_sumcheck_evaluate_at_residual(
-                n_res,
-                &eval_sk_at_vks(n_res),
-                &queries_last,
-                &weights_last,
-                &[],
-                n_res,
-            );
-            let intro_msg_last = sc_prover.introduce_new(basis_last, enforced_sum_last);
-            send_msg(ps, intro_msg_last, enforced_sum_last);
-            sc_prover.glue_pending(lambda_last);
-            for j in 0..n_res {
+            for _ in 0..n_res {
+                send_quad(ps, &sc_prover.quad);
                 let ri = ps.sample();
-                let msg = sc_prover.fold(ri);
-                // The last round's message is redundant: the verifier gets that
-                // claim from `yr`, so it is never transmitted.
-                if j + 1 < n_res {
-                    send_msg(ps, msg, sc_prover.claim());
-                }
+                sc_prover.fold(ri);
             }
             drop(span);
             return;
@@ -3426,10 +3275,7 @@ fn after_lane_rounds<P: WhirTranscript>(
         drop(span);
 
         let span = tracing::info_span!("Introduce", level = i + 1).entered();
-        let intro_msg_i = sc_prover.introduce_new(basis_i_induced, enforced_sum_i);
-        if !P::LEAN_PCS {
-            send_msg(ps, intro_msg_i, enforced_sum_i);
-        }
+        sc_prover.introduce_new(basis_i_induced, enforced_sum_i);
         sc_prover.glue_pending(lambda_i);
         drop(span);
 
@@ -3445,23 +3291,17 @@ mod adversarial;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::whir::QUERY_GRINDING_BITS;
-    use crate::whir_config::test_config_for;
+    use crate::whir_config::{lean_config, test_config_for};
     use primitives::test_rng::Rng;
 
-    /// Pin the production 128-bit Johnson/OOD profile rather than the small-
-    /// size test fallback.
-    #[test]
-    fn configs_johnson_profile_shape() {
-        let pc = config_for_rate(16, LOG_INV_RATE_0).expect("Johnson profile feasible at log_n = 16");
-        assert_eq!(pc.initial_k, 6);
-        assert!(pc.level_steps >= 1);
-        assert_eq!(pc.ood_samples[0], 0);
-        assert!(pc.ood_samples.iter().skip(1).all(|&s| s >= 1));
-        assert!(pc.grinding_bits.iter().all(|&b| b == QUERY_GRINDING_BITS));
-        // And log_n = 12 is below the production ladder's feasibility floor, so
-        // the tests there use the default_config fallback.
-        assert!(config_for_rate(12, LOG_INV_RATE_0).is_err());
+    /// A transcript for the tests: leanPCS's, its IV the label's first 32 bytes (little-endian words). [Here for
+    /// leanVM `c445e3d5`'s `ProverState::from_label`, removed.]
+    pub(super) fn test_ps(label: &[u8]) -> ProverState {
+        let mut iv = [0u64; 4];
+        for (k, byte) in label.iter().take(32).enumerate() {
+            iv[k / 8] |= u64::from(*byte) << (8 * (k % 8));
+        }
+        ProverState::new(iv, [0; 4])
     }
 
     /// The parallel eq builder must be byte-identical to the serial one, and
@@ -3489,17 +3329,16 @@ mod tests {
         }
     }
 
-    /// At log_n = 18 the production profile's L0 has log_msg_cols = 12 and
-    /// enough queries to trip the sparse transposed-NTT dispatch; the smaller
-    /// shape stays on the dense path (cols < 12).
+    /// At log_n = 18 leanPCS's L0 has log_msg_cols = 12 and enough queries to trip the sparse transposed-NTT
+    /// dispatch; the smaller shape stays on the dense path (cols < 12). [leanPCS's tables for the production profile.]
     #[test]
     fn induce_dispatch_follows_the_shape() {
-        let pc = config_for_rate(18, LOG_INV_RATE_0).expect("Johnson profile feasible at log_n = 18");
+        let pc = lean_config(18, 1).expect("leanPCS's table at log_n = 18");
         assert!(
             induce_use_ntt_heuristic(18 - pc.initial_k, pc.log_inv_rates[0], pc.queries[0]),
             "shape must select the sparse transposed-NTT induce at L0"
         );
-        let pc16 = config_for_rate(16, LOG_INV_RATE_0).unwrap();
+        let pc16 = lean_config(16, 1).unwrap();
         assert!(!induce_use_ntt_heuristic(
             16 - pc16.initial_k,
             pc16.log_inv_rates[0],
@@ -3509,8 +3348,8 @@ mod tests {
 
     /// Committing only the lanes that carry data must be indistinguishable from
     /// committing the whole `2^log_n` witness with an explicit zero tail: same
-    /// root and byte-identical stream, the stored L0 rows differing only by the
-    /// zero prefix the truncated proof drops.
+    /// root and the same proof (leanPCS's L0 rows are whole leaves). [The proofs'
+    /// comparison changed here with leanPCS's format.]
     #[test]
     fn truncated_lanes_match_an_explicit_zero_tail() {
         // `log_n = 18` puts the lane block over `ROUND_CHUNK`, so the fold runs several
@@ -3530,8 +3369,8 @@ mod tests {
                 let target = inner_product_base_ext(&witness, &b_initial);
 
                 let prove = |msg: &[F64], b: &[F192]| {
-                    let (cm, pd) = commit::<Keccak256>(msg, log_n, pc.initial_k, pc.log_inv_rates[0]);
-                    let mut ps = fiat_shamir::transcript::ProverState::from_label(b"whir-test");
+                    let (cm, pd) = commit::<Shake320>(msg, log_n, pc.initial_k, pc.log_inv_rates[0]);
+                    let mut ps = test_ps(b"whir-test");
                     recursive_prover_with_basis(
                         &pc,
                         log_n,
@@ -3547,24 +3386,8 @@ mod tests {
                 let (root_trunc, fs_trunc) = prove(&witness[..used], &b_initial[..used]);
                 let (root_full, fs_full) = prove(&witness, &b_initial);
                 assert_eq!(root_trunc, root_full, "root differs at n_lanes = {n_lanes}");
-                assert_eq!(
-                    fs_trunc.stream, fs_full.stream,
-                    "the protocol itself must not change at n_lanes = {n_lanes}"
-                );
-
-                // What the two proofs DO differ in, and the point of the exercise: the
-                // truncated one stores each L0 row as the committed lanes alone, which is
-                // exactly the full image with its leading padding zeros dropped.
-                let leaf_words = 1usize << pc.initial_k;
-                for (thin, full) in fs_trunc.merkle[0].leaf_data.iter().zip(&fs_full.merkle[0].leaf_data) {
-                    assert_eq!(thin.len(), n_lanes);
-                    assert_eq!(full.len(), leaf_words);
-                    assert_eq!(thin[..], full[leaf_words - n_lanes..], "stored row is the image tail");
-                    assert!(
-                        full[..leaf_words - n_lanes].iter().all(|w| *w == F64::ZERO),
-                        "the words the proof drops are the padding at n_lanes = {n_lanes}"
-                    );
-                }
+                // leanPCS sends each L0 row as its whole leaf, the absent lanes' zeros leading: the proofs are one.
+                assert!(fs_trunc == fs_full, "the proof differs at n_lanes = {n_lanes}");
             }
         }
     }
@@ -3583,8 +3406,8 @@ mod tests {
         for (log_n, log_inv_rate, lanes) in shapes {
             for &n_lanes in lanes {
                 let message: Vec<F64> = (0..n_lanes << (log_n - 6)).map(|_| F64(rng.next_u64())).collect();
-                let (commitment, data) = commit::<Keccak256>(&message, log_n, 6, log_inv_rate);
-                let (lean, tree) = commit_tree::<Keccak256>(&message, log_n, 6, log_inv_rate);
+                let (commitment, data) = commit::<Shake320>(&message, log_n, 6, log_inv_rate);
+                let (lean, tree) = commit_tree::<Shake320>(&message, log_n, 6, log_inv_rate);
                 assert_eq!(lean.root, commitment.root, "log_n={log_n}, lanes={n_lanes}");
                 assert_eq!(tree, data.merkle_tree, "log_n={log_n}, lanes={n_lanes}");
                 let positions: Vec<usize> = (0..40)
@@ -3622,8 +3445,8 @@ mod tests {
                 message[b * lane..(b + 1) * lane].fill(F64::ZERO);
             }
             let flags: Vec<bool> = (0..n_lanes).map(|b| zero.contains(&b)).collect();
-            let (commitment, data) = commit::<Keccak256>(&message, log_n, 6, 1);
-            let (skipping, tree) = commit_tree_skipping_in::<Keccak256>(&message, log_n, 6, 1, &flags, Vec::new());
+            let (commitment, data) = commit::<Shake320>(&message, log_n, 6, 1);
+            let (skipping, tree) = commit_tree_skipping_in::<Shake320>(&message, log_n, 6, 1, &flags, Vec::new());
             assert_eq!(skipping.root, commitment.root, "log_n={log_n}, lanes={n_lanes}");
             assert_eq!(tree, data.merkle_tree, "log_n={log_n}, lanes={n_lanes}");
             let positions: Vec<usize> = (0..40)
@@ -3683,11 +3506,11 @@ mod tests {
                 );
             }
             let flags: Vec<bool> = (0..n_lanes).map(|b| flagged.contains(&b)).collect();
-            let (commitment, data) = commit::<Keccak256>(&message, log_n, 6, 1);
-            let (lean, tree) = commit_tree::<Keccak256>(&message, log_n, 6, 1);
+            let (commitment, data) = commit::<Shake320>(&message, log_n, 6, 1);
+            let (lean, tree) = commit_tree::<Shake320>(&message, log_n, 6, 1);
             assert_eq!(lean.root, commitment.root, "log_n={log_n}, lanes={n_lanes}");
             assert_eq!(tree, data.merkle_tree, "log_n={log_n}, lanes={n_lanes}");
-            let (skipping, tree) = commit_tree_skipping_in::<Keccak256>(&message, log_n, 6, 1, &flags, Vec::new());
+            let (skipping, tree) = commit_tree_skipping_in::<Shake320>(&message, log_n, 6, 1, &flags, Vec::new());
             assert_eq!(
                 skipping.root, commitment.root,
                 "log_n={log_n}, lanes={n_lanes}, skipping"
@@ -3720,8 +3543,8 @@ mod tests {
             let poly = rng.ext_vec(1 << (log_msg_cols + log_lanes));
             let ntt = AdditiveNttF64::standard(log_msg_cols + log_inv_rate);
             let whole =
-                ligero_commit_ext_within::<Keccak256>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, usize::MAX);
-            let lean = ligero_commit_ext_within::<Keccak256>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, 0);
+                ligero_commit_ext_within::<Shake320>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, usize::MAX);
+            let lean = ligero_commit_ext_within::<Shake320>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, 0);
             assert!(matches!(whole.rows, LigeroRows::Codeword(_)) && matches!(lean.rows, LigeroRows::Message { .. }));
             assert_eq!(lean.tree, whole.tree, "log_msg_cols={log_msg_cols}");
             let positions: Vec<usize> = (0..30).map(|_| rng.next_u64() as usize % whole.block_len).collect();
@@ -3770,9 +3593,9 @@ mod tests {
                     })
                     .collect();
                 let target = inner_product_base_ext(&witness, &dense);
-                let (cm, pd) = commit::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
+                let (cm, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
                 let prove = |run: &dyn Fn(&mut ProverState)| {
-                    let mut ps = ProverState::from_label(b"whir-test");
+                    let mut ps = test_ps(b"whir-test");
                     run(&mut ps);
                     ps.into_proof()
                 };
@@ -3823,7 +3646,7 @@ mod tests {
             let log_lane = lane_block.trailing_zeros() as usize;
             let mut rng = Rng::new(0xE0 + n_lanes as u64);
             let witness: Vec<F64> = (0..n_lanes * lane_block).map(|_| F64(rng.next_u64())).collect();
-            let (_, pd) = commit::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
+            let (_, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
             let boolean: Vec<F192> = (0..log_lane)
                 .map(|j| match j {
                     0..3 => rng.ext(),
@@ -3851,9 +3674,9 @@ mod tests {
             let targets = [rng.ext(), rng.ext()];
             let labels: [&[u8]; 2] = [b"job 0", b"job 1"];
             // Job `k` is the tensors `0` and `k + 1`, alone and on tables.
-            let expected: Vec<fiat_shamir::transcript::Proof> = (0..2)
+            let expected: Vec<Vec<u8>> = (0..2)
                 .map(|k| {
-                    let mut ps = ProverState::from_label(labels[k]);
+                    let mut ps = test_ps(labels[k]);
                     recursive_prover_with_lane_tensors(
                         &pc,
                         log_n,
@@ -3868,7 +3691,7 @@ mod tests {
                 })
                 .collect();
             let known = dense_lane_inner_products(&witness, lane_block, &[&eqs[0].low]);
-            let mut states: Vec<ProverState> = labels.iter().map(|l| ProverState::from_label(l)).collect();
+            let mut states: Vec<ProverState> = labels.iter().map(|l| test_ps(l)).collect();
             let mut jobs: Vec<LaneJob<'_>> = states
                 .iter_mut()
                 .enumerate()
@@ -3933,8 +3756,8 @@ mod tests {
             witness[l * lane_block..(l + 1) * lane_block].fill(F64::ZERO);
         }
         let zero: Vec<bool> = (0..n_lanes).map(|l| [2, 3, 20].contains(&l)).collect();
-        let (whole, pd) = commit::<Keccak256>(&witness, log_n, initial_k, log_inv_rate);
-        let (compact, data, tree) = commit_skipping::<Keccak256>(&witness, log_n, initial_k, log_inv_rate, &zero);
+        let (whole, pd) = commit::<Shake320>(&witness, log_n, initial_k, log_inv_rate);
+        let (compact, data, tree) = commit_skipping::<Shake320>(&witness, log_n, initial_k, log_inv_rate, &zero);
         assert_eq!(data.skipped.as_ref(), Some(&zero), "a two-sweep shape");
         assert_eq!((compact.root, &tree), (whole.root, &pd.merkle_tree));
         let kept: Vec<usize> = (0..n_lanes).filter(|&l| !zero[l]).collect();
@@ -3958,7 +3781,7 @@ mod tests {
             .collect();
         let target = rng.ext();
         let prove = |codeword: &KeptCodeword| {
-            let mut ps = ProverState::from_label(b"compact");
+            let mut ps = test_ps(b"compact");
             let mut jobs = [LaneJob {
                 tensors: vec![0, 1],
                 target,
@@ -4003,7 +3826,7 @@ mod tests {
                         .all(|w| w.is_zero())
                 })
                 .collect();
-            let (_, pd) = commit::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
+            let (_, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
             let tensors: Vec<LaneTensor> = (0..3)
                 .map(|_| LaneTensor {
                     scales: rng.ext_vec(1 << pc.initial_k),
@@ -4012,9 +3835,9 @@ mod tests {
                 .collect();
             let targets = [rng.ext(), rng.ext()];
             let labels: [&[u8]; 2] = [b"job 0", b"job 1"];
-            let expected: Vec<fiat_shamir::transcript::Proof> = (0..2)
+            let expected: Vec<Vec<u8>> = (0..2)
                 .map(|k| {
-                    let mut ps = ProverState::from_label(labels[k]);
+                    let mut ps = test_ps(labels[k]);
                     recursive_prover_with_lane_tensors(
                         &pc,
                         log_n,
@@ -4029,7 +3852,7 @@ mod tests {
                 })
                 .collect();
             let (c, compact, tree) =
-                commit_skipping::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0], &zero);
+                commit_skipping::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0], &zero);
             assert_eq!(tree, pd.merkle_tree);
             assert_eq!(c.root, *pd.merkle_tree.last().expect("a root"));
             // The kept codeword, compact where the shape takes two sweeps, else whole (the lane passes skipping the
@@ -4038,7 +3861,7 @@ mod tests {
                 [(None, None), (None, Some(&zero[..])), (Some(&compact), Some(&zero[..]))];
             // [Added here:] with the tree's leaf digests read, and not (the rows of the leaves sent hashed again).
             for ((codeword, flags), leaves) in sources.into_iter().flat_map(|s| [(s, true), (s, false)]) {
-                let mut states: Vec<ProverState> = labels.iter().map(|l| ProverState::from_label(l)).collect();
+                let mut states: Vec<ProverState> = labels.iter().map(|l| test_ps(l)).collect();
                 let mut jobs: Vec<LaneJob<'_>> = states
                     .iter_mut()
                     .enumerate()
@@ -4223,23 +4046,6 @@ mod tests {
                     let lifted = fold_and_msg_blocks(lifted_lane_fold(&f, block, r0, r1), &nb, r1, block, last);
                     assert_eq!(lifted, stored, "block={block}, lanes={lanes}, last={last}");
                 }
-            }
-        }
-    }
-
-    #[test]
-    fn initial_basis_message_matches_materialized_weights() {
-        let mut rng = Rng::new(0xBA515);
-        for block in [1, 16, INITIAL_BASIS_CHUNK, 4 * INITIAL_BASIS_CHUNK] {
-            for lanes in [1, 2, 3, 37] {
-                let f: Vec<F64> = (0..block * lanes).map(|_| F64(rng.next_u64())).collect();
-                let expected = rng.ext_vec(f.len());
-                let expected_message = round_msg_blocks(&f, &expected, block);
-                let (actual, message) = build_initial_basis(&f, block, |start, out| {
-                    out.copy_from_slice(&expected[start..start + out.len()]);
-                });
-                assert_eq!(&*actual, expected, "block={block}, lanes={lanes}");
-                assert_eq!(message, expected_message, "block={block}, lanes={lanes}");
             }
         }
     }

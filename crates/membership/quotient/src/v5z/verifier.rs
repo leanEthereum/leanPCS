@@ -21,7 +21,6 @@
 //! `1 + ζ`, `ζ + D_u D_v`, `s + p_k` (the pins), and of `s` and `Z'(s)`. It does not reject `s ∈ K`: soundness does
 //! not need it, and zero knowledge counts `Pr[s ∈ K] = 2^-128` in its `ε_rev` (`V5Z_HIDING.md`).
 
-use fiat_shamir::merkle::Hash;
 use primitives::field::{F64, F192};
 
 use crate::opening::{Root, VerifierError as OpeningError};
@@ -304,7 +303,7 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
 
 /// A fingerprint of a proof and its openings: the Keccak-256 of every scalar of the proof and every byte of the
 /// openings, each list after its length. Two provers that agree on it made the same proof.
-pub fn digest(proof: &Proof, openings: &Openings) -> Hash {
+pub fn digest(proof: &Proof, openings: &Openings) -> [u8; 32] {
     let mut bytes = vec![];
     let scalars = |bytes: &mut Vec<u8>, xs: &[F192]| {
         bytes.extend_from_slice(&(xs.len() as u64).to_le_bytes());

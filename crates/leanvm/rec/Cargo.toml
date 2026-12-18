@@ -25,7 +25,6 @@ evm_link.workspace = true
 quotient.workspace = true
 pcs_claim.workspace = true
 primitives.workspace = true
-fiat_shamir.workspace = true
 pcs.workspace = true
 verifier.workspace = true
 leanvm_verifier.workspace = true

@@ -3,7 +3,8 @@
 // row weights a zerocheck skip below 6 leaves; leanVM's entry is unchanged in what it computes. The GFNI partial
 // fold splits by output groups (each task's accumulators in L1, every stripe's matrices built once) instead of
 // by stripes into per-worker accumulators of every group, reduced on the dispatcher. Ported onto leanVM
-// c445e3d5's `primitives` and `parallel`; `inner_product_ext` (42422001's `pcs::ring_switch`) is copied in.
+// c445e3d5's `primitives` and `parallel`; `inner_product_ext` (42422001's `pcs::ring_switch`) is copied in, and in the
+// tests c445e3d5's `fold_1b_rows` (its `pcs::ring_switch`, not vendored); the tests' transcript is leanPCS's.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! Lincheck PIOP for **block-diagonal** R1CS over GF(2).
@@ -1135,6 +1136,21 @@ mod tests {
     use primitives::field::F64;
     use primitives::test_rng::Rng;
 
+    /// `Σ_i suffix_tensor[i] · bit_w(packed_witness[i])` for each bit `w` of a word: leanVM c445e3d5's
+    /// `pcs::ring_switch::fold_1b_rows`, copied here with that module's removal.
+    fn fold_1b_rows(packed_witness: &[F64], suffix_tensor: &[F192]) -> Vec<F192> {
+        assert_eq!(packed_witness.len(), suffix_tensor.len());
+        let mut acc = vec![F192::ZERO; pcs::pack::PACKING_WIDTH];
+        for (w, &weight) in packed_witness.iter().zip(suffix_tensor) {
+            let mut bits = w.0;
+            while bits != 0 {
+                acc[bits.trailing_zeros() as usize] += weight;
+                bits &= bits - 1;
+            }
+        }
+        acc
+    }
+
     /// Test shim for the old dense-prove entry: the capture variant with a
     /// dense block and the captured `s_hat_v` discarded.
     fn prove(
@@ -1144,7 +1160,7 @@ mod tests {
         k_skip: usize,
         circuit: &dyn LincheckCircuit,
         x_ab: &QuirkyPoint,
-        ps: &mut fiat_shamir::transcript::ProverState,
+        ps: &mut fiat_shamir::lean_pcs::ProverState,
     ) -> LincheckClaim {
         prove_padded_capture_s_hat_v(z_packed, m, k_log, k_skip, 1 << k_log, circuit, x_ab, ps)
     }
@@ -1466,7 +1482,7 @@ mod tests {
             let z_packed = pack_z_lincheck(&z, m, k_log);
             let x_ab = random_quirky_point(m, k_log, k_skip, &mut rng);
 
-            let mut ps = fiat_shamir::transcript::ProverState::from_label(b"flock-test-v0");
+            let mut ps = crate::transcript::test_transcript();
             let claim = prove(&z_packed, m, k_log, k_skip, &circuit, &x_ab, &mut ps);
 
             let eq_rest = build_eq(&claim.r_inner_rest);
@@ -1532,13 +1548,13 @@ mod tests {
             let x_inner_rest: Vec<F192> = (0..(k_log - K_SKIP)).map(|_| rng.ext()).collect();
             let x_outer: Vec<F192> = (0..n_log).map(|_| rng.ext()).collect();
 
-            // Reference: ring-switch's fold_1b_rows over the materialized
+            // Reference: ring-switch's fold_1b_rows (leanVM c445e3d5's `pcs::ring_switch`, copied below) over the materialized
             // suffix tensor, exactly the path open_batch hits today.
             let mut x_outer_full = Vec::with_capacity(x_inner_rest.len() + x_outer.len());
             x_outer_full.extend_from_slice(&x_inner_rest);
             x_outer_full.extend_from_slice(&x_outer);
             let suffix_tensor = primitives::multilinear::eq_table(&x_outer_full);
-            let want = pcs::ring_switch::fold_1b_rows(&packed, &suffix_tensor);
+            let want = fold_1b_rows(&packed, &suffix_tensor);
 
             // New path: lincheck-shaped partial fold of z at x_outer, then a
             // strided fold against the inner-rest tail.

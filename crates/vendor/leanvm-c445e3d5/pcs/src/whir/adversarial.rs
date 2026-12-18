@@ -5,7 +5,8 @@
 //! `recursive_prover_with_basis` on randomized shapes.
 
 use super::*;
-use crate::whir_config::test_config_for;
+use super::tests::test_ps;
+use crate::whir_config::{lean_config, test_config_for};
 use primitives::test_rng::Rng;
 
 fn rand_words(rng: &mut Rng, n: usize) -> Vec<F64> {
@@ -63,11 +64,11 @@ fn commit_tree_is_commit() {
                 }
                 for lanes in lane_counts(&mut rng, log_batch) {
                     let message = rand_words(&mut rng, lanes << (log_n - log_batch));
-                    let (cm, pd) = commit::<Keccak256>(&message, log_n, log_batch, log_inv_rate);
+                    let (cm, pd) = commit::<Shake320>(&message, log_n, log_batch, log_inv_rate);
                     for scratch in scratches(message.len()) {
                         let cap = scratch.capacity();
                         let (lean, tree) =
-                            commit_tree_in::<Keccak256>(&message, log_n, log_batch, log_inv_rate, scratch);
+                            commit_tree_in::<Shake320>(&message, log_n, log_batch, log_inv_rate, scratch);
                         assert_eq!(
                             lean.root, cm.root,
                             "log_n={log_n} batch={log_batch} rate={log_inv_rate} lanes={lanes} scratch cap {cap}"
@@ -93,7 +94,7 @@ fn encoded_rows_are_the_codeword_rows() {
                 }
                 for lanes in lane_counts(&mut rng, log_batch) {
                     let message = rand_words(&mut rng, lanes << (log_n - log_batch));
-                    let (_, pd) = commit::<Keccak256>(&message, log_n, log_batch, log_inv_rate);
+                    let (_, pd) = commit::<Shake320>(&message, log_n, log_batch, log_inv_rate);
                     let rows_total = pd.codeword.len() / lanes;
                     let mut positions: Vec<usize> = (0..50).map(|_| pick(&mut rng, rows_total)).collect();
                     positions.extend([rows_total - 1, 0, rows_total - 1, rows_total / 2]);
@@ -137,7 +138,7 @@ fn lean_ligero_is_whole_ligero() {
                 }
                 let poly = rng.ext_vec(1 << (log_msg_cols + log_lanes));
                 let ntt = AdditiveNttF64::standard(log_msg_cols + log_inv_rate);
-                let whole = ligero_commit_ext_within::<Keccak256>(
+                let whole = ligero_commit_ext_within::<Shake320>(
                     &poly,
                     log_msg_cols,
                     log_lanes,
@@ -145,7 +146,7 @@ fn lean_ligero_is_whole_ligero() {
                     &ntt,
                     usize::MAX,
                 );
-                let lean = ligero_commit_ext_within::<Keccak256>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, 0);
+                let lean = ligero_commit_ext_within::<Shake320>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, 0);
                 assert!(matches!(lean.rows, LigeroRows::Message { .. }));
                 assert_eq!(
                     lean.tree, whole.tree,
@@ -228,8 +229,8 @@ fn tensors(rng: &mut Rng, claims: usize, n_lanes: usize, block: usize, how: Scal
         .collect()
 }
 
-fn run(f: impl FnOnce(&mut ProverState)) -> fiat_shamir::transcript::Proof {
-    let mut ps = ProverState::from_label(b"adversarial");
+fn run(f: impl FnOnce(&mut ProverState)) -> Vec<u8> {
+    let mut ps = test_ps(b"adversarial");
     f(&mut ps);
     ps.into_proof()
 }
@@ -243,7 +244,7 @@ fn check_case(pc: &ProverConfig, log_n: usize, n_lanes: usize, claims: usize, ho
     let weight = tensors(&mut rng, claims, n_lanes, block, how);
     let dense = dense_of(&weight, n_lanes, block);
     let target = inner_product_base_ext(&witness, &dense);
-    let (_, pd) = commit::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
+    let (_, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
     let expected = run(|ps| {
         recursive_prover_with_basis(
             pc,
@@ -276,7 +277,7 @@ fn check_case(pc: &ProverConfig, log_n: usize, n_lanes: usize, claims: usize, ho
     let reencoded =
         run(|ps| recursive_prover_with_lane_tensors(pc, log_n, &witness, &weight, target, None, &pd.merkle_tree, ps));
     assert!(reencoded == expected, "re-encoded rows: {ctx}");
-    let (_, tree) = commit_tree::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
+    let (_, tree) = commit_tree::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
     let owned = run(|ps| {
         recursive_prover_with_lane_tensors(pc, log_n, witness.clone(), &weight, target, None, tree.clone(), ps)
     });
@@ -311,7 +312,7 @@ fn lane_tensor_prover_is_the_dense_prover() {
     for log_n in 8..=20usize {
         let mut configs = vec![];
         for rate in 1..=3usize {
-            if let Ok(pc) = config_for_rate(log_n, rate) {
+            if let Some(pc) = lean_config(log_n, rate) {
                 configs.push(pc);
             }
         }
@@ -351,7 +352,7 @@ fn lane_tensor_prover_is_the_dense_prover() {
 #[test]
 fn print_lean_levels() {
     for log_n in 15..=28usize {
-        let Ok(pc) = config_for_rate(log_n, 1) else { continue };
+        let Some(pc) = lean_config(log_n, 1) else { continue };
         let shapes = pc.level_shapes(log_n);
         let bytes: Vec<String> = (1..shapes.levels)
             .map(|i| {
@@ -378,11 +379,11 @@ fn print_lean_levels() {
 #[test]
 fn no_claims() {
     let log_n = 15;
-    let pc = config_for_rate(log_n, 1).unwrap();
+    let pc = test_config_for(log_n);
     let mut rng = Rng::new(0xC4);
     let block = 1usize << (log_n - pc.initial_k);
     let witness = rand_words(&mut rng, 7 * block);
-    let (_, pd) = commit::<Keccak256>(&witness, log_n, pc.initial_k, 1);
+    let (_, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, 1);
     let expected = run(|ps| {
         recursive_prover_with_basis(
             &pc,
@@ -412,9 +413,9 @@ fn miri_commit_tree_rows_and_lean_level() {
     let mut rng = Rng::new(0xC5);
     let (log_n, log_batch, log_inv_rate) = (6usize, 2usize, 1usize);
     let message = rand_words(&mut rng, 3 << (log_n - log_batch));
-    let (cm, pd) = commit::<Keccak256>(&message, log_n, log_batch, log_inv_rate);
+    let (cm, pd) = commit::<Shake320>(&message, log_n, log_batch, log_inv_rate);
     for scratch in scratches(message.len()) {
-        let (lean, tree) = commit_tree_in::<Keccak256>(&message, log_n, log_batch, log_inv_rate, scratch);
+        let (lean, tree) = commit_tree_in::<Shake320>(&message, log_n, log_batch, log_inv_rate, scratch);
         assert_eq!((lean.root, &tree), (cm.root, &pd.merkle_tree));
     }
     let positions = [5usize, 0, 31, 5];
@@ -426,8 +427,8 @@ fn miri_commit_tree_rows_and_lean_level() {
     }
     let poly = rng.ext_vec(1 << 4);
     let ntt = AdditiveNttF64::standard(3 + 2);
-    let whole = ligero_commit_ext_within::<Keccak256>(&poly, 3, 1, 2, &ntt, usize::MAX);
-    let lean = ligero_commit_ext_within::<Keccak256>(&poly, 3, 1, 2, &ntt, 0);
+    let whole = ligero_commit_ext_within::<Shake320>(&poly, 3, 1, 2, &ntt, usize::MAX);
+    let lean = ligero_commit_ext_within::<Shake320>(&poly, 3, 1, 2, &ntt, 0);
     assert_eq!(lean.tree, whole.tree);
     let positions = [0usize, 7, 31, 8, 7];
     assert_eq!(lean.rows(&positions), whole.rows(&positions));
@@ -445,7 +446,7 @@ fn miri_lane_tensor_prover() {
     let weight = tensors(&mut rng, 2, n_lanes, block, Scales::SomeZero);
     let dense = dense_of(&weight, n_lanes, block);
     let target = inner_product_base_ext(&witness, &dense);
-    let (_, pd) = commit::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
+    let (_, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
     let expected = run(|ps| {
         recursive_prover_with_basis(
             &pc,
@@ -458,7 +459,7 @@ fn miri_lane_tensor_prover() {
             ps,
         )
     });
-    let (_, tree) = commit_tree::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
+    let (_, tree) = commit_tree::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
     let got =
         run(|ps| recursive_prover_with_lane_tensors(&pc, log_n, witness.clone(), &weight, target, None, tree, ps));
     assert!(got == expected);

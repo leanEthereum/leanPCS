@@ -4,8 +4,8 @@
 // that leanPCS's verifier (`lean_pcs_verifier`, on that commit's `verifier::Transcript`) reads.
 //! leanPCS's transcript, prover side: the Fiat-Shamir state of leanVM `acec1409` and the proof's bytes.
 //!
-//! The state is [`crate::FiatShamirState`]'s duplex sponge (lanes `0..16` the rate, four scalars of four lanes, a
-//! domain tag in each fourth lane), with two changes:
+//! The state is leanVM `c445e3d5`'s duplex sponge (lanes `0..16` the rate, four scalars of four lanes, a domain tag
+//! in each fourth lane), with two changes:
 //!
 //! - a challenge is its permutation's first two cells read as words, `cell_0 + y^2 cell_1 = Σ_{i<4} lane_i y^i`: the
 //!   limbs `lane_0 ⊕ lane_3`, `lane_1 ⊕ lane_3`, `lane_2`;
@@ -194,16 +194,13 @@ impl ProverState {
     }
 }
 
-/// What a WHIR prover reads and writes of its transcript, for both proof formats: leanVM `c445e3d5`'s
-/// ([`crate::transcript::ProverState`]: Keccak-256 trees, a stream and pruned openings) and leanPCS's ([`ProverState`]:
-/// SHAKE256-320 trees, bytes). [Added here.]
+/// What a WHIR prover reads and writes of its transcript: leanPCS's ([`ProverState`]: SHAKE256-320 trees, bytes):
+/// each fold round's message before its challenge, a grind before a fold challenge, no introduction messages, the
+/// last level's queries checked against its polynomial in the clear (leanVM `acec1409`'s `verify_whir`). [Added
+/// here.]
 pub trait WhirTranscript {
     /// The hash of the oracles' trees.
     type Tree: TreeHash;
-    /// leanPCS's opening (leanVM `acec1409`'s `verify_whir`): each fold round's message before its challenge, a grind
-    /// before a fold challenge, no introduction messages, the last level's queries checked against its polynomial
-    /// in the clear. Else leanVM `c445e3d5`'s.
-    const LEAN_PCS: bool;
     fn sample(&mut self) -> F192;
     fn sample_vec(&mut self, n: usize) -> Vec<F192> {
         (0..n).map(|_| self.sample()).collect()
@@ -216,7 +213,6 @@ pub trait WhirTranscript {
     }
     fn add_root(&mut self, root: &<Self::Tree as TreeHash>::Digest);
     fn grind(&mut self, bits: u32);
-    /// Open `positions` of `tree` (`num_leaves` leaf digests then each level up), `row(q)` the row at `q`.
     /// Open `positions` of a tree of `num_leaves` leaves, `node(level, i)` its node `i` of `level` (the leaf digests
     /// level 0; [`crate::merkle::tree_nodes`] of a tree laid out level by level), `row(q)` the row at `q`.
     fn open(
@@ -230,7 +226,6 @@ pub trait WhirTranscript {
 
 impl WhirTranscript for ProverState {
     type Tree = crate::merkle::Shake320;
-    const LEAN_PCS: bool = true;
 
     fn sample(&mut self) -> F192 {
         ProverState::sample(self)
@@ -255,38 +250,49 @@ impl WhirTranscript for ProverState {
     }
 }
 
-impl WhirTranscript for crate::transcript::ProverState {
-    type Tree = crate::merkle::Keccak256;
-    const LEAN_PCS: bool = false;
-
-    fn sample(&mut self) -> F192 {
-        crate::transcript::ProverState::sample(self)
-    }
-    fn add_scalar(&mut self, x: F192) {
-        crate::transcript::ProverState::add_scalar(self, x);
-    }
-    fn add_root(&mut self, root: &crate::merkle::Hash) {
-        crate::transcript::ProverState::add_root(self, root);
-    }
-    fn grind(&mut self, bits: u32) {
-        crate::transcript::ProverState::grind(self, bits);
-    }
-    fn open(
-        &mut self,
-        num_leaves: usize,
-        positions: &[usize],
-        node: impl Fn(usize, usize) -> crate::merkle::Hash,
-        row: impl Fn(usize) -> Vec<F64>,
-    ) {
-        self.hint_merkle(crate::merkle::PrunedMerklePaths::prune_of(
-            num_leaves, positions, node, row,
-        ));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn f(k: u64) -> F192 {
+        F192::new(k, k ^ 0x1234, k.rotate_left(17))
+    }
+
+    // leanVM `c445e3d5`'s tests of its duplex (`fs_binds_*`), on leanPCS's state. [Moved here.]
+    #[test]
+    fn fs_binds_the_public_input_and_the_iv() {
+        let mut a = FiatShamirState::new([1, 2, 3, 4], [5, 6, 7, 8]);
+        let mut b = FiatShamirState::new([1, 2, 3, 4], [5, 6, 7, 9]);
+        let mut c = FiatShamirState::new([0, 2, 3, 4], [5, 6, 7, 8]);
+        let (a, b, c) = (a.sample(), b.sample(), c.sample());
+        assert!(a != b && a != c);
+    }
+
+    #[test]
+    fn fs_binds_order() {
+        let mut a = FiatShamirState::new([1; 4], [0; 4]);
+        a.observe(f(1));
+        a.observe(f(2));
+        let mut b = FiatShamirState::new([1; 4], [0; 4]);
+        b.observe(f(2));
+        b.observe(f(1));
+        assert_ne!(a.sample(), b.sample());
+    }
+
+    /// The tags keep a sent zero apart from the zeroed rate, at every fill.
+    #[test]
+    fn fs_binds_length() {
+        for n in 0..9u64 {
+            let mut a = FiatShamirState::new([1; 4], [0; 4]);
+            let mut b = FiatShamirState::new([1; 4], [0; 4]);
+            for k in 0..n {
+                a.observe(f(k + 1));
+                b.observe(f(k + 1));
+            }
+            b.observe(F192::ZERO);
+            assert_ne!(a.sample(), b.sample(), "{n} scalars");
+        }
+    }
 
     /// A grind's nonce is the smallest that passes, checked one permutation at a time, and its permutation's output
     /// is the next challenge.

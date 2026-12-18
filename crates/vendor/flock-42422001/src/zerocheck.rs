@@ -1,7 +1,8 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/flock/src/zerocheck.rs.
 // Unchanged but for the module `skip` (this repository's: a univariate skip of 3 to 6) and its imports (below).
 // Imports changed for crate `flock` on leanVM c445e3d5's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
-// GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
+// GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs); the tests' transcript is leanPCS's
+// (`crate::transcript::test_transcript`).
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! Zerocheck PIOP: prove a(y) · b(y) ⊕ c(y) = 0 for all y ∈ {0,1}^m.
@@ -350,13 +351,19 @@ mod tests {
     use super::*;
     use primitives::test_rng::Rng;
 
+    /// A transcript's scalars: leanPCS's proof bytes, three little-endian limbs a scalar.
+    fn scalars(proof: &[u8]) -> Vec<F192> {
+        let limb = |c: &[u8], k: usize| u64::from_le_bytes(c[8 * k..8 * k + 8].try_into().unwrap());
+        proof.chunks_exact(24).map(|c| F192::new(limb(c, 0), limb(c, 1), limb(c, 2))).collect()
+    }
+
     /// Test shim for the dense-prove entry.
     fn prove_packed(
         a_packed: &[u8],
         b_packed: &[u8],
         c_packed: &[u8],
         m: usize,
-        ps: &mut fiat_shamir::transcript::ProverState,
+        ps: &mut fiat_shamir::lean_pcs::ProverState,
     ) -> ZerocheckClaim {
         prove_packed_padded(a_packed, b_packed, c_packed, m, &PaddingSpec::dense(m), ps)
     }
@@ -403,13 +410,13 @@ mod tests {
             let c: Vec<bool> = a.iter().zip(&b).map(|(x, y)| *x & *y).collect();
 
             let (a_p, b_p, c_p) = pack_abc(&a, &b, &c);
-            let mut ps = fiat_shamir::transcript::ProverState::from_label(b"flock-test-v0");
+            let mut ps = crate::transcript::test_transcript();
             let claim = prove_packed(&a_p, &b_p, &c_p, m, &mut ps);
 
             // Shape checks: the streamed proof is round1 ‖ (m − K_SKIP)
             // message pairs ‖ (final_a, final_b). C rides the sumcheck, so
             // there is no second Λ-vector and no transmitted ĉ.
-            let stream = ps.into_proof().stream;
+            let stream = scalars(&ps.into_proof());
             assert_eq!(stream.len(), (1 << K_SKIP) + 2 * (m - K_SKIP) + 2, "m={m}");
             assert_eq!(claim.mlv_challenges.len(), m - K_SKIP, "m={m}");
 
@@ -435,7 +442,7 @@ mod tests {
             let c: Vec<bool> = a.iter().zip(&b).map(|(x, y)| *x & *y).collect();
 
             let (a_p, b_p, c_p) = pack_abc(&a, &b, &c);
-            let mut ps = fiat_shamir::transcript::ProverState::from_label(b"flock-test-v0");
+            let mut ps = crate::transcript::test_transcript();
             let claim = prove_packed(&a_p, &b_p, &c_p, m, &mut ps);
 
             let chi = &claim.mlv_challenges;
@@ -466,7 +473,7 @@ mod tests {
                     c[idx] = !c[idx];
                 }
                 let (a_p, b_p, c_p) = pack_abc(&a, &b, &c);
-                let mut ps = fiat_shamir::transcript::ProverState::from_label(b"flock-test-v0");
+                let mut ps = crate::transcript::test_transcript();
                 let claim = prove_packed(&a_p, &b_p, &c_p, m, &mut ps);
                 let chi = &claim.mlv_challenges;
                 let all_true = claim.a_eval == quirky_eval(&a, claim.z, chi)
@@ -487,12 +494,12 @@ mod tests {
         let c: Vec<bool> = a.iter().zip(&b).map(|(x, y)| *x & *y).collect();
 
         let (a_p, b_p, c_p) = pack_abc(&a, &b, &c);
-        let mut ch1 = fiat_shamir::transcript::ProverState::from_label(b"flock-test-v0");
-        let mut ch2 = fiat_shamir::transcript::ProverState::from_label(b"flock-test-v0");
+        let mut ch1 = crate::transcript::test_transcript();
+        let mut ch2 = crate::transcript::test_transcript();
         let claim1 = prove_packed(&a_p, &b_p, &c_p, m, &mut ch1);
         let claim2 = prove_packed(&a_p, &b_p, &c_p, m, &mut ch2);
 
-        assert_eq!(ch1.into_proof().stream, ch2.into_proof().stream);
+        assert_eq!(ch1.into_proof(), ch2.into_proof());
         assert_eq!(claim1.z, claim2.z);
         assert_eq!(claim1.mlv_challenges, claim2.mlv_challenges);
     }

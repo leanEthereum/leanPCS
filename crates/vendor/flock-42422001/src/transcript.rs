@@ -1,8 +1,8 @@
 // Part of this repository. The method names and `add_round_poly`'s body are leanVM's (https://github.com/leanEthereum/
 // leanVM), commit 42422001, file crates/fiat_shamir/src/transcript.rs; the transcript is a trait here, so that flock's
 // prover writes to whatever chain implements it (the univariate PIOP's Keccak-256 chain). Formerly its own crate
-// (`lv42_fiat_shamir`, its module `transcript`); the unit tests' implementation on leanVM c445e3d5's `ProverState` is
-// new. MIT OR Apache-2.0; see AGENTS.md.
+// (`lv42_fiat_shamir`, its module `transcript`); the unit tests' implementation on leanPCS's `ProverState`
+// (`fiat_shamir::lean_pcs`) is new. MIT OR Apache-2.0; see AGENTS.md.
 //! The transcript flock's prover writes to.
 
 use primitives::field::F192;
@@ -40,26 +40,32 @@ pub trait Transcript {
 /// where flock names it).
 pub type ProverState<'a> = dyn Transcript + 'a;
 
-/// The unit tests' transcript: leanVM c445e3d5's duplex, each method its own.
+/// The unit tests' transcript: leanPCS's duplex (`fiat_shamir::lean_pcs`), each method its own.
 #[cfg(test)]
-impl Transcript for fiat_shamir::transcript::ProverState {
+impl Transcript for fiat_shamir::lean_pcs::ProverState {
     fn add_scalar(&mut self, x: F192) {
-        fiat_shamir::transcript::ProverState::add_scalar(self, x);
+        fiat_shamir::lean_pcs::ProverState::add_scalar(self, x);
     }
 
     fn sample(&mut self) -> F192 {
-        fiat_shamir::transcript::ProverState::sample(self)
+        fiat_shamir::lean_pcs::ProverState::sample(self)
     }
 
     fn sample_vec(&mut self, n: usize) -> Vec<F192> {
-        fiat_shamir::transcript::ProverState::sample_vec(self, n)
+        fiat_shamir::lean_pcs::ProverState::sample_vec(self, n)
     }
 
     fn add_scalars(&mut self, xs: &[F192]) {
-        fiat_shamir::transcript::ProverState::add_scalars(self, xs);
+        fiat_shamir::lean_pcs::ProverState::add_scalars(self, xs);
     }
+}
 
-    fn add_round_poly(&mut self, coeffs: &[F192], eq: bool) {
-        fiat_shamir::transcript::ProverState::add_round_poly(self, coeffs, eq);
+/// A fresh transcript for the unit tests, its IV the label `flock-test-v0` (little-endian words).
+#[cfg(test)]
+pub(crate) fn test_transcript() -> fiat_shamir::lean_pcs::ProverState {
+    let mut iv = [0u64; 4];
+    for (k, byte) in b"flock-test-v0".iter().enumerate() {
+        iv[k / 8] |= u64::from(*byte) << (8 * (k % 8));
     }
+    fiat_shamir::lean_pcs::ProverState::new(iv, [0; 4])
 }

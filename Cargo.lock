@@ -1294,7 +1294,6 @@ version = "0.1.0"
 dependencies = [
  "parallel",
  "primitives",
- "serde",
 ]
 
 [[package]]
@@ -1791,7 +1790,6 @@ version = "0.1.0"
 dependencies = [
  "bench",
  "evm_link",
- "fiat_shamir",
  "leanvm_rec",
  "leanvm_statement",
  "leanvm_univariate",
@@ -1820,7 +1818,6 @@ version = "0.1.0"
 dependencies = [
  "bench",
  "evm_link",
- "fiat_shamir",
  "flock",
  "gf2_linear",
  "leanvm_statement",
@@ -2101,9 +2098,8 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 name = "pcs"
 version = "0.1.0"
 dependencies = [
- "bench",
- "bincode",
  "fiat_shamir",
+ "lean_pcs_verifier",
  "parallel",
  "primitives",
  "tracing",
@@ -2325,7 +2321,6 @@ name = "quotient"
 version = "0.1.0"
 dependencies = [
  "bench",
- "fiat_shamir",
  "parallel",
  "pcs",
  "pcs_claim",
