@@ -1,10 +1,47 @@
-# The PCS claim (version 1)
+# The PCS claim: leanPCS, and version 1
 
-What `crates/pcs_claim` implements: the EIP draft's PCS claim (`eip-draft_leanPCS.md`, "PCS claims"), its
-commitment and its opening, the one PCS version both lines use. Both lines' contracts check their claims declared in
-the transaction's frame of PCS claims in exactly this encoding (`evm_link::Item::DeclaredClaim`).
+What `crates/pcs_claim` implements: the EIP draft's PCS claim (`eip-draft_leanPCS.md`, "PCS claims"), its commitment
+and its opening, for two PCS:
 
-## The claim
+- **leanPCS** (`pcs_claim::lean_pcs`), leanVM's 160-bit plain PCS (leanVM, branch `lean-pcs-zk-for-free`, commit
+  `acec1409`, `crates/lean_pcs`): the membership proof's PCS since 2026-12-18 ([`membership/V5Z160.md`](membership/V5Z160.md)),
+  and the recursion line's once it moves. Below, first.
+- **Version 1** (the crate's root): leanVM `c445e3d5`'s WHIR at 128 bits, Keccak-256 trees, 32-byte roots: the
+  recursion line's (π1, π2) until it moves to leanPCS. The rest of this note.
+
+Both contracts check their claims declared in the transaction's frame of PCS claims (`evm_link::Item::DeclaredLeanClaim`,
+`evm_link::Item::DeclaredClaim`); a frame holds payloads of one width.
+
+## leanPCS
+
+```
+PCS_claim  = 0x01 || n (1 byte) || commitment (64 bytes) || point (24 * n bytes) || value (24 bytes)   # 90 + 24 n
+commitment = root (40 bytes) || ood (24 bytes)
+```
+
+- `root`: the SHAKE256-320 Merkle root of WHIR's commitment to the `2^n` words (`16 <= n <= 32`): the `64` lanes
+  Reed–Solomon encoded at rate `1/2`, a leaf the 64 words of a codeword position (their bytes, little-endian), a node
+  the hash of its two 40-byte children.
+- `ood = f(z)`, `z_j` the low 24 bytes of `keccak256("leanPCS-ood" || 0x01 || n || root || j)` (`ood_point`).
+- **The opening**: leanVM `acec1409`'s transcript seeded by `SHAKE256-320(PCS_claim)` (five words, three zero words);
+  its first challenge `ε`; one WHIR opening of `Σ_x (eq(point, x) + ε eq(z, x)) f(x) = value + ε ood` with leanPCS's
+  query counts and fold grinds (`lean_pcs_verifier::config`: `287 / 288 / 289` first-level queries at `n = 24 / 26 / 28`,
+  a grind before each fold challenge, 17 bits before each level's queries), every verifier message at `2^-160`. The
+  proof is bytes: its scalars read from the front, its Merkle openings from the back.
+- **The reference verifier** is `lean_pcs_verifier::verify` (a git dependency); this crate's prover emits the bytes
+  leanPCS's own prover makes (`pcs_claim/src/lean_pcs/tests.rs`).
+- **The frame's payload** is `K320(PCS_claim) = keccak256(PCS_claim || 0x00) || keccak256(PCS_claim || 0x01)[0..8]`,
+  40 bytes: 320 bits from the EVM's one hash, collisions at `2^160`. `Item::DeclaredLeanClaim` packs the claim (a root
+  as two words: its first 32 bytes, and a word whose top 8 bytes are its last 8), writes the suffix byte, hashes
+  twice and compares with `FRAMEDATALOAD(1 + 40 j)` and the top 8 bytes of `FRAMEDATALOAD(33 + 40 j)`: 752 / 800 /
+  836 gas a claim at `n = 24 / 26 / 28` (`tests/evm_lean_packing.rs`, `lean_gas_per_claim`).
+- **One answer binds**: with leanPCS's table the level-0 lists are 58 / 35 / 25 (sharp Johnson) at `n = 24 / 26 / 28`,
+  so two members agree at `z` with probability `≤ 2^-176.7` a root tried (`V5Z160.md` §2). The argument is version 1's
+  (below). `formal/` does not yet model leanPCS.
+
+# Version 1
+
+## The claim (version 1)
 
 A PCS claim states that the multilinear polynomial `f` over `K = GF(2^64)` in `n` variables committed to as
 `commitment` takes the value `value` (in `E = GF(2^192) = K[X]/(X^3 + X + 1)`) at `point` (in `E^n`):
