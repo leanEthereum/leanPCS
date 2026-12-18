@@ -165,9 +165,27 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   `LeafSwap (ε₁ + ε₂)` from **`ProverSwap ε₁`** (`allRun` against `midRun`: the prover with every leaf programmed
   against none, every leaf programmed after it) and **`PostSwap ε₂`** (`midRun` against `openRun`: `post` with every
   leaf programmed against the opened ones).
-- **Left**: `ProverSwap` (the prover's calls reach a leaf's chain only by a first-block guess or a capacity
-  collision: its calls depend on the table, so `close_all_open` (one computation for every mask) does not apply as
-  is; it needs the prover's calls' structure), and `PostSwap` (the run after the proof disintegrated over its view:
+- **`ProverSwap` from the prover's first-block hits** (`ZK5End.ProverSwapCost`, `ZK5End.ProverSwap`): `allRun` and
+  `midRun` end in the same state and differ only in the prover's run, against `pImpl (allChains ++ V)` or `pImpl V`
+  (`allP_eq`, `midP_eq`; `run_progOracle_pImpl`: `progOracle` is `LeafProg.pImpl` on its programmed edges), so they
+  are within its expected `openCost` with no leaf opened (`close_run_open`, both ways: `allP_le`, `midP_le`). The
+  prover makes no inverse call (`fwd_prover`) and at most `qpo n` calls (`queryCost_prover`, any `n`), so that cost
+  splits (`openCost_le`) into **the first-block hits** (`startCost`: a call at `start (row i)`, a function of the mask
+  alone) and **the chain answers' cost** (`yCost`: later chain inputs, fresh answers on chain answers), which the
+  prover never reads: averaged over the answers with the given digests it is at most
+  `βK N = N (3 · 2^-1600) + N (3 · 2^-1600 + 2^-1344)` a call (`sum_yCost_le`; `tsum_ysW`: `ysDist` is uniform on the
+  arrays of `N` rows of four states, so `ysW` is a constant weight on WP-H's `ysSet`). **`proverSwap_of`**:
+  `StartFree L good δ → ProverSwap L good post (δ + qpo n · βK 2^(height n))`; **`proverSwap_W'`**,
+  **`proverSwap_T'`**: `δ + 2^-1273` (`qpo_betaK_le`: `qpo n ≤ qp 28 < 2^46`, `βK 2^23 ≤ 2^-1319`);
+  `leafSwap_of_startFree`: `LeafSwap (δ + qpo n · βK + ε₂)` with `PostSwap ε₂`.
+- **Left**: **`StartFree L good δ`** (`ProverSwap`'s hypothesis): averaged over the masks of the fibre, the expected
+  number of the prover's calls at a leaf's first input `start (row i)` (the zero state with the leaf's first `17`
+  words), along its run against `pImpl V` from `E₀`, is at most `δ`, for every state `(E₀, V)`. Its calls depend on the
+  table through its messages, so the per-call `N · pBlock` (`sum_class_start_le`) needs the first blocks'
+  unpredictability given the prover's view (WP-H's history sets for this opening, as `PostSwap`'s `hunpred`); and
+  `StartFree`, like `ProverSwap`, is asked at every state: at an `E₀` that answers the prover's first transcript calls
+  with zero-capacity states, a hit is a linear coincidence between a prover message and a leaf's first block over the
+  fibre, not a `2^-1088` event. `PostSwap` (the run after the proof disintegrated over its view:
   weights `μm m · Pr[prover(m) = (proof, edges)]`, `post st proof` one computation on each class, the opened rows
   constant, `close_all_open`'s `hunpred` the first block's unpredictability given the opening's view: WP-H's history
   sets for this opening; plus the chain answers' law, `ysDist` uniform on `Ys` given the digests).
