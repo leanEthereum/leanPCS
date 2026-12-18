@@ -170,21 +170,34 @@ def Consistent (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Ta
     (ys : List KeccakState) : Prop :=
   ∀ j (hj : j < ys.length) x, hd L p t₀ dg (ys.take j) = .inl x → F x = ys[j]
 
+/-- **The run of `t₀` calls `π` before each answer of `ys`, and `F` answers each call as `ys` does.** -/
+def Calls (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n) (dg : Fin (nLeaves L) → Digest)
+    (ys : List KeccakState) : Prop :=
+  ∀ j (hj : j < ys.length), ∃ x, hd L p t₀ dg (ys.take j) = .inl x ∧ F x = ys[j]
+
+/-- **Tables with the same calls have the same coins** (to be proved with the prover's facts; the shared lemma the
+freshness argument uses, `runTable` being a choice): if `F` answers the stream `ys` along the run of `t₁`, the run
+of `t₂` makes the same calls and both end with an output after `ys`, their coins over `F` are the same. -/
+def SameCallsCoins (p : Fin L.dv → E) (nq : ℕ) : Prop :=
+  ∀ F t₁ t₂ dg ys, Consistent L p F t₁ dg ys →
+    (∀ j ≤ ys.length, hd L p t₁ dg (ys.take j) = hd L p t₂ dg (ys.take j)) →
+    (∃ o, hd L p t₁ dg ys = .inr o) → idCoins L nq p F t₁ dg = idCoins L nq p F t₂ dg
+
 /-- **What the honest prover gives** at the claim point `p`, `nq` query positions (the prefix congruence and the
 opened leaves; deterministic, about `post` alone). -/
 structure ProverFacts (p : Fin L.dv → E) (nq : ℕ) : Prop where
   /-- Tables with the same view at the run's coins have the same heads at every prefix. -/
-  full : ∀ F t₀ dg ys, Consistent L p F t₀ dg ys → ∀ t t',
+  full : ∀ F t₀ dg ys, Calls L p F t₀ dg ys → ∀ t t',
     view (idCoins L nq p F t₀ dg) (L.point p) t = view (idCoins L nq p F t₀ dg) (L.point p) t' →
     ∀ k ≤ ys.length, hd L p t dg (ys.take k) = hd L p t' dg (ys.take k)
   /-- Before an output with a proof, the heads do not read the opened rows: any query positions do. -/
-  qfree : ∀ F t₀ dg ys, Consistent L p F t₀ dg ys → ∀ (Q' : Fin nq → Fin (2 ^ (L.n - 5))) t t',
+  qfree : ∀ F t₀ dg ys, Calls L p F t₀ dg ys → ∀ (Q' : Fin nq → Fin (2 ^ (L.n - 5))) t t',
     view (BadProb.withQ (idCoins L nq p F t₀ dg) Q') (L.point p) t =
       view (BadProb.withQ (idCoins L nq p F t₀ dg) Q') (L.point p) t' →
     ∀ k ≤ ys.length, (∀ o, hd L p t₀ dg (ys.take k) = .inr o → o.2 = none) →
     hd L p t dg (ys.take k) = hd L p t' dg (ys.take k)
   /-- An output with a proof shows the leaves at the query positions. -/
-  reveal : ∀ F t₀ dg ys, Consistent L p F t₀ dg ys → ∀ o, hd L p t₀ dg ys = .inr o → o.2.isSome →
+  reveal : ∀ F t₀ dg ys, Calls L p F t₀ dg ys → ∀ o, hd L p t₀ dg ys = .inr o → o.2.isSome →
     ∀ t₁ t₂, hd L p t₁ dg ys = hd L p t₂ dg ys →
     ∀ j, leaf t₁ ((idCoins L nq p F t₀ dg).Q j) = leaf t₂ ((idCoins L nq p F t₀ dg).Q j)
 
