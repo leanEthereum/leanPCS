@@ -105,3 +105,7 @@ import ZK5End.FlagLeCutRev
 import ZK5End.CutC0C1Final
 import ZK5End.Assemble
 import ZK5End.CutBadV
+import ZK5End.EmulateShadow
+import ZK5End.WFilterLog
+import ZK5End.WFilterGlue
+import ZK5End.WFilterConf
