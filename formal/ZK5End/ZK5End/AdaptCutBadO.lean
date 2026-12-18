@@ -106,27 +106,32 @@ def wTest (X : SimPre → Prop) {σ : Type} (w : SimPre) (_ : σ) (_ : Commitmen
 theorem prEvent_badCont_wTest_le (fake : Bool) (good : List E → Prop) {σ : Type} (D : Fin L.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) (X : SimPre → Prop)
     (s₀ : SimState) :
-    Pr{let b ← (preOne L true D mid >>= badCont L fake good D (wTest L X (σ := σ))).run' s₀}[b = true] ≤
+    Pr{let b ← (preOne L true D mid >>= badCont L fake good D (wTest X (σ := σ))).run' s₀}[b = true] ≤
       Pr{let ws ← (simCommitPre L.n).run s₀}[X ws.1] := by
   classical
+  have e : ∀ (w : SimPre) (s₁ : SimState), ¬ X w →
+      innerSum L (badCont L fake good D (wTest X (σ := σ))) D mid w s₁ = 0 := by
+    intro w s₁ hX
+    have hX' : ¬ X ⟨w.ys, w.levels, w.root, w.z⟩ := hX
+    unfold innerSum fibSum
+    refine Finset.sum_eq_zero fun o _ ↦ ENNReal.tsum_eq_zero.2 fun y ↦ ?_
+    refine mul_eq_zero_of_right _ (Finset.sum_eq_zero fun r _ ↦ mul_eq_zero_of_right _ ?_)
+    rcases y with ⟨e, s⟩
+    unfold badCont
+    by_cases hf : flagOf L good D (preOut L w r o e) = true
+    · rw [if_pos hf]
+      simp
+    · rw [if_neg hf]
+      rcases e with b' | ⟨st, c, claim⟩
+      · simp [preOut]
+      · simp only [preOut, wTest]
+        simp [hX']
   rw [prob_preOne_true, prEvent_eq_tsum_ite]
   refine ENNReal.tsum_le_tsum fun ws ↦ ?_
   by_cases hX : X ws.1
   · rw [if_pos hX]
     exact mul_le_of_le_one_right' (innerSum_le_one L _ D mid ws.1 ws.2)
-  · rw [if_neg hX]
-    have e : innerSum L (badCont L fake good D (wTest L X (σ := σ))) D mid ws.1 ws.2 = 0 := by
-      unfold innerSum fibSum
-      refine Finset.sum_eq_zero fun o _ ↦ ENNReal.tsum_eq_zero.2 fun y ↦ ?_
-      refine mul_eq_zero_of_right _ (Finset.sum_eq_zero fun r _ ↦ mul_eq_zero_of_right _ ?_)
-      rcases y with ⟨e, s⟩
-      obtain ⟨ys, levels, root, z⟩ := ws.1
-      by_cases hf : flagOf L good D (preOut L ⟨ys, levels, root, z⟩ r o e) = true
-      · simp [badCont, hf]
-      · rcases e with b' | ⟨st, c, claim⟩
-        · simp [badCont, hf, preOut]
-        · simp [badCont, hf, preOut, wTest, hX]
-    rw [e, mul_zero]
+  · rw [if_neg hX, e ws.1 ws.2 hX, mul_zero]
 
 /-- **A flagged opening ends with prefix-bad coins or a bad commitment** (`FlagBadStar` up to the commitment-only
 event `X`). -/
@@ -148,7 +153,7 @@ theorem prEvent_badCont_flagX_le (fake : Bool) (good : List E → Prop) {σ : Ty
     (Y : StateT SimState ProbComp (PreOut L σ)) (s₀ : SimState) :
     Pr{let x ← (Y >>= badCont L fake good D (flagOpen L bad Qp (σ := σ))).run' s₀}[x = true] ≤
       Pr{let x ← (Y >>= badCont L fake good D (coinsTest L nq B Qp (σ := σ))).run' s₀}[x = true] +
-        Pr{let x ← (Y >>= badCont L fake good D (wTest L X (σ := σ))).run' s₀}[x = true] := by
+        Pr{let x ← (Y >>= badCont L fake good D (wTest X (σ := σ))).run' s₀}[x = true] := by
   classical
   refine prEvent_badCont_le_add L fake good D _ _ _ (fun w st c claim t s hc hg hl ↦ ?_) Y s₀
   by_cases hX : X w
