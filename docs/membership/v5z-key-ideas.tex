@@ -72,7 +72,13 @@ The proof reveals four values $X,C,Y,V$ of the witness polynomials at the random
 uniform. The claim values follow from them, so a simulator can produce the whole proof: random roots and
 values, then honest openings of a fake table with the right claim value.
 
-\paragraph{Status.} Soundness ($\approx$126 bits), the contract, and every building block of zero knowledge are
-proved in Lean; the last steps of the zero-knowledge theorem are in progress. There is one prover in the code.
+\paragraph{Status.} Proved in Lean: knowledge soundness with no hypothesis ($\approx$126 bits as $Q/\varepsilon$),
+the contract equals the verifier, completeness (error $\le 2^{-166}$) and zero knowledge over plain WHIR (error
+$\le (Q + 2^{30})\,2^{-119} + (Q + 2^{30})^2\,2^{-195} + 2^{-123}$ for $Q \le 2^{64}$ permutation calls, about
+$2^{-89} + Q \cdot 2^{-119}$, so $\approx$119 bits as $Q/\varepsilon$). Completeness and zero knowledge have one
+hypothesis, a check on the deployed circuit's wiring (a correction's denominator is a nonzero quadratic), evaluated
+by running Lean rather than proved in the kernel; it holds. Zero knowledge is proved for one proof, the
+distinguisher's queries after it, with truly random masks; the code derives them with ChaCha12, so in deployment it
+is computational. There is one prover in the code.
 
 \end{document}

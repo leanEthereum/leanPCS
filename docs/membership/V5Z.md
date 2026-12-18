@@ -11,10 +11,11 @@ and from random padding rows. Same statement and circuit as the superseded [`PRO
 Status: built (`crates/membership/quotient/src/v5z`, its contract `crates/membership/evm/src/v5z.rs`; §7, §8), the
 layouts' constructions checked in code at full size (`pcs_claim::mask`). Proved in Lean (`formal/V5z`, `V5z.End.*`;
 [`../../formal/README.md`](../../formal/README.md), "Membership (v5z)"): knowledge soundness with no hypothesis
-(126 bits as `Q/ε`), the contract = the verifier, (P5z) and the row count from the circuit's structure, zero knowledge
-over plain WHIR with no zero-knowledge-PCS hypothesis but under `StepW`, `StepT` (Theorems 1 and 5 with the point
-chosen after the commitment, lifted to v5z), still open; completeness in progress. Not yet
-reviewed adversarially. The companion notes:
+(126 bits as `Q/ε`), the contract = the verifier, (P5z) and the row count from the circuit's structure; completeness
+(`≤ 2^-166`) and zero knowledge over plain WHIR with no zero-knowledge-PCS hypothesis
+(`V5z.End.zeroKnowledge_plainWhir`: about `2^-89 + Q · 2^-119`, 119 bits as `Q/ε`), both under one hypothesis, the
+evaluated `WiringCheck5` (`lake exe membership-v5z-wiring-check`: it holds). Not yet reviewed adversarially as a
+whole (its Lean end theorems were). The companion notes:
 [`V5Z_POLES.md`](V5Z_POLES.md) (the pole condition), [`V5Z_HIDING.md`](V5Z_HIDING.md) (the revealed values'
 uniformity), [`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md) (the Lean port).
 
@@ -133,9 +134,13 @@ extracted polynomials).
 
 ## 4. Zero knowledge
 
-**Theorem (v5z).** Against honest-verifier distinguishers in the random-permutation model, the proof is
-statistically zero knowledge, within `ε_W + ε_T + ε_rev + ε_ROM` (each `≲ 2^-120`), the masks and the padding rows
-true randomness.
+**Theorem (v5z).** Against honest-verifier distinguishers in the random-permutation model (one proof, the
+distinguisher's queries after it), the proof is statistically zero knowledge, the masks and the padding rows true
+randomness, within `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for `Q ≤ 2^64` permutation calls (about
+`2^-89 + Q · 2^-119`; `V5z.End.zeroKnowledge_plainWhir`, `zkBound_le'`), given the evaluated `WiringCheck5`. The
+floor is the grinding of `λ`, `2^-124` a call, charged on the reductions' own calls after the tested table's
+commitment (other openings, mostly proofs of work); the revealed values, the openings' bad coins and the Merkle
+hybrid cost far less (below).
 
 - **Revealed values** ([`V5Z_HIDING.md`](V5Z_HIDING.md)): `(X, C, Y, V)` is uniform on `E^4` given the statement,
   by the padding rows: given their `X` words, `(X, C, Y + V)` is affine in their `C` words and onto `E^3`, and `Y` in
@@ -151,14 +156,16 @@ true randomness.
   root and answers likewise; `s`; the revealed values (uniform); `c_0, c_23, r`; the claims' points and values; then
   each opening run honestly on a table with that claim value and those answers, its mask uniform given the answers
   (§4 there).
-- **The bounds, proved in Lean** (`V5z.End.zeroKnowledge`): `ε_rev = |K|^11/|K|^315,689` (`valuesClose_closed`, the
+- **The bounds, proved in Lean** (`V5z.End.zeroKnowledge_plainWhir`): `ε_rev = |K|^11/|K|^315,689` (`valuesClose_closed`, the
   row count proved in the kernel) plus `2^-128` (`s ∈ K`) and the simulator's Fiat–Shamir phase `εfsSim ≤ 2^-160`
   (`phaseGood5`); one opening's bad coins `9/2^128 ≈ 2^-124.8` for each of `W`'s and `T`'s layouts (`MaskBad`'s
   deployed `BadBound`, given (N2) at the claim point, which `N2Claims` proves for `s ∉ K`); the Merkle hybrid
-  `2^-1040 + (Q + Q_p) 2^-1062` an opening (`PlainZkTable.two_merkleTerm_le`). `ε_W`, `ε_T` are left as the bounds of
-  `StepW`, `StepT`, whose proofs (Theorems 1 and 5 with the point after the commitment) are in progress; the masks'
-  uniformity at the good out-of-domain points is proved (a uniform point bad with probability `3 · 2^-128` each), so
-  the revealed scalars' step costs `εReveal ≈ 2^-125.2`.
+  `2^-1040 + (Q + Q_p) 2^-1062` an opening (`PlainZkTable.two_merkleTerm_le`); the masks' uniformity at the good
+  out-of-domain points (a uniform point bad with probability `3 · 2^-128` each), so the revealed scalars' step costs
+  `εReveal ≤ 2^-124`. `ε_W`, `ε_T` are the steps `StepW`, `StepT` (Theorems 1 and 5 with the point after the
+  commitment, lifted to v5z), proved (`V5z.StepWT.GlueW.stepW_tight`, `V5z.StepWT.stepT_tight`); with `εReveal` they
+  sum to the bound above. In deployment the masks and padding rows come from ChaCha12 keyed by a Keccak-256 KDF, so
+  zero knowledge there is computational.
 
 ## 5. Costs
 
@@ -181,8 +188,9 @@ inversion (to measure).
   ([`V5Z_HIDING.md`](V5Z_HIDING.md)).
 - The protocol in Rust (`crates/membership`: prover, `reduce`, transcript, openings), the contract and its gas: done
   (§7, §8).
-- The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): soundness, the contract and (P5z) done; zero
-  knowledge done but for `StepW`, `StepT`; completeness in progress.
+- The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): done (soundness, the contract, (P5z), completeness
+  and zero knowledge, the last two under the evaluated `WiringCheck5`); left: `WiringCheck5` by a kernel proof, zero
+  knowledge's floor `2^-89`, a pre-proof phase.
 - `bench.sh`'s figures (8 threads, interleaved, idle host) for v5z.
 - An adversarial review before anything reaches `main`.
 

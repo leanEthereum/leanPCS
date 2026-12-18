@@ -13,16 +13,22 @@ intermediate protocols of `866ba889` were never ported.
 Ported (`zk-with-basic-WHIR`), gathered in `formal/V5z` (`V5z.End.*`, `formal/v5z-build.sh` builds every v5z library):
 knowledge soundness with no hypothesis (`V5z.knowledgeSoundness`, `ksBound5_le`: 126 bits as `Q/ε`), the contract =
 the verifier (`Evm5.evm_accepts_iff_verifyWith`), (P5z) and the row count proved from the circuit's structure
-(`Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count`), zero knowledge of the deployed prover over plain WHIR with
-no `PcsZeroKnowledge` hypothesis (`V5z.End.zeroKnowledge`; the revealed scalars' step proved: the values, the masks'
-uniformity, the simulator's challenge phase). What remains:
+(`Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count`), completeness (`V5z.End.completeness`, `≤ 2^-166`) and
+zero knowledge of the deployed prover over plain WHIR with no `PcsZeroKnowledge` hypothesis
+(`V5z.End.zeroKnowledge_plainWhir`: within `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for `Q ≤ 2^64`,
+about `2^-89 + Q · 2^-119`, 119 bits as `Q/ε`; all three steps of its hybrid chain proved), both under one
+hypothesis, `WiringCheck5` (the `b` correction's denominator a nonzero quadratic in `α`), evaluated by
+`lake exe membership-v5z-wiring-check` (it holds). Zero knowledge is about one proof, the distinguisher's queries
+after it, the prover's coins uniform (the Rust's come from ChaCha12, so deployed zero knowledge is computational).
+What remains:
 
-- **`StepW`, `StepT`**: Theorems 1 and 5 (`PlainZkTable`, at a claim point fixed before the commitment) with the
-  point chosen after the commitment, lifted to v5z (the reduction runs the rest of the proof with the witness), at
-  the bounds their proofs give.
-- **Completeness** (`Completeness5`, WP-Q): the honest tables are F1's messages, `b`'s denominator, the masked
-  openings accepted.
-- As for the superseded protocol: zero knowledge with a pre-proof phase; simulation-extractability.
+- **`WiringCheck5`** by a kernel proof (the kernel cannot run the transforms of `2^24` points it takes).
+- **Zero knowledge's floor** `2^-89`: the grinding of `λ` charged on the reductions' calls after the tested table's
+  commitment (`formal/ZK5End/README.md`, "The bound").
+- The two coin samplers (`PcsQuotient5.sampleCoins5` for completeness, `V5z.sampleCoins5` for zero knowledge) are
+  both uniform `Coins5` but different programs; no lemma equates their laws.
+- As for the superseded protocol: zero knowledge with a pre-proof phase or for several proofs;
+  simulation-extractability.
 
 ## Membership, superseded (`pcs-quotient-kc3`)
 
