@@ -26,7 +26,11 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
   `zeroKnowledge_plainWhir`). `zeroKnowledge_plainWhir_pre`, `zeroKnowledge_plainWhir_pre_exists` (`ZK5End.PreEnd`):
   the same with a pre-proof phase (the distinguisher's queries before the proof, its statement and witness chosen
   after them), within `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre`; `zeroKnowledge_of_pre`: it
-  contains the one-proof statement.
+  contains the one-proof statement. `zeroKnowledge_plainWhir_multi`, `zeroKnowledge_plainWhir_multi_exists`
+  (`ZK5End.MultiEnd`): several proofs under one permutation, up to `k` proof requests interleaved with `Q` calls,
+  within `ζMulti k Q = k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, `N = 2 Q + k · 2^32 ≤ 2^64`: about
+  `k² · 2^-87 + k · Q · 2^-118`, meaningful for moderate `k` only (about `2^-38` at `k = 2^20`, `Q = 2^60`; vacuous
+  past `k = 2^32`). The 119 bits as `Q/ε` are for one proof.
 * `simulationExtractable`, `simulationExtractable_exists`, `seExperiment5_view` (`SE5`): simulation-extractability
   with **no hypothesis**, the challenge proof verified without the simulator's programmed edges; error
   `(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` for `Q + k · 2^32 ≤ 2^63` (`k` simulated proofs, `Q` calls). Not
@@ -147,8 +151,8 @@ tighter count is `zeroKnowledge_unconditional'` (`zeroKnowledge_plainWhir` witho
 
 **Scope.** `ZeroKnowledgeWith5` is about one proof, made from an empty permutation, the distinguisher's queries all
 after it: the statement and witness are quantified over all, but fixed before `π` is sampled (independent of it);
-there are no queries before the proof, no second proof under the same `π`, and no simulation-extractability. The model
-is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
+there are no queries before the proof and no second proof under the same `π` (those are `zeroKnowledge_plainWhir_pre`
+and `zeroKnowledge_plainWhir_multi`; simulation-extractability is `simulationExtractable`). The model is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
 (`progOracle`); the relation uses the real Keccak-256. The prover's coins (the masks and the padding rows' words) are
 uniform here; the Rust derives them with ChaCha12 keyed by a Keccak-256 KDF (`Randomness::derive`), so deployed zero
 knowledge is computational (ChaCha12 as a PRF, and the KDF uses the Keccak-f the model idealises). -/
@@ -182,7 +186,7 @@ theorem εReveal_le : εReveal ≤ ((2 : ℝ≥0∞) ^ 124)⁻¹ := by
 `ζ Q ≤ (Q + 2^46) · 2^-119 + (Q + 2^46)² · 2^-195 + 2^-123`, about `2^-73 + Q · 2^-119`. The floor `2^-73` is the
 grinding of `λ` (`PreLam`'s `(Q + 1)` factor, `2^-124` a call, four times in each step's chain) charged on the
 reductions' calls after the tested table's commitment: in `T`'s step these include `W`'s opening and the index's
-opening, about `2^45` calls each (mostly the proofs of work); see `formal/ZK5End/README.md`, "The bound". -/
+opening, about `2^45` calls each (mostly the proofs of work); see `formal/ZK5End/README.md`, "The theorem". -/
 theorem zkBound_le (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
     V5z.StepWT.GlueW.ζW V5z.Assemble.εOneW Q + (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) +
         εReveal ≤
@@ -218,8 +222,8 @@ this theorem without them.
 
 **Scope.** `ZeroKnowledgeWith5` is about one proof, made from an empty permutation, the distinguisher's queries all
 after it: the statement and witness are quantified over all, but fixed before `π` is sampled (independent of it);
-there are no queries before the proof, no second proof under the same `π`, and no simulation-extractability. The model
-is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
+there are no queries before the proof and no second proof under the same `π` (those are `zeroKnowledge_plainWhir_pre`
+and `zeroKnowledge_plainWhir_multi`; simulation-extractability is `simulationExtractable`). The model is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
 (`progOracle`); the relation uses the real Keccak-256. The prover's coins (the masks and the padding rows' words) are
 uniform here; the Rust derives them with ChaCha12 keyed by a Keccak-256 KDF (`Randomness::derive`), so deployed zero
 knowledge is computational (ChaCha12 as a PRF, and the KDF uses the Keccak-f the model idealises). -/
@@ -267,8 +271,8 @@ in closed form `zkBound_le'`: for `Q ≤ 2^64` at most `(Q + 2^30) · 2^-119 + (
 
 **Scope.** `ZeroKnowledgeWith5` is about one proof, made from an empty permutation, the distinguisher's queries all
 after it: the statement and witness are quantified over all, but fixed before `π` is sampled (independent of it);
-there are no queries before the proof, no second proof under the same `π`, and no simulation-extractability. The model
-is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
+there are no queries before the proof and no second proof under the same `π` (those are `zeroKnowledge_plainWhir_pre`
+and `zeroKnowledge_plainWhir_multi`; simulation-extractability is `simulationExtractable`). The model is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
 (`progOracle`); the relation uses the real Keccak-256. The prover's coins (the masks and the padding rows' words) are
 uniform here; the Rust derives them with ChaCha12 keyed by a Keccak-256 KDF (`Randomness::derive`), so deployed zero
 knowledge is computational (ChaCha12 as a PRF, and the KDF uses the Keccak-f the model idealises). -/
@@ -301,13 +305,11 @@ layouts) or `simulator5` (its oracle `progOracle` answering both phases); then t
 `Q` calls, on the proof. The two verdicts are within `ζPre Qpre Q`, in closed form `zeroKnowledge_plainWhir_pre_exists`:
 for `Q + Qpre ≤ 2^64`, `N = Q + Qpre`, at most `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109` (the pre-proof
 calls count as the post-proof ones). It contains `zeroKnowledge_plainWhir`'s statement (`zeroKnowledge_of_pre`: the
-pre-proof phase that returns a fixed statement and witness). `zeroKnowledge_plainWhir_multi`,
-  `zeroKnowledge_plainWhir_multi_exists` (`ZK5End.MultiEnd`): several proofs under one permutation, up to `k` proof
-  requests interleaved with `Q` calls, within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`,
-  `N = 2 Q + k · 2^32 ≤ 2^64`.
+pre-proof phase that returns a fixed statement and witness).
 
 **Scope.** One proof; the distinguisher's queries before and after it, the statement and witness chosen adaptively
-after the pre-proof queries; no second proof under the same `π`, no simulation-extractability. The model and the
+after the pre-proof queries. Several proofs under one `π`: `zeroKnowledge_plainWhir_multi`, which applies this theorem
+once a proof; simulation-extractability: `simulationExtractable`. The model and the
 coins are as in `zeroKnowledge_plainWhir` (a lazily sampled uniform permutation of Keccak-f[1600], programmed by the
 simulator; the prover's coins uniform, the Rust's from ChaCha12 under a Keccak-256 KDF, so deployed zero knowledge is
 computational). -/
@@ -346,7 +348,8 @@ fresh uniform coins), all against one lazily sampled permutation; in the ideal w
 every call (the distinguisher's and the simulations') answered by `progOracle` from one shared state; a request
 outside the relation is answered `none` in both. The verdicts are within `V5z.Multi.ζMulti k Q`, in closed form
 `zeroKnowledge_plainWhir_multi_exists`: `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)` with
-`N = 2 Q + k · 2^32 ≤ 2^64`. Proof: a hybrid over the proofs (the first `j` real, the rest simulated), each step the
+`N = 2 Q + k · 2^32 ≤ 2^64`, about `k² · 2^-87 + k · Q · 2^-118`: meaningful for moderate `k` only (about `2^-38` at
+`k = 2^20`, `Q = 2^60`), vacuous past `k = 2^32` (`ζMulti = 1` there). The 119 bits as `Q/ε` are for one proof. Proof: a hybrid over the proofs (the first `j` real, the rest simulated), each step the
 pre-proof theorem `zeroKnowledge_plainWhir_pre` (the earlier proofs real, so the pre-proof phase is a computation of
 the model; the later simulated proofs' programming kept privately in the post-proof phase, `V5z.Multi.emulRun`, within
 `2^-111`).
@@ -363,14 +366,16 @@ theorem zeroKnowledge_plainWhir_multi (hW : C5.WiringCheck5) :
 
 /-- **`zeroKnowledge_plainWhir_multi` with its error in closed form**: given `WiringCheck5`, v5z over plain WHIR is
 zero knowledge for several proofs under one permutation within some `ζ` with, for `N = 2 Q + k · 2^32 ≤ 2^64`,
-`ζ k Q ≤ k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`. -/
+`ζ k Q ≤ k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, about `k² · 2^-87 + k · Q · 2^-118` (meaningful
+for moderate `k` only; vacuous past `k = 2^32`). -/
 theorem zeroKnowledge_plainWhir_multi_exists (hW : C5.WiringCheck5) :
     ∃ ζ : ℕ → ℕ → ℝ≥0∞,
       (∀ k Q, 2 * Q + k * 2 ^ 32 ≤ 2 ^ 64 → ζ k Q ≤ (k : ℝ≥0∞) *
         ((((2 * Q + k * 2 ^ 32 : ℕ) : ℝ≥0∞) + 2 ^ 30) * ((2 : ℝ≥0∞) ^ 119)⁻¹ +
           (((2 * Q + k * 2 ^ 32 : ℕ) : ℝ≥0∞) + 2 ^ 30) ^ 2 * ((2 : ℝ≥0∞) ^ 195)⁻¹ + ((2 : ℝ≥0∞) ^ 108)⁻¹)) ∧
       V5z.Multi.ZeroKnowledgeMulti5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle ζ :=
-  ⟨V5z.Multi.ζMulti, fun k Q h ↦ by unfold V5z.Multi.ζMulti; rw [ite_eq_left_iff.mpr (fun h' ↦ absurd h h')], zeroKnowledge_plainWhir_multi hW⟩
+  ⟨V5z.Multi.ζMulti, fun k Q h ↦ by unfold V5z.Multi.ζMulti; rw [ite_eq_left_iff.mpr (fun h' ↦ absurd h h')],
+    zeroKnowledge_plainWhir_multi hW⟩
 
 /-- **v5z is simulation-extractable, the challenge proof verified on the permutation's own edges**
 (`V5z.SE.simulationExtractable`, `formal/SE5`), with **no hypothesis** (not even `WiringCheck5`). The adversary
@@ -677,3 +682,15 @@ end V5z.End
 /-- info: 'V5z.End.seExperiment5_view' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.seExperiment5_view
+
+/-- info: 'V5z.End.completenessBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.completenessBound
+
+/-- info: 'V5z.End.εReveal_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.εReveal_le
+
+/-- info: 'V5z.End.εRevealBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.εRevealBad_le

@@ -91,15 +91,6 @@ theorem exists_not_mem_of_length_lt [Fintype S] {l : List S} (hl : l.length < Fi
 
 end Lookup
 
-/-- **A fresh draw avoids the list** where the list misses a point (the instances read off the draw). -/
-theorem not_mem_of_mem_support_uniformAvoiding {S : Type} {_ : DecidableEq S} {_ : Fintype S}
-    {_ : SampleableType S} {l : List S} (h : ∃ y, y ∉ l) {x : S} (hx : x ∈ support (uniformAvoiding l)) :
-    x ∉ l := by
-  unfold uniformAvoiding at hx
-  rw [dif_pos h, support_map] at hx
-  obtain ⟨a, -, rfl⟩ := hx
-  exact a.2
-
 set_option linter.constructorNameAsVariable false in
 /-- **A call of the simulator's oracle keeps the recorded forward answers**, the state having fewer than
 `|KeccakState|` edges. -/
@@ -454,24 +445,6 @@ theorem keeps_pure {α : Type} (x : α) (s : SimState) :
   simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at ho
   subst ho
   exact Keeps.refl s
-
-theorem forwardLookup_append_of_some {l m : PermutationEdges KeccakState} {x y : KeccakState}
-    (h : forwardLookup l x = some y) : forwardLookup (l ++ m) x = some y := by
-  induction l with
-  | nil => cases h
-  | cons e l ih =>
-    obtain ⟨a, b⟩ := e
-    by_cases hax : a = x
-    · simpa [List.cons_append, forwardLookup, hax] using h
-    · simp only [List.cons_append, forwardLookup, hax, ↓reduceIte] at h ⊢
-      exact ih h
-
-/-- **Programming edges behind the state's own keeps the recorded answers** where nothing was programmed before. -/
-theorem keeps_program_nil (s : SimState) (R : PermutationEdges KeccakState) (h : s.2 = []) :
-    Keeps s (s.1, R ++ s.2) := by
-  intro x y hxy
-  rw [h, List.append_nil] at hxy
-  exact forwardLookup_append_of_some hxy
 
 /-- A computation over one function, run by the simulator's `π`, keeps the recorded answers. -/
 theorem keeps_simImpl {α : Type} (X : OracleComp (KeccakState →ₒ KeccakState) α) (s : SimState) :

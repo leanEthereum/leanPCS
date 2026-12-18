@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Transcribed from `crates/membership/quotient/src/v5z/{prover,layout}.rs` (`Randomness`, `masked_witness`,
--- `kernel_table`): what of a proof is random. The fields are leanerVM's (`Statement/Field.lean`, branch `mumbai`,
+-- `kernel_masks`): what of a proof is random. The fields are leanerVM's (`Statement/Field.lean`, branch `mumbai`,
 -- commit 6175f1a0, MIT OR Apache-2.0).
 import Statement.Field
 

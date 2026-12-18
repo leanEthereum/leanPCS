@@ -31,8 +31,7 @@ values `X, C, Y, V` take every value with at least `1 − |K|^11/|K|^padRows` ti
 **The one hypothesis** (`PadFits`): `usedRows + padRows ≤ 2^22` for the deployed circuit, i.e.
 `Kc5Circuit.usedR ≤ V5zCore.usedRows = 3,878,615` (`padFits_iff`): the circuit's used rows leave the
 `padRows = 315,689` padding rows inside `2^22`. It is proved in the kernel: `Kc5Circuit.usedR_eq_count`
-(`usedR = 3,878,615`, a structural count), which `ZK5End/RowCount.lean` uses for `valuesClose_closed` and
-`zeroKnowledge_plain_closed`.
+(`usedR = 3,878,615`, a structural count), which `ZK5End/RowCount.lean` uses for `valuesClose_closed`.
 -/
 
 set_option linter.unusedSectionVars false
@@ -588,17 +587,6 @@ theorem valuesClose_of (hfit : PadFits) : ValuesClose εRevealBad := by
 /-- **`ValuesClose εRevealBad`**, given that the deployed circuit uses at most `3,878,615` rows. -/
 theorem valuesClose (h : Kc5Circuit.usedR ≤ V5zCore.usedRows) : ValuesClose εRevealBad :=
   valuesClose_of (padFits_iff.2 h)
-
-/-- **v5z is zero knowledge over plain WHIR**, `StepReveal`'s parts with `ValuesClose` discharged: within
-`[εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] + [εRevealBad + εph]`, given `usedR ≤ 3,878,615`
-(`PadFits`), `StepW`, `StepT`, the masks' uniformity (`MaskWUniform`, `MaskTUniform`) and `PhaseGood5`. -/
-theorem zeroKnowledge_plain_values {QpW QpT : ℕ} {εph : ℝ≥0∞} {GW GT : List E → Prop}
-    (hU : Kc5Circuit.usedR ≤ V5zCore.usedRows)
-    (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK)
-    (hW : MaskWUniform GW) (hT : MaskTUniform GT) (hp : PhaseGood5 εph (Good5 GW GT)) :
-    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
-      (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) + (εRevealBad + εph)) :=
-  zeroKnowledge_plain_parts hWs hTs hW hT (valuesClose hU) hp
 
 end
 

@@ -138,9 +138,6 @@ def KCondsBlock {m nq : ℕ} (c : OpenCoins 28 m nq) (p : Fin 25 → E) (π : �
 
 theorem Q_lt {m nq : ℕ} (c : OpenCoins 28 m nq) (j : Fin nq) : (c.Q j : ℕ) < 2 ^ 23 := (c.Q j).isLt
 
-theorem lineV_zero (wx : Fin 20 → E) (wf : Fin 2 → E) (L : Fin 6 → E) : lineV 0 wx wf L = 0 := by
-  simp [lineV, phi]
-
 /-- The construction, at the coins, as a table: for a table `t₀` vanishing at the claim point and row targets `τ`,
 mask coordinates `r` with the view's `f₁`, its lane line points and its answers zero for `t₀ + maskOf r`, and its
 rows as the construction sets them. -/

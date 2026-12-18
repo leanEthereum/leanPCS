@@ -108,12 +108,6 @@ theorem callsF_map {β : Type} (f : α → β) (c : OracleComp (KeccakState →�
   rw [simulateQ_map, StateT.run_map]
   rfl
 
-theorem valF_map {β : Type} (f : α → β) (c : OracleComp (KeccakState →ₒ KeccakState) α) :
-    valF F (f <$> c) = f (valF F c) := by
-  unfold valF
-  rw [simulateQ_map, StateT.run_map]
-  rfl
-
 /-- Keccak-256 and Keccak-f[1600] over `F`, in `Id`. -/
 def idImplK : QueryImpl KeccakCalls Id := fun q ↦ simulateQ (idImpl F) (implP q)
 

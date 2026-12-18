@@ -4,7 +4,6 @@ import PlainZkTable.Compose
 import PlainZkTable.LeafErr
 import PlainZkTable.Theorems
 import PlainZkTable.Numbers
-import PlainZkTable.Axioms
 import PlainZkTable.PrefixCompose
 import PlainZkTable.RepresentCompose
 import PlainZkTable.PairCoins
@@ -22,11 +21,8 @@ import PlainZkTable.AdaptRep
 import PlainZkTable.AdaptRepRun
 import PlainZkTable.CoinsDefs
 import PlainZkTable.CoinsCompose
-import PlainZkTable.CoinsProg
-import PlainZkTable.CoinsCore
 import PlainZkTable.Emulate
 import PlainZkTable.BadSplit
-import PlainZkTable.CoinsAltDefs
 import PlainZkTable.CoinsAltChain
 import PlainZkTable.CoinsAltCore
 import PlainZkTable.CoinsAltCost
@@ -63,16 +59,7 @@ import PlainZkTable.CoinsAltE0b
 import PlainZkTable.CoinsAltE0c
 import PlainZkTable.CoinsAltE0d
 import PlainZkTable.CoinsAltLazyE0
-import PlainZkTable.CoinsAltLazyE0b
 import PlainZkTable.FlagFeed
 import PlainZkTable.FlagPost
 import PlainZkTable.FlagShape
 import PlainZkTable.FlagFacts
-import PlainZkTable.FlagProver
-import PlainZkTable.FlagReveal
-import PlainZkTable.FlagRun
-import PlainZkTable.FlagCoins
-import PlainZkTable.FlagTheorems
-import PlainZkTable.FlagEnd
-import PlainZkTable.CoinsAltUncond
-import PlainZkTable.CoinsAltAdaptStmt

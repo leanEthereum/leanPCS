@@ -61,8 +61,6 @@ answers. -/
 def replay (p : Fin L.dv → E) (t : Table L.n) (qs : List Γ.DQ) : Γ.DS × List Γ.DA :=
   qs.foldl (fun sa d ↦ ((Γ.step p t sa.1 d).2, sa.2 ++ [(Γ.step p t sa.1 d).1])) (Γ.d₀, [])
 
-theorem replay_nil (p : Fin L.dv → E) (t : Table L.n) : Γ.replay p t [] = (Γ.d₀, []) := rfl
-
 theorem replay_concat (p : Fin L.dv → E) (t : Table L.n) (qs : List Γ.DQ) (d : Γ.DQ) :
     Γ.replay p t (qs ++ [d]) = ((Γ.step p t (Γ.replay p t qs).1 d).2,
       (Γ.replay p t qs).2 ++ [(Γ.step p t (Γ.replay p t qs).1 d).1]) := by

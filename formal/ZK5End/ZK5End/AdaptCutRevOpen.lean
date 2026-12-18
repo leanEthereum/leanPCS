@@ -117,8 +117,6 @@ theorem opened_leaf {H : ℕ} (word : Word) (lv : Array (Array Digest)) (hH : 1 
 
 /-! ### The opened rows -/
 
-theorem treeH_eq_height : treeH L = height L.n := rfl
-
 theorem one_le_treeH : 1 ≤ treeH L := by
   unfold treeH
   rw [PcsQuotient.laneFold, PcsQuotient.logInvRate]

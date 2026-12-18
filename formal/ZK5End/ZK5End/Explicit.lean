@@ -8,7 +8,7 @@ import ZK5End.Defs
 
 `ZeroKnowledgeWith5` bounds no simulator, and the witness is essentially determined by the statement: a simulator
 that *chose* its fake data among all data with the claim's value could choose the witness. So the content of
-`V5z.zeroKnowledge_plain` rests on `simulator5`'s body. Here:
+the zero-knowledge theorems rests on `simulator5`'s body. Here:
 
 * **The two solves meet their specifications.** `fakeData_spec`: the fake data's table (zero mask) has the claim's
   value whenever some data has it; `maskShift_spec`, `fixMask_spec`: the shifted mask gives the committed answer
@@ -45,9 +45,6 @@ theorem dataEval_eq (L : V5zCore.Layout) (pt : List E) (D : Fin L.dataDim → K)
     tableEval (L.table D 0).toArray pt = ((Solve.tabEvalLin L.n pt).comp L.dataOf) D := by
   rw [table_zero]
   rfl
-
-theorem maskEval_eq (L : V5zCore.Layout) (z : List E) (ρ : Fin L.maskDim → K) :
-    tableEval (L.maskOf ρ).toArray z = ((Solve.tabEvalLin L.n z).comp L.maskOf) ρ := rfl
 
 /-- **`fakeData` is the explicit solve** of the data's value map. -/
 theorem fakeData_eq (L : V5zCore.Layout) (pt : List E) (v : E) :
@@ -169,10 +166,6 @@ def simulator5With (fd : FakeDataFn) (ms : MaskShiftFn) (stmt : Statement) :
   let some oσ ← proveClaimWith simPerm nonceFuel indexTree sigmaHat index r.claims.wiring | return none
   let some oT ← simOpenWith fd ms hT r.commitments.table r.claims.copy | return none
   return some ⟨proof, ⟨oW, oσ, oT⟩⟩
-
-theorem fakeTable_eq_with : fakeTable = fakeTableWith fakeData maskShift := rfl
-
-theorem simOpen_eq_with : simOpen = simOpenWith fakeData maskShift := rfl
 
 /-- **`simulator5` factors through the statement and the two explicit solves**: it is the template at `fakeData`
 and `maskShift`, which are `Solve.solveLin` of explicit linear maps (`fakeData_eq`, `maskShift_eq`), each the unique

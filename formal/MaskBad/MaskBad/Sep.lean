@@ -95,8 +95,6 @@ theorem conj_of_iter_eq {x y : E} {s s' : ℕ} (h : (frob K E)^[s] x = (frob K E
 theorem iter_ne_iter_of_not_conj {x y : E} (h : ¬ Conj K x y) (s s' : ℕ) :
     (frob K E)^[s] x ≠ (frob K E)^[s'] y := fun he ↦ h (conj_of_iter_eq he)
 
-theorem frob_ne_self_of_not_inK {x : E} (hx : ¬ InK K x) : frob K E x ≠ x := frob_ne_self_of_notMem hx
-
 /-- Off `K`, `φ^s x = φ^{s'} x` only for `s ≡ s' (mod 3)`. -/
 theorem iter_eq_iter_of_not_inK {x : E} (hx : ¬ InK K x) {s s' : ℕ}
     (h : (frob K E)^[s] x = (frob K E)^[s'] x) : s % 3 = s' % 3 := by

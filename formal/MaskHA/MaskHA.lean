@@ -4,7 +4,6 @@ import MaskHA.Steer
 import MaskHA.Cells
 import MaskHA.Construction
 import MaskHA.Interp
-import MaskHA.Axioms
 
 /-!
 # `MaskHA`: Lemma 3 for `W`'s `h, a` layout (WP-C of `docs/LEAN_V5Z_PLAN.md`)
@@ -17,5 +16,4 @@ import MaskHA.Axioms
 | `Cells.lean` | a table of `e + 7` variables by its cells `(x, h, u)`: `eval_cells'`, `leaf_cells` (rows as `A_u(y) + Ŵ_e(y) B_u(y)`), `fold₁_eq_zero`; the layout's maps by cells (`cell_dataOf`, `cell_maskOf`) and a mask with any cells (`mkMask`) |
 | `Construction.lean` | the conditions `NCondsAt` ((N0)–(N5) as rank conditions), `BlockSpan`; `stage1`, `stage3`, `assemble`; **`cancels`** (`NConds c p → (haLayout (e+7)).Cancels c p`), `wLayout_cancels`; **`blockFree`** ((V5)); **`masksInvisible`** |
 | `Interp.lean` | (N0) outright: lanes of `e` bits interpolate on `≤ 2^e` points (`interp_of_card`, by mumbai's `range_msgPoly` and Lagrange); `qset_interp` (`nq ≤ 2^e`), `qset_insert_interp` |
-| `Axioms.lean` | the axiom checks |
 -/

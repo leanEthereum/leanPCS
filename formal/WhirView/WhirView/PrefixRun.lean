@@ -30,8 +30,6 @@ variable (fuel : ℕ)
 theorem run_bind' {α β : Type} (x : FM α) (f : α → FM β) (s : FS) :
     (x >>= f).run s = (f (x.run s).1).run (x.run s).2 := rfl
 
-theorem run_pure' {α : Type} (a : α) (s : FS) : (pure a : FM α).run s = (a, s) := rfl
-
 /-- A commitment's moves: the tree of the word, then its root's two halves absorbed. -/
 def commitF (sp : Sponge) (ht : ℕ) (w : Word) : FM (Tree × Sponge) := do
   let tree ← buildTreeM fpop ht w

@@ -59,8 +59,6 @@ theorem step_ker {x : E} (h : step x = 0) : InK K x := by
   · exact ⟨0, by rw [h0, map_zero]⟩
   · exact ⟨1, by rw [one_add_eq_zero_iff.1 h1, map_one]⟩
 
-theorem wIter_zero (x : E) : wIter 0 x = x := rfl
-
 theorem wIter_succ (k : ℕ) (x : E) : wIter (k + 1) x = wIter k x * wIter k x + wIter k x := by
   unfold wIter
   rw [Function.iterate_succ_apply']

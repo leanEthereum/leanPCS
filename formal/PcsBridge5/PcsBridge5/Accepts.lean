@@ -32,8 +32,6 @@ theorem y3_not_mem_range : y3 ∉ Set.range (algebraMap K E) := by
   simp only [e1, one_ne_zero, ite_false, Matrix.cons_val_one, add_zero] at h
   exact one_ne_zero h.symm
 
-theorem lengths_of_claims (q : List E) (h : q.length = 23) (r : E) : (q ++ [r]).length = 24 := by simp [h]
-
 /-- The challenge of claims that exist is not degenerate. -/
 theorem nondeg_of_claims {stmt : PcsQuotient.Statement} {α s c0 c23 r nU nV : E} {vals : Fin 4 → E}
     {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s c0 c23 r vals nU nV = some cl) :

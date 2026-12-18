@@ -249,20 +249,6 @@ theorem maskTUniform : MaskTUniform GT := by
 theorem revealMass5_good {δ : ℝ≥0∞} (hV : ValuesClose δ) : RevealMass5 δ (Good5 GW GT) :=
   revealMass5_of maskWUniform maskTUniform hV
 
-/-- **`StepReveal` with the masks' parts discharged**: from `ValuesClose δ` and `PhaseGood5 εph (Good5 GW GT)`. -/
-theorem stepReveal_masks {δ εph : ℝ≥0∞} (hV : ValuesClose δ) (hp : PhaseGood5 εph (Good5 GW GT)) :
-    StepReveal fun _ ↦ δ + εph :=
-  stepReveal_parts maskWUniform maskTUniform hV hp
-
-/-- **v5z is zero knowledge over plain WHIR, `MaskWUniform`, `MaskTUniform` discharged**: the hypotheses left are
-`StepW`, `StepT`, `ValuesClose εRevealBad` and `PhaseGood5 εph (Good5 GW GT)`. -/
-theorem zeroKnowledge_plain_masks {QpW QpT : ℕ} {εph : ℝ≥0∞}
-    (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK)
-    (hV : ValuesClose εRevealBad) (hp : PhaseGood5 εph (Good5 GW GT)) :
-    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
-      (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) + (εRevealBad + εph)) :=
-  zeroKnowledge_plain_parts hWs hTs maskWUniform maskTUniform hV hp
-
 /-! ## The bad mass of uniform out-of-domain points -/
 
 theorem prEvent_inK (n i : ℕ) (hi : i < n) :

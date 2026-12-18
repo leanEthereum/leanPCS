@@ -114,7 +114,7 @@ structure Consts where
 vectors. -/
 def region : ℕ := 11
 
-/-- **`domain::coordinates`**: `b[0] = 1`, `b[d] = Σ_{e = 1}^{d} beta[e] · b[d − e]` (the Rust's
+/-- **`domain::coordinates`** (removed with the earlier protocol's Rust; on `main`, `c990b3ee`): `b[0] = 1`, `b[d] = Σ_{e = 1}^{d} beta[e] · b[d − e]` (the Rust's
 fold over `1..=d`, here as a sum; index `d + 1` written with `e + 1`). -/
 def coordinates (beta : ℕ → K) : ℕ → K
   | 0 => 1

@@ -90,10 +90,6 @@ theorem exists_combo (w : Fin 3 → E) (hw : LinearIndependent K w) (e : E) :
   rw [coe_basisOfLinearIndependentOfCardEqFinrank, Algebra.smul_def]
   rfl
 
-/-- `K`-independent elements are distinct: the index map is injective. -/
-theorem eq_of_li {w : Fin 3 → E} (hw : LinearIndependent K w) {i j : Fin 3} (h : w i = w j) : i = j :=
-  hw.injective h
-
 /-- **The annihilator of the conjugates, by `K`-relations** (Lemma 4 (c), explicit): with the trace-dual basis
 `b`, `θ`, an `ℓ` with `Σ_u ℓ_u φ^t(w_u) = 0` (`t < 3`) is `Σ_i ofK(ν^i_u) b_i`, `ν^i_u = trK(θ_i ℓ_u)` a relation of
 `w`. -/
@@ -179,9 +175,6 @@ theorem lineV_kapGrid_eq_zero {wf : Fin 2 → E} (h : eκ wf = 0) (A : Pos → L
     (L : Fin 6 → E) : lineV (kapGrid A) wx wf L = 0 := by
   rw [lineV_kapGrid, h, zero_mul]
 
-theorem kapGrid_add (A A' : Pos → Lane → K) : kapGrid (A + A') = kapGrid A + kapGrid A' := by
-  funext x f u; simp [kapGrid, mul_add]
-
 theorem InM_kapGrid {A : Pos → Lane → K} (h : ∀ x u, groupHigh u → posHigh x → A x u = 0) :
     InM (kapGrid A) := by
   refine ⟨fun x f u _ ↦ by simp [kapGrid, κ_slot0], fun x f u hu hx ↦ by simp [kapGrid, h x u hu hx]⟩
@@ -212,9 +205,6 @@ theorem lineV_oddGrid (S : Pos → Slot → (Fin 5 → Bool) → K) (wx : Fin 20
       ∑ f, cubeEq wf f * ∑ x, cubeEq wx x * ofK (S x f g) := by
   rw [lineV, sum_lane]
   simp [phi, oddGrid]
-
-theorem oddGrid_add (S S' : Pos → Slot → (Fin 5 → Bool) → K) : oddGrid (S + S') = oddGrid S + oddGrid S' := by
-  funext x f u; by_cases h : u 0 = true <;> simp [oddGrid, h]
 
 theorem InM_oddGrid {S : Pos → Slot → (Fin 5 → Bool) → K}
     (h : ∀ x f g, groupHigh (Fin.cons true g) → posHigh x → S x f g = 0) : InM (oddGrid S) := by

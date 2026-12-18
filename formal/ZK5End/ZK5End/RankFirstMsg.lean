@@ -154,10 +154,6 @@ open V5z.MaskUniform
 def ansPairLin (L : V5zCore.Layout) (z : Fin L.n → E) : (Fin L.maskDim → K) →ₗ[K] E × E :=
   LinearMap.prod (ansLin L (List.ofFn z)) (ansLin L (List.ofFn (setA z 0)))
 
-theorem ansPairLin_apply (L : V5zCore.Layout) (z : Fin L.n → E) (r : Fin L.maskDim → K) :
-    ansPairLin L z r = (tableEval (L.maskOf r).toArray (List.ofFn z),
-      tableEval (L.maskOf r).toArray (List.ofFn (setA z 0))) := rfl
-
 /-- A linear map onto `E × E` from the directions `(e, 0)` and onto the second coordinate. -/
 theorem surjective_pair {M : Type*} [AddCommGroup M] [Module K M] (Φ : M →ₗ[K] E × E)
     (h1 : ∀ e : E, (e, (0 : E)) ∈ Set.range Φ) (h2 : Function.Surjective ((LinearMap.snd K E E).comp Φ)) :

@@ -95,7 +95,8 @@ def RandomShape.row : RandomShape → Row
   | .select => ⟨.free, .free, .zero⟩
   | .pass => ⟨.one, .free, .free⟩
 
-/-- `RandomShape::cells`: the row's four cells for its words. -/
+/-- `RandomShape::cells` (removed with the earlier protocol's Rust; on `main`, `c990b3ee`): the row's four cells for
+its words. -/
 def RandomShape.cells : RandomShape → K → K → K × K × K × K
   | .sum, r, s => (0, r, s, r + s)
   | .select, r, s => (s, r, 0, r)

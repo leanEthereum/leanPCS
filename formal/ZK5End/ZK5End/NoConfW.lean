@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (WP-P, `StepW` with `T` simulated first): `NoConfBoundW` discharged, the last hypothesis of `W`'s step
--- reduction (`AdaptGlueW.lean`). The uniform-word counting follows `MaskUniform.lean`'s `prEvent_affine`.
+-- New here (WP-P, `StepW` with `T` simulated first): the conflicts of `T`'s programmed leaves with the run's edges, for
+-- `W`'s step (`WFilterConf.lean`). The uniform-word counting follows `MaskUniform.lean`'s `prEvent_affine`.
 import ZK5End.AdaptGlueW
 import ZK5End.AdaptCutYs
 import ZK5End.MaskUniform
@@ -27,15 +27,13 @@ is the leaf's first block (`keccakChain.start`). So a conflict is (`conf_cases`)
   digests (`digestsOf_modYs`), hence the commitment's run (`tCommit_deq`), and the whole run moves `ys` alone
   (`bodyX_map`): `run_shift`. Averaged over `H` the capacity is uniform given the run: `2 · |edges| · 2^-512`
   (`capBad_le`).
-* **an opened leaf's first block on an edge's input** (`StartBad`): **a hypothesis** (`StartBoundW ρ`). `simOpen`
-  runs `T`'s prover on the fake table before programming the opened leaves, so the edges depend on the table (the
-  earlier argument, the fake table drawn last, no longer applies). What it needs: the environment's edges, drawn
-  before the table, are met by a leaf's first block with mass `|E| · 2^-1088` each (`prEvent_start_le`, kept), and
-  `T`'s prover's calls do not hit an opened leaf's first input (a Schwartz–Zippel bound over the folding challenges).
+* **an opened leaf's first block on an edge's input** (`StartBad`). `simOpen` runs `T`'s prover on the fake table
+  before programming the opened leaves, so the edges depend on the table. The environment's edges, drawn before the
+  table, are met by a leaf's first block with mass `|E| · 2^-1088` each (`prEvent_start_le`); `T`'s prover's own edges
+  are logged and kept in front of the leaves (`WFilterLog`, `WFilterConf`), so they cost nothing.
 
-**`noConfBoundW_of_start : StartBoundW ρ → Monotone ρ → NoConfBoundW qoT (κW ρ)`**,
-`κW ρ Q = ρ (Q + cW) + (Q + cW) · 8 · 2^23 · 2^-512` (`κW_le`: `≤ ρ (Q + cW) + (Q + 2^48) · 2^-486`), and
-**`stepW_closed`**: `StepW` from `C5.WiringCheck5`, `AdaptOne wLayout` and `StartBoundW ρ`.
+The bound: `κW ρ Q = ρ (Q + cW) + (Q + cW) · 8 · 2^23 · 2^-512` (`κW_le`: `≤ ρ (Q + cW) + (Q + 2^48) · 2^-486`), `ρ`
+the first blocks' term (`NoConfStart.ρW`).
 -/
 
 open OracleComp OracleSpec Common
@@ -592,7 +590,7 @@ theorem capBad_le (mid₁ : σ₁ → Commitment → OracleComp RandomPermutatio
         _ ≤ Lb * (2 * c64 ^ 8) := by gcongr
     · exact le_trans (prEvent_mono _ _ (fun _ ↦ False) fun H h ↦ hG h.2) (by simp)
 
-/-! ### The first blocks: generic lemmas (for `StartBoundW`) -/
+/-! ### The first blocks: generic lemmas -/
 
 /-- **The run's last step** taken out of `bodyX`. -/
 theorem bodyX_bindK (simX : Bool) {σ γ γ' : Type} (D : Fin wLayout.dataDim → K)
@@ -689,90 +687,15 @@ theorem prEvent_start_le (L : V5zCore.Layout) (hL : L.n ≤ 64) (D : Fin L.dataD
     _ ≤ ∑ _a : E, c64 ^ 17 := Finset.sum_le_sum fun a _ ↦ hone _
     _ = Fintype.card E * c64 ^ 17 := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
 
-/-- **The opened leaves' first blocks on the edges' inputs**, a hypothesis: in either world, from any state, with
-at most `Lb` edges (the run's and the programmed ones), an opened leaf's first input is an edge's input with
-probability at most `ρ Lb`. The edges are the environment's (drawn before `T`'s fake table: `prEvent_start_le`
-bounds each by `|E| · 2^-1088` a leaf) and `T`'s prover's (functions of the table: the prover's queries must not
-hit an opened leaf's first input, a Schwartz–Zippel bound over the folding challenges). -/
-def StartBoundW (ρ : ℕ → ℝ≥0∞) : Prop :=
-  ∀ {σ₁ σ₂ σ₃ σ₄ : Type}
-    (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
-    (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
-    (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
-    (simW : Bool) (st₁ : σ₁) (D : Fin wLayout.dataDim → K) (s : SimState) (Lb : ℕ),
-    Pr{let z ← (bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁)).run s}[StartBad z ∧ Good Lb z] ≤ ρ Lb
-
 /-! ### The bound -/
 
 end
 
-/-- **The leaves' conflicts' bound**: the opened leaves' first blocks (`ρ` at `Q + cW` edges, `StartBoundW`), and
+/-- **The leaves' conflicts' bound**: the opened leaves' first blocks (`ρ` at `Q + cW` edges), and
 at most `Q + cW` edges (the environment's calls and `W`'s and `T`'s operations and programmed leaves), each met by
 one of the `4 · 2^23` chain answers' capacities, input or output, with mass `2 · c64^8` (`2^-511`). -/
 noncomputable def κW (ρ : ℕ → ℝ≥0∞) (Q : ℕ) : ℝ≥0∞ :=
   ρ (Q + cW) + ((Q + cW : ℕ) : ℝ≥0∞) * ((2 ^ height tLayout.n : ℕ) * (4 * (2 * c64 ^ 8)))
-
-set_option linter.constructorNameAsVariable false in
-/-- **`NoConfBoundW` from the opened leaves' first blocks' bound**: `T`'s leaves conflict with the run's edges or
-`W`'s programmed leaves with probability at most `κW ρ Q`, in either world. -/
-theorem noConfBoundW_of_start {ρ : ℕ → ℝ≥0∞} (hS : StartBoundW ρ) (hρ : Monotone ρ) :
-    NoConfBoundW qoT (κW ρ) := by
-  intro σ₁ σ₂ σ₃ σ₄ mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀
-  have hqc : ∀ tt, QCR (tCommitM tt) qoT := fun tt ↦
-    (queryCost_tCommitM tt).mono (tCommit_le_comCost.trans (le_max_left _ _))
-  have hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
-      QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) qoT := fun tree t c cl hv ↦
-    (queryCost_proveClaimWithT tree t c cl hv).mono (le_max_right _ _)
-  have hI := inv_bodyX post₁ hqc hqo mid₁ mid₂ h₂ h₃ h₄ hs₂ hs₄ simW y.1 y.2
-  unfold Inv at hI
-  have hI2 := hI (E₀, [])
-  set Lb := Qp + (E2ECompleteness.Pcs.Cost.comCost wLayout.n + (Q₂ + (qoT + Q₃)) +
-    (V5zCore.PlainZkTable.qpo wLayout.n + (Q₄ + qoT))) + 4 * 2 ^ height wLayout.n with hLb
-  have hcap : ∀ i ∈ Finset.range (2 ^ height tLayout.n), ∀ k : Fin 4,
-      Pr{let z ← (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, [])}[CapBad i k z ∧ Good Lb z] ≤
-        Lb * (2 * c64 ^ 8) := fun i hi k ↦
-    capBad_le post₁ mid₁ mid₂ simW y.1 y.2 (E₀, []) _ rfl (Finset.mem_range.1 hi) k Lb
-  have hstart := hS mid₁ mid₂ post₁ simW y.1 y.2 (E₀, []) Lb
-  generalize (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, []) = R at hI2 hcap hstart ⊢
-  have hGood : ∀ z ∈ support R, Good Lb z := by
-    intro z hz
-    obtain ⟨h1, h2, -⟩ := hI2 z hz
-    simp only [List.length_nil, zero_add] at h1 h2
-    simp only [Good, List.length_append]
-    rw [hLb]
-    generalize E2ECompleteness.Pcs.Cost.comCost wLayout.n + (Q₂ + (qoT + Q₃)) +
-      (V5zCore.PlainZkTable.qpo wLayout.n + (Q₄ + qoT)) = A at h1 ⊢
-    generalize 4 * 2 ^ height wLayout.n = B at h2 ⊢
-    omega
-  have hLbQ : Lb ≤ Q + cW := by
-    rw [hLb, cW]
-    generalize E2ECompleteness.Pcs.Cost.comCost wLayout.n = a at *
-    generalize V5zCore.PlainZkTable.qpo wLayout.n = b at *
-    generalize 4 * 2 ^ height wLayout.n = c at *
-    generalize 4 * 2 ^ height tLayout.n = d at *
-    generalize qoT = e at *
-    omega
-  calc Pr{let z ← R}[ConfT z]
-      ≤ Pr{let z ← R}[(StartBad z ∧ Good Lb z) ∨
-          ∃ i ∈ Finset.range (2 ^ height tLayout.n), ∃ k : Fin 4, CapBad i k z ∧ Good Lb z] :=
-        prEvent_mono_of_support _ _ _ fun z hz h ↦ by
-          rcases conf_cases z h with h | ⟨i, hi, k, hk⟩
-          · exact Or.inl ⟨h, hGood z hz⟩
-          · exact Or.inr ⟨i, hi, k, hk, hGood z hz⟩
-    _ ≤ Pr{let z ← R}[StartBad z ∧ Good Lb z] +
-          Pr{let z ← R}[∃ i ∈ Finset.range (2 ^ height tLayout.n), ∃ k : Fin 4, CapBad i k z ∧ Good Lb z] :=
-        prEvent_or_le _ _ _
-    _ ≤ ρ Lb + ∑ _i ∈ Finset.range (2 ^ height tLayout.n), ∑ _k : Fin 4, (Lb : ℝ≥0∞) * (2 * c64 ^ 8) := by
-        refine add_le_add hstart ((prEvent_exists_finset_le _ _ _).trans (Finset.sum_le_sum fun i hi ↦
-          (prEvent_exists_le _ _).trans (Finset.sum_le_sum fun k _ ↦ hcap i hi k)))
-    _ = ρ Lb + (Lb : ℝ≥0∞) * ((2 ^ height tLayout.n : ℕ) * (4 * (2 * c64 ^ 8))) := by
-        simp only [Finset.sum_const, Finset.card_range, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
-          Nat.cast_ofNat]
-        ring
-    _ ≤ κW ρ Q := by
-        unfold κW
-        gcongr
-        exact hρ hLbQ
 
 /-- **`cW < 2^48`.** -/
 theorem cW_lt : cW < 2 ^ 48 := by
@@ -800,27 +723,12 @@ theorem κW_le (ρ : ℕ → ℝ≥0∞) (Q : ℕ) : κW ρ Q ≤ ρ (Q + cW) + 
   rw [hc, hN, e2]
   gcongr
 
-/-- **`StepW` from `C5.WiringCheck5`, `AdaptOne wLayout` and the opened leaves' first blocks' bound**: the leaves'
-conflicts bounded by `κW ρ`. -/
-theorem stepW_closed (hW : C5.WiringCheck5) {ε : ℕ → ℝ≥0∞} (hA : ∀ Qpre, AdaptOne wLayout goodW ε Qpre)
-    {ρ : ℕ → ℝ≥0∞} (hS : StartBoundW ρ) (hρ : Monotone ρ) :
-    StepW fun Q ↦ epsW ε (κW ρ) (4 * Q + QrWT) + δT :=
-  stepW_of_noConf hW hA (noConfBoundW_of_start hS hρ)
-
 end V5z.StepWT.GlueW
 
 /-- info: 'V5z.StepWT.GlueW.run_shift' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.run_shift
 
-/-- info: 'V5z.StepWT.GlueW.noConfBoundW_of_start' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms V5z.StepWT.GlueW.noConfBoundW_of_start
-
 /-- info: 'V5z.StepWT.GlueW.κW_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.κW_le
-
-/-- info: 'V5z.StepWT.GlueW.stepW_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms V5z.StepWT.GlueW.stepW_closed

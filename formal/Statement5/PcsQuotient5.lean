@@ -8,4 +8,3 @@ import PcsQuotient5.Index
 import PcsQuotient5.Prover
 import PcsQuotient5.Random
 import PcsQuotient5.Bridge
-import PcsQuotient5.Axioms

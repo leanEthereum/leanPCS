@@ -497,12 +497,6 @@ theorem idealPreFacts (μ : ℕ) (hh : 1 ≤ height μ) : IdealPreFacts μ (εro
   unfold εrootPre
   gcongr
 
-theorem εrootPre_W (Qpre : ℕ) : εrootPre wLayout.n Qpre = ((Qpre + 2 ^ 21 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 192)⁻¹ := by
-  rw [εrootPre, show wLayout.n = 26 from rfl, height_26, pmax_eq]
-
-theorem εrootPre_T (Qpre : ℕ) : εrootPre tLayout.n Qpre = ((Qpre + 2 ^ 23 : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 192)⁻¹ := by
-  rw [εrootPre, show tLayout.n = 28 from rfl, height_28, pmax_eq]
-
 /-- **`W`'s facts** (`μ = 26`, `height 21`). -/
 theorem idealPreFacts_W : IdealPreFacts wLayout.n (εrootPre wLayout.n) :=
   idealPreFacts _ (by rw [show wLayout.n = 26 from rfl, height_26]; omega)

@@ -17,7 +17,6 @@ import ZK5End.PhaseGoodIdeal
   `Pr[z ∉ GW] ≤ εW`, `Pr[z ∉ GT] ≤ εT` at uniform points: the simulator's phase is the real run of
   `phaseSimF` (`phase_run_eq`), within `badB` of its ideal run (`close`), whose bad mass is at most
   `εW + εT + 2^-128` (`ideal_bad_le`).
-* **`zeroKnowledge_plain_phase`**: `zeroKnowledge_plain_parts` with `PhaseGood5` discharged.
 -/
 
 namespace V5z
@@ -273,18 +272,6 @@ theorem phaseGood5 {GW GT : List E → Prop} {εW εT : ℝ≥0∞}
   · exact ideal_bad_le stmt hGW hGT _
   · exact badB_phaseSimF stmt []
 
-/-- **v5z is zero knowledge over plain WHIR, `PhaseGood5` discharged**: `zeroKnowledge_plain_parts` at
-`εph = εW + εT + 2^-128 + εfsSim` (`εfsSim ≤ 2^-160`), `εW`, `εT` the masses of the bad out-of-domain points. -/
-theorem zeroKnowledge_plain_phase {QpW QpT : ℕ} {εW εT : ℝ≥0∞} {GW GT : List E → Prop}
-    (hWs : StepW fun Q ↦ εMerkle QpW Q + εBad + εSinK) (hTs : StepT fun Q ↦ εMerkle QpT Q + εBad + εSinK)
-    (hW : MaskWUniform GW) (hT : MaskTUniform GT) (hV : ValuesClose εRevealBad)
-    (hGW : Pr{let z ← iidE (circuit5.cellVars + 2)}[¬ GW z] ≤ εW)
-    (hGT : Pr{let z ← iidE (circuit5.cellVars + 4)}[¬ GT z] ≤ εT) :
-    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
-      (fun Q ↦ (εMerkle QpW Q + εBad + εSinK) + (εMerkle QpT Q + εBad + εSinK) +
-        (εRevealBad + (εW + εT + ((2 : ℝ≥0∞) ^ 128)⁻¹ + εfsSim))) :=
-  zeroKnowledge_plain_parts hWs hTs hW hT hV (phaseGood5 hGW hGT)
-
 end
 
 /-! ### Axioms -/
@@ -292,10 +279,6 @@ end
 /-- info: 'V5z.phaseGood5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms phaseGood5
-
-/-- info: 'V5z.zeroKnowledge_plain_phase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms zeroKnowledge_plain_phase
 
 /-- info: 'V5z.εfsSim_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

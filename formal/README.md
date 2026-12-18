@@ -83,7 +83,7 @@ check (`V5z/End.lean`).
   the grinding of `λ` charged on the reductions' calls, `W`'s and the index's openings among them, each WHIR operation
   counted at its own blocks (`QrTWT`, `QrWTT < 2^31`, `V5z.End.tightCalls`). The earlier count
   (`zeroKnowledge_unconditional`, `zkBound_le`: `2^46` in place of `2^30`, floor `2^-73`) charged every operation a
-  full tree ([`ZK5End/README.md`](ZK5End/README.md), "The bound"). The steps: the revealed scalars (`V5z.End.stepReveal`: `X, C, Y, V` within `|K|^11/|K|^315,689` of
+  full tree ([`ZK5End/README.md`](ZK5End/README.md), "The theorem"). The steps: the revealed scalars (`V5z.End.stepReveal`: `X, C, Y, V` within `|K|^11/|K|^315,689` of
   uniform, `W`'s and `T`'s out-of-domain answers uniform over their masks at the good points, the simulator's
   challenge phase; `εReveal ≤ 2^-124`); `T`'s opening (`V5z.Assemble.stepT_final`) and `W`'s
   (`V5z.StepWT.GlueW.stepW_final`), each from the single-table statement `AdaptOne` (Theorems 1 and 5 of
@@ -94,7 +94,7 @@ check (`V5z/End.lean`).
   `V5z.End.zeroKnowledge_plainWhir_pre`, `zeroKnowledge_plainWhir_pre_exists`, the same one hypothesis): the distinguisher first makes `Qpre` calls of `π`, `π⁻¹`, then chooses the statement and witness from their answers (a pair outside the relation gives `false` in both worlds), receives the proof and makes `Q` more calls;
   within `ζPre Qpre Q ≤ (N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre ≤ 2^64`
   (`V5z.Assemble.ζPre_expr_le`): the pre-proof calls count like the post-proof ones. It contains the one-proof
-  statement (`V5z.zeroKnowledgeWith5_of_pre`, at `Qpre = 0`). **For several proofs under one `π`** (`V5z.End.zeroKnowledge_plainWhir_multi`, `ZeroKnowledgeMulti5`, `ZK5End/MultiDefs.lean`, the same one hypothesis): the distinguisher interleaves its calls of `π`, `π⁻¹` with up to `k` requests for proofs of statements and witnesses of its choice (a pair outside the relation answered `none` in both worlds), each answered by the deployed prover with fresh coins, or in the ideal world by `simulator5`, all simulations sharing one `progOracle` state; within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, `N = 2 Q + k · 2^32 ≤ 2^64` (`V5z.Multi.ζMulti`; a hybrid over the proofs, each step the pre-proof theorem, the later simulated proofs' programming kept privately in its post-proof phase). **Simulation-extractability** (`V5z.End.simulationExtractable`, `simulationExtractable_exists`, `formal/SE5`, **no hypothesis**): an adversary given the index commitment interleaves at most `Q` calls of `π`, `π⁻¹` with at most `k` requests for simulated proofs of statements of its choice (any statement, no witness, answered by `simulator5`; every call answered by `progOracle` from one state); it wins if the verifier accepts its statement and proof, **none of the verifier's calls is answered by a programmed edge**, and the straight-line extractor `extractor5` finds no witness from the setup's evaluations and the record of the experiment's calls of `π`, `π⁻¹` (the adversary's, the simulator's own and the verifier's, without those a programmed edge answered; no programmed edge, coin or fake table of the simulator); no freshness is asked; within `(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` for `Q + k · 2^32 ≤ 2^63` (the private emulation of the programming is a knowledge-soundness adversary of `Q + k · Csim + QV` calls). Not covered: the fully programmable notion, where the challenge proof may verify through a programmed edge: strong simulation-extractability fails there (a simulated proof's index opening can be re-proved), weak is not proved ([`V5Z.md`](../docs/membership/V5Z.md), §4.1).
+  statement (`V5z.zeroKnowledgeWith5_of_pre`, at `Qpre = 0`). **For several proofs under one `π`** (`V5z.End.zeroKnowledge_plainWhir_multi`, `ZeroKnowledgeMulti5`, `ZK5End/MultiDefs.lean`, the same one hypothesis): the distinguisher interleaves its calls of `π`, `π⁻¹` with up to `k` requests for proofs of statements and witnesses of its choice (a pair outside the relation answered `none` in both worlds), each answered by the deployed prover with fresh coins, or in the ideal world by `simulator5`, all simulations sharing one `progOracle` state; within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, `N = 2 Q + k · 2^32 ≤ 2^64` (`V5z.Multi.ζMulti`; a hybrid over the proofs, each step the pre-proof theorem, the later simulated proofs' programming kept privately in its post-proof phase): about `k² · 2^-87 + k · Q · 2^-118`, meaningful for moderate `k` only (about `2^-38` at `k = 2^20`, `Q = 2^60`), vacuous past `k = 2^32`; the 119 bits as `Q/ε` are for one proof. **Simulation-extractability, the challenge proof verified without the simulator's programmed edges** (`V5z.End.simulationExtractable`, `simulationExtractable_exists`, `formal/SE5`, **no hypothesis**): an adversary given the index commitment interleaves at most `Q` calls of `π`, `π⁻¹` with at most `k` requests for simulated proofs of statements of its choice (any statement, no witness, answered by `simulator5`; every call answered by `progOracle` from one state); it wins if the verifier accepts its statement and proof, **none of the verifier's calls is answered by a programmed edge**, and the straight-line extractor `extractor5` finds no witness from the setup's evaluations and the record of the experiment's calls of `π`, `π⁻¹` (the adversary's, the simulator's own and the verifier's, without those a programmed edge answered; no programmed edge, coin or fake table of the simulator); no freshness is asked; within `(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` for `Q + k · 2^32 ≤ 2^63` (the private emulation of the programming is a knowledge-soundness adversary of `Q + k · Csim + QV` calls). Not covered: the fully programmable notion, where the challenge proof may verify through a programmed edge: strong simulation-extractability fails there (a simulated proof's index opening can be re-proved), weak is not proved ([`V5Z.md`](../docs/membership/V5Z.md), §4.1).
   The model is one lazily sampled uniform permutation of Keccak-f[1600] (`π`, `π⁻¹`),
   programmed by the simulator (`progOracle`); the relation uses the real Keccak-256. **One sampler** (`V5z/Coins.lean`):
   completeness's coins (`PcsQuotient5.sampleCoins5`: one list of uniform words, the padding rows interleaved) and zero
@@ -114,9 +114,6 @@ check (`V5z/End.lean`).
   (`V5z.End.zeroKnowledge_plainWhir_stream`, `zeroKnowledge_idealStream`). The one step outside the model is
   computational: ChaCha12 as a pseudorandom function of its key, the key the KDF's Keccak-256 of a fresh secret seed
   (which also calls the Keccak-f the model idealises).
-  Superseded, kept building: `V5z.zeroKnowledge_plain` (the chain under the three steps as hypotheses, at the bounds
-  first expected) and the route through `StartBoundW`, `ProverStartT`, `RestCostT`, `RestIdealT`, `GoodTHBoundW`
-  (`W`'s step is `stepW_final`'s).
 - **The EVM contract is the verifier.** `Evm5.evm_accepts_iff_verifyWith` (`Evm5/Contract.lean`;
   `V5z.End.contract_iff_verifier`): on a statement's and proof's calldata (321 bytes, no selector), the contract's
   recorded graph (`Evm5/Graph.lean`, written by `crates/membership/evm/src/lean5.rs`), with the stored index commitment
@@ -384,8 +381,8 @@ on `RecStatement/Data.lean` being the Rust's data.
 | `MaskHA`, `MaskKer`, `MaskBad`, `N2Claims` | Lemma 3 (`W`'s `h, a` layout), Lemma 6 (`T`'s kernel layout), the bad coins' share, (N2) at v5z's claim points |
 | [`PlainZkTable`](PlainZkTable/README.md) | Theorems 1 and 5: one plain WHIR opening of a masked layout hides the data beyond the claim |
 | `Zk5Reveal`, `Zk5FS` | the revealed values uniform by the padding rows; v5z's Fiat–Shamir phase |
-| [`ZK5End`](ZK5End/README.md) | the simulator, the hybrid chain, the revealed scalars' step (the values, the masks' uniformity, the simulator's phase) |
-| `SE5` | simulation-extractability: the experiment (`SE5/Defs.lean`), the record of the calls, the coupling of the private emulation (`ZK5End`'s `close_core`), the reduction to knowledge soundness (`V5z.SE.simulationExtractable`) |
+| [`ZK5End`](ZK5End/README.md) | zero knowledge over plain WHIR: the simulator, the hybrid chain and its three steps, the bound; with a pre-proof phase; for several proofs |
+| `SE5` | simulation-extractability, the challenge proof verified without programmed edges: the experiment (`SE5/Defs.lean`), the record of the calls, the coupling of the private emulation (`ZK5End`'s `close_core`), the reduction to knowledge soundness (`V5z.SE.simulationExtractable`) |
 | `Evm5` | the v5z contract is v5z's verifier |
 | `Statement5` (`PcsQuotient5`) | v5z (`docs/membership/V5Z.md`) transcribed from `crates/membership/quotient/src/v5z`: the half-domain wiring and `peel`, the index, the masked layouts (proved equal to `V5zCore`'s `haLayout`, `kerLayout` and their points: `Bridge.lean`), the reduction to three claims (`reduceWith5`, transcript `membership-v5z` in `V5zCore.transcript5`'s order), the verifier, the honest prover (`proveWithPcs5`) and its randomness (ChaCha12 under a Keccak-256 KDF, `Random.lean`); differential-tested (`membership-v5z-differential`) |
 
@@ -440,10 +437,10 @@ lines' vectors are the deployed Rust's.
 3. **Other shapes**: π1's closed bounds are at the reference shape.
 4. **Membership (v5z)**: `WiringCheck5` by a kernel proof; zero knowledge's floor `2^-89` (`V5z.End.zkBound_le'`:
    the grinding of `λ` charged on the reductions' calls after the tested table's commitment;
-   [`ZK5End/README.md`](ZK5End/README.md), "The bound"). The
-   superseded protocol: `WiringCheck` by a kernel proof, zero knowledge with a pre-proof phase. The superseded protocol: zero
-   knowledge for several proofs, simulation-extractability. v5z: simulation-extractability in the fully programmable
-   notion (`docs/membership/V5Z.md` §4.1). Both: a few lemmas duplicated between the soundness and completeness lines
+   [`ZK5End/README.md`](ZK5End/README.md), "The theorem"); zero knowledge for many proofs (`ζMulti` is vacuous past
+   `k = 2^32`); simulation-extractability in the fully programmable notion (`docs/membership/V5Z.md` §4.1). The
+   superseded protocol: `WiringCheck` by a kernel proof, zero knowledge with a pre-proof phase or for several proofs,
+   simulation-extractability. Both: a few lemmas duplicated between the soundness and completeness lines
    (`Soundness/PcsVH*.lean`, `tableEval_eq_mle`, `tau_systemL`).
 5. Declarations in the shared libraries that no end theorem uses (the previous protocol's F1 and F0 in
    `QuotientSecurity`, its layout openings in `WhirBridge`, `Compose`'s `knowledgeSoundness_deployed_rust`,

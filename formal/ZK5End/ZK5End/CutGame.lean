@@ -232,11 +232,6 @@ def cutOracle (good : List E → Prop) (rev : V5z.StepWT.RevF L) (D : Fin L.data
     DataOracle (Fin L.maskDim → K) (CDS L) (CDQ L) CDA (nLeaves L) :=
   ⟨fun ω ↦ cstep L good D (L.table D ω), crev L rev⟩
 
-theorem cutTG_data (good : List E → Prop) (rev : V5z.StepWT.RevF L) (D : Fin L.dataDim → K) {σ : Type}
-    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
-    (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (p : Fin L.dv → E) :
-    (cutTG L good rev D mid post).toGame.data D p = cutOracle L good rev D := rfl
-
 /-! ## The game's run in the real world -/
 
 section Run
@@ -290,23 +285,6 @@ theorem queryCost_openT (a : Lv) (a' : Commitment) (i : CI) (t : Table L.n) (hcu
     simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, not_lt] at hcut
     exact hcut.2
   exact V5z.StepWT.queryCost_openC L _ _ _ _ hl
-
-/-- The second phase's continuation reads no data state. -/
-theorem fst_run_cont {σ : Type} (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
-    (rev : V5z.StepWT.RevF L) (ω : Fin L.maskDim → K) (st : σ) (r : Option (Commitment ⊕ COut))
-    (E' : PermutationEdges KeccakState) (ds : CDS L) :
-    Prod.fst <$> (simulateQ (worldImpl (cutOracle L good rev D) ω fun _ ↦ [])
-        (match r with
-          | some (.inr o) => liftComp (postC post st o) (CSpec L)
-          | _ => pure false)).run (E', ds) =
-      match r with
-      | some (.inr o) => (simulateQ lazyRandomPermutationOracles (postC post st o)).run' E'
-      | _ => pure false := by
-  rcases r with _ | c | o
-  · simp
-  · simp
-  · rw [← StateT.run'_eq]
-    exact V5zCore.PlainZkTable.run'_liftComp _ ω _ E' ds
 
 /-- **The game's run** from the start state is the reference run. -/
 theorem run_cutG (rev : V5z.StepWT.RevF L) {σ : Type}

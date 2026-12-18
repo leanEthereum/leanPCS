@@ -372,14 +372,6 @@ theorem hyb_run'_open (X : Setup S Ω DS DQ DA Row Dg N L) (E₀ : PermutationEd
     (simulateQ (hybImpl X E₀ ω ys) oa).run' ([], d₀) = (simulateQ (openImpl X ω ys) oa).run' (E₀, d₀) := by
   rw [StateT.run'_eq, StateT.run'_eq, ← hyb_run_open X E₀ ω ys hc oa d₀, Functor.map_map]
 
-/-- The outputs and the data oracle's final state. -/
-theorem hyb_runS_open (X : Setup S Ω DS DQ DA Row Dg N L) (E₀ : PermutationEdges S) (ω : Ω) (ys : Ys N L S)
-    (hc : Clean (X.chain.chains (X.row ω) ys Finset.univ) E₀) {α : Type} (oa : OracleComp (GSpec S DQ DA) α)
-    (d₀ : DS) :
-    (fun p ↦ (p.1, p.2.2)) <$> (simulateQ (hybImpl X E₀ ω ys) oa).run ([], d₀) =
-      (fun p ↦ (p.1, p.2.2)) <$> (simulateQ (openImpl X ω ys) oa).run (E₀, d₀) := by
-  rw [← hyb_run_open X E₀ ω ys hc oa d₀, Functor.map_map]
-
 end World
 
 /-! ### The chains are clean but with probability `leafErr` -/

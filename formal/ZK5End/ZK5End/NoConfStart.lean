@@ -1,29 +1,26 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (WP-P, `StepW` with `T` simulated first): `StartBoundW` (`NoConfW`) reduced to `T`'s prover's own calls
--- (`ProverStartT`). The edges made before `T`'s fake table is drawn are met by a leaf's first block with mass
--- `|E| · 2^-1088` each (`NoConfW.prEvent_start_le`, the fake table's mask uniform on its fibre, `blockFreeT`).
+-- New here (WP-P, `StepW` with `T` simulated first): the opened leaves' first blocks against the edges made before
+-- `T`'s fake table is drawn, `|E| · 2^-1088` each (`NoConfW.prEvent_start_le`, the fake table's mask uniform on its
+-- fibre, `blockFreeT`).
 import ZK5End.NoConfW
 
 /-!
 # The opened leaves' first blocks: the environment's edges, and `T`'s prover's
 
-`StartBoundW ρ` (`NoConfW`) bounds, in `W`'s single-table run `bodyX`, an opened leaf of `T` whose first input
-`start (row i)` is an edge's input. The run ends with `T`'s opening before its leaves (`postPre`): `post₁`, then
+In `W`'s single-table run `bodyX`, an opened leaf of `T` may have its first input `start (row i)` an edge's input. The run ends with `T`'s opening before its leaves (`postPre`): `post₁`, then
 `tOpenRun` (the fake table, then `T`'s prover on it with the committed levels). Split there (`bodyX_postPre`:
 `bodyX … (postPre post₁) = bodyX … (postA post₁) >>= kT`), every edge of the final state is
 
 * **an edge of the state `s'` before the fake table is drawn** (the environment's, `W`'s operations', `W`'s
   programmed leaves, `T`'s commitment's): the table is drawn after it, so every leaf's first block meets one with
   mass at most `|E| · 2^-1088` (`prEvent_tOpen_pre`, all `2^23` leaves, since the opened ones depend on the proof);
-* **or a new edge**, made by `T`'s prover on the fake table: **`ProverStartT δ`**, the hypothesis left, a statement
-  about `tOpenRun` alone: from any state of at most `Lb` edges, an opened leaf's first input is the input of an edge
-  the run adds with probability at most `δ Lb`.
+* **or a new edge**, made by `T`'s prover on the fake table, which `WFilterConf` logs in front of the leaves (`δ = 0`
+  in `ρW δ`).
 
 The state only grows (`liftSim_grow`), so `s'` has at most `Lb` edges when the final state does (`Good Lb`).
 
-**`startBoundW_of_prover : ProverStartT δ → StartBoundW (ρW δ)`**, `ρW δ Lb = Lb · 2^23 · |E| · c64^17 + δ Lb`
-(`ρW_le`: `≤ Lb · 2^-873 + δ Lb`), monotone with `δ` (`ρW_mono`); **`stepW_closed'`**: `StepW` from
-`C5.WiringCheck5`, `AdaptOne wLayout` and `ProverStartT δ`, `δ` monotone.
+`ρW δ Lb = Lb · 2^23 · |E| · c64^17 + δ Lb` (`ρW_le`: `≤ Lb · 2^-873 + δ Lb`), monotone with `δ` (`ρW_mono`);
+`κW_ρW_le` in numbers.
 -/
 
 open OracleComp OracleSpec Common
@@ -224,22 +221,9 @@ theorem prEvent_tOpen_pre (th : TH) (cT : Commitment) (clT : Claim) (s : SimStat
           rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
           ring
 
-/-! ### `T`'s prover's own edges: the hypothesis left -/
+/-! ### The first blocks' term -/
 
-/-- **`T`'s prover does not make an opened leaf's first input** (the hypothesis left of `StartBoundW`): from any
-state `s` of at most `Lb` edges (the run's and the programmed ones), `T`'s opening before its leaves (`tOpenRun`: the
-fake table, its mask uniform on the fibre of the answer `cT.ood` at `T`'s out-of-domain point `th.2.2`, then `T`'s
-prover with the committed levels `th.2.1`) adds an edge whose input is the first input `start (row i)` of a leaf `i`
-its proof opens (`revOpen` against the committed levels), the run ending with at most `Lb` edges, with probability at
-most `δ Lb`. -/
-def ProverStartT (δ : ℕ → ℝ≥0∞) : Prop :=
-  ∀ (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) (Lb : ℕ), (s.1 ++ s.2).length ≤ Lb →
-    Pr{let z ← (tOpenRun th cT clT).run s}[(z.2.1 ++ z.2.2).length ≤ Lb ∧
-      ∃ i ∈ revList tLayout (revOpen tLayout th.2.1.toArray (cT, clT) z.1.2),
-      ∃ e ∈ z.2.1 ++ z.2.2, e ∉ s.1 ++ s.2 ∧
-        keccakChain.start (stackWordFast tLayout.n logInvRate z.1.1 i) = e.1] ≤ δ Lb
-
-/-- **`StartBoundW`'s bound from `T`'s prover's**: the edges before the fake table, at most `Lb`, each met by one of
+/-- **The first blocks' term**: the edges before the fake table, at most `Lb`, each met by one of
 the `2^23` leaves' first blocks with mass `|E| · c64^17`, and `T`'s prover's own (`δ Lb`). -/
 def ρW (δ : ℕ → ℝ≥0∞) (Lb : ℕ) : ℝ≥0∞ :=
   Lb * ((2 ^ height tLayout.n : ℕ) * (Fintype.card E * c64 ^ 17)) + δ Lb
@@ -248,12 +232,6 @@ theorem ρW_mono {δ : ℕ → ℝ≥0∞} (hδ : Monotone δ) : Monotone (ρW �
   unfold ρW
   gcongr
   exact hδ hab
-
-theorem add_mul_le {a b : ℕ} (h : a ≤ b) (C d : ℝ≥0∞) : (a : ℝ≥0∞) * C + d ≤ b * C + d := by
-  gcongr
-
-theorem good_le {σ₄ : Type} {Lb : ℕ} {z : (Bool ⊕ TIn σ₄) × SimState} (h : Good Lb z) :
-    (z.2.1 ++ z.2.2).length ≤ Lb := h
 
 /-- **From a state of more than `Lb` edges**, `T`'s opening never ends with at most `Lb`. -/
 theorem tOpen_long (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) (Lb : ℕ)
@@ -264,42 +242,7 @@ theorem tOpen_long (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) (Lb 
   exact le_trans (prEvent_mono_of_support _ _ (fun _ ↦ False) fun z hz h ↦ hs ((hg z hz).trans (hP z h)))
     (pr_false_le _ _)
 
-/-- **`StartBoundW` from `T`'s prover's own edges.** -/
-theorem startBoundW_of_prover {δ : ℕ → ℝ≥0∞} (hP : ProverStartT δ) : StartBoundW (ρW δ) := by
-  intro σ₁ σ₂ σ₃ σ₄ mid₁ mid₂ post₁ simW st₁ D s Lb
-  rw [bodyX_postPre post₁, StateT.run_bind]
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun w _ ↦ ?_
-  rcases w with ⟨e, s'⟩
-  rcases e with b | ⟨th, st₄, cT, clT⟩
-  · refine le_trans (prEvent_mono_of_support _ _ (fun _ ↦ False) fun z hz h ↦ ?_) (pr_false_le _ _)
-    simp only [kT, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
-    subst hz
-    obtain ⟨⟨x, hx, -⟩, -⟩ := h
-    simp at hx
-  · simp only [kT, StateT.run_map, prEvent_map]
-    by_cases hs : (s'.1 ++ s'.2).length ≤ Lb
-    · calc _ ≤ Pr{let z ← (tOpenRun th cT clT).run s'}[
-              (∃ i ∈ Finset.range (2 ^ height tLayout.n), ∃ e ∈ s'.1 ++ s'.2,
-                keccakChain.start (stackWordFast tLayout.n logInvRate z.1.1 i) = e.1) ∨
-              ((z.2.1 ++ z.2.2).length ≤ Lb ∧ ∃ i ∈ revList tLayout (revOpen tLayout th.2.1.toArray (cT, clT) z.1.2),
-                ∃ e ∈ z.2.1 ++ z.2.2, e ∉ s'.1 ++ s'.2 ∧
-                  keccakChain.start (stackWordFast tLayout.n logInvRate z.1.1 i) = e.1)] := by
-            refine prEvent_mono_of_support _ _ _ fun z _ h ↦ ?_
-            obtain ⟨⟨x, hx, i, hi, e, he, heq⟩, hg⟩ := h
-            have hx' := Sum.inr.inj hx
-            subst hx'
-            by_cases hes : e ∈ s'.1 ++ s'.2
-            · exact Or.inl ⟨i, Finset.mem_range.2 (nLeaves_T ▸ lt_of_mem_revList hi), e, hes, heq⟩
-            · exact Or.inr ⟨good_le hg, i, hi, e, he, hes, heq⟩
-        _ ≤ _ + _ := prEvent_or_le _ _ _
-        _ ≤ (s'.1 ++ s'.2).length * ((2 ^ height tLayout.n : ℕ) * (Fintype.card E * c64 ^ 17)) + δ Lb :=
-            add_le_add (prEvent_tOpen_pre th cT clT s' _) (hP th cT clT s' Lb hs)
-        _ ≤ ρW δ Lb := by
-            unfold ρW
-            exact add_mul_le hs _ _
-    · exact tOpen_long th cT clT s' Lb hs _ _ fun z h ↦ good_le h.2
-
-/-! ### In numbers, and `StepW` -/
+/-! ### In numbers -/
 
 /-- **`ρW δ Lb ≤ Lb · 2^-873 + δ Lb`**: `2^23 · 2^192 · 2^-1088 = 2^-873` an edge. -/
 theorem ρW_le (δ : ℕ → ℝ≥0∞) (Lb : ℕ) : ρW δ Lb ≤ Lb * (2 : ℝ≥0∞)⁻¹ ^ 873 + δ Lb := by
@@ -316,13 +259,6 @@ theorem ρW_le (δ : ℕ → ℝ≥0∞) (Lb : ℕ) : ρW δ Lb ≤ Lb * (2 : �
     exact E2ECompleteness.two_pow_mul_inv_pow _ _
   unfold ρW
   rw [hc, hN, hE, e2]
-
-/-- **`StepW` from `C5.WiringCheck5`, `AdaptOne wLayout` and `T`'s prover's own edges' bound** (`δ` monotone):
-`stepW_closed` at `ρW δ`. -/
-theorem stepW_closed' (hW : C5.WiringCheck5) {ε : ℕ → ℝ≥0∞} (hA : ∀ Qpre, AdaptOne wLayout goodW ε Qpre)
-    {δ : ℕ → ℝ≥0∞} (hP : ProverStartT δ) (hδ : Monotone δ) :
-    StepW fun Q ↦ epsW ε (κW (ρW δ)) (4 * Q + QrWT) + δT :=
-  stepW_closed hW hA (startBoundW_of_prover hP) (ρW_mono hδ)
 
 /-- **`κW (ρW δ) Q ≤ δ (Q + cW) + (Q + 2^48) · (2^-873 + 2^-486)`.** -/
 theorem κW_ρW_le (δ : ℕ → ℝ≥0∞) (Q : ℕ) :
@@ -346,17 +282,9 @@ end V5z.StepWT.GlueW
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.prEvent_tOpen_pre
 
-/-- info: 'V5z.StepWT.GlueW.startBoundW_of_prover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms V5z.StepWT.GlueW.startBoundW_of_prover
-
 /-- info: 'V5z.StepWT.GlueW.ρW_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.ρW_le
-
-/-- info: 'V5z.StepWT.GlueW.stepW_closed'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms V5z.StepWT.GlueW.stepW_closed'
 
 /-- info: 'V5z.StepWT.GlueW.κW_ρW_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

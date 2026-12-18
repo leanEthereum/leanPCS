@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Transcribed from `crates/membership/quotient/src/v5z/layout.rs` (`random_fill`, `STREAM_W`, `STREAM_T`,
--- `STREAM_PADDING`, `masked_witness`, `kernel_table`, `MASK_GROUPS`, `MASK_RUN`),
+-- `STREAM_PADDING`, `masked_witness`, `kernel_masks`, `MASK_GROUPS`, `mask_run`),
 -- `crates/membership/quotient/src/v5z/prover.rs` (`Randomness::derive`, `KDF_KEY`),
 -- `crates/membership/quotient/src/protocol.rs` (`cells_digest`, `KDF_CELLS`) and `rand_chacha` 0.9's
 -- `ChaCha12Rng` (`from_seed`, `set_stream`, `fill_bytes`; its `guts.rs`). Keccak-256 is leanerVM's
@@ -143,9 +143,9 @@ def streamPadding : UInt64 := (3 : UInt64) <<< 56
 
 /-- `MASK_GROUPS`: `T`'s groups whose masks are dense. -/
 def maskGroups : ℕ := 4
-/-- `MASK_RUN`: the in-lane positions of `T`'s sparse masks. -/
+/-- `MASK_RUN` (`mask_run` at the deployed size): the in-lane positions of `T`'s sparse masks. -/
 def maskRun : ℕ := 2 ^ 11
-/-- `CHUNK` (`kernel_table`): a task's positions, at most. -/
+/-- `CHUNK` (`kernel_masks`): a task's positions, at most. -/
 def chunkMax : ℕ := 2 ^ 14
 /-- `LANE_FOLD` (`pcs_claim`): `64 = 2^6` lanes. -/
 def laneFold : ℕ := 6
@@ -188,12 +188,12 @@ def wLaneStreams (kw : Array UInt32) (d : ℕ) : Array (Thunk ByteArray) :=
   (Array.range 64).map fun l ↦
     Thunk.mk fun _ ↦ keystreamWords kw (streamW + l.toUInt64) (if l % 2 = 1 then 2 ^ d else 2 ^ (d - 1))
 
-/-- `T`'s masked positions in task `(g, c)` (`kernel_table`'s `masked`): the whole chunk in the dense groups, the
+/-- `T`'s masked positions in task `(g, c)` (`kernel_masks`'s `masked`): the whole chunk in the dense groups, the
 positions below `MASK_RUN` elsewhere. -/
 def tMasked (g c chunk run : ℕ) : ℕ :=
   if g < maskGroups then chunk else min ((min maskRun run) - c * chunk) chunk
 
-/-- `T`'s task keystreams (`kernel_table`): task `lane · perLane + c` draws, from stream
+/-- `T`'s task keystreams (`kernel_masks`): task `lane · perLane + c` draws, from stream
 `STREAM_T + (lane << 24) + c`, `masked` words at `a = 0` (the `μ`s) and `4 masked` at `a = 1` (slot `f`'s at
 `f masked + i`). -/
 def tTaskStreams (kw : Array UInt32) (chunk run perLane : ℕ) : Array (Thunk ByteArray) :=
@@ -232,7 +232,7 @@ closures that read them. -/
 /-- **A proof's coins from its key**, for a circuit of `2^m` cells (`m = logRows + 2`) with `rows` padding rows:
 `pad k` the padding row `k`'s `[x, y, c]`; `maskW i` the word `masked_witness` puts at `W`'s position `i` off the
 data positions (`W` has `m + 2` variables, `d = m + 2 − 6` in-lane bits: lane `i >> d`, word `i mod 2^d`; `0` at
-data positions); `muT g x` the `μ` `kernel_table` adds at lane `2g` (`a = 0`), position `x`; `freeT g f x` the word
+data positions); `muT g x` the `μ` `kernel_masks` adds at lane `2g` (`a = 0`), position `x`; `freeT g f x` the word
 at lane `2g + 1` (`a = 1`), slot `f`, position `x` (`T` has `m − 4` coefficient bits a slot; `0` where unmasked).
 The keystreams are computed once each, when first read. -/
 def RunCoins.ofKey (key : List UInt8) (m rows : ℕ) : RunCoins :=

@@ -108,17 +108,6 @@ theorem prEvent_firstBlock [SampleableType (Fin L.maskDim → K)] {m nq : ℕ} (
   rw [e, PlainView.view_add, hv, add_zero, firstBlock_add, hb]
   exact ⟨hr, rfl⟩
 
-/-- **Lemma 2 on a layout, as probabilities**: under uniform mask coordinates, at coins where the construction
-holds, every view is as likely with `D` as with `D'`. -/
-theorem prEvent_view_eq [SampleableType (Fin L.maskDim → K)] {m nq : ℕ} (c : OpenCoins L.n m nq)
-    (p : Fin L.dv → E) (h : L.Cancels c p) (D D' : Fin L.dataDim → K)
-    (hD : L.dataValue D p = L.dataValue D' p) (x : View L.n m nq) :
-    Pr{let r ← $ᵗ (Fin L.maskDim → K)}[view c (L.point p) (L.table D r) = x] =
-      Pr{let r ← $ᵗ (Fin L.maskDim → K)}[view c (L.point p) (L.table D' r) = x] := by
-  classical
-  rw [SampleableType.prEvent_uniformSample, SampleableType.prEvent_uniformSample,
-    L.viewIndist_of_cancels c p h D D' hD x]
-
 end Layout
 
 end

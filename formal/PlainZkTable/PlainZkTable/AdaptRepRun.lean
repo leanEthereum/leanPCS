@@ -202,15 +202,6 @@ theorem adaptOpenExp_represents (hn6 : 6 ≤ L.n) (hn : L.n ≤ 64) (hlen : ∀ 
   simp only [run_adaptBodyR L op len rev mid post hn6 hn hlen D p A E₀]
   exact EvalDistEq.bind (sampP_uniform L.maskDim) fun r ↦ EvalDistEq.refl _
 
-/-- `represents`, as probabilities. -/
-theorem adaptOpenExp_represents_pr (hn6 : 6 ≤ L.n) (hn : L.n ≤ 64) (hlen : ∀ t com i, (op t com i).2.point.length ≤ len i)
-    [SampleableType (Fin L.maskDim → K)] (D : Fin L.dataDim → K) (p : Fin L.dv → E)
-    (A : Layout.OpeningDistinguisher) (E₀ : PermutationEdges KeccakState) :
-    Pr{let b ← adaptOpenExp L op D mid post E₀}[b = true] =
-      Pr{let b ← (realExp ((adaptGame L op len rev mid post).setup D p) ((adaptGame L op len rev mid post).G p A)
-        E₀ (adaptGame L op len rev mid post).d₀ ($ᵗ _))}[b = true] :=
-  (adaptOpenExp_represents L op len rev mid post hn6 hn hlen D p A E₀).prEvent_eq _
-
 /-! ## `queries` -/
 
 /-- **`queries`, adaptively**: at most `Qm + Qq + (qpc n + qpo V)` calls of `π`, `π⁻¹`, every `len i ≤ V`. -/
@@ -250,16 +241,6 @@ def bclaimOp : Table L.n → Commitment → BClaim L → Commitment × Claim := 
 /-- **A data point chosen after the commitment**, the claim's value the table's (`openExp`'s claim). -/
 def pointOp : Table L.n → Commitment → (Fin L.dv → E) → Commitment × Claim := fun t com p ↦
   (com, ⟨List.ofFn (L.point p), tableEval t.toArray (List.ofFn (L.point p))⟩)
-
-theorem claimOp_len (t : Table L.n) (com : Commitment) (i : Commitment × Claim) :
-    (claimOp L t com i).2.point.length ≤ i.2.point.length := le_rfl
-
-theorem bclaimOp_len (t : Table L.n) (com : Commitment) (i : BClaim L) :
-    (bclaimOp L t com i).2.point.length ≤ L.n := i.2.property
-
-theorem pointOp_len (t : Table L.n) (com : Commitment) (p : Fin L.dv → E) :
-    (pointOp L t com p).2.point.length ≤ L.n := by
-  simp [pointOp]
 
 /-! ## The deployed layouts -/
 

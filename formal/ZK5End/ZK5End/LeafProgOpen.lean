@@ -9,7 +9,7 @@ import MerkleHide
 
 The simulator's oracle (`ZK5End`'s `progOracle`, on the edges alone `pImpl V`: coins forwarded, `π`, `π⁻¹` the lazily
 sampled permutation with the programmed edges `V` behind its own) answers a computation alike whether `V` holds
-**every** leaf's chain (`allChains`, `simOpen`'s `programLeaves`) or only the **opened** leaves' (`openChains`,
+**every** leaf's chain (`allChains`) or only the **opened** leaves' (`openChains`,
 `adaptHyb`'s `programOpened`), both in increasing leaf order, in front of the same programmed edges `W`, unless a call
 reaches an unopened chain: a forward call at one of its inputs (`hidIn`), an inverse call at one of its outputs
 (`hidOut`), or a fresh answer landing on one.
@@ -65,7 +65,7 @@ def pCost : (unifSpec + permutationOracleSpec S).Domain → ℕ
 
 /-! ### The chains -/
 
-/-- **Every leaf's chain**, leaf `0` first (`simOpen`'s `programLeaves`). -/
+/-- **Every leaf's chain**, leaf `0` first. -/
 def allChains (c : Chain S Row Dg L) (row : Fin N → Row) (ys : Ys N L S) : PermutationEdges S :=
   (List.finRange N).flatMap fun i ↦ c.edges (row i) (ys i)
 

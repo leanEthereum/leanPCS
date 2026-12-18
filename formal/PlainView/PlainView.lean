@@ -2,4 +2,3 @@
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-B).
 import PlainView.Linear
 import PlainView.Lines
-import PlainView.Axioms

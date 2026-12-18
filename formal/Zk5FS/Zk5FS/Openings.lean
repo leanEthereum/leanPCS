@@ -89,10 +89,6 @@ theorem countQ_spongeF (c : Commitment) (claim : Claim) :
     CountQ (spongeF (A := A) c claim) ((pcsClaimBytes c claim).length / rate + 2) :=
   CountQ.bind (b := 1) (countQ_keccakF _) fun _ ↦ ⟨0, rfl, fun _ ↦ rfl⟩
 
-theorem countQ_openingF (fuel : ℕ) (tree : Tree) (table : Array K) (c : Commitment) (claim : Claim) :
-    CountQ (openingF (A := A) fuel tree table c claim) ((pcsClaimBytes c claim).length / rate + 2) :=
-  CountQ.bind (b := 0) (countQ_spongeF c claim) fun _ _ ↦ rfl
-
 /-- **The programmed seed**: run with the stream `es`, the opening's initial sponge is a state whose challenge part
 is the stream's element at its last tracked query, with an empty queue. -/
 theorem out_spongeF (c : Commitment) (claim : Claim) (es : List E) (s : Edges × A) (o : Sponge × (Edges × A))
@@ -175,23 +171,5 @@ theorem badB_spongeF (L : ℕ) (c : Commitment) (claim : Claim) (K : Sponge → 
     exact badB_absorb_seed L K B b (d.drop rate) _ s (by omega) fun sp s' hs' ↦ hK sp s' (by omega)
 
 /-! ### The phase, then tracked continuations (the openings), programmed -/
-
-/-- **The phase and a tracked continuation, programmed**: for a continuation `k` with `n` tracked queries and draws
-on every path (the openings as `openingF`, their sponges' queries tracked) costing at most `B` from any state of at
-most `L` edges, the real run (`interpR`: the challenge phase, then `k` with the lazily sampled permutation) is within
-`εfs5 + B` of the programmed run: a uniform stream chosen first, the phase's challenges and scalars and `k`'s tracked
-answers (the openings' seeds) read from it, on every observation with values in `[0, 1]`. -/
-theorem phase5_programmed_bind {β : Type} (c : HalfCircuit) (hc : c.cellVars = 24) (stmt : Statement)
-    (s : Edges × A) (hs : s.1.length = 0) (k : Challenges5 × PhaseOut5 → FProg A β) (n : ℕ)
-    (hn : ∀ o, CountQ (k o) n) (B : ℝ≥0∞) (hk : ∀ o (s' : Edges × A), s'.1.length ≤ phaseL → badB (k o) s' ≤ B) :
-    CloseF ((interpR ((phaseF5 c stmt).bind k)).run s)
-      (do let es ← iidE (2 * c.cellVars + 18 + n); (interpS ((phaseF5 c stmt).bind k) es).run s) (εfs5 + B) :=
-  closeF_congr_right ((close _ s).mono (phase_bound5_bind c hc stmt s hs k B hk))
-    (stream _ _ ((countQ_phaseF5 c stmt).bind hn) s)
-
-theorem interpR_phaseF5_bind {β : Type} (c : HalfCircuit) (stmt : Statement) (k : Challenges5 × PhaseOut5 → FProg A β) :
-    interpR ((phaseF5 c stmt).bind k) = challengePhase5 c stmt uniformReveal5 >>= fun o ↦ interpR (k o) := by
-  rw [← interpR_phaseF5]
-  exact interpWith_bind _ _ _
 
 end Zk5FS

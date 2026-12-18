@@ -62,8 +62,6 @@ def ddCoefWith (su sv : Array K) (k : ℕ) : K :=
 /-- **`c_k`**: the coefficient `n'` of `ddE k` on the coset. -/
 def ddCoef (c : HalfCircuit) (k : ℕ) : K := (coefficients 24 (cosetOffset 24) (ddArrK c k)).getD (2 ^ 23) 0
 
-theorem ddCoef_eq (c : HalfCircuit) (k : ℕ) : ddCoef c k = ddCoefWith (sigArrs c).1 (sigArrs c).2 k := rfl
-
 /-- **The `b` correction's check** on a half circuit (the coset values computed once). -/
 def wiringCheck5B (c : HalfCircuit) : Bool :=
   let s := sigArrs c

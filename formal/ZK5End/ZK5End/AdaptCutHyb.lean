@@ -60,10 +60,6 @@ the positions (WHIR samples them from the transcript), so the leaves are read of
 abbrev RevF : Type :=
   Array (Array Digest) → Commitment × Claim → Option Compile.Proof → Finset (Fin (PlainZkTable.nLeaves L))
 
-/-- `programLeaves` (every leaf) is `programOpened` on all of them. -/
-theorem programLeaves_eq (N : ℕ) (word : Compile.Word) (ys : Array (Array KeccakState)) :
-    programLeaves N word ys = programOpened word ys (List.range N) := rfl
-
 /-- **The opened table**: the real `L.table D r` (`fake = false`), or the fake data at the claim with the mask
 `r` moved onto the answer `o` at `z` (`fake = true`, `fixMask`). -/
 def hybTable (fake : Bool) (D : Fin L.dataDim → K) (r : Fin L.maskDim → K) (z : List E) (o : E) (claim : Claim) :

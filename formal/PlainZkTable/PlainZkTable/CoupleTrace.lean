@@ -194,10 +194,6 @@ theorem frz_step_none_good (t : Table L.n) (ds : Γ.DS) (d : Γ.DQ) (h : ¬ P.ba
 theorem frz_step_some (t : Table L.n) (ds df : Γ.DS) (d : Γ.DQ) :
     (frz P).step p t (ds, some df) d = ((Γ.step p 0 ds d).1, ((Γ.step p 0 ds d).2, some df)) := rfl
 
-theorem frz_revealed (s : Γ.DS × Option Γ.DS) :
-    (frz P).revealed p s = Γ.revealed p (s.2.getD s.1) := by
-  rcases s with ⟨ds, _ | df⟩ <;> rfl
-
 /-- **The prefix congruence of the frozen oracle.** -/
 theorem frz_cong (t t' : Table L.n) (s : Γ.DS × Option Γ.DS) (d : Γ.DQ)
     (h : P.κ (((frz P).step p t s d).2.2.getD ((frz P).step p t s d).2.1) t' =

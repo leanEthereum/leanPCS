@@ -140,28 +140,6 @@ theorem run_W (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Tab
   simp only [List.append_nil, List.nil_append] at h
   exact h
 
-/-- **The heads on a feed** are its run's calls, then its output. -/
-theorem hd_run (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) (W : List KeccakState) (k : ℕ)
-    (hk : k ≤ W.length) :
-    hd L p t dg (W.take k) =
-      if h : k < (runA L p t dg W).2.2.length then .inl ((runA L p t dg W).2.2[k]) else .inr (runA L p t dg W).1.1 := by
-  unfold hd
-  rw [head_advance_run _ W [] k hk, post_eq_map, simulateQ_map, StateT.run_map, postA'_feed]
-  simp only [List.length_nil, Nat.zero_add]
-  rfl
-
-theorem hd_run_lt (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) (W : List KeccakState)
-    (k : ℕ) (hk : k ≤ W.length) (h : k < (runA L p t dg W).2.2.length) :
-    hd L p t dg (W.take k) = .inl ((runA L p t dg W).2.2[k]) := by
-  rw [hd_run L p t dg W k hk]
-  exact dite_eq_left_of_eq_true (eq_true h)
-
-theorem hd_run_ge (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) (W : List KeccakState)
-    (k : ℕ) (hk : k ≤ W.length) (h : (runA L p t dg W).2.2.length ≤ k) :
-    hd L p t dg (W.take k) = .inr (runA L p t dg W).1.1 := by
-  rw [hd_run L p t dg W k hk]
-  exact dite_eq_right_of_eq_false (eq_false (by omega))
-
 /-- **`F`'s answers extend the run's**: the feed of `F`'s answers begins with `ys`. -/
 theorem ys_prefix (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n)
     (dg : Fin (nLeaves L) → Digest) (ys : List KeccakState) (hC : Calls L p F t₀ dg ys) :

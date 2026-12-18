@@ -301,11 +301,6 @@ theorem treeF_succ_bind (k : ℕ) (level : Array Digest) (K : List (Array Digest
         (treeF k (up.push (digestOf y))).bind fun rest ↦ K (level :: rest) := by
   simp only [treeF, FProg.bind, FProg.bind_assoc]
 
-theorem two_pow_sub (k : ℕ) : 2 * (2 ^ k - 1) = 2 ^ (k + 1) - 2 := by
-  have := Nat.one_le_two_pow (n := k)
-  rw [pow_succ]
-  omega
-
 /-- The spine call's input at a level whose last node is a tracked answer's digest. -/
 def spineX (up : Array Digest) (d : Digest) : KeccakState :=
   blockIn zeroSt (padBlock (digestBytes (up.getD (up.size - 1) default) ++ digestBytes d))

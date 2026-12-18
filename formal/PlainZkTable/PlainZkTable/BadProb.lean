@@ -52,8 +52,6 @@ def withQ {n m nq : ℕ} (c : OpenCoins n m nq) (Q : Fin nq → Fin (2 ^ (n - 5)
 @[simp] theorem withQ_Q {n m nq : ℕ} (c : OpenCoins n m nq) (Q : Fin nq → Fin (2 ^ (n - 5))) :
     (withQ c Q).Q = Q := rfl
 
-theorem withQ_self {n m nq : ℕ} (c : OpenCoins n m nq) : withQ c c.Q = c := rfl
-
 variable (L : Layout) {m nq : ℕ} (p : Fin L.dv → E)
 
 /-- **Good coins** (`BadBound`'s event's complement): the construction, and (V5) at every leaf off the queries. -/
@@ -251,9 +249,6 @@ abbrev flagExpFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.Op
     (E₀ : PermutationEdges KeccakState) : ProbComp (Bool × Γ.FState) :=
   ($ᵗ (Fin L.maskDim → K) : ProbComp _) >>= Γ.flagRunFrom bad D p A E₀
 
-theorem flagExpFrom_nil (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher) :
-    Γ.flagExpFrom bad D p A [] = Γ.flagExp bad D p A := rfl
-
 open scoped Classical in
 /-- **The run's coins from the edges `E₀` are uniform up to `εfs`** (`CoinsUniform` from `E₀`). -/
 def CoinsUniformFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
@@ -261,30 +256,6 @@ def CoinsUniformFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.
     Prop :=
   ∀ B : C → Prop, Pr{let z ← Γ.flagExpFrom bad D p A E₀}[B (coinsOf z)] ≤
     ((univ.filter B).card : ℝ≥0∞) / Fintype.card C + εfs
-
-open scoped Classical in
-/-- **`badProbFrom` from the coins** (`badProb_le_of_coins` from the edges `E₀`). -/
-theorem badProbFrom_le_of_coins (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
-    (E₀ : PermutationEdges KeccakState) {C : Type} [Fintype C] (coinsOf : Bool × Γ.FState → C) (B : C → Prop)
-    {εfs : ℝ≥0∞} (hflag : ∀ z ∈ support (Γ.flagExpFrom bad D p A E₀), Γ.Flagged z.2 → B (coinsOf z))
-    (hfresh : Γ.CoinsUniformFrom bad D p A E₀ coinsOf εfs) :
-    Γ.badProbFrom bad D p A E₀ ≤ ((univ.filter B).card : ℝ≥0∞) / Fintype.card C + εfs :=
-  (prEvent_mono_of_support (Γ.flagExpFrom bad D p A E₀) (fun z ↦ Γ.Flagged z.2) (fun z ↦ B (coinsOf z))
-    hflag).trans (hfresh B)
-
-open scoped Classical in
-/-- **`badProbFrom` from the prefix-bad set** (`badProb_le_badStar` from the edges `E₀`):
-`badProbFrom ≤ β + εfs`. -/
-theorem badProbFrom_le_badStar {nq : ℕ} (D : Fin L.dataDim → K) (p : Fin L.dv → E)
-    (A : Layout.OpeningDistinguisher) (E₀ : PermutationEdges KeccakState)
-    (coinsOf : Bool × Γ.FState → OpenCoins L.n 1 nq) {β εfs : ℝ≥0∞}
-    (hβ : ((univ.filter fun c : OpenCoins L.n 1 nq ↦ BadProb.BadStar L p c).card : ℝ≥0∞) ≤
-      β * Fintype.card (OpenCoins L.n 1 nq))
-    (hflag : ∀ z ∈ support (Γ.flagExpFrom bad D p A E₀), Γ.Flagged z.2 → BadProb.BadStar L p (coinsOf z))
-    (hfresh : Γ.CoinsUniformFrom bad D p A E₀ coinsOf εfs) :
-    Γ.badProbFrom bad D p A E₀ ≤ β + εfs :=
-  (Γ.badProbFrom_le_of_coins bad D p A E₀ coinsOf _ hflag hfresh).trans
-    (by gcongr; exact ENNReal.div_le_of_le_mul hβ)
 
 end TGame
 

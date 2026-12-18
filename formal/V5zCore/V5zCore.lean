@@ -6,7 +6,6 @@ import V5zCore.Layout
 import V5zCore.Hiding
 import V5zCore.Kc5
 import V5zCore.Protocol5
-import V5zCore.Axioms
 
 /-!
 # `V5zCore`: v5z's shared interfaces (WP0 of `docs/LEAN_V5Z_PLAN.md`)
@@ -22,7 +21,6 @@ against. Nothing here is a hypothesis of anything: a package proves a statement,
 | `Hiding.lean` | `Layout.Cancels`, `BlockFree`, `ViewIndist`, `BadBound`, `openExp`, `OpeningZK`; `Theorem1`, `Theorem5` |
 | `Kc5.lean` | `Kc5.Wiring`, `Term`, `Owns`, `PoleAt`, `Peeled`, `P5z`, `errorsPart`, `copyPart`; `ErrorsZero`, `LinearCopyResidues`, `MergeY3`; `Kc5.Params`, `label`, `Sat` |
 | `Protocol5.lean` | `padRows`, `Event5`, `transcript5`, `Coins5`, `ReductionProof5` |
-| `Axioms.lean` | the axiom checks |
 
 How each package uses them: `formal/V5zCore/README.md`.
 -/

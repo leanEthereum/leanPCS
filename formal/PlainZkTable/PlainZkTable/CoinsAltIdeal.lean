@@ -201,13 +201,6 @@ theorem sup_ret {a : α} {Q : α → Prop} (h : Q a) : Sup (CProg.ret (A := A) a
   simp only [interpSt, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hr
   subst hr; exact h
 
-theorem sup_step {γ : Type} {m : StateT (Edges × A) ProbComp γ} {k : γ → CProg A α} {Q : α → Prop}
-    (h : ∀ b, Sup (k b) ys Q) : Sup (CProg.step m k) ys Q := by
-  intro s r hr
-  simp only [interpSt, StateT.run_bind, mem_support_bind_iff] at hr
-  obtain ⟨p, -, hr⟩ := hr
-  exact h p.1 _ r hr
-
 theorem sup_qn {x : KeccakState} {k : KeccakState → CProg A α} {Q : α → Prop} (h : ∀ y, Sup (k y) ys Q) :
     Sup (CProg.qn x k) ys Q := by
   intro s r hr
@@ -244,9 +237,6 @@ theorem sup_mono {P : CProg A α} {Q Q' : α → Prop} (h : Sup P ys Q) (hq : �
 
 theorem bnd_of_sup {P : CProg A α} {G : α → Prop} (h : Sup P ys G) : Bnd P ys G 0 := fun s ↦
   le_of_eq ((prEvent_eq_zero_iff _ _).2 fun r hr hn ↦ hn (h s r hr))
-
-theorem bnd_mono {P : CProg A α} {G : α → Prop} {c c' : ℝ≥0∞} (h : Bnd P ys G c) (hc : c ≤ c') : Bnd P ys G c' :=
-  fun s ↦ (h s).trans hc
 
 theorem bnd_one {P : CProg A α} {G : α → Prop} : Bnd P ys G 1 := fun _ ↦ prEvent_le_one _
 

@@ -6,7 +6,6 @@ import ZkAlg.Cube
 import ZkAlg.Separation
 import ZkAlg.Novel
 import ZkAlg.Bridge
-import ZkAlg.Axioms
 
 /-!
 # `ZkAlg`: the algebra of zero knowledge over plain WHIR (WP-A of `docs/LEAN_V5Z_PLAN.md`)
@@ -22,5 +21,4 @@ the bridge carries it to mumbai's `K = BF64`, `E = BF64.Ext3` and `V5zCore`'s ta
 | `Separation.lean` | Lemma 4 (b) `linearIndependent_cubeEq`; `frob_iter_cubeEq`, `mleK`, `mleK_pi_surjective(_of_separated)`; (N1)/(N2) `mleK_surjective_of_two` |
 | `Novel.lean` | `novel` (a lane at a point), `novel_top` (`h`), `novel_tensor`; `laneEval`, `GQ`, `tensor_mem_GQ`; (N4) `exists_GQ_values(_of_separated)` |
 | `Bridge.lean` | `Table.eval_eq_mleK`, `Table.eval_append` (a table's lane–in-lane split), `ofIdx_append` |
-| `Axioms.lean` | the axiom checks |
 -/
