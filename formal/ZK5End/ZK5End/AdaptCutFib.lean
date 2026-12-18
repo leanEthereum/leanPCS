@@ -147,32 +147,49 @@ theorem prob_preOne_true {σ : Type} (D : Fin L.dataDim → K)
 
 /-! ### Closeness from the fibres -/
 
-/-- **Closeness from the fibres**: two continuations whose fibre sums are within a bad continuation's at every
-commitment with `GZ z` give experiments within the bad continuation's probability plus `Pr[GZ z = false]`. -/
+/-- The experiments after a commitment add up over the answers and `mid`'s outputs. -/
+theorem innerSum_add {σ : Type} (k k' : PreOut L σ → StateT SimState ProbComp Bool) (D : Fin L.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) (w : SimPre)
+    (s₁ : SimState) :
+    innerSum L k D mid w s₁ + innerSum L k' D mid w s₁ =
+      ∑ o ∈ answers L D w.z, ∑' y : (Bool ⊕ (σ × Commitment × Claim)) × SimState,
+        Pr{let x ← (liftSim (mid ⟨w.root, o⟩)).run s₁}[x = y] *
+          (fibSum L k D w o y.1 y.2 + fibSum L k' D w o y.1 y.2) := by
+  unfold innerSum
+  rw [← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun o _ ↦ ?_
+  rw [← ENNReal.tsum_add]
+  exact tsum_congr fun y ↦ (mul_add _ _ _).symm
+
+/-- **Closeness from the fibres**: two continuations whose fibre sums are within two bad continuations' at every
+commitment with `GZ z` give experiments within the bad continuations' probabilities plus `Pr[GZ z = false]`. -/
 theorem within_of_fib {σ : Type} (D : Fin L.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
-    (k₀ k₁ bad : PreOut L σ → StateT SimState ProbComp Bool) (GZ : List E → Bool) (s₀ : SimState)
+    (k₀ k₁ bad₀ bad₁ : PreOut L σ → StateT SimState ProbComp Bool) (GZ : List E → Bool) (s₀ : SimState)
     (h : ∀ (w : SimPre) (o : E) (e : Bool ⊕ (σ × Commitment × Claim)) (s : SimState), GZ w.z = true →
-      fibSum L k₀ D w o e s ≤ fibSum L k₁ D w o e s + fibSum L bad D w o e s ∧
-      fibSum L k₁ D w o e s ≤ fibSum L k₀ D w o e s + fibSum L bad D w o e s) :
+      fibSum L k₀ D w o e s ≤ fibSum L k₁ D w o e s + (fibSum L bad₀ D w o e s + fibSum L bad₁ D w o e s) ∧
+      fibSum L k₁ D w o e s ≤ fibSum L k₀ D w o e s + (fibSum L bad₀ D w o e s + fibSum L bad₁ D w o e s)) :
     Within ((preOne L true D mid >>= k₀).run' s₀) ((preOne L true D mid >>= k₁).run' s₀)
-      (Pr{let b ← (preOne L true D mid >>= bad).run' s₀}[b = true] +
+      (Pr{let b ← (preOne L true D mid >>= bad₀).run' s₀}[b = true] +
+        Pr{let b ← (preOne L true D mid >>= bad₁).run' s₀}[b = true] +
         Pr{let ws ← (simCommitPre L.n).run s₀}[GZ ws.1.z = false]) := by
   classical
   have key : ∀ {a b : PreOut L σ → StateT SimState ProbComp Bool},
       (∀ (w : SimPre) (o : E) (e : Bool ⊕ (σ × Commitment × Claim)) (s : SimState), GZ w.z = true →
-        fibSum L a D w o e s ≤ fibSum L b D w o e s + fibSum L bad D w o e s) →
+        fibSum L a D w o e s ≤ fibSum L b D w o e s + (fibSum L bad₀ D w o e s + fibSum L bad₁ D w o e s)) →
       Pr{let x ← (preOne L true D mid >>= a).run' s₀}[x = true] ≤
         Pr{let x ← (preOne L true D mid >>= b).run' s₀}[x = true] +
-          (Pr{let x ← (preOne L true D mid >>= bad).run' s₀}[x = true] +
+          (Pr{let x ← (preOne L true D mid >>= bad₀).run' s₀}[x = true] +
+            Pr{let x ← (preOne L true D mid >>= bad₁).run' s₀}[x = true] +
             Pr{let ws ← (simCommitPre L.n).run s₀}[GZ ws.1.z = false]) := by
     intro a b hab
-    rw [prob_preOne_true, prob_preOne_true, prob_preOne_true, prEvent_eq_tsum_ite, ← ENNReal.tsum_add,
-      ← ENNReal.tsum_add]
+    rw [prob_preOne_true, prob_preOne_true, prob_preOne_true, prob_preOne_true, prEvent_eq_tsum_ite,
+      ← ENNReal.tsum_add, ← ENNReal.tsum_add, ← ENNReal.tsum_add]
     refine ENNReal.tsum_le_tsum fun ws ↦ ?_
     by_cases hz : GZ ws.1.z = true
-    · rw [if_neg (by simp [hz]), add_zero, ← mul_add]
+    · rw [if_neg (by simp [hz]), add_zero, ← mul_add, ← mul_add]
       gcongr
+      rw [innerSum_add]
       unfold innerSum
       rw [← Finset.sum_add_distrib]
       refine Finset.sum_le_sum fun o _ ↦ ?_

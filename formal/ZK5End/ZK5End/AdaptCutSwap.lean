@@ -11,13 +11,13 @@ prefix; `within_of_fib` reduces them to their continuations weighted over the an
 verdict, or a claim the cut drops whatever the mask (its commitment not the table's, its point not `good` or longer
 than `L.n`), the two continuations are the same (`hybCont_eq_of_inl`, `hybCont_eq_of_cut`). What is left is
 **`OpenSwap`**: at a commitment whose out-of-domain point `z` has `GZ z`, the answer `o`, a good claim on that
-commitment and any state `s`, the two openings weighted over the fibre `{r : ansOf L D r z = o}` are within a bad
-continuation's weight. This is Theorem 1 (`W`) or 5 (`T`) for **one opening from the state `s`, the mask uniform on
+commitment and any state `s`, the two openings weighted over the fibre `{r : ansOf L D r z = o}` are within two bad
+continuations' weights. This is Theorem 1 (`W`) or 5 (`T`) for **one opening from the state `s`, the mask uniform on
 the answer's fibre**, the data `D` and the fake data at the claim (Lemma 2's shift `r ↦ fixMask`, which keeps the
 answer: `ZK_PLAIN_WHIR.md` §4), in the hybrid with the opened leaves programmed.
 
-**`cutSwap_of_openSwap`**: `OpenSwap … bad GZ → Within C1 C2 (Pr[bad] + Pr[GZ z = false])`, `Pr[bad]` the bad
-continuation's probability after the simulated prefix and `Pr[GZ z = false]` the commitment's point's.
+**`cutSwap_of_openSwap`**: `OpenSwap … bad₀ bad₁ GZ → Within C1 C2 (Pr[bad₀] + Pr[bad₁] + Pr[GZ z = false])`,
+`Pr[badᵢ]` the bad continuations' probabilities after the simulated prefix and `Pr[GZ z = false]` the commitment's point's.
 -/
 
 open OracleComp OracleSpec Common
@@ -35,18 +35,18 @@ variable (L : V5zCore.Layout)
 
 /-- **The swap of one opening on the answer's fibre**: at every commitment whose point has `GZ z`, every answer
 `o`, every good claim on that commitment (its commitment `⟨root, o⟩`, its point `good` and of at most `L.n`
-coordinates) and every state, C1's and C2's continuations weighted over the fibre are within `bad`'s. -/
+coordinates) and every state, C1's and C2's continuations weighted over the fibre are within `bad₀`'s and `bad₁`'s. -/
 def OpenSwap (good : List E → Prop) (rev : RevF L) {σ : Type} (D : Fin L.dataDim → K)
     (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
-    (bad : PreOut L σ → StateT SimState ProbComp Bool) (GZ : List E → Bool) : Prop :=
+    (bad₀ bad₁ : PreOut L σ → StateT SimState ProbComp Bool) (GZ : List E → Bool) : Prop :=
   ∀ (w : SimPre) (o : E) (st : σ) (c : Commitment) (claim : Claim) (s : SimState), GZ w.z = true →
     c = ⟨w.root, o⟩ → good claim.point → claim.point.length ≤ L.n →
     fibSum L (hybCont L false good rev D post) D w o (.inr (st, c, claim)) s ≤
         fibSum L (hybCont L true good rev D post) D w o (.inr (st, c, claim)) s +
-          fibSum L bad D w o (.inr (st, c, claim)) s ∧
+          (fibSum L bad₀ D w o (.inr (st, c, claim)) s + fibSum L bad₁ D w o (.inr (st, c, claim)) s) ∧
       fibSum L (hybCont L true good rev D post) D w o (.inr (st, c, claim)) s ≤
         fibSum L (hybCont L false good rev D post) D w o (.inr (st, c, claim)) s +
-          fibSum L bad D w o (.inr (st, c, claim)) s
+          (fibSum L bad₀ D w o (.inr (st, c, claim)) s + fibSum L bad₁ D w o (.inr (st, c, claim)) s)
 
 /-- A verdict of `mid` is kept, whatever the table. -/
 theorem hybCont_eq_of_inl (fake : Bool) (good : List E → Prop) (rev : RevF L) {σ : Type} (D : Fin L.dataDim → K)
@@ -74,12 +74,13 @@ theorem hybCont_eq_of_cut (fake : Bool) (good : List E → Prop) (rev : RevF L) 
 theorem cutSwap_of_openSwap (good : List E → Prop) (rev : RevF L) {σ : Type} (D : Fin L.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
     (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
-    (bad : PreOut L σ → StateT SimState ProbComp Bool) (GZ : List E → Bool)
-    (h : OpenSwap L good rev D post bad GZ) (E₀ : Edges) :
+    (bad₀ bad₁ : PreOut L σ → StateT SimState ProbComp Bool) (GZ : List E → Bool)
+    (h : OpenSwap L good rev D post bad₀ bad₁ GZ) (E₀ : Edges) :
     Within (adaptHyb L false good rev D mid post E₀) (adaptHyb L true good rev D mid post E₀)
-      (Pr{let b ← (preOne L true D mid >>= bad).run' (E₀, [])}[b = true] +
+      (Pr{let b ← (preOne L true D mid >>= bad₀).run' (E₀, [])}[b = true] +
+        Pr{let b ← (preOne L true D mid >>= bad₁).run' (E₀, [])}[b = true] +
         Pr{let ws ← (simCommitPre L.n).run (E₀, [])}[GZ ws.1.z = false]) := by
-  refine within_of_fib L D mid _ _ bad GZ (E₀, []) fun w o e s hz ↦ ?_
+  refine within_of_fib L D mid _ _ bad₀ bad₁ GZ (E₀, []) fun w o e s hz ↦ ?_
   rcases e with b | ⟨st, c, claim⟩
   · have e₀ : fibSum L (hybCont L false good rev D post) D w o (.inl b) s =
         fibSum L (hybCont L true good rev D post) D w o (.inl b) s := by
