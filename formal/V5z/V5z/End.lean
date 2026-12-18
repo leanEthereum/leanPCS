@@ -14,8 +14,10 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
 
 * `knowledgeSoundness`, `index_eq`, `ksBound_le` (`Soundness5`): knowledge soundness of the deployed membership
   proof, **no hypothesis**, at the Statement's index, and its error in numbers.
-* `zeroKnowledge`, `stepReveal` (`ZK5End`): zero knowledge of the deployed prover over **plain WHIR** (no
-  `PcsZeroKnowledge` hypothesis); the revealed scalars' step proved; `StepW`, `StepT` still hypotheses.
+* `zeroKnowledge_unconditional`, `zkBound_le` (`ZK5End`): zero knowledge of the deployed prover over **plain WHIR**
+  (no `PcsZeroKnowledge` hypothesis), given only the evaluated `WiringCheck5`, and its error in numbers
+  (`(Q + 2^46) · 2^-119 + (Q + 2^46)² · 2^-195 + 2^-123` for `Q ≤ 2^64`); `zeroKnowledge` (from the two steps),
+  `zeroKnowledge_final` (from `W`'s step), `stepReveal`, `εReveal_le`.
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
 * `completeness`, `completenessBound` (`Completeness5`): the honest prover is rejected with probability at most
   `2^-166`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
