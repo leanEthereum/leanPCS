@@ -100,3 +100,4 @@ import ZK5End.CutC0C1Open
 import ZK5End.ProverStartFactsProof
 import ZK5End.FlagLeCut
 import ZK5End.FlagLeCutRev
+import ZK5End.CutC0C1Final
