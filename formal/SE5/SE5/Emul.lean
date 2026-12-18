@@ -209,6 +209,148 @@ theorem fz_other (q : FSpec.Domain) (hq : costPiF q = 0) (st : FS) (h : FInv st)
     subst hz
     exact ⟨⟨by simpa [shUpd] using h.lay, by simpa [shUpd] using h.log, h.lf⟩, rfl, by simp [shUpd]⟩
 
+/-! ### The fused run -/
+
+/-- **The fused run keeps the invariant and the lookups**, its edges grow by at most its calls, and its hit is never
+lowered (the domain never full: at most `n` calls from fewer than `|KeccakState| − n` edges). -/
+theorem fz_runInv {α : Type} (P : OracleComp FSpec α) : ∀ (n : ℕ) (st : FS), QueryCostAtMost P costPiF n →
+    FInv st → st.2.2.1.length + n < Fintype.card KeccakState →
+    ∀ z ∈ support ((simulateQ fz P).run st), FInv z.2 ∧ Ext st.2.2.1 z.2.2.2.1 ∧
+      z.2.2.2.1.length ≤ st.2.2.1.length + n ∧ (z.2.1.hit = false → st.1.hit = false) := by
+  induction P using OracleComp.inductionOn with
+  | pure a =>
+    intro n st _ h _ z hz
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    exact ⟨h, Ext.refl _, by simp, id⟩
+  | query_bind q k ih =>
+    intro n st hP h hs z hz
+    rw [isWeightBound_query_bind_iff] at hP
+    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map,
+      StateT.run_bind, mem_support_bind_iff] at hz
+    obtain ⟨p, hp, hz⟩ := hz
+    rcases q with (m | (x | y)) | (V | u)
+    · obtain ⟨hI, hE, hh⟩ := fz_other _ rfl st h p hp
+      obtain ⟨hI', hE', hl', hh'⟩ := ih p.1 (n - costPiF _) p.2 (hP.2 p.1) hI (by rw [hE]; omega) z hz
+      exact ⟨hI', hE ▸ hE', by rw [hE] at hl'; omega, fun h0 ↦ hh ▸ hh' h0⟩
+    · have hc : costPiF (.inl (.inr (.forward x)) : FSpec.Domain) = 1 := rfl
+      obtain ⟨hI, hE, hl, hh⟩ := fz_fwd x st h p hp
+      obtain ⟨hI', hE', hl', hh'⟩ := ih p.1 (n - 1) p.2 (hc ▸ hP.2 p.1) hI (by rw [hc] at hP; omega) z hz
+      exact ⟨hI', hE.trans hE', by rw [hc] at hP; omega, fun h0 ↦ (hh (hh' h0)).1⟩
+    · have hc : costPiF (.inl (.inr (.inverse y)) : FSpec.Domain) = 1 := rfl
+      obtain ⟨hI, hE, hl, hh⟩ := fz_inv y st h (by rw [hc] at hP; omega) p hp
+      obtain ⟨hI', hE', hl', hh'⟩ := ih p.1 (n - 1) p.2 (hc ▸ hP.2 p.1) hI (by rw [hc] at hP; omega) z hz
+      exact ⟨hI', hE.trans hE', by rw [hc] at hP; omega, fun h0 ↦ hh (hh' h0)⟩
+    · obtain ⟨hI, hE, hh⟩ := fz_other _ rfl st h p hp
+      obtain ⟨hI', hE', hl', hh'⟩ := ih p.1 (n - costPiF _) p.2 (hP.2 p.1) hI (by rw [hE]; omega) z hz
+      exact ⟨hI', hE ▸ hE', by rw [hE] at hl'; omega, fun h0 ↦ hh ▸ hh' h0⟩
+    · obtain ⟨hI, hE, hh⟩ := fz_other _ rfl st h p hp
+      obtain ⟨hI', hE', hl', hh'⟩ := ih p.1 (n - costPiF _) p.2 (hP.2 p.1) hI (by rw [hE]; omega) z hz
+      exact ⟨hI', hE ▸ hE', by rw [hE] at hl'; omega, fun h0 ↦ hh ▸ hh' h0⟩
+
+/-! ### The verifier, replayed -/
+
+/-- The cost counting what is not a call of `π`: coins and calls of `π⁻¹`. -/
+def notFwd : RandomPermutationOracles.Domain → ℕ
+  | .inl _ => 1
+  | .inr (.forward _) => 0
+  | .inr (.inverse _) => 1
+
+/-- **A computation of calls of `π` only.** -/
+abbrev FwdOnly {β : Type} (V : OracleComp RandomPermutationOracles β) : Prop := QueryCostAtMost V notFwd 0
+
+/-- The answers of the edges `S`: `π` by its lookup, nothing else. -/
+def optImpl (S : PE) : QueryImpl RandomPermutationOracles Option := fun t ↦
+  match t with
+  | .inl _ => none
+  | .inr (.forward x) => forwardLookup S x
+  | .inr (.inverse _) => none
+
+/-- **A computation evaluated on the edges `S`**: `some` of its output if every call it makes is a lookup of `S`. -/
+def evalOpt (S : PE) {β : Type} (V : OracleComp RandomPermutationOracles β) : Option β := simulateQ (optImpl S) V
+
+theorem evalOpt_pure (S : PE) {β : Type} (b : β) : evalOpt S (pure b : OracleComp RandomPermutationOracles β) = some b :=
+  by simp [evalOpt]
+
+theorem evalOpt_query_bind (S : PE) {β : Type} (t : RandomPermutationOracles.Domain)
+    (k : RandomPermutationOracles.Range t → OracleComp RandomPermutationOracles β) :
+    evalOpt S (liftM (RandomPermutationOracles.query t) >>= k) = optImpl S t >>= fun u ↦ evalOpt S (k u) := by
+  simp [evalOpt]
+
+/-- **The replay**: a computation whose calls are all lookups of `S` runs on the lazily sampled permutation from
+`S` as that evaluation, `S` unchanged. -/
+theorem rerun {β : Type} (V : OracleComp RandomPermutationOracles β) :
+    ∀ (S : PE) (b : β), evalOpt S V = some b →
+      (simulateQ lazyRandomPermutationOracles V).run S = pure (b, S) := by
+  induction V using OracleComp.inductionOn with
+  | pure a =>
+    intro S b h
+    rw [evalOpt_pure] at h
+    cases h
+    simp
+  | query_bind t k ih =>
+    intro S b h
+    rw [evalOpt_query_bind] at h
+    rcases t with m | (x | y)
+    · simp [optImpl] at h
+    · rcases hx : forwardLookup S x with _ | u
+      · simp [optImpl, hx] at h
+      · simp only [optImpl, hx] at h
+        simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map,
+          StateT.run_bind]
+        have hq : (lazyRandomPermutationOracles (.inr (.forward x))).run S = pure (u, S) := by
+          simp [lazyRandomPermutationOracles, lazyRandomPermutation, hx]
+        rw [hq, pure_bind]
+        exact ih u S b h
+    · simp [optImpl] at h
+
+theorem evalOpt_ext {β : Type} (V : OracleComp RandomPermutationOracles β) :
+    ∀ (S S' : PE) (b : β), Ext S S' → evalOpt S V = some b → evalOpt S' V = some b := by
+  induction V using OracleComp.inductionOn with
+  | pure a => intro S S' b _ h; rwa [evalOpt_pure] at h ⊢
+  | query_bind t k ih =>
+    intro S S' b hE h
+    rw [evalOpt_query_bind] at h ⊢
+    rcases t with m | (x | y)
+    · simp [optImpl] at h
+    · rcases hx : forwardLookup S x with _ | u
+      · simp [optImpl, hx] at h
+      · simp only [optImpl, hx] at h
+        simp only [optImpl, hE x u hx]
+        exact ih u S S' b hE h
+    · simp [optImpl] at h
+
+/-- **The verifier's phase, fused**: calls of `π` only; the invariant and the lookups kept; unless a programmed edge
+answered one of its calls, its output is its evaluation on the final edges. -/
+theorem fz_verifier {β : Type} (V : OracleComp RandomPermutationOracles β) (hV : FwdOnly V) :
+    ∀ st : FS, FInv st → ∀ z ∈ support ((simulateQ fz (simulateQ rpoLift V)).run st),
+      FInv z.2 ∧ Ext st.2.2.1 z.2.2.2.1 ∧ (z.2.1.hit = false → st.1.hit = false ∧ evalOpt z.2.2.2.1 V = some z.1) := by
+  induction V using OracleComp.inductionOn with
+  | pure a =>
+    intro st h z hz
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    exact ⟨h, Ext.refl _, fun h0 ↦ ⟨h0, evalOpt_pure _ _⟩⟩
+  | query_bind t k ih =>
+    intro st h z hz
+    unfold FwdOnly at hV
+    rw [isWeightBound_query_bind_iff] at hV
+    rcases t with m | (x | y)
+    · simp [notFwd] at hV
+    · simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map,
+        rpoLift, StateT.run_bind, mem_support_bind_iff] at hz
+      obtain ⟨p, hp, hz⟩ := hz
+      obtain ⟨hI, hE, -, hh⟩ := fz_fwd x st h p hp
+      obtain ⟨hI', hE', hh'⟩ := ih p.1 (hV.2 p.1) p.2 hI z hz
+      refine ⟨hI', hE.trans hE', fun h0 ↦ ?_⟩
+      obtain ⟨hp0, hk⟩ := hh' h0
+      obtain ⟨hs0, hx⟩ := hh hp0
+      refine ⟨hs0, ?_⟩
+      rw [evalOpt_query_bind]
+      simp only [optImpl, hE' x p.1 hx]
+      exact hk
+    · simp [notFwd] at hV
+
 end
 
 end V5z.SE
