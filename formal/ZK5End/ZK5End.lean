@@ -47,3 +47,7 @@ import ZK5End.SurjZ
 import ZK5End.AdaptCutYs
 import ZK5End.AdaptCutAll
 import ZK5End.AdaptCutLeaf
+import ZK5End.ProgPImpl
+import ZK5End.PostSwapAvg
+import ZK5End.PostSwapYs
+import ZK5End.PostSwap
