@@ -1,6 +1,7 @@
 # Design documents
 
-Each document describes the deployed code (main); superseded protocols and figures are in [`HISTORY.md`](HISTORY.md).
+Each document describes the deployed code but those marked history or superseded; superseded protocols and figures
+are in [`HISTORY.md`](HISTORY.md).
 The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP draft is
 [`../eip-draft_leanPCS.md`](../eip-draft_leanPCS.md).
 
@@ -9,14 +10,18 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
   layout of the committed table: the construction, its proof, its cost for the membership tables.
 - [`PERF_PROVER.md`](PERF_PROVER.md): how the provers are measured, where their time goes, their speedups (the same
   proofs) and what was rejected.
-- [`LEAN_PORT.md`](LEAN_PORT.md): the Lean port of the deployed protocols (both lines are ported) and what it leaves.
-- [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md): the plan of v5z's Lean port (work packages), with its status.
+- [`LEAN_PORT.md`](LEAN_PORT.md): the Lean port (both lines, on the previous PCS; not yet adapted to leanPCS) and what
+  it leaves.
+- [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md): history, the plan of v5z's Lean port, carried out (the Lean files' headers
+  cite its work packages).
 - [`HISTORY.md`](HISTORY.md): superseded protocols and figures, by line and commit.
 - Membership (`crates/membership`):
   - [`membership/V5Z.md`](membership/V5Z.md): **the protocol (v5z)**: the half domain, three claims, zero knowledge
-    over plain WHIR by masked layouts and padding rows; its soundness, zero knowledge, implementation, costs and gas.
-  - [`membership/V5Z160.md`](membership/V5Z160.md): **design, not built**: v5z at 160 bits with one out-of-domain
-    answer (WHIR's 160-bit table, SHAKE256-320, PCS claim version 2, the budget, costs and the Lean plan).
+    over plain WHIR by masked layouts and padding rows; its soundness, zero knowledge, implementation (its costs and
+    gas there are on the previous PCS).
+  - [`membership/V5Z160.md`](membership/V5Z160.md): **v5z on leanPCS, deployed**: the decisions (160 bits for what is
+    enshrined, 128 for v5z's own transcript), leanPCS as used, the contract, `T`'s masks, costs and what the Lean must
+    adapt.
   - [`membership/v5z-overview.tex`](membership/v5z-overview.tex), [`membership/v5z-key-ideas.tex`](membership/v5z-key-ideas.tex):
     an informal overview of v5z and its key ideas in two pages (LaTeX; build with
     `pdflatex -output-directory=.build`, the PDF stays in the gitignored `.build/`).
@@ -25,10 +30,8 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
   - [`membership/PROTOCOL.md`](membership/PROTOCOL.md): **superseded** by v5z (its Rust removed): the previous
     protocol (circuit, tables, three claims), its soundness, its zero knowledge assuming a zero-knowledge PCS, its gas
     and how to integrate the contract (which applies to v5z's).
-  - [`membership/V3.md`](membership/V3.md): a design, not built: a linear copy argument (`T` 27 lanes instead of 40,
-    the same calldata and claims) and zero knowledge over plain WHIR by a zero-knowledge proof of the openings.
-  - [`membership/V5.md`](membership/V5.md): the half-domain design v5z builds on (`T` at `2^27`, not zero knowledge
-    over plain WHIR).
+  - [`membership/V3.md`](membership/V3.md), [`membership/V5.md`](membership/V5.md): history, the designs v5z builds
+    on (the linear copy argument; the half domain), kept because `V5Z.md` cites them.
 - leanVM line, π1 (`crates/leanvm/univariate`):
   - [`leanvm/univariate/SPEC.md`](leanvm/univariate/SPEC.md): the univariate PIOP, π1-rec4's transcript, the claims'
     points, soundness and gas;
@@ -40,4 +43,6 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
 - leanVM line, π2 (`crates/leanvm/rec`):
   - [`leanvm/rec/SPEC-REC.md`](leanvm/rec/SPEC-REC.md): the recursion: π1-rec4's verifier as π2's circuit, the public
     inputs, soundness and gas;
-  - [`leanvm/rec/PI2.md`](leanvm/rec/PI2.md): π2's PIOP, prover, verifier and contract.
+  - [`leanvm/rec/PI2.md`](leanvm/rec/PI2.md): π2's PIOP, prover, verifier and contract;
+  - [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md): the recursion on leanPCS (built): what changed for π1-rec4 and
+    π2, `K320` in π2's circuit, the costs before and after, soundness.

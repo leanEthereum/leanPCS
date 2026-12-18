@@ -7,26 +7,35 @@ were before this file was written (the per-round `PERF_*.md`, `EIP_CLAIMS.md`, `
 only summed up here.
 
 Gas is without the 21,000 base; "frame transaction" is EIP-8141 under EIP-7976's floor without the per-frame costs;
-"with the frame" adds the frame of PCS claims (`1 + 32` B a claim) and `pcs_gas` (5,000 + 1,000 a claim).
+"with the frame" adds the frame of PCS claims (`1 + 32` B a claim on PCS claim version 1, `1 + 40` on leanPCS) and
+`pcs_gas` (5,000 + 1,000 a claim).
 
 ## Membership
 
-| | hidden layouts | `f96a7938` (six claims; `formal/` proved it before the port) | `866ba889` (four claims) | `pcs-quotient-kc3` (three claims; superseded by v5z, 2026-12-17; `formal/` proves it) | v5z (now; [`membership/V5Z.md`](membership/V5Z.md)) |
-|---|---|---|---|---|---|
-| commitments | 2 (`2^25`, `2^28`) + index | 4 (`W` `2^25`, `H` `2^27`, `Q` `2^28`, `G` `2^25`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^26` masked, `T` `2^28` kernel layout) + index |
-| claims | 4, in 3 declared (claims on a layout) | 6 | 4 (W, wiring, copy and sum on `T`) | 3 (W, wiring, copy on `T`) | 3 (W, wiring, copy on `T`) |
-| calldata | 253 B | 461 B (selector `0xde12c640`) | 301 B | 273 B (no selector) | 321 B |
-| frame of PCS claims | | 193 B | 129 B | 97 B | 97 B |
-| execution | 14,831 | 18,899 | 16,414 | 15,753 | 15,580 |
-| standard price | | 40,315 | 32,270 | 29,625 (29,649 before the slack words: the measured proof's zero bytes) | 30,220 |
-| transaction (EIP-8141, `pcs_gas` in the floor) | 30,400 (with `PCS_OPEN`) | 52,856 (`64 · (461 + 193) + 11,000`) | 36,520 | 31,680 | 34,752 |
-| code / deployment | | 6,667 B / 1,536,984 gas | 5,304 B / 1,242,838 gas | 4,866 B / 1,149,640 gas | 4,832 B / 1,142,221 gas |
-| prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads | 1.01 s on 8 threads (0.66, 0.34), 11.0 GiB; 1.82 s on 4 |
-| openings' sizes | | 291 / 278 / 313 / 335 / 288 / 311 KiB | 279 / 279 / 335 / 335 KiB | 278 / 276 / 336 KiB | |
-| soundness as `Q/ε` | | 125.4 bits (proved) | 126.0 bits | 126.4 bits | 126 bits (proved, `ksBound5_le`) |
+| | hidden layouts | `f96a7938` (six claims; `formal/` proved it before the port) | `866ba889` (four claims) | `pcs-quotient-kc3` (three claims; superseded by v5z, 2026-12-17; `formal/` proves it) | v5z on PCS claim version 1 (2026-12-17 to 2026-12-18; [`membership/V5Z.md`](membership/V5Z.md); `formal/` proves it) | v5z on leanPCS (now; [`membership/V5Z160.md`](membership/V5Z160.md)) |
+|---|---|---|---|---|---|---|
+| commitments | 2 (`2^25`, `2^28`) + index | 4 (`W` `2^25`, `H` `2^27`, `Q` `2^28`, `G` `2^25`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^26` masked, `T` `2^28` kernel layout) + index | 2 (`W` `2^26` masked, `T` `2^28` kernel layout, `T`'s sparse masks at `2^12`) + index; 40-byte roots |
+| claims | 4, in 3 declared (claims on a layout) | 6 | 4 (W, wiring, copy and sum on `T`) | 3 (W, wiring, copy on `T`) | 3 (W, wiring, copy on `T`) | 3 |
+| calldata | 253 B | 461 B (selector `0xde12c640`) | 301 B | 273 B (no selector) | 321 B | 337 B (3 zero) |
+| frame of PCS claims | | 193 B | 129 B | 97 B | 97 B | 121 B (`1 + 40` B a claim) |
+| execution | 14,831 | 18,899 | 16,414 | 15,753 | 15,580 | 16,305 |
+| standard price | | 40,315 | 32,270 | 29,625 (29,649 before the slack words: the measured proof's zero bytes) | 30,220 | 31,597 |
+| transaction (EIP-8141, `pcs_gas` in the floor) | 30,400 (with `PCS_OPEN`) | 52,856 (`64 · (461 + 193) + 11,000`) | 36,520 | 31,680 | 34,752 | 37,312 |
+| code / deployment | | 6,667 B / 1,536,984 gas | 5,304 B / 1,242,838 gas | 4,866 B / 1,149,640 gas | 4,832 B / 1,142,221 gas | 4,977 B / 1,173,668 gas |
+| prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads | 1.01 s on 8 threads (0.66, 0.34), 11.0 GiB; 1.82 s on 4; then 0.995 s on h4 (0.56, 0.42), 3.98 GiB | 1.08 s on 8 threads of h4 (0.58, 0.49), 4.34 GiB |
+| openings' sizes | | 291 / 278 / 313 / 335 / 288 / 311 KiB | 279 / 279 / 335 / 335 KiB | 278 / 276 / 336 KiB | 301.9 / 277.6 / 334.9 KiB (`W`, index, `T`) | 424.0 / 386.7 / 474.5 KiB |
+| soundness as `Q/ε` | | 125.4 bits (proved) | 126.0 bits | 126.4 bits | 126 bits (proved, `ksBound5_le`) | about 126 bits (the PIOP's; `formal/` not yet adapted) |
 
 At `f96a7938`, checking the claims declared cost 61 gas once (the frame's mode and scheme) and 43 a claim beyond its
 `KECCAK256` (not re-measured; [`PCS_CLAIM.md`](PCS_CLAIM.md) gives the per-claim gas now).
+
+### v5z on PCS claim version 1 (2026-12-17 to 2026-12-18)
+
+v5z as first deployed, on leanVM `c445e3d5`'s WHIR (128 bits, Keccak-256 trees, 32-byte roots, 321 B of calldata,
+`T`'s sparse masks at `2^11`); moved to leanPCS on 2026-12-18 ([`membership/V5Z160.md`](membership/V5Z160.md)),
+its algebra, claims and layouts unchanged. `formal/`'s v5z theorems are stated for it. The designs it came from stay
+as history: [`membership/V3.md`](membership/V3.md), [`membership/V5.md`](membership/V5.md) (its prototype
+`examples/v5_timing.rs` is removed) and the Lean port's plan [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md).
 
 ### Membership `pcs-quotient-kc3` (superseded by v5z, 2026-12-17)
 
@@ -82,18 +91,18 @@ claim on a conic binds three row values (−1,536), no selector (−256).
 
 ## leanVM
 
-| | before the PCS claims (π2v2, `PCS_OPEN`) | `f96a7938` (`formal/` stated it before the port) | `866ba889` | `bbb0255c` (π2v3) | now (π2v4; `formal/` states it) |
-|---|---:|---:|---:|---:|---:|
-| inner proof | π1-rec3 | π1-rec3 | π1-rec3 | π1-rec4 | π1-rec4 |
-| π1's claims | encoded by the contract | encoded by the contract (24-byte challenges, selector) | `C1`'s hashed in π2's circuit (20-byte challenges, no selector) | all three hashed | all three hashed |
-| π2's claims | | 5 | 5 | 5 (`W`, setup, `Q`'s identity, pushes, sum) | 4 (`W`, setup, `Q`'s identity, pushes) |
-| calldata | 1,004 B (59 zero) | 1,101 B (61 zero) | 941 B (8 zero) | 577 B (4 zero) | 577 B (4 zero) |
-| execution | 27,641 | 32,794 (33,740 at 400) | 37,406 | 31,524 (35,761 at 400) | 31,212 (35,452 at 400) |
-| standard / floor | 42,997 (EIP-7623) / 64,256 | 49,678 / 70,464 | 52,366 / 60,224 | 40,708 / 36,928 | 40,396 / 36,928 |
-| with the frame | | 99,912 | 89,672 (90,952 at 400) | 66,376 | 63,328 |
-| contract | 13,219 B | 13.2 KB | 17,185 B, 205 selector pairs | 14,513 B, 176 pairs | 14,328 B, 176 pairs |
-| π2's positions of `2^24` | 15,668,416 (93.4%) | | 16,482,912 (98.2%) | 16,413,312 (97.8%) | 16,413,312 (97.8%) |
-| prover | 2.06 s M4 Max; 0.59 s on 64 threads | 3.7 s M4 Max (π1-rec3 1.41, π2 0.95, openings 1.25), 14.3 GB; 2.82 s on 8 threads | 2.62 s on 8 threads | 2.52 s on 8 threads | 2.29 s on 8 threads (π2's openings 0.73 → 0.51 s) |
+| | before the PCS claims (π2v2, `PCS_OPEN`) | `f96a7938` (`formal/` stated it before the port) | `866ba889` | `bbb0255c` (π2v3) | π2v4 on PCS claim version 1 (to 2026-12-18; `formal/` states it) | π2v4 on leanPCS (now; [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md)) |
+|---|---:|---:|---:|---:|---:|---:|
+| inner proof | π1-rec3 | π1-rec3 | π1-rec3 | π1-rec4 | π1-rec4 | π1-rec4 |
+| π1's claims | encoded by the contract | encoded by the contract (24-byte challenges, selector) | `C1`'s hashed in π2's circuit (20-byte challenges, no selector) | all three hashed | all three hashed | all three hashed, into `K320` payloads |
+| π2's claims | | 5 | 5 | 5 (`W`, setup, `Q`'s identity, pushes, sum) | 4 (`W`, setup, `Q`'s identity, pushes) | 4 |
+| calldata | 1,004 B (59 zero) | 1,101 B (61 zero) | 941 B (8 zero) | 577 B (4 zero) | 577 B (4 zero) | 593 B (2 zero) |
+| execution | 27,641 | 32,794 (33,740 at 400) | 37,406 | 31,524 (35,761 at 400) | 31,212 (35,452 at 400) | 34,345 (42,605 at 400) |
+| standard / floor | 42,997 (EIP-7623) / 64,256 | 49,678 / 70,464 | 52,366 / 60,224 | 40,708 / 36,928 | 40,396 / 36,928 | 43,809 / 37,952 |
+| with the frame | | 99,912 | 89,672 (90,952 at 400) | 66,376 | 63,328 | 67,936 (68,481 at 400) |
+| contract | 13,219 B | 13.2 KB | 17,185 B, 205 selector pairs | 14,513 B, 176 pairs | 14,328 B, 176 pairs | about 15.5 KB, 197 pairs |
+| π2's positions of `2^24` | 15,668,416 (93.4%) | | 16,482,912 (98.2%) | 16,413,312 (97.8%) | 16,413,312 (97.8%) | 16,450,528 (98.1%) |
+| prover | 2.06 s M4 Max; 0.59 s on 64 threads | 3.7 s M4 Max (π1-rec3 1.41, π2 0.95, openings 1.25), 14.3 GB; 2.82 s on 8 threads | 2.62 s on 8 threads | 2.52 s on 8 threads | 2.29 s on 8 threads (π2's openings 0.73 → 0.51 s) | 2.41 s on 8 threads of h4 (2.38 s on version 1, interleaved) |
 
 The `866ba889` round, step by step from `f96a7938`: narrow challenges as 20 bytes (`Read::Narrow`, −56 B, 96,328),
 no selector (−4 B, 96,072), `C1`'s claim hashed (`HASHED_CLAIMS = [0]`, −100 B, 89,672). Then (`perf2/leanvm-gas`,
