@@ -30,13 +30,14 @@ openings (`REFERENCE_PRINTS`). A prover change must leave them as they are.
 
 ## Per phase
 
-8 threads (cores 0-7), medians of five interleaved runs, 2026-11-11, `main`:
+8 threads (cores 0-7), medians of five interleaved runs, 2026-11-11, `main`; the membership prover (v5z) re-measured
+on h4 (the same CPU) on 2026-12-18, interleaved with the 2026-12-17 prover (1.06 s, 11.0 GiB there):
 
 | | time | peak memory |
 |---|---:|---:|
-| membership: reduction (witness, `W`, the quotient, `T`) | 0.66 s | |
-| membership: three openings | 0.34 s | |
-| **membership: prover total** | **1.01 s** | 6.0 GiB |
+| membership: reduction (witness, `W`, the quotient, `T`) | 0.56 s | |
+| membership: three openings | 0.42 s | |
+| **membership: prover total** | **0.99 s** | 4.0 GiB |
 | leanVM: π1-rec4, trace to its stream | 0.86 s | |
 | leanVM: π1-rec4's three openings (π2's witness replayed meanwhile, about 0.01 s) | 0.18 s | |
 | leanVM: π2's proof | 0.74 s | |
@@ -73,8 +74,13 @@ Each in the file its header names; every one keeps the proofs.
   commitments run largest first so that each freed buffer serves the next.
 - **No copies on one thread** in the membership prover: the quarters' transforms read their source as their first
   pass writes them (`ntt::values_upper_many`); the witness's values made in `W`'s allocation.
-- **The membership index keeps its codeword** (`Index::commit`, `opening::open` with `Codeword::Keep`): the wiring's opening, made
-  by every proof, encodes no rows again.
+- **The membership prover in 4 GiB** (11 GiB on 2026-12-17, the time no worse: 1.06 → 0.99 s on 8 threads of h4;
+  on AVX2, h2, 2.46 → 2.43 s on 8 P-cores, 4.21 → 4.30 s on 4): no codeword kept (`V5Z_KEEP_CODEWORDS=1` keeps
+  them), the openings' rows encoded again; `T`'s 36 partner lanes kept compact between its encode's sweeps
+  (`AdditiveNttF64::compact_lanes`) and their mask runs on small pages; one working allocation for `W`'s encoding,
+  the quotient's buffers and `T`'s encoding (`pcs_claim::commit_in`), so that freed memory is reused rather than
+  fragmented; `W`'s words made again for its opening; each table freed by its opening once its level-0 queries are
+  answered (`pcs_claim::open_owned`); the index without a codeword, `σ`'s values or `E_3`.
 - **The cells' digest by the batched Keccak-256** (`protocol::cells_digest`, `hash_many`): the same digest.
 - **The public weight's tensor factored** in the quotient's block-wise pass (`protocol.rs`, `quotient_block`): one
   `Ex8` of the three lowest coordinates times one of 256.
@@ -116,7 +122,7 @@ and nodes, the codewords' sizes):
 
 The rest, each a few percent: π2's numerators on the extension coset (about 150 products a point, within 3x of
 `vpclmulqdq`'s bound), Flock's bit rounds, the commitments' memory sweeps (about 150 GB/s on two CCDs), the cold
-membership proof's first touches of its 6 GiB. Not tried: the clmul-free half of a butterfly layer on GFNI (about
+membership proof's first touches of its 4 GiB. Not tried: the clmul-free half of a butterfly layer on GFNI (about
 1.4x at best on the butterflies); Merkle leaves hashed from compact rows; one fused kernel interleaving a tile's
 hashing with the next tile's layers.
 
@@ -124,8 +130,9 @@ hashing with the next tile's layers.
 
 - Differential tests of every low-memory and fast path against the dense prover: `pcs`'s
   `src/whir/adversarial.rs` (the lean paths against the untouched `commit` and `recursive_prover_with_basis`,
-  randomized shapes), `whir::tests::skipped_zero_lanes_encode_the_codeword`, `batched_openings_skip_zero_lanes`;
-  `pcs_claim::tests::zero_lanes_left_out_change_no_proof` and `pcs_claim`'s `tests/self_consistency.rs` (randomized
+  randomized shapes), `whir::tests::skipped_zero_lanes_encode_the_codeword`, `compact_lanes_commit_the_codeword`,
+  `batched_openings_skip_zero_lanes`;
+  `pcs_claim::tests::zero_lanes_left_out_change_no_proof` (also opened once, owned: `open_owned`, `open_once`) and `pcs_claim`'s `tests/self_consistency.rs` (randomized
   stacks, zero-lane patterns and points: every proof the same alone or batched, kept, compact or encoded again; `wide`
   ignored); the membership proof's pinned digest.
 - Miri: `cargo +nightly miri test --target x86_64-unknown-linux-gnu -p pcs --lib miri_` and `-p quotient --lib
