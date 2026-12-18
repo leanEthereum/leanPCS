@@ -417,7 +417,7 @@ srcDir = "../RecGraphKeccak"
 globs = ["RecGraphKeccak", "RecGraphKeccak.+"]
 leanOptions = { warningAsError = true }
 
-# The compiler on `RecGraphKeccak.Emitted.graph` itself, against the Rust's circuit for the Keccak π1-rec3
+# The compiler on `RecGraphKeccak.Emitted.graph` itself, against the Rust's circuit for the Keccak π1-rec4
 # (`RecGraphKeccakTest/Circuit.lean`; the graph and circuit from `crates/leanvm/rec/tests/lean_circuit_keccak.rs`).
 [[lean_exe]]
 name = "rec-circuit-keccak"
