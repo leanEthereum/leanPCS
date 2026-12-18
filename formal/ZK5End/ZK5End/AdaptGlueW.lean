@@ -12,8 +12,8 @@ import ZK5End.StepWTEnd
 
 In `W`'s step (`T` simulated first) the run around `W` is: the prefix (`pre₀`, the mask, `pre₁`), `W` committed,
 `mid₁`, `T` committed (simulated: a model computation, `tCommitM`), `mid₂`, `W` opened, `post₁`, `T` opened
-(simulated: a fake table, **its leaves programmed**, then the honest prover), `post₂`. The part after `W`'s opening
-is not a computation of the model: it programs edges. It is replaced by one that keeps `T`'s edges private
+(simulated: a fake table, the honest prover, then **its opened leaves programmed**, `revOpen`), `post₂`. The part
+after `T`'s opening is not a computation of the model: it programs edges. It is replaced by one that keeps `T`'s edges private
 (`emulate`), within the emulation's error (`Emulate.close_prog_emulate`, `close_emulate_prog`), charged at the
 outcome where `T`'s edges are programmed (`emuErr`).
 
@@ -191,21 +191,22 @@ def VT (table : Array K) (ys : Array (Array KeccakState)) : PE :=
   (List.range (2 ^ height tLayout.n)).flatMap fun i ↦
     MerkleHide.KeccakLeaf.keccakChain.edges (stackWordFast tLayout.n logInvRate table i) (ysAt ys i)
 
-/-- `T`'s opening's inputs: its handle's data, the environment's state, the commitment, the claim, the table. -/
-abbrev TIn (σ₄ : Type) : Type := TH × σ₄ × Commitment × Claim × Array K
+/-- `T`'s opening's outcome before its leaves are programmed: its handle's data, the environment's state, the
+commitment, the claim, the table, the proof. -/
+abbrev TIn (σ₄ : Type) : Type := TH × σ₄ × Commitment × Claim × Array K × Option Compile.Proof
 
 variable {σ₁ σ₂ σ₃ σ₄ : Type}
 
-/-- The edges `T`'s opening programs. -/
-def vOf (x : TIn σ₄) : PE := VT x.2.2.2.2 x.1.1
+/-- **The edges `T`'s opening programs**: the chains of the leaves its proof opens (`revOpen` against the committed
+levels), in increasing order, of the table onto the chain answers (`simOpen`'s `programOpened`). -/
+def vOf (x : TIn σ₄) : PE :=
+  (revList tLayout (revOpen tLayout x.1.2.1.toArray (x.2.2.1, x.2.2.2.1) x.2.2.2.2.2)).flatMap fun i ↦
+    MerkleHide.KeccakLeaf.keccakChain.edges (stackWordFast tLayout.n logInvRate x.2.2.2.2.1 i) (ysAt x.1.1 i)
 
-/-- **`T`'s opening after its leaves**: the honest prover on the table with the committed levels, then
-`post₂`. -/
+/-- **What follows `T`'s leaves**: `post₂` on the proof. -/
 def tTail (post₂ : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (x : TIn σ₄) :
     OracleComp RandomPermutationOracles Bool :=
-  proveClaimWith queryPermutation nonceFuel
-      ⟨height tLayout.n, stackWordFast tLayout.n logInvRate x.2.2.2.2, x.1.2.1.toArray⟩ x.2.2.2.2 x.2.2.1
-      x.2.2.2.1 >>= post₂ x.2.1
+  post₂ x.2.1 x.2.2.2.2.2
 
 /-- **`W`'s `mid`**: `mid₁`, `T` committed (simulated), `mid₂`. -/
 def midE (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
@@ -221,7 +222,7 @@ def midE (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles 
     | .inl b => pure (.inl b)
     | .inr (st₃, cW, clW) => pure (.inr ((st₃, p.1), cW, clW))
 
-/-- **`W`'s `post`, `T`'s leaves kept private**: `post₁`, `T`'s fake table, its opening under `emulate`, `post₂`. -/
+/-- **`W`'s `post`, `T`'s leaves kept private**: `post₁`, `T`'s fake table, its opening, `post₂` under `emulate`. -/
 def postE (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
     (post₂ : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (q : σ₃ × TH)
     (o : Option Compile.Proof) : OracleComp RandomPermutationOracles Bool := do
@@ -230,9 +231,11 @@ def postE (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermuta
   | .inl b => pure b
   | .inr (st₄, cT, clT) => do
     let table ← fakeTable tLayout clT q.2.2.2 cT.ood
-    simulateQ (emulate (vOf (q.2, st₄, cT, clT, table))) (tTail post₂ (q.2, st₄, cT, clT, table))
+    let oT ← proveClaimWith queryPermutation nonceFuel
+      ⟨height tLayout.n, stackWordFast tLayout.n logInvRate table, q.2.2.1.toArray⟩ table cT clT
+    simulateQ (emulate (vOf (q.2, st₄, cT, clT, table, oT))) (tTail post₂ (q.2, st₄, cT, clT, table, oT))
 
-/-- **`W`'s `post`, run to `T`'s fake table**. -/
+/-- **`W`'s `post`, run to `T`'s proof** (before its leaves). -/
 def postPre (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
     (q : σ₃ × TH) (o : Option Compile.Proof) : StateT SimState ProbComp (Bool ⊕ TIn σ₄) := do
   let e₃ ← liftSim (post₁ q.1 o)
@@ -240,10 +243,12 @@ def postPre (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermu
   | .inl b => pure (.inl b)
   | .inr (st₄, cT, clT) => do
     let table ← liftSim (fakeTable tLayout clT q.2.2.2 cT.ood)
-    pure (.inr (q.2, st₄, cT, clT, table))
+    let oT ← liftSim (proveClaimWith queryPermutation nonceFuel
+      ⟨height tLayout.n, stackWordFast tLayout.n logInvRate table, q.2.2.1.toArray⟩ table cT clT)
+    pure (.inr (q.2, st₄, cT, clT, table, oT))
 
-/-- **`W`'s `post` as the hybrid runs it**: `post₁`, `T` opened by the plain simulator (its leaves programmed),
-`post₂`. -/
+/-- **`W`'s `post` as the hybrid runs it**: `post₁`, `T` opened by the plain simulator (its opened leaves programmed
+after the proof), `post₂`. -/
 def postProg (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
     (post₂ : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (q : σ₃ × TH)
     (o : Option Compile.Proof) : StateT SimState ProbComp Bool := do
@@ -274,14 +279,17 @@ theorem postProg_eq (q : σ₃ × TH) (o : Option Compile.Proof) :
   refine bind_congr fun e ↦ ?_
   rcases e with b | ⟨st₄, cT, clT⟩
   · simp [progK]
-  · simp only [bind_assoc, pure_bind, progK, thd, simOpen, layoutOf_TW]
+  · simp only [bind_assoc, pure_bind, thd, simOpen]
+    rw [layoutOf_TW]
     refine bind_congr fun table ↦ ?_
-    simp only [programLeaves, tTail, liftSim, simulateQ_bind]
+    simp only [liftSim, bind_assoc, pure_bind]
     rw [show simulateQ progOracle (proveClaimWith queryPermutation nonceFuel
         ⟨height tLayout.n, stackWordFast tLayout.n logInvRate table, q.2.2.1.toArray⟩ table cT clT) =
       proveClaimWith simPerm nonceFuel
         ⟨height tLayout.n, stackWordFast tLayout.n logInvRate table, q.2.2.1.toArray⟩ table cT clT
       from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
+    refine bind_congr fun oT ↦ ?_
+    simp only [progK, programOpened, tTail, liftSim]
     rfl
 
 /-! ### `W`'s single-table run, its continuation a parameter -/
@@ -782,10 +790,9 @@ variable {qo Q₂ Q₃ Q₄ Q₅ : ℕ}
   (hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
     QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) qo)
 
-include hqo in
-theorem queryCost_tTail (h₅ : ∀ s o, QCR (post₂ s o) Q₅) (x : TIn σ₄) (hx : okT x) :
-    QCR (tTail post₂ x) (qo + Q₅) :=
-  (hqo _ _ _ _ hx).bind_le (fun o ↦ h₅ _ o) le_rfl
+theorem queryCost_tTail (h₅ : ∀ s o, QCR (post₂ s o) Q₅) (x : TIn σ₄) (_hx : okT x) :
+    QCR (tTail post₂ x) Q₅ :=
+  h₅ _ _
 
 include hqc in
 theorem queryCost_midE (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
@@ -806,7 +813,7 @@ include hqo in
 theorem queryCost_postE (h₄ : ∀ s o, QCR (post₁ s o) Q₄) (h₅ : ∀ s o, QCR (post₂ s o) Q₅)
     (hs : ∀ s o, ShortClaims tLayout.n (post₁ s o)) (q : σ₃ × TH) (o : Option Compile.Proof) :
     QCR (postE post₁ post₂ q o) (Q₄ + (qo + Q₅)) := by
-  have hT := queryCost_tTail post₂ hqo h₅
+  have hT := queryCost_tTail (σ₄ := σ₄) post₂ h₅
   unfold postE
   generalize tTail post₂ = T at hT ⊢
   generalize (vOf : TIn σ₄ → PE) = V
@@ -817,7 +824,7 @@ theorem queryCost_postE (h₄ : ∀ s o, QCR (post₁ s o) Q₄) (h₅ : ∀ s o
     dsimp only
     generalize hF : fakeTable tLayout clT q.2.2.2 cT.ood = F
     refine (queryCost_fakeTable hF).bind_le (b := qo + Q₅) (fun table ↦ ?_) (le_of_eq (Nat.zero_add _))
-    exact queryCost_emulate _ (hT _ hl)
+    exact (hqo _ _ _ _ hl).bind_le (fun oT ↦ queryCost_emulate _ (hT _ hl)) le_rfl
 
 end Cost
 
@@ -837,7 +844,7 @@ def EmuBoundW (qo Lmax : ℕ) (η : ℕ → ℝ≥0∞) : Prop :=
     (∀ s c, QCR (mid₁ s c) Q₂) → (∀ s c, QCR (mid₂ s c) Q₃) → (∀ s o, QCR (post₁ s o) Q₄) →
     (∀ s c, ShortClaims wLayout.n (mid₂ s c)) → (∀ s o, ShortClaims tLayout.n (post₁ s o)) →
     ∀ (simW : Bool) (y : σ₁ × (Fin wLayout.dataDim → K)) (E₀ : Edges), E₀.length ≤ Qp →
-      errW (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) simW (okT (σ₄ := σ₄)) (qo + Q₅) Lmax y E₀ ≤ η Q
+      errW (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) simW (okT (σ₄ := σ₄)) Q₅ Lmax y E₀ ≤ η Q
 
 /-- **`AdaptiveSimW2` from `AdaptOne wLayout`** (at every `Qpre`), `T`'s commitment and its opening of a claim of
 at most `tLayout.n` coordinates making at most `qo` calls each, and the emulation's bound: within
@@ -852,7 +859,7 @@ theorem adaptiveSimW2_of_adaptOne {good : List E → Prop} {ε : ℕ → ℝ≥0
   have hpre : QCR (pre₀ >>= pre₁) (Q₀ + Q₁) := QCR.bind_le h₀ h₁ le_rfl
   have hm : ∀ st₁ c, QCR (midE mid₁ mid₂ st₁ c) (Q₂ + (qo + Q₃)) := queryCost_midE hqc mid₁ mid₂ h₂ h₃
   have hp : ∀ q o, QCR (postE post₁ post₂ q o) (Q₄ + (qo + Q₅)) := queryCost_postE post₁ post₂ hqo h₄ h₅ hs₄
-  have ht : ∀ x : TIn σ₄, okT x → QCR (tTail post₂ x) (qo + Q₅) := queryCost_tTail post₂ hqo h₅
+  have ht : ∀ x : TIn σ₄, okT x → QCR (tTail post₂ x) Q₅ := queryCost_tTail post₂ h₅
   have hW := within_hybW post₁ post₂ pre₀ pre₁ mid₁ mid₂ hA hL ht
     (Qp := Q₀ + Q₁) (Q₁ := Q₂ + (qo + Q₃)) (Q₂ := Q₄ + (qo + Q₅)) (Qtot := Q) (by omega) hpre hm hp
   refine Within.mono hW ?_
@@ -861,7 +868,7 @@ theorem adaptiveSimW2_of_adaptOne {good : List E → Prop} {ε : ℕ → ℝ≥0
     Pr{let b ← (Sum.elim (fun _ ↦ (pure false : ProbComp Bool))
       (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦ flagOne wLayout good y.2 (midE mid₁ mid₂ y.1) z.2) z.1)}[b = true]
   have hpt : ∀ z ∈ support (preRunW pre₀ pre₁),
-      stepErr (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) good ε okT (qo + Q₅) Lmax Q z ≤ c + fl z := by
+      stepErr (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) good ε okT Q₅ Lmax Q z ≤ c + fl z := by
     rintro ⟨b | ⟨st₁, D⟩, E₀⟩ hz
     · exact zero_le
     · have hE₀ : E₀.length ≤ Q₀ + Q₁ := by
@@ -877,7 +884,7 @@ theorem adaptiveSimW2_of_adaptOne {good : List E → Prop} {ε : ℕ → ℝ≥0
         _ = c + Pr{let b ← flagOne wLayout good D (midE mid₁ mid₂ st₁) E₀}[b = true] := by
             simp only [c]; ring
   calc ∑' z, Pr{let w ← preRunW pre₀ pre₁}[w = z] *
-        stepErr (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) good ε okT (qo + Q₅) Lmax Q z
+        stepErr (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) good ε okT Q₅ Lmax Q z
       ≤ ∑' z, Pr{let w ← preRunW pre₀ pre₁}[w = z] * (c + fl z) := by
         refine ENNReal.tsum_le_tsum fun z ↦ ?_
         by_cases hz : z ∈ support (preRunW pre₀ pre₁)
@@ -973,7 +980,7 @@ def EmuBad {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax : ℕ) : (Boo
   | (.inl _, _) => False
   | (.inr x, s) => ¬ (ok x ∧ NoConf (V x) s.2 s.1 ∧ s.1.length + (V x).length + s.2.length + Qt ≤ Lmax)
 
-theorem emuErr_le {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax n : ℕ) (hV : ∀ x, (V x).length = n)
+theorem emuErr_le {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax n : ℕ) (hV : ∀ x, (V x).length ≤ n)
     (z : (Bool ⊕ β) × SimState) :
     emuErr V ok Qt Lmax z ≤ 2 * Qt * (n * cInv KeccakState Lmax) +
       (by classical exact if EmuBad V ok Qt Lmax z then 1 else 0) := by
@@ -987,7 +994,8 @@ theorem emuErr_le {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax n : �
         if_neg (by simp only [EmuBad]; exact not_not.2 h)
       rw [e1, e2, add_zero]
       show 2 * (Qt : ℝ≥0∞) * ((V x).length * cInv KeccakState Lmax) ≤ _
-      rw [hV x]
+      gcongr
+      exact_mod_cast hV x
     · have e1 : emuErr V ok Qt Lmax (.inr x, s) = 1 := by
         simp only [emuErr]; exact if_neg h
       have e2 : (if EmuBad V ok Qt Lmax (.inr x, s) then (1 : ℝ≥0∞) else 0) = 1 :=
@@ -997,7 +1005,7 @@ theorem emuErr_le {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax n : �
 
 /-- **The emulation's expected error** is at most `2 Qt n / (|state| − Lmax)` plus the probability of a bad
 outcome (`n` edges a tail). -/
-theorem tsum_emuErr_le {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax n : ℕ) (hV : ∀ x, (V x).length = n)
+theorem tsum_emuErr_le {β : Type} (V : β → PE) (ok : β → Prop) (Qt Lmax n : ℕ) (hV : ∀ x, (V x).length ≤ n)
     (X : ProbComp ((Bool ⊕ β) × SimState)) :
     ∑' z, Pr{let y ← X}[y = z] * emuErr V ok Qt Lmax z ≤
       2 * Qt * (n * cInv KeccakState Lmax) + Pr{let z ← X}[EmuBad V ok Qt Lmax z] := by
@@ -1023,8 +1031,30 @@ theorem length_VT (table : Array K) (ys : Array (Array KeccakState)) :
   simp only [length_edges, List.map_const', List.length_range, List.sum_replicate, smul_eq_mul]
   ring
 
-theorem length_vOf {σ₄ : Type} (x : TIn σ₄) : (vOf x).length = 4 * 2 ^ height tLayout.n :=
-  length_VT x.2.2.2.2 x.1.1
+/-- **A set's leaves are at most all of them.** -/
+theorem length_revList (L : V5zCore.Layout) (R : Finset (Fin (V5zCore.PlainZkTable.nLeaves L))) :
+    (revList L R).length ≤ V5zCore.PlainZkTable.nLeaves L := by
+  unfold revList
+  rw [List.length_map]
+  exact (List.length_filter_le _ _).trans (le_of_eq (List.length_finRange))
+
+/-- **The chains of a list of leaves**: four edges a leaf. -/
+theorem length_flatMap_edges (R : List ℕ) (f : ℕ → List K) (g : ℕ → Fin 4 → KeccakState) :
+    (R.flatMap fun i ↦ MerkleHide.KeccakLeaf.keccakChain.edges (f i) (g i)).length = 4 * R.length := by
+  rw [List.length_flatMap]
+  simp only [length_edges, List.map_const', List.sum_replicate, smul_eq_mul]
+  ring
+
+theorem nLeaves_T : V5zCore.PlainZkTable.nLeaves tLayout = 2 ^ height tLayout.n := by
+  norm_num [V5zCore.PlainZkTable.nLeaves, height, V5zCore.tLayout_n, PcsQuotient.laneFold, logInvRate]
+
+theorem nLeaves_W : V5zCore.PlainZkTable.nLeaves wLayout = 2 ^ height wLayout.n := by
+  norm_num [V5zCore.PlainZkTable.nLeaves, height, V5zCore.wLayout_n, PcsQuotient.laneFold, logInvRate]
+
+theorem length_vOf {σ₄ : Type} (x : TIn σ₄) : (vOf x).length ≤ 4 * 2 ^ height tLayout.n := by
+  unfold vOf
+  rw [length_flatMap_edges, ← nLeaves_T]
+  exact Nat.mul_le_mul_left 4 (length_revList _ _)
 
 /-- **The conflicts' bound**: in either world, for every environment of at most `Q` calls with short claims, the
 probability of a bad outcome for the emulation of `T`'s leaves (`EmuBad`) is at most `κ Q`. -/
@@ -1038,16 +1068,16 @@ def ConfBoundW (qo Lmax : ℕ) (κ : ℕ → ℝ≥0∞) : Prop :=
     (∀ s c, ShortClaims wLayout.n (mid₂ s c)) → (∀ s o, ShortClaims tLayout.n (post₁ s o)) →
     ∀ (simW : Bool) (y : σ₁ × (Fin wLayout.dataDim → K)) (E₀ : Edges), E₀.length ≤ Qp →
       Pr{let z ← (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, [])}[
-        EmuBad (vOf (σ₄ := σ₄)) okT (qo + Q₅) Lmax z] ≤ κ Q
+        EmuBad (vOf (σ₄ := σ₄)) okT Q₅ Lmax z] ≤ κ Q
 
 /-- **The emulation's bound from the conflicts'**: `η Q = 2 Q · 4 · 2^23 / (2^1600 − Lmax) + κ Q`. -/
 theorem emuBoundW_of_conf {qo Lmax : ℕ} {κ : ℕ → ℝ≥0∞} (hC : ConfBoundW qo Lmax κ) :
     EmuBoundW qo Lmax fun Q ↦ 2 * Q * ((4 * 2 ^ height tLayout.n : ℕ) * cInv KeccakState Lmax) + κ Q := by
   intro σ₁ σ₂ σ₃ σ₄ mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀
   unfold errW
-  refine (tsum_emuErr_le (vOf (σ₄ := σ₄)) okT (qo + Q₅) Lmax (4 * 2 ^ height tLayout.n) length_vOf _).trans ?_
+  refine (tsum_emuErr_le (vOf (σ₄ := σ₄)) okT Q₅ Lmax (4 * 2 ^ height tLayout.n) length_vOf _).trans ?_
   refine add_le_add ?_ (hC mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀)
-  have hq : ((qo + Q₅ : ℕ) : ℝ≥0∞) ≤ Q := by exact_mod_cast (by omega : qo + Q₅ ≤ Q)
+  have hq : ((Q₅ : ℕ) : ℝ≥0∞) ≤ Q := by exact_mod_cast (by omega : Q₅ ≤ Q)
   exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hq zero_le) zero_le
 
 /-- **`AdaptiveSimW2` from `AdaptOne wLayout` and the conflicts' bound**, `T`'s operations counted `qoT` each:
@@ -1120,6 +1150,15 @@ theorem inv_programLeaves (N : ℕ) (word) (ys : Array (Array KeccakState)) :
     List.sum_replicate, smul_eq_mul]
   omega
 
+theorem inv_programOpened (word) (ys : Array (Array KeccakState)) (R : List ℕ) :
+    Inv 0 (4 * R.length) (fun _ ↦ True) (programOpened word ys R) := fun s z hz ↦ by
+  simp only [programOpened, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, StateT.run_mk,
+    support_pure, Set.mem_singleton_iff] at hz
+  subst hz
+  refine ⟨le_self_add, ?_, trivial⟩
+  simp only [List.length_append, length_flatMap_edges]
+  omega
+
 /-- `W`'s handles: real, or simulated at `W`'s size. -/
 def WHd : Hd5 → Prop
   | .real _ _ => True
@@ -1155,6 +1194,9 @@ theorem inv_oneCommitW (simW : Bool) (t : Array K) :
           (P' := fun p : Hd5 × Commitment ↦ WHd p.1) (inv_liftSim (ho _)) fun z _ ↦
           (inv_pure _).mono le_rfl le_rfl fun a ha ↦ by subst ha; rfl).mono (by omega) le_rfl (fun _ h ↦ h)
 
+theorem layoutOf_WW : layoutOf wLayout.n = wLayout := by
+  simp [layoutOf]
+
 theorem inv_simOpenW {h : Hd5} (hh : WHd h) (c : Commitment) {claim : Claim}
     (hl : claim.point.length ≤ wLayout.n) :
     Inv (V5zCore.PlainZkTable.qpo wLayout.n) (4 * 2 ^ height wLayout.n) (fun _ ↦ True) (simOpen h c claim) := by
@@ -1165,49 +1207,61 @@ theorem inv_simOpenW {h : Hd5} (hh : WHd h) (c : Commitment) {claim : Claim}
   · simp only [WHd] at hh
     subst hh
     simp only [simOpen, proveClaimWith_simPerm]
-    generalize hF : fakeTable (layoutOf wLayout.n) claim z c.ood = F
-    generalize 2 ^ height wLayout.n = N
+    rw [layoutOf_WW]
+    have hR : ∀ R : Finset (Fin (V5zCore.PlainZkTable.nLeaves wLayout)),
+        4 * (revList wLayout R).length ≤ 4 * 2 ^ height wLayout.n := fun R ↦
+      Nat.mul_le_mul_left 4 ((length_revList wLayout R).trans (le_of_eq nLeaves_W))
+    generalize hF : fakeTable wLayout claim z c.ood = F
+    generalize 4 * 2 ^ height wLayout.n = N at hR ⊢
     generalize stackWordFast wLayout.n logInvRate = sw
     generalize height wLayout.n = ht
     have hc := queryCost_fakeTable hF
     have hp := fun table ↦ queryCost_proveClaimWithW ⟨ht, sw table, levels.toArray⟩ table c claim hl
     generalize V5zCore.PlainZkTable.qpo wLayout.n = qp at hp ⊢
     generalize proveClaimWith queryPermutation nonceFuel = P at hp ⊢
-    refine (Inv.bind (k := 0) (m := 0) (k' := qp) (m' := 4 * N) (inv_liftSim hc) fun table _ ↦
-      (Inv.bind (k := 0) (m := 4 * N) (k' := qp) (m' := 0) (inv_programLeaves N _ ys) fun _ _ ↦
-        inv_liftSim (hp table)).mono (by omega) (by omega) (fun _ _ ↦ trivial)).mono (by omega) (by omega)
-        (fun _ _ ↦ trivial)
+    refine (Inv.bind (k := 0) (m := 0) (k' := qp) (m' := N) (inv_liftSim hc) fun table _ ↦
+      (Inv.bind (k := qp) (m := 0) (k' := 0) (m' := N) (inv_liftSim (hp table)) fun o _ ↦
+        (Inv.bind (k := 0) (m := N) (k' := 0) (m' := 0) ((inv_programOpened _ ys _).mono le_rfl (hR _)
+          (fun _ h ↦ h)) fun _ _ ↦ (inv_pure _).mono le_rfl le_rfl (fun _ _ ↦ trivial)).mono (by omega)
+          (by omega) (fun _ h ↦ h)).mono (by omega) (by omega) (fun _ h ↦ h)).mono (by omega) (by omega)
+        (fun _ h ↦ h)
 
 /-- The outcome's `T` claim is short. -/
 def OkOut {σ₄ : Type} (e : Bool ⊕ TIn σ₄) : Prop := ∀ x, e = .inr x → okT x
 
-theorem inv_postPre {Q₄ : ℕ} (h₄ : ∀ s o, QCR (post₁ s o) Q₄) (hs₄ : ∀ s o, ShortClaims tLayout.n (post₁ s o))
-    (q : σ₃ × TH) (o : Option Compile.Proof) : Inv Q₄ 0 OkOut (postPre post₁ q o) := by
+theorem inv_postPre {qo Q₄ : ℕ} (hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
+      QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) qo)
+    (h₄ : ∀ s o, QCR (post₁ s o) Q₄) (hs₄ : ∀ s o, ShortClaims tLayout.n (post₁ s o))
+    (q : σ₃ × TH) (o : Option Compile.Proof) : Inv (Q₄ + qo) 0 OkOut (postPre post₁ q o) := by
   unfold postPre
-  refine (Inv.bind (k := Q₄) (m := 0) (k' := 0) (m' := 0) (P' := OkOut) (inv_liftSim (h₄ q.1 o))
-    fun e he ↦ ?_).mono (by omega) le_rfl (fun _ h ↦ h)
+  refine (Inv.bind (k := Q₄) (m := 0) (k' := qo) (m' := 0) (P' := OkOut) (inv_liftSim (h₄ q.1 o))
+    fun e he ↦ ?_).mono le_rfl le_rfl (fun _ h ↦ h)
   rcases e with b | ⟨st₄, cT, clT⟩
-  · exact (inv_pure _).mono le_rfl le_rfl fun a ha x hx ↦ by subst ha; cases hx
+  · exact (inv_pure _).mono (Nat.zero_le _) le_rfl fun a ha x hx ↦ by subst ha; cases hx
   · have hl : clT.point.length ≤ tLayout.n := hs₄ q.1 o st₄ cT clT he
     dsimp only
     generalize hF : fakeTable tLayout clT q.2.2.2 cT.ood = F
-    refine (Inv.bind (k := 0) (m := 0) (k' := 0) (m' := 0) (P' := OkOut) (inv_liftSim (queryCost_fakeTable hF))
-      fun table _ ↦ (inv_pure _).mono le_rfl le_rfl ?_).mono le_rfl le_rfl (fun _ h ↦ h)
+    refine (Inv.bind (k := 0) (m := 0) (k' := qo) (m' := 0) (P' := OkOut) (inv_liftSim (queryCost_fakeTable hF))
+      fun table _ ↦ (Inv.bind (k := qo) (m := 0) (k' := 0) (m' := 0) (P' := OkOut)
+        (inv_liftSim (hqo _ table cT clT hl)) fun oT _ ↦ (inv_pure _).mono le_rfl le_rfl ?_).mono le_rfl le_rfl
+          (fun _ h ↦ h)).mono (by omega) le_rfl (fun _ h ↦ h)
     intro a ha x hx
     subst ha
     cases hx
     exact hl
 
-/-- **The run to `T`'s fake table**, on its support: at most `comCost 26 + Q₂ + qo + Q₃ + qpo 26 + Q₄` new
-edges, at most `4 · 2^21` programmed edges (`W`'s leaves, if simulated), and `T`'s claim short. -/
+/-- **The run to `T`'s proof**, on its support: at most `comCost 26 + Q₂ + qo + Q₃ + qpo 26 + Q₄ + qo` new
+edges, at most `4 · 2^21` programmed edges (`W`'s opened leaves, if simulated), and `T`'s claim short. -/
 theorem inv_bodyX {qo Q₂ Q₃ Q₄ : ℕ} (hqc : ∀ tt, QCR (tCommitM tt) qo)
+    (hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
+      QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) qo)
     (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
     (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
     (h₂ : ∀ s c, QCR (mid₁ s c) Q₂) (h₃ : ∀ s c, QCR (mid₂ s c) Q₃) (h₄ : ∀ s o, QCR (post₁ s o) Q₄)
     (hs₂ : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (hs₄ : ∀ s o, ShortClaims tLayout.n (post₁ s o))
     (simW : Bool) (st₁ : σ₁) (D : Fin wLayout.dataDim → K) :
     Inv (E2ECompleteness.Pcs.Cost.comCost wLayout.n + (Q₂ + (qo + Q₃)) +
-        (V5zCore.PlainZkTable.qpo wLayout.n + Q₄)) (4 * 2 ^ height wLayout.n) OkOut
+        (V5zCore.PlainZkTable.qpo wLayout.n + (Q₄ + qo))) (4 * 2 ^ height wLayout.n) OkOut
       (bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁)) := by
   have hm := queryCost_midE hqc mid₁ mid₂ h₂ h₃ st₁
   have hsh := midE_short mid₁ mid₂ hs₂ st₁
@@ -1220,18 +1274,18 @@ theorem inv_bodyX {qo Q₂ Q₃ Q₄ : ℕ} (hqc : ∀ tt, QCR (tCommitM tt) qo)
   generalize E2ECompleteness.Pcs.Cost.comCost wLayout.n = cc at hoc ⊢
   generalize V5zCore.PlainZkTable.qpo wLayout.n = qp at hso ⊢
   generalize 4 * 2 ^ height wLayout.n = MM at hso ⊢
-  refine (Inv.bind (k := 0) (m := 0) (k' := cc + (Q₂ + (qo + Q₃)) + (qp + Q₄)) (m' := MM) (P' := OkOut)
+  refine (Inv.bind (k := 0) (m := 0) (k' := cc + (Q₂ + (qo + Q₃)) + (qp + (Q₄ + qo))) (m' := MM) (P' := OkOut)
     (inv_liftSim hMc) fun r _ ↦ ?_).mono (by omega) (by omega) (fun _ h ↦ h)
   generalize (wLayout.table D r).toArray = T
-  refine (Inv.bind (k := cc) (m := 0) (k' := (Q₂ + (qo + Q₃)) + (qp + Q₄)) (m' := MM) (P' := OkOut)
+  refine (Inv.bind (k := cc) (m := 0) (k' := (Q₂ + (qo + Q₃)) + (qp + (Q₄ + qo))) (m' := MM) (P' := OkOut)
     (hoc T) fun p hp ↦ ?_).mono (by omega) (by omega) (fun _ h ↦ h)
-  refine (Inv.bind (k := Q₂ + (qo + Q₃)) (m := 0) (k' := qp + Q₄) (m' := MM) (P' := OkOut)
+  refine (Inv.bind (k := Q₂ + (qo + Q₃)) (m := 0) (k' := qp + (Q₄ + qo)) (m' := MM) (P' := OkOut)
     (inv_liftSim (hm p.2)) fun e he ↦ ?_).mono (by omega) (by omega) (fun _ h ↦ h)
   rcases e with b | ⟨q, c, claim⟩
   · exact (inv_pure _).mono (Nat.zero_le _) (Nat.zero_le _) fun a ha x hx ↦ by subst ha; cases hx
   · dsimp only
-    exact (Inv.bind (k := qp) (m := MM) (k' := Q₄) (m' := 0) (P' := OkOut)
-      (hso p.1 hp c claim (hsh p.2 q c claim he)) fun o _ ↦ inv_postPre post₁ h₄ hs₄ q o).mono
+    exact (Inv.bind (k := qp) (m := MM) (k' := Q₄ + qo) (m' := 0) (P' := OkOut)
+      (hso p.1 hp c claim (hsh p.2 q c claim he)) fun o _ ↦ inv_postPre post₁ hqo h₄ hs₄ q o).mono
       (by omega) (by omega) (fun _ h ↦ h)
 
 end Inv
@@ -1266,10 +1320,12 @@ def cW : ℕ := E2ECompleteness.Pcs.Cost.comCost wLayout.n + V5zCore.PlainZkTabl
 
 set_option linter.constructorNameAsVariable false in
 theorem confBoundW_of_noConf {qo Lmax : ℕ} {κ : ℕ → ℝ≥0∞} (hqc : ∀ tt, QCR (tCommitM tt) qo)
+    (hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
+      QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) qo)
     (hN : NoConfBoundW qo κ) :
     ConfBoundW qo Lmax fun Q ↦ (if Q + cW ≤ Lmax then 0 else 1) + κ Q := by
   intro σ₁ σ₂ σ₃ σ₄ mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀
-  have hI := inv_bodyX post₁ hqc mid₁ mid₂ h₂ h₃ h₄ hs₂ hs₄ simW y.1 y.2
+  have hI := inv_bodyX post₁ hqc hqo mid₁ mid₂ h₂ h₃ h₄ hs₂ hs₄ simW y.1 y.2
   unfold Inv at hI
   have hI2 := hI (E₀, [])
   have hC := hN mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀
@@ -1286,9 +1342,9 @@ theorem confBoundW_of_noConf {qo Lmax : ℕ} {κ : ℕ → ℝ≥0∞} (hqc : �
     rcases z with ⟨b | x, s'⟩
     · exact hb.elim
     · refine ⟨x, rfl, fun hNC ↦ hb ⟨hok x rfl, hNC, ?_⟩⟩
-      rw [length_vOf]
+      have hv := length_vOf x
       simp only [List.length_nil, zero_add] at hl1 hl2
-      generalize 4 * 2 ^ height tLayout.n = MT at hQ ⊢
+      generalize 4 * 2 ^ height tLayout.n = MT at hQ hv ⊢
       omega
   · exact le_add_right (prEvent_le_one _)
 
@@ -1304,7 +1360,8 @@ theorem adaptiveSimW2_of_noConf {good : List E → Prop} {ε : ℕ → ℝ≥0�
     (hA : ∀ Qpre, AdaptOne wLayout good ε Qpre) (hN : NoConfBoundW qoT κ) :
     AdaptiveSimW2 good true qoT (epsW ε κ) :=
   adaptiveSimW2_of_conf hA (by rw [MerkleHide.KeccakLeaf.card_keccakState]; exact Nat.pow_lt_pow_right (by norm_num) (by norm_num))
-    (confBoundW_of_noConf (fun tt ↦ (queryCost_tCommitM tt).mono (tCommit_le_comCost.trans (le_max_left _ _))) hN)
+    (confBoundW_of_noConf (fun tt ↦ (queryCost_tCommitM tt).mono (tCommit_le_comCost.trans (le_max_left _ _)))
+      (fun tree t c cl hv ↦ (queryCost_proveClaimWithT tree t c cl hv).mono (le_max_right _ _)) hN)
 
 /-- **`StepW` from `AdaptOne wLayout` and the leaves' conflicts' bound** (`stepW_goodW`). -/
 theorem stepW_of_noConf (hW : C5.WiringCheck5) {ε : ℕ → ℝ≥0∞} {κ : ℕ → ℝ≥0∞}
