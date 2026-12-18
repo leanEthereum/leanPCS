@@ -6,7 +6,7 @@ import PlainZkTable.FlagShape
 # The honest prover's facts on the feed
 
 Fix a table `t₀`, a function `F` and the run's answers `ys`, `F` answering the stream along the run of `t₀`
-(`Consistent`). The feed `W` of `F`'s answers to the calls of `t₀`'s run over `F` extends `ys` (`ys_prefix`), and
+(`Calls`). The feed `W` of `F`'s answers to the calls of `t₀`'s run over `F` extends `ys` (`ys_prefix`), and
 `t₀`'s run on it is its run over `F` (`run_W`): the coins of the feed's path are `idCoins` (`coins_W`).
 -/
 
@@ -150,9 +150,21 @@ theorem hd_run (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Di
   simp only [List.length_nil, Nat.zero_add]
   rfl
 
+theorem hd_run_lt (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) (W : List KeccakState)
+    (k : ℕ) (hk : k ≤ W.length) (h : k < (runA L p t dg W).2.2.length) :
+    hd L p t dg (W.take k) = .inl ((runA L p t dg W).2.2[k]) := by
+  rw [hd_run L p t dg W k hk]
+  exact dite_eq_left_of_eq_true (eq_true h)
+
+theorem hd_run_ge (p : Fin L.dv → E) (t : Table L.n) (dg : Fin (nLeaves L) → Digest) (W : List KeccakState)
+    (k : ℕ) (hk : k ≤ W.length) (h : (runA L p t dg W).2.2.length ≤ k) :
+    hd L p t dg (W.take k) = .inr (runA L p t dg W).1.1 := by
+  rw [hd_run L p t dg W k hk]
+  exact dite_eq_right_of_eq_false (eq_false (by omega))
+
 /-- **`F`'s answers extend the run's**: the feed of `F`'s answers begins with `ys`. -/
 theorem ys_prefix (p : Fin L.dv → E) (F : KeccakState → KeccakState) (t₀ : Table L.n)
-    (dg : Fin (nLeaves L) → Digest) (ys : List KeccakState) (hC : Consistent L p F t₀ dg ys) :
+    (dg : Fin (nLeaves L) → Digest) (ys : List KeccakState) (hC : Calls L p F t₀ dg ys) :
     ys.length ≤ (Wf L p F t₀ dg).length ∧ ys = (Wf L p F t₀ dg).take ys.length := by
   have h := calls_prefix F (post L p t₀ dg) ys hC
   rw [post_eq_map, callsF_map] at h

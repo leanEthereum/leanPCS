@@ -63,7 +63,7 @@ theorem badStar_of_runFacts (N2 : (Fin L.dv → E) → Prop)
   have hdg : startDigests (N := nLeaves L) z.2.2.1.1 = dg := by rw [hqs]; rfl
   set t₀ := runTable L p z.2.2.1
   set F := edgeF z.2.1
-  have hC : Consistent L p F t₀ dg ys := by
+  have hC : Calls L p F t₀ dg ys := by
     intro j hj
     obtain ⟨x, hx, hl⟩ := hcons j hj
     exact ⟨x, by rw [hhd j hj.le, hx], by simp [F, edgeF, hl]⟩
