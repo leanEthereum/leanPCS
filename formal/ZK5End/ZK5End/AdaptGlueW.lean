@@ -4,6 +4,7 @@
 import ZK5End.AdaptOne
 import ZK5End.StepWTAxioms
 import ZK5End.StepReveal
+import ZK5End.StepWTCost
 
 /-!
 # `StepW`'s single-table statement from `AdaptOne wLayout`
@@ -742,6 +743,80 @@ theorem flagExpW2_eqd (good : List E → Prop) (hS : ∀ s c, ShortClaims wLayou
     exact flag_inr mid₁ mid₂ good hS st₁ D E₀
 
 end Flag
+
+/-! ### The calls of `W`'s environment -/
+
+section Cost
+
+theorem queryCost_emulate (V : PE) {α : Type} {X : OracleComp RandomPermutationOracles α} {Q : ℕ} (h : QCR X Q) :
+    QCR (simulateQ (emulate V) X) Q := by
+  refine isWeightBound_simulateQ (emulate V) permutationCallCost permutationCallCost (fun t ↦ ?_) h
+  rcases t with n | (x | y)
+  · exact isWeightBound_query permutationCallCost (.inl n)
+  · simp only [emulate]
+    split
+    · exact isWeightBound_pure _ _ _
+    · exact isWeightBound_query permutationCallCost _
+  · simp only [emulate]
+    split
+    · exact isWeightBound_pure _ _ _
+    · exact isWeightBound_query permutationCallCost _
+
+/-- The fake table's draws are free (stated with the table named: at a closed layout the elaborator reduces the
+cost statement). -/
+theorem queryCost_fakeTable {L : V5zCore.Layout} {claim : Claim} {z : List E} {o : E}
+    {X : OracleComp RandomPermutationOracles (Array K)} (h : fakeTable L claim z o = X) : QCR X 0 := by
+  subst h
+  unfold fakeTable
+  generalize hX : sampleWords L.maskDim = X
+  exact (qcr_of_sampleWords_eq hX).bind_le (b := 0) (fun _ ↦ qcr_pure _ _) le_rfl
+
+/-- `T`'s claims short: its opening makes at most `qo` calls. -/
+def okT (x : TIn σ₄) : Prop := x.2.2.2.1.point.length ≤ tLayout.n
+
+variable {qo Q₂ Q₃ Q₄ Q₅ : ℕ}
+  (hqc : ∀ tt, QCR (tCommitM tt) qo)
+  (hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
+    QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) qo)
+
+include hqo in
+theorem queryCost_tTail (h₅ : ∀ s o, QCR (post₂ s o) Q₅) (x : TIn σ₄) (hx : okT x) :
+    QCR (tTail post₂ x) (qo + Q₅) :=
+  (hqo _ _ _ _ hx).bind_le (fun o ↦ h₅ _ o) le_rfl
+
+include hqc in
+theorem queryCost_midE (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+    (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+    (h₂ : ∀ s c, QCR (mid₁ s c) Q₂) (h₃ : ∀ s c, QCR (mid₂ s c) Q₃) (st₁ : σ₁) (c : Commitment) :
+    QCR (midE mid₁ mid₂ st₁ c) (Q₂ + (qo + Q₃)) := by
+  unfold midE
+  generalize tCommitM = T at hqc ⊢
+  refine (h₂ st₁ c).bind_le (b := qo + Q₃) (fun e ↦ ?_) le_rfl
+  rcases e with b | ⟨st₂, tt⟩
+  · exact qcr_pure _ _
+  · refine (hqc tt).bind_le (b := Q₃) (fun p ↦ (h₃ st₂ p.2).bind_le (b := 0) (fun e₂ ↦ ?_) le_rfl) le_rfl
+    rcases e₂ with b | ⟨st₃, cW, clW⟩
+    · exact qcr_pure _ _
+    · exact qcr_pure _ _
+
+include hqo in
+theorem queryCost_postE (h₄ : ∀ s o, QCR (post₁ s o) Q₄) (h₅ : ∀ s o, QCR (post₂ s o) Q₅)
+    (hs : ∀ s o, ShortClaims tLayout.n (post₁ s o)) (q : σ₃ × TH) (o : Option Compile.Proof) :
+    QCR (postE post₁ post₂ q o) (Q₄ + (qo + Q₅)) := by
+  have hT := queryCost_tTail post₂ hqo h₅
+  unfold postE
+  generalize tTail post₂ = T at hT ⊢
+  generalize (vOf : TIn σ₄ → PE) = V
+  refine queryCost_bind_of_support (h₄ q.1 o) fun e he ↦ ?_
+  rcases e with b | ⟨st₄, cT, clT⟩
+  · exact qcr_pure _ _
+  · have hl : clT.point.length ≤ tLayout.n := hs q.1 o st₄ cT clT he
+    dsimp only
+    generalize hF : fakeTable tLayout clT q.2.2.2 cT.ood = F
+    refine (queryCost_fakeTable hF).bind_le (b := qo + Q₅) (fun table ↦ ?_) (le_of_eq (Nat.zero_add _))
+    exact queryCost_emulate _ (hT _ hl)
+
+end Cost
 
 end
 
