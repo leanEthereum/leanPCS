@@ -109,7 +109,7 @@ def finO (rev : RevF L) {σ : Type} (post : σ → Option Compile.Proof → Orac
     (w : SimPre) (st : σ) (c : Commitment) (claim : Claim) (t : Array K) :
     Option (Option Compile.Proof) → StateT SimState ProbComp Bool
   | some o => do
-    programOpened (stackWordFast L.n logInvRate t) w.ys (revList L (rev (c, claim) o))
+    programOpened (stackWordFast L.n logInvRate t) w.ys (revList L (rev w.levels.toArray (c, claim) o))
     liftSim (post st o)
   | none => pure false
 
@@ -165,7 +165,7 @@ def FrozenRel (good : List E → Prop) (rev : RevF L) (D : Fin L.dataDim → K)
         R H H' (h ++ [y])) ∧
       (∀ H H' h (pr : Option Compile.Proof), R H H' h → ¬ anyBad (bad w c claim) h →
         (∀ r ∈ H, nx D r h = .inr pr) → (∀ r ∈ H', nx D' r h = .inr pr) →
-        ∀ r ∈ H, ∀ r' ∈ H', ∀ i ∈ revList L (rev (c, claim) pr),
+        ∀ r ∈ H, ∀ r' ∈ H', ∀ i ∈ revList L (rev w.levels.toArray (c, claim) pr),
           stackWordFast L.n logInvRate (L.table D r).toArray i =
             stackWordFast L.n logInvRate (L.table D' r').toArray i)
 

@@ -239,7 +239,7 @@ leaves `rev` reveals of it. -/
 def RowsAt (rev : RevF L) (w : SimPre) (c : Commitment) (claim : Claim) (h : List KeccakState) : Prop :=
   ∀ (pr : Option Compile.Proof) (d d' : Fin L.dataDim → K) (r r' : Fin L.maskDim → K),
     nxtT L w c claim (L.table d r).toArray h = .inr pr → nxtT L w c claim (L.table d' r').toArray h = .inr pr →
-    ∀ i ∈ revList L (rev (c, claim) pr),
+    ∀ i ∈ revList L (rev w.levels.toArray (c, claim) pr),
       stackWordFast L.n logInvRate (L.table d r).toArray i = stackWordFast L.n logInvRate (L.table d' r').toArray i
 
 /-- **The good histories** of the opening (`histView.good`'s analogue): where the commitment's point has `Surj`,
