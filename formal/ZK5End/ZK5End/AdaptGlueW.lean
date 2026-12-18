@@ -1234,6 +1234,75 @@ theorem inv_bodyX {qo Q₂ Q₃ Q₄ : ℕ} (hqc : ∀ tt, QCR (tCommitM tt) qo)
 
 end Inv
 
+/-! ### The conflicts' bound from the edges' conflicts alone -/
+
+section NoConfW
+
+open V5zCore.PlainZkTable.Emulate (cInv)
+
+/-- **A conflict of `T`'s leaves**: at `T`'s programming, an edge of `T`'s leaves and an edge of the run's or of the
+programmed ones share an input or an output and differ. -/
+def ConfT {σ₄ : Type} (z : (Bool ⊕ TIn σ₄) × SimState) : Prop := ∃ x, z.1 = .inr x ∧ ¬ NoConf (vOf x) z.2.2 z.2.1
+
+/-- **The edges' conflicts' bound**: in either world, for every environment of at most `Q` calls with short claims,
+`T`'s leaves conflict with probability at most `κ Q`. The one probabilistic statement left (the chain answers'
+collisions and the leaves' first blocks, `PlainZkTable.sum_class_start_le`). -/
+def NoConfBoundW (qo : ℕ) (κ : ℕ → ℝ≥0∞) : Prop :=
+  ∀ {σ₁ σ₂ σ₃ σ₄ : Type}
+    (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+    (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+    (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
+    (Qp Q₂ Q₃ Q₄ Q₅ Q : ℕ), Qp + Q₂ + Q₃ + Q₄ + Q₅ + 2 * qo ≤ Q →
+    (∀ s c, QCR (mid₁ s c) Q₂) → (∀ s c, QCR (mid₂ s c) Q₃) → (∀ s o, QCR (post₁ s o) Q₄) →
+    (∀ s c, ShortClaims wLayout.n (mid₂ s c)) → (∀ s o, ShortClaims tLayout.n (post₁ s o)) →
+    ∀ (simW : Bool) (y : σ₁ × (Fin wLayout.dataDim → K)) (E₀ : Edges), E₀.length ≤ Qp →
+      Pr{let z ← (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, [])}[ConfT (σ₄ := σ₄) z] ≤ κ Q
+
+/-- The calls and edges besides the environment's: `W`'s commitment and opening, `T`'s and `W`'s leaves. -/
+def cW : ℕ := E2ECompleteness.Pcs.Cost.comCost wLayout.n + V5zCore.PlainZkTable.qpo wLayout.n +
+  4 * 2 ^ height tLayout.n + 4 * 2 ^ height wLayout.n
+
+set_option linter.constructorNameAsVariable false in
+theorem confBoundW_of_noConf {qo Lmax : ℕ} {κ : ℕ → ℝ≥0∞} (hqc : ∀ tt, QCR (tCommitM tt) qo)
+    (hN : NoConfBoundW qo κ) :
+    ConfBoundW qo Lmax fun Q ↦ (if Q + cW ≤ Lmax then 0 else 1) + κ Q := by
+  intro σ₁ σ₂ σ₃ σ₄ mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀
+  have hI := inv_bodyX post₁ hqc mid₁ mid₂ h₂ h₃ h₄ hs₂ hs₄ simW y.1 y.2
+  unfold Inv at hI
+  have hI2 := hI (E₀, [])
+  have hC := hN mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀
+  beta_reduce
+  unfold cW
+  generalize E2ECompleteness.Pcs.Cost.comCost wLayout.n = cc at hI2 ⊢
+  generalize V5zCore.PlainZkTable.qpo wLayout.n = qp at hI2 ⊢
+  generalize 4 * 2 ^ height wLayout.n = MW at hI2 ⊢
+  generalize (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, []) = X at hI2 hC ⊢
+  split_ifs with hQ
+  · rw [zero_add]
+    refine le_trans (prEvent_mono_of_support _ _ _ fun z hz hb ↦ ?_) hC
+    obtain ⟨hl1, hl2, hok⟩ := hI2 z hz
+    rcases z with ⟨b | x, s'⟩
+    · exact hb.elim
+    · refine ⟨x, rfl, fun hNC ↦ hb ⟨hok x rfl, hNC, ?_⟩⟩
+      rw [length_vOf]
+      simp only [List.length_nil, zero_add] at hl1 hl2
+      generalize 4 * 2 ^ height tLayout.n = MT at hQ ⊢
+      omega
+  · exact le_add_right (prEvent_le_one _)
+
+/-- **`AdaptiveSimW2` from `AdaptOne wLayout` and the edges' conflicts' bound**, `T`'s operations counted `qoT`
+each, `Lmax = 2^1599`: within
+`ε Q + 2 (2 Q · 4 · 2^23 / (2^1600 − 2^1599) + [Q + cW > 2^1599] + κ Q)` plus `W`'s bad opening. -/
+theorem adaptiveSimW2_of_noConf {good : List E → Prop} {ε : ℕ → ℝ≥0∞} {κ : ℕ → ℝ≥0∞}
+    (hA : ∀ Qpre, AdaptOne wLayout good ε Qpre) (hN : NoConfBoundW qoT κ) :
+    AdaptiveSimW2 good true qoT fun Q ↦
+      ε Q + 2 * (2 * Q * ((4 * 2 ^ height tLayout.n : ℕ) * cInv KeccakState (2 ^ 1599)) +
+        ((if Q + cW ≤ 2 ^ 1599 then 0 else 1) + κ Q)) :=
+  adaptiveSimW2_of_conf hA (by rw [MerkleHide.KeccakLeaf.card_keccakState]; exact Nat.pow_lt_pow_right (by norm_num) (by norm_num))
+    (confBoundW_of_noConf (fun tt ↦ (queryCost_tCommitM tt).mono (le_max_left _ _)) hN)
+
+end NoConfW
+
 end
 
 end V5z.StepWT.GlueW
@@ -1245,3 +1314,7 @@ end V5z.StepWT.GlueW
 /-- info: 'V5z.StepWT.GlueW.adaptiveSimW2_of_conf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.adaptiveSimW2_of_conf
+
+/-- info: 'V5z.StepWT.GlueW.adaptiveSimW2_of_noConf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.GlueW.adaptiveSimW2_of_noConf
