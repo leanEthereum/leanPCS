@@ -223,6 +223,32 @@ theorem shortClaims_midT₁ (q : StT × Commitment × PreT) (tCom : Commitment) 
     obtain ⟨-, -, rfl⟩ := he
     exact clampN_length 26 _
 
+theorem shortClaims_midW₂ (q : StW × Commitment × PreT) (tCom : Commitment) :
+    ShortClaims wLayout.n (midW₂ stmt D q tCom) := by
+  intro st c cl h
+  unfold midW₂ at h
+  rw [mem_support_bind_iff] at h
+  obtain ⟨e, -, he⟩ := h
+  rcases e with _ | ⟨proof, r⟩
+  · simp at he
+  · simp only [support_pure, Set.mem_singleton_iff, Sum.inr.injEq, Prod.mk.injEq] at he
+    obtain ⟨-, -, rfl⟩ := he
+    exact clampN_length 26 _
+
+theorem shortClaims_postW₁ (q : StW × V5zCore.ReductionProof5 × Reduced) (oW : Option Compile.Proof) :
+    ShortClaims tLayout.n (postW₁ D q oW) := by
+  intro st c cl h
+  unfold postW₁ at h
+  rcases oW with _ | oW
+  · simp at h
+  · rw [mem_support_bind_iff] at h
+    obtain ⟨e, -, he⟩ := h
+    rcases e with _ | oσ
+    · simp at he
+    · simp only [support_pure, Set.mem_singleton_iff, Sum.inr.injEq, Prod.mk.injEq] at he
+      obtain ⟨-, -, rfl⟩ := he
+      exact clampN_length 28 _
+
 end Parts
 
 theorem queryCost_preT₁ (w : Secret) (p : (Fin padRows → K × K × K) × (Fin wLayout.maskDim → K)) :
@@ -281,7 +307,7 @@ theorem costW2 (qo : ℕ) : CostW2 qo (2 * qo + qIdx) := by
   intro stmt w D Q hD
   refine ⟨0, E2ECompleteness.Pcs.Cost.comCost 24, 2 + Q, 8 + Q, V5zCore.PlainZkTable.qpo 24 + Q, Q, ?_,
     queryCost_preW₀, queryCost_preW₁ w, queryCost_midW₁ stmt D hD, queryCost_midW₂ stmt D hD,
-    queryCost_postW₁ D hD, queryCost_postT D hD⟩
+    queryCost_postW₁ D hD, queryCost_postT D hD, shortClaims_midW₂ stmt D hD, shortClaims_postW₁ D hD⟩
   unfold qIdx
   omega
 

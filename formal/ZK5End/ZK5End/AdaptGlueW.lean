@@ -1,0 +1,748 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- New here (WP-P, `StepW` with `T` simulated first): `AdaptiveSimW2` from the single-table statement `AdaptOne` at
+-- `W`'s layout. `T`'s programmed leaves are kept private (`PlainZkTable.Emulate`).
+import ZK5End.AdaptOne
+import ZK5End.StepWTAxioms
+import ZK5End.StepReveal
+
+/-!
+# `StepW`'s single-table statement from `AdaptOne wLayout`
+
+In `W`'s step (`T` simulated first) the run around `W` is: the prefix (`pre₀`, the mask, `pre₁`), `W` committed,
+`mid₁`, `T` committed (simulated: a model computation, `tCommitM`), `mid₂`, `W` opened, `post₁`, `T` opened
+(simulated: a fake table, **its leaves programmed**, then the honest prover), `post₂`. The part after `W`'s opening
+is not a computation of the model: it programs edges. It is replaced by one that keeps `T`'s edges private
+(`emulate`), within the emulation's error (`Emulate.close_prog_emulate`, `close_emulate_prog`), charged at the
+outcome where `T`'s edges are programmed (`emuErr`).
+
+* **`within_tl`**: programming the edges of an outcome against keeping them private, `Within` the expected
+  `emuErr`.
+* **`within_bind`**: `Within` mixed over a common prefix.
+-/
+
+open OracleComp OracleSpec Common
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Prover
+open PcsQuotient PcsQuotient5 V5zCore
+open PcsQuotient.EndToEnd (CloseF StateIndep)
+open V5zCore.PlainZkTable.Emulate (PE emulate NoConf δ close_prog_emulate close_emulate_prog)
+open scoped ENNReal
+
+set_option autoImplicit false
+
+namespace V5z.StepWT.GlueW
+
+noncomputable section
+
+/-! ### Generic: `Within` mixed, and from closeness -/
+
+/-- **`Within` over a common prefix**, the errors averaged. -/
+theorem within_bind {γ : Type} (M : ProbComp γ) {A B : γ → ProbComp Bool} (f : γ → ℝ≥0∞)
+    (h : ∀ x ∈ support M, Within (A x) (B x) (f x)) :
+    Within (M >>= A) (M >>= B) (∑' x, Pr{let y ← M}[y = x] * f x) := by
+  constructor
+  · rw [prEvent_bind_eq_tsum, prEvent_bind_eq_tsum, ← ENNReal.tsum_add]
+    refine ENNReal.tsum_le_tsum fun x ↦ ?_
+    by_cases hx : x ∈ support M
+    · rw [← mul_add]
+      gcongr
+      exact (h x hx).1
+    · simp [prEvent_eq_zero_of_not_mem_support M hx]
+  · rw [prEvent_bind_eq_tsum, prEvent_bind_eq_tsum, ← ENNReal.tsum_add]
+    refine ENNReal.tsum_le_tsum fun x ↦ ?_
+    by_cases hx : x ∈ support M
+    · rw [← mul_add]
+      gcongr
+      exact (h x hx).2
+    · simp [prEvent_eq_zero_of_not_mem_support M hx]
+
+theorem within_of_closeF {A B : ProbComp Bool} {ε : ℝ≥0∞} (h₁ : CloseF A B ε) (h₂ : CloseF B A ε) :
+    Within A B ε :=
+  ⟨h₁.prEvent_le _, h₂.prEvent_le _⟩
+
+theorem within_congr {A A' B B' : ProbComp Bool} {ε : ℝ≥0∞} (h : Within A B ε) (hA : A =ᵈ A') (hB : B =ᵈ B') :
+    Within A' B' ε := by
+  refine ⟨?_, ?_⟩
+  · rw [← hA.prEvent_eq, ← hB.prEvent_eq]
+    exact h.1
+  · rw [← hA.prEvent_eq, ← hB.prEvent_eq]
+    exact h.2
+
+/-! ### Programming against keeping private -/
+
+section Emu
+
+variable {β : Type} (V : β → PE) (tl : β → OracleComp RandomPermutationOracles Bool)
+
+/-- **The programmed continuation**: an outcome's edges programmed in front, then its tail. -/
+def progK : Bool ⊕ β → StateT SimState ProbComp Bool
+  | .inl b => pure b
+  | .inr x => do
+    modify fun s : SimState ↦ (s.1, V x ++ s.2)
+    liftSim (tl x)
+
+/-- **The private continuation**: the tail with the outcome's edges kept private. -/
+def emuK : Bool ⊕ β → StateT SimState ProbComp Bool
+  | .inl b => pure b
+  | .inr x => liftSim (simulateQ (emulate (V x)) (tl x))
+
+/-- **The emulation's error at an outcome**: `2 Qt δ` if the outcome is `ok` (its tail of at most `Qt` calls), its
+edges do not conflict with the state's and all fits below `Lmax`, else `1`. -/
+def emuErr (ok : β → Prop) (Qt Lmax : ℕ) : (Bool ⊕ β) × SimState → ℝ≥0∞
+  | (.inl _, _) => 0
+  | (.inr x, s) => by
+    classical
+    exact if ok x ∧ NoConf (V x) s.2 s.1 ∧ s.1.length + (V x).length + s.2.length + Qt ≤ Lmax then
+      2 * Qt * δ (V x) Lmax else 1
+
+variable {V tl}
+
+theorem run'_progK (x : β) (s : SimState) :
+    (progK V tl (.inr x)).run' s =
+      (fun z ↦ z.1) <$> ((fun z ↦ (z.1, z.2.1)) <$> (simulateQ V5zCore.PlainZkTable.Emulate.progImpl (tl x)).run (s.1, V x ++ s.2)) := by
+  rw [Functor.map_map, progImpl_eq]
+  simp [progK, liftSim, StateT.run'_eq, modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet,
+    StateT.run_bind]
+  rfl
+
+theorem run'_emuK (x : β) (s : SimState) :
+    (emuK V tl (.inr x)).run' s =
+      (fun z ↦ z.1) <$> ((fun z ↦ (z.1, z.2.1)) <$>
+        (simulateQ V5zCore.PlainZkTable.Emulate.progImpl (simulateQ (emulate (V x)) (tl x))).run (s.1, s.2)) := by
+  rw [Functor.map_map, progImpl_eq]
+  simp [emuK, liftSim, StateT.run'_eq]
+
+theorem close_K {ok : β → Prop} {Qt Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState)
+    (hQ : ∀ x, ok x → QueryCostAtMost (tl x) permutationCallCost Qt) (z : (Bool ⊕ β) × SimState) :
+    CloseF ((progK V tl z.1).run' z.2) ((emuK V tl z.1).run' z.2) (emuErr V ok Qt Lmax z) ∧
+      CloseF ((emuK V tl z.1).run' z.2) ((progK V tl z.1).run' z.2) (emuErr V ok Qt Lmax z) := by
+  rcases z with ⟨b | x, s⟩
+  · exact ⟨(CloseF.refl _).mono bot_le, (CloseF.refl _).mono bot_le⟩
+  · simp only [emuErr]
+    split_ifs with h
+    · obtain ⟨hok, hNC, hlen⟩ := h
+      rw [run'_progK, run'_emuK]
+      refine ⟨?_, ?_⟩
+      · refine (MerkleHide.CloseF.map (close_prog_emulate (V x) s.2 hL (tl x) (hQ x hok) s.1 hNC hlen) _).mono ?_
+        calc (Qt : ℝ≥0∞) * δ (V x) Lmax = 1 * Qt * δ (V x) Lmax := by ring
+          _ ≤ 2 * Qt * δ (V x) Lmax := by gcongr; norm_num
+      · exact MerkleHide.CloseF.map (close_emulate_prog (V x) s.2 hL (tl x) (hQ x hok) s.1 hNC hlen) _
+    · exact ⟨CloseF.of_one_le le_rfl, CloseF.of_one_le le_rfl⟩
+
+/-- **Programming the edges of an outcome is within the expected `emuErr` of keeping them private.** -/
+theorem within_tl {ok : β → Prop} {Qt Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState)
+    (hQ : ∀ x, ok x → QueryCostAtMost (tl x) permutationCallCost Qt) (X : StateT SimState ProbComp (Bool ⊕ β))
+    (s : SimState) :
+    Within ((X >>= progK V tl).run' s) ((X >>= emuK V tl).run' s)
+      (∑' z, Pr{let y ← X.run s}[y = z] * emuErr V ok Qt Lmax z) := by
+  have e : ∀ k : Bool ⊕ β → StateT SimState ProbComp Bool,
+      (X >>= k).run' s = X.run s >>= fun z ↦ (k z.1).run' z.2 := by
+    intro k
+    simp only [StateT.run'_eq, StateT.run_bind, map_bind]
+  rw [e, e]
+  exact within_of_closeF (CloseF.bind_left _ _ fun z ↦ (close_K hL hQ z).1)
+    (CloseF.bind_left _ _ fun z ↦ (close_K hL hQ z).2)
+
+end Emu
+
+/-! ### `W`'s environment: `T` committed and opened around it -/
+
+/-- `T`'s simulated handle's data: its chain answers, levels, out-of-domain point. -/
+abbrev TH : Type := Array (Array KeccakState) × List (Array Digest) × List E
+
+/-- `T`'s simulated handle. -/
+def thd (h : TH) : Hd5 := .sim tLayout.n h.1 h.2.1 h.2.2
+
+/-- **`T`'s simulated commitment, a model computation**: `simCommit` with the table's own answer. -/
+def tCommitM (tt : Array K) : OracleComp RandomPermutationOracles (TH × Commitment) := do
+  let ys ← sampleYs (2 ^ height tLayout.n)
+  let digests : Array Digest := ys.map fun y ↦ MerkleHide.KeccakLeaf.keccakChain.out (y.getD 3 default)
+  let levels ← levelsM queryPermutation (height tLayout.n) digests
+  let root : Digest := (levels.toArray.getD (height tLayout.n) #[]).getD 0 default
+  let z ← oodPointWith queryPermutation tLayout.n root
+  return ((ys, levels, z), ⟨root, tableEval tt z⟩)
+
+theorem oneCommit_T (tt : Array K) :
+    oneCommit tLayout true tt = (fun p : TH × Commitment ↦ (thd p.1, p.2)) <$> liftSim (tCommitM tt) := by
+  unfold oneCommit simCommit tCommitM
+  simp only [ite_true, liftSim, simulateQ_bind, simulateQ_pure, map_bind, map_pure]
+  refine bind_congr fun ys ↦ ?_
+  rw [show simulateQ progOracle (levelsM queryPermutation (height tLayout.n)
+      (ys.map fun y ↦ MerkleHide.KeccakLeaf.keccakChain.out (y.getD 3 default))) =
+    levelsM simPerm (height tLayout.n) (ys.map fun y ↦ MerkleHide.KeccakLeaf.keccakChain.out (y.getD 3 default))
+    from levelsM_hom (simHom progOracle) queryPermutation _ _]
+  refine bind_congr fun levels ↦ ?_
+  rw [show simulateQ progOracle (oodPointWith queryPermutation tLayout.n
+      ((levels.toArray.getD (height tLayout.n) #[]).getD 0 default)) =
+    oodPointWith simPerm tLayout.n ((levels.toArray.getD (height tLayout.n) #[]).getD 0 default)
+    from oodPointWith_hom (simHom progOracle) queryPermutation _ _]
+  refine bind_congr fun z ↦ ?_
+  simp only [pure_bind]
+  rfl
+
+theorem layoutOf_T : layoutOf tLayout.n = tLayout := by
+  simp [layoutOf, V5zCore.wLayout_n, V5zCore.tLayout_n]
+
+/-- **`T`'s programmed edges**: every leaf's chain of the table onto the chain answers. -/
+def VT (table : Array K) (ys : Array (Array KeccakState)) : PE :=
+  (List.range (2 ^ height tLayout.n)).flatMap fun i ↦
+    MerkleHide.KeccakLeaf.keccakChain.edges (stackWordFast tLayout.n logInvRate table i) (ysAt ys i)
+
+/-- `T`'s opening's inputs: its handle's data, the environment's state, the commitment, the claim, the table. -/
+abbrev TIn (σ₄ : Type) : Type := TH × σ₄ × Commitment × Claim × Array K
+
+variable {σ₁ σ₂ σ₃ σ₄ : Type}
+
+/-- The edges `T`'s opening programs. -/
+def vOf (x : TIn σ₄) : PE := VT x.2.2.2.2 x.1.1
+
+/-- **`T`'s opening after its leaves**: the honest prover on the table with the committed levels, then
+`post₂`. -/
+def tTail (post₂ : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (x : TIn σ₄) :
+    OracleComp RandomPermutationOracles Bool :=
+  proveClaimWith queryPermutation nonceFuel
+      ⟨height tLayout.n, stackWordFast tLayout.n logInvRate x.2.2.2.2, x.1.2.1.toArray⟩ x.2.2.2.2 x.2.2.1
+      x.2.2.2.1 >>= post₂ x.2.1
+
+/-- **`W`'s `mid`**: `mid₁`, `T` committed (simulated), `mid₂`. -/
+def midE (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+    (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+    (st₁ : σ₁) (c : Commitment) : OracleComp RandomPermutationOracles (Bool ⊕ ((σ₃ × TH) × Commitment × Claim)) := do
+  let e₁ ← mid₁ st₁ c
+  match e₁ with
+  | .inl b => pure (.inl b)
+  | .inr (st₂, tt) => do
+    let p ← tCommitM tt
+    let e₂ ← mid₂ st₂ p.2
+    match e₂ with
+    | .inl b => pure (.inl b)
+    | .inr (st₃, cW, clW) => pure (.inr ((st₃, p.1), cW, clW))
+
+/-- **`W`'s `post`, `T`'s leaves kept private**: `post₁`, `T`'s fake table, its opening under `emulate`, `post₂`. -/
+def postE (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
+    (post₂ : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (q : σ₃ × TH)
+    (o : Option Compile.Proof) : OracleComp RandomPermutationOracles Bool := do
+  let e₃ ← post₁ q.1 o
+  match e₃ with
+  | .inl b => pure b
+  | .inr (st₄, cT, clT) => do
+    let table ← fakeTable tLayout clT q.2.2.2 cT.ood
+    simulateQ (emulate (vOf (q.2, st₄, cT, clT, table))) (tTail post₂ (q.2, st₄, cT, clT, table))
+
+/-- **`W`'s `post`, run to `T`'s fake table**. -/
+def postPre (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
+    (q : σ₃ × TH) (o : Option Compile.Proof) : StateT SimState ProbComp (Bool ⊕ TIn σ₄) := do
+  let e₃ ← liftSim (post₁ q.1 o)
+  match e₃ with
+  | .inl b => pure (.inl b)
+  | .inr (st₄, cT, clT) => do
+    let table ← liftSim (fakeTable tLayout clT q.2.2.2 cT.ood)
+    pure (.inr (q.2, st₄, cT, clT, table))
+
+/-- **`W`'s `post` as the hybrid runs it**: `post₁`, `T` opened by the plain simulator (its leaves programmed),
+`post₂`. -/
+def postProg (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
+    (post₂ : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (q : σ₃ × TH)
+    (o : Option Compile.Proof) : StateT SimState ProbComp Bool := do
+  let e₃ ← liftSim (post₁ q.1 o)
+  match e₃ with
+  | .inl b => pure b
+  | .inr (st₄, cT, clT) => do
+    let oT ← simOpen (thd q.2) cT clT
+    liftSim (post₂ st₄ oT)
+
+variable (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
+  (post₂ : σ₄ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
+
+theorem liftSim_postE (q : σ₃ × TH) (o : Option Compile.Proof) :
+    liftSim (postE post₁ post₂ q o) = postPre post₁ q o >>= emuK vOf (tTail post₂) := by
+  unfold postE postPre
+  simp only [liftSim, simulateQ_bind, bind_assoc]
+  refine bind_congr fun e ↦ ?_
+  rcases e with b | ⟨st₄, cT, clT⟩
+  · simp [emuK]
+  · simp only [simulateQ_bind, bind_assoc, pure_bind]
+    rfl
+
+theorem postProg_eq (q : σ₃ × TH) (o : Option Compile.Proof) :
+    postProg post₁ post₂ q o = postPre post₁ q o >>= progK vOf (tTail post₂) := by
+  unfold postProg postPre
+  simp only [bind_assoc]
+  refine bind_congr fun e ↦ ?_
+  rcases e with b | ⟨st₄, cT, clT⟩
+  · simp [progK]
+  · simp only [bind_assoc, pure_bind, progK, thd, simOpen, layoutOf_T]
+    refine bind_congr fun table ↦ ?_
+    simp only [programLeaves, tTail, liftSim, simulateQ_bind]
+    rw [show simulateQ progOracle (proveClaimWith queryPermutation nonceFuel
+        ⟨height tLayout.n, stackWordFast tLayout.n logInvRate table, q.2.2.1.toArray⟩ table cT clT) =
+      proveClaimWith simPerm nonceFuel
+        ⟨height tLayout.n, stackWordFast tLayout.n logInvRate table, q.2.2.1.toArray⟩ table cT clT
+      from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
+    rfl
+
+/-! ### `W`'s single-table run, its continuation a parameter -/
+
+/-- **`adaptOneBody` at `W`'s layout after the mask `r`**, its continuation after the opening any program. -/
+def bodyR (simX : Bool) {σ γ : Type} (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (post : σ → Option Compile.Proof → StateT SimState ProbComp (Bool ⊕ γ)) (r : Fin wLayout.maskDim → K) :
+    StateT SimState ProbComp (Bool ⊕ γ) := do
+  let p ← oneCommit wLayout simX (wLayout.table D r).toArray
+  let e ← liftSim (mid p.2)
+  match e with
+  | .inl b => pure (.inl b)
+  | .inr (st, c, claim) => do
+    let o ← simOpen p.1 c claim
+    post st o
+
+/-- `bodyR` with the mask drawn. -/
+def bodyX (simX : Bool) {σ γ : Type} (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (post : σ → Option Compile.Proof → StateT SimState ProbComp (Bool ⊕ γ)) : StateT SimState ProbComp (Bool ⊕ γ) :=
+  liftSim (sampleWords wLayout.maskDim) >>= bodyR simX D mid post
+
+/-- The verdict of an outcome that is one. -/
+def verdict {S γ : Type} (k : γ → StateT S ProbComp Bool) : Bool ⊕ γ → StateT S ProbComp Bool
+  | .inl b => pure b
+  | .inr x => k x
+
+theorem bodyR_bind (simX : Bool) {σ γ : Type} (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (post : σ → Option Compile.Proof → StateT SimState ProbComp (Bool ⊕ γ)) (k : γ → StateT SimState ProbComp Bool)
+    (r : Fin wLayout.maskDim → K) :
+    bodyR simX D mid post r >>= verdict k = (do
+      let p ← oneCommit wLayout simX (wLayout.table D r).toArray
+      let e ← liftSim (mid p.2)
+      match e with
+      | .inl b => pure b
+      | .inr (st, c, claim) => do
+        let o ← simOpen p.1 c claim
+        post st o >>= verdict k) := by
+  unfold bodyR
+  simp only [bind_assoc]
+  refine bind_congr fun p ↦ bind_congr fun e ↦ ?_
+  rcases e with b | ⟨st, c, claim⟩
+  · simp [verdict]
+  · simp only [bind_assoc]
+
+/-- **`adaptOne`'s body is `bodyX` then the private continuation.** -/
+theorem adaptOneBody_eqW (simX : Bool) {σ : Type} (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ ((σ₃ × TH) × Commitment × Claim))) :
+    adaptOneBody wLayout simX D mid (postE post₁ post₂) =
+      bodyX simX D mid (postPre post₁) >>= emuK vOf (tTail post₂) := by
+  unfold adaptOneBody bodyX
+  simp only [bind_assoc]
+  refine bind_congr fun r ↦ ?_
+  have h : emuK vOf (tTail post₂) = verdict (fun x : TIn σ₄ ↦ emuK vOf (tTail post₂) (.inr x)) := by
+    funext z; rcases z with b | x <;> rfl
+  rw [h, bodyR_bind]
+  refine bind_congr fun p ↦ bind_congr fun e ↦ ?_
+  rcases e with b | ⟨st, c, claim⟩
+  · rfl
+  · refine bind_congr fun o ↦ ?_
+    rw [liftSim_postE, ← h]
+
+/-! ### The hybrid's body after the prefix is `bodyR`, programmed -/
+
+section Hybrid
+
+variable {σ₀ : Type} (simW : Bool) (pre₀ : OracleComp RandomPermutationOracles σ₀)
+  (pre₁ : σ₀ → OracleComp RandomPermutationOracles (Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))))
+  (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+  (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+
+/-- **`W`'s single-table run after the prefix**, `T` programmed: `bodyX` then `progK`. -/
+def coreP (st₁ : σ₁) (D : Fin wLayout.dataDim → K) : StateT SimState ProbComp Bool :=
+  bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁) >>= progK vOf (tTail post₂)
+
+/-- The same, `T`'s leaves kept private: `adaptOne`'s body. -/
+def coreE (st₁ : σ₁) (D : Fin wLayout.dataDim → K) : StateT SimState ProbComp Bool :=
+  bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁) >>= emuK vOf (tTail post₂)
+
+theorem coreE_eq (st₁ : σ₁) (D : Fin wLayout.dataDim → K) :
+    coreE post₁ post₂ simW mid₁ mid₂ st₁ D = adaptOneBody wLayout simW D (midE mid₁ mid₂ st₁) (postE post₁ post₂) :=
+  (adaptOneBody_eqW post₁ post₂ simW (σ := σ₃) D (midE mid₁ mid₂ st₁)).symm
+
+/-- **The hybrid's body after the mask**, `bodyR` then `progK`. -/
+theorem hyb_after_mask (st₁ : σ₁) (D : Fin wLayout.dataDim → K) (r : Fin wLayout.maskDim → K) :
+    (do
+      let pW ← (hybPcs simW true).commit wLayout.n (wLayout.table D r).toArray
+      let e₁ ← liftSim (mid₁ st₁ pW.2)
+      match e₁ with
+      | .inl b => pure b
+      | .inr (st₂, tt) => do
+        let pT ← (hybPcs simW true).commit tLayout.n tt
+        let e₂ ← liftSim (mid₂ st₂ pT.2)
+        match e₂ with
+        | .inl b => pure b
+        | .inr (st₃, cW, clW) => do
+          let oW ← simOpen pW.1 cW clW
+          let e₃ ← liftSim (post₁ st₃ oW)
+          match e₃ with
+          | .inl b => pure b
+          | .inr (st₄, cT, clT) => do
+            let oT ← simOpen pT.1 cT clT
+            liftSim (post₂ st₄ oT) : StateT SimState ProbComp Bool) =
+      bodyR simW D (midE mid₁ mid₂ st₁) (postPre post₁) r >>= progK vOf (tTail post₂) := by
+  have h : progK vOf (tTail post₂) = verdict (fun x : TIn σ₄ ↦ progK vOf (tTail post₂) (.inr x)) := by
+    funext z; rcases z with b | x <;> rfl
+  rw [h, bodyR_bind, hybPcs_commit_oneW]
+  refine bind_congr fun pW ↦ ?_
+  simp only [midE, liftSim, simulateQ_bind, bind_assoc]
+  refine bind_congr fun e₁ ↦ ?_
+  rcases e₁ with b | ⟨st₂, tt⟩
+  · simp
+  · dsimp only
+    rw [hybPcs_commit_oneT, oneCommit_T]
+    simp only [simulateQ_bind, bind_assoc, bind_map_left, liftSim]
+    refine bind_congr fun pT ↦ ?_
+    refine bind_congr fun e₂ ↦ ?_
+    rcases e₂ with b | ⟨st₃, cW, clW⟩
+    · simp
+    · simp only [simulateQ_pure, pure_bind]
+      refine bind_congr fun oW ↦ ?_
+      rw [← h, ← postProg_eq]
+      rfl
+
+/-- **The hybrid's body**: the prefix (`pre₀`, the mask, `pre₁`), then `bodyR` and `progK`. -/
+theorem adaptBodyW2_eq :
+    adaptBodyW2 simW true pre₀ pre₁ mid₁ mid₂ post₁ post₂ = (do
+      let st₀ ← liftSim pre₀
+      let r ← liftSim (sampleWords wLayout.maskDim)
+      let e ← liftSim (pre₁ st₀)
+      verdict (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦
+        bodyR simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁) r >>= progK vOf (tTail post₂)) e) := by
+  unfold adaptBodyW2
+  refine bind_congr fun st₀ ↦ bind_congr fun r ↦ bind_congr fun e ↦ ?_
+  rcases e with b | ⟨st₁, D⟩
+  · rfl
+  · exact hyb_after_mask post₁ post₂ simW mid₁ mid₂ st₁ D r
+
+end Hybrid
+
+/-! ### The mask drawn after the prefix -/
+
+/-- **A draw that leaves the state alone commutes with any step**, in distribution. -/
+theorem swap_indep {S α β γ : Type} {m : StateT S ProbComp α} {p : ProbComp α} (hm : StateIndep m p)
+    (n : StateT S ProbComp β) (k : α → β → StateT S ProbComp γ) (s : S) :
+    (do let a ← m; let b ← n; k a b).run s =ᵈ (do let b ← n; let a ← m; k a b).run s := by
+  simp only [StateT.run_bind, hm s, bind_map_left]
+  refine (OracleComp.EvalDistEq.bind_bind_swap p (n.run s) fun a z ↦ (k a z.1).run z.2).trans ?_
+  refine EvalDistEq.bind_right _ fun z ↦ ?_
+  rw [hm z.2, bind_map_left]
+
+theorem verdict_indep {S α γ : Type} {m : StateT S ProbComp α} {p : ProbComp α} (hm : StateIndep m p)
+    (F : γ → α → StateT S ProbComp Bool) (e : Bool ⊕ γ) (s : S) :
+    (do let a ← m; verdict (fun y ↦ F y a) e).run s =ᵈ (verdict (fun y ↦ m >>= F y) e).run s := by
+  rcases e with b | y
+  · simp only [verdict, StateT.run_bind, hm s, bind_map_left, StateT.run_pure]
+    exact OracleComp.EvalDistEq.bind_const _ _
+  · rfl
+
+/-- **The prefix, then the single-table run** (the mask drawn after `pre₁`), in distribution. -/
+theorem prefix_swap {S σ₀ α γ : Type} {m : StateT S ProbComp α} {p : ProbComp α} (hm : StateIndep m p)
+    (A : StateT S ProbComp σ₀) (B : σ₀ → StateT S ProbComp (Bool ⊕ γ)) (F : γ → α → StateT S ProbComp Bool)
+    (s : S) :
+    (do let a ← A; let r ← m; let e ← B a; verdict (fun y ↦ F y r) e).run' s =ᵈ
+      (do let a ← A; let e ← B a; verdict (fun y ↦ m >>= F y) e).run' s := by
+  simp only [StateT.run'_eq]
+  refine EvalDistEq.map_congr _ ?_
+  simp only [StateT.run_bind]
+  refine EvalDistEq.bind_right _ fun z ↦ ?_
+  refine (swap_indep hm (B z.1) (fun r e ↦ verdict (fun y ↦ F y r) e) z.2).trans ?_
+  simp only [StateT.run_bind]
+  exact EvalDistEq.bind_right _ fun w ↦ verdict_indep hm F w.1 w.2
+
+/-- `verdict_indep` for any verdict of the stopped runs. -/
+theorem elim_indep {S α γ : Type} {m : StateT S ProbComp α} {p : ProbComp α} (hm : StateIndep m p)
+    (f₀ : Bool → StateT S ProbComp Bool) (F : γ → α → StateT S ProbComp Bool) (e : Bool ⊕ γ) (s : S) :
+    (do let a ← m; Sum.elim f₀ (fun y ↦ F y a) e).run s =ᵈ (Sum.elim f₀ (fun y ↦ m >>= F y) e).run s := by
+  rcases e with b | y
+  · simp only [Sum.elim_inl, StateT.run_bind, hm s, bind_map_left]
+    exact OracleComp.EvalDistEq.bind_const _ _
+  · rfl
+
+/-- `prefix_swap` for any verdict of the stopped runs. -/
+theorem prefix_swap_elim {S σ₀ α γ : Type} {m : StateT S ProbComp α} {p : ProbComp α} (hm : StateIndep m p)
+    (A : StateT S ProbComp σ₀) (B : σ₀ → StateT S ProbComp (Bool ⊕ γ)) (f₀ : Bool → StateT S ProbComp Bool)
+    (F : γ → α → StateT S ProbComp Bool) (s : S) :
+    (do let a ← A; let r ← m; let e ← B a; Sum.elim f₀ (fun y ↦ F y r) e).run' s =ᵈ
+      (do let a ← A; let e ← B a; Sum.elim f₀ (fun y ↦ m >>= F y) e).run' s := by
+  simp only [StateT.run'_eq]
+  refine EvalDistEq.map_congr _ ?_
+  simp only [StateT.run_bind]
+  refine EvalDistEq.bind_right _ fun z ↦ ?_
+  refine (swap_indep hm (B z.1) (fun r e ↦ Sum.elim f₀ (fun y ↦ F y r) e) z.2).trans ?_
+  simp only [StateT.run_bind]
+  exact EvalDistEq.bind_right _ fun w ↦ elim_indep hm f₀ F w.1 w.2
+
+theorem mem_support_liftSim {α : Type} {X : OracleComp RandomPermutationOracles α} {s : SimState}
+    {z : α × SimState} (hz : z ∈ support ((liftSim X).run s)) : z.1 ∈ support X := by
+  refine support_simulateQ_run'_subset progOracle X s ?_
+  rw [StateT.run'_eq, support_map]
+  exact ⟨z, hz, rfl⟩
+
+/-! ### The edges a run adds -/
+
+theorem progOracle_len (t : RandomPermutationOracles.Domain) (s : SimState) :
+    ∀ z ∈ support ((progOracle t).run s), z.2.1.length ≤ s.1.length + permutationCallCost t ∧ z.2.2 = s.2 := by
+  intro z hz
+  rcases t with n | (x | y)
+  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
+    obtain ⟨u, -, rfl⟩ := hz
+    simp
+  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
+    obtain ⟨p, hp, rfl⟩ := hz
+    simp only [MerkleHide.permWith, StateT.run_mk] at hp
+    split at hp
+    · simp only [support_pure, Set.mem_singleton_iff] at hp
+      subst hp
+      simp [permutationCallCost]
+    · simp only [support_map, Set.mem_image] at hp
+      obtain ⟨y, -, rfl⟩ := hp
+      simp [permutationCallCost]
+  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
+    obtain ⟨p, hp, rfl⟩ := hz
+    simp only [MerkleHide.permWith, StateT.run_mk] at hp
+    split at hp
+    · simp only [support_pure, Set.mem_singleton_iff] at hp
+      subst hp
+      simp [permutationCallCost]
+    · simp only [support_map, Set.mem_image] at hp
+      obtain ⟨y, -, rfl⟩ := hp
+      simp [permutationCallCost]
+
+/-- **A run of at most `Q` calls adds at most `Q` edges** and programs none. -/
+theorem liftSim_len {α : Type} (oa : OracleComp RandomPermutationOracles α) :
+    ∀ (Q : ℕ), QueryCostAtMost oa permutationCallCost Q → ∀ (s : SimState),
+      ∀ z ∈ support ((liftSim oa).run s), z.2.1.length ≤ s.1.length + Q ∧ z.2.2 = s.2 := by
+  induction oa using OracleComp.inductionOn with
+  | pure a =>
+    intro Q _ s z hz
+    simp only [liftSim, simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    simp
+  | query_bind t k ih =>
+    intro Q hQ s z hz
+    rw [Common.isWeightBound_query_bind_iff] at hQ
+    simp only [liftSim, simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map,
+      StateT.run_bind, mem_support_bind_iff] at hz
+    obtain ⟨w, hw, hz⟩ := hz
+    obtain ⟨h1, h2⟩ := progOracle_len t s w hw
+    obtain ⟨h3, h4⟩ := ih w.1 (Q - permutationCallCost t) (hQ.2 w.1) w.2 z hz
+    exact ⟨by omega, h4.trans h2⟩
+
+/-! ### The two worlds of `W`'s step, mixed over the prefix -/
+
+section Assembly
+
+variable {σ₀ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
+  (pre₁ : σ₀ → OracleComp RandomPermutationOracles (Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))))
+  (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+  (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+
+/-- **The prefix's run** (`pre₀`, `pre₁`) against the lazily sampled permutation: its outcome and edges. -/
+def preRunW : ProbComp ((Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))) × Edges) :=
+  (simulateQ lazyRandomPermutationOracles (pre₀ >>= pre₁)).run []
+
+theorem run_prefix (G : Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K)) → StateT SimState ProbComp Bool) :
+    (do let st₀ ← liftSim pre₀; let e ← liftSim (pre₁ st₀); G e).run' simS₀ =
+      preRunW pre₀ pre₁ >>= fun z ↦ (G z.1).run' (z.2, []) := by
+  have h : (do let st₀ ← liftSim pre₀; let e ← liftSim (pre₁ st₀); G e) = liftSim (pre₀ >>= pre₁) >>= G := by
+    simp only [liftSim, simulateQ_bind, bind_assoc]
+  rw [h]
+  simp only [StateT.run'_eq, StateT.run_bind, map_bind]
+  show (simulateQ progOracle (pre₀ >>= pre₁)).run ([], []) >>= _ = _
+  rw [run_simulateQ_progOracle, bind_map_left]
+  rfl
+
+/-- **The hybrid `hyb5 simW true`, `W`'s experiment, is the prefix then `coreP`**, in distribution. -/
+theorem adaptExpW2_eqd (simW : Bool) :
+    adaptExpW2 simW true pre₀ pre₁ mid₁ mid₂ post₁ post₂ =ᵈ
+      preRunW pre₀ pre₁ >>= fun z ↦
+        (verdict (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦ coreP post₁ post₂ simW mid₁ mid₂ y.1 y.2) z.1).run'
+          (z.2, []) := by
+  unfold adaptExpW2
+  rw [adaptBodyW2_eq]
+  refine (prefix_swap (indep_sampleWords _) _ _
+    (fun (y : σ₁ × (Fin wLayout.dataDim → K)) r ↦
+      bodyR simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁) r >>= progK vOf (tTail post₂)) simS₀).trans ?_
+  rw [run_prefix]
+  refine EvalDistEq.bind_right _ fun z ↦ ?_
+  have : (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦ liftSim (sampleWords wLayout.maskDim) >>= fun r ↦
+      bodyR simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁) r >>= progK vOf (tTail post₂)) =
+      fun y ↦ coreP post₁ post₂ simW mid₁ mid₂ y.1 y.2 := by
+    funext y
+    simp only [coreP, bodyX, bind_assoc]
+  rw [this]
+
+/-- **The emulation's expected error** at the prefix's outcome `(st₁, D)` and edges `E₀`, in the world `simW`. -/
+def errW (simW : Bool) (ok : TIn σ₄ → Prop) (Qt Lmax : ℕ) (y : σ₁ × (Fin wLayout.dataDim → K)) (E₀ : Edges) :
+    ℝ≥0∞ :=
+  ∑' z, Pr{let w ← (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, [])}[w = z] *
+    emuErr vOf ok Qt Lmax z
+
+/-- **The step's error at a prefix outcome**: the two emulations, `AdaptOne`'s `ε`, its bad opening. -/
+def stepErr (good : List E → Prop) (ε : ℕ → ℝ≥0∞) (ok : TIn σ₄ → Prop) (Qt Lmax Qtot : ℕ)
+    (z : (Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))) × Edges) : ℝ≥0∞ :=
+  match z.1 with
+  | .inl _ => 0
+  | .inr y => errW (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) false ok Qt Lmax y z.2 +
+      (ε Qtot + Pr{let b ← flagOne wLayout good y.2 (midE mid₁ mid₂ y.1) z.2}[b = true]) +
+      errW (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) true ok Qt Lmax y z.2
+
+theorem Within.symm' {A B : ProbComp Bool} {ε : ℝ≥0∞} (h : Within A B ε) : Within B A ε := ⟨h.2, h.1⟩
+
+/-- **`W`'s two worlds (`T` simulated) are within the mixed step error**, from `AdaptOne wLayout`, the
+emulation of `T`'s leaves, and the calls of the prefix, `mid` and `post`. -/
+theorem within_hybW {good : List E → Prop} {ε : ℕ → ℝ≥0∞} (hA : ∀ Qpre, AdaptOne wLayout good ε Qpre)
+    {ok : TIn σ₄ → Prop} {Qt Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState)
+    (hQt : ∀ x, ok x → QueryCostAtMost (tTail post₂ x) permutationCallCost Qt) {Qp Q₁ Q₂ Qtot : ℕ}
+    (hsum : Qp + Q₁ + Q₂ ≤ Qtot) (hpre : QueryCostAtMost (pre₀ >>= pre₁) permutationCallCost Qp)
+    (hmid : ∀ st₁ c, QueryCostAtMost (midE mid₁ mid₂ st₁ c) permutationCallCost Q₁)
+    (hpost : ∀ q o, QueryCostAtMost (postE post₁ post₂ q o) permutationCallCost Q₂) :
+    Within (adaptExpW2 false true pre₀ pre₁ mid₁ mid₂ post₁ post₂) (adaptExpW2 true true pre₀ pre₁ mid₁ mid₂ post₁ post₂)
+      (∑' z, Pr{let w ← preRunW pre₀ pre₁}[w = z] *
+        stepErr (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) good ε ok Qt Lmax Qtot z) := by
+  refine within_congr ?_ (adaptExpW2_eqd post₁ post₂ pre₀ pre₁ mid₁ mid₂ false).symm
+    (adaptExpW2_eqd post₁ post₂ pre₀ pre₁ mid₁ mid₂ true).symm
+  refine within_bind _ _ fun z hz ↦ ?_
+  rcases z with ⟨b | ⟨st₁, D⟩, E₀⟩
+  · simp only [verdict, StateT.run'_eq, StateT.run_pure, map_pure, stepErr]
+    exact ⟨le_self_add, le_self_add⟩
+  · have hE₀ : E₀.length ≤ Qp := by
+      have hz' : ((Sum.inr (st₁, D) : Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))),
+          (E₀, ([] : PermutationEdges KeccakState))) ∈ support ((liftSim (pre₀ >>= pre₁)).run ([], [])) := by
+        simp only [liftSim]
+        rw [run_simulateQ_progOracle, support_map]
+        exact ⟨_, hz, rfl⟩
+      simpa using (liftSim_len _ Qp hpre ([], []) _ hz').1
+    have hP := fun simW ↦ within_tl (V := vOf) (tl := tTail post₂) hL hQt
+      (bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁)) (E₀, [])
+    have hAD := hA Qp (σ := σ₃ × TH) E₀ D (midE mid₁ mid₂ st₁) (postE post₁ post₂) Q₁ Q₂ (Qtot - Qp) hE₀
+      (by omega) (hmid st₁) hpost
+    rw [Nat.sub_add_cancel (by omega)] at hAD
+    simp only [verdict, stepErr]
+    refine ((hP false).trans ?_).trans (Within.symm' (hP true))
+    unfold adaptOne at hAD
+    rw [← coreE_eq, ← coreE_eq] at hAD
+    exact hAD
+
+end Assembly
+
+/-! ### The bad opening, mixed over the prefix -/
+
+section Flag
+
+variable {σ₀ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
+  (pre₁ : σ₀ → OracleComp RandomPermutationOracles (Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))))
+  (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+  (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+
+theorem midE_short (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (st₁ : σ₁) (c : Commitment) :
+    ShortClaims wLayout.n (midE mid₁ mid₂ st₁ c) := by
+  intro q cW clW he
+  simp only [midE, mem_support_bind_iff] at he
+  obtain ⟨e₁, -, he⟩ := he
+  rcases e₁ with b | ⟨st₂, tt⟩
+  · simp at he
+  · simp only [mem_support_bind_iff] at he
+    obtain ⟨p, -, e₂, h₂, he⟩ := he
+    rcases e₂ with b | ⟨st₃, cW', clW'⟩
+    · simp at he
+    · simp only [support_pure, Set.mem_singleton_iff, Sum.inr.injEq, Prod.mk.injEq] at he
+      rw [he.2.2]
+      exact hS st₂ p.2 st₃ cW' clW' h₂
+
+/-- **A bad opening after the mask**, its badness `bad`. -/
+def flagRG {σ : Type} (bad : Array K → Commitment → Commitment → Claim → Bool) (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (r : Fin wLayout.maskDim → K) : StateT SimState ProbComp Bool := do
+  let p ← oneCommit wLayout false (wLayout.table D r).toArray
+  let e ← liftSim (mid p.2)
+  match e with
+  | .inl _ => pure false
+  | .inr (_, c, claim) => pure (bad (wLayout.table D r).toArray p.2 c claim)
+
+theorem flagOne_eqW (good : List E → Prop) {σ : Type} (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) (E₀ : Edges) :
+    flagOne wLayout good D mid E₀ =
+      (liftSim (sampleWords wLayout.maskDim) >>= flagRG (BadOne wLayout good) D mid).run' (E₀, []) := rfl
+
+/-- Two badnesses equal on short claims give the same bad opening, the claims short. -/
+theorem flagRG_congr {σ : Type} {bad bad' : Array K → Commitment → Commitment → Claim → Bool} {n : ℕ}
+    (hb : ∀ t com c claim, claim.point.length ≤ n → bad t com c claim = bad' t com c claim)
+    (D : Fin wLayout.dataDim → K) (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (hS : ∀ c, ShortClaims n (mid c)) (E₀ : Edges) :
+    (liftSim (sampleWords wLayout.maskDim) >>= flagRG bad D mid).run' (E₀, []) =ᵈ
+      (liftSim (sampleWords wLayout.maskDim) >>= flagRG bad' D mid).run' (E₀, []) := by
+  simp only [StateT.run'_eq]
+  refine EvalDistEq.map_congr _ ?_
+  simp only [StateT.run_bind, flagRG]
+  refine EvalDistEq.bind_right _ fun w ↦ EvalDistEq.bind_right _ fun p ↦ ?_
+  refine OracleComp.EvalDistEq.bind_congr_of_support _ fun v hv ↦ ?_
+  rcases v with ⟨e, s'⟩
+  rcases e with b | ⟨q, c, claim⟩
+  · exact EvalDistEq.rfl
+  · dsimp only
+    rw [hb _ _ _ _ (hS p.1.2 q c claim (mem_support_liftSim hv))]
+
+theorem flagExpW2_body (good : List E → Prop) :
+    flagExpW2 good false true pre₀ pre₁ mid₁ mid₂ =
+      (do
+        let st₀ ← liftSim pre₀
+        let r ← liftSim (sampleWords wLayout.maskDim)
+        let e ← liftSim (pre₁ st₀)
+        Sum.elim (fun _ ↦ pure false) (fun y ↦ flagRG (BadOpen good) y.2 (midE mid₁ mid₂ y.1) r) e :
+          StateT SimState ProbComp Bool).run'
+          simS₀ := by
+  unfold flagExpW2
+  refine congrArg (fun x : StateT SimState ProbComp Bool ↦ x.run' simS₀) ?_
+  refine bind_congr fun st₀ ↦ bind_congr fun r ↦ bind_congr fun e ↦ ?_
+  rcases e with b | ⟨st₁, D⟩
+  · rfl
+  · simp only [Sum.elim_inr, flagRG]
+    rw [hybPcs_commit_oneW]
+    refine bind_congr fun pW ↦ ?_
+    simp only [midE, liftSim, simulateQ_bind, bind_assoc]
+    refine bind_congr fun e₁ ↦ ?_
+    rcases e₁ with b | ⟨st₂, tt⟩
+    · simp
+    · dsimp only
+      rw [hybPcs_commit_oneT, oneCommit_T]
+      simp only [simulateQ_bind, bind_assoc, bind_map_left, liftSim]
+      refine bind_congr fun pT ↦ bind_congr fun e₂ ↦ ?_
+      rcases e₂ with b | ⟨st₃, cW, clW⟩ <;> simp
+
+theorem flag_inr (good : List E → Prop) (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (st₁ : σ₁)
+    (D : Fin wLayout.dataDim → K) (E₀ : Edges) :
+    (liftSim (sampleWords wLayout.maskDim) >>= fun r ↦ flagRG (BadOpen good) D (midE mid₁ mid₂ st₁) r).run'
+        (E₀, []) =ᵈ flagOne wLayout good D (midE mid₁ mid₂ st₁) E₀ := by
+  rw [flagOne_eqW]
+  refine flagRG_congr (n := wLayout.n) (fun t com c claim hl ↦ ?_) D _ (midE_short mid₁ mid₂ hS st₁) E₀
+  show _ = (BadOpen good t com c claim || decide (wLayout.n < claim.point.length))
+  rw [decide_eq_false (Nat.not_lt.2 hl), Bool.or_false]
+
+/-- **`W`'s bad opening in the world `false, true` is the prefix then `flagOne`**, `W`'s claims short. -/
+theorem flagExpW2_eqd (good : List E → Prop) (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) :
+    flagExpW2 good false true pre₀ pre₁ mid₁ mid₂ =ᵈ
+      preRunW pre₀ pre₁ >>= fun z ↦
+        Sum.elim (fun _ ↦ (pure false : ProbComp Bool))
+          (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦ flagOne wLayout good y.2 (midE mid₁ mid₂ y.1) z.2) z.1 := by
+  rw [flagExpW2_body]
+  refine (prefix_swap_elim (S := SimState) (γ := σ₁ × (Fin wLayout.dataDim → K))
+    (indep_sampleWords wLayout.maskDim) (liftSim pre₀) (fun st₀ ↦ liftSim (pre₁ st₀)) (fun _ ↦ pure false)
+    (fun y r ↦ flagRG (BadOpen good) y.2 (midE mid₁ mid₂ y.1) r) simS₀).trans ?_
+  rw [run_prefix]
+  refine EvalDistEq.bind_right _ fun z ↦ ?_
+  rcases z with ⟨b | ⟨st₁, D⟩, E₀⟩
+  · simp only [Sum.elim_inl, StateT.run'_eq, StateT.run_pure, map_pure]
+    exact EvalDistEq.rfl
+  · rw [Sum.elim_inr, Sum.elim_inr]
+    exact flag_inr mid₁ mid₂ good hS st₁ D E₀
+
+end Flag
+
+end
+
+end V5z.StepWT.GlueW

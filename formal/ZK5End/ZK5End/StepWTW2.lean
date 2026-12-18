@@ -99,8 +99,9 @@ def flagExpW2 (good : List E → Prop) (simW simT : Bool) {σ₀ σ₁ σ₂ σ�
 
 /-- **The single-table statement for `W`** (Theorem 1 with the claim point chosen after the commitment, `T`
 around it, simulated if `simT`; `StepW` takes `simT = true`): the worlds `false, simT` and `true, simT`, for
-environments of `Q₀ + … + Q₅ + 2 qo ≤ Q` calls (`T`'s commitment and opening counted `qo` each), within `ε Q` plus
-the probability of a bad opening of `W` in the world `false, simT`. -/
+environments of `Q₀ + … + Q₅ + 2 qo ≤ Q` calls (`T`'s commitment and opening counted `qo` each) whose `W` claims have
+at most `wLayout.n` coordinates and `T` claims at most `tLayout.n` (`ShortClaims`, for the openings' calls), within
+`ε Q` plus the probability of a bad opening of `W` in the world `false, simT`. -/
 def AdaptiveSimW2 (good : List E → Prop) (simT : Bool) (qo : ℕ) (ε : ℕ → ℝ≥0∞) : Prop :=
   ∀ {σ₀ σ₁ σ₂ σ₃ σ₄ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
     (pre₁ : σ₀ → OracleComp RandomPermutationOracles (Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))))
@@ -114,6 +115,7 @@ def AdaptiveSimW2 (good : List E → Prop) (simT : Bool) (qo : ℕ) (ε : ℕ �
     (∀ s c, QueryCostAtMost (mid₂ s c) permutationCallCost Q₃) →
     (∀ s o, QueryCostAtMost (post₁ s o) permutationCallCost Q₄) →
     (∀ s o, QueryCostAtMost (post₂ s o) permutationCallCost Q₅) →
+    (∀ s c, ShortClaims wLayout.n (mid₂ s c)) → (∀ s o, ShortClaims tLayout.n (post₁ s o)) →
     Within (adaptExpW2 false simT pre₀ pre₁ mid₁ mid₂ post₁ post₂)
       (adaptExpW2 true simT pre₀ pre₁ mid₁ mid₂ post₁ post₂)
       (ε Q + Pr{let b ← flagExpW2 good false simT pre₀ pre₁ mid₁ mid₂}[b = true])
@@ -258,7 +260,8 @@ theorem hyb5_eq_adaptW2 (simW simT : Bool) (stmt : Statement) (w : Secret) (D : 
 /-! ### `StepW` from the single-table statement -/
 
 /-- **The reduction's calls** (`W`'s environment, `T` around it): at most `4 Q + QrW` (`T`'s commitment and
-opening, counted `qo` each in `AdaptiveSimW2`, included; the distinguisher in four parts, as in `CostT`). -/
+opening, counted `qo` each in `AdaptiveSimW2`, included; the distinguisher in four parts, as in `CostT`), and the
+claims short (clamped, `clampN`). -/
 def CostW2 (qo QrW : ℕ) : Prop :=
   ∀ (stmt : Statement) (w : Secret) (D : Distinguisher5) (Q : ℕ),
     (∀ proof, QueryCostAtMost (D proof) permutationCallCost Q) →
@@ -268,7 +271,8 @@ def CostW2 (qo QrW : ℕ) : Prop :=
       (∀ s c, QueryCostAtMost (midW₁ stmt D s c) permutationCallCost Q₂) ∧
       (∀ s c, QueryCostAtMost (midW₂ stmt D s c) permutationCallCost Q₃) ∧
       (∀ s o, QueryCostAtMost (postW₁ D s o) permutationCallCost Q₄) ∧
-      (∀ s o, QueryCostAtMost (postT D s o) permutationCallCost Q₅)
+      (∀ s o, QueryCostAtMost (postT D s o) permutationCallCost Q₅) ∧
+      (∀ s c, ShortClaims wLayout.n (midW₂ stmt D s c)) ∧ (∀ s o, ShortClaims tLayout.n (postW₁ D s o))
 
 /-- `W`'s bad opening in the world `false, true`. -/
 def flagW2 (good : List E → Prop) (stmt : Statement) (w : Secret) (D : Distinguisher5) : ProbComp Bool :=
@@ -287,12 +291,12 @@ theorem stepW_of_adaptive {good : List E → Prop} {qo QrW : ℕ} {ε : ℕ → 
     (hA : AdaptiveSimW2 good true qo ε) (hcost : CostW2 qo QrW) (hflag : FlagW2 good δ) :
     StepW fun Q ↦ ε (4 * Q + QrW) + δ := by
   intro stmt w hrel D Q hD
-  obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅⟩ := hcost stmt w D Q hD
+  obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅, hs₂, hs₄⟩ := hcost stmt w D Q hD
   refine (fun h ↦ ?_) (hA (σ₀ := Fin padRows → K × K × K) (σ₁ := StW) (σ₂ := StW × Commitment × PreT)
     (σ₃ := StW × V5zCore.ReductionProof5 × Reduced)
     (σ₄ := V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
     preW₀ (preW₁ w) (midW₁ stmt D) (midW₂ stmt D) (postW₁ D) (postT D) Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ (4 * Q + QrW) hsum
-    ?_ ?_ ?_ ?_ ?_ ?_)
+    ?_ ?_ ?_ ?_ ?_ ?_ hs₂ hs₄)
   · rw [hyb5_eq_adaptW2, hyb5_eq_adaptW2]
     exact Within.mono h (add_le_add_right (hflag stmt w hrel D) _)
   · exact h₀
