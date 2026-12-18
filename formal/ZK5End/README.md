@@ -221,8 +221,22 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   (`RowsAt`); **`badO L rev`** = not good. **`frozenRel_badO`**: `FrozenRel L good rev D (badO L rev) t₀` for every
   layout, `good`, `rev`, `D`, `t₀` (generic part over any masks and moves: `frzRelO`, `frz_shift`,
   `frzRelO_mass`). **`cutSwapO_W`**, **`cutSwapO_T`**: C1 ≈ C2 at `goodW`, `goodT`, the zero table, within the two
-  flags of `flagOpen L (badO L rev) (qpo n)` and `3 · 2^-128 + εzW Qpre` (`εzT`). Left: the two flags' probability
-  (`badO`'s rows part is deterministic for a `rev` the proof shows, `ProverFacts.reveal`'s analogue).
+  flags of `flagOpen L (badO L rev) (qpo n)` and `3 · 2^-128 + εzW Qpre` (`εzT`). `frozenRel_of_good`: the same at
+  any bad histories off which the history is good.
+- **The leaves the proof shows** (`ZK5End.RevOpen`, `AdaptCutRevOpen`, `RevOpenBirthday`). A proof's openings carry
+  rows and authentication paths, not positions, so `RevF L` takes the committed levels first, and
+  **`revOpen L lv (c, claim) o`** is the leaves whose path in `lv` (`pathAt (treeH L) lv i`) is one of the proof's
+  first `q0 n` openings' paths (`n` admissible, `≤ 64`; `∅` otherwise). **`rowsAt_revOpen`** (`6 ≤ L.n`): `RowsAt L
+  (revOpen L) w c claim h` wherever `w`'s level-0 digests are distinct (`Distinct0`): the opening driven on `h` is
+  mumbai's prover on the feed `h` (`nxtT_out`), whose first `q0 n` openings are the tree's at the level-0 positions
+  (`proveClaimWith_fpop_openings`, `runFrom_reach0`), and a path names its leaf (`opened_leaf`). So
+  **`goodO_iff_shift`**: `GoodO L (revOpen L) w c claim h ↔ (Surj L w.z → ShiftAt L w c claim h)` at `Distinct0`;
+  the bad histories are **`badRev L w c claim h = Surj L w.z ∧ (¬ Distinct0 (treeH L) w.levels.toArray ∨ ¬ ShiftAt
+  L w c claim h)`** (`frozenRel_revOpen`, `anyBad_badRev`), and **`cutSwapR_W`**, **`cutSwapR_T`** are C1 ≈ C2 at
+  `revOpen` within `flagOpen L (badRev L)`'s two flags. The collision part is a birthday bound on the uniform chain
+  answers' digests (`card_coll`, `card_notInj_le`): **`prNotDistinct0_simCommitPre`**, `≤ (2^height μ)² · 2^-256`
+  from every state (`2^-214` at `W`, `2^-210` at `T`), which discharges `AdaptCutBadR`'s `εR`
+  (`cutSwapR_W_birthday`, `cutSwapR_T_birthday`).
 
 **`CutCore`'s first hybrid C0 ≈ C1: the edge order** (`ZK5End.EdgeOrder`, `ZK5End.EdgeOrderWT`). WP-H's hybrid
 (`hybImpl`) looks a call up in `new ++ chains(revealed) ++ E₀` (the last leaf first), the simulator (`progOracle`

@@ -3,6 +3,7 @@
 -- commitment part. The chain answers' law is `ProverSwap`'s (`ysDist_eq`, `prEvent_ysL`).
 import ZK5End.AdaptCutRevOpen
 import ZK5End.ProverSwap
+import ZK5End.AdaptCutBadR
 
 /-!
 # The simulated leaf digests are distinct: `prNotDistinct0_simCommitPre`
@@ -15,7 +16,8 @@ first four lanes of a uniform state (`ysDist`, `prEvent_ysL`), so two leaves' di
 
   **`prNotDistinct0_simCommitPre`**: `Pr[¬ Distinct0 (height μ) w.levels.toArray] ≤ (2^height μ)² · 2^-256`,
 
-from every state; at `W` `2^-214`, at `T` `2^-210` (`prNotDistinct0_W`, `prNotDistinct0_T`).
+from every state; at `W` `2^-214`, at `T` `2^-210` (`prNotDistinct0_W`, `prNotDistinct0_T`). These discharge
+`AdaptCutBadR`'s `εR`: **`cutSwapR_W_birthday`**, **`cutSwapR_T_birthday`**.
 -/
 
 open OracleComp OracleSpec Common
@@ -280,6 +282,38 @@ theorem prNotDistinct0_T (s : SimState) :
     ENNReal.mul_inv (by left; positivity) (by left; simp), ← mul_assoc,
     ENNReal.mul_inv_cancel (by positivity) (by simp), one_mul]
 
+/-! ### C1 ≈ C2 at `revOpen` with the birthday bound -/
+
+/-- **C1 ≈ C2 at `W`, the leaves the proof shows**, the level-0 digests' collision bounded: within
+`2 ((Q + 1) 2^-124 + εC Q Qpre + εP Q Qpre + 2^-214) + 3 · 2^-128 + εzW Qpre`. -/
+theorem cutSwapR_W_birthday
+    (hS : ShiftBadStar wLayout PlainZkTable.N2W nqW (V5zCore.PlainZkTable.qpo wLayout.n))
+    {εC εP : ℕ → ℕ → ℝ≥0∞} (hC : SimCoinsFree wLayout nqW goodW εC) (hP : SimCoinsPoint wLayout nqW goodW PofW εP)
+    {σ : Type} (D : Fin wLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q) :
+    Within (adaptHyb wLayout false goodW (revOpen wLayout) D mid post E₀)
+      (adaptHyb wLayout true goodW (revOpen wLayout) D mid post E₀)
+      (2 * ((Q + 1) * ((2 : ℝ≥0∞) ^ 124)⁻¹ + εC Q Qpre + εP Q Qpre + (2 ^ 214 : ℝ≥0∞)⁻¹) +
+        (3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + εzW Qpre)) :=
+  cutSwapR_W_closed hS hC hP D mid post Q Qpre E₀ hE hQ (prNotDistinct0_W (E₀, []))
+
+/-- **C1 ≈ C2 at `T`, the leaves the proof shows**, the level-0 digests' collision bounded: within
+`2 ((Q + 1) 2^-124 + εC Q Qpre + εP Q Qpre + 2^-210) + 3 · 2^-128 + εzT Qpre`. -/
+theorem cutSwapR_T_birthday
+    (hS : ShiftBadStar tLayout PlainZkTable.N2T nqT (V5zCore.PlainZkTable.qpo tLayout.n))
+    {εC εP : ℕ → ℕ → ℝ≥0∞} (hC : SimCoinsFree tLayout nqT goodT εC) (hP : SimCoinsPoint tLayout nqT goodT PofT εP)
+    {σ : Type} (D : Fin tLayout.dataDim → K)
+    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
+    (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
+    (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q) :
+    Within (adaptHyb tLayout false goodT (revOpen tLayout) D mid post E₀)
+      (adaptHyb tLayout true goodT (revOpen tLayout) D mid post E₀)
+      (2 * ((Q + 1) * ((2 : ℝ≥0∞) ^ 124)⁻¹ + εC Q Qpre + εP Q Qpre + (2 ^ 210 : ℝ≥0∞)⁻¹) +
+        (3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + εzT Qpre)) :=
+  cutSwapR_T_closed hS hC hP D mid post Q Qpre E₀ hE hQ (prNotDistinct0_T (E₀, []))
+
 end
 
 end V5z.StepWT
@@ -295,3 +329,11 @@ end V5z.StepWT
 /-- info: 'V5z.StepWT.prNotDistinct0_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.prNotDistinct0_T
+
+/-- info: 'V5z.StepWT.cutSwapR_W_birthday' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.cutSwapR_W_birthday
+
+/-- info: 'V5z.StepWT.cutSwapR_T_birthday' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.cutSwapR_T_birthday
