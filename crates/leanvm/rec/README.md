@@ -13,8 +13,8 @@ out-of-domain answer, one point, its value; one opening a claim).
 On the real 128-signature proof (the reference, `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`):
 593 B of calldata, 34,345 gas of execution; as an EIP-8141 frame transaction (EIP-7976's floor, without the base and
 per-frame costs) standard 43,809, floor 37,952, and 67,936 with its frame of PCS claims and their PCS gas
-(`docs/leanvm/rec/SPEC-REC.md` §6, [`AGENTS.md`](../../../AGENTS.md), "Numbers"). π2 is π2v4
-(transcript `leanvm-rec-pi2v5` on leanPCS, `PI2.md`, [`LEANPCS.md`](../../../docs/leanvm/rec/LEANPCS.md): the ports out of the copy argument, on the EIP's PCS claims, the copy sum
+(`docs/leanvm/rec/SPEC-REC.md` §6, [`AGENTS.md`](../../../AGENTS.md), "Numbers"). π2 is π2v5
+(π2v4's PIOP on leanPCS, transcript `leanvm-rec-pi2v5`, IV tag `leanvm-rec-iv-v4`, `PI2.md`, [`LEANPCS.md`](../../../docs/leanvm/rec/LEANPCS.md): the ports out of the copy argument, on the EIP's PCS claims, the copy sum
 forced by `Q`'s layout),
 `Q` sixteen slots of `N` words.
 

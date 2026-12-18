@@ -3,8 +3,9 @@
 # π2's PIOP: prover, verifier, contract, gas
 
 π2 proves that π1's recorded verifier (the Keccak VM's π1-rec4, `SPEC-REC.md` §1) accepts and outputs its PCS claims.
-Its circuit is `SPEC-REC.md` §10's; this file is its PIOP, **π2v4** (transcript `leanvm-rec-pi2v5` on leanPCS,
-`pi2::verifier::NAME`; `leanvm-rec-pi2v4` on version 1): the ports out of the copy argument, `P` committed in `Q`, `q` below `2N` (§1, §7), on the EIP
+Its circuit is `SPEC-REC.md` §10's; this file is its PIOP: **π2v5** as deployed on leanPCS (transcript
+`leanvm-rec-pi2v5`, `pi2::verifier::NAME`), the PIOP of π2v4 (transcript `leanvm-rec-pi2v4`, on version 1, which the
+Lean states): the ports out of the copy argument, `P` committed in `Q`, `q` below `2N` (§1, §7), on the EIP
 draft's PCS claims (§2, §8), the copy argument's sum forced by `Q`'s layout rather than claimed (§2, §7: two claims on
 `Q`; π2v3 had a third). Code in `crates/leanvm/rec/src/pi2/`. The Lean (`formal/RecPiop`, `RecStatement`, `RecCompose`) states π2v4 over
 π1-rec4 on version 1 (§10). Numbers are **measured** unless marked
@@ -35,7 +36,7 @@ At the reference shape (128 signatures; `real_end_to_end`, `SPEC-REC.md` §6):
 - **Gas**: 34,345 execution; frame transaction standard 43,809, floor 37,952; **67,936** with the frame of the 7 PCS
   claims (281 B: `K320` payloads of 40 bytes) and the PCS gas (12,000; the floor binds: `64 · (593 + 281) + 12,000`).
   At 400 signatures: 42,605 execution, 68,481 (the standard binds: 305 selector pairs).
-- **The contract**: about 15.5 KB, four claims encoded (π2's), at payloads 3 … 6.
+- **The contract**: 15,539 B of code (19,319 B at 400 signatures), four claims encoded (π2's), at payloads 3 … 6.
 - **The prover**: the pipeline (trace → π1-rec4 → π2 and openings) in [`AGENTS.md`](../../../AGENTS.md), "Numbers" (π2's
   proof 0.76 s, its four openings 0.55 s on leanPCS; [`LEANPCS.md`](LEANPCS.md) §0, §4).
 - **Version 1**: 577 B, 31,212 execution, 63,328 with the frame (225 B); 14,328 B of code, 798 `FIELD_MUL`s. π2v3 on
@@ -347,7 +348,7 @@ bits alone, then after the union; on leanPCS's lists the weakest, `t`, is 147.88
 
 | round | error | alone | after |
 |---|---|---:|---:|
-| the copy argument `(α, β, γ)`: `2N` fractions, the ports' poles, the four-limb ports' fingerprints (degree 1 in `γ`) | `(4N + 4)/2^192` over `L_W` | 166.0 | 152.7 |
+| the copy argument `(α, β, γ)`: `2N` fractions, the ports' poles, the four-limb ports' fingerprints (degree 1 in `γ`; on leanPCS five-limb, degree 1 too) | `(4N + 4)/2^192` over `L_W` | 166.0 | 152.7 |
 | `t`: the copy identity as the identity's claim reads it (`I`, below `5N`) and `P`'s definition (below `3N`), both must vanish | `5N/2^192` over `L_W L_Q` | 165.7 | **140.6** |
 | `ρ`: `W`'s fold (degree 15) | `15/2^192` over `L_W L_Q` | 188.1 | 163.0 |
 | `ρ`: `Q`'s pushes' claim (degree 2) | `2/2^192` over `L_W L_Q` | 191.0 | 165.9 |

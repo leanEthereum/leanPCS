@@ -100,7 +100,7 @@ claim on a conic binds three row values (−1,536), no selector (−256).
 | execution | 27,641 | 32,794 (33,740 at 400) | 37,406 | 31,524 (35,761 at 400) | 31,212 (35,452 at 400) | 34,345 (42,605 at 400) |
 | standard / floor | 42,997 (EIP-7623) / 64,256 | 49,678 / 70,464 | 52,366 / 60,224 | 40,708 / 36,928 | 40,396 / 36,928 | 43,809 / 37,952 |
 | with the frame | | 99,912 | 89,672 (90,952 at 400) | 66,376 | 63,328 | 67,936 (68,481 at 400) |
-| contract | 13,219 B | 13.2 KB | 17,185 B, 205 selector pairs | 14,513 B, 176 pairs | 14,328 B, 176 pairs | about 15.5 KB, 197 pairs |
+| contract | 13,219 B | 13.2 KB | 17,185 B, 205 selector pairs | 14,513 B, 176 pairs | 14,328 B, 176 pairs | 15,539 B, 197 pairs |
 | π2's positions of `2^24` | 15,668,416 (93.4%) | | 16,482,912 (98.2%) | 16,413,312 (97.8%) | 16,413,312 (97.8%) | 16,450,528 (98.1%) |
 | prover | 2.06 s M4 Max; 0.59 s on 64 threads | 3.7 s M4 Max (π1-rec3 1.41, π2 0.95, openings 1.25), 14.3 GB; 2.82 s on 8 threads | 2.62 s on 8 threads | 2.52 s on 8 threads | 2.29 s on 8 threads (π2's openings 0.73 → 0.51 s) | 2.41 s on 8 threads of h4 (2.38 s on version 1, interleaved) |
 
@@ -112,7 +112,7 @@ positions (107.1%) with `866ba889`'s transcript, 16,664,192 with π1-rec4, 16,41
 π2v4 on PCS claim version 1 → leanPCS (2026-12-18, [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md)): transcript
 `leanvm-rec-pi2v4` → `leanvm-rec-pi2v5`, IV tag `leanvm-rec-iv-v3` → `v4`; π1-rec4 106 → 107 Keccak-f (9,280 → 9,296 B
 of stream); π1's claims hashed into `K320` payloads in π2's circuit (D16v's `k4` rows, 130,944 → 128,000 positions a
-Keccak-f; 176 → 197 selector pairs); π2's contract 14,328 B (16,287 at 400) → about 15.5 KB; the prover 2.29 s,
+Keccak-f; 176 → 197 selector pairs); π2's contract 14,328 B (16,287 at 400) → 15,539 B (19,319 at 400); the prover 2.29 s,
 15.6 GB on h3 (2026-11-11) → 2.41 s, 15.8 GB on h4; soundness as `Q/ε` 127.86 → 139.61 bits (modelled). π1's main
 line alone: 8,065 B, 231,489 execution → 8,081 B, 232,243.
 

@@ -1,20 +1,23 @@
 # The Lean port
 
-Both lines are ported. `formal/` states and proves the deployed **membership** protocol, v5z
-([`membership/V5Z.md`](membership/V5Z.md): three claims on two commitments and the circuit's, zero knowledge over
-plain WHIR; [`../formal/README.md`](../formal/README.md), "Membership (v5z): the end theorems"; the plan and its work
-packages: [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md)) and the deployed **recursion**
+Both lines are ported **as they were deployed on the previous PCS**. `formal/` states and proves the **membership**
+protocol, v5z ([`membership/V5Z.md`](membership/V5Z.md): three claims on two commitments and the circuit's, zero
+knowledge over plain WHIR; [`../formal/README.md`](../formal/README.md), "Membership (v5z): the end theorems"; the plan
+and its work packages: [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md)) and the **recursion**
 ([`leanvm/rec/SPEC-REC.md`](leanvm/rec/SPEC-REC.md): π2v4 over π1-rec4, π1's three claims hashed in π2's circuit, the
-copy sum forced by `Q`'s layout; "leanVM by recursion: the end theorems"). This is what each port leaves; the
+copy sum forced by `Q`'s layout; "leanVM by recursion: the end theorems"), both on PCS claim version 1. The deployed
+code (v5z on leanPCS; π2v5: `k4` rows, fused bit+XOR units, five-limb ports, the `K320` fork, 40-byte roots) has no
+Lean theorem: it rests on tests. This is what each port leaves; the
 intermediate protocols of `866ba889` were never ported.
 
 **Both ports are over the previous PCS.** The theorems are about PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
 bits, Keccak-256 trees, 32-byte roots, `keccak256` payloads). Since 2026-12-18 the Rust opens with leanPCS (leanVM
 `acec1409`: 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320` payloads) and version 1's Rust is
 removed. Until the Lean is adapted ([`membership/V5Z160.md`](membership/V5Z160.md) §9,
-[`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §3): `Evm5` does not build (its `Graph.lean` is leanPCS's, its proofs
-the previous PCS's), nor `V5z`, which imports it; the differential runners do not read the Rust's current outputs;
-`WhirBridge`'s executed check is frozen with version 1.
+[`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §3): everything builds, `Evm5` and `V5z` on the previous PCS's
+contract graph (restored 2026-12-18), and the Rust's checks of the checked-in graphs against the deployed ones are
+ignored (`graph5_lean_is_current`, `keccak_graph_lean_is_current`); the differential runners do not read the Rust's
+current outputs; `WhirBridge`'s executed check is frozen with version 1.
 
 ## Membership (v5z)
 
@@ -46,7 +49,8 @@ What remains:
 
 - **leanPCS**: WHIR's proofs at 160 bits with fold grinds and 40-byte digests, leanPCS's tables, the claim's bytes
   and seed, the roots' two scalars (`Statement5`, `ComposePcs5`, `Evm5`), `T`'s masks at `r = 9` (`MaskBad`,
-  `MaskKer`, `N2Claims`), the fold grinds' calls in `ZK5End`; then `Evm5` and the differential runner again.
+  `MaskKer`, `N2Claims`), the fold grinds' calls in `ZK5End`; then `Evm5` on leanPCS's graph (`graph5_lean_is_current`
+  restored) and the differential runner.
 - **`WiringCheck5`** by a kernel proof (the kernel cannot run the transforms of `2^24` points it takes).
 - **Zero knowledge's floor** `2^-89`: the grinding of `λ` charged on the reductions' calls after the tested table's
   commitment (`formal/ZK5End/README.md`, "The theorem").
@@ -77,8 +81,8 @@ verifier, graph = verifier at every setup commitment, knowledge soundness (`uniK
 completeness (`uniCompletenessKeccakRec4_closed`); π2v4's statement and verifier (`RecStatement`, `Data.lean`
 regenerated), PIOP (`RecPiop`), the compiler (`RecCircuit`, identical to the Rust's on π1-rec4's graph;
 `RecGraphKeccak.pi1rec4K_end`, `pi1rec4K_claimHashes`), the contract model, π2's Fiat–Shamir layer and tables, and
-**`RecCompose.recKnowledgeSoundness_reduction_real`** at the real deployment (`pi2Bound ≤ 2^-64` at `Q ≤ 2^64`, 128.93
-bits). For completeness: π2's Lean prover (3/3 vectors agree with the Rust's), `Pi2E.pi2_accepts_real` (the contract
+**`RecCompose.recKnowledgeSoundness_reduction_real`** at the real deployment of version 1 (`pi2Bound ≤ 2^-64` at
+`Q ≤ 2^64`, 128.93 bits; not the deployed π2v5). For completeness: π2's Lean prover (3/3 vectors agree with the Rust's), `Pi2E.pi2_accepts_real` (the contract
 accepts its proof off `BadCopy`, `BadT`, `BadRho`, its witness and π1-openings hypotheses discharged:
 `Pi2W.pi2WitnessExists_real`, `Pi2W.pi1Openings_of_verifierH`, `Pi2W.nonhole_real`), π1-rec4's prover in the
 recursion (`Pi1K.pi1Rec4ProverK`: its Fiat–Shamir over Keccak-f[1600], its trees and openings over `π`) with the four
@@ -91,8 +95,8 @@ Keccak-f[1600]). The π2v3 and π1-rec3 files of `RecCompose` are retired.
 
 Left:
 
-- **leanPCS**: the contract model and the circuit with 40-byte roots and `K320` payloads, the openings at leanPCS's
-  soundness; `RecGraphKeccak/Emitted.lean`, `RecStatement/Data.lean` and the runners' inputs regenerated
+- **leanPCS**: the contract model and the circuit with 40-byte roots and `K320` payloads (π2v5's `k4` rows, fused
+  bit+XOR units, five-limb ports, the `K320` fork in the sponge), the openings at leanPCS's soundness; `RecGraphKeccak/Emitted.lean`, `RecStatement/Data.lean` and the runners' inputs regenerated
   ([`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §3, §5).
 - **The evaluated checks** at other setup commitments and IVs (`IvChecked` over `(roots, iv)`; `PatchChecked`).
 
@@ -105,7 +109,7 @@ removed; their last outputs come from git history (not committed).
 
 | writer | Lean file | state |
 |---|---|---|
-| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`) | `formal/Evm5/Evm5/Graph.lean` | leanPCS's contract (regenerated 2026-12-18; `Evm5`'s proofs are the previous PCS's: it does not build) |
+| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`, ignored) | `formal/Evm5/Evm5/Graph.lean` | the previous PCS's contract (restored 2026-12-18 after a regeneration for leanPCS broke `Evm5`; the writer now writes leanPCS's graph, so its check is ignored until `Evm5` is adapted) |
 | `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | leanPCS's roots and openings; the runner reads version 1's raw form: to adapt |
 | `crates/membership/quotient/examples/dump_v5z_circuit.rs` | `formal/Kc5Circuit`'s `kc5-dump-circuit` | v5z's padded wiring (current) |
 | (removed with the superseded protocol's Rust) `crates/membership/evm/src/lean.rs` | `formal/Implementation/Graph.lean`, `Implementation/Diff.lean`'s inputs | the superseded graph: 537 nodes, 39 output words, three claims (frozen, no generator left; `Evm5` imports `Implementation`) |

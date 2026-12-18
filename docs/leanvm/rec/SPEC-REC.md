@@ -408,7 +408,7 @@ probability about `Q (ε_WHIR + ε_round)`, the openings charged once at `269 ·
 
 | round | error | alone | after |
 |---|---|---:|---:|
-| the copy argument `(α, β, γ)`: `2N` fractions, the ports' poles (`PI2.md` §7), the four four-limb ports (the statement, the three claims' hashes; degree 1 in `γ`), over `W`'s list 9,952 | `(4N + 4)/2^192` | 166.0 | 152.7 |
+| the copy argument `(α, β, γ)`: `2N` fractions, the ports' poles (`PI2.md` §7), the four four-limb ports (the statement, the three claims' hashes; degree 1 in `γ`; on leanPCS the payloads' ports are five-limb, degree 1 too), over `W`'s list 9,952 | `(4N + 4)/2^192` | 166.0 | 152.7 |
 | `t`: the identity as the identity's claim reads it (`I = D² H + x Z_V D q + x² Z_V³ G + x D R`, degree `< 5N`, `PI2.md` §7) and `P`'s definition (`< 3N`), over `W`'s and `Q`'s lists (9,952 · 3,564) | `5N/2^192` | 165.7 | **140.6** |
 | `ρ`: `W`'s fold (degree 15), over both lists | `15/2^192` | 188.1 | 163.0 |
 | `ρ`: `Q`'s pushes' claim (degree 2), over both lists | `2/2^192` | 191.0 | 165.9 |
@@ -457,7 +457,8 @@ challenges offline, as it could on chain: the per-query bounds above hold, with 
 commitments `W`, `Q` (2 × 64: a 40-byte root and an out-of-domain answer each), its 18 values (432: 16 fold values,
 `ξ`, `s`), the frame's index (1). The real proofs have 2 zero bytes at 128 signatures, 6 at 400.
 
-**The contract**: about 15.5 KB of code at 128 signatures, under EIP-170's 24,576; 197 selector pairs (305 at 400).
+**The contract**: 15,539 B of code at 128 signatures (19,319 B at 400), under EIP-170's 24,576; 197 selector pairs
+(305 at 400). The gas report's build carries one `JUMPDEST` a check and a claim more (15,546 and 19,326 B).
 Execution 34,345 (42,605 at 400). It depends on the circuit, not on the proof. On version 1 (14,328 B, 176 pairs,
 31,212), by phase: indicators 8,812 + 913, push formulas 8,558, the claims written, hashed and checked 3,422, identity
 and claims 2,897, the fold 2,336, the inversion 1,208, digits 832, transcript 797, calldata reads 776, ports 512, setup
