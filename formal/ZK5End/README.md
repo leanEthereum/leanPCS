@@ -196,6 +196,34 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   answers' digests (`card_coll`, `card_notInj_le`): **`prNotDistinct0_simCommitPre`**, `≤ (2^height μ)² · 2^-256`
   from every state (`2^-214` at `W`, `2^-210` at `T`), which discharges `AdaptCutBadR`'s `εR`
   (`cutSwapR_W_birthday`, `cutSwapR_T_birthday`).
+- **C1 ≈ C2 from the coins only** (`ZK5End.AdaptCutShift`, `AdaptCutOod`, `AdaptCutOodInv`). `ShiftBadStarO`
+  (proved, `shiftBadStarO`) replaces `ShiftBadStar` at states where the commitment's point is the opening's
+  (`OodAt`), so `cutSwapR_W_ood`, `_T_ood` need the prefix's invariant `PreInv L (OodAt L) (preOne L true D mid)
+  (E₀, [])`. **`preInv_oodAt`** proves it: a run over the simulator's `π` computes its value over every function
+  agreeing with its final edges (`simImpl_val`), so `simCommitPre`'s point is drawn from its root over the final
+  edges (`simCommitPre_ood`); recorded forward answers stay (`Keeps`: `progOracle_keeps`, `liftSim_keeps`; an inverse
+  call draws its input outside the recorded ones while fewer than `2^1600` edges are recorded), given
+  `Qpre + 2^height n + n + Q < 2^1600` (`preInv_oodAt_W`, `_T`: `Qpre + Q < 2^1599`). The size condition costs
+  nothing (where it fails the bound is `≥ 1`), so **`cutSwapR_W_final`**, **`cutSwapR_T_final`**: C1 ≈ C2 at
+  `revOpen` within `2 ((Q + 1) 2^-124 + εC Q Qpre + εP Q Qpre + 2^-214) + 3 · 2^-128 + εzW Qpre` (`2^-210`, `εzT`
+  at `T`) from `SimCoinsFree` and `SimCoinsPoint` alone.
+  For the other consumers: **`OodRec n root z s`** (the point recorded at `s`; `oodAt_iff`), `OodRec.keeps`,
+  **`oodPointWith_simPerm_rec`** (recomputing a recorded point returns it on the whole support, keeping the recorded
+  answers), `simCommitPre_oodRec`, **`simCommit_oodRec`** (`simCommit` records its point, its answer keeping the
+  recorded answers, e.g. `keeps_pure`), `keeps_simImpl`, `liftSim_keeps`; **`lamPre_ood`**, **`preOne_lamPre`** (`_W`,
+  `_T`): after the prefix, a kept claim of `L.n` coordinates on the commitment's root has `lamPre`'s out-of-domain
+  point the commitment's `z` (PostLam's replay); **`simCommitPre_run_lamPre`** (`_W`, `_T`): the same after
+  `simCommitPre` and any run of at most `Q` calls; **`lamPre_len`**: `lamPre` adds at most `B + 4 + n` edges
+  (`B` the claim's blocks); `keeps_program_nil`.
+
+**The simulated coins' bridge, `SimBridge`, proved with no error** (`ZK5End.SimBridge`): the coins read off the
+final edges after the opening (`simCoinsExp`) have the law of the coins the opening computes (`simCoinsM`).
+`coinTail` is a prefix of mumbai's `proveClaimWith` (`Pfx`: `c₁ = g <$> pre`, `c₂ = pre >>= rest`; `pfx_coinTail`,
+segment by segment against the verifier program, `pfx_reads`, `pfx_lane`, `pfx_samples`, `pfx_queries`, given
+`LadderShape`); the path over a function is `coinTail`'s (`simCoins_eq`, `trace_parts`); the simulator's `π` keeps
+every forward answer (`simPerm_facts`), so a run's value is its value over the final edges (`run_consistent`); the
+opening is driven to its end (`queryCost_openC`). **`simBridge_of`**: `SimBridge L nq good 0` where good points have
+`L.n` coordinates; **`simBridge_W`**, **`simBridge_T`**: at `goodW`, `goodT`, every `nq`, `εB = 0`.
 
 **`CutCore`'s first hybrid C0 ≈ C1: the edge order** (`ZK5End.EdgeOrder`, `ZK5End.EdgeOrderWT`). WP-H's hybrid
 (`hybImpl`) looks a call up in `new ++ chains(revealed) ++ E₀` (the last leaf first), the simulator (`progOracle`
@@ -248,3 +276,31 @@ input (a Schwartz–Zippel bound over the folding challenges, about `2^42` pairs
 drawn before the table, cost `|E| · 2^-1088` a leaf and an edge (`prEvent_start_le`, kept). **`stepW_closed`**:
 `StepW (fun Q ↦ epsW ε (κW ρ) (4 Q + QrWT) + δT)` from `C5.WiringCheck5`, `AdaptOne wLayout goodW ε` and
 `StartBoundW ρ` (`ρ` monotone).
+
+**`StartBoundW` reduced to `T`'s prover's own edges** (`ZK5End.NoConfStart`): the run split before `T`'s opening
+(`bodyX_postPre`: `post₁`, then `tOpenRun`, the fake table and `T`'s prover), every edge of the final state is one of
+the state `s'` before the fake table (the table drawn after it: every one of the `2^23` leaves' first blocks meets it
+with mass `|E| · c64^17`, `prEvent_tOpen_pre`; the state only grows, `liftSim_grow`, so `s'` has at most `Lb` edges)
+or a new one, made by `T`'s prover. **Left: `ProverStartT δ`**: from any state of at most `Lb` edges, `tOpenRun` adds
+an edge whose input is an opened leaf's (`revOpen`) first input with probability at most `δ Lb`.
+**`startBoundW_of_prover : ProverStartT δ → StartBoundW (ρW δ)`**, `ρW δ Lb = Lb · 2^23 · |E| · c64^17 + δ Lb`
+(`ρW_le`: `≤ Lb · 2^-873 + δ Lb`; `κW_ρW_le`: `κW (ρW δ) Q ≤ δ (Q + cW) + (Q + 2^48) (2^-873 + 2^-486)`), and
+**`stepW_closed'`**: `StepW` from `C5.WiringCheck5`, `AdaptOne wLayout goodW ε` and `ProverStartT δ` (`δ` monotone).
+
+**`ProverStartT`, toward a proof** (`ZK5End.ProverTracked`, `ProverStart`, `ProverStartPat`):
+
+- **The prover's run with tracked queries** (`V5z.Tracked`): `runF P fuel prog S sp cs`, mumbai's `runFrom` as an
+  `FProg` (`EndToEnd/ZK/PcsFresh.lean`), every permutation call a tracked query (the sponge's duplexings `duplexF`,
+  `absorbSF`, `squeezeSF`; the nonce search `powStepF`, `searchF`, `findNonceF`; the Merkle trees' Keccak-256 blocks
+  `buildTreeF`), but the proof-of-work step repeated after a successful search (a `.step`). **`interpWith_runF`**:
+  `interpWith P (runF P …) = runFrom P …` for every `P`; the pieces and the coins' steps (`readsF`, `sampleF`,
+  `laneRoundsF`, `samplesF`, `queriesF`) likewise. **`proveClaimWith_split_lam`**: the opening is `prefixP` (the
+  claim's sponge, the root's halves, the out-of-domain point, `λ`: no table read), then `interpWith P (restF P …)`.
+- **`tOpenRun_split`**, **`tOpenRun_swap`**: `T`'s opening before its leaves is the fake table, `prefixP simPerm`, the
+  tracked rest; in distribution, the fake table may be drawn after the prefix.
+- **B1, the calls of fixed shape** (`ProverStartPat`): a duplexing with at most three scalars pending fixes at least
+  `7` of lanes `0 … 16` (`duplexInput_matches`, `duplexPats`), a Merkle parent's block lanes `8 … 16`
+  (`nodeBlock_matches`); a leaf's first input matching a pattern of `k` lanes has mass `|E| · c64^k`
+  (`prEvent_start_lanes_le`, `prEvent_row_pat`); **`prEvent_tableBadPat`**: some leaf of `T` matches a duplexing's,
+  a parent's or the degenerate pattern (`degPat`) with probability at most `εPat ≤ 2^-228`;
+  `prEvent_fakeTable_fixed`: a leaf's first input among `|l|` inputs fixed before the table, `|l| · 2^23 · 2^-896`.
