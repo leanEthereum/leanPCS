@@ -202,6 +202,40 @@ def grouped_rounds(k, vars_=BATCH_VARS, degree=2):
     return dict(challenges=len(rounds), scalars=sum(scalars), perms=sum(permutations_of(24 * s) for s in scalars))
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# leanPCS (docs/leanvm/rec/LEANPCS.md): the deployed PCS of both layers since the switch. Its level-0 lists, by stack
+# variables, from leanPCS's own parameter search (leanVM acec1409, crates/lean_pcs/verifier/tests/whir_table/search.rs,
+# ported; it reproduces leanPCS's WHIR_QUERIES and WHIR_FOLD_GRINDING at rate 1/2): `listHi` = floor(1 / (2 eta
+# sqrt(rho))) at the level's slack (leanerVM's bound, what a Lean port would charge) and the Johnson list `jl` its search
+# uses. Every verifier message of an opening is at 2^-160, charged once a query.
+LEANPCS_LIST_HI = {16: 933, 17: 2073, 18: 716, 19: 748, 20: 792, 21: 816, 22: 821, 23: 824, 24: 825, 25: 414, 26: 414,
+                   27: 414, 28: 277, 29: 277, 30: 208, 31: 167, 32: 139}
+LEANPCS_JL = {16: 194, 17: 429, 18: 148, 19: 155, 20: 164, 21: 169, 22: 170, 23: 171, 24: 171, 25: 86, 26: 86, 27: 86,
+              28: 58, 29: 58, 30: 43, 31: 35, 32: 29}
+EPS_LEANPCS = Fraction(1, 2 ** 160)
+# MEASURED (tests/circuit.rs, keccak_rec4_*_d16v on the leanPCS vectors): pi2 hashing pi1-rec4's three claims into
+# their K320 payloads, D16v with plane 4's D values and the fused later-block XORs.
+POSITIONS_REC4_LEANPCS = {128: 16_450_528, 400: 16_714_528}
+
+
+def leanpcs(lists):
+    """The recursion's figures with leanPCS's lists `lists` and its openings at 2^-160 a query: pi1-rec4's weakest
+    round and bits at 128 and 400 signatures, pi2's, and the recursion's (bits as Q / eps at Q = 2^64)."""
+    saved = dict(uni.CERTIFIED_L0), uni.EPS_WHIR
+    uni.CERTIFIED_L0.clear()
+    uni.CERTIFIED_L0.update(lists)
+    uni.EPS_WHIR = EPS_LEANPCS
+    try:
+        pi1 = {x: uni.pi1(x, "rec4") for x in (128, 400)}
+        worst, pi2_bits = pi2_bound()
+        calc, _ = recursion_bits()
+        return pi1, (worst, pi2_bits), calc
+    finally:
+        uni.CERTIFIED_L0.clear()
+        uni.CERTIFIED_L0.update(saved[0])
+        uni.EPS_WHIR = saved[1]
+
+
 def main():
     print("== pi1-rec3's verifier (MEASURED, point claims)")
     for xmss, p in PI1_REC3.items():
@@ -237,6 +271,16 @@ def main():
     calc, lean = recursion_bits()
     print(f"   the recursion, pi2 + pi1-rec4 + the merge hazard (2^16/|E| a query): {calc:.2f} bits as Q / ε at"
           f" Q = 2^64 (with pi1-rec3's Lean round cap on pi1-rec4's rounds, not proved: {lean:.2f})")
+
+    print("\n== on leanPCS (docs/leanvm/rec/LEANPCS.md): its lists, its openings at 2^-160 a query")
+    for xmss, used in POSITIONS_REC4_LEANPCS.items():
+        print(f"  {xmss} signatures: pi2 (MEASURED) {used:,} positions of 2^{LOG_N} ({100 * used / 2 ** LOG_N:.1f}%),"
+              f" pi1's three claims hashed into their K320 payloads")
+    for name, lists in (("listHi", LEANPCS_LIST_HI), ("jl", LEANPCS_JL)):
+        pi1, (worst, pi2_bits), calc = leanpcs(lists)
+        print(f"  lists {name}: pi1-rec4 {pi1[128]['total']:.2f} (128 signatures; weakest: {pi1[128]['weakest'][0]},"
+              f" {bits(pi1[128]['weakest'][1]):.2f}), {pi1[400]['total']:.2f} (400); pi2 {pi2_bits:.2f} (weakest"
+              f" {bits(worst):.2f}); the recursion {calc:.2f} bits as Q / ε at Q = 2^64")
 
     print("\n== the arithmetizations (SPEC-REC.md §3), pi1-rec3 at 128 signatures (MODELLED: the rest as D16v's)")
     for design, d in DESIGNS.items():

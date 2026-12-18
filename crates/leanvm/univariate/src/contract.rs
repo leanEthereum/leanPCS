@@ -294,7 +294,7 @@ pub fn measure(shape: &Shape, iv: &[u8; 32], variant: Variant) -> GasReport {
     let claims = recorded.reduced.openings.len();
     let calls_count = all_calls.len();
     // The measuring build never reverts: no frame declaring the claims is needed (its gas is the same).
-    let outcome = call(&contract.code, &[], &data, &PcsFrame::default());
+    let outcome = call(&contract.code, &[], &data, &PcsFrame::k320(std::iter::empty()));
     assert!(outcome.attests(), "the measuring run returns 1");
     assert_eq!(outcome.claims.len(), calls_count, "one claim per commitment");
     let mut phases = phases(&outcome.gas_by_pc, &contract.phase_of, CALLS);

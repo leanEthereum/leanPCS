@@ -11,6 +11,11 @@ by recursion: π1 is the univariate proof, π2 a SNARK of π1's verifier, and th
 Numbers are **measured** by `crates/leanvm/rec`'s tests (§10, §11) on the committed real proofs or the recorded
 verifier, or **modelled** by `params/leanvm_rec_params.py` (`python3 -I`) from the measured counts (§3, §5).
 
+**On leanPCS (2026-12-18).** Both layers now commit, open and claim with leanPCS (40-byte roots, `K320` frame
+payloads; the PIOPs unchanged), and D16v gained two savings (plane 4's D values, the fused later-block XORs):
+[`LEANPCS.md`](LEANPCS.md). §0's table is updated; the sections below describe the design and keep the previous PCS's
+figures where they are not restated (32-byte roots, Keccak-256 payloads, 130,944 positions a Keccak-f).
+
 ```sh
 export RUSTFLAGS="-C target-cpu=native"
 cargo test --release -p leanvm_rec -- --nocapture                                            # circuit, PIOP, contract
@@ -30,18 +35,22 @@ cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real
 - **π2** is a univariate quotient SNARK, in the family of `crates/membership/quotient`. It proves that π1's verifier,
   without its PCS openings, accepts and outputs its PCS claims, and computes their Keccak-256s. Its arithmetization is
   **D16v** (§2.4): one copy argument in which a position's **push is a degree-2 expression of its row** (a "virtual
-  push"); rows of 16 positions; Keccak-f in 130,944 positions (126,848 when only the digest is read); `E` in `K`-limbs.
+  push"); rows of 16 positions; Keccak-f in 128,000 positions (123,904 when only the digest is read; 130,944 and 126,848
+  before plane 4 made a fifth of the D values, [`LEANPCS.md`](LEANPCS.md) §3); `E` in `K`-limbs.
 - **The contract** reads π1's three claims' hashes from the frame of PCS claims (payloads 0 … 2) into π2's seed, runs
   π2's verifier, and checks π2's four claims declared (payloads 3 … 6).
 
-| measured, no 21,000 base | 128 signatures (reference) | 400 signatures |
+| measured, no 21,000 base, leanPCS | 128 signatures (reference) | 400 signatures |
 |---|---:|---:|
-| π1-rec4's verifier: Keccak-256 calls / Keccak-f / stream | 60 / 106 / 9,280 B | 61 / 108 / 9,472 B |
-| π2's positions (D16v, `N = 2^24`, the three claims hashed) | 16,413,312 (97.8%) | 16,684,592 (99.4%) |
-| calldata (zero bytes) | 577 B (4) | 577 B (5) |
-| execution | **31,212** | 35,452 |
-| EIP-8141 frame transaction (EIP-7976's floor): standard / floor | 40,396 / 36,928 | 44,624 / 36,928 |
-| with the frame (7 claims, 225 B) and `pcs_gas` 12,000 on both sides | **63,328** (floor; standard 55,996) | 63,328 (standard 60,224) |
+| π1-rec4's verifier: Keccak-256 calls / Keccak-f / stream | 60 / 107 / 9,296 B | 61 / 109 / 9,488 B |
+| π2's positions (D16v, `N = 2^24`, the three claims hashed into their `K320` payloads) | 16,450,528 (98.1%) | 16,714,528 (99.6%) |
+| calldata (zero bytes) | 593 B (2) | 593 B (6) |
+| execution | **34,345** | 42,605 |
+| EIP-8141 frame transaction (EIP-7976's floor): standard / floor | 43,809 / 37,952 | 52,021 / 37,952 |
+| with the frame (7 claims, 281 B) and `pcs_gas` 12,000 on both sides | **67,936** (floor; standard 60,293) | 68,481 (standard; floor 67,936) |
+
+Before leanPCS (PCS version 1): 106 Keccak-f, 16,413,312 positions (97.8%), 577 B, 31,212 execution, 63,328 with the
+frame (225 B) at 128 signatures; 63,328 at 400.
 
 π1's main line on chain without recursion takes 8,065 B and 231,489 execution at 128 signatures
 (`docs/leanvm/univariate/KECCAK.md`). It does not fit π2: at 32 signatures it already needs `N = 2^25` (§2.4.5), whose

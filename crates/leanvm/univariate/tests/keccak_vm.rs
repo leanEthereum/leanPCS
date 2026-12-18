@@ -95,16 +95,15 @@ fn keccak_gas_report() {
         );
         println!("|---|---:|---:|---:|---:|---:|---:|---:|---:|");
         let mut details = Vec::new();
-        // Above 400 signatures C1 exceeds 2^28 (measured all the same: the gas of a contract that no WHIR opening
-        // could serve).
+        // leanPCS commits up to 2^32 words (the previous PCS's 2^28 stopped C1 near 470 signatures).
         for workload in &WORKLOADS {
             let shape = Shape::of(&workload.shape);
             let report = measure(&shape, &PROGRAM_IV, KECCAK_MAIN);
             let stack = largest_stack(&shape);
-            let label = if stack <= 28 {
+            let label = if stack <= pcs_claim::lean_pcs::MAX_VARIABLES {
                 "Keccak VM, Flock Keccak-f"
             } else {
-                "Keccak VM, Flock Keccak-f [C1 over 2^28: infeasible]"
+                "Keccak VM, Flock Keccak-f [C1 over leanPCS's 2^32: infeasible]"
             };
             println!("{}", row(label, workload.xmss, &report, stack));
             if [128, 400].contains(&workload.xmss) {

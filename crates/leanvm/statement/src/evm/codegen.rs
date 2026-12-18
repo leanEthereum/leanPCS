@@ -135,7 +135,7 @@ impl Dag for Nodes<'_> {
                 let l = l as usize;
                 let mut code = self.entry.frame_word(self.entry.frame[j as usize], l / 4);
                 code.push(bytes(&[&push_usize(64 * (3 - l % 4)), &[SHR]]));
-                if l % 4 != 0 {
+                if !l.is_multiple_of(4) {
                     code.push(bytes(&[&push(&[0xff; 8]), &[AND]]));
                 }
                 code
