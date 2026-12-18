@@ -70,3 +70,4 @@ import ZK5End.NoConfW
 import ZK5End.RevOpenBirthday
 import ZK5End.AdaptCutBadR
 import ZK5End.SimCoins
+import ZK5End.SimCoinsPre
