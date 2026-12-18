@@ -79,8 +79,9 @@ import ZK5End.SimCoinsDrift
 import ZK5End.SimCoinsGood
 import ZK5End.SimCoinsDet
 import ZK5End.SimBridge
-import ZK5End.RankFirstMsg
+import ZK5End.RankGood
 import ZK5End.IdealPre
+import ZK5End.PostLamTail
 import ZK5End.SimCoinsP1
 import ZK5End.SimCoinsRest
 import ZK5End.AdaptCutFibExp
@@ -90,5 +91,10 @@ import ZK5End.CutGoodV
 import ZK5End.CutView
 import ZK5End.CutCouple
 import ZK5End.CutChain
+import ZK5End.PostLamFib
 import ZK5End.CutChainMain
+import ZK5End.PostLam
+import ZK5End.CutC0C1
+import ZK5End.HybOpen
+import ZK5End.CutC0C1Open
 import ZK5End.ProverStartFactsProof
