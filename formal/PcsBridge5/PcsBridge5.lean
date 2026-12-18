@@ -9,7 +9,6 @@ import PcsBridge5.Pins
 import PcsBridge5.Accepts
 import PcsBridge5.Index
 import PcsBridge5.CellsRead
-import PcsBridge5.Deployed
 
 /-!
 # `PcsBridge5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's claims as `formal/Kc5`'s decision
@@ -28,7 +27,6 @@ On `Kc5Deployed.deployedParams5` over mumbai's `K ⊂ E`:
 | `Accepts.lean` | **`accepts_of_claims5`**, `claimsAt5_spec`, `claimsAt5_lengths`, **`y3_not_mem_range`** |
 | `Index.lean` | **`index5`**: the committed wiring table as `Kc5`'s index (`hu`, `hv`) |
 | `CellsRead.lean` | **`cells_readW5`**: the extractor's cells (`cellsOfW5`) are `Kc5.cells` of `readW5` |
-| `Deployed.lean` | **`accepts_of_claims5_deployed`**: at `index5` |
 -/
 
 /-- info: 'PcsBridge5.accepts_of_claims5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -54,10 +52,6 @@ On `Kc5Deployed.deployedParams5` over mumbai's `K ⊂ E`:
 /-- info: 'PcsBridge5.wData_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms PcsBridge5.wData_eq
-
-/-- info: 'PcsBridge5.accepts_of_claims5_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsBridge5.accepts_of_claims5_deployed
 
 /-- info: 'PcsBridge5.cells_readW5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

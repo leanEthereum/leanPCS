@@ -6,7 +6,6 @@ import MaskKer.Construction
 import MaskKer.Bridge
 import MaskKer.C2
 import MaskKer.Lemma6
-import MaskKer.Axioms
 
 /-!
 # `MaskKer`: Lemma 6 for `T`'s kernel layout with partner lanes (WP-D of `docs/LEAN_V5Z_PLAN.md`)

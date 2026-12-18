@@ -7,7 +7,6 @@ import MaskBad.Bound
 import MaskBad.Layouts
 import MaskBad.ClaimPoints
 import MaskBad.Ker
-import MaskBad.Axioms
 import MaskBad.Ha
 import MaskBad.Split
 

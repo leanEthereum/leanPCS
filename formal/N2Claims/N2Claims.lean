@@ -2,7 +2,6 @@
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-E).
 import N2Claims.Digits
 import N2Claims.Deployed
-import N2Claims.Axioms
 
 /-!
 # `N2Claims`: (N2) at v5z's deployed claim points

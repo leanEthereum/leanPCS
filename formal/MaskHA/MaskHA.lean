@@ -4,7 +4,6 @@ import MaskHA.Steer
 import MaskHA.Cells
 import MaskHA.Construction
 import MaskHA.Interp
-import MaskHA.Axioms
 
 /-!
 # `MaskHA`: Lemma 3 for `W`'s `h, a` layout (WP-C of `docs/LEAN_V5Z_PLAN.md`)

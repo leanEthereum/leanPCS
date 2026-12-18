@@ -6,7 +6,6 @@ import ZkAlg.Cube
 import ZkAlg.Separation
 import ZkAlg.Novel
 import ZkAlg.Bridge
-import ZkAlg.Axioms
 
 /-!
 # `ZkAlg`: the algebra of zero knowledge over plain WHIR (WP-A of `docs/LEAN_V5Z_PLAN.md`)

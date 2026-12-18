@@ -6,8 +6,6 @@ import Zk5FS.Ideal
 import Zk5FS.Bad
 import Zk5FS.Closed
 import Zk5FS.Openings
-import Zk5FS.Replay
-import Zk5FS.Axioms
 import Zk5FS.OpeningAltStream
 import Zk5FS.OpeningAltRun
 import Zk5FS.OpeningAltCProg

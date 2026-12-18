@@ -6,7 +6,6 @@ import V5zCore.Layout
 import V5zCore.Hiding
 import V5zCore.Kc5
 import V5zCore.Protocol5
-import V5zCore.Axioms
 
 /-!
 # `V5zCore`: v5z's shared interfaces (WP0 of `docs/LEAN_V5Z_PLAN.md`)

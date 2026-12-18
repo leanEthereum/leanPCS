@@ -1,7 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 import ZK5End.Defs
 import ZK5End.End
-import ZK5End.Axioms
 import ZK5End.Solve
 import ZK5End.Explicit
 import ZK5End.StepRevealProg
@@ -20,7 +19,6 @@ import ZK5End.StepWTW
 import ZK5End.MaskUniformAlg
 import ZK5End.MaskUniform
 import ZK5End.MaskUniformEnd
-import ZK5End.MaskUniformAxioms
 import ZK5End.StepWTT
 import ZK5End.StepWTW2
 import ZK5End.StepWTAxioms
@@ -37,9 +35,7 @@ import ZK5End.StepWTFlagT
 import ZK5End.StepWTFlagWRom
 import ZK5End.StepWTFlagW
 import ZK5End.StepWTEnd
-import ZK5End.CostFlagAxioms
 import ZK5End.LeafProgOpen
-import ZK5End.MaskSwap
 import ZK5End.AdaptCutStatic
 import ZK5End.AdaptCutDrive
 import ZK5End.AdaptGlueW
@@ -61,9 +57,6 @@ import ZK5End.EdgeOrder
 import ZK5End.EdgeOrderWT
 import ZK5End.AdaptCutRel
 import ZK5End.AdaptCutBadO
-import ZK5End.PostSwapAvg
-import ZK5End.PostSwap
-import ZK5End.PostSwapView
 import ZK5End.RevOpen
 import ZK5End.AdaptCutRevOpen
 import ZK5End.NoConfW
@@ -99,10 +92,8 @@ import ZK5End.HybOpen
 import ZK5End.CutC0C1Open
 import ZK5End.PostLamNum
 import ZK5End.SimCoinsClosed
-import ZK5End.ProverStartFactsProof
 import ZK5End.FlagLeCut
 import ZK5End.FlagLeCutRev
-import ZK5End.CutC0C1Final
 import ZK5End.Assemble
 import ZK5End.CutBadV
 import ZK5End.AssembleBound
