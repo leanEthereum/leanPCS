@@ -12,9 +12,9 @@ and a random partner of the first folded variable), adapted to three things that
 and the commitment's out-of-domain answers. Two of the adaptations are forced, and the obvious alternatives leak
 (section 5).
 
-For the membership protocol: `W` (`2^24` words) becomes `2^26`, within leanVM's WHIR; `T` (`2^28`) becomes `2^30`,
-beyond the stacks leanVM's WHIR is configured and certified for (`2^15 .. 2^28`, `verifier/src/whir.rs`). Section 6
-has the protocol and its costs; `crates/pcs_claim/src/mask.rs` builds the layout and checks the proof's construction
+For the membership protocol: `W` (`2^24` words) becomes `2^26`; `T` (`2^28`) would become `2^30`, beyond the stacks
+the previous PCS (leanVM `c445e3d5`'s WHIR) was configured and certified for (`2^15 .. 2^28`), so v5z lays `T` out in
+the kernel layout of section 9 at `2^28` instead. Section 6 has the first design and its costs; `crates/pcs_claim/src/mask.rs` builds the layout and checks the proof's construction
 on real WHIR encodings (section 7).
 
 Notation: `K = GF(2^64)`, `E = K[X]/(X^3 + X + 1)`, `q = 2^64`, `φ(x) = x^q` the Frobenius of `E/K` (order 3), `Tr`
@@ -24,8 +24,9 @@ multilinear extension of `g : {0,1}^m → E` is `g(p) = Σ_i g(i) eq(p, i)`; `φ
 
 ## 1. What a plain WHIR opening reveals
 
-`pcs_claim::open` proves a claim `f(P) = v` on a table `f ∈ K^{2^n}` (`n = d + 6`) with leanVM's WHIR
-(`c445e3d5`, rate `1/2`). Index `i = x + 2^d s`: `x ∈ [0, 2^d)` the **in-lane** index, `s ∈ [0, 64)` the **lane**; a
+`pcs_claim::lean_pcs::open` proves a claim `f(P) = v` on a table `f ∈ K^{2^n}` (`n = d + 6`) with leanPCS's WHIR
+(rate `1/2`; this section was written for the previous PCS, leanVM `c445e3d5`'s WHIR, whose view is the same in
+form). Index `i = x + 2^d s`: `x ∈ [0, 2^d)` the **in-lane** index, `s ∈ [0, 64)` the **lane**; a
 point `p ∈ E^n` is `(p^in, p^lane)`, coordinate `b` for bit `b`. Lane `s` is the polynomial
 `L_s(Y) = Σ_x f(x, s) X_x(Y)` in the novel basis `X_x = Π_{b ∈ x} Ŵ_b` of the PCS's NTT (`Ŵ_b` the normalized
 subspace polynomial of `span(1, Y, ..., Y^{b−1})` in `K`'s polynomial basis), encoded at the `2^{d+1}` points
@@ -38,7 +39,7 @@ with `C = {P, z_1, ..., z_m}` the claim and the out-of-domain points (`m = 1` in
 - **(V2)** level 0's sumcheck: six round polynomials `S_i(Y) = Σ_{u_{>i} ∈ {0,1}} F(α_{<i}, Y, u_{>i})` of
   `F(u) = Σ_c γ_c eq(c^lane, u) φ_c(u)`, `φ_c(u) = f(c^in, u)` (multilinear in the lane coordinates `u`), folding lane
   bits `0, ..., 5` with challenges `α_1, ..., α_6`;
-- **(V3)** level 0's rows at the query positions `Q` (`q_0 = |Q|` = 222..225 at rate `1/2`): row `π` is
+- **(V3)** level 0's rows at the query positions `Q` (`q_0 = |Q|`: 287..289 on leanPCS at `n = 24 .. 28`, 222..225 on the previous PCS): row `π` is
   `(L_s(y_π))_{s < 64}`;
 - **(V4)** everything else: a function of `f_1 = Σ_s eq(α, s) L_s` (a polynomial over `E`, `f`'s lanes folded) and of
   the coins (including level 0's seventh round polynomial, on `f_1`'s first variable, sent before `f_1`'s root). The next commitment encodes `f_1`; its out-of-domain answer, its sumchecks (whose weights glue the
@@ -252,12 +253,12 @@ The tables holding witness data are `W` and `T`; the circuit's table is public.
 - **The PIOP's randomness.** The random rows stay (they make `X`, `C`, `V + Y` at `t` uniform). The answers of `W` and
   `T` are part of each opening's view, which Theorem 1 makes independent of the data given the claim's value, so the
   slack words and the blinding `b_0, b_1` are no longer needed for zero knowledge (`b_2` stays, for completeness).
-- **Cost.** One commitment and one opening of random words, 8 threads of h3 (version 1's `examples/open_timing.rs`, removed): `2^24`
+- **Cost** (the superseded protocol on the previous PCS). One commitment and one opening of random words, 8 threads of h3 (version 1's `examples/open_timing.rs`, removed): `2^24`
   0.11 s, `2^26` 0.34 s, `2^28` 1.27 s (4.5 GiB). Masking `W` adds about 0.25 s. `T` today commits 40 of its 64 lanes (limb 3 and
   `x h`'s second digit are empty, `protocol.rs`), which a mask fills, so its encoding grows about 6×; at `2^30` its
   commitment and opening would take about 5 s (8 threads) and 8 GiB of words plus 16 GiB of codeword if kept, against
-  1.01 s and 6.0 GiB for the whole prover now. The limits are `pcs_claim::MAX_VARIABLES = 28` and the verifier's
-  configured stacks; WHIR's soundness at `n = 26` and `30` is not computed here.
+  1.01 s and 6.0 GiB for the whole prover then. The limits were version 1's 28 variables and the verifier's
+  configured stacks (leanPCS's are `2^16 .. 2^32`, `pcs_claim::lean_pcs::MAX_VARIABLES`); WHIR's soundness at `n = 26` and `30` is not computed here.
 - **Within `2^28`.** Splitting `T` into four tables of `2^26` (by kind and digit) fits WHIR, but the verifier then
   needs each table's value: `q`'s two digits `A_0(t)`, `A_1(t)` separately, one `E`-value the PIOP does not mask
   (the digit split of `q` is unique), plus three commitments and three claims (about 24,000 more gas).
@@ -282,17 +283,16 @@ The tables holding witness data are `W` and `T`; the circuit's table is public.
 
 ## 8. Remaining
 
-- WHIR at `2^29..2^30` (configuration, query counts and certified lists), or a PIOP whose witness tables stay within
-  `2^26` before masking.
-- The membership protocol in this layout: prover, verifier, contract, figures; its Lean statement (`PcsZeroKnowledge`
-  for plain WHIR on masked tables). Dropping the slack words and `b_0, b_1` changes the Lean zero-knowledge statement
-  (`εgroup1`, `εslack`) and the `hiding` tests.
+Built since: the membership protocol in these layouts, v5z ([`membership/V5Z.md`](membership/V5Z.md): `W` in this
+section's layout, `T` in section 9's at `2^28`, sparse masks), and its Lean zero knowledge over plain WHIR (on the
+previous PCS; not yet adapted to leanPCS, [`membership/V5Z160.md`](membership/V5Z160.md) §9). Left:
+
 - Several openings of one commitment (Lemma 3 for `k` folds).
 - An end-to-end test of the inventory: a prover hook fixing the coins, and the whole streams of `embed(D) + R` and
   `embed(D') + R + ρ` compared but for level 0's Merkle data (the tests check (V2) by the document's formula, checked
   against the prover on one table).
-- **A cheaper variant** (not checked yet): the random region need only contain the construction's corrections, so the
-  masks can be sparse (about 256 low coefficients a lane, about ten nonzero partner lanes, all-zero lanes skipped by
+- **A cheaper variant** (written before v5z, which took its sparse masks and the limb kernel, section 9): the random
+  region need only contain the construction's corrections, so the masks can be sparse (about 256 low coefficients a lane, about ten nonzero partner lanes, all-zero lanes skipped by
   the commitment); and for `T` the limb kernel, with the limbs as in-lane bits and generic limb weights `(1, a, b,
   ab)`, can mask the rows in place of `h`. `T` split into `T_q` and `T_P` (`2^28` each) then fits WHIR, at one more
   commitment, claim and revealed value (39,848 gas with one out-of-domain answer); the prover is estimated at about
@@ -385,7 +385,7 @@ row's first block is uniform given the view.
 
 `M` need only contain the constructions' masks, for every coin: **dense in four fixed groups** (0–3; three of them
 are a `K`-basis for `c'_g` except with probability `≤ 2^{-127}`, and three of their lanes for `c_u`), and at in-lane
-positions `< 2^{r+3}` elsewhere for **one** out-of-domain answer (`2^11` at `|Q| ≤ 254`; as deployed: `pcs_claim`'s
+positions `< 2^{r+3}` elsewhere for **one** out-of-domain answer (`2^11` at `|Q| ≤ 254`, `2^12` at leanPCS's 289; as deployed: `pcs_claim`'s
 commitment carries one answer, v5z's `layout::mask_run`), `< 2^{r+5}` for **two** (the EIP draft's): stage 1's `H` on
 three positions `< 64`, stage 2 below `2^r`, stage 3's `U ⊗ V` with `V` on the high bits (N4) needs: three bits
 suffice for `m = 1` out-of-domain point, five for `m = 2`. So a prover draws about `5 · 4 · 2^{d−2}` words plus
@@ -399,5 +399,5 @@ two).
 random coins and `δ` with `δ(P) = 0`, that `ρ` lies in `N` at every `(g, x'')`, that `f_1 = 0`, every opened row is
 zero by the PCS's encoder, the six round polynomials of the claim's and each answer's part are zero, and the claim
 and the answers are zero; with one and two out-of-domain points, at `2^20`, `2^27` (generic) and `2^28` (`T`'s
-partner layout). `the_layout_constants_meet_k3a` checks (C2) at every in-lane size the PCS commits, `d = 9 .. 22`
-(`2^15` to `2^28` words; v5z's `T`, `2^19` to `2^28`).
+partner layout). `the_layout_constants_meet_k3a` checks (C2) at every in-lane size leanPCS commits, `d = 10 .. 26`
+(`2^16` to `2^32` words).

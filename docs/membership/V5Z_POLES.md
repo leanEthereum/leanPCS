@@ -8,14 +8,13 @@ fixed constant `Y^3 = Y + 1 ∈ E \ K`, as in [`V3.md`](V3.md) §2:
 
 This note derives the errors' part `B(α)` of `Σ_{T'} h`, states a condition on the wiring under which `B ≡ 0`
 forces every gate and pin error to zero, proves it, and checks it on the real circuit (`crates/membership/quotient/src/half.rs`).
-**Result: `membership()` meets the condition in today's layout, in v5z's padding layout and in `V5.md` §6's
+**Result: `membership()` meets the condition in the superseded protocol's layout, in v5z's padding layout and in `V5.md` §6's
 variant. No change to the circuit is needed.**
 
 ## 1. The errors' part `B(α)`
 
 Notation: `n = 2^24` cells, `T' = span(β_0 .. β_22)`, `R' = span(β_1 .. β_22)`, `γ = β_23`, `β_0 = 1`. Cell
-`c = 4r + role` (roles `X, Y, C, V`) has the **label** `ℓ(c) = point(c >> 1) + (c & 1) γ` (`half::label`, the
-relabelling of `examples/v5_timing.rs`). `ℓ` is a bijection of the cells onto `span(β_0 .. β_23)`. With
+`c = 4r + role` (roles `X, Y, C, V`) has the **label** `ℓ(c) = point(c >> 1) + (c & 1) γ` (`half::label`). `ℓ` is a bijection of the cells onto `span(β_0 .. β_23)`. With
 `y_r = point(2r) ∈ R'`:
 
   `ℓ(X_r) = y_r`,  `ℓ(Y_r) = y_r + γ`,  `ℓ(C_r) = y_r + 1`,  `ℓ(V_r) = y_r + 1 + γ`.
@@ -129,7 +128,7 @@ component. The peeling step never applies there while those terms are outside `Z
 - An unseeded component need not break soundness, since its equations may still be independent. But the smallest
   one does break it. Take two rows `r, s` with `X_r ↔ X_s` and `Y_r ↔ Y_s` (two 2-cycles). Their terms have the
   same denominator, so `ε_r = ε_s` cancels in `B` for every `α` (`half::tests::a_closed_pair_of_rows_cancels`).
-- Against today's condition (`PROTOCOL.md`, "The pole lemma"): a gate's error now sits on two edges, `X`'s and `Y`'s,
+- Against the superseded protocol's condition (`PROTOCOL.md`, "The pole lemma"): a gate's error now sits on two edges, `X`'s and `Y`'s,
   so `Y` cells are no longer free cells. In return, a term forced to zero through one edge opens the other edge's
   cycle to the walk.
 
@@ -145,14 +144,14 @@ component. The peeling step never applies there while those terms are outside `Z
   - input rows, whose cells are all on their own output cycle.
 - The **zero cycle** holds the `X` edge of every XOR row, so it is in a seeded component. So are the rows that read
   only constants at `X` and `Y`, since their `X` edges are on that cycle: the NOT rows `(0, 1, a)`, the anchors,
-  and, in today's layout, the idle rows `(0, 0, 0)`.
+  and, in the superseded protocol's layout, the idle rows `(0, 0, 0)`.
 - The **one** cycle holds the NOT rows' `Y` edges and the one-anchor's pin. The **three** cycle holds the packing
   rows' `X` edges and the three-anchor's pin. Word `k`'s pin is on the last packing row's output cycle, and the
   zero-anchor's pin is on the zero cycle.
 - **v5z's padding rows** (every row from `used_rows = 3,878,615` on: 315,689 rows, the random rows' places
   included) have their `X` and `Y` cells as fixed points. Each is a double pole (R2), resolved at once.
 
-The anchors of `1` and `3` read their constant twice, to give today's argument a free cell on those cycles.
+The anchors of `1` and `3` read their constant twice, to give the superseded protocol's argument a free cell on those cycles.
 (P5z) does not need this, and it does no harm.
 
 **Evaluated** (`half::tests::membership_errors_have_their_own_poles_on_the_half_domain`, h5, under 1 s; `peel` and
@@ -160,7 +159,7 @@ The anchors of `1` and `3` read their constant twice, to give today's argument a
 
 | layout | terms (rows + pins) | forced to zero | double-pole labels `d` | unseeded terms |
 |---|---|---|---|---|
-| today's (idle rows on the zero cycle, 16 random rows) | 4,194,304 + 11 | all | 324,183 | 0 |
+| the superseded protocol's (idle rows on the zero cycle, 16 random rows) | 4,194,304 + 11 | all | 324,183 | 0 |
 | **v5z: padding rows of four fixed points** (`half::padded_sigma`) | 4,194,304 + 11 | all | 639,867 | 0 |
 | `V5.md` §6: padding rows with `Y ↔ V` swapped | 4,194,304 + 11 | all | 324,178 | 0 |
 
@@ -170,7 +169,7 @@ So no fix is needed: the pinned cells, the merge and the degrees stay as designe
 
 | item | what it does |
 |---|---|
-| `label`, `label_index` | the labels, the same as `v5_timing`'s `relabel` |
+| `label`, `label_index` | the labels |
 | `owner`, `edges` | the terms' owned edges |
 | `peel` | the peeling: the evaluated check (P5z), linear in the cells |
 | `seeded` | the corollary by union–find, an independent computation |
@@ -185,6 +184,7 @@ The tests:
 - the closed pair of rows is rejected by both checks, and its equal errors give `B ≡ 0`;
 - on `membership()`, all three layouts pass, and random errors give `B(α) ≠ 0`.
 
-v5z's `Index::new` should assert `half::peel(&sigma).complete()` in place of `Circuit::errors_have_their_own_poles`.
+v5z's `Index::new` asserts it (`v5z::circuit::pole_condition_holds`, `half::peel(&sigma).complete()`).
 
-**Not done:** the Lean side, the analogue of `Kc3Circuit/Pole.lean` for (P5z) and the theorem above.
+**In Lean**: (P5z) is proved of the deployed circuit by its structure (`formal/Kc5Circuit/Kc5Circuit/Pole.lean`,
+`Kc5Deployed.p5z_deployed`) and evaluated (`lake exe membership-p5z-check`).

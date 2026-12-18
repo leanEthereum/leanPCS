@@ -5,7 +5,9 @@ removed; [`../HISTORY.md`](../HISTORY.md)). **Deployed since 2026-12-18 on leanP
 [`V5Z160.md`](V5Z160.md) (40-byte roots, leanPCS's openings and tables, `K320` frame payloads, calldata 337 B, `T`'s
 sparse masks at `2^12` positions, its costs). The protocol below (its algebra, claims, layouts, zero knowledge) is
 unchanged; the PCS's figures here (WHIR at 128 bits, 32-byte roots, calldata 321 B, the timings and gas of §5, §7, §8)
-are the previous PCS's, and so is what `formal/` proves.
+are the previous PCS's (PCS claim version 1, its Rust removed), and so is what `formal/` proves: the Lean has not yet
+been adapted to leanPCS ([`V5Z160.md`](V5Z160.md) §9). The current figures: [`../../AGENTS.md`](../../AGENTS.md),
+"Numbers".
 
 The membership proof of [`V5.md`](V5.md) (half domain, linear copy argument) made **statistically zero knowledge
 with plain WHIR openings**: the openings are leanVM's WHIR as is, and no wrapper or client-side proof is zero
@@ -13,7 +15,7 @@ knowledge. Zero knowledge comes from what is committed (masked layouts, [`../ZK_
 and from random padding rows. Same statement and circuit as the superseded [`PROTOCOL.md`](PROTOCOL.md); "today" below is that protocol.
 
 Status: built (`crates/membership/quotient/src/v5z`, its contract `crates/membership/evm/src/v5z.rs`; §7, §8), the
-layouts' constructions checked in code at full size (`pcs_claim::mask`). Proved in Lean (`formal/V5z`, `V5z.End.*`;
+layouts' constructions checked in code at full size (`pcs_claim::mask`). Proved in Lean, of v5z on the previous PCS (`formal/V5z`, `V5z.End.*`;
 [`../../formal/README.md`](../../formal/README.md), "Membership (v5z)"): knowledge soundness with no hypothesis
 (126 bits as `Q/ε`), the contract = the verifier, (P5z) and the row count from the circuit's structure; completeness
 (`≤ 2^-166`) and zero knowledge over plain WHIR with no zero-knowledge-PCS hypothesis
@@ -21,11 +23,11 @@ layouts' constructions checked in code at full size (`pcs_claim::mask`). Proved 
 evaluated `WiringCheck5` (`lake exe membership-v5z-wiring-check`: it holds). Not yet reviewed adversarially as a
 whole (its Lean end theorems were). The companion notes:
 [`V5Z_POLES.md`](V5Z_POLES.md) (the pole condition), [`V5Z_HIDING.md`](V5Z_HIDING.md) (the revealed values'
-uniformity), [`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md) (the Lean port).
+uniformity).
 
 | | superseded (`PROTOCOL.md`) | v5z |
 |---|---|---|
-| prover, 4 threads (h3) | 1.83 s | 1.82 s (`examples/v5z_bench.rs`, 2026-12-17) |
+| prover, 4 threads (h3, previous PCS) | 1.83 s | 1.82 s (`examples/v5z_bench.rs`, 2026-12-17) |
 | tables | `W` `2^24`, `T` `2^28` | `W` `2^26` (masked), `T` `2^28` (kernel layout with partner lanes) |
 | claims | 3 | 3 |
 | revealed elements | 6 | 8 (**+3,072 gas** at 64 a byte) |
@@ -69,7 +71,7 @@ uniform in `K`, `V = Y + C + X C`, every cell a fixed point of `σ`. They make t
   and `(1,1)` (weight `Y^3`) no data (the order `(Y, Y^2)` fails (K3a), `mask::tests::limb_basis_search`). In every
   lane group and in-lane position the eight slots (limbs, `a`) get a mask `k ∈ N`, the `K`-kernel of the claim's fixed
   weights on them (dimension 5: a multiple of `κ` on the `a = 0` slots, the `a = 1` slots free): dense in groups 0–3,
-  at in-lane positions `< 2^{r+3}` (`2^r ≥ |Q| + 2`; `2^11` at `|Q| ≤ 254`) elsewhere, for the one out-of-domain
+  at in-lane positions `< 2^{r+3}` (`2^r ≥ |Q| + 2`; `2^12` at leanPCS's `|Q| = 289`, `2^11` at `|Q| ≤ 254`) elsewhere, for the one out-of-domain
   answer a commitment carries, as deployed (`layout::mask_run`); two answers (the EIP draft's) would need `2^{r+5}`
   ([`ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4).
   **`W` and `T` are opened exactly once each** (the theorems cover one opening per commitment): a claim on either is
@@ -85,7 +87,7 @@ uniform in `K`, `V = Y + C + X C`, every cell a fixed point of `σ`. They make t
 `Z_{R'}(1)` on `R'`). Degrees: the right side `< 3n'`, so `deg q < 2n'`; `h ≤ n' − 2`, `P ≤ n' − 1`. The honest prover
 computes `h` on `T'` (one inverse of `D_u D_v` a point), `P = y h`, `q` on the coset `β_23 + T'`'s two halves.
 
-**Transcript** (Keccak-256 chain as today, label `membership-v5z`):
+**Transcript** (Keccak-256 chain, as the superseded protocol's; label `membership-v5z`):
 
   `W` (root, answer) → `α` → `T` (root, answer) → `s` → `X, C, Y, V, next_u, next_v` → `c_0, c_23, r`.
 
@@ -127,11 +129,12 @@ at `a = 0`: `K`-limbs read as `E`-coefficients, limb `(1,1)` included; `a = 1` i
    (residues `w(ℓ) + w(pred ℓ) ∈ K` at each label) and `B` the errors' part (gate errors on `R'`, pin errors, residues
    in `K`). As `Y^3 ∉ K`, `A + Y^3 B ≡ 0` iff `A ≡ 0` and `B ≡ 0`; otherwise it vanishes at the random `α` with
    probability `≤ 4n'/|E|` (plus `α` a label). `A ≡ 0` gives the copies ([`V3.md`](V3.md) §2); `B ≡ 0` gives every
-   gate and pin under the **pole condition on v5's wiring** ([`V5Z_POLES.md`](V5Z_POLES.md), an evaluated check as
-   `Circuit::errors_have_their_own_poles` today).
+   gate and pin under the **pole condition on v5's wiring** ([`V5Z_POLES.md`](V5Z_POLES.md); evaluated by
+   `v5z::circuit::pole_condition_holds`, which `Index::new` asserts, and proved in Lean, `Kc5Deployed.p5z_deployed`).
 
-The openings: three plain WHIR openings at `2^26`, `2^28`, `2^24` (WhirBridge's `269 · 2^-137` a query each, and the
-out-of-domain binding), within leanVM's certified stacks (`2^15 .. 2^28`). The reduction's terms are `≲ 2^-160`.
+The openings: three plain WHIR openings at `2^26`, `2^28`, `2^24` (on the previous PCS, WhirBridge's `269 · 2^-137` a
+query each, and the out-of-domain binding, within leanVM's certified stacks `2^15 .. 2^28`; on leanPCS, `2^-160` a
+verifier message, [`V5Z160.md`](V5Z160.md) §5). The reduction's terms are `≲ 2^-160`.
 The masks do not enter soundness: the claims read `W`'s and `T`'s data positions only (`h = 1, a = 0` in `W`;
 `a = 0` in `T`, whose four limb slots are read through fixed weights, so a prover's limb-`(1,1)` words are part of the
 extracted polynomials).
@@ -141,14 +144,17 @@ extracted polynomials).
 **Theorem (v5z).** Against honest-verifier distinguishers in the random-permutation model (one proof, the
 distinguisher's queries after it), the proof is statistically zero knowledge, the masks and the padding rows true
 randomness, within `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for `Q ≤ 2^64` permutation calls (about
-`2^-89 + Q · 2^-119`; `V5z.End.zeroKnowledge_plainWhir`, `zkBound_le'`), given the evaluated `WiringCheck5`. The
+`2^-89 + Q · 2^-119`, 119 bits as `Q/ε`; `V5z.End.zeroKnowledge_plainWhir`, `zkBound_le'`), given the evaluated
+`WiringCheck5`. The
 floor is the grinding of `λ`, `2^-124` a call, charged on the reductions' own calls after the tested table's
 commitment (other openings, mostly proofs of work); the revealed values, the openings' bad coins and the Merkle
 hybrid cost far less (below).
 With a pre-proof phase (`V5z.End.zeroKnowledge_plainWhir_pre`): the distinguisher first makes `Qpre` calls of `π`,
 `π⁻¹`, then chooses the statement and witness from their answers (a pair outside the relation gives `false` in both
 worlds), receives the proof and makes `Q` more calls; within the same bound at `N = Q + Qpre` in place of `Q`, the
-constant `2^-109` (`V5z.Assemble.ζPre_expr_le`, `N ≤ 2^64`): the pre-proof calls count like the post-proof ones. **For several proofs under one `π`** (`V5z.End.zeroKnowledge_plainWhir_multi`, `ZeroKnowledgeMulti5`, `formal/ZK5End/ZK5End/MultiDefs.lean`, the same one hypothesis): the distinguisher interleaves its calls of `π`, `π⁻¹` with up to `k` requests for proofs of statements and witnesses of its choice (a pair outside the relation answered `none` in both worlds), each answered by the deployed prover with fresh coins, or in the ideal world by `simulator5`, all simulations sharing one `progOracle` state; within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, `N = 2 Q + k · 2^32 ≤ 2^64` (`V5z.Multi.ζMulti`; a hybrid over the proofs, each step the pre-proof theorem, the later simulated proofs' programming kept privately in its post-proof phase). Simulation-extractability: §4.1.
+constant `2^-109` (`V5z.Assemble.ζPre_expr_le`, `N ≤ 2^64`): the pre-proof calls count like the post-proof ones. **For several proofs under one `π`** (`V5z.End.zeroKnowledge_plainWhir_multi`, `ZeroKnowledgeMulti5`, `formal/ZK5End/ZK5End/MultiDefs.lean`, the same one hypothesis): the distinguisher interleaves its calls of `π`, `π⁻¹` with up to `k` requests for proofs of statements and witnesses of its choice (a pair outside the relation answered `none` in both worlds), each answered by the deployed prover with fresh coins, or in the ideal world by `simulator5`, all simulations sharing one `progOracle` state; within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, `N = 2 Q + k · 2^32 ≤ 2^64` (`V5z.Multi.ζMulti`; a hybrid over the proofs, each step the pre-proof theorem, the later simulated proofs' programming kept privately in its post-proof phase). Read plainly, that is about `k² · 2^-87 + k · Q · 2^-118`: about `2^-38` at
+`k = 2^20`, `Q = 2^60`, and vacuous past `k = 2^32`; the 119 bits as `Q/ε` are for one proof only.
+Simulation-extractability, with the challenge proof verified without the simulator's programmed edges: §4.1.
 
 - **Revealed values** ([`V5Z_HIDING.md`](V5Z_HIDING.md)): `(X, C, Y, V)` is uniform on `E^4` given the statement,
   by the padding rows: given their `X` words, `(X, C, Y + V)` is affine in their `C` words and onto `E^3`, and `Y` in
@@ -168,14 +174,14 @@ constant `2^-109` (`V5z.Assemble.ζPre_expr_le`, `N ≤ 2^64`): the pre-proof ca
   row count proved in the kernel) plus `2^-128` (`s ∈ K`) and the simulator's Fiat–Shamir phase `εfsSim ≤ 2^-160`
   (`phaseGood5`); one opening's bad coins `9/2^128 ≈ 2^-124.8` for each of `W`'s and `T`'s layouts (`MaskBad`'s
   deployed `BadBound`, given (N2) at the claim point, which `N2Claims` proves for `s ∉ K`); the Merkle hybrid
-  `2^-1040 + (Q + Q_p) 2^-1062` an opening (`PlainZkTable.two_merkleTerm_le`); the masks' uniformity at the good
+  `2^-1040 + (Q + Q_p) 2^-1062` an opening (`V5zCore.PlainZkTable.two_merkleTerm_le`); the masks' uniformity at the good
   out-of-domain points (a uniform point bad with probability `3 · 2^-128` each), so the revealed scalars' step costs
   `εReveal ≤ 2^-124`. `ε_W`, `ε_T` are the steps `StepW`, `StepT` (Theorems 1 and 5 with the point after the
   commitment, lifted to v5z), proved (`V5z.StepWT.GlueW.stepW_tight`, `V5z.StepWT.stepT_tight`); with `εReveal` they
   sum to the bound above. In deployment the masks and padding rows come from ChaCha12 keyed by a Keccak-256 KDF, so
   zero knowledge there is computational.
 
-### 4.1 Simulation-extractability
+### 4.1 Simulation-extractability (the challenge proof verified without programmed edges)
 
 **Theorem (v5z; `V5z.End.simulationExtractable`, `simulationExtractable_exists`, `formal/SE5`; no hypothesis).** An
 adversary given the index commitment interleaves, adaptively, at most `Q` calls of `π`, `π⁻¹` with at most `k`
@@ -225,9 +231,9 @@ edges (the usual one in the programmable random-oracle model):
 
 ## 5. Costs
 
-The prover (`examples/v5_timing.rs`, 4 threads, h3, codewords kept), `MASK=m2` (the same table shapes, dense masks,
-a scatter pass): 2.02 s; `W`'s layout, commitment and opening 0.03 + 0.18 + 0.12 s, `h` and `q` 0.16 s, `T`'s layout
-0.13 s, commitment 0.78 s and opening 0.51 s. The prover (`v5z::prover`, `examples/v5z_bench.rs`), `T` written in
+On the previous PCS (current figures: [`../../AGENTS.md`](../../AGENTS.md), "Numbers"). A first prototype (dense
+masks, a scatter pass; since removed) took 2.02 s on 4 threads of h3. The prover (`v5z::prover`,
+`examples/v5z_bench.rs`), `T` written in
 place in fresh memory (`A_0`, `A_1`, `B_0` into their runs as they are made, then the masks alone, the rest of the
 partner lanes never written) and the PCS skipping zero runs: **1.82 s** (reduction 1.19 s, openings 0.63 s), against
 1.83 s for the superseded protocol on the same host (whose openings are not zero knowledge); medians of three interleaved runs, idle h3,
@@ -240,16 +246,12 @@ inversion (to measure).
 
 ## 6. To do
 
-- The pole condition on v5's wiring (check and proof); the revealed values' uniformity is proved and tested
-  ([`V5Z_HIDING.md`](V5Z_HIDING.md)).
-- The protocol in Rust (`crates/membership`: prover, `reduce`, transcript, openings), the contract and its gas: done
-  (§7, §8).
-- The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): done (soundness, the contract, (P5z), completeness
-  and zero knowledge, the last two under the evaluated `WiringCheck5`; simulation-extractability with the challenge
-  proof verified without programmed edges, §4.1); left: `WiringCheck5` by a kernel proof, zero knowledge's floor
-  `2^-89`, simulation-extractability in the fully programmable notion (§4.1).
-- `bench.sh`'s figures (8 threads, interleaved, idle host) for v5z.
-- An adversarial review before anything reaches `main`.
+Built: the protocol in Rust, its contract and gas (§7, §8, on leanPCS [`V5Z160.md`](V5Z160.md)); its Lean port on
+the previous PCS (soundness, the contract, (P5z), completeness and zero knowledge under the evaluated `WiringCheck5`,
+simulation-extractability with the challenge proof verified without programmed edges, §4.1). Left: the Lean's
+adaptation to leanPCS ([`V5Z160.md`](V5Z160.md) §9), `WiringCheck5` by a kernel proof, zero knowledge's floor
+`2^-89`, simulation-extractability in the fully programmable notion (§4.1), an adversarial review of v5z
+([`../../AGENTS.md`](../../AGENTS.md), "Remaining").
 
 ## 7. Implementation
 
@@ -260,9 +262,9 @@ then removed):
 |---|---|
 | `circuit.rs` | `HalfCircuit` (today's circuit, every row from `used_rows` on a padding row: `half::padded_sigma`), `pole_condition_holds` (`half::peel(σ).complete()`, [`V5Z_POLES.md`](V5Z_POLES.md)), the pins at `point(2k + 1)`, `Z_{R'}`'s linearized coefficients `τ` (`Z_{R'+1}(y) = Z_{R'}(y) + τ_0`) |
 | `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words, no codeword kept), their values on the coset's halves (on `T'` the prover reads the circuit's labels), `E_0 .. E_2` with `D_u D_v = Σ α^k E_k` (the correction's coefficients, `E_0`'s top `c_u c_v`; `E_3 = σ_u + σ_v + γ` read from the committed words), `Z'/Z_{P'}` on the coset; about 0.9 GiB at `2^22` rows |
-| `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `kernel_table` (`T`, §9: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< mask_run(m)` elsewhere: `2^{r+3}` for one out-of-domain answer, `2^r ≥ |Q| + 2` from WHIR's configuration of `T`, `2^11` at `2^22` rows; `2^{r+5}` would be needed for two) |
-| `prover.rs` | `Randomness` (the padding rows' cells and the masks' key, derived as today's from an OS seed, the label and the cells' digest), `prove`: the columns, `W`, `h` on `T'`, `q` on the coset's halves (gate and pins with `Y^3`), the `b` correction, `A_1 = Q_h / y`, `P = y h + ζ b`, `T`, the revealed values |
-| `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one plain WHIR opening a claim; it takes the prover's `Tables` by value, so `W` and `T` are opened once each), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |
+| `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `T`'s kernel layout (§9; `data_columns` the prover writes `A_0`, `A_1`, `B_0` through, `put_b1`, `kernel_masks`: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< mask_run(m)` elsewhere: `2^{r+3}` for one out-of-domain answer, `2^r ≥ |Q| + 2` from the PCS's first-level queries on `T`, `2^12` on leanPCS (`2^11` on the previous PCS); `2^{r+5}` would be needed for two) |
+| `prover.rs` | `Randomness` (the padding rows' cells and the masks' key, derived from an OS seed, the label and the cells' digest), `prove` (`prove_with_seed`, deterministic, for tests and vectors only): the columns, `W`, `h` on `T'`, `q` on the coset's halves (gate and pins with `Y^3`), the `b` correction, `A_1 = Q_h / y`, `P = y h + ζ b`, `T`, the revealed values |
+| `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one opening a claim, at the caller's claims; it takes the prover's opaque `Tables` by value, and nothing else in the API opens `W` or `T` (`quotient::opening::open` is crate-private), so each is opened once), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |
 | `tests.rs` | below |
 
 **Tests** (`cargo test --release -p quotient --lib v5z`; the real circuit with `-- --ignored`):
@@ -279,12 +281,13 @@ negative control, two padding rows' `X` and `Y` cells made two 2-cycles, is refu
 two errors cancel and every claim holds); `revealed_values_are_uniform_by_the_padding_rows` (below);
 `a_degenerate_copy_denominator_is_rejected` (`next_u` set, from two choices of it, so that `ζ + D_u D_v(s) = 0`:
 `Degenerate`; the contract reverts on it, `evm`'s `a_degenerate_proof_reverts`); `the_sparse_mask_run_is_derived`
-(`T`'s sparse run `2^{r+3}` at every supported size, `2^11` at `2^22` rows); `layout`'s
+(`T`'s sparse run `2^{r+3}` at every supported size); `layout`'s
 `data_columns_are_written_through_their_pointer_alone` (the prover's writes into `T`'s columns, small enough for Miri);
 `completeness_on_membership` (`2^22` rows, ignored by default, 2.4 s on 16 threads).
 
-**Timings** (`cargo bench -p quotient --bench membership`, one cold proof a run, h4 = AMD EPYC 9355P, 2026-12-18,
-medians of five interleaved with the 2026-12-17 prover's; codewords not kept, `V5Z_KEEP_CODEWORDS=1` keeps them):
+**Timings on the previous PCS** (`cargo bench -p quotient --bench membership`, one cold proof a run, h4 = AMD EPYC
+9355P, 2026-12-18, medians of five interleaved with the 2026-12-17 prover's; codewords not kept,
+`V5Z_KEEP_CODEWORDS=1` keeps them; on leanPCS: [`V5Z160.md`](V5Z160.md) §6):
 
 | | v5z | v5z on 2026-12-17 (codewords kept) | the superseded prover (2026-12-17) |
 |---|---|---|---|
@@ -331,14 +334,14 @@ cells 0.13 GiB, `T`'s words 0.74 GiB resident (of 2 GiB mapped), the working all
 - **`q`'s degree `2n'`** after the correction (coefficient `2n'` = `b c_u c_v`) is held as `Q_h = Q_h' + q_{2n'}(Z' +
   1)`, `A_1 = (Q_h' + q_{2n'})/y + q_{2n'} Σ_{j<n'} X_j`, as today's `b_2`.
 
-**Remaining**: the Lean port's open parts (§6); an adversarial review; a sparse-mask-aware encoding of `T` would not help much (a lane's encoding costs about the same with its
+**Remaining**: §6. A sparse-mask-aware encoding of `T` would not help much (a lane's encoding costs about the same with its
 nonzero coefficients in four runs of `2^11`).
 
 ## 8. Contract and gas
 
-`crates/membership/evm/src/v5z.rs`, made as today's contract: the recorder runs `v5z::verifier::reduce` and the graph
-is compiled (the seed's label now takes the transcript's name, 14 bytes here, 16 today's; today's bytecode unchanged,
-its pin holds). ABI: no selector, 321 bytes: `y`, `root`, the roots of `W` and `T`, then eight scalars of 24 bytes in
+On the previous PCS; on leanPCS (337 bytes, 40-byte roots, `K320` payloads, the gas): [`V5Z160.md`](V5Z160.md) §3,
+§6. `crates/membership/evm/src/v5z.rs`, made as the superseded protocol's contract: the recorder runs
+`v5z::verifier::reduce` and the graph is compiled. ABI: no selector, 321 bytes: `y`, `root`, the roots of `W` and `T`, then eight scalars of 24 bytes in
 the stream's order (`W`'s and `T`'s answers, `X, C, Y, V, next_u, next_v`), then the frame's index. The circuit's
 commitment (the wiring table's root and answer) in storage slots 0 and 1, deployment and `setIndexCommitment` as
 today's; it fails closed as today's (calldata of another length, value, a zero product, a frame not of PCS claims,

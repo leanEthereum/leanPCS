@@ -5,13 +5,15 @@
 Both provers of the EIP draft's benchmarks: the membership proof (`crates/membership/quotient`) and the recursion's
 pipeline (`crates/leanvm/rec/tests/pipeline.rs`: leanVM's trace of 128 signatures → π1-rec4 and its three openings →
 π2 and its four openings). Every change below is a prover change: the proofs are the same byte for byte, so the
-calldata, the claims, the gas and the Lean are untouched. Superseded figures (64 threads, the M4 Max, earlier
-protocols) are in [`HISTORY.md`](HISTORY.md), "Provers".
+calldata, the claims and the gas are untouched. Both provers open with leanPCS since 2026-12-18; the optimisations
+below were made and measured on the previous PCS (claim version 1) and carried over. The current figures:
+[`../AGENTS.md`](../AGENTS.md), "Numbers". Superseded figures (64 threads, the M4 Max, earlier protocols, the
+previous PCS) are in [`HISTORY.md`](HISTORY.md), "Provers".
 
 ## How it is measured
 
 `bench.sh` reproduces both benchmarks. On h3 (AMD EPYC 9355P, Zen 5, AVX-512; cores 0-7 are two of its eight CCDs),
-with `RUSTFLAGS` as [`README.md`](../README.md) gives them for Zen 5:
+with `RUSTFLAGS` as [`AGENTS.md`](../AGENTS.md), "Build and test", gives them for Zen 5:
 
 ```sh
 LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=5 sh bench.sh
@@ -21,30 +23,32 @@ It builds first (unpinned), then runs the two provers `REPEAT` times interleaved
 and reports their medians: the membership figure is `cargo bench -p quotient --bench membership`'s prover total (one
 cold proof a run), the leanVM figure the pipeline's total (`PIPELINE_REPEAT=5`, each run itself the median of five
 warm passes). Then the gas: the membership contract's `gas_report` and π2's `real_end_to_end`. It ends with the EIP
-draft's table: the prover column is the median plus 0.1 s a PCS claim (1.01 + 3 · 0.1 = 1.3 s; 2.29 + 7 · 0.1 =
-3.0 s), the PIOP column `max(standard, floor)` of the PIOP's frame alone (20,085 and 40,396 gas).
+draft's table: the prover column is the median plus 0.1 s a PCS claim (1.08 + 3 · 0.1 = 1.4 s; 2.41 + 7 · 0.1 =
+3.1 s), the PIOP column `max(standard, floor)` of the PIOP's frame alone (21,661 and 43,809 gas).
 
-The proofs are pinned: the membership bench prints a proof digest (and `protocol::tests::proofs_are_pinned` pins a
+The proofs are pinned: the membership bench prints a proof digest (and `v5z::tests::proofs_are_pinned` pins a
 toy circuit's), and the pipeline asserts the Keccak-256 fingerprints of π1's stream and openings and π2's stream and
 openings (`REFERENCE_PRINTS`). A prover change must leave them as they are.
 
 ## Per phase
 
-8 threads (cores 0-7), medians of five interleaved runs, 2026-11-11, `main`; the membership prover (v5z) re-measured
-on h4 (the same CPU) on 2026-12-18, interleaved with the 2026-12-17 prover (1.06 s, 11.0 GiB there):
+On leanPCS, 8 threads (`taskset -c 0-7`) of h4 (the same CPU as h3), 2026-12-18: each prover's median of five runs
+interleaved with the previous PCS's prover (`2bec254f`, in parentheses), not with each other
+([`membership/V5Z160.md`](membership/V5Z160.md) §6, [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §0; the
+leanVM phases from one run):
 
 | | time | peak memory |
 |---|---:|---:|
-| membership: reduction (witness, `W`, the quotient, `T`) | 0.56 s | |
-| membership: three openings | 0.42 s | |
-| **membership: prover total** | **0.99 s** | 4.0 GiB |
-| leanVM: π1-rec4, trace to its stream | 0.86 s | |
-| leanVM: π1-rec4's three openings (π2's witness replayed meanwhile, about 0.01 s) | 0.18 s | |
-| leanVM: π2's proof | 0.74 s | |
-| leanVM: π2's four openings (π2v4; π2v3's five: 0.73 s) | 0.51 s | |
-| **leanVM: total a proof** (π2v3: 2.52 s) | **2.29 s** | 15.6 GB |
+| membership: reduction (witness, `W`, the quotient, `T`) | 0.58 s (0.56) | |
+| membership: three openings | 0.49 s (0.42) | |
+| **membership: prover total** | **1.08 s** (0.995) | 4.34 GiB (3.98) |
+| leanVM: π1-rec4, trace to its stream | 0.90 s (0.885) | |
+| leanVM: π1-rec4's three openings (π2's witness replayed meanwhile, about 0.01 s) | 0.20 s (0.183) | |
+| leanVM: π2's proof | 0.76 s (0.784) | |
+| leanVM: π2's four openings | 0.55 s (0.521) | |
+| **leanVM: total a proof** | **2.41 s** (2.38) | 15.8 GB (15.3) |
 
-From `perf` at 8 threads: membership, Keccak-f (the Merkle leaves and nodes) 28%, the WHIR encodes' radix-8 layers
+From `perf` at 8 threads (the previous PCS, 2026-11-11): membership, Keccak-f (the Merkle leaves and nodes) 28%, the WHIR encodes' radix-8 layers
 (`run_layers`) 20% and their sweeps 7%, the kernel clearing fresh pages 6%, the quotient's block-wise pass 5%,
 `memmove` 4.5%, the quotient crate's transforms 6%; leanVM, Keccak-f 22%, `run_layers` 15%, π2's numerators on the
 extension coset 8%, Flock's zerocheck 9%, the quotient crate's transforms 9%, `memmove` 3.5%. All eight cores are busy
@@ -57,10 +61,10 @@ Each in the file its header names; every one keeps the proofs.
 - **Out-of-domain answers in one pass** over every lane, unreduced `dot_base` products (`pcs::whir::dense_lane_inner_products`;
   `pcs_claim::evaluate_lanes`), and the lane products kept for the openings' first lane round
   (`pcs_claim::Commitment::ood_lanes`, `recursive_prover_with_lane_tensors_batch`'s `known`).
-- **Several openings on one commitment at once** (π2's `Q`: `pcs_claim::open_batch`,
+- **Several openings on one commitment at once** (π2's `Q`: `pcs_claim::lean_pcs::open_batch`,
   `recursive_prover_with_lane_tensors_batch`): their lane rounds read the stack twice in all, not twice each.
 - **`eq` low weights never written out** (`pcs::whir::Low::Eq`): the product of two tables of `2^11`, exact.
-- **Tables committed up to their last nonzero lane** (`pcs_claim::commit`, `opening::commit`): the
+- **Tables committed up to their last nonzero lane** (`pcs_claim::lean_pcs::commit`, `opening::commit`): the
   commitment and openings of the leading lanes are those of the whole stack.
 - **All-zero lanes skipped** in commitments, openings' re-encodes and lane rounds (`pcs::whir::commit_tree_skipping_in`,
   `encoded_rows_skipping`, `lane_inner_products`, `collapse_lanes`,
@@ -72,18 +76,14 @@ Each in the file its header names; every one keeps the proofs.
   opening 1 GiB, `LEAN_LIGERO_BYTES`): their queried rows are read, not encoded again.
 - **Memory mapped by the workers** (`pcs_claim::mapped_words`): each worker first-touches its own pages; the
   commitments run largest first so that each freed buffer serves the next.
-- **No copies on one thread** in the membership prover: the quarters' transforms read their source as their first
-  pass writes them (`ntt::values_upper_many`); the witness's values made in `W`'s allocation.
 - **The membership prover in 4 GiB** (11 GiB on 2026-12-17, the time no worse: 1.06 → 0.99 s on 8 threads of h4;
   on AVX2, h2, 2.46 → 2.43 s on 8 P-cores, 4.21 → 4.30 s on 4): no codeword kept (`V5Z_KEEP_CODEWORDS=1` keeps
   them), the openings' rows encoded again; `T`'s 36 partner lanes kept compact between its encode's sweeps
   (`AdditiveNttF64::compact_lanes`) and their mask runs on small pages; one working allocation for `W`'s encoding,
-  the quotient's buffers and `T`'s encoding (`pcs_claim::commit_in`), so that freed memory is reused rather than
+  the quotient's buffers and `T`'s encoding (`pcs_claim::lean_pcs::commit_in`), so that freed memory is reused rather than
   fragmented; `W`'s words made again for its opening; each table freed by its opening once its level-0 queries are
-  answered (`pcs_claim::open_owned`); the index without a codeword, `σ`'s values or `E_3`.
-- **The cells' digest by the batched Keccak-256** (`protocol::cells_digest`, `hash_many`): the same digest.
-- **The public weight's tensor factored** in the quotient's block-wise pass (`protocol.rs`, `quotient_block`): one
-  `Ex8` of the three lowest coordinates times one of 256.
+  answered (`pcs_claim::lean_pcs::open_owned`); the index without a codeword, `σ`'s values or `E_3`.
+- **The cells' digest by the batched Keccak-256** (`v5z::prover::cells_digest`, `hash_many`): the same digest.
 - **The quotient crate's transforms** (`quotient::ntt`, shared by the membership prover, π1 and π2): a row's own three
   layers eight rows at a time, transposed (`own_transposed`, `group_steps`); the row layers two at a time (`quads`,
   `tile_layers`): forward 7.66 → 6.34, inverse 10.3 → 5.9 cycles a vector of butterflies.
@@ -112,11 +112,11 @@ Measured, no gain or a loss:
 
 ## What bounds it
 
-About 40% of both provers is two kernels near their bounds, their counts fixed by the PCS (version 1's when measured; leanPCS's openings take 1.29 times the queried rows,
-[`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §4) (the Merkle leaves
-and nodes, the codewords' sizes):
+About 40% of both provers is two kernels near their bounds, their counts fixed by the PCS (the Merkle leaves and
+nodes, the codewords' sizes; measured on version 1; leanPCS's openings take 1.29 times the queried rows and add the
+fold grinds, [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §4):
 
-- **Keccak-f[1600], eight states a ZMM** (`primitives::hash`): 100 cycles a permutation on one core (42-45 M/s).
+- **Keccak-f[1600], eight states a ZMM** (`primitives::hash`; SHAKE256-320 shares its rate): 100 cycles a permutation on one core (42-45 M/s).
   A round is 95 vector ALU operations; at the measured issue rates 26 cycles a round is the bound, against 33. The
   rest is θ's barrier and spills (25 lanes, 5 parities, 5 θ effects in 32 registers).
 - **The additive NTT's butterfly** (`pcs`, `quotient`): `vpclmulqdq` issues once every two cycles on Zen 5 at any
@@ -124,7 +124,7 @@ and nodes, the codewords' sizes):
 
 The rest, each a few percent: π2's numerators on the extension coset (about 150 products a point, within 3x of
 `vpclmulqdq`'s bound), Flock's bit rounds, the commitments' memory sweeps (about 150 GB/s on two CCDs), the cold
-membership proof's first touches of its 4 GiB. Not tried: the clmul-free half of a butterfly layer on GFNI (about
+membership proof's first touches of its 4.3 GiB. Not tried: the clmul-free half of a butterfly layer on GFNI (about
 1.4x at best on the butterflies); Merkle leaves hashed from compact rows; one fused kernel interleaving a tile's
 hashing with the next tile's layers.
 
@@ -134,7 +134,7 @@ hashing with the next tile's layers.
   `src/whir/adversarial.rs` (the lean paths against the untouched `commit` and `recursive_prover_with_basis`,
   randomized shapes), `whir::tests::skipped_zero_lanes_encode_the_codeword`, `compact_lanes_commit_the_codeword`,
   `batched_openings_skip_zero_lanes`;
-  `pcs_claim::tests::zero_lanes_left_out_change_no_proof` (also opened once, owned: `open_owned`, `open_once`) and `pcs_claim`'s `tests/self_consistency.rs` (randomized
+  `pcs_claim::lean_pcs::tests::zero_lanes_left_out_change_no_proof` (also opened once, owned: `open_owned`, `open_once`) and `pcs_claim`'s `tests/self_consistency.rs` (randomized
   stacks, zero-lane patterns and points: every proof the same alone or batched, kept, compact or encoded again; `wide`
   ignored); the membership proof's pinned digest.
 - Miri: `cargo +nightly miri test --target x86_64-unknown-linux-gnu -p pcs --lib miri_` and `-p quotient --lib

@@ -18,10 +18,10 @@
 
 A prover knows a leaf $x$ and a 32-step Keccak-256 Merkle path from $x$ to a public root. It convinces an
 Ethereum contract of this, and reveals nothing else about $x$ or the path. The proof costs about
-\textbf{34.8k gas} on chain and \textbf{1.8\,s} to produce on 4 cores.
+\textbf{37.3k gas} on chain and about \textbf{1.1\,s} to produce on 8 cores.
 
-The point of v5z: \emph{zero knowledge does not come from the polynomial commitment}. The openings are leanVM's
-\textbf{plain WHIR}: Merkle roots, rows and sumcheck messages in the clear, no ZK-WHIR, no zero-knowledge wrapper.
+The point of v5z: \emph{zero knowledge does not come from the polynomial commitment}. The openings are
+leanPCS's, leanVM's 160-bit \textbf{plain WHIR}: Merkle roots, rows and sumcheck messages in the clear, no ZK-WHIR, no zero-knowledge wrapper.
 Zero knowledge comes from \emph{what is committed}: masked table layouts, and random padding rows.
 
 \section{Fields, circuit, witness}
@@ -64,7 +64,8 @@ Zero knowledge comes from \emph{what is committed}: masked table layouts, and ra
 \textbf{Soundness (sketch).} The claims bind the revealed values; the identity holds at a random $s$, hence as
 polynomials ($\le 2^{-166}$); the layout forces $\sum h=0$; then $A\equiv 0$ gives the copies and $B\equiv0$ gives
 every gate and pin, thanks to a \emph{pole condition} on the wiring (each error has a pole nobody else can cancel),
-which holds for this circuit. Overall about \textbf{126 bits} ($Q/\varepsilon$), dominated by WHIR's openings, as today.
+which holds for this circuit. Overall about \textbf{126 bits} ($Q/\varepsilon$), limited by the PIOP and its 128-bit
+transcript (leanPCS's openings are at 160 bits).
 
 \section{Zero knowledge with a non-ZK PCS}
 
@@ -100,10 +101,12 @@ Each masked table is opened \textbf{exactly once} (the theorems cover one openin
 
 \section{Costs}
 
+On the previous PCS (128-bit WHIR, 32-byte roots), against the protocol before v5z:
+
 \begin{center}
 \begin{tabular}{lcc}
 \toprule
- & today (ZK-WHIR assumed) & v5z (plain WHIR) \\
+ & before v5z (ZK-WHIR assumed) & v5z (plain WHIR) \\
 \midrule
 prover, 4 threads & 1.83 s & \textbf{1.82 s} \\
 tables & $W$ $2^{24}$, $T$ $2^{28}$ & $W$ $2^{26}$ (masked), $T$ $2^{28}$ (kernel) \\
@@ -114,23 +117,27 @@ claims & 3 & 3 \\
 \bottomrule
 \end{tabular}
 \end{center}
-$T$'s commitment (hashing its $2^{29}$-word codeword) is most of the prover's time.
+$T$'s commitment (hashing its $2^{29}$-word codeword) is most of the prover's time. Deployed, on leanPCS (40-byte
+roots, 160-bit openings): 337 B of calldata, \textbf{37,312} gas, a 4,977 B contract, 1.08\,s on 8 threads.
 
 \section{What is proved (December 2026)}
 
 \begin{itemize}
   \item \textbf{Lean, done:} knowledge soundness end to end (no hypothesis; the pole condition and the wiring
-    proved in the kernel), the contract equals the verifier, the Lean transcription agrees with the Rust on every
+    proved in the kernel), the contract equals the verifier, the Lean transcription agreed with the Rust on every
     test vector, and every building block of zero knowledge: what a plain opening reveals (from leanerVM's own prover),
     Merkle hiding, both masking lemmas, the bad-coin bounds, the revealed values' uniformity, the Fiat--Shamir phase;
     completeness (error $\le 2^{-166}$) and zero knowledge over plain WHIR (error about $2^{-89} + Q \cdot 2^{-119}$
     for $Q \le 2^{64}$ permutation calls, so about 119 bits as $Q/\varepsilon$), both under one hypothesis, a check on
     the deployed wiring evaluated by running Lean (it holds), not proved in the kernel. Zero knowledge covers one
-    proof, the distinguisher's queries after it.
-  \item \textbf{Lean, left:} that wiring check by a kernel proof; a lower floor than $2^{-89}$; queries before the
-    proof, several proofs, simulation-extractability.
-  \item \textbf{Code:} one prover (v5z), reviewed adversarially; masks drawn with ChaCha12 from OS entropy, so the
-    deployed zero knowledge is computational, statistical in the model with uniform masks.
+    proof (119 bits), queries before it, and several proofs (about $k^2 2^{-87} + k Q\, 2^{-118}$ for $k$ proofs);
+    simulation-extractability is proved with the challenge proof verified without the simulator's programmed edges.
+    All of it is about v5z on the previous PCS (128-bit WHIR, Keccak-256 trees, 32-byte roots).
+  \item \textbf{Lean, left:} the adaptation to leanPCS; that wiring check by a kernel proof; a lower floor than
+    $2^{-89}$; simulation-extractability in the fully programmable notion.
+  \item \textbf{Code:} one prover (v5z), on leanPCS, not yet reviewed adversarially as a whole; masks drawn with
+    ChaCha12 from OS entropy, so the deployed zero knowledge is computational, statistical in the model with uniform
+    masks.
 \end{itemize}
 
 \end{document}

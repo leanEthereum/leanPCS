@@ -17,7 +17,8 @@
 permutations) to an Ethereum contract, revealing nothing else. The proof is a polynomial IOP whose polynomials
 are committed and opened with \emph{plain WHIR}. Plain WHIR is not zero knowledge: an opening shows Merkle
 roots, whole rows of the committed table, and sumcheck messages. So the proof itself must make all of that
-harmless. It costs 34.8k gas and 1.8\,s to prove on 4 cores --- the same speed as before, +3k gas.
+harmless. It costs 37.3k gas and about 1.1\,s to prove on 8 cores, its openings leanPCS's (leanVM's 160-bit plain
+WHIR); zero knowledge cost +3k gas and no prover time over the earlier protocol.
 
 \section*{1.\ Small tables: fold the circuit onto half a domain}
 
@@ -79,6 +80,7 @@ $2^{-89} + Q \cdot 2^{-119}$, so $\approx$119 bits as $Q/\varepsilon$). Complete
 hypothesis, a check on the deployed circuit's wiring (a correction's denominator is a nonzero quadratic), evaluated
 by running Lean rather than proved in the kernel; it holds. Zero knowledge is proved for one proof, the
 distinguisher's queries after it, with truly random masks; the code derives them with ChaCha12, so in deployment it
-is computational. There is one prover in the code.
+is computational. There is one prover in the code. These theorems are about v5z on the previous PCS (128-bit WHIR,
+Keccak-256 trees); the deployed proof opens with leanPCS, to which the Lean is not yet adapted.
 
 \end{document}
