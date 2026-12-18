@@ -1,8 +1,7 @@
-// Part of this repository. The kernels (the columns, `h` by Montgomery's trick on eight lanes, `q` on the coset's
-// halves) are those of `examples/v5_timing.rs`. MIT OR Apache-2.0; see AGENTS.md.
+// Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! v5z's prover (`docs/membership/V5Z.md` §2).
 //!
-//! 1. The cells, the padding rows filled ([`Randomness::padding`]), as two columns `ũ`, `ṽ` over `T'`; their
+//! 1. The cells, the padding rows filled ([`Randomness`]), as two columns `ũ`, `ṽ` over `T'`; their
 //!    coefficients `W`'s data, laid out masked ([`layout::masked_witness`], `2^(m+2)` words) and committed.
 //! 2. `α`; `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'` (one inverse a point, Montgomery's trick), its
 //!    coefficients.
@@ -30,13 +29,13 @@ use crate::statement::Statement;
 use crate::transcript::{Proof, ProverChain};
 
 /// A proof's secret randomness: the padding rows' cells, and the key the masks are drawn from (ChaCha12, a CSPRNG:
-/// [`layout`]). Fresh per proof, secret, never reused.
-#[derive(Clone)]
+/// [`layout`]). Fresh per proof, secret, never reused; no public prover takes it.
+#[cfg_attr(test, derive(Clone))]
 pub struct Randomness {
     /// The padding rows' cells `(X, Y, C, V)`, from row `used_rows` on: `X, C, Y` uniform, `V = Y + C + X C`.
-    pub padding: Vec<[F64; 4]>,
+    pub(crate) padding: Vec<[F64; 4]>,
     /// The masks' key.
-    pub key: [u8; 32],
+    pub(crate) key: [u8; 32],
 }
 
 const KDF_KEY: &[u8] = b"membership-v5z-kdf-key";
@@ -45,7 +44,9 @@ impl Randomness {
     /// The randomness of a proof from its 32-byte `seed`: a key `Keccak-256(tag ‖ seed ‖ label ‖ cells' digest)`
     /// (the label binds the index commitment and the statement), from which ChaCha12 draws the padding rows
     /// (stream [`STREAM_PADDING`]) and the masks. A seed reused for another witness or statement gives unrelated
-    /// randomness; it must still be fresh and secret ([`prove`] draws it from the operating system).
+    /// randomness; it must still be fresh and secret ([`prove`] draws it from the operating system). Public for the
+    /// Lean vectors (`examples/v5z_statement_vectors.rs`, [`Randomness::key`]), as [`prove_with_seed`] is.
+    #[doc(hidden)]
     pub fn derive(
         seed: &[u8; 32],
         circuit: &HalfCircuit,
@@ -64,6 +65,12 @@ impl Randomness {
             .map(|&[x, y, c]| [x, y, c, y + c + x * c])
             .collect();
         Self { padding, key }
+    }
+
+    /// The masks' key (the Lean vectors carry it).
+    #[doc(hidden)]
+    pub fn key(&self) -> &[u8; 32] {
+        &self.key
     }
 }
 
@@ -112,10 +119,11 @@ pub fn fresh_seed() -> [u8; 32] {
     seed
 }
 
-/// The two tables a proof commits, kept to be opened once each ([`super::verifier::open`] takes them by value).
+/// The two tables a proof commits, kept to be opened once each: opaque, [`super::verifier::open`] takes them by value
+/// and is the only way to open them.
 pub struct Tables {
-    pub witness: Committed,
-    pub table: Committed,
+    pub(crate) witness: Committed,
+    pub(crate) table: Committed,
 }
 
 /// A proof and what the prover keeps to open its claims.
@@ -126,7 +134,7 @@ pub struct Proved {
     pub tables: Tables,
 }
 
-/// Prove `statement` from a witness's `cells` (today's [`crate::circuit::Circuit::cells`]; the padding rows'
+/// Prove `statement` from a witness's `cells` ([`crate::circuit::Circuit::cells`]; the padding rows'
 /// overwritten), with a fresh seed from the operating system.
 pub fn prove(
     circuit: &HalfCircuit,
@@ -138,7 +146,9 @@ pub fn prove(
     prove_with_seed(circuit, index, commitment, statement, cells, &fresh_seed())
 }
 
-/// [`prove`] with its seed given (tests and benchmarks).
+/// [`prove`] with its seed given: **deterministic**, for tests, benchmarks and test vectors only. A seed the caller
+/// chooses, or one used twice, voids zero knowledge: deployed proofs come from [`prove`].
+#[doc(hidden)]
 pub fn prove_with_seed(
     circuit: &HalfCircuit,
     index: &Index,
@@ -201,23 +211,13 @@ pub(crate) fn prove_with_randomness(
     assert!(super::supported(circuit.log_rows), "2^{} rows", circuit.log_rows);
     assert_eq!(randomness.padding.len(), circuit.padding_rows().len());
     let m = n.trailing_zeros() as usize;
-    let h_bits = m - 1;
     let np = n / 2;
-    let gamma = point(np);
-    let offset = coset(m);
-    let half = |k: usize| half_offset(m, k);
     let key = &randomness.key;
     let mut ps = ProverChain::new(&label(commitment, statement));
 
-    // 1. The columns over T', the padding rows filled: row r's X, Y, C, V are ũ[2r], ṽ[2r], ũ[2r + 1], ṽ[2r + 1].
+    // 1. The columns over T', the padding rows filled, and their coefficients, W's data; W masked and committed.
     let span = tracing::info_span!("W").entered();
-    let mut u_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j]);
-    let mut v_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j + 1]);
-    let first = circuit.used_rows;
-    for (k, &[x, y, c, v]) in randomness.padding.iter().enumerate() {
-        let j = 2 * (first + k);
-        (u_vals[j], v_vals[j], u_vals[j + 1], v_vals[j + 1]) = (x, y, c, v);
-    }
+    let [u_vals, v_vals] = columns(circuit, cells, &randomness.padding);
     // SAFETY: written whole by the transform.
     let mut w_data = unsafe { pcs_claim::mapped_words(n) };
     {
@@ -233,48 +233,7 @@ pub(crate) fn prove_with_randomness(
 
     // 2. h on T', then its coefficients.
     let span = tracing::info_span!("h").entered();
-    let a2 = alpha * alpha;
-    let (alpha8, a28, gamma8) = (Ex8::splat(alpha), Ex8::splat(a2), Kx8::splat(gamma));
-    let points8 = Kx8::new(std::array::from_fn(point));
-    let pair8 = move |a: Kx8, b: Kx8| a28 + alpha8.mul_k(a + b) + Ex8::from_k(a * b);
-    let mut hc: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(np) });
-    {
-        let (su_vals, sv_vals) = (&index.su_vals, &index.sv_vals);
-        let [h0, h1, h2] = &mut hc;
-        parallel::chunks_mut3(h0, h1, h2, 1 << 12, |chunk, h0, h1, h2| {
-            let base = chunk << 12;
-            let steps = h0.len() / 8;
-            let (mut dds, mut nums, mut prefix) = (
-                Vec::with_capacity(steps),
-                Vec::with_capacity(steps),
-                Vec::with_capacity(steps),
-            );
-            let mut acc = Ex8::splat(F192::ONE);
-            for st in 0..steps {
-                let i = base + 8 * st;
-                let y = Kx8::splat(point(i)) + points8;
-                let (su, sv) = (Kx8::load(&su_vals[i..]), Kx8::load(&sv_vals[i..]));
-                let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]));
-                let (du, dv) = (pair8(y, su), pair8(y + gamma8, sv));
-                let dd = du * dv;
-                nums.push(du.mul_k(v * (y + gamma8 + sv)) + dv.mul_k(u * (y + su)));
-                prefix.push(acc);
-                acc = acc * dd;
-                dds.push(dd);
-            }
-            let last = acc.to_array().map(|x| x.inv());
-            let mut inv = Ex8::from_limbs(std::array::from_fn(|l| {
-                Kx8::new(std::array::from_fn(|j| F64([last[j].c0, last[j].c1, last[j].c2][l])))
-            }));
-            for st in (0..steps).rev() {
-                let out = inv * prefix[st] * nums[st];
-                inv = inv * dds[st];
-                for (h, c) in [&mut h0[..], &mut h1[..], &mut h2[..]].into_iter().zip(out.limbs()) {
-                    c.store_to(&mut h[8 * st..8 * st + 8]);
-                }
-            }
-        });
-    }
+    let mut hc = h_values(index, &u_vals, &v_vals, alpha);
     {
         let [h0, h1, h2] = &mut hc;
         cheat::absorb(
@@ -290,29 +249,163 @@ pub(crate) fn prove_with_randomness(
     drop((u_vals, v_vals));
     drop(span);
 
-    // 3. q on the coset's two halves: (h D_u D_v + ũ S_u D_v + ṽ S_v D_u + Y^3 [ρ (ũ + v) D_v + Z_{R'+1} G]) / Z'.
-    let span = tracing::info_span!("q").entered();
+    // 3. q's coefficients.
+    let qc = tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, &hc, alpha));
+
+    // The b correction, and T's data written as it is made.
+    let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, alpha));
+
+    // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
+    let span = tracing::info_span!("T").entered();
+    tracing::info_span!("T layout").in_scope(|| {
+        layout::put_b1(m, &mut t_words, b1);
+        layout::kernel_masks(m, &mut t_words, key);
+    });
+    let table = tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords()));
+    ps.send_root(&table.root);
+    ps.send(table.ood);
+    drop(span);
+
+    // 5. s and the revealed values; the claims' coins.
+    let s = ps.sample();
+    revealed(index, &w_data, s).into_iter().for_each(|e| ps.send(e));
+    for _ in 0..3 {
+        ps.sample();
+    }
+
+    let proof = ps.into_proof();
+    let (commitments, claims) = verify(commitment, statement, &proof, circuit.log_rows).expect("a challenge to reject");
+    Proved {
+        proof,
+        commitments,
+        claims,
+        tables: Tables { witness, table },
+    }
+}
+
+/// The columns `ũ`, `ṽ` over `T'` (`n'` words each): row `r`'s `X, Y, C, V` are `ũ[2r], ṽ[2r], ũ[2r + 1], ṽ[2r + 1]`,
+/// from `cells` below the padding rows and from `padding` from them on.
+fn columns(circuit: &HalfCircuit, cells: &[F64], padding: &[[F64; 4]]) -> [Vec<F64>; 2] {
+    let np = cells.len() / 2;
+    let mut u_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j]);
+    let mut v_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j + 1]);
+    let first = circuit.used_rows;
+    for (k, &[x, y, c, v]) in padding.iter().enumerate() {
+        let j = 2 * (first + k);
+        (u_vals[j], v_vals[j], u_vals[j + 1], v_vals[j + 1]) = (x, y, c, v);
+    }
+    [u_vals, v_vals]
+}
+
+/// `(α + a)(α + b) = α^2 + α (a + b) + a b` on eight lanes: `D_u`, `D_v`'s factors.
+#[derive(Clone, Copy)]
+struct Pair8 {
+    alpha: Ex8,
+    alpha2: Ex8,
+}
+
+impl Pair8 {
+    fn new(alpha: F192) -> Self {
+        Self {
+            alpha: Ex8::splat(alpha),
+            alpha2: Ex8::splat(alpha * alpha),
+        }
+    }
+
+    #[inline(always)]
+    fn at(self, a: Kx8, b: Kx8) -> Ex8 {
+        self.alpha2 + self.alpha.mul_k(a + b) + Ex8::from_k(a * b)
+    }
+}
+
+/// The points `point(0 .. 8)`, added to a run's first point to make its eight.
+fn points8() -> Kx8 {
+    Kx8::new(std::array::from_fn(point))
+}
+
+/// `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'`, three limb columns of `n'` words: one inverse a run of `2^12`
+/// points (Montgomery's trick on eight lanes).
+fn h_values(index: &Index, u_vals: &[F64], v_vals: &[F64], alpha: F192) -> [Vec<F64>; 3] {
+    let np = u_vals.len();
+    let pair8 = Pair8::new(alpha);
+    let (gamma8, points8) = (Kx8::splat(point(np)), points8());
+    // SAFETY: written whole below.
+    let mut hc: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(np) });
+    let (su_vals, sv_vals) = (&index.su_vals, &index.sv_vals);
+    let [h0, h1, h2] = &mut hc;
+    parallel::chunks_mut3(h0, h1, h2, 1 << 12, |chunk, h0, h1, h2| {
+        let base = chunk << 12;
+        let steps = h0.len() / 8;
+        let (mut dds, mut nums, mut prefix) = (
+            Vec::with_capacity(steps),
+            Vec::with_capacity(steps),
+            Vec::with_capacity(steps),
+        );
+        let mut acc = Ex8::splat(F192::ONE);
+        for st in 0..steps {
+            let i = base + 8 * st;
+            let y = Kx8::splat(point(i)) + points8;
+            let (su, sv) = (Kx8::load(&su_vals[i..]), Kx8::load(&sv_vals[i..]));
+            let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]));
+            let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
+            let dd = du * dv;
+            nums.push(du.mul_k(v * (y + gamma8 + sv)) + dv.mul_k(u * (y + su)));
+            prefix.push(acc);
+            acc = acc * dd;
+            dds.push(dd);
+        }
+        let last = acc.to_array().map(|x| x.inv());
+        let mut inv = Ex8::from_limbs(std::array::from_fn(|l| {
+            Kx8::new(std::array::from_fn(|j| F64([last[j].c0, last[j].c1, last[j].c2][l])))
+        }));
+        for st in (0..steps).rev() {
+            let out = inv * prefix[st] * nums[st];
+            inv = inv * dds[st];
+            for (h, c) in [&mut h0[..], &mut h1[..], &mut h2[..]].into_iter().zip(out.limbs()) {
+                c.store_to(&mut h[8 * st..8 * st + 8]);
+            }
+        }
+    });
+    hc
+}
+
+/// `q`'s coefficients (degree `< 2n'`, three limb columns of `n = 2n'` words) from its values on the quotient's
+/// coset's two halves, `(h D_u D_v + ũ S_u D_v + ṽ S_v D_u + Y^3 [ρ (ũ + v) D_v + Z_{R'+1} G]) / Z'` (the identity of
+/// [`super`], `ρ = Z'/Z_{P'}`, `v` the pins' interpolant), `w_data` the columns' coefficients and `hc` `h`'s.
+fn q_coefficients(
+    index: &Index,
+    statement: &Statement,
+    w_data: &[F64],
+    hc: &[Vec<F64>; 3],
+    alpha: F192,
+) -> [Vec<F64>; 3] {
+    let n = w_data.len();
+    let (m, np) = (n.trailing_zeros() as usize, n / 2);
+    let h_bits = m - 1;
+    let pair8 = Pair8::new(alpha);
+    let (gamma8, points8) = (Kx8::splat(point(np)), points8());
     let tau = rows_vanishing(h_bits);
     let interpolant = pin_interpolant(&anchor_values(&statement.words()));
+    // SAFETY: each half written whole by `fill_limbs8`.
     let mut qc: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(n) });
     for k in 0..2 {
-        let at = half(k);
-        let ([uk, vk], [h0, h1, h2]) = {
-            let (mut uk, mut vk) = (unsafe { pcs_claim::mapped_words(np) }, unsafe {
-                pcs_claim::mapped_words(np)
-            });
-            ntt::values_from_cols(&[&w_data[..np], &w_data[np..]], &mut [&mut uk[..], &mut vk[..]], at);
-            let mut hk: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(np) });
-            {
-                let [a, b, c] = &mut hk;
-                ntt::values_from_cols(
-                    &[&hc[0][..], &hc[1][..], &hc[2][..]],
-                    &mut [&mut a[..], &mut b[..], &mut c[..]],
-                    at,
-                );
-            }
-            ([uk, vk], hk)
-        };
+        let at = half_offset(m, k);
+        // SAFETY: written whole by the transforms.
+        let (mut uk, mut vk) = (unsafe { pcs_claim::mapped_words(np) }, unsafe {
+            pcs_claim::mapped_words(np)
+        });
+        ntt::values_from_cols(&[&w_data[..np], &w_data[np..]], &mut [&mut uk[..], &mut vk[..]], at);
+        // SAFETY: as above.
+        let mut hk: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(np) });
+        {
+            let [a, b, c] = &mut hk;
+            ntt::values_from_cols(
+                &[&hc[0][..], &hc[1][..], &hc[2][..]],
+                &mut [&mut a[..], &mut b[..], &mut c[..]],
+                at,
+            );
+        }
+        let [h0, h1, h2] = &hk;
         let [suk, svk] = &index.sigma_on[k];
         let rho = &index.pin_weight[k * np..(k + 1) * np];
         let chain_at = chain(at, m);
@@ -327,7 +420,7 @@ pub(crate) fn prove_with_randomness(
             let y = Kx8::splat(at + point(i)) + points8;
             let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
             let (u, v) = (Kx8::load(&uk[i..]), Kx8::load(&vk[i..]));
-            let (du, dv) = (pair8(y, su), pair8(y + gamma8, sv));
+            let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
             let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
             let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v * (y + gamma8 + sv));
             let pv = interpolant
@@ -343,16 +436,26 @@ pub(crate) fn prove_with_randomness(
     }
     {
         let [q0, q1, q2] = &mut qc;
-        ntt::coefficients_cols(&mut [&mut q0[..], &mut q1[..], &mut q2[..]], offset);
+        ntt::coefficients_cols(&mut [&mut q0[..], &mut q1[..], &mut q2[..]], coset(m));
     }
-    drop(span);
+    qc
+}
 
-    // The b correction: q_{n'} + q_{2n'} + b ((D_u D_v)_{n'} + c_u c_v) = 0 (q_{2n'} = 0 before it).
-    // `T`, fresh (zero but where written): the b correction, `A_1` and `P` are written into its data runs as they are
-    // made ([`layout::data_columns`]), then its masks ([`layout::kernel_masks`]); no copy of the data.
-    let span = tracing::info_span!("b").entered();
+/// The `b` correction, `q_{n'} + q_{2n'} + b ((D_u D_v)_{n'} + c_u c_v) = 0` (`q_{2n'} = 0` before it), and `T`'s data:
+/// `T` fresh (zero but where written), `A_0`, `A_1` and `B_0` written into its data runs as they are made
+/// ([`layout::data_columns`]: no copy of the data), `qc` and `hc` (`q`'s and `h`'s coefficients) freed on the way.
+/// Returns `T` and `B_1`'s limbs (`b`, and what the tests' cheating prover spills into it); its masks are the caller's.
+fn quotient_data(
+    index: &Index,
+    mut qc: [Vec<F64>; 3],
+    hc: [Vec<F64>; 3],
+    alpha: F192,
+) -> (pcs_claim::FreshWords, [F64; 3]) {
+    let n = qc[0].len();
+    let (m, np) = (n.trailing_zeros() as usize, n / 2);
+    let a2 = alpha * alpha;
     let mut t_words = tracing::info_span!("T alloc").in_scope(|| pcs_claim::FreshWords::new(1 << (m + 4)));
-    // SAFETY: `t_words` outlives the columns (dropped before it is committed), of distinct slots and groups; while
+    // SAFETY: `t_words` outlives the columns (dropped before it is returned), of distinct slots and groups; while
     // they live, `t_words` is not touched but through them (a `&mut` reborrow of it would invalidate their pointer).
     let [t_q0, t_q1, t_p] = unsafe { layout::data_columns(t_words.as_mut_ptr(), m) };
     let target = F192::new(qc[0][np].0, qc[1][np].0, qc[2][np].0);
@@ -416,6 +519,7 @@ pub(crate) fn prove_with_randomness(
     let q_top = b.mul_base(index.top);
     let top_limbs = [F64(q_top.c0), F64(q_top.c1), F64(q_top.c2)];
     {
+        // SAFETY: written whole by `div_x`.
         let mut scratch = unsafe { pcs_claim::mapped_words(np) };
         for ((column, &lc), col) in qc.iter_mut().zip(&top_limbs).zip(&t_q1) {
             let high = &mut column[np..];
@@ -444,23 +548,15 @@ pub(crate) fn prove_with_randomness(
     drop((hc, t_q0, t_q1, t_p));
     let spill = cheat::spill(overflow);
     let b1 = [F64(b.c0) + spill[0], F64(b.c1) + spill[1], F64(b.c2) + spill[2]];
-    drop(span);
+    (t_words, b1)
+}
 
-    // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
-    let span = tracing::info_span!("T").entered();
-    tracing::info_span!("T layout").in_scope(|| {
-        layout::put_b1(m, &mut t_words, b1);
-        layout::kernel_masks(m, &mut t_words, key);
-    });
-    let table = tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords()));
-    ps.send_root(&table.root);
-    ps.send(table.ood);
-    drop(span);
-
-    // 5. s and the revealed values.
-    let s = ps.sample();
+/// The revealed values at `s`: `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)` (`w_data` the columns' coefficients) and
+/// `next_u, next_v = σ_u(s), σ_v(s)`, in the stream's order.
+fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 6] {
+    let np = w_data.len() / 2;
     let digits: Vec<F192> = std::iter::successors(Some(s), |&w| Some(w * w + w))
-        .take(h_bits)
+        .take(np.trailing_zeros() as usize)
         .collect();
     let pair = |coeffs: &[F64]| {
         let ab = evaluate_interleaved(coeffs, 2, &digits[1..]);
@@ -470,17 +566,5 @@ pub(crate) fn prove_with_randomness(
     let (y, v) = pair(&w_data[np..]);
     let next_u = evaluate_interleaved(&index.su_c, 1, &digits)[0];
     let next_v = evaluate_interleaved(&index.sv_c, 1, &digits)[0];
-    [x, c, y, v, next_u, next_v].into_iter().for_each(|e| ps.send(e));
-    for _ in 0..3 {
-        ps.sample();
-    }
-
-    let proof = ps.into_proof();
-    let (commitments, claims) = verify(commitment, statement, &proof, circuit.log_rows).expect("a challenge to reject");
-    Proved {
-        proof,
-        commitments,
-        claims,
-        tables: Tables { witness, table },
-    }
+    [x, c, y, v, next_u, next_v]
 }

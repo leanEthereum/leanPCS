@@ -58,6 +58,10 @@ fn main() {
     let cells = circuit.cells(&membership_inputs(&secret));
     let words = secret.statement().words();
     for (k, word) in words.iter().enumerate().take(PUBLIC_WORDS) {
-        println!("word {k}: circuit {:016x} statement {:016x}", cells[anchor_cell(k)].0, word.0);
+        println!(
+            "word {k}: circuit {:016x} statement {:016x}",
+            cells[anchor_cell(k)].0,
+            word.0
+        );
     }
 }

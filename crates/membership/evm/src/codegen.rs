@@ -9,7 +9,8 @@
 use evm_link::front::{self, Check, Dag, Piece, Source};
 use evm_link::op::{
     AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLER, CALLVALUE, DUP1, DUP2, FIELD_MUL, JUMPDEST, JUMPI,
-    KECCAK256, MSTORE, OR, PUSH0, PUSH32, SHL, SHR, SLOAD, SSTORE, STOP, SWAP1, XOR, push, push_fixed, push_usize, word,
+    KECCAK256, MSTORE, OR, PUSH0, PUSH32, SHL, SHR, SLOAD, SSTORE, STOP, SWAP1, XOR, push, push_fixed, push_usize,
+    word,
 };
 use evm_link::{ClaimWords, Options};
 
@@ -98,14 +99,21 @@ impl Dag for Nodes<'_> {
         match self.graph.nodes[id as usize] {
             Node::Const(limbs) => front::code(push(&word(limbs))),
             // A statement word: the eight bytes at `8 k`, the word's top.
-            Node::Statement(k) => vec![read(8 * k as usize), bytes(&[&[CALLDATALOAD], &push_usize(192), &[SHR]])],
+            Node::Statement(k) => vec![
+                read(8 * k as usize),
+                bytes(&[&[CALLDATALOAD], &push_usize(192), &[SHR]]),
+            ],
             Node::Root(k) => {
                 let half = if k % 2 == 0 {
                     bytes(&[&push_usize(128), &[SHR]])
                 } else {
                     bytes(&[&push(&[0xff; 16]), &[AND]])
                 };
-                vec![read(COMMITMENT + 32 * (k as usize / 2)), bytes(&[&[CALLDATALOAD]]), half]
+                vec![
+                    read(COMMITMENT + 32 * (k as usize / 2)),
+                    bytes(&[&[CALLDATALOAD]]),
+                    half,
+                ]
             }
             Node::Input(i) => vec![
                 read(SCALARS + SCALAR_BYTES * i as usize),
@@ -142,12 +150,21 @@ impl Dag for Nodes<'_> {
             // zero bytes under the root's word at 32, written after it.
             Node::Seed => {
                 let name = self.name;
-                let mut code =
-                    vec![bytes(&[&push(name), &[PUSH0, MSTORE], &push_usize(INDEX_OOD_SLOT.into()), &[SLOAD]])];
+                let mut code = vec![bytes(&[
+                    &push(name),
+                    &[PUSH0, MSTORE],
+                    &push_usize(INDEX_OOD_SLOT.into()),
+                    &[SLOAD],
+                ])];
                 if let Some(k) = self.stored_ood {
                     code.extend([bytes(&[&[DUP1]]), Piece::Output(k)]);
                 }
-                code.push(bytes(&[&push_usize(56), &[MSTORE], &push_usize(INDEX_ROOT_SLOT.into()), &[SLOAD]]));
+                code.push(bytes(&[
+                    &push_usize(56),
+                    &[MSTORE],
+                    &push_usize(INDEX_ROOT_SLOT.into()),
+                    &[SLOAD],
+                ]));
                 if let Some(k) = self.stored_root {
                     code.extend([bytes(&[&[DUP1]]), Piece::Output(k)]);
                 }
@@ -167,7 +184,10 @@ impl Dag for Nodes<'_> {
             // Every operand reaches the stack before any is written to the scratch words.
             Node::Hash(_, _, n) => {
                 let n = n as usize;
-                let mut code: Vec<u8> = (1..=n).rev().flat_map(|k| [&push_usize(32 * k)[..], &[MSTORE]].concat()).collect();
+                let mut code: Vec<u8> = (1..=n)
+                    .rev()
+                    .flat_map(|k| [&push_usize(32 * k)[..], &[MSTORE]].concat())
+                    .collect();
                 code.extend([&[PUSH0, MSTORE][..], &push_usize(32 * (n + 1)), &[PUSH0, KECCAK256]].concat());
                 front::code(code)
             }
@@ -212,9 +232,26 @@ fn set_index(fail: usize) -> (Vec<u8>, Option<usize>) {
     .concat();
     let owner = code.len();
     code.extend([0; 32]);
-    code.extend([&[XOR, OR][..], &push_fixed(fail, 2), &[JUMPI], &push_usize(4), &[CALLDATALOAD]].concat());
+    code.extend(
+        [
+            &[XOR, OR][..],
+            &push_fixed(fail, 2),
+            &[JUMPI],
+            &push_usize(4),
+            &[CALLDATALOAD],
+        ]
+        .concat(),
+    );
     code.extend([&push_usize(INDEX_ROOT_SLOT.into())[..], &[SSTORE]].concat());
-    code.extend([&push_usize(36)[..], &[CALLDATALOAD], &push_usize(INDEX_OOD_SLOT.into()), &[SSTORE, STOP]].concat());
+    code.extend(
+        [
+            &push_usize(36)[..],
+            &[CALLDATALOAD],
+            &push_usize(INDEX_OOD_SLOT.into()),
+            &[SSTORE, STOP],
+        ]
+        .concat(),
+    );
     (code, Some(owner))
 }
 
@@ -226,16 +263,20 @@ fn set_index(fail: usize) -> (Vec<u8>, Option<usize>) {
 /// `setIndexCommitment(bytes32 root, bytes32 ood)`, or reverts: from the owner, with no value, it stores them in
 /// slots [`INDEX_ROOT_SLOT`] and [`INDEX_OOD_SLOT`] and returns nothing.
 pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, inputs: usize) -> Contract {
-    assert!((1..=MAX_NAME).contains(&name.len()), "a transcript name of 1 to 32 bytes");
+    assert!(
+        (1..=MAX_NAME).contains(&name.len()),
+        "a transcript name of 1 to 32 bytes"
+    );
     // Then a byte, the index of the transaction's frame of PCS claims (a returning contract reads past it).
     let calldata_len = SCALARS + SCALAR_BYTES * inputs + 1;
     let words = outputs
         .iter()
         .map(|word| match *word {
             Word::Node(id) => front::Word::Node(id),
-            Word::Calldata(offset) => {
-                front::Word::Code(vec![Piece::Calldata { offset, len: 32 }, Piece::Code(vec![CALLDATALOAD])], UNTAGGED)
-            }
+            Word::Calldata(offset) => front::Word::Code(
+                vec![Piece::Calldata { offset, len: 32 }, Piece::Code(vec![CALLDATALOAD])],
+                UNTAGGED,
+            ),
             Word::StoredRoot | Word::StoredOod => front::Word::Written,
         })
         .collect();
@@ -271,7 +312,9 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
     };
     let assembled = evm_link::assemble(&compiled.program, &options);
     let used = |of: &dyn Fn(Node) -> bool| {
-        (graph.nodes.iter().zip(&compiled.uses)).filter(|&(&node, &uses)| uses > 0 && of(node)).count()
+        (graph.nodes.iter().zip(&compiled.uses))
+            .filter(|&(&node, &uses)| uses > 0 && of(node))
+            .count()
     };
     Contract {
         code: assembled.code,
@@ -284,10 +327,14 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
 
 /// The creation code of `contract`, which its constructor's arguments follow in the init code: those of
 /// `constructor(bytes32 indexRoot, bytes32 indexOod, address owner)`, ABI-encoded (96 bytes). It reverts on value, or
-/// on arguments of another length; else it stores `indexRoot` and `indexOod` in slots [`INDEX_ROOT_SLOT`] and
-/// [`INDEX_OOD_SLOT`], writes the `owner` word into the code, and returns the code.
+/// on arguments of another length; else it stores `indexRoot` and `indexOod` in slots 0 and 1
+/// (`INDEX_ROOT_SLOT`, `INDEX_OOD_SLOT`), writes the `owner` word into the code, and returns the code.
 pub fn creation_code(contract: &Contract) -> Vec<u8> {
-    evm_link::creation_code(&contract.code, &[INDEX_ROOT_SLOT, INDEX_OOD_SLOT], Some(contract.owner_at))
+    evm_link::creation_code(
+        &contract.code,
+        &[INDEX_ROOT_SLOT, INDEX_OOD_SLOT],
+        Some(contract.owner_at),
+    )
 }
 
 #[cfg(test)]

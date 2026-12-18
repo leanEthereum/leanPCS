@@ -53,7 +53,14 @@ fn whir_bridge_vector() {
     let y: [u8; 32] = std::array::from_fn(|_| rng.next_u8());
     let statement = Statement { y, root: pair(&y, &y) };
     let inputs: Vec<bool> = (0..256).map(|i| (y[i / 8] >> (i % 8)) & 1 == 1).collect();
-    let proved = prove_with_seed(&half, &index, &commitment, &statement, &circuit.cells(&inputs), &[7; 32]);
+    let proved = prove_with_seed(
+        &half,
+        &index,
+        &commitment,
+        &statement,
+        &circuit.cells(&inputs),
+        &[7; 32],
+    );
     let claims = proved.claims.pcs_claims(&commitment, &proved.commitments);
     let openings = open(proved.tables, &proved.claims, &index);
     for ((claim, proof), name) in claims.iter().zip(&openings.0).zip(["witness", "wiring", "copy"]) {

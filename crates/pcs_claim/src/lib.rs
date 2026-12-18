@@ -282,9 +282,13 @@ fn commit_flagged(words: &[F64], n: usize, keep_codeword: bool, zero: Vec<bool>)
 pub fn zero_lanes(words: &[F64], lane: usize) -> Vec<bool> {
     const RUN: usize = 1 << 16;
     let run = RUN.min(lane);
-    let zero_runs =
-        parallel::map_collect(words.len() / run, |r| words[r * run..(r + 1) * run].iter().all(|w| w.is_zero()));
-    zero_runs.chunks(lane / run).map(|runs| runs.iter().all(|&z| z)).collect()
+    let zero_runs = parallel::map_collect(words.len() / run, |r| {
+        words[r * run..(r + 1) * run].iter().all(|w| w.is_zero())
+    });
+    zero_runs
+        .chunks(lane / run)
+        .map(|runs| runs.iter().all(|&z| z))
+        .collect()
 }
 
 /// `len` words, unwritten, their memory mapped by the workers: each touches its own run of pages once, so that the
@@ -354,14 +358,22 @@ impl FreshWords {
         unsafe {
             libc::madvise(words.cast(), len * size_of::<F64>(), libc::MADV_HUGEPAGE)
         };
-        Self { words, len, map: (map, bytes) }
+        Self {
+            words,
+            len,
+            map: (map, bytes),
+        }
     }
 
     /// `len` zero words.
     #[cfg(not(unix))]
     pub fn new(len: usize) -> Self {
         let mut vec = vec![F64::ZERO; len];
-        Self { words: vec.as_mut_ptr(), len, vec }
+        Self {
+            words: vec.as_mut_ptr(),
+            len,
+            vec,
+        }
     }
 
     /// The words' base pointer, not derived from a borrow of the whole table (for writers that split it, such as
@@ -555,9 +567,16 @@ pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], c
         .collect();
     // The codeword is only read under the lock, or taken whole: an opening that panicked leaves it kept or gone, and
     // either serves the next (without it, an opening encodes its rows again), so a poisoned lock is recovered.
-    let mut kept = commitment.codeword.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut kept = commitment
+        .codeword
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let taken = if codeword == Codeword::Free { kept.take() } else { None };
-    let l0_codeword = if codeword == Codeword::Free { taken.as_ref() } else { kept.as_ref() };
+    let l0_codeword = if codeword == Codeword::Free {
+        taken.as_ref()
+    } else {
+        kept.as_ref()
+    };
     recursive_prover_with_lane_tensors_batch(
         &config,
         n,

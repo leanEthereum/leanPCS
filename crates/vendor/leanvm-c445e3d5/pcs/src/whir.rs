@@ -43,7 +43,7 @@
 // owns (and frees), not from a thread-local buffer that kept a tile's whole rows on every worker after it (`Spread`).
 // Added here, for speed, every proof unchanged: the lane passes skip a lane's chunks of zeros (`all_zero`: in
 // `dense_lane_sums` and `collapse_lanes`), which add nothing, for tables whose lanes are mostly zero runs (a masked
-// layout's partner lanes, `crates/membership/quotient/examples/v5_timing.rs`, `MASK=m5`).
+// layout's partner lanes, as the membership prover's `T`, `crates/membership/quotient/src/v5z/layout.rs`).
 // A test, `vectored_ext_rounds_match_one_product_at_a_time`, states the kernels' contract: the round kernels take a
 // power of two words (upstream's `debug_assert`s), the folds and the terms any even length.
 // `collapse_avx512::stage` asserts its bounds (it checked them only with a `debug_assert`; once a call, a block of

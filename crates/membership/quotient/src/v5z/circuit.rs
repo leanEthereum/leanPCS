@@ -1,12 +1,12 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The membership circuit on v5z's half domain (`docs/membership/V5Z.md` §1, `V5.md` §1): today's
-//! [`Circuit`](crate::circuit::Circuit) relabelled, its idle rows and random rows made **padding rows**.
+//! The membership circuit on v5z's half domain (`docs/membership/V5Z.md` §1, `V5.md` §1): the
+//! [`crate::circuit::Circuit`] relabelled, its idle rows and random rows made **padding rows**.
 //!
 //! **Labels** ([`crate::half::label`]): cell `c` is position `c >> 1` of the column `ũ` (`c` even) or `ṽ` (`c` odd)
 //! over `T'`; row `r`'s cells `X, Y, C, V` are `ũ(y), ṽ(y), ũ(y + 1), ṽ(y + 1)`, `y = point(2r) ∈ R'`. A `ũ`-position
 //! `y` is labelled `y`, a `ṽ`-position `y + γ`, `γ = β_{m-1}`.
 //!
-//! **Padding rows**: every row from the circuit's `used_rows` on (today's idle rows and its 16 random rows' places):
+//! **Padding rows**: every row from the circuit's `used_rows` on (the circuit's idle rows and its 16 random rows):
 //! its four cells fixed points of the wiring ([`crate::half::padded_sigma`]), `X, C, Y` uniform and `V = Y + C + X C`
 //! (the gate holds), drawn per proof ([`super::prover::Randomness`]). They make the revealed values uniform
 //! (`V5Z.md` §4); the masked layouts do not need them.
@@ -131,17 +131,17 @@ pub fn rows_vanishing(h: usize) -> Vec<F64> {
     (0..unknowns).map(|k| rows[k][unknowns]).chain([F64::ONE]).collect()
 }
 
-/// `Σ_k τ_k w_k(x)`.
-pub fn eval_linearized(tau: &[F64], x: F64) -> F64 {
-    crate::domain::chain(x, tau.len())
-        .iter()
-        .zip(tau)
-        .fold(F64::ZERO, |acc, (&w, &t)| acc + t * w)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `Σ_k τ_k w_k(x)`.
+    fn eval_linearized(tau: &[F64], x: F64) -> F64 {
+        crate::domain::chain(x, tau.len())
+            .iter()
+            .zip(tau)
+            .fold(F64::ZERO, |acc, (&w, &t)| acc + t * w)
+    }
 
     /// `Z_{R'}` vanishes on `R'` and nowhere else on `T'`'s low points; `τ_0 = Z_{R'}(1)`.
     #[test]

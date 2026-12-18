@@ -18,21 +18,21 @@ use crate::statement::Statement;
 use crate::transcript::Proof;
 
 /// A small circuit with the membership statement's shape: `root` is a Keccak-256 of `y`, the input.
-pub(crate) fn toy() -> Circuit {
+fn toy() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
     let digest = b.keccak256_64(&[&x[..], &x[..]].concat());
     b.finish(17, &public_words(&x, &digest))
 }
 
-pub(crate) fn toy_statement(x: &[u8; 32]) -> Statement {
+fn toy_statement(x: &[u8; 32]) -> Statement {
     Statement {
         y: *x,
         root: crate::statement::pair(x, x),
     }
 }
 
-pub(crate) fn toy_cells(circuit: &Circuit, x: &[u8; 32]) -> Vec<F64> {
+fn toy_cells(circuit: &Circuit, x: &[u8; 32]) -> Vec<F64> {
     let inputs: Vec<bool> = (0..256).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect();
     circuit.cells(&inputs)
 }
@@ -599,9 +599,14 @@ fn a_degenerate_copy_denominator_is_rejected() {
 fn the_sparse_mask_run_is_derived() {
     for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {
         let m = log_rows + 2;
-        let q = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE).unwrap().queries[0];
+        let q = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE)
+            .unwrap()
+            .queries[0];
         let r = mask_run(m) >> 3;
-        assert!(r.is_power_of_two() && r >= q + 2 && r / 2 < q + 2, "2^{log_rows} rows: |Q| = {q}");
+        assert!(
+            r.is_power_of_two() && r >= q + 2 && r / 2 < q + 2,
+            "2^{log_rows} rows: |Q| = {q}"
+        );
     }
     assert_eq!(layout::OOD_ANSWERS, 1);
     assert_eq!(mask_run(24), 1 << 11);

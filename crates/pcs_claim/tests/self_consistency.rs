@@ -41,14 +41,14 @@ fn stack(rng: &mut Rng, n: usize, n_lanes: usize, pattern: u64) -> Vec<F64> {
             4 => l % 2 == 1,
             5 => l == 0,
             6 => l != 0,
-            _ => rng.next_u64() % 3 == 0,
+            _ => rng.next_u64().is_multiple_of(3),
         };
         if zero {
             words[l * lane..(l + 1) * lane].fill(F64::ZERO);
         }
     }
     // A lane zero but for its last word: not all zero, so not flagged.
-    if pattern == 7 && n_lanes > 1 && rng.next_u64() % 2 == 0 {
+    if pattern == 7 && n_lanes > 1 && rng.next_u64().is_multiple_of(2) {
         let l = rng.next_u64() as usize % n_lanes;
         words[l * lane..(l + 1) * lane].fill(F64::ZERO);
         words[l * lane + lane - 1] = F64(1);
@@ -85,12 +85,36 @@ fn run(seed: u64, cases: usize, min_n: usize, max_n: usize) {
         for (c, proof) in claims.iter().zip(&want) {
             assert!(verify(&c.encode(), &wire_proof(proof)), "{at}: a proof verifies");
         }
-        assert_eq!(open_batch(&words, &kept, &claims, Codeword::Keep), want, "{at}: batched, kept");
-        assert_eq!(open_batch(&words, &kept, &claims[..3], Codeword::Free), want[..3], "{at}: batched, then freed");
-        assert_eq!(open_batch(&words, &kept, &claims[1..], Codeword::Free), want[1..], "{at}: batched, encoded again");
-        assert_eq!(open(&words, &kept, &claims[2], Codeword::Free), want[2], "{at}: alone, encoded again");
-        assert_eq!(open_batch(&words, &lean, &claims, Codeword::Free), want, "{at}: batched, never kept");
-        assert_eq!(open(&words, &lean, &claims[3], Codeword::Free), want[3], "{at}: alone, never kept");
+        assert_eq!(
+            open_batch(&words, &kept, &claims, Codeword::Keep),
+            want,
+            "{at}: batched, kept"
+        );
+        assert_eq!(
+            open_batch(&words, &kept, &claims[..3], Codeword::Free),
+            want[..3],
+            "{at}: batched, then freed"
+        );
+        assert_eq!(
+            open_batch(&words, &kept, &claims[1..], Codeword::Free),
+            want[1..],
+            "{at}: batched, encoded again"
+        );
+        assert_eq!(
+            open(&words, &kept, &claims[2], Codeword::Free),
+            want[2],
+            "{at}: alone, encoded again"
+        );
+        assert_eq!(
+            open_batch(&words, &lean, &claims, Codeword::Free),
+            want,
+            "{at}: batched, never kept"
+        );
+        assert_eq!(
+            open(&words, &lean, &claims[3], Codeword::Free),
+            want[3],
+            "{at}: alone, never kept"
+        );
     }
 }
 
@@ -103,5 +127,10 @@ fn small() {
 #[ignore]
 fn wide() {
     let env = |name: &str, default: usize| std::env::var(name).ok().map_or(default, |s| s.parse().expect(name));
-    run(env("SELF_SEED", 1) as u64, env("SELF_CASES", 40), env("SELF_MIN_N", 15), env("SELF_MAX_N", 22));
+    run(
+        env("SELF_SEED", 1) as u64,
+        env("SELF_CASES", 40),
+        env("SELF_MIN_N", 15),
+        env("SELF_MAX_N", 22),
+    );
 }

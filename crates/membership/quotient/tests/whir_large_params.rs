@@ -185,11 +185,17 @@ fn large_public_openings() {
         let proof = open(committed.words(), &committed, &claim, Codeword::Free);
         let proved = start.elapsed();
         let start = std::time::Instant::now();
-        assert!(pcs_claim::verify(&claim.encode(), &pcs_claim::wire_proof(&proof)), "n = {n}");
+        assert!(
+            pcs_claim::verify(&claim.encode(), &pcs_claim::wire_proof(&proof)),
+            "n = {n}"
+        );
         let verified = start.elapsed();
         let mut bad = claim.clone();
         bad.value += F192::ONE;
-        assert!(!pcs_claim::verify(&bad.encode(), &pcs_claim::wire_proof(&proof)), "n = {n}: a wrong value");
+        assert!(
+            !pcs_claim::verify(&bad.encode(), &pcs_claim::wire_proof(&proof)),
+            "n = {n}: a wrong value"
+        );
         // `formal/WhirBridge/Test/CheckPcs.lean`'s vector.
         out += &pcs_vector(&format!("public{n}"), &claim, &proof);
         println!(

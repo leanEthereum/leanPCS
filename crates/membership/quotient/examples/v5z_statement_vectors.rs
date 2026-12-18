@@ -332,7 +332,7 @@ fn prover_line(
         out,
         " {} {} {}",
         hex_hash(seed),
-        hex_hash(&randomness.key),
+        hex_hash(randomness.key()),
         stream.len()
     )
     .unwrap();

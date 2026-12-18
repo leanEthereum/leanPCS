@@ -188,7 +188,9 @@ pub fn double_poles(sigma: &[u32]) -> usize {
     for (c, &s) in sigma.iter().enumerate() {
         pred[s as usize] = c as u32;
     }
-    (0..sigma.len()).filter(|&c| owner(c).is_some() && owner(c) == owner(pred[c] as usize)).count()
+    (0..sigma.len())
+        .filter(|&c| owner(c).is_some() && owner(c) == owner(pred[c] as usize))
+        .count()
 }
 
 /// v5z's padding layout of a circuit: every row from `circuit.used_rows` on (the idle rows and the random rows'
@@ -210,23 +212,23 @@ pub fn padded_sigma(circuit: &Circuit) -> Vec<u32> {
     sigma
 }
 
-/// `B(α)` for the errors `errors` (each term's error times its nonzero constant, `Z_{R'}(1)` or `(Z'/Z_{P'})(p)`):
-/// `Σ_t e_t / Π_{c ∈ edges(t)} (α + ℓ(c))(α + ℓ(σ c))`, over `K` (a test of the derivation).
-pub fn errors_part(sigma: &[u32], errors: &[(Term, F64)], alpha: F64) -> F64 {
-    let cells = sigma.len();
-    errors.iter().fold(F64::ZERO, |acc, &(term, e)| {
-        let d = edges(term).into_iter().fold(F64::ONE, |d, c| {
-            d * (alpha + label(c, cells)) * (alpha + label(sigma[c] as usize, cells))
-        });
-        acc + e * d.inv()
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::circuit::{Builder, LOG_ROWS, PUBLIC_WORDS, Src, WORD_BITS, membership};
     use primitives::test_rng::Rng;
+
+    /// `B(α)` for the errors `errors` (each term's error times its nonzero constant, `Z_{R'}(1)` or `(Z'/Z_{P'})(p)`):
+    /// `Σ_t e_t / Π_{c ∈ edges(t)} (α + ℓ(c))(α + ℓ(σ c))`, over `K` (a test of the derivation).
+    fn errors_part(sigma: &[u32], errors: &[(Term, F64)], alpha: F64) -> F64 {
+        let cells = sigma.len();
+        errors.iter().fold(F64::ZERO, |acc, &(term, e)| {
+            let d = edges(term).into_iter().fold(F64::ONE, |d, c| {
+                d * (alpha + label(c, cells)) * (alpha + label(sigma[c] as usize, cells))
+            });
+            acc + e * d.inv()
+        })
+    }
 
     /// A small circuit: XORs, χ's and NOTs of a few inputs, its public words read from them.
     fn small() -> Circuit {
@@ -258,7 +260,7 @@ mod tests {
             .collect()
     }
 
-    /// The labels are `v5_timing`'s relabelling, a bijection of the cells onto `span(β_0 .. β_{m-1})`; a row's cells
+    /// The labels are a bijection of the cells onto `span(β_0 .. β_{m-1})`; a row's cells
     /// are `y, y + γ, y + 1, y + 1 + γ`.
     #[test]
     fn labels_are_a_bijection() {
@@ -278,7 +280,7 @@ mod tests {
         }
     }
 
-    /// The small circuit, in today's layout and in the padding layout, passes; random errors then give `B ≠ 0`.
+    /// The small circuit, in the circuit's own wiring and in the padding layout, passes; random errors then give `B ≠ 0`.
     #[test]
     fn small_circuit_errors_have_poles() {
         let circuit = small();
@@ -315,12 +317,18 @@ mod tests {
         let e = F64(rng.next_u64());
         for _ in 0..8 {
             let alpha = F64(rng.next_u64());
-            assert_eq!(errors_part(&sigma, &[(Term::Gate(r), e), (Term::Gate(s), e)], alpha), F64::ZERO);
-            assert_ne!(errors_part(&sigma, &[(Term::Gate(r), e), (Term::Gate(s), e + F64::ONE)], alpha), F64::ZERO);
+            assert_eq!(
+                errors_part(&sigma, &[(Term::Gate(r), e), (Term::Gate(s), e)], alpha),
+                F64::ZERO
+            );
+            assert_ne!(
+                errors_part(&sigma, &[(Term::Gate(r), e), (Term::Gate(s), e + F64::ONE)], alpha),
+                F64::ZERO
+            );
         }
     }
 
-    /// The membership circuit meets the condition, in today's layout (idle rows reading zero, the random rows) and in
+    /// The membership circuit meets the condition, in its own wiring (idle rows reading zero, the random rows) and in
     /// v5z's padding layout (every row from `used_rows` on four fixed points).
     #[test]
     fn membership_errors_have_their_own_poles_on_the_half_domain() {
@@ -328,7 +336,9 @@ mod tests {
         assert_eq!(circuit.rows.len(), 1 << LOG_ROWS);
         assert_eq!(PUBLIC_ROWS, PUBLIC_WORDS + 3);
         let padded = padded_sigma(&circuit);
-        let fixed = (4 * circuit.used_rows..padded.len()).filter(|&c| padded[c] as usize == c).count();
+        let fixed = (4 * circuit.used_rows..padded.len())
+            .filter(|&c| padded[c] as usize == c)
+            .count();
         assert_eq!(fixed, 4 * ((1 << LOG_ROWS) - circuit.used_rows));
         // V5.md §6's variant: a padding row's two `ṽ`-cells (`Y`, `V`) swapped by the wiring.
         let mut swapped = padded.clone();
@@ -338,7 +348,7 @@ mod tests {
         }
         let mut rng = Rng::new(0x5D);
         for (name, sigma) in [
-            ("today's layout", &circuit.sigma),
+            ("its own wiring", &circuit.sigma),
             ("padding layout", &padded),
             ("padding, Y <-> V", &swapped),
         ] {

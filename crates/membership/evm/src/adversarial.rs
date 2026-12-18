@@ -83,7 +83,9 @@ fn block_for(index: &Commitment, data: &[u8], log_rows: usize) -> PcsFrame {
     let (statement, proof) = parse(data);
     let mut block = PcsFrame::default();
     if let Ok((commitments, claims)) = verify(index, &statement, &proof, log_rows) {
-        pcs_claims(index, &commitments, &claims).iter().for_each(|claim| block.declare(claim.encode()));
+        pcs_claims(index, &commitments, &claims)
+            .iter()
+            .for_each(|claim| block.declare(claim.encode()));
     }
     block
 }
@@ -337,7 +339,10 @@ fn only_a_frame_of_pcs_claims_passes() {
     assert!(!passes(&data, &frame(&reversed)));
     assert!(!passes(&data, &frame(&claims[..2])));
     assert!(!passes(&data, &frame(&[vec![vec![0; 32]], claims.clone()].concat())));
-    assert!(passes(&data, &frame(&[claims.clone(), vec![vec![1]]].concat())), "a fourth claim, unread");
+    assert!(
+        passes(&data, &frame(&[claims.clone(), vec![vec![1]]].concat())),
+        "a fourth claim, unread"
+    );
 }
 
 /// The claims the contract checks are, byte for byte, the Rust verifier's, in order: no more, no other bytes. The
@@ -352,8 +357,10 @@ fn claims_are_the_rust_openings() {
             let data = random_calldata(&mut rng);
             let (statement, proof) = parse(&data);
             let (commitments, claims) = verify(&index, &statement, &proof, log_rows).expect("a reduction");
-            let expected: Vec<Vec<u8>> =
-                pcs_claims(&index, &commitments, &claims).iter().map(|claim| claim.encode()).collect();
+            let expected: Vec<Vec<u8>> = pcs_claims(&index, &commitments, &claims)
+                .iter()
+                .map(|claim| claim.encode())
+                .collect();
             let outcome = call(&deployed, &data, &PcsFrame::of(expected.iter().cloned()));
             assert_eq!(outcome.output, Some(VERIFIED.to_vec()));
             assert_eq!(outcome.claims, expected);
@@ -597,7 +604,10 @@ fn gas_by_opcode() {
         // masked layout), the wiring table's in `m`, the quotient table's in `m + 4`.
         let sizes: Vec<u64> = walk(&calling.code).calls.iter().map(|&(_, size)| size).collect();
         let vars = quotient::v5z::table_vars(log_rows);
-        let expected: Vec<u64> = [0, 1, 2].iter().map(|&k| evm_link::wire::claim_len(vars[k]) as u64).collect();
+        let expected: Vec<u64> = [0, 1, 2]
+            .iter()
+            .map(|&k| evm_link::wire::claim_len(vars[k]) as u64)
+            .collect();
         assert_eq!(sizes, expected);
         if log_rows == 22 {
             println!("difference: {}", totals[1] - totals[0]);

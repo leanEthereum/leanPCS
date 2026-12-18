@@ -105,7 +105,13 @@ pub fn claims_contract(log_rows: usize) -> Contract {
 /// The init code deploying `contract` (either of the two above) for the circuit committed as `index`, owned by
 /// `owner`: its creation code, then the constructor's three arguments.
 pub fn init_code(contract: &Contract, index: &Commitment, owner: Address) -> Vec<u8> {
-    [&creation_code(contract)[..], &index.root, &element_word(index.ood), owner.into_word().as_slice()].concat()
+    [
+        &creation_code(contract)[..],
+        &index.root,
+        &element_word(index.ood),
+        owner.into_word().as_slice(),
+    ]
+    .concat()
 }
 
 /// Deploy `contract` on `chain` for the circuit committed as `index`, owned by `owner`, by a transaction: its
@@ -236,7 +242,13 @@ pub fn calldata(statement: &Statement, proof: &Proof) -> Result<Vec<u8>, Transcr
 /// A statement and proof read back from the verifier's arguments ([`calldata`]'s inverse, without the frame's index).
 pub fn parse(arguments: &[u8]) -> (Statement, Proof) {
     assert_eq!(arguments.len(), CALLDATA_LEN - 1);
-    let scalar = |i: usize| element_of(arguments[SCALARS + SCALAR_BYTES * i..][..SCALAR_BYTES].try_into().unwrap());
+    let scalar = |i: usize| {
+        element_of(
+            arguments[SCALARS + SCALAR_BYTES * i..][..SCALAR_BYTES]
+                .try_into()
+                .unwrap(),
+        )
+    };
     let mut stream = Vec::new();
     for k in 0..2 {
         let root: [u8; 32] = arguments[COMMITMENT + 32 * k..][..32].try_into().unwrap();
@@ -373,7 +385,14 @@ mod tests {
             y: [0x11; 32],
             root: [0x22; 32],
         };
-        let expected = [NAME, &some.root, &element_bytes(some.ood), &statement.y, &statement.root].concat();
+        let expected = [
+            NAME,
+            &some.root,
+            &element_bytes(some.ood),
+            &statement.y,
+            &statement.root,
+        ]
+        .concat();
         assert_eq!(label(&some, &statement), expected);
         assert_eq!(NAME.len(), 14);
     }
@@ -454,7 +473,12 @@ mod tests {
         );
         let data = calldata(&statement, &degenerate).unwrap();
         let (claims_chain, claims_at) = deployed(&claims_contract(LOG_ROWS), &index);
-        assert!(claims_chain.call(claims_at, &data, &PcsFrame::default()).output.is_none());
+        assert!(
+            claims_chain
+                .call(claims_at, &data, &PcsFrame::default())
+                .output
+                .is_none()
+        );
         let (chain, address) = deployed(&contract(LOG_ROWS), &index);
         let honest = block_for(&index, &statement, &proof);
         assert!(chain.call(address, &data, &honest).output.is_none());
@@ -501,7 +525,11 @@ mod tests {
             assert!(!succeeds(&data, &block_of(&swapped)), "{i} {j}");
         }
         // Each claim on another commitment: `W`'s and `T`'s exchanged, the wiring claim on `W`.
-        for (k, root) in [(0, commitments.table.root), (1, commitments.witness.root), (2, commitments.witness.root)] {
+        for (k, root) in [
+            (0, commitments.table.root),
+            (1, commitments.witness.root),
+            (2, commitments.witness.root),
+        ] {
             let mut elsewhere = all.clone();
             elsewhere[k].root = root;
             assert!(!succeeds(&data, &block_of(&elsewhere)), "{k}");
@@ -546,7 +574,11 @@ mod tests {
                 assert!(!succeeds(&other, &honest), "{byte} {bit}");
                 let (statement, proof) = parse(&other[..CALLDATA_LEN - 1]);
                 let verifies = verify(&index, &statement, &proof, LOG_ROWS).is_ok();
-                assert_eq!(succeeds(&other, &block_for(&index, &statement, &proof)), verifies, "{byte} {bit}");
+                assert_eq!(
+                    succeeds(&other, &block_for(&index, &statement, &proof)),
+                    verifies,
+                    "{byte} {bit}"
+                );
             }
         }
     }
@@ -572,8 +604,16 @@ mod tests {
         assert!(!succeeds(&chain, &data[4..], &honest));
         assert!(!succeeds(&chain, &set_index_calldata(&index), &honest));
         assert!(!succeeds(&chain, &[], &honest));
-        assert!(chain.transact(CALLER, address, &data, U256::from(1), &honest).output.is_none());
-        assert_eq!(chain.transact(CALLER, address, &data, U256::ZERO, &honest).output, Some(VERIFIED.to_vec()));
+        assert!(
+            chain
+                .transact(CALLER, address, &data, U256::from(1), &honest)
+                .output
+                .is_none()
+        );
+        assert_eq!(
+            chain.transact(CALLER, address, &data, U256::ZERO, &honest).output,
+            Some(VERIFIED.to_vec())
+        );
         assert_eq!(chain.storage(address, INDEX_ROOT_SLOT), index.root);
         assert_eq!(chain.storage(address, INDEX_OOD_SLOT), element_word(index.ood));
 
@@ -592,9 +632,17 @@ mod tests {
         let none = PcsFrame::default();
         let set = set_index_calldata(&other_index);
         for (from, value) in [(CALLER, 0u64), (DEPLOYER, 0), (OWNER, 1)] {
-            assert!(chain.transact(from, address, &set, U256::from(value), &none).output.is_none());
+            assert!(
+                chain
+                    .transact(from, address, &set, U256::from(value), &none)
+                    .output
+                    .is_none()
+            );
         }
-        assert_eq!(chain.transact(OWNER, address, &set, U256::ZERO, &none).output, Some(vec![]));
+        assert_eq!(
+            chain.transact(OWNER, address, &set, U256::ZERO, &none).output,
+            Some(vec![])
+        );
         assert!(!succeeds(&chain, &data, &honest));
         assert!(succeeds(&chain, &data, &other_block));
     }
@@ -625,7 +673,12 @@ mod tests {
     /// contract's.
     #[test]
     fn v5z_bytecode_is_pinned() {
-        let hex = |code: &[u8]| -> String { primitives::hash::hash(code).iter().map(|b| format!("{b:02x}")).collect() };
+        let hex = |code: &[u8]| -> String {
+            primitives::hash::hash(code)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect()
+        };
         let codes = [hex(&contract(LOG_ROWS).code), hex(&claims_contract(LOG_ROWS).code)];
         assert_eq!(
             codes,
@@ -672,17 +725,32 @@ mod tests {
         );
         println!("FIELD_MUL  : {}", contract.field_muls);
         println!("KECCAK256  : {} (transcript), and one a claim", contract.hashes);
-        println!("claims     : {} declared (witness on W, wiring, copy on T)", block.claims().len());
-        println!("code       : {} bytes (EIP-170 limit 24,576)", grouped(contract.code.len() as u64));
+        println!(
+            "claims     : {} declared (witness on W, wiring, copy on T)",
+            block.claims().len()
+        );
+        println!(
+            "code       : {} bytes (EIP-170 limit 24,576)",
+            grouped(contract.code.len() as u64)
+        );
         println!("memory     : {} words", contract.memory_words);
         let gas = block.tx_gas(&data, outcome.execution);
         let piop = frame_tx_gas(&data, outcome.execution, &[], 0);
         println!();
         println!("Under EIP-8141 (EIP-7976's floor) with the EIP draft's pcs_gas, without FRAME_TX_INTRINSIC_COST");
-        println!("and the per-frame costs; the frame of PCS claims is {} bytes:", block.data().len());
+        println!(
+            "and the per-frame costs; the frame of PCS claims is {} bytes:",
+            block.data().len()
+        );
         println!("execution {}", grouped(outcome.execution));
-        println!("standard  {}  (16/4 a byte of calldata and frame, execution, pcs_gas)", grouped(gas.standard));
-        println!("floor     {}  (64 a byte of calldata and frame, pcs_gas)", grouped(gas.floor));
+        println!(
+            "standard  {}  (16/4 a byte of calldata and frame, execution, pcs_gas)",
+            grouped(gas.standard)
+        );
+        println!(
+            "floor     {}  (64 a byte of calldata and frame, pcs_gas)",
+            grouped(gas.floor)
+        );
         println!("gas       {}", grouped(gas.total));
         println!(
             "PIOP      {}  (the PIOP's frame alone: standard {}, floor {})",

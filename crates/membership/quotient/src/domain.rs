@@ -1,5 +1,7 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
-// file crates/flock/src/quotient/domain.rs: copied unchanged but for this header and the basis continued to `EXT_BASIS` vectors (`beta_ext`). MIT OR Apache-2.0; see AGENTS.md.
+// file crates/flock/src/quotient/domain.rs: copied unchanged but for this header, the basis continued to `EXT_BASIS`
+// vectors (`beta_ext`), and its row polynomial and coordinates left out (no caller since the earlier membership
+// protocol). MIT OR Apache-2.0; see AGENTS.md.
 //! The Cantor basis of `GF(2^64)`, its subspaces, and the additive transform between a polynomial's novel-basis
 //! coefficients and its values on a coset.
 
@@ -83,44 +85,6 @@ pub fn point(index: usize) -> F64 {
 /// `w_k(x)` for `k < count`: `w_0 = x`, `w_{k+1} = S(w_k)`.
 pub fn chain(x: F64, count: usize) -> Vec<F64> {
     std::iter::successors(Some(x), |&w| Some(s(w))).take(count).collect()
-}
-
-/// The constants `b` with `x_k = sum_j b[j - k] w_j(x)` the `k`-th coordinate of a point `x` of the span of the
-/// first `count` basis vectors: the inverse of `w_k(x) = sum_j beta[j - k] x_j`.
-pub fn coordinates(count: usize) -> Vec<F64> {
-    let mut b = vec![F64::ONE; count];
-    for d in 1..count {
-        b[d] = (1..=d).fold(F64::ZERO, |acc, e| acc + beta_ext()[e] * b[d - e]);
-    }
-    b
-}
-
-/// `tau` with `sum_k tau[k] w_k` the additive polynomial of degree `2^(m - 2)` vanishing on the span of
-/// `beta[2..m]`, the cells of role `X`.
-pub fn row_vanishing(m: usize) -> Vec<F64> {
-    // Unknowns `tau[0..m - 2]`, with `tau[m - 2] = 1`: one equation per `beta[j]`, as `w_k(beta[j]) = beta[j - k]`.
-    let n = m - 2;
-    let mut rows: Vec<Vec<F64>> = (2..m)
-        .map(|j| {
-            (0..=n)
-                .map(|k| if k <= j { beta_ext()[j - k] } else { F64::ZERO })
-                .collect()
-        })
-        .collect();
-    for col in 0..n {
-        let pivot = (col..n).find(|&r| !rows[r][col].is_zero()).expect("a pivot");
-        rows.swap(col, pivot);
-        let inverse = rows[col][col].inv();
-        rows[col].iter_mut().for_each(|x| *x *= inverse);
-        for r in 0..n {
-            let factor = rows[r][col];
-            if r != col && !factor.is_zero() {
-                let pivot_row = rows[col].clone();
-                rows[r].iter_mut().zip(&pivot_row).for_each(|(x, &p)| *x += factor * p);
-            }
-        }
-    }
-    (0..n).map(|k| rows[k][n]).chain([F64::ONE]).collect()
 }
 
 /// What the transform moves: the field, or its extension.
@@ -305,7 +269,7 @@ mod tests {
     use primitives::test_rng::Rng;
 
     /// The transform inverts itself and agrees with direct evaluation, on a coset; a sum over the subspace is the
-    /// top coefficient; and the row polynomial vanishes exactly on the `X` cells.
+    /// top coefficient.
     #[test]
     fn transform_matches_the_basis() {
         let mut rng = Rng::new(0xD0);
@@ -329,17 +293,6 @@ mod tests {
             assert_eq!(data, coeffs);
         }
 
-        let tau = row_vanishing(m);
-        let b = coordinates(m);
-        for i in 0..1usize << m {
-            let w = chain(point(i), m);
-            let v = (0..m - 1).fold(F64::ZERO, |acc, k| acc + tau[k] * w[k]);
-            assert_eq!(v.is_zero(), i % 4 == 0);
-            for k in 0..m {
-                let x = (k..m).fold(F64::ZERO, |acc, j| acc + b[j - k] * w[j]);
-                assert_eq!(x, F64(((i >> k) & 1) as u64));
-            }
-        }
         // The basis is a Cantor basis, as `formal/quotient`'s `CantorBasis` asks.
         assert_eq!(beta()[0], F64::ONE);
         assert!((0..BASIS - 1).all(|k| s(beta()[k + 1]) == beta()[k]));

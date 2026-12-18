@@ -1,8 +1,8 @@
 // Part of this repository. Moved here, unchanged, from the earlier membership protocol's `protocol.rs`.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! The prover's polynomial kernels in the novel basis (`crate::domain`): products and quotients by the variable
-//! ([`mul_x`], [`div_x`]), evaluations of interleaved polynomials ([`evaluate_interleaved`]), and the accumulation of
-//! `K`-columns into `E`-limbs ([`add_mixed`]). Used by v5z's prover ([`crate::v5z::prover`]) and by
+//! ([`mul_x`], [`div_x`]), evaluations of interleaved polynomials (`evaluate_interleaved`), and the accumulation of
+//! `K`-columns into `E`-limbs (`add_mixed`). Used by v5z's prover ([`crate::v5z::prover`]) and by
 //! `crates/leanvm/rec`'s.
 
 use primitives::field::{F64, F192, F192Unreduced};
@@ -14,7 +14,7 @@ const COPY_RUN: usize = 1 << 16;
 
 /// `low(j)`, the lowest power of two in `j > 0`.
 fn low(j: usize) -> usize {
-    j & j.wrapping_neg()
+    j.isolate_lowest_one()
 }
 
 /// `x F` in the novel basis, `F` of `f.len() = 2^k` coefficients: the product's first `2^k` coefficients into `out`,
@@ -37,7 +37,11 @@ pub fn mul_x(f: &[F64], out: &mut [F64]) -> F64 {
 /// Coefficient `j < f.len()` of [`mul_x`]'s product.
 #[inline(always)]
 pub(crate) fn mul_x_word(f: &[F64], j: usize) -> F64 {
-    if j == 0 { F64::ZERO } else { f[j - 1] + f[j + low(j) - 1] }
+    if j == 0 {
+        F64::ZERO
+    } else {
+        f[j - 1] + f[j + low(j) - 1]
+    }
 }
 
 /// `F` and `r` with `G = x F + r`, `G` of `g.len() = 2^k` coefficients in the novel basis: `F`'s coefficients into
@@ -59,7 +63,11 @@ pub fn div_x(g: &[F64], out: &mut [F64]) -> F64 {
         // SAFETY: a level writes the words `j − 1`, `low(j) = step`, each once, and reads only words of larger
         // `low`, written by the levels before.
         unsafe {
-            let above = if j + step < len { *ptr.add(j + step - 1) } else { F64::ZERO };
+            let above = if j + step < len {
+                *ptr.add(j + step - 1)
+            } else {
+                F64::ZERO
+            };
             *ptr.add(j - 1) = g[j] + above;
         }
     };
@@ -92,7 +100,10 @@ pub(crate) fn evaluate_interleaved(coeffs: &[F64], step: usize, digits: &[F192])
     let d = digits.len();
     // A committed table may hold fewer words, its trailing zero lanes left out (`opening::commit`): the rest zero.
     let len = coeffs.len();
-    assert!(len <= step << d && len.is_multiple_of(step), "the leading words of the {step} polynomials");
+    assert!(
+        len <= step << d && len.is_multiple_of(step),
+        "the leading words of the {step} polynomials"
+    );
     // `t[i]` the product of the digits at `i`'s bits.
     let tensor = |digits: &[F192]| {
         let mut t = vec![F192::ONE];
@@ -138,7 +149,10 @@ pub(crate) fn add_mixed(q: [&mut [F64]; 3], terms: &[(F192, &[F64])]) {
             for (c, f) in &terms {
                 acc.add(c, Kx8::load(&f[base + s..]));
             }
-            for (q, l) in [&mut q0[..], &mut q1[..], &mut q2[..]].into_iter().zip(acc.reduce().limbs()) {
+            for (q, l) in [&mut q0[..], &mut q1[..], &mut q2[..]]
+                .into_iter()
+                .zip(acc.reduce().limbs())
+            {
                 (Kx8::load(&q[s..]) + l).store_to(&mut q[s..]);
             }
         }
@@ -206,8 +220,16 @@ mod tests {
             evaluate_interleaved(committed.words(), 4, &digits[2..m]),
             evaluate_interleaved(&table, 4, &digits[2..m])
         );
-        assert_eq!(evaluate_interleaved(committed.words(), 1, &digits), evaluate_interleaved(&table, 1, &digits));
-        let point: Vec<F192> = (0..m).map(|_| F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64())).collect();
-        assert_eq!(opening::evaluate(committed.words(), &point), opening::evaluate(&table, &point));
+        assert_eq!(
+            evaluate_interleaved(committed.words(), 1, &digits),
+            evaluate_interleaved(&table, 1, &digits)
+        );
+        let point: Vec<F192> = (0..m)
+            .map(|_| F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64()))
+            .collect();
+        assert_eq!(
+            opening::evaluate(committed.words(), &point),
+            opening::evaluate(&table, &point)
+        );
     }
 }

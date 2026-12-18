@@ -25,7 +25,10 @@ fn naive(words: &[F64], point: &[F192]) -> F192 {
 }
 
 fn opens(words: &[F64], commitment: &Commitment, claim: &PcsClaim) -> bool {
-    verify(&claim.encode(), &wire_proof(&open(words, commitment, claim, Codeword::Free)))
+    verify(
+        &claim.encode(),
+        &wire_proof(&open(words, commitment, claim, Codeword::Free)),
+    )
 }
 
 #[test]
@@ -172,7 +175,8 @@ fn false_claims_and_altered_proofs_are_rejected() {
     // A false claim cannot be opened by the honest prover: its proof does not verify.
     let mut false_claim = claim.clone();
     false_claim.value += F192::ONE;
-    let forged = std::panic::catch_unwind(|| wire_proof(&open(committed.words(), &committed, &false_claim, Codeword::Free)));
+    let forged =
+        std::panic::catch_unwind(|| wire_proof(&open(committed.words(), &committed, &false_claim, Codeword::Free)));
     if let Ok(forged) = forged {
         assert!(!verify(&false_claim.encode(), &forged));
     }
@@ -218,10 +222,16 @@ fn leading_lanes_commit_and_open_as_the_whole_stack() {
             let claim = committed.claim(point.clone(), evaluate_lanes(leading, &point));
             assert_eq!(claim.value, naive(&full, &point));
             assert_eq!(claim, whole.claim_at(point.clone()));
-            assert!(opens(leading, &committed, &claim), "an opening at {lanes} lanes (codeword kept: {keep})");
+            assert!(
+                opens(leading, &committed, &claim),
+                "an opening at {lanes} lanes (codeword kept: {keep})"
+            );
             let mut wrong = claim.clone();
             wrong.value += F192::ONE;
-            assert!(!verify(&wrong.encode(), &wire_proof(&open(leading, &committed, &claim, Codeword::Free))));
+            assert!(!verify(
+                &wrong.encode(),
+                &wire_proof(&open(leading, &committed, &claim, Codeword::Free))
+            ));
         }
     }
 }
@@ -275,7 +285,12 @@ fn zero_lanes_left_out_change_no_proof() {
             "the empty slots' lanes flagged"
         );
         if keep {
-            let kept = committed.codeword.lock().expect("the codeword").as_ref().map(|kept| kept.words.len());
+            let kept = committed
+                .codeword
+                .lock()
+                .expect("the codeword")
+                .as_ref()
+                .map(|kept| kept.words.len());
             assert_eq!(
                 kept,
                 Some(48 << (n - LANE_FOLD + LOG_INV_RATE)),
@@ -327,8 +342,17 @@ fn openings_survive_a_poisoned_codeword_lock() {
         assert!(poison.is_err() && committed.commitment.codeword.is_poisoned());
         let claim = committed.claim_at(rng.ext_vec(n));
         let proof = open(&committed.words, &committed, &claim, Codeword::Keep);
-        assert!(verify(&claim.encode(), &wire_proof(&proof)), "kept (codeword taken: {take})");
-        assert!(opens(committed.words(), &committed, &claim), "freed (codeword taken: {take})");
-        assert!(opens(committed.words(), &committed, &committed.claim_at(rng.ext_vec(n))), "after (codeword taken: {take})");
+        assert!(
+            verify(&claim.encode(), &wire_proof(&proof)),
+            "kept (codeword taken: {take})"
+        );
+        assert!(
+            opens(committed.words(), &committed, &claim),
+            "freed (codeword taken: {take})"
+        );
+        assert!(
+            opens(committed.words(), &committed, &committed.claim_at(rng.ext_vec(n))),
+            "after (codeword taken: {take})"
+        );
     }
 }
