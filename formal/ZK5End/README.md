@@ -477,3 +477,10 @@ witness answered by a proof or `none`), of at most `k` requests and `Q` calls of
   prover would run against programmed edges it cannot see privately (and the distinguisher chooses its witness after
   the earlier proofs); with the earlier proofs real, the pre-proof phase is a computation of the model and every
   emulated programming is checked only against edges fixed before its simulated proof drew its randomness.
+
+**Simulation-extractability** (library `SE5`, `formal/SE5`) reuses the private emulation (`layerF`, `emulF`), the
+coupling `close_core` and the flag's bound `flag_call_le`: an adversary with simulated proofs of statements of its
+choice (no witness, `simulator5` on every request) is run, with its record of calls (`V5z.SE.shadow`) and the verifier,
+as one free program; its emulation is a knowledge-soundness adversary, and where the challenge proof's verification
+calls no programmed edge the verdict is replayed on the real permutation (`V5z.End.simulationExtractable`, no
+hypothesis; [`docs/membership/V5Z.md`](../../docs/membership/V5Z.md) §4.1).

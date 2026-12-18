@@ -19,7 +19,8 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
   yet had its adversarial review.
 - **The Lean**: `formal/` states and proves both deployed lines: v5z (knowledge soundness with no hypothesis, the
   contract = the verifier, completeness and zero knowledge over plain WHIR under one evaluated hypothesis,
-  `WiringCheck5`) and the recursion (π2v4 over π1-rec4); `formal/V5z` gathers v5z's end theorems (`V5z.End.*`). The
+  `WiringCheck5`; simulation-extractability with the challenge proof verified without the simulator's programmed
+  edges, no hypothesis, `formal/SE5`) and the recursion (π2v4 over π1-rec4); `formal/V5z` gathers v5z's end theorems (`V5z.End.*`). The
   superseded membership protocol's proofs stay in `formal/` and build (v5z's and the leanVM line's proofs import parts
   of them). What the port leaves: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
 
@@ -169,7 +170,7 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   witness from their answers (a pair outside the relation gives `false` in both worlds), receives the proof and makes
   `Q` more calls; within `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre ≤ 2^64`
   (`V5z.End.zeroKnowledge_plainWhir_pre_exists`); it contains the one-proof statement (`V5z.End.zeroKnowledge_of_pre`).
-  **For several proofs under one `π`** (`V5z.End.zeroKnowledge_plainWhir_multi`, `ZeroKnowledgeMulti5`, `ZK5End/MultiDefs.lean`, the same one hypothesis): the distinguisher interleaves its calls of `π`, `π⁻¹` with up to `k` requests for proofs of statements and witnesses of its choice (a pair outside the relation answered `none` in both worlds), each answered by the deployed prover with fresh coins, or in the ideal world by `simulator5`, all simulations sharing one `progOracle` state; within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, `N = 2 Q + k · 2^32 ≤ 2^64` (`V5z.Multi.ζMulti`; a hybrid over the proofs, each step the pre-proof theorem, the later simulated proofs' programming kept privately in its post-proof phase). None covers simulation-extractability. Completeness and zero knowledge
+  **For several proofs under one `π`** (`V5z.End.zeroKnowledge_plainWhir_multi`, `ZeroKnowledgeMulti5`, `ZK5End/MultiDefs.lean`, the same one hypothesis): the distinguisher interleaves its calls of `π`, `π⁻¹` with up to `k` requests for proofs of statements and witnesses of its choice (a pair outside the relation answered `none` in both worlds), each answered by the deployed prover with fresh coins, or in the ideal world by `simulator5`, all simulations sharing one `progOracle` state; within `k · ((N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-108)`, `N = 2 Q + k · 2^32 ≤ 2^64` (`V5z.Multi.ζMulti`; a hybrid over the proofs, each step the pre-proof theorem, the later simulated proofs' programming kept privately in its post-proof phase). **Simulation-extractability** (`V5z.End.simulationExtractable`, `simulationExtractable_exists`, `formal/SE5`, **no hypothesis**): an adversary given the index commitment interleaves at most `Q` calls of `π`, `π⁻¹` with at most `k` requests for simulated proofs of statements of its choice (any statement, no witness, answered by `simulator5`; every call answered by `progOracle` from one state); it wins if the verifier accepts its statement and proof, **none of the verifier's calls is answered by a programmed edge**, and the straight-line extractor `extractor5` finds no witness from the setup's evaluations and the record of the experiment's calls of `π`, `π⁻¹` (the adversary's, the simulator's own and the verifier's, without those a programmed edge answered; no programmed edge, coin or fake table of the simulator); no freshness is asked; within `(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` for `Q + k · 2^32 ≤ 2^63` (the private emulation of the programming is a knowledge-soundness adversary of `Q + k · Csim + QV` calls). Not covered: the fully programmable notion, where the challenge proof may verify through a programmed edge: strong simulation-extractability fails there (a simulated proof's index opening can be re-proved), weak is not proved ([`V5Z.md`](docs/membership/V5Z.md), §4.1). Completeness and zero knowledge
   are stated for one sampler and one prover run (`V5z.End.samplers_eqd`, `completeness_shared`). The deployed coins
   (ChaCha12 under a Keccak-256 KDF, `RunCoins.ofKey`) are proved read from the keystream at distinct positions, the
   deployed proof the theorems' proof of the words read (`V5z.End.deployed_coins`, `enc_injective`, `deployed_prove`),
@@ -246,7 +247,8 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - What the Lean port leaves, by line: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
 - Membership (v5z): an adversarial review (soundness, zero knowledge, the contract, the prover); `bench.sh`'s
   figures for v5z; in Lean, `WiringCheck5` by a kernel proof (it is evaluated), zero knowledge's floor `2^-89`;
-  simulation-extractability.
+  simulation-extractability in the fully programmable notion (the challenge proof verified through programmed edges:
+  weak not proved, strong false; [`V5Z.md`](docs/membership/V5Z.md) §4.1).
 - leanVM in Lean: the model gap (π2's circuit computes π1's Fiat–Shamir at the real Keccak-f[1600], π1's theorems are
   in the random-permutation model); the compiler's IV uniformity (`RecCompose.PatchChecked`) and `IvChecked` at other
   setup commitments; closed bounds at other shapes than the reference ([`formal/README.md`](formal/README.md),

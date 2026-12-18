@@ -30,7 +30,7 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
 * `simulationExtractable`, `simulationExtractable_exists`, `seExperiment5_view` (`SE5`): simulation-extractability
   with **no hypothesis**, the challenge proof verified without the simulator's programmed edges; error
   `(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` for `Q + k · 2^32 ≤ 2^63` (`k` simulated proofs, `Q` calls). Not
-  covered: a challenge proof whose verification passes through a programmed edge (`docs/membership/V5Z.md` §6).
+  covered: a challenge proof whose verification passes through a programmed edge (`docs/membership/V5Z.md` §4.1).
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
 * `completeness`, `completenessBound` (`Completeness5`): the honest prover is rejected with probability at most
   `2^-166`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
@@ -383,7 +383,8 @@ answered by a programmed edge** (`touched = false`), and the straight-line extra
 soundness's) finds no witness, reading the setup's evaluations and the record of the experiment's calls of `π`,
 `π⁻¹`: the adversary's, the simulator's own and the verifier's, the first of each per direction, without the calls a
 programmed edge answered (it reads no programmed edge, no coin of the simulator, no fake table). No freshness is
-asked: a simulated proof verifies only through its programmed leaves, so returning one does not win. Error
+asked: a simulated proof's `W` and `T` openings verify through their programmed leaves, so returning it does not win
+(but for a programmed input called before its programming, the coupling's flag). Error
 `V5z.SE.seErr k Q`: knowledge soundness's `ksBound5` at `Q + k · Csim + QV` calls, plus the private emulation's
 coupling (`Qπ · k · Pmax · cInv`) and the simulated proofs' bad programming (`(Q + (Csim + Pmax) k) · βcall`).
 Proof: the private emulation of the programming (`V5z.Multi.layerF`) is a knowledge-soundness adversary
@@ -394,12 +395,12 @@ is the adversary's transcript.
 **Scope.** Not covered: the fully programmable notion, where the challenge proof may verify through a programmed edge
 (an opened leaf of a simulated proof reused in the challenge proof); there the reduction to knowledge soundness does
 not apply and the needed extraction argument in the programmed model is not proved. Strong simulation-extractability
-fails in that notion (`docs/membership/V5Z.md` §6). -/
+fails in that notion (`docs/membership/V5Z.md` §4.1). -/
 theorem simulationExtractable : V5z.SE.SimulationExtractable5 V5z.SE.seErr :=
   V5z.SE.simulationExtractable
 
 /-- **`simulationExtractable` with its error in closed form** (`V5z.SE.seErr_le`): for `Q + k · 2^32 ≤ 2^63`,
-`(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` (about `2^-103` at `Q = 2^23`, `k = 0`; `2^-62` at `Q = 2^63`). No
+`(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234` (about `2^-103` at `Q = k = 0`, `2^-63` at `Q = 2^63`). No
 hypothesis. -/
 theorem simulationExtractable_exists :
     ∃ ε : ℕ → ℕ → ℝ≥0∞,

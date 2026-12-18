@@ -22,7 +22,10 @@ hypothesis, `WiringCheck5` (the `b` correction's denominator a nonzero quadratic
 after it, and with a pre-proof phase (`V5z.End.zeroKnowledge_plainWhir_pre`: `Qpre` calls before the proof, the
 statement and witness chosen from them; the bound at `N = Q + Qpre`, constant `2^-109`), and for several proofs
 under one `π` (`V5z.End.zeroKnowledge_plainWhir_multi`: up to `k` proof requests interleaved with the calls, the
-simulations sharing one state; `k` times the pre-proof bound at `N = 2 Q + k · 2^32`, constant `2^-108`). Completeness and zero
+simulations sharing one state; `k` times the pre-proof bound at `N = 2 Q + k · 2^32`, constant `2^-108`).
+Simulation-extractability is proved with no hypothesis, the challenge proof verified without the simulator's
+programmed edges (`V5z.End.simulationExtractable`: `(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234`, `k` simulated proofs).
+Completeness and zero
 knowledge are stated for one coin sampler and one prover run (`V5z.End.samplers_eqd`,
 `completeness_shared`); the deployed coins (ChaCha12 under a Keccak-256 KDF, `RunCoins.ofKey`) are proved read from the
 keystream at distinct positions (`deployed_coins`, `enc_injective`, `deployed_prove`) and the deployed prover zero
@@ -33,7 +36,10 @@ What remains:
 - **`WiringCheck5`** by a kernel proof (the kernel cannot run the transforms of `2^24` points it takes).
 - **Zero knowledge's floor** `2^-89`: the grinding of `λ` charged on the reductions' calls after the tested table's
   commitment (`formal/ZK5End/README.md`, "The bound").
-- Simulation-extractability (the superseded protocol also lacks a pre-proof phase and several proofs).
+- Simulation-extractability in the fully programmable notion: a challenge proof verified through the simulator's
+  programmed edges (weak not proved, strong false; [`membership/V5Z.md`](membership/V5Z.md) §4.1). With the challenge
+  proof verified without them it is proved, with no hypothesis (`V5z.End.simulationExtractable`, `formal/SE5`). The
+  superseded protocol lacks a pre-proof phase, several proofs and simulation-extractability.
 
 ## Membership, superseded (`pcs-quotient-kc3`)
 

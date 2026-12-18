@@ -26,7 +26,7 @@ accepts, **none of its calls is answered by a programmed edge**, and the extract
 asked: a simulated proof verifies only through programmed edges (its opened leaves), so returning one, or any proof
 whose verification passes through the simulator's programming, does not win. This is simulation-extractability with
 the challenge proof verified on the permutation's own edges (the model in which the programming is observable to
-the verifier of the challenge proof); see `docs/membership/V5Z.md` §6 for why the fully programmable notion is not
+the verifier of the challenge proof); see `docs/membership/V5Z.md` §4.1 for why the fully programmable notion is not
 reached by this reduction.
 
 * `SESpec`, `SEAdv5`, `sePiCost`, `seReqCost`: the adversary's oracles, its type, its two costs;
