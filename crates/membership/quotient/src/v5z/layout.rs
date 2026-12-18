@@ -165,6 +165,21 @@ pub unsafe fn data_columns(t: *mut F64, m: usize) -> [[Column; 3]; 3] {
     std::array::from_fn(|c| std::array::from_fn(|l| unsafe { Column::new(t, m, LIMB_SLOT[l], 8 * c, 8) }))
 }
 
+/// The runs of `T` (a slot `f`, partner bit `a` and group `g`, `2^{x''bits}` words) that hold no data and only sparse
+/// masks: written at their first [`mask_run`] positions alone ([`kernel_masks`]; [`put_b1`] writes word 0 of three of
+/// them), the rest zero. Every run of the groups `MASK_GROUPS ..` but the data's, the slots `f < 3` at `a = 0` of the
+/// groups `.. 24` ([`data_columns`]).
+pub fn sparse_runs(m: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
+    let run = 1usize << kernel_bits(m);
+    (MASK_GROUPS..32).flat_map(move |g| {
+        (0..2).flat_map(move |a| {
+            (0..4)
+                .filter(move |&f| !(a == 0 && f < 3 && g < 24))
+                .map(move |f| kernel_index(m, f, a, g, 0)..kernel_index(m, f, a, g, 0) + run)
+        })
+    })
+}
+
 /// `P`'s digit 1, the constant `B_1 = b1`: word 0 of group 24's limb slots.
 pub fn put_b1(m: usize, t: &mut [F64], b1: [F64; 3]) {
     for (l, &f) in LIMB_SLOT.iter().enumerate() {

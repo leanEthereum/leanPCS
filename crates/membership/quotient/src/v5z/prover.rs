@@ -180,11 +180,13 @@ mod cheat {
 #[cfg(test)]
 use super::tests::cheat;
 
-/// Whether the prover keeps `W`'s and `T`'s codewords from their commitments for their openings (which then do not
-/// re-encode: about 0.3 s less at `2^22` rows on four threads, `T`'s codeword `2^29` words, 4 GiB, more memory). On,
-/// but for `V5Z_KEEP_CODEWORDS=0`. The proofs are the same either way.
+/// Whether the prover keeps `W`'s and `T`'s codewords from their commitments for their openings, which then read
+/// their queried rows rather than encode them again. Off, but for `V5Z_KEEP_CODEWORDS=1`: kept, `T`'s codeword
+/// (`2^29` words, 4 GiB) and `W`'s (1 GiB) take the prover's peak from about 6 to 11 GiB at `2^22` rows, and the
+/// time they save at the openings their commitments spend mapping them (a cold proof is no faster). The proofs are
+/// the same either way.
 pub fn keep_codewords() -> bool {
-    std::env::var("V5Z_KEEP_CODEWORDS").map_or(true, |v| v != "0")
+    std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
 
 /// `(c_0 + c_1 Y + c_2 Y^2)(1 + Y)`, the product by `Y^3`, limbwise.
@@ -454,7 +456,12 @@ fn quotient_data(
     let n = qc[0].len();
     let (m, np) = (n.trailing_zeros() as usize, n / 2);
     let a2 = alpha * alpha;
-    let mut t_words = tracing::info_span!("T alloc").in_scope(|| pcs_claim::FreshWords::new(1 << (m + 4)));
+    let mut t_words = tracing::info_span!("T alloc").in_scope(|| {
+        let mut t = pcs_claim::FreshWords::new(1 << (m + 4));
+        // The runs of a few mask words on small pages: on huge ones they would map 2 MiB for each 16 KiB.
+        layout::sparse_runs(m).for_each(|run| t.small_pages(run));
+        t
+    });
     // SAFETY: `t_words` outlives the columns (dropped before it is returned), of distinct slots and groups; while
     // they live, `t_words` is not touched but through them (a `&mut` reborrow of it would invalidate their pointer).
     let [t_q0, t_q1, t_p] = unsafe { layout::data_columns(t_words.as_mut_ptr(), m) };

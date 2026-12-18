@@ -376,6 +376,23 @@ impl FreshWords {
         }
     }
 
+    /// Leave the words `range` on the system's small pages: a run of which only a few words are written (the rest
+    /// zero, never touched), which a transparent huge page would map whole for them. A hint: no word changes.
+    pub fn small_pages(&mut self, range: std::ops::Range<usize>) {
+        assert!(range.start <= range.end && range.end <= self.len);
+        #[cfg(target_os = "linux")]
+        {
+            const PAGE: usize = 4096;
+            // The whole small pages inside the range.
+            let start = (self.words as usize + range.start * size_of::<F64>()).next_multiple_of(PAGE);
+            let end = (self.words as usize + range.end * size_of::<F64>()) / PAGE * PAGE;
+            if start < end {
+                // SAFETY: inside the mapping; a hint, whose failure changes no word.
+                unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_NOHUGEPAGE) };
+            }
+        }
+    }
+
     /// The words' base pointer, not derived from a borrow of the whole table (for writers that split it, such as
     /// `crates/membership/quotient`'s `T` columns: no `&mut` of the table may be made while they write).
     pub fn as_mut_ptr(&mut self) -> *mut F64 {
