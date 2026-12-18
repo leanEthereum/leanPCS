@@ -10,7 +10,11 @@
 //! The tests check the document's construction (Lemma 3) on real WHIR encodings: the rows a plain opening shows and
 //! its first six round polynomials are section 1's, and for a data difference `δ` with `δ(p) = 0` the construction
 //! gives a mask difference `ρ` with `V(embed(δ) + ρ) = 0`. The PCS is leanPCS ([`crate::lean_pcs`]): the openings,
-//! and the first-level query counts `|Q|` the constructions stay inside (`289` at `2^28` words, so `r = 9`).
+//! and the first-level query counts `|Q|` the constructions stay inside (`289` at `2^28` words, so `r = 9`). Section 4
+//! of the tests (adopted from the adversarial review of the switch to leanPCS) checks the constructions at v5z's
+//! smallest sizes, the whole opening (every message, root, grind and row equal at the same coins, only level 0's
+//! sibling digests differing), that an unopened row's first sponge block is free given the view, and, ignored, the
+//! constructions at a real v5z proof's coins (`quotient`'s `v5z_level0_coins` writes them).
 
 use primitives::field::{F64, F192};
 
@@ -473,6 +477,9 @@ mod tests {
         point: Vec<F192>,
         /// Distinct query positions.
         queries: Vec<usize>,
+        /// If set, the last query is a position the opening does not open: stage 2 makes its row these `64` words
+        /// (by lane) instead of zero, the view otherwise cancelled (an unopened row is free given the view).
+        moved: Option<Vec<F64>>,
     }
 
     /// Lemma 3: `Δ = embed(δ) + ρ` with `V(Δ) = 0`, for `δ(p) = 0`.
@@ -572,8 +579,10 @@ mod tests {
         let ws: Vec<Vec<F64>> = c.queries.iter().map(|&pi| sub.at(F64(pi as u64))).collect();
         let q = c.queries.len();
         let b_at = |t: &[F64], s: usize, k: usize| novel_eval(&t[at(s, half)..at(s, 2 * half)], &ws[k][..d - 1]);
+        // The row at the last query moved to `c.moved`, if set; the others zero.
+        let moved = |k: usize| c.moved.as_ref().filter(|_| k + 1 == q);
         let targets: Vec<Vec<F64>> = (0..64)
-            .map(|s| (0..q).map(|k| ws[k][d - 1] * b_at(&t, s, k)).collect())
+            .map(|s| (0..q).map(|k| ws[k][d - 1] * b_at(&t, s, k) + moved(k).map_or(F64::ZERO, |m| m[s])).collect())
             .collect();
         let vand: Vec<Vec<F64>> = (0..q)
             .map(|k| {
@@ -602,7 +611,7 @@ mod tests {
             }
         }
         for (i, &b) in basis_s.iter().enumerate() {
-            for k in 0..q {
+            for k in (0..q).filter(|&k| moved(k).is_none()) {
                 let a_val = novel_eval(&t[at(b, 0)..at(b, half)], &ws[k][..d - 1]);
                 assert_eq!(a_val, targets[b][k], "basis lane {i} meets its rows");
             }
@@ -644,7 +653,10 @@ mod tests {
             .collect();
         // U: degree < 2^r, vanishing on the queries, U(z_{k,lo}) != 0 for every k.
         let r = (q + 1).next_power_of_two().trailing_zeros() as usize;
-        assert!(r < d - 1, "room for the high part");
+        assert!(
+            r < d - 1 && 3 * z.len() <= 1 << (d - 1 - r),
+            "room for the high part: 3 K-equations an answer"
+        );
         let umat: Vec<Vec<F64>> = (0..q)
             .map(|k| {
                 (0..1usize << r)
@@ -716,6 +728,7 @@ mod tests {
             z,
             point: embed_point(&p),
             queries,
+            moved: None,
         }
     }
 
@@ -930,15 +943,15 @@ mod tests {
         n
     }
 
-    /// Rows `[query][lane]` of the PCS's encoding (re-indexed so that lane `u` is at `u`), checked against [`novel_eval`].
+    /// Rows `[query][lane]` of the PCS's encoding (re-indexed so that lane `u` is at `u`: the codeword leads with the
+    /// last lane), checked against [`novel_eval`] at the first query. (The orientation is not inferred from the rows:
+    /// rows the construction made zero read the same either way.)
     fn lane_rows(t: &[F64], n: usize, queries: &[usize], sub: &Subspace) -> Vec<Vec<F64>> {
         let rows = pcs::whir::encoded_rows(t, n, LANE_FOLD, LOG_INV_RATE, queries);
         let w = sub.at(F64(queries[0] as u64));
-        let want = novel_eval(lane(t, n, 3), &w);
-        if rows[0][3] == want {
-            return rows;
+        for u in [3usize, 60] {
+            assert_eq!(rows[0][63 - u], novel_eval(lane(t, n, u), &w), "encoded_rows: lane {u} at index {}", 63 - u);
         }
-        assert_eq!(rows[0][60], want, "encoded_rows: lane u at index u or 63 - u");
         rows.into_iter().map(|r| r.into_iter().rev().collect()).collect()
     }
 
@@ -1025,6 +1038,8 @@ mod tests {
         z: Vec<Vec<F192>>,
         point: Vec<F192>,
         queries: Vec<usize>,
+        /// As [`Coins::moved`].
+        moved: Option<Vec<F64>>,
     }
 
     /// The kernel layout's construction (`docs/ZK_PLAIN_WHIR.md` §9, Lemma 6): `Δ = δ + ρ` with `ρ` a mask (in every
@@ -1197,7 +1212,10 @@ mod tests {
             })
         };
         let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
-        assert!(r + 4 <= xb, "room for the high part");
+        assert!(
+            r < xb && 3 * c.z.len() <= 1 << (xb - r),
+            "room for the high part: 3 K-equations an answer"
+        );
         let vand: Vec<Vec<F64>> = (0..q)
             .map(|k| {
                 (0..1usize << r)
@@ -1210,7 +1228,9 @@ mod tests {
         let (bl, kb) = k_basis(&cu);
         let rows = lane_rows(&t, n, &c.queries, &sub);
         for u in (0..64).filter(|u| !bl.contains(u)) {
-            let vals: Vec<F64> = (0..q).map(|k| rows[k][u] * xk(k).inv()).collect();
+            // The row at the last query moved to `c.moved`, if set; the others zero.
+            let moved = |k: usize| c.moved.as_ref().filter(|_| k + 1 == q).map_or(F64::ZERO, |m| m[u]);
+            let vals: Vec<F64> = (0..q).map(|k| (rows[k][u] + moved(k)) * xk(k).inv()).collect();
             let a = interp.solve(&vals).unwrap();
             for (xpp, &aj) in a.iter().enumerate() {
                 if aj != F64::ZERO {
@@ -1328,6 +1348,7 @@ mod tests {
                 z: (0..m).map(|_| rng.ext_vec(n)).collect(),
                 point,
                 queries,
+                moved: None,
             };
             // δ on the data slots (limb 3, f_0 = B = 1, excluded), δ(P) = 0 by three words of slot 0.
             let mut delta = vec![F64::ZERO; 1 << n];
@@ -1435,5 +1456,458 @@ mod tests {
     #[ignore = "a 2^27-word table: cargo test --release -p pcs_claim --lib -- --ignored kernel_layout"]
     fn the_kernel_layout_cancels_the_view_at_t_size() {
         check_kernel_cancellation(27, &[(310, 2)]);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // 4. On leanPCS, from the adversarial review of the switch to it: the constructions at v5z's smallest sizes, the
+    // opening's whole inventory at the same coins, an unopened row free given the view, and the coins of real proofs.
+
+    /// v5z's smallest supported sizes (`2^14`, `2^15` rows): `W` at `2^18`, `2^19` words, `T` at `2^20`, `2^21`, one
+    /// out-of-domain answer as deployed (and two where the high part has room: `3 m` K-equations in `2^(d - 1 - r)`
+    /// unknowns for `W`, `2^(d - 2 - r)` for `T`).
+    #[test]
+    fn the_constructions_cancel_the_view_at_the_smallest_sizes() {
+        check_cancellation(18, &[(900, 1), (901, 1)]);
+        check_cancellation(19, &[(902, 1), (906, 2)]);
+        check_kernel_cancellation_at(20, &[(903, 1), (904, 1), (907, 2)], partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(21, &[(905, 1), (908, 2)], partner_constants(), &[0, 1, 2]);
+    }
+
+    use pcs::transcript::{Hash40, Shake320, WhirTranscript};
+    use pcs::whir::{LaneJob, recursive_prover_with_lane_tensors_batch};
+
+    /// A transcript whose challenges do not depend on the messages: it records everything the prover writes.
+    struct Mock {
+        rng: Rng,
+        samples: Vec<F192>,
+        scalars: Vec<F192>,
+        roots: Vec<Hash40>,
+        grinds: Vec<u32>,
+        /// Each opening: its positions as drawn, its rows (distinct positions, ascending), the sibling digests it sends.
+        opens: Vec<(Vec<usize>, Vec<Vec<F64>>, Vec<Hash40>)>,
+        /// The operations in order: `s`ample, `m`essage, `r`oot, `g`rind, `o`pening.
+        order: Vec<u8>,
+    }
+
+    impl Mock {
+        fn new(seed: u64) -> Self {
+            Self {
+                rng: Rng::new(seed),
+                samples: vec![],
+                scalars: vec![],
+                roots: vec![],
+                grinds: vec![],
+                opens: vec![],
+                order: vec![],
+            }
+        }
+    }
+
+    impl WhirTranscript for Mock {
+        type Tree = Shake320;
+        fn sample(&mut self) -> F192 {
+            let x = self.rng.ext();
+            self.samples.push(x);
+            self.order.push(b's');
+            x
+        }
+        fn add_scalar(&mut self, x: F192) {
+            self.scalars.push(x);
+            self.order.push(b'm');
+        }
+        fn add_root(&mut self, root: &Hash40) {
+            self.roots.push(*root);
+            self.order.push(b'r');
+        }
+        fn grind(&mut self, bits: u32) {
+            self.grinds.push(bits);
+            self.order.push(b'g');
+        }
+        fn open(
+            &mut self,
+            num_leaves: usize,
+            positions: &[usize],
+            node: impl Fn(usize, usize) -> Hash40,
+            row: impl Fn(usize) -> Vec<F64>,
+        ) {
+            let mut known = positions.to_vec();
+            known.sort_unstable();
+            known.dedup();
+            let rows = known.iter().map(|&q| row(q)).collect();
+            let mut siblings = Vec::new();
+            for level in 0..num_leaves.trailing_zeros() as usize {
+                for &i in &known {
+                    if known.binary_search(&(i ^ 1)).is_err() {
+                        siblings.push(node(level, i ^ 1));
+                    }
+                }
+                known = known.iter().map(|i| i >> 1).collect();
+                known.dedup();
+            }
+            self.opens.push((positions.to_vec(), rows, siblings));
+            self.order.push(b'o');
+        }
+    }
+
+    /// The prover's opening of `eq(point, ·) + eps eq(z, ·)` on `table` (leanPCS's, after its first challenge), on the
+    /// mock transcript of `seed`.
+    fn run_mock(table: &[F64], n: usize, point: &[F192], z: &[F192], eps: F192, seed: u64) -> Mock {
+        let committed = commit(table.to_vec(), true);
+        let commitment = &committed.commitment;
+        let weight = [crate::eq_tensor(point, F192::ONE), crate::eq_tensor(z, eps)];
+        let target = evaluate(table, point) + eps * evaluate(table, z);
+        let mut mock = Mock::new(seed);
+        {
+            let mut jobs = [LaneJob {
+                tensors: vec![0, 1],
+                target,
+                ps: &mut mock,
+            }];
+            let kept = commitment.codeword.lock().expect("the codeword");
+            recursive_prover_with_lane_tensors_batch(
+                &crate::lean_pcs::config(n),
+                n,
+                committed.words(),
+                &weight,
+                &[None, None],
+                &mut jobs,
+                kept.as_ref(),
+                Some(&commitment.zero_lanes),
+                &commitment.tree[..],
+                commitment.leaves,
+            );
+        }
+        mock
+    }
+
+    /// Two openings at the same coins are the same but for level 0's sibling digests (the tables differ).
+    fn same_but_level_0_siblings(a: &Mock, b: &Mock) {
+        assert_eq!(a.order, b.order, "the same operations");
+        assert_eq!(a.samples, b.samples, "the same coins");
+        assert_eq!(a.grinds, b.grinds);
+        assert_eq!(a.scalars.len(), b.scalars.len());
+        for (i, (x, y)) in a.scalars.iter().zip(&b.scalars).enumerate() {
+            assert_eq!(x, y, "message {i} of {}", a.scalars.len());
+        }
+        assert_eq!(a.roots, b.roots, "the later levels' roots");
+        assert_eq!(a.opens.len(), b.opens.len());
+        for (level, (x, y)) in a.opens.iter().zip(&b.opens).enumerate() {
+            assert_eq!(x.0, y.0, "positions, level {level}");
+            assert_eq!(x.1, y.1, "rows, level {level}");
+            if level == 0 {
+                assert_ne!(x.2, y.2, "level 0's sibling digests differ: other tables");
+            } else {
+                assert_eq!(x.2, y.2, "siblings, level {level}");
+            }
+        }
+    }
+
+    /// Distinct positions, in the order first drawn.
+    fn distinct(queries: &[usize]) -> Vec<usize> {
+        let mut out = Vec::new();
+        for &q in queries {
+            if !out.contains(&q) {
+                out.push(q);
+            }
+        }
+        out
+    }
+
+    /// `W`'s layout, the opening's whole inventory: the opening of `embed(D) + R` and of `embed(D') + R + ρ` (`ρ`
+    /// Lemma 3's at the first's coins) are the same at the same coins, every message, root, grind and row, but for
+    /// level 0's sibling digests (the hashes of unopened rows). Without `ρ`, the messages differ.
+    #[test]
+    fn the_whole_opening_of_w_is_the_same_but_for_level_0_siblings() {
+        let n = N;
+        let mut rng = Rng::new(0xE2E);
+        let p = rng.ext_vec(n - 2);
+        let point = embed_point(&p);
+        let z = rng.ext_vec(n);
+        let eps = rng.ext();
+        let data: Vec<F64> = (0..1 << (n - 2)).map(|_| random_k(&mut rng)).collect();
+        let mut mask_rng = Rng::new(0xE2F);
+        let t1 = embed(&data, || F64(mask_rng.next_u64()));
+        let first = run_mock(&t1, n, &point, &z, eps, 77);
+        let c = Coins {
+            alpha: first.samples[..LANE_FOLD].to_vec(),
+            z: vec![z.clone()],
+            point: point.clone(),
+            queries: distinct(&first.opens[0].0),
+            moved: None,
+        };
+        let delta = null_difference(&mut rng, n, &p);
+        let diff = cancel(&delta, &c);
+        let t2: Vec<F64> = t1.iter().zip(&diff).map(|(&a, &b)| a + b).collect();
+        let changed = (0..1usize << (n - 2))
+            .filter(|&j| t1[data_index(n, j)] != t2[data_index(n, j)])
+            .count();
+        assert!(changed > 1 << (n - 3), "the data differ");
+        same_but_level_0_siblings(&first, &run_mock(&t2, n, &point, &z, eps, 77));
+        let mut t3 = t1.clone();
+        for (j, &w) in delta.iter().enumerate() {
+            t3[data_index(n, j)] += w;
+        }
+        let control = run_mock(&t3, n, &point, &z, eps, 77);
+        assert_ne!(control.scalars, first.scalars, "without ρ the opening differs");
+    }
+
+    /// [`the_whole_opening_of_w_is_the_same_but_for_level_0_siblings`] for `T`'s layout (the kernel layout with
+    /// partner lanes, Lemma 6).
+    #[test]
+    fn the_whole_opening_of_t_is_the_same_but_for_level_0_siblings() {
+        let n = 22;
+        let d = in_lane(n);
+        let mut rng = Rng::new(0xE30);
+        let mut point = rng.ext_vec(n);
+        point[d - 2..d + 1].copy_from_slice(&partner_constants());
+        let z = rng.ext_vec(n);
+        let eps = rng.ext();
+        let t1: Vec<F64> = (0..1usize << n).map(|_| random_k(&mut rng)).collect();
+        let first = run_mock(&t1, n, &point, &z, eps, 78);
+        let c = KCoins {
+            alpha: first.samples[..LANE_FOLD].to_vec(),
+            z: vec![z.clone()],
+            point: point.clone(),
+            queries: distinct(&first.opens[0].0),
+            moved: None,
+        };
+        let delta = partner_data(&mut rng, n, 32, &c.point);
+        let diff = cancel_kernel(&delta, &c);
+        let t2: Vec<F64> = t1.iter().zip(&diff).map(|(&a, &b)| a + b).collect();
+        same_but_level_0_siblings(&first, &run_mock(&t2, n, &point, &z, eps, 78));
+        let t3: Vec<F64> = t1.iter().zip(&delta).map(|(&a, &b)| a + b).collect();
+        let control = run_mock(&t3, n, &point, &z, eps, 78);
+        assert_ne!(control.scalars, first.scalars, "without ρ the opening differs");
+    }
+
+    /// Data `δ` of `T`'s layout in slots 0, 1, 2 at `a = 0` of the groups `0 .. groups`, with `δ(point) = 0`.
+    fn partner_data(rng: &mut Rng, n: usize, groups: usize, point: &[F192]) -> Vec<F64> {
+        let d = in_lane(n);
+        let mut delta = vec![F64::ZERO; 1 << n];
+        for g in 0..groups {
+            for xpp in 0..1usize << (d - 2) {
+                for s in [0usize, 1, 2] {
+                    delta[kidx(d, g, xpp, s)] = random_k(rng);
+                }
+            }
+        }
+        let eq = build_eq_table_ext(point);
+        let (idx, kb) = k_basis(&eq[..64]);
+        for (i, k) in kb.of(evaluate(&delta, point)).into_iter().enumerate() {
+            delta[idx[i]] += k;
+        }
+        assert_eq!(evaluate(&delta, point), F192::ZERO);
+        delta
+    }
+
+    /// `count` distinct positions of the first level's codeword (`2^(d+1)` rows).
+    fn random_queries(rng: &mut Rng, d: usize, count: usize) -> Vec<usize> {
+        let mut queries = Vec::new();
+        while queries.len() < count {
+            let pi = (rng.next_u64() as usize) & ((1 << (d + 1)) - 1);
+            if !queries.contains(&pi) {
+                queries.push(pi);
+            }
+        }
+        queries
+    }
+
+    /// The view cancelled by `t` at `c`: `f_1 = 0`, every opened row (the first `opened` queries) zero, the six
+    /// round polynomials of the claim's and each answer's part zero, the claim and the answers zero.
+    fn view_is_cancelled(t: &[F64], n: usize, alpha: &[F192], point: &[F192], z: &[Vec<F192>], rows: &[Vec<F64>]) {
+        let d = in_lane(n);
+        let c_s: Vec<F192> = (0..64).map(|s| eq_bits(alpha, s)).collect();
+        for x in 0..1usize << d {
+            let f1 = (0..64).fold(F192::ZERO, |acc, s| acc + c_s[s].mul_base(t[(s << d) | x]));
+            assert_eq!(f1, F192::ZERO, "f_1 at {x}");
+        }
+        assert!(rows.iter().flatten().all(|&w| w == F64::ZERO), "every opened row is zero");
+        for point in std::iter::once(point).chain(z.iter().map(|z| &z[..])) {
+            for (i, s) in level0_rounds(t, n, &[(F192::ONE, point)], alpha).iter().enumerate() {
+                assert_eq!(*s, [F192::ZERO; 3], "round {}", i + 1);
+            }
+            assert_eq!(evaluate(t, point), F192::ZERO, "the claim and the answers");
+        }
+    }
+
+    /// A random `τ` on the first sponge block of a leaf (its image leads with the last lane: lanes `47 .. 63`, 17
+    /// words of SHAKE256's 136-byte rate), zero on the other lanes.
+    fn first_block_tau(rng: &mut Rng) -> Vec<F64> {
+        let mut tau = vec![F64::ZERO; 64];
+        for t in tau.iter_mut().skip(47) {
+            *t = random_k(rng);
+        }
+        tau
+    }
+
+    /// `T`'s layout on leanPCS's query counts: for a position the opening does not open (one past `|Q|`, or the
+    /// sibling of an opened one, whose digest the opening sends), any `τ` on its leaf's first sponge block is reached
+    /// by a mask difference in `M` that leaves the view unchanged: the unopened rows (so the digests the opening
+    /// sends) are free given the view.
+    #[test]
+    fn an_unopened_rows_first_block_is_free_given_the_view_of_t() {
+        for (n, seed, sibling) in [(22usize, 0xB10u64, false), (22, 0xB12, true), (23, 0xB11, true)] {
+            let q = first_level_queries(n);
+            let d = in_lane(n);
+            let mut rng = Rng::new(seed);
+            let mut point = rng.ext_vec(n);
+            point[d - 2..d + 1].copy_from_slice(&partner_constants());
+            let mut queries = random_queries(&mut rng, d, q + 1);
+            if sibling {
+                let s = queries[0] ^ 1;
+                assert!(!queries[..q].contains(&s));
+                queries[q] = s;
+            }
+            let tau = first_block_tau(&mut rng);
+            let c = KCoins {
+                alpha: rng.ext_vec(LANE_FOLD),
+                z: vec![rng.ext_vec(n)],
+                point,
+                queries,
+                moved: Some(tau.clone()),
+            };
+            let t = cancel_kernel(&vec![F64::ZERO; 1 << n], &c);
+            let w = slot_weights(&c.point, d);
+            let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
+            for g in 0..32 {
+                for xpp in 0..1usize << (d - 2) {
+                    let read = (0..8).fold(F192::ZERO, |a, s| a + w[s].mul_base(t[kidx(d, g, xpp, s)]));
+                    assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
+                    if g >= 4 && xpp >= 1 << (r + 3) {
+                        assert!((0..8).all(|s| t[kidx(d, g, xpp, s)] == F64::ZERO), "ρ outside M");
+                    }
+                }
+            }
+            let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
+            assert_eq!(&rows[q][47..], &tau[47..], "the unopened row's first block moved by τ");
+            view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows[..q]);
+        }
+    }
+
+    /// [`an_unopened_rows_first_block_is_free_given_the_view_of_t`] for `W`'s layout (the data untouched).
+    #[test]
+    fn an_unopened_rows_first_block_is_free_given_the_view_of_w() {
+        for (n, seed) in [(18usize, 0xB20u64), (20, 0xB21)] {
+            let q = first_level_queries(n);
+            let d = in_lane(n);
+            let mut rng = Rng::new(seed);
+            let p = rng.ext_vec(n - 2);
+            let mut queries = random_queries(&mut rng, d, q + 1);
+            let s = queries[0] ^ 1;
+            assert!(!queries[..q].contains(&s));
+            queries[q] = s;
+            let tau = first_block_tau(&mut rng);
+            let c = Coins {
+                alpha: rng.ext_vec(LANE_FOLD),
+                z: vec![rng.ext_vec(n)],
+                point: embed_point(&p),
+                queries,
+                moved: Some(tau.clone()),
+            };
+            let t = cancel(&vec![F64::ZERO; 1 << (n - 2)], &c);
+            for j in 0..1usize << (n - 2) {
+                assert_eq!(t[data_index(n, j)], F64::ZERO, "the data untouched");
+            }
+            let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
+            assert_eq!(&rows[q][47..], &tau[47..], "the unopened row's first block moved by τ");
+            view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows[..q]);
+        }
+    }
+
+    /// The coins of one opening of a real proof, as `quotient`'s `v5z_level0_coins` writes them: `n`, level 0's six
+    /// fold challenges, the commitment's out-of-domain point, the claim's point, the queries as drawn.
+    fn read_coins(path: &str) -> (usize, Vec<F192>, Vec<F192>, Vec<F192>, Vec<usize>) {
+        let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("the coins file {path}: {e}"));
+        let mut lines = text.lines();
+        let n: usize = lines.next().expect("n").trim().parse().expect("n");
+        let mut ext = |count: usize| -> Vec<F192> {
+            (0..count)
+                .map(|_| {
+                    let l: Vec<u64> = lines
+                        .next()
+                        .expect("an element")
+                        .split_whitespace()
+                        .map(|x| u64::from_str_radix(x, 16).expect("hex"))
+                        .collect();
+                    F192::new(l[0], l[1], l[2])
+                })
+                .collect()
+        };
+        let alpha = ext(LANE_FOLD);
+        let z = ext(n);
+        let point = ext(n);
+        let queries = lines
+            .next()
+            .expect("the queries")
+            .split_whitespace()
+            .map(|x| x.parse().expect("a query"))
+            .collect();
+        (n, alpha, z, point, queries)
+    }
+
+    /// Lemma 6 at the coins of a real v5z proof's opening of `T` (`MASK_COINS_T`, written by `quotient`'s
+    /// `v5z_level0_coins`): `ρ` in the deployed masks, the view cancelled.
+    #[test]
+    #[ignore = "MASK_COINS_T=<file> cargo test --release -p pcs_claim --lib -- --ignored real_coins"]
+    fn lemma_6_at_the_real_coins_of_t() {
+        let path = std::env::var("MASK_COINS_T").expect("MASK_COINS_T: a coins file of quotient's v5z_level0_coins");
+        let (n, alpha, z, point, raw) = read_coins(&path);
+        let d = in_lane(n);
+        let q = first_level_queries(n);
+        assert_eq!(raw.len(), q);
+        assert_eq!(&point[d - 2..d + 1], &partner_constants(), "T's claim has the layout's constants");
+        let c = KCoins {
+            alpha,
+            z: vec![z],
+            point,
+            queries: distinct(&raw),
+            moved: None,
+        };
+        let delta = partner_data(&mut Rng::new(0xC01), n, 24, &c.point);
+        let t = cancel_kernel(&delta, &c);
+        // ρ in the deployed masks: at a = 0 a multiple of κ = (1, 0, 1, 1) (slots f = 0, 2, 3), dense in groups 0..4,
+        // elsewhere only at x'' < 2^(r+3).
+        let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
+        let run = (1usize << (r + 3)).min(1 << (d - 2));
+        for g in 0..32 {
+            for xpp in 0..1usize << (d - 2) {
+                let rho: Vec<F64> = (0..8).map(|s| t[kidx(d, g, xpp, s)] + delta[kidx(d, g, xpp, s)]).collect();
+                assert_eq!(rho[1], F64::ZERO, "a = 0, slot f = 1 holds no mask");
+                assert!(rho[0] == rho[3] && rho[2] == rho[3], "a = 0: a multiple of κ");
+                if rho.iter().any(|&w| w != F64::ZERO) {
+                    assert!(g < 4 || xpp < run, "ρ outside the deployed masks at group {g}, x'' {xpp}");
+                }
+            }
+        }
+        let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+        view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
+        println!("T at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled", raw.len(), c.queries.len());
+    }
+
+    /// Lemma 3 at the coins of a real v5z proof's opening of `W` (`MASK_COINS_W`).
+    #[test]
+    #[ignore = "MASK_COINS_W=<file> cargo test --release -p pcs_claim --lib -- --ignored real_coins"]
+    fn lemma_3_at_the_real_coins_of_w() {
+        let path = std::env::var("MASK_COINS_W").expect("MASK_COINS_W: a coins file of quotient's v5z_level0_coins");
+        let (n, alpha, z, point, raw) = read_coins(&path);
+        let d = in_lane(n);
+        assert_eq!(raw.len(), first_level_queries(n));
+        assert_eq!(&point[d - 1..d + 1], &[F192::ONE, F192::ZERO], "W's claim is at h = 1, a = 0");
+        let p_data: Vec<F192> = [&point[..d - 1], &point[d + 1..]].concat();
+        let c = Coins {
+            alpha,
+            z: vec![z],
+            point,
+            queries: distinct(&raw),
+            moved: None,
+        };
+        let delta = null_difference(&mut Rng::new(0xC02), n, &p_data);
+        let t = cancel(&delta, &c);
+        for (j, &w) in delta.iter().enumerate() {
+            assert_eq!(t[data_index(n, j)], w);
+        }
+        let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+        view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
+        println!("W at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled", raw.len(), c.queries.len());
     }
 }
