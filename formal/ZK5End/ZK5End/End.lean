@@ -20,7 +20,7 @@ programs its leaves only after `W`'s opening.)
 
 * **`StepW ε`**: `W`'s commitment and opening replaced by the plain simulator's (Merkle hybrid root, the table's own
   answer; at the opening a table of `W`'s layout with the claim's value and that answer, its mask uniform on the
-  answer's fibre, every leaf programmed): Theorem 1 (`V5zCore.Theorem1`, WP-I's `PlainZkTable.theorem1`) **with the
+  answer's fibre, the prover's opened leaves programmed after it): Theorem 1 (`V5zCore.Theorem1`, WP-I's `PlainZkTable.theorem1`) **with the
   claim point chosen after the commitment** (the point `embedPoint (c₀, p(s), c₂₃)` depends on `W`'s root through
   `α`, `T` and `s`), the rest of the proof (`T`, the values, the index) run by the reduction with the witness. Its
   bound: `2 · merkleTerm wLayout … + εc Q ≤ 2^-1040 + (Q + Qp) 2^-1062 + εc Q` (`PlainZkTable.two_merkleTerm_le`),
