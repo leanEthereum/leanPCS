@@ -6,6 +6,9 @@
 // Modifications copyright 2026 Succinct Labs, Benedikt Bunz, William Wang
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 //
+// Added here: `ProverConfig::fold_grinding_bits`, the proof of work before each fold challenge of a level (leanPCS's,
+// leanVM `acec1409`; zero, no grind, in every configuration this file derives).
+//
 // Ported from bolt-rs (https://github.com/bcc-research/bolt-rs,
 // `whir_recursive.rs`).
 //
@@ -122,6 +125,10 @@ pub struct ProverConfig {
     /// L0 is bound by the opening's own (post-commit, random-point)
     /// evaluation claim. Length = level_steps + 1.
     pub ood_samples: Vec<usize>,
+    /// Per-level PoW grinding bits before **each fold challenge** of the level (L0, ..., L_r), leanPCS's (leanVM
+    /// `acec1409`'s `WhirConfig::fold_grinding_bits`); read only by a leanPCS transcript, and zero in every
+    /// configuration derived here. Length = level_steps + 1. [Added here.]
+    pub fold_grinding_bits: Vec<u32>,
 }
 
 /// The per-level shape table a [`ProverConfig`] implies for a
@@ -227,6 +234,7 @@ pub fn default_config(log_n: usize, log_batch_size: usize, log_inv_rate: usize) 
         level_ks: shape.k_levels[1..].to_vec(),
         grinding_bits: vec![0usize; n_levels],
         ood_samples: vec![0usize; n_levels],
+        fold_grinding_bits: vec![0; n_levels],
     })
 }
 
@@ -978,6 +986,7 @@ impl WhirSecurityConfig {
             queries: self.levels.iter().map(|lv| lv.queries).collect(),
             grinding_bits: self.levels.iter().map(|lv| lv.grinding_bits).collect(),
             ood_samples: self.levels.iter().map(|lv| lv.ood_samples).collect(),
+            fold_grinding_bits: vec![0; self.levels.len()],
         })
     }
 }

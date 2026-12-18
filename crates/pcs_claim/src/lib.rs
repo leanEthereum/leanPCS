@@ -29,9 +29,13 @@
 //! the order WHIR's prover and verifier read a point of the stack in.
 
 use fiat_shamir::digest_words;
-use fiat_shamir::merkle::Hash;
+use fiat_shamir::merkle::{Keccak256, TreeHash};
 use fiat_shamir::transcript::{Proof, ProverState};
 use std::sync::Mutex;
+
+/// leanPCS, leanVM's 160-bit PCS (leanVM `acec1409`): its claims, commitments and openings, by this crate's prover,
+/// checked by `lean_pcs_verifier`. The membership proof's PCS; the recursion's moves to it.
+pub mod lean_pcs;
 
 use pcs::whir::{
     KeptCodeword, LaneJob, LaneTensor, Low, commit_tree_skipping_into, config_for_rate, eq_bits,
@@ -202,12 +206,12 @@ fn combine_lanes(products: &[F192], high: &[F192]) -> F192 {
 /// codeword itself if it was kept (which the first opening reads its queried rows from, and frees), and the committed
 /// lanes' products with the out-of-domain point's low weight, which every opening's lane rounds start from. The words
 /// are the caller's ([`commit_words`], [`open`]); [`Committed`] keeps them too.
-pub struct Commitment {
+pub struct Commitment<H: TreeHash = Keccak256> {
     pub n: usize,
-    pub root: Hash,
+    pub root: H::Digest,
     /// `f(ood_point(n, root))`.
     pub ood: F192,
-    tree: Vec<Hash>,
+    tree: Vec<H::Digest>,
     codeword: Mutex<Option<KeptCodeword>>,
     /// `Σ_y lane_l[y] eq(z_low, y)` for each committed lane `l`, `z = ood_point(n, root)`.
     ood_lanes: Vec<F192>,
@@ -246,19 +250,33 @@ pub fn commit_words(words: &[F64], n: usize, keep_codeword: bool) -> Commitment 
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole leading lanes of the 2^n words"
     );
-    commit_flagged(words, n, keep_codeword, zero_lanes(words, lane), &mut Vec::new())
+    commit_flagged::<Keccak256>(
+        words,
+        n,
+        keep_codeword,
+        zero_lanes(words, lane),
+        &mut Vec::new(),
+        &ood_point,
+    )
 }
 
 /// [`commit_words`], the all-zero lanes `zero` (a flag a lane of `words`) already found, the encoding buffer in
 /// `scratch`'s allocation when that holds it (else in fresh memory, left in `scratch`).
-fn commit_flagged(words: &[F64], n: usize, keep_codeword: bool, zero: Vec<bool>, scratch: &mut Vec<F64>) -> Commitment {
+fn commit_flagged<H: TreeHash>(
+    words: &[F64],
+    n: usize,
+    keep_codeword: bool,
+    zero: Vec<bool>,
+    scratch: &mut Vec<F64>,
+    ood_point: &dyn Fn(usize, &H::Digest) -> Vec<F192>,
+) -> Commitment<H> {
     let (root, tree, codeword) = if keep_codeword {
-        let (commitment, codeword, tree) = pcs::whir::commit_skipping(words, n, LANE_FOLD, LOG_INV_RATE, &zero);
+        let (commitment, codeword, tree) = pcs::whir::commit_skipping::<H>(words, n, LANE_FOLD, LOG_INV_RATE, &zero);
         (commitment.root, tree, Some(codeword))
     } else {
         // The encoding buffer, one replica of the codeword with its compact lanes compact: `scratch`, or memory
         // mapped by the workers (`commit_tree_skipping_in`).
-        let (commitment, tree) = commit_tree_skipping_into(words, n, LANE_FOLD, LOG_INV_RATE, &zero, scratch);
+        let (commitment, tree) = commit_tree_skipping_into::<H>(words, n, LANE_FOLD, LOG_INV_RATE, &zero, scratch);
         (commitment.root, tree, None)
     };
     // The answer from the committed lanes' products with the point's low weight, which the openings reuse.
@@ -447,20 +465,20 @@ impl std::ops::Deref for Words {
 }
 
 /// A commitment with its words ([`commit`]); it reads as its [`Commitment`].
-pub struct Committed {
-    pub commitment: Commitment,
+pub struct Committed<H: TreeHash = Keccak256> {
+    pub commitment: Commitment<H>,
     words: Words,
 }
 
-impl std::ops::Deref for Committed {
-    type Target = Commitment;
+impl<H: TreeHash> std::ops::Deref for Committed<H> {
+    type Target = Commitment<H>;
 
-    fn deref(&self) -> &Commitment {
+    fn deref(&self) -> &Commitment<H> {
         &self.commitment
     }
 }
 
-impl Committed {
+impl<H: TreeHash> Committed<H> {
     /// The committed words: the leading whole lanes of `f`'s `2^n` (the rest zero).
     pub fn words(&self) -> &[F64] {
         &self.words
@@ -468,10 +486,17 @@ impl Committed {
 
     /// The commitment alone, its words freed: for a caller that can make them again for the openings ([`open`]
     /// takes them apart from the commitment).
-    pub fn into_commitment(self) -> Commitment {
+    pub fn into_commitment(self) -> Commitment<H> {
         self.commitment
     }
 
+    /// The commitment and its words, apart.
+    pub fn into_parts(self) -> (Commitment<H>, Words) {
+        (self.commitment, self.words)
+    }
+}
+
+impl Committed {
     /// [`open`] of `claim`, the commitment's one opening: its words, tree and kept codeword are freed as the opening
     /// is done with them ([`open_owned`]).
     pub fn open_once(self, claim: &PcsClaim) -> Proof {
@@ -495,13 +520,24 @@ pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
 
 /// [`commit`], its encoding buffer in `scratch`'s allocation when that holds it (a buffer the caller is done with,
 /// its pages mapped), else in fresh memory; the buffer is left in `scratch` for the caller's next use.
-pub fn commit_in(mut words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
+pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     let n = words.len().trailing_zeros() as usize;
     assert!(
         (MIN_VARIABLES..=MAX_VARIABLES).contains(&n),
         "n from {MIN_VARIABLES} to {MAX_VARIABLES}"
     );
+    commit_trimmed::<Keccak256>(words, keep_codeword, scratch, &ood_point)
+}
+
+/// [`commit_in`] for the trees `H` and the out-of-domain point `ood_point`, `n` checked by the caller.
+fn commit_trimmed<H: TreeHash>(
+    mut words: Vec<F64>,
+    keep_codeword: bool,
+    scratch: &mut Vec<F64>,
+    ood_point: &dyn Fn(usize, &H::Digest) -> Vec<F192>,
+) -> Committed<H> {
+    let n = words.len().trailing_zeros() as usize;
     let lane = 1usize << (n - LANE_FOLD);
     let mut zero = zero_lanes(&words, lane);
     let lanes = zero.iter().rposition(|&z| !z).map_or(1, |last| last + 1);
@@ -510,7 +546,7 @@ pub fn commit_in(mut words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64
     // The allocation past them returned (the allocator shrinks a large one in place), for the memory to come.
     words.shrink_to_fit();
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch),
+        commitment: commit_flagged::<H>(&words, n, keep_codeword, zero, scratch, ood_point),
         words: Words::Vec(words),
     }
 }
@@ -524,9 +560,20 @@ pub fn commit_fresh(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F6
         (MIN_VARIABLES..=MAX_VARIABLES).contains(&n),
         "n from {MIN_VARIABLES} to {MAX_VARIABLES}"
     );
+    commit_fresh_with::<Keccak256>(words, keep_codeword, scratch, &ood_point)
+}
+
+/// [`commit_fresh`] for the trees `H` and the out-of-domain point `ood_point`, `n` checked by the caller.
+fn commit_fresh_with<H: TreeHash>(
+    words: FreshWords,
+    keep_codeword: bool,
+    scratch: &mut Vec<F64>,
+    ood_point: &dyn Fn(usize, &H::Digest) -> Vec<F192>,
+) -> Committed<H> {
+    let n = words.len().trailing_zeros() as usize;
     let zero = zero_lanes(&words, 1usize << (n - LANE_FOLD));
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch),
+        commitment: commit_flagged::<H>(&words, n, keep_codeword, zero, scratch, ood_point),
         words: Words::Fresh(words),
     }
 }

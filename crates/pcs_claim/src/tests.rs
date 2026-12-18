@@ -250,10 +250,10 @@ fn zero_lanes_left_out_change_no_proof() {
         full[4 * slot * lane..4 * (slot + 1) * lane].fill(F64::ZERO);
     }
     // The reference: no lane flagged, the whole codeword kept.
-    let (commitment, data) = pcs::whir::commit(&full, n, LANE_FOLD, LOG_INV_RATE);
+    let (commitment, data) = pcs::whir::commit::<Keccak256>(&full, n, LANE_FOLD, LOG_INV_RATE);
     let z = ood_point(n, &commitment.root);
     let ood_lanes = lane_products(&full, &z, None);
-    let reference = Commitment {
+    let reference: Commitment = Commitment {
         n,
         root: commitment.root,
         ood: combine_lanes(&ood_lanes, &z[n - LANE_FOLD..]),

@@ -1,6 +1,8 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/fiat_shamir/src/lib.rs.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: the duplex challenger of https://github.com/Plonky3/Plonky3 (`challenger`), MIT OR Apache-2.0.
+// Added here: leanPCS's transcript (`lean_pcs`, after leanVM `acec1409`'s `fiat_shamir_prover`), the trees' hash as a
+// trait (`merkle::TreeHash`) and the transcript a WHIR prover writes as one (`lean_pcs::WhirTranscript`).
 //! Fiat-Shamir state and proof transport. The state is a duplex sponge over Keccak-f\[1600\],
 //! in overwrite mode.
 //!
@@ -13,6 +15,7 @@
 //! one `KECCAK` instruction whose rate cells are the scalars and whose capacity cells are the
 //! previous output's.
 
+pub mod lean_pcs;
 pub mod merkle;
 pub mod transcript;
 
