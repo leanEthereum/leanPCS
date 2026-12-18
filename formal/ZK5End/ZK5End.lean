@@ -97,3 +97,5 @@ import ZK5End.PostLam
 import ZK5End.CutC0C1
 import ZK5End.HybOpen
 import ZK5End.CutC0C1Open
+import ZK5End.PostLamNum
+import ZK5End.SimCoinsClosed
