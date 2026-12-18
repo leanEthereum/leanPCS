@@ -31,3 +31,4 @@ import PlainZkTable.CoinsAltInv
 import PlainZkTable.CoinsAltDrop1
 import PlainZkTable.CoinsAltDrop2
 import PlainZkTable.CoinsAltDrop3
+import PlainZkTable.CoinsAltDrop4
