@@ -5,6 +5,7 @@ import ZK5End
 import Evm5
 import Kc5Circuit
 import Completeness5
+import V5z.Stream
 
 /-!
 # v5z's end theorems
@@ -28,6 +29,16 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
   `α`; `lake exe membership-v5z-wiring-check`).
 * `poleCondition`, `rowCount` (`Kc5Circuit`): (P5z) of the deployed circuit, proved from its structure; its
   used rows counted in the kernel.
+* `samplers_eqd`, `completeness_shared` (`V5z/Coins.lean`): completeness's and zero knowledge's samplers of the coins
+  are equal in law, and completeness holds for the experiment built on zero knowledge's real run
+  (`V5z.Coins.realProof5`: zero knowledge's sampler, the deployed prover over plain WHIR), so both theorems are about
+  one prover run (`realExperiment5_eq`).
+* `deployed_coins`, `deployed_prove`, `enc_injective`, `zeroKnowledge_plainWhir_stream`, `zeroKnowledge_idealStream`
+  (`V5z/Stream.lean`): the deployed coins (`RunCoins.ofKey`, ChaCha12 keyed by the KDF) are the coins read from the
+  keystream function `chachaStream key` at distinct positions, the deployed proof is the theorems' proof of the words
+  read there, and the deployed prover with an ideal stream (uniform words at the positions read) is zero knowledge
+  with `zeroKnowledge_plainWhir`'s bound. What is left is computational: ChaCha12's pseudorandomness with the KDF's
+  key.
 -/
 
 namespace V5z.End
@@ -314,6 +325,87 @@ theorem completeness (hW : C5.WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻
 theorem completenessBound : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 :=
   deltaV5_le
 
+/-- **Completeness's and zero knowledge's samplers of the coins are equal in law** (`V5z.Coins.coins_eqd`): the
+first (`PcsQuotient5.sampleCoins5`) reads padding row `k`'s `X, Y, C` at raw words `3k, 3k + 1, 3k + 2`, the second
+(`V5z.sampleCoins5`) draws every `X`, then every `Y`, then every `C`, then the masks; both are uniform on `Coins5`
+(proved at generic sizes, `V5z.Coins.prEvent_split`, `prEvent_triZK`). They are interchangeable in every run against
+the lazily sampled permutation (`V5z.Coins.sampler_swap`). No hypothesis. -/
+theorem samplers_eqd :
+    simulateQ PcsQuotient.EndToEnd.coinsOf PcsQuotient5.sampleCoins5 =ᵈ V5z.coinsDist5 :=
+  V5z.Coins.coins_eqd
+
+/-- **Zero knowledge's real experiment is one prover run followed by the distinguisher**
+(`V5z.Coins.realExperiment5_eq`): `realProof5` draws the coins with `V5z.sampleCoins5` and runs the deployed prover
+over plain WHIR (`realPcs`) on `circuit5`. No hypothesis. -/
+theorem realExperiment5_eq (stmt : Statement) (w : Secret) (D : Distinguisher5) :
+    realExperiment5 stmt w D = runWithRandomPermutation (V5z.Coins.realProof5 stmt w >>= D) :=
+  V5z.Coins.realExperiment5_eq stmt w D
+
+/-- **v5z's completeness on zero knowledge's prover run** (`V5z.Coins.completeness_shared`): for every statement and
+witness of the relation, the setup (the deployed index's commitment), the prover run `V5z.Coins.realProof5` (zero
+knowledge's sampler `V5z.sampleCoins5` and the deployed prover over plain WHIR, as in `realExperiment5_eq`) and the
+verifier `verifyWith5` reject with probability at most `2^-166`. The same hypothesis as `completeness`:
+`WiringCheck5`, evaluated (`lake exe membership-v5z-wiring-check`). So completeness and zero knowledge
+(`zeroKnowledge_plainWhir`) are stated for one sampler and one prover run. -/
+theorem completeness_shared (hW : C5.WiringCheck5) (stmt : Statement) (w : Secret) (hrel : Relation stmt w) :
+    Pr{let v ← V5z.Coins.completenessExperimentShared stmt w}[v = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 :=
+  V5z.Coins.completeness_shared hW stmt w hrel
+
+/-- **The deployed coins are read from the keystream at the positions `RunCoins.ofStream` names**
+(`V5z.Stream.deployed_coins`): for every key, `RunCoins.ofKey key` (ChaCha12 as `rand_chacha` 0.9's `ChaCha12Rng`, the
+Rust's `Randomness::derive`) at the deployed circuit's size is `RunCoins.ofStream (chachaStream key) 24 padRows`, the
+keystream's 64-bit word `i` of stream `st` being `chachaWord … st i` (block `⌊i/8⌋`'s little-endian word `i mod 8`;
+`PcsQuotient5.wordLE_keystreamWords`). No hypothesis. -/
+theorem deployed_coins (key : List UInt8) :
+    RunCoins.ofKey key circuit5.cellVars circuit5.padRows =
+      RunCoins.ofStream (chachaStream key) 24 padRows :=
+  V5z.Stream.deployed_coins key
+
+/-- **The prover reads each coin at its own stream position** (`V5z.Stream.enc_injective`): coin word `j` (of
+`coinWords5`, completeness's order) is read at `V5z.Stream.enc j`, and distinct coins at distinct positions. No
+hypothesis. -/
+theorem enc_injective (j j' : ℕ) (hj : j < coinWords5) (hj' : j' < coinWords5)
+    (h : V5z.Stream.enc j = V5z.Stream.enc j') : j = j' :=
+  V5z.Stream.enc_injective j j' hj hj' h
+
+/-- **The deployed proof is the theorems' proof of the words its keystream gives at the read positions**
+(`V5z.Stream.deployed_prove`): for every key and every PCS, the prover with `RunCoins.ofKey key` makes the proof the
+theorems' prover makes with `RunCoins.ofCoins5 (coins5Of (readWords (chachaStream key)))`. No hypothesis. -/
+theorem deployed_prove {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) {Hd : Type}
+    (pcs : PcsOps m Hd) (fuel : ℕ) (stmt : Statement) (cells₀ : Array K) (key : List UInt8) :
+    proveWithPcs5 F pcs fuel circuit5 stmt cells₀ (RunCoins.ofKey key circuit5.cellVars circuit5.padRows) =
+      proveWithPcs5 F pcs fuel circuit5 stmt cells₀
+        (RunCoins.ofCoins5 (coins5Of (V5z.Stream.readWords (chachaStream key)))) :=
+  V5z.Stream.deployed_prove F pcs fuel stmt cells₀ key
+
+/-- **The deployed prover with an ideal stream is zero knowledge over plain WHIR, given only `WiringCheck5`**
+(`V5z.Stream.zeroKnowledgeStream_of` with `zeroKnowledge_plainWhir`). For every stream `S ws` that reads the model's
+uniform words `ws` at the prover's positions (`ReadsAs`: word `j` at `enc j`, the positions distinct by
+`enc_injective`; any words elsewhere), the deployed prover reading its coins from `S ws` as it reads its keystream
+(`RunCoins.ofStream`, `deployed_coins`) is zero knowledge for `simulator5` and `progOracle` within
+`zeroKnowledge_plainWhir`'s bound (`zkBound_le'`: about `2^-89 + Q · 2^-119`); its experiment is
+`realExperiment5`'s in law (`V5z.Stream.streamExperiment5_eqd`). The scope is `zeroKnowledge_plainWhir`'s.
+
+**The step left is computational**: the deployed stream is `chachaStream (kdfKey seed label cells)`. Replacing it
+by an ideal one is ChaCha12's pseudorandomness as a function of its key at the fixed, distinct positions read, for a
+key indistinguishable from uniform (Keccak-256 of a fresh secret seed, `kdfKey`); this is an assumption on ChaCha12
+and the KDF, outside this model. -/
+theorem zeroKnowledge_plainWhir_stream (hW : C5.WiringCheck5) {S : List UInt64 → UInt64 → ℕ → UInt64}
+    (hS : ∀ ws, V5z.Stream.ReadsAs (S ws) ws) :
+    V5z.Stream.ZeroKnowledgeStream5 S simS₀ simulator5 progOracle
+      (fun Q ↦ V5z.StepWT.GlueW.ζWT V5z.Assemble.εOneW Q +
+        (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTWT) + V5z.StepWT.δT) + εReveal) :=
+  V5z.Stream.zeroKnowledgeStream_of hS (zeroKnowledge_plainWhir hW)
+
+/-- **`zeroKnowledge_plainWhir_stream` at the ideal stream** `V5z.Stream.idealStream` (the uniform words at the
+positions read, zero elsewhere): the hypothesis `ReadsAs` is met (`V5z.Stream.idealStream_reads`, by `enc`'s left
+inverse `dec`), so the statement is not vacuous. Given only `WiringCheck5`. -/
+theorem zeroKnowledge_idealStream (hW : C5.WiringCheck5) :
+    V5z.Stream.ZeroKnowledgeStream5 V5z.Stream.idealStream simS₀ simulator5 progOracle
+      (fun Q ↦ V5z.StepWT.GlueW.ζWT V5z.Assemble.εOneW Q +
+        (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTWT) + V5z.StepWT.δT) + εReveal) :=
+  zeroKnowledge_plainWhir_stream hW V5z.Stream.idealStream_reads
+
 end V5z.End
 
 /-- info: 'V5z.End.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -387,3 +479,35 @@ end V5z.End
 /-- info: 'V5z.End.zeroKnowledge_plainWhir_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.zeroKnowledge_plainWhir_exists
+
+/-- info: 'V5z.End.samplers_eqd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.samplers_eqd
+
+/-- info: 'V5z.End.realExperiment5_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.realExperiment5_eq
+
+/-- info: 'V5z.End.completeness_shared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.completeness_shared
+
+/-- info: 'V5z.End.deployed_coins' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.deployed_coins
+
+/-- info: 'V5z.End.enc_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.enc_injective
+
+/-- info: 'V5z.End.deployed_prove' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.deployed_prove
+
+/-- info: 'V5z.End.zeroKnowledge_plainWhir_stream' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_plainWhir_stream
+
+/-- info: 'V5z.End.zeroKnowledge_idealStream' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_idealStream
