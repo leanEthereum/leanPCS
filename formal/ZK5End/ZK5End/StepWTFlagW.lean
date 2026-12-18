@@ -4,6 +4,7 @@
 -- (`run_lazy_of_coinsOnly`); WP-Q's honest algebra (`honestClaims5_end`).
 import ZK5End.StepWTFlagWRom
 import ZK5End.StepReveal
+import ZK5End.AdaptCutYs
 
 /-!
 # `FlagW2`, discharged
@@ -139,23 +140,6 @@ theorem psiWGH_eq
   rcases o with _ | r <;> simp
 
 end Generic
-
-/-! ### The chain answers' independence -/
-
-theorem indep_coinState :
-    StateIndep (liftSim coinState) (simulateQ PcsQuotient.EndToEnd.coinsOf coinState) := by
-  simp only [liftSim, coinState, simulateQ_bind, simulateQ_list_mapM, simulateQ_pure]
-  exact (StateIndep.mapM' _ _ (fun _ ↦ PcsQuotient.EndToEnd.indep_coinWord progOracle prog_coin) _).bind'
-    fun _ ↦ StateIndep.pure' _
-
-theorem indep_sampleYs (N : ℕ) :
-    StateIndep (liftSim (sampleYs N)) (simulateQ PcsQuotient.EndToEnd.coinsOf (sampleYs N)) := by
-  have h := indep_coinState
-  simp only [liftSim, coinState] at h
-  simp only [liftSim, sampleYs, simulateQ_bind, simulateQ_list_mapM, simulateQ_pure]
-  exact (StateIndep.mapM' _ _ (fun _ ↦ StateIndep.mapM' _ _ (fun _ ↦ by
-    simp only [coinState, simulateQ_bind, simulateQ_list_mapM, simulateQ_pure]; exact h) _) _).bind'
-    fun _ ↦ StateIndep.pure' _
 
 /-! ### `W`'s flag in the hybrid world -/
 
