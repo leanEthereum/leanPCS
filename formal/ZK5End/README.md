@@ -100,6 +100,50 @@ and `StepW` (`AdaptiveSimW2`) reduce to at `tLayout` and `wLayout`:
   `adaptCut_le`). `CutCore` and `FlagStep` are open (the Merkle hybrid of the adaptive game, the table swapped to
   `fakeData` at the open query, `simOpen`'s programming of every leaf).
 
+**The reductions' calls, discharged** (`ZK5End.StepWTCost`): `costT qo : CostT qo (2 qo + qIdx)`, `costW2 qo :
+CostW2 qo (2 qo + qIdx)`, `qIdx = comCost 24 + 10 + qpo 24 = 38,032,877,632,644 < 2^46` (the index's commitment, the
+transcript's ten calls, the index's opening); at `qo = qoW`, `QrTW = 114,098,627,654,990 < 2^47` (`costT_qoW`,
+`costW2_qoW`). The distinguisher counts four times (`CostT`, `CostW2` are `≤ 4 Q + Qr`: it is a part of four of the
+environment's computations, each bounded on its own). The environments' claims are clamped (`clampN`: `W`'s to `26`
+coordinates, the index's to `24`, `T`'s to `28`), which changes nothing at the reduction's claims (`midT_clamp`), so
+`ShortClaims` holds and `T`'s long-claim flag never fires; `midT` reads only the chain's state. With them:
+`stepT_of_adaptiveSim`, `stepT_of_adaptOne` (`StepT (ε (4 Q + QrTW) + δ)` from `AdaptiveSimT`/`AdaptOne tLayout` and
+`FlagT good δ`) and `stepW_of_adaptiveSim`; axioms in `ZK5End.CostFlagAxioms`. `FlagT`, `FlagW2` remain.
+
+**`CutCore`'s last hybrid, C2 ≈ C3** (`adaptHyb L true` against `adaptCut L true`; `ZK5End.LeafProgOpen`,
+`ZK5End.MaskSwap`), two of its three parts:
+
+- **Every leaf programmed against the opened ones only** (`LeafProgOpen`, generic `S`, after WP-H's
+  `step_close`/`avg_hybCost`): on the simulator's state (own edges, programmed edges behind), `allChains` (every
+  leaf, leaf 0 first: `simOpen`'s `programLeaves`) against `openChains` (the opened leaves in increasing order:
+  `programOpened` on `revList`) in front of the same `W`. `step_close_open`: a step is within `openCost` (`1` at a
+  call reaching an unopened chain, plus a fresh answer landing on one); `avg_open`: over `HΩ ×ˢ ysSet c dg R yr`
+  (masks agreeing on the opened rows, each unopened leaf's first input taking any value on at most `p` of the
+  weight: `sum_class_start_le`'s form; the answers with the given digests and opened answers) a computation of `Q`
+  calls costs at most `Q · hybBeta` (`β = N (p + L/|S|) + N (L/|S| + 1/F)`); **`close_all_open`**,
+  `close_open_all`: mixed over any distribution carried by such a set, the two runs are within `Q · β`, both ways.
+- **The commitment's mask against a fresh one** (`MaskSwap`): `fixMask L D' z o r` of the commitment's own `r` (C2)
+  and `fixMask L D' z o r'` of a fresh `r'` (C3) are equal in distribution jointly with any computation of the
+  committed answer `o` (the fake data chosen from its output) where the mask's answer map at `z` is onto
+  (**`fixMask_swap`**; generic `mask_swap`, `pair_law`: `(mE r, Π r)` and `(mE r, Π r')` have the same law).
+- **Left**: the prefix's restructuring (the mask drawn after `simCommit`'s out-of-domain point, read only through
+  the answer; the flag independent of the mask at good points; the bad out-of-domain points' mass), the prover's
+  calls before the opened leaves are programmed (none reaches a leaf's chain but by a first-block guess), and the
+  disintegration of the run after the proof into the classes `close_all_open` takes.
+
+**The good points and the out-of-domain point** (`ZK5End.GoodPoints`, `ZK5End.SurjZ`), for `CutCore`'s hybrids:
+
+- **The deployed `good`**: `goodW = LayoutGood wLayout N2W`, `goodT = LayoutGood tLayout N2T` (the layout's points
+  `List.ofFn (L.point p)` at data points meeting (N2)); `masksInvisibleAt_W`, `masksInvisibleAt_T`
+  (`MasksInvisibleAt`, from `MasksInvisible`); `claims_good`: the verifier's witness and copy claims are good for
+  `s ∉ K`.
+- **`prEvent_simCommitPre_le`**: an event `R` of `simCommitPre μ`'s point, run from `(E₀, [])` with `|E₀| ≤ Qpre`,
+  has probability at most `Pr_{z ← iidE μ}[R z] + εz μ Qpre`, `εz μ Qpre = (height μ + μ) · δq (Qpre + 2^height μ + μ)`
+  (the tracked spine, `badB_simPreF`, from any state; the ideal run, `IdealLe.simPre`). **`prSurjZ_W`**,
+  **`prSurjZ_T`** (`cutSwap_of_static`'s `Pr[surjB L z = false]`) and `prNotGW_W`, `prNotGT_T`: at most
+  `3 · 2^-128 + εzW Qpre` (`47 · δq (Qpre + 2^21 + 26) ≤ (Qpre + 2^22) · 2^-185`), `3 · 2^-128 + εzT Qpre`
+  (`51 · δq (Qpre + 2^23 + 28) ≤ (Qpre + 2^24) · 2^-185`).
+
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
 `formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
 hypothesis, true by evaluation); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
