@@ -121,6 +121,57 @@ theorem simulationExtractable : SimulationExtractable5 seErr := by
     exact V5z.knowledgeSoundness (advKS B) _ fun index ↦ cost_advKS B index (hQ index) (hk index)
   · exact prEvent_le_one _
 
+/-! ### The error in numbers -/
+
+theorem QV_le : QV ≤ 2 ^ 19 := by decide +kernel
+
+theorem QS_eq : QS = 2621464 := by
+  simp only [QS, E2ECompleteness.Pcs.Cost.comCost]
+  norm_num
+
+/-- **The error in numbers**: for `Q + k · 2^32 ≤ 2^63`, `seErr k Q ≤ (Q + k · 2^31 + 2^23) · 2^-126 + 2^-234`. -/
+theorem seErr_le {k Q : ℕ} (h : Q + k * 2 ^ 32 ≤ 2 ^ 63) :
+    seErr k Q ≤ ((Q + k * 2 ^ 31 + 2 ^ 23 : ℕ) : ℝ≥0∞) * hw ^ 126 + hw ^ 234 := by
+  obtain ⟨-, h2, h3⟩ := nums
+  have hQV := QV_le
+  have hL : Lm k Q ≤ 2 ^ 100 := by
+    unfold Lm; rw [QS_eq, h2, h3]; omega
+  unfold seErr
+  rw [if_pos (by omega)]
+  have hks := Soundness5.ksBound5_le (Q + k * Csim + QV) (by rw [h2]; omega)
+  have hA : ((Q + k * Csim + QV + 2 ^ 22 : ℕ) : ℝ≥0∞) ≤ ((Q + k * 2 ^ 31 + 2 ^ 23 : ℕ) : ℝ≥0∞) := by
+    rw [h2]; exact_mod_cast (show Q + k * 1224442758 + QV + 2 ^ 22 ≤ Q + k * 2 ^ 31 + 2 ^ 23 by omega)
+  have hQp : ((Q + k * Csim + QV : ℕ) : ℝ≥0∞) ≤ 2 ^ 64 := by
+    rw [h2]; exact_mod_cast (show Q + k * 1224442758 + QV ≤ 2 ^ 64 by omega)
+  have hKP : ((k * Pmax : ℕ) : ℝ≥0∞) ≤ 2 ^ 58 := by
+    rw [h3]; exact_mod_cast (show k * 41943040 ≤ 2 ^ 58 by omega)
+  have hF : ((Q + (Csim + Pmax) * k : ℕ) : ℝ≥0∞) ≤ 2 ^ 64 := by
+    rw [h2, h3]; exact_mod_cast (show Q + (1224442758 + 41943040) * k ≤ 2 ^ 64 by omega)
+  have hc := cInv_le hL
+  have hβ := βcall_Csim_le (Nm k Q) (by unfold Nm; rw [QS_eq, h2, h3]; omega)
+  have t1 : ((Q + k * Csim + QV : ℕ) : ℝ≥0∞) * (((k * Pmax : ℕ) : ℝ≥0∞) * cInv KeccakState (Lm k Q)) ≤ hw ^ 236 :=
+    calc _ ≤ 2 ^ 64 * (2 ^ 58 * hw ^ (1477 + 122)) := mul_le_mul' hQp (mul_le_mul' hKP hc)
+      _ = 2 ^ 122 * hw ^ (1477 + 122) := by ring
+      _ = hw ^ 1477 := two_pow_mul_hw' 1477 122
+      _ ≤ hw ^ 236 := hw_le (by norm_num)
+  have t2 : ((Q + (Csim + Pmax) * k : ℕ) : ℝ≥0∞) * βcall (Nm k Q) Csim ≤ hw ^ 236 :=
+    calc _ ≤ 2 ^ 64 * hw ^ (236 + 64) := mul_le_mul' hF hβ
+      _ = hw ^ 236 := two_pow_mul_hw' 236 64
+  have t3 : hw ^ 378 ≤ hw ^ 236 := hw_le (by norm_num)
+  calc Soundness5.ksBound5 (Q + k * Csim + QV) + coupleErr k Q
+      ≤ (((Q + k * Csim + QV + 2 ^ 22 : ℕ) : ℝ≥0∞) * hw ^ 126 + hw ^ 378) + (hw ^ 236 + hw ^ 236) :=
+        add_le_add hks (add_le_add t1 t2)
+    _ ≤ (((Q + k * 2 ^ 31 + 2 ^ 23 : ℕ) : ℝ≥0∞) * hw ^ 126 + hw ^ 236) + (hw ^ 236 + hw ^ 236) := by
+        gcongr
+    _ ≤ ((Q + k * 2 ^ 31 + 2 ^ 23 : ℕ) : ℝ≥0∞) * hw ^ 126 + (hw ^ 236 + hw ^ 236 + hw ^ 236 + hw ^ 236) := by
+        rw [add_assoc, add_assoc, add_assoc]
+        gcongr
+        exact le_add_self
+    _ = ((Q + k * 2 ^ 31 + 2 ^ 23 : ℕ) : ℝ≥0∞) * hw ^ 126 + hw ^ 234 := by
+        congr 1
+        calc hw ^ 236 + hw ^ 236 + hw ^ 236 + hw ^ 236 = 2 ^ 2 * hw ^ (234 + 2) := by ring
+          _ = hw ^ 234 := two_pow_mul_hw' 234 2
+
 end
 
 end V5z.SE
