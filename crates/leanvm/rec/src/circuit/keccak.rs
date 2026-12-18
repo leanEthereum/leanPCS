@@ -123,6 +123,9 @@ pub struct Sponge {
     pub planes_unmade: usize,
     /// Each permutation run: its rows, input and output (for the witness plan, `super::plan`).
     pub runs: Vec<Run>,
+    /// Free bits with an XOR slot of their own (`units::Bools::bit_fused`): a later block XORs its state bit there
+    /// instead of in an XOR unit, once a bit.
+    pub fused: std::collections::HashMap<Value, (u32, usize)>,
 }
 
 /// A permutation run: the creation rows `rows` it made (consecutive), its input and its output values.
@@ -143,7 +146,30 @@ impl Sponge {
             permutations: 0,
             planes_unmade: 0,
             runs: Vec::new(),
+            fused: std::collections::HashMap::new(),
         }
+    }
+
+    /// `s ⊕ v`, `s` a state bit (it ends here): at `v`'s own XOR slot if it has one unused, else in an XOR unit.
+    fn xor(&mut self, b: &mut Builder, s: Value, v: Value) -> Value {
+        match self.fused.remove(&v) {
+            Some((row, role)) => {
+                b.place(row, role, s);
+                b.produce(row, role)
+            }
+            None => self.xors.xor(b, s, v),
+        }
+    }
+
+    /// Every unused XOR slot of a fused bit gets a fresh zero (its push, the bit, is junk). Returns how many.
+    pub fn close_fused(&mut self, b: &mut Builder) -> usize {
+        let mut slots: Vec<(u32, usize)> = self.fused.drain().map(|(_, slot)| slot).collect();
+        slots.sort_unstable();
+        for &(row, role) in &slots {
+            let zero = self.constants.fresh(b, K(0));
+            b.place(row, role, zero);
+        }
+        slots.len()
     }
 
     /// Keccak-256 of `message` (bits in byte order, low bit first): the digest's 256 bits, likewise.
@@ -177,7 +203,7 @@ impl Sponge {
                     bit
                 } else {
                     Bit::V(match bit {
-                        Bit::V(v) => self.xors.xor(b, state[i], v),
+                        Bit::V(v) => self.xor(b, state[i], v),
                         Bit::Zero => state[i],
                         Bit::One => {
                             let one = self.constants.fresh(b, K(1));

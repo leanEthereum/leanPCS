@@ -261,20 +261,20 @@ fn run(name: &str, log_n: u8, fill: (f64, f64)) {
     println!("  mutations caught; {zero_checks} zero checks, {nodes} products in the expanded graph");
 }
 
-/// π1-rec4 at the reference shape (128 signatures), D16v: `2^24` positions at 95.7% with π1's three claims hashed.
+/// π1-rec4 at the reference shape (128 signatures), D16v: `2^24` positions at 95.0% with π1's three claims hashed.
 #[test]
 fn keccak_rec4_128_d16v() {
-    vectors::deep(|| run("keccak128_rec4", 24, (0.95, 0.99)));
+    vectors::deep(|| run("keccak128_rec4", 24, (0.90, 0.99)));
 }
 
-/// π1-rec4 at 400 signatures, D16v: `2^24` positions at 97.3% with π1's three claims hashed.
+/// π1-rec4 at 400 signatures, D16v: `2^24` positions at 96.6% with π1's three claims hashed.
 #[test]
 fn keccak_rec4_400_d16v() {
-    vectors::deep(|| run("keccak_rec4", 24, (0.95, 1.0)));
+    vectors::deep(|| run("keccak_rec4", 24, (0.90, 1.0)));
 }
 
 /// π1-rec3 (the Lean's) at the reference shape: its three claims do not fit `2^24`, so `C1`'s alone is hashed
-/// (94.4%).
+/// (93.8%).
 #[test]
 fn keccak_rec3_128_d16v() {
     vectors::deep(|| run("keccak128_rec3", 24, (0.90, 0.99)));

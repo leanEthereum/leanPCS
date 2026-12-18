@@ -20,6 +20,9 @@ use super::spec::{Formula, Source};
 pub struct Bools {
     /// A self-loop and its copy (a bit that needs no copy leaves it junk: one region, fewer selectors).
     copied: Units,
+    /// A self-loop and a slot pushing the bit plus its own pull: the XOR of a later block's state bit with it
+    /// ([`super::keccak::Sponge`] places the state bit there), made with the bit. `None` until first asked for.
+    fused: Option<Units>,
 }
 
 impl Bools {
@@ -40,7 +43,35 @@ impl Bools {
         );
         Self {
             copied: Units::new(copied, 2, w / 2),
+            fused: None,
         }
+    }
+
+    /// A free bit with an XOR slot: `(b, (row, role))`, the slot at `role` pushing `b + c_role` once the sponge places
+    /// a state bit `c_role` there ([`super::keccak::Sponge::fused`]: a later block's bit costs two positions, not
+    /// four). The slot must be used, or given a zero ([`super::keccak::Sponge::close_fused`]).
+    pub fn bit_fused(&mut self, b: &mut Builder, bit: bool) -> (Value, (u32, usize)) {
+        let units = self.fused.get_or_insert_with(|| {
+            let w = b.width();
+            let square = |c: usize| Formula::Expr(PolyBuilder::new().quadratic(c, c, 1).build());
+            let r = b.region(
+                "bit+xor",
+                (0..w)
+                    .map(|c| {
+                        if c % 2 == 0 {
+                            square(c)
+                        } else {
+                            Formula::Expr(PolyBuilder::new().linear(c - 1, 1).linear(c, 1).build())
+                        }
+                    })
+                    .collect(),
+            );
+            Units::new(r, 2, w / 2)
+        });
+        let (row, role) = units.next(b);
+        let v = b.produce_given(row, role, K(bit as u64));
+        b.place(row, role, v);
+        (v, (row, role + 1))
     }
 
     /// A free bit: its value (ended at its own self-loop).

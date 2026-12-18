@@ -324,7 +324,9 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
                 free_bits[1] += 1;
                 v
             } else {
-                let v = bools.bit(&mut b, bit);
+                // A later block's bit: XORed into the state at its own slot.
+                let (v, slot) = bools.bit_fused(&mut b, bit);
+                sponge.fused.insert(v, slot);
                 bit_self[8 * i + j] = Some(v);
                 free_bits[0] += 1;
                 v
@@ -631,7 +633,8 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
                                             free_bits[1] += 1;
                                             v
                                         } else {
-                                            let v = bools.bit(&mut b, one);
+                                            let (v, slot) = bools.bit_fused(&mut b, one);
+                                            sponge.fused.insert(v, slot);
                                             message.push(Bit::V(v));
                                             free_bits[0] += 1;
                                             v
@@ -664,6 +667,11 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
             claim_hashes.push(leanvm_statement::transcript::keccak256(&encoding));
         }
     }
+
+    // Every later block's free bit was XORed at its own slot (a stream bit is hashed in one call, a claim's in its
+    // encoding's hash).
+    let unused = sponge.close_fused(&mut b);
+    assert_eq!(unused, 0, "every fused free bit is XORed once");
 
     // Ports: the zero checks first, padded with constant zeros to a power of two, so that their outside tags
     // `N … N + 2^k` are an aligned coset (PI2.md §9, lever 3c: π2v1's verifier summed them in closed form; π2v2's reads
