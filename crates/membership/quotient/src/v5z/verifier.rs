@@ -59,12 +59,12 @@ pub mod stream {
     pub const LEN: usize = 12;
 }
 
-/// `T`'s limb coordinates `(ε_0, ε_1)` (limb bit 0 read with weight `Y^2`, limb bit 1 with `Y`) and the scale
-/// `1/((1 + Y)(1 + Y^2))` of their weights.
+/// `T`'s limb coordinates `(ε_0, ε_1) = (Y^2/(1 + Y^2), Y/(1 + Y))` (limb bit 0 read with weight `Y^2`, limb bit 1
+/// with `Y`) and the scale `1/((1 + Y)(1 + Y^2))` of their weights: [`crate::scalar::extension`]'s, in the other
+/// order.
 pub fn limb_coordinates() -> ([F192; 2], F192) {
-    let (y, y2) = (F192::Y, F192::Y * F192::Y);
-    let (d1, d2) = (F192::ONE + y, F192::ONE + y2);
-    ([y2 * d2.inv(), y * d1.inv()], (d1 * d2).inv())
+    let ([e1, e0], scale) = crate::scalar::extension();
+    ([e0, e1], scale)
 }
 
 /// `Y^3 = Y + 1`.
@@ -291,8 +291,7 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
 }
 
 /// A fingerprint of a proof and its openings: the Keccak-256 of every scalar, row word and digest they carry, each
-/// list after its length (the earlier protocol's `digest`, unchanged). Two provers that agree on it made the same
-/// proof.
+/// list after its length. Two provers that agree on it made the same proof.
 pub fn digest(proof: &Proof, openings: &Openings) -> Hash {
     let mut bytes = vec![];
     let scalars = |bytes: &mut Vec<u8>, xs: &[F192]| {

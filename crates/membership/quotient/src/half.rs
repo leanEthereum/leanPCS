@@ -280,7 +280,7 @@ mod tests {
         }
     }
 
-    /// The small circuit, in today's layout and in the padding layout, passes; random errors then give `B ≠ 0`.
+    /// The small circuit, in the circuit's own wiring and in the padding layout, passes; random errors then give `B ≠ 0`.
     #[test]
     fn small_circuit_errors_have_poles() {
         let circuit = small();
@@ -328,7 +328,7 @@ mod tests {
         }
     }
 
-    /// The membership circuit meets the condition, in today's layout (idle rows reading zero, the random rows) and in
+    /// The membership circuit meets the condition, in its own wiring (idle rows reading zero, the random rows) and in
     /// v5z's padding layout (every row from `used_rows` on four fixed points).
     #[test]
     fn membership_errors_have_their_own_poles_on_the_half_domain() {
@@ -348,7 +348,7 @@ mod tests {
         }
         let mut rng = Rng::new(0x5D);
         for (name, sigma) in [
-            ("today's layout", &circuit.sigma),
+            ("its own wiring", &circuit.sigma),
             ("padding layout", &padded),
             ("padding, Y <-> V", &swapped),
         ] {
