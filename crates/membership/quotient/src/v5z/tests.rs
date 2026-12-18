@@ -227,7 +227,7 @@ fn proofs_are_pinned() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    assert_eq!(hex, "1d79347834cd408c1cad76ca85f457503392b22ba0df7d68b15808a63197af53");
+    assert_eq!(hex, "ec49cf7689db850e8de0704e75c48de83f25be1fbf99b03d801da36b8843d9bb");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -391,8 +391,9 @@ fn the_openings_rows_carry_the_masks() {
     let openings = open(proved.tables, &proved.claims, &s.index);
     assert_eq!(proved.claims.witness.point.len(), m + 2);
     assert_eq!(proved.claims.copy.point.len(), m + 4);
-    for (k, proof) in [(0, &openings.0[0]), (2, &openings.0[2])] {
-        let rows = &proof.merkle[0].leaf_data;
+    let pcs_claims = proved.claims.pcs_claims(&s.commitment, &proved.commitments);
+    for k in [0, 2] {
+        let (_, rows) = pcs_claim::lean_pcs::first_level_rows(&pcs_claims[k], &openings.0[k]).expect("rows");
         assert!(rows.len() > 100, "queried rows");
         for row in rows {
             assert_eq!(row.len(), 64);
@@ -598,14 +599,12 @@ fn a_degenerate_copy_denominator_is_rejected() {
 }
 
 /// `T`'s sparse masks run `2^{r+3}` positions (one out-of-domain answer), `2^r ≥ |Q| + 2` the least, at every
-/// supported size; `2^11` at the deployed `2^22` rows.
+/// supported size; `2^12` at the deployed `2^22` rows.
 #[test]
 fn the_sparse_mask_run_is_derived() {
     for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {
         let m = log_rows + 2;
-        let q = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE)
-            .unwrap()
-            .queries[0];
+        let q = pcs_claim::lean_pcs::first_level_queries(m + 4);
         let r = mask_run(m) >> 3;
         assert!(
             r.is_power_of_two() && r >= q + 2 && r / 2 < q + 2,
@@ -613,10 +612,10 @@ fn the_sparse_mask_run_is_derived() {
         );
     }
     assert_eq!(layout::OOD_ANSWERS, 1);
-    assert_eq!(mask_run(24), 1 << 11);
+    assert_eq!(mask_run(24), 1 << 12);
 }
 
-/// A size outside `2^13 .. 2^22` rows is rejected before anything is read.
+/// A size outside `2^14 .. 2^22` rows is rejected before anything is read.
 #[test]
 fn unsupported_sizes_are_rejected() {
     let statement = Statement {
@@ -624,13 +623,13 @@ fn unsupported_sizes_are_rejected() {
         root: [2; 32],
     };
     let index = Commitment {
-        root: [0; 32],
+        root: [0; 40],
         ood: F192::ZERO,
     };
     let proof = Proof {
         stream: vec![F192::ZERO; stream::LEN],
     };
-    for log_rows in [0, 12, 23, 40] {
+    for log_rows in [0, 12, 13, 23, 40] {
         assert_eq!(
             verify(&index, &statement, &proof, log_rows).err(),
             Some(crate::scalar::VerifyError::Shape)

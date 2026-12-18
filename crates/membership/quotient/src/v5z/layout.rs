@@ -30,12 +30,14 @@ pub const MASK_GROUPS: usize = 4;
 pub const OOD_ANSWERS: usize = 1;
 
 /// The in-lane positions of `T`'s sparse masks for `2^m` cells (`ZK_PLAIN_WHIR.md` §9.4): `2^{r+3}` for one
-/// out-of-domain answer, `2^{r+5}` for two, `2^r ≥ |Q| + 2` with `|Q|` WHIR's first-round queries on `T`'s `m + 4`
-/// variables at rate `2^-LOG_INV_RATE`. Lemma 6's construction stays inside it (`pcs_claim::mask`'s
-/// `check_kernel_cancellation_at` asserts it, at one and two answers). `2^11` for one answer at `|Q| ≤ 254`.
+/// out-of-domain answer, `2^{r+5}` for two, `2^r ≥ |Q| + 2` with `|Q|` leanPCS's first-level queries on `T`'s
+/// `m + 4` variables (`pcs_claim::lean_pcs::first_level_queries`). Lemma 6's construction stays inside it
+/// (`pcs_claim::mask`'s `check_kernel_cancellation_at` asserts it, at one and two answers). `2^12` for one answer at
+/// leanPCS's `|Q| = 289` (`2^28` words: `r = 9`).
 pub fn mask_run(m: usize) -> usize {
-    let config = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE).expect("a supported WHIR shape");
-    let r = (config.queries[0] + 2).next_power_of_two().trailing_zeros() as usize;
+    let r = (pcs_claim::lean_pcs::first_level_queries(m + 4) + 2)
+        .next_power_of_two()
+        .trailing_zeros() as usize;
     match OOD_ANSWERS {
         1 => 1 << (r + 3),
         2 => 1 << (r + 5),

@@ -8,42 +8,38 @@
 //! - `R log_rows index_root index_ood y root LEN s_1 .. s_LEN VERDICT`: the reduction alone
 //!   ([`v5z::verifier::verify`]) on a raw stream, `VERDICT` = `REJECT` or `ACCEPT wroot wood troot tood CLAIM CLAIM
 //!   CLAIM` (the witness, wiring and copy claims, `CLAIM` = `npoints p_1 .. value`). Random 12-scalar streams (and a
-//!   few of other lengths, or with a root half whose `c2` is nonzero) at `2^12` to `2^23` rows (v5z takes `2^13` to
-//!   `2^22`), and the honest proofs' streams.
-//! - `P`: whole proofs (`R`'s head, then the three openings in raw form, witness / wiring / copy, then `ACCEPT` or
-//!   `REJECT`, the Rust verifier's verdict on that raw form): the honest proof on `small13` and its tampered variants
-//!   (each asserted rejected); with `--full`, also on the membership circuit.
+//!   few of other lengths, or with a root's first scalar whose `c2` is nonzero) at `2^12` to `2^23` rows (v5z takes
+//!   `2^14` to `2^22`), and the honest proofs' streams.
+//! - `P`: whole proofs (`R`'s head, then the three openings, witness / wiring / copy, then `ACCEPT` or `REJECT`, the
+//!   Rust verifier's verdict on them): the honest proof on `small14` and its tampered variants (each asserted
+//!   rejected); with `--full`, also on the membership circuit.
 //! - `I name log_rows used_rows n_inputs index_root index_ood`: v5z's index commitment of a circuit.
 //! - `K name variant terms resolved doubles unseeded double_poles`: [`half::peel`]'s counts, [`half::seeded`] and
 //!   [`half::double_poles`] on the wiring `padded` ([`half::padded_sigma`]) or `plain` (the circuit's own `σ`).
 //! - `Q name ninputs inputbytes.. seed key LEN stream.. OPENING OPENING OPENING`: the honest prover: its input bits
 //!   as bytes, the seed given to [`prove_with_seed`], the key [`Randomness::derive`] makes of it, the reduction's
-//!   stream it sends, and the three openings [`open`] makes (witness / wiring / copy) in `P`'s raw form, which the
+//!   stream it sends, and the three openings [`open`] makes (witness / wiring / copy) in `P`'s form, which the
 //!   Lean prover must reproduce exactly.
 //! - `C key stream count w_1 .. w_count`: [`layout::random_fill`]`(key, stream)`'s first `count` words.
 //!
-//! Circuits: `small13` (256 inputs, some rows of XORs and χ gates, `y = root = x`, `2^13` rows), `toy` (one
+//! Circuits: `small14` (256 inputs, some rows of XORs and χ gates, `y = root = x`, `2^14` rows), `toy` (one
 //! Keccak-256, `root = H(x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
 //! `Q`, `R`, `P` with `--full`).
 //!
-//! An opening's raw form (`OPENING`: `LEN scalars.. NPATHS (NWORDS words.. NSIBLINGS siblings..)..`) is the WHIR
-//! stream (the root's two halves first) and every query's own Merkle path in the order the verifier reads them, the
-//! pruned batches expanded ([`pcs_claim::verify_claim_paths`]): the form the Lean prover (`proveClaimWith`) makes.
-//! The wire form (`PrunedMerklePaths::prune`, the rows of the distinct queried positions, sorted, and the siblings no
-//! queried path rebuilds) is a function of it and of the positions, which the stream fixes: equal raw forms are equal
-//! wire forms.
+//! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `acec1409`, `pcs_claim::lean_pcs`): its bytes, in
+//! hex, as `lean_pcs_verifier::verify` reads them (scalars from the front, Merkle openings from the back). The Lean
+//! side (`formal/Statement5`) reads version 1's raw form and is to be adapted (`docs/membership/V5Z160.md`).
 //!
-//! Tokens are separated by spaces: a hash is 64 hex digits (its bytes in order), an element of `E` its three limbs
-//! `c0:c1:c2` in hex, a word of `K` 16 hex digits.
+//! Tokens are separated by spaces: a hash is its bytes in hex (64 hex digits; a leanPCS root 80), an element of `E`
+//! its three limbs `c0:c1:c2` in hex, a word of `K` 16 hex digits.
 
 use std::fmt::Write as _;
 
-use fiat_shamir::merkle::Hash;
 use primitives::field::{F64, F192};
 use primitives::test_rng::Rng;
 use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
 use quotient::half;
-use quotient::opening::{Claim, Commitment, PcsClaim, wire_proof};
+use quotient::opening::{Claim, Commitment, PcsClaim};
 use quotient::statement::{DEPTH, Secret, Statement, pair};
 use quotient::transcript::Proof;
 use quotient::v5z::circuit::HalfCircuit;
@@ -51,9 +47,7 @@ use quotient::v5z::index::Index;
 use quotient::v5z::layout::{self, STREAM_PADDING, STREAM_T, STREAM_W};
 use quotient::v5z::prover::{Randomness, prove_with_seed};
 use quotient::v5z::verifier::{open, stream, verify};
-use verifier::{MerkleOpenings, MerklePath};
-
-fn hex_hash(h: &Hash) -> String {
+fn hex_hash(h: &[u8]) -> String {
     h.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -61,15 +55,11 @@ fn hex_e(x: F192) -> String {
     format!("{:016x}:{:016x}:{:016x}", x.c0, x.c1, x.c2)
 }
 
-fn hex_ve(x: verifier::E) -> String {
-    format!("{:016x}:{:016x}:{:016x}", x.c0, x.c1, x.c2)
-}
-
 fn random_e(rng: &mut Rng) -> F192 {
     F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64())
 }
 
-fn random_hash(rng: &mut Rng) -> Hash {
+fn random_hash<const N: usize>(rng: &mut Rng) -> [u8; N] {
     std::array::from_fn(|_| rng.next_u64() as u8)
 }
 
@@ -119,61 +109,25 @@ fn reduction_line(log_rows: usize, index: &Commitment, statement: &Statement, st
     out
 }
 
-/// An opening in its raw form: the WHIR stream and every query's path.
+/// An opening: leanPCS's bytes.
 #[derive(Clone)]
 struct RawOpening {
-    stream: Vec<verifier::E>,
-    paths: Vec<MerklePath>,
+    bytes: Vec<u8>,
 }
 
 impl RawOpening {
-    fn proof(&self) -> verifier::Proof {
-        let mut bytes = Vec::new();
-        for path in &self.paths {
-            for word in &path.leaf {
-                bytes.extend_from_slice(&word.to_bytes());
-            }
-            for sibling in &path.siblings {
-                bytes.extend_from_slice(sibling);
-            }
-        }
-        verifier::Proof {
-            stream: self.stream.clone(),
-            merkle_openings: MerkleOpenings::Raw(bytes),
-        }
-    }
-
     fn tokens(&self, out: &mut String) {
-        write!(out, " {}", self.stream.len()).unwrap();
-        for &x in &self.stream {
-            write!(out, " {}", hex_ve(x)).unwrap();
-        }
-        write!(out, " {}", self.paths.len()).unwrap();
-        for path in &self.paths {
-            write!(out, " {}", path.leaf.len()).unwrap();
-            for word in &path.leaf {
-                write!(out, " {:016x}", word.0).unwrap();
-            }
-            write!(out, " {}", path.siblings.len()).unwrap();
-            for sibling in &path.siblings {
-                write!(out, " {}", hex_hash(sibling)).unwrap();
-            }
-        }
+        write!(out, " {} {}", self.bytes.len(), hex_hash(&self.bytes)).unwrap();
     }
 }
 
-/// The raw form of an honest (pruned) opening: the paths the Rust verifier expands it into.
-fn raw(claim: &PcsClaim, proof: &fiat_shamir::transcript::Proof) -> RawOpening {
-    let wired = wire_proof(proof);
-    let raw = RawOpening {
-        paths: pcs_claim::verify_claim_paths(claim, &wired).expect("the opening holds"),
-        stream: wired.stream,
-    };
-    pcs_claim::verify_claim(claim, &raw.proof()).expect("its raw form holds");
-    raw
+/// An honest opening, checked.
+fn raw(claim: &PcsClaim, proof: &[u8]) -> RawOpening {
+    pcs_claim::lean_pcs::verify_claim(claim, proof).expect("the opening holds");
+    RawOpening { bytes: proof.to_vec() }
 }
 
-/// A whole proof: the reduction's stream and the three openings in raw form.
+/// A whole proof: the reduction's stream and the three openings.
 #[derive(Clone)]
 struct Whole {
     log_rows: usize,
@@ -184,7 +138,7 @@ struct Whole {
 }
 
 impl Whole {
-    /// The Rust verifier on the raw form: the reduction, then the three openings.
+    /// The Rust verifier: the reduction, then the three openings.
     fn accepts(&self) -> bool {
         let proof = Proof {
             stream: self.stream.clone(),
@@ -196,7 +150,7 @@ impl Whole {
             .pcs_claims(&self.index, &commitments)
             .iter()
             .zip(&self.openings)
-            .all(|(claim, raw)| pcs_claim::verify_claim(claim, &raw.proof()).is_ok())
+            .all(|(claim, raw)| pcs_claim::lean_pcs::verify_claim(claim, &raw.bytes).is_ok())
     }
 
     fn line(&self) -> String {
@@ -223,35 +177,31 @@ fn tampered(honest: &Whole) -> Vec<(&'static str, Whole)> {
     add("table ood", &|w| w.stream[stream::TABLE_OOD] += F192::ONE);
     add("witness root", &|w| w.stream[stream::WITNESS_ROOT].c0 ^= 1);
     add("witness ood", &|w| w.stream[stream::WITNESS_OOD].c1 ^= 1);
-    add("root not two halves", &|w| w.stream[stream::TABLE_ROOT].c2 = 1);
+    add("root's first scalar past 128 bits", &|w| {
+        w.stream[stream::TABLE_ROOT].c2 = 1
+    });
     add("statement", &|w| w.statement.root[3] ^= 0x10);
-    add("index root", &|w| w.index.root[0] ^= 1);
+    add("index root", &|w| w.index.root[39] ^= 1);
     add("index ood", &|w| w.index.ood += F192::ONE);
-    add("whir scalar", &|w| w.openings[0].stream[5].c1 ^= 1 << 7);
-    add("whir trailing scalar", &|w| {
-        w.openings[2].stream.push(verifier::E::new(0, 0, 0))
+    add("opening's first byte", &|w| w.openings[0].bytes[0] ^= 1 << 7);
+    add("opening's middle byte", &|w| {
+        let at = w.openings[1].bytes.len() / 2;
+        w.openings[1].bytes[at] ^= 1
     });
-    add("whir truncated", &|w| {
-        w.openings[1].stream.pop();
+    add("opening's last byte", &|w| {
+        *w.openings[2].bytes.last_mut().unwrap() ^= 0x10
     });
-    add("leaf word", &|w| w.openings[2].paths[3].leaf[7].0 ^= 1 << 40);
-    add("sibling", &|w| w.openings[1].paths[0].siblings[2][5] ^= 0x01);
-    add("missing path", &|w| {
-        w.openings[0].paths.pop();
+    add("opening truncated", &|w| {
+        w.openings[1].bytes.pop();
     });
-    add("extra path", &|w| {
-        let p = w.openings[2].paths[0].clone();
-        w.openings[2].paths.push(p)
-    });
-    add("short leaf", &|w| {
-        w.openings[0].paths[1].leaf.pop();
-    });
+    add("opening extended", &|w| w.openings[2].bytes.push(0));
+    add("openings swapped", &|w| w.openings.swap(0, 2));
     cases
 }
 
 /// A small circuit with the membership statement's shape: 256 input bits, some rows of XORs and χ gates, and the
-/// inputs as both public values, `y = root = x`; `2^13` rows (v5z's fewest).
-fn small13() -> Circuit {
+/// inputs as both public values, `y = root = x`; `2^14` rows (v5z's fewest).
+fn small14() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
     let mut acc = x[0];
@@ -263,7 +213,7 @@ fn small13() -> Circuit {
         };
     }
     let _ = b.not(acc);
-    b.finish(13, &public_words(&x, &x))
+    b.finish(14, &public_words(&x, &x))
 }
 
 /// A circuit of one Keccak-256 of a 64-byte block, `root = H(x ‖ x)` (as `v5z/tests.rs`'s `toy`).
@@ -274,7 +224,7 @@ fn toy() -> Circuit {
     b.finish(17, &public_words(&x, &digest))
 }
 
-fn bits(x: &Hash) -> Vec<bool> {
+fn bits(x: &[u8; 32]) -> Vec<bool> {
     (0..256).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect()
 }
 
@@ -315,7 +265,7 @@ fn peel_lines(lines: &mut Vec<String>, name: &str, circuit: &Circuit) {
 fn prover_line(
     name: &str,
     inputs: &[bool],
-    seed: &Hash,
+    seed: &[u8; 32],
     randomness: &Randomness,
     stream: &[F192],
     openings: &[RawOpening; 3],
@@ -379,7 +329,7 @@ fn proofs(
 ) {
     for (statement, inputs) in cases {
         let cells = s.circuit.cells(inputs);
-        let seed = random_hash(rng);
+        let seed: [u8; 32] = random_hash(rng);
         let randomness = Randomness::derive(&seed, &s.half, &s.commitment, statement, &cells);
         let proved = prove_with_seed(&s.half, &s.index, &s.commitment, statement, &cells, &seed);
         let stream = proved.proof.stream.clone();
@@ -413,7 +363,7 @@ fn proofs(
 
 /// `C` lines: ChaCha12's words for a key and a stream.
 fn chacha_lines(lines: &mut Vec<String>, rng: &mut Rng) {
-    let key = random_hash(rng);
+    let key: [u8; 32] = random_hash(rng);
     let streams = [
         STREAM_W,
         STREAM_W + 1,
@@ -449,11 +399,11 @@ fn main() {
     let mut rng = Rng::new(0x5A5_7E5);
     let mut lines = Vec::new();
 
-    // The reduction on random streams, at sizes v5z takes (`2^13` to `2^22` rows) and two it does not.
-    for (log_rows, count) in [(12usize, 10), (13, 20), (17, 40), (20, 20), (22, 40), (23, 10)] {
+    // The reduction on random streams, at sizes v5z takes (`2^14` to `2^22` rows) and two it does not.
+    for (log_rows, count) in [(13usize, 10), (14, 20), (17, 40), (20, 20), (22, 40), (23, 10)] {
         for case in 0..count {
             let index = Commitment {
-                root: random_hash(&mut rng),
+                root: random_hash::<40>(&mut rng),
                 ood: random_e(&mut rng),
             };
             let statement = Statement {
@@ -463,11 +413,10 @@ fn main() {
             let mut stream: Vec<F192> = (0..stream::LEN).map(|_| random_e(&mut rng)).collect();
             for root in [stream::WITNESS_ROOT, stream::TABLE_ROOT] {
                 stream[root].c2 = 0;
-                stream[root + 1].c2 = 0;
             }
             match case % 10 {
-                3 => stream[stream::WITNESS_ROOT + 1].c2 = 5,
-                6 => stream[stream::TABLE_ROOT + 1].c2 = 1,
+                3 => stream[stream::WITNESS_ROOT].c2 = 5,
+                6 => stream[stream::TABLE_ROOT].c2 = 1,
                 7 => {
                     stream.pop();
                 }
@@ -479,17 +428,17 @@ fn main() {
         }
     }
 
-    // `small13`: whole proofs, its index, its wiring's counts.
-    let small = Setup::of(small13());
+    // `small14`: whole proofs, its index, its wiring's counts.
+    let small = Setup::of(small14());
     let cases: Vec<(Statement, Vec<bool>)> = (0..2)
         .map(|_| {
             let x = random_hash(&mut rng);
             (Statement { y: x, root: x }, bits(&x))
         })
         .collect();
-    proofs(&mut lines, &mut rng, "small13", &small, &cases, true);
-    lines.push(index_line("small13", &small.circuit, &small.commitment));
-    peel_lines(&mut lines, "small13", &small.circuit);
+    proofs(&mut lines, &mut rng, "small14", &small, &cases, true);
+    lines.push(index_line("small14", &small.circuit, &small.commitment));
+    peel_lines(&mut lines, "small14", &small.circuit);
 
     // `toy`: its index, its wiring's counts, one honest prover.
     let toy = Setup::of(toy());

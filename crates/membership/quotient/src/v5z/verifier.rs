@@ -24,6 +24,8 @@
 use fiat_shamir::merkle::Hash;
 use primitives::field::{F64, F192};
 
+use crate::opening::{Root, VerifierError as OpeningError};
+
 use super::circuit::{pins, rows_vanishing};
 use super::index::Index;
 use super::{NAME, supported};
@@ -258,7 +260,7 @@ pub fn verify(
     };
     let reduced = reduce(&mut stream, log_rows)?;
     let commitment = |root: &[F192; 2], ood: F192| -> Result<Commitment, VerifyError> {
-        let root: Hash = halves_root(root).map_err(VerifyError::Transcript)?;
+        let root: Root = halves_root(root).map_err(VerifyError::Transcript)?;
         Ok(Commitment { root, ood })
     };
     let claim = |(point, value)| Claim { point, value };
@@ -300,8 +302,8 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
     Openings([w, i, t])
 }
 
-/// A fingerprint of a proof and its openings: the Keccak-256 of every scalar, row word and digest they carry, each
-/// list after its length. Two provers that agree on it made the same proof.
+/// A fingerprint of a proof and its openings: the Keccak-256 of every scalar of the proof and every byte of the
+/// openings, each list after its length. Two provers that agree on it made the same proof.
 pub fn digest(proof: &Proof, openings: &Openings) -> Hash {
     let mut bytes = vec![];
     let scalars = |bytes: &mut Vec<u8>, xs: &[F192]| {
@@ -314,21 +316,8 @@ pub fn digest(proof: &Proof, openings: &Openings) -> Hash {
     };
     scalars(&mut bytes, &proof.stream);
     for opening in &openings.0 {
-        scalars(&mut bytes, &opening.stream);
-        bytes.extend_from_slice(&(opening.merkle.len() as u64).to_le_bytes());
-        for paths in &opening.merkle {
-            bytes.extend_from_slice(&(paths.leaf_data.len() as u64).to_le_bytes());
-            for row in &paths.leaf_data {
-                bytes.extend_from_slice(&(row.len() as u64).to_le_bytes());
-                row.iter()
-                    .for_each(|word| bytes.extend_from_slice(&word.0.to_le_bytes()));
-            }
-            bytes.extend_from_slice(&(paths.sibling_hashes.len() as u64).to_le_bytes());
-            paths
-                .sibling_hashes
-                .iter()
-                .for_each(|hash| bytes.extend_from_slice(hash));
-        }
+        bytes.extend_from_slice(&(opening.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(opening);
     }
     primitives::hash::hash(&bytes)
 }
@@ -340,9 +329,9 @@ pub fn verify_openings(
     commitments: &Commitments,
     claims: &Claims,
     openings: &Openings,
-) -> Result<(), verifier::VerifierError> {
+) -> Result<(), OpeningError> {
     if !supported(log_rows) {
-        return Err(verifier::VerifierError::WhirShape);
+        return Err(OpeningError::WhirShape);
     }
     for ((on, claim), proof) in claims.on(index, commitments).into_iter().zip(&openings.0) {
         opening::verify(&on, claim, proof)?;

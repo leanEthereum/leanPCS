@@ -3,13 +3,15 @@
 // crates/membership/evm/src/quotient.rs, through the earlier membership contract (`quotient.rs` here, removed: its
 // ABI, deployment and `setIndexCommitment` moved here unchanged); new here: v5z's reduction, transcript name and
 // stream, the checks of the declared claims, the entry by calldata's length (no selector), the index commitment in
-// storage. MIT OR Apache-2.0; see AGENTS.md.
+// storage; with leanPCS (leanVM `acec1409`), 40-byte roots and the claims' 40-byte `K320` payloads. MIT OR
+// Apache-2.0; see AGENTS.md.
 //! The membership verifier (`quotient::v5z::verifier::reduce`, `docs/membership/V5Z.md`) as a contract, its ABI,
 //! and its deployment.
 //!
 //! The recorder runs v5z's `reduce` and the graph is compiled. The contract ([`contract`]) checks that its
-//! transaction declares the three PCS claims a proof leaves ([`pcs_claims`]: the EIP's encoding, `crates/pcs_claim`)
-//! in its frame of PCS claims (`evm_link::machine`), and returns the word 1; without the checks
+//! transaction declares the three leanPCS claims a proof leaves ([`pcs_claims`]: `crates/pcs_claim`'s `lean_pcs`) in
+//! its frame of PCS claims (`evm_link::machine`, 40-byte payloads `K320(claim)`), and returns the word 1; without the
+//! checks
 //! ([`claims_contract`]), it returns the commitments and the claims. Its code depends on the circuit's size alone:
 //! the circuit's commitment (the wiring table's root and out-of-domain answer) is in storage, where its owner can
 //! change it.
@@ -17,20 +19,21 @@
 //! # ABI
 //!
 //! **The verifier**: `(bytes32 y, bytes32 root, bytes proof)` **packed**, no selector, then the index of the
-//! transaction's frame of PCS claims: calldata is exactly [`CALLDATA_LEN`] (321) bytes,
+//! transaction's frame of PCS claims: calldata is exactly [`CALLDATA_LEN`] (337) bytes,
 //!
 //! | bytes      | what                                                                                          |
 //! |------------|-----------------------------------------------------------------------------------------------|
 //! | `0..32`    | `y`                                                                                           |
 //! | `32..64`   | `root`                                                                                        |
-//! | `64..128`  | the roots of `W`'s commitment and of `T`'s                                                    |
-//! | `128..320` | the proof's eight other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `Y`, `V`, `next_u`, `next_v` |
-//! | `320`      | the index of the transaction's frame of PCS claims                                            |
+//! | `64..144`  | the roots of `W`'s commitment and of `T`'s, 40 bytes each                                     |
+//! | `144..336` | the proof's eight other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `Y`, `V`, `next_u`, `next_v` |
+//! | `336`      | the index of the transaction's frame of PCS claims                                            |
 //!
-//! `proof` is bytes `64..320`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
-//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 320
-//! names must be a dependency verification frame of PCS claims, and its payloads `0 .. 2` the hashes of the three
-//! claims, in order: the witness claim on `W`, the wiring claim on the circuit's commitment, the copy claim on `T`);
+//! `proof` is bytes `64..336`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
+//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 336
+//! names must be a dependency verification frame of PCS claims, and its payloads `0 .. 2` the `K320` of the three
+//! claims, 40 bytes each, in order: the witness claim on `W`, the wiring claim on the circuit's commitment, the copy
+//! claim on `T`);
 //! otherwise it returns [`VERIFIED`], the word 1, as `abi.encode(true)`. It writes nothing, so a `STATICCALL` will
 //! do:
 //!
@@ -42,15 +45,17 @@
 //! **`setIndexCommitment(bytes32 indexRoot, bytes32 indexOod)`**, selector [`SET_INDEX`], ABI-encoded (68 bytes, not
 //! the verifier's length): from the owner, with no value, it stores the circuit's commitment in slots 0 and 1 and
 //! returns nothing; otherwise it reverts. The owner is fixed at deployment; an owner of 0 fixes the commitment for
-//! good.
+//! good. The two words are the commitment's 64 bytes ([`index_words`]): `indexRoot` the root's first 32 bytes,
+//! `indexOod` its last 8 then the out-of-domain answer's 24 (the ABI's names kept).
 //!
 //! **Deployment**: `constructor(bytes32 indexRoot, bytes32 indexOod, address owner)`. The init code ([`init_code`])
-//! is the creation code, then the three arguments ABI-encoded (96 bytes); it stores the circuit's commitment (the
-//! root as its 32 bytes, the out-of-domain answer as a word) in slots 0 and 1, writes `owner` into the code, and
-//! reverts on value or on arguments of another length.
+//! is the creation code, then the three arguments ABI-encoded (96 bytes); it stores the circuit's commitment (its two
+//! words, [`index_words`]) in slots 0 and 1, writes `owner` into the code, and reverts on value or on arguments of
+//! another length.
 
 use evm_link::machine::Chain;
-use pcs_claim::{PcsClaim, element_bytes, element_of};
+use pcs_claim::lean_pcs::PcsClaim;
+use pcs_claim::{element_bytes, element_of};
 use primitives::field::F192;
 use quotient::opening::{Claim, Commitment};
 use quotient::statement::Statement;
@@ -59,7 +64,7 @@ use quotient::v5z::verifier::{Claims, Commitments, Reduced, reduce, stream};
 use quotient::v5z::{NAME, table_vars};
 use revm::primitives::Address;
 
-use crate::codegen::{COMMITMENT, Ending, SCALAR_BYTES, SCALARS, Word, compile};
+use crate::codegen::{COMMITMENT, Ending, ROOT_BYTES, SCALAR_BYTES, SCALARS, Word, compile};
 pub use crate::codegen::{Contract, SET_INDEX, creation_code};
 use crate::contract::Recorder;
 use crate::record::{Graph, Sym, record};
@@ -105,13 +110,14 @@ pub fn claims_contract(log_rows: usize) -> Contract {
 /// The init code deploying `contract` (either of the two above) for the circuit committed as `index`, owned by
 /// `owner`: its creation code, then the constructor's three arguments.
 pub fn init_code(contract: &Contract, index: &Commitment, owner: Address) -> Vec<u8> {
-    [
-        &creation_code(contract)[..],
-        &index.root,
-        &element_word(index.ood),
-        owner.into_word().as_slice(),
-    ]
-    .concat()
+    let [root, ood] = index_words(index);
+    [&creation_code(contract)[..], &root, &ood, owner.into_word().as_slice()].concat()
+}
+
+/// The circuit's commitment as the two storage words: its 64 bytes, `root (40) || ood (24)`, as a claim encodes them.
+pub fn index_words(index: &Commitment) -> [[u8; 32]; 2] {
+    let bytes = [&index.root[..], &element_bytes(index.ood)].concat();
+    [bytes[..32].try_into().unwrap(), bytes[32..].try_into().unwrap()]
 }
 
 /// Deploy `contract` on `chain` for the circuit committed as `index`, owned by `owner`, by a transaction: its
@@ -169,17 +175,23 @@ fn recorded(log_rows: usize, declared: bool) -> Recorded {
     assert_eq!(read as usize, INPUTS);
     let node = |sym: &Sym| Word::Node(sym.0);
     let (outputs, ending) = if declared {
-        let root = |k: usize| Word::Calldata(COMMITMENT + 32 * k);
-        let claim = |root: Word, ood: Word, (point, value): &(Vec<Sym>, Sym), index: usize| evm_link::Claim {
+        // A root in calldata as two words: its first 32 bytes, and the word whose top 8 bytes are its last 8.
+        let root = |k: usize| {
+            let at = COMMITMENT + ROOT_BYTES * k;
+            [Word::Calldata(at), Word::Calldata(at + 32)]
+        };
+        let claim = |root: [Word; 2], ood: Word, (point, value): &(Vec<Sym>, Sym), index: usize| evm_link::LeanClaim {
             root,
             ood,
             point: point.iter().map(node).collect(),
             value: node(value),
             index,
         };
-        let (words, claims) = evm_link::claim_outputs(&[
+        // The circuit's commitment in its two slots: the root's first 32 bytes, then its last 8 and the answer, which
+        // is the root's tail word and the answer's word at once.
+        let (words, claims) = evm_link::lean_claim_outputs(&[
             claim(root(0), node(&oods[0]), &witness, 0),
-            claim(Word::StoredRoot, Word::StoredOod, &wiring, 1),
+            claim([Word::StoredRoot, Word::StoredOod], Word::StoredOod, &wiring, 1),
             claim(root(1), node(&oods[1]), &copy, 2),
         ]);
         (words, Ending::Declared(claims))
@@ -211,15 +223,16 @@ pub fn pcs_claims(index: &Commitment, commitments: &Commitments, claims: &Claims
 
 /// The calldata of `setIndexCommitment(index)`.
 pub fn set_index_calldata(index: &Commitment) -> Vec<u8> {
-    [&SET_INDEX[..], &index.root, &element_word(index.ood)].concat()
+    let [root, ood] = index_words(index);
+    [&SET_INDEX[..], &root, &ood].concat()
 }
 
 /// The index of the transaction's frame of PCS claims that calldata names ([`calldata`]): the first frame.
 pub const PCS_FRAME: u8 = 0;
 
-/// A statement and its proof as calldata verifying them: the statement, the two roots (each the word of its bytes),
-/// the other scalars in the stream's order, then the frame's index ([`PCS_FRAME`]). A proof with a root scalar past
-/// 128 bits, which the Rust verifier rejects, has no calldata (`NotARoot`).
+/// A statement and its proof as calldata verifying them: the statement, the two roots (40 bytes each), the other
+/// scalars in the stream's order, then the frame's index ([`PCS_FRAME`]). A proof with a root's first scalar past 128
+/// bits, which the Rust verifier rejects, has no calldata (`NotARoot`).
 pub fn calldata(statement: &Statement, proof: &Proof) -> Result<Vec<u8>, TranscriptError> {
     let stream = &proof.stream;
     let mut data = [&statement.y[..], &statement.root].concat();
@@ -251,7 +264,9 @@ pub fn parse(arguments: &[u8]) -> (Statement, Proof) {
     };
     let mut stream = Vec::new();
     for k in 0..2 {
-        let root: [u8; 32] = arguments[COMMITMENT + 32 * k..][..32].try_into().unwrap();
+        let root: [u8; ROOT_BYTES] = arguments[COMMITMENT + ROOT_BYTES * k..][..ROOT_BYTES]
+            .try_into()
+            .unwrap();
         stream.extend(root_halves(&root));
         stream.push(scalar(k));
     }
@@ -363,7 +378,7 @@ mod tests {
     }
 
     fn block_of(claims: &[PcsClaim]) -> PcsFrame {
-        PcsFrame::of(claims.iter().map(PcsClaim::encode))
+        PcsFrame::k320(claims.iter().map(PcsClaim::encode))
     }
 
     /// A block declaring the claims the Rust verifier leaves, if it leaves any.
@@ -378,7 +393,7 @@ mod tests {
     #[test]
     fn label_is_the_seeds_layout() {
         let some = Commitment {
-            root: [0xa5; 32],
+            root: [0xa5; 40],
             ood: F192::new(1, 2, 3),
         };
         let statement = Statement {
@@ -404,7 +419,7 @@ mod tests {
         assert_eq!(proof.stream.len(), stream::LEN);
         let data = calldata(&statement, &proof).unwrap();
         assert_eq!((data.len(), data[CALLDATA_LEN - 1]), (CALLDATA_LEN, PCS_FRAME));
-        assert_eq!(CALLDATA_LEN, 321);
+        assert_eq!(CALLDATA_LEN, 337);
         let (back, again) = parse(&data[..CALLDATA_LEN - 1]);
         assert_eq!((back, again.stream), (statement, proof.stream));
     }
@@ -510,6 +525,10 @@ mod tests {
         };
         let honest = block_for(&index, &statement, &proof);
         assert!(succeeds(&data, &honest));
+        // The same claims with version 1's 32-byte payloads.
+        let mut keccak = honest.clone();
+        keccak.payload = evm_link::machine::Payload::Keccak256;
+        assert!(!succeeds(&data, &keccak));
 
         let (commitments, claims) = verify(&index, &statement, &proof, LOG_ROWS).expect("a reduction");
         let all = pcs_claims(&index, &commitments, &claims);
@@ -614,8 +633,8 @@ mod tests {
             chain.transact(CALLER, address, &data, U256::ZERO, &honest).output,
             Some(VERIFIED.to_vec())
         );
-        assert_eq!(chain.storage(address, INDEX_ROOT_SLOT), index.root);
-        assert_eq!(chain.storage(address, INDEX_OOD_SLOT), element_word(index.ood));
+        assert_eq!(chain.storage(address, INDEX_ROOT_SLOT), index_words(&index)[0]);
+        assert_eq!(chain.storage(address, INDEX_OOD_SLOT), index_words(&index)[1]);
 
         // Another circuit's commitment: the claims contract leaves what the Rust verifier leaves against it.
         let other_index = Commitment {
@@ -652,7 +671,7 @@ mod tests {
     fn deployment_and_size() {
         let contract = contract(LOG_ROWS);
         let index = Commitment {
-            root: [0xa7; 32],
+            root: [0xa7; 40],
             ood: F192::new(5, 6, 7),
         };
         let init = init_code(&contract, &index, OWNER);
@@ -683,8 +702,8 @@ mod tests {
         assert_eq!(
             codes,
             [
-                "b1234800d579afc9b6b1d747012e5f6c2f68b642c33cb180e9057b56dfa96f82",
-                "7a369cf98efe8bc60eaea221409ecf860a2c5fcb90dd6ff89f7c59543d9c4df8",
+                "fa15c94e23b322ff888d2e7bc6fef447f3c314ead46e88b3f5ce8e7fa73742e9",
+                "52cbe530428fe7139cef3885c990ebb6e9750a54ea320f1953a82709bc845bf5",
             ]
         );
     }
@@ -719,12 +738,12 @@ mod tests {
         assert_eq!(outcome.output, Some(VERIFIED.to_vec()));
         let zeros = data.iter().filter(|&&byte| byte == 0).count();
         println!(
-            "calldata   : {} bytes, {zeros} of them zero: statement 64, roots 64, scalars {}, frame 1",
+            "calldata   : {} bytes, {zeros} of them zero: statement 64, roots 80, scalars {}, frame 1",
             data.len(),
             SCALAR_BYTES * INPUTS
         );
         println!("FIELD_MUL  : {}", contract.field_muls);
-        println!("KECCAK256  : {} (transcript), and one a claim", contract.hashes);
+        println!("KECCAK256  : {} (transcript), and two a claim (K320)", contract.hashes);
         println!(
             "claims     : {} declared (witness on W, wiring, copy on T)",
             block.claims().len()

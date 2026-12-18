@@ -53,7 +53,7 @@ fn random_calldata(rng: &mut Rng) -> Vec<u8> {
 
 /// Where the scalar `next_u` sits in calldata: after the statement, the two roots and the stream's other scalars before
 /// it (the roots' four halves are not scalars of calldata).
-const NEXT_U_AT: usize = 128 + 24 * (stream::NEXT - 4);
+const NEXT_U_AT: usize = crate::codegen::SCALARS + 24 * (stream::NEXT - 4);
 
 /// Calldata the Rust verifier rejects as degenerate: the copy claim's denominator `ζ + D_u D_v(s)` is zero, which the
 /// prover controls through `next_u`, sent after `s` (`D_u D_v(s)` is affine in it; `α`, `s` and so `ζ` are drawn
@@ -81,7 +81,7 @@ fn degenerate(index: &Commitment, log_rows: usize, rng: &mut Rng) -> Vec<u8> {
 /// The frame declaring the claims the Rust verifier leaves on `data`, if it leaves any.
 fn block_for(index: &Commitment, data: &[u8], log_rows: usize) -> PcsFrame {
     let (statement, proof) = parse(data);
-    let mut block = PcsFrame::default();
+    let mut block = PcsFrame::k320([]);
     if let Ok((commitments, claims)) = verify(index, &statement, &proof, log_rows) {
         pcs_claims(index, &commitments, &claims)
             .iter()
@@ -153,7 +153,7 @@ fn random_calldata_agrees() {
     let mut rng = Rng::new(0xADD);
     for log_rows in LOG_ROWS {
         let extreme = |byte: u8, rng: &mut Rng| Commitment {
-            root: [byte; 32],
+            root: [byte; 40],
             ood: if byte == 0 { F192::ZERO } else { rng.ext() },
         };
         for index in [extreme(0, &mut rng), extreme(0xff, &mut rng), random_index(&mut rng)] {
@@ -163,7 +163,7 @@ fn random_calldata_agrees() {
                 .map(|&b| [&[b; ARGS_LEN][..], &[PCS_FRAME]].concat())
                 .collect();
             // Roots of all ones, scalars of all zeros, and the reverse.
-            let mut mixed = vec![0xff; 192];
+            let mut mixed = vec![0xff; crate::codegen::SCALARS];
             mixed.resize(ARGS_LEN, 0);
             extremes.push([&mixed.iter().map(|b| !b).collect::<Vec<_>>()[..], &[PCS_FRAME]].concat());
             extremes.push([&mixed[..], &[PCS_FRAME]].concat());
@@ -265,24 +265,30 @@ fn root_words_are_the_calldata_words() {
         let data = random_calldata(&mut rng);
         let (_, proof) = parse(&data);
         assert_eq!(calldata(&parse(&data).0, &proof), Ok(data.clone()));
-        for (i, at) in [(0, 64), (3, 96)] {
+        for (i, at) in [(0, 64), (3, 104)] {
             let root = halves_root(&[proof.stream[i], proof.stream[i + 1]]).unwrap();
-            assert_eq!(root[..], data[at..at + 32]);
+            assert_eq!(root[..], data[at..at + 40]);
             assert_eq!(root_halves(&root), [proof.stream[i], proof.stream[i + 1]]);
         }
     }
 }
 
-/// A proof the Rust verifier rejects for a commitment scalar wider than 128 bits (`NotARoot`) has no calldata:
-/// `calldata` refuses it rather than drop the third limb, which would make it calldata the contract accepts. A
-/// proof scalar's third limb is kept.
+/// A proof the Rust verifier rejects for a root's first scalar wider than 128 bits (`NotARoot`) has no calldata:
+/// `calldata` refuses it rather than drop the third limb, which would make it calldata the contract accepts. A root's
+/// second scalar (its last 24 bytes) and a proof scalar keep their third limb.
 #[test]
 fn calldata_of_a_proof_that_is_not_a_root() {
     let mut rng = Rng::new(0x2007);
     let index = random_index(&mut rng);
     let data = random_calldata(&mut rng);
     let (statement, proof) = parse(&data);
-    for at in [0, 1, 3, 4] {
+    for at in [1, 4] {
+        let mut wide = proof.clone();
+        wide.stream[at].c2 ^= 1;
+        let data = calldata(&statement, &wide).expect("a root's last 24 bytes");
+        assert_eq!(parse(&data).1, wide, "{at}");
+    }
+    for at in [0, 3] {
         let mut wide = proof.clone();
         wide.stream[at].c2 = 1;
         assert_eq!(
@@ -334,7 +340,7 @@ fn only_a_frame_of_pcs_claims_passes() {
         assert!(!passes(&data, &other), "mode {mode}, scheme {scheme:#04x}");
     }
     // Other payloads.
-    let frame = |claims: &[Vec<u8>]| PcsFrame::of(claims.iter().cloned());
+    let frame = |claims: &[Vec<u8>]| PcsFrame::k320(claims.iter().cloned());
     let reversed: Vec<Vec<u8>> = claims.iter().rev().cloned().collect();
     assert!(!passes(&data, &frame(&reversed)));
     assert!(!passes(&data, &frame(&claims[..2])));
@@ -361,7 +367,7 @@ fn claims_are_the_rust_openings() {
                 .iter()
                 .map(|claim| claim.encode())
                 .collect();
-            let outcome = call(&deployed, &data, &PcsFrame::of(expected.iter().cloned()));
+            let outcome = call(&deployed, &data, &PcsFrame::k320(expected.iter().cloned()));
             assert_eq!(outcome.output, Some(VERIFIED.to_vec()));
             assert_eq!(outcome.claims, expected);
         }
@@ -429,9 +435,9 @@ fn walk(code: &[u8]) -> Walk {
                 stack.push(top);
                 ("DUP", 3)
             }
-            0x81 => {
-                let second = stack[stack.len() - 2];
-                stack.push(second);
+            0x81 | 0x82 => {
+                let at = stack[stack.len() - 2 - (op - 0x81) as usize];
+                stack.push(at);
                 ("DUP", 3)
             }
             0x90 | 0x91 => {
@@ -475,6 +481,11 @@ fn walk(code: &[u8]) -> Walk {
                 pop(&mut stack);
                 ("MSTORE", 3 + expand(&mut walk, offset, Some(32)))
             }
+            0x53 => {
+                let offset = pop(&mut stack);
+                pop(&mut stack);
+                ("MSTORE8", 3 + expand(&mut walk, offset, Some(1)))
+            }
             0x54 => {
                 let slot = pop(&mut stack).expect("a constant slot");
                 let cold = !loaded.contains(&slot);
@@ -509,7 +520,8 @@ fn walk(code: &[u8]) -> Walk {
             0xb1 => {
                 let offset = pop(&mut stack).expect("a constant offset");
                 pop(&mut stack);
-                if offset >= 1 {
+                // A claim's 40-byte payload is read as two words, from its first.
+                if offset >= 1 && (offset - 1) % 40 == 0 {
                     walk.calls.push(walk.hashed.expect("a claim hashed"));
                 }
                 stack.push(None);
@@ -600,13 +612,13 @@ fn gas_by_opcode() {
             }
             assert!(code.len() <= 24_576, "{name}: {} bytes", code.len());
         }
-        // The claims hashed are the EIP's encoding, `82 + 24 n` bytes: the witness table's in `m + 2` variables (its
-        // masked layout), the wiring table's in `m`, the quotient table's in `m + 4`.
+        // The claims hashed are leanPCS's encoding, `90 + 24 n` bytes, and `K320`'s suffix byte: the witness table's
+        // in `m + 2` variables (its masked layout), the wiring table's in `m`, the quotient table's in `m + 4`.
         let sizes: Vec<u64> = walk(&calling.code).calls.iter().map(|&(_, size)| size).collect();
         let vars = quotient::v5z::table_vars(log_rows);
         let expected: Vec<u64> = [0, 1, 2]
             .iter()
-            .map(|&k| evm_link::wire::claim_len(vars[k]) as u64)
+            .map(|&k| evm_link::wire::lean_claim_len(vars[k]) as u64 + 1)
             .collect();
         assert_eq!(sizes, expected);
         if log_rows == 22 {

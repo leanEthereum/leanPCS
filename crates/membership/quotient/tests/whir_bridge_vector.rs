@@ -5,8 +5,10 @@
 //! root as the stream's first two scalars, one opening of `f(z) = ood` and `f(point) = value`):
 //!
 //! * `public`: an opening of a pseudo-random table of `2^15` words;
-//! * `witness`, `wiring`, `copy`: the three openings of a v5z membership proof (`quotient::v5z`) on a circuit of
-//!   `2^17` rows, by the real prover.
+//!
+//! The v5z membership proof's three openings were vectors here too; they are now leanPCS's (leanVM `acec1409`,
+//! `pcs_claim::lean_pcs`: SHAKE256-320 trees, fold grinds, another transcript), which `formal/WhirBridge` (leanerVM
+//! mumbai's WHIR) does not model, so they are left out until the Lean is adapted (`docs/membership/V5Z160.md`).
 //!
 //! Each vector carries its claim's bytes and their Keccak-256 (`claimbytes`, `payload`), its fields and out-of-domain
 //! point, from which the Lean recomputes the IV and the point, and the paths `pcs_claim::verify_claim_paths` checks
@@ -21,13 +23,6 @@ use pcs_claim::lean::pcs_vector as vector;
 use pcs_claim::{Codeword, commit, open as open_claim};
 use primitives::field::F64;
 use primitives::test_rng::Rng;
-use quotient::circuit::{Builder, Src, public_words};
-use quotient::opening::Commitment;
-use quotient::statement::{Statement, pair};
-use quotient::v5z::circuit::HalfCircuit;
-use quotient::v5z::index::Index;
-use quotient::v5z::prover::prove_with_seed;
-use quotient::v5z::verifier::open;
 
 #[test]
 #[ignore = "writes the vectors `formal/WhirBridge` checks; run with --ignored"]
@@ -43,29 +38,6 @@ fn whir_bridge_vector() {
     let proof = open_claim(committed.words(), &committed, &claim, Codeword::Free);
     out += &vector("public", &claim, &proof);
 
-    let mut b = Builder::new();
-    let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
-    let digest = b.keccak256_64(&[&x[..], &x[..]].concat());
-    let circuit = b.finish(17, &public_words(&x, &digest));
-    let half = HalfCircuit::of(&circuit);
-    let index = Index::new(&half);
-    let commitment = Commitment::of(index.commit());
-    let y: [u8; 32] = std::array::from_fn(|_| rng.next_u8());
-    let statement = Statement { y, root: pair(&y, &y) };
-    let inputs: Vec<bool> = (0..256).map(|i| (y[i / 8] >> (i % 8)) & 1 == 1).collect();
-    let proved = prove_with_seed(
-        &half,
-        &index,
-        &commitment,
-        &statement,
-        &circuit.cells(&inputs),
-        &[7; 32],
-    );
-    let claims = proved.claims.pcs_claims(&commitment, &proved.commitments);
-    let openings = open(proved.tables, &proved.claims, &index);
-    for ((claim, proof), name) in claims.iter().zip(&openings.0).zip(["witness", "wiring", "copy"]) {
-        out += &vector(name, claim, proof);
-    }
     let path = std::env::var("WHIR_BRIDGE_VECTOR")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../target/whir_bridge_vector.txt").to_string());
     std::fs::write(&path, out).expect("write the vectors");

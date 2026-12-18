@@ -162,15 +162,16 @@ pub fn render() -> String {
     writeln!(w).unwrap();
     writeln!(
         w,
-        "/-- Each PCS claim, in order: the output words of its root, its out-of-domain answer, its point, its value. -/"
+        "/-- Each PCS claim, in order: the output words of its root (its first 32 bytes; its last 8, the top of the second), its out-of-domain answer, its point, its value. -/"
     )
     .unwrap();
     writeln!(
         w,
-        "def claims : List (Nat × Nat × List Nat × Nat) := {}",
+        "def claims : List ((Nat × Nat) × Nat × List Nat × Nat) := {}",
         list(&claims, |c| format!(
-            "({}, {}, {}, {})",
-            c.root,
+            "(({}, {}), {}, {}, {})",
+            c.root[0],
+            c.root[1],
             c.ood,
             list(&c.point, |x| x.to_string()),
             c.value
