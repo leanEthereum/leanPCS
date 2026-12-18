@@ -1,7 +1,11 @@
 # Membership v5z: the half domain, zero knowledge over plain WHIR
 
 **The deployed membership protocol** (2026-12-17): it replaces [`PROTOCOL.md`](PROTOCOL.md) (superseded, its Rust
-removed; [`../HISTORY.md`](../HISTORY.md)).
+removed; [`../HISTORY.md`](../HISTORY.md)). **Deployed since 2026-12-18 on leanPCS**, leanVM's 160-bit PCS:
+[`V5Z160.md`](V5Z160.md) (40-byte roots, leanPCS's openings and tables, `K320` frame payloads, calldata 337 B, `T`'s
+sparse masks at `2^12` positions, its costs). The protocol below (its algebra, claims, layouts, zero knowledge) is
+unchanged; the PCS's figures here (WHIR at 128 bits, 32-byte roots, calldata 321 B, the timings and gas of §5, §7, §8)
+are the previous PCS's, and so is what `formal/` proves.
 
 The membership proof of [`V5.md`](V5.md) (half domain, linear copy argument) made **statistically zero knowledge
 with plain WHIR openings**: the openings are leanVM's WHIR as is, and no wrapper or client-side proof is zero
