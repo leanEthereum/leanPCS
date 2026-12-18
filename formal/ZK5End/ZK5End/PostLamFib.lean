@@ -55,7 +55,7 @@ theorem challengeOf_x0 (n : ℕ) (hL : (Whir.ladder n logInvRate).isSome) (t : A
 /-! ### The simulator's `π` with no programmed edge -/
 
 /-- **`tailAfter` under a monad morphism.** -/
-theorem tailAfter_hom {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad n]
+theorem tailAfter_isHom {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad n]
     {φ : ∀ {α : Type}, m α → n α} (h : Coins.IsHom (m := m) (n := n) @φ) (F : KeccakState → m KeccakState)
     (t : Array K) (c : Commitment) (claim : Claim) (q : List E × E × Sponge) :
     φ (tailAfter F t c claim q) = tailAfter (fun x ↦ φ (F x)) t c claim q := by
@@ -71,10 +71,10 @@ permutation. -/
 theorem tailAfter_simPerm_run (t : Array K) (c : Commitment) (claim : Claim) (q : List E × E × Sponge) (E₀ : Edges) :
     (tailAfter simPerm t c claim q).run (E₀, []) = (tailAfter edgePerm t c claim q).run (E₀, []) := by
   have h1 : tailAfter simPerm t c claim q = simulateQ progOracle (tailAfter queryPermutation t c claim q) :=
-    (tailAfter_hom (Coins.isHom_simulateQ progOracle) queryPermutation t c claim q).symm
+    (tailAfter_isHom (Coins.isHom_simulateQ progOracle) queryPermutation t c claim q).symm
   have h2 : tailAfter (edgePerm (A := PermutationEdges KeccakState)) t c claim q =
       simulateQ edgeOracle (tailAfter queryPermutation t c claim q) :=
-    (tailAfter_hom (Coins.isHom_simulateQ edgeOracle) queryPermutation t c claim q).symm
+    (tailAfter_isHom (Coins.isHom_simulateQ edgeOracle) queryPermutation t c claim q).symm
   rw [h1, h2, prog_run_eq_edge]
 
 /-! ### One mask -/
