@@ -82,6 +82,7 @@ import ZK5End.RankFirstMsg
 import ZK5End.IdealPre
 import ZK5End.SimCoinsP1
 import ZK5End.SimCoinsRest
+import ZK5End.AdaptCutFibExp
 import ZK5End.CutGame
 import ZK5End.CutHist
 import ZK5End.CutGoodV
