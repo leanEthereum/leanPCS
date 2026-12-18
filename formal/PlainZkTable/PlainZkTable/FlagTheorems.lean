@@ -2,6 +2,7 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md`, WP-I: Theorems 1 and 5 for the honest opening without `hflag`).
 import PlainZkTable.FlagRun
 import PlainZkTable.FlagWhir
+import PlainZkTable.FlagReveal
 
 /-!
 # Theorems 1 and 5 for the honest opening, `hflag` discharged
@@ -49,7 +50,40 @@ theorem theorem5_flag [SampleableType (Fin tLayout.maskDim → K)]
   theorem5_hist q0_T_lt (hflag_of_facts tLayout N2T blockFreeT hPF fun D p A z hz hf ↦
     flagExp_runFacts tLayout _ D p A z hz hf) hfresh
 
+/-- `2^26` words are admissible at rate `1/2`. -/
+theorem adm_W : Whir.Admissible wLayout.n PcsQuotient.logInvRate := by decide +kernel
+
+/-- `2^28` words are admissible at rate `1/2`. -/
+theorem adm_T : Whir.Admissible tLayout.n PcsQuotient.logInvRate := by decide +kernel
+
+/-- **Theorem 1 for the honest opening** (`W`, `2^26` words), `hflag` proved: within
+`2 · merkleTerm + 2 (10 / 2^128 + εfs)`, given only the coins' freshness (`hfresh`, WP-O). -/
+theorem theorem1_fresh [SampleableType (Fin wLayout.maskDim → K)] {εfs : ℝ≥0∞}
+    (hfresh : ∀ D p A, N2W p → (honestG wLayout).CoinsUniform
+      (fun q ↦ ((repTGame wLayout (fun _ _ ↦ ∅) (qp wLayout.n)).histView N2W q blockFreeW).bad) D p A
+      (coinsOf wLayout (WhirView.q0 wLayout.n) p) εfs) :
+    Theorem1 N2W fun Q ↦
+      2 * merkleTerm wLayout (leafBound (2 ^ 21)) pBlock (qp wLayout.n) Q + 2 * (10 / 2 ^ 128 + εfs) :=
+  theorem1_flag (fun p _ ↦ proverFacts wLayout adm_W p) hfresh
+
+/-- **Theorem 5 for the honest opening** (`T`, `2^28` words), `hflag` proved, given only `hfresh`. -/
+theorem theorem5_fresh [SampleableType (Fin tLayout.maskDim → K)] {εfs : ℝ≥0∞}
+    (hfresh : ∀ D p A, N2T p → (honestG tLayout).CoinsUniform
+      (fun q ↦ ((repTGame tLayout (fun _ _ ↦ ∅) (qp tLayout.n)).histView N2T q blockFreeT).bad) D p A
+      (coinsOf tLayout (WhirView.q0 tLayout.n) p) εfs) :
+    Theorem5 N2T fun Q ↦
+      2 * merkleTerm tLayout (leafBound (2 ^ 23)) pBlock (qp tLayout.n) Q + 2 * (10 / 2 ^ 128 + εfs) :=
+  theorem5_flag (fun p _ ↦ proverFacts tLayout adm_T p) hfresh
+
 end
+
+/-- info: 'V5zCore.PlainZkTable.theorem1_fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms theorem1_fresh
+
+/-- info: 'V5zCore.PlainZkTable.theorem5_fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms theorem5_fresh
 
 /-- info: 'V5zCore.PlainZkTable.theorem1_flag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
