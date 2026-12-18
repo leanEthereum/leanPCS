@@ -77,6 +77,16 @@ globs = ["Circuit", "Circuit.+"]
 name = "WhirBridge"
 srcDir = "../WhirBridge"
 
+# The EIP draft's two out-of-domain answers, `formal/TwoPointOod`: an adaptive adversary leaves some root's list
+# unseparated at both points with probability at most `Q · C(L, 2) · N / q^2` (a selected root, after the verifier's
+# completion: `C(L, 2) · (N · Q + N^2) / q^2`), for lists fixed before their coordinates and uniform coordinates; the
+# correspondence with Keccak-256 and the extracted lists is the caller's (its README). Mathlib only.
+[[lean_lib]]
+name = "TwoPointOod"
+srcDir = "../TwoPointOod"
+globs = ["TwoPointOod", "TwoPointOod.+"]
+leanOptions = { warningAsError = true }
+
 # The composition (F4), `formal/Compose`.
 [[lean_lib]]
 name = "Compose"
