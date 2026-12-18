@@ -220,6 +220,16 @@ WP-H's `leafErr c row E₀` over uniform answers (`next` injective: a later inpu
 the masks): within `εcoll L |E₀| = leafBound N + N |E₀| 2^-1088 + 8 N |E₀| / 2^1600` (`expect_leafErr_E₀`;
 `εcoll_le`: `≤ 2^-1041 + N |E₀| (2^-1088 + 8 / 2^1600)` at `N ≤ 2^23`).
 
+**The cut game in the simulator's order is C1** (`ZK5End.HybOpen`, `CutChain.HybOpenEq`): **`hybOpenEq`** (for
+`6 ≤ n ≤ 64`, `MasksInvisibleAt L good`, any `rev`), **`hybOpenEq_W`**, **`hybOpenEq_T`** (at `goodW`, `goodT`): the
+cut game `cutTG` run against `openImpl` (the mask and the chain answers uniform) outputs `true` as often as
+`adaptHyb L false`. Against `openImpl` the fixed edges are `[]` until the opening has output, then the opened leaves'
+`openChains` (`run_cutG_open`: `run_cutG` with `run_driveSV`, `run_driveGV`, `post` in the simulator's model with
+those edges programmed, `run_liftComp_worldImpl_prog`); `adaptHyb` draws the mask and `simCommit`'s answers first
+(`adaptHyb_eq_body`, `sampP`, `FlagStep.ysP`), its cut is the game's (`badOne_table`), its opening over `simPerm` from
+no programmed edge is `lazyFwd`'s (`run_simImpl_nil`), and `programOpened` on `revList` programs the same
+`openChains` (`chains_eq`, `stackWordFast_rowOf`, `ysAt_encYs`).
+
 **The good points and the out-of-domain point** (`ZK5End.GoodPoints`, `ZK5End.SurjZ`), for `CutCore`'s hybrids:
 
 - **The deployed `good`**: `goodW = LayoutGood wLayout N2W`, `goodT = LayoutGood tLayout N2T` (the layout's points
