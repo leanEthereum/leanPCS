@@ -158,6 +158,7 @@ fn circuit_text(c: &Circuit) -> String {
             .map(|w| match *w {
                 CallWord::Const(bytes) => format!(" C{}", word_hex(&bytes)),
                 CallWord::Root(i) => format!(" R{i}"),
+                CallWord::RootTail(i) => format!(" T{i}"),
                 CallWord::Element(i) => format!(" E{i}"),
                 CallWord::Pair { element, coordinate } => format!(" Q{element}:{coordinate}"),
             })

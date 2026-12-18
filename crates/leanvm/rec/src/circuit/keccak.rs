@@ -183,7 +183,64 @@ impl Sponge {
         assert!((4..=RATE_LANES).contains(&lanes), "the digest's lanes and the rate's");
         assert!(message.len().is_multiple_of(8), "whole bytes");
         let blocks = message.len() / RATE_BITS + 1;
-        let padded_len = blocks * RATE_BITS;
+        let state = self.absorb(b, None, message, 0..blocks, lanes);
+        self.lanes(state, lanes)
+    }
+
+    /// `K320(m) = keccak256(m ‖ 0x00) ‖ keccak256(m ‖ 0x01)[0..8]` (`pcs_claim::lean_pcs::k320`, a frame payload): its
+    /// 320 bits in byte order. The two hashes share every block that lies within `m`: they are absorbed once, and the
+    /// second hash's last block reads copies of that state (`copies`), so it costs one permutation more, not a hash.
+    pub fn k320(&mut self, b: &mut Builder, copies: &mut super::units::Copies, message: &[Bit]) -> Vec<Value> {
+        assert!(message.len().is_multiple_of(8), "whole bytes");
+        let with = |suffix: u8| -> Vec<Bit> {
+            let mut m = message.to_vec();
+            m.extend((0..8).map(|j| if suffix >> j & 1 == 1 { Bit::One } else { Bit::Zero }));
+            m
+        };
+        let (m0, m1) = (with(0), with(1));
+        let blocks = m0.len() / RATE_BITS + 1;
+        // The blocks within `m`: the same in both messages.
+        let shared = (message.len() / RATE_BITS).min(blocks - 1);
+        let (first, second) = if shared == 0 {
+            // One block: no state to share; the second hash reads copies of the message's values.
+            let m1: Vec<Bit> = m1
+                .iter()
+                .map(|&bit| match bit {
+                    Bit::V(v) => Bit::V(copies.copy(b, v)),
+                    constant => constant,
+                })
+                .collect();
+            (self.keccak256(b, &m0), self.keccak256(b, &m1))
+        } else {
+            let state = self.absorb(b, None, message, 0..shared, 25);
+            let copied: Vec<Value> = state.iter().map(|&v| copies.copy(b, v)).collect();
+            let s0 = self.absorb(b, Some(state), &m0, shared..blocks, 4);
+            let s1 = self.absorb(b, Some(copied), &m1, shared..blocks, 4);
+            (self.lanes(s0, 4), self.lanes(s1, 4))
+        };
+        [&first[..], &second[..64]].concat()
+    }
+
+    /// The first `lanes` lanes of a state, every bit made.
+    fn lanes(&self, state: Vec<Value>, lanes: usize) -> Vec<Value> {
+        let out = state[..64 * lanes].to_vec();
+        assert!(!out.contains(&UNMADE), "the lanes asked for are made");
+        out
+    }
+
+    /// The sponge's blocks `blocks` of `message` (padded with pad10*1 after its last bit), from `state` (the state
+    /// after the blocks before them; `None` for a fresh sponge, whose first block is the input itself): the state after
+    /// them, the last permutation making `lanes` lanes (a later block reads the whole state).
+    fn absorb(
+        &mut self,
+        b: &mut Builder,
+        state: Option<Vec<Value>>,
+        message: &[Bit],
+        blocks: std::ops::Range<usize>,
+        lanes: usize,
+    ) -> Vec<Value> {
+        let total = message.len() / RATE_BITS + 1;
+        let padded_len = total * RATE_BITS;
         // pad10*1: 0x01 after the message, 0x80 in the last byte.
         let bit_of = |i: usize| -> Bit {
             if i < message.len() {
@@ -194,43 +251,43 @@ impl Sponge {
                 Bit::Zero
             }
         };
-        let mut state: Vec<Value> = Vec::new();
-        for block in 0..blocks {
+        let mut state = state;
+        let end = blocks.end;
+        for block in blocks {
             let mut input: Vec<Bit> = vec![Bit::Zero; 1600];
-            for (i, slot) in input.iter_mut().enumerate().take(RATE_BITS) {
-                let bit = bit_of(block * RATE_BITS + i);
-                *slot = if block == 0 {
-                    bit
-                } else {
-                    Bit::V(match bit {
-                        Bit::V(v) => self.xor(b, state[i], v),
-                        Bit::Zero => state[i],
-                        Bit::One => {
-                            let one = self.constants.fresh(b, K(1));
-                            self.xors.xor(b, state[i], one)
-                        }
-                    })
-                };
-            }
-            if block > 0 {
-                for i in RATE_BITS..1600 {
-                    input[i] = Bit::V(state[i]);
+            match &state {
+                None => {
+                    for (i, slot) in input.iter_mut().enumerate().take(RATE_BITS) {
+                        *slot = bit_of(block * RATE_BITS + i);
+                    }
+                }
+                Some(state) => {
+                    for (i, slot) in input.iter_mut().enumerate() {
+                        let bit = if i < RATE_BITS { bit_of(block * RATE_BITS + i) } else { Bit::Zero };
+                        *slot = Bit::V(match bit {
+                            Bit::V(v) => self.xor(b, state[i], v),
+                            Bit::Zero => state[i],
+                            Bit::One => {
+                                let one = self.constants.fresh(b, K(1));
+                                self.xors.xor(b, state[i], one)
+                            }
+                        });
+                    }
                 }
             }
             let first_row = b.rows() as u32;
             // A later block reads the whole state; the last, the lanes asked for.
-            let read = if block + 1 == blocks { lanes } else { 25 };
-            state = self.permutation.permute(b, &mut self.constants, &input, read);
+            let read = if block + 1 == end { lanes } else { 25 };
+            let out = self.permutation.permute(b, &mut self.constants, &input, read);
             self.runs.push(Run {
                 rows: first_row..b.rows() as u32,
                 input,
-                output: state.clone(),
+                output: out.clone(),
             });
             self.permutations += 1;
             self.planes_unmade += 5 - read.div_ceil(5);
+            state = Some(out);
         }
-        let out = state[..64 * lanes].to_vec();
-        assert!(!out.contains(&UNMADE), "the lanes asked for are made");
-        out
+        state.expect("a block")
     }
 }

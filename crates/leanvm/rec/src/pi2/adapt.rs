@@ -29,6 +29,8 @@ pub fn port_formula(limbs: &[u8]) -> Formula {
     let coeffs = match limbs.len() {
         3 => vec![Coeff::ONE, y, Coeff::e(F192::Y * F192::Y)],
         4 => vec![Coeff::ONE, y, Coeff::gamma(1), Coeff { gamma: 1, ..y }],
+        // A root, a frame payload: `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`.
+        5 => vec![Coeff::ONE, y, Coeff::e(F192::Y * F192::Y), Coeff::gamma(1), Coeff { gamma: 1, ..y }],
         n => panic!("a port of {n} limbs"),
     };
     Formula::linear(Lin {
@@ -70,7 +72,7 @@ pub fn public_counts(c: &spec::Circuit) -> (usize, usize) {
     }
     for w in c.calls.iter().flatten() {
         match *w {
-            spec::CallWord::Root(i) => see(Some(i), None),
+            spec::CallWord::Root(i) | spec::CallWord::RootTail(i) => see(Some(i), None),
             spec::CallWord::Element(i) | spec::CallWord::Pair { element: i, .. } => see(None, Some(i)),
             spec::CallWord::Const(_) => {}
         }
@@ -126,9 +128,10 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
     let hashes = c.hashed.len();
     let frames: Vec<Read> = c.hashed.iter().map(|&ci| Read::Frame(ci as u8)).collect();
     let reads = [frames, vec![Read::Root; roots], (0..elements).map(element_read).collect()].concat();
-    let root_at = |i: u32| (4 + 4 * hashes + 2 * i as usize) as u16;
-    let element_at = |i: u32| (4 + 4 * hashes + 2 * roots + i as usize) as u16;
-    let hash_at = |i: u32| (4 + 4 * i as usize) as u16;
+    let words = leanvm_statement::transcript::PAYLOAD_WORDS;
+    let root_at = |i: u32| (4 + words * hashes + 2 * i as usize) as u16;
+    let element_at = |i: u32| (4 + words * hashes + 2 * roots + i as usize) as u16;
+    let hash_at = |i: u32| (4 + words * i as usize) as u16;
     let y = Coeff::e(F192::Y);
     let public = c
         .ports
@@ -143,14 +146,16 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
                     (Coeff::gamma(1), 2),
                     (Coeff { gamma: 1, ..y }, 3),
                 ],
-                // A root's halves are bytes 0..16 (L_3, L_2) and 16..32 (L_1, L_0): half 1 + γ half 0.
+                // A root's scalars are its bytes 0..16 (L_4, L_3) and 16..40 (L_2, L_1, L_0): the second + γ the
+                // first.
                 spec::Source::Root(i) => vec![(Coeff::ONE, root_at(i) + 1), (Coeff::gamma(1), root_at(i))],
-                // As the statement: (H_0 + Y H_1) + γ (H_2 + Y H_3), the frame word's scalars.
+                // (H_0 + Y H_1 + Y² H_2) + γ (H_3 + Y H_4), the frame payload's five words' scalars.
                 spec::Source::ClaimHash(i) => vec![
                     (Coeff::ONE, hash_at(i)),
                     (y, hash_at(i) + 1),
-                    (Coeff::gamma(1), hash_at(i) + 2),
-                    (Coeff { gamma: 1, ..y }, hash_at(i) + 3),
+                    (Coeff::e(F192::Y * F192::Y), hash_at(i) + 2),
+                    (Coeff::gamma(1), hash_at(i) + 3),
+                    (Coeff { gamma: 1, ..y }, hash_at(i) + 4),
                 ],
                 spec::Source::Element(i) => vec![(Coeff::ONE, element_at(i))],
                 spec::Source::Zero | spec::Source::Pad => vec![],

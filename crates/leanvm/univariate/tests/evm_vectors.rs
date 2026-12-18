@@ -28,7 +28,7 @@ use leanvm_univariate::contract::{compile_verifier, expected_claims, record_veri
 use vectors::{PROGRAM_IV, Vector, read, setup_roots, variant_of};
 
 fn attesting(claims: &[Vec<u8>]) -> PcsFrame {
-    PcsFrame::of(claims.iter().cloned())
+    PcsFrame::k320(claims.iter().cloned())
 }
 
 /// Replay `v`: the gas it measures.
@@ -78,16 +78,16 @@ fn replay(v: Vector) -> u64 {
         assert_eq!(outcome.execution, v.gas_straight, "{}: the gas of execution", v.config);
     }
     println!("{}: accepts, {} gas of execution, {} claims", v.config, outcome.execution, v.claims.len());
-    // The claims' commitments: `C1`'s and `C2`'s roots are the stream's 32 bytes as they are, their out-of-domain
+    // The claims' commitments: `C1`'s and `C2`'s roots are the stream's 40 bytes as they are, their out-of-domain
     // answers the stream's 24 bytes after them (the prover's commitments); the setup's is `F`'s.
     assert_eq!(v.claims.len(), 3, "{}: one claim per commitment", v.config);
     for (k, claim) in v.claims.iter().enumerate() {
-        let decoded = pcs_claim::PcsClaim::decode(claim).expect("a well-formed claim");
+        let decoded = pcs_claim::lean_pcs::PcsClaim::decode(claim).expect("a well-formed claim");
         if k < 2 {
             let at = vectors::PI1_STREAM_AT + recorded.roots_at[k];
-            assert_eq!(&v.calldata[at..at + 32], &decoded.root, "{}: claim {k}'s root is the stream's", v.config);
+            assert_eq!(&v.calldata[at..at + 40], &decoded.root, "{}: claim {k}'s root is the stream's", v.config);
             assert_eq!(
-                &v.calldata[at + 32..at + 56],
+                &v.calldata[at + 40..at + 64],
                 &pcs_claim::element_bytes(decoded.ood),
                 "{}: claim {k}'s out-of-domain answer is the stream's",
                 v.config

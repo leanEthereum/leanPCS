@@ -245,7 +245,7 @@ pub struct Pair {
 pub enum Read {
     /// An integer of this many bytes, big-endian (`Channel::next_integer`): one scalar.
     Integer(u8),
-    /// A root: its two 16-byte halves, two scalars (`Channel::next_root`).
+    /// A root: its 40 bytes, two scalars (`Channel::next_root`: its bytes `0..16`, then `16..40`).
     Root,
     /// A 24-byte element of `E`: one scalar.
     Scalar,
@@ -261,7 +261,7 @@ impl Read {
     pub fn scalars(self) -> usize {
         match self {
             Read::Root => 2,
-            Read::Frame(_) => 4,
+            Read::Frame(_) => leanvm_statement::transcript::PAYLOAD_WORDS,
             _ => 1,
         }
     }
@@ -269,7 +269,7 @@ impl Read {
     pub fn bytes(self) -> usize {
         match self {
             Read::Integer(b) => b as usize,
-            Read::Root => 32,
+            Read::Root => leanvm_statement::transcript::ROOT_BYTES,
             Read::Scalar => 24,
             Read::Narrow => 20,
             Read::Frame(_) => 0,
@@ -557,7 +557,7 @@ impl Circuit {
         for r in &self.reads {
             let (kind, len) = match r {
                 Read::Integer(b) => (0, *b as u64),
-                Read::Root => (1, 32),
+                Read::Root => (1, leanvm_statement::transcript::ROOT_BYTES as u64),
                 Read::Scalar => (2, 24),
                 Read::Narrow => (3, 20),
                 Read::Frame(p) => (4, *p as u64),

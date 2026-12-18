@@ -260,7 +260,7 @@ pub struct WitnessPlan {
     /// The public elements' limbs' slots.
     elements: Vec<[u32; 3]>,
     /// The hashed claims' digests' limbs' slots.
-    claim_hashes: Vec<[u32; 4]>,
+    claim_hashes: Vec<[u32; leanvm_statement::transcript::PAYLOAD_WORDS]>,
 }
 
 impl WitnessPlan {
@@ -815,7 +815,7 @@ impl WitnessPlan {
             roots: self
                 .roots_at
                 .iter()
-                .map(|&at| stream[at..at + 32].try_into().expect("32 bytes"))
+                .map(|&at| stream[at..at + leanvm_statement::transcript::ROOT_BYTES].try_into().expect("a root's bytes"))
                 .collect(),
             elements: self
                 .elements
@@ -826,7 +826,7 @@ impl WitnessPlan {
                 .claim_hashes
                 .iter()
                 .map(|l| {
-                    let mut hash = [0u8; 32];
+                    let mut hash = [0u8; leanvm_statement::transcript::PAYLOAD_BYTES];
                     for (k, &s) in l.iter().enumerate() {
                         hash[8 * k..8 * k + 8].copy_from_slice(&words[s as usize].to_be_bytes());
                     }

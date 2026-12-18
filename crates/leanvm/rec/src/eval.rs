@@ -86,7 +86,7 @@ pub fn evaluate(graph: &Graph, seed: [u8; 32], public: &[u8; 32], stream: &[u8])
     values
 }
 
-/// The claims, as the contract checks them declared (the EIP draft's PCS claims, encoded), from the evaluated graph.
+/// The claims, as the contract checks them declared (leanPCS claims, encoded), from the evaluated graph.
 pub fn call_inputs(recorded: &Recorded, values: &[Value], stream: &[u8]) -> Vec<Vec<u8>> {
     calls(recorded)
         .iter()
@@ -97,7 +97,8 @@ pub fn call_inputs(recorded: &Recorded, values: &[Value], stream: &[u8]) -> Vec<
                 .map(|w| match w {
                     Word::Node(id) => element_word(values[*id as usize].e()),
                     Word::Const(bytes) => *bytes,
-                    Word::Stream(at) => stream[*at..*at + 32].try_into().expect("a root"),
+                    // A root's word as `CALLDATALOAD` reads it (zeros past the stream's end).
+                    Word::Stream(at) => std::array::from_fn(|i| stream.get(at + i).copied().unwrap_or(0)),
                     Word::Stored(_) => panic!("no stored words: the setup roots are code constants"),
                 })
                 .collect();

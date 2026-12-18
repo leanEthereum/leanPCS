@@ -17,6 +17,7 @@ use evm_link::op::{
 use evm_link::{Options, Program, Tags};
 
 use crate::evm::record::{Graph, Node};
+use crate::transcript::PAYLOAD_BYTES;
 
 /// Calldata, no selector (the verifier is a contract's only entry): the public input's four 64-bit words (big-endian
 /// each, word 0 first) at 0, the stream from [`STREAM_AT`], then a byte, the index of the transaction's frame of PCS
@@ -49,12 +50,14 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// The code pushing the frame's payload `p` (the frame's index the calldata's last byte).
-    fn frame_word(&self, p: u8) -> Vec<Piece> {
+    /// The code pushing word `k` (0: its bytes `0..32`; 1: its bytes `32..64`, of which `32..40` are the payload's) of
+    /// the frame's payload `p` (the frame's index the calldata's last byte; payloads of [`PAYLOAD_BYTES`] bytes).
+    fn frame_word(&self, p: u8, k: usize) -> Vec<Piece> {
         let last = STREAM_AT + self.stream_len;
+        let at = evm_link::wire::payload_offset(p as usize, PAYLOAD_BYTES) + 32 * k;
         vec![
             Piece::Calldata { offset: last, len: 1 },
-            Piece::Code([&[CALLDATALOAD][..], &push_usize(248), &[SHR], &push_usize(1 + 32 * p as usize), &[FRAMEDATALOAD]].concat()),
+            Piece::Code([&[CALLDATALOAD][..], &push_usize(248), &[SHR], &push_usize(at), &[FRAMEDATALOAD]].concat()),
         ]
     }
 }
@@ -71,10 +74,10 @@ pub enum Word {
     Stored(u8),
 }
 
-/// A PCS claim (the EIP draft's, `crates/pcs_claim`) as the contract has its fields: the commitment's root (its 32
-/// bytes as the claim has them), its out-of-domain answer, the point's coordinates and the value (elements, words with
-/// their top 64 bits zero), and its payload's index in the frame of PCS claims.
-pub type Claim = evm_link::Claim<Word>;
+/// A leanPCS claim (`crates/pcs_claim`'s `lean_pcs`) as the contract has its fields: the commitment's root (its first 32
+/// bytes, then a word whose top 8 bytes are its last 8), its out-of-domain answer, the point's coordinates and the
+/// value (elements, words with their top 64 bits zero), and its 40-byte payload's index in the frame of PCS claims.
+pub type Claim = evm_link::LeanClaim<Word>;
 
 /// What the contract does once its checks pass.
 pub enum Ending {
@@ -127,12 +130,14 @@ impl Dag for Nodes<'_> {
                 read(8 * k as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(192), &[SHR]]),
             ],
-            // A frame word's 64-bit word: payload `frame[j]`, its bytes `8l..8l+8`.
+            // A frame payload's 64-bit word: payload `frame[j]`, its bytes `8l..8l+8`.
             Node::Frame(j, l) => {
                 let l = l as usize;
-                let mut code = self.entry.frame_word(self.entry.frame[j as usize]);
-                code.push(bytes(&[&push_usize(64 * (3 - l)), &[SHR]]));
-                code.push(bytes(&[&push(&[0xff; 8]), &[AND]]));
+                let mut code = self.entry.frame_word(self.entry.frame[j as usize], l / 4);
+                code.push(bytes(&[&push_usize(64 * (3 - l % 4)), &[SHR]]));
+                if l % 4 != 0 {
+                    code.push(bytes(&[&push(&[0xff; 8]), &[AND]]));
+                }
                 code
             }
             Node::Input { offset, len } => vec![
@@ -157,12 +162,16 @@ impl Dag for Nodes<'_> {
                     bytes(&[&push_usize(48), &[CALLDATACOPY]]),
                 ]
                 .into_iter()
+                // Each payload's 40 bytes at `80 + 40 j`: its first word, then its second, whose tail the next
+                // payload's first word overwrites.
                 .chain(self.entry.frame.iter().enumerate().flat_map(|(j, &p)| {
-                    let mut code = self.entry.frame_word(p);
-                    code.push(bytes(&[&push_usize(80 + 32 * j), &[MSTORE]]));
-                    code
+                    (0..2).flat_map(move |k| {
+                        let mut code = self.entry.frame_word(p, k);
+                        code.push(bytes(&[&push_usize(80 + PAYLOAD_BYTES * j + 32 * k), &[MSTORE]]));
+                        code
+                    })
                 }))
-                .chain([bytes(&[&push_usize(80 + 32 * self.entry.frame.len()), &[PUSH0, KECCAK256]])])
+                .chain([bytes(&[&push_usize(80 + PAYLOAD_BYTES * self.entry.frame.len()), &[PUSH0, KECCAK256]])])
                 .collect()
             }
             // The state (evaluated first: its evaluation may hash too) at 0, then the stream's bytes.
@@ -229,7 +238,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         Ending::Return => (outputs.to_vec(), Vec::new()),
         Ending::Claims(claims) => {
             assert!(outputs.is_empty(), "a contract checking claims writes their fields alone");
-            evm_link::claim_outputs(claims)
+            evm_link::lean_claim_outputs(claims)
         }
     };
     let words = outputs
@@ -257,7 +266,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         Node::Hash(_, from, to) => (to - from) as usize,
         _ => 0,
     });
-    let scratch = (32 + absorbed.max().unwrap_or(0)).max(80 + 32 * entry.frame.len()).next_multiple_of(32);
+    let scratch = (32 + absorbed.max().unwrap_or(0)).max(80 + PAYLOAD_BYTES * entry.frame.len() + 32).next_multiple_of(32);
     // A ring-weight kernel's words, from 0 (the hashing's scratch is free between nodes).
     let kernels = graph.nodes.iter().map(|node| match node {
         Node::RingWeight(_, n) => 32 * crate::evm::kernel::scratch_words(*n as usize),
@@ -274,8 +283,8 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             .chain(graph.nonzero.iter().map(|&(id, _)| (id, Check::Nonzero)))
             .collect(),
         outputs: words,
-        claims,
-        lean_claims: Vec::new(),
+        claims: Vec::new(),
+        lean_claims: claims,
         outputs_tag: CALLS,
         scratch,
         calldata_len,
@@ -294,7 +303,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             .map(|at| match graph.nodes[at] {
                 Node::Hash(_, from, to) => 32 + (to - from) as usize,
                 // The name and IV's head, the public input and the frame words the seed reads (`Node::Seed`).
-                Node::Seed => 80 + 32 * entry.frame.len(),
+                Node::Seed => 80 + PAYLOAD_BYTES * entry.frame.len(),
                 _ => 0,
             })
             .sum(),

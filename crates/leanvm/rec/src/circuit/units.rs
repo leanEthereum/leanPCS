@@ -349,25 +349,31 @@ impl Arith {
 
 /// Ports: a row whose roles `0..L` forward the limbs and whose last role pushes `Σ γ^l limb_l` outside.
 pub struct Ports {
-    units: [Units; 2],
+    /// Ports of 3 and 4 limbs, made first; of 5 (a root, a frame payload), made when first asked for.
+    units: [Option<Units>; 3],
 }
 
 impl Ports {
     pub fn new(b: &mut Builder) -> Self {
-        let w = b.width();
-        let units = std::array::from_fn(|k| {
-            let limbs = 3 + k;
+        let mut ports = Self { units: [None, None, None] };
+        ports.units_of(b, 3);
+        ports.units_of(b, 4);
+        ports
+    }
+
+    fn units_of(&mut self, b: &mut Builder, limbs: usize) -> &mut Units {
+        self.units[limbs - 3].get_or_insert_with(|| {
+            let w = b.width();
             let mut roles = forwards(w);
             roles[w - 1] = Formula::Port((0..limbs as u8).collect());
             Units::new(b.region(&format!("port{limbs}"), roles), w, 1)
-        });
-        Self { units }
+        })
     }
 
     pub fn port(&mut self, b: &mut Builder, limbs: &[Value], source: Source) {
         assert_eq!(limbs.len(), source.limbs());
         let w = b.width();
-        let (row, _) = self.units[limbs.len() - 3].next(b);
+        let (row, _) = self.units_of(b, limbs.len()).next(b);
         for (l, &v) in limbs.iter().enumerate() {
             b.place(row, l, v);
         }

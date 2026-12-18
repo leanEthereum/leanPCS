@@ -42,7 +42,7 @@ pub fn shape_roots(shape: &Shape, setup: &SetupPolys) -> SetupRoots {
     }
 }
 
-/// A root as 64 hex digits.
-pub fn hex(root: &Hash) -> String {
+/// A root as hex digits.
+pub fn hex(root: &[u8]) -> String {
     root.iter().map(|b| format!("{b:02x}")).collect()
 }

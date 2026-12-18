@@ -185,3 +185,58 @@ fn d16_rate_lanes_on_random_inputs() {
         assert!(f.circuit.check(&w, &no_public()).is_err(), "a change at {i} is caught");
     }
 }
+
+/// `K320` (`Sponge::k320`, the frame payload of a leanPCS claim) on messages of every block case (shorter than a block,
+/// a block's last bytes holding the suffix and padding, the suffix alone in a new block, several blocks), the later
+/// blocks' bits XORed at their own slots as the compiler makes them: the circuit holds, the payloads are
+/// `pcs_claim::lean_pcs::k320`'s, and changed words at wired positions are caught.
+#[test]
+fn d16_k320_on_random_inputs() {
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let lens = [0usize, 90, 134, 135, 136, 271, 642, 714, 738, 762];
+    let messages: Vec<Vec<u8>> = lens.iter().map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect()).collect();
+    let mut b = Builder::new(LOG_WIDTH);
+    let mut sponge = Sponge::new(&mut b);
+    let mut bools = Bools::new(&mut b);
+    let mut copies = super::units::Copies::new(&mut b);
+    let mut payloads = Vec::new();
+    for m in &messages {
+        let bits: Vec<Bit> = m
+            .iter()
+            .flat_map(|byte| (0..8).map(move |j| byte >> j & 1 == 1))
+            .enumerate()
+            .map(|(i, bit)| {
+                Bit::V(if i < super::keccak::RATE_BITS {
+                    bools.bit_and_copy(&mut b, bit).1
+                } else {
+                    let (v, slot) = bools.bit_fused(&mut b, bit);
+                    sponge.fused.insert(v, slot);
+                    v
+                })
+            })
+            .collect();
+        payloads.push(sponge.k320(&mut b, &mut copies, &bits));
+    }
+    assert_eq!(sponge.close_fused(&mut b), 0, "every later block's bit XORed at its slot");
+    let f = b.finish();
+    assert_eq!(f.circuit.check(&f.witness, &no_public()), Ok(()), "every pull equals its push");
+    for (m, p) in messages.iter().zip(&payloads) {
+        let mut got = [0u8; 40];
+        for (i, &v) in p.iter().enumerate() {
+            let w = f.words[v as usize];
+            assert!(w == K(0) || w == K(1), "a payload bit is a bit");
+            got[i / 8] |= (w.0 as u8) << (i % 8);
+        }
+        assert_eq!(got, pcs_claim::lean_pcs::k320(m), "K320 of {} bytes", m.len());
+    }
+    let wired: Vec<usize> = (0..f.stats.positions_used)
+        .filter(|&i| f.circuit.sigma[i] as usize != i)
+        .collect();
+    for k in 0..20 {
+        let mut w = f.witness.clone();
+        let i = wired[(xorshift(&mut seed) as usize) % wired.len()];
+        w[i] = w[i] + K(1 + k);
+        assert!(f.circuit.check(&w, &no_public()).is_err(), "a change at {i} is caught");
+    }
+    println!("{:?}", f.stats);
+}

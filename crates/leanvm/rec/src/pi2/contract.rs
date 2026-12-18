@@ -7,21 +7,21 @@
 //!
 //! **Calldata** (no selector: the verifier is the only entry): π1's public input (32 bytes, which the seed hashes), the
 //! stream: `W`'s commitment (root, out-of-domain answer), `Q`'s, the values at `t`; then a byte, the index of the
-//! transaction's frame of PCS claims. **Claims**, each the EIP draft's PCS claim (`crates/pcs_claim`,
-//! `docs/PCS_CLAIM.md`), declared in that frame in order: π1's three, whose Keccak-256s (payloads 0 … 2) the contract
-//! reads into the seed and π2's circuit computes from π1's run (`docs/leanvm/rec/SPEC-REC.md` §2.4.6); then π2's four,
-//! checked declared at payloads 3 … 6 (`evm_link::declared_claims`): `W`, the setup (its commitment a constant of the
+//! transaction's frame of PCS claims. **Claims**, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`,
+//! `docs/PCS_CLAIM.md`), declared in that frame in order: π1's three, whose `K320` payloads (0 … 2) the contract reads
+//! into the seed and π2's circuit computes from π1's run (`docs/leanvm/rec/SPEC-REC.md` §2.4.6); then π2's four,
+//! checked declared at payloads 3 … 6 (`evm_link::declared_lean_claims`): `W`, the setup (its commitment a constant of the
 //! code), `Q`'s identity and pushes (`verifier::Reduced::claims`). A claim's fields are written once each (the
 //! setup's point `W`'s digits, `Q`'s claims their `u`), packed and hashed where it is checked.
 //!
-//! Every root is a commitment's 32 bytes as they are: π2's `W` and `Q` in calldata as its stream carries them, the
-//! setup's a constant; the out-of-domain answers are calldata's elements (after their roots) or a constant (the
-//! setup's).
+//! Every root is a commitment's 40 bytes as they are (two words: its first 32 bytes, then a word whose top 8 bytes are
+//! its last 8): π2's `W` and `Q` in calldata as its stream carries them, the setup's a constant; the out-of-domain
+//! answers are calldata's elements (after their roots) or a constant (the setup's).
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use evm_link::Claim as Fields;
-use fiat_shamir::merkle::Hash;
+use evm_link::LeanClaim as Fields;
+use pcs_claim::lean_pcs::Root as Hash;
 use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
 pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
 use leanvm_statement::evm::deploy::{phases, sample_calldata_gas, sample_tx_gas};
@@ -30,8 +30,8 @@ use leanvm_statement::evm::machine::{
 };
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
-use leanvm_statement::transcript::Checks;
-use pcs_claim::PcsClaim;
+use leanvm_statement::transcript::{Checks, PAYLOAD_BYTES};
+use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F192;
 
 use super::circuit::{Circuit, Read};
@@ -168,6 +168,7 @@ fn claim_words<T: Copy, W: Clone>(
     let word = |w: &CallWord| match *w {
         CallWord::Const(bytes) => constant(bytes),
         CallWord::Root(i) => stream(roots_at[i as usize]),
+        CallWord::RootTail(i) => stream(roots_at[i as usize] + 32),
         CallWord::Element(i) => scalar(reduced.public[elements[i as usize]]),
         CallWord::Pair { element, coordinate } => scalar(reduced.pair_points[elements[element as usize]][coordinate as usize]),
     };
@@ -176,18 +177,22 @@ fn claim_words<T: Copy, W: Clone>(
         .pi1
         .iter()
         .map(|c| {
-            assert!(c.len() >= 3, "a claim's root, out-of-domain answer, point and value");
-            let point = c[2..c.len() - 1].iter().map(word).collect();
-            Fields { root: word(&c[0]), ood: word(&c[1]), point, value: word(&c[c.len() - 1]), index: 0 }
+            assert!(c.len() >= 4, "a claim's root (two words), out-of-domain answer, point and value");
+            let point = c[3..c.len() - 1].iter().map(word).collect();
+            Fields { root: [word(&c[0]), word(&c[1])], ood: word(&c[2]), point, value: word(&c[c.len() - 1]), index: 0 }
         })
         .collect();
     let [w_ood, q_ood] = reduced.oods;
+    let setup_root = [
+        constant(inst.setup_root[..32].try_into().expect("32 bytes")),
+        constant(crate::circuit::spec::root_tail(&inst.setup_root)),
+    ];
     // W, the setup (its point's `w_4 … w_{m-1}` W's: written once), then Q's two.
     for (stack, (point, value)) in reduced.claims() {
         let (root, ood) = match stack {
-            Pi2Stack::Witness => (stream(roots_at[roots]), scalar(w_ood)),
-            Pi2Stack::Setup => (constant(inst.setup_root), constant(element_word(inst.setup_ood.into()))),
-            Pi2Stack::Quotient => (stream(roots_at[roots + 1]), scalar(q_ood)),
+            Pi2Stack::Witness => ([stream(roots_at[roots]), stream(roots_at[roots] + 32)], scalar(w_ood)),
+            Pi2Stack::Setup => (setup_root.clone(), constant(element_word(inst.setup_ood.into()))),
+            Pi2Stack::Quotient => ([stream(roots_at[roots + 1]), stream(roots_at[roots + 1] + 32)], scalar(q_ood)),
         };
         let point = point.iter().map(|&x| scalar(x)).collect();
         out.push(Fields { root, ood, point, value: scalar(*value), index: 0 });
@@ -215,7 +220,7 @@ pub fn expected_calls(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E>
         inst,
         reduced,
         &recorded.roots_at,
-        |at| stream[at..at + 32].try_into().unwrap(),
+        |at| std::array::from_fn(|i| stream.get(at + i).copied().unwrap_or(0)),
         |b| b,
         element_word,
     )
@@ -227,22 +232,22 @@ pub fn expected_claims(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E
     expected_calls(inst, recorded, reduced, stream).iter().map(PcsClaim::of_words).collect()
 }
 
-/// A PCS claim from its words in order (root, out-of-domain answer, point, value; elements with their top 64 bits
-/// zero).
+/// A leanPCS claim from its words in order (the root's two, out-of-domain answer, point, value; elements with their top
+/// 64 bits zero).
 pub fn claim_of_words(words: &[[u8; 32]]) -> PcsClaim {
-    let n = words.len() - 3;
+    let n = words.len() - 4;
     PcsClaim::of_words(&Fields {
-        root: words[0],
-        ood: words[1],
-        point: words[2..2 + n].to_vec(),
-        value: words[2 + n],
+        root: [words[0], words[1]],
+        ood: words[2],
+        point: words[3..3 + n].to_vec(),
+        value: words[3 + n],
         index: 0,
     })
 }
 
-/// A frame of PCS claims declaring `claims`, in order.
+/// A frame of PCS claims declaring `claims`, in order (`K320` payloads).
 pub fn block(claims: &[PcsClaim]) -> PcsFrame {
-    PcsFrame::of(claims.iter().map(PcsClaim::encode))
+    PcsFrame::k320(claims.iter().map(PcsClaim::encode))
 }
 
 fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
@@ -276,7 +281,7 @@ fn expected_return(
     inst: &Instance,
     recorded: &Recorded,
     public_input: &[u8; 32],
-    frame: &[[u8; 32]],
+    frame: &[[u8; PAYLOAD_BYTES]],
     stream: &[u8],
 ) -> Vec<[u8; 32]> {
     let (reduced, checks) =
@@ -305,7 +310,7 @@ pub fn frame_declaring(inst: &Instance, hashed: &[Vec<u8>]) -> PcsFrame {
     let payloads = frame_payloads(inst.spec);
     assert_eq!(payloads.len(), hashed.len(), "a claim a frame payload read");
     let len = payloads.iter().map(|&p| p as usize + 1).max().unwrap_or(0);
-    let mut frame = PcsFrame::of((0..len).map(|i| match payloads.iter().position(|&p| p as usize == i) {
+    let mut frame = PcsFrame::k320((0..len).map(|i| match payloads.iter().position(|&p| p as usize == i) {
         Some(j) => hashed[j].clone(),
         None => vec![0x5a; 8],
     }));
@@ -334,7 +339,7 @@ pub fn parity(
         &calldata(public_input, stream),
         &frame_declaring(inst, hashed),
     );
-    let frame: Vec<[u8; 32]> = hashed.iter().map(|c| leanvm_statement::transcript::keccak256(c)).collect();
+    let frame: Vec<[u8; PAYLOAD_BYTES]> = hashed.iter().map(|c| pcs_claim::lean_pcs::k320(c)).collect();
     let expected = expected_return(inst, recorded, public_input, &frame, stream);
     compare(&outcome.output.expect("the measuring build does not revert"), &expected);
     expected.len()

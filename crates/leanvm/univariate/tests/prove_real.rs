@@ -174,19 +174,14 @@ fn end_to_end(variant: Variant) {
         started.elapsed().as_secs_f64(),
         leanvm_univariate::prover::setup::hex(&roots.f)
     );
-    // The claims the openings prove, from the prover's output: each WHIR opening's first two scalars are its
-    // commitment's root's (`hash_to_scalars`), and the stream carries C1's and C2's roots as they are, each followed by
-    // its out-of-domain answer, so that the contract passes them as the claims encode them.
+    // The claims the openings prove, from the prover's output: the stream carries C1's and C2's roots as they are,
+    // each followed by its out-of-domain answer, so that the contract passes them as the claims encode them.
     let order: Vec<Commitment> = proof.openings.iter().map(|o| o.commitment).collect();
     assert_eq!(order, [Commitment::C1, Commitment::C2, Commitment::Setup], "the claims' order");
-    for o in &proof.openings {
-        let scalars = fiat_shamir::merkle::hash_to_scalars(&o.root);
-        assert_eq!(o.proof.stream[..2], scalars, "{:?}: the WHIR opening's first two scalars are its root's", o.commitment);
-    }
     // After the six row counts: C1's root, then its out-of-domain answer.
     let c1 = &proof.openings[0];
-    assert_eq!(proof.stream[24..56], c1.root, "C1's root in the stream");
-    assert_eq!(proof.stream[56..80], pcs_claim::element_bytes(c1.ood), "C1's out-of-domain answer in the stream");
+    assert_eq!(proof.stream[24..64], c1.root, "C1's root in the stream");
+    assert_eq!(proof.stream[64..88], pcs_claim::element_bytes(c1.ood), "C1's out-of-domain answer in the stream");
     assert_eq!(proof.openings[2].root, roots.f, "the setup claim's root is the contract's F");
     let inputs: Vec<Vec<u8>> = proof.openings.iter().map(|o| o.claim().encode()).collect();
     let data = calldata(&public, &proof.stream);
@@ -222,7 +217,7 @@ fn end_to_end(variant: Variant) {
         leanvm_univariate::contract::parity_with(&shape, &PROGRAM_IV, &roots, &public, &stream, variant);
         let contract = compile_verifier(&recorded, &PROGRAM_IV, false);
         // The claims the contract checks, its frame declaring those the openings prove, are those.
-        let calls = call(&contract.code, &[], &data, &PcsFrame::of(inputs.iter().cloned())).claims;
+        let calls = call(&contract.code, &[], &data, &PcsFrame::k320(inputs.iter().cloned())).claims;
         assert_eq!(calls.len(), inputs.len(), "one claim per opening");
         for (k, (made, proven)) in calls.iter().zip(&inputs).enumerate() {
             assert_eq!(made, proven, "call {k}: the opening's claim");

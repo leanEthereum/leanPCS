@@ -82,16 +82,17 @@ fn report(name: &str, layout: &str, c: &Compiled) {
     }
 }
 
-/// A PCS claim's words, as the contract writes them: its root, then its out-of-domain answer, point and value, each
-/// an element's word.
+/// A leanPCS claim's words, as the circuit's calls hold them: its root's two (its first 32 bytes, then its last 8 on
+/// top of zeros), then its out-of-domain answer, point and value, each an element's word.
 fn claim_words(claim: &[u8]) -> Vec<u8> {
-    let c = pcs_claim::PcsClaim::decode(claim).expect("a well-formed claim");
+    let c = pcs_claim::lean_pcs::PcsClaim::decode(claim).expect("a well-formed claim");
     let element = |x: primitives::field::F192| {
         let mut w = [0u8; 32];
         w[8..].copy_from_slice(&pcs_claim::element_bytes(x));
         w
     };
-    let mut out = c.root.to_vec();
+    let mut out = c.root[..32].to_vec();
+    out.extend(c.root[32..].iter().copied().chain([0; 24]));
     for x in [c.ood].into_iter().chain(c.point.iter().copied()).chain([c.value]) {
         out.extend(element(x));
     }
@@ -153,8 +154,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64)) {
         .map(|(_, claim)| claim_words(claim))
         .collect();
     assert_eq!(circuit.call_inputs(&c.public), words, "{name}: the calls are the vector's");
-    let hashes: Vec<[u8; 32]> =
-        hashed.iter().map(|&i| leanvm_statement::transcript::keccak256(&v.claims[i])).collect();
+    let hashes: Vec<[u8; 40]> = hashed.iter().map(|&i| pcs_claim::lean_pcs::k320(&v.claims[i])).collect();
     assert_eq!(c.public.claim_hashes, hashes, "{name}: the claim hashes are the vector's claims'");
     let back = circuit.public_from_calls(v.public, &words).map(|p| leanvm_rec::circuit::spec::PublicInputs {
         claim_hashes: hashes.clone(),
@@ -339,4 +339,20 @@ fn keccak_32_d16v_does_not_fit() {
         .expect_err("the compiler refuses the main line");
     let message = refused.downcast::<String>().expect("a formatted panic");
     assert!(message.contains("does not fit 2^24 positions: 2^25"), "{message}");
+}
+
+/// The budget of π2's circuit before the vectors exist (ignored): π1-rec4's recorded verifier at 128 and 400
+/// signatures compiled on a sample stream (the circuit depends on the graph only), its counts and fill reported.
+#[test]
+#[ignore = "compiles the circuit at 128 and 400 signatures on sample streams"]
+fn keccak_rec4_budget() {
+    vectors::deep(|| {
+        for (name, shape) in [("128", leanvm_rec::REFERENCE), ("400", vectors::committed("keccak_rec4").shape)] {
+            let recorded = record_verifier_with(&shape, leanvm_univariate::KECCAK_REC4, &leanvm_univariate::contract::SetupRoots::REFERENCE);
+            let stream = leanvm_univariate::contract::sample_stream(recorded.stream_len, 0x5eed);
+            let iv = recorded.iv(&PROGRAM_IV);
+            let c = compiled(&recorded, iv, [0x5a; 32], &stream);
+            report(&format!("rec4 at {name} signatures (sample stream)"), "D16v", &c);
+        }
+    });
 }

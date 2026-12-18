@@ -42,14 +42,14 @@
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
 use leanvm_statement::scalar::{Scalar, enter};
-use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, keccak256, statement_words};
+use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, PAYLOAD_BYTES, keccak256, statement_words};
 use primitives::field::{F64, F192};
 use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
 /// The transcript's 16-byte name.
-pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v4";
+pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v5";
 
 /// The smallest stack leanVM's WHIR takes.
 pub const MIN_LOG_STACK: usize = 15;
@@ -615,9 +615,9 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
 }
 
 
-/// The transcript's seed: the Keccak-256 of the name, the IV, the public input, then the frame words (`Read::Frame`,
-/// in order: the hashed claims' Keccak-256s), which the contract reads from the frame of PCS claims.
-pub fn seed(iv: &[u8; 32], public_input: &[u8; 32], frame: &[[u8; 32]]) -> [u8; 32] {
+/// The transcript's seed: the Keccak-256 of the name, the IV, the public input, then the frame payloads
+/// (`Read::Frame`, in order: the hashed claims' `K320`s), which the contract reads from the frame of PCS claims.
+pub fn seed(iv: &[u8; 32], public_input: &[u8; 32], frame: &[[u8; PAYLOAD_BYTES]]) -> [u8; 32] {
     keccak256(&[&NAME[..], iv, public_input, &frame.concat()].concat())
 }
 
@@ -628,7 +628,7 @@ pub fn verify(
     spec: &Spec,
     iv: &[u8; 32],
     public_input: &[u8; 32],
-    frame: &[[u8; 32]],
+    frame: &[[u8; PAYLOAD_BYTES]],
     stream: &[u8],
     checks: Checks,
 ) -> Result<(Reduced<E>, Checks), VerifierError> {

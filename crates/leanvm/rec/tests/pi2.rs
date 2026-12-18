@@ -20,7 +20,7 @@ static ALLOC: bench::Jemalloc = bench::Jemalloc;
 
 use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;
-use pcs_claim::PcsClaim;
+use pcs_claim::lean_pcs::PcsClaim;
 use leanvm_rec::circuit::spec::{self, CallWord};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::{Circuit, NONE};
@@ -405,14 +405,20 @@ fn the_copy_sum_from_the_layout() {
 /// and value: the two roots, constants, elements).
 fn small_pi1() -> Vec<Vec<CallWord>> {
     let c = |b: u8| CallWord::Const([b; 32]);
+    // A root's tail word: its last 8 bytes on top.
+    let t = |b: u8| {
+        let mut w = [0u8; 32];
+        w[..8].fill(b);
+        CallWord::Const(w)
+    };
     let e = |k: u64| CallWord::Const(element_word(E::new(k, 0, 0)));
     let x = CallWord::Element;
     vec![
-        vec![CallWord::Root(0), x(0), x(1), x(2), x(1)],
-        vec![CallWord::Root(1), x(2), x(1), x(0), x(1)],
-        vec![c(9), e(3), x(0), x(2), x(2)],
-        vec![c(8), e(4), x(2), e(0), x(1)],
-        vec![c(7), e(5), x(2), e(0), x(0)],
+        vec![CallWord::Root(0), CallWord::RootTail(0), x(0), x(1), x(2), x(1)],
+        vec![CallWord::Root(1), CallWord::RootTail(1), x(2), x(1), x(0), x(1)],
+        vec![c(9), t(9), e(3), x(0), x(2), x(2)],
+        vec![c(8), t(8), e(4), x(2), e(0), x(1)],
+        vec![c(7), t(7), e(5), x(2), e(0), x(0)],
     ]
 }
 

@@ -26,13 +26,16 @@
 use std::sync::Mutex;
 use std::time::Instant;
 
-use fiat_shamir::merkle::Hash;
+use pcs_claim::lean_pcs::Root as Hash;
 use leanvm_statement::field::E;
-use leanvm_statement::transcript::{Checks, KeccakWriter, root_halves, statement_words};
+use leanvm_statement::transcript::{
+    Checks, KeccakWriter, PAYLOAD_BYTES, ROOT_BYTES, payload_words, root_halves, statement_words,
+};
 use primitives::field::{F64, F192};
 use quotient::domain::{beta, chain, point};
 use quotient::ntt::{self, ESplat, Ex8, Kx8, Kx8U, MixedSum};
-use pcs_claim::{Codeword, Commitment, PcsClaim};
+use pcs_claim::Codeword;
+use pcs_claim::lean_pcs::{Commitment, PcsClaim};
 
 use super::circuit::{Circuit, Formula, Lin, Read};
 pub use super::verifier::{
@@ -85,7 +88,7 @@ impl Setup {
         words.extend(sb.iter().zip(&words[..n]).map(|(&a, &b)| a + b).collect::<Vec<F64>>());
         drop(sb);
         // Kept with its codeword: every proof opens it, and reads its first queries' rows from it.
-        let commitment = pcs_claim::commit_words(&words, stack_vars(m)[2], true);
+        let commitment = pcs_claim::lean_pcs::commit_words(&words, stack_vars(m)[2], true);
         let offset = extension_offset(m);
         Self {
             sigma_on_v,
@@ -123,7 +126,7 @@ impl Setup {
 pub fn iv(pi1_iv: &[u8; 32], circuit_digest: &[u8; 32], setup_root: &Hash, setup_ood: F192, log_n: usize) -> [u8; 32] {
     primitives::hash::hash(
         &[
-            b"leanvm-rec-iv-v3".as_slice(),
+            b"leanvm-rec-iv-v4".as_slice(),
             pi1_iv,
             setup_root,
             &pcs_claim::element_bytes(setup_ood),
@@ -134,19 +137,19 @@ pub fn iv(pi1_iv: &[u8; 32], circuit_digest: &[u8; 32], setup_root: &Hash, setup
     )
 }
 
-/// A public value as the stream carries it, one per [`Read`]: an integer, 32 bytes as they are (π1's roots as
-/// claims' root words, which its calls take as they are), an element of `E`.
+/// A public value as the stream carries it, one per [`Read`]: an integer, a root's 40 bytes as they are (π1's roots,
+/// which its calls take as they are), an element of `E`.
 #[derive(Clone, Copy, Debug)]
 pub enum PublicValue {
     Integer(u64),
-    Root([u8; 32]),
+    Root([u8; ROOT_BYTES]),
     Scalar(F192),
-    /// A frame word (`Read::Frame`): not in the stream, hashed by the seed.
-    Word([u8; 32]),
+    /// A frame payload (`Read::Frame`): not in the stream, hashed by the seed.
+    Word([u8; PAYLOAD_BYTES]),
 }
 
-/// The frame words among `values`, in order: what the seed hashes after the public input.
-pub fn frame_words(values: &[PublicValue]) -> Vec<[u8; 32]> {
+/// The frame payloads among `values`, in order: what the seed hashes after the public input.
+pub fn frame_words(values: &[PublicValue]) -> Vec<[u8; PAYLOAD_BYTES]> {
     values
         .iter()
         .filter_map(|v| match v {
@@ -164,7 +167,7 @@ pub fn public_scalars(public_input: &[u8; 32], values: &[PublicValue]) -> Vec<F1
             PublicValue::Integer(x) => out.push(F192::new(x, 0, 0)),
             PublicValue::Root(bytes) => out.extend(root_halves(&bytes).map(F192::from)),
             PublicValue::Scalar(x) => out.push(x),
-            PublicValue::Word(w) => out.extend(statement_words(&w).map(F192::from)),
+            PublicValue::Word(w) => out.extend(payload_words(&w).map(F192::from)),
         }
     }
     out
@@ -1133,7 +1136,7 @@ fn prove_inner(
     let w_b = b_coefficients(&w_novel);
     // Kept with its codeword (twice the stack, 256 MB at `2^24` positions), as `Q`: its opening reads the rows its
     // first queries open from it. The stack is `w_b` itself, its leading lanes.
-    let witness_committed = pcs_claim::commit_words(&w_b, wv, true);
+    let witness_committed = pcs_claim::lean_pcs::commit_words(&w_b, wv, true);
     writer.send_root(&witness_committed.root);
     writer.send(E::from(witness_committed.ood));
     let [alpha, beta_, gamma] = [(); 3].map(|_| F192::from(writer.sample()));
@@ -1256,7 +1259,7 @@ fn prove_inner(
     // Kept with its codeword (twice the stack, 4.3 GB at `2^24` positions) until its opening, which reads the rows its
     // first queries open from it rather than encode them again.
     let quotient = stack;
-    let quotient_committed = pcs_claim::commit_words(&quotient, qv, true);
+    let quotient_committed = pcs_claim::lean_pcs::commit_words(&quotient, qv, true);
     writer.send_root(&quotient_committed.root);
     writer.send(E::from(quotient_committed.ood));
     let t = F192::from(writer.sample());
@@ -1317,7 +1320,7 @@ fn prove_inner(
 
 /// The four openings, one a claim: `W`'s, the setup's, `Q`'s identity and pushes (the contract's order).
 pub struct Openings {
-    pub proofs: [fiat_shamir::transcript::Proof; 4],
+    pub proofs: [pcs_claim::lean_pcs::Proof; 4],
 }
 
 /// The four claims, in the contract's order (`W`, the setup, `Q`'s identity and pushes): each the EIP draft's PCS claim
@@ -1353,7 +1356,7 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
     } = proved;
     let m = setup.sigma_on_v.len().trailing_zeros() as usize;
     let profile = std::env::var_os("PI2_PROFILE").is_some();
-    let timed = |name: &str, f: &mut dyn FnMut() -> fiat_shamir::transcript::Proof| {
+    let timed = |name: &str, f: &mut dyn FnMut() -> pcs_claim::lean_pcs::Proof| {
         let clock = Instant::now();
         let proof = f();
         if profile {
@@ -1364,11 +1367,11 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
     let [cw, cs, cq, cp] = claims(m, &reduced, &roots, &setup.root(), setup.ood());
     let (w_words, w_commitment) = witness;
     let (q_words, q_commitment) = quotient;
-    let pw = timed("W", &mut || pcs_claim::open(&w_words, &w_commitment, &cw, Codeword::Free));
-    let ps = timed("setup", &mut || pcs_claim::open(&setup.words, &setup.commitment, &cs, Codeword::Keep));
+    let pw = timed("W", &mut || pcs_claim::lean_pcs::open(&w_words, &w_commitment, &cw, Codeword::Free));
+    let ps = timed("setup", &mut || pcs_claim::lean_pcs::open(&setup.words, &setup.commitment, &cs, Codeword::Keep));
     // Q's two claims together: their lane rounds read the stack twice in all rather than twice each.
     let clock = Instant::now();
-    let [pq, pp]: [_; 2] = pcs_claim::open_batch(&q_words, &q_commitment, &[cq, cp], Codeword::Free)
+    let [pq, pp]: [_; 2] = pcs_claim::lean_pcs::open_batch(&q_words, &q_commitment, &[cq, cp], Codeword::Free)
         .try_into()
         .unwrap_or_else(|_| unreachable!("two proofs"));
     if profile {
@@ -1392,9 +1395,9 @@ pub fn verify_openings(
     setup_root: &Hash,
     setup_ood: F192,
     openings: &Openings,
-) -> Result<(), ::verifier::VerifierError> {
+) -> Result<(), ::leanvm_verifier::VerifierError> {
     for (claim, proof) in claims(log_n, reduced, roots, setup_root, setup_ood).iter().zip(&openings.proofs) {
-        pcs_claim::verify_claim(claim, &pcs_claim::wire_proof(proof))?;
+        pcs_claim::lean_pcs::verify_claim(claim, proof)?;
     }
     Ok(())
 }
