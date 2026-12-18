@@ -299,7 +299,6 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
         entry_tag: UNTAGGED,
         checks: graph.nonzero.iter().map(|&id| (id, Check::Nonzero)).collect(),
         outputs: words,
-        claims: Vec::new(),
         lean_claims: match ending {
             Ending::Return => Vec::new(),
             Ending::Declared(claims) => claims.clone(),

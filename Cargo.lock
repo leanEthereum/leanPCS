@@ -1802,6 +1802,7 @@ dependencies = [
  "quotient",
  "tracing",
  "verifier 0.1.0",
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
 ]
 
 [[package]]
@@ -1829,6 +1830,7 @@ dependencies = [
  "primitives",
  "quotient",
  "verifier 0.1.0",
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
 ]
 
 [[package]]
@@ -2111,7 +2113,6 @@ dependencies = [
 name = "pcs_claim"
 version = "0.1.0"
 dependencies = [
- "bench",
  "evm_link",
  "fiat_shamir",
  "lean_pcs_prover",
@@ -2122,7 +2123,6 @@ dependencies = [
  "pcs",
  "primitives",
  "stable_primitives",
- "verifier 0.1.0",
  "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
 ]
 
@@ -2336,6 +2336,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber 0.3.23",
  "verifier 0.1.0",
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
 ]
 
 [[package]]

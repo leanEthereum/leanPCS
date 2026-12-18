@@ -1005,11 +1005,12 @@ mod tests {
         }
     }
 
-    /// (K3a) at every in-lane size the PCS commits (`d = n − LANE_FOLD`, `n` from `MIN_VARIABLES` to
+    /// (K3a) at every in-lane size leanPCS commits (`d = n − LANE_FOLD`, `n` from its `MIN_VARIABLES` to
     /// `MAX_VARIABLES`), so at every size of v5z's `T` (`n = log_rows + 6`, 19 to 28).
     #[test]
     fn the_layout_constants_meet_k3a() {
-        let failing: Vec<(usize, bool, bool)> = (crate::MIN_VARIABLES - LANE_FOLD..=crate::MAX_VARIABLES - LANE_FOLD)
+        let sizes = crate::lean_pcs::MIN_VARIABLES - LANE_FOLD..=crate::lean_pcs::MAX_VARIABLES - LANE_FOLD;
+        let failing: Vec<(usize, bool, bool)> = sizes
             .map(|d| (d, k3a_holds(&layout_constants(), d), k3a_holds(&partner_constants(), d)))
             .filter(|&(_, a, b)| !(a && b))
             .collect();

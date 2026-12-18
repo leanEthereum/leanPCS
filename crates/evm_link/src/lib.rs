@@ -12,7 +12,7 @@
 //! A code generator turns its graph into items: for each node, its operands' evaluation, its code (calldata offsets
 //! as [`Item::Calldata`]) and a [`Item::Store`] if it is read again; checks with [`Item::FailIf`]; the outputs with
 //! [`Item::Output`] and [`Item::CopyConst`] and the checks of the PCS claims declared (the EIP draft's encoding,
-//! packed from their fields' words, [`wire`]) with [`declared_claims`]. [`front`] is such a generator for any graph of
+//! packed from their fields' words, [`wire`]) with [`declared_lean_claims`]. [`front`] is such a generator for any graph of
 //! nodes whose code works on their operands on the stack ([`front::Dag`]): `crates/leanvm/statement`
 //! (`src/evm/codegen.rs`) and `crates/membership/evm` (`src/codegen.rs`) give it their nodes' code, entry and
 //! outputs. [`creation_code`] deploys a contract. With the feature `machine`, [`machine`] is the EVM the contracts
@@ -43,21 +43,16 @@ pub enum Item {
     Output(usize),
     /// Copy `words` constant words, from `data` on in [`Program::data`], to output words `first` on.
     CopyConst { first: usize, words: usize, data: usize },
-    /// With a frame's index on top of the stack: revert unless payload `index` of that frame is `keccak256` of the
-    /// PCS claim (the EIP draft's encoding, `crates/pcs_claim`) whose fields are these output words: the root (one
-    /// word, its 32 bytes as the claim has them), the out-of-domain answer, the point's `n` coordinates and the value
-    /// (elements of `E`, words with their top 64 bits zero). The claim's `82 + 24 n` bytes are packed in the memory
-    /// past the outputs, hashed, and compared with `FRAMEDATALOAD(1 + 32 index)`. Pops the index. The words may be
-    /// any outputs, in any order (claims may share a point's words).
-    DeclaredClaim(ClaimWords),
-    /// [`Item::DeclaredClaim`] of a leanPCS claim ([`wire::lean_claim_len`]): revert unless payload `index` of the
-    /// frame (40 bytes, at [`wire::payload_offset`]`(index, 40)`) is `K320` of the claim whose fields are these
-    /// output words: the root's first 32 bytes (one word, as the claim has them), its last 8 bytes (the top 8 bytes of
-    /// another word, whatever its others), the out-of-domain answer (its top 64 bits zero or the root's last 8 bytes,
-    /// as a storage slot `root[32..40] || ood` holds them), the point's `n` coordinates and the value. The
-    /// claim's `90 + 24 n` bytes are packed past the outputs, a suffix byte written after them, and hashed twice
+    /// With a frame's index on top of the stack: revert unless payload `index` of that frame (40 bytes, at
+    /// [`wire::payload_offset`]`(index, 40)`) is `K320` of the leanPCS claim (the EIP draft's encoding,
+    /// [`wire::lean_claim_len`], `crates/pcs_claim`) whose fields are these output words: the root's first 32 bytes
+    /// (one word, as the claim has them), its last 8 bytes (the top 8 bytes of another word, whatever its others), the
+    /// out-of-domain answer (its top 64 bits zero or the root's last 8 bytes, as a storage slot `root[32..40] || ood`
+    /// holds them), the point's `n` coordinates and the value (elements of `E`, words with their top 64 bits zero).
+    /// The claim's `90 + 24 n` bytes are packed past the outputs, a suffix byte written after them, and hashed twice
     /// (`0x00`, then `0x01`): the first digest is compared with `FRAMEDATALOAD(1 + 40 index)`, the top 8 bytes of the
-    /// second with the top 8 of `FRAMEDATALOAD(33 + 40 index)`. Pops the index. [Added with leanPCS.]
+    /// second with the top 8 of `FRAMEDATALOAD(33 + 40 index)`. Pops the index. The words may be any outputs, in any
+    /// order (claims may share a point's words).
     DeclaredLeanClaim(LeanClaimWords),
     /// Push `offset`, where bytes `offset..offset + len` of the call's calldata are, which the code reads.
     Calldata { offset: usize, len: usize },
@@ -67,25 +62,11 @@ pub enum Item {
     OtherIf,
 }
 
-/// A PCS claim's fields, as words of any kind (a code generator's, or the outputs' indices, [`ClaimWords`]): its
-/// commitment's root and out-of-domain answer, its point's coordinates and its value; and the index of its payload in
-/// the frame of PCS claims.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Claim<W> {
-    pub root: W,
-    pub ood: W,
-    pub point: Vec<W>,
-    pub value: W,
-    pub index: usize,
-}
-
-/// Where a PCS claim's fields are among the outputs, and its payload's index in the frame ([`Item::DeclaredClaim`]).
-pub type ClaimWords = Claim<usize>;
-
-/// A leanPCS claim's fields as words ([`Item::DeclaredLeanClaim`]): its root's first 32 bytes and, in the top 8 bytes
-/// of a second word, its last 8 (its other bytes ignored: the word `CALLDATALOAD` reads at the root's byte 32, or a
-/// slot `root[32..40] || ood`); its out-of-domain answer, point and value as a version-1 claim's (the answer's top 64
-/// bits zero, or the root's last 8 bytes); and the index of its 40-byte payload in the frame. [Added with leanPCS.]
+/// A leanPCS claim's fields, as words of any kind (a code generator's, or the outputs' indices, [`LeanClaimWords`]):
+/// its root's first 32 bytes and, in the top 8 bytes of a second word, its last 8 (its other bytes ignored: the word
+/// `CALLDATALOAD` reads at the root's byte 32, or a slot `root[32..40] || ood`); its out-of-domain answer (its top 64
+/// bits zero, or the root's last 8 bytes), its point's coordinates and its value; and the index of its 40-byte payload
+/// in the frame of PCS claims ([`Item::DeclaredLeanClaim`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeanClaim<W> {
     pub root: [W; 2],
@@ -136,64 +117,10 @@ impl<W> LeanClaim<W> {
     }
 }
 
-/// [`claim_outputs`] of leanPCS claims.
-pub fn lean_claim_outputs<W: Clone + PartialEq>(claims: &[LeanClaim<W>]) -> (Vec<W>, Vec<LeanClaimWords>) {
-    let mut words: Vec<W> = Vec::new();
-    let fields = claims
-        .iter()
-        .map(|claim| {
-            claim.map(|w| match words.iter().position(|x| x == w) {
-                Some(k) => k,
-                None => {
-                    words.push(w.clone());
-                    words.len() - 1
-                }
-            })
-        })
-        .collect();
-    (words, fields)
-}
-
-impl<W> Claim<W> {
-    /// Its fields in the claim's order: the root, the out-of-domain answer, the point, the value.
-    pub fn words(&self) -> Vec<W>
-    where
-        W: Clone,
-    {
-        [&self.root, &self.ood]
-            .into_iter()
-            .chain(&self.point)
-            .chain([&self.value])
-            .cloned()
-            .collect()
-    }
-
-    /// The same claim, each field mapped.
-    pub fn map<V>(&self, mut f: impl FnMut(&W) -> V) -> Claim<V> {
-        Claim {
-            root: f(&self.root),
-            ood: f(&self.ood),
-            point: self.point.iter().map(&mut f).collect(),
-            value: f(&self.value),
-            index: self.index,
-        }
-    }
-
-    /// The claim's bytes: `82 + 24 n`.
-    pub fn claim_len(&self) -> usize {
-        wire::claim_len(self.point.len())
-    }
-
-    /// Bytes of memory the packing takes past the outputs: the header's word, the root's, the elements'.
-    pub fn buffer(&self) -> usize {
-        64 + wire::ELEMENT_BYTES * (self.point.len() + 2)
-    }
-}
-
 /// The distinct words of `claims`' fields, in the order they first appear, and each claim's fields as indices of
 /// them: the outputs a program writes once each however many claims read them (claims sharing a point's
-/// coordinates, or a commitment), and the [`ClaimWords`] its checks read.
-pub fn claim_outputs<W: Clone + PartialEq>(claims: &[Claim<W>]) -> (Vec<W>, Vec<ClaimWords>) {
+/// coordinates, or a commitment), and the [`LeanClaimWords`] its checks read.
+pub fn lean_claim_outputs<W: Clone + PartialEq>(claims: &[LeanClaim<W>]) -> (Vec<W>, Vec<LeanClaimWords>) {
     let mut words: Vec<W> = Vec::new();
     let fields = claims
         .iter()
@@ -244,7 +171,7 @@ impl Program {
 
     /// The program's checks, each one `JUMPDEST` in a measuring build.
     pub fn checks(&self) -> usize {
-        let checks = |item: &Item| matches!(item, Item::FailIf | Item::DeclaredClaim(_) | Item::DeclaredLeanClaim(_));
+        let checks = |item: &Item| matches!(item, Item::FailIf | Item::DeclaredLeanClaim(_));
         self.items.iter().filter(|(item, _)| checks(item)).count()
     }
 }
@@ -283,13 +210,6 @@ pub fn pcs_frame_check(calldata_len: usize) -> Vec<Item> {
     items
 }
 
-/// Items that revert unless the PCS claim of `words` is payload `words.index` of the frame the caller names.
-pub fn declare_claim(calldata_len: usize, words: ClaimWords) -> Vec<Item> {
-    let mut items = frame_index(calldata_len);
-    items.push(Item::DeclaredClaim(words));
-    items
-}
-
 /// Items that revert unless the leanPCS claim of `words` is payload `words.index` of the frame the caller names.
 pub fn declare_lean_claim(calldata_len: usize, words: LeanClaimWords) -> Vec<Item> {
     let mut items = frame_index(calldata_len);
@@ -302,15 +222,6 @@ pub fn declared_lean_claims(calldata_len: usize, claims: &[LeanClaimWords]) -> V
     let mut items = pcs_frame_check(calldata_len);
     for words in claims {
         items.extend(declare_lean_claim(calldata_len, words.clone()));
-    }
-    items
-}
-
-/// [`pcs_frame_check`], then [`declare_claim`] of each claim.
-pub fn declared_claims(calldata_len: usize, claims: &[ClaimWords]) -> Vec<Item> {
-    let mut items = pcs_frame_check(calldata_len);
-    for words in claims {
-        items.extend(declare_claim(calldata_len, words.clone()));
     }
     items
 }

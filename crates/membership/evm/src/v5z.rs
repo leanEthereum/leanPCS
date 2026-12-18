@@ -525,10 +525,6 @@ mod tests {
         };
         let honest = block_for(&index, &statement, &proof);
         assert!(succeeds(&data, &honest));
-        // The same claims with version 1's 32-byte payloads.
-        let mut keccak = honest.clone();
-        keccak.payload = evm_link::machine::Payload::Keccak256;
-        assert!(!succeeds(&data, &keccak));
 
         let (commitments, claims) = verify(&index, &statement, &proof, LOG_ROWS).expect("a reduction");
         let all = pcs_claims(&index, &commitments, &claims);

@@ -167,3 +167,152 @@ fn full_size_openings_are_lean_pcs() {
         assert_eq!(proof, reference, "n {n}");
     }
 }
+
+/// `f(x)` written out: `Σ_i f_i Π_j (x_j if bit j of i, else 1 - x_j)`.
+fn naive(words: &[F64], point: &[F192]) -> F192 {
+    words.iter().enumerate().fold(F192::ZERO, |acc, (i, &w)| {
+        let weight = point.iter().enumerate().fold(F192::ONE, |e, (j, &x)| {
+            e * if (i >> j) & 1 == 1 { x } else { F192::ONE + x } // 1 - x = 1 + x in characteristic 2
+        });
+        acc + weight * F192::from(w)
+    })
+}
+
+#[test]
+fn the_variable_order_is_bit_j_for_x_j() {
+    let f = words(10, 64, 3);
+    let p = point(10, 2);
+    assert_eq!(evaluate(&f, &p), naive(&f, &p));
+    assert_eq!(crate::evaluate(&f, &p), naive(&f, &p));
+    // At a vertex of the cube, f is the word there: bit j of the index is coordinate j.
+    let i = 0b10_0110_1001usize;
+    let vertex: Vec<F192> = (0..10)
+        .map(|j| if (i >> j) & 1 == 1 { F192::ONE } else { F192::ZERO })
+        .collect();
+    assert_eq!(crate::evaluate(&f, &vertex), F192::from(f[i]));
+}
+
+#[test]
+fn elements_are_the_low_24_bytes_of_the_evm_word() {
+    let x = F192::new(0x0102030405060708, 0x1112131415161718, 0x2122232425262728);
+    let bytes = crate::element_bytes(x);
+    let want: Vec<u8> = [0x21u8, 0x11, 0x01]
+        .iter()
+        .flat_map(|&b| (0..8).map(move |k| b + k))
+        .collect();
+    assert_eq!(bytes.to_vec(), want);
+    // The EVM word `c0 | c1 << 64 | c2 << 128` (`evm_link::op::word`): its top 8 bytes zero, then these 24.
+    let word = evm_link::op::word([x.c0, x.c1, x.c2]);
+    assert_eq!(&word[..8], &[0; 8]);
+    assert_eq!(&word[8..], &bytes);
+    assert_eq!(crate::element_of(&bytes), x);
+}
+
+/// Changing one word of f changes the root, and its out-of-domain answer.
+#[test]
+fn the_ood_answer_changes_with_any_word() {
+    let f = words(16, 64, 4);
+    let a = commit(f.clone(), false);
+    let mut g = f;
+    g[12345] = F64(g[12345].0 ^ 1);
+    let b = commit(g, false);
+    assert_ne!(a.root, b.root);
+    assert_ne!(a.ood, b.ood);
+    assert_eq!(a.ood, naive(a.words(), &ood_point(16, &a.root)));
+}
+
+/// Interior all-zero lanes (as π2's `Q` has four slots of them) are left out of the encodes, of a kept codeword and
+/// of the openings' lane passes: the root, the out-of-domain answer and every proof, alone and batched, from the kept
+/// codeword or encoded again, owned, through a scratch buffer or fresh words, are leanPCS's own prover's.
+#[test]
+fn zero_lanes_left_out_change_no_proof() {
+    // A stack the two-sweep encode takes (which a kept codeword of skipped lanes needs).
+    let n = 20;
+    let lane = 1usize << (n - LANE_FOLD);
+    let mut full = words(n, 64, 5);
+    for slot in [1usize, 5, 9, 12] {
+        full[4 * slot * lane..4 * (slot + 1) * lane].fill(F64::ZERO);
+    }
+    let points: Vec<Vec<F192>> = (0..3).map(|k| point(n, 20 + k)).collect();
+    let want: Vec<Vec<u8>> = points.iter().map(|p| reference_proof(&full, n, p).1).collect();
+    for keep in [true, false] {
+        let committed = commit_words(&full, n, keep);
+        assert_eq!(
+            committed.zero_lanes.iter().filter(|&&z| z).count(),
+            17,
+            "the empty slots' lanes flagged, and lane 2 (`words`')"
+        );
+        if keep {
+            let kept = committed
+                .codeword
+                .lock()
+                .expect("the codeword")
+                .as_ref()
+                .map(|kept| kept.words.len());
+            assert_eq!(
+                kept,
+                Some(47 << (n - LANE_FOLD + LOG_INV_RATE)),
+                "the nonzero lanes' codeword alone"
+            );
+        }
+        let claims: Vec<PcsClaim> = points.iter().map(|p| committed.claim(p.clone(), evaluate(&full, p))).collect();
+        for (claim, want) in claims.iter().zip(&want) {
+            assert_eq!(
+                &open(&full, &committed, claim, Codeword::Keep),
+                want,
+                "alone (kept: {keep})"
+            );
+        }
+        // Batched: from the kept codeword, which the batch frees, then encoded again.
+        assert_eq!(
+            open_batch(&full, &committed, &claims, Codeword::Free),
+            want,
+            "batched (kept: {keep})"
+        );
+        assert_eq!(
+            open_batch(&full, &committed, &claims, Codeword::Free),
+            want,
+            "batched again (kept: {keep})"
+        );
+        // Opened once, the words, tree and kept codeword given to the opening to free (`open_owned`), and through
+        // `Committed::open_once` (its words moved in, kept or fresh); a scratch buffer handed to the commitments.
+        assert_eq!(
+            &open_owned(full.clone(), commit_words(&full, n, keep), &claims[0]),
+            &want[0],
+            "owned (kept: {keep})"
+        );
+        let mut scratch = Vec::new();
+        let committed = commit_in(full.clone(), keep, &mut scratch);
+        assert_eq!(&committed.open_once(&claims[1]), &want[1], "once (kept: {keep})");
+        let mut fresh = FreshWords::new(1 << n);
+        fresh.copy_from_slice(&full);
+        let committed = commit_fresh(fresh, keep, &mut scratch);
+        assert_eq!(&committed.open_once(&claims[2]), &want[2], "once, fresh (kept: {keep})");
+    }
+}
+
+/// A panic while the kept codeword's lock is held (an opening that panicked) poisons it, and the openings after it
+/// still prove their claims, from the codeword kept or without it.
+#[test]
+fn openings_survive_a_poisoned_codeword_lock() {
+    let n = 16;
+    for take in [false, true] {
+        let committed = commit(words(n, 64, 9), true);
+        let poison = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut kept = committed.commitment.codeword.lock().expect("not yet poisoned");
+            if take {
+                kept.take();
+            }
+            panic!("an opening that panics");
+        }));
+        assert!(poison.is_err() && committed.commitment.codeword.is_poisoned());
+        let claim = committed.claim_at(point(n, 1));
+        let proof = open(committed.words(), &committed, &claim, Codeword::Keep);
+        assert!(verify(&claim.encode(), &proof), "kept (codeword taken: {take})");
+        let proof = open(committed.words(), &committed, &claim, Codeword::Free);
+        assert!(verify(&claim.encode(), &proof), "freed (codeword taken: {take})");
+        let other = committed.claim_at(point(n, 2));
+        let proof = open(committed.words(), &committed, &other, Codeword::Free);
+        assert!(verify(&other.encode(), &proof), "after (codeword taken: {take})");
+    }
+}

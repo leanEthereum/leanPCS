@@ -70,7 +70,6 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
     let pack = returned + 32 * program.outputs;
     let buffer = (program.items.iter())
         .filter_map(|(item, _)| match item {
-            Item::DeclaredClaim(words) => Some(words.buffer()),
             Item::DeclaredLeanClaim(words) => Some(words.buffer()),
             _ => None,
         })
@@ -131,43 +130,10 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                     ];
                     put(&mut code, &mut tag_of, &bytes.concat(), tag);
                 }
-                // The frame's index on the stack: the claim's bytes packed past the outputs, at `pack + 30`: the
-                // header `VERSION || n` (the low two bytes of the word at `pack`), the root (the word at `pack + 32`),
-                // then each element's low 24 bytes, from `pack + 64` on. An element's word is stored 8 bytes before
-                // its place, so its top 8 zero bytes land on the previous element's tail: the elements are stored
-                // last first, then the root (over the first element's 8 zero bytes), then the header.
-                Item::DeclaredClaim(ref words) => {
-                    let n = words.point.len();
-                    let mut bytes = Vec::new();
-                    let elements: Vec<usize> = [words.ood]
-                        .into_iter()
-                        .chain(words.point.iter().copied())
-                        .chain([words.value])
-                        .collect();
-                    for (k, &at) in elements.iter().enumerate().rev() {
-                        bytes.extend(push_usize(returned + 32 * at));
-                        bytes.push(MLOAD);
-                        bytes.extend(push_usize(pack + 64 + 24 * k - 8));
-                        bytes.push(MSTORE);
-                    }
-                    bytes.extend(push_usize(returned + 32 * words.root));
-                    bytes.push(MLOAD);
-                    bytes.extend(push_usize(pack + 32));
-                    bytes.push(MSTORE);
-                    bytes.extend(push_usize(((crate::wire::VERSION as usize) << 8) | n));
-                    bytes.extend(push_usize(pack));
-                    bytes.push(MSTORE);
-                    bytes.extend(push_usize(words.claim_len()));
-                    bytes.extend(push_usize(pack + 30));
-                    bytes.extend([KECCAK256, SWAP1]);
-                    bytes.extend(push_usize(1 + 32 * words.index));
-                    bytes.extend([FRAMEDATALOAD, XOR]);
-                    put(&mut code, &mut tag_of, &bytes, tag);
-                    check_at(&mut code, &mut tag_of, tag);
-                }
-                // A leanPCS claim, the frame's index on the stack: packed past the outputs at `pack + 30` as a
-                // version-1 claim but for its 40-byte root, `pack + 32 .. pack + 72`, the elements from `pack + 72`
-                // on, stored last first, each 8 bytes before its place; the out-of-domain answer's word with the
+                // A leanPCS claim, the frame's index on the stack: its bytes packed past the outputs at `pack + 30`:
+                // the header `VERSION || n` (the low two bytes of the word at `pack`), the 40-byte root, `pack + 32 ..
+                // pack + 72`, the elements from `pack + 72` on, stored last first, each 8 bytes before its place (its
+                // top 8 zero bytes land on the previous element's tail); the out-of-domain answer's word with the
                 // root's last 8 bytes (the tail word's top 8) as its top 8, at `pack + 64`; the root's first 32 bytes
                 // at `pack + 32`; then the header. Then `K320`: the suffix byte after the claim, two hashes, and the
                 // two payload words compared.

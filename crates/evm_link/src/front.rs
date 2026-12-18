@@ -85,13 +85,10 @@ pub struct Source<'a, D> {
     pub entry_tag: Tag,
     pub checks: Vec<(u32, Check)>,
     pub outputs: Vec<Word>,
-    /// Checks that the transaction declares these PCS claims (the EIP draft's encoding, [`crate::declared_claims`]),
-    /// their fields any of the outputs, as payloads `claims[j].index` of the frame of PCS claims the caller names in
-    /// the last byte of calldata, then the word 1 returned; or (none) the outputs returned.
-    pub claims: Vec<crate::ClaimWords>,
-    /// [`Self::claims`] for leanPCS claims ([`crate::declared_lean_claims`]: 40-byte `K320` payloads). A frame holds
-    /// payloads of one width, so a program checks claims of one kind: one of the two lists is empty. [Added with
-    /// leanPCS.]
+    /// Checks that the transaction declares these PCS claims (the EIP draft's encoding, [`crate::declared_lean_claims`]:
+    /// 40-byte `K320` payloads), their fields any of the outputs, as payloads `lean_claims[j].index` of the frame of
+    /// PCS claims the caller names in the last byte of calldata, then the word 1 returned; or (none) the outputs
+    /// returned.
     pub lean_claims: Vec<crate::LeanClaimWords>,
     /// The tag of the outputs written and of the claims' checks.
     pub outputs_tag: Tag,
@@ -293,16 +290,7 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
         let written = compiler.items.iter().any(|(item, _)| *item == Item::Output(k));
         assert!(written, "output {k} is written by a node's code");
     }
-    if !source.claims.is_empty() {
-        let fields = |c: &crate::ClaimWords| c.words().into_iter().max();
-        assert!(
-            source.claims.iter().filter_map(fields).all(|k| k < outputs.len()),
-            "a claim's fields are outputs"
-        );
-        crate::declared_claims(source.calldata_len, &source.claims).into_iter().for_each(|item| compiler.item(item));
-    }
     if !source.lean_claims.is_empty() {
-        assert!(source.claims.is_empty(), "claims of one kind: a frame holds payloads of one width");
         let fields = |c: &crate::LeanClaimWords| c.words().into_iter().max();
         assert!(
             source.lean_claims.iter().filter_map(fields).all(|k| k < outputs.len()),
@@ -312,7 +300,7 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
             .into_iter()
             .for_each(|item| compiler.item(item));
     }
-    let attests = !source.claims.is_empty() || !source.lean_claims.is_empty();
+    let attests = !source.lean_claims.is_empty();
     Compiled {
         program: Program {
             items: compiler.items,

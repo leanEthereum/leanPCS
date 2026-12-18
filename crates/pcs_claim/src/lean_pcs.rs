@@ -17,13 +17,13 @@
 //! (`lean_pcs_verifier::claim_seed`), whose first challenge `ε` makes the target `value + ε ood` and the weight
 //! `eq(point, ·) + ε eq(z, ·)`; then leanVM `acec1409`'s WHIR with leanPCS's query counts and fold grinds
 //! (`lean_pcs_verifier::config`: `287 / 288 / 289` first-level queries at `n = 24 / 26 / 28`), every verifier message
-//! at `2^-160`. Elements of `E` and the variables' order are as in version 1 ([`crate::element_bytes`]).
+//! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
 //! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::payload`] (its frame payload,
 //!   [`k320`]).
-//! - [`commit`], [`commit_in`], [`commit_fresh`], [`commit_words`]: as the crate's version-1 functions, with
-//!   SHAKE256-320 trees and leanPCS's out-of-domain point; the trees' leaf digests released
-//!   ([`crate::release_leaves`]: half a tree's memory, the openings hashing the rows they send again).
+//! - [`commit`], [`commit_in`], [`commit_fresh`], [`commit_words`]: the commitments, SHAKE256-320 trees and
+//!   leanPCS's out-of-domain point; the trees' leaf digests released ([`crate::release_leaves`]: half a tree's memory,
+//!   the openings hashing the rows they send again).
 //! - [`open`], [`open_batch`], [`open_owned`]: the opening's bytes, which `lean_pcs_verifier::verify` reads;
 //!   [`verify`], [`verify_claim`]: that verifier.
 //!
@@ -33,7 +33,7 @@
 use std::sync::PoisonError;
 
 use fiat_shamir::lean_pcs::ProverState;
-use fiat_shamir::merkle::{Hash40, Shake320};
+use fiat_shamir::merkle::Hash40;
 use pcs::whir::{
     LaneJob, ProverConfig, recursive_prover_with_lane_tensors_batch, recursive_prover_with_lane_tensors_owned,
 };
@@ -63,9 +63,9 @@ pub const fn claim_len(n: usize) -> usize {
 pub const PAYLOAD_BYTES: usize = 40;
 
 /// A commitment of leanPCS, its trees of SHAKE256-320.
-pub type Commitment = crate::Commitment<Shake320>;
+pub type Commitment = crate::Commitment;
 /// A commitment of leanPCS with its words.
-pub type Committed = crate::Committed<Shake320>;
+pub type Committed = crate::Committed;
 /// An opening's bytes, as `lean_pcs_verifier::verify` reads them.
 pub type Proof = Vec<u8>;
 
@@ -230,7 +230,11 @@ fn check_vars(n: usize) {
     );
 }
 
-/// [`crate::commit_words`] with leanPCS's trees and out-of-domain point.
+/// Commit to the `2^n` words whose leading whole lanes (of `2^(n-6)` words) are `words` and the rest zero
+/// (`MIN_VARIABLES <= n <= MAX_VARIABLES`), without encoding the zero lanes: the commitment of the leading lanes is the
+/// whole stack's (its root and its proofs are those of the `2^n` words; [`open`] sends its rows as the whole stack's).
+/// With `keep_codeword`, the codeword (`2^LOG_INV_RATE` words a word of the lanes not all zero) is kept for the
+/// openings; the root and the proofs are the same.
 pub fn commit_words(words: &[F64], n: usize, keep_codeword: bool) -> Commitment {
     check_vars(n);
     let lane = 1usize << (n - LANE_FOLD);
@@ -238,37 +242,35 @@ pub fn commit_words(words: &[F64], n: usize, keep_codeword: bool) -> Commitment 
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole leading lanes of the 2^n words"
     );
-    let mut commitment = crate::commit_flagged::<Shake320>(
-        words,
-        n,
-        keep_codeword,
-        zero_lanes(words, lane),
-        &mut Vec::new(),
-        &ood_point,
-    );
+    let mut commitment = crate::commit_flagged(words, n, keep_codeword, zero_lanes(words, lane), &mut Vec::new());
     crate::release_leaves(&mut commitment);
     commitment
 }
 
-/// [`crate::commit`] with leanPCS's trees and out-of-domain point.
+/// Commit to `f`, given by its `2^n` words (`MIN_VARIABLES <= n <= MAX_VARIABLES`): WHIR's commitment of the `64`
+/// lanes of `2^(n-6)` words, and the out-of-domain answer, its trailing all-zero lanes left out of the words kept (the
+/// commitment and every opening are the whole table's). The words are moved in: an opening reads them.
+/// `keep_codeword` as [`commit_words`]'s.
 pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
     commit_in(words, keep_codeword, &mut Vec::new())
 }
 
-/// [`crate::commit_in`] with leanPCS's trees and out-of-domain point.
+/// [`commit`], its encoding buffer in `scratch`'s allocation when that holds it (a buffer the caller is done with,
+/// its pages mapped), else in fresh memory; the buffer is left in `scratch` for the caller's next use.
 pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    let mut committed = crate::commit_trimmed::<Shake320>(words, keep_codeword, scratch, &ood_point);
+    let mut committed = crate::commit_trimmed(words, keep_codeword, scratch);
     crate::release_leaves(&mut committed.commitment);
     committed
 }
 
-/// [`crate::commit_fresh`] with leanPCS's trees and out-of-domain point.
+/// [`commit`] of fresh words ([`FreshWords`], `2^n` of them), every lane kept (the zero lanes are not encoded); the
+/// encoding buffer as [`commit_in`]'s.
 pub fn commit_fresh(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    let mut committed = crate::commit_fresh_with::<Shake320>(words, keep_codeword, scratch, &ood_point);
+    let mut committed = crate::commit_fresh_with(words, keep_codeword, scratch);
     crate::release_leaves(&mut committed.commitment);
     committed
 }
@@ -361,7 +363,8 @@ pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], c
             ps,
         })
         .collect();
-    // As `crate::open_batch`: the codeword read under the lock, or taken whole.
+    // The codeword is only read under the lock, or taken whole: an opening that panicked leaves it kept or gone, and
+    // either serves the next (without it, an opening encodes its rows again), so a poisoned lock is recovered.
     let mut kept = commitment.codeword.lock().unwrap_or_else(PoisonError::into_inner);
     let taken = if codeword == Codeword::Free { kept.take() } else { None };
     let l0_codeword = if codeword == Codeword::Free {

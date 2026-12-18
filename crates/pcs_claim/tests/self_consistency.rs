@@ -4,10 +4,11 @@
 //! all-zero lanes' pattern, sparse lanes that must not be flagged) and claims at random points (wholly random, or
 //! boolean in the lane coordinates, in the in-lane ones, or everywhere), a claim's proof is the same whichever way it
 //! is made (alone or batched, from a kept codeword, compact when lanes are zero, or with its rows encoded again, the
-//! zero lanes skipped or not), and every proof verifies. `small` runs by default; `wide` (ignored) takes
-//! `SELF_SEED`, `SELF_CASES`, `SELF_MIN_N`, `SELF_MAX_N` (default 40 cases, `n` from 15 to 22).
+//! zero lanes skipped or not), and every proof verifies (leanPCS's, `pcs_claim::lean_pcs`). `small` runs by default;
+//! `wide` (ignored) takes `SELF_SEED`, `SELF_CASES`, `SELF_MIN_N`, `SELF_MAX_N` (default 40 cases, `n` from 16 to 22).
 
-use pcs_claim::*;
+use pcs_claim::lean_pcs::*;
+use pcs_claim::{Codeword, LANE_FOLD};
 use primitives::field::{F64, F192};
 use primitives::test_rng::Rng;
 
@@ -76,14 +77,14 @@ fn run(seed: u64, cases: usize, min_n: usize, max_n: usize) {
         let claims: Vec<PcsClaim> = (0..4)
             .map(|k| {
                 let p = point(&mut rng, n, (k + case as u64) % 4);
-                let v = evaluate_lanes(&words, &p);
+                let v = pcs_claim::evaluate_lanes(&words, &p);
                 kept.claim(p, v)
             })
             .collect();
         // Each claim alone, from the kept codeword (not freed): the reference.
         let want: Vec<_> = claims.iter().map(|c| open(&words, &kept, c, Codeword::Keep)).collect();
         for (c, proof) in claims.iter().zip(&want) {
-            assert!(verify(&c.encode(), &wire_proof(proof)), "{at}: a proof verifies");
+            assert!(verify(&c.encode(), proof), "{at}: a proof verifies");
         }
         assert_eq!(
             open_batch(&words, &kept, &claims, Codeword::Keep),
@@ -120,7 +121,7 @@ fn run(seed: u64, cases: usize, min_n: usize, max_n: usize) {
 
 #[test]
 fn small() {
-    run(1, 8, 15, 18);
+    run(1, 8, 16, 18);
 }
 
 #[test]
@@ -130,7 +131,7 @@ fn wide() {
     run(
         env("SELF_SEED", 1) as u64,
         env("SELF_CASES", 40),
-        env("SELF_MIN_N", 15),
+        env("SELF_MIN_N", 16),
         env("SELF_MAX_N", 22),
     );
 }

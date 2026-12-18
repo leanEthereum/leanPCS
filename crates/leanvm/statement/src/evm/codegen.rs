@@ -283,7 +283,6 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             .chain(graph.nonzero.iter().map(|&(id, _)| (id, Check::Nonzero)))
             .collect(),
         outputs: words,
-        claims: Vec::new(),
         lean_claims: claims,
         outputs_tag: CALLS,
         scratch,

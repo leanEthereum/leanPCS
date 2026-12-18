@@ -5,7 +5,7 @@
 
 use evm_link::op;
 use evm_link::{Ending, Item, LeanClaimWords, Options, Program, assemble, declared_lean_claims};
-use leanvm_statement::evm::machine::{self, Payload, PcsFrame};
+use leanvm_statement::evm::machine::{self, PcsFrame};
 use pcs_claim::lean_pcs::{PcsClaim, claim_len};
 use primitives::field::F192;
 use primitives::test_rng::Rng;
@@ -126,10 +126,7 @@ fn another_lean_claim_payload_or_frame_reverts() {
     for other in &others {
         assert!(!run(&code, &frame(&[other])).attests());
     }
-    // Version 1's payload of the same claim, a payload's last byte or first changed, no claim, another scheme.
-    let mut keccak = frame(&[&c]);
-    keccak.payload = Payload::Keccak256;
-    assert!(!run(&code, &keccak).attests());
+    // A payload's last byte or first changed, no claim, another scheme.
     assert!(!run(&code, &PcsFrame::k320([])).attests());
     let mut bad = frame(&[&c]);
     bad.scheme = 0x10;
