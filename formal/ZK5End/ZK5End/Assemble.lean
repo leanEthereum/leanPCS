@@ -12,6 +12,7 @@ import ZK5End.CutGoodV
 import ZK5End.AdaptCutBadR
 import ZK5End.SimCoinsClosed
 import ZK5End.FlagLeCutRev
+import ZK5End.CutBadV
 
 /-!
 # The single-table steps assembled (`cutCore_W`, `cutCore_T`, `adaptOne_W`, `adaptOne_T`, `stepT_final`)
@@ -23,7 +24,7 @@ For each table (`W` at `goodW`, `T` at `goodT`, `rev = revOpen`), `CutCore` is t
 * C0 ≈ C1: `CutChain.c0c1_W'` (`_T'`), within `4 εcoll L Qpre + 2 (Q + qpc n + qpo n) β + 2 εF`, `εF` the flagged
   cut game's flag in the simulator's order, at most **C1's flag of `badRevOpen = badRev ∨ badV ∨ notDistinct0`**
   (`CutChain.flagLeCut_revOpen`). C1's flag is bounded through the opening's coins (`prFlagX_W_le_I`): `badRev` by
-  `ShiftBadStarO`, `notDistinct0` by the birthday bound, `badV` given the hypothesis `hV` (`GlueV`, the `badV` part
+  `ShiftBadStarO`, `notDistinct0` by the birthday bound, `badV` by `CutBadV.flagBadStarXI_badV_W` (`GlueV`, the `badV` part
   of `FlagBadStarXI`: the run's coins not prefix-bad, the commitment's point the opening's and the digests distinct
   give `GoodV` at every prefix), by `flagC0W εC εP Q Qpre = (Q + 1) 2^-124 + εC + εP + 2^-214 + εzW Qpre` (`2^-210`,
   `εzT` at `T`; the last term pays the size condition `Qpre < 2^192`).
@@ -227,22 +228,21 @@ def εOneW (N : ℕ) : ℝ≥0∞ := εcutW εCW εPW N + V5z.FlagStep.εFlag wL
 def εOneT (N : ℕ) : ℝ≥0∞ := εcutT εCT εPT N + V5z.FlagStep.εFlag tLayout N
 
 /-- **`AdaptOne` at `W`**, for every `Qpre`. -/
-theorem adaptOne_W (hV : GlueV wLayout PlainZkTable.N2W nqW) (Qpre : ℕ) :
+theorem adaptOne_W (Qpre : ℕ) :
     AdaptOne wLayout goodW εOneW Qpre :=
-  adaptOne_of_cut wLayout (cutCore_W hV simCoinsFree_W simCoinsPoint_W Qpre)
+  adaptOne_of_cut wLayout (cutCore_W flagBadStarXI_badV_W simCoinsFree_W simCoinsPoint_W Qpre)
     (V5z.FlagStep.flagStep_W goodW Qpre)
 
 /-- **`AdaptOne` at `T`**, for every `Qpre`. -/
-theorem adaptOne_T (hV : GlueV tLayout PlainZkTable.N2T nqT) (Qpre : ℕ) :
+theorem adaptOne_T (Qpre : ℕ) :
     AdaptOne tLayout goodT εOneT Qpre :=
-  adaptOne_of_cut tLayout (cutCore_T hV simCoinsFree_T simCoinsPoint_T Qpre)
+  adaptOne_of_cut tLayout (cutCore_T flagBadStarXI_badV_T simCoinsFree_T simCoinsPoint_T Qpre)
     (V5z.FlagStep.flagStep_T goodT Qpre)
 
 /-- **`StepT`**, given `WiringCheck5`: within `εOneT (4 Q + QrTW) + δT`. -/
-theorem stepT_final (hW : C5.WiringCheck5)
-    (hV : GlueV tLayout PlainZkTable.N2T nqT) :
+theorem stepT_final (hW : C5.WiringCheck5) :
     StepT fun Q ↦ εOneT (4 * Q + QrTW) + δT :=
-  stepT_of_adaptOne_goodT hW (adaptOne_T hV)
+  stepT_of_adaptOne_goodT hW adaptOne_T
 
 end
 
