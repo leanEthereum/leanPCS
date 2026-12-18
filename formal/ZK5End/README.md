@@ -197,6 +197,15 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   from every state (`2^-214` at `W`, `2^-210` at `T`), which discharges `AdaptCutBadR`'s `εR`
   (`cutSwapR_W_birthday`, `cutSwapR_T_birthday`).
 
+**The simulated coins' bridge, `SimBridge`, proved with no error** (`ZK5End.SimBridge`): the coins read off the
+final edges after the opening (`simCoinsExp`) have the law of the coins the opening computes (`simCoinsM`).
+`coinTail` is a prefix of mumbai's `proveClaimWith` (`Pfx`: `c₁ = g <$> pre`, `c₂ = pre >>= rest`; `pfx_coinTail`,
+segment by segment against the verifier program, `pfx_reads`, `pfx_lane`, `pfx_samples`, `pfx_queries`, given
+`LadderShape`); the path over a function is `coinTail`'s (`simCoins_eq`, `trace_parts`); the simulator's `π` keeps
+every forward answer (`simPerm_facts`), so a run's value is its value over the final edges (`run_consistent`); the
+opening is driven to its end (`queryCost_openC`). **`simBridge_of`**: `SimBridge L nq good 0` where good points have
+`L.n` coordinates; **`simBridge_W`**, **`simBridge_T`**: at `goodW`, `goodT`, every `nq`, `εB = 0`.
+
 **`CutCore`'s first hybrid C0 ≈ C1: the edge order** (`ZK5End.EdgeOrder`, `ZK5End.EdgeOrderWT`). WP-H's hybrid
 (`hybImpl`) looks a call up in `new ++ chains(revealed) ++ E₀` (the last leaf first), the simulator (`progOracle`
 from `(E₀, [])`, `programOpened`) in `new ++ E₀ ++ openChains(revealed)` (the first leaf first). On **clean** chains
