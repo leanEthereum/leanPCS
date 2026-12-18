@@ -10,3 +10,11 @@ import WhirView.Factor
 import WhirView.Path
 import WhirView.PureLift
 import WhirView.Axioms
+import WhirView.PrefixFeed
+import WhirView.PrefixShape
+import WhirView.PrefixRun
+import WhirView.PrefixLane
+import WhirView.PrefixView
+import WhirView.PrefixTrace
+import WhirView.PrefixReach
+import WhirView.PrefixWhirShape
