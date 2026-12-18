@@ -644,48 +644,86 @@ theorem card_eq_sum_fibres {α β : Type*} [Fintype β] [DecidableEq β] (s : Fi
   Finset.card_eq_sum_card_fiberwise fun _ _ ↦ Finset.mem_coe.2 (Finset.mem_univ _)
 
 open Classical in
-/-- **`rank_firstMsg`, generic**: on the answer's fibre `{r : t_r(z) = o}`, the first message's constant
-coefficient takes each value on exactly `1/|E|` of the fibre, for every `λ`: at a claim point with `P_a = 0`
-where the masks vanish, `z_a ≠ 1`, and the mask's two answers (at `z`, `z[a ↦ 0]`) onto `E²`. -/
-theorem card_fib_c0 (L : V5zCore.Layout) (hn : 6 ≤ L.n) (D : Fin L.dataDim → K) (z P : Fin L.n → E)
-    (hPa : P ⟨L.n - 6, by omega⟩ = 0) (hinv : ∀ r, (L.maskOf r).eval P = 0) (hza : z ⟨L.n - 6, by omega⟩ ≠ 1)
-    (hs : Function.Surjective (ansPairLin L z)) (lam o v : E) :
+/-- **`rank_firstMsg`, generic, any opened table affine in the mask**: on the answer's fibre `{r : t_r(z) = o}` (the
+table of data `D`), the first message's constant coefficient of the table of data `D₁` and mask `r + s` takes each
+value on exactly `1/|E|` of the fibre, for every `λ`: at a claim point with `P_a = 0` where the masks vanish,
+`z_a ≠ 1`, and the mask's two answers (at `z`, `z[a ↦ 0]`) onto `E²`. -/
+theorem card_fib_c0_gen (L : V5zCore.Layout) (hn : 6 ≤ L.n) (D D₁ : Fin L.dataDim → K) (sh : Fin L.maskDim → K)
+    (z P : Fin L.n → E) (hPa : P ⟨L.n - 6, by omega⟩ = 0) (hinv : ∀ r, (L.maskOf r).eval P = 0)
+    (hza : z ⟨L.n - 6, by omega⟩ ≠ 1) (hs : Function.Surjective (ansPairLin L z)) (lam o v : E) :
     ((fib L D (List.ofFn z) o).filter
-        (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D r).toArray = v)).card *
+        (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D₁ (r + sh)).toArray = v)).card *
       Fintype.card E = (fib L D (List.ofFn z) o).card := by
   obtain ⟨c, hc⟩ : ∃ c : E, c = 1 + z ⟨L.n - 6, by omega⟩ := ⟨_, rfl⟩
   have hc0 : c ≠ 0 := hc ▸ one_add_ne_zero hza
   have hΦs := ansC0Lin_surjective L z hc0 hs
   set Φ := ansC0Lin L z c with hΦ
   set e0 : E × E := (tableEval (L.dataOf D).toArray (List.ofFn z),
-    c * (L.dataOf D).eval (setA z 0) + lam * (L.dataOf D).eval P) with he0
-  have hpair : ∀ r, (ansOf L D r (List.ofFn z), firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D r).toArray) =
-      e0 + Φ r := by
+    c * (L.dataOf D₁).eval (setA z 0) + lam * (L.dataOf D₁).eval P + c * (L.maskOf sh).eval (setA z 0)) with he0
+  have hpair : ∀ r, (ansOf L D r (List.ofFn z),
+      firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D₁ (r + sh)).toArray) = e0 + Φ r := by
     intro r
-    rw [firstC0_table L hn D r z P hPa hinv lam, ansOf_eq, ← hc]
+    rw [firstC0_table L hn D₁ (r + sh) z P hPa hinv lam, ansOf_eq, ← hc, map_add, eval_add]
     refine Prod.ext ?_ ?_
     · show _ = tableEval (L.dataOf D).toArray (List.ofFn z) + ansLin L (List.ofFn z) r
       rw [ansLin_apply]
-    · show _ = c * (L.dataOf D).eval (setA z 0) + lam * (L.dataOf D).eval P +
+    · show _ = c * (L.dataOf D₁).eval (setA z 0) + lam * (L.dataOf D₁).eval P + c * (L.maskOf sh).eval (setA z 0) +
         (c • ansLin L (List.ofFn (setA z 0))) r
       rw [LinearMap.smul_apply, ansLin_apply, smul_eq_mul]
       simp only [tableEval_ofFn]
+      ring
   have hcard : ∀ w : E, ((fib L D (List.ofFn z) o).filter
-      (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D r).toArray = w)).card =
+      (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D₁ (r + sh)).toArray = w)).card =
       (Finset.univ.filter fun r ↦ Φ.toAddMonoidHom r = 0).card := by
     intro w
     have hset : (fib L D (List.ofFn z) o).filter
-        (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D r).toArray = w) =
+        (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D₁ (r + sh)).toArray = w) =
         Finset.univ.filter (fun r ↦ e0 + Φ.toAddMonoidHom r = (o, w)) := by
       ext r
       simp only [fib, Finset.mem_filter, Finset.mem_univ, true_and]
       rw [show Φ.toAddMonoidHom r = Φ r from rfl, ← hpair r, Prod.mk.injEq]
     rw [hset, Zk5Reveal.card_fiber_affine Φ.toAddMonoidHom hΦs e0 (o, w)]
   have hsum : (fib L D (List.ofFn z) o).card = ∑ w : E, ((fib L D (List.ofFn z) o).filter
-      (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D r).toArray = w)).card :=
+      (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D₁ (r + sh)).toArray = w)).card :=
     card_eq_sum_fibres _ _
   rw [hsum, Finset.sum_congr rfl (fun w _ ↦ hcard w), Finset.sum_const, Finset.card_univ, smul_eq_mul, hcard v,
     mul_comm]
+
+open Classical in
+/-- **`rank_firstMsg`, generic**: the table of the fibre's own data and mask. -/
+theorem card_fib_c0 (L : V5zCore.Layout) (hn : 6 ≤ L.n) (D : Fin L.dataDim → K) (z P : Fin L.n → E)
+    (hPa : P ⟨L.n - 6, by omega⟩ = 0) (hinv : ∀ r, (L.maskOf r).eval P = 0) (hza : z ⟨L.n - 6, by omega⟩ ≠ 1)
+    (hs : Function.Surjective (ansPairLin L z)) (lam o v : E) :
+    ((fib L D (List.ofFn z) o).filter
+        (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (L.table D r).toArray = v)).card *
+      Fintype.card E = (fib L D (List.ofFn z) o).card := by
+  have h := card_fib_c0_gen L hn D D 0 z P hPa hinv hza hs lam o v
+  simp only [add_zero] at h
+  exact h
+
+open Classical in
+/-- **`rank_firstMsg`, the hybrid's table**: on the fibre of the real data `D`, the table the hybrid opens
+(`hybTable`: the real table, or the fake data at the claim with the mask moved onto the answer by `fixMask`), for
+every `λ`. -/
+theorem card_fib_c0_hyb (L : V5zCore.Layout) (hn : 6 ≤ L.n) (fake : Bool) (D : Fin L.dataDim → K)
+    (z P : Fin L.n → E) (hPa : P ⟨L.n - 6, by omega⟩ = 0) (hinv : ∀ r, (L.maskOf r).eval P = 0)
+    (hza : z ⟨L.n - 6, by omega⟩ ≠ 1) (hs : Function.Surjective (ansPairLin L z)) (claim : Claim) (lam o v : E) :
+    ((fib L D (List.ofFn z) o).filter
+        (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (hybTable L fake D r (List.ofFn z) o claim) = v)).card *
+      Fintype.card E = (fib L D (List.ofFn z) o).card := by
+  cases fake
+  · exact card_fib_c0 L hn D z P hPa hinv hza hs lam o v
+  · set D' := fakeData L claim.point claim.value
+    have h := card_fib_c0_gen L hn D D' (shift0 L D D' (List.ofFn z)) z P hPa hinv hza hs lam o v
+    have hset : (fib L D (List.ofFn z) o).filter
+        (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam (hybTable L true D r (List.ofFn z) o claim) = v) =
+        (fib L D (List.ofFn z) o).filter
+        (fun r ↦ firstC0 L.n (List.ofFn z) (List.ofFn P) lam
+          (L.table D' (r + shift0 L D D' (List.ofFn z))).toArray = v) :=
+      Finset.filter_congr fun r hr ↦ by
+        rw [hybTable, if_pos rfl, fixMask_eq_add L D D' (List.ofFn z) o r hr]
+    rw [hset]
+    exact h
 
 /-! ### At `W` and `T` -/
 
@@ -738,6 +776,42 @@ theorem rank_firstMsg_T (D : Fin tLayout.dataDim → K) {z : List E} (hz : GT2 z
   exact card_fib_c0 tLayout (by decide) D zf (tLayout.point p) hPa (fun r ↦ V5zCore.MaskKer.masksInvisible r p)
     h22' (ansPairT_surjective zf h22 hg hk h0 h1) lam o v
 
+open Classical in
+/-- **`rank_firstMsg_hyb_W`**: `rank_firstMsg_W` for the table the hybrid opens (`hybTable`, either world). -/
+theorem rank_firstMsg_hyb_W (fake : Bool) (D : Fin wLayout.dataDim → K) {z : List E} (hz : GW2 z) {pt : List E}
+    (hpt : goodW pt) (claim : Claim) (lam o v : E) :
+    ((fib wLayout D z o).filter (fun r ↦ firstC0 26 z pt lam (hybTable wLayout fake D r z o claim) = v)).card *
+      Fintype.card E = (fib wLayout D z o).card := by
+  obtain ⟨hl, h20, h20', h19, h0, h1⟩ := hz
+  obtain ⟨p, -, rfl⟩ := hpt
+  set zf : Fin 26 → E := fun b ↦ z.getD b 0 with hzf
+  have hzz : List.ofFn zf = z := ofFn_getD z hl
+  rw [← hzz]
+  have hPa : wLayout.point p ⟨26 - 6, by decide⟩ = 0 := by
+    show haPoint 26 p ⟨20, by decide⟩ = 0
+    simp [haPoint]
+  exact card_fib_c0_hyb wLayout (by decide) fake D zf (wLayout.point p) hPa
+    (fun r ↦ MaskHA.wLayout_masksInvisible r p) h20' (ansPairW_surjective zf h20 h19 h0 h1) claim lam o v
+
+open Classical in
+/-- **`rank_firstMsg_hyb_T`**: `rank_firstMsg_T` for the table the hybrid opens (`hybTable`, either world). -/
+theorem rank_firstMsg_hyb_T (fake : Bool) (D : Fin tLayout.dataDim → K) {z : List E} (hz : GT2 z) {pt : List E}
+    (hpt : goodT pt) (claim : Claim) (lam o v : E) :
+    ((fib tLayout D z o).filter (fun r ↦ firstC0 28 z pt lam (hybTable tLayout fake D r z o claim) = v)).card *
+      Fintype.card E = (fib tLayout D z o).card := by
+  obtain ⟨hl, h22, h22', h25, h26, h27, hk, h0, h1⟩ := hz
+  obtain ⟨p, -, rfl⟩ := hpt
+  set zf : Fin 28 → E := fun b ↦ z.getD b 0 with hzf
+  have hzz : List.ofFn zf = z := ofFn_getD z hl
+  rw [← hzz]
+  have hPa : tLayout.point p ⟨28 - 6, by decide⟩ = 0 := by
+    show kerPoint p ⟨22, by decide⟩ = 0
+    simp [kerPoint]
+  have hg : grp zf ≠ 0 :=
+    mul_ne_zero (sub_ne_zero.2 (Ne.symm h25)) (mul_ne_zero (sub_ne_zero.2 (Ne.symm h26)) (sub_ne_zero.2 (Ne.symm h27)))
+  exact card_fib_c0_hyb tLayout (by decide) fake D zf (tLayout.point p) hPa
+    (fun r ↦ V5zCore.MaskKer.masksInvisible r p) h22' (ansPairT_surjective zf h22 hg hk h0 h1) claim lam o v
+
 end
 
 end V5z.StepWT
@@ -753,3 +827,11 @@ end V5z.StepWT
 /-- info: 'V5z.StepWT.firstC0_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.firstC0_eq
+
+/-- info: 'V5z.StepWT.rank_firstMsg_hyb_W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.rank_firstMsg_hyb_W
+
+/-- info: 'V5z.StepWT.rank_firstMsg_hyb_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.rank_firstMsg_hyb_T
