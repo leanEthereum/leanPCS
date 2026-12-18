@@ -22,7 +22,7 @@ given `WiringCheck5` (the evaluated check of WP-Q's completeness), with
 open OracleComp OracleSpec
 open LeanVM LeanVM.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile
-open PcsQuotient PcsQuotient.Domain PcsQuotient.Transcript PcsQuotient5
+open PcsQuotient PcsQuotient.Domain PcsQuotient.Transcript PcsQuotient5 V5zCore
 open Common (RandomPermutationOracles queryPermutation runWithRandomPermutation lazyRandomPermutationOracles)
 open scoped ENNReal
 
@@ -40,22 +40,23 @@ section Mono
 
 variable {σ : Type}
 
+theorem run'_bind_eq {α β : Type} (X : StateT σ ProbComp α) (k : α → StateT σ ProbComp β) (s : σ) :
+    (X >>= k).run' s = X.run s >>= fun p ↦ (k p.1).run' p.2 := by
+  simp only [StateT.run'_eq, StateT.run_bind, map_bind]
+
 /-- **A bind's verdict is monotone in its continuation.** -/
 theorem prT_mono {α : Type} (X : StateT σ ProbComp α) (f g : α → StateT σ ProbComp Bool)
     (h : ∀ a s, Pr{let b ← (f a).run' s}[b = true] ≤ Pr{let b ← (g a).run' s}[b = true]) (s : σ) :
     Pr{let b ← (X >>= f).run' s}[b = true] ≤ Pr{let b ← (X >>= g).run' s}[b = true] := by
-  simp only [StateT.run'_eq, StateT.run_bind, map_bind]
-  refine (prEvent_bind_le_add_const _ _ _ _ _ 0 fun p ↦ ?_).trans (by rw [add_zero])
-  rw [add_zero]
-  simpa only [StateT.run'_eq] using h p.1 p.2
+  rw [run'_bind_eq, run'_bind_eq]
+  exact prEvent_bind_mono_of_forall_le _ _ _ _ _ fun p ↦ h p.1 p.2
 
 /-- **A bind's verdict is bounded by its continuation's.** -/
 theorem prT_bind_le {α : Type} (X : StateT σ ProbComp α) (k : α → StateT σ ProbComp Bool) {c : ℝ≥0∞}
     (h : ∀ a s, Pr{let b ← (k a).run' s}[b = true] ≤ c) (s : σ) :
     Pr{let b ← (X >>= k).run' s}[b = true] ≤ c := by
-  simp only [StateT.run'_eq, StateT.run_bind, map_bind]
-  refine prEvent_bind_le_of_forall_le _ _ _ fun p ↦ ?_
-  simpa only [StateT.run'_eq] using h p.1 p.2
+  rw [run'_bind_eq]
+  exact prEvent_bind_le_of_forall_le _ _ _ fun p ↦ h p.1 p.2
 
 theorem prT_pure_false (s : σ) : Pr{let b ← (pure false : StateT σ ProbComp Bool).run' s}[b = true] = 0 := by
   simp
