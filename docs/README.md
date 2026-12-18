@@ -15,6 +15,8 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
 - Membership (`crates/membership`):
   - [`membership/V5Z.md`](membership/V5Z.md): **the protocol (v5z)**: the half domain, three claims, zero knowledge
     over plain WHIR by masked layouts and padding rows; its soundness, zero knowledge, implementation, costs and gas.
+  - [`membership/V5Z160.md`](membership/V5Z160.md): **design, not built**: v5z at 160 bits with one out-of-domain
+    answer (WHIR's 160-bit table, SHAKE256-320, PCS claim version 2, the budget, costs and the Lean plan).
   - [`membership/v5z-overview.tex`](membership/v5z-overview.tex), [`membership/v5z-key-ideas.tex`](membership/v5z-key-ideas.tex):
     an informal overview of v5z and its key ideas in two pages (LaTeX; build with
     `pdflatex -output-directory=.build`, the PDF stays in the gitignored `.build/`).

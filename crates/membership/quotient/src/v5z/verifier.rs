@@ -282,13 +282,22 @@ pub struct Openings(pub [opening::Proof; 3]);
 /// opened **exactly once each** (`V5Z.md` §2: the zero-knowledge theorems cover one opening a commitment, a second
 /// opening of either at another point would show more than the masks hide). [`super::prover::Tables`] is opaque and
 /// not `Clone`, and nothing else in the crate's API opens a table, so `W` and `T` cannot be opened twice through it.
+/// Each table is freed as its opening is done with it (its words and tree once its level-0 queries are answered),
+/// `T` first, then the index, then `W`, whose words are made again for it.
 pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Openings {
     let index: &Committed = index.commit();
-    Openings([
-        tracing::info_span!("open W").in_scope(|| opening::open(&tables.witness, &claims.witness, Codeword::Free)),
-        tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring, Codeword::Keep)),
-        tracing::info_span!("open T").in_scope(|| opening::open(&tables.table, &claims.copy, Codeword::Free)),
-    ])
+    let super::prover::Tables {
+        witness,
+        w_data,
+        key,
+        table,
+    } = tables;
+    let t = tracing::info_span!("open T").in_scope(|| opening::open_once(table, &claims.copy));
+    let i = tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring, Codeword::Keep));
+    let words = tracing::info_span!("W layout").in_scope(|| super::layout::masked_witness(&w_data, &key));
+    drop(w_data);
+    let w = tracing::info_span!("open W").in_scope(|| opening::open_owned(words, witness, &claims.witness));
+    Openings([w, i, t])
 }
 
 /// A fingerprint of a proof and its openings: the Keccak-256 of every scalar, row word and digest they carry, each

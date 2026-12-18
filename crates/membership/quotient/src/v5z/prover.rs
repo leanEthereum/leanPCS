@@ -120,10 +120,22 @@ pub fn fresh_seed() -> [u8; 32] {
 }
 
 /// The two tables a proof commits, kept to be opened once each: opaque, [`super::verifier::open`] takes them by value
-/// and is the only way to open them.
+/// and is the only way to open them. `W`'s words are not kept: its opening makes them again from its data and the
+/// masks' key ([`layout::masked_witness`], `2^(m+2)` words), so that they do not take memory through `T`'s
+/// commitment.
 pub struct Tables {
-    pub(crate) witness: Committed,
+    pub(crate) witness: pcs_claim::Commitment,
+    pub(crate) w_data: Vec<F64>,
+    pub(crate) key: [u8; 32],
     pub(crate) table: Committed,
+}
+
+#[cfg(test)]
+impl Tables {
+    /// `W`'s committed words, made again.
+    pub(crate) fn witness_words(&self) -> Vec<F64> {
+        layout::masked_witness(&self.w_data, &self.key)
+    }
 }
 
 /// A proof and what the prover keeps to open its claims.
@@ -167,10 +179,10 @@ pub fn prove_with_seed(
 mod cheat {
     use primitives::field::{F64, F192};
 
-    use super::{Index, Statement};
+    use super::{HalfCircuit, Statement};
 
     #[inline(always)]
-    pub(super) fn absorb(_: &Index, _: &Statement, _: &[F64], _: &[F64], _: F192, _: [&mut [F64]; 3]) {}
+    pub(super) fn absorb(_: &HalfCircuit, _: &Statement, _: &[F64], _: &[F64], _: F192, _: [&mut [F64]; 3]) {}
 
     #[inline(always)]
     pub(super) fn spill(_: [F64; 3]) -> [F64; 3] {
@@ -180,12 +192,24 @@ mod cheat {
 #[cfg(test)]
 use super::tests::cheat;
 
-/// Whether the prover keeps `W`'s and `T`'s codewords from their commitments for their openings (which then do not
-/// re-encode: about 0.3 s less at `2^22` rows on four threads, `T`'s codeword `2^29` words, 4 GiB, more memory). On,
-/// but for `V5Z_KEEP_CODEWORDS=0`. The proofs are the same either way.
+/// Whether the prover keeps `W`'s and `T`'s codewords from their commitments for their openings, which then read
+/// their queried rows rather than encode them again. Off, but for `V5Z_KEEP_CODEWORDS=1`: kept, `T`'s codeword
+/// (`2^29` words, 4 GiB) and `W`'s (1 GiB) take the prover's peak from about 6 to 11 GiB at `2^22` rows, and the
+/// time they save at the openings their commitments spend mapping them (a cold proof is no faster). The proofs are
+/// the same either way.
 pub fn keep_codewords() -> bool {
-    std::env::var("V5Z_KEEP_CODEWORDS").map_or(true, |v| v != "0")
+    std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
+
+/// The words, in units of `n'`, of the prover's one large working allocation, which serves in turn `W`'s encoding
+/// buffer (one replica of its `2^(m+2)` words: `8n'`), the quotient's buffers (`h`'s coefficients `3n'`, `q`'s `6n'`,
+/// a half's values `5n'`) and `T`'s encoding buffer (its 28 whole lanes of `n'/2` words, its compact lanes `2^-9` of
+/// theirs: `pcs::ntt::CompactLanes`). Freed whole after `T`'s commitment, its memory serves the openings' large
+/// buffers.
+const ARENA: usize = 15;
+
+/// Words of a transparent huge page (2 MiB): what [`quotient_data`] leaves `T`'s sparse runs on small pages for.
+const SMALL_PAGES: usize = (2 << 20) / size_of::<F64>();
 
 /// `(c_0 + c_1 Y + c_2 Y^2)(1 + Y)`, the product by `Y^3`, limbwise.
 #[inline(always)]
@@ -225,19 +249,46 @@ pub(crate) fn prove_with_randomness(
         ntt::coefficients_from_cols(&[&u_vals[..], &v_vals[..]], &mut [uc, vc], F64::ZERO);
     }
     let w_words = tracing::info_span!("W layout").in_scope(|| layout::masked_witness(&w_data, key));
-    let witness = tracing::info_span!("W commit").in_scope(|| opening::commit(w_words, keep_codewords()));
+    // The prover's one large working allocation ([`ARENA`]): `W`'s encoding buffer, then the quotient's buffers, then
+    // `T`'s encoding buffer, so that the memory each frees serves the next.
+    // SAFETY: plain words, each written before it is read: the encodings write their buffers before they read them,
+    // and `h_values`, `q_coefficients`, `quotient_data` write the parts they read.
+    let mut arena = unsafe { pcs_claim::mapped_words(ARENA * np) };
+    let witness =
+        tracing::info_span!("W commit").in_scope(|| opening::commit_in(w_words, keep_codewords(), &mut arena));
+    // Its words, uniform but in the data's half lanes, have no zero lane: the opening makes them all again.
+    assert_eq!(witness.words().len(), 4 * n, "W's words whole");
+    let witness = witness.into_commitment();
     ps.send_root(&witness.root);
     ps.send(witness.ood);
     drop(span);
     let alpha = ps.sample();
 
+    // The arena's words for the quotient: `h`'s coefficients, `q`'s, a half's values.
+    if arena.capacity() < ARENA * np {
+        // SAFETY: as above.
+        arena = unsafe { pcs_claim::mapped_words(ARENA * np) };
+    }
+    // SAFETY: within the capacity; plain words, written before they are read (above).
+    unsafe { arena.set_len(ARENA * np) };
+    let (hc, rest) = arena.split_at_mut(3 * np);
+    let (qc, temps) = rest.split_at_mut(6 * n / 2);
+    let mut hc: [&mut [F64]; 3] = {
+        let mut it = hc.chunks_exact_mut(np);
+        std::array::from_fn(|_| it.next().expect("three limbs"))
+    };
+    let qc: [&mut [F64]; 3] = {
+        let mut it = qc.chunks_exact_mut(n);
+        std::array::from_fn(|_| it.next().expect("three limbs"))
+    };
+
     // 2. h on T', then its coefficients.
     let span = tracing::info_span!("h").entered();
-    let mut hc = h_values(index, &u_vals, &v_vals, alpha);
+    h_values(circuit, &u_vals, &v_vals, alpha, &mut hc);
     {
         let [h0, h1, h2] = &mut hc;
         cheat::absorb(
-            index,
+            circuit,
             statement,
             &u_vals,
             &v_vals,
@@ -250,10 +301,12 @@ pub(crate) fn prove_with_randomness(
     drop(span);
 
     // 3. q's coefficients.
-    let qc = tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, &hc, alpha));
+    let hc = hc.map(|h| &*h);
+    let mut qc = qc;
+    tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, hc, alpha, &mut qc, temps));
 
     // The b correction, and T's data written as it is made.
-    let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, alpha));
+    let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, alpha, &mut temps[..np]));
 
     // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
@@ -261,7 +314,10 @@ pub(crate) fn prove_with_randomness(
         layout::put_b1(m, &mut t_words, b1);
         layout::kernel_masks(m, &mut t_words, key);
     });
-    let table = tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords()));
+    // The arena's buffers done with, its memory serves T's encoding, then is freed whole for the openings.
+    let table =
+        tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords(), &mut arena));
+    drop(arena);
     ps.send_root(&table.root);
     ps.send(table.ood);
     drop(span);
@@ -279,7 +335,12 @@ pub(crate) fn prove_with_randomness(
         proof,
         commitments,
         claims,
-        tables: Tables { witness, table },
+        tables: Tables {
+            witness,
+            w_data,
+            key: *key,
+            table,
+        },
     }
 }
 
@@ -324,15 +385,26 @@ fn points8() -> Kx8 {
 }
 
 /// `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'`, three limb columns of `n'` words: one inverse a run of `2^12`
-/// points (Montgomery's trick on eight lanes).
-fn h_values(index: &Index, u_vals: &[F64], v_vals: &[F64], alpha: F192) -> [Vec<F64>; 3] {
+/// points (Montgomery's trick on eight lanes). `σ_u`, `σ_v` on `T'` are the circuit's wiring's labels
+/// (`point(label_index(σ(cell)))`), the index's polynomials' values there.
+fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, hc: &mut [&mut [F64]; 3]) {
     let np = u_vals.len();
     let pair8 = Pair8::new(alpha);
     let (gamma8, points8) = (Kx8::splat(point(np)), points8());
-    // SAFETY: written whole below.
-    let mut hc: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(np) });
-    let (su_vals, sv_vals) = (&index.su_vals, &index.sv_vals);
-    let [h0, h1, h2] = &mut hc;
+    let sigma = &circuit.sigma;
+    assert_eq!(sigma.len(), 2 * np);
+    // `point` is F_2-linear in its index's bits: two tables of 2^12 points, the label index's low and high bits.
+    let m = (2 * np).trailing_zeros() as usize;
+    assert!(m <= 24);
+    let (low, high): (Vec<F64>, Vec<F64>) = (0..1 << 12).map(|i| (point(i), point(i << 12))).unzip();
+    let labels = |i: usize, odd: usize| {
+        Kx8::new(std::array::from_fn(|l| {
+            let j = crate::half::label_index(sigma[2 * (i + l) + odd] as usize, 2 * np);
+            low[j & 0xfff] + high[j >> 12]
+        }))
+    };
+    let [h0, h1, h2] = hc;
+    assert!([&h0, &h1, &h2].iter().all(|h| h.len() == np));
     parallel::chunks_mut3(h0, h1, h2, 1 << 12, |chunk, h0, h1, h2| {
         let base = chunk << 12;
         let steps = h0.len() / 8;
@@ -345,7 +417,7 @@ fn h_values(index: &Index, u_vals: &[F64], v_vals: &[F64], alpha: F192) -> [Vec<
         for st in 0..steps {
             let i = base + 8 * st;
             let y = Kx8::splat(point(i)) + points8;
-            let (su, sv) = (Kx8::load(&su_vals[i..]), Kx8::load(&sv_vals[i..]));
+            let (su, sv) = (labels(i, 0), labels(i, 1));
             let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]));
             let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
             let dd = du * dv;
@@ -366,19 +438,21 @@ fn h_values(index: &Index, u_vals: &[F64], v_vals: &[F64], alpha: F192) -> [Vec<
             }
         }
     });
-    hc
 }
 
 /// `q`'s coefficients (degree `< 2n'`, three limb columns of `n = 2n'` words) from its values on the quotient's
 /// coset's two halves, `(h D_u D_v + ũ S_u D_v + ṽ S_v D_u + Y^3 [ρ (ũ + v) D_v + Z_{R'+1} G]) / Z'` (the identity of
-/// [`super`], `ρ = Z'/Z_{P'}`, `v` the pins' interpolant), `w_data` the columns' coefficients and `hc` `h`'s.
+/// [`super`], `ρ = Z'/Z_{P'}`, `v` the pins' interpolant), `w_data` the columns' coefficients and `hc` `h`'s, into
+/// `qc`; `temps` (`5n'` words) holds a half's values of the columns and of `h`.
 fn q_coefficients(
     index: &Index,
     statement: &Statement,
     w_data: &[F64],
-    hc: &[Vec<F64>; 3],
+    hc: [&[F64]; 3],
     alpha: F192,
-) -> [Vec<F64>; 3] {
+    qc: &mut [&mut [F64]; 3],
+    temps: &mut [F64],
+) {
     let n = w_data.len();
     let (m, np) = (n.trailing_zeros() as usize, n / 2);
     let h_bits = m - 1;
@@ -386,26 +460,18 @@ fn q_coefficients(
     let (gamma8, points8) = (Kx8::splat(point(np)), points8());
     let tau = rows_vanishing(h_bits);
     let interpolant = pin_interpolant(&anchor_values(&statement.words()));
-    // SAFETY: each half written whole by `fill_limbs8`.
-    let mut qc: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(n) });
+    assert!(qc.iter().all(|q| q.len() == n) && temps.len() >= 5 * np);
     for k in 0..2 {
         let at = half_offset(m, k);
-        // SAFETY: written whole by the transforms.
-        let (mut uk, mut vk) = (unsafe { pcs_claim::mapped_words(np) }, unsafe {
-            pcs_claim::mapped_words(np)
-        });
-        ntt::values_from_cols(&[&w_data[..np], &w_data[np..]], &mut [&mut uk[..], &mut vk[..]], at);
-        // SAFETY: as above.
-        let mut hk: [Vec<F64>; 3] = std::array::from_fn(|_| unsafe { pcs_claim::mapped_words(np) });
-        {
-            let [a, b, c] = &mut hk;
-            ntt::values_from_cols(
-                &[&hc[0][..], &hc[1][..], &hc[2][..]],
-                &mut [&mut a[..], &mut b[..], &mut c[..]],
-                at,
-            );
-        }
-        let [h0, h1, h2] = &hk;
+        // Each written whole by the transforms.
+        let (uk, rest) = temps.split_at_mut(np);
+        let (vk, rest) = rest.split_at_mut(np);
+        let (a, rest) = rest.split_at_mut(np);
+        let (b, rest) = rest.split_at_mut(np);
+        let c = &mut rest[..np];
+        ntt::values_from_cols(&[&w_data[..np], &w_data[np..]], &mut [&mut *uk, &mut *vk], at);
+        ntt::values_from_cols(&hc, &mut [&mut *a, &mut *b, &mut *c], at);
+        let (uk, vk, h0, h1, h2) = (&*uk, &*vk, &*a, &*b, &*c);
         let [suk, svk] = &index.sigma_on[k];
         let rho = &index.pin_weight[k * np..(k + 1) * np];
         let chain_at = chain(at, m);
@@ -413,7 +479,7 @@ fn q_coefficients(
         // Z_{R'}(x + 1) at x = at + point(i): Z_{R'}(at) + (1 + (i & 1)) τ_0.
         let z_at: F64 = chain_at.iter().zip(&tau).fold(F64::ZERO, |acc, (&w, &t)| acc + t * w);
         let zr1 = Kx8::new(std::array::from_fn(|l| if l & 1 == 0 { z_at + tau[0] } else { z_at }));
-        let [q0, q1, q2] = &mut qc;
+        let [q0, q1, q2] = qc;
         let range = k * np..(k + 1) * np;
         ntt::fill_limbs8([&mut q0[range.clone()], &mut q1[range.clone()], &mut q2[range]], |j| {
             let i = 8 * j;
@@ -435,10 +501,9 @@ fn q_coefficients(
         });
     }
     {
-        let [q0, q1, q2] = &mut qc;
+        let [q0, q1, q2] = qc;
         ntt::coefficients_cols(&mut [&mut q0[..], &mut q1[..], &mut q2[..]], coset(m));
     }
-    qc
 }
 
 /// The `b` correction, `q_{n'} + q_{2n'} + b ((D_u D_v)_{n'} + c_u c_v) = 0` (`q_{2n'} = 0` before it), and `T`'s data:
@@ -447,14 +512,23 @@ fn q_coefficients(
 /// Returns `T` and `B_1`'s limbs (`b`, and what the tests' cheating prover spills into it); its masks are the caller's.
 fn quotient_data(
     index: &Index,
-    mut qc: [Vec<F64>; 3],
-    hc: [Vec<F64>; 3],
+    mut qc: [&mut [F64]; 3],
+    hc: [&[F64]; 3],
     alpha: F192,
+    scratch: &mut [F64],
 ) -> (pcs_claim::FreshWords, [F64; 3]) {
     let n = qc[0].len();
     let (m, np) = (n.trailing_zeros() as usize, n / 2);
     let a2 = alpha * alpha;
-    let mut t_words = tracing::info_span!("T alloc").in_scope(|| pcs_claim::FreshWords::new(1 << (m + 4)));
+    let mut t_words = tracing::info_span!("T alloc").in_scope(|| {
+        let mut t = pcs_claim::FreshWords::new(1 << (m + 4));
+        // The runs of a few mask words on small pages where they are written: a huge page would map 2 MiB for each
+        // 16 KiB. The rest of each run, never written, stays on huge pages, whose reads (the commitment's scans) map
+        // the huge zero page.
+        let written = layout::mask_run(m).next_multiple_of(SMALL_PAGES);
+        layout::sparse_runs(m).for_each(|run| t.small_pages(run.start..run.end.min(run.start + written)));
+        t
+    });
     // SAFETY: `t_words` outlives the columns (dropped before it is returned), of distinct slots and groups; while
     // they live, `t_words` is not touched but through them (a `&mut` reborrow of it would invalidate their pointer).
     let [t_q0, t_q1, t_p] = unsafe { layout::data_columns(t_words.as_mut_ptr(), m) };
@@ -467,20 +541,23 @@ fn quotient_data(
     );
     let b = target * denominator.inv();
     let powers = [b, b * alpha, b * a2, b * a2 * alpha, b * a2 * a2];
-    // A_0 = q's low half + Σ_k b α^k E_k's (and b α^4 at coefficient 0), into T.
+    // A_0 = q's low half + Σ_k b α^k E_k's (E_3 = σ_u + σ_v + γ, and b α^4 at coefficient 0), into T.
     {
         let e = &index.e;
+        let (su_c, sv_c) = index.sigma_coefficients();
         let terms: Vec<(ntt::ESplat, &[F64])> = [
             (powers[0], &e[0][..np]),
             (powers[1], &e[1][..np]),
             (powers[2], &e[2][..np]),
-            (powers[3], &index.e3[..]),
+            (powers[3], su_c),
+            (powers[3], sv_c),
         ]
         .iter()
         .map(|&(c, f)| (ntt::ESplat::new(c), f))
         .collect();
         let lo: [&[F64]; 3] = std::array::from_fn(|l| &qc[l][..np]);
-        let constant = [F64(powers[4].c0), F64(powers[4].c1), F64(powers[4].c2)];
+        let constant = powers[4] + powers[3].mul_base(point(np));
+        let constant = [F64(constant.c0), F64(constant.c1), F64(constant.c2)];
         let cols: Vec<&layout::Column> = t_q0.iter().collect();
         layout::fill_columns(&cols, 1 << 12, |base, outs| {
             for s in (0..outs[0].len()).step_by(8) {
@@ -519,14 +596,14 @@ fn quotient_data(
     let q_top = b.mul_base(index.top);
     let top_limbs = [F64(q_top.c0), F64(q_top.c1), F64(q_top.c2)];
     {
-        // SAFETY: written whole by `div_x`.
-        let mut scratch = unsafe { pcs_claim::mapped_words(np) };
+        // Written whole by `div_x`.
+        let scratch = &mut scratch[..np];
         for ((column, &lc), col) in qc.iter_mut().zip(&top_limbs).zip(&t_q1) {
             let high = &mut column[np..];
             high[0] += lc;
-            let remainder = div_x(high, &mut scratch);
+            let remainder = div_x(high, scratch);
             assert!(remainder.is_zero(), "b zeroes q's coefficient n'");
-            let scratch = &scratch;
+            let scratch = &*scratch;
             layout::fill_columns(&[col], 1 << 16, |start, outs| {
                 for (o, &s) in outs[0].iter_mut().zip(&scratch[start..]) {
                     *o = s + lc;
@@ -534,10 +611,9 @@ fn quotient_data(
             });
         }
     }
-    drop(qc);
     // P = y h + ζ b: B_0 = y h (its coefficient n' is h's top one, zero when Σ_{T'} h is) into T, B_1 = b.
     let overflow: [F64; 3] = std::array::from_fn(|l| {
-        let f = &hc[l][..];
+        let f = hc[l];
         layout::fill_columns(&[&t_p[l]], 1 << 16, |start, outs| {
             for (i, o) in outs[0].iter_mut().enumerate() {
                 *o = mul_x_word(f, start + i);
@@ -545,7 +621,7 @@ fn quotient_data(
         });
         f[np - 1]
     });
-    drop((hc, t_q0, t_q1, t_p));
+    drop((t_q0, t_q1, t_p));
     let spill = cheat::spill(overflow);
     let b1 = [F64(b.c0) + spill[0], F64(b.c1) + spill[1], F64(b.c2) + spill[2]];
     (t_words, b1)
@@ -564,7 +640,8 @@ fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 6] {
     };
     let (x, c) = pair(&w_data[..np]);
     let (y, v) = pair(&w_data[np..]);
-    let next_u = evaluate_interleaved(&index.su_c, 1, &digits)[0];
-    let next_v = evaluate_interleaved(&index.sv_c, 1, &digits)[0];
+    let (su_c, sv_c) = index.sigma_coefficients();
+    let next_u = evaluate_interleaved(su_c, 1, &digits)[0];
+    let next_v = evaluate_interleaved(sv_c, 1, &digits)[0];
     [x, c, y, v, next_u, next_v]
 }

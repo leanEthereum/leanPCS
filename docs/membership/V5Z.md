@@ -255,7 +255,7 @@ then removed):
 | module | what |
 |---|---|
 | `circuit.rs` | `HalfCircuit` (today's circuit, every row from `used_rows` on a padding row: `half::padded_sigma`), `pole_condition_holds` (`half::peel(σ).complete()`, [`V5Z_POLES.md`](V5Z_POLES.md)), the pins at `point(2k + 1)`, `Z_{R'}`'s linearized coefficients `τ` (`Z_{R'+1}(y) = Z_{R'}(y) + τ_0`) |
-| `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words), their values on `T'` and on the coset's halves, `E_0 .. E_3` with `D_u D_v = Σ α^k E_k` (the correction's coefficients, `E_0`'s top `c_u c_v`), `Z'/Z_{P'}` on the coset; about 1 GiB at `2^22` rows |
+| `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words, no codeword kept), their values on the coset's halves (on `T'` the prover reads the circuit's labels), `E_0 .. E_2` with `D_u D_v = Σ α^k E_k` (the correction's coefficients, `E_0`'s top `c_u c_v`; `E_3 = σ_u + σ_v + γ` read from the committed words), `Z'/Z_{P'}` on the coset; about 0.9 GiB at `2^22` rows |
 | `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `kernel_table` (`T`, §9: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< mask_run(m)` elsewhere: `2^{r+3}` for one out-of-domain answer, `2^r ≥ |Q| + 2` from WHIR's configuration of `T`, `2^11` at `2^22` rows; `2^{r+5}` would be needed for two) |
 | `prover.rs` | `Randomness` (the padding rows' cells and the masks' key, derived as today's from an OS seed, the label and the cells' digest), `prove`: the columns, `W`, `h` on `T'`, `q` on the coset's halves (gate and pins with `Y^3`), the `b` correction, `A_1 = Q_h / y`, `P = y h + ζ b`, `T`, the revealed values |
 | `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one plain WHIR opening a claim; it takes the prover's `Tables` by value, so `W` and `T` are opened once each), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |
@@ -279,20 +279,26 @@ two errors cancel and every claim holds); `revealed_values_are_uniform_by_the_pa
 `data_columns_are_written_through_their_pointer_alone` (the prover's writes into `T`'s columns, small enough for Miri);
 `completeness_on_membership` (`2^22` rows, ignored by default, 2.4 s on 16 threads).
 
-**Timings** (`examples/v5z_bench.rs`, h4 = AMD EPYC 9355P, 2026-12-17, medians of five; the host shared, its cores
-4–7 idle; codewords kept, `V5Z_KEEP_CODEWORDS=0` to drop them):
+**Timings** (`cargo bench -p quotient --bench membership`, one cold proof a run, h4 = AMD EPYC 9355P, 2026-12-18,
+medians of five interleaved with the 2026-12-17 prover's; codewords not kept, `V5Z_KEEP_CODEWORDS=1` keeps them):
 
-| | v5z | the superseded prover, same host (`cargo bench --bench membership`) |
-|---|---|---|
-| 4 threads (`taskset -c 4-7`) | **1.93 s** (reduction 1.27 s, openings 0.67 s; 2.05 s without kept codewords) | 1.96 s |
-| 8 threads (`taskset -c 0-7`) | **1.01 s** (reduction 0.66 s, openings 0.35 s) | 1.09 s |
-| peak memory | 12.0 GiB (7.6 GiB without kept codewords) | 5.9 GiB |
-| verifier | reduction 0.04 ms, openings 6.1 ms | |
+| | v5z | v5z on 2026-12-17 (codewords kept) | the superseded prover (2026-12-17) |
+|---|---|---|---|
+| 4 threads (`taskset -c 0-3`) | **1.86 s** (reduction 1.05 s, openings 0.79 s) | 1.92 s | 1.96 s |
+| 8 threads (`taskset -c 0-7`) | **0.99 s** (reduction 0.56 s, openings 0.42 s) | 1.06 s | 1.09 s |
+| peak memory | **4.0 GiB** | 11.0 GiB | 5.9 GiB |
+| verifier | reduction 0.04 ms, openings 6.1 ms | | |
 
-Stages on 4 threads (`BENCH_TRACING=1`, which adds a little): the randomness 0.01 s; `W`'s layout 0.04 s and
-commitment 0.19 s; `h` 0.04 s; `q` 0.16 s; the `b` correction and `A_1` 0.04 s; `T`'s layout 0.10 s and commitment
-0.83 s (the encoding of 64 lanes of `2^22`); the openings: `W` 0.13 s, the index 0.04 s, `T` 0.52 s. `T`'s encoding
-dominates; every lane is nonzero (the sparse masks reach all 64), so no lane is skipped.
+On AVX2 (h2, Intel Core Ultra 7 265, its P-cores), the same way: 2.43 s on 8 threads (2.46 s on 2026-12-17), 4.30 s
+on 4 (4.21 s), 4.0 GiB (11.0 GiB).
+
+Stages on 4 threads (cores 4–7; `examples/v5z_memory.rs`, which also gives each stage's resident set and live heap):
+the randomness 0.01 s; `W`'s layout 0.04 s and commitment 0.16 s; `h` 0.04 s; `q` 0.15 s; the `b` correction and
+`A_1` 0.05 s; `T`'s layout 0.02 s and commitment 0.53 s (the encoding of 64 lanes of `2^22`, the 36 partner lanes
+compact between its sweeps); the openings: `T` 0.55 s, the index 0.05 s, `W` 0.16 s (its words made again 0.04 s).
+`T`'s encoding dominates. The peak (about 3.9 GiB, at `T`'s commitment): the circuit and the index 1.2 GiB, the
+cells 0.13 GiB, `T`'s words 0.74 GiB resident (of 2 GiB mapped), the working allocation (`T`'s encoding buffer)
+0.94 GiB, `T`'s tree 0.5 GiB, `W`'s tree and data 0.25 GiB.
 
 **Points the implementation settles or corrects**:
 
