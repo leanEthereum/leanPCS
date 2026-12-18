@@ -75,3 +75,4 @@ import PlainZkTable.FlagCoins
 import PlainZkTable.FlagTheorems
 import PlainZkTable.FlagEnd
 import PlainZkTable.CoinsAltUncond
+import PlainZkTable.CoinsAltAdaptStmt
