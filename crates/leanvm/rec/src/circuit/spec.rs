@@ -214,8 +214,8 @@ pub struct PublicInputs {
     pub roots: Vec<[u8; ROOT_BYTES]>,
     /// `π1`'s claims' distinct elements (coordinates, values), in first appearance in the calls.
     pub elements: Vec<E>,
-    /// The Keccak-256 of each of `π1`'s claims hashed in the circuit ([`Circuit::hashed`]): what the transaction's frame
-    /// of PCS claims declares for them.
+    /// The `K320` payload (`keccak256(claim ‖ 0x00) ‖ keccak256(claim ‖ 0x01)[0..8]`, 40 bytes) of each of `π1`'s
+    /// claims hashed in the circuit ([`Circuit::hashed`]): what the transaction's frame of PCS claims declares for them.
     pub claim_hashes: Vec<[u8; PAYLOAD_BYTES]>,
 }
 
@@ -277,9 +277,10 @@ pub struct Circuit {
     pub ports: Vec<Port>,
     /// `π1`'s claims the contract encodes, in call order (those not [`Circuit::hashed`]).
     pub calls: Vec<Vec<CallWord>>,
-    /// `π1`'s claims (their indices among all of them, increasing) whose Keccak-256 the circuit computes, each the
-    /// public word of a [`Source::ClaimHash`] port: the contract reads it from the frame of PCS claims instead of
-    /// encoding the claim (`docs/leanvm/rec/SPEC-REC.md` §2.4.6).
+    /// `π1`'s claims (their indices among all of them, increasing) whose `K320` frame payload the circuit computes,
+    /// each the public word of a [`Source::ClaimHash`] port (five limbs): the contract reads it from the frame of PCS
+    /// claims instead of encoding the claim (`docs/leanvm/rec/SPEC-REC.md` §2.4.6). As many of
+    /// `compile::hashed_claims` as fit, the last dropped first.
     pub hashed: Vec<u32>,
     /// The elements that are narrow challenges (`c2 < 2^32`, `transcript::narrow`), increasing: π2 reads them as 20
     /// bytes (`pi2::circuit::Read::Narrow`).

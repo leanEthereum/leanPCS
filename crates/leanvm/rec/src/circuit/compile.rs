@@ -20,8 +20,10 @@
 //!   24-byte scalar, a bit field of a read of more than 8 bytes, an empty hashed read;
 //! - `Add`, `Mul` → `E` units on limbs (a product, a square, a sum), constants → `κ` slots;
 //! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
-//! - π1's claims [`hashed_claims`] → their encoding's Keccak-256 in the circuit, a port (`Source::ClaimHash`): the
-//!   contract reads it from the frame of PCS claims and encodes the other claims only (`docs/leanvm/rec/SPEC-REC.md` §2.4.6).
+//! - π1's claims [`hashed_claims`] (as many as fit, the last dropped first) → their encoding's `K320` frame payload in
+//!   the circuit (`keccak256(claim ‖ 0x00) ‖ keccak256(claim ‖ 0x01)[0..8]`, [`Sponge::k320`]), a five-limb port
+//!   (`Source::ClaimHash`): the contract reads it from the frame of PCS claims and encodes the other claims only
+//!   (`docs/leanvm/rec/SPEC-REC.md` §2.4.6).
 //!
 //! The witness is the framework's: the free bits and limbs given, everything else computed by the formulas.
 
@@ -40,14 +42,16 @@ use super::layout::{Builder, Finished, Value};
 use super::spec::{CallWord, PublicInputs, Source};
 use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 
-/// π1's claims (their indices among `calls(recorded)`) whose Keccak-256 π2's circuit computes for π1's Fiat–Shamir
-/// shape: the claim's encoding (the EIP draft's, `pcs_claim`) hashed in the circuit, its digest a public word
-/// ([`Source::ClaimHash`]) that the contract reads from the transaction's frame of PCS claims, so that the claim's own
-/// words (its root, its out-of-domain answer, its value, the coordinates no other claim has) leave calldata
-/// (`docs/leanvm/rec/SPEC-REC.md` §2.4.6). As many as fit [`FIT_LOG_N`]: π1-rec4's three (`C1`'s at 27 variables at 128
-/// signatures, 28 at 400: six permutations; `C2`'s six; `F`'s five), with its transcript and D16v's trimmed last
-/// rounds (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript leaves room for `C1`'s alone; the main line's
-/// circuit fits with none.
+/// π1's claims (their indices among `calls(recorded)`, increasing) whose frame payload π2's circuit computes for π1's
+/// Fiat–Shamir shape, at most: the claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit into its
+/// `K320` payload, a public word ([`Source::ClaimHash`]) that the contract reads from the transaction's frame of PCS
+/// claims, so that the claim's own words (its root, its out-of-domain answer, its value, the coordinates no other claim
+/// has) leave calldata (`docs/leanvm/rec/SPEC-REC.md` §2.4.6). The compiler hashes as many of them as fit
+/// [`FIT_LOG_N`], the last dropped first ([`pi2`]): it compiles with this list and, while the circuit does not fit,
+/// drops the list's last claim and compiles again. π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27
+/// variables at 128 signatures, 28 at 400, and `C2`'s at 26 and 28: seven permutations each; `F`'s at 23: six), with
+/// its transcript and D16v's trimmed last rounds (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript
+/// is given room for `C1`'s alone; the main line's circuit does not fit with none.
 pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     match fs {
         FsShape::Rec4 => &[0, 1, 2],
@@ -56,11 +60,12 @@ pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     }
 }
 
-/// The positions `π2`'s circuit must fit: `2^24`, whose quotient table (`16N` words) is WHIR's largest certified
-/// stack.
+/// The positions `π2`'s circuit must fit: `2^24`, D16v's design point, its quotient commitment `Q` (`12N` words) a
+/// `2^28` stack (`docs/leanvm/rec/SPEC-REC.md` §2.5: PCS version 1's largest certified one; leanPCS commits up to
+/// `2^32` words).
 pub const FIT_LOG_N: u8 = 24;
 
-/// D16v's rows: 16 positions ([`super::keccak16::D16`]: Keccak-f in 130,944 positions; SPEC-REC.md §2.4).
+/// D16v's rows: 16 positions ([`super::keccak16::D16`]: Keccak-f in 128,000 positions; SPEC-REC.md §2.4).
 pub const LOG_WIDTH: u8 = 4;
 
 /// What the Lean compiler checks before the expansion (`formal/RecCircuit/RecCircuit/Expand.lean`, `Graph.typed`):
@@ -203,15 +208,24 @@ fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
 }
 
 /// `π2`'s circuit (D16v) for `recorded`, with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the
-/// regions and blocks, the ports and calls) depends on `recorded` only. It panics on a circuit past
-/// `2^`[`FIT_LOG_N`] positions.
+/// regions and blocks, the ports and calls, the claims it hashes) depends on `recorded` only. π1's claims hashed in it
+/// are as many of [`hashed_claims`] as fit `2^`[`FIT_LOG_N`] positions, the last dropped first (`Circuit::hashed`);
+/// the contract encodes the others. It panics if the circuit does not fit even with none hashed (π1's main line).
 pub fn pi2(recorded: &Recorded, inputs: &Inputs) -> Compiled {
-    compile(recorded, inputs, false).0
+    compile(recorded, inputs, false, 1 << FIT_LOG_N).0
+}
+
+/// [`pi2`] within `max_positions` used positions (and `2^`[`FIT_LOG_N`]): π1's claims of [`hashed_claims`] dropped,
+/// the last first, until the circuit's used positions (`Stats::positions_used`) are at most `max_positions`. [`pi2`]
+/// is `pi2_within(…, 2^FIT_LOG_N)`; a smaller bound is for tests of the drop on the real shapes, which fit with all
+/// their claims hashed.
+pub fn pi2_within(recorded: &Recorded, inputs: &Inputs, max_positions: usize) -> Compiled {
+    compile(recorded, inputs, false, max_positions).0
 }
 
 /// [`pi2`], and the [`Trace`] the witness plan reads (`super::plan`).
 pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs) -> (Compiled, Trace) {
-    let (compiled, trace) = compile(recorded, inputs, true);
+    let (compiled, trace) = compile(recorded, inputs, true, 1 << FIT_LOG_N);
     (compiled, trace.expect("kept"))
 }
 
@@ -250,16 +264,44 @@ pub struct Trace {
     pub given: Vec<(Value, Given)>,
     pub runs: Vec<super::keccak::Run>,
     pub elements: Vec<Limbs>,
-    /// Each hashed claim's digest, its four statement-order limbs.
+    /// Each hashed claim's `K320` payload, its five limbs (limb `l` the payload's big-endian bytes `8l..8l+8`).
     pub claim_hashes: Vec<[Value; PAYLOAD_WORDS]>,
 }
 
-/// Compile `recorded` on a real proof's inputs, π1's claims [`hashed_claims`] hashed in the circuit; with `keep`, its
-/// [`Trace`].
-fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Option<Trace>) {
+/// Compile `recorded` on a real proof's inputs, as many of π1's claims [`hashed_claims`] hashed in the circuit as fit
+/// `2^`[`FIT_LOG_N`] positions and `max_positions` used ones, the last dropped first; with `keep`, its [`Trace`].
+/// Whether a circuit fits depends on `recorded` alone (the layout does not read the stream), so every proof of
+/// `recorded` gets the same circuit.
+fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool, max_positions: usize) -> (Compiled, Option<Trace>) {
     let claims = calls(recorded).len();
-    let hashed_claims: Vec<usize> =
+    let mut hashed: Vec<usize> =
         hashed_claims(recorded.variant.fs).iter().copied().filter(|&ci| ci < claims).collect();
+    loop {
+        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed);
+        let stats = &compiled.finished.stats;
+        if stats.log_n <= FIT_LOG_N && stats.positions_used <= max_positions {
+            return (compiled, trace);
+        }
+        assert!(
+            !hashed.is_empty(),
+            "π2's circuit does not fit 2^{FIT_LOG_N} positions: 2^{} ({} positions used, at most {max_positions}) for \
+             {:?}, none of its claims hashed",
+            stats.log_n,
+            stats.positions_used,
+            recorded.variant.fs
+        );
+        hashed.pop();
+    }
+}
+
+/// Compile `recorded` on a real proof's inputs, π1's claims `hashed_claims` hashed in the circuit; with `keep`, its
+/// [`Trace`]. The circuit may not fit (see [`compile`]).
+fn compile_hashing(
+    recorded: &Recorded,
+    inputs: &Inputs,
+    keep: bool,
+    hashed_claims: &[usize],
+) -> (Compiled, Option<Trace>) {
     let mut given: Vec<(Value, Given)> = Vec::new();
     let (g, map) = expand(&recorded.graph);
     let pi1_iv = recorded.iv(&inputs.program_iv);
@@ -569,9 +611,10 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
     }
 
     // π1's claims hashed here (`hashed_claims`): each one's encoding as message bits, in byte order, low bit first;
-    // its Keccak-256; the digest's four big-endian words, a port. A root's bytes and a hashed read's are the stream's
-    // bits (forwarded, or a copy where the first block ends them at the permutation's input); another element's 24
-    // bytes are free bits, packed into limbs checked equal to its own (a sum, a zero port).
+    // its `K320` payload; the payload's five big-endian words, a port. A root's bytes and a hashed read's are the
+    // stream's bits (forwarded, or a copy where the first block ends them at the permutation's input); another
+    // element's 24 bytes are free bits (with a copy in the first block, fused at their XOR slot after it), packed into
+    // limbs checked equal to its own (a sum, a zero port).
     let mut claim_hash_limbs: Vec<[Value; PAYLOAD_WORDS]> = Vec::new();
     let mut claim_hashes: Vec<[u8; PAYLOAD_BYTES]> = Vec::new();
     if !hashed_claims.is_empty() {
@@ -779,12 +822,6 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool) -> (Compiled, Optio
         .collect();
     let keccak_permutations = sponge.permutations;
     let (finished, internals) = b.finish_keeping(keep);
-    assert!(
-        finished.circuit.log_n <= FIT_LOG_N,
-        "π2's circuit does not fit 2^{FIT_LOG_N} positions: 2^{} for {:?}, its claims {hashed_claims:?} hashed",
-        finished.circuit.log_n,
-        recorded.variant.fs
-    );
     let elements: Vec<E> = element_nodes
         .iter()
         .map(|id| {
