@@ -7,6 +7,7 @@ import PcsQuotient5
 import MerkleHide
 import PcsQuotient.Zk
 import ZK5End.Solve
+import ZK5End.RevOpen
 
 /-!
 # v5z over plain WHIR: the experiments and the simulator
@@ -21,9 +22,10 @@ import ZK5End.Solve
 * **The plain PCS simulator** (`simCommit`, `simOpen`), in the Merkle hybrid of WP-H: a commitment's level-0 leaf
   chains are fresh uniform states (`sampleYs`), its root the tree over their digests (`levelsM` over `π`), its
   out-of-domain point from the root as the verifier draws it, its answer given; an opening fixes a table of the
-  layout (`fakeTable`: data with the claim's value, a uniform mask moved onto the answer's fibre, `fixMask`),
-  programs every leaf's chain of that table onto the committed answers (`programLeaves`), then runs mumbai's honest
-  WHIR prover (`proveClaimWith`) on that table with the committed levels.
+  layout (`fakeTable`: data with the claim's value, a uniform mask moved onto the answer's fibre, `fixMask`), runs
+  mumbai's honest WHIR prover (`proveClaimWith`) on that table with the committed levels, then programs **only the
+  opened leaves'** chains of that table onto the committed answers (`programOpened` on `revOpen`'s leaves: those the
+  proof's Merkle paths open against the committed levels), WP-H's hybrid order.
 * **The hybrids** (`hyb5 simW simT`): the honest prover with the witness, `W` (`simW`) and `T` (`simT`) committed and
   opened by the plain simulator with the tables' own out-of-domain answers, the index and its opening real.
 * **The simulator** (`simulator5`), in v5z's transcript order (`V5zCore.transcript5`): the index (public, real);
@@ -197,22 +199,36 @@ def fakeTable (L : V5zCore.Layout) (claim : Claim) (z : List E) (o : E) :
   let D := fakeData L claim.point claim.value
   return (L.table D (fixMask L D z o r)).toArray
 
-/-- **Program every level-0 leaf's chain** of the word `word` onto the chain answers `ys` (WP-H's ideal game). -/
+/-- **Program every level-0 leaf's chain** of the word `word` onto the chain answers `ys` (WP-H's ideal game). No
+longer `simOpen`'s (which programs the opened leaves only, `programOpened`); kept for the superseded `LeafSwap`
+files. -/
 def programLeaves (N : ℕ) (word : Word) (ys : Array (Array KeccakState)) : StateT SimState ProbComp Unit :=
   modify fun s ↦ (s.1, (List.range N).flatMap
     (fun i ↦ MerkleHide.KeccakLeaf.keccakChain.edges (word i) (ysAt ys i)) ++ s.2)
 
-/-- **A simulated opening**: the table of the layout with the claim's value and the committed answer, every leaf's
-chain programmed onto the committed answers, then mumbai's honest WHIR prover on that table with the committed
-levels. A real handle is opened by the real prover. -/
+/-- **Program the chains of the leaves `R`** of the word `word` onto the chain answers `ys` (the first of `R`
+first). -/
+def programOpened (word : Compile.Word) (ys : Array (Array KeccakState)) (R : List ℕ) : StateT SimState ProbComp Unit :=
+  modify fun s ↦ (s.1, R.flatMap
+    (fun i ↦ MerkleHide.KeccakLeaf.keccakChain.edges (word i) (ysAt ys i)) ++ s.2)
+
+/-- **The leaves of a set**, in increasing order, as indices. -/
+def revList (L : V5zCore.Layout) (R : Finset (Fin (V5zCore.PlainZkTable.nLeaves L))) : List ℕ :=
+  ((List.finRange (V5zCore.PlainZkTable.nLeaves L)).filter (· ∈ R)).map Fin.val
+
+/-- **A simulated opening**: the table of the layout with the claim's value and the committed answer, mumbai's
+honest WHIR prover on that table with the committed levels, then **only the opened leaves'** chains programmed onto
+the committed answers (`revOpen`: the leaves the proof's Merkle paths open against the committed levels; WP-H's
+hybrid order: the opening first, its revealed leaves after). A real handle is opened by the real prover. -/
 def simOpen (h : Hd5) (c : Commitment) (claim : Claim) : StateT SimState ProbComp (Option Compile.Proof) :=
   match h with
   | .real tree table => proveClaimWith simPerm nonceFuel tree table c claim
   | .sim μ ys levels z => do
     let table ← liftSim (fakeTable (layoutOf μ) claim z c.ood)
     let word := stackWordFast μ logInvRate table
-    programLeaves (2 ^ height μ) word ys
-    proveClaimWith simPerm nonceFuel ⟨height μ, word, levels.toArray⟩ table c claim
+    let o ← proveClaimWith simPerm nonceFuel ⟨height μ, word, levels.toArray⟩ table c claim
+    programOpened word ys (revList (layoutOf μ) (revOpen (layoutOf μ) levels.toArray (c, claim) o))
+    return o
 
 /-- **The PCS of the hybrids**: `W` (size `2^26`) simulated if `simW`, `T` (`2^28`) if `simT`, each with its table's
 own out-of-domain answer; otherwise WHIR's commitment, all over the simulator's `π`. -/

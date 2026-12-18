@@ -13,27 +13,29 @@ import PlainZkTable.RepresentRun
 /-!
 # `T`'s leaves conflict with the run's edges with negligible probability
 
-`NoConfBoundW` asks: in `W`'s single-table run (`bodyX`), `T`'s programmed edges `vOf x` (every leaf's Keccak-256
-chain of `T`'s fake table onto `T`'s simulated chain answers `ys`) share an input or an output with an edge of the run
-or with `W`'s programmed edges (`ConfT`) with probability at most `κ Q`. Every edge of a leaf's chain is an input and
-an output whose **capacity** (lanes `17 … 24`, which absorbing a block leaves alone, `cap_absorbIn`) is a chain
-answer's, except the first input, which is the leaf's first block (`keccakChain.start`). So a conflict is
-(`conf_cases`):
+`NoConfBoundW` asks: in `W`'s single-table run (`bodyX`, which ends with `T`'s proof), `T`'s programmed edges
+`vOf x` (the Keccak-256 chains of the leaves `T`'s proof opens, `revOpen`, of `T`'s fake table onto `T`'s simulated
+chain answers `ys`) share an input or an output with an edge of the run or with `W`'s programmed edges (`ConfT`)
+with probability at most `κ Q`. Every edge of a leaf's chain is an input and an output whose **capacity** (lanes
+`17 … 24`, which absorbing a block leaves alone, `cap_absorbIn`) is a chain answer's, except the first input, which
+is the leaf's first block (`keccakChain.start`). So a conflict is (`conf_cases`):
 
 * **a chain answer's capacity on an edge's input or output** (`CapBad i k`): leaf `i`'s answer `k` has the capacity of
   one of the edges' inputs or outputs. The capacities are never revealed (only `ys_{i,3}`'s first four lanes, the
-  digests, are), so they are **deferred**: XORing a fresh uniform `H` into one answer's capacity
-  (`modYs`, `shiftH`) leaves the chain answers' law (`modYs_ysDist`) and their digests (`digestsOf_modYs`), hence the
-  commitment's run (`tCommit_deq`), and the whole run moves `ys` alone (`bodyX_map`): `run_shift`. Averaged over `H`
-  the capacity is uniform given the run: `2 · |edges| · 2^-512` (`capBad_le`).
-* **a leaf's first block on an edge's input** (`StartBad`): the fake table is drawn last (`postPre_eq`,
-  `bodyX_bindK`), its mask `fixMask = r + maskShift (o − ans r)` uniform up to the answer's `2^192` values, and the
-  first block of every leaf is onto `K^17` from the mask (`PlainZkTable.blockFreeT`): `|edges| · 2^192 · 2^-1088`
-  a leaf (`prEvent_start_le`, `startBad_le`).
+  digests, are; `T`'s prover and `revOpen` read the levels only), so they are **deferred**: XORing a fresh uniform
+  `H` into one answer's capacity (`modYs`, `shiftH`) leaves the chain answers' law (`modYs_ysDist`) and their
+  digests (`digestsOf_modYs`), hence the commitment's run (`tCommit_deq`), and the whole run moves `ys` alone
+  (`bodyX_map`): `run_shift`. Averaged over `H` the capacity is uniform given the run: `2 · |edges| · 2^-512`
+  (`capBad_le`).
+* **an opened leaf's first block on an edge's input** (`StartBad`): **a hypothesis** (`StartBoundW ρ`). `simOpen`
+  runs `T`'s prover on the fake table before programming the opened leaves, so the edges depend on the table (the
+  earlier argument, the fake table drawn last, no longer applies). What it needs: the environment's edges, drawn
+  before the table, are met by a leaf's first block with mass `|E| · 2^-1088` each (`prEvent_start_le`, kept), and
+  `T`'s prover's calls do not hit an opened leaf's first input (a Schwartz–Zippel bound over the folding challenges).
 
-**`noConfBoundW : NoConfBoundW qoT κW`**, `κW Q = (Q + cW) (2^23 · 2^192 · 2^-1088 + 8 · 2^23 · 2^-512)`
-(`κW_le`: `≤ (Q + 2^48) · 2^-485`), and **`stepW_closed`**: `StepW` from `C5.WiringCheck5` and `AdaptOne wLayout`
-alone.
+**`noConfBoundW_of_start : StartBoundW ρ → Monotone ρ → NoConfBoundW qoT (κW ρ)`**,
+`κW ρ Q = ρ (Q + cW) + (Q + cW) · 8 · 2^23 · 2^-512` (`κW_le`: `≤ ρ (Q + cW) + (Q + 2^48) · 2^-486`), and
+**`stepW_closed`**: `StepW` from `C5.WiringCheck5`, `AdaptOne wLayout` and `StartBoundW ρ`.
 -/
 
 open OracleComp OracleSpec Common
@@ -420,7 +422,7 @@ theorem postPre_thMap (φ : Array (Array KeccakState) → Array (Array KeccakSta
   refine bind_congr fun e ↦ ?_
   rcases e with b | ⟨st₄, cT, clT⟩
   · simp [outMap]
-  · simp only [map_bind, map_pure]
+  · simp only [map_bind, map_pure, liftSim_map']
     rfl
 
 /-- **The run moves `T`'s chain answers alone**: with `T`'s commitment's answers moved, the run is the run with its
@@ -493,30 +495,39 @@ theorem run_shift (N : ℕ) (hN : 2 ^ height tLayout.n = N) (φ : Array (Array K
 def CapBad (i : ℕ) (k : Fin 4) (z : (Bool ⊕ TIn σ₄) × SimState) : Prop :=
   ∃ x, z.1 = .inr x ∧ ∃ e ∈ z.2.1 ++ z.2.2, cap (ysAt x.1.1 i k) = cap e.1 ∨ cap (ysAt x.1.1 i k) = cap e.2
 
-/-- **A leaf's first input** (its first block) **is an edge's input.** -/
-def StartBad (N μ : ℕ) (z : (Bool ⊕ TIn σ₄) × SimState) : Prop :=
-  ∃ x, z.1 = .inr x ∧ ∃ i ∈ Finset.range N, ∃ e ∈ z.2.1 ++ z.2.2,
-    keccakChain.start (stackWordFast μ logInvRate x.2.2.2.2 i) = e.1
+/-- **An opened leaf's first input** (its first block) **is an edge's input**: a leaf `T`'s proof opens
+(`revOpen` against the committed levels). -/
+def StartBad (z : (Bool ⊕ TIn σ₄) × SimState) : Prop :=
+  ∃ x, z.1 = .inr x ∧
+    ∃ i ∈ revList tLayout (revOpen tLayout x.1.2.1.toArray (x.2.2.1, x.2.2.2.1) x.2.2.2.2.2),
+    ∃ e ∈ z.2.1 ++ z.2.2, keccakChain.start (stackWordFast tLayout.n logInvRate x.2.2.2.2.1 i) = e.1
+
+/-- A listed leaf is a leaf. -/
+theorem lt_of_mem_revList {L : V5zCore.Layout} {R : Finset (Fin (V5zCore.PlainZkTable.nLeaves L))} {i : ℕ}
+    (h : i ∈ revList L R) : i < V5zCore.PlainZkTable.nLeaves L := by
+  unfold revList at h
+  obtain ⟨j, -, rfl⟩ := List.mem_map.1 h
+  exact j.isLt
 
 /-- At most `L` edges, the run's and the programmed ones. -/
 def Good (L : ℕ) (z : (Bool ⊕ TIn σ₄) × SimState) : Prop := (z.2.1 ++ z.2.2).length ≤ L
 
 /-- **A conflict of `T`'s leaves is a first block on an input or a chain answer's capacity on an edge.** -/
 theorem conf_cases (z : (Bool ⊕ TIn σ₄) × SimState) (h : ConfT z) :
-    StartBad (2 ^ height tLayout.n) tLayout.n z ∨ ∃ i ∈ Finset.range (2 ^ height tLayout.n), ∃ k : Fin 4,
-      CapBad i k z := by
+    StartBad z ∨ ∃ i ∈ Finset.range (2 ^ height tLayout.n), ∃ k : Fin 4, CapBad i k z := by
   obtain ⟨x, hx, hnc⟩ := h
   simp only [NoConf] at hnc
   push_neg at hnc
   obtain ⟨e, he, e', he', hor, -⟩ := hnc
-  simp only [vOf, VT, List.mem_flatMap, List.mem_range] at he
-  obtain ⟨i, hi, he⟩ := he
+  simp only [vOf, List.mem_flatMap] at he
+  obtain ⟨i, hiR, he⟩ := he
+  have hi : i < 2 ^ height tLayout.n := nLeaves_T ▸ lt_of_mem_revList hiR
   simp only [MerkleHide.Chain.edges, List.mem_map, List.mem_reverse, List.mem_finRange, true_and] at he
   obtain ⟨k, rfl⟩ := he
   rcases hor with h1 | h2
   · rcases Fin.eq_zero_or_eq_succ k with rfl | ⟨k', rfl⟩
     · left
-      exact ⟨x, hx, i, Finset.mem_range.2 hi, e', he', by simpa [MerkleHide.Chain.inp] using h1⟩
+      exact ⟨x, hx, i, hiR, e', he', by simpa [MerkleHide.Chain.inp] using h1⟩
     · right
       refine ⟨i, Finset.mem_range.2 hi, k'.castSucc, x, hx, e', he', Or.inl ?_⟩
       simp only [MerkleHide.Chain.inp, Fin.cases_succ] at h1
@@ -581,31 +592,7 @@ theorem capBad_le (mid₁ : σ₁ → Commitment → OracleComp RandomPermutatio
         _ ≤ Lb * (2 * c64 ^ 8) := by gcongr
     · exact le_trans (prEvent_mono _ _ (fun _ ↦ False) fun H h ↦ hG h.2) (by simp)
 
-/-! ### The first blocks, from the fake table drawn last -/
-
-/-- `postPre` before `T`'s fake table. -/
-def postPre₁ (q : σ₃ × TH) (o : Option Compile.Proof) :
-    StateT SimState ProbComp (Bool ⊕ (TH × σ₄ × Commitment × Claim)) := do
-  let e₃ ← liftSim (post₁ q.1 o)
-  match e₃ with
-  | .inl b => pure (.inl b)
-  | .inr (st₄, cT, clT) => pure (.inr (q.2, st₄, cT, clT))
-
-/-- **A fake table drawn** (`T`'s, at `L = tLayout`). -/
-def tableK (L : V5zCore.Layout) : Bool ⊕ (TH × σ₄ × Commitment × Claim) → StateT SimState ProbComp (Bool ⊕ TIn σ₄)
-  | .inl b => pure (.inl b)
-  | .inr y => do
-    let table ← liftSim (fakeTable L y.2.2.2 y.1.2.2 y.2.2.1.ood)
-    pure (.inr (y.1, y.2.1, y.2.2.1, y.2.2.2, table))
-
-theorem postPre_eq (q : σ₃ × TH) (o : Option Compile.Proof) :
-    postPre post₁ q o = postPre₁ post₁ q o >>= tableK tLayout := by
-  unfold postPre postPre₁
-  rw [bind_assoc]
-  refine bind_congr fun e ↦ ?_
-  rcases e with b | ⟨st₄, cT, clT⟩
-  · simp [tableK]
-  · simp [tableK]
+/-! ### The first blocks: generic lemmas (for `StartBoundW`) -/
 
 /-- **The run's last step** taken out of `bodyX`. -/
 theorem bodyX_bindK (simX : Bool) {σ γ γ' : Type} (D : Fin wLayout.dataDim → K)
@@ -628,15 +615,6 @@ theorem run_fakeTable (L : V5zCore.Layout) (claim : Claim) (z : List E) (o : E) 
   unfold fakeTable
   rw [liftSim_bind', StateT.run_bind, indep_sampleWords L.maskDim s, bind_map_left]
   simp only [liftSim, simulateQ_pure, StateT.run_pure, wordsDist, map_eq_bind_pure_comp]
-  rfl
-
-theorem run_tableK (L : V5zCore.Layout) (y : TH × σ₄ × Commitment × Claim) (s : SimState) :
-    (tableK L (.inr y)).run s = (fun r ↦ (Sum.inr (y.1, y.2.1, y.2.2.1, y.2.2.2,
-      (L.table (fakeData L y.2.2.2.point y.2.2.2.value)
-        (fixMask L (fakeData L y.2.2.2.point y.2.2.2.value) y.1.2.2 y.2.2.1.ood r)).toArray), s)) <$>
-      wordsDist L.maskDim := by
-  simp only [tableK, StateT.run_bind, run_fakeTable, StateT.run_pure, map_eq_bind_pure_comp, bind_assoc,
-    Function.comp_apply, pure_bind]
   rfl
 
 /-- **A surjective additive map of the mask words is uniform on `K^m`.** -/
@@ -711,86 +689,50 @@ theorem prEvent_start_le (L : V5zCore.Layout) (hL : L.n ≤ 64) (D : Fin L.dataD
     _ ≤ ∑ _a : E, c64 ^ 17 := Finset.sum_le_sum fun a _ ↦ hone _
     _ = Fintype.card E * c64 ^ 17 := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
 
-/-- **The first blocks on the edges' inputs after any prefix**: at most `N · L · |E| · c64^17`. -/
-theorem tableK_le (L : V5zCore.Layout) (hL : L.n ≤ 64) (N : ℕ) (hN : N ≤ V5zCore.PlainZkTable.nLeaves L)
-    (hfree : ∀ i : Fin (V5zCore.PlainZkTable.nLeaves L), ∃ (q : Fin L.dv → E) (m nq : ℕ)
-      (c : OpenCoins L.n m nq), L.BlockFree c q i) (Lb : ℕ) (w : (Bool ⊕ (TH × σ₄ × Commitment × Claim)) × SimState) :
-    Pr{let z ← (tableK L w.1).run w.2}[StartBad N L.n z ∧ Good Lb z] ≤ N * (Lb * (Fintype.card E * c64 ^ 17)) := by
-  rcases w with ⟨e, s'⟩
-  rcases e with b | y
-  · refine le_trans (prEvent_mono_of_support _ _ (fun _ ↦ False) fun z hz h ↦ ?_) (by simp)
-    simp only [tableK, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
-    subst hz
-    obtain ⟨⟨x, hx, -⟩, -⟩ := h
-    cases hx
-  · rw [run_tableK, prEvent_map]
-    by_cases hG : (s'.1 ++ s'.2).length ≤ Lb
-    · calc _ ≤ Pr{let r ← wordsDist L.maskDim}[∃ i ∈ Finset.range N, ∃ e ∈ s'.1 ++ s'.2, keccakChain.start
-            (stackWordFast L.n logInvRate (L.table (fakeData L y.2.2.2.point y.2.2.2.value)
-              (fixMask L (fakeData L y.2.2.2.point y.2.2.2.value) y.1.2.2 y.2.2.1.ood r)).toArray i) = e.1] := by
-            refine prEvent_mono _ _ _ fun r h ↦ ?_
-            obtain ⟨⟨x, hx, i, hi, e, he, h⟩, -⟩ := h
-            simp only [Sum.inr.injEq] at hx
-            subst hx
-            exact ⟨i, hi, e, he, h⟩
-        _ ≤ ∑ i ∈ Finset.range N, Pr{let r ← wordsDist L.maskDim}[∃ e ∈ s'.1 ++ s'.2, keccakChain.start
-            (stackWordFast L.n logInvRate (L.table (fakeData L y.2.2.2.point y.2.2.2.value)
-              (fixMask L (fakeData L y.2.2.2.point y.2.2.2.value) y.1.2.2 y.2.2.1.ood r)).toArray i) = e.1] :=
-            prEvent_exists_finset_le _ _ _
-        _ ≤ ∑ _i ∈ Finset.range N, (s'.1 ++ s'.2).length * (Fintype.card E * c64 ^ 17) := by
-            refine Finset.sum_le_sum fun i hi ↦ prEvent_exists_mem_list_le _ _ _ fun e _ ↦ ?_
-            have hi' : i < V5zCore.PlainZkTable.nLeaves L := lt_of_lt_of_le (Finset.mem_range.1 hi) hN
-            exact prEvent_start_le L hL _ _ _ hi' (hfree ⟨i, hi'⟩) _
-        _ ≤ N * (Lb * (Fintype.card E * c64 ^ 17)) := by
-            rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-            gcongr
-    · exact le_trans (prEvent_mono _ _ (fun _ ↦ False) fun r h ↦ hG h.2) (by simp)
-
-/-- **A leaf's first block on an edge's input**: at most `N · L · |E| · c64^17` with at most `L` edges. -/
-theorem startBad_le (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+/-- **The opened leaves' first blocks on the edges' inputs**, a hypothesis: in either world, from any state, with
+at most `Lb` edges (the run's and the programmed ones), an opened leaf's first input is an edge's input with
+probability at most `ρ Lb`. The edges are the environment's (drawn before `T`'s fake table: `prEvent_start_le`
+bounds each by `|E| · 2^-1088` a leaf) and `T`'s prover's (functions of the table: the prover's queries must not
+hit an opened leaf's first input, a Schwartz–Zippel bound over the folding challenges). -/
+def StartBoundW (ρ : ℕ → ℝ≥0∞) : Prop :=
+  ∀ {σ₁ σ₂ σ₃ σ₄ : Type}
+    (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
     (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
-    (simW : Bool) (st₁ : σ₁) (D : Fin wLayout.dataDim → K) (s : SimState) (Lb : ℕ) :
-    Pr{let z ← (bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁)).run s}[
-      StartBad (2 ^ height tLayout.n) tLayout.n z ∧ Good Lb z] ≤
-      (2 ^ height tLayout.n : ℕ) * (Lb * (Fintype.card E * c64 ^ 17)) := by
-  rw [show postPre post₁ = fun q o ↦ postPre₁ post₁ q o >>= tableK tLayout from funext fun q ↦ funext fun o ↦
-    postPre_eq post₁ q o, bodyX_bindK simW D (midE mid₁ mid₂ st₁) (postPre₁ post₁) (tableK tLayout) (fun _ ↦ rfl),
-    StateT.run_bind]
-  refine prEvent_bind_le_of_forall_le _ _ _ fun w ↦ ?_
-  have hN : 2 ^ height tLayout.n ≤ V5zCore.PlainZkTable.nLeaves tLayout := by
-    simp only [V5zCore.PlainZkTable.nLeaves, height, V5zCore.tLayout_n, PcsQuotient.laneFold, logInvRate]
-    norm_num
-  exact tableK_le tLayout (by rw [V5zCore.tLayout_n]; norm_num) _ hN V5zCore.PlainZkTable.blockFreeT Lb w
+    (post₁ : σ₃ → Option Compile.Proof → OracleComp RandomPermutationOracles (Bool ⊕ (σ₄ × Commitment × Claim)))
+    (simW : Bool) (st₁ : σ₁) (D : Fin wLayout.dataDim → K) (s : SimState) (Lb : ℕ),
+    Pr{let z ← (bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁)).run s}[StartBad z ∧ Good Lb z] ≤ ρ Lb
 
 /-! ### The bound -/
 
 end
 
-/-- **The leaves' conflicts' bound**: at most `Q + cW` edges (the environment's calls and `W`'s and `T`'s
-operations and programmed leaves), each met by one of `2^23` leaves' first blocks with mass `|E| · c64^17`
-(`2^-896`) and by one of the `4 · 2^23` chain answers' capacities, input or output, with mass `2 · c64^8`
-(`2^-511`). -/
-noncomputable def κW (Q : ℕ) : ℝ≥0∞ :=
-  ((Q + cW : ℕ) : ℝ≥0∞) * ((2 ^ height tLayout.n : ℕ) * (Fintype.card E * c64 ^ 17) +
-    (2 ^ height tLayout.n : ℕ) * (4 * (2 * c64 ^ 8)))
+/-- **The leaves' conflicts' bound**: the opened leaves' first blocks (`ρ` at `Q + cW` edges, `StartBoundW`), and
+at most `Q + cW` edges (the environment's calls and `W`'s and `T`'s operations and programmed leaves), each met by
+one of the `4 · 2^23` chain answers' capacities, input or output, with mass `2 · c64^8` (`2^-511`). -/
+noncomputable def κW (ρ : ℕ → ℝ≥0∞) (Q : ℕ) : ℝ≥0∞ :=
+  ρ (Q + cW) + ((Q + cW : ℕ) : ℝ≥0∞) * ((2 ^ height tLayout.n : ℕ) * (4 * (2 * c64 ^ 8)))
 
 set_option linter.constructorNameAsVariable false in
-/-- **`NoConfBoundW`, discharged**: `T`'s leaves conflict with the run's edges or `W`'s programmed leaves with
-probability at most `κW Q`, in either world. -/
-theorem noConfBoundW : NoConfBoundW qoT κW := by
+/-- **`NoConfBoundW` from the opened leaves' first blocks' bound**: `T`'s leaves conflict with the run's edges or
+`W`'s programmed leaves with probability at most `κW ρ Q`, in either world. -/
+theorem noConfBoundW_of_start {ρ : ℕ → ℝ≥0∞} (hS : StartBoundW ρ) (hρ : Monotone ρ) :
+    NoConfBoundW qoT (κW ρ) := by
   intro σ₁ σ₂ σ₃ σ₄ mid₁ mid₂ post₁ Qp Q₂ Q₃ Q₄ Q₅ Q hsum h₂ h₃ h₄ hs₂ hs₄ simW y E₀ hE₀
   have hqc : ∀ tt, QCR (tCommitM tt) qoT := fun tt ↦
     (queryCost_tCommitM tt).mono (tCommit_le_comCost.trans (le_max_left _ _))
-  have hI := inv_bodyX post₁ hqc mid₁ mid₂ h₂ h₃ h₄ hs₂ hs₄ simW y.1 y.2
+  have hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
+      QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) qoT := fun tree t c cl hv ↦
+    (queryCost_proveClaimWithT tree t c cl hv).mono (le_max_right _ _)
+  have hI := inv_bodyX post₁ hqc hqo mid₁ mid₂ h₂ h₃ h₄ hs₂ hs₄ simW y.1 y.2
   unfold Inv at hI
   have hI2 := hI (E₀, [])
   set Lb := Qp + (E2ECompleteness.Pcs.Cost.comCost wLayout.n + (Q₂ + (qoT + Q₃)) +
-    (V5zCore.PlainZkTable.qpo wLayout.n + Q₄)) + 4 * 2 ^ height wLayout.n with hLb
+    (V5zCore.PlainZkTable.qpo wLayout.n + (Q₄ + qoT))) + 4 * 2 ^ height wLayout.n with hLb
   have hcap : ∀ i ∈ Finset.range (2 ^ height tLayout.n), ∀ k : Fin 4,
       Pr{let z ← (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, [])}[CapBad i k z ∧ Good Lb z] ≤
         Lb * (2 * c64 ^ 8) := fun i hi k ↦
     capBad_le post₁ mid₁ mid₂ simW y.1 y.2 (E₀, []) _ rfl (Finset.mem_range.1 hi) k Lb
-  have hstart := startBad_le post₁ mid₁ mid₂ simW y.1 y.2 (E₀, []) Lb
+  have hstart := hS mid₁ mid₂ post₁ simW y.1 y.2 (E₀, []) Lb
   generalize (bodyX simW y.2 (midE mid₁ mid₂ y.1) (postPre post₁)).run (E₀, []) = R at hI2 hcap hstart ⊢
   have hGood : ∀ z ∈ support R, Good Lb z := by
     intro z hz
@@ -799,7 +741,7 @@ theorem noConfBoundW : NoConfBoundW qoT κW := by
     simp only [Good, List.length_append]
     rw [hLb]
     generalize E2ECompleteness.Pcs.Cost.comCost wLayout.n + (Q₂ + (qoT + Q₃)) +
-      (V5zCore.PlainZkTable.qpo wLayout.n + Q₄) = A at h1 ⊢
+      (V5zCore.PlainZkTable.qpo wLayout.n + (Q₄ + qoT)) = A at h1 ⊢
     generalize 4 * 2 ^ height wLayout.n = B at h2 ⊢
     omega
   have hLbQ : Lb ≤ Q + cW := by
@@ -811,27 +753,26 @@ theorem noConfBoundW : NoConfBoundW qoT κW := by
     generalize qoT = e at *
     omega
   calc Pr{let z ← R}[ConfT z]
-      ≤ Pr{let z ← R}[(StartBad (2 ^ height tLayout.n) tLayout.n z ∧ Good Lb z) ∨
+      ≤ Pr{let z ← R}[(StartBad z ∧ Good Lb z) ∨
           ∃ i ∈ Finset.range (2 ^ height tLayout.n), ∃ k : Fin 4, CapBad i k z ∧ Good Lb z] :=
         prEvent_mono_of_support _ _ _ fun z hz h ↦ by
           rcases conf_cases z h with h | ⟨i, hi, k, hk⟩
           · exact Or.inl ⟨h, hGood z hz⟩
           · exact Or.inr ⟨i, hi, k, hk, hGood z hz⟩
-    _ ≤ Pr{let z ← R}[StartBad (2 ^ height tLayout.n) tLayout.n z ∧ Good Lb z] +
+    _ ≤ Pr{let z ← R}[StartBad z ∧ Good Lb z] +
           Pr{let z ← R}[∃ i ∈ Finset.range (2 ^ height tLayout.n), ∃ k : Fin 4, CapBad i k z ∧ Good Lb z] :=
         prEvent_or_le _ _ _
-    _ ≤ (2 ^ height tLayout.n : ℕ) * (Lb * (Fintype.card E * c64 ^ 17)) +
-          ∑ _i ∈ Finset.range (2 ^ height tLayout.n), ∑ _k : Fin 4, (Lb : ℝ≥0∞) * (2 * c64 ^ 8) := by
+    _ ≤ ρ Lb + ∑ _i ∈ Finset.range (2 ^ height tLayout.n), ∑ _k : Fin 4, (Lb : ℝ≥0∞) * (2 * c64 ^ 8) := by
         refine add_le_add hstart ((prEvent_exists_finset_le _ _ _).trans (Finset.sum_le_sum fun i hi ↦
           (prEvent_exists_le _ _).trans (Finset.sum_le_sum fun k _ ↦ hcap i hi k)))
-    _ = (Lb : ℝ≥0∞) * ((2 ^ height tLayout.n : ℕ) * (Fintype.card E * c64 ^ 17) +
-          (2 ^ height tLayout.n : ℕ) * (4 * (2 * c64 ^ 8))) := by
+    _ = ρ Lb + (Lb : ℝ≥0∞) * ((2 ^ height tLayout.n : ℕ) * (4 * (2 * c64 ^ 8))) := by
         simp only [Finset.sum_const, Finset.card_range, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
           Nat.cast_ofNat]
         ring
-    _ ≤ κW Q := by
+    _ ≤ κW ρ Q := by
         unfold κW
         gcongr
+        exact hρ hLbQ
 
 /-- **`cW < 2^48`.** -/
 theorem cW_lt : cW < 2 ^ 48 := by
@@ -841,12 +782,9 @@ theorem cW_lt : cW < 2 ^ 48 := by
     PcsQuotient.laneFold, logInvRate]
   norm_num
 
-/-- **`κW Q ≤ (Q + 2^48) · 2^-485`**: `2^23 · 2^192 · 2^-1088 + 2^23 · 8 · 2^-512 ≤ 2^-485` a call. -/
-theorem κW_le (Q : ℕ) : κW Q ≤ ((Q : ℝ≥0∞) + 2 ^ 48) * (2 : ℝ≥0∞)⁻¹ ^ 485 := by
+/-- **`κW ρ Q ≤ ρ (Q + cW) + (Q + 2^48) · 2^-486`**: `2^23 · 8 · 2^-512 = 2^-486` a call. -/
+theorem κW_le (ρ : ℕ → ℝ≥0∞) (Q : ℕ) : κW ρ Q ≤ ρ (Q + cW) + ((Q : ℝ≥0∞) + 2 ^ 48) * (2 : ℝ≥0∞)⁻¹ ^ 486 := by
   have hc : c64 = (2 : ℝ≥0∞)⁻¹ ^ 64 := by rw [PcsQuotient.EndToEnd.c64_eq, ENNReal.inv_pow]
-  have hE : (Fintype.card E : ℝ≥0∞) = 2 ^ 192 := by
-    rw [Fintype.card_eq_nat_card, V5z.Values.card_E']
-    norm_num
   have hN : ((2 ^ height tLayout.n : ℕ) : ℝ≥0∞) = 2 ^ 23 := by
     simp only [height, V5zCore.tLayout_n, PcsQuotient.laneFold, logInvRate]
     norm_num
@@ -854,27 +792,20 @@ theorem κW_le (Q : ℕ) : κW Q ≤ ((Q : ℝ≥0∞) + 2 ^ 48) * (2 : ℝ≥0�
     push_cast
     gcongr
     exact_mod_cast cW_lt.le
-  have e1 : (2 : ℝ≥0∞) ^ 23 * (2 ^ 192 * ((2 : ℝ≥0∞)⁻¹ ^ 64) ^ 17) = (2 : ℝ≥0∞)⁻¹ ^ 873 := by
-    rw [← pow_mul, ← mul_assoc, ← pow_add, show 64 * 17 = 873 + (23 + 192) by norm_num]
-    exact E2ECompleteness.two_pow_mul_inv_pow _ _
   have e2 : (2 : ℝ≥0∞) ^ 23 * (4 * (2 * ((2 : ℝ≥0∞)⁻¹ ^ 64) ^ 8)) = (2 : ℝ≥0∞)⁻¹ ^ 486 := by
     rw [← pow_mul, show (2 : ℝ≥0∞) ^ 23 * (4 * (2 * (2 : ℝ≥0∞)⁻¹ ^ (64 * 8))) =
       2 ^ 26 * (2 : ℝ≥0∞)⁻¹ ^ (486 + 26) by ring_nf]
     exact E2ECompleteness.two_pow_mul_inv_pow _ _
-  have e3 : (2 : ℝ≥0∞)⁻¹ ^ 486 + (2 : ℝ≥0∞)⁻¹ ^ 486 = (2 : ℝ≥0∞)⁻¹ ^ 485 := by
-    rw [← two_mul, pow_succ, ← mul_assoc, mul_comm 2, mul_assoc,
-      ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, mul_one]
   unfold κW
-  rw [hc, hE, hN, e1, e2]
-  calc ((Q + cW : ℕ) : ℝ≥0∞) * ((2 : ℝ≥0∞)⁻¹ ^ 873 + (2 : ℝ≥0∞)⁻¹ ^ 486)
-      ≤ ((Q : ℝ≥0∞) + 2 ^ 48) * ((2 : ℝ≥0∞)⁻¹ ^ 486 + (2 : ℝ≥0∞)⁻¹ ^ 486) := by
-        exact mul_le_mul' hW (add_le_add (E2ECompleteness.inv_pow_le_inv_pow (m := 486) (n := 873) (by norm_num)) le_rfl)
-    _ = ((Q : ℝ≥0∞) + 2 ^ 48) * (2 : ℝ≥0∞)⁻¹ ^ 485 := by rw [e3]
+  rw [hc, hN, e2]
+  gcongr
 
-/-- **`StepW` from `C5.WiringCheck5` and `AdaptOne wLayout` alone**: the leaves' conflicts bounded by `κW`. -/
-theorem stepW_closed (hW : C5.WiringCheck5) {ε : ℕ → ℝ≥0∞} (hA : ∀ Qpre, AdaptOne wLayout goodW ε Qpre) :
-    StepW fun Q ↦ epsW ε κW (4 * Q + QrWT) + δT :=
-  stepW_of_noConf hW hA noConfBoundW
+/-- **`StepW` from `C5.WiringCheck5`, `AdaptOne wLayout` and the opened leaves' first blocks' bound**: the leaves'
+conflicts bounded by `κW ρ`. -/
+theorem stepW_closed (hW : C5.WiringCheck5) {ε : ℕ → ℝ≥0∞} (hA : ∀ Qpre, AdaptOne wLayout goodW ε Qpre)
+    {ρ : ℕ → ℝ≥0∞} (hS : StartBoundW ρ) (hρ : Monotone ρ) :
+    StepW fun Q ↦ epsW ε (κW ρ) (4 * Q + QrWT) + δT :=
+  stepW_of_noConf hW hA (noConfBoundW_of_start hS hρ)
 
 end V5z.StepWT.GlueW
 
@@ -882,9 +813,9 @@ end V5z.StepWT.GlueW
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.run_shift
 
-/-- info: 'V5z.StepWT.GlueW.noConfBoundW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'V5z.StepWT.GlueW.noConfBoundW_of_start' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms V5z.StepWT.GlueW.noConfBoundW
+#print axioms V5z.StepWT.GlueW.noConfBoundW_of_start
 
 /-- info: 'V5z.StepWT.GlueW.κW_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
