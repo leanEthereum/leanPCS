@@ -10,7 +10,7 @@ import ZK5End.SimBridge
 import ZK5End.SimCoinsRest
 import ZK5End.CutGoodV
 import ZK5End.AdaptCutBadR
-import ZK5End.PostLam
+import ZK5End.SimCoinsClosed
 import ZK5End.FlagLeCutRev
 
 /-!
@@ -176,41 +176,7 @@ theorem prFlagC0_T (hV : GlueV tLayout PlainZkTable.N2T nqT) {εC εP : ℕ → 
     exact le_self_add
   · exact prEvent_le_one.trans (one_le_flagC0T εC εP hb)
 
-/-! ## The coins' statements, proved -/
-
-/-- `PostLam`'s error at `W` (`postLam_W`). -/
-abbrev εpostW : ℕ → ℕ → ℝ≥0∞ := εpostL wLayout εGW
-
-/-- `PostLam`'s error at `T` (`postLam_T`). -/
-abbrev εpostT : ℕ → ℕ → ℝ≥0∞ := εpostL tLayout εGW
-
-/-- `SimCoinsFree`'s error at `W`: `0 + εpre + εpost` (`simBridge_W`, `preLam_W`, `postLam_W`). -/
-def εCW (Q Qpre : ℕ) : ℝ≥0∞ :=
-  0 + (εz wLayout.n Qpre + εrootPre wLayout.n Qpre + εrest wLayout.n Q (Qpre + 2 ^ height wLayout.n + wLayout.n)) +
-    εpostW Q Qpre
-
-/-- `SimCoinsFree`'s error at `T`. -/
-def εCT (Q Qpre : ℕ) : ℝ≥0∞ :=
-  0 + (εz tLayout.n Qpre + εrootPre tLayout.n Qpre + εrest tLayout.n Q (Qpre + 2 ^ height tLayout.n + tLayout.n)) +
-    εpostT Q Qpre
-
-/-- `SimCoinsPoint`'s error at `W`: `0 + εpost`. -/
-def εPW (Q Qpre : ℕ) : ℝ≥0∞ := 0 + εpostW Q Qpre
-
-/-- `SimCoinsPoint`'s error at `T`. -/
-def εPT (Q Qpre : ℕ) : ℝ≥0∞ := 0 + εpostT Q Qpre
-
-theorem simCoinsFree_W : SimCoinsFree wLayout nqW goodW εCW :=
-  simCoinsFree_of wLayout nqW goodW (simBridge_W nqW) (postLam_W nqW le_rfl) (preLam_W nqW goodW)
-
-theorem simCoinsFree_T : SimCoinsFree tLayout nqT goodT εCT :=
-  simCoinsFree_of tLayout nqT goodT (simBridge_T nqT) (postLam_T nqT le_rfl) (preLam_T nqT goodT)
-
-theorem simCoinsPoint_W : SimCoinsPoint wLayout nqW goodW PofW εPW :=
-  simCoinsPoint_of wLayout nqW goodW PofW (simBridge_W nqW) (postLam_W nqW le_rfl)
-
-theorem simCoinsPoint_T : SimCoinsPoint tLayout nqT goodT PofT εPT :=
-  simCoinsPoint_of tLayout nqT goodT PofT (simBridge_T nqT) (postLam_T nqT le_rfl)
+/-! The coins' statements are `SimCoinsClosed`'s `simCoinsFree_W`, `simCoinsPoint_W` (`εCW`, `εPW`) and `_T`. -/
 
 /-! ## `CutCore`, `AdaptOne`, `StepT` -/
 
