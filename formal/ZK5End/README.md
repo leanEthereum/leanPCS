@@ -248,3 +248,13 @@ input (a Schwartz–Zippel bound over the folding challenges, about `2^42` pairs
 drawn before the table, cost `|E| · 2^-1088` a leaf and an edge (`prEvent_start_le`, kept). **`stepW_closed`**:
 `StepW (fun Q ↦ epsW ε (κW ρ) (4 Q + QrWT) + δT)` from `C5.WiringCheck5`, `AdaptOne wLayout goodW ε` and
 `StartBoundW ρ` (`ρ` monotone).
+
+**`StartBoundW` reduced to `T`'s prover's own edges** (`ZK5End.NoConfStart`): the run split before `T`'s opening
+(`bodyX_postPre`: `post₁`, then `tOpenRun`, the fake table and `T`'s prover), every edge of the final state is one of
+the state `s'` before the fake table (the table drawn after it: every one of the `2^23` leaves' first blocks meets it
+with mass `|E| · c64^17`, `prEvent_tOpen_pre`; the state only grows, `liftSim_grow`, so `s'` has at most `Lb` edges)
+or a new one, made by `T`'s prover. **Left: `ProverStartT δ`**: from any state of at most `Lb` edges, `tOpenRun` adds
+an edge whose input is an opened leaf's (`revOpen`) first input with probability at most `δ Lb`.
+**`startBoundW_of_prover : ProverStartT δ → StartBoundW (ρW δ)`**, `ρW δ Lb = Lb · 2^23 · |E| · c64^17 + δ Lb`
+(`ρW_le`: `≤ Lb · 2^-873 + δ Lb`; `κW_ρW_le`: `κW (ρW δ) Q ≤ δ (Q + cW) + (Q + 2^48) (2^-873 + 2^-486)`), and
+**`stepW_closed'`**: `StepW` from `C5.WiringCheck5`, `AdaptOne wLayout goodW ε` and `ProverStartT δ` (`δ` monotone).
