@@ -33,16 +33,21 @@ programs its leaves only after `W`'s opening.)
   Fiat–Shamir term (WP-O's `Zk5FS`) makes the challenges computed on uniform scalars as good as independent ones (the
   adaptivity argument of `formal/EndToEnd/ZK/PcsTrace.lean`).
 
-**`zeroKnowledge_plain_of_steps`** is the chain: `ζ Q = εW Q + εT Q + εr Q`. **`zeroKnowledge_plain`** states it at
-the deployed sizes with the bounds in numbers (`εMerkle`, `εBad`, `εSinK`, `εRevealBad`), the Fiat–Shamir term
-`εfs` and the openings' own permutation calls `QpW`, `QpT` as parameters.
+**`zeroKnowledge_plain_of_steps`** is the chain: `ζ Q = εW Q + εT Q + εr Q`, the one every end theorem uses.
+**`zeroKnowledge_plain`** (superseded) states it at the deployed sizes with per-step bounds the steps were first
+expected to meet (`εMerkle`, `εBad`, `εSinK`, `εRevealBad`, a free Fiat–Shamir term `εfs`, the openings' own calls
+`QpW`, `QpT` as parameters), under the three steps as hypotheses; the proved steps meet other bounds, and nothing uses
+it.
 
-**What the steps still need** (the end theorem is unconditional once they are proved): WP-I's Theorems 1 and 5 are
-stated (`V5zCore.Layout.OpeningZK`) at a claim point fixed before the commitment; `StepW`, `StepT` need the adaptive
-form (WP-H's hybrid with the point chosen by an oracle computation after the commitment, the data fixed at that point:
-`formal/V5zCore/README.md`, "Composition"), lifted to the protocol by a reduction that runs the rest of v5z with the
-witness; `StepReveal` needs `revealedUniform5` carried to v5z's tables (the padding rows' words as `Coins5.pad`, the
-Lagrange weights at `s`) and WP-O's Fiat–Shamir phase.
+**The steps are proved**: `StepReveal` (`V5z.End.stepReveal`), `StepT` (`V5z.Assemble.stepT_final`,
+`V5z.StepWT.stepT_tight`) and `StepW` (`V5z.StepWT.GlueW.stepW_final`, `stepW_tight`), given the evaluated
+`C5.WiringCheck5` (`lake exe membership-v5z-wiring-check`). The end theorem is `V5z.End.zeroKnowledge_plainWhir`
+(`formal/V5z`): within `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for `Q ≤ 2^64` (`V5z.End.zkBound_le'`),
+about `2^-89 + Q · 2^-119`. Its scope: one proof, the distinguisher's queries after it, the statement and witness
+fixed before `π`; the prover's coins uniform (the Rust's come from ChaCha12, so deployed zero knowledge is
+computational). The route through `StartBoundW`, `ProverStartT`, `RestCostT`, `RestIdealT` and `GoodTHBoundW`
+(`stepW_closed'`, `stepW_closed''`, `stepW_of_rest`) is superseded by `stepW_final` and kept building
+([`ZK5End/README.md`](../README.md)).
 -/
 
 namespace V5z
@@ -110,8 +115,9 @@ def εSinK : ℝ≥0∞ := (2 ^ 128)⁻¹
 /-- **The padding rows' bad set** (`Zk5Reveal.revealedUniform5`, `|K| = 2^64`): `|K|^11 / |K|^padRows`. -/
 def εRevealBad : ℝ≥0∞ := (2 ^ 64) ^ 11 / (2 ^ 64) ^ padRows
 
-/-- **v5z is statistically zero knowledge over plain WHIR** (`docs/membership/V5Z.md` §4, `docs/LEAN_V5Z_PLAN.md`
-§2(e)), at the deployed sizes: the deployed prover (`realPcs`, mumbai's plain WHIR, on the masked layouts) against
+/-- **Superseded** (nothing uses it; the end theorem is `V5z.End.zeroKnowledge_plainWhir`, from
+`zeroKnowledge_plain_of_steps` with the proved steps). **v5z is statistically zero knowledge over plain WHIR**
+(`docs/membership/V5Z.md` §4, `docs/LEAN_V5Z_PLAN.md` §2(e)), at the deployed sizes: the deployed prover (`realPcs`, mumbai's plain WHIR, on the masked layouts) against
 `simulator5` with its programmed oracle `progOracle`, within
 
   `ζ Q = [εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] + [εRevealBad + εSinK + εfs Q]`

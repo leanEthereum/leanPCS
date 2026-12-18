@@ -7,8 +7,12 @@
 # lakefile does not declare yet is reported and skipped. Run it on a build host (never a laptop), from anywhere:
 #
 #   sh formal/v5z-build.sh            # or V5Z_JOBS=8 V5Z_MEM=48G sh formal/v5z-build.sh
+#   RUN_CHECKS=1 sh formal/v5z-build.sh   # then also evaluate `C5.WiringCheck5` (about 20 minutes)
 #
-# It uses `systemd-run --scope -p MemoryMax=$V5Z_MEM` when systemd-run exists. Exit status: lake's.
+# It uses `systemd-run --scope -p MemoryMax=$V5Z_MEM` when systemd-run exists. With `RUN_CHECKS=1` (default off),
+# after the build it runs `lake exe membership-v5z-wiring-check`, which evaluates `C5.WiringCheck5`, the one
+# hypothesis of the end theorems' completeness and zero knowledge (`formal/README.md`, "v5z"); it prints
+# `wiringCheck5B = true` and exits 0 when the check holds. Exit status: lake's, then the check's.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,8 +34,16 @@ done
 if [ -n "$skipped" ]; then echo "v5z-build: not declared in the lakefile, skipped:$skipped"; fi
 echo "v5z-build: lake build$targets"
 
-if command -v systemd-run >/dev/null 2>&1; then
-  exec systemd-run --scope -q -p MemoryMax="${V5Z_MEM:-48G}" lake build $targets
-else
-  exec lake build $targets
+run() {
+  if command -v systemd-run >/dev/null 2>&1; then
+    systemd-run --scope -q -p MemoryMax="${V5Z_MEM:-48G}" "$@"
+  else
+    "$@"
+  fi
+}
+
+run lake build $targets
+if [ "${RUN_CHECKS:-0}" = "1" ]; then
+  echo "v5z-build: lake exe membership-v5z-wiring-check (WiringCheck5, about 20 minutes)"
+  run lake exe membership-v5z-wiring-check
 fi

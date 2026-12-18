@@ -14,10 +14,14 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
 
 * `knowledgeSoundness`, `index_eq`, `ksBound_le` (`Soundness5`): knowledge soundness of the deployed membership
   proof, **no hypothesis**, at the Statement's index, and its error in numbers.
-* `zeroKnowledge_unconditional`, `zkBound_le` (`ZK5End`): zero knowledge of the deployed prover over **plain WHIR**
-  (no `PcsZeroKnowledge` hypothesis), given only the evaluated `WiringCheck5`, and its error in numbers
-  (`(Q + 2^46) · 2^-119 + (Q + 2^46)² · 2^-195 + 2^-123` for `Q ≤ 2^64`); `zeroKnowledge` (from the two steps),
-  `zeroKnowledge_final` (from `W`'s step), `stepReveal`, `εReveal_le`.
+* `zeroKnowledge_plainWhir`, `zeroKnowledge_plainWhir_exists`, `zkBound_le'` (`ZK5End`): zero knowledge of the
+  deployed prover over **plain WHIR** (no `PcsZeroKnowledge` hypothesis), given only the evaluated `WiringCheck5`, and
+  its error in numbers (`(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for `Q ≤ 2^64`, about
+  `2^-89 + Q · 2^-119`); with no instance argument. `zeroKnowledge_unconditional'` is the same theorem with the
+  masks' samplers and `Fintype Digest` as instance arguments; `zeroKnowledge_unconditional`, `zkBound_le` the earlier,
+  looser count (`2^46` in place of `2^30`); `zeroKnowledge` (from the two steps), `zeroKnowledge_final` (from `W`'s
+  step), `stepReveal`, `εReveal_le`. Scope: one proof, the distinguisher's queries after it (see
+  `zeroKnowledge_plainWhir`).
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
 * `completeness`, `completenessBound` (`Completeness5`): the honest prover is rejected with probability at most
   `2^-166`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
@@ -118,8 +122,17 @@ plain WHIR) and the ideal one (`simulator5` with `progOracle`) output `true` wit
 `ζW εOneW Q + (εOneT (4 Q + QrTW) + δT) + εReveal`,
 
 `ζW ε Q = epsW ε (κW (ρW 0)) (4 Q + QrWT) + δT` (`W`'s step: `AdaptOne`'s error, the two private lookups of `T`'s
-leaves behind `T`'s prover's log, `κW (ρW 0) Q ≤ (Q + 2^48) (2^-873 + 2^-486)`). It assumes only `hW : WiringCheck5`
-(evaluated: `lake exe membership-v5z-wiring-check`). -/
+leaves behind `T`'s prover's log, `κW (ρW 0) Q ≤ (Q + 2^48) (2^-873 + 2^-486)`); in closed form `zkBound_le`, about
+`2^-73 + Q · 2^-119`. It assumes only `hW : WiringCheck5` (evaluated: `lake exe membership-v5z-wiring-check`). The
+tighter count is `zeroKnowledge_unconditional'` (`zeroKnowledge_plainWhir` without instance arguments).
+
+**Scope.** `ZeroKnowledgeWith5` is about one proof, made from an empty permutation, the distinguisher's queries all
+after it: the statement and witness are quantified over all, but fixed before `π` is sampled (independent of it);
+there are no queries before the proof, no second proof under the same `π`, and no simulation-extractability. The model
+is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
+(`progOracle`); the relation uses the real Keccak-256. The prover's coins (the masks and the padding rows' words) are
+uniform here; the Rust derives them with ChaCha12 keyed by a Keccak-256 KDF (`Randomness::derive`), so deployed zero
+knowledge is computational (ChaCha12 as a PRF, and the KDF uses the Keccak-f the model idealises). -/
 theorem zeroKnowledge_unconditional [SampleableType (Fin wLayout.maskDim → K)]
     [SampleableType (Fin tLayout.maskDim → K)] [Fintype Digest] (hW : C5.WiringCheck5) :
     ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
@@ -179,8 +192,18 @@ read or a sample `1`), not mumbai's quarters at the worst operation (`qpo`): `Qr
 
 `ζWT εOneW Q + (εOneT (4 Q + QrTWT) + δT) + εReveal`,
 
-`ζWT ε Q = epsW ε κT (4 Q + QrWTT) + δT`, `κT Q = κW (ρW 0) (Q + 2 (qoT − qoTT))`; in closed form `zkBound_le'`.
-It assumes only `hW : WiringCheck5`. -/
+`ζWT ε Q = epsW ε κT (4 Q + QrWTT) + δT`, `κT Q = κW (ρW 0) (Q + 2 (qoT − qoTT))`; in closed form `zkBound_le'`,
+about `2^-89 + Q · 2^-119` (119 bits as `Q/ε`). It assumes only `hW : WiringCheck5` (evaluated: `lake exe
+membership-v5z-wiring-check`). The instance arguments do not occur in the conclusion; `zeroKnowledge_plainWhir` is
+this theorem without them.
+
+**Scope.** `ZeroKnowledgeWith5` is about one proof, made from an empty permutation, the distinguisher's queries all
+after it: the statement and witness are quantified over all, but fixed before `π` is sampled (independent of it);
+there are no queries before the proof, no second proof under the same `π`, and no simulation-extractability. The model
+is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
+(`progOracle`); the relation uses the real Keccak-256. The prover's coins (the masks and the padding rows' words) are
+uniform here; the Rust derives them with ChaCha12 keyed by a Keccak-256 KDF (`Randomness::derive`), so deployed zero
+knowledge is computational (ChaCha12 as a PRF, and the KDF uses the Keccak-f the model idealises). -/
 theorem zeroKnowledge_unconditional' [SampleableType (Fin wLayout.maskDim → K)]
     [SampleableType (Fin tLayout.maskDim → K)] [Fintype Digest] (hW : C5.WiringCheck5) :
     ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
@@ -214,6 +237,41 @@ theorem zkBound_le' (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
               add_le_add (V5z.Assemble.hw_le (by norm_num)) le_rfl
           _ = 2 ^ 1 * V5z.Assemble.hw ^ (123 + 1) := by ring
           _ = V5z.Assemble.hw ^ 123 := V5z.Assemble.two_pow_mul_hw' 123 1
+
+/-- **v5z is zero knowledge over plain WHIR, given only `WiringCheck5`** (`zeroKnowledge_unconditional'` with its
+instance arguments supplied: the masks' samplers `instSampleableTypeFinFunc`, `Fintype Digest` from
+`instFintypeVector`). The deployed prover (`realPcs`, mumbai's plain WHIR prover on the masked layouts) against
+`simulator5` with its programmed oracle `progOracle`, within `ζWT εOneW Q + (εOneT (4 Q + QrTWT) + δT) + εReveal`,
+in closed form `zkBound_le'`: for `Q ≤ 2^64` at most `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`, about
+`2^-89 + Q · 2^-119`. Its one hypothesis is `hW : WiringCheck5`, evaluated by `lake exe membership-v5z-wiring-check`
+(`wiringCheck5B = true`).
+
+**Scope.** `ZeroKnowledgeWith5` is about one proof, made from an empty permutation, the distinguisher's queries all
+after it: the statement and witness are quantified over all, but fixed before `π` is sampled (independent of it);
+there are no queries before the proof, no second proof under the same `π`, and no simulation-extractability. The model
+is one lazily sampled uniform permutation of Keccak-f[1600] (`π` and `π⁻¹`), which the simulator programs
+(`progOracle`); the relation uses the real Keccak-256. The prover's coins (the masks and the padding rows' words) are
+uniform here; the Rust derives them with ChaCha12 keyed by a Keccak-256 KDF (`Randomness::derive`), so deployed zero
+knowledge is computational (ChaCha12 as a PRF, and the KDF uses the Keccak-f the model idealises). -/
+theorem zeroKnowledge_plainWhir (hW : C5.WiringCheck5) :
+    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
+      (fun Q ↦ V5z.StepWT.GlueW.ζWT V5z.Assemble.εOneW Q +
+        (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTWT) + V5z.StepWT.δT) + εReveal) :=
+  letI : SampleableType (Fin wLayout.maskDim → K) := @instSampleableTypeFinFunc wLayout.maskDim K _
+  letI : SampleableType (Fin tLayout.maskDim → K) := @instSampleableTypeFinFunc tLayout.maskDim K _
+  letI : Fintype Digest := instFintypeVector UInt64 4
+  zeroKnowledge_unconditional' hW
+
+/-- **`zeroKnowledge_plainWhir` with its error in closed form** (`zkBound_le'`): given `WiringCheck5`, v5z over plain
+WHIR is zero knowledge for `simulator5` and `progOracle` within some `ζ` with
+`ζ Q ≤ (Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for every `Q ≤ 2^64`. The same scope as
+`zeroKnowledge_plainWhir`. -/
+theorem zeroKnowledge_plainWhir_exists (hW : C5.WiringCheck5) :
+    ∃ ζ : ℕ → ℝ≥0∞,
+      (∀ Q, Q ≤ 2 ^ 64 → ζ Q ≤ ((Q : ℝ≥0∞) + 2 ^ 30) * ((2 : ℝ≥0∞) ^ 119)⁻¹ +
+        ((Q : ℝ≥0∞) + 2 ^ 30) ^ 2 * ((2 : ℝ≥0∞) ^ 195)⁻¹ + ((2 : ℝ≥0∞) ^ 123)⁻¹) ∧
+      ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle ζ :=
+  ⟨_, zkBound_le', zeroKnowledge_plainWhir hW⟩
 
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
@@ -321,3 +379,11 @@ end V5z.End
 /-- info: 'V5z.End.zkBound_le'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.zkBound_le'
+
+/-- info: 'V5z.End.zeroKnowledge_plainWhir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_plainWhir
+
+/-- info: 'V5z.End.zeroKnowledge_plainWhir_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_plainWhir_exists
