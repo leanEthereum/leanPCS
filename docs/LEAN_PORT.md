@@ -19,14 +19,16 @@ zero knowledge of the deployed prover over plain WHIR with no `PcsZeroKnowledge`
 about `2^-89 + Q · 2^-119`, 119 bits as `Q/ε`; all three steps of its hybrid chain proved), both under one
 hypothesis, `WiringCheck5` (the `b` correction's denominator a nonzero quadratic in `α`), evaluated by
 `lake exe membership-v5z-wiring-check` (it holds). Zero knowledge is about one proof, the distinguisher's queries
-after it, the prover's coins uniform (the Rust's come from ChaCha12, so deployed zero knowledge is computational).
+after it. Completeness and zero knowledge are stated for one coin sampler and one prover run (`V5z.End.samplers_eqd`,
+`completeness_shared`); the deployed coins (ChaCha12 under a Keccak-256 KDF, `RunCoins.ofKey`) are proved read from the
+keystream at distinct positions (`deployed_coins`, `enc_injective`, `deployed_prove`) and the deployed prover zero
+knowledge with an ideal stream (`zeroKnowledge_plainWhir_stream`), so deployed zero knowledge rests only on ChaCha12's
+pseudorandomness under the KDF's key (computational, outside the model).
 What remains:
 
 - **`WiringCheck5`** by a kernel proof (the kernel cannot run the transforms of `2^24` points it takes).
 - **Zero knowledge's floor** `2^-89`: the grinding of `λ` charged on the reductions' calls after the tested table's
   commitment (`formal/ZK5End/README.md`, "The bound").
-- The two coin samplers (`PcsQuotient5.sampleCoins5` for completeness, `V5z.sampleCoins5` for zero knowledge) are
-  both uniform `Coins5` but different programs; no lemma equates their laws.
 - As for the superseded protocol: zero knowledge with a pre-proof phase or for several proofs;
   simulation-extractability.
 

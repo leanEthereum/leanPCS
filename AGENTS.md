@@ -164,8 +164,13 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   the kernel, `W`'s and `T`'s out-of-domain answers uniform over their masks, the simulator's challenge phase;
   `εReveal ≤ 2^-124`), `T`'s opening and `W`'s (Theorems 1 and 5 with the claim point chosen after the commitment,
   lifted to v5z). Its scope: one proof, the distinguisher's queries after it, the statement and witness fixed before
-  the permutation; no pre-proof phase, no second proof, no simulation-extractability; the prover's coins uniform (the
-  Rust's come from ChaCha12 under a Keccak-256 KDF, so deployed zero knowledge is computational). Superseded, kept
+  the permutation; no pre-proof phase, no second proof, no simulation-extractability. Completeness and zero knowledge
+  are stated for one sampler and one prover run (`V5z.End.samplers_eqd`, `completeness_shared`). The deployed coins
+  (ChaCha12 under a Keccak-256 KDF, `RunCoins.ofKey`) are proved read from the keystream at distinct positions, the
+  deployed proof the theorems' proof of the words read (`V5z.End.deployed_coins`, `enc_injective`, `deployed_prove`),
+  and the deployed prover zero knowledge with an ideal stream at the same bound
+  (`V5z.End.zeroKnowledge_plainWhir_stream`); deployed zero knowledge is computational only through ChaCha12's
+  pseudorandomness under the KDF's key. Superseded, kept
   building: `V5z.zeroKnowledge_plain` and the `StartBoundW`/`ProverStartT`/`RestCostT`/`RestIdealT` route.
   The superseded
   protocol (`pcs-quotient-kc3`, [`docs/HISTORY.md`](docs/HISTORY.md)) keeps its theorems: knowledge soundness with no
@@ -206,8 +211,9 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   are rejected (`pi2_real.rs`, `frame_and_calldata_attacks`). π1-rec4 has no contract; its vectors are checked against
   the Rust verifier.
 - **Trusted**: the deployed Rust provers, for completeness; Keccak-f[1600] as a random permutation; the bytecode
-  computes the recorded graph (by tests); for zero knowledge, the membership prover's masks and padding rows as
-  uniform (they come from ChaCha12 under a Keccak-256 KDF).
+  computes the recorded graph (by tests); for the membership prover's deployed zero knowledge, ChaCha12's
+  pseudorandomness under its Keccak-256 KDF's key (zero knowledge is proved for the deployed prover with an ideal
+  stream, `V5z.End.zeroKnowledge_plainWhir_stream`).
 
 ## Security notes
 
@@ -221,8 +227,8 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - **Hiding.** The reference openings (leanVM's WHIR) are not zero knowledge; the membership proof is zero knowledge
   over them by its masked layouts and padding rows. Its masks and padding rows come from ChaCha12 keyed by a
   Keccak-256 KDF of an OS seed, the label and the cells' digest (`prover::Randomness::derive`,
-  `layout::random_fill`): deployed, zero knowledge is computational (ChaCha12 a PRG); the proofs' statistical form is
-  for uniform masks.
+  `layout::random_fill`): deployed, zero knowledge is computational (ChaCha12 a PRF); the Lean proves it statistical
+  for the deployed prover reading an ideal stream at the same positions (`V5z.End.zeroKnowledge_plainWhir_stream`).
 - **Integrating the membership contract**: deploy with no owner; a proof carries no application context; never
   `DELEGATECALL` it (the superseded protocol's [`PROTOCOL.md`](docs/membership/PROTOCOL.md), "Integration", applies
   to v5z's contract unchanged).
