@@ -38,8 +38,8 @@ fn compiled(recorded: &Recorded, iv: [u8; 32], public: [u8; 32], stream: &[u8]) 
 }
 
 /// Keccak-f's positions a permutation in D16v (SPEC-REC.md §2.4.1; its `kd` rows as measured by
-/// `circuit::tests::d16_rows_a_permutation`).
-const KECCAK_POSITIONS: usize = 16 * (1536 + 6144 + 160 + 344);
+/// `circuit::tests::d16_rows_a_permutation`: plane 4's `k4` rows make a fifth of the D values).
+const KECCAK_POSITIONS: usize = 16 * (1536 + 6144 + 160 + 160);
 
 fn report(name: &str, layout: &str, c: &Compiled) {
     let s = &c.finished.stats;
@@ -261,20 +261,20 @@ fn run(name: &str, log_n: u8, fill: (f64, f64)) {
     println!("  mutations caught; {zero_checks} zero checks, {nodes} products in the expanded graph");
 }
 
-/// π1-rec4 at the reference shape (128 signatures), D16v: `2^24` positions at 97.8% with π1's three claims hashed.
+/// π1-rec4 at the reference shape (128 signatures), D16v: `2^24` positions at 95.7% with π1's three claims hashed.
 #[test]
 fn keccak_rec4_128_d16v() {
     vectors::deep(|| run("keccak128_rec4", 24, (0.95, 0.99)));
 }
 
-/// π1-rec4 at 400 signatures, D16v: `2^24` positions at 99.5% with π1's three claims hashed.
+/// π1-rec4 at 400 signatures, D16v: `2^24` positions at 97.3% with π1's three claims hashed.
 #[test]
 fn keccak_rec4_400_d16v() {
     vectors::deep(|| run("keccak_rec4", 24, (0.95, 1.0)));
 }
 
 /// π1-rec3 (the Lean's) at the reference shape: its three claims do not fit `2^24`, so `C1`'s alone is hashed
-/// (96.5%).
+/// (94.4%).
 #[test]
 fn keccak_rec3_128_d16v() {
     vectors::deep(|| run("keccak128_rec3", 24, (0.90, 0.99)));

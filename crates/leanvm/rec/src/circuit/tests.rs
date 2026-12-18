@@ -115,9 +115,10 @@ fn d16_keccak256_on_random_inputs() {
     check_keccak();
 }
 
-/// D16v's rows a permutation (SPEC-REC.md §2.4.1): 1,536 `k0`, 6,144 `k1`, 160 `kprep`, and 344 `kd` for the D units
-/// the `k0` and `kprep` rows lack. So 8,184 rows, 130,944 positions; a digest's last round makes plane 0's rows alone
-/// (its lanes 0 … 3): 256 `k1` rows fewer, 7,928 rows, 126,848 positions.
+/// D16v's rows a permutation (SPEC-REC.md §2.4.1): 1,536 `k0`; 6,144 `k1` and `k4` (plane 4 of rounds 0 … 22 is
+/// `k4`, whose role 15 makes `D[0][z]`: 1,472 rows); 160 `kprep`; and 160 `kd` for the D units the `k0`, `k4` and
+/// `kprep` rows lack. So 8,000 rows, 128,000 positions; a digest's last round makes plane 0's rows alone (its lanes
+/// 0 … 3): 256 `k1` rows fewer, 7,744 rows, 123,904 positions.
 #[test]
 fn d16_rows_a_permutation() {
     let perms = 4;
@@ -125,12 +126,13 @@ fn d16_rows_a_permutation() {
     let (f, _) = hash_all(&messages);
     let rows = |name: &str| f.stats.rows.get(name).copied().unwrap_or(0);
     assert_eq!(rows("keccak16/k0"), 1536 * perms);
-    assert_eq!(rows("keccak16/k1"), (6144 - 256) * perms);
+    assert_eq!(rows("keccak16/k1"), (6144 - 1472 - 256) * perms);
+    assert_eq!(rows("keccak16/k4"), 1472 * perms);
     assert_eq!(rows("keccak16/kprep"), 160 * perms);
-    assert_eq!(rows("keccak16/kd"), 344 * perms);
-    let steady = 1536 + 6144 + 160 + 344;
-    assert_eq!((steady, 16 * steady), (8184, 130_944));
-    assert_eq!(16 * (steady - 256), 126_848);
+    assert_eq!(rows("keccak16/kd"), 160 * perms);
+    let steady = 1536 + 6144 + 160 + 160;
+    assert_eq!((steady, 16 * steady), (8000, 128_000));
+    assert_eq!(16 * (steady - 256), 123_904);
     // The constants (padding, the first block's capacity) are in `k1`'s spare role: no rows of their own.
     assert_eq!(rows("const"), 0);
     println!("{:?}", f.stats);

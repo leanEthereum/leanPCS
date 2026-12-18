@@ -48,6 +48,7 @@ use super::spec::Formula;
 pub struct D16 {
     k0: u16,
     k1: u16,
+    k4: u16,
     kd: u16,
     kprep: u16,
     /// Free D units: `(row, slot role)`, the forward at the next role.
@@ -94,6 +95,13 @@ impl D16 {
             k1[10 + x] = Formula::Expr(p.build());
         }
         k1[15] = spare();
+        // Plane 4 of rounds 0 … 22: `k1`'s roles, and at role 15 `D_(j+1)[0][z'] = C_(j+1)[4][z'] + c_15`, the row's own
+        // `P_4[4]` (role 14's push) plus the pulled `C_(j+1)[1][z' − 1]`.
+        let mut k4 = k1.clone();
+        let mut d0 = chi(4);
+        d0.add_linear(14, 1);
+        d0.add_linear(15, 1);
+        k4[15] = Formula::Expr(d0.build());
         let mut kd = forwards(16);
         for u in 0..8 {
             kd[2 * u] = d_unit(2 * u);
@@ -112,6 +120,7 @@ impl D16 {
         Self {
             k0: b.region("keccak16/k0", k0),
             k1: b.region("keccak16/k1", k1),
+            k4: b.region("keccak16/k4", k4),
             kd: b.region("keccak16/kd", kd),
             kprep: b.region("keccak16/kprep", kprep),
             pool: VecDeque::new(),
@@ -119,17 +128,67 @@ impl D16 {
     }
 
     /// A round's rows: 64 `k0` (their D units to the pool), `(planes − 1)` × 64 `k1` (their spare role to the
-    /// constants): the χ rows of planes `0 .. planes`.
-    fn round_rows(&mut self, b: &mut Builder, constants: &mut Constants, planes: usize) -> (Vec<u32>, Vec<Vec<u32>>) {
+    /// constants): the χ rows of planes `0 .. planes`. With `k4`, plane 4's rows are `k4`'s, whose role 15 makes one
+    /// of the next round's D values.
+    fn round_rows(
+        &mut self,
+        b: &mut Builder,
+        constants: &mut Constants,
+        planes: usize,
+        k4: bool,
+    ) -> (Vec<u32>, Vec<Vec<u32>>) {
         let k0: Vec<u32> = (0..64).map(|_| b.row(self.k0)).collect();
-        let k1: Vec<Vec<u32>> = (1..planes).map(|_| (0..64).map(|_| b.row(self.k1)).collect()).collect();
+        let k1: Vec<Vec<u32>> = (1..planes)
+            .map(|plane| {
+                let region = if k4 && plane == 4 { self.k4 } else { self.k1 };
+                (0..64).map(|_| b.row(region)).collect()
+            })
+            .collect();
         for &row in &k0 {
             self.pool.extend((0..3).map(|u| (row, 10 + 2 * u)));
         }
-        for &row in k1.iter().flatten() {
-            constants.offer(row, 15);
+        for (plane, rows) in (1..planes).zip(&k1) {
+            if !(k4 && plane == 4) {
+                for &row in rows {
+                    constants.offer(row, 15);
+                }
+            }
         }
         (k0, k1)
+    }
+
+    /// A unit from the pool, or a new `kd` row's.
+    fn unit(&mut self, b: &mut Builder) -> (u32, usize) {
+        match self.pool.pop_front() {
+            Some(unit) => unit,
+            None => {
+                let row = b.row(self.kd);
+                self.pool.extend((1..8).map(|u| (row, 2 * u)));
+                (row, 0)
+            }
+        }
+    }
+
+    /// `D[x][z]` for every `(x, z)` of `C = P_4` made in the `k4` rows `k4` (one a slice): `D[0][z]` at each row's role
+    /// 15 (its own `C[4][z]` plus the pulled `C[1][z − 1]`), the others in units. Each `C[x][z]` ends once: `C[1][z]` at
+    /// the `k4` row of slice `z + 1`, the others at the unit of `D[x − 1][z + 1]`; it is forwarded through the unit
+    /// of `D[x + 1][z]` (`C[4][z]`, read in its own row, through none).
+    fn d_k4(&mut self, b: &mut Builder, c: &[[Value; 64]; 5], k4: &[u32]) -> [[Value; 64]; 5] {
+        let mut d = [[0; 64]; 5];
+        for z in 0..64 {
+            let row = k4[z];
+            b.place(row, 15, c[1][(z + 63) % 64]);
+            d[0][z] = b.produce(row, 15);
+        }
+        for x in 1..5 {
+            for z in 0..64 {
+                let (row, s) = self.unit(b);
+                b.place(row, s, c[(x + 1) % 5][(z + 63) % 64]);
+                b.place(row, s + 1, c[x - 1][z]);
+                d[x][z] = b.produce(row, s);
+            }
+        }
+        d
     }
 
     /// `D[x][z] = C[x−1][z] + C[x+1][z−1]` for every `(x, z)`, in units from the pool.
@@ -137,14 +196,7 @@ impl D16 {
         let mut d = [[0; 64]; 5];
         for x in 0..5 {
             for z in 0..64 {
-                let (row, s) = match self.pool.pop_front() {
-                    Some(unit) => unit,
-                    None => {
-                        let row = b.row(self.kd);
-                        self.pool.extend((1..8).map(|u| (row, 2 * u)));
-                        (row, 0)
-                    }
-                };
+                let (row, s) = self.unit(b);
                 b.place(row, s, c[(x + 4) % 5][z]);
                 b.place(row, s + 1, c[(x + 1) % 5][(z + 63) % 64]);
                 d[x][z] = b.produce(row, s);
@@ -168,7 +220,7 @@ impl D16 {
         // Every round's rows first: their k1 rows' spare role 15 holds the input's constants, their k0 rows' D units
         // are in the pool from the start.
         let mut rounds: Vec<(Vec<u32>, Vec<Vec<u32>>)> =
-            (0..24).map(|j| self.round_rows(b, constants, if j == 23 { last_planes } else { 5 })).collect();
+            (0..24).map(|j| self.round_rows(b, constants, if j == 23 { last_planes } else { 5 }, j < 23)).collect();
         rounds.reverse();
         let mut a: Vec<Value> = input
             .iter()
@@ -241,7 +293,7 @@ impl D16 {
             a = out;
             if j < 23 {
                 c = p;
-                d = self.d(b, &c);
+                d = self.d_k4(b, &c, &k1[3]);
             }
         }
         a
