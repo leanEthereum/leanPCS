@@ -615,6 +615,14 @@ srcDir = "../Zk5FS"
 globs = ["Zk5FS", "Zk5FS.+"]
 leanOptions = { warningAsError = true }
 
+# Simulation-extractability of v5z (`formal/SE5`): an adversary with simulated proofs of statements of its choice
+# (`simulator5` on the programmed permutation) whose output proof verifies without a programmed edge is extractable,
+# by the private emulation of the programming (`ZK5End.MultiFree`) and knowledge soundness (`Soundness5`).
+[[lean_lib]]
+name = "SE5"
+srcDir = "../SE5"
+globs = ["SE5", "SE5.+"]
+
 # v5z's end theorems in one library (`formal/V5z`): `V5z.End.knowledgeSoundness`, `ksBound_le`, `zeroKnowledge`,
 # `contract_iff_verifier`, `poleCondition`, `completeness`, restated from `Soundness5`, `ZK5End`, `Evm5`,
 # `Kc5Circuit`, `Completeness5` with their hypotheses and axiom checks; with `V5z/Coins.lean` (one coin sampler for
