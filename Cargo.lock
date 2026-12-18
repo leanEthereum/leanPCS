@@ -1298,6 +1298,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fiat_shamir_prover"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+dependencies = [
+ "keccak256",
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1730,6 +1739,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "keccak256"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+
+[[package]]
 name = "konst"
 version = "0.2.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1751,6 +1765,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
+name = "lean_pcs_prover"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+dependencies = [
+ "lean_pcs_verifier",
+ "rand 0.9.5",
+ "stable_pcs",
+ "stable_primitives",
+ "tracing",
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+]
+
+[[package]]
+name = "lean_pcs_verifier"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+dependencies = [
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+]
+
+[[package]]
 name = "leanvm_rec"
 version = "0.1.0"
 dependencies = [
@@ -1766,7 +1801,7 @@ dependencies = [
  "primitives",
  "quotient",
  "tracing",
- "verifier",
+ "verifier 0.1.0",
 ]
 
 [[package]]
@@ -1793,7 +1828,7 @@ dependencies = [
  "pcs_claim",
  "primitives",
  "quotient",
- "verifier",
+ "verifier 0.1.0",
 ]
 
 [[package]]
@@ -2079,12 +2114,16 @@ dependencies = [
  "bench",
  "evm_link",
  "fiat_shamir",
+ "lean_pcs_prover",
+ "lean_pcs_verifier",
  "leanvm_statement",
  "libc",
  "parallel",
  "pcs",
  "primitives",
- "verifier",
+ "stable_primitives",
+ "verifier 0.1.0",
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
 ]
 
 [[package]]
@@ -2296,7 +2335,7 @@ dependencies = [
  "sha3",
  "tracing",
  "tracing-subscriber 0.3.23",
- "verifier",
+ "verifier 0.1.0",
 ]
 
 [[package]]
@@ -3010,6 +3049,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "stable_parallel"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+
+[[package]]
+name = "stable_pcs"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+dependencies = [
+ "fiat_shamir_prover",
+ "stable_parallel",
+ "stable_primitives",
+ "tracing",
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+]
+
+[[package]]
+name = "stable_primitives"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+dependencies = [
+ "fiat_shamir_prover",
+ "keccak256",
+ "stable_parallel",
+ "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+]
+
+[[package]]
 name = "stacker"
 version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3343,6 +3410,11 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 [[package]]
 name = "verifier"
 version = "0.1.0"
+
+[[package]]
+name = "verifier"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
 
 [[package]]
 name = "version_check"

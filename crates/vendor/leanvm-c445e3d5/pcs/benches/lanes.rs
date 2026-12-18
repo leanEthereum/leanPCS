@@ -59,7 +59,7 @@ fn main() {
             });
             encodes.push(t.elapsed().as_secs_f64());
             let t = Instant::now();
-            let builder = pcs::merkle::MerkleBuilder::new(2 << log_lane, lanes, 64);
+            let builder = pcs::merkle::MerkleBuilder::<pcs::merkle::Keccak256>::new(2 << log_lane, lanes, 64);
             let block = 1 << 10;
             parallel::for_each((2 << log_lane) / block, |b| {
                 builder.absorb(b * block, &codeword[b * block * lanes..(b + 1) * block * lanes])
@@ -109,10 +109,10 @@ fn main() {
         let _quiet = (!last).then(bench::suppress_tracing);
         let t = Instant::now();
         let (root, tree, codeword) = if keep {
-            let (c, d) = commit(&words, log_n, config.initial_k, 1);
+            let (c, d) = commit::<pcs::merkle::Keccak256>(&words, log_n, config.initial_k, 1);
             (c.root, d.merkle_tree, Some(d.codeword))
         } else {
-            let (c, tree) = commit_tree_in(&words, log_n, config.initial_k, 1, Vec::new());
+            let (c, tree) = commit_tree_in::<pcs::merkle::Keccak256>(&words, log_n, config.initial_k, 1, Vec::new());
             (c.root, tree, None)
         };
         commits.push(t.elapsed().as_secs_f64());

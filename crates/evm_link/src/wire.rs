@@ -29,3 +29,22 @@ pub fn well_formed(bytes: &[u8]) -> bool {
         _ => false,
     }
 }
+
+/// leanPCS (leanVM `acec1409`, `crates/pcs_claim`'s `lean_pcs`): a claim's root is 40 bytes (SHAKE256-320), its
+/// bytes `VERSION || n || root (40) || ood || point || value`, `90 + 24 n`; the frame's payload of a claim is
+/// `K320(claim) = keccak256(claim || 0x00) || keccak256(claim || 0x01)[0..8]`, [`LEAN_PAYLOAD_BYTES`]. Version 1's
+/// lengths and leanPCS's differ (by 8 modulo 24), so a claim's length says which it is. [Added with leanPCS.]
+pub const LEAN_ROOT_BYTES: usize = 40;
+
+/// The bytes of a frame payload of leanPCS: `K320` of the claim.
+pub const LEAN_PAYLOAD_BYTES: usize = 40;
+
+/// The bytes of a leanPCS claim on `n` variables: `90 + 24 n`.
+pub const fn lean_claim_len(n: usize) -> usize {
+    2 + LEAN_ROOT_BYTES + ELEMENT_BYTES * (n + 2)
+}
+
+/// The offset in a frame's `data` of payload `index`, payloads of `width` bytes after the scheme's byte.
+pub const fn payload_offset(index: usize, width: usize) -> usize {
+    1 + width * index
+}

@@ -14,6 +14,9 @@
 //! EIP-8141's introspection, which this machine has: `FRAMEPARAM` (`0xb3`, 2 gas; the mode and the length of `data`)
 //! and `FRAMEDATALOAD` (`0xb1`, 3 gas). [`PcsFrame`] is such a frame, standing for a block that proves its claims.
 //!
+//! A frame of leanPCS claims ([`Payload::K320`]) holds `K320` of each claim, 40 bytes
+//! ([`crate::wire::LEAN_PAYLOAD_BYTES`]), in place of its Keccak-256.
+//!
 //! **Gas.** A transaction with `c` PCS claims pays `pcs_gas = 5,000 + 1,000 c` ([`dependency_gas`]), apart from what
 //! this machine measures, and its frame of PCS claims is `1 + 32 c` bytes of the transaction. Under EIP-8141 a frame
 //! transaction pays the larger of its standard gas (16 a nonzero byte and 4 a zero byte of its frames' data, plus
@@ -80,9 +83,41 @@ pub struct Frame {
 /// Keccak-256 of the `j`-th claim declared (an encoded PCS claim, [`crate::wire`]). It is the transaction's first frame
 /// ([`PCS_FRAME`]) unless [`PcsFrame::before`] puts frames before it; [`PcsFrame::mode`] and [`PcsFrame::scheme`] make
 /// it another kind of frame, for tests.
+/// What a frame's payload of a claim is. [Added with leanPCS.]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Payload {
+    /// `keccak256(claim)`, 32 bytes: version 1's.
+    Keccak256,
+    /// `K320(claim) = keccak256(claim || 0x00) || keccak256(claim || 0x01)[0..8]`, 40 bytes: leanPCS's.
+    K320,
+}
+
+impl Payload {
+    /// Its bytes.
+    pub fn width(self) -> usize {
+        match self {
+            Payload::Keccak256 => 32,
+            Payload::K320 => crate::wire::LEAN_PAYLOAD_BYTES,
+        }
+    }
+
+    /// The payload of `claim`.
+    pub fn of(self, claim: &[u8]) -> Vec<u8> {
+        match self {
+            Payload::Keccak256 => keccak256(claim).0.to_vec(),
+            Payload::K320 => {
+                let h = |b: u8| keccak256([claim, &[b]].concat()).0;
+                [&h(0)[..], &h(1)[..8]].concat()
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct PcsFrame {
     claims: Vec<Vec<u8>>,
+    /// Its payloads' kind, [`Payload::Keccak256`] by default.
+    pub payload: Payload,
     /// The payloads the contract reads as public data (π2's, of π1's claims hashed in its circuit), not as a claim's
     /// check: [`Outcome::claims`] leaves their reads out.
     pub read: Vec<usize>,
@@ -98,6 +133,7 @@ impl Default for PcsFrame {
     fn default() -> Self {
         Self {
             claims: Vec::new(),
+            payload: Payload::Keccak256,
             read: Vec::new(),
             before: Vec::new(),
             mode: DEP_VERIFY_FRAME_MODE,
@@ -115,6 +151,14 @@ impl PcsFrame {
         }
     }
 
+    /// A frame of leanPCS claims ([`Payload::K320`]) declaring these claims (encoded), in order.
+    pub fn k320(claims: impl IntoIterator<Item = Vec<u8>>) -> Self {
+        Self {
+            payload: Payload::K320,
+            ..Self::of(claims)
+        }
+    }
+
     /// Declare a claim (its encoding) as its next payload.
     pub fn declare(&mut self, claim: Vec<u8>) {
         self.claims.push(claim);
@@ -125,10 +169,10 @@ impl PcsFrame {
         &self.claims
     }
 
-    /// Its `data`: its scheme, then each claim's hash.
+    /// Its `data`: its scheme, then each claim's payload.
     pub fn data(&self) -> Vec<u8> {
         let mut data = vec![self.scheme];
-        self.claims.iter().for_each(|claim| data.extend(keccak256(claim).0));
+        self.claims.iter().for_each(|claim| data.extend(self.payload.of(claim)));
         data
     }
 
@@ -195,6 +239,8 @@ pub fn transaction_gas(calldata: &[u8], execution: u64) -> u64 {
 #[derive(Default)]
 struct Running {
     frames: Vec<Frame>,
+    /// The width of a payload of the frame of PCS claims.
+    width: usize,
     /// The payloads read as public data ([`PcsFrame::read`]).
     read: Vec<usize>,
     /// The bytes the last `KECCAK256` hashed.
@@ -247,8 +293,14 @@ fn frame_data_load<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'
             let n = 32.min(data.len() - offset);
             word[..n].copy_from_slice(&data[offset..offset + n]);
         }
-        if offset >= 1 && !running.read.contains(&((offset - 1) / 32)) {
-            let last = running.last.clone();
+        // A claim checked at its payload's first word; a leanPCS claim's last hash was of the claim and its suffix.
+        let width = running.width.max(32);
+        let first_word = offset >= 1 && (width == 32 || (offset - 1) % width == 0);
+        if first_word && !running.read.contains(&((offset - 1) / width)) {
+            let mut last = running.last.clone();
+            if width != 32 {
+                last.pop();
+            }
             running.checked.push(last);
         }
         Some(U256::from_be_bytes(word))
@@ -512,6 +564,7 @@ impl Chain {
             .expect("a transaction");
         RUNNING.set(Running {
             frames: pcs.frames(),
+            width: pcs.payload.width(),
             read: pcs.read.clone(),
             ..Running::default()
         });
