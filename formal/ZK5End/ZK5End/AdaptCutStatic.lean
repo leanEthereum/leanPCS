@@ -18,11 +18,12 @@ data's own fibre sum of the same opening (`fibSum_fake_eq`), and with the masks 
 
 **`StaticSwap`**: for data `D`, the fake data `D'` at a good claim with `v = D(pt)`, one opening (`openRun`: mumbai's
 prover with the committed levels, the opened leaves programmed, `post`) from any state, weighted over `fib L D z o`
-and over `fib L D' z o`, within the bad continuation's weight. This is Theorems 1 and 5 conditioned on the answer:
+and over `fib L D' z o`, within the opening's bad event (`badT`) weighted over both fibres. This is Theorems 1 and 5 conditioned on the answer:
 Lemma 2's coupling `r ↦ r + ρ` with `V(D' − D + ρ) = 0` (the answer kept) carries the first fibre onto the second.
 
 **`openSwap_of_static`**: `MasksInvisibleAt L good → StaticSwap … → OpenSwap … (GZ := Surj)`, and
-**`cutSwap_of_static`**: C1 ≈ C2 within `Pr[bad] + Pr[¬ Surj z]`.
+**`cutSwap_of_static`**: C1 ≈ C2 within the bad events after the prefix in both hybrids (`badCont false`,
+`badCont true`) plus `Pr[¬ Surj z]`.
 -/
 
 open OracleComp OracleSpec Common
@@ -142,24 +143,41 @@ theorem sum_fib_shift (D D' : Fin L.dataDim → K) (z : List E) (o : E) (hs : Su
 
 /-! ### The static swap and `OpenSwap` -/
 
+/-- **A bad event of one opening** of the table `t` (on the commitment `c`, the claim, with the committed levels of
+`w`, from the state given at the run): its probability. -/
+def badP {σ : Type} (badT : SimPre → σ → Commitment → Claim → Array K → StateT SimState ProbComp Bool) (w : SimPre)
+    (st : σ) (c : Commitment) (claim : Claim) (s : SimState) (t : Array K) : ℝ≥0∞ :=
+  Pr{let b ← (badT w st c claim t).run' s}[b = true]
+
 /-- **The static swap on fibres** (Theorems 1 and 5 conditioned on the answer): at every commitment whose point has
 `Surj`, every answer `o`, every good claim on that commitment whose value is the data's at its point, and every
 state, one opening of the data's tables on `fib L D z o` and of the fake data's on `fib L D' z o`
-(`D' = fakeData L pt v`) are within the bad continuation's weight on the data's fibre. -/
+(`D' = fakeData L pt v`) are within the bad event's weight on both fibres. -/
 def StaticSwap (good : List E → Prop) (rev : RevF L) {σ : Type} (D : Fin L.dataDim → K)
     (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
-    (bad : PreOut L σ → StateT SimState ProbComp Bool) : Prop :=
+    (badT : SimPre → σ → Commitment → Claim → Array K → StateT SimState ProbComp Bool) : Prop :=
   ∀ (w : SimPre) (o : E) (st : σ) (c : Commitment) (claim : Claim) (s : SimState), Surj L w.z →
     c = ⟨w.root, o⟩ → good claim.point → claim.point.length ≤ L.n →
     claim.value = tableEval (L.dataOf D).toArray claim.point →
+    let D' := fakeData L claim.point claim.value
+    let B := ∑ r ∈ fib L D w.z o, μm L r * badP badT w st c claim s (L.table D r).toArray +
+      ∑ r ∈ fib L D' w.z o, μm L r * badP badT w st c claim s (L.table D' r).toArray
     (∑ r ∈ fib L D w.z o, μm L r * openP L rev post w st c claim s (L.table D r).toArray ≤
-        ∑ r ∈ fib L (fakeData L claim.point claim.value) w.z o, μm L r *
-          openP L rev post w st c claim s (L.table (fakeData L claim.point claim.value) r).toArray +
-          fibSum L bad D w o (.inr (st, c, claim)) s) ∧
-      (∑ r ∈ fib L (fakeData L claim.point claim.value) w.z o, μm L r *
-          openP L rev post w st c claim s (L.table (fakeData L claim.point claim.value) r).toArray ≤
-        ∑ r ∈ fib L D w.z o, μm L r * openP L rev post w st c claim s (L.table D r).toArray +
-          fibSum L bad D w o (.inr (st, c, claim)) s)
+        ∑ r ∈ fib L D' w.z o, μm L r * openP L rev post w st c claim s (L.table D' r).toArray + B) ∧
+      (∑ r ∈ fib L D' w.z o, μm L r * openP L rev post w st c claim s (L.table D' r).toArray ≤
+        ∑ r ∈ fib L D w.z o, μm L r * openP L rev post w st c claim s (L.table D r).toArray + B)
+
+/-- **The bad event after the prefix**, in the hybrid `fake`: at a claim the cut keeps, the bad event of its
+opening (of the hybrid's table). -/
+def badCont (fake : Bool) (good : List E → Prop) {σ : Type} (D : Fin L.dataDim → K)
+    (badT : SimPre → σ → Commitment → Claim → Array K → StateT SimState ProbComp Bool) (x : PreOut L σ) :
+    StateT SimState ProbComp Bool :=
+  if flagOf L good D x = true then pure false
+  else
+    match x.2.1.1, x.2.2 with
+    | .sim _ ys levels z, .inr (st, c, claim) =>
+      badT ⟨ys, levels, x.2.1.2.root, z⟩ st c claim (hybTable L fake D x.1 z c.ood claim)
+    | _, _ => pure false
 
 /-- At a good point the cut reads the data's value only. -/
 theorem flagOf_eq (good : List E → Prop) (hvis : MasksInvisibleAt L good) {σ : Type} (D : Fin L.dataDim → K)
@@ -174,34 +192,46 @@ theorem flagOf_eq (good : List E → Prop) (hvis : MasksInvisibleAt L good) {σ 
   rw [Bool.eq_iff_iff]
   simp [hl]
 
+/-- The hybrid's sums on the data's fibre, moved to the fake data's for `fake = true`. -/
+theorem fibSum_hyb (good : List E → Prop) (hvis : MasksInvisibleAt L good) {σ : Type} (D : Fin L.dataDim → K)
+    (w : SimPre) (o : E) (st : σ) (c : Commitment) (claim : Claim) (s : SimState) (hs : Surj L w.z)
+    (hc : c = ⟨w.root, o⟩) (hg : good claim.point) (hl : claim.point.length ≤ L.n)
+    (hv : claim.value = tableEval (L.dataOf D).toArray claim.point)
+    (k : Bool → PreOut L σ → StateT SimState ProbComp Bool) (G : Array K → ℝ≥0∞)
+    (hk : ∀ fake r, flagOf L good D (preOut L w r o (.inr (st, c, claim))) = false →
+      Pr{let b ← (k fake (preOut L w r o (.inr (st, c, claim)))).run' s}[b = true] =
+        G (hybTable L fake D r w.z c.ood claim)) :
+    fibSum L (k false) D w o (.inr (st, c, claim)) s = ∑ r ∈ fib L D w.z o, μm L r * G (L.table D r).toArray ∧
+    fibSum L (k true) D w o (.inr (st, c, claim)) s = ∑ r ∈ fib L (fakeData L claim.point claim.value) w.z o,
+      μm L r * G (L.table (fakeData L claim.point claim.value) r).toArray := by
+  have hf : ∀ r, flagOf L good D (preOut L w r o (.inr (st, c, claim))) = false := fun r ↦ by
+    rw [flagOf_eq L good hvis D w r o st c claim hc hg hl]
+    simpa using hv
+  refine ⟨Finset.sum_congr rfl fun r _ ↦ by rw [hk false r (hf r)]; rfl, ?_⟩
+  unfold fibSum
+  rw [← sum_fib_shift L D (fakeData L claim.point claim.value) w.z o hs]
+  refine Finset.sum_congr rfl fun r hr ↦ ?_
+  rw [hk true r (hf r), hybTable_true, hc]
+  simp only
+  rw [fixMask_eq_add L D _ w.z o r hr]
+
 /-- **`OpenSwap` from the static swap**, the masks invisible at good points. -/
 theorem openSwap_of_static (good : List E → Prop) (hvis : MasksInvisibleAt L good) (rev : RevF L) {σ : Type}
     (D : Fin L.dataDim → K) (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
-    (bad : PreOut L σ → StateT SimState ProbComp Bool) (h : StaticSwap L good rev D post bad) :
-    OpenSwap L good rev D post bad (surjB L) := by
+    (badT : SimPre → σ → Commitment → Claim → Array K → StateT SimState ProbComp Bool)
+    (h : StaticSwap L good rev D post badT) :
+    OpenSwap L good rev D post (badCont L false good D badT) (badCont L true good D badT) (surjB L) := by
   classical
   intro w o st c claim s hz hc hg hl
   have hs : Surj L w.z := by simpa [surjB] using hz
   by_cases hv : claim.value = tableEval (L.dataOf D).toArray claim.point
-  · have hf : ∀ r, flagOf L good D (preOut L w r o (.inr (st, c, claim))) = false := fun r ↦ by
-      rw [flagOf_eq L good hvis D w r o st c claim hc hg hl]
-      simpa using hv
-    have e₀ : fibSum L (hybCont L false good rev D post) D w o (.inr (st, c, claim)) s =
-        ∑ r ∈ fib L D w.z o, μm L r * openP L rev post w st c claim s (L.table D r).toArray := by
-      unfold fibSum
-      refine Finset.sum_congr rfl fun r _ ↦ ?_
-      rw [hybCont_eq_open L false good rev D post w r o st c claim (hf r)]
-      rfl
-    have e₁ : fibSum L (hybCont L true good rev D post) D w o (.inr (st, c, claim)) s =
-        ∑ r ∈ fib L (fakeData L claim.point claim.value) w.z o, μm L r *
-          openP L rev post w st c claim s (L.table (fakeData L claim.point claim.value) r).toArray := by
-      unfold fibSum
-      rw [← sum_fib_shift L D (fakeData L claim.point claim.value) w.z o hs]
-      refine Finset.sum_congr rfl fun r hr ↦ ?_
-      rw [hybCont_eq_open L true good rev D post w r o st c claim (hf r), hybTable_true, hc,
-        fixMask_eq_add L D _ w.z o r hr]
-      rfl
-    rw [e₀, e₁]
+  · obtain ⟨e₀, e₁⟩ := fibSum_hyb L good hvis D w o st c claim s hs hc hg hl hv
+      (fun fake ↦ hybCont L fake good rev D post) (openP L rev post w st c claim s)
+      fun fake r hf ↦ by rw [hybCont_eq_open L fake good rev D post w r o st c claim hf]; rfl
+    obtain ⟨b₀, b₁⟩ := fibSum_hyb L good hvis D w o st c claim s hs hc hg hl hv
+      (fun fake ↦ badCont L fake good D badT) (badP badT w st c claim s)
+      fun fake r hf ↦ by simp only [badCont, hf, Bool.false_eq_true, ite_false]; rfl
+    rw [e₀, e₁, b₀, b₁]
     exact h w o st c claim s hs hc hg hl hv
   · have hf : ∀ r, flagOf L good D (preOut L w r o (.inr (st, c, claim))) = true := fun r ↦ by
       rw [flagOf_eq L good hvis D w r o st c claim hc hg hl]
@@ -214,18 +244,20 @@ theorem openSwap_of_static (good : List E → Prop) (hvis : MasksInvisibleAt L g
     rw [e₀, e₀]
     exact ⟨zero_le, zero_le⟩
 
-/-- **C1 ≈ C2 from the static swap on fibres**: within the bad continuation's probability plus the probability
-that the commitment's point is not `Surj`. -/
+/-- **C1 ≈ C2 from the static swap on fibres**: within the two hybrids' bad events after the prefix plus the
+probability that the commitment's point is not `Surj`. -/
 theorem cutSwap_of_static (good : List E → Prop) (hvis : MasksInvisibleAt L good) (rev : RevF L) {σ : Type}
     (D : Fin L.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
     (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool)
-    (bad : PreOut L σ → StateT SimState ProbComp Bool) (h : StaticSwap L good rev D post bad) (E₀ : Edges) :
+    (badT : SimPre → σ → Commitment → Claim → Array K → StateT SimState ProbComp Bool)
+    (h : StaticSwap L good rev D post badT) (E₀ : Edges) :
     Within (adaptHyb L false good rev D mid post E₀) (adaptHyb L true good rev D mid post E₀)
-      (Pr{let b ← (preOne L true D mid >>= bad).run' (E₀, [])}[b = true] +
+      (Pr{let b ← (preOne L true D mid >>= badCont L false good D badT).run' (E₀, [])}[b = true] +
+        Pr{let b ← (preOne L true D mid >>= badCont L true good D badT).run' (E₀, [])}[b = true] +
         Pr{let ws ← (simCommitPre L.n).run (E₀, [])}[surjB L ws.1.z = false]) :=
-  cutSwap_of_openSwap L good rev D mid post bad (surjB L)
-    (openSwap_of_static L good hvis rev D post bad h) E₀
+  cutSwap_of_openSwap L good rev D mid post _ _ (surjB L)
+    (openSwap_of_static L good hvis rev D post badT h) E₀
 
 end
 
