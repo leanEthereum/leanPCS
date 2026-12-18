@@ -22,7 +22,8 @@ that *chose* its fake data among all data with the claim's value could choose th
 * **The simulator factors through the statement and these two functions.** `simulator5With fd ms` is the simulator
   with the fake-data and mask-shift functions as parameters, a function of the statement only (its type); every
   other step is the honest prover's and verifier's code (`commitmentWith`, `levelsM`, `oodPointWith`,
-  `Chain.squeezeWith`, `reduceWith5`, `proveClaimWith`) on the statement, the public index and the model's coins.
+  `Chain.squeezeWith`, `reduceWith5`, `proveClaimWith`) on the statement, the public index and the model's coins,
+  and the opened leaves read off the simulated proof (`revOpen`), whose chains it programs after the proof.
   **`simulator5_eq_with`**: `simulator5 = simulator5With fakeData maskShift` (definitionally).
 -/
 
@@ -134,8 +135,9 @@ def simOpenWith (fd : FakeDataFn) (ms : MaskShiftFn) (h : Hd5) (c : Commitment) 
   | .sim μ ys levels z => do
     let table ← liftSim (fakeTableWith fd ms (layoutOf μ) claim z c.ood)
     let word := stackWordFast μ logInvRate table
-    programLeaves (2 ^ height μ) word ys
-    proveClaimWith simPerm nonceFuel ⟨height μ, word, levels.toArray⟩ table c claim
+    let o ← proveClaimWith simPerm nonceFuel ⟨height μ, word, levels.toArray⟩ table c claim
+    programOpened word ys (revList (layoutOf μ) (revOpen (layoutOf μ) levels.toArray (c, claim) o))
+    return o
 
 /-- **The simulator template**: `simulator5`'s body with the fake-data and mask-shift functions as parameters. A
 function of the statement only; every step but the two functions is the honest prover's or verifier's code on the

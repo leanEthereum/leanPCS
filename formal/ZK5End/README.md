@@ -10,8 +10,9 @@ WP-P of [`docs/LEAN_V5Z_PLAN.md`](../../docs/LEAN_V5Z_PLAN.md) §2(e). Build:
   `Proof5`), the simulator's model `progOracle` (the lazily sampled permutation with programmed edges behind its own,
   `MerkleHide.permWith`), the plain PCS simulator (`simCommit`: fresh level-0 chain answers, the tree over their
   digests, the out-of-domain point from the root; `simOpen`: a table of the layout with the claim's value and the
-  committed answer, its mask uniform on the answer's fibre, every leaf's chain programmed, then mumbai's honest
-  prover with the committed levels), the hybrids `hyb5 simW simT`, and **`simulator5`** in v5z's transcript order.
+  committed answer, its mask uniform on the answer's fibre, mumbai's honest prover with the committed levels, then
+  **only the opened leaves' chains programmed**, after the proof: `revOpen`'s leaves, read off the proof's Merkle
+  paths against the committed levels, `ZK5End.RevOpen`), the hybrids `hyb5 simW simT`, and **`simulator5`** in v5z's transcript order.
 - **`ZK5End.Solve`**, **`ZK5End.Explicit`**: the simulator makes no choice. `fakeData` and `maskShift` are explicit
   linear solves (`Solve.solveLin`: a greedy scan keeps at most three coordinates whose weights are independent, then
   the unique solution on them, `fakeData_unique`, `maskShift_unique`), meeting their specifications (`fakeData_spec`,
@@ -98,7 +99,7 @@ and `StepW` (`AdaptiveSimW2`) reduce to at `tLayout` and `wLayout`:
   adaptive opening of a good claim, no flag term; `FlagStep` bounds the bad claim's probability in the simulated
   world by the real world's plus `εf` (no opening). The bad claims are counted once (`adaptOne_le_cut_add`,
   `adaptCut_le`). `CutCore` is open (the Merkle hybrid of the adaptive game, the table swapped to
-  `fakeData` at the open query, `simOpen`'s programming of every leaf).
+  `fakeData` at the open query; C2 ≈ C3 is proved, `c2c3_W`, `c2c3_T`).
 - **`FlagStep`, proved** (`ZK5End.MerkleTagged`, `FlagGame`, `FlagRun`, `FlagStep`), with no hypothesis on the
   coins: `flagStep_W`, `flagStep_T : FlagStep L good (εFlag L) Qpre` for every `good`, `Qpre`;
   `εFlag L Q = leafBound N + N Q 2^-1088 + 8 N Q / 2^1600 + (Q + qpc n) · hybBeta(N, 3, 2^-896, 2^1344)`
@@ -152,61 +153,19 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   and `fixMask L D' z o r'` of a fresh `r'` (C3) are equal in distribution jointly with any computation of the
   committed answer `o` (the fake data chosen from its output) where the mask's answer map at `z` is onto
   (**`fixMask_swap`**; generic `mask_swap`, `pair_law`: `(mE r, Π r)` and `(mE r, Π r')` have the same law).
-- **C2 ≈ C3 reduced to one opening on a fibre** (`ZK5End.AdaptCutYs`, `AdaptCutAll`, `AdaptCutLeaf`):
-  `within_of_ysClose` splits the simulated prefix as `AdaptCutFib` does, but with the **chain answers averaged over
-  their digests** (`simCommitPre_split`: `sampleYs`, then `commitRest` on `digestsOf ys`; `ysW`), as C3's
-  programming of every leaf needs (an unopened leaf's later chain inputs are hidden only by its chain answers).
-  `c2c3_of_leafSwap`: at a good claim (`MasksInvisibleAt`, `flagOf_eq`) C2's fibre sum is the fake data's fibre sum
-  of `openRun` (`hybCont_fib`), C3's that of **`allRun`** (every leaf programmed, the prover, `post`; `cutCont_fib`:
-  `simOpen`'s fresh mask moved onto the fibre, `sum_fixMask`, `fibMass_eq`, `layoutOf_W`, `layoutOf_T`), so
-  **`Within C2 C3 (ε + Pr[¬ Surj z])`** given **`LeafSwap L good rev post ε`** (the two openings of `L.table D' m`,
-  `m` on `fib L D' z o`, chain answers with digests `d`, within `ε` of the weights' mass). **`c2c3_W`**, **`c2c3_T`**:
-  at `goodW`, `goodT` within `ε + 3 · 2^-128 + εzW Qpre` (`εzT`), from at most `Qpre` edges. `leafSwap_of`:
-  `LeafSwap (ε₁ + ε₂)` from **`ProverSwap ε₁`** (`allRun` against `midRun`: the prover with every leaf programmed
-  against none, every leaf programmed after it) and **`PostSwap ε₂`** (`midRun` against `openRun`: `post` with every
-  leaf programmed against the opened ones).
-- **`ProverSwap` from the prover's first-block hits** (`ZK5End.ProverSwapCost`, `ZK5End.ProverSwap`): `allRun` and
-  `midRun` end in the same state and differ only in the prover's run, against `pImpl (allChains ++ V)` or `pImpl V`
-  (`allP_eq`, `midP_eq`; `run_progOracle_pImpl`: `progOracle` is `LeafProg.pImpl` on its programmed edges), so they
-  are within its expected `openCost` with no leaf opened (`close_run_open`, both ways: `allP_le`, `midP_le`). The
-  prover makes no inverse call (`fwd_prover`) and at most `qpo n` calls (`queryCost_prover`, any `n`), so that cost
-  splits (`openCost_le`) into **the first-block hits** (`startCost`: a call at `start (row i)`, a function of the mask
-  alone) and **the chain answers' cost** (`yCost`: later chain inputs, fresh answers on chain answers), which the
-  prover never reads: averaged over the answers with the given digests it is at most
-  `βK N = N (3 · 2^-1600) + N (3 · 2^-1600 + 2^-1344)` a call (`sum_yCost_le`; `tsum_ysW`: `ysDist` is uniform on the
-  arrays of `N` rows of four states, so `ysW` is a constant weight on WP-H's `ysSet`). **`proverSwap_of`**:
-  `StartFree L good δ → ProverSwap L good post (δ + qpo n · βK 2^(height n))`; **`proverSwap_W'`**,
-  **`proverSwap_T'`**: `δ + 2^-1273` (`qpo_betaK_le`: `qpo n ≤ qp 28 < 2^46`, `βK 2^23 ≤ 2^-1319`);
-  `leafSwap_of_startFree`: `LeafSwap (δ + qpo n · βK + ε₂)` with `PostSwap ε₂`.
-- **`PostSwap` from the prover's output classes** (`ZK5End.PostSwapAvg`, `ZK5End.PostSwap`, `ZK5End.PostSwapView`):
-  `midRun` and `openRun` are the prover's run from `s` (`proverRun`, an output `x = (o, E, V)`), then `post st o`
-  under `pImpl (allChains ++ V)` or `pImpl (openChains (rev (c, claim) o) ++ V)` from `E` (`midP_eq`, `openP_eq`,
-  `accP`). Disintegrated over the prover's outputs (`LeafProg.avg_post_le`): on each **class** (the fibre's masks
-  weighted by `μm m · Pr[proverRun m = x]`) and each value of the opened chain answers (`ysSet`), `avg_open` costs
-  `Q · β`; a set `B` of outputs of mass `δ` costs `δ`. **`PostClasses L good rev p δ`**: off `B`, the opened rows are
-  constant on each class and each unopened leaf's first input takes any value on at most `p` of the class's weight.
-  **`postSwap_of_classes`**: `PostClasses L good rev p δ` and `post` of `≤ Q` calls of `π`, `π⁻¹` give
-  `PostSwap L good rev post (Q · hybBeta KeccakState (nLeaves L) 3 p 2^1344 + δ)`; **`postSwap_W`**,
-  **`postSwap_T`** (`p = pBlock`): **`ε₂ = Q · εPostW + δ`**, `Q · εPostT + δ`, `εPostW = 2^21 (2^-1088 + 6 · 2^-1600
-  + 2^-1344)`, `εPostT` the same with `2^23`. **`postClasses_of_view`** (`PostSwapView`): `PostClasses` at `pBlock`
-  from **`ViewClasses L good rev δ`**: off `B`, the opened rows constant on each class, and `Pr[proverRun m = x]` and
-  the fibre functions of the level-0 view (`V5zCore.view`) at some coins with (V5) (`BlockFree`) at every unopened
-  leaf (`sum_start_le_of_view`: WP-F's `card_firstBlock` view class by view class); `postSwap_W_view`,
-  `postSwap_T_view`.
-- **Left**: **`StartFree L good δ`** (`ProverSwap`'s hypothesis): averaged over the masks of the fibre, the expected
-  number of the prover's calls at a leaf's first input `start (row i)` (the zero state with the leaf's first `17`
-  words), along its run against `pImpl V` from `E₀`, is at most `δ`, for every state `(E₀, V)`. Its calls depend on the
-  table through its messages, so the per-call `N · pBlock` (`sum_class_start_le`) needs the first blocks'
-  unpredictability given the prover's view (WP-H's history sets for this opening, as `PostSwap`'s `hunpred`); and
-  `StartFree`, like `ProverSwap`, is asked at every state: at an `E₀` that answers the prover's first transcript calls
-  with zero-capacity states, a hit is a linear coincidence between a prover message and a leaf's first block over the
-  fibre, not a `2^-1088` event.
-  `ViewClasses L good rev δ` (`PostSwap`'s hypothesis): the prover's output law a function of the view at its coins
-  (PlainZkTable's `ProverFacts.full` for the run from a simulator state: the run is deterministic given the
-  permutation's answers, recorded in the output's edges), the output showing the opened rows (`ProverFacts.reveal`),
-  the bad coins (`BadStar`) as `B` of mass `δ`. Like `StartFree`, `PostSwap` and `ViewClasses` are asked at every
-  state `(E₀, V)`: an adversarial `E₀` may fix the coins the prover draws before reading the table (bad ones among
-  them), so `δ` small for every `E₀` needs the same restriction of the states.
+- **C2 ≈ C3, proved** (`ZK5End.AdaptCutAll`): `simOpen` programs, after the proof, the leaves `revOpen` reads off
+  it, the order C2 (`hybOpen`) has at `rev = revOpen L`, so the two differ only in the mask: C2's `fixMask` of the
+  commitment's own `r`, C3's of a fresh `r'`. `within_of_ysClose` splits the simulated prefix; at a good claim
+  (`MasksInvisibleAt`, `flagOf_eq`) both fibre sums are the fake data's fibre sum of `openRun` at `revOpen L`
+  (`hybCont_fib`; `cutCont_fib`: the fresh mask moved onto the fibre, `sum_fixMask`, `fibMass_eq`, `layoutOf_W`,
+  `layoutOf_T`), so they are equal (`fibSum_c2_c3`) and **`c2c3`**: `Within C2 C3 Pr[¬ Surj z]`. **`c2c3_W`**,
+  **`c2c3_T`**: at `goodW`, `goodT`, `rev = revOpen`, within `3 · 2^-128 + εzW Qpre` (`εzT`), from at most `Qpre`
+  edges. No leaf-programming error.
+- **Superseded, unused by the chain** (they compared the earlier `simOpen`, which programmed every leaf before the
+  prover, with C2; kept building): `LeafSwap` (`AdaptCutAll`), `leafSwap_of` (`AdaptCutLeaf`), `ProverSwap`,
+  `StartFree` (`ProverSwapCost`, `ProverSwap`), `PostSwap`, `PostClasses`, `ViewClasses` (`PostSwapAvg`, `PostSwap`,
+  `PostSwapView`), `allRun`, `midRun`. `StartFree` needed a Schwartz–Zippel argument against adversarial start
+  states; the new `simOpen` removes it from `CutCore`.
 
 **`CutCore`'s middle hybrid, C1 ≈ C2** (`adaptHyb L false` against `adaptHyb L true`; `ZK5End.AdaptCutStatic`,
 `AdaptCutDrive`, `AdaptCutFrozen`, `AdaptCutMid`, `AdaptCutRel`):
@@ -274,13 +233,18 @@ tree over fresh leaf digests, `simCommitPre`, under `progOracle` with no program
 to `challengePhase5` (the root a fresh permutation output, as a tracked query) is needed before `PhaseGood5` follows
 at `εSinK + εfs5 +` the out-of-domain points' bad mass.
 
-**`NoConfBoundW`, discharged** (`ZK5End.NoConfW`): in `W`'s step, `T`'s programmed leaves (`vOf`) conflict with the
-run's edges or `W`'s programmed ones with probability at most `κW Q = (Q + cW)(2^23 · |E| · c64^17 + 2^23 · 8 · c64^8)`
-(`κW_le`: `≤ (Q + 2^48) · 2^-485`), `noConfBoundW : NoConfBoundW qoT κW`. A conflict is a chain answer's capacity
-(lanes `17 … 24`) on an edge, or a leaf's first block on an edge's input (`conf_cases`). The capacities are deferred:
-XORing a uniform shift into one chain answer's capacity keeps the chain answers' law and digests, so the run's law
-(`run_shift`: `tCommit_deq`, the congruence `bodyX_deq` and the naturality `bodyX_map`); averaged over the shift, `2 · L ·
-2^-512` an answer (`capBad_le`). The fake table is drawn last (`bodyX_bindK`), its mask uniform up to the answer's
-`2^192` values and every leaf's first block onto `K^17` from it (`blockFreeT`): `L · 2^192 · 2^-1088` a leaf
-(`startBad_le`). **`stepW_closed`**: `StepW (fun Q ↦ epsW ε κW (4 Q + QrWT) + δT)` from `C5.WiringCheck5` and
-`AdaptOne wLayout goodW ε` alone.
+**`NoConfBoundW` from the opened leaves' first blocks** (`ZK5End.NoConfW`): in `W`'s step, `T`'s simulated opening
+runs `T`'s prover on the fake table (in `bodyX`, `postPre`), then programs the opened leaves (`vOf`: `revOpen`'s
+leaves' chains, at most `4 · 2^23` edges, `length_vOf`); they conflict with the run's edges or `W`'s programmed ones
+with probability at most `κW ρ Q = ρ (Q + cW) + (Q + cW) · 2^23 · 8 · c64^8` (`κW_le`: `≤ ρ (Q + cW) + (Q + 2^48) ·
+2^-486`), **`noConfBoundW_of_start : StartBoundW ρ → Monotone ρ → NoConfBoundW qoT (κW ρ)`**. A conflict is a chain
+answer's capacity (lanes `17 … 24`) on an edge, or an opened leaf's first block on an edge's input (`StartBad`,
+`conf_cases`). The capacities are deferred: XORing a uniform shift into one chain answer's capacity keeps the chain
+answers' law and digests, so the run's law (`run_shift`: `tCommit_deq`, the congruence `bodyX_deq` and the
+naturality `bodyX_map`; `T`'s prover and `revOpen` read the levels only); averaged over the shift, `2 · L · 2^-512`
+an answer (`capBad_le`). **Left: `StartBoundW ρ`** (the first blocks): the fake table is no longer drawn last, `T`'s
+prover runs on it before the programming, so its calls (functions of the table) must not hit an opened leaf's first
+input (a Schwartz–Zippel bound over the folding challenges, about `2^42` pairs at `2^-190`); the environment's edges,
+drawn before the table, cost `|E| · 2^-1088` a leaf and an edge (`prEvent_start_le`, kept). **`stepW_closed`**:
+`StepW (fun Q ↦ epsW ε (κW ρ) (4 Q + QrWT) + δT)` from `C5.WiringCheck5`, `AdaptOne wLayout goodW ε` and
+`StartBoundW ρ` (`ρ` monotone).

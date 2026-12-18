@@ -32,9 +32,9 @@ a bad or long claim cut (`flagOf`, verdict `false`), then at a good claim (`hybC
   programmed) and the bad coins;
 * `adaptHyb false ≈ adaptHyb true` (C1 ≈ C2): the mask bijection `r ↦ fixMask` at good coins (Theorems 1 and 5
   conditioned on the answer, `ZK_PLAIN_WHIR.md` §4);
-* `adaptHyb true ≈ adaptCut true` (C2 ≈ C3): every leaf programmed (`programLeaves N = programOpened (List.range N)`,
-  `programLeaves_eq`) instead of the opened ones, and `simOpen`'s fresh mask instead of `fixMask` of the
-  commitment's.
+* `adaptHyb true ≈ adaptCut true` (C2 ≈ C3): `simOpen` programs the same leaves in the same order (`revOpen`'s,
+  after the prover), so at `rev = revOpen L` only `simOpen`'s fresh mask differs from `fixMask` of the commitment's
+  (`AdaptCutAll`: equal on each fibre).
 
 `adaptHyb_eq` and `adaptCut_eq` give both experiments as the common prefix bound to a continuation, so neighbouring
 hybrids compare continuations pointwise.
@@ -60,19 +60,9 @@ the positions (WHIR samples them from the transcript), so the leaves are read of
 abbrev RevF : Type :=
   Array (Array Digest) → Commitment × Claim → Option Compile.Proof → Finset (Fin (PlainZkTable.nLeaves L))
 
-/-- **Program the chains of the leaves `R`** of the word `word` onto the chain answers `ys` (the first of `R`
-first). -/
-def programOpened (word : Compile.Word) (ys : Array (Array KeccakState)) (R : List ℕ) : StateT SimState ProbComp Unit :=
-  modify fun s ↦ (s.1, R.flatMap
-    (fun i ↦ MerkleHide.KeccakLeaf.keccakChain.edges (word i) (ysAt ys i)) ++ s.2)
-
-/-- `simOpen`'s programming of every leaf is `programOpened` on all of them. -/
+/-- `programLeaves` (every leaf) is `programOpened` on all of them. -/
 theorem programLeaves_eq (N : ℕ) (word : Compile.Word) (ys : Array (Array KeccakState)) :
     programLeaves N word ys = programOpened word ys (List.range N) := rfl
-
-/-- **The leaves of a set**, in increasing order, as indices. -/
-def revList (R : Finset (Fin (PlainZkTable.nLeaves L))) : List ℕ :=
-  ((List.finRange (PlainZkTable.nLeaves L)).filter (· ∈ R)).map Fin.val
 
 /-- **The opened table**: the real `L.table D r` (`fake = false`), or the fake data at the claim with the mask
 `r` moved onto the answer `o` at `z` (`fake = true`, `fixMask`). -/
