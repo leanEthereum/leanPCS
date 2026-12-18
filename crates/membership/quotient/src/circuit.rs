@@ -1,8 +1,8 @@
 // Part of this repository. Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
 // PCS-openings-aggregation, commit 651453c6, crates/flock/src/quotient/circuit.rs: the wiring is the same; the
 // gate (one χ on bits instead of a full adder on GF(4)), the Keccak-256 statement, the anchors with the packing of
-// the public words and the random rows' shapes are new; the gate's roles swapped (`docs/membership/PROTOCOL.md`, so
-// that the verifier needs three of the row's values at `t`, not four). MIT OR Apache-2.0; see AGENTS.md.
+// the public words and the random rows' shapes are new; the gate's roles swapped (`docs/membership/PROTOCOL.md`).
+// MIT OR Apache-2.0; see AGENTS.md.
 //! Rows of one gate and the permutation that wires them, and the circuit of the membership statement.
 //!
 //! **The gate.** A row has four cells, `X, Y, C, V`, and says `V = Y + C + X·C`. On bits that is
@@ -11,10 +11,8 @@
 //! `v = v + v + v^2`, that is `v^2 = v`. Every other row reads constants or rows before it, and the gate sends
 //! bits to bits: by induction every cell is a bit, and the one the circuit computes.
 //!
-//! The product is of the row's first cell `X` (role 0, the cell the copy argument reads at `t`) and `C` (role 2), the
-//! rest is `V + Y`: the verifier needs the row's values at `t` only through `X`, `C` and `V + Y`, three linear forms
-//! of the row's four polynomials that one claim of the witness table bound in the earlier protocol
-//! (`docs/membership/PROTOCOL.md`; v5z, [`crate::v5z`], relabels the circuit on the half domain).
+//! The product is of the row's first cell `X` (role 0) and `C` (role 2), the rest is `V + Y`. v5z ([`crate::v5z`])
+//! relabels the circuit on the half domain.
 //!
 //! **The public values** are eight `K`-words ([`crate::statement::Statement::words`]), each packed from its 64
 //! bits by 63 rows of Horner's rule (`(X, Y, C) = (3, b, acc)`: `V = b + 2 acc`, `2` the generator of `K`'s
@@ -24,11 +22,14 @@
 //! `(0, 1, 1)` and `(0, 3, 3)`. The verifier pins the anchors' `C` cells to those values ([`anchor_cell`],
 //! [`crate::v5z::verifier`]), which pins every cell on their cycles.
 //!
-//! **Every cycle of more than one cell holds a cell that is neither a row's first (`X`) cell nor a pinned one**,
-//! outside the random rows ([`Circuit::errors_have_their_own_poles`], which the earlier protocol's index asserted; v5z's
-//! condition: [`crate::v5z::circuit::pole_condition_holds`]): the protocol's soundness needs it. A row's output cycle holds its `V` cell; the zero's holds the anchors'
-//! `Y` cells; the one's and the three's hold their anchors' `Y` cells, which is why those anchors read their constant
-//! twice. No random row carries the condition.
+//! **Soundness** asks a condition of the wiring, v5z's pole condition
+//! ([`crate::v5z::circuit::pole_condition_holds`]), which the membership circuit meets.
+//!
+//! **The random rows**, the last [`RANDOM_ROWS`], are rows of two free cells ([`Src::Free`], each its own cycle), of
+//! three shapes in turn ([`RandomShape`]). The earlier membership protocol (`docs/membership/PROTOCOL.md`) filled
+//! them with random words; v5z makes them, as every row from [`Circuit::used_rows`] on, padding rows
+//! ([`crate::v5z::circuit`]). They stay in the circuit's wiring, which its Lean transcription reads
+//! (`examples/dump_circuit.rs`).
 
 use primitives::field::F64;
 use primitives::hash::{PI, RC, RHO, ROUNDS, STATE_LANES};
@@ -60,16 +61,10 @@ pub fn anchor_values(words: &[F64; PUBLIC_WORDS]) -> [F64; PUBLIC_ROWS] {
 /// The membership circuit's rows: `2^LOG_ROWS`.
 pub const LOG_ROWS: usize = 22;
 
-/// The **random rows**: idle rows the builder turns into rows of two free cells ([`Src::Free`], each its own cycle),
-/// the last ones of the circuit, of three shapes in turn ([`RandomShape`]): `(0, r, s, r +
-/// s)`, `(s, r, 0, r)`, `(1, r, s, r)`. A witness leaves them zero; the prover fills each with two fresh random
-/// values ([`Circuit::randomize`], `PROTOCOL.md`, "Zero knowledge"), which every cell of the row depends on affinely: they make the
-/// witness table's evaluations and out-of-domain answer uniform, and its root hide.
+/// The random rows ([`self`]): idle rows the builder turns into rows of two free cells, the last ones of the circuit.
 pub const RANDOM_ROWS: usize = 16;
-/// The random words a proof draws for them.
-pub const RANDOM_WORDS: usize = 2 * RANDOM_ROWS;
 
-/// The shapes of the random rows, `(X, Y, C, V)` for the words `(r, s)`.
+/// The shapes of the random rows, `(X, Y, C, V)` for the words `(r, s)`; a witness leaves them zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomShape {
     /// `(0, r, s, r + s)`.
@@ -93,15 +88,6 @@ impl RandomShape {
             Self::Pass => (Src::One, Src::Free, Src::Free),
         };
         Row { x, y, c }
-    }
-
-    /// The row's four cells for its words.
-    pub fn cells(self, r: F64, s: F64) -> [F64; 4] {
-        match self {
-            Self::Sum => [F64::ZERO, r, s, r + s],
-            Self::Select => [s, r, F64::ZERO, r],
-            Self::Pass => [F64::ONE, r, s, r],
-        }
     }
 }
 
@@ -377,49 +363,6 @@ pub fn read(v: &[u8], src: Src) -> u8 {
 }
 
 impl Circuit {
-    /// The [`RANDOM_ROWS`] rows, from the last: the `k`-th is of shape [`RandomShape::of`]`(k)`.
-    pub fn random_rows(&self) -> Vec<usize> {
-        (self.rows.len() - RANDOM_ROWS..self.rows.len()).rev().collect()
-    }
-
-    /// Whether every cycle of the wiring but a lone cell's holds a cell that is neither a row's first (`X`) cell nor
-    /// a pinned one ([`anchor_cell`]), nor a cell of a random row: what the protocol's soundness asks of the circuit,
-    /// independently of the rows that make it zero knowledge. The protocol's identity sets the sum's polynomial, at
-    /// the `X` cells and the pinned ones, to the logarithmic derivative plus a multiple of the gate's or the pin's
-    /// error over `d d'`; walking a cycle from a cell of neither kind, each error is then the only term with a pole on
-    /// the line of its cell, so the sum vanishes identically in `α, β` only if every error is zero
-    /// (`docs/membership/PROTOCOL.md`).
-    pub fn errors_have_their_own_poles(&self) -> bool {
-        let pinned = |cell: usize| cell % 4 == 2 && cell / 4 < PUBLIC_ROWS;
-        let mut random = vec![false; self.rows.len()];
-        self.random_rows().into_iter().for_each(|r| random[r] = true);
-        let mut seen = vec![false; self.sigma.len()];
-        for start in 0..self.sigma.len() {
-            if seen[start] {
-                continue;
-            }
-            let (mut at, mut len, mut free) = (start, 0, false);
-            while !seen[at] {
-                seen[at] = true;
-                len += 1;
-                free |= at % 4 != 0 && !pinned(at) && !random[at / 4];
-                at = self.sigma[at] as usize;
-            }
-            if len > 1 && !free {
-                return false;
-            }
-        }
-        true
-    }
-
-    /// Fill the random rows of `cells` with `words`, two a row (`PROTOCOL.md`, "Zero knowledge").
-    pub fn randomize(&self, cells: &mut [F64], words: &[F64; RANDOM_WORDS]) {
-        for (k, r) in self.random_rows().into_iter().enumerate() {
-            let row = RandomShape::of(k).cells(words[2 * k], words[2 * k + 1]);
-            cells[4 * r..4 * r + 4].copy_from_slice(&row);
-        }
-    }
-
     pub fn n_inputs(&self) -> usize {
         self.inputs.len()
     }
@@ -616,7 +559,6 @@ mod tests {
         let statement = secret.statement();
         let cells = circuit.cells(&membership_inputs(&secret));
         assert_eq!(circuit.check_k(&cells), Ok(()));
-        assert!(circuit.errors_have_their_own_poles());
         let pinned = anchor_values(&statement.words());
         for (k, &value) in pinned.iter().enumerate() {
             assert_eq!(cells[anchor_cell(k)], value, "anchor {k}");
@@ -628,8 +570,8 @@ mod tests {
         let packing = |r: usize| (start..start + len).contains(&r);
         let mut is_input = vec![false; n];
         circuit.inputs.iter().for_each(|&r| is_input[r as usize] = true);
-        let random = circuit.random_rows();
-        assert_eq!(random, (n - RANDOM_ROWS..n).rev().collect::<Vec<_>>());
+        // The random rows, from the last: the `k`-th of shape `RandomShape::of(k)`.
+        let random: Vec<usize> = (n - RANDOM_ROWS..n).rev().collect();
         for (r, row) in circuit.rows.iter().enumerate() {
             let sources = [row.x, row.y, row.c];
             if is_input[r] {

@@ -52,43 +52,12 @@ impl Commitment {
 /// of the words kept and every zero lane out of the encodes (`pcs_claim::commit`: the root, the out-of-domain answer
 /// and every opening are the whole table's); [`Committed::words`] are the lanes kept.
 pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
-    #[allow(unused_mut)]
-    let mut committed = pcs_claim::commit(words, keep_codeword);
-    #[cfg(test)]
-    if let Some(z) = fixed_ood_point(committed.n) {
-        committed.commitment.ood = pcs_claim::evaluate_lanes(committed.words(), &z);
-    }
-    committed
+    pcs_claim::commit(words, keep_codeword)
 }
 
 /// [`commit`] of fresh words ([`pcs_claim::FreshWords`]: zero but where written), every lane kept.
 pub fn commit_fresh(words: pcs_claim::FreshWords, keep_codeword: bool) -> Committed {
-    #[allow(unused_mut)]
-    let mut committed = pcs_claim::commit_fresh(words, keep_codeword);
-    #[cfg(test)]
-    if let Some(z) = fixed_ood_point(committed.n) {
-        committed.commitment.ood = pcs_claim::evaluate_lanes(committed.words(), &z);
-    }
-    committed
-}
-
-#[cfg(test)]
-thread_local! {
-    /// Test-only: out-of-domain points in place of the root-derived ones (the hiding test fixes every challenge,
-    /// these included, to see the revealed scalars as a function of the prover's randomness): the seed, and the
-    /// count of commitments made since it was set, which picks the point.
-    pub(crate) static FIXED_OOD: std::cell::RefCell<Option<(u64, u64)>> = const { std::cell::RefCell::new(None) };
-}
-
-#[cfg(test)]
-fn fixed_ood_point(n: usize) -> Option<Vec<F192>> {
-    FIXED_OOD.with(|fixed| {
-        let mut fixed = fixed.borrow_mut();
-        let (seed, count) = fixed.as_mut()?;
-        let mut rng = primitives::test_rng::Rng::new(*seed ^ (*count << 32) ^ n as u64);
-        *count += 1;
-        Some((0..n).map(|_| F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64())).collect())
-    })
+    pcs_claim::commit_fresh(words, keep_codeword)
 }
 
 /// The table's multilinear at `point`: of the `2^n` words (`n = point.len()`) whose leading whole lanes are `words`

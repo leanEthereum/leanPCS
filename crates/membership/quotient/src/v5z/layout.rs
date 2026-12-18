@@ -96,14 +96,6 @@ pub fn kernel_index(m: usize, f: usize, a: usize, g: usize, x: usize) -> usize {
 /// The slot holding limb `l` of a coefficient: limbs `0, 1, 2` at `f = 0, 2, 1`.
 pub const LIMB_SLOT: [usize; 3] = [0, 2, 1];
 
-/// `T`'s data polynomials, three `K`-limbs each: `q`'s two digits (`A_0`, `A_1`: `q[l][..n']`, `q[l][n'..]`), `P`'s
-/// digit 0 (`B_0`, `p[l]`), `P`'s digit 1 the constant `B_1 = b1`.
-pub struct TData<'a> {
-    pub q: [&'a [F64]; 3],
-    pub p: [&'a [F64]; 3],
-    pub b1: [F64; 3],
-}
-
 /// A data column of `T`: limb slot `f` at `a = 0` of the groups `g0 .. g0 + count`, a run of `2^{x''bits}` words a
 /// group; its word `j` is word `j mod 2^{x''bits}` of group `g0 + j / 2^{x''bits}`'s run. `q`'s digit `d`'s limb
 /// `l` is [`LIMB_SLOT`]`[l]` of the groups `8 d .. 8 d + 8`, `P`'s digit 0's of the groups `16 .. 24`.
@@ -178,36 +170,6 @@ pub fn put_b1(m: usize, t: &mut [F64], b1: [F64; 3]) {
     for (l, &f) in LIMB_SLOT.iter().enumerate() {
         t[kernel_index(m, f, 0, 16 + 8, 0)] = b1[l];
     }
-}
-
-/// `T` in the kernel layout with partner lanes ([`self`]): `2^(m+4)` fresh words, the data copied in, the masks
-/// from stream [`STREAM_T`]. The prover writes its data in place instead ([`data_columns`], then [`kernel_masks`]):
-/// the same table.
-pub fn kernel_table(m: usize, data: &TData, key: &[u8; 32]) -> pcs_claim::FreshWords {
-    assert_eq!(data.p[0].len(), 1 << (m - 1));
-    assert!(data.q.iter().all(|q| q.len() == 2 << (m - 1)));
-    let np = data.p[0].len();
-    let mut table = pcs_claim::FreshWords::new(1 << (m + 4));
-    {
-        // SAFETY: `table` outlives the columns, of distinct slots and groups.
-        let [q0, q1, p] = unsafe { data_columns(table.as_mut_ptr(), m) };
-        let sources: [[&[F64]; 3]; 3] = [
-            std::array::from_fn(|l| &data.q[l][..np]),
-            std::array::from_fn(|l| &data.q[l][np..]),
-            data.p,
-        ];
-        for (cols, src) in [q0, q1, p].iter().zip(&sources) {
-            let cols: Vec<&Column> = cols.iter().collect();
-            fill_columns(&cols, 1 << 16, |start, outs| {
-                for (out, s) in outs.iter_mut().zip(src) {
-                    out.copy_from_slice(&s[start..start + out.len()]);
-                }
-            });
-        }
-    }
-    put_b1(m, &mut table, data.b1);
-    kernel_masks(m, &mut table, key);
-    table
 }
 
 /// `T`'s masks ([`self`]) on `t`, its data written and every other word zero: the four `a = 1` slots uniform, `μ` at

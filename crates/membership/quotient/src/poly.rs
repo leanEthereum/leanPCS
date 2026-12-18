@@ -14,7 +14,7 @@ const COPY_RUN: usize = 1 << 16;
 
 /// `low(j)`, the lowest power of two in `j > 0`.
 fn low(j: usize) -> usize {
-    j & j.wrapping_neg()
+    j.isolate_lowest_one()
 }
 
 /// `x F` in the novel basis, `F` of `f.len() = 2^k` coefficients: the product's first `2^k` coefficients into `out`,

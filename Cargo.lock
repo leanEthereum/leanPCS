@@ -1242,7 +1242,6 @@ name = "evm"
 version = "0.1.0"
 dependencies = [
  "evm_link",
- "fiat_shamir",
  "pcs_claim",
  "primitives",
  "quotient",
@@ -2288,7 +2287,6 @@ version = "0.1.0"
 dependencies = [
  "bench",
  "fiat_shamir",
- "libc",
  "parallel",
  "pcs",
  "pcs_claim",

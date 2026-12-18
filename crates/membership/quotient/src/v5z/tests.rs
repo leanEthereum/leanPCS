@@ -18,21 +18,21 @@ use crate::statement::Statement;
 use crate::transcript::Proof;
 
 /// A small circuit with the membership statement's shape: `root` is a Keccak-256 of `y`, the input.
-pub(crate) fn toy() -> Circuit {
+fn toy() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
     let digest = b.keccak256_64(&[&x[..], &x[..]].concat());
     b.finish(17, &public_words(&x, &digest))
 }
 
-pub(crate) fn toy_statement(x: &[u8; 32]) -> Statement {
+fn toy_statement(x: &[u8; 32]) -> Statement {
     Statement {
         y: *x,
         root: crate::statement::pair(x, x),
     }
 }
 
-pub(crate) fn toy_cells(circuit: &Circuit, x: &[u8; 32]) -> Vec<F64> {
+fn toy_cells(circuit: &Circuit, x: &[u8; 32]) -> Vec<F64> {
     let inputs: Vec<bool> = (0..256).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect();
     circuit.cells(&inputs)
 }

@@ -1,5 +1,4 @@
-// Part of this repository. The kernels (the columns, `h` by Montgomery's trick on eight lanes, `q` on the coset's
-// halves) are those of `examples/v5_timing.rs`. MIT OR Apache-2.0; see AGENTS.md.
+// Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! v5z's prover (`docs/membership/V5Z.md` §2).
 //!
 //! 1. The cells, the padding rows filled ([`Randomness::padding`]), as two columns `ũ`, `ṽ` over `T'`; their

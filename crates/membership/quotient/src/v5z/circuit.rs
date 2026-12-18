@@ -131,17 +131,17 @@ pub fn rows_vanishing(h: usize) -> Vec<F64> {
     (0..unknowns).map(|k| rows[k][unknowns]).chain([F64::ONE]).collect()
 }
 
-/// `Σ_k τ_k w_k(x)`.
-pub fn eval_linearized(tau: &[F64], x: F64) -> F64 {
-    crate::domain::chain(x, tau.len())
-        .iter()
-        .zip(tau)
-        .fold(F64::ZERO, |acc, (&w, &t)| acc + t * w)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `Σ_k τ_k w_k(x)`.
+    fn eval_linearized(tau: &[F64], x: F64) -> F64 {
+        crate::domain::chain(x, tau.len())
+            .iter()
+            .zip(tau)
+            .fold(F64::ZERO, |acc, (&w, &t)| acc + t * w)
+    }
 
     /// `Z_{R'}` vanishes on `R'` and nowhere else on `T'`'s low points; `τ_0 = Z_{R'}(1)`.
     #[test]

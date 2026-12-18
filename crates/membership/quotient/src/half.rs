@@ -210,23 +210,23 @@ pub fn padded_sigma(circuit: &Circuit) -> Vec<u32> {
     sigma
 }
 
-/// `B(α)` for the errors `errors` (each term's error times its nonzero constant, `Z_{R'}(1)` or `(Z'/Z_{P'})(p)`):
-/// `Σ_t e_t / Π_{c ∈ edges(t)} (α + ℓ(c))(α + ℓ(σ c))`, over `K` (a test of the derivation).
-pub fn errors_part(sigma: &[u32], errors: &[(Term, F64)], alpha: F64) -> F64 {
-    let cells = sigma.len();
-    errors.iter().fold(F64::ZERO, |acc, &(term, e)| {
-        let d = edges(term).into_iter().fold(F64::ONE, |d, c| {
-            d * (alpha + label(c, cells)) * (alpha + label(sigma[c] as usize, cells))
-        });
-        acc + e * d.inv()
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::circuit::{Builder, LOG_ROWS, PUBLIC_WORDS, Src, WORD_BITS, membership};
     use primitives::test_rng::Rng;
+
+    /// `B(α)` for the errors `errors` (each term's error times its nonzero constant, `Z_{R'}(1)` or `(Z'/Z_{P'})(p)`):
+    /// `Σ_t e_t / Π_{c ∈ edges(t)} (α + ℓ(c))(α + ℓ(σ c))`, over `K` (a test of the derivation).
+    fn errors_part(sigma: &[u32], errors: &[(Term, F64)], alpha: F64) -> F64 {
+        let cells = sigma.len();
+        errors.iter().fold(F64::ZERO, |acc, &(term, e)| {
+            let d = edges(term).into_iter().fold(F64::ONE, |d, c| {
+                d * (alpha + label(c, cells)) * (alpha + label(sigma[c] as usize, cells))
+            });
+            acc + e * d.inv()
+        })
+    }
 
     /// A small circuit: XORs, χ's and NOTs of a few inputs, its public words read from them.
     fn small() -> Circuit {
@@ -258,7 +258,7 @@ mod tests {
             .collect()
     }
 
-    /// The labels are `v5_timing`'s relabelling, a bijection of the cells onto `span(β_0 .. β_{m-1})`; a row's cells
+    /// The labels are a bijection of the cells onto `span(β_0 .. β_{m-1})`; a row's cells
     /// are `y, y + γ, y + 1, y + 1 + γ`.
     #[test]
     fn labels_are_a_bijection() {

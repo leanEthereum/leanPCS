@@ -41,14 +41,14 @@ fn stack(rng: &mut Rng, n: usize, n_lanes: usize, pattern: u64) -> Vec<F64> {
             4 => l % 2 == 1,
             5 => l == 0,
             6 => l != 0,
-            _ => rng.next_u64() % 3 == 0,
+            _ => rng.next_u64().is_multiple_of(3),
         };
         if zero {
             words[l * lane..(l + 1) * lane].fill(F64::ZERO);
         }
     }
     // A lane zero but for its last word: not all zero, so not flagged.
-    if pattern == 7 && n_lanes > 1 && rng.next_u64() % 2 == 0 {
+    if pattern == 7 && n_lanes > 1 && rng.next_u64().is_multiple_of(2) {
         let l = rng.next_u64() as usize % n_lanes;
         words[l * lane..(l + 1) * lane].fill(F64::ZERO);
         words[l * lane + lane - 1] = F64(1);
