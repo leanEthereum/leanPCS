@@ -140,10 +140,11 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                 Item::DeclaredLeanClaim(ref words) => {
                     let n = words.point.len();
                     let len = words.claim_len();
-                    // The packing's assumptions that the code fixes: every field an output word; the header's `n`
-                    // one byte; the root's two parts two words (the second's top 8 bytes are ORed into the answer's
-                    // word: the answer is that same word, a slot `root[32..40] || ood`, or another, whose top 8
-                    // bytes the claim's fields leave zero, never the root's first word).
+                    // What the packing takes of the fields' words, checked as the code is laid out: each an output
+                    // word; `n` in the header's one byte (1 to 32); the root's head a word of its own, its tail
+                    // another (whose top 8 bytes are ORed into the answer's word: the answer is that same word, a slot
+                    // `root[32..40] || ood`, or an element's, its top 8 bytes zero). The words' top bytes themselves
+                    // are the code generator's to keep so (elements read as 24 bytes or computed below `2^192`).
                     assert!(
                         words.words().iter().all(|&at| at < program.outputs),
                         "a declared claim's fields are output words"
@@ -155,7 +156,7 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                     );
                     assert!(
                         words.root[0] != words.root[1] && words.root[0] != words.ood,
-                        "a declared claim's root head is a word of its own (not its tail's, not the answer's)"
+                        "a declared claim's root head is a word of its own, not its tail's nor the answer's"
                     );
                     let mut bytes = Vec::new();
                     let elements: Vec<usize> = [words.ood]
