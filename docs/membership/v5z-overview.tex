@@ -122,9 +122,13 @@ $T$'s commitment (hashing its $2^{29}$-word codeword) is most of the prover's ti
   \item \textbf{Lean, done:} knowledge soundness end to end (no hypothesis; the pole condition and the wiring
     proved in the kernel), the contract equals the verifier, the Lean transcription agrees with the Rust on every
     test vector, and every building block of zero knowledge: what a plain opening reveals (from leanerVM's own prover),
-    Merkle hiding, both masking lemmas, the bad-coin bounds, the revealed values' uniformity, the Fiat--Shamir phase.
-  \item \textbf{Lean, in progress:} the final zero-knowledge theorem's last steps (the adaptive single-opening
-    theorem, freshness of the opening's own coins) and completeness.
+    Merkle hiding, both masking lemmas, the bad-coin bounds, the revealed values' uniformity, the Fiat--Shamir phase;
+    completeness (error $\le 2^{-166}$) and zero knowledge over plain WHIR (error about $2^{-89} + Q \cdot 2^{-119}$
+    for $Q \le 2^{64}$ permutation calls, so about 119 bits as $Q/\varepsilon$), both under one hypothesis, a check on
+    the deployed wiring evaluated by running Lean (it holds), not proved in the kernel. Zero knowledge covers one
+    proof, the distinguisher's queries after it.
+  \item \textbf{Lean, left:} that wiring check by a kernel proof; a lower floor than $2^{-89}$; queries before the
+    proof, several proofs, simulation-extractability.
   \item \textbf{Code:} one prover (v5z), reviewed adversarially; masks drawn with ChaCha12 from OS entropy, so the
     deployed zero knowledge is computational, statistical in the model with uniform masks.
 \end{itemize}

@@ -18,8 +18,8 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
   over a zero-knowledge PCS) is superseded and its Rust removed ([`docs/HISTORY.md`](docs/HISTORY.md)); v5z has not
   yet had its adversarial review.
 - **The Lean**: `formal/` states and proves both deployed lines: v5z (knowledge soundness with no hypothesis, the
-  contract = the verifier, zero knowledge over plain WHIR under the hypotheses still open, below; its completeness in
-  progress) and the recursion (π2v4 over π1-rec4); `formal/V5z` gathers v5z's end theorems (`V5z.End.*`). The
+  contract = the verifier, completeness and zero knowledge over plain WHIR under one evaluated hypothesis,
+  `WiringCheck5`) and the recursion (π2v4 over π1-rec4); `formal/V5z` gathers v5z's end theorems (`V5z.End.*`). The
   superseded membership protocol's proofs stay in `formal/` and build (v5z's and the leanVM line's proofs import parts
   of them). What the port leaves: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
 
@@ -137,7 +137,9 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   360,169, floor 516,160 (`keccak_gas_report`).
 - Capacity: about 470 signatures ([`docs/leanvm/univariate/KECCAK.md`](docs/leanvm/univariate/KECCAK.md)).
 - Soundness at 128 signatures, as `Q/ε` with the openings charged at WhirBridge's `269 · 2^-137` a query
-  (`params/`): membership about 126 bits (`V5z.End.ksBound_le`: `(Q + 2^22) · 2^-126 + 2^-378` for `Q ≤ 2^64`); π1 128.93 (main line), π1-rec4 128.79, π2 128.93, the recursion 127.86
+  (`params/`): membership about 126 bits (`V5z.End.ksBound_le`: `(Q + 2^22) · 2^-126 + 2^-378` for `Q ≤ 2^64`;
+  zero knowledge about 119 bits as `Q/ε`, `V5z.End.zkBound_le'`: `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`,
+  about `2^-89 + Q · 2^-119`); π1 128.93 (main line), π1-rec4 128.79, π2 128.93, the recursion 127.86
   (WHIR charged twice: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §5).
 
 ## What is proved and tested
@@ -150,16 +152,21 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   `W`'s and `T`'s lists, the chain at `2^-164` a query; the pole condition (P5z) proved of the circuit by its structure,
   `Kc5Deployed.p5z_deployed`; `Y³ ∉ K`; the rounds' error ≤ 2^-166); **its contract = its verifier**
   (`Evm5.evm_accepts_iff_verifyWith`, 321 bytes of calldata, what the block proves of a declared claim modelled by
-  `pcsOpen`); **zero knowledge of the deployed prover over plain WHIR, with no `PcsZeroKnowledge` hypothesis**
-  (`V5z.End.zeroKnowledge`, by `ZK5End`'s hybrid chain: `realPcs`, the masks and padding words uniform, against the
-  explicit simulator `simulator5` in the programmable random-permutation model, within `ζW Q + ζT Q + εReveal`,
-  `εReveal = |K|^11/|K|^315,689 + 7 · 2^-128 + εfsSim ≈ 2^-125.2`, `εfsSim ≤ 2^-160`; the revealed scalars' step
-  proved with no hypothesis, `V5z.End.stepReveal`: `X, C, Y, V` uniform by the padding rows, `valuesClose_closed`
-  with the row count `usedR = 3,878,615` in the kernel; `W`'s and `T`'s out-of-domain answers uniform over their
-  masks, `maskWUniform`, `maskTUniform`; the simulator's challenge phase, `phaseGood5_masks`), **under one pair of
-  hypotheses still open**: `StepW ζW`, `StepT ζT` (Theorems 1 and 5 with the claim point chosen after the commitment,
-  lifted to v5z; `PlainZkTable` proves them at a point fixed before the commitment; their bounds left free until
-  proved); its completeness is in progress (`Completeness5`).
+  `pcsOpen`); **completeness under one evaluated check** (`V5z.End.completeness`: the honest prover rejected with
+  probability at most `2^-166`, given `WiringCheck5`: the `b` correction's denominator a nonzero quadratic in `α`,
+  evaluated by `lake exe membership-v5z-wiring-check`); **zero knowledge of the deployed prover over plain WHIR, with
+  no `PcsZeroKnowledge` hypothesis** (`V5z.End.zeroKnowledge_plainWhir`, by `ZK5End`'s hybrid chain: `realPcs`, the
+  masks and padding words uniform, against the explicit simulator `simulator5` in the programmable random-permutation
+  model), **its one hypothesis the same evaluated `WiringCheck5`**, within `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195
+  + 2^-123` for `Q ≤ 2^64` (`V5z.End.zkBound_le'`: about `2^-89 + Q · 2^-119`, `2^-55` at `2^64` queries, 119 bits as
+  Q/ε; the floor is the grinding of `λ` charged on the reductions' calls). All three steps are proved: the revealed
+  scalars (`V5z.End.stepReveal`: `X, C, Y, V` uniform by the padding rows with the row count `usedR = 3,878,615` in
+  the kernel, `W`'s and `T`'s out-of-domain answers uniform over their masks, the simulator's challenge phase;
+  `εReveal ≤ 2^-124`), `T`'s opening and `W`'s (Theorems 1 and 5 with the claim point chosen after the commitment,
+  lifted to v5z). Its scope: one proof, the distinguisher's queries after it, the statement and witness fixed before
+  the permutation; no pre-proof phase, no second proof, no simulation-extractability; the prover's coins uniform (the
+  Rust's come from ChaCha12 under a Keccak-256 KDF, so deployed zero knowledge is computational). Superseded, kept
+  building: `V5z.zeroKnowledge_plain` and the `StartBoundW`/`ProverStartT`/`RestCostT`/`RestIdealT` route.
   The superseded
   protocol (`pcs-quotient-kc3`, [`docs/HISTORY.md`](docs/HISTORY.md)) keeps its theorems: knowledge soundness with no
   hypothesis (`Soundness.knowledgeSoundness`, 126.4 bits), completeness under `WiringCheck`, zero knowledge over any
@@ -227,9 +234,9 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 
 - What the Lean port leaves, by line: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
 - Membership (v5z): an adversarial review (soundness, zero knowledge, the contract, the prover); `bench.sh`'s
-  figures for v5z; in Lean, completeness (`Completeness5`, WP-Q) and zero knowledge's open hypotheses `StepW`,
-  `StepT`; zero knowledge with a pre-proof phase (the distinguisher's
-  queries before the proof); simulation-extractability.
+  figures for v5z; in Lean, `WiringCheck5` by a kernel proof (it is evaluated), zero knowledge's floor `2^-89`, zero
+  knowledge with a pre-proof phase (the distinguisher's queries before the proof) or for several proofs;
+  simulation-extractability.
 - leanVM in Lean: the model gap (π2's circuit computes π1's Fiat–Shamir at the real Keccak-f[1600], π1's theorems are
   in the random-permutation model); the compiler's IV uniformity (`RecCompose.PatchChecked`) and `IvChecked` at other
   setup commitments; closed bounds at other shapes than the reference ([`formal/README.md`](formal/README.md),

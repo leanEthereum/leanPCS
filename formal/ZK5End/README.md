@@ -18,7 +18,9 @@ WP-P of [`docs/LEAN_V5Z_PLAN.md`](../../docs/LEAN_V5Z_PLAN.md) §2(e). Build:
   the unique solution on them, `fakeData_unique`, `maskShift_unique`), meeting their specifications (`fakeData_spec`,
   `maskShift_spec`, `fixMask_spec`); `simulator5_eq_with`: `simulator5` is the template `simulator5With` at those two
   functions, a function of the statement only.
-- **`ZK5End.End`**: **`V5z.zeroKnowledge_plain`**, `ZeroKnowledgeWith5 (realPcs …) simS₀ simulator5 progOracle ζ`
+- **`ZK5End.End`**: `zeroKnowledge_plain_of_steps` (the chain every end theorem uses) and **`V5z.zeroKnowledge_plain`**
+  (superseded, unused: the chain under the three steps as hypotheses at the bounds first expected; the end theorem is
+  `V5z.End.zeroKnowledge_plainWhir`, below), `ZeroKnowledgeWith5 (realPcs …) simS₀ simulator5 progOracle ζ`
   with no `PcsZeroKnowledge` hypothesis, `ζ Q = [εMerkle QpW Q + εBad + εSinK] + [εMerkle QpT Q + εBad + εSinK] +
   [εRevealBad + εSinK + εfs Q]` (`εMerkle Qp Q = 2^-1040 + (Q + Qp) 2^-1062`, `εBad = 9/2^128`, `εSinK = 2^-128`,
   `εRevealBad = |K|^11/|K|^padRows`), by the chain `realExperiment5 ≈ hyb5 true false ≈ hyb5 true true ≈ simulator5`
@@ -311,6 +313,9 @@ runner, `queryCost_proveClaimWith_tight` the opening. Decided over the ladders a
 `QrWTT = 2 qoTT + qIdxT = 1,361,150,826` (`< 2^31`), `stepT_tight`, `GlueW.stepW_tight` (`W`'s lookups' bound at
 the smaller count by `noConf_shift`), and **`V5z.End.zeroKnowledge_unconditional'`**, **`V5z.End.zkBound_le'`**:
 `ζ Q ≤ (Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`, about `2^-89 + Q · 2^-119`.
+**`V5z.End.zeroKnowledge_plainWhir`** is `zeroKnowledge_unconditional'` with its instance arguments (the masks'
+samplers, `Fintype Digest`, absent from the statement) supplied; `zeroKnowledge_plainWhir_exists` packs it with
+`zkBound_le'`. These are the end theorems to cite; their one hypothesis is the evaluated `WiringCheck5`.
 
 **Superseded** (kept building): `StartBoundW`, `ProverStartT`, `RestCostT`, `RestIdealT`, `GoodTHBoundW`
 (`stepW_closed'`, `stepW_closed''`, `stepW_of_rest`): `W`'s step by `stepW_final` instead. `usedR ≤ 3,878,615` and

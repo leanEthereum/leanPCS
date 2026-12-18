@@ -2,7 +2,7 @@
 
 # Lean plan for v5z: soundness and zero knowledge over plain WHIR
 
-A plan (2026-12-17), now mostly carried out: see "Status" below. **v5z** is the membership protocol of [`membership/V5Z.md`](membership/V5Z.md): the
+A plan (2026-12-17), now carried out: see "Status" below. **v5z** is the membership protocol of [`membership/V5Z.md`](membership/V5Z.md): the
 half domain of [`membership/V5.md`](membership/V5.md), **statistically zero knowledge over plain WHIR** (leanVM's
 WHIR as is; no zero-knowledge PCS, no zero-knowledge wrapper), the masks in the committed layouts
 ([`ZK_PLAIN_WHIR.md`](ZK_PLAIN_WHIR.md)) and in the padding rows.
@@ -47,8 +47,9 @@ check); `formal/v5z-build.sh` builds every v5z library, the executables and `V5z
 | **Knowledge soundness** | **done, no hypothesis**: `V5z.knowledgeSoundness`, `ksBound5_le` (`(Q + 2^22) · 2^-126 + 2^-378`), WP0, J1–J3, K1, K2, L, M |
 | **The contract** | **done**: `Evm5.evm_accepts_iff_verifyWith` (WP-R) |
 | **(P5z), the row count** | **done, by structure**: `Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count` |
-| **Zero knowledge over plain WHIR** | the chain and the simulator done (WP-P), no `PcsZeroKnowledge` hypothesis: `V5z.End.zeroKnowledge`; the revealed scalars' step proved (`V5z.End.stepReveal`: WP-N's values, `valuesClose_closed`; the masks' uniformity, `maskWUniform`, `maskTUniform`; WP-O's phase, `phaseGood5_masks`); Theorems 1 and 5 at a fixed point (WP-A–I); **open**: `StepW`, `StepT` (the point after the commitment, lifted to v5z) |
-| **Completeness** | in progress (WP-Q, `Completeness5`) |
+| **Zero knowledge over plain WHIR** | **done, under the evaluated `WiringCheck5`**, no `PcsZeroKnowledge` hypothesis: `V5z.End.zeroKnowledge_plainWhir`, `zkBound_le'` (`(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for `Q ≤ 2^64`, about `2^-89 + Q · 2^-119`, 119 bits as `Q/ε`); the chain and the simulator (WP-P); the revealed scalars' step (`V5z.End.stepReveal`: WP-N's values, `valuesClose_closed`; the masks' uniformity, `maskWUniform`, `maskTUniform`; WP-O's phase, `phaseGood5_masks`); Theorems 1 and 5 at a fixed point (WP-A–I) and with the point after the commitment, lifted to v5z (`StepT`: `V5z.StepWT.stepT_tight`; `StepW`: `V5z.StepWT.GlueW.stepW_tight`). Scope: one proof, the distinguisher's queries after it, the prover's coins uniform (ChaCha12 in the Rust: computational there). Superseded, kept building: `V5z.zeroKnowledge_plain`, the `StartBoundW`/`ProverStartT`/`RestCostT`/`RestIdealT` route |
+| **Completeness** | **done, under the evaluated `WiringCheck5`** (WP-Q): `V5z.End.completeness`, `≤ 2^-166` |
+| **`WiringCheck5`** | **evaluated** (`lake exe membership-v5z-wiring-check`: `c₀ … c₄ = 12547470161698479193, 5287901263603474502, 1088465089426765114, 0, 0`, `wiringCheck5B = true`; about 20 minutes; h5 and h3); not proved in the kernel |
 
 ## 0. What exists
 
