@@ -477,7 +477,7 @@ srcDir = "../Kc5"
 globs = ["Kc5", "Kc5.+"]
 leanOptions = { warningAsError = true }
 
-# v5z (`docs/LEAN_V5Z_PLAN.md` WP-F): Lemma 2's coupling of two masked views, adaptive, and the uniform first
+# v5z (`docs/LEAN_V5Z_PLAN.md` WP-F): Lemma 2's coupling of two masked views and the uniform first
 # block (`formal/Coupling`).
 [[lean_lib]]
 name = "Coupling"

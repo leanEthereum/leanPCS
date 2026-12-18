@@ -8,7 +8,7 @@ import ZK5End.Defs
 
 `ZeroKnowledgeWith5` bounds no simulator, and the witness is essentially determined by the statement: a simulator
 that *chose* its fake data among all data with the claim's value could choose the witness. So the content of
-`V5z.zeroKnowledge_plain` rests on `simulator5`'s body. Here:
+the zero-knowledge theorems rests on `simulator5`'s body. Here:
 
 * **The two solves meet their specifications.** `fakeData_spec`: the fake data's table (zero mask) has the claim's
   value whenever some data has it; `maskShift_spec`, `fixMask_spec`: the shifted mask gives the committed answer

@@ -10,5 +10,4 @@ import N2Claims.Deployed
 |---|---|
 | `Digits.lean` | `w_k = (X² + X)^{∘k}`: additive, commutes with the Frobenius, roots in `K`; `w/(1 + w) ∉ K`, `≠ 1` |
 | `Deployed.lean` | the verifier's digits are `w_k`; `W`'s and `T`'s claim points; (N2) for `s ∉ K`; `BadBound` there |
-| `Axioms.lean` | the axiom checks |
 -/

@@ -23,5 +23,4 @@ import MaskBad.Split
 | `Ker.lean` | `GoodT → KConds` (WP-D), `interp` outright, `tLayout_badBound_deployed` |
 | `Ha.lean` | `GoodW → NCondsAt`, `BlockSpan` (WP-C), `wLayout_badBound_deployed` |
 | `ClaimPoints.lean` | (N2) at v5z's linearized claim points: off `s ∈ K` (`2^-128`) |
-| `Axioms.lean` | the axiom checks |
 -/

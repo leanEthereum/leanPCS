@@ -31,8 +31,7 @@ values `X, C, Y, V` take every value with at least `1 − |K|^11/|K|^padRows` ti
 **The one hypothesis** (`PadFits`): `usedRows + padRows ≤ 2^22` for the deployed circuit, i.e.
 `Kc5Circuit.usedR ≤ V5zCore.usedRows = 3,878,615` (`padFits_iff`): the circuit's used rows leave the
 `padRows = 315,689` padding rows inside `2^22`. It is proved in the kernel: `Kc5Circuit.usedR_eq_count`
-(`usedR = 3,878,615`, a structural count), which `ZK5End/RowCount.lean` uses for `valuesClose_closed` and
-`zeroKnowledge_plain_closed`.
+(`usedR = 3,878,615`, a structural count), which `ZK5End/RowCount.lean` uses for `valuesClose_closed`.
 -/
 
 set_option linter.unusedSectionVars false

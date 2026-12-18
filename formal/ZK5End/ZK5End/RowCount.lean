@@ -7,8 +7,7 @@ import Kc5Circuit.RowCount
 # v5z's values close, with no hypothesis
 
 `Kc5Circuit.usedR_eq_count` proves in the kernel that the deployed circuit uses `3,878,615` rows, so `PadFits`
-holds (`padFits`) and `valuesClose`, `zeroKnowledge_plain_values` lose their hypothesis `usedR ≤ usedRows`:
-`valuesClose_closed`, `zeroKnowledge_plain_closed`.
+holds (`padFits`) and `valuesClose` loses its hypothesis `usedR ≤ usedRows`: `valuesClose_closed`.
 -/
 
 namespace V5z.Values

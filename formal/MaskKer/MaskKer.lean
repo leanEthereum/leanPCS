@@ -28,5 +28,4 @@ three position bits above `r` suffice; `m = 2` would need `2^(r+5)`, another lay
 | `Bridge.lean` | the view read on the grid: `eval_eq`, `leaf_eq`, `f₁_eq_zero`, `view_eq_zero`; `exists_maskOf` (`M` is `maskOf`'s range) |
 | `C2.lean` | (C2) = (K3a): `c2 (K.ofBits π) ≠ 0` for every `π < 2^23`, by kernel evaluation (`decide +kernel` on `K`) |
 | `Lemma6.lean` | `kerPoint`'s constants ((C1), `fstar`); `KCondsAt`, `KCondsBlock`; **`cancels`**, **`blockFree`**; `masksInvisible` (`kerLayout.MasksInvisible`) |
-| `Axioms.lean` | the axiom checks |
 -/

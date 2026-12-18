@@ -5,15 +5,11 @@ import ZK5End.PhaseGoodBound
 import ZK5End.ValuesClose
 
 /-!
-# The end theorem at `GW`, `GT`
+# `PhaseGood5` at `GW`, `GT`
 
 `phaseGood5` takes the good sets' bad mass at uniform points of `circuit5.cellVars + 2` and `+ 4` coordinates:
-`prEvent_not_GW5`, `prEvent_not_GT5` (`3 · 2^-128` each). With `maskWUniform`, `maskTUniform`:
-
-* **`zeroKnowledge_plain_masks_phase`**: `zeroKnowledge_plain_phase` at `GW`, `GT`; left: `StepW`, `StepT`,
-  `ValuesClose εRevealBad`;
-* **`zeroKnowledge_plain_reveal`**: the same with `ValuesClose` from `valuesClose`; left: `StepW`, `StepT` and
-  `usedR ≤ usedRows` (true by evaluation).
+`prEvent_not_GW5`, `prEvent_not_GT5` (`3 · 2^-128` each); `phaseGood5_masks` is `PhaseGood5` at `GW`, `GT`, which
+`V5z.End.stepReveal` uses with `maskWUniform`, `maskTUniform`.
 -/
 
 namespace V5z.MaskUniform

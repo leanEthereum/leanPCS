@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (WP-P, `StepW` with `T` simulated first): `NoConfBoundW` discharged, the last hypothesis of `W`'s step
--- reduction (`AdaptGlueW.lean`). The uniform-word counting follows `MaskUniform.lean`'s `prEvent_affine`.
+-- New here (WP-P, `StepW` with `T` simulated first): the conflicts of `T`'s programmed leaves with the run's edges, for
+-- `W`'s step (`WFilterConf.lean`). The uniform-word counting follows `MaskUniform.lean`'s `prEvent_affine`.
 import ZK5End.AdaptGlueW
 import ZK5End.AdaptCutYs
 import ZK5End.MaskUniform
@@ -27,15 +27,13 @@ is the leaf's first block (`keccakChain.start`). So a conflict is (`conf_cases`)
   digests (`digestsOf_modYs`), hence the commitment's run (`tCommit_deq`), and the whole run moves `ys` alone
   (`bodyX_map`): `run_shift`. Averaged over `H` the capacity is uniform given the run: `2 · |edges| · 2^-512`
   (`capBad_le`).
-* **an opened leaf's first block on an edge's input** (`StartBad`): **a hypothesis** (`StartBoundW ρ`). `simOpen`
-  runs `T`'s prover on the fake table before programming the opened leaves, so the edges depend on the table (the
-  earlier argument, the fake table drawn last, no longer applies). What it needs: the environment's edges, drawn
-  before the table, are met by a leaf's first block with mass `|E| · 2^-1088` each (`prEvent_start_le`, kept), and
-  `T`'s prover's calls do not hit an opened leaf's first input (a Schwartz–Zippel bound over the folding challenges).
+* **an opened leaf's first block on an edge's input** (`StartBad`). `simOpen` runs `T`'s prover on the fake table
+  before programming the opened leaves, so the edges depend on the table. The environment's edges, drawn before the
+  table, are met by a leaf's first block with mass `|E| · 2^-1088` each (`prEvent_start_le`); `T`'s prover's own edges
+  are logged and kept in front of the leaves (`WFilterLog`, `WFilterConf`), so they cost nothing.
 
-**`noConfBoundW_of_start : StartBoundW ρ → Monotone ρ → NoConfBoundW qoT (κW ρ)`**,
-`κW ρ Q = ρ (Q + cW) + (Q + cW) · 8 · 2^23 · 2^-512` (`κW_le`: `≤ ρ (Q + cW) + (Q + 2^48) · 2^-486`), and
-**`stepW_closed`**: `StepW` from `C5.WiringCheck5`, `AdaptOne wLayout` and `StartBoundW ρ`.
+The bound: `κW ρ Q = ρ (Q + cW) + (Q + cW) · 8 · 2^23 · 2^-512` (`κW_le`: `≤ ρ (Q + cW) + (Q + 2^48) · 2^-486`), `ρ`
+the first blocks' term (`NoConfStart.ρW`).
 -/
 
 open OracleComp OracleSpec Common
@@ -592,7 +590,7 @@ theorem capBad_le (mid₁ : σ₁ → Commitment → OracleComp RandomPermutatio
         _ ≤ Lb * (2 * c64 ^ 8) := by gcongr
     · exact le_trans (prEvent_mono _ _ (fun _ ↦ False) fun H h ↦ hG h.2) (by simp)
 
-/-! ### The first blocks: generic lemmas (for `StartBoundW`) -/
+/-! ### The first blocks: generic lemmas -/
 
 /-- **The run's last step** taken out of `bodyX`. -/
 theorem bodyX_bindK (simX : Bool) {σ γ γ' : Type} (D : Fin wLayout.dataDim → K)
@@ -693,7 +691,7 @@ theorem prEvent_start_le (L : V5zCore.Layout) (hL : L.n ≤ 64) (D : Fin L.dataD
 
 end
 
-/-- **The leaves' conflicts' bound**: the opened leaves' first blocks (`ρ` at `Q + cW` edges, `StartBoundW`), and
+/-- **The leaves' conflicts' bound**: the opened leaves' first blocks (`ρ` at `Q + cW` edges), and
 at most `Q + cW` edges (the environment's calls and `W`'s and `T`'s operations and programmed leaves), each met by
 one of the `4 · 2^23` chain answers' capacities, input or output, with mass `2 · c64^8` (`2^-511`). -/
 noncomputable def κW (ρ : ℕ → ℝ≥0∞) (Q : ℕ) : ℝ≥0∞ :=

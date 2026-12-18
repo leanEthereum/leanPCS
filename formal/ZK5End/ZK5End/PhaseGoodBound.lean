@@ -17,7 +17,6 @@ import ZK5End.PhaseGoodIdeal
   `Pr[z ∉ GW] ≤ εW`, `Pr[z ∉ GT] ≤ εT` at uniform points: the simulator's phase is the real run of
   `phaseSimF` (`phase_run_eq`), within `badB` of its ideal run (`close`), whose bad mass is at most
   `εW + εT + 2^-128` (`ideal_bad_le`).
-* **`zeroKnowledge_plain_phase`**: `zeroKnowledge_plain_parts` with `PhaseGood5` discharged.
 -/
 
 namespace V5z

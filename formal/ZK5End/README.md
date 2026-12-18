@@ -93,11 +93,11 @@ theorem V5z.End.zkBound_le' (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
 | `End` | the chain (`zeroKnowledge_plain_of_steps`), `StepT`, `StepW`, `StepReveal` |
 | `StepRevealProg`, `StepReveal`, `StepRevealMass`, `ValuesClose`, `RowCount`, `MaskUniform*`, `PhaseGood*` | `StepReveal` |
 | `StepWT`, `StepWTHom`, `StepWTSplit`, `StepWTT`, `StepWTW`, `StepWTW2`, `StepWTCost`, `StepWTFlag*`, `StepWTEnd`, `AdaptGlueT`, `AdaptGlueW` | `StepT`, `StepW` from `AdaptOne` |
-| `EmulateShadow`, `WFilter*`, `NoConfW`, `NoConfStart`, `ProverSwap*` | `W`'s step: `T`'s prover's calls in front of `T`'s leaves |
+| `EmulateShadow`, `WFilter*`, `NoConfW`, `NoConfStart` | `W`'s step: `T`'s prover's calls in front of `T`'s leaves |
 | `AdaptOne`, `AdaptOneCut`, `Assemble`, `FlagGame`, `FlagRun`, `FlagStep`, `MerkleTagged` | `AdaptOne` from `CutCore` and `FlagStep` |
-| `CutGame`, `CutChain*`, `CutC0C1*`, `HybOpen`, `EdgeOrder*`, `FlagLeCut*`, `CutBadV`, `CutGoodV`, `RevOpenBirthday` | C0 ≈ C1 |
-| `AdaptCut*` (but `AdaptCutAll`, `AdaptCutYs`, `AdaptCutFib*`, `AdaptCutLeaf`), `CutHist`, `CutView`, `CutCouple`, `SimBridge`, `SimCoins*`, `PostLam*`, `RankFirstMsg`, `RankGood` | C1 ≈ C2 |
-| `AdaptCutAll`, `AdaptCutYs`, `AdaptCutFib`, `AdaptCutFibExp`, `AdaptCutLeaf`, `LeafProgOpen` | C2 ≈ C3 |
+| `CutGame`, `CutChain*`, `CutC0C1*`, `HybOpen`, `EdgeOrder*`, `FlagLeCut*`, `CutBadV`, `CutGoodV`, `RevOpenBirthday`, `ProverSwap` (the chain answers' law) | C0 ≈ C1 |
+| `AdaptCut*` (but `AdaptCutAll`, `AdaptCutYs`, `AdaptCutFib*`), `CutHist`, `CutView`, `CutCouple`, `SimBridge`, `SimCoins*`, `PostLam*`, `RankFirstMsg`, `RankGood` | C1 ≈ C2 |
+| `AdaptCutAll`, `AdaptCutYs`, `AdaptCutFib`, `AdaptCutFibExp`, `LeafProgOpen` | C2 ≈ C3 |
 | `GoodPoints`, `SurjZ`, `IdealPre` | the good claim points, the simulated out-of-domain point |
 | `AssembleBound`, `AssembleTotal`, `TightCost`, `TightSteps`, `TightTotal` | the bound |
 | `Pre*` | the pre-proof phase |

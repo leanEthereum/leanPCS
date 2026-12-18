@@ -1,29 +1,26 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (WP-P, `StepW` with `T` simulated first): `StartBoundW` (`NoConfW`) reduced to `T`'s prover's own calls
--- (`ProverStartT`). The edges made before `T`'s fake table is drawn are met by a leaf's first block with mass
--- `|E| · 2^-1088` each (`NoConfW.prEvent_start_le`, the fake table's mask uniform on its fibre, `blockFreeT`).
+-- New here (WP-P, `StepW` with `T` simulated first): the opened leaves' first blocks against the edges made before
+-- `T`'s fake table is drawn, `|E| · 2^-1088` each (`NoConfW.prEvent_start_le`, the fake table's mask uniform on its
+-- fibre, `blockFreeT`).
 import ZK5End.NoConfW
 
 /-!
 # The opened leaves' first blocks: the environment's edges, and `T`'s prover's
 
-`StartBoundW ρ` (`NoConfW`) bounds, in `W`'s single-table run `bodyX`, an opened leaf of `T` whose first input
-`start (row i)` is an edge's input. The run ends with `T`'s opening before its leaves (`postPre`): `post₁`, then
+In `W`'s single-table run `bodyX`, an opened leaf of `T` may have its first input `start (row i)` an edge's input. The run ends with `T`'s opening before its leaves (`postPre`): `post₁`, then
 `tOpenRun` (the fake table, then `T`'s prover on it with the committed levels). Split there (`bodyX_postPre`:
 `bodyX … (postPre post₁) = bodyX … (postA post₁) >>= kT`), every edge of the final state is
 
 * **an edge of the state `s'` before the fake table is drawn** (the environment's, `W`'s operations', `W`'s
   programmed leaves, `T`'s commitment's): the table is drawn after it, so every leaf's first block meets one with
   mass at most `|E| · 2^-1088` (`prEvent_tOpen_pre`, all `2^23` leaves, since the opened ones depend on the proof);
-* **or a new edge**, made by `T`'s prover on the fake table: **`ProverStartT δ`**, the hypothesis left, a statement
-  about `tOpenRun` alone: from any state of at most `Lb` edges, an opened leaf's first input is the input of an edge
-  the run adds with probability at most `δ Lb`.
+* **or a new edge**, made by `T`'s prover on the fake table, which `WFilterConf` logs in front of the leaves (`δ = 0`
+  in `ρW δ`).
 
 The state only grows (`liftSim_grow`), so `s'` has at most `Lb` edges when the final state does (`Good Lb`).
 
-**`startBoundW_of_prover : ProverStartT δ → StartBoundW (ρW δ)`**, `ρW δ Lb = Lb · 2^23 · |E| · c64^17 + δ Lb`
-(`ρW_le`: `≤ Lb · 2^-873 + δ Lb`), monotone with `δ` (`ρW_mono`); **`stepW_closed'`**: `StepW` from
-`C5.WiringCheck5`, `AdaptOne wLayout` and `ProverStartT δ`, `δ` monotone.
+`ρW δ Lb = Lb · 2^23 · |E| · c64^17 + δ Lb` (`ρW_le`: `≤ Lb · 2^-873 + δ Lb`), monotone with `δ` (`ρW_mono`);
+`κW_ρW_le` in numbers.
 -/
 
 open OracleComp OracleSpec Common
@@ -224,9 +221,9 @@ theorem prEvent_tOpen_pre (th : TH) (cT : Commitment) (clT : Claim) (s : SimStat
           rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
           ring
 
-/-! ### `T`'s prover's own edges: the hypothesis left -/
+/-! ### The first blocks' term -/
 
-/-- **`StartBoundW`'s bound from `T`'s prover's**: the edges before the fake table, at most `Lb`, each met by one of
+/-- **The first blocks' term**: the edges before the fake table, at most `Lb`, each met by one of
 the `2^23` leaves' first blocks with mass `|E| · c64^17`, and `T`'s prover's own (`δ Lb`). -/
 def ρW (δ : ℕ → ℝ≥0∞) (Lb : ℕ) : ℝ≥0∞ :=
   Lb * ((2 ^ height tLayout.n : ℕ) * (Fintype.card E * c64 ^ 17)) + δ Lb
@@ -245,7 +242,7 @@ theorem tOpen_long (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) (Lb 
   exact le_trans (prEvent_mono_of_support _ _ (fun _ ↦ False) fun z hz h ↦ hs ((hg z hz).trans (hP z h)))
     (pr_false_le _ _)
 
-/-! ### In numbers, and `StepW` -/
+/-! ### In numbers -/
 
 /-- **`ρW δ Lb ≤ Lb · 2^-873 + δ Lb`**: `2^23 · 2^192 · 2^-1088 = 2^-873` an edge. -/
 theorem ρW_le (δ : ℕ → ℝ≥0∞) (Lb : ℕ) : ρW δ Lb ≤ Lb * (2 : ℝ≥0∞)⁻¹ ^ 873 + δ Lb := by
