@@ -143,6 +143,11 @@ coordinates), `pointOp` (a data point, the value the table's: `openExp`'s claim 
   coordinates): `adaptOpenExp L op D mid post E₀ =ᵈ realExp (Γ.setup D p) (Γ.G p A) E₀ Γ.d₀ ($ᵗ _)`, `Γ =
   adaptGame L op len rev mid post`; `adaptRepresents_W`, `adaptRepresents_T`. By `run_adaptG` (driving the oracle is
   running the prover's two phases, `run_driveA`) and `model_eq_adaptRef`.
+* **The flagged runs from `E₀`** (`TGame.flagRunFrom`, `flagExpFrom`, `badProbFrom`, `CoinsUniformFrom`):
+  `flagRun_runFactsE₀`, `flagExp_runFactsE₀` (`RunFacts` from any partial bijection `E₀`, no event on `E₀`: an input
+  `E₀` records is answered by its edge, which stays recorded), `hflag_of_factsE₀`, `hflagE₀_W`, `hflagE₀_T`,
+  `badProbFrom_W`, `badProbFrom_T` (`≤ 10 / 2^128 + εfs`, `εfs` the coins' error from `E₀`), and the bad-coin swap
+  from `E₀` (`real_le_freeze_addFrom`, `freeze_le_real_addFrom`); the `[]` forms are their corollaries.
 * **`adaptGame_queries`**: at most `Qm + Qq + (qpc n + qpo V)` calls (`mid` `Qm`, `post` `Qq`, points of at most `V`
   coordinates); at `V = n ≤ 28` at most `Qm + Qq + qp n` (`qpc_add_qpo_le`; `adaptQueries_W`, `adaptQueries_T`, for
   `bclaimOp` and `pointOp`).
