@@ -71,7 +71,8 @@ variable (L : V5zCore.Layout) (good : List E → Prop) (rev : V5z.StepWT.RevF L)
 /-! ## The games -/
 
 /-- The bad steps, at every claim point. -/
-abbrev Bc : (Fin L.dv → E) → CDS L → CDQ L → Prop := fun _ ↦ badC L good rev D
+abbrev Bc [SampleableType (Fin L.maskDim → K)] : (Fin L.dv → E) → CDS L → CDQ L → Prop :=
+  fun _ ↦ badC L good rev D
 
 /-- The dummy claim point. -/
 abbrev pc : Fin L.dv → E := 0
