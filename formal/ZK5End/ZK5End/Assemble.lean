@@ -11,6 +11,7 @@ import ZK5End.SimCoinsRest
 import ZK5End.CutGoodV
 import ZK5End.AdaptCutBadR
 import ZK5End.PostLam
+import ZK5End.FlagLeCutRev
 
 /-!
 # The single-table steps assembled (`cutCore_W`, `cutCore_T`, `adaptOne_W`, `adaptOne_T`, `stepT_final`)
@@ -20,12 +21,12 @@ For each table (`W` at `goodW`, `T` at `goodT`, `rev = revOpen`), `CutCore` is t
   C0 = `adaptCut L false` ≈ C1 = `adaptHyb L false` ≈ C2 = `adaptHyb L true` ≈ C3 = `adaptCut L true`:
 
 * C0 ≈ C1: `CutChain.c0c1_W'` (`_T'`), within `4 εcoll L Qpre + 2 (Q + qpc n + qpo n) β + 2 εF`, `εF` the flagged
-  cut game's flag in the simulator's order, bounded by **C1's flag of the bad histories `badC0`** (`FlagLeCut`,
-  hypothesis `hFl`): `badV L (revOpen L)` (an unopened leaf may be seen) or `notDistinct0 L` (repeated level-0
-  digests). C1's flag is bounded through the opening's coins (`prFlagX_W_le_I`), given the `badV` part of
-  `FlagBadStarXI` (hypothesis `hV`, `GlueV`: the run's coins not prefix-bad, the commitment's point the opening's and
-  the digests distinct give `GoodV` at every prefix), by `flagC0W εC εP Q Qpre = (Q + 1) 2^-124 + εC + εP + 2^-214 +
-  εzW Qpre` (`2^-210`, `εzT` at `T`; the last term pays the size condition `Qpre < 2^192`).
+  cut game's flag in the simulator's order, at most **C1's flag of `badRevOpen = badRev ∨ badV ∨ notDistinct0`**
+  (`CutChain.flagLeCut_revOpen`). C1's flag is bounded through the opening's coins (`prFlagX_W_le_I`): `badRev` by
+  `ShiftBadStarO`, `notDistinct0` by the birthday bound, `badV` given the hypothesis `hV` (`GlueV`, the `badV` part
+  of `FlagBadStarXI`: the run's coins not prefix-bad, the commitment's point the opening's and the digests distinct
+  give `GoodV` at every prefix), by `flagC0W εC εP Q Qpre = (Q + 1) 2^-124 + εC + εP + 2^-214 + εzW Qpre` (`2^-210`,
+  `εzT` at `T`; the last term pays the size condition `Qpre < 2^192`).
 * C1 ≈ C2: `cutSwapR_W_final` (`_T`), from `SimCoinsFree`, `SimCoinsPoint`.
 * C2 ≈ C3: `c2c3_W` (`_T`).
 
@@ -52,43 +53,37 @@ noncomputable section
 
 /-! ## The bad histories of C0 ≈ C1 -/
 
-/-- **The bad histories of C0 ≈ C1's flag**: an unopened leaf may be seen (`badV` at `revOpen`), or the level-0
-digests repeat (then `revOpen` need not show the opened rows). -/
-def badC0 (L : V5zCore.Layout) (w : SimPre) (c : Commitment) (claim : Claim) (h : List KeccakState) : Prop :=
-  badV L (revOpen L) w c claim h ∨ notDistinct0 L w
-
-theorem anyBad_or {b : List KeccakState → Prop} {X : Prop} {h : List KeccakState}
-    (hb : anyBad (fun h ↦ b h ∨ X) h) : anyBad b h ∨ X := by
-  obtain ⟨j, hj, hb | hx⟩ := hb
+theorem anyBad_or3 {b₁ b₂ : List KeccakState → Prop} {X : Prop} {h : List KeccakState}
+    (hb : anyBad (fun h ↦ b₁ h ∨ b₂ h ∨ X) h) : anyBad b₁ h ∨ anyBad b₂ h ∨ X := by
+  obtain ⟨j, hj, hb | hb | hx⟩ := hb
   · exact Or.inl ⟨j, hj, hb⟩
-  · exact Or.inr hx
+  · exact Or.inr (Or.inl ⟨j, hj, hb⟩)
+  · exact Or.inr (Or.inr hx)
 
 /-- **The `badV` part of the flag's coins** (open: the run's coins not prefix-bad, the commitment's point the
 opening's and the level-0 digests distinct give `GoodV` at every prefix of the opening's answers). -/
 abbrev GlueV (L : V5zCore.Layout) (N2 : (Fin L.dv → E) → Prop) (nq : ℕ) : Prop :=
   FlagBadStarXI L N2 (badV L (revOpen L)) (notDistinct0 L) (OodAt L) nq (qpo L.n)
 
-theorem flagBadStarXI_badC0 (L : V5zCore.Layout) {N2 : (Fin L.dv → E) → Prop} {nq : ℕ} (h : GlueV L N2 nq) :
-    FlagBadStarXI L N2 (badC0 L) (notDistinct0 L) (OodAt L) nq (qpo L.n) := by
+/-- **`FlagBadStarXI` at `FlagLeCutRev`'s `badRevOpen`**: `badRev` by `ShiftBadStarO` (`flagBadStarXI_badRev`),
+`badV` by `GlueV`, `notDistinct0` the commitment's event. -/
+theorem flagBadStarXI_badRevOpen (L : V5zCore.Layout) (hadm : Whir.Admissible L.n logInvRate) {nq : ℕ}
+    (hnq : WhirView.q0 L.n ≤ nq) {N2 : (Fin L.dv → E) → Prop} (h : GlueV L N2 nq) :
+    FlagBadStarXI L N2 (V5z.CutChain.badRevOpen L) (notDistinct0 L) (OodAt L) nq (qpo L.n) := by
   intro w c claim t s p hc hN hpt hI z hz hb
-  rcases anyBad_or (b := badV L (revOpen L) w c claim) (X := notDistinct0 L w) hb with hb | hx
+  rcases anyBad_or3 (b₁ := badRev L w c claim) (b₂ := badV L (revOpen L) w c claim) (X := notDistinct0 L w) hb
+    with hb | hb | hx
+  · exact flagBadStarXI_badRev L hadm hnq N2 (qpo L.n) w c claim t s p hc hN hpt hI z hz hb
   · exact h w c claim t s p hc hN hpt hI z hz hb
   · exact Or.inr hx
 
-/-- **`FlagLeCut` at a layout** for every environment, at the bad histories `badC0`. -/
-abbrev FlagLeCutAll (L : V5zCore.Layout) [SampleableType (Fin L.maskDim → K)] (good : List E → Prop) : Prop :=
-  ∀ {σ : Type} (D : Fin L.dataDim → K)
-    (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
-    (post : σ → Option Compile.Proof → OracleComp RandomPermutationOracles Bool) (E₀ : Edges),
-    V5z.CutChain.FlagLeCut L good (revOpen L) D mid post E₀ (badC0 L)
-
 /-! ## The error terms -/
 
-/-- **C1's flag at `W`**, `badC0`: `(Q + 1) 2^-124 + εC + εP + 2^-214 + εzW Qpre`. -/
+/-- **C1's flag at `W`**, `badRevOpen`: `(Q + 1) 2^-124 + εC + εP + 2^-214 + εzW Qpre`. -/
 def flagC0W (εC εP : ℕ → ℕ → ℝ≥0∞) (q qp : ℕ) : ℝ≥0∞ :=
   (q + 1) * ((2 : ℝ≥0∞) ^ 124)⁻¹ + εC q qp + εP q qp + (2 ^ 214 : ℝ≥0∞)⁻¹ + εzW qp
 
-/-- **C1's flag at `T`**, `badC0`: `(Q + 1) 2^-124 + εC + εP + 2^-210 + εzT Qpre`. -/
+/-- **C1's flag at `T`**, `badRevOpen`: `(Q + 1) 2^-124 + εC + εP + 2^-210 + εzT Qpre`. -/
 def flagC0T (εC εP : ℕ → ℕ → ℝ≥0∞) (q qp : ℕ) : ℝ≥0∞ :=
   (q + 1) * ((2 : ℝ≥0∞) ^ 124)⁻¹ + εC q qp + εP q qp + (2 ^ 210 : ℝ≥0∞)⁻¹ + εzT qp
 
@@ -145,37 +140,37 @@ theorem one_le_flagC0T (εC εP : ℕ → ℕ → ℝ≥0∞) {q qp : ℕ} (h : 
   · exact Or.inl (one_le_calls q (by omega))
   · exact Or.inr (one_le_εzT (by omega))
 
-/-! ## C1's flag of `badC0` -/
+/-! ## C1's flag of `badRevOpen` -/
 
-/-- **C1's flag of `badC0` at `W`** is at most `flagC0W`. -/
+/-- **C1's flag of `badRevOpen` at `W`** is at most `flagC0W`. -/
 theorem prFlagC0_W (hV : GlueV wLayout PlainZkTable.N2W nqW) {εC εP : ℕ → ℕ → ℝ≥0∞}
     (hC : SimCoinsFree wLayout nqW goodW εC) (hP : SimCoinsPoint wLayout nqW goodW PofW εP) {σ : Type}
     (D : Fin wLayout.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
     (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q) :
     Pr{let b ← (preOne wLayout true D mid >>= badCont wLayout false goodW D
-        (flagOpen wLayout (badC0 wLayout) (qpo wLayout.n) (σ := σ))).run' (E₀, [])}[b = true] ≤
+        (flagOpen wLayout (V5z.CutChain.badRevOpen wLayout) (qpo wLayout.n) (σ := σ))).run' (E₀, [])}[b = true] ≤
       flagC0W εC εP Q Qpre := by
   by_cases hb : Q < 2 ^ 124 ∧ Qpre < 2 ^ 192
-  · refine (prFlagX_W_le_I false D mid (badC0 wLayout) (notDistinct0 wLayout) (OodAt wLayout)
-      (flagBadStarXI_badC0 wLayout hV) hC hP Q Qpre E₀ hE hQ (prNotDistinct0_W (E₀, []))
+  · refine (prFlagX_W_le_I false D mid (V5z.CutChain.badRevOpen wLayout) (notDistinct0 wLayout) (OodAt wLayout)
+      (flagBadStarXI_badRevOpen wLayout adm_W' le_rfl hV) hC hP Q Qpre E₀ hE hQ (prNotDistinct0_W (E₀, []))
       (preInv_oodAt_W D mid Q Qpre E₀ hE hQ (calls_fit hb))).trans ?_
     unfold flagC0W
     exact le_self_add
   · exact prEvent_le_one.trans (one_le_flagC0W εC εP hb)
 
-/-- **C1's flag of `badC0` at `T`** is at most `flagC0T`. -/
+/-- **C1's flag of `badRevOpen` at `T`** is at most `flagC0T`. -/
 theorem prFlagC0_T (hV : GlueV tLayout PlainZkTable.N2T nqT) {εC εP : ℕ → ℕ → ℝ≥0∞}
     (hC : SimCoinsFree tLayout nqT goodT εC) (hP : SimCoinsPoint tLayout nqT goodT PofT εP) {σ : Type}
     (D : Fin tLayout.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim)))
     (Q Qpre : ℕ) (E₀ : Edges) (hE : E₀.length ≤ Qpre) (hQ : ∀ c, QueryCostAtMost (mid c) permutationCallCost Q) :
     Pr{let b ← (preOne tLayout true D mid >>= badCont tLayout false goodT D
-        (flagOpen tLayout (badC0 tLayout) (qpo tLayout.n) (σ := σ))).run' (E₀, [])}[b = true] ≤
+        (flagOpen tLayout (V5z.CutChain.badRevOpen tLayout) (qpo tLayout.n) (σ := σ))).run' (E₀, [])}[b = true] ≤
       flagC0T εC εP Q Qpre := by
   by_cases hb : Q < 2 ^ 124 ∧ Qpre < 2 ^ 192
-  · refine (prFlagX_T_le_I false D mid (badC0 tLayout) (notDistinct0 tLayout) (OodAt tLayout)
-      (flagBadStarXI_badC0 tLayout hV) hC hP Q Qpre E₀ hE hQ (prNotDistinct0_T (E₀, []))
+  · refine (prFlagX_T_le_I false D mid (V5z.CutChain.badRevOpen tLayout) (notDistinct0 tLayout) (OodAt tLayout)
+      (flagBadStarXI_badRevOpen tLayout adm_T' le_rfl hV) hC hP Q Qpre E₀ hE hQ (prNotDistinct0_T (E₀, []))
       (preInv_oodAt_T D mid Q Qpre E₀ hE hQ (calls_fit hb))).trans ?_
     unfold flagC0T
     exact le_self_add
@@ -222,13 +217,14 @@ theorem simCoinsPoint_T : SimCoinsPoint tLayout nqT goodT PofT εPT :=
 variable [SampleableType (Fin wLayout.maskDim → K)] [SampleableType (Fin tLayout.maskDim → K)] [Fintype Digest]
 
 /-- **`CutCore` at `W`**: C0 ≈ C1 ≈ C2 ≈ C3. -/
-theorem cutCore_W (hFl : FlagLeCutAll wLayout goodW) (hV : GlueV wLayout PlainZkTable.N2W nqW)
+theorem cutCore_W (hV : GlueV wLayout PlainZkTable.N2W nqW)
     {εC εP : ℕ → ℕ → ℝ≥0∞} (hC : SimCoinsFree wLayout nqW goodW εC)
     (hP : SimCoinsPoint wLayout nqW goodW PofW εP) (Qpre : ℕ) :
     CutCore wLayout goodW (εcutW εC εP) Qpre := by
   intro σ E₀ D mid post Q₁ Q₂ Q hE hQ hmid hpost
   have h01 := V5z.CutChain.c0c1_W' D mid post E₀ Qpre hE hmid hpost (flagC0W εC εP Q₁ Qpre)
-    ((hFl D mid post E₀).trans (prFlagC0_W hV hC hP D mid Q₁ Qpre E₀ hE hmid))
+    ((V5z.CutChain.flagLeCut_revOpen wLayout goodW D mid post (by decide) masksInvisibleAt_W
+      (V5z.FlagStep.surj_of_blockFree wLayout V5zCore.PlainZkTable.blockFreeW) E₀).trans (prFlagC0_W hV hC hP D mid Q₁ Qpre E₀ hE hmid))
   have h12 := cutSwapR_W_final hC hP D mid post Q₁ Qpre E₀ hE hmid
   have h23 := c2c3_W D mid post E₀ Qpre hE
   refine Within.mono' ((h01.trans h12).trans h23) (le_trans ?_ (cutW_le_εcutW εC εP (q₁ := Q₁) (q := Q)
@@ -238,13 +234,14 @@ theorem cutCore_W (hFl : FlagLeCutAll wLayout goodW) (hV : GlueV wLayout PlainZk
   omega
 
 /-- **`CutCore` at `T`**: C0 ≈ C1 ≈ C2 ≈ C3. -/
-theorem cutCore_T (hFl : FlagLeCutAll tLayout goodT) (hV : GlueV tLayout PlainZkTable.N2T nqT)
+theorem cutCore_T (hV : GlueV tLayout PlainZkTable.N2T nqT)
     {εC εP : ℕ → ℕ → ℝ≥0∞} (hC : SimCoinsFree tLayout nqT goodT εC)
     (hP : SimCoinsPoint tLayout nqT goodT PofT εP) (Qpre : ℕ) :
     CutCore tLayout goodT (εcutT εC εP) Qpre := by
   intro σ E₀ D mid post Q₁ Q₂ Q hE hQ hmid hpost
   have h01 := V5z.CutChain.c0c1_T' D mid post E₀ Qpre hE hmid hpost (flagC0T εC εP Q₁ Qpre)
-    ((hFl D mid post E₀).trans (prFlagC0_T hV hC hP D mid Q₁ Qpre E₀ hE hmid))
+    ((V5z.CutChain.flagLeCut_revOpen tLayout goodT D mid post (by decide) masksInvisibleAt_T
+      (V5z.FlagStep.surj_of_blockFree tLayout V5zCore.PlainZkTable.blockFreeT) E₀).trans (prFlagC0_T hV hC hP D mid Q₁ Qpre E₀ hE hmid))
   have h12 := cutSwapR_T_final hC hP D mid post Q₁ Qpre E₀ hE hmid
   have h23 := c2c3_T D mid post E₀ Qpre hE
   refine Within.mono' ((h01.trans h12).trans h23) (le_trans ?_ (cutT_le_εcutT εC εP (q₁ := Q₁) (q := Q)
@@ -260,22 +257,22 @@ def εOneW (N : ℕ) : ℝ≥0∞ := εcutW εCW εPW N + V5z.FlagStep.εFlag wL
 def εOneT (N : ℕ) : ℝ≥0∞ := εcutT εCT εPT N + V5z.FlagStep.εFlag tLayout N
 
 /-- **`AdaptOne` at `W`**, for every `Qpre`. -/
-theorem adaptOne_W (hFl : FlagLeCutAll wLayout goodW) (hV : GlueV wLayout PlainZkTable.N2W nqW) (Qpre : ℕ) :
+theorem adaptOne_W (hV : GlueV wLayout PlainZkTable.N2W nqW) (Qpre : ℕ) :
     AdaptOne wLayout goodW εOneW Qpre :=
-  adaptOne_of_cut wLayout (cutCore_W hFl hV simCoinsFree_W simCoinsPoint_W Qpre)
+  adaptOne_of_cut wLayout (cutCore_W hV simCoinsFree_W simCoinsPoint_W Qpre)
     (V5z.FlagStep.flagStep_W goodW Qpre)
 
 /-- **`AdaptOne` at `T`**, for every `Qpre`. -/
-theorem adaptOne_T (hFl : FlagLeCutAll tLayout goodT) (hV : GlueV tLayout PlainZkTable.N2T nqT) (Qpre : ℕ) :
+theorem adaptOne_T (hV : GlueV tLayout PlainZkTable.N2T nqT) (Qpre : ℕ) :
     AdaptOne tLayout goodT εOneT Qpre :=
-  adaptOne_of_cut tLayout (cutCore_T hFl hV simCoinsFree_T simCoinsPoint_T Qpre)
+  adaptOne_of_cut tLayout (cutCore_T hV simCoinsFree_T simCoinsPoint_T Qpre)
     (V5z.FlagStep.flagStep_T goodT Qpre)
 
 /-- **`StepT`**, given `WiringCheck5`: within `εOneT (4 Q + QrTW) + δT`. -/
-theorem stepT_final (hW : C5.WiringCheck5) (hFl : FlagLeCutAll tLayout goodT)
+theorem stepT_final (hW : C5.WiringCheck5)
     (hV : GlueV tLayout PlainZkTable.N2T nqT) :
     StepT fun Q ↦ εOneT (4 * Q + QrTW) + δT :=
-  stepT_of_adaptOne_goodT hW (adaptOne_T hFl hV)
+  stepT_of_adaptOne_goodT hW (adaptOne_T hV)
 
 end
 
