@@ -31,6 +31,9 @@ import ZK5End.AdaptCutHyb
 import ZK5End.AdaptCutFib
 import ZK5End.AdaptCutSwap
 import ZK5End.StepWTCost
+import ZK5End.StepWTFlagRom
+import ZK5End.StepWTFlagGen
+import ZK5End.StepWTFlagT
 import ZK5End.CostFlagAxioms
 import ZK5End.LeafProgOpen
 import ZK5End.MaskSwap

@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here (WP-P, `StepW`/`StepT`): the axiom checks of the reductions' costs and bad openings.
 import ZK5End.StepWTCost
+import ZK5End.StepWTFlagT
 
 /-! # `CostT`, `CostW2` (and `FlagT`, `FlagW2`): the axioms -/
 
@@ -27,3 +28,19 @@ import ZK5End.StepWTCost
 /-- info: 'V5z.StepWT.stepW_of_adaptiveSim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.stepW_of_adaptiveSim
+
+/-- info: 'V5z.StepWT.prEvent_flagRunT_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.prEvent_flagRunT_le
+
+/-- info: 'V5z.StepWT.flagT_le_phi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.flagT_le_phi
+
+/-- info: 'V5z.StepWT.flagT_of_goodT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.flagT_of_goodT
+
+/-- info: 'V5z.StepWT.flagT_goodT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.flagT_goodT
