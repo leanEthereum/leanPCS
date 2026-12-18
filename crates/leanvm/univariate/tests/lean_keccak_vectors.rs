@@ -36,7 +36,7 @@ use leanvm_statement::field::{E, ONE, ZERO};
 use leanvm_statement::flock_min::walked_terminal_with;
 use leanvm_statement::keccak_flock::{KeccakWalked, structured_terminal};
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, keccak_seed, narrow, scalar_bytes};
+use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, ROOT_BYTES, keccak_seed, narrow, scalar_bytes};
 use leanvm_statement::evm::record::{Recorder, record};
 use leanvm_univariate::claims::{Combined, Commitment};
 use leanvm_univariate::contract::{NAME, SetupRoots, contract_iv, record_verifier, sample_stream};
@@ -101,7 +101,7 @@ impl Channel<E> for Logging<'_> {
 
     fn next_root(&mut self) -> Result<[E; 2], VerifierError> {
         let halves = self.inner.next_root()?;
-        self.cursor += 32;
+        self.cursor += ROOT_BYTES;
         Ok(halves)
     }
 
@@ -432,7 +432,7 @@ impl Rng {
     }
 }
 
-/// leanVM 9d50c92a3's Keccak VM runs (`tests/keccak_vm.rs`'s `KECCAK_RUNS`): name, memory cells, rows.
+/// leanVM 9d50c92a3's Keccak VM runs (`leanvm_statement::shapes::WORKLOADS`' rows and cells): name, memory cells, rows.
 const RUNS: [(&str, u64, [u64; 6]); 4] = [
     ("keccak32", 184_479, [6956, 9877, 6578, 9652, 3995, 4440]),
     ("keccak128", 721_598, [24260, 36229, 24626, 35812, 15509, 17712]),

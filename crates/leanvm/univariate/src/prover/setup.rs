@@ -3,7 +3,7 @@
 //! and the shape (the memory's and the bytecode's sizes). Its commitment (root and out-of-domain answer) is what a
 //! contract is generated with (SPEC.md §13, F2): [`shape_roots`].
 //!
-//! It is committed as every stack is (`opening::commit`: the EIP draft's PCS version 1, `crates/pcs_claim`).
+//! It is committed as every stack is (`opening::commit`: leanPCS, `crates/pcs_claim`'s `lean_pcs`).
 
 use primitives::field::F64;
 use quotient::ntt::Fill;

@@ -4,9 +4,9 @@ import RecCircuit.Sound
 import RecGraphKeccak.Emitted
 
 /-!
-# The compiler on `RecGraphKeccak.Emitted.graph`, the very term `pi1rec3K_end` is about
+# The compiler on `RecGraphKeccak.Emitted.graph`, the very term `pi1rec4K_end` is about
 
-`rec-circuit-keccak GRAPH`: reads the Keccak π1-rec3 graph as `crates/leanvm/rec/tests/lean_circuit_keccak.rs`
+`rec-circuit-keccak GRAPH`: reads the Keccak π1-rec4 graph as `crates/leanvm/rec/tests/lean_circuit_keccak.rs`
 writes it (for its IV and the claims π2's circuit hashes, `hashed`), checks that it is `RecGraphKeccak.Emitted.graph` with `RecGraphKeccak.Emitted.rootsAt` field
 by field, then runs `RecCircuit.compile (ofRG RecGraphKeccak.Emitted.graph RecGraphKeccak.Emitted.rootsAt iv hashed)`
 (compiled code) and prints the circuit's summary, to `diff` against the Rust's `.circuit` file.
