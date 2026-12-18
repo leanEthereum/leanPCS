@@ -178,6 +178,21 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   `StartFree L good δ → ProverSwap L good post (δ + qpo n · βK 2^(height n))`; **`proverSwap_W'`**,
   **`proverSwap_T'`**: `δ + 2^-1273` (`qpo_betaK_le`: `qpo n ≤ qp 28 < 2^46`, `βK 2^23 ≤ 2^-1319`);
   `leafSwap_of_startFree`: `LeafSwap (δ + qpo n · βK + ε₂)` with `PostSwap ε₂`.
+- **`PostSwap` from the prover's output classes** (`ZK5End.PostSwapAvg`, `ZK5End.PostSwap`, `ZK5End.PostSwapView`):
+  `midRun` and `openRun` are the prover's run from `s` (`proverRun`, an output `x = (o, E, V)`), then `post st o`
+  under `pImpl (allChains ++ V)` or `pImpl (openChains (rev (c, claim) o) ++ V)` from `E` (`midP_eq`, `openP_eq`,
+  `accP`). Disintegrated over the prover's outputs (`LeafProg.avg_post_le`): on each **class** (the fibre's masks
+  weighted by `μm m · Pr[proverRun m = x]`) and each value of the opened chain answers (`ysSet`), `avg_open` costs
+  `Q · β`; a set `B` of outputs of mass `δ` costs `δ`. **`PostClasses L good rev p δ`**: off `B`, the opened rows are
+  constant on each class and each unopened leaf's first input takes any value on at most `p` of the class's weight.
+  **`postSwap_of_classes`**: `PostClasses L good rev p δ` and `post` of `≤ Q` calls of `π`, `π⁻¹` give
+  `PostSwap L good rev post (Q · hybBeta KeccakState (nLeaves L) 3 p 2^1344 + δ)`; **`postSwap_W`**,
+  **`postSwap_T`** (`p = pBlock`): **`ε₂ = Q · εPostW + δ`**, `Q · εPostT + δ`, `εPostW = 2^21 (2^-1088 + 6 · 2^-1600
+  + 2^-1344)`, `εPostT` the same with `2^23`. **`postClasses_of_view`** (`PostSwapView`): `PostClasses` at `pBlock`
+  from **`ViewClasses L good rev δ`**: off `B`, the opened rows constant on each class, and `Pr[proverRun m = x]` and
+  the fibre functions of the level-0 view (`V5zCore.view`) at some coins with (V5) (`BlockFree`) at every unopened
+  leaf (`sum_start_le_of_view`: WP-F's `card_firstBlock` view class by view class); `postSwap_W_view`,
+  `postSwap_T_view`.
 - **Left**: **`StartFree L good δ`** (`ProverSwap`'s hypothesis): averaged over the masks of the fibre, the expected
   number of the prover's calls at a leaf's first input `start (row i)` (the zero state with the leaf's first `17`
   words), along its run against `pImpl V` from `E₀`, is at most `δ`, for every state `(E₀, V)`. Its calls depend on the
@@ -185,10 +200,13 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   unpredictability given the prover's view (WP-H's history sets for this opening, as `PostSwap`'s `hunpred`); and
   `StartFree`, like `ProverSwap`, is asked at every state: at an `E₀` that answers the prover's first transcript calls
   with zero-capacity states, a hit is a linear coincidence between a prover message and a leaf's first block over the
-  fibre, not a `2^-1088` event. `PostSwap` (the run after the proof disintegrated over its view:
-  weights `μm m · Pr[prover(m) = (proof, edges)]`, `post st proof` one computation on each class, the opened rows
-  constant, `close_all_open`'s `hunpred` the first block's unpredictability given the opening's view: WP-H's history
-  sets for this opening; plus the chain answers' law, `ysDist` uniform on `Ys` given the digests).
+  fibre, not a `2^-1088` event.
+  `ViewClasses L good rev δ` (`PostSwap`'s hypothesis): the prover's output law a function of the view at its coins
+  (PlainZkTable's `ProverFacts.full` for the run from a simulator state: the run is deterministic given the
+  permutation's answers, recorded in the output's edges), the output showing the opened rows (`ProverFacts.reveal`),
+  the bad coins (`BadStar`) as `B` of mass `δ`. Like `StartFree`, `PostSwap` and `ViewClasses` are asked at every
+  state `(E₀, V)`: an adversarial `E₀` may fix the coins the prover draws before reading the table (bad ones among
+  them), so `δ` small for every `E₀` needs the same restriction of the states.
 
 **`CutCore`'s middle hybrid, C1 ≈ C2** (`adaptHyb L false` against `adaptHyb L true`; `ZK5End.AdaptCutStatic`,
 `AdaptCutDrive`, `AdaptCutFrozen`, `AdaptCutMid`, `AdaptCutRel`):
