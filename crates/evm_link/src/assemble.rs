@@ -167,9 +167,10 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                 }
                 // A leanPCS claim, the frame's index on the stack: packed past the outputs at `pack + 30` as a
                 // version-1 claim but for its 40-byte root, `pack + 32 .. pack + 72`, the elements from `pack + 72`
-                // on (stored last first, each 8 bytes before its place); the root's tail word at `pack + 40` (its low 8
-                // bytes at `pack + 64`), its first 32 bytes at `pack + 32`, then the header. Then `K320`: the suffix
-                // byte after the claim, two hashes, and the two payload words compared.
+                // on, stored last first, each 8 bytes before its place; the out-of-domain answer's word with the
+                // root's last 8 bytes (the tail word's top 8) as its top 8, at `pack + 64`; the root's first 32 bytes
+                // at `pack + 32`; then the header. Then `K320`: the suffix byte after the claim, two hashes, and the
+                // two payload words compared.
                 Item::DeclaredLeanClaim(ref words) => {
                     let n = words.point.len();
                     let len = words.claim_len();
@@ -179,18 +180,26 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                         .chain(words.point.iter().copied())
                         .chain([words.value])
                         .collect();
-                    for (k, &at) in elements.iter().enumerate().rev() {
+                    for (k, &at) in elements.iter().enumerate().skip(1).rev() {
                         bytes.extend(push_usize(returned + 32 * at));
                         bytes.push(MLOAD);
                         bytes.extend(push_usize(pack + 72 + 24 * k - 8));
                         bytes.push(MSTORE);
                     }
-                    for (word, at) in [(words.root[1], pack + 40), (words.root[0], pack + 32)] {
-                        bytes.extend(push_usize(returned + 32 * word));
-                        bytes.push(MLOAD);
-                        bytes.extend(push_usize(at));
-                        bytes.push(MSTORE);
-                    }
+                    bytes.extend(push_usize(returned + 32 * words.root[1]));
+                    bytes.push(MLOAD);
+                    bytes.extend(push_usize(192));
+                    bytes.push(SHR);
+                    bytes.extend(push_usize(192));
+                    bytes.push(SHL);
+                    bytes.extend(push_usize(returned + 32 * words.ood));
+                    bytes.extend([MLOAD, OR]);
+                    bytes.extend(push_usize(pack + 64));
+                    bytes.push(MSTORE);
+                    bytes.extend(push_usize(returned + 32 * words.root[0]));
+                    bytes.push(MLOAD);
+                    bytes.extend(push_usize(pack + 32));
+                    bytes.push(MSTORE);
                     bytes.extend(push_usize(((crate::wire::VERSION as usize) << 8) | n));
                     bytes.extend(push_usize(pack));
                     bytes.push(MSTORE);

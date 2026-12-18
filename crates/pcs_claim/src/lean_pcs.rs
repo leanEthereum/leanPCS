@@ -140,8 +140,8 @@ impl PcsClaim {
     }
 
     /// The claim whose fields a contract holds as these words (`evm_link::LeanClaim`): the root's first 32 bytes, a
-    /// word whose low 8 bytes are its last 8, each element's word (its top 64 bits zero, its low 24 bytes
-    /// [`crate::element_bytes`]).
+    /// word whose top 8 bytes are its last 8, each element's word (its top 64 bits zero, its low 24 bytes
+    /// [`crate::element_bytes`]; the answer's top 64 bits may be the root's last 8 bytes instead).
     pub fn of_words(words: &evm_link::LeanClaim<[u8; 32]>) -> Self {
         let element = |w: &[u8; 32]| {
             assert!(w[..8].iter().all(|&b| b == 0), "an element's top 64 bits are zero");
@@ -149,21 +149,25 @@ impl PcsClaim {
         };
         let mut root = [0u8; DIGEST_BYTES];
         root[..32].copy_from_slice(&words.root[0]);
-        root[32..].copy_from_slice(&words.root[1][24..]);
+        root[32..].copy_from_slice(&words.root[1][..8]);
+        let mut ood = words.ood;
+        if ood[..8] == root[32..] {
+            ood[..8].fill(0);
+        }
         Self {
             n: words.point.len() as u8,
             root,
-            ood: element(&words.ood),
+            ood: element(&ood),
             point: words.point.iter().map(element).collect(),
             value: element(&words.value),
         }
     }
 
-    /// Its fields as a contract's words ([`Self::of_words`]'s inverse, the root's tail word zero but its low 8 bytes).
+    /// Its fields as a contract's words ([`Self::of_words`]'s inverse, the root's tail word zero but its top 8 bytes).
     pub fn words(&self, index: usize) -> evm_link::LeanClaim<[u8; 32]> {
         let element = |x: &F192| evm_link::op::word([x.c0, x.c1, x.c2]);
         let mut tail = [0u8; 32];
-        tail[24..].copy_from_slice(&self.root[32..]);
+        tail[..8].copy_from_slice(&self.root[32..]);
         evm_link::LeanClaim {
             root: [self.root[..32].try_into().expect("32 bytes"), tail],
             ood: element(&self.ood),
@@ -426,6 +430,62 @@ pub fn verify_claim(claim: &PcsClaim, proof: &[u8]) -> Result<(), leanvm_verifie
         return Err(leanvm_verifier::VerifierError::WhirShape);
     }
     lean_pcs_verifier::verify_at_rate(&claim.reference(), LOG_INV_RATE, proof)
+}
+
+/// What an opening of `claim` shows of the committed words at its first level: its query positions (in the order
+/// drawn, repeats kept) and the row of `64` words it opens at each (the codeword's lanes, the last first), read off
+/// `proof` by replaying its transcript to them (nothing checked). For tests of what the openings reveal. `None` if
+/// the proof is too short.
+pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, Vec<Vec<F64>>)> {
+    let n = claim.n as usize;
+    let shape = config(n);
+    let [iv, public_input] = seed(claim).map(|words| {
+        let mut digest = [0u8; 32];
+        for (k, word) in words.iter().enumerate() {
+            digest[8 * k..8 * k + 8].copy_from_slice(&word.to_le_bytes());
+        }
+        leanvm_verifier::Digest(digest)
+    });
+    let mut tr = leanvm_verifier::Transcript::new(proof, iv, public_input, false);
+    tr.sample();
+    for _ in 0..shape.initial_k {
+        tr.next_scalars(2).ok()?;
+        tr.grind_check(shape.fold_grinding_bits[0]).ok()?;
+        tr.sample();
+    }
+    let mu = n - shape.initial_k;
+    tr.next_scalars(2).ok()?;
+    tr.samples(mu);
+    tr.next_scalar().ok()?;
+    tr.grind_check(shape.grinding_bits[0] as u32).ok()?;
+    let depth = mu + shape.log_inv_rates[0];
+    let count = shape.queries[0];
+    let mut queries = Vec::with_capacity(count);
+    while queries.len() < count {
+        let sample = tr.sample();
+        let limbs = [sample.c0, sample.c1, sample.c2, 0];
+        for chunk in 0..(192 / depth).min(count - queries.len()) {
+            let (limb, shift) = (chunk * depth / 64, chunk * depth % 64);
+            let window = (limbs[limb] as u128 | (limbs[limb + 1] as u128) << 64) >> shift;
+            queries.push(window as usize & ((1 << depth) - 1));
+        }
+    }
+    let mut sorted = queries.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    let width = 8 << shape.initial_k;
+    let row = |q: &usize| -> Option<Vec<F64>> {
+        let i = sorted.binary_search(q).ok()?;
+        let bytes = proof.get(proof.len().checked_sub(width * (i + 1))?..proof.len() - width * i)?;
+        Some(
+            bytes
+                .chunks(8)
+                .map(|w| F64(u64::from_le_bytes(w.try_into().unwrap())))
+                .collect(),
+        )
+    };
+    let rows = queries.iter().map(row).collect::<Option<Vec<_>>>()?;
+    Some((queries, rows))
 }
 
 #[cfg(test)]

@@ -52,8 +52,9 @@ pub enum Item {
     DeclaredClaim(ClaimWords),
     /// [`Item::DeclaredClaim`] of a leanPCS claim ([`wire::lean_claim_len`]): revert unless payload `index` of the
     /// frame (40 bytes, at [`wire::payload_offset`]`(index, 40)`) is `K320` of the claim whose fields are these
-    /// output words: the root's first 32 bytes (one word, as the claim has them), its last 8 bytes (the low 8 bytes of
-    /// another word, whatever its others), the out-of-domain answer, the point's `n` coordinates and the value. The
+    /// output words: the root's first 32 bytes (one word, as the claim has them), its last 8 bytes (the top 8 bytes of
+    /// another word, whatever its others), the out-of-domain answer (its top 64 bits zero or the root's last 8 bytes,
+    /// as a storage slot `root[32..40] || ood` holds them), the point's `n` coordinates and the value. The
     /// claim's `90 + 24 n` bytes are packed past the outputs, a suffix byte written after them, and hashed twice
     /// (`0x00`, then `0x01`): the first digest is compared with `FRAMEDATALOAD(1 + 40 index)`, the top 8 bytes of the
     /// second with the top 8 of `FRAMEDATALOAD(33 + 40 index)`. Pops the index. [Added with leanPCS.]
@@ -81,9 +82,10 @@ pub struct Claim<W> {
 /// Where a PCS claim's fields are among the outputs, and its payload's index in the frame ([`Item::DeclaredClaim`]).
 pub type ClaimWords = Claim<usize>;
 
-/// A leanPCS claim's fields as words ([`Item::DeclaredLeanClaim`]): its root's first 32 bytes and, in the low 8 bytes
-/// of a second word, its last 8 (its other bytes ignored); its out-of-domain answer, point and value as a version-1
-/// claim's; and the index of its 40-byte payload in the frame. [Added with leanPCS.]
+/// A leanPCS claim's fields as words ([`Item::DeclaredLeanClaim`]): its root's first 32 bytes and, in the top 8 bytes
+/// of a second word, its last 8 (its other bytes ignored: the word `CALLDATALOAD` reads at the root's byte 32, or a
+/// slot `root[32..40] || ood`); its out-of-domain answer, point and value as a version-1 claim's (the answer's top 64
+/// bits zero, or the root's last 8 bytes); and the index of its 40-byte payload in the frame. [Added with leanPCS.]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeanClaim<W> {
     pub root: [W; 2],
@@ -127,8 +129,8 @@ impl<W> LeanClaim<W> {
         wire::lean_claim_len(self.point.len())
     }
 
-    /// Bytes of memory the packing takes past the outputs: the header's word, the root's 40 bytes, the elements', the
-    /// suffix byte and the word its store writes.
+    /// Bytes of memory the packing takes past the outputs: the header's word, the root's 40 bytes, the elements', and
+    /// the suffix byte's word.
     pub fn buffer(&self) -> usize {
         72 + wire::ELEMENT_BYTES * (self.point.len() + 2) + 32
     }

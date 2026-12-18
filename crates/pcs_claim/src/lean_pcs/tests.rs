@@ -84,6 +84,9 @@ fn changed_openings_are_rejected() {
     let claim = commitment.claim(p.clone(), crate::evaluate_lanes(&w, &p));
     let proof = open(&w, &commitment, &claim, Codeword::Keep);
     assert!(verify(&claim.encode(), &proof));
+    // The first level's rows, read off the proof, are the codeword's.
+    let (queries, rows) = first_level_rows(&claim, &proof).expect("rows");
+    assert_eq!(rows, pcs::whir::encoded_rows(&w, n, LANE_FOLD, LOG_INV_RATE, &queries));
     let step = (proof.len() / 97).max(1);
     for at in (0..proof.len()).step_by(step).chain([proof.len() - 1]) {
         let mut bad = proof.clone();

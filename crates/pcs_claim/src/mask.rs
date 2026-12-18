@@ -9,7 +9,8 @@
 //!
 //! The tests check the document's construction (Lemma 3) on real WHIR encodings: the rows a plain opening shows and
 //! its first six round polynomials are section 1's, and for a data difference `δ` with `δ(p) = 0` the construction
-//! gives a mask difference `ρ` with `V(embed(δ) + ρ) = 0`.
+//! gives a mask difference `ρ` with `V(embed(δ) + ρ) = 0`. The PCS is leanPCS ([`crate::lean_pcs`]): the openings,
+//! and the first-level query counts `|Q|` the constructions stay inside (`289` at `2^28` words, so `r = 9`).
 
 use primitives::field::{F64, F192};
 
@@ -52,10 +53,9 @@ pub fn embed_point(p: &[F192]) -> Vec<F192> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        Codeword, LANE_FOLD, LOG_INV_RATE, PUBLIC_DIGEST, commit, evaluate, iv, ood_point, open, verify_claim,
-        wire_proof,
-    };
+    use crate::lean_pcs::{commit, first_level_queries, ood_point, open, seed, verify_claim};
+    use crate::{Codeword, LANE_FOLD, LOG_INV_RATE, evaluate};
+    use leanvm_verifier as verifier;
     use pcs::whir::{build_eq_table_ext, eq_bits};
     use primitives::test_rng::Rng;
 
@@ -350,7 +350,7 @@ mod tests {
     }
 
     /// leanVM's query sampling (`verifier::whir::sample_queries`).
-    fn sample_queries(tr: &mut verifier::Transcript, block_length: u64, count: usize) -> Vec<u64> {
+    fn sample_queries(tr: &mut verifier::Transcript<'_>, block_length: u64, count: usize) -> Vec<u64> {
         let depth = block_length.trailing_zeros() as usize;
         let per_word = 192 / depth;
         let mut result = Vec::with_capacity(count);
@@ -366,7 +366,8 @@ mod tests {
         result
     }
 
-    const N: usize = 18;
+    /// The tests' table: `2^20` words, room at leanPCS's `|Q| ≈ 287` for the constructions' high parts.
+    const N: usize = 20;
 
     fn random_k(rng: &mut Rng) -> F64 {
         F64(rng.next_u64())
@@ -391,42 +392,54 @@ mod tests {
         );
         let committed = commit(table.clone(), true);
         let claim = committed.claim_at(point.clone());
-        let proof = wire_proof(&open(&table, &committed, &claim, Codeword::Free));
+        let proof = open(&table, &committed, &claim, Codeword::Free);
         verify_claim(&claim, &proof).expect("the opening verifies");
 
-        // Replay level 0 (verify_claim_paths, then verify_whir's first level).
-        let mut tr = verifier::Transcript::new(
-            &proof,
-            verifier::Digest(iv(&claim)),
-            verifier::Digest(PUBLIC_DIGEST),
-            true,
-        );
-        tr.next_scalars(2).unwrap();
-        let lambda = e_of(tr.sample());
-        let target = claim.ood + lambda * claim.value;
+        // Replay level 0 (leanPCS's `verify_folds`, then `verify_whir`'s first level): `ε`, each round's message, its
+        // grind and its challenge; level 1's root, out-of-domain sample and answer, the grind, the queries, `λ`.
+        let [iv, public_input] = seed(&claim).map(|w| {
+            let mut d = [0u8; 32];
+            for (k, word) in w.iter().enumerate() {
+                d[8 * k..8 * k + 8].copy_from_slice(&word.to_le_bytes());
+            }
+            verifier::Digest(d)
+        });
+        let mut tr = verifier::Transcript::new(&proof, iv, public_input, true);
+        let epsilon = e_of(tr.sample());
+        let target = claim.value + epsilon * claim.ood;
         let to_v = |x: F192| verifier::E::new(x.c0, x.c1, x.c2);
-        let mut polys = vec![tr.sumcheck_round_poly(3, to_v(target), None).unwrap()];
+        let fold_bits = crate::lean_pcs::config(N).fold_grinding_bits[0];
+        let mut polys = Vec::new();
         let mut alpha = Vec::new();
+        let mut running = to_v(target);
         for _ in 0..LANE_FOLD {
+            let poly = tr.sumcheck_round_poly(3, running, None).unwrap();
+            tr.grind_check(fold_bits).unwrap();
             let a = tr.sample();
             alpha.push(e_of(a));
-            let prev = polys.last().unwrap();
-            let next_claim = prev.iter().rev().fold(verifier::E::new(0, 0, 0), |acc, &c| acc * a + c);
-            polys.push(tr.sumcheck_round_poly(3, next_claim, None).unwrap());
+            running = poly.iter().rev().fold(verifier::E::new(0, 0, 0), |acc, &c| acc * a + c);
+            polys.push(poly);
         }
         let d = in_lane(N);
         tr.next_scalars(2).unwrap();
         tr.samples(d);
-        let ood1 = tr.next_scalar().unwrap();
-        tr.sumcheck_round_poly(3, ood1, None).unwrap();
+        tr.next_scalar().unwrap();
         tr.grind_check(17).unwrap();
         let block = 1u64 << (d + LOG_INV_RATE);
-        let config = pcs::whir::config_for_rate(N, LOG_INV_RATE).unwrap();
-        let queries = sample_queries(&mut tr, block, config.queries[0]);
-        tr.sample();
-        let rows = tr
-            .merkle(verifier::Digest(claim.root), block, &queries, 64, 64)
-            .unwrap();
+        let queries = sample_queries(&mut tr, block, first_level_queries(N));
+        // Level 0's opening is read first from the back: a row of 64 words at each distinct position, ascending.
+        let mut sorted = queries.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        let row_of = |q: u64| -> Vec<verifier::K> {
+            let i = sorted.binary_search(&q).unwrap();
+            let bytes = &proof[proof.len() - 512 * (i + 1)..proof.len() - 512 * i];
+            bytes
+                .chunks(8)
+                .map(|w| verifier::K(u64::from_le_bytes(w.try_into().unwrap())))
+                .collect()
+        };
+        let rows: Vec<Vec<verifier::K>> = queries.iter().map(|&q| row_of(q)).collect();
 
         // The rows: lane s at row position 63 - s (the codeword leads with the last lane).
         let sub = Subspace::new(d);
@@ -440,9 +453,9 @@ mod tests {
                 );
             }
         }
-        // The round polynomials: S_1 .. S_6 of eq(z, ·) + λ eq(P, ·).
+        // The round polynomials: S_1 .. S_6 of eq(P, ·) + ε eq(z, ·).
         let z = ood_point(N, &claim.root);
-        let ours = level0_rounds(&table, N, &[(F192::ONE, &z), (lambda, &point)], &alpha);
+        let ours = level0_rounds(&table, N, &[(F192::ONE, &point), (epsilon, &z)], &alpha);
         for (i, (mine, theirs)) in ours.iter().zip(&polys).enumerate() {
             let theirs: Vec<F192> = theirs.iter().map(|&x| e_of(x)).collect();
             assert_eq!(mine.to_vec(), theirs, "round {}", i + 1);
@@ -736,8 +749,7 @@ mod tests {
     }
 
     fn check_cancellation(n: usize, cases: &[(u64, usize)]) {
-        let config = pcs::whir::config_for_rate(n, LOG_INV_RATE).unwrap();
-        let q = config.queries[0];
+        let q = first_level_queries(n);
         let d = in_lane(n);
         for &(seed, m) in cases {
             let mut rng = Rng::new(seed);
@@ -1297,8 +1309,7 @@ mod tests {
 
     /// `data_slots`: the slots `f + 4 B` holding data (the rest hold masks only).
     fn check_kernel_cancellation_at(n: usize, cases: &[(u64, usize)], fixed: [F192; 3], data_slots: &[usize]) {
-        let config = pcs::whir::config_for_rate(n, LOG_INV_RATE).unwrap();
-        let q = config.queries[0];
+        let q = first_level_queries(n);
         let d = in_lane(n);
         for &(seed, m) in cases {
             let mut rng = Rng::new(seed);
@@ -1390,14 +1401,14 @@ mod tests {
     /// The kernel layout's construction on random coins, one and two out-of-domain points.
     #[test]
     fn the_kernel_layout_cancels_the_view() {
-        check_kernel_cancellation(20, &[(300, 1), (301, 2)]);
+        check_kernel_cancellation(22, &[(300, 1), (301, 2)]);
     }
 
     /// The kernel layout with partner lanes (`T` in v5z: the limbs in-lane, `a` Boolean): data in limbs 0..2 of
     /// the lanes `a = 0`.
     #[test]
     fn the_partner_kernel_layout_cancels_the_view() {
-        check_kernel_cancellation_at(20, &[(320, 1), (321, 2)], partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(22, &[(320, 1), (321, 2)], partner_constants(), &[0, 1, 2]);
     }
 
     /// [`the_partner_kernel_layout_cancels_the_view`] at `T`'s size in v5z (`2^28` words): one out-of-domain answer
@@ -1408,14 +1419,14 @@ mod tests {
         check_kernel_cancellation_at(28, &[(331, 1), (330, 2)], partner_constants(), &[0, 1, 2]);
     }
 
-    /// One out-of-domain answer, as deployed, at more coins and at `2^22` words: the construction's masks stay at
+    /// One out-of-domain answer, as deployed, at more coins and at `2^23` words: the construction's masks stay at
     /// `x'' < 2^(r+3)` outside the dense groups.
     #[test]
     #[ignore = "more coins: cargo test --release -p pcs_claim --lib -- --ignored one_answer"]
     fn the_partner_kernel_layout_with_one_answer_stays_in_the_deployed_run() {
         let seeds: Vec<(u64, usize)> = (340..346).map(|seed| (seed, 1)).collect();
-        check_kernel_cancellation_at(20, &seeds, partner_constants(), &[0, 1, 2]);
-        check_kernel_cancellation_at(22, &[(346, 1)], partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(22, &seeds, partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(23, &[(346, 1)], partner_constants(), &[0, 1, 2]);
     }
 
     /// [`the_kernel_layout_cancels_the_view`] at `T`'s size (`2^27` words).
