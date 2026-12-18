@@ -368,6 +368,34 @@ theorem shiftAt_of_good (hadm : Whir.Admissible L.n logInvRate) {nq : ℕ} (hnq 
     exact open_full L hadm hnq w c claim hn (L.point p) hpt.symm F hood t₀ ys hC _ _ hv _
       ((min_le_right _ _).trans hj)
 
+/-- **The run's coins refine the opening's classes with the out-of-domain answer** (`GoodV`'s classes, the pair of
+the answer at `w.z` and the moves along a prefix of the run): two tables with one view at the coins have one class.
+With `BadProb.Good`'s (V5) part (`BlockFree` at every leaf off the coins' query positions) this is the commitment
+step's `GoodV` at the leaves off the queries. -/
+theorem view_cls (hadm : Whir.Admissible L.n logInvRate) {nq : ℕ} (hnq : WhirView.q0 L.n ≤ nq)
+    (p : Fin L.dv → E) (w : SimPre) (c : Commitment) (claim : Claim) (hpt : claim.point = List.ofFn (L.point p))
+    (F : KeccakState → KeccakState) (hood : WhirView.oodPoint F L.n c = w.z) (t₀ : Array K) (ys : List KeccakState)
+    (hC : ∀ j (hj : j < ys.length), ∃ x, nxtT L w c claim t₀ (ys.take j) = .inl x ∧ F x = ys[j])
+    (j : ℕ) (hj : j ≤ ys.length) (t t' : Table L.n)
+    (hv : view (simCoins L nq F w c claim t₀) (L.point p) t = view (simCoins L nq F w c claim t₀) (L.point p) t') :
+    tableEval t.toArray w.z = tableEval t'.toArray w.z ∧
+      clsO L w c claim t.toArray (ys.take j) = clsO L w c claim t'.toArray (ys.take j) := by
+  have hn : claim.point.length = L.n := by rw [hpt, List.length_ofFn]
+  have hzl : w.z.length = L.n := by rw [← hood, WhirView.length_oodPoint]
+  refine ⟨?_, ?_⟩
+  · have ha := congrArg (fun v ↦ v.answers 0) hv
+    simp only [view] at ha
+    have hz0 : (simCoins L nq F w c claim t₀).z 0 = fun i : Fin L.n ↦ w.z.getD i 0 := rfl
+    rw [hz0] at ha
+    rw [PlainZkTable.tableEval_eq_eval _ w.z hzl, PlainZkTable.tableEval_eq_eval _ w.z hzl]
+    exact ha
+  · unfold clsO
+    refine movesAlong_congr _ _ _ fun j' _ ↦ ?_
+    have hjj : (ys.take j).take j' = ys.take (min j' j) := by rw [List.take_take]
+    rw [hjj]
+    exact open_full L hadm hnq w c claim hn (L.point p) hpt.symm F hood t₀ ys hC _ _ hv _
+      ((min_le_right _ _).trans hj)
+
 /-! ### The simulator's `π` along a run -/
 
 theorem simPerm_run (x : KeccakState) (s : SimState) :

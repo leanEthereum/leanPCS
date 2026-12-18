@@ -71,3 +71,4 @@ import ZK5End.RevOpenBirthday
 import ZK5End.AdaptCutBadR
 import ZK5End.AdaptCutShift
 import ZK5End.SimCoins
+import ZK5End.AdaptCutOod
