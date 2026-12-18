@@ -11,25 +11,28 @@
 //! | region | rows a round | roles |
 //! |---|---:|---|
 //! | `k0` (plane 0) | 64 | 0–4: `A_j[x', 0] = χ_(x')` (+`RC` by `κ` at role 0); 5–9: `P_0[x'] = χ_(x')` (+`RC` at 5), the `D_j` cells ending here; 10–15: three D units |
-//! | `k1` (planes 1–4) | 256 | 0–4: `A_j[x', y'] = χ_(x')`; 5–9: forwards of `D_j`; 10–14: `P_(y') = P_(y'−1) + χ_(x')`, ending `P_(y'−1)`; 15: a spare slot (a constant, or dead) |
-//! | `kd` | 344 a permutation | eight D units |
+//! | `k1` (planes 1–3, and 4 in round 23) | 192 | 0–4: `A_j[x', y'] = χ_(x')`; 5–9: forwards of `D_j`; 10–14: `P_(y') = P_(y'−1) + χ_(x')`, ending `P_(y'−1)`; 15: a spare slot (a constant, or dead) |
+//! | `k4` (plane 4, rounds 0–22) | 64 | `k1`'s, and 15: `D_(j+1)[0][z'] = P_4[4] + c_15`, its own row's `C_(j+1)[4][z']` and the pulled `C_(j+1)[1][z'−1]` |
+//! | `kd` | 160 a permutation | eight D units |
 //! | `kprep` | 160 a permutation | two `C_0` units (5 forwards of the input's column, a slot pushing their sum, its pull a free end); two D units |
 //!
-//! A **D unit** (2 roles): a slot pulling `C[x−1][z]` (its end) and pushing `D[x][z] = C[x−1][z] + C[x+1][z−1]`, and a
-//! forward of `C[x+1][z−1]`. `C_(j+1) = P_4` of round `j`, `C_0` is `kprep`'s. D units come from a pool kept across
+//! A **D unit** (2 roles): a slot pulling one `C` operand (its end) and pushing `D[x][z] = C[x−1][z] + C[x+1][z−1]`,
+//! and a forward of the other. `C_(j+1) = P_4` of round `j`, `C_0` is `kprep`'s. `D_(j+1)[0][·]` is the `k4` rows'
+//! (a fifth of the D values, in rows that exist anyway); the others come from a pool of units kept across
 //! permutations: the `k0` rows' (all made first), `kprep`'s, then new `kd` rows. Round 23's `P_4` is junk (the
 //! framework ends it at free ends). A constant input bit (the first block's padding and capacity) is a fresh constant,
 //! in a `k1` row's spare role 15: the round-0 χ slot ends it, a `kprep` forward reads it.
 //!
 //! The chains balance: `A_(j−1)` ends at its χ row (fan-out 1, the partial sums recompute χ where it is produced);
 //! `D_j[x][z]` feeds the 5 lanes `(x, y)`, whose planes `2x + 3y` are distinct, so it is forwarded through four `k1`
-//! rows and ends in one `k0` row; `C[x][z]` ends in one D unit and is forwarded through another; the input ends at
-//! round 0's χ and is forwarded through `kprep`. Per permutation (steady state) `1,536 + 6,144 + 344 + 160 = 8,184`
-//! rows, 130,944 positions.
+//! rows and ends in one `k0` row; `C[x][z]` ends once and is forwarded once (`C_(j+1)[1][z]` ends at the `k4` row of
+//! `z + 1`, `C_(j+1)[4][z]`, read in its own `k4` row, ends at a unit alone); the input ends at round 0's χ and is
+//! forwarded through `kprep`. Per permutation (steady state) `1,536 + 6,144 + 160 + 160 = 8,000` rows, 128,000
+//! positions.
 //!
 //! **The last round makes the lanes read alone** (`docs/leanvm/rec/SPEC-REC.md` §2.4.1): a permutation whose caller reads
 //! its output's lanes `0 .. lanes` (a Keccak-256 digest: 4; a wide draw's rate: up to 17) makes round 23's χ rows of
-//! planes `0 .. ⌈lanes/5⌉` only, so a digest's permutation drops 256 `k1` rows (126,848 positions). The other planes'
+//! planes `0 .. ⌈lanes/5⌉` only, so a digest's permutation drops 256 `k1` rows (123,904 positions). The other planes'
 //! outputs are not made ([`super::keccak::UNMADE`]); their inputs `A_22` end at free ends (nothing reads them), and
 //! `D_23[x][z]`, whose one plane-0 lane every last round makes, ends at its `k0` row as before. Rounds 0 … 22 are whole
 //! (`C_23` needs every lane of `A_22`), so the lanes made are Keccak-f's exactly as in a whole permutation.
