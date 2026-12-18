@@ -33,6 +33,8 @@
 // default (`CompactLanes::t`, `TwoSweep::with_tile`), when the lanes are compact only at the larger tile (the
 // membership prover's `T` on leanPCS: its sparse masks at `2^12` in-lane positions, past a default tile of `2^11`
 // rows).
+// A test pins the compact lanes' plan, its tile among the default and the larger ones and each lane's repeat
+// (`compact_lanes_take_the_least_tile_they_are_compact_at`).
 // Changed here, every codeword unchanged: `transpose_tile` asserts its tile's length (it checked it only with a
 // `debug_assert`, and `transpose_8x8`'s unchecked stores rely on it), once a tile.
 //! Additive NTT over GF(2^64) in the Lin-Chung-Han novel polynomial basis.
@@ -3051,6 +3053,64 @@ mod tests {
                     assert_eq!(soa[pos * lanes + lane], lane_data[pos]);
                 }
             }
+        }
+    }
+
+    /// The compact lanes' plan ([`AdditiveNttF64::compact_lanes`]) pinned, at `T`'s lanes in v5z (`2^22` words, 64
+    /// lanes): lanes zero past a head of the default tile's rows, twice and four times as many, are compact at the
+    /// default tile, twice and four times it (each lane's first sweep made once, `log = g`; a lane nonzero in one tile
+    /// of every sixteen, `log = 4`; dense lanes whole), and at eight times none is. A change of the tiles tried or of
+    /// the choice among them fails here. (A tile larger than the workers leave, on a host of more threads, is skipped.)
+    /// [Added here.]
+    #[test]
+    fn compact_lanes_take_the_least_tile_they_are_compact_at() {
+        let (log_rows, n) = (22usize, 64usize);
+        let rows = 1usize << log_rows;
+        let ntt = AdditiveNttF64::standard(log_rows + 1);
+        let t0 = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true)
+            .expect("a two-sweep shape")
+            .t;
+        let max_tile = log_rows - parallel::num_threads().next_power_of_two().ilog2() as usize;
+        let mut rng = Rng::new(0x7113);
+        let dense: Vec<F64> = (0..rows).map(|_| F64(rng.next_u64())).collect();
+        for growth in 0..=3usize {
+            let t = t0 + growth;
+            let mut random = |nonzero: bool| if nonzero { F64(rng.next_u64()) } else { F64::ZERO };
+            let head: Vec<F64> = (0..rows).map(|j| random(j < 1 << t)).collect();
+            let periodic: Vec<F64> = (0..rows).map(|j| random(j % (1 << (t + 4)) < 1 << t)).collect();
+            let blocks: Vec<&[F64]> = (0..n)
+                .map(|b| match b % 4 {
+                    3 => &dense[..],
+                    1 => &periodic[..],
+                    _ => &head[..],
+                })
+                .collect();
+            let plan = ntt.compact_lanes(&blocks, 1);
+            if growth > 2 {
+                assert!(plan.is_none(), "heads of eight times the default tile: no plan");
+                continue;
+            }
+            if t > max_tile {
+                eprintln!("tile 2^{t}: more than the workers leave on this host, skipped");
+                continue;
+            }
+            let plan = plan.unwrap_or_else(|| panic!("heads of 2^{t} rows: compact at tile 2^{t}"));
+            assert_eq!(plan.t, t, "heads of 2^{t} rows: the least tile they are compact at");
+            let g = log_rows - t;
+            let want: Vec<usize> = (0..n)
+                .map(|b| match b % 4 {
+                    3 => 0,
+                    1 => 4,
+                    _ => g,
+                })
+                .collect();
+            assert_eq!(plan.logs, want, "tile 2^{t}: each lane's repeat");
+            let mut offset = 0;
+            for (&k, &at) in plan.logs.iter().zip(&plan.offsets) {
+                assert_eq!(at, offset);
+                offset += 1usize << (log_rows - k);
+            }
+            assert_eq!(plan.replica_len, offset);
         }
     }
 }
