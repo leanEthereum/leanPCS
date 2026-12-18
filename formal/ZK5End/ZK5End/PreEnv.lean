@@ -135,6 +135,48 @@ def FlagW2Pre (good : List E → Prop) (δ : ℕ → ℕ → ℝ≥0∞) : Prop 
     QueryCostAtMost A permutationCallCost Qpre → (∀ st proof, QueryCostAtMost (D st proof) permutationCallCost Q) →
     Pr{let b ← flagWP good A D}[b = true] ≤ δ Qpre Q
 
+/-! ### `W`'s environment carrying `T`'s bad opening (for the flags' bounds)
+
+`midWF₁` is `midWP₁` keeping `T`'s table in its state; `midWF₂` is `midWP₂` with `W`'s claim's commitment replaced
+by `bumpC wCom` (`≠ wCom`, so the claim is bad) where `T`'s claim is bad (`BadOne tLayout goodT'` at `T`'s table,
+the world's `T` commitment and `T`'s claim clamped to `28` coordinates). So `flagWF` (`flagExpW2` of this environment)
+is raised where `W`'s claim or `T`'s is bad. -/
+
+/-- A commitment other than `c`: its answer moved by one. -/
+def bumpC (c : Commitment) : Commitment := ⟨c.root, c.ood + 1⟩
+
+theorem bumpC_ne (c : Commitment) : bumpC c ≠ c := by
+  intro h
+  have h' : c.ood + 1 = c.ood := congrArg Commitment.ood h
+  have : (1 : E) = 0 := by
+    calc (1 : E) = c.ood + 1 - c.ood := by ring
+      _ = 0 := by rw [h', sub_self]
+  exact one_ne_zero this
+
+/-- **`mid₁`, `T`'s table kept**: `midW₁`, its state carrying `T`'s table. -/
+def midWF₁ (D : σ → Distinguisher5) (y : PX σ × StW) (c : Commitment) :
+    OracleComp RandomPermutationOracles
+      (Bool ⊕ ((PX σ × ((StW × Commitment × PreT) × Array K)) × Array K)) :=
+  Sum.map id (fun q ↦ ((y.1, (q.1, q.2)), q.2)) <$> midW₁ y.1.2.1 (D y.1.1) y.2 c
+
+/-- **`mid₂`, `T`'s bad claim carried into `W`'s**: `midW₂`; where `T`'s claim is bad (at `T`'s table, the world's
+commitment `c` of `T`), `W`'s claim's commitment `bumpC wCom`. -/
+def midWF₂ (goodT' : List E → Prop) (D : σ → Distinguisher5) (y : PX σ × ((StW × Commitment × PreT) × Array K))
+    (c : Commitment) :
+    OracleComp RandomPermutationOracles
+      (Bool ⊕ ((PX σ × (StW × V5zCore.ReductionProof5 × Reduced)) × Commitment × Claim)) :=
+  (fun e ↦ match e with
+    | .inl b => .inl b
+    | .inr (q, cW, clW) =>
+      .inr ((y.1, q),
+        (if BadOne tLayout goodT' y.2.2 c q.2.2.commitments.table (clampN 28 q.2.2.claims.copy) = true
+          then bumpC y.2.1.2.1 else cW), clW)) <$>
+    midW₂ y.1.2.1 (D y.1.1) y.2.1 c
+
+/-- **`W`'s or `T`'s bad opening behind the pre-proof phase**, in the world `simW, true`. -/
+def flagWF (goodW' goodT' : List E → Prop) (simW : Bool) (A : PreAdv5 σ) (D : σ → Distinguisher5) : ProbComp Bool :=
+  flagExpW2 goodW' simW true (preWP₀ A) preWP₁ (midWF₁ D) (midWF₂ goodT' D)
+
 end
 
 end V5z.StepWT
