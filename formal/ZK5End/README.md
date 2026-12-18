@@ -111,7 +111,7 @@ coordinates, the index's to `24`, `T`'s to `28`), which changes nothing at the r
 `FlagT good δ`) and `stepW_of_adaptiveSim`; axioms in `ZK5End.CostFlagAxioms`. `FlagT`, `FlagW2` remain.
 
 **`CutCore`'s last hybrid, C2 ≈ C3** (`adaptHyb L true` against `adaptCut L true`; `ZK5End.LeafProgOpen`,
-`ZK5End.MaskSwap`), two of its three parts:
+`ZK5End.MaskSwap`, `ZK5End.AdaptCutYs`, `ZK5End.AdaptCutAll`, `ZK5End.AdaptCutLeaf`):
 
 - **Every leaf programmed against the opened ones only** (`LeafProgOpen`, generic `S`, after WP-H's
   `step_close`/`avg_hybCost`): on the simulator's state (own edges, programmed edges behind), `allChains` (every
@@ -126,10 +126,25 @@ coordinates, the index's to `24`, `T`'s to `28`), which changes nothing at the r
   and `fixMask L D' z o r'` of a fresh `r'` (C3) are equal in distribution jointly with any computation of the
   committed answer `o` (the fake data chosen from its output) where the mask's answer map at `z` is onto
   (**`fixMask_swap`**; generic `mask_swap`, `pair_law`: `(mE r, Π r)` and `(mE r, Π r')` have the same law).
-- **Left**: the prefix's restructuring (the mask drawn after `simCommit`'s out-of-domain point, read only through
-  the answer; the flag independent of the mask at good points; the bad out-of-domain points' mass), the prover's
-  calls before the opened leaves are programmed (none reaches a leaf's chain but by a first-block guess), and the
-  disintegration of the run after the proof into the classes `close_all_open` takes.
+- **C2 ≈ C3 reduced to one opening on a fibre** (`ZK5End.AdaptCutYs`, `AdaptCutAll`, `AdaptCutLeaf`):
+  `within_of_ysClose` splits the simulated prefix as `AdaptCutFib` does, but with the **chain answers averaged over
+  their digests** (`simCommitPre_split`: `sampleYs`, then `commitRest` on `digestsOf ys`; `ysW`), as C3's
+  programming of every leaf needs (an unopened leaf's later chain inputs are hidden only by its chain answers).
+  `c2c3_of_leafSwap`: at a good claim (`MasksInvisibleAt`, `flagOf_eq`) C2's fibre sum is the fake data's fibre sum
+  of `openRun` (`hybCont_fib`), C3's that of **`allRun`** (every leaf programmed, the prover, `post`; `cutCont_fib`:
+  `simOpen`'s fresh mask moved onto the fibre, `sum_fixMask`, `fibMass_eq`, `layoutOf_W`, `layoutOf_T`), so
+  **`Within C2 C3 (ε + Pr[¬ Surj z])`** given **`LeafSwap L good rev post ε`** (the two openings of `L.table D' m`,
+  `m` on `fib L D' z o`, chain answers with digests `d`, within `ε` of the weights' mass). **`c2c3_W`**, **`c2c3_T`**:
+  at `goodW`, `goodT` within `ε + 3 · 2^-128 + εzW Qpre` (`εzT`), from at most `Qpre` edges. `leafSwap_of`:
+  `LeafSwap (ε₁ + ε₂)` from **`ProverSwap ε₁`** (`allRun` against `midRun`: the prover with every leaf programmed
+  against none, every leaf programmed after it) and **`PostSwap ε₂`** (`midRun` against `openRun`: `post` with every
+  leaf programmed against the opened ones).
+- **Left**: `ProverSwap` (the prover's calls reach a leaf's chain only by a first-block guess or a capacity
+  collision: its calls depend on the table, so `close_all_open` (one computation for every mask) does not apply as
+  is; it needs the prover's calls' structure), and `PostSwap` (the run after the proof disintegrated over its view:
+  weights `μm m · Pr[prover(m) = (proof, edges)]`, `post st proof` one computation on each class, the opened rows
+  constant, `close_all_open`'s `hunpred` the first block's unpredictability given the opening's view: WP-H's history
+  sets for this opening; plus the chain answers' law, `ysDist` uniform on `Ys` given the digests).
 
 **The good points and the out-of-domain point** (`ZK5End.GoodPoints`, `ZK5End.SurjZ`), for `CutCore`'s hybrids:
 
