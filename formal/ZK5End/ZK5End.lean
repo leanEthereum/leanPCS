@@ -54,3 +54,4 @@ import ZK5End.MerkleTagged
 import ZK5End.FlagGame
 import ZK5End.FlagRun
 import ZK5End.FlagStep
+import ZK5End.AdaptCutBad
