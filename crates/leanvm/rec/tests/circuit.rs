@@ -6,7 +6,11 @@
 //! - the circuit's calls, on its public inputs, are exactly the vector's claims;
 //! - every digest and every element is `eval::evaluate`'s;
 //! - a flipped stream byte, a changed public input, a changed witness word are each caught;
-//! - the layout's counts: `N`, the fill, the regions, the blocks and the selector pairs;
+//! - the layout's counts: `N`, the fill, the regions, the blocks and the selector pairs; the free values (any value
+//!   the compiler leaves free but the limbs of π1's three stream scalars never hashed would be under-constrained;
+//!   `tests/circuit_audit.rs` audits the circuit itself);
+//! - π1's claims hashed as many as fit, the last dropped first (`keccak_rec4_128_drops_the_last_claim_first`: the
+//!   reference circuit compiled within fewer positions);
 //! - (`keccak_rec4_128_any_stream`, ignored) on streams that are no proof, the digests and elements still the
 //!   evaluator's.
 //!
@@ -19,23 +23,49 @@ use leanvm_statement::evm::record::Node;
 use leanvm_statement::field::K;
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::keccak_seed;
-use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2};
-use leanvm_rec::circuit::spec::Failure;
+use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2_within};
+use leanvm_rec::circuit::spec::{CallWord, Failure};
 use leanvm_rec::eval::{Value, evaluate};
 use leanvm_univariate::contract::{NAME, Recorded, record_verifier_with};
 
 fn compiled(recorded: &Recorded, iv: [u8; 32], public: [u8; 32], stream: &[u8]) -> Compiled {
-    let c = pi2(
-        recorded,
-        &Inputs {
-            program_iv: PROGRAM_IV,
-            public,
-            stream,
-        },
-    );
+    compiled_within(recorded, iv, public, stream, 1 << 24)
+}
+
+/// [`compiled`] within `max_positions` used positions (`compile::pi2_within`).
+fn compiled_within(
+    recorded: &Recorded,
+    iv: [u8; 32],
+    public: [u8; 32],
+    stream: &[u8],
+    max_positions: usize,
+) -> Compiled {
+    let inputs = Inputs {
+        program_iv: PROGRAM_IV,
+        public,
+        stream,
+    };
+    let c = pi2_within(recorded, &inputs, max_positions);
     assert_eq!(c.pi1_iv, iv, "the circuit's seed hashes the recorded verifier's contract IV");
     c
 }
+
+/// π1's real proof `name`: its recorded verifier, its stream and π1's contract IV.
+fn real(name: &str) -> (vectors::Vector, Recorded, Vec<u8>, [u8; 32]) {
+    let v = vectors::committed(name);
+    let variant = vectors::variant_of(&v.config);
+    // The contract binds the proof's setup commitment `F` (the third claim's).
+    let roots = vectors::setup_roots(&v);
+    let recorded = record_verifier_with(&v.shape, variant, &roots);
+    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
+    let iv = recorded.iv(&PROGRAM_IV);
+    (v, recorded, stream, iv)
+}
+
+/// The free values of π2's circuit on π1-rec4 and π1-rec3: the limbs of π1's three 24-byte stream scalars never hashed
+/// (`compile`'s free limbs, bound by the zero checks and the claims that read them). A free value is any word the
+/// witness may take: one more would be a value no formula constrains.
+const FREE_VALUES: usize = 9;
 
 /// Keccak-f's positions a permutation in D16v (SPEC-REC.md §2.4.1; its `kd` rows as measured by
 /// `circuit::tests::d16_rows_a_permutation`: plane 4's `k4` rows make a fifth of the D values).
@@ -99,20 +129,17 @@ fn claim_words(claim: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `(log N, the fill's bounds)` expected.
-fn run(name: &str, log_n: u8, fill: (f64, f64)) {
-    let v = vectors::committed(name);
-    let variant = vectors::variant_of(&v.config);
-    // The contract binds the proof's setup commitment `F` (the third claim's).
-    let roots = vectors::setup_roots(&v);
-    let recorded = record_verifier_with(&v.shape, variant, &roots);
-    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
-    let iv = recorded.iv(&PROGRAM_IV);
-    let c = compiled(&recorded, iv, v.public, &stream);
+/// `(log N, the fill's bounds)` expected, π1's claims `hashed` hashed in the circuit: compiled within `max_positions`
+/// used positions (`compile::pi2_within`), and checked. Returns the positions used.
+fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[u32]) -> usize {
+    let (v, recorded, stream, iv) = real(name);
+    let c = compiled_within(&recorded, iv, v.public, &stream, max_positions);
     let s = &c.finished.stats;
     report(name, "D16v", &c);
-    // The counts: N, the fill, Keccak-f's positions, a block or two a region.
+    assert_eq!(c.finished.circuit.hashed, hashed, "{name}: the claims hashed in the circuit");
+    // The counts: N, the fill, the free values, Keccak-f's positions, a block or two a region.
     assert_eq!(s.log_n, log_n, "{name}: N");
+    assert_eq!(s.free_values, FREE_VALUES, "{name}: the free values");
     assert!(
         fill.0 <= s.fill() && s.fill() <= fill.1,
         "{name}: the fill {}",
@@ -160,7 +187,20 @@ fn run(name: &str, log_n: u8, fill: (f64, f64)) {
         claim_hashes: hashes.clone(),
         ..p
     });
-    assert_eq!(back.as_ref(), Some(&c.public), "{name}: the public inputs are read back from the calls");
+    // A pair's challenge `z` is read back from its two coordinates; one alone (`y_0(z)`, a quadratic in `z`) does not
+    // give it: so where an encoded call has a pair's one coordinate, its other in a claim the circuit hashes (`F`'s
+    // last with `C1`'s and `C2`'s claims hashed), the calls do not give the public inputs back.
+    let mut coordinates: std::collections::BTreeMap<u32, [bool; 2]> = Default::default();
+    for w in circuit.calls.iter().flatten() {
+        if let CallWord::Pair { element, coordinate } = *w {
+            coordinates.entry(element).or_default()[coordinate as usize] = true;
+        }
+    }
+    if coordinates.values().all(|&[y0, y1]| y0 && y1) {
+        assert_eq!(back.as_ref(), Some(&c.public), "{name}: the public inputs are read back from the calls");
+    } else {
+        assert_eq!(back, None, "{name}: a pair's one coordinate does not give its challenge");
+    }
     // The digests and the elements are the evaluator's.
     let seed = keccak_seed(&NAME, &iv, &v.public);
     let values = evaluate(&c.expanded, seed, &v.public, &stream);
@@ -240,7 +280,8 @@ fn run(name: &str, log_n: u8, fill: (f64, f64)) {
     // A flipped stream byte (hashed, and in the middle) gives another witness the public side rejects.
     let mut mutated = stream.clone();
     mutated[stream.len() / 2] ^= 1;
-    let m = compiled(&recorded, iv, v.public, &mutated);
+    let m = compiled_within(&recorded, iv, v.public, &mutated, max_positions);
+    assert_eq!(m.finished.circuit.hashed, circuit.hashed, "the claims hashed do not depend on the proof");
     assert_eq!(
         m.finished.circuit.sigma, circuit.sigma,
         "the circuit does not depend on the proof"
@@ -259,25 +300,56 @@ fn run(name: &str, log_n: u8, fill: (f64, f64)) {
     let zero_checks = recorded.graph.zero.len();
     let nodes = c.expanded.nodes.iter().filter(|n| matches!(n, Node::Mul(..))).count();
     println!("  mutations caught; {zero_checks} zero checks, {nodes} products in the expanded graph");
+    s.positions_used
 }
 
-/// π1-rec4 at the reference shape (128 signatures), D16v: `2^24` positions at 95.0% with π1's three claims hashed.
+/// π1-rec4 at the reference shape (128 signatures), D16v: `2^24` positions at 98.1% with π1's three claims hashed
+/// (their `K320` payloads).
 #[test]
 fn keccak_rec4_128_d16v() {
-    vectors::deep(|| run("keccak128_rec4", 24, (0.90, 0.99)));
+    vectors::deep(|| run("keccak128_rec4", 24, (0.90, 0.99), 1 << 24, &[0, 1, 2]));
 }
 
-/// π1-rec4 at 400 signatures, D16v: `2^24` positions at 96.6% with π1's three claims hashed.
+/// π1-rec4 at 400 signatures, D16v: `2^24` positions at 99.6% with π1's three claims hashed.
 #[test]
 fn keccak_rec4_400_d16v() {
-    vectors::deep(|| run("keccak_rec4", 24, (0.90, 1.0)));
+    vectors::deep(|| run("keccak_rec4", 24, (0.90, 1.0), 1 << 24, &[0, 1, 2]));
 }
 
-/// π1-rec3 (the Lean's) at the reference shape: its three claims do not fit `2^24`, so `C1`'s alone is hashed
-/// (93.8%).
+/// π1-rec3 (the Lean's) at the reference shape: `compile::hashed_claims` gives its longer transcript room for `C1`'s
+/// claim alone (94.6%).
 #[test]
 fn keccak_rec3_128_d16v() {
-    vectors::deep(|| run("keccak128_rec3", 24, (0.90, 0.99)));
+    vectors::deep(|| run("keccak128_rec3", 24, (0.90, 0.99), 1 << 24, &[0]));
+}
+
+/// The claims hashed are as many as fit, the last dropped first: the reference circuit (π1-rec4, 128 signatures, its
+/// three claims hashed) compiled within one position fewer than it uses hashes `C1`'s and `C2`'s claims, the contract
+/// encoding `F`'s, and is checked as the full one is (`run`: the calls are the vector's claims, the circuit holds,
+/// every mutation is caught); one position fewer again, `C1`'s alone; then none; then the compiler refuses it.
+/// (`tests/pi2_real.rs`, `dropped_claim_end_to_end`, proves and verifies the first end to end.)
+#[test]
+fn keccak_rec4_128_drops_the_last_claim_first() {
+    vectors::deep(|| {
+        let (v, recorded, stream, iv) = real("keccak128_rec4");
+        let within = |max_positions: usize| {
+            let c = compiled_within(&recorded, iv, v.public, &stream, max_positions);
+            (c.finished.circuit.hashed.clone(), c.finished.stats.positions_used)
+        };
+        let (hashed, three) = within(1 << 24);
+        assert_eq!(hashed, [0, 1, 2]);
+        let two = run("keccak128_rec4", 24, (0.85, 0.99), three - 1, &[0, 1]);
+        assert!(two < three);
+        let (hashed, one) = within(two - 1);
+        assert_eq!(hashed, [0]);
+        let (hashed, none) = within(one - 1);
+        assert!(hashed.is_empty());
+        println!("positions used with π1's claims hashed: [0, 1, 2] {three}, [0, 1] {two}, [0] {one}, none {none}");
+        let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| within(none - 1)))
+            .expect_err("the compiler refuses a circuit that does not fit with no claim hashed");
+        let message = refused.downcast::<String>().expect("a formatted panic");
+        assert!(message.contains("none of its claims hashed"), "{message}");
+    });
 }
 
 /// The circuit evaluates π1-rec4's graph on streams that are no proof (the reference's with a byte flipped, and a
