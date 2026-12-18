@@ -2,6 +2,7 @@
 -- New here (WP-P, `StepT`): the reduction of `StepT` to the single-table statement for `T`'s layout, in the
 -- presence of `W`'s simulated commitment and opening.
 import ZK5End.StepWTW
+import Soundness5.VH
 
 /-!
 # `StepT`: the reduction to one table, `W` simulated around it
@@ -160,7 +161,7 @@ def preT (c : HalfCircuit) (stmt : Statement) (index : Commitment) (cells uC vC 
 def midT (c : HalfCircuit) (stmt : Statement) (index : Commitment) (uC vC : Array K) (wCom : Commitment)
     (st : PreT) (tCom : Commitment) : m (Option (V5zCore.ReductionProof5 × Reduced)) := do
   let tS := CommitmentScalars.of tCom
-  let ch := st.ch.absorbCommitment tS
+  let ch := (⟨st.ch.state, []⟩ : Chain).absorbCommitment tS
   let (s, _) ← ch.squeezeWith F
   let (vals, nextU, nextV) := valuesAt5 c uC vC s
   let proof : V5zCore.ReductionProof5 := ⟨CommitmentScalars.of wCom, tS, vals, nextU, nextV⟩
@@ -172,6 +173,11 @@ end With
 section Lawful
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : KeccakState → m KeccakState)
+
+/-- A challenge's chain has nothing pending: `midT` reads only its state. -/
+theorem squeezeWith_bind_norm (c : Chain) {β : Type} (f : E × Chain → m β) :
+    (c.squeezeWith F >>= f) = (c.squeezeWith F >>= fun p ↦ f (p.1, (⟨p.2.state, []⟩ : Chain))) := by
+  simp only [Chain.squeezeWith, bind_assoc, pure_bind]
 
 /-- **The prover cut at `T`'s commitment and opening.** -/
 theorem proveWithPcs5_splitT {Hd : Type} (pcs : PcsOps m Hd) (fuel : ℕ) (c : HalfCircuit) (stmt : Statement)
@@ -194,6 +200,7 @@ theorem proveWithPcs5_splitT {Hd : Type} (pcs : PcsOps m Hd) (fuel : ℕ) (c : H
   refine bind_congr fun ⟨wTree, wCom⟩ ↦ ?_
   simp only [bind_assoc]
   refine bind_congr fun ch ↦ ?_
+  conv_lhs => rw [squeezeWith_bind_norm]
   refine bind_congr fun ⟨α, ch'⟩ ↦ ?_
   dsimp only
   simp only [Array.getD_eq_getD_getElem?]
@@ -235,6 +242,111 @@ theorem midT_hom {n : Type → Type} [Monad n] [LawfulMonad n] (φ : MH m n) (c 
   rcases r with _ | r <;> simp only [φ.app_pure]
 
 end Lawful
+
+/-! ### The claims, of bounded length
+
+The environment's parts are run from any state, so their calls are bounded only if the claims they open or hand on
+have bounded points: `clampN n` keeps a claim of at most `n` coordinates and empties a longer one's point. The
+reduction's claims have `26`, `24`, `28` (`PcsKS5.VH.claimsAt5_lengths`), so clamping them there changes nothing
+(`midT_clamp`). -/
+
+/-- A claim of at most `n` coordinates as is; a longer one's point emptied. -/
+def clampN (n : ℕ) (cl : Claim) : Claim := if cl.point.length ≤ n then cl else ⟨[], cl.value⟩
+
+/-- The reduction's claims clamped: `W`'s to `26` coordinates, the index's to `24`, `T`'s to `28`. -/
+def clampR (r : Reduced) : Reduced :=
+  ⟨r.commitments, ⟨clampN 26 r.claims.witness, clampN 24 r.claims.wiring, clampN 28 r.claims.copy⟩⟩
+
+theorem clampN_length (n : ℕ) (cl : Claim) : (clampN n cl).point.length ≤ n := by
+  unfold clampN
+  split_ifs with h
+  · exact h
+  · simp
+
+theorem clampN_of_le {n : ℕ} {cl : Claim} (h : cl.point.length ≤ n) : clampN n cl = cl := by
+  simp [clampN, h]
+
+@[simp] theorem clampN_clampN (n : ℕ) (cl : Claim) : clampN n (clampN n cl) = clampN n cl :=
+  clampN_of_le (clampN_length n cl)
+
+@[simp] theorem clampR_commitments (r : Reduced) : (clampR r).commitments = r.commitments := rfl
+@[simp] theorem clampR_witness (r : Reduced) : (clampR r).claims.witness = clampN 26 r.claims.witness := rfl
+@[simp] theorem clampR_wiring (r : Reduced) : (clampR r).claims.wiring = clampN 24 r.claims.wiring := rfl
+@[simp] theorem clampR_copy (r : Reduced) : (clampR r).claims.copy = clampN 28 r.claims.copy := rfl
+
+/-- **The reduction's claims are unchanged by the clamp** at the deployed `22` rows. -/
+theorem clampR_map_claimsAt5 (cms : Commitments) (stmt : Statement) (α s c0 c23 r : E) (vals : Fin 4 → E)
+    (nU nV : E) :
+    Option.map clampR (Option.map (fun cl ↦ (⟨cms, cl⟩ : Reduced)) (claimsAt5 22 stmt α s c0 c23 r vals nU nV)) =
+      Option.map (fun cl ↦ (⟨cms, cl⟩ : Reduced)) (claimsAt5 22 stmt α s c0 c23 r vals nU nV) := by
+  rcases h : claimsAt5 22 stmt α s c0 c23 r vals nU nV with _ | cl
+  · rfl
+  · obtain ⟨h1, h2, h3⟩ := PcsKS5.VH.claimsAt5_lengths (by norm_num) h
+    simp only [Option.map_some, Option.some.injEq]
+    simp only [cellVars] at h1 h2 h3
+    simp only [clampR, clampN_of_le (le_of_eq h1), clampN_of_le (le_of_eq h2), clampN_of_le (le_of_eq h3)]
+
+section Clamp
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : KeccakState → m KeccakState)
+
+/-- **The reduction at `22` rows, its output clamped.** -/
+theorem reduceWith5_bind_clamp {lr : ℕ} (hl : lr = 22) (index : Commitment) (stmt : Statement)
+    (p : V5zCore.ReductionProof5) {β : Type} (f : Option Reduced → m β) :
+    (reduceWith5 F lr index stmt p >>= f) = (reduceWith5 F lr index stmt p >>= fun o ↦ f (o.map clampR)) := by
+  subst hl
+  unfold reduceWith5
+  by_cases hs : Supported 22
+  · simp only [hs, not_true_eq_false, ↓reduceIte, bind_assoc]
+    refine bind_congr fun c ↦ ?_
+    rcases hw : readCommitment c p.witness with _ | ⟨w, c₁⟩
+    · simp
+    dsimp only
+    try simp only [bind_assoc]
+    refine bind_congr fun x₁ ↦ ?_
+    rcases x₁ with ⟨α, c₂⟩
+    dsimp only
+    rcases hh : readCommitment c₂ p.table with _ | ⟨h, c₃⟩
+    · simp
+    dsimp only
+    try simp only [bind_assoc]
+    refine bind_congr fun x₂ ↦ ?_
+    rcases x₂ with ⟨s, c₄⟩
+    dsimp only
+    try simp only [bind_assoc]
+    refine bind_congr fun x₃ ↦ ?_
+    rcases x₃ with ⟨c0, c₅⟩
+    dsimp only
+    try simp only [bind_assoc]
+    refine bind_congr fun x₄ ↦ ?_
+    rcases x₄ with ⟨c23, c₆⟩
+    dsimp only
+    try simp only [bind_assoc]
+    refine bind_congr fun x₅ ↦ ?_
+    rcases x₅ with ⟨r, c₇⟩
+    dsimp only
+    simp only [pure_bind]
+    rw [clampR_map_claimsAt5]
+  · simp [hs]
+
+theorem circuit5_logRows : circuit5.logRows = 22 := rfl
+
+/-- **`midT`'s claims clamped** change nothing. -/
+theorem midT_clamp (stmt : Statement) (index : Commitment) (uC vC : Array K) (wCom : Commitment) (st : PreT)
+    (tCom : Commitment) {β : Type} (f : Option (V5zCore.ReductionProof5 × Reduced) → m β) :
+    (midT F circuit5 stmt index uC vC wCom st tCom >>= f) =
+      (midT F circuit5 stmt index uC vC wCom st tCom >>= fun o ↦ f (o.map fun x ↦ (x.1, clampR x.2))) := by
+  unfold midT
+  try simp only [bind_assoc]
+  refine bind_congr fun x ↦ ?_
+  rcases x with ⟨s, ch⟩
+  dsimp only
+  try simp only [bind_assoc]
+  rw [reduceWith5_bind_clamp F circuit5_logRows]
+  refine bind_congr fun o ↦ ?_
+  rcases o with _ | r <;> simp
+
+end Clamp
 
 /-! ### The environment of `T` -/
 
@@ -281,7 +393,7 @@ def midT₁ (stmt : Statement) (D : Distinguisher5) (q : StT × Commitment × Pr
   | none => do
     let b ← D none
     return .inl b
-  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)
+  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, clampN 26 r.claims.witness)
 
 /-- **`mid₂`**: the index's opening: `T`'s claim. -/
 def midT₂ (D : Distinguisher5) (q : StT × V5zCore.ReductionProof5 × Reduced) (oW : Option Compile.Proof) :
@@ -293,12 +405,12 @@ def midT₂ (D : Distinguisher5) (q : StT × V5zCore.ReductionProof5 × Reduced)
     return .inl b
   | some oW => do
     let oσ ← proveClaimWith queryPermutation nonceFuel q.1.indexTree circuit5.wiringTable5 q.1.index
-      q.2.2.claims.wiring
+      (clampN 24 q.2.2.claims.wiring)
     match oσ with
     | none => do
       let b ← D none
       return .inl b
-    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, q.2.2.claims.copy)
+    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, clampN 28 q.2.2.claims.copy)
 
 /-- **`post`**: the proof, the distinguisher. -/
 def postT (D : Distinguisher5) (q : V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
@@ -352,7 +464,7 @@ theorem liftSim_midT₁ (stmt : Statement) (D : Distinguisher5) (q : StT × Comm
       | none => do
         let b ← simulateQ progOracle (D none)
         return .inl b
-      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)) := by
+      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, clampN 26 r.claims.witness)) := by
   unfold midT₁
   simp only [simulateQ_bind]
   rw [show simulateQ progOracle (midT queryPermutation circuit5 stmt q.1.index q.1.uC q.1.vC q.2.1 q.2.2 tCom) = _
@@ -396,17 +508,19 @@ theorem hyb5_body_eqT (simW simT : Bool) (stmt : Statement) (w : Secret) (D : Di
     dsimp only
     rw [liftSim_midT₁]
     simp only [bind_assoc]
+    conv_lhs => rw [midT_clamp]
     refine bind_congr fun e ↦ ?_
     rcases e with _ | ⟨proof, r⟩
     · simp
-    · simp only [pure_bind, bind_assoc]
+    · simp only [Option.map_some, pure_bind, bind_assoc, clampR_commitments, clampR_witness, clampR_wiring,
+        clampR_copy]
       dsimp only [hybPcs]
       refine bind_congr fun oW ↦ ?_
       rcases oW with _ | oW
       · simp [midT₂, simulateQ_bind, simulateQ_pure]
       · simp only [midT₂, simulateQ_bind, bind_assoc]
         rw [show simulateQ progOracle (proveClaimWith queryPermutation nonceFuel indexTree circuit5.wiringTable5
-            index r.claims.wiring) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
+            index (clampN 24 r.claims.wiring)) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
         refine bind_congr fun oσ ↦ ?_
         rcases oσ with _ | oσ
         · simp [simulateQ_bind, simulateQ_pure]
@@ -423,13 +537,14 @@ theorem hyb5_eq_adaptT (simW simT : Bool) (stmt : Statement) (w : Secret) (D : D
 
 /-! ### `StepT` from the single-table statement -/
 
-/-- **The reduction's calls** (`T`'s environment): at most `Q + QrT` when the distinguisher makes `Q`
-(`W`'s commitment and opening, counted `qo` each in `AdaptiveSimT`, included in `QrT`); `W`'s claim has at most
-`wLayout.n` coordinates (the reduction's, `ShortClaims`). -/
+/-- **The reduction's calls** (`T`'s environment): at most `4 Q + QrT` when the distinguisher makes `Q` (`W`'s
+commitment and opening, counted `qo` each in `AdaptiveSimT`, included in `QrT`). The distinguisher is in four
+parts (`pre₂`, `mid₁`, `mid₂` call it where the prover stops, `post` on the proof), each bounded on its own, so
+`Q` counts four times. `W`'s claim has at most `wLayout.n` coordinates (the reduction's, `ShortClaims`). -/
 def CostT (qo QrT : ℕ) : Prop :=
   ∀ (stmt : Statement) (w : Secret) (D : Distinguisher5) (Q : ℕ),
     (∀ proof, QueryCostAtMost (D proof) permutationCallCost Q) →
-    ∃ Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ : ℕ, Q₀ + Q₁ + Q₂ + Q₃ + Q₄ + Q₅ + 2 * qo ≤ Q + QrT ∧
+    ∃ Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ : ℕ, Q₀ + Q₁ + Q₂ + Q₃ + Q₄ + Q₅ + 2 * qo ≤ 4 * Q + QrT ∧
       QueryCostAtMost preT₀ permutationCallCost Q₀ ∧
       (∀ s, QueryCostAtMost (preT₁ w s) permutationCallCost Q₁) ∧
       (∀ s c, QueryCostAtMost (preT₂ stmt D s c) permutationCallCost Q₂) ∧
@@ -450,16 +565,16 @@ def FlagT (good : List E → Prop) (δ : ℝ≥0∞) : Prop :=
 
 set_option maxRecDepth 8000 in
 /-- **`StepT` from the single-table statement for `T`** (`W` real around it), the reduction's calls (`CostT`)
-and the bad opening's probability (`FlagT`): within `ε (Q + QrT) + δ`. -/
+and the bad opening's probability (`FlagT`): within `ε (4 Q + QrT) + δ`. -/
 theorem stepT_of_adaptive {good : List E → Prop} {qo QrT : ℕ} {ε : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
     (hA : AdaptiveSimT good false qo ε) (hcost : CostT qo QrT) (hflag : FlagT good δ) :
-    StepT fun Q ↦ ε (Q + QrT) + δ := by
+    StepT fun Q ↦ ε (4 * Q + QrT) + δ := by
   intro stmt w hrel D Q hD
   obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅, hs⟩ := hcost stmt w D Q hD
   refine (fun h ↦ ?_) (hA (σ₀ := (Fin padRows → K × K × K) × (Fin wLayout.maskDim → K)) (σ₁ := StT)
     (σ₂ := StT × Commitment × PreT) (σ₃ := StT × V5zCore.ReductionProof5 × Reduced)
     (σ₄ := V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
-    preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D) (postT D) Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ (Q + QrT) hsum
+    preT₀ (preT₁ w) (preT₂ stmt D) (midT₁ stmt D) (midT₂ D) (postT D) Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ (4 * Q + QrT) hsum
     ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · rw [realExperiment5_eq, hyb5_eq_adaptT, hyb5_eq_adaptT]
     exact Within.mono h (add_le_add_right (hflag stmt w hrel D) _)
