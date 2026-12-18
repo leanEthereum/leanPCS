@@ -1176,6 +1176,62 @@ theorem inv_simOpenW {h : Hd5} (hh : WHd h) (c : Commitment) {claim : Claim}
         inv_liftSim (hp table)).mono (by omega) (by omega) (fun _ _ ↦ trivial)).mono (by omega) (by omega)
         (fun _ _ ↦ trivial)
 
+/-- The outcome's `T` claim is short. -/
+def OkOut {σ₄ : Type} (e : Bool ⊕ TIn σ₄) : Prop := ∀ x, e = .inr x → okT x
+
+theorem inv_postPre {Q₄ : ℕ} (h₄ : ∀ s o, QCR (post₁ s o) Q₄) (hs₄ : ∀ s o, ShortClaims tLayout.n (post₁ s o))
+    (q : σ₃ × TH) (o : Option Compile.Proof) : Inv Q₄ 0 OkOut (postPre post₁ q o) := by
+  unfold postPre
+  refine (Inv.bind (k := Q₄) (m := 0) (k' := 0) (m' := 0) (P' := OkOut) (inv_liftSim (h₄ q.1 o))
+    fun e he ↦ ?_).mono (by omega) le_rfl (fun _ h ↦ h)
+  rcases e with b | ⟨st₄, cT, clT⟩
+  · exact (inv_pure _).mono le_rfl le_rfl fun a ha x hx ↦ by subst ha; cases hx
+  · have hl : clT.point.length ≤ tLayout.n := hs₄ q.1 o st₄ cT clT he
+    dsimp only
+    generalize hF : fakeTable tLayout clT q.2.2.2 cT.ood = F
+    refine (Inv.bind (k := 0) (m := 0) (k' := 0) (m' := 0) (P' := OkOut) (inv_liftSim (queryCost_fakeTable hF))
+      fun table _ ↦ (inv_pure _).mono le_rfl le_rfl ?_).mono le_rfl le_rfl (fun _ h ↦ h)
+    intro a ha x hx
+    subst ha
+    cases hx
+    exact hl
+
+/-- **The run to `T`'s fake table**, on its support: at most `comCost 26 + Q₂ + qo + Q₃ + qpo 26 + Q₄` new
+edges, at most `4 · 2^21` programmed edges (`W`'s leaves, if simulated), and `T`'s claim short. -/
+theorem inv_bodyX {qo Q₂ Q₃ Q₄ : ℕ} (hqc : ∀ tt, QCR (tCommitM tt) qo)
+    (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
+    (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
+    (h₂ : ∀ s c, QCR (mid₁ s c) Q₂) (h₃ : ∀ s c, QCR (mid₂ s c) Q₃) (h₄ : ∀ s o, QCR (post₁ s o) Q₄)
+    (hs₂ : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (hs₄ : ∀ s o, ShortClaims tLayout.n (post₁ s o))
+    (simW : Bool) (st₁ : σ₁) (D : Fin wLayout.dataDim → K) :
+    Inv (E2ECompleteness.Pcs.Cost.comCost wLayout.n + (Q₂ + (qo + Q₃)) +
+        (V5zCore.PlainZkTable.qpo wLayout.n + Q₄)) (4 * 2 ^ height wLayout.n) OkOut
+      (bodyX simW D (midE mid₁ mid₂ st₁) (postPre post₁)) := by
+  have hm := queryCost_midE hqc mid₁ mid₂ h₂ h₃ st₁
+  have hsh := midE_short mid₁ mid₂ hs₂ st₁
+  unfold bodyX bodyR
+  generalize hM : sampleWords wLayout.maskDim = M
+  have hMc : QCR M 0 := qcr_of_sampleWords_eq hM
+  have hoc := inv_oneCommitW simW
+  have hso := fun (h : Hd5) (hh : WHd h) (c : Commitment) (claim : Claim) (hl : claim.point.length ≤ wLayout.n) ↦
+    inv_simOpenW hh c hl
+  generalize E2ECompleteness.Pcs.Cost.comCost wLayout.n = cc at hoc ⊢
+  generalize V5zCore.PlainZkTable.qpo wLayout.n = qp at hso ⊢
+  generalize 4 * 2 ^ height wLayout.n = MM at hso ⊢
+  refine (Inv.bind (k := 0) (m := 0) (k' := cc + (Q₂ + (qo + Q₃)) + (qp + Q₄)) (m' := MM) (P' := OkOut)
+    (inv_liftSim hMc) fun r _ ↦ ?_).mono (by omega) (by omega) (fun _ h ↦ h)
+  generalize (wLayout.table D r).toArray = T
+  refine (Inv.bind (k := cc) (m := 0) (k' := (Q₂ + (qo + Q₃)) + (qp + Q₄)) (m' := MM) (P' := OkOut)
+    (hoc T) fun p hp ↦ ?_).mono (by omega) (by omega) (fun _ h ↦ h)
+  refine (Inv.bind (k := Q₂ + (qo + Q₃)) (m := 0) (k' := qp + Q₄) (m' := MM) (P' := OkOut)
+    (inv_liftSim (hm p.2)) fun e he ↦ ?_).mono (by omega) (by omega) (fun _ h ↦ h)
+  rcases e with b | ⟨q, c, claim⟩
+  · exact (inv_pure _).mono (Nat.zero_le _) (Nat.zero_le _) fun a ha x hx ↦ by subst ha; cases hx
+  · dsimp only
+    exact (Inv.bind (k := qp) (m := MM) (k' := Q₄) (m' := 0) (P' := OkOut)
+      (hso p.1 hp c claim (hsh p.2 q c claim he)) fun o _ ↦ inv_postPre post₁ h₄ hs₄ q o).mono
+      (by omega) (by omega) (fun _ h ↦ h)
+
 end Inv
 
 end
