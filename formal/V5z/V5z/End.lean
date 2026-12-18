@@ -96,20 +96,17 @@ mask swap all proved) and `FlagStep`. Within
 (`εOneW`, `εOneT`: the cut chain's error at the worst split of `Q + Qpre` plus `εFlag`; `δT ≤ 2^-127`). It assumes:
 
 * `hW : WiringCheck5` (evaluated: `lake exe membership-v5z-wiring-check`);
-* `hVW`, `hVT` (`GlueV`, the `badV` part of `FlagBadStarXI`): good coins give `GoodV` at every prefix;
 * `hSW`: `W`'s step from `W`'s single-table statement, at the bound `ζW ε`.
 
 The instances (the masks' samplers in the cut game's statement, a `Fintype Digest`) are any. -/
 theorem zeroKnowledge_final [SampleableType (Fin wLayout.maskDim → K)]
     [SampleableType (Fin tLayout.maskDim → K)] [Fintype Digest] (hW : C5.WiringCheck5)
-    (hVW : V5z.Assemble.GlueV wLayout PlainZkTable.N2W V5z.StepWT.nqW)
-    (hVT : V5z.Assemble.GlueV tLayout PlainZkTable.N2T V5z.StepWT.nqT)
     {ζW : (ℕ → ℝ≥0∞) → ℕ → ℝ≥0∞}
     (hSW : ∀ ε : ℕ → ℝ≥0∞, (∀ Qpre, V5z.StepWT.AdaptOne wLayout V5z.StepWT.goodW ε Qpre) → StepW (ζW ε)) :
     ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
       (fun Q ↦ ζW V5z.Assemble.εOneW Q + (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) +
         εReveal) :=
-  zeroKnowledge (hSW _ (V5z.Assemble.adaptOne_W hVW)) (V5z.Assemble.stepT_final hW hVT)
+  zeroKnowledge (hSW _ (V5z.Assemble.adaptOne_W)) (V5z.Assemble.stepT_final hW)
 
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
