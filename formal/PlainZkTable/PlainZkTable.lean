@@ -58,3 +58,13 @@ import PlainZkTable.CoinsAltDrop1
 import PlainZkTable.CoinsAltDrop2
 import PlainZkTable.CoinsAltDrop3
 import PlainZkTable.CoinsAltDrop4
+import PlainZkTable.FlagFeed
+import PlainZkTable.FlagPost
+import PlainZkTable.FlagShape
+import PlainZkTable.FlagFacts
+import PlainZkTable.FlagProver
+import PlainZkTable.FlagReveal
+import PlainZkTable.FlagRun
+import PlainZkTable.FlagCoins
+import PlainZkTable.FlagTheorems
+import PlainZkTable.FlagEnd
