@@ -2,6 +2,7 @@
 -- New here (WP-P, `StepW`/`StepT`): the axiom checks of the reductions' costs and bad openings.
 import ZK5End.StepWTCost
 import ZK5End.StepWTFlagT
+import ZK5End.StepWTFlagW
 
 /-! # `CostT`, `CostW2` (and `FlagT`, `FlagW2`): the axioms -/
 
@@ -44,3 +45,23 @@ import ZK5End.StepWTFlagT
 /-- info: 'V5z.StepWT.flagT_goodT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.flagT_goodT
+
+/-- info: 'V5z.StepWT.prEvent_flagRunW_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.prEvent_flagRunW_le
+
+/-- info: 'V5z.StepWT.flagW2_le_mid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.flagW2_le_mid
+
+/-- info: 'V5z.StepWT.mid_le_phiW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.mid_le_phiW
+
+/-- info: 'V5z.StepWT.flagW2_of_goodW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.flagW2_of_goodW
+
+/-- info: 'V5z.StepWT.flagW2_goodW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.flagW2_goodW
