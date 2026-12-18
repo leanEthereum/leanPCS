@@ -16,13 +16,22 @@
 //! - `I name log_rows used_rows n_inputs index_root index_ood`: v5z's index commitment of a circuit.
 //! - `K name variant terms resolved doubles unseeded double_poles`: [`half::peel`]'s counts, [`half::seeded`] and
 //!   [`half::double_poles`] on the wiring `padded` ([`half::padded_sigma`]) or `plain` (the circuit's own `σ`).
-//! - `Q name ninputs inputbytes.. seed key LEN stream..`: the honest prover: its input bits as bytes, the seed given
-//!   to [`prove_with_seed`], the key [`Randomness::derive`] makes of it, and the reduction's stream it sends.
+//! - `Q name ninputs inputbytes.. seed key LEN stream.. OPENING OPENING OPENING`: the honest prover: its input bits
+//!   as bytes, the seed given to [`prove_with_seed`], the key [`Randomness::derive`] makes of it, the reduction's
+//!   stream it sends, and the three openings [`open`] makes (witness / wiring / copy) in `P`'s raw form, which the
+//!   Lean prover must reproduce exactly.
 //! - `C key stream count w_1 .. w_count`: [`layout::random_fill`]`(key, stream)`'s first `count` words.
 //!
 //! Circuits: `small13` (256 inputs, some rows of XORs and χ gates, `y = root = x`, `2^13` rows), `toy` (one
 //! Keccak-256, `root = H(x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
 //! `Q`, `R`, `P` with `--full`).
+//!
+//! An opening's raw form (`OPENING`: `LEN scalars.. NPATHS (NWORDS words.. NSIBLINGS siblings..)..`) is the WHIR
+//! stream (the root's two halves first) and every query's own Merkle path in the order the verifier reads them, the
+//! pruned batches expanded ([`pcs_claim::verify_claim_paths`]): the form the Lean prover (`proveClaimWith`) makes.
+//! The wire form (`PrunedMerklePaths::prune`, the rows of the distinct queried positions, sorted, and the siblings no
+//! queried path rebuilds) is a function of it and of the positions, which the stream fixes: equal raw forms are equal
+//! wire forms.
 //!
 //! Tokens are separated by spaces: a hash is 64 hex digits (its bytes in order), an element of `E` its three limbs
 //! `c0:c1:c2` in hex, a word of `K` 16 hex digits.
@@ -41,7 +50,7 @@ use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::layout::{self, STREAM_PADDING, STREAM_T, STREAM_W};
 use quotient::v5z::prover::{Randomness, prove_with_seed};
-use quotient::v5z::verifier::{Claims, Commitments, Openings, open, stream, verify};
+use quotient::v5z::verifier::{open, stream, verify};
 use verifier::{MerkleOpenings, MerklePath};
 
 fn hex_hash(h: &Hash) -> String {
@@ -175,25 +184,6 @@ struct Whole {
 }
 
 impl Whole {
-    fn of(
-        log_rows: usize,
-        index: &Commitment,
-        statement: &Statement,
-        stream: &[F192],
-        commitments: &Commitments,
-        claims: &Claims,
-        openings: &Openings,
-    ) -> Self {
-        let claims = claims.pcs_claims(index, commitments);
-        Self {
-            log_rows,
-            index: *index,
-            statement: *statement,
-            stream: stream.to_vec(),
-            openings: std::array::from_fn(|i| raw(&claims[i], &openings.0[i])),
-        }
-    }
-
     /// The Rust verifier on the raw form: the reduction, then the three openings.
     fn accepts(&self) -> bool {
         let proof = Proof {
@@ -322,7 +312,14 @@ fn peel_lines(lines: &mut Vec<String>, name: &str, circuit: &Circuit) {
 
 /// A `Q` line: the honest prover's inputs (the circuit by name, its input bits as bytes, the seed, the key derived
 /// from it) and the reduction's stream it sends, which the Lean prover must reproduce.
-fn prover_line(name: &str, inputs: &[bool], seed: &Hash, randomness: &Randomness, stream: &[F192]) -> String {
+fn prover_line(
+    name: &str,
+    inputs: &[bool],
+    seed: &Hash,
+    randomness: &Randomness,
+    stream: &[F192],
+    openings: &[RawOpening; 3],
+) -> String {
     let mut out = format!("Q {name} {}", inputs.len());
     for byte in inputs.chunks(8) {
         let value = byte
@@ -341,6 +338,9 @@ fn prover_line(name: &str, inputs: &[bool], seed: &Hash, randomness: &Randomness
     .unwrap();
     for &x in stream {
         write!(out, " {}", hex_e(x)).unwrap();
+    }
+    for opening in openings {
+        opening.tokens(&mut out);
     }
     out
 }
@@ -367,8 +367,8 @@ impl Setup {
     }
 }
 
-/// The honest prover's `Q` line and the reduction's `R` line on its stream; with `whole`, the `P` lines (honest and
-/// tampered) too.
+/// The honest prover's `Q` line (its stream and openings) and the reduction's `R` line on its stream; with `whole`,
+/// the `P` lines (honest and tampered) too.
 fn proofs(
     lines: &mut Vec<String>,
     rng: &mut Rng,
@@ -383,7 +383,10 @@ fn proofs(
         let randomness = Randomness::derive(&seed, &s.half, &s.commitment, statement, &cells);
         let proved = prove_with_seed(&s.half, &s.index, &s.commitment, statement, &cells, &seed);
         let stream = proved.proof.stream.clone();
-        lines.push(prover_line(name, inputs, &seed, &randomness, &stream));
+        let openings = open(proved.tables, &proved.claims, &s.index);
+        let claims = proved.claims.pcs_claims(&s.commitment, &proved.commitments);
+        let openings: [RawOpening; 3] = std::array::from_fn(|i| raw(&claims[i], &openings.0[i]));
+        lines.push(prover_line(name, inputs, &seed, &randomness, &stream, &openings));
         lines.push(reduction_line(s.circuit.log_rows, &s.commitment, statement, &stream));
         assert!(
             lines.last().unwrap().contains(" ACCEPT "),
@@ -392,16 +395,13 @@ fn proofs(
         if !whole {
             continue;
         }
-        let openings = open(proved.tables, &proved.claims, &s.index);
-        let honest = Whole::of(
-            s.circuit.log_rows,
-            &s.commitment,
-            statement,
-            &stream,
-            &proved.commitments,
-            &proved.claims,
-            &openings,
-        );
+        let honest = Whole {
+            log_rows: s.circuit.log_rows,
+            index: s.commitment,
+            statement: *statement,
+            stream,
+            openings,
+        };
         assert!(honest.accepts(), "the honest proof is accepted");
         lines.push(honest.line());
         for (case, w) in tampered(&honest) {

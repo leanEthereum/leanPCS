@@ -202,7 +202,7 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - **Argued and tested (current code)**: v5z's layouts at full size (`pcs_claim::mask`), its tables, openings,
   revealed values' uniformity and cheating provers (`cargo test --release -p quotient --lib v5z`,
   [`V5Z.md`](docs/membership/V5Z.md) §7); the Lean Statement `Statement5` against the Rust v5z
-  (`membership-v5z-differential`), (P5z) evaluated as well as proved (`membership-p5z-check`), the two transcriptions
+  (`membership-v5z-differential`, the honest prover's stream and three openings exactly included), (P5z) evaluated as well as proved (`membership-p5z-check`), the two transcriptions
   of the padded wiring evaluated equal (`membership-sigma-agree`; proved too, `PcsQuotient5.paddedSigma_agree`); each
   contract equals
   its Rust verifier; the real π1 proofs at 32, 128 and 400 signatures (committed vectors) are accepted with their frame
@@ -307,7 +307,9 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   `crates/membership/evm/src/lean5.rs` (`formal/Evm5/Evm5/Graph.lean`, `UPDATE_LEAN=1 cargo test -p evm
   graph5_lean_is_current`), `crates/membership/quotient`'s
   `tests/{lean_beta_vector,lean_field_vectors,whir_bridge_vector,whir_large_params}.rs` (`whir_bridge_vector`'s three
-  membership openings are v5z's), `examples/{v5z_statement_vectors,dump_v5z_circuit,dump_circuit}.rs`,
+  membership openings are v5z's), `examples/{v5z_statement_vectors,dump_v5z_circuit,dump_circuit}.rs` (`v5z_statement_vectors`'s
+  `Q` lines carry the honest prover's three openings in raw form, which `membership-v5z-differential` compares with the
+  Lean prover's),
   `crates/leanvm/statement/tests/{lean_keccak_tables,lean_keccak_block}.rs`,
   `crates/leanvm/univariate/tests/lean_keccak_vectors.rs`, `crates/leanvm/rec/tests/{lean_circuit_keccak,
   lean_pad_counts,lean_pi2_prover,lean_graph_keccak,lean_statement_keccak}.rs`. A change of their output must go
