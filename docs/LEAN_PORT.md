@@ -19,7 +19,9 @@ zero knowledge of the deployed prover over plain WHIR with no `PcsZeroKnowledge`
 about `2^-89 + Q · 2^-119`, 119 bits as `Q/ε`; all three steps of its hybrid chain proved), both under one
 hypothesis, `WiringCheck5` (the `b` correction's denominator a nonzero quadratic in `α`), evaluated by
 `lake exe membership-v5z-wiring-check` (it holds). Zero knowledge is about one proof, the distinguisher's queries
-after it, the prover's coins uniform (the Rust's come from ChaCha12, so deployed zero knowledge is computational).
+after it, and with a pre-proof phase (`V5z.End.zeroKnowledge_plainWhir_pre`: `Qpre` calls before the proof, the
+statement and witness chosen from them; the bound at `N = Q + Qpre`, constant `2^-109`), the prover's coins uniform
+(the Rust's come from ChaCha12, so deployed zero knowledge is computational).
 What remains:
 
 - **`WiringCheck5`** by a kernel proof (the kernel cannot run the transforms of `2^24` points it takes).
@@ -27,8 +29,8 @@ What remains:
   commitment (`formal/ZK5End/README.md`, "The bound").
 - The two coin samplers (`PcsQuotient5.sampleCoins5` for completeness, `V5z.sampleCoins5` for zero knowledge) are
   both uniform `Coins5` but different programs; no lemma equates their laws.
-- As for the superseded protocol: zero knowledge with a pre-proof phase or for several proofs;
-  simulation-extractability.
+- Zero knowledge for several proofs; simulation-extractability (the superseded protocol also lacks a pre-proof
+  phase).
 
 ## Membership, superseded (`pcs-quotient-kc3`)
 

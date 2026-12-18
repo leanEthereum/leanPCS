@@ -164,8 +164,12 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
   the kernel, `W`'s and `T`'s out-of-domain answers uniform over their masks, the simulator's challenge phase;
   `εReveal ≤ 2^-124`), `T`'s opening and `W`'s (Theorems 1 and 5 with the claim point chosen after the commitment,
   lifted to v5z). Its scope: one proof, the distinguisher's queries after it, the statement and witness fixed before
-  the permutation; no pre-proof phase, no second proof, no simulation-extractability; the prover's coins uniform (the
-  Rust's come from ChaCha12 under a Keccak-256 KDF, so deployed zero knowledge is computational). Superseded, kept
+  the permutation. **With a pre-proof phase** (`V5z.End.zeroKnowledge_plainWhir_pre`, `ZeroKnowledgeWith5Pre`, the same
+  one hypothesis): the distinguisher first makes `Qpre` calls of `π`, `π⁻¹`, then chooses the statement and witness from their answers (a pair outside the relation gives `false` in both worlds), receives the proof and makes `Q` more calls; within
+  `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre ≤ 2^64` (`V5z.Assemble.ζPre_expr_le`); it
+  contains the one-proof statement (`V5z.zeroKnowledgeWith5_of_pre`). Neither covers a second proof or
+  simulation-extractability; the prover's coins uniform (the Rust's come from ChaCha12 under a Keccak-256 KDF, so
+  deployed zero knowledge is computational). Superseded, kept
   building: `V5z.zeroKnowledge_plain` and the `StartBoundW`/`ProverStartT`/`RestCostT`/`RestIdealT` route.
   The superseded
   protocol (`pcs-quotient-kc3`, [`docs/HISTORY.md`](docs/HISTORY.md)) keeps its theorems: knowledge soundness with no
@@ -235,8 +239,7 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - What the Lean port leaves, by line: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
 - Membership (v5z): an adversarial review (soundness, zero knowledge, the contract, the prover); `bench.sh`'s
   figures for v5z; in Lean, `WiringCheck5` by a kernel proof (it is evaluated), zero knowledge's floor `2^-89`, zero
-  knowledge with a pre-proof phase (the distinguisher's queries before the proof) or for several proofs;
-  simulation-extractability.
+  knowledge for several proofs; simulation-extractability.
 - leanVM in Lean: the model gap (π2's circuit computes π1's Fiat–Shamir at the real Keccak-f[1600], π1's theorems are
   in the random-permutation model); the compiler's IV uniformity (`RecCompose.PatchChecked`) and `IvChecked` at other
   setup commitments; closed bounds at other shapes than the reference ([`formal/README.md`](formal/README.md),

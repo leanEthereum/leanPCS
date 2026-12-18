@@ -21,7 +21,10 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
   masks' samplers and `Fintype Digest` as instance arguments; `zeroKnowledge_unconditional`, `zkBound_le` the earlier,
   looser count (`2^46` in place of `2^30`); `zeroKnowledge` (from the two steps), `zeroKnowledge_final` (from `W`'s
   step), `stepReveal`, `εReveal_le`. Scope: one proof, the distinguisher's queries after it (see
-  `zeroKnowledge_plainWhir`).
+  `zeroKnowledge_plainWhir`). `zeroKnowledge_plainWhir_pre`, `zeroKnowledge_plainWhir_pre_exists` (`ZK5End.PreEnd`):
+  the same with a pre-proof phase (the distinguisher's queries before the proof, its statement and witness chosen
+  after them), within `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre`; `zeroKnowledge_of_pre`: it
+  contains the one-proof statement.
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
 * `completeness`, `completenessBound` (`Completeness5`): the honest prover is rejected with probability at most
   `2^-166`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
@@ -273,6 +276,48 @@ theorem zeroKnowledge_plainWhir_exists (hW : C5.WiringCheck5) :
       ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle ζ :=
   ⟨_, zkBound_le', zeroKnowledge_plainWhir hW⟩
 
+/-- **v5z is zero knowledge over plain WHIR with a pre-proof phase, given only `WiringCheck5`** (`V5z.zeroKnowledge_pre`,
+`formal/ZK5End/ZK5End/PreEnd.lean`, its instance arguments supplied as in `zeroKnowledge_plainWhir`). The
+distinguisher first runs a pre-proof phase `A`, a computation of at most `Qpre` calls of `π`, `π⁻¹` (and coins)
+returning its state, a statement and a witness chosen after those calls; the experiment checks the relation (a pair
+outside it gives `false` in both worlds) and runs the deployed prover (`realPcs`, mumbai's plain WHIR on the masked
+layouts) or `simulator5` (its oracle `progOracle` answering both phases); then the post-proof phase `D st`, of at most
+`Q` calls, on the proof. The two verdicts are within `ζPre Qpre Q`, in closed form `zeroKnowledge_plainWhir_pre_exists`:
+for `Q + Qpre ≤ 2^64`, `N = Q + Qpre`, at most `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109` (the pre-proof
+calls count as the post-proof ones). It contains `zeroKnowledge_plainWhir`'s statement (`zeroKnowledge_of_pre`: the
+pre-proof phase that returns a fixed statement and witness).
+
+**Scope.** One proof; the distinguisher's queries before and after it, the statement and witness chosen adaptively
+after the pre-proof queries; no second proof under the same `π`, no simulation-extractability. The model and the
+coins are as in `zeroKnowledge_plainWhir` (a lazily sampled uniform permutation of Keccak-f[1600], programmed by the
+simulator; the prover's coins uniform, the Rust's from ChaCha12 under a Keccak-256 KDF, so deployed zero knowledge is
+computational). -/
+theorem zeroKnowledge_plainWhir_pre (hW : C5.WiringCheck5) :
+    ZeroKnowledgeWith5Pre (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle ζPre :=
+  letI : SampleableType (Fin wLayout.maskDim → K) := @instSampleableTypeFinFunc wLayout.maskDim K _
+  letI : SampleableType (Fin tLayout.maskDim → K) := @instSampleableTypeFinFunc tLayout.maskDim K _
+  letI : Fintype Digest := instFintypeVector UInt64 4
+  V5z.zeroKnowledge_pre hW
+
+/-- **`zeroKnowledge_plainWhir_pre` with its error in closed form** (`V5z.ζPre_le`): given `WiringCheck5`, v5z over
+plain WHIR is zero knowledge with a pre-proof phase for `simulator5` and `progOracle` within some `ζ` with
+`ζ Qpre Q ≤ (N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre`, for every `Q + Qpre ≤ 2^64`. The
+same scope as `zeroKnowledge_plainWhir_pre`. -/
+theorem zeroKnowledge_plainWhir_pre_exists (hW : C5.WiringCheck5) :
+    ∃ ζ : ℕ → ℕ → ℝ≥0∞,
+      (∀ Qpre Q, Q + Qpre ≤ 2 ^ 64 → ζ Qpre Q ≤ (((Q + Qpre : ℕ) : ℝ≥0∞) + 2 ^ 30) * ((2 : ℝ≥0∞) ^ 119)⁻¹ +
+        (((Q + Qpre : ℕ) : ℝ≥0∞) + 2 ^ 30) ^ 2 * ((2 : ℝ≥0∞) ^ 195)⁻¹ + ((2 : ℝ≥0∞) ^ 109)⁻¹) ∧
+      ZeroKnowledgeWith5Pre (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle ζ :=
+  ⟨ζPre, fun Qpre Q h ↦ V5z.ζPre_le hW Qpre Q h, zeroKnowledge_plainWhir_pre hW⟩
+
+/-- **The pre-proof statement contains the one-proof statement** (`V5z.zeroKnowledgeWith5_of_pre`): the pre-proof
+phase that makes no call and returns a fixed statement and witness of the relation. -/
+theorem zeroKnowledge_of_pre {Hd : Type} {pcs : PcsOps (OracleComp RandomPermutationOracles) Hd} {S : Type}
+    {s₀ : S} {sim : Statement → StateT S ProbComp (Option Proof5)}
+    {simOracle : QueryImpl RandomPermutationOracles (StateT S ProbComp)} {ζ : ℕ → ℕ → ℝ≥0∞}
+    (h : ZeroKnowledgeWith5Pre pcs s₀ sim simOracle ζ) : ZeroKnowledgeWith5 pcs s₀ sim simOracle (ζ 0) :=
+  V5z.zeroKnowledgeWith5_of_pre h
+
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
 
@@ -387,3 +432,15 @@ end V5z.End
 /-- info: 'V5z.End.zeroKnowledge_plainWhir_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.zeroKnowledge_plainWhir_exists
+
+/-- info: 'V5z.End.zeroKnowledge_plainWhir_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_plainWhir_pre
+
+/-- info: 'V5z.End.zeroKnowledge_plainWhir_pre_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_plainWhir_pre_exists
+
+/-- info: 'V5z.End.zeroKnowledge_of_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_of_pre

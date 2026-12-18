@@ -391,3 +391,42 @@ the leaves (`postL`: `emulate2 (log ++ vOf x) (vOf x)`):
   `ζW ε Q = epsW ε (κW (ρW 0)) (4 Q + QrWT) + δT`, and **`V5z.End.zeroKnowledge_unconditional`**: v5z is zero
   knowledge over plain WHIR given only `WiringCheck5`, within
   `ζW εOneW Q + (εOneT (4 Q + QrTW) + δT) + εReveal`.
+
+**Zero knowledge with a pre-proof phase** (`ZK5End.Pre*`). `ZeroKnowledgeWith5` is about one proof from an empty
+permutation, the statement and witness fixed before it. `ZeroKnowledgeWith5Pre` lets the distinguisher first make
+`Qpre` calls of `π`, `π⁻¹` (`A : PreAdv5 σ`, a computation of the model), choose the statement and witness from their
+answers, then make `Q` calls on the proof (`D st`); outside the relation both worlds give `false`.
+
+- **`PreDefs`**: `pcsExperiment5Pre`, `realExperiment5Pre`, `idealExperiment5Pre` (the simulator's oracle answers both
+  phases from `simS₀`), `ZeroKnowledgeWith5Pre`; `zeroKnowledgeWith5_of_pre` (it gives `ZeroKnowledgeWith5 … (ζ 0)`);
+  the hybrids `hyb5Pre simW simT`, the steps `StepTPre`, `StepWPre`, `StepRevealPre` and the chain
+  `zeroKnowledge_pre_of_steps`.
+- **`PreEnv`**: `AdaptiveSimT`, `AdaptiveSimW2` quantify over every environment from the empty state, so the
+  pre-proof phase goes into `pre₀` (`preTP₀ A`, `preWP₀ A`), the later parts carrying its output; the relation checked
+  at the first part returning a verdict. The bad openings behind it (`flagTP`, `flagWP`; `FlagTPre`, `FlagW2Pre`) and
+  `W`'s environment carrying `T`'s bad claim into `W`'s claim's commitment (`midWF₁`, `midWF₂`, `bumpC`; `flagWF`).
+- **`PreStepT`**, **`PreStepW`**: `hyb5Pre` is `T`'s (`W`'s) adaptive experiment at those environments
+  (`hyb5Pre_eqd_adaptT`, `hyb5Pre_eqd_adaptW2`), their calls at most `4 Q + Qr + Qpre` (`costTP`, `costWP`):
+  `stepTPre_tight : StepTPre (εOneT (4 Q + QrTWT + Qpre) + δ)` given `FlagTPre goodT δ`, `stepWPre_tight :
+  StepWPre (epsW εOneW κT (4 Q + QrWTT + Qpre) + δ)` given `FlagW2Pre goodW δ`.
+- **`PrePhase`**, **`PreReveal`**: the simulator's challenge phase from any `(E₀, [])`, `|E₀| ≤ Qpre`
+  (`phaseGoodPre`, `εfsPre Qpre = 100 δq (Qpre + 2^24) ≤ (Qpre + 2^24) · 2^-184`), with `GoodF` (`Good5`, `α ∉ A`,
+  `s ∉ S α`); the hybrid's phase off `GoodF` (`hybPhaseBad_pre`, by `trace_le_approx` from any state);
+  `stepRevealPre : StepRevealPre (εRevealPre Qpre)`, `εRevealPre_le : ≤ 2^-125 + (Qpre + 2^24) · 2^-184`.
+- **`PreFlagSwap`**, **`PreFlagT`**, **`PreFlagW`**: `FlagStep` reversed (`flagStepRev`: the real commitment's bad
+  claim at most the simulated one's plus `εFlag`), the swaps `flagExpT_swap`, `flagExpW2_swap`, the reshapings (T2,
+  W0); `flagTPre_le'`, `flagWPre_le'`: both pre-proof flags at most `flagWF goodW goodT true` (both tables simulated)
+  plus `εFlag` terms, `εFlag L N ≤ (N + 2^30) · 2^-180`.
+- **`PreFlagH`**, **`PreFlagH1`**, **`PreFlagEnd`**: in the world `true, true` the flag is the hybrid's challenge phase
+  then the prover's reduction (`bodyWF_le`, `phaseFlag`); at `α ∉ alphaBad`, `s ∉ badS alphaBad α`, `s ∉ K` the
+  reduction's claims are the honest tables' at good points over any function agreeing with the final edges
+  (`flagFinH_false`, `badWT_false`: `simImpl_val`, `reduce5_core`, `honestClaims5_end`), so `flagWF_true_le`:
+  at most `εH Qpre = εRevealBad + 2 εPhF alphaBad (5 · 2^23 + 12) Qpre`; `flagTPre_goodT : FlagTPre goodT δTP`,
+  `flagW2Pre_goodW : FlagW2Pre goodW δWP`, given `WiringCheck5`.
+- **`PreEnd`**: **`V5z.zeroKnowledge_pre`**: `ZeroKnowledgeWith5Pre (realPcs …) simS₀ simulator5 progOracle ζPre`
+  given `WiringCheck5`, `ζPre Qpre Q = [εOneT (4 Q + QrTWT + Qpre) + δTP] + [epsW εOneW κT (4 Q + QrWTT + Qpre) +
+  δWP] + εRevealPre Qpre`.
+- **`PreBound`**: **`V5z.Assemble.ζPre_expr_le`**: for `N = Q + Qpre ≤ 2^64`, `ζPre`'s terms are at most
+  `(N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109` (`steps_le'` at `4 Q + Qr + Qpre` calls; the flags' `εH`,
+  about `2^-124`, the swaps' `εFlag` and `εRevealPre` folded into `2^-109`). The pre-proof calls count like the
+  post-proof ones (they enter `AdaptOne`'s one-argument `ε` through the prefix's edges).

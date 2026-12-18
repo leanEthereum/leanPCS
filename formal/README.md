@@ -89,8 +89,12 @@ check (`V5z/End.lean`).
   (`V5z.StepWT.GlueW.stepW_final`), each from the single-table statement `AdaptOne` (Theorems 1 and 5 of
   [`ZK_PLAIN_WHIR.md`](../docs/ZK_PLAIN_WHIR.md) with the claim point chosen after the commitment,
   `V5z.Assemble.adaptOne_W`, `adaptOne_T`). **Scope** (`ZeroKnowledgeWith5`, `ZK5End/Defs.lean`): one proof, made
-  from an empty permutation, the distinguisher's queries all after it; the statement and witness are quantified over
-  all but fixed before `π` is sampled; no queries before the proof, no second proof under the same `π`, no
+  from an empty permutation, the distinguisher's queries all after it, the statement and witness quantified over all
+  but fixed before `π` is sampled. **With a pre-proof phase** (`ZeroKnowledgeWith5Pre`, `ZK5End/PreDefs.lean`;
+  `V5z.End.zeroKnowledge_plainWhir_pre`, `zeroKnowledge_plainWhir_pre_exists`, the same one hypothesis): the distinguisher first makes `Qpre` calls of `π`, `π⁻¹`, then chooses the statement and witness from their answers (a pair outside the relation gives `false` in both worlds), receives the proof and makes `Q` more calls;
+  within `ζPre Qpre Q ≤ (N + 2^30) · 2^-119 + (N + 2^30)² · 2^-195 + 2^-109`, `N = Q + Qpre ≤ 2^64`
+  (`V5z.Assemble.ζPre_expr_le`): the pre-proof calls count like the post-proof ones. It contains the one-proof
+  statement (`V5z.zeroKnowledgeWith5_of_pre`, at `Qpre = 0`). Neither has a second proof under the same `π` or
   simulation-extractability. The model is one lazily sampled uniform permutation of Keccak-f[1600] (`π`, `π⁻¹`),
   programmed by the simulator (`progOracle`); the relation uses the real Keccak-256. The prover's coins are uniform in
   the theorem; the Rust derives the masks and padding words with ChaCha12 keyed by a Keccak-256 KDF
@@ -425,8 +429,8 @@ lines' vectors are the deployed Rust's.
    the grinding of `λ` charged on the reductions' calls after the tested table's commitment;
    [`ZK5End/README.md`](ZK5End/README.md), "The bound"); zero knowledge for the deployed ChaCha12 coins (computational,
    not modelled); the two coin samplers' laws equated (`PcsQuotient5.sampleCoins5`, `V5z.sampleCoins5`). The
-   superseded protocol: `WiringCheck` by a kernel proof. Both: zero knowledge with a pre-proof phase;
-   simulation-extractability; a few lemmas duplicated between the soundness and completeness lines
+   superseded protocol: `WiringCheck` by a kernel proof, zero knowledge with a pre-proof phase. Both: zero knowledge
+   for several proofs; simulation-extractability; a few lemmas duplicated between the soundness and completeness lines
    (`Soundness/PcsVH*.lean`, `tableEval_eq_mle`, `tau_systemL`).
 5. Declarations in the shared libraries that no end theorem uses (the previous protocol's F1 and F0 in
    `QuotientSecurity`, its layout openings in `WhirBridge`, `Compose`'s `knowledgeSoundness_deployed_rust`,

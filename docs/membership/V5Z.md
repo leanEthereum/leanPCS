@@ -141,6 +141,11 @@ randomness, within `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for 
 floor is the grinding of `λ`, `2^-124` a call, charged on the reductions' own calls after the tested table's
 commitment (other openings, mostly proofs of work); the revealed values, the openings' bad coins and the Merkle
 hybrid cost far less (below).
+With a pre-proof phase (`V5z.End.zeroKnowledge_plainWhir_pre`): the distinguisher first makes `Qpre` calls of `π`,
+`π⁻¹`, then chooses the statement and witness from their answers (a pair outside the relation gives `false` in both
+worlds), receives the proof and makes `Q` more calls; within the same bound at `N = Q + Qpre` in place of `Q`, the
+constant `2^-109` (`V5z.Assemble.ζPre_expr_le`, `N ≤ 2^64`): the pre-proof calls count like the post-proof ones. A
+second proof under the same permutation and simulation-extractability are not covered.
 
 - **Revealed values** ([`V5Z_HIDING.md`](V5Z_HIDING.md)): `(X, C, Y, V)` is uniform on `E^4` given the statement,
   by the padding rows: given their `X` words, `(X, C, Y + V)` is affine in their `C` words and onto `E^3`, and `Y` in
@@ -190,7 +195,7 @@ inversion (to measure).
   (§7, §8).
 - The Lean port ([`../LEAN_V5Z_PLAN.md`](../LEAN_V5Z_PLAN.md)): done (soundness, the contract, (P5z), completeness
   and zero knowledge, the last two under the evaluated `WiringCheck5`); left: `WiringCheck5` by a kernel proof, zero
-  knowledge's floor `2^-89`, a pre-proof phase.
+  knowledge's floor `2^-89`, several proofs.
 - `bench.sh`'s figures (8 threads, interleaved, idle host) for v5z.
 - An adversarial review before anything reaches `main`.
 
