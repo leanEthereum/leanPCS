@@ -275,6 +275,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             .collect(),
         outputs: words,
         claims,
+        lean_claims: Vec::new(),
         outputs_tag: CALLS,
         scratch,
         calldata_len,

@@ -89,6 +89,10 @@ pub struct Source<'a, D> {
     /// their fields any of the outputs, as payloads `claims[j].index` of the frame of PCS claims the caller names in
     /// the last byte of calldata, then the word 1 returned; or (none) the outputs returned.
     pub claims: Vec<crate::ClaimWords>,
+    /// [`Self::claims`] for leanPCS claims ([`crate::declared_lean_claims`]: 40-byte `K320` payloads). A frame holds
+    /// payloads of one width, so a program checks claims of one kind: one of the two lists is empty. [Added with
+    /// leanPCS.]
+    pub lean_claims: Vec<crate::LeanClaimWords>,
     /// The tag of the outputs written and of the claims' checks.
     pub outputs_tag: Tag,
     /// Bytes of memory the nodes' code uses as scratch, from 0.
@@ -297,13 +301,25 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
         );
         crate::declared_claims(source.calldata_len, &source.claims).into_iter().for_each(|item| compiler.item(item));
     }
+    if !source.lean_claims.is_empty() {
+        assert!(source.claims.is_empty(), "claims of one kind: a frame holds payloads of one width");
+        let fields = |c: &crate::LeanClaimWords| c.words().into_iter().max();
+        assert!(
+            source.lean_claims.iter().filter_map(fields).all(|k| k < outputs.len()),
+            "a claim's fields are outputs"
+        );
+        crate::declared_lean_claims(source.calldata_len, &source.lean_claims)
+            .into_iter()
+            .for_each(|item| compiler.item(item));
+    }
+    let attests = !source.claims.is_empty() || !source.lean_claims.is_empty();
     Compiled {
         program: Program {
             items: compiler.items,
             data,
             scratch: source.scratch,
             outputs: outputs.len(),
-            ending: if source.claims.is_empty() { Ending::Return } else { Ending::Attest },
+            ending: if attests { Ending::Attest } else { Ending::Return },
             calldata_len: source.calldata_len,
         },
         uses,
