@@ -108,6 +108,23 @@ theorem zeroKnowledge_final [SampleableType (Fin wLayout.maskDim → K)]
         εReveal) :=
   zeroKnowledge (hSW _ (V5z.Assemble.adaptOne_W)) (V5z.Assemble.stepT_final hW)
 
+/-- **v5z is zero knowledge over plain WHIR, given only `WiringCheck5`** (`zeroKnowledge_final` with `W`'s step
+`V5z.StepWT.GlueW.stepW_final`, `formal/ZK5End/ZK5End/WFilterConf.lean`): for every statement and witness of the
+relation and every distinguisher of at most `Q` calls of `π`, `π⁻¹`, the real experiment (the deployed prover over
+plain WHIR) and the ideal one (`simulator5` with `progOracle`) output `true` with probabilities within
+
+`ζW εOneW Q + (εOneT (4 Q + QrTW) + δT) + εReveal`,
+
+`ζW ε Q = epsW ε (κW (ρW 0)) (4 Q + QrWT) + δT` (`W`'s step: `AdaptOne`'s error, the two private lookups of `T`'s
+leaves behind `T`'s prover's log, `κW (ρW 0) Q ≤ (Q + 2^48) (2^-873 + 2^-486)`). It assumes only `hW : WiringCheck5`
+(evaluated: `lake exe membership-v5z-wiring-check`). -/
+theorem zeroKnowledge_unconditional [SampleableType (Fin wLayout.maskDim → K)]
+    [SampleableType (Fin tLayout.maskDim → K)] [Fintype Digest] (hW : C5.WiringCheck5) :
+    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
+      (fun Q ↦ V5z.StepWT.GlueW.ζW V5z.Assemble.εOneW Q +
+        (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) + εReveal) :=
+  zeroKnowledge_final hW fun _ hA ↦ V5z.StepWT.GlueW.stepW_final hW hA
+
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
 
@@ -178,6 +195,10 @@ end V5z.End
 /-- info: 'V5z.End.zeroKnowledge_final' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.zeroKnowledge_final
+
+/-- info: 'V5z.End.zeroKnowledge_unconditional' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_unconditional
 
 /-- info: 'V5z.End.contract_iff_verifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

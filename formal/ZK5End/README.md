@@ -297,7 +297,9 @@ an edge whose input is an opened leaf's (`revOpen`) first input with probability
 (`ρW_le`: `≤ Lb · 2^-873 + δ Lb`; `κW_ρW_le`: `κW (ρW δ) Q ≤ δ (Q + cW) + (Q + 2^48) (2^-873 + 2^-486)`), and
 **`stepW_closed'`**: `StepW` from `C5.WiringCheck5`, `AdaptOne wLayout goodW ε` and `ProverStartT δ` (`δ` monotone).
 
-**`ProverStartT`, toward a proof** (`ZK5End.ProverTracked`, `ProverStart`, `ProverStartPat`):
+**`ProverStartT`, toward a proof** (`ZK5End.ProverTracked`, `ProverStart`, `ProverStartPat`; **superseded**, kept
+building: `StartBoundW`, `ProverStartT`, `RestCostT`, `RestIdealT`, `GoodTHBoundW` and `NoConfStart`'s route are
+unused by the chain since `stepW_final` below):
 
 - **The prover's run with tracked queries** (`V5z.Tracked`): `runF P fuel prog S sp cs`, mumbai's `runFrom` as an
   `FProg` (`EndToEnd/ZK/PcsFresh.lean`), every permutation call a tracked query (the sponge's duplexings `duplexF`,
@@ -314,3 +316,28 @@ an edge whose input is an opened leaf's (`revOpen`) first input with probability
   (`prEvent_start_lanes_le`, `prEvent_row_pat`); **`prEvent_tableBadPat`**: some leaf of `T` matches a duplexing's,
   a parent's or the degenerate pattern (`degPat`) with probability at most `εPat ≤ 2^-228`;
   `prEvent_fakeTable_fixed`: a leaf's first input among `|l|` inputs fixed before the table, `|l| · 2^23 · 2^-896`.
+
+**`StepW` closed: `T`'s prover's log in front of `T`'s leaves** (`ZK5End.EmulateShadow`, `WFilterLog`, `WFilterGlue`,
+`WFilterConf`). `T`'s prover runs on the fake table before `T`'s opened leaves are programmed, so it may already have
+called an opened leaf's first input; the edge it made then **shadows** the programmed one (`progOracle` looks its own
+edges up first). So `W`'s environment logs `T`'s prover's forward calls (`logRun`; the log changes and costs nothing,
+`fst_logRun`, `qcr_logRun`) and keeps privately, for forward calls, the log in front of the leaves, for inverse calls
+the leaves (`postL`: `emulate2 (log ++ vOf x) (vOf x)`):
+
+- **`close_prog_emulate2`**, **`close_emulate_prog2`** (`EmulateShadow`): `Emulate`'s two bounds (`Q δ`, `2 Q δ`,
+  `δ = |V| / (2^1600 − Lmax)`) with `NoConf` replaced by the lookups' agreement `Agree V Vf W E` (the programmed
+  oracle's forward lookup is `Vf`'s, else `E ++ W`'s; its inverse lookup `V`'s, else `E ++ W`'s), which fresh answers
+  keep (`agree_fwd`, `agree_inv`).
+- **`logRun_facts`** (`WFilterLog`): run in the simulator's model, a computation with no inverse call (mumbai's prover:
+  `fwdOnly_proveClaimWith`) ends with every logged edge the state's forward answer and every new edge's input logged.
+- **`adaptiveSimW2_of_noConfL`**, **`stepW_of_noConfL`** (`WFilterGlue`): `AdaptGlueW`'s chain with the log: the
+  hybrid is `bodyX` with the log then programming `vOf` (`coreP_eqL`), `AdaptOne` applies to `postL`, within
+  `epsW ε κ` given `NoConfBoundWL qoT κ` (the lookups disagree with probability at most `κ Q`).
+- **`noConfBoundWL : NoConfBoundWL qoT (κW (ρW 0))`** (`WFilterConf`): the lookups agree (`agree_of`, `agree_vOf`)
+  unless a chain answer's capacity is an edge's (`capBad_le`) or an opened leaf's first block is the input of an edge
+  made before `T`'s fake table (`prEvent_tOpen_pre`); `T`'s prover's own edges are logged and cost nothing.
+  `κW (ρW 0) Q ≤ (Q + 2^48) (2^-873 + 2^-486)` (`κW_ρW0_le`).
+- **`stepW_final (hW : C5.WiringCheck5) (hA : ∀ Qpre, AdaptOne wLayout goodW ε Qpre) : StepW (ζW ε)`**,
+  `ζW ε Q = epsW ε (κW (ρW 0)) (4 Q + QrWT) + δT`, and **`V5z.End.zeroKnowledge_unconditional`**: v5z is zero
+  knowledge over plain WHIR given only `WiringCheck5`, within
+  `ζW εOneW Q + (εOneT (4 Q + QrTW) + δT) + εReveal`.
