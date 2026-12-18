@@ -76,7 +76,7 @@ The superseded membership protocol's writers are removed with its Rust; its Lean
 | writer | Lean file | state |
 |---|---|---|
 | `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`) | `formal/Evm5/Evm5/Graph.lean` | v5z's graph: the deployed contract's |
-| `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | v5z's streams and three claims |
+| `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | v5z's streams, three claims and the honest prover's three openings (raw form) |
 | `crates/membership/quotient/examples/dump_v5z_circuit.rs` | `formal/Kc5Circuit`'s `kc5-dump-circuit` | v5z's padded wiring |
 | (removed with the superseded protocol's Rust) `crates/membership/evm/src/lean.rs` | `formal/Implementation/Graph.lean`, `Implementation/Diff.lean`'s inputs | the superseded graph: 537 nodes, 39 output words, three claims (frozen, no generator left; `Evm5` imports `Implementation`) |
 | (removed) `crates/membership/quotient/examples/statement_vectors.rs` | `formal/Statement`'s `membership-differential` | the superseded protocol's streams and claims (frozen vectors) |
