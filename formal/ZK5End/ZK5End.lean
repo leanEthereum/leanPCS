@@ -68,3 +68,4 @@ import ZK5End.RevOpen
 import ZK5End.AdaptCutRevOpen
 import ZK5End.NoConfW
 import ZK5End.AdaptCutBadR
+import ZK5End.SimCoins
