@@ -891,6 +891,74 @@ theorem adaptiveSimW2_of_adaptOne {good : List E → Prop} {ε : ℕ → ℝ≥0
 
 end Final
 
+/-! ### `T`'s calls, explicitly -/
+
+section TCost
+
+open LeanVM.Protocol.Compile.Rom (implH implF)
+open V5zCore.PlainZkTable (implR qpo blk)
+
+theorem qcr_mapM_zero {α β : Type} (f : α → OracleComp RandomPermutationOracles β) (hf : ∀ a, QCR (f a) 0) :
+    ∀ l : List α, QCR (l.mapM f) 0
+  | [] => by rw [List.mapM_nil]; exact qcr_pure _ _
+  | a :: l => by
+    rw [List.mapM_cons]
+    exact (hf a).bind_le (fun _ ↦ (qcr_mapM_zero f hf l).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl) le_rfl
+
+theorem queryCost_coinState : QCR coinState 0 := by
+  unfold coinState
+  exact (qcr_mapM_zero _ (fun _ ↦ queryCost_coinWord) _).bind_le (fun _ ↦ qcr_pure _ 0) le_rfl
+
+theorem queryCost_sampleYs (N : ℕ) : QCR (sampleYs N) 0 := by
+  unfold sampleYs
+  exact (qcr_mapM_zero _ (fun _ ↦ qcr_mapM_zero _ (fun _ ↦ queryCost_coinState) _) _).bind_le
+    (fun _ ↦ qcr_pure _ 0) le_rfl
+
+theorem queryCost_levelsM (k : ℕ) (level : Array Digest) : QCR (levelsM queryPermutation k level) (2 ^ k) := by
+  rw [LeanVM.Prover.levelsM_eq_withHash, show keccak256With queryPermutation = implH implR from rfl,
+    ← LeanVM.Protocol.Compile.simulateQ_levelsM]
+  exact isWeightBound_simulateQ implR LeanVM.Rpm.hashBlocks permutationCallCost queryCost_implR
+    (E2ECompleteness.Pcs.Cost.qc_levels k level)
+
+theorem queryCost_oodPointWith (n : ℕ) (root : Digest) : QCR (oodPointWith queryPermutation n root) n := by
+  rw [E2ECompleteness.Pcs.oodPointWith_eqH, show keccak256With queryPermutation = implH implR from rfl,
+    ← E2ECompleteness.Pcs.simulateQ_oodPointWithH]
+  exact isWeightBound_simulateQ implR LeanVM.Rpm.hashBlocks permutationCallCost queryCost_implR
+    (E2ECompleteness.Pcs.Cost.qc_oodPointWithH n root)
+
+/-- **`T`'s simulated commitment makes at most `2^23 + 28` calls**: its tree's nodes and its out-of-domain
+point (the chain answers are coins). -/
+theorem queryCost_tCommitM (tt : Array K) : QCR (tCommitM tt) (2 ^ height tLayout.n + tLayout.n) := by
+  unfold tCommitM
+  generalize height tLayout.n = h
+  generalize tLayout.n = n
+  refine (queryCost_sampleYs _).bind_le (b := 2 ^ h + n) (fun ys ↦ ?_) (le_of_eq (Nat.zero_add _))
+  exact (queryCost_levelsM h _).bind_le (fun _ ↦ (queryCost_oodPointWith n _).bind_le
+    (fun _ ↦ qcr_pure _ 0) le_rfl) le_rfl
+
+/-- **An opening of a claim of at most `tLayout.n` coordinates makes at most `qpo tLayout.n` calls.** -/
+theorem queryCost_proveClaimWithT (tree : Tree) (t : Array K) (c : Commitment) (cl : Claim)
+    (hv : cl.point.length ≤ tLayout.n) :
+    QCR (proveClaimWith queryPermutation nonceFuel tree t c cl) (qpo tLayout.n) := by
+  rw [E2ECompleteness.Pcs.proveClaimWith_eqH, show keccak256With queryPermutation = implH implR from rfl,
+    show queryPermutation = implF implR from rfl, ← E2ECompleteness.Pcs.simulateQ_proveClaimWithH]
+  exact isWeightBound_simulateQ implR LeanVM.Rpm.hashBlocks permutationCallCost queryCost_implR
+    (E2ECompleteness.Pcs.Cost.cost_proveClaimWithH nonceFuel tree t c cl tLayout.n (blk tLayout.n) hv
+      (by unfold blk; rw [V5zCore.tLayout_n]; norm_num))
+
+/-- **`T`'s two operations' calls** in `W`'s step: its simulated commitment (`2^23 + 28`) and its opening of a
+claim of at most `28` coordinates (`qpo 28`), the larger. -/
+def qoT : ℕ := max (2 ^ height tLayout.n + tLayout.n) (qpo tLayout.n)
+
+/-- **`AdaptiveSimW2` from `AdaptOne wLayout`**, `T`'s operations counted `qoT` each. -/
+theorem adaptiveSimW2_of_adaptOne_qoT {good : List E → Prop} {ε : ℕ → ℝ≥0∞} {Lmax : ℕ} {η : ℕ → ℝ≥0∞}
+    (hA : ∀ Qpre, AdaptOne wLayout good ε Qpre) (hL : Lmax < Fintype.card KeccakState)
+    (hE : EmuBoundW qoT Lmax η) : AdaptiveSimW2 good true qoT fun Q ↦ ε Q + 2 * η Q :=
+  adaptiveSimW2_of_adaptOne hA (fun tt ↦ (queryCost_tCommitM tt).mono (le_max_left _ _))
+    (fun tree t c cl hv ↦ (queryCost_proveClaimWithT tree t c cl hv).mono (le_max_right _ _)) hL hE
+
+end TCost
+
 end
 
 end V5z.StepWT.GlueW
