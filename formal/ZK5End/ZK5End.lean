@@ -74,3 +74,5 @@ import ZK5End.SimCoins
 import ZK5End.AdaptCutOod
 import ZK5End.SimCoinsPre
 import ZK5End.SimCoinsGrind
+import ZK5End.SimCoinsDrift
+import ZK5End.SimCoinsGood
