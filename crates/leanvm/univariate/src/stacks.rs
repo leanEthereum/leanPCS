@@ -37,7 +37,8 @@ impl StackLayout {
             blocks.push((column, limb, vars, offset));
             offset += 1 << vars;
         }
-        let vars = (64 - (offset.max(2) - 1).leading_zeros() as usize).max(15);
+        // At least leanPCS's smallest stack (`2^16` words): a smaller one has no table.
+        let vars = (64 - (offset.max(2) - 1).leading_zeros() as usize).max(pcs_claim::lean_pcs::MIN_VARIABLES);
         Self { vars, blocks }
     }
 

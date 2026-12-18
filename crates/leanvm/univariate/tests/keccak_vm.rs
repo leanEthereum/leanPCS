@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The Keccak VM (docs/leanvm/univariate/KECCAK.md): leanVM 9d50c92a3's tables, proved by Flock on the Keccak-f
-//! block with its structured terminal. Its contract against its Rust verifier, its stacks against WHIR's `2^28` words,
-//! and its gas.
+//! block with its structured terminal. Its contract against its Rust verifier, its stacks against leanPCS's `2^16` to
+//! `2^32` words, and its gas.
 //!
 //! `cargo test --release -p leanvm_univariate --test keccak_vm`
 //! `cargo test --release -p leanvm_univariate --test keccak_vm -- --ignored --nocapture keccak_gas_report`
@@ -12,7 +12,7 @@ use leanvm_univariate::contract::{GasReport, measure, parity, record_verifier, s
 use leanvm_univariate::verifier::layouts;
 use leanvm_univariate::{KECCAK_MAIN, Shape};
 
-/// The largest proof stack (`C1`, `C2`) of `shape`, in variables: WHIR takes at most 28.
+/// The largest proof stack (`C1`, `C2`) of `shape`, in variables: leanPCS takes at most 32.
 fn largest_stack(shape: &Shape) -> usize {
     layouts(shape)
         .iter()
@@ -46,15 +46,32 @@ fn keccak_contract_is_the_rust_verifier() {
     });
 }
 
-/// The Keccak VM's stacks: `q_flock` is `2^11` words a permutation (one Keccak-f block a `SHA3` row), so `C1` fits
-/// WHIR's `2^28` words up to `2^16` permutations: 400 signatures fit, 1,000 (138,266 permutations, `2^29` words of
-/// `q_flock` alone) do not.
+/// The Keccak VM's stacks against leanPCS's: `q_flock` is `2^11` words a permutation (one Keccak-f block a `SHA3`
+/// row), so the largest, `C1`, is `2^25` words at 32 signatures, `2^27` at 128, `2^28` at 400 and `2^30` at 1,000
+/// (138,266 permutations, `2^29` words of `q_flock` alone): every stack of every workload is within leanPCS's `2^16`
+/// to `2^32` words, and at least `2^23` (the setup's), above π1's floor (leanPCS's least, `2^16`), which then makes no
+/// real stack larger.
 #[test]
 fn keccak_stacks_against_whir() {
+    use pcs_claim::lean_pcs::{MAX_VARIABLES, MIN_VARIABLES};
     for workload in &WORKLOADS {
-        let vars = largest_stack(&Shape::of(&workload.shape));
-        println!("xmss {}: largest proof stack 2^{vars}", workload.xmss);
-        assert_eq!(vars <= 28, workload.xmss <= 400, "xmss {}", workload.xmss);
+        let shape = Shape::of(&workload.shape);
+        let vars: Vec<usize> = layouts(&shape).iter().map(|(_, l)| l.vars).collect();
+        let largest = largest_stack(&shape);
+        println!("xmss {}: stacks 2^{vars:?}, the largest proof stack 2^{largest}", workload.xmss);
+        assert!(
+            vars.iter().all(|&v| (MIN_VARIABLES..=MAX_VARIABLES).contains(&v) && v >= 23),
+            "xmss {}: {vars:?}",
+            workload.xmss
+        );
+        let want = match workload.xmss {
+            32 => 25,
+            128 => 27,
+            400 => 28,
+            1000 => 30,
+            other => panic!("a workload of {other} signatures"),
+        };
+        assert_eq!(largest, want, "xmss {}", workload.xmss);
     }
 }
 
