@@ -75,8 +75,8 @@ circuit's meaning (the real proofs end to end, every mutation caught, `Circuit::
 
 The verifier's formula terms grow from 330 to 454 (`k4`'s and the fused units' formulas), and the selector pairs at 400
 signatures from 232 to 305 (less room to pad): execution 34,345 at 128 signatures (31,212), 42,605 at 400 (35,452).
-At 400 signatures the circuit is 58 rows under `2^20` once padded: `compile::hashed_claims` stays the fixed list of
-π1-rec4's three; a larger shape would need the "as many as fit" rule of SPEC-REC §2.4.6.
+At 400 signatures the circuit is 58 rows under `2^20` once padded, π1-rec4's three claims hashed; a larger shape
+hashes fewer, the compiler dropping the last first while the circuit does not fit (SPEC-REC §2.4.6).
 
 **Lean-facing outputs that change** (the Lean is not adapted): π2's circuit (`k4`, `bit+xor`, `port5`, `K320`, 40-byte
 roots) and π1's recorded graph (40-byte roots), which `crates/leanvm/rec/tests/lean_graph_keccak.rs` checks and
@@ -115,8 +115,8 @@ lists are leanPCS's, its openings charged once at `2^-160` a query. As `Q/ε` at
 
 ## 6. What is left
 
-- A larger shape than 400 signatures needs `compile::hashed_claims` "as many as fit" (the last claim dropped first:
-  `F`'s 12 narrow challenges and value in calldata, +264 B) or more room in D16v; the k1 rows' spare roles (about
+- A larger shape than 400 signatures hashes fewer of π1's claims (the compiler drops the last first: `F`'s 12 narrow
+  challenges and value in calldata, +264 B; SPEC-REC §2.4.6) unless D16v makes more room; the k1 rows' spare roles (about
   4,600 a permutation) are the largest left.
 - At 400 signatures the selector pairs (305) put the execution above the floor (68,481 against 67,936): fewer pairs
   need slack in `2^24`.

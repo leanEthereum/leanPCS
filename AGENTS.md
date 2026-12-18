@@ -162,8 +162,9 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - leanVM at 400 signatures (the real proof, leanPCS): 593 B, 42,605 execution; standard 52,021, floor 37,952; 68,481
   with the frame and the PCS gas (`tests/pi2_real.rs`, `real_end_to_end`). π2's circuit fills 98.1% of `2^24` at 128 signatures
   and 99.6% at 400, π1's three claims hashed into their `K320` payloads (D16v's plane 4 makes a fifth of the D values,
-  a later block's free bit XORs at its own slot: [`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) §3); a larger shape would
-  hash fewer, the last dropped first ([`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §2.4.6).
+  a later block's free bit XORs at its own slot: [`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md) §3); a larger shape
+  hashes fewer, the compiler dropping the last first while the circuit does not fit (tested by bounding the fit: `F`'s
+  claim dropped at 128 signatures, 857 B of calldata, 84,832 gas; [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §2.4.6).
 - π1 alone as a contract (the main line, 128 signatures, leanPCS): 8,081 B calldata, 232,243 execution, 3 claims;
   standard 361,179, floor 517,184 (`keccak_gas_report`).
 - Capacity: π2's `2^24` positions hold π1-rec4 at 400 signatures with its three claims hashed (99.6%); leanPCS commits

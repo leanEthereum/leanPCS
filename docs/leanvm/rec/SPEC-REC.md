@@ -287,7 +287,8 @@ XORs, `E` units and ports: **16,450,528 of `2^24` (98.1%)**; at 400 signatures 1
 ([`LEANPCS.md`](LEANPCS.md) §3 tabulates the steps from version 1's 16,413,312, 97.8%, and 16,684,592, 99.4%). On
 version 1, π1-rec3's 116 Keccak-f with the three claims' hashes would have needed 17,972,736 positions, 1.2M over
 `2^24`: π1-rec4's 10 fewer permutations and the trimmed last rounds made the room. π1-rec3's circuit at 128 signatures
-hashes `C1`'s claim alone (`tests/circuit.rs`, `keccak_rec3_128_d16v`; 96.5% on version 1).
+hashes `C1`'s claim alone (`tests/circuit.rs`, `keccak_rec3_128_d16v`: 15,865,712 positions, 94.6%; 96.5% on version
+1).
 
 π1's main line (`KECCAK_MAIN`) at 32 signatures takes `N = 2^25` (53.6% used); a `2^25` circuit's `Q` would be
 `2^28.58` words. (`pi2::synth` builds the PIOP's tests' synthetic D16v circuits, `small_d16v`.)
@@ -306,9 +307,15 @@ stream's bits (π1's transcript hashed them; `units::Copies` gives an endable co
 replayed by the witness plan from the element's limbs) packed into limbs checked equal to the element's (an `E` sum, a
 zero port).
 
-**The claims hashed, by π1's shape** (`compile::hashed_claims`, `FIT_LOG_N = 24`): as many as fit `2^24`, the last
-dropped first: π1-rec4 hashes its three, π1-rec3 (a longer transcript) `C1`'s alone (`[0]`), the main line
-none (it does not fit `2^24` at all); a circuit past `2^24` is refused (a panic). A claim the circuit does not hash the
+**The claims hashed, by π1's shape** (`FIT_LOG_N = 24`): as many as fit `2^24`, the last dropped first. The compiler
+starts from the shape's list (`compile::hashed_claims`: π1-rec4 its three, `[0, 1, 2]`; π1-rec3, a longer transcript,
+`C1`'s alone, `[0]`; the main line none) and, while the circuit does not fit, drops the last hashed claim and compiles
+again; the fit depends on the recorded graph alone, so every proof of one verifier gets the same circuit, and the
+contract, prover and stream read the circuit's own list (`Circuit::hashed`). Only a circuit that does not fit with
+none hashed is refused (a panic: the main line, `2^25`). The real shapes hash all three. At 128 signatures, the last
+dropped at smaller bounds (`tests/circuit.rs`, `keccak_rec4_128_drops_the_last_claim_first`): `[0, 1, 2]` 16,450,528
+positions, `[0, 1]` 15,671,008 (93.4%; `F`'s claim encoded: 857 B of calldata, 34,559 execution, 84,832 gas with the
+frame, `pi2_real.rs`, `dropped_claim_end_to_end`), `[0]` 14,761,840, none 13,851,664. A claim the circuit does not hash the
 contract encodes: its root `C2` (40 bytes, as it is) and distinct elements (the out-of-domain answer, the narrow
 challenges as their low 20 bytes, `Read::Narrow`, the values) in π2's stream, the elements ports.
 
@@ -479,8 +486,8 @@ and π1-rec2 (`FsShape::Rec`, `Rec2`) led to π1-rec3 and π1-rec4 (§12). Earli
 ## 8. Margins and limits
 
 1. **D16v's margins.** 98.1% of `2^24` at the reference shape, 99.6% at 400 signatures; `Q` is `2^27.58` words (`12N`),
-   fixed by `N`. A shape past `2^24` with π1-rec4's three payloads would need fewer hashed (§2.4.6: the compiler refuses
-   it). π1's own stacks no longer stop at `2^28` words (version 1's limit, near 470 signatures): leanPCS commits up to
+   fixed by `N`. A shape past `2^24` with π1-rec4's three payloads hashes fewer (§2.4.6: the compiler drops the last
+   first, `F`'s, at +264 B of calldata). π1's own stacks no longer stop at `2^28` words (version 1's limit, near 470 signatures): leanPCS commits up to
    `2^32`.
 2. **π1-rec4 is not leanVM's Fiat–Shamir shape.** Its derivations, wide draws and paired narrow batch are standard but
    not leanVM's; π1's IV binds the shape (`variant_bytes`). The EVM's `KECCAK256` gives the digest alone, so π1-rec4 has
@@ -521,13 +528,22 @@ cargo test --release -p leanvm_rec --lib                                        
 - **The templates on random inputs** (lib): Keccak-256 of messages of 0–300 bytes; every pull equals its push, the
   digests are `revm`'s `keccak256`, changed words at wired positions are caught, packings of 1- to 64-bit words are
   their words; D16v's 8,000 rows a permutation (`d16_rows_a_permutation`); a trimmed last round's rate lanes against
-  the native sponge at 13, 16 and 17 lanes (`d16_rate_lanes_on_random_inputs`).
+  the native sponge at 13, 16 and 17 lanes (`d16_rate_lanes_on_random_inputs`); `K320` against the native one at
+  every message length, the fork at each block boundary (`d16_k320_at_all_lengths`).
 - **The real proofs** (`tests/circuit.rs`: `keccak_rec4_128_d16v`, `keccak_rec4_400_d16v`, `keccak_rec3_128_d16v` at
   `2^24`; `keccak_32_d16v_does_not_fit`: the main line, `2^25`, refused): `Circuit::check` holds; the calls on the
   public inputs are the vector's claims; every digest and live element's limbs equal `eval::evaluate`'s; a changed
   statement byte, element limb, root byte or claim hash (`Failure::Public`), changed witness words at wired positions
-  and a flipped stream byte (`σ`, `κ` unchanged: the circuit depends on the recorded graph only) are caught; `N` and the
-  fill are asserted.
+  and a flipped stream byte (`σ`, `κ` unchanged: the circuit depends on the recorded graph only) are caught; `N`, the
+  fill and the free values (`Stats::free_values == 9`: the limbs of π1's three never-hashed 24-byte scalars) are
+  asserted; `keccak_rec4_128_drops_the_last_claim_first`: at smaller bounds the compiler drops `F`'s claim, then
+  `C2`'s, then `C1`'s, and refuses below.
+- **The circuit audited from its description** (`tests/circuit_audit.rs`, ignored, about 80 s; from the adversarial
+  review of the leanPCS switch): every cell a port reads is a function of the bits and the free values (forward-only
+  cycles, counted equal to `free_values`) by an acyclic graph of formulas; an independent evaluator recomputes the
+  witness; every bit in the ports' cone reaches a zero port or the statement's, a sample flipped is caught; targeted
+  cheats (a non-bit at a fused bit's or a copied bit's loop, a wrong push at `k4`'s roles 14 and 15, fused XOR slots,
+  D units) are rejected at their slot; the payloads equal `K320` of the claims an independent path encodes.
   `keccak_rec4_128_any_stream` (ignored): on streams that are no proof every digest and element is the evaluator's.
 - **The compiler's rejections** (`tests/compile_rejects.rs`): graphs that would compile into a circuit not
   constraining what the graph means are refused.
@@ -606,10 +622,12 @@ selector pairs. So D16v is the layout even where D32v fits a smaller `N`.
   openings prove them, π2's four); the contract equals π2's Rust verifier word for word (`contract::parity`).
 - **Rejected**: π1's claims on other roots; 21 chosen calldata bytes flipped at bit 0 (across the public input, π2's
   commitments and values, and the frame's index); and (`frame_and_calldata_attacks`) a frame of another mode or scheme,
-  swapped payloads, any claim's value, point or out-of-domain answer changed, a claim missing, an index naming a
+  swapped payloads, any claim's value, point, out-of-domain answer or root (bytes 0, 31, 32, 39) changed, 73 changes
+  and cuts of the raw frame's payloads, a claim missing, an index naming a
   non-PCS frame or a PCS-scheme frame of another mode, calldata one byte longer or shorter, and **every one of the 592
   calldata bytes before the index flipped at bits 0 and 7**. Accepted: an eighth claim appended, the right index past a
-  frame before it.
+  frame before it. The same at 400 signatures; with `F`'s claim dropped (`dropped_claim_end_to_end`, ignored: the
+  circuit bounded below the reference's fit) the contract encodes it and accepts, every attack rejected.
 - Figures: §0, §6; the prover's timings (`tests/pipeline.rs`, `bench.sh`): `docs/PERF_PROVER.md`.
 
 ## 12. π1's Fiat–Shamir shape and the optimisations
