@@ -5,7 +5,6 @@
 //!
 //! It is committed as every stack is (`opening::commit`: the EIP draft's PCS version 1, `crates/pcs_claim`).
 
-use fiat_shamir::merkle::Hash;
 use primitives::field::F64;
 use quotient::ntt::Fill;
 

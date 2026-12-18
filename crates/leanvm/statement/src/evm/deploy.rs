@@ -51,11 +51,12 @@ pub fn sample_calldata_gas(bytes: usize, zeros: usize) -> u64 {
 }
 
 /// The frame transaction's gas ([`frame_tx_gas`]) of a call of sample calldata of `bytes` bytes, `zeros` of them
-/// zero, and `execution`; with `claims` claims (none: `0`), a frame of PCS claims of `1 + 32` bytes a claim (their
-/// hashes counted nonzero) and their PCS gas.
+/// zero, and `execution`; with `claims` claims (none: `0`), a frame of PCS claims of `1 + 40` bytes a claim (their
+/// `K320` payloads counted nonzero) and their PCS gas.
 pub fn sample_tx_gas(bytes: usize, zeros: usize, execution: u64, claims: usize) -> FrameTxGas {
     let calldata: Vec<u8> = std::iter::repeat_n(1u8, bytes - zeros).chain(std::iter::repeat_n(0u8, zeros)).collect();
-    let frame = if claims == 0 { Vec::new() } else { vec![1u8; 1 + 32 * claims] };
+    // The frame of PCS claims: its scheme's byte, then a payload a claim (`K320`, leanPCS's).
+    let frame = if claims == 0 { Vec::new() } else { vec![1u8; 1 + crate::transcript::PAYLOAD_BYTES * claims] };
     frame_tx_gas(&calldata, execution, &frame, claims)
 }
 

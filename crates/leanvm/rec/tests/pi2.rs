@@ -336,7 +336,8 @@ fn identity_relations(proved: &Proved) -> (bool, bool) {
 ///   `P`'s constant moved after `q_P`: both of `Q`'s claims false.
 #[test]
 fn the_copy_sum_from_the_layout() {
-    let f = built(&synth::small_d16v(11));
+    // `2^12` positions: `Q` is then a whole stack of `2^16` words (leanPCS's smallest), as `identity_relations` reads it.
+    let f = built(&synth::small_d16v(12));
     let prove_as = |values: &[PublicValue], cheat: Cheat| {
         prove_cheating(
             &f.circuit,

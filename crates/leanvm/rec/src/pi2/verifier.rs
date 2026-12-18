@@ -51,8 +51,8 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 /// The transcript's 16-byte name.
 pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v5";
 
-/// The smallest stack leanVM's WHIR takes.
-pub const MIN_LOG_STACK: usize = 15;
+/// The smallest stack leanPCS takes (its tables start at `2^16` words).
+pub const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
 
 /// The smallest stack leanerVM's certified parameters cover (`params/whir_params.py --large`), kept for the stacks:
 /// circuits of `2^CERTIFIED_FROM` positions or more commit no smaller stack (a `W` of `2^23` words takes a `2^24`

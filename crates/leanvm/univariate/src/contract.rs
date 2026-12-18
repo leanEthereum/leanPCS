@@ -62,14 +62,14 @@ const fn hex40(text: &[u8; 80]) -> [u8; ROOT_BYTES] {
 
 impl SetupRoots {
     pub const REFERENCE: Self = Self {
-        f: hex40(b"00000000000000000000000000000000000000000000000000000000000000000000000000000000"),
+        f: hex40(b"b01dc755a4b1ba3b177db874509b8c4fc5c8c084459a0d5f1abc82acab74f81192340d4ddee57ec5"),
         f_ood: E::new(REFERENCE_F_OOD[0], REFERENCE_F_OOD[1], REFERENCE_F_OOD[2]),
     };
 }
 
 /// [`SetupRoots::REFERENCE`]'s out-of-domain answer, limb 0 first (`tests/prove_real.rs` checks it against the
 /// reference trace's `F`).
-const REFERENCE_F_OOD: [u64; 3] = [0x20e3_e5ce_a967_4063, 0x56b4_7388_a81d_6fff, 0x1667_157a_1c2b_0b6b];
+const REFERENCE_F_OOD: [u64; 3] = [0x845b_30b5_e198_82e0, 0x3818_d587_28a0_0396, 0x217a_0c36_e329_71d3];
 
 /// The shape's bytes: `log_memory`, `log_bytecode`, then the six heights.
 pub fn shape_bytes(shape: &Shape) -> [u8; 8] {

@@ -223,7 +223,7 @@ fn end_to_end(variant: Variant) {
             assert_eq!(made, proven, "call {k}: the opening's claim");
         }
         let attesting = |skip: Option<usize>| {
-            let mut pcs = PcsFrame::default();
+            let mut pcs = PcsFrame::k320(std::iter::empty());
             for (k, input) in calls.iter().enumerate() {
                 if Some(k) != skip {
                     pcs.declare(input.clone());
