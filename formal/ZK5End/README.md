@@ -97,8 +97,18 @@ and `StepW` (`AdaptiveSimW2`) reduce to at `tLayout` and `wLayout`:
   cut experiments (`adaptCut`) open only good claims (a bad one answered `false`): `CutCore` is the hiding of one
   adaptive opening of a good claim, no flag term; `FlagStep` bounds the bad claim's probability in the simulated
   world by the real world's plus `εf` (no opening). The bad claims are counted once (`adaptOne_le_cut_add`,
-  `adaptCut_le`). `CutCore` and `FlagStep` are open (the Merkle hybrid of the adaptive game, the table swapped to
+  `adaptCut_le`). `CutCore` is open (the Merkle hybrid of the adaptive game, the table swapped to
   `fakeData` at the open query, `simOpen`'s programming of every leaf).
+- **`FlagStep`, proved** (`ZK5End.MerkleTagged`, `FlagGame`, `FlagRun`, `FlagStep`), with no hypothesis on the
+  coins: `flagStep_W`, `flagStep_T : FlagStep L good (εFlag L) Qpre` for every `good`, `Qpre`;
+  `εFlag L Q = leafBound N + N Q 2^-1088 + 8 N Q / 2^1600 + (Q + qpc n) · hybBeta(N, 3, 2^-896, 2^1344)`
+  (`N = 2^(n−5)` leaves). Both worlds' bad claims are the bad claim read off WP-H's real and hybrid games of the
+  commitment (`realFlag_eq`, `hybFlag_eq`, `flagAt_false_eq`, `flagAt_true_eq`; the data oracle `commitOracle`
+  replays the commitment's core, which reads no table, starts once and answers the commitment: one value of `E`),
+  which are close **with the mask in the output** (`real_close_hybW`, WP-H's proof mask by mask), so the observation
+  may read the table. The first block is `|E| / |K|^17 = 2^-896`-unpredictable on every fibre of the answer, at
+  every out-of-domain point (`card_fiber_block`, `sum_start_le`): no bad coins. The leaves' collisions from the
+  edges `E₀` (`expect_leafErr_E₀`).
 
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
 `formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
