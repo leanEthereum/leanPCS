@@ -5,3 +5,4 @@ import SE5.Couple
 import SE5.Fuse
 import SE5.Emul
 import SE5.Reduce
+import SE5.Assemble
