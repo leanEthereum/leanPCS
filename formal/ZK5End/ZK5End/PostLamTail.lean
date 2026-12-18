@@ -187,6 +187,99 @@ theorem ideal_tailAfterC (n nq : ℕ) (hn : 7 ≤ n) (hper : 0 < 192 / (n - 5)) 
         rw [prEvent_afterOf n nq hper hnq Ba]
         rfl
 
+/-! ### The cost after `λ` -/
+
+open E2ECompleteness.Pcs.Cost (OWordsLE oWordsLE_afterSend oWordsLE_afterSample) in
+/-- The script after `λ` and two reads has rows of at most `48` words. -/
+theorem oWordsLE_tail (n : ℕ) (t : Array K) (c : Commitment) (claim : Claim) (q : List E × E × Sponge) :
+    OWordsLE 48 (readsOut 2 q.2.2 (tailS0 n t c claim q)).2 :=
+  oWordsLE_afterSend (oWordsLE_afterSend (oWordsLE_afterSample _ (wordsLE48_pcsOpeningScript _ _ _ _ _)))
+
+/-- What the reads after `λ` hand on, as `pfxC`'s output. -/
+def tailPfx (n : ℕ) (t : Array K) (c : Commitment) (claim : Claim) (q : List E × E × Sponge) : PfxOut :=
+  (q.1, (q.2.1, q.2.2, tailS0 n t c claim q), readsOut 2 q.2.2 (tailS0 n t c claim q))
+
+/-- **`tailAfterC` in `coinPrefixC1`'s shape**: the six lane rounds after a pure prefix, level 1's tree, `postC`. -/
+theorem tailAfterC_eq (n : ℕ) (t : Array K) (c : Commitment) (claim : Claim) (q : List E × E × Sponge)
+    (hq : q.2.2.pending = []) :
+    tailAfterC (A := A) n t c claim q =
+      ((CProg.ret (tailPfx n t c claim q)).bind fun a ↦ (laneRoundsC 6 a.2.2.1 a.2.2.2).bind fun r3 ↦
+        CProg.ret (a.1, a.2.1, r3)).bind fun m ↦ CProg.step (step1 n (Script.wordOf m.2.2.2.2)) fun r ↦
+          postC n (m.1, m.2.1, m.2.2, r.1) r.2 := by
+  unfold tailAfterC
+  rw [readsC_bind_pure _ 2 _ _ (by rw [hq]; decide)]
+  simp only [CProg.bind, cbind_assoc]
+  rfl
+
+/-- The cost after the first lane challenge. -/
+def εaft (n Lb : ℕ) : ℝ≥0∞ := 5 * δq Lb + (((6 + K1 n : ℕ) : ℝ≥0∞) * δI Lb + (Lb * nInv + εrest n Lb))
+
+/-- The first lane challenge's input: the sponge after `λ` with `c₀`, `c₂` waiting. -/
+def x0 (n : ℕ) (t : Array K) (c : Commitment) (claim : Claim) (q : List E × E × Sponge) : KeccakState :=
+  duplexInput (readsOut 2 q.2.2 (tailS0 n t c claim q)).1
+
+open Classical E2ECompleteness.Pcs.Cost in
+/-- **The cost of `tailAfterC`**: the first lane challenge's local cost, then `εaft`: the five later lane
+challenges chained, level 1's tree missing the last lane answer's capacity, the tail. -/
+theorem badB_tailAfterC (n Lb : ℕ) (hn : 7 ≤ n) (hn28 : n ≤ 28) (hN : 2 * Lb ≤ Fintype.card KeccakState)
+    (t : Array K) (c : Commitment) (claim : Claim) (q : List E × E × Sponge) (hq : q.2.2.pending = [])
+    (hq0 : q0 n ≤ 256) (s : Edges × A) (hs : s.1.length + 2 ^ 26 ≤ Lb) :
+    badB (tailAfterC (A := A) n t c claim q).erase s ≤ εq s (x0 n t c claim q) + εaft n Lb := by
+  have hK1 : K1 n ≤ 2 ^ 24 + 1 := by
+    unfold K1
+    have : 2 ^ (n - 7 + 1) ≤ 2 ^ 22 := Nat.pow_le_pow_right (by norm_num) (by omega)
+    omega
+  have hnf : nonceFuel = 2 ^ 25 := rfl
+  set a := tailPfx n t c claim q with ha
+  have hw0 : OWordsLE 48 a.2.2.2 := oWordsLE_tail n t c claim q
+  rw [tailAfterC_eq n t c claim q hq, CProg.erase_bind, Zk5FS.OpeningAlt.badB_bind]
+  unfold εaft
+  rw [← add_assoc]
+  refine add_le_add ?_ ?_
+  · -- the six lane rounds
+    show badB ((laneRoundsC (A := A) 6 a.2.2.1 a.2.2.2).bind fun r3 ↦ CProg.ret (a.1, a.2.1, r3)).erase s ≤ _
+    rw [laneRoundsC_succ_bind, badB_q]
+    refine add_le_add le_rfl ?_
+    have h := badB_laneRounds (A := A) Lb 0 5
+      (fun st ↦ (readsOut 2 ⟨st, []⟩ (Script.afterSample (challengeOf st) a.2.2.2)).1.pending)
+      (fun st ↦ (readsOut 2 ⟨st, []⟩ (Script.afterSample (challengeOf st) a.2.2.2)).2)
+      (fun st r ↦ CProg.ret (a.1, a.2.1, (challengeOf st :: r.1, r.2.1, r.2.2))) (duplexInput a.2.2.1) s
+      (by omega) (fun _ _ _ ↦ by simp [CProg.erase, badB])
+    rw [add_zero] at h
+    refine le_of_eq_of_le ?_ h
+    refine tsum_congr fun st ↦ ?_
+    congr 3
+  · -- the hit and the tail
+    have hP6 : HI ((CProg.ret (A := A) a).bind fun a ↦ (laneRoundsC (A := A) 6 a.2.2.1 a.2.2.2).bind fun r3 ↦
+        CProg.ret (a.1, a.2.1, r3)) (0 + (6 + 0)) fun m : Mid0Out ↦
+          m.2.2.2.1.pending.length = 2 ∧ OWordsLE 48 m.2.2.2.2 :=
+      hI_bind (hI_ret (Q := fun a : PfxOut ↦ OWordsLE 48 a.2.2.2) hw0) fun a ha ↦
+        hI_bind (hI_laneRoundsC (OWordsLE 48) (fun _ h ↦ oWordsLE_afterSend h) (fun c _ h ↦ oWordsLE_afterSample c h)
+          5 a.2.2.1 a.2.2.2 ha) fun r3 hr3 ↦
+            hI_ret (Q := fun m : Mid0Out ↦ m.2.2.2.1.pending.length = 2 ∧ OWordsLE 48 m.2.2.2.2) hr3
+    calc ∑' m, Pr{let y ← (interpI ((CProg.ret (A := A) a).bind fun a ↦
+            (laneRoundsC (A := A) 6 a.2.2.1 a.2.2.2).bind fun r3 ↦ CProg.ret (a.1, a.2.1, r3)).erase).run s}[y = m] *
+          badB (CProg.step (step1 n (Script.wordOf m.1.2.2.2.2)) fun r ↦
+            postC (A := A) n (m.1.1, m.1.2.1, m.1.2.2, r.1) r.2).erase m.2
+        ≤ ∑' m, Pr{let y ← (interpI ((CProg.ret (A := A) a).bind fun a ↦
+            (laneRoundsC (A := A) 6 a.2.2.1 a.2.2.2).bind fun r3 ↦ CProg.ret (a.1, a.2.1, r3)).erase).run s}[y = m] *
+            (∑' r, Pr{let y ← (step1 n (Script.wordOf m.1.2.2.2.2)).run m.2}[y = r] *
+              (if ∃ e ∈ r.2.1, CapEq 16 m.1.2.2.2.1.state e.1 then 1 else 0) + (Lb * nInv + εrest n Lb)) := by
+          refine tsum_le_of_support _ _ _ fun m hm ↦ ?_
+          obtain ⟨hlm, hpend, hw48⟩ := hP6 s m hm
+          have hw : ∀ i, (Script.wordOf m.1.2.2.2.2 i).length ≤ 48 := fun i ↦
+            E2ECompleteness.Pcs.Cost.length_wordOf_le hw48 i
+          simp only [CProg.erase, badB]
+          rw [← tsum_add_const]
+          refine tsum_le_of_support _ _ _ fun r hr ↦ ?_
+          have hadd := (nci_step1 (A := A) (B := []) (N := Lb) hN n _ hw).1 m.2 r hr
+          refine badB_postC_pt n Lb hn m.1 hpend r.1 r.2 ?_
+          unfold K1 at hadd hK1
+          omega
+      _ ≤ _ := by
+          rw [tsum_add_le, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
+          exact add_le_add (hit_le_of_pfx n Lb hN (CProg.ret a) 0 (hI_ret hw0) s (by omega)) le_rfl
+
 end
 
 end V5z.StepWT
