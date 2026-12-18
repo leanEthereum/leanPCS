@@ -27,8 +27,9 @@ fn claim(rng: &mut Rng, n: usize, seed: u8) -> PcsClaim {
 }
 
 /// A contract whose outputs are these claims' words (copied from its code: the root's first 32 bytes, a word whose
-/// low 8 bytes are its last 8 and whose others are junk, ood, point, value), checking the first `checked` as payloads
-/// `0, 1, ...` of the frame the last calldata byte names.
+/// top 8 bytes are its last 8 and whose others are junk, ood, point, value), checking the first `checked` as payloads
+/// `0, 1, ...` of the frame the last calldata byte names; the even claims' ood as a storage slot holds it, the root's
+/// last 8 bytes on top.
 fn contract(claims: &[PcsClaim], checked: usize) -> Vec<u8> {
     let mut data = Vec::new();
     let mut words = Vec::new();
@@ -36,9 +37,14 @@ fn contract(claims: &[PcsClaim], checked: usize) -> Vec<u8> {
         let first = data.len() / 32;
         data.extend(&c.root[..32]);
         let mut tail = [0xa5u8; 32];
-        tail[24..].copy_from_slice(&c.root[32..]);
+        tail[..8].copy_from_slice(&c.root[32..]);
         data.extend(tail);
-        for &x in [&c.ood].into_iter().chain(&c.point).chain([&c.value]) {
+        let mut ood = word(c.ood);
+        if index % 2 == 0 {
+            ood[..8].copy_from_slice(&c.root[32..]);
+        }
+        data.extend(ood);
+        for &x in c.point.iter().chain([&c.value]) {
             data.extend(word(x));
         }
         let n = c.point.len();
