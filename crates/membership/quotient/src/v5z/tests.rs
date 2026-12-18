@@ -44,8 +44,8 @@ pub(crate) mod cheat {
 
     use primitives::field::{F64, F192};
 
-    use super::super::circuit::{pins, rows_vanishing};
     use super::super::circuit::HalfCircuit;
+    use super::super::circuit::{pins, rows_vanishing};
     use super::super::verifier::y3;
     use crate::circuit::{PUBLIC_ROWS, anchor_values};
     use crate::domain::point;

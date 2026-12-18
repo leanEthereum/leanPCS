@@ -323,7 +323,11 @@ fn zero_lanes_left_out_change_no_proof() {
         );
         // Opened once, the words, tree and kept codeword given to the opening to free (`open_owned`), and through
         // `Committed::open_once` (its words moved in, kept or fresh); a scratch buffer handed to the commitments.
-        assert_eq!(&open_owned(full.clone(), commit_words(&full, n, keep), &claims[0]), &want[0], "owned (kept: {keep})");
+        assert_eq!(
+            &open_owned(full.clone(), commit_words(&full, n, keep), &claims[0]),
+            &want[0],
+            "owned (kept: {keep})"
+        );
         let mut scratch = Vec::new();
         let committed = commit_in(full.clone(), keep, &mut scratch);
         assert_eq!(&committed.open_once(&claims[1]), &want[1], "once (kept: {keep})");

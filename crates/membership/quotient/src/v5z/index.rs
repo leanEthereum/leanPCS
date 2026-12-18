@@ -82,11 +82,7 @@ impl Index {
         let (su_c, sv_c) = words.split_at(np);
         let sigma_on: [[Vec<F64>; 2]; 2] = std::array::from_fn(|k| {
             let (mut a, mut b) = (vec![F64::ZERO; np], vec![F64::ZERO; np]);
-            ntt::values_from_cols(
-                &[su_c, sv_c],
-                &mut [&mut a[..], &mut b[..]],
-                half_offset(m, k),
-            );
+            ntt::values_from_cols(&[su_c, sv_c], &mut [&mut a[..], &mut b[..]], half_offset(m, k));
             [a, b]
         });
 

@@ -1538,7 +1538,7 @@ impl AdditiveNttF64 {
                 }
             };
             match &compact {
-                None => self.two_sweep_gathered(&plan, &refs, Some(&rows), None, msg_at, &out),
+                None => self.two_sweep_gathered(&plan, &refs, Some(&rows), None, msg_at, out),
                 Some(_) => {
                     // The whole lanes' tasks and the compact lanes', in two calls so that each spreads over the
                     // workers.
@@ -1546,7 +1546,7 @@ impl AdditiveNttF64 {
                         (0..plan.tasks()).partition(|&task| log_of(task) == 0);
                     for tasks in [&dense, &sparse] {
                         let tasks = CompactTasks { tasks, log: &log_of };
-                        self.two_sweep_gathered(&plan, &refs, Some(&rows), Some(tasks), msg_at, &out);
+                        self.two_sweep_gathered(&plan, &refs, Some(&rows), Some(tasks), msg_at, out);
                     }
                 }
             }

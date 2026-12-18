@@ -655,7 +655,10 @@ pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsC
     let mut ps = ProverState::new(digest_words(&iv(claim)), digest_words(&PUBLIC_DIGEST));
     ps.add_root(&root);
     let lambda = ps.sample();
-    let weight = [eq_tensor(&ood_point(n, &root), F192::ONE), eq_tensor(&claim.point, lambda)];
+    let weight = [
+        eq_tensor(&ood_point(n, &root), F192::ONE),
+        eq_tensor(&claim.point, lambda),
+    ];
     let known = [Some(&ood_lanes[..]), None];
     let job = LaneJob {
         tensors: vec![0, 1],

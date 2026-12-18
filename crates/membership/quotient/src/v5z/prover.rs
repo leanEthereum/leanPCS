@@ -306,8 +306,7 @@ pub(crate) fn prove_with_randomness(
     tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, hc, alpha, &mut qc, temps));
 
     // The b correction, and T's data written as it is made.
-    let (mut t_words, b1) =
-        tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, alpha, &mut temps[..np]));
+    let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, alpha, &mut temps[..np]));
 
     // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
@@ -612,7 +611,6 @@ fn quotient_data(
             });
         }
     }
-    drop(qc);
     // P = y h + ζ b: B_0 = y h (its coefficient n' is h's top one, zero when Σ_{T'} h is) into T, B_1 = b.
     let overflow: [F64; 3] = std::array::from_fn(|l| {
         let f = hc[l];

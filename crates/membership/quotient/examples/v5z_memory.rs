@@ -35,8 +35,14 @@ static RSS_PEAK: AtomicUsize = AtomicUsize::new(0);
 const LOG_MIN: usize = 16 << 20;
 static LOG_ON: AtomicBool = AtomicBool::new(false);
 static LOG_LEN: AtomicUsize = AtomicUsize::new(0);
-static LOG: [(AtomicUsize, AtomicUsize, AtomicUsize, AtomicBool); 4096] =
-    [const { (AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicBool::new(false)) }; 4096];
+static LOG: [(AtomicUsize, AtomicUsize, AtomicUsize, AtomicBool); 4096] = [const {
+    (
+        AtomicUsize::new(0),
+        AtomicUsize::new(0),
+        AtomicUsize::new(0),
+        AtomicBool::new(false),
+    )
+}; 4096];
 static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
 
 fn log(size: usize, ptr: *mut u8, alloc: bool) {
@@ -98,7 +104,11 @@ static ALLOCATOR: Counting = Counting;
 
 fn rss() -> usize {
     let statm = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
-    let pages: usize = statm.split_whitespace().nth(1).and_then(|p| p.parse().ok()).unwrap_or(0);
+    let pages: usize = statm
+        .split_whitespace()
+        .nth(1)
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(0);
     pages * 4096
 }
 
@@ -247,13 +257,30 @@ fn main() {
     STOP.store(true, Ordering::Relaxed);
     sampler.join().unwrap();
     println!("reduction {reduction:.3} s, openings {opening:.3} s");
-    let hex: String = digest(&proved.proof, &openings).iter().map(|b| format!("{b:02x}")).collect();
+    let hex: String = digest(&proved.proof, &openings)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     println!("proof digest (with openings): {hex}");
-    println!("peak rss (getrusage): {:.2} GiB", bench::peak_rss_bytes() as f64 / f64::powi(1024.0, 3));
+    println!(
+        "peak rss (getrusage): {:.2} GiB",
+        bench::peak_rss_bytes() as f64 / f64::powi(1024.0, 3)
+    );
     if LOG_ON.swap(false, Ordering::Relaxed) {
         for e in LOG.iter().take(LOG_LEN.load(Ordering::Relaxed).min(LOG.len())) {
-            let (t, size, at, alloc) = (e.0.load(Ordering::Relaxed), e.1.load(Ordering::Relaxed), e.2.load(Ordering::Relaxed), e.3.load(Ordering::Relaxed));
-            println!("alloc {:>9.6} {} {:>8.1} MiB at {:#x}", t as f64 * 1e-6, if alloc { "+" } else { "-" }, size as f64 / (1 << 20) as f64, at);
+            let (t, size, at, alloc) = (
+                e.0.load(Ordering::Relaxed),
+                e.1.load(Ordering::Relaxed),
+                e.2.load(Ordering::Relaxed),
+                e.3.load(Ordering::Relaxed),
+            );
+            println!(
+                "alloc {:>9.6} {} {:>8.1} MiB at {:#x}",
+                t as f64 * 1e-6,
+                if alloc { "+" } else { "-" },
+                size as f64 / (1 << 20) as f64,
+                at
+            );
         }
     }
     let mut lines = layer.lines.lock().unwrap().clone();
