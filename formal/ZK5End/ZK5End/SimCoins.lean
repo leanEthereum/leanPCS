@@ -14,8 +14,8 @@ import ZK5End.AdaptCutBad
 * **The experiments.** `simCoinsExp`: the run of `badCont`/`coinsTest` with the coins returned (`none` at a cut
   claim): the opening driven `qpo n` calls, its coins read off the final edges (`simCoins`).
   `simCoinsM`: the same prefix, then the coins **computed** by the opening's own calls over the simulator's `π`
-  (`coinTail`, `coinPrefix`'s pieces from the claim's sponge on, as `proveClaimWith` runs them), the out-of-domain
-  point the commitment's.
+  (`coinTail`: `lamPre`, the calls up to `λ`, then `tailAfter`; `coinPrefix`'s pieces from the claim's sponge on,
+  as `proveClaimWith` runs them), the out-of-domain point the commitment's.
 * **`SimBridge L nq good εB`**: `simCoinsExp` is within `εB Q Qpre` of `simCoinsM` (`CloseF`).
 * **`PostLam L nq good εpost`**: in `simCoinsM`, for every set `B` of coins depending on the claim's point,
   `Pr[coins ∈ B] ≤ E[shareAfter (B pt) z λ] + εpost Q Qpre`, `shareAfter` the share of the lane challenges and
@@ -46,20 +46,25 @@ section Monadic
 
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
-/-- **The opening's coins after the commitment, computed by its own calls** (`proveClaimWith` up to its query
-positions, `n` the claim's length): the claim's sponge, the root's halves, the out-of-domain point recomputed,
-`λ`, the first two reads, the six lane rounds, level 1's tree, its root's halves, level 1's samples, three reads,
-the proof of work and the query squeezes (`Coins.coinPrefix` from the sponge on). -/
-def coinTail (t : Array K) (root : Digest) (c : Commitment) (claim : Claim) :
-    m V5zCore.PlainZkTable.Coins.CoinTail := do
-  let n := claim.point.length
+/-- **The opening up to `λ`, computed by its own calls** (`proveClaimWith`'s first calls, `n` the claim's length):
+the claim's sponge (Keccak-256 of the claim's bytes, the seed), the root's halves, the out-of-domain point
+recomputed, `λ` squeezed. Returns the out-of-domain point, `λ` and the sponge after it. -/
+def lamPre (root : Digest) (c : Commitment) (claim : Claim) : m (List E × E × Sponge) := do
   let sp ← pcsSpongeWith F c claim
   let sp ← absorb F sp (digestScalars root).1 dsObserve
   let sp ← absorb F sp (digestScalars root).2 dsObserve
-  let zo ← oodPointWith F n c.root
-  let S : Option (Script Unit) := some (pcsOpeningScript n t zo c claim)
-  let (lam, sp, S) ← V5zCore.PlainZkTable.Coins.sampleM F sp S
-  let (sp, S) ← V5zCore.PlainZkTable.Coins.readsM F 2 sp S
+  let zo ← oodPointWith F claim.point.length c.root
+  let (lam, sp) ← squeeze F sp
+  return (zo, lam, sp)
+
+/-- **The opening after `λ`, up to its query positions**: the first two reads, the six lane rounds, level 1's tree,
+its root's halves, level 1's samples, three reads, the proof of work and the query squeezes. Returns the lane
+challenges and the positions (`none` if no nonce). -/
+def tailAfter (t : Array K) (c : Commitment) (claim : Claim) (q : List E × E × Sponge) :
+    m (List E × Option (List ℕ)) := do
+  let n := claim.point.length
+  let S : Option (Script Unit) := Script.afterSample q.2.1 (some (pcsOpeningScript n t q.1 c claim))
+  let (sp, S) ← V5zCore.PlainZkTable.Coins.readsM F 2 q.2.2 S
   let (α, sp, S) ← V5zCore.PlainZkTable.Coins.laneRoundsM F 6 sp S
   let tree₁ ← buildTreeM F (n - 6) (Script.wordOf S)
   let sp ← absorb F sp (digestScalars tree₁.root).1 dsObserve
@@ -68,11 +73,18 @@ def coinTail (t : Array K) (root : Digest) (c : Commitment) (claim : Claim) :
   let (sp, S) ← V5zCore.PlainZkTable.Coins.samplesM F (n - 6) sp S
   let (sp, _) ← V5zCore.PlainZkTable.Coins.readsM F 3 sp S
   match ← findNonceM F Whir.queryGrindingBits sp nonceFuel with
-  | none => return ⟨lam, α, none⟩
+  | none => return (α, none)
   | some nonce => do
     let r ← powStepM F sp nonce
     let qs ← V5zCore.PlainZkTable.Coins.queriesM F (n - 5) (q0 n) (q0 n) r.2
-    return ⟨lam, α, some qs⟩
+    return (α, some qs)
+
+/-- **The opening's coins after the commitment, computed by its own calls** (`proveClaimWith` up to its query
+positions, `n` the claim's length; `Coins.coinPrefix` from the claim's sponge on): `lamPre`, then `tailAfter`. -/
+def coinTail (t : Array K) (root : Digest) (c : Commitment) (claim : Claim) :
+    m V5zCore.PlainZkTable.Coins.CoinTail :=
+  lamPre F root c claim >>= fun q ↦
+    (fun r ↦ (⟨q.2.1, r.1, r.2⟩ : V5zCore.PlainZkTable.Coins.CoinTail)) <$> tailAfter F t c claim q
 
 end Monadic
 
