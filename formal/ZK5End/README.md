@@ -196,6 +196,25 @@ table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_
   answers' digests (`card_coll`, `card_notInj_le`): **`prNotDistinct0_simCommitPre`**, `≤ (2^height μ)² · 2^-256`
   from every state (`2^-214` at `W`, `2^-210` at `T`), which discharges `AdaptCutBadR`'s `εR`
   (`cutSwapR_W_birthday`, `cutSwapR_T_birthday`).
+- **C1 ≈ C2 from the coins only** (`ZK5End.AdaptCutShift`, `AdaptCutOod`, `AdaptCutOodInv`). `ShiftBadStarO`
+  (proved, `shiftBadStarO`) replaces `ShiftBadStar` at states where the commitment's point is the opening's
+  (`OodAt`), so `cutSwapR_W_ood`, `_T_ood` need the prefix's invariant `PreInv L (OodAt L) (preOne L true D mid)
+  (E₀, [])`. **`preInv_oodAt`** proves it: a run over the simulator's `π` computes its value over every function
+  agreeing with its final edges (`simImpl_val`), so `simCommitPre`'s point is drawn from its root over the final
+  edges (`simCommitPre_ood`); recorded forward answers stay (`Keeps`: `progOracle_keeps`, `liftSim_keeps`; an inverse
+  call draws its input outside the recorded ones while fewer than `2^1600` edges are recorded), given
+  `Qpre + 2^height n + n + Q < 2^1600` (`preInv_oodAt_W`, `_T`: `Qpre + Q < 2^1599`). The size condition costs
+  nothing (where it fails the bound is `≥ 1`), so **`cutSwapR_W_final`**, **`cutSwapR_T_final`**: C1 ≈ C2 at
+  `revOpen` within `2 ((Q + 1) 2^-124 + εC Q Qpre + εP Q Qpre + 2^-214) + 3 · 2^-128 + εzW Qpre` (`2^-210`, `εzT`
+  at `T`) from `SimCoinsFree` and `SimCoinsPoint` alone.
+  For the other consumers: **`OodRec n root z s`** (the point recorded at `s`; `oodAt_iff`), `OodRec.keeps`,
+  **`oodPointWith_simPerm_rec`** (recomputing a recorded point returns it on the whole support, keeping the recorded
+  answers), `simCommitPre_oodRec`, **`simCommit_oodRec`** (`simCommit` records its point, its answer keeping the
+  recorded answers, e.g. `keeps_pure`), `keeps_simImpl`, `liftSim_keeps`; **`lamPre_ood`**, **`preOne_lamPre`** (`_W`,
+  `_T`): after the prefix, a kept claim of `L.n` coordinates on the commitment's root has `lamPre`'s out-of-domain
+  point the commitment's `z` (PostLam's replay); **`simCommitPre_run_lamPre`** (`_W`, `_T`): the same after
+  `simCommitPre` and any run of at most `Q` calls; **`lamPre_len`**: `lamPre` adds at most `B + 4 + n` edges
+  (`B` the claim's blocks); `keeps_program_nil`.
 
 **The simulated coins' bridge, `SimBridge`, proved with no error** (`ZK5End.SimBridge`): the coins read off the
 final edges after the opening (`simCoinsExp`) have the law of the coins the opening computes (`simCoinsM`).

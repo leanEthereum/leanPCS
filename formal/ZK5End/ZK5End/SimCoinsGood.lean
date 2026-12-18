@@ -69,16 +69,36 @@ theorem invG_cons {B E : Edges} (h : InvG B E) {e : KeccakState × KeccakState} 
 
 /-! ### Uniform states -/
 
-theorem prEvent_seedOf (s : KeccakState) : Pr{let y ← uState}[seedOf y = s] ≤ pmax := by
+/-- `2^-256`: a uniform state's digest at a given digest. -/
+def pdig : ℝ≥0∞ := ((2 : ℝ≥0∞) ^ 256)⁻¹
+
+theorem prEvent_digestOf_256 (d : Digest) :
+    Pr{let y ← uState}[PcsQuotient.EndToEnd.digestOf y = d] ≤ pdig := by
+  classical
+  have h := V5zCore.PlainZkTable.CoinsAlt.prEvent_uState_fixed (fun j ↦ j < 4)
+    (fun j ↦ if hj : j.val < 4 then d[j.val] else 0)
+  refine le_trans (prEvent_mono _ _ (fun y : KeccakState ↦ ∀ j : Fin 25, j.val < 4 →
+    y[j] = if hj : j.val < 4 then d[j.val] else 0) fun y hy j hj ↦ ?_) (le_of_eq ?_)
+  · obtain ⟨jv, hjv⟩ := j
+    simp only at hj
+    rw [dif_pos hj, ← hy]
+    interval_cases jv <;> simp [PcsQuotient.EndToEnd.digestOf, Zk5FS.OpeningAlt.lane_eq']
+  · rw [h]
+    have hc : (Finset.univ.filter fun j : Fin 25 ↦ ¬ j.val < 4).card = 21 := by decide
+    rw [hc, nInv_eq, ← pow_mul, show (1600 : ℕ) = 64 * 21 + 256 by norm_num, pow_add,
+      ENNReal.mul_inv (by simp) (by simp), ← mul_assoc, ENNReal.mul_inv_cancel (by simp) (by simp), one_mul]
+    rfl
+
+theorem prEvent_seedOf (s : KeccakState) : Pr{let y ← uState}[seedOf y = s] ≤ pdig := by
   classical
   by_cases h : ∃ d, seedInput d zeroDigest = s
   · obtain ⟨d, rfl⟩ := h
-    exact le_trans (prEvent_mono _ _ _ fun y hy ↦ Zk5FS.seedInput_inj hy) (prEvent_digestOf d)
+    exact le_trans (prEvent_mono _ _ _ fun y hy ↦ Zk5FS.seedInput_inj hy) (prEvent_digestOf_256 d)
   · rw [(prEvent_eq_zero_iff uState (fun y ↦ seedOf y = s)).2 fun y _ hy ↦ h ⟨_, hy⟩]
     exact zero_le
 
-/-- The bound of a bad fresh answer: `(n + 2) (2^-512 + 2^-192)`. -/
-def δY (n : ℕ) : ℝ≥0∞ := ((n : ℝ≥0∞) + 2) * (((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax)
+/-- The bound of a bad fresh answer: `(n + 2) (2^-512 + 2^-256)`. -/
+def δY (n : ℕ) : ℝ≥0∞ := ((n : ℝ≥0∞) + 2) * (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig)
 
 /-- **A uniform answer is good** but with probability `δY |O|`. -/
 theorem prEvent_not_YGood (x : KeccakState) (O : Edges) :
@@ -92,19 +112,19 @@ theorem prEvent_not_YGood (x : KeccakState) (O : Edges) :
     obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hc
     exact hy ⟨h1, h2, h3, fun o ho ↦ h4 o ho⟩
   have hO := prEvent_exists_mem_gen uState (fun y (o : KeccakState × KeccakState) ↦ CapEq 17 y o.1 ∨ seedOf y = o.1)
-    (((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax)
+    (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig)
     (fun o ↦ (prEvent_or_le _ _ _).trans (add_le_add (prEvent_capEq17 _).le (prEvent_seedOf _))) O
   refine (prEvent_mono _ _ _ hev).trans ((prEvent_or_le _ _ _).trans ?_)
   refine (add_le_add ((prEvent_or_le _ _ _).trans (add_le_add ((prEvent_or_le _ _ _).trans
     (add_le_add prEvent_capZ.le (prEvent_capEq17 _).le)) (prEvent_seedOf _))) hO).trans ?_
   unfold δY
-  have h1 : ((2 : ℝ≥0∞) ^ 512)⁻¹ + ((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax ≤
-      (((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax) + (((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax) := by
+  have h1 : ((2 : ℝ≥0∞) ^ 512)⁻¹ + ((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig ≤
+      (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig) + (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig) := by
     rw [add_assoc]
     exact add_le_add le_self_add le_rfl
-  calc ((2 : ℝ≥0∞) ^ 512)⁻¹ + ((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax + O.length * (((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax)
-      ≤ (((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax) + (((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax) +
-          O.length * (((2 : ℝ≥0∞) ^ 512)⁻¹ + pmax) := add_le_add h1 le_rfl
+  calc ((2 : ℝ≥0∞) ^ 512)⁻¹ + ((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig + O.length * (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig)
+      ≤ (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig) + (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig) +
+          O.length * (((2 : ℝ≥0∞) ^ 512)⁻¹ + pdig) := add_le_add h1 le_rfl
     _ = _ := by ring
 
 /-- **A uniform input is good** but with probability `(|O| + 1) 2^-512`. -/

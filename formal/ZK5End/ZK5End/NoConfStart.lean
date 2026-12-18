@@ -230,10 +230,11 @@ theorem prEvent_tOpen_pre (th : TH) (cT : Commitment) (clT : Claim) (s : SimStat
 state `s` of at most `Lb` edges (the run's and the programmed ones), `T`'s opening before its leaves (`tOpenRun`: the
 fake table, its mask uniform on the fibre of the answer `cT.ood` at `T`'s out-of-domain point `th.2.2`, then `T`'s
 prover with the committed levels `th.2.1`) adds an edge whose input is the first input `start (row i)` of a leaf `i`
-its proof opens (`revOpen` against the committed levels) with probability at most `δ Lb`. -/
+its proof opens (`revOpen` against the committed levels), the run ending with at most `Lb` edges, with probability at
+most `δ Lb`. -/
 def ProverStartT (δ : ℕ → ℝ≥0∞) : Prop :=
   ∀ (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) (Lb : ℕ), (s.1 ++ s.2).length ≤ Lb →
-    Pr{let z ← (tOpenRun th cT clT).run s}[
+    Pr{let z ← (tOpenRun th cT clT).run s}[(z.2.1 ++ z.2.2).length ≤ Lb ∧
       ∃ i ∈ revList tLayout (revOpen tLayout th.2.1.toArray (cT, clT) z.1.2),
       ∃ e ∈ z.2.1 ++ z.2.2, e ∉ s.1 ++ s.2 ∧
         keccakChain.start (stackWordFast tLayout.n logInvRate z.1.1 i) = e.1] ≤ δ Lb
@@ -280,16 +281,16 @@ theorem startBoundW_of_prover {δ : ℕ → ℝ≥0∞} (hP : ProverStartT δ) :
     · calc _ ≤ Pr{let z ← (tOpenRun th cT clT).run s'}[
               (∃ i ∈ Finset.range (2 ^ height tLayout.n), ∃ e ∈ s'.1 ++ s'.2,
                 keccakChain.start (stackWordFast tLayout.n logInvRate z.1.1 i) = e.1) ∨
-              (∃ i ∈ revList tLayout (revOpen tLayout th.2.1.toArray (cT, clT) z.1.2),
+              ((z.2.1 ++ z.2.2).length ≤ Lb ∧ ∃ i ∈ revList tLayout (revOpen tLayout th.2.1.toArray (cT, clT) z.1.2),
                 ∃ e ∈ z.2.1 ++ z.2.2, e ∉ s'.1 ++ s'.2 ∧
                   keccakChain.start (stackWordFast tLayout.n logInvRate z.1.1 i) = e.1)] := by
             refine prEvent_mono_of_support _ _ _ fun z _ h ↦ ?_
-            obtain ⟨⟨x, hx, i, hi, e, he, heq⟩, -⟩ := h
+            obtain ⟨⟨x, hx, i, hi, e, he, heq⟩, hg⟩ := h
             have hx' := Sum.inr.inj hx
             subst hx'
             by_cases hes : e ∈ s'.1 ++ s'.2
             · exact Or.inl ⟨i, Finset.mem_range.2 (nLeaves_T ▸ lt_of_mem_revList hi), e, hes, heq⟩
-            · exact Or.inr ⟨i, hi, e, he, hes, heq⟩
+            · exact Or.inr ⟨good_le hg, i, hi, e, he, hes, heq⟩
         _ ≤ _ + _ := prEvent_or_le _ _ _
         _ ≤ (s'.1 ++ s'.2).length * ((2 ^ height tLayout.n : ℕ) * (Fintype.card E * c64 ^ 17)) + δ Lb :=
             add_le_add (prEvent_tOpen_pre th cT clT s' _) (hP th cT clT s' Lb hs)

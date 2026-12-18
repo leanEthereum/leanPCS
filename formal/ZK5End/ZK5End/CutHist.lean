@@ -107,7 +107,7 @@ def Hist (H : Finset (Fin L.maskDim → K)) (s : Γ.DS × Option Γ.DS) : Prop :
     ∀ i ∈ Γ.revealed p (TGame.frozenAt s), ∀ ω ∈ H, ∀ ω' ∈ H, rowOf L D ω i = rowOf L D ω' i
 
 /-- **The frozen game's history sets.** -/
-def histFamily [DecidableEq F.Γf.toGame.DS] [DecidableEq F.Γf.toGame.DA] :
+def histFamily [DecidableEq F.Γf.toGame.DS] [DecidableEq F.Γf.toGame.DA] [DecidableEq KeccakState] :
     HistFamily (F.Γf.toGame.setup D p) μ pU where
   Hist := F.Hist
   step := by
