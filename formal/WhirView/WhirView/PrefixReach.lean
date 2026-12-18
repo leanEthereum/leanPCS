@@ -169,4 +169,77 @@ theorem reach0_verifyStackedOpening (n : ℕ) (cl : List StackClaim) (hadm : Whi
   · show n + 1 ≤ 192
     omega
 
+/-! ## A run with a proof -/
+
+theorem openQ_chal (c : E) (τ : List TEv) : openQ (.chal c :: τ) = openQ τ := rfl
+
+theorem openQ_qry0 (ps : List ℕ) (τ : List TEv) : openQ (.qry 0 ps :: τ) = ps := by
+  simp [openQ]
+
+theorem option_map_some {α β : Type} {f : α → β} {x : Option α} {b : β} (h : x.map f = some b) :
+    ∃ a, x = some a ∧ f a = b := by
+  cases x with
+  | none => cases h
+  | some a => exact ⟨a, rfl, Option.some.inj h⟩
+
+/-- **A run on a feed with a proof opened the table first**: at `openQ` of its path, `q` positions, its openings
+beginning with the table's there. -/
+theorem runFrom_reach0 (fuel q : ℕ) {γ β : Type} : ∀ (P : Prog γ) (S : Option (Script β)) (sp : Sponge)
+    (cs : List Tree) (s : FS) (tree : Tree), Reach0 q P → cs[0]? = some tree →
+    ∀ str ops, ((runFrom fpop fuel P S sp cs).run s).1 = some (str, ops) →
+      (openQ (traceF fuel P S sp cs s)).length = q ∧
+        ∃ rest, ops = (openQ (traceF fuel P S sp cs s)).map tree.opening ++ rest := by
+  intro P
+  induction P with
+  | ret a => intro _ _ _ _ _ h; exact h.elim
+  | fail => intro _ _ _ _ _ h; exact h.elim
+  | read k ih =>
+    intro S sp cs s tree h hc str ops hr
+    rw [runFrom_read] at hr
+    obtain ⟨⟨str', ops'⟩, h1, h2⟩ := option_map_some hr
+    simp only [Prod.mk.injEq] at h2
+    simp only [traceF]
+    rw [← h2.2]
+    exact ih _ _ _ _ _ _ (h _) hc _ _ h1
+  | sample k ih =>
+    intro S sp cs s tree h hc str ops hr
+    rw [runFrom_sample] at hr
+    simp only [traceF, openQ_chal]
+    exact ih _ _ _ _ _ _ (h _) hc _ _ hr
+  | grind bits k ih =>
+    intro S sp cs s tree h hc str ops hr
+    rw [runFrom_grind] at hr
+    simp only [traceF]
+    revert hr
+    rcases ((findNonceM fpop bits sp fuel).run s).1 with _ | n
+    · intro hr
+      cases hr
+    · intro hr
+      obtain ⟨⟨str', ops'⟩, h1, h2⟩ := option_map_some hr
+      simp only [Prod.mk.injEq] at h2
+      rw [← h2.2]
+      exact ih _ _ _ _ _ h hc _ _ h1
+  | commit ht w k ih =>
+    intro S sp cs s tree h hc str ops hr
+    rw [runFrom_commit] at hr
+    obtain ⟨⟨str', ops'⟩, h1, h2⟩ := option_map_some hr
+    simp only [Prod.mk.injEq] at h2
+    simp only [traceF]
+    rw [← h2.2]
+    have hc' : (cs ++ [((commitF sp ht (Script.wordOf S)).run s).1.1])[0]? = some tree := by
+      have : 0 < cs.length := by
+        rcases cs with _ | ⟨c, cs⟩
+        · cases hc
+        · simp
+      rw [List.getElem?_append_left this, hc]
+    exact ih _ _ _ _ _ h hc' _ _ h1
+  | query i ps k ih =>
+    intro S sp cs s tree h hc str ops hr
+    obtain ⟨rfl, hps⟩ := h
+    rw [runFrom_query, hc] at hr
+    obtain ⟨⟨str', ops'⟩, -, h2⟩ := option_map_some hr
+    simp only [Prod.mk.injEq] at h2
+    simp only [traceF, hc, openQ_qry0]
+    exact ⟨hps, ops', h2.2.symm⟩
+
 end WhirView
