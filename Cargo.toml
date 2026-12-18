@@ -28,13 +28,13 @@ primitives = { path = "crates/vendor/leanvm-c445e3d5/primitives" }
 fiat_shamir = { path = "crates/vendor/leanvm-c445e3d5/fiat_shamir" }
 pcs = { path = "crates/vendor/leanvm-c445e3d5/pcs" }
 parallel = { path = "crates/vendor/leanvm-c445e3d5/parallel" }
-verifier = { path = "crates/vendor/leanvm-c445e3d5/verifier" }
 # leanVM 42422001's Flock prover, vendored and ported onto c445e3d5 (crates/vendor/flock-42422001).
 flock = { path = "crates/vendor/flock-42422001" }
 # leanPCS, leanVM's 160-bit PCS (https://github.com/leanEthereum/leanVM, branch `lean-pcs-zk-for-free`, commit
 # acec1409), MIT OR Apache-2.0: its verifier is the reference verifier of `crates/pcs_claim`'s `lean_pcs` (our prover
-# emits its commitments and openings); its `verifier` crate (leanVM's portable verifier, named `verifier` there too)
-# taken under another name, for its field and errors; its prover only in tests, for byte equality.
+# emits its commitments and openings); its `verifier` crate (leanVM's portable verifier, `verifier` there), taken as
+# `leanvm_verifier` for its field, transcript and errors (it replaces the vendored c445e3d5 `verifier`; the name
+# `verifier` stays this repository's verifier modules'); its prover only in tests, for byte equality.
 lean_pcs_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
 lean_pcs_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
 leanvm_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6", package = "verifier" }

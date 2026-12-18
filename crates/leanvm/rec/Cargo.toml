@@ -26,7 +26,6 @@ quotient.workspace = true
 pcs_claim.workspace = true
 primitives.workspace = true
 pcs.workspace = true
-verifier.workspace = true
 leanvm_verifier.workspace = true
 parallel.workspace = true
 

@@ -1302,7 +1302,7 @@ version = "0.1.0"
 source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
 dependencies = [
  "keccak256",
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -1773,7 +1773,7 @@ dependencies = [
  "stable_pcs",
  "stable_primitives",
  "tracing",
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -1781,7 +1781,7 @@ name = "lean_pcs_verifier"
 version = "0.1.0"
 source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
 dependencies = [
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -1799,8 +1799,7 @@ dependencies = [
  "primitives",
  "quotient",
  "tracing",
- "verifier 0.1.0",
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -1826,8 +1825,7 @@ dependencies = [
  "pcs_claim",
  "primitives",
  "quotient",
- "verifier 0.1.0",
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -2119,7 +2117,7 @@ dependencies = [
  "pcs",
  "primitives",
  "stable_primitives",
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -2330,8 +2328,7 @@ dependencies = [
  "sha3",
  "tracing",
  "tracing-subscriber 0.3.23",
- "verifier 0.1.0",
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -3058,7 +3055,7 @@ dependencies = [
  "stable_parallel",
  "stable_primitives",
  "tracing",
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -3069,7 +3066,7 @@ dependencies = [
  "fiat_shamir_prover",
  "keccak256",
  "stable_parallel",
- "verifier 0.1.0 (git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6)",
+ "verifier",
 ]
 
 [[package]]
@@ -3402,10 +3399,6 @@ name = "valuable"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
-
-[[package]]
-name = "verifier"
-version = "0.1.0"
 
 [[package]]
 name = "verifier"

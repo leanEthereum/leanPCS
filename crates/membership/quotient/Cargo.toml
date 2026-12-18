@@ -15,7 +15,6 @@ pcs_claim.workspace = true
 parallel.workspace = true
 primitives.workspace = true
 pcs.workspace = true
-verifier.workspace = true
 leanvm_verifier.workspace = true
 tracing.workspace = true
 rand.workspace = true
