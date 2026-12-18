@@ -326,7 +326,7 @@ theorem bodyR_bind (simX : Bool) {σ γ : Type} (D : Fin wLayout.dataDim → K)
   · simp only [bind_assoc]
 
 /-- **`adaptOne`'s body is `bodyX` then the private continuation.** -/
-theorem adaptOneBody_eq (simX : Bool) {σ : Type} (D : Fin wLayout.dataDim → K)
+theorem adaptOneBody_eqW (simX : Bool) {σ : Type} (D : Fin wLayout.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ ((σ₃ × TH) × Commitment × Claim))) :
     adaptOneBody wLayout simX D mid (postE post₁ post₂) =
       bodyX simX D mid (postPre post₁) >>= emuK vOf (tTail post₂) := by
@@ -361,7 +361,7 @@ def coreE (st₁ : σ₁) (D : Fin wLayout.dataDim → K) : StateT SimState Prob
 
 theorem coreE_eq (st₁ : σ₁) (D : Fin wLayout.dataDim → K) :
     coreE post₁ post₂ simW mid₁ mid₂ st₁ D = adaptOneBody wLayout simW D (midE mid₁ mid₂ st₁) (postE post₁ post₂) :=
-  (adaptOneBody_eq post₁ post₂ simW (σ := σ₃) D (midE mid₁ mid₂ st₁)).symm
+  (adaptOneBody_eqW post₁ post₂ simW (σ := σ₃) D (midE mid₁ mid₂ st₁)).symm
 
 /-- **The hybrid's body after the mask**, `bodyR` then `progK`. -/
 theorem hyb_after_mask (st₁ : σ₁) (D : Fin wLayout.dataDim → K) (r : Fin wLayout.maskDim → K) :
@@ -542,12 +542,12 @@ variable {σ₀ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
   (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
 
 /-- **The prefix's run** (`pre₀`, `pre₁`) against the lazily sampled permutation: its outcome and edges. -/
-def preRun : ProbComp ((Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))) × Edges) :=
+def preRunW : ProbComp ((Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K))) × Edges) :=
   (simulateQ lazyRandomPermutationOracles (pre₀ >>= pre₁)).run []
 
 theorem run_prefix (G : Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K)) → StateT SimState ProbComp Bool) :
     (do let st₀ ← liftSim pre₀; let e ← liftSim (pre₁ st₀); G e).run' simS₀ =
-      preRun pre₀ pre₁ >>= fun z ↦ (G z.1).run' (z.2, []) := by
+      preRunW pre₀ pre₁ >>= fun z ↦ (G z.1).run' (z.2, []) := by
   have h : (do let st₀ ← liftSim pre₀; let e ← liftSim (pre₁ st₀); G e) = liftSim (pre₀ >>= pre₁) >>= G := by
     simp only [liftSim, simulateQ_bind, bind_assoc]
   rw [h]
@@ -559,7 +559,7 @@ theorem run_prefix (G : Bool ⊕ (σ₁ × (Fin wLayout.dataDim → K)) → Stat
 /-- **The hybrid `hyb5 simW true`, `W`'s experiment, is the prefix then `coreP`**, in distribution. -/
 theorem adaptExpW2_eqd (simW : Bool) :
     adaptExpW2 simW true pre₀ pre₁ mid₁ mid₂ post₁ post₂ =ᵈ
-      preRun pre₀ pre₁ >>= fun z ↦
+      preRunW pre₀ pre₁ >>= fun z ↦
         (verdict (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦ coreP post₁ post₂ simW mid₁ mid₂ y.1 y.2) z.1).run'
           (z.2, []) := by
   unfold adaptExpW2
@@ -602,7 +602,7 @@ theorem within_hybW {good : List E → Prop} {ε : ℕ → ℝ≥0∞} (hA : ∀
     (hmid : ∀ st₁ c, QueryCostAtMost (midE mid₁ mid₂ st₁ c) permutationCallCost Q₁)
     (hpost : ∀ q o, QueryCostAtMost (postE post₁ post₂ q o) permutationCallCost Q₂) :
     Within (adaptExpW2 false true pre₀ pre₁ mid₁ mid₂ post₁ post₂) (adaptExpW2 true true pre₀ pre₁ mid₁ mid₂ post₁ post₂)
-      (∑' z, Pr{let w ← preRun pre₀ pre₁}[w = z] *
+      (∑' z, Pr{let w ← preRunW pre₀ pre₁}[w = z] *
         stepErr (post₁ := post₁) (mid₁ := mid₁) (mid₂ := mid₂) good ε ok Qt Lmax Qtot z) := by
   refine within_congr ?_ (adaptExpW2_eqd post₁ post₂ pre₀ pre₁ mid₁ mid₂ false).symm
     (adaptExpW2_eqd post₁ post₂ pre₀ pre₁ mid₁ mid₂ true).symm
@@ -639,14 +639,9 @@ variable {σ₀ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
   (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
   (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
 
-/-- **`mid₂`'s claims have at most `n` coordinates** (on its support). -/
-def ShortClaims {σ : Type} (n : ℕ) (X : OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) :
-    Prop :=
-  ∀ e ∈ support X, ∀ st c cl, e = .inr (st, c, cl) → cl.point.length ≤ n
-
 theorem midE_short (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (st₁ : σ₁) (c : Commitment) :
     ShortClaims wLayout.n (midE mid₁ mid₂ st₁ c) := by
-  intro e he q cW clW rfl
+  intro q cW clW he
   simp only [midE, mem_support_bind_iff] at he
   obtain ⟨e₁, -, he⟩ := he
   rcases e₁ with b | ⟨st₂, tt⟩
@@ -657,7 +652,7 @@ theorem midE_short (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (st₁ : �
     · simp at he
     · simp only [support_pure, Set.mem_singleton_iff, Sum.inr.injEq, Prod.mk.injEq] at he
       rw [he.2.2]
-      exact hS st₂ p.2 _ h₂ st₃ cW' clW' rfl
+      exact hS st₂ p.2 st₃ cW' clW' h₂
 
 /-- **A bad opening after the mask**, its badness `bad`. -/
 def flagRG {σ : Type} (bad : Array K → Commitment → Commitment → Claim → Bool) (D : Fin wLayout.dataDim → K)
@@ -669,7 +664,7 @@ def flagRG {σ : Type} (bad : Array K → Commitment → Commitment → Claim �
   | .inl _ => pure false
   | .inr (_, c, claim) => pure (bad (wLayout.table D r).toArray p.2 c claim)
 
-theorem flagOne_eq (good : List E → Prop) {σ : Type} (D : Fin wLayout.dataDim → K)
+theorem flagOne_eqW (good : List E → Prop) {σ : Type} (D : Fin wLayout.dataDim → K)
     (mid : Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ × Commitment × Claim))) (E₀ : Edges) :
     flagOne wLayout good D mid E₀ =
       (liftSim (sampleWords wLayout.maskDim) >>= flagRG (BadOne wLayout good) D mid).run' (E₀, []) := rfl
@@ -690,7 +685,7 @@ theorem flagRG_congr {σ : Type} {bad bad' : Array K → Commitment → Commitme
   rcases e with b | ⟨q, c, claim⟩
   · exact EvalDistEq.rfl
   · dsimp only
-    rw [hb _ _ _ _ (hS p.1.2 _ (mem_support_liftSim hv) q c claim rfl)]
+    rw [hb _ _ _ _ (hS p.1.2 q c claim (mem_support_liftSim hv))]
 
 theorem flagExpW2_body (good : List E → Prop) :
     flagExpW2 good false true pre₀ pre₁ mid₁ mid₂ =
@@ -723,7 +718,7 @@ theorem flag_inr (good : List E → Prop) (hS : ∀ s c, ShortClaims wLayout.n (
     (D : Fin wLayout.dataDim → K) (E₀ : Edges) :
     (liftSim (sampleWords wLayout.maskDim) >>= fun r ↦ flagRG (BadOpen good) D (midE mid₁ mid₂ st₁) r).run'
         (E₀, []) =ᵈ flagOne wLayout good D (midE mid₁ mid₂ st₁) E₀ := by
-  rw [flagOne_eq]
+  rw [flagOne_eqW]
   refine flagRG_congr (n := wLayout.n) (fun t com c claim hl ↦ ?_) D _ (midE_short mid₁ mid₂ hS st₁) E₀
   show _ = (BadOpen good t com c claim || decide (wLayout.n < claim.point.length))
   rw [decide_eq_false (Nat.not_lt.2 hl), Bool.or_false]
@@ -731,7 +726,7 @@ theorem flag_inr (good : List E → Prop) (hS : ∀ s c, ShortClaims wLayout.n (
 /-- **`W`'s bad opening in the world `false, true` is the prefix then `flagOne`**, `W`'s claims short. -/
 theorem flagExpW2_eqd (good : List E → Prop) (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) :
     flagExpW2 good false true pre₀ pre₁ mid₁ mid₂ =ᵈ
-      preRun pre₀ pre₁ >>= fun z ↦
+      preRunW pre₀ pre₁ >>= fun z ↦
         Sum.elim (fun _ ↦ (pure false : ProbComp Bool))
           (fun y : σ₁ × (Fin wLayout.dataDim → K) ↦ flagOne wLayout good y.2 (midE mid₁ mid₂ y.1) z.2) z.1 := by
   rw [flagExpW2_body]

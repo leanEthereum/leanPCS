@@ -555,6 +555,21 @@ srcDir = "../Zk5Reveal"
 globs = ["Zk5Reveal", "Zk5Reveal.+"]
 leanOptions = { warningAsError = true }
 
+# WP-Q of `docs/LEAN_V5Z_PLAN.md` (`formal/Completeness5`): v5z's completeness. The honest tables are the messages
+# `Kc5`'s identity needs, the `b` correction's denominator is nonzero off two `α` (`WiringCheck5`, evaluated on the
+# deployed index), the masked openings are accepted, and the end statement over the random permutation.
+[[lean_lib]]
+name = "Completeness5"
+srcDir = "../Completeness5"
+globs = ["Completeness5", "Completeness5.+"]
+leanOptions = { warningAsError = true }
+
+# The runner of v5z's completeness checks (`PcsQuotient5.C5.wiringCheck5B`, `paddedSigmaB`;
+# `formal/Completeness5/Completeness5Test/WiringCheck.lean`).
+[[lean_exe]]
+name = "membership-v5z-wiring-check"
+srcDir = "../Completeness5"
+root = "Completeness5Test.WiringCheck"
 # WP-I of `docs/LEAN_V5Z_PLAN.md` (`formal/PlainZkTable`): Theorems 1 and 5 of `docs/ZK_PLAIN_WHIR.md` (one plain WHIR
 # opening of `W`'s and `T`'s masked layouts hides the data beyond the claim), assembled from WP-H's Merkle hybrid,
 # WP-F's coupling and the constructions' statements, with explicit bounds at `2^26` and `2^28`.

@@ -139,7 +139,7 @@ def midW₂ (stmt : Statement) (D : Distinguisher5) (q : StW × Commitment × Pr
   | none => do
     let b ← D none
     return .inl b
-  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)
+  | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, clampN 26 r.claims.witness)
 
 /-- **`post₁`**: the index's opening: `T`'s claim. -/
 def postW₁ (D : Distinguisher5) (q : StW × V5zCore.ReductionProof5 × Reduced) (oW : Option Compile.Proof) :
@@ -151,12 +151,12 @@ def postW₁ (D : Distinguisher5) (q : StW × V5zCore.ReductionProof5 × Reduced
     return .inl b
   | some oW => do
     let oσ ← proveClaimWith queryPermutation nonceFuel q.1.indexTree circuit5.wiringTable5 q.1.index
-      q.2.2.claims.wiring
+      (clampN 24 q.2.2.claims.wiring)
     match oσ with
     | none => do
       let b ← D none
       return .inl b
-    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, q.2.2.claims.copy)
+    | some oσ => return .inr ((q.2.1, oW, oσ), q.2.2.commitments.table, clampN 28 q.2.2.claims.copy)
 
 theorem embed_coinsW (m : ℕ) (dt : MaskKer.TData) (pad : Fin padRows → K × K × K) (a b : Fin wLayout.maskDim → K)
     (t : Fin tLayout.maskDim → K) :
@@ -185,7 +185,7 @@ theorem liftSim_midW₂ (stmt : Statement) (D : Distinguisher5) (q : StW × Comm
       | none => do
         let b ← simulateQ progOracle (D none)
         return .inl b
-      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, r.claims.witness)) := by
+      | some (proof, r) => return .inr ((q.1, proof, r), r.commitments.witness, clampN 26 r.claims.witness)) := by
   unfold midW₂
   simp only [simulateQ_bind]
   rw [show simulateQ progOracle (midT queryPermutation circuit5 stmt q.1.index q.1.uC q.1.vC q.2.1 q.2.2 tCom) = _
@@ -229,17 +229,19 @@ theorem hyb5_body_eqW2 (simW simT : Bool) (stmt : Statement) (w : Secret) (D : D
     dsimp only
     rw [liftSim_midW₂]
     simp only [bind_assoc]
+    conv_lhs => rw [midT_clamp]
     refine bind_congr fun e ↦ ?_
     rcases e with _ | ⟨proof, r⟩
     · simp
-    · simp only [pure_bind, bind_assoc]
+    · simp only [Option.map_some, pure_bind, bind_assoc, clampR_commitments, clampR_witness, clampR_wiring,
+        clampR_copy]
       dsimp only [hybPcs]
       refine bind_congr fun oW ↦ ?_
       rcases oW with _ | oW
       · simp [postW₁, simulateQ_pure]
       · simp only [postW₁, simulateQ_bind, bind_assoc]
         rw [show simulateQ progOracle (proveClaimWith queryPermutation nonceFuel indexTree circuit5.wiringTable5
-            index r.claims.wiring) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
+            index (clampN 24 r.claims.wiring)) = _ from proveClaimWith_hom (simHom progOracle) queryPermutation _ _ _ _ _]
         refine bind_congr fun oσ ↦ ?_
         rcases oσ with _ | oσ
         · simp [simulateQ_pure]
@@ -255,12 +257,12 @@ theorem hyb5_eq_adaptW2 (simW simT : Bool) (stmt : Statement) (w : Secret) (D : 
 
 /-! ### `StepW` from the single-table statement -/
 
-/-- **The reduction's calls** (`W`'s environment, `T` around it): at most `Q + QrW` (`T`'s commitment and
-opening, counted `qo` each in `AdaptiveSimW2`, included). -/
+/-- **The reduction's calls** (`W`'s environment, `T` around it): at most `4 Q + QrW` (`T`'s commitment and
+opening, counted `qo` each in `AdaptiveSimW2`, included; the distinguisher in four parts, as in `CostT`). -/
 def CostW2 (qo QrW : ℕ) : Prop :=
   ∀ (stmt : Statement) (w : Secret) (D : Distinguisher5) (Q : ℕ),
     (∀ proof, QueryCostAtMost (D proof) permutationCallCost Q) →
-    ∃ Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ : ℕ, Q₀ + Q₁ + Q₂ + Q₃ + Q₄ + Q₅ + 2 * qo ≤ Q + QrW ∧
+    ∃ Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ : ℕ, Q₀ + Q₁ + Q₂ + Q₃ + Q₄ + Q₅ + 2 * qo ≤ 4 * Q + QrW ∧
       QueryCostAtMost preW₀ permutationCallCost Q₀ ∧
       (∀ s, QueryCostAtMost (preW₁ w s) permutationCallCost Q₁) ∧
       (∀ s c, QueryCostAtMost (midW₁ stmt D s c) permutationCallCost Q₂) ∧
@@ -280,16 +282,16 @@ def FlagW2 (good : List E → Prop) (δ : ℝ≥0∞) : Prop :=
 
 set_option maxRecDepth 8000 in
 /-- **`StepW` from the single-table statement for `W`** (`T` simulated around it), the reduction's calls
-(`CostW2`) and the bad opening's probability (`FlagW2`): within `ε (Q + QrW) + δ`. -/
+(`CostW2`) and the bad opening's probability (`FlagW2`): within `ε (4 Q + QrW) + δ`. -/
 theorem stepW_of_adaptive {good : List E → Prop} {qo QrW : ℕ} {ε : ℕ → ℝ≥0∞} {δ : ℝ≥0∞}
     (hA : AdaptiveSimW2 good true qo ε) (hcost : CostW2 qo QrW) (hflag : FlagW2 good δ) :
-    StepW fun Q ↦ ε (Q + QrW) + δ := by
+    StepW fun Q ↦ ε (4 * Q + QrW) + δ := by
   intro stmt w hrel D Q hD
   obtain ⟨Q₀, Q₁, Q₂, Q₃, Q₄, Q₅, hsum, h₀, h₁, h₂, h₃, h₄, h₅⟩ := hcost stmt w D Q hD
   refine (fun h ↦ ?_) (hA (σ₀ := Fin padRows → K × K × K) (σ₁ := StW) (σ₂ := StW × Commitment × PreT)
     (σ₃ := StW × V5zCore.ReductionProof5 × Reduced)
     (σ₄ := V5zCore.ReductionProof5 × Compile.Proof × Compile.Proof)
-    preW₀ (preW₁ w) (midW₁ stmt D) (midW₂ stmt D) (postW₁ D) (postT D) Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ (Q + QrW) hsum
+    preW₀ (preW₁ w) (midW₁ stmt D) (midW₂ stmt D) (postW₁ D) (postT D) Q₀ Q₁ Q₂ Q₃ Q₄ Q₅ (4 * Q + QrW) hsum
     ?_ ?_ ?_ ?_ ?_ ?_)
   · rw [hyb5_eq_adaptW2, hyb5_eq_adaptW2]
     exact Within.mono h (add_le_add_right (hflag stmt w hrel D) _)

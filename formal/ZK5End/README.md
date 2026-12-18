@@ -83,6 +83,54 @@ hypotheses on `GW`, `GT` (`MaskUniformAlg`'s, whose bounds land separately).
   `zeroKnowledge_plain_masks_phase` (left: `StepW`, `StepT`, `ValuesClose εRevealBad`) and
   **`zeroKnowledge_plain_reveal`** (left: `StepW`, `StepT` and `usedR ≤ usedRows`, true by evaluation).
 
+**The adaptive single-table statement** (`ZK5End.AdaptOne`, `ZK5End.AdaptOneCut`), which `StepT` (`AdaptiveSimT`)
+and `StepW` (`AdaptiveSimW2`) reduce to at `tLayout` and `wLayout`:
+
+- `adaptOne L simX D mid post E₀`: from the edges `E₀` (no programmed edge), the mask uniform, the table committed
+  (`oneCommit`: `simCommit` with the table's own answer if `simX`, WHIR's `commitmentWith` otherwise; `hybPcs`'s
+  commitment at the tested size, `hybPcs_commit_oneW`, `hybPcs_commit_oneT`), `mid` (a verdict, or a commitment and
+  a claim chosen after the commitment), `simOpen`, `post`. `adaptOne_false_eq`: the real world is
+  `PlainZkTable.adaptOpenExp L (claimOp L)`. `flagOne`: the claim bad (`BadOpen`) or longer than `L.n` coordinates
+  (`BadOne`). **`AdaptOne L good ε Qpre`**: `Within (adaptOne false) (adaptOne true) (ε (Q + Qpre) + Pr[flagOne])`
+  for `|E₀| ≤ Qpre` and environments of `Q` calls.
+- **`adaptOne_of_cut`**: `CutCore L good εc Qpre → FlagStep L good εf Qpre → AdaptOne L good (εc + εf) Qpre`. The
+  cut experiments (`adaptCut`) open only good claims (a bad one answered `false`): `CutCore` is the hiding of one
+  adaptive opening of a good claim, no flag term; `FlagStep` bounds the bad claim's probability in the simulated
+  world by the real world's plus `εf` (no opening). The bad claims are counted once (`adaptOne_le_cut_add`,
+  `adaptCut_le`). `CutCore` and `FlagStep` are open (the Merkle hybrid of the adaptive game, the table swapped to
+  `fakeData` at the open query, `simOpen`'s programming of every leaf).
+
+**The reductions' calls, discharged** (`ZK5End.StepWTCost`): `costT qo : CostT qo (2 qo + qIdx)`, `costW2 qo :
+CostW2 qo (2 qo + qIdx)`, `qIdx = comCost 24 + 10 + qpo 24 = 38,032,877,632,644 < 2^46` (the index's commitment, the
+transcript's ten calls, the index's opening); at `qo = qoW`, `QrTW = 114,098,627,654,990 < 2^47` (`costT_qoW`,
+`costW2_qoW`). The distinguisher counts four times (`CostT`, `CostW2` are `≤ 4 Q + Qr`: it is a part of four of the
+environment's computations, each bounded on its own). The environments' claims are clamped (`clampN`: `W`'s to `26`
+coordinates, the index's to `24`, `T`'s to `28`), which changes nothing at the reduction's claims (`midT_clamp`), so
+`ShortClaims` holds and `T`'s long-claim flag never fires; `midT` reads only the chain's state. With them:
+`stepT_of_adaptiveSim`, `stepT_of_adaptOne` (`StepT (ε (4 Q + QrTW) + δ)` from `AdaptiveSimT`/`AdaptOne tLayout` and
+`FlagT good δ`) and `stepW_of_adaptiveSim`; axioms in `ZK5End.CostFlagAxioms`. `FlagT`, `FlagW2` remain.
+
+**`CutCore`'s last hybrid, C2 ≈ C3** (`adaptHyb L true` against `adaptCut L true`; `ZK5End.LeafProgOpen`,
+`ZK5End.MaskSwap`), two of its three parts:
+
+- **Every leaf programmed against the opened ones only** (`LeafProgOpen`, generic `S`, after WP-H's
+  `step_close`/`avg_hybCost`): on the simulator's state (own edges, programmed edges behind), `allChains` (every
+  leaf, leaf 0 first: `simOpen`'s `programLeaves`) against `openChains` (the opened leaves in increasing order:
+  `programOpened` on `revList`) in front of the same `W`. `step_close_open`: a step is within `openCost` (`1` at a
+  call reaching an unopened chain, plus a fresh answer landing on one); `avg_open`: over `HΩ ×ˢ ysSet c dg R yr`
+  (masks agreeing on the opened rows, each unopened leaf's first input taking any value on at most `p` of the
+  weight: `sum_class_start_le`'s form; the answers with the given digests and opened answers) a computation of `Q`
+  calls costs at most `Q · hybBeta` (`β = N (p + L/|S|) + N (L/|S| + 1/F)`); **`close_all_open`**,
+  `close_open_all`: mixed over any distribution carried by such a set, the two runs are within `Q · β`, both ways.
+- **The commitment's mask against a fresh one** (`MaskSwap`): `fixMask L D' z o r` of the commitment's own `r` (C2)
+  and `fixMask L D' z o r'` of a fresh `r'` (C3) are equal in distribution jointly with any computation of the
+  committed answer `o` (the fake data chosen from its output) where the mask's answer map at `z` is onto
+  (**`fixMask_swap`**; generic `mask_swap`, `pair_law`: `(mE r, Π r)` and `(mE r, Π r')` have the same law).
+- **Left**: the prefix's restructuring (the mask drawn after `simCommit`'s out-of-domain point, read only through
+  the answer; the flag independent of the mask at good points; the bad out-of-domain points' mass), the prover's
+  calls before the opened leaves are programmed (none reaches a leaf's chain but by a first-block guess), and the
+  disintegration of the run after the proof into the classes `close_all_open` takes.
+
 **What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
 `formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
 hypothesis, true by evaluation); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
