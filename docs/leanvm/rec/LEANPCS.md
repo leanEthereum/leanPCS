@@ -13,9 +13,9 @@ enshrined in Ethereum is at 160 bits. "Measured" figures are from this branch's 
 
 | | before (PCS version 1, `2bec254f`) | after (leanPCS) |
 |---|---:|---:|
-| prover, trace → π1-rec4 → π2 and openings (median of 5 interleaved runs, each the median of 5 warm passes, 8 threads, `taskset -c 0-7`, h4) | 2.386 s | **2.389 s** |
-| of which π1-rec4 / its openings / π2 / its openings | 0.893 / 0.185 / 0.786 / 0.523 s | 0.889 / 0.198 / 0.755 / 0.546 s |
-| peak RSS | 15.34 GB | 15.83 GB |
+| prover, trace → π1-rec4 → π2 and openings (the pipeline: median of 5 runs interleaved with the other column's, each the median of 5 warm passes, 8 threads, `taskset -c 0-7`, h4, 2026-12-18) | 2.382 s | **2.406 s** |
+| of which π1-rec4 / its openings / π2 / its openings (one run) | 0.885 / 0.183 / 0.784 / 0.521 s | 0.900 / 0.200 / 0.758 / 0.547 s |
+| peak RSS | 15.35 GB | 15.76 GB |
 | calldata | 577 B | **593 B** (two roots of 40 bytes) |
 | execution | 31,212 | 34,345 |
 | frame of PCS claims | 225 B (1 + 7 · 32) | 281 B (1 + 7 · 40) |
@@ -86,10 +86,11 @@ vectors' Lean files (`crates/leanvm/univariate/tests/lean_keccak_vectors.rs`) ch
 
 ## 4. The prover
 
-No change in time beyond noise (2.389 s against 2.386 s): the commitments hash as many Keccak-f (SHAKE256-320 and
-Keccak-256 share the rate), the openings take 1.29 times the queried rows and the fold grinds (about 2.25M expected
-Keccak-f over the seven openings) at +0.013 s (π1's) and +0.023 s (π2's), and π2's proof is 0.031 s faster (its
-circuit's changes). Peak memory +0.49 GB (40-byte tree nodes). The openings are 1.3 to 1.4 times larger (not calldata).
++0.024 s (+1.0%: 2.406 s against 2.382 s; an earlier series, before the foundation's release of the level-0 leaf
+digests, 2.389 s against 2.386 s): the commitments hash as many Keccak-f (SHAKE256-320 and Keccak-256 share the rate);
+the openings take 1.29 times the queried rows and the fold grinds (about 2.25M expected Keccak-f over the seven
+openings), +0.017 s (π1's) and +0.026 s (π2's); π2's proof is 0.026 s faster (its circuit's changes). Peak memory
++0.41 GB (40-byte tree nodes). The openings are 1.3 to 1.4 times larger (not calldata).
 
 ## 5. Soundness (modelled)
 
