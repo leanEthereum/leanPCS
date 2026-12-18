@@ -58,3 +58,7 @@ import PlainZkTable.CoinsAltDrop1
 import PlainZkTable.CoinsAltDrop2
 import PlainZkTable.CoinsAltDrop3
 import PlainZkTable.CoinsAltDrop4
+import PlainZkTable.CoinsAltE0a
+import PlainZkTable.CoinsAltE0b
+import PlainZkTable.CoinsAltE0c
+import PlainZkTable.CoinsAltE0d
