@@ -29,3 +29,5 @@ import PlainZkTable.BadSplit
 import PlainZkTable.CoinsAltLazyStmt
 import PlainZkTable.CoinsAltInv
 import PlainZkTable.CoinsAltDrop1
+import PlainZkTable.CoinsAltDrop2
+import PlainZkTable.CoinsAltDrop3
