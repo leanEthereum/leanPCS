@@ -157,7 +157,7 @@ theorem prFlagC0_W (hV : GlueV wLayout PlainZkTable.N2W nqW) {εC εP : ℕ → 
       (preInv_oodAt_W D mid Q Qpre E₀ hE hQ (calls_fit hb))).trans ?_
     unfold flagC0W
     exact le_self_add
-  · exact prEvent_le_one.trans (one_le_flagC0W εC εP hb)
+  · exact le_trans (prEvent_le_one ..) (one_le_flagC0W εC εP hb)
 
 /-- **C1's flag of `badRevOpen` at `T`** is at most `flagC0T`. -/
 theorem prFlagC0_T (hV : GlueV tLayout PlainZkTable.N2T nqT) {εC εP : ℕ → ℕ → ℝ≥0∞}
@@ -174,7 +174,7 @@ theorem prFlagC0_T (hV : GlueV tLayout PlainZkTable.N2T nqT) {εC εP : ℕ → 
       (preInv_oodAt_T D mid Q Qpre E₀ hE hQ (calls_fit hb))).trans ?_
     unfold flagC0T
     exact le_self_add
-  · exact prEvent_le_one.trans (one_le_flagC0T εC εP hb)
+  · exact le_trans (prEvent_le_one ..) (one_le_flagC0T εC εP hb)
 
 /-! The coins' statements are `SimCoinsClosed`'s `simCoinsFree_W`, `simCoinsPoint_W` (`εCW`, `εPW`) and `_T`. -/
 
@@ -193,11 +193,13 @@ theorem cutCore_W (hV : GlueV wLayout PlainZkTable.N2W nqW)
       (V5z.FlagStep.surj_of_blockFree wLayout V5zCore.PlainZkTable.blockFreeW) E₀).trans (prFlagC0_W hV hC hP D mid Q₁ Qpre E₀ hE hmid))
   have h12 := cutSwapR_W_final hC hP D mid post Q₁ Qpre E₀ hE hmid
   have h23 := c2c3_W D mid post E₀ Qpre hE
-  refine Within.mono' ((h01.trans h12).trans h23) (le_trans ?_ (cutW_le_εcutW εC εP (q₁ := Q₁) (q := Q)
-    (qp := Qpre) (by omega) le_rfl))
+  have h := (h01.trans h12).trans h23
+  refine Within.mono' h (le_trans ?_ (cutW_le_εcutW εC εP (q₁ := Q₁) (q := Q) (qp := Qpre) (by omega) le_rfl))
+  have hq : ((Q₁ + Q₂ + qpc wLayout.n + qpo wLayout.n : ℕ) : ℝ≥0∞) ≤
+      ((Q + qpc wLayout.n + qpo wLayout.n : ℕ) : ℝ≥0∞) := Nat.cast_le.2 (by omega)
   unfold cutW
-  gcongr
-  omega
+  exact add_le_add (add_le_add (add_le_add (add_le_add le_rfl (mul_le_mul_left' (mul_le_mul_right' hq _) _))
+    le_rfl) le_rfl) le_rfl
 
 /-- **`CutCore` at `T`**: C0 ≈ C1 ≈ C2 ≈ C3. -/
 theorem cutCore_T (hV : GlueV tLayout PlainZkTable.N2T nqT)
@@ -210,11 +212,13 @@ theorem cutCore_T (hV : GlueV tLayout PlainZkTable.N2T nqT)
       (V5z.FlagStep.surj_of_blockFree tLayout V5zCore.PlainZkTable.blockFreeT) E₀).trans (prFlagC0_T hV hC hP D mid Q₁ Qpre E₀ hE hmid))
   have h12 := cutSwapR_T_final hC hP D mid post Q₁ Qpre E₀ hE hmid
   have h23 := c2c3_T D mid post E₀ Qpre hE
-  refine Within.mono' ((h01.trans h12).trans h23) (le_trans ?_ (cutT_le_εcutT εC εP (q₁ := Q₁) (q := Q)
-    (qp := Qpre) (by omega) le_rfl))
+  have h := (h01.trans h12).trans h23
+  refine Within.mono' h (le_trans ?_ (cutT_le_εcutT εC εP (q₁ := Q₁) (q := Q) (qp := Qpre) (by omega) le_rfl))
+  have hq : ((Q₁ + Q₂ + qpc tLayout.n + qpo tLayout.n : ℕ) : ℝ≥0∞) ≤
+      ((Q + qpc tLayout.n + qpo tLayout.n : ℕ) : ℝ≥0∞) := Nat.cast_le.2 (by omega)
   unfold cutT
-  gcongr
-  omega
+  exact add_le_add (add_le_add (add_le_add (add_le_add le_rfl (mul_le_mul_left' (mul_le_mul_right' hq _) _))
+    le_rfl) le_rfl) le_rfl
 
 /-- **`AdaptOne`'s error at `W`**: the cut core's and `FlagStep`'s. -/
 def εOneW (N : ℕ) : ℝ≥0∞ := εcutW εCW εPW N + V5z.FlagStep.εFlag wLayout N
