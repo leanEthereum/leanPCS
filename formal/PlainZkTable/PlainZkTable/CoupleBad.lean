@@ -51,10 +51,18 @@ def realComp (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningD
     OracleComp (GSpec KeccakState Γ.DQ Γ.DA) Bool :=
   leaves keccakChain (rowOf L D ω) >>= Γ.G p A
 
-/-- **The flagged real run** at the mask `ω`, with its final state. -/
+/-- **The flagged real run from the permutation's edges `E₀`** at the mask `ω`, with its final state. -/
+def flagRunFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) (ω : Fin L.maskDim → K) : ProbComp (Bool × Γ.FState) :=
+  (simulateQ (Γ.implFlag bad D p ω) (Γ.realComp D p A ω)).run (E₀, (Γ.d₀, none))
+
+/-- **The flagged real run** at the mask `ω`, with its final state (from no edges). -/
 def flagRun (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher) (ω : Fin L.maskDim → K) :
     ProbComp (Bool × Γ.FState) :=
   (simulateQ (Γ.implFlag bad D p ω) (Γ.realComp D p A ω)).run ([], (Γ.d₀, none))
+
+theorem flagRunFrom_nil (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (ω : Fin L.maskDim → K) : Γ.flagRunFrom bad D p A [] ω = Γ.flagRun bad D p A ω := rfl
 
 /-- A state is flagged. -/
 def Flagged (s : Γ.FState) : Prop := s.2.2.isSome = true
@@ -77,26 +85,40 @@ theorem implFlag_proj (D : Fin L.dataDim → K) (p : Fin L.dv → E) (ω : Fin L
     rfl
   · cases f <;> simp [implFlag, worldImpl, flag, toGame]
 
-/-- **The real game with the flagged oracle is the real game**, mask by mask. -/
-theorem realRun_flag (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
-    (ω : Fin L.maskDim → K) :
-    realRun ((Γ.flag bad).toGame.setup D p) ((Γ.flag bad).toGame.G p A) [] (Γ.flag bad).toGame.d₀ ω =
-      realRun (Γ.toGame.setup D p) (Γ.toGame.G p A) [] Γ.toGame.d₀ ω := by
+/-- **The real game with the flagged oracle is the real game**, mask by mask, from the edges `E₀`. -/
+theorem realRun_flagFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) (ω : Fin L.maskDim → K) :
+    realRun ((Γ.flag bad).toGame.setup D p) ((Γ.flag bad).toGame.G p A) E₀ (Γ.flag bad).toGame.d₀ ω =
+      realRun (Γ.toGame.setup D p) (Γ.toGame.G p A) E₀ Γ.toGame.d₀ ω := by
   have h := map_run_simulateQ_eq (Γ.implFlag bad D p ω) (worldImpl (Γ.toGame.data D p) ω (fun _ ↦ []))
-    (fun s : Γ.FState ↦ (s.1, s.2.1)) (Γ.implFlag_proj bad D p ω) (Γ.realComp D p A ω) ([], (Γ.d₀, none))
+    (fun s : Γ.FState ↦ (s.1, s.2.1)) (Γ.implFlag_proj bad D p ω) (Γ.realComp D p A ω) (E₀, (Γ.d₀, none))
   unfold realRun
   rw [StateT.run'_eq, StateT.run'_eq]
   have h' := congrArg (fun X ↦ Prod.fst <$> X) h
   simp only [Functor.map_map] at h'
   exact h'
 
+/-- **The real game with the flagged oracle is the real game**, mask by mask. -/
+theorem realRun_flag (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (ω : Fin L.maskDim → K) :
+    realRun ((Γ.flag bad).toGame.setup D p) ((Γ.flag bad).toGame.G p A) [] (Γ.flag bad).toGame.d₀ ω =
+      realRun (Γ.toGame.setup D p) (Γ.toGame.G p A) [] Γ.toGame.d₀ ω :=
+  Γ.realRun_flagFrom bad D p A [] ω
+
+/-- **The real experiment with the flagged oracle is the real experiment**, from the edges `E₀`. -/
+theorem realExp_flagFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) (samp : ProbComp (Fin L.maskDim → K)) :
+    realExp ((Γ.flag bad).toGame.setup D p) ((Γ.flag bad).toGame.G p A) E₀ (Γ.flag bad).toGame.d₀ samp =
+      realExp (Γ.toGame.setup D p) (Γ.toGame.G p A) E₀ Γ.toGame.d₀ samp := by
+  unfold realExp
+  simp_rw [realRun_flagFrom]
+
 /-- **The real experiment with the flagged oracle is the real experiment.** -/
 theorem realExp_flag (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
     (samp : ProbComp (Fin L.maskDim → K)) :
     realExp ((Γ.flag bad).toGame.setup D p) ((Γ.flag bad).toGame.G p A) [] (Γ.flag bad).toGame.d₀ samp =
-      realExp (Γ.toGame.setup D p) (Γ.toGame.G p A) [] Γ.toGame.d₀ samp := by
-  unfold realExp
-  simp_rw [realRun_flag]
+      realExp (Γ.toGame.setup D p) (Γ.toGame.G p A) [] Γ.toGame.d₀ samp :=
+  Γ.realExp_flagFrom bad D p A [] samp
 
 /-! ## Identical until the flag -/
 
@@ -204,34 +226,58 @@ theorem prEvent_realRun_eq (X : ProbComp (Bool × Γ.FState)) :
     Pr{let b ← Prod.fst <$> X}[b = true] = Pr{let z ← X}[z.1 = true] := by
   rw [prEvent_map]
 
+/-- Mask by mask, from the edges `E₀`: the frozen run is within the flagged run's flag of the flagged run, and
+back. -/
+theorem freeze_le_flag_runFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) (ω : Fin L.maskDim → K) :
+    Pr{let z ← (simulateQ (Γ.implFreeze bad D p ω) (Γ.realComp D p A ω)).run (E₀, (Γ.d₀, none))}[z.1 = true] ≤
+      Pr{let z ← Γ.flagRunFrom bad D p A E₀ ω}[z.1 = true] +
+        Pr{let z ← Γ.flagRunFrom bad D p A E₀ ω}[Γ.Flagged z.2] :=
+  prEvent_run_le_add_bad (Γ.implFreeze bad D p ω) (Γ.implFlag bad D p ω) Γ.Flagged
+    (fun t s hs q ↦ Γ.agree bad D p ω t s hs q) (Γ.mono_freeze bad D p ω) (Γ.mono_flag bad D p ω)
+    (Γ.realComp D p A ω) (E₀, (Γ.d₀, none)) (· = true)
+
+theorem flag_le_freeze_runFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) (ω : Fin L.maskDim → K) :
+    Pr{let z ← Γ.flagRunFrom bad D p A E₀ ω}[z.1 = true] ≤
+      Pr{let z ← (simulateQ (Γ.implFreeze bad D p ω) (Γ.realComp D p A ω)).run (E₀, (Γ.d₀, none))}[z.1 = true] +
+        Pr{let z ← Γ.flagRunFrom bad D p A E₀ ω}[Γ.Flagged z.2] := by
+  have h := prEvent_run_le_add_bad (Γ.implFlag bad D p ω) (Γ.implFreeze bad D p ω) Γ.Flagged
+    (fun t s hs q ↦ (Γ.agree bad D p ω t s hs q).symm) (Γ.mono_flag bad D p ω) (Γ.mono_freeze bad D p ω)
+    (Γ.realComp D p A ω) (E₀, (Γ.d₀, none)) (· = true)
+  have hb := prEvent_run_bad_eq (Γ.implFlag bad D p ω) (Γ.implFreeze bad D p ω) Γ.Flagged
+    (fun t s hs q ↦ (Γ.agree bad D p ω t s hs q).symm) (Γ.mono_flag bad D p ω) (Γ.mono_freeze bad D p ω)
+    (Γ.realComp D p A ω) (E₀, (Γ.d₀, none))
+  rw [← hb] at h
+  exact h
+
 /-- Mask by mask: the frozen run is within the flagged run's flag of the flagged run, and back. -/
 theorem freeze_le_flag_run (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
     (ω : Fin L.maskDim → K) :
     Pr{let z ← (simulateQ (Γ.implFreeze bad D p ω) (Γ.realComp D p A ω)).run ([], (Γ.d₀, none))}[z.1 = true] ≤
       Pr{let z ← Γ.flagRun bad D p A ω}[z.1 = true] + Pr{let z ← Γ.flagRun bad D p A ω}[Γ.Flagged z.2] :=
-  prEvent_run_le_add_bad (Γ.implFreeze bad D p ω) (Γ.implFlag bad D p ω) Γ.Flagged
-    (fun t s hs q ↦ Γ.agree bad D p ω t s hs q) (Γ.mono_freeze bad D p ω) (Γ.mono_flag bad D p ω)
-    (Γ.realComp D p A ω) ([], (Γ.d₀, none)) (· = true)
+  Γ.freeze_le_flag_runFrom bad D p A [] ω
 
 theorem flag_le_freeze_run (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
     (ω : Fin L.maskDim → K) :
     Pr{let z ← Γ.flagRun bad D p A ω}[z.1 = true] ≤
       Pr{let z ← (simulateQ (Γ.implFreeze bad D p ω) (Γ.realComp D p A ω)).run ([], (Γ.d₀, none))}[z.1 = true] +
-        Pr{let z ← Γ.flagRun bad D p A ω}[Γ.Flagged z.2] := by
-  have h := prEvent_run_le_add_bad (Γ.implFlag bad D p ω) (Γ.implFreeze bad D p ω) Γ.Flagged
-    (fun t s hs q ↦ (Γ.agree bad D p ω t s hs q).symm) (Γ.mono_flag bad D p ω) (Γ.mono_freeze bad D p ω)
-    (Γ.realComp D p A ω) ([], (Γ.d₀, none)) (· = true)
-  have hb := prEvent_run_bad_eq (Γ.implFlag bad D p ω) (Γ.implFreeze bad D p ω) Γ.Flagged
-    (fun t s hs q ↦ (Γ.agree bad D p ω t s hs q).symm) (Γ.mono_flag bad D p ω) (Γ.mono_freeze bad D p ω)
-    (Γ.realComp D p A ω) ([], (Γ.d₀, none))
-  rw [← hb] at h
-  exact h
+        Pr{let z ← Γ.flagRun bad D p A ω}[Γ.Flagged z.2] :=
+  Γ.flag_le_freeze_runFrom bad D p A [] ω
 
 variable [SampleableType (Fin L.maskDim → K)]
 
 /-- **The bad probability**: the real run (uniform mask) takes a bad step. -/
 def badProb (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher) : ℝ≥0∞ :=
   Pr{let z ← ($ᵗ (Fin L.maskDim → K) : ProbComp _) >>= Γ.flagRun bad D p A}[Γ.Flagged z.2]
+
+/-- **The bad probability from the edges `E₀`**: the real run from `E₀` (uniform mask) takes a bad step. -/
+def badProbFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) : ℝ≥0∞ :=
+  Pr{let z ← ($ᵗ (Fin L.maskDim → K) : ProbComp _) >>= Γ.flagRunFrom bad D p A E₀}[Γ.Flagged z.2]
+
+theorem badProbFrom_nil (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher) :
+    Γ.badProbFrom bad D p A [] = Γ.badProb bad D p A := rfl
 
 theorem prEvent_realExp_freeze (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher) :
     Pr{let b ← realExp ((Γ.freeze bad).toGame.setup D p) ((Γ.freeze bad).toGame.G p A) []
@@ -289,6 +335,69 @@ theorem freeze_le_real_add (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : L
   gcongr
   exact Γ.freeze_le_flag_run bad D p A ω
 
+/-! ## The swap from the edges `E₀` -/
+
+theorem prEvent_realExp_freezeFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) :
+    Pr{let b ← realExp ((Γ.freeze bad).toGame.setup D p) ((Γ.freeze bad).toGame.G p A) E₀
+        (Γ.freeze bad).toGame.d₀ ($ᵗ (Fin L.maskDim → K))}[b = true] =
+      ∑' ω, Pr{let w ← ($ᵗ (Fin L.maskDim → K) : ProbComp _)}[w = ω] *
+        Pr{let z ← (simulateQ (Γ.implFreeze bad D p ω) (Γ.realComp D p A ω)).run (E₀, (Γ.d₀, none))}[z.1 = true] := by
+  unfold realExp
+  rw [prEvent_bind_eq_tsum]
+  refine tsum_congr fun ω ↦ ?_
+  congr 1
+  unfold realRun
+  rw [StateT.run'_eq]
+  exact Γ.prEvent_realRun_eq _
+
+theorem prEvent_realExp_flagFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) :
+    Pr{let b ← realExp (Γ.toGame.setup D p) (Γ.toGame.G p A) E₀ Γ.toGame.d₀ ($ᵗ (Fin L.maskDim → K))}[b = true] =
+      ∑' ω, Pr{let w ← ($ᵗ (Fin L.maskDim → K) : ProbComp _)}[w = ω] *
+        Pr{let z ← Γ.flagRunFrom bad D p A E₀ ω}[z.1 = true] := by
+  rw [← realExp_flagFrom Γ bad]
+  unfold realExp
+  rw [prEvent_bind_eq_tsum]
+  refine tsum_congr fun ω ↦ ?_
+  congr 1
+  unfold realRun
+  rw [StateT.run'_eq]
+  exact Γ.prEvent_realRun_eq _
+
+theorem badProbFrom_eq (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) :
+    Γ.badProbFrom bad D p A E₀ = ∑' ω, Pr{let w ← ($ᵗ (Fin L.maskDim → K) : ProbComp _)}[w = ω] *
+      Pr{let z ← Γ.flagRunFrom bad D p A E₀ ω}[Γ.Flagged z.2] := by
+  unfold badProbFrom
+  rw [prEvent_bind_eq_tsum]
+
+/-- **The bad-coin swap from the edges `E₀`, one way**: the real game from `E₀` with `Γ` is within `badProbFrom`
+of the real game from `E₀` with the frozen oracle. -/
+theorem real_le_freeze_addFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) :
+    Pr{let b ← realExp (Γ.toGame.setup D p) (Γ.toGame.G p A) E₀ Γ.toGame.d₀ ($ᵗ (Fin L.maskDim → K))}[b = true] ≤
+      Pr{let b ← realExp ((Γ.freeze bad).toGame.setup D p) ((Γ.freeze bad).toGame.G p A) E₀
+          (Γ.freeze bad).toGame.d₀ ($ᵗ (Fin L.maskDim → K))}[b = true] + Γ.badProbFrom bad D p A E₀ := by
+  rw [prEvent_realExp_flagFrom Γ bad, prEvent_realExp_freezeFrom Γ bad, badProbFrom_eq Γ bad, ← ENNReal.tsum_add]
+  refine ENNReal.tsum_le_tsum fun ω ↦ ?_
+  rw [← mul_add]
+  gcongr
+  exact Γ.flag_le_freeze_runFrom bad D p A E₀ ω
+
+/-- **The bad-coin swap from the edges `E₀`, the other way.** -/
+theorem freeze_le_real_addFrom (D : Fin L.dataDim → K) (p : Fin L.dv → E) (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) :
+    Pr{let b ← realExp ((Γ.freeze bad).toGame.setup D p) ((Γ.freeze bad).toGame.G p A) E₀
+        (Γ.freeze bad).toGame.d₀ ($ᵗ (Fin L.maskDim → K))}[b = true] ≤
+      Pr{let b ← realExp (Γ.toGame.setup D p) (Γ.toGame.G p A) E₀ Γ.toGame.d₀ ($ᵗ (Fin L.maskDim → K))}[b = true] +
+        Γ.badProbFrom bad D p A E₀ := by
+  rw [prEvent_realExp_flagFrom Γ bad, prEvent_realExp_freezeFrom Γ bad, badProbFrom_eq Γ bad, ← ENNReal.tsum_add]
+  refine ENNReal.tsum_le_tsum fun ω ↦ ?_
+  rw [← mul_add]
+  gcongr
+  exact Γ.freeze_le_flag_runFrom bad D p A E₀ ω
+
 end TGame
 
 end
@@ -304,5 +413,13 @@ end
 /-- info: 'V5zCore.PlainZkTable.TGame.freeze_le_real_add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms TGame.freeze_le_real_add
+
+/-- info: 'V5zCore.PlainZkTable.TGame.real_le_freeze_addFrom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms TGame.real_le_freeze_addFrom
+
+/-- info: 'V5zCore.PlainZkTable.TGame.freeze_le_real_addFrom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms TGame.freeze_le_real_addFrom
 
 end V5zCore.PlainZkTable

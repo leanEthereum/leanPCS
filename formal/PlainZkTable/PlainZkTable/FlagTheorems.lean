@@ -75,6 +75,60 @@ theorem theorem5_fresh [SampleableType (Fin tLayout.maskDim → K)] {εfs : ℝ�
       2 * merkleTerm tLayout (leafBound (2 ^ 23)) pBlock (qp tLayout.n) Q + 2 * (10 / 2 ^ 128 + εfs) :=
   theorem5_flag (fun p _ ↦ proverFacts tLayout adm_T p) hfresh
 
+/-! ## From the permutation's edges `E₀` (the adaptive game's start state)
+
+`hflag` holds for the runs from any partial bijection `E₀` (`flagExp_runFactsE₀`, `hflag_of_factsE₀`), with no
+event on `E₀`; so the bad steps' probability from `E₀` is at most `BadStar`'s share plus the coins' error from `E₀`
+(`CoinsUniformFrom`, the start-state form of WP-O). -/
+
+open LeanVM.Protocol.KeccakHash in
+/-- **`W`'s `hflag` from any start state** (`2^26` words): a flagged run from a partial bijection `E₀` ends with
+prefix-bad coins. -/
+theorem hflagE₀_W [SampleableType (Fin wLayout.maskDim → K)] :
+    ∀ D p A (E₀ : PermutationEdges KeccakState), IsPartialPerm E₀ → N2W p →
+      ∀ z ∈ support ((honestG wLayout).flagExpFrom
+        (fun q ↦ ((repTGame wLayout (fun _ _ ↦ ∅) (qp wLayout.n)).histView N2W q blockFreeW).bad) D p A E₀),
+      TGame.Flagged _ z.2 → BadProb.BadStar wLayout p (coinsOf wLayout (WhirView.q0 wLayout.n) p z) :=
+  hflag_of_factsE₀ wLayout N2W blockFreeW (fun p _ ↦ proverFacts wLayout adm_W p) IsPartialPerm
+    fun D p A E₀ hE₀ z hz hf ↦ flagExp_runFactsE₀ wLayout _ D p A E₀ hE₀ z hz hf
+
+open LeanVM.Protocol.KeccakHash in
+/-- **`T`'s `hflag` from any start state** (`2^28` words). -/
+theorem hflagE₀_T [SampleableType (Fin tLayout.maskDim → K)] :
+    ∀ D p A (E₀ : PermutationEdges KeccakState), IsPartialPerm E₀ → N2T p →
+      ∀ z ∈ support ((honestG tLayout).flagExpFrom
+        (fun q ↦ ((repTGame tLayout (fun _ _ ↦ ∅) (qp tLayout.n)).histView N2T q blockFreeT).bad) D p A E₀),
+      TGame.Flagged _ z.2 → BadProb.BadStar tLayout p (coinsOf tLayout (WhirView.q0 tLayout.n) p z) :=
+  hflag_of_factsE₀ tLayout N2T blockFreeT (fun p _ ↦ proverFacts tLayout adm_T p) IsPartialPerm
+    fun D p A E₀ hE₀ z hz hf ↦ flagExp_runFactsE₀ tLayout _ D p A E₀ hE₀ z hz hf
+
+open LeanVM.Protocol.KeccakHash in
+/-- **`W`'s bad steps from any start state**: the flagged run from a partial bijection `E₀` takes a bad step with
+probability at most `10 / 2^128 + εfs`, `εfs` the coins' error from `E₀`. -/
+theorem badProbFrom_W [SampleableType (Fin wLayout.maskDim → K)] {εfs : ℝ≥0∞} (D : Fin wLayout.dataDim → K)
+    (p : Fin wLayout.dv → E) (A : Layout.OpeningDistinguisher) (E₀ : PermutationEdges KeccakState)
+    (hE₀ : IsPartialPerm E₀) (hN : N2W p)
+    (hfresh : (honestG wLayout).CoinsUniformFrom
+      (fun q ↦ ((repTGame wLayout (fun _ _ ↦ ∅) (qp wLayout.n)).histView N2W q blockFreeW).bad) D p A E₀
+      (coinsOf wLayout (WhirView.q0 wLayout.n) p) εfs) :
+    (honestG wLayout).badProbFrom
+      (fun q ↦ ((repTGame wLayout (fun _ _ ↦ ∅) (qp wLayout.n)).histView N2W q blockFreeW).bad) D p A E₀ ≤
+        10 / 2 ^ 128 + εfs :=
+  TGame.badProbFrom_le_badStar _ _ D p A E₀ _ (BadProb.badStar_W q0_W_lt p hN) (hflagE₀_W D p A E₀ hE₀ hN) hfresh
+
+open LeanVM.Protocol.KeccakHash in
+/-- **`T`'s bad steps from any start state**: at most `10 / 2^128 + εfs`. -/
+theorem badProbFrom_T [SampleableType (Fin tLayout.maskDim → K)] {εfs : ℝ≥0∞} (D : Fin tLayout.dataDim → K)
+    (p : Fin tLayout.dv → E) (A : Layout.OpeningDistinguisher) (E₀ : PermutationEdges KeccakState)
+    (hE₀ : IsPartialPerm E₀) (hN : N2T p)
+    (hfresh : (honestG tLayout).CoinsUniformFrom
+      (fun q ↦ ((repTGame tLayout (fun _ _ ↦ ∅) (qp tLayout.n)).histView N2T q blockFreeT).bad) D p A E₀
+      (coinsOf tLayout (WhirView.q0 tLayout.n) p) εfs) :
+    (honestG tLayout).badProbFrom
+      (fun q ↦ ((repTGame tLayout (fun _ _ ↦ ∅) (qp tLayout.n)).histView N2T q blockFreeT).bad) D p A E₀ ≤
+        10 / 2 ^ 128 + εfs :=
+  TGame.badProbFrom_le_badStar _ _ D p A E₀ _ (BadProb.badStar_T q0_T_lt p hN) (hflagE₀_T D p A E₀ hE₀ hN) hfresh
+
 end
 
 /-- info: 'V5zCore.PlainZkTable.theorem1_fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -92,5 +146,21 @@ end
 /-- info: 'V5zCore.PlainZkTable.theorem5_flag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms theorem5_flag
+
+/-- info: 'V5zCore.PlainZkTable.hflagE₀_W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms hflagE₀_W
+
+/-- info: 'V5zCore.PlainZkTable.hflagE₀_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms hflagE₀_T
+
+/-- info: 'V5zCore.PlainZkTable.badProbFrom_W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms badProbFrom_W
+
+/-- info: 'V5zCore.PlainZkTable.badProbFrom_T' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms badProbFrom_T
 
 end V5zCore.PlainZkTable

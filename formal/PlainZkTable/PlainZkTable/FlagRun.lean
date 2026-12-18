@@ -19,7 +19,10 @@ the distinguisher. Along it (`flagRun_runFacts`):
   answers the prover's heads `hdList` on the real table, each call answered by the edges, and a set flag holds a
   state of the run with a bad query extending it; the drive's next input is the last head.
 
-So a flagged run gives `RunFacts` (and `flagExp_runFacts` for the mask drawn).
+So a flagged run gives `RunFacts` (and `flagExp_runFacts` for the mask drawn), and so does one started from **any
+partial bijection `E₀`** of edges (`flagRun_runFactsE₀`, `flagExp_runFactsE₀`: the adaptive game's start state, the
+environment's calls before the commitment), with no event on `E₀`: an input `E₀` already records is answered by its
+edge, which stays recorded.
 -/
 
 namespace V5zCore.PlainZkTable
@@ -301,17 +304,21 @@ theorem drive_inv : ∀ (k : ℕ) (dg : Fin (nLeaves L) → Digest) (ys : List K
       simp only [drive, simulateQ_pure, StateT.run_pure, support_pure] at hz
       exact ⟨ys, hz ▸ h⟩
 
-/-- **A flagged run of the honest opening's history game** gives `RunFacts` on the real table. -/
-theorem flagRun_runFacts (A : Layout.OpeningDistinguisher) (z : Bool × (honestG L).FState)
-    (hz : z ∈ support ((honestG L).flagRun bad D p A ω)) (hf : TGame.Flagged _ z.2) :
+/-- **A flagged run of the honest opening's history game from the permutation's edges `E₀`** (a partial bijection:
+the lazy permutation's state after any earlier run) gives `RunFacts` on the real table. No event on `E₀` is
+needed: a call the run makes whose input `E₀` already records is answered by `E₀`'s edge, which the final edges
+keep (`forwardLookup_mono`), so `RunFacts`' last clause holds as from `[]`. -/
+theorem flagRun_runFactsE₀ (A : Layout.OpeningDistinguisher) (E₀ : PermutationEdges KeccakState)
+    (hE₀ : IsPartialPerm E₀) (z : Bool × (honestG L).FState)
+    (hz : z ∈ support ((honestG L).flagRunFrom bad D p A E₀ ω)) (hf : TGame.Flagged _ z.2) :
     RunFacts L bad p (L.table D ω) z := by
-  have eR : (honestG L).flagRun bad D p A ω = (simulateQ (implRun L bad D p ω)
+  have eR : (honestG L).flagRunFrom bad D p A E₀ ω = (simulateQ (implRun L bad D p ω)
       (leaves keccakChain (rowOf L D ω) >>= fun dg ↦ replayGame (qp L.n) (fun o ↦ A o.1 o.2) dg)).run
-        ([], ((honestG L).d₀, none)) := rfl
+        (E₀, ((honestG L).d₀, none)) := rfl
   rw [eR] at hz
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨w, hw, hz⟩ := hz
-  obtain ⟨hw1, hw2, -⟩ := support_permOnly _ ω (permOnly_leaves _) [] _ isPartialPerm_nil w hw
+  obtain ⟨hw1, hw2, -⟩ := support_permOnly _ ω (permOnly_leaves _) E₀ _ hE₀ w hw
   unfold replayGame dataQ at hz
   rw [run_query_bind] at hz
   rw [mem_support_bind_iff] at hz
@@ -341,14 +348,26 @@ theorem flagRun_runFacts (A : Layout.OpeningDistinguisher) (z : Bool × (honestG
   obtain ⟨d, hpre, hb⟩ := h5 ds hds
   exact ⟨w.1, ys, ds, d, h1, h2, hds, hpre, hb, h4⟩
 
+/-- **A flagged run of the honest opening's history game** gives `RunFacts` on the real table. -/
+theorem flagRun_runFacts (A : Layout.OpeningDistinguisher) (z : Bool × (honestG L).FState)
+    (hz : z ∈ support ((honestG L).flagRun bad D p A ω)) (hf : TGame.Flagged _ z.2) :
+    RunFacts L bad p (L.table D ω) z :=
+  flagRun_runFactsE₀ L bad D p ω A [] isPartialPerm_nil z hz hf
+
+/-- **A flagged run from the edges `E₀` with the mask drawn** gives `RunFacts` on the table of some mask. -/
+theorem flagExp_runFactsE₀ [SampleableType (Fin L.maskDim → K)] (A : Layout.OpeningDistinguisher)
+    (E₀ : PermutationEdges KeccakState) (hE₀ : IsPartialPerm E₀) (z : Bool × (honestG L).FState)
+    (hz : z ∈ support ((honestG L).flagExpFrom bad D p A E₀)) (hf : TGame.Flagged _ z.2) :
+    ∃ ω : Fin L.maskDim → K, RunFacts L bad p (L.table D ω) z := by
+  rw [mem_support_bind_iff] at hz
+  obtain ⟨ω, -, hz⟩ := hz
+  exact ⟨ω, flagRun_runFactsE₀ L bad D p ω A E₀ hE₀ z hz hf⟩
+
 /-- **A flagged run with the mask drawn** gives `RunFacts` on the table of some mask. -/
 theorem flagExp_runFacts [SampleableType (Fin L.maskDim → K)] (A : Layout.OpeningDistinguisher)
     (z : Bool × (honestG L).FState) (hz : z ∈ support ((honestG L).flagExp bad D p A))
-    (hf : TGame.Flagged _ z.2) : ∃ ω : Fin L.maskDim → K, RunFacts L bad p (L.table D ω) z := by
-  unfold TGame.flagExp at hz
-  rw [mem_support_bind_iff] at hz
-  obtain ⟨ω, -, hz⟩ := hz
-  exact ⟨ω, flagRun_runFacts L bad D p ω A z hz hf⟩
+    (hf : TGame.Flagged _ z.2) : ∃ ω : Fin L.maskDim → K, RunFacts L bad p (L.table D ω) z :=
+  flagExp_runFactsE₀ L bad D p A [] isPartialPerm_nil z hz hf
 
 end
 
@@ -359,5 +378,13 @@ end
 /-- info: 'V5zCore.PlainZkTable.flagExp_runFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms flagExp_runFacts
+
+/-- info: 'V5zCore.PlainZkTable.flagRun_runFactsE₀' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms flagRun_runFactsE₀
+
+/-- info: 'V5zCore.PlainZkTable.flagExp_runFactsE₀' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms flagExp_runFactsE₀
 
 end V5zCore.PlainZkTable

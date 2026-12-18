@@ -147,10 +147,30 @@ theorem hflag_of_facts [SampleableType (Fin L.maskDim → K)] (N2 : (Fin L.dv �
   obtain ⟨ω, hR⟩ := hrun D p A z hz hf
   exact badStar_of_runFacts L N2 hfree p (hPF p hN) _ z hR
 
+/-- **`hflag` from the permutation's edges `E₀`**: as `hflag_of_facts`, for the runs from every `E₀` the facts are
+given for (`badStar_of_runFacts` is run by run, so the start state does not enter). -/
+theorem hflag_of_factsE₀ [SampleableType (Fin L.maskDim → K)] (N2 : (Fin L.dv → E) → Prop)
+    (hfree : ∀ i : Fin (nLeaves L), ∃ (q : Fin L.dv → E) (m nq : ℕ) (c : OpenCoins L.n m nq),
+      L.BlockFree c q i.val)
+    {nq : ℕ} (hPF : ∀ p, N2 p → ProverFacts L p nq) (good : PermutationEdges KeccakState → Prop)
+    (hrun : ∀ D p A E₀, good E₀ → ∀ z ∈ support ((honestG L).flagExpFrom
+      (fun q ↦ ((Γ₀ L).histView N2 q hfree).bad) D p A E₀), TGame.Flagged _ z.2 →
+      ∃ ω, RunFacts L (fun q ↦ ((Γ₀ L).histView N2 q hfree).bad) p (L.table D ω) z) :
+    ∀ D p A E₀, good E₀ → N2 p → ∀ z ∈ support ((honestG L).flagExpFrom
+      (fun q ↦ ((Γ₀ L).histView N2 q hfree).bad) D p A E₀),
+      TGame.Flagged _ z.2 → BadProb.BadStar L p (coinsOf L nq p z) := by
+  intro D p A E₀ hE₀ hN z hz hf
+  obtain ⟨ω, hR⟩ := hrun D p A E₀ hE₀ z hz hf
+  exact badStar_of_runFacts L N2 hfree p (hPF p hN) _ z hR
+
 end
 
 /-- info: 'V5zCore.PlainZkTable.badStar_of_runFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms badStar_of_runFacts
+
+/-- info: 'V5zCore.PlainZkTable.hflag_of_factsE₀' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms hflag_of_factsE₀
 
 end V5zCore.PlainZkTable

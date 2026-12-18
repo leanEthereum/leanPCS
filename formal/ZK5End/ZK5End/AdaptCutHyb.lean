@@ -19,7 +19,7 @@ a bad or long claim cut (`flagOf`, verdict `false`), then at a good claim (`hybC
   commitment's out-of-domain point `z` (at a good claim `c` is the commitment, so `o = tableEval (L.table D r) z`);
 * mumbai's honest prover on that table with the **committed levels** (`proveClaimWith` on
   `⟨height μ, word, levels⟩`, as `simOpen` proves);
-* then **only the opened leaves** programmed (`programOpened` on `revList L (rev (c, claim) o)`: each opened leaf's
+* then **only the opened leaves** programmed (`programOpened` on `revList L (rev levels (c, claim) o)`: each opened leaf's
   Keccak-256 chain of the opened table's word onto the committed chain answers), WP-H's hybrid (`hybImpl` programs the
   revealed leaves only, once the opening has output: `adaptOracle`'s `revealed`);
 * `post` on the opening.
@@ -53,9 +53,12 @@ noncomputable section
 
 variable (L : V5zCore.Layout)
 
-/-- **The leaves an opening reveals**: at the input `(c, claim)` and the opening's output (`adaptTGame`'s `rev` at
-`claimOp`'s input). -/
-abbrev RevF : Type := Commitment × Claim → Option Compile.Proof → Finset (Fin (PlainZkTable.nLeaves L))
+/-- **The leaves an opening reveals**: at the committed tree's levels, the input `(c, claim)` and the opening's
+output (`adaptTGame`'s `rev` at `claimOp`'s input). A proof's openings carry the rows and authentication paths, not
+the positions (WHIR samples them from the transcript), so the leaves are read off the paths against the levels
+(`revOpen`, `AdaptCutRevOpen`). -/
+abbrev RevF : Type :=
+  Array (Array Digest) → Commitment × Claim → Option Compile.Proof → Finset (Fin (PlainZkTable.nLeaves L))
 
 /-- **Program the chains of the leaves `R`** of the word `word` onto the chain answers `ys` (the first of `R`
 first). -/
@@ -91,7 +94,7 @@ def hybOpen (fake : Bool) (rev : RevF L) (D : Fin L.dataDim → K) (r : Fin L.ma
     let table := hybTable L fake D r z c.ood claim
     let word := stackWordFast μ logInvRate table
     let o ← proveClaimWith simPerm nonceFuel ⟨height μ, word, levels.toArray⟩ table c claim
-    programOpened word ys (revList L (rev (c, claim) o))
+    programOpened word ys (revList L (rev levels.toArray (c, claim) o))
     return o
 
 /-- **The hybrid's continuation** after the prefix `preOne`: a bad or long claim cut (`false`), a verdict kept, a

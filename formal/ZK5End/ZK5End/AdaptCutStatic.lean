@@ -47,7 +47,7 @@ def openRun (rev : RevF L) {σ : Type} (post : σ → Option Compile.Proof → O
     (w : SimPre) (st : σ) (c : Commitment) (claim : Claim) (t : Array K) : StateT SimState ProbComp Bool := do
   let word := stackWordFast L.n logInvRate t
   let o ← proveClaimWith simPerm nonceFuel ⟨height L.n, word, w.levels.toArray⟩ t c claim
-  programOpened word w.ys (revList L (rev (c, claim) o))
+  programOpened word w.ys (revList L (rev w.levels.toArray (c, claim) o))
   liftSim (post st o)
 
 /-- The opening's probability. -/
