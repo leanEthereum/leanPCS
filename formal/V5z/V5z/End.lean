@@ -85,6 +85,36 @@ theorem zeroKnowledge {ζW ζT : ℕ → ℝ≥0∞} (hWs : StepW ζW) (hTs : St
       (fun Q ↦ ζW Q + ζT Q + εReveal) :=
   zeroKnowledge_plain_of_steps hWs hTs stepReveal
 
+/-- **v5z is statistically zero knowledge over plain WHIR, assembled** (`zeroKnowledge` with `StepT` and `W`'s
+`AdaptOne` proved by `ZK5End.Assemble`): `T`'s step is `V5z.Assemble.stepT_final`, `W`'s single-table statement
+`V5z.Assemble.adaptOne_W`, each from the hybrids C0 ≈ C1 ≈ C2 ≈ C3 of `CutCore` (the cut game's output, the coins'
+bridge, the grinding of `λ`, the coins after `λ`, the edge order, the Merkle hybrid, the out-of-domain point and the
+mask swap all proved) and `FlagStep`. Within
+
+  `ζW εOneW Q + (εOneT (4 Q + QrTW) + δT) + εReveal`
+
+(`εOneW`, `εOneT`: the cut chain's error at the worst split of `Q + Qpre` plus `εFlag`; `δT ≤ 2^-127`). It assumes:
+
+* `hW : WiringCheck5` (evaluated: `lake exe membership-v5z-wiring-check`);
+* `hFlW`, `hFlT` (`FlagLeCut` at `badC0`, every environment): the flagged cut game's flag in the simulator's order
+  is at most C1's flag of `badC0 = badV ∨ notDistinct0`;
+* `hVW`, `hVT` (`GlueV`, the `badV` part of `FlagBadStarXI`): good coins give `GoodV` at every prefix;
+* `hSW`: `W`'s step from `W`'s single-table statement, at the bound `ζW ε`.
+
+The instances (the masks' samplers in the cut game's statement, a `Fintype Digest`) are any. -/
+theorem zeroKnowledge_final [SampleableType (Fin wLayout.maskDim → K)]
+    [SampleableType (Fin tLayout.maskDim → K)] [Fintype Digest] (hW : C5.WiringCheck5)
+    (hFlW : V5z.Assemble.FlagLeCutAll wLayout V5z.StepWT.goodW)
+    (hFlT : V5z.Assemble.FlagLeCutAll tLayout V5z.StepWT.goodT)
+    (hVW : V5z.Assemble.GlueV wLayout PlainZkTable.N2W V5z.StepWT.nqW)
+    (hVT : V5z.Assemble.GlueV tLayout PlainZkTable.N2T V5z.StepWT.nqT)
+    {ζW : (ℕ → ℝ≥0∞) → ℕ → ℝ≥0∞}
+    (hSW : ∀ ε : ℕ → ℝ≥0∞, (∀ Qpre, V5z.StepWT.AdaptOne wLayout V5z.StepWT.goodW ε Qpre) → StepW (ζW ε)) :
+    ZeroKnowledgeWith5 (realPcs queryPermutation nonceFuel) simS₀ simulator5 progOracle
+      (fun Q ↦ ζW V5z.Assemble.εOneW Q + (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) +
+        εReveal) :=
+  zeroKnowledge (hSW _ (V5z.Assemble.adaptOne_W hFlW hVW)) (V5z.Assemble.stepT_final hW hFlT hVT)
+
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
 
@@ -151,6 +181,10 @@ end V5z.End
 /-- info: 'V5z.End.zeroKnowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.zeroKnowledge
+
+/-- info: 'V5z.End.zeroKnowledge_final' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zeroKnowledge_final
 
 /-- info: 'V5z.End.contract_iff_verifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
