@@ -36,6 +36,7 @@ import ZK5End.StepWTFlagGen
 import ZK5End.StepWTFlagT
 import ZK5End.StepWTFlagWRom
 import ZK5End.StepWTFlagW
+import ZK5End.StepWTEnd
 import ZK5End.CostFlagAxioms
 import ZK5End.LeafProgOpen
 import ZK5End.MaskSwap

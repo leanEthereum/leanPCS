@@ -3,6 +3,7 @@
 import ZK5End.StepWTCost
 import ZK5End.StepWTFlagT
 import ZK5End.StepWTFlagW
+import ZK5End.StepWTEnd
 
 /-! # `CostT`, `CostW2` (and `FlagT`, `FlagW2`): the axioms -/
 
@@ -65,3 +66,23 @@ import ZK5End.StepWTFlagW
 /-- info: 'V5z.StepWT.flagW2_goodW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.flagW2_goodW
+
+/-- info: 'V5z.StepWT.δT_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.δT_le
+
+/-- info: 'V5z.StepWT.QrWT_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.QrWT_lt
+
+/-- info: 'V5z.StepWT.stepT_goodT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.stepT_goodT
+
+/-- info: 'V5z.StepWT.stepT_of_adaptOne_goodT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.stepT_of_adaptOne_goodT
+
+/-- info: 'V5z.StepWT.stepW_goodW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.stepW_goodW

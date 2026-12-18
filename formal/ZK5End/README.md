@@ -108,7 +108,23 @@ environment's computations, each bounded on its own). The environments' claims a
 coordinates, the index's to `24`, `T`'s to `28`), which changes nothing at the reduction's claims (`midT_clamp`), so
 `ShortClaims` holds and `T`'s long-claim flag never fires; `midT` reads only the chain's state. With them:
 `stepT_of_adaptiveSim`, `stepT_of_adaptOne` (`StepT (ε (4 Q + QrTW) + δ)` from `AdaptiveSimT`/`AdaptOne tLayout` and
-`FlagT good δ`) and `stepW_of_adaptiveSim`; axioms in `ZK5End.CostFlagAxioms`. `FlagT`, `FlagW2` remain.
+`FlagT good δ`) and `stepW_of_adaptiveSim`; axioms in `ZK5End.CostFlagAxioms`.
+
+**The bad openings, discharged** (`ZK5End.StepWTFlagRom`, `StepWTFlagGen`, `StepWTFlagT`, `StepWTFlagWRom`,
+`StepWTFlagW`, `StepWTEnd`), given WP-Q's evaluated check `WiringCheck5`: `flagT_goodT : FlagT goodT δT`,
+`flagW2_goodW : FlagW2 goodW δT` (for any `good` met at the claim off `s ∈ K`: `flagT_of_goodT`, `flagW2_of_goodW`),
+
+  `δT = (2^24 + 4)/2^192 + (5 · 2^23 + 12 + 2^64)/2^192 + 2^-256 + rpmError (2^48) ≤ 2^-127` (`δT_le`):
+
+the degenerate `α` (`alphaBad`), the degenerate `s` (`badS`) and `s ∈ K`, the chain's repeated state, the random
+permutation against two random oracles. The flag's run is bounded by a run without the distinguisher and the
+openings (`flagT_le_phi`, `flagW2_le_mid`; for `W`, `T`'s simulated chain answers drawn first, `mid_le_phiW`), which,
+coins first, is a two-call run in WP-Q's stages' shape (`psiGH_eq`, `psiWGH_eq`): `rpm_le_rom`, the chain bound
+`prEvent_stagedV_le` with the degenerate `s` widened by `K`, and at non-degenerate challenges the claim is the
+table's (`HonestClaims5`, `reduce5_core`) and good (`claims_good`) (`flag_false_of_look`, `flagW_false_of_look`).
+**`stepT_goodT`**: `AdaptiveSimT goodT false qoW ε → StepT (ε (4 Q + QrTW) + δT)`; **`stepW_goodW`**:
+`AdaptiveSimW2 goodW true qoT ε → StepW (ε (4 Q + QrWT) + δT)`, `qoT = max (comCost 28) (qpo 28)`,
+`QrWT = 114,098,627,654,994 < 2^47`.
 
 **`CutCore`'s last hybrid, C2 ≈ C3** (`adaptHyb L true` against `adaptCut L true`; `ZK5End.LeafProgOpen`,
 `ZK5End.MaskSwap`, `ZK5End.AdaptCutYs`, `ZK5End.AdaptCutAll`, `ZK5End.AdaptCutLeaf`):
