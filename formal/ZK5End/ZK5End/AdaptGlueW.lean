@@ -5,6 +5,7 @@ import ZK5End.AdaptOne
 import ZK5End.StepWTAxioms
 import ZK5End.StepReveal
 import ZK5End.StepWTCost
+import ZK5End.StepWTEnd
 
 /-!
 # `StepW`'s single-table statement from `AdaptOne wLayout`
@@ -182,7 +183,7 @@ theorem oneCommit_T (tt : Array K) :
   simp only [pure_bind]
   rfl
 
-theorem layoutOf_T : layoutOf tLayout.n = tLayout := by
+theorem layoutOf_TW : layoutOf tLayout.n = tLayout := by
   simp [layoutOf, V5zCore.wLayout_n, V5zCore.tLayout_n]
 
 /-- **`T`'s programmed edges**: every leaf's chain of the table onto the chain answers. -/
@@ -273,7 +274,7 @@ theorem postProg_eq (q : σ₃ × TH) (o : Option Compile.Proof) :
   refine bind_congr fun e ↦ ?_
   rcases e with b | ⟨st₄, cT, clT⟩
   · simp [progK]
-  · simp only [bind_assoc, pure_bind, progK, thd, simOpen, layoutOf_T]
+  · simp only [bind_assoc, pure_bind, progK, thd, simOpen, layoutOf_TW]
     refine bind_congr fun table ↦ ?_
     simp only [programLeaves, tTail, liftSim, simulateQ_bind]
     rw [show simulateQ progOracle (proveClaimWith queryPermutation nonceFuel
@@ -946,15 +947,16 @@ theorem queryCost_proveClaimWithT (tree : Tree) (t : Array K) (c : Commitment) (
     (E2ECompleteness.Pcs.Cost.cost_proveClaimWithH nonceFuel tree t c cl tLayout.n (blk tLayout.n) hv
       (by unfold blk; rw [V5zCore.tLayout_n]; norm_num))
 
-/-- **`T`'s two operations' calls** in `W`'s step: its simulated commitment (`2^23 + 28`) and its opening of a
-claim of at most `28` coordinates (`qpo 28`), the larger. -/
-def qoT : ℕ := max (2 ^ height tLayout.n + tLayout.n) (qpo tLayout.n)
+theorem tCommit_le_comCost : 2 ^ height tLayout.n + tLayout.n ≤ E2ECompleteness.Pcs.Cost.comCost tLayout.n := by
+  simp only [height, E2ECompleteness.Pcs.Cost.comCost, V5zCore.tLayout_n, PcsQuotient.laneFold, logInvRate]
+  norm_num
 
 /-- **`AdaptiveSimW2` from `AdaptOne wLayout`**, `T`'s operations counted `qoT` each. -/
 theorem adaptiveSimW2_of_adaptOne_qoT {good : List E → Prop} {ε : ℕ → ℝ≥0∞} {Lmax : ℕ} {η : ℕ → ℝ≥0∞}
     (hA : ∀ Qpre, AdaptOne wLayout good ε Qpre) (hL : Lmax < Fintype.card KeccakState)
     (hE : EmuBoundW qoT Lmax η) : AdaptiveSimW2 good true qoT fun Q ↦ ε Q + 2 * η Q :=
-  adaptiveSimW2_of_adaptOne hA (fun tt ↦ (queryCost_tCommitM tt).mono (le_max_left _ _))
+  adaptiveSimW2_of_adaptOne hA
+    (fun tt ↦ (queryCost_tCommitM tt).mono (tCommit_le_comCost.trans (le_max_left _ _)))
     (fun tree t c cl hv ↦ (queryCost_proveClaimWithT tree t c cl hv).mono (le_max_right _ _)) hL hE
 
 end TCost
@@ -1290,16 +1292,25 @@ theorem confBoundW_of_noConf {qo Lmax : ℕ} {κ : ℕ → ℝ≥0∞} (hqc : �
       omega
   · exact le_add_right (prEvent_le_one _)
 
+/-- **`W`'s step's error** from `AdaptOne`'s `ε` and the leaves' conflicts' `κ`, at `Lmax = 2^1599`: the two
+emulations `2 (2 Q · 4 · 2^23 / (2^1600 − 2^1599) + [Q + cW > 2^1599] + κ Q)`. -/
+def epsW (ε κ : ℕ → ℝ≥0∞) (Q : ℕ) : ℝ≥0∞ :=
+  ε Q + 2 * (2 * Q * ((4 * 2 ^ height tLayout.n : ℕ) * cInv KeccakState (2 ^ 1599)) +
+    ((if Q + cW ≤ 2 ^ 1599 then 0 else 1) + κ Q))
+
 /-- **`AdaptiveSimW2` from `AdaptOne wLayout` and the edges' conflicts' bound**, `T`'s operations counted `qoT`
-each, `Lmax = 2^1599`: within
-`ε Q + 2 (2 Q · 4 · 2^23 / (2^1600 − 2^1599) + [Q + cW > 2^1599] + κ Q)` plus `W`'s bad opening. -/
+each: within `epsW ε κ Q` plus `W`'s bad opening. -/
 theorem adaptiveSimW2_of_noConf {good : List E → Prop} {ε : ℕ → ℝ≥0∞} {κ : ℕ → ℝ≥0∞}
     (hA : ∀ Qpre, AdaptOne wLayout good ε Qpre) (hN : NoConfBoundW qoT κ) :
-    AdaptiveSimW2 good true qoT fun Q ↦
-      ε Q + 2 * (2 * Q * ((4 * 2 ^ height tLayout.n : ℕ) * cInv KeccakState (2 ^ 1599)) +
-        ((if Q + cW ≤ 2 ^ 1599 then 0 else 1) + κ Q)) :=
+    AdaptiveSimW2 good true qoT (epsW ε κ) :=
   adaptiveSimW2_of_conf hA (by rw [MerkleHide.KeccakLeaf.card_keccakState]; exact Nat.pow_lt_pow_right (by norm_num) (by norm_num))
-    (confBoundW_of_noConf (fun tt ↦ (queryCost_tCommitM tt).mono (le_max_left _ _)) hN)
+    (confBoundW_of_noConf (fun tt ↦ (queryCost_tCommitM tt).mono (tCommit_le_comCost.trans (le_max_left _ _))) hN)
+
+/-- **`StepW` from `AdaptOne wLayout` and the leaves' conflicts' bound** (`stepW_goodW`). -/
+theorem stepW_of_noConf (hW : C5.WiringCheck5) {ε : ℕ → ℝ≥0∞} {κ : ℕ → ℝ≥0∞}
+    (hA : ∀ Qpre, AdaptOne wLayout goodW ε Qpre) (hN : NoConfBoundW qoT κ) :
+    StepW fun Q ↦ epsW ε κ (4 * Q + QrWT) + δT :=
+  stepW_goodW hW (adaptiveSimW2_of_noConf hA hN)
 
 end NoConfW
 
@@ -1318,3 +1329,7 @@ end V5z.StepWT.GlueW
 /-- info: 'V5z.StepWT.GlueW.adaptiveSimW2_of_noConf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.adaptiveSimW2_of_noConf
+
+/-- info: 'V5z.StepWT.GlueW.stepW_of_noConf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.GlueW.stepW_of_noConf
