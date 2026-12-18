@@ -82,21 +82,20 @@ theorem tailAfter_simPerm_run (t : Array K) (c : Commitment) (claim : Claim) (q 
 open Classical in
 /-- **The coins after `λ` for one table**: from edges `E₀` (no programmed edge), the opening after `λ` gives coins in
 `Bc` with at most the share after `λ`, plus `δfail`, the first lane challenge's local cost and `εaft`. -/
-theorem prEvent_tail_le (nq Lb : ℕ) (t : Array K) (c : Commitment) (claim : Claim) (hn : 7 ≤ claim.point.length)
-    (hn28 : claim.point.length ≤ 28) (hN : 2 * Lb ≤ Fintype.card KeccakState) (hq0 : q0 claim.point.length ≤ 256)
-    (hper : 0 < 192 / (claim.point.length - 5)) (hnq : nq ≤ q0 claim.point.length) (q : List E × E × Sponge)
+theorem prEvent_tail_le (n nq Lb : ℕ) (t : Array K) (c : Commitment) (claim : Claim) (hlen : claim.point.length = n)
+    (hn : 7 ≤ n) (hn28 : n ≤ 28) (hN : 2 * Lb ≤ Fintype.card KeccakState) (hq0 : q0 n ≤ 256)
+    (hper : 0 < 192 / (n - 5)) (hnq : nq ≤ q0 n) (q : List E × E × Sponge)
     (hq : q.2.2.pending = []) (E₀ : Edges) (hs : E₀.length + 2 ^ 26 ≤ Lb) (zz : List E)
-    (Bc : V5zCore.OpenCoins claim.point.length 1 nq → Prop) :
-    Pr{let x ← (tailAfter simPerm t c claim q).run' (E₀, [])}[
-        Bc (Coins.mkCoins claim.point.length nq zz ⟨q.2.1, x.1, x.2⟩)] ≤
+    (Bc : V5zCore.OpenCoins n 1 nq → Prop) :
+    Pr{let x ← (tailAfter simPerm t c claim q).run' (E₀, [])}[Bc (Coins.mkCoins n nq zz ⟨q.2.1, x.1, x.2⟩)] ≤
       shareAfter Bc (fun _ i ↦ zz.getD i 0) q.2.1 + δfail +
-        (εq ((E₀, []) : Edges × PermutationEdges KeccakState) (x0 claim.point.length t c claim q) +
-          εaft claim.point.length Lb) := by
-  have hR := interpR_tailAfterC (A := PermutationEdges KeccakState) t c claim q hn
+        (εq ((E₀, []) : Edges × PermutationEdges KeccakState) (x0 n t c claim q) + εaft n Lb) := by
+  have hR := interpR_tailAfterC (A := PermutationEdges KeccakState) t c claim q (hlen ▸ hn)
+  rw [hlen] at hR
   have e1 : Pr{let x ← (tailAfter simPerm t c claim q).run' (E₀, [])}[
-        Bc (Coins.mkCoins claim.point.length nq zz ⟨q.2.1, x.1, x.2⟩)] =
-      Pr{let p ← (interpR (tailAfterC (A := PermutationEdges KeccakState) claim.point.length t c claim
-        q).erase).run (E₀, [])}[Bc (Coins.mkCoins claim.point.length nq zz p.1.2)] := by
+        Bc (Coins.mkCoins n nq zz ⟨q.2.1, x.1, x.2⟩)] =
+      Pr{let p ← (interpR (tailAfterC (A := PermutationEdges KeccakState) n t c claim
+        q).erase).run (E₀, [])}[Bc (Coins.mkCoins n nq zz p.1.2)] := by
     rw [hR, StateT.run'_eq, tailAfter_simPerm_run, StateT.run_map, prEvent_map, prEvent_map]
   rw [e1]
   refine ((close _ _).prEvent_le _).trans ?_
@@ -155,26 +154,24 @@ open Classical in
 /-- **The coins after `λ`, summed over a fibre**: tables `tb r` on which `c₀` takes each value on `1/|E|` of the
 fibre, from edges `E₀` (no programmed edge): the coins fall in `Bc` with at most `|fib|` times the share after `λ`,
 plus `δfail + εaft + |E₀| (|E|⁻¹ + |KeccakState|⁻¹)`. -/
-theorem sum_fib_tail_le {ι : Type} (F : Finset ι) (tb : ι → Array K) (nq Lb : ℕ) (c : Commitment) (claim : Claim)
-    (hn : 7 ≤ claim.point.length) (hn28 : claim.point.length ≤ 28) (hN : 2 * Lb ≤ Fintype.card KeccakState)
-    (hq0 : q0 claim.point.length ≤ 256) (hper : 0 < 192 / (claim.point.length - 5))
-    (hnq : nq ≤ q0 claim.point.length) (hL : (Whir.ladder claim.point.length logInvRate).isSome)
+theorem sum_fib_tail_le {ι : Type} (F : Finset ι) (tb : ι → Array K) (n nq Lb : ℕ) (c : Commitment) (claim : Claim)
+    (hlen : claim.point.length = n) (hn : 7 ≤ n) (hn28 : n ≤ 28) (hN : 2 * Lb ≤ Fintype.card KeccakState)
+    (hq0 : q0 n ≤ 256) (hper : 0 < 192 / (n - 5)) (hnq : nq ≤ q0 n) (hL : (Whir.ladder n logInvRate).isSome)
     (q : List E × E × Sponge) (hq : q.2.2.pending = [])
-    (hrank : ∀ v, (F.filter fun r ↦ firstC0 claim.point.length q.1 claim.point q.2.1 (tb r) = v).card *
-      Fintype.card E = F.card)
-    (E₀ : Edges) (hs : E₀.length + 2 ^ 26 ≤ Lb) (zz : List E) (Bc : V5zCore.OpenCoins claim.point.length 1 nq → Prop) :
+    (hrank : ∀ v, (F.filter fun r ↦ firstC0 n q.1 claim.point q.2.1 (tb r) = v).card * Fintype.card E = F.card)
+    (E₀ : Edges) (hs : E₀.length + 2 ^ 26 ≤ Lb) (zz : List E) (Bc : V5zCore.OpenCoins n 1 nq → Prop) :
     ∑ r ∈ F, Pr{let x ← (tailAfter simPerm (tb r) c claim q).run' (E₀, [])}[
-        Bc (Coins.mkCoins claim.point.length nq zz ⟨q.2.1, x.1, x.2⟩)] ≤
+        Bc (Coins.mkCoins n nq zz ⟨q.2.1, x.1, x.2⟩)] ≤
       F.card * (shareAfter Bc (fun _ i ↦ zz.getD i 0) q.2.1 +
-        (δfail + εaft claim.point.length Lb + E₀.length * ((Fintype.card E : ℝ≥0∞)⁻¹ + nInv))) := by
-  calc _ ≤ ∑ r ∈ F, (shareAfter Bc (fun _ i ↦ zz.getD i 0) q.2.1 + δfail + εaft claim.point.length Lb +
-          εq ((E₀, []) : Edges × PermutationEdges KeccakState) (x0 claim.point.length (tb r) c claim q)) :=
-        Finset.sum_le_sum fun r _ ↦ (prEvent_tail_le nq Lb (tb r) c claim hn hn28 hN hq0 hper hnq q hq E₀ hs zz
+        (δfail + εaft n Lb + E₀.length * ((Fintype.card E : ℝ≥0∞)⁻¹ + nInv))) := by
+  calc _ ≤ ∑ r ∈ F, (shareAfter Bc (fun _ i ↦ zz.getD i 0) q.2.1 + δfail + εaft n Lb +
+          εq ((E₀, []) : Edges × PermutationEdges KeccakState) (x0 n (tb r) c claim q)) :=
+        Finset.sum_le_sum fun r _ ↦ (prEvent_tail_le n nq Lb (tb r) c claim hlen hn hn28 hN hq0 hper hnq q hq E₀ hs zz
           Bc).trans (le_of_eq (by ring))
-    _ = F.card * (shareAfter Bc (fun _ i ↦ zz.getD i 0) q.2.1 + δfail + εaft claim.point.length Lb) +
-          ∑ r ∈ F, εq ((E₀, []) : Edges × PermutationEdges KeccakState) (x0 claim.point.length (tb r) c claim q) := by
+    _ = F.card * (shareAfter Bc (fun _ i ↦ zz.getD i 0) q.2.1 + δfail + εaft n Lb) +
+          ∑ r ∈ F, εq ((E₀, []) : Edges × PermutationEdges KeccakState) (x0 n (tb r) c claim q) := by
         rw [Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul]
-    _ ≤ F.card * (shareAfter Bc (fun _ i ↦ zz.getD i 0) q.2.1 + δfail + εaft claim.point.length Lb) +
+    _ ≤ F.card * (shareAfter Bc (fun _ i ↦ zz.getD i 0) q.2.1 + δfail + εaft n Lb) +
           F.card * (E₀.length * ((Fintype.card E : ℝ≥0∞)⁻¹ + nInv)) :=
         add_le_add le_rfl (sum_εq_x0_le F tb _ hL c claim q hq hrank E₀)
     _ = _ := by ring
