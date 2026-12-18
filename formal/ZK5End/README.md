@@ -262,14 +262,47 @@ no programmed edge is `lazyFwd`'s (`run_simImpl_nil`), and `programOpened` on `r
   `3 · 2^-128 + εzW Qpre` (`47 · δq (Qpre + 2^21 + 26) ≤ (Qpre + 2^22) · 2^-185`), `3 · 2^-128 + εzT Qpre`
   (`51 · δq (Qpre + 2^23 + 28) ≤ (Qpre + 2^24) · 2^-185`).
 
-**What remains**: `StepW`, `StepT` (Theorems 1 and 5 with the claim point chosen after the commitment, lifted to v5z;
-`formal/V5zCore/README.md`, "Composition"). For `StepReveal`: `usedR ≤ 3,878,615` (`ValuesClose`'s one
-hypothesis, true by evaluation); `PhaseGood5` (`s ∉ K` and the out-of-domain points in `GW`, `GT` but with small probability in the
-simulator's phase). WP-O's `Zk5FS` bounds the phase **with uniform roots over the lazily sampled permutation**
-(`challengePhase5`, `fiatShamirUniform5_closed`, `εfs5 ≤ 2^-163`); the simulator's roots are the Merkle hybrid's (the
-tree over fresh leaf digests, `simCommitPre`, under `progOracle` with no programmed edge yet): a bridge from that phase
-to `challengePhase5` (the root a fresh permutation output, as a tracked query) is needed before `PhaseGood5` follows
-at `εSinK + εfs5 +` the out-of-domain points' bad mass.
+**The assembly** (`ZK5End.Assemble`, `AssembleBound`, `AssembleTotal`). For each table (`W` at `goodW`, `T` at
+`goodT`, `rev = revOpen`) `CutCore` is the chain C0 = `adaptCut L false` ≈ C1 = `adaptHyb L false` ≈ C2 =
+`adaptHyb L true` ≈ C3 = `adaptCut L true` (`cutCore_W`, `cutCore_T`):
+
+- C0 ≈ C1: `CutChain.c0c1_W'` (`HybOpenEq` proved, `HybOpen`), its flag in the simulator's order at most C1's flag
+  of `badRevOpen = badRev ∨ badV ∨ notDistinct0` (`CutChain.flagLeCut_revOpen`); C1's flag through the opening's
+  coins (`prFlagX_W_le_I`): `badRev` by `ShiftBadStarO`, `badV` by `CutBadV.flagBadStarXI_badV_W`,
+  `notDistinct0` by the birthday bound; the size condition (`Q < 2^124`, `Qpre < 2^192`) paid by `εzW Qpre`
+  (`flagC0W`, `prFlagC0_W`);
+- C1 ≈ C2: `cutSwapR_W_final` with `SimCoinsClosed`'s `simCoinsFree_W`, `simCoinsPoint_W`;
+- C2 ≈ C3: `c2c3_W`.
+
+The chain's error at `Q₁` calls of `mid`, `Q` of the environment and `Qpre` edges (`cutW εC εP Q₁ Q Qpre`) is
+folded into a function of `Q + Qpre` by a supremum over the splits (`εcutW`), and with `FlagStep.flagStep_W`,
+**`adaptOne_W : AdaptOne wLayout goodW εOneW Qpre`**, `adaptOne_T`, and **`stepT_final hW : StepT (εOneT (4 Q +
+QrTW) + δT)`**, no other hypothesis. With `stepW_final` (below): **`V5z.End.zeroKnowledge_unconditional`**.
+
+**The bound.** `εOneW_le`, `εOneT_le`: `εOne N ≤ (N + 2) 2^-122 + (N + 2^30)² 2^-200` (`N = Q + Qpre`; the chain's
+error at a split is at most `4 (Q₁ + 1) 2^-124 + 30 · 2^-128 + 27 S + 4 Z`, `S = (N + 2^30) 2^-180`,
+`Z = (N + 2^30)² 2^-250`: the grinding of `λ` four times, `PostLam`'s and the out-of-domain point's `3 · 2^-128`,
+the rest). **`V5z.End.zkBound_le`**: for `Q ≤ 2^64`,
+
+  `ζ Q ≤ (Q + 2^46) · 2^-119 + (Q + 2^46)² · 2^-195 + 2^-123`,
+
+about `2^-73 + Q · 2^-119`. **Where the floor `2^-73` comes from**: `PreLam`'s grinding factor, `(Q + 1) · avgZL`
+(`SimCoinsPre`, `SimCoinsRest`: `mid` may run the claim's sponge up to `λ` for several claims before it picks one),
+charged at `2^-124` a call on every call of `AdaptOne`'s `mid` (between the tested table's commitment and its claim),
+four times in each step's chain (twice in C1's flag for C0 ≈ C1, twice in C1 ≈ C2). `AdaptOne`'s one-argument `ε`
+puts all of the reduction's `4 Q + QrTW` calls there (`QrTW ≈ 2^46.7`). Even split into the calls of `mid` and the
+edges before (`Qpre`), `T`'s `mid` keeps `W`'s opening (`qoW ≈ 2^45.1` calls) and the index's opening (`midT₂`,
+`qpo 24 ≈ 2^45.1`), mostly their proofs of work (`2^25` nonces a round), so `T`'s floor would stay about `2^-76`;
+`W`'s `mid` is `T`'s simulated commitment (about `2^25` calls), about `2^-97` once split. Two ways out: count only
+the calls that can complete `T`'s claim sponge up to `λ` (a second, shaped cost threaded through `AdaptOne`; the
+tracked prover model `runF` gives `W`'s and the index's openings' call shapes: their sponges' and nonce searches'
+inputs are not `T`'s claim sponge's states); or a hybrid moving `W`'s and the index's openings after `T`'s opening
+(into `post`, `2^-870` a call): free in the real world, in `T`'s simulated world it costs `W`'s calls hitting `T`'s
+programmed leaves.
+
+**Superseded** (kept building): `StartBoundW`, `ProverStartT`, `RestCostT`, `RestIdealT`, `GoodTHBoundW`
+(`stepW_closed'`, `stepW_closed''`, `stepW_of_rest`): `W`'s step by `stepW_final` instead. `usedR ≤ 3,878,615` and
+`PhaseGood5` are proved (`stepReveal`).
 
 **`NoConfBoundW` from the opened leaves' first blocks** (`ZK5End.NoConfW`): in `W`'s step, `T`'s simulated opening
 runs `T`'s prover on the fake table (in `bodyX`, `postPre`), then programs the opened leaves (`vOf`: `revOpen`'s
