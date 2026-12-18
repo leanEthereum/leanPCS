@@ -24,6 +24,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "allocator"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+dependencies = [
+ "tikv-jemalloc-sys",
+ "tikv-jemallocator",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -619,12 +628,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
-name = "bench"
+name = "bench_harness"
 version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
 dependencies = [
+ "isa",
  "libc",
- "primitives",
- "tikv-jemallocator",
  "tracing-forest",
  "tracing-subscriber 0.3.23",
 ]
@@ -1289,14 +1298,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fiat_shamir"
-version = "0.1.0"
-dependencies = [
- "parallel",
- "primitives",
-]
-
-[[package]]
 name = "fiat_shamir_prover"
 version = "0.1.0"
 source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
@@ -1337,7 +1338,6 @@ dependencies = [
 name = "flock"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir",
  "keccak",
  "parallel",
  "pcs",
@@ -1615,6 +1615,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "isa"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=acec140949f5091c351501073caaa62d213a7ba6#acec140949f5091c351501073caaa62d213a7ba6"
+dependencies = [
+ "verifier",
+]
+
+[[package]]
 name = "itertools"
 version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1788,7 +1796,8 @@ dependencies = [
 name = "leanvm_rec"
 version = "0.1.0"
 dependencies = [
- "bench",
+ "allocator",
+ "bench_harness",
  "evm_link",
  "leanvm_rec",
  "leanvm_statement",
@@ -1815,7 +1824,8 @@ dependencies = [
 name = "leanvm_univariate"
 version = "0.1.0"
 dependencies = [
- "bench",
+ "allocator",
+ "bench_harness",
  "evm_link",
  "flock",
  "gf2_linear",
@@ -2096,7 +2106,7 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 name = "pcs"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir",
+ "fiat_shamir_prover",
  "lean_pcs_verifier",
  "parallel",
  "primitives",
@@ -2108,7 +2118,6 @@ name = "pcs_claim"
 version = "0.1.0"
 dependencies = [
  "evm_link",
- "fiat_shamir",
  "lean_pcs_prover",
  "lean_pcs_verifier",
  "leanvm_statement",
@@ -2253,8 +2262,9 @@ dependencies = [
 name = "primitives"
 version = "0.1.0"
 dependencies = [
- "bench",
+ "bench_harness",
  "bincode",
+ "fiat_shamir_prover",
  "parallel",
  "primitives",
  "rand 0.9.5",
@@ -2318,7 +2328,8 @@ dependencies = [
 name = "quotient"
 version = "0.1.0"
 dependencies = [
- "bench",
+ "allocator",
+ "bench_harness",
  "parallel",
  "pcs",
  "pcs_claim",

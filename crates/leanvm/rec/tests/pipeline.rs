@@ -15,7 +15,7 @@
 //! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s).
 
 #[global_allocator]
-static ALLOC: bench::Jemalloc = bench::Jemalloc;
+static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
 use std::time::Instant;
 
@@ -54,7 +54,7 @@ fn trace_to_recursion() {
         parallel::init();
         let tracing = std::env::var_os("PIPELINE_TRACING").is_some();
         if tracing {
-            bench::init_tracing();
+            bench_harness::init_tracing();
         }
 
         // The per-circuit setup.
@@ -109,7 +109,7 @@ fn trace_to_recursion() {
         for pass in 0..=repeat {
             std::thread::sleep(std::time::Duration::from_secs(cooldown));
             // With `PIPELINE_TRACING`, the last pass's trace tree alone.
-            let _quiet = (tracing && pass != repeat).then(bench::suppress_tracing);
+            let _quiet = (tracing && pass != repeat).then(bench_harness::suppress_tracing);
             let started = Instant::now();
             // π2 on its own thread from π1's stream on (`prove_streaming` hands it over before π1's openings): its
             // witness replayed, its proof and its openings, while π1's openings run.
@@ -252,6 +252,6 @@ fn trace_to_recursion() {
                 assert!(print.starts_with(pinned), "{name}: {print}, pinned {pinned}…");
             }
         }
-        println!("peak RSS {:.2} GB", bench::peak_rss_bytes() as f64 / 1e9);
+        println!("peak RSS {:.2} GB", bench_harness::peak_rss_bytes() as f64 / 1e9);
     });
 }

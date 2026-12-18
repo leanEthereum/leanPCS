@@ -17,7 +17,7 @@
 #![allow(clippy::needless_range_loop)]
 
 #[global_allocator]
-static ALLOC: bench::Jemalloc = bench::Jemalloc;
+static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
@@ -55,7 +55,7 @@ fn real(name: &str) -> (vectors::Vector, Compiled, [u8; 32]) {
 }
 
 fn peak_memory() -> String {
-    format!("peak RSS {:.2} GB", bench::peak_rss_bytes() as f64 / 1e9)
+    format!("peak RSS {:.2} GB", bench_harness::peak_rss_bytes() as f64 / 1e9)
 }
 
 fn gas(name: &str) {
@@ -176,7 +176,7 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
 #[test]
 #[ignore]
 fn real_end_to_end() {
-    bench::init_tracing_from_env();
+    bench_harness::init_tracing_from_env();
     vectors::deep(|| {
         let name = std::env::var("PI2_VECTOR").unwrap_or_else(|_| leanvm_rec::PI1_VECTOR_128.into());
         let start = std::time::Instant::now();

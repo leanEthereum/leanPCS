@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The commitment and the opening call leanVM's WHIR
 // (https://github.com/leanEthereum/leanVM, commit c445e3d5, vendored in crates/vendor/leanvm-c445e3d5, with leanPCS's
-// trees and transcript added there), as crates/membership/quotient/src/opening.rs does.
+// trees added there and leanVM acec1409's transcript), as crates/membership/quotient/src/opening.rs does.
 //! The EIP draft's PCS claims (`eip-draft_leanPCS.md`, "PCS claims"; `docs/PCS_CLAIM.md`): leanPCS's
 //! ([`lean_pcs`], leanVM `acec1409`), that the multilinear polynomial `f` over `K = GF(2^64)` in `n` variables
 //! committed to as `commitment` takes the value `value` (in `E = GF(2^192)`) at `point` (in `E^n`).
@@ -16,7 +16,7 @@
 //! words, `x_{n-6} .. x_{n-1}` the lane's index (word `i` is word `i mod 2^(n-6)` of lane `i >> (n-6)`), which is
 //! the order WHIR's prover and verifier read a point of the stack in.
 
-use fiat_shamir::merkle::Shake320;
+use pcs::merkle::Shake320;
 use std::sync::Mutex;
 
 /// leanPCS, leanVM's 160-bit PCS (leanVM `acec1409`): its claims, commitments and openings, by this crate's prover,

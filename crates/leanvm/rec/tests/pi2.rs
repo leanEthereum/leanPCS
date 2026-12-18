@@ -16,7 +16,7 @@
 //! `cargo test --release -p leanvm_rec --test pi2 -- --nocapture`.
 
 #[global_allocator]
-static ALLOC: bench::Jemalloc = bench::Jemalloc;
+static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
 use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;

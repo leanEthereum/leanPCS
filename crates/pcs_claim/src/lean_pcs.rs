@@ -32,8 +32,8 @@
 
 use std::sync::PoisonError;
 
-use fiat_shamir::lean_pcs::ProverState;
-use fiat_shamir::merkle::Hash40;
+use pcs::merkle::Hash40;
+use primitives::transcript::ProverState;
 use pcs::whir::{
     LaneJob, ProverConfig, recursive_prover_with_lane_tensors_batch, recursive_prover_with_lane_tensors_owned,
 };

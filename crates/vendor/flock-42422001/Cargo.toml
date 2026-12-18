@@ -20,8 +20,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 primitives = { workspace = true, features = ["test-util"] }
-# The unit tests' transcript: leanVM c445e3d5's prover state, as `transcript::Transcript` (src/transcript.rs).
-fiat_shamir.workspace = true
+# The unit tests' transcript is leanPCS's (`primitives::transcript`), as `transcript::Transcript` (src/transcript.rs).
 # The reference Keccak-f[1600] the block is tested against (RustCrypto's, sha3's permutation).
 keccak = "0.2"
 

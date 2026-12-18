@@ -1,5 +1,7 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/primitives/src/hash.rs.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
+// Removed here: `keccak_f_many` (and its test), which nothing uses any more (leanVM c445e3d5's grind did); its
+// `permute_group` stays for the tests of the backends' permutations.
 // Changed here: on aarch64 only, the batched backend is NEON's two inputs with a third scalar one interleaved
 // (`arm::Pair`, `LANES` = 3; remainders on NEON), over a straight-line round (`arm::permute`, reached through the `Lanes64::permute` hook, whose default is the
 // unchanged `permute` the x86 backends use); more tests (`batched_matches_single_for_every_count`) and an
@@ -21,7 +23,7 @@
 //! Three surfaces, in increasing order of how much of the machine they touch:
 //!
 //! - [`keccak_f`], the Keccak-f\[1600\] permutation, which the VM's `KECCAK` opcode computes
-//!   and `keccak_gkr` proves, and [`keccak_f_many`], its batched form.
+//!   and `keccak_gkr` proves.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes.
 //! - [`hash_many`], the batched form: [`LANES`] independent equal-length inputs
 //!   hashed together with the state transposed across lanes, which is how the
@@ -948,27 +950,8 @@ fn many_from_state<const PAD: u8, const OUT: usize>(
     }
 }
 
-/// Keccak-f\[1600\] of every state in place, [`LANES`] at a time.
-pub fn keccak_f_many(states: &mut [[u64; STATE_LANES]]) {
-    let (groups, rest) = states.as_chunks_mut::<LANES>();
-    for group in groups {
-        permute_group::<Backend>(group);
-    }
-    #[cfg(target_arch = "aarch64")]
-    let rest = {
-        let (pairs, rest) = rest.as_chunks_mut::<{ Narrow::WIDTH }>();
-        for pair in pairs {
-            permute_group::<Narrow>(pair);
-        }
-        rest
-    };
-    for state in rest {
-        keccak_f(state);
-    }
-}
-
 /// Keccak-f of `S::WIDTH` states, transposed into one vector per lane and back.
-#[inline(always)]
+#[cfg(test)]
 fn permute_group<S: Lanes64>(states: &mut [[u64; STATE_LANES]]) {
     debug_assert_eq!(states.len(), S::WIDTH);
     // `buf[i * WIDTH + l]` is state `l`'s lane `i`.
@@ -1196,17 +1179,6 @@ mod tests {
                         );
                     }
                 }
-            }
-        }
-        for n in 0..40u64 {
-            let states: Vec<[u64; STATE_LANES]> = (0..n)
-                .map(|l| std::array::from_fn(|i| (l << 40) ^ (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)))
-                .collect();
-            let mut got = states.clone();
-            keccak_f_many(&mut got);
-            for (mut want, got) in states.into_iter().zip(got) {
-                keccak_f(&mut want);
-                assert_eq!(got, want, "keccak_f_many of {n}");
             }
         }
     }

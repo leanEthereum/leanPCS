@@ -7,7 +7,7 @@
 //! `cargo test --release -p leanvm_rec --test witness_plan` (`-- --ignored --nocapture` for `replay_timing`).
 
 #[global_allocator]
-static ALLOC: bench::Jemalloc = bench::Jemalloc;
+static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;

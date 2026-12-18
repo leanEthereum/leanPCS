@@ -363,7 +363,7 @@ mod tests {
         b_packed: &[u8],
         c_packed: &[u8],
         m: usize,
-        ps: &mut fiat_shamir::lean_pcs::ProverState,
+        ps: &mut primitives::transcript::ProverState,
     ) -> ZerocheckClaim {
         prove_packed_padded(a_packed, b_packed, c_packed, m, &PaddingSpec::dense(m), ps)
     }

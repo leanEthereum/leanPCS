@@ -68,14 +68,14 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         grew(layout.size());
         // SAFETY: the caller's contract.
-        let p = unsafe { bench::Jemalloc.alloc(layout) };
+        let p = unsafe { allocator::Jemalloc.alloc(layout) };
         log(layout.size(), p, true);
         p
     }
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         grew(layout.size());
         // SAFETY: the caller's contract.
-        let p = unsafe { bench::Jemalloc.alloc_zeroed(layout) };
+        let p = unsafe { allocator::Jemalloc.alloc_zeroed(layout) };
         log(layout.size(), p, true);
         p
     }
@@ -83,7 +83,7 @@ unsafe impl GlobalAlloc for Counting {
         LIVE.fetch_sub(layout.size(), Ordering::Relaxed);
         log(layout.size(), ptr, false);
         // SAFETY: the caller's contract.
-        unsafe { bench::Jemalloc.dealloc(ptr, layout) }
+        unsafe { allocator::Jemalloc.dealloc(ptr, layout) }
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new: usize) -> *mut u8 {
         if new >= layout.size() {
@@ -93,7 +93,7 @@ unsafe impl GlobalAlloc for Counting {
         }
         log(layout.size(), ptr, false);
         // SAFETY: the caller's contract.
-        let p = unsafe { bench::Jemalloc.realloc(ptr, layout, new) };
+        let p = unsafe { allocator::Jemalloc.realloc(ptr, layout, new) };
         log(new, p, true);
         p
     }
@@ -264,7 +264,7 @@ fn main() {
     println!("proof digest (with openings): {hex}");
     println!(
         "peak rss (getrusage): {:.2} GiB",
-        bench::peak_rss_bytes() as f64 / f64::powi(1024.0, 3)
+        bench_harness::peak_rss_bytes() as f64 / f64::powi(1024.0, 3)
     );
     if LOG_ON.swap(false, Ordering::Relaxed) {
         for e in LOG.iter().take(LOG_LEN.load(Ordering::Relaxed).min(LOG.len())) {

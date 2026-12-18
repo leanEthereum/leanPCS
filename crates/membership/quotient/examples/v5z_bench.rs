@@ -18,7 +18,7 @@ use quotient::v5z::prover::prove_with_seed;
 use quotient::v5z::verifier::{open, verify, verify_openings};
 
 #[global_allocator]
-static ALLOCATOR: bench::Jemalloc = bench::Jemalloc;
+static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
 fn median(mut v: Vec<f64>) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -26,7 +26,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 }
 
 fn main() {
-    bench::init_tracing_from_env();
+    bench_harness::init_tracing_from_env();
     let repeat: usize = std::env::var("REPEAT").ok().and_then(|r| r.parse().ok()).unwrap_or(1);
     let threads = std::env::var("LEANVM_NUM_THREADS").unwrap_or_default();
     let mut rng = Rng::new(0x5EC);
@@ -41,7 +41,7 @@ fn main() {
         half.padding_rows().len(),
         start.elapsed().as_secs_f64()
     );
-    let peak = || bench::peak_rss_bytes() as f64 / f64::powi(1024.0, 3);
+    let peak = || bench_harness::peak_rss_bytes() as f64 / f64::powi(1024.0, 3);
     let peak_index = peak();
 
     let (mut cells_t, mut reduce_t, mut open_t, mut verify_t, mut check_t) = (vec![], vec![], vec![], vec![], vec![]);

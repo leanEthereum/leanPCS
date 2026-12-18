@@ -49,10 +49,10 @@ fn trace() -> Option<(Trace, f64)> {
 mod vectors;
 use vectors::name_of as vector_name;
 
-/// The allocator leanVM's own CLI and benches run on (jemalloc, freed pages kept: `bench::Jemalloc`), so that the
+/// The allocator leanVM's own CLI and benches run on (jemalloc, freed pages kept: `allocator::Jemalloc`), so that the
 /// prover is measured as leanVM's is; on glibc's every large buffer faults its pages in again.
 #[global_allocator]
-static ALLOCATOR: bench::Jemalloc = bench::Jemalloc;
+static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
 /// The root of the trace's contract: its program's and shape's `F`.
 fn contract_roots(trace: &Trace) -> SetupRoots {
@@ -119,7 +119,7 @@ fn end_to_end(variant: Variant) {
         garbage: false,
         roots,
     };
-    let _ = leanvm_univariate::prover::prove::MEMORY_PROBE.set(bench::peak_rss_bytes);
+    let _ = leanvm_univariate::prover::prove::MEMORY_PROBE.set(bench_harness::peak_rss_bytes);
     let started = std::time::Instant::now();
     let (proof, report) = prove(&trace, flock, &PROGRAM_IV, config).expect("a proof");
     let total = started.elapsed().as_secs_f64();
@@ -136,7 +136,7 @@ fn end_to_end(variant: Variant) {
     println!(
         "  {:8.3} s  total ({total:.3} s and the placement); peak RSS {:.2} GB",
         total + placing,
-        bench::peak_rss_bytes() as f64 / 1e9
+        bench_harness::peak_rss_bytes() as f64 / 1e9
     );
     for (name, degree, count, m) in &report.quotients {
         println!(
@@ -407,7 +407,7 @@ fn keccak_prover_benchmark() {
         "  {:8.3} s  total (passes {:?}); peak RSS {:.2} GB",
         median(&totals),
         totals.iter().map(|t| format!("{t:.3}")).collect::<Vec<_>>(),
-        bench::peak_rss_bytes() as f64 / 1e9
+        bench_harness::peak_rss_bytes() as f64 / 1e9
     );
 }
 

@@ -60,9 +60,9 @@
 // `commit_tree_skipping_into`); test `compact_lanes_commit_the_codeword`. And an opening that owns its committed
 // message and level-0 tree, freed once its level-0 queries are answered (`recursive_prover_with_lane_tensors_owned`).
 // Changed here: the opening is leanPCS's (leanVM `acec1409`, `lean_pcs_verifier` on that commit's `verify_whir`),
-// its transcript `fiat_shamir::lean_pcs::ProverState` (`WhirTranscript`): its trees of SHAKE256-320 (the commitments
-// generic in the tree's hash, `TreeHash`), each fold round's message sent before its challenge, a proof of work before
-// each fold challenge (`ProverConfig::fold_grinding_bits`), no introduction messages (the level's claims glued into
+// its transcript `primitives::transcript::ProverState` (`crate::transcript::WhirTranscript`, leanVM `acec1409`'s
+// `fiat_shamir_prover`): its trees of SHAKE256-320 (the commitments generic in the tree's hash, `TreeHash`), each fold
+// round's message sent before its challenge, a proof of work before each fold challenge (`ProverConfig::fold_grinding_bits`), no introduction messages (the level's claims glued into
 // the next round's message), the level-0 rows sent as whole leaves, and the last level's queries opened with no
 // batching challenge, the tail sumcheck on the weight before them. The same kernels and memory otherwise. leanVM
 // `c445e3d5`'s own proof format (Keccak-256 trees, its transcript and pruned paths) and its 128-bit profile
@@ -91,7 +91,8 @@
 use crate::merkle::{self, Shake320, TreeHash};
 use crate::ntt::AdditiveNttF64;
 use crate::ntt::additive_ntt_f64::MsgLayout;
-use fiat_shamir::lean_pcs::{ProverState, WhirTranscript};
+use crate::transcript::{WhirTranscript, leaf_siblings, tree_nodes};
+use primitives::transcript::ProverState;
 
 /// The digest of the trees of a transcript's opening.
 type Digest<P> = <<P as WhirTranscript>::Tree as TreeHash>::Digest;
@@ -3126,7 +3127,7 @@ fn after_lane_rounds<P: WhirTranscript>(
     let siblings = if l0_leaves {
         Vec::new()
     } else {
-        fiat_shamir::merkle::leaf_siblings(&queries_0)
+        leaf_siblings(&queries_0)
     };
     let mut images_0 = l0_images(
         config,
@@ -3151,7 +3152,7 @@ fn after_lane_rounds<P: WhirTranscript>(
     // ... but the stored proof carries the sorted-unique rows + one octopus over
     // the sorted-unique positions (the verifier re-fans them to ordered).
     let l0_row = row_at(&queries_0, &images_0);
-    let tree_node = fiat_shamir::merkle::tree_nodes(l0_tree.as_ref(), block_len_0);
+    let tree_node = tree_nodes(l0_tree.as_ref(), block_len_0);
     let node = |level: usize, i: usize| match level {
         0 if !l0_leaves => sibling_digests[siblings.binary_search(&i).expect("a sibling encoded")],
         _ => tree_node(level, i),
@@ -3216,7 +3217,7 @@ fn after_lane_rounds<P: WhirTranscript>(
             let span = tracing::info_span!("Final level").entered();
             let rows_last: Vec<Vec<F192>> = wtns_prev.rows(&queries_last);
             let row = row_at(&queries_last, &rows_last);
-            let node = fiat_shamir::merkle::tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+            let node = tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
             ps.open(wtns_prev.block_len, &queries_last, node, |q| ext_row_words(row(q)));
             let n_res = sc_prover.f_ext().len().trailing_zeros() as usize;
             for _ in 0..n_res {
@@ -3257,7 +3258,7 @@ fn after_lane_rounds<P: WhirTranscript>(
         // Ordered rows for the local induce; sorted-unique rows + octopus stored.
         let opened_rows_i: Vec<Vec<F192>> = wtns_prev.rows(&queries_i);
         let row = row_at(&queries_i, &opened_rows_i);
-        let node = fiat_shamir::merkle::tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+        let node = tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
         ps.open(wtns_prev.block_len, &queries_i, node, |q| ext_row_words(row(q)));
         drop(span);
 

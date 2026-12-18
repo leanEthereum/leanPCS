@@ -1,5 +1,6 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/primitives/src/stream.rs.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
+// Removed here: `Stream::copy_uninit`, which nothing uses any more.
 // Changed here: under Miri, which does not run the non-temporal stores' inline assembly, the copies are ordinary ones
 // (as off x86), so that the x86 Miri tests reach the code past them.
 //! Streaming stores for x86 buffers written once and read in a later pass. Other targets use ordinary copies.
@@ -37,15 +38,6 @@ impl Stream {
         unsafe { copy_raw(dst.as_mut_ptr().cast(), src.as_ptr().cast(), size_of_val(src)) }
     }
 
-    /// [`copy`](Self::copy) into a destination that is not yet initialised.
-    ///
-    /// # Safety
-    /// `dst` must be valid for `src.len()` elements and disjoint from `src`.
-    #[inline]
-    pub unsafe fn copy_uninit<T: Copy>(&self, dst: *mut T, src: &[T]) {
-        // SAFETY: forwarded to the caller's obligation.
-        unsafe { copy_raw(dst.cast(), src.as_ptr().cast(), size_of_val(src)) }
-    }
 }
 
 /// # Safety

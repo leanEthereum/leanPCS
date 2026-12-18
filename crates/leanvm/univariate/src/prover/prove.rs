@@ -85,7 +85,7 @@ pub struct Report {
     pub peaks: Vec<(&'static str, u64)>,
 }
 
-/// A reader of the process's peak resident memory (a test's `bench::peak_rss_bytes`): when set, each phase's end
+/// A reader of the process's peak resident memory (a test's `bench_harness::peak_rss_bytes`): when set, each phase's end
 /// records it in [`Report::peaks`].
 pub static MEMORY_PROBE: std::sync::OnceLock<fn() -> u64> = std::sync::OnceLock::new();
 

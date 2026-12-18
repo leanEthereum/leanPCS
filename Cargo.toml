@@ -23,9 +23,7 @@ too_many_arguments = "allow"
 
 [workspace.dependencies]
 # leanVM c445e3d5, vendored (crates/vendor/leanvm-c445e3d5).
-bench = { path = "crates/vendor/leanvm-c445e3d5/bench" }
 primitives = { path = "crates/vendor/leanvm-c445e3d5/primitives" }
-fiat_shamir = { path = "crates/vendor/leanvm-c445e3d5/fiat_shamir" }
 pcs = { path = "crates/vendor/leanvm-c445e3d5/pcs" }
 parallel = { path = "crates/vendor/leanvm-c445e3d5/parallel" }
 # leanVM 42422001's Flock prover, vendored and ported onto c445e3d5 (crates/vendor/flock-42422001).
@@ -39,6 +37,13 @@ lean_pcs_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "ace
 lean_pcs_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
 leanvm_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6", package = "verifier" }
 stable_primitives = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
+# leanVM acec1409's benchmark harness (timing plans, peak memory, tracing) and global allocator (jemalloc), in the
+# benches, tests and examples: they replace the vendored c445e3d5 `bench`.
+# leanVM acec1409's prover transcript (leanPCS's: `primitives::transcript`, `pcs::transcript`); it replaces the
+# vendored c445e3d5 `fiat_shamir`.
+fiat_shamir_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
+bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
+allocator = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
 # This repository.
 evm_link = { path = "crates/evm_link" }
 pcs_claim = { path = "crates/pcs_claim" }

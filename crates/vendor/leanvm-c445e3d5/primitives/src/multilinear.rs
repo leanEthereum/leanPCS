@@ -1,5 +1,6 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/primitives/src/multilinear.rs.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
+// Removed here: `shrink_eq_high`, which nothing uses any more.
 // CREDIT: https://github.com/succinctlabs/flock (`build_eq`), MIT OR Apache-2.0.
 // Changed here (a soundness fix of unsafe code, to report upstream): `fold_high_k` checked its table's even length
 // only with a `debug_assert`, so in release an odd length 15 mod 16 left the last seven output entries unwritten
@@ -194,20 +195,6 @@ pub fn shrink_eq_low(table: &mut Vec<F192>) {
         for i in 0..half {
             let (a, b) = (t[2 * i], t[2 * i + 1]);
             t[i] = a + b;
-        }
-    }
-    table.truncate(half);
-}
-
-/// Marginalize the highest variable out of an `eq` table (in place), the
-/// [`shrink_eq_low`] counterpart for a top-down sumcheck.
-pub fn shrink_eq_high(table: &mut Vec<F192>) {
-    let half = table.len() / 2;
-    {
-        // Sliced, as in `fold_high_inplace`.
-        let (lo, hi) = (**table).split_at_mut(half);
-        for (l, h) in lo.iter_mut().zip(&*hi) {
-            *l += *h;
         }
     }
     table.truncate(half);

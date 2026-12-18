@@ -6,7 +6,7 @@
 // `merkle_tree` (a tree of byte leaves); the tests build SHAKE256-320 trees.
 //! Binary Merkle tree of SHAKE256-320 ([`TreeHash`]), built in cache-resident subtree blocks.
 //!
-//! The committer's half. What a proof carries lives in [`fiat_shamir::merkle`].
+//! The committer's half. What a proof carries is `fiat_shamir_prover::merkle::open`'s ([`crate::transcript`]).
 //!
 //! Layout for `n = 2^k` leaves, level `j` counted from the leaves:
 //!
@@ -29,7 +29,7 @@ use std::mem::MaybeUninit;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-pub use fiat_shamir::merkle::{Hash40, Shake320, TreeHash};
+pub use crate::transcript::{Hash40, Shake320, TreeHash};
 use parallel::SendPtr;
 use primitives::field::F64;
 use primitives::hash::{LANES, RATE, STATE_LANES, zero_prefix_state};

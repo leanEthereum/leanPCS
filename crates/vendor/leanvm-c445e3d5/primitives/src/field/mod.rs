@@ -1,5 +1,6 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/primitives/src/field/mod.rs.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
+// Removed here: `index_mle` and `mul_by_g_e`, which nothing uses any more.
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! `K = F64 = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)` and
 //! `E = F192 = K[y]/(y^3 + y + 1)`. Addresses, pc/fp, counters, and physical
@@ -41,17 +42,6 @@ pub use gf2_64x3::{F192, F192Unreduced, Weights8, dot_base, mul_base8, mul_unred
 pub const fn mul_by_g(a: F64) -> F64 {
     let carry = a.0 >> 63;
     F64((a.0 << 1) ^ (0x1B * carry))
-}
-
-/// Multiply an `E`-element by the base generator `g = x ∈ K`: lane-wise
-/// [`mul_by_g`] on all three `K`-coefficients: three shift+folds, no PMULL.
-#[inline]
-pub const fn mul_by_g_e(a: F192) -> F192 {
-    F192 {
-        c0: mul_by_g(F64(a.c0)).0,
-        c1: mul_by_g(F64(a.c1)).0,
-        c2: mul_by_g(F64(a.c2)).0,
-    }
 }
 
 /// `[x^0, x^1, …, x^{n-1}]`: the weights of a random linear combination batched
@@ -134,19 +124,6 @@ pub fn g_pow32_by_lookup(i: u32) -> F64 {
 /// instance uses (the verifier's instance caps, §cpu). For `k < 64`, `g^k` is
 /// the monomial `x^k` (bit `k`), which the WOTS+C encoding check relies on.
 pub const G: F64 = F64::G;
-
-/// MLE of the index column `[g^0, …, g^{2^n−1}]` over the `n`-variable cube,
-/// evaluated at an `E`-point: `∏_k (1 + ζ_k·(1 + g^{2^k}))` in `O(n)` (§sec:idxcol).
-/// The `g^{2^k}` factors are `K`-constants, so each term is one mixed product.
-pub fn index_mle(zeta: &[F192]) -> F192 {
-    let mut acc = F192::ONE;
-    let mut g2k = G; // g^{2^0} = g
-    for &z in zeta {
-        acc *= F192::ONE + z.mul_base(F64::ONE + g2k);
-        g2k = g2k * g2k;
-    }
-    acc
-}
 
 #[cfg(test)]
 mod tests {

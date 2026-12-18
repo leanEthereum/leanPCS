@@ -3,6 +3,7 @@
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 // Removed here: `ring_switch`, `stack_open` and `tensor_algebra` (leanVM's ring switch and stacked openings of many
 // claims, which this repository's openings do not use: each claim is opened alone, `crates/pcs_claim`).
+// Added here: `transcript`, the trees' hash and the transcript the WHIR prover writes (leanPCS's).
 //! Tower-field polynomial commitment infrastructure.
 //!
 //! Boolean witnesses are packed into `K = GF(2^64)` and WHIR opens them
@@ -11,6 +12,7 @@
 pub mod merkle;
 pub mod ntt;
 pub mod pack;
+pub mod transcript;
 pub mod whir;
 pub mod whir_config;
 mod whir_induce;

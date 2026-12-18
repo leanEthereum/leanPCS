@@ -1160,7 +1160,7 @@ mod tests {
         k_skip: usize,
         circuit: &dyn LincheckCircuit,
         x_ab: &QuirkyPoint,
-        ps: &mut fiat_shamir::lean_pcs::ProverState,
+        ps: &mut primitives::transcript::ProverState,
     ) -> LincheckClaim {
         prove_padded_capture_s_hat_v(z_packed, m, k_log, k_skip, 1 << k_log, circuit, x_ab, ps)
     }

@@ -33,6 +33,7 @@ parallel.workspace = true
 # This crate with its tests' cheating prover (`test-support`), for the integration tests.
 leanvm_rec = { path = ".", features = ["test-support"] }
 # The allocator of the proving runs: jemalloc, freed pages kept (crates/vendor/leanvm-c445e3d5/bench), as crates/leanvm/univariate's.
-bench.workspace = true
+bench_harness.workspace = true
+allocator.workspace = true
 # The trace tree of the pipeline's last pass (`PIPELINE_TRACING`).
 tracing.workspace = true

@@ -26,4 +26,5 @@ gf2_linear.workspace = true
 flock.workspace = true
 
 [dev-dependencies]
-bench.workspace = true
+bench_harness.workspace = true
+allocator.workspace = true

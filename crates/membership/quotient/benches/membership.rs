@@ -18,14 +18,14 @@ use quotient::v5z::prover::prove_with_seed;
 use quotient::v5z::verifier::{digest, open, verify, verify_openings};
 
 #[global_allocator]
-static ALLOCATOR: bench::Jemalloc = bench::Jemalloc;
+static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
 fn opening_bytes(proof: &[u8]) -> usize {
     proof.len()
 }
 
 fn main() {
-    bench::init_tracing_from_env();
+    bench_harness::init_tracing_from_env();
     let mut rng = Rng::new(0x5EC);
     let time = |label: &str, start: Instant| {
         let secs = start.elapsed().as_secs_f64();
@@ -46,7 +46,7 @@ fn main() {
         half.padding_rows().len()
     );
     // The peak resident set so far: it only grows, so read after each stage it says which one reached it.
-    let peak = || bench::peak_rss_bytes() as f64 / f64::powi(1024.0, 3);
+    let peak = || bench_harness::peak_rss_bytes() as f64 / f64::powi(1024.0, 3);
     let start = Instant::now();
     let index = Index::new(&half);
     let commitment = Commitment::of(index.commit());

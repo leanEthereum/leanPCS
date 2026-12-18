@@ -1,5 +1,6 @@
 # Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/primitives/Cargo.toml.
 # MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
+# Changed here: leanVM `acec1409`'s `fiat_shamir_prover` (a git dependency), for `transcript`.
 [package]
 name = "primitives"
 version.workspace = true
@@ -11,6 +12,7 @@ workspace = true
 
 [dependencies]
 parallel.workspace = true
+fiat_shamir_prover.workspace = true
 rand = { workspace = true, optional = true }
 serde.workspace = true
 
@@ -22,7 +24,7 @@ test-util = ["dep:rand"]
 [dev-dependencies]
 primitives = { path = ".", features = ["test-util"] }
 bincode.workspace = true
-bench.workspace = true
+bench_harness.workspace = true
 sha3.workspace = true
 
 [[bench]]
