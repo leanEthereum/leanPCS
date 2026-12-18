@@ -184,7 +184,7 @@ prover's optimisations, 4.4 s + 1.7 s openings and 3.8 s of witness, 9.8 GB.
   `tests/whir_large_params.rs`) went with it. The vendored `verifier`, `fiat_shamir` and `bench` (but its allocator)
   went too, replaced by leanVM `acec1409`'s (`crates/vendor/README.md`). In git before `42569318`.
 - **`formal/Compose`'s layout-opening statements** and `Completeness`'s own end theorems stay built, superseded for the
-  end theorems by `SoundPcs.knowledgeSoundness_deployed_pcs` and `EndToEnd`.
+  end theorems by `SoundPcs.knowledgeSoundness_deployed_pcs_of` and `EndToEnd`.
 
 ## Old document names
 

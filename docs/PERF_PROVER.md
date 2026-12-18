@@ -89,7 +89,7 @@ Each in the file its header names; every one keeps the proofs.
   `tile_layers`): forward 7.66 → 6.34, inverse 10.3 → 5.9 cycles a vector of butterflies.
 - **AVX-512 Keccak-256** with its transposes in registers (`primitives/src/hash.rs`); affine dispatches, each worker
   the same contiguous range every call (`parallel/src/lib.rs`); jemalloc's extents on transparent huge pages
-  (`crates/vendor/leanvm-c445e3d5/allocator`, the vendored `bench`'s `allocator.rs`; leanVM `acec1409`'s `allocator`
+  (`crates/vendor/leanvm-c445e3d5/allocator`, `c445e3d5`'s `bench/src/allocator.rs` as a crate; leanVM `acec1409`'s `allocator`
 also puts jemalloc's metadata on huge pages, `metadata_thp:auto`: about 0.02 GB more peak memory, the same times).
 
 ## Rejected
