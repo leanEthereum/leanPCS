@@ -125,6 +125,49 @@ theorem zeroKnowledge_unconditional [SampleableType (Fin wLayout.maskDim → K)]
         (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) + εReveal) :=
   zeroKnowledge_final hW fun _ hA ↦ V5z.StepWT.GlueW.stepW_final hW hA
 
+/-- The padding rows' bad set is below `2^-128`: `|K|^11 / |K|^315,689`. -/
+theorem εRevealBad_le : V5z.εRevealBad ≤ ((2 : ℝ≥0∞) ^ 128)⁻¹ := by
+  rw [V5z.εRevealBad, padRows_eq, ← pow_mul, ← pow_mul, div_eq_mul_inv, V5z.Assemble.inv_two_pow,
+    V5z.Assemble.inv_two_pow, show 64 * 315689 = (128 + 20203264) + 64 * 11 by norm_num,
+    V5z.Assemble.two_pow_mul_hw']
+  exact V5z.Assemble.hw_le (by norm_num)
+
+/-- **The revealed scalars' step's bound**: `εReveal ≤ 2^-124`. -/
+theorem εReveal_le : εReveal ≤ ((2 : ℝ≥0∞) ^ 124)⁻¹ := by
+  unfold εReveal
+  have h1 := εRevealBad_le
+  have h2 := V5z.εfsSim_le
+  simp only [V5z.Assemble.inv_two_pow] at h1 h2 ⊢
+  calc _ ≤ V5z.Assemble.hw ^ 128 + (3 * V5z.Assemble.hw ^ 128 + 3 * V5z.Assemble.hw ^ 128 +
+        V5z.Assemble.hw ^ 128 + V5z.Assemble.hw ^ 128) :=
+        add_le_add h1 (add_le_add le_rfl (h2.trans (V5z.Assemble.hw_le (by norm_num))))
+    _ = 9 * V5z.Assemble.hw ^ (124 + 4) := by ring
+    _ ≤ V5z.Assemble.hw ^ 124 := V5z.Assemble.c_mul_hw_le 124 4 (by norm_num)
+
+/-- **`zeroKnowledge_unconditional`'s error in closed form**: for `Q ≤ 2^64`,
+`ζ Q ≤ (Q + 2^46) · 2^-119 + (Q + 2^46)² · 2^-195 + 2^-123`, about `2^-73 + Q · 2^-119`. The floor `2^-73` is the
+grinding of `λ` (`PreLam`'s `(Q + 1)` factor, `2^-124` a call, four times in each step's chain) charged on the
+reductions' calls after the tested table's commitment: in `T`'s step these include `W`'s opening and the index's
+opening, about `2^45` calls each (mostly the proofs of work); see `formal/ZK5End/README.md`, "The bound". -/
+theorem zkBound_le (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
+    V5z.StepWT.GlueW.ζW V5z.Assemble.εOneW Q + (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) +
+        εReveal ≤
+      ((Q : ℝ≥0∞) + 2 ^ 46) * ((2 : ℝ≥0∞) ^ 119)⁻¹ + ((Q : ℝ≥0∞) + 2 ^ 46) ^ 2 * ((2 : ℝ≥0∞) ^ 195)⁻¹ +
+        ((2 : ℝ≥0∞) ^ 123)⁻¹ := by
+  have h := V5z.Assemble.steps_le Q hQ
+  have hr := εReveal_le
+  simp only [V5z.Assemble.inv_two_pow] at h hr ⊢
+  calc _ ≤ (((Q : ℝ≥0∞) + 2 ^ 46) * V5z.Assemble.hw ^ 119 + ((Q : ℝ≥0∞) + 2 ^ 46) ^ 2 * V5z.Assemble.hw ^ 195 +
+        V5z.Assemble.hw ^ 125) + V5z.Assemble.hw ^ 124 := add_le_add h hr
+    _ = ((Q : ℝ≥0∞) + 2 ^ 46) * V5z.Assemble.hw ^ 119 + ((Q : ℝ≥0∞) + 2 ^ 46) ^ 2 * V5z.Assemble.hw ^ 195 +
+        (V5z.Assemble.hw ^ 125 + V5z.Assemble.hw ^ 124) := by ring
+    _ ≤ _ := by
+        refine add_le_add le_rfl ?_
+        calc V5z.Assemble.hw ^ 125 + V5z.Assemble.hw ^ 124 ≤ V5z.Assemble.hw ^ 124 + V5z.Assemble.hw ^ 124 :=
+              add_le_add (V5z.Assemble.hw_le (by norm_num)) le_rfl
+          _ = 2 ^ 1 * V5z.Assemble.hw ^ (123 + 1) := by ring
+          _ = V5z.Assemble.hw ^ 123 := V5z.Assemble.two_pow_mul_hw' 123 1
+
 /-- `εfsSim ≤ 2^-160` (`V5z.εfsSim_le`). -/
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
 
@@ -199,6 +242,10 @@ end V5z.End
 /-- info: 'V5z.End.zeroKnowledge_unconditional' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.zeroKnowledge_unconditional
+
+/-- info: 'V5z.End.zkBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms V5z.End.zkBound_le
 
 /-- info: 'V5z.End.contract_iff_verifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
