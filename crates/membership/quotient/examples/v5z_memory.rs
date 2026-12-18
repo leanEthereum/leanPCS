@@ -31,6 +31,27 @@ static LIVE: AtomicUsize = AtomicUsize::new(0);
 static LIVE_PEAK: AtomicUsize = AtomicUsize::new(0);
 static RSS_PEAK: AtomicUsize = AtomicUsize::new(0);
 
+/// Large allocations and frees, `(seconds since start in µs, signed size, address)`, when `LOG_ALLOC` is set.
+const LOG_MIN: usize = 16 << 20;
+static LOG_ON: AtomicBool = AtomicBool::new(false);
+static LOG_LEN: AtomicUsize = AtomicUsize::new(0);
+static LOG: [(AtomicUsize, AtomicUsize, AtomicUsize, AtomicBool); 4096] =
+    [const { (AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0), AtomicBool::new(false)) }; 4096];
+static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+
+fn log(size: usize, ptr: *mut u8, alloc: bool) {
+    if size >= LOG_MIN && LOG_ON.load(Ordering::Relaxed) {
+        let i = LOG_LEN.fetch_add(1, Ordering::Relaxed);
+        if let Some(e) = LOG.get(i) {
+            let t = T0.get().map_or(0, |t| t.elapsed().as_micros() as usize);
+            e.0.store(t, Ordering::Relaxed);
+            e.1.store(size, Ordering::Relaxed);
+            e.2.store(ptr as usize, Ordering::Relaxed);
+            e.3.store(alloc, Ordering::Relaxed);
+        }
+    }
+}
+
 fn grew(by: usize) {
     let now = LIVE.fetch_add(by, Ordering::Relaxed) + by;
     LIVE_PEAK.fetch_max(now, Ordering::Relaxed);
@@ -41,15 +62,20 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         grew(layout.size());
         // SAFETY: the caller's contract.
-        unsafe { bench::Jemalloc.alloc(layout) }
+        let p = unsafe { bench::Jemalloc.alloc(layout) };
+        log(layout.size(), p, true);
+        p
     }
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         grew(layout.size());
         // SAFETY: the caller's contract.
-        unsafe { bench::Jemalloc.alloc_zeroed(layout) }
+        let p = unsafe { bench::Jemalloc.alloc_zeroed(layout) };
+        log(layout.size(), p, true);
+        p
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         LIVE.fetch_sub(layout.size(), Ordering::Relaxed);
+        log(layout.size(), ptr, false);
         // SAFETY: the caller's contract.
         unsafe { bench::Jemalloc.dealloc(ptr, layout) }
     }
@@ -59,8 +85,11 @@ unsafe impl GlobalAlloc for Counting {
         } else {
             LIVE.fetch_sub(layout.size() - new, Ordering::Relaxed);
         }
+        log(layout.size(), ptr, false);
         // SAFETY: the caller's contract.
-        unsafe { bench::Jemalloc.realloc(ptr, layout, new) }
+        let p = unsafe { bench::Jemalloc.realloc(ptr, layout, new) };
+        log(new, p, true);
+        p
     }
 }
 
@@ -151,6 +180,8 @@ impl<S: tracing::Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Memory {
 }
 
 fn main() {
+    T0.get_or_init(Instant::now);
+    LOG_ON.store(std::env::var_os("LOG_ALLOC").is_some(), Ordering::Relaxed);
     let max_depth = std::env::var("DEPTH").ok().and_then(|d| d.parse().ok()).unwrap_or(3);
     let layer = Memory {
         start: Instant::now(),
@@ -219,6 +250,12 @@ fn main() {
     let hex: String = digest(&proved.proof, &openings).iter().map(|b| format!("{b:02x}")).collect();
     println!("proof digest (with openings): {hex}");
     println!("peak rss (getrusage): {:.2} GiB", bench::peak_rss_bytes() as f64 / f64::powi(1024.0, 3));
+    if LOG_ON.swap(false, Ordering::Relaxed) {
+        for e in LOG.iter().take(LOG_LEN.load(Ordering::Relaxed).min(LOG.len())) {
+            let (t, size, at, alloc) = (e.0.load(Ordering::Relaxed), e.1.load(Ordering::Relaxed), e.2.load(Ordering::Relaxed), e.3.load(Ordering::Relaxed));
+            println!("alloc {:>9.6} {} {:>8.1} MiB at {:#x}", t as f64 * 1e-6, if alloc { "+" } else { "-" }, size as f64 / (1 << 20) as f64, at);
+        }
+    }
     let mut lines = layer.lines.lock().unwrap().clone();
     lines.sort();
     for line in &lines {

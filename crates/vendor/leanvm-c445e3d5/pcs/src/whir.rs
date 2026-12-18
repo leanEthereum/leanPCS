@@ -56,7 +56,9 @@
 // Added here, for memory, every proof unchanged: the commitments encoded one replica at a time keep the lanes that
 // are zero but at a few runs compact between the sweeps (`AdditiveNttF64::compact_lanes`,
 // `encode_two_sweep_compact_with`; the membership prover's `T`, whose 36 partner lanes take 2^-9 of their words), in
-// a work buffer the workers map (`work_buffer`); test `compact_lanes_commit_the_codeword`.
+// a work buffer the workers map (`work_buffer`), or the caller's, which it gets back (`commit_tree_into`,
+// `commit_tree_skipping_into`); test `compact_lanes_commit_the_codeword`. And an opening that owns its committed
+// message and level-0 tree, freed once its level-0 queries are answered (`recursive_prover_with_lane_tensors_owned`).
 
 //! WHIR with `K = GF(2)[x]/(x^64+x^4+x^3+x+1)` and
 //! `E = K[y]/(y^3+y+1)`.
@@ -255,6 +257,19 @@ pub fn commit_tree_in(
     log_inv_rate: usize,
     scratch: Vec<F64>,
 ) -> (Commitment, Vec<Hash>) {
+    let mut work = scratch;
+    commit_tree_into(message, log_n, log_batch_size, log_inv_rate, &mut work)
+}
+
+/// [`commit_tree_in`], its encoding buffer left in `work` for the caller's next use (its pages mapped). [Added
+/// here.]
+pub fn commit_tree_into(
+    message: &[F64],
+    log_n: usize,
+    log_batch_size: usize,
+    log_inv_rate: usize,
+    work: &mut Vec<F64>,
+) -> (Commitment, Vec<Hash>) {
     let (n_lanes, log_rows) = lane_shape(message, log_n, log_batch_size, log_inv_rate);
     let k_code = log_rows + log_inv_rate;
     let tree = merkle::MerkleBuilder::new(1usize << k_code, n_lanes, 1usize << log_batch_size);
@@ -271,15 +286,15 @@ pub fn commit_tree_in(
         let on_rows = |row: usize, rows: &[F64]| tree.absorb(row, rows);
         let lanes: Vec<&[F64]> = message.chunks_exact(1 << log_rows).collect();
         let compact = tracing::info_span!("compact lanes").in_scope(|| ntt.compact_lanes(&lanes, log_inv_rate));
-        let mut work = work_buffer(scratch, compact.as_ref().map_or(message.len(), |c| c.replica_len));
+        *work = work_buffer(std::mem::take(work), compact.as_ref().map_or(message.len(), |c| c.replica_len));
         if let Some(compact) = &compact
-            && ntt.encode_two_sweep_compact_with(&mut work, &lanes, compact, log_inv_rate, &on_rows)
+            && ntt.encode_two_sweep_compact_with(work, &lanes, compact, log_inv_rate, &on_rows)
         {
             return;
         }
-        work = work_buffer(work, message.len());
+        *work = work_buffer(std::mem::take(work), message.len());
         if ntt.encode_two_sweep_with(
-            &mut work,
+            work,
             message,
             MsgLayout::LaneMajor,
             n_lanes,
@@ -293,7 +308,7 @@ pub fn commit_tree_in(
             n_lanes,
             log_rows,
             log_inv_rate,
-            work,
+            std::mem::take(work),
             |replica, ntt, buffer| {
                 let first = replica << log_rows;
                 ntt.encode_interleaved_in_place_with(buffer, n_lanes, 0, &|row, rows| tree.absorb(first + row, rows));
@@ -483,14 +498,27 @@ pub fn commit_tree_skipping_in(
     zero: &[bool],
     scratch: Vec<F64>,
 ) -> (Commitment, Vec<Hash>) {
+    let mut work = scratch;
+    commit_tree_skipping_into(message, log_n, log_batch_size, log_inv_rate, zero, &mut work)
+}
+
+/// [`commit_tree_skipping_in`], its encoding buffer left in `work` for the caller's next use (its pages mapped).
+/// [Added here.]
+pub fn commit_tree_skipping_into(
+    message: &[F64],
+    log_n: usize,
+    log_batch_size: usize,
+    log_inv_rate: usize,
+    zero: &[bool],
+    work: &mut Vec<F64>,
+) -> (Commitment, Vec<Hash>) {
     let (n_lanes, log_rows) = lane_shape(message, log_n, log_batch_size, log_inv_rate);
     let Some(blocks) = nonzero_blocks(message, log_rows, zero) else {
-        return commit_tree_in(message, log_n, log_batch_size, log_inv_rate, scratch);
+        return commit_tree_into(message, log_n, log_batch_size, log_inv_rate, work);
     };
     let k_code = log_rows + log_inv_rate;
     let tree = merkle::MerkleBuilder::new(1usize << k_code, n_lanes, 1usize << log_batch_size);
     let spread = Spread::new(&blocks, n_lanes);
-    let mut work = scratch;
     let encoded = tracing::info_span!(
         "NTT",
         kind = "base encode by replica",
@@ -502,17 +530,17 @@ pub fn commit_tree_skipping_in(
         let ntt = AdditiveNttF64::standard(k_code);
         // The nonzero blocks' compact lanes kept compact between the sweeps.
         if let Some(compact) = ntt.compact_lanes(&spread.slices, log_inv_rate) {
-            work = work_buffer(std::mem::take(&mut work), compact.replica_len);
-            if ntt.encode_two_sweep_compact_with(&mut work, &spread.slices, &compact, log_inv_rate, &on_rows) {
+            *work = work_buffer(std::mem::take(work), compact.replica_len);
+            if ntt.encode_two_sweep_compact_with(work, &spread.slices, &compact, log_inv_rate, &on_rows) {
                 return true;
             }
         }
-        work = work_buffer(std::mem::take(&mut work), blocks.len() << log_rows);
-        ntt.encode_two_sweep_blocks_with(&mut work, &spread.slices, log_inv_rate, &on_rows)
+        *work = work_buffer(std::mem::take(work), blocks.len() << log_rows);
+        ntt.encode_two_sweep_blocks_with(work, &spread.slices, log_inv_rate, &on_rows)
     });
     if !encoded {
         // The caller's buffer handed on, its pages already mapped.
-        return commit_tree_in(message, log_n, log_batch_size, log_inv_rate, work);
+        return commit_tree_into(message, log_n, log_batch_size, log_inv_rate, work);
     }
     let merkle_tree = tracing::info_span!("Merkle").in_scope(|| tree.finish());
     let root = *merkle_tree.last().expect("merkle tree non-empty");
@@ -2915,6 +2943,37 @@ pub fn recursive_prover_with_lane_tensors_batch(
     for (job, (sc_prover, r_lane_fold)) in jobs.iter_mut().zip(started) {
         after_lane_rounds(config, log_n, witness, sc_prover, r_lane_fold, l0_rows, l0_tree, lean_bytes, job.ps);
     }
+}
+
+/// [`recursive_prover_with_lane_tensors_batch`] of one job, given its committed message and level-0 tree to own:
+/// they are freed as soon as the level-0 queries are answered (after level 1's commitment and before the deeper
+/// levels' commitments), for a caller that reads them no more. The same proof. [Added here.]
+#[allow(clippy::too_many_arguments)]
+pub fn recursive_prover_with_lane_tensors_owned(
+    config: &ProverConfig,
+    log_n: usize,
+    witness: impl AsRef<[F64]>,
+    weight: &[LaneTensor],
+    known: &[Option<&[F192]>],
+    mut job: LaneJob<'_>,
+    l0_codeword: Option<&KeptCodeword>,
+    zero_lanes: Option<&[bool]>,
+    l0_tree: impl AsRef<[Hash]>,
+) {
+    let l0_rows = match l0_codeword {
+        Some(kept) => L0Rows::Kept(&kept.words, kept.skipped.as_deref()),
+        None => L0Rows::Encoded(zero_lanes),
+    };
+    let (_, lane_block) = l0_shape(config, log_n, witness.as_ref().len(), l0_rows, l0_tree.as_ref().len());
+    let (sc_prover, r_lane_fold) = {
+        let _span = tracing::info_span!("Sumcheck").entered();
+        let jobs = std::slice::from_mut(&mut job);
+        tensor_lane_rounds(witness.as_ref(), lane_block, config.initial_k, weight, known, jobs, zero_lanes)
+            .pop()
+            .expect("one job")
+    };
+    let lean_bytes = lean_ligero_bytes();
+    after_lane_rounds(config, log_n, witness, sc_prover, r_lane_fold, l0_rows, l0_tree, lean_bytes, job.ps);
 }
 
 /// The rows of the L0 codeword at `positions` (in order, repeats allowed): read from the kept codeword, else encoded

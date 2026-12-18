@@ -55,9 +55,16 @@ pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
     pcs_claim::commit(words, keep_codeword)
 }
 
-/// [`commit`] of fresh words ([`pcs_claim::FreshWords`]: zero but where written), every lane kept.
-pub fn commit_fresh(words: pcs_claim::FreshWords, keep_codeword: bool) -> Committed {
-    pcs_claim::commit_fresh(words, keep_codeword)
+/// [`commit`], the encoding buffer in `scratch`'s allocation when that holds it, left there for the caller's next
+/// use (`pcs_claim::commit_in`).
+pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
+    pcs_claim::commit_in(words, keep_codeword, scratch)
+}
+
+/// [`commit`] of fresh words ([`pcs_claim::FreshWords`]: zero but where written), every lane kept, the encoding
+/// buffer as [`commit_in`]'s.
+pub fn commit_fresh(words: pcs_claim::FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
+    pcs_claim::commit_fresh(words, keep_codeword, scratch)
 }
 
 /// The table's multilinear at `point`: of the `2^n` words (`n = point.len()`) whose leading whole lanes are `words`
@@ -75,6 +82,23 @@ pub fn evaluate(words: &[F64], point: &[F192]) -> F192 {
 pub(crate) fn open(committed: &Committed, claim: &Claim, codeword: Codeword) -> Proof {
     let claim = Commitment::of(committed).pcs_claim(claim);
     pcs_claim::open(committed.words(), committed, &claim, codeword)
+}
+
+/// [`open`] of the commitment's one claim, the commitment taken: its words and tree are freed as soon as the opening
+/// is done with them (`pcs_claim::open_owned`). Crate-private, as [`open`] is.
+pub(crate) fn open_once(committed: Committed, claim: &Claim) -> Proof {
+    let claim = Commitment::of(&committed).pcs_claim(claim);
+    committed.open_once(&claim)
+}
+
+/// [`open_once`] of a commitment whose words are given apart (made again for the opening: `W`'s).
+pub(crate) fn open_owned(words: Vec<F64>, committed: pcs_claim::Commitment, claim: &Claim) -> Proof {
+    let claim = Commitment {
+        root: committed.root,
+        ood: committed.ood,
+    }
+    .pcs_claim(claim);
+    pcs_claim::open_owned(words, committed, &claim)
 }
 
 /// Check an opening of `claim` against `commitment`.

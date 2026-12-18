@@ -182,7 +182,7 @@ fn whole(words: &[F64], n: usize) -> Vec<F64> {
 fn truth(index: &Index, proved: &Proved) -> [bool; 3] {
     let c = &proved.claims;
     [
-        (proved.tables.witness.words(), &c.witness),
+        (&proved.tables.witness_words()[..], &c.witness),
         (index.wiring(), &c.wiring),
         (proved.tables.table.words(), &c.copy),
     ]
@@ -252,7 +252,7 @@ fn claims_hold_for_a_witness() {
         [proved.commitments.witness.ood, proved.commitments.table.ood]
     );
     let log_rows = s.circuit.log_rows;
-    let witness_words = proved.tables.witness.words().to_vec();
+    let witness_words = proved.tables.witness_words();
     let openings = open(proved.tables, &proved.claims, &s.index);
     assert_eq!(
         verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &openings),
@@ -303,7 +303,7 @@ fn the_tables_are_laid_out() {
     let np = 1usize << (m - 1);
 
     // W: the data words are the columns' coefficients (ũ's top one, coefficient n' − 1, in place).
-    let w = whole(proved.tables.witness.words(), m + 2);
+    let w = whole(&proved.tables.witness_words(), m + 2);
     // Below the padding rows the columns are the cells'.
     let used = 2 * s.circuit.used_rows;
     let data: Vec<F64> = (0..2 * np).map(|j| w[pcs_claim::mask::data_index(m + 2, j)]).collect();
