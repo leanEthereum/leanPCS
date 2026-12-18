@@ -72,3 +72,4 @@ import ZK5End.AdaptCutBadR
 import ZK5End.CutGame
 import ZK5End.CutHist
 import ZK5End.CutGoodV
+import ZK5End.CutView
