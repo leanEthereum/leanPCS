@@ -32,3 +32,4 @@ import ZK5End.AdaptCutFib
 import ZK5End.AdaptCutSwap
 import ZK5End.StepWTCost
 import ZK5End.CostFlagAxioms
+import ZK5End.AdaptCutStatic
