@@ -104,9 +104,21 @@ pub struct PcsClaim {
 }
 
 impl PcsClaim {
-    /// The claim as `lean_pcs_verifier` has it.
+    /// Its `n` and its point agree: a point of `n` coordinates. [`verify_claim`] and [`first_level_rows`] reject a
+    /// claim that is not; the functions that encode it ([`Self::reference`], [`Self::encode`], [`Self::payload`],
+    /// [`seed`]) panic on it.
+    pub fn is_consistent(&self) -> bool {
+        self.point.len() == self.n as usize
+    }
+
+    /// The claim as `lean_pcs_verifier` has it. Panics unless [`Self::is_consistent`].
     pub fn reference(&self) -> lean_pcs_verifier::PcsClaim {
-        assert_eq!(self.point.len(), self.n as usize, "a point of n coordinates");
+        assert!(
+            self.is_consistent(),
+            "a PcsClaim of n = {} with a point of {} coordinates",
+            self.n,
+            self.point.len()
+        );
         lean_pcs_verifier::PcsClaim {
             commitment: lean_pcs_verifier::Commitment {
                 root: lean_pcs_verifier::Digest(self.root),
@@ -142,8 +154,11 @@ impl PcsClaim {
 
     /// The claim whose fields a contract holds as these words (`evm_link::LeanClaim`): the root's first 32 bytes, a
     /// word whose top 8 bytes are its last 8, each element's word (its top 64 bits zero, its low 24 bytes
-    /// [`crate::element_bytes`]; the answer's top 64 bits may be the root's last 8 bytes instead).
+    /// [`crate::element_bytes`]; the answer's top 64 bits may be the root's last 8 bytes instead). Panics on words no
+    /// claim has: a point of more than 255 coordinates (`n` is one byte), an element's top 64 bits not zero.
     pub fn of_words(words: &evm_link::LeanClaim<[u8; 32]>) -> Self {
+        let n = u8::try_from(words.point.len())
+            .unwrap_or_else(|_| panic!("a claim's point of {} coordinates: n is one byte", words.point.len()));
         let element = |w: &[u8; 32]| {
             assert!(w[..8].iter().all(|&b| b == 0), "an element's top 64 bits are zero");
             crate::element_of(w[8..].try_into().expect("24 bytes"))
@@ -156,7 +171,7 @@ impl PcsClaim {
             ood[..8].fill(0);
         }
         Self {
-            n: words.point.len() as u8,
+            n,
             root,
             ood: element(&ood),
             point: words.point.iter().map(element).collect(),
@@ -328,6 +343,7 @@ fn check_claim(commitment: &Commitment, claim: &PcsClaim) {
         claim.n as usize == commitment.n && claim.root == commitment.root && claim.ood == commitment.ood,
         "a claim on this commitment"
     );
+    assert!(claim.is_consistent(), "a claim's point of n = {} coordinates", claim.n);
 }
 
 /// [`open`] of each of `claims`, all on `commitment` of `words`: each proof is the one [`open`] gives it alone, but
@@ -439,7 +455,7 @@ pub fn verify(claim_bytes: &[u8], proof: &[u8]) -> bool {
 
 /// [`verify`] of a claim, with the reference verifier's error.
 pub fn verify_claim(claim: &PcsClaim, proof: &[u8]) -> Result<(), leanvm_verifier::VerifierError> {
-    if !(MIN_VARIABLES..=MAX_VARIABLES).contains(&(claim.n as usize)) || claim.point.len() != claim.n as usize {
+    if !(MIN_VARIABLES..=MAX_VARIABLES).contains(&(claim.n as usize)) || !claim.is_consistent() {
         return Err(leanvm_verifier::VerifierError::WhirShape);
     }
     lean_pcs_verifier::verify_at_rate(&claim.reference(), LOG_INV_RATE, proof)
@@ -448,9 +464,13 @@ pub fn verify_claim(claim: &PcsClaim, proof: &[u8]) -> Result<(), leanvm_verifie
 /// What an opening of `claim` shows of the committed words at its first level: its query positions (in the order
 /// drawn, repeats kept) and the row of `64` words it opens at each (the codeword's lanes, the last first), read off
 /// `proof` by replaying its transcript to them (nothing checked). For tests of what the openings reveal. `None` if
-/// the proof is too short.
+/// the proof is too short, or the claim is not one leanPCS opens (`n` outside its tables, or a point of other than `n`
+/// coordinates).
 pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, Vec<Vec<F64>>)> {
     let n = claim.n as usize;
+    if !(MIN_VARIABLES..=MAX_VARIABLES).contains(&n) || !claim.is_consistent() {
+        return None;
+    }
     let shape = config(n);
     let [iv, public_input] = seed(claim).map(|words| {
         let mut digest = [0u8; 32];
