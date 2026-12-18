@@ -17,7 +17,7 @@ program does not end before it. WHIR's verifier program does so at its first lev
 namespace WhirView
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Prover
+open LeanVM.Protocol.Verifier LeanVM.Prover PcsQuotient
 
 set_option autoImplicit false
 
@@ -121,5 +121,52 @@ theorem noQ_sampleQueriesAux (depth : ℕ) (hd : 1 ≤ 192 / depth) :
       have := Nat.min_le_right (192 / depth) rem
       have := Nat.le_min.2 ⟨hd, Nat.one_le_iff_ne_zero.2 h0⟩
       omega
+
+/-! ## WHIR's first level -/
+
+/-- **WHIR's first level opens the table first**, at its query count of positions. -/
+theorem reach0_whirLevelsT (logN laneFolds : ℕ) (B : List E → E) (level : Whir.Level) (rest : List Whir.Level)
+    (s : WhirStateT) (hr : 1 ≤ level.logInvRate) (hb : logN + level.logInvRate ≤ 192) :
+    Reach0 level.queries (whirLevelsT logN laneFolds B 0 (level :: rest) s) := by
+  rw [whirLevelsT]
+  refine Reach0.bind' (noQ_foldRoundsT _ _ _) (fun x _ ↦ ?_)
+  rcases x with ⟨s', lf⟩
+  have hd : 1 ≤ 192 / (logN - s'.folds.length + level.logInvRate) :=
+    (Nat.le_div_iff_mul_le (by omega)).2 (by omega)
+  rcases rest with _ | ⟨next, rest'⟩
+  · dsimp only
+    refine Reach0.bind' (noQ_readScalars _) (fun residual _ ↦ ?_)
+    refine Reach0.bind' (R := fun _ ↦ True) trivial (fun y _ ↦ ?_)
+    refine Reach0.bind' (R := fun _ ↦ True) trivial (fun _ _ ↦ ?_)
+    refine Reach0.bind' (noQ_sampleQueriesAux _ hd _ _ le_rfl) (fun qs hqs ↦ ?_)
+    refine Reach0.bind' (R := fun _ ↦ True) (fun _ ↦ trivial) (fun lam _ ↦ ?_)
+    exact Reach0.bind (Prog.queryOpenings 0 qs) ⟨rfl, hqs⟩
+  · dsimp only
+    refine Reach0.bind' (R := fun _ ↦ True) trivial (fun _ _ ↦ ?_)
+    refine Reach0.bind' (noQ_sampleChallenges _) (fun z _ ↦ ?_)
+    refine Reach0.bind' (R := fun _ ↦ True) (fun _ ↦ trivial) (fun v _ ↦ ?_)
+    refine Reach0.bind' (noQ_sumcheckRoundPoly 3 _ none) (fun i₀ _ ↦ ?_)
+    refine Reach0.bind' (R := fun _ ↦ True) trivial (fun y _ ↦ ?_)
+    refine Reach0.bind' (R := fun _ ↦ True) trivial (fun _ _ ↦ ?_)
+    refine Reach0.bind' (noQ_sampleQueriesAux _ hd _ _ le_rfl) (fun qs hqs ↦ ?_)
+    refine Reach0.bind' (R := fun _ ↦ True) (fun _ ↦ trivial) (fun lam _ ↦ ?_)
+    exact Reach0.bind (Prog.queryOpenings 0 qs) ⟨rfl, hqs⟩
+
+/-- **The opening's verifier program opens the table first, at `q0 n` positions.** -/
+theorem reach0_verifyStackedOpening (n : ℕ) (cl : List StackClaim) (hadm : Whir.Admissible n logInvRate)
+    (hn : n ≤ 64) : Reach0 (q0 n) (verifyStackedOpening n logInvRate cl) := by
+  obtain ⟨q₀, rest, hc, -⟩ := Whir.Complete.exists_ladder hadm
+  have hq : q0 n = q₀ := by unfold q0; rw [hc]
+  rw [hq]
+  unfold verifyStackedOpening
+  refine Reach0.bind' (R := fun _ ↦ True) (fun _ ↦ trivial) (fun lam _ ↦ ?_)
+  rw [verifyWhir_eq_target]
+  unfold verifyWhirT
+  simp only [hc, Verifier.liftOption, Prog.bind_eq, Prog.bind]
+  refine Reach0.bind' (noQ_sumcheckRoundPoly 3 _ none) (fun quad _ ↦ ?_)
+  refine reach0_whirLevelsT n _ _ (⟨_, _, q₀⟩ : Whir.Level) rest _ ?_ ?_
+  · exact Nat.le_refl 1
+  · show n + 1 ≤ 192
+    omega
 
 end WhirView
