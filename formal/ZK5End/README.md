@@ -245,3 +245,14 @@ simulator's phase). WP-O's `Zk5FS` bounds the phase **with uniform roots over th
 tree over fresh leaf digests, `simCommitPre`, under `progOracle` with no programmed edge yet): a bridge from that phase
 to `challengePhase5` (the root a fresh permutation output, as a tracked query) is needed before `PhaseGood5` follows
 at `εSinK + εfs5 +` the out-of-domain points' bad mass.
+
+**`NoConfBoundW`, discharged** (`ZK5End.NoConfW`): in `W`'s step, `T`'s programmed leaves (`vOf`) conflict with the
+run's edges or `W`'s programmed ones with probability at most `κW Q = (Q + cW)(2^23 · |E| · c64^17 + 2^23 · 8 · c64^8)`
+(`κW_le`: `≤ (Q + 2^48) · 2^-485`), `noConfBoundW : NoConfBoundW qoT κW`. A conflict is a chain answer's capacity
+(lanes `17 … 24`) on an edge, or a leaf's first block on an edge's input (`conf_cases`). The capacities are deferred:
+XORing a uniform shift into one chain answer's capacity keeps the chain answers' law and digests, so the run's law
+(`run_shift`: `tCommit_deq`, the congruence `bodyX_deq` and the naturality `bodyX_map`); averaged over the shift, `2 · L ·
+2^-512` an answer (`capBad_le`). The fake table is drawn last (`bodyX_bindK`), its mask uniform up to the answer's
+`2^192` values and every leaf's first block onto `K^17` from it (`blockFreeT`): `L · 2^192 · 2^-1088` a leaf
+(`startBad_le`). **`stepW_closed`**: `StepW (fun Q ↦ epsW ε κW (4 Q + QrWT) + δT)` from `C5.WiringCheck5` and
+`AdaptOne wLayout goodW ε` alone.
