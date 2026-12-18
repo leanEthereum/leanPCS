@@ -267,3 +267,21 @@ an edge whose input is an opened leaf's (`revOpen`) first input with probability
 **`startBoundW_of_prover : ProverStartT δ → StartBoundW (ρW δ)`**, `ρW δ Lb = Lb · 2^23 · |E| · c64^17 + δ Lb`
 (`ρW_le`: `≤ Lb · 2^-873 + δ Lb`; `κW_ρW_le`: `κW (ρW δ) Q ≤ δ (Q + cW) + (Q + 2^48) (2^-873 + 2^-486)`), and
 **`stepW_closed'`**: `StepW` from `C5.WiringCheck5`, `AdaptOne wLayout goodW ε` and `ProverStartT δ` (`δ` monotone).
+
+**`ProverStartT`, toward a proof** (`ZK5End.ProverTracked`, `ProverStart`, `ProverStartPat`):
+
+- **The prover's run with tracked queries** (`V5z.Tracked`): `runF P fuel prog S sp cs`, mumbai's `runFrom` as an
+  `FProg` (`EndToEnd/ZK/PcsFresh.lean`), every permutation call a tracked query (the sponge's duplexings `duplexF`,
+  `absorbSF`, `squeezeSF`; the nonce search `powStepF`, `searchF`, `findNonceF`; the Merkle trees' Keccak-256 blocks
+  `buildTreeF`), but the proof-of-work step repeated after a successful search (a `.step`). **`interpWith_runF`**:
+  `interpWith P (runF P …) = runFrom P …` for every `P`; the pieces and the coins' steps (`readsF`, `sampleF`,
+  `laneRoundsF`, `samplesF`, `queriesF`) likewise. **`proveClaimWith_split_lam`**: the opening is `prefixP` (the
+  claim's sponge, the root's halves, the out-of-domain point, `λ`: no table read), then `interpWith P (restF P …)`.
+- **`tOpenRun_split`**, **`tOpenRun_swap`**: `T`'s opening before its leaves is the fake table, `prefixP simPerm`, the
+  tracked rest; in distribution, the fake table may be drawn after the prefix.
+- **B1, the calls of fixed shape** (`ProverStartPat`): a duplexing with at most three scalars pending fixes at least
+  `7` of lanes `0 … 16` (`duplexInput_matches`, `duplexPats`), a Merkle parent's block lanes `8 … 16`
+  (`nodeBlock_matches`); a leaf's first input matching a pattern of `k` lanes has mass `|E| · c64^k`
+  (`prEvent_start_lanes_le`, `prEvent_row_pat`); **`prEvent_tableBadPat`**: some leaf of `T` matches a duplexing's,
+  a parent's or the degenerate pattern (`degPat`) with probability at most `εPat ≤ 2^-228`;
+  `prEvent_fakeTable_fixed`: a leaf's first input among `|l|` inputs fixed before the table, `|l| · 2^23 · 2^-896`.

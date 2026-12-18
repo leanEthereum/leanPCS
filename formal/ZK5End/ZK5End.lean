@@ -74,6 +74,7 @@ import ZK5End.SimCoins
 import ZK5End.AdaptCutOod
 import ZK5End.SimCoinsPre
 import ZK5End.SimCoinsGrind
-import ZK5End.RankFirstMsg
 import ZK5End.SimBridge
 import ZK5End.RankGood
+import ZK5End.IdealPre
+import ZK5End.PostLamTail

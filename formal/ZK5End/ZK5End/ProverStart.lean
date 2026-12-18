@@ -57,6 +57,26 @@ theorem tOpenRun_split (th : TH) (cT : Commitment) (clT : Claim) :
   rw [← proveClaimWith_simPerm, V5z.Tracked.proveClaimWith_split_lam, bind_assoc]
   rfl
 
+/-- **The fake table's draw leaves the state alone.** -/
+theorem indep_fakeTable (L : V5zCore.Layout) (claim : Claim) (z : List E) (o : E) :
+    PcsQuotient.EndToEnd.StateIndep (liftSim (fakeTable L claim z o))
+      ((fun r ↦ (L.table (fakeData L claim.point claim.value)
+        (fixMask L (fakeData L claim.point claim.value) z o r)).toArray) <$> wordsDist L.maskDim) := fun s ↦ by
+  rw [run_fakeTable, Functor.map_map]
+
+/-- **The table drawn after the prefix** (A3, in distribution): the prefix reads no table, so the fake table may be
+drawn after it, just before the tracked rest. -/
+theorem tOpenRun_swap (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) :
+    (tOpenRun th cT clT).run s =ᵈ
+      (V5z.Tracked.prefixP simPerm (rootT th) cT clT >>= fun pre ↦
+        liftSim (fakeTable tLayout clT th.2.2 cT.ood) >>= fun table ↦
+        interpWith simPerm (V5z.Tracked.restF simPerm nonceFuel (treeT th table) table cT clT pre) >>= fun oT ↦
+        pure (table, oT)).run s := by
+  rw [tOpenRun_split]
+  exact swap_indep (indep_fakeTable tLayout clT th.2.2 cT.ood) _
+    (fun table pre ↦ interpWith simPerm (V5z.Tracked.restF simPerm nonceFuel (treeT th table) table cT clT pre) >>=
+      fun oT ↦ pure (table, oT)) s
+
 /-! ### (C) A leaf's first block on `k` lanes -/
 
 /-- **The restriction to `k` of the `17` words**, onto when the positions are distinct. -/
@@ -142,6 +162,10 @@ end V5z.StepWT.GlueW
 /-- info: 'V5z.StepWT.GlueW.tOpenRun_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms V5z.StepWT.GlueW.tOpenRun_split
+
+/-- info: 'V5z.StepWT.GlueW.tOpenRun_swap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms V5z.StepWT.GlueW.tOpenRun_swap
 
 /-- info: 'V5z.StepWT.GlueW.prEvent_start_lanes_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
