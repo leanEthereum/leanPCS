@@ -65,7 +65,9 @@
 // challenge, a proof of work before each fold challenge (`ProverConfig::fold_grinding_bits`), no introduction
 // messages (the level's claims glued into the next round's message), and the last level's queries opened with no
 // batching challenge, the tail sumcheck on the weight before them. The same kernels, memory and proofs otherwise;
-// leanVM `c445e3d5`'s proofs are unchanged.
+// leanVM `c445e3d5`'s proofs are unchanged. And, for memory, every proof unchanged: an opening told that its level-0
+// tree's leaf digests were released (`l0_leaves` false: `crates/pcs_claim`'s leanPCS commitments) encodes the rows of
+// the leaves whose digests it sends with the queried ones, and hashes them.
 
 //! WHIR with `K = GF(2)[x]/(x^64+x^4+x^3+x+1)` and
 //! `E = K[y]/(y^3+y+1)`.
@@ -301,21 +303,17 @@ pub fn commit_tree_into<H: TreeHash>(
         let on_rows = |row: usize, rows: &[F64]| tree.absorb(row, rows);
         let lanes: Vec<&[F64]> = message.chunks_exact(1 << log_rows).collect();
         let compact = tracing::info_span!("compact lanes").in_scope(|| ntt.compact_lanes(&lanes, log_inv_rate));
-        *work = work_buffer(std::mem::take(work), compact.as_ref().map_or(message.len(), |c| c.replica_len));
+        *work = work_buffer(
+            std::mem::take(work),
+            compact.as_ref().map_or(message.len(), |c| c.replica_len),
+        );
         if let Some(compact) = &compact
             && ntt.encode_two_sweep_compact_with(work, &lanes, compact, log_inv_rate, &on_rows)
         {
             return;
         }
         *work = work_buffer(std::mem::take(work), message.len());
-        if ntt.encode_two_sweep_with(
-            work,
-            message,
-            MsgLayout::LaneMajor,
-            n_lanes,
-            log_inv_rate,
-            &on_rows,
-        ) {
+        if ntt.encode_two_sweep_with(work, message, MsgLayout::LaneMajor, n_lanes, log_inv_rate, &on_rows) {
             return;
         }
         each_replica(
@@ -591,8 +589,8 @@ pub fn commit_skipping<H: TreeHash>(
         // before the second reads a tile; when it declines the shape, nothing reads the buffer.
         let mut codeword = unsafe { primitives::uninit_vec::<F64>(blocks.len() << k_code) };
         let on_rows = |row: usize, rows: &[F64]| spread.absorb(&tree, row, rows);
-        let encoded =
-            tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = blocks.len()).in_scope(|| {
+        let encoded = tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = blocks.len())
+            .in_scope(|| {
                 AdditiveNttF64::standard(k_code).encode_two_sweep_blocks_into(
                     &mut codeword,
                     &spread.slices,
@@ -632,8 +630,13 @@ pub fn encoded_rows_skipping(
         return encoded_rows(message, log_n, log_batch_size, log_inv_rate, positions);
     };
     let k_code = log_rows + log_inv_rate;
-    let _span =
-        tracing::info_span!("NTT", kind = "base re-encode", log_domain = k_code, lanes = blocks.len()).entered();
+    let _span = tracing::info_span!(
+        "NTT",
+        kind = "base re-encode",
+        log_domain = k_code,
+        lanes = blocks.len()
+    )
+    .entered();
     let mut wanted = positions.to_vec();
     wanted.sort_unstable();
     wanted.dedup();
@@ -646,7 +649,11 @@ pub fn encoded_rows_skipping(
     };
     let k = blocks.len();
     let at = |q: &usize| wanted.binary_search(q).expect("a wanted row");
-    spread_each(positions.iter().map(|q| &found[at(q) * k..(at(q) + 1) * k]), &spread.indices, n_lanes)
+    spread_each(
+        positions.iter().map(|q| &found[at(q) * k..(at(q) + 1) * k]),
+        &spread.indices,
+        n_lanes,
+    )
 }
 
 /// The committed lanes and their log length, checked as [`commit`] checks them.
@@ -1963,7 +1970,10 @@ pub fn dense_lane_inner_products_skipping(
 
 /// Whether `words` are all zero: or-ed 64 at a time (vectored), up to the first nonzero group. [Added here.]
 #[inline]
-#[cfg_attr(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")), allow(dead_code))]
+#[cfg_attr(
+    not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")),
+    allow(dead_code)
+)]
 fn all_zero(words: &[F64]) -> bool {
     words.chunks(64).all(|c| c.iter().fold(0u64, |a, w| a | w.0) == 0)
 }
@@ -2152,7 +2162,10 @@ fn collapse_lanes(
             for &l in &lanes {
                 live[l] = !all_zero(&f[l * block + x0..l * block + x0 + chunk]);
             }
-            packed.iter().map(|p| p.iter().filter(|&&(l, _)| live[l]).copied().collect()).collect()
+            packed
+                .iter()
+                .map(|p| p.iter().filter(|&&(l, _)| live[l]).copied().collect())
+                .collect()
         };
         for s in (x0..x0 + chunk).step_by(STAGE) {
             let n = STAGE.min(x0 + chunk - s);
@@ -2300,7 +2313,10 @@ mod collapse_avx512 {
     pub(super) unsafe fn stage(f: &[F64], block: usize, s: usize, packed: &[(usize, Packed)], out: &mut [F192]) {
         // Once a stage (`STAGE` words of every lane named): the loads below read lane `l`'s words `s .. s + out.len()`.
         assert!(
-            packed.iter().all(|&(l, _)| (l + 1).checked_mul(block).is_some_and(|w| w <= f.len())) && s + out.len() <= block
+            packed
+                .iter()
+                .all(|&(l, _)| (l + 1).checked_mul(block).is_some_and(|w| w <= f.len()))
+                && s + out.len() <= block
         );
         let xor = |a, b| _mm512_xor_si512(a, b);
         for (g, out) in out.as_chunks_mut::<8>().0.iter_mut().enumerate() {
@@ -2949,13 +2965,34 @@ fn recursive_prover<P: WhirTranscript>(
                 ps: &mut *ps,
             }];
             let fold_bits = config.fold_grinding_bits[0];
-            tensor_lane_rounds(message, lane_block, initial_k, fold_bits, weight, known, &mut jobs, l0_rows.zero())
-                .pop()
-                .expect("one job")
+            tensor_lane_rounds(
+                message,
+                lane_block,
+                initial_k,
+                fold_bits,
+                weight,
+                known,
+                &mut jobs,
+                l0_rows.zero(),
+            )
+            .pop()
+            .expect("one job")
         }
     };
     drop(sumcheck_span);
-    after_lane_rounds(config, log_n, witness, sc_prover, r_lane_fold, l0_rows, l0_tree, lean_ligero_bytes(), ps);
+    let lean_bytes = lean_ligero_bytes();
+    after_lane_rounds(
+        config,
+        log_n,
+        witness,
+        sc_prover,
+        r_lane_fold,
+        l0_rows,
+        l0_tree,
+        true,
+        lean_bytes,
+        ps,
+    );
 }
 
 /// [`recursive_prover_with_lane_tensors`] of each of `jobs`, all on one commitment, given some tensors' inner products
@@ -2976,6 +3013,7 @@ pub fn recursive_prover_with_lane_tensors_batch<P: WhirTranscript>(
     l0_codeword: Option<&KeptCodeword>,
     zero_lanes: Option<&[bool]>,
     l0_tree: &[Digest<P>],
+    l0_leaves: bool,
 ) {
     let l0_rows = match l0_codeword {
         Some(kept) => L0Rows::Kept(&kept.words, kept.skipped.as_deref()),
@@ -2985,12 +3023,36 @@ pub fn recursive_prover_with_lane_tensors_batch<P: WhirTranscript>(
     let started = {
         let _span = tracing::info_span!("Sumcheck").entered();
         let fold_bits = config.fold_grinding_bits[0];
-        tensor_lane_rounds(witness, lane_block, config.initial_k, fold_bits, weight, known, jobs, zero_lanes)
+        tensor_lane_rounds(
+            witness,
+            lane_block,
+            config.initial_k,
+            fold_bits,
+            weight,
+            known,
+            jobs,
+            zero_lanes,
+        )
     };
     // One opening after another: a batch's keep their level-1 codewords up to `LEAN_LIGERO_BYTES_IN_TURN`.
-    let lean_bytes = if jobs.len() > 1 { lean_ligero_bytes_in_turn() } else { lean_ligero_bytes() };
+    let lean_bytes = if jobs.len() > 1 {
+        lean_ligero_bytes_in_turn()
+    } else {
+        lean_ligero_bytes()
+    };
     for (job, (sc_prover, r_lane_fold)) in jobs.iter_mut().zip(started) {
-        after_lane_rounds(config, log_n, witness, sc_prover, r_lane_fold, l0_rows, l0_tree, lean_bytes, job.ps);
+        after_lane_rounds(
+            config,
+            log_n,
+            witness,
+            sc_prover,
+            r_lane_fold,
+            l0_rows,
+            l0_tree,
+            l0_leaves,
+            lean_bytes,
+            job.ps,
+        );
     }
 }
 
@@ -3008,6 +3070,7 @@ pub fn recursive_prover_with_lane_tensors_owned<P: WhirTranscript>(
     l0_codeword: Option<&KeptCodeword>,
     zero_lanes: Option<&[bool]>,
     l0_tree: impl AsRef<[Digest<P>]>,
+    l0_leaves: bool,
 ) {
     let l0_rows = match l0_codeword {
         Some(kept) => L0Rows::Kept(&kept.words, kept.skipped.as_deref()),
@@ -3018,12 +3081,32 @@ pub fn recursive_prover_with_lane_tensors_owned<P: WhirTranscript>(
         let _span = tracing::info_span!("Sumcheck").entered();
         let jobs = std::slice::from_mut(&mut job);
         let fold_bits = config.fold_grinding_bits[0];
-        tensor_lane_rounds(witness.as_ref(), lane_block, config.initial_k, fold_bits, weight, known, jobs, zero_lanes)
-            .pop()
-            .expect("one job")
+        tensor_lane_rounds(
+            witness.as_ref(),
+            lane_block,
+            config.initial_k,
+            fold_bits,
+            weight,
+            known,
+            jobs,
+            zero_lanes,
+        )
+        .pop()
+        .expect("one job")
     };
     let lean_bytes = lean_ligero_bytes();
-    after_lane_rounds(config, log_n, witness, sc_prover, r_lane_fold, l0_rows, l0_tree, lean_bytes, job.ps);
+    after_lane_rounds(
+        config,
+        log_n,
+        witness,
+        sc_prover,
+        r_lane_fold,
+        l0_rows,
+        l0_tree,
+        l0_leaves,
+        lean_bytes,
+        job.ps,
+    );
 }
 
 /// The rows of the L0 codeword at `positions` (in order, repeats allowed): read from the kept codeword, else encoded
@@ -3045,7 +3128,11 @@ fn l0_images(
         L0Rows::Kept(codeword, Some(zero)) => {
             let indices: Vec<usize> = (0..n_lanes).filter(|&b| !zero[b]).collect();
             let k = indices.len();
-            spread_each(positions.iter().map(|&q| &codeword[q * k..(q + 1) * k]), &indices, n_lanes)
+            spread_each(
+                positions.iter().map(|&q| &codeword[q * k..(q + 1) * k]),
+                &indices,
+                n_lanes,
+            )
         }
         L0Rows::Encoded(None) => encoded_rows(witness, log_n, initial_k, log_inv_rate_0, positions),
         L0Rows::Encoded(Some(zero)) => {
@@ -3064,6 +3151,7 @@ fn after_lane_rounds<P: WhirTranscript>(
     r_lane_fold: Vec<F192>,
     l0_rows: L0Rows<'_>,
     l0_tree: impl AsRef<[Digest<P>]>,
+    l0_leaves: bool,
     lean_bytes: usize,
     ps: &mut P,
 ) {
@@ -3131,7 +3219,29 @@ fn after_lane_rounds<P: WhirTranscript>(
     let lambda_0 = ps.sample();
     let weights_0 = powers(lambda_0, num_queries_0);
     let span = tracing::info_span!("Open", level = 0).entered();
-    let images_0 = l0_images(config, log_n, witness.as_ref(), l0_rows, &queries_0);
+    // Without the tree's leaf digests (`l0_leaves` false), the rows of the leaves whose digests the opening sends,
+    // encoded with the queried ones and hashed. [Added here.]
+    let siblings = if l0_leaves {
+        Vec::new()
+    } else {
+        fiat_shamir::merkle::leaf_siblings(&queries_0)
+    };
+    let mut images_0 = l0_images(
+        config,
+        log_n,
+        witness.as_ref(),
+        l0_rows,
+        &[&queries_0[..], &siblings[..]].concat(),
+    );
+    let sibling_digests: Vec<Digest<P>> = images_0
+        .split_off(queries_0.len())
+        .iter()
+        .map(|row| {
+            let mut image = vec![0u8; 8 * (num_interleaved_0 - row.len())];
+            image.extend(row.iter().flat_map(|w| w.0.to_le_bytes()));
+            <P::Tree as TreeHash>::hash(&image)
+        })
+        .collect();
     // The committed message is not read again.
     drop(witness);
     // Ordered (dup-possible) rows for the local induce math ...
@@ -3139,18 +3249,24 @@ fn after_lane_rounds<P: WhirTranscript>(
     // ... but the stored proof carries the sorted-unique rows + one octopus over
     // the sorted-unique positions (the verifier re-fans them to ordered).
     let l0_row = row_at(&queries_0, &images_0);
+    let tree_node = fiat_shamir::merkle::tree_nodes(l0_tree.as_ref(), block_len_0);
+    let node = |level: usize, i: usize| match level {
+        0 if !l0_leaves => sibling_digests[siblings.binary_search(&i).expect("a sibling encoded")],
+        _ => tree_node(level, i),
+    };
     if P::LEAN_PCS {
         // leanPCS's level-0 rows are whole leaves: the absent lanes' zeros leading.
-        ps.open(l0_tree.as_ref(), block_len_0, &queries_0, move |q| {
+        ps.open(block_len_0, &queries_0, node, move |q| {
             let row = l0_row(q);
             let mut leaf = vec![F64::ZERO; num_interleaved_0 - row.len()];
             leaf.extend_from_slice(row);
             leaf
         });
     } else {
-        ps.open(l0_tree.as_ref(), block_len_0, &queries_0, move |q| l0_row(q).to_vec());
+        ps.open(block_len_0, &queries_0, node, move |q| l0_row(q).to_vec());
     }
-    drop((images_0, l0_tree));
+    drop(tree_node);
+    drop((images_0, sibling_digests, l0_tree));
     drop(span);
 
     // Induce basis_0 from the L0 opens. The dispatcher picks the sparse-prefix
@@ -3211,7 +3327,8 @@ fn after_lane_rounds<P: WhirTranscript>(
                 let span = tracing::info_span!("Final level").entered();
                 let rows_last: Vec<Vec<F192>> = wtns_prev.rows(&queries_last);
                 let row = row_at(&queries_last, &rows_last);
-                ps.open(&wtns_prev.tree, wtns_prev.block_len, &queries_last, |q| ext_row_words(row(q)));
+                let node = fiat_shamir::merkle::tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+                ps.open(wtns_prev.block_len, &queries_last, node, |q| ext_row_words(row(q)));
                 let n_res = sc_prover.f_ext().len().trailing_zeros() as usize;
                 for _ in 0..n_res {
                     send_quad(ps, &sc_prover.quad);
@@ -3230,7 +3347,8 @@ fn after_lane_rounds<P: WhirTranscript>(
             // verifier fans these to ordered for its last-level induce.
             let rows_last: Vec<Vec<F192>> = wtns_prev.rows(&queries_last);
             let row = row_at(&queries_last, &rows_last);
-            ps.open(&wtns_prev.tree, wtns_prev.block_len, &queries_last, |q| ext_row_words(row(q)));
+            let node = fiat_shamir::merkle::tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+            ps.open(wtns_prev.block_len, &queries_last, node, |q| ext_row_words(row(q)));
             // Tie the last commitment into the running claim through the same
             // intro/glue step as every other level, then finish the remaining
             // sumcheck rounds. This closes on one weight evaluation instead of
@@ -3290,7 +3408,8 @@ fn after_lane_rounds<P: WhirTranscript>(
         // Ordered rows for the local induce; sorted-unique rows + octopus stored.
         let opened_rows_i: Vec<Vec<F192>> = wtns_prev.rows(&queries_i);
         let row = row_at(&queries_i, &opened_rows_i);
-        ps.open(&wtns_prev.tree, wtns_prev.block_len, &queries_i, |q| ext_row_words(row(q)));
+        let node = fiat_shamir::merkle::tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+        ps.open(wtns_prev.block_len, &queries_i, node, |q| ext_row_words(row(q)));
         drop(span);
 
         let sks_vks_i = eval_sk_at_vks(n_next);
@@ -3526,7 +3645,11 @@ mod tests {
     fn compact_lanes_commit_the_codeword() {
         let mut rng = Rng::new(0xC0AC);
         // (log_n, lanes, the zero lanes flagged)
-        for (log_n, n_lanes, flagged) in [(21usize, 64usize, &[][..]), (21, 40, &[3usize, 17][..]), (20, 7, &[][..])] {
+        for (log_n, n_lanes, flagged) in [
+            (21usize, 64usize, &[][..]),
+            (21, 40, &[3usize, 17][..]),
+            (20, 7, &[][..]),
+        ] {
             let lane = 1usize << (log_n - 6);
             // Lane b's pattern: nonzero at the words `j` with `j mod 2^run < 2^head`, or dense, or zero.
             let pattern = |b: usize, j: usize| match b % 7 {
@@ -3539,7 +3662,13 @@ mod tests {
                 _ => j % (1 << 11) < 3,
             };
             let mut message: Vec<F64> = (0..n_lanes * lane)
-                .map(|i| if pattern(i / lane, i % lane) { F64(rng.next_u64()) } else { F64::ZERO })
+                .map(|i| {
+                    if pattern(i / lane, i % lane) {
+                        F64(rng.next_u64())
+                    } else {
+                        F64::ZERO
+                    }
+                })
                 .collect();
             for &b in flagged {
                 message[b * lane..(b + 1) * lane].fill(F64::ZERO);
@@ -3548,7 +3677,10 @@ mod tests {
             let ntt = AdditiveNttF64::standard(log_n - 6 + 1);
             // (Seven lanes on one worker take a single sweep, and nothing is compact.)
             if n_lanes >= 40 {
-                assert!(ntt.compact_lanes(&lanes, 1).is_some(), "log_n={log_n}: some lane is compact");
+                assert!(
+                    ntt.compact_lanes(&lanes, 1).is_some(),
+                    "log_n={log_n}: some lane is compact"
+                );
             }
             let flags: Vec<bool> = (0..n_lanes).map(|b| flagged.contains(&b)).collect();
             let (commitment, data) = commit::<Keccak256>(&message, log_n, 6, 1);
@@ -3556,7 +3688,10 @@ mod tests {
             assert_eq!(lean.root, commitment.root, "log_n={log_n}, lanes={n_lanes}");
             assert_eq!(tree, data.merkle_tree, "log_n={log_n}, lanes={n_lanes}");
             let (skipping, tree) = commit_tree_skipping_in::<Keccak256>(&message, log_n, 6, 1, &flags, Vec::new());
-            assert_eq!(skipping.root, commitment.root, "log_n={log_n}, lanes={n_lanes}, skipping");
+            assert_eq!(
+                skipping.root, commitment.root,
+                "log_n={log_n}, lanes={n_lanes}, skipping"
+            );
             assert_eq!(tree, data.merkle_tree, "log_n={log_n}, lanes={n_lanes}, skipping");
             // The rows an opening encodes again, their compact lanes' first sweep on their nonzero rows alone.
             let positions: Vec<usize> = (0..60)
@@ -3567,7 +3702,11 @@ mod tests {
             let skipped = encoded_rows_skipping(&message, log_n, 6, 1, &flags, &positions);
             for ((row, skipped), &q) in rows.iter().zip(&skipped).zip(&positions) {
                 assert_eq!(row[..], data.codeword[q * n_lanes..(q + 1) * n_lanes], "row {q}");
-                assert_eq!(skipped[..], data.codeword[q * n_lanes..(q + 1) * n_lanes], "row {q}, skipping");
+                assert_eq!(
+                    skipped[..],
+                    data.codeword[q * n_lanes..(q + 1) * n_lanes],
+                    "row {q}, skipping"
+                );
             }
         }
     }
@@ -3580,7 +3719,8 @@ mod tests {
         for (log_msg_cols, log_lanes, log_inv_rate) in [(6usize, 2usize, 1usize), (9, 4, 4), (12, 4, 3)] {
             let poly = rng.ext_vec(1 << (log_msg_cols + log_lanes));
             let ntt = AdditiveNttF64::standard(log_msg_cols + log_inv_rate);
-            let whole = ligero_commit_ext_within::<Keccak256>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, usize::MAX);
+            let whole =
+                ligero_commit_ext_within::<Keccak256>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, usize::MAX);
             let lean = ligero_commit_ext_within::<Keccak256>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, 0);
             assert!(matches!(whole.rows, LigeroRows::Codeword(_)) && matches!(lean.rows, LigeroRows::Message { .. }));
             assert_eq!(lean.tree, whole.tree, "log_msg_cols={log_msg_cols}");
@@ -3699,7 +3839,11 @@ mod tests {
                     .zip(&scales)
                     .map(|(p, s)| LaneTensor {
                         scales: s.clone(),
-                        low: if eq { Low::Eq(p.clone()) } else { Low::Table(build_eq_table_ext(p)) },
+                        low: if eq {
+                            Low::Eq(p.clone())
+                        } else {
+                            Low::Table(build_eq_table_ext(p))
+                        },
                     })
                     .collect()
             };
@@ -3747,6 +3891,7 @@ mod tests {
                 }),
                 None,
                 &pd.merkle_tree,
+                true,
             );
             drop(jobs);
             let actual: Vec<_> = states.into_iter().map(|ps| ps.into_proof()).collect();
@@ -3829,6 +3974,7 @@ mod tests {
                 Some(codeword),
                 codeword.skipped.as_deref(),
                 &pd.merkle_tree,
+                true,
             );
             ps.into_proof()
         };
@@ -3850,7 +3996,13 @@ mod tests {
             for l in [1, 3].into_iter().filter(|&l| l + 1 < n_lanes) {
                 witness[l * lane_block..(l + 1) * lane_block].fill(F64::ZERO);
             }
-            let zero: Vec<bool> = (0..n_lanes).map(|l| witness[l * lane_block..(l + 1) * lane_block].iter().all(|w| w.is_zero())).collect();
+            let zero: Vec<bool> = (0..n_lanes)
+                .map(|l| {
+                    witness[l * lane_block..(l + 1) * lane_block]
+                        .iter()
+                        .all(|w| w.is_zero())
+                })
+                .collect();
             let (_, pd) = commit::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
             let tensors: Vec<LaneTensor> = (0..3)
                 .map(|_| LaneTensor {
@@ -3876,14 +4028,16 @@ mod tests {
                     ps.into_proof()
                 })
                 .collect();
-            let (c, compact, tree) = commit_skipping::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0], &zero);
+            let (c, compact, tree) =
+                commit_skipping::<Keccak256>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0], &zero);
             assert_eq!(tree, pd.merkle_tree);
             assert_eq!(c.root, *pd.merkle_tree.last().expect("a root"));
             // The kept codeword, compact where the shape takes two sweeps, else whole (the lane passes skipping the
             // flagged lanes all the same).
             let sources: [(Option<&KeptCodeword>, Option<&[bool]>); 3] =
                 [(None, None), (None, Some(&zero[..])), (Some(&compact), Some(&zero[..]))];
-            for (codeword, flags) in sources {
+            // [Added here:] with the tree's leaf digests read, and not (the rows of the leaves sent hashed again).
+            for ((codeword, flags), leaves) in sources.into_iter().flat_map(|s| [(s, true), (s, false)]) {
                 let mut states: Vec<ProverState> = labels.iter().map(|l| ProverState::from_label(l)).collect();
                 let mut jobs: Vec<LaneJob<'_>> = states
                     .iter_mut()
@@ -3904,11 +4058,17 @@ mod tests {
                     codeword,
                     flags,
                     &pd.merkle_tree,
+                    leaves,
                 );
                 drop(jobs);
                 let actual: Vec<_> = states.into_iter().map(|ps| ps.into_proof()).collect();
                 let kept = codeword.is_some();
-                assert_eq!(actual, expected, "log_n={log_n}, lanes={n_lanes}, kept={kept}, flags={}", flags.is_some());
+                assert_eq!(
+                    actual,
+                    expected,
+                    "log_n={log_n}, lanes={n_lanes}, kept={kept}, flags={}, leaves={leaves}",
+                    flags.is_some()
+                );
             }
         }
     }

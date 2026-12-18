@@ -19,7 +19,7 @@
 use primitives::field::{F64, F192};
 use primitives::hash::STATE_LANES;
 
-use crate::merkle::{Hash40, TreeHash, opening_bytes};
+use crate::merkle::{Hash40, TreeHash, opening_bytes_of};
 
 /// Scalars a permutation absorbs.
 const RATE_SCALARS: usize = 4;
@@ -217,11 +217,13 @@ pub trait WhirTranscript {
     fn add_root(&mut self, root: &<Self::Tree as TreeHash>::Digest);
     fn grind(&mut self, bits: u32);
     /// Open `positions` of `tree` (`num_leaves` leaf digests then each level up), `row(q)` the row at `q`.
+    /// Open `positions` of a tree of `num_leaves` leaves, `node(level, i)` its node `i` of `level` (the leaf digests
+    /// level 0; [`crate::merkle::tree_nodes`] of a tree laid out level by level), `row(q)` the row at `q`.
     fn open(
         &mut self,
-        tree: &[<Self::Tree as TreeHash>::Digest],
         num_leaves: usize,
         positions: &[usize],
+        node: impl Fn(usize, usize) -> <Self::Tree as TreeHash>::Digest,
         row: impl Fn(usize) -> Vec<F64>,
     );
 }
@@ -242,8 +244,14 @@ impl WhirTranscript for ProverState {
     fn grind(&mut self, bits: u32) {
         ProverState::grind(self, bits);
     }
-    fn open(&mut self, tree: &[Hash40], num_leaves: usize, positions: &[usize], row: impl Fn(usize) -> Vec<F64>) {
-        self.add_opening(opening_bytes(tree, num_leaves, positions, row));
+    fn open(
+        &mut self,
+        num_leaves: usize,
+        positions: &[usize],
+        node: impl Fn(usize, usize) -> Hash40,
+        row: impl Fn(usize) -> Vec<F64>,
+    ) {
+        self.add_opening(opening_bytes_of(num_leaves, positions, node, row));
     }
 }
 
@@ -265,13 +273,13 @@ impl WhirTranscript for crate::transcript::ProverState {
     }
     fn open(
         &mut self,
-        tree: &[crate::merkle::Hash],
         num_leaves: usize,
         positions: &[usize],
+        node: impl Fn(usize, usize) -> crate::merkle::Hash,
         row: impl Fn(usize) -> Vec<F64>,
     ) {
-        self.hint_merkle(crate::merkle::PrunedMerklePaths::prune(
-            tree, num_leaves, positions, row,
+        self.hint_merkle(crate::merkle::PrunedMerklePaths::prune_of(
+            num_leaves, positions, node, row,
         ));
     }
 }

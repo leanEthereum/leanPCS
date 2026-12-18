@@ -66,8 +66,10 @@ pub fn masked_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
     let n = len.trailing_zeros() as usize;
     let d = n - pcs_claim::LANE_FOLD;
     let half = 1usize << (d - 1);
-    // SAFETY: every word is written below, by a lane's task.
-    let mut table = unsafe { pcs_claim::mapped_words(len) };
+    // SAFETY: every word is written below, by a lane's task. Its allocation holds `T`'s Merkle tree too (`2^(m+2)`
+    // nodes of 40 bytes: five words a cell, `W` being four): freed after `W`'s commitment, it serves `T`'s tree,
+    // which no freed allocation would hold otherwise (the allocator keeps freed pages, `bench::Jemalloc`).
+    let mut table = unsafe { pcs_claim::mapped_words_reserving(len, len / 4 * 5) };
     parallel::chunks_mut(&mut table, 1 << d, |lane, block| {
         if lane & 1 == 1 {
             random_fill(key, STREAM_W + lane as u64, block);

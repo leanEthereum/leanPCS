@@ -29,6 +29,10 @@
 // tiles of indices a multiple of `2^k` keeps such a lane's first-sweep output compact, one tile for `2^k`
 // (`compact_lanes`, `CompactLanes`, `encode_two_sweep_compact_with`; `two_sweep_gathered`'s `CompactTasks`, which
 // gathers their nonzero rows alone and runs the whole lanes' tasks and the compact lanes' in two calls).
+// Added here, for memory, every codeword unchanged: the compact lanes' plan may take tiles up to four times the
+// default (`CompactLanes::t`, `TwoSweep::with_tile`), when the lanes are compact only at the larger tile (the
+// membership prover's `T` on leanPCS: its sparse masks at `2^12` in-lane positions, past a default tile of `2^11`
+// rows).
 // Changed here, every codeword unchanged: `transpose_tile` asserts its tile's length (it checked it only with a
 // `debug_assert`, and `transpose_8x8`'s unchecked stores rely on it), once a tile.
 //! Additive NTT over GF(2^64) in the Lin-Chung-Han novel polynomial basis.
@@ -860,6 +864,12 @@ impl TwoSweep {
     /// [`AdditiveNttF64::encoded_rows_two_sweep`], whose first sweep is bound by its transforms, would gain nothing by
     /// them but larger scratch buffers.
     fn new(layout: MsgLayout, n: usize, log_rows: usize, wide: bool) -> Option<Self> {
+        Self::with_tile(layout, n, log_rows, wide, None)
+    }
+
+    /// [`Self::new`], its tiles of `2^tile` rows if given: at least the default's, and at most what leaves a tile
+    /// per worker (else `None`). [Added here.]
+    fn with_tile(layout: MsgLayout, n: usize, log_rows: usize, wide: bool, tile: Option<usize>) -> Option<Self> {
         if n == 0 || log_rows < 12 {
             return None;
         }
@@ -867,6 +877,12 @@ impl TwoSweep {
         // At least a tile per worker.
         let min_g = parallel::num_threads().next_power_of_two().ilog2() as usize;
         t = t.min(log_rows.saturating_sub(min_g));
+        if let Some(tile) = tile {
+            if tile < t || tile > log_rows.saturating_sub(min_g) {
+                return None;
+            }
+            t = tile;
+        }
         let g = log_rows - t;
         let gather = |words: usize| match layout {
             MsgLayout::LaneMajor => (words, words),
@@ -976,6 +992,8 @@ struct CompactTasks<'a> {
 /// buffer holds `2^(d - logs[b])` words of it, at `offsets[b]` (`logs[b] = 0`: the whole lane). [Added here.]
 #[derive(Clone, Debug)]
 pub struct CompactLanes {
+    /// The plan's tiles: `2^t` rows (the default plan's, or larger). [The field added here.]
+    pub t: usize,
     pub logs: Vec<usize>,
     pub offsets: Vec<usize>,
     /// The words of one replica's work buffer.
@@ -1015,7 +1033,14 @@ impl AdditiveNttF64 {
         on_rows: &RowSink<'_>,
     ) -> bool {
         let n = blocks.len();
-        self.encode_two_sweep_of(work, Source::Blocks(blocks), MsgLayout::LaneMajor, n, log_inv_rate, on_rows)
+        self.encode_two_sweep_of(
+            work,
+            Source::Blocks(blocks),
+            MsgLayout::LaneMajor,
+            n,
+            log_inv_rate,
+            on_rows,
+        )
     }
 
     /// The lanes of the lane-major message whose block `b` is `blocks[b]` (`2^d` words each) that a two-sweep encode
@@ -1026,12 +1051,29 @@ impl AdditiveNttF64 {
     /// sweeps with a first sweep. Reads every word of the lanes that are compact, and little of the others.
     /// [Added here.]
     pub fn compact_lanes(&self, blocks: &[&[F64]], log_inv_rate: usize) -> Option<CompactLanes> {
-        const MIN_LOG: usize = 2;
+        /// The tiles tried: the default plan's, then up to four times as many rows (a lane compact only at a larger
+        /// tile: its nonzero rows run past the default tile's).
+        const MAX_GROWTH: usize = 2;
         let n = blocks.len();
         let log_rows = log2_strict_usize(blocks.first()?.len());
         assert!(blocks.iter().all(|b| b.len() == 1 << log_rows), "blocks of one length");
-        assert_eq!(log_rows + log_inv_rate, self.log_domain_size(), "the codeword's own transform");
-        let plan = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true)?;
+        assert_eq!(
+            log_rows + log_inv_rate,
+            self.log_domain_size(),
+            "the codeword's own transform"
+        );
+        let default = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true)?;
+        (0..=MAX_GROWTH).find_map(|growth| {
+            let plan = TwoSweep::with_tile(MsgLayout::LaneMajor, n, log_rows, true, Some(default.t + growth))?;
+            Self::compact_lanes_of(blocks, &plan)
+        })
+    }
+
+    /// [`Self::compact_lanes`] at the tiles of `plan`.
+    fn compact_lanes_of(blocks: &[&[F64]], plan: &TwoSweep) -> Option<CompactLanes> {
+        const MIN_LOG: usize = 2;
+        let n = blocks.len();
+        let log_rows = plan.log_rows;
         let (g, t) = (plan.g, plan.t);
         if g < MIN_LOG {
             return None;
@@ -1056,7 +1098,12 @@ impl AdditiveNttF64 {
         });
         let mut logs = vec![0; n];
         for (c, &b) in candidates.iter().enumerate() {
-            let k = least[c * runs..(c + 1) * runs].iter().copied().min().unwrap_or(g).min(g);
+            let k = least[c * runs..(c + 1) * runs]
+                .iter()
+                .copied()
+                .min()
+                .unwrap_or(g)
+                .min(g);
             logs[b] = if k >= MIN_LOG { k } else { 0 };
         }
         if logs.iter().all(|&k| k == 0) {
@@ -1069,6 +1116,7 @@ impl AdditiveNttF64 {
             replica_len += 1usize << (log_rows - k);
         }
         Some(CompactLanes {
+            t,
             logs,
             offsets,
             replica_len,
@@ -1090,16 +1138,23 @@ impl AdditiveNttF64 {
         let n = blocks.len();
         let source = Source::Blocks(blocks);
         let log_rows = log2_strict_usize(source.len() / n);
-        assert_eq!(log_rows + log_inv_rate, self.log_domain_size(), "the codeword's own transform");
+        assert_eq!(
+            log_rows + log_inv_rate,
+            self.log_domain_size(),
+            "the codeword's own transform"
+        );
         assert_eq!(compact.logs.len(), n, "a log a lane");
-        let Some(plan) = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true) else {
+        let Some(plan) = TwoSweep::with_tile(MsgLayout::LaneMajor, n, log_rows, true, Some(compact.t)) else {
             return false;
         };
         let (g, t) = (plan.g, plan.t);
         if g == 0 {
             return false;
         }
-        assert!(compact.logs.iter().all(|&k| k <= g), "a lane's log within the first sweep");
+        assert!(
+            compact.logs.iter().all(|&k| k <= g),
+            "a lane's log within the first sweep"
+        );
         let len = compact.replica_len;
         assert!(work.len() >= len, "the work buffer holds a replica");
         let replicas: Vec<AdditiveNttF64> = (0..1usize << log_inv_rate)
@@ -1390,7 +1445,11 @@ impl AdditiveNttF64 {
                     }
                     // Rows zero but at multiples of `2^k`: compacted, the top `g - k` layers on them alone, then each
                     // copied to the `2^k` rows below it. [Added here.]
-                    let k = if wanted.is_none() { sparse_log(gathered, width, g) } else { 0 };
+                    let k = if wanted.is_none() {
+                        sparse_log(gathered, width, g)
+                    } else {
+                        0
+                    };
                     if k >= SPARSE_MIN_LOG {
                         let compact = width << (g - k);
                         for m in 1..1usize << (g - k) {
@@ -1479,6 +1538,16 @@ impl AdditiveNttF64 {
             "the codeword's own transform"
         );
         let plan = TwoSweep::new(layout, n, log_rows, false)?;
+        // A lane-major message's compact lanes ([`Self::compact_lanes`]) at the plan's tiles: larger ones would
+        // enlarge the wanted tiles kept below, for a first sweep's work alone. [Added here.]
+        let compact = match (layout, source) {
+            (MsgLayout::LaneMajor, Source::Whole(msg)) => {
+                self.compact_lanes(&msg.chunks_exact(1 << log_rows).collect::<Vec<_>>(), log_inv_rate)
+            }
+            (MsgLayout::LaneMajor, Source::Blocks(blocks)) => self.compact_lanes(blocks, log_inv_rate),
+            (MsgLayout::RowMajor, _) => None,
+        }
+        .filter(|c| c.t == plan.t);
         // Without a first sweep, the second reads the message whole.
         let msg = source.whole().or((plan.g > 0).then_some(&[][..]))?;
         let msg_at = |task: usize| source.at_task(&plan, task);
@@ -1517,14 +1586,8 @@ impl AdditiveNttF64 {
                     tiles[used[u].1..end].iter().map(|&(_, tile)| tile).collect()
                 })
                 .collect();
-            // A lane-major message's compact lanes ([`Self::compact_lanes`]): their first sweep on their nonzero
-            // rows alone, each tile of the sweep's the compact tile it repeats. [Added here.]
-            let lanes: Option<Vec<&[F64]>> = match (layout, source) {
-                (MsgLayout::LaneMajor, Source::Whole(msg)) => Some(msg.chunks_exact(1 << log_rows).collect()),
-                (MsgLayout::LaneMajor, Source::Blocks(blocks)) => Some(blocks.to_vec()),
-                (MsgLayout::RowMajor, _) => None,
-            };
-            let compact = lanes.and_then(|lanes| self.compact_lanes(&lanes, log_inv_rate));
+            // The compact lanes: their first sweep on their nonzero rows alone, each tile of the sweep's the compact
+            // tile it repeats. [Added here.]
             let per_lane = plan.blocks();
             let log_of = |task: usize| compact.as_ref().map_or(0, |c| c.logs[task / per_lane]);
             let out = |task: usize, u: usize, buf: &[F64], _: &Stream| {
@@ -2751,7 +2814,11 @@ mod tests {
                             MsgLayout::RowMajor => (w % n, w / n),
                         };
                         let hole = p & ((rows >> 2) - 1) & !7 != 0;
-                        if sparse && l % 2 == 0 && hole { F64::ZERO } else { dense[w] }
+                        if sparse && l % 2 == 0 && hole {
+                            F64::ZERO
+                        } else {
+                            dense[w]
+                        }
                     })
                     .collect();
                 let ntt = AdditiveNttF64::standard(log_rows + log_inv_rate);
