@@ -5,7 +5,8 @@
 The definitions and `Prop`-valued statements the v5z libraries are written against (no `sorry`, no `axiom`): the
 field tower, the level-0 view of a plain WHIR opening, the masked layouts of `W` and `T`, the hiding statements, the
 wiring and pole condition of `Kc5`, the transcript order and the prover's coins. The end theorems are in
-`formal/V5z/V5z/End.lean`.
+`formal/V5z/V5z/End.lean`. The WHIR here is mumbai's (leanVM `c445e3d5`'s), the PCS before leanPCS
+([`docs/membership/V5Z160.md`](../../docs/membership/V5Z160.md) §9).
 
 ## What is defined
 

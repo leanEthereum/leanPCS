@@ -2,15 +2,20 @@
 
 # Statement
 
-What `crates/membership/quotient` is proved to be, in the files a reviewer reads: **definitions and end statements
-only**, no proof, one Lake package (`pcs-quotient-statement`, library `PcsQuotient`) of fifteen files,
-`PcsQuotient/<Name>.lean`, of the deployed protocol ([`docs/membership/PROTOCOL.md`](../../docs/membership/PROTOCOL.md):
-transcript `pcs-quotient-kc3`, three claims on two commitments and the circuit's). It depends on leanerVM's
-`Statement/` package (`statement`, branch `mumbai`, commit `6175f1a0`), whose definitions it reuses rather than
-restates: `K = GF(2^64)`, `E = GF(2^192)`, Keccak-f[1600] and Keccak-256 over any permutation, the
+> **The superseded protocol's.** This package states the membership protocol v5z replaced
+> ([`docs/membership/PROTOCOL.md`](../../docs/membership/PROTOCOL.md), main `7e6d353c`), over PCS claim version 1; its
+> Rust (`protocol.rs`, its openings, `statement_vectors`) is removed. v5z's statement is `formal/Statement5`
+> (`PcsQuotient5`, [`../README.md`](../README.md), "Membership (v5z): the end theorems"). The package stays built: v5z's
+> layers and the leanVM line reuse parts of it.
+
+What `crates/membership/quotient` was proved to be at main `7e6d353c`, in the files a reviewer reads: **definitions
+and end statements only**, no proof, one Lake package (`pcs-quotient-statement`, library `PcsQuotient`) of fifteen
+files, `PcsQuotient/<Name>.lean`, of that protocol (transcript `pcs-quotient-kc3`, three claims on two commitments and
+the circuit's). It depends on leanerVM's `Statement/` package (`statement`, branch `mumbai`, commit `6175f1a0`),
+whose definitions it reuses rather than restates: `K = GF(2^64)`, `E = GF(2^192)`, Keccak-f[1600] and Keccak-256 over any permutation, the
 random-permutation model, leanVM's WHIR verifier and the pieces of its prover, the extractor's Merkle inversion and
 list decoder (toolchain `leanprover/lean4:v4.34.1`). The proofs are in `formal/EndToEnd`
-([`../README.md`](../README.md), "Membership: the end theorems"). `PcsQuotientTest/` is the differential test, not
+([`../README.md`](../README.md), "Membership, superseded"). `PcsQuotientTest/` is the differential test, not
 the statement.
 
 **The model.** Every end statement with an adversary is in mumbai's random-permutation model: one uniformly random
@@ -23,7 +28,7 @@ computes on bits), independent of `π`. Each PCS opening seeds its transcript wi
 `π` (`oodPointWith`). The adversary is classical, its code fixed before `π` is sampled.
 
 **The sources.** Each definition cites the Rust it transcribes (`protocol.rs`, `opening.rs`, `circuit.rs`, …) of
-`crates/membership/quotient`, and each file names what it takes from leanerVM in its first lines.
+`crates/membership/quotient` at `7e6d353c`, and each file names what it takes from leanerVM in its first lines.
 
 ## Reading order
 
@@ -143,7 +148,8 @@ no zero-knowledge theorem is stated.
 ## Building and testing
 
 The library builds in `formal/EndToEnd` (`lake build PcsQuotient`); the differential test is its executable
-`membership-differential` (`formal/EndToEnd/lakefile.toml`):
+`membership-differential` (`formal/EndToEnd/lakefile.toml`). Its generator, `statement_vectors`, is removed with the
+protocol's Rust and its vectors are not committed: write them at main `7e6d353c`:
 
 ```sh
 cargo run --release -p quotient --example statement_vectors -- vectors.txt --index   # --full: also whole 2^22 proofs

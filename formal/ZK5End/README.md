@@ -8,6 +8,10 @@ masked layouts of `W` and `T` (Theorems 1 and 5 of [`docs/ZK_PLAIN_WHIR.md`](../
 random padding rows. The end theorems are restated in `formal/V5z/V5z/End.lean` (`V5z.End.*`, with their axiom
 checks); build them with `sh formal/v5z-build.sh` on a build host.
 
+mumbai's WHIR is leanVM `c445e3d5`'s, the PCS v5z opened with before 2026-12-18 (128 bits, Keccak-256 trees). The
+deployed v5z now opens with leanPCS (160 bits, SHAKE256-320 trees, fold grinds, `T`'s masks at `r = 9`), which this
+library does not model yet ([`docs/membership/V5Z160.md`](../../docs/membership/V5Z160.md) §9).
+
 ## The theorem
 
 ```lean

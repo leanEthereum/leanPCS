@@ -4,24 +4,30 @@
 
 [leanerVM](https://github.com/Verified-zkEVM/leanerVM) `mumbai` (commit `6175f1a0`, MIT OR Apache-2.0; its
 `leanvm-rev` is leanVM `c445e3d5`, the commit `crates/vendor/leanvm-c445e3d5` vendors) proves leanVM's WHIR verifier
-knowledge sound. This package transcribes the EIP draft's **PCS claim, version 1** (`crates/pcs_claim`,
-[`docs/PCS_CLAIM.md`](../../docs/PCS_CLAIM.md)) into mumbai's verifier language, its transcript included, and proves
+knowledge sound. This package transcribes the EIP draft's **PCS claim, version 1** (`crates/pcs_claim` up to
+`11a5b539`) into mumbai's verifier language, its transcript included, and proves
 it sound in the random-oracle model, with the binding of a root to one table by its out-of-domain answer. It also keeps
 the earlier layout openings (version 2, [below](#legacy-the-layout-openings-version-2)). Sorry-free, on `propext`,
 `Classical.choice` and `Quot.sound` only (`#guard_msgs` in `WhirBridge.lean`, `WhirBridge/Pcs.lean`,
 `PcsUnionOracle.lean`); no `native_decide` (facts about shapes are `decide +kernel`).
+
+**Version 1 is no longer deployed.** Since 2026-12-18 both lines open their claims with leanPCS (leanVM `acec1409`:
+160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, the seed `SHAKE256-320(PCS_claim)`, `K320` payloads;
+[`docs/PCS_CLAIM.md`](../../docs/PCS_CLAIM.md)), checked by `lean_pcs_verifier` (leanVM's Rust), which this package
+does not model; version 1's Rust (`verify_claim`, its writers of vectors, the vendored `verifier`) is removed. The
+theorems below stand for version 1, which the end theorems use; the executed checks are frozen with it.
 
 ## The PCS claim, version 1
 
 Files: `PcsClaim.lean`, `PcsBinding.lean`, `PcsBindingRom.lean`, `PcsBindingCoords.lean`, `PcsOracle.lean`,
 `PcsUnion.lean`, `PcsUnionOracle.lean` (namespace `WhirBridge.Pcs`; `PcsUnionOracle` is `WhirBridge.Pcs.UnionO`).
 
-**The transcription** (`crates/pcs_claim/src/lib.rs`): `claimBytes` is `PCS_claim = 1 ‖ n ‖ root (32) ‖ ood (24) ‖
+**The transcription** (`crates/pcs_claim/src/lib.rs` at `11a5b539`): `claimBytes` is `PCS_claim = 1 ‖ n ‖ root (32) ‖ ood (24) ‖
 point (24 n) ‖ value (24)`, each element its limbs `c2, c1, c0` big-endian; `oodPoint n root` is `ood_point`
 (coordinate `j` the element in the low 24 bytes of `keccak256("leanPCS-ood" ‖ 1 ‖ n ‖ root ‖ j)`);
 `pcsVerifyWithHash H F zOf x π` is `verify_claim`: reject unless `15 ≤ n ≤ 28`, the IV `H(claimBytes x)` and a zero
 public digest, the proof's first two scalars the root (compared with the claim's), then `λ`, the target
-`ood + λ · value`, the weight `eq(z, ·) + λ · eq(point, ·)`, `z = zOf root`, and WHIR on the deployed ladder at rate
+`ood + λ · value`, the weight `eq(z, ·) + λ · eq(point, ·)`, `z = zOf root`, and WHIR on version 1's ladder at rate
 `1/2`. In mumbai's language it is the stacked opening of two stack claims `(z, ood)` and `(point, value)` on the
 polynomial's `2^n` words (`check_eq`, `prog_eq`); a claim holds of a stack iff `colEval q p = v`, the EIP's `f`
 (`holds_iff`).
@@ -33,9 +39,9 @@ polynomial's `2^n` words (`check_eq`, `prog_eq`); a claim holds of a stack iff `
 | **`pcs_sound_any`** | `PcsClaim.lean` | the adversary chooses `n` too: `≤ 14 · openingBound QA ≤ 2^-59` for `QA ≤ 2^64` |
 | **`two_openings_one_polynomial`** | `PcsBinding.lean` | two claims on one `(root, ood)` whose openings are not doomed, the root's list separated at `z`: **one** candidate satisfies both claims and `f(z) = ood` |
 | `ood_binding`, **`ood_binding_rom`** | `PcsBinding.lean`, `PcsBindingRom.lean` | the point from an out-of-domain oracle: `Pr[some answered root's list not separated at its point] ≤ Q · C(L, 2) · n / 2^192 (+ Q (Q + 1)/2^256)`; `extract_stable` |
-| **`ood_binding_coords`** | `PcsBindingCoords.lean` | **the deployed point**, read off Keccak-256 at `oodInput n root j`: `Pr[BindBadC] ≤ Q · δc n + Q (Q + 1)/2^256`, `δc n = C(L, 2)/2^192` (`δc_le`: `≤ 2^-160`; `δc_27`: `≤ 2^-168`) |
+| **`ood_binding_coords`** | `PcsBindingCoords.lean` | **version 1's point**, read off Keccak-256 at `oodInput n root j`: `Pr[BindBadC] ≤ Q · δc n + Q (Q + 1)/2^256`, `δc n = C(L, 2)/2^192` (`δc_le`: `≤ 2^-160`; `δc_27`: `≤ 2^-168`) |
 | **`pcs_union_sound`** | `PcsUnion.lean` | claims of several sizes charged once: `(QA + QV) · (ε + 5 (QA + QV)/2^256)`; what `UniKeccakSound` charges π1's three openings with |
-| **`pcs_sound_oracle`**, `pcs_sound_any_oracle` | `PcsOracle.lean` | the deployed verifier, the point read off Keccak-256 by the verifier itself (`pcsVerifierO`): `pcs_sound`'s bound; what the membership end theorem uses |
+| **`pcs_sound_oracle`**, `pcs_sound_any_oracle` | `PcsOracle.lean` | version 1's verifier, the point read off Keccak-256 by the verifier itself (`pcsVerifierO`): `pcs_sound`'s bound; what the membership end theorem uses |
 | **`pcs_union_sound_oracle`** | `PcsUnionOracle.lean` | `pcs_union_sound` with the point read off Keccak-256 at a set of sizes, the bound unchanged; what `RecCompose` charges π2's eight openings with |
 | `pcsVerifyWithHashO_pure`, `oodPointWith_keccak256` | `PcsUnionOracle.lean` | over a hash function the oracle verifier is `pcsVerifyWithHash` at `oodPointWith h n`; at the deployed Keccak-256 that point is `oodPoint` |
 | `δood_le`, `binding_bound_le` | `PcsBindingRom.lean`, `PcsBinding.lean` | `C(L, 2) · n / 2^192 ≤ 2^-156` at every `n` (certified lists) |
@@ -60,7 +66,7 @@ theorem ood_binding_coords (hw : Whir.Admissible n logInvRate) (oa : OracleComp 
 **The numbers.** `openingBound QA = (QA + 10122)(2^-128 + 5 (QA + 10122)/2^256)` (`10122` bounds the verifier's
 queries at every admissible shape): `≤ 2^-63` at one `n`. The binding's error, `L` level 0's **certified** list
 (leanerVM's `certOf`), in bits per query, `C(L, 2) · n / 2^192` with an out-of-domain oracle (`δood`) and
-`C(L, 2) / 2^192` with the deployed point (`δc`, `log₂ n` bits better: `160.2` at `n = 15`, `168.7` at `27`, `169.4` at
+`C(L, 2) / 2^192` with version 1's point (`δc`, `log₂ n` bits better: `160.2` at `n = 15`, `168.7` at `27`, `169.4` at
 `28`):
 
 | `n` | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 |
@@ -68,8 +74,9 @@ queries at every admissible shape): `≤ 2^-63` at one `n`. The binding's error,
 | `L` | 87315 | 65939 | 53937 | 43620 | 34894 | 27718 | 22133 | 15692 | 12514 | 9952 | 7908 | 6296 | 4473 | 3564 |
 | `δood` bits | 156.3 | 157.0 | 157.5 | 158.0 | 158.6 | 159.2 | 159.7 | 160.7 | 161.3 | 161.9 | 162.5 | 163.1 | 164.0 | 164.6 |
 
-`whir_config.rs`'s own lists (323, 216) omit the fold group's row-union factor `2^(ℓ−1)` that leanerVM's proved fold
-bound carries; only the certified lists make the deployed query counts reach `2^-128` a group.
+The lists of `c445e3d5`'s own profile in `whir_config.rs` (323, 216; removed here 2026-12-18) omitted the fold group's
+row-union factor `2^(ℓ−1)` that leanerVM's proved fold bound carries; only the certified lists make version 1's query
+counts reach `2^-128` a group.
 
 **How they combine.** Two claims on one commitment `(root, ood)`, two proofs: by `pcs_sound` neither opening is doomed
 except with `openingBound QA` each; by `ood_binding_coords` every asked root's list is separated at its point except
@@ -78,7 +85,11 @@ claims on one commitment may be declared and proven separately. `pcs_sound_oracl
 the two terms events of one experiment (the verifier reads the point off the oracle), as `RecCompose` composes them
 (`FsBind.prEvent_doomFG_p2Ops_le`).
 
-**Executed** (the Rust prover's openings against the Lean verifier, mumbai's Keccak):
+**Executed**, last 2026-11-11 (the Rust prover's openings against the Lean verifier, mumbai's Keccak). The writers
+are removed with version 1 (`pcs_claim`'s example `lean_vector`, `quotient`'s tests `whir_bridge_vector` and
+`whir_large_params`, all using `pcs_claim::lean::pcs_vector`) and their outputs were not committed; to run the check
+again, write the vectors at `11a5b539` (the version-1 Rust's last commit; the membership proof's three openings, at
+`2bec254f`, before v5z moved to leanPCS):
 
 ```sh
 cargo run --release -p pcs_claim --example lean_vector > target/pcs_claim_vector.txt   # n = 15, 16, 18
@@ -89,7 +100,7 @@ cargo test --release -p quotient --test whir_large_params -- --ignored large_pub
 (cd formal/EndToEnd && lake env lean --run ../WhirBridge/Test/CheckPcs.lean ../../target/whir_large_vector.txt)
 ```
 
-All three writers use `pcs_claim::lean::pcs_vector`. `Test/CheckPcs.lean` recomputes `PCS_claim`'s bytes, its
+`Test/CheckPcs.lean` recomputes `PCS_claim`'s bytes, its
 Keccak-256 and the out-of-domain point, accepts the honest proof, and rejects a wrong value, a wrong out-of-domain
 answer, a wrong root, a changed stream scalar, a changed leaf word, and the honest proof against another out-of-domain
 point: `all checks: true` on the three files (2026-11-11: `3 PCS openings`; `4 PCS openings`, the membership proof's
@@ -99,8 +110,9 @@ witness and wiring claims at `n = 19` and its copy claim at `n = 23` on a `2^17`
 
 `LargeParams.lean` decides, at rate `1/2`, `Whir.ladder μ 1 = some (largeLadder μ)` (`ladder_large`), the certified
 codes at `2^-128` per group and not at `2^-129` (`shapeOK_large`), the lists `listHi_large` and the verifier's query
-counts `largeQueries_eq` (`≤ 10122`). `params/whir_params.py --large` computes the same bounds; `cargo test --release
--p quotient --test whir_large_params` checks the Rust's configuration and `WHIR_QUERIES` equal `largeLadder`.
+counts `largeQueries_eq` (`≤ 10122`). `params/whir_params.py --large` computes the same bounds; `whir_large_params`
+(removed with version 1, at `11a5b539`) checked that `c445e3d5`'s configuration and `WHIR_QUERIES` equal
+`largeLadder`.
 
 | `log_n` | folds | queries (after 17 bits of grinding) | residual | `L₀` | `QO` | weakest group (bits) |
 |---|---|---|---|---|---|---|
@@ -138,16 +150,17 @@ import them:
 - **The model**: Keccak-256 and Keccak-f[1600] two independent random oracles (mumbai's two-oracle model; the end
   theorems move to one random permutation, mumbai's `LeanVMRpm.lean`, at `q²/2^508`). The adversary is classical,
   its code fixed before the oracles are sampled.
-- **The Rust is the model** by execution (`Test/CheckPcs.lean`), not by proof; `MIN_VARIABLES`, `MAX_VARIABLES` and
-  `decode` are transcribed as the range check and `Claim1 n`'s fixed point length. mumbai's `verifyWhir` transcribes
-  `verifier.py` at `c445e3d5`; the vendored `whir.rs`, `transcript.rs`, `merkle.rs`, `multilinear.rs`, `field.rs`,
-  `hash.rs` are byte-identical to leanVM `c445e3d5`'s past their headers, so mumbai's tests of leanVM's verifier hold of
-  ours. `derive_config` is `Whir.ladder`; `WHIR_QUERIES` is `queryTable` (56 rows).
+- **The Rust was the model** by execution (`Test/CheckPcs.lean`, against version 1's Rust), not by proof;
+  `MIN_VARIABLES`, `MAX_VARIABLES` and `decode` are transcribed as the range check and `Claim1 n`'s fixed point length.
+  mumbai's `verifyWhir` transcribes `verifier.py` at `c445e3d5`; the vendored verifier crate (removed 2026-12-18) was
+  byte-identical to leanVM `c445e3d5`'s past its headers, so mumbai's tests of leanVM's verifier held of it.
+  `derive_config` is `Whir.ladder`; `WHIR_QUERIES` is `queryTable` (56 rows). Neither describes leanPCS.
 - **Pruned Merkle paths** (the Rust's `PrunedMerklePaths::expand`) are not formalised; they only restrict what is
   accepted.
 - **Extraction** is mumbai's straight-line `extract` and Guruswami–Sudan list decoding of the level-0 word, read off
   the final cache.
-- **Hiding**: none. The EIP assumes ZK-WHIR; the membership end theorem takes it as a hypothesis.
+- **Hiding**: none. The EIP assumes ZK-WHIR; the superseded membership protocol's end theorem takes it as a
+  hypothesis, v5z's zero knowledge is over plain WHIR by its masked layouts (`ZK5End`).
 
 ## Building
 

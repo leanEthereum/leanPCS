@@ -8,9 +8,18 @@ packages: [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md)) and the deployed **recursion**
 copy sum forced by `Q`'s layout; "leanVM by recursion: the end theorems"). This is what each port leaves; the
 intermediate protocols of `866ba889` were never ported.
 
+**Both ports are over the previous PCS.** The theorems are about PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
+bits, Keccak-256 trees, 32-byte roots, `keccak256` payloads). Since 2026-12-18 the Rust opens with leanPCS (leanVM
+`acec1409`: 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320` payloads) and version 1's Rust is
+removed. Until the Lean is adapted ([`membership/V5Z160.md`](membership/V5Z160.md) §9,
+[`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §3): `Evm5` does not build (its `Graph.lean` is leanPCS's, its proofs
+the previous PCS's), nor `V5z`, which imports it; the differential runners do not read the Rust's current outputs;
+`WhirBridge`'s executed check is frozen with version 1.
+
 ## Membership (v5z)
 
-Ported (`zk-with-basic-WHIR`), gathered in `formal/V5z` (`V5z.End.*`, `formal/v5z-build.sh` builds every v5z library):
+Ported (`zk-with-basic-WHIR`, over the previous PCS), gathered in `formal/V5z` (`V5z.End.*`, `formal/v5z-build.sh`
+builds every v5z library):
 knowledge soundness with no hypothesis (`V5z.knowledgeSoundness`, `ksBound5_le`: 126 bits as `Q/ε`), the contract =
 the verifier (`Evm5.evm_accepts_iff_verifyWith`), (P5z) and the row count proved from the circuit's structure
 (`Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count`), completeness (`V5z.End.completeness`, `≤ 2^-166`) and
@@ -22,7 +31,9 @@ hypothesis, `WiringCheck5` (the `b` correction's denominator a nonzero quadratic
 after it, and with a pre-proof phase (`V5z.End.zeroKnowledge_plainWhir_pre`: `Qpre` calls before the proof, the
 statement and witness chosen from them; the bound at `N = Q + Qpre`, constant `2^-109`), and for several proofs
 under one `π` (`V5z.End.zeroKnowledge_plainWhir_multi`: up to `k` proof requests interleaved with the calls, the
-simulations sharing one state; `k` times the pre-proof bound at `N = 2 Q + k · 2^32`, constant `2^-108`).
+simulations sharing one state; `k` times the pre-proof bound at `N = 2 Q + k · 2^32`, constant `2^-108`: about
+`k² · 2^-87 + k · Q · 2^-118`, `2^-38` at `k = 2^20`, `Q = 2^60`, vacuous past `k = 2^32`; the 119 bits as `Q/ε` are for
+one proof).
 Simulation-extractability is proved with no hypothesis, the challenge proof verified without the simulator's
 programmed edges (`V5z.End.simulationExtractable`: `(Q + k · 2^31 + 2^23) · 2^-126 + 2^-234`, `k` simulated proofs).
 Completeness and zero
@@ -33,9 +44,12 @@ knowledge with an ideal stream (`zeroKnowledge_plainWhir_stream`), so deployed z
 pseudorandomness under the KDF's key (computational, outside the model).
 What remains:
 
+- **leanPCS**: WHIR's proofs at 160 bits with fold grinds and 40-byte digests, leanPCS's tables, the claim's bytes
+  and seed, the roots' two scalars (`Statement5`, `ComposePcs5`, `Evm5`), `T`'s masks at `r = 9` (`MaskBad`,
+  `MaskKer`, `N2Claims`), the fold grinds' calls in `ZK5End`; then `Evm5` and the differential runner again.
 - **`WiringCheck5`** by a kernel proof (the kernel cannot run the transforms of `2^24` points it takes).
 - **Zero knowledge's floor** `2^-89`: the grinding of `λ` charged on the reductions' calls after the tested table's
-  commitment (`formal/ZK5End/README.md`, "The bound").
+  commitment (`formal/ZK5End/README.md`, "The theorem").
 - Simulation-extractability in the fully programmable notion: a challenge proof verified through the simulator's
   programmed edges (weak not proved, strong false; [`membership/V5Z.md`](membership/V5Z.md) §4.1). With the challenge
   proof verified without them it is proved, with no hypothesis (`V5z.End.simulationExtractable`, `formal/SE5`). The
@@ -58,7 +72,7 @@ Ported (`lean/membership`); its Rust is removed ([`HISTORY.md`](HISTORY.md)), it
 
 ## leanVM
 
-Ported (branch `lean/leanvm`: `lean/pi2`, `lean/pi1-rec4`, `lean/pi2-witness`, `lean/pi2-circuit` merged): π1-rec4's
+Ported over the previous PCS (branch `lean/leanvm`: `lean/pi2`, `lean/pi1-rec4`, `lean/pi2-witness`, `lean/pi2-circuit` merged): π1-rec4's
 verifier, graph = verifier at every setup commitment, knowledge soundness (`uniKnowledgeSoundnessKeccakRec4_closed`) and
 completeness (`uniCompletenessKeccakRec4_closed`); π2v4's statement and verifier (`RecStatement`, `Data.lean`
 regenerated), PIOP (`RecPiop`), the compiler (`RecCircuit`, identical to the Rust's on π1-rec4's graph;
@@ -77,27 +91,32 @@ Keccak-f[1600]). The π2v3 and π1-rec3 files of `RecCompose` are retired.
 
 Left:
 
+- **leanPCS**: the contract model and the circuit with 40-byte roots and `K320` payloads, the openings at leanPCS's
+  soundness; `RecGraphKeccak/Emitted.lean`, `RecStatement/Data.lean` and the runners' inputs regenerated
+  ([`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §3, §5).
 - **The evaluated checks** at other setup commitments and IVs (`IvChecked` over `(roots, iv)`; `PatchChecked`).
 
 ## Lean-facing files
 
-The Rust writes the deployed protocols, and both lines' writers are current: their outputs are the Lean's inputs.
-The superseded membership protocol's writers are removed with its Rust; its Lean runners keep their last outputs.
+The Rust's writers write the deployed protocols, now on leanPCS; the Lean states the previous PCS, so the outputs
+that carry roots, openings or payloads are ahead of the Lean until it is adapted. The PCS-independent ones (the
+circuits' wiring) are current. The writers of the superseded membership protocol and of PCS claim version 1 are
+removed; their last outputs come from git history (not committed).
 
 | writer | Lean file | state |
 |---|---|---|
-| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`) | `formal/Evm5/Evm5/Graph.lean` | v5z's graph: the deployed contract's |
-| `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | v5z's streams, three claims and the honest prover's three openings (raw form) |
-| `crates/membership/quotient/examples/dump_v5z_circuit.rs` | `formal/Kc5Circuit`'s `kc5-dump-circuit` | v5z's padded wiring |
+| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`) | `formal/Evm5/Evm5/Graph.lean` | leanPCS's contract (regenerated 2026-12-18; `Evm5`'s proofs are the previous PCS's: it does not build) |
+| `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | leanPCS's roots and openings; the runner reads version 1's raw form: to adapt |
+| `crates/membership/quotient/examples/dump_v5z_circuit.rs` | `formal/Kc5Circuit`'s `kc5-dump-circuit` | v5z's padded wiring (current) |
 | (removed with the superseded protocol's Rust) `crates/membership/evm/src/lean.rs` | `formal/Implementation/Graph.lean`, `Implementation/Diff.lean`'s inputs | the superseded graph: 537 nodes, 39 output words, three claims (frozen, no generator left; `Evm5` imports `Implementation`) |
-| (removed) `crates/membership/quotient/examples/statement_vectors.rs` | `formal/Statement`'s `membership-differential` | the superseded protocol's streams and claims (frozen vectors) |
+| (removed) `crates/membership/quotient/examples/statement_vectors.rs` | `formal/Statement`'s `membership-differential` | the superseded protocol's streams and claims (from git history, main `7e6d353c`) |
 | `crates/membership/quotient/examples/dump_circuit.rs` | `formal/Kc3Circuit`'s `kc3-dump-circuit` | the circuit's rows and σ (the circuit v5z pads) |
-| (removed) `crates/membership/quotient/tests/{whir_bridge_vector,whir_large_params}.rs`, `crates/pcs_claim/examples/lean_vector.rs` | `formal/WhirBridge/Test/CheckPcs.lean`'s input | version-1 PCS claims (frozen: version 1's Rust removed) |
-| `crates/leanvm/rec/tests/lean_statement_keccak.rs` (`keccak_statement_data_is_current`, ignored: slow) | `formal/RecStatement/RecStatement/Data.lean` | **π1-rec4's** circuit (regenerated; the test passes) |
-| `crates/leanvm/rec/tests/lean_graph_keccak.rs` | `RecGraphKeccak/Emitted.lean` | **π1-rec4's** (`GraphsAgreeK4` holds) |
-| `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` | `UniKeccakTest/Runner.lean`'s input | writes π1-rec4's vectors too (`keccak_rec4`, the real `keccak{128,}_rec4.txt`) |
-| `crates/leanvm/rec/tests/lean_circuit_keccak.rs` (`keccak_pi1_rec4`) | `RecCircuit`'s `rec-circuit-diff`, `rec-circuit-keccak` | **π1-rec4's** (identical to the Rust's) |
-| `crates/leanvm/rec/tests/lean_pi2_prover.rs` | `RecCompose`'s `RecComposeTest/Pi2Prover.lean` | **π2v4's** (3/3 vectors agree) |
+| (removed) `crates/membership/quotient/tests/{whir_bridge_vector,whir_large_params}.rs`, `crates/pcs_claim/examples/lean_vector.rs` | `formal/WhirBridge/Test/CheckPcs.lean`'s input | version-1 PCS claims (frozen: version 1's Rust removed; last at `11a5b539`) |
+| `crates/leanvm/rec/tests/lean_statement_keccak.rs` (`keccak_statement_data_is_current`, ignored: slow) | `formal/RecStatement/RecStatement/Data.lean` | **π1-rec4's** circuit on the previous PCS (last regenerated 2026-11-11, not for leanPCS) |
+| `crates/leanvm/rec/tests/lean_graph_keccak.rs` | `RecGraphKeccak/Emitted.lean` | **π1-rec4's** on the previous PCS (`GraphsAgreeK4` holds there); the Rust's check `keccak_graph_lean_is_current` is ignored until the Lean states leanPCS |
+| `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` | `UniKeccakTest/Runner.lean`'s input | π1-rec4's vectors too (`keccak_rec4`, the real `keccak{128,}_rec4.txt`), now leanPCS's proofs (40-byte roots) |
+| `crates/leanvm/rec/tests/lean_circuit_keccak.rs` (`keccak_pi1_rec4`) | `RecCircuit`'s `rec-circuit-diff`, `rec-circuit-keccak` | **π1-rec4's** (identical to the Rust's on the previous PCS; π2's circuit now hashes `K320` payloads) |
+| `crates/leanvm/rec/tests/lean_pi2_prover.rs` | `RecCompose`'s `RecComposeTest/Pi2Prover.lean` | **π2v4's** (3/3 vectors agreed on the previous PCS) |
 
 **Lean comments** of the leanVM line cite the design documents by their names at `f96a7938` (`SPEC-FLOCK.md`,
 `SPEC-POINTS.md`, `flock/KECCAK.md`); [`HISTORY.md`](HISTORY.md), "Old document names", maps them. Update them with

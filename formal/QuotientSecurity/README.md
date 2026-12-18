@@ -3,9 +3,10 @@
 # QuotientSecurity: the reduction (F1) and the circuit (F0)
 
 > **The previous protocol's.** This library states and proves F1 and F0 for the membership protocol of commit
-> `f96a7938` (the gate `V = X + C + Y·C`). The deployed protocol's F1 is `formal/Kc3` and its F0 `formal/Kc3Circuit`;
-> this library stays built for its generic parts (`Counting`, `LogDerivative`, `Cantor`, `Encoding`, `Tables`,
-> `Concrete`, which `Kc3` reuses) and because the leanVM line imports it.
+> `f96a7938` (the gate `V = X + C + Y·C`). The deployed protocol's (v5z's) F1 is `formal/Kc5` and its F0
+> `formal/Kc5Circuit`, the superseded `pcs-quotient-kc3`'s `formal/Kc3` and `formal/Kc3Circuit`; this library stays
+> built for its generic parts (`Counting`, `LogDerivative`, `Cantor`, `Encoding`, `Tables`, `Concrete`, which `Kc3`
+> reuses) and because the leanVM line imports it.
 
 Ported from leanVM's `formal/quotient` (branch `PCS-openings-aggregation`, commit `651453c6`) to the membership
 circuit of commit `f96a7938`. A library of `formal/EndToEnd`; sorry-free, on `propext`, `Classical.choice` and
@@ -26,7 +27,7 @@ circuit of commit `f96a7938`. A library of `formal/EndToEnd`; sorry-free, on `pr
   Keccak-256 checked against mumbai's (`keccak256_bits`); `soundness_membership_deployed_concrete`: the same over
   `primitives`' `F192` (CompPoly's `BF64.Ext3`), no field hypothesis left. σ equals the Rust's by a hash of both dumps
   (SHA-256 `41c92f12…6655`, 2026-11-10). Completeness with any values in the random rows' cells:
-  `Completeness.honest_relation_deployed_random`.
+  `Completeness.honest_relation_random` (for any `MembershipCircuit`).
 
 ## The port to this protocol (F1)
 
@@ -45,7 +46,7 @@ Upstream's circuit is a full adder; this protocol differs in three ways, and the
   the tables have `m + 1 = 25` (witness), `m = 24` (wiring) and `m + 6 = 30` (quotient) variables, as
   `claims_iff_accepts_ofCantor` states them (the WHIR stacks are not modelled: a table of the layout is a table
   whose other chunks are zero). The PCS protocol of `f96a7938` commits the quotient table in three parts, `H`, `Q`,
-  `G` (`PcsBridge.mle_assemble`: the table is their assembly).
+  `G` (the table is their assembly; that bridge is removed with the protocol).
 
 **The bounds, re-derived** (`Degrees.lean`, `Concrete.lean`, `Bits.lean`). `Bounds.identity` is the largest
 of the bounds on the terms of the two identities (upstream summed them): with the gate of degree 2 it is

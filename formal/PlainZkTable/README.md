@@ -4,7 +4,9 @@
 
 The single-table layer of v5z's zero knowledge ([`docs/ZK_PLAIN_WHIR.md`](../../docs/ZK_PLAIN_WHIR.md) §3, §9.2): `W`
 in the `h, a` layout (`2^26` words) and `T` in the kernel layout with partner lanes (`2^28` words), committed and
-opened once by leanerVM `mumbai`'s plain WHIR prover over the random permutation. `ZK5End`'s single-table statement
+opened once by leanerVM `mumbai`'s plain WHIR prover over the random permutation (leanVM `c445e3d5`'s WHIR, the PCS
+before leanPCS; the deployed v5z opens with leanPCS, not modelled yet:
+[`docs/membership/V5Z160.md`](../../docs/membership/V5Z160.md) §9). `ZK5End`'s single-table statement
 `AdaptOne` (the claim chosen after the commitment) is proved from these pieces; the end theorems are in
 `formal/V5z/V5z/End.lean`.
 
