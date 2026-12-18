@@ -254,10 +254,15 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   (`delta2Closed ≤ 2^-164`); **the recursion's completeness at the real deployment** (`RecCompose.Pi1K.recCompleteness_real`:
   the composed Lean prover rejected with probability at most δ1 + δh + 2^-164, under the evaluated checks and the two
   premises `Pi1CompletenessKeccak δ1`, `Pi1HazardKeccakHonest δh` about the honest π1-rec4 run at Keccak-f[1600]).
-- **Argued and tested (current code)**: v5z's layouts at full size and at leanPCS's query counts (`pcs_claim::mask`),
-  its tables, openings, revealed values' uniformity and cheating provers (`cargo test --release -p quotient --lib v5z`,
+- **Argued and tested (current code)**: v5z's layouts at full size and at leanPCS's query counts (`pcs_claim::mask`,
+  from `W` at `2^18` and `T` at `2^20`: the opening's full inventory equal at the same coins but level 0's sibling
+  digests, the unopened rows' first block free; ignored, at the real proof's coins), its tables, openings, revealed
+  values' uniformity and cheating provers (`cargo test --release -p quotient --lib v5z`,
   [`V5Z.md`](docs/membership/V5Z.md) §7, [`V5Z160.md`](docs/membership/V5Z160.md) §7); every leanPCS opening
-  byte-equal to `lean_pcs_prover`'s and accepted by `lean_pcs_verifier` (`pcs_claim::lean_pcs`); (P5z) evaluated as
+  byte-equal to `lean_pcs_prover`'s and accepted by `lean_pcs_verifier` (`pcs_claim::lean_pcs`,
+  `tests/lean_pcs_reference.rs`), a claim whose `n` and point disagree rejected cleanly; π2's circuit: its free values
+  pinned, its structure audited and targeted cheats rejected (`leanvm_rec`'s `tests/circuit_audit.rs`, ignored),
+  `K320` at every length, the root and raw-frame attacks (`pi2_real.rs`); (P5z) evaluated as
   well as proved (`membership-p5z-check`), the two transcriptions of the padded wiring evaluated equal
   (`membership-sigma-agree`; proved too, `PcsQuotient5.paddedSigma_agree`); each contract equals its Rust verifier;
   the real π1 proofs at 32, 128 and 400 signatures (committed vectors) are accepted with their frame
@@ -277,8 +282,9 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 - **Claims on one commitment may be proven separately**: the out-of-domain answer binds the root, so the block's
   aggregation needs no grouping of declared claims. Soundness only: for zero knowledge, see the next point.
 - **leanPCS.** Both lines' openings are leanPCS's (leanVM `acec1409`), checked by `lean_pcs_verifier` (a git
-  dependency, the reference); our prover emits leanPCS's bytes (byte-equal to `lean_pcs_prover`'s, tested up to
-  `2^28` words). The frame's payload `K320(claim)` is 320 bits from two Keccak-256 calls with distinct suffixes,
+  dependency, the reference); our prover emits leanPCS's bytes (byte-equal to `lean_pcs_prover`'s, tested at `2^16`
+  and `2^17` by default and, ignored, up to `2^32` words, at π1's stacks and on π2's real path:
+  `pcs_claim/tests/lean_pcs_reference.rs`). The frame's payload `K320(claim)` is 320 bits from two Keccak-256 calls with distinct suffixes,
   collisions at `2^160`. What is enshrined (the PCS, the frame) is at 160 bits; the PIOPs and their transcripts stay at
   128 bits (membership about 126 bits as `Q/ε`, the previous PCS's Lean bound carried over, not proved on leanPCS;
   the recursion's PIOPs limit it, not the PCS, as modelled by `params/`). leanPCS's tables rest

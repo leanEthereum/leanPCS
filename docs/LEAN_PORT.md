@@ -96,7 +96,8 @@ Keccak-f[1600]). The π2v3 and π1-rec3 files of `RecCompose` are retired.
 Left:
 
 - **leanPCS**: the contract model and the circuit with 40-byte roots and `K320` payloads (π2v5's `k4` rows, fused
-  bit+XOR units, five-limb ports, the `K320` fork in the sponge), the openings at leanPCS's soundness; `RecGraphKeccak/Emitted.lean`, `RecStatement/Data.lean` and the runners' inputs regenerated
+  bit+XOR units, five-limb ports, the `K320` fork in the sponge), the openings at leanPCS's soundness, π1's stack
+  floor `2^16` (`UniStatement/Stacks.lean` keeps version 1's `2^15`; no real stack reaches either); `RecGraphKeccak/Emitted.lean`, `RecStatement/Data.lean` and the runners' inputs regenerated
   ([`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §3, §5).
 - **The evaluated checks** at other setup commitments and IVs (`IvChecked` over `(roots, iv)`; `PatchChecked`).
 

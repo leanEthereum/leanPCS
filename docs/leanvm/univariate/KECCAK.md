@@ -70,8 +70,9 @@ A signature takes about 138 Keccak-f: 128 bytes are absorbed per permutation.
 
 `q_flock` is `2^11` words per permutation, so `C1` reaches `2^28` words at `2^16` permutations, **about 470
 signatures**. At 400 signatures `C1` is `2^28` words. At 1,000 signatures (138,266 permutations) `q_flock` alone is
-`2^29` words. Version 1's WHIR stopped at `2^28` words, so there was no proof past about 470 signatures
-(`tests/keccak_vm.rs`, `keccak_stacks_against_whir`, still checks that bound); leanPCS commits up to `2^32` words, so
+`2^29` words. Version 1's WHIR stopped at `2^28` words, so there was no proof past about 470 signatures;
+leanPCS commits `2^16` to `2^32` words (`tests/keccak_vm.rs`, `keccak_stacks_against_whir`, checks every stack in
+that range, at least `2^23`, the largest `2^28` at 400 signatures), so
 the PCS no longer stops π1 there, but no workload past 400 signatures has been proved. π2's circuit is the recursion's
 limit: at 400 signatures it fills 99.6% of `2^24` positions, and past it hashes fewer of π1's claims, the last dropped
 first (SPEC-REC.md §2.4.6).
