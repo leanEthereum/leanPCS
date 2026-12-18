@@ -127,5 +127,4 @@ impl Scalar for Sym {
         GRAPH.with_borrow_mut(|graph| graph.nonzero.push(self.0));
         true
     }
-
 }

@@ -30,7 +30,10 @@ pub fn data_index(n: usize, j: usize) -> usize {
 /// from `random` (uniform and fresh for statistical zero knowledge).
 pub fn embed(data: &[F64], mut random: impl FnMut() -> F64) -> Vec<F64> {
     let n = data.len().trailing_zeros() as usize + 2;
-    assert!(data.len().is_power_of_two() && n >= crate::LANE_FOLD + 2, "data of at least 2^(LANE_FOLD) words");
+    assert!(
+        data.len().is_power_of_two() && n >= crate::LANE_FOLD + 2,
+        "data of at least 2^(LANE_FOLD) words"
+    );
     let mut table: Vec<F64> = (0..1usize << n).map(|_| random()).collect();
     for (j, &word) in data.iter().enumerate() {
         table[data_index(n, j)] = word;
@@ -49,8 +52,10 @@ pub fn embed_point(p: &[F192]) -> Vec<F192> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Codeword, LANE_FOLD, LOG_INV_RATE, PUBLIC_DIGEST, commit, evaluate, iv, ood_point, open, verify_claim,
-        wire_proof};
+    use crate::{
+        Codeword, LANE_FOLD, LOG_INV_RATE, PUBLIC_DIGEST, commit, evaluate, iv, ood_point, open, verify_claim,
+        wire_proof,
+    };
     use pcs::whir::{build_eq_table_ext, eq_bits};
     use primitives::test_rng::Rng;
 
@@ -58,7 +63,12 @@ mod tests {
     // Small fields and linear algebra.
 
     trait Field:
-        Copy + PartialEq + std::ops::Add<Output = Self> + std::ops::Mul<Output = Self> + std::ops::AddAssign + std::ops::MulAssign
+        Copy
+        + PartialEq
+        + std::ops::Add<Output = Self>
+        + std::ops::Mul<Output = Self>
+        + std::ops::AddAssign
+        + std::ops::MulAssign
     {
         const ZERO: Self;
         const ONE: Self;
@@ -111,7 +121,9 @@ mod tests {
         let mut pivots = Vec::new();
         let mut row = 0;
         for col in 0..cols {
-            let Some(p) = (row..m.len()).find(|&r| m[r][col] != T::ZERO) else { continue };
+            let Some(p) = (row..m.len()).find(|&r| m[r][col] != T::ZERO) else {
+                continue;
+            };
             m.swap(row, p);
             b.swap(row, p);
             let inv = m[row][col].inv();
@@ -148,7 +160,9 @@ mod tests {
         let mut pivots = Vec::new();
         let mut row = 0;
         for col in 0..cols {
-            let Some(p) = (row..m.len()).find(|&r| m[r][col] != F64::ZERO) else { continue };
+            let Some(p) = (row..m.len()).find(|&r| m[r][col] != F64::ZERO) else {
+                continue;
+            };
             m.swap(row, p);
             let inv = m[row][col].inv();
             for x in m[row].iter_mut() {
@@ -274,7 +288,10 @@ mod tests {
     /// `Σ_x coeffs[x] eq(point, x)`.
     fn ml_k(coeffs: &[F64], point: &[F192]) -> F192 {
         let eq = build_eq_table_ext(point);
-        coeffs.iter().zip(&eq).fold(F192::ZERO, |acc, (&c, &e)| acc + e.mul_base(c))
+        coeffs
+            .iter()
+            .zip(&eq)
+            .fold(F192::ZERO, |acc, (&c, &e)| acc + e.mul_base(c))
     }
 
     fn ml_e(values: &[F192], point: &[F192]) -> F192 {
@@ -302,7 +319,9 @@ mod tests {
             .map(|&(g, c)| (g, build_eq_table_ext(&c[d..]), phi(table, n, &c[..d])))
             .collect();
         let fold = |t: &[F192], r: F192| -> Vec<F192> {
-            (0..t.len() / 2).map(|u| t[2 * u] * (F192::ONE + r) + t[2 * u + 1] * r).collect()
+            (0..t.len() / 2)
+                .map(|u| t[2 * u] * (F192::ONE + r) + t[2 * u + 1] * r)
+                .collect()
         };
         let gy = F192::Y;
         let mut out = Vec::new();
@@ -365,7 +384,11 @@ mod tests {
         let table = embed(&data, || random_k(&mut rng));
         let p = rng.ext_vec(N - 2);
         let point = embed_point(&p);
-        assert_eq!(evaluate(&table, &point), evaluate(&data, &p), "the claim reads the data alone");
+        assert_eq!(
+            evaluate(&table, &point),
+            evaluate(&data, &p),
+            "the claim reads the data alone"
+        );
         let committed = commit(table.clone(), true);
         let claim = committed.claim_at(point.clone());
         let proof = wire_proof(&open(&table, &committed, &claim, Codeword::Free));
@@ -401,14 +424,20 @@ mod tests {
         let config = pcs::whir::config_for_rate(N, LOG_INV_RATE).unwrap();
         let queries = sample_queries(&mut tr, block, config.queries[0]);
         tr.sample();
-        let rows = tr.merkle(verifier::Digest(claim.root), block, &queries, 64, 64).unwrap();
+        let rows = tr
+            .merkle(verifier::Digest(claim.root), block, &queries, 64, 64)
+            .unwrap();
 
         // The rows: lane s at row position 63 - s (the codeword leads with the last lane).
         let sub = Subspace::new(d);
         for (&pi, row) in queries.iter().zip(&rows) {
             let w = sub.at(F64(pi));
             for s in 0..64 {
-                assert_eq!(F64(row[63 - s].0), novel_eval(lane(&table, N, s), &w), "row {pi}, lane {s}");
+                assert_eq!(
+                    F64(row[63 - s].0),
+                    novel_eval(lane(&table, N, s), &w),
+                    "row {pi}, lane {s}"
+                );
             }
         }
         // The round polynomials: S_1 .. S_6 of eq(z, ·) + λ eq(P, ·).
@@ -514,7 +543,11 @@ mod tests {
         for r in &r_pts {
             assert_eq!(ml_e(&sig, r), ml_e(&tau, r), "σ = T at R'");
         }
-        assert_eq!(ml_e(&sig, alpha_b), ml_e(&tau, alpha_b), "σ(α_B) = T(α_B), by f_1's data half");
+        assert_eq!(
+            ml_e(&sig, alpha_b),
+            ml_e(&tau, alpha_b),
+            "σ(α_B) = T(α_B), by f_1's data half"
+        );
         for u in 0..32 {
             for x in 0..half {
                 t[at(2 * u + 1, half + x)] = s_half[u][x];
@@ -532,7 +565,11 @@ mod tests {
         let vand: Vec<Vec<F64>> = (0..q)
             .map(|k| {
                 (0..q)
-                    .map(|j| (0..d - 1).filter(|b| (j >> b) & 1 == 1).fold(F64::ONE, |acc, b| acc * ws[k][b]))
+                    .map(|j| {
+                        (0..d - 1)
+                            .filter(|b| (j >> b) & 1 == 1)
+                            .fold(F64::ONE, |acc, b| acc * ws[k][b])
+                    })
                     .collect()
             })
             .collect();
@@ -598,7 +635,11 @@ mod tests {
         let umat: Vec<Vec<F64>> = (0..q)
             .map(|k| {
                 (0..1usize << r)
-                    .map(|j| (0..r).filter(|b| (j >> b) & 1 == 1).fold(F64::ONE, |acc, b| acc * ws[k][b]))
+                    .map(|j| {
+                        (0..r)
+                            .filter(|b| (j >> b) & 1 == 1)
+                            .fold(F64::ONE, |acc, b| acc * ws[k][b])
+                    })
                     .collect()
             })
             .collect();
@@ -657,7 +698,12 @@ mod tests {
             }
         }
         let z = (0..m).map(|_| rng.ext_vec(n)).collect();
-        Coins { alpha: rng.ext_vec(LANE_FOLD), z, point: embed_point(&p), queries }
+        Coins {
+            alpha: rng.ext_vec(LANE_FOLD),
+            z,
+            point: embed_point(&p),
+            queries,
+        }
     }
 
     /// Random data with `δ(p) = 0` (three words fixed to cancel its value at `p`).
@@ -712,10 +758,16 @@ mod tests {
             }
             // The rows at the queries, by the PCS's encoding.
             let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
-            assert!(rows.iter().flatten().all(|&w| w == F64::ZERO), "every opened row is zero");
+            assert!(
+                rows.iter().flatten().all(|&w| w == F64::ZERO),
+                "every opened row is zero"
+            );
             // The six round polynomials of each claim's part, and the answers.
             for point in std::iter::once(&c.point).chain(&c.z) {
-                for (i, s) in level0_rounds(&t, n, &[(F192::ONE, &point[..])], &c.alpha).iter().enumerate() {
+                for (i, s) in level0_rounds(&t, n, &[(F192::ONE, &point[..])], &c.alpha)
+                    .iter()
+                    .enumerate()
+                {
                     assert_eq!(*s, [F192::ZERO; 3], "round {}", i + 1);
                 }
                 assert_eq!(evaluate(&t, point), F192::ZERO, "the claim and the answers");
@@ -760,7 +812,11 @@ mod tests {
             let y = F192::ONE + z[d];
             s[0] + s[1] * y + s[2] * y * y
         };
-        let (t1, t1b, t2) = (place(&data1, &mut rng), place(&data1, &mut rng), place(&data2, &mut rng));
+        let (t1, t1b, t2) = (
+            place(&data1, &mut rng),
+            place(&data1, &mut rng),
+            place(&data2, &mut rng),
+        );
         assert_eq!(evaluate(&t1, &point), evaluate(&t2, &point), "the same claim value");
         assert_eq!(round1_at(&t1), round1_at(&t1b), "the masks do not reach it");
         assert_ne!(round1_at(&t1), round1_at(&t2), "the data does");
@@ -780,15 +836,18 @@ mod tests {
     impl<T: Field> Solver<T> {
         fn new(mut m: Vec<Vec<T>>, cols: usize) -> Self {
             let rows = m.len();
-            let mut tm: Vec<Vec<T>> =
-                (0..rows).map(|i| (0..rows).map(|j| if i == j { T::ONE } else { T::ZERO }).collect()).collect();
+            let mut tm: Vec<Vec<T>> = (0..rows)
+                .map(|i| (0..rows).map(|j| if i == j { T::ONE } else { T::ZERO }).collect())
+                .collect();
             let mut pivots = Vec::new();
             let mut row = 0;
             for col in 0..cols {
                 if row == rows {
                     break;
                 }
-                let Some(p) = (row..rows).find(|&r| m[r][col] != T::ZERO) else { continue };
+                let Some(p) = (row..rows).find(|&r| m[r][col] != T::ZERO) else {
+                    continue;
+                };
                 m.swap(row, p);
                 tm.swap(row, p);
                 let inv = m[row][col].inv();
@@ -822,8 +881,11 @@ mod tests {
         }
 
         fn solve(&self, b: &[T]) -> Option<Vec<T>> {
-            let y: Vec<T> =
-                self.tm.iter().map(|r| r.iter().zip(b).fold(T::ZERO, |a, (&x, &v)| a + x * v)).collect();
+            let y: Vec<T> = self
+                .tm
+                .iter()
+                .map(|r| r.iter().zip(b).fold(T::ZERO, |a, (&x, &v)| a + x * v))
+                .collect();
             if y[self.pivots.len()..].iter().any(|&v| v != T::ZERO) {
                 return None;
             }
@@ -911,7 +973,14 @@ mod tests {
         let ratio = |r: F192| r * (F192::ONE + r).inv();
         let y = F192::Y;
         let one = F192::ONE;
-        let cands = [("Y", y), ("Y+1", y + one), ("Y^2", y * y), ("Y^2+1", y * y + one), ("Y^2+Y", y * y + y), ("Y^2+Y+1", y * y + y + one)];
+        let cands = [
+            ("Y", y),
+            ("Y+1", y + one),
+            ("Y^2", y * y),
+            ("Y^2+1", y * y + one),
+            ("Y^2+Y", y * y + y),
+            ("Y^2+Y+1", y * y + y + one),
+        ];
         for (na, a) in cands {
             for (nb, b) in cands {
                 if na == nb {
@@ -932,7 +1001,10 @@ mod tests {
             .map(|d| (d, k3a_holds(&layout_constants(), d), k3a_holds(&partner_constants(), d)))
             .filter(|&(_, a, b)| !(a && b))
             .collect();
-        assert!(failing.is_empty(), "(K3a) fails at (d, kernel layout, partner lanes): {failing:?}");
+        assert!(
+            failing.is_empty(),
+            "(K3a) fails at (d, kernel layout, partner lanes): {failing:?}"
+        );
     }
 
     struct KCoins {
@@ -977,7 +1049,11 @@ mod tests {
             assert_eq!(k.len(), 1, "e_P's entries span E over K");
             k.into_iter().next().unwrap()
         };
-        let kstar: [Vec<F64>; 2] = std::array::from_fn(|b| (0..8).map(|s| if s >> 2 == b { kappa[s & 3] } else { F64::ZERO }).collect());
+        let kstar: [Vec<F64>; 2] = std::array::from_fn(|b| {
+            (0..8)
+                .map(|s| if s >> 2 == b { kappa[s & 3] } else { F64::ZERO })
+                .collect()
+        });
         let nprime: Vec<Vec<F64>> = {
             let mut chosen: Vec<Vec<F64>> = kstar.to_vec();
             for v in &nk {
@@ -996,11 +1072,18 @@ mod tests {
         let kinv = kappa[fs].inv();
         let proj = |v: &[F192; 4]| -> Vec<F192> {
             let m = v[fs].mul_base(kinv);
-            (0..4).filter(|&f| f != fs).map(|f| v[f] + m.mul_base(kappa[f])).collect()
+            (0..4)
+                .filter(|&f| f != fs)
+                .map(|f| v[f] + m.mul_base(kappa[f]))
+                .collect()
         };
         let to_k = |v: &[F192]| -> Vec<F64> { v.iter().flat_map(|&e| coords(e)).collect() };
         let f1_at = |t: &[F64], xpp: usize| -> [F192; 4] {
-            std::array::from_fn(|f| (0..64).fold(F192::ZERO, |a, u| a + cu[u].mul_base(t[xpp + (f << (d - 2)) + (u << d)])))
+            std::array::from_fn(|f| {
+                (0..64).fold(F192::ZERO, |a, u| {
+                    a + cu[u].mul_base(t[xpp + (f << (d - 2)) + (u << d)])
+                })
+            })
         };
 
         // Stage 1: f_1 ≡ 0 mod E κ at every x'', by N' in three groups whose c'_g are a K-basis of E (N1, K2').
@@ -1012,11 +1095,15 @@ mod tests {
                 cols.push(proj(&std::array::from_fn(|f| cg[g] * p[f])));
             }
         }
-        let smat: Vec<Vec<F64>> = (0..9).map(|rr| cols.iter().map(|col| coords(col[rr / 3])[rr % 3]).collect()).collect();
+        let smat: Vec<Vec<F64>> = (0..9)
+            .map(|rr| cols.iter().map(|col| coords(col[rr / 3])[rr % 3]).collect())
+            .collect();
         let s1 = Solver::new(smat, 9);
         assert_eq!(s1.rank(), 9, "(K2'): Π(N') spans E^4 / E κ");
         let comb3 = |x: &[F64]| -> Vec<F64> {
-            (0..8).map(|s| x.iter().zip(&nprime).fold(F64::ZERO, |a, (&xi, v)| a + xi * v[s])).collect()
+            (0..8)
+                .map(|s| x.iter().zip(&nprime).fold(F64::ZERO, |a, (&xi, v)| a + xi * v[s]))
+                .collect()
         };
         for xpp in 0..1usize << xb {
             let x = s1.solve(&to_k(&proj(&f1_at(&t, xpp)))).unwrap();
@@ -1051,9 +1138,16 @@ mod tests {
         }
         let phi_p = phi(&t, n, &point[..d]);
         let resid: Vec<F192> = rj.iter().map(|rp| ml_e(&phi_p, rp)).collect();
-        let effects: Vec<Vec<F192>> =
-            moves.iter().map(|mv| { let lv = lanes_of(mv, &point[d - 2..d]); rj.iter().map(|rp| ml_e(&lv, rp)).collect() }).collect();
-        let m: Vec<Vec<F192>> = (0..5).map(|j| (0..moves.len()).map(|i| effects[i][j]).collect()).collect();
+        let effects: Vec<Vec<F192>> = moves
+            .iter()
+            .map(|mv| {
+                let lv = lanes_of(mv, &point[d - 2..d]);
+                rj.iter().map(|rp| ml_e(&lv, rp)).collect()
+            })
+            .collect();
+        let m: Vec<Vec<F192>> = (0..5)
+            .map(|j| (0..moves.len()).map(|i| effects[i][j]).collect())
+            .collect();
         let e = solve_any(m, resid, moves.len()).expect("(K5) = (N3): the moves reach R_1 .. R_5");
         let eq_px = build_eq_table_ext(&point[..xb]);
         let (hx, kh) = k_basis(&eq_px[..64]);
@@ -1092,7 +1186,11 @@ mod tests {
         let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
         assert!(r + 4 <= xb, "room for the high part");
         let vand: Vec<Vec<F64>> = (0..q)
-            .map(|k| (0..1usize << r).map(|j| (0..r).filter(|b| (j >> b) & 1 == 1).fold(F64::ONE, |a, b| a * ws[k][b])).collect())
+            .map(|k| {
+                (0..1usize << r)
+                    .map(|j| (0..r).filter(|b| (j >> b) & 1 == 1).fold(F64::ONE, |a, b| a * ws[k][b]))
+                    .collect()
+            })
             .collect();
         let interp = Solver::new(vand.clone(), 1 << r);
         assert_eq!(interp.rank(), q, "distinct queries");
@@ -1141,7 +1239,13 @@ mod tests {
                     .iter()
                     .map(|rp| {
                         let eq = build_eq_table_ext(rp);
-                        free_s.iter().map(|&s| { let nu = nu_s(s); (0..64).fold(F192::ZERO, |a, v| a + eq[v].mul_base(nu[v])) }).collect()
+                        free_s
+                            .iter()
+                            .map(|&s| {
+                                let nu = nu_s(s);
+                                (0..64).fold(F192::ZERO, |a, v| a + eq[v].mul_base(nu[v]))
+                            })
+                            .collect()
                     })
                     .collect();
                 solve_any(m, rhs, free_s.len()).expect("(N5)")
@@ -1207,7 +1311,12 @@ mod tests {
                     queries.push(pi);
                 }
             }
-            let c = KCoins { alpha: rng.ext_vec(LANE_FOLD), z: (0..m).map(|_| rng.ext_vec(n)).collect(), point, queries };
+            let c = KCoins {
+                alpha: rng.ext_vec(LANE_FOLD),
+                z: (0..m).map(|_| rng.ext_vec(n)).collect(),
+                point,
+                queries,
+            };
             // δ on the data slots (limb 3, f_0 = B = 1, excluded), δ(P) = 0 by three words of slot 0.
             let mut delta = vec![F64::ZERO; 1 << n];
             for g in 0..32 {
@@ -1261,10 +1370,16 @@ mod tests {
             }
             // The rows at the queries, by the PCS's encoding.
             let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
-            assert!(rows.iter().flatten().all(|&w| w == F64::ZERO), "every opened row is zero");
+            assert!(
+                rows.iter().flatten().all(|&w| w == F64::ZERO),
+                "every opened row is zero"
+            );
             // The six round polynomials of the claim's and each answer's part, the claim and the answers.
             for point in std::iter::once(&c.point).chain(&c.z) {
-                for (i, s) in level0_rounds(&t, n, &[(F192::ONE, &point[..])], &c.alpha).iter().enumerate() {
+                for (i, s) in level0_rounds(&t, n, &[(F192::ONE, &point[..])], &c.alpha)
+                    .iter()
+                    .enumerate()
+                {
                     assert_eq!(*s, [F192::ZERO; 3], "round {}", i + 1);
                 }
                 assert_eq!(evaluate(&t, point), F192::ZERO, "the claim and the answers");

@@ -103,7 +103,11 @@ fn main() {
         proof.stream.len() - 4
     );
     let vars = [&claims.witness, &claims.wiring, &claims.copy].map(|claim| claim.point.len());
-    for ((name, proof), vars) in ["witness (on W)", "wiring", "copy (on T)"].into_iter().zip(&openings.0).zip(vars) {
+    for ((name, proof), vars) in ["witness (on W)", "wiring", "copy (on T)"]
+        .into_iter()
+        .zip(&openings.0)
+        .zip(vars)
+    {
         println!(
             "{:<34}: {:.1} KiB (2^{vars} words)",
             format!("opening: {name}"),
@@ -112,11 +116,20 @@ fn main() {
     }
     // `examples/v5z_bench.rs`'s digest (the proof's stream alone), then the whole proof's with its openings.
     let stream_digest = primitives::hash::hash(
-        &proof.stream.iter().flat_map(|e| [e.c0, e.c1, e.c2]).flat_map(u64::to_le_bytes).collect::<Vec<u8>>(),
+        &proof
+            .stream
+            .iter()
+            .flat_map(|e| [e.c0, e.c1, e.c2])
+            .flat_map(u64::to_le_bytes)
+            .collect::<Vec<u8>>(),
     );
     let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
     println!("{:<34}: {}", "proof digest (stream)", hex(&stream_digest[..8]));
-    println!("{:<34}: {}", "proof digest (with openings)", hex(&digest(&proof, &openings)));
+    println!(
+        "{:<34}: {}",
+        "proof digest (with openings)",
+        hex(&digest(&proof, &openings))
+    );
     println!(
         "{:<34}: {peak_index:.2} / {peak_reduction:.2} / {peak_openings:.2} GiB",
         "peak after index / reduction / open"

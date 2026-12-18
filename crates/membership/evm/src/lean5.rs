@@ -103,7 +103,11 @@ pub fn render() -> String {
     writeln!(w, "/-- The scalars of the proof the graph reads. -/").unwrap();
     writeln!(w, "def inputs : Nat := {inputs}").unwrap();
     writeln!(w).unwrap();
-    writeln!(w, "/-- The nodes, in the order recorded: node `i` reads only nodes below `i`. -/").unwrap();
+    writeln!(
+        w,
+        "/-- The nodes, in the order recorded: node `i` reads only nodes below `i`. -/"
+    )
+    .unwrap();
     writeln!(w, "def nodes : List Node := [").unwrap();
     let n = graph.nodes.len();
     for (i, node) in graph.nodes.iter().enumerate() {
@@ -126,8 +130,17 @@ pub fn render() -> String {
     }
     writeln!(w, "]").unwrap();
     writeln!(w).unwrap();
-    writeln!(w, "/-- The values the contract requires nonzero, in the order checked. -/").unwrap();
-    writeln!(w, "def nonzero : List Nat := {}", list(&graph.nonzero, |x| x.to_string())).unwrap();
+    writeln!(
+        w,
+        "/-- The values the contract requires nonzero, in the order checked. -/"
+    )
+    .unwrap();
+    writeln!(
+        w,
+        "def nonzero : List Nat := {}",
+        list(&graph.nonzero, |x| x.to_string())
+    )
+    .unwrap();
     writeln!(w).unwrap();
     writeln!(
         w,
@@ -155,11 +168,21 @@ pub fn render() -> String {
     writeln!(
         w,
         "def claims : List (Nat × Nat × List Nat × Nat) := {}",
-        list(&claims, |c| format!("({}, {}, {}, {})", c.root, c.ood, list(&c.point, |x| x.to_string()), c.value))
+        list(&claims, |c| format!(
+            "({}, {}, {}, {})",
+            c.root,
+            c.ood,
+            list(&c.point, |x| x.to_string()),
+            c.value
+        ))
     )
     .unwrap();
     writeln!(w).unwrap();
-    writeln!(w, "/-- The transcript's name (`quotient::v5z::NAME`), the label's first bytes. -/").unwrap();
+    writeln!(
+        w,
+        "/-- The transcript's name (`quotient::v5z::NAME`), the label's first bytes. -/"
+    )
+    .unwrap();
     writeln!(w, "def name : List Nat := {}", list(NAME, |b| format!("0x{b:02x}"))).unwrap();
     writeln!(w).unwrap();
     let h = LOG_ROWS + 1;
@@ -167,7 +190,11 @@ pub fn render() -> String {
     writeln!(w, "def tau : List Nat := {}", list(rows_vanishing(h), base)).unwrap();
     writeln!(w).unwrap();
     let (points, weights) = pins();
-    writeln!(w, "/-- `quotient::v5z::circuit::pins()`: the pinned cells' points `p_k`. -/").unwrap();
+    writeln!(
+        w,
+        "/-- `quotient::v5z::circuit::pins()`: the pinned cells' points `p_k`. -/"
+    )
+    .unwrap();
     writeln!(w, "def pinPoints : List Nat := {}", list(points.iter(), |&x| base(x))).unwrap();
     writeln!(w).unwrap();
     writeln!(

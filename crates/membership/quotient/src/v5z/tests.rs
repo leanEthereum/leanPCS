@@ -599,9 +599,14 @@ fn a_degenerate_copy_denominator_is_rejected() {
 fn the_sparse_mask_run_is_derived() {
     for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {
         let m = log_rows + 2;
-        let q = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE).unwrap().queries[0];
+        let q = pcs::whir::config_for_rate(m + 4, pcs_claim::LOG_INV_RATE)
+            .unwrap()
+            .queries[0];
         let r = mask_run(m) >> 3;
-        assert!(r.is_power_of_two() && r >= q + 2 && r / 2 < q + 2, "2^{log_rows} rows: |Q| = {q}");
+        assert!(
+            r.is_power_of_two() && r >= q + 2 && r / 2 < q + 2,
+            "2^{log_rows} rows: |Q| = {q}"
+        );
     }
     assert_eq!(layout::OOD_ANSWERS, 1);
     assert_eq!(mask_run(24), 1 << 11);

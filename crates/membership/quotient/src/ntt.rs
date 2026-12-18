@@ -121,7 +121,10 @@ mod lanes {
             let low = _mm512_gf2p8affine_epi64_epi8::<0>(hi, _mm512_set1_epi64(L));
             let high = _mm512_rol_epi64::<8>(_mm512_gf2p8affine_epi64_epi8::<0>(hi, _mm512_set1_epi64(H)));
             let spill = _mm512_gf2p8affine_epi64_epi8::<0>(_mm512_srli_epi64::<56>(hi), _mm512_set1_epi64(T));
-            V(_mm512_xor_si512(lo, _mm512_ternarylogic_epi64::<0x96>(low, high, spill)))
+            V(_mm512_xor_si512(
+                lo,
+                _mm512_ternarylogic_epi64::<0x96>(low, high, spill),
+            ))
         }
     }
 
@@ -189,7 +192,10 @@ mod lanes {
         unsafe {
             let evens = _mm512_set_epi64(14, 12, 10, 8, 6, 4, 2, 0);
             let odds = _mm512_set_epi64(15, 13, 11, 9, 7, 5, 3, 1);
-            (V(_mm512_permutex2var_epi64(a.0, evens, b.0)), V(_mm512_permutex2var_epi64(a.0, odds, b.0)))
+            (
+                V(_mm512_permutex2var_epi64(a.0, evens, b.0)),
+                V(_mm512_permutex2var_epi64(a.0, odds, b.0)),
+            )
         }
     }
 
@@ -973,7 +979,10 @@ unsafe fn tile_layers<T: Kind>(
             }
         };
         // The steps but the source's layer, which is the first.
-        for (j, two) in layer_steps(g, T::DOWN, from_src).into_iter().skip(usize::from(from_src)) {
+        for (j, two) in layer_steps(g, T::DOWN, from_src)
+            .into_iter()
+            .skip(usize::from(from_src))
+        {
             match two {
                 true => fused(j),
                 false => layer(j),
@@ -1142,7 +1151,10 @@ fn leaves<T: Kind>(
             // Layers `k` and `k - 1` at once: each block of layer `k`, its two halves layer `k - 1`'s blocks.
             let fused = |k: usize| {
                 let h = 1usize << (k - 1);
-                let (t_hi, t_lo) = (kind.twiddle(k + shift, first >> (k + 1)), kind.twiddle(k - 1 + shift, first >> k));
+                let (t_hi, t_lo) = (
+                    kind.twiddle(k + shift, first >> (k + 1)),
+                    kind.twiddle(k - 1 + shift, first >> k),
+                );
                 for j in 0..size >> (k + 1) {
                     let row = first + 4 * h * j;
                     let (t1, t2a, t2b) = (
@@ -1156,7 +1168,14 @@ fn leaves<T: Kind>(
             for (k, two) in layer_steps(leaf, T::DOWN, src.is_some()) {
                 match two {
                     true => fused(k),
-                    false => layer(k, if k + 1 == leaf && T::DOWN || k == 0 && !T::DOWN { src } else { None }),
+                    false => layer(
+                        k,
+                        if k + 1 == leaf && T::DOWN || k == 0 && !T::DOWN {
+                            src
+                        } else {
+                            None
+                        },
+                    ),
                 }
             }
             if T::DOWN {
@@ -1238,7 +1257,17 @@ fn batch(src: Option<&[K8]>, dst: &mut [K8], offset: F64, runs: bool, serial: bo
     assert!(!runs || dst.len() >= 8);
     let kind = Forward(Twiddles::new(offset, dst.len().trailing_zeros() as usize));
     // SAFETY: `dst`'s own rows, read first from `src`'s if given.
-    unsafe { run_on(words(dst), src.map(|s| s.as_ptr().cast()), dst.len(), 0, &kind, runs, serial) }
+    unsafe {
+        run_on(
+            words(dst),
+            src.map(|s| s.as_ptr().cast()),
+            dst.len(),
+            0,
+            &kind,
+            runs,
+            serial,
+        )
+    }
 }
 
 /// A batch of novel coefficients on the coset `ω_first + V_e` (`8 ≤ 2^e ≤ src.len()`), into a new batch, each eight
@@ -1403,7 +1432,11 @@ impl Kx8 {
         #[cfg(not(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq")))]
         {
             let (x, y) = (a.to_row().0, b.to_row().0);
-            let pick = |o: usize| Self::new(std::array::from_fn(|l| if l < 4 { x[2 * l + o] } else { y[2 * (l - 4) + o] }));
+            let pick = |o: usize| {
+                Self::new(std::array::from_fn(|l| {
+                    if l < 4 { x[2 * l + o] } else { y[2 * (l - 4) + o] }
+                }))
+            };
             (pick(0), pick(1))
         }
     }
@@ -1523,7 +1556,9 @@ impl Ex8 {
     /// The even lanes `self`'s, the odd ones `odd`'s.
     #[inline(always)]
     pub fn odd_from(self, odd: Self) -> Self {
-        Self(std::array::from_fn(|l| mask_add(self.0[l], 0xAA, xor(self.0[l], odd.0[l]))))
+        Self(std::array::from_fn(|l| {
+            mask_add(self.0[l], 0xAA, xor(self.0[l], odd.0[l]))
+        }))
     }
 
     /// Lane `i` times `k_i` in K.
@@ -1711,7 +1746,11 @@ unsafe fn unwritten(len: usize) -> Vec<F64> {
 /// The weights folding a polynomial's novel coefficients (`len` blocks of `2^e`) onto the coset `ω_first + V_e`:
 /// `Π w_(e + b)(ω_first)` over the bits `b` of the block, since `w_l` is constant there for `l ≥ e`.
 fn novel_weights(len: usize, first: usize, e: usize, serial: bool) -> Vec<F64> {
-    tensor(len, |b, bit| if bit { point(first >> (e + b)) } else { F64::ONE }, serial)
+    tensor(
+        len,
+        |b, bit| if bit { point(first >> (e + b)) } else { F64::ONE },
+        serial,
+    )
 }
 
 /// `dst` row `i` is `Σ_h weights[h] src[i + h dst_rows]`.
@@ -1809,7 +1848,10 @@ fn fold_column(data: &[F64], out: &mut [F64], weights: &[F64], serial: bool) {
     }
     if serial {
         for (i, o) in out.iter_mut().enumerate() {
-            *o = weights.iter().enumerate().fold(F64::ZERO, |acc, (h, &w)| acc + w * data[i + h * size]);
+            *o = weights
+                .iter()
+                .enumerate()
+                .fold(F64::ZERO, |acc, (h, &w)| acc + w * data[i + h * size]);
         }
         return;
     }
@@ -1855,7 +1897,11 @@ fn on_coset_prefix_on(novel: &[F64], first: usize, out: &mut [F64], serial: bool
     let size = out.len();
     assert!(size.is_power_of_two() && novel.len().is_multiple_of(size));
     let e = size.trailing_zeros() as usize;
-    let small = if serial { crate::domain::values_small } else { crate::domain::values };
+    let small = if serial {
+        crate::domain::values_small
+    } else {
+        crate::domain::values
+    };
     if novel.len() == size {
         return column(Some(novel), out, point(first), Forward, small, serial);
     }
@@ -1872,7 +1918,11 @@ pub fn shifted_cube_serial(values: &[F64], delta: &[F64], e: usize) -> Vec<F64> 
     let mut out = if e == r {
         values.to_vec()
     } else {
-        let weights = tensor(1 << (r - e), |b, bit| if bit { delta[e + b] } else { F64::ONE + delta[e + b] }, true);
+        let weights = tensor(
+            1 << (r - e),
+            |b, bit| if bit { delta[e + b] } else { F64::ONE + delta[e + b] },
+            true,
+        );
         // SAFETY: the fold writes every word.
         let mut out = unsafe { unwritten(1 << e) };
         fold_column(values, &mut out, &weights, true);
@@ -1904,7 +1954,10 @@ pub fn shifted_cube_serial(values: &[F64], delta: &[F64], e: usize) -> Vec<F64> 
 fn column_cols(dsts: &mut [&mut [F64]], srcs: Option<&[&[F64]]>) -> Vec<Col> {
     let len = dsts.first().map_or(0, |d| d.len());
     assert!(dsts.iter().all(|d| d.len() == len));
-    assert!(dsts.is_empty() || len.is_power_of_two(), "columns of a power of two words");
+    assert!(
+        dsts.is_empty() || len.is_power_of_two(),
+        "columns of a power of two words"
+    );
     dsts.iter_mut()
         .enumerate()
         .map(|(c, d)| Col {
@@ -1957,7 +2010,10 @@ pub fn values_from_cols(srcs: &[&[F64]], dsts: &mut [&mut [F64]], offset: F64) {
 pub fn coefficients_from_cols(srcs: &[&[F64]], dsts: &mut [&mut [F64]], offset: F64) {
     let len = dsts.first().map_or(0, |c| c.len());
     if len < 8 {
-        return dsts.iter_mut().zip(srcs).for_each(|(d, s)| coefficients_from(s, d, offset));
+        return dsts
+            .iter_mut()
+            .zip(srcs)
+            .for_each(|(d, s)| coefficients_from(s, d, offset));
     }
     let kind = Inverse(Twiddles::new(offset, len.trailing_zeros() as usize));
     let cols = column_cols(dsts, Some(srcs));
@@ -1971,7 +2027,11 @@ pub fn coefficients_cols_of(srcs: &[&[F64]], offset: F64) -> Vec<Vec<F64>> {
     assert!(srcs.iter().all(|c| c.len() == len));
     // SAFETY: the transform writes every word first (its first pass reads the sources).
     let mut out: Vec<Vec<F64>> = srcs.iter().map(|_| unsafe { unwritten(len) }).collect();
-    coefficients_from_cols(srcs, &mut out.iter_mut().map(|o| &mut o[..]).collect::<Vec<_>>(), offset);
+    coefficients_from_cols(
+        srcs,
+        &mut out.iter_mut().map(|o| &mut o[..]).collect::<Vec<_>>(),
+        offset,
+    );
     out
 }
 
@@ -2060,7 +2120,12 @@ pub fn interpolate_prefix_cols(data: &mut [&mut [F64]], sizes: &[usize], base: u
 fn earlier_folds(starts: &[usize], sizes: &[usize], base: usize, j: usize) -> Vec<(usize, Vec<F64>)> {
     let e = sizes[j];
     (0..j)
-        .map(|i| (starts[i] - base, novel_weights(1 << (sizes[i] - e), starts[j], e, false)))
+        .map(|i| {
+            (
+                starts[i] - base,
+                novel_weights(1 << (sizes[i] - e), starts[j], e, false),
+            )
+        })
         .collect()
 }
 
@@ -2336,7 +2401,9 @@ pub fn on_coset_prefix_each(cols: &[(&[F64], usize, usize)]) -> Vec<Vec<F64>> {
         let mut acc = vec![F64::ZERO; p.size];
         for h in i << LOW..((i + 1) << LOW).min(p.blocks) {
             let w = p.low[h & ((1 << LOW) - 1)] * high;
-            acc.iter_mut().zip(&p.data[h * p.size..]).for_each(|(a, &x)| *a += w * x);
+            acc.iter_mut()
+                .zip(&p.data[h * p.size..])
+                .for_each(|(a, &x)| *a += w * x);
         }
         acc
     });
@@ -2499,14 +2566,26 @@ pub fn filled_column(len: usize, jobs: &[(usize, usize, Fill<'_>)]) -> Vec<F64> 
     order.sort_by_key(|&k| jobs[k].0);
     let mut list: Vec<Task> = Vec::new();
     let zeros = |list: &mut Vec<Task>, from: usize, to: usize| {
-        list.extend((from..to).step_by(RUN).map(|at| Task::Zero { at, n: RUN.min(to - at) }));
+        list.extend((from..to).step_by(RUN).map(|at| Task::Zero {
+            at,
+            n: RUN.min(to - at),
+        }));
     };
     let mut cursor = 0;
     for &k in &order {
         let (offset, n, fill) = jobs[k];
-        assert!(n.is_power_of_two() && offset >= cursor && offset + n <= len, "disjoint blocks in the column");
+        assert!(
+            n.is_power_of_two() && offset >= cursor && offset + n <= len,
+            "disjoint blocks in the column"
+        );
         zeros(&mut list, cursor, offset);
-        let copies = |list: &mut Vec<Task>| list.extend((0..n).step_by(RUN).map(|at| Task::Copy { k, at, n: RUN.min(n - at) }));
+        let copies = |list: &mut Vec<Task>| {
+            list.extend((0..n).step_by(RUN).map(|at| Task::Copy {
+                k,
+                at,
+                n: RUN.min(n - at),
+            }))
+        };
         match fill {
             Fill::Sums(src) => {
                 assert!(src.len() <= n);
@@ -2532,9 +2611,16 @@ pub fn filled_column(len: usize, jobs: &[(usize, usize, Fill<'_>)]) -> Vec<F64> 
     tasks(list.len(), false, |t| match list[t] {
         Task::Sums { k, b, leaf } => {
             let (offset, _, fill) = jobs[k];
-            let Fill::Sums(src) = fill else { unreachable!("a sums job") };
+            let Fill::Sums(src) = fill else {
+                unreachable!("a sums job")
+            };
             // SAFETY: task `t` alone writes these words of job `k`'s block.
-            subset_block(unsafe { base.slice(offset + (b << leaf), 1 << leaf) }, b, leaf, Some(src));
+            subset_block(
+                unsafe { base.slice(offset + (b << leaf), 1 << leaf) },
+                b,
+                leaf,
+                Some(src),
+            );
         }
         Task::Copy { k, at, n } => {
             let (offset, _, fill) = jobs[k];
@@ -2550,7 +2636,11 @@ pub fn filled_column(len: usize, jobs: &[(usize, usize, Fill<'_>)]) -> Vec<F64> 
         Task::Zero { at, n } => unsafe { base.slice(at, n) }.fill(F64::ZERO),
     });
     // The longer blocks' upper variables, the blocks of one length together.
-    let mut lengths: Vec<usize> = jobs.iter().filter(|j| matches!(j.2, Fill::Sums(_))).map(|j| j.1).collect();
+    let mut lengths: Vec<usize> = jobs
+        .iter()
+        .filter(|j| matches!(j.2, Fill::Sums(_)))
+        .map(|j| j.1)
+        .collect();
     lengths.sort_unstable();
     lengths.dedup();
     for n in lengths {
@@ -2711,8 +2801,18 @@ mod paired {
             let t = _mm512_permutex2var_epi64(tx, idx(both(0)), ty);
             let m = raw(mul(wrap(p), wrap(t)));
             (
-                wrap(_mm512_mask_xor_epi64(x, mask, x, _mm512_permutexvar_epi64(idx(back.0), m))),
-                wrap(_mm512_mask_xor_epi64(y, mask, y, _mm512_permutexvar_epi64(idx(back.1), m))),
+                wrap(_mm512_mask_xor_epi64(
+                    x,
+                    mask,
+                    x,
+                    _mm512_permutexvar_epi64(idx(back.0), m),
+                )),
+                wrap(_mm512_mask_xor_epi64(
+                    y,
+                    mask,
+                    y,
+                    _mm512_permutexvar_epi64(idx(back.1), m),
+                )),
             )
         }
     }
@@ -2798,7 +2898,11 @@ unsafe fn own_stepped<T: RowLanes>(kind: &T, base: *mut u64, first: usize, size:
     let mut t = kind.twiddles().row(first);
     let advance = |t: [V; 3], r: usize| {
         let step = &steps[r.trailing_ones() as usize];
-        [xor(t[0], splat(step[0])), xor(t[1], splat(step[1])), xor(t[2], splat(step[2]))]
+        [
+            xor(t[0], splat(step[0])),
+            xor(t[1], splat(step[1])),
+            xor(t[2], splat(step[2])),
+        ]
     };
     // SAFETY: rows below `size` of the caller's.
     unsafe {
@@ -2858,7 +2962,11 @@ unsafe fn own_transposed<T: RowLanes>(kind: &T, base: *mut u64, first: usize, si
     let [c2, c4, c6] = [2, 4, 6].map(|x| splat(point(x).0));
     // Row `R`'s twiddles' scalar parts, stepped from group to group: from `R = 8 q` to `R + 8` they move by
     // `B(2 d), B(4 d), B(8 d)`, `d = 8 (q ^ (q + 1))` ([`group_steps`]).
-    let mut b = [o[2] + point(2 * first), o[1] + point(4 * first), o[0] + point(8 * first)];
+    let mut b = [
+        o[2] + point(2 * first),
+        o[1] + point(4 * first),
+        o[0] + point(8 * first),
+    ];
     let steps8 = group_steps();
     for g in (0..size).step_by(8) {
         let [b2, b1, b0] = b;
@@ -3016,7 +3124,11 @@ mod tests {
             }
         }
         for e in [0usize, 2, 3, 7, 12] {
-            assert_eq!(shifted_cube_serial(&table, &delta, e), full[..1 << e].to_vec(), "cube, 2^{e}");
+            assert_eq!(
+                shifted_cube_serial(&table, &delta, e),
+                full[..1 << e].to_vec(),
+                "cube, 2^{e}"
+            );
         }
         for m in [0usize, 3, 15, 16, 23] {
             let data: Vec<F64> = (0..1usize << m).map(|_| F64(next())).collect();
@@ -3120,7 +3232,9 @@ mod tests {
         let mut next = rng(11);
         for m in [0usize, 2, 3, 4, 9, 12, 13, 16, 19] {
             let offset = point(3 << 21) + point(7 << m);
-            let columns: Vec<Vec<F64>> = (0..3).map(|_| (0..1usize << m).map(|_| F64(next())).collect()).collect();
+            let columns: Vec<Vec<F64>> = (0..3)
+                .map(|_| (0..1usize << m).map(|_| F64(next())).collect())
+                .collect();
             let refs: Vec<&[F64]> = columns.iter().map(|c| &c[..]).collect();
             let one = |f: fn(&mut [F64], F64)| -> Vec<Vec<F64>> {
                 columns
@@ -3140,18 +3254,33 @@ mod tests {
             coefficients_cols(&mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(), offset);
             assert_eq!(got, want_c, "coefficients_cols, 2^{m}");
             let mut got: Vec<Vec<F64>> = columns.iter().map(|c| vec![F64::ZERO; c.len()]).collect();
-            values_from_cols(&refs, &mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(), offset);
+            values_from_cols(
+                &refs,
+                &mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(),
+                offset,
+            );
             assert_eq!(got, want_v, "values_from_cols, 2^{m}");
             for e in [0, 1, 3, 6, 7, 9].into_iter().filter(|&e| e <= m) {
                 let first = (5 << 22) + (3 << e);
                 let want: Vec<Vec<F64>> = refs.iter().map(|c| on_coset_prefix(c, first, e)).collect();
-                assert_eq!(on_coset_prefix_cols(&refs, first, e), want, "on_coset_prefix_cols, 2^{m} onto 2^{e}");
+                assert_eq!(
+                    on_coset_prefix_cols(&refs, first, e),
+                    want,
+                    "on_coset_prefix_cols, 2^{m} onto 2^{e}"
+                );
                 let mut got = vec![F64::ZERO; 1 << e];
                 on_coset_prefix_serial(&columns[1], first, &mut got);
                 assert_eq!(got, want[1], "on_coset_prefix_serial, 2^{m} onto 2^{e}");
             }
         }
-        for (count, grain) in [(1u64, 0usize), (5, 0), (1000, 3), (5000, 6), (37_000, 10), (300_000, 13)] {
+        for (count, grain) in [
+            (1u64, 0usize),
+            (5, 0),
+            (1000, 3),
+            (5000, 6),
+            (37_000, 10),
+            (300_000, 13),
+        ] {
             let sizes = prefix_sizes(count, grain);
             let total: usize = sizes.iter().map(|&e| 1usize << e).sum();
             let base = 2 << sizes[0];
@@ -3165,7 +3294,11 @@ mod tests {
                 })
                 .collect();
             let mut got = columns.clone();
-            interpolate_prefix_cols(&mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(), &sizes, base);
+            interpolate_prefix_cols(
+                &mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(),
+                &sizes,
+                base,
+            );
             assert_eq!(got, want, "interpolate_prefix_cols, blocks {sizes:?}");
         }
     }
@@ -3176,7 +3309,14 @@ mod tests {
     fn many_at_once_are_one_at_a_time() {
         let mut next = rng(29);
         // Several quotients of different blocks, base and columns.
-        let shapes = [(1u64, 0usize), (1000, 3), (37_000, 10), (300_000, 13), (5000, 6), (300_001, 13)];
+        let shapes = [
+            (1u64, 0usize),
+            (1000, 3),
+            (37_000, 10),
+            (300_000, 13),
+            (5000, 6),
+            (300_001, 13),
+        ];
         let mut all: Vec<(Vec<Vec<F64>>, Vec<usize>, usize)> = shapes
             .iter()
             .enumerate()
@@ -3184,14 +3324,24 @@ mod tests {
                 let sizes = prefix_sizes(count, grain);
                 let total: usize = sizes.iter().map(|&e| 1usize << e).sum();
                 let base = (2 + 2 * (i % 2)) << sizes[0];
-                ((0..1 + i % 3).map(|_| (0..total).map(|_| F64(next())).collect()).collect(), sizes, base)
+                (
+                    (0..1 + i % 3)
+                        .map(|_| (0..total).map(|_| F64(next())).collect())
+                        .collect(),
+                    sizes,
+                    base,
+                )
             })
             .collect();
         let want: Vec<Vec<Vec<F64>>> = all
             .iter()
             .map(|(cols, sizes, base)| {
                 let mut cols = cols.clone();
-                interpolate_prefix_cols(&mut cols.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(), sizes, *base);
+                interpolate_prefix_cols(
+                    &mut cols.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(),
+                    sizes,
+                    *base,
+                );
                 cols
             })
             .collect();
@@ -3207,7 +3357,9 @@ mod tests {
         drop(jobs);
         assert!(all.iter().map(|a| &a.0).eq(want.iter()), "interpolate_prefix_many");
         for m in [0usize, 3, 4, 12, 16] {
-            let columns: Vec<Vec<F64>> = (0..4).map(|_| (0..1usize << m).map(|_| F64(next())).collect()).collect();
+            let columns: Vec<Vec<F64>> = (0..4)
+                .map(|_| (0..1usize << m).map(|_| F64(next())).collect())
+                .collect();
             let offsets: Vec<F64> = (0..4).map(|c| point((c + 1) << 20) + point(c << m)).collect();
             let want: Vec<Vec<F64>> = columns
                 .iter()
@@ -3225,7 +3377,10 @@ mod tests {
                 .iter()
                 .enumerate()
                 .flat_map(|(c, col)| {
-                    [0, 3, 6].into_iter().filter(move |&e| e <= m).map(move |e| (&col[..], (7 << 21) + (c << e), e))
+                    [0, 3, 6]
+                        .into_iter()
+                        .filter(move |&e| e <= m)
+                        .map(move |e| (&col[..], (7 << 21) + (c << e), e))
                 })
                 .collect();
             let want: Vec<Vec<F64>> = at.iter().map(|&(c, first, e)| on_coset_prefix(c, first, e)).collect();
@@ -3238,7 +3393,11 @@ mod tests {
                     let mut want = vec![K8::ZERO; 1 << e];
                     fold_batch(&batch, first, &mut want);
                     values_batch(&mut want, point(first), true);
-                    assert_eq!(on_coset_batch(&batch, first, e, true), want, "on_coset_batch, 2^{m} onto 2^{e}");
+                    assert_eq!(
+                        on_coset_batch(&batch, first, e, true),
+                        want,
+                        "on_coset_batch, 2^{m} onto 2^{e}"
+                    );
                 }
             }
         }
@@ -3250,7 +3409,11 @@ mod tests {
         let mut next = rng(23);
         let e: Vec<F192> = (0..16).map(|_| F192::new(next(), next(), next())).collect();
         let k: Vec<F64> = (0..16).map(|_| F64(next())).collect();
-        let ex = |o: usize| Ex8::from_limbs([0, 1, 2].map(|l| Kx8::new(std::array::from_fn(|i| F64([e[o + i].c0, e[o + i].c1, e[o + i].c2][l])))));
+        let ex = |o: usize| {
+            Ex8::from_limbs(
+                [0, 1, 2].map(|l| Kx8::new(std::array::from_fn(|i| F64([e[o + i].c0, e[o + i].c1, e[o + i].c2][l])))),
+            )
+        };
         let kx = |o: usize| Kx8::new(std::array::from_fn(|i| k[o + i]));
         let mut sum = MixedSum::default();
         sum.add_lanes(ex(0), kx(0));
@@ -3283,7 +3446,13 @@ mod tests {
     #[test]
     fn tensor_is_doubling() {
         for len in [1usize, 2, 3, 100, 4096, 4097, 1 << 15, (1 << 17) + 5] {
-            let factor = |b: usize, bit: bool| if bit { point(5 + 3 * b) } else { point(1 << 20) + point(b) };
+            let factor = |b: usize, bit: bool| {
+                if bit {
+                    point(5 + 3 * b)
+                } else {
+                    point(1 << 20) + point(b)
+                }
+            };
             let mut want = vec![F64::ONE];
             let mut b = 0;
             while want.len() < len {
@@ -3370,8 +3539,18 @@ mod tests {
     #[test]
     fn subset_sums_many_is_each() {
         let mut next = rng(17);
-        let lens = [(1usize, 1usize), (8, 5), (1 << 10, 1 << 10), (1 << 15, 1000), (1 << 16, 1 << 16), (1 << 18, 3 << 15)];
-        let srcs: Vec<Vec<F64>> = lens.iter().map(|&(_, s)| (0..s).map(|_| F64(next())).collect()).collect();
+        let lens = [
+            (1usize, 1usize),
+            (8, 5),
+            (1 << 10, 1 << 10),
+            (1 << 15, 1000),
+            (1 << 16, 1 << 16),
+            (1 << 18, 3 << 15),
+        ];
+        let srcs: Vec<Vec<F64>> = lens
+            .iter()
+            .map(|&(_, s)| (0..s).map(|_| F64(next())).collect())
+            .collect();
         let want: Vec<Vec<F64>> = lens
             .iter()
             .zip(&srcs)
@@ -3382,19 +3561,30 @@ mod tests {
             })
             .collect();
         let mut got: Vec<Vec<F64>> = lens.iter().map(|&(n, _)| vec![F64(next()); n]).collect();
-        let mut jobs: Vec<(&[F64], &mut [F64])> = srcs.iter().map(|s| &s[..]).zip(got.iter_mut().map(|g| &mut g[..])).collect();
+        let mut jobs: Vec<(&[F64], &mut [F64])> = srcs
+            .iter()
+            .map(|s| &s[..])
+            .zip(got.iter_mut().map(|g| &mut g[..]))
+            .collect();
         subset_sums_many(&mut jobs);
         assert_eq!(got, want);
-        let mut got: Vec<Vec<F64>> = srcs.iter().map(|s| vec![F64::ZERO; s.len().next_power_of_two()]).collect();
+        let mut got: Vec<Vec<F64>> = srcs
+            .iter()
+            .map(|s| vec![F64::ZERO; s.len().next_power_of_two()])
+            .collect();
         let want: Vec<Vec<F64>> = srcs
             .iter()
             .map(|s| {
                 let mut d = vec![F64::ZERO; s.len().next_power_of_two()];
-                coefficients_from(&{
-                    let mut v = s.clone();
-                    v.resize(d.len(), F64::ZERO);
-                    v
-                }, &mut d, point(1 << 20));
+                coefficients_from(
+                    &{
+                        let mut v = s.clone();
+                        v.resize(d.len(), F64::ZERO);
+                        v
+                    },
+                    &mut d,
+                    point(1 << 20),
+                );
                 d
             })
             .collect();
@@ -3413,7 +3603,9 @@ mod tests {
     fn serial_batches_are_the_pools() {
         let mut next = rng(13);
         for m in [3usize, 4, 9, 12, 13, 15, 16] {
-            let columns: Vec<Vec<F64>> = (0..8).map(|_| (0..1usize << m).map(|_| F64(next())).collect()).collect();
+            let columns: Vec<Vec<F64>> = (0..8)
+                .map(|_| (0..1usize << m).map(|_| F64(next())).collect())
+                .collect();
             let refs: Vec<&[F64]> = columns.iter().map(|c| &c[..]).collect();
             let batch = pack(&refs);
             for runs in [false, true] {
@@ -3444,7 +3636,9 @@ mod tests {
     fn folds_take_any_count_of_blocks() {
         let mut next = rng(17);
         for (rows, blocks) in [(8usize, 3usize), (8, 5), (64, 3), (128, 7), (1, 3)] {
-            let src: Vec<K8> = (0..rows * blocks).map(|_| K8(std::array::from_fn(|_| F64(next())))).collect();
+            let src: Vec<K8> = (0..rows * blocks)
+                .map(|_| K8(std::array::from_fn(|_| F64(next()))))
+                .collect();
             let first = 7 << 20;
             let weights = novel_weights(blocks, first, rows.trailing_zeros() as usize, false);
             let want: Vec<K8> = (0..rows)
@@ -3464,8 +3658,14 @@ mod tests {
         let refuses = |f: &dyn Fn()| std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_err();
         for rows in [3usize, 12, 96, 385] {
             let src = vec![K8::ZERO; 2 * rows];
-            assert!(refuses(&|| fold_batch_serial(&src, 0, &mut vec![K8::ZERO; rows])), "serial, {rows} rows");
-            assert!(refuses(&|| fold_batch(&src, 0, &mut vec![K8::ZERO; rows])), "pool, {rows} rows");
+            assert!(
+                refuses(&|| fold_batch_serial(&src, 0, &mut vec![K8::ZERO; rows])),
+                "serial, {rows} rows"
+            );
+            assert!(
+                refuses(&|| fold_batch(&src, 0, &mut vec![K8::ZERO; rows])),
+                "pool, {rows} rows"
+            );
         }
     }
 
@@ -3477,11 +3677,26 @@ mod tests {
         for len in [3usize, 6, 9, 12, 15, 24, 40] {
             let src = vec![F64::ONE; len];
             assert!(refuses(&|| values(&mut src.clone(), F64::ONE)), "values, {len}");
-            assert!(refuses(&|| coefficients(&mut src.clone(), F64::ONE)), "coefficients, {len}");
-            assert!(refuses(&|| values_from(&src, &mut src.clone(), F64::ONE)), "values_from, {len}");
-            assert!(refuses(&|| coefficients_from(&src, &mut src.clone(), F64::ONE)), "coefficients_from, {len}");
-            assert!(refuses(&|| values_cols(&mut [&mut src.clone()[..]], F64::ONE)), "values_cols, {len}");
-            assert!(refuses(&|| std::mem::drop(shifted_cube_serial(&src, &[F64::ONE; 8], 0))), "shifted_cube, {len}");
+            assert!(
+                refuses(&|| coefficients(&mut src.clone(), F64::ONE)),
+                "coefficients, {len}"
+            );
+            assert!(
+                refuses(&|| values_from(&src, &mut src.clone(), F64::ONE)),
+                "values_from, {len}"
+            );
+            assert!(
+                refuses(&|| coefficients_from(&src, &mut src.clone(), F64::ONE)),
+                "coefficients_from, {len}"
+            );
+            assert!(
+                refuses(&|| values_cols(&mut [&mut src.clone()[..]], F64::ONE)),
+                "values_cols, {len}"
+            );
+            assert!(
+                refuses(&|| std::mem::drop(shifted_cube_serial(&src, &[F64::ONE; 8], 0))),
+                "shifted_cube, {len}"
+            );
         }
     }
 

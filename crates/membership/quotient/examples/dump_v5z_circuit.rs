@@ -29,5 +29,11 @@ fn main() {
     }
     std::fs::write(&path, &out).expect("write");
     let p = peel(&circuit.sigma);
-    println!("peel: {} terms, {} resolved, {} at double poles, complete {}", p.terms, p.resolved, p.at_double_poles, p.complete());
+    println!(
+        "peel: {} terms, {} resolved, {} at double poles, complete {}",
+        p.terms,
+        p.resolved,
+        p.at_double_poles,
+        p.complete()
+    );
 }

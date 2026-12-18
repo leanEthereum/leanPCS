@@ -85,12 +85,36 @@ fn run(seed: u64, cases: usize, min_n: usize, max_n: usize) {
         for (c, proof) in claims.iter().zip(&want) {
             assert!(verify(&c.encode(), &wire_proof(proof)), "{at}: a proof verifies");
         }
-        assert_eq!(open_batch(&words, &kept, &claims, Codeword::Keep), want, "{at}: batched, kept");
-        assert_eq!(open_batch(&words, &kept, &claims[..3], Codeword::Free), want[..3], "{at}: batched, then freed");
-        assert_eq!(open_batch(&words, &kept, &claims[1..], Codeword::Free), want[1..], "{at}: batched, encoded again");
-        assert_eq!(open(&words, &kept, &claims[2], Codeword::Free), want[2], "{at}: alone, encoded again");
-        assert_eq!(open_batch(&words, &lean, &claims, Codeword::Free), want, "{at}: batched, never kept");
-        assert_eq!(open(&words, &lean, &claims[3], Codeword::Free), want[3], "{at}: alone, never kept");
+        assert_eq!(
+            open_batch(&words, &kept, &claims, Codeword::Keep),
+            want,
+            "{at}: batched, kept"
+        );
+        assert_eq!(
+            open_batch(&words, &kept, &claims[..3], Codeword::Free),
+            want[..3],
+            "{at}: batched, then freed"
+        );
+        assert_eq!(
+            open_batch(&words, &kept, &claims[1..], Codeword::Free),
+            want[1..],
+            "{at}: batched, encoded again"
+        );
+        assert_eq!(
+            open(&words, &kept, &claims[2], Codeword::Free),
+            want[2],
+            "{at}: alone, encoded again"
+        );
+        assert_eq!(
+            open_batch(&words, &lean, &claims, Codeword::Free),
+            want,
+            "{at}: batched, never kept"
+        );
+        assert_eq!(
+            open(&words, &lean, &claims[3], Codeword::Free),
+            want[3],
+            "{at}: alone, never kept"
+        );
     }
 }
 
@@ -103,5 +127,10 @@ fn small() {
 #[ignore]
 fn wide() {
     let env = |name: &str, default: usize| std::env::var(name).ok().map_or(default, |s| s.parse().expect(name));
-    run(env("SELF_SEED", 1) as u64, env("SELF_CASES", 40), env("SELF_MIN_N", 15), env("SELF_MAX_N", 22));
+    run(
+        env("SELF_SEED", 1) as u64,
+        env("SELF_CASES", 40),
+        env("SELF_MIN_N", 15),
+        env("SELF_MAX_N", 22),
+    );
 }

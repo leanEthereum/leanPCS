@@ -188,7 +188,9 @@ pub fn double_poles(sigma: &[u32]) -> usize {
     for (c, &s) in sigma.iter().enumerate() {
         pred[s as usize] = c as u32;
     }
-    (0..sigma.len()).filter(|&c| owner(c).is_some() && owner(c) == owner(pred[c] as usize)).count()
+    (0..sigma.len())
+        .filter(|&c| owner(c).is_some() && owner(c) == owner(pred[c] as usize))
+        .count()
 }
 
 /// v5z's padding layout of a circuit: every row from `circuit.used_rows` on (the idle rows and the random rows'
@@ -315,8 +317,14 @@ mod tests {
         let e = F64(rng.next_u64());
         for _ in 0..8 {
             let alpha = F64(rng.next_u64());
-            assert_eq!(errors_part(&sigma, &[(Term::Gate(r), e), (Term::Gate(s), e)], alpha), F64::ZERO);
-            assert_ne!(errors_part(&sigma, &[(Term::Gate(r), e), (Term::Gate(s), e + F64::ONE)], alpha), F64::ZERO);
+            assert_eq!(
+                errors_part(&sigma, &[(Term::Gate(r), e), (Term::Gate(s), e)], alpha),
+                F64::ZERO
+            );
+            assert_ne!(
+                errors_part(&sigma, &[(Term::Gate(r), e), (Term::Gate(s), e + F64::ONE)], alpha),
+                F64::ZERO
+            );
         }
     }
 
@@ -328,7 +336,9 @@ mod tests {
         assert_eq!(circuit.rows.len(), 1 << LOG_ROWS);
         assert_eq!(PUBLIC_ROWS, PUBLIC_WORDS + 3);
         let padded = padded_sigma(&circuit);
-        let fixed = (4 * circuit.used_rows..padded.len()).filter(|&c| padded[c] as usize == c).count();
+        let fixed = (4 * circuit.used_rows..padded.len())
+            .filter(|&c| padded[c] as usize == c)
+            .count();
         assert_eq!(fixed, 4 * ((1 << LOG_ROWS) - circuit.used_rows));
         // V5.md §6's variant: a padding row's two `ṽ`-cells (`Y`, `V`) swapped by the wiring.
         let mut swapped = padded.clone();

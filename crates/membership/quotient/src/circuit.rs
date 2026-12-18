@@ -301,7 +301,11 @@ impl Builder {
         let sources = [&words[..], &[Src::Zero, Src::One, Src::Three]].concat();
         for (row, &c) in self.rows[..PUBLIC_ROWS].iter_mut().zip(&sources) {
             // A constant's anchor reads it as `Y` too, a cell of its cycle that is neither an `X` cell nor pinned.
-            let y = if matches!(c, Src::One | Src::Three) { c } else { Src::Zero };
+            let y = if matches!(c, Src::One | Src::Three) {
+                c
+            } else {
+                Src::Zero
+            };
             *row = Row { x: Src::Zero, y, c };
         }
         assert!(used_rows + RANDOM_ROWS <= n, "room for the random rows");
@@ -583,7 +587,10 @@ mod tests {
                 continue;
             }
             assert!(!sources.contains(&Src::Free), "row {r} has a free cell");
-            assert!(packing(r) || r < PUBLIC_ROWS || !sources.contains(&Src::Three), "row {r} reads 3");
+            assert!(
+                packing(r) || r < PUBLIC_ROWS || !sources.contains(&Src::Three),
+                "row {r} reads 3"
+            );
             for src in sources {
                 if let Src::Row(from) = src {
                     assert!(from as usize >= PUBLIC_ROWS, "row {r} reads an anchor");
@@ -608,7 +615,11 @@ mod tests {
             }
             assert_eq!(at, start, "the wiring is not a permutation");
         }
-        let anchors = [anchor_cell(PUBLIC_WORDS), anchor_cell(PUBLIC_WORDS + 1), anchor_cell(PUBLIC_WORDS + 2)];
+        let anchors = [
+            anchor_cell(PUBLIC_WORDS),
+            anchor_cell(PUBLIC_WORDS + 1),
+            anchor_cell(PUBLIC_WORDS + 2),
+        ];
         for (r, row) in circuit.rows.iter().enumerate() {
             for (role, src) in [row.x, row.y, row.c].into_iter().enumerate() {
                 let source = match src {
@@ -617,7 +628,11 @@ mod tests {
                     Src::Three => anchors[2],
                     Src::Row(from) => 4 * from as usize + 3,
                     Src::Free => {
-                        assert_eq!(circuit.sigma[4 * r + role] as usize, 4 * r + role, "a free cell's own cycle");
+                        assert_eq!(
+                            circuit.sigma[4 * r + role] as usize,
+                            4 * r + role,
+                            "a free cell's own cycle"
+                        );
                         continue;
                     }
                 };
