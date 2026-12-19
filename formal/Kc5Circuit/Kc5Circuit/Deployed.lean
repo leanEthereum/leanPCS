@@ -5,11 +5,11 @@ import Kc5Cantor
 import V5zCore.Protocol5
 
 /-!
-# The deployed v5z circuit as `V5zCore.Kc5.Params`
+# The deployed v5c circuit as `V5zCore.Kc5.Params`
 
-The half domain of `docs/membership/V5Z.md` §1 on the statement's Cantor basis: the rows' points
+The half domain of `docs/membership/V5Z.md` §1 and v5c's placement (`docs/night/mgas.md` §2) on the statement's Cantor basis: the rows' points
 `R' = span(β₁ … β₂₂) = {B(2r) : r < 2^22}` (`R5`, `Kc5.cantorR'`), `γ = β₂₃`, the cells `R' × Fin 4` numbered `4 r + role` (`cellE`), the wiring
-`σ` the padded wiring (`sigP`, `half::padded_sigma`) on those numbers, the pins anchor rows `0 … 10`
+`σ` the padded wiring (`sigP`, `half::padded_sigma`) on those numbers, the pins the `V` cells of anchor rows `0 … 10`
 (`deployedParams5`, built by WP-J3's `Kc5.Params.ofCantor5`). Its labels are `half::label`'s (`deployedParams5_ℓ`).
 
 * **`relation_of_sat_deployed5`**: cells satisfying `Params.Sat` at the statement's pinned values spell a secret of
@@ -120,8 +120,8 @@ noncomputable def pins5 : Fin pinCount ↪ R5 where
 /-- **The deployed wiring.** -/
 noncomputable def wiring5 : Wiring R5 := ⟨sigma5, pins5⟩
 
-theorem idx_pinCell (k : Fin pinCount) : idx (wiring5.pinCell k) = 4 * (k : ℕ) + 2 := by
-  show idx (rowE ⟨k.val, _⟩, 2) = _
+theorem idx_pinCell (k : Fin pinCount) : idx (wiring5.pinCell k) = 4 * (k : ℕ) + 3 := by
+  show idx (rowE ⟨k.val, _⟩, 3) = _
   rw [idx_row]; rfl
 
 /-! ## The labels and the instance -/

@@ -2,15 +2,23 @@
 import Kc5Circuit.Padded
 
 /-!
-# v5z's cells satisfying the circuit spell a secret (`relation_of_sat5`)
+# v5c's cells satisfying the circuit spell a secret (`relation_of_sat5`)
 
 For values `w` of the cells whose gates hold on the used rows, which the **padded** wiring keeps (`CopiesP`) and which
-hold the pins (`PinsIdx`), today's `Kc3Closed.relation_of_sat` applies to `wT w`: the used cells kept, every padding
-cell given the constant today's circuit reads there (`1` at a random row's `X` cell reading one, `0` elsewhere).
+hold the pins (`PinsV`: the anchors' `V` cells, v5c), today's `Kc3Closed.relation_of_sat` applies to `wT w`:
+
+* the used cells kept but for the cells of anchors `9`, `10` that differ (v5c's `Y` cells read zero, today's read the
+  constants one and three: `wT` puts `1`, `3` at them, and `0` at the `V` cells, `V = Y + C + X C = 0` on
+  `X = 0`, `Y = C = 1` (`3`));
+* every padding cell given the constant today's circuit reads there (`1` at a random row's `X` cell reading one, `0`
+  elsewhere).
+
 `wT w` holds today's gates (a padding row of today's circuit, idle or random, holds its gate at those constants),
-today's copies (each of today's slots holds one value: its used cells by `copiesP_used`, its padding cells the
-slot's constant; a padding row's output cell is alone in its slot) and the pins. The secret is the one the input rows'
-`V` cells spell, and those cells are used, so it is read off `w` itself.
+today's copies (each of today's slots holds one value: its used cells by `copiesP_used`, its padding cells the slot's
+constant; a padding row's output cell is alone in its slot) and today's pins on the `C` cells: by the anchors' gates
+(`anchor_facts`: all of an anchor's `X`, `Y` cells hold the pinned zero, so its gate carries the pin from `V` to
+`C`; the zero cycle: `V = z²` on anchor `8`). The secret is the one the input rows' `V` cells spell, and those cells are
+used (rows from `11` on), so it is read off `w` itself.
 -/
 
 set_option linter.unusedSectionVars false
@@ -21,11 +29,17 @@ open PcsQuotient Kc3Closed Kc3Wiring LeanVM.Parameters
 
 attribute [local irreducible] PcsQuotient.membershipBuilder Kc3Circuit.membershipBuild PcsQuotient.membership
 
+/-- v5c's pins: the anchors' `V` cells hold the statement's words and the constants. -/
+def PinsV (s : Statement) (w : ℕ → E) : Prop := ∀ k < 11, w (4 * k + 3) = ofK (anchorValues s.words k)
+
 /-- A padding cell's value in the transfer: `1` where today's circuit reads one, `0` elsewhere. -/
 noncomputable def padVal (c : ℕ) : E := if slotOfCell (membership 22).rows c = some 1 then 1 else 0
 
-/-- **v5z's cells moved to today's circuit**: the used cells kept, the padding cells today's constants. -/
-noncomputable def wT (w : ℕ → E) (c : ℕ) : E := if c < 4 * usedR then w c else padVal c
+/-- **v5c's cells moved to today's circuit**: the used cells kept but for anchors `9`, `10`'s `Y` and `V` cells
+(`1`, `0` and `3`, `0`), the padding cells today's constants. -/
+noncomputable def wT (w : ℕ → E) (c : ℕ) : E :=
+  if c = 37 then 1 else if c = 41 then ofK three else if c = 39 ∨ c = 43 then 0
+  else if c < 4 * usedR then w c else padVal c
 
 /-- The value a slot of today's circuit holds under `wT w`: `0`, `1`, `3`, or row `r`'s `V` cell. -/
 noncomputable def slotVal (w : ℕ → E) (a : ℕ) : E :=
@@ -50,7 +64,67 @@ theorem pad_slot {r j : ℕ} (h1 : usedR ≤ r) (h2 : r < 2 ^ 22) (hj : j < 3) :
 theorem slotVal_row (w : ℕ → E) (r : ℕ) : slotVal w (3 + r) = wT w (4 * r + 3) := by
   unfold slotVal; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), show 3 + r - 3 = r by omega]
 
-theorem wT_used {w : ℕ → E} {c : ℕ} (h : c < 4 * usedR) : wT w c = w c := by unfold wT; rw [if_pos h]
+theorem wT_used {w : ℕ → E} {c : ℕ} (h : c < 4 * usedR) (hn : c ≠ 37 ∧ c ≠ 39 ∧ c ≠ 41 ∧ c ≠ 43) :
+    wT w c = w c := by
+  unfold wT
+  rw [if_neg hn.1, if_neg hn.2.2.1, if_neg (by omega), if_pos h]
+
+theorem wT_37 (w : ℕ → E) : wT w 37 = 1 := by unfold wT; rw [if_pos rfl]
+theorem wT_41 (w : ℕ → E) : wT w 41 = ofK three := by unfold wT; rw [if_neg (by norm_num), if_pos rfl]
+theorem wT_39 (w : ℕ → E) : wT w 39 = 0 := by
+  unfold wT; rw [if_neg (by norm_num), if_neg (by norm_num), if_pos (Or.inl rfl)]
+theorem wT_43 (w : ℕ → E) : wT w 43 = 0 := by
+  unfold wT; rw [if_neg (by norm_num), if_neg (by norm_num), if_pos (Or.inr rfl)]
+
+theorem wT_pad {w : ℕ → E} {c : ℕ} (h : 4 * usedR ≤ c) : wT w c = padVal c := by
+  have hu := usedR_ge
+  unfold wT
+  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+
+/-- **The anchors' cells under v5c's pins and gates**: `X` and `Y` read zero (the zero cycle holds `z` with
+`z² = V₈ = 0`), so the gate carries the pin from `V` to `C`. -/
+theorem anchor_facts {s : Statement} {w : ℕ → E}
+    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hc : CopiesP w) (hp : PinsV s w) (k : ℕ) (hk : k < 11) :
+    w (4 * k) = 0 ∧ w (4 * k + 1) = 0 ∧ w (4 * k + 2) = ofK (anchorValues s.words k) := by
+  have hu := usedR_ge
+  have hz : w (4 * 8) = 0 := by
+    have e1 : w (4 * 8) = w (4 * 8 + 1) :=
+      copiesP_slot hc (by omega) (by omega) (pslot_x_anchor (by norm_num)) (pslot_y_anchor (by norm_num))
+    have e2 : w (4 * 8) = w (4 * 8 + 2) := by
+      refine copiesP_slot hc (by omega) (by omega) (pslot_x_anchor (by norm_num)) ?_
+      rw [pslot_used (by omega) (by omega) (by omega)]
+      exact anchor_c 8 (by norm_num) (by norm_num)
+    have g := hg 8 (by omega)
+    have hp8 : w (4 * 8 + 3) = 0 := by
+      rw [hp 8 (by norm_num), (anchorValues_const s).1]; exact ofK_zero
+    unfold Kc3.gate at g
+    rw [hp8, ← e1, ← e2] at g
+    rw [zero_add, CharTwo.add_self_eq_zero, zero_add] at g
+    exact mul_self_eq_zero.mp g
+  have hx : w (4 * k) = 0 := by
+    rw [← hz]
+    exact copiesP_slot hc (by omega) (by omega) (pslot_x_anchor hk) (pslot_x_anchor (by norm_num))
+  have hy : w (4 * k + 1) = 0 := by
+    rw [← hz]
+    exact copiesP_slot hc (by omega) (by omega) (pslot_y_anchor hk) (pslot_x_anchor (by norm_num))
+  refine ⟨hx, hy, ?_⟩
+  have g := hg k (by omega)
+  unfold Kc3.gate at g
+  rw [hx, hy, zero_mul, add_zero, add_zero, add_comm] at g
+  rw [← hp k hk]
+  have := eq_neg_of_add_eq_zero_left g
+  rw [CharTwo.neg_eq] at this
+  exact this
+
+theorem pinsC_of_v5 {s : Statement} {w : ℕ → E}
+    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hc : CopiesP w) (hp : PinsV s w) : PinsC w := by
+  have hv := anchorValues_const s
+  refine ⟨?_, ?_, ?_⟩
+  · rw [(anchor_facts hg hc hp 8 (by norm_num)).2.2, hv.1]; exact ofK_zero
+  · rw [(anchor_facts hg hc hp 9 (by norm_num)).2.2, hv.2.1]; exact ofK_one
+  · rw [(anchor_facts hg hc hp 10 (by norm_num)).2.2, hv.2.2]
 
 /-- **Under `wT w`, every cell of a slot of today's circuit holds the slot's value.** -/
 theorem wT_slot {w : ℕ → E} (hc : CopiesP w) (hp : PinsC w) {d a : ℕ} (hd : d < 4 * 2 ^ 22)
@@ -61,11 +135,21 @@ theorem wT_slot {w : ℕ → E} (hc : CopiesP w) (hp : PinsC w) {d a : ℕ} (hd 
   · have e : d = 4 * (d / 4) + 3 := by omega
     rw [e, slotOfCell_out] at h
     rw [← Option.some.inj h, slotVal_row, ← e]
+  by_cases hd37 : d = 37
+  · subst hd37
+    rw [show (37 : ℕ) = 4 * 9 + 1 from rfl, anchor_y 9 (by norm_num) (by norm_num)] at h
+    rw [← Option.some.inj h, wT_37]
+    unfold slotVal; rw [if_neg (by norm_num), if_pos rfl]
+  by_cases hd41 : d = 41
+  · subst hd41
+    rw [show (41 : ℕ) = 4 * 10 + 1 from rfl, anchor_y 10 (by norm_num) (by norm_num)] at h
+    rw [← Option.some.inj h, wT_41]
+    unfold slotVal; rw [if_neg (by norm_num), if_neg (by norm_num), if_pos rfl]
   by_cases hdU : d < 4 * usedR
-  · rw [wT_used hdU]
+  · rw [wT_used hdU (by omega)]
     have hk : ∀ k, 8 ≤ k → k < 11 → slotOfCell (membership 22).rows d = some (k - 8) →
         w d = w (4 * k + 2) := fun k h8 h11 hs =>
-      copiesP_used hc hdU (by omega) hs (anchor_c k h8 h11)
+      copiesP_used hc hdU (by omega) hd37 hd41 (by omega) (by omega) hs (anchor_c k h8 h11)
     by_cases a0 : a = 0
     · subst a0
       rw [hk 8 (by norm_num) (by norm_num) h, hp.1]
@@ -80,10 +164,11 @@ theorem wT_slot {w : ℕ → E} (hc : CopiesP w) (hp : PinsC w) {d a : ℕ} (hd 
       unfold slotVal; rw [if_neg (by norm_num), if_neg (by norm_num), if_pos rfl]
     · obtain ⟨r', rfl⟩ : ∃ r', a = 3 + r' := ⟨a - 3, by omega⟩
       have hr' := slot_read_row hd h3 h
-      rw [slotVal_row, wT_used (by omega)]
-      exact copiesP_used hc hdU (by omega) h (slotOfCell_out r')
-  · unfold wT padVal
-    rw [if_neg hdU]
+      have hr11 := slot_read_ge hdU h3 h
+      rw [slotVal_row, wT_used (by omega) (by omega)]
+      exact copiesP_used hc hdU (by omega) hd37 hd41 (by omega) (by omega) h (slotOfCell_out r')
+  · rw [wT_pad (by omega)]
+    unfold padVal
     have e : d = 4 * (d / 4) + d % 4 := by omega
     have hps := pad_slot (r := d / 4) (j := d % 4) (by omega) (by omega) (by omega)
     rw [← e] at hps
@@ -113,16 +198,35 @@ theorem padVal_cell {r j : ℕ} (hr : r < 2 ^ 22) (hj : j < 3) :
 theorem padVal_out (r : ℕ) : padVal (4 * r + 3) = 0 := by
   unfold padVal; rw [slotOfCell_out, if_neg (fun h => by injection h with h; omega)]
 
-/-- **`wT w` holds today's gates**, given `w`'s on the used rows. -/
-theorem gatesIdx_wT {w : ℕ → E}
-    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0) :
+/-- **`wT w` holds today's gates**, given `w`'s on the used rows and the anchors' facts. -/
+theorem gatesIdx_wT {s : Statement} {w : ℕ → E}
+    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hc : CopiesP w) (hp : PinsV s w) :
     GatesIdx (wT w) := by
+  have hu := usedR_ge
   intro r hr
   by_cases hU : r < usedR
-  · rw [wT_used (by omega), wT_used (by omega), wT_used (by omega), wT_used (by omega)]
-    exact hg r hU
+  · by_cases h9 : r = 9
+    · subst h9
+      have f := anchor_facts hg hc hp 9 (by norm_num)
+      have hv := (anchorValues_const s).2.1
+      rw [wT_used (by omega) (by omega), wT_37, wT_used (by omega) (by omega), wT_39, f.1,
+        f.2.2, hv, ofK_one]
+      unfold Kc3.gate
+      rw [zero_mul, add_zero, zero_add, CharTwo.add_self_eq_zero]
+    by_cases h10 : r = 10
+    · subst h10
+      have f := anchor_facts hg hc hp 10 (by norm_num)
+      have hv := (anchorValues_const s).2.2
+      rw [wT_used (by omega) (by omega), wT_41, wT_used (by omega) (by omega), wT_43, f.1,
+        f.2.2, hv]
+      unfold Kc3.gate
+      rw [zero_mul, add_zero, zero_add, CharTwo.add_self_eq_zero]
+    · rw [wT_used (by omega) (by omega), wT_used (by omega) (by omega), wT_used (by omega) (by omega),
+        wT_used (by omega) (by omega)]
+      exact hg r hU
   · have e : ∀ j < 4, wT w (4 * r + j) = padVal (4 * r + j) := fun j hj => by
-      unfold wT; rw [if_neg (by omega)]
+      rw [wT_pad (by omega)]
     have e0 := e 0 (by norm_num)
     simp only [Nat.add_zero] at e0
     rw [e0, e 1 (by norm_num), e 2 (by norm_num), e 3 (by norm_num), padVal_out]
@@ -135,27 +239,30 @@ theorem gatesIdx_wT {w : ℕ → E}
       generalize RandomShape.of k = sh
       cases sh <;> simp [RandomShape.row, kSlot, Kc3.gate]
 
-/-- **`wT w` holds the pins.** -/
-theorem pinsIdx_wT {s : Statement} {w : ℕ → E} (hp : PinsIdx s w) : PinsIdx s (wT w) := by
+/-- **`wT w` holds the pins** (today's, on the `C` cells), by the anchors' gates. -/
+theorem pinsIdx_wT {s : Statement} {w : ℕ → E}
+    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hc : CopiesP w) (hp : PinsV s w) : PinsIdx s (wT w) := by
   intro k hk
   have hu := usedR_ge
-  rw [wT_used (by omega)]
-  exact hp k hk
+  rw [wT_used (by omega) (by omega)]
+  exact (anchor_facts hg hc hp k hk).2.2
 
-/-- **v5z's cells satisfying its gates (on the used rows), its padded copies and its pins spell a secret of the
+/-- **v5c's cells satisfying its gates (on the used rows), its padded copies and its pins spell a secret of the
 statement**: the secret the input rows' `V` cells spell (read `= 1`, as `PcsQuotient.inputBitsOfStack` reads them). -/
 theorem relation_of_sat5 {s : Statement} {w : ℕ → E}
     (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
-    (hc : CopiesP w) (hp : PinsIdx s w) :
+    (hc : CopiesP w) (hp : PinsV s w) :
     Relation s (secretOfInputs ((membership 22).inputs.toList.map fun r => decide (w (4 * r + 3) = 1))) := by
-  have h := relation_of_sat (gatesIdx_wT hg) (copiesIdx_wT hc (pinsC_of hp)) (pinsIdx_wT hp)
+  have h := relation_of_sat (gatesIdx_wT hg hc hp) (copiesIdx_wT hc (pinsC_of_v5 hg hc hp))
+    (pinsIdx_wT hg hc hp)
   have e : ((membership 22).inputs.toList.map fun r => decide (wT w (4 * r + 3) = 1)) =
       (membership 22).inputs.toList.map fun r => decide (w (4 * r + 3) = 1) := by
     refine List.map_congr_left fun r hr => ?_
     rw [inputs_eq] at hr
     have h1 := inputs_lt r (by simpa using hr)
     have h2 := S_lt_usedR
-    rw [wT_used (by omega)]
+    rw [wT_used (by omega) (by omega)]
   rwa [e] at h
 
 end Kc5Circuit
