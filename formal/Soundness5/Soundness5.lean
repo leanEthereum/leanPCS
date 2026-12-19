@@ -21,16 +21,16 @@ import Soundness5.SigmaEq
 import Soundness5.SigmaEqEnd
 
 /-!
-# `Soundness5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's knowledge soundness end to end
+# `Soundness5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5c's knowledge soundness end to end
 
-* `Extractor.lean`: v5z's extractor (`PcsQuotient5.extractor5`, computable).
+* `Extractor.lean`: v5c's extractor (`PcsQuotient5.extractor5`, computable).
 * `Security.lean`: the setup, the verifier, the experiment, `KnowledgeSoundness5`.
 * `VH.lean`, `VHDuplex.lean`, `VHCost.lean`: the verifier and the setup with Keccak-256 a call
   (`reduceWithH5`, `verifyWithH5`, `setupWithH5`), their discipline (`disc_verifyWithH5`) and block counts
   (`cost_verifyWithH5`: `verifierPermCalls5 = 7 + 3 vOpen`; `qc_setupWithH5`: `comCost 24`).
 * `Chain.lean`: the wire `pcsWire5 I`; the reduction is `ComposePcs5.chainWith5` then `claimsAt5`
   (`reduceWithH5_eq_chain5`).
-* `Setup.lean`: the index's column `wcol5`; `SoundPcs`'s setup of it is v5z's (`setupPcs_eq5`).
+* `Setup.lean`: the index's column `wcol5`; `SoundPcs`'s setup of it is v5c's (`setupPcs_eq5`).
 * `DExp.lean`: the transfer's game is bounded by `SoundPcs5.dExp5` for any event on the protocol state and the
   verdict (`map_dExp5`, `le_dExp5`).
 * `Verifier.lean`: the verifier is `dExp5`'s chain and three gated openings (`verifyWithH5_eq_contD5`), or rejects
