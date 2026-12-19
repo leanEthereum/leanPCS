@@ -67,6 +67,7 @@ handed-out bytes and written extent.
 | π2's proof | 4.22 | 4.03 | **3.63** |
 | π2's openings | 5.07 | 3.82 | 3.82 |
 | **the run's live peak** | **5.07** | 4.03 | **3.82** |
+| + π2's openings' codewords ≥ 512 MiB encoded again (default) | | | π2's openings 3.22: **3.72** (π1's proof) |
 
 ### 2.2 Resident peak (warm passes, `VmHWM`), h5
 
@@ -77,12 +78,31 @@ handed-out bytes and written extent.
 | arena ≥ 32 MiB | 5.26 GB | 1 GB more in jemalloc's mid-sized extents |
 | **arena ≥ 2 MiB** | **4.62–4.64 GB** | arena written extent 4.40 GB, the rest 0.2 GB |
 | arena ≥ 2 MiB + purge after each proof | 4.32 GB | the pages faulted again each proof |
+| **arena ≥ 2 MiB, π2's level-1 codeword encoded again (the default)** | **4.19 GB** | arena extent 3.95 GB, live 3.72 |
 | arena ≥ 2 MiB, best fit | 4.65–4.92 GB | worse than first fit |
 | arena ≥ 2 MiB, two arenas split at 100 / 600 MiB | 4.93 / 6.16 GB | worse: each arena fragments on its own |
 
-### 2.3 h2 (AVX2, 8 P-cores; timing)
+### 2.3 h2 (AVX2, 8 P-cores, `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`, `flock /root/night-bench.lock`)
 
-See §2.4 (filled from the last A/B run).
+Binaries built on h5 with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; each line a
+run of three warm passes (median), runs interleaved (`~/night-rmem2/ab.sh`); another agent's benchmarks shared the
+lock (one outlier run, 6.28 s, dropped). "Resident" is the warm passes' `VmHWM`.
+
+| | time a proof (runs) | resident peak | live peak (by phase: π1, π2's witness, π1's openings, π2's proof, π2's openings) |
+|---|---:|---:|---|
+| base (`night-opt` `d2dad542`) | 4.071 / 4.062 / 4.030 / 4.127 / 4.113 s | 5.98–6.78 GB | 4.14 / 3.43 / 4.84 / 4.17 / **5.02** |
+| **this branch (`e009e064`, the default)** | **4.150 / 4.201 / 4.202 / 4.200 / 4.201 s** | **4.20–4.23 GB (3.93 GiB)** | **3.72** / 2.07 / 3.35 / 3.63 / 3.22 |
+| … with `RMEM2_SUBCOSETS=1` | 4.086 / 4.190 / 4.154 | 4.51–4.54 GB | π2's proof 4.03 |
+| … with `PIPELINE_TRIM=0` | 4.213 / 4.200 / 4.207 | 4.57–4.74 GB | 4.14 / … / 4.15 / 4.10 / 4.30 |
+| arena, no level-1 re-encode (`t7`, `PIPELINE_LIGERO_MB=1024`) | 4.152 / 4.157 | 4.67–4.68 GB | π2's openings 3.82 |
+| … and a purge after each proof | 4.170 / 4.264 | 4.34–4.35 GB | |
+| arena, every opening's codewords ≥ 512 MiB encoded again | 4.133 / 4.232 | 3.90–3.94 GB | π1's openings 2.73 |
+| jemalloc, trees trimmed + sub-cosets + `C2` (`t7`) | 4.193 / 4.110 | 5.35–5.37 GB | |
+
+So: **resident 6.0–6.8 → 4.2 GB (≤ 4 GiB) for +0.09 s (+2.2%)** on AVX2. Per knob, on h2: the trimmed trees cost
+nothing (π2's proof is even 20 ms faster: less to write); the sub-cosets +0.06 s on π2's proof (the fold to `N/2`
+before each sub-coset's transform), for −0.3 GB resident; π1's `C2` +0.03 s on π1's openings; π2's level-1 codeword
+encoded again about +0.01 s; the arena about even with jemalloc.
 
 ## 3. What did not pay, and why
 
