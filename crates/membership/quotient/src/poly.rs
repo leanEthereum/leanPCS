@@ -1,13 +1,10 @@
 // Part of this repository. Moved here, unchanged, from the earlier membership protocol's `protocol.rs`.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! The prover's polynomial kernels in the novel basis (`crate::domain`): products and quotients by the variable
-//! ([`mul_x`], [`div_x`]), evaluations of interleaved polynomials (`evaluate_interleaved`), and the accumulation of
-//! `K`-columns into `E`-limbs (`add_mixed`). Used by v5z's prover ([`crate::v5z::prover`]) and by
+//! ([`mul_x`], [`div_x`]) and evaluations of interleaved polynomials (`evaluate_interleaved`). Used by v5z's prover ([`crate::v5z::prover`]) and by
 //! `crates/leanvm/rec`'s.
 
 use primitives::field::{F64, F192, F192Unreduced};
-
-use crate::ntt::{ESplat, Kx8, MixedSum};
 
 /// The words of a run the workers write at once.
 const COPY_RUN: usize = 1 << 16;
@@ -132,39 +129,6 @@ pub(crate) fn evaluate_interleaved(coeffs: &[F64], step: usize, digits: &[F192])
     (0..step)
         .map(|j| sums.iter().fold(F192::ZERO, |acc, s| acc + s[j]))
         .collect()
-}
-
-/// `q_e[j] += limb e of Σ_k c_k f_k[j]` for each limb `e` and word `j`, the `f_k` columns over `K`, eight words a step
-/// and one reduction a limb.
-pub(crate) fn add_mixed(q: [&mut [F64]; 3], terms: &[(F192, &[F64])]) {
-    let [q0, q1, q2] = q;
-    let len = q0.len();
-    assert!(q1.len() == len && q2.len() == len, "three limb columns of one length");
-    assert!(len.is_multiple_of(8) && terms.iter().all(|(_, f)| f.len() >= len));
-    let terms: Vec<(ESplat, &[F64])> = terms.iter().map(|&(c, f)| (ESplat::new(c), f)).collect();
-    const RUN: usize = 1 << 12;
-    parallel::map_reduce_chunks_mut(
-        [q0, q1, q2],
-        [RUN; 3],
-        || (),
-        || (),
-        |(), (), chunk, [q0, q1, q2]| {
-            let base = chunk * RUN;
-            for s in (0..q0.len()).step_by(8) {
-                let mut acc = MixedSum::default();
-                for (c, f) in &terms {
-                    acc.add(c, Kx8::load(&f[base + s..]));
-                }
-                for (q, l) in [&mut q0[..], &mut q1[..], &mut q2[..]]
-                    .into_iter()
-                    .zip(acc.reduce().limbs())
-                {
-                    (Kx8::load(&q[s..]) + l).store_to(&mut q[s..]);
-                }
-            }
-        },
-        |(), ()| (),
-    );
 }
 
 #[cfg(test)]

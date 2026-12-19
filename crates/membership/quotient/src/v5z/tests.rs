@@ -498,7 +498,21 @@ fn the_index_holds_d_u_d_v() {
     let x2n = std::iter::successors(Some(z), |&w| Some(w * w + w))
         .nth(np.trailing_zeros() as usize + 1)
         .unwrap();
-    let e: Vec<F192> = (0..3).map(|k| novel(&index.e[k], z)).collect();
+    let e_k = super::index::e_coefficients(su_c, sv_c);
+    let e: Vec<F192> = (0..3).map(|k| novel(&e_k[k], z)).collect();
+    assert_eq!(index.b_denominator(), [e_k[0][np] + index.top, e_k[1][np], e_k[2][np]]);
+    // The coefficient n' read off the coset's values (`Index::coefficient_weights`) is the interpolation's.
+    {
+        let m = (2 * np).trailing_zeros() as usize;
+        let weights = index.coefficient_weights();
+        let mut values: Vec<F64> = (0..2 * np).map(|_| F64(rng.next_u64())).collect();
+        let by_weights = (0..2 * np).fold(F64::ZERO, |acc, i| {
+            let y = super::index::coset(m) + point(i);
+            acc + values[i] * weights[i / np] * y.inv()
+        });
+        crate::ntt::coefficients_cols(&mut [&mut values[..]], super::index::coset(m));
+        assert_eq!(by_weights, values[np]);
+    }
     // E_3 = σ_u + σ_v + 1 + γ.
     let mut e3: Vec<F64> = su_c.iter().zip(sv_c).map(|(&a, &b)| a + b).collect();
     e3[0] += point(np) + F64::ONE;
