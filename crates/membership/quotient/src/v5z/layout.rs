@@ -25,6 +25,7 @@
 //! ([`super::prover::Randomness`]), one stream a task. This is a **CSPRNG**: zero knowledge is then computational
 //! (statistical zero knowledge, as `V5Z.md` §4 states it, needs the masks truly random).
 
+use pcs_claim::lean_pcs::LaneShape;
 use pcs_claim::mask::{H_RUN, PARTNER_DENSE, PARTNER_SHORT};
 use primitives::field::F64;
 use rand_chacha::ChaCha12Rng;
@@ -129,7 +130,7 @@ pub fn masked_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
 }
 
 /// `W`'s words as its commitment holds them: [`masked_witness`]'s without its trailing zero lanes (the partner lane
-/// of group 31), which the commitment leaves out (`pcs_claim::lean_pcs::commit_in`) and the opening must too.
+/// of group 31), which the commitment leaves out (`pcs_claim::lean_pcs::commit_leading`).
 pub fn committed_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
     let mut words = masked_witness(data, key);
     let lane = words.len() >> pcs_claim::LANE_FOLD;
@@ -139,6 +140,63 @@ pub fn committed_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
         .map_or(64, |l| l + 1);
     words.truncate(lanes * lane);
     words
+}
+
+/// The shape of each of `W`'s committed lanes ([`committed_witness`], `2^n` words, `n = m + 2`), as its commitment is
+/// told it (`pcs_claim::lean_pcs::Options::shapes`, which the encode trusts to skip transforms of zeros): a data lane
+/// (`a = 0`) dense; a partner lane of [`PARTNER_DENSE`] dense, of [`PARTNER_SHORT`] a run at the start of each half
+/// (its `h = 0` masks' [`pcs_claim::mask::short_run`], its `h = 1` masks' [`H_RUN`]: the longer of the two), the
+/// others zero. [Added here, for leanVM `10a632c8`'s run-shaped lanes.]
+pub fn w_lane_shapes(n: usize) -> Vec<LaneShape> {
+    let d = n - pcs_claim::LANE_FOLD;
+    let half = 1usize << (d - 1);
+    let run = pcs_claim::mask::short_run(n).max(H_RUN).min(half);
+    let lanes = (0..64)
+        .rev()
+        .find(|&l| l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1))
+        .map_or(64, |l| l + 1);
+    (0..lanes)
+        .map(|lane| {
+            let g = lane >> 1;
+            if lane & 1 == 0 || PARTNER_DENSE.contains(&g) {
+                LaneShape::Dense
+            } else if PARTNER_SHORT.contains(&g) {
+                LaneShape::Sparse {
+                    log_period: (d - 1) as u32,
+                    offset: 0,
+                    len: run,
+                }
+            } else {
+                LaneShape::Zero
+            }
+        })
+        .collect()
+}
+
+/// The shape of each of `T`'s 64 lanes (`2^(m+4)` words; a lane `a + 2 g` its four slots `f` of `2^{x''bits}` words),
+/// as its commitment is told it: dense in the groups `0 ..` [`MASK_GROUPS`] and at `a = 0` of the data's groups
+/// `.. 24`; a run of [`mask_run`] words at the start of each slot at `a = 0` of group 24 (`B_1` at its word 0, short
+/// masks) and at `a = 1` of [`PARTNER_SHORT`] (short masks); zero where [`t_lane_masked`] is not. [Added here, for
+/// leanVM `10a632c8`'s run-shaped lanes.]
+pub fn t_lane_shapes(m: usize) -> Vec<LaneShape> {
+    let xb = kernel_bits(m);
+    let run = mask_run(m).min(1 << xb);
+    (0..64)
+        .map(|lane| {
+            let (a, g) = (lane & 1, lane >> 1);
+            if !t_lane_masked(a, g) {
+                LaneShape::Zero
+            } else if g < MASK_GROUPS || (a == 0 && g < 24) {
+                LaneShape::Dense
+            } else {
+                LaneShape::Sparse {
+                    log_period: xb as u32,
+                    offset: 0,
+                    len: run,
+                }
+            }
+        })
+        .collect()
 }
 
 /// `T`'s shape for `2^m` cells: the in-lane coefficient bits `x''` (`m − 4`).
@@ -360,5 +418,57 @@ mod tests {
         // Nothing written but the data: slot (1,1), the partner lanes and groups 24.. stay zero.
         let data = 3 * 3 * (8 << xb);
         assert_eq!(t.iter().filter(|w| !w.is_zero()).count(), data);
+    }
+
+    /// Whether every word of `lane` (`2^log_rows` rows) is allowed by `shape`.
+    fn has_shape(lane: &[F64], shape: LaneShape) -> bool {
+        lane.iter().enumerate().all(|(r, w)| {
+            w.is_zero()
+                || match shape {
+                    LaneShape::Dense => true,
+                    LaneShape::Zero => false,
+                    LaneShape::Sparse {
+                        log_period,
+                        offset,
+                        len,
+                    } => (r.wrapping_sub(offset) & ((1 << log_period) - 1)) < len,
+                }
+        })
+    }
+
+    /// The lanes of `W` and `T` have the shapes their commitments are told ([`w_lane_shapes`], [`t_lane_shapes`]),
+    /// at the smallest table leanPCS commits `T` at: every word, its data and `B_1` nonzero, the masks drawn.
+    #[test]
+    fn lanes_have_their_shapes() {
+        let key = [7u8; 32];
+        // T at 2^16 words (m = 12), its data, B_1 and masks; W at 2^16 words (2^14 data words).
+        let m = 12;
+        let mut t = vec![F64::ZERO; 1 << (m + 4)];
+        let xb = kernel_bits(m);
+        for g in 0..24 {
+            for f in 0..3 {
+                for x in 0..1 << xb {
+                    t[kernel_index(m, f, 0, g, x)] = F64((1 + g * 7 + f * 3 + x) as u64);
+                }
+            }
+        }
+        put_b1(m, &mut t, [F64(1), F64(2), F64(3)]);
+        kernel_masks(m, &mut t, &key);
+        let shapes = t_lane_shapes(m);
+        let lane = t.len() / 64;
+        for (l, &shape) in shapes.iter().enumerate() {
+            assert!(has_shape(&t[l * lane..(l + 1) * lane], shape), "T's lane {l}: {shape:?}");
+            assert_eq!(shape == LaneShape::Zero, t[l * lane..(l + 1) * lane].iter().all(|w| w.is_zero()), "T's lane {l}");
+        }
+        assert_eq!(shapes.iter().filter(|s| matches!(s, LaneShape::Sparse { .. })).count(), 7);
+        let data: Vec<F64> = (0..1u64 << 14).map(|i| F64(i * 31 + 5)).collect();
+        let w = committed_witness(&data, &key);
+        let n = (4 * data.len()).trailing_zeros() as usize;
+        let shapes = w_lane_shapes(n);
+        let lane = 1usize << (n - pcs_claim::LANE_FOLD);
+        assert_eq!(shapes.len() * lane, w.len(), "a shape a committed lane");
+        for (l, &shape) in shapes.iter().enumerate() {
+            assert!(has_shape(&w[l * lane..(l + 1) * lane], shape), "W's lane {l}: {shape:?}");
+        }
     }
 }

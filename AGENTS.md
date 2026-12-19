@@ -8,8 +8,8 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
 ## Status (2026-12-19)
 
 - **The Rust** is the deployed system, both lines on **leanPCS** since 2026-12-18: leanVM's 160-bit plain PCS
-  (leanVM `5544ac75`, branch `lean-pcs-zk-for-free`, a git dependency; `lean_pcs_verifier` the reference verifier, our
-  prover emitting its bytes): SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a commitment, 40-byte `K320`
+  (leanVM `10a632c8`, branch `lean-pcs-zk-for-free`, a git dependency; `lean_pcs_verifier` the reference verifier,
+  `lean_pcs_prover` every commitment and opening since 2026-12-19, our own WHIR prover `crates/whir` removed): SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a commitment, 40-byte `K320`
   frame payloads. The previous PCS (PCS claim version 1: leanVM `c445e3d5`'s WHIR at 128 bits, Keccak-256 trees,
   32-byte roots and payloads) is removed from the Rust. The night of 2026-12-19 (branch `night-opt`, design notes in
   [`docs/night/`](docs/night/)) changed both protocols and both provers:
@@ -47,8 +47,9 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     several proofs, each naming its own frames) and check each frame's exact length, `1 + 40`
     ([`docs/night/fscan.md`](docs/night/fscan.md): the night's frame scan, which dropped the index byte, was reverted).
   - **The provers** (the same proofs byte for byte): the global allocator `crates/prover_alloc` (jemalloc and a
-    first-fit arena for the big buffers), trimmed Merkle trees, the recursion's low-memory mode (the default) and AVX2 +
-    GFNI kernels ([`docs/night/mprov.md`](docs/night/mprov.md), [`mmem2.md`](docs/night/mmem2.md),
+    first-fit arena for the big buffers), the recursion's low-memory mode (the default) and AVX2 + GFNI kernels; since
+    2026-12-19 every commitment and opening by leanVM's `lean_pcs_prover` (night `nowhir`,
+    [`docs/MINIMAL.md`](docs/MINIMAL.md) §0) ([`docs/night/mprov.md`](docs/night/mprov.md), [`mmem2.md`](docs/night/mmem2.md),
     [`mtsplit.md`](docs/night/mtsplit.md) §4, [`rprov.md`](docs/night/rprov.md), [`rtime.md`](docs/night/rtime.md),
     [`rmem2.md`](docs/night/rmem2.md)): figures in "Numbers".
   - **The security split**, as decided: what is enshrined in Ethereum (leanPCS, the frame's payload) is at 160
@@ -176,32 +177,31 @@ are **leanPCS**'s (`pcs_claim::lean_pcs`: 40-byte roots, `K320` frame payloads; 
   π2's verifier on `resolved claim ‖ transcript` in the pure context and returns `pcs_statement` of π1's three claims
   (their hashes from the transcript) and π2's three (packed and hashed), which `LEANPCS_VERIFIER` compares with the
   frame's statement (`docs/night/eipfaithful.md` §7).
-  The pipeline (`tests/pipeline.rs`) runs in a low-memory mode by default (`Memory::Low`: `Q` committed in parts, on
-  sub-cosets, trimmed trees, the big-buffer arena). Design: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md),
+  The pipeline (`tests/pipeline.rs`) runs in a low-memory mode by default (`Memory::Low`: `Q` committed in parts, its
+  codeword not kept, the big-buffer arena). Design: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md),
   [`PI2.md`](docs/leanvm/rec/PI2.md).
 - `crates/leanvm/statement` (`leanvm_statement`): the VM's tables, flushes and constraints, Flock's verifier and the
   Keccak-f block's structured terminal, the Keccak-256 chain, the EVM recorder, code and machine, the workloads.
 - `crates/leanvm/gf2_linear`: the prover's GF(2)-linear maps.
 - `crates/leanvm/flock` (`flock`): π1's Flock prover, from leanVM `42422001`'s, on leanVM's `primitives` and `parallel`
-  and `crates/whir`, with the Keccak-f block (`src/keccak.rs`) and the univariate-skip zerocheck
+  (its bit packing's constants in `src/pack.rs`), with the Keccak-f block (`src/keccak.rs`) and the univariate-skip zerocheck
   (`src/zerocheck/skip.rs`).
 - **The reference workload is 128 signatures**: `leanvm_rec::REFERENCE` = `leanvm_statement::shapes::reference()`
   (memory `2^20`, bytecode `2^18`), `contract::SetupRoots::REFERENCE`, and the real π1-rec4 proof
   `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt` (π1-rec3's: `keccak128_rec3.txt`).
 
-**Shared.** `crates/pcs_claim` (the PCS claims, their commitments and openings: `lean_pcs`, leanPCS by our prover,
-checked by `lean_pcs_verifier`; the commitments' machinery at the root); `crates/evm_link` (the compilation and assembly into one
+**Shared.** `crates/pcs_claim` (the PCS claims, their commitments and openings: `lean_pcs`, leanPCS by `lean_pcs_prover`
+(`lean_pcs::Options`: the lanes' shapes, the codeword kept or not, a commitment in parts), checked by `lean_pcs_verifier`; the commitments' machinery at the root); `crates/evm_link` (the compilation and assembly into one
 contract, the claims' wire formats and checks, and with the feature `machine` the EVM the contracts run on in tests:
 the membership contract, 4,912 B, and π2's, 9,936 B at 128 signatures (10,250 B at 400), fit EIP-170; π1's own, about 86 KB,
 does not and is built only to test it against its Rust verifier); `crates/prover_alloc` (the provers' global allocator:
 leanVM's jemalloc, and on Linux the allocations of at least 2 MiB (`prover_alloc::set_arena`) from one first-fit arena;
 `prover_alloc::release()`; the recursion pipeline's and the membership bench's, the latter with the arena off;
-[`docs/night/mmem2.md`](docs/night/mmem2.md)); `crates/whir` (the WHIR prover, with trimmed Merkle trees,
-`whir::merkle::set_trim_levels`, which emits
-leanPCS's bytes; from leanVM `c445e3d5`'s `pcs`); leanVM `5544ac75`'s `primitives` and `parallel` (its one prover
+[`docs/night/mmem2.md`](docs/night/mmem2.md)); no WHIR prover of its own (`crates/whir`, from leanVM
+`c445e3d5`'s `pcs`, removed on 2026-12-19: [`docs/MINIMAL.md`](docs/MINIMAL.md) §0); leanVM `10a632c8`'s `primitives` and `parallel` (its one prover
 tree's, `crates/prover/*`: the provers' fields, kernels and pool), `keccak256`
-(through `primitives::hash`), `allocator` (jemalloc), `verifier` (as `leanvm_verifier`), `fiat_shamir_prover` and
-`bench_harness`, git dependencies; `params/` (WHIR's, π1's and π2's soundness bits);
+(through `primitives::hash`), `allocator` (jemalloc), `verifier` (as `leanvm_verifier`), `lean_pcs_prover`, `fiat_shamir_prover`,
+`bench_harness` and `pcs` (in `pcs_claim`'s tests), git dependencies; `params/` (WHIR's, π1's and π2's soundness bits);
 `formal/` (the Lean 4 proofs, [`formal/README.md`](formal/README.md)).
 
 ## Numbers
@@ -214,13 +214,17 @@ night's baseline `4689893f`, `night-opt` `49b857f3`, idle hosts, 2026-12-19
 per-frame costs; the PCS gas is a flat 5,000 a transaction with claims, in the floor (since the list hash; the EIP
 draft's 5,000 and 1,000 a claim before). The gas figures are measured with the list hash (h6, `gas_report`,
 `real_gas`, `real_end_to_end`, 2026-12-19, [`docs/night/listhash.md`](docs/night/listhash.md)); the prover figures
-are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s).
+are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s). **The prover rows** are measured since
+2026-12-19 on the main line with every commitment and opening by `lean_pcs_prover` (night `nowhir`, `crates/whir`
+removed; the recursion π2v10): medians of 5 runs interleaved with `7fe83b94` (`crates/whir`'s prover, in
+parentheses), same flags, `taskset -c 0-7`, idle hosts under their locks, memory as `/usr/bin/time` max RSS
+([`docs/night/nowhir.md`](docs/night/nowhir.md)).
 
 | | ZK Merkle membership (v5c) | leanVM by recursion (128 signatures, π2v9) |
 |---|---|---|
-| Prover | **2.071 s** on h2, AVX2 (reduction 1.192, openings 0.864; baseline 2.313); 1.066 s on h3, AVX-512 (baseline 1.041); the index's 0.34 s excluded | **4.081 s** on h2, AVX2, low-memory default (π1 1.497, its openings 0.494, π2 1.340, π2's openings 0.746; baseline 4.879); 3.683 s fast (`PIPELINE_FAST=1`); h3 AVX-512 2.183 s default, 1.956 s fast (baseline 2.289) |
-| Prover memory | **2.39 GiB** peak (baseline 4.34) | **4.04 GB** warm resident peak, 3.58 GB live (baseline 15.8 GB); fast mode 9.7 GB |
-| The EIP's prover column (+ 0.1 s a claim) | 2.4 s (AVX2), 1.4 s (AVX-512) | 4.7 s (AVX2), 2.8 s (AVX-512) |
+| Prover | **2.148 s** on h2, AVX2 (reduction 1.242, openings 0.889; `crates/whir` 2.078; the night's baseline 2.313); 1.085 s on h3, AVX-512 (`crates/whir` 1.073; baseline 1.041); the index's 0.34 s excluded | **3.915 s** on h2, AVX2, low-memory default (π1 1.325, its openings 0.496, π2 1.367, π2's openings 0.724; `crates/whir` 3.888; the night's baseline 4.879); 3.438 s fast (`PIPELINE_FAST=1`; 3.423); h3 AVX-512 2.007 s default, 1.790 s fast (`crates/whir` 2.037, 1.815; baseline 2.289) |
+| Prover memory | **2.42 GiB** peak (`crates/whir` 2.39; baseline 4.34) | **3.98 GB** max RSS, low-memory default (`crates/whir` 4.10; baseline 15.8 GB); fast mode 9.8 GB on h2, 10.6 GB on h3 (11.1, 11.5) |
+| The EIP's prover column (+ 0.1 s a claim) | 2.4 s (AVX2), 1.4 s (AVX-512) | 4.5 s (AVX2), 2.6 s (AVX-512), π2v10's 6 claims |
 | Calldata | **313 B** (2 zero; the last byte the frame's index) | **377 B** (4 zero; two 40-byte roots, eight fold values and `σ(t)`; the last byte the frame's index) |
 | Gas without the frame | 16,089 execution (335 `FIELD_MUL`); the PIOP's frame alone 21,073 (its standard binding) | 19,416 execution; the PIOP's frame alone 25,412 (its standard binding; floor 24,128) |
 | Claims | 3 | 6 (π1's 3, π2's 3) |
@@ -399,16 +403,16 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 
 - **Claims on one commitment may be proven separately**: the out-of-domain answer binds the root, so the block's
   aggregation needs no grouping of declared claims. Soundness only: for zero knowledge, see the next point.
-- **leanPCS.** Both lines' openings are leanPCS's (leanVM `5544ac75`), checked by `lean_pcs_verifier` (a git
-  dependency, the reference); our prover emits leanPCS's bytes (byte-equal to `lean_pcs_prover`'s, tested at `2^16`
-  and `2^17` by default and, ignored, up to `2^32` words, at π1's stacks and on π2's real path:
-  `pcs_claim/tests/lean_pcs_reference.rs`). A frame's payload `K320(list)` of its claims' list (their encodings
+- **leanPCS.** Both lines' openings are leanPCS's (leanVM `10a632c8`), checked by `lean_pcs_verifier` (a git
+  dependency, the reference) and made by `lean_pcs_prover` (`pcs_claim`'s options, the lanes' shapes, the codeword
+  kept or not, a commitment in parts, byte-equal to its dense commitment and opening: tested at `2^16` and `2^17` by
+  default and, ignored, up to `2^32` words, at π1's stacks and on π2's real path:
+  `pcs_claim/tests/lean_pcs_reference.rs`, `review_deployed_layouts.rs`). A frame's payload `K320(list)` of its claims' list (their encodings
   concatenated, self-delimiting) is 320 bits from two Keccak-256 calls with distinct suffixes, collisions at `2^160`
   ([`docs/night/listhash.md`](docs/night/listhash.md)). What is enshrined (the PCS, the frame) is at 160 bits; the PIOPs and their transcripts stay at
   128 bits (membership about 126 bits as `Q/ε`, the previous PCS's Lean bound carried over, not proved on leanPCS;
   the recursion's PIOPs limit it, not the PCS, as modelled by `params/`). leanPCS's tables rest
-  on [Jo26] and the sharp Johnson list, which `formal/` does not have. A leanPCS commitment releases its tree's leaf
-  digests (`pcs_claim::release_leaves`): the proofs are unchanged.
+  on [Jo26] and the sharp Johnson list, which `formal/` does not have. 
 - **One opening per masked commitment.** The membership proof's `W` and `T` are opened exactly once each, one claim
   each; a second opening of either, or a batching of its claim with another, is outside Theorems 1 and 5 and may leak
   the witness. The API enforces it: `Tables` is opaque and not `Clone`, `verifier::open` takes it by value and opens
@@ -430,8 +434,8 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   to v5c's contract unchanged). Its calldata's last byte names the frame of PCS claims: a transaction may carry
   several proofs, each in its own frame (π2's in its own two).
 - **The prover's low-memory paths** make the dense prover's commitments and proofs (differential tests in
-  `crates/whir` and `crates/membership/quotient`); the in-place NTT encodes are free of the
-  aliasing bug Miri flags in leanVM's.
+  `crates/membership/quotient`; leanPCS's own, `lean_pcs_prover`'s, in leanVM, and `pcs_claim`'s byte equality with
+  it across its options).
 
 ## Remaining
 
@@ -448,7 +452,9 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   differential runners reading leanPCS's openings ([`V5Z160.md`](docs/membership/V5Z160.md) §9,
   [`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md), [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md)).
 - **The Lean build's speed-up.**
-- Membership: the prover's memory toward 2 GiB (what is left: the index and the working buffer at `T`'s commitment,
+- Membership: the prover's AVX2 time lost to `lean_pcs_prover` (+3.4%, about 0.07 s of it the 13 run-shaped lanes
+  encoded densely: L19 in leanVM, [`docs/MINIMAL.md`](docs/MINIMAL.md) §0, [`docs/night/nowhir.md`](docs/night/nowhir.md));
+  the prover's memory toward 2 GiB (what is left: the index and the working buffer at `T`'s commitment,
   [`docs/night/mmem2.md`](docs/night/mmem2.md) §4; halving `T` needs gas or a new theorem,
   [`docs/night/mtsplit.md`](docs/night/mtsplit.md)); in Lean, `WiringCheck5` by a kernel proof (it is evaluated), zero knowledge's floor `2^-89`,
   simulation-extractability in the fully programmable notion (the challenge proof verified through programmed edges:
@@ -467,31 +473,18 @@ The Rust code under `crates/` is derived from [leanVM](https://github.com/leanEt
 leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT`](LICENSE-MIT)) or the Apache License
 2.0 ([`LICENSE-APACHE`](LICENSE-APACHE)), at your option. Every file says where it comes from in its first lines.
 
-- **Derived from leanVM `c445e3d5`** (the commit [leanerVM](https://github.com/Verified-zkEVM/leanerVM)'s `mumbai`
-  formalizes): `crates/whir` (package `whir`), from its `pcs`, which `crates/vendor/leanvm-c445e3d5/pcs` vendored until
-  2026-12-18. Changed: `src/whir.rs`, `src/whir_ntt_ext.rs` and `src/ntt/additive_ntt_f64.rs` add low-memory paths
-  (the last also fixes an aliasing bug of the in-place encodes); a lane tensor may carry a scale for every lane of the
-  cube (`LaneTensor`, `tensor_lane_rounds`), for `crates/pcs_claim`; robustness asserts and bounds checks; prover
-  speedups, the same commitments and proofs (tests in `src/whir/adversarial.rs`); the prover writes leanPCS's openings
-  (leanVM `5544ac75`: `src/whir.rs`, its trees and transcript trait in `src/transcript.rs`, new here), its trees
-  hashed by `keccak256`'s batched SHAKE256-320 from a sponge state (this repository's `src/sponge.rs` removed on
-  2026-12-19: the same proofs and speed, [`docs/MINIMAL.md`](docs/MINIMAL.md) §0); it runs on leanVM `5544ac75`'s
-  `primitives` and `parallel`. Removed (2026-12-18): `c445e3d5`'s own PCS (its 128-bit profile in
-  `src/whir_config.rs`, `config_for_rate`, its transcript, Keccak-256 trees and proof format), `ring_switch`,
-  `stack_open`, `tensor_algebra` and benches, and the vendored crates `verifier`, `fiat_shamir`, `bench`,
-  `primitives`, `parallel` and `allocator`, replaced by leanVM's (below; the same proofs and speed:
-  [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md)). Kept against leanVM's own provers: `lean_pcs_prover` at `10e6fd15`,
-  ported and measured (branch `lvmsync-port`), is as fast or faster (membership 2.068 against 2.080 s on AVX2, the
-  pipeline 3.955 against 4.060 s) but heavier (membership 4.42 against 2.39 GiB, the pipeline 4.76 against 4.01 GB):
-  it keeps the deeper codewords, encodes half the cosets at once and the short-masked lanes densely, and keeps the
-  words in the commitment ([`docs/MINIMAL.md`](docs/MINIMAL.md) §0, the leanVM changes L13 to L17). Each file's header lists its changes. The workspace `Cargo.toml` and
-  `rustfmt.toml` follow leanVM's.
+- **Removed: `crates/whir`** (2026-12-19, night `nowhir`), this repository's WHIR prover, derived from leanVM
+  `c445e3d5`'s `pcs` (vendored in `crates/vendor/leanvm-c445e3d5/pcs` until 2026-12-18), with low-memory paths, lane
+  tensors, trimmed trees and leanPCS's openings: every commitment and opening is `lean_pcs_prover`'s since leanVM
+  `10a632c8` ([`docs/MINIMAL.md`](docs/MINIMAL.md) §0); its bit packing (`pack.rs`) moved to `crates/leanvm/flock`,
+  unchanged. The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
 - **Derived from leanVM `42422001`** (its Flock prover, the last leanVM commit that has one): `crates/leanvm/flock`
-  (package `flock`), vendored in `crates/vendor/flock-42422001` until 2026-12-18, on leanVM `5544ac75`'s `primitives`
-  and `parallel` and `crates/whir`. Without the BLAKE2s block; byte rows in the zerocheck, given row weights in the
+  (package `flock`), vendored in `crates/vendor/flock-42422001` until 2026-12-18, on leanVM `10a632c8`'s `primitives`
+  and `parallel`. Without the BLAKE2s block; byte rows in the zerocheck, given row weights in the
   lincheck; new here: the Keccak-f block (`src/keccak.rs`) and the univariate-skip zerocheck (`src/zerocheck/skip.rs`).
   What Flock uses of `42422001`'s `primitives` and `pcs` that those lack is copied into the crate: `src/field`
-  (GF(2^8), φ₈), `src/lagrange.rs`, `src/ntt`; `src/transcript.rs` (new) states the transcript methods as a trait.
+  (GF(2^8), φ₈), `src/lagrange.rs`, `src/ntt`, and of `c445e3d5`'s `pcs` its bit packing, `src/pack.rs` (from
+  `crates/whir`, removed); `src/transcript.rs` (new) states the transcript methods as a trait.
 - **Adapted from leanVM `651453c6`** (branch `PCS-openings-aggregation`): `crates/membership/quotient` (the protocol of
   `flock::quotient`, its Cantor-basis domain, wiring, transcript; new here: the χ gate, the Keccak-256 statement, the
   claims and zero knowledge), `crates/membership/evm` (bytecode generator, recording scalar; its revm machine now `crates/evm_link/src/machine.rs`), and
@@ -500,13 +493,14 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   scalar; new here: the Keccak-256 chain, the tower-order ring map, the Keccak-f terminal, the workloads, the EVM
   recorder). Its `SHA3` table and the workloads follow leanVM **`9d50c92a3`**, which `prover/dump_keccak/` patches to
   write its traces.
-- **leanVM `5544ac75`, git dependencies** (leanVM, branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0):
+- **leanVM `10a632c8`, git dependencies** (leanVM, branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0):
   `lean_pcs_verifier` (the reference verifier of `pcs_claim::lean_pcs`; also the elements' bytes); its `verifier`
   crate as `leanvm_verifier` (leanPCS's field, transcript and errors); `primitives` and `parallel` (its one prover
   tree's base, `crates/prover/*`: fields and their conversions to `verifier::E`, kernels, multilinear helpers,
   streaming stores, the pool), `keccak256` (through `primitives::hash`: Keccak-256 and the trees' batched SHAKE256
   from a state) and `allocator`; `fiat_shamir_prover` (the provers' leanPCS transcript and the Merkle openings'
-  bytes); `bench_harness` (the benches' and tests' harness); `lean_pcs_prover` in tests only.
+  bytes); `bench_harness` (the benches' and tests' harness); `lean_pcs_prover` (every commitment and opening of
+  `pcs_claim::lean_pcs`); `pcs` (its prover's WHIR, in `pcs_claim`'s masked-layout tests only, `src/test_whir.rs`).
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`, `params/`,
   `formal/Statement`.
 - **Lean**: built on leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0; `formal/WhirBridge`, `formal/Statement`'s
@@ -522,7 +516,7 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
 ## Conventions
 
 - **Layout.** A crate's directory is its package name without its group's prefix: `crates/membership/*`,
-  `crates/leanvm/*` (`leanvm_*`; `statement` is `leanvm_statement`; `flock`), `crates/whir`. What leanVM has is
+  `crates/leanvm/*` (`leanvm_*`; `statement` is `leanvm_statement`; `flock`). What leanVM has is
   imported at one revision as git dependencies, not copied: no crate is vendored. Design documents live in `docs/`, by
   line; each crate's README says what it is, how to test it, and where its design is.
 - **Figures.** Current figures live in this file's "Numbers" and in the README's tables; design documents give the

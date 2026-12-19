@@ -87,10 +87,10 @@ pub fn short_run(n: usize) -> usize {
 mod tests {
     use super::*;
     use crate::lean_pcs::{commit, first_level_queries, ood_point, open, seed, verify_claim};
-    use crate::{Codeword, LANE_FOLD, LOG_INV_RATE, evaluate};
+    use crate::{LANE_FOLD, LOG_INV_RATE, evaluate};
     use leanvm_verifier as verifier;
     use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
-    use whir::whir::{build_eq_table_ext, eq_bits};
+    use crate::test_whir::{eq_bits, eq_table as build_eq_table_ext, encoded_rows};
 
     // ---------------------------------------------------------------------------------------------------------
     // Small fields and linear algebra.
@@ -524,7 +524,7 @@ mod tests {
         );
         let committed = commit(table.clone(), true);
         let claim = committed.claim_at(point.clone());
-        let proof = open(&table, &committed, &claim, Codeword::Free);
+        let proof = open(&committed, &claim);
         verify_claim(&claim, &proof).expect("the opening verifies");
 
         // Replay level 0 (leanPCS's `verify_folds`, then `verify_whir`'s first level): `ε`, each round's message, its
@@ -1020,7 +1020,7 @@ mod tests {
                 assert_eq!(f1, F192::ZERO, "f_1 at {x}");
             }
             // The rows at the queries, by the PCS's encoding.
-            let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+            let rows = encoded_rows(&t, n, &c.queries);
             assert!(
                 rows.iter().flatten().all(|&w| w == F64::ZERO),
                 "every opened row is zero"
@@ -1185,7 +1185,7 @@ mod tests {
     /// last lane), checked against [`novel_eval`] at the first query. (The orientation is not inferred from the rows:
     /// rows the construction made zero read the same either way.)
     fn lane_rows(t: &[F64], n: usize, queries: &[usize], sub: &Subspace) -> Vec<Vec<F64>> {
-        let rows = whir::whir::encoded_rows(t, n, LANE_FOLD, LOG_INV_RATE, queries);
+        let rows = encoded_rows(t, n, queries);
         let w = sub.at(F64(queries[0] as u64));
         for u in [3usize, 60] {
             assert_eq!(
@@ -1688,7 +1688,7 @@ mod tests {
                 assert_eq!(f1, F192::ZERO, "f_1 at {x}");
             }
             // The rows at the queries, by the PCS's encoding.
-            let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+            let rows = encoded_rows(&t, n, &c.queries);
             assert!(
                 rows.iter().flatten().all(|&w| w == F64::ZERO),
                 "every opened row is zero"
@@ -1788,123 +1788,22 @@ mod tests {
         check_kernel_cancellation_at(21, &[(905, 1), (908, 2)], partner_constants(), &[0, 1, 2]);
     }
 
-    use whir::transcript::{Hash40, Shake320, WhirTranscript};
-    use whir::whir::{LaneJob, recursive_prover_with_lane_tensors_batch};
+    use crate::test_whir::{Opening, run_opening};
 
-    /// A transcript whose challenges do not depend on the messages: it records everything the prover writes.
-    struct Mock {
-        rng: StdRng,
-        samples: Vec<F192>,
-        scalars: Vec<F192>,
-        roots: Vec<Hash40>,
-        grinds: Vec<u32>,
-        /// Each opening: its positions as drawn, its rows (distinct positions, ascending), the sibling digests it sends.
-        opens: Vec<(Vec<usize>, Vec<Vec<F64>>, Vec<Hash40>)>,
-        /// The operations in order: `s`ample, `m`essage, `r`oot, `g`rind, `o`pening.
-        order: Vec<u8>,
+    /// The opening of `eq(point, ·) + ε eq(z, ·)` on `table` (leanPCS's, `ε` its first challenge) at the coins of
+    /// `seed`, which no root moves (`crate::test_whir::run_opening`, leanVM's prover and verifier).
+    fn run_mock(table: &[F64], n: usize, point: &[F192], z: &[F192], _eps: F192, seed: u64) -> Opening {
+        run_opening(table, n, point, z, seed)
     }
 
-    impl Mock {
-        fn new(seed: u64) -> Self {
-            Self {
-                rng: StdRng::seed_from_u64(seed),
-                samples: vec![],
-                scalars: vec![],
-                roots: vec![],
-                grinds: vec![],
-                opens: vec![],
-                order: vec![],
-            }
-        }
-    }
-
-    impl WhirTranscript for Mock {
-        type Tree = Shake320;
-        fn sample(&mut self) -> F192 {
-            let x = self.rng.random::<F192>();
-            self.samples.push(x);
-            self.order.push(b's');
-            x
-        }
-        fn add_scalar(&mut self, x: F192) {
-            self.scalars.push(x);
-            self.order.push(b'm');
-        }
-        fn add_root(&mut self, root: &Hash40) {
-            self.roots.push(*root);
-            self.order.push(b'r');
-        }
-        fn grind(&mut self, bits: u32) {
-            self.grinds.push(bits);
-            self.order.push(b'g');
-        }
-        fn open(
-            &mut self,
-            num_leaves: usize,
-            positions: &[usize],
-            node: impl Fn(usize, usize) -> Hash40,
-            row: impl Fn(usize) -> Vec<F64>,
-        ) {
-            let mut known = positions.to_vec();
-            known.sort_unstable();
-            known.dedup();
-            let rows = known.iter().map(|&q| row(q)).collect();
-            let mut siblings = Vec::new();
-            for level in 0..num_leaves.trailing_zeros() as usize {
-                for &i in &known {
-                    if known.binary_search(&(i ^ 1)).is_err() {
-                        siblings.push(node(level, i ^ 1));
-                    }
-                }
-                known = known.iter().map(|i| i >> 1).collect();
-                known.dedup();
-            }
-            self.opens.push((positions.to_vec(), rows, siblings));
-            self.order.push(b'o');
-        }
-    }
-
-    /// The prover's opening of `eq(point, ·) + eps eq(z, ·)` on `table` (leanPCS's, after its first challenge), on the
-    /// mock transcript of `seed`.
-    fn run_mock(table: &[F64], n: usize, point: &[F192], z: &[F192], eps: F192, seed: u64) -> Mock {
-        let committed = commit(table.to_vec(), true);
-        let commitment = &committed.commitment;
-        let weight = [crate::eq_tensor(point, F192::ONE), crate::eq_tensor(z, eps)];
-        let target = evaluate(table, point) + eps * evaluate(table, z);
-        let mut mock = Mock::new(seed);
-        {
-            let mut jobs = [LaneJob {
-                tensors: vec![0, 1],
-                target,
-                ps: &mut mock,
-            }];
-            let kept = commitment.codeword.lock().expect("the codeword");
-            recursive_prover_with_lane_tensors_batch(
-                &crate::lean_pcs::config(n),
-                n,
-                committed.words(),
-                &weight,
-                &[None, None],
-                &mut jobs,
-                kept.as_ref(),
-                Some(&commitment.zero_lanes),
-                &commitment.tree[..],
-                commitment.leaves,
-            );
-        }
-        mock
-    }
-
-    /// Two openings at the same coins are the same but for level 0's sibling digests (the tables differ).
-    fn same_but_level_0_siblings(a: &Mock, b: &Mock) {
-        assert_eq!(a.order, b.order, "the same operations");
-        assert_eq!(a.samples, b.samples, "the same coins");
-        assert_eq!(a.grinds, b.grinds);
+    /// Two openings at the same coins are the same but for level 0's sibling digests (the tables differ): every
+    /// scalar (each message, root and grind), every coin, every opened row and position.
+    fn same_but_level_0_siblings(a: &Opening, b: &Opening) {
+        assert_eq!(a.folds, b.folds, "the same coins");
         assert_eq!(a.scalars.len(), b.scalars.len());
         for (i, (x, y)) in a.scalars.iter().zip(&b.scalars).enumerate() {
-            assert_eq!(x, y, "message {i} of {}", a.scalars.len());
+            assert_eq!(x, y, "scalar {i} of {}", a.scalars.len());
         }
-        assert_eq!(a.roots, b.roots, "the later levels' roots");
         assert_eq!(a.opens.len(), b.opens.len());
         for (level, (x, y)) in a.opens.iter().zip(&b.opens).enumerate() {
             assert_eq!(x.0, y.0, "positions, level {level}");
@@ -1944,7 +1843,7 @@ mod tests {
         let t1 = pruned_w_table(&data, &mut mask_rng);
         let first = run_mock(&t1, n, &point, &z, eps, 77);
         let c = Coins {
-            alpha: first.samples[..LANE_FOLD].to_vec(),
+            alpha: first.folds[..LANE_FOLD].to_vec(),
             z: vec![z.clone()],
             point: point.clone(),
             queries: distinct(&first.opens[0].0),
@@ -1991,7 +1890,7 @@ mod tests {
             .collect();
         let first = run_mock(&t1, n, &point, &z, eps, 78);
         let c = KCoins {
-            alpha: first.samples[..LANE_FOLD].to_vec(),
+            alpha: first.folds[..LANE_FOLD].to_vec(),
             z: vec![z.clone()],
             point: point.clone(),
             queries: distinct(&first.opens[0].0),
@@ -2256,7 +2155,7 @@ mod tests {
                 }
             }
         }
-        let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+        let rows = encoded_rows(&t, n, &c.queries);
         view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
         println!(
             "T at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled",
@@ -2289,7 +2188,7 @@ mod tests {
         let delta = null_difference(&mut StdRng::seed_from_u64(0xC02), n, &p_data);
         let t = cancel(&delta, &c, &Support::pruned_w());
         assert_in_w_masks(&t, &delta, n, &Support::pruned_w());
-        let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+        let rows = encoded_rows(&t, n, &c.queries);
         view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
         println!(
             "W at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled",

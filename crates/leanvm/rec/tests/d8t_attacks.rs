@@ -49,7 +49,6 @@ use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, prove_with,
 use leanvm_rec::pi2::verifier::{Spec, verify};
 use leanvm_statement::field::{E, K};
 use leanvm_statement::transcript::{Checks, keccak256, keccak256_rate};
-use pcs_claim::Codeword;
 use pcs_claim::lean_pcs::verify_claim;
 use primitives::field::F192;
 
@@ -917,7 +916,7 @@ fn v8_constant_free() {
     let declared = contract::expected_claims(&inst, &recorded, &reduced2, &stream2);
     assert_eq!(declared[1].root, p.setup.root());
     assert!(contract::accepts(&inst, &recorded, &data2, &declared), "the contract only checks its claims declared");
-    assert!(pcs_claim::evaluate_lanes(&p.setup.words, &declared[1].point) != declared[1].value);
+    assert!(pcs_claim::evaluate_lanes(p.setup.words(), &declared[1].point) != declared[1].value);
     assert!(verify_claim(&declared[1], &openings2.proofs[1]).is_err(), "σ''s opening does not prove the contract's claim");
     // A frame declaring the claims the cheater can open (on σ''s commitment): the contract rejects.
     let cheater = prover::claims(log_n, &reduced2, &roots2, &piop2.setup.root(), piop2.setup.ood());
@@ -956,14 +955,14 @@ fn v8_constant_free() {
     // The setup's claim is the EIP's claim on the contract's commitment at t's digits, value σ(t).
     assert_eq!(block[1].n as usize, leanvm_rec::pi2::verifier::stack_vars(log_n)[2]);
     assert_eq!(block[1].root, p.setup.root());
-    assert_eq!(pcs_claim::evaluate_lanes(&p.setup.words, &block[1].point), block[1].value);
+    assert_eq!(pcs_claim::evaluate_lanes(p.setup.words(), &block[1].point), block[1].value);
     // The setup opened at another point: a true claim, an opening that proves it; it proves nothing of the contract's
     // claim, and a frame declaring it is rejected.
     for k in [0, log_n / 2, log_n - 1] {
         let mut other = block[1].clone();
         other.point[k] = other.point[k] + F192::ONE;
-        other.value = pcs_claim::evaluate_lanes(&p.setup.words, &other.point);
-        let proof = pcs_claim::lean_pcs::open(&p.setup.words, &p.setup.commitment, &other, Codeword::Keep);
+        other.value = pcs_claim::evaluate_lanes(p.setup.words(), &other.point);
+        let proof = pcs_claim::lean_pcs::open(&p.setup.committed, &other);
         assert_eq!(verify_claim(&other, &proof), Ok(()), "the setup opens at another point");
         assert!(verify_claim(&block[1], &proof).is_err(), "coordinate {k}: an opening at another point");
         let mut frame = block.clone();

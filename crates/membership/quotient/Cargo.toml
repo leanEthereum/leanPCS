@@ -19,7 +19,6 @@ tracing.workspace = true
 rand.workspace = true
 rand_chacha.workspace = true
 prover_alloc.workspace = true
-whir.workspace = true
 
 [dev-dependencies]
 primitives = { workspace = true, features = ["test-util"] }

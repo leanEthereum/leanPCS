@@ -66,6 +66,10 @@ checked as the list of frame `i + 1`); the pipeline's time unchanged (h2, 3.883 
 π2v7, π2v8, the contracts, the provers' unsafe code and SIMD, the trimmed trees' concurrency); their attack tests are
 committed; no critical finding remained.
 
+**One WHIR prover** (after the night, the user's decision; [`nowhir.md`](nowhir.md)): every commitment and opening by
+leanVM's `lean_pcs_prover` (leanVM `10a632c8`), `crates/whir` removed (net −10,944 lines of Rust); the same proofs.
+Membership +3.4% on h2 (2.148 s), +1.1% on h3, 2.42 GiB; the pipeline +0.7% on h2, −1.5% on h3, 3.98 GB.
+
 ## The Lean
 
 On the previous PCS's model, as the rest of `formal/` (the leanPCS port is a separate job); details in AGENTS.md,

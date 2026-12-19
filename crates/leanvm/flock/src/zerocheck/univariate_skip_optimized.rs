@@ -1,5 +1,5 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/flock/src/zerocheck/univariate_skip_optimized.rs.
-// Imports changed for crate `flock` on leanVM 5544ac75's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
+// Imports changed for crate `flock` on leanVM 10a632c8's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.

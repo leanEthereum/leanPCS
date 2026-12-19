@@ -165,7 +165,7 @@ fn the_block_proves_a_statement_by_its_openings() {
         .collect();
     let opened: Vec<(PcsClaim, Vec<u8>)> = claims
         .iter()
-        .map(|c| (c.clone(), pcs_claim::lean_pcs::open(committed.words(), &committed.commitment, c, pcs_claim::Codeword::Keep)))
+        .map(|c| (c.clone(), pcs_claim::lean_pcs::open(&committed, c)))
         .collect();
     let statement = pcs_statement(&claims);
     assert!(pcs_claim::lean_pcs::block_proves(&statement, &opened));

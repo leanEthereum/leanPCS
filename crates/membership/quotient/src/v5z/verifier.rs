@@ -35,7 +35,7 @@ use super::index::Index;
 use super::{NAME, supported};
 use crate::circuit::{PUBLIC_ROWS, PUBLIC_WORDS, anchor_values};
 use crate::domain::point;
-use crate::opening::{self, Claim, Codeword, Commitment, Committed, PcsClaim};
+use crate::opening::{self, Claim, Commitment, Committed, PcsClaim};
 use crate::scalar::{Channel, Scalar, Stream, VerifyError, inverse};
 use crate::statement::Statement;
 use crate::transcript::{Proof, VerifierChain, halves_root};
@@ -304,10 +304,13 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
         table,
     } = tables;
     let t = tracing::info_span!("open T").in_scope(|| opening::open_once(table, &claims.copy));
-    let i = tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring, Codeword::Keep));
+    // `T`'s freed words, tree and buffers returned to the system before `W`'s words are made again: the allocator
+    // would keep them resident (`prover_alloc::release`). [Added here.]
+    prover_alloc::release();
+    let i = tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring));
     let words = tracing::info_span!("W layout").in_scope(|| super::layout::committed_witness(&w_data, &key));
     drop(w_data);
-    let w = tracing::info_span!("open W").in_scope(|| opening::open_owned(words, witness, &claims.witness));
+    let w = tracing::info_span!("open W").in_scope(|| opening::open_parts(witness, words, &claims.witness));
     Openings([w, i, t])
 }
 

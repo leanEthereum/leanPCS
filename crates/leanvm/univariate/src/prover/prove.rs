@@ -197,25 +197,23 @@ pub fn prove_streaming_with(
     if config.garbage {
         stack1.fill_unused(0xC1);
     }
-    let committed1 = if config.low_memory {
-        opening::commit(&stack1.words, stack1.layout.vars)
-    } else {
-        opening::commit_keeping_codeword(&stack1.words, stack1.layout.vars)
-    };
+    stack1.commit(!config.low_memory);
+    let committed1 = stack1.committed();
     // F: given, or its stack and commitment made here.
     let own_f = f.is_none().then(|| {
         let mut stack_f = super::setup::f_stack(&shape, &setup);
         if config.garbage {
             stack_f.fill_unused(0xF0);
         }
-        let committed_f = opening::commit_keeping_codeword(&stack_f.words, stack_f.layout.vars);
-        (stack_f, committed_f)
+        stack_f.commit(true);
+        stack_f
     });
-    let (stack_f, committed_f) = match (f, &own_f) {
-        (Some(f), _) => (&f.stack, &f.committed),
-        (None, Some((stack, committed))) => (stack, committed),
+    let stack_f = match (f, &own_f) {
+        (Some(f), _) => &f.stack,
+        (None, Some(stack)) => stack,
         (None, None) => unreachable!("F made when not given"),
     };
+    let committed_f = stack_f.committed();
     // The contract binds F's commitment (and its claim on F is against it): it must be this program's and shape's.
     // Garbage in the unused words makes another F, which only a contract built for it accepts: that contract's is used.
     let roots = if config.garbage {
@@ -391,11 +389,8 @@ pub fn prove_streaming_with(
     }
     // With `low_memory`, `C2`'s codeword is not kept either (its opening encodes the rows its queries open again):
     // −0.69 GB at π1's openings for about 25 ms on AVX2 (`docs/night/rmem2.md`).
-    let committed2 = if config.low_memory {
-        opening::commit(&stack2.words, stack2.layout.vars)
-    } else {
-        opening::commit_keeping_codeword(&stack2.words, stack2.layout.vars)
-    };
+    stack2.commit(!config.low_memory);
+    let committed2 = stack2.committed();
     report.stacks.push((Commitment::C2, stack2.placed(), stack2.layout.vars));
     clock.lap(&mut report, "C2: WHIR commit");
     writer.send_root(&committed2.root);
@@ -493,8 +488,8 @@ pub fn prove_streaming_with(
 
     let stacks_of = |c: Commitment| -> (&Stack, &Committed) {
         match c {
-            Commitment::C1 => (&stack1, &committed1),
-            Commitment::C2 => (&stack2, &committed2),
+            Commitment::C1 => (&stack1, committed1),
+            Commitment::C2 => (&stack2, committed2),
             Commitment::Setup => (stack_f, committed_f),
         }
     };
@@ -535,20 +530,27 @@ pub fn prove_streaming_with(
     clock.lap(&mut report, "batching sumcheck");
     on_stream(&writer.stream);
     let mut openings = Vec::new();
+    // `C1` and `C2` opened once each, taken (their words, codeword and tree freed as the opening is done with them);
+    // `F` by reference (a given one serves later proofs).
+    let (mut stack1, mut stack2) = (Some(stack1), Some(stack2));
     for ((c, _), &value) in combined.iter().zip(&values) {
-        let (stack, committed) = stacks_of(*c);
-        let p = point[..stack.layout.vars].to_vec();
-        // A given F's commitment serves later proofs too.
-        let proof = if *c == Commitment::Setup && f.is_some() {
-            opening::open_keeping(&stack.words, committed, &p, value)
-        } else {
-            opening::open(&stack.words, committed, &p, value)
+        let taken = match c {
+            Commitment::C1 => stack1.take(),
+            Commitment::C2 => stack2.take(),
+            Commitment::Setup => None,
+        };
+        let committed = taken.as_ref().map_or(committed_f, |stack| stack.committed());
+        let p = point[..committed.n].to_vec();
+        let (root, ood, vars) = (committed.root, committed.ood, committed.n);
+        let proof = match taken {
+            Some(stack) => opening::open_owned(stack.into_committed(), &p, value),
+            None => opening::open(committed, &p, value),
         };
         openings.push(OpeningProof {
             commitment: *c,
-            root: committed.root,
-            ood: committed.ood,
-            vars: committed.n,
+            root,
+            ood,
+            vars,
             point: p,
             value,
             proof,

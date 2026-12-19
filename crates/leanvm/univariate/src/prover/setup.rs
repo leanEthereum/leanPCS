@@ -9,7 +9,6 @@ use primitives::field::F64;
 use quotient::ntt::Fill;
 
 use super::columns::SetupPolys;
-use super::opening;
 use super::stack::Stack;
 use crate::claims::Column;
 use crate::stacks::StackLayout;
@@ -40,22 +39,23 @@ pub fn shape_roots(shape: &Shape, setup: &SetupPolys) -> SetupRoots {
 /// and its commitment, the Merkle tree without the codeword (each opening encodes the rows its queries open again).
 /// [`super::prove::prove_streaming_with`] then neither builds nor commits it again: the same proofs.
 pub struct SetupCommitment {
+    /// The stack, committed ([`Stack::committed`]).
     pub stack: Stack,
-    pub committed: opening::Committed,
 }
 
 impl SetupCommitment {
     pub fn new(shape: &Shape, setup: &SetupPolys) -> Self {
-        let stack = f_stack(shape, setup);
-        let committed = opening::commit(&stack.words, stack.layout.vars);
-        Self { stack, committed }
+        let mut stack = f_stack(shape, setup);
+        stack.commit(false);
+        Self { stack }
     }
 
     /// Its root and out-of-domain answer, as the contract has them.
     pub fn roots(&self) -> SetupRoots {
+        let committed = self.stack.committed();
         SetupRoots {
-            f: self.committed.root,
-            f_ood: self.committed.ood.into(),
+            f: committed.root,
+            f_ood: committed.ood.into(),
         }
     }
 }

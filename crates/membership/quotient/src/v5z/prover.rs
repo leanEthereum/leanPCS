@@ -120,11 +120,11 @@ pub fn fresh_seed() -> [u8; 32] {
 }
 
 /// The two tables a proof commits, kept to be opened once each: opaque, [`super::verifier::open`] takes them by value
-/// and is the only way to open them. `W`'s words are not kept: its opening makes them again from its data and the
-/// masks' key ([`layout::masked_witness`], `2^(m+2)` words), so that they do not take memory through `T`'s
-/// commitment.
+/// and is the only way to open them. `W`'s words are not kept: its commitment is kept apart from them
+/// (`pcs_claim::Oracle`), and its opening makes them again from its data and the masks' key
+/// ([`layout::committed_witness`], `2^(m+2)` words), so that they do not take memory through `T`'s commitment.
 pub struct Tables {
-    pub(crate) witness: pcs_claim::lean_pcs::Commitment,
+    pub(crate) witness: opening::Oracle,
     pub(crate) w_data: Vec<F64>,
     pub(crate) key: [u8; 32],
     pub(crate) table: Committed,
@@ -134,7 +134,7 @@ pub struct Tables {
 impl Tables {
     /// `W`'s committed words, made again.
     pub(crate) fn witness_words(&self) -> Vec<F64> {
-        layout::masked_witness(&self.w_data, &self.key)
+        layout::committed_witness(&self.w_data, &self.key)
     }
 }
 
@@ -147,12 +147,11 @@ pub struct Proved {
 }
 
 /// The membership prover's memory settings, process-wide (night `mmem2`, `docs/night/mmem2.md`), for a binary whose
-/// global allocator is `prover_alloc::ProverAlloc`: the Merkle trees' levels below 4 not stored (the openings climb
-/// the blocks they open from their rows; −0.1 GiB at `T`'s commitment, the same proofs), and `prover_alloc`'s
-/// big-buffer arena off (this prover's peak is its live set: the arena lowers nothing here and costs +2–3% on AVX2;
-/// a binary may set it after, by `prover_alloc::set_arena`). [Added here.]
+/// global allocator is `prover_alloc::ProverAlloc`: `prover_alloc`'s big-buffer arena off (this prover's peak is its
+/// live set: the arena lowers nothing here and costs +2–3% on AVX2; a binary may set it after, by
+/// `prover_alloc::set_arena`). The Merkle trees are `lean_pcs_prover`'s, their levels below 4 never stored.
+/// [Added here.]
 pub fn set_memory_defaults() {
-    whir::merkle::set_trim_levels(4);
     prover_alloc::set_arena(0);
 }
 
@@ -211,22 +210,29 @@ pub fn keep_codewords() -> bool {
     std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
 
-/// The parts `T`'s commitment encodes each replica in: its whole lanes' first sweep that many times a replica, each
-/// keeping a part of the tiles, for a `parts`-th of their encoding buffer (the prover's peak 2.65 → 2.39 GiB for
-/// +2.8% on AVX2, `docs/night/mmem2.md` §4; it was the knob `V5Z_T_PARTS`). The same commitment. [Added here.]
+/// The parts `T`'s commitment encodes each coset of its codeword in, a coset's buffer a `T_PARTS`-th at once
+/// (`lean_pcs_prover`'s `CommitOptions::parts`; it was the knob `V5Z_T_PARTS`, `docs/night/mmem2.md` §4). The same
+/// commitment. [Added here.]
 const T_PARTS: usize = 2;
 
-/// The parts `W`'s commitment encodes each replica in (it was the knob `V5Z_W_PARTS`; 2: the peak 2.39 → 2.27 GiB
-/// with `T` in two parts, +1.2% on AVX2, `docs/night/mmem2.md`). The same commitment. [Added here.]
+/// The parts `W`'s commitment encodes each coset in (it was the knob `V5Z_W_PARTS`). The same commitment. [Added here.]
 const W_PARTS: usize = 1;
 
 const _: () = assert!(T_PARTS.is_power_of_two() && W_PARTS.is_power_of_two());
 
-/// The words, in units of `n'`, of the prover's one large working allocation, which serves in turn `W`'s encoding
-/// buffer (one replica of its `2^(m+2)` words: `8n'`), the quotient's buffers (`h`'s coefficients `3n'`, `q`'s `6n'`,
-/// a half's values `5n'`) and `T`'s encoding buffer (its 28 whole lanes of `n'/2` words, its compact lanes `2^-9` of
-/// theirs: `whir::ntt::CompactLanes`). Freed whole after `T`'s commitment, its memory serves the openings' large
-/// buffers.
+/// The options of a commitment of the lanes `shapes`: its codeword kept ([`keep_codewords`]) in one part, or none,
+/// each coset in `parts` parts.
+fn commit_options(shapes: &[pcs_claim::lean_pcs::LaneShape], parts: usize) -> opening::Options<'_> {
+    let keep_codeword = keep_codewords();
+    opening::Options {
+        shapes,
+        keep_codeword,
+        parts: if keep_codeword { 1 } else { parts },
+    }
+}
+
+/// The words, in units of `n'`, of the prover's one large working allocation, which serves the quotient's buffers
+/// (`h`'s coefficients `3n'`, `q`'s `6n'`, a half's values `5n'`). Freed whole before `T`'s commitment.
 const ARENA: usize = 15;
 
 /// Words of a transparent huge page (2 MiB): what [`quotient_data`] leaves `T`'s sparse runs on small pages for.
@@ -274,34 +280,28 @@ pub(crate) fn prove_with_randomness(
         let (uc, vc) = w_data.split_at_mut(np);
         ntt::coefficients_from_cols(&[&u_vals[..], &v_vals[..]], &mut [uc, vc], F64::ZERO);
     }
-    let w_words = tracing::info_span!("W layout").in_scope(|| layout::masked_witness(&w_data, key));
-    // The prover's one large working allocation ([`ARENA`]): `W`'s encoding buffer, then the quotient's buffers, then
-    // `T`'s encoding buffer, so that the memory each frees serves the next.
-    // SAFETY: plain words, each written before it is read: the encodings write their buffers before they read them,
-    // and `h_values`, `q_coefficients`, `quotient_data` write the parts they read.
-    // Its pages mapped for `W`'s encoding buffer alone (`8n'`, or its part with `W` encoded in parts: [`W_PARTS`]),
-    // the rest touched first by the quotient once `W`'s words are returned. [Added here.]
-    let w_parts = W_PARTS;
-    let mut arena = unsafe { pcs_claim::mapped_words_reserving(8 * np / w_parts, ARENA * np) };
+    // Its words but the trailing zero partner lane, its lanes' shapes told (zero, dense, or runs of masks).
+    let w_words = tracing::info_span!("W layout").in_scope(|| layout::committed_witness(&w_data, key));
+    assert_eq!(w_words.len(), 4 * n / 64 * 63, "W's words but its last lane");
+    let w_shapes = layout::w_lane_shapes(m + 2);
     let witness = tracing::info_span!("W commit")
-        .in_scope(|| opening::commit_in_parts(w_words, keep_codewords(), &mut arena, w_parts));
-    // Its words but the trailing zero partner lane: the opening makes them again (`layout::committed_witness`).
-    assert_eq!(witness.words().len(), 4 * n / 64 * 63, "W's words but its last lane");
-    let witness = witness.into_commitment();
+        .in_scope(|| opening::commit_leading_with(w_words, m + 2, &commit_options(&w_shapes, W_PARTS)));
     ps.send_root(&witness.root);
     ps.send(witness.ood);
-    // W's words, freed, returned to the system: the allocator would keep them resident to the end. [Added here.]
+    // Its words dropped: the opening makes them again (`layout::committed_witness`).
+    let (witness, w_words) = witness.into_parts();
+    drop(w_words);
+    // The commitment's freed buffers and `W`'s words returned to the system: the allocator would keep them resident
+    // to the end. [Added here.]
     prover_alloc::release();
     drop(span);
     let alpha = ps.sample();
 
-    // The arena's words for the quotient: `h`'s coefficients, `q`'s, a half's values.
-    if arena.capacity() < ARENA * np {
-        // SAFETY: as above.
-        arena = unsafe { pcs_claim::mapped_words(ARENA * np) };
-    }
-    // SAFETY: within the capacity; plain words, written before they are read (above).
-    unsafe { arena.set_len(ARENA * np) };
+    // The prover's one large working allocation ([`ARENA`]): the quotient's buffers, `h`'s coefficients, `q`'s, a
+    // half's values.
+    // SAFETY: plain words, each written before it is read: `h_values`, `q_coefficients`, `quotient_data` write the
+    // parts they read.
+    let mut arena = unsafe { pcs_claim::mapped_words(ARENA * np) };
     let (hc, rest) = arena.split_at_mut(3 * np);
     let (qc, temps) = rest.split_at_mut(6 * n / 2);
     let mut hc: [&mut [F64]; 3] = {
@@ -336,36 +336,24 @@ pub(crate) fn prove_with_randomness(
     let mut qc = qc;
     let b = tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, hc, alpha, &mut qc, temps));
 
-    // T's data written as it is made. With `T` encoded in parts, the arena's words `quotient_data` does not read
-    // (its temps past `np`, and the last `n'`) returned first. [Added here.]
-    let parts = T_PARTS;
-    if parts > 1 {
-        prover_alloc::discard(&mut temps[np..]);
-    }
+    // T's data written as it is made, the arena's words `quotient_data` does not read (its temps past `np`, and the
+    // last `n'`) returned first. [Added here.]
+    prover_alloc::discard(&mut temps[np..]);
     let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, b, &mut temps[..np]));
 
     // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
-    // With `T` encoded in parts, the arena is done with but for its first `8n'` words, which serve `T`'s encoding
-    // buffer (`7n'` and its compact lanes): the rest returned before `T`'s masks are written. [Added here.]
-    if parts > 1 {
-        prover_alloc::discard(&mut arena[8 * np..]);
-    }
+    // The arena done with, returned before `T`'s masks are written and `T`'s commitment. [Added here.]
+    drop(arena);
+    prover_alloc::release();
     tracing::info_span!("T layout").in_scope(|| {
         layout::put_b1(m, &mut t_words, b1);
         layout::kernel_masks(m, &mut t_words, key);
     });
-    // The arena's buffers done with, its memory serves T's encoding, then is freed whole for the openings. With
-    // `parts > 1` (`t_parts`), T's encoding buffer is a `parts`-th of a replica's whole lanes: the arena is returned
-    // first and the encode maps its own smaller buffer. [Parts added here.]
-    let table = tracing::info_span!("T commit").in_scope(|| {
-        if parts > 1 {
-            opening::commit_fresh_in_parts(t_words, keep_codewords(), &mut arena, parts)
-        } else {
-            opening::commit_fresh(t_words, keep_codewords(), &mut arena)
-        }
-    });
-    drop(arena);
+    // Its lanes' shapes told: 29 zero, 7 a run of short masks at each slot's start, the rest dense.
+    let t_shapes = layout::t_lane_shapes(m);
+    let table = tracing::info_span!("T commit")
+        .in_scope(|| opening::commit_fresh(t_words, &commit_options(&t_shapes, T_PARTS)));
     // Returned to the system: the openings' buffers, of other sizes, would fragment it. [Added here.]
     prover_alloc::release();
     ps.send_root(&table.root);

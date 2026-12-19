@@ -306,7 +306,7 @@ fn the_interface_example() {
 /// + a E_10 + b E_01 = target`. Returns whether each holds: (this layout's, the other's).
 fn identity_relations(proved: &Proved) -> (bool, bool) {
     let (point, value) = leanvm_rec::pi2::verifier::claim(&proved.reduced.quotient);
-    let q = &proved.quotient.0;
+    let q = proved.quotient.words();
     let m = point.len() - 4;
     // `u_0 = t / (1 + t)`.
     let t = point[0] * (F192::ONE + point[0]).inv();

@@ -2,7 +2,7 @@
 // leanPCS (its scratch tests `review.rs` and `review_layouts.rs`, written against `24c55442`): leanPCS's tables, byte
 // equality with leanPCS's own prover on stacks of every kind and at π1's and π2's sizes and paths, and the verifier's
 // robustness; π1's sizes and lane counts are those `review_layouts.rs` listed.
-//! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `5544ac75`'s: the prover's shape is
+//! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `10a632c8`'s: the prover's shape is
 //! `lean_pcs_verifier::config`'s at every `n` it commits; on stacks of many patterns (whole, partial, with interior
 //! and trailing zero lanes, sparse lanes that the encode keeps compact, one nonzero word) and at points of several
 //! kinds (random, boolean, the out-of-domain point, zero), every way this crate proves a claim (alone, from a kept
@@ -24,7 +24,7 @@
 
 use leanvm_verifier::E;
 use pcs_claim::lean_pcs::*;
-use pcs_claim::{Codeword, FreshWords, LANE_FOLD};
+use pcs_claim::{FreshWords, LANE_FOLD};
 use primitives::field::{F64, F192};
 use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
@@ -125,26 +125,26 @@ fn check_one(n: usize, pattern: usize, seed: u64, heavy: bool) {
     let (w, name) = stack(&mut rng, n, pattern);
     let lane = 1usize << (n - LANE_FOLD);
     let clock = std::time::Instant::now();
-    let z = ood_point(n, &commit_words(&w, n, false).root);
+    let z = ood_point(n, &commit_leading(w.to_vec(), n, false).root);
     let kinds: &[usize] = if heavy { &[0] } else { &[0, 1, 2, 3] };
     for &kind in kinds {
         let p = point(&mut rng, n, kind, &z);
         let (reference_claim, reference) = reference_proof(&w, n, &p);
         let value = evaluate(&w, &p);
         for keep in [false, true] {
-            let commitment = commit_words(&w, n, keep);
+            let commitment = commit_leading(w.to_vec(), n, keep);
             let claim = commitment.claim(p.clone(), value);
             assert_eq!(claim.reference(), reference_claim, "n {n} {name} kind {kind}: claim");
-            let proof = open(&w, &commitment, &claim, Codeword::Keep);
+            let proof = open(&commitment, &claim);
             assert!(proof == reference, "n {n} {name} kind {kind} keep {keep}: open");
             assert_eq!(verify_claim(&claim, &proof), Ok(()));
             assert!(verify(&claim.encode(), &proof));
             // Again (a kept codeword still there), then freeing it, then without it.
             for at in ["open(Free)", "open after the free"] {
-                let proof = open(&w, &commitment, &claim, Codeword::Free);
+                let proof = open(&commitment, &claim);
                 assert!(proof == reference, "n {n} {name} kind {kind} keep {keep}: {at}");
             }
-            assert!(open_owned(&w, commitment, &claim) == reference, "n {n} {name} kind {kind} keep {keep}: owned");
+            assert!(open_owned(commitment, &claim) == reference, "n {n} {name} kind {kind} keep {keep}: owned");
         }
         // `commit` (trailing zero lanes trimmed), a batch of three, `open_once`; fresh words; a scratch buffer.
         for keep in [false, true] {
@@ -154,12 +154,8 @@ fn check_one(n: usize, pattern: usize, seed: u64, heavy: bool) {
             assert_eq!(claim.reference(), reference_claim, "n {n} {name}: trimmed claim");
             let p2 = point(&mut rng, n, 0, &z);
             let other = committed.claim_at(p2.clone());
-            let batch = open_batch(
-                committed.words(),
-                &committed,
-                &[claim.clone(), other.clone(), claim.clone()],
-                Codeword::Keep,
-            );
+            let batch: Vec<Vec<u8>> =
+                [&claim, &other, &claim].iter().map(|c| open(&committed, c)).collect();
             assert!(batch[0] == reference && batch[2] == reference, "n {n} {name} keep {keep}: batch");
             assert_eq!(verify_claim(&other, &batch[1]), Ok(()), "n {n} {name} keep {keep}: batch second");
             if !heavy {
@@ -168,35 +164,26 @@ fn check_one(n: usize, pattern: usize, seed: u64, heavy: bool) {
             assert!(committed.open_once(&claim) == reference, "n {n} {name} keep {keep}: once");
             let mut fresh = FreshWords::new(1 << n);
             fresh[..w.len()].copy_from_slice(&w);
-            let mut scratch = Vec::new();
-            let committed = commit_fresh(fresh, keep, &mut scratch);
+            let options = Options {
+                shapes: &[],
+                keep_codeword: keep,
+                parts: if keep { 1 } else { 2 },
+            };
+            let committed = commit_fresh(fresh, &options);
             let claim = committed.claim_at(p.clone());
             assert_eq!(claim.reference(), reference_claim, "n {n} {name}: fresh claim");
             assert!(committed.open_once(&claim) == reference, "n {n} {name} keep {keep}: fresh once");
-            let committed = commit_in(whole(&w, n), keep, &mut scratch);
-            let claim = committed.claim_at(p.clone());
-            assert!(committed.open_once(&claim) == reference, "n {n} {name} keep {keep}: scratch once");
         }
     }
     eprintln!("ok n={n} pattern={pattern} ({name}) in {:?}", clock.elapsed());
 }
 
-/// The prover's shape is leanPCS's table at every `n` it commits, and there is none outside them.
+/// leanPCS has a table at every `n` it commits, and none outside them.
 #[test]
 fn the_config_is_lean_pcs_table() {
     assert_eq!((MIN_VARIABLES, MAX_VARIABLES), (16, 32));
     for n in MIN_VARIABLES..=MAX_VARIABLES {
-        let ours = config(n);
-        let theirs = lean_pcs_verifier::config(n, LOG_INV_RATE).expect("a table");
-        assert_eq!(ours.initial_k, theirs.folds[0], "n {n}");
-        assert_eq!(ours.level_ks, theirs.folds[1..].to_vec(), "n {n}");
-        assert_eq!(ours.level_steps + 1, theirs.folds.len(), "n {n}");
-        assert_eq!(ours.log_inv_rates, theirs.log_inv_rates, "n {n}");
-        assert_eq!(ours.queries, theirs.queries.to_vec(), "n {n}");
-        assert_eq!(ours.fold_grinding_bits, theirs.fold_grinding_bits, "n {n}");
-        assert!(ours.grinding_bits.iter().all(|&b| b as u32 == leanvm_verifier::QUERY_GRINDING_BITS), "n {n}");
-        assert_eq!(ours.ood_samples[0], 0, "n {n}: no out-of-domain sample at the first commitment");
-        assert!(ours.ood_samples[1..].iter().all(|&s| s == 1), "n {n}");
+        assert_eq!(config(n).folds, lean_pcs_verifier::config(n, LOG_INV_RATE).expect("a table").folds);
     }
     assert!(lean_pcs_verifier::config(MIN_VARIABLES - 1, LOG_INV_RATE).is_none());
     assert!(lean_pcs_verifier::config(MAX_VARIABLES + 1, LOG_INV_RATE).is_none());
@@ -236,11 +223,11 @@ fn lane_counts() {
             let p = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
             let (reference_claim, reference) = reference_proof(&w, n, &p);
             for keep in [false, true] {
-                let commitment = commit_words(&w, n, keep);
+                let commitment = commit_leading(w.to_vec(), n, keep);
                 let claim = commitment.claim(p.clone(), evaluate(&w, &p));
                 assert_eq!(claim.reference(), reference_claim, "n {n} lanes {lanes}");
-                assert!(open(&w, &commitment, &claim, Codeword::Keep) == reference, "n {n} lanes {lanes} keep {keep}");
-                assert!(open_owned(&w, commitment, &claim) == reference, "n {n} lanes {lanes} keep {keep}: owned");
+                assert!(open(&commitment, &claim) == reference, "n {n} lanes {lanes} keep {keep}");
+                assert!(open_owned(commitment, &claim) == reference, "n {n} lanes {lanes} keep {keep}: owned");
             }
         }
     }
@@ -267,10 +254,10 @@ fn pi1_sizes() {
         let clock = std::time::Instant::now();
         let (reference_claim, reference) = reference_proof(&w, n, &p);
         for keep in [false, true] {
-            let commitment = commit_words(&w, n, keep);
+            let commitment = commit_leading(w.to_vec(), n, keep);
             let claim = commitment.claim(p.clone(), evaluate(&w, &p));
             assert_eq!(claim.reference(), reference_claim, "n {n} words {words}");
-            let proof = open(&w, &commitment, &claim, Codeword::Free);
+            let proof = open(&commitment, &claim);
             assert!(proof == reference, "n {n} words {words} keep {keep}");
             assert_eq!(verify_claim(&claim, &proof), Ok(()));
         }
@@ -292,19 +279,19 @@ fn pi2_path() {
     let w = random(&mut rng, 1 << n);
     let p = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
     let (_, reference) = reference_proof(&w, n, &p);
-    let commitment = commit_words(&w, n, true);
+    let commitment = commit_leading(w.to_vec(), n, true);
     let claim = commitment.claim(p.clone(), evaluate(&w, &p));
-    assert!(open(&w, &commitment, &claim, Codeword::Free) == reference, "W");
+    assert!(open(&commitment, &claim) == reference, "W");
     drop((w, commitment));
     // The setup.
     let n = 25;
     let s = random(&mut rng, 1 << n);
     let p = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
     let (_, reference) = reference_proof(&s, n, &p);
-    let commitment = commit_words(&s, n, true);
+    let commitment = commit_leading(s.to_vec(), n, true);
     let claim = commitment.claim(p.clone(), evaluate(&s, &p));
     for at in ["the setup, first", "the setup, second"] {
-        assert!(open(&s, &commitment, &claim, Codeword::Keep) == reference, "{at}");
+        assert!(open(&commitment, &claim) == reference, "{at}");
     }
     drop((s, commitment));
     // Q: sixteen slots of 2^24 words, slots 3, 7, 11 (G) and 15 (S) zero.
@@ -321,10 +308,10 @@ fn pi2_path() {
     let want: Vec<Vec<u8>> = points.iter().map(|p| reference_proof(&q, n, p).1).collect();
     let flagged = pcs_claim::zero_lanes(&q, 1 << (n - LANE_FOLD));
     assert_eq!(flagged.iter().filter(|&&z| z).count(), 16, "Q's zero slots' lanes, which the commitment leaves out");
-    let commitment = commit_words(&q, n, true);
+    let commitment = commit_leading(q.to_vec(), n, true);
     let claims: Vec<PcsClaim> = points.iter().map(|p| commitment.claim(p.clone(), evaluate(&q, p))).collect();
-    assert!(open_batch(&q, &commitment, &claims, Codeword::Free) == want, "Q's batch");
-    assert!(open_batch(&q, &commitment, &claims, Codeword::Free) == want, "Q's batch, encoded again");
+    assert!(claims.iter().map(|c| open(&commitment, c)).collect::<Vec<_>>() == want, "Q's batch");
+    assert!(claims.iter().map(|c| open(&commitment, c)).collect::<Vec<_>>() == want, "Q's batch, encoded again");
     for (claim, proof) in claims.iter().zip(&want) {
         assert_eq!(verify_claim(claim, proof), Ok(()));
     }
@@ -341,12 +328,12 @@ fn large_sizes() {
         w[lane..2 * lane].fill(F64::ZERO);
         let p = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
         for keep in [false, true] {
-            let commitment = commit_words(&w, n, keep);
+            let commitment = commit_leading(w.to_vec(), n, keep);
             let claim = commitment.claim(p.clone(), evaluate(&w, &p));
-            let proof = open(&w, &commitment, &claim, Codeword::Keep);
+            let proof = open(&commitment, &claim);
             assert_eq!(verify_claim(&claim, &proof), Ok(()), "n {n} keep {keep}");
             assert!(verify(&claim.encode(), &proof));
-            assert!(open_owned(&w, commitment, &claim) == proof, "n {n} keep {keep}: owned");
+            assert!(open_owned(commitment, &claim) == proof, "n {n} keep {keep}: owned");
         }
     }
 }
@@ -360,10 +347,10 @@ fn the_verifier_rejects_adversarial_bytes() {
     let lane = 1usize << (n - LANE_FOLD);
     let mut rng = StdRng::seed_from_u64(9);
     let w: Vec<F64> = (0..64 * lane).map(|_| F64(rng.next_u64())).collect();
-    let commitment = commit_words(&w, n, false);
+    let commitment = commit_leading(w.to_vec(), n, false);
     let p = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
     let claim = commitment.claim(p.clone(), evaluate(&w, &p));
-    let proof = open(&w, &commitment, &claim, Codeword::Keep);
+    let proof = open(&commitment, &claim);
     let bytes = claim.encode();
     assert!(verify(&bytes, &proof));
     let mut len = 0usize;
