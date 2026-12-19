@@ -6,10 +6,10 @@ import Evm5.Interp
 import Implementation.Program
 
 /-!
-# v5z's reduction, read off the graph
+# v5c's reduction, read off the graph
 
 `quotient::v5z::verifier::reduce` again, over node indices: every operation the Rust verifier does on its scalars is
-looked up in v5z's emitted graph (`look`), after the folds `record.rs`'s `Sym` does on constants (`add`, `mul`,
+looked up in v5c's emitted graph (`look`), after the folds `record.rs`'s `Sym` does on constants (`add`, `mul`,
 `frob`, as `Implementation.Program`'s). The program is `reduceIds`; `reduceIds_eq` checks, by evaluation in the
 kernel, that it finds every node it asks for and that the three PCS claims the contract checks declared (`claims`,
 resolved to their output words) are word for word the program's (`claimWords`: each claim's root, out-of-domain
@@ -68,24 +68,23 @@ def frob (a : Nat) : Option Nat :=
 /-! ## The transcript (`contract::Recorder`) -/
 
 /-- The leaves: the constants one and zero, the statement's eight `K`-words, the challenges, the out-of-domain
-answers and the proof's other scalars, as `reduce` reads them. -/
+answers and the proof's other scalars, as `reduce` reads them (`sp` the point `s`, `tc` the challenge `t`). -/
 structure Leaves where
   one : Nat
   zero : Nat
   s : List Nat
   oods : List Nat
   alpha : Nat
-  t : Nat
+  sp : Nat
   v : List Nat
   nu : Nat
   nv : Nat
-  c0 : Nat
-  c23 : Nat
+  tc : Nat
   r : Nat
   deriving Repr, DecidableEq
 
 /-- The transcript as the recorder writes it: `W`'s commitment (its root's two scalars, its out-of-domain answer),
-`α`; `T`'s commitment, `s`; `X, C, Y, V, next_u, next_v`, `c₀`; `c₂₃`; `r`. -/
+`α`; `T`'s commitment, `s`; `X, C, S, next_u, next_v`, `t`; `r`. -/
 def chain : Option Leaves := do
   let seed ← look .seed
   let one ← cnst 1
@@ -100,22 +99,20 @@ def chain : Option Leaves := do
   let t1 ← look (.root 3)
   let tz ← look (.input 1)
   let st2 ← look (.hash st1 [t0, t1, tz])
-  let t ← look (.low st2)
-  let v ← [2, 3, 4, 5].mapM fun i => look (.input i)
-  let nu ← look (.input 6)
-  let nv ← look (.input 7)
+  let sp ← look (.low st2)
+  let v ← [2, 3, 4].mapM fun i => look (.input i)
+  let nu ← look (.input 5)
+  let nv ← look (.input 6)
   let st3 ← look (.hash st2 (v ++ [nu, nv]))
-  let c0 ← look (.low st3)
+  let tc ← look (.low st3)
   let st4 ← look (.hash st3 [])
-  let c23 ← look (.low st4)
-  let st5 ← look (.hash st4 [])
-  let r ← look (.low st5)
-  pure { one, zero := z0, s, oods := [wo, tz], alpha, t, v, nu, nv, c0, c23, r }
+  let r ← look (.low st4)
+  pure { one, zero := z0, s, oods := [wo, tz], alpha, sp, v, nu, nv, tc, r }
 
 /-- The leaves of the graph. -/
 def leaves₀ : Leaves :=
-  { one := 1, zero := 2, s := [3, 4, 5, 6, 7, 8, 9, 10], oods := [13, 18], alpha := 15, t := 20,
-    v := [21, 22, 23, 24], nu := 25, nv := 26, c0 := 28, c23 := 30, r := 32 }
+  { one := 1, zero := 2, s := [3, 4, 5, 6, 7, 8, 9, 10], oods := [13, 18], alpha := 15, sp := 20,
+    v := [21, 22, 23], nu := 24, nv := 25, tc := 27, r := 29 }
 
 set_option maxRecDepth 20000 in
 theorem chain_eq : chain = some leaves₀ := by decide +kernel
@@ -211,10 +208,10 @@ structure StageA where
 /-- `reduce`, up to the denominators. -/
 def stageA (L : Leaves) : Option StageA := do
   let h := 23
-  let w ← wChain L.t h
-  let zeta ← mul (w.getD h 0) L.t
-  let gamma ← cnst Emitted.gamma
-  let as ← add L.alpha L.t
+  let w ← wChain L.sp h
+  let zeta ← mul (w.getD h 0) L.sp
+  let gamma ← cnst (Emitted.gamma ^^^ 1)
+  let as ← add L.alpha L.sp
   let anu ← add L.alpha L.nu
   let du ← mul as anu
   let asg ← add as gamma
@@ -232,7 +229,7 @@ structure StageB where
   check : Nat
   deriving Repr, DecidableEq
 
-/-- `reduce`'s denominators (every `1 + w_k`, `k < 23`, `1 + ζ`, `ζ + D_u D_v`, every `s + p_k`), their prefix
+/-- `reduce`'s denominators (every `1 + w_k`, `k < 23`, `1 + ζ`, `ζ + D_u D_v`, every `s + p_k`, `1 + t + s`), their prefix
 products, and the value it requires nonzero, `all · s · Z'(s)`. -/
 def stageB (L : Leaves) (A : StageA) : Option StageB := do
   let ws ← mapO (fun k => add L.one (A.w.getD k 0)) (List.range 23)
@@ -240,11 +237,13 @@ def stageB (L : Leaves) (A : StageA) : Option StageB := do
   let zp ← add A.zeta A.dd
   let ps ← mapO (fun k => do
       let p ← cnst (Emitted.pinPoints.getD k 0)
-      add L.t p) (List.range 11)
-  let dens := ws ++ [oz, zp] ++ ps
+      add L.sp p) (List.range 11)
+  let ot ← add L.one L.tc
+  let ots ← add ot L.sp
+  let dens := ws ++ [oz, zp] ++ ps ++ [ots]
   let pre ← prefixes L.one dens
   let all := pre.getD dens.length 0
-  let as ← mul all L.t
+  let as ← mul all L.sp
   let check ← mul as (A.w.getD 23 0)
   pure { dens, pre, all, check }
 
@@ -273,19 +272,18 @@ def pinStep (L : Leaves) (pinInv : Nat → Nat) (acc k : Nat) : Option Nat :=
     add acc term
 
 /-- The witness claim's point in `W`'s masked layout (`embed_point`): `1` and `0` inserted after the first `19`
-coordinates of `(c₀, p₁ … p₂₂, c₂₃)`. -/
+coordinates of `(c₀, p₁ … p₂₂, t)`. -/
 def embed (L : Leaves) (pt : List Nat) : List Nat := pt.take 19 ++ [L.one, L.zero] ++ pt.drop 19
 
 /-- `reduce`'s one inversion, and the claims. -/
 def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
   let h := 23
   let one := L.one
-  let s := L.t
+  let s := L.sp
   let w := A.w
   let x := L.v.getD 0 0
   let c := L.v.getD 1 0
-  let y := L.v.getD 2 0
-  let v := L.v.getD 3 0
+  let sum := L.v.getD 2 0
   let dens := B.dens
   let running ← inverse B.all
   let invsRev ← backInv running ((List.range dens.length).reverse.map fun i => (B.pre.getD i 0, dens.getD i 0))
@@ -294,27 +292,22 @@ def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
   let zetaInverse := inverses.getD h 0
   let copyInverse := inverses.getD (h + 1) 0
   let pinInv (k : Nat) : Nat := inverses.getD (h + 2 + k) 0
+  let conicInverse := inverses.getD (h + 2 + 11) 0
   let nRest ← foldO (fun acc k => mul acc (inverses.getD k 0)) (inverses.getD 1 0) (List.range' 2 (h - 2))
   let nAll ← mul nRest (inverses.getD 0 0)
-  -- the witness claim
-  let bu ← add x c
-  let bv ← add y v
-  let sbu ← mul s bu
-  let au ← add x sbu
-  let sbv ← mul s bv
-  let av ← add y sbv
-  let c01 ← add one L.c0
-  let c231 ← add one L.c23
-  let t1 ← mul c01 au
-  let t2 ← mul L.c0 bu
-  let t3 ← add t1 t2
-  let t4 ← mul c231 t3
-  let t5 ← mul c01 av
-  let t6 ← mul L.c0 bv
-  let t7 ← add t5 t6
-  let t8 ← mul L.c23 t7
-  let t9 ← add t4 t8
-  let wVal ← mul nRest t9
+  -- the witness claim: the conic's `c₀ = (t + s)/(1 + t + s)`, then `[(1 + t²) X + t² C + (t + t²) S]`
+  let ts ← add L.tc s
+  let c0 ← mul ts conicInverse
+  let t2 ← mul L.tc L.tc
+  let ot2 ← add one t2
+  let tt2 ← add L.tc t2
+  let q1 ← mul ot2 x
+  let q2 ← mul t2 c
+  let q3 ← add q1 q2
+  let q4 ← mul tt2 sum
+  let q5 ← add q3 q4
+  let nc ← mul nRest conicInverse
+  let wVal ← mul nc q5
   -- the wiring claim
   let r1 ← add one L.r
   let f1 ← mul r1 L.nu
@@ -322,8 +315,7 @@ def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
   let f3 ← add f1 f2
   let fVal ← mul nAll f3
   -- the copy claim: the gate, `Z_{R'}(s + 1)`, `(X + v)/Z_{P'}`, `rest`
-  let g1 ← add y v
-  let g2 ← add g1 c
+  let g2 ← add sum c
   let g3 ← mul x c
   let gate ← add g2 g3
   let tau0 ← cnst (Emitted.tau.getD 0 0)
@@ -339,7 +331,7 @@ def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
   let a1 ← mul xs A.dv
   let sg ← add s A.gamma
   let sgn ← add sg L.nv
-  let ys ← mul y sgn
+  let ys ← mul c sgn
   let a2 ← mul ys A.du
   let a3 ← add a1 a2
   let y3 ← cnst Emitted.y3
@@ -360,7 +352,7 @@ def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
   let e0 ← cnst Emitted.e0
   let e1 ← cnst Emitted.e1
   pure {
-    wPt := embed L ([L.c0] ++ (p.drop 1).take (h - 1) ++ [L.c23]), wVal
+    wPt := embed L ([c0] ++ (p.drop 1).take (h - 1) ++ [L.tc]), wVal
     fPt := p ++ [L.r], fVal
     cPt := p.take 20 ++ [e0, e1, L.zero] ++ p.drop 20 ++ [digit, kappa], cVal }
 
@@ -380,7 +372,7 @@ def checkId : Option Nat := do
 
 /-- **The words of the three claims** from what `reduce` leaves: each its root's word, its out-of-domain answer's,
 its point's and its value's; in the order of `Claims::on`, the roots of `W` and of `T` the calldata's words at `64`
-and `96`, the circuit's commitment the stored one. -/
+and `96` (the previous PCS's 32-byte roots), the circuit's commitment the stored one. -/
 def claimWords (L : Leaves) (o : Out) : List (Word × Word × List Word × Word) :=
   [(.calldata 64, .node (L.oods.getD 0 0), o.wPt.map .node, .node o.wVal),
    (.storedRoot, .storedOod, o.fPt.map .node, .node o.fVal),
