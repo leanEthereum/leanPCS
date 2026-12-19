@@ -246,9 +246,7 @@ theorem hlink_p2 (hk : ∀ r, kentsOf (D.circuitAt r) = []) (acc7 : Acc7) (R : R
     rw [p2Msgs_eq]
     rfl
   have hcirc := circuitAt_real D hD π.roots.pi1
-  have hsp : Spec8.of (D.circuitAt π.roots.pi1) = sp8 := by
-    unfold Spec8.of sp8
-    rw [hcirc, hk]
+  have hsp : Spec8.of (D.circuitAt π.roots.pi1) = sp8 := spec8_eq hcirc (hk _)
   have hacc := hacc7 π.roots (stOf (p2View π).1) cW cQ
     [UniSound.scalarAt π.proof.stream 32] [UniSound.scalarAt π.proof.stream 88] (p2Inputs π ch) rfl (by
       show (((p2Msgs π).getD 2 default).2.take 16).length = 2 ^ 4

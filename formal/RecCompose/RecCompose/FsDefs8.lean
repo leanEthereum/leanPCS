@@ -70,9 +70,23 @@ attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest
 /-- The real deployment's circuit (`RecDeployment.Real`: at every setup commitment). -/
 abbrev cc : RecStatement.Circuit := Data.circuit
 
-/-- The real circuit's π2v8 spec: π2v7's, and `κ`'s nonzero entries `[]` (the real circuits' `κ` is zero; the deployment
-hypothesis `hkents` of the bridges says `kentsOf (D.circuitAt r) = []`). -/
-def sp8 : RecStatement.Spec8 := ⟨Spec7.of cc, []⟩
+/-- The real circuit's effective `κ` entries: the formulas' constants only (the real circuits' `κ` is zero, `kentsOf = []`). -/
+def kz8 : List (ℕ × E) := pairConsts cc cc.logRow
+
+/-- The real circuit's π2v8 spec: π2v7's on the circuit without its formulas' constants, and the effective `κ`'s entries `kz8`
+(the deployment hypothesis `hk`: `(Spec8.of (D.circuitAt r)).kents = kz8`, equivalently `kentsOf (D.circuitAt r) = []`). -/
+def sp8 : RecStatement.Spec8 := ⟨Spec7.of cc.stripConst, kz8⟩
+
+/-- A circuit with the real formulas and no `κ` entries has the spec `sp8`. -/
+theorem spec8_eq {c : Pi2Circuit} (hc : c.circuit = cc) (hk : kentsOf c = []) : Spec8.of c = sp8 := by
+  unfold Spec8.of sp8 kz8 effKents
+  rw [hc, hk, List.nil_append]
+
+/-- The effective form of `hk` gives `kentsOf = []`. -/
+theorem kentsOf_nil_of_eff {c : Pi2Circuit} (hc : c.circuit = cc) (hk : (Spec8.of c).kents = kz8) : kentsOf c = [] := by
+  unfold Spec8.of kz8 effKents at *
+  simp only [hc] at hk
+  simpa using hk
 
 /-- The public data's bytes in the stream: none (π1's three claims are read from the frame). -/
 abbrev pLen : ℕ := 0

@@ -187,9 +187,7 @@ theorem pi2Scalars_real (D : RecDeployment) (hD : ∀ roots, (D.pi2 roots).circu
     pi2Scalars8 D roots input proof =
       pi2Pubs (Spec7.of cc).spec input.toList (frameOf proof.pi1Claims) proof.stream := by
   have hc : (D.circuitAt roots.pi1).circuit = cc := hD _
-  have hsp : Spec8.of (D.circuitAt roots.pi1) = sp8 := by
-    unfold Spec8.of sp8
-    rw [hc, hkents]
+  have hsp : Spec8.of (D.circuitAt roots.pi1) = sp8 := spec8_eq (hc) (hkents _)
   unfold pi2Scalars8
   rw [hsp]
   have hh := holds_id (runWith8_post (m := Id) (fun x ↦ pure (keccakF1600 x)) sp8 [] input.toList
