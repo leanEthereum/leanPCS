@@ -35,12 +35,32 @@ noncomputable def kappaAt (S : CoreSpec E) (kents : List (ℕ × E)) (t : E) : E
 def kentsOf (c : Pi2Circuit) : List (ℕ × E) :=
   ((List.range c.n).filter fun i ↦ c.kappa i ≠ 0).map fun i ↦ (i, ofK (c.kappa i))
 
-/-- **`Spec` for π2v8**: π2v7's and `κ`'s nonzero entries. -/
+/-- A formula without its constant term (`Lin::constant`; the products are untouched). -/
+def Formula.stripConst (f : Formula) : Formula := { f with lin := { f.lin with constant := none } }
+
+/-- **The circuit without its formulas' constant terms** (π2v8's `one` region: every role's formula the constant `1`). -/
+def Circuit.stripConst (c : Circuit) : Circuit := { c with formulas := c.formulas.map Formula.stripConst }
+
+/-- **The pairs' formula constants as entries of the effective `κ`**: pair `p`'s positions (its block's rows, its role) carry
+the constant of `p`'s formula (a constant without a power of `γ`, as in the real circuits). -/
+def pairConsts (c : Circuit) (r : ℕ) : List (ℕ × E) :=
+  c.pairs.flatMap fun p ↦
+    match (c.formulas.getD p.formula default).lin.constant with
+    | none => []
+    | some k => (List.range (2 ^ p.logRows)).map fun j ↦ ((p.firstRow + j) * 2 ^ r + p.role, k.field)
+
+/-- **The effective `κ`'s entries**: `κ`'s nonzero entries and the pairs' formula constants (as a list: an entry may repeat, the
+sum is `κ_eff`). The verifier computes `κ(t)` from them. -/
+def effKents (c : Pi2Circuit) : List (ℕ × E) := kentsOf c ++ pairConsts c.circuit c.circuit.logRow
+
+/-- **`Spec` for π2v8**: π2v7's on the circuit **without its formulas' constants**, and the effective `κ`'s entries `effKents`.
+(The Rust evaluates the constants inside the formulas, `Σ_p I_p(t) c_p`; in the model they are `κ`'s entries, the same sum
+`w_m(t) Σ_i c_i/(t + ω_i)`, which is the effective-`κ` view of the PIOP: `toPiop.kappa i = κ_i + (formula constant at i)`.) -/
 structure Spec8 where
   spec7 : Spec7
   kents : List (ℕ × E)
 
-def Spec8.of (c : Pi2Circuit) : Spec8 := ⟨Spec7.of c.circuit, kentsOf c⟩
+def Spec8.of (c : Pi2Circuit) : Spec8 := ⟨Spec7.of c.circuit.stripConst, effKents c⟩
 
 /-- The inputs of the arithmetic with `κ(t)` the verifier's (`ξ`). -/
 noncomputable def Inputs.withKappa (S : CoreSpec E) (kents : List (ℕ × E)) (inp : Inputs E) : Inputs E :=
