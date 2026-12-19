@@ -1,13 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from this repository's `formal/EndToEnd/Soundness/PcsDeployed.lean` (`knowledgeSoundness`) to v5z.
+-- Adapted from this repository's `formal/EndToEnd/Soundness/PcsDeployed.lean` (`knowledgeSoundness`) to v5c.
 import Soundness5.Match
 import Soundness5.FinalBound
 import PcsBridge5.Accepts
 
 /-!
-# v5z's knowledge soundness at the deployed instance
+# v5c's knowledge soundness at the deployed instance
 
-**`Soundness5.knowledgeSoundness5_of_bridge`**: v5z's knowledge soundness (`ksBound5`) from the bridge's facts at
+**`Soundness5.knowledgeSoundness5_of_bridge`**: v5c's knowledge soundness (`ksBound5`) from the bridge's facts at
 the deployed instance `Kc5Deployed.deployedParams5`: an index `I`, readings `readW`, `readT` of `W` and `T` that
 turn satisfied claims into `Kc5.Accepts5` (`hacc`), `readW`'s cells the extractor's (`hcells`, `cellsOfW5`), and
 `Y³ ∉ K` (`hY`). The rounds are sound by the deployed wiring's (P5z), proved by structure (`Kc5Deployed.p5z_deployed`);
@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Protocol WhirBridge.Pcs PcsKS5
 -- `SoundPcs5`'s instances (`LeanDa`'s `Fintype K`, imported here, is another).
 attribute [local instance 2000] LeanVM.Parameters.instFintypeK
 
-/-- **v5z's knowledge soundness from the bridge's facts**, with no other hypothesis. -/
+/-- **v5c's knowledge soundness from the bridge's facts**, with no other hypothesis. -/
 theorem knowledgeSoundness5_of_bridge (I : Kc5.Index Kc5Deployed.deployedParams5)
     (readW : Column 26 → Kc5.Msg₁ Kc5Deployed.deployedParams5)
     (readT : Column 28 → Kc5.Msg₂ Kc5Deployed.deployedParams5 E)
@@ -43,7 +43,7 @@ theorem knowledgeSoundness5_of_bridge (I : Kc5.Index Kc5Deployed.deployedParams5
     PcsQuotient5.KnowledgeSoundness5 ksBound5 :=
   knowledgeSoundness5_of_match I hY (claimsMatch5_of I readW readT hacc) (stackRel5_of_cells readW hcells)
 
-/-- **v5z's knowledge soundness for an index of the deployed wiring table**: `I`'s `σ_u, σ_v` the index table's
+/-- **v5c's knowledge soundness for an index of the deployed wiring table**: `I`'s `σ_u, σ_v` the index table's
 halves' polynomials (`hIu`, `hIv`), `W`'s reading `PcsBridge5.readW5` with the extractor's cells (`hcells`);
 the claims by `PcsBridge5.accepts_of_claims5`, `Y³ ∉ K` by `y3_not_mem_range`. -/
 theorem knowledgeSoundness5_of_index (I : Kc5.Index Kc5Deployed.deployedParams5)

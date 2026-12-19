@@ -1,11 +1,11 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here: v5z's knowledge soundness at the Statement's index (`HalfCircuit.of (membership 22)`).
+-- New here: v5c's knowledge soundness at the Statement's index (`HalfCircuit.of (membership 22)`).
 import Soundness5.End
 import Soundness5.SigmaEq
 import Soundness5.SigmaAgree
 
 /-!
-# v5z's knowledge soundness at the Statement's index
+# v5c's knowledge soundness at the Statement's index
 
 The soundness theorem's index is `PcsBridge5.halfCircuit22` (`membership 22` with `Kc5Circuit.paddedSigma`, on which
 the pole condition is proved); the Statement's prover, completeness and zero knowledge use `HalfCircuit.of
@@ -47,7 +47,7 @@ theorem extractor5_eq (stmt : Statement) (setupEvals : List (Bytes × Digest)) (
   unfold extractor5
   rw [halfCircuit22_eq]
 
-/-- **v5z's knowledge soundness at the Statement's index**: `V5z.knowledgeSoundness`, its experiment's setup
+/-- **v5c's knowledge soundness at the Statement's index**: `V5z.knowledgeSoundness`, its experiment's setup
 committing and its extractor extracting at `HalfCircuit.of (membership 22)`, the index of the Statement's prover,
 completeness and zero knowledge. -/
 theorem knowledgeSoundness_statementIndex :

@@ -13,7 +13,7 @@ import Kc5Circuit.Deployed
   (`Kc5Deployed.stmtOf` of `SoundPcs.stmtOf`: `y`'s and `root`'s eight `K`-words, then `0`, `1`, `3`), a field
   element held as its three limbs (`Soundness.eLimbs`), `Y³ = PcsQuotient5.y3`, the index `I`;
 * **the bytes**: the label (`label_eq5`), a scalar's word (`word_eq5`), a state's challenge (`chal_eq5`);
-* **`reduceWithH5_eq_chain5`**: on a proof whose two roots' scalars name digests, v5z's reduction with
+* **`reduceWithH5_eq_chain5`**: on a proof whose two roots' scalars name digests, v5c's reduction with
   Keccak-256 `H` (any lawful monad) hashes exactly what `ComposePcs5.chainWith5` hashes, in order, and returns the
   commitments and `claimsAt5` at its challenges.
 -/
@@ -53,7 +53,7 @@ theorem label_eq5 (index : Commitment) (stmt : Statement) :
 
 /-! ## The reduction -/
 
-/-- **The two-root chain's proof** of a v5z reduction proof: the statement's bytes `y ‖ root`, the two roots the
+/-- **The two-root chain's proof** of a v5c reduction proof: the statement's bytes `y ‖ root`, the two roots the
 proof's scalars name (zero if none: the Statement rejects such a proof) with their out-of-domain answers, the five
 values, and the index commitment `index`. -/
 def rootProofOf5 (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5) : RootProof5 E :=
@@ -61,7 +61,7 @@ def rootProofOf5 (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionP
     toB ((rootOfHalves p.table.root).getD default), p.table.ood, (p.vals, p.nextU, p.nextV),
     toB index.root, index.ood⟩
 
-/-- **v5z's reduction is the two-root chain, then the Statement's claims**: for every lawful monad and
+/-- **v5c's reduction is the two-root chain, then the Statement's claims**: for every lawful monad and
 Keccak-256 `H`, on a proof whose two roots' scalars name digests, `reduceWithH5 H 22` hashes exactly what
 `chainWith5` hashes over `toB ∘ H`, in the same order, and returns the two commitments and `claimsAt5` at its
 challenges. -/

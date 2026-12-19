@@ -1,13 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/EndToEnd/Soundness/PcsVH.lean` of this repository (`reduceWithH`, `verifyWithH`,
--- `setupWithH`, their `_eqH` and `simulateQ_` lemmas) to v5z (`formal/Statement5`: `reduceWith5`, `verifyWith5`;
+-- `setupWithH`, their `_eqH` and `simulateQ_` lemmas) to v5c (`formal/Statement5`: `reduceWith5`, `verifyWith5`;
 -- `Security.lean`'s `setupWith5`). The protocol-independent pieces (`startWithH`, `squeezeWithH`,
 -- `commitmentWithH`, `checkAllWithH`, …) are `PcsKS.VH`'s.
 import Soundness5.Security
 import Soundness.PcsVH
 
 /-!
-# v5z's verifier with Keccak-256 an explicit call
+# v5c's verifier with Keccak-256 an explicit call
 
 * `reduceWithH5`, `verifyWithH5`, `setupWithH5`: `reduceWith5`, `verifyWith5`, `setupWith5` with Keccak-256 a
   separate function `H` (the openings are `PcsKS.VH.checkAllWithH`);

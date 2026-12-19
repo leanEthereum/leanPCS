@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from this repository's `formal/EndToEnd/Soundness/PcsMatch.lean` (`claimsMatchK`, `roundError_le`,
--- `knowledgeSoundness_of_matches`) to v5z.
+-- `knowledgeSoundness_of_matches`) to v5c.
 import Soundness5.Final
 import Kc5Cantor
 import Kc5Circuit.Pole
@@ -12,7 +12,7 @@ import Kc5Circuit.Pole
   the three tables (the index's `wcol5`) satisfy, `Kc5.Accepts5` holds of the read messages (fork A's
   `PcsBridge5.accepts_of_claims5` has this form), make `SoundPcs5.ClaimsMatch5 (pcsWire5 I) wcol5`;
 * `roundError_le5`: `Kc5.roundError deployedParams5 E ≤ 2^-164` (`Kc5.roundError_ofCantor5`: `≤ 2^-166`);
-* **`knowledgeSoundness5_of_match`**: v5z's knowledge soundness for any index `I` and any such readings, the rounds
+* **`knowledgeSoundness5_of_match`**: v5c's knowledge soundness for any index `I` and any such readings, the rounds
   sound by (P5z) of the deployed wiring (`Kc5Deployed.p5z_deployed`, proved by structure) and `Y³ ∉ K`.
 -/
 
@@ -54,7 +54,7 @@ theorem roundError_le5 :
   rw [one_div, ENNReal.coe_inv (by positivity), ENNReal.coe_pow, ENNReal.coe_ofNat, ← ENNReal.inv_pow]
   exact ENNReal.inv_le_inv.mpr (pow_le_pow_right₀ (by norm_num) (by norm_num))
 
-/-- **v5z's knowledge soundness for any index and readings that match the claims**: the rounds sound by the
+/-- **v5c's knowledge soundness for any index and readings that match the claims**: the rounds sound by the
 deployed wiring's (P5z) and `Y³ ∉ K`, the readings' satisfied tables spelling secrets. -/
 theorem knowledgeSoundness5_of_match (I : Kc5.Index Kc5Deployed.deployedParams5)
     (hY : PcsQuotient5.y3 ∉ Set.range (algebraMap K E)) (M : ClaimsMatch5 (pcsWire5 I) wcol5)

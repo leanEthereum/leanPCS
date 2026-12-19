@@ -1,12 +1,12 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from this repository's `formal/EndToEnd/Soundness/PcsF1.lean` (`StackRel`) to v5z's witness table.
+-- Adapted from this repository's `formal/EndToEnd/Soundness/PcsF1.lean` (`StackRel`) to v5c's witness table.
 import Soundness5.Extractor
 import Kc5Circuit.Deployed
 import Kc5.Protocol
 import WhirBridge.Pcs
 
 /-!
-# What a satisfying first message must spell (v5z)
+# What a satisfying first message must spell (v5c)
 
 The extractor (`PcsQuotient5.secretOfStack5`) reads a candidate stack (`2^26` words) as `W`: its data at
 `h = 1, a = 0` are `ũ`'s and `ṽ`'s novel-basis coefficients, `Domain.values` takes them to the cells, and the input
@@ -22,7 +22,7 @@ set_option linter.deprecated false
 
 open LeanVM.Parameters LeanVM.Protocol WhirBridge WhirBridge.Pcs
 
-/-- **A satisfying first message spells a secret** (v5z). -/
+/-- **A satisfying first message spells a secret** (v5c). -/
 def StackRel5 (P : V5zCore.Kc5.Params K) (readW : Column 26 → Kc5.Msg₁ P) : Prop :=
   ∀ (stmt : PcsQuotient.Statement) (st : Vector K (2 ^ 26)),
     P.Sat (Kc5Deployed.stmtOf stmt) (Kc5.cells P (readW ⟨st⟩).1) →
