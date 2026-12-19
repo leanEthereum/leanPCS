@@ -8,7 +8,7 @@
 //! | region | rows a round | roles (pull: push) |
 //! |---|---:|---|
 //! | `theta` | 320 | 0–4 (`A_(j−1)[x, y, z]`): `b = c_y + c_7`, to the Χ row of `ρπ(x, y, z)`; 5, 6 (a free end): `C_j[x][z] = Σ_(y<5) c_y`, to two D slots; 7 (`D_j[x][z]`): a spare slot (a constant, or junk) |
-//! | `chi` | `64 · planes` | 0–4 (`b`): `χ_x = c_x + c_(x+2) + c_(x+1) c_(x+2)` (+`RC` by `κ` at plane 0, role 0), to round `j + 1`'s Θ row; 5 (`C_j[x−1][z]`): `D_j[x][z] = c_5 + c_6`, to its Θ row's role 7; 6 (`C_j[x+1][z−1]`): a spare slot; 7: a forward (unused) |
+//! | `chi` | `64 · planes` | 0–4 (`b`): `χ_x = c_x + c_(x+2) + c_(x+1) c_(x+2)` (role 0: `+ c_7`, ι), to round `j + 1`'s Θ row; 5 (`C_j[x−1][z]`): `D_j[x][z] = c_5 + c_6`, to its Θ row's role 7; 6 (`C_j[x+1][z−1]`): a spare slot, pushing 0 to role 7 (but where `RC` is 1); 7 (`RC_j[z']` at plane 0, else 0): a forward, `RC`'s one from the `one` region (`docs/night/rgas2.md`: no setup constant) |
 //! | `d` | the last round's D values no Χ row holds | four D units: `2u` (`C[x−1][z]`): `D = c_(2u) + c_(2u+1)`; `2u + 1` (`C[x+1][z−1]`): a spare slot |
 //!
 //! **Every value has fan-out one**, so no forward carries a Keccak value: `A_(j−1)` ends at its Θ row (the column's
@@ -54,6 +54,11 @@ fn d_unit(s: usize) -> Formula {
     Formula::Expr(PolyBuilder::new().linear(s, 1).linear(s + 1, 1).build())
 }
 
+/// The ones ι takes in a permutation: `RC`'s set bits over the 24 rounds (86).
+pub fn iota_ones() -> usize {
+    RC.iter().map(|rc| rc.count_ones() as usize).sum()
+}
+
 impl D8 {
     pub fn new(b: &mut Builder) -> Self {
         assert_eq!(b.width(), 8, "D8t's rows are 8 positions");
@@ -68,6 +73,8 @@ impl D8 {
             (0..5).map(|y| Formula::Expr(PolyBuilder::new().linear(y, 1).linear(7, 1).build())).collect();
         theta.extend([column(), column(), spare()]);
         let mut chi_roles: Vec<Formula> = (0..5).map(chi).collect();
+        // ι: `χ_0 + c_7`, the cell 7 holding `RC_j[z']` (plane 0), else 0.
+        chi_roles[0] = Formula::Expr(PolyBuilder::new().linear(0, 1).linear(2, 1).quadratic(1, 2, 1).linear(7, 1).build());
         chi_roles.extend([d_unit(5), spare(), Formula::Forward]);
         let d: Vec<Formula> = (0..8).map(|c| if c % 2 == 0 { d_unit(c) } else { spare() }).collect();
         Self {
@@ -168,9 +175,13 @@ impl D8 {
             for yp in 0..planes {
                 for z in 0..64 {
                     let row = chi_rows[64 * yp + z];
-                    if yp == 0 && rc >> z & 1 == 1 {
-                        b.set_kappa(row, 0, K(1));
-                    }
+                    // ι's bit at cell 7, read by role 0: a one, or the row's own spare zero (role 6).
+                    let iota = if yp == 0 && rc >> z & 1 == 1 {
+                        constants.fresh(b, K(1))
+                    } else {
+                        b.produce(row, 6)
+                    };
+                    b.place(row, 7, iota);
                     for x in 0..5 {
                         out[64 * (x + 5 * yp) + z] = b.produce(row, x);
                     }

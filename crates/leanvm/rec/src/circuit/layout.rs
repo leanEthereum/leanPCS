@@ -41,6 +41,7 @@ const FREE: u32 = u32::MAX;
 #[derive(Clone, Debug, Default)]
 pub struct PolyBuilder {
     terms: BTreeMap<(u8, u8), u64>,
+    constant: u64,
 }
 
 /// The marker of a linear term in [`PolyBuilder`]'s keys.
@@ -73,6 +74,12 @@ impl PolyBuilder {
         self
     }
 
+    /// The constant term `k`.
+    pub fn constant(mut self, k: u64) -> Self {
+        self.constant ^= k;
+        self
+    }
+
     /// Add another polynomial times the constant `k ∈ {0, 1}` (sums of polynomials with coefficient 1).
     pub fn add(&mut self, other: &PolyBuilder) {
         for (&key, &v) in &other.terms {
@@ -82,7 +89,10 @@ impl PolyBuilder {
     }
 
     pub fn build(self) -> Poly {
-        let mut p = Poly::default();
+        let mut p = Poly {
+            constant: K(self.constant),
+            ..Poly::default()
+        };
         for ((a, b), k) in self.terms {
             if k == 0 {
                 continue;

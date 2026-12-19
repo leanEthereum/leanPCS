@@ -17,11 +17,18 @@ pub const RATE_BITS: usize = 64 * RATE_LANES;
 /// An output bit a permutation did not make (its lane is not read).
 pub const UNMADE: Value = u32::MAX;
 
-/// Fresh constants: one expression slot each, pushing `κ` (its pull is a free end). The slots are other regions'
-/// spare roles (formula 0) when offered, else rows of their own.
+/// Fresh constants. A zero is an expression slot of formula 0 (its pull a free end): other regions' spare roles when
+/// offered, else rows of its own. A one is a slot of the `one` region, whose every role's formula is the constant 1
+/// (`docs/night/rgas2.md`: no setup constant `κ`); [`Constants::close`] fills its rows to a power of two, so no block
+/// pads it with rows whose constant pushes would not be their pulls. Any other word is the setup's `κ` at a zero slot
+/// (D8t's compiler packs them from ones instead: `compile`).
 pub struct Constants {
     units: Option<Units>,
     spare: Vec<(u32, usize)>,
+    /// The `one` region, its rows made, and the ones made and not handed out (popped last first).
+    one: Option<u16>,
+    one_rows: usize,
+    ones: Vec<Value>,
     /// Constants made, and the rows of their own.
     pub made: usize,
     pub own_rows: usize,
@@ -32,11 +39,22 @@ pub fn spare() -> Formula {
     Formula::Expr(Poly::default())
 }
 
+/// A role of the `one` region: the constant 1.
+pub fn one() -> Formula {
+    Formula::Expr(Poly {
+        constant: K(1),
+        ..Poly::default()
+    })
+}
+
 impl Constants {
     pub fn new() -> Self {
         Self {
             units: None,
             spare: Vec::new(),
+            one: None,
+            one_rows: 0,
+            ones: Vec::new(),
             made: 0,
             own_rows: 0,
         }
@@ -47,9 +65,42 @@ impl Constants {
         self.spare.push((row, role));
     }
 
+    /// A row of the `one` region, its every slot made.
+    fn one_row(&mut self, b: &mut Builder) {
+        let w = b.width();
+        let region = *self.one.get_or_insert_with(|| b.region("one", (0..w).map(|_| one()).collect()));
+        let row = b.row(region);
+        self.one_rows += 1;
+        let made: Vec<Value> = (0..w).map(|role| b.produce(row, role)).collect();
+        self.ones.extend(made.into_iter().rev());
+    }
+
+    /// At least `n` ones made and not handed out: a permutation's are made before its rows, which are consecutive
+    /// (`Sponge::absorb`).
+    pub fn reserve_ones(&mut self, b: &mut Builder, n: usize) {
+        while self.ones.len() < n {
+            self.one_row(b);
+        }
+    }
+
+    /// The `one` region's rows filled to a power of two (the ones not handed out end at free ends, as junk).
+    pub fn close(&mut self, b: &mut Builder) {
+        if self.one.is_some() {
+            while !self.one_rows.is_power_of_two() {
+                self.one_row(b);
+            }
+        }
+    }
+
     /// A new value of word `k`.
     pub fn fresh(&mut self, b: &mut Builder, k: K) -> Value {
         self.made += 1;
+        if k == K(1) {
+            if self.ones.is_empty() {
+                self.one_row(b);
+            }
+            return self.ones.pop().expect("a one");
+        }
         let (row, role) = match self.spare.pop() {
             Some(slot) => slot,
             None => {
@@ -185,7 +236,8 @@ impl Sponge {
         }
     }
 
-    /// Every unused XOR slot of a fused bit gets a fresh zero (its push, the bit, is junk). Returns how many.
+    /// Every unused XOR slot of a fused bit gets a fresh zero (its push, the bit, is junk), and the `one` region is
+    /// closed ([`Constants::close`]): the sponge's last step. Returns how many slots were unused.
     pub fn close_fused(&mut self, b: &mut Builder) -> usize {
         let mut slots: Vec<(u32, usize)> = self.fused.drain().map(|(_, slot)| slot).collect();
         slots.sort_unstable();
@@ -193,6 +245,7 @@ impl Sponge {
             let zero = self.constants.fresh(b, K(0));
             b.place(row, role, zero);
         }
+        self.constants.close(b);
         slots.len()
     }
 
@@ -299,6 +352,9 @@ impl Sponge {
                     }
                 }
             }
+            // The ones the permutation takes (ι's in D8t, the input's), made before its rows, which are consecutive.
+            let iota = if matches!(self.permutation, Permutation::D8(_)) { super::keccak8::iota_ones() } else { 0 };
+            self.constants.reserve_ones(b, iota + input.iter().filter(|&&x| x == Bit::One).count());
             let first_row = b.rows() as u32;
             // A later block reads the whole state; the last, the lanes asked for.
             let read = if block + 1 == end { lanes } else { 25 };
