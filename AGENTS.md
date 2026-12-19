@@ -181,16 +181,17 @@ tree's, `crates/prover/*`: the provers' fields, kernels and pool), `keccak256`
 
 The single home of the current figures; how they are measured: [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md) and the
 night's notes ([`docs/night/`](docs/night/)). Provers: 8 cores, AVX2 first (h2, Intel Core Ultra 7 265, 8 P-cores,
-x86-64-v3 + GFNI + 256-bit VPCLMULQDQ), AVX-512 second (8 cores of an AMD EPYC 9355P); the final figures are TBD
-(the final benchmark, 2026-12-19). Gas is transaction gas without the 21,000 base (EIP-7623) and without the frame's
+x86-64-v3 + GFNI + 256-bit VPCLMULQDQ), AVX-512 second (8 cores of an AMD EPYC 9355P, `taskset -c 0-7`): medians of 5 runs interleaved with the
+night's baseline `4689893f`, `night-opt` `49b857f3`, idle hosts, 2026-12-19
+([`docs/night/final-bench.md`](docs/night/final-bench.md)). Gas is transaction gas without the 21,000 base (EIP-7623) and without the frame's
 per-frame costs; the EIP draft's PCS gas is 5,000 a transaction with claims and 1,000 a claim, in the floor. The gas
 figures are measured on `night-opt` `fec7c861` (h4, `gas_report`, `real_gas`, 2026-12-19).
 
 | | ZK Merkle membership (v5c) | leanVM by recursion (128 signatures, π2v8) |
 |---|---|---|
-| Prover | TBD (final bench) | TBD (final bench) |
-| Prover memory | TBD (final bench) | TBD (final bench) |
-| The EIP's prover column (+ 0.1 s a claim) | TBD (final bench) | TBD (final bench) |
+| Prover | **2.071 s** on h2, AVX2 (reduction 1.192, openings 0.864; baseline 2.313); 1.066 s on h3, AVX-512 (baseline 1.041); the index's 0.34 s excluded | **4.081 s** on h2, AVX2, low-memory default (π1 1.497, its openings 0.494, π2 1.340, π2's openings 0.746; baseline 4.879); 3.683 s fast (`PIPELINE_FAST=1`); h3 AVX-512 2.183 s default, 1.956 s fast (baseline 2.289) |
+| Prover memory | **2.39 GiB** peak (baseline 4.34) | **4.04 GB** warm resident peak, 3.58 GB live (baseline 15.8 GB); fast mode 9.7 GB |
+| The EIP's prover column (+ 0.1 s a claim) | 2.4 s (AVX2), 1.4 s (AVX-512) | 4.7 s (AVX2), 2.8 s (AVX-512) |
 | Calldata | **313 B** (2 zero; the last byte the frame's index) | **377 B** (4 zero; two 40-byte roots, eight fold values and `σ(t)`; the last byte the frame's index) |
 | Gas without the frame | 16,232 execution (335 `FIELD_MUL`); the PIOP's frame alone 21,216 (its standard binding) | 21,932 execution; the PIOP's frame alone 27,952 (its standard binding; floor 24,128) |
 | Claims | 3 | 6 (π1's 3, π2's 3) |
