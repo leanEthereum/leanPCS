@@ -1312,6 +1312,8 @@ fn prove_inner(
             Cheat::ConstP(c) => p[0] += c,
         }
     }
+    // `w`'s coefficients are not read again: freed before `Q`'s commitment, the proof's peak (134 MB at `2^24`).
+    drop(w_novel);
     lap("q, q_P on the extension coset, their coefficients", &mut timings);
 
     // With `Memory::Fast`, kept with its codeword (its 48 lanes not all zero twice, 3.2 GB at `2^24` positions) until

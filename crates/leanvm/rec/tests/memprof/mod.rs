@@ -100,22 +100,99 @@ fn on_free(ptr: *mut u8, size: usize) {
     INSIDE.with(|c| c.set(false));
 }
 
+/// Allocations of at least this many bytes are mapped and unmapped directly (`PIPELINE_MMAP_BIG`, read once): no
+/// allocator keeps their pages once freed.
+static MMAP_FROM: AtomicUsize = AtomicUsize::new(usize::MAX);
+
+/// Reads `PIPELINE_MMAP_BIG` (MiB): from then on, allocations that large bypass jemalloc.
+pub fn mmap_big_from_env() {
+    if let Some(mib) = std::env::var("PIPELINE_MMAP_BIG").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&m| m > 0) {
+        MMAP_FROM.store(mib << 20, Ordering::Relaxed);
+    }
+}
+
+fn mapped(layout: Layout) -> bool {
+    layout.size() >= MMAP_FROM.load(Ordering::Relaxed) && layout.align() <= 4096
+}
+
+/// The live mappings of `map`, by address (few: the big allocations).
+static MAPS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+fn take_map(ptr: *mut u8) -> bool {
+    let mut maps = MAPS.lock().unwrap();
+    match maps.iter().position(|&p| p == ptr as usize) {
+        Some(i) => {
+            maps.swap_remove(i);
+            true
+        }
+        None => false,
+    }
+}
+
+unsafe fn map(size: usize, zeroed: bool) -> *mut u8 {
+    let _ = zeroed; // fresh anonymous pages are zero
+    // SAFETY: an anonymous private mapping of `size` bytes.
+    let p = unsafe {
+        libc::mmap(
+            std::ptr::null_mut(),
+            size,
+            libc::PROT_READ | libc::PROT_WRITE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+            -1,
+            0,
+        )
+    };
+    if p == libc::MAP_FAILED {
+        return std::ptr::null_mut();
+    }
+    // SAFETY: the mapping above.
+    unsafe { libc::madvise(p, size, libc::MADV_HUGEPAGE) };
+    MAPS.lock().unwrap().push(p as usize);
+    p.cast()
+}
+
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let p = unsafe { allocator::Jemalloc.alloc(layout) };
+        let p = if mapped(layout) {
+            unsafe { map(layout.size(), false) }
+        } else {
+            unsafe { allocator::Jemalloc.alloc(layout) }
+        };
         on_alloc(p, layout.size());
         p
     }
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        let p = unsafe { allocator::Jemalloc.alloc_zeroed(layout) };
+        let p = if mapped(layout) {
+            unsafe { map(layout.size(), true) }
+        } else {
+            unsafe { allocator::Jemalloc.alloc_zeroed(layout) }
+        };
         on_alloc(p, layout.size());
         p
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         on_free(ptr, layout.size());
-        unsafe { allocator::Jemalloc.dealloc(ptr, layout) }
+        if layout.size() >= 1 << 20 && take_map(ptr) {
+            // SAFETY: mapped by `map` with this size.
+            unsafe { libc::munmap(ptr.cast(), layout.size()) };
+        } else {
+            unsafe { allocator::Jemalloc.dealloc(ptr, layout) }
+        }
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        let new_layout = Layout::from_size_align(new_size, layout.align()).expect("a layout");
+        let was_mapped = layout.size() >= 1 << 20 && MAPS.lock().unwrap().contains(&(ptr as usize));
+        if was_mapped || mapped(new_layout) {
+            // SAFETY: as `alloc` and `dealloc`; the smaller of the two sizes copied.
+            unsafe {
+                let p = self.alloc(new_layout);
+                if !p.is_null() {
+                    std::ptr::copy_nonoverlapping(ptr, p, layout.size().min(new_size));
+                    self.dealloc(ptr, layout);
+                }
+                return p;
+            }
+        }
         on_free(ptr, layout.size());
         let p = unsafe { allocator::Jemalloc.realloc(ptr, layout, new_size) };
         on_alloc(p, new_size);

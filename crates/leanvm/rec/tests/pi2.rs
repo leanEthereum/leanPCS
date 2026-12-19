@@ -225,6 +225,26 @@ fn small_d16v() {
     honest_and_mutated(&built(&synth::small_d16v(11)), 24);
 }
 
+/// `Memory::Low` (`Q`'s codeword encoded again, `σ` and `κ` on the extension coset made again, no stack kept) proves
+/// what `Memory::Fast` proves, byte for byte, twice in a row (the second `Fast` proof on the stack the first kept).
+#[test]
+fn low_memory_proves_the_same() {
+    let f = built(&synth::small_d16v(11));
+    let low = Setup::with_memory(&f.circuit, prover::Memory::Low);
+    assert!(low.root() == f.setup.root() && low.ood() == f.setup.ood(), "the same setup commitment");
+    let run = |setup: &Setup| {
+        let proved = prove(&f.circuit, &f.spec, setup, &f.iv, &f.public_input, &f.values, &f.witness);
+        let stream = proved.stream.clone();
+        let (_, roots, openings) = open(proved, setup);
+        (stream, roots, format!("{:?}", openings.proofs))
+    };
+    let fast = run(&f.setup);
+    for _ in 0..2 {
+        assert!(run(&low) == fast, "Memory::Low's proof is Memory::Fast's");
+        assert!(run(&f.setup) == fast, "Memory::Fast's proof on its kept stack");
+    }
+}
+
 /// The circuit compiler's example (`N = 32`), on `2^log_n` positions: the rows past it in no block (forwards, self-loops
 /// of 0), the ports' tags moved past the new `N`.
 fn padded_example(log_n: u8) -> (spec::Circuit, spec::Witness, spec::PublicInputs) {

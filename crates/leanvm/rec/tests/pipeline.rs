@@ -13,7 +13,8 @@
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture`
 //! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s; `PIPELINE_FAST` for the provers keeping their
-//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak).
+//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak, `PIPELINE_MMAP_BIG=<MiB>` for allocations
+//! that large mapped and unmapped directly rather than kept by jemalloc).
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;
@@ -72,6 +73,7 @@ fn trace_to_recursion() {
         // their openings, no stack kept between proofs: `docs/night/rprov.md`).
         let fast = std::env::var_os("PIPELINE_FAST").is_some();
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
+        memprof::mmap_big_from_env();
         if tracing {
             bench_harness::init_tracing();
         }
