@@ -42,9 +42,11 @@ pub use super::verifier::{
     CERTIFIED_FROM, CLAIMS, EMPTY_SLOTS, MIN_CERTIFIED_STACK, MIN_LOG_STACK, QUOTIENT_SLOTS, h_slot, q_slot, stack_vars,
 };
 
-/// The leading slots of `Q`'s stack the prover holds and commits (`H`, `q`, `G` for limbs 0..2): limb code 3, the last
-/// four slots, is zero, so the commitment of these `12 N` words is the whole stack's (`pcs_claim::lean_pcs::commit_words`).
-pub const QUOTIENT_WORDS: usize = 12;
+/// The leading slots of `Q`'s stack the prover holds and commits (`H`, `q`, `G` for limbs 0, 1; `H`, `q` for limb 2):
+/// `G`'s limb 2 and limb code 3, the last five slots, are zero, so the commitment of these `11 N` words is the whole
+/// stack's (`pcs_claim::lean_pcs::commit_words`), and each leaf of its tree hashes its 20 zero lanes (160 bytes, a whole
+/// SHAKE256 block) from one precomputed state (`whir::merkle`).
+pub const QUOTIENT_WORDS: usize = 11;
 use super::verifier::{Pi2Stack, Reduced, Spec, claim};
 
 /// Words copied by the workers in runs of this many (`parallel::map_collect` writes each run whole).
@@ -69,7 +71,7 @@ fn quotient_parts() -> usize {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Memory {
     /// `Q`'s codeword kept from its commitment to its openings (3.2 GB at `2^24` positions), whose level-0 rows are
-    /// read from it, and `Q`'s stack kept between proofs (`Setup::spare`, its `12 N` words held: 1.6 GB).
+    /// read from it, and `Q`'s stack kept between proofs (`Setup::spare`, its `11 N` words held: 1.5 GB).
     Fast,
     /// `Q` committed one replica at a time (its tree kept, a replica's buffer meanwhile), its openings' level-0 rows
     /// encoded again, no stack kept between proofs, and `σ`, `κ` on the extension coset made again each proof (0.54 GB
@@ -88,7 +90,7 @@ pub struct Setup {
     pub words: Vec<F64>,
     pub commitment: Commitment,
     /// `Q`'s stack, which a proof's openings hand back once done with it, for the next proof to build its own `Q` in:
-    /// every word of it is written again (`12 N` words held, 1.6 GB at `2^24`
+    /// every word of it is written again (`11 N` words held, 1.5 GB at `2^24`
     /// positions, kept between proofs).
     spare: Mutex<Vec<F64>>,
     /// What the proofs keep.
@@ -1099,17 +1101,20 @@ fn prove_inner(
     // h on V_m, limb by limb ([`h_on_v`]).
     let gammas = super::circuit::gamma_powers(gamma, circuit.max_gamma());
     // Q's stack, built in place: sixteen slots of `N` words (`verifier::QUOTIENT_SLOTS`): `H`, `q`'s two digits, the
-    // zero slot `G`, for each limb, then limb code 3, zero: the stack's tail, which is not held (the commitment of its
-    // leading `12 N` words, [`QUOTIENT_WORDS`], is the whole stack's). Every word of it is written below (`h_on_v` writes
-    // `h` into `G`'s slots, which are zeroed once `H = x h'` is made from them; then `quotient_on_extension`), whatever
-    // it holds. A test's cheat writing limb code 3 holds the whole stack.
-    let held = if matches!(cheat, Cheat::AbsorbInK(_) | Cheat::FillK(..)) {
-        QUOTIENT_SLOTS * n
+    // zero slot `G`, for each limb, then limb code 3. `G`'s limb 2 and limb code 3 (slots 11 … 15) are zero: the stack's
+    // tail, which is not held (the commitment of its leading `11 N` words, [`QUOTIENT_WORDS`], is the whole stack's, and
+    // its leaves hash their 20 zero lanes, a whole SHAKE block, from one precomputed state). Every word held is written
+    // below (`h_on_v` writes `h` into `G`'s slots, which are zeroed once `H = x h'` is made from them, `h`'s limb 2 in a
+    // buffer of its own; then `quotient_on_extension`), whatever it held. A test's cheat writing the tail holds the
+    // whole stack.
+    let held = if matches!(cheat, Cheat::AbsorbInK(_) | Cheat::FillK(..) | Cheat::AbsorbInG | Cheat::FillG(_)) {
+        QUOTIENT_SLOTS
     } else {
-        QUOTIENT_WORDS * n
+        QUOTIENT_WORDS
     };
-    let mut stack: Vec<F64> = setup.stack(held);
+    let mut stack: Vec<F64> = setup.stack(held * n);
     pcs_claim::zero_words(&mut stack[QUOTIENT_WORDS * n..]);
+    let mut h2_buffer: Vec<F64> = if held == QUOTIENT_WORDS { ntt::zeros(n) } else { Vec::new() };
     let run = n.min(1 << 12);
     let public_side_value = public_side(spec, &public, alpha, &gammas);
     if check {
@@ -1117,18 +1122,21 @@ fn prove_inner(
         assert!(broken.is_empty(), "a port does not hold at the holes {broken:?}: the witness does not satisfy the circuit");
     }
     {
-        // Slots `4 l` (`H`), `4 l + 1, 4 l + 2` (`q`), `4 l + 3` (`G`, holding `h` meanwhile) for each limb; `12 … 15`
-        // (limb code 3) zero.
+        // Slots `4 l` (`H`), `4 l + 1, 4 l + 2` (`q`), `4 l + 3` (`G`, holding `h` meanwhile: limb 2's in its own buffer
+        // unless the whole stack is held) for each limb; `12 … 15` (limb code 3) zero.
         let (limb0, rest) = stack.split_at_mut(4 * n);
         let (hh0, limb0) = limb0.split_at_mut(n);
         let (q0, h0) = limb0.split_at_mut(2 * n);
         let (limb1, rest) = rest.split_at_mut(4 * n);
         let (hh1, limb1) = limb1.split_at_mut(n);
         let (q1, h1) = limb1.split_at_mut(2 * n);
-        let (limb2, rest) = rest.split_at_mut(4 * n);
-        let (hh2, limb2) = limb2.split_at_mut(n);
-        let (q2, h2) = limb2.split_at_mut(2 * n);
-        let k_words = rest;
+        let (limb2, rest) = rest.split_at_mut(3 * n);
+        let (hh2, q2) = limb2.split_at_mut(n);
+        let (h2, k_words): (&mut [F64], &mut [F64]) = if held == QUOTIENT_WORDS {
+            (&mut h2_buffer[..], &mut [])
+        } else {
+            rest.split_at_mut(n)
+        };
         debug_assert_eq!((h_slot(1), q_slot(1), EMPTY_SLOTS), (4, 5, [3, 7, 11, 12, 13, 14, 15]));
         h_on_v(circuit, &setup.sigma_on_v, w, alpha, &gammas, run, [&mut *h0, &mut *h1, &mut *h2]);
         // The three columns' transforms in the same dispatches.
@@ -1176,8 +1184,10 @@ fn prove_inner(
             }
         }
     }
-    // `w`'s coefficients are not read again: freed before `Q`'s commitment, the proof's peak (134 MB at `2^24`).
+    // `w`'s coefficients and `h`'s limb 2 are not read again: freed before `Q`'s commitment, the proof's peak (134 MB
+    // each at `2^24`).
     drop(w_novel);
+    drop(h2_buffer);
     lap("q on the extension coset, its coefficients", &mut timings);
 
     // With `Memory::Fast`, kept with its codeword (its nonzero lanes twice) until its opening, which reads the rows its
