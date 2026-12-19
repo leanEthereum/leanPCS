@@ -52,6 +52,47 @@ pub struct MerkleBuilder<H: TreeHash = Shake320> {
     /// Whether the leaf digests are written into the tree: not inside [`without_leaves`], whose trees leave their
     /// level 0 zero (and its pages never touched), each block's leaf digests hashed in scratch and climbed from there.
     keep_leaves: bool,
+    /// The levels below the stored ones ([`set_trim_levels`]): `0`, or the tree holds its levels `trim ..` alone, each
+    /// block's lower levels climbed in scratch.
+    trim: usize,
+}
+
+/// Levels a trimmed tree leaves out ([`set_trim_levels`]), 0 for none. [Added here.]
+static TRIM_LEVELS: AtomicUsize = AtomicUsize::new(0);
+
+/// Trees of fewer leaves than this are never trimmed: their memory is small, and their blocks may be smaller than a
+/// trimmed subtree.
+const TRIM_FROM_LEAVES: usize = 1 << 14;
+
+/// From now on (process-wide), the trees built [`without_leaves`] and the openings' deeper trees
+/// ([`MerkleBuilder::trimmed`]) of at least `2^14` leaves store their levels `k ..` alone: a tree's levels below `k`
+/// (its leaf digests and `k - 1` levels above) are `1 - 2^-k` of its memory, and an opening makes the `2^k` leaves of
+/// each block it opens again (their rows encoded again, or read from a kept codeword) and climbs them
+/// (`whir::whir`'s low nodes). The roots, and so every proof, are the same. `0` (the default) for whole trees.
+/// [Added here.]
+pub fn set_trim_levels(k: usize) {
+    TRIM_LEVELS.store(k, Ordering::Relaxed);
+}
+
+/// The levels a tree of `num_leaves` leaves built now leaves out.
+fn trim_for(num_leaves: usize) -> usize {
+    let k = TRIM_LEVELS.load(Ordering::Relaxed);
+    if k == 0 || num_leaves < TRIM_FROM_LEAVES {
+        0
+    } else {
+        k.min(num_leaves.ilog2() as usize)
+    }
+}
+
+/// The levels a tree of `num_leaves` leaves stored as `len` nodes leaves out: `0` for a whole tree (`2 num_leaves -
+/// 1` nodes), `k` for a tree of its levels `k ..` alone (`2 (num_leaves >> k) - 1`). [Added here.]
+pub fn trimmed_levels(len: usize, num_leaves: usize) -> usize {
+    let stored = len.div_ceil(2);
+    assert!(
+        stored >= 1 && num_leaves.is_multiple_of(stored) && (num_leaves / stored).is_power_of_two(),
+        "a tree of {num_leaves} leaves, whole or trimmed, not {len} nodes"
+    );
+    (num_leaves / stored).ilog2() as usize
 }
 
 thread_local! {
@@ -79,11 +120,30 @@ impl<H: TreeHash> MerkleBuilder<H> {
     fn with_bytes(num_leaves: usize, row_bytes: usize, leaf_bytes: usize) -> Self {
         assert!(num_leaves.is_power_of_two(), "num_leaves must be power of 2");
         let keep_leaves = num_leaves < 2 || !WITHOUT_LEAVES.get();
+        let trim = if keep_leaves { 0 } else { trim_for(num_leaves) };
         Self {
-            nodes: Nodes::new(num_leaves, !keep_leaves),
+            nodes: Nodes::new(num_leaves, !keep_leaves && trim == 0, trim),
             leaves: LeafHasher::new(row_bytes, leaf_bytes),
             progress: Progress::new(num_leaves),
-            keep_leaves,
+            keep_leaves: keep_leaves && trim == 0,
+            trim,
+        }
+    }
+
+    /// [`Self::new`], its levels below [`set_trim_levels`]'s left out (a tree of at least `2^14` leaves): for a tree
+    /// whose openings make the leaves of the blocks they open again. [Added here.]
+    pub fn trimmed(num_leaves: usize, row_words: usize, leaf_words: usize) -> Self {
+        let trim = trim_for(num_leaves);
+        if trim == 0 {
+            return Self::new(num_leaves, row_words, leaf_words);
+        }
+        assert!(num_leaves.is_power_of_two(), "num_leaves must be power of 2");
+        Self {
+            nodes: Nodes::new(num_leaves, false, trim),
+            leaves: LeafHasher::new(8 * row_words, 8 * leaf_words),
+            progress: Progress::new(num_leaves),
+            keep_leaves: false,
+            trim,
         }
     }
 
@@ -100,6 +160,38 @@ impl<H: TreeHash> MerkleBuilder<H> {
         let n = rows.len() / self.leaves.row_bytes();
         assert_eq!(rows.len(), n * self.leaves.row_bytes(), "whole rows");
         self.progress.claim(first_leaf, n);
+        if self.trim > 0 {
+            let t = self.trim;
+            assert!(n >= 1 << t, "a block of {n} leaves, below a trimmed tree's {} stored levels' subtree", 1 << t);
+            // The leaf digests and the levels below `t` in scratch, level `t` in the tree, and the climb from there.
+            let mut level: Vec<MaybeUninit<H::Digest>> = Vec::with_capacity(n);
+            // SAFETY: plain digests, every one written by the hash before the climb reads it.
+            unsafe { level.set_len(n) };
+            self.leaves.hash(rows, &mut level);
+            for j in 1..=t {
+                let width = n >> j;
+                let mut up: Vec<MaybeUninit<H::Digest>> = Vec::new();
+                let out: &mut [MaybeUninit<H::Digest>] = if j == t {
+                    // SAFETY: the claim makes these nodes, and their subtree up to the unit, ours alone.
+                    unsafe { self.nodes.level_mut(t, first_leaf >> t, width) }
+                } else {
+                    up.reserve_exact(width);
+                    // SAFETY: plain digests, every one written below.
+                    unsafe { up.set_len(width) };
+                    &mut up
+                };
+                H::hash_many_from_state(
+                    digests_as_bytes::<H>(&mut level),
+                    2 * H::BYTES,
+                    &[0; STATE_LANES],
+                    digests_as_bytes::<H>(out),
+                );
+                level = up;
+            }
+            // SAFETY: level `t` of the block is written, and the claim makes it ours alone.
+            unsafe { self.complete(t, first_leaf >> t, n >> t) };
+            return;
+        }
         if !self.keep_leaves && n >= 2 {
             // The leaf digests in scratch, their parents in the tree, and the climb from there.
             let mut scratch: Vec<MaybeUninit<H::Digest>> = Vec::with_capacity(n);
@@ -177,23 +269,30 @@ impl<H: TreeHash> MerkleBuilder<H> {
     }
 }
 
-/// The flat tree, written at disjoint nodes by concurrent climbs.
+/// The flat tree, written at disjoint nodes by concurrent climbs: its levels `trim ..` (all of them for `trim` 0).
 struct Nodes<H: TreeHash> {
     tree: Vec<MaybeUninit<H::Digest>>,
     base: SendPtr<MaybeUninit<H::Digest>>,
     num_leaves: usize,
+    trim: usize,
 }
 
 impl<H: TreeHash> Nodes<H> {
     /// The tree's storage, `zeroed` for a tree whose leaf level is left unwritten ([`without_leaves`]): zero
     /// digests, on fresh or purged pages the allocator hands without writing them. [Zeroed here.]
-    fn new(num_leaves: usize, zeroed: bool) -> Self {
+    fn new(num_leaves: usize, zeroed: bool, trim: usize) -> Self {
+        let stored = 2 * (num_leaves >> trim) - 1;
         let mut tree: Vec<MaybeUninit<H::Digest>> = match zeroed {
-            true => Box::<[H::Digest]>::new_zeroed_slice(2 * num_leaves - 1).into_vec(),
-            false => Box::new_uninit_slice(2 * num_leaves - 1).into_vec(),
+            true => Box::<[H::Digest]>::new_zeroed_slice(stored).into_vec(),
+            false => Box::new_uninit_slice(stored).into_vec(),
         };
         let base = SendPtr(tree.as_mut_ptr());
-        Self { tree, base, num_leaves }
+        Self {
+            tree,
+            base,
+            num_leaves,
+            trim,
+        }
     }
 
     /// Nodes on `level`.
@@ -203,7 +302,9 @@ impl<H: TreeHash> Nodes<H> {
 
     /// Index of `level`'s first node.
     fn start(&self, level: usize) -> usize {
-        2 * self.num_leaves - ((2 * self.num_leaves) >> level)
+        debug_assert!(level >= self.trim, "a stored level");
+        let w = self.num_leaves >> self.trim;
+        2 * w - ((2 * w) >> (level - self.trim))
     }
 
     /// Nodes `first .. first + n` of `level`.
@@ -593,6 +694,52 @@ mod tests {
                 lean[..num_leaves].iter().all(|d| *d == [0u8; 40]),
                 "the leaf level zero"
             );
+        }
+    }
+
+    /// A trimmed tree ([`set_trim_levels`]) is the tree's levels from `k` on, and [`crate::transcript::LowNodes`]
+    /// climbs the levels below from the leaf digests. [Added here.]
+    #[test]
+    fn a_trimmed_tree_is_the_tree_from_its_stored_levels() {
+        let num_leaves = 1usize << 15;
+        let block = 1usize << 6;
+        let data: Vec<F64> = (0..num_leaves as u64 * 8)
+            .map(|i| F64(i.wrapping_mul(0x9E37_79B9_7F4A_7C15)))
+            .collect();
+        let build = |trimmed: bool| {
+            let builder = if trimmed {
+                MerkleBuilder::<Shake320>::trimmed(num_leaves, 8, 8)
+            } else {
+                MerkleBuilder::<Shake320>::new(num_leaves, 8, 8)
+            };
+            parallel::for_each(num_leaves / block, |b| {
+                builder.absorb(b * block, &data[b * block * 8..][..block * 8])
+            });
+            builder.finish()
+        };
+        let whole = build(false);
+        for k in [1usize, 3, 4, 6] {
+            set_trim_levels(k);
+            let lean = build(true);
+            let lean_without = without_leaves(|| build(false));
+            set_trim_levels(0);
+            assert_eq!(lean, lean_without, "k = {k}");
+            assert_eq!(trimmed_levels(lean.len(), num_leaves), k);
+            let start = 2 * num_leaves - ((2 * num_leaves) >> k);
+            assert_eq!(lean[..], whole[start..], "k = {k}");
+            let full = crate::transcript::tree_nodes(&whole, num_leaves);
+            let stored = crate::transcript::tree_nodes(&lean, num_leaves);
+            let positions = [0usize, 5, 77, 78, num_leaves - 1];
+            let leaves = crate::transcript::LowNodes::<Hash40>::leaves_of(&positions, k);
+            let digests: Vec<Hash40> = leaves.iter().map(|&q| full(0, q)).collect();
+            let low = crate::transcript::LowNodes::new(k, &leaves, &digests, Shake320::pair);
+            for &q in &positions {
+                for level in 0..=num_leaves.ilog2() as usize {
+                    let i = q >> level;
+                    let got = if level < k { low.node(level, i) } else { stored(level, i) };
+                    assert_eq!(got, full(level, i), "k = {k}, level {level}, node {i}");
+                }
+            }
         }
     }
 

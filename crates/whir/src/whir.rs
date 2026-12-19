@@ -90,7 +90,7 @@
 use crate::merkle::{self, Shake320, TreeHash};
 use crate::ntt::AdditiveNttF64;
 use crate::ntt::additive_ntt_f64::MsgLayout;
-use crate::transcript::{WhirTranscript, leaf_siblings, tree_nodes};
+use crate::transcript::{LowNodes, WhirTranscript, leaf_siblings, tree_nodes};
 use fiat_shamir_prover::ProverState;
 
 /// The digest of the trees of a transcript's opening.
@@ -839,6 +839,37 @@ impl<H: TreeHash> LigeroWitness<H> {
     pub fn root(&self) -> H::Digest {
         self.tree[self.tree.len() - 1]
     }
+
+    /// The rows at `positions` ([`Self::rows`]), and with a trimmed tree the nodes below its stored levels of the
+    /// blocks they open, from those blocks' rows (read with the queried ones). [Added here.]
+    fn opened_rows(&self, positions: &[usize]) -> (Vec<Vec<F192>>, Option<LowNodes<H::Digest>>) {
+        let k = merkle::trimmed_levels(self.tree.len(), self.block_len);
+        if k == 0 {
+            return (self.rows(positions), None);
+        }
+        let leaves = LowNodes::<H::Digest>::leaves_of(positions, k);
+        let mut rows = self.rows(&[positions, &leaves[..]].concat());
+        let block_rows = rows.split_off(positions.len());
+        let digests: Vec<H::Digest> = block_rows
+            .iter()
+            .map(|row| H::hash(&words_as_bytes(&ext_row_words(row))))
+            .collect();
+        (rows, Some(LowNodes::new(k, &leaves, &digests, H::pair)))
+    }
+
+    /// The tree's node lookup for an opening, `low` from [`Self::opened_rows`].
+    fn nodes<'s>(&'s self, low: &'s Option<LowNodes<H::Digest>>) -> impl Fn(usize, usize) -> H::Digest + 's {
+        let stored = tree_nodes(&self.tree, self.block_len);
+        move |level, i| match low {
+            Some(low) if level < merkle::trimmed_levels(self.tree.len(), self.block_len) => low.node(level, i),
+            _ => stored(level, i),
+        }
+    }
+}
+
+/// Words as their little-endian bytes.
+fn words_as_bytes(words: &[F64]) -> Vec<u8> {
+    words.iter().flat_map(|w| w.0.to_le_bytes()).collect()
 }
 
 /// `src` copied by the workers (a lean level's message is up to a gigabyte, which one thread copies slowly).
@@ -891,7 +922,8 @@ fn ligero_commit_ext_within<H: TreeHash>(
     let codeword_len = block_len * num_interleaved;
     // One leaf per row, its F192s as K words: hashed as the encode finishes each block.
     let row_words = 3 * num_interleaved;
-    let builder = merkle::MerkleBuilder::<H>::new(block_len, row_words, row_words);
+    // Trimmed (`merkle::set_trim_levels`): its openings read the rows of the blocks they open. [Added here.]
+    let builder = merkle::MerkleBuilder::<H>::trimmed(block_len, row_words, row_words);
     let span = tracing::info_span!(
         "NTT",
         kind = "extension encode",
@@ -2883,7 +2915,9 @@ fn l0_shape(
         let kept = skipped.map_or(n_lanes, |zero| zero.iter().filter(|&&z| !z).count());
         assert_eq!(l0_codeword.len(), block_len_0 * kept);
     }
-    assert_eq!(l0_tree_len, 2 * block_len_0 - 1);
+    // Whole, or trimmed (`merkle::set_trim_levels`). [Trimmed added here.]
+    let trim = merkle::trimmed_levels(l0_tree_len, block_len_0);
+    assert_eq!(l0_tree_len, 2 * (block_len_0 >> trim) - 1);
     (n_lanes, lane_block)
 }
 
@@ -3186,7 +3220,18 @@ fn after_lane_rounds<P: WhirTranscript>(
     let span = tracing::info_span!("Open", level = 0).entered();
     // Without the tree's leaf digests (`l0_leaves` false), the rows of the leaves whose digests the opening sends,
     // encoded with the queried ones and hashed. [Added here.]
-    let siblings = if l0_leaves {
+    // A trimmed tree (`merkle::set_trim_levels`): every leaf of each opened block of `2^k`, climbed to level `k`.
+    // [Added here.]
+    let trim_0 = merkle::trimmed_levels(l0_tree.as_ref().len(), block_len_0);
+    let siblings = if trim_0 > 0 {
+        let mut sorted = queries_0.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        LowNodes::<Digest<P>>::leaves_of(&queries_0, trim_0)
+            .into_iter()
+            .filter(|q| sorted.binary_search(q).is_err())
+            .collect()
+    } else if l0_leaves {
         Vec::new()
     } else {
         leaf_siblings(&queries_0)
@@ -3198,15 +3243,23 @@ fn after_lane_rounds<P: WhirTranscript>(
         l0_rows,
         &[&queries_0[..], &siblings[..]].concat(),
     );
-    let sibling_digests: Vec<Digest<P>> = images_0
-        .split_off(queries_0.len())
-        .iter()
-        .map(|row| {
-            let mut image = vec![0u8; 8 * (num_interleaved_0 - row.len())];
-            image.extend(row.iter().flat_map(|w| w.0.to_le_bytes()));
-            <P::Tree as TreeHash>::hash(&image)
-        })
-        .collect();
+    let leaf_digest = |row: &Vec<F64>| {
+        let mut image = vec![0u8; 8 * (num_interleaved_0 - row.len())];
+        image.extend(row.iter().flat_map(|w| w.0.to_le_bytes()));
+        <P::Tree as TreeHash>::hash(&image)
+    };
+    let sibling_digests: Vec<Digest<P>> = images_0.split_off(queries_0.len()).iter().map(leaf_digest).collect();
+    let low_0 = (trim_0 > 0).then(|| {
+        let leaves = LowNodes::<Digest<P>>::leaves_of(&queries_0, trim_0);
+        let digests: Vec<Digest<P>> = leaves
+            .iter()
+            .map(|q| match siblings.binary_search(q) {
+                Ok(at) => sibling_digests[at],
+                Err(_) => leaf_digest(&images_0[queries_0.iter().position(|p| p == q).expect("a queried leaf")]),
+            })
+            .collect();
+        LowNodes::new(trim_0, &leaves, &digests, <P::Tree as TreeHash>::pair)
+    });
     // The committed message is not read again.
     drop(witness);
     // Ordered (dup-possible) rows for the local induce math ...
@@ -3227,8 +3280,9 @@ fn after_lane_rounds<P: WhirTranscript>(
             }),
         "an opening told the level-0 tree holds its leaf digests, of a tree that does not"
     );
-    let node = |level: usize, i: usize| match level {
-        0 if !l0_leaves => sibling_digests[siblings.binary_search(&i).expect("a sibling encoded")],
+    let node = |level: usize, i: usize| match &low_0 {
+        Some(low) if level < trim_0 => low.node(level, i),
+        None if level == 0 && !l0_leaves => sibling_digests[siblings.binary_search(&i).expect("a sibling encoded")],
         _ => tree_node(level, i),
     };
     // leanPCS's level-0 rows are whole leaves: the absent lanes' zeros leading.
@@ -3239,7 +3293,7 @@ fn after_lane_rounds<P: WhirTranscript>(
         leaf
     });
     drop(tree_node);
-    drop((images_0, sibling_digests, l0_tree));
+    drop((images_0, sibling_digests, low_0, l0_tree));
     drop(span);
 
     // Induce basis_0 from the L0 opens. The dispatcher picks the sparse-prefix
@@ -3289,9 +3343,9 @@ fn after_lane_rounds<P: WhirTranscript>(
             // The queries checked against the polynomial sent, no batching challenge; then the tail sumcheck on the
             // weight as it stands, each round's message before its challenge.
             let span = tracing::info_span!("Final level").entered();
-            let rows_last: Vec<Vec<F192>> = wtns_prev.rows(&queries_last);
+            let (rows_last, low) = wtns_prev.opened_rows(&queries_last);
             let row = row_at(&queries_last, &rows_last);
-            let node = tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+            let node = wtns_prev.nodes(&low);
             ps.open(wtns_prev.block_len, &queries_last, node, |q| ext_row_words(row(q)));
             let n_res = sc_prover.f_ext().len().trailing_zeros() as usize;
             for _ in 0..n_res {
@@ -3333,9 +3387,9 @@ fn after_lane_rounds<P: WhirTranscript>(
         let weights_i = powers(lambda_i, num_queries_i);
         let span = tracing::info_span!("Open", level = i + 1).entered();
         // Ordered rows for the local induce; sorted-unique rows + octopus stored.
-        let opened_rows_i: Vec<Vec<F192>> = wtns_prev.rows(&queries_i);
+        let (opened_rows_i, low) = wtns_prev.opened_rows(&queries_i);
         let row = row_at(&queries_i, &opened_rows_i);
-        let node = tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+        let node = wtns_prev.nodes(&low);
         ps.open(wtns_prev.block_len, &queries_i, node, |q| ext_row_words(row(q)));
         drop(span);
 

@@ -138,6 +138,11 @@ pub fn zero_words(words: &mut [F64]) {
 /// only the flag changes.
 pub fn release_leaves(commitment: &mut Commitment) {
     commitment.leaves = false;
+    // A trimmed tree (`whir::merkle::set_trim_levels`) holds no leaf digest. [Added: night `rmem2`.]
+    let num_leaves = 1usize << (commitment.n - LANE_FOLD + LOG_INV_RATE);
+    if commitment.tree.len() != 2 * num_leaves - 1 {
+        return;
+    }
     let leaves = commitment.tree.len().div_ceil(2);
     #[cfg(target_os = "linux")]
     {
