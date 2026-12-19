@@ -522,7 +522,7 @@ cargo test --release -p leanvm_rec --lib                                        
 | `spec.rs` | **the PIOP's interface**: rows of `2^log_width` positions; region blocks of role formulas (`Forward`, `Expr`: degree ≤ 2, `K` coefficients, no constant term; `Port`); `σ` as tag indices (a position, or `N + J` for port `J`); `κ` sparse; the ports and their `Source`s; π1's call words (`CallWord`: constants, stream words, elements, `Pair`). `Circuit::check` checks every pull against its push, the holes and the public limbs |
 | `layout.rs` | values placed at cells, `σ` derived, the invariant checked, blocks placed and padded (`pad_counts`), the witness |
 | `keccak.rs` | Keccak-256's sponge (padding, later blocks by XOR units, the digest, the lanes read); constants |
-| `keccak16.rs` | D16v's Keccak-f (`k0`, `k1`, `kd`, `kprep`), its last round trimmed to the lanes read |
+| `keccak8.rs` | D8t's Keccak-f in rows of 8 (`theta`, `chi`, `d`; [`docs/night/rd8t.md`](../../night/rd8t.md)), its last round trimmed to the lanes read. D16v's `keccak16.rs` (`k0`, `k1`, `k4`, `kd`, `kprep`), which this section describes, is removed (2026-12-19) |
 | `units.rs` | free bits, packings, `E` units, copies, ports |
 | `compile.rs` | `Recorded` → circuit and witness; the hashed claims by shape (`hashed_claims`); its rejections (`tests/compile_rejects.rs`) |
 | `plan.rs` | the witness replayed per proof from a plan made once per circuit (`WitnessPlan`; `tests/witness_plan.rs`) |

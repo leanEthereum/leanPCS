@@ -4,10 +4,11 @@
 //!
 //! - **free bits**: a self-loop pushing `b²` to itself (so `b = b²`), alone, or with a slot copying `b` for a value that
 //!   must end at a slot (a permutation's input);
-//! - **packings**: `Σ_e b_e x^e`, Horner by windows of 15 bits from the top (`acc·x^15 + Σ_(i<15) b_(15t+i) x^i`);
+//! - **packings**: `Σ_e b_e x^e`, Horner by windows of 7 bits from the top (`acc·x^7 + Σ_(i<7) b_(7t+i) x^i`), the top
+//!   window of at most 3 bits;
 //! - **`E` units** on `K`-limbs, `E = K[y]/(y³ + y + 1)`: a product, a square, a sum. The *slot operand*'s three limbs
 //!   are the slots, read and ended there; the other operand is forwarded. When neither operand can end there (each
-//!   value ends at one slot only), the unit has three more slots, its operands both forwarded;
+//!   value ends at one slot only), the slot operand's limbs are copied first (`Copies`) and the copies end there;
 //! - **ports**: the limbs forwarded into a row whose last role pushes their fingerprint outside.
 
 use leanvm_statement::field::K;
@@ -127,31 +128,23 @@ pub struct Packer {
     top: Units,
     next: Units,
     zero: Option<Value>,
-    /// Horner's window ([`WINDOW`] in rows of 16, 7 in rows of 8) and the top window's width ([`TOP`], 3).
+    /// Horner's window ([`WINDOW`]) and the top window's width ([`TOP`]).
     window: usize,
     top_bits: usize,
 }
 
-/// The top window's width in rows of 16 (a 64-bit limb's: `64 = 4 + 4·15`). A wider top window is a `pack` unit whose
-/// accumulator is a fresh zero.
-pub const TOP: usize = 4;
+/// Horner's window in rows of 8: 7 bits and the accumulator.
+pub const WINDOW: usize = 7;
 
-/// Horner's window in rows of 16.
-pub const WINDOW: usize = 15;
-
-/// The windows in rows of `w` (16 or 8): Horner's (`w − 1` bits and the accumulator), the top's (a 64-bit limb's top
-/// bits: `64 = 4 + 4·15` and `64 = 1 + 9·7`, the top unit packed twice a row of 8).
-pub fn windows(w: usize) -> (usize, usize) {
-    match w {
-        8 => (7, 3),
-        _ => (WINDOW, TOP),
-    }
-}
+/// The top window's width (a 64-bit limb's top bits: `64 = 1 + 9·7`), its unit packed twice a row of 8. A wider top
+/// window is a `pack` unit whose accumulator is a fresh zero.
+pub const TOP: usize = 3;
 
 impl Packer {
     pub fn new(b: &mut Builder) -> Self {
         let w = b.width();
-        let (window, top_bits) = windows(w);
+        assert_eq!(w, WINDOW + 1, "packings in rows of 8");
+        let (window, top_bits) = (WINDOW, TOP);
         let unit = window + 1;
         let mut roles = forwards(w);
         for u in 0..w / unit {
@@ -291,11 +284,10 @@ fn op_polys(op: Op, ra: [usize; 3], rb: [usize; 3]) -> [PolyBuilder; 3] {
 pub struct Arith {
     /// Slot operand ended at the unit: product, sum.
     ended: [Units; 2],
-    /// Both operands forwarded, three more slots (rows of 16; `None` in rows of 8, where 9 roles do not fit: the slot
-    /// operand's limbs are copied, `copies`, and the copies end at an ended unit).
-    forwarded: Option<[Units; 2]>,
-    copies: Option<Copies>,
-    /// Units by op (mul, add, square), slot operand ended / both forwarded.
+    /// Copies of a slot operand that cannot end at the unit (a unit with both operands forwarded would take 9 roles,
+    /// which rows of 8 do not have): the copies end there.
+    copies: Copies,
+    /// Units by op (mul, add, square), slot operand ended / copied first.
     pub counts: [[usize; 2]; 3],
 }
 
@@ -324,29 +316,16 @@ impl Arith {
             }
             Units::new(b.region(&format!("e-{}", names[k]), roles), size, w / size)
         });
-        let forwarded = (w >= 9).then(|| std::array::from_fn(|k| {
-            let size = 9;
-            let mut roles = forwards(w);
-            for u in 0..w / size {
-                let base = size * u;
-                let (ra, rb) = ([base, base + 1, base + 2], [base + 3, base + 4, base + 5]);
-                for (l, p) in op_polys(ops[k], ra, rb).into_iter().enumerate() {
-                    roles[base + 6 + l] = Formula::Expr(p.build());
-                }
-            }
-            Units::new(b.region(&format!("e-{}-fwd", names[k]), roles), size, w / size)
-        }));
-        let copies = forwarded.is_none().then(|| Copies::new(b));
+        let copies = Copies::new(b);
         Self {
             ended,
-            forwarded,
             copies,
             counts: [[0; 2]; 3],
         }
     }
 
     /// `op(a, b)` (`b` ignored for a square, which is `a·a`). With `end_a`, `a`'s limbs end here (they must have no
-    /// other slot); otherwise both operands are forwarded.
+    /// other slot); otherwise copies of them do, `a` and `b` forwarded.
     pub fn op(&mut self, bld: &mut Builder, op: Op, a: Limbs, b: Limbs, end_a: bool) -> Limbs {
         self.counts[op_index(op)][!end_a as usize] += 1;
         let (k, b) = match op {
@@ -354,21 +333,13 @@ impl Arith {
             Op::Square => (0, a),
             Op::Add => (1, b),
         };
-        let (a, end_a) = match (&mut self.copies, end_a) {
-            (Some(copies), false) => (a.map(|l| copies.copy(bld, l)), true),
-            _ => (a, end_a),
-        };
-        let (units, slots) = if end_a {
-            (&mut self.ended[k], 0)
-        } else {
-            (&mut self.forwarded.as_mut().expect("forwarded units in rows of 16")[k], 6)
-        };
-        let (row, base) = units.next(bld);
+        let a = if end_a { a } else { a.map(|l| self.copies.copy(bld, l)) };
+        let (row, base) = self.ended[k].next(bld);
         for l in 0..3 {
             bld.place(row, base + l, a[l]);
             bld.place(row, base + 3 + l, b[l]);
         }
-        std::array::from_fn(|l| bld.produce(row, base + slots + l))
+        std::array::from_fn(|l| bld.produce(row, base + l))
     }
 }
 

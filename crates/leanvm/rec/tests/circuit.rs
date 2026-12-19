@@ -88,7 +88,7 @@ fn report(name: &str, layout: &str, c: &Compiled) {
         s.rows.len()
     );
     println!(
-        "  Keccak-256 calls {}, Keccak-f {}, packings {}, free bits (alone, with a copy) {:?}, E units (ended, forwarded) mul {:?} add {:?} square {:?}",
+        "  Keccak-256 calls {}, Keccak-f {}, packings {}, free bits (alone, with a copy) {:?}, E units (ended, copied first) mul {:?} add {:?} square {:?}",
         c.keccak_calls, c.permutations, c.packings, c.free_bits, c.arith[0], c.arith[1], c.arith[2]
     );
     println!(
@@ -169,6 +169,8 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     );
     let circuit = &c.finished.circuit;
     let w = &c.finished.witness;
+    // No setup constant `κ` (π2v8, `docs/night/rgas2.md`): the setup commits `σ` alone.
+    assert!(circuit.kappa.is_empty() && s.kappa == 0, "{name}: no setup constant κ");
 
     // Every pull equals its push, and the public side holds.
     assert_eq!(
@@ -414,6 +416,7 @@ fn keccak_32_d8t_fits() {
             report("keccak (main line, 32 signatures)", "D8t", &c);
             assert_eq!(c.finished.stats.log_n, 24);
             assert!(c.finished.circuit.hashed.is_empty());
+            assert!(c.finished.circuit.kappa.is_empty(), "no setup constant κ");
             assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
         })
         .expect("a thread")
@@ -438,10 +441,10 @@ fn keccak_rec4_budget() {
 }
 
 /// D8t's count (`docs/night/rd8t.md`, ignored): π1-rec4's real proofs at 128 and 400 signatures compiled in rows of 8
-/// (`keccak8`) with π1's three claims hashed, beside D16v's; the circuit's pulls and pushes checked
-/// (`spec::Circuit::check`) and its calls the vector's claims.
+/// (`keccak8`) with π1's three claims hashed; the circuit's pulls and pushes checked (`spec::Circuit::check`) and its
+/// calls the vector's claims. (D16v's rows of 16, compared here before, are removed: 98.1% and 99.6% of `2^24`.)
 #[test]
-#[ignore = "compiles the real circuits at 128 and 400 signatures in rows of 8 and 16"]
+#[ignore = "compiles the real circuits at 128 and 400 signatures"]
 fn d8t_counts() {
     vectors::deep(|| {
         for name in ["keccak128_rec4", "keccak_rec4"] {
@@ -451,16 +454,13 @@ fn d8t_counts() {
                 public: v.public,
                 stream: &stream,
             };
-            for log_width in [3u8, 4] {
-                let t = std::time::Instant::now();
-                let c = leanvm_rec::circuit::compile::pi2_with(&recorded, &inputs, log_width, &[0, 1, 2]);
-                let layout = if log_width == 3 { "D8t" } else { "D16v" };
-                report(name, layout, &c);
-                println!("  compiled in {:.1?}", t.elapsed());
-                c.finished.circuit.check(&c.finished.witness, &c.public).expect("the circuit holds");
-                let hashes: Vec<[u8; 40]> = (0..3).map(|i| pcs_claim::lean_pcs::k320(&v.claims[i])).collect();
-                assert_eq!(c.public.claim_hashes, hashes, "{name} {layout}: the claim hashes");
-            }
+            let t = std::time::Instant::now();
+            let c = leanvm_rec::circuit::compile::pi2_with(&recorded, &inputs, &[0, 1, 2]);
+            report(name, "D8t", &c);
+            println!("  compiled in {:.1?}", t.elapsed());
+            c.finished.circuit.check(&c.finished.witness, &c.public).expect("the circuit holds");
+            let hashes: Vec<[u8; 40]> = (0..3).map(|i| pcs_claim::lean_pcs::k320(&v.claims[i])).collect();
+            assert_eq!(c.public.claim_hashes, hashes, "{name}: the claim hashes");
         }
     });
 }

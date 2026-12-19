@@ -1,5 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! π2's PIOP (`src/pi2`, `PI2.md`), end to end on synthetic circuits built with the interface, D16v:
+//! π2's PIOP (`src/pi2`, `PI2.md`), end to end on synthetic circuits built with the interface, in rows of 16 (D16v's
+//! row types; the PIOP is generic in the rows' width, `tests/d8t_attacks.rs` runs it in rows of 8):
 //!
 //! - `small_*`: the honest proof's three claims hold and their openings verify (`pcs_claim::verify_claim`, what the
 //!   block proves); a witness that breaks one copy, one formula, one hole or one public element leaves a false claim;

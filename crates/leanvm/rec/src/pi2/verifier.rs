@@ -49,8 +49,10 @@ use quotient::domain::point;
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
 /// The transcript's 16-byte name: π2v8's PIOP (π2v7's, `docs/night/rlcvp.md`, with the setup `σ` alone and `κ` the
-/// verifier's: `docs/night/rgas2.md`), on the circuit's rows (D8t's rows of 8, `docs/night/rd8t.md`; the IV binds the
-/// circuit's digest).
+/// verifier's: `docs/night/rgas2.md`). The PIOP is generic in the rows' width `2^log_row` (the deployed circuit's
+/// D8t rows of 8, `docs/night/rd8t.md`; the tests' synthetic circuits and the interface's example, `Lean`-facing, rows of
+/// 16), so the name is one for every width: the width is bound by the IV, which hashes the circuit's digest
+/// (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment (`prover::iv`).
 pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v8";
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words).
@@ -92,7 +94,7 @@ pub const EMPTY_SLOTS: [usize; 7] = [3, 7, 11, 12, 13, 14, 15];
 pub const CLAIMS: usize = 3;
 
 /// A pair as the verifier needs it: its block size `s` and `Z_{U_s}(c_p)`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpecPair {
     pub log_rows: usize,
     /// `Ẑ_s(c_p)`, the block's normalised vanishing polynomial ([`Spec::c`]) at the coset's base.
@@ -140,6 +142,35 @@ pub struct Spec {
     /// The circuit's public terms (ports), all of them.
     pub ports: usize,
     pub max_gamma: usize,
+}
+
+/// The setup's constants `κ_i ≠ 0` of `circuit` as [`Spec::kappa`] has them, each the pair of its one position.
+pub fn kappa_terms(circuit: &Circuit) -> Vec<(SpecPair, F64)> {
+    let (m, r) = (circuit.log_n, circuit.log_row);
+    let e = coset_constants(r, m - r);
+    circuit
+        .kappa
+        .iter()
+        .enumerate()
+        .filter(|&(_, &k)| k != F64::ZERO)
+        .map(|(i, &k)| {
+            let pair = super::circuit::Pair {
+                first_row: i >> r,
+                log_rows: 0,
+                role: i & ((1 << r) - 1),
+                formula: 0,
+                pulls: true,
+            };
+            let (z, norm) = pair_constants(&pair, r, &e);
+            (
+                SpecPair {
+                    log_rows: 0,
+                    z: z * norm.inv(),
+                },
+                k,
+            )
+        })
+        .collect()
 }
 
 /// `Ẑ_s`'s recursion constants `c_1 … c_count`.
@@ -211,29 +242,7 @@ impl Spec {
             c: normalised_constants(&e),
             reads: circuit.reads.clone(),
             port_terms,
-            kappa: circuit
-                .kappa
-                .iter()
-                .enumerate()
-                .filter(|&(_, &k)| k != F64::ZERO)
-                .map(|(i, &k)| {
-                    let pair = super::circuit::Pair {
-                        first_row: i >> r,
-                        log_rows: 0,
-                        role: i & ((1 << r) - 1),
-                        formula: 0,
-                        pulls: true,
-                    };
-                    let (z, norm) = pair_constants(&pair, r, &e);
-                    (
-                        SpecPair {
-                            log_rows: 0,
-                            z: z * norm.inv(),
-                        },
-                        k,
-                    )
-                })
-                .collect(),
+            kappa: kappa_terms(circuit),
             ports: circuit.public.len(),
             max_gamma: circuit.max_gamma(),
         }
