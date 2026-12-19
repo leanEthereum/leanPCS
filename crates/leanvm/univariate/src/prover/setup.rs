@@ -33,11 +33,30 @@ pub use crate::contract::SetupRoots;
 
 /// The setup commitment of `shape`'s contract: `F`'s root and out-of-domain answer.
 pub fn shape_roots(shape: &Shape, setup: &SetupPolys) -> SetupRoots {
-    let f = f_stack(shape, setup);
-    let committed = opening::commit(&f.words, f.layout.vars);
-    SetupRoots {
-        f: committed.root,
-        f_ood: committed.ood.into(),
+    SetupCommitment::new(shape, setup).roots()
+}
+
+/// `F` committed once for every proof of its program and shape (a prover's per-circuit setup, as π2's is): its stack
+/// and its commitment, the Merkle tree without the codeword (each opening encodes the rows its queries open again).
+/// [`super::prove::prove_streaming_with`] then neither builds nor commits it again: the same proofs.
+pub struct SetupCommitment {
+    pub stack: Stack,
+    pub committed: opening::Committed,
+}
+
+impl SetupCommitment {
+    pub fn new(shape: &Shape, setup: &SetupPolys) -> Self {
+        let stack = f_stack(shape, setup);
+        let committed = opening::commit(&stack.words, stack.layout.vars);
+        Self { stack, committed }
+    }
+
+    /// Its root and out-of-domain answer, as the contract has them.
+    pub fn roots(&self) -> SetupRoots {
+        SetupRoots {
+            f: self.committed.root,
+            f_ood: self.committed.ood.into(),
+        }
     }
 }
 

@@ -151,7 +151,7 @@ fn byte_pair_pass_is_the_generic_pass() {
         let c: Vec<u8> = c.iter().zip(&noise).map(|(&x, &y)| x ^ y).collect();
         let weights: [F192; 8] = std::array::from_fn(|_| rng.ext());
         let r_eq: Vec<F192> = (0..m - 4).map(|_| rng.ext()).collect();
-        let bits = PackedWitness { a: &a, b: &b, c: &c };
+        let bits = PackedWitness::stored(&a, &b, &c);
         let generic = bit_round_pair(bits, &BitFold::new(&weights), &r_eq, &padding);
         assert_eq!(bit_round_pair_bytes(bits, &weights, &r_eq, &padding), generic, "m = {m}");
     }
@@ -171,7 +171,7 @@ fn scaled_byte_pair_pass_is_the_byte_pass() {
         let [a, b, c] = witness(m, &padding, &mut rng);
         let [noise, ..] = witness(m, &padding, &mut rng);
         let c: Vec<u8> = c.iter().zip(&noise).map(|(&x, &y)| x ^ y).collect();
-        let bits = PackedWitness { a: &a, b: &b, c: &c };
+        let bits = PackedWitness::stored(&a, &b, &c);
         let w8: [F192; 8] = std::array::from_fn(|_| rng.ext());
         let r_eq: Vec<F192> = (0..m - 4).map(|_| rng.ext()).collect();
         let want = bit_round_pair_bytes(bits, &w8, &r_eq, &padding);
@@ -199,7 +199,7 @@ fn round1_bytes_is_the_generic_round1() {
             .chain((0..m - 3 - 7).map(|_| rng.ext()))
             .collect();
         assert_eq!(
-            flock::zerocheck::skip::round1_bytes(&a, &b, &c, m, &r_rest),
+            flock::zerocheck::skip::round1_bytes(flock::zerocheck::multilinear::PackedWitness::stored(&a, &b, &c), m, &r_rest),
             flock::zerocheck::skip::round1_generic(&a, &b, &c, m, 3, &r_rest),
             "m = {m}"
         );
