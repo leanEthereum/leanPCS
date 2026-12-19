@@ -19,7 +19,10 @@ fn main() {
         return;
     }
     let n: usize = std::env::var("N").ok().and_then(|v| v.parse().ok()).unwrap_or(28);
-    let sparse: usize = std::env::var("SPARSE").ok().and_then(|v| v.parse().ok()).unwrap_or(4096);
+    let sparse: usize = std::env::var("SPARSE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4096);
     let reps: usize = std::env::var("REPS").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
     let patterns = std::env::var("PATTERN").unwrap_or_else(|_| "D".repeat(64));
     let d = n - pcs_claim::LANE_FOLD;
