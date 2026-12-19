@@ -10,8 +10,7 @@
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, FRAMEDATALOAD, KECCAK256, MLOAD, MSTORE, OR, PUSH0,
-    SHR,
+    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, FRAMEDATALOAD, KECCAK256, MSTORE, OR, PUSH0, SHR,
     SLOAD, XOR,
     push, push_usize,
 };
@@ -53,12 +52,14 @@ pub struct Entry {
 
 impl Entry {
     /// The code pushing word `k` (0: its bytes `0..32`; 1: its bytes `32..64`, of which `32..40` are the payload's) of
-    /// the frame's payload `p` (the transaction's first frame of PCS claims, whose index the entry found by
-    /// `evm_link::frame_scan_code` and keeps in memory at `frame_slot`: the calldata names none; payloads of
-    /// [`PAYLOAD_BYTES`] bytes).
-    fn frame_word(&self, frame_slot: usize, p: u8, k: usize) -> Vec<Piece> {
+    /// the frame's payload `p` (the frame's index the calldata's last byte; payloads of [`PAYLOAD_BYTES`] bytes).
+    fn frame_word(&self, p: u8, k: usize) -> Vec<Piece> {
+        let last = STREAM_AT + self.stream_len;
         let at = evm_link::wire::payload_offset(p as usize, PAYLOAD_BYTES) + 32 * k;
-        vec![Piece::Code([&push_usize(frame_slot)[..], &[MLOAD], &push_usize(at), &[FRAMEDATALOAD]].concat())]
+        vec![
+            Piece::Calldata { offset: last, len: 1 },
+            Piece::Code([&[CALLDATALOAD][..], &push_usize(248), &[SHR], &push_usize(at), &[FRAMEDATALOAD]].concat()),
+        ]
     }
 }
 
@@ -93,8 +94,6 @@ pub enum Ending {
 struct Nodes<'a> {
     graph: &'a Graph,
     entry: &'a Entry,
-    /// The memory word holding the index of the transaction's frame of PCS claims (the entry's scan).
-    frame_slot: usize,
 }
 
 impl Dag for Nodes<'_> {
@@ -135,7 +134,7 @@ impl Dag for Nodes<'_> {
             // A frame payload's 64-bit word: payload `frame[j]`, its bytes `8l..8l+8`.
             Node::Frame(j, l) => {
                 let l = l as usize;
-                let mut code = self.entry.frame_word(self.frame_slot, self.entry.frame[j as usize], l / 4);
+                let mut code = self.entry.frame_word(self.entry.frame[j as usize], l / 4);
                 code.push(bytes(&[&push_usize(64 * (3 - l % 4)), &[SHR]]));
                 if !l.is_multiple_of(4) {
                     code.push(bytes(&[&push(&[0xff; 8]), &[AND]]));
@@ -168,7 +167,7 @@ impl Dag for Nodes<'_> {
                 // payload's first word overwrites.
                 .chain(self.entry.frame.iter().enumerate().flat_map(|(j, &p)| {
                     (0..2).flat_map(move |k| {
-                        let mut code = self.entry.frame_word(self.frame_slot, p, k);
+                        let mut code = self.entry.frame_word(p, k);
                         code.push(bytes(&[&push_usize(80 + PAYLOAD_BYTES * j + 32 * k), &[MSTORE]]));
                         code
                     })
@@ -233,9 +232,9 @@ pub struct Contract {
 
 /// The program, and what it computes.
 fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (Program, Stats) {
-    // The public input and the stream: no frame's index (`evm_link::frame_scan_code`).
-    let calldata_len = STREAM_AT + entry.stream_len;
+    let calldata_len = STREAM_AT + entry.stream_len + 1;
     // Not a call of the verifier: calldata of another length, or value.
+    let entry_code = [&[CALLDATASIZE][..], &push_usize(calldata_len), &[XOR, CALLVALUE, OR]].concat();
     let (outputs, claims) = match ending {
         Ending::Return => (outputs.to_vec(), Vec::new()),
         Ending::Claims(claims) => {
@@ -275,21 +274,9 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         _ => 0,
     });
     let scratch = scratch.max(kernels.max().unwrap_or(0));
-    // The index of the transaction's frame of PCS claims, found once by the entry's scan and kept in the word past the
-    // scratch: the calldata names no frame (`evm_link::frame_scan_code`). A contract that reads no frame scans none.
-    let frame_slot = scratch;
-    let scratch = scratch + 32;
-    let scan = !matches!(ending, Ending::Return) || !entry.frame.is_empty();
-    let entry_code = [
-        &if scan { [&evm_link::frame_scan_code()[..], &push_usize(frame_slot), &[MSTORE]].concat() } else { vec![] }[..],
-        &[CALLDATASIZE][..],
-        &push_usize(calldata_len),
-        &[XOR, CALLVALUE, OR],
-    ]
-    .concat();
     let checks = graph.zero.iter().map(|&(id, _)| (id, Check::Zero));
     let source = Source {
-        dag: &Nodes { graph, entry, frame_slot },
+        dag: &Nodes { graph, entry },
         entry: entry_code,
         entry_other: false,
         entry_tag: ENTRY,
@@ -301,8 +288,6 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         outputs_tag: CALLS,
         scratch,
         calldata_len,
-        frame_scan: Some(frame_slot),
-        scan_late: false,
     };
     let compiled = front::compile(&source);
     let n = graph.nodes.len();
@@ -322,9 +307,9 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
                 _ => 0,
             })
             .sum(),
-        // The entry's and the graph's (each claim's check is a check of its own, `Program::checks`; the frame of PCS
-        // claims is found by a scan, `evm_link::frame_scan_code`, no check of its own).
-        checks: graph.zero.len() + graph.nonzero.len() + 1,
+        // The entry's, the graph's, and the frame's of PCS claims (`evm_link::pcs_frame_check`), if the program has one
+        // (each claim's check is a check of its own, `Program::checks`).
+        checks: graph.zero.len() + graph.nonzero.len() + 1 + usize::from(!matches!(ending, Ending::Return)),
     };
     (compiled.program, stats)
 }

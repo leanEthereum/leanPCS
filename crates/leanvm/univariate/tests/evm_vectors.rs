@@ -2,7 +2,7 @@
 //! The Rust→EVM test vectors, replayed with no prover and no trace: each file of `tests/vectors/` holds a real Keccak
 //! VM proof's calldata, the claims the contract checks (which the proof's WHIR openings prove), and the verdict and
 //! gas it was recorded with. The contract is built from the verifier for the vector's shape and configuration, then,
-//! the proof's calldata (the frame of PCS claims found by a scan, no index byte):
+//! the proof's calldata followed by the frame byte ([`PCS_FRAME`]):
 //!
 //! - it accepts the calldata, at the recorded gas, when its frame of PCS claims declares exactly the recorded claims,
 //!   in order, and checks exactly those; their commitments are the stream's (`C1`'s and `C2`'s roots and
@@ -23,7 +23,7 @@
 
 mod vectors;
 
-use leanvm_statement::evm::machine::{PcsFrame, call};
+use leanvm_statement::evm::machine::{PCS_FRAME, PcsFrame, call};
 use leanvm_univariate::contract::{compile_verifier, expected_claims, record_verifier_with, rust_verifier_with};
 use vectors::{PROGRAM_IV, Vector, read, setup_roots, variant_of};
 
@@ -63,10 +63,10 @@ fn replay(v: Vector) -> u64 {
     }
     let straight = compile_verifier(&recorded, &PROGRAM_IV, false);
     let block = attesting(&v.claims);
-    // The contract's calldata: the vector's after its selector (the frame of PCS claims found by a scan).
+    // The contract's calldata: the vector's after its selector, then the frame's index.
     let framed = |data: &[u8]| {
         assert_eq!(data[..4], vectors::SELECTOR);
-        data[4..].to_vec()
+        [&data[4..], &[PCS_FRAME]].concat()
     };
     let run_straight = |data: &[u8], block: &PcsFrame| call(&straight.code, &[], &framed(data), block);
 

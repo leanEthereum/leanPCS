@@ -17,8 +17,9 @@ unchanged): π2v7's PIOP ([`docs/night/rlcvp.md`](../../night/rlcvp.md): the lin
 committing `σ` alone and `κ` the verifier's own sum, none in the compiler's circuits
 ([`docs/night/rgas2.md`](../../night/rgas2.md): ones as the `one` region's constant formula, wider constants packed
 from ones); the stream's `2^r` fold values and `σ(t)`; three claims of π2's (`W`, the setup, `Q`), six in all. The
-circuit is in rows of 8 (D8t, `r = 3`, [`docs/night/rd8t.md`](../../night/rd8t.md)). At 128 signatures: 376 B of
-calldata, 50,488 gas with the frame and the PCS gas (`rgas2.md`). This file describes π2v5 (and π2v4, which the Lean
+circuit is in rows of 8 (D8t, `r = 3`, [`docs/night/rd8t.md`](../../night/rd8t.md)). At 128 signatures: 377 B of
+calldata, 50,552 gas with the frame and the PCS gas (`rgas2.md`'s 376 B and 50,488 with the frame's index byte
+restored, `docs/night/fscan.md`). This file describes π2v5 (and π2v4, which the Lean
 states), in D16v's rows of 16 (`r = 4`): its §1, §2 (the stream, `Q`'s limb code 3, the claims), §3 and §7 are
 π2v5's; §4–§6, §8 and §9 hold for π2v8 but where `rlcvp.md` and `rgas2.md` say otherwise.
 
