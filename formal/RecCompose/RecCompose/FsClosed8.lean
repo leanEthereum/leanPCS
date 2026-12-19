@@ -57,20 +57,21 @@ theorem pi2FsLayer8_real (D : RecDeployment) (hD : D.Real) (hk : ∀ r, kentsOf 
 
 /-- **π2v8's Fiat–Shamir layer at the real deployment, in the form `Pi2V7.lean` takes** (`Pi2FsLayer8 4 (pi2Exp8 D)
 (Pi2Acc8 Fa hold)`, `hold := Pi2ClaimsHold8 D`): for the circuit's facts `Fa` whose verifier constants (`core`, `terms`)
-are those of the real circuit `cc` (`Spec7.of cc`). -/
-theorem pi2FsLayer8_real_acc (D : RecDeployment) (hD : D.Real) (hk : ∀ r, kentsOf (D.circuitAt r) = [])
+are those of the real circuit `cc` without its formulas' constants (`Spec7.of cc.stripConst`), and `kents = kz8` (the effective `κ`: the formulas' constants). -/
+theorem pi2FsLayer8_real_acc (D : RecDeployment) (hD : D.Real) (hk : ∀ r, (Spec8.of (D.circuitAt r)).kents = kz8)
     {C : Pi2Circuits D} (Fa : Pi2Facts8 D C 4)
-    (hcore : ∀ roots, Fa.core roots = (Spec7.of cc).spec.core)
-    (hterms : ∀ roots, Fa.terms roots = (Spec7.of cc).terms)
-    (hkents : ∀ roots, Fa.kents roots = []) :
+    (hcore : ∀ roots, Fa.core roots = (Spec7.of cc.stripConst).spec.core)
+    (hterms : ∀ roots, Fa.terms roots = (Spec7.of cc.stripConst).terms)
+    (hkents : ∀ roots, Fa.kents roots = kz8) :
     Pi2FsLayer8 4 (pi2Exp8 D) (Pi2Acc8 Fa (Pi2ClaimsHold8 D)) := by
-  refine pi2FsLayer8_real D hD hk _ fun roots s cW cQ ow oq inp hs ha hall hcl => ?_
+  have hk' : ∀ r, kentsOf (D.circuitAt r) = [] := fun r => kentsOf_nil_of_eff (circuitAt_real D hD r) (hk r)
+  refine pi2FsLayer8_real D hD hk' _ fun roots s cW cQ ow oq inp hs ha hall hcl => ?_
   refine ⟨inp, hs, rfl, rfl, rfl, rfl, ha, ?_, hcl⟩
-  have hsp : Spec8.of (D.circuitAt roots.pi1) = sp8 := by
-    unfold Spec8.of sp8
-    rw [circuitAt_real D hD roots.pi1, hk]
+  have hsp : Spec8.of (D.circuitAt roots.pi1) = sp8 := spec8_eq (circuitAt_real D hD roots.pi1) (hk' _)
   rw [hsp] at hall
   rw [hcore roots, hterms roots, hkents roots]
+  unfold sp8 at hall
+  dsimp only at hall
   exact hall
 
 end RecCompose.V8

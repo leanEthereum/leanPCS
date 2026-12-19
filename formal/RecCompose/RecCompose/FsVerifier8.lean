@@ -111,9 +111,7 @@ theorem contractRest7_eq {m : Type → Type} [Monad m] [LawfulMonad m]
     contractRest7 F D roots iv input proof =
       ((fun o : RecStatement.Outcome7 => (o.accepts, o.result)) <$>
         runWith8 F sp8 iv input.toList (frameOf proof.pi1Claims) proof.stream) >>= restC7 F D roots proof := by
-  have hsp : Spec8.of (D.circuitAt roots.pi1) = sp8 := by
-    unfold Spec8.of sp8
-    rw [hc, hk]
+  have hsp : Spec8.of (D.circuitAt roots.pi1) = sp8 := spec8_eq (hc) (hk)
   rw [bind_map_left]
   simp only [contractRest7, hc, hsp]
   rfl
