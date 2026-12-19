@@ -95,6 +95,8 @@ fn trace_to_recursion() {
         // With `PIPELINE_PURGE`, the freed pages returned after each proof, inside its time (no gain with the arena
         // and the level-1 codewords encoded again: `docs/night/rmem2.md`).
         let purge = std::env::var_os("PIPELINE_PURGE").is_some();
+        // With `PIPELINE_LATE_STRIPE`, Flock's lincheck stripe made from `z` after the zerocheck.
+        let late_stripe = std::env::var_os("PIPELINE_LATE_STRIPE").is_some();
         if tracing {
             bench_harness::init_tracing();
         }
@@ -228,7 +230,7 @@ fn trace_to_recursion() {
                 });
                 let mut streamed = 0.0;
                 let (proof, report) = tracing::info_span!("π1-rec4").in_scope(|| {
-                    prove_streaming_with(&trace, trace.keccak_flock(), &PROGRAM_IV, config, Some(&pi1_f), |stream| {
+                    prove_streaming_with(&trace, trace.keccak_flock_with(!late_stripe), &PROGRAM_IV, config, Some(&pi1_f), |stream| {
                         streamed = started.elapsed().as_secs_f64();
                         mark("π1's proof to its stream");
                         stream_tx.send(stream.to_vec()).expect("π2 waits")

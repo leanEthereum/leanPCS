@@ -274,6 +274,16 @@ pub fn generate_witness_z_and_lincheck(inputs: &[[u64; LANES]], n_blocks_log: us
     (z, stripe)
 }
 
+/// [`generate_witness_z_and_lincheck`]'s `z` alone: the lincheck's stripe is made from `z` once the zerocheck is done
+/// ([`lincheck_stripe`]), so that the two are not held at once (0.54 GB at 128 signatures; night `rmem2`).
+pub fn generate_witness_z(inputs: &[[u64; LANES]], n_blocks_log: usize) -> Vec<u64> {
+    let (z, _, _, _) =
+        drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, false, false, |input, z, a, b| {
+            build_block_witness(input, z, a, b)
+        });
+    z
+}
+
 /// Words `first..first + a.len()` of the packed `A z` and `B z` (`a`, `b`) from the packed `z` of whole blocks, every
 /// block a Keccak-f's (as the generators make them, padding blocks included): what [`build_block_witness`] writes.
 /// A word's `(a, b)` is `(z, z)` on the constant rows, `(z, !0)` on the lin-id rows (free inputs, states, outputs,
