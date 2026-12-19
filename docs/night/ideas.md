@@ -18,7 +18,7 @@ x86-64-v3 + GFNI + VPCLMULQDQ-256.
 
 | # | idea | line | gas (model) | prover / memory (estimate) | risk | owner |
 |---|---|---|---:|---|---|---|
-| 1 | **Rows of 8 in π2 (D8v) at `N = 2^25`**: 8 fold values instead of 16 | rec | **67,936 → 56,353 (−11,583, −17.0%)**; the standard then binds | π2 about 2× (pipeline +1.1–1.3 s on AVX-512, about +3 s on AVX2); `Q` at `2^28.6` words: memory needs `Q`'s low-memory commit | medium: the fit at `2^25` (estimate 87–99%) | rgas + rprov |
+| 1 | **Rows of 8 in π2 (D8v) at `N = 2^25`**: 8 fold values instead of 16 | rec | **67,936 → 56,353 (−11,583, −17.0%)** at equal execution; the standard then binds, so each 1K of extra execution costs 1K | π2 about 2× (pipeline +1.1–1.3 s on AVX-512, about +3 s on AVX2); `Q` at `2^28.6` words: memory needs `Q`'s low-memory commit | medium: the fit at `2^25` (estimate 87–99%) | rgas + rprov |
 | 2 | **Execution once the floor stops binding**: every design that cuts more than ~158 B (recursion) / ~119 B (membership) of calldata makes the *standard* bind, and then π2's 34K of execution is the lever, 1:1 | both | idea 1 + 705; ideas 1 + 3 + up to 3,217 | none | low | rgas |
 | 3 | **One claim on `Q`** (no committed `P`, `d_push` from `P_v`, `q` below `4N`, 32 slots): one claim and `s` fewer | rec | −5,096 alone; with 1: **50,552–53,769 (−20.9% to −25.6%)** | `Q`'s stack `2^29` (15 nonzero slots of `N` against 12 today): its hashing doubles | **high**: the obvious layout is unsound (§2.2); needs a new layout lemma | rgas |
 | 4 | **Full-domain v5z** (the superseded algebra with v5z's masks and padding rows): 4 revealed values instead of 6 | memb | **37,312 → 34,240 (−3,072, −8.2%)** = this family's floor but 64 | `T` with its kernel masks at `2^29` (data on 40 lanes > 32): prover +50–70% | medium (ZK lemmas to redo) | mgas (decide with mprov) |
@@ -94,6 +94,12 @@ so the `b` rows matter). At 400 signatures 1.6% more. To be measured by the circ
 
 **Cost.** Calldata 593 → 401 B. Floor 55,648, standard 56,353 (execution unchanged in the model): **56,353, −11,583
 (−17.0%)**. The standard binds: the last 705 gas need execution cuts (idea 2). Claims unchanged (7).
+
+**The caveat: execution now costs 1:1.** The total is `max(55,648, 56,353 + Δexec)`. D8v's row types (`b`, χ and
+partial-sum rows instead of `k0`/`k1`/`k4`) change the verifier's selector pairs and formula terms, which set π2's
+execution (D16v: 176 → 197 pairs and 330 → 454 terms took it from 31,212 to 34,345, LEANPCS.md §3). A formula of 8
+cells has fewer terms, but more row types mean more regions. So the gain is **−11.6K at equal execution, −8.6K at
++3K, −5.6K at +6K**: the go/no-go needs the compiler's pair and term counts as much as its position count.
 
 **Prover (estimate).** π2's proof and openings scale with `N`: 0.76 + 0.55 s → about 1.5 + 1.0 s on 8 threads of
 AVX-512 (`Q`'s stack `2^29` words, `W` `2^25`, the setup `2^26`); pipeline 2.41 → about 3.6 s (+50%); AVX2 about ×2.4 of
