@@ -126,6 +126,18 @@ pub fn rss() -> usize {
         .map_or(0, |pages| pages * 4096)
 }
 
+/// The resident high-water mark (Linux: `VmHWM`, which writing 5 to `/proc/self/clear_refs` resets), in bytes.
+pub fn hwm() -> usize {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("VmHWM:"))
+                .and_then(|l| l.split_whitespace().nth(1).and_then(|x| x.parse::<usize>().ok()))
+        })
+        .map_or(0, |kib| kib * 1024)
+}
+
 /// The live peak since the last reset, and resets it to the live bytes now.
 pub fn take_peak() -> usize {
     PEAK.swap(LIVE.load(Ordering::Relaxed), Ordering::Relaxed)

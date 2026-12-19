@@ -19,11 +19,12 @@ static ALLOC: memprof::Counting = memprof::Counting;
 
 /// jemalloc's options read last (`malloc_conf_2_conf_harder`, a weak symbol jemalloc 5.3 reads after `allocator`'s
 /// `malloc_conf` and the environment's): `retain:false` unmaps the virtual memory a freed extent leaves rather than
-/// keeping it to grow into, so that π1's freed buffers and π2's share pages: the resident peak 15.8 GB → 13.0 GB on
-/// AVX2 (h2), the time the same (`docs/night/rprov.md`). A proposal for leanVM's `allocator`.
+/// keeping it to grow into, and `narenas:1` gives every thread one arena, so that π1's freed buffers serve π2 (which
+/// runs on its own thread) and each proof's serve the next: the warm passes' resident peak 15.8 GB → 10.8 GB on AVX2
+/// (h2), the time the same (`docs/night/rprov.md`). A proposal for leanVM's `allocator`.
 #[cfg(target_os = "linux")]
 #[unsafe(export_name = "_rjem_malloc_conf_2_conf_harder")]
-static MALLOC_CONF_LAST: &[u8; 13] = b"retain:false\0";
+static MALLOC_CONF_LAST: &[u8; 23] = b"retain:false,narenas:1\0";
 
 mod memprof;
 
@@ -267,6 +268,14 @@ fn trace_to_recursion() {
             }
             drop((pi1_proof, witness));
             if pass == 0 {
+                // The warm passes' resident peak apart: the first pass's checks (π2's circuit compiled again) freed,
+                // their pages returned, and the high-water mark reset (Linux: `clear_refs` 5).
+                println!(
+                    "peak RSS {:.2} GB up to the first pass and its checks",
+                    bench_harness::peak_rss_bytes() as f64 / 1e9
+                );
+                allocator::release();
+                let _ = std::fs::write("/proc/self/clear_refs", "5");
                 continue;
             }
             for (k, (name, secs)) in laps.into_iter().enumerate() {
@@ -305,6 +314,6 @@ fn trace_to_recursion() {
                 assert!(print.starts_with(pinned), "{name}: {print}, pinned {pinned}…");
             }
         }
-        println!("peak RSS {:.2} GB", bench_harness::peak_rss_bytes() as f64 / 1e9);
+        println!("peak RSS {:.2} GB (the warm passes)", memprof::hwm() as f64 / 1e9);
     });
 }

@@ -1157,7 +1157,8 @@ fn prove_inner(
     // `quotient_on_extension`), whatever it holds: `S` is zeroed.
     let mut stack: Vec<F64> = setup.stack(QUOTIENT_SLOTS * n);
     let s_slot = EMPTY_SLOTS[3];
-    stack[s_slot * n..(s_slot + 1) * n].iter_mut().for_each(|x| *x = F64::ZERO);
+    // Zero, its pages returned to the system (they read as zeros, resident only once written).
+    pcs_claim::zero_words(&mut stack[s_slot * n..(s_slot + 1) * n]);
     let run = n.min(1 << 12);
     // The ports' values `F_J` in `Spec::phi`'s order.
     let port_values: Vec<F192> = spec
@@ -1235,7 +1236,8 @@ fn prove_inner(
         // `G`'s slots, which held `h`, zeroed.
         for (h, hh) in [(&mut *h0, &mut *hh0), (&mut *h1, &mut *hh1), (&mut *h2, &mut *hh2)] {
             quotient::poly::mul_x(h, hh);
-            parallel::chunks_mut(h, COPY_RUN, |_, c| c.fill(F64::ZERO));
+            // Zero, its pages returned to the system until the next proof's `h` (0.4 GB less resident at `2^24`).
+            pcs_claim::zero_words(h);
         }
         match cheat {
             Cheat::None => {}

@@ -106,6 +106,33 @@ pub struct Commitment {
     leaves: bool,
 }
 
+/// Zero `words`, returning the memory of their whole pages to the system (Linux: `MADV_DONTNEED`, the pages read as
+/// zeros and cost nothing until written again; elsewhere, and the partial pages at the ends, written with zeros): for a
+/// buffer kept between proofs whose zero region is large (π2's `Q`, its four zero slots, 0.5 GB at `2^24` positions).
+pub fn zero_words(words: &mut [F64]) {
+    #[cfg(target_os = "linux")]
+    {
+        const PAGE: usize = 4096;
+        let base = words.as_mut_ptr() as usize;
+        let end = base + std::mem::size_of_val(words);
+        let (start, stop) = (base.next_multiple_of(PAGE), end / PAGE * PAGE);
+        if start < stop {
+            // SAFETY: whole pages inside `words`, which this borrows mutably; a private anonymous mapping's pages read
+            // as zeros after `MADV_DONTNEED`. The ends, and the whole slice if the call fails, are written below.
+            let done = unsafe { libc::madvise(start as *mut libc::c_void, stop - start, libc::MADV_DONTNEED) } == 0;
+            if done {
+                let (head, rest) = words.split_at_mut((start - base) / size_of::<F64>());
+                let tail = (end - stop) / size_of::<F64>();
+                let at = rest.len() - tail;
+                head.fill(F64::ZERO);
+                rest[at..].fill(F64::ZERO);
+                return;
+            }
+        }
+    }
+    parallel::chunks_mut(words, 1 << 12, |_, c| c.fill(F64::ZERO));
+}
+
 /// Return the memory of `commitment`'s leaf digests (half its tree) to the system: an opening encodes and hashes the
 /// rows of the leaves whose digests it sends instead (`whir::whir`'s `l0_leaves`). The same proofs. On Linux; elsewhere
 /// only the flag changes.
