@@ -118,6 +118,206 @@ fn mapped(layout: Layout) -> bool {
     layout.size() >= MMAP_FROM.load(Ordering::Relaxed) && layout.align() <= 4096
 }
 
+/// The big buffers' arena (`PIPELINE_ARENA=<MiB>`, the allocations that large; night `rmem2`): one reserved range
+/// of address space, allocated first-fit from its lowest address in whole huge pages, the freed ranges coalesced and
+/// kept with their pages. The prover's big buffers come back each phase and each proof in other sizes; jemalloc keeps
+/// freed extents it cannot reuse for them (1–2 GB above the live bytes), and mapping each afresh faults its pages
+/// again each proof (+0.2–0.4 s on AVX2). Here a request reuses the lowest freed range that holds it, so the pages
+/// touched stay close to the live peak, and no page is faulted twice.
+mod arena {
+    use std::collections::BTreeMap;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    /// The address space reserved for each of the two arenas (not committed: pages are resident once written).
+    const RESERVE: usize = 1 << 39;
+    const HUGE: usize = 2 << 20;
+
+    pub static FROM: AtomicUsize = AtomicUsize::new(usize::MAX);
+    /// Allocations from this size on come from the second arena (`PIPELINE_ARENA_SPLIT`, MiB), the others from the
+    /// first: the few largest buffers apart from the many mid-sized ones, which would pin holes between them.
+    static SPLIT: AtomicUsize = AtomicUsize::new(usize::MAX);
+    /// Best fit (`PIPELINE_ARENA_FIT=best`): the smallest free range that holds the request, else first fit.
+    static BEST: AtomicBool = AtomicBool::new(false);
+    static BASE: AtomicUsize = AtomicUsize::new(0);
+
+    struct State {
+        /// Free ranges below `top`, by start: their lengths.
+        free: BTreeMap<usize, usize>,
+        /// Offsets from `top` on are free.
+        top: usize,
+        /// Offsets from `clean` on were never written (or were returned): zero.
+        clean: usize,
+    }
+
+    const EMPTY: Mutex<State> = Mutex::new(State {
+        free: BTreeMap::new(),
+        top: 0,
+        clean: 0,
+    });
+    static STATES: [Mutex<State>; 2] = [EMPTY, EMPTY];
+
+    /// Reserves the ranges (once), for allocations of at least `from` bytes.
+    pub fn init(from: usize, split: usize, best: bool) {
+        // SAFETY: an anonymous private reservation; its pages are committed lazily.
+        let p = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                2 * RESERVE + HUGE,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE,
+                -1,
+                0,
+            )
+        };
+        assert!(p != libc::MAP_FAILED, "the arena's reservation");
+        // Aligned to a huge page, which the kernel then backs the ranges with.
+        let base = (p as usize).next_multiple_of(HUGE);
+        // SAFETY: inside the reservation.
+        unsafe { libc::madvise(base as *mut libc::c_void, 2 * RESERVE, libc::MADV_HUGEPAGE) };
+        BASE.store(base, Ordering::Relaxed);
+        SPLIT.store(split, Ordering::Relaxed);
+        BEST.store(best, Ordering::Relaxed);
+        FROM.store(from, Ordering::Relaxed);
+    }
+
+    pub fn wants(size: usize, align: usize) -> bool {
+        size >= FROM.load(Ordering::Relaxed) && align <= SLACK
+    }
+
+    pub fn owns(p: *mut u8) -> bool {
+        let base = BASE.load(Ordering::Relaxed);
+        base != 0 && (p as usize) >= base && (p as usize) < base + 2 * RESERVE
+    }
+
+    fn which(size: usize) -> usize {
+        usize::from(size >= SPLIT.load(Ordering::Relaxed))
+    }
+
+    /// Allocations get a cache-line offset in their first page, as jemalloc's large ones do (`cache_oblivious`):
+    /// buffers all aligned to huge pages, read in step at the same offsets, would share cache sets.
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    const SLACK: usize = 4096;
+
+    pub fn alloc(size: usize, align: usize, zeroed: bool) -> *mut u8 {
+        let shift = if align <= 64 {
+            (NEXT.fetch_add(1, Ordering::Relaxed).wrapping_mul(37) % (SLACK / 64)) * 64
+        } else {
+            0
+        };
+        let a = which(size);
+        let size = size + shift;
+        let len = size.next_multiple_of(SLACK);
+        let mut st = STATES[a].lock().unwrap();
+        let found = if BEST.load(Ordering::Relaxed) {
+            st.free.iter().filter(|&(_, &l)| l >= len).min_by_key(|&(&at, &l)| (l, at)).map(|(&at, &l)| (at, l))
+        } else {
+            st.free.iter().find(|&(_, &l)| l >= len).map(|(&at, &l)| (at, l))
+        };
+        let at = match found {
+            Some((at, l)) => {
+                st.free.remove(&at);
+                if l > len {
+                    st.free.insert(at + len, l - len);
+                }
+                at
+            }
+            None => {
+                let at = st.top;
+                st.top += len;
+                assert!(st.top <= RESERVE, "the arena's reservation is full");
+                at
+            }
+        };
+        let dirty = st.clean.min(at + len).saturating_sub(at);
+        st.clean = st.clean.max(at + len);
+        drop(st);
+        let p = (BASE.load(Ordering::Relaxed) + a * RESERVE + at) as *mut u8;
+        if zeroed && dirty > 0 {
+            // SAFETY: the range is ours.
+            unsafe { std::ptr::write_bytes(p, 0, dirty.min(size)) };
+        }
+        // SAFETY: `shift < SLACK`, inside the range.
+        unsafe { p.add(shift) }
+    }
+
+    pub fn free(p: *mut u8, size: usize) {
+        let a = which(size);
+        let start = (p as usize) / SLACK * SLACK;
+        let shift = p as usize - start;
+        let mut at = start - BASE.load(Ordering::Relaxed) - a * RESERVE;
+        let mut len = (size + shift).next_multiple_of(SLACK);
+        let mut st = STATES[a].lock().unwrap();
+        // Coalesce with the free range before and the one after.
+        if let Some((&b, &l)) = st.free.range(..at).next_back()
+            && b + l == at
+        {
+            st.free.remove(&b);
+            (at, len) = (b, l + len);
+        }
+        if let Some(&l) = st.free.get(&(at + len)) {
+            st.free.remove(&(at + len));
+            len += l;
+        }
+        if at + len == st.top {
+            st.top = at;
+        } else {
+            st.free.insert(at, len);
+        }
+    }
+
+    /// The bytes handed out now, and the arenas' written extents (their pages touched, at most).
+    pub fn stats() -> (usize, usize) {
+        let mut out = (0, 0);
+        for st in &STATES {
+            let st = st.lock().unwrap();
+            out.0 += st.top - st.free.values().sum::<usize>();
+            out.1 += st.clean;
+        }
+        out
+    }
+
+    /// Returns the pages of the free ranges and of the space past `top` to the system.
+    pub fn purge() {
+        let base = BASE.load(Ordering::Relaxed);
+        if base == 0 {
+            return;
+        }
+        for (a, st) in STATES.iter().enumerate() {
+            let mut st = st.lock().unwrap();
+            let ranges: Vec<(usize, usize)> = st.free.iter().map(|(&b, &l)| (b, l)).collect();
+            for (b, l) in ranges.into_iter().chain([(st.top, st.clean.saturating_sub(st.top))]) {
+                if l > 0 {
+                    // SAFETY: free ranges of the reservation.
+                    unsafe { libc::madvise((base + a * RESERVE + b) as *mut libc::c_void, l, libc::MADV_DONTNEED) };
+                }
+            }
+            st.clean = st.top;
+        }
+    }
+}
+
+/// Reads `PIPELINE_ARENA` (MiB): from then on, allocations that large come from the arena.
+pub fn arena_from_env(default_mib: usize) {
+    let mib = std::env::var("PIPELINE_ARENA").ok().map_or(default_mib, |v| v.parse().expect("MiB"));
+    if mib > 0 {
+        let split = std::env::var("PIPELINE_ARENA_SPLIT").ok().map_or(usize::MAX, |v| v.parse::<usize>().expect("MiB") << 20);
+        let best = std::env::var("PIPELINE_ARENA_FIT").is_ok_and(|v| v == "best");
+        arena::init(mib << 20, split, best);
+    }
+}
+
+/// The arena's bytes handed out and written extent (GB), for the reports.
+pub fn arena_stats() -> (f64, f64) {
+    let (live, touched) = arena::stats();
+    (live as f64 / 1e9, touched as f64 / 1e9)
+}
+
+/// The arena's free pages returned to the system.
+pub fn arena_purge() {
+    arena::purge();
+}
+
 /// The live mappings of `map`, by address (few: the big allocations).
 static MAPS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 
@@ -211,7 +411,9 @@ unsafe fn map(size: usize, zeroed: bool) -> *mut u8 {
 
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let p = if mapped(layout) {
+        let p = if arena::wants(layout.size(), layout.align()) {
+            arena::alloc(layout.size(), layout.align(), false)
+        } else if mapped(layout) {
             take(layout.size(), false)
         } else {
             unsafe { allocator::Jemalloc.alloc(layout) }
@@ -220,7 +422,9 @@ unsafe impl GlobalAlloc for Counting {
         p
     }
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        let p = if mapped(layout) {
+        let p = if arena::wants(layout.size(), layout.align()) {
+            arena::alloc(layout.size(), layout.align(), true)
+        } else if mapped(layout) {
             take(layout.size(), true)
         } else {
             unsafe { allocator::Jemalloc.alloc_zeroed(layout) }
@@ -230,7 +434,9 @@ unsafe impl GlobalAlloc for Counting {
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         on_free(ptr, layout.size());
-        if layout.size() >= 1 << 20 && take_map(ptr) {
+        if arena::owns(ptr) {
+            arena::free(ptr, layout.size());
+        } else if layout.size() >= 1 << 20 && take_map(ptr) {
             give(ptr, layout.size());
         } else {
             unsafe { allocator::Jemalloc.dealloc(ptr, layout) }
@@ -238,8 +444,8 @@ unsafe impl GlobalAlloc for Counting {
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         let new_layout = Layout::from_size_align(new_size, layout.align()).expect("a layout");
-        let was_mapped = layout.size() >= 1 << 20 && MAPS.lock().unwrap().contains(&(ptr as usize));
-        if was_mapped || mapped(new_layout) {
+        let was_mapped = arena::owns(ptr) || (layout.size() >= 1 << 20 && MAPS.lock().unwrap().contains(&(ptr as usize)));
+        if was_mapped || mapped(new_layout) || arena::wants(new_size, layout.align()) {
             // SAFETY: as `alloc` and `dealloc`; the smaller of the two sizes copied.
             unsafe {
                 let p = self.alloc(new_layout);

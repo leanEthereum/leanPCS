@@ -83,6 +83,9 @@ fn trace_to_recursion() {
         whir::merkle::set_trim_levels(trim);
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
         memprof::mmap_big_from_env();
+        // The big buffers from one arena, first-fit from its lowest address, their pages kept (`PIPELINE_ARENA`,
+        // MiB, 0 for none; default 0 while measured).
+        memprof::arena_from_env(0);
         if tracing {
             bench_harness::init_tracing();
         }
@@ -135,6 +138,7 @@ fn trace_to_recursion() {
         );
 
         memprof::report("the per-circuit setup");
+        println!("RSS after the per-circuit setup {:.2} GB", memprof::rss() as f64 / 1e9);
         println!(
             "memory after the per-circuit setup: live {:.2} GB, peak {:.2} GB",
             memprof::live() as f64 / 1e9,
@@ -232,6 +236,7 @@ fn trace_to_recursion() {
             // With `PIPELINE_PURGE`, jemalloc's freed pages returned after each proof, inside its time.
             if std::env::var_os("PIPELINE_PURGE").is_some() {
                 allocator::release();
+                memprof::arena_purge();
             }
             let total = started.elapsed().as_secs_f64();
             if pass == 0 || pass == repeat {
@@ -243,6 +248,12 @@ fn trace_to_recursion() {
                         *rss as f64 / 1e9
                     );
                 }
+                let (arena_live, arena_touched) = memprof::arena_stats();
+                println!(
+                    "memory, pass {pass}: arena {arena_live:.2} GB handed out, {arena_touched:.2} GB written extent; RSS {:.2} GB, live {:.2} GB",
+                    memprof::rss() as f64 / 1e9,
+                    memprof::live() as f64 / 1e9
+                );
             }
 
             let (witness, public2, stream, reduced, roots2, openings, [replayed, proving, opening]) = out2;
@@ -302,6 +313,7 @@ fn trace_to_recursion() {
                     bench_harness::peak_rss_bytes() as f64 / 1e9
                 );
                 allocator::release();
+                memprof::arena_purge();
                 let _ = std::fs::write("/proc/self/clear_refs", "5");
                 continue;
             }
@@ -342,5 +354,23 @@ fn trace_to_recursion() {
             }
         }
         println!("peak RSS {:.2} GB (the warm passes)", memprof::hwm() as f64 / 1e9);
+        // With `PIPELINE_SMAPS`, the mappings holding the most resident memory now.
+        if std::env::var_os("PIPELINE_SMAPS").is_some() {
+            let smaps = std::fs::read_to_string("/proc/self/smaps").unwrap_or_default();
+            let mut maps: Vec<(usize, String)> = vec![];
+            let mut head = String::new();
+            for line in smaps.lines() {
+                if line.split_whitespace().next().is_some_and(|w| w.contains('-') && !w.ends_with(':')) {
+                    head = line.to_string();
+                } else if let Some(kb) = line.strip_prefix("Rss:") {
+                    let kb: usize = kb.trim().trim_end_matches(" kB").trim().parse().unwrap_or(0);
+                    maps.push((kb, head.clone()));
+                }
+            }
+            maps.sort_by(|a, b| b.0.cmp(&a.0));
+            for (kb, head) in maps.iter().take(12) {
+                println!("smaps: {:8.1} MB  {head}", *kb as f64 / 1e3);
+            }
+        }
     });
 }

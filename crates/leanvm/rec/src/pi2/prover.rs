@@ -689,12 +689,25 @@ fn quotient_on_extension(
     polys.extend(sk_novel.iter().map(|c| &c[..]));
     let mut on_coset: Vec<Vec<F64>> = vec![];
     let (mut transforms, mut numerator) = (0.0, 0.0);
-    for coset in 0..2 {
+    // With `Memory::Low`, each coset in `parts` sub-cosets of `V_{m - log parts}`, the columns' values on one at a time
+    // (`RMEM2_SUBCOSETS`, default 2: their six buffers half as long, −0.4 GB at the proof's peak; night `rmem2`).
+    let parts: usize = if sk_again {
+        std::env::var("RMEM2_SUBCOSETS").ok().map_or(2, |v| v.parse().expect("a power of two"))
+    } else {
+        1
+    };
+    assert!(parts.is_power_of_two() && n >= parts * run);
+    let lp = parts.trailing_zeros() as usize;
+    let per = n / parts;
+    for sub in 0..2 * parts {
+        let coset = sub / parts;
         let clock = Instant::now();
-        let first = (2 + coset) << m;
-        debug_assert_eq!(point(first), offset + point(coset << m));
-        if coset == 0 {
-            on_coset = ntt::on_coset_prefix_cols(&polys, first, m);
+        let first = ((2 * parts) + sub) << (m - lp);
+        debug_assert_eq!(point(first), offset + point(sub * per));
+        if sub == 0 || parts > 1 {
+            // The last sub-coset's buffers freed first.
+            drop(std::mem::take(&mut on_coset));
+            on_coset = ntt::on_coset_prefix_cols(&polys, first, m - lp);
         } else {
             let mut buffers: Vec<&mut [F64]> = on_coset.iter_mut().map(|b| &mut b[..]).collect();
             ntt::values_from_cols(&polys, &mut buffers, point(first));
@@ -706,15 +719,15 @@ fn quotient_on_extension(
         let (sd, kd): (&[F64], &[F64]) = if sk_again {
             (&on_coset[4], &on_coset[5])
         } else {
-            (&sd[coset * n..(coset + 1) * n], &kd[coset * n..(coset + 1) * n])
+            (&sd[sub * per..(sub + 1) * per], &kd[sub * per..(sub + 1) * per])
         };
         let hd = [h0d, h1d, h2d];
         transforms += clock.elapsed().as_secs_f64();
         let clock = Instant::now();
-        let quarter = coset * n..(coset + 1) * n;
+        let quarter = sub * per..(sub + 1) * per;
         let (l0, l1, l2) = (&mut l0[quarter.clone()], &mut l1[quarter.clone()], &mut l2[quarter]);
         chunks_mut3(l0, l1, l2, run, |chunk, o0, o1, o2| {
-            let start = coset * n + chunk * run;
+            let start = sub * per + chunk * run;
             // The chunk's indicators: denominators, then one batched inversion, times `Z_V`.
             let mut table = vec![one8; vectors];
             for (p, &(s, z)) in pairs.iter().enumerate() {
@@ -767,7 +780,7 @@ fn quotient_on_extension(
                 let jw = j % pv;
                 // Lane `l` is the point `i + l`, its row's cell `c` the point `(i + l) ^ c`.
                 for (c, cell) in cells.iter_mut().enumerate() {
-                    *cell = Kx8::load(&wd[(i ^ (c & !7)) & (n - 1)..]).xor_lanes(c & 7);
+                    *cell = Kx8::load(&wd[(i ^ (c & !7)) & (per - 1)..]).xor_lanes(c & 7);
                 }
                 let w = cells[0];
                 // `P_v - w` of the internal groups: their wide share (the quadratic form), then their narrow pairs'.
@@ -781,7 +794,7 @@ fn quotient_on_extension(
                         pushed = pushed + Kx8U::product(narrow_sum, k_value(lin, products, &cells));
                     }
                 }
-                let ix = i & (n - 1);
+                let ix = i & (per - 1);
                 let kappa = Kx8::load(&kd[ix..]);
                 // With `Memory::Low`, `sd` is `σ + κ`'s values.
                 let sigma = if sk_again { Kx8::load(&sd[ix..]) + kappa } else { Kx8::load(&sd[ix..]) };
