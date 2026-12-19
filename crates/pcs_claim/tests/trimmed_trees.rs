@@ -3,8 +3,7 @@
 //! Trimmed trees (`whir::merkle::set_trim_levels`) end to end: commitments and openings at every trim level `k`
 //! (level 0's tree and the openings' deeper trees, of at least `2^14` leaves), with the deeper codewords kept or
 //! encoded again (`whir::whir::set_lean_ligero_bytes`), give the untrimmed prover's roots and bytes, and
-//! `lean_pcs_verifier` accepts. Both knobs are process-wide: this file holds one test, so no other test of the
-//! binary runs beside it.
+//! `lean_pcs_verifier` accepts. Both knobs are process-wide: this file's tests take turns ([`KNOBS`]).
 
 use pcs_claim::lean_pcs::*;
 use pcs_claim::{Codeword, LANE_FOLD};
@@ -62,8 +61,12 @@ fn case(w: &[F64], n: usize, keep: bool, p: &[F192], q: &[F192], k: usize, lean:
     })
 }
 
+/// Held by a test while it sets the process-wide knobs.
+static KNOBS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Every case of `ks` and `leans` gives the untrimmed proofs; the cases that panicked, listed.
 fn sweep(ks: &[usize], leans: &[usize]) -> Vec<String> {
+    let _knobs = KNOBS.lock().unwrap_or_else(|e| e.into_inner());
     let mut failures = Vec::new();
     for (n, lanes) in [(20usize, 64usize), (21, 37), (23, 64)] {
         let w = words(n, lanes, 3 + n as u64);
@@ -92,13 +95,12 @@ fn trimmed_trees_give_the_same_proofs() {
     assert!(failures.is_empty(), "panicked: {failures:#?}");
 }
 
-/// Fails today (the review's finding): a trimmed tree panics in `MerkleBuilder::absorb` ("a block of 1 leaves,
-/// below a trimmed tree's 2 stored levels' subtree") when an encode hands it blocks of fewer than `2^k` rows: every
-/// `k >= 1` once the deeper codewords are encoded again (`set_lean_ligero_bytes`) in a shape the two-sweep encode does
-/// not take (the per-replica `encode_interleaved_ext`, one row a block), and `k = 8` even with them kept.
-/// `cargo test --release -p pcs_claim --test trimmed_trees -- --ignored`.
+/// The review's finding, fixed: a trimmed tree once panicked in `MerkleBuilder::absorb` when an encode handed it
+/// blocks of fewer than `2^k` rows: every `k >= 1` once the deeper codewords are encoded again
+/// (`set_lean_ligero_bytes`) in a shape the two-sweep encode does not take (the per-replica `encode_interleaved_ext`,
+/// one row a block), and `k = 8` even with them kept. Such a block's root now waits in scratch for the other blocks
+/// below its stored node.
 #[test]
-#[ignore]
 fn trimmed_trees_with_small_encode_blocks() {
     let failures = sweep(&[1, 4, 8], &[1 << 30, 1]);
     assert!(failures.is_empty(), "panicked: {failures:#?}");
