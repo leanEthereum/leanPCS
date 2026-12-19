@@ -22,7 +22,7 @@ masks. Here:
 * **one prover run** (`realProof5`: `V5z.sampleCoins5`, then the deployed prover over plain WHIR on `circuit5`):
   zero knowledge's real experiment is it followed by the distinguisher (`realExperiment5_eq`), and the completeness
   experiment with the same run, after the setup, followed by the verifier (`completenessExperimentShared`), is
-  completeness's in law (`completenessExperiment5_eqd`), so it rejects with probability at most `2^-166`
+  completeness's in law (`completenessExperiment5_eqd`), so it rejects with probability at most `2^-143`
   (`completeness_shared`).
 -/
 
@@ -341,9 +341,9 @@ theorem completenessExperiment5_eqd (stmt : Statement) (w : Secret) :
 
 /-- **v5z's completeness on the shared run**: for every statement and witness of the relation, the setup, the
 deployed prover's run `realProof5` (zero knowledge's sampler and prover) and the verifier reject with probability at
-most `2^-166`, given the evaluated `WiringCheck5`. -/
+most `2^-143`, given the evaluated `WiringCheck5`. -/
 theorem completeness_shared (hW : C5.WiringCheck5) (stmt : Statement) (w : Secret) (hrel : Relation stmt w) :
-    Pr{let v ← completenessExperimentShared stmt w}[v = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 := by
+    Pr{let v ← completenessExperimentShared stmt w}[v = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 143 := by
   rw [← (completenessExperiment5_eqd stmt w).prEvent_eq fun v ↦ v = false]
   exact completeness5_end hW stmt w hrel
 

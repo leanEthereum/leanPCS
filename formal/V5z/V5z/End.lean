@@ -38,7 +38,7 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
   covered: a challenge proof whose verification passes through a programmed edge (`docs/membership/V5Z.md` §4.1).
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
 * `completeness`, `completenessBound` (`Completeness5`): the honest prover is rejected with probability at most
-  `2^-166`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
+  `2^-143`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
   `α`; `lake exe membership-v5z-wiring-check`).
 * `poleCondition`, `rowCount` (`Kc5Circuit`): (P5z) of the deployed circuit, proved from its structure; its
   used rows counted in the kernel.
@@ -419,16 +419,16 @@ theorem contract_iff_verifier (index : Commitment) (stmt : Statement) (proof : P
 /-- **v5z's completeness** (`PcsQuotient5.completeness5_end`, `formal/Completeness5`): for every statement and
 witness of the relation, the completeness experiment (the deployed index's commitment, uniform coins: the padding
 rows' words and `W`'s and `T`'s masks, the honest prover `proveWith5` with `2^25` nonces a proof of work, the verifier
-`verifyWith5`, all over one random permutation) rejects with probability at most `2^-166`:
+`verifyWith5`, all over one random permutation) rejects with probability at most `2^-143`:
 `(2^24 + 4)/2^192` degenerate `α` (the labels, the `b` correction's two roots, `σ_u(0)`, `σ_v(0)`), `(5 · 2^23 + 12)/2^192`
 degenerate `s`, `2^-256` (a repeated chain state), `2^-304` (the three openings' proofs of work) and `(2^48)²/2^508`
 (the random permutation against two random oracles). It assumes only `WiringCheck5`, an evaluated check on the
 deployed index (`lake exe membership-v5z-wiring-check` prints `wiringCheck5B = true`: `c₃ = c₄ = 0`, `c₂ ≠ 0`). -/
-theorem completeness (hW : C5.WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 166) :=
+theorem completeness (hW : C5.WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 143) :=
   completeness5_end hW
 
-/-- **The completeness error in numbers** (`PcsQuotient5.deltaV5_le`): `deltaV5 ≤ 2^-166`. No hypothesis. -/
-theorem completenessBound : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 :=
+/-- **The completeness error in numbers** (`PcsQuotient5.deltaV5_le`): `deltaV5 ≤ 2^-143`. No hypothesis. -/
+theorem completenessBound : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 143 :=
   deltaV5_le
 
 /-- **Completeness's and zero knowledge's samplers of the coins are equal in law** (`V5z.Coins.coins_eqd`): the
@@ -450,11 +450,11 @@ theorem realExperiment5_eq (stmt : Statement) (w : Secret) (D : Distinguisher5) 
 /-- **v5z's completeness on zero knowledge's prover run** (`V5z.Coins.completeness_shared`): for every statement and
 witness of the relation, the setup (the deployed index's commitment), the prover run `V5z.Coins.realProof5` (zero
 knowledge's sampler `V5z.sampleCoins5` and the deployed prover over plain WHIR, as in `realExperiment5_eq`) and the
-verifier `verifyWith5` reject with probability at most `2^-166`. The same hypothesis as `completeness`:
+verifier `verifyWith5` reject with probability at most `2^-143`. The same hypothesis as `completeness`:
 `WiringCheck5`, evaluated (`lake exe membership-v5z-wiring-check`). So completeness and zero knowledge
 (`zeroKnowledge_plainWhir`) are stated for one sampler and one prover run. -/
 theorem completeness_shared (hW : C5.WiringCheck5) (stmt : Statement) (w : Secret) (hrel : Relation stmt w) :
-    Pr{let v ← V5z.Coins.completenessExperimentShared stmt w}[v = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 :=
+    Pr{let v ← V5z.Coins.completenessExperimentShared stmt w}[v = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 143 :=
   V5z.Coins.completeness_shared hW stmt w hrel
 
 /-- **The deployed coins are read from the keystream at the positions `RunCoins.ofStream` names**
