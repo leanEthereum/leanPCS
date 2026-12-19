@@ -14,9 +14,9 @@ import UniSound.FsGame
 
 The facts the assembly of π2's Fiat–Shamir layer takes about the composed verifier (`p2Ver`) and its IV:
 
-* **the lengths** of what it hashes: the circuit's encoding (`cc_encoding_length`, `27392` bytes, from its parts'
+* **the lengths** of what it hashes: the circuit's encoding (`cc_encoding_length`, `15096` bytes, from its parts'
   lengths and the data's list lengths only), σ's and κ's inputs (`4 · 2^24`, `8 · 2^24` bytes), the digest's
-  (`27456`), the IV's (`137`); the chain's queries (`nQ_p2 = 6`);
+  (`15160`), the IV's (`137`); the chain's queries (`nQ_p2 = 6`);
 * **`duplexVm_p2Ver`**, **`cost_p2Ver`**: the verifier uses only the two calls, and calls `π` at most `2^49` times
   (every query short: at most `71060` queries of at most `2^32` blocks);
 * **the IV moved into the adversary** (`expU_p2IvAdv`, `isTotalQueryBound_p2IvAdv`): the game with the IV in the
@@ -82,16 +82,16 @@ theorem length_flatMap_const {α : Type} (l : List α) (f : α → List UInt8) (
   rw [List.length_flatMap, List.map_congr_left (fun a _ ↦ h a), List.map_const', List.sum_replicate, smul_eq_mul,
     Nat.mul_comm]
 
-theorem formulas_len : (cc.formulas.map formLen).sum = 17240 := by decide +kernel
+theorem formulas_len : (cc.formulas.map formLen).sum = 7104 := by decide +kernel
 
-theorem publicTerms_len : (cc.publicTerms.map fun t ↦ 8 + linLen t.value).sum = 3016 := by decide +kernel
+theorem publicTerms_len : (cc.publicTerms.map fun t ↦ 8 + linLen t.value).sum = 3136 := by decide +kernel
 
-theorem pairs_length : cc.pairs.length = 176 := by decide +kernel
+theorem pairs_length : cc.pairs.length = 119 := by decide +kernel
 
 theorem reads_length : cc.reads.length = 3 := by decide +kernel
 
-/-- **The circuit's encoding has `27392` bytes** (`Circuit::digest`'s bytes before the setup columns' hashes). -/
-theorem cc_encoding_length : cc.encoding.length = 27392 := by
+/-- **The circuit's encoding has `15096` bytes** (`Circuit::digest`'s bytes before the setup columns' hashes). -/
+theorem cc_encoding_length : cc.encoding.length = 15096 := by
   unfold RecStatement.Circuit.encoding
   simp only [List.length_append, length_le64]
   rw [List.length_flatMap, List.map_congr_left (fun f _ ↦ length_formula f), formulas_len,
@@ -143,7 +143,7 @@ theorem length_kappa_real (r : UniKeccak.SetupRootsK) : (kappaBytes (D.circuitAt
   rw [length_kappaBytes, circuitAt_n hD]
 
 theorem length_digIn_real (r : UniKeccak.SetupRootsK) (sg kp : Bytes32) :
-    (digIn (D.circuitAt r) sg kp).length = 27456 := by
+    (digIn (D.circuitAt r) sg kp).length = 15160 := by
   rw [length_digIn, circuitAt_circuit hD, cc_encoding_length]
 
 end Real
@@ -345,7 +345,7 @@ theorem allQ_hash256' {x : List UInt8} (hx : x.length ≤ 2 ^ 32) : AllQueriesSa
 /-- **The composed verifier calls `π` at most `2^49` times**: at most `4 + 5 + 60900` queries (the IV's, the chain's,
 the six openings'), each short. -/
 theorem cost_p2Ver (D : RecDeployment) (hD : RecDeployment.Real8 D) (π : P2Pf) :
-    Common.QueryCostAtMost (p2Ver D π) LeanVM.Rpm.hashBlocks (2 ^ 39) := by
+    Common.QueryCostAtMost (p2Ver D π) LeanVM.Rpm.hashBlocks (2 ^ 49) := by
   have htot : IsTotalQueryBound (p2Ver D π) (4 + (5 + 60900)) := by
     unfold p2Ver
     refine isTotalQueryBound_bind (isTotalQueryBound_p2IvKC4 D π) fun x =>

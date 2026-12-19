@@ -78,7 +78,7 @@ theorem le_pi2BoundE (hOE : Pi2OpenErrOK) (e : ℝ≥0∞) (Q QS nQ nRf : ℕ) (
     (hm : m ≤ e) :
     d + p + ((QS + (QS + Q + 4) + nQ + 60900 : ℕ) : ℝ≥0∞) *
         (m + (((nRf + 2) * (QS + (QS + Q + 4) + nQ + 60900) : ℕ) : ℝ≥0∞) / 2 ^ 256) +
-      ((QS * 2 ^ 32 + Q + 2 ^ 39 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 ≤ pi2BoundE e Q := by
+      ((QS * 2 ^ 32 + Q + 2 ^ 49 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 ≤ pi2BoundE e Q := by
   have h33 : (2 : ℕ) ^ 33 = 8589934592 := by norm_num
   have h24 : (2 : ℕ) ^ 24 = 16777216 := by norm_num
   have h21 : (2 : ℕ) ^ 21 = 2097152 := by norm_num
@@ -123,12 +123,12 @@ theorem le_pi2BoundE (hOE : Pi2OpenErrOK) (e : ℝ≥0∞) (Q QS nQ nRf : ℕ) (
             _ = M * (8 * M) := by ring
       _ = (M : ℝ≥0∞) * (e + ((8 * M : ℕ) : ℝ≥0∞) / 2 ^ 256) := by rw [mul_add, d256]
   -- the permutation
-  have b5 : ((QS * 2 ^ 32 + Q + 2 ^ 39 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 ≤
+  have b5 : ((QS * 2 ^ 32 + Q + 2 ^ 49 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 ≤
       ((2 ^ 81 + Q : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := by
     refine ENNReal.div_le_div_right (pow_le_pow_left₀ bot_le (Nat.cast_le.mpr ?_) 2) _
     have h32 : QS * 2 ^ 32 ≤ (3 * 2 ^ 24 + 2 ^ 21) * 2 ^ 32 := Nat.mul_le_mul_right _ hQS
-    have h81 : (3 * 2 ^ 24 + 2 ^ 21) * 2 ^ 32 + 2 ^ 39 ≤ (2 : ℕ) ^ 81 := by norm_num
-    calc QS * 2 ^ 32 + Q + 2 ^ 39 = (QS * 2 ^ 32 + 2 ^ 39) + Q := by ring
+    have h81 : (3 * 2 ^ 24 + 2 ^ 21) * 2 ^ 32 + 2 ^ 49 ≤ (2 : ℕ) ^ 81 := by norm_num
+    calc QS * 2 ^ 32 + Q + 2 ^ 49 = (QS * 2 ^ 32 + 2 ^ 49) + Q := by ring
       _ ≤ 2 ^ 81 + Q := Nat.add_le_add_right ((Nat.add_le_add_right h32 _).trans h81) Q
   have hd' : d ≤ bndU N + (N : ℝ≥0∞) * Pcs.δc 28 + ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
     refine hd.trans (le_of_eq ?_)
@@ -137,11 +137,11 @@ theorem le_pi2BoundE (hOE : Pi2OpenErrOK) (e : ℝ≥0∞) (Q QS nQ nRf : ℕ) (
   unfold pi2BoundE
   calc _ ≤ (bndU N + (N : ℝ≥0∞) * Pcs.δc 28) + ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256 + p +
         (N : ℝ≥0∞) * (m + (((nRf + 2) * N : ℕ) : ℝ≥0∞) / 2 ^ 256) +
-        ((QS * 2 ^ 32 + Q + 2 ^ 39 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 :=
+        ((QS * 2 ^ 32 + Q + 2 ^ 49 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 :=
       add_le_add (add_le_add (add_le_add hd' le_rfl) le_rfl) le_rfl
     _ = (bndU N + (N : ℝ≥0∞) * Pcs.δc 28) + p +
         (((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256 + (N : ℝ≥0∞) * (m + (((nRf + 2) * N : ℕ) : ℝ≥0∞) / 2 ^ 256)) +
-        ((QS * 2 ^ 32 + Q + 2 ^ 39 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := by ring
+        ((QS * 2 ^ 32 + Q + 2 ^ 49 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := by ring
     _ ≤ (M : ℝ≥0∞) * (pi2OpenErr + ((5 * M : ℕ) : ℝ≥0∞) / 2 ^ 256) + ((2 * M ^ 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 +
         (M : ℝ≥0∞) * (e + ((8 * M : ℕ) : ℝ≥0∞) / 2 ^ 256) + ((2 ^ 81 + Q : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 :=
       add_le_add (add_le_add (add_le_add b12 b3) b4) b5
@@ -299,7 +299,7 @@ theorem pi2FsLayer_of (D : RecDeployment) (acc7 : Acc7) (hD : RecDeployment.Real
         Pr{let z ← Common.runWithRandomPermutation (rpmGameS (p2Setup D hs) p2Fix (p2Adv A) (p2Ver D))}[
           P2BreaksRel P (ivOut2 z.1, z.2.1 ++ evalTr (permutationQueries z.2.2))])
     (hdup : ∀ π, LeanVM.Rpm.DuplexVm (p2Ver D π) [])
-    (hcost : ∀ π, Common.QueryCostAtMost (p2Ver D π) LeanVM.Rpm.hashBlocks (2 ^ 39))
+    (hcost : ∀ π, Common.QueryCostAtMost (p2Ver D π) LeanVM.Rpm.hashBlocks (2 ^ 49))
     (hIvAdv : ∀ (A₀ : SOut → OracleComp KeccakCalls P2Pf) (n : ℕ), (∀ s, IsTotalQueryBound (A₀ s) n) →
       ∀ s, IsTotalQueryBound (p2IvAdv D A₀ s) (n + 4))
     (hexpU : ∀ A₀ : SOut → OracleComp KeccakCalls P2Pf,
@@ -328,7 +328,7 @@ theorem pi2FsLayer_of (D : RecDeployment) (acc7 : Acc7) (hD : RecDeployment.Real
   refine le_trans (pi2Exp8_event_le D A P) ?_
   obtain ⟨A₀, hA₀, hle⟩ := rpm_le_kcS (p2Setup D hs) (hOnly_p2Setup D hs) (p2QS D) (p2QS D * 2 ^ 32)
     (isTotalQueryBound_p2Setup D hs) (cost_p2Setup D hs) p2Fix (p2Adv A) Q
-    (fun s => Common.isWeightBound_map _ (hQ _)) (p2Ver D) hdup (2 ^ 39) hcost
+    (fun s => Common.isWeightBound_map _ (hQ _)) (p2Ver D) hdup (2 ^ 49) hcost
     (fun z tr => P2BreaksRel P (ivOut2 z, tr)) (fun z tr tr' h hz => hcongr P _ tr tr' h hz)
   have hmain := knowledgeSoundness_listChainU_closed128SG pi2Spec p2View
     (fun s => liftPiop2 (R s)) (fun π => π.roots) p2Ops p2Tc p2Check p2Good (p2GoodS D)
