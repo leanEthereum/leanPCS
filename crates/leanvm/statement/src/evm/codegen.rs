@@ -234,6 +234,12 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
     let mut entry_code = [&[CALLDATASIZE][..], &push_usize(calldata_len), &[XOR, CALLVALUE, OR]].concat();
     if let Some(k) = entry.claim_key {
         entry_code.extend([&[PUSH0, CALLDATALOAD][..], &push_usize(240), &[SHR], &push_usize((k as usize) << 8 | 32), &[XOR, OR]].concat());
+        // A nonempty `piop_key`: the key's bytes after the 20-byte address not all zero.
+        let piop_key = k as usize - 20;
+        if piop_key > 0 {
+            assert!(piop_key <= 32, "a piop_key of at most 32 bytes is read by one word");
+            entry_code.extend([&push_usize(22)[..], &[CALLDATALOAD], &push_usize(256 - 8 * piop_key), &[SHR, OR]].concat());
+        }
     }
     let (outputs, statement) = match ending {
         Ending::Return => (outputs.to_vec(), None),

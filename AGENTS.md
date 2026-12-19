@@ -230,14 +230,14 @@ are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s).
 - **The recursion π2v10, the EIP draft's proof frame** (2026-12-19, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md)
   §7; the table's recursion calldata and gas rows are π2v9's in the frame-of-claims model): one proof frame of **570 B**
   (claim 66: lengths 2, key 32 (the address, 12 zero bytes), msg π1's public input 32; statement 40; transcript 464:
-  π1's three claim hashes 120, π2's stream 344), PIOP execution 21,701 in the pure context (22,369 at 400
-  signatures), `limits.execution` 24,301, standard 38,049, floor **41,480** = 64 · 570 + 5,000 (paid; the same at 400); code 9,693 B. π2's circuit fills 95.5%
+  π1's three claim hashes 120, π2's stream 344), PIOP execution 21,716 in the pure context (22,384 at 400
+  signatures), `limits.execution` 24,316, standard 38,064, floor **41,480** = 64 · 570 + 5,000 (paid; the same at 400); code 9,700 B. π2's circuit fills 95.5%
   of `2^24` at 128 signatures, 97.1% at 400 (each claim hashed on its own, with the tag: 20 Keccak-f, π2v9's list 17).
 - **Membership v5d, the EIP draft's proof frame** (2026-12-19, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md);
   the table's membership calldata and gas rows are v5c's in the frame-of-claims model): one proof frame of **386 B**
   (claim 98: lengths 2, key 32 (the address, 12 zero bytes: `k = 32`), msg `y ‖ root` 64; statement 40; transcript
-  248), PIOP execution 12,062 in the pure context (no `SLOAD`: the circuit's commitment in the code), the frame's
-  `limits.execution` 14,662 (with `COLD_ACCOUNT_ACCESS`), standard 25,454, floor **29,704** = 64 · 386 + 5,000 (paid);
+  248), PIOP execution 12,077 in the pure context (no `SLOAD`: the circuit's commitment in the code), the frame's
+  `limits.execution` 14,677 (with `COLD_ACCOUNT_ACCESS`), standard 25,469, floor **29,704** = 64 · 386 + 5,000 (paid);
   no constructor arguments. The prover is unchanged (the label 98 bytes instead of 64).
 - Membership verifier: openings 421.8 / 386.4 / 476.4 KiB (the bench's pinned proof) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:

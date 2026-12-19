@@ -327,6 +327,27 @@ fn every_input_bit_is_the_verifiers() {
     }
 }
 
+/// A nonempty `piop_key` (any of the key's 12 bytes after the address nonzero): the frame is rejected, the PIOP and the
+/// claims contract revert, and the Rust verifier rejects it (`VerifyError::Key`).
+#[test]
+fn a_nonempty_piop_key_is_rejected() {
+    let (index, statement, proof) = honest();
+    let data = frame_for(&index, &statement, &proof);
+    let input = input(&statement, &proof).unwrap();
+    for at in 22..34 {
+        let mut other = data.clone();
+        other[at] = 1;
+        assert!(!accepts(&other), "frame byte {at}");
+        let mut other = input.clone();
+        other[at] = 0x80;
+        assert!(CHAIN.execute_pure(PIOP, &other, AMPLE).output.is_none(), "input byte {at}");
+        assert_eq!(returned(&other), None, "input byte {at}");
+        let mut keyed = statement;
+        keyed.piop[at - 2] = 1;
+        assert_eq!(verify(&index, &keyed, &proof, LOG_ROWS).err(), Some(quotient::scalar::VerifyError::Key), "{at}");
+    }
+}
+
 /// The init code deploys the contract with no argument and no value; the code deployed is the contract's, it fits
 /// EIP-170, and it runs as deployed.
 #[test]
@@ -355,7 +376,8 @@ fn deployment_and_size() {
 }
 
 /// The v5z contracts' bytecode at the tests' circuit, pinned: the Keccak-256 of the contract's code and of the claims
-/// contract's (re-pinned 2026-12-19: the PIOP contract of a leanPCS proof frame, `docs/night/eipfaithful.md`; again for the key of 32 bytes, `k = 32`).
+/// contract's (re-pinned 2026-12-19: the PIOP contract of a leanPCS proof frame, `docs/night/eipfaithful.md`; again
+/// for the key of 32 bytes, `k = 32`, and its empty `piop_key` checked).
 #[test]
 fn v5z_bytecode_is_pinned() {
     let hex = |code: &[u8]| -> String { primitives::hash::hash(code).iter().map(|b| format!("{b:02x}")).collect() };
@@ -364,8 +386,8 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "015116ac3766e3427a4d89f1e1f84960a1ffbda3f9157ce061a82f153dadc708",
-            "df414012a38c7cce4eb5281a56abb9eabf81854558a4eeeada5a604adf4424d7",
+            "7e7065ca87ee4eac5460fd52c7e57d30f1ba864066e416fb9a0b4f5058abe43e",
+            "8729c2e873c8e14c158c8d977adf58c9343aea4b0bed586deb61574c2a3cd24f",
         ]
     );
 }

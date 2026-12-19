@@ -38,9 +38,12 @@ fn random_bytes<const N: usize>(rng: &mut StdRng) -> [u8; N] {
     std::array::from_fn(|_| rng.random::<u8>())
 }
 
-/// A random input: the claim's lengths `32, 64`, then random bytes (key, statement, transcript).
+/// A random input: the claim's lengths `32, 64`, then random bytes (the key's address, statement, transcript), the key's
+/// `piop_key` empty (12 zero bytes: a nonempty one reverts, `the_piop_key_is_empty`).
 fn random_input(rng: &mut StdRng) -> Vec<u8> {
-    [32u8, 64].into_iter().chain((2..INPUT_LEN).map(|_| rng.random::<u8>())).collect()
+    let mut data: Vec<u8> = [32u8, 64].into_iter().chain((2..INPUT_LEN).map(|_| rng.random::<u8>())).collect();
+    data[crate::codegen::PIOP_KEY_AT..crate::codegen::PIOP_KEY_AT + crate::codegen::PIOP_KEY_BYTES].fill(0);
+    data
 }
 
 /// Where the scalar `next_u` sits in the input: after the claim, the two roots and the stream's other scalars before
@@ -141,6 +144,9 @@ fn random_input_agrees() {
             mixed.resize(INPUT_LEN - 2, 0);
             extremes.push([&[32u8, 64][..], &mixed.iter().map(|b| !b).collect::<Vec<_>>()[..]].concat());
             extremes.push([&[32u8, 64][..], &mixed[..]].concat());
+            // The key's `piop_key` empty (a nonempty one reverts: `the_piop_key_is_empty`).
+            let key = crate::codegen::PIOP_KEY_AT..crate::codegen::PIOP_KEY_AT + crate::codegen::PIOP_KEY_BYTES;
+            extremes.iter_mut().for_each(|e| e[key.clone()].fill(0));
             let samples = extremes.into_iter().chain((0..200).map(|_| random_input(&mut rng)));
             for data in samples {
                 assert!(agree(&index, log_rows, &codes, &data));
@@ -151,7 +157,7 @@ fn random_input_agrees() {
 
 /// Every single-bit change of an input, at the smallest and the largest circuit: the verifiers agree on every
 /// change from the key on, the original's statement is never the changed input's, and every change of the claim's
-/// lengths reverts.
+/// lengths or of the key's empty `piop_key` reverts.
 #[test]
 fn bit_flips_agree() {
     let mut rng = StdRng::seed_from_u64(0xF11);
@@ -164,9 +170,15 @@ fn bit_flips_agree() {
         for bit in 0..8 * INPUT_LEN {
             let mut data = base.clone();
             data[bit / 8] ^= 1 << (bit % 8);
-            if bit < 16 {
+            let key = 8 * crate::codegen::PIOP_KEY_AT..8 * (crate::codegen::PIOP_KEY_AT + crate::codegen::PIOP_KEY_BYTES);
+            if bit < 16 || key.contains(&bit) {
+                // The claim's lengths, or a nonempty `piop_key`: both contracts revert, the Rust verifier rejects.
                 assert_eq!(call(&codes, STATEMENT_AT, &data).output, None, "bit {bit}");
                 assert_eq!(call(&codes, CLAIMS_AT, &data).output, None, "bit {bit}");
+                if bit >= 16 {
+                    let (statement_, proof) = parse(&data);
+                    assert_eq!(verify(&index, &statement_, &proof, log_rows).err(), Some(VerifyError::Key), "bit {bit}");
+                }
             } else {
                 assert!(agree(&index, log_rows, &codes, &data), "bit {bit}");
                 assert_ne!(call(&codes, STATEMENT_AT, &data).output, Some(honest.to_vec()), "bit {bit}");
@@ -277,6 +289,27 @@ fn the_claims_lengths_are_checked() {
         other[..2].copy_from_slice(&[k, m]);
         assert!(call(&codes, STATEMENT_AT, &other).output.is_none(), "{k} {m}");
         assert!(call(&codes, CLAIMS_AT, &other).output.is_none(), "{k} {m}");
+    }
+}
+
+/// The key's `piop_key` (its 12 bytes after the address) must be empty: any nonzero byte reverts, in both contracts,
+/// whatever its value, and the Rust verifier rejects the same (`VerifyError::Key`).
+#[test]
+fn the_piop_key_is_empty() {
+    let mut rng = StdRng::seed_from_u64(0x0E1E);
+    let index = random_index(&mut rng);
+    let codes = codes(&index, 22);
+    let data = random_input(&mut rng);
+    assert!(call(&codes, STATEMENT_AT, &data).output.is_some());
+    for at in crate::codegen::PIOP_KEY_AT..crate::codegen::PIOP_KEY_AT + crate::codegen::PIOP_KEY_BYTES {
+        for byte in [0x01u8, 0x80, 0xff] {
+            let mut other = data.clone();
+            other[at] = byte;
+            assert!(call(&codes, STATEMENT_AT, &other).output.is_none(), "{at} {byte}");
+            assert!(call(&codes, CLAIMS_AT, &other).output.is_none(), "{at} {byte}");
+            let (statement_, proof) = parse(&other);
+            assert_eq!(verify(&index, &statement_, &proof, 22).err(), Some(VerifyError::Key), "{at} {byte}");
+        }
     }
 }
 

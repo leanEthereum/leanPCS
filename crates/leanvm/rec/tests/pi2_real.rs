@@ -192,10 +192,25 @@ fn frame_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8]) {
     let mut bad = data.to_vec();
     bad[2..22].fill(0);
     assert!(!ok(&bad), "a zero key");
+    // A nonempty `piop_key` (the key's 12 bytes after the address): the contract reverts, the Rust verifier rejects.
+    let input = [&data[..at], &data[at + 40..]].concat();
+    for k in 22..at - 32 {
+        let mut bad = data.to_vec();
+        bad[k] = 1;
+        assert!(!ok(&bad), "piop_key byte {k}");
+        let mut bad = input.clone();
+        bad[k] = 0x80;
+        assert_eq!(contract::run(inst, recorded, &bad), None, "piop_key byte {k}");
+        assert_eq!(
+            leanvm_rec::pi2::verifier::verify(inst.spec, &inst.iv, &bad[..at], &bad[at..], leanvm_statement::transcript::Checks::Enforce).err(),
+            Some(leanvm_statement::VerifierError::RecClaim),
+            "piop_key byte {k}"
+        );
+    }
     let mut bad = data.to_vec();
     bad[21] ^= 1;
     assert!(!ok(&bad), "another PIOP address");
-    println!("proof frame attacks rejected (40 statement bytes, cuts, lengths, key)");
+    println!("proof frame attacks rejected (40 statement bytes, cuts, lengths, key, a nonempty piop_key)");
 }
 
 #[test]
@@ -364,9 +379,8 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     // The deployed reference, pinned: π2's proof (its stream, roots and openings), its contract's code (the Keccak-256
     // of the bytecode, which binds π2's setup commitment) and its gas, so that a change to how the provers or the
     // compiler compute cannot change a byte of what is proved or deployed (re-pinned 2026-12-19 for π2v10: π1's claims
-    // hashed one by one with the EIP draft's tag, the seed over the resolved claim (its key 32 bytes), the statement
-    // returned;
-    // `docs/night/eipfaithful.md`).
+    // hashed one by one with the EIP draft's tag, the seed over the resolved claim (its key 32 bytes, its empty
+    // `piop_key` checked), the statement returned; `docs/night/eipfaithful.md`).
     if name == "keccak128_rec4" && max_positions.is_none() {
         let code = contract::compile_verifier(&inst, &recorded, false).code;
         println!("pi2 bytecode keccak {} ({} B)", hex(&primitives::hash::hash(&code)), code.len());
@@ -383,10 +397,10 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 "c7b0c65e9f64254db62ae49e448bc6bd5cec69ea19ad581f277b5657e28fa0a583b3194ddc81ce44",
                 "6cdf9be2120fbf6c28a5415f36632ffb8dfe31080e410fe53322d0c131931a7701e52c2db1047d39",
                 "37d6ced96d10bdfd428bf6cfe829c695a18299e8c789097ddefed069f16b3a67",
-                "9494d7b0a029a150e684181fe2650835e911c394b09ca9516f7a3bb9e0f40cae",
+                "bda82194a3f98c795fe6068f79e4fb46d7286dfe559885b16316fcfe510fdec8",
             ],
             "π2's proof and contract at the reference"
         );
-        assert_eq!((execution, with.standard, with.total), (24_301, 38_049, 41_480), "π2's proof frame gas at the reference");
+        assert_eq!((execution, with.standard, with.total), (24_316, 38_064, 41_480), "π2's proof frame gas at the reference");
     }
 }

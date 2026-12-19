@@ -22,6 +22,9 @@ pub enum VerifyError {
     Degenerate,
     /// A circuit size the layouts do not support (`crate::v5z::supported`).
     Shape,
+    /// The proof frame's `piop_key` is not empty: the key's bytes after the address are not all zero (the EIP draft's
+    /// empty `piop_key`, 12 zero bytes; `crate::statement::KEY_BYTES`).
+    Key,
 }
 
 /// What the verifier computes with: the field, or a recorder of its operations, which is how the EVM contract is

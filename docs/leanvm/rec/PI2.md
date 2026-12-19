@@ -47,9 +47,9 @@ stream; the seed hashes `leanvm-rec-pi2v10 ‖ IV ‖ resolved claim`. Results (
 | | π2v9 | **π2v10** |
 |---|---:|---:|
 | on chain | 377 B calldata + two frames of claims (82 B) | **one proof frame of 570 B** (claim 66, statement 40, transcript 464) |
-| execution | 19,416 | PIOP 21,701 (`limits.execution` 24,301) |
-| paid (floor) | 34,376 | **41,480** = 64 · 570 + 5,000 (standard 38,049; at 400 signatures the same, standard 38,717) |
-| contract code | 8,624 B | 9,693 B |
+| execution | 19,416 | PIOP 21,716 (`limits.execution` 24,316) |
+| paid (floor) | 34,376 | **41,480** = 64 · 570 + 5,000 (standard 38,064; at 400 signatures the same, standard 38,732) |
+| contract code | 8,624 B | 9,700 B |
 
 Soundness: π2v9's (148.2 bits; the recursion 139.61), the statement's binding `h40`'s collision resistance (160
 bits); the argument in `eipfaithful.md` §7. The dropped-claim fallback stays (a claim the circuit does not hash is

@@ -27,6 +27,9 @@ const MAX_NAME: usize = 32;
 /// (`quotient::statement::Statement::resolved_claim`): `k = 32` (the key the contract's address then 12 zero bytes,
 /// an empty `piop_key`), `m = 64`.
 pub const CLAIM_BYTES: usize = quotient::statement::RESOLVED_CLAIM_BYTES;
+/// Where the input holds the key's `piop_key` (after the 20-byte address), and its bytes: zero, an empty key.
+pub const PIOP_KEY_AT: usize = 2 + 20;
+pub const PIOP_KEY_BYTES: usize = quotient::statement::KEY_BYTES - 20;
 /// The claim's two length bytes, as one big-endian number.
 pub const CLAIM_HEADER: usize = (quotient::statement::KEY_BYTES << 8) | 64;
 /// Where the input holds the statement's two words (the claim's `msg`).
@@ -234,7 +237,8 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
         Node::Hash(_, _, n) => *n as usize,
         _ => 0,
     });
-    // Not a call of the verifier: input of another length, value, or a claim of other lengths than `32, 64`.
+    // Not a call of the verifier: input of another length, value, a claim of other lengths than `32, 64`, or a
+    // nonempty `piop_key` (the key's 12 bytes after the address, `22..34`, not all zero).
     let entry = [
         &[CALLDATASIZE][..],
         &push_usize(calldata_len),
@@ -243,6 +247,10 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
         &[SHR],
         &push_usize(CLAIM_HEADER),
         &[XOR, OR],
+        &push_usize(PIOP_KEY_AT),
+        &[CALLDATALOAD],
+        &push_usize(256 - 8 * PIOP_KEY_BYTES),
+        &[SHR, OR],
     ]
     .concat();
     let source = Source {

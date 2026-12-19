@@ -80,12 +80,12 @@ lands) still use it; the last user to move removes it.
 | | v5c, frame of claims (listhash) | **v5d, proof frame** |
 |---|---:|---:|
 | bytes | calldata 313 + frame 41 = 354 | **386** = claim 98 (lengths 2, key 32, msg 64) + statement 40 + transcript 248 |
-| PIOP execution | 16,089 (two cold `SLOAD`s 4,200, frame checks) | **12,062** (pure: constants, no frame reads; 6 + 2 hashes for the statement) |
-| frame execution (`limits.execution`) | — | 14,662 (`COLD_ACCOUNT_ACCESS` 2,600 + PIOP) |
+| PIOP execution | 16,089 (two cold `SLOAD`s 4,200, frame checks) | **12,077** (pure: constants, no frame reads; 6 + 2 hashes for the statement) |
+| frame execution (`limits.execution`) | — | 14,677 (`COLD_ACCOUNT_ACCESS` 2,600 + PIOP) |
 | PCS gas | 5,000 | 5,000 |
-| standard | 26,729 | 25,454 |
+| standard | 26,729 | 25,469 |
 | **floor (paid)** | **27,656** | **29,704** = 64 · 386 + 5,000 |
-| contract code | 4,812 B | about 4,980 B (4,981 B with `k = 20`) |
+| contract code | 4,812 B | 4,995 B |
 
 +2,048 gas: the 32-byte key (the PIOP's address and 12 zero bytes, which the draft's claim carries and the old frame
 did not) at 64 a byte (with `k = 20`: 374 B, 28,936); the statement's 40 bytes replace the old frame's 41. The draft's "Why `PCS_GAS` is 5000" counts those 40 bytes
@@ -109,7 +109,8 @@ the label is longer, which a random-oracle argument does not see).
 **Binding the claim.** The label absorbs `k, m, piop, y, root` before the first challenge, so a transcript is tied to
 its statement and its contract: replaying it with another `msg` or key changes every challenge (the attack tests
 check every byte). The entry pins `k = 32, m = 64`, so the 98 bytes parse one way only (`k = 52, m = 44`, the same
-length, reverts). A consumer must test `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's claim (the draft's
+length, reverts). The entry also requires the key's `piop_key` empty (its 12 bytes after the address zero; the Rust
+verifier rejects the same, `VerifyError::Key`): the contract has one `piop_id`, `piop ‖ bytes(12)`. A consumer must test `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's claim (the draft's
 first Security Consideration), and must put its own context in what it checks: the membership `msg` is only `y ‖
 root` (as the old calldata was), so anyone can copy a pending frame into another transaction (the draft's second
 Security Consideration; an application binds its action through its own `y`, or through an echo-PIOP).
@@ -166,8 +167,9 @@ is ignored (`lean5.rs` still renders the graph in `Evm5`'s form); `v5z_statement
 `k = 32`, as the draft now has it: the setup's commitment and the IV are constants of the code;
 `pi2::verifier::KEY_BYTES`, one constant), `msg` = π1's public input (32 bytes): the resolved claim `0x20 ‖ 0x20 ‖
 piop ‖ bytes(12) ‖ public input` (66 bytes, `verifier::resolved_claim`). The
-contract's input is `claim ‖ transcript`; its entry reverts on another length, on value, or on lengths other than
-`32, 32`. The transcript (464 B at 128 and 400 signatures): **π1's three claim hashes** `h40("leanPCS-claim", c_i)`
+contract's input is `claim ‖ transcript`; its entry reverts on another length, on value, on lengths other than
+`32, 32`, or on a nonempty `piop_key` (the key's 12 bytes after the address not all zero; the Rust verifier rejects the
+same, `RecClaim`). The transcript (464 B at 128 and 400 signatures): **π1's three claim hashes** `h40("leanPCS-claim", c_i)`
 (120 B), then π2v9's stream (`W`'s and `Q`'s commitments, the 8 fold values, `σ(t)`). It returns the statement
 (`Ending::Statement`, the three hashes `given` from calldata, then π2's three claims packed and hashed).
 
@@ -188,19 +190,19 @@ contract encodes (π1's the circuit does not hash, then π2's three).
 | | π2v9 (listhash: two frames of claims) | **π2v10 (one proof frame)** |
 |---|---:|---:|
 | bytes | 377 calldata + 82 frames = 459 | **570** frame data (claim 66, statement 40, transcript 464) |
-| execution | 19,416 | PIOP **21,701**; `limits.execution` 24,301 (+ `COLD_ACCOUNT_ACCESS`) |
+| execution | 19,416 | PIOP **21,716**; `limits.execution` 24,316 (+ `COLD_ACCOUNT_ACCESS`) |
 | PCS gas | 5,000 | 5,000 (`PCS_GAS`) |
-| standard | 31,724 | 38,049 |
+| standard | 31,724 | 38,064 |
 | floor (paid) | **34,376** | **41,480** = 64 · 570 + 5,000 |
-| at 400 signatures | 34,376 | **41,480** (PIOP 22,369, standard 38,717) |
-| contract code | 8,624 B | 9,693 B (10,010 at 400) |
+| at 400 signatures | 34,376 | **41,480** (PIOP 22,384, standard 38,732) |
+| contract code | 8,624 B | 9,700 B (10,017 at 400, measuring builds 9,702 / 10,017) |
 
 +7,104 gas, all of it bytes (+111 B at the floor): the transcript's 120 B of claim hashes (the draft's statement must
 hash π1's claims, which only the circuit computes), the claim's 66 B instead of the public input's 32 and the index
 byte, the statement's 40 B, less the two frames' 82 B. (With a 20-byte key, `k = 20`, it was 558 B and 40,712.) The
-PIOP's +2,285 execution (the claims packed and hashed with
+PIOP's +2,300 execution (the claims packed and hashed with
 their tags, the statement hashed) stays under the floor. With the dropped-claim fallback (`F`'s claim encoded by the
-contract): 794 B, **55,816** (PIOP 22,204).
+contract): 794 B, **55,816** (PIOP 22,219).
 
 **Soundness.** The contract returns `S = h40("leanPCS-statement", H_1 ‖ H_2 ‖ H_3 ‖ h(c_4) ‖ h(c_5) ‖ h(c_6))`, `H_i`
 the transcript's hashes, `c_4..c_6` π2's claims (`h = h40("leanPCS-claim", ·)`); `LEANPCS_VERIFIER` accepts iff the

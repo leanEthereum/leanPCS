@@ -28,6 +28,12 @@ pub const MSG_AT: usize = 2 + KEY_BYTES;
 /// The bytes of a membership proof frame's resolved claim ([`Statement::resolved_claim`]).
 pub const RESOLVED_CLAIM_BYTES: usize = MSG_AT + 64;
 
+/// Whether `key` is a PIOP contract's address with an empty `piop_key` (its bytes after the address all zero): the
+/// only key the membership contract and verifier accept.
+pub fn key_is_empty(key: &[u8; KEY_BYTES]) -> bool {
+    key[20..].iter().all(|&b| b == 0)
+}
+
 /// The key of the PIOP contract at `address`: the address, then zeros (an empty `piop_key`).
 pub fn key_of(address: [u8; 20]) -> [u8; KEY_BYTES] {
     let mut key = [0; KEY_BYTES];

@@ -66,6 +66,8 @@ pub const KEY_BYTES: usize = 32;
 pub const MSG_BYTES: usize = 32;
 /// The resolved claim's bytes, `k ‖ m ‖ key ‖ msg`.
 pub const CLAIM_BYTES: usize = 2 + KEY_BYTES + MSG_BYTES;
+/// The PIOP contract's address, the key's first bytes; the rest is its `piop_key`, which must be empty (zero bytes).
+pub const PIOP_BYTES: usize = 20;
 /// Where the message starts in the resolved claim.
 pub const MSG_AT: usize = 2 + KEY_BYTES;
 
@@ -80,10 +82,16 @@ pub fn resolved_claim(piop: &[u8; KEY_BYTES], public_input: &[u8; MSG_BYTES]) ->
     out
 }
 
-/// The message (π1's public input) of a resolved claim, if it is π2's: `k = 32`, `m = 32`, [`CLAIM_BYTES`] bytes.
+/// The message (π1's public input) of a resolved claim, if it is π2's: `k = 32`, `m = 32`, [`CLAIM_BYTES`] bytes, an
+/// empty `piop_key` (the key's 12 bytes after the address zero).
 pub fn public_input_of(claim: &[u8]) -> Result<[u8; MSG_BYTES], VerifierError> {
     match claim {
-        [k, m, ..] if claim.len() == CLAIM_BYTES && *k as usize == KEY_BYTES && *m as usize == MSG_BYTES => {
+        [k, m, ..]
+            if claim.len() == CLAIM_BYTES
+                && *k as usize == KEY_BYTES
+                && *m as usize == MSG_BYTES
+                && claim[2 + PIOP_BYTES..MSG_AT].iter().all(|&b| b == 0) =>
+        {
             Ok(claim[MSG_AT..].try_into().expect("32 bytes"))
         }
         _ => Err(VerifierError::RecClaim),

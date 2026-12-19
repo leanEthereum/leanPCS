@@ -260,6 +260,9 @@ pub fn verify(
     if !supported(log_rows) {
         return Err(VerifyError::Shape);
     }
+    if !crate::statement::key_is_empty(&statement.piop) {
+        return Err(VerifyError::Key);
+    }
     let mut stream = Stream {
         chain: VerifierChain::new(&label(index, statement), proof),
         statement: *statement,
