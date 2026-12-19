@@ -410,11 +410,11 @@ Keccak-256, the contract accepts exactly when `verifyWith5` at Keccak-f[1600] do
 of declared claim `k` by `Evm.pcsOpen` (the claim's bytes read back, then the opening check with the proof's opening
 `k`); the bytecode computes the recorded graph `Evm5/Graph.lean` (by tests: `graph5_lean_is_current`). No other
 hypothesis. -/
-theorem contract_iff_verifier (index : Commitment) (stmt : Statement) (proof : Proof5) (frame : UInt8)
-    (cd : List UInt8) (h : Evm5.calldata stmt proof.reduction frame = some cd) :
+theorem contract_iff_verifier (index : Commitment) (stmt : Statement) (proof : Proof5)
+    (cd : List UInt8) (h : Evm5.calldata stmt proof.reduction = some cd) :
     Evm5.accepts (Evm.pcsOpen proof.openings) (Implementation.deployed index cd) = true ↔
       Id.run (verifyWith5 (m := Id) (fun s ↦ pure (keccakF1600 s)) 22 index stmt proof) = true :=
-  Evm5.evm_accepts_iff_verifyWith index stmt proof frame cd h
+  Evm5.evm_accepts_iff_verifyWith index stmt proof cd h
 
 /-- **v5z's completeness** (`PcsQuotient5.completeness5_end`, `formal/Completeness5`): for every statement and
 witness of the relation, the completeness experiment (the deployed index's commitment, uniform coins: the padding
