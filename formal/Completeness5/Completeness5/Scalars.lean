@@ -10,7 +10,7 @@ import E2ECompleteness.PcsHCoset
 /-!
 # The verifier's scalars are `P5`'s polynomials (`ScalarIface`)
 
-On the deployed instance `P5` (`T' = span(β₀ … β₂₂)`, `R' = span(β₁ … β₂₂)`, the pins at `B(2k + 1)`, `γ = β₂₃`):
+On the deployed instance `P5` (`T' = span(β₀ … β₂₂)`, `R' = span(β₁ … β₂₂)`, the pins at `B(2k + 1)`, `γ = β₂₃`, the copy slot's shifted offset `γ + 1`):
 
 * `digit_prod`: `w_k = Π_{i < 2^k} (X + B(i))` (`k ≤ 24`): monic of degree `2^k`, it vanishes on the span of
   `β₀ … β_{k−1}` (a Cantor basis); so `w₂₃(s) = Z'(s)` (**`wAt5_vT'`**);
@@ -26,6 +26,7 @@ open Finset Polynomial
 open LeanVM.Parameters PcsQuotient PcsQuotient.Domain QuotientSecurity
 
 attribute [local irreducible] PcsQuotient.membershipBuilder Kc3Circuit.membershipBuild PcsQuotient.membership
+  PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5.Scalars
 
@@ -359,9 +360,13 @@ theorem pinned_cofPins (stmt : Statement) (s x : E) (hs : ∀ p ∈ pinPoints5, 
 
 /-! ## `ScalarIface` -/
 
-theorem gamma_eq : (ofK (point (2 ^ 23)) : E) = algebraMap K E P5.γ := by
-  rw [show (2 : ℕ) ^ 23 = 0 + 2 ^ 23 from rfl, Kc5Circuit.point_add_top (by norm_num),
-    E2ECompleteness.Pcs.H.point_zero, zero_add]
+theorem gamma_eq : gamma5 23 = algebraMap K E (P5.γ + 1) := by
+  have h : point (2 ^ 23) = P5.γ := by
+    rw [show (2 : ℕ) ^ 23 = 0 + 2 ^ 23 from rfl, Kc5Circuit.point_add_top (by norm_num),
+      E2ECompleteness.Pcs.H.point_zero, zero_add]
+    rfl
+  show (ofK (point (2 ^ 23) + 1) : E) = _
+  rw [h]
   rfl
 
 end PcsQuotient5.C5.Scalars
