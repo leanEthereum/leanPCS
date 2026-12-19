@@ -37,6 +37,10 @@ Soundness: membership about 126 bits as `Q/ε` (as v5z), zero knowledge at v5z's
 - Dead ends: `T` at 2^27 ([`mtsplit.md`](mtsplit.md)), XOR nets in the copy argument at 2^21 rows
   ([`mxor.md`](mxor.md)).
 
+- **The EIP draft's proof frame** ([`eipfaithful.md`](eipfaithful.md)): v5d, v5c as the PIOP contract of a leanPCS
+  proof frame (input the resolved claim and the transcript, `pcs_statement` returned, pure context): 28,936 gas
+  (374 B of frame data).
+
 **Recursion (π1 unchanged).**
 - **D8t** ([`rd8t.md`](rd8t.md)): π2's Keccak-f in rows of 8 (Θ rows = θ columns, Χ rows = χ rows), 8 fold values
   instead of 16, same 2^24 positions: −12.3K gas.

@@ -17,7 +17,10 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     [`docs/night/mgas.md`](docs/night/mgas.md)): v5z (the half domain, three claims on two commitments and the
     circuit's, **zero knowledge over plain WHIR** by masked layouts of `W` and `T` and random padding rows) with the
     copy argument's slot shifted so that three row values are revealed (`X, C, V + Y`, bound by one claim on a conic)
-    instead of four: transcript `membership-v5c`, 313 B of calldata, **27,656 gas** (35,776 before the list hash, below).
+    instead of four; since 2026-12-19 **v5d**, v5c as the PIOP contract of a leanPCS proof frame (the EIP draft's
+    model, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md)): transcript `membership-v5d`, a frame of 374 B
+    (claim 86, statement 40, transcript 248), **28,936 gas** (v5c in a frame of claims: 313 B of calldata, 27,656 gas;
+    35,776 before the list hash).
     Its masked layouts are **pruned**
     ([`docs/night/mmask.md`](docs/night/mmask.md): `W` 42 lanes of 64 nonzero, `T` 35; the proof format unchanged).
     On leanPCS as [`docs/membership/V5Z160.md`](docs/membership/V5Z160.md) has it. Its statement (the Merkle tree)
@@ -128,22 +131,22 @@ openings by what is committed; design: [`docs/membership/V5Z.md`](docs/membershi
 which v5c changes only where §0 says). It is the one membership
 prover: the earlier protocol ([`docs/membership/PROTOCOL.md`](docs/membership/PROTOCOL.md)) has no Rust left.
 
-- `crates/membership/quotient`: the circuit (`circuit::membership`), and v5c (`v5z`, transcript `membership-v5c`): its
+- `crates/membership/quotient`: the circuit (`circuit::membership`), and v5c (`v5z`, transcript `membership-v5d`, its
+  label the proof frame's resolved claim, `Statement::resolved_claim`): its
   circuit on the half domain (`half::cell_at`: v5c's placement), index, layouts (pruned masks, `pcs_claim::mask`),
   prover and Rust verifier (`v5z::verifier::reduce`); openings (`opening`): two commitments with out-of-domain answers
   (the witness `W` in its masked layout; the quotient table `T` in its kernel layout) and three one-point claims. Shared: `domain`, `ntt` (the prover's transforms: AVX-512, AVX2 or NEON lanes), `half`, `poly`
   (the prover's novel-basis kernels), `scalar` (the verifier's scalar and channel), `transcript`, `statement`. The
   `v5z::index::Index` keeps what every proof reads (σ on the quotient's coset; the `b` correction is made on `q`'s
   values, [`docs/night/mtsplit.md`](docs/night/mtsplit.md) §4).
-- `crates/membership/evm`: the verifier as EVM bytecode, run on revm with `FIELD_MUL` (10 gas), EIP-8141's
-  `FRAMEPARAM` and `FRAMEDATALOAD`, and a mock frame of PCS claims (`PcsFrame`). ABI and deployment in `v5z.rs`:
-  no selector, 312 bytes of packed arguments (two 40-byte roots), then the frame's index (one byte, so that one
-  transaction may carry several proofs, each in its own frame; 313 B); the circuit's commitment
-  (40-byte root and out-of-domain answer, as two words `root[0..32]`, `root[32..40] || ood`) is a constructor argument
-  kept in storage slots 0 and 1, which a fixed owner may change (`setIndexCommitment`). It fails closed: the named frame
-  must be a dependency verification frame whose first byte is `PCS_SCHEME`, of exactly `1 + 40` bytes
-  (`evm_link::pcs_frame_check`: `FRAMEDATALOAD` pads with zeros), and its payload `K320` of the three claims' list
-  (`W`'s, the index's, `T`'s, in order); calls with value, other calldata lengths and degenerate proofs revert.
+- `crates/membership/evm`: the verifier as the PIOP contract of a leanPCS proof frame (the EIP draft's model,
+  [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md)), run on revm with `FIELD_MUL` (10 gas) through the mock
+  `LEANPCS_VERIFIER` (`evm_link::machine::Chain::leanpcs_verifier`: EIP-8141's pure context, exact gas). ABI in
+  `v5z.rs`: the frame's `data` is `20 ‖ 64 ‖ piop ‖ y ‖ root ‖ statement (40) ‖ transcript (248)`; the contract's input
+  is the claim then the transcript (334 B); its label absorbs the whole claim; it returns `pcs_statement` of the three
+  claims (`W`'s, the index's, `T`'s), which the verifier compares with the frame's statement and the block proves. The
+  circuit's commitment is a constant of its code (no storage, no owner, no `setIndexCommitment`: one contract a
+  circuit). Input of another length, value, claim lengths other than `20, 64` and degenerate proofs revert.
 
 **leanVM proofs on the EVM, by recursion**: a leaf aggregate of leanXMSS signatures by leanVM's Keccak VM (commit
 `9d50c92a3`: leanVM `42422001` with a `SHA3` table, one Keccak-f step a row). Its commitments, openings and claims
@@ -218,6 +221,12 @@ are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s).
 | With the frame and the PCS gas | **27,656** (one frame of 41 B, the three claims' list; 5,000; floor-bound: 64 · (313 + 41) + 5,000; standard 26,729); 35,776 before the list hash | **34,376** (two frames of 41 B: π1's list, π2's; 5,000; floor-bound: 64 · (377 + 82) + 5,000; standard 31,724); 50,552 before the list hash |
 | Deployment | 4,812 B of code, 1,138,067 gas | one contract, 8,624 B of code (8,764 B at 400 signatures) |
 
+- **Membership v5d, the EIP draft's proof frame** (2026-12-19, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md);
+  the table's membership calldata and gas rows are v5c's in the frame-of-claims model): one proof frame of **374 B**
+  (claim 86: lengths 2, key 20, msg `y ‖ root` 64; statement 40; transcript 248), PIOP execution 12,055 in the pure
+  context (no `SLOAD`: the circuit's commitment in the code), the frame's `limits.execution` 14,655 (with
+  `COLD_ACCOUNT_ACCESS`), standard 25,399, floor **28,936** = 64 · 374 + 5,000 (paid); code 4,981 B, 1,129,207 gas to
+  deploy (no arguments). The prover is unchanged (the label 86 bytes instead of 64).
 - Membership verifier: openings 421.8 / 386.4 / 476.4 KiB (the bench's pinned proof) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:
   `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md),
