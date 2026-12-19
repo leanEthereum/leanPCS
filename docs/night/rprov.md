@@ -102,6 +102,26 @@ run to run with jemalloc (the range shown):
 the level-1 message and tree 1.1, `Q`'s tree, the setup and `w`; π1's phase: Flock's witness), so ≤ 4 GiB resident
 needs Flock's `a`, `b` not stored and `Q`'s stack not held whole (or π2v6's shape), and big buffers mapped at +0.4 s.
 
+### 1.4 Fourth session: trees without leaves, `Q`'s stack (`e9ddfe3d`)
+
+night-opt merged (mprov's `whir::merkle::without_leaves`); π1's and π2's `commit_words` and
+`commit_words_in_parts` build their trees without the leaf level (which `release_leaves` dropped right after
+anyway). h2, 2 interleaved runs: Low 5.21–5.31 s before, 5.24–5.36 s after; warm RSS 7.2–8.4 GB both (bimodal); with
+`PIPELINE_MMAP_BIG=64` 5.68 s and 5.79 GB. The live peak is unchanged (5.77 GB): the run's peak is π2's openings,
+where `Q`'s leaf level was already released; the gain (0.34 GB resident) is at `Q`'s commitment, which is no
+longer the peak.
+
+**`Q`'s stack never held whole: not done, and not cheap.** What reads the stack after the commitment: `P(t)` (one
+slot), and `Q`'s openings, whose lane rounds take every lane's inner products with the claim's `eq` and whose
+collapse `Σ_b c_b lane_b` and level-0 rows need every lane whole. Producing the stack tile by tile does not work:
+its slots are coefficient vectors, each the inverse transform of a column over all of `D`, and every codeword row
+of a lane depends on all of that lane's coefficients; the leaf of a row needs all 48 lanes at once (a sponge state a
+row instead is 1.7 GB). Re-deriving it at the openings from the witness means running the quotient again (about
+0.6 s on AVX2). Deriving the lane rounds from a kept codeword needs the codeword (3.2 GB) at the commitment. The
+cheap form left is to drop the stack once both of `Q`'s openings have their level-0 rows, which needs the batch
+reordered (both level-1 commitments before either's level-0 rows, holding the second's level-1 message, 0.8 GB, at
+the same time): not a gain. π2v6 (`rgas`: `Q` at `2^29` words, one claim) halves the openings' level-1 state.
+
 ## 2. What changed (commits)
 
 ### 2.1 `3c1586f0`: the memory profile, `retain:false`, fewer kept codewords
