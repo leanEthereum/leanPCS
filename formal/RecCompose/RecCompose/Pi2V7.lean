@@ -4,6 +4,7 @@
 import RecCompose.Layers
 import RecCompose.Numbers
 import RecPiop
+import RecStatement.Lemmas.Verify7
 
 /-!
 # π2v7 in the recursion: the bound, and π2's extraction from its layers
@@ -178,6 +179,14 @@ variable {D : RecDeployment}
 and their binding. -/
 structure Pi2Facts7 (D : RecDeployment) (C : Pi2Circuits D) (r : ℕ) where
   pubOf : RecSetupRoots → List E → ℕ → List E
+  core : RecSetupRoots → CoreSpec E
+  terms : RecSetupRoots → List (ℕ × LinF E)
+  pairOf : RecSetupRoots → ℕ → RecPiop.Block × ℕ
+  portOf : RecSetupRoots → ℕ → ℕ
+  spec : ∀ roots, SpecOf (core roots) (C.G roots) UniComplete.Domain.basisE (pairOf roots) (portOf roots)
+    (pubOf roots)
+  pub7 : ∀ roots, PubSide7 (core roots) (C.G roots) (pubOf roots) (terms roots) (portOf roots)
+  scale_ne : ∀ roots, (core roots).scale ≠ 0
   valid : ∀ roots, (C.G roots).Valid
   logN : ∀ roots, (C.G roots).logN = 24
   logW : ∀ roots, (C.G roots).logW = r
@@ -189,21 +198,47 @@ structure Pi2Facts7 (D : RecDeployment) (C : Pi2Circuits D) (r : ℕ) where
     (∀ γ, RecPiop.fpList ((C.G roots).limbs j) γ u = (C.G roots).pubFp γ (pubOf roots scalars) j) →
       u = pubOf roots scalars j
 
+/-- **The verifier's acceptance with true claims, concretely** (the layer's input `Acc7`): the run's inputs are the
+transcript's (`α, γ`; `t`; the `2^r` fold values, `κ'`, `σ'`; `ρ`), the one product `all` of `run7` is nonzero and the
+PCS claims hold of the candidates (`hold`, the analogue of `Pi2ClaimsHold`). -/
+def Pi2Acc7 {r : ℕ} {C : Pi2Circuits D} (Fa : Pi2Facts7 D C r)
+    (hold : RecSetupRoots → Inputs E → Stk → Stk → Prop) : Acc7 :=
+  fun roots s cW cQ _ _ c₀ c₁ vals c₂ ↦ ∃ inp : Inputs E, inp.scalars = s.2 ∧ c₀ = [inp.α, inp.γ] ∧ c₁ = [inp.t] ∧
+    vals = inp.a ++ [inp.ξ, inp.s] ∧ c₂ = [inp.ρ] ∧ inp.a.length = 2 ^ r ∧
+    ((Fa.core roots).run7 (Fa.terms roots) inp).all ≠ 0 ∧ hold roots inp cW cQ
+
 /-- **The tables' layer for π2v7**: what the candidates stand for (`RecPiop.Model7`: `W`'s polynomial with the witness
-on `V_m`, `Q`'s `H`, `A`, `G`, the setup's `σ`, `κ`), and the verifier's arithmetic: its acceptance with true claims
-(`acc7`) gives the PIOP's last state (`RecPiop.post7`), the analogue of `RecStatement.checks_claims_iff_post2`. -/
-structure Pi2Tables7 (D : RecDeployment) (C : Pi2Circuits D) {r : ℕ} (Fa : Pi2Facts7 D C r) (acc7 : Acc7) where
+on `V_m`, `Q`'s `H`, `A`, `G`, the setup's `σ`, `κ`), and the claims, true on the candidates, as the model's values
+(`RecCompose.Pi2Tables.claims`'s analogue): `Q`'s claim's value is the slots' combination at `(z_0, z_1)` with `q`'s digits'
+values `q_0(t), q_1(t)`, the setup's `κ' + ρ σ' = κ(t) + ρ σ(t)`, `W`'s fold the true one. -/
+structure Pi2Tables7 (D : RecDeployment) (C : Pi2Circuits D) {r : ℕ} (Fa : Pi2Facts7 D C r)
+    (hold : RecSetupRoots → Inputs E → Stk → Stk → Prop) where
   model : ∀ roots, RecPiop.Model7 (C.G roots) pi2Omega Stk
   witness_eval : ∀ roots (c : Stk), ∀ i < (C.G roots).N,
     ((model roots).wP c).eval (pi2Omega i) = ofK (witnessOfStk D roots c i)
-  post : ∀ roots (s : Pi2St) (cW cQ : Stk) (ow oq c₀ c₁ vals c₂ : List E), acc7 roots s cW cQ ow oq c₀ c₁ vals c₂ →
-    RecPiop.post7 (C.G roots) pi2Omega (model roots) (fun s ↦ Fa.pubOf roots s.2) s
-      [((some cW, ow), c₀), ((some cQ, oq), c₁)] (none, vals) c₂
+  claims : ∀ roots (cW cQ : Stk) (inp : Inputs E), ((Fa.core roots).run7 (Fa.terms roots) inp).all ≠ 0 →
+    hold roots inp cW cQ →
+      ∃ q0t q1t : E,
+        ((model roots).qP cQ).eval inp.t = q0t + QuotientSecurity.sq^[(C.G roots).logN] inp.t * q1t ∧
+        ((Fa.core roots).run7 (Fa.terms roots) inp).value = (Fa.core roots).scale *
+          (inp.t * ((Fa.core roots).run7 (Fa.terms roots) inp).wm⁻¹) *
+          ((1 + ((Fa.core roots).run7 (Fa.terms roots) inp).z0) * (1 + ((Fa.core roots).run7 (Fa.terms roots) inp).z1) *
+              ((model roots).hP cQ).eval inp.t +
+            ((Fa.core roots).run7 (Fa.terms roots) inp).z0 * (1 + ((Fa.core roots).run7 (Fa.terms roots) inp).z1) *
+              q0t +
+            (1 + ((Fa.core roots).run7 (Fa.terms roots) inp).z0) * ((Fa.core roots).run7 (Fa.terms roots) inp).z1 *
+              q1t +
+            ((Fa.core roots).run7 (Fa.terms roots) inp).z0 * ((Fa.core roots).run7 (Fa.terms roots) inp).z1 *
+              ((model roots).gP cQ).eval inp.t) ∧
+        inp.ξ + inp.ρ * inp.s = (model roots).setup.κP.eval inp.t + inp.ρ * (model roots).setup.σP.eval inp.t ∧
+        ((Fa.core roots).run inp).fold =
+          RecPiop.foldAt (C.G roots).logW ((model roots).fold cW inp.t) inp.ρ
 
 /-- **The copy argument's binding** (π2v7, the hazard bookkeeping `Σ_j d_j = 4`): a port's limbs that are not the public ones agree on at most `d_j` of the `γ`s
 (`0` for three limbs, `1` for four), the witness's limbs in `K`: the fingerprints are affine in `γ`, and they agree at every
 `γ` only at the public limbs (`Pi2Facts.pub_canon`). -/
-theorem hbind7_of {acc7 : Acc7} {r : ℕ} (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa acc7)
+theorem hbind7_of {hold : RecSetupRoots → Inputs E → Stk → Stk → Prop} {r : ℕ} (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r)
+    (T : Pi2Tables7 D C Fa hold)
     (roots : RecSetupRoots)
     (s : Pi2St) (c : Stk) :
     ∀ j < (C.G roots).nP,
@@ -292,17 +327,17 @@ theorem hbind7_of {acc7 : Acc7} {r : ℕ} (C : Pi2Circuits D) (Fa : Pi2Facts7 D 
 
 /-! ## The protocol -/
 
-variable {acc7 : Acc7} {r : ℕ}
+variable {hold : RecSetupRoots → Inputs E → Stk → Stk → Prop} {r : ℕ}
 
 /-- **π2v7's PIOP at the setup's circuit** (`RecPiop.piop7`). -/
-noncomputable def pi2Piop7 (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa acc7)
+noncomputable def pi2Piop7 (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa hold)
     (roots : RecSetupRoots) : Compose.Piop (pi2K7 r) Stk :=
   RecPiop.piop7 (T.model roots) (fun s ↦ Fa.pubOf roots s.2) (pi2K7 r)
     (by rw [Fa.logW roots]; rfl) (Fa.valid roots)
     (RecPiop.Points.ofCantor UniComplete.Domain.basisE) (by rw [Fa.logN roots]; norm_num) (C.d roots)
     (fun s c ↦ hbind7_of C Fa T roots s c)
 
-theorem pi2Piop7_err (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa acc7)
+theorem pi2Piop7_err (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa hold)
     (roots : RecSetupRoots) :
     ∀ j < 3, (pi2Fac j : ℝ≥0∞) * (pi2Piop7 C Fa T roots).err j ≤ pi2RoundErr7 := by
   intro j hj
@@ -320,7 +355,7 @@ theorem satisfies7_congr {G : RecPiop.Circuit E} (hV : G.Valid) {pub : ℕ → L
   ⟨satisfies_congr hV hw h.sat, fun i hi hh ↦ by rw [← hw i hi]; exact h.holes i hi hh⟩
 
 /-- **The protocol's first state is the circuit's relation, with the holes zero**, of the candidate's witness values. -/
-theorem pi2Piop7_pre (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa acc7)
+theorem pi2Piop7_pre (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa hold)
     (roots : RecSetupRoots) (s : Pi2St) (c : Stk) (m : List E) (h : (pi2Piop7 C Fa T roots).pre s [] (some c, m)) :
     (C.G roots).Satisfies7 (Fa.pubOf roots s.2) (RecCircuit.emb (witnessOfStk D roots c)) := by
   change RecPiop.pre7 (C.G roots) pi2Omega (T.model roots) (fun s ↦ Fa.pubOf roots s.2) s [] (some c, m) at h
@@ -332,23 +367,44 @@ theorem pi2Piop7_pre (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 
   rw [T.witness_eval roots c i hi]
   rfl
 
+/-- **The verifier's arithmetic gives the PIOP's last state** (`RecStatement.checks_claims_iff_post27`, the analogue of
+`pi2Piop_post`): the verifier's acceptance with true claims implies `RecPiop.post7`. -/
+theorem pi2Piop7_post (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa hold)
+    (roots : RecSetupRoots) (s : Pi2St) (cW cQ : Stk) (ow oq c₀ c₁ vals c₂ : List E)
+    (hacc : Pi2Acc7 Fa hold roots s cW cQ ow oq c₀ c₁ vals c₂) :
+    (pi2Piop7 C Fa T roots).post s [((some cW, ow), c₀), ((some cQ, oq), c₁)] (none, vals) c₂ := by
+  obtain ⟨inp, hs, rfl, rfl, rfl, rfl, ha, hall, hcl⟩ := hacc
+  have hS := Fa.spec roots
+  obtain ⟨ht, hα⟩ := run7_all_facts hS inp hall
+  obtain ⟨q0t, q1t, hq, hval, hst, hf⟩ := T.claims roots cW cQ inp hall hcl
+  have hpub : (fun s : Pi2St ↦ Fa.pubOf roots s.2) s = Fa.pubOf roots inp.scalars := by simp only [hs]
+  have key := (checks_claims_iff_post27 (hS := hS) (Fa.valid roots) (Fa.pub7 roots) inp hα (Fa.scale_ne roots)
+    (T.model roots) (fun s : Pi2St ↦ Fa.pubOf roots s.2) s hpub cW cQ (by rw [Fa.logW roots]; exact ha) q0t q1t hq
+    ht).mp ⟨hall, hval, hst, hf⟩
+  have hpost : RecPiop.post7 (C.G roots) pi2Omega (T.model roots) (fun s ↦ Fa.pubOf roots s.2) s
+      [((some cW, ow), [inp.α, inp.γ]), ((some cQ, oq), [inp.t])] (none, inp.a ++ [inp.ξ, inp.s]) [inp.ρ] := by
+    unfold RecPiop.post7
+    rw [ite_eq_right (by simp), ite_eq_right (by simp), ite_eq_left (by simp)]
+    exact ⟨cW, cQ, rfl, rfl, key.2⟩
+  exact hpost
+
 /-! ## π2's extraction -/
 
 /-- **π2v7's extraction from its layers**: the Fiat–Shamir layer (an input), the tables' layer and the circuit's facts
 give, for the experiment, that the contract's acceptance without a candidate of `W`'s committed word satisfying the
 compiled circuit's relation **with the holes zero** has probability at most `pi2Bound7 Q`. -/
-theorem pi2Extraction7_of_layers (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa acc7)
-    (X : Pi2Exp) (hfs : Pi2FsLayer7 r X acc7) (A : X.Adv) (Q : ℕ) (hQ : X.cost A Q) :
+theorem pi2Extraction7_of_layers (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa hold)
+    (X : Pi2Exp) (hfs : Pi2FsLayer7 r X (Pi2Acc7 Fa hold)) (A : X.Adv) (Q : ℕ) (hQ : X.cost A Q) :
     Pr{let z ← X.run A}[X.acc z = true ∧ ¬ ∃ w ∈ X.cands z, (C.G (X.rts z)).Satisfies7
       (Fa.pubOf (X.rts z) (X.stmt z).2) (RecCircuit.emb (witnessOfStk D (X.rts z) w))] ≤ pi2Bound7 Q :=
   hfs (pi2Piop7 C Fa T) pi2RoundErr7 (pi2Piop7_err C Fa T)
     (fun roots s c ↦ (C.G roots).Satisfies7 (Fa.pubOf roots s.2) (RecCircuit.emb (witnessOfStk D roots c)))
     (fun roots s c m hpre ↦ pi2Piop7_pre C Fa T roots s c m hpre)
-    (fun roots s cW cQ ow oq c₀ c₁ vals c₂ hacc ↦ T.post roots s cW cQ ow oq c₀ c₁ vals c₂ hacc) A Q hQ
+    (fun roots s cW cQ ow oq c₀ c₁ vals c₂ hacc ↦ pi2Piop7_post C Fa T roots s cW cQ ow oq c₀ c₁ vals c₂ hacc) A Q hQ
 
 /-- The relation with the holes zero implies π2v4's (what `Pi2Layers.extraction` states). -/
-theorem pi2Extraction7_sat (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa acc7)
-    (X : Pi2Exp) (hfs : Pi2FsLayer7 r X acc7) (A : X.Adv) (Q : ℕ) (hQ : X.cost A Q) :
+theorem pi2Extraction7_sat (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa hold)
+    (X : Pi2Exp) (hfs : Pi2FsLayer7 r X (Pi2Acc7 Fa hold)) (A : X.Adv) (Q : ℕ) (hQ : X.cost A Q) :
     Pr{let z ← X.run A}[X.acc z = true ∧ ¬ ∃ w ∈ X.cands z, (C.G (X.rts z)).Satisfies
       (Fa.pubOf (X.rts z) (X.stmt z).2) (RecCircuit.emb (witnessOfStk D (X.rts z) w))] ≤ pi2Bound7 Q :=
   (prEvent_mono _ _ _ fun _ hz ↦ ⟨hz.1, fun ⟨w, hw, hrel⟩ ↦ hz.2 ⟨w, hw, hrel.sat⟩⟩).trans

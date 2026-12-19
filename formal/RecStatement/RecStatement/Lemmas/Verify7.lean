@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. π2v7's verifier arithmetic at `t`
 -- (`docs/night/rlcvp.md` §1), the analogue of `Core.lean`'s `run` and `Lemmas/Main.lean`'s `checks_claims_iff`.
 import RecStatement.Lemmas.Push7
+import RecStatement.Lemmas.Main
 import RecPiop.Verifier7
 
 /-!
@@ -202,6 +203,83 @@ theorem checks_claims_iff7 (hS : SpecOf S G B pairOf portOf pubOf) (hV : G.Valid
     exact ⟨mul_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero hY1 hY2) hBne) ht) hcd) hch,
       (key hch hY1 hY2).mpr heq⟩
 
+/-- **The same with `RecPiop.Post27`**, for any tables' model `Mo` (π2v7): its `H`, `G` at `t` the slots' values, its `A` at
+`t` the digits' (`q_0 + w_m q_1`), the setup's `σ`, `κ`, `W`'s true fold values; the fold values `a` (`2^r` of them), `κ' =
+inp.ξ` and `σ' = inp.s` the round's message (`a ++ [κ', σ']`), `α, γ` round `0`'s, `t` round `1`'s, `ρ` round `2`'s. The setup's
+claim is `κ' + ρ σ' = κ(t) + ρ σ(t)`. -/
+theorem checks_claims_iff_post27 {St M : Type} (hS : SpecOf S G B pairOf portOf pubOf) (hV : G.Valid)
+    (hP : PubSide7 S G pubOf terms portOf) (inp : Inputs F) (hα : ∀ yl ∈ terms, inp.α + S.ω yl.1 ≠ 0)
+    (hscale : S.scale ≠ 0) (Mo : Model7 G (Heap.omega B) M) (pubOf' : St → ℕ → List F) (s : St)
+    (hpub : pubOf' s = pubOf inp.scalars) (cW cQ : M) (ha : inp.a.length = 2 ^ G.logW) (q0t q1t : F)
+    (hq : (Mo.qP cQ).eval inp.t = q0t + QuotientSecurity.sq^[G.logN] inp.t * q1t)
+    (ht : QuotientSecurity.sq^[G.logN] inp.t ≠ 0) :
+    ((S.run7 terms inp).all ≠ 0 ∧
+        (S.run7 terms inp).value = S.scale * (inp.t * (S.run7 terms inp).wm⁻¹) *
+          ((1 + (S.run7 terms inp).z0) * (1 + (S.run7 terms inp).z1) * (Mo.hP cQ).eval inp.t +
+            (S.run7 terms inp).z0 * (1 + (S.run7 terms inp).z1) * q0t +
+            (1 + (S.run7 terms inp).z0) * (S.run7 terms inp).z1 * q1t +
+            (S.run7 terms inp).z0 * (S.run7 terms inp).z1 * (Mo.gP cQ).eval inp.t) ∧
+        inp.ξ + inp.ρ * inp.s = Mo.setup.κP.eval inp.t + inp.ρ * Mo.setup.σP.eval inp.t ∧
+        (S.run inp).fold = foldAt G.logW (Mo.fold cW inp.t) inp.ρ) ↔
+      (QuotientSecurity.sq^[G.logN] inp.t ≠ 0 ∧
+        Post27 G (Heap.omega B) Mo pubOf' s cW [inp.α, inp.γ] cQ [inp.t] (inp.a ++ [inp.ξ, inp.s]) [inp.ρ]) := by
+  have key := checks_claims_iff7 hS hV hP inp ht hα hscale ((Mo.hP cQ).eval inp.t) q0t q1t ((Mo.gP cQ).eval inp.t)
+  have hfv : ∀ k < 2 ^ G.logW, foldVals (inp.a ++ [inp.ξ, inp.s]) k = inp.a.getD k 0 := by
+    intro k hk
+    unfold foldVals
+    rw [List.getD_append _ _ _ _ (by omega)]
+  have hkap : kapOf G.logW (inp.a ++ [inp.ξ, inp.s]) = inp.ξ := by
+    unfold kapOf
+    rw [List.getD_append_right _ _ _ _ (by omega), ha, Nat.sub_self]
+    rfl
+  have hsig : sigOf G.logW (inp.a ++ [inp.ξ, inp.s]) = inp.s := by
+    unfold sigOf
+    rw [List.getD_append_right _ _ _ _ (by omega), ha, show 2 ^ G.logW + 1 - 2 ^ G.logW = 1 by omega]
+    rfl
+  have hcells : cellsOf G.logW (Heap.omega B) (foldVals (inp.a ++ [inp.ξ, inp.s])) inp.t =
+      cellsOf G.logW (Heap.omega B) (fun k ↦ inp.a.getD k 0) inp.t :=
+    funext fun x ↦ cellsOf_congr G.logW (Heap.omega B) hfv inp.t x
+  have hfold : foldAt G.logW (foldVals (inp.a ++ [inp.ξ, inp.s])) inp.ρ =
+      foldAt G.logW (fun k ↦ inp.a.getD k 0) inp.ρ :=
+    Finset.sum_congr rfl fun k hk ↦ by rw [hfv k (Finset.mem_range.mp hk)]
+  unfold Post27 ag
+  simp only [List.getD_cons_zero, List.getD_cons_succ, hkap, hsig, hcells, hfold, hpub]
+  rw [← hq] at key
+  rw [run_fold hS inp]
+  constructor
+  · rintro ⟨hall, hval, hst, hf⟩
+    exact ⟨ht, hst, key.mp ⟨hall, hval⟩, hf⟩
+  · rintro ⟨-, hst, hQ, hf⟩
+    obtain ⟨hall, hval⟩ := key.mpr hQ
+    exact ⟨hall, hval, hst, hf⟩
+
+theorem phiFrac_snd (ω : ℕ → F) (gs pubs : List F) (wr : F) (ts : List (ℕ × LinF F)) :
+    (phiFrac ω gs pubs wr ts).2 = (ts.map fun yl ↦ wr + ω yl.1).prod := by
+  cases ts with
+  | nil => rfl
+  | cons yl ts =>
+    obtain ⟨y, l⟩ := yl
+    simp only [phiFrac]
+    rw [foldl_phi_snd]
+    simp
+
+/-- **The one product `all ≠ 0` carries `t ∉ V_m` and that `α` is no tag.** -/
+theorem run7_all_facts (hS : SpecOf S G B pairOf portOf pubOf) (inp : Inputs F)
+    (h : (S.run7 terms inp).all ≠ 0) :
+    QuotientSecurity.sq^[G.logN] inp.t ≠ 0 ∧ ∀ yl ∈ terms, inp.α + S.ω yl.1 ≠ 0 := by
+  have hwm : (digitsList inp.t (S.logN + 1)).getD S.logN 0 = QuotientSecurity.sq^[G.logN] inp.t := by
+    rw [digitsList_getD inp.t (by rw [hS.logN]; omega), hS.logN]
+  have e : (S.run7 terms inp).all = _ * _ * _ * (digitsList inp.t (S.logN + 1)).getD S.logN 0 *
+      (phiFrac S.ω (powersList inp.γ (S.maxGamma + 1)) inp.scalars inp.α terms).2 * _ := rfl
+  rw [e] at h
+  have h1 := left_ne_zero_of_mul h
+  have hcd := right_ne_zero_of_mul h1
+  have h2 := left_ne_zero_of_mul h1
+  have hw := right_ne_zero_of_mul h2
+  refine ⟨by rw [← hwm]; exact hw, fun yl hyl h0 ↦ hcd ?_⟩
+  rw [phiFrac_snd]
+  exact List.prod_eq_zero (List.mem_map.mpr ⟨yl, hyl, h0⟩)
+
 end Main7
 
 end RecStatement
@@ -217,3 +295,7 @@ end RecStatement
 /-- info: 'RecStatement.cFrac7' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RecStatement.cFrac7
+
+/-- info: 'RecStatement.checks_claims_iff_post27' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecStatement.checks_claims_iff_post27
