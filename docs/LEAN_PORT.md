@@ -110,7 +110,7 @@ removed; their last outputs come from git history (not committed).
 
 | writer | Lean file | state |
 |---|---|---|
-| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`, ignored) | `formal/Evm5/Evm5/Graph.lean` | the previous PCS's contract (restored 2026-12-18 after a regeneration for leanPCS broke `Evm5`; the writer now writes leanPCS's graph, so its check is ignored until `Evm5` is adapted) |
+| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`, passing since 2026-12-19: v5c's graph in the previous PCS's claim form) | `formal/Evm5/Evm5/Graph.lean` | the previous PCS's contract (restored 2026-12-18 after a regeneration for leanPCS broke `Evm5`; the writer now writes leanPCS's graph, so its check is ignored until `Evm5` is adapted) |
 | `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | leanPCS's roots and openings; the runner reads version 1's raw form: to adapt |
 | `crates/membership/quotient/examples/dump_v5z_circuit.rs` | `formal/Kc5Circuit`'s `kc5-dump-circuit` | v5z's padded wiring (current) |
 | (removed with the superseded protocol's Rust) `crates/membership/evm/src/lean.rs` | `formal/Implementation/Graph.lean`, `Implementation/Diff.lean`'s inputs | the superseded graph: 537 nodes, 39 output words, three claims (frozen, no generator left; `Evm5` imports `Implementation`) |

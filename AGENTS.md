@@ -62,7 +62,7 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
   theorems, `V5z.End.*`) and the recursion as it was on version 1 (π2v4 over π1-rec4: 32-byte roots, Keccak-256
   payloads, four-limb ports). Everything builds, `Evm5` and `V5z` included (2026-12-18, h3, every axiom check): `Evm5`'s
   `Graph.lean` is the previous PCS's contract's, and the Rust test comparing it with the deployed contract's graph
-  (`graph5_lean_is_current`) is ignored, as the recursion's (`keccak_graph_lean_is_current`) is. The night added, on
+  (`graph5_lean_is_current`) runs again since 2026-12-19: `Evm5`'s `Graph.lean` is v5c's deployed contract's graph with its claims read in the previous PCS's form (`lean5.rs`, `previous_pcs`); the recursion's (`keccak_graph_lean_is_current`) stays ignored. The night added, on
   the previous PCS's model, membership v5c end to end (with v5z's masks, not the deployed pruned ones), D8t's gadget
   and sponge, and π2v8's PIOP and end theorem at rows of 8, conditional on facts about the compiled circuit ("What is
   proved"). **The deployed code rests on tests**: v5c on
@@ -267,7 +267,7 @@ verifier arithmetic, the Fiat–Shamir layer and openings proved, the effective 
 the deployed circuit: `rec-view-check8` at rows of 8 matches `Data8` but for the fused bit+XOR units and the
 five-limb `K320` ports). The Lean builds (`Evm5` and `V5z` included, `Evm5`'s graph the previous PCS's contract's); the Rust's
 Lean-facing outputs that depend on the PCS are leanPCS's, so their checks against `formal/` are ignored
-(`graph5_lean_is_current`, `keccak_graph_lean_is_current`) and the differential runners cannot read leanPCS's
+(`keccak_graph_lean_is_current`; membership's `graph5_lean_is_current` compares v5c's graph in the previous PCS's claim form and passes) and the differential runners cannot read leanPCS's
 openings: no Lean-to-Rust test covers the current code; WhirBridge's version-1 vectors are frozen. leanPCS's openings
 are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Lean
 ([`docs/membership/V5Z160.md`](docs/membership/V5Z160.md) §9, [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md)).
@@ -505,7 +505,7 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   lean_pad_counts,lean_pi2_prover,lean_graph_keccak,lean_statement_keccak}.rs`. A change of their output must go
   with the Lean side. Since 2026-12-18 those that depend on the PCS write leanPCS's (roots, openings, `K320`), ahead
   of the Lean, which describes the previous PCS until it is adapted: the checked-in `Evm5/Evm5/Graph.lean` and the
-  leanVM line's Lean files are still version 1's, and their checks are ignored (`graph5_lean_is_current`,
+  leanVM line's Lean files are still version 1's, and their checks are ignored (membership's `graph5_lean_is_current` excepted: it passes on v5c's graph in the previous PCS's claim form;
   `keccak_graph_lean_is_current`). Since 2026-12-19 the membership ones (`dump_v5z_circuit`, `v5z_statement_vectors`,
   `lean5.rs`, `dump_circuit`) write v5c's circuit and stream, ahead of the Lean, and `crates/leanvm/rec`'s
   `tests/lean_d8_circuit.rs` writes D8t's sponge circuits on π2v8 (byte-equal to `formal/RecCircuit`'s);
