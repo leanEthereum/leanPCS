@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-import RecCircuit.D8Check
+import RecCircuit.D8Sponge
 
 /-!
 # D8t's Keccak-f: the transcribed builder run, the layout finished, the checker evaluated
@@ -34,7 +34,31 @@ def runOne (lanes : ℕ) : IO Bool := do
       tampered trace accepted: {okBad}, blocks {c.blocks.size}"
     return X.viewOk && ok && !okBad && (8 * rows == if lanes == 25 then 122880 else 121344)
 
+/-- Keccak-256's sponge over D8t: `n` message bits (constants and bit values), `lanes` lanes read. -/
+def runSponge (n lanes : ℕ) : IO Bool := do
+  let prog : BM (Circuit × View) := do
+    initD8
+    initXors
+    let mut msg : Array Bit := #[]
+    for i in [0:n] do
+      if i % 3 == 0 then msg := msg.push (.v (← fresh (if i % 2 == 0 then 1 else 0)))
+      else msg := msg.push (if i % 3 == 1 then .one else .zero)
+    let _ ← keccak256Lanes8 msg lanes
+    finish
+  match prog.run { logWidth := 3 } with
+  | .error e => IO.eprintln s!"sponge {n}: builder error: {e}"; return false
+  | .ok ((c, v), s) =>
+    let X : Ctx := ⟨c, v, denseKappa c⟩
+    let sp := s.sponges.getD 0 default
+    let ok := X.spongeOk8 s.keccaks8 sp && s.keccaks8.all X.keccakOk8
+    IO.println s!"sponge of {n} bits, {lanes} lanes: {s.keccaks8.size} permutations, rows {s.rowRegion.size}, view {X.viewOk}, \
+      spongeOk8 and keccakOk8 {ok}"
+    return X.viewOk && ok
+
 def main : IO UInt32 := do
   let a ← runOne 25
   let b ← runOne 4
-  return if a && b then 0 else 1
+  let c ← runSponge 256 4
+  let d ← runSponge 1096 4
+  let e ← runSponge 2304 17
+  return if a && b && c && d && e then 0 else 1

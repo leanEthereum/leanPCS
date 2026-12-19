@@ -114,6 +114,46 @@ def permute8 (input : Array Bit) (lanes : ℕ) : BM (Array Val) := do
   modify fun s => { s with keccaks8 := s.keccaks8.push ⟨trA, trC, trC2, trD, trB, lastPlanes⟩ }
   return a
 
+/-- **Keccak-256's sponge over D8t's Keccak-f** (`Sponge::keccak256_lanes` with `D8`): `keccak256Lanes`, its permutations
+`permute8` (their traces in `keccaks8`; the sponge's `perms` index them). -/
+def keccak256Lanes8 (message : Array Bit) (lanes : ℕ) : BM (Array Val) := do
+  need (4 ≤ lanes && lanes ≤ 17) "the digest's lanes and the rate's"
+  need (message.size % 8 == 0) "whole bytes"
+  let blocks := message.size / RATE_BITS + 1
+  let paddedLen := blocks * RATE_BITS
+  let bitOf := fun (i : ℕ) => if i < message.size then message.getD i .zero
+    else if i == message.size || i == paddedLen - 1 then Bit.one else Bit.zero
+  let mut state : Array Val := #[]
+  let mut perms : Array ℕ := #[]
+  let mut inputs : Array (Array Bit) := #[]
+  for block in [0:blocks] do
+    let mut input : Array Bit := Array.replicate 1600 .zero
+    for i in [0:RATE_BITS] do
+      let bit := bitOf (block * RATE_BITS + i)
+      if block == 0 then
+        input := input.set! i bit
+      else
+        let x ← match bit with
+          | .v v => xor (state.getD i 0) v
+          | .zero => pure (state.getD i 0)
+          | .one => do
+            let one ← fresh 1
+            xor (state.getD i 0) one
+        input := input.set! i (.v x)
+    if block > 0 then
+      for i in [RATE_BITS:1600] do
+        input := input.set! i (.v (state.getD i 0))
+    inputs := inputs.push input
+    perms := perms.push (← get).keccaks8.size
+    let read := if block + 1 == blocks then lanes else 25
+    state ← permute8 input read
+    modify fun s => { s with permutations := s.permutations + 1, planesUnmade := s.planesUnmade + (5 - (read + 4) / 5) }
+  let out := state.extract 0 (64 * lanes)
+  need (!out.contains NONE) "the lanes asked for are made"
+  let digest := out.extract 0 256
+  modify fun s => { s with sponges := s.sponges.push ⟨message, perms, inputs, digest, lanes, out⟩ }
+  return out
+
 end Builder
 
 end RecCircuit
