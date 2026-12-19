@@ -107,7 +107,7 @@ end Commute
 section Generic
 
 variable (good : List E → Prop) (c : HalfCircuit) (stmt : Statement) (cells₀ : Array K) (rc : RunCoins)
-  (Wt : Array K) (tdF : E → Option MaskKer.TData) (Tt : MaskKer.TData → Array K) (vF : E → (Fin 4 → E) × E × E)
+  (Wt : Array K) (tdF : E → Option MaskKer.TData) (Tt : MaskKer.TData → Array K) (vF : E → (Fin 3 → E) × E × E)
 
 /-- **The flag's run after the coins**, Keccak-256 a call: the index's and `W`'s commitments, `preT`, `T`'s
 commitment, `midT`, the verdict on `T`'s claim. -/

@@ -8,26 +8,27 @@ import PcsQuotient5.Index
 import PcsQuotient.Prover
 
 /-!
-# v5z's honest prover
+# v5c's honest prover
 
 `proveWithPcs5 F pcs fuel circuit stmt cells coins`, the Rust's `prove_with_randomness` then `open`
 (`docs/membership/V5Z.md` §2), with its randomness given (`RunCoins`), over a permutation `F`:
 
 1. **The columns** over `T'`, the padding rows filled (row `usedRows + k`'s `X, Y, C` from `pad k`, `V` the gate's):
-   `ũ` at position `j` is cell `2j`, `ṽ` cell `2j + 1`; their coefficients (`n'` each, `ũ`'s first) are `W`'s data,
+   `ũ` at position `j` is cell `cellAt j 0`, `ṽ` cell `cellAt j 1` (row `r`'s `X, Y, C, V` are `ũ(y), ṽ(y), ṽ(y + 1),
+   ũ(y + 1)`, `y = point(2r)`); their coefficients (`n'` each, `ũ`'s first) are `W`'s data,
    in the `h, a` layout (`MaskHA.embed`, `m + 2` variables); committed and sent; `α` drawn.
-2. **`h` on `T'`**: `(ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)`, `S_u = y + σ_u`, `S_v = y + γ + σ_v`,
-   `D_u = (α + y)(α + σ_u)`, `D_v = (α + y + γ)(α + σ_v)`; its coefficients (`n'`).
+2. **`h` on `T'`**: `(ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)`, `ṽ⁺(y) = ṽ(y + 1)`, `S_u = y + σ_u`,
+   `S_v = y + 1 + γ + σ_v`, `D_u = (α + y)(α + σ_u)`, `D_v = (α + y + 1 + γ)(α + σ_v)`; its coefficients (`n'`).
 3. **`q`** on the coset `β_m + span(β₀ … β_{m−1})` (`2n'` points, where `deg q < 2n'` makes it exact):
-   `(h D_u D_v + ũ S_u D_v + ṽ S_v D_u + Y³ [(Z'/Z_{P'})(ũ + v) D_v + Z_{R'}(x + 1) G]) / Z'`,
-   `G = ṽ(x) + ṽ(x + 1) + ũ(x + 1) + ũ(x) ũ(x + 1)`; its coefficients. **The `b` correction**: `D_u D_v`'s
+   `(h D_u D_v + ũ S_u D_v + ṽ⁺ S_v D_u + Y³ [(Z'/Z_{P'})(ũ + v) D_v + Z_{R'}(x + 1) G]) / Z'`,
+   `G = ṽ(x) + ũ(x + 1) + ṽ(x + 1) + ũ(x) ṽ(x + 1)`; its coefficients. **The `b` correction**: `D_u D_v`'s
    coefficients on the same coset (`X_{2n'} = 1` there, so its top coefficient `c_u c_v` lands on coefficient `0`
    and is taken back), `b = q_{n'} / ((D_u D_v)_{n'} + c_u c_v)`, `q ← q + b D_u D_v` (coefficient `2n'`:
    `b c_u c_v`). Then `A₀ = q`'s low half, `A₁ = div_x(Q_h) + q_{2n'}` (`Q_h` the high half with `q_{2n'}` added at
    `0`), `B₀ = mul_x(h)`, `B₁ = b`.
 4. **`T`** in the kernel layout (`MaskKer.embed`, `m + 4` variables); committed and sent; `s` drawn.
-5. **The values**: `X, C = ũ(s), ũ(s + 1)`, `Y, V = ṽ(s), ṽ(s + 1)` (each column's even and odd coefficients at
-   `w₁(s) … w_{h−1}(s)`), `next_u, next_v = σ_u(s), σ_v(s)`; `c₀, c₂₃, r` drawn.
+5. **The values**: `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` (each column's even and odd coefficients at
+   `w₁(s) … w_{h−1}(s)`), `next_u, next_v = σ_u(s), σ_v(s)`; `t, r` drawn.
 6. **The openings** (`v5z::verifier::open`): `W`'s and `T`'s through `pcs`, the index's by WHIR
    (`proveClaimWith`).
 
@@ -57,12 +58,13 @@ def padCells (c : HalfCircuit) (cells₀ : Array K) (coins : RunCoins) : Array K
       | _ => y + cc + x * cc
     else cells₀.getD i.val 0
 
-/-- **The columns' coefficients** `ũ`, `ṽ` over `T'` (`n'` each): `W`'s data. -/
+/-- **The columns' coefficients** `ũ`, `ṽ` over `T'` (`n'` each): `W`'s data. Row `r`'s `X, Y, C, V` are
+`ũ[2r], ṽ[2r], ṽ[2r + 1], ũ[2r + 1]` (`cellAt`). -/
 def columnCoeffs (c : HalfCircuit) (cells : Array K) : Array K × Array K :=
   let h := c.cellVars - 1
   let np := 2 ^ h
-  (coefficients h 0 (Array.ofFn (n := np) fun j ↦ cells.getD (2 * j.val) 0),
-   coefficients h 0 (Array.ofFn (n := np) fun j ↦ cells.getD (2 * j.val + 1) 0))
+  (coefficients h 0 (Array.ofFn (n := np) fun j ↦ cells.getD (cellAt j.val 0) 0),
+   coefficients h 0 (Array.ofFn (n := np) fun j ↦ cells.getD (cellAt j.val 1) 0))
 
 /-- **`W`** (`masked_witness`): `ũ`'s then `ṽ`'s coefficients in the `h, a` layout, `2^(m+2)` words. -/
 def witnessTable5 (uC vC : Array K) (coins : RunCoins) : Array K := MaskHA.embed (uC ++ vC) coins.maskW
@@ -70,15 +72,16 @@ def witnessTable5 (uC vC : Array K) (coins : RunCoins) : Array K := MaskHA.embed
 /-- `(α + a)(α + b)`. -/
 def pairD (α : E) (a b : K) : E := (α + ofK a) * (α + ofK b)
 
-/-- **`h`'s coefficients** (step 2): `(ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'`, then the transform. -/
+/-- **`h`'s coefficients** (step 2): `(ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)` on `T'` (`ṽ⁺(y) = ṽ(y + 1)`), then the
+transform. -/
 def hCoeffs (c : HalfCircuit) (cells : Array K) (α : E) : Array E :=
   let h := c.cellVars - 1
   let np := 2 ^ h
-  let gamma := point np
+  let gamma := point np + 1
   let (su, sv) := c.sigmaVals
   let vals : Array E := Array.ofFn (n := np) fun j ↦
     let y := point j.val
-    let (u, v) := (cells.getD (2 * j.val) 0, cells.getD (2 * j.val + 1) 0)
+    let (u, v) := (cells.getD (cellAt j.val 0) 0, cells.getD (cellAt (j.val ^^^ 1) 1) 0)
     let (s1, s2) := (su.getD j.val 0, sv.getD j.val 0)
     let du := pairD α y s1
     let dv := pairD α (y + gamma) s2
@@ -97,7 +100,7 @@ def quotientRaw (c : HalfCircuit) (stmt : Statement) (_cells : Array K) (uC vC :
   let h := m - 1
   let np := 2 ^ h
   let n := 2 * np
-  let gamma := point np
+  let gamma := point np + 1
   let offset := cosetOffset m
   let (suC, svC) := c.sigmaCoeffs
   let uX : Array K := values m offset (padTo uC n)
@@ -117,9 +120,9 @@ def quotientRaw (c : HalfCircuit) (stmt : Statement) (_cells : Array K) (uC vC :
     let zp := (chain x m).getD h 0
     let rho := zp * (pinPoints5.foldl (fun acc p ↦ acc * (x + p)) 1)⁻¹
     let pin := rho * (u + pinInterpolantAt anchors x)
-    let g := v + v1 + u1 + u * u1
+    let g := v + u1 + v1 + u * v1
     let zr1 := evalLinearized tau (x + 1)
-    let copy := hX.getD i.val 0 * (du * dv) + dv * ofK (u * (x + s1)) + du * ofK (v * (x + gamma + s2))
+    let copy := hX.getD i.val 0 * (du * dv) + dv * ofK (u * (x + s1)) + du * ofK (v1 * (x + gamma + s2))
     ((copy + y3 * (dv * ofK pin + ofK (zr1 * g))) * ofK zp⁻¹, du * dv)
   let qC := coefficients m offset (parts.map (·.1))
   let ddC := coefficients m offset (parts.map (·.2))
@@ -149,8 +152,8 @@ def tableData (np : ℕ) (qC ddC hC : Array E) (top : K) : Option MaskKer.TData 
       let ps : Array (Array K) := #[limbs b0 0, limbs b0 1, limbs b0 2]
       some ⟨fun l ↦ qs.getD l #[], fun l ↦ ps.getD l #[], fun l ↦ limbOf b l⟩
 
-/-- **The values at `s`** (step 5): `X, C, Y, V` and `next_u, next_v`. -/
-def valuesAt5 (c : HalfCircuit) (uC vC : Array K) (s : E) : (Fin 4 → E) × E × E :=
+/-- **The values at `s`** (step 5): `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` and `next_u, next_v`. -/
+def valuesAt5 (c : HalfCircuit) (uC vC : Array K) (s : E) : (Fin 3 → E) × E × E :=
   let h := c.cellVars - 1
   let digits := (digitsOf s h).take h
   let (suC, svC) := c.sigmaCoeffs
@@ -158,9 +161,9 @@ def valuesAt5 (c : HalfCircuit) (uC vC : Array K) (s : E) : (Fin 4 → E) × E �
     let a := novelEval coeffs 0 2 (digits.drop 1)
     let b := novelEval coeffs 1 2 (digits.drop 1)
     (a + s * b, a + (s + 1) * b)
-  let (x, cc) := pair uC
-  let (y, v) := pair vC
-  (![x, cc, y, v], novelEval suC 0 1 digits, novelEval svC 0 1 digits)
+  let (x, v) := pair uC
+  let (y, cc) := pair vC
+  (![x, cc, v + y], novelEval suC 0 1 digits, novelEval svC 0 1 digits)
 
 /-! ### The prover -/
 

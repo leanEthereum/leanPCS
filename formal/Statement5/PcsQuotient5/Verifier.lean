@@ -6,7 +6,7 @@ import PcsQuotient5.Reduction
 import PcsQuotient.Verifier
 
 /-!
-# v5z's verifier
+# v5c's verifier
 
 **The proof** (`Proof5`): the reduction's proof (`V5zCore.ReductionProof5`) and three plain WHIR openings, one a
 claim (`PcsQuotient.Openings`): the witness claim on `W`, the wiring claim on the index, the copy claim on `T`, in the

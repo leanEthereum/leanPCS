@@ -1,16 +1,16 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/EndToEnd/Soundness/PcsSetup.lean` of this repository (`wcol`, `colEval_wcol`,
--- `setupPcs_eq`) to v5z's index (the deployed half circuit's wiring table, `σ_u`'s then `σ_v`'s coefficients).
+-- `setupPcs_eq`) to v5c's index (the deployed half circuit's wiring table, `σ_u`'s then `σ_v`'s coefficients).
 import Soundness5.VH
 import Soundness.PcsSetup
 
 /-!
-# v5z's index commitment
+# v5c's index commitment
 
 * `wiringTable5_size`: the deployed half circuit's wiring table has `2^24` words (`σ_u`'s and `σ_v`'s `2^23`
   coefficients each), with no hypothesis;
 * `wcol5`: that table as a column of `24` variables; **`colEval_wcol5`**: its polynomial is the table's;
-* **`setupPcs_eq5`**: `SoundPcs`'s setup of `wcol5` is v5z's setup with Keccak-256 a call
+* **`setupPcs_eq5`**: `SoundPcs`'s setup of `wcol5` is v5c's setup with Keccak-256 a call
   (`PcsKS5.VH.setupWithH5 callKeccak256`), its tree's root as bytes and its out-of-domain answer.
 -/
 
@@ -48,7 +48,7 @@ theorem colEval_wcol5 (z : List E) (hz : z.length = 24) :
   rw [colFn_wcol5]
   rfl
 
-/-- **`SoundPcs`'s setup of the index's column is v5z's setup**, its tree's root as bytes and its out-of-domain
+/-- **`SoundPcs`'s setup of the index's column is v5c's setup**, its tree's root as bytes and its out-of-domain
 answer. -/
 theorem setupPcs_eq5 :
     setupPcs wcol5 = (fun x : LeanVM.Prover.Tree × PcsQuotient.Commitment => (toB x.2.root, x.2.ood)) <$>

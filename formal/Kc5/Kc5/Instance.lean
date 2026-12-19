@@ -18,7 +18,7 @@ namespace Kc5
 
 open V5zCore.Kc5 (Cell Params)
 
-variable {K : Type*} [Field K] [DecidableEq K]
+variable {K : Type*} [Field K] [DecidableEq K] [CharP K 2]
 
 /-- **The positions are distinct**: `y_r + j` determines `r` and `j`. -/
 theorem pos_injective (P : Params K) {r r' : P.R'} {j j' : Fin 2} (h : pos P r j = pos P r' j') :

@@ -84,10 +84,9 @@ def simulatorG (o : SimOps m) (c : HalfCircuit) (stmt : Statement) : m (Option P
   let (s, _) ← ch.squeezeWith o.F
   let x ← o.coin
   let cc ← o.coin
-  let y ← o.coin
-  let v ← o.coin
+  let sv ← o.coin
   let (_, nextU, nextV) := valuesAt5 c #[] #[] s
-  let proof : ReductionProof5 := ⟨wS, tS, ![x, cc, y, v], nextU, nextV⟩
+  let proof : ReductionProof5 := ⟨wS, tS, ![x, cc, sv], nextU, nextV⟩
   let some r ← reduceWith5 o.F c.logRows index stmt proof | return none
   let some oW ← simOpenG o hW r.commitments.witness r.claims.witness | return none
   let some oσ ← proveClaimWith o.F nonceFuel indexTree sigmaHat index r.claims.wiring | return none
@@ -156,7 +155,7 @@ theorem simulatorG_hom (c : HalfCircuit) (stmt : Statement) :
     dsimp only
     refine bind_congr fun ⟨s, ch''⟩ ↦ ?_
     dsimp only
-    refine bind_congr fun x ↦ bind_congr fun cc ↦ bind_congr fun y ↦ bind_congr fun v ↦ bind_congr fun r ↦ ?_
+    refine bind_congr fun x ↦ bind_congr fun cc ↦ bind_congr fun y ↦ bind_congr fun r ↦ ?_
     rcases r with _ | r
     · simp only [φ.app_pure]
     · simp only [φ.app_bind, simOpenG_hom]

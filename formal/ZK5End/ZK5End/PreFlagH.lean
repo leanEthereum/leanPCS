@@ -101,7 +101,7 @@ theorem embed_eq_honestT (dt : MaskKer.TData) (coins : Coins5) :
   rw [circuit5_eq_hc5, Accept5.hc5_cellVars]
   rfl
 
-theorem revG5_value (stmt : Statement) (w : Secret) (coins : Coins5) (j : Fin 4) (s : E) :
+theorem revG5_value (stmt : Statement) (w : Secret) (coins : Coins5) (j : Fin 3) (s : E) :
     revG5 stmt w coins (.value j s) = (honestVals w coins s).1 j := rfl
 
 theorem valuesAt5_pub (w : Secret) (coins : Coins5) (s : E) :
@@ -120,11 +120,15 @@ theorem badWT_false (hW : C5.WiringCheck5) {stmt : Statement} {w : Secret} (hrel
       ⟨.of cw, .of ct, (honestVals w coins (challengeOf s₂)).1, (honestVals w coins (challengeOf s₂)).2.1,
         (honestVals w coins (challengeOf s₂)).2.2⟩ = some r) :
     badWT goodW goodT stmt w coins (challengeOf s₁) cw ct r = false := by
-  obtain ⟨c0, c23, r', hred⟩ := Accept5.reduce5_core H stmt index cw ct s₀ s₁ s₂
+  obtain ⟨t, r', hred⟩ := reduce5_core' H stmt index cw ct s₀ s₁ s₂
     (honestVals w coins (challengeOf s₂)).1 (honestVals w coins (challengeOf s₂)).2.1
     (honestVals w coins (challengeOf s₂)).2.2 h₀ h₁ h₂
   obtain ⟨dt, hdt, hcl⟩ := honestClaims5_end hW stmt w hrel coins _ hα
-  obtain ⟨cl, hcl', hWc, -, hTc⟩ := hcl _ hs c0 c23 r'
+  have hne : 1 + t + challengeOf s₂ ≠ 0 := by
+    intro h1
+    rw [hred, claimsAt5_eq_none_of h1, Option.map_none] at hr
+    exact absurd hr (by simp)
+  obtain ⟨cl, hcl', hWc, -, hTc⟩ := hcl _ hs t r' hne
   have hlen := Accept5.claimsAt5_lengths hcl'
   rw [hred, hcl', Option.map_some] at hr
   have hr' : r = ⟨⟨cw, ct⟩, cl⟩ := (Option.some.inj hr).symm
@@ -133,8 +137,8 @@ theorem badWT_false (hW : C5.WiringCheck5) {stmt : Statement} {w : Secret} (hrel
   have hcW : r.claims.witness = cl.witness := by rw [hr']
   have hcT : r.claims.copy = cl.copy := by rw [hr']
   have hK' : ¬ MaskBad.InK K (challengeOf s₂) := hK
-  have hgW : goodW cl.witness.point := goodW_goodW stmt _ _ _ _ _ _ _ _ cl hcl' hK'
-  have hgT : goodT cl.copy.point := goodT_goodT stmt _ _ _ _ _ _ _ _ cl hcl' hK'
+  have hgW : goodW cl.witness.point := goodW_goodW stmt _ _ _ _ _ _ _ _ hcl' hK'
+  have hgT : goodT cl.copy.point := goodT_goodT stmt _ _ _ _ _ _ _ _ hcl' hK'
   have hcpW : clampN 26 cl.witness = cl.witness := clampN_of_le (by rw [hlen.1, Accept5.hc5_cellVars])
   have hcpT : clampN 28 cl.copy = cl.copy := clampN_of_le (by rw [hlen.2.2, Accept5.hc5_cellVars])
   have hl : ¬ V5zCore.tLayout.n < cl.copy.point.length := by
@@ -218,9 +222,9 @@ theorem startWith_id (F : KeccakState → KeccakState) (lbl : List UInt8) :
     Chain.startWith (m := Id) F lbl = ⟨keccak256With (m := Id) F lbl, []⟩ := rfl
 
 theorem vals_honest (stmt : Statement) (w : Secret) (coins : Coins5) (s : E) :
-    ![revG5 stmt w coins (.value 0 s), revG5 stmt w coins (.value 1 s), revG5 stmt w coins (.value 2 s),
-      revG5 stmt w coins (.value 3 s)] = (honestVals w coins s).1 := by
-  rw [revG5_value, revG5_value, revG5_value, revG5_value]
+    ![revG5 stmt w coins (.value 0 s), revG5 stmt w coins (.value 1 s), revG5 stmt w coins (.value 2 s)] =
+      (honestVals w coins s).1 := by
+  rw [revG5_value, revG5_value, revG5_value]
   exact vals_eta _
 
 /-- **The phase's runs, step by step** (any circuit `c`, any answers `g`): where the prover goes on past `α`, the run
@@ -240,7 +244,7 @@ theorem phase_support (c : HalfCircuit) (stmt : Statement) (g : Rev5 → E) (s :
       (ps, z.2) ∈ support (((pα.2.absorbCommitment (CommitmentScalars.of ⟨pT.root, g (.oodT pα.1 pT.z)⟩)).squeezeWith
         simPerm).run s5) ∧
       z.1 = ⟨ix.1, ix.2, pW, g (.oodW pW.z), pα.1, some (pT, g (.oodT pα.1 pT.z), ps.1,
-        ![g (.value 0 ps.1), g (.value 1 ps.1), g (.value 2 ps.1), g (.value 3 ps.1)])⟩ := by
+        ![g (.value 0 ps.1), g (.value 1 ps.1), g (.value 2 ps.1)])⟩ := by
   simp only [phaseProg5, RProg.interp, interp_ite, pure_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨ix, s1⟩, h1, ⟨pW, s2⟩, h2, ⟨ch, s3⟩, h3, ⟨pα, s4⟩, h4, hz⟩ := hz
   split_ifs at hz with hd

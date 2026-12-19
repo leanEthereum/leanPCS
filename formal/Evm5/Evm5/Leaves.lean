@@ -1,12 +1,12 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- `formal/Implementation/Leaves.lean` for v5z's graph and calldata.
+-- `formal/Implementation/Leaves.lean` for v5c's graph and calldata.
 import Evm5.Calldata
 import Implementation.Leaves
 
 /-!
-# v5z's leaves on calldata
+# v5c's leaves on calldata
 
-On the calldata of a statement and a v5z proof (`calldata`), with the deployed Keccak-256 and the circuit's
+On the calldata of a statement and a v5c proof (`calldata`), with the deployed Keccak-256 and the circuit's
 commitment in storage (`Implementation.deployed`), the graph's leaves are the Statement's (`leafOK_calldata`, against
 `chainVals`): the statement's eight words, the roots' halves, the out-of-domain answers and the other scalars, the
 transcript's states (`values_seed`, the hashes) and challenges (the `low` nodes), byte for byte.
@@ -51,10 +51,9 @@ theorem node_facts :
     nodes[16]? = some (.root 2) ∧ nodes[17]? = some (.root 3) ∧ nodes[18]? = some (.input 1) ∧
     nodes[19]? = some (.hash 14 [16, 17, 18]) ∧ nodes[20]? = some (.low 19) ∧
     nodes[21]? = some (.input 2) ∧ nodes[22]? = some (.input 3) ∧ nodes[23]? = some (.input 4) ∧
-    nodes[24]? = some (.input 5) ∧ nodes[25]? = some (.input 6) ∧ nodes[26]? = some (.input 7) ∧
-    nodes[27]? = some (.hash 19 [21, 22, 23, 24, 25, 26]) ∧ nodes[28]? = some (.low 27) ∧
-    nodes[29]? = some (.hash 27 []) ∧ nodes[30]? = some (.low 29) ∧
-    nodes[31]? = some (.hash 29 []) ∧ nodes[32]? = some (.low 31) := by
+    nodes[24]? = some (.input 5) ∧ nodes[25]? = some (.input 6) ∧
+    nodes[26]? = some (.hash 19 [21, 22, 23, 24, 25]) ∧ nodes[27]? = some (.low 26) ∧
+    nodes[28]? = some (.hash 26 []) ∧ nodes[29]? = some (.low 28) := by
   decide +kernel
 
 theorem node_statement : ∀ k < 8, nodes[k + 3]? = some (.statement k) := by decide +kernel
@@ -75,10 +74,10 @@ local notation "CD" => cdOf stmt p frame rw rt
 
 local notation "E0" => deployed index CD
 
-theorem length_scalars : ((scalarsOf p).flatMap elementBytes).length = 192 := by
+theorem length_scalars : ((scalarsOf p).flatMap elementBytes).length = 168 := by
   simp [scalarsOf, length_elementBytes, List.ofFn_succ]
 
-theorem length_CD : (CD).length = 321 := by
+theorem length_CD : (CD).length = 297 := by
   simp [cdOf, length_digestBytes, scalarsOf, length_elementBytes, List.ofFn_succ]
 
 theorem wellFormed_CD : WellFormed CD := by
@@ -98,10 +97,10 @@ theorem roots_slice (j : ℕ) (hj : j < 2) :
   rw [cdOf, drop_append_add (length_head stmt) (32 * j)]
   exact flatMap_chunk digestBytes 32 length_digestBytes _ j (by simpa using hj) _
 
-theorem scalarsOf_length : (scalarsOf p).length = 8 := by
+theorem scalarsOf_length : (scalarsOf p).length = 7 := by
   simp [scalarsOf]
 
-theorem scalars_slice (i : ℕ) (hi : i < 8) :
+theorem scalars_slice (i : ℕ) (hi : i < 7) :
     ((CD).drop (128 + 24 * i)).take 24 =
       elementBytes ((scalarsOf p)[i]'(by rw [scalarsOf_length]; omega)) := by
   rw [cdOf, show 128 + 24 * i = 64 + (64 + 24 * i) by ring, drop_append_add (length_head stmt),
@@ -132,7 +131,7 @@ theorem vals_stmt (k : ℕ) (hk : k < 8) : (VS).getD (k + 3) 0 = W (ofK (stmt.wo
   rw [show (2 : ℕ) ^ 192 = 256 ^ ((((CD).drop (8 * k)).take 32).length - 8) by rw [h32]; norm_num,
     beNat_take_div _ _ (by omega), List.take_take, Nat.min_eq_left (by omega)]
 
-theorem vals_input (i : ℕ) (hi : i < 8) (n : ℕ) (hn : nodes[n]? = some (.input i)) :
+theorem vals_input (i : ℕ) (hi : i < 7) (n : ℕ) (hn : nodes[n]? = some (.input i)) :
     (VS).getD n 0 = W ((scalarsOf p)[i]'(by rw [scalarsOf_length]; omega)) := by
   have hl := length_CD stmt p frame rw rt
   rw [values_input E0 hn]
@@ -154,7 +153,7 @@ theorem vals_root (j : ℕ) (hj : j < 2) (n : ℕ) (hn : nodes[n]? = some (.root
     show half (cdWord (CD) (64 + 32 * ((2 * j + 1) / 2))) (2 * j + 1) = _
     rw [show (2 * j + 1) / 2 = j by omega, hw, half, if_neg (by omega), beNat_bot _ (length_digestBytes _)]
 
-theorem ofFn_vals : List.ofFn p.vals = [p.vals 0, p.vals 1, p.vals 2, p.vals 3] := by
+theorem ofFn_vals : List.ofFn p.vals = [p.vals 0, p.vals 1, p.vals 2] := by
   simp [List.ofFn_succ]
 
 variable {p rw rt} in
@@ -166,14 +165,13 @@ theorem vals_leaves (hw : rootOfHalves p.witness.root = some rw) (ht : rootOfHal
     (VS).getD 13 0 = W p.witness.ood ∧
     (VS).getD 16 0 = W p.table.root.1 ∧ (VS).getD 17 0 = W p.table.root.2 ∧ (VS).getD 18 0 = W p.table.ood ∧
     (VS).getD 21 0 = W (p.vals 0) ∧ (VS).getD 22 0 = W (p.vals 1) ∧
-    (VS).getD 23 0 = W (p.vals 2) ∧ (VS).getD 24 0 = W (p.vals 3) ∧
-    (VS).getD 25 0 = W p.nextU ∧ (VS).getD 26 0 = W p.nextV ∧
+    (VS).getD 23 0 = W (p.vals 2) ∧
+    (VS).getD 24 0 = W p.nextU ∧ (VS).getD 25 0 = W p.nextV ∧
     (VS).getD 15 0 = W (challengeOf (s.getD 1 default)) ∧ (VS).getD 20 0 = W (challengeOf (s.getD 2 default)) ∧
-    (VS).getD 28 0 = W (challengeOf (s.getD 3 default)) ∧ (VS).getD 30 0 = W (challengeOf (s.getD 4 default)) ∧
-    (VS).getD 32 0 = W (challengeOf (s.getD 5 default)) := by
+    (VS).getD 27 0 = W (challengeOf (s.getD 3 default)) ∧ (VS).getD 29 0 = W (challengeOf (s.getD 4 default)) := by
   intro s
-  obtain ⟨n0, n11, n12, n13, n14, n15, n16, n17, n18, n19, n20, n21, n22, n23, n24, n25, n26, n27, n28, n29,
-    n30, n31, n32⟩ := node_facts
+  obtain ⟨n0, n11, n12, n13, n14, n15, n16, n17, n18, n19, n20, n21, n22, n23, n24, n25, n26, n27, n28,
+    n29⟩ := node_facts
   have r0 := vals_root index stmt p frame rw rt 0 (by norm_num) 11 n11 12 n12
   have r1 := vals_root index stmt p frame rw rt 1 (by norm_num) 16 n16 17 n17
   simp only [List.getElem_cons_zero, List.getElem_cons_succ] at r0 r1
@@ -186,32 +184,30 @@ theorem vals_leaves (hw : rootOfHalves p.witness.root = some rw) (ht : rootOfHal
   have i4 := vals_input index stmt p frame rw rt 4 (by norm_num) 23 n23
   have i5 := vals_input index stmt p frame rw rt 5 (by norm_num) 24 n24
   have i6 := vals_input index stmt p frame rw rt 6 (by norm_num) 25 n25
-  have i7 := vals_input index stmt p frame rw rt 7 (by norm_num) 26 n26
   have hv := ofFn_vals p
   simp only [scalarsOf, hv, List.cons_append, List.nil_append, List.getElem_cons_zero, List.getElem_cons_succ]
-    at i0 i1 i2 i3 i4 i5 i6 i7
+    at i0 i1 i2 i3 i4 i5 i6
   have hH : (E0).H = keccakBytes := rfl
   have v0 := vals_seed index stmt p frame rw rt
   have v14 := values_hash_st hH n14 v0 (ys := [p.witness.root.1, p.witness.root.2, p.witness.ood])
     (by simp only [List.map_cons, List.map_nil, r0.1, r0.2, i0, b0.1, b0.2])
   have v19 := values_hash_st hH n19 v14 (ys := [p.table.root.1, p.table.root.2, p.table.ood])
     (by simp only [List.map_cons, List.map_nil, r1.1, r1.2, i1, b1.1, b1.2])
-  have v27 := values_hash_st hH n27 v19 (ys := List.ofFn p.vals ++ [p.nextU, p.nextV])
+  have v26 := values_hash_st hH n26 v19 (ys := List.ofFn p.vals ++ [p.nextU, p.nextV])
     (by
       rw [hv]
-      simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, i2, i3, i4, i5, i6, i7])
-  have v29 := values_hash_st hH n29 v27 (ys := []) rfl
-  have v31 := values_hash_st hH n31 v29 (ys := []) rfl
+      simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, i2, i3, i4, i5, i6])
+  have v28 := values_hash_st hH n28 v26 (ys := []) rfl
   refine ⟨r0.1.trans b0.1.symm, r0.2.trans b0.2.symm, i0, r1.1.trans b1.1.symm, r1.2.trans b1.2.symm, i1,
-    i2, i3, i4, i5, i6, i7, values_low_st n15 v14, values_low_st n20 v19, values_low_st n28 v27,
-    values_low_st n30 v29, values_low_st n32 v31⟩
+    i2, i3, i4, i5, i6, values_low_st n15 v14, values_low_st n20 v19, values_low_st n27 v26,
+    values_low_st n29 v28⟩
 
 variable {p rw rt} in
 theorem leafOK_calldata (hw : rootOfHalves p.witness.root = some rw) (ht : rootOfHalves p.table.root = some rt) :
     LeafOK E0 (chainVals index stmt p) := by
-  obtain ⟨-, -, -, -, -, -, x, c, y, v, nu, nv, cα, cs, c0, c23, cr⟩ := vals_leaves index stmt frame hw ht
-  refine ⟨fun k hk => ?_, elem_of_word cα, elem_of_word cs, elem_of_word x, elem_of_word c, elem_of_word y,
-    elem_of_word v, elem_of_word nu, elem_of_word nv, elem_of_word c0, elem_of_word c23, elem_of_word cr⟩
+  obtain ⟨-, -, -, -, -, -, x, c, sm, nu, nv, cα, cs, ct, cr⟩ := vals_leaves index stmt frame hw ht
+  refine ⟨fun k hk => ?_, elem_of_word cα, elem_of_word cs, elem_of_word x, elem_of_word c, elem_of_word sm,
+    elem_of_word nu, elem_of_word nv, elem_of_word ct, elem_of_word cr⟩
   have hs : leaves₀.s.getD k 0 = k + 3 := by
     simp only [leaves₀]
     interval_cases k <;> rfl

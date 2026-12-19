@@ -8,7 +8,8 @@ import PcsQuotient5.Half
 # v5z's index
 
 What depends on the circuit alone (`v5z/index.rs`): the wiring's two half polynomials `σ_u`, `σ_v` (degree `< n'`),
-`σ_u(y)` the label of the successor of the `ũ`-cell at `y ∈ T'`, `σ_v(y)` the `ṽ`-cell's. **The committed table**
+`σ_u(y)` the label of the successor of the `ũ`-cell at `y ∈ T'`, `σ_v(y)` that of the `ṽ`-cell at `y + 1` (the copy
+slot at `y`, v5c). **The committed table**
 (`wiringTable5`) is their coefficients in the novel basis, `σ_u`'s then `σ_v`'s (`2^m` words, `m` variables, the top
 one choosing `σ_v`); its root and out-of-domain answer are the verifier's index commitment (`indexCommitmentWith5`).
 The prover's other precomputations (the values on the quotient's coset, `D_u D_v`'s coefficients, `Z'/Z_{P'}`) are
@@ -25,13 +26,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol PcsQuotient PcsQuotient.
 /-- The cells' variables, `m = logRows + 2`. -/
 def HalfCircuit.cellVars (c : HalfCircuit) : ℕ := c.logRows + 2
 
-/-- **`σ_u`, `σ_v` on `T'`** (`su_vals`, `sv_vals`): at position `j < n'`, the label of the successor of cell `2j`
-(`ũ`), of cell `2j + 1` (`ṽ`). -/
+/-- **`σ_u`, `σ_v` on `T'`** (`su_vals`, `sv_vals`): at position `j < n'`, the label of the successor of the `ũ`-cell
+at `j` (`cellAt j 0`), of the `ṽ`-cell at `j + 1` (`cellAt (j ^^^ 1) 1`: the copy slot's second cell). -/
 def HalfCircuit.sigmaVals (c : HalfCircuit) : Array K × Array K :=
   let n := 2 ^ c.cellVars
   let np := n / 2
-  (Array.ofFn (n := np) fun j ↦ halfLabel (c.sigma.getD (2 * j.val) 0) n,
-   Array.ofFn (n := np) fun j ↦ halfLabel (c.sigma.getD (2 * j.val + 1) 0) n)
+  (Array.ofFn (n := np) fun j ↦ halfLabel (c.sigma.getD (cellAt j.val 0) 0) n,
+   Array.ofFn (n := np) fun j ↦ halfLabel (c.sigma.getD (cellAt (j.val ^^^ 1) 1) 0) n)
 
 /-- **`σ_u`, `σ_v`'s coefficients** in the novel basis over `T'` (`su_c`, `sv_c`; `n'` each). -/
 def HalfCircuit.sigmaCoeffs (c : HalfCircuit) : Array K × Array K :=

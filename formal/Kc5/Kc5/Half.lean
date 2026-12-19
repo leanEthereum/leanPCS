@@ -6,8 +6,9 @@ import Kc5.Core
 /-!
 # On `T'`, `Σ h = A(α) + Y³ B(α)`
 
-On `V5zCore.Kc5.Params` (rows `R'`, `T' = R' ∪ (R' + 1)`): position `y_r + j` (`j ∈ {0, 1}`) carries the
-`ũ`-cell `(r, 2j)` (`X` or `C`) and the `ṽ`-cell `(r, 2j + 1)` (`Y` or `V`) (`uCell`, `vCell`, `half::label`).
+On `V5zCore.Kc5.Params` (rows `R'`, `T' = R' ∪ (R' + 1)`): position `y_r + j` (`j ∈ {0, 1}`) carries the copy slot's
+`ũ`-cell `ũ(y_r + j)`, the cell `(r, 0)` (`X`) or `(r, 3)` (`V`), and its `ṽ`-cell `ṽ(y_r + j + 1)`, the cell `(r, 2)`
+(`C`) or `(r, 1)` (`Y`) (`uCell`, `vCell`, `half::label`; v5c, `docs/night/mgas.md`).
 With `D(c) = (α + ℓ c)(α + ℓ σc)`, the identity at a position of `T'`, where `Z'` vanishes, reads
 
   `h D(u) D(v) = w(u) (ℓ u + ℓ σu) D(v) + w(v) (ℓ v + ℓ σv) D(u) + Y³ [κ D(v) + z]`
@@ -31,11 +32,11 @@ variable {K E : Type*} [Field K] [DecidableEq K] [Field E] [Algebra K E] [CharP 
 /-- Position `j` of row `r`: `y_r + j`. -/
 def pos (P : Params K) (r : P.R') (j : Fin 2) : K := r.1 + (if j = 0 then 0 else 1)
 
-/-- The `ũ`-cell at position `y_r + j`: `X` (`j = 0`) or `C` (`j = 1`). -/
-def uCell (P : Params K) (r : P.R') (j : Fin 2) : Cell P.R' := (r, if j = 0 then 0 else 2)
+/-- The `ũ`-cell at position `y_r + j`: `X = ũ(y_r)` (`j = 0`) or `V = ũ(y_r + 1)` (`j = 1`). -/
+def uCell (P : Params K) (r : P.R') (j : Fin 2) : Cell P.R' := (r, if j = 0 then 0 else 3)
 
-/-- The `ṽ`-cell at position `y_r + j`: `Y` (`j = 0`) or `V` (`j = 1`). -/
-def vCell (P : Params K) (r : P.R') (j : Fin 2) : Cell P.R' := (r, if j = 0 then 1 else 3)
+/-- The `ṽ`-cell the copy slot at `y_r + j` pairs with it, `ṽ(y_r + j + 1)`: `C` (`j = 0`) or `Y` (`j = 1`). -/
+def vCell (P : Params K) (r : P.R') (j : Fin 2) : Cell P.R' := (r, if j = 0 then 2 else 1)
 
 /-- `D(c) = (α + ℓ c)(α + ℓ σc)` over `E`. -/
 noncomputable def Dc (P : Params K) (α : E) (c : Cell P.R') : E :=
@@ -55,7 +56,7 @@ def IdentityOnT' (P : Params K) (w : Cell P.R' → K) (kap z : K → K) (α Y3 :
 theorem label_X (P : Params K) (r : P.R') : P.ℓ (r, 0) = r.1 := by
   simp [Params.ℓ, label]
 
-theorem label_C (P : Params K) (r : P.R') : P.ℓ (r, 2) = r.1 + 1 := by
+theorem label_V (P : Params K) (r : P.R') : P.ℓ (r, 3) = r.1 + 1 := by
   simp [Params.ℓ, label]
 
 /-- `T' = R' ∪ (R' + 1)` sums as the rows' two positions. -/
@@ -65,7 +66,7 @@ theorem sum_T' {M : Type*} [AddCommMonoid M] (P : Params K) (f : K → M) :
     rw [disjoint_left]
     intro y hy hy'
     obtain ⟨r', hr', hr'y⟩ := mem_image.mp hy'
-    have : P.ℓ (⟨y, hy⟩, 0) = P.ℓ (⟨r', hr'⟩, 2) := by rw [label_X, label_C]; exact hr'y.symm
+    have : P.ℓ (⟨y, hy⟩, 0) = P.ℓ (⟨r', hr'⟩, 3) := by rw [label_X, label_V]; exact hr'y.symm
     have := congrArg Prod.snd (P.hLabel this)
     simp at this
   unfold Params.T'
@@ -136,8 +137,8 @@ theorem errors_sum_eq (P : Params K) (kap z : K → K) (α : E)
   have hrow : ∀ r : P.R', ∑ j : Fin 2,
       (algebraMap K E (kap (pos P r j)) * (Dc P α (uCell P r j))⁻¹ +
         algebraMap K E (z (pos P r j)) * (Dc P α (uCell P r j) * Dc P α (vCell P r j))⁻¹) =
-      algebraMap K E (z r.1) * (Dc P α (r, 0) * Dc P α (r, 1))⁻¹ +
-        algebraMap K E (kap (r.1 + 1)) * (Dc P α (r, 2))⁻¹ := fun r => by
+      algebraMap K E (z r.1) * (Dc P α (r, 0) * Dc P α (r, 2))⁻¹ +
+        algebraMap K E (kap (r.1 + 1)) * (Dc P α (r, 3))⁻¹ := fun r => by
     rw [Fin.sum_univ_two]
     simp [pos, uCell, vCell, hz, hk0]
   rw [sum_congr rfl fun r _ => hrow r, sum_add_distrib]
@@ -145,11 +146,11 @@ theorem errors_sum_eq (P : Params K) (kap z : K → K) (α : E)
   rw [Fintype.sum_sum_type]
   congr 1
   · refine sum_congr rfl fun r _ => ?_
-    have hne : ((r, 0) : Cell P.R') ≠ (r, 1) := by simp
+    have hne : ((r, 0) : Cell P.R') ≠ (r, 2) := by simp
     simp only [own, errOf, prod_pair hne, Dc]
   · -- the pins: the sum over the rows' `C` positions is the sum over the pins
-    have hsub : ∑ r : P.R', algebraMap K E (kap (r.1 + 1)) * (Dc P α (r, 2))⁻¹ =
-        ∑ r ∈ univ.image P.wiring.pins, algebraMap K E (kap (r.1 + 1)) * (Dc P α (r, 2))⁻¹ := by
+    have hsub : ∑ r : P.R', algebraMap K E (kap (r.1 + 1)) * (Dc P α (r, 3))⁻¹ =
+        ∑ r ∈ univ.image P.wiring.pins, algebraMap K E (kap (r.1 + 1)) * (Dc P α (r, 3))⁻¹ := by
       refine (sum_subset (subset_univ _) fun r _ hr => ?_).symm
       rw [hk1 r fun k hk => hr (mem_image.mpr ⟨k, mem_univ _, hk⟩), map_zero, zero_mul]
     rw [hsub, sum_image fun a _ b _ hab => P.wiring.pins.injective hab]

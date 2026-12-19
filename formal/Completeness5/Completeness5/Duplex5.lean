@@ -24,7 +24,7 @@ open E2ECompleteness.Pcs
 set_option autoImplicit false
 
 -- The membership circuit is a closed term of `2^22` rows: never evaluate it.
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5
 
@@ -40,8 +40,7 @@ theorem hOnly_reduceWith5H (logRows : ℕ) (index : Commitment) (stmt : Statemen
       dsimp only
       split
       · refine (hOnly_squeezeWithH _).bind fun ⟨s, c₂⟩ ↦ ?_
-        refine (hOnly_squeezeWithH _).bind fun ⟨c0, c₃⟩ ↦ ?_
-        refine (hOnly_squeezeWithH _).bind fun ⟨c23, c₄⟩ ↦ ?_
+        refine (hOnly_squeezeWithH _).bind fun ⟨t, c₃⟩ ↦ ?_
         exact (hOnly_squeezeWithH _).bind fun ⟨r, _⟩ ↦ hOnly_pure _
       · exact hOnly_pure _
     · exact hOnly_pure _

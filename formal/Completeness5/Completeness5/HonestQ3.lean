@@ -27,6 +27,7 @@ open E2ECompleteness.Pcs
 set_option autoImplicit false
 
 attribute [local irreducible] PcsQuotient.membershipBuilder Kc3Circuit.membershipBuild PcsQuotient.membership
+  PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5.HonestQ
 
@@ -41,8 +42,8 @@ theorem numer_eval_T' {P : V5zCore.Kc5.Params K} (I : Kc5.Index P) (st : V5zCore
     (hsat : P.Sat st (Kc5.cells P g))
     (hh : ∀ y ∈ P.T', h.eval (algebraMap K E y) *
         ((Kc5.DuPoly I α).eval (algebraMap K E y) * (Kc5.DvPoly I α).eval (algebraMap K E y)) =
-      (Kc5.mapE (g.u * Kc5.SuPoly I) * Kc5.DvPoly I α + Kc5.mapE (g.v * Kc5.SvPoly I) * Kc5.DuPoly I α).eval
-        (algebraMap K E y))
+      (Kc5.mapE (g.u * Kc5.SuPoly I) * Kc5.DvPoly I α +
+        Kc5.mapE (g.v.comp (X + 1) * Kc5.SvPoly I) * Kc5.DuPoly I α).eval (algebraMap K E y))
     {y : K} (hy : y ∈ P.T') : (numer I st g h α).eval (algebraMap K E y) = 0 := by
   have hk : (Kc5.kapPoly P st g).eval y = 0 ∧ (Kc5.zPoly P g).eval y = 0 := by
     rcases Finset.mem_union.mp hy with hr | hr
@@ -150,23 +151,23 @@ theorem natDegree_numer (I : Kc5.Index P5) (st : V5zCore.Kc5.Params.Stmt K) (g :
       (by norm_num)
   have h2 : (Kc5.mapE (g.u * Kc5.SuPoly I) * Kc5.DvPoly I α).natDegree ≤ 3 * 2 ^ 23 - 1 :=
     (natDegree_mul_le_of_le (mapdeg (natDegree_mul_le_of_le hu' hSu)) hDv).trans (by norm_num)
-  have h3 : (Kc5.mapE (g.v * Kc5.SvPoly I) * Kc5.DuPoly I α).natDegree ≤ 3 * 2 ^ 23 - 1 :=
-    (natDegree_mul_le_of_le (mapdeg (natDegree_mul_le_of_le hv' hSv)) hDu).trans (by norm_num)
+  have hX1 : ((X : K[X]) + 1).natDegree ≤ 1 :=
+    natDegree_add_le_of_degree_le natDegree_X_le (natDegree_one.le.trans (Nat.zero_le 1))
+  have hcomp : ∀ p : K[X], p.natDegree ≤ 2 ^ 23 - 1 → (p.comp (X + 1)).natDegree ≤ 2 ^ 23 - 1 := fun p hp =>
+    natDegree_comp_le.trans ((Nat.mul_le_mul hp hX1).trans (by norm_num))
+  have h3 : (Kc5.mapE (g.v.comp (X + 1) * Kc5.SvPoly I) * Kc5.DuPoly I α).natDegree ≤ 3 * 2 ^ 23 - 1 :=
+    (natDegree_mul_le_of_le (mapdeg (natDegree_mul_le_of_le (hcomp _ hv') hSv)) hDu).trans (by norm_num)
   have hpin : (g.u + Kc5.pinPoly P5 st).natDegree ≤ 2 ^ 23 - 1 :=
     natDegree_add_le_of_degree_le hu' ((natDegree_pinPoly st).trans (by norm_num))
   have h4 : (Kc5.mapE (Kc5.kapPoly P5 st g) * Kc5.DvPoly I α).natDegree ≤ 3 * 2 ^ 23 - 1 := by
     rw [Kc5.kapPoly]
     exact (natDegree_mul_le_of_le (mapdeg (natDegree_mul_le_of_le natDegree_cofPins hpin)) hDv).trans
       (by norm_num)
-  have hX1 : ((X : K[X]) + 1).natDegree ≤ 1 :=
-    natDegree_add_le_of_degree_le natDegree_X_le (natDegree_one.le.trans (Nat.zero_le 1))
-  have hcomp : ∀ p : K[X], p.natDegree ≤ 2 ^ 23 - 1 → (p.comp (X + 1)).natDegree ≤ 2 ^ 23 - 1 := fun p hp =>
-    natDegree_comp_le.trans ((Nat.mul_le_mul hp hX1).trans (by norm_num))
   have hG : (Kc5.gPoly g).natDegree ≤ 2 * (2 ^ 23 - 1) := by
     rw [Kc5.gPoly]
     refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le
-      (hv'.trans (by norm_num)) ((hcomp _ hv').trans (by norm_num))) ((hcomp _ hu').trans (by norm_num)))
-      ((natDegree_mul_le_of_le hu' (hcomp _ hu')).trans (by norm_num))
+      (hv'.trans (by norm_num)) ((hcomp _ hu').trans (by norm_num))) ((hcomp _ hv').trans (by norm_num)))
+      ((natDegree_mul_le_of_le hu' (hcomp _ hv')).trans (by norm_num))
   have h5 : (Kc5.mapE (Kc5.zPoly P5 g) : E[X]).natDegree ≤ 3 * 2 ^ 23 - 1 := by
     rw [Kc5.zPoly]
     exact (mapdeg (natDegree_mul_le_of_le natDegree_vRows1 hG)).trans (by norm_num)
@@ -223,10 +224,10 @@ theorem coeff_DuDv_top (I : Kc5.Index P5) (hu : I.sigmaU = sigmaU5) (hv : I.sigm
   have hsu : I.sigmaU.natDegree ≤ 2 ^ 23 - 1 := by have := I.hdu; rw [card_T'_P5] at this; omega
   have hsv : I.sigmaV.natDegree ≤ 2 ^ 23 - 1 := by have := I.hdv; rw [card_T'_P5] at this; omega
   have e : Kc5.DuPoly I α * Kc5.DvPoly I α =
-      ((C α + X + C 0) * (C α + X + C (algebraMap K E P5.γ))) *
+      ((C α + X + C 0) * (C α + X + C (algebraMap K E (P5.γ + 1)))) *
         ((C α + Kc5.mapE I.sigmaU) * (C α + Kc5.mapE I.sigmaV)) := by
     unfold Kc5.DuPoly Kc5.DvPoly; rw [C_0, add_zero]; ring
-  have hA : ((C α + X + C 0) * (C α + X + C (algebraMap K E P5.γ))).natDegree ≤ 1 + 1 :=
+  have hA : ((C α + X + C 0) * (C α + X + C (algebraMap K E (P5.γ + 1)))).natDegree ≤ 1 + 1 :=
     natDegree_mul_le_of_le (natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (cdeg α 1)
       natDegree_X_le) (cdeg _ 1)) (natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (cdeg α 1)
       natDegree_X_le) (cdeg _ 1))

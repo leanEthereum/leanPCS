@@ -47,6 +47,14 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     notes) change no proof. The membership protocol before v5z ([`docs/membership/PROTOCOL.md`](docs/membership/PROTOCOL.md),
     transcript `pcs-quotient-kc3`: zero knowledge only over a zero-knowledge PCS) is superseded, its Rust removed
     ([`docs/HISTORY.md`](docs/HISTORY.md)).
+- **Lean, v5c (2026-12-19, branch of the night run)**: `formal/` was ported in place from v5z to membership **v5c**
+  (docs/night/mgas.md) on the previous PCS, full v5z masks (the pruned masks of docs/night/mmask.md are NOT in the
+  Lean: its Theorems 1', 5' and the second-block Merkle hybrid are not proved): the conic witness claim
+  (`Kc5.wRead_conic`, `card_conic_le`), the shifted copy slot and pole condition (`Kc5Deployed.p5z_deployed` with
+  v5c's owners), knowledge soundness (`V5z.End.ksBound_le`), completeness (2^-143, `Completeness5`'s third challenge
+  charged on the oracle log; honest input cells defined as a patch of today's cells), the one-stage reveal
+  (`Zk5Reveal.revealedUniform5`, Bad bound |K|^17), `ZK5End`, `Evm5` (frame-index byte kept). Build gate:
+  `sh formal/v5z-build.sh` on a build host.
 - **The Lean** (`formal/`) **describes both lines on the previous PCS**, not the deployed code: v5z on PCS claim
   version 1 (knowledge soundness with no hypothesis, the contract = the verifier, completeness and zero knowledge over
   plain WHIR under one evaluated hypothesis, `WiringCheck5`; simulation-extractability with the challenge proof

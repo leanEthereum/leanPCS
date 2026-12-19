@@ -186,8 +186,8 @@ theorem tLayout_badBound_claim {nq : ℕ} (hq : nq + 1 < 2 ^ 8) {s : E} (hs : ¬
 /-- **Both `BadBound`s at the verifier's claims** (`claimsAt5` at the deployed `logRows`), for `s ∉ K`: the witness
 claim's point is `W`'s layout point of a data point at which `W`'s `BadBound` holds with `9 / 2^128`, the copy
 claim's `T`'s, likewise. -/
-theorem claims_badBound {nq : ℕ} (hq : nq + 1 < 2 ^ 8) {stmt α s c0 c23 r vals nU nV claims}
-    (h : claimsAt5 PcsQuotient.logRows stmt α s c0 c23 r vals nU nV = some claims) (hs : ¬ InK K s) :
+theorem claims_badBound {nq : ℕ} (hq : nq + 1 < 2 ^ 8) {stmt α s t r vals nU nV claims}
+    (h : claimsAt5 PcsQuotient.logRows stmt α s t r vals nU nV = some claims) (hs : ¬ InK K s) :
     (∃ pW : Fin wLayout.dv → E, claims.witness.point = List.ofFn (wLayout.point pW) ∧
         wLayout.BadBound 1 nq pW (9 / 2 ^ 128)) ∧
       ∃ pT : Fin tLayout.dv → E, claims.copy.point = List.ofFn (tLayout.point pT) ∧
@@ -198,7 +198,7 @@ theorem claims_badBound {nq : ℕ} (hq : nq + 1 < 2 ^ 8) {stmt α s c0 c23 r val
   simp only [e2, Nat.reduceSub] at h
   split_ifs at h with hd
   obtain rfl := Option.some.inj h
-  refine ⟨⟨wData s c0 c23, witness_point s c0 c23, wLayout_badBound_claim hq hs c0 c23⟩, ?_⟩
+  refine ⟨⟨wData s (conicC05 t s) t, witness_point s (conicC05 t s) t, wLayout_badBound_claim hq hs _ _⟩, ?_⟩
   exact ⟨_, copy_point s _ _, tLayout_badBound_claim hq hs _ _⟩
 
 /-- **The exception `s ∈ K`**: `2^64` of the `2^192` values of `s` (`2^-128`). -/

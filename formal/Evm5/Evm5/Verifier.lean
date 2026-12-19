@@ -1,14 +1,14 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- `formal/Implementation/Verifier.lean` for v5z.
+-- `formal/Implementation/Verifier.lean` for v5c.
 import Evm5.Leaves
 import Implementation.Verifier
 
 /-!
-# The v5z contract's claims are the Statement's
+# The v5c contract's claims are the Statement's
 
-`run_calldata`: on the calldata of a statement and a v5z proof (`calldata`), with the deployed Keccak-256 and the
+`run_calldata`: on the calldata of a statement and a v5c proof (`calldata`), with the deployed Keccak-256 and the
 circuit's commitment `index` in storage (`Implementation.deployed`), the contract reaches its checks of declared
-claims exactly when v5z's reduction (`PcsQuotient5.reduce5`, over Keccak-f[1600]) accepts (it reverts on a
+claims exactly when v5c's reduction (`PcsQuotient5.reduce5`, over Keccak-f[1600]) accepts (it reverts on a
 degenerate challenge exactly when `degenerate5` holds), and the three PCS claims it checks declared are then, byte
 for byte, the EIP encodings (`PcsQuotient.pcsClaimBytes`) of the reduction's three claims on their commitments, in
 the order of `Claims::on` (`Implementation.checkPairs`). `accepts_calldata`: so the contract accepts exactly when
@@ -52,7 +52,7 @@ theorem checkId_some : checkId = some 169 := by decide +kernel
 
 theorem nonzero_eq : nonzero = [169] := rfl
 
-theorem node_169 : ∃ a b, nodes[169]? = some (.mul a b) := ⟨78, 168, by decide +kernel⟩
+theorem node_169 : ∃ a b, nodes[169]? = some (.mul a b) := ⟨75, 168, by decide +kernel⟩
 
 theorem values_169_lt (e : Env) : (values e).getD 169 0 < B192 := by
   obtain ⟨a, b, h⟩ := node_169
@@ -72,7 +72,7 @@ theorem values_169_ne (e : Env) : (values e).getD 169 0 ≠ 0 ↔ val limbsEquiv
 
 /-! ## The contract on calldata -/
 
-/-- **The v5z contract's claims on calldata**: on the calldata of a statement and a v5z proof, with the deployed
+/-- **The v5c contract's claims on calldata**: on the calldata of a statement and a v5c proof, with the deployed
 Keccak-256 and the circuit's commitment `index` in storage, the contract reaches its checks exactly when v5z's
 reduction accepts, and then checks declared, in order, the EIP encodings of the reduction's three claims on their
 commitments. -/
@@ -86,8 +86,8 @@ theorem run_calldata (index : Commitment) (stmt : Statement) (p : V5zCore.Reduct
   set I := chainVals index stmt p with hIdef
   have hI : LeafOK e I := leafOK_calldata index stmt frame hw ht
   rw [reduce_eq index stmt p hw ht,
-    show claimsAt5 22 stmt I.α I.s I.c0 I.c23 I.r p.vals p.nextU p.nextV =
-      claimsAt5 22 I.stmt I.α I.s I.c0 I.c23 I.r I.vals I.nU I.nV from rfl,
+    show claimsAt5 22 stmt I.α I.s I.t I.r p.vals p.nextU p.nextV =
+      claimsAt5 22 I.stmt I.α I.s I.t I.r I.vals I.nU I.nV from rfl,
     Formula.claimsAt5_eq]
   have h169 : val limbsEquiv e 169 = (Formula.den I).prod * I.s * Formula.z I :=
     checkId_spec (e := e) I hI 169 checkId_some
@@ -97,7 +97,7 @@ theorem run_calldata (index : Commitment) (stmt : Statement) (p : V5zCore.Reduct
     rw [run, if_pos hwf, nonzero_eq]
     simp
   rw [hrun]
-  by_cases hz : degenerate5 23 I.α I.s I.nU I.nV = true
+  by_cases hz : degenerate5 23 I.α I.s I.t I.nU I.nV = true
   · have hv : (values e).getD 169 0 = 0 := by
       by_contra hne
       exact ((values_169_ne e).mp hne) (h169.trans ((Formula.degenerate_iff I).mp hz))
@@ -139,7 +139,7 @@ theorem run_calldata (index : Commitment) (stmt : Statement) (p : V5zCore.Reduct
     · exact wordsBytes_eq (root_word index stmt p frame rw rt 1 (by norm_num)) (hval _ _ o1)
         (hlen _ _ hcP) (hpt _ _ hcP) (hval _ _ hcV)
 
-/-- **The v5z contract's verdict on calldata**: it accepts exactly when v5z's reduction accepts and claim `k` of
+/-- **The v5c contract's verdict on calldata**: it accepts exactly when v5c's reduction accepts and claim `k` of
 `checkPairs` (its EIP encoding) is attested, for every `k`. -/
 theorem accepts_calldata (attest : ℕ → List UInt8 → Bool) (index : Commitment) (stmt : Statement)
     (p : V5zCore.ReductionProof5) (frame : UInt8) (cd : List UInt8) (h : calldata stmt p frame = some cd) :

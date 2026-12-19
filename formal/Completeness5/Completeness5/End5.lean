@@ -34,7 +34,7 @@ open scoped ENNReal
 set_option autoImplicit false
 
 -- The membership circuit is a closed term of `2^22` rows: never evaluate it.
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5
 

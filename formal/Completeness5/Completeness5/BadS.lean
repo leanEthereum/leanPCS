@@ -8,7 +8,8 @@ import Soundness5.SigmaAgree
 /-!
 # The degenerate `s` are rare
 
-Off `alphaBad`, a degenerate `s` (`degenerate5` at the honest `next_u = σ_u(s)`, `next_v = σ_v(s)`) is a root of
+Off `alphaBad`, a degenerate `s` (`degenerate5` at the honest `next_u = σ_u(s)`, `next_v = σ_v(s)`, with `t := s`
+standing for the conic's `1 + t + s`, which is `1`) is a root of
 `dPoly α`, the product of the reduction's denominators as polynomials in `s`: `1 + w_k` (`k < 23`), `1 + X w₂₃`,
 `X w₂₃ + D_u D_v`, `X + p` at the eleven pins' points, `X`, `w₂₃`. Each factor is nonzero (`X w₂₃ + D_u D_v` at
 `0` is `α (α + σ_u(0)) (α + γ) (α + σ_v(0)) ≠ 0`), so `dPoly α ≠ 0`, of degree at most `5 · 2^23 + 12`
@@ -21,12 +22,12 @@ open PcsQuotient PcsQuotient.Domain QuotientSecurity
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5
 
-/-- `γ` in `E`. -/
-def gammaE : E := ofK (point (2 ^ 23))
+/-- The copy slot's shifted offset `γ + 1` in `E` (`gamma5 23`). -/
+def gammaE : E := gamma5 23
 
 /-- `D_u D_v` as a polynomial in `s`. -/
 noncomputable def ddPoly (α : E) : E[X] :=
@@ -44,14 +45,14 @@ theorem wAt5_eq (s : E) {k : ℕ} (hk : k ≤ 23) : wAt5 s 23 k = (digitPoly k).
   rfl
 
 theorem eval_dPoly_of_degenerate (α s : E)
-    (h : degenerate5 23 α s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = true) :
+    (h : degenerate5 23 α s s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = true) :
     (dPoly α).eval s = 0 := by
   unfold degenerate5 at h
   simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_append, List.mem_map,
     List.mem_range, List.mem_cons, List.not_mem_nil, or_false] at h
   unfold dPoly
   simp only [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_one, Polynomial.eval_X, Polynomial.eval_prod, Polynomial.eval_list_prod, List.map_map]
-  rcases h with ((⟨x, ((⟨k, hk, rfl⟩ | rfl | rfl) | ⟨p, hp, rfl⟩), hx⟩) | hs) | hz
+  rcases h with ((⟨x, (((⟨k, hk, rfl⟩ | rfl | rfl) | ⟨p, hp, rfl⟩) | rfl), hx⟩) | hs) | hz
   · rw [Finset.prod_eq_zero (mem_range.mpr hk) (by rw [← wAt5_eq s (by omega)]; exact hx)]
     simp
   · rw [← wAt5_eq s le_rfl, mul_comm s (wAt5 s 23 23), hx]; simp
@@ -61,11 +62,24 @@ theorem eval_dPoly_of_degenerate (α s : E)
       ring
     rw [← wAt5_eq s le_rfl, this]; simp
   · rw [List.prod_eq_zero (List.mem_map.mpr ⟨p, hp, by simp [hx]⟩)]; simp
+  · exfalso
+    have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
+    exact one_ne_zero (show (1 : E) = 0 by linear_combination hx - s * h2)
   · rw [hs]; simp
   · rw [← wAt5_eq s le_rfl, hz]; simp
 
 theorem labels_mem (j : ℕ) (hj : j < 2 ^ 24) : ofK (point j) ∈ labelsE :=
   mem_image.mpr ⟨j, mem_range.mpr hj, rfl⟩
+
+theorem gammaE_mem : gammaE ∈ labelsE := by
+  have e : gammaE = ofK (point (2 ^ 23 + 1)) := by
+    have h := Kc5Circuit.point_two_mul_add_one (2 ^ 22)
+    rw [show 2 * 2 ^ 22 = 2 ^ 23 by norm_num] at h
+    rw [h]
+    show (ofK (point (2 ^ 23) + 1) : E) = _
+    rfl
+  rw [e]
+  exact labels_mem _ (by norm_num)
 
 theorem mapE_eval_zero (p : K[X]) : (Kc5.mapE p).eval 0 = ofK (p.eval 0) := by
   rw [← coeff_zero_eq_eval_zero, ← coeff_zero_eq_eval_zero, Kc5.mapE, coeff_map, V5zCore.ofK_eq_algebraMap]
@@ -77,7 +91,7 @@ theorem dPoly_ne (α : E) (hα : α ∉ alphaBad) : dPoly α ≠ 0 := by
     rw [h]; have := labels_mem 0 (by norm_num)
     rwa [E2ECompleteness.Pcs.H.point_zero, V5zCore.ofK_eq_algebraMap, map_zero] at this)
   have hγ : α + gammaE ≠ 0 := fun h ↦ hl (by
-    rw [show α = gammaE from (CharTwo.add_eq_zero).mp h]; exact labels_mem _ (by norm_num))
+    rw [show α = gammaE from (CharTwo.add_eq_zero).mp h]; exact gammaE_mem)
   have hu' : α + (Kc5.mapE sigmaU5).eval 0 ≠ 0 := fun h ↦ hu (by
     rw [(CharTwo.add_eq_zero).mp h, mapE_eval_zero])
   have hv' : α + (Kc5.mapE sigmaV5).eval 0 ≠ 0 := fun h ↦ hv (by
@@ -154,8 +168,8 @@ theorem card_badS_le (α : E) : (badS alphaBad α).card ≤ 5 * 2 ^ 23 + 12 := b
 theorem halfCircuit_of_sigma (c : Circuit) : (HalfCircuit.of c).sigma = paddedSigma c := rfl
 
 theorem paddedSigmaAgrees_of (h : PaddedSigmaAgree) : PaddedSigmaAgrees := by
-  have e0 : hc5 = HalfCircuit.of (membership 22) := rfl
-  have e : hc5.sigma = Kc5Circuit.paddedSigma (membership 22) := by
+  have e0 : hc5 = HalfCircuit.of (membership5 22) := rfl
+  have e : hc5.sigma = Kc5Circuit.paddedSigma := by
     rw [e0, halfCircuit_of_sigma]
     exact h
   intro c _

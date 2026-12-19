@@ -4,13 +4,14 @@ import Kc5Circuit.Honest
 /-!
 # The half domain's labels (`half::label`)
 
-Cell `c` of v5z's `2^24` cells sits at position `c >> 1` of the column `ũ` (`c` even) or `ṽ` (`c` odd) over
-`T' = span(β₀ … β₂₂)`, and its **label** is `halfLabel c = B(c >> 1) + (c & 1) γ`, `γ = β₂₃`
-(`crates/membership/quotient/src/half.rs`, `label`): `B(labelIndex c)`, `labelIndex c = (c >> 1) | (c & 1) 2^23`.
+Cell `c` of v5c's `2^24` cells sits at position `c >> 1` of the column `ũ` or `ṽ` over `T' = span(β₀ … β₂₂)`,
+`column c = (c ^ (c >> 1)) & 1` (roles `X, V`: `ũ`; `Y, C`: `ṽ`), and its **label** is
+`halfLabel c = B(c >> 1) + column(c) γ`, `γ = β₂₃` (`crates/membership/quotient/src/half.rs`, `label`):
+`B(labelIndex c)`, `labelIndex c = (c >> 1) | column(c) 2^23`.
 
 * `halfLabel_bijective`: a bijection of the cells onto `span(β₀ … β₂₃)` (the statement's basis is a Cantor basis,
   `isCantorBasis`, by kernel evaluation, so its points are distinct: `point_injOn`);
-* `halfLabel_row`: row `r`'s cells `X, Y, C, V` are labelled `y, y + γ, y + 1, y + 1 + γ`, `y = B(2r)`;
+* `halfLabel_row`: row `r`'s cells `X, Y, C, V` are labelled `y, y + γ, y + 1 + γ, y + 1`, `y = B(2r)`;
 * `sum_halfT`: the `ũ`-positions `T' = R' ∪ (R' + 1)`, `R' = {B(2r)}`, sum a polynomial of degree `≤ 2^23 − 2` to
   zero (`Kc3.sum_cells_eq_zero`).
 -/
@@ -110,21 +111,34 @@ theorem point_add_top {m : ℕ} (hm : m < 2 ^ 23) : point (m + 2 ^ 23) = point m
 /-- `γ = β₂₃`: the `ṽ`-positions' shift. -/
 def gammaH : K := betaAt 23
 
-/-- `half::label_index` at `2^24` cells: `(c >> 1) | (c & 1) 2^23`. -/
-def labelIndex (c : ℕ) : ℕ := c / 2 + c % 2 * 2 ^ 23
+/-- **`half::column`** (v5c): `0` (`ũ`) for roles `X, V`, `1` (`ṽ`) for roles `Y, C`: `(c ^ (c >> 1)) & 1`. -/
+def column (c : ℕ) : ℕ := (c % 2 + c / 2 % 2) % 2
 
-/-- **`half::label`**: `B(c >> 1)`, plus `γ` for a `ṽ`-cell (odd `c`). -/
-def halfLabel (c : ℕ) : K := point (c / 2) + if c % 2 = 1 then gammaH else 0
+/-- `half::label_index` at `2^24` cells: `(c >> 1) | column(c) 2^23`. -/
+def labelIndex (c : ℕ) : ℕ := c / 2 + column c * 2 ^ 23
 
-theorem labelIndex_lt {c : ℕ} (hc : c < 2 ^ 24) : labelIndex c < 2 ^ 24 := by unfold labelIndex; omega
+/-- **`half::label`** (v5c): `B(c >> 1)`, plus `γ` for a `ṽ`-cell (`column c = 1`: roles `Y`, `C`). -/
+def halfLabel (c : ℕ) : K := point (c / 2) + if column c = 1 then gammaH else 0
+
+theorem column_lt (c : ℕ) : column c < 2 := by unfold column; omega
+
+theorem labelIndex_lt {c : ℕ} (hc : c < 2 ^ 24) : labelIndex c < 2 ^ 24 := by
+  have := column_lt c; unfold labelIndex column at *; omega
 
 theorem labelIndex_inj {c c' : ℕ} (hc : c < 2 ^ 24) (hc' : c' < 2 ^ 24) (h : labelIndex c = labelIndex c') :
     c = c' := by
-  unfold labelIndex at h; omega
+  have h1 := column_lt c
+  have h2 := column_lt c'
+  unfold labelIndex at h
+  have e1 : c / 2 = c' / 2 := by omega
+  have e2 : column c = column c' := by omega
+  unfold column at e2
+  omega
 
 theorem halfLabel_eq {c : ℕ} (hc : c < 2 ^ 24) : halfLabel c = point (labelIndex c) := by
   unfold halfLabel labelIndex gammaH
-  rcases Nat.mod_two_eq_zero_or_one c with h | h
+  have := column_lt c
+  rcases (by omega : column c = 0 ∨ column c = 1) with h | h
   · rw [h, if_neg (by norm_num)]; simp
   · rw [h, if_pos rfl, one_mul, point_add_top (by omega)]
 
@@ -145,24 +159,33 @@ theorem halfLabel_bijective :
     Function.Bijective (fun c : Fin (2 ^ 24) => (⟨halfLabel c, halfLabel_mem c.isLt⟩ : spanH)) := by
   refine ⟨fun c c' h => Fin.ext (halfLabel_injOn c.isLt c'.isLt (congrArg Subtype.val h)), ?_⟩
   rintro ⟨x, i, hi, rfl⟩
-  refine ⟨⟨2 * (i % 2 ^ 23) + i / 2 ^ 23, by omega⟩, Subtype.ext ?_⟩
-  show halfLabel (2 * (i % 2 ^ 23) + i / 2 ^ 23) = point i
+  obtain ⟨p, q, hp, hq, rfl⟩ : ∃ p q, p < 2 ^ 23 ∧ q < 2 ∧ i = p + q * 2 ^ 23 :=
+    ⟨i % 2 ^ 23, i / 2 ^ 23, by omega, by omega, by omega⟩
+  obtain ⟨b, hb⟩ : ∃ b, b = (q + p % 2) % 2 := ⟨_, rfl⟩
+  have hb2 : b < 2 := by omega
+  refine ⟨⟨2 * p + b, by omega⟩, Subtype.ext ?_⟩
+  show halfLabel (2 * p + b) = point (p + q * 2 ^ 23)
+  have h1 : (2 * p + b) / 2 = p := by omega
+  have h2 : (2 * p + b) % 2 = b := by omega
+  have hcol : column (2 * p + b) = q := by unfold column; rw [h1, h2]; omega
   rw [halfLabel_eq (by omega)]
   congr 1
-  unfold labelIndex; omega
+  unfold labelIndex; rw [h1, hcol]
 
-/-- **Row `r`'s labels**: `X, Y, C, V` at `y, y + γ, y + 1, y + 1 + γ`, `y = B(2r)`. -/
+/-- **Row `r`'s labels** (v5c): `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = B(2r)`. -/
 theorem halfLabel_row (r j : ℕ) (hj : j < 4) :
     halfLabel (4 * r + j) =
-      point (2 * r) + (if j = 2 ∨ j = 3 then 1 else 0) + (if j = 1 ∨ j = 3 then gammaH else 0) := by
-  unfold halfLabel
+      point (2 * r) + (if j = 2 ∨ j = 3 then 1 else 0) + (if j = 1 ∨ j = 2 then gammaH else 0) := by
+  unfold halfLabel column
   interval_cases j
-  · rw [show (4 * r + 0) / 2 = 2 * r by omega, show (4 * r + 0) % 2 = 0 by omega]; simp
-  · rw [show (4 * r + 1) / 2 = 2 * r by omega, show (4 * r + 1) % 2 = 1 by omega]; simp
+  · rw [show (4 * r + 0) / 2 = 2 * r by omega, show (4 * r + 0) % 2 = 0 by omega,
+      show (2 * r) % 2 = 0 by omega]; simp
+  · rw [show (4 * r + 1) / 2 = 2 * r by omega, show (4 * r + 1) % 2 = 1 by omega,
+      show (2 * r) % 2 = 0 by omega]; simp
   · rw [show (4 * r + 2) / 2 = 2 * r + 1 by omega, show (4 * r + 2) % 2 = 0 by omega,
-      point_two_mul_add_one]; simp
+      show (2 * r + 1) % 2 = 1 by omega, point_two_mul_add_one]; simp
   · rw [show (4 * r + 3) / 2 = 2 * r + 1 by omega, show (4 * r + 3) % 2 = 1 by omega,
-      point_two_mul_add_one]; simp
+      show (2 * r + 1) % 2 = 1 by omega, point_two_mul_add_one]; simp
 
 /-! ## The `ũ`-positions sum low-degree polynomials to zero -/
 

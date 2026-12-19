@@ -20,48 +20,66 @@ open PcsQuotient PcsQuotient.Domain
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5
 
 /-- **The degenerate `s`** at `α ∉ A`: a vanishing denominator of the reduction, at the honest `next_u, next_v`
-(none at `α ∈ A`, where the run is already counted degenerate). -/
+(none at `α ∈ A`, where the run is already counted degenerate). The conic's `1 + t + s` is not among them (`t` is
+drawn after `s`): `t := s` stands for it, `1 + s + s = 1` (characteristic two). -/
 noncomputable def badS (A : Finset E) (α : E) : Finset E :=
   if α ∈ A then ∅ else
   Finset.univ.filter fun s ↦
-    degenerate5 23 α s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = true
+    degenerate5 23 α s s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = true
 
-theorem hc5_logRows : hc5.logRows = 22 := rfl
+theorem hc5_logRows : hc5.logRows = 22 := membership5_logRows
 
-theorem cellVars_hc5 : cellVars hc5.logRows = 24 := rfl
+theorem cellVars_hc5 : cellVars hc5.logRows = 24 := by rw [hc5_logRows]; rfl
 
 /-- The reduction's denominators at `s`. -/
-def denoms5 (α s nU nV : E) : List E :=
+def denoms5 (α s t nU nV : E) : List E :=
   (List.range 23).map (fun k ↦ 1 + wAt5 s 23 k) ++
     [1 + wAt5 s 23 23 * s,
-      wAt5 s 23 23 * s + (α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV))] ++
-    pinPoints5.map (fun p ↦ s + ofK p)
+      wAt5 s 23 23 * s + (α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV))] ++
+    pinPoints5.map (fun p ↦ s + ofK p) ++ [1 + t + s]
 
-/-- **Off the degenerate `s`**, every denominator, `s` and `w₂₃(s)` are nonzero. -/
-theorem nondeg_of {α s nU nV : E} (h : degenerate5 23 α s nU nV = false) :
-    (∀ x ∈ denoms5 α s nU nV, x ≠ 0) ∧ s ≠ 0 ∧ wAt5 s 23 23 ≠ 0 := by
+/-- **Off the degenerate challenges**, every denominator, `s` and `w₂₃(s)` are nonzero. -/
+theorem nondeg_of {α s t nU nV : E} (h : degenerate5 23 α s t nU nV = false) :
+    (∀ x ∈ denoms5 α s t nU nV, x ≠ 0) ∧ s ≠ 0 ∧ wAt5 s 23 23 ≠ 0 := by
   unfold degenerate5 at h
   simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, List.any_eq_false] at h
-  exact ⟨fun x hx h0 ↦ h.1.1 x hx (decide_eq_true h0), h.1.2, h.2⟩
+  exact ⟨fun x hx h0 ↦ h.1.1 x (by simpa only [denoms5] using hx) (decide_eq_true h0), h.1.2, h.2⟩
 
-/-- Off the degenerate `s`, the coordinates are defined. -/
-theorem coordsOK_of {α s nU nV : E} (h : degenerate5 23 α s nU nV = false) : CoordsOK s := fun k hk ↦
-  (nondeg_of h).1 _ (by simp only [denoms5, List.mem_append, List.mem_map, List.mem_range]; exact Or.inl (Or.inl ⟨k, hk, rfl⟩))
+/-- Off the degenerate challenges, the coordinates are defined. -/
+theorem coordsOK_of {α s t nU nV : E} (h : degenerate5 23 α s t nU nV = false) : CoordsOK s := fun k hk ↦
+  (nondeg_of h).1 _ (by simp only [denoms5, List.mem_append, List.mem_map, List.mem_range]; exact Or.inl (Or.inl (Or.inl ⟨k, hk, rfl⟩)))
 
-/-- Off the degenerate `s`, `1 + ζ ≠ 0` and `ζ + D ≠ 0`. -/
-theorem denoms_of {α s nU nV : E} (h : degenerate5 23 α s nU nV = false) :
+/-- Off the degenerate challenges, `1 + ζ ≠ 0` and `ζ + D ≠ 0`. -/
+theorem denoms_of {α s t nU nV : E} (h : degenerate5 23 α s t nU nV = false) :
     1 + wAt5 s 23 23 * s ≠ 0 ∧
-      wAt5 s 23 23 * s + (α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV)) ≠ 0 :=
+      wAt5 s 23 23 * s + (α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV)) ≠ 0 :=
   ⟨(nondeg_of h).1 _ (by simp [denoms5]), (nondeg_of h).1 _ (by simp [denoms5])⟩
 
-/-- Off the degenerate `s`, `s` is off the pins' points. -/
-theorem pins_of {α s nU nV : E} (h : degenerate5 23 α s nU nV = false) : ∀ p ∈ pinPoints5, s + ofK p ≠ 0 :=
-  fun p hp ↦ (nondeg_of h).1 _ (by simp only [denoms5, List.mem_append, List.mem_map]; exact Or.inr ⟨p, hp, rfl⟩)
+/-- Off the degenerate challenges, `s` is off the pins' points. -/
+theorem pins_of {α s t nU nV : E} (h : degenerate5 23 α s t nU nV = false) : ∀ p ∈ pinPoints5, s + ofK p ≠ 0 :=
+  fun p hp ↦ (nondeg_of h).1 _ (by simp only [denoms5, List.mem_append, List.mem_map]; exact Or.inl (Or.inr ⟨p, hp, rfl⟩))
+
+/-- Off the degenerate challenges, `1 + t + s ≠ 0`. -/
+theorem conic_of {α s t nU nV : E} (h : degenerate5 23 α s t nU nV = false) : 1 + t + s ≠ 0 :=
+  (nondeg_of h).1 _ (by simp [denoms5])
+
+/-- **The degenerate `s`, `t` is `degenerate5`'s `s` (with `t := s`) and `1 + t + s`.** -/
+theorem degenerate5_false_of {α s t nU nV : E} (hs : degenerate5 23 α s s nU nV = false) (ht : 1 + t + s ≠ 0) :
+    degenerate5 23 α s t nU nV = false := by
+  unfold degenerate5 at hs ⊢
+  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not, List.any_eq_false, List.mem_append,
+    List.mem_cons, List.not_mem_nil, or_false] at hs ⊢
+  refine ⟨⟨fun x hx h0 ↦ ?_, hs.1.2⟩, hs.2⟩
+  rcases hx with ((hx | hx) | hx) | hx
+  · exact hs.1.1 x (Or.inl (Or.inl (Or.inl hx))) h0
+  · exact hs.1.1 x (Or.inl (Or.inl (Or.inr hx))) h0
+  · exact hs.1.1 x (Or.inl (Or.inr hx)) h0
+  · exact ht (hx ▸ of_decide_eq_true h0)
 
 /-- **The copy claim's value is `T`'s reading**, from the identity at `s`: with `ζ q + D P = s rest`. -/
 theorem copy_value_eq (ε N ζ D s q P rest : E) (h : s * ((ζ * s⁻¹) * q) + D * P + s * rest = 0) (hs : s ≠ 0) :
@@ -91,14 +109,14 @@ theorem copy_claim (hS : ScalarIface) (hT : ReadTIface) (I : Kc5.Index P5) (hIu 
     (hIv : I.sigmaV = sigmaV5) (stmt : Statement) (w : Secret) (coins : V5zCore.Coins5) (α : E) (a b0 : Array E)
     (b : E) (ha : a.size = 2 ^ 24) (hb0 : b0.size = 2 ^ 23)
     (hcons : Kc5.Consistent5 y3 I (Kc5Deployed.stmtOf stmt) (gOf w coins) (msgOf a b0 b) α) (s : E)
-    (hnd : degenerate5 23 α s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = false) :
+    (hnd : degenerate5 23 α s s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = false) :
     let nU := (Kc5.mapE sigmaU5).eval s
     let nV := (Kc5.mapE sigmaV5).eval s
     let z := wAt5 s 23 23
     let zeta := z * s
-    let gamma : E := ofK (point (2 ^ 23))
+    let gamma : E := gamma5 23
     let dd := (α + s) * (α + nU) * ((α + s + gamma) * (α + nV))
-    let vals := Kc5.trueVals (gOf w coins) s
+    let vals := Kc5.trueTriple (gOf w coins) s
     tableEval (honestT coins (tdOf a b0 b)) (MaskKer.point 24 (coords5 s 23) limbCoordinates.1.1
         limbCoordinates.1.2 (zeta * (1 + zeta)⁻¹) (dd * (zeta + dd)⁻¹)) =
       limbCoordinates.2 * normAll5 s 23 * (1 + zeta)⁻¹ * s *
@@ -127,6 +145,27 @@ theorem copy_claim (hS : ScalarIface) (hT : ReadTIface) (I : Kc5.Index P5) (hIu 
   rw [show wAt5 s 23 23 * s * s⁻¹ = wAt5 s 23 23 by field_simp]
   linear_combination hcopy
 
+/-- **The witness claim holds of `W`** at the conic point: `W` reads `wRead` of the four partial values, the claim
+`wRead` of `(X, C, S)` expanded, equal by the conic's reading (`Kc5.wRead_conic`). -/
+theorem witness_claim (hW : ReadWIface) (hV : ValsIface) (w : Secret) (coins : V5zCore.Coins5) (s t : E)
+    (hco : CoordsOK s) (ht : 1 + t + s ≠ 0) :
+    tableEval (honestW w coins) (MaskHA.embedPoint ([conicC05 t s] ++ ((coords5 s 23).drop 1).take 22 ++ [t])) =
+      normRest5 s 23 * wRead5 (conicC05 t s) t s (expand5 (honestVals w coins s).1) := by
+  rw [hW w coins s (conicC05 t s) t hco]
+  refine congrArg (normRest5 s 23 * ·) ?_
+  have h4 := (hV w coins s).2
+  have h3 := (hV w coins s).1
+  have e : (honestVals w coins s).1 = Kc5.trueTriple (gOf w coins) s := congrArg Prod.fst h3
+  rw [e, h4, wRead5_eq, wRead5_eq, expand5_eq, conicC05_eq]
+  have h1 := Kc5.wRead_conic t s ht (Kc5.trueVals (gOf w coins) s)
+  have h2 := Kc5.wRead_conic t s ht (Kc5.expand (Kc5.trueTriple (gOf w coins) s))
+  have hne : 1 + t + s ≠ 0 := ht
+  refine mul_left_cancel₀ hne ?_
+  rw [h1, h2]
+  simp only [Kc5.trueVals, Kc5.trueTriple, Kc5.expand, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
+  ring
+
 /-- **The honest tables satisfy the claims off the degenerate challenges.** -/
 theorem honestClaims5_of (hI : IndexIface) (hH : HonestIface) (hS : ScalarIface) (hV : ValsIface)
     (hW : ReadWIface) (hX : ReadIndexIface) (hT : ReadTIface) (A : Finset E)
@@ -134,15 +173,23 @@ theorem honestClaims5_of (hI : IndexIface) (hH : HonestIface) (hS : ScalarIface)
   obtain ⟨I, hIu, hIv⟩ := hI
   intro stmt w hrel coins α hα
   obtain ⟨a, b0, b, hdt, ha, hb0, hcons⟩ := hH stmt w hrel coins α (hA stmt α hα)
-  refine ⟨tdOf a b0 b, hdt, fun s hs c0 c23 r ↦ ?_⟩
-  have hnd : degenerate5 23 α s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = false :=
+  refine ⟨tdOf a b0 b, hdt, fun s hs t r ht ↦ ?_⟩
+  have hnd0 : degenerate5 23 α s s ((Kc5.mapE sigmaU5).eval s) ((Kc5.mapE sigmaV5).eval s) = false :=
     Bool.eq_false_iff.mpr fun h ↦ hs (by simp only [badS, hα, ite_false]; exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩)
+  have hnd := degenerate5_false_of hnd0 ht
   have hco := coordsOK_of hnd
-  have hW' := hW w coins s c0 c23 hco
+  have hW' := witness_claim hW hV w coins s t hco ht
   have hX' := hX w coins s r hco
-  rw [hV w coins s] at hW' hX' ⊢
+  have hv := hV w coins s
+  rw [hv.1] at hX' hW' ⊢
   rw [hc5_logRows]
-  exact ⟨_, claimsAt5_eq 22 stmt α s c0 c23 r _ _ _ hnd, hW', hX',
-    copy_claim hS hT I hIu hIv stmt w coins α a b0 b ha hb0 (hcons I hIu hIv) s hnd⟩
+  have hcl := claimsAt5_eq 22 stmt α s t r (Kc5.trueTriple (gOf w coins) s) ((Kc5.mapE sigmaU5).eval s)
+    ((Kc5.mapE sigmaV5).eval s) hnd
+  have e24 : cellVars 22 = 24 := rfl
+  simp only [e24] at hcl
+  refine ⟨_, hcl, ?_, ?_, ?_⟩
+  · exact hW'
+  · exact hX'
+  · exact copy_claim hS hT I hIu hIv stmt w coins α a b0 b ha hb0 (hcons I hIu hIv) s hnd0
 
 end PcsQuotient5.C5

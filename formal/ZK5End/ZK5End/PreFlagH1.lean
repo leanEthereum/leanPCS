@@ -97,7 +97,7 @@ theorem interp_phase_pure (c : HalfCircuit) (stmt : Statement) (g : Rev5 → E) 
         let pT ← simCommitPre (c.cellVars + 4)
         let ps ← (pα.2.absorbCommitment (CommitmentScalars.of ⟨pT.root, g (.oodT pα.1 pT.z)⟩)).squeezeWith simPerm
         pure ⟨ix.1, ix.2, pW, g (.oodW pW.z), pα.1, some (pT, g (.oodT pα.1 pT.z), ps.1,
-          ![g (.value 0 ps.1), g (.value 1 ps.1), g (.value 2 ps.1), g (.value 3 ps.1)])⟩) := by
+          ![g (.value 0 ps.1), g (.value 1 ps.1), g (.value 2 ps.1)])⟩) := by
   simp only [phaseProg5, RProg.interp, interp_ite, pure_bind]
 
 /-- `T`'s data at `α` from the prover's arrays (`preT`'s, `revAns5`'s). -/
@@ -170,7 +170,7 @@ theorem tableEval_T (stmt : Statement) (w : Secret) (pad : Fin padRows → K × 
     columnCoeffs circuit5 (padCells circuit5 (cells5 w) (RunCoins.ofCoins5 ⟨pad, mW, mT⟩)) from rfl,
     padCells_coins pad mW 0 mT, hdt, Option.elim_some, embed_coinsW _ dt pad mW 0 mT]
 
-theorem revAns5_value (c : HalfCircuit) (stmt : Statement) (cells₀ : Array K) (coins : RunCoins) (j : Fin 4)
+theorem revAns5_value (c : HalfCircuit) (stmt : Statement) (cells₀ : Array K) (coins : RunCoins) (j : Fin 3)
     (s : E) : revAns5 c stmt cells₀ coins (.value j s) = (valuesAt5 c (colsOf c cells₀ coins).1
       (colsOf c cells₀ coins).2 s).1 j := rfl
 
@@ -180,7 +180,7 @@ theorem vals_W (stmt : Statement) (w : Secret) (pad : Fin padRows → K × K × 
     (valuesAt5 circuit5 (columnCoeffs circuit5 (padCells circuit5 (cells5 w) (RunCoins.ofCoins5 ⟨pad, 0, mT⟩))).1
       (columnCoeffs circuit5 (padCells circuit5 (cells5 w) (RunCoins.ofCoins5 ⟨pad, 0, mT⟩))).2 s).1 =
       ![revG5 stmt w ⟨pad, mW, mT⟩ (.value 0 s), revG5 stmt w ⟨pad, mW, mT⟩ (.value 1 s),
-        revG5 stmt w ⟨pad, mW, mT⟩ (.value 2 s), revG5 stmt w ⟨pad, mW, mT⟩ (.value 3 s)] := by
+        revG5 stmt w ⟨pad, mW, mT⟩ (.value 2 s)] := by
   have h : ∀ j, revG5 stmt w ⟨pad, mW, mT⟩ (.value j s) =
       (valuesAt5 circuit5 (columnCoeffs circuit5 (padCells circuit5 (cells5 w) (RunCoins.ofCoins5 ⟨pad, 0, mT⟩))).1
         (columnCoeffs circuit5 (padCells circuit5 (cells5 w) (RunCoins.ofCoins5 ⟨pad, 0, mT⟩))).2 s).1 j := by
@@ -190,7 +190,7 @@ theorem vals_W (stmt : Statement) (w : Secret) (pad : Fin padRows → K × K × 
       show colsOf circuit5 (cells5 w) (RunCoins.ofCoins5 ⟨pad, mW, mT⟩) =
         columnCoeffs circuit5 (padCells circuit5 (cells5 w) (RunCoins.ofCoins5 ⟨pad, mW, mT⟩)) from rfl,
       padCells_coins pad mW 0 mT]
-  rw [h 0, h 1, h 2, h 3]
+  rw [h 0, h 1, h 2]
   exact (vals_eta _).symm
 
 /-- `tDataH` is `tDataC` at the coins. -/

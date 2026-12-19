@@ -24,7 +24,7 @@ before the openings. So it is the same run over the model's permutation on the e
   last, then the last: `sampleYs_succ`), the tree (`treeF`), the out-of-domain point (`oodF`, tracked).
 * **The phase** (`phaseSimF`): the index's commitment (a step), `W`'s simulated commitment, its answer drawn, the
   chain's seed (a step), `α` (tracked), the stop at `denom5 α = 0`, `T`'s simulated commitment, its answer, `s`
-  (tracked), `X, C, Y, V` drawn.
+  (tracked), `X, C, S` drawn.
 -/
 
 namespace V5z
@@ -235,8 +235,8 @@ def phaseSimF (c : HalfCircuit) (stmt : Statement) : FProg A PhaseOut5 :=
   (simPreF (c.cellVars + 4)).bind fun pT ↦
   .r fun oT ↦
   (squeezeF (pα.2.absorbCommitment (CommitmentScalars.of ⟨pT.root, oT⟩))).bind fun ps ↦
-  .r fun x ↦ .r fun cc ↦ .r fun y ↦ .r fun v ↦
-  .ret ⟨ix.1, ix.2, pW, oW, pα.1, some (pT, oT, ps.1, ![x, cc, y, v])⟩
+  .r fun x ↦ .r fun cc ↦ .r fun y ↦
+  .ret ⟨ix.1, ix.2, pW, oW, pα.1, some (pT, oT, ps.1, ![x, cc, y])⟩
 
 /-! ### The phase as an oracle computation -/
 
@@ -261,8 +261,7 @@ def phaseOC (c : HalfCircuit) (stmt : Statement) : OracleComp RandomPermutationO
   let x ← coinE
   let cc ← coinE
   let y ← coinE
-  let v ← coinE
-  return ⟨ix.1, ix.2, pW, oW, pα.1, some (pT, oT, ps.1, ![x, cc, y, v])⟩
+  return ⟨ix.1, ix.2, pW, oW, pα.1, some (pT, oT, ps.1, ![x, cc, y])⟩
 
 theorem simQ_simPreOC_prog (μ : ℕ) : simulateQ progOracle (simPreOC μ) = simCommitPre μ := by
   simp only [simPreOC, simCommitPre, simulateQ_bind, simulateQ_pure, simQ_levelsM, simQ_oodPointWith]

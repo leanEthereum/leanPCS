@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here: v5z's end theorems restated under stable names, with their axiom checks.
 import Soundness5
+import V5z.KS
 import ZK5End
 import Evm5
 import Kc5Circuit
@@ -37,7 +38,7 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
   covered: a challenge proof whose verification passes through a programmed edge (`docs/membership/V5Z.md` §4.1).
 * `contract_iff_verifier` (`Evm5`): the deployed contract accepts exactly what the verifier accepts.
 * `completeness`, `completenessBound` (`Completeness5`): the honest prover is rejected with probability at most
-  `2^-166`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
+  `2^-143`, given only the evaluated check `WiringCheck5` (the `b` correction's denominator is a nonzero quadratic in
   `α`; `lake exe membership-v5z-wiring-check`).
 * `poleCondition`, `rowCount` (`Kc5Circuit`): (P5z) of the deployed circuit, proved from its structure; its
   used rows counted in the kernel.
@@ -61,38 +62,15 @@ open OracleComp OracleSpec Common
 open PcsQuotient.EndToEnd (iidE)
 open scoped ENNReal
 
-/-- **v5z's knowledge soundness** (`V5z.knowledgeSoundness`, `formal/Soundness5`), with **no hypothesis**: in the
-random-permutation model, for every adversary of at most `Q` calls of `π`, `π⁻¹` (after the setup commits the
-deployed index `halfCircuit22.wiringTable5`), the verifier `verifyWith5 … 22` accepts while the computable extractor
-`extractor5` finds no witness of the relation with probability at most `Soundness5.ksBound5 Q`. The pole condition
-(P5z), `Y³ ∉ K`, the rounds' error and the three WHIR openings' soundness (under leanerVM `mumbai`'s) are proved
-inside. -/
-theorem knowledgeSoundness : KnowledgeSoundness5 Soundness5.ksBound5 :=
-  V5z.knowledgeSoundness
-
-/-- **The soundness theorem's index is the Statement's** (`V5z.halfCircuit22_eq`, `formal/Soundness5/SigmaEqEnd.lean`):
-the circuit `knowledgeSoundness` commits (`PcsBridge5.halfCircuit22`, the padded wiring of `Kc5Circuit`, on which
-(P5z) is proved) is `HalfCircuit.of (membership 22)`, the one the Statement's prover, completeness and zero knowledge
-use; the two transcriptions of the padded wiring are proved equal in the kernel (`PcsQuotient5.paddedSigma_agree`).
-`V5z.knowledgeSoundness_statementIndex` states the experiment's setup and extractor at it. No hypothesis. -/
-theorem index_eq : PcsBridge5.halfCircuit22 = HalfCircuit.of (membership 22) :=
-  V5z.halfCircuit22_eq
-
-/-- **The knowledge-soundness error in numbers** (`Soundness5.ksBound5_le`): for `Q ≤ 2^64`,
-`ksBound5 Q ≤ (Q + 2^22) · 2^-126 + 2^-378` (about 126 bits as `Q/ε`). No hypothesis. -/
-theorem ksBound_le (Q : ℕ) (hQ : Q ≤ 2 ^ 64) :
-    Soundness5.ksBound5 Q ≤ ((Q + 2 ^ 22 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 126 + (2 : ℝ≥0∞)⁻¹ ^ 378 :=
-  Soundness5.ksBound5_le Q hQ
-
 /-- The revealed scalars' step's bound: `εRevealBad + (3 · 2^-128 + 3 · 2^-128 + 2^-128 + εfsSim)`, about `2^-125.2`
-(`εRevealBad = |K|^11/|K|^315,689`, `εfsSim ≤ 2^-160`). -/
+(`εRevealBad = |K|^17/|K|^315,689`, `εfsSim ≤ 2^-160`). -/
 noncomputable def εReveal : ℝ≥0∞ :=
   εRevealBad + (3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + 3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + ((2 : ℝ≥0∞) ^ 128)⁻¹ + εfsSim)
 
 /-- **The revealed scalars' step, proved with no hypothesis** (`V5z.stepReveal_parts` with
 `V5z.MaskUniform.maskWUniform`, `maskTUniform`, `V5z.Values.valuesClose_closed` and
 `V5z.MaskUniform.phaseGood5_masks`): with both tables simulated, the hybrid is within `εReveal` of the simulator:
-`X, C, Y, V` within `εRevealBad` of uniform by the padding rows (the row count proved in the kernel), each table's
+`X, C, S` within `εRevealBad` of uniform by the padding rows (the row count proved in the kernel), each table's
 out-of-domain answer uniform over its masks at the good points `GW`, `GT` (missed with probability `3 · 2^-128`
 each), `s ∉ K` but with probability `2^-128`, and the simulator's Fiat–Shamir phase `εfsSim`. -/
 theorem stepReveal : StepReveal fun _ ↦ εReveal :=
@@ -163,10 +141,10 @@ theorem zeroKnowledge_unconditional [SampleableType (Fin wLayout.maskDim → K)]
         (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) + εReveal) :=
   zeroKnowledge_final hW fun _ hA ↦ V5z.StepWT.GlueW.stepW_final hW hA
 
-/-- The padding rows' bad set is below `2^-128`: `|K|^11 / |K|^315,689`. -/
+/-- The padding rows' bad set is below `2^-128`: `|K|^17 / |K|^315,689`. -/
 theorem εRevealBad_le : V5z.εRevealBad ≤ ((2 : ℝ≥0∞) ^ 128)⁻¹ := by
   rw [V5z.εRevealBad, padRows_eq, ← pow_mul, ← pow_mul, div_eq_mul_inv, V5z.Assemble.inv_two_pow,
-    V5z.Assemble.inv_two_pow, show 64 * 315689 = (128 + 20203264) + 64 * 11 by norm_num,
+    V5z.Assemble.inv_two_pow, show 64 * 315689 = (128 + 20202880) + 64 * 17 by norm_num,
     V5z.Assemble.two_pow_mul_hw']
   exact V5z.Assemble.hw_le (by norm_num)
 
@@ -427,7 +405,7 @@ theorem seExperiment5_view (B : V5z.SE.SEAdv5) :
 theorem εfsSim_le : εfsSim ≤ ((2 : ℝ≥0∞) ^ 160)⁻¹ := V5z.εfsSim_le
 
 /-- **The v5z contract is v5z's verifier** (`Evm5.evm_accepts_iff_verifyWith`, `formal/Evm5`): on the calldata
-(`321` bytes) of a statement and a proof, with the circuit's commitment `index` in storage and the deployed
+(`297` bytes, the last the frame's index) of a statement and a proof, with the circuit's commitment `index` in storage and the deployed
 Keccak-256, the contract accepts exactly when `verifyWith5` at Keccak-f[1600] does. It models what the block proves
 of declared claim `k` by `Evm.pcsOpen` (the claim's bytes read back, then the opening check with the proof's opening
 `k`); the bytecode computes the recorded graph `Evm5/Graph.lean` (by tests: `graph5_lean_is_current`). No other
@@ -438,30 +416,19 @@ theorem contract_iff_verifier (index : Commitment) (stmt : Statement) (proof : P
       Id.run (verifyWith5 (m := Id) (fun s ↦ pure (keccakF1600 s)) 22 index stmt proof) = true :=
   Evm5.evm_accepts_iff_verifyWith index stmt proof frame cd h
 
-/-- **(P5z) of the deployed circuit** (`Kc5Deployed.p5z_deployed`, `formal/Kc5Circuit`): the peeling of
-`docs/membership/V5Z_POLES.md` reaches every gate and pin of the padded wiring, proved from the circuit's structure
-(nothing evaluated). No hypothesis. -/
-theorem poleCondition : Kc5Deployed.deployedParams5.P5z :=
-  Kc5Deployed.p5z_deployed
-
-/-- **The deployed circuit uses `3,878,615` rows** (`Kc5Circuit.usedR_eq_count`, a structural count in the kernel),
-so the `315,689` padding rows fit in `2^22`. No hypothesis. -/
-theorem rowCount : Kc5Circuit.usedR = 3878615 :=
-  Kc5Circuit.usedR_eq_count
-
 /-- **v5z's completeness** (`PcsQuotient5.completeness5_end`, `formal/Completeness5`): for every statement and
 witness of the relation, the completeness experiment (the deployed index's commitment, uniform coins: the padding
 rows' words and `W`'s and `T`'s masks, the honest prover `proveWith5` with `2^25` nonces a proof of work, the verifier
-`verifyWith5`, all over one random permutation) rejects with probability at most `2^-166`:
+`verifyWith5`, all over one random permutation) rejects with probability at most `2^-143`:
 `(2^24 + 4)/2^192` degenerate `α` (the labels, the `b` correction's two roots, `σ_u(0)`, `σ_v(0)`), `(5 · 2^23 + 12)/2^192`
 degenerate `s`, `2^-256` (a repeated chain state), `2^-304` (the three openings' proofs of work) and `(2^48)²/2^508`
 (the random permutation against two random oracles). It assumes only `WiringCheck5`, an evaluated check on the
 deployed index (`lake exe membership-v5z-wiring-check` prints `wiringCheck5B = true`: `c₃ = c₄ = 0`, `c₂ ≠ 0`). -/
-theorem completeness (hW : C5.WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 166) :=
+theorem completeness (hW : C5.WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 143) :=
   completeness5_end hW
 
-/-- **The completeness error in numbers** (`PcsQuotient5.deltaV5_le`): `deltaV5 ≤ 2^-166`. No hypothesis. -/
-theorem completenessBound : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 :=
+/-- **The completeness error in numbers** (`PcsQuotient5.deltaV5_le`): `deltaV5 ≤ 2^-143`. No hypothesis. -/
+theorem completenessBound : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 143 :=
   deltaV5_le
 
 /-- **Completeness's and zero knowledge's samplers of the coins are equal in law** (`V5z.Coins.coins_eqd`): the
@@ -483,11 +450,11 @@ theorem realExperiment5_eq (stmt : Statement) (w : Secret) (D : Distinguisher5) 
 /-- **v5z's completeness on zero knowledge's prover run** (`V5z.Coins.completeness_shared`): for every statement and
 witness of the relation, the setup (the deployed index's commitment), the prover run `V5z.Coins.realProof5` (zero
 knowledge's sampler `V5z.sampleCoins5` and the deployed prover over plain WHIR, as in `realExperiment5_eq`) and the
-verifier `verifyWith5` reject with probability at most `2^-166`. The same hypothesis as `completeness`:
+verifier `verifyWith5` reject with probability at most `2^-143`. The same hypothesis as `completeness`:
 `WiringCheck5`, evaluated (`lake exe membership-v5z-wiring-check`). So completeness and zero knowledge
 (`zeroKnowledge_plainWhir`) are stated for one sampler and one prover run. -/
 theorem completeness_shared (hW : C5.WiringCheck5) (stmt : Statement) (w : Secret) (hrel : Relation stmt w) :
-    Pr{let v ← V5z.Coins.completenessExperimentShared stmt w}[v = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 :=
+    Pr{let v ← V5z.Coins.completenessExperimentShared stmt w}[v = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 143 :=
   V5z.Coins.completeness_shared hW stmt w hrel
 
 /-- **The deployed coins are read from the keystream at the positions `RunCoins.ofStream` names**
@@ -551,14 +518,6 @@ end V5z.End
 #guard_msgs in
 #print axioms V5z.End.completeness
 
-/-- info: 'V5z.End.knowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms V5z.End.knowledgeSoundness
-
-/-- info: 'V5z.End.ksBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms V5z.End.ksBound_le
-
 /-- info: 'V5z.End.stepReveal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.stepReveal
@@ -586,18 +545,6 @@ end V5z.End
 /-- info: 'V5z.End.contract_iff_verifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms V5z.End.contract_iff_verifier
-
-/-- info: 'V5z.End.poleCondition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms V5z.End.poleCondition
-
-/-- info: 'V5z.End.rowCount' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms V5z.End.rowCount
-
-/-- info: 'V5z.End.index_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms V5z.End.index_eq
 
 /-- info: 'V5z.End.zeroKnowledge_unconditional'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

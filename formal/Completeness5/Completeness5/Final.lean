@@ -39,7 +39,7 @@ open scoped ENNReal
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5
 
@@ -48,7 +48,7 @@ open C5
 /-- **v5z's completeness error.** -/
 noncomputable def deltaV5 : ℝ≥0∞ :=
   ((2 ^ 24 + 4 : ℕ) : ℝ≥0∞) / 2 ^ 192 + ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) / 2 ^ 192 + 1 / 2 ^ 256 +
-    (2 : ℝ≥0∞)⁻¹ ^ 304 + rpmError (2 ^ 48)
+    ((2 : ℝ≥0∞)⁻¹ ^ 304 + (2 : ℝ≥0∞)⁻¹ ^ 144) + rpmError (2 ^ 48)
 
 /-- The experiment, coins first, staged. -/
 theorem experiment_staged5 (stmt : Statement) (w : Secret) :
@@ -81,9 +81,9 @@ theorem completeness5_of (hW : WiringCheck5) (hPS : PaddedSigmaAgree) (hH : Hone
       deployed5_holds (experiment_staged5 stmt w) (fun c ↦ duplexVm_stagedRun5 stmt w c)
         (fun c ↦ hcost_deployed5 stmt w c) card_badS_le hdens (fun c ↦ hrej stmt w hrel c)⟩
 
-/-- **The completeness error is below `2^-166`**: `(7 · 2^23 + 16) / 2^192` for the degenerate challenges, the rest
-below `3 / 2^192`. -/
-theorem deltaV5_le : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 := by
+/-- **The completeness error is below `2^-143`**: `(7 · 2^23 + 19) / 2^192 ≤ 2^-166` for the degenerate challenges
+and the rest, and `2^-144` for the conic's third challenge (`εT5`: charged per query, see `Grinding5.lean`). -/
+theorem deltaV5_le : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 143 := by
   set c : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ 192 with hc
   have hdiv : ∀ x : ℝ≥0∞, x / 2 ^ 192 = x * c := fun x ↦ by rw [div_eq_mul_inv, ENNReal.inv_pow]
   have h0 : (1 : ℝ≥0∞) / 2 ^ 256 ≤ c := by
@@ -96,18 +96,25 @@ theorem deltaV5_le : deltaV5 ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 := by
             ← ENNReal.inv_pow, mul_comm]
       _ = (2 : ℝ≥0∞)⁻¹ ^ 412 := E2ECompleteness.two_pow_mul_inv_pow _ 412
       _ ≤ c := E2ECompleteness.inv_pow_le_inv_pow (by norm_num)
+  have h166 : ((7 * 2 ^ 23 + 19 : ℕ) : ℝ≥0∞) * c ≤ (2 : ℝ≥0∞)⁻¹ ^ 166 := by
+    calc _ ≤ (2 ^ 26 : ℝ≥0∞) * c := by gcongr; exact_mod_cast (by norm_num : 7 * 2 ^ 23 + 19 ≤ 2 ^ 26)
+      _ = (2 : ℝ≥0∞)⁻¹ ^ 166 := by rw [hc]; exact E2ECompleteness.two_pow_mul_inv_pow 26 166
+  have h144 : (2 : ℝ≥0∞)⁻¹ ^ 144 + (2 : ℝ≥0∞)⁻¹ ^ 144 = (2 : ℝ≥0∞)⁻¹ ^ 143 := by
+    rw [← two_mul, pow_succ' _ 143, ← mul_assoc, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_mul]
+  have h166' : (2 : ℝ≥0∞)⁻¹ ^ 166 ≤ (2 : ℝ≥0∞)⁻¹ ^ 144 := E2ECompleteness.inv_pow_le_inv_pow (by norm_num)
   unfold deltaV5
   rw [hdiv, hdiv]
-  calc _ ≤ ((2 ^ 24 + 4 : ℕ) : ℝ≥0∞) * c + ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) * c + c + c + c :=
-        add_le_add (add_le_add (add_le_add le_rfl h0) h2) h3
-    _ = ((7 * 2 ^ 23 + 19 : ℕ) : ℝ≥0∞) * c := by push_cast; ring
-    _ ≤ (2 ^ 26 : ℝ≥0∞) * c := by gcongr; exact_mod_cast (by norm_num : 7 * 2 ^ 23 + 19 ≤ 2 ^ 26)
-    _ = (2 : ℝ≥0∞)⁻¹ ^ 166 := by rw [hc]; exact E2ECompleteness.two_pow_mul_inv_pow 26 166
+  calc _ ≤ ((2 ^ 24 + 4 : ℕ) : ℝ≥0∞) * c + ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) * c + c + (c + (2 : ℝ≥0∞)⁻¹ ^ 144) + c :=
+        add_le_add (add_le_add (add_le_add le_rfl h0) (add_le_add h2 le_rfl)) h3
+    _ = ((7 * 2 ^ 23 + 19 : ℕ) : ℝ≥0∞) * c + (2 : ℝ≥0∞)⁻¹ ^ 144 := by push_cast; ring
+    _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 144 + (2 : ℝ≥0∞)⁻¹ ^ 144 := by
+        rw [add_comm]; exact add_le_add le_rfl (h166.trans h166')
+    _ = (2 : ℝ≥0∞)⁻¹ ^ 143 := h144
 
 /-- **v5z's completeness, end to end**: the honest prover is rejected with probability at most `2^-166`, given the
 evaluated check on the deployed index (`WiringCheck5`, `lake exe membership-v5z-wiring-check`); the two padded
 wirings agree by Soundness5's kernel proof (`paddedSigma_agree`). -/
-theorem completeness5_end (hW : WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 166) := by
+theorem completeness5_end (hW : WiringCheck5) : Completeness5 ((2 : ℝ≥0∞)⁻¹ ^ 143) := by
   have hPS : PaddedSigmaAgree := paddedSigma_agree
   have hI : IndexIface := indexIface_of (paddedSigmaAgrees_of hPS)
   have hH : HonestIface := honestIface_of cellsIface hI (hIface_of cellsIface hI) scalarIface.2.1

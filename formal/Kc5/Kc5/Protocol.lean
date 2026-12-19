@@ -13,22 +13,25 @@ of `V5Z.md` §2 with its tables read as the polynomials they hold:
 * **The index** (`Index`): `σ_u, σ_v ∈ K[X]` of degree `< n'`, at position `y_r + j` the labels of the successors
   of the `ũ`- and `ṽ`-cells there (`Index.lagrange`: the interpolants).
 * **The first message** (`WMsg`, `Msg₁`): `ũ, ṽ ∈ K[X]` of degree `< n'` (`W`'s data, `K`-words); the cells
-  (`cells`): `X, Y, C, V` of row `r` are `ũ(y_r), ṽ(y_r), ũ(y_r + 1), ṽ(y_r + 1)`.
+  (`cells`): `X, Y, C, V` of row `r` are `ũ(y_r), ṽ(y_r), ṽ(y_r + 1), ũ(y_r + 1)` (v5c: the copy slot at `y` pairs
+  `ũ(y)` with `ṽ(y + 1)`).
 * **The second message** (`TMsg`, `Msg₂`): `T`'s four polynomials over `E` (the limbs read through the claim's fixed
   weights), `q = A₀ + ζ A₁`, `P = B₀ + ζ B₁`, `ζ = Z' y`, each of degree `< n'`.
 * **The identity** (`identity5`), cleared of `y` (characteristic 2):
 
     `I = y Z' q + (D_u D_v) P + y · rest`,
-    `rest = ũ S_u D_v + ṽ S_v D_u + Y³ [(Z'/Z_{P'}) (ũ + v) D_v + Z_{R'+1} G]`,
+    `rest = ũ S_u D_v + ṽ⁺ S_v D_u + Y³ [(Z'/Z_{P'}) (ũ + v) D_v + Z_{R'+1} G]`,
 
-  `G = ṽ + ṽ(y + 1) + ũ(y + 1) + ũ ũ(y + 1)`, `Z'` vanishing on `T'` (`vT'`), `Z'/Z_{P'}` on `T'` but the pins'
+  `ṽ⁺(y) = ṽ(y + 1)`, `D_v = (α + y + 1 + γ)(α + σ_v)`, `S_v = y + 1 + γ + σ_v`,
+  `G = ṽ + ũ(y + 1) + ṽ(y + 1) + ũ ṽ(y + 1)`, `Z'` vanishing on `T'` (`vT'`), `Z'/Z_{P'}` on `T'` but the pins'
   positions `y_k + 1` (`cofPins`), `Z_{R'+1}` on `R' + 1` (`vRows1`), `v` the pinned values' interpolant
   (`pinPoly`); `Y³` any fixed `θ ∈ E` (the theorems take `θ ∉ K`). The second message is consistent
   (`Consistent5`) when `I = 0`.
-* **The verifier's decision** (`Accepts5`) at `s` on the revealed `X, C, Y, V`, `next_u`, `next_v` and the
-  challenges `c₀, c₂₃, r`: the witness claim (`wRead`: the rank-one point `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)` against the
-  partial values `u₀ = X + s (X + C)`, `u₁ = X + C`, `v₀`, `v₁`), the wiring claim `(1 + r) next_u + r next_v`, and
-  the copy claim as `I(s) = 0` with the revealed values in place of the polynomials' (`copyCheck`).
+* **The verifier's decision** (`Accepts5`) at `s` on the revealed `X, C, S = V + Y`, `next_u`, `next_v` and the
+  challenges `t, r`: the witness claim at the conic point `c₂₃ = t`, `c₀ = (t + s)/(1 + t + s)` (`conicC0`; `wRead`:
+  the rank-one point `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)` against the partial values of `ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`,
+  the revealed triple read as `(X, S, 0, C)`, `expand`), the wiring claim `(1 + r) next_u + r next_v`, and the copy
+  claim as `I(s) = 0` with the revealed values in place of the polynomials' (`copyCheck`).
 * **The states** `State₁ … State₆` and the rounds' error `roundError = E1 / |E|`, `E1 = 2n + d + 4`.
 -/
 
@@ -62,9 +65,9 @@ structure WMsg (K : Type*) [Field K] where
 /-- The first message with its degree bound `< n'` (`W`'s data: `n'` words each). -/
 def Msg₁ (P : Params K) : Type _ := { g : WMsg K // g.u.natDegree < P.T'.card ∧ g.v.natDegree < P.T'.card }
 
-/-- **The cells** a first message holds: `X, Y, C, V` of row `r` are `ũ(y_r), ṽ(y_r), ũ(y_r + 1), ṽ(y_r + 1)`. -/
+/-- **The cells** a first message holds: `X, Y, C, V` of row `r` are `ũ(y_r), ṽ(y_r), ṽ(y_r + 1), ũ(y_r + 1)`. -/
 def cells (P : Params K) (g : WMsg K) (c : Cell P.R') : K :=
-  ![g.u.eval c.1.1, g.v.eval c.1.1, g.u.eval (c.1.1 + 1), g.v.eval (c.1.1 + 1)] c.2
+  ![g.u.eval c.1.1, g.v.eval c.1.1, g.v.eval (c.1.1 + 1), g.u.eval (c.1.1 + 1)] c.2
 
 /-- **The second message**: `T`'s four polynomials over `E`, `q = A₀ + ζ A₁` and `P = B₀ + ζ B₁`. -/
 structure TMsg (E : Type*) [Field E] where
@@ -99,9 +102,9 @@ noncomputable def cofPins (P : Params K) : K[X] := ∏ y ∈ P.T' \ pinSet P, (X
 noncomputable def pinPoly (P : Params K) (stmt : Params.Stmt K) : K[X] :=
   Lagrange.interpolate univ (pinPos P) stmt
 
-/-- `G = ṽ + ṽ(y + 1) + ũ(y + 1) + ũ ũ(y + 1)`: at `y_r` row `r`'s gate. -/
+/-- `G = ṽ + ũ(y + 1) + ṽ(y + 1) + ũ ṽ(y + 1)`: at `y_r` row `r`'s gate `Y + V + C + X C`. -/
 noncomputable def gPoly (g : WMsg K) : K[X] :=
-  g.v + g.v.comp (X + 1) + g.u.comp (X + 1) + g.u * g.u.comp (X + 1)
+  g.v + g.u.comp (X + 1) + g.v.comp (X + 1) + g.u * g.v.comp (X + 1)
 
 /-- `κ = (Z'/Z_{P'}) (ũ + v)`. -/
 noncomputable def kapPoly (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) : K[X] :=
@@ -116,21 +119,21 @@ noncomputable abbrev mapE (p : K[X]) : E[X] := p.map (algebraMap K E)
 /-- `D_u = (α + y)(α + σ_u)`. -/
 noncomputable def DuPoly {P : Params K} (I : Index P) (α : E) : E[X] := (C α + X) * (C α + mapE I.sigmaU)
 
-/-- `D_v = (α + y + γ)(α + σ_v)`. -/
+/-- `D_v = (α + y + 1 + γ)(α + σ_v)` (v5c: the `ṽ`-cell at `y + 1`, labelled `y + 1 + γ`). -/
 noncomputable def DvPoly {P : Params K} (I : Index P) (α : E) : E[X] :=
-  (C α + X + C (algebraMap K E P.γ)) * (C α + mapE I.sigmaV)
+  (C α + X + C (algebraMap K E (P.γ + 1))) * (C α + mapE I.sigmaV)
 
 /-- `S_u = y + σ_u`. -/
 noncomputable def SuPoly {P : Params K} (I : Index P) : K[X] := X + I.sigmaU
 
-/-- `S_v = y + γ + σ_v`. -/
-noncomputable def SvPoly {P : Params K} (I : Index P) : K[X] := X + C P.γ + I.sigmaV
+/-- `S_v = y + 1 + γ + σ_v`. -/
+noncomputable def SvPoly {P : Params K} (I : Index P) : K[X] := X + C (P.γ + 1) + I.sigmaV
 
 variable (Y3 : E)
 
-/-- **`rest`** `= ũ S_u D_v + ṽ S_v D_u + Y³ [κ D_v + z]`. -/
+/-- **`rest`** `= ũ S_u D_v + ṽ(y + 1) S_v D_u + Y³ [κ D_v + z]`. -/
 noncomputable def restPoly {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (α : E) : E[X] :=
-  mapE (g.u * SuPoly I) * DvPoly I α + mapE (g.v * SvPoly I) * DuPoly I α +
+  mapE (g.u * SuPoly I) * DvPoly I α + mapE (g.v.comp (X + 1) * SvPoly I) * DuPoly I α +
     C Y3 * (mapE (kapPoly P stmt g) * DvPoly I α + mapE (zPoly P g))
 
 /-- `ζ = Z' y`. -/
@@ -158,8 +161,8 @@ def ConsistentAt5 {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg 
 
 /-! ### The verifier's decision -/
 
-/-- The partial values `(u₀, u₁, v₀, v₁)` of `(X, C, Y, V)` at `s`: `ũ(s) = u₀ + s u₁`... read as
-`u₁ = X + C`, `u₀ = X + s u₁` (`V5Z.md` §2, the witness claim, up to its public scales). -/
+/-- The partial values `(u₀, u₁, v₀, v₁)` of `x = (ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))`: `u₁ = x₀ + x₁`,
+`u₀ = x₀ + s u₁`, likewise `v₀, v₁` (the witness claim, up to its public scales). -/
 def partials (s : E) (x : Fin 4 → E) : Fin 4 → E :=
   ![x 0 + s * (x 0 + x 1), x 0 + x 1, x 2 + s * (x 2 + x 3), x 2 + x 3]
 
@@ -167,30 +170,42 @@ def partials (s : E) (x : Fin 4 → E) : Fin 4 → E :=
 def rankOne (c0 c23 : E) : Fin 4 → E :=
   ![(1 + c23) * (1 + c0), (1 + c23) * c0, c23 * (1 + c0), c23 * c0]
 
-/-- **The witness claim's reading** of the values `x = (X, C, Y, V)` at `s`:
+/-- **The witness claim's reading** of `x = (ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))`:
 `(1 + c₂₃)[(1 + c₀) u₀ + c₀ u₁] + c₂₃[(1 + c₀) v₀ + c₀ v₁]`. -/
 def wRead (c0 c23 s : E) (x : Fin 4 → E) : E := ∑ j, rankOne c0 c23 j * partials s x j
+
+/-- **The conic's coordinate 0** (v5c): `c₀ = (t + s)/(1 + t + s)`, with `c₂₃ = t`. -/
+noncomputable def conicC0 (t s : E) : E := (t + s) * (1 + t + s)⁻¹
 
 /-- The true values `(ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))`. -/
 noncomputable def trueVals (g : WMsg K) (s : E) : Fin 4 → E :=
   ![(mapE g.u).eval s, (mapE g.u).eval (s + 1), (mapE g.v).eval s, (mapE g.v).eval (s + 1)]
 
+/-- **The true triple** `(X, C, S) = (ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))`. -/
+noncomputable def trueTriple (g : WMsg K) (s : E) : Fin 3 → E :=
+  ![(mapE g.u).eval s, (mapE g.v).eval (s + 1), (mapE g.u).eval (s + 1) + (mapE g.v).eval s]
+
+/-- **The revealed triple `(X, C, S)` as the witness claim reads it**: `(ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)) =
+(X, S, 0, C)` (the conic point reads `V` and `Y` with one coefficient: only `S = V + Y` matters). -/
+def expand (v : Fin 3 → E) : Fin 4 → E := ![v 0, v 2, 0, v 1]
+
 /-- **The copy claim** at `s`, cleared: `s Z'(s) q(s) + D_u D_v(s) P(s) + s rest(s) = 0` with the revealed
-`X, C, Y, V`, `next_u`, `next_v` in place of `ũ, ṽ, σ_u, σ_v` at `s`, `G(s) = Y + V + C + X C`. -/
-noncomputable def copyCheck (P : Params K) (stmt : Params.Stmt K) (R : TMsg E) (α s : E) (vals : Fin 4 → E)
+`X, C, S`, `next_u`, `next_v` in place of `ũ(s), ṽ(s + 1), σ_u, σ_v` at `s`, `G(s) = S + C + X C`. -/
+noncomputable def copyCheck (P : Params K) (stmt : Params.Stmt K) (R : TMsg E) (α s : E) (vals : Fin 3 → E)
     (nU nV : E) : Prop :=
   let du := (α + s) * (α + nU)
-  let dv := (α + s + algebraMap K E P.γ) * (α + nV)
+  let dv := (α + s + algebraMap K E (P.γ + 1)) * (α + nV)
   let kap := (mapE (cofPins P)).eval s * (vals 0 + (mapE (pinPoly P stmt)).eval s)
-  let G := vals 2 + vals 3 + vals 1 + vals 0 * vals 1
-  let rest := vals 0 * (s + nU) * dv + vals 2 * (s + algebraMap K E P.γ + nV) * du +
+  let G := vals 2 + vals 1 + vals 0 * vals 1
+  let rest := vals 0 * (s + nU) * dv + vals 1 * (s + algebraMap K E (P.γ + 1) + nV) * du +
     Y3 * (kap * dv + (mapE (vRows1 P)).eval s * G)
   s * (mapE (vT' P)).eval s * (qPoly P R).eval s + du * dv * (xhPoly P R).eval s + s * rest = 0
 
-/-- **The verifier's decision**: the witness claim, the wiring claim, the copy claim. -/
+/-- **The verifier's decision**: the witness claim at the conic point (`1 + t + s ≠ 0`), the wiring claim, the copy
+claim. -/
 def Accepts5 {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E)
-    (vals : Fin 4 → E) (nU nV c0 c23 r : E) : Prop :=
-  wRead c0 c23 s (trueVals g s) = wRead c0 c23 s vals ∧
+    (vals : Fin 3 → E) (nU nV t r : E) : Prop :=
+  (1 + t + s ≠ 0 ∧ wRead (conicC0 t s) t s (trueVals g s) = wRead (conicC0 t s) t s (expand vals)) ∧
     (1 + r) * (mapE I.sigmaU).eval s + r * (mapE I.sigmaV).eval s = (1 + r) * nU + r * nV ∧
     copyCheck Y3 P stmt R α s vals nU nV
 
@@ -198,7 +213,7 @@ def Accepts5 {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R
 
 variable {P : Params K} (I : Index P)
 
-/-- The states after `W`, `α`, `T`, `s`, and `c₀, c₂₃, r` (a state is true when the prover can still win). -/
+/-- The states after `W`, `α`, `T`, `s`, and `t, r` (a state is true when the prover can still win). -/
 def State₁ (stmt : Params.Stmt K) (g : Msg₁ P) : Prop := P.Sat stmt (cells P g.1)
 
 def State₂ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) : Prop :=
@@ -210,9 +225,9 @@ def State₃ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) : P
 def State₄ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E) : Prop :=
   State₃ Y3 I stmt g α R ∨ ConsistentAt5 Y3 I stmt g.1 R.1 α s
 
-def State₆ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E) (v : (Fin 4 → E) × E × E)
-    (c : E × E × E) : Prop :=
-  State₄ Y3 I stmt g α R s ∨ Accepts5 Y3 I stmt g.1 R.1 α s v.1 v.2.1 v.2.2 c.1 c.2.1 c.2.2
+def State₆ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E) (v : (Fin 3 → E) × E × E)
+    (c : E × E) : Prop :=
+  State₄ Y3 I stmt g α R s ∨ Accepts5 Y3 I stmt g.1 R.1 α s v.1 v.2.1 v.2.2 c.1 c.2
 
 variable (P)
 
