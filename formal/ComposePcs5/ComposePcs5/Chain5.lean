@@ -1,24 +1,24 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/ComposePcs/ComposePcs/Chain2.lean` of this repository (the bad events with each root's
--- candidates pinned by its out-of-domain answer, the rounds' errors, the trace) to v5z's chain
--- (`ComposePcs5.Defs`) and rounds (`formal/Kc5`): one challenge after `W`, one after `T`, three after the values.
+-- candidates pinned by its out-of-domain answer, the rounds' errors, the trace) to v5c's chain
+-- (`ComposePcs5.Defs`) and rounds (`formal/Kc5`): one challenge after `W`, one after `T`, two after the values.
 import ComposePcs5.Defs
 
 /-!
-# v5z's two-root chain: the bad events, the rounds, the trace
+# v5c's two-root chain: the bad events, the rounds, the trace
 
 The chain's inputs (`Defs.lean`): the label (`134` bytes), the input after `W`'s commitment and the one after `T`'s
 (`128` bytes each, told apart by the chain: the state before the first is the label's answer, the state before the
-second a `128`-byte input's), the values' (`224`), then two `32`-byte states.
+second a `128`-byte input's), the values' (`192`), then one `32`-byte state.
 
 * **The bad events**, the candidates pinned (`listBad5P`): a collision (`Coll4`), or a round turned from lost to won:
   the first (`α`, the answer after `W`, for the pinned candidate of `W`'s root), the second (`s`, after `T`, for the
-  pinned pair), the third (`c₀, c₂₃, r`, the answer after the values and the two states it leads to, not asked
+  pinned pair), the third (`t, r`, the answer after the values and the state it leads to, not asked
   before, for the pinned pair).
 * **The rounds' counts** (`RoundsSound5`, from `Kc5.card_state₂_le`, `card_state₄_le`, `card_state₆_le`:
   `roundsSound5_of`); **`prob_listBad5P`**: a fresh query is bad with probability at most
   `(7 |H| + 6) / 2^256 + Kc5.roundError P E`.
-* **`trace_core5P`**: a log holding the chain's six inputs, with pinned candidates of the two roots satisfying
+* **`trace_core5P`**: a log holding the chain's five inputs, with pinned candidates of the two roots satisfying
   `Kc5.Accepts5` at the chain's challenges while the witness fails the relation, has a bad fresh input.
 -/
 
@@ -54,18 +54,46 @@ theorem prEvent_chal (p : E → Prop) :
   classical
   exact prEvent_uniform_balanced W.chal _ W.chal_fiber p
 
-/-- The three challenges of three uniform states are uniform. -/
-theorem prEvent_chal₃ (p : E × E × E → Prop) :
-    Pr{let s ← $ᵗ (Bytes32 × Bytes32 × Bytes32)}[p (W.chal s.1, W.chal s.2.1, W.chal s.2.2)] =
-      Pr{let c ← $ᵗ (E × E × E)}[p c] := by
+/-- The two challenges of two uniform states are uniform. -/
+theorem prEvent_chal₂ (p : E × E → Prop) :
+    Pr{let s ← $ᵗ (Bytes32 × Bytes32)}[p (W.chal s.1, W.chal s.2)] = Pr{let c ← $ᵗ (E × E)}[p c] := by
   classical
   have h2 := card_fiber_prod W.chal W.chal _ _ W.chal_fiber W.chal_fiber
-  have h3 := card_fiber_prod W.chal (fun s : Bytes32 × Bytes32 => (W.chal s.1, W.chal s.2)) _ _
-    W.chal_fiber h2
-  exact prEvent_uniform_balanced (fun s : Bytes32 × Bytes32 × Bytes32 =>
-    (W.chal s.1, W.chal s.2.1, W.chal s.2.2)) _ h3 p
+  exact prEvent_uniform_balanced (fun s : Bytes32 × Bytes32 => (W.chal s.1, W.chal s.2)) _ h2 p
 
 end Wire5
+
+/-! ## Two cells along a path -/
+
+section TwoCells
+
+variable {D Rg : Type} [DecidableEq D] [Fintype D] [SampleableType Rg] [SampleableType (D → Rg)]
+
+/-- **Two cells along a path.** The answers at `t` and at the cell `f` names from it, which is not `t`, are two
+uniform draws (`prEvent_three_cells` for a path of two). -/
+theorem prEvent_two_cells (t : D) (f : Rg → D) (Q : Rg → Rg → Prop) :
+    Pr{let g ← $ᵗ (D → Rg)}[f (g t) ≠ t ∧ Q (g t) (g (f (g t)))] ≤
+    Pr{let a ← $ᵗ Rg; let b ← $ᵗ Rg}[Q a b] := by
+  rw [prEvent_uniformTable_update (R := fun _ => Rg) t]
+  refine prEvent_bind_mono' _ _ _ fun a => ?_
+  refine (prEvent_mono _ _ (fun g => f a ≠ t ∧ Q a (g (f a))) fun g h => ?_).trans ?_
+  · simp only [Function.update_self] at h
+    obtain ⟨h1, h2⟩ := h
+    rw [Function.update_of_ne h1] at h2
+    exact ⟨h1, h2⟩
+  classical
+  by_cases ha : f a = t
+  · rw [prEvent_eq_zero_of_forall_not _ _ fun g h => h.1 ha]
+    simp
+  exact (prEvent_mono _ _ (fun g => Q a (g (f a))) fun g h => h.2).trans (prEvent_cell (f a) (Q a))
+
+/-- Two draws, as one draw of a pair. -/
+theorem prEvent_two_draws (Q : Rg → Rg → Prop) :
+    Pr{let a ← $ᵗ Rg; let b ← $ᵗ Rg}[Q a b] = Pr{let s ← $ᵗ (Rg × Rg)}[Q s.1 s.2] := by
+  simp only [SampleableType.uniformSample_prod_eq_bind, bind_assoc, pure_bind,
+    map_eq_bind_pure_comp, Function.comp_def]
+
+end TwoCells
 
 /-! ## The bad events -/
 
@@ -78,19 +106,19 @@ def ParseSecond5 (H : Hist) (x : List UInt8) (T : Table) (pre : Pre E) (cW cT : 
   ∃ st₀ st₁, Has H T (labelOf5 W pre) st₀ ∧ Has H T (afterC5 W st₀ cW) st₁ ∧ x = afterC5 W st₁ cT ∧
     α = W.chal st₁ ∧ Set.InjOn T ↑H
 
-/-- `x` is the input after the six values: the chain before it was asked, without collision, and gave `α`, `s`. -/
+/-- `x` is the input after the five values: the chain before it was asked, without collision, and gave `α`, `s`. -/
 def ParseThird5 (H : Hist) (x : List UInt8) (T : Table) (pre : Pre E) (cW cT : Com E) (α s : E)
-    (v : (Fin 4 → E) × E × E) : Prop :=
+    (v : (Fin 3 → E) × E × E) : Prop :=
   ∃ st₀ st₁ st₂, Has H T (labelOf5 W pre) st₀ ∧ Has H T (afterC5 W st₀ cW) st₁ ∧
     Has H T (afterC5 W st₁ cT) st₂ ∧ x = W.afterValues st₂ v ∧ α = W.chal st₁ ∧ s = W.chal st₂ ∧
     Set.InjOn T ↑H
 
 /-- **The two roots' pins**: the inputs `zin` they read (never a chain input whose answer a round reads: no `32`,
-`128` or `224` bytes), `W`'s and `T`'s, F1's first message read off `W`'s object, its second off `T`'s. -/
+`128` or `192` bytes), `W`'s and `T`'s, F1's first message read off `W`'s object, its second off `T`'s. -/
 structure Pins5 (P : V5zCore.Kc5.Params K) (E : Type) [Field E] [DecidableEq E] [CharP E 2] [Fintype E]
     [SampleableType E] (NW NT : Type) where
   zin : List UInt8 → Prop
-  zin_len : ∀ x, zin x → x.length ≠ 32 ∧ x.length ≠ 128 ∧ x.length ≠ 224
+  zin_len : ∀ x, zin x → x.length ≠ 32 ∧ x.length ≠ 128 ∧ x.length ≠ 192
   pW : Pin zin E NW
   pT : Pin zin E NT
   rdW : NW → Kc5.Msg₁ P
@@ -128,15 +156,15 @@ def SecondBad5P (H : Hist) (x : List UInt8) (T : Table) : Prop :=
     ¬ Kc5.State₃ W.Y3 W.I (W.decode pre.2.2) (Kp.rdW u.1) α (Kp.rdT u.2) ∧
       Kc5.State₄ W.Y3 W.I (W.decode pre.2.2) (Kp.rdW u.1) α (Kp.rdT u.2) (W.chal (T x))
 
-/-- The triple the input after the values leads to, its states not asked before, makes the third round's state go
-from lost to won for the pinned pair. -/
+/-- The pair `(t, r)` the input after the values leads to, its state not asked before, makes the third round's
+state go from lost to won for the pinned pair. -/
 def FreshThird5P (H : Hist) (x : List UInt8) (T : Table) (pre : Pre E) (cW cT : Com E) (α s : E)
-    (v : (Fin 4 → E) × E × E) : Prop :=
-  (T x).toList ∉ H ∧ (T (T x).toList).toList ∉ H ∧ (T (T x).toList).toList ≠ (T x).toList ∧
+    (v : (Fin 3 → E) × E × E) : Prop :=
+  (T x).toList ∉ H ∧
     ∃ u, Kp.Tup H T cW cT u ∧
       ¬ Kc5.State₄ W.Y3 W.I (W.decode pre.2.2) (Kp.rdW u.1) α (Kp.rdT u.2) s ∧
       Kc5.State₆ W.Y3 W.I (W.decode pre.2.2) (Kp.rdW u.1) α (Kp.rdT u.2) s v
-        (W.chal (T x), W.chal (T (T x).toList), W.chal (T (T (T x).toList).toList))
+        (W.chal (T x), W.chal (T (T x).toList))
 
 /-- The third round, for the pinned pair. -/
 def ThirdBad5P (H : Hist) (x : List UInt8) (T : Table) : Prop :=
@@ -224,8 +252,8 @@ end Parse
 attribute [local instance] Classical.propDecidable
 
 /-- **The rounds' counts** (`formal/Kc5`'s `card_state₂_le`, `card_state₄_le`, `card_state₆_le`): each challenge
-turns a lost state into a won one for at most `E1` values of `α`, `E1` values of `s`, `E1 · |E|²` triples
-`(c₀, c₂₃, r)`. -/
+turns a lost state into a won one for at most `E1` values of `α`, `E1` values of `s`, `E1 · |E|` pairs
+`(t, r)`. -/
 structure RoundsSound5 : Prop where
   first : ∀ (stmt : V5zCore.Kc5.Params.Stmt K) (g : Kc5.Msg₁ P), ¬ Kc5.State₁ stmt g →
     (Finset.univ.filter fun α : E => Kc5.State₂ W.Y3 W.I stmt g α).card ≤ Kc5.E1 P * Fintype.card E ^ 0
@@ -233,9 +261,9 @@ structure RoundsSound5 : Prop where
     ¬ Kc5.State₃ W.Y3 W.I stmt g α R →
       (Finset.univ.filter fun s : E => Kc5.State₄ W.Y3 W.I stmt g α R s).card ≤ Kc5.E1 P * Fintype.card E ^ 0
   third : ∀ (stmt : V5zCore.Kc5.Params.Stmt K) (g : Kc5.Msg₁ P) (α : E) (R : Kc5.Msg₂ P E) (s : E)
-    (v : (Fin 4 → E) × E × E), ¬ Kc5.State₄ W.Y3 W.I stmt g α R s →
-      (Finset.univ.filter fun c : E × E × E => Kc5.State₆ W.Y3 W.I stmt g α R s v c).card ≤
-        Kc5.E1 P * Fintype.card E ^ 2
+    (v : (Fin 3 → E) × E × E), ¬ Kc5.State₄ W.Y3 W.I stmt g α R s →
+      (Finset.univ.filter fun c : E × E => Kc5.State₆ W.Y3 W.I stmt g α R s v c).card ≤
+        Kc5.E1 P * Fintype.card E ^ 1
 
 /-- **F1's rounds give the counts** (`Kc5/Rounds.lean`), given the pole condition (P5z) and `Y³ ∉ K`. -/
 theorem roundsSound5_of (hP : P.P5z) (hY : W.Y3 ∉ Set.range (algebraMap K E)) : RoundsSound5 W where
@@ -247,7 +275,8 @@ theorem roundsSound5_of (hP : P.P5z) (hY : W.Y3 ∉ Set.range (algebraMap K E)) 
     exact le_trans (by convert Kc5.card_state₄_le W.Y3 W.I stmt g α R h using 2) (Kc5.D2_le_E1 P)
   third stmt g α R s v h := by
     refine le_trans (by convert Kc5.card_state₆_le W.Y3 W.I stmt g α R s h v using 2) ?_
-    have : 3 ≤ Kc5.E1 P := by unfold Kc5.E1; omega
+    have : 2 ≤ Kc5.E1 P := by unfold Kc5.E1; omega
+    rw [pow_one]
     exact Nat.mul_le_mul_right _ this
 
 theorem roundError_eq_coe : Kc5.roundError P E =
@@ -289,16 +318,16 @@ theorem prob_second_chain5 (stmt : V5zCore.Kc5.Params.Stmt K) (g : Kc5.Msg₁ P)
     rw [Finset.mem_filter] at hs' ⊢
     exact ⟨Finset.mem_univ _, hs'.2.2⟩
 
-/-- The third round's error, for the three challenges read off three uniform states. -/
+/-- The third round's error, for the two challenges read off two uniform states. -/
 theorem prob_third_chain5 (stmt : V5zCore.Kc5.Params.Stmt K) (g : Kc5.Msg₁ P) (α : E) (R : Kc5.Msg₂ P E) (s : E)
-    (v : (Fin 4 → E) × E × E) :
-    Pr{let st ← $ᵗ (Bytes32 × Bytes32 × Bytes32)}[¬ Kc5.State₄ W.Y3 W.I stmt g α R s ∧
-      Kc5.State₆ W.Y3 W.I stmt g α R s v (W.chal st.1, W.chal st.2.1, W.chal st.2.2)] ≤
+    (v : (Fin 3 → E) × E × E) :
+    Pr{let st ← $ᵗ (Bytes32 × Bytes32)}[¬ Kc5.State₄ W.Y3 W.I stmt g α R s ∧
+      Kc5.State₆ W.Y3 W.I stmt g α R s v (W.chal st.1, W.chal st.2)] ≤
       Kc5.roundError P E := by
-  rw [W.prEvent_chal₃ (fun c => ¬ Kc5.State₄ W.Y3 W.I stmt g α R s ∧ Kc5.State₆ W.Y3 W.I stmt g α R s v c),
+  rw [W.prEvent_chal₂ (fun c => ¬ Kc5.State₄ W.Y3 W.I stmt g α R s ∧ Kc5.State₆ W.Y3 W.I stmt g α R s v c),
     SampleableType.prEvent_uniformSample]
-  have hcard : (Fintype.card (E × E × E) : ENNReal) = ((Fintype.card E ^ (2 + 1) : ℕ) : ENNReal) := by
-    rw [Fintype.card_prod, Fintype.card_prod]; push_cast; ring
+  have hcard : (Fintype.card (E × E) : ENNReal) = ((Fintype.card E ^ (1 + 1) : ℕ) : ENNReal) := by
+    rw [Fintype.card_prod]; push_cast; ring
   rw [hcard, roundError_eq_coe]
   refine QuotientSecurity.card_div_le Fintype.card_pos ?_
   by_cases hs : Kc5.State₄ W.Y3 W.I stmt g α R s
@@ -310,8 +339,8 @@ theorem prob_third_chain5 (stmt : V5zCore.Kc5.Params.Stmt K) (g : Kc5.Msg₁ P) 
 omit hR in
 /-- **An accepted transcript of a false statement makes one round bad.** -/
 theorem bad_of_accepts5 (stmt : V5zCore.Kc5.Params.Stmt K) (g : Kc5.Msg₁ P) (R : Kc5.Msg₂ P E) (α s : E)
-    (v : (Fin 4 → E) × E × E) (c : E × E × E)
-    (hacc : Kc5.Accepts5 W.Y3 W.I stmt g.1 R.1 α s v.1 v.2.1 v.2.2 c.1 c.2.1 c.2.2)
+    (v : (Fin 3 → E) × E × E) (c : E × E)
+    (hacc : Kc5.Accepts5 W.Y3 W.I stmt g.1 R.1 α s v.1 v.2.1 v.2.2 c.1 c.2)
     (hsat : ¬ P.Sat stmt (Kc5.cells P g.1)) :
     (¬ Kc5.State₁ stmt g ∧ Kc5.State₂ W.Y3 W.I stmt g α) ∨
       (¬ Kc5.State₃ W.Y3 W.I stmt g α R ∧ Kc5.State₄ W.Y3 W.I stmt g α R s) ∨

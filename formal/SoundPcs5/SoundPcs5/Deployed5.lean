@@ -1,16 +1,16 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/SoundPcs/SoundPcs/Deployed.lean` of this repository (the deployed run with each opening's
--- stage logged, each opening's doom and the binding events bounded) to v5z: the chain `ComposePcs5.chainWith5`, the
--- claims of `PcsQuotient5.claimsAt5`, three openings at `26` (`W`), `24` (the index) and `28` (`T`) variables.
+-- stage logged, each opening's doom and the binding events bounded) to v5c: the chain `ComposePcs5.chainWith5`, the
+-- claims of `PcsQuotient5.claimsAt5` (v5c: the witness claim on the conic), three openings at `26` (`W`), `24` (the index) and `28` (`T`) variables.
 import SoundPcs.Deployed
 import ComposePcs5.Defs
 import PcsQuotient5.Reduction
 
 /-!
-# v5z's deployed verifier of the EIP's PCS claims, and its doomed openings
+# v5c's deployed verifier of the EIP's PCS claims, and its doomed openings
 
 As `SoundPcs.Deployed` (whose generic pieces are reused: `OpenSpec`, `setupPcs` (the index, `24` variables),
-`Rest`, `stage`, `mkIn`, `gate`, `StageDoom`, `BindBadC`), for v5z:
+`Rest`, `stage`, `mkIn`, `gate`, `StageDoom`, `BindBadC`), for v5c:
 
 1. the setup, then the adversary, given the index commitment (`withSetup5`), outputs the reduction's proof
    (`ComposePcs5.RootProof5`, its index commitment overwritten by the setup's) and the three openings' proofs;
@@ -33,7 +33,8 @@ namespace ComposePcs5
 
 open Compose QuotientRpm LeanVM LeanVM.Protocol
 
-/-- The chain asks six queries. -/
+/-- The chain asks five queries (`label`, `W`, `T`, the values, the state of `r`); bounded by six, the `N₀` of
+`SoundPcs.Final`, which every protocol's bound shares. -/
 theorem chain5_queryBound_kc {K : Type} [Field K] [DecidableEq K] [Algebra K LeanVM.Parameters.E]
     {P : V5zCore.Kc5.Params K} (W : Wire5 P LeanVM.Parameters.E) (π : RootProof5 LeanVM.Parameters.E) :
     IsTotalQueryBound (chainWith5 W hash256 π) 6 := by
@@ -92,7 +93,7 @@ theorem isTotalQueryBound_DA5 (A : OracleComp KeccakCalls (RootProof5 E × Rest)
 /-- **The claims** (`reduce5` after its transcript, `PcsQuotient5.claimsAt5` at `2^22` rows) at the chain's
 challenges and the proof's values; `none` when a denominator vanishes. -/
 def claimsD5 (a : S05) : Option PcsQuotient.Claims :=
-  PcsQuotient5.claimsAt5 22 (stmtOf a.π.stmt) a.ch.α a.ch.s a.ch.c0 a.ch.c23 a.ch.r a.π.v.1 a.π.v.2.1 a.π.v.2.2
+  PcsQuotient5.claimsAt5 22 (stmtOf a.π.stmt) a.ch.α a.ch.s a.ch.t a.ch.r a.π.v.1 a.π.v.2.1 a.π.v.2.2
 
 -- The claims are field arithmetic: kept folded, so that no unification evaluates them.
 attribute [irreducible] claimsD5
@@ -138,7 +139,7 @@ def e1 (A : OracleComp KeccakCalls (RootProof5 E × Rest)) : OracleComp KeccakCa
 def e2 (A : OracleComp KeccakCalls (RootProof5 E × Rest)) : OracleComp KeccakCalls Z2 :=
   stage (e1 W O A) fun x => optV (O.V 24) (gate x.ok (inσ5 x.s))
 
-/-- **v5z's deployed run**: the setup and the adversary, the chain, the claims, the three openings, each stage
+/-- **v5c's deployed run**: the setup and the adversary, the chain, the claims, the three openings, each stage
 logged from the start. -/
 def dExp5 (A : OracleComp KeccakCalls (RootProof5 E × Rest)) : OracleComp KeccakCalls Z3 :=
   stage (e2 W O A) fun x => optV (O.V 28) (gate x.ok (inT5 x.s))

@@ -1,15 +1,15 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/EndToEnd/Soundness/PcsVerifier.lean` of this repository (`restOf`, `conv0`, `claimsD_conv`,
--- `verifyWithH_eq_contD`, `RootsOK`, `reduceWithH_none`, `verifyWithH_reject`) to v5z; `stmtOf_bytes`,
+-- `verifyWithH_eq_contD`, `RootsOK`, `reduceWithH_none`, `verifyWithH_reject`) to v5c; `stmtOf_bytes`,
 -- `hash256_eq`, `optV_gate`, `gated3` and the opening's bridge (`pcsOpeningWithH_eq_O`) are today's.
 import Soundness5.Chain
 import Soundness5.DExp
 import Soundness.PcsVerifier
 
 /-!
-# v5z's verifier is the deployed run's
+# v5c's verifier is the deployed run's
 
-v5z's verifier with Keccak-256 and Keccak-f[1600] the two calls (`verifyWithH5 callKeccak256 callKeccakF1600`), on
+v5c's verifier with Keccak-256 and Keccak-f[1600] the two calls (`verifyWithH5 callKeccak256 callKeccakF1600`), on
 the index commitment `index`:
 
 * **`verifyWithH5_eq_contD5`**: on a proof whose two roots' scalars name digests, it is `SoundPcs5`'s chain and
@@ -28,8 +28,8 @@ open QuotientRpm QuotientSecurity Compose ComposePcs ComposePcs5 PcsQuotient Pcs
 open WhirBridge.Pcs SoundPcs SoundPcs5
 
 /-- **The claims' points have their commitments' numbers of variables**: `W`'s `26`, the index's `24`, `T`'s `28`. -/
-theorem claimsAt5_len_eq {stmt : Statement} {α s c0 c23 r : E} {vals : Fin 4 → E} {nU nV : E}
-    {cl : Claims} (h : claimsAt5 22 stmt α s c0 c23 r vals nU nV = some cl) :
+theorem claimsAt5_len_eq {stmt : Statement} {α s t r : E} {vals : Fin 3 → E} {nU nV : E}
+    {cl : Claims} (h : claimsAt5 22 stmt α s t r vals nU nV = some cl) :
     cl.witness.point.length = 26 ∧ cl.wiring.point.length = 24 ∧ cl.copy.point.length = 28 :=
   PcsKS5.VH.claimsAt5_lengths (by norm_num) h
 
@@ -47,12 +47,12 @@ def conv5 (a : Statement × Proof5) : RootProof5 E × Rest :=
 theorem claimsD5_conv (index : Commitment) (stmt : Statement) (proof : Proof5) (tA : Transcript)
     (ch : Chals5 E) :
     claimsD5 ⟨rootProofOf5 index stmt proof.reduction, restOf5 proof, tA, ch⟩ =
-      claimsAt5 22 stmt ch.α ch.s ch.c0 ch.c23 ch.r proof.reduction.vals proof.reduction.nextU
+      claimsAt5 22 stmt ch.α ch.s ch.t ch.r proof.reduction.vals proof.reduction.nextU
         proof.reduction.nextV := by
   unfold claimsD5
   simp only [rootProofOf5, PcsKS.stmtOf_bytes]
 
-/-- **v5z's verifier is the deployed run's chain and three gated openings**, on a proof whose two roots' scalars
+/-- **v5c's verifier is the deployed run's chain and three gated openings**, on a proof whose two roots' scalars
 name digests (for any index in the wire: the chain reads only its limbs). -/
 theorem verifyWithH5_eq_contD5 (I : Kc5.Index Kc5Deployed.deployedParams5) (index : Commitment)
     (stmt : Statement) (proof : Proof5) (rW rT : Digest)
@@ -67,7 +67,7 @@ theorem verifyWithH5_eq_contD5 (I : Kc5.Index Kc5Deployed.deployedParams5) (inde
   rw [Functor.map_map]
   simp only [id_map']
   have hcd := claimsD5_conv index stmt proof tA ch
-  rcases hcl : claimsAt5 22 stmt ch.α ch.s ch.c0 ch.c23 ch.r proof.reduction.vals proof.reduction.nextU
+  rcases hcl : claimsAt5 22 stmt ch.α ch.s ch.t ch.r proof.reduction.vals proof.reduction.nextU
       proof.reduction.nextV with _ | cl
   · rw [hcl] at hcd
     simp [verS5, inW5, inσ5, inT5, hcd, optV, SoundPcs.gate]

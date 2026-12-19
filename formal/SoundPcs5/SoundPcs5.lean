@@ -6,9 +6,9 @@ import SoundPcs5.Final5
 import SoundPcs5.Bound5
 
 /-!
-# `SoundPcs5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5z's deployed composition of the EIP's PCS claims
+# `SoundPcs5` (WP-M of `docs/LEAN_V5Z_PLAN.md`): v5c's deployed composition of the EIP's PCS claims
 
-Knowledge soundness of v5z's deployed verifier (two commitments `W` (`26` variables) and `T` (`28`), each a root and
+Knowledge soundness of v5c's deployed verifier (two commitments `W` (`26` variables) and `T` (`28`), each a root and
 its out-of-domain answer; the index (`24`); three one-point PCS openings) in leanerVM `mumbai`'s two-oracle model,
 for any read of the claims as `formal/Kc5`'s decision: **`SoundPcs5.knowledgeSoundness_deployed_pcs5_of`**. The
 generic pieces of `formal/SoundPcs` (the opening interface, the setup, the stages, the pins) are reused.

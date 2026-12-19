@@ -1,15 +1,15 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/ComposePcs/ComposePcs/Chain2.lean` of this repository (each fresh query's error, the trace,
--- the two-oracle view, the roots answered after the adversary, the adversary's extractor) to v5z's chain and rounds.
+-- the two-oracle view, the roots answered after the adversary, the adversary's extractor) to v5c's chain and rounds.
 import ComposePcs5.Chain5
 
 /-!
-# v5z's chain: each fresh query's error, the trace, mumbai's two-oracle model
+# v5c's chain: each fresh query's error, the trace, mumbai's two-oracle model
 
 * **`prob_listBad5P`**: a fresh query is bad, the candidates pinned, with probability at most
   `(7 |H| + 6) / 2^256 + Kc5.roundError P E` (the parse read off the history; the answers at the out-of-domain
   inputs fix the pinned candidate or pair; the answers the round reads are uniform);
-* **`trace_core5P`**: a log holding the chain's six inputs, pinned candidates of the two roots satisfying
+* **`trace_core5P`**: a log holding the chain's five inputs, pinned candidates of the two roots satisfying
   `Kc5.Accepts5` at the chain's challenges while the witness fails the relation, has a bad fresh input;
 * in the two-oracle model: `kcBad5P`, `rootBad5` (a fresh answer after the adversary's last query is one of its two
   roots), `advBad5P`, **`prob_advBad5P`** (`(7 |H| + 8) / 2^256 + roundError`); the extractor
@@ -41,32 +41,24 @@ include hR
 
 /-- The third round's fresh part, for one pair, has probability at most the round error. -/
 theorem prob_freshThird5_one (hS₀ : ∀ v : Bytes32, v.toList ∈ S) (c : SCache S) (t : ↥S)
-    (ht : c t = none) (hlen : t.1.length = 224) (stmt : V5zCore.Kc5.Params.Stmt K) (gm : Kc5.Msg₁ P)
-    (R : Kc5.Msg₂ P E) (α s : E) (v : (Fin 4 → E) × E × E) :
+    (ht : c t = none) (hlen : t.1.length = 192) (stmt : V5zCore.Kc5.Params.Stmt K) (gm : Kc5.Msg₁ P)
+    (R : Kc5.Msg₂ P E) (α s : E) (v : (Fin 3 → E) × E × E) :
     Pr{let g ← $ᵗ (↥S → Bytes32)}[(tableOf c g t.1).toList ∉ histOf c ∧
-      (tableOf c g (tableOf c g t.1).toList).toList ∉ histOf c ∧
-      (tableOf c g (tableOf c g t.1).toList).toList ≠ (tableOf c g t.1).toList ∧
       ¬ Kc5.State₄ W.Y3 W.I stmt gm α R s ∧
       Kc5.State₆ W.Y3 W.I stmt gm α R s v (W.chal (tableOf c g t.1),
-        W.chal (tableOf c g (tableOf c g t.1).toList),
-        W.chal (tableOf c g (tableOf c g (tableOf c g t.1).toList).toList))] ≤ Kc5.roundError P E := by
+        W.chal (tableOf c g (tableOf c g t.1).toList))] ≤ Kc5.roundError P E := by
   let f : Bytes32 → ↥S := fun u => ⟨u.toList, hS₀ u⟩
-  let Q : Bytes32 → Bytes32 → Bytes32 → Prop := fun a b d =>
-    ¬ Kc5.State₄ W.Y3 W.I stmt gm α R s ∧ Kc5.State₆ W.Y3 W.I stmt gm α R s v (W.chal a, W.chal b, W.chal d)
-  refine (prEvent_mono _ _ (fun g => f (g t) ≠ t ∧ f (g (f (g t))) ≠ t ∧
-    f (g (f (g t))) ≠ f (g t) ∧ Q (g t) (g (f (g t))) (g (f (g (f (g t))))))
-    fun g h => ?_).trans ?_
-  · obtain ⟨h1, h2, h3, h4, h5⟩ := h
-    rw [tableOf_fresh c ht g] at h1 h2 h3 h5
-    rw [tableOf_of_not_mem c (hS₀ _) h1 g] at h2 h3 h5
-    rw [tableOf_of_not_mem c (hS₀ _) h2 g] at h5
-    refine ⟨fun e => ?_, fun e => ?_, fun e => h3 (congrArg Subtype.val e), h4, h5⟩
-    · have := congrArg (fun s : ↥S => s.1.length) e
-      simp [f, hlen] at this
-    · have := congrArg (fun s : ↥S => s.1.length) e
-      simp [f, hlen] at this
-  · refine (prEvent_three_cells t f Q).trans ?_
-    rw [prEvent_three_draws]
+  let Q : Bytes32 → Bytes32 → Prop := fun a b =>
+    ¬ Kc5.State₄ W.Y3 W.I stmt gm α R s ∧ Kc5.State₆ W.Y3 W.I stmt gm α R s v (W.chal a, W.chal b)
+  refine (prEvent_mono _ _ (fun g => f (g t) ≠ t ∧ Q (g t) (g (f (g t)))) fun g h => ?_).trans ?_
+  · obtain ⟨h1, h4, h5⟩ := h
+    rw [tableOf_fresh c ht g] at h1 h5
+    rw [tableOf_of_not_mem c (hS₀ _) h1 g] at h5
+    refine ⟨fun e => ?_, h4, h5⟩
+    have := congrArg (fun s : ↥S => s.1.length) e
+    simp [f, hlen] at this
+  · refine (prEvent_two_cells t f Q).trans ?_
+    rw [prEvent_two_draws]
     exact prob_third_chain5 hR stmt gm α R s v
 
 /-- **The rounds' bad events, the candidates pinned, have probability at most the round error**. -/
@@ -81,7 +73,7 @@ theorem prob_round5P (hS₀ : ∀ v : Bytes32, v.toList ∈ S) (c : SCache S) (t
     tableOf_eq_of_mem c hd g g'
   have hzA : ∀ g g' : ↥S → Bytes32, (∀ x : ↥S, Kp.zin x.1 → g x = g' x) →
       ∀ x, Kp.zin x → tableOf c g x = tableOf c g' x := fun g g' h x hx => tableOf_agree c (Z := Kp.zin) h hx
-  have hnz : ∀ y : List UInt8, (y.length = 32 ∨ y.length = 128 ∨ y.length = 224) → ¬ Kp.zin y :=
+  have hnz : ∀ y : List UInt8, (y.length = 32 ∨ y.length = 128 ∨ y.length = 192) → ¬ Kp.zin y :=
     fun y hy hz => by
       have := Kp.zin_len y hz
       omega
@@ -144,28 +136,25 @@ theorem prob_round5P (hS₀ : ∀ v : Bytes32, v.toList ∈ S) (c : SCache S) (t
           (prob_second_chain5 hR _ _ α _))
   by_cases h3 : ∃ pre cW cT α s v, ParseThird5 W (histOf c) t.1 (tableOf c g₀) pre cW cT α s v
   · obtain ⟨pre, cW, cT, α, s, v, hp⟩ := h3
-    have hlen : t.1.length = 224 := by
+    have hlen : t.1.length = 192 := by
       obtain ⟨_, _, _, _, _, _, hx, _⟩ := hp
       rw [hx]
       simp
     refine (prEvent_mono _ _ (fun g => ∃ u, Kp.Tup (histOf c) (tableOf c g) cW cT u ∧
       ((tableOf c g t.1).toList ∉ histOf c ∧
-      (tableOf c g (tableOf c g t.1).toList).toList ∉ histOf c ∧
-      (tableOf c g (tableOf c g t.1).toList).toList ≠ (tableOf c g t.1).toList ∧
       ¬ Kc5.State₄ W.Y3 W.I (W.decode pre.2.2) (Kp.rdW u.1) α (Kp.rdT u.2) s ∧
       Kc5.State₆ W.Y3 W.I (W.decode pre.2.2) (Kp.rdW u.1) α (Kp.rdT u.2) s v (W.chal (tableOf c g t.1),
-        W.chal (tableOf c g (tableOf c g t.1).toList),
-        W.chal (tableOf c g (tableOf c g (tableOf c g t.1).toList).toList))))
+        W.chal (tableOf c g (tableOf c g t.1).toList))))
       fun g h => ?_).trans ?_
     · rcases h with ⟨pre', cW', hp', -⟩ | ⟨pre', cW', cT', α', hp', -⟩ |
-        ⟨pre', cW', cT', α', s', v', hp', f1, f2, f3, u, hu, f4, f5⟩
+        ⟨pre', cW', cT', α', s', v', hp', f1, u, hu, f4, f5⟩
       · rw [parseFirst5_congr (hcg g)] at hp'
         exact (parseFirst5_parseThird5 hp' hp).elim
       · rw [parseSecond5_congr (hcg g)] at hp'
         exact (parseSecond5_parseThird5 hp' hp).elim
       · rw [parseThird5_congr (hcg g)] at hp'
         obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := parseThird5_unique hp' hp
-        exact ⟨u, hu, f1, f2, f3, f4, f5⟩
+        exact ⟨u, hu, f1, f4, f5⟩
     · refine prEvent_pinned_le Kp.zin _ _ _
         (fun u g g' h hu => (Kp.tup_congr (hhA g g') (hzA g g' h)).mp hu) (fun u g g' h hb => ?_)
         (fun u u' g hu hu' => Kp.tup_unique hu hu')
@@ -174,14 +163,10 @@ theorem prob_round5P (hS₀ : ∀ v : Bytes32, v.toList ∈ S) (c : SCache S) (t
         tableOf_agree c (Z := fun y => ¬ Kp.zin y) h (hnz _ (Or.inr (Or.inr hlen)))
       have e2 : tableOf c g (tableOf c g' t.1).toList = tableOf c g' (tableOf c g' t.1).toList :=
         tableOf_agree c (Z := fun y => ¬ Kp.zin y) h (h32 _)
-      have e3 : tableOf c g (tableOf c g' (tableOf c g' t.1).toList).toList =
-          tableOf c g' (tableOf c g' (tableOf c g' t.1).toList).toList :=
-        tableOf_agree c (Z := fun y => ¬ Kp.zin y) h (h32 _)
-      obtain ⟨f1, f2, f3, f4, f5⟩ := hb
-      rw [e1] at f1 f2 f3 f5
-      rw [e2] at f2 f3 f5
-      rw [e3] at f5
-      exact ⟨f1, f2, f3, f4, f5⟩
+      obtain ⟨f1, f4, f5⟩ := hb
+      rw [e1] at f1 f5
+      rw [e2] at f5
+      exact ⟨f1, f4, f5⟩
   · rw [prEvent_eq_zero_of_forall_not _ _ fun g h => ?_]
     · simp
     rcases h with ⟨pre, cW, hp, -⟩ | ⟨pre, cW, cT, α, hp, -⟩ | ⟨pre, cW, cT, α, s, v, hp, -⟩
@@ -227,7 +212,7 @@ theorem injOn_of_not_freshBad5P {L : List (List UInt8)} {T : Table}
   · exact nb z hz (Or.inl (Or.inl ⟨y, h, hyz⟩))
   · exact nb y hy (Or.inl (Or.inl ⟨z, h, hyz.symm⟩))
 
-/-- **The trace, the candidates pinned**: if the log holds the chain's six inputs, and pinned candidates of the two
+/-- **The trace, the candidates pinned**: if the log holds the chain's five inputs, and pinned candidates of the two
 roots, read off the log, each its root's only one, satisfy `Kc5.Accepts5` at the chain's challenges while the
 witness's cells fail the relation, then some fresh input of the log is bad. -/
 theorem trace_core5P (L : List (List UInt8)) (T : Table) (π : RootProof5 E) (uW : NW) (uT : NT) :
@@ -236,14 +221,13 @@ theorem trace_core5P (L : List (List UInt8)) (T : Table) (π : RootProof5 E) (uW
     let x₂ := afterC5 W (T x₁) π.comT
     let x₃ := W.afterValues (T x₂) π.v
     let x₄ := (T x₃).toList
-    let x₅ := (T x₄).toList
-    (∀ y ∈ [x₀, x₁, x₂, x₃, x₄, x₅], y ∈ L) →
+    (∀ y ∈ [x₀, x₁, x₂, x₃, x₄], y ∈ L) →
       Kp.pW.Mem L.toFinset T π.rW π.oW uW → Kp.pW.One L.toFinset T π.rW π.oW →
       Kp.pT.Mem L.toFinset T π.rT π.oT uT → Kp.pT.One L.toFinset T π.rT π.oT →
       Kc5.Accepts5 W.Y3 W.I (W.decode π.stmt) (Kp.rdW uW).1 (Kp.rdT uT).1 (W.chal (T x₁)) (W.chal (T x₂))
-        π.v.1 π.v.2.1 π.v.2.2 (W.chal (T x₃)) (W.chal (T x₄)) (W.chal (T x₅)) →
+        π.v.1 π.v.2.1 π.v.2.2 (W.chal (T x₃)) (W.chal (T x₄)) →
       ¬ P.Sat (W.decode π.stmt) (Kc5.cells P (Kp.rdW uW).1) → FreshBad (listBad5P W Kp) T ∅ L := by
-  intro x₀ x₁ x₂ x₃ x₄ x₅ mem hW hW1 hT hT1 hacc hsat
+  intro x₀ x₁ x₂ x₃ x₄ mem hW hW1 hT hT1 hacc hsat
   by_contra hnb
   have nb : ∀ y ∈ L, ¬ listBad5P W Kp (before L y) y T := fun y hy => by
     simpa using not_bad_before (listBad5P W Kp) T ∅ L hnb y hy (Finset.notMem_empty _)
@@ -256,7 +240,6 @@ theorem trace_core5P (L : List (List UInt8)) (T : Table) (π : RootProof5 E) (uW
   have m2 := mem x₂ (by simp)
   have m3 := mem x₃ (by simp)
   have m4 := mem x₄ (by simp)
-  have m5 := mem x₅ (by simp)
   have take32 : ∀ st : Bytes32, st.toList.take 32 = st.toList := fun st =>
     List.take_of_length_le (by simp)
   -- The chain's inputs come in their order.
@@ -264,11 +247,9 @@ theorem trace_core5P (L : List (List UInt8)) (T : Table) (π : RootProof5 E) (uW
   have b12 : x₁ ∈ before L x₂ := hord x₁ m1 x₂ m2 (Or.inl (Or.inl (take_afterC5 W _ _).symm))
   have b23 : x₂ ∈ before L x₃ := hord x₂ m2 x₃ m3 (Or.inl (Or.inl (W.take_afterValues _ _).symm))
   have b34 : x₃ ∈ before L x₄ := hord x₃ m3 x₄ m4 (Or.inl (Or.inl (take32 _).symm))
-  have b45 : x₄ ∈ before L x₅ := hord x₄ m4 x₅ m5 (Or.inl (Or.inl (take32 _).symm))
   have s12 := before_subset_of_mem L x₁ x₂ b12
   have s23 := before_subset_of_mem L x₂ x₃ b23
   have s34 := before_subset_of_mem L x₃ x₄ b34
-  have s45 := before_subset_of_mem L x₄ x₅ b45
   have c02 : x₀ ∈ before L x₂ := s12 b01
   have c03 : x₀ ∈ before L x₃ := s23 c02
   have c13 : x₁ ∈ before L x₃ := s23 b12
@@ -284,7 +265,7 @@ theorem trace_core5P (L : List (List UInt8)) (T : Table) (π : RootProof5 E) (uW
     ⟨w3, pin_stab hord Kp.pT π.rT π.oT uT x₂ x₃ m2 hrT (Or.inr b23) hT hT1⟩
   -- The round the decision makes bad.
   rcases bad_of_accepts5 (W.decode π.stmt) (Kp.rdW uW) (Kp.rdT uT) (W.chal (T x₁)) (W.chal (T x₂)) π.v
-    (W.chal (T x₃), W.chal (T x₄), W.chal (T x₅)) hacc hsat with hb | hb | hb
+    (W.chal (T x₃), W.chal (T x₄)) hacc hsat with hb | hb | hb
   · obtain ⟨h1, h2⟩ := hb
     exact nb x₁ m1 (Or.inr (Or.inl ⟨π.pre, π.comW, ⟨T x₀, ⟨b01, rfl⟩, rfl, injB x₁⟩, uW, w1, h1, h2⟩))
   · obtain ⟨h1, h2⟩ := hb
@@ -293,11 +274,7 @@ theorem trace_core5P (L : List (List UInt8)) (T : Table) (π : RootProof5 E) (uW
   · obtain ⟨h1, h2⟩ := hb
     refine nb x₃ m3 (Or.inr (Or.inr (Or.inr ⟨π.pre, π.comW, π.comT, _, _, π.v,
       ⟨T x₀, T x₁, T x₂, ⟨c03, rfl⟩, ⟨c13, rfl⟩, ⟨b23, rfl⟩, rfl, rfl, rfl, injB x₃⟩,
-      fun h => not_mem_before_of_mem_before b34 h, fun h => ?_, fun h => ?_, (uW, uT), T3, h1, h2⟩)))
-    · exact not_mem_before_of_mem_before (s45 b34) h
-    · have e : x₅ = x₄ := h
-      rw [e] at b45
-      exact not_mem_before_self L x₄ b45
+      fun h => not_mem_before_of_mem_before b34 h, (uW, uT), T3, h1, h2⟩)))
 
 end Trace
 

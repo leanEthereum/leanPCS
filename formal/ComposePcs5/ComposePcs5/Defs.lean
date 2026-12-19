@@ -1,26 +1,25 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from `formal/ComposePcs/ComposePcs/Chain2.lean` of this repository (the wire, the proof, the chain) to v5z
--- (`docs/membership/V5Z.md` §2, `V5zCore.transcript5`, `formal/Statement5/PcsQuotient5/Reduction.lean`'s
--- `reduceWith5`): two commitments, `W` then `T`, one challenge after each, six values, then three challenges.
+-- Adapted from `formal/ComposePcs/ComposePcs/Chain2.lean` of this repository (the wire, the proof, the chain) to v5c
+-- (`docs/night/mgas.md` §2, `V5zCore.transcript5`, `formal/Statement5/PcsQuotient5/Reduction.lean`'s
+-- `reduceWith5`): two commitments, `W` then `T`, one challenge after each, five values, then two challenges.
 import ComposePcs.Pinned4
 import Kc5.Rounds
 
 /-!
-# v5z's chain: the wire, the proof, the chain (shared definitions, WP-M)
+# v5c's chain: the wire, the proof, the chain (shared definitions, WP-M)
 
-The v5z proof carries **two commitments**, each a Merkle root and its out-of-domain answer: the witness table `W`
-(`2^26` words, the `h, a` layout), then the quotient table `T` (`2^28`, the kernel layout); then six values
-`X, C, Y, V, next_u, next_v`. The chain (`chainWith5`, the Statement's `reduceWith5` over Keccak-256) hashes
+The v5c proof carries **two commitments**, each a Merkle root and its out-of-domain answer: the witness table `W`
+(`2^26` words, the `h, a` layout), then the quotient table `T` (`2^28`, the kernel layout); then five values
+`X, C, S, next_u, next_v`. The chain (`chainWith5`, the Statement's `reduceWith5` over Keccak-256) hashes
 
-* the label (`labelOf5`, 134 bytes): the tag `membership-v5z` (14 bytes), the index commitment (its root, then its
+* the label (`labelOf5`, 134 bytes): the tag `membership-v5c` (14 bytes), the index commitment (its root, then its
   out-of-domain answer as 24 bytes), the statement's 64 bytes; `st₀`;
 * `st₀ ‖ commitment W` (128 bytes): `st₁`, giving `α`;
 * `st₁ ‖ commitment T` (128 bytes): `st₂`, giving `s`;
-* `st₂ ‖ X ‖ C ‖ Y ‖ V ‖ next_u ‖ next_v` (224 bytes): `st₃`, giving `c₀`; `st₄ = H(st₃)`, `c₂₃`;
-  `st₅ = H(st₄)`, `r`.
+* `st₂ ‖ X ‖ C ‖ S ‖ next_u ‖ next_v` (192 bytes): `st₃`, giving `t`; `st₄ = H(st₃)`, `r`.
 
 **The rounds** are `formal/Kc5`'s (`Kc5.State₁ … State₆`, on `Kc5.Params K`, an index `I`, the fixed `Y³`): `α`
-(one challenge, `E1`), `s` (one, `D2 ≤ E1`), `(c₀, c₂₃, r)` (three, `3 |E|²`).
+(one challenge, `E1`), `s` (one, `D2 ≤ E1`), `(t, r)` (two, `2 |E|`).
 -/
 
 set_option linter.unusedSectionVars false
@@ -29,10 +28,10 @@ namespace ComposePcs5
 
 open Compose ComposePcs QuotientRpm
 
-/-- The transcript's tag, the label's first fourteen bytes: `b"membership-v5z"` in ASCII
+/-- The transcript's tag, the label's first fourteen bytes: `b"membership-v5c"` in ASCII
 (`PcsQuotient5.protocolName5`). -/
 def tag5 : List UInt8 :=
-  [0x6d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x68, 0x69, 0x70, 0x2d, 0x76, 0x35, 0x7a]
+  [0x6d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x68, 0x69, 0x70, 0x2d, 0x76, 0x35, 0x63]
 
 theorem length_tag5 : tag5.length = 14 := rfl
 
@@ -57,12 +56,12 @@ def word (x : E) : List UInt8 := scalarWord (W.limbs x)
 /-- **A challenge**: the low 192 bits of the new state, as a field element. -/
 def chal (st : Bytes32) : E := W.limbs.symm (stateLimbs st)
 
-/-- The six values as the chain hashes them, in the order sent: `X, C, Y, V`, then `next_u`, `next_v`. -/
-def valueWords (v : (Fin 4 → E) × E × E) : List UInt8 :=
-  W.word (v.1 0) ++ W.word (v.1 1) ++ W.word (v.1 2) ++ W.word (v.1 3) ++ W.word v.2.1 ++ W.word v.2.2
+/-- The five values as the chain hashes them, in the order sent: `X, C, S`, then `next_u`, `next_v`. -/
+def valueWords (v : (Fin 3 → E) × E × E) : List UInt8 :=
+  W.word (v.1 0) ++ W.word (v.1 1) ++ W.word (v.1 2) ++ W.word v.2.1 ++ W.word v.2.2
 
-/-- The chain's input after the six values. -/
-def afterValues (st : Bytes32) (v : (Fin 4 → E) × E × E) : List UInt8 := st.toList ++ W.valueWords v
+/-- The chain's input after the five values. -/
+def afterValues (st : Bytes32) (v : (Fin 3 → E) × E × E) : List UInt8 := st.toList ++ W.valueWords v
 
 theorem word_injective : Function.Injective W.word := fun _ _ h =>
   W.limbs.injective (scalarWord_injective h)
@@ -72,30 +71,28 @@ theorem word_injective : Function.Injective W.word := fun _ _ h =>
 theorem valueWords_injective : Function.Injective W.valueWords := by
   intro a b h
   simp only [Wire5.valueWords] at h
-  obtain ⟨h, h5⟩ := List.append_inj h (by simp)
   obtain ⟨h, h4⟩ := List.append_inj h (by simp)
   obtain ⟨h, h3⟩ := List.append_inj h (by simp)
   obtain ⟨h, h2⟩ := List.append_inj h (by simp)
   obtain ⟨h0, h1⟩ := List.append_inj h (by simp)
-  refine Prod.ext (funext fun i => ?_) (Prod.ext (W.word_injective h4) (W.word_injective h5))
+  refine Prod.ext (funext fun i => ?_) (Prod.ext (W.word_injective h3) (W.word_injective h4))
   fin_cases i
   · exact W.word_injective h0
   · exact W.word_injective h1
   · exact W.word_injective h2
-  · exact W.word_injective h3
 
-@[simp] theorem length_valueWords (v : (Fin 4 → E) × E × E) : (W.valueWords v).length = 192 := by
+@[simp] theorem length_valueWords (v : (Fin 3 → E) × E × E) : (W.valueWords v).length = 160 := by
   simp [Wire5.valueWords]
 
-@[simp] theorem length_afterValues (st : Bytes32) (v : (Fin 4 → E) × E × E) :
-    (W.afterValues st v).length = 224 := by
+@[simp] theorem length_afterValues (st : Bytes32) (v : (Fin 3 → E) × E × E) :
+    (W.afterValues st v).length = 192 := by
   simp [Wire5.afterValues]
 
-theorem take_afterValues (st : Bytes32) (v : (Fin 4 → E) × E × E) :
+theorem take_afterValues (st : Bytes32) (v : (Fin 3 → E) × E × E) :
     (W.afterValues st v).take 32 = st.toList := by
   simp [Wire5.afterValues]
 
-theorem afterValues_injective {st st' : Bytes32} {v v' : (Fin 4 → E) × E × E}
+theorem afterValues_injective {st st' : Bytes32} {v v' : (Fin 3 → E) × E × E}
     (h : W.afterValues st v = W.afterValues st' v') : st = st' ∧ v = v' := by
   obtain ⟨h1, h2⟩ := List.append_inj h (by simp)
   exact ⟨Vector.toList_inj.mp h1, W.valueWords_injective h2⟩
@@ -104,8 +101,8 @@ end Wire5
 
 /-! ## The proof, the chain -/
 
-/-- **A v5z reduction proof with two real commitments**: the statement's 64 bytes, the two commitments (each a root
-and its out-of-domain answer: `W`'s, `T`'s), the six values (`X, C, Y, V`; `next_u`, `next_v`), and the index
+/-- **A v5c reduction proof with two real commitments**: the statement's 64 bytes, the two commitments (each a root
+and its out-of-domain answer: `W`'s, `T`'s), the five values (`X, C, S`; `next_u`, `next_v`), and the index
 commitment (`ir`, `io`: the setup's, not the prover's; the experiments that compute it set it). -/
 structure RootProof5 (E : Type) where
   stmt : Vector UInt8 64
@@ -113,7 +110,7 @@ structure RootProof5 (E : Type) where
   oW : E
   rT : Bytes32
   oT : E
-  v : (Fin 4 → E) × E × E
+  v : (Fin 3 → E) × E × E
   ir : Bytes32
   io : E
 
@@ -126,12 +123,11 @@ def RootProof5.comW (π : RootProof5 E) : Com E := (π.rW, π.oW)
 /-- `T`'s commitment. -/
 def RootProof5.comT (π : RootProof5 E) : Com E := (π.rT, π.oT)
 
-/-- **The chain's five challenges**: `α` (after `W`), `s` (after `T`), `c₀`, `c₂₃`, `r` (after the values). -/
+/-- **The chain's four challenges**: `α` (after `W`), `s` (after `T`), `t`, `r` (after the values). -/
 structure Chals5 (E : Type) where
   α : E
   s : E
-  c0 : E
-  c23 : E
+  t : E
   r : E
 
 /-- **The label** (`label5`, `Reduction.lean`): the tag, the index root, its out-of-domain answer as 24 bytes, the
@@ -146,7 +142,7 @@ def commitWords5 (c : Com E) : List UInt8 := halfWords c.1 ++ W.word c.2
 def afterC5 (st : Bytes32) (c : Com E) : List UInt8 := st.toList ++ commitWords5 W c
 
 /-- **The chain** of `reduceWith5` over a hash `H` in any monad: the label; `W`'s commitment after the seed (`α`);
-`T`'s commitment (`s`); the six values (`c₀`); two more states (`c₂₃`, `r`). -/
+`T`'s commitment (`s`); the five values (`t`); one more state (`r`). -/
 def chainWith5 {m : Type → Type} [Monad m] (H : List UInt8 → m Bytes32) (π : RootProof5 E) :
     m (Chals5 E) := do
   let st₀ ← H (labelOf5 W π.pre)
@@ -154,8 +150,7 @@ def chainWith5 {m : Type → Type} [Monad m] (H : List UInt8 → m Bytes32) (π 
   let st₂ ← H (afterC5 W st₁ π.comT)
   let st₃ ← H (W.afterValues st₂ π.v)
   let st₄ ← H st₃.toList
-  let st₅ ← H st₄.toList
-  pure ⟨W.chal st₁, W.chal st₂, W.chal st₃, W.chal st₄, W.chal st₅⟩
+  pure ⟨W.chal st₁, W.chal st₂, W.chal st₃, W.chal st₄⟩
 
 /-! ## The inputs' lengths and injectivity -/
 
