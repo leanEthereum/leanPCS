@@ -87,8 +87,8 @@ fn trace_to_recursion() {
         let trim: usize = std::env::var("PIPELINE_TRIM").ok().map_or(if fast { 0 } else { 4 }, |v| v.parse().expect("levels"));
         whir::merkle::set_trim_levels(trim);
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
-        // Low memory: the allocations of at least `PIPELINE_ARENA` MiB (default `PROVER_ARENA`'s, 2; 0 for jemalloc's)
-        // from the provers' allocator's arena, first fit from its lowest address, their pages kept
+        // Low memory: the allocations of at least `PIPELINE_ARENA` MiB (default `prover_alloc::DEFAULT_ARENA_MIB`, 2;
+        // 0 for jemalloc's) from the provers' allocator's arena, first fit from its lowest address, their pages kept
         // (`prover_alloc`, `docs/night/rmem2.md`).
         if let Some(mib) = std::env::var("PIPELINE_ARENA").ok().map(|v| v.parse::<usize>().expect("MiB")) {
             prover_alloc::set_arena(mib);

@@ -9,6 +9,11 @@ pipeline's test allocator, and the membership (v5z) prover's memory toward 2 GiB
 62302112` and π1's stream the committed `keccak128_rec4.txt`), so calldata, gas and every soundness and
 zero-knowledge argument are untouched; no Lean change.
 
+After the final review (`fixes3`), the knobs below are constants in the code at their defaults (`V5Z_T_PARTS` →
+`T_PARTS` = 2, `V5Z_W_PARTS` → `W_PARTS` = 1, `V5Z_ARENA_EARLY` off), `prover_alloc` reads no `PROVER_ARENA` (its
+default, or `set_arena`: the membership bench reads `PROVER_ARENA` itself), and the bench pins its proof (stream
+`714f0ecc8581b47d`, with openings `f3b7ec87d4b5…`).
+
 Base: `night-opt` `81d73a79`.
 
 **Result.** (1) The arena is now `crates/prover_alloc` (`ProverAlloc`, jemalloc + the arena on Linux), the global
