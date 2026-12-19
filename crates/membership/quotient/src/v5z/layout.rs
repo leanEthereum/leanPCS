@@ -38,7 +38,11 @@ pub const T_DATA_GROUPS: usize = 25;
 /// Whether `T`'s lane `a + 2 g` carries masks (and so is not zero): `a = 0` of the groups `..` [`T_DATA_GROUPS`],
 /// `a = 1` of the partner groups [`PARTNER_DENSE`] and [`PARTNER_SHORT`].
 pub fn t_lane_masked(a: usize, g: usize) -> bool {
-    if a == 0 { g < T_DATA_GROUPS } else { pcs_claim::mask::partner_masked(g) }
+    if a == 0 {
+        g < T_DATA_GROUPS
+    } else {
+        pcs_claim::mask::partner_masked(g)
+    }
 }
 
 const _: () = assert!(PARTNER_DENSE[0] == 0 && PARTNER_DENSE[3] == MASK_GROUPS - 1);
