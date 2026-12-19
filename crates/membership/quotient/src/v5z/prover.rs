@@ -3,15 +3,15 @@
 //!
 //! 1. The cells, the padding rows filled ([`Randomness`]), as two columns `ũ`, `ṽ` over `T'`; their
 //!    coefficients `W`'s data, laid out masked ([`layout::masked_witness`], `2^(m+2)` words) and committed.
-//! 2. `α`; `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'` (one inverse a point, Montgomery's trick), its
-//!    coefficients.
+//! 2. `α`; `h = (ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)` on `T'` (`ṽ⁺(y) = ṽ(y + 1)`, the copy slot's second cell;
+//!    one inverse a point, Montgomery's trick), its coefficients.
 //! 3. `q` on the quotient's coset's two halves (the identity of [`super`], the gate and the pins with `Y^3`), its
 //!    coefficients (degree `< 2n'`); the `b` correction (`V5.md` §2): `b = q_{n'} / ((D_u D_v)_{n'} + c_u c_v)`,
 //!    `q += b D_u D_v` from the index's `E_k`, so `q = A_0 + ζ A_1` (`ζ = Z' y`, `A_1 = Q_h / y`), and `P = y h + ζ b`
 //!    (`B_0 = y h`, `B_1 = b`).
 //! 4. `T` in the kernel layout with partner lanes (`2^(m+4)` fresh words: `A_0`, `A_1`, `B_0` written into their runs
 //!    as they are made, [`layout::data_columns`], then the masks, [`layout::kernel_masks`]), committed.
-//! 5. `s`; `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`, `next_u, next_v = σ_u(s), σ_v(s)`; `c_0, c_23, r`.
+//! 5. `s`; `X, C, S = ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)` (`S = V + Y`), `next_u, next_v = σ_u(s), σ_v(s)`; `t, r`.
 
 use primitives::field::{F64, F192};
 
@@ -20,6 +20,7 @@ use super::index::{Index, coset, half_offset};
 use super::layout::{self, STREAM_PADDING, random_fill};
 use super::verifier::{Claims, Commitments, label, verify};
 use crate::circuit::anchor_values;
+use crate::half::cell_at;
 use crate::domain::{chain, point};
 use crate::ntt::{self, Ex8, Kx8};
 use crate::opening::{self, Commitment, Committed};
@@ -210,6 +211,11 @@ const ARENA: usize = 15;
 /// Words of a transparent huge page (2 MiB): what [`quotient_data`] leaves `T`'s sparse runs on small pages for.
 const SMALL_PAGES: usize = (2 << 20) / size_of::<F64>();
 
+/// The label offset of the copy slot's `ṽ`-cell at `y`: it sits at `y + 1`, labelled `y + 1 + γ`.
+fn gamma1(np: usize) -> F64 {
+    point(np) + F64::ONE
+}
+
 /// `(c_0 + c_1 Y + c_2 Y^2)(1 + Y)`, the product by `Y^3`, limbwise.
 #[inline(always)]
 fn times_y3(e: Ex8) -> Ex8 {
@@ -324,7 +330,7 @@ pub(crate) fn prove_with_randomness(
     // 5. s and the revealed values; the claims' coins.
     let s = ps.sample();
     revealed(index, &w_data, s).into_iter().for_each(|e| ps.send(e));
-    for _ in 0..3 {
+    for _ in 0..2 {
         ps.sample();
     }
 
@@ -343,16 +349,16 @@ pub(crate) fn prove_with_randomness(
     }
 }
 
-/// The columns `ũ`, `ṽ` over `T'` (`n'` words each): row `r`'s `X, Y, C, V` are `ũ[2r], ṽ[2r], ũ[2r + 1], ṽ[2r + 1]`,
-/// from `cells` below the padding rows and from `padding` from them on.
+/// The columns `ũ`, `ṽ` over `T'` (`n'` words each): row `r`'s `X, Y, C, V` are `ũ[2r], ṽ[2r], ṽ[2r + 1], ũ[2r + 1]`
+/// ([`crate::half::cell_at`]), from `cells` below the padding rows and from `padding` from them on.
 fn columns(circuit: &HalfCircuit, cells: &[F64], padding: &[[F64; 4]]) -> [Vec<F64>; 2] {
     let np = cells.len() / 2;
-    let mut u_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j]);
-    let mut v_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j + 1]);
+    let mut u_vals: Vec<F64> = parallel::map_collect(np, |j| cells[cell_at(j, 0)]);
+    let mut v_vals: Vec<F64> = parallel::map_collect(np, |j| cells[cell_at(j, 1)]);
     let first = circuit.used_rows;
     for (k, &[x, y, c, v]) in padding.iter().enumerate() {
         let j = 2 * (first + k);
-        (u_vals[j], v_vals[j], u_vals[j + 1], v_vals[j + 1]) = (x, y, c, v);
+        (u_vals[j], v_vals[j], v_vals[j + 1], u_vals[j + 1]) = (x, y, c, v);
     }
     [u_vals, v_vals]
 }
@@ -383,22 +389,23 @@ fn points8() -> Kx8 {
     Kx8::new(std::array::from_fn(point))
 }
 
-/// `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'`, three limb columns of `n'` words: one inverse a run of `2^12`
-/// points (Montgomery's trick on eight lanes). `σ_u`, `σ_v` on `T'` are the circuit's wiring's labels
-/// (`point(label_index(σ(cell)))`), the index's polynomials' values there.
+/// `h = (ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)` on `T'` (`ṽ⁺(y) = ṽ(y + 1)`, `S_v = y + 1 + γ + σ_v`), three limb
+/// columns of `n'` words: one inverse a run of `2^12` points (Montgomery's trick on eight lanes). `σ_u`, `σ_v` on `T'`
+/// are the circuit's wiring's labels (`point(label_index(σ(cell)))`), the index's polynomials' values there.
 fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, hc: &mut [&mut [F64]; 3]) {
     let np = u_vals.len();
     let pair8 = Pair8::new(alpha);
-    let (gamma8, points8) = (Kx8::splat(point(np)), points8());
+    let (gamma8, points8) = (Kx8::splat(gamma1(np)), points8());
     let sigma = &circuit.sigma;
     assert_eq!(sigma.len(), 2 * np);
     // `point` is F_2-linear in its index's bits: two tables of 2^12 points, the label index's low and high bits.
     let m = (2 * np).trailing_zeros() as usize;
     assert!(m <= 24);
     let (low, high): (Vec<F64>, Vec<F64>) = (0..1 << 12).map(|i| (point(i), point(i << 12))).unzip();
-    let labels = |i: usize, odd: usize| {
+    // The successor's label of the copy slot's cell at `i + l`: the `ũ`-cell there, or the `ṽ`-cell at the next point.
+    let labels = |i: usize, column: usize| {
         Kx8::new(std::array::from_fn(|l| {
-            let j = crate::half::label_index(sigma[2 * (i + l) + odd] as usize, 2 * np);
+            let j = crate::half::label_index(sigma[cell_at((i + l) ^ column, column)] as usize, 2 * np);
             low[j & 0xfff] + high[j >> 12]
         }))
     };
@@ -422,7 +429,7 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
                 let i = base + 8 * st;
                 let y = Kx8::splat(point(i)) + points8;
                 let (su, sv) = (labels(i, 0), labels(i, 1));
-                let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]));
+                let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]).xor_lanes(1));
                 let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
                 let dd = du * dv;
                 nums.push(du.mul_k(v * (y + gamma8 + sv)) + dv.mul_k(u * (y + su)));
@@ -447,8 +454,8 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
 }
 
 /// `q`'s coefficients (degree `< 2n'`, three limb columns of `n = 2n'` words) from its values on the quotient's
-/// coset's two halves, `(h D_u D_v + ũ S_u D_v + ṽ S_v D_u + Y^3 [ρ (ũ + v) D_v + Z_{R'+1} G]) / Z'` (the identity of
-/// [`super`], `ρ = Z'/Z_{P'}`, `v` the pins' interpolant), `w_data` the columns' coefficients and `hc` `h`'s, into
+/// coset's two halves, `(h D_u D_v + ũ S_u D_v + ṽ⁺ S_v D_u + Y^3 [ρ (ũ + v) D_v + Z_{R'+1} G]) / Z'` (the identity
+/// of [`super`], `ṽ⁺(y) = ṽ(y + 1)`, `ρ = Z'/Z_{P'}`, `v` the pins' interpolant), `w_data` the columns' coefficients and `hc` `h`'s, into
 /// `qc`; `temps` (`5n'` words) holds a half's values of the columns and of `h`.
 fn q_coefficients(
     index: &Index,
@@ -463,7 +470,7 @@ fn q_coefficients(
     let (m, np) = (n.trailing_zeros() as usize, n / 2);
     let h_bits = m - 1;
     let pair8 = Pair8::new(alpha);
-    let (gamma8, points8) = (Kx8::splat(point(np)), points8());
+    let (gamma8, points8) = (Kx8::splat(gamma1(np)), points8());
     let tau = rows_vanishing(h_bits);
     let interpolant = pin_interpolant(&anchor_values(&statement.words()));
     assert!(qc.iter().all(|q| q.len() == n) && temps.len() >= 5 * np);
@@ -491,17 +498,20 @@ fn q_coefficients(
             let i = 8 * j;
             let y = Kx8::splat(at + point(i)) + points8;
             let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
+            // `ṽ` at `y` and at `y + 1` (`ṽ⁺`, the copy slot's cell): the coset's point `y + 1` is lane `l ^ 1`.
             let (u, v) = (Kx8::load(&uk[i..]), Kx8::load(&vk[i..]));
+            let v1 = v.xor_lanes(1);
             let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
             let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
-            let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v * (y + gamma8 + sv));
+            let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v1 * (y + gamma8 + sv));
             let pv = interpolant
                 .iter()
                 .rev()
                 .fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
             let pin = Kx8::load(&rho[i..]) * (u + pv);
-            let (u1, v1) = (u.xor_lanes(1), v.xor_lanes(1));
-            let g = v + v1 + u1 + u * u1;
+            // G = Y + V + C + X C: `ṽ(y) + ũ(y + 1) + ṽ(y + 1) + ũ(y) ṽ(y + 1)`.
+            let u1 = u.xor_lanes(1);
+            let g = v + u1 + v1 + u * v1;
             let extra = dv.mul_k(pin) + Ex8::from_k(zr1 * g);
             (copy + times_y3(extra)).mul_k(inv_z)
         });
@@ -547,7 +557,7 @@ fn quotient_data(
     );
     let b = target * denominator.inv();
     let powers = [b, b * alpha, b * a2, b * a2 * alpha, b * a2 * a2];
-    // A_0 = q's low half + Σ_k b α^k E_k's (E_3 = σ_u + σ_v + γ, and b α^4 at coefficient 0), into T.
+    // A_0 = q's low half + Σ_k b α^k E_k's (E_3 = σ_u + σ_v + 1 + γ, and b α^4 at coefficient 0), into T.
     {
         let e = &index.e;
         let (su_c, sv_c) = index.sigma_coefficients();
@@ -562,7 +572,7 @@ fn quotient_data(
         .map(|&(c, f)| (ntt::ESplat::new(c), f))
         .collect();
         let lo: [&[F64]; 3] = std::array::from_fn(|l| &qc[l][..np]);
-        let constant = powers[4] + powers[3].mul_base(point(np));
+        let constant = powers[4] + powers[3].mul_base(gamma1(np));
         let constant = [F64(constant.c0), F64(constant.c1), F64(constant.c2)];
         let cols: Vec<&layout::Column> = t_q0.iter().collect();
         layout::fill_columns(&cols, 1 << 12, |base, outs| {
@@ -633,9 +643,9 @@ fn quotient_data(
     (t_words, b1)
 }
 
-/// The revealed values at `s`: `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)` (`w_data` the columns' coefficients) and
-/// `next_u, next_v = σ_u(s), σ_v(s)`, in the stream's order.
-fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 6] {
+/// The revealed values at `s`: `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` (`V + Y`; `w_data` the columns'
+/// coefficients) and `next_u, next_v = σ_u(s), σ_v(s)`, in the stream's order.
+fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 5] {
     let np = w_data.len() / 2;
     let digits: Vec<F192> = std::iter::successors(Some(s), |&w| Some(w * w + w))
         .take(np.trailing_zeros() as usize)
@@ -644,10 +654,10 @@ fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 6] {
         let ab = evaluate_interleaved(coeffs, 2, &digits[1..]);
         (ab[0] + s * ab[1], ab[0] + (s + F192::ONE) * ab[1])
     };
-    let (x, c) = pair(&w_data[..np]);
-    let (y, v) = pair(&w_data[np..]);
+    let (x, v) = pair(&w_data[..np]);
+    let (y, c) = pair(&w_data[np..]);
     let (su_c, sv_c) = index.sigma_coefficients();
     let next_u = evaluate_interleaved(su_c, 1, &digits)[0];
     let next_v = evaluate_interleaved(sv_c, 1, &digits)[0];
-    [x, c, y, v, next_u, next_v]
+    [x, c, v + y, next_u, next_v]
 }

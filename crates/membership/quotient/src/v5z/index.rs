@@ -2,10 +2,10 @@
 //! v5z's index: what depends on the circuit alone, made once (`docs/membership/V5Z.md` §2).
 //!
 //! - The wiring's two half polynomials `σ_u`, `σ_v` (degree `< n'`): `σ_u(y)` the label of the successor of the
-//!   `ũ`-cell at `y`, `σ_v(y)` the `ṽ`-cell's. The committed table is their coefficients, `σ_u` then `σ_v` (`2^m`
+//!   `ũ`-cell at `y`, `σ_v(y)` that of the `ṽ`-cell at `y + 1` (the copy slot at `y`, v5c). The committed table is their coefficients, `σ_u` then `σ_v` (`2^m`
 //!   words, `m` variables, the top one choosing `σ_v`); its root and answer are the verifier's index commitment.
 //! - Their values on `T'` (the prover's `h`) and on the quotient's coset's two halves (the prover's `q`).
-//! - The coefficients of `D_u D_v = Σ_k α^k E_k` (`E_4 = 1`, `E_3 = σ_u + σ_v + γ`), the `K`-polynomials the `b`
+//! - The coefficients of `D_u D_v = Σ_k α^k E_k` (`E_4 = 1`, `E_3 = σ_u + σ_v + 1 + γ`, `D_v = (α + y + 1 + γ)(α + σ_v)`), the `K`-polynomials the `b`
 //!   correction adds `b α^k E_k` of to `q` (`V5.md` §2): `E_0 .. E_2` of degree `≤ 2n'`, `E_0`'s top coefficient
 //!   `c_u c_v` (the half wirings' top coefficients' product); `E_3` is read from the committed table.
 //! - `Z'/Z_{P'}` on the coset, the pins' weight in `q`.
@@ -14,7 +14,7 @@ use primitives::field::F64;
 
 use super::circuit::{HalfCircuit, pins, pole_condition_holds};
 use crate::domain::{beta_ext, point};
-use crate::half::label_index;
+use crate::half::{cell_at, label_index};
 use crate::ntt;
 use crate::opening::{self, Committed};
 
@@ -71,9 +71,12 @@ impl Index {
         assert_eq!(circuit.sigma.len(), n);
         let m = n.trailing_zeros() as usize;
         let np = n / 2;
-        let gamma = point(np);
-        let su_vals: Vec<F64> = parallel::map_collect(np, |j| point(label_index(circuit.sigma[2 * j] as usize, n)));
-        let sv_vals: Vec<F64> = parallel::map_collect(np, |j| point(label_index(circuit.sigma[2 * j + 1] as usize, n)));
+        // The label of the `ṽ`-cell at `y + 1`: `y + 1 + γ`.
+        let gamma = point(np) + F64::ONE;
+        let su_vals: Vec<F64> =
+            parallel::map_collect(np, |j| point(label_index(circuit.sigma[cell_at(j, 0)] as usize, n)));
+        let sv_vals: Vec<F64> =
+            parallel::map_collect(np, |j| point(label_index(circuit.sigma[cell_at(j ^ 1, 1)] as usize, n)));
         let mut words = vec![F64::ZERO; n];
         {
             let (su_c, sv_c) = words.split_at_mut(np);
