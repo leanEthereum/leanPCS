@@ -505,24 +505,28 @@ fn q_coefficients(
         let zr1 = Kx8::new(std::array::from_fn(|l| if l & 1 == 0 { z_at + tau[0] } else { z_at }));
         let [q0, q1, q2] = qc;
         let range = k * np..(k + 1) * np;
-        ntt::fill_limbs8_prepared([&mut q0[range.clone()], &mut q1[range.clone()], &mut q2[range]], pin_weights, |j, rho| {
-            let i = 8 * j;
-            let y = Kx8::splat(at + point(i)) + points8;
-            let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
-            let (u, v) = (Kx8::load(&uk[i..]), Kx8::load(&vk[i..]));
-            let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
-            let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
-            let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v * (y + gamma8 + sv));
-            let pv = interpolant
-                .iter()
-                .rev()
-                .fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
-            let pin = rho * (u + pv);
-            let (u1, v1) = (u.xor_lanes(1), v.xor_lanes(1));
-            let g = v + v1 + u1 + u * u1;
-            let extra = dv.mul_k(pin) + Ex8::from_k(zr1 * g);
-            (copy + times_y3(extra)).mul_k(inv_z)
-        });
+        ntt::fill_limbs8_prepared(
+            [&mut q0[range.clone()], &mut q1[range.clone()], &mut q2[range]],
+            pin_weights,
+            |j, rho| {
+                let i = 8 * j;
+                let y = Kx8::splat(at + point(i)) + points8;
+                let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
+                let (u, v) = (Kx8::load(&uk[i..]), Kx8::load(&vk[i..]));
+                let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
+                let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
+                let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v * (y + gamma8 + sv));
+                let pv = interpolant
+                    .iter()
+                    .rev()
+                    .fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
+                let pin = rho * (u + pv);
+                let (u1, v1) = (u.xor_lanes(1), v.xor_lanes(1));
+                let g = v + v1 + u1 + u * u1;
+                let extra = dv.mul_k(pin) + Ex8::from_k(zr1 * g);
+                (copy + times_y3(extra)).mul_k(inv_z)
+            },
+        );
     }
     {
         let [q0, q1, q2] = qc;

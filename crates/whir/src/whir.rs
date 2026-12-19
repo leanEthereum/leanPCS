@@ -2109,10 +2109,8 @@ fn collapse_lanes(
         .collect()
 }
 
-/// The witness fold of [`collapse_lanes`]: `out[k] = Σ_l coeffs[l] · f[l · block + s + k]` over the lanes named,
-/// [`collapse_vec::WIDTH`] words at a time. [The AVX2 and portable forms added here.]
-#[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-use collapse_avx512 as collapse_vec;
+// The witness fold of [`collapse_lanes`]: `out[k] = Σ_l coeffs[l] · f[l · block + s + k]` over the lanes named,
+// `collapse_vec::WIDTH` words at a time. [The AVX2 and portable forms added here.]
 #[cfg(all(
     target_arch = "x86_64",
     target_feature = "vpclmulqdq",
@@ -2120,6 +2118,8 @@ use collapse_avx512 as collapse_vec;
     not(target_feature = "avx512f")
 ))]
 use collapse_avx2 as collapse_vec;
+#[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+use collapse_avx512 as collapse_vec;
 #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
 use collapse_portable as collapse_vec;
 

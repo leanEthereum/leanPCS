@@ -185,7 +185,9 @@ pub fn zero_lanes(words: &[F64], lane: usize) -> Vec<bool> {
     let open: Vec<usize> = (0..n_lanes).filter(|&l| zero_lanes[l]).collect();
     let rest = lane / run - 1;
     if rest > 0 && !open.is_empty() {
-        let zero_runs = parallel::map_collect(open.len() * rest, |i| zero(open[i / rest] * lane + (1 + i % rest) * run));
+        let zero_runs = parallel::map_collect(open.len() * rest, |i| {
+            zero(open[i / rest] * lane + (1 + i % rest) * run)
+        });
         for (&l, runs) in open.iter().zip(zero_runs.chunks(rest)) {
             zero_lanes[l] = runs.iter().all(|&z| z);
         }
