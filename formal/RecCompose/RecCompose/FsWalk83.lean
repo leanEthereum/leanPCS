@@ -35,6 +35,8 @@ set_option linter.unusedSectionVars false
 
 namespace RecCompose.V83
 
+set_option maxRecDepth 100000
+
 open RecCompose
 
 open RecStatement Compose QuotientRpm LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -49,19 +51,18 @@ attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest
 
 theorem spec_reads : (Spec7.of cc).spec.reads = Data8.reads := rfl
 
-theorem spec_logRow : (Spec7.of cc).spec.logRow = 4 := rfl
+theorem spec_logRow : (Spec7.of cc).spec.logRow = 3 := rfl
 
 theorem reads_bytes : (Data8.reads.map Read.bytes).sum = pLen := by decide
 
 theorem sp8_reads : sp8.spec7.spec.reads = Data8.reads := rfl
 
-theorem sp8_logRow : sp8.spec7.spec.logRow = 4 := rfl
+theorem sp8_logRow : sp8.spec7.spec.logRow = 3 := rfl
 
 theorem pi2Bytes_cc : pi2Bytes8 sp8.spec7.spec = sLen := by
-  show pi2Bytes8 (Spec7.of cc).spec = sLen
   unfold pi2Bytes8
-  rw [spec_reads, spec_logRow, reads_bytes]
-  rfl
+  rw [sp8_reads, sp8_logRow, reads_bytes]
+  norm_num [pLen, sLen]
 
 /-! ## Reads that hash nothing, as equations -/
 
@@ -179,6 +180,12 @@ theorem pi2Pubs_cc_congr (input : List UInt8) (fa fa' : ℕ → List UInt8) (d d
 
 /-! ## The contract's public scalars -/
 
+/-- `pi2Pubs` reads the reads only: the stripped circuit's spec gives the same (propositionally, not by unfolding the data). -/
+theorem pi2Pubs_sp8 (input : List UInt8) (fa : ℕ → List UInt8) (d : Array UInt8) :
+    pi2Pubs sp8.spec7.spec input fa d = pi2Pubs (Spec7.of cc).spec input fa d := by
+  unfold pi2Pubs
+  rw [sp8_reads, spec_reads]
+
 /-- **The contract's public scalars are `pi2Pubs`** on a stream of `328` bytes (the run over Keccak-f[1600] at any
 IV, at the real circuit, on the frame words of the declared claims): π2v8's `pi2Scalars8`. -/
 theorem pi2Scalars_real (D : RecDeployment) (hD : ∀ roots, (D.pi2 roots).circuit = cc)
@@ -198,7 +205,7 @@ theorem pi2Scalars_real (D : RecDeployment) (hD : ∀ roots, (D.pi2 roots).circu
       Id.run (runWith8 (m := Id) (fun x ↦ pure (keccakF1600 x)) sp8 [] input.toList
         (frameOf proof.pi1Claims) proof.stream) := rfl
   rw [hrun, hr]
-  exact hsc
+  exact hsc.trans (pi2Pubs_sp8 _ _ _)
 
 /-! ## WALK REJECTS -/
 

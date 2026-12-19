@@ -31,6 +31,8 @@ set_option linter.unusedSectionVars false
 
 namespace RecCompose.V83
 
+set_option maxRecDepth 100000
+
 open RecCompose
 
 -- `Layers.lean`'s instance of `SampleableType E` (the one `Pi2FsLayer`'s protocols are at), not `Completeness`'s.
@@ -47,20 +49,21 @@ attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest
 
 theorem cc_logN : cc.logN = 24 := rfl
 
-theorem cc_logRow : cc.logRow = 4 := rfl
+theorem cc_logRow : cc.logRow = 3 := rfl
 
 /-! ## The run's points -/
 
 theorem padded_length {F : Type} [Field F] (p : List F) (n : ℕ) : (padded p n).length = n := by
   simp [padded]
 
+theorem sp8_core_logN : sp8.spec7.spec.core.logN = 24 := rfl
+
 theorem p2Reduced_witness_length (π : P2Pf) (ch : List (List E)) : (p2Reduced π ch).witness.1.length = 24 := by
   unfold p2Reduced
   dsimp only
   unfold CoreSpec.claims8 CoreSpec.claims7
   rw [padded_length]
-  show (stackVars (Spec.of cc).core.logN).1 = _
-  rw [spec_core_logN, cc_logN]
+  rw [sp8_core_logN]
   rfl
 
 theorem p2Reduced_setup_length (π : P2Pf) (ch : List (List E)) : (p2Reduced π ch).setup.1.length = 24 := by
@@ -68,8 +71,7 @@ theorem p2Reduced_setup_length (π : P2Pf) (ch : List (List E)) : (p2Reduced π 
   dsimp only
   unfold CoreSpec.claims8
   rw [padded_length]
-  show (stackVars8 (Spec.of cc).core.logN).2.2 = _
-  rw [spec_core_logN, cc_logN]
+  rw [sp8_core_logN]
   rfl
 
 theorem p2Reduced_quotient_length (π : P2Pf) (ch : List (List E)) : (p2Reduced π ch).quotient.1.length = 28 := by
@@ -77,8 +79,7 @@ theorem p2Reduced_quotient_length (π : P2Pf) (ch : List (List E)) : (p2Reduced 
   dsimp only
   unfold CoreSpec.claims8 CoreSpec.claims7
   rw [padded_length]
-  show (stackVars (Spec.of cc).core.logN).2.1 = _
-  rw [spec_core_logN, cc_logN]
+  rw [sp8_core_logN]
   rfl
 
 /-! ## A PCS claim's point claim is `ClaimOn` -/
