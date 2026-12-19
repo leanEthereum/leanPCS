@@ -63,14 +63,14 @@ open PcsQuotient.EndToEnd (iidE)
 open scoped ENNReal
 
 /-- The revealed scalars' step's bound: `εRevealBad + (3 · 2^-128 + 3 · 2^-128 + 2^-128 + εfsSim)`, about `2^-125.2`
-(`εRevealBad = |K|^11/|K|^315,689`, `εfsSim ≤ 2^-160`). -/
+(`εRevealBad = |K|^17/|K|^315,689`, `εfsSim ≤ 2^-160`). -/
 noncomputable def εReveal : ℝ≥0∞ :=
   εRevealBad + (3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + 3 * ((2 : ℝ≥0∞) ^ 128)⁻¹ + ((2 : ℝ≥0∞) ^ 128)⁻¹ + εfsSim)
 
 /-- **The revealed scalars' step, proved with no hypothesis** (`V5z.stepReveal_parts` with
 `V5z.MaskUniform.maskWUniform`, `maskTUniform`, `V5z.Values.valuesClose_closed` and
 `V5z.MaskUniform.phaseGood5_masks`): with both tables simulated, the hybrid is within `εReveal` of the simulator:
-`X, C, Y, V` within `εRevealBad` of uniform by the padding rows (the row count proved in the kernel), each table's
+`X, C, S` within `εRevealBad` of uniform by the padding rows (the row count proved in the kernel), each table's
 out-of-domain answer uniform over its masks at the good points `GW`, `GT` (missed with probability `3 · 2^-128`
 each), `s ∉ K` but with probability `2^-128`, and the simulator's Fiat–Shamir phase `εfsSim`. -/
 theorem stepReveal : StepReveal fun _ ↦ εReveal :=
@@ -141,10 +141,10 @@ theorem zeroKnowledge_unconditional [SampleableType (Fin wLayout.maskDim → K)]
         (V5z.Assemble.εOneT (4 * Q + V5z.StepWT.QrTW) + V5z.StepWT.δT) + εReveal) :=
   zeroKnowledge_final hW fun _ hA ↦ V5z.StepWT.GlueW.stepW_final hW hA
 
-/-- The padding rows' bad set is below `2^-128`: `|K|^11 / |K|^315,689`. -/
+/-- The padding rows' bad set is below `2^-128`: `|K|^17 / |K|^315,689`. -/
 theorem εRevealBad_le : V5z.εRevealBad ≤ ((2 : ℝ≥0∞) ^ 128)⁻¹ := by
   rw [V5z.εRevealBad, padRows_eq, ← pow_mul, ← pow_mul, div_eq_mul_inv, V5z.Assemble.inv_two_pow,
-    V5z.Assemble.inv_two_pow, show 64 * 315689 = (128 + 20203264) + 64 * 11 by norm_num,
+    V5z.Assemble.inv_two_pow, show 64 * 315689 = (128 + 20202880) + 64 * 17 by norm_num,
     V5z.Assemble.two_pow_mul_hw']
   exact V5z.Assemble.hw_le (by norm_num)
 
