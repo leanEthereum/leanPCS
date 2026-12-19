@@ -16,7 +16,12 @@ allocator of the recursion pipeline and of the membership bench and examples: th
 unchanged on h2 (4.08 s, 4.04 GB). (2) The membership prover's peak **3.10 → 2.82 GiB** (h2 and h3) by trimmed
 Merkle trees, for **+0.9% on AVX2** (h2: 1.962 → 1.980 s) and +3.4% on AVX-512 (h3: 1.019 → 1.053 s). The arena
 itself does not lower the membership prover's peak and costs +2.5–3%, so that prover runs `ProverAlloc` with it off
-(§2.2). 2 GiB was not reached: what is left is the index and the working buffer at `T`'s commitment (§4).
+(§2.2). Second pass (§4, §5): the working arena mapped for `W`'s buffer alone, **2.82 → 2.65 GiB at no time**
+(h2 1.986 s, h3 1.045 s); `T`'s commitment in two parts reaches **2.47 GiB** for +4% on AVX2 (`V5Z_T_PARTS=2`, off);
+jemalloc's `retain:false,narenas:1` moved into `prover_alloc` and back (+2% on the membership prover on AVX-512,
+no gain; the pipeline keeps it). Third pass (§4.1): `T` in two parts by default, **2.39 GiB for +2.8% on AVX2**
+(+2.3% on AVX-512); with `W` in two parts too (`V5Z_W_PARTS=2`), **2.27 GiB** for +4.1% (+3.2%). 2 GiB was not reached: the
+index, the quotient's buffers and `T`'s data at once (§4).
 
 ## 1. `crates/prover_alloc` (`310742d0`)
 
@@ -112,7 +117,100 @@ test-harness arena) against `310742d0` (`prover_alloc`'s), three interleaved run
 The same time and memory: the arena moved, unchanged in what it does (h4, AVX2 build, two passes: warm `VmHWM`
 4.07 GB, the arena's written extent 3.82 GB, the pins equal).
 
-## 4. What was not done, and what would go further
+## 4. Second pass: the working arena mapped late, `T` in parts (`3019dc9f`)
+
+Profile (`examples/v5z_memory`, h4, after §2): the peak 2.82 GiB was at `W`'s commitment and at the end of the
+quotient (`b`, `T`'s data written) and `T`'s masks, each about the index (0.64 GiB live, 1.34 resident with the
+setup's freed pages), the working arena (`15n'`, 0.94 GiB) and `W`'s or `T`'s words.
+
+- **The arena mapped for `W`'s buffer alone.** `pcs_claim::mapped_words` touched all `15n'` words before `W`'s
+  commitment, which uses `8n'` of them; now `mapped_words_reserving(8n', 15n')`, the other `7n'` first touched by the
+  quotient after `W`'s words are returned. **2.82 → 2.65 GiB, no time** (h2: 1.984 → 1.986 s medians of four; h3:
+  1.049 → 1.045 s, three). On by default (`V5Z_ARENA_EARLY=1` for the old mapping).
+- **`T`'s commitment in parts** (`V5Z_T_PARTS=2`, off by default): `whir`'s
+  `AdditiveNttF64::encode_two_sweep_compact_in_parts` keeps `T`'s compact (partner) lanes whole and its 28 whole
+  lanes' first sweep a `parts`-th of the tiles at a time (layers run toward them, `run_layers_toward`), so the
+  encoding buffer is `7n'` + the compact lanes instead of `14n'`; the prover then returns the arena before `T`'s
+  masks (it is done with after the quotient's data). The peak moves to the quotient's data (`b`): **2.47 GiB**, for
+  **+4% on AVX2** (h2: 2.064 s, the whole lanes' first sweep twice a replica: +70 ms, above `mprov.md`'s estimate of
+  25–35) and +2.6% on AVX-512 (h3: 1.075 s). Four parts: +8%, the same peak. A Pareto point, not the default (the
+  budget was +3%). Same commitment (test `commitments_in_parts_are_the_commitment` with compact lanes; the bench's
+  digest with 1, 2 and 4 parts).
+
+| h2 (AVX2), medians of four | prover | peak |
+|---|---:|---:|
+| `night-opt` `c8a89d18` (§2) | 1.984 s | 2.82 GiB |
+| **`3019dc9f`, the default** | **1.986 s** | **2.65 GiB** |
+| `3019dc9f`, `V5Z_T_PARTS=2` | 2.064 s (+4.0%) | 2.47 GiB |
+| `3019dc9f`, `V5Z_T_PARTS=4` | 2.13 s (+7.5%) | 2.47 GiB |
+
+With parts the remaining peak is the quotient's data (`b`): the index (0.64 live), the arena (`h`'s and `q`'s
+coefficients and a half's values, 0.94 GiB) and `T`'s data words (0.56 GiB) at once. Next: free `q`'s and `h`'s
+buffers as `quotient_data` consumes them (it reads them by column), and the index's retained setup pages (0.7 GiB
+resident above the live index: `release()` after `Index::new` helps only if the later phases do not refill them).
+
+### 4.1 Third pass: `T` in two parts by default, `W` in parts as an option
+
+- **The arena's dead words discarded rather than the arena dropped** (`prover_alloc::discard`, `MADV_DONTNEED` on the
+  whole pages of a slice; Linux): before the quotient's data, the temps `quotient_data` does not read (`5n'`); after
+  it, all but the first `8n'`, which then serve `T`'s encoding buffer in place, their pages kept (dropping the arena
+  and mapping a fresh buffer faulted `7n'` again). With `T` in two parts the peak at `b` is 2.22 GiB, at `T`'s
+  commitment 2.27, and `W`'s commitment (2.39) is the peak.
+- **`W` in parts** (`V5Z_W_PARTS=2`, `pcs_claim::lean_pcs::commit_in_parts`; the arena mapped for `8n'/parts`): **2.27
+  GiB** with `T` in two parts.
+- **`T` in two parts is the default** (`V5Z_T_PARTS`, default 2; `1` for the previous behaviour).
+
+| h2 (AVX2), four interleaved | prover (runs) | median | peak |
+|---|---|---:|---:|
+| `3019dc9f` (the arena mapped late, `T` whole) | 1.986 / 2.009 / 2.019 / 2.008 s | 2.008 s | 2.65 GiB |
+| `T` whole (`V5Z_T_PARTS=1`) | 1.991 / 2.008 / 2.011 / 2.013 s | 2.010 s | 2.65 GiB |
+| `W` in two parts alone | 2.017 / 2.023 / 2.028 / 2.041 s | 2.026 s (+0.9%) | 2.65 GiB |
+| **`T` in two parts (the default)** | 2.059 / 2.071 / 2.076 / 2.054 s | **2.065 s (+2.8%)** | **2.39 GiB** |
+| `T` and `W` in two parts | 2.082 / 2.090 / 2.093 / 2.090 s | 2.090 s (+4.1%) | **2.27 GiB** |
+
+(h2 was busier in this session than in §2.1's: `3019dc9f` 2.008 s here against 1.986 s there; the percentages are
+against `3019dc9f` in the same session.)
+
+| h3 (AVX-512), three interleaved | median | peak |
+|---|---:|---:|
+| `3019dc9f` | 1.046 s | 2.65 GiB |
+| `T` whole | 1.050 s | 2.64 GiB |
+| **`T` in two parts (the default)** | **1.070 s (+2.3%)** | **2.38 GiB** |
+| `T` and `W` in two parts | 1.079 s (+3.2%) | 2.26 GiB |
+
+The parts' cost is the whole lanes' first sweep once more a replica (a read of `T`'s 28 dense lanes, 0.9 GiB, and the
+top layer's butterflies again). Proofs unchanged: the bench's digest `f3b7ec87d4b5…` in every run,
+`proofs_are_pinned`, `completeness_on_membership`, `commitments_in_parts_are_the_commitment`.
+
+What remains at 2.27 GiB: the index (0.64 GiB live, 1.34 resident: the setup's freed pages are refilled by the
+prover's, a `release()` after `Index::new` measured no lower peak), and at `T`'s commitment `T`'s words (0.78 GiB
+resident) with its `7n'` buffer. Toward 2 GiB: σ on the coset per proof (−256 MiB live in the index, +32 ms measured
+by `mtsplit.md`), or `T` in four parts (−0.22 GiB at `T`'s commitment, but `b` and `W` then bound it, +8%).
+
+The recursion pipeline after these changes (`whir`'s `commit_tree_skipping_into_parts` now tries compact lanes in
+parts first, which π2's `Q` reaches in `Memory::Low`): h2, three interleaved runs against `night-opt` `c8a89d18`:
+4.070 / 4.082 / 4.098 s against 4.062 / 4.082 / 4.090 s, resident 4.04 GB both; its pins and π1's committed vector
+checked on h4. (On h2 the pipeline binary ends with a panic after its timed passes, the base's as well: it looks for
+the committed vector at its source path, which h2's copy lacks; the timings and the first pass's checks are before
+it.)
+
+## 5. jemalloc's `retain:false,narenas:1` in `prover_alloc`: tried, kept in the pipeline only
+
+Moved into `prover_alloc` (`bb436ce5`; Linux, `#[used]` and referenced from `ProverAlloc::alloc` so that its object
+is linked: `nm` shows it defined in both binaries) so that both provers ran it, then moved back (the next commit):
+
+| | without (`3019dc9f`) | with it in `prover_alloc` |
+|---|---:|---:|
+| membership, h2 (AVX2), four interleaved | 1.993 / 2.009 / 2.010 / 2.008 s, 2.64–2.65 GiB | 2.001 / 2.006 / 2.013 / 2.019 s, 2.63 GiB |
+| membership, h3 (AVX-512), three interleaved | 1.043 / 1.049 / 1.049 s, 2.64 GiB | **1.069 / 1.067 / 1.076 s (+2%)**, 2.63 GiB |
+| recursion pipeline, h2, three interleaved | 4.081 / 4.104 / 4.073 s, 4.04 GB | 4.090 / 4.037 / 4.039 s, 4.04–4.05 GB |
+
+On the membership prover one jemalloc arena for all threads costs 2% on AVX-512 (its small allocations contend) and
+saves nothing (its big buffers are few and reused by hand); the pipeline needs it (π2's thread reusing π1's freed
+memory, `rprov.md`) and is neutral to where it lives. So it stays in the pipeline's binary
+(`tests/pipeline.rs`, `MALLOC_CONF_LAST`), and `prover_alloc` keeps leanVM's configuration.
+
+## 6. What was not done, and what would go further
 
 - **`T`'s first sweep in halves** (`mprov.md` option 3), **`σ` on the coset per proof** (measured +32 ms for
   −256 MiB, `mtsplit.md` §4, rejected), **a compact index**: not attempted in this run's time. With the trees trimmed

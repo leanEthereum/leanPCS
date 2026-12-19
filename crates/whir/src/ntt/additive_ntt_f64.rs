@@ -1278,6 +1278,105 @@ impl AdditiveNttF64 {
         true
     }
 
+    /// The words of `work` [`Self::encode_two_sweep_compact_in_parts`] needs: a replica's compact lanes whole, its
+    /// other lanes a `parts`-th each. `None` when `parts` does not divide the first sweep's tiles. [Added here.]
+    pub fn compact_part_words(compact: &CompactLanes, log_rows: usize, parts: usize) -> Option<usize> {
+        let g = log_rows.checked_sub(compact.t)?;
+        (parts > 0 && g > 0 && (1usize << g).is_multiple_of(parts)).then(|| {
+            let dense = compact.logs.iter().filter(|&&k| k == 0).count();
+            let whole = compact.replica_len - dense * (1usize << (g + compact.t));
+            whole + dense * (((1usize << g) / parts) << compact.t)
+        })
+    }
+
+    /// [`Self::encode_two_sweep_compact_with`] in `parts` parts of each replica's tiles: per replica, the compact
+    /// lanes' first sweep once (kept whole, they are small), then for each part the whole lanes' first sweep keeping
+    /// that part's tiles alone (its layers run toward them, [`Self::run_layers_toward`]) and the second sweep of
+    /// those tiles. `work` holds [`Self::compact_part_words`] words; the same rows to `on_rows` as the whole encode,
+    /// for `parts` first sweeps of the whole lanes a replica. Returns false, having done nothing, for a shape two
+    /// sweeps do not cover or `parts` not dividing its tiles. [Added here.]
+    pub fn encode_two_sweep_compact_in_parts(
+        &self,
+        work: &mut [F64],
+        blocks: &[&[F64]],
+        compact: &CompactLanes,
+        log_inv_rate: usize,
+        parts: usize,
+        on_rows: &RowSink<'_>,
+    ) -> bool {
+        let n = blocks.len();
+        let source = Source::Blocks(blocks);
+        let log_rows = log2_strict_usize(source.len() / n);
+        assert_eq!(
+            log_rows + log_inv_rate,
+            self.log_domain_size(),
+            "the codeword's own transform"
+        );
+        assert_eq!(compact.logs.len(), n, "a log a lane");
+        let Some(plan) = TwoSweep::with_tile(MsgLayout::LaneMajor, n, log_rows, true, Some(compact.t)) else {
+            return false;
+        };
+        let (g, t) = (plan.g, plan.t);
+        assert_eq!(g + t, log_rows, "tiles of 2^t rows");
+        let Some(len) = Self::compact_part_words(compact, log_rows, parts) else {
+            return false;
+        };
+        assert!(compact.logs.iter().all(|&k| k <= g), "a lane's log within the first sweep");
+        assert!(work.len() >= len, "the work buffer holds a part of a replica");
+        let per_part = (1usize << g) / parts;
+        // Lane `b`'s words in `work`: a compact lane's whole run, a whole lane's part.
+        let mut offsets = Vec::with_capacity(n);
+        let mut at = 0;
+        for &k in &compact.logs {
+            offsets.push(at);
+            at += if k == 0 { per_part << t } else { 1usize << (log_rows - k) };
+        }
+        debug_assert_eq!(at, len);
+        let per_lane = plan.blocks();
+        let log_of = |task: usize| compact.logs[task / per_lane];
+        let (dense, sparse): (Vec<usize>, Vec<usize>) = (0..plan.tasks()).partition(|&task| log_of(task) == 0);
+        let msg_at = |task: usize| source.at_task(&plan, task);
+        for r in 0..1usize << log_inv_rate {
+            let replica = self.replica(log_inv_rate, r);
+            let work_ptr = parallel::SendPtr(work.as_mut_ptr());
+            // The compact lanes, whole, once a replica.
+            let tasks = CompactTasks { tasks: &sparse, log: &log_of };
+            self.two_sweep_gathered(&plan, &[&replica], None, Some(tasks), msg_at, |task, _, rows, _| {
+                let at = offsets[task / per_lane] + (task % per_lane) * plan.per;
+                for (i, src) in rows.chunks_exact(plan.width).enumerate() {
+                    // SAFETY: each task alone writes these words: its residues of tile `i` of its lane's run.
+                    unsafe { work_ptr.slice(at + (i << t), plan.width) }.copy_from_slice(src);
+                }
+            });
+            for p in 0..parts {
+                let tiles: Vec<usize> = (p * per_part..(p + 1) * per_part).collect();
+                let wanted = [tiles.clone()];
+                let tasks = CompactTasks { tasks: &dense, log: &log_of };
+                self.two_sweep_gathered(&plan, &[&replica], Some(&wanted), Some(tasks), msg_at, |task, _, buf, _| {
+                    let at = offsets[task / per_lane] + (task % per_lane) * plan.per;
+                    for (k, &tile) in tiles.iter().enumerate() {
+                        let src = &buf[tile * plan.width..][..plan.width];
+                        // SAFETY: each (task, kept tile) alone writes these words of `work`.
+                        unsafe { work_ptr.slice(at + (k << t), plan.width) }.copy_from_slice(src);
+                    }
+                });
+                let work = &work[..];
+                parallel::for_each(per_part, |k| {
+                    let tile = p * per_part + k;
+                    with_scratch(plan.tile_words(), |buf| {
+                        transpose_tile(buf, n, 1 << t, |b| match compact.logs[b] {
+                            0 => &work[offsets[b] + (k << t)..][..1 << t],
+                            lb => &work[offsets[b] + ((tile >> lb) << t)..][..1 << t],
+                        });
+                        replica.run_layers(buf, log_rows, n, g, log_rows, g, tile);
+                        on_rows((r << log_rows) + (tile << t), buf);
+                    })
+                });
+            }
+        }
+        true
+    }
+
     fn encode_two_sweep_of(
         &self,
         work: &mut [F64],
