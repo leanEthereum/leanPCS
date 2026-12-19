@@ -50,7 +50,7 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// [`FIT_LOG_N`], the last dropped first ([`pi2`]): it compiles with this list and, while the circuit does not fit,
 /// drops the list's last claim and compiles again. π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27
 /// variables at 128 signatures, 28 at 400, and `C2`'s at 26 and 28: seven permutations each; `F`'s at 23: six), with
-/// its transcript and D16v's trimmed last rounds (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript
+/// its transcript and the trimmed last rounds (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript
 /// is given room for `C1`'s alone; the main line's circuit does not fit with none.
 pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     match fs {
@@ -60,7 +60,7 @@ pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     }
 }
 
-/// The positions `π2`'s circuit must fit: `2^24`, D16v's design point, its quotient commitment `Q` (`12N` words) a
+/// The positions `π2`'s circuit must fit: `2^24`, D16v's and D8t's design point, its quotient commitment `Q` (`12N` words) a
 /// `2^28` stack (`docs/leanvm/rec/SPEC-REC.md` §2.5: PCS version 1's largest certified one; leanPCS commits up to
 /// `2^32` words).
 pub const FIT_LOG_N: u8 = 24;

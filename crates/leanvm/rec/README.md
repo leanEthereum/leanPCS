@@ -4,7 +4,7 @@
 
 A Keccak VM proof verified on the EVM by recursion. π1 is `crates/leanvm/univariate`'s π1-rec4 (`KECCAK_REC4`,
 `leanvm_rec::PI1`); π2 is a univariate SNARK of π1's verifier minus its
-openings, its circuit compiled from π1's recorded verifier graph (`circuit`, D16v), which also hashes π1's three
+openings, its circuit compiled from π1's recorded verifier graph (`circuit`, D8t: rows of 8, `docs/night/rd8t.md`), which also hashes π1's three
 claims; the contract (`pi2::contract`) runs π2's verifier only and checks π1's three (by their `K320` payloads, the
 frame's payloads 0 … 2, which the circuit computes) and π2's four claims declared in its transaction's frame of PCS
 claims, each the EIP draft's PCS claim, leanPCS's (`crates/pcs_claim`'s `lean_pcs`: a commitment's 40-byte root and

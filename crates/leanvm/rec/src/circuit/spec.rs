@@ -3,7 +3,7 @@
 //! (`crate::circuit`) and `π2`'s prover and verifier (branch `leanvm-rec-piop`). Kept small and stable.
 //!
 //! **Positions.** `N = 2^log_n` positions `i = W·y + k`: row `y`, role `k < W`, rows of `W = 2^log_width`
-//! positions. `log_width = 4` is D16v (§2.4). The witness `w` is one `K` word a
+//! positions. `log_width = 3` is D8t (`docs/night/rd8t.md`), `4` D16v (§2.4). The witness `w` is one `K` word a
 //! position ([`Witness`]).
 //!
 //! **Pulls and pushes.** Every position `i` has a pull `(w_i, i)` and a push `(P_i, σ_i)`, with

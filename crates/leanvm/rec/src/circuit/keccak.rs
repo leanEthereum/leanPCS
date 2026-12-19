@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Keccak-256 as rows (SPEC-REC.md §2.4.1, §2.4.2): [`Sponge`], Keccak-256 over D16v's Keccak-f\[1600\] template
-//! (`keccak16`): the first block's rate from the input bits and the padding (fresh constants), its capacity known zero;
-//! later blocks XORed into the rate; the digest the first four lanes.
+//! Keccak-256 as rows (SPEC-REC.md §2.4.1, §2.4.2): [`Sponge`], Keccak-256 over the rows' Keccak-f\[1600\] template
+//! (`keccak8`, D8t; `keccak16`, D16v): the first block's rate from the input bits and the padding (fresh constants),
+//! its capacity known zero; later blocks XORed into the rate; the digest the first four lanes.
 
 use leanvm_statement::field::K;
 
@@ -143,7 +143,7 @@ pub struct Sponge {
     /// Permutations run.
     pub permutations: usize,
     /// The last rounds' planes not made, over the permutations (a last block whose caller reads fewer lanes than 25:
-    /// D16v's 64 `k1` rows a plane).
+    /// D8t's 64 Χ rows a plane, D16v's 64 `k1` rows).
     pub planes_unmade: usize,
     /// Each permutation run: its rows, input and output (for the witness plan, `super::plan`).
     pub runs: Vec<Run>,
