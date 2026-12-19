@@ -52,3 +52,62 @@ pub fn split_claims(list: &[u8]) -> Option<Vec<&[u8]>> {
     }
     Some(claims)
 }
+
+/// The tag of a claim's hash, [`claim_hash`] (the EIP draft's `h40("leanPCS-claim", c)`).
+pub const CLAIM_TAG: &[u8] = b"leanPCS-claim";
+
+/// The tag of a statement, [`pcs_statement`] (the EIP draft's `h40("leanPCS-statement", hashes)`).
+pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
+
+/// The bytes of [`h40`]: a claim's hash, a statement.
+pub const H40_BYTES: usize = 40;
+
+/// The EIP draft's `MAX_PCS_CLAIMS_PER_STATEMENT`.
+pub const MAX_PCS_CLAIMS_PER_STATEMENT: usize = 256;
+
+/// The EIP draft's `h40(tag, x) = keccak256(tag || x || 0x00) || keccak256(tag || x || 0x01)[:8]`.
+pub fn h40(tag: &[u8], x: &[u8]) -> [u8; H40_BYTES] {
+    let mut tagged = [tag, x, &[0]].concat();
+    let h0 = primitives::hash::hash(&tagged);
+    *tagged.last_mut().expect("the suffix") = 1;
+    let h1 = primitives::hash::hash(&tagged);
+    let mut out = [0; H40_BYTES];
+    out[..32].copy_from_slice(&h0);
+    out[32..].copy_from_slice(&h1[..8]);
+    out
+}
+
+/// `h40("leanPCS-claim", claim)`: a claim's hash, of its complete encoding.
+pub fn claim_hash(claim: &[u8]) -> [u8; H40_BYTES] {
+    h40(CLAIM_TAG, claim)
+}
+
+/// The statement of a list of claims' hashes, in order: `h40("leanPCS-statement", hash_1 || … || hash_k)`.
+/// Panics unless `1 <= k <= MAX_PCS_CLAIMS_PER_STATEMENT`.
+pub fn statement_of_hashes(hashes: &[[u8; H40_BYTES]]) -> [u8; H40_BYTES] {
+    assert!(
+        (1..=MAX_PCS_CLAIMS_PER_STATEMENT).contains(&hashes.len()),
+        "a statement of 1 to {MAX_PCS_CLAIMS_PER_STATEMENT} claims, not {}",
+        hashes.len()
+    );
+    h40(STATEMENT_TAG, hashes.as_flattened())
+}
+
+/// The EIP draft's `pcs_statement(claims)`: [`statement_of_hashes`] of each claim's [`claim_hash`], in order,
+/// duplicates kept. Panics unless `1 <= k <= MAX_PCS_CLAIMS_PER_STATEMENT`.
+pub fn pcs_statement<C: AsRef<[u8]>>(claims: &[C]) -> [u8; H40_BYTES] {
+    let hashes: Vec<[u8; H40_BYTES]> = claims.iter().map(|c| claim_hash(c.as_ref())).collect();
+    statement_of_hashes(&hashes)
+}
+
+/// Whether `claim` is a well-formed PCS claim of the EIP draft: version [`VERSION`], `1 <= n <=`
+/// [`MAX_PCS_VARIABLES`], `90 + 24 n` bytes (leanPCS's verifier also asks `n` in its tables, `16..=32`).
+pub fn well_formed(claim: &[u8]) -> bool {
+    match claim {
+        [VERSION, n, ..] => {
+            let n = *n as usize;
+            (1..=MAX_PCS_VARIABLES).contains(&n) && claim.len() == lean_claim_len(n)
+        }
+        _ => false,
+    }
+}

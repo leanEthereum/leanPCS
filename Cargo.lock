@@ -2125,6 +2125,7 @@ dependencies = [
  "parallel",
  "primitives",
  "rand 0.9.5",
+ "revm",
  "verifier",
  "whir",
 ]

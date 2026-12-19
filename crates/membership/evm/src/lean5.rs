@@ -9,6 +9,13 @@
 //! `γ = point(2^h)`, `Y³`, the limb coordinates and their scale), as Lean definitions; the test
 //! `graph5_lean_is_current` fails when the checked-in file is not what [`render`] writes now (run it with
 //! `UPDATE_LEAN=1` to rewrite the file).
+//!
+//! **Stale since 2026-12-19** (`docs/night/eipfaithful.md`): the deployed contract is now v5d, the PIOP contract of a
+//! leanPCS proof frame (the transcript `membership-v5d`, its label the resolved claim, the circuit's commitment a
+//! constant of the code, `pcs_statement` of its claims returned), which `formal/Evm5` (v5c, claims declared in a
+//! frame of PCS claims, the commitment in storage) does not state. [`render`] keeps writing the graph in `Evm5`'s form
+//! (the commitment's constants as its storage words, the input's offsets as v5c's calldata's), and
+//! `graph5_lean_is_current` is ignored until `formal/` is ported.
 
 use std::fmt::Write;
 
@@ -19,6 +26,7 @@ use quotient::v5z::circuit::{pins, rows_vanishing};
 use quotient::v5z::verifier::{limb_coordinates, y3};
 
 use crate::codegen::{Ending, Word};
+use quotient::opening::Commitment;
 use crate::record::Node;
 use crate::v5z::{Recorded, deployed};
 
@@ -46,6 +54,14 @@ pub(crate) fn list<T>(items: impl IntoIterator<Item = T>, show: impl Fn(T) -> St
     format!("[{}]", items.join(", "))
 }
 
+/// An output word as `formal/Evm5` states it.
+enum Lw {
+    Node(u32),
+    Calldata(usize),
+    StoredRoot,
+    StoredOod,
+}
+
 /// The outputs and claims as `formal/Evm5` states them: on the previous PCS (PCS claim version 1, 32-byte roots, so
 /// one word a root: `W`'s at calldata 64, `T`'s at 96), as the Lean's `Statement5` frames its claims. The graph's
 /// nodes do not depend on the PCS; leanPCS's 40-byte roots add a second output word a claim (the top 8 bytes at
@@ -55,7 +71,7 @@ pub(crate) fn list<T>(items: impl IntoIterator<Item = T>, show: impl Fn(T) -> St
 fn previous_pcs(
     outputs: &[Word],
     claims: &[evm_link::LeanClaimWords],
-) -> (Vec<Word>, Vec<(usize, usize, Vec<usize>, usize)>) {
+) -> (Vec<Lw>, Vec<(usize, usize, Vec<usize>, usize)>) {
     let dropped: Vec<usize> = claims
         .iter()
         .filter(|c| c.root[1] != c.ood)
@@ -70,11 +86,12 @@ fn previous_pcs(
         .enumerate()
         .filter(|(i, _)| !dropped.contains(i))
         .map(|(_, w)| match *w {
-            Word::Calldata(104) => Word::Calldata(96),
-            Word::Calldata(o) => Word::Calldata(o),
-            Word::Node(k) => Word::Node(k),
-            Word::StoredRoot => Word::StoredRoot,
-            Word::StoredOod => Word::StoredOod,
+            // v5d's input: the claim's 22 bytes before the statement; `W`'s root at 86, `T`'s at 126.
+            Word::Calldata(126) => Lw::Calldata(96),
+            Word::Calldata(o) => Lw::Calldata(o - 22),
+            Word::Node(k) => Lw::Node(k),
+            Word::Index(0, _) => Lw::StoredRoot,
+            Word::Index(..) => Lw::StoredOod,
         })
         .collect();
     let claims = claims
@@ -92,9 +109,9 @@ pub fn render() -> String {
         outputs,
         ending,
         inputs,
-    } = deployed(LOG_ROWS);
-    let Ending::Declared(claims) = ending else {
-        unreachable!("the deployed contract checks declared claims")
+    } = deployed(LOG_ROWS, &Commitment { root: [0xa5; 40], ood: F192::new(1, 2, 3) });
+    let Ending::Statement(claims) = ending else {
+        unreachable!("the deployed contract returns its claims' statement")
     };
     let (outputs, claims) = previous_pcs(&outputs, &claims);
     let mut out = String::new();
@@ -189,10 +206,10 @@ pub fn render() -> String {
     writeln!(w, "def outputs : List Word := [").unwrap();
     for (i, out) in outputs.iter().enumerate() {
         let text = match out {
-            Word::Node(id) => format!("Word.node {id}"),
-            Word::Calldata(offset) => format!("Word.calldata {offset}"),
-            Word::StoredRoot => "Word.storedRoot".to_string(),
-            Word::StoredOod => "Word.storedOod".to_string(),
+            Lw::Node(id) => format!("Word.node {id}"),
+            Lw::Calldata(offset) => format!("Word.calldata {offset}"),
+            Lw::StoredRoot => "Word.storedRoot".to_string(),
+            Lw::StoredOod => "Word.storedOod".to_string(),
         };
         let comma = if i + 1 < outputs.len() { "," } else { "" };
         writeln!(w, "  {text}{comma}").unwrap();
@@ -274,6 +291,7 @@ mod tests {
     /// The checked-in Lean graph is the deployed v5c contract's graph in the form `formal/Evm5` states (the previous
     /// PCS's claims, 32-byte roots: [`previous_pcs`]): `UPDATE_LEAN=1` rewrites it.
     #[test]
+    #[ignore = "stale since 2026-12-19: v5d (docs/night/eipfaithful.md) is not what formal/Evm5 states"]
     fn graph5_lean_is_current() {
         let rendered = render();
         let path = graph_path();

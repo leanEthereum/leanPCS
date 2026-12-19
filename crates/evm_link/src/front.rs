@@ -93,6 +93,10 @@ pub struct Source<'a, D> {
     /// The frames of PCS claims checked (their mode, scheme and length), from the one the caller names on: every claim's
     /// frame, and frames whose payload the code reads itself (π2's of π1's claims). Zero with no claims.
     pub frames: usize,
+    /// Computes the EIP draft's `pcs_statement` of these claims (their fields any of the outputs) and returns it
+    /// ([`crate::Item::Statement`], [`crate::Ending::Statement`]): a PIOP contract of a leanPCS proof frame. Then
+    /// `lean_claims` is empty.
+    pub statement: Option<crate::StatementSpec>,
     /// The tag of the outputs written and of the claims' checks.
     pub outputs_tag: Tag,
     /// Bytes of memory the nodes' code uses as scratch, from 0.
@@ -303,6 +307,20 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
             .into_iter()
             .for_each(|item| compiler.item(item));
     }
+    if let Some(spec) = &source.statement {
+        assert!(source.lean_claims.is_empty(), "a statement returned or claims declared, not both");
+        assert!(
+            (1..=crate::wire::MAX_PCS_CLAIMS_PER_STATEMENT).contains(&spec.len()),
+            "a statement of 1 to {} claims",
+            crate::wire::MAX_PCS_CLAIMS_PER_STATEMENT
+        );
+        let fields = |c: &crate::LeanClaimWords| c.words().into_iter().max();
+        assert!(
+            spec.claims.iter().filter_map(fields).all(|k| k < outputs.len()),
+            "a claim's fields are outputs"
+        );
+        compiler.item(crate::Item::Statement(spec.clone()));
+    }
     let attests = !source.lean_claims.is_empty();
     Compiled {
         program: Program {
@@ -310,7 +328,13 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
             data,
             scratch: source.scratch,
             outputs: outputs.len(),
-            ending: if attests { Ending::Attest } else { Ending::Return },
+            ending: if source.statement.is_some() {
+                Ending::Statement
+            } else if attests {
+                Ending::Attest
+            } else {
+                Ending::Return
+            },
             calldata_len: source.calldata_len,
         },
         uses,

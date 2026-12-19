@@ -79,6 +79,20 @@ pub fn list_payload(claims: &[PcsClaim]) -> [u8; PAYLOAD_BYTES] {
     k320(&encode_list(claims))
 }
 
+/// The EIP draft's `pcs_statement` of these claims, in order (`evm_link::wire::pcs_statement`): what a PIOP contract
+/// returns and the block proves.
+pub fn pcs_statement(claims: &[PcsClaim]) -> [u8; PAYLOAD_BYTES] {
+    let encoded: Vec<Vec<u8>> = claims.iter().map(PcsClaim::encode).collect();
+    evm_link::wire::pcs_statement(&encoded)
+}
+
+/// What the block's recursive STARK checks of a leanPCS proof frame's statement (`evm_link::frame::block_proves`):
+/// `statement` is [`pcs_statement`] of these claims, each of whose openings [`verify`] accepts.
+pub fn block_proves(statement: &[u8; PAYLOAD_BYTES], opened: &[(PcsClaim, Proof)]) -> bool {
+    let encoded: Vec<Vec<u8>> = opened.iter().map(|(claim, _)| claim.encode()).collect();
+    evm_link::frame::block_proves(statement, &encoded, |i, bytes| verify(bytes, &opened[i].1))
+}
+
 /// A commitment of leanPCS, its trees of SHAKE256-320.
 pub type Commitment = crate::Commitment;
 /// A commitment of leanPCS with its words.
@@ -200,6 +214,11 @@ impl PcsClaim {
             value: element(&self.value),
             frame,
         }
+    }
+
+    /// Its hash, `h40("leanPCS-claim", claim)` (`evm_link::wire::claim_hash`).
+    pub fn hash(&self) -> [u8; PAYLOAD_BYTES] {
+        evm_link::wire::claim_hash(&self.encode())
     }
 
     /// The frame payload of a list of it alone, [`k320`] of its bytes.

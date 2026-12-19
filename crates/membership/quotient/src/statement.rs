@@ -18,14 +18,37 @@ pub fn pair(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
     keccak256(&[*left, *right].concat())
 }
 
-/// The public values.
+/// The bytes of a membership proof frame's resolved claim ([`Statement::resolved_claim`]).
+pub const RESOLVED_CLAIM_BYTES: usize = 2 + 20 + 64;
+
+/// The public values: `y` and the Merkle root, and the PIOP contract the proof is for (the key of its leanPCS proof
+/// frame, `docs/night/eipfaithful.md`), whose transcript absorbs the frame's resolved claim.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Statement {
     pub y: [u8; 32],
     pub root: [u8; 32],
+    /// The PIOP contract's address: the proof frame's key (its `piop_key` empty).
+    pub piop: [u8; 20],
 }
 
 impl Statement {
+    /// The proof frame's message: `y || root`.
+    pub fn msg(&self) -> [u8; 64] {
+        let mut msg = [0; 64];
+        msg[..32].copy_from_slice(&self.y);
+        msg[32..].copy_from_slice(&self.root);
+        msg
+    }
+
+    /// The proof frame's resolved claim (the EIP draft's `k || m || key || msg`): `20 || 64 || piop || y || root`.
+    pub fn resolved_claim(&self) -> [u8; RESOLVED_CLAIM_BYTES] {
+        let mut claim = [0; RESOLVED_CLAIM_BYTES];
+        claim[..2].copy_from_slice(&[20, 64]);
+        claim[2..22].copy_from_slice(&self.piop);
+        claim[22..].copy_from_slice(&self.msg());
+        claim
+    }
+
     /// `y` then `root`, each as its four [`words`]: the eight `K`-words the circuit packs its public bits into and
     /// the verifier pins (`quotient::v5z`).
     pub fn words(&self) -> [F64; 8] {
@@ -43,8 +66,14 @@ pub struct Secret {
 }
 
 impl Secret {
-    /// The statement this secret proves, by hashing natively.
+    /// The statement this secret proves, by hashing natively, for no PIOP contract in particular (its `piop` zero:
+    /// [`Self::statement_for`] names one).
     pub fn statement(&self) -> Statement {
+        self.statement_for([0; 20])
+    }
+
+    /// The statement this secret proves, for the PIOP contract at `piop`.
+    pub fn statement_for(&self, piop: [u8; 20]) -> Statement {
         let leaf = pair(&self.x, &[LEAF_PAD; 32]);
         let root = self.siblings.iter().enumerate().fold(leaf, |node, (i, sibling)| {
             if (self.directions >> i) & 1 == 1 {
@@ -56,6 +85,7 @@ impl Secret {
         Statement {
             y: pair(&self.x, &[Y_PAD; 32]),
             root,
+            piop,
         }
     }
 }

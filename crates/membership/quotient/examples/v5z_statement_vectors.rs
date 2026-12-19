@@ -409,6 +409,7 @@ fn main() {
             let statement = Statement {
                 y: random_hash(&mut rng),
                 root: random_hash(&mut rng),
+                piop: [0; 20],
             };
             let mut stream: Vec<F192> = (0..stream::LEN).map(|_| random_e(&mut rng)).collect();
             for root in [stream::WITNESS_ROOT, stream::TABLE_ROOT] {
@@ -433,7 +434,7 @@ fn main() {
     let cases: Vec<(Statement, Vec<bool>)> = (0..2)
         .map(|_| {
             let x = random_hash(&mut rng);
-            (Statement { y: x, root: x }, bits(&x))
+            (Statement { y: x, root: x, piop: [0; 20] }, bits(&x))
         })
         .collect();
     proofs(&mut lines, &mut rng, "small14", &small, &cases, true);
@@ -448,6 +449,7 @@ fn main() {
     let statement = Statement {
         y: x,
         root: pair(&x, &x),
+        piop: [0; 20],
     };
     proofs(&mut lines, &mut rng, "toy", &toy, &[(statement, bits(&x))], false);
 

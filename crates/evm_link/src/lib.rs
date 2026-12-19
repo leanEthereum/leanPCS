@@ -20,6 +20,7 @@
 //! run on in tests: revm with `FIELD_MUL` and EIP-8141's frames.
 
 mod assemble;
+pub mod frame;
 pub mod front;
 #[cfg(feature = "machine")]
 pub mod machine;
@@ -55,6 +56,11 @@ pub enum Item {
     /// top 8 bytes of the second with the top 8 of `FRAMEDATALOAD(33)`. Pops the index. The words may be any outputs,
     /// in any order (claims may share a point's words).
     DeclaredLeanClaims(Vec<LeanClaimWords>),
+    /// Compute the EIP draft's `pcs_statement` ([`wire::pcs_statement`]) of a list of PCS claims and keep it to be
+    /// returned ([`Ending::Statement`]): the claims' hashes `h40("leanPCS-claim", c)`, the first [`StatementSpec::given`]
+    /// copied from calldata, the others of [`StatementSpec::claims`] packed from output words (as
+    /// [`Item::DeclaredLeanClaims`] packs them) and hashed, then `h40("leanPCS-statement", hashes)`.
+    Statement(StatementSpec),
     /// Push `offset`, where bytes `offset..offset + len` of the call's calldata are, which the code reads.
     Calldata { offset: usize, len: usize },
     /// Pop, and revert if it is nonzero.
@@ -115,6 +121,39 @@ impl<W> LeanClaim<W> {
 
 }
 
+/// The claims a contract's statement hashes ([`Item::Statement`], the EIP draft's `pcs_statement`), in order: `given`
+/// claim hashes (40 bytes each) at a calldata offset, which the contract does not check (the transcript carries them,
+/// a recursion's inner claims, hashed in its circuit), then `claims`, each packed from output words and hashed.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct StatementSpec {
+    /// The calldata offset of the given hashes and how many there are.
+    pub given: Option<(usize, usize)>,
+    pub claims: Vec<LeanClaimWords>,
+}
+
+impl StatementSpec {
+    /// The statement's claims, given and computed: `1` to `MAX_PCS_CLAIMS_PER_STATEMENT`.
+    pub fn len(&self) -> usize {
+        self.given.map_or(0, |(_, k)| k) + self.claims.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Bytes of memory its computation takes past the outputs: a claim's buffer (30 bytes before it, the longest
+    /// claim, the suffix byte), rounded to words, then the statement's (its tag's word, the hashes, the suffix).
+    pub fn buffer(&self) -> usize {
+        self.statement_at() + 32 + 40 * self.len() + 32
+    }
+
+    /// Where, from the start of its buffer, the statement's buffer is: past the claims' buffer.
+    pub fn statement_at(&self) -> usize {
+        let longest = self.claims.iter().map(LeanClaim::claim_len).max().unwrap_or(0);
+        (30 + longest + 1).div_ceil(32) * 32
+    }
+}
+
 /// Bytes of memory the packing of a list of claims takes past the outputs: the first claim's header word (the list's
 /// bytes start at 30), the claims' bytes and the suffix byte.
 pub fn list_buffer<W>(claims: &[LeanClaim<W>]) -> usize {
@@ -148,6 +187,8 @@ pub enum Ending {
     Return,
     /// Return the word 1 (after its checks of the declared claims passed).
     Attest,
+    /// Return the 40 bytes of the statement [`Item::Statement`] computed.
+    Statement,
 }
 
 /// A straight-line program: what a code generator hands to [`assemble`].
