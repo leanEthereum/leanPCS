@@ -1799,12 +1799,14 @@ dependencies = [
  "leanvm_rec",
  "leanvm_statement",
  "leanvm_univariate",
+ "libc",
  "parallel",
  "pcs_claim",
  "primitives",
  "quotient",
  "tracing",
  "verifier",
+ "whir",
 ]
 
 [[package]]
