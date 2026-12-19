@@ -169,6 +169,8 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     );
     let circuit = &c.finished.circuit;
     let w = &c.finished.witness;
+    // No setup constant `κ` (π2v8, `docs/night/rgas2.md`): the setup commits `σ` alone.
+    assert!(circuit.kappa.is_empty() && s.kappa == 0, "{name}: no setup constant κ");
 
     // Every pull equals its push, and the public side holds.
     assert_eq!(
@@ -414,6 +416,7 @@ fn keccak_32_d8t_fits() {
             report("keccak (main line, 32 signatures)", "D8t", &c);
             assert_eq!(c.finished.stats.log_n, 24);
             assert!(c.finished.circuit.hashed.is_empty());
+            assert!(c.finished.circuit.kappa.is_empty(), "no setup constant κ");
             assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
         })
         .expect("a thread")

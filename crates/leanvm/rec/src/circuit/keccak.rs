@@ -20,8 +20,9 @@ pub const UNMADE: Value = u32::MAX;
 /// Fresh constants. A zero is an expression slot of formula 0 (its pull a free end): other regions' spare roles when
 /// offered, else rows of its own. A one is a slot of the `one` region, whose every role's formula is the constant 1
 /// (`docs/night/rgas2.md`: no setup constant `κ`); [`Constants::close`] fills its rows to a power of two, so no block
-/// pads it with rows whose constant pushes would not be their pulls. Any other word is the setup's `κ` at a zero slot
-/// (D8t's compiler packs them from ones instead: `compile`).
+/// pads it with rows whose constant pushes would not be their pulls. [`Constants::fresh`] makes no other word: the
+/// compiler packs them from ones (`compile`), so its circuits have no `κ`; [`Constants::setup_constant`] makes the
+/// setup's `κ` at a zero slot, for tests of the verifier's sum of `κ`.
 pub struct Constants {
     units: Option<Units>,
     spare: Vec<(u32, usize)>,
@@ -92,8 +93,9 @@ impl Constants {
         }
     }
 
-    /// A new value of word `k`.
+    /// A new value of word `k`, a zero or a one (no setup constant `κ`: a wider word packs from ones, `compile`).
     pub fn fresh(&mut self, b: &mut Builder, k: K) -> Value {
+        assert!(k == K(0) || k == K(1), "a fresh constant is 0 or 1 (π2v8: no setup constant κ), not {}", k.0);
         self.made += 1;
         if k == K(1) {
             if self.ones.is_empty() {
@@ -101,6 +103,18 @@ impl Constants {
             }
             return self.ones.pop().expect("a one");
         }
+        self.zero_slot(b, K(0))
+    }
+
+    /// A new value of word `k` at a zero slot whose push is the setup's constant `κ = k`: the compiler makes none (its
+    /// circuits have no `κ`); for tests of the verifier's sum of `κ` (`tests/d8t_attacks.rs`).
+    pub fn setup_constant(&mut self, b: &mut Builder, k: K) -> Value {
+        self.made += 1;
+        self.zero_slot(b, k)
+    }
+
+    /// A zero slot (a spare role offered, else a row of its own) pushing `κ = k` (nothing when `k` is 0).
+    fn zero_slot(&mut self, b: &mut Builder, k: K) -> Value {
         let (row, role) = match self.spare.pop() {
             Some(slot) => slot,
             None => {

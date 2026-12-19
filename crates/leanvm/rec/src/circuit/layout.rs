@@ -498,6 +498,21 @@ impl Builder {
             count[r as usize] += 1;
         }
         let padded = pad_counts(&count, &self.regions, self.log_width);
+        // A padding row pushes its formulas' constants, which no pull takes: so a region with a constant formula (the
+        // `one` region, `keccak::Constants::close`) must not be padded, or the copy argument would not hold.
+        for (r, region) in self.regions.iter().enumerate() {
+            let constant = region
+                .roles
+                .iter()
+                .any(|f| matches!(f, Formula::Expr(p) if p.constant != K(0)));
+            assert!(
+                !constant || padded[r] == count[r],
+                "region {} has a constant formula: its {} rows are not padded (to {})",
+                region.name,
+                count[r],
+                padded[r]
+            );
+        }
         let mut wanted: Vec<(u8, u16)> = Vec::new();
         for (r, &c) in padded.iter().enumerate() {
             for bit in 0..usize::BITS as u8 {

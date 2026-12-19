@@ -116,6 +116,35 @@ fn packings_are_the_words() {
     }
 }
 
+/// The compiler's constants are zeros and ones (π2v8, `docs/night/rgas2.md`: no setup constant `κ`): `fresh` refuses
+/// any other word, which the compiler packs from ones.
+#[test]
+#[should_panic(expected = "a fresh constant is 0 or 1")]
+fn fresh_makes_no_setup_constant() {
+    let mut b = Builder::new(LOG_WIDTH);
+    let mut consts = super::keccak::Constants::new();
+    consts.fresh(&mut b, K(0));
+    consts.fresh(&mut b, K(1));
+    consts.fresh(&mut b, K(5));
+}
+
+/// A region with a constant formula is not padded (its padding rows would push constants no pull takes): three rows
+/// of the `one` region, which `Constants::close` would have filled to four, are refused.
+#[test]
+#[should_panic(expected = "has a constant formula")]
+fn a_constant_region_is_not_padded() {
+    let mut b = Builder::new(LOG_WIDTH);
+    let w = b.width();
+    let region = b.region("one", (0..w).map(|_| super::keccak::one()).collect());
+    for _ in 0..3 {
+        let row = b.row(region);
+        for role in 0..w {
+            b.produce(row, role);
+        }
+    }
+    b.finish();
+}
+
 #[test]
 fn keccak256_on_random_inputs() {
     for log_width in WIDTHS {

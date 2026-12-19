@@ -278,7 +278,8 @@ fn build(a: &[u8], m: &[u8]) -> Built {
 }
 
 /// [`build`], and with `konst` an eighth element port whose three limbs are setup constants `κ` (words that are
-/// neither 0 nor 1, which `Constants::fresh` makes at spare slots: D8t's compiler makes none, the verifier sums them).
+/// neither 0 nor 1, which `Constants::setup_constant` makes at spare slots: D8t's compiler makes none, the verifier sums
+/// them).
 fn build_with(a: &[u8], m: &[u8], konst: Option<[K; 3]>) -> Built {
     assert_eq!((a.len(), m.len()), (LEN_A, LEN_B));
     let mut b = Builder::new(3);
@@ -328,7 +329,7 @@ fn build_with(a: &[u8], m: &[u8], konst: Option<[K; 3]>) -> Built {
     }
     let mut public = reference(a, m);
     if let Some(words) = konst {
-        let limbs: Vec<Value> = words.iter().map(|&k| sponge.constants.fresh(&mut b, k)).collect();
+        let limbs: Vec<Value> = words.iter().map(|&k| sponge.constants.setup_constant(&mut b, k)).collect();
         ports.port(&mut b, &limbs, Source::Element(7));
         public.elements.push(E::new(words[0].0, words[1].0, words[2].0));
     }
@@ -1031,6 +1032,11 @@ fn v8_setup_constants() {
     proved.reduced = honest_reduced;
     let pi1: Vec<Vec<CallWord>> = Vec::new();
     let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 32], &pi1);
+    // The contract is built for its circuit's verifier only: a spec without the circuit's κ is refused.
+    let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        Instance::new(&p.circuit, &blind, p.setup.root(), p.setup.ood(), &[0x11; 32], &pi1).iv
+    }));
+    assert!(refused.is_err(), "an instance of a spec that drops κ");
     let recorded = record_verifier(&p.spec);
     contract::parity(&inst, &recorded, &statement, &[], &stream);
     contract::parity(&inst, &recorded, &[0x5a; 32], &[], &sample_stream(stream.len(), 9));
