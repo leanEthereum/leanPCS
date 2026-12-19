@@ -1,5 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 import RecCircuit.Decode
+import RecCircuit.D8Sponge
 
 /-!
 # Every live node's limbs carry its value
@@ -328,30 +329,42 @@ theorem arith_try (G : c.ctx.Good w) (op : Op) {out lx ly : Array ℕ} {base : �
     (hg : ∀ l < 3, c.ctx.gate (out.getD l NONE) (Ctx.unitPolyL (if (op == .add) = true then .add else .mul) base l) 0
       ((List.range 3).map (fun i => (base + i, A.getD i NONE)) ++
         (List.range 3).map (fun i => (base + 3 + i, B.getD i NONE))) = true)
-    (hab : (if op == .square then A == lx.toList && B == lx.toList
-      else (A == lx.toList && B == ly.toList) || (A == ly.toList && B == lx.toList)) = true) :
+    (hab : (if op == .square then c.ctx.limbSame A lx.toList && c.ctx.limbSame B lx.toList
+      else (c.ctx.limbSame A lx.toList && c.ctx.limbSame B ly.toList) ||
+        (c.ctx.limbSame A ly.toList && c.ctx.limbSame B lx.toList)) = true) :
     c.limbsE w out.toList = opE op (c.limbsE w lx.toList) (c.limbsE w ly.toList) := by
   rw [unit_val G _ hg]
+  have hs : ∀ {P l : List ℕ}, c.ctx.limbSame P l = true → c.limbsE w P = c.limbsE w l := by
+    intro P l h
+    have hi : ∀ i < 3, c.ctx.val w (P.getD i NONE) = c.ctx.val w (l.getD i NONE) := by
+      intro i hi
+      have := allBelow_spec h i hi
+      simp only [Bool.or_eq_true, beq_iff_eq] at this
+      rcases this with e | e
+      · rw [e]
+      · exact Ctx.copyFwd_val G e
+    unfold limbsE
+    rw [hi 0 (by norm_num), hi 1 (by norm_num), hi 2 (by norm_num)]
   cases op with
   | add =>
     have h2 : (Op.add == Op.square) = false := rfl
-    simp only [h2, Bool.false_eq_true, ite_false, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hab
+    simp only [h2, Bool.false_eq_true, ite_false, Bool.or_eq_true, Bool.and_eq_true] at hab
     simp only [ite_true, opE]
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rfl
-    · exact add_comm _ _
+    rcases hab with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · rw [hs h1, hs h2]; rfl
+    · rw [hs h1, hs h2]; exact add_comm _ _
   | mul =>
     have h2 : (Op.mul == Op.square) = false := rfl
-    simp only [h2, Bool.false_eq_true, ite_false, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hab
+    simp only [h2, Bool.false_eq_true, ite_false, Bool.or_eq_true, Bool.and_eq_true] at hab
     simp only [reduceCtorEq, ite_false, opE]
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rfl
-    · exact mul_comm _ _
+    rcases hab with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · rw [hs h1, hs h2]; rfl
+    · rw [hs h1, hs h2]; exact mul_comm _ _
   | square =>
-    simp only [beq_self_eq_true, ite_true, Bool.and_eq_true, beq_iff_eq] at hab
+    simp only [beq_self_eq_true, ite_true, Bool.and_eq_true] at hab
     simp only [reduceCtorEq, ite_false, opE]
-    obtain ⟨rfl, rfl⟩ := hab
-    rfl
+    obtain ⟨h1, h2⟩ := hab
+    rw [hs h1, hs h2]; rfl
 
 theorem arith_ok (G : c.ctx.Good w) {op : Op} {out lx ly : Array ℕ} (h : arithOk c.ctx op out lx ly = true) :
     out.size = 3 ∧ lx.size = 3 ∧ ly.size = 3 ∧ c.limbsE w out.toList = opE op (c.limbsE w lx.toList) (c.limbsE w ly.toList) := by
@@ -849,7 +862,7 @@ theorem digest_of_message (hc : c.Checked r) (G : c.ctx.Good w) {d : Array ℕ} 
     ∀ k < 256, c.ctx.val w (d.getD k NONE) = ofBool (bitOf (digestBytes (keccak256 data)) k) := by
   obtain ⟨sp, hsp, hd, hmsg⟩ := spongeIs_spec h
   intro k hk
-  have := Ctx.sponge_digest G hc.keccak (hc.sponge sp hsp) (mb := bitOf data) (by rw [hmsg]; exact hm) k hk
+  have := Ctx.sponge_digest_any G hc.keccak hc.keccak8 (hc.sponge sp hsp) (mb := bitOf data) (by rw [hmsg]; exact hm) k hk
   rw [hd, hmsg, hsize] at this
   rw [this, keccak256_bits_multi data k hk]
 
@@ -983,7 +996,7 @@ theorem inv_hash (hc : c.Checked r) (hw : c.circuit.Satisfied w) {id : ℕ} (hid
         rw [slice_getD _ _ _ _ (by omega), show (i - 8 * 32) / 8 = k / 8 by omega, show (i - 8 * 32) % 8 = k % 8 by omega]
         rfl
     obtain ⟨sp, hspm, hspd, hspm', hspo⟩ := spongeRateIs_spec hsp
-    obtain ⟨hdig, hosz, hl17, hout⟩ := Ctx.sponge_out G hc.keccak (hc.sponge sp hspm) (mb := bitOf data)
+    obtain ⟨hdig, hosz, hl17, hout⟩ := Ctx.sponge_out_any G hc.keccak hc.keccak8 (hc.sponge sp hspm) (mb := bitOf data)
       (by rw [hspm']; exact hm)
     refine ⟨⟨d, hd, hds, ?_, ?_⟩, fun rt hrt => ?_⟩
     · rw [valsW_step hc hid hl, hnode]

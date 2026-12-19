@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 import RecCircuit.Compile
 import RecCircuit.KeccakMath
+import RecCircuit.D8Roles
 
 /-!
 # The checker
@@ -53,6 +54,9 @@ def chain (v : ℕ) : Array ℕ := X.V.chains.getD v #[]
 def idx (q : ℕ) : ℕ := X.V.idxF.getD q 0
 def kap (q : ℕ) : K := X.kd.getD q 0
 def rowStart (q : ℕ) : ℕ := X.W * (q / X.W)
+/-- The packer's Horner window and top window in this circuit's rows (`winTop`). -/
+def win : ℕ := (winTop X.W).1
+def tb : ℕ := (winTop X.W).2
 def role (v : ℕ) : ℕ := X.prod v % X.W
 
 /-- `σ` takes `a` to `b`, both positions, `a` no port. -/
@@ -104,11 +108,11 @@ def xorPolyL (r : ℕ) : Poly := ⟨[(r, one), (r + 1, one)], []⟩
 /-- `kprep`'s column sum at `base + 5`. -/
 def sumPolyL (base : ℕ) : Poly := ⟨(List.range 5).map fun i => (base + i, one), []⟩
 
-/-- `pack-top4` at `base + 4`: `Σ_(i<4) c_(base+i) x^i`. -/
-def topPolyL (base : ℕ) : Poly := ⟨(List.range 4).map fun i => (base + i, F64.ofU64 (1 <<< i.toUInt64)), []⟩
+/-- `pack-top` at `base + n − 1` (`n = top + 1`... as its `n` cells): `Σ_(i<n) c_(base+i) x^i`. -/
+def topPolyL (base n : ℕ) : Poly := ⟨(List.range n).map fun i => (base + i, F64.ofU64 (1 <<< i.toUInt64)), []⟩
 
-/-- `pack` at `base + 15`: `Σ_(i<15) c_(base+i) x^i + c_(base+15) x^15`. -/
-def packPolyL (base : ℕ) : Poly := ⟨(List.range 16).map fun i => (base + i, F64.ofU64 (1 <<< i.toUInt64)), []⟩
+/-- `pack` at `base + win` (`n = win + 1` cells): `Σ_(i<win) c_(base+i) x^i + c_(base+win) x^win`. -/
+def packPolyL (base n : ℕ) : Poly := ⟨(List.range n).map fun i => (base + i, F64.ofU64 (1 <<< i.toUInt64)), []⟩
 
 /-- An `E` unit's limb `l` (`op_polys` with `a` at `base..`, `b` at `base + 3..`). -/
 def unitPolyL (op : Op) (base l : ℕ) : Poly :=
@@ -141,6 +145,11 @@ def copyFwdOk (v c : ℕ) : Bool := X.gate c (copyFwdPoly (X.role c)) 0 [(X.role
 
 /-- `x` carries `v`'s word: `v` itself, or a copy of it (a free bit's, a `copy` unit's). -/
 def sameBit (v x : ℕ) : Bool := x == v || X.copyOk v x || X.copyFwdOk v x
+
+/-- `A`'s three limbs carry `lx`'s: each is `lx`'s limb, or a `copy` unit's copy of it placed at a forward (an `E` unit's
+slot operand in rows of 8, `units::Arith`'s `copies`). -/
+def limbSame (A lx : List ℕ) : Bool :=
+  allBelow 3 fun i => A.getD i NONE == lx.getD i NONE || X.copyFwdOk (lx.getD i NONE) (A.getD i NONE)
 
 /-! ## D16v's Keccak-f -/
 
@@ -189,6 +198,42 @@ def keccakOk (t : KeccakT) : Bool :=
   -- C_(j+1) = P_(j, 4).
   allBelow 23 (fun j => allBelow 320 (fun u => Cv (j + 1) u == P j 4 u))
 
+
+/-- The Χ rows' planes of round `j`: five, but the last round's `lastPlanes`. -/
+def planesAt8 (t : Keccak8T) (j : ℕ) : ℕ := if j == 23 then t.lastPlanes else 5
+
+/-- **A D8t Keccak-f instance's gates, round by round.** -/
+def keccakOk8 (t : Keccak8T) : Bool :=
+  let A := fun j i => (t.a.getD j #[]).getD i NONE
+  let Cv := fun j i => (t.c.getD j #[]).getD i NONE
+  let C2 := fun j i => (t.c2.getD j #[]).getD i NONE
+  let D := fun j i => (t.d.getD j #[]).getD i NONE
+  let B := fun j i => (t.b.getD j #[]).getD i NONE
+  (1 ≤ t.lastPlanes && t.lastPlanes ≤ 5) &&
+  -- Θ rows' column sums, pushed at roles 5 and 6.
+  allBelow 24 (fun j => allBelow 320 (fun u =>
+    let (x, z) := (u / 64, u % 64)
+    let cells := (List.range 5).map fun y => (y, A j (64 * (x + 5 * y) + z))
+    X.gate (Cv j u) D8.thetaC 0 cells && X.gate (C2 j u) D8.thetaC 0 cells)) &&
+  -- D slots: `D[x][z] = C[x − 1][z] + C[x + 1][z − 1]`.
+  allBelow 24 (fun j => allBelow 320 (fun u =>
+    let (x, z) := (u / 64, u % 64)
+    let v := D j u
+    X.gate v (D8.dUnit (X.role v)) 0
+      [(X.role v, Cv j (64 * ((x + 4) % 5) + z)), (X.role v + 1, C2 j (64 * ((x + 1) % 5) + (z + 63) % 64))])) &&
+  -- Θ rows' `b = A + D`, for the lanes whose Χ row is made.
+  allBelow 24 (fun j => allBelow 25 (fun l => allBelow 64 (fun z =>
+    !(decide (j < 23 ∨ Builder.PI l / 5 < t.lastPlanes)) ||
+      X.gate (B j (64 * l + z)) (D8.thetaB (l / 5)) 0 [(l / 5, A j (64 * l + z)), (7, D j (64 * (l % 5) + z))]))) &&
+  -- Χ rows: `A_(j+1)` on the planes made.
+  allBelow 24 (fun j => allBelow (planesAt8 t j) (fun y => allBelow 320 (fun u =>
+    let (x, z) := (u / 64, u % 64)
+    let cells := (List.range 5).map fun x' =>
+      (x', B j (64 * piInv (x' + 5 * y) + (z + 64 - rho (piInv (x' + 5 * y))) % 64))
+    let k := if x == 0 then (if y == 0 then rcBit j z else 0) else 0
+    X.gate (A (j + 1) (64 * (x + 5 * y) + z)) (D8.chiX x) k cells)))
+
+
 /-! ## Keccak-256's sponge -/
 
 /-- A permutation input bit as made: the value itself, or a constant. -/
@@ -229,13 +274,42 @@ def spongeOk (keccaks : Array KeccakT) (s : SpongeT) : Bool :=
   (4 ≤ s.lanes && s.lanes ≤ 17 && s.lanes ≤ 5 * (inst (blocks - 1)).lastPlanes) &&
   s.out.size == 64 * s.lanes && allBelow (64 * s.lanes) (fun k => s.out.getD k NONE == out (blocks - 1) k)
 
+/-- **A sponge's blocks**: block 0's input is the padded message's bits and zeros, a later block's the state before XOR
+its bits (passed through for a zero bit, through a fresh one for a one); every block but the last a whole permutation,
+the last making the planes of the lanes read; the output the last state's first `64 · lanes` bits, the digest its
+first 256. -/
+def spongeOk8 (keccaks : Array Keccak8T) (s : SpongeT) : Bool :=
+  let blocks := s.message.size / 1088 + 1
+  let inst := fun (b : ℕ) => keccaks.getD (s.perms.getD b 0) default
+  let inp := fun (b i : ℕ) => ((inst b).a.getD 0 #[]).getD i NONE
+  let out := fun (b i : ℕ) => ((inst b).a.getD 24 #[]).getD i NONE
+  s.perms.size == blocks && s.perms.all (· < keccaks.size) &&
+  allBelow 1600 (fun i => X.inOk (if i < 1088 then padBitOf s.message i else .zero) (inp 0 i)) &&
+  allBelow blocks (fun b => b == 0 || allBelow 1600 (fun i =>
+    let x := inp b i
+    let prev := out (b - 1) i
+    if 1088 ≤ i then x == prev
+    else match padBitOf s.message (b * 1088 + i) with
+      | .zero => x == prev
+      | .v u => X.xorOk x prev u
+      | .one =>
+        let o := X.cellAt (X.rowStart (X.prod x) + X.role x + 1)
+        X.xorOk x prev o && X.constOk o 1)) &&
+  s.digest.size == 256 && allBelow 256 (fun k => s.digest.getD k NONE == out (blocks - 1) k) &&
+  allBelow blocks (fun b => b + 1 == blocks || (inst b).lastPlanes == 5) &&
+  (4 ≤ s.lanes && s.lanes ≤ 17 && s.lanes ≤ 5 * (inst (blocks - 1)).lastPlanes) &&
+  s.out.size == 64 * s.lanes && allBelow (64 * s.lanes) (fun k => s.out.getD k NONE == out (blocks - 1) k)
+
+
+
 /-! ## Packings -/
 
 /-- The packing's top exponent, its window, and how many bits it reads there. -/
 def packTopE (pk : PackT) : ℕ := pk.bits.foldl (fun m t => max m t.1) 0
 
-/-- A window's width: the top window is `pack-top4`'s 4 bits when they hold its exponents, else 15. -/
-def packKOf (topE t : ℕ) : ℕ := if t == topE / 15 && topE - 15 * (topE / 15) + 1 ≤ 4 then 4 else 15
+/-- A window's width: the top window is `pack-top`'s `tb` bits when they hold its exponents, else `win` (15 and 4 in
+rows of 16, 7 and 3 in rows of 8). -/
+def packKOf (win tb topE t : ℕ) : ℕ := if t == topE / win && topE - win * (topE / win) + 1 ≤ tb then tb else win
 
 /-- A window's cells, as its slot's gate reads them. -/
 def windowCells (base : ℕ) (cells : Array ℕ) (n : ℕ) : List (ℕ × ℕ) :=
@@ -245,27 +319,29 @@ def windowCells (base : ℕ) (cells : Array ℕ) (n : ℕ) : List (ℕ × ℕ) :
 a `pack-top4` slot (no accumulator) or a `pack` slot of the accumulator before (a fresh zero for a wide top window). -/
 def windowOk (pk : PackT) (t' : ℕ) : Bool :=
   let topE := packTopE pk
-  let t := topE / 15 - t'
+  let win := X.win
+  let tb := X.tb
+  let t := topE / win - t'
   let wd := pk.windows.getD t' default
-  let k := packKOf topE t
+  let k := packKOf win tb topE t
   wd.1.size == k &&
-    allBelow k (fun i => match pk.bits.lookup (15 * t + i) with
+    allBelow k (fun i => match pk.bits.lookup (win * t + i) with
       | some u => wd.1.getD i NONE == u
       | none => X.constOk (wd.1.getD i NONE) 0) &&
-    (if t' == 0 && k == 4 then
-      wd.2.1.isNone && 4 ≤ X.role wd.2.2 && X.gate wd.2.2 (topPolyL (X.role wd.2.2 - 4)) 0 (windowCells (X.role wd.2.2 - 4) wd.1 4)
+    (if t' == 0 && k == tb then
+      wd.2.1.isNone && tb ≤ X.role wd.2.2 && X.gate wd.2.2 (topPolyL (X.role wd.2.2 - tb) tb) 0 (windowCells (X.role wd.2.2 - tb) wd.1 tb)
      else match wd.2.1 with
       | none => false
       | some a =>
-        (if t' == 0 then X.constOk a 0 else a == (pk.windows.getD (t' - 1) default).2.2) && 15 ≤ X.role wd.2.2 &&
-          X.gate wd.2.2 (packPolyL (X.role wd.2.2 - 15)) 0 (windowCells (X.role wd.2.2 - 15) wd.1 15 ++ [(X.role wd.2.2, a)]))
+        (if t' == 0 then X.constOk a 0 else a == (pk.windows.getD (t' - 1) default).2.2) && win ≤ X.role wd.2.2 &&
+          X.gate wd.2.2 (packPolyL (X.role wd.2.2 - win) (win + 1)) 0 (windowCells (X.role wd.2.2 - win) wd.1 win ++ [(X.role wd.2.2, a)]))
 
 /-- **A packing's windows**, from the top (`windowOk`), and its output the last window's. -/
 def packOk (pk : PackT) : Bool :=
   !pk.bits.isEmpty && pk.bits.all (fun t => t.1 < 64 && t.2 != NONE) && (pk.bits.map (·.1)).Nodup &&
-  pk.windows.size == packTopE pk / 15 + 1 &&
-  allBelow (packTopE pk / 15 + 1) (X.windowOk pk) &&
-  pk.out == (pk.windows.getD (packTopE pk / 15) default).2.2
+  pk.windows.size == packTopE pk / X.win + 1 &&
+  allBelow (packTopE pk / X.win + 1) (X.windowOk pk) &&
+  pk.out == (pk.windows.getD (packTopE pk / X.win) default).2.2
 
 end Ctx
 
@@ -327,8 +403,8 @@ def arithOk (X : Ctx) (op : Op) (out lx ly : Array ℕ) : Bool :=
        let opP := if op == .add then Op.add else Op.mul
        (List.range 3).all (fun l => X.gate (out.getD l NONE) (Ctx.unitPolyL opP base l) 0 cells &&
          X.rowStart (X.prod (out.getD l NONE)) == X.rowStart q) &&
-       (if op == .square then A == lx.toList && B == lx.toList
-        else (A == lx.toList && B == ly.toList) || (A == ly.toList && B == lx.toList)))
+       (if op == .square then X.limbSame A lx.toList && X.limbSame B lx.toList
+        else (X.limbSame A lx.toList && X.limbSame B ly.toList) || (X.limbSame A ly.toList && X.limbSame B lx.toList)))
   out.size == 3 && lx.size == 3 && ly.size == 3 && (try_ 0 || try_ 6)
 
 /-- A bit field's bits (`compile.rs`'s `field`): the read's big-endian bits at exponents `shift..shift + width`,
@@ -806,8 +882,8 @@ def checks (r : Recorded) : List (String × Bool) :=
   let X := c.ctx
   let packOf := c.packOf
   [("view", X.viewOk),
-   ("keccak", c.st.keccaks.all X.keccakOk),
-   ("sponge", c.st.sponges.all (X.spongeOk c.st.keccaks)),
+   ("keccak", c.st.keccaks.all X.keccakOk && c.st.keccaks8.all X.keccakOk8),
+   ("sponge", c.st.sponges.all (fun s => X.spongeOk c.st.keccaks s || X.spongeOk8 c.st.keccaks8 s)),
    ("pack", c.st.packs.all X.packOk),
    ("bits", c.bitsOk X),
    ("statement", c.statementOk packOf),
@@ -825,7 +901,8 @@ def checks (r : Recorded) : List (String × Bool) :=
    ("complete given", c.completeGiven),
    ("complete cover", c.completeCover r.graph.streamLen),
    ("sizes", c.live.size == c.nodes.size && c.limbs.size == c.nodes.size && c.digests.size == c.nodes.size &&
-      c.bitSelf.size == 8 * r.graph.streamLen && c.circuit.logWidth == 4 && c.circuit.logWidth ≤ c.circuit.logN)]
+      c.bitSelf.size == 8 * r.graph.streamLen && c.circuit.logWidth == r.logWidth &&
+      (r.logWidth == 3 || r.logWidth == 4) && c.circuit.logWidth ≤ c.circuit.logN)]
 
 end Compiled
 

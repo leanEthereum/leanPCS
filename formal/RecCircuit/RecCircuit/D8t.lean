@@ -3,6 +3,7 @@
 import RecCircuit.KeccakMath
 import RecCircuit.PolySem
 import RecCircuit.Templates
+import RecCircuit.D8Roles
 
 /-!
 # D8t's Keccak-f[1600]: the rows' constraints hold iff the outputs are Keccak-f of the inputs
@@ -50,36 +51,6 @@ def chiRow (c : ℕ → F64) (x : ℕ) : F64 := c x + c ((x + 2) % 5) + c ((x + 
 /-! ### The regions' polynomials, as `keccak8.rs` builds them, and what they evaluate to -/
 
 namespace D8
-
-/-- Θ roles 0–4: `PolyBuilder::new().linear(y, 1).linear(7, 1)`. -/
-def thetaB (y : ℕ) : Poly := ((PolyBuilder.mk []).linear y 1 |>.linear 7 1).build
-
-/-- Θ roles 5, 6 (`column`): `Σ_(y<5) c_y`. -/
-def thetaC : Poly := (((((PolyBuilder.mk []).addLinear 0 1).addLinear 1 1).addLinear 2 1).addLinear 3 1
-  |>.addLinear 4 1).build
-
-/-- Χ roles `x < 5` (`chi`): `linear(x, 1).linear(x + 2, 1).quadratic(x + 1, x + 2, 1)` (indices mod 5; ι's `κ` is the
-layout's constant, `set_kappa`, not the formula). -/
-def chiX (x : ℕ) : Poly :=
-  ((PolyBuilder.mk []).linear x 1 |>.linear ((x + 2) % 5) 1 |>.quadratic ((x + 1) % 5) ((x + 2) % 5) 1).build
-
-/-- A D unit's slot at `s` (`d_unit`): `c_s + c_(s+1)`. -/
-def dUnit (s : ℕ) : Poly := ((PolyBuilder.mk []).linear s 1 |>.linear (s + 1) 1).build
-
-/-- The Θ region's roles (`keccak8/theta`). -/
-def thetaRoles : Array Formula :=
-  #[.expr (thetaB 0), .expr (thetaB 1), .expr (thetaB 2), .expr (thetaB 3), .expr (thetaB 4), .expr thetaC,
-    .expr thetaC, Builder.spare]
-
-/-- The Χ region's roles (`keccak8/chi`). -/
-def chiRoles : Array Formula :=
-  #[.expr (chiX 0), .expr (chiX 1), .expr (chiX 2), .expr (chiX 3), .expr (chiX 4), .expr (dUnit 5), Builder.spare,
-    .forward]
-
-/-- The `d` region's roles (`keccak8/d`): four D units, each followed by a spare slot. -/
-def dRoles : Array Formula :=
-  #[.expr (dUnit 0), Builder.spare, .expr (dUnit 2), Builder.spare, .expr (dUnit 4), Builder.spare, .expr (dUnit 6),
-    Builder.spare]
 
 theorem eval_thetaB (y : ℕ) (f : ℕ → K) : (thetaB y).eval f = f y + f 7 := by
   rw [thetaB, build_eval, sem_linear, sem_linear, sem_nil, ofU64_one]; ring
@@ -129,7 +100,7 @@ theorem thC_pull {A : ℕ → ℕ → F64} {c : ℕ → F64} {x z : ℕ} (h : �
   simp
 
 /-- `l = l % 5 + 5 * (l / 5)`. -/
-theorem lane_eq (l : ℕ) : l % 5 + 5 * (l / 5) = l := by omega
+theorem d8_lane_eq (l : ℕ) : l % 5 + 5 * (l / 5) = l := by omega
 
 /-! ### Soundness: the rows' constraints are `D16Rel`'s relations -/
 
@@ -153,7 +124,7 @@ theorem d8_toD16 {L : ℕ} {A : ℕ → ℕ → ℕ → F64} {T X S : ℕ → �
       have hl : piInv (x' + 5 * y) < 25 := piInv_lt _ (by omega)
       rw [h.bIn j hj y hy hL x' hx' z hz, thB, chiIn,
         h.pull j hj _ (Nat.mod_lt _ (by decide)) _ (by omega) _ (Nat.mod_lt _ (by decide)),
-        h.role7 j hj _ (Nat.mod_lt _ (by decide)) _ (Nat.mod_lt _ (by decide)), lane_eq]
+        h.role7 j hj _ (Nat.mod_lt _ (by decide)) _ (Nat.mod_lt _ (by decide)), d8_lane_eq]
     rw [h.chi j hj y hy hL x hx z hz]
     simp only [chiRow, chiOut]
     rw [hX x hx, hX ((x + 2) % 5) (Nat.mod_lt _ (by decide)), hX ((x + 1) % 5) (Nat.mod_lt _ (by decide))]
@@ -231,7 +202,7 @@ theorem d16_toD8 {L : ℕ} {A C D : ℕ → ℕ → ℕ → F64} (h : D16Rel L A
     have hl : piInv (x' + 5 * y') < 25 := piInv_lt _ (by omega)
     simp only [d8Cells, thB, chiIn]
     rw [ite_eq_left (by omega : piInv (x' + 5 * y') / 5 < 5)]
-    simp [lane_eq]
+    simp [d8_lane_eq]
   chi := by
     intro j hj y hy hL x hx z hz
     rw [h.chi j hj x hx y hy hL z hz]
