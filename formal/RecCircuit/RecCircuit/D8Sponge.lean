@@ -167,6 +167,32 @@ theorem sponge_digest8 (G : X.Good w) {keccaks : Array Keccak8T} (hk : ∀ t ∈
   (sponge_out8 G hk h hm).1
 
 
+/-- **What a run of the D8t sponge builder gives**: if the transcribed builder ran (`keccak256Lanes8`, …) and the checker
+accepted every recorded instance and sponge (`compile`'s checks, as `Decode.lean` reads them for D16v), then on a
+satisfied witness every sponge computes Keccak-256 of its message, bit by bit. -/
+theorem sponges_sound8 (G : X.Good w) {keccaks : Array Keccak8T} {sponges : Array SpongeT}
+    (hk : keccaks.all X.keccakOk8 = true) (hs : sponges.all (X.spongeOk8 keccaks) = true)
+    {s : SpongeT} (hsp : s ∈ sponges) {mb : ℕ → Bool} (hm : MsgOk X w s.message mb) :
+    ∀ k < 256, X.val w (s.digest.getD k NONE) = ofBool (keccak256Bits mb s.message.size k) := by
+  simp only [Array.all_eq_true] at hk hs
+  refine sponge_digest8 G (keccaks := keccaks) (fun t ht => ?_) ?_ hm
+  · obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp ht
+    exact hk i hi
+  · obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp hsp
+    exact hs i hi
+
 end Ctx
 
 end RecCircuit
+
+/-- info: 'RecCircuit.Ctx.sponge_digest8' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCircuit.Ctx.sponge_digest8
+
+/-- info: 'RecCircuit.Ctx.sponge_out8' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCircuit.Ctx.sponge_out8
+
+/-- info: 'RecCircuit.Ctx.sponges_sound8' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCircuit.Ctx.sponges_sound8

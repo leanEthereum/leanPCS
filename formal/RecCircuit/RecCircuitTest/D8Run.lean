@@ -1,5 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 import RecCircuit.D8Sponge
+import RecCircuitTest.Parse
 
 /-!
 # D8t's Keccak-f: the transcribed builder run, the layout finished, the checker evaluated
@@ -55,7 +56,25 @@ def runSponge (n lanes : ℕ) : IO Bool := do
       spongeOk8 and keccakOk8 {ok}"
     return X.viewOk && ok
 
-def main : IO UInt32 := do
+/-- The circuit of `runSponge`'s program, in the differential runner's format (`crates/leanvm/rec/tests/lean_d8_circuit.rs`). -/
+def dumpSponge (n lanes : ℕ) : IO Unit := do
+  let prog : BM (Circuit × View) := do
+    initD8
+    initXors
+    let mut msg : Array Bit := #[]
+    for i in [0:n] do
+      if i % 3 == 0 then msg := msg.push (.v (← fresh (if i % 2 == 0 then 1 else 0)))
+      else msg := msg.push (if i % 3 == 1 then .one else .zero)
+    let _ ← keccak256Lanes8 msg lanes
+    finish
+  match prog.run { logWidth := 3 } with
+  | .error e => IO.eprintln s!"builder error: {e}"
+  | .ok ((c, _), _) => IO.print (RecCircuitTest.circuitText c)
+
+def main (args : List String) : IO UInt32 := do
+  match args with
+  | ["dump", n, lanes] => dumpSponge n.toNat! lanes.toNat!; return 0
+  | _ => pure ()
   let a ← runOne 25
   let b ← runOne 4
   let c ← runSponge 256 4
