@@ -40,7 +40,7 @@ def tDigests (ys : Array (Array KeccakState)) : Array Digest :=
 section Generic
 
 variable (good : List E → Prop) (c : HalfCircuit) (stmt : Statement) (Wt : Array K) (tdF : E → Option MaskKer.TData)
-  (Tt : MaskKer.TData → Array K) (vF : E → (Fin 4 → E) × E × E) (ys : Array (Array KeccakState))
+  (Tt : MaskKer.TData → Array K) (vF : E → (Fin 3 → E) × E × E) (ys : Array (Array KeccakState))
 
 /-- `T`'s data and its simulated commitment from `s₁`, or nothing. -/
 def stageBW0 (s₁ : Digest) : OracleComp KeccakCalls (Option (MaskKer.TData × Commitment)) :=
@@ -163,8 +163,8 @@ end Props
 
 /-- **`good` holds at `W`'s claim point off `s ∈ K`.** -/
 def GoodW (good : List E → Prop) : Prop :=
-  ∀ (stmt : Statement) (α s c0 c23 r : E) (vals : Fin 4 → E) (nU nV : E) (cl : Claims),
-    claimsAt5 hc5.logRows stmt α s c0 c23 r vals nU nV = some cl → ¬ MaskBad.InK K s → good cl.witness.point
+  ∀ (stmt : Statement) (α s t r : E) (vals : Fin 3 → E) (nU nV : E) (cl : Claims),
+    claimsAt5 hc5.logRows stmt α s t r vals nU nV = some cl → ¬ MaskBad.InK K s → good cl.witness.point
 
 set_option maxHeartbeats 2000000 in
 /-- **At non-degenerate challenges `W`'s flag is `false`**, on every run at a log. -/
@@ -214,10 +214,16 @@ theorem flagW_false_of_look {A : Finset E} {S : E → Finset E} (hH : HonestClai
   dsimp only at h₁ h₂ hv
   have hv' := hid _ _ hv
   simp only [flagCWG, runAt, simulateQ_bind, simulateQ_reduceWith5H, implH_totalImpl] at hv'
-  obtain ⟨c0, c23, r, hred⟩ := Accept5.reduce5_core Ht stmt _ _ y.1.2 _ s₁ s₂
+  obtain ⟨t, r, hred⟩ := reduce5_core' Ht stmt _ _ y.1.2 _ s₁ s₂
     (honestVals w coins (challengeOf s₂)).1 (honestVals w coins (challengeOf s₂)).2.1
     (honestVals w coins (challengeOf s₂)).2.2 rfl h₁ h₂
-  obtain ⟨cl, hcl', hW, -, -⟩ := hcl _ hsS c0 c23 r
+  by_cases h1 : 1 + t + challengeOf s₂ = 0
+  · rw [claimsAt5_eq_none_of h1, Option.map_none] at hred
+    simp only [proofOfW] at hv'
+    rw [hred] at hv'
+    rw [← hv']
+    rfl
+  obtain ⟨cl, hcl', hW, -, -⟩ := hcl _ hsS t r h1
   have hlen := (Accept5.claimsAt5_lengths hcl').1
   rw [hcl', Option.map_some] at hred
   simp only [proofOfW] at hv'
@@ -225,7 +231,7 @@ theorem flagW_false_of_look {A : Finset E} {S : E → Finset E} (hH : HonestClai
   rw [← hv']
   show badW good (honestW w coins) _ _ cl.witness = false
   have hcp : clampN 26 cl.witness = cl.witness := clampN_of_le (by rw [hlen, Accept5.hc5_cellVars])
-  have hgd : good cl.witness.point := hG stmt _ _ _ _ _ _ _ _ _ hcl' hsK
+  have hgd : good cl.witness.point := hG stmt _ _ _ _ _ _ _ _ hcl' hsK
   unfold badW BadOpen
   rw [hcp]
   simp only [decide_eq_false_iff_not]

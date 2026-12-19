@@ -6,16 +6,16 @@ import ZK5End.StepReveal
 /-!
 # `RevealMass5` from its three parts
 
-The prover's six revealed scalars read three independent groups of coins: `W`'s answer reads the padding rows' words
-and `W`'s masks, `T`'s the padding rows' words and `T`'s masks, `X, C, Y, V` the padding rows' words alone. So
+The prover's five revealed scalars read three independent groups of coins: `W`'s answer reads the padding rows' words
+and `W`'s masks, `T`'s the padding rows' words and `T`'s masks, `X, C, S` the padding rows' words alone. So
 (**`revealMass5_of`**) `RevealMass5 δ (Good5 GW GT)` follows from
 
 * **`MaskWUniform GW`**: at a point `z ∈ GW`, `W`'s answer is uniform over `W`'s masks, whatever the other coins
   (where the masks' answer map at `z` is onto `E`; Theorem 1's (V1));
 * **`MaskTUniform GT`**: at `z ∈ GT` (and `denom5 α ≠ 0`), `T`'s answer is uniform over `T`'s masks, whatever the
   other coins (Theorem 5's (V1));
-* **`ValuesClose δ`**: at `s ∉ K`, `X, C, Y, V` take every value with at least `1 − δ` times its uniform mass over
-  the padding rows' words (`Zk5Reveal.revealedUniform5`, `δ = |K|^11/|K|^padRows`, on v5z's columns).
+* **`ValuesClose δ`**: at `s ∉ K`, `X, C, S` take every value with at least `1 − δ` times its uniform mass over
+  the padding rows' words (`Zk5Reveal.revealedUniform5`, `δ = |K|^17/|K|^padRows`, on v5z's columns).
 
 `Good5 GW GT` asks `z_W ∈ GW` and, past `α`, `z_T ∈ GT` and `s ∉ K`.
 -/
@@ -62,13 +62,12 @@ def MaskTUniform (GT : List E → Prop) : Prop :=
   ∀ stmt w, Relation stmt w → ∀ α z, denom5 circuit5 stmt α ≠ 0 → GT z → ∀ p mW (a : E),
     Pr{let mT ← wordsDist tLayout.maskDim}[revG5 stmt w ⟨p, mW, mT⟩ (.oodT α z) = a] = Pr{let y ← eDist}[y = a]
 
-/-- **`X, C, Y, V` within `δ` of uniform** (relative mass) over the padding rows' words, at `s ∉ K`. -/
+/-- **`X, C, S` within `δ` of uniform** (relative mass) over the padding rows' words, at `s ∉ K`. -/
 def ValuesClose (δ : ℝ≥0∞) : Prop :=
-  ∀ stmt w, Relation stmt w → ∀ s : E, s ∉ Set.range (algebraMap K E) → ∀ mW mT (v : Fin 4 → E),
+  ∀ stmt w, Relation stmt w → ∀ s : E, s ∉ Set.range (algebraMap K E) → ∀ mW mT (v : Fin 3 → E),
     (1 - δ) * ∏ j, Pr{let y ← eDist}[y = v j] ≤
       Pr{let p ← padDist}[revG5 stmt w ⟨p, mW, mT⟩ (.value 0 s) = v 0 ∧
-        revG5 stmt w ⟨p, mW, mT⟩ (.value 1 s) = v 1 ∧ revG5 stmt w ⟨p, mW, mT⟩ (.value 2 s) = v 2 ∧
-        revG5 stmt w ⟨p, mW, mT⟩ (.value 3 s) = v 3]
+        revG5 stmt w ⟨p, mW, mT⟩ (.value 1 s) = v 1 ∧ revG5 stmt w ⟨p, mW, mT⟩ (.value 2 s) = v 2]
 
 /-- An event `A ∧ B x` with `A` constant, over `X`. -/
 theorem tsum_ite_and {α : Type} (X : ProbComp α) (A : Prop) (B : α → Prop) {_ : Decidable A}
@@ -96,7 +95,7 @@ theorem revAns5_oodW_congr (c : HalfCircuit) (stmt : Statement) (cells₀ : Arra
   simp only [revAns5, colsOf, padCells, witnessTable5, hp, hw]
 
 theorem revAns5_value_congr (c : HalfCircuit) (stmt : Statement) (cells₀ : Array K) {r r' : RunCoins}
-    (hp : r.pad = r'.pad) (j : Fin 4) (s : E) :
+    (hp : r.pad = r'.pad) (j : Fin 3) (s : E) :
     revAns5 c stmt cells₀ r (.value j s) = revAns5 c stmt cells₀ r' (.value j s) := by
   simp only [revAns5, colsOf, padCells, hp]
 
@@ -109,7 +108,7 @@ theorem revG5_oodW_mT (stmt : Statement) (w : Secret) (p) (mW) (mT : Fin tLayout
   · simp only [RunCoins.ofCoins5]
 
 /-- The values read no mask. -/
-theorem revG5_value_m (stmt : Statement) (w : Secret) (p) (mW) (mT : Fin tLayout.maskDim → K) (j : Fin 4) (s : E) :
+theorem revG5_value_m (stmt : Statement) (w : Secret) (p) (mW) (mT : Fin tLayout.maskDim → K) (j : Fin 3) (s : E) :
     revG5 stmt w ⟨p, mW, mT⟩ (.value j s) = revG5 stmt w ⟨p, 0, 0⟩ (.value j s) := by
   unfold revG5
   apply revAns5_value_congr
@@ -154,24 +153,22 @@ theorem revealMass5_of {δ : ℝ≥0∞} {GW GT : List E → Prop} (hW : MaskWUn
     rw [coinsDist5_eq]
     simp only [prEvent_bind_eq_tsum, prEvent_pure_ite]
     set V : (Fin padRows → K × K × K) → Prop := fun x ↦ revG5 stmt w ⟨x, 0, 0⟩ (.value 0 s) = vals 0 ∧
-      revG5 stmt w ⟨x, 0, 0⟩ (.value 1 s) = vals 1 ∧ revG5 stmt w ⟨x, 0, 0⟩ (.value 2 s) = vals 2 ∧
-      revG5 stmt w ⟨x, 0, 0⟩ (.value 3 s) = vals 3
+      revG5 stmt w ⟨x, 0, 0⟩ (.value 1 s) = vals 1 ∧ revG5 stmt w ⟨x, 0, 0⟩ (.value 2 s) = vals 2
     have hV' : ∀ x x1 x2, (revG5 stmt w ⟨x, x1, x2⟩ (.value 0 s) = vals 0 ∧
-        revG5 stmt w ⟨x, x1, x2⟩ (.value 1 s) = vals 1 ∧ revG5 stmt w ⟨x, x1, x2⟩ (.value 2 s) = vals 2 ∧
-        revG5 stmt w ⟨x, x1, x2⟩ (.value 3 s) = vals 3) ↔ V x := by
+        revG5 stmt w ⟨x, x1, x2⟩ (.value 1 s) = vals 1 ∧ revG5 stmt w ⟨x, x1, x2⟩ (.value 2 s) = vals 2 ) ↔ V x := by
       intro x x1 x2
       simp only [V, revG5_value_m stmt w x x1 x2]
     have h2 : ∀ x x1, ∑' x2, Pr{let z ← wordsDist tLayout.maskDim}[z = x2] *
         (if revG5 stmt w ⟨x, x1, x2⟩ (.oodW pW.z) = oW ∧ revG5 stmt w ⟨x, x1, x2⟩ (.oodT α pT.z) = oT ∧
           revG5 stmt w ⟨x, x1, x2⟩ (.value 0 s) = vals 0 ∧ revG5 stmt w ⟨x, x1, x2⟩ (.value 1 s) = vals 1 ∧
-          revG5 stmt w ⟨x, x1, x2⟩ (.value 2 s) = vals 2 ∧ revG5 stmt w ⟨x, x1, x2⟩ (.value 3 s) = vals 3
+          revG5 stmt w ⟨x, x1, x2⟩ (.value 2 s) = vals 2
           then 1 else 0) =
         (if revG5 stmt w ⟨x, x1, 0⟩ (.oodW pW.z) = oW ∧ V x then 1 else 0) * Pr{let y ← eDist}[y = oT] := by
       intro x x1
       have hc : ∀ x2, (if revG5 stmt w ⟨x, x1, x2⟩ (.oodW pW.z) = oW ∧
           revG5 stmt w ⟨x, x1, x2⟩ (.oodT α pT.z) = oT ∧
           revG5 stmt w ⟨x, x1, x2⟩ (.value 0 s) = vals 0 ∧ revG5 stmt w ⟨x, x1, x2⟩ (.value 1 s) = vals 1 ∧
-          revG5 stmt w ⟨x, x1, x2⟩ (.value 2 s) = vals 2 ∧ revG5 stmt w ⟨x, x1, x2⟩ (.value 3 s) = vals 3
+          revG5 stmt w ⟨x, x1, x2⟩ (.value 2 s) = vals 2
           then (1 : ℝ≥0∞) else 0) =
           if (revG5 stmt w ⟨x, x1, 0⟩ (.oodW pW.z) = oW ∧ V x) ∧
             revG5 stmt w ⟨x, x1, x2⟩ (.oodT α pT.z) = oT then 1 else 0 := by
@@ -200,17 +197,17 @@ theorem revealMass5_of {δ : ℝ≥0∞} {GW GT : List E → Prop} (hW : MaskWUn
       rw [ENNReal.tsum_mul_right, ENNReal.tsum_mul_right, tsum_prEvent_mul_ite]
     rw [hsum]
     have hv := hV stmt w hrel s hs 0 0 vals
-    simp only [Fin.prod_univ_four] at hv
+    simp only [Fin.prod_univ_three] at hv
     have hv' : (1 - δ) * (Pr{let y ← eDist}[y = vals 0] * Pr{let y ← eDist}[y = vals 1] *
-        Pr{let y ← eDist}[y = vals 2] * Pr{let y ← eDist}[y = vals 3]) ≤ Pr{let x ← padDist}[V x] := hv
+        Pr{let y ← eDist}[y = vals 2]) ≤ Pr{let x ← padDist}[V x] := hv
     calc _ = ((1 - δ) * (Pr{let y ← eDist}[y = vals 0] * Pr{let y ← eDist}[y = vals 1] *
-          Pr{let y ← eDist}[y = vals 2] * Pr{let y ← eDist}[y = vals 3])) *
+          Pr{let y ← eDist}[y = vals 2])) *
           (Pr{let y ← eDist}[y = oW] * Pr{let y ← eDist}[y = oT]) := by ring
       _ ≤ _ := mul_le_mul' hv' le_rfl
 
 /-! ### `StepReveal` and the end theorem from the parts -/
 
-/-- **`StepReveal` from its parts**: the masks' answers uniform at good points, `X, C, Y, V` within `δ` of uniform at
+/-- **`StepReveal` from its parts**: the masks' answers uniform at good points, `X, C, S` within `δ` of uniform at
 `s ∉ K`, and the simulator's phase good but with probability `εph`. -/
 theorem stepReveal_parts {δ εph : ℝ≥0∞} {GW GT : List E → Prop} (hW : MaskWUniform GW) (hT : MaskTUniform GT)
     (hV : ValuesClose δ) (hp : PhaseGood5 εph (Good5 GW GT)) : StepReveal fun _ ↦ δ + εph :=

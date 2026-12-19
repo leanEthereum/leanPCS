@@ -30,7 +30,7 @@ open scoped ENNReal
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 -- The coins' number is a closed term of about `2^26`: never evaluate `List.range coinWords5`.
 attribute [local irreducible] PcsQuotient5.coinWords5

@@ -14,7 +14,7 @@ challenge phase alone:
 * **`RevealMass5 δ Good`** (the prover's coins): at every phase output `Good` holds of, the prover's revealed
   scalars (`revAns5` of uniform `Coins5`) at the phase's queries (`queriesOf5`) take the phase's answers
   (`answersOf5`) with at least `1 − δ` times their uniform mass. Its parts are `Zk5Reveal.revealedUniform5` on v5z's
-  columns (`X, C, Y, V`, `δ = |K|^11/|K|^padRows`) and the masks' answers at the out-of-domain points (uniform where
+  columns (`X, C, S`, `δ = |K|^17/|K|^padRows`) and the masks' answers at the out-of-domain points (uniform where
   the mask's answer map is onto, Theorems 1 and 5's (V1)).
 * **`PhaseGood5 ε Good`** (the Fiat–Shamir phase): the simulator's phase (`phaseProg5` with uniform answers) ends
   outside `Good` with probability at most `ε` (`s ∈ K`: `2^-128`; the out-of-domain points where the masks' maps
@@ -108,17 +108,17 @@ theorem ideal5_eq (stmt : Statement) (D : Distinguisher5) :
 /-! ### The phase's log -/
 
 /-- **The phase's reveal queries**: `W`'s answer at `z_W`; then, unless the prover stops at `α`, `T`'s at `z_T` and
-`X, C, Y, V` at `s`. -/
+`X, C, S` at `s`. -/
 def queriesOf5 (o : PhaseOut5) : List Rev5 :=
   .oodW o.pW.z :: match o.rest with
     | none => []
-    | some (pT, _, s, _) => [.oodT o.α pT.z, .value 0 s, .value 1 s, .value 2 s, .value 3 s]
+    | some (pT, _, s, _) => [.oodT o.α pT.z, .value 0 s, .value 1 s, .value 2 s]
 
 /-- **The phase's revealed scalars**, in the queries' order. -/
 def answersOf5 (o : PhaseOut5) : List E :=
   o.oW :: match o.rest with
     | none => []
-    | some (_, oT, _, vals) => [oT, vals 0, vals 1, vals 2, vals 3]
+    | some (_, oT, _, vals) => [oT, vals 0, vals 1, vals 2]
 
 theorem semL_ite {σ Q R α : Type} (ν : Q → ProbComp R) (p : Prop) [Decidable p] (x y : RProg σ Q R α) (s : σ)
     (L : List (Q × R)) : semL ν (if p then x else y) s L = if p then semL ν x s L else semL ν y s L := by
@@ -136,7 +136,7 @@ theorem log_phaseProg5 (c : HalfCircuit) (stmt : Statement) (ν : Rev5 → ProbC
     subst ho
     simp [queriesOf5, answersOf5]
   · simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at ho
-    obtain ⟨⟨pT, s5⟩, -, oT, -, ⟨ps, s6⟩, -, x, -, cc, -, y, -, v, -, ho⟩ := ho
+    obtain ⟨⟨pT, s5⟩, -, oT, -, ⟨ps, s6⟩, -, x, -, cc, -, y, -, ho⟩ := ho
     subst ho
     simp [queriesOf5, answersOf5, hd]
 

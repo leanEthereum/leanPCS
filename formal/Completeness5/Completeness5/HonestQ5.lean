@@ -34,6 +34,7 @@ open E2ECompleteness.Pcs
 set_option autoImplicit false
 
 attribute [local irreducible] PcsQuotient.membershipBuilder Kc3Circuit.membershipBuild PcsQuotient.membership
+  PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5.HonestQ
 

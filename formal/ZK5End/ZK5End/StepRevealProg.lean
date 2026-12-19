@@ -6,14 +6,14 @@ import ZK5End.Defs
 import ZK.PcsCoins
 
 /-!
-# `StepReveal`, the program: the hybrid and the simulator as one program with six reveal queries
+# `StepReveal`, the program: the hybrid and the simulator as one program with five reveal queries
 
-With both tables simulated (`hyb5 true true`), the honest prover's run differs from the simulator's only in six
+With both tables simulated (`hyb5 true true`), the honest prover's run differs from the simulator's only in five
 scalars, **the revealed scalars**: `W`'s out-of-domain answer at `z_W`, `T`'s at `z_T` (its table built at `α`),
-and `X, C, Y, V` at `s`. Everything else (the index, the simulated roots, the chain, the claims, the simulated
+and `X, C, S` at `s`. Everything else (the index, the simulated roots, the chain, the claims, the simulated
 openings, the distinguisher) is the same computation of the transcript.
 
-* **`fullProg5 stmt D`**: that computation as a program (`RProg`) with the six scalars as reveal queries (`Rev5`).
+* **`fullProg5 stmt D`**: that computation as a program (`RProg`) with the five scalars as reveal queries (`Rev5`).
 * **`hyb5_eq`**: the hybrid is the mixture over `Coins5` of the program answered by the prover's scalars
   (`revAns5`: the tables' answers and `valuesAt5`, functions of the coins and the witness).
 * **`ideal5_eq`**: the simulator's experiment is the program answered by uniform draws.
@@ -65,11 +65,11 @@ theorem tableData_eq_none_iff {np : ℕ} (hnp : 0 < np) (qC ddC hC : Array E) (t
 /-! ### The program -/
 
 /-- **A revealed scalar, as a query**: `W`'s out-of-domain answer at `z`; `T`'s (its table built at `α`) at `z`; the
-value `j` of `X, C, Y, V` at `s`. -/
+value `j` of `X, C, S` at `s`. -/
 inductive Rev5 where
   | oodW (z : List E)
   | oodT (α : E) (z : List E)
-  | value (j : Fin 4) (s : E)
+  | value (j : Fin 3) (s : E)
 
 /-- A simulated commitment before its answer: its chain answers, levels, root and out-of-domain point. -/
 structure SimPre where
@@ -103,16 +103,16 @@ def openings5 (c : HalfCircuit) (stmt : Statement) (indexTree : Tree) (index : C
   return some ⟨proof, ⟨oW, oσ, oT⟩⟩
 
 /-- **The phase's output**: the index, `W`'s simulated commitment and answer, `α` and the chain; then, unless the
-prover stops at `α` (`denom5 α = 0`), `T`'s simulated commitment and answer, `s` and `X, C, Y, V`. -/
+prover stops at `α` (`denom5 α = 0`), `T`'s simulated commitment and answer, `s` and `X, C, S`. -/
 structure PhaseOut5 where
   indexTree : Tree
   index : Commitment
   pW : SimPre
   oW : E
   α : E
-  rest : Option (SimPre × E × E × (Fin 4 → E))
+  rest : Option (SimPre × E × E × (Fin 3 → E))
 
-/-- **The challenge phase as a program**: the simulator's steps, the six revealed scalars as reveal queries. -/
+/-- **The challenge phase as a program**: the simulator's steps, the five revealed scalars as reveal queries. -/
 def phaseProg5 (c : HalfCircuit) (stmt : Statement) : RProg SimState Rev5 E PhaseOut5 :=
   let mv := c.cellVars
   .step (commitmentWith simPerm mv c.wiringTable5) fun ix ↦
@@ -127,8 +127,7 @@ def phaseProg5 (c : HalfCircuit) (stmt : Statement) : RProg SimState Rev5 E Phas
   .rev (.value 0 ps.1) fun x ↦
   .rev (.value 1 ps.1) fun cc ↦
   .rev (.value 2 ps.1) fun y ↦
-  .rev (.value 3 ps.1) fun v ↦
-  .ret ⟨ix.1, ix.2, pW, oW, pα.1, some (pT, oT, ps.1, ![x, cc, y, v])⟩
+  .ret ⟨ix.1, ix.2, pW, oW, pα.1, some (pT, oT, ps.1, ![x, cc, y])⟩
 
 /-- **The rest of the proof** from the phase's output: the claims and the openings (`openings5`), or `none` if the
 prover stopped at `α`. -/
@@ -173,7 +172,7 @@ def colsOf (c : HalfCircuit) (cells₀ : Array K) (coins : RunCoins) : Array K �
   columnCoeffs c (padCells c cells₀ coins)
 
 /-- **The prover's revealed scalars**, functions of the witness's cells and the coins: `W`'s table's answer at `z`;
-`T`'s table (built at `α`) at `z`, `0` where the prover stops; `X, C, Y, V` at `s` (`valuesAt5`). -/
+`T`'s table (built at `α`) at `z`, `0` where the prover stops; `X, C, S` at `s` (`valuesAt5`). -/
 def revAns5 (c : HalfCircuit) (stmt : Statement) (cells₀ : Array K) (coins : RunCoins) : Rev5 → E
   | .oodW z => tableEval (witnessTable5 (colsOf c cells₀ coins).1 (colsOf c cells₀ coins).2 coins) z
   | .oodT α z =>
@@ -202,7 +201,7 @@ theorem hybPcs_commit_T (c : HalfCircuit) (hc : c.cellVars = 24) (table : Array 
 
 theorem hybPcs_open (a b : Bool) : (hybPcs a b).openClaim = simOpen := rfl
 
-theorem vals_eta (f : Fin 4 → E) : ![f 0, f 1, f 2, f 3] = f := by
+theorem vals_eta (f : Fin 3 → E) : ![f 0, f 1, f 2] = f := by
   funext i
   fin_cases i <;> rfl
 

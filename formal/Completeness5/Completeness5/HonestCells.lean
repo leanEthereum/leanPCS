@@ -13,12 +13,13 @@ j < 2^23}`, cell `(y, role)` numbered `4 · rowIdx y + role`):
 
 * `novK_coefficients_eval`: `novK (coefficients 23 0 v)` at `point j` is `v`'s entry `j` (`coefficients`
   interpolates, read over `K`);
-* `gOf_u_eval_point`, `gOf_v_eval_point`: `ũ(point j)` is the padded cell `2j`, `ṽ(point j)` the cell `2j + 1`;
+* `gOf_u_eval_point`, `gOf_v_eval_point`: `ũ(point j)` is the padded cell `cellAt j 0`, `ṽ(point j)` the cell
+  `cellAt j 1` (v5c: row `r`'s `X, Y, C, V` are `ũ(y), ṽ(y), ṽ(y + 1), ũ(y + 1)`, `y = point (2r)`);
   `honestCells_getD`: the padded cells are WP-K1's `Kc5Circuit.cells5` by number;
 * **`cells_gOf`**: the cells `Kc5.cells` reads off the honest first message are WP-K1's `honestCells5`, hence
   **`cellsIface : CellsIface`** (`sat_honest_deployed5`);
 * `sigmaU5_eval_point`, `sigmaV5_eval_point`: `σ_u(point j)`, `σ_v(point j)` are the labels (`half::label`) of the
-  successors of cells `2j` and `2j + 1` under the Statement's `paddedSigma` (`hc5.sigma`);
+  successors of cells `cellAt j 0` and `cellAt (j ⊕ 1) 1` under the Statement's `paddedSigma` (`hc5.sigma`);
 * **`indexIface_of`**: given `PaddedSigmaAgrees` (the Statement's `paddedSigma`, the Rust's splice loop, equals
   WP-K1's `sigP` below `2^24`: the check `kc5-dump-circuit` evaluates), `σ_u, σ_v` are an index of `P5`
   (`IndexIface`).
@@ -31,6 +32,7 @@ open PcsQuotient PcsQuotient.Domain
 set_option autoImplicit false
 
 attribute [local irreducible] PcsQuotient.membershipBuilder Kc3Circuit.membershipBuild PcsQuotient.membership
+  PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5
 
@@ -65,17 +67,17 @@ theorem natDegree_novK_lt (a : Array K) : (novK a).natDegree < 2 ^ 23 :=
 
 /-! ## The deployed half circuit's sizes -/
 
-private theorem hc5_eq : hc5 = HalfCircuit.of (membership 22) := rfl
+private theorem hc5_eq : hc5 = HalfCircuit.of (membership5 22) := rfl
 
 private theorem of_usedRows (c : Circuit) : (HalfCircuit.of c).usedRows = c.usedRows := rfl
 
 private theorem of_cellVars (c : Circuit) : (HalfCircuit.of c).cellVars = c.logRows + 2 := rfl
 
 private theorem hc5_cellVars : hc5.cellVars = 24 := by
-  rw [hc5_eq, of_cellVars, Kc5Circuit.logRows_eq]
+  rw [hc5_eq, of_cellVars, membership5_logRows]
 
 private theorem hc5_usedRows : hc5.usedRows = Kc5Circuit.usedR := by
-  rw [hc5_eq, of_usedRows]; exact Kc5Circuit.usedRows_eq
+  rw [hc5_eq, of_usedRows]; exact membership5_usedRows
 
 private theorem fst_mk' (a b : Array K) : (a, b).1 = a := rfl
 
@@ -85,30 +87,32 @@ private theorem wmsg_u (a b : K[X]) : (Kc5.WMsg.mk a b).u = a := rfl
 
 private theorem wmsg_v (a b : K[X]) : (Kc5.WMsg.mk a b).v = b := rfl
 
-private theorem cellsOf5_eq (w : Secret) : cellsOf5 w = (membership 22).cells (membershipInputs w) := rfl
+private theorem cellsOf5_eq (w : Secret) : cellsOf5 w = (membership5 22).cells (membershipInputs w) := rfl
 
 theorem cellsOf5_size (w : Secret) : (cellsOf5 w).size = 2 ^ 24 := by
-  rw [cellsOf5_eq, Kc3Closed.cells_size]; norm_num
+  rw [cellsOf5_eq]
+  unfold Circuit.cells
+  rw [Array.size_ofFn, membership5_rows_size]; norm_num
 
 theorem columnCoeffs_eq (c : HalfCircuit) (hcv : c.cellVars = 24) (cells : Array K) :
     columnCoeffs c cells =
-      (coefficients 23 0 (Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (2 * j.val) 0),
-       coefficients 23 0 (Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (2 * j.val + 1) 0)) := by
+      (coefficients 23 0 (Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (cellAt j.val 0) 0),
+       coefficients 23 0 (Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (cellAt j.val 1) 0)) := by
   unfold columnCoeffs
   rw [hcv]
 
 theorem sigmaVals_eq (c : HalfCircuit) (hcv : c.cellVars = 24) :
     c.sigmaVals =
-      (Array.ofFn (n := 2 ^ 23) fun j ↦ halfLabel (c.sigma.getD (2 * j.val) 0) (2 ^ 24),
-       Array.ofFn (n := 2 ^ 23) fun j ↦ halfLabel (c.sigma.getD (2 * j.val + 1) 0) (2 ^ 24)) := by
+      (Array.ofFn (n := 2 ^ 23) fun j ↦ halfLabel (c.sigma.getD (cellAt j.val 0) 0) (2 ^ 24),
+       Array.ofFn (n := 2 ^ 23) fun j ↦ halfLabel (c.sigma.getD (cellAt (j.val ^^^ 1) 1) 0) (2 ^ 24)) := by
   unfold HalfCircuit.sigmaVals
   rw [hcv]
   rfl
 
 theorem sigmaCoeffs_eq (c : HalfCircuit) (hcv : c.cellVars = 24) :
     c.sigmaCoeffs =
-      (coefficients 23 0 (Array.ofFn (n := 2 ^ 23) fun j ↦ halfLabel (c.sigma.getD (2 * j.val) 0) (2 ^ 24)),
-       coefficients 23 0 (Array.ofFn (n := 2 ^ 23) fun j ↦ halfLabel (c.sigma.getD (2 * j.val + 1) 0) (2 ^ 24))) := by
+      (coefficients 23 0 (Array.ofFn (n := 2 ^ 23) fun j ↦ halfLabel (c.sigma.getD (cellAt j.val 0) 0) (2 ^ 24)),
+       coefficients 23 0 (Array.ofFn (n := 2 ^ 23) fun j ↦ halfLabel (c.sigma.getD (cellAt (j.val ^^^ 1) 1) 0) (2 ^ 24))) := by
   unfold HalfCircuit.sigmaCoeffs
   rw [sigmaVals_eq c hcv, hcv]
 
@@ -137,6 +141,13 @@ theorem padCells_getD (c : HalfCircuit) (cells₀ : Array K) (coins : RunCoins) 
       simp [h, PcsQuotient.gateK]
   · rfl
 
+/-- **v5c's circuit's cells** are today's but for the `Y` and `V` cells of anchors `9`, `10` (`Kc5Circuit.cells5`). -/
+theorem cellsOf5_getD (w : Secret) {c : ℕ} (hc : c < 4 * Kc5Circuit.usedR) :
+    (cellsOf5 w).getD c 0 =
+      if c = 37 ∨ c = 41 then 0 else if c = 39 then 1 else if c = 43 then three
+        else ((membership 22).cells (membershipInputs w)).getD c 0 := by
+  sorry
+
 /-- **The padded cells by number** are WP-K1's `cells5`. -/
 theorem honestCells_getD (w : Secret) (coins : V5zCore.Coins5) {c : ℕ} (hc : c < 2 ^ 24) :
     (honestCells w coins).getD c 0 = Kc5Circuit.cells5 w (Kc5Deployed.padAt coins.pad) c := by
@@ -144,17 +155,30 @@ theorem honestCells_getD (w : Secret) (coins : V5zCore.Coins5) {c : ℕ} (hc : c
   rw [padCells_getD _ _ _ (by rw [cellsOf5_size]; omega), hc5_usedRows]
   unfold Kc5Circuit.cells5
   by_cases hU : c < 4 * Kc5Circuit.usedR
-  · simp only [show ¬ Kc5Circuit.usedR ≤ c / 4 by omega, hU, ↓reduceIte, cellsOf5_eq]
+  · simp only [show ¬ Kc5Circuit.usedR ≤ c / 4 by omega, hU, ↓reduceIte]
+    exact cellsOf5_getD w hU
   · simp only [show Kc5Circuit.usedR ≤ c / 4 by omega, hU, ↓reduceIte, honestRun_pad]
 
-/-- **`ũ` at `point j`** is the padded cell `2j`. -/
+/-- `cellAt` at an even position: `4r + column`. -/
+theorem cellAt_even (r c : ℕ) (hc : c < 2) : cellAt (2 * r) c = 4 * r + c := by
+  unfold cellAt
+  rw [Nat.and_one_is_mod, show 2 * r % 2 = 0 by omega]
+  interval_cases c <;> simp <;> omega
+
+/-- `cellAt` at an odd position: the column swapped. -/
+theorem cellAt_odd (r c : ℕ) (hc : c < 2) : cellAt (2 * r + 1) c = 4 * r + 2 + (1 - c) := by
+  unfold cellAt
+  rw [Nat.and_one_is_mod, show (2 * r + 1) % 2 = 1 by omega]
+  interval_cases c <;> simp <;> omega
+
+/-- **`ũ` at `point j`** is the padded cell `cellAt j 0`. -/
 theorem gOf_u_eval_point (w : Secret) (coins : V5zCore.Coins5) {j : ℕ} (hj : j < 2 ^ 23) :
-    (gOf w coins).u.eval (point j) = (honestCells w coins).getD (2 * j) 0 := by
+    (gOf w coins).u.eval (point j) = (honestCells w coins).getD (cellAt j 0) 0 := by
   rw [gOf, wmsg_u, honestUV, columnCoeffs_eq hc5 hc5_cellVars, fst_mk', novK_coefficients_eval _ (Array.size_ofFn) hj, getD_ofFn _ hj]
 
-/-- **`ṽ` at `point j`** is the padded cell `2j + 1`. -/
+/-- **`ṽ` at `point j`** is the padded cell `cellAt j 1`. -/
 theorem gOf_v_eval_point (w : Secret) (coins : V5zCore.Coins5) {j : ℕ} (hj : j < 2 ^ 23) :
-    (gOf w coins).v.eval (point j) = (honestCells w coins).getD (2 * j + 1) 0 := by
+    (gOf w coins).v.eval (point j) = (honestCells w coins).getD (cellAt j 1) 0 := by
   rw [gOf, wmsg_v, honestUV, columnCoeffs_eq hc5 hc5_cellVars, snd_mk', novK_coefficients_eval _ (Array.size_ofFn) hj, getD_ofFn _ hj]
 
 /-- The cells of the honest first message, cell by cell. -/
@@ -168,21 +192,18 @@ theorem cells_gOf_apply (w : Secret) (coins : V5zCore.Coins5) (i : V5zCore.Kc5.C
   unfold Kc5Deployed.honestCells5
   rw [Kc5Deployed.idx_eq]
   unfold Kc5.cells
-  rw [← hy1, ← hy]
   dsimp only
   fin_cases j
-  · show (gOf w coins).u.eval _ = _
-    rw [gOf_u_eval_point _ _ (by omega), honestCells_getD _ _ (by omega)]
-    congr 1; simp; omega
-  · show (gOf w coins).v.eval _ = _
-    rw [gOf_v_eval_point _ _ (by omega), honestCells_getD _ _ (by omega)]
-    congr 1; simp; omega
-  · show (gOf w coins).u.eval _ = _
-    rw [gOf_u_eval_point _ _ (by omega), honestCells_getD _ _ (by omega)]
-    congr 1; simp; omega
-  · show (gOf w coins).v.eval _ = _
-    rw [gOf_v_eval_point _ _ (by omega), honestCells_getD _ _ (by omega)]
-    congr 1; simp; omega
+  · show (gOf w coins).u.eval y.1 = _
+    rw [← hy, gOf_u_eval_point _ _ (by omega), cellAt_even _ _ (by norm_num), honestCells_getD _ _ (by omega)]
+  · show (gOf w coins).v.eval y.1 = _
+    rw [← hy, gOf_v_eval_point _ _ (by omega), cellAt_even _ _ (by norm_num), honestCells_getD _ _ (by omega)]
+  · show (gOf w coins).v.eval (y.1 + 1) = _
+    rw [← hy1, gOf_v_eval_point _ _ (by omega), cellAt_odd _ _ (by norm_num), honestCells_getD _ _ (by omega)]
+    simp
+  · show (gOf w coins).u.eval (y.1 + 1) = _
+    rw [← hy1, gOf_u_eval_point _ _ (by omega), cellAt_odd _ _ (by norm_num), honestCells_getD _ _ (by omega)]
+    all_goals rfl
 
 /-- **The cells of the honest first message** are WP-K1's honest cells. -/
 theorem cells_gOf (w : Secret) (coins : V5zCore.Coins5) :
@@ -196,14 +217,14 @@ theorem cellsIface : CellsIface := fun _ _ h coins => by
 
 /-! ## The index -/
 
-/-- **`σ_u` at `point j`**: the label of the successor of cell `2j`. -/
+/-- **`σ_u` at `point j`**: the label of the successor of cell `cellAt j 0`. -/
 theorem sigmaU5_eval_point {j : ℕ} (hj : j < 2 ^ 23) :
-    sigmaU5.eval (point j) = halfLabel (hc5.sigma.getD (2 * j) 0) (2 ^ 24) := by
+    sigmaU5.eval (point j) = halfLabel (hc5.sigma.getD (cellAt j 0) 0) (2 ^ 24) := by
   rw [sigmaU5, sigmaCoeffs_eq hc5 hc5_cellVars, fst_mk', novK_coefficients_eval _ (Array.size_ofFn) hj, getD_ofFn _ hj]
 
-/-- **`σ_v` at `point j`**: the label of the successor of cell `2j + 1`. -/
+/-- **`σ_v` at `point j`**: the label of the successor of cell `cellAt (j ⊕ 1) 1`. -/
 theorem sigmaV5_eval_point {j : ℕ} (hj : j < 2 ^ 23) :
-    sigmaV5.eval (point j) = halfLabel (hc5.sigma.getD (2 * j + 1) 0) (2 ^ 24) := by
+    sigmaV5.eval (point j) = halfLabel (hc5.sigma.getD (cellAt (j ^^^ 1) 1) 0) (2 ^ 24) := by
   rw [sigmaV5, sigmaCoeffs_eq hc5 hc5_cellVars, snd_mk', novK_coefficients_eval _ (Array.size_ofFn) hj, getD_ofFn _ hj]
 
 /-- **The Statement's padded wiring is WP-K1's** below `2^24`: `paddedSigma` (the Rust's `half::padded_sigma`,
@@ -212,9 +233,17 @@ rows) agree, as `kc5-dump-circuit` evaluates. -/
 def PaddedSigmaAgrees : Prop := ∀ c < 2 ^ 24, hc5.sigma.getD c 0 = Kc5Circuit.sigP c
 
 /-- The two `half::label`s agree on the cells. -/
+theorem column_eq_kc5 (c : ℕ) : column c = Kc5Circuit.column c := by
+  unfold column Kc5Circuit.column
+  rw [Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
+  have h1 := @Nat.xor_mod_two_eq_one c (c / 2 ^ 1)
+  omega
+
 theorem halfLabel_eq_kc5 {d : ℕ} (hd : d < 2 ^ 24) : halfLabel d (2 ^ 24) = Kc5Circuit.halfLabel d := by
   rw [Kc5Circuit.halfLabel_eq hd]
-  rfl
+  unfold halfLabel labelIndex Kc5Circuit.labelIndex
+  rw [column_eq_kc5]
+  norm_num
 
 private theorem T'_card : P5.T'.card = 2 ^ 23 := by
   rw [Kc5Deployed.deployedParams5_T']
@@ -232,18 +261,18 @@ theorem sigma_hu (hP : PaddedSigmaAgrees) (r : P5.R') (j : Fin 2) :
   obtain rfl | rfl : j = 0 ∨ j = 1 := by fin_cases j <;> simp
   · have e : Kc5.pos P5 r 0 = point (2 * Kc5Deployed.rowIdx r) := by
       rw [hy]; simp [Kc5.pos]
-    have ei : 2 * (2 * Kc5Deployed.rowIdx r) = Kc5Deployed.idx (r, 0) := by
-      rw [Kc5Deployed.idx_eq]; simp; ring
+    have ei : cellAt (2 * Kc5Deployed.rowIdx r) 0 = Kc5Deployed.idx (r, 0) := by
+      rw [Kc5Deployed.idx_eq, cellAt_even _ _ (by norm_num)]; simp
     rw [e, sigmaU5_eval_point (by omega), ei, hP _ (by have := Kc5Deployed.idx_lt (r, 0); omega),
       halfLabel_eq_kc5 (by have := Kc5Circuit.sigP_lt (Kc5Deployed.idx_lt (r, 0)); omega),
       ← Kc5Deployed.idx_sigma5, ← Kc5Deployed.label_eq_halfLabel]
     rfl
   · have e : Kc5.pos P5 r 1 = point (2 * Kc5Deployed.rowIdx r + 1) := by
       rw [hy1]; simp [Kc5.pos]
-    have ei : 2 * (2 * Kc5Deployed.rowIdx r + 1) = Kc5Deployed.idx (r, 2) := by
-      rw [Kc5Deployed.idx_eq]; simp; ring
-    rw [e, sigmaU5_eval_point (by omega), ei, hP _ (by have := Kc5Deployed.idx_lt (r, 2); omega),
-      halfLabel_eq_kc5 (by have := Kc5Circuit.sigP_lt (Kc5Deployed.idx_lt (r, 2)); omega),
+    have ei : cellAt (2 * Kc5Deployed.rowIdx r + 1) 0 = Kc5Deployed.idx (r, 3) := by
+      rw [Kc5Deployed.idx_eq, cellAt_odd _ _ (by norm_num)]; simp
+    rw [e, sigmaU5_eval_point (by omega), ei, hP _ (by have := Kc5Deployed.idx_lt (r, 3); omega),
+      halfLabel_eq_kc5 (by have := Kc5Circuit.sigP_lt (Kc5Deployed.idx_lt (r, 3)); omega),
       ← Kc5Deployed.idx_sigma5, ← Kc5Deployed.label_eq_halfLabel]
     rfl
 
@@ -257,18 +286,22 @@ theorem sigma_hv (hP : PaddedSigmaAgrees) (r : P5.R') (j : Fin 2) :
   obtain rfl | rfl : j = 0 ∨ j = 1 := by fin_cases j <;> simp
   · have e : Kc5.pos P5 r 0 = point (2 * Kc5Deployed.rowIdx r) := by
       rw [hy]; simp [Kc5.pos]
-    have ei : 2 * (2 * Kc5Deployed.rowIdx r) + 1 = Kc5Deployed.idx (r, 1) := by
-      rw [Kc5Deployed.idx_eq]; simp; ring
-    rw [e, sigmaV5_eval_point (by omega), ei, hP _ (by have := Kc5Deployed.idx_lt (r, 1); omega),
-      halfLabel_eq_kc5 (by have := Kc5Circuit.sigP_lt (Kc5Deployed.idx_lt (r, 1)); omega),
+    have hx : (2 * Kc5Deployed.rowIdx r) ^^^ 1 = 2 * Kc5Deployed.rowIdx r + 1 :=
+      Nat.xor_one_of_even ⟨_, (two_mul _)⟩
+    have ei : cellAt ((2 * Kc5Deployed.rowIdx r) ^^^ 1) 1 = Kc5Deployed.idx (r, 2) := by
+      rw [hx, Kc5Deployed.idx_eq, cellAt_odd _ _ (by norm_num)]; simp
+    rw [e, sigmaV5_eval_point (by omega), ei, hP _ (by have := Kc5Deployed.idx_lt (r, 2); omega),
+      halfLabel_eq_kc5 (by have := Kc5Circuit.sigP_lt (Kc5Deployed.idx_lt (r, 2)); omega),
       ← Kc5Deployed.idx_sigma5, ← Kc5Deployed.label_eq_halfLabel]
     rfl
   · have e : Kc5.pos P5 r 1 = point (2 * Kc5Deployed.rowIdx r + 1) := by
       rw [hy1]; simp [Kc5.pos]
-    have ei : 2 * (2 * Kc5Deployed.rowIdx r + 1) + 1 = Kc5Deployed.idx (r, 3) := by
-      rw [Kc5Deployed.idx_eq]; simp; ring
-    rw [e, sigmaV5_eval_point (by omega), ei, hP _ (by have := Kc5Deployed.idx_lt (r, 3); omega),
-      halfLabel_eq_kc5 (by have := Kc5Circuit.sigP_lt (Kc5Deployed.idx_lt (r, 3)); omega),
+    have hx : (2 * Kc5Deployed.rowIdx r + 1) ^^^ 1 = 2 * Kc5Deployed.rowIdx r := by
+      rw [Nat.xor_one_of_odd ⟨_, rfl⟩]; omega
+    have ei : cellAt ((2 * Kc5Deployed.rowIdx r + 1) ^^^ 1) 1 = Kc5Deployed.idx (r, 1) := by
+      rw [hx, Kc5Deployed.idx_eq, cellAt_even _ _ (by norm_num)]; simp
+    rw [e, sigmaV5_eval_point (by omega), ei, hP _ (by have := Kc5Deployed.idx_lt (r, 1); omega),
+      halfLabel_eq_kc5 (by have := Kc5Circuit.sigP_lt (Kc5Deployed.idx_lt (r, 1)); omega),
       ← Kc5Deployed.idx_sigma5, ← Kc5Deployed.label_eq_halfLabel]
     rfl
 

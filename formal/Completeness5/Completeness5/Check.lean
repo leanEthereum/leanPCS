@@ -8,7 +8,7 @@ import PcsQuotient5
 
 * **`wiringCheck5B`**: the `b` correction's denominator, a polynomial in `α` (`Bad.lean`), has `c₄ = c₃ = 0` and
   `(c₂, c₁, c₀ + c_u c_v) ≠ 0`, `c_k` the coefficient `n'` on the coset of the `k`-th elementary symmetric function of
-  `D_u D_v`'s roots `x, σ_u(x), x + γ, σ_v(x)` (`ddCoef`).
+  `D_u D_v`'s roots `x, σ_u(x), x + 1 + γ, σ_v(x)` (v5c: the copy slot's `ṽ`-cell is at `y + 1`) (`ddCoef`).
 It is computed by `lake exe membership-v5z-wiring-check` (`Completeness5Test/WiringCheck.lean`); the kernel
 cannot evaluate them at `2^24` cells.
 -/
@@ -36,7 +36,7 @@ def esym (a b c d : K) : ℕ → K
 
 /-- `D_u D_v`'s `k`-th coefficient in `α` at the coset's point `i`. -/
 def ddE (c : HalfCircuit) (k i : ℕ) : K :=
-  esym (cosetPt i) (suX5 c i) (cosetPt i + point (2 ^ 23)) (svX5 c i) k
+  esym (cosetPt i) (suX5 c i) (cosetPt i + (point (2 ^ 23) + 1)) (svX5 c i) k
 
 /-- `σ_u`'s and `σ_v`'s values on the coset (`quotientRaw`'s `suX`, `svX`), each transform done once. -/
 def sigArrs (c : HalfCircuit) : Array K × Array K :=
@@ -46,7 +46,7 @@ def sigArrs (c : HalfCircuit) : Array K × Array K :=
 /-- `D_u D_v`'s `k`-th coefficient in `α` on the coset, of the values `su`, `sv`. -/
 def ddArrWith (su sv : Array K) (k : ℕ) : Array K :=
   Array.ofFn (n := 2 ^ 24) fun i ↦
-    esym (cosetPt i.val) (su.getD i.val 0) (cosetPt i.val + point (2 ^ 23)) (sv.getD i.val 0) k
+    esym (cosetPt i.val) (su.getD i.val 0) (cosetPt i.val + (point (2 ^ 23) + 1)) (sv.getD i.val 0) k
 
 /-- `ddE c k` on the coset. -/
 def ddArrK (c : HalfCircuit) (k : ℕ) : Array K := ddArrWith (sigArrs c).1 (sigArrs c).2 k

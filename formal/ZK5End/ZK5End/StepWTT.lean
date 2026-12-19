@@ -275,11 +275,11 @@ theorem clampN_of_le {n : ℕ} {cl : Claim} (h : cl.point.length ≤ n) : clampN
 @[simp] theorem clampR_copy (r : Reduced) : (clampR r).claims.copy = clampN 28 r.claims.copy := rfl
 
 /-- **The reduction's claims are unchanged by the clamp** at the deployed `22` rows. -/
-theorem clampR_map_claimsAt5 (cms : Commitments) (stmt : Statement) (α s c0 c23 r : E) (vals : Fin 4 → E)
+theorem clampR_map_claimsAt5 (cms : Commitments) (stmt : Statement) (α s t r : E) (vals : Fin 3 → E)
     (nU nV : E) :
-    Option.map clampR (Option.map (fun cl ↦ (⟨cms, cl⟩ : Reduced)) (claimsAt5 22 stmt α s c0 c23 r vals nU nV)) =
-      Option.map (fun cl ↦ (⟨cms, cl⟩ : Reduced)) (claimsAt5 22 stmt α s c0 c23 r vals nU nV) := by
-  rcases h : claimsAt5 22 stmt α s c0 c23 r vals nU nV with _ | cl
+    Option.map clampR (Option.map (fun cl ↦ (⟨cms, cl⟩ : Reduced)) (claimsAt5 22 stmt α s t r vals nU nV)) =
+      Option.map (fun cl ↦ (⟨cms, cl⟩ : Reduced)) (claimsAt5 22 stmt α s t r vals nU nV) := by
+  rcases h : claimsAt5 22 stmt α s t r vals nU nV with _ | cl
   · rfl
   · obtain ⟨h1, h2, h3⟩ := PcsKS5.VH.claimsAt5_lengths (by norm_num) h
     simp only [Option.map_some, Option.some.injEq]
@@ -315,15 +315,11 @@ theorem reduceWith5_bind_clamp {lr : ℕ} (hl : lr = 22) (index : Commitment) (s
     dsimp only
     try simp only [bind_assoc]
     refine bind_congr fun x₃ ↦ ?_
-    rcases x₃ with ⟨c0, c₅⟩
+    rcases x₃ with ⟨t, c₅⟩
     dsimp only
     try simp only [bind_assoc]
     refine bind_congr fun x₄ ↦ ?_
-    rcases x₄ with ⟨c23, c₆⟩
-    dsimp only
-    try simp only [bind_assoc]
-    refine bind_congr fun x₅ ↦ ?_
-    rcases x₅ with ⟨r, c₇⟩
+    rcases x₄ with ⟨r, c₆⟩
     dsimp only
     simp only [pure_bind]
     rw [clampR_map_claimsAt5]

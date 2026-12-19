@@ -28,7 +28,7 @@ open PcsQuotient PcsQuotient.Domain
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 /-! ## WP-K1's rows and `T'` -/
 
@@ -112,7 +112,7 @@ def HIface : Prop :=
       (novE (honestH w coins α)).eval (algebraMap K E y) *
           ((Kc5.DuPoly I α).eval (algebraMap K E y) * (Kc5.DvPoly I α).eval (algebraMap K E y)) =
         (Kc5.mapE ((gOf w coins).u * Kc5.SuPoly I) * Kc5.DvPoly I α +
-          Kc5.mapE ((gOf w coins).v * Kc5.SvPoly I) * Kc5.DuPoly I α).eval (algebraMap K E y)
+          Kc5.mapE ((gOf w coins).v.comp (X + 1) * Kc5.SvPoly I) * Kc5.DuPoly I α).eval (algebraMap K E y)
 
 /-- **The honest second message is consistent** off `badAlpha`: the prover's `T` data is `tdOf a b0 b` and the
 identity holds (`θ = Y³ = y3`). -/
@@ -130,12 +130,14 @@ def ScalarIface : Prop :=
       (Kc5.mapE (Kc5.cofPins P5)).eval s * (x + (Kc5.mapE (Kc5.pinPoly P5 (Kc5Deployed.stmtOf stmt))).eval s)) ∧
   (∀ s : E, rowsNextAt5 s 23 = (Kc5.mapE (Kc5.vRows1 P5)).eval s) ∧
   (∀ s : E, wAt5 s 23 23 = (Kc5.mapE (Kc5.vT' P5)).eval s) ∧
-  (ofK (point (2 ^ 23)) : E) = algebraMap K E P5.γ
+  gamma5 23 = algebraMap K E (P5.γ + 1)
 
-/-- **The revealed values** are `ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)` and `σ_u(s), σ_v(s)`. -/
+/-- **The revealed values** are `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` and `σ_u(s), σ_v(s)`; the four
+partial values are `ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`. -/
 def ValsIface : Prop :=
   ∀ (w : Secret) (coins : V5zCore.Coins5) (s : E),
-    honestVals w coins s = (Kc5.trueVals (gOf w coins) s, (Kc5.mapE sigmaU5).eval s, (Kc5.mapE sigmaV5).eval s)
+    honestVals w coins s = (Kc5.trueTriple (gOf w coins) s, (Kc5.mapE sigmaU5).eval s, (Kc5.mapE sigmaV5).eval s) ∧
+      honestVals4 w coins s = Kc5.trueVals (gOf w coins) s
 
 /-- `1 + w_k(s) ≠ 0` for `k < 23`: the coordinates `p_k` are defined. -/
 def CoordsOK (s : E) : Prop := ∀ k < 23, 1 + wAt5 s 23 k ≠ 0
@@ -144,7 +146,7 @@ def CoordsOK (s : E) : Prop := ∀ k < 23, 1 + wAt5 s 23 k ≠ 0
 def ReadWIface : Prop :=
   ∀ (w : Secret) (coins : V5zCore.Coins5) (s c0 c23 : E), CoordsOK s →
     tableEval (honestW w coins) (MaskHA.embedPoint ([c0] ++ ((coords5 s 23).drop 1).take 22 ++ [c23])) =
-      normRest5 s 23 * wRead5 c0 c23 s (honestVals w coins s).1
+      normRest5 s 23 * wRead5 c0 c23 s (honestVals4 w coins s)
 
 /-- **The index at the wiring claim's point** is its value. -/
 def ReadIndexIface : Prop :=

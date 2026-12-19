@@ -34,7 +34,7 @@ open PcsQuotient PcsQuotient.Domain
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5.ReadW
 
@@ -231,8 +231,8 @@ theorem normAll5_eq (s : E) :
 /-! ## The deployed sizes and digits -/
 
 theorem hc5_cellVars : hc5.cellVars = 24 := by
-  unfold HalfCircuit.cellVars HalfCircuit.logRows hc5 HalfCircuit.of membership finish
-  rfl
+  unfold HalfCircuit.cellVars
+  rw [show hc5.logRows = 22 from membership5_logRows]
 
 theorem stage_size {M : Type} [Scalable M] (fw : Bool) (od : List K) (k : ℕ) (a : Array M) :
     (stage fw od k a).size = a.size := by
@@ -339,25 +339,24 @@ theorem _root_.PcsQuotient5.C5.readIndexIface : ReadIndexIface := by
 it. -/
 noncomputable def half5 (A : Array K) (first : ℕ) (s : E) : E := novelEval A first 2 (((digitsOf s 23).take 23).drop 1)
 
-theorem valuesAt5_fst (c : HalfCircuit) (uC vC : Array K) (s : E) :
-    (valuesAt5 c uC vC s).1 =
-      ![novelEval uC 0 2 (((digitsOf s (c.cellVars - 1)).take (c.cellVars - 1)).drop 1) +
-          s * novelEval uC 1 2 (((digitsOf s (c.cellVars - 1)).take (c.cellVars - 1)).drop 1),
-        novelEval uC 0 2 (((digitsOf s (c.cellVars - 1)).take (c.cellVars - 1)).drop 1) +
-          (s + 1) * novelEval uC 1 2 (((digitsOf s (c.cellVars - 1)).take (c.cellVars - 1)).drop 1),
-        novelEval vC 0 2 (((digitsOf s (c.cellVars - 1)).take (c.cellVars - 1)).drop 1) +
-          s * novelEval vC 1 2 (((digitsOf s (c.cellVars - 1)).take (c.cellVars - 1)).drop 1),
-        novelEval vC 0 2 (((digitsOf s (c.cellVars - 1)).take (c.cellVars - 1)).drop 1) +
-          (s + 1) * novelEval vC 1 2 (((digitsOf s (c.cellVars - 1)).take (c.cellVars - 1)).drop 1)] :=
-  rfl
-
 theorem vals_fst (w : Secret) (coins : V5zCore.Coins5) (s : E) :
-    (honestVals w coins s).1 =
+    honestVals4 w coins s =
       ![half5 (honestUV w coins).1 0 s + s * half5 (honestUV w coins).1 1 s,
         half5 (honestUV w coins).1 0 s + (s + 1) * half5 (honestUV w coins).1 1 s,
         half5 (honestUV w coins).2 0 s + s * half5 (honestUV w coins).2 1 s,
         half5 (honestUV w coins).2 0 s + (s + 1) * half5 (honestUV w coins).2 1 s] := by
-  rw [honestVals, valuesAt5_fst, hc5_cellVars]
+  rw [honestVals4, hc5_cellVars]
+  rfl
+
+/-- The revealed triple from the four partial values: `(X, C, S) = (x₀, x₃, x₁ + x₂)`. -/
+theorem vals_fst3 (w : Secret) (coins : V5zCore.Coins5) (s : E) :
+    (honestVals w coins s).1 =
+      ![half5 (honestUV w coins).1 0 s + s * half5 (honestUV w coins).1 1 s,
+        half5 (honestUV w coins).2 0 s + (s + 1) * half5 (honestUV w coins).2 1 s,
+        (half5 (honestUV w coins).1 0 s + (s + 1) * half5 (honestUV w coins).1 1 s) +
+          (half5 (honestUV w coins).2 0 s + s * half5 (honestUV w coins).2 1 s)] := by
+  unfold honestVals valuesAt5
+  rw [hc5_cellVars]
   rfl
 
 /-- **`W` at the witness claim's point.** -/
@@ -489,8 +488,8 @@ theorem wmsg_v (a b : K[X]) : (Kc5.WMsg.mk a b).v = b := rfl
 /-- **The revealed values** are the first message's and the index's at `s`. -/
 theorem _root_.PcsQuotient5.C5.valsIface : ValsIface := by
   intro w coins s
-  refine Prod.ext ?_ (Prod.ext ?_ ?_)
-  · rw [vals_fst, Kc5.trueVals, gOf, wmsg_u, wmsg_v,
+  refine ⟨Prod.ext ?_ (Prod.ext ?_ ?_), ?_⟩
+  · rw [vals_fst3, Kc5.trueTriple, gOf, wmsg_u, wmsg_v,
       (col_vals (honestUV w coins).1 s).1, (col_vals (honestUV w coins).1 s).2,
       (col_vals (honestUV w coins).2 s).1, (col_vals (honestUV w coins).2 s).2]
   · show (honestVals w coins s).2.1 = (Kc5.mapE sigmaU5).eval s
@@ -499,6 +498,9 @@ theorem _root_.PcsQuotient5.C5.valsIface : ValsIface := by
   · show (honestVals w coins s).2.2 = (Kc5.mapE sigmaV5).eval s
     rw [vals_snd2, sigma_eval]
     rfl
+  · rw [vals_fst, Kc5.trueVals, gOf, wmsg_u, wmsg_v,
+      (col_vals (honestUV w coins).1 s).1, (col_vals (honestUV w coins).1 s).2,
+      (col_vals (honestUV w coins).2 s).1, (col_vals (honestUV w coins).2 s).2]
 
 end PcsQuotient5.C5.ReadW
 

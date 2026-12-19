@@ -142,8 +142,8 @@ end Props
 
 /-- **`good` holds at `T`'s claim point off `s ∈ K`**: what the flag needs of `good`. -/
 def GoodT (good : List E → Prop) : Prop :=
-  ∀ (stmt : Statement) (α s c0 c23 r : E) (vals : Fin 4 → E) (nU nV : E) (cl : Claims),
-    claimsAt5 hc5.logRows stmt α s c0 c23 r vals nU nV = some cl → ¬ MaskBad.InK K s → good cl.copy.point
+  ∀ (stmt : Statement) (α s t r : E) (vals : Fin 3 → E) (nU nV : E) (cl : Claims),
+    claimsAt5 hc5.logRows stmt α s t r vals nU nV = some cl → ¬ MaskBad.InK K s → good cl.copy.point
 
 /-- `K` in `E`: the image of `K` (no enumeration of `E`). -/
 def kSet : Finset E := Finset.univ.image (algebraMap K E)
@@ -173,6 +173,16 @@ theorem stageAT_id (H : Bytes → Digest) (F : KeccakState → KeccakState) (stm
   simp only [stageAT, runAt, simulateQ_bind, simulateQ_pure, simulateQ_commitmentWithH, simulateQ_queryH,
     implH_totalImpl]
   rfl
+
+/-- **`Accept5.reduce5_core` with the conic parameter `t` named** (v5c: `t` is the third challenge). -/
+theorem reduce5_core' (H : Bytes → Digest) (stmt : Statement) (index cw ct : Commitment) (s₀ s₁ s₂ : Digest)
+    (vals : Fin 3 → E) (nU nV : E)
+    (h₀ : H (label5 index stmt) = s₀) (h₁ : H (in3 s₀ (.of cw)) = s₁) (h₂ : H (in3 s₁ (.of ct)) = s₂) :
+    ∃ t r : E, reduceWith5H (m := Id) H hc5.logRows index stmt ⟨.of cw, .of ct, vals, nU, nV⟩ =
+      (claimsAt5 hc5.logRows stmt (challengeOf s₁) (challengeOf s₂) t r vals nU nV).map
+        fun claims ↦ ⟨⟨cw, ct⟩, claims⟩ :=
+  let ⟨r, h⟩ := Accept5.reduce5_core H stmt index cw ct s₀ s₁ s₂ vals nU nV h₀ h₁ h₂
+  ⟨_, r, h⟩
 
 set_option maxHeartbeats 2000000 in
 /-- **At non-degenerate challenges the flag's verdict is `false`**, on every run at a log. -/
@@ -218,10 +228,16 @@ theorem flag_false_of_look {A : Finset E} {S : E → Finset E} (hH : HonestClaim
   dsimp only at h₁ h₂ hv
   have hv' := hid _ _ hv
   simp only [flagC, runAt, simulateQ_bind, simulateQ_reduceWith5H, implH_totalImpl] at hv'
-  obtain ⟨c0, c23, r, hred⟩ := Accept5.reduce5_core Ht stmt _ _ cT.2 _ s₁ s₂
+  obtain ⟨t, r, hred⟩ := reduce5_core' Ht stmt _ _ cT.2 _ s₁ s₂
     (honestVals w coins (challengeOf s₂)).1 (honestVals w coins (challengeOf s₂)).2.1
     (honestVals w coins (challengeOf s₂)).2.2 rfl h₁ h₂
-  obtain ⟨cl, hcl', -, -, hT⟩ := hcl _ hsS c0 c23 r
+  by_cases h1 : 1 + t + challengeOf s₂ = 0
+  · rw [claimsAt5_eq_none_of h1, Option.map_none] at hred
+    simp only [proofOf5] at hv'
+    rw [hred] at hv'
+    rw [← hv']
+    rfl
+  obtain ⟨cl, hcl', -, -, hT⟩ := hcl _ hsS t r h1
   have hlen := (Accept5.claimsAt5_lengths hcl').2.2
   rw [hcl', Option.map_some] at hred
   simp only [proofOf5] at hv'
@@ -229,7 +245,7 @@ theorem flag_false_of_look {A : Finset E} {S : E → Finset E} (hH : HonestClaim
   rw [← hv']
   show badT good (honestT coins dt) cT.2 cT.2 cl.copy = false
   have hcp : clampN 28 cl.copy = cl.copy := clampN_of_le (by rw [hlen, Accept5.hc5_cellVars])
-  have hgd : good cl.copy.point := hG stmt _ _ _ _ _ _ _ _ _ hcl' hsK
+  have hgd : good cl.copy.point := hG stmt _ _ _ _ _ _ _ _ hcl' hsK
   have hl : ¬ V5zCore.tLayout.n < cl.copy.point.length := by
     rw [hlen, Accept5.hc5_cellVars, V5zCore.tLayout_n]; omega
   unfold badT BadOpen

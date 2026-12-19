@@ -38,7 +38,7 @@ noncomputable section
 section Generic
 
 variable (good : List E → Prop) (c : HalfCircuit) (stmt : Statement) (cells₀ : Array K) (rc : RunCoins)
-  (Wt : Array K) (tdF : E → Option MaskKer.TData) (Tt : MaskKer.TData → Array K) (vF : E → (Fin 4 → E) × E × E)
+  (Wt : Array K) (tdF : E → Option MaskKer.TData) (Tt : MaskKer.TData → Array K) (vF : E → (Fin 3 → E) × E × E)
   (ys : Array (Array KeccakState))
 
 /-- **`W`'s flag run after the coins**, Keccak-256 a call, `T`'s commitment simulated over `ys`. -/
@@ -333,7 +333,7 @@ theorem flagW2_of_goodW (hW : C5.WiringCheck5) {good : List E → Prop} (hG : Go
 
 /-- **`good` at the deployed `goodW`** (`claims_good`). -/
 theorem goodW_goodW : GoodW goodW := by
-  intro stmt α s c0 c23 r vals nU nV cl h hs
+  intro stmt α s t r vals nU nV cl h hs
   rw [Accept5.hc5_logRows] at h
   exact (claims_good (stmt := stmt) h hs).1
 
