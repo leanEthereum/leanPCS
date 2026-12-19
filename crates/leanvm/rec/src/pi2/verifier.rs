@@ -46,7 +46,8 @@ use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
-/// The transcript's 16-byte name.
+/// The transcript's 16-byte name: π2v7's PIOP (`docs/night/rlcvp.md`), on the circuit's rows (D8t's rows of 8,
+/// `docs/night/rd8t.md`; the IV binds the circuit's digest).
 pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v7";
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words).

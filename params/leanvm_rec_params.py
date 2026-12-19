@@ -78,7 +78,7 @@ POSITIONS_REC4 = {128: 16_413_312, 400: 16_684_592}
 CLAIM_HASH_PERMS = 6
 REST = {128: 507_744, 400: 519_232}  # free bits, packings, later blocks' XORs, E units, ports
 LOG_N = 24
-ROW = 16  # D16v: 16 positions a row, 16 fold values and xi at t
+ROW = 8  # D8t (docs/night/rd8t.md): 8 positions a row, 8 fold values and xi at t (D16v: 16)
 PORT_DEGREES = 4  # the four-limb ports' fingerprints, degree 1 in gamma: the statement, pi1's three claim hashes
 
 # pi2's commitments (PI2.md §2): W the witness, 2^24 K-words; Q: h (3N), q < 2N (6N), the pushes P (N, in K) and P's
@@ -273,7 +273,7 @@ def main():
     print(f"  pi2's stacks: W 2^{math.log2(s['W']):.2f} (list {CERTIFIED_L0[stack(s['W'])]}), Q 2^{math.log2(s['Q']):.2f}"
           f" (stack 2^{stack(s['Q'])}, list {CERTIFIED_L0[stack(s['Q'])]}), setup 2^{math.log2(s['setup']):.0f} (L = 1)")
 
-    print("\n== pi2's rounds (N = 2^24, rows of 16): bits alone and after the lists")
+    print(f"\n== pi2's rounds (N = 2^24, rows of {ROW}): bits alone and after the lists")
     lw, lq, rs = pi2_rounds()
     for label, num, union in rs:
         print(f"   {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")

@@ -54,7 +54,7 @@ fn check(plan: &WitnessPlan, recorded: &Recorded, inputs: &Inputs) {
 }
 
 #[test]
-fn replay_is_the_compilers_d16v() {
+fn replay_is_the_compilers_d8t() {
     vectors::deep(|| {
         for name in [leanvm_rec::PI1_VECTOR_128, leanvm_rec::PI1_VECTOR_400] {
             let (recorded, public, stream) = real(name);
@@ -79,7 +79,7 @@ fn replay_is_the_compilers_d16v() {
     });
 }
 
-/// The compiler's time and the replay's on the reference vector, D16v.
+/// The compiler's time and the replay's on the reference vector, D8t.
 #[test]
 #[ignore]
 fn replay_timing() {
