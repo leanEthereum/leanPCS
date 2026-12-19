@@ -169,7 +169,7 @@ theorem halfCircuit_of_sigma (c : Circuit) : (HalfCircuit.of c).sigma = paddedSi
 
 theorem paddedSigmaAgrees_of (h : PaddedSigmaAgree) : PaddedSigmaAgrees := by
   have e0 : hc5 = HalfCircuit.of (membership5 22) := rfl
-  have e : hc5.sigma = Kc5Circuit.paddedSigma (membership 22) := by
+  have e : hc5.sigma = Kc5Circuit.paddedSigma := by
     rw [e0, halfCircuit_of_sigma]
     exact h
   intro c _

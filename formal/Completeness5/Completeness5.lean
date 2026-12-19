@@ -32,7 +32,7 @@ import Completeness5.WithHash5
 /-!
 # `Completeness5`: v5z's completeness (`docs/LEAN_V5Z_PLAN.md` WP-Q)
 
-**`PcsQuotient5.completeness5_end`** (`Final.lean`): `Completeness5 (2^-166)`, the honest prover (`proveWith5` on the
+**`PcsQuotient5.completeness5_end`** (`Final.lean`): `Completeness5 (2^-143)` (2^-166 before the conic third challenge, `Grinding5`), the honest prover (`proveWith5` on the
 deployed half circuit, uniform coins) rejected by the verifier with probability at most `2^-166` in the random
 permutation model, given the evaluated check `WiringCheck5` (`lake exe membership-v5z-wiring-check`: the `b`
 correction's denominator is a nonzero quadratic in `α`) and Soundness5's `PaddedSigmaAgree`.

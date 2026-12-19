@@ -79,8 +79,13 @@ namespace PcsQuotient5
 /-- **The deployed half circuit**: v5c's membership circuit (`2^22` rows, `membership5`) with its padded wiring. -/
 def hc5 : HalfCircuit := HalfCircuit.of (membership5 logRows)
 
-/-- The circuit's cells of a secret (the padding rows are the prover's to fill). -/
-def cellsOf5 (w : Secret) : Array K := (membership5 logRows).cells (membershipInputs w)
+/-- The circuit's cells of a secret (the padding rows are the prover's to fill): v5c's circuit `membership5` has
+today's cells but for the `Y` cells `37`, `41` (`0`) and the `V` cells `39`, `43` (`1`, `3`) of anchors `9`, `10`
+(`Kc5Circuit.cells5`); written here as that patch of today's cells. **Not proved equal to
+`(membership5 logRows).cells`** (a fold argument over the circuit's `2^22` rows, left open). -/
+def cellsOf5 (w : Secret) : Array K :=
+  ((membership logRows).cells (membershipInputs w)).mapIdx fun i v ↦
+    if i = 37 ∨ i = 41 then 0 else if i = 39 then 1 else if i = 43 then three else v
 
 section With
 
