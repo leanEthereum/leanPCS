@@ -79,3 +79,7 @@ theorem claim7_iff {scale Cn Cd A B wm t α σ' κ' v0 H q0 q1 G : F} (hscale : 
   exact (mul_right_inj' hk).trans eq_comm
 
 end RecPiop
+
+/-- info: 'RecPiop.claim7_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecPiop.claim7_iff

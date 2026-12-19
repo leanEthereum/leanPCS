@@ -359,3 +359,19 @@ end RecCompose
 /-- info: 'RecCompose.pi2Bound7_le_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RecCompose.pi2Bound7_le_bits
+
+/-- info: 'RecCompose.pi2Extraction7_of_layers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCompose.pi2Extraction7_of_layers
+
+/-- info: 'RecCompose.pi2Extraction7_sat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCompose.pi2Extraction7_sat
+
+/-- info: 'RecCompose.hbind7_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCompose.hbind7_of
+
+/-- info: 'RecCompose.pi2_rounds_le7' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCompose.pi2_rounds_le7
