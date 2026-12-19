@@ -20,7 +20,7 @@ x86-64-v3 + GFNI + VPCLMULQDQ-256.
 |---|---|---|---:|---|---|---|
 | 1 | **Rows of 8 in π2 (D8v) at `N = 2^25`**: 8 fold values instead of 16 | rec | **67,936 → 56,353 (−11,583, −17.0%)** at equal execution; the standard then binds, so each 1K of extra execution costs 1K | π2 about 2× (pipeline +1.1–1.3 s on AVX-512, about +3 s on AVX2); `Q` at `2^28.6` words: memory needs `Q`'s low-memory commit | medium: the fit at `2^25` (estimate 87–99%) | rgas + rprov |
 | 2 | **Execution once the floor stops binding**: every design that cuts more than ~158 B (recursion) / ~119 B (membership) of calldata makes the *standard* bind, and then π2's 34K of execution is the lever, 1:1 | both | idea 1 + 705; ideas 1 + 3 + up to 3,217 | none | low | rgas |
-| 3 | **One claim on `Q`** (no committed `P`, `d_push` from `P_v`, `q` below `4N`, 32 slots): one claim and `s` fewer | rec | −5,096 alone; with 1: **50,552–53,769 (−20.9% to −25.6%)** | `Q`'s stack `2^29` (15 nonzero slots of `N` against 12 today): its hashing doubles | **high**: the obvious layout is unsound (§2.2); needs a new layout lemma | rgas |
+| 3 | **One claim on `Q`** (no committed `P`, `d_push` from `P_v`, `q` below `4N`, 32 slots): one claim and `s` fewer | rec | −5,096 alone; with 1: **50,552–53,769 (−20.9% to −25.6%)** | `Q`'s stack `2^30` (64 slots, 15 nonzero): its hashing ×4, +1–1.5 s | **high**: the 32-slot layout is unsound (§2.2); the 64-slot one needs a lemma | rgas |
 | 4 | **Full-domain v5z** (the superseded algebra with v5z's masks and padding rows): 4 revealed values instead of 6 | memb | **37,312 → 34,240 (−3,072, −8.2%)** = this family's floor but 64 | `T` with its kernel masks at `2^29` (data on 40 lanes > 32): prover +50–70% | medium (ZK lemmas to redo) | mgas (decide with mprov) |
 | 5 | **Find the PCS frame by a scan** (no index byte): `FRAMEPARAM` over the frames, execution nearly free while the floor binds | both | −64 each | none | low | mgas, rgas |
 
@@ -128,10 +128,14 @@ because `P` is committed (PI2.md §9). Without `P` (π2v1's `d_push = α + P_v +
 **The obstacle (a negative result for the obvious layout).** A claim is a rank-one weight on the slot bits. Four digits
 of ratio `Z_V` need two slot bits of ratios `(Z_V, Z_V^2)`, so the other half of the cube, where `H` sits, weighs
 `{1, Z_V, Z_V^2, Z_V^3}`: `H` has a neighbour `G_1` weighted `Z_V` against it, and PI2.md §7's negative control applies
-verbatim (`H = x h + σ Z_V`, `G_1 = σ` passes a dishonest port). The layouts to try: `H` placed where its neighbours
-carry `x^2 Z_V^3` as in π2v4 (a third ratio carrying `t`), or a digit coordinate in the limb dimension. **Open; do not
-start before the layout lemma is written down.** Prover: `Q`'s hashing doubles (`2^24` leaves of 512 B instead of
-`2^23`), +0.3–0.4 s on AVX-512 (estimate).
+verbatim (`H = x h + σ Z_V`, `G_1 = σ` passes a dishonest port). The cure is π2v4's: every neighbour of `H` must be a
+digit (weight `a Z^k`, `a ∝ t`), so that the free slots weigh `a^2 Z^k` (an `x^2` factor, as π2v4's `G` at `x^2 Z^3`).
+With `H` at `000` and ratios `(a, aZ, aZ^2)` only three digits are neighbours, and the fourth weight `aZ^3` is no
+monomial of the cube (`a^2 Z`, `a^2 Z^2`, `a^2 Z^3`, `a^3 Z^3`). **Four slot bits** do it (`H` at `0000`, ratios
+`(a, aZ, aZ^2, aZ^3)`, every other slot `a^{≥2}`), at 64 slots: `Q`'s stack `2^30` words, its tree `2^25` leaves of
+512 B, four times today's hashing (about +1–1.5 s on AVX-512, estimate) and its memory. **Open, and costly: do not
+start before the layout lemma (the `x^2` factor's sufficiency, PI2.md §7 steps 5–6) is written and the 64-slot
+commit's cost is measured.**
 
 ### 2.3 Idea 2: execution, once the floor stops binding
 
