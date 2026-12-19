@@ -242,18 +242,20 @@ structure Pi2Tables7 (D : RecDeployment) (C : Pi2Circuits D) {r : ℕ} (Fa : Pi2
 /-- **The copy argument's binding** (π2v7, the hazard bookkeeping `Σ_j d_j = 4`): a port's limbs that are not the public ones agree on at most `d_j` of the `γ`s
 (`0` for three limbs, `1` for four), the witness's limbs in `K`: the fingerprints are affine in `γ`, and they agree at every
 `γ` only at the public limbs (`Pi2Facts.pub_canon`). -/
-theorem hbind7_of {hold : RecSetupRoots → Inputs E → Stk → Stk → Prop} {r : ℕ} (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r)
-    (T : Pi2Tables7 D C Fa hold)
+theorem hbindM_of {r : ℕ} (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r)
+    (model : ∀ roots, RecPiop.Model7 (C.G roots) pi2Omega Stk)
+    (hwit : ∀ roots (c : Stk), ∀ i < (C.G roots).N,
+      ((model roots).wP c).eval (pi2Omega i) = ofK (witnessOfStk D roots c i))
     (roots : RecSetupRoots)
     (s : Pi2St) (c : Stk) :
     ∀ j < (C.G roots).nP,
-      (C.G roots).limbVals (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) j ≠ Fa.pubOf roots s.2 j →
-      (univ.filter fun γ : E ↦ (C.G roots).push (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) γ
+      (C.G roots).limbVals (fun i ↦ ((model roots).wP c).eval (pi2Omega i)) j ≠ Fa.pubOf roots s.2 j →
+      (univ.filter fun γ : E ↦ (C.G roots).push (fun i ↦ ((model roots).wP c).eval (pi2Omega i)) γ
         ((C.G roots).port j) = (C.G roots).pubFp γ (Fa.pubOf roots s.2) j).card ≤ C.d roots j := by
   intro j hj hne
   have hV := Fa.valid roots
   have hl := limbs_toPiop (C.compile_okAt roots.pi1) hj
-  have hwK : ∀ x ∈ (C.G roots).limbVals (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) j, x ∈ subK := by
+  have hwK : ∀ x ∈ (C.G roots).limbVals (fun i ↦ ((model roots).wP c).eval (pi2Omega i)) j, x ∈ subK := by
     intro x hx
     unfold RecPiop.Circuit.limbVals at hx
     obtain ⟨l, hl', rfl⟩ := List.mem_map.mp hx
@@ -269,13 +271,13 @@ theorem hbind7_of {hold : RecSetupRoots → Inputs E → Stk → Stk → Prop} {
       | forward => rw [hr] at hl'; simp at hl'
       | expr p => rw [hr] at hl'; simp at hl'
     simp only
-    rw [T.witness_eval roots c _ hlt]
+    rw [hwit roots c _ hlt]
     exact RingHom.mem_fieldRange.mpr ⟨_, rfl⟩
   have hpl := Fa.pub_len roots s.2 j hj
-  have hul : ((C.G roots).limbVals (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) j).length =
+  have hul : ((C.G roots).limbVals (fun i ↦ ((model roots).wP c).eval (pi2Omega i)) j).length =
       ((C.G roots).limbs j).length := by rw [RecPiop.Circuit.limbVals, List.length_map]
   have hcan := Fa.pub_canon roots s.2 j hj _ hul hwK
-  have hpush := fun γ ↦ RecPiop.Circuit.push_port hV hj (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) γ
+  have hpush := fun γ ↦ RecPiop.Circuit.push_port hV hj (fun i ↦ ((model roots).wP c).eval (pi2Omega i)) γ
   unfold Pi2Circuits.d
   rcases source_limbs ((C.compiled roots.pi1).circuit.ports.getD j default).source with h3 | h4
   · have e3 : List.range 3 = [0, 1, 2] := rfl
@@ -298,7 +300,7 @@ theorem hbind7_of {hold : RecSetupRoots → Inputs E → Stk → Stk → Prop} {
     rw [ite_eq_left h4]
     -- an affine function of `γ`, not zero (else every `γ` agrees): at most one root
     by_cases hall : ∀ γ, RecPiop.fpList ((C.G roots).limbs j) γ
-        ((C.G roots).limbVals (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) j) =
+        ((C.G roots).limbVals (fun i ↦ ((model roots).wP c).eval (pi2Omega i)) j) =
         (C.G roots).pubFp γ (Fa.pubOf roots s.2) j
     · exact absurd (hcan hall) hne
     · rw [not_forall] at hall
@@ -329,6 +331,15 @@ theorem hbind7_of {hold : RecSetupRoots → Inputs E → Stk → Stk → Prop} {
           field_simp
           linear_combination hγ.2
 
+
+
+theorem hbind7_of {hold : RecSetupRoots → Inputs E → Stk → Stk → Prop} {r : ℕ} (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r)
+    (T : Pi2Tables7 D C Fa hold) (roots : RecSetupRoots) (s : Pi2St) (c : Stk) :
+    ∀ j < (C.G roots).nP,
+      (C.G roots).limbVals (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) j ≠ Fa.pubOf roots s.2 j →
+      (univ.filter fun γ : E ↦ (C.G roots).push (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) γ
+        ((C.G roots).port j) = (C.G roots).pubFp γ (Fa.pubOf roots s.2) j).card ≤ C.d roots j :=
+  hbindM_of C Fa T.model T.witness_eval roots s c
 
 /-! ## The protocol -/
 
