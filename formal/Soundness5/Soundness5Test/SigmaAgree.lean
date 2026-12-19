@@ -11,8 +11,8 @@ where they differ, and exits `0` when they are equal.
 open PcsQuotient PcsQuotient5
 
 def main : IO UInt32 := do
-  let a := paddedSigma (membership 22)
-  let b := Kc5Circuit.paddedSigma (membership 22)
+  let a := paddedSigma (membership5 22)
+  let b := Kc5Circuit.paddedSigma (membership5 22)
   IO.println s!"sizes {a.size} {b.size}"
   let diff := (List.range (max a.size b.size)).find? fun i ↦ a.getD i 0 != b.getD i 0
   IO.println s!"first difference: {diff}"
