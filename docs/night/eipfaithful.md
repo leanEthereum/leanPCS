@@ -156,3 +156,81 @@ hashed. The statement `pcs_statement` is a hash of the claims, which the block s
 constants, and the ending (`pcs_statement` returned, compared by the verifier; the block's `pcsOpen` becomes "the
 statement is `pcs_statement` of true claims", with `h40`'s collision resistance in the model). `graph5_lean_is_current`
 is ignored (`lean5.rs` still renders the graph in `Evm5`'s form); `v5z_statement_vectors` writes v5d's streams.
+
+## 7. The recursion: π2v10 (`eiprec`)
+
+π2 is the PIOP contract of a leanPCS proof frame. π1 is unchanged (its PIOP, proof, commitments and claims).
+
+**The frame.** `key = piop` (π2's contract's 20-byte address; `piop_key` empty: the setup's commitment and the IV are
+constants of the code; `pi2::verifier::KEY_BYTES`, the one constant to change for a 32-byte key), `msg` = π1's public
+input (32 bytes): the resolved claim `0x14 ‖ 0x20 ‖ piop ‖ public input` (54 bytes, `verifier::resolved_claim`). The
+contract's input is `claim ‖ transcript`; its entry reverts on another length, on value, or on lengths other than
+`20, 32`. The transcript (464 B at 128 and 400 signatures): **π1's three claim hashes** `h40("leanPCS-claim", c_i)`
+(120 B), then π2v9's stream (`W`'s and `Q`'s commitments, the 8 fold values, `σ(t)`). It returns the statement
+(`Ending::Statement`, the three hashes `given` from calldata, then π2's three claims packed and hashed).
+
+**The circuit.** π2's circuit hashes each of π1's three claims on its own, the tag first (`Sponge::k320` of
+`"leanPCS-claim" ‖ claim`: 751, 727 and 655 bytes at 128 signatures, 6 + 6 + 5 blocks, 20 Keccak-f), into three
+five-limb ports `ClaimHash(0..3)` (π2v9: one port, `K320` of the list). Positions used of `2^24`: **95.5%** at 128
+signatures (16,024,504; π2v9 93.3%) and **97.1%** at 400 (16,288,088; π2v9 94.9%): three more Keccak-f than π2v9's
+list (each claim's hash ends in a partial block), π2v8's count.
+
+**The transcript** `leanvm-rec-pi2v10` (IV tag `leanvm-rec-iv-v4`): seed `keccak256(NAME ‖ IV ‖ resolved claim)`, so
+the claim (both lengths, the key, π1's public input, which π2's statement port reads) is absorbed before any
+challenge; the claim hashes are the stream's first reads (`Read::Hash`, five big-endian words each), absorbed with the
+first challenge. `verifier::statement` is the Rust side: `pcs_statement` of the stream's hashes, then of the claims the
+contract encodes (π1's the circuit does not hash, then π2's three).
+
+**Gas** (`real_end_to_end`, `real_gas`, h6, 2026-12-19; one proof frame, without per-transaction and per-frame costs):
+
+| | π2v9 (listhash: two frames of claims) | **π2v10 (one proof frame)** |
+|---|---:|---:|
+| bytes | 377 calldata + 82 frames = 459 | **558** frame data (claim 54, statement 40, transcript 464) |
+| execution | 19,416 | PIOP **21,698**; `limits.execution` 24,298 (+ `COLD_ACCOUNT_ACCESS`) |
+| PCS gas | 5,000 | 5,000 (`PCS_GAS`) |
+| standard | 31,724 | 37,998 |
+| floor (paid) | **34,376** | **40,712** = 64 · 558 + 5,000 |
+| at 400 signatures | 34,376 | **40,712** (PIOP 22,366, standard 38,666) |
+| contract code | 8,624 B | 9,693 B (10,010 at 400) |
+
++6,336 gas, all of it bytes (+99 B at the floor): the transcript's 120 B of claim hashes (the draft's statement must
+hash π1's claims, which only the circuit computes), the claim's 54 B instead of the public input's 32 and the index
+byte, the statement's 40 B, less the two frames' 82 B. The PIOP's +2,282 execution (the claims packed and hashed with
+their tags, the statement hashed) stays under the floor. With the dropped-claim fallback (`F`'s claim encoded by the
+contract): 782 B, **55,048** (PIOP 22,201).
+
+**Soundness.** The contract returns `S = h40("leanPCS-statement", H_1 ‖ H_2 ‖ H_3 ‖ h(c_4) ‖ h(c_5) ‖ h(c_6))`, `H_i`
+the transcript's hashes, `c_4..c_6` π2's claims (`h = h40("leanPCS-claim", ·)`); `LEANPCS_VERIFIER` accepts iff the
+frame's statement is `S`, and the block proves `S = pcs_statement(L)` for a list `L` of claims that hold. Off an `h40`
+collision (both hashes are `K320`-shaped, 320 bits: `Q² / 2^321`, **160 bits** as collisions), `L = (c'_1, c'_2,
+c'_3, c_4, c_5, c_6)` with `h(c'_i) = H_i`: π2's three claims hold, so (π2's knowledge soundness, unchanged: its
+rounds are π2v9's, the copy argument's `(2N + 2J + 1)/2^192` with two more ports) π2's circuit is satisfied with the
+public ports `ClaimHash(i) = H_i`, i.e. `H_i = h(c_i)` for π1's claims `c_i` as π1's verifier (recorded in the
+circuit) leaves them on the statement port's public input; off a second collision `c'_i = c_i`, so π1's claims hold
+and π1 is sound. The `H_i` and the public input are bound before the first challenge (the seed hashes the claim; the
+hashes are read before `α`), as π2v9's frame word was. **π2 stays at 148.2 bits** as `Q/ε`, the recursion at
+π1-rec4's **139.61**. The order is the draft's: a reordered, shortened or extended list is another statement. The
+contract is pure (no storage: the setup's root and answer are code constants), its result independent of its gas.
+The key is absorbed, not compared with `ADDRESS` (the verifier selected the code by it; another address with the same
+code is another `piop_id`). `msg` is explicit, so the frame binds no transaction: what a consumer authorizes must be in
+π1's public input (the draft's "An explicit message is not tied to its transaction").
+
+**Tests.** `pi2.rs` (synthetic circuits): contract = Rust verifier word for word (parity), the statement of the
+honest proof, every byte of the resolved claim and calldata cut or extended rejected. `pi2_real.rs`
+(`real_end_to_end` at 128 and 400, `dropped_claim_end_to_end`): the transcript's hashes are the vector's claims';
+the contract's statement = the Rust verifier's = `pcs_statement` of the six claims the openings prove (π2's three
+verified by `lean_pcs_verifier`, `evm_link::frame::block_proves`; one changed fails); `LEANPCS_VERIFIER` accepts the
+frame with exactly its `limits.execution`, not one less; claims swapped, changed (value, point, answer, root bytes),
+missing or appended give another statement; every calldata byte flipped at bits 0 and 7 gives no honest statement;
+the frame's 40 statement bytes, cuts, claim lengths (52/32, 20/33, 20/64, 60/32), a zero key and another PIOP address
+rejected. `circuit.rs`: each claim hash flipped, untagged (π2v9's `K320` of the claim) or two swapped fail the
+circuit's public side; `circuit_audit.rs` (`audit_rec4_128`): the hashes are `h40` of independent encodings on real,
+flipped and random streams; `review_recursion.rs` (`false_statements_end_to_end`): every false statement leaves a false
+claim on `Q`, a changed claim hash included. Pins re-taken (π2's stream, roots, openings, bytecode, gas).
+
+**Prover** (h2, AVX2, 8 P-cores): see below (the pipeline A/B against π2v9).
+
+**For the Lean** (not edited): `RecCircuit`'s compiler hashes each claim with the tag into its own port;
+`Read::Frame` becomes `Read::Hash` (in the stream); the seed hashes `"leanvm-rec-pi2v10" ‖ IV ‖ resolved claim`;
+`RecCompose`'s collision adversary is on `h40` (claims and statement). `Data8.lean` and `lean_pi2_prover`'s vectors
+(now with a `CLAIM` line) are stale (ignored checks, noted in the tests).

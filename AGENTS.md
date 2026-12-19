@@ -31,9 +31,13 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     [`docs/night/rlcvp.md`](docs/night/rlcvp.md): one claim on `Q`, no `P`, `q_P`, `β`), a constant-free circuit and a
     setup committing `σ` alone ([`docs/night/rgas2.md`](docs/night/rgas2.md)), Keccak-f in rows of 8 (**D8t**,
     [`docs/night/rd8t.md`](docs/night/rd8t.md): eight fold values at `t` instead of sixteen), and since the list hash
-    **π2v9** (π1's three claims hashed in π2's circuit as one list, two frames: below); transcript
-    `leanvm-rec-pi2v9`, IV tag `leanvm-rec-iv-v4`, six claims (π1's 3, π2's 3), 377 B of calldata, **34,376 gas**
-    (π2v8: 50,552). π2v5 (D16v, 593 B, 67,936 gas) is history.
+    **π2v9** (π1's three claims hashed in π2's circuit as one list, two frames: below; 377 B of calldata, 34,376 gas),
+    and since the proof-frame model **π2v10** ([`docs/night/eipfaithful.md`](docs/night/eipfaithful.md) §7): π2's
+    contract is the PIOP of a leanPCS proof frame, its input the resolved claim (`20 ‖ 32 ‖ piop ‖ π1's public
+    input`) and the transcript (π1's three claim hashes `h40("leanPCS-claim", c)`, computed in π2's circuit, then
+    π2v9's stream), returning `pcs_statement` of the six claims; transcript `leanvm-rec-pi2v10`, IV tag
+    `leanvm-rec-iv-v4`; one proof frame of 558 B, **40,712 gas** (π2v8: 50,552). π2v5 (D16v, 593 B, 67,936 gas) is
+    history.
   - **A frame of PCS claims declares a list** (2026-12-19, [`docs/night/listhash.md`](docs/night/listhash.md); the EIP
     draft not yet updated): one 40-byte payload a frame, `K320(claim_1 ‖ … ‖ claim_k)` of the claims' encodings
     concatenated, the frame exactly `1 + 40` bytes; the PCS gas a flat 5,000 a transaction with claims (no 1,000 a
@@ -163,13 +167,15 @@ are **leanPCS**'s (`pcs_claim::lean_pcs`: 40-byte roots, `K320` frame payloads; 
   `KECCAK.md`, `PROVER.md`).
 - `crates/leanvm/rec` (π2): a univariate SNARK of π1-rec4's verifier (`leanvm_rec::PI1`) minus its openings: the
   recorded verifier compiled into π2's circuit (`circuit`, D8t: rows of 8, Keccak-f in `keccak8`, `2^24` positions,
-  93.3% used at 128 signatures; no constant column, the ones a region's constant formula; π1's three claims hashed in
-  it; the witness replayed per proof from a plan made once per circuit, `circuit::plan`; D16v's `keccak16` removed),
-  π2's PIOP (π2v9, transcript `leanvm-rec-pi2v9`: π2v8's, the linear copy argument with virtual pushes, one claim on
-  `Q`, the setup `σ` alone, its frame word the list hash; the Lean states π2v4 on version 1 with `leanvm-rec-pi2v4`,
-  and π2v7's PIOP) and its contract (`pi2`), which runs π2's verifier, reads the payload of frame `i` (the calldata's
-  last byte), `K320` of π1's three claims' list, which π2's circuit computes, and checks π2's three claims declared
-  as the list of frame `i + 1` (each frame exactly `1 + 40` bytes; `docs/night/listhash.md`).
+  95.5% used at 128 signatures; no constant column, the ones a region's constant formula; π1's three claims hashed in
+  it, each `h40("leanPCS-claim", c)` into its own port; the witness replayed per proof from a plan made once per
+  circuit, `circuit::plan`; D16v's `keccak16` removed), π2's PIOP (π2v10, transcript `leanvm-rec-pi2v10`: π2v8's, the
+  linear copy argument with virtual pushes, one claim on `Q`, the setup `σ` alone, seeded by the proof frame's
+  resolved claim, the claim hashes the stream's first reads; the Lean states π2v4 on version 1 with
+  `leanvm-rec-pi2v4`, and π2v7's PIOP) and its contract (`pi2`), the PIOP contract of a leanPCS proof frame: it runs
+  π2's verifier on `resolved claim ‖ transcript` in the pure context and returns `pcs_statement` of π1's three claims
+  (their hashes from the transcript) and π2's three (packed and hashed), which `LEANPCS_VERIFIER` compares with the
+  frame's statement (`docs/night/eipfaithful.md` §7).
   The pipeline (`tests/pipeline.rs`) runs in a low-memory mode by default (`Memory::Low`: `Q` committed in parts, on
   sub-cosets, trimmed trees, the big-buffer arena). Design: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md),
   [`PI2.md`](docs/leanvm/rec/PI2.md).
@@ -221,6 +227,12 @@ are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s).
 | With the frame and the PCS gas | **27,656** (one frame of 41 B, the three claims' list; 5,000; floor-bound: 64 · (313 + 41) + 5,000; standard 26,729); 35,776 before the list hash | **34,376** (two frames of 41 B: π1's list, π2's; 5,000; floor-bound: 64 · (377 + 82) + 5,000; standard 31,724); 50,552 before the list hash |
 | Deployment | 4,812 B of code, 1,138,067 gas | one contract, 8,624 B of code (8,764 B at 400 signatures) |
 
+- **The recursion π2v10, the EIP draft's proof frame** (2026-12-19, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md)
+  §7; the table's recursion calldata and gas rows are π2v9's in the frame-of-claims model): one proof frame of **558 B**
+  (claim 54: lengths 2, key 20, msg π1's public input 32; statement 40; transcript 464: π1's three claim hashes 120,
+  π2's stream 344), PIOP execution 21,698 in the pure context (22,366 at 400 signatures), `limits.execution` 24,298,
+  standard 37,998, floor **40,712** = 64 · 558 + 5,000 (paid; the same at 400); code 9,693 B. π2's circuit fills 95.5%
+  of `2^24` at 128 signatures, 97.1% at 400 (each claim hashed on its own, with the tag: 20 Keccak-f, π2v9's list 17).
 - **Membership v5d, the EIP draft's proof frame** (2026-12-19, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md);
   the table's membership calldata and gas rows are v5c's in the frame-of-claims model): one proof frame of **374 B**
   (claim 86: lengths 2, key 20, msg `y ‖ root` 64; statement 40; transcript 248), PIOP execution 12,055 in the pure
