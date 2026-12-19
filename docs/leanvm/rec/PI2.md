@@ -4,7 +4,8 @@
 
 π2 proves that π1's recorded verifier (the Keccak VM's π1-rec4, `SPEC-REC.md` §1) accepts and outputs its PCS claims.
 Its circuit is `SPEC-REC.md` §10's (in D8t's rows of 8 since 2026-12-19, §2.4 there); this file is its PIOP. **The
-deployed PIOP is π2v8** (transcript `leanvm-rec-pi2v8`, `pi2::verifier::NAME`, 2026-12-19): §"π2v8" below states it
+deployed PIOP is π2v9** (transcript `leanvm-rec-pi2v9`, `pi2::verifier::NAME`, 2026-12-19: π2v8's with π1's claims
+hashed as one list, §"π2v9"); §"π2v8" below states π2v8
 and its figures, from the night's design notes [`docs/night/rlcvp.md`](../../night/rlcvp.md) (π2v7, the linear copy
 argument with virtual pushes), [`docs/night/rgas2.md`](../../night/rgas2.md) (π2v8: no setup constant) and
 [`docs/night/rd8t.md`](../../night/rd8t.md) (D8t). The sections after it (§0–§10) describe **π2v5** (superseded
@@ -33,7 +34,30 @@ LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ign
 cargo test --release -p leanvm_rec --test pi2 -- --ignored --nocapture gas_report               # the synthetic target shapes
 ```
 
-## π2v8, the deployed PIOP (2026-12-19)
+## π2v9, deployed (2026-12-19): π1's claims as one list, two frames
+
+π2v8's PIOP, unchanged but for its frame word ([`docs/night/listhash.md`](../../night/listhash.md)): a frame of PCS
+claims now declares a **list** of claims by one payload, `K320` of their encodings concatenated, and the PCS gas is a
+flat 5,000 a transaction. π2's circuit hashes π1's three claims' encodings as **one message** into one five-limb port
+(`Source::ClaimHash(0)`, three before; 124 Keccak-f instead of 127; 93.3% of `2^24` used at 128 signatures, 94.9% at
+400), the contract reads it from frame `i` (the calldata's last byte; `Read::Frame(0)`, the seed's one frame word) and
+checks π2's three claims as the list of frame `i + 1`, packed and hashed by `evm_link`; each frame exactly `1 + 40`
+bytes. Transcript `leanvm-rec-pi2v9`. Results (128 signatures; at 400 the same total):
+
+| | π2v8 | **π2v9** |
+|---|---:|---:|
+| frames | 241 B (1 + 6 · 40) | **82 B** (2 · (1 + 40)) |
+| PCS gas | 11,000 | **5,000** |
+| execution | 21,932 | **19,416** (19,712 at 400) |
+| with the frames and the PCS gas | 50,552 | **34,376** (the floor: `64 · (377 + 82) + 5,000`; standard 31,724) |
+| contract code | 9,936 B | **8,624 B** (8,764 at 400) |
+| selector pairs | 119 (128 at 400) | **94** (98 at 400) |
+
+The soundness is π2v8's (148.20 bits; the copy argument's ports `J` fewer), the list's binding `K320`'s collision
+resistance at 160 bits. A shape that hashes fewer of π1's claims puts the others in frame `i + 1`'s list, before π2's
+three; one hashing none has one frame of all six. The sections below state π2v8 (and π2v5) as they were.
+
+## π2v8, the deployed PIOP before π2v9 (2026-12-19)
 
 Notation as below: `N = 2^m` positions (`m = 24`) on the Cantor subspace `V = V_m`, position `i` at `ω_i`, rows of
 `2^r` positions (`r = 3`, D8t); `Z = w_m`; `E = GF(2^192) ⊃ K = GF(2^64)`.

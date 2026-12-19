@@ -17,7 +17,8 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     [`docs/night/mgas.md`](docs/night/mgas.md)): v5z (the half domain, three claims on two commitments and the
     circuit's, **zero knowledge over plain WHIR** by masked layouts of `W` and `T` and random padding rows) with the
     copy argument's slot shifted so that three row values are revealed (`X, C, V + Y`, bound by one claim on a conic)
-    instead of four: transcript `membership-v5c`, 313 B of calldata, 35,776 gas. Its masked layouts are **pruned**
+    instead of four: transcript `membership-v5c`, 313 B of calldata, **27,656 gas** (35,776 before the list hash, below).
+    Its masked layouts are **pruned**
     ([`docs/night/mmask.md`](docs/night/mmask.md): `W` 42 lanes of 64 nonzero, `T` 35; the proof format unchanged).
     On leanPCS as [`docs/membership/V5Z160.md`](docs/membership/V5Z160.md) has it. Its statement (the Merkle tree)
     and its own transcript stay Keccak-256, 128-bit. v5z (337 B, 37,312 gas) is history.
@@ -26,11 +27,17 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     ([`docs/leanvm/rec/PI2.md`](docs/leanvm/rec/PI2.md), "π2v8"): the linear copy argument with virtual pushes (LC-VP,
     [`docs/night/rlcvp.md`](docs/night/rlcvp.md): one claim on `Q`, no `P`, `q_P`, `β`), a constant-free circuit and a
     setup committing `σ` alone ([`docs/night/rgas2.md`](docs/night/rgas2.md)), Keccak-f in rows of 8 (**D8t**,
-    [`docs/night/rd8t.md`](docs/night/rd8t.md): eight fold values at `t` instead of sixteen); transcript
-    `leanvm-rec-pi2v8`, IV tag `leanvm-rec-iv-v4`, six claims (π1's 3, π2's 3), 377 B of calldata, 50,552 gas. π2v5
-    (D16v, 593 B, 67,936 gas) is history.
-  - **Both contracts** end their calldata with the index of the frame of PCS claims (one transaction may carry several
-    proofs, each naming its own frame) and check that frame's exact length, `1 + 40 · payloads`
+    [`docs/night/rd8t.md`](docs/night/rd8t.md): eight fold values at `t` instead of sixteen), and since the list hash
+    **π2v9** (π1's three claims hashed in π2's circuit as one list, two frames: below); transcript
+    `leanvm-rec-pi2v9`, IV tag `leanvm-rec-iv-v4`, six claims (π1's 3, π2's 3), 377 B of calldata, **34,376 gas**
+    (π2v8: 50,552). π2v5 (D16v, 593 B, 67,936 gas) is history.
+  - **A frame of PCS claims declares a list** (2026-12-19, [`docs/night/listhash.md`](docs/night/listhash.md); the EIP
+    draft not yet updated): one 40-byte payload a frame, `K320(claim_1 ‖ … ‖ claim_k)` of the claims' encodings
+    concatenated, the frame exactly `1 + 40` bytes; the PCS gas a flat 5,000 a transaction with claims (no 1,000 a
+    claim). Membership: one frame, its three claims' list. The recursion: two frames, `i` (π1's three claims' list,
+    hashed in π2's circuit, which the contract reads into the seed) and `i + 1` (π2's three, hashed by the contract).
+  - **Both contracts** end their calldata with the index of the (first) frame of PCS claims (one transaction may carry
+    several proofs, each naming its own frames) and check each frame's exact length, `1 + 40`
     ([`docs/night/fscan.md`](docs/night/fscan.md): the night's frame scan, which dropped the index byte, was reverted).
   - **The provers** (the same proofs byte for byte): the global allocator `crates/prover_alloc` (jemalloc and a
     first-fit arena for the big buffers), trimmed Merkle trees, the recursion's low-memory mode (the default) and AVX2 +
@@ -98,19 +105,20 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
   ([`docs/membership/V5Z_HIDING.md`](docs/membership/V5Z_HIDING.md) §0). The price against the superseded protocol: one
   more revealed element (+1,536 gas; v5z had two) and `W` at `2^26` instead of `2^24`. Each masked commitment is
   opened once (Security notes).
-- **The frame's exact length is checked** (`evm_link::pcs_frame_check`: `FRAMEPARAM(frame, 0x04) = 1 + 40 ·
-  payloads`). `FRAMEDATALOAD` pads with zeros, so without it a frame cut inside its last payload, or with trailing
-  bytes, would pass when the missing bytes are zero ([`docs/night/fscan.md`](docs/night/fscan.md)); the EIP draft
+- **The frame's exact length is checked** (`evm_link::pcs_frame_check`: `FRAMEPARAM(frame, 0x04) = 1 + 40`, one
+  payload a frame since the list hash). `FRAMEDATALOAD` pads with zeros, so without it a frame cut inside its payload,
+  or with trailing bytes, would pass when the missing bytes are zero ([`docs/night/fscan.md`](docs/night/fscan.md)); the EIP draft
   allows no trailing data.
 
 ## Where things are (`crates/`)
 
 Both lines' PIOPs use Keccak-256 Fiat–Shamir (the openings, leanPCS's transcript), and both contracts check that their transaction declares their claims, as the
-EIP draft has it: a claim's payload in the transaction's frame of PCS claims (an EIP-8288 dependency verification
-frame of scheme `PCS_SCHEME`), which the contract reads with EIP-8141's `FRAMEPARAM` and `FRAMEDATALOAD`, the frame's
-index being the last byte of calldata. Every commitment and opening is a PCS claim (`crates/pcs_claim`: a root and an
+EIP draft has it (as changed 2026-12-19, [`docs/night/listhash.md`](docs/night/listhash.md)): the list of its claims
+as the one payload, `K320` of their encodings concatenated, of a frame of PCS claims (an EIP-8288 dependency
+verification frame of scheme `PCS_SCHEME`), which the contract reads with EIP-8141's `FRAMEPARAM` and `FRAMEDATALOAD`,
+the frame's index being the last byte of calldata. Every commitment and opening is a PCS claim (`crates/pcs_claim`: a root and an
 out-of-domain answer, one point per claim, one opening per claim), **leanPCS**'s in both lines (`pcs_claim::lean_pcs`,
-40-byte roots, payload `K320(claim)`, `evm_link::declared_lean_claims`). PCS claim version 1 (32-byte roots, payload
+40-byte roots, a frame's payload `K320` of its list of claims, `evm_link::declared_lean_claims`). PCS claim version 1 (32-byte roots, payload
 `keccak256(claim)`) is removed (2026-12-18).
 
 **Zero-knowledge Merkle membership** (depth 32, Keccak-256), the protocol **v5c** (in the module `v5z`, v5z's code
@@ -133,9 +141,9 @@ prover: the earlier protocol ([`docs/membership/PROTOCOL.md`](docs/membership/PR
   transaction may carry several proofs, each in its own frame; 313 B); the circuit's commitment
   (40-byte root and out-of-domain answer, as two words `root[0..32]`, `root[32..40] || ood`) is a constructor argument
   kept in storage slots 0 and 1, which a fixed owner may change (`setIndexCommitment`). It fails closed: the named frame
-  must be a dependency verification frame whose first byte is `PCS_SCHEME`, of exactly `1 + 40 · 3` bytes
-  (`evm_link::pcs_frame_check`: `FRAMEDATALOAD` pads with zeros), and its payloads `0 .. 2` the claims' 40-byte `K320`,
-  in order; calls with value, other calldata lengths and degenerate proofs revert.
+  must be a dependency verification frame whose first byte is `PCS_SCHEME`, of exactly `1 + 40` bytes
+  (`evm_link::pcs_frame_check`: `FRAMEDATALOAD` pads with zeros), and its payload `K320` of the three claims' list
+  (`W`'s, the index's, `T`'s, in order); calls with value, other calldata lengths and degenerate proofs revert.
 
 **leanVM proofs on the EVM, by recursion**: a leaf aggregate of leanXMSS signatures by leanVM's Keccak VM (commit
 `9d50c92a3`: leanVM `42422001` with a `SHA3` table, one Keccak-f step a row). Its commitments, openings and claims
@@ -152,12 +160,13 @@ are **leanPCS**'s (`pcs_claim::lean_pcs`: 40-byte roots, `K320` frame payloads; 
   `KECCAK.md`, `PROVER.md`).
 - `crates/leanvm/rec` (π2): a univariate SNARK of π1-rec4's verifier (`leanvm_rec::PI1`) minus its openings: the
   recorded verifier compiled into π2's circuit (`circuit`, D8t: rows of 8, Keccak-f in `keccak8`, `2^24` positions,
-  95.5% used at 128 signatures; no constant column, the ones a region's constant formula; π1's three claims hashed in
+  93.3% used at 128 signatures; no constant column, the ones a region's constant formula; π1's three claims hashed in
   it; the witness replayed per proof from a plan made once per circuit, `circuit::plan`; D16v's `keccak16` removed),
-  π2's PIOP (π2v8, transcript `leanvm-rec-pi2v8`: the linear copy argument with virtual pushes, one claim on `Q`, the
-  setup `σ` alone; the Lean states π2v4 on version 1 with `leanvm-rec-pi2v4`, and π2v7's PIOP) and its contract
-  (`pi2`), which runs π2's verifier, reads π1's three claims' payloads (0 … 2) of the frame its calldata's
-  last byte names, and checks π2's three claims declared there (payloads 3 … 5, the frame exactly `1 + 40 · 6` bytes).
+  π2's PIOP (π2v9, transcript `leanvm-rec-pi2v9`: π2v8's, the linear copy argument with virtual pushes, one claim on
+  `Q`, the setup `σ` alone, its frame word the list hash; the Lean states π2v4 on version 1 with `leanvm-rec-pi2v4`,
+  and π2v7's PIOP) and its contract (`pi2`), which runs π2's verifier, reads the payload of frame `i` (the calldata's
+  last byte), `K320` of π1's three claims' list, which π2's circuit computes, and checks π2's three claims declared
+  as the list of frame `i + 1` (each frame exactly `1 + 40` bytes; `docs/night/listhash.md`).
   The pipeline (`tests/pipeline.rs`) runs in a low-memory mode by default (`Memory::Low`: `Q` committed in parts, on
   sub-cosets, trimmed trees, the big-buffer arena). Design: [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md),
   [`PI2.md`](docs/leanvm/rec/PI2.md).
@@ -193,36 +202,39 @@ night's notes ([`docs/night/`](docs/night/)). Provers: 8 cores, AVX2 first (h2, 
 x86-64-v3 + GFNI + 256-bit VPCLMULQDQ), AVX-512 second (8 cores of an AMD EPYC 9355P, `taskset -c 0-7`): medians of 5 runs interleaved with the
 night's baseline `4689893f`, `night-opt` `49b857f3`, idle hosts, 2026-12-19
 ([`docs/night/final-bench.md`](docs/night/final-bench.md)). Gas is transaction gas without the 21,000 base (EIP-7623) and without the frame's
-per-frame costs; the EIP draft's PCS gas is 5,000 a transaction with claims and 1,000 a claim, in the floor. The gas
-figures are measured on `night-opt` `fec7c861` (h4, `gas_report`, `real_gas`, 2026-12-19).
+per-frame costs; the PCS gas is a flat 5,000 a transaction with claims, in the floor (since the list hash; the EIP
+draft's 5,000 and 1,000 a claim before). The gas figures are measured with the list hash (h6, `gas_report`,
+`real_gas`, `real_end_to_end`, 2026-12-19, [`docs/night/listhash.md`](docs/night/listhash.md)); the prover figures
+are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s).
 
-| | ZK Merkle membership (v5c) | leanVM by recursion (128 signatures, π2v8) |
+| | ZK Merkle membership (v5c) | leanVM by recursion (128 signatures, π2v9) |
 |---|---|---|
 | Prover | **2.071 s** on h2, AVX2 (reduction 1.192, openings 0.864; baseline 2.313); 1.066 s on h3, AVX-512 (baseline 1.041); the index's 0.34 s excluded | **4.081 s** on h2, AVX2, low-memory default (π1 1.497, its openings 0.494, π2 1.340, π2's openings 0.746; baseline 4.879); 3.683 s fast (`PIPELINE_FAST=1`); h3 AVX-512 2.183 s default, 1.956 s fast (baseline 2.289) |
 | Prover memory | **2.39 GiB** peak (baseline 4.34) | **4.04 GB** warm resident peak, 3.58 GB live (baseline 15.8 GB); fast mode 9.7 GB |
 | The EIP's prover column (+ 0.1 s a claim) | 2.4 s (AVX2), 1.4 s (AVX-512) | 4.7 s (AVX2), 2.8 s (AVX-512) |
 | Calldata | **313 B** (2 zero; the last byte the frame's index) | **377 B** (4 zero; two 40-byte roots, eight fold values and `σ(t)`; the last byte the frame's index) |
-| Gas without the frame | 16,232 execution (335 `FIELD_MUL`); the PIOP's frame alone 21,216 (its standard binding) | 21,932 execution; the PIOP's frame alone 27,952 (its standard binding; floor 24,128) |
+| Gas without the frame | 16,089 execution (335 `FIELD_MUL`); the PIOP's frame alone 21,073 (its standard binding) | 19,416 execution; the PIOP's frame alone 25,412 (its standard binding; floor 24,128) |
 | Claims | 3 | 6 (π1's 3, π2's 3) |
-| With the frame and the PCS gas | **35,776** (1 + 40 B a claim: 121 B, 8,000; floor-bound: 64 · (313 + 121) + 8,000; standard 31,152) | **50,552** (1 + 40 B a claim, `K320` payloads: 241 B; `pcs_gas` 11,000; floor-bound: 64 · (377 + 241) + 11,000; standard about 42.8K, 42,772 on `real_gas`'s sample calldata) |
-| Deployment | 4,912 B of code, 1,159,671 gas | one contract, 9,936 B of code (10,250 B at 400 signatures) |
+| With the frame and the PCS gas | **27,656** (one frame of 41 B, the three claims' list; 5,000; floor-bound: 64 · (313 + 41) + 5,000; standard 26,729); 35,776 before the list hash | **34,376** (two frames of 41 B: π1's list, π2's; 5,000; floor-bound: 64 · (377 + 82) + 5,000; standard 31,724); 50,552 before the list hash |
+| Deployment | 4,812 B of code, 1,138,067 gas | one contract, 8,624 B of code (8,764 B at 400 signatures) |
 
 - Membership verifier: openings 421.8 / 386.4 / 476.4 KiB (the bench's pinned proof) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:
   `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md),
   "v5c on leanPCS"); v5z's and the superseded protocols' figures: [`docs/HISTORY.md`](docs/HISTORY.md).
-- leanVM at 400 signatures (the real proof, leanPCS): 377 B, 22,599 execution; standard 43,439 (sample calldata),
-  floor 50,552: 50,552 with the frame and the PCS gas (`tests/pi2_real.rs`, `real_gas`, `real_end_to_end`). π2's circuit fills 95.5% of
-  `2^24` at 128 signatures (16,023,880 positions, 119 selector pairs) and 97.1% at 400, π1's three claims hashed into
-  their `K320` payloads (D8t: 122,880 positions a Keccak-f, 121,344 a digest's; the `one` region's 4,096 rows;
-  [`docs/night/rd8t.md`](docs/night/rd8t.md), [`docs/night/rgas2.md`](docs/night/rgas2.md)); a larger shape hashes
-  fewer, the compiler dropping the last first while the circuit does not fit (tested by bounding the fit: `F`'s claim
-  dropped at 128 signatures, 640 B of calldata and 67,384 gas measured without the frame's index byte, `rgas2.md`;
+- leanVM at 400 signatures (the real proof, leanPCS): 377 B, 19,712 execution; standard 32,020, floor 34,376: 34,376
+  with the frames and the PCS gas (`tests/pi2_real.rs`, `real_gas`, `real_end_to_end`). π2's circuit fills 93.3% of
+  `2^24` at 128 signatures (15,652,504 positions, 94 selector pairs, 124 Keccak-f) and 94.9% at 400 (15,916,104), π1's
+  three claims hashed into their list's `K320` payload (D8t: 122,880 positions a Keccak-f, 121,344 a digest's; the
+  `one` region's 4,096 rows; [`docs/night/rd8t.md`](docs/night/rd8t.md), [`docs/night/rgas2.md`](docs/night/rgas2.md),
+  [`docs/night/listhash.md`](docs/night/listhash.md)); a larger shape hashes fewer, the compiler dropping the last
+  first while the circuit does not fit, a dropped claim in the second frame's list (tested by bounding the fit: `F`'s
+  claim dropped at 128 signatures, 641 B of calldata and 51,272 gas, `dropped_claim_end_to_end`;
   [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §2.4.6).
 - π1 alone as a contract (the main line, 128 signatures, leanPCS): 8,081 B calldata, 232,243 execution, 3 claims;
   standard 361,179, floor 517,184 (`keccak_gas_report`, measured before the frame's length check, which adds a few
-  gas of execution).
-- Capacity: π2's `2^24` positions hold π1-rec4 at 400 signatures with its three claims hashed (97.1%); leanPCS commits
+  gas of execution, and before the list hash, which takes 80 B of frame and 3,000 of PCS gas off).
+- Capacity: π2's `2^24` positions hold π1-rec4 at 400 signatures with its three claims hashed (94.9%); leanPCS commits
   up to `2^32` words, so π1's `C1` no longer stops at `2^28` (about 470 signatures before,
   [`docs/leanvm/univariate/KECCAK.md`](docs/leanvm/univariate/KECCAK.md)).
 - Soundness, as `Q/ε`: membership (v5c) about 126 bits, the PIOP the limit, as v5z's (the same terms at the same
@@ -232,7 +244,8 @@ figures are measured on `night-opt` `fec7c861` (h4, `gas_report`, `real_gas`, 20
   cost model, not proved; v5c's revealed values uniform in one stage, the pruned masks' Lemmas 3' and 6':
   [`docs/night/mgas.md`](docs/night/mgas.md) §2.2, [`docs/night/mmask.md`](docs/night/mmask.md) §3; v5z's Lean bound
   on the previous PCS, `V5z.End.zkBound_le'`: `(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123`). The leanVM line
-  on leanPCS (its openings at `2^-160` a query, its lists `listHi`): π1-rec4 139.61, **π2v8 148.20** (the `t` round:
+  on leanPCS (its openings at `2^-160` a query, its lists `listHi`): π1-rec4 139.61, **π2v8 148.20** (π2v9 the same, its
+  rounds unchanged; the list's `K320` at 160 bits, `docs/night/listhash.md`) (the `t` round:
   `I` of degree `≤ 4N + 1`), the recursion 139.61 bits, π1-rec4's narrow batch challenges the limit
   ([`docs/night/rgas2.md`](docs/night/rgas2.md) §3, `params/`); on the previous PCS's model (what the Lean states),
   π1-rec4 128.79 and π2v7 at `pi2Bound7 ≤ 2^-64` (`formal/README.md`).
@@ -368,8 +381,9 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 - **leanPCS.** Both lines' openings are leanPCS's (leanVM `10e6fd15`), checked by `lean_pcs_verifier` (a git
   dependency, the reference); our prover emits leanPCS's bytes (byte-equal to `lean_pcs_prover`'s, tested at `2^16`
   and `2^17` by default and, ignored, up to `2^32` words, at π1's stacks and on π2's real path:
-  `pcs_claim/tests/lean_pcs_reference.rs`). The frame's payload `K320(claim)` is 320 bits from two Keccak-256 calls with distinct suffixes,
-  collisions at `2^160`. What is enshrined (the PCS, the frame) is at 160 bits; the PIOPs and their transcripts stay at
+  `pcs_claim/tests/lean_pcs_reference.rs`). A frame's payload `K320(list)` of its claims' list (their encodings
+  concatenated, self-delimiting) is 320 bits from two Keccak-256 calls with distinct suffixes, collisions at `2^160`
+  ([`docs/night/listhash.md`](docs/night/listhash.md)). What is enshrined (the PCS, the frame) is at 160 bits; the PIOPs and their transcripts stay at
   128 bits (membership about 126 bits as `Q/ε`, the previous PCS's Lean bound carried over, not proved on leanPCS;
   the recursion's PIOPs limit it, not the PCS, as modelled by `params/`). leanPCS's tables rest
   on [Jo26] and the sharp Johnson list, which `formal/` does not have. A leanPCS commitment releases its tree's leaf
@@ -393,7 +407,7 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 - **Integrating the membership contract**: deploy with no owner; a proof carries no application context; never
   `DELEGATECALL` it (the superseded protocol's [`PROTOCOL.md`](docs/membership/PROTOCOL.md), "Integration", applies
   to v5c's contract unchanged). Its calldata's last byte names the frame of PCS claims: a transaction may carry
-  several proofs, each in its own frame.
+  several proofs, each in its own frame (π2's in its own two).
 - **The prover's low-memory paths** make the dense prover's commitments and proofs (differential tests in
   `crates/whir` and `crates/membership/quotient`); the in-place NTT encodes are free of the
   aliasing bug Miri flags in leanVM's.
