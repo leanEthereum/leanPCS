@@ -9,6 +9,24 @@ leanVM, or ours, and gives the order of work that keeps the proof bytes, the gas
 **Marks.** *[measured]*: shown by a build, a test or a timing on h4. *[read]*: read in the code, both sides where two
 are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines of `.rs` files (code, comments, tests).
 
+## 0. Done (2026-12-18, with leanVM unchanged, pinned at `7ded2a60`)
+
+- **Pins** (§10, step 0): the real `2^22` membership proof and its index commitment
+  (`v5z::tests::completeness_on_membership`, ignored), π2's proof, contract bytecode and gas at 128 signatures
+  (`pi2_real::real_end_to_end`), beside `REFERENCE_PRINTS`, the vectors and `v5z_bytecode_is_pinned`.
+- **The base crates are leanVM's** (§3.1, §5 step 2, without L2 to L4): `primitives`, `parallel` and `allocator`
+  are `7ded2a60`'s `experimental_primitives`, `experimental_parallel` and `allocator`, `keccak256` through
+  `primitives::hash`. The call sites are ported (`uninit_vec`'s `MaybeUninit`, `Stream`, `map_reduce_chunks_mut`,
+  `StdRng` in the tests); what leanVM lacks is local: the batched SHAKE256-320 from a state (`whir/src/sponge.rs`,
+  about 680 lines with its backends and tests; L2 would remove it) and the transforms' affine dispatch
+  (`quotient::ntt`, about 45 lines; L7). The WHIR and π1 folds' affine dispatches are dropped: no measurable effect.
+  The same proofs; h3: membership 1.035 → 1.030 s, pipeline 2.293 → 2.277 s; h2 (AVX2): membership 2.576 → 2.297 s.
+- **No `vendor/`** (§9): `crates/whir` (package `whir`, the former `pcs`), `crates/leanvm/flock`.
+- **Deletions** (§10, step 1, partly): the unused dependencies (`whir` in `quotient`, `leanvm_univariate`,
+  `leanvm_rec`; `serde`, `bincode`, `tikv-jemallocator`, `tracing-forest`), `whir`'s `Low::Table` (built only by
+  tests). Not done: Flock's skip-6 code (D2), `whir_config`'s test-only parts (the tests' small configurations need
+  them), the dead and test-only items of §3.5 to §3.7.
+
 ## 1. Summary
 
 - **Today: 68,335 lines** in 13 crates: 52,634 of code, of which 16,304 are tests, benches and examples; 11,329 of

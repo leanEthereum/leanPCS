@@ -15,7 +15,6 @@ leanvm_statement.workspace = true
 evm_link.workspace = true
 # The prover (src/prover): leanVM's WHIR (c445e3d5, leanPCS's openings), the Cantor transforms of crates/membership/quotient.
 primitives.workspace = true
-whir.workspace = true
 parallel.workspace = true
 quotient.workspace = true
 pcs_claim.workspace = true

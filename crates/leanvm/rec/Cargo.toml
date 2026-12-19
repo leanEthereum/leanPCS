@@ -1,7 +1,7 @@
 # Part of this repository. Builds on crates/leanvm/univariate and crates/leanvm/statement (which adapts
 # leanVM (https://github.com/leanEthereum/leanVM), commit 42422001), MIT OR Apache-2.0; pi2 (src/pi2) also on
-# crates/membership/quotient (its Cantor basis, transforms and opening layouts) and crates/whir (from leanVM c445e3d5's
-# WHIR). See AGENTS.md.
+# crates/membership/quotient (its Cantor basis, transforms and opening layouts) and crates/pcs_claim (its openings).
+# See AGENTS.md.
 [package]
 name = "leanvm_rec"
 version.workspace = true
@@ -26,7 +26,6 @@ evm_link.workspace = true
 quotient.workspace = true
 pcs_claim.workspace = true
 primitives.workspace = true
-whir.workspace = true
 leanvm_verifier.workspace = true
 parallel.workspace = true
 

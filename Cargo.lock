@@ -1821,7 +1821,6 @@ dependencies = [
  "quotient",
  "tracing",
  "verifier",
- "whir",
 ]
 
 [[package]]
@@ -1848,7 +1847,6 @@ dependencies = [
  "pcs_claim",
  "quotient",
  "verifier",
- "whir",
 ]
 
 [[package]]
@@ -2321,7 +2319,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber 0.3.23",
  "verifier",
- "whir",
 ]
 
 [[package]]

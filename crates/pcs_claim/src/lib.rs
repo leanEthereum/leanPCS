@@ -76,7 +76,7 @@ fn lane_products(words: &[F64], point: &[F192], zero: Option<&[bool]>) -> Vec<F1
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole lanes of the 2^n words"
     );
-    whir::whir::dense_lane_inner_products_skipping(words, lane, &[&Low::Eq(point[..log_lane].to_vec())], zero)
+    whir::whir::dense_lane_inner_products_skipping(words, lane, &[&Low(point[..log_lane].to_vec())], zero)
         .pop()
         .expect("one low weight")
 }
@@ -424,7 +424,7 @@ fn eq_tensor(point: &[F192], scale: F192) -> LaneTensor {
         scales: (0..1usize << LANE_FOLD)
             .map(|l| scale * eq_bits(&point[log_lane..], l))
             .collect(),
-        low: Low::Eq(point[..log_lane].to_vec()),
+        low: Low(point[..log_lane].to_vec()),
     }
 }
 

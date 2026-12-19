@@ -25,16 +25,15 @@
 // queries, is copied by the workers (`copied`) rather than by one thread. A test pins the chunked dense induce to its
 // per-query form (`chunked_induce_matches_the_per_query_one`). The E rounds (the folds, their messages, the OOD
 // evaluation, the glue, the collapsed weight) take four products at a time (`mul4`, `mul_unreduced4`;
-// `vectored_ext_rounds_match_one_product_at_a_time`). A dense low weight is told from its first chunk, a sparse one's
-// entries collected in parallel (`sparse_lows`).
+// `vectored_ext_rounds_match_one_product_at_a_time`). A sparse low weight is told by its point (`sparse_lows`).
 // Also added here, for speed, every proof unchanged: the lane tensors' inner products with the committed lanes as a
 // public function (`dense_lane_inner_products`, which a commitment's out-of-domain answer is computed by), and
 // several openings on one commitment at once, given some of those products (`recursive_prover_with_lane_tensors_batch`,
 // `LaneJob`, `known`): their lane rounds read the message twice in all (the
 // inner products in one pass, every opening's collapse in another), then each opening goes on as alone
 // (`after_lane_rounds`, the rest of `recursive_prover` from level 1's commitment). A lane tensor's low weight is a
-// `Low`: a table as before, or `eq(point, ·)`, read a chunk at a time as two small tables' product (`EqSplit`,
-// `Chunked`) and never written out; its `eq` is the public `eq_bits`.
+// `Low`, `eq(point, ·)` (the written-out table removed, 2026-12-18: nothing built one but the tests), read a chunk at a
+// time as two small tables' product (`EqSplit`) and never written out; its `eq` is the public `eq_bits`.
 // Added here, for speed, every proof unchanged: a commitment and an opening told which committed lanes are all zero
 // encode the others alone, the zero lanes' words of each row zero when it is hashed or opened
 // (`commit_tree_skipping_in`, which hands the caller's buffer on when it falls back, and `encoded_rows_skipping`; the
@@ -1658,23 +1657,17 @@ pub struct LaneTensor {
     pub low: Low,
 }
 
-/// A lane tensor's low weight: written out, or `eq(point, ·)` over a lane's words, which the lane rounds read a
-/// chunk at a time as the product of two small tables ([`EqSplit`]) rather than from a table of a lane's length.
-/// [Added here: the `eq` form, for speed; the proofs are the same.]
+/// A lane tensor's low weight, `eq(point, x)` over a lane's words, `x`'s bit `j` against `point[j]`
+/// ([`build_eq_table_ext`]'s order): the lane rounds read it a chunk at a time as the product of two small tables
+/// ([`EqSplit`]) rather than from a table of a lane's length. [Added here, for speed; the proofs are the written-out
+/// table's.]
 #[derive(Clone, Debug)]
-pub enum Low {
-    Table(Vec<F192>),
-    /// `eq(point, x)`, `x`'s bit `j` against `point[j]`: [`build_eq_table_ext`]'s order.
-    Eq(Vec<F192>),
-}
+pub struct Low(pub Vec<F192>);
 
 impl Low {
     /// The words of a lane it weighs.
     pub fn len(&self) -> usize {
-        match self {
-            Low::Table(t) => t.len(),
-            Low::Eq(point) => 1 << point.len(),
-        }
+        1 << self.0.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -1683,10 +1676,7 @@ impl Low {
 
     /// Its weight of word `x`.
     pub fn at(&self, x: usize) -> F192 {
-        match self {
-            Low::Table(t) => t[x],
-            Low::Eq(point) => eq_bits(point, x),
-        }
+        eq_bits(&self.0, x)
     }
 }
 
@@ -1705,7 +1695,9 @@ struct EqSplit {
 }
 
 impl EqSplit {
-    fn new(point: &[F192], chunk: usize) -> Self {
+    /// `low` split at chunks of `chunk` words.
+    fn new(low: &Low, chunk: usize) -> Self {
+        let point = &low.0;
         let log_chunk = chunk.trailing_zeros() as usize;
         assert!(chunk.is_power_of_two() && log_chunk <= point.len());
         Self {
@@ -1713,29 +1705,11 @@ impl EqSplit {
             hi: build_eq_table_ext(&point[log_chunk..]),
         }
     }
-}
 
-/// A dense low weight as the chunk-wise passes read it: chunk `t`'s weights are `weights(t)` times `factor(t)`.
-enum Chunked<'a> {
-    Table(&'a [F192], usize),
-    Eq(EqSplit),
-}
-
-impl<'a> Chunked<'a> {
-    fn new(low: &'a Low, chunk: usize) -> Self {
-        match low {
-            Low::Table(t) => Chunked::Table(t, chunk),
-            Low::Eq(point) => Chunked::Eq(EqSplit::new(point, chunk)),
-        }
-    }
-
-    /// Chunk `t`'s weights, and the factor they take (`None`: one).
+    /// Chunk `t`'s weights, and the factor they take.
     #[inline]
-    fn chunk(&self, t: usize) -> (&[F192], Option<F192>) {
-        match self {
-            Chunked::Table(table, chunk) => (&table[t * chunk..(t + 1) * chunk], None),
-            Chunked::Eq(split) => (&split.lo[..], Some(split.hi[t])),
-        }
+    fn chunk(&self, t: usize) -> (&[F192], F192) {
+        (&self.lo, self.hi[t])
     }
 }
 
@@ -1776,60 +1750,26 @@ fn sparse_lows(weight: &[&LaneTensor]) -> Vec<SparseLow> {
     weight
         .iter()
         .map(|tensor| {
-            let low = match &tensor.low {
-                Low::Table(t) => t,
-                // `eq(point, ·)` is nonzero exactly where `x` agrees with the point's boolean coordinates: its
-                // entries are those of the free ones (the rest weigh one).
-                Low::Eq(point) => {
-                    let free: Vec<usize> = (0..point.len())
-                        .filter(|&j| point[j] != F192::ZERO && point[j] != F192::ONE)
-                        .collect();
-                    if 1usize << free.len() > SPARSE_LOW_MAX {
-                        return SparseLow::Dense;
-                    }
-                    let base = (0..point.len())
-                        .filter(|&j| point[j] == F192::ONE)
-                        .fold(0usize, |x, j| x | 1 << j);
-                    let mut entries: Vec<(usize, F192)> = (0..1usize << free.len())
-                        .map(|k| {
-                            let x = free.iter().enumerate().fold(base, |x, (b, &j)| x | ((k >> b) & 1) << j);
-                            (x, tensor.low.at(x))
-                        })
-                        .collect();
-                    entries.sort_unstable_by_key(|&(x, _)| x);
-                    return SparseLow::Sparse(entries);
-                }
-            };
-            let chunk = ROUND_CHUNK.min(low.len()).max(1);
-            let nonzero = |t: usize| -> Vec<(usize, F192)> {
-                let first = t * chunk;
-                low[first..(first + chunk).min(low.len())]
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, e)| !e.is_zero())
-                    .map(|(x, &e)| (first + x, e))
-                    .collect()
-            };
-            // A dense weight (an `eq` table: no zero at all) shows itself in its first chunk.
-            if nonzero(0).len() > SPARSE_LOW_MAX {
+            // `eq(point, ·)` is nonzero exactly where `x` agrees with the point's boolean coordinates: its entries
+            // are those of the free ones (the rest weigh one).
+            let point = &tensor.low.0;
+            let free: Vec<usize> = (0..point.len())
+                .filter(|&j| point[j] != F192::ZERO && point[j] != F192::ONE)
+                .collect();
+            if 1usize << free.len() > SPARSE_LOW_MAX {
                 return SparseLow::Dense;
             }
-            let count = parallel::map_reduce(
-                low.len().div_ceil(chunk),
-                || 0usize,
-                |t| {
-                    low[t * chunk..((t + 1) * chunk).min(low.len())]
-                        .iter()
-                        .filter(|e| !e.is_zero())
-                        .count()
-                },
-                |a, b| a + b,
-            );
-            if count > SPARSE_LOW_MAX {
-                return SparseLow::Dense;
-            }
-            // The entries, chunk by chunk in parallel, in order.
-            SparseLow::Sparse(parallel::map_collect(low.len().div_ceil(chunk), nonzero).concat())
+            let base = (0..point.len())
+                .filter(|&j| point[j] == F192::ONE)
+                .fold(0usize, |x, j| x | 1 << j);
+            let mut entries: Vec<(usize, F192)> = (0..1usize << free.len())
+                .map(|k| {
+                    let x = free.iter().enumerate().fold(base, |x, (b, &j)| x | ((k >> b) & 1) << j);
+                    (x, tensor.low.at(x))
+                })
+                .collect();
+            entries.sort_unstable_by_key(|&(x, _)| x);
+            SparseLow::Sparse(entries)
         })
         .collect()
 }
@@ -1923,7 +1863,7 @@ fn read_lanes(n_lanes: usize, zero: Option<&[bool]>) -> Vec<usize> {
 }
 
 /// The unreduced sums of [`dense_lane_inner_products`], `lows.len() · n_lanes` of them, claim-major. A chunk of an
-/// `eq` weight is its small table times one factor ([`Chunked`]): the chunk's sums against the table, reduced, then
+/// `eq` weight is its small table times one factor ([`EqSplit`]): the chunk's sums against the table, reduced, then
 /// times the factor. A lane `zero` flags is not read: its sums are zero.
 fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>) -> Vec<F192Unreduced> {
     let n_lanes = f.len() / block;
@@ -1933,41 +1873,27 @@ fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>
     let lanes = read_lanes(n_lanes, zero);
     let lanes = &lanes[..];
     let chunk = ROUND_CHUNK.min(block);
-    let chunked: Vec<Chunked<'_>> = lows.iter().map(|low| Chunked::new(low, chunk)).collect();
-    // On a vector carry-less multiplier: the chunk's dense low weights packed once for `dot_base`, which takes
-    // eight terms at a time (an `eq` weight's small table once for all chunks), then the lanes in turn against them.
+    let chunked: Vec<EqSplit> = lows.iter().map(|low| EqSplit::new(low, chunk)).collect();
+    // On a vector carry-less multiplier: each weight's small table packed once for all chunks for `dot_base`, which
+    // takes eight terms at a time, then the lanes in turn against them.
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
     let fold = {
         use primitives::field::{Weights8, dot_base};
         let pack = |w: &[F192]| -> Vec<Weights8> { w.as_chunks::<8>().0.iter().map(Weights8::new).collect() };
         let vectored = chunk.is_multiple_of(8);
-        let packed_eq: Vec<Option<Vec<Weights8>>> = chunked
-            .iter()
-            .map(|c| match c {
-                Chunked::Eq(split) if vectored => Some(pack(&split.lo)),
-                _ => None,
-            })
-            .collect();
+        let packed: Vec<Vec<Weights8>> = match vectored {
+            true => chunked.iter().map(|split| pack(&split.lo)).collect(),
+            false => Vec::new(),
+        };
         move |acc: &mut Vec<F192Unreduced>, t: usize| {
             let x0 = t * chunk;
             if !vectored {
                 return lane_inner_products_chunk(f, block, &chunked, lanes, acc, t, chunk);
             }
-            let packed_tables: Vec<Option<Vec<Weights8>>> = chunked
+            let weights: Vec<(&[Weights8], F192)> = packed
                 .iter()
-                .map(|c| match c {
-                    Chunked::Table(..) => Some(pack(c.chunk(t).0)),
-                    Chunked::Eq(_) => None,
-                })
-                .collect();
-            let weights: Vec<(&[Weights8], Option<F192>)> = chunked
-                .iter()
-                .enumerate()
-                .map(|(c, low)| match (&packed_tables[c], &packed_eq[c]) {
-                    (Some(w), _) => (&w[..], None),
-                    (None, Some(w)) => (&w[..], low.chunk(t).1),
-                    (None, None) => unreachable!("every weight packed"),
-                })
+                .zip(&chunked)
+                .map(|(w, split)| (&w[..], split.chunk(t).1))
                 .collect();
             for &l in lanes {
                 let lane = &f[l * block + x0..l * block + x0 + chunk];
@@ -1975,12 +1901,8 @@ fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>
                 if all_zero(lane) {
                     continue;
                 }
-                for (c, &(w, factor)) in weights.iter().enumerate() {
-                    let dot = dot_base(w, lane);
-                    acc[c * n_lanes + l] ^= match factor {
-                        None => dot,
-                        Some(h) => h.mul_unreduced(dot.reduce()),
-                    };
+                for (c, &(w, h)) in weights.iter().enumerate() {
+                    acc[c * n_lanes + l] ^= h.mul_unreduced(dot_base(w, lane).reduce());
                 }
             }
         }
@@ -2005,7 +1927,7 @@ fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>
 fn lane_inner_products_chunk(
     f: &[F64],
     block: usize,
-    lows: &[Chunked<'_>],
+    lows: &[EqSplit],
     lanes: &[usize],
     acc: &mut Vec<F192Unreduced>,
     t: usize,
@@ -2013,18 +1935,15 @@ fn lane_inner_products_chunk(
 ) {
     let n_lanes = f.len() / block;
     let x0 = t * chunk;
-    let weights: Vec<(&[F192], Option<F192>)> = lows.iter().map(|low| low.chunk(t)).collect();
+    let weights: Vec<(&[F192], F192)> = lows.iter().map(|low| low.chunk(t)).collect();
     for &l in lanes {
         let lane = &f[l * block + x0..l * block + x0 + chunk];
-        for (c, &(low, factor)) in weights.iter().enumerate() {
+        for (c, &(low, h)) in weights.iter().enumerate() {
             let mut sum = F192Unreduced::ZERO;
             for (&w, &e) in lane.iter().zip(low) {
                 sum ^= e.mul_base_unreduced(w);
             }
-            acc[c * n_lanes + l] ^= match factor {
-                None => sum,
-                Some(h) => h.mul_unreduced(sum.reduce()),
-            };
+            acc[c * n_lanes + l] ^= h.mul_unreduced(sum.reduce());
         }
     }
 }
@@ -2076,13 +1995,13 @@ fn collapse_lanes(
         .collect();
     let chunk = ROUND_CHUNK.min(block);
     // Each job's dense low weights as the chunks read them, with their scales.
-    let dense: Vec<Vec<(Chunked<'_>, F192)>> = jobs
+    let dense: Vec<Vec<(EqSplit, F192)>> = jobs
         .iter()
         .map(|job| {
             job.tensors
                 .iter()
                 .filter(|(_, low, _)| matches!(low, SparseLow::Dense))
-                .map(|&(tensor, _, scale)| (Chunked::new(&tensor.low, chunk), scale))
+                .map(|&(tensor, _, scale)| (EqSplit::new(&tensor.low, chunk), scale))
                 .collect()
         })
         .collect();
@@ -2138,7 +2057,7 @@ fn collapse_lanes(
                 for (low, scale) in &dense[j] {
                     let (weights, factor) = low.chunk(t);
                     let low = &weights[s - x0..s - x0 + n];
-                    let scale = factor.map_or(*scale, |h| *scale * h);
+                    let scale = *scale * factor;
                     let (d4, d_rest) = lo_b[..n].as_chunks_mut::<4>();
                     for (d, e) in d4.iter_mut().zip(low.as_chunks::<4>().0) {
                         let p = mul4([scale; 4], *e);
@@ -3589,17 +3508,21 @@ mod tests {
                         scales: (0..n_lanes)
                             .map(|l| if l == c { F192::ZERO } else { rng.random::<F192>() })
                             .collect(),
-                        // The third a sparse low weight, as a hidden layout's gadget: a few entries, in different
-                        // chunks.
-                        low: Low::Table(match c {
-                            2 => (0..lane_block)
-                                .map(|x| match x == 1 || x == lane_block / 2 + 3 || x == lane_block - 1 {
-                                    true => rng.random::<F192>(),
-                                    false => F192::ZERO,
+                        // The third a sparse low weight, as a hidden layout's gadget: all but three coordinates of its
+                        // point boolean, its entries in different chunks.
+                        low: {
+                            let log_lane = lane_block.trailing_zeros() as usize;
+                            let free = |j: usize| c != 2 || j == 0 || j == 3 || j == log_lane - 1;
+                            Low((0..log_lane)
+                                .map(|j| {
+                                    if free(j) {
+                                        rng.random()
+                                    } else {
+                                        F192::from(F64(j as u64 & 1))
+                                    }
                                 })
-                                .collect(),
-                            _ => (0..lane_block).map(|_| rng.random()).collect::<Vec<F192>>(),
-                        }),
+                                .collect())
+                        },
                     })
                     .collect();
                 let dense: Vec<F192> = (0..witness.len())
@@ -3654,9 +3577,9 @@ mod tests {
     }
 
     /// `eq` low weights (dense, and with all but three coordinates boolean: sparse), known inner products, and
-    /// several openings on one commitment at once prove what written-out tables prove alone, byte for byte.
+    /// several openings on one commitment at once prove what each proves alone, byte for byte.
     #[test]
-    fn eq_lows_known_products_and_batches_prove_what_tables_prove() {
+    fn eq_lows_known_products_and_batches_prove_what_each_proves_alone() {
         for (log_n, n_lanes) in [(13usize, 5usize), (13, 64), (18, 37)] {
             let pc = test_config_for(log_n);
             let lane_block = 1usize << (log_n - pc.initial_k);
@@ -3679,24 +3602,17 @@ mod tests {
             let scales: Vec<Vec<F192>> = (0..3)
                 .map(|_| (0..1 << pc.initial_k).map(|_| rng.random()).collect::<Vec<F192>>())
                 .collect();
-            let tensors = |eq: bool| -> Vec<LaneTensor> {
-                points
-                    .iter()
-                    .zip(&scales)
-                    .map(|(p, s)| LaneTensor {
-                        scales: s.clone(),
-                        low: if eq {
-                            Low::Eq(p.clone())
-                        } else {
-                            Low::Table(build_eq_table_ext(p))
-                        },
-                    })
-                    .collect()
-            };
-            let (tables, eqs) = (tensors(false), tensors(true));
+            let eqs: Vec<LaneTensor> = points
+                .iter()
+                .zip(&scales)
+                .map(|(p, s)| LaneTensor {
+                    scales: s.clone(),
+                    low: Low(p.clone()),
+                })
+                .collect();
             let targets = [rng.random::<F192>(), rng.random::<F192>()];
             let labels: [&[u8]; 2] = [b"job 0", b"job 1"];
-            // Job `k` is the tensors `0` and `k + 1`, alone and on tables.
+            // Job `k` is the tensors `0` and `k + 1`, alone.
             let expected: Vec<Vec<u8>> = (0..2)
                 .map(|k| {
                     let mut ps = test_ps(labels[k]);
@@ -3704,7 +3620,7 @@ mod tests {
                         &pc,
                         log_n,
                         &witness,
-                        &[tables[0].clone(), tables[k + 1].clone()],
+                        &[eqs[0].clone(), eqs[k + 1].clone()],
                         targets[k],
                         Some(&pd.codeword),
                         &pd.merkle_tree,
@@ -3799,11 +3715,9 @@ mod tests {
         let tensors: Vec<LaneTensor> = (0..2)
             .map(|_| LaneTensor {
                 scales: (0..1 << pc.initial_k).map(|_| rng.random()).collect::<Vec<F192>>(),
-                low: Low::Eq(
-                    (0..lane_block.trailing_zeros() as usize)
-                        .map(|_| rng.random())
-                        .collect::<Vec<F192>>(),
-                ),
+                low: Low((0..lane_block.trailing_zeros() as usize)
+                    .map(|_| rng.random())
+                    .collect::<Vec<F192>>()),
             })
             .collect();
         let target = rng.random::<F192>();
@@ -3857,7 +3771,7 @@ mod tests {
             let tensors: Vec<LaneTensor> = (0..3)
                 .map(|_| LaneTensor {
                     scales: (0..1 << pc.initial_k).map(|_| rng.random()).collect::<Vec<F192>>(),
-                    low: Low::Eq((0..log_lane).map(|_| rng.random()).collect::<Vec<F192>>()),
+                    low: Low((0..log_lane).map(|_| rng.random()).collect::<Vec<F192>>()),
                 })
                 .collect();
             let targets = [rng.random::<F192>(), rng.random::<F192>()];

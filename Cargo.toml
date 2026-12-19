@@ -51,14 +51,10 @@ leanvm_statement = { path = "crates/leanvm/statement" }
 leanvm_univariate = { path = "crates/leanvm/univariate" }
 gf2_linear = { path = "crates/leanvm/gf2_linear" }
 libc = "0.2"
-serde = { version = "1", features = ["derive"] }
-bincode = "1"
 rand = "0.9"
 rand_chacha = "0.9"
 sha3 = "0.11"
-tikv-jemallocator = "0.7"
 tracing = "0.1.26"
-tracing-forest = { version = "0.3.0", features = ["ansi", "smallvec"] }
 tracing-subscriber = { version = "0.3.23", features = ["std", "env-filter"] }
 revm = { version = "27.1.0", default-features = false, features = ["std"] }
 

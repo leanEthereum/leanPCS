@@ -196,15 +196,15 @@ fn dense_of(weight: &[LaneTensor], n_lanes: usize, block: usize) -> Vec<F192> {
 fn tensors(rng: &mut StdRng, claims: usize, n_lanes: usize, block: usize, how: Scales) -> Vec<LaneTensor> {
     (0..claims)
         .map(|c| {
-            let low = if c % 2 == 0 {
-                (0..block).map(|_| rng.random()).collect::<Vec<F192>>()
-            } else {
-                // An `eq` table, as the openings use.
-                let point = (0..block.trailing_zeros() as usize)
-                    .map(|_| rng.random())
-                    .collect::<Vec<F192>>();
-                build_eq_table_ext(&point)
-            };
+            // An `eq` weight, as the openings use: on even claims a point with all but three coordinates boolean
+            // (a sparse weight, as a hidden layout's gadget), on odd ones a random point.
+            let log_block = block.trailing_zeros() as usize;
+            let low = Low((0..log_block)
+                .map(|j| match (c % 2, j) {
+                    (0, 3..) => F192::from(F64(rng.next_u64() & 1)),
+                    _ => rng.random(),
+                })
+                .collect());
             let one = pick(rng, n_lanes);
             let scales = (0..n_lanes)
                 .map(|l| match how {
@@ -226,10 +226,7 @@ fn tensors(rng: &mut StdRng, claims: usize, n_lanes: usize, block: usize, how: S
                     Scales::AllZero => F192::ZERO,
                 })
                 .collect();
-            LaneTensor {
-                scales,
-                low: Low::Table(low),
-            }
+            LaneTensor { scales, low }
         })
         .collect()
 }
