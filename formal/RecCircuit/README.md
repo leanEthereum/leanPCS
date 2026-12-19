@@ -289,6 +289,8 @@ circuit is not byte-compared with the Rust's (the Keccak-256 sponge over D8t is:
 - **Run and vector**: `D8Run` (the builder, `finish`, the checks) and `lean_d8_circuit.rs` (`C<hex>` after a formula whose
   constant is nonzero, `sponge.close_fused`): the Lean circuit is byte-equal to the Rust's for sponges of 256, 1096 and 2304
   bits.
-- **Not done**: `Compile` still makes the `K` constants (`c ∉ {0, 1}`) by `κ` (`fresh c`), where the Rust packs them from
-  ones (`compile::konst`, `docs/night/rgas2.md` §2), and the Lean compiler is version 1 (see the caveat above), so the full
-  circuit is not byte-compared with the Rust's.
+- **`K` constants from ones** (`compile::konst`): in rows of 8 `Compile.konst` makes a constant `c ∉ {0, 1}` as the packing of
+  ones at its set bits (`Check.packedOnes`; `nodeOk`'s `.const` accepts it; `Nodes.packedOnes_word`: it is the word
+  `F64.ofU64 c`). `compile` closes the `one` region (`closeOnes`) before `finish`.
+- **Not done**: the Lean compiler is version 1 (see the caveat above: four-limb ports, Keccak-256 payloads, no `k4`/fused
+  XOR rows, no shared `K320`), so the whole circuit is not byte-compared with the Rust's; only the Keccak-256 sponge is.
