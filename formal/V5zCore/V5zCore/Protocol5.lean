@@ -10,13 +10,14 @@ import PcsQuotient.Reduction
 * **Sizes** (`V5Z.md`): `2^22` rows, `usedRows = 3,878,615` of them the circuit's, `padRows = 315,689` padding rows
   (`X, C, Y` uniform, `V = Y + C + X C`, every cell a fixed point of `σ`, `half::padded_sigma`); `W` at `2^26`
   (`wLayout`), the index at `2^24`, `T` at `2^28` (`tLayout`).
-* **The transcript** (`transcript5`; Keccak-256 chain as today, label `membership-v5z`): absorb `W`'s commitment
-  (root halves, out-of-domain answer), squeeze `α`; absorb `T`'s, squeeze `s`; absorb `X, C, Y, V, next_u, next_v`
-  in that order; squeeze `c₀`, `c₂₃`, `r` in that order.
+* **The transcript** (`transcript5`; Keccak-256 chain as today, label `membership-v5c`; v5c, `docs/night/mgas.md`):
+  absorb `W`'s commitment (root halves, out-of-domain answer), squeeze `α`; absorb `T`'s, squeeze `s`; absorb
+  `X, C, S = V + Y, next_u, next_v` in that order; squeeze `t`, `r` in that order (the witness claim's conic point
+  `c₂₃ = t`, `c₀ = (t + s)/(1 + t + s)`).
 * **The prover's randomness** (`Coins5`): the padding rows' `X, C, Y` words, `W`'s and `T`'s mask coordinates
   (`wLayout.maskDim = 3 · 2^24`, `tLayout.maskDim`). Uniform in the theorems; the deployed prover's from a KDF.
-* **The reduction's proof** (`ReductionProof5`): the two commitments' scalars, the four revealed values
-  `X, C, Y, V` (`ũ(s), ũ(s+1), ṽ(s), ṽ(s+1)`), `next_u = σ_u(s)`, `next_v = σ_v(s)`.
+* **The reduction's proof** (`ReductionProof5`): the two commitments' scalars, the three revealed values
+  `X, C, S` (`ũ(s), ṽ(s+1), ũ(s+1) + ṽ(s)`), `next_u = σ_u(s)`, `next_v = σ_v(s)`.
 -/
 
 namespace V5zCore
@@ -51,21 +52,20 @@ inductive Event5
   | commitT
   /-- Squeeze the evaluation point `s`. -/
   | s
-  /-- Absorb `X, C, Y, V` (`i = 0 … 3`). -/
-  | val (i : Fin 4)
+  /-- Absorb `X, C, S` (`i = 0 … 2`). -/
+  | val (i : Fin 3)
   /-- Absorb `next_u = σ_u(s)`, then `next_v = σ_v(s)`. -/
   | nextU
   | nextV
-  /-- Squeeze the witness claim's coordinates `c₀`, `c₂₃`, then the wiring claim's `r`. -/
-  | c0
-  | c23
+  /-- Squeeze the witness claim's conic parameter `t`, then the wiring claim's `r`. -/
+  | t
   | r
   deriving DecidableEq, Repr
 
-/-- **The transcript order** (`W`, `α`, `T`, `s`, `X C Y V next_u next_v`, `c₀ c₂₃ r`), which the Rust v5z and
+/-- **The transcript order** (`W`, `α`, `T`, `s`, `X C S next_u next_v`, `t r`), which the Rust v5c and
 `Statement5` follow. -/
 def transcript5 : List Event5 :=
-  [.commitW, .alpha, .commitT, .s, .val 0, .val 1, .val 2, .val 3, .nextU, .nextV, .c0, .c23, .r]
+  [.commitW, .alpha, .commitT, .s, .val 0, .val 1, .val 2, .nextU, .nextV, .t, .r]
 
 /-- **The prover's randomness**: each padding row's `X, C, Y` (its `V = Y + C + X C`), `W`'s and `T`'s mask
 coordinates. -/
@@ -74,12 +74,12 @@ structure Coins5 where
   maskW : Fin wLayout.maskDim → K
   maskT : Fin tLayout.maskDim → K
 
-/-- **The reduction's proof** (`ReductionProof`, v5z): `W`'s and `T`'s scalars, `X, C, Y, V` at `s`, `next_u`,
+/-- **The reduction's proof** (`ReductionProof`, v5c): `W`'s and `T`'s scalars, `X, C, S` at `s`, `next_u`,
 `next_v`. -/
 structure ReductionProof5 where
   witness : PcsQuotient.CommitmentScalars
   table : PcsQuotient.CommitmentScalars
-  vals : Fin 4 → E
+  vals : Fin 3 → E
   nextU : E
   nextV : E
 
