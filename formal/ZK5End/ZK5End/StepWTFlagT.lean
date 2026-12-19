@@ -241,7 +241,7 @@ theorem flagT_of_goodT (hW : C5.WiringCheck5) {good : List E → Prop} (hG : Goo
 
 /-- **`good` at the deployed `goodT`** (`claims_good`). -/
 theorem goodT_goodT : GoodT goodT := by
-  intro stmt α s c0 c23 r vals nU nV cl h hs
+  intro stmt α s t r vals nU nV cl h hs
   rw [Accept5.hc5_logRows] at h
   exact (claims_good (stmt := stmt) h hs).2
 
