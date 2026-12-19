@@ -1,14 +1,14 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/SoundPcs/SoundPcs/Final.lean` of this repository (`knowledgeSoundness_deployed_pcs_of`,
--- `deployedBound`) to v5z: `W` at `26` variables, the chain and rounds of `formal/ComposePcs5`.
+-- `deployedBound`) to v5c: `W` at `26` variables, the chain and rounds of `formal/ComposePcs5`.
 import SoundPcs5.Trace5
 
 /-!
-# Knowledge soundness of v5z's deployed verifier of the EIP's PCS claims
+# Knowledge soundness of v5c's deployed verifier of the EIP's PCS claims
 
 **`knowledgeSoundness_deployed_pcs5_of`**: in leanerVM `mumbai`'s two-oracle model (`KeccakCalls`), the setup commits
 to the index table `q₀` (`SoundPcs.setupPcs q₀`, `24` variables: `2^20` queries and `24` more); the adversary, of at
-most `Q` queries, is given the index commitment and outputs a statement, two commitments (`W`, `T`), six values and
+most `Q` queries, is given the index commitment and outputs a statement, two commitments (`W`, `T`), five values and
 three opening proofs; the verifier (`dExp5`) runs the chain (`chainWith5`), the claims of `PcsQuotient5.claimsAt5` at
 `2^22` rows, and the three openings (`pcsOpen`). For any read of the claims as F1's decision (`ClaimsMatch5`) and F1's
 round counts (`ComposePcs5.RoundsSound5`) at a round error at most `2^-164`, the probability that it accepts while no
@@ -39,7 +39,7 @@ open WhirBridge.Pcs
 -- The runs are kept folded: no unification evaluates them.
 attribute [local irreducible] stage DA5 SoundPcs5.e1 SoundPcs5.e2 dExp5 withSetup5 setupPcs loggedKC
 
-/-- **v5z's deployed bound**: three opening terms, `W`'s and `T`'s binding terms, the chain. -/
+/-- **v5c's deployed bound**: three opening terms, `W`'s and `T`'s binding terms, the chain. -/
 noncomputable def deployedBound5 (Q : ℕ) : ℝ≥0∞ :=
   openingBound (N₀ Q) + openingBound (N₀ Q + 10150) + openingBound (N₀ Q + 10150 + 10150) +
     bindTerm 26 Q + bindTerm 28 Q +
@@ -49,7 +49,7 @@ variable {K : Type} [Field K] [DecidableEq K] [CharP K 2] [Algebra K E] {P : V5z
   (W : Wire5 P E) (hR : RoundsSound5 W) (hre : Kc5.roundError P E ≤ ((1 / 2 ^ 164 : ℝ≥0) : ℝ≥0∞))
 include hR hre
 
-/-- **Knowledge soundness of v5z's deployed verifier of the EIP's PCS claims**, for any committed index table
+/-- **Knowledge soundness of v5c's deployed verifier of the EIP's PCS claims**, for any committed index table
 `q₀`, any match `M` of the claims to F1's decision and F1's round counts, in mumbai's two-oracle model, at `2^22`
 rows. -/
 theorem knowledgeSoundness_deployed_pcs5_of (q₀ : Column 24) (M : ClaimsMatch5 W q₀)
