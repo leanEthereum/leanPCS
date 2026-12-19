@@ -303,6 +303,18 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
   `RecCompose/Pi2V7` (`pi2Bound7`, `pi2Bound7_le_bits`, `pi2_rounds_le7`, `Pi2Facts7`, `Pi2Tables7`, `hbind7_of`,
   `pi2Piop7_post`, **`pi2Extraction7_of_layers`**), conditional on the Fiat–Shamir layer `Pi2FsLayer7` (not ported:
   `recSoundnessExperiment2` runs π2v4's verifier).
+  Then the contract and experiment of π2v7 in `RecStatement` (`Verifier7`: the transcript `leanvm-rec-pi2v7`, `α, γ`, `κ', σ'`,
+  `CoreSpec.claims7`; `Security7`: `contract7With` with six claims, `recSoundnessExperiment7`, `RecKnowledgeSoundness27`) and in
+  `RecCompose` (`Pi2Run7`, `CallsPure7`: `declaredClaims7` proved; `Layers7`: `Pi2Layers7`, `pi2Exp7`, `pi2Extraction7_concrete`,
+  **`recKnowledgeSoundness27_final`**: `RecKnowledgeSoundness27 D pi2Bound7` from `Pi2FsLayer7` at the concrete experiment,
+  `Pi2Facts7`, `Pi2Tables7` and `Pi2CircuitAccepts7`). Remaining: the Fiat–Shamir layer `Pi2FsLayer7` (the port of
+  `FsDefs … FsClosed`), the concrete facts/tables for the compiled circuit, the real deployment's data (`Data.lean` is D16v at
+  π2v4: it has no π2v7 or D8t constants), and the end-to-end reduction against `KvHolds` (`Part27`, `Couplings7`, `End7`).
+  **π2v8** (`docs/night/rgas2.md`: π2v7 minus the setup constant `κ`) is covered by the same statements: the circuit has
+  `κ = 0` (or `κ(t)` computed by the verifier from `κ`'s sparse entries, equal to `κP(t)`), the setup commits `σ` alone, and its
+  claim is `σ' = σ(t)` at `t`'s digits with no setup `ρ` round; that implies `Pi2Tables7.claims`'s setup conjunct
+  `κ' + ρσ' = κ(t) + ρσ(t)` (given `κ' = κ(t)`), so `piop7`, `sound_two7` (whose setup case then disappears) and the bound are
+  unchanged; only `Verifier7`'s transcript name, the setup claim's point and value, and the stack variables would change.
 
 ### The recursion's end theorems
 
