@@ -449,7 +449,7 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   ported and measured (branch `lvmsync-port`), is as fast or faster (membership 2.068 against 2.080 s on AVX2, the
   pipeline 3.955 against 4.060 s) but heavier (membership 4.42 against 2.39 GiB, the pipeline 4.76 against 4.01 GB):
   it keeps the deeper codewords, encodes half the cosets at once and the short-masked lanes densely, and keeps the
-  words in the commitment ([`docs/MINIMAL.md`](docs/MINIMAL.md) §0, the leanVM changes L11 to L15). Each file's header lists its changes. The workspace `Cargo.toml` and
+  words in the commitment ([`docs/MINIMAL.md`](docs/MINIMAL.md) §0, the leanVM changes L13 to L17). Each file's header lists its changes. The workspace `Cargo.toml` and
   `rustfmt.toml` follow leanVM's.
 - **Derived from leanVM `42422001`** (its Flock prover, the last leanVM commit that has one): `crates/leanvm/flock`
   (package `flock`), vendored in `crates/vendor/flock-42422001` until 2026-12-18, on leanVM `10e6fd15`'s `primitives`

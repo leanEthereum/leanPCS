@@ -41,18 +41,18 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
   reduction (ours makes them again for the opening). In the pipeline, π2's `Q`: its level-1 codeword kept at its
   opening (ours: not above 512 MiB, −0.6 GB) and its commitment not in parts (ours: 2 parts). The leanVM changes that
   would close these gaps, each small:
-  - **L11, deeper codewords not kept above a size**: `ligero_commit_ext` with `Keep::Nothing` when the codeword
+  - **L13, deeper codewords not kept above a size**: `ligero_commit_ext` with `Keep::Nothing` when the codeword
     exceeds a bound (a `set_low_memory`-like switch or an option of the opening), `LigeroWitness` keeping its message
     `poly` (`2^mu` elements, 96 MiB for `T`) and its `open` rebuilding the queried rows from it, as L0's `rows` does.
-  - **L12, the commitment's encode in parts**: `CommitOptions { parts }`, without a kept codeword each coset's first
+  - **L14, the commitment's encode in parts**: `CommitOptions { parts }`, without a kept codeword each coset's first
     sweep run `parts` times over a `1/parts` buffer (ours: `encode_two_sweep_compact_in_parts`).
-  - **L13, run-shaped sparse lanes**: `LaneShape::Sparse` with a run, zero but at rows `r` with
+  - **L15, run-shaped sparse lanes**: `LaneShape::Sparse` with a run, zero but at rows `r` with
     `r mod 2^log_period < len` (`T`'s short-masked lanes: a run of `mask_run` words at each quarter's start), split off
     as the one-word shapes are (ours: `AdditiveNttF64::compact_lanes`).
-  - **L14, words apart from the oracle**: `Committed::into_parts() -> (oracle, Vec<F64>)` and an opening of the oracle
+  - **L16, words apart from the oracle**: `Committed::into_parts() -> (oracle, Vec<F64>)` and an opening of the oracle
     with the words given again (owned or borrowed), so that `W`'s words leave memory through the reduction, and a
     caller that keeps its words (π2's setup, π1's stacks) need not move them in.
-  - **L15 (time)**: the commitment's out-of-domain answer from the lanes' projection on its point (one pass), kept in
+  - **L17 (time)**: the commitment's out-of-domain answer from the lanes' projection on its point (one pass), kept in
     `ood_projection`, instead of `mle_eval_par` at the commitment and the projection again at the first opening.
 - **leanVM at `5b22238c`** (2026-12-19; `lean-pcs-zk-for-free` with `main`'s one prover tree, L1 to L5 and
   `open_many`): `primitives`, `parallel`, `fiat_shamir_prover` from `crates/prover/*`, no Cargo renames; `whir`'s
