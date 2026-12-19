@@ -262,8 +262,8 @@ r.logWidth` (`Checked.sizes`) and `r.logWidth = 3`: π2's PIOP then has 8 fold v
 
 **Run**: `lake build rec-circuit-d8 && .lake/build/bin/rec-circuit-d8 3` (from `formal/EndToEnd`) compiles and checks
 `RecGraphKeccak.Emitted.graph` (π1-rec4, its three claims hashed) in rows of 8; `... 4` is D16v. Measured (h5, 2026-12-19, every check
-passing): rows of 16 12 min 18 s (10,617,048 values, 15 regions, 30 blocks, `log_n` 24); rows of 8 14 min 23 s (14,400,095
-values, 12 regions, 20 blocks, `log_n` 24: it fits `2^24`).
+passing, π2v8: the `one` region and packed constants): rows of 16 12 min 55 s (10,617,048 values, 15 regions, 30 blocks, `log_n`
+24); rows of 8 16 min 42 s (14,435,961 values, 13 regions, 22 blocks, `log_n` 24: it fits `2^24`).
 
 **Caveat**: the Lean compiler states version 1 (four-limb ports, Keccak-256 payloads); D8t's version here is that
 compiler with the D8t gadgets, not the deployed leanPCS circuit (`k4` rows, fused XORs, five-limb ports, `K320`), so its
