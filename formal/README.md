@@ -314,7 +314,18 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
   instances for the compiled circuit (as `RealCircuit.lean` does for π2v4), the real deployment's data (`Data.lean` is D16v at π2v4:
   no π2v7/π2v8 or D8t constants; the end theorem is at `r = 4` because `Fs*7` hardcode D16v's `24`-byte/`2^24`/`16`-fold shapes), the
   evaluated checks at the new circuit, π2v7's completeness, and the Prop-premise corollaries.
-  **π2v8** (`docs/night/rgas2.md`: π2v7 minus the setup constant `κ`) is covered by the same statements: the circuit has
+  **π2v8** (`docs/night/rgas2.md`, deployed: π2v7 minus the setup constant `κ`) has its own chain, same shape: `RecPiop/Rounds8`
+  (`pi2Rounds8`, `Post28`, `piop8`: `σ' = σ(t)` deterministic, `κ(t)` the verifier's), `RecStatement/{Verifier8,Security8}`
+  (`kappaAt`, `Spec8`, `run8`, `claims8`, `stackVars8`, the σ-alone setup `setupStack8`/`setupTreesWith8`, `contract8With`,
+  `recSoundnessExperiment8`), `RecCompose/{Pi2V8,Fs*8}` (`Pi2Facts8`, `Pi2Tables8`, `Pi2Acc8`, `pi2Exp8`; the Fiat–Shamir layer
+  `V8.pi2FsLayer8_real_acc`, at the deployed D16v data and `hk : kentsOf = []`). The effective constants (formula constants folded
+  into `κ` on the PIOP side, `Checked.constFree` at width 4) enter only through `Pi2Tables8.kappa_eq`; `Pi2Facts8` has no
+  `Pi2SetupColumns` (the setup no longer holds `κ`). Known model issue: `RecStatement.oodRead 24 = true` makes the contract read
+  the 24-variable setup's out-of-domain point off Keccak-256, while `setupOod8` computes the answer at `WhirBridge.Pcs.oodPoint`
+  (soundness unaffected; the setup commitment's completeness in the model would need `setupOod8` at the Keccak-derived point).
+  Not done for π2v8: rows of 8 (`Fs*8` are at D16v's `r = 4`; `Data.lean` has no D8t/π2v8 constants), formula constants
+  in `Poly2`/`SpecOf.group_formula` (the real π2v8 circuit's `one` region), the concrete `Pi2Facts8`/`Pi2Tables8`.
+  The earlier note on π2v8 (π2v7's statements cover it):  the circuit has
   `κ = 0` (or `κ(t)` computed by the verifier from `κ`'s sparse entries, equal to `κP(t)`), the setup commits `σ` alone, and its
   claim is `σ' = σ(t)` at `t`'s digits with no setup `ρ` round; that implies `Pi2Tables7.claims`'s setup conjunct
   `κ' + ρσ' = κ(t) + ρσ(t)` (given `κ' = κ(t)`), so `piop7`, `sound_two7` (whose setup case then disappears) and the bound are
