@@ -30,21 +30,21 @@ parallel = { path = "crates/vendor/leanvm-c445e3d5/parallel" }
 # leanVM 42422001's Flock prover, vendored and ported onto c445e3d5 (crates/vendor/flock-42422001).
 flock = { path = "crates/vendor/flock-42422001" }
 # leanPCS, leanVM's 160-bit PCS (https://github.com/leanEthereum/leanVM, branch `lean-pcs-zk-for-free`, commit
-# acec1409), MIT OR Apache-2.0: its verifier is the reference verifier of `crates/pcs_claim`'s `lean_pcs` (our prover
+# 7ded2a60), MIT OR Apache-2.0: its verifier is the reference verifier of `crates/pcs_claim`'s `lean_pcs` (our prover
 # emits its commitments and openings); its `verifier` crate (leanVM's portable verifier, `verifier` there), taken as
 # `leanvm_verifier` for its field, transcript and errors (it replaces the vendored c445e3d5 `verifier`; the name
 # `verifier` stays this repository's verifier modules'); its prover only in tests, for byte equality.
-lean_pcs_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
-lean_pcs_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
-leanvm_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6", package = "verifier" }
-stable_primitives = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
-# leanVM acec1409's benchmark harness (timing plans, peak memory, tracing), in the benches, tests and examples: it
-# replaces the vendored c445e3d5 `bench`, whose allocator stays vendored (`allocator`, without acec1409's metadata on
+lean_pcs_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04" }
+lean_pcs_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04" }
+leanvm_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04", package = "verifier" }
+stable_primitives = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04" }
+# leanVM 7ded2a60's benchmark harness (timing plans, peak memory, tracing), in the benches, tests and examples: it
+# replaces the vendored c445e3d5 `bench`, whose allocator stays vendored (`allocator`, without 7ded2a60's metadata on
 # huge pages).
-# leanVM acec1409's prover transcript (leanPCS's: `primitives::transcript`, `pcs::transcript`); it replaces the
+# leanVM 7ded2a60's prover transcript (leanPCS's: `primitives::transcript`, `pcs::transcript`); it replaces the
 # vendored c445e3d5 `fiat_shamir`.
-fiat_shamir_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
-bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "acec140949f5091c351501073caaa62d213a7ba6" }
+fiat_shamir_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04" }
+bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04" }
 # This repository.
 evm_link = { path = "crates/evm_link" }
 pcs_claim = { path = "crates/pcs_claim" }

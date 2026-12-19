@@ -198,7 +198,7 @@ This EIP adds one protocol verifier that, unlike those EIP-8141 defines, runs a 
 
 ## Reference Implementation
 
-The verifier of version `1`, `pcs_verify`, is `lean_pcs_verifier::verify` in [leanVM](https://github.com/leanEthereum/leanVM/tree/acec140949f5091c351501073caaa62d213a7ba6/crates/lean_pcs/verifier), at commit `acec1409`. In this repository, [`crates/pcs_claim`](./crates/pcs_claim) covers PCS claims: their encoding, a prover whose commitments and openings that verifier accepts, and `K320`.
+The verifier of version `1`, `pcs_verify`, is `lean_pcs_verifier::verify` in [leanVM](https://github.com/leanEthereum/leanVM/tree/7ded2a60ff82a7104b8faec8a744e67fe781aa04/crates/lean_pcs/verifier), at commit `7ded2a60`. In this repository, [`crates/pcs_claim`](./crates/pcs_claim) covers PCS claims: their encoding, a prover whose commitments and openings that verifier accepts, and `K320`.
 
 **TODO:** implement proof frames, `LEANPCS_VERIFIER` and a PIOP contract that returns its statement before submission. Until then, the two applications of [Benchmarks](#benchmarks) follow an earlier design: their contracts check that each claim's `K320` is declared in an EIP-8288 dependency verification frame, which they read with `FRAMEDATALOAD`. With that frame, and that design's PCS gas of 5,000 per transaction and 1,000 per claim, they take 337 bytes of calldata and 37,312 gas, and 593 bytes and 67,936 gas ([`AGENTS.md`](./AGENTS.md), "Numbers").
 

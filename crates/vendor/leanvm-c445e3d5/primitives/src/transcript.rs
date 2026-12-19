@@ -1,6 +1,6 @@
-// From leanVM (https://github.com/leanEthereum/leanVM), commit acec140949f5091c351501073caaa62d213a7ba6, file
+// From leanVM (https://github.com/leanEthereum/leanVM), commit 7ded2a60ff82a7104b8faec8a744e67fe781aa04, file
 // crates/stable_prover/primitives/src/transcript.rs, on this crate's field and pool (leanVM c445e3d5's): leanPCS's
-// prover transcript, leanVM `acec1409`'s `fiat_shamir_prover` (a git dependency), which replaces the vendored
+// prover transcript, leanVM `7ded2a60`'s `fiat_shamir_prover` (a git dependency), which replaces the vendored
 // c445e3d5 `fiat_shamir`. [Added here.]
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 //! The shared prover transcript ([`fiat_shamir_prover`]) on this crate's field, its long grinds on the pool.

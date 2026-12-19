@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! leanPCS by this crate's prover against leanVM `acec1409`'s: `lean_pcs_verifier` accepts every opening and rejects
+//! leanPCS by this crate's prover against leanVM `7ded2a60`'s: `lean_pcs_verifier` accepts every opening and rejects
 //! changed ones, and `lean_pcs_prover` (deterministic given the words and the point: its grinds take the least nonce)
 //! makes the same commitments and the same bytes.
 

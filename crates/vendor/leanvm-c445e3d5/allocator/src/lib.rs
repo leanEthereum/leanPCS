@@ -1,7 +1,7 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/bench/src/allocator.rs.
 // Changed here: jemalloc also backs its extents with transparent huge pages (`thp:always`). A crate of its own
-// (package `allocator`, as leanVM `acec1409`'s), the rest of the vendored `bench` replaced by that commit's
-// `bench_harness`: `acec1409`'s `allocator` also puts jemalloc's metadata on huge pages (`metadata_thp:auto`), which
+// (package `allocator`, as leanVM `7ded2a60`'s), the rest of the vendored `bench` replaced by that commit's
+// `bench_harness`: `7ded2a60`'s `allocator` also puts jemalloc's metadata on huge pages (`metadata_thp:auto`), which
 // raised the pipeline's peak memory by about 0.02 GB (15.79 GB against 15.77, 2026-12-18), so this one is kept.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 //! The global allocator of the CLI and the proving benchmarks.

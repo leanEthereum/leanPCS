@@ -204,7 +204,7 @@ def grouped_rounds(k, vars_=BATCH_VARS, degree=2):
 
 # ---------------------------------------------------------------------------------------------------------------------
 # leanPCS (docs/leanvm/rec/LEANPCS.md): the deployed PCS of both layers since the switch. Its level-0 lists, by stack
-# variables, from leanPCS's own parameter search (leanVM acec1409, crates/lean_pcs/verifier/tests/whir_table/search.rs,
+# variables, from leanPCS's own parameter search (leanVM 7ded2a60, crates/lean_pcs/verifier/tests/whir_table/search.rs,
 # ported; it reproduces leanPCS's WHIR_QUERIES and WHIR_FOLD_GRINDING at rate 1/2): `listHi` = floor(1 / (2 eta
 # sqrt(rho))) at the level's slack (leanerVM's bound, what a Lean port would charge) and the Johnson list `jl` its search
 # uses. Every verifier message of an opening is at 2^-160, charged once a query.

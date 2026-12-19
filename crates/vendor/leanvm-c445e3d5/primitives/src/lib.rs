@@ -2,7 +2,7 @@
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // Removed here, with their tests: `pretty_integer`, `pretty_f64` (the vendored `bench`'s, removed), `log2_ceil_usize`,
 // `par_collect`, which nothing uses any more.
-// Added here: `transcript`, leanPCS's prover transcript (leanVM `acec1409`'s `fiat_shamir_prover`) on this crate's
+// Added here: `transcript`, leanPCS's prover transcript (leanVM `7ded2a60`'s `fiat_shamir_prover`) on this crate's
 // field.
 //! Shared primitives: field kernels, bit transposes, multilinear helpers, and
 //! small integer utilities.

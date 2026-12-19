@@ -11,7 +11,7 @@ the earlier layout openings (version 2, [below](#legacy-the-layout-openings-vers
 `Classical.choice` and `Quot.sound` only (`#guard_msgs` in `WhirBridge.lean`, `WhirBridge/Pcs.lean`,
 `PcsUnionOracle.lean`); no `native_decide` (facts about shapes are `decide +kernel`).
 
-**Version 1 is no longer deployed.** Since 2026-12-18 both lines open their claims with leanPCS (leanVM `acec1409`:
+**Version 1 is no longer deployed.** Since 2026-12-18 both lines open their claims with leanPCS (leanVM `7ded2a60`:
 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, the seed `SHAKE256-320(PCS_claim)`, `K320` payloads;
 [`docs/PCS_CLAIM.md`](../../docs/PCS_CLAIM.md)), checked by `lean_pcs_verifier` (leanVM's Rust), which this package
 does not model; version 1's Rust (`verify_claim`, its writers of vectors, the vendored `verifier`) is removed. The

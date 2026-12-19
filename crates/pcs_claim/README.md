@@ -2,7 +2,7 @@
 # pcs_claim
 
 The EIP draft's PCS claims, leanPCS's ([`docs/PCS_CLAIM.md`](../../docs/PCS_CLAIM.md)): leanVM's 160-bit plain PCS
-(leanVM `acec1409`, branch `lean-pcs-zk-for-free`), `pcs_claim::lean_pcs`: claims `1 || n || root (40) || ood || point
+(leanVM `7ded2a60`, branch `lean-pcs-zk-for-free`), `pcs_claim::lean_pcs`: claims `1 || n || root (40) || ood || point
 || value` (`90 + 24 n` bytes), SHAKE256-320 trees, the seed `SHAKE256-320(PCS_claim)`, leanPCS's query and fold-grind
 tables. This crate's prover (the vendored `pcs`'s WHIR, with its lane tensors and low-memory paths) emits its
 commitments and openings byte for byte (tested against `lean_pcs_prover`); `lean_pcs_verifier` (a git dependency) is

@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. leanPCS is leanVM's (https://github.com/leanEthereum/leanVM,
-// branch `lean-pcs-zk-for-free`, commit acec140949f5091c351501073caaa62d213a7ba6, crates/lean_pcs): its claim's bytes,
+// branch `lean-pcs-zk-for-free`, commit 7ded2a60ff82a7104b8faec8a744e67fe781aa04, crates/lean_pcs): its claim's bytes,
 // its out-of-domain point, its seed and its tables are `lean_pcs_verifier`'s, taken as a dependency, whose `verify` is
 // the reference this module's openings are checked by; the commitment and the opening are this repository's prover
 // (the vendored `pcs`, leanVM `c445e3d5`'s WHIR with its lane tensors and low-memory paths) emitting leanPCS's bytes.
@@ -15,7 +15,7 @@
 //! bytes of `keccak256("leanPCS-ood" || 0x01 || n || root || j)`). An opening proves `f(point) = value` and
 //! `f(z) = ood` at one random combination: its transcript is seeded by `SHAKE256-320(PCS_claim)`
 //! (`lean_pcs_verifier::claim_seed`), whose first challenge `ε` makes the target `value + ε ood` and the weight
-//! `eq(point, ·) + ε eq(z, ·)`; then leanVM `acec1409`'s WHIR with leanPCS's query counts and fold grinds
+//! `eq(point, ·) + ε eq(z, ·)`; then leanVM `7ded2a60`'s WHIR with leanPCS's query counts and fold grinds
 //! (`lean_pcs_verifier::config`: `287 / 288 / 289` first-level queries at `n = 24 / 26 / 28`), every verifier message
 //! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!

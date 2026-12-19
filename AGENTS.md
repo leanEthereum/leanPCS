@@ -8,7 +8,7 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
 ## Status (2026-12-18)
 
 - **The Rust** is the deployed system, both lines on **leanPCS** since 2026-12-18: leanVM's 160-bit plain PCS
-  (leanVM `acec1409`, branch `lean-pcs-zk-for-free`, a git dependency; `lean_pcs_verifier` the reference verifier, our
+  (leanVM `7ded2a60`, branch `lean-pcs-zk-for-free`, a git dependency; `lean_pcs_verifier` the reference verifier, our
   prover emitting its bytes): SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a commitment, 40-byte `K320`
   frame payloads. The previous PCS (PCS claim version 1: leanVM `c445e3d5`'s WHIR at 128 bits, Keccak-256 trees,
   32-byte roots and payloads) is removed from the Rust.
@@ -133,7 +133,7 @@ contract, the claims' wire formats and checks, and with the feature `machine` th
 the membership contract, 4,977 B, and π2's, 15,539 B at 128 signatures (19,319 B at 400), fit EIP-170; π1's own, about 86 KB,
 does not and is built only to test it against its Rust verifier); `crates/vendor/leanvm-c445e3d5` (leanVM's
 `primitives`, `pcs`, `parallel`, `allocator`: the provers' fields, hashes, pool, WHIR and jemalloc,
-[`crates/vendor/README.md`](crates/vendor/README.md)); leanVM `acec1409`'s `verifier` (as `leanvm_verifier`),
+[`crates/vendor/README.md`](crates/vendor/README.md)); leanVM `7ded2a60`'s `verifier` (as `leanvm_verifier`),
 `fiat_shamir_prover` and `bench_harness`, git dependencies; `params/` (WHIR's, π1's and π2's soundness bits);
 `formal/` (the Lean 4 proofs, [`formal/README.md`](formal/README.md)).
 
@@ -281,7 +281,7 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 
 - **Claims on one commitment may be proven separately**: the out-of-domain answer binds the root, so the block's
   aggregation needs no grouping of declared claims. Soundness only: for zero knowledge, see the next point.
-- **leanPCS.** Both lines' openings are leanPCS's (leanVM `acec1409`), checked by `lean_pcs_verifier` (a git
+- **leanPCS.** Both lines' openings are leanPCS's (leanVM `7ded2a60`), checked by `lean_pcs_verifier` (a git
   dependency, the reference); our prover emits leanPCS's bytes (byte-equal to `lean_pcs_prover`'s, tested at `2^16`
   and `2^17` by default and, ignored, up to `2^32` words, at π1's stacks and on π2's real path:
   `pcs_claim/tests/lean_pcs_reference.rs`). The frame's payload `K320(claim)` is 320 bits from two Keccak-256 calls with distinct suffixes,
@@ -344,11 +344,11 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   fixes an aliasing bug of the in-place encodes); a lane tensor may carry a scale for every lane of the cube (`pcs`'s
   `LaneTensor`, `tensor_lane_rounds`), for `crates/pcs_claim`; robustness asserts and bounds checks; prover speedups,
   the same commitments and proofs (`pcs`, `primitives/src/hash.rs`, `parallel/src/lib.rs`, `allocator`; tests in `pcs`'s
-  `src/whir/adversarial.rs`); the WHIR prover writes leanPCS's openings (leanVM `acec1409`: `pcs`'s `src/whir.rs`, its
+  `src/whir/adversarial.rs`); the WHIR prover writes leanPCS's openings (leanVM `7ded2a60`: `pcs`'s `src/whir.rs`, its
   trees and transcript trait in `src/transcript.rs`, new here). Removed (2026-12-18): `c445e3d5`'s own PCS (its 128-bit
   profile in `pcs/src/whir_config.rs`, `config_for_rate`, its transcript, Keccak-256 trees and proof format), `pcs`'s
   `ring_switch`, `stack_open`, `tensor_algebra` and benches, `primitives`' unused helpers, and the crates `verifier`,
-  `fiat_shamir` and `bench` (but its allocator), replaced by `acec1409`'s (below). Each file's header lists its changes; the speedups:
+  `fiat_shamir` and `bench` (but its allocator), replaced by `7ded2a60`'s (below). Each file's header lists its changes; the speedups:
   [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md); what is kept and why: [`crates/vendor/README.md`](crates/vendor/README.md).
   The workspace `Cargo.toml` and `rustfmt.toml` follow leanVM's.
 - **Vendored, leanVM `42422001`** (its Flock prover): `crates/vendor/flock-42422001` (package `flock`), ported onto
@@ -365,7 +365,7 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   scalar; new here: the Keccak-256 chain, the tower-order ring map, the Keccak-f terminal, the workloads, the EVM
   recorder). Its `SHA3` table and the workloads follow leanVM **`9d50c92a3`**, which `prover/dump_keccak/` patches to
   write its traces.
-- **leanVM `acec1409`, git dependencies** (leanVM, branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0):
+- **leanVM `7ded2a60`, git dependencies** (leanVM, branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0):
   `lean_pcs_verifier` (the reference verifier of `pcs_claim::lean_pcs`); its `verifier` crate as `leanvm_verifier`
   (leanPCS's field, transcript and errors; it replaces the vendored `c445e3d5` one); `fiat_shamir_prover` (the
   provers' leanPCS transcript, `primitives::transcript` its adapter from `stable_primitives`, and the Merkle

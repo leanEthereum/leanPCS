@@ -2,7 +2,7 @@
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 // Changed here: the tree's hash is a parameter (`MerkleBuilder<H: TreeHash>`): leanPCS's SHAKE256-320 and 40-byte
-// digests (leanVM `acec1409`), built as leanVM `c445e3d5` builds its Keccak-256 trees, which are removed with
+// digests (leanVM `7ded2a60`), built as leanVM `c445e3d5` builds its Keccak-256 trees, which are removed with
 // `merkle_tree` (a tree of byte leaves); the tests build SHAKE256-320 trees.
 //! Binary Merkle tree of SHAKE256-320 ([`TreeHash`]), built in cache-resident subtree blocks.
 //!

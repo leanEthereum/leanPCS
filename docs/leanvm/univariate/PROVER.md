@@ -150,7 +150,7 @@ solved sample streams into the Lean transcription's differential vectors.
 10. **The openings** (`opening.rs`, over `crates/pcs_claim`): one PCS claim per commitment, the EIP draft's: the
     stack in its `vars` variables (its leading lanes committed, the commitment the whole stack's), its root and
     out-of-domain answer (sent after the root, §4 of SPEC.md), the batch's point and the value; one opening of
-    leanPCS (leanVM `acec1409`'s, by the vendored `c445e3d5` prover at rate `1/2` with leanPCS's tables), its
+    leanPCS (leanVM `7ded2a60`'s, by the vendored `c445e3d5` prover at rate `1/2` with leanPCS's tables), its
     transcript seeded by `SHAKE256-320(PCS_claim)`, proving the claim and the out-of-domain answer at one random
     combination, its level-0 rows the whole stack's leaves (`pcs_claim::lean_pcs::open`).
 

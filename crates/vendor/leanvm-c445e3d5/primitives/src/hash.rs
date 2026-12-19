@@ -14,7 +14,7 @@
 // `data.len() == n * len` with a product that wraps in release, so a huge `len` passed it and the scalar backend read
 // past `data`; the product is now checked (`checked_mul`). The digests are unchanged.
 // Added here: SHAKE256 read to 320 bits (`shake256_320`, `shake256_320_many_from_state`), leanPCS's hash (leanVM
-// `acec1409`, `crates/lean_pcs/verifier/src/hash.rs`): the same sponge with the suffix `0x1F` and five lanes out, on
+// `7ded2a60`, `crates/lean_pcs/verifier/src/hash.rs`): the same sponge with the suffix `0x1F` and five lanes out, on
 // the same batched backends (`hash_group` and `hash_many_with` take the suffix and the digest's length). Keccak-256's
 // digests are unchanged.
 //! Keccak-256, the repo's one hash function: Ethereum's, which is the 256-bit hash of FIPS
@@ -443,7 +443,7 @@ pub const SHAKE_PAD_FIRST: u8 = 0x1F;
 /// The bytes of a SHAKE256-320 digest.
 pub const SHAKE320_LEN: usize = 40;
 
-/// SHAKE256 (FIPS 202) of `data` read to 320 bits: leanPCS's hash (leanVM `acec1409`, `lean_pcs_verifier::shake256_320`).
+/// SHAKE256 (FIPS 202) of `data` read to 320 bits: leanPCS's hash (leanVM `7ded2a60`, `lean_pcs_verifier::shake256_320`).
 /// [Added here.]
 pub fn shake256_320(data: &[u8]) -> [u8; SHAKE320_LEN] {
     sponge_from_state::<SHAKE_PAD_FIRST, SHAKE320_LEN>(data, &[0; STATE_LANES])

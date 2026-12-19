@@ -12,7 +12,7 @@ intermediate protocols of `866ba889` were never ported.
 
 **Both ports are over the previous PCS.** The theorems are about PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
 bits, Keccak-256 trees, 32-byte roots, `keccak256` payloads). Since 2026-12-18 the Rust opens with leanPCS (leanVM
-`acec1409`: 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320` payloads) and version 1's Rust is
+`7ded2a60`: 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320` payloads) and version 1's Rust is
 removed. Until the Lean is adapted ([`membership/V5Z160.md`](membership/V5Z160.md) §9,
 [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §3): everything builds, `Evm5` and `V5z` on the previous PCS's
 contract graph (restored 2026-12-18), and the Rust's checks of the checked-in graphs against the deployed ones are
