@@ -249,7 +249,10 @@ pub fn commit_words(words: &[F64], n: usize, keep_codeword: bool) -> Commitment 
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole leading lanes of the 2^n words"
     );
-    let mut commitment = crate::commit_flagged(words, n, keep_codeword, zero_lanes(words, lane), &mut Vec::new(), 1);
+    // The tree built without its leaf digests, which `release_leaves` drops anyway (`whir::merkle::without_leaves`).
+    let zero = zero_lanes(words, lane);
+    let mut commitment =
+        whir::merkle::without_leaves(|| crate::commit_flagged(words, n, keep_codeword, zero, &mut Vec::new(), 1));
     crate::release_leaves(&mut commitment);
     commitment
 }
@@ -264,7 +267,9 @@ pub fn commit_words_in_parts(words: &[F64], n: usize, parts: usize) -> Commitmen
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole leading lanes of the 2^n words"
     );
-    let mut commitment = crate::commit_flagged(words, n, false, zero_lanes(words, lane), &mut Vec::new(), parts);
+    let zero = zero_lanes(words, lane);
+    let mut commitment =
+        whir::merkle::without_leaves(|| crate::commit_flagged(words, n, false, zero, &mut Vec::new(), parts));
     crate::release_leaves(&mut commitment);
     commitment
 }
@@ -282,7 +287,8 @@ pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
 pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    let mut committed = crate::commit_trimmed(words, keep_codeword, scratch);
+    // The tree built without its leaf digests, which `release_leaves` drops anyway (`whir::merkle::without_leaves`).
+    let mut committed = whir::merkle::without_leaves(|| crate::commit_trimmed(words, keep_codeword, scratch));
     crate::release_leaves(&mut committed.commitment);
     committed
 }
@@ -292,7 +298,7 @@ pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -
 pub fn commit_fresh(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    let mut committed = crate::commit_fresh_with(words, keep_codeword, scratch);
+    let mut committed = whir::merkle::without_leaves(|| crate::commit_fresh_with(words, keep_codeword, scratch));
     crate::release_leaves(&mut committed.commitment);
     committed
 }

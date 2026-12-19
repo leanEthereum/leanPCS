@@ -1,5 +1,9 @@
 # Membership v5z: the half domain, zero knowledge over plain WHIR
 
+> **Night branch (2026-12-19): the code is now v5c** ([`../night/mgas.md`](../night/mgas.md)), which changes the
+> cells' placement, the copy slot, the revealed values (`X, C, V + Y`), the witness claim's point and the pins; this
+> note describes v5z.
+
 **The deployed membership protocol** (2026-12-17): it replaces [`PROTOCOL.md`](PROTOCOL.md) (superseded, its Rust
 removed; [`../HISTORY.md`](../HISTORY.md)). **Deployed since 2026-12-18 on leanPCS**, leanVM's 160-bit PCS:
 [`V5Z160.md`](V5Z160.md) (40-byte roots, leanPCS's openings and tables, `K320` frame payloads, calldata 337 B, `T`'s
