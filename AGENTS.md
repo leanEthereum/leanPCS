@@ -94,7 +94,7 @@ prover: the earlier protocol ([`docs/membership/PROTOCOL.md`](docs/membership/PR
   `v5z::index::Index` keeps what every proof reads (σ on the quotient's coset, the correction's coefficients).
 - `crates/membership/evm`: the verifier as EVM bytecode, run on revm with `FIELD_MUL` (10 gas), EIP-8141's
   `FRAMEPARAM` and `FRAMEDATALOAD`, and a mock frame of PCS claims (`PcsFrame`). ABI and deployment in `v5z.rs`:
-  no selector, 336 bytes of packed arguments (two 40-byte roots), then the frame's index; the circuit's commitment
+  no selector, 312 bytes of packed arguments (two 40-byte roots), no frame index (night `fscan`: the entry's scan finds the transaction's first dependency verification frame of `PCS_SCHEME`); the circuit's commitment
   (40-byte root and out-of-domain answer, as two words `root[0..32]`, `root[32..40] || ood`) is a constructor argument
   kept in storage slots 0 and 1, which a fixed owner may change (`setIndexCommitment`). It fails closed: the named frame
   must be a dependency verification frame whose first byte is `PCS_SCHEME`, and its payloads `0 .. 2` the claims'
@@ -141,6 +141,11 @@ tree's, `crates/prover/*`: the provers' fields, kernels and pool), `keccak256`
 
 ## Numbers
 
+> **Night `fscan` (2026-12-19)**: both contracts find the frame of PCS claims by a scan (`evm_link::frame_scan_code`),
+> no frame-index byte in calldata: membership 312 B, **35,712 gas** (standard 31,142, execution 16,226); leanVM π2
+> 592 B, **67,872 gas** at 128 signatures (execution 34,226, standard 60,170; at 400 signatures the standard rate binds:
+> 68,358).
+>
 > **Night branch (2026-12-19)**: membership is **v5c** in the code ([`docs/night/mgas.md`](docs/night/mgas.md)): 313 B
 > of calldata, **35,776 gas** (floor; standard 31,123, execution 16,215), the prover unchanged (AVX2 8 P-cores 2.31 s,
 > AVX-512 8 cores 1.04 s, 4.34 GiB). The table below and "What is proved" still describe v5z; no Lean theorem covers v5c.
@@ -278,7 +283,7 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   (`membership-sigma-agree`; proved too, `PcsQuotient5.paddedSigma_agree`); each contract equals its Rust verifier;
   the real π1 proofs at 32, 128 and 400 signatures (committed vectors) are accepted with their frame
   declaring exactly the claims their openings prove; π2's proof of the real 128-signature π1-rec4 proof is accepted,
-  its openings verify, and every calldata byte but the frame's index flipped at bits 0 and 7 and the frame's attacks
+  its openings verify, and every calldata byte flipped at bits 0 and 7 and the frame's attacks
   are rejected (`pi2_real.rs`, `frame_and_calldata_attacks`). π1-rec4 has no contract; its vectors are checked against
   the Rust verifier. On the previous PCS only (the runners not yet adapted): the Lean `Statement5` against the Rust v5z
   (`membership-v5z-differential`, the honest prover's stream and three openings included), and the leanVM line's

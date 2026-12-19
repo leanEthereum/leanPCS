@@ -155,8 +155,8 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
             assert!(!ok(data, &contract::block(&b)), "claim {k}'s root byte {at} changed");
         }
     }
-    // The frame's raw bytes (the scheme's byte, then 40-byte payloads), as a frame before the honest one that the
-    // index names: each payload changed at one bit of its first hash's ends and of its second hash's 8 bytes', or the
+    // The frame's raw bytes (the scheme's byte, then 40-byte payloads), as a frame before the honest one, which the
+    // scan reads: each payload changed at one bit of its first hash's ends and of its second hash's 8 bytes', or the
     // frame cut short inside its last payload.
     {
         let raw = contract::block(block).data();
@@ -166,8 +166,7 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
             f.before = vec![Frame { mode, data: raw }];
             f
         };
-        let mut first = data.to_vec();
-        *first.last_mut().expect("the index") = 0;
+        let first = data.to_vec();
         assert!(ok(&first, &with_raw(raw.clone())), "the raw frame, untouched, as frame 0");
         let mut rejected = 0;
         for p in 0..block.len() {
@@ -190,30 +189,39 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
     let mut b = block.to_vec();
     b.push(block[0].clone());
     assert!(ok(data, &contract::block(&b)), "an eighth claim appended");
-    // A frame before the PCS frame: the index byte must name the PCS frame.
+    // The frame of PCS claims is the transaction's first (the scan, `evm_link::frame_scan_code`): frames of another
+    // kind before it are skipped; another frame of PCS claims before it is the one read.
+    let mut f = contract::block(block);
+    f.before = vec![
+        Frame {
+            mode: 4,
+            data: [&[0x13u8][..], &[7u8; 64]].concat(),
+        },
+        Frame {
+            mode: 1,
+            data: [&[evm_link::op::PCS_SCHEME][..], &[7u8; 64]].concat(),
+        },
+        Frame {
+            mode: evm_link::op::DEP_VERIFY_FRAME_MODE,
+            data: vec![],
+        },
+    ];
+    assert!(ok(data, &f), "frames of other kinds before the PCS frame: skipped");
     let mut f = contract::block(block);
     f.before = vec![Frame {
-        mode: 4,
-        data: [&[0x13u8][..], &[7u8; 64]].concat(),
+        mode: evm_link::op::DEP_VERIFY_FRAME_MODE,
+        data: contract::block(&block[1..]).data(),
     }];
-    assert!(!ok(data, &f), "index 0 names a non-PCS frame");
-    let mut moved = data.to_vec();
-    *moved.last_mut().expect("the index") = 1;
-    assert!(ok(&moved, &f), "index 1 names the PCS frame");
-    // A frame of the PCS scheme and the right payloads, but not a dependency verification frame.
+    assert!(!ok(data, &f), "another frame of PCS claims first: the one read");
+    // A frame of the PCS scheme and the right payloads, but not a dependency verification frame, and no PCS frame.
     let mut f = contract::block(block);
-    f.before = vec![Frame {
-        mode: 1,
-        data: contract::block(block).data(),
-    }];
-    let mut first = data.to_vec();
-    *first.last_mut().expect("the index") = 0;
-    assert!(!ok(&first, &f), "a mode-1 frame with the right payloads");
+    f.mode = 1;
+    assert!(!ok(data, &f), "a mode-1 frame with the right payloads, alone");
     let longer = [data, &[0]].concat();
     assert!(!ok(&longer, &honest), "one byte more");
     assert!(!ok(&data[..data.len() - 1], &honest), "one byte less");
-    // Every calldata byte but the frame's index (above), at bits 0 and 7.
-    for at in 0..data.len() - 1 {
+    // Every calldata byte, at bits 0 and 7.
+    for at in 0..data.len() {
         for bit in [0, 7] {
             let mut bad = data.to_vec();
             bad[at] ^= 1 << bit;
@@ -365,10 +373,6 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         })
         .collect();
     assert!(!contract::run(&inst, &recorded, &data, &reversed).0, "π1's claims on other roots: rejected");
-    // The frame's index flipped (every other calldata byte: `frame_and_calldata_attacks`).
-    let mut bad = data.clone();
-    *bad.last_mut().expect("the index") ^= 1;
-    assert!(!contract::run(&inst, &recorded, &bad, &block).0, "the frame's index flipped");
     contract::parity(&inst, &recorded, &public_input, &hashed, &stream);
     frame_and_calldata_attacks(&inst, &recorded, &data, &block);
     // The transaction on the real calldata (its zero bytes are the proof's): a frame
@@ -427,10 +431,10 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 "45d33c65709996fadbd5d6d7353142715fa85dffe54246fc2ac5804fae8c4191183a0185aac288f1",
                 "b21b1f615f2353f10c696f6d85e72ea28e5ad68ed6bec9528083bcaea177251dd4b46b0c696d5d85",
                 "68af3fe79c01d00141c893e3dfbc4f01c1691e143021a6b88e41bd158b334b7e",
-                "6666e535af2ae89bfb62b80fec94b4ec78f030f61b0806d3399371f6e8ef7783",
+                "669b2cca5caf24f90c7c4bbb5d4ad8be5bf3ed5d64a9d219218bc1b7e30d38b3",
             ],
             "π2's proof and contract at the reference"
         );
-        assert_eq!((execution, alone.total, with.total), (34_345, 43_809, 67_936), "π2's gas at the reference");
+        assert_eq!((execution, alone.total, with.total), (34_226, 43_686, 67_872), "π2's gas at the reference");
     }
 }
