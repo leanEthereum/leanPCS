@@ -693,7 +693,7 @@ const LEAN_LIGERO_BYTES: usize = 1 << 30;
 
 #[cfg(test)]
 thread_local! {
-    /// Test knob: the lean threshold [`ligero_commit_ext`] uses on this thread, in place of
+    /// Test knob: the lean threshold [`ligero_commit_ext_within`]'s callers use on this thread, in place of
     /// [`LEAN_LIGERO_BYTES`], so that a whole proof can take the lean deeper levels at a small size.
     pub(crate) static LEAN_LIGERO_BYTES_OVERRIDE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
@@ -705,6 +705,22 @@ fn lean_ligero_bytes() -> usize {
         return bytes;
     }
     LEAN_LIGERO_BYTES
+}
+
+/// Codewords of at least this many bytes are not kept by an owned opening
+/// ([`recursive_prover_with_lane_tensors_owned`], the membership proof's `W` and `T`, each opened once in a lean
+/// prover): `T`'s level-2 codeword (768 MiB) is then encoded again at its 41 queries rather than kept, which on h2
+/// (AVX2, 8 P-cores) costs no time (mapping it cost as much) and brings the membership prover's peak from 4.34 to
+/// 4.02 GiB. [Added here.]
+const LEAN_LIGERO_BYTES_OWNED: usize = 1 << 29;
+
+/// [`LEAN_LIGERO_BYTES_OWNED`], or (in tests) the knob's value on this thread.
+fn lean_ligero_bytes_owned() -> usize {
+    #[cfg(test)]
+    if let Some(bytes) = LEAN_LIGERO_BYTES_OVERRIDE.get() {
+        return bytes;
+    }
+    LEAN_LIGERO_BYTES_OWNED
 }
 
 /// Level-1 codewords of at least this many bytes are not kept by the openings of a batch made one after another (its
@@ -831,28 +847,11 @@ fn row_at<'r, T>(positions: &[usize], rows: &'r [Vec<T>]) -> impl Fn(usize) -> &
     move |q| &rows[positions.iter().position(|&p| p == q).expect("a queried position")]
 }
 
-/// Commit an extension-field polynomial at one recursive WHIR level.
+/// Commit an extension-field polynomial at one recursive WHIR level, keeping the message rather than a codeword of
+/// at least `lean_bytes`.
 ///
 /// - Each lane of the row-major message is RS-encoded with base-field twiddles.
 /// - The codeword is then Merkle-committed, one leaf per row.
-pub(crate) fn ligero_commit_ext<H: TreeHash>(
-    poly: &[F192],
-    log_msg_cols: usize,
-    log_num_interleaved: usize,
-    log_inv_rate: usize,
-    ntt: &AdditiveNttF64,
-) -> LigeroWitness<H> {
-    ligero_commit_ext_within(
-        poly,
-        log_msg_cols,
-        log_num_interleaved,
-        log_inv_rate,
-        ntt,
-        lean_ligero_bytes(),
-    )
-}
-
-/// [`ligero_commit_ext`], keeping the message rather than a codeword of at least `lean_bytes`.
 fn ligero_commit_ext_within<H: TreeHash>(
     poly: &[F192],
     log_msg_cols: usize,
@@ -3038,7 +3037,7 @@ pub fn recursive_prover_with_lane_tensors_owned<P: WhirTranscript>(
         .pop()
         .expect("one job")
     };
-    let lean_bytes = lean_ligero_bytes();
+    let lean_bytes = lean_ligero_bytes_owned();
     after_lane_rounds(
         config,
         log_n,
@@ -3288,12 +3287,15 @@ fn after_lane_rounds<P: WhirTranscript>(
         let log_inv_rate_next = config.log_inv_rates[i + 2];
         let span = tracing::info_span!("Commit", level = i + 2).entered();
         let ntt_next = AdditiveNttF64::standard(log_msg_cols_next + log_inv_rate_next);
-        let wtns_next = ligero_commit_ext::<P::Tree>(
+        // Deeper levels keep their codewords below `LEAN_LIGERO_BYTES`, or below an owned opening's
+        // `lean_bytes`. [The owned threshold added here.]
+        let wtns_next = ligero_commit_ext_within::<P::Tree>(
             sc_prover.f_ext(),
             log_msg_cols_next,
             log_num_interleaved_next,
             log_inv_rate_next,
             &ntt_next,
+            lean_bytes.min(lean_ligero_bytes()),
         );
         drop(span);
         ps.add_root(&wtns_next.root());
