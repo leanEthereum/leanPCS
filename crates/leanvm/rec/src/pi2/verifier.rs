@@ -59,8 +59,9 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 /// circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment (`prover::iv`).
 pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
 
-/// The proof frame's key: the PIOP contract's 20-byte address, no `piop_key` (the contract's constants are its code).
-pub const KEY_BYTES: usize = 20;
+/// The proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
+/// contract's constants are its code; the EIP draft's `k = 32`). The one constant to change for another key length.
+pub const KEY_BYTES: usize = 32;
 /// The proof frame's message: π1's public input.
 pub const MSG_BYTES: usize = 32;
 /// The resolved claim's bytes, `k ‖ m ‖ key ‖ msg`.
@@ -68,8 +69,8 @@ pub const CLAIM_BYTES: usize = 2 + KEY_BYTES + MSG_BYTES;
 /// Where the message starts in the resolved claim.
 pub const MSG_AT: usize = 2 + KEY_BYTES;
 
-/// The resolved claim of a π2 proof frame (EIP-8141's `resolve_claim` output): `k = 20 ‖ m = 32 ‖ piop ‖
-/// public_input`.
+/// The resolved claim of a π2 proof frame (EIP-8141's `resolve_claim` output): `k = 32 ‖ m = 32 ‖ key ‖
+/// public_input` (the key the PIOP's address then 12 zero bytes).
 pub fn resolved_claim(piop: &[u8; KEY_BYTES], public_input: &[u8; MSG_BYTES]) -> [u8; CLAIM_BYTES] {
     let mut out = [0u8; CLAIM_BYTES];
     out[0] = KEY_BYTES as u8;
@@ -79,7 +80,7 @@ pub fn resolved_claim(piop: &[u8; KEY_BYTES], public_input: &[u8; MSG_BYTES]) ->
     out
 }
 
-/// The message (π1's public input) of a resolved claim, if it is π2's: `k = 20`, `m = 32`, [`CLAIM_BYTES`] bytes.
+/// The message (π1's public input) of a resolved claim, if it is π2's: `k = 32`, `m = 32`, [`CLAIM_BYTES`] bytes.
 pub fn public_input_of(claim: &[u8]) -> Result<[u8; MSG_BYTES], VerifierError> {
     match claim {
         [k, m, ..] if claim.len() == CLAIM_BYTES && *k as usize == KEY_BYTES && *m as usize == MSG_BYTES => {

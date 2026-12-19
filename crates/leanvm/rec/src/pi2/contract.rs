@@ -6,8 +6,8 @@
 //! EIP-8141's frame introspection over a frame of PCS claims (`leanvm_statement::evm::machine`).
 //!
 //! **Calldata** (no selector: the verifier is the only entry; π2v10, `docs/night/eipfaithful.md`): what the EIP
-//! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (54 bytes:
-//! `k = 20`, `m = 32`, the key this contract's address, the message π1's public input), then the transcript, the
+//! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (66 bytes:
+//! `k = 32`, `m = 32`, the key this contract's address then 12 zero bytes, the message π1's public input), then the transcript, the
 //! stream: the hashes `h40("leanPCS-claim", c)` of π1's claims hashed in π2's circuit (40 bytes each), `W`'s commitment
 //! (root, out-of-domain answer), `Q`'s, the values at `t` (the `2^r` fold values, `σ(t)`). The seed hashes the whole
 //! resolved claim before any challenge. The contract **returns the statement** (40 bytes): the EIP draft's
@@ -244,7 +244,7 @@ pub fn compile_verifier(inst: &Instance, recorded: &Recorded, measure: bool) -> 
     compile(&recorded.graph, &[], &ending, &entry(inst, recorded, measure))
 }
 
-/// Calldata verifying a proof: the proof frame's resolved claim (`verifier::resolved_claim`, 54 bytes), then the
+/// Calldata verifying a proof: the proof frame's resolved claim (`verifier::resolved_claim`, 66 bytes), then the
 /// transcript (the stream). No selector: the verifier is the contract's only entry (`docs/leanvm/rec/SPEC-REC.md` §12).
 pub fn calldata(claim: &[u8], stream: &[u8]) -> Vec<u8> {
     assert_eq!(claim.len(), CLAIM_BYTES, "π2's resolved claim");

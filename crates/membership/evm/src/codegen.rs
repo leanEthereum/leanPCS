@@ -17,20 +17,20 @@ use evm_link::{LeanClaimWords, Options, StatementSpec};
 use crate::record::{Graph, Node};
 
 /// Memory below the slots is scratch for hashing: the seed's label (the name, the circuit's commitment, the resolved
-/// claim: from `32 − L` to 182), or a state and the scalars it absorbs.
-const SEED_SCRATCH: usize = 0xc0;
+/// claim: from `32 − L` to 194), or a state and the scalars it absorbs.
+const SEED_SCRATCH: usize = 0xe0;
 
 /// The longest transcript name the seed lays out: the low bytes of the word at 0.
 const MAX_NAME: usize = 32;
 
 /// The input's first bytes, the proof frame's resolved claim `k || m || piop || y || root`
-/// (`quotient::statement::Statement::resolved_claim`): `k = 20` (the key the contract's address, no `piop_key`),
-/// `m = 64`.
+/// (`quotient::statement::Statement::resolved_claim`): `k = 32` (the key the contract's address then 12 zero bytes,
+/// an empty `piop_key`), `m = 64`.
 pub const CLAIM_BYTES: usize = quotient::statement::RESOLVED_CLAIM_BYTES;
 /// The claim's two length bytes, as one big-endian number.
-pub const CLAIM_HEADER: usize = (20 << 8) | 64;
+pub const CLAIM_HEADER: usize = (quotient::statement::KEY_BYTES << 8) | 64;
 /// Where the input holds the statement's two words (the claim's `msg`).
-pub const STATEMENT: usize = 22;
+pub const STATEMENT: usize = quotient::statement::MSG_AT;
 /// Where the input holds the two commitments' 40-byte roots, the transcript's first bytes; the proof's other scalars
 /// follow them.
 pub const COMMITMENT: usize = CLAIM_BYTES;
@@ -143,7 +143,7 @@ impl Dag for Nodes<'_> {
                 )
             }
             // The label: the name, the circuit's commitment (its 40-byte root and out-of-domain answer, two constants of
-            // the code), then the resolved claim copied from the input, `L + 64 + 86` bytes from `32 − L` for a name
+            // the code), then the resolved claim copied from the input, `L + 64 + 98` bytes from `32 − L` for a name
             // of `L` bytes. The name is the low `L` bytes of the word at 0; the commitment's words at 32 and 64, the
             // claim at 96.
             Node::Seed => {
@@ -208,9 +208,9 @@ pub struct Contract {
 
 /// The contract, its transcript named `name` (the label's first bytes, 1 to 32 of them), for the circuit committed as
 /// `index` (its two words, constants of the code). Its input is the proof frame's resolved claim ([`CLAIM_BYTES`]:
-/// `20 || 64 || piop || y || root`) then the transcript: the commitments' roots and `inputs` scalars of the proof, of
+/// `32 || 64 || piop || y || root`) then the transcript: the commitments' roots and `inputs` scalars of the proof, of
 /// `SCALAR_BYTES` each. It reverts on input of another length, on value, or on a claim whose two length bytes are not
-/// `20, 64`, unless every node of `graph.nonzero` is nonzero (checked after the entry's checks); else it writes
+/// `32, 64`, unless every node of `graph.nonzero` is nonzero (checked after the entry's checks); else it writes
 /// `outputs` to a region of fresh memory, one word each, and ends as `ending` says. It reads no storage and makes no
 /// call: it runs in EIP-8141's pure context.
 pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, inputs: usize, index: [[u8; 32]; 2]) -> Contract {
@@ -234,7 +234,7 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
         Node::Hash(_, _, n) => *n as usize,
         _ => 0,
     });
-    // Not a call of the verifier: input of another length, value, or a claim of other lengths than `20, 64`.
+    // Not a call of the verifier: input of another length, value, or a claim of other lengths than `32, 64`.
     let entry = [
         &[CALLDATASIZE][..],
         &push_usize(calldata_len),

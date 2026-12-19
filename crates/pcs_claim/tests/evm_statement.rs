@@ -119,7 +119,7 @@ fn leanpcs_verifier_accepts_the_statement_returned() {
     let statement = [0x3c; 40];
     let mut chain = Chain::default();
     chain.install(piop, &returning(&statement, false));
-    let key = piop.0.0;
+    let key = frame::empty_key(&piop.0.0);
     let data = proof_frame(&key, &[0x42; 64], &statement, &[1, 2, 3]);
     let gas = chain.proof_frame_execution(&data).expect("a frame");
     let verified = chain.leanpcs_verifier(&data, gas);
@@ -130,26 +130,26 @@ fn leanpcs_verifier_accepts_the_statement_returned() {
     // Any other statement byte; the frame cut; a key naming no code, a precompile, a delegation.
     for byte in 0..40 {
         let mut other = data.clone();
-        other[86 + byte] ^= 1;
+        other[98 + byte] ^= 1;
         assert!(!chain.leanpcs_verifier(&other, gas).accepted, "{byte}");
     }
-    assert!(!chain.leanpcs_verifier(&data[..86 + 39], gas).accepted);
+    assert!(!chain.leanpcs_verifier(&data[..98 + 39], gas).accepted);
     for (at, code) in [(0x78u8, vec![]), (0x01, vec![0x00]), (0x79, [&[0xef, 0x01, 0x00][..], &piop.0.0].concat())] {
         let address = Address::with_last_byte(at);
         if !code.is_empty() {
             chain.install(address, &code);
         }
-        let other = proof_frame(&address.0.0, &[0x42; 64], &statement, &[]);
+        let other = proof_frame(&frame::empty_key(&address.0.0), &[0x42; 64], &statement, &[]);
         assert!(!chain.leanpcs_verifier(&other, 100_000).accepted, "{at}");
     }
     // The pure context: storage read halts.
     let reader = Address::with_last_byte(0x7a);
     chain.install(reader, &returning(&statement, true));
-    let other = proof_frame(&reader.0.0, &[0x42; 64], &statement, &[]);
+    let other = proof_frame(&frame::empty_key(&reader.0.0), &[0x42; 64], &statement, &[]);
     assert!(!chain.leanpcs_verifier(&other, 100_000).accepted);
-    // The gas: 86 bytes of claim at 16/4, 43 of proof at 16, the execution, PCS_GAS; the floor 64 a byte.
+    // The gas: 98 bytes of claim at 16/4, 43 of proof at 16, the execution, PCS_GAS; the floor 64 a byte.
     let g = proof_frame_gas(&data, gas);
-    let claim_tokens: u64 = data[..86].iter().map(|&b| if b == 0 { 1 } else { 4 }).sum();
+    let claim_tokens: u64 = data[..98].iter().map(|&b| if b == 0 { 1 } else { 4 }).sum();
     assert_eq!(g.standard, 4 * claim_tokens + 16 * 43 + gas + frame::PCS_GAS);
     assert_eq!(g.floor, 64 * data.len() as u64 + frame::PCS_GAS);
 }

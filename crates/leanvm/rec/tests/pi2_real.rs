@@ -184,7 +184,7 @@ fn frame_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8]) {
     assert!(!ok(&data[..at + 39]), "cut inside the statement");
     assert!(!ok(&data[..data.len() - 1]), "the transcript cut");
     assert!(!ok(&[data, &[0]].concat()), "a byte appended");
-    for (k, m) in [(52u8, 32u8), (20, 33), (20, 64), (60, 32)] {
+    for (k, m) in [(52u8, 32u8), (20, 44), (32, 33), (60, 32), (20, 32)] {
         let mut bad = data.to_vec();
         bad[..2].copy_from_slice(&[k, m]);
         assert!(!ok(&bad), "claim lengths {k}, {m}");
@@ -364,7 +364,8 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     // The deployed reference, pinned: π2's proof (its stream, roots and openings), its contract's code (the Keccak-256
     // of the bytecode, which binds π2's setup commitment) and its gas, so that a change to how the provers or the
     // compiler compute cannot change a byte of what is proved or deployed (re-pinned 2026-12-19 for π2v10: π1's claims
-    // hashed one by one with the EIP draft's tag, the seed over the resolved claim, the statement returned;
+    // hashed one by one with the EIP draft's tag, the seed over the resolved claim (its key 32 bytes), the statement
+    // returned;
     // `docs/night/eipfaithful.md`).
     if name == "keccak128_rec4" && max_positions.is_none() {
         let code = contract::compile_verifier(&inst, &recorded, false).code;
@@ -378,14 +379,14 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 hex(&primitives::hash::hash(&code)),
             ],
             [
-                "b1e579cfa43291da705fe16385c57d065db469a1cabb872d67cb24f0d1fdd0ba",
+                "14de9120a0f603b356b6dc7ab42489a5b8218ea9a39c04d02c2b445f3996f38c",
                 "c7b0c65e9f64254db62ae49e448bc6bd5cec69ea19ad581f277b5657e28fa0a583b3194ddc81ce44",
-                "9fef4ebf43bb94179def0b222af9df02dd0e8758aebf19fbe9b42df9c9e5b908c8758ba88ad1ffa2",
-                "05457bb6a26d47a56acfdac6f53c6eb5f8b424d20c045f64c668ff4d8609c702",
-                "1211785a64963e22df260ec683dcf6e51160b1ab286c361ba90ba66b2c3aadae",
+                "6cdf9be2120fbf6c28a5415f36632ffb8dfe31080e410fe53322d0c131931a7701e52c2db1047d39",
+                "37d6ced96d10bdfd428bf6cfe829c695a18299e8c789097ddefed069f16b3a67",
+                "9494d7b0a029a150e684181fe2650835e911c394b09ca9516f7a3bb9e0f40cae",
             ],
             "π2's proof and contract at the reference"
         );
-        assert_eq!((execution, with.standard, with.total), (24_298, 37_998, 40_712), "π2's proof frame gas at the reference");
+        assert_eq!((execution, with.standard, with.total), (24_301, 38_049, 41_480), "π2's proof frame gas at the reference");
     }
 }

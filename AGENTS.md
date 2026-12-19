@@ -18,8 +18,8 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     circuit's, **zero knowledge over plain WHIR** by masked layouts of `W` and `T` and random padding rows) with the
     copy argument's slot shifted so that three row values are revealed (`X, C, V + Y`, bound by one claim on a conic)
     instead of four; since 2026-12-19 **v5d**, v5c as the PIOP contract of a leanPCS proof frame (the EIP draft's
-    model, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md)): transcript `membership-v5d`, a frame of 374 B
-    (claim 86, statement 40, transcript 248), **28,936 gas** (v5c in a frame of claims: 313 B of calldata, 27,656 gas;
+    model, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md)): transcript `membership-v5d`, a frame of 386 B
+    (claim 98, statement 40, transcript 248), **29,704 gas** (v5c in a frame of claims: 313 B of calldata, 27,656 gas;
     35,776 before the list hash).
     Its masked layouts are **pruned**
     ([`docs/night/mmask.md`](docs/night/mmask.md): `W` 42 lanes of 64 nonzero, `T` 35; the proof format unchanged).
@@ -33,10 +33,10 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     [`docs/night/rd8t.md`](docs/night/rd8t.md): eight fold values at `t` instead of sixteen), and since the list hash
     **π2v9** (π1's three claims hashed in π2's circuit as one list, two frames: below; 377 B of calldata, 34,376 gas),
     and since the proof-frame model **π2v10** ([`docs/night/eipfaithful.md`](docs/night/eipfaithful.md) §7): π2's
-    contract is the PIOP of a leanPCS proof frame, its input the resolved claim (`20 ‖ 32 ‖ piop ‖ π1's public
-    input`) and the transcript (π1's three claim hashes `h40("leanPCS-claim", c)`, computed in π2's circuit, then
+    contract is the PIOP of a leanPCS proof frame, its input the resolved claim (`32 ‖ 32 ‖ piop ‖ bytes(12) ‖
+    π1's public input`) and the transcript (π1's three claim hashes `h40("leanPCS-claim", c)`, computed in π2's circuit, then
     π2v9's stream), returning `pcs_statement` of the six claims; transcript `leanvm-rec-pi2v10`, IV tag
-    `leanvm-rec-iv-v4`; one proof frame of 558 B, **40,712 gas** (π2v8: 50,552). π2v5 (D16v, 593 B, 67,936 gas) is
+    `leanvm-rec-iv-v4`; one proof frame of 570 B, **41,480 gas** (π2v8: 50,552). π2v5 (D16v, 593 B, 67,936 gas) is
     history.
   - **A frame of PCS claims declares a list** (2026-12-19, [`docs/night/listhash.md`](docs/night/listhash.md); the EIP
     draft not yet updated): one 40-byte payload a frame, `K320(claim_1 ‖ … ‖ claim_k)` of the claims' encodings
@@ -228,17 +228,17 @@ are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s).
 | Deployment | 4,812 B of code, 1,138,067 gas | one contract, 8,624 B of code (8,764 B at 400 signatures) |
 
 - **The recursion π2v10, the EIP draft's proof frame** (2026-12-19, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md)
-  §7; the table's recursion calldata and gas rows are π2v9's in the frame-of-claims model): one proof frame of **558 B**
-  (claim 54: lengths 2, key 20, msg π1's public input 32; statement 40; transcript 464: π1's three claim hashes 120,
-  π2's stream 344), PIOP execution 21,698 in the pure context (22,366 at 400 signatures), `limits.execution` 24,298,
-  standard 37,998, floor **40,712** = 64 · 558 + 5,000 (paid; the same at 400); code 9,693 B. π2's circuit fills 95.5%
+  §7; the table's recursion calldata and gas rows are π2v9's in the frame-of-claims model): one proof frame of **570 B**
+  (claim 66: lengths 2, key 32 (the address, 12 zero bytes), msg π1's public input 32; statement 40; transcript 464:
+  π1's three claim hashes 120, π2's stream 344), PIOP execution 21,701 in the pure context (22,369 at 400
+  signatures), `limits.execution` 24,301, standard 38,049, floor **41,480** = 64 · 570 + 5,000 (paid; the same at 400); code 9,693 B. π2's circuit fills 95.5%
   of `2^24` at 128 signatures, 97.1% at 400 (each claim hashed on its own, with the tag: 20 Keccak-f, π2v9's list 17).
 - **Membership v5d, the EIP draft's proof frame** (2026-12-19, [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md);
-  the table's membership calldata and gas rows are v5c's in the frame-of-claims model): one proof frame of **374 B**
-  (claim 86: lengths 2, key 20, msg `y ‖ root` 64; statement 40; transcript 248), PIOP execution 12,055 in the pure
-  context (no `SLOAD`: the circuit's commitment in the code), the frame's `limits.execution` 14,655 (with
-  `COLD_ACCOUNT_ACCESS`), standard 25,399, floor **28,936** = 64 · 374 + 5,000 (paid); code 4,981 B, 1,129,207 gas to
-  deploy (no arguments). The prover is unchanged (the label 86 bytes instead of 64).
+  the table's membership calldata and gas rows are v5c's in the frame-of-claims model): one proof frame of **386 B**
+  (claim 98: lengths 2, key 32 (the address, 12 zero bytes: `k = 32`), msg `y ‖ root` 64; statement 40; transcript
+  248), PIOP execution 12,062 in the pure context (no `SLOAD`: the circuit's commitment in the code), the frame's
+  `limits.execution` 14,662 (with `COLD_ACCOUNT_ACCESS`), standard 25,454, floor **29,704** = 64 · 386 + 5,000 (paid);
+  no constructor arguments. The prover is unchanged (the label 98 bytes instead of 64).
 - Membership verifier: openings 421.8 / 386.4 / 476.4 KiB (the bench's pinned proof) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:
   `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md),

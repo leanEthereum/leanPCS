@@ -38,9 +38,9 @@ fn random_bytes<const N: usize>(rng: &mut StdRng) -> [u8; N] {
     std::array::from_fn(|_| rng.random::<u8>())
 }
 
-/// A random input: the claim's lengths `20, 64`, then random bytes (key, statement, transcript).
+/// A random input: the claim's lengths `32, 64`, then random bytes (key, statement, transcript).
 fn random_input(rng: &mut StdRng) -> Vec<u8> {
-    [20u8, 64].into_iter().chain((2..INPUT_LEN).map(|_| rng.random::<u8>())).collect()
+    [32u8, 64].into_iter().chain((2..INPUT_LEN).map(|_| rng.random::<u8>())).collect()
 }
 
 /// Where the scalar `next_u` sits in the input: after the claim, the two roots and the stream's other scalars before
@@ -134,13 +134,13 @@ fn random_input_agrees() {
             let codes = codes(&index, log_rows);
             let mut extremes: Vec<Vec<u8>> = [0u8, 0xff, 0x80, 0x01]
                 .iter()
-                .map(|&b| [&[20u8, 64][..], &[b; INPUT_LEN - 2][..]].concat())
+                .map(|&b| [&[32u8, 64][..], &[b; INPUT_LEN - 2][..]].concat())
                 .collect();
             // Roots of all ones, scalars of all zeros, and the reverse.
             let mut mixed = vec![0xff; crate::codegen::SCALARS - 2];
             mixed.resize(INPUT_LEN - 2, 0);
-            extremes.push([&[20u8, 64][..], &mixed.iter().map(|b| !b).collect::<Vec<_>>()[..]].concat());
-            extremes.push([&[20u8, 64][..], &mixed[..]].concat());
+            extremes.push([&[32u8, 64][..], &mixed.iter().map(|b| !b).collect::<Vec<_>>()[..]].concat());
+            extremes.push([&[32u8, 64][..], &mixed[..]].concat());
             let samples = extremes.into_iter().chain((0..200).map(|_| random_input(&mut rng)));
             for data in samples {
                 assert!(agree(&index, log_rows, &codes, &data));
@@ -226,7 +226,7 @@ fn root_words_are_the_input_words() {
         let data = random_input(&mut rng);
         let (statement_, proof) = parse(&data);
         assert_eq!(input(&statement_, &proof), Ok(data.clone()));
-        for (i, at) in [(0, 86), (3, 126)] {
+        for (i, at) in [(0, 98), (3, 138)] {
             let root = halves_root(&[proof.stream[i], proof.stream[i + 1]]).unwrap();
             assert_eq!(root[..], data[at..at + 40]);
             assert_eq!(root_halves(&root), [proof.stream[i], proof.stream[i + 1]]);
@@ -263,7 +263,7 @@ fn input_of_a_proof_that_is_not_a_root() {
     assert_ne!(input(&statement_, &wide).expect("a proof scalar's 192 bits"), data);
 }
 
-/// The claim's lengths: anything but `20, 64` reverts, whatever else the input holds (`k = 52, m = 32` keeps the
+/// The claim's lengths: anything but `32, 64` reverts, whatever else the input holds (`k = 52, m = 44` keeps the
 /// input's length: the key `piop || y`, the message `root`).
 #[test]
 fn the_claims_lengths_are_checked() {
@@ -272,7 +272,7 @@ fn the_claims_lengths_are_checked() {
     let codes = codes(&index, 22);
     let data = random_input(&mut rng);
     assert!(call(&codes, STATEMENT_AT, &data).output.is_some());
-    for (k, m) in [(52, 32), (60, 24), (20, 63), (21, 64), (0, 0), (0xff, 0xff), (64, 20)] {
+    for (k, m) in [(52, 44), (60, 36), (32, 63), (20, 64), (0, 0), (0xff, 0xff), (64, 32)] {
         let mut other = data.clone();
         other[..2].copy_from_slice(&[k, m]);
         assert!(call(&codes, STATEMENT_AT, &other).output.is_none(), "{k} {m}");

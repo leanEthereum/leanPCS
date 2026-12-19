@@ -3,7 +3,7 @@
 //! an EIP-8141 proof frame whose verifier is `LEANPCS_VERIFIER`, its `data` a claim and a proof,
 //!
 //! ```text
-//! key   = piop (20 bytes) || piop_key (0, 32 or 40 bytes)
+//! key   = piop (20 bytes) || piop_key (12, 32 or 40 bytes; 12 zero bytes for none)
 //! claim = k (1 byte) || m (1 byte) || key (k bytes) || msg (m bytes)        # 32 <= m <= 64
 //! proof = statement (40 bytes) || transcript
 //! data  = claim || proof
@@ -30,13 +30,23 @@ pub const COLD_ACCOUNT_ACCESS: u64 = 2_600;
 /// The bytes of a PIOP contract's address, the key's first.
 pub const PIOP_BYTES: usize = 20;
 
+/// The key's lengths the draft allows: the address and a `piop_key` of 12 (zero bytes: none), 32 or 40 bytes.
+pub const KEY_LENGTHS: [usize; 3] = [32, 52, 60];
+
+/// The key of a PIOP contract that needs no `piop_key`: its address, then 12 zero bytes (`k = 32`).
+pub fn empty_key(piop: &[u8; PIOP_BYTES]) -> [u8; 32] {
+    let mut key = [0; 32];
+    key[..PIOP_BYTES].copy_from_slice(piop);
+    key
+}
+
 /// The bytes of a statement, the proof's first.
 pub const STATEMENT_BYTES: usize = H40_BYTES;
 
-/// A leanPCS claim: `k || m || key || msg`. Panics on lengths the draft does not allow (`k` of 20, 52 or 60 bytes,
+/// A leanPCS claim: `k || m || key || msg`. Panics on lengths the draft does not allow (`k` of 32, 52 or 60 bytes,
 /// `m` of 32 to 64).
 pub fn claim(key: &[u8], msg: &[u8]) -> Vec<u8> {
-    assert!(matches!(key.len(), 20 | 52 | 60), "a key of 20, 52 or 60 bytes");
+    assert!(KEY_LENGTHS.contains(&key.len()), "a key of 32, 52 or 60 bytes");
     assert!((32..=64).contains(&msg.len()), "a message of 32 to 64 bytes");
     [&[key.len() as u8, msg.len() as u8][..], key, msg].concat()
 }
@@ -47,13 +57,13 @@ pub fn proof_frame(key: &[u8], msg: &[u8], statement: &[u8; STATEMENT_BYTES], tr
 }
 
 /// The draft's `proof_start(data)`: where the proof starts (the claim's length), or `None` where its assertion fails
-/// (which invalidates the transaction): `k` one of 20, 52, 60, `32 <= m <= 64`, a nonzero key, and room for the
+/// (which invalidates the transaction): `k` one of 32, 52, 60, `32 <= m <= 64`, a nonzero key, and room for the
 /// claim and the 40-byte statement.
 pub fn proof_start(data: &[u8]) -> Option<usize> {
     let (&[k, m], _) = data.split_first_chunk::<2>()?;
     let (k, m) = (k as usize, m as usize);
     let end = 2 + k + m;
-    let ok = matches!(k, 20 | 52 | 60)
+    let ok = KEY_LENGTHS.contains(&k)
         && (32..=64).contains(&m)
         && data.len() >= end + STATEMENT_BYTES
         && data[2..2 + k].iter().any(|&b| b != 0);
@@ -126,16 +136,16 @@ mod tests {
 
     #[test]
     fn proof_start_is_the_drafts() {
-        let key = [7u8; 20];
+        let key = empty_key(&[7u8; 20]);
         let data = proof_frame(&key, &[1; 64], &[9; 40], &[3; 5]);
-        assert_eq!(proof_start(&data), Some(86));
+        assert_eq!(proof_start(&data), Some(98));
         assert_eq!(statement(&data), Some([9; 40]));
-        assert_eq!(proof_start(&data[..86 + 39]), None, "no room for the statement");
-        assert_eq!(proof_start(&data[..86 + 40]), Some(86), "an empty transcript");
+        assert_eq!(proof_start(&data[..98 + 39]), None, "no room for the statement");
+        assert_eq!(proof_start(&data[..98 + 40]), Some(98), "an empty transcript");
         let mut zero_key = data.clone();
         zero_key[2..22].fill(0);
         assert_eq!(proof_start(&zero_key), None);
-        for (k, m) in [(32, 64), (21, 64), (20, 31), (20, 65), (0, 32)] {
+        for (k, m) in [(20, 64), (21, 64), (32, 31), (32, 65), (0, 32)] {
             let mut other = data.clone();
             other[..2].copy_from_slice(&[k, m]);
             assert_eq!(proof_start(&other), None, "{k} {m}");
@@ -143,9 +153,9 @@ mod tests {
         assert_eq!(proof_start(&[20]), None);
         // The claim's bytes at 16/4, the proof's at 16 whatever their value.
         let gas = proof_frame_gas(&[&claim(&key, &[0; 32])[..], &[0; 41]].concat(), 100);
-        let claim_gas = 2 * 16 + 20 * 16 + 32 * 4;
+        let claim_gas = 2 * 16 + 20 * 16 + 12 * 4 + 32 * 4;
         assert_eq!(gas.standard, claim_gas + 41 * 16 + 100 + PCS_GAS);
-        assert_eq!(gas.floor, 64 * (54 + 41) + PCS_GAS);
+        assert_eq!(gas.floor, 64 * (66 + 41) + PCS_GAS);
         assert_eq!(dependency_record(&[1; 40], &[2; 32]).len(), 104);
     }
 }

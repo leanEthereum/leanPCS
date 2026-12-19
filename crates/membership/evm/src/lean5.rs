@@ -86,9 +86,9 @@ fn previous_pcs(
         .enumerate()
         .filter(|(i, _)| !dropped.contains(i))
         .map(|(_, w)| match *w {
-            // v5d's input: the claim's 22 bytes before the statement; `W`'s root at 86, `T`'s at 126.
-            Word::Calldata(126) => Lw::Calldata(96),
-            Word::Calldata(o) => Lw::Calldata(o - 22),
+            // v5d's input: the claim's 34 bytes before the statement; `W`'s root at 98, `T`'s at 138.
+            Word::Calldata(138) => Lw::Calldata(96),
+            Word::Calldata(o) => Lw::Calldata(o - 34),
             Word::Node(k) => Lw::Node(k),
             Word::Index(0, _) => Lw::StoredRoot,
             Word::Index(..) => Lw::StoredOod,

@@ -37,8 +37,8 @@ cargo test --release -p leanvm_rec --test pi2 -- --ignored --nocapture gas_repor
 ## π2v10, deployed (2026-12-19): the PIOP contract of a leanPCS proof frame
 
 π2v9's PIOP in the EIP draft's proof-frame model ([`docs/night/eipfaithful.md`](../../night/eipfaithful.md) §7): the
-contract's input is the frame's resolved claim `0x14 ‖ 0x20 ‖ piop ‖ π1's public input` (54 B; the key the contract's
-address, `piop_key` empty) then the transcript, and it **returns the statement** `pcs_statement` of π1's three claims
+contract's input is the frame's resolved claim `0x20 ‖ 0x20 ‖ piop ‖ bytes(12) ‖ π1's public input` (66 B; the key the
+contract's address and an empty `piop_key`, 12 zero bytes) then the transcript, and it **returns the statement** `pcs_statement` of π1's three claims
 and π2's three, which `LEANPCS_VERIFIER` compares with the frame's and the block proves. π2's circuit hashes each of
 π1's claims with the draft's tag, `h40("leanPCS-claim", c)`, into its own port (`ClaimHash(0..3)`; 95.5% of `2^24` at
 128 signatures, 97.1% at 400); the transcript carries the three hashes first (`Read::Hash`, 120 B), then π2v9's
@@ -46,14 +46,14 @@ stream; the seed hashes `leanvm-rec-pi2v10 ‖ IV ‖ resolved claim`. Results (
 
 | | π2v9 | **π2v10** |
 |---|---:|---:|
-| on chain | 377 B calldata + two frames of claims (82 B) | **one proof frame of 558 B** (claim 54, statement 40, transcript 464) |
-| execution | 19,416 | PIOP 21,698 (`limits.execution` 24,298) |
-| paid (floor) | 34,376 | **40,712** = 64 · 558 + 5,000 (standard 37,998; at 400 signatures the same, standard 38,666) |
+| on chain | 377 B calldata + two frames of claims (82 B) | **one proof frame of 570 B** (claim 66, statement 40, transcript 464) |
+| execution | 19,416 | PIOP 21,701 (`limits.execution` 24,301) |
+| paid (floor) | 34,376 | **41,480** = 64 · 570 + 5,000 (standard 38,049; at 400 signatures the same, standard 38,717) |
 | contract code | 8,624 B | 9,693 B |
 
 Soundness: π2v9's (148.2 bits; the recursion 139.61), the statement's binding `h40`'s collision resistance (160
 bits); the argument in `eipfaithful.md` §7. The dropped-claim fallback stays (a claim the circuit does not hash is
-encoded and hashed by the contract, in π1's order before π2's three: 55,048 gas at 128 signatures with `F`'s dropped).
+encoded and hashed by the contract, in π1's order before π2's three: 55,816 gas at 128 signatures with `F`'s dropped).
 
 ## π2v9, the deployed PIOP before π2v10 (2026-12-19): π1's claims as one list, two frames
 
