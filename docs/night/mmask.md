@@ -4,8 +4,8 @@ Goal: make the membership prover (v5c on `night-opt`) cheaper by masking less, k
 leanPCS openings with a bound comparable to v5z/v5c's. Result: **the pruned layouts** — only the lanes the
 zero-knowledge constructions use carry masks: `W` has 42 nonzero lanes of 64 (64 before), `T` 35 (64 before). The
 proof format, the transcripts, the verifier and the contract are unchanged (the masks are the prover's private
-choice); the honest proofs verify with `lean_pcs_verifier` as before. Measured: **AVX2 8 P-cores (h2) 2.09 → 1.99 s
-(−5%), AVX-512 8 cores (h3) 1.043 → 0.995 s (−4.6%)**, peak memory unchanged (3.89 → 3.91 GiB). The zero-knowledge
+choice); the honest proofs verify with `lean_pcs_verifier` as before. Measured: **AVX2 8 P-cores (h2) 2.09–2.13 →
+1.98–1.99 s (−5 to −7%), AVX-512 8 cores (h3) 1.043 → 0.995 s (−4.6%)**, peak memory unchanged (3.89 → 3.91 GiB). The zero-knowledge
 bound is v5z's (§3). The rest of this note says why the structural costs (`W` at `2^26`, `T` at `2^28`) cannot be cut
 with masks alone, and what failed (§5).
 
@@ -170,11 +170,13 @@ interleaved runs, base `night-opt` `e928d58e`):
 
 | | base | pruned |
 |---|---|---|
-| h2, AVX2 (x86-64-v3 + GFNI + VPCLMUL), 8 P-cores | 2.094 s | **1.992 s** |
-| h3, AVX-512, 8 cores | 1.043 s | **0.995 s** |
+| h2, AVX2 (x86-64-v3 + GFNI + VPCLMUL), 8 P-cores, 5 runs | 2.094 s | **1.992 s** (−4.9%) |
+| h2, the same, 7 runs (later) | 2.131 s | **1.981 s** (−7.0%) |
+| h3, AVX-512, 8 cores, 5 runs | 1.043 s | **0.995 s** (−4.6%) |
 | peak memory | 3.89 GiB | 3.91 GiB |
 
-(h2's load average was 5–6 from other agents' work outside the lock: the two columns are comparable, not absolute.)
+(h2's load average was 4–6 from other agents' work outside the lock, and two runs of each series of seven were
+disturbed: the columns are comparable, not absolute. Undisturbed h2 runs: base 2.08–2.14 s, pruned 1.94–1.99 s.)
 Per stage (8 threads, AVX2 code on idle h4, three interleaved runs, identical each time): `W` 0.263 → 0.238 s,
 `T` 0.713 → 0.692, `T`'s opening 0.730 → 0.656, `W`'s words made again 0.019 → 0.009, `W`'s opening 0.181 → 0.165:
 −0.143 s. On AVX-512 (h3) `T`'s commitment is 23 ms slower (0.289 → 0.312 s): its zero lanes take the commitment's
@@ -210,6 +212,10 @@ is slower (0.316–0.321 s): rejected.
 - **Fewer partner groups**: §3.
 
 ## 6. Next
+
+- **Upstream**: leanPCS's own zero-knowledge mode (`lean_pcs_prover::zk::commit`, leanVM `5b22238c`) is `W`'s v5z
+  layout (the data at `h = 1, a = 0`, every other word uniform): it can take `W`'s pruned layout as is (42 lanes of
+  64 not zero, the same theorem), the verifier unchanged.
 
 - The Lean: Theorems 1', 5' (the mask spaces and the separating points of §3), the Merkle hybrid's block.
 - `T`'s commitment on AVX-512: the skipping path's spread before hashing (a hash of compact rows with the zero lanes'
