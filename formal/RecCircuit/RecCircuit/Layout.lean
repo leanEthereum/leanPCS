@@ -91,6 +91,21 @@ structure KeccakT where
   lastPlanes : ℕ := 5
   deriving Inhabited
 
+/-- A D8t Keccak-f instance (`keccak8.rs`): its values by round, `24` rounds. `a j` is round `j`'s input (`a 0` the
+permutation's input after its constants, `a 24` its output; index `64·lane + z`), `c j` and `c2 j` round `j`'s column
+sums, pushed at a Θ row's roles 5 and 6 (index `64·x + z`), `d j` its D values (index `64·x + z`), `b j` the Θ rows'
+`b` pushes (index `64·lane + z`, the lane `x + 5y` of the Θ row `(x, z)`'s role `y`; `NONE` for a lane whose Χ row is
+not made, in the last round). -/
+structure Keccak8T where
+  a : Array (Array Val)
+  c : Array (Array Val)
+  c2 : Array (Array Val)
+  d : Array (Array Val)
+  b : Array (Array Val)
+  /-- The last round's planes made (`⌈lanes/5⌉`). -/
+  lastPlanes : ℕ := 5
+  deriving Inhabited
+
 /-- A Keccak-256 call: the message bits, then per block the permutation's input (`Bit`s, before its constants) and
 instance. -/
 structure SpongeT where
@@ -169,6 +184,11 @@ structure St where
   pool : Array (ℕ × ℕ) := #[]
   poolHead : ℕ := 0
   permutations : ℕ := 0
+  -- `D8` (`keccak8.rs`): the region indices, and the pool of free D units (a stack).
+  th8 : ℕ := 0
+  chi8 : ℕ := 0
+  d8 : ℕ := 0
+  pool8 : Array (ℕ × ℕ) := #[]
   /-- The last rounds' planes not made (`Sponge::planes_unmade`). -/
   planesUnmade : ℕ := 0
   -- `Copies`
@@ -187,6 +207,7 @@ structure St where
   portUnits : Array Units := #[]
   -- Traces
   keccaks : Array KeccakT := #[]
+  keccaks8 : Array Keccak8T := #[]
   sponges : Array SpongeT := #[]
   packs : Array PackT := #[]
   deriving Inhabited
