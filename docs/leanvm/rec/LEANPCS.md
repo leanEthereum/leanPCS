@@ -2,12 +2,20 @@
 
 # The recursion on leanPCS
 
-**Status: built (2026-12-18).** π1-rec4 and π2 ([`SPEC-REC.md`](SPEC-REC.md), [`PI2.md`](PI2.md)) commit, open and
+**Status: built (2026-12-18); π2 since superseded by π2v8 (below).** π1-rec4 and π2 ([`SPEC-REC.md`](SPEC-REC.md), [`PI2.md`](PI2.md)) commit, open and
 claim with **leanPCS**, leanVM's 160-bit plain PCS (branch `lean-pcs-zk-for-free`, `7ded2a60`; `crates/pcs_claim`'s
 `lean_pcs`, its verifier `lean_pcs_verifier` a git dependency). The PIOPs, their Keccak-256 transcripts and their
 parameters stay at 128 bits, by decision; the frame of PCS claims carries 40-byte `K320` payloads, as everything
 enshrined in Ethereum is at 160 bits. "Measured" figures are from this branch's tests and runs on h4 (AMD EPYC 9355P);
 "modelled", from `params/leanvm_rec_params.py`.
+
+**Since 2026-12-19 π2 is π2v8 on D8t** ([`PI2.md`](PI2.md), "π2v8"; [`SPEC-REC.md`](SPEC-REC.md) §2.4): the same
+leanPCS layer (40-byte roots, `K320` payloads, π1's three claims hashed in π2's circuit, five-limb ports), but rows of
+8, the linear copy argument with virtual pushes and no constant column: 377 B of calldata, six claims (241 B of frame),
+**50,552 gas**, π2 at 148.20 bits as `Q/ε` (the recursion 139.61, unchanged). π2's openings are three (`W`, the
+setup's `σ` at `2^24` words, `Q`) instead of four. This note describes the switch to leanPCS of π2v5 on D16v (its §2
+and §3: D16v's `k4` rows and fused later-block XORs, removed with D16v's code), now history; π1-rec4's part (§1, §2,
+§5) is current.
 
 ## 0. Before and after, 128 signatures (the EIP draft's benchmark)
 
