@@ -13,8 +13,8 @@ use super::layout::{self, MASK_GROUPS, kernel_index, mask_run};
 use super::prover::{Proved, Randomness, prove_with_randomness, prove_with_seed};
 use super::verifier::{Openings, open, stream, verify, verify_openings};
 use crate::circuit::{Builder, Circuit, PUBLIC_ROWS, Src, anchor_cell, pinned_cell, public_words};
-use crate::half::cell_at;
 use crate::domain::point;
+use crate::half::cell_at;
 use crate::opening::{self, Commitment};
 use crate::statement::Statement;
 use crate::transcript::Proof;
@@ -229,7 +229,8 @@ fn proofs_are_pinned() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    assert_eq!(hex, "dcb837d8e9f4c22dfe27c48913239e000622a8984a4609c0937b84cee6733469");
+    // Since the pruned layouts (`docs/night/mmask.md`): the masks are other words (the verifier unchanged).
+    assert_eq!(hex, "235c436a8774fdd1b6351047f8ee63a147868723eb33b3b73bedbe8f00a9b4fa");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -313,8 +314,14 @@ fn the_tables_are_laid_out() {
     let (mut du, mut dv) = (data[..np].to_vec(), data[np..].to_vec());
     crate::ntt::values(&mut du, F64::ZERO);
     crate::ntt::values(&mut dv, F64::ZERO);
-    assert_eq!(&du[..used], (0..used).map(|j| s.cells[cell_at(j, 0)]).collect::<Vec<_>>());
-    assert_eq!(&dv[..used], (0..used).map(|j| s.cells[cell_at(j, 1)]).collect::<Vec<_>>());
+    assert_eq!(
+        &du[..used],
+        (0..used).map(|j| s.cells[cell_at(j, 0)]).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        &dv[..used],
+        (0..used).map(|j| s.cells[cell_at(j, 1)]).collect::<Vec<_>>()
+    );
     // The padding rows' gates hold, their cells not the witness's zeros.
     for r in s.circuit.padding_rows() {
         let (x, y, c, v) = (du[2 * r], dv[2 * r], dv[2 * r + 1], du[2 * r + 1]);
@@ -333,15 +340,65 @@ fn the_tables_are_laid_out() {
             for f in 0..4 {
                 assert_eq!(
                     !t[kernel_index(m, f, 1, g, x)].is_zero(),
-                    masked,
+                    masked && layout::t_lane_masked(1, g),
                     "a = 1, group {g}, position {x}, slot {f}"
                 );
             }
             assert_eq!(
                 !t[kernel_index(m, 3, 0, g, x)].is_zero(),
-                masked,
+                masked && layout::t_lane_masked(0, g),
                 "μ, group {g}, position {x}"
             );
+        }
+    }
+    // The pruned layouts' zero lanes (`docs/night/mmask.md`): 29 of T's (22 with `MASK_EMPTY_GROUPS`), 22 of W's.
+    let lane_t = 1usize << (m - 2);
+    let zero_t = pcs_claim::zero_lanes(&t, lane_t);
+    assert!(
+        (0..64).all(|l| zero_t[l] == !layout::t_lane_masked(l & 1, l >> 1)),
+        "T's zero lanes"
+    );
+    assert_eq!(
+        zero_t.iter().filter(|&&z| z).count(),
+        if layout::MASK_EMPTY_GROUPS { 22 } else { 29 }
+    );
+    let zero_w = pcs_claim::zero_lanes(&w, 1 << (m - 4));
+    assert!(
+        (0..64).all(|l| zero_w[l] == (l & 1 == 1 && !pcs_claim::mask::partner_masked(l >> 1))),
+        "W's zero lanes"
+    );
+    // W's masks only in their runs: h = 0 below the short run, h = 1 of a short partner lane below H_RUN.
+    let (lane_w, half_w) = (1usize << (m - 4), 1usize << (m - 5));
+    let run_w = pcs_claim::mask::short_run(m + 2).min(half_w);
+    for l in 0..64 {
+        let words = &w[l * lane_w..(l + 1) * lane_w];
+        assert!(
+            words[run_w..half_w].iter().all(|x| x.is_zero()),
+            "W lane {l}: h = 0 past the run"
+        );
+        if l & 1 == 1 && pcs_claim::mask::PARTNER_SHORT.contains(&(l >> 1)) {
+            assert!(
+                words[half_w + pcs_claim::mask::H_RUN..].iter().all(|x| x.is_zero()),
+                "W lane {l}: h = 1"
+            );
+        }
+        // And the masks are there, to the end of their runs (a smaller mask space would break the coupling).
+        if !zero_w[l] {
+            assert!(
+                !words[0].is_zero() && !words[run_w - 1].is_zero(),
+                "W lane {l}: its h = 0 run"
+            );
+            if l & 1 == 1 {
+                let end = if pcs_claim::mask::PARTNER_DENSE.contains(&(l >> 1)) {
+                    2 * half_w
+                } else {
+                    half_w + pcs_claim::mask::H_RUN
+                };
+                assert!(
+                    !words[half_w].is_zero() && !words[end - 1].is_zero(),
+                    "W lane {l}: its h = 1 masks"
+                );
+            }
         }
     }
     let d = unmask(&t, m);
@@ -373,8 +430,9 @@ fn the_tables_are_laid_out() {
     }
 }
 
-/// The openings' level-0 rows show the masks: in a row of `T` every lane is nonzero (the partner lanes `a = 1` and
-/// the empty groups would be zero without them), and `W`'s and `T`'s openings are of `m + 2` and `m + 4` variables.
+/// The openings' level-0 rows show the masks: in a row of `W` or `T` every lane the pruned layout masks is nonzero
+/// (`T`'s partner lanes and its group 24 would be zero without them) and every other lane is zero; `W`'s and `T`'s
+/// openings are of `m + 2` and `m + 4` variables.
 #[test]
 fn the_openings_rows_carry_the_masks() {
     let mut rng = StdRng::seed_from_u64(0x0E);
@@ -399,10 +457,16 @@ fn the_openings_rows_carry_the_masks() {
         assert!(rows.len() > 100, "queried rows");
         for row in rows {
             assert_eq!(row.len(), 64);
-            assert!(
-                row.iter().all(|w| !w.is_zero()),
-                "opening {k}: every lane of a row is masked or data"
-            );
+            // Row word 63 − l is lane l (the codeword leads with the last lane).
+            for (i, w) in row.iter().enumerate() {
+                let l = 63 - i;
+                let masked = if k == 0 {
+                    l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1)
+                } else {
+                    layout::t_lane_masked(l & 1, l >> 1)
+                };
+                assert_eq!(!w.is_zero(), masked, "opening {k}: lane {l} is masked or data, or zero");
+            }
         }
     }
     let zero = pcs_claim::zero_lanes(&unmasked, 1 << (m - 2));
@@ -675,8 +739,17 @@ fn completeness_on_membership() {
     let openings = open(proved.tables, &proved.claims, &index);
     let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
     let ood = commitment.ood;
-    println!("index root {}, ood {:016x} {:016x} {:016x}", hex(&commitment.root), ood.c0, ood.c1, ood.c2);
-    println!("proof digest {}", hex(&super::verifier::digest(&proved.proof, &openings)));
+    println!(
+        "index root {}, ood {:016x} {:016x} {:016x}",
+        hex(&commitment.root),
+        ood.c0,
+        ood.c1,
+        ood.c2
+    );
+    println!(
+        "proof digest {}",
+        hex(&super::verifier::digest(&proved.proof, &openings))
+    );
     assert_eq!(
         (hex(&commitment.root), [ood.c0, ood.c1, ood.c2]),
         (
@@ -685,7 +758,11 @@ fn completeness_on_membership() {
         ),
         "the index commitment"
     );
-    assert_eq!(hex(&super::verifier::digest(&proved.proof, &openings)), "98b74893f6992eabfc459c019a6cd629846041eb1d08421c90c2ab66e94bd5c9", "the proof");
+    assert_eq!(
+        hex(&super::verifier::digest(&proved.proof, &openings)),
+        "00038e87ebdd2596c5a4592bdf7b384a06d173a1a4d03cc1099e186abee51722",
+        "the proof (the pruned masks, docs/night/mmask.md)"
+    );
     assert_eq!(
         verify_openings(
             half.log_rows,
@@ -791,10 +868,15 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
 /// The coins of an opening of `claim` (leanPCS) read off `proof`, in the format `pcs_claim::mask`'s ignored tests
 /// `lemma_6_at_the_real_coins_of_t` and `lemma_3_at_the_real_coins_of_w` read (`MASK_COINS_T`, `MASK_COINS_W`): `n`,
 /// level 0's six fold challenges, the commitment's out-of-domain point, the claim's point (each element `c0 c1 c2` in
-/// hex), the level-0 queries as drawn. Every word of every row the opening shows is nonzero (masks and data).
+/// hex), the level-0 queries as drawn. A word of a row the opening shows is nonzero exactly when its lane is masked
+/// (`masked`, by lane: masks and data; the pruned layouts' other lanes zero).
 /// Returns the text and the query count, distinct and not. [Adopted from the adversarial review of the switch to
 /// leanPCS.]
-fn level0_coins(claim: &pcs_claim::lean_pcs::PcsClaim, proof: &[u8]) -> (String, usize, usize) {
+fn level0_coins(
+    claim: &pcs_claim::lean_pcs::PcsClaim,
+    proof: &[u8],
+    masked: impl Fn(usize) -> bool,
+) -> (String, usize, usize) {
     use std::fmt::Write;
     let n = claim.n as usize;
     let shape = pcs_claim::lean_pcs::config(n);
@@ -814,14 +896,18 @@ fn level0_coins(claim: &pcs_claim::lean_pcs::PcsClaim, proof: &[u8]) -> (String,
         let a = tr.sample();
         writeln!(out, "{:x} {:x} {:x}", a.c0, a.c1, a.c2).unwrap();
     }
-    for x in pcs_claim::lean_pcs::ood_point(n, &claim.root).iter().chain(&claim.point) {
+    for x in pcs_claim::lean_pcs::ood_point(n, &claim.root)
+        .iter()
+        .chain(&claim.point)
+    {
         writeln!(out, "{:x} {:x} {:x}", x.c0, x.c1, x.c2).unwrap();
     }
     let (queries, rows) = pcs_claim::lean_pcs::first_level_rows(claim, proof).expect("the rows");
     assert_eq!(queries.len(), pcs_claim::lean_pcs::first_level_queries(n));
     assert!(
-        rows.iter().all(|row| row.len() == 64 && row.iter().all(|w| *w != F64::ZERO)),
-        "every word of every opened row nonzero"
+        rows.iter()
+            .all(|row| row.len() == 64 && row.iter().enumerate().all(|(i, w)| (*w != F64::ZERO) == masked(63 - i))),
+        "a word of an opened row nonzero exactly in the masked lanes"
     );
     let mut distinct = queries.clone();
     distinct.sort_unstable();
@@ -842,8 +928,18 @@ fn write_level0_coins(
 ) {
     let claims = claims.pcs_claims(index, commitments);
     for (k, name) in [(0, "w"), (2, "t")] {
-        let (text, count, distinct) = level0_coins(&claims[k], &openings.0[k]);
-        println!("{prefix} {name}: n = {}, {count} queries, {distinct} distinct", claims[k].n);
+        let masked = |l: usize| {
+            if k == 0 {
+                l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1)
+            } else {
+                layout::t_lane_masked(l & 1, l >> 1)
+            }
+        };
+        let (text, count, distinct) = level0_coins(&claims[k], &openings.0[k], masked);
+        println!(
+            "{prefix} {name}: n = {}, {count} queries, {distinct} distinct",
+            claims[k].n
+        );
         if let Some(dir) = std::env::var_os("V5Z_COINS_DIR") {
             let path = std::path::Path::new(&dir).join(format!("{prefix}_{name}.txt"));
             std::fs::write(&path, text).expect("the coins file");
@@ -860,7 +956,14 @@ fn write_level0_coins(
 fn v5z_level0_coins() {
     let mut rng = StdRng::seed_from_u64(0x0E);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    let proved = prove_with_seed(
+        &s.circuit,
+        &s.index,
+        &s.commitment,
+        &s.statement,
+        &s.cells,
+        &seed(&mut rng),
+    );
     let openings = open(proved.tables, &proved.claims, &s.index);
     write_level0_coins("toy", &s.commitment, &proved.claims, &proved.commitments, &openings);
 }
@@ -885,7 +988,13 @@ fn v5z_level0_coins_on_membership() {
     let proved = prove_with_seed(&half, &index, &commitment, &secret.statement(), &cells, &seed(&mut rng));
     let openings = open(proved.tables, &proved.claims, &index);
     assert_eq!(
-        verify_openings(half.log_rows, &commitment, &proved.commitments, &proved.claims, &openings),
+        verify_openings(
+            half.log_rows,
+            &commitment,
+            &proved.commitments,
+            &proved.claims,
+            &openings
+        ),
         Ok(())
     );
     write_level0_coins("full", &commitment, &proved.claims, &proved.commitments, &openings);

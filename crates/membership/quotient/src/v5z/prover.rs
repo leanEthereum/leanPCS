@@ -261,8 +261,8 @@ pub(crate) fn prove_with_randomness(
     let mut arena = unsafe { pcs_claim::mapped_words(ARENA * np) };
     let witness =
         tracing::info_span!("W commit").in_scope(|| opening::commit_in(w_words, keep_codewords(), &mut arena));
-    // Its words, uniform but in the data's half lanes, have no zero lane: the opening makes them all again.
-    assert_eq!(witness.words().len(), 4 * n, "W's words whole");
+    // Its words but the trailing zero partner lane: the opening makes them again (`layout::committed_witness`).
+    assert_eq!(witness.words().len(), 4 * n / 64 * 63, "W's words but its last lane");
     let witness = witness.into_commitment();
     ps.send_root(&witness.root);
     ps.send(witness.ood);

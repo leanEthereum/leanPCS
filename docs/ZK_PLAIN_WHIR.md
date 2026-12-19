@@ -379,6 +379,10 @@ rows (`G` vanishes on `Q`) and (P) (`N_κ` invisible). ∎
 
 ### 9.4 (V5) and the masks a prover draws
 
+*Night branch: the deployed layouts are pruned further ([`night/mmask.md`](night/mmask.md)): ten partner groups, the
+other partner lanes and `T`'s data-free `a = 0` lanes zero, `W`'s `h = 0` halves short. There `T`'s first sponge
+block holds one masked lane and the Merkle hybrid starts at the second block (§3 there).*
+
 (V5) as for Theorem 1: Lemma 6 with `δ = 0` and an extra query `π` whose first block (17 lanes) is set to `τ` (stage 2
 interpolates any row values in its lanes; its three basis lanes and `G_b` lie outside the block), so each unopened
 row's first block is uniform given the view.
