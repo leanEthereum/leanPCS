@@ -93,9 +93,9 @@ fn main() {
     time("verify: openings", start);
 
     println!(
-        "{:<34}: {} bytes (statement 64, two 40-byte roots, {} field elements, the frame's index)",
+        "{:<34}: {} bytes (statement 64, two 40-byte roots, {} field elements)",
         "calldata",
-        64 + 2 * 40 + 24 * (proof.stream.len() - 4) + 1,
+        64 + 2 * 40 + 24 * (proof.stream.len() - 4),
         proof.stream.len() - 4
     );
     let vars = [&claims.witness, &claims.wiring, &claims.copy].map(|claim| claim.point.len());

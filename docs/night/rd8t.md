@@ -204,3 +204,10 @@ Every formula has degree ≤ 2 and coefficients 1 (the witness plan's bit progra
   41K).
 - The free room (`2^24 − 15,967,064 = 810,152` positions at 128 signatures, 553,768 at 400) could hold more
   signatures (π1-rec4 at about 600 is an estimate to count) or π1's main line (it fits now).
+
+## 5. With night-opt's frame scan (merged, `79fc9323`+)
+
+Both contracts find the PCS frame by a scan (no index byte). D8t with it, measured (h6, `real_end_to_end`):
+**400 B of calldata, 22,594 execution, 55,584 gas** at 128 signatures (standard 45,478); 400 signatures: 23,187
+execution, 55,584; `F`'s claim dropped: 664 B, 72,480. Code 10,116 B (10,398 B at 400). π2's proof bytes are
+unchanged by the merge (stream `ed55d63f…`, openings `ed0b305f…`); the code pin is `853150ff…`.
