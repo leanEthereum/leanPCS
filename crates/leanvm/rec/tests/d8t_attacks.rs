@@ -23,7 +23,7 @@
 //!   formula reads, which is free and changes nothing;
 //! - other message bits, recomputed: the witness holds and its ports are Keccak-256's and the sponge's of the new
 //!   message (the gadget computes Keccak-f on the prover's bits, whatever they are);
-//! - the stream: each of the 8 fold values, `ξ` and `s` changed leaves its claim false.
+//! - the stream: each of the 8 fold values, `σ(t)` and `κ(t)` changed leaves its claim false (π2v7, `docs/night/rlcvp.md`).
 //!
 //! `cargo test --release -p leanvm_rec --test d8t_attacks -- --nocapture`
 
@@ -333,14 +333,14 @@ impl Piop {
         let circuit = adapt::adapt(c);
         assert_eq!(circuit.log_row, 3, "rows of 8");
         let spec = Spec::of(&circuit);
-        assert_eq!(spec.values(), 8 + 2, "8 fold values, ξ and s");
+        assert_eq!(spec.values(), 8 + 2, "8 fold values, σ(t) and κ(t)");
         let setup = Setup::new(&circuit);
         let iv = prover::iv(&[0x11; 32], &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
         Self { circuit, spec, setup, iv }
     }
 
     /// The claims a proof made from `w` (a witness or not) leaves, each held or not.
-    fn claims(&self, w: &[K], public: &PublicInputs) -> [bool; 4] {
+    fn claims(&self, w: &[K], public: &PublicInputs) -> [bool; 3] {
         let (statement, values) = adapt::public_values(public);
         let proved =
             prove_with(&self.circuit, &self.spec, &self.setup, &self.iv, &statement, &values, &adapt::witness(w), false);
@@ -439,7 +439,7 @@ fn attacks() {
         c.log_n, fx.built.f.stats.positions_used, fx.built.f.stats.pairs, fx.built.f.stats.rows
     );
     // The honest witness: the ports are Keccak-256's and the sponge's (the reference), the evaluator reproduces it,
-    // π2's proof of it leaves four true claims and its openings verify.
+    // π2's proof of it leaves three true claims and its openings verify.
     assert_eq!(c.check(&honest, &fx.built.public), Ok(()));
     assert_eq!(public_of(c, &honest, &fx.built.public), fx.built.public);
     let a = Audit::new(c);
@@ -448,10 +448,11 @@ fn attacks() {
     let witness = adapt::witness(&honest);
     let p = &fx.piop;
     let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &statement, &values, &witness);
-    assert_eq!(claims_hold(&proved, &p.setup), [true; 4], "the honest proof's claims hold");
+    assert_eq!(claims_hold(&proved, &p.setup), [true; 3], "the honest proof's claims hold");
 
-    // The stream's last ten scalars are the 8 fold values, ξ and s: each changed leaves its claim false (W's for a
-    // fold value, the setup's for ξ; s moves the pushes' claim).
+    // The stream's last ten scalars are the 8 fold values, σ(t) and κ(t): each changed leaves its claim false (W's for a
+    // fold value; the setup's, `κ(t) + ρ σ(t)` with `ρ` drawn after both, for σ(t) or κ(t), which the claim on `Q` reads
+    // too).
     let stream = proved.stream.clone();
     let honest_reduced = proved.reduced.clone();
     for k in 0..10 {
@@ -462,11 +463,11 @@ fn attacks() {
         let holds = claims_hold(&proved, &p.setup);
         match k {
             0..8 => assert!(!holds[0], "fold value {k} changed: {holds:?}"),
-            8 => assert!(!holds[1], "ξ changed: {holds:?}"),
-            _ => assert!(!holds[3] || !holds[2], "s changed: {holds:?}"),
+            8 => assert!(!holds[1] && !holds[2], "σ(t) changed: {holds:?}"),
+            _ => assert!(!holds[1] && !holds[2], "κ(t) changed: {holds:?}"),
         }
     }
-    println!("the 8 fold values, ξ and s: each changed leaves its claim false");
+    println!("the 8 fold values, σ(t) and κ(t): each changed leaves its claim false");
     proved.reduced = honest_reduced;
     let (reduced, roots, openings) = open(proved, &p.setup);
     assert_eq!(
@@ -475,15 +476,15 @@ fn attacks() {
         "the honest openings verify"
     );
 
-    // The honest witness with other public inputs: the port's check, and exactly the identity's claim false.
+    // The honest witness with other public inputs: the port's check, and exactly the claim on `Q` false.
     let mut other = fx.built.public.clone();
     other.statement[17] ^= 0x04;
     assert!(matches!(c.check(&honest, &other), Err(Failure::Public { .. })));
-    assert_eq!(p.claims(&honest, &other), [true, true, false, true], "a digest bit changed in the public input");
+    assert_eq!(p.claims(&honest, &other), [true, true, false], "a digest bit changed in the public input");
     let mut other = fx.built.public.clone();
     other.elements[2] = other.elements[2] + E::new(0, 1 << 40, 0);
     assert!(matches!(c.check(&honest, &other), Err(Failure::Public { .. })));
-    assert_eq!(p.claims(&honest, &other), [true, true, false, true], "a lane changed in the public input");
+    assert_eq!(p.claims(&honest, &other), [true, true, false], "a lane changed in the public input");
 
     // 1. A wrong push at every role of a Θ row, a Χ row and a `d` row, consistent downstream.
     let slots = |region: &str, role: usize| -> Vec<usize> {
@@ -698,9 +699,9 @@ fn attacks() {
         assert_eq!(c.check(&w, &public), Ok(()), "trial {trial}: the recomputed witness holds with the reference's ports");
         assert_eq!(public_of(c, &w, &public), public);
         if trial == 2 {
-            assert_eq!(fx.piop.claims(&w, &public), [true; 4]);
+            assert_eq!(fx.piop.claims(&w, &public), [true; 3]);
             // … and not with the first messages' public inputs.
-            assert_eq!(fx.piop.claims(&w, &fx.built.public), [true, true, false, true]);
+            assert_eq!(fx.piop.claims(&w, &fx.built.public), [true, true, false]);
         }
     }
     println!("other messages, recomputed from their bits: Keccak-256 and the sponge's lanes at the ports");
