@@ -13,9 +13,8 @@
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture`
 //! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s; `PIPELINE_FAST` for the provers keeping their
-//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak, `PIPELINE_MMAP_BIG=<MiB>` for allocations
-//! that large mapped and unmapped directly rather than kept by jemalloc). Low memory (the default): the trees trimmed
-//! below `PIPELINE_TRIM` levels (4), the allocations of at least `PIPELINE_ARENA` MiB (2) from a first-fit arena, the
+//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): the trees trimmed
+//! below `PIPELINE_TRIM` levels (4), the allocations of at least `PIPELINE_ARENA` MiB (2) from the provers' allocator's first-fit arena (`prover_alloc`), the
 //! π2's openings' codewords from 512 MiB on encoded again (`PIPELINE_LIGERO_MB` for all openings); `PIPELINE_SMAPS` lists the resident mappings
 //! (`docs/night/rmem2.md`).
 
@@ -88,10 +87,14 @@ fn trace_to_recursion() {
         let trim: usize = std::env::var("PIPELINE_TRIM").ok().map_or(if fast { 0 } else { 4 }, |v| v.parse().expect("levels"));
         whir::merkle::set_trim_levels(trim);
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
-        memprof::mmap_big_from_env();
-        // Low memory: the allocations of at least `PIPELINE_ARENA` MiB (default 2, 0 for jemalloc's) from one arena,
-        // first fit from its lowest address, their pages kept (`docs/night/rmem2.md`).
-        memprof::arena_from_env(if fast { 0 } else { 2 });
+        // Low memory: the allocations of at least `PIPELINE_ARENA` MiB (default `PROVER_ARENA`'s, 2; 0 for jemalloc's)
+        // from the provers' allocator's arena, first fit from its lowest address, their pages kept
+        // (`prover_alloc`, `docs/night/rmem2.md`).
+        if let Some(mib) = std::env::var("PIPELINE_ARENA").ok().map(|v| v.parse::<usize>().expect("MiB")) {
+            prover_alloc::set_arena(mib);
+        } else if fast {
+            prover_alloc::set_arena(0);
+        }
         // With `PIPELINE_PURGE`, the freed pages returned after each proof, inside its time (no gain with the arena
         // and the level-1 codewords encoded again: `docs/night/rmem2.md`).
         let purge = std::env::var_os("PIPELINE_PURGE").is_some();
@@ -253,8 +256,7 @@ fn trace_to_recursion() {
             });
             // With `purge`, the freed pages returned after each proof, inside its time.
             if purge {
-                allocator::release();
-                memprof::arena_purge();
+                prover_alloc::release();
             }
             let total = started.elapsed().as_secs_f64();
             if pass == 0 || pass == repeat {
@@ -330,8 +332,7 @@ fn trace_to_recursion() {
                     "peak RSS {:.2} GB up to the first pass and its checks",
                     bench_harness::peak_rss_bytes() as f64 / 1e9
                 );
-                allocator::release();
-                memprof::arena_purge();
+                prover_alloc::release();
                 let _ = std::fs::write("/proc/self/clear_refs", "5");
                 continue;
             }

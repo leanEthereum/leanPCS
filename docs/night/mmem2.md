@@ -1,0 +1,124 @@
+<!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
+
+# The provers' allocator, and the membership prover's memory (night run `mmem2`, 2026-12-19)
+
+Two goals: the big-buffer arena of `rmem2` (`rmem2.md` §1.4) made a part of both provers rather than of the
+pipeline's test allocator, and the membership (v5z) prover's memory toward 2 GiB. Every change is a prover change:
+**the proofs are the same byte for byte** (the membership bench's digest `f3b7ec87d4b5…` on every run below,
+`proofs_are_pinned`, the full-size `completeness_on_membership`; the pipeline's pins `6d1721f5 / dd9036d2 / aa63bde2 /
+62302112` and π1's stream the committed `keccak128_rec4.txt`), so calldata, gas and every soundness and
+zero-knowledge argument are untouched; no Lean change.
+
+Base: `night-opt` `81d73a79`.
+
+**Result.** (1) The arena is now `crates/prover_alloc` (`ProverAlloc`, jemalloc + the arena on Linux), the global
+allocator of the recursion pipeline and of the membership bench and examples: the pipeline's time and resident peak
+unchanged on h2 (4.08 s, 4.04 GB). (2) The membership prover's peak **3.10 → 2.82 GiB** (h2 and h3) by trimmed
+Merkle trees, for **+0.9% on AVX2** (h2: 1.962 → 1.980 s) and +3.4% on AVX-512 (h3: 1.019 → 1.053 s). The arena
+itself does not lower the membership prover's peak and costs +2.5–3%, so that prover runs `ProverAlloc` with it off
+(§2.2). 2 GiB was not reached: what is left is the index and the working buffer at `T`'s commitment (§4).
+
+## 1. `crates/prover_alloc` (`310742d0`)
+
+`prover_alloc::ProverAlloc`, the global allocator of the provers' binaries: leanVM's jemalloc (`allocator`, freed
+pages kept), and on Linux the allocations of at least `PROVER_ARENA` MiB (default 2; `0` for none; or
+`prover_alloc::set_arena`) from one reserved range of address space: first fit from its lowest address, 4 KiB
+granules with a cache-line offset in the first page, freed ranges coalesced and kept with their pages (`rmem2.md`
+§1.4, the split and best-fit variants dropped: they measured worse). `prover_alloc::release()` returns jemalloc's
+freed pages and the arena's free ranges to the system (the membership prover calls it after `W`'s and `T`'s
+commitments, where it called `allocator::release()`). The reservation and `MADV_HUGEPAGE` are behind
+`cfg(target_os = "linux")`: elsewhere (macOS, any aarch64 non-Linux) there is no arena and jemalloc serves everything,
+so the workspace builds there. The arena reads its threshold with `getenv` at the first big allocation (no
+allocation inside the allocator); unit test `prover_alloc::tests::big_buffers_round_trip`.
+
+Users: the recursion pipeline (`tests/pipeline.rs`: its `memprof::Counting` now counts on top of `ProverAlloc`; its
+own arena and the `PIPELINE_MMAP_BIG` mapping path removed; `PIPELINE_ARENA` still overrides, `PIPELINE_FAST` turns
+the arena off), and the membership bench and examples (`benches/membership.rs`, `examples/v5z_bench.rs`,
+`examples/v5z_memory.rs`).
+
+## 2. The membership prover: trees trimmed, the arena off (`310742d0`)
+
+`quotient::v5z::prover::set_memory_defaults()` (called by the bench and the examples, before proving): the Merkle
+trees' levels below 4 not stored (`whir::merkle::set_trim_levels(4)`, `rmem2.md` §1.1: `W`'s and `T`'s commitments,
+built without leaves, keep their levels `4 ..` alone, and the openings climb the blocks they open from the rows they
+encode again), and the arena off unless `PROVER_ARENA` is set.
+
+### 2.1 h2 (AVX2, 8 P-cores, `taskset -c 0-7`, `flock /root/night-bench.lock`), five interleaved runs
+
+Binaries built on h4 with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`.
+
+| | prover (runs) | median | reduction / openings | peak (`VmHWM`) |
+|---|---|---:|---:|---:|
+| base `81d73a79` | 1.979 / 1.958 / 1.953 / 1.962 / 1.971 s | 1.962 s | 1.119 / 0.828 | 3.10 GiB |
+| **`310742d0`** (trees trimmed, arena off) | 1.981 / 1.981 / 1.980 / 1.974 / 1.979 s | **1.980 s (+0.9%)** | 1.118 / 0.847 | **2.82–2.83 GiB** |
+
+The cost is the openings' (+19 ms: the opened blocks' rows encoded and hashed again); the reduction is unchanged.
+
+### 2.2 The arena on the membership prover: no gain (measured, h2, interleaved with the base)
+
+| variant | prover | peak |
+|---|---:|---:|
+| arena ≥ 2 MiB (the crate's default) | +2.5–3% (reduction +40–60 ms) | 3.11 GiB (base 3.10) |
+| arena ≥ 2 MiB, trees trimmed | +2.5–3% | 3.01 GiB (jemalloc with the trees trimmed: 2.82) |
+| arena ≥ 64 MiB / ≥ 512 MiB | +3% / +3.5% | 3.10 / 3.29 GiB |
+| arena, its free ranges not purged by `release()` | +2% | 3.79 GiB |
+| arena, buffers ≥ 8 or 64 MiB on huge-page boundaries (no offset) | +3–5% | 3.10 GiB |
+| arena, zeroed allocations left to jemalloc | about +2% (h2 noisy then) | 3.14 GiB |
+
+Why: the membership prover's resident peak is its live set (at `T`'s commitment: the index and circuit 0.8 GiB, the
+working buffer `ARENA = 15n'` 0.94 GiB as `T`'s encoding buffer, `T`'s tree in `W`'s freed words, `T`'s own mapping
+`FreshWords`), already shaped by hand (one working buffer reused by `W`'s encoding, the quotient and `T`'s encoding;
+`release()` after each commitment), so there is no fragmentation for an arena to remove, and first fit places the
+buffers worse than jemalloc's size classes (3.01 against 2.82 GiB with the trees trimmed). The time: the reduction's
+buffers are all 2 MiB-plus, and every variant tried (threshold, alignment, purge, zeroing) costs 40–60 ms; not found.
+So the membership prover runs `ProverAlloc` with the arena off by default; the recursion pipeline keeps it on (its
+big buffers come in other sizes each phase, and the arena takes its resident peak from 5.3–6.2 GB to 4.1 GB, `rmem2.md`).
+
+### 2.3 h3 (AVX-512, `taskset -c 0-7`, `flock /root/pcs-perf/bench.lock`), three interleaved runs
+
+Binaries built on h4 with `AGENTS.md`'s AVX-512 flags.
+
+| | prover (runs) | reduction / openings | peak |
+|---|---|---:|---:|
+| base | 1.016 / 1.021 / 1.019 s | 0.583 / 0.425 | 3.10 GiB |
+| **`310742d0`** | 1.053 / 1.052 / 1.054 s (**+3.4%**) | 0.578 / 0.464 | **2.82 GiB** |
+| `310742d0` with `PROVER_ARENA=2` | 1.080 / 1.085 / 1.078 s (+6%) | 0.605 / 0.464 | 3.01 GiB |
+
+On AVX-512 the openings' blocks encoded again cost relatively more (+40 ms against +19 on AVX2): the trimming is a
+time-for-memory knob (`MEMB_TRIM=0` restores the base's time and 3.10 GiB).
+
+### 2.4 Other knobs (h2, two interleaved runs)
+
+| | prover | peak |
+|---|---:|---:|
+| trees trimmed at 4 (the default) | 2.011 / 2.020 s | 2.82 GiB |
+| trimmed at 6 | 2.062 / 2.071 s | 2.82 GiB (the stored levels are already small at 4) |
+| trimmed at 8 | refused: `MerkleBuilder::absorb` asserts that a block holds a stored level's subtree (`2^8` leaves), and some encode absorbs smaller blocks: a clean panic, never a wrong proof | |
+| at 4, the openings' codewords from 256 MiB on encoded again (`MEMB_LIGERO_MB=256`) | 2.094 / 2.097 s | 2.82 GiB (the peak is not at the openings) |
+| not trimmed (`MEMB_TRIM=0`) | 2.008 / 2.009 s | 3.10 GiB |
+
+(h2 was busier during these runs than during §2.1: compare within the table.)
+
+## 3. The recursion pipeline on the shared allocator (h2)
+
+The pipeline (its default low-memory mode, `PIPELINE_REPEAT=3`, `/root/night-rprov-run.sh`), base (`rmem2`'s
+test-harness arena) against `310742d0` (`prover_alloc`'s), three interleaved runs, medians of the warm passes:
+
+| | total (runs) | resident peak (`VmHWM`, the first pass and its checks) |
+|---|---|---:|
+| base `81d73a79` | 4.068 / 4.081 / 4.106 s | 4.04–4.05 GB |
+| **`310742d0`** | 4.076 / 4.085 / 4.091 s | **4.04–4.05 GB** |
+
+The same time and memory: the arena moved, unchanged in what it does (h4, AVX2 build, two passes: warm `VmHWM`
+4.07 GB, the arena's written extent 3.82 GB, the pins equal).
+
+## 4. What was not done, and what would go further
+
+- **`T`'s first sweep in halves** (`mprov.md` option 3), **`σ` on the coset per proof** (measured +32 ms for
+  −256 MiB, `mtsplit.md` §4, rejected), **a compact index**: not attempted in this run's time. With the trees trimmed
+  the peak (2.82 GiB) is still at `T`'s commitment: the index and circuit (0.8 GiB live), the working buffer (0.94 GiB,
+  14n' of it `T`'s encoding buffer) and `T`'s words. `T`'s first sweep in halves would take the encoding buffer to 7n'
+  (−0.44 GiB, an estimated +25–35 ms on h2's bandwidth): about 2.4 GiB. Below that, the index's `sigma_on` (256 MiB)
+  and the wiring table's tree, then `T`'s opening (its level-0 rows' tiles, 0.29 GiB) become the peak.
+- **The arena's time on the membership prover** (§2.2): a profile (`perf` on the reduction's spans, jemalloc against
+  the arena) would say which buffers are slower from the arena; not done.
