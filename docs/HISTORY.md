@@ -12,7 +12,7 @@ Gas is without the 21,000 base; "frame transaction" is EIP-8141 under EIP-7976's
 
 ## Membership
 
-| | hidden layouts | `f96a7938` (six claims; `formal/` proved it before the port) | `866ba889` (four claims) | `pcs-quotient-kc3` (three claims; superseded by v5z, 2026-12-17; `formal/` proves it) | v5z on PCS claim version 1 (2026-12-17 to 2026-12-18; [`membership/V5Z.md`](membership/V5Z.md); `formal/` proves it) | v5z on leanPCS (now; [`membership/V5Z160.md`](membership/V5Z160.md)) |
+| | hidden layouts | `f96a7938` (six claims; `formal/` proved it before the port) | `866ba889` (four claims) | `pcs-quotient-kc3` (three claims; superseded by v5z, 2026-12-17; `formal/` proves it) | v5z on PCS claim version 1 (2026-12-17 to 2026-12-18; [`membership/V5Z.md`](membership/V5Z.md); `formal/` proves it) | v5z on leanPCS (2026-12-18 to 2026-12-19; [`membership/V5Z160.md`](membership/V5Z160.md); superseded by v5c) |
 |---|---|---|---|---|---|---|
 | commitments | 2 (`2^25`, `2^28`) + index | 4 (`W` `2^25`, `H` `2^27`, `Q` `2^28`, `G` `2^25`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^24`, `T` `2^28`) + index | 2 (`W` `2^26` masked, `T` `2^28` kernel layout) + index | 2 (`W` `2^26` masked, `T` `2^28` kernel layout, `T`'s sparse masks at `2^12`) + index; 40-byte roots |
 | claims | 4, in 3 declared (claims on a layout) | 6 | 4 (W, wiring, copy and sum on `T`) | 3 (W, wiring, copy on `T`) | 3 (W, wiring, copy on `T`) | 3 |
@@ -25,6 +25,26 @@ Gas is without the 21,000 base; "frame transaction" is EIP-8141 under EIP-7976's
 | prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads | 1.01 s on 8 threads (0.66, 0.34), 11.0 GiB; 1.82 s on 4; then 0.995 s on h4 (0.56, 0.42), 3.98 GiB | 1.08 s on 8 threads of h4 (0.58, 0.49), 4.34 GiB |
 | openings' sizes | | 291 / 278 / 313 / 335 / 288 / 311 KiB | 279 / 279 / 335 / 335 KiB | 278 / 276 / 336 KiB | 301.9 / 277.6 / 334.9 KiB (`W`, index, `T`) | 424.0 / 386.7 / 474.5 KiB |
 | soundness as `Q/ε` | | 125.4 bits (proved) | 126.0 bits | 126.4 bits | 126 bits (proved, `ksBound5_le`) | about 126 bits (the PIOP's; `formal/` not yet adapted) |
+
+### The night of 2026-12-19 (`night-opt`): v5z → v5c
+
+Design notes in [`night/`](night/); the current figures in [`../AGENTS.md`](../AGENTS.md), "Numbers".
+
+| step | calldata | gas (with the frame and the PCS gas) | what |
+|---|---:|---:|---|
+| v5z on leanPCS (base, `4689893f`) | 337 B | 37,312 | four row values `X, C, Y, V` revealed |
+| **v5c** (`6becb659`, [`night/mgas.md`](night/mgas.md)) | 313 B | 35,776 | the copy slot shifted, three row values `X, C, V + Y`, the witness claim on a conic; transcript `membership-v5c`; the prover unchanged |
+| the frame scan (`59a4563c`, [`night/fscan.md`](night/fscan.md)), **reverted** | 312 B | 35,712 | no frame-index byte: the contract read the transaction's first frame of PCS claims, so one transaction could carry one proof only; reverted in `415be543`, which also checks the frame's exact length (`FRAMEDATALOAD` pads with zeros: a frame cut inside its last payload, or with trailing bytes, had passed) |
+| v5c with the index byte and the length check (`415be543`) | 313 B | 35,776 | the deployed contract (4,912 B) |
+
+The prover's night, every proof unchanged but where the masks' distribution changed: the pruned masks
+([`night/mmask.md`](night/mmask.md): `W` 42 lanes of 64, `T` 35; −5 to −7% on AVX2), trees without their leaf digests
+and freed memory returned ([`night/mprov.md`](night/mprov.md): AVX2 2.32 → 2.14 s, peak below 4 GiB), the `b`
+correction on `q`'s values ([`night/mtsplit.md`](night/mtsplit.md) §4: peak 3.56 → 3.18 GiB), trimmed Merkle trees
+and `crates/prover_alloc` ([`night/mmem2.md`](night/mmem2.md): 3.10 → 2.82 GiB). Not taken: halving `T`
+([`night/mtsplit.md`](night/mtsplit.md): every direction costs gas or a new theorem), XOR nets in the copy argument
+([`night/mxor.md`](night/mxor.md): no XOR relation from a function `σ`; the corrected form does not fit `2^21` rows
+cheaply), the full domain with the conic (34,240 gas, `T` at `2^29`: [`night/mgas.md`](night/mgas.md) §4.5).
 
 At `f96a7938`, checking the claims declared cost 61 gas once (the frame's mode and scheme) and 43 a claim beyond its
 `KECCAK256` (not re-measured; [`PCS_CLAIM.md`](PCS_CLAIM.md) gives the per-claim gas now).
@@ -91,7 +111,7 @@ claim on a conic binds three row values (−1,536), no selector (−256).
 
 ## leanVM
 
-| | before the PCS claims (π2v2, `PCS_OPEN`) | `f96a7938` (`formal/` stated it before the port) | `866ba889` | `bbb0255c` (π2v3) | π2v4 on PCS claim version 1 (to 2026-12-18; `formal/` states it) | π2v4 on leanPCS (now; [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md)) |
+| | before the PCS claims (π2v2, `PCS_OPEN`) | `f96a7938` (`formal/` stated it before the port) | `866ba889` | `bbb0255c` (π2v3) | π2v4 on PCS claim version 1 (to 2026-12-18; `formal/` states it) | π2v4's PIOP on leanPCS, π2v5 (2026-12-18 to 2026-12-19; [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md); superseded by π2v8) |
 |---|---:|---:|---:|---:|---:|---:|
 | inner proof | π1-rec3 | π1-rec3 | π1-rec3 | π1-rec4 | π1-rec4 | π1-rec4 |
 | π1's claims | encoded by the contract | encoded by the contract (24-byte challenges, selector) | `C1`'s hashed in π2's circuit (20-byte challenges, no selector) | all three hashed | all three hashed | all three hashed, into `K320` payloads |
@@ -123,6 +143,30 @@ through `x² Z_V³`; `PI2.md` §7), one Q opening fewer. π2v3's slots: `h` at `
 `(1, 1)`; the identity's claim at the digit ratio `w_m` and kind ratio `ρ' = w_m / (c_h + w_m)`, the pushes' at
 `(u, ρ, 1, 1)` (degree 1 in `ρ`); its empty slots argued at `4N/|E|` (`t`: 140.9 bits). Examined and not possible in
 this PIOP: one claim for `Q`'s identity and pushes, fewer values at `t` (`PI2.md` §9).
+
+### The night of 2026-12-19 (`night-opt`): π2v5 → π2v8
+
+π1 (π1-rec4, its format and claims) fixed; only π2 changed. 128 signatures, with the frame and the PCS gas; design
+notes in [`night/`](night/), the current figures in [`../AGENTS.md`](../AGENTS.md), "Numbers".
+
+| step | calldata | claims | gas | what |
+|---|---:|---:|---:|---|
+| π2v5 on D16v (base, `4689893f`) | 593 B | 7 | 67,936 | rows of 16, `P` committed in `Q`, two claims on `Q` |
+| π2v6 (`rgas`, branch `night-pi2v6`), **not taken** | 569 B | 6 | 62,840 | `P` dropped, `q` below `4N` in four digits, `Q` of 32 slots (`2^29` words), one claim on `Q`, no `s`: −5,096 gas for about +20% prover time; π2v7 got the one claim without growing `Q` |
+| the frame scan (`59a4563c`), **reverted** | 592 B | 7 | 67,872 | as for membership above ([`night/fscan.md`](night/fscan.md)) |
+| D8t on π2v5 (`rd8t`, `dd75b72d`; with the scan) | 400 B | 7 | 55,584 | Keccak-f in rows of 8 ([`night/rd8t.md`](night/rd8t.md)): 8 fold values instead of 16, 110 selector pairs instead of 197; transcript `leanvm-rec-pi2d8` |
+| π2v7 on D16v (`rlcvp`, `f44a9425`) | 593 B | 6 | 64,376 | the linear copy argument with virtual pushes ([`night/rlcvp.md`](night/rlcvp.md)): no `P`, `q_P`, `β`, `T`, `Φ`, one claim on `Q`; `σ(t)`, `κ(t)` sent; the pipeline −0.97 s on AVX2 |
+| π2v7 on D8t (with the scan, `a25124a2`) | 400 B | 6 | 52,024 | transcript `leanvm-rec-pi2v7` |
+| π2v8 (`rgas2`, `1d9af007`; with the scan) | 376 B | 6 | 50,488 | no setup constant: ι by a cell, ones a region's constant formula, `K` constants packed from ones; the setup `σ` alone (`2^24` words), `κ(t)` gone ([`night/rgas2.md`](night/rgas2.md)) |
+| π2v8 with the index byte and the length check (`415be543`) | 377 B | 6 | 50,552 | the deployed contract (9,936 B; D16v's code removed in `7e8fd964`) |
+
+The prover's night, the same proofs: the pipeline's low-memory mode (`Memory::Low`: `Q` in parts and on sub-cosets,
+codewords not kept, trimmed trees, the big-buffer arena, now `crates/prover_alloc`), from 15.8 GB toward 4 GiB resident
+([`night/rprov.md`](night/rprov.md), [`night/rmem2.md`](night/rmem2.md)), and AVX2 + GFNI kernels for Flock and
+π2's arithmetic ([`night/rtime.md`](night/rtime.md)). Rejected on the way (each with its reason in the notes): rows of 4
+(`N = 2^25`), a succinct setup, one root for `W` and `Q`, verifying one of π1's openings in π2's circuit
+([`night/rgas2.md`](night/rgas2.md) §5). The night's first-principles surveys: [`night/ideas.md`](night/ideas.md),
+[`night/fable-ideas.md`](night/fable-ideas.md).
 
 ### π1
 
