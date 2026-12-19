@@ -77,6 +77,10 @@ fn trace_to_recursion() {
         if let Some(mb) = std::env::var("PIPELINE_LIGERO_MB").ok().and_then(|v| v.parse::<usize>().ok()) {
             whir::whir::set_lean_ligero_bytes(mb << 20);
         }
+        // Low memory: the trees' levels below `PIPELINE_TRIM` (default 4) not stored, the openings climbing the
+        // blocks they open from their rows (`whir::merkle::set_trim_levels`; `docs/night/rmem2.md`).
+        let trim: usize = std::env::var("PIPELINE_TRIM").ok().map_or(if fast { 0 } else { 4 }, |v| v.parse().expect("levels"));
+        whir::merkle::set_trim_levels(trim);
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
         memprof::mmap_big_from_env();
         if tracing {
@@ -186,6 +190,8 @@ fn trace_to_recursion() {
                     let proved = tracing::info_span!("π2: proof")
                         .in_scope(|| prove(circuit, spec, setup, iv, &public_input, &values, &witness));
                     let proving = clock.elapsed().as_secs_f64();
+                    // The witness kept for the first pass's check alone: a prover frees it here (134 MB).
+                    let witness = (pass == 0).then_some(witness);
                     mark("π2's proof");
                     if std::env::var_os("PI2_PROFILE").is_some() {
                         for (name, secs) in &proved.timings {
@@ -265,7 +271,8 @@ fn trace_to_recursion() {
                     "the circuit is the cached one"
                 );
                 assert!(
-                    witness == adapt::witness(&compiled.finished.witness) && public2 == compiled.public,
+                    witness.as_ref().expect("the first pass's witness") == &adapt::witness(&compiled.finished.witness)
+                        && public2 == compiled.public,
                     "the replayed witness is the compiler's"
                 );
             }

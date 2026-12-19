@@ -125,8 +125,9 @@ pub struct Config {
     /// The setup commitment the contract's IV binds (SPEC.md §13, F2): `F`'s, which must be this program's and shape's
     /// (`setup::shape_roots`; at the reference shape `SetupRoots::REFERENCE`).
     pub roots: SetupRoots,
-    /// Commit `C1` without keeping its codeword (twice its stack) until its opening, which then encodes the rows its
-    /// queries open again: the prover's peak (`C2`'s commitment) falls by it. The proof is the same.
+    /// Commit `C1` and `C2` without keeping their codewords (twice their stacks) until their openings, which then
+    /// encode the rows their queries open again: the prover's peaks (`C2`'s commitment, the openings) fall by them.
+    /// The proof is the same.
     pub low_memory: bool,
 }
 
@@ -388,7 +389,13 @@ pub fn prove_streaming_with(
     if config.garbage {
         stack2.fill_unused(0xC2);
     }
-    let committed2 = opening::commit_keeping_codeword(&stack2.words, stack2.layout.vars);
+    // With `low_memory`, `C2`'s codeword is not kept either (its opening encodes the rows its queries open again):
+    // −0.69 GB at π1's openings for about 25 ms on AVX2 (`docs/night/rmem2.md`).
+    let committed2 = if config.low_memory {
+        opening::commit(&stack2.words, stack2.layout.vars)
+    } else {
+        opening::commit_keeping_codeword(&stack2.words, stack2.layout.vars)
+    };
     report.stacks.push((Commitment::C2, stack2.placed(), stack2.layout.vars));
     clock.lap(&mut report, "C2: WHIR commit");
     writer.send_root(&committed2.root);
