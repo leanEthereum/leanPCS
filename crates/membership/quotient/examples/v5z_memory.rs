@@ -68,14 +68,14 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         grew(layout.size());
         // SAFETY: the caller's contract.
-        let p = unsafe { allocator::Jemalloc.alloc(layout) };
+        let p = unsafe { prover_alloc::ProverAlloc.alloc(layout) };
         log(layout.size(), p, true);
         p
     }
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         grew(layout.size());
         // SAFETY: the caller's contract.
-        let p = unsafe { allocator::Jemalloc.alloc_zeroed(layout) };
+        let p = unsafe { prover_alloc::ProverAlloc.alloc_zeroed(layout) };
         log(layout.size(), p, true);
         p
     }
@@ -83,7 +83,7 @@ unsafe impl GlobalAlloc for Counting {
         LIVE.fetch_sub(layout.size(), Ordering::Relaxed);
         log(layout.size(), ptr, false);
         // SAFETY: the caller's contract.
-        unsafe { allocator::Jemalloc.dealloc(ptr, layout) }
+        unsafe { prover_alloc::ProverAlloc.dealloc(ptr, layout) }
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new: usize) -> *mut u8 {
         if new >= layout.size() {
@@ -93,7 +93,7 @@ unsafe impl GlobalAlloc for Counting {
         }
         log(layout.size(), ptr, false);
         // SAFETY: the caller's contract.
-        let p = unsafe { allocator::Jemalloc.realloc(ptr, layout, new) };
+        let p = unsafe { prover_alloc::ProverAlloc.realloc(ptr, layout, new) };
         log(new, p, true);
         p
     }
@@ -190,6 +190,7 @@ impl<S: tracing::Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Memory {
 }
 
 fn main() {
+    quotient::v5z::prover::set_memory_defaults();
     pcs_claim::threads_from_env();
     T0.get_or_init(Instant::now);
     LOG_ON.store(std::env::var_os("LOG_ALLOC").is_some(), Ordering::Relaxed);

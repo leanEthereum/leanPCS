@@ -73,8 +73,14 @@ theorem lookup_range_map_none (g : ℕ → ℕ) (b n c : ℕ) (h : c < b ∨ b +
 
 /-! ## Units -/
 
+theorem eval_onePoly (f : ℕ → K) : Builder.onePoly.eval f = 1 := by simp [Poly.eval_eq, Builder.onePoly]
+
 theorem const_val (G : X.Good w) {v : ℕ} {k : K} (h : X.constOk v k = true) : X.val w v = k := by
-  rw [G.gate h, eval_spare, zero_add]
+  unfold constOk at h
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  rcases h with h | ⟨hk, h⟩
+  · rw [G.gate h, eval_spare, zero_add]
+  · rw [G.gate h, eval_onePoly, hk]; simp
 
 theorem bit_sq (G : X.Good w) {v : ℕ} (h : X.bitOk v = true) : X.val w v = X.val w v * X.val w v := by
   have e := G.gate h

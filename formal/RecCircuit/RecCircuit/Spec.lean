@@ -23,18 +23,21 @@ open Primitives
 /-- `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, the witness's words (`leanvm_statement::field::K`). -/
 abbrev K := F64
 
-/-- A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, no constant term (`Poly`). -/
+/-- A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, and a constant term (`Poly`; π2v8,
+`docs/night/rgas2.md`: D8t's only nonzero constant is the `one` region's, 1). -/
 structure Poly where
   /-- `(cell, coefficient)`. -/
   linear : List (ℕ × K)
   /-- `(cell a, cell b, coefficient)`, `a ≤ b`. -/
   quadratic : List (ℕ × ℕ × K)
+  /-- The constant term. -/
+  constant : K := 0
   deriving DecidableEq, Inhabited
 
-/-- `Poly::eval`: the linear terms, then the quadratic ones, in order. -/
+/-- `Poly::eval`: the constant, then the linear terms, then the quadratic ones, in order. -/
 def Poly.eval (p : Poly) (cells : ℕ → K) : K :=
   p.quadratic.foldl (fun acc t => acc + t.2.2 * cells t.1 * cells t.2.1)
-    (p.linear.foldl (fun acc t => acc + t.2 * cells t.1) 0)
+    (p.linear.foldl (fun acc t => acc + t.2 * cells t.1) p.constant)
 
 /-- The cells a polynomial reads. -/
 def Poly.reads (p : Poly) : List ℕ :=
@@ -49,6 +52,11 @@ inductive Formula where
   /-- `Σ_l γ^l · cells[limbs[l]]`, to its port's outside tag; the position is a hole. -/
   | port (limbs : List ℕ)
   deriving DecidableEq, Inhabited
+
+/-- The formula's constant term (an expression slot's; the PIOP folds it into `κ`: `Circuit.toPiop`). -/
+def Formula.constant : Formula → K
+  | .expr p => p.constant
+  | _ => 0
 
 /-- `Formula::eval` (`γ` is the PIOP's; the pushes to positions never read it). -/
 def Formula.eval (f : Formula) (cells : ℕ → K) (own gamma : K) : K :=

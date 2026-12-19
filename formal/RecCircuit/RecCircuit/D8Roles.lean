@@ -26,6 +26,10 @@ layout's constant, `set_kappa`, not the formula). -/
 def chiX (x : ℕ) : Poly :=
   ((PolyBuilder.mk []).linear x 1 |>.linear ((x + 2) % 5) 1 |>.quadratic ((x + 1) % 5) ((x + 2) % 5) 1).build
 
+/-- Χ role 0 (`chi_roles[0]`, π2v8): `χ_0 + c_7`, ι with cell 7 holding `RC_j[z']` at plane 0, else 0. -/
+def chiIota : Poly :=
+  ((PolyBuilder.mk []).linear 0 1 |>.linear 2 1 |>.quadratic 1 2 1 |>.linear 7 1).build
+
 /-- A D unit's slot at `s` (`d_unit`): `c_s + c_(s+1)`. -/
 def dUnit (s : ℕ) : Poly := ((PolyBuilder.mk []).linear s 1 |>.linear (s + 1) 1).build
 
@@ -36,7 +40,7 @@ def thetaRoles : Array Formula :=
 
 /-- The Χ region's roles (`keccak8/chi`). -/
 def chiRoles : Array Formula :=
-  #[.expr (chiX 0), .expr (chiX 1), .expr (chiX 2), .expr (chiX 3), .expr (chiX 4), .expr (dUnit 5), Builder.spare,
+  #[.expr chiIota, .expr (chiX 1), .expr (chiX 2), .expr (chiX 3), .expr (chiX 4), .expr (dUnit 5), Builder.spare,
     .forward]
 
 /-- The `d` region's roles (`keccak8/d`): four D units, each followed by a spare slot. -/

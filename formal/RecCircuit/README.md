@@ -262,9 +262,35 @@ r.logWidth` (`Checked.sizes`) and `r.logWidth = 3`: π2's PIOP then has 8 fold v
 
 **Run**: `lake build rec-circuit-d8 && .lake/build/bin/rec-circuit-d8 3` (from `formal/EndToEnd`) compiles and checks
 `RecGraphKeccak.Emitted.graph` (π1-rec4, its three claims hashed) in rows of 8; `... 4` is D16v. Measured (h5, 2026-12-19, every check
-passing): rows of 16 12 min 18 s (10,617,048 values, 15 regions, 30 blocks, `log_n` 24); rows of 8 14 min 23 s (14,400,095
-values, 12 regions, 20 blocks, `log_n` 24: it fits `2^24`).
+passing, π2v8: the `one` region and packed constants): rows of 16 12 min 55 s (10,617,048 values, 15 regions, 30 blocks, `log_n`
+24); rows of 8 16 min 42 s (14,435,961 values, 13 regions, 22 blocks, `log_n` 24: it fits `2^24`).
 
 **Caveat**: the Lean compiler states version 1 (four-limb ports, Keccak-256 payloads); D8t's version here is that
 compiler with the D8t gadgets, not the deployed leanPCS circuit (`k4` rows, fused XORs, five-limb ports, `K320`), so its
 circuit is not byte-compared with the Rust's (the Keccak-256 sponge over D8t is: `lean_d8_circuit.rs`).
+
+## π2v8: D8t without a setup constant (ι from cell 7, the `one` region, `Poly.constant`)
+
+`docs/night/rgas2.md`: no `κ`; D8t's circuit is constant-free in the setup's sense. In Lean (`D8Roles`, `D8t`, `D8Build`,
+`D8Check`, `Check`, `Spec`, `Piop`):
+
+- **`Poly` has a constant term** (`Poly.constant : K := 0`; `Poly.eval` starts from it, `Rust`'s `Poly::eval`). The `one`
+  region's every role is `onePoly = ⟨[], [], 1⟩` (`Builder.onePoly`), D8t's only nonzero constant. The PIOP side reads a
+  formula's constant as part of `κ`: `Circuit.toPiop.kappa i = κ_i + (formulaAt i).constant` (`RecPiop.Poly2` has no constant
+  term; `toPiop_push` is proved with it). **In rows of 16 nothing changes**: `Checked.constFree` (a new check: no region
+  has a constant when `logWidth = 4`) gives `toPiop_kappa_of_constFree` (`κ` is the circuit's). Two proofs in `RecCompose`
+  needed it and were patched (`Valid.lean` `kappa_expr`: a nonzero constant is an expression slot; `Real.lean`
+  `pi2SetupColumns_of_real`: constant-free at width 4); `RecCompose` and `RecGraphKeccak` build.
+- **The gadget**: Χ role 0 is `chiIota = χ_0 + c_7`; cell 7 pulls a one (the `one` region's slot, `Builder.fresh 1` in rows
+  of 8: `oneRow`, `reserveOnes`, `closeOnes`) where `RC_j[z]` is set at plane 0, else the row's own role-6 push (0).
+  `D8Rel` has `iota7 : X j y z 7 = if y = 0 then rcBit j z else 0` and `chi` adds `X j y z 7` at `x = 0`; `d8_keccakF`,
+  `d8_complete`, `d8t_correct`, `keccak_rel8` (from the gates: the `one` slot's gate is `onePoly`, the spare's `sparePoly`),
+  `keccak_out8`, `sponge_*8` are re-proved for it (axioms standard). `constOk v 1` accepts a `one` slot.
+- **Run and vector**: `D8Run` (the builder, `finish`, the checks) and `lean_d8_circuit.rs` (`C<hex>` after a formula whose
+  constant is nonzero, `sponge.close_fused`): the Lean circuit is byte-equal to the Rust's for sponges of 256, 1096 and 2304
+  bits.
+- **`K` constants from ones** (`compile::konst`): in rows of 8 `Compile.konst` makes a constant `c ∉ {0, 1}` as the packing of
+  ones at its set bits (`Check.packedOnes`; `nodeOk`'s `.const` accepts it; `Nodes.packedOnes_word`: it is the word
+  `F64.ofU64 c`). `compile` closes the `one` region (`closeOnes`) before `finish`.
+- **Not done**: the Lean compiler is version 1 (see the caveat above: four-limb ports, Keccak-256 payloads, no `k4`/fused
+  XOR rows, no shared `K320`), so the whole circuit is not byte-compared with the Rust's; only the Keccak-256 sponge is.

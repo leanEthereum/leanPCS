@@ -26,7 +26,7 @@ theorem pi2SetupColumns_of_real {D : RecDeployment} (hD : D.Real) (C : Pi2Circui
   have hk' : (D.circuitAt roots.pi1).kappa = (C.compiled roots.pi1).circuit.kappaAt := hk
   refine ⟨?_, ?_⟩
   · rw [hk']
-    rfl
+    exact (RecCircuit.toPiop_kappa_of_constFree _ ((RecCircuit.Compiled.checked_of_compile hc).constFree rfl) i).symm
   · rw [hs']
     rfl
 

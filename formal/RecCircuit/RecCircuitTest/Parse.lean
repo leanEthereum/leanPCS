@@ -121,7 +121,7 @@ def parseGraph (text : String) : Except String Recorded := do
 def polyText (p : Poly) : String :=
   let lin := p.linear.foldl (fun s t => s ++ s!" {t.1}:{hexK t.2}") ""
   let quad := p.quadratic.foldl (fun s t => s ++ s!" {t.1}:{t.2.1}:{hexK t.2.2}") ""
-  s!"E {p.linear.length}{lin} {p.quadratic.length}{quad}"
+  s!"E {p.linear.length}{lin} {p.quadratic.length}{quad}" ++ (if p.constant == 0 then "" else s!" C{hexK p.constant}")
 
 def formulaText : Formula → String
   | .forward => "F"

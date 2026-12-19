@@ -146,14 +146,68 @@ theorem valsW_step (hc : c.Checked r) {id : ℕ} (hid : id < c.nodes.size) (hl :
 
 /-! ## The nodes, kind by kind -/
 
+theorem lookup_of_mem_fst (l : List (ℕ × ℕ)) (e : ℕ) (h : e ∈ l.map (·.1)) : ∃ u, l.lookup e = some u ∧ (e, u) ∈ l := by
+  induction l with
+  | nil => simp at h
+  | cons p l ih =>
+    by_cases hp : p.1 = e
+    · exact ⟨p.2, by rw [← hp]; simp [List.lookup], by rw [← hp]; simp⟩
+    · have : e ∈ l.map (·.1) := by
+        simp only [List.map_cons, List.mem_cons] at h
+        rcases h with h | h
+        · exact absurd h.symm hp
+        · exact h
+      obtain ⟨u, hu, hm⟩ := ih this
+      have hb : (e == p.1) = false := beq_eq_false_iff_ne.mpr (Ne.symm hp)
+      exact ⟨u, by simp [List.lookup, hb, hu], List.mem_cons_of_mem _ hm⟩
+
+/-- **A packing of ones at a word's set bits is the word** (π2v8's `K` constants in rows of 8). -/
+theorem packedOnes_word (hc : c.Checked r) (G : c.ctx.Good w) {u : ℕ} {k : UInt64}
+    (h : c.packedOnes c.packOf u k = true) : c.ctx.val w u = F64.ofU64 k := by
+  unfold packedOnes at h
+  split at h
+  · rename_i t _
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true] at h
+    obtain ⟨⟨⟨ht, hout⟩, hexp⟩, hones⟩ := h
+    have hok := hc.pack _ (Ctx.getD_mem default ht)
+    rw [← hout, Ctx.pack_val G hok, F64.ofU64_eq_ofNat]
+    refine sum_bits_word _ k.toNat (fun e he => ?_)
+    unfold Ctx.bitAt
+    by_cases hb : k.toNat.testBit e = true
+    · have hmem : e ∈ (c.st.packs.getD t default).bits.map (·.1) := by
+        rw [hexp, List.mem_filter, List.mem_range]; exact ⟨he, hb⟩
+      obtain ⟨u', hl, hm⟩ := lookup_of_mem_fst _ e hmem
+      simp only [hl]
+      have := hones _ hm
+      simp only at this
+      rw [Ctx.const_val G this, hb]; rfl
+    · have hmem : e ∉ (c.st.packs.getD t default).bits.map (·.1) := by
+        rw [hexp, List.mem_filter, List.mem_range]; intro hh; exact hb hh.2
+      have hl : (c.st.packs.getD t default).bits.lookup e = none := by
+        rw [List.lookup_eq_none_iff]
+        intro p hp
+        have hne : p.1 ≠ e := fun h => hmem (List.mem_map.mpr ⟨p, hp, h⟩)
+        have hb2 : (e == p.1) = false := beq_eq_false_iff_ne.mpr (Ne.symm hne)
+        simpa using Ne.symm hne
+      simp only [hl]
+      have hb' : k.toNat.testBit e = false := by simpa using hb
+      rw [hb']; rfl
+  · cases h
+
 theorem inv_const (hc : c.Checked r) (G : c.ctx.Good w) {id : ℕ} (hid : id < c.nodes.size)
     (hl : c.live.getD id false = true) {c0 c1 c2 : UInt64} (hnode : c.nodes.getD id default = .const c0 c1 c2) :
     c.ElemInv r w id := by
   have hok := hc.nodes id hid hl
-  simp only [nodeOk, hnode, Bool.and_eq_true, beq_iff_eq] at hok
+  simp only [nodeOk, hnode, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at hok
   obtain ⟨⟨⟨hs, h0⟩, h1⟩, h2⟩ := hok
+  have kv : ∀ {u : ℕ} {k : UInt64}, (c.ctx.constOk u (F64.ofU64 k) = true ∨ c.packedOnes c.packOf u k = true) →
+      c.ctx.val w u = F64.ofU64 k := by
+    intro u k hh
+    rcases hh with hh | hh
+    · exact Ctx.const_val G hh
+    · exact packedOnes_word hc G hh
   refine ⟨hs, ?_⟩
-  rw [valsW_step hc hid hl, hnode, Ctx.const_val G h0, Ctx.const_val G h1, Ctx.const_val G h2]
+  rw [valsW_step hc hid hl, hnode, kv h0, kv h1, kv h2]
   rfl
 
 theorem inv_statement (hc : c.Checked r) (G : c.ctx.Good w) (hw : c.circuit.Satisfied w) {id : ℕ}
