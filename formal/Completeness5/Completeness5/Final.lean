@@ -39,7 +39,7 @@ open scoped ENNReal
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5
 

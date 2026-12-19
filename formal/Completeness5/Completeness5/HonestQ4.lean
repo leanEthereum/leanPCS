@@ -26,6 +26,7 @@ open E2ECompleteness.Pcs
 set_option autoImplicit false
 
 attribute [local irreducible] PcsQuotient.membershipBuilder Kc3Circuit.membershipBuild PcsQuotient.membership
+  PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5.HonestQ
 
@@ -34,14 +35,14 @@ theorem ofK_inv' (a : K) : (ofK a⁻¹ : E) = (ofK a)⁻¹ := map_inv₀ (algebr
 /-- **The code's value at a coset point is `Q(x)`**: `quotientRaw`'s first part, with its atoms read. -/
 theorem code_point {P : V5zCore.Kc5.Params K} (I : Kc5.Index P) (st : V5zCore.Kc5.Params.Stmt K) (g : Kc5.WMsg K)
     (H Q : E[X]) (α : E) (x u u1 v v1 s1 s2 gam zp fold pinI zr1 : K) (hX : E)
-    (hs1 : s1 = I.sigmaU.eval x) (hs2 : s2 = I.sigmaV.eval x) (hgam : gam = P.γ)
+    (hs1 : s1 = I.sigmaU.eval x) (hs2 : s2 = I.sigmaV.eval x) (hgam : gam = P.γ + 1)
     (hu : u = g.u.eval x) (hu1 : u1 = g.u.eval (x + 1)) (hv : v = g.v.eval x) (hv1 : v1 = g.v.eval (x + 1))
     (hrho : zp * fold⁻¹ = (Kc5.cofPins P).eval x) (hpin : pinI = (Kc5.pinPoly P st).eval x)
     (hzr : zr1 = (Kc5.vRows1 P).eval x) (hzp : zp = (Kc5.vT' P).eval x) (hz0 : zp ≠ 0)
     (hh : hX = H.eval (ofK x)) (hQ : Kc5.mapE (Kc5.vT' P) * Q = numer I st g H α) :
     (hX * (pairD α x s1 * pairD α (x + gam) s2) + pairD α (x + gam) s2 * ofK (u * (x + s1)) +
-        pairD α x s1 * ofK (v * (x + gam + s2)) +
-        y3 * (pairD α (x + gam) s2 * ofK (zp * fold⁻¹ * (u + pinI)) + ofK (zr1 * (v + v1 + u1 + u * u1)))) *
+        pairD α x s1 * ofK (v1 * (x + gam + s2)) +
+        y3 * (pairD α (x + gam) s2 * ofK (zp * fold⁻¹ * (u + pinI)) + ofK (zr1 * (v + u1 + v1 + u * v1)))) *
       ofK zp⁻¹ = Q.eval (ofK x) := by
   rw [hrho]
   have hZ : (Kc5.mapE (Kc5.vT' P)).eval (ofK x) = ofK zp := by rw [hzp]; exact Kc5.mapE_eval (K := K) (E := E) _ _
@@ -57,7 +58,7 @@ theorem code_point {P : V5zCore.Kc5.Params K} (I : Kc5.Index P) (st : V5zCore.Kc
 
 /-- `D_u D_v` at a coset point. -/
 theorem code_point2 {P : V5zCore.Kc5.Params K} (I : Kc5.Index P) (α : E) (x s1 s2 gam : K)
-    (hs1 : s1 = I.sigmaU.eval x) (hs2 : s2 = I.sigmaV.eval x) (hgam : gam = P.γ) :
+    (hs1 : s1 = I.sigmaU.eval x) (hs2 : s2 = I.sigmaV.eval x) (hgam : gam = P.γ + 1) :
     pairD α x s1 * pairD α (x + gam) s2 = (Kc5.DuPoly I α * Kc5.DvPoly I α).eval (ofK x) := by
   subst hs1 hs2 hgam
   unfold Kc5.DuPoly Kc5.DvPoly pairD
@@ -96,7 +97,7 @@ theorem nov_qRaw (stmt : Statement) (w : Secret) (coins : V5zCore.Coins5) (α : 
     _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hQ
   · exact (values_pad_eval _ sigmaCoeffs_size.1 hn hi).trans (by rw [hIu]; rfl)
   · exact (values_pad_eval _ sigmaCoeffs_size.2 hn hi).trans (by rw [hIv]; rfl)
-  · exact gamma_P5
+  · exact congrArg (· + 1) gamma_P5
   · rw [gOf_u]; exact values_pad_eval _ hsz.1 hn hi
   · rw [gOf_u, add_assoc, ← point_xor_one]; exact values_pad_eval _ hsz.1 hn (xor_one_lt hi)
   · rw [gOf_v]; exact values_pad_eval _ hsz.2 hn hi
@@ -163,7 +164,7 @@ theorem nov_ddRaw (stmt : Statement) (w : Secret) (coins : V5zCore.Coins5) (α :
     have h24 : 2 * 2 ^ (hc5.cellVars - 1) = 2 ^ 24 := by rw [hc5_cellVars]; norm_num
     have hi : (i : ℕ) < 2 ^ 24 := by have := i.isLt; omega
     exact code_point2 I α _ _ _ _ ((values_pad_eval _ sigmaCoeffs_size.1 hn hi).trans (by rw [hIu]; rfl))
-      ((values_pad_eval _ sigmaCoeffs_size.2 hn hi).trans (by rw [hIv]; rfl)) gamma_P5
+      ((values_pad_eval _ sigmaCoeffs_size.2 hn hi).trans (by rw [hIv]; rfl)) (congrArg (· + 1) gamma_P5)
 
 /-- **`ddArr` is the honest run's `D_u D_v` array.** -/
 theorem ddArr_eq (stmt : Statement) (w : Secret) (coins : V5zCore.Coins5) (α : E) :
