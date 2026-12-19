@@ -7,31 +7,36 @@ import PcsQuotient5.Layout
 import V5zCore.Protocol5
 
 /-!
-# v5z's reduction: two commitments and six field elements to three claims
+# v5c's reduction: two commitments and five field elements to three claims
 
-The verifier of `docs/membership/V5Z.md` §2 (`reduce`, `verify`, `v5z/verifier.rs`): from the statement and the
-reduction's proof (`V5zCore.ReductionProof5`: `W`'s and `T`'s commitments, each a root and its out-of-domain answer,
-`X, C, Y, V` and `next_u, next_v`), the two commitments it names and **three claims**: the witness claim on `W` (in
+The verifier of `docs/membership/V5Z.md` §2 with v5c's changes (`docs/night/mgas.md`; `reduce`, `verify`,
+`v5z/verifier.rs`): from the statement and the reduction's proof (`V5zCore.ReductionProof5`: `W`'s and `T`'s
+commitments, each a root and its out-of-domain answer, `X, C, S = V + Y` and `next_u, next_v`), the two commitments
+it names and **three claims**: the witness claim on `W` (in
 its `h, a` layout), the wiring claim on the index (`σ_u, σ_v`), the copy claim on `T` (in its kernel layout).
 
-**The transcript** (`V5zCore.transcript5`; the Keccak-256 chain of `formal/Statement`, label `membership-v5z`):
-`W` (root, answer) → `α` → `T` (root, answer) → `s` → `X, C, Y, V, next_u, next_v` → `c₀`, `c₂₃`, `r`.
+**The transcript** (`V5zCore.transcript5`; the Keccak-256 chain of `formal/Statement`, label `membership-v5c`):
+`W` (root, answer) → `α` → `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t`, `r` (label
+`membership-v5c`).
+
+**The revealed values**: `X = ũ(s)`, `C = ṽ(s + 1)` (the copy slot at `s`), `S = ũ(s + 1) + ṽ(s)` (`V + Y`).
 
 **The claims**, `p_k = w_k(s) / (1 + w_k(s))` (`k < h = m − 1`) the coordinates of `s` in the novel basis:
 
-* **witness**, on `W` at `embedPoint (c₀, p₁ … p_{h−1}, c₂₃)`, value
-  `N' [(1 + c₂₃)((1 + c₀) A_u + c₀ B_u) + c₂₃ ((1 + c₀) A_v + c₀ B_v)]`, `B_u = X + C`, `A_u = X + s B_u` (`ṽ`: `Y`,
-  `V`), `N' = Π_{1 ≤ k < h} 1/(1 + w_k(s))`;
+* **witness**, on `W` at `embedPoint (c₀, p₁ … p_{h−1}, t)`, `c₀ = (t + s)/(1 + t + s)` (the conic of rank-one
+  points reading `W` through `X, C, S` alone), value `N' · wRead c₀ t s (X, S, 0, C)`
+  `= N'/(1 + t + s) · [(1 + t²) X + t² C + (t + t²) S]`, `N' = Π_{1 ≤ k < h} 1/(1 + w_k(s))`;
 * **wiring**, on the index at `(p₀ … p_{h−1}, r)`: `N ((1 + r) next_u + r next_v)`, `N = N' / (1 + w₀(s))`;
 * **copy**, on `T` at `MaskKer.point (p, ε₀, ε₁, ζ/(1 + ζ), κ)`, `ε₀ = Y²/(1 + Y²)`, `ε₁ = Y/(1 + Y)`,
   `ζ = Z'(s) s`, `κ = D_u D_v / (ζ + D_u D_v)`: value `ε N/(1 + ζ) · s · rest(s) / (ζ + D_u D_v)`,
-  `ε = 1/((1 + Y)(1 + Y²))`, `rest = X S_u D_v + Y S_v D_u + Y³ [(Z'/Z_{P'})(X + v) D_v + Z_{R'}(s + 1) G]`,
-  `G = Y + V + C + X C`.
+  `ε = 1/((1 + Y)(1 + Y²))`, `rest = X S_u D_v + C S_v D_u + Y³ [(Z'/Z_{P'})(X + v) D_v + Z_{R'}(s + 1) G]`,
+  `G = S + C + X C`, `D_v = (α + s + 1 + γ)(α + next_v)`, `S_v = s + 1 + γ + next_v`.
 
 It rejects (`none`) a size the commitments do not take, a root whose halves have a top limb, and a degenerate
-challenge: a zero among `1 + w_k(s)` (`k < h`), `1 + ζ`, `ζ + D_u D_v`, `s + p_k` (the pins), `s`, `Z'(s)`.
+challenge: a zero among `1 + w_k(s)` (`k < h`), `1 + ζ`, `ζ + D_u D_v`, `s + p_k` (the pins), `1 + t + s`, `s`,
+`Z'(s)`.
 
-**Transcription.** As `formal/Statement`'s: the scalar is `E`; the proof a structure (twelve scalars in the
+**Transcription.** As `formal/Statement`'s: the scalar is `E`; the proof a structure (eleven scalars in the
 stream's order); the inverses one by one where the Rust inverts one product, after the same check.
 -/
 
@@ -42,23 +47,23 @@ open PcsQuotient PcsQuotient.Domain PcsQuotient.Transcript
 
 /-! ### The label, the stream -/
 
-/-- **`NAME`** (`v5z/mod.rs`): the transcript's name, the label's first fourteen bytes. -/
-def protocolName5 : List UInt8 := "membership-v5z".toUTF8.toList
+/-- **`NAME`** (`v5z/mod.rs`): the transcript's name, the label's first fourteen bytes (v5c). -/
+def protocolName5 : List UInt8 := "membership-v5c".toUTF8.toList
 
 /-- **`label`** (`v5z/verifier.rs`): the transcript's seed, the name, the index commitment (its root, then its
 out-of-domain answer as `element_bytes`), the statement. -/
 def label5 (index : Commitment) (stmt : Statement) : List UInt8 :=
   protocolName5 ++ digestBytes index.root ++ elementBytes index.ood ++ stmt.y.toList ++ stmt.root.toList
 
-/-- The stream of twelve scalars (`stream`, `v5z/verifier.rs`): `W`'s three, `T`'s three, `X, C, Y, V`, `next_u`,
+/-- The stream of eleven scalars (`stream`, `v5z/verifier.rs`): `W`'s three, `T`'s three, `X, C, S`, `next_u`,
 `next_v`. -/
 def stream5 (p : V5zCore.ReductionProof5) : List E :=
   p.witness.stream ++ p.table.stream ++ List.ofFn p.vals ++ [p.nextU, p.nextV]
 
-/-- The proof a stream of exactly twelve scalars is; `none` for any other length (`Exhausted`, `Trailing`). -/
+/-- The proof a stream of exactly eleven scalars is; `none` for any other length (`Exhausted`, `Trailing`). -/
 def ofStream5 : List E → Option V5zCore.ReductionProof5
-  | [w0, w1, wo, t0, t1, tz, x, c, y, v, nu, nv] =>
-    some ⟨⟨(w0, w1), wo⟩, ⟨(t0, t1), tz⟩, ![x, c, y, v], nu, nv⟩
+  | [w0, w1, wo, t0, t1, tz, x, c, sm, nu, nv] =>
+    some ⟨⟨(w0, w1), wo⟩, ⟨(t0, t1), tz⟩, ![x, c, sm], nu, nv⟩
   | _ => none
 
 /-! ### Constants -/
@@ -76,12 +81,20 @@ def y3 : E := ey + 1
 /-! ### The claims' pieces, in `Kc5`'s terms
 
 The claims' values are written with `formal/Kc5`'s reading of them (`wRead5` is `Kc5.wRead`, `restAt5` the `rest` of `Kc5.copyCheck`), so
-that "the claims hold" unfolds to `Kc5.Accepts5` (WP-M): the witness value is `N' · wRead c₀ c₂₃ s (X, C, Y, V)`, the
+that "the claims hold" unfolds to `Kc5.Accepts5` (WP-M): the witness value is `N' · wRead c₀ t s (expand (X, C, S))`, the
 wiring value `N ((1 + r) next_u + r next_v)`, the copy value `ε N (1 + ζ)⁻¹ (ζ + D_u D_v)⁻¹ s · rest`, `rest` the
 `rest` of `Kc5.copyCheck` at `θ = Y³` with `(Z'/Z_{P'})(s)(X + v(s))` and `Z_{R'+1}(s)` evaluated (`pinnedAt5`,
 `rowsNextAt5`). -/
 
-/-- `Kc5.partials`: the partial values `(u₀, u₁, v₀, v₁)` of `(X, C, Y, V)` at `s`, `u₁ = X + C`, `u₀ = X + s u₁`. -/
+/-- `Kc5.expand`: the revealed triple `(X, C, S)` as the witness claim reads it, `(ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))
+= (X, S, 0, C)`. -/
+def expand5 (v : Fin 3 → E) : Fin 4 → E := ![v 0, v 2, 0, v 1]
+
+/-- `Kc5.conicC0`: the conic's coordinate 0, `c₀ = (t + s)/(1 + t + s)` (`c₂₃ = t`). -/
+def conicC05 (t s : E) : E := (t + s) * (1 + t + s)⁻¹
+
+/-- `Kc5.partials`: the partial values `(u₀, u₁, v₀, v₁)` of `x = (ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))` at `s`,
+`u₁ = x₀ + x₁`, `u₀ = x₀ + s u₁`. -/
 def partials5 (s : E) (x : Fin 4 → E) : Fin 4 → E :=
   ![x 0 + s * (x 0 + x 1), x 0 + x 1, x 2 + s * (x 2 + x 3), x 2 + x 3]
 
@@ -89,7 +102,8 @@ def partials5 (s : E) (x : Fin 4 → E) : Fin 4 → E :=
 def rankOne5 (c0 c23 : E) : Fin 4 → E :=
   ![(1 + c23) * (1 + c0), (1 + c23) * c0, c23 * (1 + c0), c23 * c0]
 
-/-- `Kc5.wRead` (`Bridge.lean`: `wRead5_eq`): the witness claim's reading of `x = (X, C, Y, V)` at `s`. -/
+/-- `Kc5.wRead` (`Bridge.lean`: `wRead5_eq`): the witness claim's reading of `x = (ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))`
+at `s`. -/
 def wRead5 (c0 c23 s : E) (x : Fin 4 → E) : E := ∑ j, rankOne5 c0 c23 j * partials5 s x j
 
 /-- `w_k(s)`, `k ≤ h`: `w₀ = s`, `w_{k+1} = w_k² + w_k`; `w_h = Z'(s)`. -/
@@ -121,45 +135,48 @@ def rowsNextAt5 (s : E) (h : ℕ) : E :=
   let tau := rowsVanishing5 h
   (List.range h).foldl (fun acc k ↦ acc + ofK (tau.getD k 0) * wAt5 s h k) (ofK (tau.getD 0 0))
 
-/-- **`rest(s)`** as `Kc5.copyCheck` writes it, `θ` the merge constant (`Y³`), `kap = (Z'/Z_{P'})(s)(X + v(s))`,
-`zr1 = Z_{R'+1}(s)`. -/
-def restAt5 (θ α s γ nU nV kap zr1 : E) (vals : Fin 4 → E) : E :=
+/-- **`rest(s)`** as `Kc5.copyCheck` writes it, `θ` the merge constant (`Y³`), `γ` the *shifted* offset `γ + 1` of the
+copy slot's `ṽ`-cell, `kap = (Z'/Z_{P'})(s)(X + v(s))`, `zr1 = Z_{R'+1}(s)`, `vals = (X, C, S)`. -/
+def restAt5 (θ α s γ nU nV kap zr1 : E) (vals : Fin 3 → E) : E :=
   let du := (α + s) * (α + nU)
   let dv := (α + s + γ) * (α + nV)
-  let G := vals 2 + vals 3 + vals 1 + vals 0 * vals 1
-  vals 0 * (s + nU) * dv + vals 2 * (s + γ + nV) * du + θ * (kap * dv + zr1 * G)
+  let G := vals 2 + vals 1 + vals 0 * vals 1
+  vals 0 * (s + nU) * dv + vals 1 * (s + γ + nV) * du + θ * (kap * dv + zr1 * G)
+
+/-- The shifted offset `γ + 1` of the copy slot's `ṽ`-cell, `γ = β_{h}` (`gamma`, `reduce`). -/
+def gamma5 (h : ℕ) : E := ofK (point (2 ^ h) + 1)
 
 /-- The challenge is degenerate (`VerifyError::Degenerate`): a zero among `1 + w_k(s)` (`k < h`), `1 + ζ`,
-`ζ + D_u D_v`, `s + p_k`, `s`, `Z'(s)`. -/
-def degenerate5 (h : ℕ) (α s nU nV : E) : Bool :=
+`ζ + D_u D_v`, `s + p_k`, `1 + t + s`, `s`, `Z'(s)`. -/
+def degenerate5 (h : ℕ) (α s t nU nV : E) : Bool :=
   let z := wAt5 s h h
   let zeta := z * s
-  let gamma : E := ofK (point (2 ^ h))
+  let gamma : E := gamma5 h
   let dd := (α + s) * (α + nU) * ((α + s + gamma) * (α + nV))
   let denominators : List E := (List.range h).map (fun k ↦ 1 + wAt5 s h k) ++ [1 + zeta, zeta + dd] ++
-    pinPoints5.map (fun p ↦ s + ofK p)
+    pinPoints5.map (fun p ↦ s + ofK p) ++ [1 + t + s]
   denominators.any (· = 0) || s = 0 || z = 0
 
 /-! ### The claims at given challenges (`reduce`, `v5z/verifier.rs`) -/
 
-/-- **The claims of a proof at the challenges** `α, s, c₀, c₂₃, r`, the values `X, C, Y, V` and `next_u, next_v`,
+/-- **The claims of a proof at the challenges** `α, s, t, r`, the values `X, C, S` and `next_u, next_v`,
 or `none` if a denominator vanishes (`VerifyError::Degenerate`): `reduce` after its transcript reads, its values
-in `Kc5`'s terms (above). -/
-def claimsAt5 (logRows : ℕ) (stmt : Statement) (α s c0 c23 r : E) (vals : Fin 4 → E) (nextU nextV : E) :
+in `Kc5`'s terms (above); the witness point's coordinate 0 is `c₀ = (t + s)/(1 + t + s)`, its top one `t`. -/
+def claimsAt5 (logRows : ℕ) (stmt : Statement) (α s t r : E) (vals : Fin 3 → E) (nextU nextV : E) :
     Option Claims :=
   let m := cellVars logRows
   let h := m - 1
-  if degenerate5 h α s nextU nextV then none
+  if degenerate5 h α s t nextU nextV then none
   else
     let z := wAt5 s h h
     let zeta := z * s
-    let gamma : E := ofK (point (2 ^ h))
+    let gamma : E := gamma5 h
     let dd := (α + s) * (α + nextU) * ((α + s + gamma) * (α + nextV))
     let p := coords5 s h
     let rest := restAt5 y3 α s gamma nextU nextV (z * pinnedAt5 stmt s (vals 0)) (rowsNextAt5 s h) vals
     some
-      { witness := ⟨MaskHA.embedPoint ([c0] ++ (p.drop 1).take (h - 1) ++ [c23]),
-          normRest5 s h * wRead5 c0 c23 s vals⟩
+      { witness := ⟨MaskHA.embedPoint ([conicC05 t s] ++ (p.drop 1).take (h - 1) ++ [t]),
+          normRest5 s h * wRead5 (conicC05 t s) t s (expand5 vals)⟩
         wiring := ⟨p ++ [r], normAll5 s h * ((1 + r) * nextU + r * nextV)⟩
         copy := ⟨MaskKer.point m p limbCoordinates.1.1 limbCoordinates.1.2 (zeta * (1 + zeta)⁻¹) (dd * (zeta + dd)⁻¹),
           limbCoordinates.2 * normAll5 s h * (1 + zeta)⁻¹ * s * rest * (zeta + dd)⁻¹⟩ }
@@ -172,7 +189,7 @@ variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 /-- **The reduction's verifier** over the permutation `F` (`verify` and `reduce`, `v5z/verifier.rs`), on the
 circuit committed as `index`, in `V5zCore.transcript5`'s order: read `W`'s commitment, draw `α`; read `T`'s, draw
-`s`; read `X, C, Y, V, next_u, next_v`, draw `c₀`, `c₂₃`, `r`; then the claims. `none` on a size the commitments do
+`s`; read `X, C, S, next_u, next_v`, draw `t`, `r`; then the claims. `none` on a size the commitments do
 not take (`Shape`), a root whose halves have a top limb (`NotARoot`) or a vanishing denominator (`Degenerate`). -/
 def reduceWith5 (logRows : ℕ) (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5) :
     m (Option Reduced) := do
@@ -183,10 +200,9 @@ def reduceWith5 (logRows : ℕ) (index : Commitment) (stmt : Statement) (p : V5z
   let some (table, c) := readCommitment c p.table | return none
   let (s, c) ← c.squeezeWith F
   let c := (((List.ofFn p.vals).foldl Chain.absorb c).absorb p.nextU).absorb p.nextV
-  let (c0, c) ← c.squeezeWith F
-  let (c23, c) ← c.squeezeWith F
+  let (t, c) ← c.squeezeWith F
   let (r, _) ← c.squeezeWith F
-  return (claimsAt5 logRows stmt α s c0 c23 r p.vals p.nextU p.nextV).map fun claims ↦ ⟨⟨witness, table⟩, claims⟩
+  return (claimsAt5 logRows stmt α s t r p.vals p.nextU p.nextV).map fun claims ↦ ⟨⟨witness, table⟩, claims⟩
 
 end With
 
