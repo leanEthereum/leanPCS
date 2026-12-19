@@ -802,17 +802,22 @@ fn quotient_on_extension(
                         Kx8::load(&low[s][i & ((1 << LOW) - 1)..]) + Kx8::splat(at_offset[s] + high[s][i >> LOW] + z);
                 }
             }
+            // Four interleaved chains (vector `i` in chain `i mod 4`), so that the products' latencies overlap; one
+            // inversion of their product, each chain's inverse from it.
             let mut prefix = vec![one8; vectors];
-            let mut acc = one8;
-            for (pre, &d) in prefix.iter_mut().zip(&table) {
-                *pre = acc;
-                acc = acc * d;
+            let mut acc = [one8; 4];
+            for (i, (pre, &d)) in prefix.iter_mut().zip(&table).enumerate() {
+                *pre = acc[i % 4];
+                acc[i % 4] = acc[i % 4] * d;
             }
-            let mut inv = Kx8::new(lanes(acc).map(|x| x.inv())) * Kx8::splat(zv[coset]);
-            for (d, &pre) in table.iter_mut().zip(&prefix).rev() {
-                let next = inv * *d;
-                *d = inv * pre;
-                inv = next;
+            let (p01, p23) = (acc[0] * acc[1], acc[2] * acc[3]);
+            let inv_all = Kx8::new(lanes(p01 * p23).map(|x| x.inv())) * Kx8::splat(zv[coset]);
+            let (i01, i23) = (inv_all * p23, inv_all * p01);
+            let mut inv = [i01 * acc[1], i01 * acc[0], i23 * acc[3], i23 * acc[2]];
+            for (i, (d, &pre)) in table.iter_mut().zip(&prefix).enumerate().rev() {
+                let next = inv[i % 4] * *d;
+                *d = inv[i % 4] * pre;
+                inv[i % 4] = next;
             }
             drop(prefix);
             // The wide pairs' sums by group, `pv` vectors each.
