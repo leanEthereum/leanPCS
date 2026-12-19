@@ -45,7 +45,7 @@ def Circuit.toPiop (C : Circuit) : RecPiop.Circuit F192 where
   regions := C.regions.toList.map fun r => r.roles.toList.map toRole
   blocks := C.blocks.toList.map toBlock
   sigma := C.sigmaAt
-  kappa := fun i => F192.ofF64 (C.kappaAt i)
+  kappa := fun i => F192.ofF64 (C.kappaAt i + (C.formulaAt i).constant)
   ports := C.ports.toList.map (·.position)
 
 theorem list_getD_map {α β : Type} (f : α → β) (l : List α) (n : ℕ) (d : α) :
@@ -89,14 +89,17 @@ theorem toPiop_push (C : Circuit) (w : ℕ → K) (i : ℕ) (h : (C.formulaAt i)
     show i / C.width * C.width = _; ring
   cases hf : C.formulaAt i with
   | forward =>
-    simp only [toRole, RecPiop.Role.value, Formula.eval, emb, Circuit.toPiop, F192.ofF64_add]
+    have hcst : (C.formulaAt i).constant = 0 := by rw [hf]; rfl
+    simp only [toRole, RecPiop.Role.value, Formula.eval, emb, Circuit.toPiop, hcst, F192.ofF64_add, F192.ofF64_zero, add_zero]
   | expr p =>
     simp only [toRole, RecPiop.Role.value, Formula.eval]
-    rw [hb, show C.toPiop.kappa i = F192.ofF64 (C.kappaAt i) from rfl, F192.ofF64_add]
-    congr 1
+    have hcst : (C.formulaAt i).constant = p.constant := by rw [hf]; rfl
+    rw [hb, show C.toPiop.kappa i = F192.ofF64 (C.kappaAt i + (C.formulaAt i).constant) from rfl, hcst,
+      F192.ofF64_add, F192.ofF64_add]
     rw [RecPiop.Poly2.eval, Poly.eval_eq]
     simp only [F192.ofF64_eq_algebraMap, map_add, map_list_sum, List.map_map, toPoly2, Algebra.algebraMap_self,
       RingHom.id_apply, Function.comp_def, map_mul, emb, Circuit.cells, mul_assoc]
+    ring
   | port ls => rw [hf] at h; cases h
 
 /-- **The PIOP's copy constraints give the circuit satisfied.** -/
@@ -117,5 +120,35 @@ theorem satisfied_of_piop (C : Circuit) {pub : ℕ → List F192} {w : ℕ → K
 /-- **A fixed point of the circuit's dataflow** (`RecPiop.Circuit.copy_iff_flow`) satisfies the circuit. -/
 theorem satisfied_of_flow (C : Circuit) (hV : C.toPiop.Valid) {w : ℕ → K} (h : C.toPiop.flow (emb w) = emb w) :
     C.Satisfied w := satisfied_of_copy C w ((RecPiop.Circuit.copy_iff_flow hV (emb w)).mpr h)
+
+end RecCircuit
+
+namespace RecCircuit
+
+open Primitives
+
+/-- In rows of 16 no formula has a constant term (`Checked.constFree`), so `κ` as the PIOP reads it is the circuit's. -/
+theorem formulaAt_constant_zero (C : Circuit) (h : ∀ reg ∈ C.regions, ∀ f ∈ reg.roles, f.constant = 0) (i : ℕ) :
+    (C.formulaAt i).constant = 0 := by
+  unfold Circuit.formulaAt
+  cases C.regionOf (i / C.width) with
+  | none => rfl
+  | some r =>
+    simp only
+    by_cases hr : r < C.regions.size
+    · have hm : C.regions.getD r default ∈ C.regions := by
+        simp [Array.getD_eq_getD_getElem?, hr]
+      generalize C.regions.getD r default = reg at hm
+      by_cases hj : i % C.width < reg.roles.size
+      · apply h reg hm
+        simp [Array.getD_eq_getD_getElem?, hj]
+      · simp [Array.getD_eq_getD_getElem?, hj]; rfl
+    · simp [Array.getD_eq_getD_getElem?, hr]
+      rfl
+
+theorem toPiop_kappa_of_constFree (C : Circuit) (h : ∀ reg ∈ C.regions, ∀ f ∈ reg.roles, f.constant = 0) (i : ℕ) :
+    C.toPiop.kappa i = F192.ofF64 (C.kappaAt i) := by
+  show F192.ofF64 (C.kappaAt i + (C.formulaAt i).constant) = _
+  rw [formulaAt_constant_zero C h i, add_zero]
 
 end RecCircuit

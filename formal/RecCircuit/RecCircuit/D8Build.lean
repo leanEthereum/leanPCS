@@ -37,11 +37,16 @@ def unit8 : BM (ℕ × ℕ) := do
     modify fun s => { s with pool8 := s.pool8 ++ #[(r, 6), (r, 4), (r, 2)] }
     pure (r, 0)
 
-/-- **D8t's Keccak-f of `input`** (`D8::permute`), whose caller reads lanes `0 .. lanes`. -/
+/-- The ones ι takes in a permutation: `RC`'s set bits over the 24 rounds (86). -/
+def iotaOnes : ℕ := (List.range 24).foldl (fun a j => a + ((List.range 64).filter fun z => (keccakRC.getD j 0).toNat.testBit z).length) 0
+
+/-- **D8t's Keccak-f of `input`** (`D8::permute`), whose caller reads lanes `0 .. lanes`. The ones it takes (ι's and the
+input's) are reserved first (`Sponge::absorb`: they are made before its rows, which are consecutive). -/
 def permute8 (input : Array Bit) (lanes : ℕ) : BM (Array Val) := do
   need (input.size == 1600) "a permutation's input is 1600 bits"
   need (1 ≤ lanes && lanes ≤ 25) "a permutation's lanes read"
   let lastPlanes := (lanes + 4) / 5
+  reserveOnes (iotaOnes + (input.toList.filter fun x => x == .one).length)
   -- Every round's rows first.
   let mut rounds : Array (Array ℕ × Array ℕ) := #[]
   for j in [0:24] do
@@ -64,6 +69,7 @@ def permute8 (input : Array Bit) (lanes : ℕ) : BM (Array Val) := do
   let mut trC2 : Array (Array Val) := #[]
   let mut trD : Array (Array Val) := #[]
   let mut trB : Array (Array Val) := #[]
+  let mut trIO : Array (Array Val) := #[]
   for j in [0:24] do
     let (th, ch) := rounds.getD j default
     let planes := ch.size / 64
@@ -98,20 +104,25 @@ def permute8 (input : Array Bit) (lanes : ℕ) : BM (Array Val) := do
           bs := bs.set! (64 * l + z) v
           place (ch.getD (64 * yp + (z + rho l) % 64) 0) xp v
     let mut out : Array Val := Array.replicate 1600 NONE
+    let mut io : Array Val := Array.replicate 320 NONE
     let rc := keccakRC.getD j 0
     for yp in [0:planes] do
       for z in [0:64] do
         let r := ch.getD (64 * yp + z) 0
-        if yp == 0 && rc >>> z.toUInt64 &&& 1 == 1 then setKappa r 0 1
+        -- ι's bit at cell 7, read by role 0: a one, or the row's own spare zero (role 6).
+        let iota ← if yp == 0 && rc >>> z.toUInt64 &&& 1 == 1 then fresh 1 else produce r 6
+        place r 7 iota
+        io := io.set! (64 * yp + z) iota
         for x in [0:5] do
           out := out.set! (64 * (x + 5 * yp) + z) (← produce r x)
     trC := trC.push c
     trC2 := trC2.push c2
     trD := trD.push d
     trB := trB.push bs
+    trIO := trIO.push io
     a := out
     trA := trA.push a
-  modify fun s => { s with keccaks8 := s.keccaks8.push ⟨trA, trC, trC2, trD, trB, lastPlanes⟩ }
+  modify fun s => { s with keccaks8 := s.keccaks8.push ⟨trA, trC, trC2, trD, trB, trIO, lastPlanes⟩ }
   return a
 
 /-- **Keccak-256's sponge over D8t's Keccak-f** (`Sponge::keccak256_lanes` with `D8`): `keccak256Lanes`, its permutations

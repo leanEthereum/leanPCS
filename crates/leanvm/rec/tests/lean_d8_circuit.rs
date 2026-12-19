@@ -35,6 +35,9 @@ fn formula_text(f: &Formula) -> String {
             for &(a, b, k) in &p.quadratic {
                 write!(s, " {a}:{b}:{:x}", k.0).unwrap();
             }
+            if p.constant.0 != 0 {
+                write!(s, " C{:x}", p.constant.0).unwrap();
+            }
             s
         }
         Formula::Port(limbs) => {
@@ -118,6 +121,7 @@ fn sponge_circuit(n: usize, lanes: usize) -> Circuit {
         });
     }
     let _ = sponge.keccak256_lanes(&mut b, &msg, lanes);
+    sponge.close_fused(&mut b);
     b.finish().circuit
 }
 

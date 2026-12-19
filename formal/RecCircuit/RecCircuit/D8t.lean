@@ -68,6 +68,12 @@ theorem eval_chiX (x : ℕ) (f : ℕ → K) :
   rw [sem_addQuadratic _ _ _ _ _ (by rw [LINEAR_eq]; omega), sem_linear, sem_linear, sem_nil, ofU64_one]
   ring
 
+theorem eval_chiIota (f : ℕ → K) : chiIota.eval f = f 0 + f 2 + f 1 * f 2 + f 7 := by
+  rw [chiIota, build_eval]
+  simp only [PolyBuilder.quadratic]
+  rw [sem_linear, sem_addQuadratic _ _ _ _ _ (by rw [LINEAR_eq]; omega), sem_linear, sem_linear, sem_nil, ofU64_one]
+  ring
+
 theorem eval_dUnit (s : ℕ) (f : ℕ → K) : (dUnit s).eval f = f s + f (s + 1) := by
   rw [dUnit, build_eval, sem_linear, sem_linear, sem_nil, ofU64_one]; ring
 
@@ -89,9 +95,12 @@ structure D8Rel (L : ℕ) (A : ℕ → ℕ → ℕ → F64) (T X : ℕ → ℕ �
   bIn : ∀ j < 24, ∀ y' < 5, (j < 23 ∨ y' < L) → ∀ x' < 5, ∀ z' < 64,
     X j y' z' x' = thB (T j (piInv (x' + 5 * y') % 5) ((z' + 64 - rho (piInv (x' + 5 * y'))) % 64))
       (piInv (x' + 5 * y') / 5)
-  /-- Χ roles 0–4 push the next state (ι by `κ` at plane 0, role 0). -/
+  /-- **ι (π2v8)**: Χ cell 7 pulls a one at plane 0 where `RC_j[z]` is set (a `one` slot's push, the constant 1), else the
+  row's own role-6 push (a spare slot's, 0). -/
+  iota7 : ∀ j < 24, ∀ y < 5, (j < 23 ∨ y < L) → ∀ z < 64, X j y z 7 = if y = 0 then rcBit j z else 0
+  /-- Χ roles 0–4 push the next state; role 0 also adds cell 7 (ι). -/
   chi : ∀ j < 24, ∀ y < 5, (j < 23 ∨ y < L) → ∀ x < 5, ∀ z < 64,
-    A (j + 1) (x + 5 * y) z = chiRow (X j y z) x + (if x = 0 ∧ y = 0 then rcBit j z else 0)
+    A (j + 1) (x + 5 * y) z = chiRow (X j y z) x + (if x = 0 then X j y z 7 else 0)
 
 /-- Row-level plumbing: `thC` of a Θ row pulling the state's column is `colSum`. -/
 theorem thC_pull {A : ℕ → ℕ → F64} {c : ℕ → F64} {x z : ℕ} (h : ∀ y < 5, c y = A (x + 5 * y) z) :
@@ -126,8 +135,15 @@ theorem d8_toD16 {L : ℕ} {A : ℕ → ℕ → ℕ → F64} {T X S : ℕ → �
         h.pull j hj _ (Nat.mod_lt _ (by decide)) _ (by omega) _ (Nat.mod_lt _ (by decide)),
         h.role7 j hj _ (Nat.mod_lt _ (by decide)) _ (Nat.mod_lt _ (by decide)), d8_lane_eq]
     rw [h.chi j hj y hy hL x hx z hz]
+    have hi : (if x = 0 then X j y z 7 else 0) = if x = 0 ∧ y = 0 then rcBit j z else 0 := by
+      have hio := h.iota7 j hj y hy hL z hz
+      by_cases h0 : x = 0
+      · by_cases h1 : y = 0
+        · rw [if_pos h0, if_pos ⟨h0, h1⟩, hio, if_pos h1]
+        · rw [if_pos h0, if_neg (fun hh => h1 hh.2), hio, if_neg h1]
+      · simp [h0]
     simp only [chiRow, chiOut]
-    rw [hX x hx, hX ((x + 2) % 5) (Nat.mod_lt _ (by decide)), hX ((x + 1) % 5) (Nat.mod_lt _ (by decide))]
+    rw [hi, hX x hx, hX ((x + 2) % 5) (Nat.mod_lt _ (by decide)), hX ((x + 1) % 5) (Nat.mod_lt _ (by decide))]
 
 /-- **D8t's Keccak-f is Keccak-f[1600]** (soundness): on bit inputs, a satisfied instance's outputs are `keccakF` of
 them, on the lanes of the last round's planes made (every lane of a whole permutation, `L = 5`). Bits stay bits: the
@@ -170,7 +186,7 @@ column sums, Χ cells the `b`s. -/
 def d8Cells (A C D : ℕ → ℕ → ℕ → F64) :
     (ℕ → ℕ → ℕ → ℕ → F64) × (ℕ → ℕ → ℕ → ℕ → F64) × (ℕ → ℕ → ℕ → ℕ → F64) :=
   (fun j x z r => if r < 5 then A j (x + 5 * r) z else if r = 7 then D j x z else 0,
-   fun j y z x' => chiIn (A j) (D j) x' y z,
+   fun j y z x' => if x' < 5 then chiIn (A j) (D j) x' y z else if x' = 7 then (if y = 0 then rcBit j z else 0) else 0,
    fun j x z s => if s = 0 then C j ((x + 4) % 5) z else C j ((x + 1) % 5) ((z + 63) % 64))
 
 /-- A value-level `D16Rel` is a satisfied D8t instance (on its canonical cells). -/
@@ -200,13 +216,19 @@ theorem d16_toD8 {L : ℕ} {A C D : ℕ → ℕ → ℕ → F64} (h : D16Rel L A
   bIn := by
     intro j hj y' hy' _ x' hx' z' hz'
     have hl : piInv (x' + 5 * y') < 25 := piInv_lt _ (by omega)
-    simp only [d8Cells, thB, chiIn]
+    simp only [d8Cells, thB, chiIn, hx', ite_true]
     rw [ite_eq_left (by omega : piInv (x' + 5 * y') / 5 < 5)]
     simp [d8_lane_eq]
+  iota7 := by
+    intro j hj y hy _ z hz
+    simp [d8Cells]
   chi := by
     intro j hj y hy hL x hx z hz
     rw [h.chi j hj x hx y hy hL z hz]
-    simp only [chiRow, chiOut, d8Cells]
+    have m1 : (x + 1) % 5 < 5 := Nat.mod_lt _ (by norm_num)
+    have m2 : (x + 2) % 5 < 5 := Nat.mod_lt _ (by norm_num)
+    simp only [chiRow, chiOut, d8Cells, hx, m1, m2, ite_true, show ¬ ((7 : ℕ) < 5) by decide, ite_false]
+    by_cases h0 : x = 0 <;> by_cases h1 : y = 0 <;> simp [h0, h1]
 
 /-- **Completeness**: on a bit state, the honest cells satisfy D8t's rows' constraints and the outputs are
 `keccakF` (`L = 5`: the whole permutation). -/

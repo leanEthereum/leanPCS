@@ -94,40 +94,40 @@ def gate (v : ℕ) (p : Poly) (k : K) (cells : List (ℕ × ℕ)) : Bool :=
 def one : K := F64.ofU64 1
 
 /-- A spare slot (a constant): `0`. -/
-def sparePoly : Poly := ⟨[], []⟩
+def sparePoly : Poly := ⟨[], [], 0⟩
 
 /-- A free bit's self-loop at role `r`: `c_r²`. -/
-def sqPoly (r : ℕ) : Poly := ⟨[], [(r, r, one)]⟩
+def sqPoly (r : ℕ) : Poly := ⟨[], [(r, r, one)], 0⟩
 
 /-- A copy at role `r`: `c_(r−1)`. -/
-def copyPoly (r : ℕ) : Poly := ⟨[(r - 1, one)], []⟩
+def copyPoly (r : ℕ) : Poly := ⟨[(r - 1, one)], [], 0⟩
 
 /-- An XOR or a D unit at role `r`: `c_r + c_(r+1)`. -/
-def xorPolyL (r : ℕ) : Poly := ⟨[(r, one), (r + 1, one)], []⟩
+def xorPolyL (r : ℕ) : Poly := ⟨[(r, one), (r + 1, one)], [], 0⟩
 
 /-- `kprep`'s column sum at `base + 5`. -/
-def sumPolyL (base : ℕ) : Poly := ⟨(List.range 5).map fun i => (base + i, one), []⟩
+def sumPolyL (base : ℕ) : Poly := ⟨(List.range 5).map fun i => (base + i, one), [], 0⟩
 
 /-- `pack-top` at `base + n − 1` (`n = top + 1`... as its `n` cells): `Σ_(i<n) c_(base+i) x^i`. -/
-def topPolyL (base n : ℕ) : Poly := ⟨(List.range n).map fun i => (base + i, F64.ofU64 (1 <<< i.toUInt64)), []⟩
+def topPolyL (base n : ℕ) : Poly := ⟨(List.range n).map fun i => (base + i, F64.ofU64 (1 <<< i.toUInt64)), [], 0⟩
 
 /-- `pack` at `base + win` (`n = win + 1` cells): `Σ_(i<win) c_(base+i) x^i + c_(base+win) x^win`. -/
-def packPolyL (base n : ℕ) : Poly := ⟨(List.range n).map fun i => (base + i, F64.ofU64 (1 <<< i.toUInt64)), []⟩
+def packPolyL (base n : ℕ) : Poly := ⟨(List.range n).map fun i => (base + i, F64.ofU64 (1 <<< i.toUInt64)), [], 0⟩
 
 /-- An `E` unit's limb `l` (`op_polys` with `a` at `base..`, `b` at `base + 3..`). -/
 def unitPolyL (op : Op) (base l : ℕ) : Poly :=
   match op with
-  | .add => ⟨[(base + l, one), (base + 3 + l, one)], []⟩
+  | .add => ⟨[(base + l, one), (base + 3 + l, one)], [], 0⟩
   | _ =>
     match l with
-    | 0 => ⟨[], [(base, base + 3, one), (base + 1, base + 5, one), (base + 2, base + 4, one)]⟩
+    | 0 => ⟨[], [(base, base + 3, one), (base + 1, base + 5, one), (base + 2, base + 4, one)], 0⟩
     | 1 => ⟨[], [(base, base + 4, one), (base + 1, base + 3, one), (base + 1, base + 5, one), (base + 2, base + 4, one),
-        (base + 2, base + 5, one)]⟩
-    | _ => ⟨[], [(base, base + 5, one), (base + 1, base + 4, one), (base + 2, base + 3, one), (base + 2, base + 5, one)]⟩
+        (base + 2, base + 5, one)], 0⟩
+    | _ => ⟨[], [(base, base + 5, one), (base + 1, base + 4, one), (base + 2, base + 3, one), (base + 2, base + 5, one)], 0⟩
 
 /-! ## Unit checks -/
 
-def constOk (v : ℕ) (k : K) : Bool := X.gate v sparePoly k []
+def constOk (v : ℕ) (k : K) : Bool := X.gate v sparePoly k [] || (k == 1 && X.gate v Builder.onePoly 0 [])
 
 /-- A free bit: its self-loop `b = b²`. -/
 def bitOk (v : ℕ) : Bool := X.gate v (sqPoly (X.role v)) 0 [(X.role v, v)]
@@ -138,7 +138,7 @@ def copyOk (v c : ℕ) : Bool := 1 ≤ X.role c && X.gate c (copyPoly (X.role c)
 def xorOk (x a b : ℕ) : Bool := X.gate x (xorPolyL (X.role x)) 0 [(X.role x, a), (X.role x + 1, b)]
 
 /-- A `copy` unit's slot at role `r`: `c_(r+1)`. -/
-def copyFwdPoly (r : ℕ) : Poly := ⟨[(r + 1, one)], []⟩
+def copyFwdPoly (r : ℕ) : Poly := ⟨[(r + 1, one)], [], 0⟩
 
 /-- A copy `c` of a value `v` placed at the forward beside it (`units::Copies`). -/
 def copyFwdOk (v c : ℕ) : Bool := X.gate c (copyFwdPoly (X.role c)) 0 [(X.role c + 1, v)]
@@ -209,6 +209,7 @@ def keccakOk8 (t : Keccak8T) : Bool :=
   let C2 := fun j i => (t.c2.getD j #[]).getD i NONE
   let D := fun j i => (t.d.getD j #[]).getD i NONE
   let B := fun j i => (t.b.getD j #[]).getD i NONE
+  let IO := fun j i => (t.io.getD j #[]).getD i NONE
   (1 ≤ t.lastPlanes && t.lastPlanes ≤ 5) &&
   -- Θ rows' column sums, pushed at roles 5 and 6.
   allBelow 24 (fun j => allBelow 320 (fun u =>
@@ -230,8 +231,12 @@ def keccakOk8 (t : Keccak8T) : Bool :=
     let (x, z) := (u / 64, u % 64)
     let cells := (List.range 5).map fun x' =>
       (x', B j (64 * piInv (x' + 5 * y) + (z + 64 - rho (piInv (x' + 5 * y))) % 64))
-    let k := if x == 0 then (if y == 0 then rcBit j z else 0) else 0
-    X.gate (A (j + 1) (64 * (x + 5 * y) + z)) (D8.chiX x) k cells)))
+    -- ι: role 0 also reads cell 7, which holds ι's one (plane 0, `RC_j[z]` set) or the row's own spare zero.
+    let cells := if x == 0 then cells ++ [(7, IO j (64 * y + z))] else cells
+    X.gate (A (j + 1) (64 * (x + 5 * y) + z)) (if x == 0 then D8.chiIota else D8.chiX x) 0 cells))) &&
+  -- ι's cell 7 values: a `one` slot's push where `RC_j[z]` is set at plane 0, else the row's spare slot's push.
+  allBelow 24 (fun j => allBelow (planesAt8 t j) (fun y => allBelow 64 (fun z =>
+    X.gate (IO j (64 * y + z)) (if y == 0 && (LeanVM.Parameters.keccakRC.getD j 0).toNat.testBit z then Builder.onePoly else sparePoly) 0 [])))
 
 
 /-! ## Keccak-256's sponge -/
@@ -366,6 +371,15 @@ def packIs (packOf : Array (Option ℕ)) (u : ℕ) (bits : List (ℕ × ℕ)) : 
   | some t => t < c.st.packs.size && (c.st.packs.getD t default).out == u && (c.st.packs.getD t default).bits == bits
   | none => false
 
+/-- `u` is the output of a packing of ones at exactly the set bits of the word `k` (rows of 8, π2v8: a `K` constant
+`c ∉ {0, 1}` is `Σ_(e ∈ bits c) x^e`, `compile::konst`). -/
+def packedOnes (packOf : Array (Option ℕ)) (u : ℕ) (k : UInt64) : Bool :=
+  match packOf.getD u none with
+  | some t => t < c.st.packs.size && (c.st.packs.getD t default).out == u &&
+      (c.st.packs.getD t default).bits.map (·.1) == (List.range 64).filter (fun e => k.toNat.testBit e) &&
+      (c.st.packs.getD t default).bits.all (fun b => c.ctx.constOk b.2 1)
+  | none => false
+
 def streamBit (i : ℕ) : ℕ := (c.bitSelf.getD i none).getD NONE
 
 def limbsOf (id : ℕ) : Array ℕ := (c.limbs.getD id none).getD #[]
@@ -425,7 +439,9 @@ def nodeOk (X : Ctx) (iv : List UInt8) (packOf : Array (Option ℕ)) (id : ℕ) 
   let sb := c.streamBit
   match c.nodes.getD id default with
   | .const c0 c1 c2 =>
-    l.size == 3 && X.constOk (L 0) (F64.ofU64 c0) && X.constOk (L 1) (F64.ofU64 c1) && X.constOk (L 2) (F64.ofU64 c2)
+    l.size == 3 && (X.constOk (L 0) (F64.ofU64 c0) || c.packedOnes packOf (L 0) c0) &&
+      (X.constOk (L 1) (F64.ofU64 c1) || c.packedOnes packOf (L 1) c1) &&
+      (X.constOk (L 2) (F64.ofU64 c2) || c.packedOnes packOf (L 2) c2)
   | .statement k =>
     k < 4 && l.size == 3 && L 0 == c.statementLimb.getD k NONE && X.constOk (L 1) 0 && X.constOk (L 2) 0
   | .input off len =>
@@ -819,7 +835,8 @@ def slotOk (P Q : Array ℕ) (G : Array (Option Compiled.Given)) (i : ℕ) : Boo
     let v := Q.getD i NONE
     p.reads.all (· < X.W) &&
     if v == NONE then
-      X.C.sigmaAt i == i && pl i == NONE && X.kap i == 0 && p.reads.all (fun c => pl (X.rowStart i + c) == NONE)
+      X.C.sigmaAt i == i && pl i == NONE && X.kap i == 0 && p.reads.all (fun c => pl (X.rowStart i + c) == NONE) &&
+        p.constant == 0
     else
       X.prod v == i && X.C.sigmaAt i < X.n && pl (X.C.sigmaAt i) == v &&
       match G.getD v none with
@@ -902,7 +919,10 @@ def checks (r : Recorded) : List (String × Bool) :=
    ("complete cover", c.completeCover r.graph.streamLen),
    ("sizes", c.live.size == c.nodes.size && c.limbs.size == c.nodes.size && c.digests.size == c.nodes.size &&
       c.bitSelf.size == 8 * r.graph.streamLen && c.circuit.logWidth == r.logWidth &&
-      (r.logWidth == 3 || r.logWidth == 4) && c.circuit.logWidth ≤ c.circuit.logN)]
+      (r.logWidth == 3 || r.logWidth == 4) && c.circuit.logWidth ≤ c.circuit.logN),
+   -- Rows of 16 have no formula constant (only D8t's `one` region has: π2v8), so there `κ` is the circuit's.
+   ("constant-free in rows of 16", r.logWidth == 3 ||
+      c.circuit.regions.all fun reg => reg.roles.all fun f => f.constant == 0)]
 
 end Compiled
 

@@ -20,6 +20,7 @@ def runOne (lanes : ℕ) : IO Bool := do
     let mut ins : Array Bit := #[]
     for _ in [0:1600] do ins := ins.push .zero
     let out ← permute8 ins lanes
+    closeOnes
     let (c, v) ← finish
     return (out, c, v)
   match prog.run { logWidth := 3 } with
@@ -31,9 +32,9 @@ def runOne (lanes : ℕ) : IO Bool := do
     let ok := X.keccakOk8 t
     let bad := { t with a := t.a.set! 5 ((t.a.getD 5 #[]).set! 7 ((t.a.getD 5 #[]).getD 8 0)) }
     let okBad := X.keccakOk8 bad
-    IO.println s!"lanes {lanes}: rows {rows} (positions {8 * rows}), n = 2^{c.logN}, view {X.viewOk}, keccakOk8 {ok}, \
+    IO.println s!"lanes {lanes}: rows {rows} ({s.oneRows} of the `one` region; positions of the permutation {8 * (rows - s.oneRows)}), n = 2^{c.logN}, view {X.viewOk}, keccakOk8 {ok}, \
       tampered trace accepted: {okBad}, blocks {c.blocks.size}"
-    return X.viewOk && ok && !okBad && (8 * rows == if lanes == 25 then 122880 else 121344)
+    return X.viewOk && ok && !okBad && (8 * (rows - s.oneRows) == if lanes == 25 then 122880 else 121344)
 
 /-- Keccak-256's sponge over D8t: `n` message bits (constants and bit values), `lanes` lanes read. -/
 def runSponge (n lanes : ℕ) : IO Bool := do
@@ -45,6 +46,7 @@ def runSponge (n lanes : ℕ) : IO Bool := do
       if i % 3 == 0 then msg := msg.push (.v (← fresh (if i % 2 == 0 then 1 else 0)))
       else msg := msg.push (if i % 3 == 1 then .one else .zero)
     let _ ← keccak256Lanes8 msg lanes
+    closeOnes
     finish
   match prog.run { logWidth := 3 } with
   | .error e => IO.eprintln s!"sponge {n}: builder error: {e}"; return false
@@ -66,6 +68,7 @@ def dumpSponge (n lanes : ℕ) : IO Unit := do
       if i % 3 == 0 then msg := msg.push (.v (← fresh (if i % 2 == 0 then 1 else 0)))
       else msg := msg.push (if i % 3 == 1 then .one else .zero)
     let _ ← keccak256Lanes8 msg lanes
+    closeOnes
     finish
   match prog.run { logWidth := 3 } with
   | .error e => IO.eprintln s!"builder error: {e}"

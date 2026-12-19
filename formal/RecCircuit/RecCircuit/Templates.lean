@@ -23,14 +23,42 @@ namespace Builder
 /-! ## Constants (`keccak::Constants`) -/
 
 /-- A spare role: an expression slot pushing 0, which a constant may take (`κ`) or which stays dead. -/
-def spare : Formula := .expr ⟨[], []⟩
+def spare : Formula := .expr ⟨[], [], 0⟩
 
 /-- Offer a spare role. -/
 def offer (row role : ℕ) : BM Unit := modify fun s => { s with spare := s.spare.push (row, role) }
 
-/-- A new value of word `k` (`Constants::fresh`): a spare slot, else a role of the `const` region's rows. -/
+/-- The `one` region's formula at every role (π2v8: no setup constant): the constant 1. -/
+def onePoly : Poly := ⟨[], [], 1⟩
+
+/-- A row of the `one` region, its every slot made (`Constants::one_row`; in rows of 8 only). -/
+def oneRow : BM Unit := do
+  let w ← width
+  let r ← region "one" (Array.replicate w (.expr onePoly))
+  let row ← row r
+  modify fun s => { s with oneRows := s.oneRows + 1 }
+  let mut made : Array Val := #[]
+  for role in [0:w] do made := made.push (← produce row role)
+  modify fun s => { s with ones := s.ones ++ made.reverse }
+
+/-- At least `n` ones made and not handed out (`Constants::reserve_ones`). -/
+def reserveOnes (n : ℕ) : BM Unit := do
+  while (← get).ones.size < n do oneRow
+
+/-- The `one` region's rows filled to a power of two (`Constants::close`). -/
+def closeOnes : BM Unit := do
+  if (← get).oneRows > 0 then
+    while !((← get).oneRows &&& ((← get).oneRows - 1) == 0) do oneRow
+
+/-- A new value of word `k` (`Constants::fresh`): in rows of 8, a one is a slot of the `one` region; any other word a
+spare slot, else a role of the `const` region's rows (`κ`). -/
 def fresh (k : K) : BM Val := do
   modify fun s => { s with constMade := s.constMade + 1 }
+  if k == 1 && (← width) == 8 then
+    if (← get).ones.isEmpty then oneRow
+    let s ← get
+    modify fun s => { s with ones := s.ones.pop }
+    return s.ones.back!
   let s ← get
   let (row, role) ← match s.spare.back? with
     | some slot =>

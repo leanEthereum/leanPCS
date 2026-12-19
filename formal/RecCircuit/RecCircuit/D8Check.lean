@@ -42,8 +42,11 @@ def Bf (X : Ctx) (w : ℕ → K) (t : Keccak8T) (j l z : ℕ) : K := X.val w ((t
 def Tc (X : Ctx) (w : ℕ → K) (t : Keccak8T) (j x z r : ℕ) : K :=
   if r < 5 then A X w t j (x + 5 * r) z else if r = 7 then Df X w t j x z else 0
 
+def IOf (X : Ctx) (w : ℕ → K) (t : Keccak8T) (j y z : ℕ) : K := X.val w ((t.io.getD j #[]).getD (64 * y + z) NONE)
+
 def Xc (X : Ctx) (w : ℕ → K) (t : Keccak8T) (j y z x' : ℕ) : K :=
-  Bf X w t j (piInv (x' + 5 * y)) ((z + 64 - rho (piInv (x' + 5 * y))) % 64)
+  if x' < 5 then Bf X w t j (piInv (x' + 5 * y)) ((z + 64 - rho (piInv (x' + 5 * y))) % 64)
+  else if x' = 7 then IOf X w t j y z else 0
 
 def Sc (X : Ctx) (w : ℕ → K) (t : Keccak8T) (j x z s : ℕ) : K :=
   if s = 0 then Cf X w t j ((x + 4) % 5) z else C2f X w t j ((x + 1) % 5) ((z + 63) % 64)
@@ -62,6 +65,20 @@ theorem cellVal5 (f : ℕ → ℕ) (c : ℕ) (hc : c < 5) :
     X.cellVal w ((List.range 5).map fun y => (y, f y)) c = X.val w (f c) := by
   rw [cellVal, lookup5 f c hc, Option.getD_some]
 
+theorem cellVal5_lt (f : ℕ → ℕ) (v c : ℕ) (hc : c < 5) :
+    X.cellVal w (((List.range 5).map fun y => (y, f y)) ++ [(7, v)]) c = X.val w (f c) := by
+  simp only [cellVal, List.lookup_append, lookup5 f c hc, Option.some_or, Option.getD_some]
+
+theorem cellVal5_seven (f : ℕ → ℕ) (v : ℕ) :
+    X.cellVal w (((List.range 5).map fun y => (y, f y)) ++ [(7, v)]) 7 = X.val w v := by
+  have h : ((List.range 5).map fun y => (y, f y)).lookup 7 = none := by
+    rw [List.lookup_eq_none_iff]
+    intro p hp
+    simp only [List.mem_map, List.mem_range] at hp
+    obtain ⟨i, hi, rfl⟩ := hp
+    simp; omega
+  simp only [cellVal, List.lookup_append, h, Option.none_or, List.lookup_cons_self, Option.getD_some]
+
 /-- A column sum's gate: the five values at its cells. -/
 theorem colsum_val (G : X.Good w) {v : ℕ} {f : ℕ → ℕ}
     (h : X.gate v D8.thetaC 0 ((List.range 5).map fun y => (y, f y)) = true) :
@@ -75,7 +92,7 @@ theorem keccak_rel8 (G : X.Good w) {t : Keccak8T} (h : X.keccakOk8 t = true) :
   unfold keccakOk8 at h
   beta_reduce at h
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨hL, hC⟩, hD⟩, hB⟩, hX⟩ := h
+  obtain ⟨⟨⟨⟨⟨hL, hC⟩, hD⟩, hB⟩, hX⟩, hIO⟩ := h
   -- The column sums.
   have hCs : ∀ j < 24, ∀ x < 5, ∀ z < 64,
       Keccak8T.Cf X w t j x z = Keccak8T.A X w t j (x + 5 * 0) z + Keccak8T.A X w t j (x + 5 * 1) z +
@@ -116,10 +133,27 @@ theorem keccak_rel8 (G : X.Good w) {t : Keccak8T} (h : X.keccakOk8 t = true) :
     rw [Keccak8T.Bf, G.gate g, D8.eval_thetaB, add_zero, cellVal_cons_self, cellVal_cons_ne _ _ (by omega),
       cellVal_cons_self]
     rfl
+  -- ι's cell 7: a one at plane 0 where `RC_j[z]` is set, else the row's own spare zero.
+  have hI7 : ∀ j < 24, ∀ y < 5, (j < 23 ∨ y < t.lastPlanes) → ∀ z < 64,
+      Keccak8T.IOf X w t j y z = if y = 0 then rcBit j z else 0 := by
+    intro j hj y hy hjy z hz
+    have hyp : y < planesAt8 t j := by
+      unfold planesAt8
+      by_cases h23 : j = 23
+      · subst h23; simp only [beq_self_eq_true, ite_true]; omega
+      · have : (j == 23) = false := by simpa using h23
+        simp only [this, Bool.false_eq_true, ite_false]; exact hy
+    have g := allBelow_spec (allBelow_spec (allBelow_spec hIO j hj) y hyp) z hz
+    rw [Keccak8T.IOf, G.gate g, add_zero]
+    by_cases h0 : y = 0
+    · by_cases hb : (LeanVM.Parameters.keccakRC.getD j 0).toNat.testBit z = true
+      · rw [if_pos (And.intro (by simpa using h0) hb), eval_onePoly, if_pos h0, rcBit, ofBool, if_pos hb]
+      · rw [if_neg (fun hh => hb hh.2), eval_spare, if_pos h0, rcBit, ofBool, if_neg hb]
+    · rw [if_neg (fun hh => h0 (by simpa using hh.1)), eval_spare, if_neg h0]
   -- The Χ rows' outputs.
   have hChi : ∀ j < 24, ∀ x < 5, ∀ y < 5, (j < 23 ∨ y < t.lastPlanes) → ∀ z < 64,
       Keccak8T.A X w t (j + 1) (x + 5 * y) z =
-        chiRow (Keccak8T.Xc X w t j y z) x + (if x = 0 ∧ y = 0 then rcBit j z else 0) := by
+        chiRow (Keccak8T.Xc X w t j y z) x + (if x = 0 then Keccak8T.Xc X w t j y z 7 else 0) := by
     intro j hj x hx y hy hjy z hz
     have hu : 64 * x + z < 320 := by omega
     have hyp : y < planesAt8 t j := by
@@ -134,12 +168,21 @@ theorem keccak_rel8 (G : X.Good w) {t : Keccak8T} (h : X.keccakOk8 t = true) :
     rw [e1, e2] at g
     have m1 : (x + 1) % 5 < 5 := Nat.mod_lt _ (by norm_num)
     have m2 : (x + 2) % 5 < 5 := Nat.mod_lt _ (by norm_num)
-    rw [Keccak8T.A, G.gate g, D8.eval_chiX, cellVal5 _ x hx, cellVal5 _ _ m1, cellVal5 _ _ m2]
-    have hk : (if (x == 0) = true then (if (y == 0) = true then rcBit j z else 0) else 0) =
-        (if x = 0 ∧ y = 0 then rcBit j z else 0) := by
-      by_cases h0 : x = 0 <;> by_cases h1 : y = 0 <;> simp [h0, h1]
-    rw [hk]; rfl
-  refine ⟨?_, ?_, ?_, ?_, ?_, fun j hj y hy hL x hx z hz => hChi j hj x hx y hy hL z hz⟩
+    by_cases h0 : x = 0
+    · subst h0
+      simp only [beq_self_eq_true, ite_true] at g
+      rw [Keccak8T.A, G.gate g, D8.eval_chiIota, add_zero, cellVal5_lt _ _ 0 (by norm_num),
+        cellVal5_lt _ _ 2 (by norm_num), cellVal5_lt _ _ 1 (by norm_num), cellVal5_seven]
+      have e : ∀ c : ℕ → F64, chiRow c 0 = c 0 + c 2 + c 1 * c 2 := fun c => rfl
+      rw [e]
+      simp only [Keccak8T.Xc, Keccak8T.Bf, Keccak8T.IOf, show (0 : ℕ) < 5 by norm_num, show (1 : ℕ) < 5 by norm_num,
+        show (2 : ℕ) < 5 by norm_num, show ¬ ((7 : ℕ) < 5) by norm_num, ite_true, ite_false, if_true]
+    · have hb : (x == 0) = false := by simpa using h0
+      simp only [hb, Bool.false_eq_true, ite_false] at g
+      rw [Keccak8T.A, G.gate g, D8.eval_chiX, add_zero, cellVal5 _ x hx, cellVal5 _ _ m1, cellVal5 _ _ m2]
+      simp only [chiRow, Keccak8T.Xc, Keccak8T.Bf, hx, m1, m2, ite_true, h0, ite_false, add_zero]
+  refine ⟨?_, ?_, ?_, ?_, ?_, fun j hj y hy hL z hz => by simpa [Keccak8T.Xc] using hI7 j hj y hy hL z hz,
+    fun j hj y hy hL x hx z hz => hChi j hj x hx y hy hL z hz⟩
   · intro j hj x hx y hy z hz
     simp [Keccak8T.Tc, hy]
   · intro j hj x hx z hz
@@ -160,7 +203,7 @@ theorem keccak_rel8 (G : X.Good w) {t : Keccak8T} (h : X.keccakOk8 t = true) :
       have : (x' + 5 * y') / 5 = y' := by omega
       rw [this]; exact hL
     have := hBs j hj _ hl hmade _ hz0
-    rw [Keccak8T.Xc, this, thB]
+    rw [Keccak8T.Xc, if_pos hx', this, thB]
     have hl5 : piInv (x' + 5 * y') / 5 < 5 := by omega
     simp only [Keccak8T.Tc, hl5, if_true, d8_lane_eq]
     simp

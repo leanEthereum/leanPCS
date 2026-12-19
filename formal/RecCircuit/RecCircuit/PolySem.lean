@@ -20,10 +20,9 @@ theorem foldl_add {α : Type} (g : α → K) :
   | t :: L, init => by rw [List.foldl_cons, foldl_add g L, List.map_cons, List.sum_cons]; ring
 
 theorem Poly.eval_eq (p : Poly) (f : ℕ → K) :
-    p.eval f = (p.linear.map fun t => t.2 * f t.1).sum + (p.quadratic.map fun t => t.2.2 * f t.1 * f t.2.1).sum := by
+    p.eval f = p.constant + (p.linear.map fun t => t.2 * f t.1).sum + (p.quadratic.map fun t => t.2.2 * f t.1 * f t.2.1).sum := by
   unfold Poly.eval
   rw [foldl_add (fun t : ℕ × ℕ × K => t.2.2 * f t.1 * f t.2.1), foldl_add (fun t : ℕ × K => t.2 * f t.1)]
-  ring
 
 theorem ofU64_one : F64.ofU64 1 = 1 := by decide
 
@@ -91,6 +90,7 @@ theorem sem_nil (f : ℕ → K) : (PolyBuilder.mk []).sem f = 0 := by simp [Poly
 theorem build_eval (p : PolyBuilder) (f : ℕ → K) : p.build.eval f = p.sem f := by
   rw [Poly.eval_eq]
   unfold PolyBuilder.build PolyBuilder.sem
+  rw [show ({ linear := _, quadratic := _ } : Poly).constant = 0 from rfl, zero_add]
   generalize p.terms = terms
   induction terms with
   | nil => simp
@@ -161,7 +161,7 @@ theorem eval_sum (b : ℕ) (f : ℕ → K) :
 
 theorem eval_topPoly (b n : ℕ) (hn : n ≤ 64) (f : ℕ → K) :
     (topPolyL b n).eval f = ((List.range n).map fun i => F64.G ^ i * f (b + i)).sum := by
-  simp only [Poly.eval_eq, topPolyL, List.map_map, List.map_nil, List.sum_nil, add_zero]
+  simp only [Poly.eval_eq, topPolyL, List.map_map, List.map_nil, List.sum_nil, add_zero, zero_add]
   refine congrArg List.sum ?_
   apply List.map_congr_left
   intro i hi

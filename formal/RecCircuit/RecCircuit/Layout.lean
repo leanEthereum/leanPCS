@@ -106,6 +106,9 @@ structure Keccak8T where
   c2 : Array (Array Val)
   d : Array (Array Val)
   b : Array (Array Val)
+  /-- ι's cell 7 of the Χ rows, by round (index `64·y' + z'`): a one at plane 0 where `RC_j[z']` is 1, else the row's own
+  role-6 push (0). -/
+  io : Array (Array Val)
   /-- The last round's planes made (`⌈lanes/5⌉`). -/
   lastPlanes : ℕ := 5
   deriving Inhabited
@@ -178,6 +181,9 @@ structure St where
   spare : Array (ℕ × ℕ) := #[]
   constMade : ℕ := 0
   constOwnRows : ℕ := 0
+  /-- The `one` region's rows made, and the ones made and not handed out (a stack): D8t (π2v8). -/
+  oneRows : ℕ := 0
+  ones : Array Val := #[]
   -- `Xors`
   xorUnits : Units := default
   -- `D16`
