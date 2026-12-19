@@ -30,7 +30,11 @@ fn main() {
     println!("{:<34}: {threads}", "threads");
     quotient::v5z::prover::set_memory_defaults();
     // Experiment knobs (night `mmem2`): the trees' levels below `MEMB_TRIM` (default 4) not stored, the openings'
-    // codewords from `MEMB_LIGERO_MB` MiB on encoded again.
+    // codewords from `MEMB_LIGERO_MB` MiB on encoded again, the allocator's arena from `PROVER_ARENA` MiB on (default
+    // off).
+    if let Some(mib) = std::env::var("PROVER_ARENA").ok().map(|v| v.parse::<usize>().expect("PROVER_ARENA: MiB")) {
+        prover_alloc::set_arena(mib);
+    }
     if let Some(k) = std::env::var("MEMB_TRIM").ok().and_then(|v| v.parse::<usize>().ok()) {
         whir::merkle::set_trim_levels(k);
     }
@@ -134,6 +138,13 @@ fn main() {
         "{:<34}: {}",
         "proof digest (with openings)",
         hex(&digest(&proof, &openings))
+    );
+    // Pinned: no prover change (nor any knob above) may change a byte of the reference proof.
+    assert_eq!(hex(&stream_digest[..8]), "714f0ecc8581b47d", "the reference proof's stream");
+    assert_eq!(
+        hex(&digest(&proof, &openings)),
+        "f3b7ec87d4b54611257957ea8a21450e8039fc13a22d7002d3d4ca1816e79444",
+        "the reference proof with its openings"
     );
     println!(
         "{:<34}: {peak_index:.2} / {peak_reduction:.2} / {peak_openings:.2} GiB",

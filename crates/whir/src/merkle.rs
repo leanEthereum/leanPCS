@@ -55,6 +55,34 @@ pub struct MerkleBuilder<H: TreeHash = Shake320> {
     /// The levels below the stored ones ([`set_trim_levels`]): `0`, or the tree holds its levels `trim ..` alone, each
     /// block's lower levels climbed in scratch.
     trim: usize,
+    /// A trimmed tree's blocks of fewer than `2^trim` leaves (an encode's blocks may be as small as one row): each
+    /// block's root, until the last of its level-`trim` node's arrives. Made by the first such block. [Added here.]
+    small: OnceLock<SmallBlocks<H>>,
+}
+
+/// The roots of a trimmed tree's blocks smaller than its stored levels' subtree, and how many of each level-`trim`
+/// node have arrived. [Added here.]
+struct SmallBlocks<H: TreeHash> {
+    /// One digest per block, on the blocks' level `log2(block)`: written once each, at disjoint indices, through
+    /// `base` (the vector only owns them).
+    _roots: Vec<MaybeUninit<H::Digest>>,
+    base: SendPtr<MaybeUninit<H::Digest>>,
+    /// Per level-`trim` node, the blocks below it that arrived.
+    arrived: Box<[AtomicUsize]>,
+}
+
+impl<H: TreeHash> SmallBlocks<H> {
+    fn new(blocks: usize, nodes: usize) -> Self {
+        let mut roots = Vec::with_capacity(blocks);
+        // SAFETY: `MaybeUninit` needs no initialization.
+        unsafe { roots.set_len(blocks) };
+        let base = SendPtr(roots.as_mut_ptr());
+        Self {
+            _roots: roots,
+            base,
+            arrived: (0..nodes).map(|_| AtomicUsize::new(0)).collect(),
+        }
+    }
 }
 
 /// Levels a trimmed tree leaves out ([`set_trim_levels`]), 0 for none. [Added here.]
@@ -105,10 +133,15 @@ thread_local! {
 /// whose openings hash the rows of the leaves they send). The other levels, the root, and so every proof, are the
 /// same. A tree's leaf level is a third of its memory (`T`'s: 320 MiB of 960). [Added here.]
 pub fn without_leaves<R>(f: impl FnOnce() -> R) -> R {
-    let was = WITHOUT_LEAVES.replace(true);
-    let out = f();
-    WITHOUT_LEAVES.set(was);
-    out
+    /// Restores the flag when `f` returns or unwinds.
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            WITHOUT_LEAVES.set(self.0);
+        }
+    }
+    let _restore = Restore(WITHOUT_LEAVES.replace(true));
+    f()
 }
 
 impl<H: TreeHash> MerkleBuilder<H> {
@@ -127,6 +160,7 @@ impl<H: TreeHash> MerkleBuilder<H> {
             progress: Progress::new(num_leaves),
             keep_leaves: keep_leaves && trim == 0,
             trim,
+            small: OnceLock::new(),
         }
     }
 
@@ -144,6 +178,7 @@ impl<H: TreeHash> MerkleBuilder<H> {
             progress: Progress::new(num_leaves),
             keep_leaves: false,
             trim,
+            small: OnceLock::new(),
         }
     }
 
@@ -162,34 +197,38 @@ impl<H: TreeHash> MerkleBuilder<H> {
         self.progress.claim(first_leaf, n);
         if self.trim > 0 {
             let t = self.trim;
-            assert!(n >= 1 << t, "a block of {n} leaves, below a trimmed tree's {} stored levels' subtree", 1 << t);
             // The leaf digests and the levels below `t` in scratch, level `t` in the tree, and the climb from there.
-            let mut level: Vec<MaybeUninit<H::Digest>> = Vec::with_capacity(n);
+            let mut leaves: Vec<MaybeUninit<H::Digest>> = Vec::with_capacity(n);
             // SAFETY: plain digests, every one written by the hash before the climb reads it.
-            unsafe { level.set_len(n) };
-            self.leaves.hash(rows, &mut level);
-            for j in 1..=t {
-                let width = n >> j;
-                let mut up: Vec<MaybeUninit<H::Digest>> = Vec::new();
-                let out: &mut [MaybeUninit<H::Digest>] = if j == t {
-                    // SAFETY: the claim makes these nodes, and their subtree up to the unit, ours alone.
-                    unsafe { self.nodes.level_mut(t, first_leaf >> t, width) }
-                } else {
-                    up.reserve_exact(width);
-                    // SAFETY: plain digests, every one written below.
-                    unsafe { up.set_len(width) };
-                    &mut up
-                };
-                H::hash_many_from_state(
-                    digests_as_bytes::<H>(&mut level),
-                    2 * H::BYTES,
-                    &[0; STATE_LANES],
-                    digests_as_bytes::<H>(out),
-                );
-                level = up;
+            unsafe { leaves.set_len(n) };
+            self.leaves.hash(rows, &mut leaves);
+            let j = n.ilog2() as usize;
+            if j >= t {
+                // SAFETY: the claim makes these nodes, and their subtree up to the unit, ours alone.
+                let out = unsafe { self.nodes.level_mut(t, first_leaf >> t, n >> t) };
+                climb_in_scratch::<H>(leaves, t, out);
+                // SAFETY: level `t` of the block is written, and the claim makes it ours alone.
+                unsafe { self.complete(t, first_leaf >> t, n >> t) };
+                return;
             }
-            // SAFETY: level `t` of the block is written, and the claim makes it ours alone.
-            unsafe { self.complete(t, first_leaf >> t, n >> t) };
+            // A block below one stored node: its root kept until the node's other `2^(t - j) - 1` blocks arrive.
+            let small = self
+                .small
+                .get_or_init(|| SmallBlocks::new(self.nodes.width(j), self.nodes.width(t)));
+            let (block, node) = (first_leaf >> j, first_leaf >> t);
+            // SAFETY: the claim makes this block's root ours alone.
+            let root = unsafe { small.base.slice(block, 1) };
+            climb_in_scratch::<H>(leaves, j, root);
+            // AcqRel: the last arrival sees every root the others wrote.
+            if small.arrived[node].fetch_add(1, Ordering::AcqRel) + 1 == 1 << (t - j) {
+                let first = node << (t - j);
+                // SAFETY: every root below the node is written, and only its last arrival reads them.
+                let roots = unsafe { small.base.slice(first, 1 << (t - j)) }.to_vec();
+                // SAFETY: the node is written once, by its last arrival.
+                climb_in_scratch::<H>(roots, t - j, unsafe { self.nodes.level_mut(t, node, 1) });
+                // SAFETY: the node is written, and only its last arrival gets here.
+                unsafe { self.complete(t, node, 1) };
+            }
             return;
         }
         if !self.keep_leaves && n >= 2 {
@@ -499,6 +538,39 @@ impl Tile {
     }
 }
 
+/// Climb `nodes` (initialized) `height` levels in scratch, the last level written into `out` (`nodes.len() >>
+/// height` digests; for `height` 0, `nodes` copied). [Added here.]
+fn climb_in_scratch<H: TreeHash>(
+    mut nodes: Vec<MaybeUninit<H::Digest>>,
+    height: usize,
+    out: &mut [MaybeUninit<H::Digest>],
+) {
+    assert_eq!(out.len(), nodes.len() >> height, "the climb's last level");
+    if height == 0 {
+        out.copy_from_slice(&nodes);
+        return;
+    }
+    for j in 1..=height {
+        let width = nodes.len() >> 1;
+        let mut up: Vec<MaybeUninit<H::Digest>> = Vec::new();
+        let dst: &mut [MaybeUninit<H::Digest>] = if j == height {
+            &mut *out
+        } else {
+            up.reserve_exact(width);
+            // SAFETY: plain digests, every one written below.
+            unsafe { up.set_len(width) };
+            &mut up
+        };
+        H::hash_many_from_state(
+            digests_as_bytes::<H>(&mut nodes),
+            2 * H::BYTES,
+            &[0; STATE_LANES],
+            digests_as_bytes::<H>(dst),
+        );
+        nodes = up;
+    }
+}
+
 fn words_as_bytes(words: &[F64]) -> &[u8] {
     // SAFETY: F64 is repr(transparent) over u64, so on this LE target the slice is its words' byte image.
     unsafe { std::slice::from_raw_parts(words.as_ptr().cast(), std::mem::size_of_val(words)) }
@@ -702,11 +774,11 @@ mod tests {
     #[test]
     fn a_trimmed_tree_is_the_tree_from_its_stored_levels() {
         let num_leaves = 1usize << 15;
-        let block = 1usize << 6;
         let data: Vec<F64> = (0..num_leaves as u64 * 8)
             .map(|i| F64(i.wrapping_mul(0x9E37_79B9_7F4A_7C15)))
             .collect();
-        let build = |trimmed: bool| {
+        // Blocks above and below the stored levels' subtree (down to one leaf a block).
+        let build = |trimmed: bool, block: usize| {
             let builder = if trimmed {
                 MerkleBuilder::<Shake320>::trimmed(num_leaves, 8, 8)
             } else {
@@ -717,16 +789,16 @@ mod tests {
             });
             builder.finish()
         };
-        let whole = build(false);
-        for k in [1usize, 3, 4, 6] {
+        let whole = build(false, 1 << 6);
+        for (k, block) in [(1usize, 64usize), (3, 64), (4, 64), (6, 64), (4, 1), (6, 4), (8, 64), (8, 2)] {
             set_trim_levels(k);
-            let lean = build(true);
-            let lean_without = without_leaves(|| build(false));
+            let lean = build(true, block);
+            let lean_without = without_leaves(|| build(false, block));
             set_trim_levels(0);
-            assert_eq!(lean, lean_without, "k = {k}");
+            assert_eq!(lean, lean_without, "k = {k}, block {block}");
             assert_eq!(trimmed_levels(lean.len(), num_leaves), k);
             let start = 2 * num_leaves - ((2 * num_leaves) >> k);
-            assert_eq!(lean[..], whole[start..], "k = {k}");
+            assert_eq!(lean[..], whole[start..], "k = {k}, block {block}");
             let full = crate::transcript::tree_nodes(&whole, num_leaves);
             let stored = crate::transcript::tree_nodes(&lean, num_leaves);
             let positions = [0usize, 5, 77, 78, num_leaves - 1];

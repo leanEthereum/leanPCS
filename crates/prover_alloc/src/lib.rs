@@ -15,8 +15,8 @@
 //! static ALLOC: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
 //! ```
 //!
-//! The arena's threshold: `PROVER_ARENA=<MiB>` in the environment (read at the first big allocation; `0` for none),
-//! or [`set_arena`] before. Elsewhere than on Linux there is no arena: jemalloc serves everything.
+//! The arena's threshold: [`DEFAULT_ARENA_MIB`], or [`set_arena`] (`0` for none; a binary may read it from its
+//! environment, the library does not). Elsewhere than on Linux there is no arena: jemalloc serves everything.
 
 use std::alloc::{GlobalAlloc, Layout};
 
@@ -39,7 +39,7 @@ mod arena {
     const SLACK: usize = 4096;
 
     /// Allocations of at least this many bytes come from the arena; `UNSET` before the first big allocation (then
-    /// the environment's `PROVER_ARENA` or the default), `OFF` for none.
+    /// the default), `OFF` for none.
     pub static FROM: AtomicUsize = AtomicUsize::new(UNSET);
     pub const UNSET: usize = 0;
     pub const OFF: usize = usize::MAX;
@@ -98,7 +98,7 @@ mod arena {
         FROM.store(from, Ordering::Release);
     }
 
-    /// The threshold, read from the environment at the first call (`PROVER_ARENA`, MiB).
+    /// The threshold, the default's ([`super::DEFAULT_ARENA_MIB`]) at the first call unless set before.
     #[cold]
     fn configure() -> usize {
         let _g = INIT.lock().unwrap_or_else(|e| e.into_inner());
@@ -106,15 +106,7 @@ mod arena {
         if from != UNSET {
             return from;
         }
-        // SAFETY: a C string; `getenv` does not allocate.
-        let v = unsafe { libc::getenv(c"PROVER_ARENA".as_ptr()) };
-        let mib = if v.is_null() {
-            super::DEFAULT_ARENA_MIB
-        } else {
-            // SAFETY: the environment's C string.
-            let s = unsafe { std::ffi::CStr::from_ptr(v) };
-            s.to_str().ok().and_then(|s| s.trim().parse::<usize>().ok()).unwrap_or(super::DEFAULT_ARENA_MIB)
-        };
+        let mib = super::DEFAULT_ARENA_MIB;
         let from = if mib == 0 || !reserve() { OFF } else { (mib << 20).max(SMALLEST) };
         FROM.store(from, Ordering::Release);
         from
@@ -228,8 +220,8 @@ mod arena {
     }
 }
 
-/// From now on, allocations of at least `mib` MiB come from the arena (Linux; `0`: none). Without a call, the
-/// environment's `PROVER_ARENA` or [`DEFAULT_ARENA_MIB`] is read at the first big allocation.
+/// From now on, allocations of at least `mib` MiB come from the arena (Linux; `0`: none). Without a call,
+/// [`DEFAULT_ARENA_MIB`]'s from the first big allocation.
 pub fn set_arena(mib: usize) {
     #[cfg(target_os = "linux")]
     arena::set(mib << 20);

@@ -34,6 +34,14 @@ tree's length). The roots and the openings' bytes are the same: test `merkle::te
 a_trimmed_tree_is_the_tree_from_its_stored_levels` (k = 1, 3, 4, 6; stored levels and climbed nodes against the
 whole tree), and the pipeline's pins. `pcs_claim::release_leaves` leaves a trimmed tree alone.
 
+Fixed after the final review (`fixes3`): an absorbed block of fewer than `2^k` rows (the per-replica
+`encode_interleaved_ext` of `ligero_commit_ext_within`, with `PIPELINE_LIGERO_MB=128`; a two-sweep tile below `2^k`
+rows at `k = 8`) panicked. Such a block's root now waits in scratch (allocated by the first small block: one digest a
+block) until the last block below its level-`k` node climbs them into it; the same roots. Tested by
+`pcs_claim`'s `tests/trimmed_trees.rs` (k = 1, 4, 8, the deeper codewords kept or encoded again) and the unit test
+above at blocks of 1, 2 and 4 leaves. The sub-cosets' knob `RMEM2_SUBCOSETS`  is now the constant `SUBCOSETS`
+(2) in `pi2::prover`, and `RPROV_Q_PARTS` the constant `QUOTIENT_PARTS` (2): library code reads no environment.
+
 The pipeline sets `k = 4` in low-memory mode (`PIPELINE_TRIM`).
 
 ### 1.2 π1's `C2` codeword not kept (`44f060e9`)

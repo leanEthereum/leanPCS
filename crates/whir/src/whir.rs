@@ -1797,6 +1797,7 @@ fn tensor_msg(scales: &[Vec<F192>], inner: &[Vec<F192>]) -> SumcheckMessage {
 }
 
 /// Chunks of one lane a task of [`dense_lane_sums`] reads in order (`2^16` words, 512 KiB). [Added here.]
+#[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
 const LANE_RUN_CHUNKS: usize = 32;
 
 /// Low weights with at most this many nonzero entries are summed at those entries alone ([`SparseLow`]).
