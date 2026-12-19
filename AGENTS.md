@@ -214,13 +214,17 @@ night's baseline `4689893f`, `night-opt` `49b857f3`, idle hosts, 2026-12-19
 per-frame costs; the PCS gas is a flat 5,000 a transaction with claims, in the floor (since the list hash; the EIP
 draft's 5,000 and 1,000 a claim before). The gas figures are measured with the list hash (h6, `gas_report`,
 `real_gas`, `real_end_to_end`, 2026-12-19, [`docs/night/listhash.md`](docs/night/listhash.md)); the prover figures
-are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s).
+are π2v8's, unchanged by it (h2, interleaved: 3.883 s against 3.889 s). **The prover rows** are measured since
+2026-12-19 on the main line with every commitment and opening by `lean_pcs_prover` (night `nowhir`, `crates/whir`
+removed; the recursion π2v10): medians of 5 runs interleaved with `7fe83b94` (`crates/whir`'s prover, in
+parentheses), same flags, `taskset -c 0-7`, idle hosts under their locks, memory as `/usr/bin/time` max RSS
+([`docs/night/nowhir.md`](docs/night/nowhir.md)).
 
 | | ZK Merkle membership (v5c) | leanVM by recursion (128 signatures, π2v9) |
 |---|---|---|
-| Prover | **2.071 s** on h2, AVX2 (reduction 1.192, openings 0.864; baseline 2.313); 1.066 s on h3, AVX-512 (baseline 1.041); the index's 0.34 s excluded | **4.081 s** on h2, AVX2, low-memory default (π1 1.497, its openings 0.494, π2 1.340, π2's openings 0.746; baseline 4.879); 3.683 s fast (`PIPELINE_FAST=1`); h3 AVX-512 2.183 s default, 1.956 s fast (baseline 2.289) |
-| Prover memory | **2.39 GiB** peak (baseline 4.34) | **4.04 GB** warm resident peak, 3.58 GB live (baseline 15.8 GB); fast mode 9.7 GB |
-| The EIP's prover column (+ 0.1 s a claim) | 2.4 s (AVX2), 1.4 s (AVX-512) | 4.7 s (AVX2), 2.8 s (AVX-512) |
+| Prover | **2.148 s** on h2, AVX2 (reduction 1.242, openings 0.889; `crates/whir` 2.078; the night's baseline 2.313); 1.085 s on h3, AVX-512 (`crates/whir` 1.073; baseline 1.041); the index's 0.34 s excluded | **3.915 s** on h2, AVX2, low-memory default (π1 1.325, its openings 0.496, π2 1.367, π2's openings 0.724; `crates/whir` 3.888; the night's baseline 4.879); 3.438 s fast (`PIPELINE_FAST=1`; 3.423); h3 AVX-512 2.007 s default, 1.790 s fast (`crates/whir` 2.037, 1.815; baseline 2.289) |
+| Prover memory | **2.42 GiB** peak (`crates/whir` 2.39; baseline 4.34) | **3.98 GB** max RSS, low-memory default (`crates/whir` 4.10; baseline 15.8 GB); fast mode 9.8 GB on h2, 10.6 GB on h3 (11.1, 11.5) |
+| The EIP's prover column (+ 0.1 s a claim) | 2.4 s (AVX2), 1.4 s (AVX-512) | 4.5 s (AVX2), 2.6 s (AVX-512), π2v10's 6 claims |
 | Calldata | **313 B** (2 zero; the last byte the frame's index) | **377 B** (4 zero; two 40-byte roots, eight fold values and `σ(t)`; the last byte the frame's index) |
 | Gas without the frame | 16,089 execution (335 `FIELD_MUL`); the PIOP's frame alone 21,073 (its standard binding) | 19,416 execution; the PIOP's frame alone 25,412 (its standard binding; floor 24,128) |
 | Claims | 3 | 6 (π1's 3, π2's 3) |
@@ -448,7 +452,9 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   differential runners reading leanPCS's openings ([`V5Z160.md`](docs/membership/V5Z160.md) §9,
   [`LEANPCS.md`](docs/leanvm/rec/LEANPCS.md), [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md)).
 - **The Lean build's speed-up.**
-- Membership: the prover's memory toward 2 GiB (what is left: the index and the working buffer at `T`'s commitment,
+- Membership: the prover's AVX2 time lost to `lean_pcs_prover` (+3.4%, about 0.07 s of it the 13 run-shaped lanes
+  encoded densely: L19 in leanVM, [`docs/MINIMAL.md`](docs/MINIMAL.md) §0, [`docs/night/nowhir.md`](docs/night/nowhir.md));
+  the prover's memory toward 2 GiB (what is left: the index and the working buffer at `T`'s commitment,
   [`docs/night/mmem2.md`](docs/night/mmem2.md) §4; halving `T` needs gas or a new theorem,
   [`docs/night/mtsplit.md`](docs/night/mtsplit.md)); in Lean, `WiringCheck5` by a kernel proof (it is evaluated), zero knowledge's floor `2^-89`,
   simulation-extractability in the fully programmable notion (the challenge proof verified through programmed edges:

@@ -11,6 +11,23 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
 
 ## 0. Done (2026-12-18 and 19)
 
+- **`lean_pcs_prover` for every commitment and opening, `crates/whir` removed** (2026-12-19, night `nowhir`, the
+  user's decision: about 5% on AVX2's membership is acceptable for one WHIR prover): the port below
+  (`lean-pcs-prover-port2`) and the prepared deletion (`lvmsync2-nowhir`) re-applied on the main line
+  (`zk-with-basic-WHIR` `7fe83b94`: v5d, π2v10) at leanVM `10a632c8`. The same proofs (every pin, re-taken from
+  `7fe83b94` where the main line had left them stale). `crates/**/*.rs` net −10,944 lines. Interleaved against
+  `7fe83b94`, 5 runs, medians ([`night/nowhir.md`](night/nowhir.md)):
+
+  | | h2 AVX2: `crates/whir` → `lean_pcs_prover` | h3 AVX-512 |
+  |---|---|---|
+  | membership prover | 2.078 → 2.148 s (+3.4%) | 1.073 → 1.085 s (+1.1%) |
+  | membership peak | 2.39 → 2.42 GiB | 2.38 → 2.43 GiB |
+  | pipeline, low memory (default) | 3.888 → 3.915 s (+0.7%) | 2.037 → 2.007 s (−1.5%) |
+  | its max RSS | 4.10 → 3.98 GB | 4.10 → 3.97 GB |
+  | pipeline, fast | 3.423 → 3.438 s (+0.4%) | 1.815 → 1.790 s (−1.4%) |
+  | its max RSS | 11.07 → 9.76 GB | 11.46 → 10.57 GB |
+
+  What would win the membership's AVX2 time back: L19 below (run-shaped lanes encoded compactly in leanVM).
 - **leanVM at `10a632c8`** (2026-12-19, night `nowhir`; `lean-pcs-zk-for-free` with `233d9d4b` a row-major encode
   that keeps only its message holds at most four cosets (L18 below) and `10a632c8` the split reads its rows by blocks,
   long runs staying in the dense encode): every leanVM dependency bumped from `5544ac75`, no API change we meet. The
