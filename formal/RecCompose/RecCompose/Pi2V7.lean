@@ -19,10 +19,15 @@ hazard bookkeeping `Σ_j d_j = 4` (`hbind7_of`), and **`pi2Extraction7_of_layers
 for the strengthened relation `Satisfies7` (the circuit's relation **and the holes zero**).
 
 **What is not proved here (the named inputs).** (1) `Pi2FsLayer7`, the Fiat–Shamir layer and the openings for π2v7's
-transcript (`leanvm-rec-pi2v7`: `α, γ` then `t` then `ρ`; six claims; `σ(t), κ(t)` in the stream): it is
+transcript (`leanvm-rec-pi2v7`: `α, γ` then `t` then `ρ`; six claims; `κ(t), σ(t)` in the stream): it is
 `Layers.lean`'s `Pi2FsLayer` with π2v7's rounds, and its proof is the port of `FsDefs … FsClosed` to that transcript.
-It is stated over an abstract experiment (`Pi2Exp`) because `RecStatement`'s experiment runs π2v4's verifier. (2)
-`Pi2Tables7.post`: the verifier's arithmetic (`RecStatement`'s `checks_claims_iff_post2`, for π2v7's `reduce`) as a field.
+It is stated over an abstract experiment (`Pi2Exp`) because `RecStatement`'s experiment runs π2v4's verifier; so no
+end theorem against `KvHolds` (`recKnowledgeSoundness_reduction_real`'s analogue) yet. (2) The circuit's facts:
+`Pi2Facts7` (the compiled circuit valid, `SpecOf` and `PubSide7` of the π2v7 verifier's constants, the ports' binding),
+the tables' `Pi2Tables7.claims` (the PCS claims, true on the candidates, as the model's values) and `hold`
+(`Pi2ClaimsHold`'s analogue). **Proved from them**: the verifier's arithmetic (`RecStatement.checks_claims_iff_post27`)
+gives the PIOP's last state (`pi2Piop7_post`), and `pi2Extraction7_of_layers`. The rows' width is the parameter `r`
+(`r = 4` for D16v, `3` for D8t); the compiler's soundness at `r = 3` is `Pi2Facts7`'s `valid`/`logW`/`spec` hypotheses.
 -/
 
 set_option linter.unusedSectionVars false
