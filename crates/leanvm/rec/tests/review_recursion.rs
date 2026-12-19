@@ -236,7 +236,7 @@ fn false_statements_end_to_end() {
             let (public_input, values) = adapt::public_values(&m.public);
             assert_eq!(
                 prover::frame_words(&values),
-                pi1.iter().map(PcsClaim::payload).collect::<Vec<_>>(),
+                vec![pcs_claim::lean_pcs::list_payload(&pi1)],
                 "the circuit's payloads are that run's claims'"
             );
             let w = adapt::witness(&m.finished.witness);
@@ -394,7 +394,7 @@ fn trace_to_contract_with_every_opening() {
             assert_eq!(c.finished.circuit.hashed, [0, 1, 2]);
             assert_eq!(
                 c.public.claim_hashes,
-                pi1.iter().map(PcsClaim::payload).collect::<Vec<_>>(),
+                vec![pcs_claim::lean_pcs::list_payload(&pi1)],
                 "π2's circuit hashes the claims π1's openings prove"
             );
             let circuit = adapt::adapt(&c.finished.circuit);

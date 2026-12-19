@@ -180,15 +180,16 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     );
     // The calls on the public inputs are the vector's claims, word by word (root, out-of-domain answer, point,
     // value: the claims the contract packs and hashes).
-    // The claims hashed in the circuit are the vector's by their Keccak-256s; the others by their words.
+    // The claims hashed in the circuit are the vector's by their list's `K320`; the others by their words.
     let hashed: Vec<usize> = circuit.hashed.iter().map(|&i| i as usize).collect();
     let words: Vec<Vec<u8>> = (v.claims.iter().enumerate())
         .filter(|(i, _)| !hashed.contains(i))
         .map(|(_, claim)| claim_words(claim))
         .collect();
     assert_eq!(circuit.call_inputs(&c.public), words, "{name}: the calls are the vector's");
-    let hashes: Vec<[u8; 40]> = hashed.iter().map(|&i| pcs_claim::lean_pcs::k320(&v.claims[i])).collect();
-    assert_eq!(c.public.claim_hashes, hashes, "{name}: the claim hashes are the vector's claims'");
+    let list: Vec<u8> = hashed.iter().flat_map(|&i| v.claims[i].clone()).collect();
+    let hashes: Vec<[u8; 40]> = (!hashed.is_empty()).then(|| pcs_claim::lean_pcs::k320(&list)).into_iter().collect();
+    assert_eq!(c.public.claim_hashes, hashes, "{name}: the claims' hash is the vector's claims' list's");
     let back = circuit.public_from_calls(v.public, &words).map(|p| leanvm_rec::circuit::spec::PublicInputs {
         claim_hashes: hashes.clone(),
         ..p
@@ -459,8 +460,8 @@ fn d8t_counts() {
             report(name, "D8t", &c);
             println!("  compiled in {:.1?}", t.elapsed());
             c.finished.circuit.check(&c.finished.witness, &c.public).expect("the circuit holds");
-            let hashes: Vec<[u8; 40]> = (0..3).map(|i| pcs_claim::lean_pcs::k320(&v.claims[i])).collect();
-            assert_eq!(c.public.claim_hashes, hashes, "{name}: the claim hashes");
+            let hashes = vec![pcs_claim::lean_pcs::k320(&v.claims[..3].concat())];
+            assert_eq!(c.public.claim_hashes, hashes, "{name}: the claims' list's hash");
         }
     });
 }

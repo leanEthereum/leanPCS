@@ -7,16 +7,21 @@
 //!
 //! **Calldata** (no selector: the verifier is the only entry): π1's public input (32 bytes, which the seed hashes), then
 //! the stream: `W`'s commitment (root, out-of-domain answer), `Q`'s, the values at `t` (the `2^r` fold values, `σ(t)`).
-//! Then the index of the transaction's frame of PCS claims (one byte, the last), so that one transaction may carry
-//! several proofs, each in its own frame; the frame must be exactly `PCS_SCHEME` and the six payloads below
-//! (`evm_link::pcs_frame_check`, its length `1 + 40 · 6`).
-//! **Claims**, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`), declared in that frame in
-//! order: π1's three, whose `K320` payloads (0 … 2) the contract reads into the seed and π2's circuit computes from
-//! π1's run (`docs/leanvm/rec/SPEC-REC.md` §2.4.6); then π2's three, checked declared at payloads 3 … 5
-//! (`evm_link::declared_lean_claims`): `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, the setup (`σ`, its commitment a
-//! constant of the code) at `(w_0, …, w_{m-1})`, `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`
-//! (`verifier::Reduced::claims`; each past its table's zero coordinates, `verifier::stack_vars`). Each claim is packed
-//! and hashed where it is checked.
+//! Then the index `i` of the transaction's first frame of PCS claims for this proof (one byte, the last); the proof's
+//! claims are in **two frames, `i` and `i + 1`** (since 2026-12-19, `docs/night/listhash.md`), so that one transaction
+//! may carry several proofs, each naming its own pair of frames. Each frame must be exactly `PCS_SCHEME` and one 40-byte
+//! payload (`evm_link::pcs_frame_check`, its length `1 + 40`), `K320` of its list of claims.
+//! **Claims**, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`):
+//! - frame `i`: the list of π1's three claims, whose `K320` the contract reads into the seed and π2's circuit computes
+//!   from π1's run (`docs/leanvm/rec/SPEC-REC.md` §2.4.6);
+//! - frame `i + 1`: the list of π2's three claims, which the contract packs and hashes (`evm_link::declared_lean_claims`):
+//!   `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, the setup (`σ`, its commitment a constant of the code) at
+//!   `(w_0, …, w_{m-1})`, `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)` (`verifier::Reduced::claims`; each past its
+//!   table's zero coordinates, `verifier::stack_vars`).
+//!
+//! A shape whose circuit hashes fewer of π1's claims (the compiler's fallback, the last dropped first) has frame `i`'s
+//! list the claims it hashes and frame `i + 1`'s the others, then π2's three; one hashing none has one frame, `i`, of
+//! all six.
 //!
 //! Every root is a commitment's 40 bytes as they are (two words: its first 32 bytes, then a word whose top 8 bytes are
 //! its last 8): π2's `W` and `Q` in calldata as its stream carries them, the setup's a constant; the out-of-domain
@@ -74,15 +79,10 @@ impl<'a> Instance<'a> {
                 && spec.kappa == super::verifier::kappa_terms(circuit),
             "the spec is the circuit's"
         );
-        // `pi1` are π1's claims the circuit does not hash, the frame payloads it reads its hashed ones: together π1's
-        // claims, each once, as [`payloads`] numbers them (`pi1.len() + hashed`).
-        let hashed = frame_payloads(spec);
-        let total = pi1.len() + hashed.len();
-        assert!(
-            hashed.windows(2).all(|p| p[0] < p[1]) && hashed.iter().all(|&p| (p as usize) < total),
-            "π1's calls are the circuit's claims it does not hash: {} calls, hashed payloads {hashed:?}",
-            pi1.len()
-        );
+        // `pi1` are π1's claims the circuit does not hash; the payload of the frame it reads (if any) is its hashed
+        // claims' list's.
+        let read = frame_payloads(spec);
+        assert!(read.iter().all(|&f| f == 0) && read.len() <= 1, "the verifier reads frame 0's payload, or none: {read:?}");
         Self {
             spec,
             iv: super::prover::iv(pi1_iv, &circuit.digest(), &setup_root, setup_ood, circuit.log_n),
@@ -138,8 +138,8 @@ fn read_indices(spec: &Spec) -> (Vec<usize>, Vec<usize>) {
     (roots, elements)
 }
 
-/// The frame's payloads the verifier reads as public words (`Read::Frame`: π1's claims hashed in the circuit), in
-/// order: what the seed hashes after the public input.
+/// The frames whose payload the verifier reads as public words (`Read::Frame`: frame 0, `K320` of the list of π1's
+/// claims hashed in the circuit; none if it hashes none), in order: what the seed hashes after the public input.
 pub fn frame_payloads(spec: &Spec) -> Vec<u8> {
     spec.reads
         .iter()
@@ -150,16 +150,19 @@ pub fn frame_payloads(spec: &Spec) -> Vec<u8> {
         .collect()
 }
 
-/// Each claim the contract encodes ([`calls`]), its payload's index in the frame of PCS claims: π1's claims are
-/// payloads `0, 1, …` (those hashed in the circuit the verifier reads instead), then π2's three.
-pub fn payloads(inst: &Instance) -> Vec<usize> {
-    let hashed: Vec<usize> = frame_payloads(inst.spec).iter().map(|&p| p as usize).collect();
-    let pi1 = inst.pi1.len() + hashed.len();
-    (0..pi1).filter(|p| !hashed.contains(p)).chain(pi1..pi1 + super::verifier::CLAIMS).collect()
+/// The frame whose list the claims the contract encodes ([`calls`]) are, counted from the one calldata names: the next
+/// (1) when the circuit hashes π1's claims (frame 0 the list of those), else that one (0).
+pub fn claims_frame(inst: &Instance) -> usize {
+    frame_payloads(inst.spec).len()
 }
 
-/// The claims' fields, in order (π1's the circuit does not hash, then π2's three), each the payload of its index in
-/// [`payloads`], for any word type.
+/// The frames of PCS claims the transaction carries for a proof: 2, or 1 when the circuit hashes none of π1's claims.
+pub fn frames(inst: &Instance) -> usize {
+    claims_frame(inst) + 1
+}
+
+/// The claims' fields, in order (π1's the circuit does not hash, then π2's three), each in the list of frame
+/// [`claims_frame`], for any word type.
 fn claim_words<T: Copy, W: Clone>(
     inst: &Instance,
     reduced: &Reduced<T>,
@@ -177,14 +180,14 @@ fn claim_words<T: Copy, W: Clone>(
         CallWord::Element(i) => scalar(reduced.public[elements[i as usize]]),
         CallWord::Pair { element, coordinate } => scalar(reduced.pair_points[elements[element as usize]][coordinate as usize]),
     };
-    let payloads = payloads(inst);
+    let frame = claims_frame(inst);
     let mut out: Vec<Fields<W>> = inst
         .pi1
         .iter()
         .map(|c| {
             assert!(c.len() >= 4, "a claim's root (two words), out-of-domain answer, point and value");
             let point = c[3..c.len() - 1].iter().map(word).collect();
-            Fields { root: [word(&c[0]), word(&c[1])], ood: word(&c[2]), point, value: word(&c[c.len() - 1]), index: 0 }
+            Fields { root: [word(&c[0]), word(&c[1])], ood: word(&c[2]), point, value: word(&c[c.len() - 1]), frame }
         })
         .collect();
     let [w_ood, q_ood] = reduced.oods;
@@ -200,14 +203,12 @@ fn claim_words<T: Copy, W: Clone>(
             Pi2Stack::Quotient => ([stream(roots_at[roots + 1]), stream(roots_at[roots + 1] + 32)], scalar(q_ood)),
         };
         let point = point.iter().map(|&x| scalar(x)).collect();
-        out.push(Fields { root, ood, point, value: scalar(*value), index: 0 });
+        out.push(Fields { root, ood, point, value: scalar(*value), frame });
     }
-    assert_eq!(out.len(), payloads.len(), "a payload a claim");
-    out.iter_mut().zip(payloads).for_each(|(claim, index)| claim.index = index);
     out
 }
 
-/// The claims as the contract's words (each the payload of its index in [`payloads`]).
+/// The claims as the contract's words (each in the list of frame [`claims_frame`]).
 pub fn calls(inst: &Instance, recorded: &Recorded) -> Vec<Claim> {
     claim_words(
         inst,
@@ -246,13 +247,22 @@ pub fn claim_of_words(words: &[[u8; 32]]) -> PcsClaim {
         ood: words[2],
         point: words[3..3 + n].to_vec(),
         value: words[3 + n],
-        index: 0,
+        frame: 0,
     })
 }
 
-/// A frame of PCS claims declaring `claims`, in order (`K320` payloads).
-pub fn block(claims: &[PcsClaim]) -> PcsFrame {
-    PcsFrame::k320(claims.iter().map(PcsClaim::encode))
+/// The frames of PCS claims declaring `claims`, π1's then π2's, in order: when the circuit hashes π1's claims, frame 0
+/// the list of those (the claims but the last `inst.pi1.len() + 3`), its payload public data the contract reads, and
+/// frame 1 the list of the others; else one frame of them all.
+pub fn block(inst: &Instance, claims: &[PcsClaim]) -> PcsFrame {
+    let encoded = |cs: &[PcsClaim]| cs.iter().map(PcsClaim::encode).collect::<Vec<_>>();
+    if claims_frame(inst) == 0 {
+        return PcsFrame::k320(encoded(claims));
+    }
+    let hashed = claims.len().saturating_sub(inst.pi1.len() + super::verifier::CLAIMS);
+    let mut frame = PcsFrame::lists([encoded(&claims[..hashed]), encoded(&claims[hashed..])]);
+    frame.read = vec![0];
+    frame
 }
 
 fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
@@ -271,8 +281,8 @@ pub fn compile_verifier(inst: &Instance, recorded: &Recorded, measure: bool) -> 
     compile(&recorded.graph, &[], &ending, &entry(inst, recorded, measure))
 }
 
-/// Calldata verifying a proof: π1's public input, the stream, then the index of the transaction's frame of PCS claims
-/// ([`PCS_FRAME`]). No selector: the verifier is the contract's only entry (`docs/leanvm/rec/SPEC-REC.md` §12).
+/// Calldata verifying a proof: π1's public input, the stream, then the index of the transaction's first frame of PCS
+/// claims for it ([`PCS_FRAME`]; the next frame is its second, [`frames`]). No selector: the verifier is the contract's only entry (`docs/leanvm/rec/SPEC-REC.md` §12).
 pub fn calldata(public_input: &[u8; 32], stream: &[u8]) -> Vec<u8> {
     [public_input, stream, &[PCS_FRAME]].concat()
 }
@@ -304,28 +314,27 @@ fn compare(output: &[u8], expected: &[[u8; 32]]) {
     }
 }
 
-/// Sample claims for the payloads the verifier reads ([`frame_payloads`]): a measurement's or a parity's on a sample
-/// stream, which no claim of π1's is.
+/// A sample list for the frame the verifier reads ([`frame_payloads`]): a measurement's or a parity's on a sample
+/// stream, which no list of π1's claims is (empty if it reads none).
 pub fn sample_hashed(inst: &Instance) -> Vec<Vec<u8>> {
-    (0..frame_payloads(inst.spec).len()).map(|j| vec![0x33 + j as u8; 8]).collect()
+    if frame_payloads(inst.spec).is_empty() { vec![] } else { vec![vec![0x33; 8], vec![0x34; 8]] }
 }
 
-/// A frame whose payloads [`frame_payloads`] declare `hashed` (encoded claims, in order), the others any claim.
+/// Frames whose first ([`frame_payloads`]) declares the list `hashed` (encoded claims, in order; its payload public
+/// data), the last any list; one frame of any list if the verifier reads none.
 pub fn frame_declaring(inst: &Instance, hashed: &[Vec<u8>]) -> PcsFrame {
-    let payloads = frame_payloads(inst.spec);
-    assert_eq!(payloads.len(), hashed.len(), "a claim a frame payload read");
-    let len = payloads.iter().map(|&p| p as usize + 1).max().unwrap_or(0);
-    let mut frame = PcsFrame::k320((0..len).map(|i| match payloads.iter().position(|&p| p as usize == i) {
-        Some(j) => hashed[j].clone(),
-        None => vec![0x5a; 8],
-    }));
-    frame.read = payloads.iter().map(|&p| p as usize).collect();
+    if frame_payloads(inst.spec).is_empty() {
+        assert!(hashed.is_empty(), "no list read");
+        return PcsFrame::k320([vec![0x5a; 8]]);
+    }
+    let mut frame = PcsFrame::lists([hashed.to_vec(), vec![vec![0x5a; 8]]]);
+    frame.read = vec![0];
     frame
 }
 
 /// The contract, built to return the claims it would check declared and every value it checks, against the Rust verifier
-/// on the same calldata: word for word. `hashed` are the claims the frame declares at the payloads the verifier reads
-/// ([`frame_payloads`]; any bytes). Returns the words compared.
+/// on the same calldata: word for word. `hashed` is the list the frame the verifier reads declares ([`frame_payloads`];
+/// any bytes). Returns the words compared.
 pub fn parity(
     inst: &Instance,
     recorded: &Recorded,
@@ -344,7 +353,8 @@ pub fn parity(
         &calldata(public_input, stream),
         &frame_declaring(inst, hashed),
     );
-    let frame: Vec<[u8; PAYLOAD_BYTES]> = hashed.iter().map(|c| pcs_claim::lean_pcs::k320(c)).collect();
+    let frame: Vec<[u8; PAYLOAD_BYTES]> =
+        frame_payloads(inst.spec).iter().map(|_| pcs_claim::lean_pcs::k320(&hashed.concat())).collect();
     let expected = expected_return(inst, recorded, public_input, &frame, stream);
     compare(&outcome.output.expect("the measuring build does not revert"), &expected);
     expected.len()
@@ -353,9 +363,9 @@ pub fn parity(
 /// A verifying contract compiled, and the IV of its instance.
 type CachedCode = ([u8; 32], Vec<Vec<CallWord>>, Arc<Vec<u8>>);
 
-/// The verifying contract's call on `calldata`, its frame of PCS claims declaring exactly `claims`, in order
-/// ([`block`]; the payloads [`frame_payloads`] public data). The contract is compiled once per instance (the last one
-/// asked for).
+/// The verifying contract's call on `calldata`, its frames of PCS claims declaring exactly `claims`, in order
+/// ([`block`]; the payload of the frame [`frame_payloads`] reads public data). The contract is compiled once per
+/// instance (the last one asked for).
 fn verifying_call(inst: &Instance, recorded: &Recorded, calldata: &[u8], claims: &[PcsClaim]) -> Outcome {
     // The contract is a function of the instance: its IV (π1's IV, the circuit's digest, the setup) and π1's calls.
     static CODE: OnceLock<Mutex<Option<CachedCode>>> = OnceLock::new();
@@ -370,13 +380,11 @@ fn verifying_call(inst: &Instance, recorded: &Recorded, calldata: &[u8], claims:
             }
         }
     };
-    let mut frame = block(claims);
-    frame.read = frame_payloads(inst.spec).iter().map(|&p| p as usize).collect();
-    call(&code, &[], calldata, &frame)
+    call(&code, &[], calldata, &block(inst, claims))
 }
 
-/// The verifying contract on `calldata`, its frame of PCS claims declaring exactly `claims`, in order ([`block`]):
-/// whether it returned the word 1, and the claims it checked.
+/// The verifying contract on `calldata`, its frames of PCS claims declaring exactly `claims`, in order ([`block`]):
+/// whether it returned the word 1, and the claims it checked (those it encodes).
 pub fn run(inst: &Instance, recorded: &Recorded, calldata: &[u8], claims: &[PcsClaim]) -> (bool, Vec<Vec<u8>>) {
     let outcome = verifying_call(inst, recorded, calldata, claims);
     (outcome.attests(), outcome.claims)
@@ -390,10 +398,11 @@ pub fn verifying_execution(inst: &Instance, recorded: &Recorded, calldata: &[u8]
 }
 
 /// A verifying call's frame-transaction gas (EIP-8141, EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the
-/// per-frame costs): its `calldata` and `execution`, and its frame of PCS claims declaring `claims` (or none).
-pub fn transaction_of(calldata: &[u8], execution: u64, claims: &[PcsClaim]) -> FrameTxGas {
-    let data = if claims.is_empty() { Vec::new() } else { block(claims).data() };
-    frame_tx_gas(calldata, execution, &data, claims.len())
+/// per-frame costs): its `calldata` and `execution`, and its frames of PCS claims declaring `claims` ([`block`]; or
+/// none), with the flat PCS gas.
+pub fn transaction_of(inst: &Instance, calldata: &[u8], execution: u64, claims: &[PcsClaim]) -> FrameTxGas {
+    let data = if claims.is_empty() { Vec::new() } else { block(inst, claims).data() };
+    frame_tx_gas(calldata, execution, &data, !claims.is_empty())
 }
 
 /// What a verifying call costs.
@@ -406,8 +415,8 @@ pub struct GasReport {
     pub execution: u64,
     pub phases: Vec<PhaseGas>,
     pub claims: usize,
-    /// The claims its frame declares: those it encodes, and π1's hashed in the circuit, whose hashes it reads.
-    pub declared: usize,
+    /// Its frames of PCS claims: π1's hashed claims' list (whose payload it reads), then the list of those it encodes.
+    pub frames: usize,
     pub pcs_words: usize,
     pub code_bytes: usize,
     pub field_muls: usize,
@@ -423,11 +432,11 @@ pub struct GasReport {
 
 impl GasReport {
     /// The frame transaction's gas (EIP-8141, EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the per-frame
-    /// costs), this sample calldata's zero bytes and the execution; with `claims`, a frame of PCS claims of
-    /// `self.claims` claims (`1 + 32` bytes a claim, their hashes counted nonzero) and their PCS gas.
+    /// costs), this sample calldata's zero bytes and the execution; with `claims`, its `self.frames` frames of PCS
+    /// claims (`1 + 40` bytes each, their payloads counted nonzero) and the flat PCS gas.
     pub fn transaction(&self, claims: bool) -> FrameTxGas {
-        let claims = if claims { self.declared } else { 0 };
-        sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, claims)
+        let frames = if claims { self.frames } else { 0 };
+        sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, frames)
     }
 
     pub fn calldata_gas(&self) -> u64 {
@@ -462,8 +471,8 @@ impl GasReport {
         line(
             &mut s,
             format!(
-                "execution: {}; {} claims declared, {} encoded, {} words written for them",
-                self.execution, self.declared, self.claims, self.pcs_words
+                "execution: {}; {} frames of PCS claims, {} claims encoded, {} words written for them",
+                self.execution, self.frames, self.claims, self.pcs_words
             ),
         );
         for p in &self.phases {
@@ -497,20 +506,15 @@ pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
     let data = calldata(&[0x5a; 32], &stream);
     assert_eq!(data.len(), contract.calldata_len);
     let calls = calls(inst, recorded);
-    // The measuring build never reverts: a frame of sample claims at the payloads it reads will do (its gas is the
-    // same).
+    // The measuring build never reverts: frames of sample lists will do (its gas is the same).
     let outcome = call(&contract.code, &[], &data, &frame_declaring(inst, &sample_hashed(inst)));
     assert!(outcome.attests(), "the measuring run returns 1");
-    assert_eq!(outcome.claims.len(), calls.len(), "one claim per commitment");
+    assert_eq!(outcome.claims.len(), calls.len(), "the list of the claims it encodes, split back");
     let mut phases = phases(&outcome.gas_by_pc, &contract.phase_of, CALLS);
     let total: u64 = phases.iter().map(|p| p.gas).sum();
     assert_eq!(total, outcome.execution, "the instructions' gas is the execution's");
     let measured = phases.iter().find(|p| p.phase == MEASURE).map_or(0, |p| p.gas);
-    assert_eq!(
-        measured,
-        contract.checks as u64 + calls.len() as u64,
-        "one JUMPDEST a check and a claim"
-    );
+    assert_eq!(measured, contract.checks as u64, "one JUMPDEST a check (each frame's and its list's included)");
     phases.retain(|p| p.phase != MEASURE);
     phases.sort_by_key(|p| std::cmp::Reverse(p.gas));
     GasReport {
@@ -520,7 +524,7 @@ pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
         execution: outcome.execution - measured,
         phases,
         claims: calls.len(),
-        declared: calls.len() + frame_payloads(inst.spec).len(),
+        frames: frames(inst),
         pcs_words: calls.iter().map(|c| c.words().len()).sum(),
         code_bytes: contract.code.len(),
         field_muls: contract.field_muls,

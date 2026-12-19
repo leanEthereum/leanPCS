@@ -20,10 +20,11 @@
 //!   24-byte scalar, a bit field of a read of more than 8 bytes, an empty hashed read;
 //! - `Add`, `Mul` → `E` units on limbs (a product, a square, a sum), constants → `κ` slots;
 //! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
-//! - π1's claims [`hashed_claims`] (as many as fit, the last dropped first) → their encoding's `K320` frame payload in
-//!   the circuit (`keccak256(claim ‖ 0x00) ‖ keccak256(claim ‖ 0x01)[0..8]`, [`Sponge::k320`]), a five-limb port
-//!   (`Source::ClaimHash`): the contract reads it from the frame of PCS claims and encodes the other claims only
-//!   (`docs/leanvm/rec/SPEC-REC.md` §2.4.6).
+//! - π1's claims [`hashed_claims`] (as many as fit, the last dropped first) → the `K320` frame payload of their list
+//!   in the circuit (`keccak256(list ‖ 0x00) ‖ keccak256(list ‖ 0x01)[0..8]`, the list their encodings concatenated,
+//!   [`Sponge::k320`]), one five-limb port (`Source::ClaimHash(0)`): the contract reads it from the frame of PCS claims
+//!   calldata names and encodes the other claims only, in the next frame's list (`docs/leanvm/rec/SPEC-REC.md` §2.4.6,
+//!   `docs/night/listhash.md`).
 //!
 //! The witness is the framework's: the free bits and limbs given, everything else computed by the formulas.
 
@@ -42,17 +43,19 @@ use super::layout::{Builder, Finished, Value};
 use super::spec::{CallWord, PublicInputs, Source};
 use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 
-/// π1's claims (their indices among `calls(recorded)`, increasing) whose frame payload π2's circuit computes for π1's
-/// Fiat–Shamir shape, at most: the claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit into its
-/// `K320` payload, a public word ([`Source::ClaimHash`]) that the contract reads from the transaction's frame of PCS
-/// claims, so that the claim's own words (its root, its out-of-domain answer, its value, the coordinates no other claim
-/// has) leave calldata (`docs/leanvm/rec/SPEC-REC.md` §2.4.6). The compiler hashes as many of them as fit
-/// [`FIT_LOG_N`], the last dropped first ([`pi2`]): it compiles with this list and, while the circuit does not fit,
-/// drops the list's last claim and compiles again. π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27
-/// variables at 128 signatures, 28 at 400, and `C2`'s at 26 and 28: seven permutations each; `F`'s at 23: six), with
-/// its transcript and the trimmed last rounds (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript
-/// is given room for `C1`'s alone; the main line hashes none (in D8t's rows its circuit fits `2^24` so, at 32
-/// signatures: `tests/circuit.rs`, `keccak_32_d8t_fits`; in D16v's it did not fit even with none).
+/// π1's claims (their indices among `calls(recorded)`, increasing) whose list π2's circuit hashes for π1's Fiat–Shamir
+/// shape, at most: the claims' encodings (leanPCS's, `pcs_claim::lean_pcs`) concatenated and hashed in the circuit into
+/// the list's `K320` payload, a public word ([`Source::ClaimHash`]) that the contract reads from the transaction's
+/// frame of PCS claims, so that the claims' own words (their roots, out-of-domain answers, values, the coordinates no
+/// other claim has) leave calldata (`docs/leanvm/rec/SPEC-REC.md` §2.4.6, `docs/night/listhash.md`). The compiler
+/// hashes as many of them as fit [`FIT_LOG_N`], the last dropped first ([`pi2`]): it compiles with this list and,
+/// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
+/// encodes, in the next frame's list, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim
+/// at 27 variables at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: one list of about 2,100 bytes,
+/// sixteen blocks of the sponge, seventeen permutations), with its transcript and the trimmed last rounds
+/// (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript is given room for `C1`'s alone; the main line
+/// hashes none (in D8t's rows its circuit fits `2^24` so, at 32 signatures: `tests/circuit.rs`, `keccak_32_d8t_fits`;
+/// in D16v's it did not fit even with none).
 pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     match fs {
         FsShape::Rec4 => &[0, 1, 2],
@@ -282,7 +285,8 @@ pub struct Trace {
     pub given: Vec<(Value, Given)>,
     pub runs: Vec<super::keccak::Run>,
     pub elements: Vec<Limbs>,
-    /// Each hashed claim's `K320` payload, its five limbs (limb `l` the payload's big-endian bytes `8l..8l+8`).
+    /// The hashed claims' list's `K320` payload (one, or none if none is hashed), its five limbs (limb `l` the
+    /// payload's big-endian bytes `8l..8l+8`).
     pub claim_hashes: Vec<[Value; PAYLOAD_WORDS]>,
 }
 
@@ -631,21 +635,25 @@ fn compile_hashing(
         endable.insert(id, can_end);
     }
 
-    // π1's claims hashed here (`hashed_claims`): each one's encoding as message bits, in byte order, low bit first;
-    // its `K320` payload; the payload's five big-endian words, a port. A root's bytes and a hashed read's are the
-    // stream's bits (forwarded, or a copy where the first block ends them at the permutation's input); another
-    // element's 24 bytes are free bits (with a copy in the first block, fused at their XOR slot after it), packed into
-    // limbs checked equal to its own (a sum, a zero port).
+    // π1's claims hashed here (`hashed_claims`), as one list (`docs/night/listhash.md`): their encodings concatenated
+    // as message bits, in byte order, low bit first; the list's `K320` payload, the payload of the frame of PCS claims
+    // calldata names; its five big-endian words, a port. A root's bytes and a hashed read's are the stream's bits
+    // (forwarded, or a copy where the first block ends them at the permutation's input); another element's 24 bytes are
+    // free bits (with a copy in the first block, fused at their XOR slot after it), packed into limbs checked equal to
+    // its own (a sum, a zero port).
     let mut claim_hash_limbs: Vec<[Value; PAYLOAD_WORDS]> = Vec::new();
     let mut claim_hashes: Vec<[u8; PAYLOAD_BYTES]> = Vec::new();
     if !hashed_claims.is_empty() {
         let seed = leanvm_statement::transcript::keccak_seed(&NAME, &pi1_iv, &inputs.public);
         let values = crate::eval::evaluate(&g, seed, &inputs.public, stream);
-        for (j, &ci) in hashed_claims.iter().enumerate() {
+        // The list's bytes and its message bits.
+        let mut list: Vec<u8> = Vec::new();
+        let mut message: Vec<Bit> = Vec::new();
+        for &ci in hashed_claims {
             let words = &call_words[ci];
             let n = words.len() - 4;
             let mut encoding: Vec<u8> = vec![pcs_claim::lean_pcs::VERSION, n as u8];
-            let mut message: Vec<Bit> = constant_bits(&encoding);
+            message.extend(constant_bits(&encoding));
             // A forwarded bit at the message's next position.
             let mut forwarded = |message: &mut Vec<Bit>, b: &mut Builder, v: Value| {
                 let bit = if message.len() < crate::KECCAK_RATE * 8 { copies.copy(b, v) } else { v };
@@ -727,17 +735,19 @@ fn compile_hashing(
                 }
             }
             assert_eq!(encoding.len(), pcs_claim::lean_pcs::claim_len(n), "the claim's encoding");
-            // Its frame payload, K320: two Keccak-256 sharing the claim's whole blocks.
-            let payload = sponge.k320(&mut b, &mut copies, &message);
-            let payload_bit = |i: usize| payload[i];
-            let limbs: [Value; PAYLOAD_WORDS] = std::array::from_fn(|l| {
-                packer.pack(&mut b, &mut sponge.constants, &be_bits(&payload_bit, 8 * l, 8))
-            });
-            packings += 1;
-            ports.port(&mut b, &limbs, Source::ClaimHash(j as u32));
-            claim_hash_limbs.push(limbs);
-            claim_hashes.push(pcs_claim::lean_pcs::k320(&encoding));
+            list.extend(encoding);
         }
+        assert_eq!(message.len(), 8 * list.len(), "a message bit a list bit");
+        // The list's frame payload, K320: two Keccak-256 sharing the list's whole blocks.
+        let payload = sponge.k320(&mut b, &mut copies, &message);
+        let payload_bit = |i: usize| payload[i];
+        let limbs: [Value; PAYLOAD_WORDS] = std::array::from_fn(|l| {
+            packer.pack(&mut b, &mut sponge.constants, &be_bits(&payload_bit, 8 * l, 8))
+        });
+        packings += 1;
+        ports.port(&mut b, &limbs, Source::ClaimHash(0));
+        claim_hash_limbs.push(limbs);
+        claim_hashes.push(pcs_claim::lean_pcs::k320(&list));
     }
 
     // Every later block's free bit was XORed at its own slot (a stream bit is hashed in one call, a claim's in its
@@ -859,7 +869,7 @@ fn compile_hashing(
     });
     for (limbs, payload) in claim_hash_limbs.iter().zip(&claim_hashes) {
         let words = limbs.map(|v| finished.words[v as usize].0);
-        assert_eq!(words, super::spec::payload_limbs(payload), "the circuit's claim payload is the encoding's K320");
+        assert_eq!(words, super::spec::payload_limbs(payload), "the circuit's payload is the claims' list's K320");
     }
     let compiled = Compiled {
         public: PublicInputs {

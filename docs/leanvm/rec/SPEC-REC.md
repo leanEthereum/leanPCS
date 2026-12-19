@@ -47,9 +47,12 @@ cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real
   region's constant formula, ι from a cell of each Χ row); `E` in `K`-limbs. Before 2026-12-19, **D16v**: rows of 16,
   Keccak-f in 128,000 positions (123,904 for a digest; 130,944 and 126,848 before plane 4 made a fifth of the D values,
   [`LEANPCS.md`](LEANPCS.md) §3).
-- **The contract** reads π1's three claims' payloads from the frame of PCS claims (payloads 0 … 2) into π2's seed, runs
-  π2's verifier, and checks π2's three claims declared (payloads 3 … 5; the frame exactly `1 + 40 · 6` bytes; π2v5
-  had four, payloads 3 … 6).
+- **The contract** (π2v9 since 2026-12-19, [`../../night/listhash.md`](../../night/listhash.md)) reads frame `i`'s
+  one payload, `K320` of the list of π1's three claims, which π2's circuit computes as one message, into π2's seed,
+  runs π2's verifier, and checks π2's three claims declared as the list of frame `i + 1` (each frame exactly `1 + 40`
+  bytes; `i` the calldata's last byte). Before (π2v8): one frame, π1's three claims' payloads 0 … 2 read, π2's three
+  checked at payloads 3 … 5, the frame `1 + 40 · 6` bytes; π2v5 had four, payloads 3 … 6. The table below is π2v8's;
+  π2v9's figures: [`PI2.md`](PI2.md), "π2v9".
 
 | measured, no 21,000 base, leanPCS, π2v8 on D8t | 128 signatures (reference) | 400 signatures |
 |---|---:|---:|

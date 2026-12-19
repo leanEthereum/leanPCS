@@ -52,6 +52,12 @@ Soundness: membership about 126 bits as `Q/ε` (as v5z), zero knowledge at v5z's
 a transaction. The frame-index byte is back, and both contracts now check the frame's exact length (open since before
 the night).
 
+**The list hash** (after the night, the user's change; [`listhash.md`](listhash.md); the EIP draft not yet updated):
+a frame of PCS claims carries one payload, `K320` of its claims' encodings concatenated, and the PCS gas is a flat
+5,000 a transaction. Membership 35,776 → **27,656** gas (one 41-byte frame); the recursion 50,552 → **34,376** at 128
+and 400 signatures (π2v9: π1's three claims hashed in π2's circuit as one list, read from frame `i`; π2's three
+checked as the list of frame `i + 1`); the pipeline's time unchanged (h2, 3.883 s against 3.889 s).
+
 **Reviews.** Every protocol change was reviewed adversarially by an agent that did not write it (v5c, the masks, D8t,
 π2v7, π2v8, the contracts, the provers' unsafe code and SIMD, the trimmed trees' concurrency); their attack tests are
 committed; no critical finding remained.

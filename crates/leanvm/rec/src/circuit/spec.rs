@@ -156,8 +156,9 @@ pub enum Source {
     Root(u32),
     /// Element `i`: its limbs `c0, c1, c2`.
     Element(u32),
-    /// The frame payload `K320` of `π1`'s claim [`Circuit::hashed`]`[i]` (leanPCS's encoding, a payload of the
-    /// transaction's frame of PCS claims): its five big-endian words, bytes `8l..8l+8` limb `l` ([`payload_limbs`]).
+    /// The frame payload `K320` of the list of `π1`'s claims [`Circuit::hashed`] (their leanPCS encodings concatenated,
+    /// the payload of the transaction's frame of PCS claims calldata names; `i = 0`, the one list): its five
+    /// big-endian words, bytes `8l..8l+8` limb `l` ([`payload_limbs`]).
     ClaimHash(u32),
     /// A check of `π1`'s verifier: three zero limbs.
     Zero,
@@ -216,8 +217,9 @@ pub struct PublicInputs {
     pub roots: Vec<[u8; ROOT_BYTES]>,
     /// `π1`'s claims' distinct elements (coordinates, values), in first appearance in the calls.
     pub elements: Vec<E>,
-    /// The `K320` payload (`keccak256(claim ‖ 0x00) ‖ keccak256(claim ‖ 0x01)[0..8]`, 40 bytes) of each of `π1`'s
-    /// claims hashed in the circuit ([`Circuit::hashed`]): what the transaction's frame of PCS claims declares for them.
+    /// The `K320` payload (`keccak256(list ‖ 0x00) ‖ keccak256(list ‖ 0x01)[0..8]`, 40 bytes) of the list of `π1`'s
+    /// claims hashed in the circuit ([`Circuit::hashed`], their encodings concatenated): one, or none if none is
+    /// hashed; what the transaction's frame of PCS claims calldata names declares (`docs/night/listhash.md`).
     pub claim_hashes: Vec<[u8; PAYLOAD_BYTES]>,
 }
 
@@ -279,10 +281,10 @@ pub struct Circuit {
     pub ports: Vec<Port>,
     /// `π1`'s claims the contract encodes, in call order (those not [`Circuit::hashed`]).
     pub calls: Vec<Vec<CallWord>>,
-    /// `π1`'s claims (their indices among all of them, increasing) whose `K320` frame payload the circuit computes,
-    /// each the public word of a [`Source::ClaimHash`] port (five limbs): the contract reads it from the frame of PCS
-    /// claims instead of encoding the claim (`docs/leanvm/rec/SPEC-REC.md` §2.4.6). As many of
-    /// `compile::hashed_claims` as fit, the last dropped first.
+    /// `π1`'s claims (their indices among all of them, increasing) whose list's `K320` frame payload the circuit
+    /// computes, the public word of the one [`Source::ClaimHash`] port (five limbs): the contract reads it from the
+    /// frame of PCS claims calldata names instead of encoding the claims (`docs/leanvm/rec/SPEC-REC.md` §2.4.6,
+    /// `docs/night/listhash.md`). As many of `compile::hashed_claims` as fit, the last dropped first.
     pub hashed: Vec<u32>,
     /// The elements that are narrow challenges (`c2 < 2^32`, `transcript::narrow`), increasing: π2 reads them as 20
     /// bytes (`pi2::circuit::Read::Narrow`).

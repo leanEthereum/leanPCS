@@ -385,9 +385,12 @@ fn keccak_statement_data_is_current() {
     data_is_current("Data");
 }
 
-/// `Data8.lean`: the same data for the current circuit (D8t, π2v8: rows of 8, the setup commits σ alone).
+/// `Data8.lean`: the same data for the current circuit (D8t, π2v8: rows of 8, the setup commits σ alone). **Stale since
+/// 2026-12-19** (π2v9, `docs/night/listhash.md`: π1's three claims hashed as one list, one `ClaimHash` port and one
+/// `Read::Frame`, the seed's name `leanvm-rec-pi2v9`): the checked-in `Data8.lean` is π2v8's until the Lean side follows
+/// (`formal/` is not edited here); regenerate it with `UPDATE_LEAN=1` together with the Lean update.
 #[test]
-#[ignore = "compiles π2's circuit for the Keccak VM's π1-rec4 twice (2^24 positions) and commits its setup"]
+#[ignore = "compiles π2's circuit twice and commits its setup; Data8.lean stale since π2v9 (listhash) until the Lean follows"]
 fn keccak_statement_data8_is_current() {
     data_is_current("Data8");
 }

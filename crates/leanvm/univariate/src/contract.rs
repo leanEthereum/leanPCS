@@ -12,7 +12,7 @@
 //!
 //! **Claims**: one per commitment, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`): the
 //! stack in its `n` variables, committed as `(root, ood)`, at the batch's point, which the contract checks its
-//! transaction declares (a payload of its frame of PCS claims is the claim's `K320`,
+//! transaction declares (its frame of PCS claims' one payload is `K320` of the list of the three claims,
 //! `evm_link::declared_lean_claims`). `C1`'s and `C2`'s roots are the stream's 40 bytes as they are (the prover sends
 //! a root's bytes, `KeccakWriter::send_root`), their out-of-domain answers the stream's elements after them; the setup
 //! commitment `F` is a constant of the code ([`SetupRoots`]: no `SLOAD`).
@@ -154,7 +154,7 @@ fn scalar(sym: Sym) -> Word {
     Word::Node(sym.0)
 }
 
-/// The claims the contract checks declared (point claims), in order, as payloads `0, 1, 2`: each commitment's root and
+/// The claims the contract checks declared (point claims), in order, as the list of its frame: each commitment's root and
 /// out-of-domain answer (the stream's for `C1` and `C2`, the code's constants for `F`), the point and the value, in
 /// any word type.
 fn claims_with<T: Copy, W>(
@@ -172,8 +172,7 @@ fn claims_with<T: Copy, W>(
     reduced
         .openings
         .iter()
-        .enumerate()
-        .map(|(index, (commitment, opening))| {
+        .map(|(commitment, opening)| {
             let (root, ood) = match commitment {
                 Commitment::C1 => {
                     let at = recorded.roots_at[0];
@@ -186,7 +185,7 @@ fn claims_with<T: Copy, W>(
                 Commitment::Setup => (f_root.map(&constant), constant(element_word(recorded.roots.f_ood))),
             };
             let point = opening.point.iter().map(|&x| scalar(x)).collect();
-            Fields { root, ood, point, value: scalar(opening.value), index }
+            Fields { root, ood, point, value: scalar(opening.value), frame: 0 }
         })
         .collect()
 }
@@ -271,10 +270,9 @@ pub struct GasReport {
 
 impl GasReport {
     /// The frame transaction's gas (EIP-8141 with EIP-7976's floor, without `FRAME_TX_INTRINSIC_COST` and the
-    /// per-frame costs): this calldata and execution, and a frame of PCS claims of `claims` claims, or none.
+    /// per-frame costs): this calldata and execution, and a frame of PCS claims (its list of claims), or none.
     pub fn transaction(&self, claims: bool) -> FrameTxGas {
-        let claims = if claims { self.calls } else { 0 };
-        sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, claims)
+        sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, usize::from(claims))
     }
 
     pub fn calldata_gas(&self) -> u64 {
@@ -301,7 +299,7 @@ pub fn measure(shape: &Shape, iv: &[u8; 32], variant: Variant) -> GasReport {
     let total: u64 = phases.iter().map(|p| p.gas).sum();
     assert_eq!(total, outcome.execution, "the instructions' gas is the execution's");
     let measured = phases.iter().find(|p| p.phase == MEASURE).map_or(0, |p| p.gas);
-    assert_eq!(measured, contract.checks as u64 + calls_count as u64, "one JUMPDEST a check and a claim");
+    assert_eq!(measured, contract.checks as u64, "one JUMPDEST a check (the frame's and its list's included)");
     phases.retain(|p| p.phase != MEASURE);
     phases.sort_by_key(|p| std::cmp::Reverse(p.gas));
     let terms: Vec<(String, usize, usize)> = recorded

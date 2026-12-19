@@ -1,7 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! `evm_link`'s check of a declared leanPCS claim ([`evm_link::Item::DeclaredLeanClaim`]) on revm, with a frame of
-//! 40-byte `K320` payloads: the bytes the contract packs and hashes are [`pcs_claim::lean_pcs::PcsClaim::encode`]'s,
-//! the claim declared passes, any other claim, payload or frame reverts; and its gas.
+//! `evm_link`'s check of a declared list of leanPCS claims ([`evm_link::Item::DeclaredLeanClaims`]) on revm, a frame of
+//! PCS claims of one 40-byte payload, `K320` of the claims concatenated: the bytes the contract packs and hashes are
+//! [`pcs_claim::lean_pcs::encode_list`]'s, the list declared passes, any other list (a claim changed, missing, extra,
+//! reordered, moved to another frame), payload or frame reverts; two frames; and its gas.
 
 use evm_link::op;
 use evm_link::{Ending, Item, LeanClaimWords, Options, Program, assemble, declared_lean_claims};
@@ -27,10 +28,16 @@ fn claim(rng: &mut StdRng, n: usize, seed: u8) -> PcsClaim {
 }
 
 /// A contract whose outputs are these claims' words (copied from its code: the root's first 32 bytes, a word whose
-/// top 8 bytes are its last 8 and whose others are junk, ood, point, value), checking the first `checked` as payloads
-/// `0, 1, ...` of the frame the last calldata byte names; the even claims' ood as a storage slot holds it, the root's
-/// last 8 bytes on top.
+/// top 8 bytes are its last 8 and whose others are junk, ood, point, value), checking the first `checked` as the list
+/// of the frame the last calldata byte names; the even claims' ood as a storage slot holds it, the root's last 8 bytes
+/// on top.
 fn contract(claims: &[PcsClaim], checked: usize) -> Vec<u8> {
+    contract_in(claims, &vec![0; checked])
+}
+
+/// The same, claim `k` checked in the list of frame `frames[k]` after the one named (`frames.len()` claims checked).
+fn contract_in(claims: &[PcsClaim], frames: &[usize]) -> Vec<u8> {
+    let checked = frames.len();
     let mut data = Vec::new();
     let mut words = Vec::new();
     for (index, c) in claims.iter().enumerate() {
@@ -53,7 +60,7 @@ fn contract(claims: &[PcsClaim], checked: usize) -> Vec<u8> {
             ood: first + 2,
             point: (first + 3..first + 3 + n).collect(),
             value: first + 3 + n,
-            index,
+            frame: frames.get(index).copied().unwrap_or(0),
         });
     }
     let outputs = data.len() / 32;
@@ -67,7 +74,7 @@ fn contract(claims: &[PcsClaim], checked: usize) -> Vec<u8> {
         TAG,
     )];
     items.extend(
-        declared_lean_claims(calldata_len, &words[..checked])
+        declared_lean_claims(calldata_len, frames.iter().max().map_or(0, |f| f + 1), &words[..checked])
             .into_iter()
             .map(|item| (item, TAG)),
     );
@@ -98,6 +105,7 @@ fn a_declared_lean_claim_is_packed_as_encoded_and_passes() {
         let code = contract(std::slice::from_ref(&c), 1);
         let pcs = frame(&[&c]);
         assert_eq!(pcs.data()[1..], c.payload());
+        assert_eq!(c.payload(), pcs_claim::lean_pcs::list_payload(std::slice::from_ref(&c)));
         let outcome = run(&code, &pcs);
         assert!(outcome.attests(), "n = {n}");
         assert_eq!(outcome.claims, vec![c.encode()], "n = {n}: the bytes hashed");
@@ -145,18 +153,88 @@ fn another_lean_claim_payload_or_frame_reverts() {
     }
 }
 
+/// A list of three claims: the frame's one payload is `K320` of their encodings concatenated; the machine splits the
+/// list back. Every other list is rejected: reordered, a claim missing or extra (one repeated, another's), each claim
+/// changed; and frames of another length (cut, extended) or a payload per claim (the format before 2026-12-19).
 #[test]
-fn lean_claims_are_checked_as_payloads_in_order() {
+fn lean_claims_are_checked_as_one_list_in_order() {
     let mut rng = StdRng::seed_from_u64(23);
     let claims: Vec<PcsClaim> = (0..3).map(|k| claim(&mut rng, 24 + 2 * k, k as u8)).collect();
     let code = contract(&claims, 3);
-    let outcome = run(&code, &frame(&claims.iter().collect::<Vec<_>>()));
+    let all: Vec<&PcsClaim> = claims.iter().collect();
+    let honest = frame(&all);
+    assert_eq!(honest.data().len(), 1 + 40);
+    assert_eq!(honest.data()[1..], pcs_claim::lean_pcs::list_payload(&claims));
+    let outcome = run(&code, &honest);
     assert!(outcome.attests());
     assert_eq!(outcome.claims, claims.iter().map(PcsClaim::encode).collect::<Vec<_>>());
-    assert!(!run(&code, &frame(&[&claims[1], &claims[0], &claims[2]])).attests());
+    assert_eq!(pcs_claim::lean_pcs::decode_list(&pcs_claim::lean_pcs::encode_list(&claims)), Some(claims.clone()));
+    for order in [[1, 0, 2], [0, 2, 1], [2, 1, 0], [1, 2, 0]] {
+        assert!(!run(&code, &frame(&order.map(|k| &claims[k]))).attests(), "{order:?}");
+    }
+    for missing in 0..3 {
+        let some: Vec<&PcsClaim> = (0..3).filter(|&k| k != missing).map(|k| &claims[k]).collect();
+        assert!(!run(&code, &frame(&some)).attests(), "{missing} missing");
+    }
+    let extra = claim(&mut rng, 20, 9);
+    for list in [vec![&claims[0], &claims[1], &claims[2], &claims[2]], vec![&extra, &claims[0], &claims[1], &claims[2]]] {
+        assert!(!run(&code, &frame(&list)).attests(), "an extra claim");
+    }
+    for k in 0..3 {
+        let mut other = claims.clone();
+        other[k].point[0] += F192::ONE;
+        assert!(!run(&code, &frame(&other.iter().collect::<Vec<_>>())).attests(), "claim {k} changed");
+    }
+    // The honest payload in frames of another length; the claims each in its own payload (one frame of 121 bytes).
+    let raw = honest.data();
+    let as_frame = |data: Vec<u8>| {
+        let mut pcs = PcsFrame::default();
+        pcs.before.push(machine::Frame { mode: op::DEP_VERIFY_FRAME_MODE, data });
+        pcs
+    };
+    assert!(run(&code, &as_frame(raw.clone())).attests(), "the honest bytes as a raw frame");
+    for cut in [1, 8, 9, 40] {
+        assert!(!run(&code, &as_frame(raw[..raw.len() - cut].to_vec())).attests(), "{cut} cut");
+        let mut zeroed = raw.clone();
+        let n = zeroed.len();
+        zeroed[n - cut..].fill(0);
+        assert!(!run(&code, &as_frame(zeroed[..n - cut].to_vec())).attests(), "{cut} zeroed and cut");
+    }
+    for junk in [1, 32, 40] {
+        assert!(!run(&code, &as_frame([&raw[..], &vec![0; junk]].concat())).attests(), "{junk} zeros appended");
+    }
+    let mut per_claim = vec![op::PCS_SCHEME];
+    claims.iter().for_each(|c| per_claim.extend(c.payload()));
+    assert!(!run(&code, &as_frame(per_claim)).attests(), "a payload per claim");
 }
 
-/// The gas of checking one declared leanPCS claim, by `n`.
+/// Two frames: claims 0 and 1 in the named frame's list, claim 2 in the next's. Accepted with both frames in order;
+/// rejected with one list, the frames swapped, a claim in the other frame, the second frame missing, or the calldata
+/// naming the second.
+#[test]
+fn lean_claims_in_two_frames() {
+    let mut rng = StdRng::seed_from_u64(25);
+    let claims: Vec<PcsClaim> = (0..3).map(|k| claim(&mut rng, 20 + k, k as u8)).collect();
+    let code = contract_in(&claims, &[0, 0, 1]);
+    let lists = |a: &[usize], b: &[usize]| {
+        PcsFrame::lists([a.iter().map(|&k| claims[k].encode()).collect(), b.iter().map(|&k| claims[k].encode()).collect()])
+    };
+    let honest = lists(&[0, 1], &[2]);
+    let outcome = run(&code, &honest);
+    assert!(outcome.attests());
+    assert_eq!(outcome.claims, claims.iter().map(PcsClaim::encode).collect::<Vec<_>>());
+    assert!(!run(&code, &frame(&claims.iter().collect::<Vec<_>>())).attests(), "one list");
+    assert!(!run(&code, &lists(&[2], &[0, 1])).attests(), "the frames swapped");
+    assert!(!run(&code, &lists(&[0], &[1, 2])).attests(), "a claim in the other frame");
+    assert!(!run(&code, &lists(&[0, 1, 2], &[])).attests(), "every claim in the first frame");
+    assert!(!run(&code, &frame(&[&claims[0], &claims[1]])).attests(), "no second frame");
+    let mut later = honest.clone();
+    later.before.push(machine::Frame { mode: op::DEP_VERIFY_FRAME_MODE, data: vec![op::PCS_SCHEME; 41] });
+    assert!(!run(&code, &later).attests(), "the frames after another");
+    assert!(machine::call(&code, &[], &[1], &later).attests(), "named");
+}
+
+/// The gas of one more leanPCS claim in a declared list, by `n`.
 #[test]
 #[ignore]
 fn lean_gas_per_claim() {

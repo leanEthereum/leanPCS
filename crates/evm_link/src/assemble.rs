@@ -1,8 +1,8 @@
 // Part of this repository; the assembly of a straight-line program (values kept in memory slots reused after their
 // last read, one revert, constants copied from the code, since then the checks of declared PCS claims) is moved here from
 // crates/membership/evm/src/codegen.rs (adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
-// PCS-openings-aggregation, commit 651453c6) and crates/leanvm_statement/src/evm/codegen.rs, unchanged. MIT OR
-// Apache-2.0; see AGENTS.md.
+// PCS-openings-aggregation, commit 651453c6) and crates/leanvm_statement/src/evm/codegen.rs, unchanged; since
+// 2026-12-19 a frame's one payload is `K320` of its list of claims. MIT OR Apache-2.0; see AGENTS.md.
 //! A program's code, as one contract.
 
 use std::cmp::Reverse;
@@ -70,7 +70,7 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
     let pack = returned + 32 * program.outputs;
     let buffer = (program.items.iter())
         .filter_map(|(item, _)| match item {
-            Item::DeclaredLeanClaim(words) => Some(words.buffer()),
+            Item::DeclaredLeanClaims(claims) => Some(crate::list_buffer(claims)),
             _ => None,
         })
         .max()
@@ -130,63 +130,74 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                     ];
                     put(&mut code, &mut tag_of, &bytes.concat(), tag);
                 }
-                // A leanPCS claim, the frame's index on the stack: its bytes packed past the outputs at `pack + 30`:
-                // the header `VERSION || n` (the low two bytes of the word at `pack`), the 40-byte root, `pack + 32 ..
-                // pack + 72`, the elements from `pack + 72` on, stored last first, each 8 bytes before its place (its
-                // top 8 zero bytes land on the previous element's tail); the out-of-domain answer's word with the
-                // root's last 8 bytes (the tail word's top 8) as its top 8, at `pack + 64`; the root's first 32 bytes
-                // at `pack + 32`; then the header. Then `K320`: the suffix byte after the claim, two hashes, and the
-                // two payload words compared.
-                Item::DeclaredLeanClaim(ref words) => {
-                    let n = words.point.len();
-                    let len = words.claim_len();
-                    // What the packing takes of the fields' words, checked as the code is laid out: each an output
-                    // word; `n` in the header's one byte (1 to 32); the root's head a word of its own, its tail
-                    // another (whose top 8 bytes are ORed into the answer's word: the answer is that same word, a slot
-                    // `root[32..40] || ood`, or an element's, its top 8 bytes zero). The words' top bytes themselves
-                    // are the code generator's to keep so (elements read as 24 bytes or computed below `2^192`).
-                    assert!(
-                        words.words().iter().all(|&at| at < program.outputs),
-                        "a declared claim's fields are output words"
-                    );
-                    assert!(
-                        (1..=crate::wire::MAX_PCS_VARIABLES).contains(&n),
-                        "a declared claim of 1 to {} variables, not {n}",
-                        crate::wire::MAX_PCS_VARIABLES
-                    );
-                    assert!(
-                        words.root[0] != words.root[1] && words.root[0] != words.ood,
-                        "a declared claim's root head is a word of its own, not its tail's nor the answer's"
-                    );
+                // A list of leanPCS claims, the frame's index on the stack: their encodings concatenated from
+                // `pack + 30` on, the last claim packed first (a claim's packing writes the 30 bytes before its start,
+                // which are the previous claim's tail, packed after it). A claim packed at `at` (its bytes from
+                // `at + 30`): the header `VERSION || n` (the low two bytes of the word at `at`), the 40-byte root,
+                // `at + 32 .. at + 72`, the elements from `at + 72` on, stored last first, each 8 bytes before its
+                // place (its top 8 zero bytes land on the previous element's tail); the out-of-domain answer's word
+                // with the root's last 8 bytes (the tail word's top 8) as its top 8, at `at + 64`; the root's first 32
+                // bytes at `at + 32`; then the header. Then `K320` of the list: the suffix byte after it, two hashes,
+                // and the payload's two words compared.
+                Item::DeclaredLeanClaims(ref claims) => {
+                    assert!(!claims.is_empty(), "a list of claims");
                     let mut bytes = Vec::new();
-                    let elements: Vec<usize> = [words.ood]
-                        .into_iter()
-                        .chain(words.point.iter().copied())
-                        .chain([words.value])
-                        .collect();
-                    for (k, &at) in elements.iter().enumerate().skip(1).rev() {
-                        bytes.extend(push_usize(returned + 32 * at));
+                    let mut starts = Vec::with_capacity(claims.len());
+                    let mut len = 0;
+                    for words in claims {
+                        starts.push(pack + len);
+                        len += words.claim_len();
+                    }
+                    for (words, &at) in claims.iter().zip(&starts).rev() {
+                        let n = words.point.len();
+                        // What the packing takes of the fields' words, checked as the code is laid out: each an output
+                        // word; `n` in the header's one byte (1 to 32); the root's head a word of its own, its tail
+                        // another (whose top 8 bytes are ORed into the answer's word: the answer is that same word, a
+                        // slot `root[32..40] || ood`, or an element's, its top 8 bytes zero). The words' top bytes
+                        // themselves are the code generator's to keep so (elements read as 24 bytes or computed below
+                        // `2^192`).
+                        assert!(
+                            words.words().iter().all(|&w| w < program.outputs),
+                            "a declared claim's fields are output words"
+                        );
+                        assert!(
+                            (1..=crate::wire::MAX_PCS_VARIABLES).contains(&n),
+                            "a declared claim of 1 to {} variables, not {n}",
+                            crate::wire::MAX_PCS_VARIABLES
+                        );
+                        assert!(
+                            words.root[0] != words.root[1] && words.root[0] != words.ood,
+                            "a declared claim's root head is a word of its own, not its tail's nor the answer's"
+                        );
+                        let elements: Vec<usize> = [words.ood]
+                            .into_iter()
+                            .chain(words.point.iter().copied())
+                            .chain([words.value])
+                            .collect();
+                        for (k, &w) in elements.iter().enumerate().skip(1).rev() {
+                            bytes.extend(push_usize(returned + 32 * w));
+                            bytes.push(MLOAD);
+                            bytes.extend(push_usize(at + 72 + 24 * k - 8));
+                            bytes.push(MSTORE);
+                        }
+                        bytes.extend(push_usize(returned + 32 * words.root[1]));
                         bytes.push(MLOAD);
-                        bytes.extend(push_usize(pack + 72 + 24 * k - 8));
+                        bytes.extend(push_usize(192));
+                        bytes.push(SHR);
+                        bytes.extend(push_usize(192));
+                        bytes.push(SHL);
+                        bytes.extend(push_usize(returned + 32 * words.ood));
+                        bytes.extend([MLOAD, OR]);
+                        bytes.extend(push_usize(at + 64));
+                        bytes.push(MSTORE);
+                        bytes.extend(push_usize(returned + 32 * words.root[0]));
+                        bytes.push(MLOAD);
+                        bytes.extend(push_usize(at + 32));
+                        bytes.push(MSTORE);
+                        bytes.extend(push_usize(((crate::wire::VERSION as usize) << 8) | n));
+                        bytes.extend(push_usize(at));
                         bytes.push(MSTORE);
                     }
-                    bytes.extend(push_usize(returned + 32 * words.root[1]));
-                    bytes.push(MLOAD);
-                    bytes.extend(push_usize(192));
-                    bytes.push(SHR);
-                    bytes.extend(push_usize(192));
-                    bytes.push(SHL);
-                    bytes.extend(push_usize(returned + 32 * words.ood));
-                    bytes.extend([MLOAD, OR]);
-                    bytes.extend(push_usize(pack + 64));
-                    bytes.push(MSTORE);
-                    bytes.extend(push_usize(returned + 32 * words.root[0]));
-                    bytes.push(MLOAD);
-                    bytes.extend(push_usize(pack + 32));
-                    bytes.push(MSTORE);
-                    bytes.extend(push_usize(((crate::wire::VERSION as usize) << 8) | n));
-                    bytes.extend(push_usize(pack));
-                    bytes.push(MSTORE);
                     let (start, end) = (pack + 30, pack + 30 + len);
                     for suffix in [0usize, 1] {
                         bytes.extend(push_usize(suffix));
@@ -196,14 +207,14 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                         bytes.extend(push_usize(start));
                         bytes.push(KECCAK256);
                     }
-                    // [index, h0, h1]: the second payload word's top 8 bytes against h1's, then the first against h0.
-                    let width = crate::wire::LEAN_PAYLOAD_BYTES;
+                    // [index, h0, h1]: the payload's second word's top 8 bytes against h1's, then its first against h0.
+                    let at = crate::wire::PAYLOAD_AT;
                     bytes.push(DUP3);
-                    bytes.extend(push_usize(crate::wire::payload_offset(words.index, width) + 32));
+                    bytes.extend(push_usize(at + 32));
                     bytes.extend([FRAMEDATALOAD, XOR]);
                     bytes.extend(push_usize(192));
                     bytes.extend([SHR, SWAP2]);
-                    bytes.extend(push_usize(crate::wire::payload_offset(words.index, width)));
+                    bytes.extend(push_usize(at));
                     bytes.extend([FRAMEDATALOAD, XOR, OR]);
                     put(&mut code, &mut tag_of, &bytes, tag);
                     check_at(&mut code, &mut tag_of, tag);

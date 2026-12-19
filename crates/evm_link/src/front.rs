@@ -86,10 +86,13 @@ pub struct Source<'a, D> {
     pub checks: Vec<(u32, Check)>,
     pub outputs: Vec<Word>,
     /// Checks that the transaction declares these PCS claims (the EIP draft's encoding, [`crate::declared_lean_claims`]:
-    /// 40-byte `K320` payloads), their fields any of the outputs, as payloads `lean_claims[j].index` of the frame of
-    /// PCS claims the caller names in the last byte of calldata, then the word 1 returned; or (none) the outputs
-    /// returned.
+    /// a frame's one 40-byte payload `K320` of its list of claims), their fields any of the outputs, each in the list of
+    /// frame `lean_claims[j].frame` after the one the caller names in the last byte of calldata, then the word 1
+    /// returned; or (none) the outputs returned.
     pub lean_claims: Vec<crate::LeanClaimWords>,
+    /// The frames of PCS claims checked (their mode, scheme and length), from the one the caller names on: every claim's
+    /// frame, and frames whose payload the code reads itself (π2's of π1's claims). Zero with no claims.
+    pub frames: usize,
     /// The tag of the outputs written and of the claims' checks.
     pub outputs_tag: Tag,
     /// Bytes of memory the nodes' code uses as scratch, from 0.
@@ -296,7 +299,7 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
             source.lean_claims.iter().filter_map(fields).all(|k| k < outputs.len()),
             "a claim's fields are outputs"
         );
-        crate::declared_lean_claims(source.calldata_len, &source.lean_claims)
+        crate::declared_lean_claims(source.calldata_len, source.frames, &source.lean_claims)
             .into_iter()
             .for_each(|item| compiler.item(item));
     }
