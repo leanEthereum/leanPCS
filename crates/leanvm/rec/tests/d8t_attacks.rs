@@ -23,7 +23,13 @@
 //!   formula reads, which is free and changes nothing;
 //! - other message bits, recomputed: the witness holds and its ports are Keccak-256's and the sponge's of the new
 //!   message (the gadget computes Keccak-f on the prover's bits, whatever they are);
-//! - the stream: each of the 8 fold values, `σ(t)` and `κ(t)` changed leaves its claim false (π2v7, `docs/night/rlcvp.md`).
+//! - the stream: each of the 8 fold values and `σ(t)` changed leaves its claim false (π2v7, `docs/night/rlcvp.md`).
+//!
+//! `v8_attacks` (from the adversarial review of π2v8, `docs/night/rgas2.md`: no setup constant): the `one` region and
+//! ι's cell audited from the description; a wrong one, a wrong ι bit, a nonzero spare; a wrong pull source for ι (a
+//! prover on another `σ`); `σ(t)` sent off and the setup opened at another point, against the openings and the
+//! contract; and a circuit with setup constants `κ` in rows of 8 (the contract is the verifier; a prover on another
+//! `κ`, which the setup's commitment no longer holds).
 //!
 //! `cargo test --release -p leanvm_rec --test d8t_attacks -- --nocapture`
 
@@ -36,11 +42,16 @@ use leanvm_rec::circuit::keccak::{Bit, RATE_BITS, Run, Sponge};
 use leanvm_rec::circuit::layout::{Builder, Finished, Value};
 use leanvm_rec::circuit::spec::{Circuit, Failure, Formula, PublicInputs, Source};
 use leanvm_rec::circuit::units::{Arith, Bools, Op, Packer, Ports};
+use leanvm_rec::circuit::spec::CallWord;
 use leanvm_rec::pi2::adapt;
+use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, prove_with, verify_openings};
 use leanvm_rec::pi2::verifier::{Spec, verify};
 use leanvm_statement::field::{E, K};
 use leanvm_statement::transcript::{Checks, keccak256, keccak256_rate};
+use pcs_claim::Codeword;
+use pcs_claim::lean_pcs::verify_claim;
+use primitives::field::F192;
 
 const FREE: u32 = u32::MAX;
 const HOLE: u32 = u32::MAX - 1;
@@ -263,6 +274,12 @@ fn reference(a: &[u8], b: &[u8]) -> PublicInputs {
 }
 
 fn build(a: &[u8], m: &[u8]) -> Built {
+    build_with(a, m, None)
+}
+
+/// [`build`], and with `konst` an eighth element port whose three limbs are setup constants `κ` (words that are
+/// neither 0 nor 1, which `Constants::fresh` makes at spare slots: D8t's compiler makes none, the verifier sums them).
+fn build_with(a: &[u8], m: &[u8], konst: Option<[K; 3]>) -> Built {
     assert_eq!((a.len(), m.len()), (LEN_A, LEN_B));
     let mut b = Builder::new(3);
     let mut sponge = Sponge::new(&mut b);
@@ -309,12 +326,18 @@ fn build(a: &[u8], m: &[u8]) -> Built {
     for (i, e) in [product, sum, square].iter().enumerate() {
         ports.port(&mut b, e, Source::Element(4 + i as u32));
     }
+    let mut public = reference(a, m);
+    if let Some(words) = konst {
+        let limbs: Vec<Value> = words.iter().map(|&k| sponge.constants.fresh(&mut b, k)).collect();
+        ports.port(&mut b, &limbs, Source::Element(7));
+        public.elements.push(E::new(words[0].0, words[1].0, words[2].0));
+    }
     sponge.constants.close(&mut b);
     let runs = sponge.runs.clone();
     Built {
         f: b.finish(),
         runs,
-        public: reference(a, m),
+        public,
         bits_a: 8 * LEN_A,
         bits_b_first: RATE_BITS,
         bits_b_later: 8 * LEN_B - RATE_BITS,
@@ -706,4 +729,348 @@ fn attacks() {
         }
     }
     println!("other messages, recomputed from their bits: Keccak-256 and the sponge's lanes at the ports");
+}
+
+// π2v8 (`docs/night/rgas2.md`: no setup constant), from its adversarial review: the constant-free circuit (the `one`
+// region, ι's cell 7 of a Χ row, the spare zeros), the setup's claim at `t`'s digits with no `ρ` round, and `κ` as
+// the verifier's own sum, attacked on the same small circuit, end to end (π2's claims, their openings, the contract).
+
+/// Keccak-f's round constants (FIPS 202), written here apart from the compiler's table.
+const RC: [u64; 24] = [
+    0x0000_0000_0000_0001,
+    0x0000_0000_0000_8082,
+    0x8000_0000_0000_808a,
+    0x8000_0000_8000_8000,
+    0x0000_0000_0000_808b,
+    0x0000_0000_8000_0001,
+    0x8000_0000_8000_8081,
+    0x8000_0000_0000_8009,
+    0x0000_0000_0000_008a,
+    0x0000_0000_0000_0088,
+    0x0000_0000_8000_8009,
+    0x0000_0000_8000_000a,
+    0x0000_0000_8000_808b,
+    0x8000_0000_0000_008b,
+    0x8000_0000_0000_8089,
+    0x8000_0000_0000_8003,
+    0x8000_0000_0000_8002,
+    0x8000_0000_0000_0080,
+    0x0000_0000_0000_800a,
+    0x8000_0000_8000_000a,
+    0x8000_0000_8000_8081,
+    0x8000_0000_0000_8080,
+    0x0000_0000_8000_0001,
+    0x8000_0000_8000_8008,
+];
+
+#[test]
+fn v8_attacks() {
+    deep(v8_constant_free);
+    deep(v8_setup_constants);
+}
+
+/// The circuit without setup constants (as D8t's compiler makes it).
+fn v8_constant_free() {
+    let mut seed = 0x0dd8_7a77_ac45_0008u64;
+    let (msg_a, msg_b) = messages(&mut seed);
+    let built = build(&msg_a, &msg_b);
+    let piop = Piop::new(&built.f.circuit);
+    let fx = Fixture { built, piop };
+    let (c, p) = (fx.c(), &fx.piop);
+    let honest = fx.built.f.witness.clone();
+    let n = c.n();
+    let log_n = p.circuit.log_n;
+    assert_eq!(c.check(&honest, &fx.built.public), Ok(()));
+    let a = Audit::new(c);
+
+    // 0. The structure, from the description alone. No setup constant; the `one` region is one block (no padding
+    // row), its every role the constant 1 and nothing else, and no other formula has a constant; every one's push
+    // lands on a cell holding 1.
+    assert!(c.kappa.is_empty() && p.spec.kappa.is_empty(), "no setup constant");
+    let one_region = c.regions.iter().position(|r| r.name == "one").expect("the `one` region");
+    for (r, region) in c.regions.iter().enumerate() {
+        for f in &region.roles {
+            if let Formula::Expr(poly) = f {
+                if r == one_region {
+                    assert!(poly.linear.is_empty() && poly.quadratic.is_empty() && poly.constant == K(1));
+                } else {
+                    assert_eq!(poly.constant, K(0), "{}: a constant outside the `one` region", region.name);
+                }
+            } else {
+                assert_ne!(r, one_region, "every role of the `one` region is the constant");
+            }
+        }
+    }
+    let one_blocks: Vec<_> = c.blocks.iter().filter(|b| b.region as usize == one_region).collect();
+    assert_eq!(one_blocks.len(), 1, "the `one` region is one block");
+    let ones: Vec<usize> = (0..n).filter(|&q| a.region(q) == "one").collect();
+    assert_eq!(ones.len(), W << one_blocks[0].log_rows);
+    assert_eq!(ones.len(), fx.built.f.stats.rows["one"] * W, "no padding row in the `one` region");
+    for &q in &ones {
+        assert_eq!(a.kind[q], 1);
+        assert_ne!(c.sigma[q] as usize, q);
+        assert_eq!(honest[c.sigma[q] as usize], K(1), "a one's push is 1");
+    }
+    // ι: every Χ row's cell 7 is a forward whose value is the push of a `one` slot where `RC_j`'s bit is set (plane 0),
+    // else of the row's own role 6 (formula 0); 86 ones a permutation; no other live Χ row.
+    assert_eq!(RC.iter().map(|rc| rc.count_ones()).sum::<u32>(), 86);
+    let mut iota_ones: Vec<(usize, usize, usize, usize)> = Vec::new();
+    let mut chi_rows = 0;
+    for run in 0..3 {
+        let last = fx.last_planes(run);
+        let before = iota_ones.len();
+        for j in 0..24 {
+            let planes = if j == 23 { last } else { 5 };
+            for y in 0..planes {
+                for z in 0..64 {
+                    let row = fx.chi(run, j, y, z);
+                    let cell = fx.at(row, 7);
+                    assert_eq!(a.region(cell), "keccak8/chi");
+                    assert!(matches!(a.formula(cell), Formula::Forward));
+                    let origin = a.origin[cell] as usize;
+                    if y == 0 && RC[j] >> z & 1 == 1 {
+                        assert_eq!(a.region(origin), "one", "run {run} round {j} slice {z}: ι's one");
+                        assert_eq!(honest[cell], K(1));
+                        iota_ones.push((run, j, z, origin));
+                    } else {
+                        assert_eq!(origin, fx.at(row, 6), "run {run} round {j} ({y}, {z}): the row's own spare zero");
+                        assert_eq!(honest[cell], K(0));
+                    }
+                    chi_rows += 1;
+                }
+            }
+        }
+        assert_eq!(iota_ones.len() - before, 86, "run {run}: ι's ones");
+    }
+    assert_eq!(chi_rows, fx.built.f.stats.rows["keccak8/chi"], "every Χ row is a permutation's");
+    println!("structure: no κ, {} ones in one block, ι's cell of {chi_rows} Χ rows ({} ones)", ones.len(), iota_ones.len());
+
+    // 1. A wrong one, consistent downstream: ι's one made zero (the constant skipped at one bit) or a non-bit; every
+    // one made zero (a prover for whom the `one` region's formula is 0).
+    for (k, &(run, j, z, q)) in iota_ones.iter().enumerate().step_by(41) {
+        fx.cheat(&a, &format!("run {run} round {j}: ι's one of slice {z} made zero"), &[(q, Force::Set(K(0)))], k % 82 == 0);
+    }
+    let (run, j, z, q) = iota_ones[100];
+    fx.cheat(&a, &format!("run {run} round {j}: ι's one of slice {z} made 3"), &[(q, Force::Set(K(3)))], true);
+    let all: Vec<(usize, Force)> = ones.iter().map(|&q| (q, Force::Set(K(0)))).collect();
+    fx.cheat(&a, "every one made zero (the `one` region's constant ignored)", &all, true);
+
+    // 2. A wrong ι bit: the spare zero that a Χ row's cell 7 pulls made one, at plane 0 where `RC`'s bit is 0 (ι at a
+    // wrong slice) and at other planes (ι at a plane it does not touch).
+    for (run, j, y) in [(0usize, 0usize, 0usize), (1, 5, 0), (2, 23, 0), (0, 2, 3), (1, 23, 4), (2, 23, 2)] {
+        let z = (0..64)
+            .map(|k| (k + xorshift(&mut seed) as usize) % 64)
+            .find(|&z| !(y == 0 && RC[j] >> z & 1 == 1))
+            .expect("a slice without ι's bit");
+        let q = fx.at(fx.chi(run, j, y, z), 6);
+        assert_eq!(c.sigma[q] as usize, q + 1, "the spare's push is the row's cell 7");
+        fx.cheat(&a, &format!("run {run} round {j}: the spare zero of Χ row ({y}, {z}) made one"), &[(q, Force::Set(K(1)))], true);
+    }
+
+    // 3. A nonzero spare whose push is junk (a Χ row whose cell 7 pulls a one): rejected all the same (its formula is 0).
+    let (run, j, z, _) = iota_ones[7];
+    let q = fx.at(fx.chi(run, j, 0, z), 6);
+    assert_ne!(c.sigma[q] as usize, q + 1);
+    fx.cheat(&a, &format!("run {run} round {j}: the junk spare of Χ row (0, {z}) made one"), &[(q, Force::Set(K(1)))], true);
+
+    // 4. A wrong pull source for ι: the prover works on a circuit whose `σ'` sends the row's spare zero, not the one,
+    // to cell 7 (ι skipped at one bit, everything else the same: the same pairs and formulas, so the same verifier but
+    // for the setup's commitment). Its proof is honest for `σ'`; with the contract's setup it leaves exactly the
+    // setup's claim false, and its openings (of `σ'`'s commitment) do not prove the contract's claims.
+    let (run, j, z, q1) = iota_ones[0];
+    let row = fx.chi(run, j, 0, z);
+    let (q6, cell7) = (fx.at(row, 6), fx.at(row, 7));
+    assert_eq!(c.sigma[q1] as usize, cell7);
+    let mut c2 = c.clone();
+    c2.sigma.swap(q1, q6);
+    c2.check_shape().expect("σ' is a wiring of the same shape");
+    let a2 = Audit::new(&c2);
+    let w2 = a2.evaluate(&honest, &HashMap::new());
+    let public2 = public_of(&c2, &w2, &fx.built.public);
+    assert_eq!(c2.check(&w2, &public2), Ok(()), "a witness of σ'");
+    assert_eq!(w2[cell7], K(0));
+    assert!(public2 != fx.built.public, "the digest moved");
+    assert!(c.check(&w2, &public2).is_err(), "not a witness of σ");
+    let piop2 = Piop::new(&c2);
+    assert_ne!(piop2.setup.root(), p.setup.root());
+    let (statement2, values2) = adapt::public_values(&public2);
+    // The prover's algebra is σ''s; the transcript and the reduction are the contract's (its IV, its verifier).
+    let proved2 =
+        prove_with(&piop2.circuit, &p.spec, &piop2.setup, &p.iv, &statement2, &values2, &adapt::witness(&w2), true);
+    assert_eq!(claims_hold(&proved2, &piop2.setup), [true; 3], "honest for σ'");
+    assert_eq!(claims_hold(&proved2, &p.setup), [true, false, true], "the setup's claim alone is false");
+    let stream2 = proved2.stream.clone();
+    let (reduced2, roots2, openings2) = open(proved2, &piop2.setup);
+    assert_eq!(
+        verify_openings(log_n, &reduced2, &roots2, &piop2.setup.root(), piop2.setup.ood(), &openings2),
+        Ok(()),
+        "σ''s openings prove σ''s claims"
+    );
+    assert!(verify_openings(log_n, &reduced2, &roots2, &p.setup.root(), p.setup.ood(), &openings2).is_err());
+    let pi1: Vec<Vec<CallWord>> = Vec::new();
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 32], &pi1);
+    assert_eq!(inst.iv, p.iv);
+    let recorded = record_verifier(&p.spec);
+    let data2 = calldata(&statement2, &stream2);
+    // What the contract checks declared: its setup claim is on its own setup, and false.
+    let declared = contract::expected_claims(&inst, &recorded, &reduced2, &stream2);
+    assert_eq!(declared[1].root, p.setup.root());
+    assert!(contract::run(&inst, &recorded, &data2, &declared).0, "the contract only checks its claims declared");
+    assert!(pcs_claim::evaluate_lanes(&p.setup.words, &declared[1].point) != declared[1].value);
+    assert!(verify_claim(&declared[1], &openings2.proofs[1]).is_err(), "σ''s opening does not prove the contract's claim");
+    // A frame declaring the claims the cheater can open (on σ''s commitment): the contract rejects.
+    let cheater = prover::claims(log_n, &reduced2, &roots2, &piop2.setup.root(), piop2.setup.ood());
+    assert!(!contract::run(&inst, &recorded, &data2, &cheater).0, "a frame declaring σ''s claim");
+    println!("a wrong pull source for ι (σ'): the setup's claim alone false, its opening and its frame rejected");
+
+    // 5. The honest proof, end to end; then the setup's claim: `σ(t)` sent off, and the setup opened at another point.
+    let (statement, values) = adapt::public_values(&fx.built.public);
+    let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &statement, &values, &adapt::witness(&honest));
+    assert_eq!(claims_hold(&proved, &p.setup), [true; 3]);
+    let stream = proved.stream.clone();
+    let data = calldata(&statement, &stream);
+    contract::parity(&inst, &recorded, &statement, &[], &stream);
+    contract::parity(&inst, &recorded, &[0x5a; 32], &[], &sample_stream(stream.len(), 8));
+    // σ(t), the stream's last scalar, changed: the setup's claim and the claim on Q false (ρ follows it: W's claim
+    // moves, and holds).
+    let mut bad = stream.clone();
+    bad[stream.len() - 24 + 5] ^= 0x04;
+    let (reduced_bad, _) = verify(&p.spec, &p.iv, &statement, &[], &bad, Checks::Enforce).expect("no degenerate challenge");
+    let honest_reduced = std::mem::replace(&mut proved.reduced, reduced_bad.clone());
+    assert_eq!(claims_hold(&proved, &p.setup), [true, false, false], "σ(t) sent off");
+    proved.reduced = honest_reduced;
+    let (reduced, roots, mut openings) = open(proved, &p.setup);
+    assert_eq!(verify_openings(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood(), &openings), Ok(()));
+    let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
+    assert_eq!(block[..], prover::claims(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood())[..]);
+    assert!(contract::run(&inst, &recorded, &data, &block).0, "the contract accepts the honest proof");
+    let bad_data = calldata(&statement, &bad);
+    assert!(!contract::run(&inst, &recorded, &bad_data, &block).0, "σ(t) sent off, the honest frame");
+    let declared = contract::expected_claims(&inst, &recorded, &reduced_bad, &bad);
+    assert!(contract::run(&inst, &recorded, &bad_data, &declared).0);
+    assert_eq!(declared[1].point, block[1].point, "the setup's point is t's digits: σ(t) does not move it");
+    assert!(declared[1].value != block[1].value);
+    assert!(verify_claim(&declared[1], &openings.proofs[1]).is_err(), "σ(t) sent off: the setup's opening");
+    assert!(verify_claim(&declared[2], &openings.proofs[2]).is_err(), "σ(t) sent off: Q's opening");
+    // The setup's claim is the EIP's claim on the contract's commitment at t's digits, value σ(t).
+    assert_eq!(block[1].n as usize, leanvm_rec::pi2::verifier::stack_vars(log_n)[2]);
+    assert_eq!(block[1].root, p.setup.root());
+    assert_eq!(pcs_claim::evaluate_lanes(&p.setup.words, &block[1].point), block[1].value);
+    // The setup opened at another point: a true claim, an opening that proves it; it proves nothing of the contract's
+    // claim, and a frame declaring it is rejected.
+    for k in [0, log_n / 2, log_n - 1] {
+        let mut other = block[1].clone();
+        other.point[k] = other.point[k] + F192::ONE;
+        other.value = pcs_claim::evaluate_lanes(&p.setup.words, &other.point);
+        let proof = pcs_claim::lean_pcs::open(&p.setup.words, &p.setup.commitment, &other, Codeword::Keep);
+        assert_eq!(verify_claim(&other, &proof), Ok(()), "the setup opens at another point");
+        assert!(verify_claim(&block[1], &proof).is_err(), "coordinate {k}: an opening at another point");
+        let mut frame = block.clone();
+        frame[1] = other.clone();
+        assert!(!contract::run(&inst, &recorded, &data, &frame).0, "coordinate {k}: a frame declaring another point");
+        // The other point's value with the contract's point: a false claim, which neither opening proves.
+        let mut mixed = block[1].clone();
+        mixed.value = other.value;
+        if mixed != block[1] {
+            assert!(verify_claim(&mixed, &proof).is_err() && verify_claim(&mixed, &openings.proofs[1]).is_err());
+        }
+        if k == 0 {
+            let honest_setup = std::mem::replace(&mut openings.proofs[1], proof);
+            assert!(verify_openings(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood(), &openings).is_err());
+            openings.proofs[1] = honest_setup;
+        }
+    }
+    // The setup's claim with another value, on another root, or out of its place in the frame.
+    let mut frame = block.clone();
+    frame[1].value = frame[1].value + F192::ONE;
+    assert!(!contract::run(&inst, &recorded, &data, &frame).0, "the setup's value changed");
+    let mut frame = block.clone();
+    frame[1].root = block[0].root;
+    assert!(!contract::run(&inst, &recorded, &data, &frame).0, "the setup's claim on W's root");
+    let mut frame = block.clone();
+    frame.swap(1, 2);
+    assert!(!contract::run(&inst, &recorded, &data, &frame).0, "the setup's and Q's claims swapped");
+    assert!(!contract::run(&inst, &recorded, &data, &block[..2]).0, "a frame of two claims");
+    println!("the setup's claim: σ(t) off, another point, another value, another root, another place: rejected");
+}
+
+/// A circuit with setup constants `κ` in rows of 8 (D8t's compiler makes none; the verifier keeps the sum): `κ` is not
+/// committed, so it is bound by the verifier's own sum alone (and by the IV, through the circuit's digest).
+fn v8_setup_constants() {
+    let mut seed = 0x0dd8_7a77_ac45_0009u64;
+    let (msg_a, msg_b) = messages(&mut seed);
+    let konst = [K(0x1234_5678_9abc_def1), K(5), K(0x8000_0000_0000_0001)];
+    let built = build_with(&msg_a, &msg_b, Some(konst));
+    let piop = Piop::new(&built.f.circuit);
+    let fx = Fixture { built, piop };
+    let (c, p) = (fx.c(), &fx.piop);
+    let honest = fx.built.f.witness.clone();
+    let log_n = p.circuit.log_n;
+    assert_eq!(c.check(&honest, &fx.built.public), Ok(()));
+    let sorted = |mut words: Vec<u64>| {
+        words.sort_unstable();
+        words
+    };
+    assert_eq!(sorted(c.kappa.iter().map(|&(_, k)| k.0).collect()), sorted(konst.iter().map(|k| k.0).collect()));
+    assert_eq!(p.spec.kappa.len(), 3, "the verifier's sum has the three constants");
+    let a = Audit::new(c);
+
+    // The honest proof: the claims hold, their openings verify, the contract is the Rust verifier word for word (on
+    // the proof and on a random stream) and accepts.
+    let (statement, values) = adapt::public_values(&fx.built.public);
+    let witness = adapt::witness(&honest);
+    let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &statement, &values, &witness);
+    assert_eq!(claims_hold(&proved, &p.setup), [true; 3]);
+    let stream = proved.stream.clone();
+    // The verifier without its sum of κ (the negative control: the sum is what binds κ): the claim on Q is false.
+    let mut blind = p.spec.clone();
+    blind.kappa.clear();
+    let (reduced_blind, _) = verify(&blind, &p.iv, &statement, &[], &stream, Checks::Enforce).expect("no degenerate challenge");
+    let honest_reduced = std::mem::replace(&mut proved.reduced, reduced_blind);
+    assert_eq!(claims_hold(&proved, &p.setup), [true, true, false], "a verifier that drops κ's sum");
+    proved.reduced = honest_reduced;
+    let pi1: Vec<Vec<CallWord>> = Vec::new();
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 32], &pi1);
+    let recorded = record_verifier(&p.spec);
+    contract::parity(&inst, &recorded, &statement, &[], &stream);
+    contract::parity(&inst, &recorded, &[0x5a; 32], &[], &sample_stream(stream.len(), 9));
+    let (reduced, roots, openings) = open(proved, &p.setup);
+    assert_eq!(verify_openings(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood(), &openings), Ok(()));
+    let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
+    let data = calldata(&statement, &stream);
+    assert!(contract::run(&inst, &recorded, &data, &block).0, "the contract accepts the honest proof");
+
+    // A constant's slot pushing another word, consistent downstream (its port moves).
+    for &(q, _) in &c.kappa {
+        fx.cheat(&a, &format!("the setup constant at {q}, + 1"), &[(q as usize, Force::Add(K(1)))], true);
+    }
+
+    // A prover working with other constants κ' (the same σ: the same setup commitment, which no longer holds κ).
+    // Its proof is honest for κ' (under κ''s own IV); under the contract's IV and verifier the claim on Q is false,
+    // whatever public inputs it claims.
+    let mut c3 = c.clone();
+    c3.kappa[1].1 = c3.kappa[1].1 + K(0x100);
+    let piop3 = Piop::new(&c3);
+    assert_eq!(piop3.setup.root(), p.setup.root(), "the setup commits σ alone");
+    assert_eq!(piop3.setup.ood(), p.setup.ood());
+    assert_ne!(piop3.circuit.digest(), p.circuit.digest(), "the circuit's digest binds κ");
+    assert_ne!(piop3.iv, p.iv, "and so does the IV");
+    let w3 = Audit::new(&c3).evaluate(&honest, &HashMap::new());
+    let public3 = public_of(&c3, &w3, &fx.built.public);
+    assert_eq!(c3.check(&w3, &public3), Ok(()), "a witness of κ'");
+    assert!(c.check(&w3, &public3).is_err() && c.check(&w3, &fx.built.public).is_err());
+    let (statement3, values3) = adapt::public_values(&public3);
+    let own = prove_with(&piop3.circuit, &piop3.spec, &piop3.setup, &piop3.iv, &statement3, &values3, &adapt::witness(&w3), true);
+    assert_eq!(claims_hold(&own, &piop3.setup), [true; 3], "honest for κ'");
+    for (label, public) in [("its own ports", &public3), ("the honest ports", &fx.built.public)] {
+        let (st, vs) = adapt::public_values(public);
+        let cheat = prove_with(&piop3.circuit, &p.spec, &piop3.setup, &p.iv, &st, &vs, &adapt::witness(&w3), false);
+        assert_eq!(claims_hold(&cheat, &p.setup), [true, true, false], "κ' with {label}");
+        let cheat_stream = cheat.stream.clone();
+        let (r, roots, o) = open(cheat, &p.setup);
+        assert!(verify_openings(log_n, &r, &roots, &p.setup.root(), p.setup.ood(), &o).is_err(), "κ' with {label}: the openings");
+        let declared = contract::expected_claims(&inst, &recorded, &r, &cheat_stream);
+        assert!(verify_claim(&declared[2], &o.proofs[2]).is_err(), "κ' with {label}: Q's opening");
+    }
+    println!("setup constants in rows of 8: the contract is the verifier; κ' (the same setup commitment) leaves the claim on Q false");
 }

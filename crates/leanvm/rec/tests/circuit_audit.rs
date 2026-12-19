@@ -512,3 +512,96 @@ fn audit_rec4_400() {
 fn audit_rec3_128() {
     vectors::deep(|| audit("keccak128_rec3", 8));
 }
+
+/// π2v8's constants on a real circuit (from the adversarial review of π2v8, `docs/night/rgas2.md`), from its
+/// description alone: no setup constant `κ`; the `one` region is one block without a padding row, its every role the
+/// constant 1, and no other formula has a constant; every live Χ row's cell 7 (ι's bit, read by role 0) holds the push
+/// of a `one` slot or of the row's own role 6 (formula 0), the ones 86 a permutation; a one feeding ι made zero and a
+/// spare zero feeding ι made one, kept consistent downstream, are rejected at the slot.
+fn audit_v8(name: &str) {
+    let v = vectors::committed(name);
+    let variant = vectors::variant_of(&v.config);
+    let recorded = record_verifier_with(&v.shape, variant, &vectors::setup_roots(&v));
+    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
+    let c = compiled(&recorded, v.public, &stream);
+    let circuit = &c.finished.circuit;
+    let honest = &c.finished.witness;
+    assert_eq!(circuit.check(honest, &c.public), Ok(()));
+    let a = Audit::new(circuit);
+    let (n, w) = (circuit.n(), a.w);
+    assert_eq!(w, 8, "D8t");
+    assert!(circuit.kappa.is_empty(), "{name}: a setup constant");
+    let region = |name: &str| circuit.regions.iter().position(|r| r.name == name).unwrap_or_else(|| panic!("region {name}")) as u16;
+    let (one, chi) = (region("one"), region("keccak8/chi"));
+    for (r, reg) in circuit.regions.iter().enumerate() {
+        for f in &reg.roles {
+            match f {
+                Formula::Expr(poly) if r as u16 == one => {
+                    assert!(poly.linear.is_empty() && poly.quadratic.is_empty() && poly.constant == K(1))
+                }
+                Formula::Expr(poly) => assert_eq!(poly.constant, K(0), "{name}: a constant in {}", reg.name),
+                _ => assert_ne!(r as u16, one, "every role of the `one` region is the constant"),
+            }
+        }
+    }
+    let one_blocks: Vec<_> = circuit.blocks.iter().filter(|b| b.region == one).collect();
+    assert_eq!(one_blocks.len(), 1, "{name}: the `one` region is one block");
+    assert_eq!(1usize << one_blocks[0].log_rows, c.finished.stats.rows["one"], "{name}: no padding row of ones");
+    let mut ones = 0usize;
+    for q in (0..n).filter(|&q| a.row_regions[q / w] == one) {
+        assert_eq!(a.kind[q], 1);
+        assert_eq!(honest[circuit.sigma[q] as usize], K(1), "{name}: a one's push");
+        ones += 1;
+    }
+    let (mut by_one, mut by_spare, mut padding) = (Vec::new(), Vec::new(), 0usize);
+    for row in (0..n / w).filter(|&row| a.row_regions[row] == chi) {
+        let base = row * w;
+        if (0..w).all(|k| circuit.sigma[base + k] as usize == base + k) {
+            // A padding row: self-loops, zeros.
+            assert!((0..w).all(|k| honest[base + k] == K(0)));
+            padding += 1;
+            continue;
+        }
+        let cell = base + 7;
+        assert!(matches!(a.formula(cell), Formula::Forward));
+        let origin = a.origin[cell];
+        assert!(origin != FREE && origin != HOLE, "{name}: Χ row {row}'s cell 7 is free");
+        if origin as usize == base + 6 {
+            assert_eq!(honest[cell], K(0));
+            by_spare.push(origin as usize);
+        } else {
+            assert_eq!(a.row_regions[origin as usize / w], one, "{name}: Χ row {row}'s cell 7 pulls neither a one nor its spare");
+            assert_eq!(honest[cell], K(1));
+            by_one.push(origin as usize);
+        }
+    }
+    assert_eq!(by_one.len(), 86 * c.permutations, "{name}: ι's ones, 86 a permutation");
+    assert_eq!(by_one.len() + by_spare.len(), c.finished.stats.rows["keccak8/chi"], "{name}: every Χ row made");
+    println!(
+        "{name}: no κ; {ones} ones in one block; {} Χ rows' cell 7: {} pull a one ({} permutations), {} their own spare zero; {padding} padding rows",
+        by_one.len() + by_spare.len(),
+        by_one.len(),
+        c.permutations,
+        by_spare.len()
+    );
+    let mut seed = 0x51ed_270b_9e37_79b9u64;
+    for (label, pool, delta) in [("a one feeding ι", &by_one, K(1)), ("a spare zero feeding ι", &by_spare, K(1)), ("a one feeding ι, a non-bit", &by_one, K(6))] {
+        let p = pool[xorshift(&mut seed) as usize % pool.len()];
+        assert_eq!(a.kind[p], 1);
+        let wrong = a.evaluate_with(honest, Some((p, delta)));
+        let public = public_of(circuit, &a, &wrong, &c.public);
+        match circuit.check(&wrong, &public) {
+            Err(Failure::Push { position, .. }) => assert_eq!(position as usize, p, "the slot's own formula rejects it"),
+            other => panic!("{name}: {label} at {p}: {other:?}"),
+        }
+        assert!(circuit.check(&wrong, &c.public).is_err());
+    }
+    println!("{name}: a one and a spare zero feeding ι changed, consistent downstream: rejected at the slot");
+}
+
+#[test]
+#[ignore]
+fn audit_v8_constants() {
+    audit_v8("keccak128_rec4");
+    audit_v8("keccak_rec4");
+}
