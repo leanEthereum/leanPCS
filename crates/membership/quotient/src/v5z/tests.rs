@@ -646,8 +646,9 @@ fn unsupported_sizes_are_rejected() {
 }
 
 /// The real membership circuit (`2^22` rows) and a random secret: three true claims, the openings verify, the pole
-/// condition and the index's checks hold. Ignored by default (`cargo test --release -p quotient --lib v5z --
-/// --ignored`).
+/// condition and the index's checks hold; the index commitment and the proof with its openings
+/// ([`super::verifier::digest`]) are pinned, so that a change to how the prover computes cannot change a byte of the
+/// real proof. Ignored by default (`cargo test --release -p quotient --lib v5z -- --ignored`).
 #[test]
 #[ignore = "the real circuit: cargo test --release -p quotient --lib v5z -- --ignored"]
 fn completeness_on_membership() {
@@ -668,6 +669,19 @@ fn completeness_on_membership() {
     let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed(&mut rng));
     assert_eq!(truth(&index, &proved), [true; 3]);
     let openings = open(proved.tables, &proved.claims, &index);
+    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let ood = commitment.ood;
+    println!("index root {}, ood {:016x} {:016x} {:016x}", hex(&commitment.root), ood.c0, ood.c1, ood.c2);
+    println!("proof digest {}", hex(&super::verifier::digest(&proved.proof, &openings)));
+    assert_eq!(
+        (hex(&commitment.root), [ood.c0, ood.c1, ood.c2]),
+        (
+            "225e8072be9bfeb7e399e248a023015f715db8e4ff2f6bc86768ba10eb4dce35aac15092b7d29ba2".to_string(),
+            [0x8173579fc03c97dc, 0x43ead077457b8595, 0x9bed8323b09b67e3]
+        ),
+        "the index commitment"
+    );
+    assert_eq!(hex(&super::verifier::digest(&proved.proof, &openings)), "ee3f617911c3cd18525d2851c31ae4214c3eb4dc68a806a5cdfffc42ea219422", "the proof");
     assert_eq!(
         verify_openings(
             half.log_rows,
