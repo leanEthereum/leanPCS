@@ -438,15 +438,15 @@ theorem streamW_witness {r : Recorded} (hc : c.Checked r) (hs : s.length = r.gra
 
 /-- **A zero port carries `RecGraph`'s value of one of π1's zero checks**, on any witness satisfying the circuit
 (`compile_sound_zero_rg`'s, from `Satisfied`). -/
-theorem zero_port_sat {g : RecGraph.Graph} {rootsAt : List ℕ} {iv : List UInt8} {hashed : List ℕ}
-    (hc : compile (ofRG g rootsAt iv hashed) = .ok c) {w : ℕ → K} (hw : c.circuit.Satisfied w) {J : ℕ}
+theorem zero_port_sat {g : RecGraph.Graph} {rootsAt : List ℕ} {iv : List UInt8} {hashed : List ℕ} {lw : ℕ}
+    (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) {w : ℕ → K} (hw : c.circuit.Satisfied w) {J : ℕ}
     (hJ : J < c.circuit.ports.size) (hsrc : (c.circuit.ports.getD J default).source = .zero)
     (hcz : c.claimZeros ≤ c.zeroIndex J) :
-    zeroOrig c (ofRG g rootsAt iv hashed) (c.zeroIndex J - c.claimZeros) ∈ g.zero ∧
+    zeroOrig c (ofRG g rootsAt iv hashed lw) (c.zeroIndex J - c.claimZeros) ∈ g.zero ∧
       c.circuit.portLimbs w J = limbsL (RecGraph.valE
-        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed) w)) (zeroOrig c (ofRG g rootsAt iv hashed) (c.zeroIndex J - c.claimZeros))) := by
+        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed lw) w)) (zeroOrig c (ofRG g rootsAt iv hashed lw) (c.zeroIndex J - c.claimZeros))) := by
   have hchk := checked_of_compile hc
-  set r := ofRG g rootsAt iv hashed
+  set r := ofRG g rootsAt iv hashed lw
   have hzero : c.zero = r.graph.zero.map (fun id => c.map.getD id 0) := (graphOk_parts hchk.graph).2.1
   have hso := allBelow_spec hchk.sources J hJ
   simp only [hsrc, decide_eq_true_eq] at hso

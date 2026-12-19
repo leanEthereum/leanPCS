@@ -67,19 +67,19 @@ def zeroOrig (c : Compiled) (r : Recorded) (m : ℕ) : ℕ :=
 
 /-- **The zero ports carry `RecGraph`'s values of π1's zero checks** (over Keccak-f[1600]), given the named
 obligation `ExpandFaithful`. -/
-theorem compile_sound_zero {g : RecGraph.Graph} {rootsAt : List ℕ} {iv : List UInt8} {hashed : List ℕ} {c : Compiled}
-    (hc : compile (ofRG g rootsAt iv hashed) = .ok c) {pub : ℕ → List F192} {w : ℕ → K}
+theorem compile_sound_zero {g : RecGraph.Graph} {rootsAt : List ℕ} {iv : List UInt8} {hashed : List ℕ} {lw : ℕ} {c : Compiled}
+    (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) {pub : ℕ → List F192} {w : ℕ → K}
     (hw : c.circuit.toPiop.Satisfies pub (emb w)) (hz : ∀ id ∈ g.zero, id < g.nodes.size)
-    (hE : ExpandFaithful g c (ofRG g rootsAt iv hashed)) :
+    (hE : ExpandFaithful g c (ofRG g rootsAt iv hashed lw)) :
     ∀ J < c.circuit.ports.size, (c.circuit.ports.getD J default).source = .zero → c.claimZeros ≤ c.zeroIndex J →
       c.circuit.portLimbs w J = Compiled.limbsL (RecGraph.valE
-        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed) w)) (zeroOrig c (ofRG g rootsAt iv hashed) (c.zeroIndex J - c.claimZeros))) := by
+        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed lw) w)) (zeroOrig c (ofRG g rootsAt iv hashed lw) (c.zeroIndex J - c.claimZeros))) := by
   intro J hJ hsrc hcz
   have hchk := Compiled.checked_of_compile hc
   rw [compile_sound hc hw J hJ, Compiled.portMeaning, hsrc]
   simp only
   rw [if_neg (by omega)]
-  set r := ofRG g rootsAt iv hashed
+  set r := ofRG g rootsAt iv hashed lw
   have hzero : c.zero = r.graph.zero.map (fun id => c.map.getD id 0) := (Compiled.graphOk_parts hchk.graph).2.1
   have hso := allBelow_spec hchk.sources J hJ
   simp only [hsrc, decide_eq_true_eq] at hso

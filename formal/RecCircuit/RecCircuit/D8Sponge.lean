@@ -23,37 +23,6 @@ theorem lastPlanes_pos8 {t : Keccak8T} (h : X.keccakOk8 t = true) : 1 ≤ t.last
   simp only [Bool.and_eq_true, Bool.and_assoc] at h
   simpa using h.1
 
-section
-variable (X)
-
-/-- **A sponge's blocks**: block 0's input is the padded message's bits and zeros, a later block's the state before XOR
-its bits (passed through for a zero bit, through a fresh one for a one); every block but the last a whole permutation,
-the last making the planes of the lanes read; the output the last state's first `64 · lanes` bits, the digest its
-first 256. -/
-def spongeOk8 (keccaks : Array Keccak8T) (s : SpongeT) : Bool :=
-  let blocks := s.message.size / 1088 + 1
-  let inst := fun (b : ℕ) => keccaks.getD (s.perms.getD b 0) default
-  let inp := fun (b i : ℕ) => ((inst b).a.getD 0 #[]).getD i NONE
-  let out := fun (b i : ℕ) => ((inst b).a.getD 24 #[]).getD i NONE
-  s.perms.size == blocks && s.perms.all (· < keccaks.size) &&
-  allBelow 1600 (fun i => X.inOk (if i < 1088 then padBitOf s.message i else .zero) (inp 0 i)) &&
-  allBelow blocks (fun b => b == 0 || allBelow 1600 (fun i =>
-    let x := inp b i
-    let prev := out (b - 1) i
-    if 1088 ≤ i then x == prev
-    else match padBitOf s.message (b * 1088 + i) with
-      | .zero => x == prev
-      | .v u => X.xorOk x prev u
-      | .one =>
-        let o := X.cellAt (X.rowStart (X.prod x) + X.role x + 1)
-        X.xorOk x prev o && X.constOk o 1)) &&
-  s.digest.size == 256 && allBelow 256 (fun k => s.digest.getD k NONE == out (blocks - 1) k) &&
-  allBelow blocks (fun b => b + 1 == blocks || (inst b).lastPlanes == 5) &&
-  (4 ≤ s.lanes && s.lanes ≤ 17 && s.lanes ≤ 5 * (inst (blocks - 1)).lastPlanes) &&
-  s.out.size == 64 * s.lanes && allBelow (64 * s.lanes) (fun k => s.out.getD k NONE == out (blocks - 1) k)
-
-
-end
 
 /-- **A checked sponge computes Keccak-256's sponge on its message, bit by bit**: its output's bit `k < 64 · lanes`
 is bit `k` of the last block's state (and so its digest's). -/
@@ -166,6 +135,26 @@ theorem sponge_digest8 (G : X.Good w) {keccaks : Array Keccak8T} (hk : ∀ t ∈
     ∀ k < 256, X.val w (s.digest.getD k NONE) = ofBool (keccak256Bits mb s.message.size k) :=
   (sponge_out8 G hk h hm).1
 
+
+/-- **A checked sponge, over D16v's or D8t's Keccak-f, computes Keccak-256's sponge bit by bit** (`compile`'s check). -/
+theorem sponge_out_any (G : X.Good w) {keccaks : Array KeccakT} {keccaks8 : Array Keccak8T}
+    (hk : ∀ t ∈ keccaks, X.keccakOk t = true) (hk8 : ∀ t ∈ keccaks8, X.keccakOk8 t = true)
+    {s : SpongeT} (h : X.spongeOk keccaks s = true ∨ X.spongeOk8 keccaks8 s = true) {mb : ℕ → Bool}
+    (hm : MsgOk X w s.message mb) :
+    (∀ k < 256, X.val w (s.digest.getD k NONE) = ofBool (keccak256Bits mb s.message.size k)) ∧
+    s.out.size = 64 * s.lanes ∧ s.lanes ≤ 17 ∧
+    ∀ k < 64 * s.lanes, X.val w (s.out.getD k NONE) =
+      ofBool (spongeState mb s.message.size (s.message.size / 1088) (k / 64) (k % 64)) := by
+  rcases h with h | h
+  · exact sponge_out G hk h hm
+  · exact sponge_out8 G hk8 h hm
+
+theorem sponge_digest_any (G : X.Good w) {keccaks : Array KeccakT} {keccaks8 : Array Keccak8T}
+    (hk : ∀ t ∈ keccaks, X.keccakOk t = true) (hk8 : ∀ t ∈ keccaks8, X.keccakOk8 t = true)
+    {s : SpongeT} (h : X.spongeOk keccaks s = true ∨ X.spongeOk8 keccaks8 s = true) {mb : ℕ → Bool}
+    (hm : MsgOk X w s.message mb) :
+    ∀ k < 256, X.val w (s.digest.getD k NONE) = ofBool (keccak256Bits mb s.message.size k) :=
+  (sponge_out_any G hk hk8 h hm).1
 
 /-- **What a run of the D8t sponge builder gives**: if the transcribed builder ran (`keccak256Lanes8`, …) and the checker
 accepted every recorded instance and sponge (`compile`'s checks, as `Decode.lean` reads them for D16v), then on a

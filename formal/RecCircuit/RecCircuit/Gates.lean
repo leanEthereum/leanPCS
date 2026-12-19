@@ -95,6 +95,13 @@ theorem copy_val (G : X.Good w) {v c : ℕ} (h : X.copyOk v c = true) : X.val w 
   simp only [copyOk, Bool.and_eq_true, decide_eq_true_eq] at h
   rw [G.gate h.2, eval_copy, add_zero, cellVal_cons_self]
 
+theorem eval_copyFwdPoly (r : ℕ) (f : ℕ → K) : (copyFwdPoly r).eval f = f (r + 1) := by
+  simp [Poly.eval_eq, copyFwdPoly, one_eq]
+
+theorem copyFwd_val (G : X.Good w) {v c : ℕ} (h : X.copyFwdOk v c = true) : X.val w c = X.val w v := by
+  unfold copyFwdOk at h
+  rw [G.gate h, eval_copyFwdPoly, add_zero, cellVal_cons_self]
+
 theorem xor_val (G : X.Good w) {x a b : ℕ} (h : X.xorOk x a b = true) : X.val w x = X.val w a + X.val w b := by
   rw [G.gate h, eval_xor, add_zero, cellVal_cons_self, cellVal_cons_ne _ _ (by omega), cellVal_cons_self]
 
