@@ -8,7 +8,7 @@
 //! - [`circuit`]: the circuit relabelled on the half domain, its padding rows, the pins, `Z_{R'}`, and the pole
 //!   condition ([`circuit::pole_condition_holds`], [`crate::half::peel`]).
 //! - [`index`]: what is precomputed once a circuit (the wiring `σ_u, σ_v`, its commitment, `σ` on the quotient's
-//!   coset, the coefficients the `b` correction adds, `Z'/Z_{P'}` on the coset).
+//!   coset, the scalars the `b` correction needs, `Z'/Z_{P'}` on the coset).
 //! - [`layout`]: `W`'s masked layout and `T`'s kernel layout, their masks drawn from a CSPRNG.
 //! - [`prover`]: the prover; [`verifier`]: the reduction to three claims ([`verifier::reduce`], generic in its
 //!   scalar), the claims and their openings.

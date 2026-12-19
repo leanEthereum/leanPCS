@@ -81,7 +81,7 @@ pub const VERIFIED: [u8; 32] = {
     word
 };
 
-/// The proof's scalars that are not roots' halves: the two out-of-domain answers and the six revealed values.
+/// The proof's scalars that are not roots' halves: the two out-of-domain answers and the five revealed values (v5c: `X`, `C`, `S`, `next_u`, `next_v`).
 pub const INPUTS: usize = stream::LEN - 4;
 
 /// The verifying calldata's length: the statement, two roots, the other scalars, the frame's index.

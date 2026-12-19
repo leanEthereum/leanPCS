@@ -207,7 +207,7 @@ figures are measured on `night-opt` `fec7c861` (h4, `gas_report`, `real_gas`, 20
 | With the frame and the PCS gas | **35,776** (1 + 40 B a claim: 121 B, 8,000; floor-bound: 64 · (313 + 121) + 8,000; standard 31,152) | **50,552** (1 + 40 B a claim, `K320` payloads: 241 B; `pcs_gas` 11,000; floor-bound: 64 · (377 + 241) + 11,000; standard about 42.8K, 42,772 on `real_gas`'s sample calldata) |
 | Deployment | 4,912 B of code, 1,159,671 gas | one contract, 9,936 B of code (10,250 B at 400 signatures) |
 
-- Membership verifier: openings 424.0 / 386.7 / 474.5 KiB (the witness's, the circuit's and `T`'s, leanPCS's bytes;
+- Membership verifier: openings 421.8 / 386.4 / 476.4 KiB (the bench's pinned proof) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:
   `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md),
   "v5c on leanPCS"); v5z's and the superseded protocols' figures: [`docs/HISTORY.md`](docs/HISTORY.md).

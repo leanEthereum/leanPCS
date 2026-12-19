@@ -7,7 +7,7 @@
 //!    one inverse a point, Montgomery's trick), its coefficients.
 //! 3. `q` on the quotient's coset's two halves (the identity of [`super`], the gate and the pins with `Y^3`), its
 //!    coefficients (degree `< 2n'`); the `b` correction (`V5.md` §2): `b = q_{n'} / ((D_u D_v)_{n'} + c_u c_v)`,
-//!    `q += b D_u D_v` from the index's `E_k`, so `q = A_0 + ζ A_1` (`ζ = Z' y`, `A_1 = Q_h / y`), and `P = y h + ζ b`
+//!    `q += b D_u D_v` made on `q`'s values before their interpolation (the index keeps no `E_k`), so `q = A_0 + ζ A_1` (`ζ = Z' y`, `A_1 = Q_h / y`), and `P = y h + ζ b`
 //!    (`B_0 = y h`, `B_1 = b`).
 //! 4. `T` in the kernel layout with partner lanes (`2^(m+4)` fresh words: `A_0`, `A_1`, `B_0` written into their runs
 //!    as they are made, [`layout::data_columns`], then the masks, [`layout::kernel_masks`]), committed.
