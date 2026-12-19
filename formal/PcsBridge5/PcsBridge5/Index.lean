@@ -6,14 +6,14 @@ import PcsBridge5.Read
 # The index, read as `Kc5`'s
 
 The setup commits `halfCircuit22.wiringTable5` (`wiringCol5`, `24` variables): `σ_u`'s novel-basis coefficients over
-`T' = span(β₀ … β₂₂)` (`coefficients 23 0` of the values `halfLabel (σ(2p))` at the positions `p < 2^23`), then
-`σ_v`'s (the cells `2p + 1`). Read through its last coordinate (`suTab`, `svTab`), each is the `K[X]` polynomial
+`T' = span(β₀ … β₂₂)` (`coefficients 23 0` of the values `halfLabel (σ(cellAt p 0))` at the positions `p < 2^23`), then
+`σ_v`'s (the cells `cellAt (p ^^^ 1) 1`: the `ṽ`-cell at `y + 1`, v5c's copy slot). Read through its last coordinate (`suTab`, `svTab`), each is the `K[X]` polynomial
 whose value at the position `B(p)` is the label of the successor of the `ũ`-cell (`ṽ`-cell) there
 (`Bridge.Ntt.tablePoly_coefficients` on the statement's Cantor basis):
 
 * `su_eval_point`, `sv_eval_point`: the two polynomials at `B(p)`;
 * **`index5 : Kc5.Index deployedParams5`** with `σ_u = tablePoly suTab`, `σ_v = tablePoly svTab` (`hu`, `hv`: the
-  positions `y_r + j` are `B(2 rowIdx r + j)`, the cells `4 rowIdx r + 2j (+1)` are `2p (+1)`, and the padded σ there
+  positions `y_r + j` are `B(2 rowIdx r + j)`, the cells `cellAt p 0`, `cellAt (p ^^^ 1) 1` are `Kc5.uCell`, `Kc5.vCell`, and the padded σ there
   is `deployedParams5`'s, `idx_sigma5`).
 -/
 
@@ -48,14 +48,14 @@ theorem sigmaVals_snd_size_of : c.sigmaVals.2.size = 2 ^ 23 := by
   rw [hc, Array.size_ofFn]; norm_num
 
 theorem sigmaVals_fst_getD_of {p : ℕ} (hp : p < 2 ^ 23) :
-    c.sigmaVals.1.getD p 0 = PcsQuotient5.halfLabel (c.sigma.getD (2 * p) 0) (2 ^ 24) := by
+    c.sigmaVals.1.getD p 0 = PcsQuotient5.halfLabel (c.sigma.getD (PcsQuotient5.cellAt p 0) 0) (2 ^ 24) := by
   unfold PcsQuotient5.HalfCircuit.sigmaVals
   rw [hc]
   have hp' : p < 2 ^ 24 / 2 := by norm_num; omega
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hp', Option.getD_some]
 
 theorem sigmaVals_snd_getD_of {p : ℕ} (hp : p < 2 ^ 23) :
-    c.sigmaVals.2.getD p 0 = PcsQuotient5.halfLabel (c.sigma.getD (2 * p + 1) 0) (2 ^ 24) := by
+    c.sigmaVals.2.getD p 0 = PcsQuotient5.halfLabel (c.sigma.getD (PcsQuotient5.cellAt (p ^^^ 1) 1) 0) (2 ^ 24) := by
   unfold PcsQuotient5.HalfCircuit.sigmaVals
   rw [hc]
   have hp' : p < 2 ^ 24 / 2 := by norm_num; omega
@@ -67,12 +67,13 @@ theorem sigmaVals_fst_size : halfCircuit22.sigmaVals.1.size = 2 ^ 23 := sigmaVal
 theorem sigmaVals_snd_size : halfCircuit22.sigmaVals.2.size = 2 ^ 23 := sigmaVals_snd_size_of _ cellVars22
 
 theorem sigmaVals_fst_getD {p : ℕ} (hp : p < 2 ^ 23) :
-    halfCircuit22.sigmaVals.1.getD p 0 = PcsQuotient5.halfLabel (halfCircuit22.sigma.getD (2 * p) 0) (2 ^ 24) :=
+    halfCircuit22.sigmaVals.1.getD p 0 =
+      PcsQuotient5.halfLabel (halfCircuit22.sigma.getD (PcsQuotient5.cellAt p 0) 0) (2 ^ 24) :=
   sigmaVals_fst_getD_of _ cellVars22 hp
 
 theorem sigmaVals_snd_getD {p : ℕ} (hp : p < 2 ^ 23) :
     halfCircuit22.sigmaVals.2.getD p 0 =
-      PcsQuotient5.halfLabel (halfCircuit22.sigma.getD (2 * p + 1) 0) (2 ^ 24) :=
+      PcsQuotient5.halfLabel (halfCircuit22.sigma.getD (PcsQuotient5.cellAt (p ^^^ 1) 1) 0) (2 ^ 24) :=
   sigmaVals_snd_getD_of _ cellVars22 hp
 
 /-- A half circuit's wiring table is `σ_u`'s coefficients, then `σ_v`'s. -/
@@ -134,7 +135,7 @@ theorem svTab_funext : svTab = fun b : Fin 23 → Bool => (coefficients 23 0 hal
 
 theorem su_eval_point {p : ℕ} (hp : p < 2 ^ 23) :
     (tablePoly suTab).eval (point p) =
-      PcsQuotient5.halfLabel (halfCircuit22.sigma.getD (2 * p) 0) (2 ^ 24) := by
+      PcsQuotient5.halfLabel (halfCircuit22.sigma.getD (PcsQuotient5.cellAt p 0) 0) (2 ^ 24) := by
   have h := Bridge.Ntt.tablePoly_coefficients cantor23 (by unfold basisSize; norm_num) 0
     halfCircuit22.sigmaVals.1 sigmaVals_fst_size hp
   rw [zero_add, ← suTab_funext] at h
@@ -142,7 +143,7 @@ theorem su_eval_point {p : ℕ} (hp : p < 2 ^ 23) :
 
 theorem sv_eval_point {p : ℕ} (hp : p < 2 ^ 23) :
     (tablePoly svTab).eval (point p) =
-      PcsQuotient5.halfLabel (halfCircuit22.sigma.getD (2 * p + 1) 0) (2 ^ 24) := by
+      PcsQuotient5.halfLabel (halfCircuit22.sigma.getD (PcsQuotient5.cellAt (p ^^^ 1) 1) 0) (2 ^ 24) := by
   have h := Bridge.Ntt.tablePoly_coefficients cantor23 (by unfold basisSize; norm_num) 0
     halfCircuit22.sigmaVals.2 sigmaVals_snd_size hp
   rw [zero_add, ← svTab_funext] at h
@@ -177,25 +178,41 @@ theorem rowIdx_lt' (r : Kc5Deployed.R5) (j : Fin 2) : 2 * Kc5Deployed.rowIdx r +
   have := j.isLt
   omega
 
+theorem xor_one_even (k : ℕ) : (2 * k) ^^^ 1 = 2 * k + 1 := by
+  apply Nat.eq_of_testBit_eq; intro i
+  rcases i with _ | i
+  · simp
+  · simp [Nat.testBit_succ, Nat.add_comm, Nat.add_div]
+
+theorem xor_one_odd (k : ℕ) : (2 * k + 1) ^^^ 1 = 2 * k := by
+  rw [← xor_one_even k, Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
+
 /-- `σ_u` at the position of the `ũ`-cell `(r, j)`: its successor's label. -/
 theorem hu5 (r : Kc5Deployed.R5) (j : Fin 2) :
     (tablePoly suTab).eval ((r : K) + if j = 0 then 0 else 1) =
-      Kc5Circuit.halfLabel (Kc5Deployed.idx (Kc5Deployed.sigma5 (r, if j = 0 then 0 else 2))) := by
+      Kc5Circuit.halfLabel (Kc5Deployed.idx (Kc5Deployed.sigma5 (r, if j = 0 then 0 else 3))) := by
   rw [pos_eq, su_eval_point (rowIdx_lt' r j), Kc5Deployed.idx_sigma5]
-  have he : Kc5Deployed.idx (r, if j = 0 then (0 : Fin 4) else 2) = 2 * (2 * Kc5Deployed.rowIdx r + j) := by
+  have he : Kc5Deployed.idx (r, if j = 0 then (0 : Fin 4) else 3) = PcsQuotient5.cellAt (2 * Kc5Deployed.rowIdx r + j) 0 := by
     rw [Kc5Deployed.idx_eq]
-    fin_cases j <;> simp <;> ring
-  rw [he, sigma_label (by have := rowIdx_lt' r j; omega)]
+    fin_cases j <;> simp [PcsQuotient5.cellAt] <;> omega
+  rw [he, sigma_label (by have := rowIdx_lt' r j; unfold PcsQuotient5.cellAt; omega)]
 
 /-- `σ_v` at the position of the `ṽ`-cell `(r, j)`: its successor's label. -/
 theorem hv5 (r : Kc5Deployed.R5) (j : Fin 2) :
     (tablePoly svTab).eval ((r : K) + if j = 0 then 0 else 1) =
-      Kc5Circuit.halfLabel (Kc5Deployed.idx (Kc5Deployed.sigma5 (r, if j = 0 then 1 else 3))) := by
+      Kc5Circuit.halfLabel (Kc5Deployed.idx (Kc5Deployed.sigma5 (r, if j = 0 then 2 else 1))) := by
   rw [pos_eq, sv_eval_point (rowIdx_lt' r j), Kc5Deployed.idx_sigma5]
-  have he : Kc5Deployed.idx (r, if j = 0 then (1 : Fin 4) else 3) = 2 * (2 * Kc5Deployed.rowIdx r + j) + 1 := by
+  have he : Kc5Deployed.idx (r, if j = 0 then (2 : Fin 4) else 1) =
+      PcsQuotient5.cellAt ((2 * Kc5Deployed.rowIdx r + j) ^^^ 1) 1 := by
     rw [Kc5Deployed.idx_eq]
-    fin_cases j <;> simp <;> ring
-  rw [he, sigma_label (by have := rowIdx_lt' r j; omega)]
+    fin_cases j
+    · simp [PcsQuotient5.cellAt, xor_one_even]; omega
+    · simp [PcsQuotient5.cellAt, xor_one_odd]; omega
+  rw [he, sigma_label (by
+    have := rowIdx_lt' r j
+    fin_cases j
+    · simp [PcsQuotient5.cellAt, xor_one_even]; omega
+    · simp [PcsQuotient5.cellAt, xor_one_odd]; omega)]
 
 theorem index5_hu (r : deployedParams5.R') (j : Fin 2) :
     (tablePoly suTab).eval (Kc5.pos deployedParams5 r j) =
