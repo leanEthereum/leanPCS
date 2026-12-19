@@ -203,3 +203,50 @@ included: the port groups' `Δ`, `Φ` and `R` fraction gone), claims 3,585 (thre
 claims 2,514, fold 2,246, inversion 1,208, public side 544 (`c(α)`, as `Φ` was). At 400 signatures the standard rate
 binds (305 pairs): the pairs' indicators are the lever there (`fable-ideas.md` §5), not this protocol.
 
+## 5. Prover time and memory (measured)
+
+The pipeline (`tests/pipeline.rs`: trace of 128 signatures → π1-rec4 and its openings → π2's witness, proof and
+openings), 8 threads, one run = 3 warm passes (median), runs interleaved base / π2v7, under the hosts' bench locks. Base
+= `night-opt` `6fbd6a5a`; π2v7 = `c7e094aa` (`Q`'s leading `11 N` words held). Low = the pipeline's default
+(`prover::Memory::Low`), Fast = `PIPELINE_FAST`. Phases: π1 / π1's openings / π2's witness / π2's proof / π2's openings.
+
+**h2** (Intel Core Ultra 7 265, AVX2 + GFNI + 256-bit VPCLMULQDQ, 8 P-cores `taskset -c 0-7`, `-C target-cpu=native`):
+
+| | base | π2v7 | Δ |
+|---|---:|---:|---:|
+| Low: total (3 runs) | 5.257 / 5.331 / 5.323 s | **4.381 / 4.358 / 4.381 s** | **−0.94 s (−17.7%)** |
+| Low: phases (a run) | 1.72 / 0.45 / 0.02 / 1.72 / 1.44 | 1.71 / 0.45 / 0.02 / 1.44 / 0.77 | π2 −0.28, openings −0.67 |
+| Low: live peak / warm RSS | 5.77 GB / 7.7–8.4 GB | **5.23 GB** / 6.4–7.9 GB | −0.54 GB live |
+| Fast: total (`c7e094aa`; 3 runs of `f44a9425` before: 4.047 / 4.056 / 3.965 against 4.744 / 4.762 / 4.764) | 4.656 s | **3.934 s** | −0.72 s (−15.5%) |
+| Fast: live peak / warm RSS | 9.53 / 13.25 GB | 8.49 / 9.5 GB | −1.04 GB live |
+
+**h3** (AMD EPYC 9355P, AVX-512, `taskset -c 0-7`; binaries built on h5 with `AGENTS.md`'s Zen 5 flags):
+
+| | base | π2v7 | Δ |
+|---|---:|---:|---:|
+| Low: total (3 runs) | 2.669 / 2.675 / 2.661 s | **2.193 / 2.202 / 2.198 s** | **−0.47 s (−17.7%)** |
+| Low: phases | 0.88 / 0.22 / 0.01 / 0.86 / 0.71 | 0.88 / 0.22 / 0.01 / 0.73 / 0.37 | π2 −0.13, openings −0.34 |
+| Low: live peak by phase (π1, π2's proof, π2's openings) | 5.23 / 4.85 / 5.76 GB | 5.23 / **4.04** / **4.89** GB | π2's peak −0.87 GB |
+| Fast: total (2 runs) | 2.402 / 2.418 s | **2.039 / 2.042 s** | −0.37 s (−15%) |
+| Fast: live peak / warm RSS | 9.52 / 13.25 GB | 8.48 / 11.5–11.9 GB | −1.04 GB live |
+
+Where π2's time went (h5, 8 threads, `PI2_PROFILE=1`, Fast): `Q`'s commitment 0.31 s (36 nonzero lanes of 64, its
+leaves' 20 zero lanes a SHAKE block from a precomputed state; 0.34 s with `12 N` words held), `q` on `D` 0.27 s (`w`,
+`h` on `D` 0.07, numerators 0.15, coefficients 0.04: no `P` transform, no `q_P` column, no `Φ`), `h` on `V` 0.07 s;
+openings: `Q` 0.27 s (one claim, where π2v5 batched two), setup 0.05, `W` 0.03.
+
+**Memory.** With π2's peak down to 4.04 / 4.89 GB (proof / openings, Low), the pipeline's live peak is now π1's phase
+(5.23 GB, unchanged: π1's prover). Reaching 4 GiB needs π1's prover (Flock's witness, `rprov.md` §1.3) and about 0.6
+GB more off π2's openings (`Q`'s 1.48 GB stack, its 0.67 GB tree, the level-1 message): not attempted here.
+
+## 6. `κ`'s removal: not done (why)
+
+Sending `κ(t)` costs 24 B (1,536 gas at the floor). It cannot be dropped inside the PIOP: the verifier needs `σ(t)` and
+`κ(t)` apart (`σ(t)` enters the claim on `Q`'s point through `c_h`, `κ(t)` its value), and any claim's value is a
+number the contract must compute, so a setup claim on a fixed combination of the two still needs one sent value per
+unknown. Removing `κ` means a setup without constants: the circuit's constants (ι's round-constant bits, the sponges'
+padding and capacity words) as role variants on cosets periodic across permutations (about 86 more pairs, at about 76
+gas a pair: +6.5K execution, which makes the standard side bind near 63.5K at 128 signatures: −0.9K at best, and +5K
+at 400) or as public terms of `c(α)` (thousands of fractions). It is a circuit-layout change (`rd8t`'s ground), worth
+revisiting with aligned regions (`fable-ideas.md` §5), where role cosets periodic across permutations come with the
+layout.
