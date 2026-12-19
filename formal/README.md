@@ -342,8 +342,8 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
   own slot, 2 positions a bit instead of 4) is one more formula-set and its selector pairs; (b) `K320` payloads
   (`Sponge::k320`: two Keccak-256 sharing the claim's whole blocks, the second reading `copies` of the shared state) and
   five-limb `claimHash` ports (`PAYLOAD_WORDS`, `Source::ClaimHash` limbs at tags `4 + 5i ..`) in place of one Keccak-256 and four
-  limbs (`Compile.lean`'s claims loop, `limbs4`); the 40-byte root of π1's claims is already in the encoding length
-  `8 * (82 + 24 n)`? (to be checked against `claim_len(n)`). Porting (b) touches `Templates.keccak256Lanes` (a state-sharing
+  limbs (`Compile.lean`'s claims loop, `limbs4`); also the claim encoding itself is version 1's (a 32-byte root, length `8 * (82 + 24 n)` in
+  `Compile.lean`) against leanPCS's 40-byte root (`pcs_claim::lean_pcs::claim_len(n)`). Porting (b) touches `Templates.keccak256Lanes` (a state-sharing
   `absorb`), `Sponge.lean`'s `sponge_out`/`sponge_digest` (a K320 record: two chained sponges), `ClaimHash.lean`'s `claimHash_port`
   (Keccak-256 of the encoding becomes `K320`), and downstream the four-limb views (`ViewDefs`, `Facts`, `FsDefs*8`'s
   `length_claimHash = 32`, `Pi2Witness`); (a) touches `Check`'s region checks and the XOR lemmas of `Gates`. None of it was
