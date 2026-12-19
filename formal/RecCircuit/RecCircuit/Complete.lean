@@ -99,7 +99,7 @@ theorem witness_of {q v : ℕ} (h : c.pullArr.getD q NONE = v) (hv : v ≠ NONE)
 theorem witness_none {q : ℕ} (h : c.pullArr.getD q NONE = NONE) : c.witness input s q = 0 := by
   unfold witness; rw [if_pos h]
 
-theorem Poly.eval_zero' (p : Poly) : p.eval (fun _ => 0) = 0 := by
+theorem Poly.eval_zero' (p : Poly) : p.eval (fun _ => 0) = p.constant := by
   unfold Poly.eval
   have h1 : ∀ (L : List (ℕ × K)) (a : K), L.foldl (fun acc t => acc + t.2 * (fun _ => (0 : K)) t.1) a = a := by
     intro L; induction L with
@@ -143,11 +143,12 @@ theorem push_witness {r : Recorded} (hc : c.Checked r) {i : ℕ} (hi : i < c.cir
     by_cases hv : c.prodArr.getD i NONE = NONE
     · rw [if_pos (by simpa using hv)] at hs
       simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hs
-      obtain ⟨⟨⟨hsig, hpl⟩, hk0⟩, hreads⟩ := hs
+      obtain ⟨⟨⟨⟨hsig, hpl⟩, hk0⟩, hreads⟩, hconst⟩ := hs
+      have hconst' : p.constant = 0 := by simpa using hconst
       rw [hsig, hk0, add_zero, witness_none hpl]
       refine ⟨hi, ?_⟩
       rw [Poly.eval_congr p (f := c.circuit.cells (c.witness input s) i) (g := fun _ => 0)
-        (fun cl hcl => witness_none (hreads cl hcl)), Poly.eval_zero']
+        (fun cl hcl => witness_none (hreads cl hcl)), Poly.eval_zero', hconst']
     · rw [if_neg (by simpa using hv)] at hs
       set v := c.prodArr.getD i NONE with hvdef
       simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hs

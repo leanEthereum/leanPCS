@@ -525,6 +525,8 @@ def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := 
     | .narrow _ => true
     | _ => false
   modify fun s => { s with calls := circuitCalls, hashed := hashedClaims, narrow := narrow }
+  -- The `one` region's rows filled to a power of two (`Sponge::close_fused`'s `Constants::close`): rows of 8 only.
+  closeOnes
   let (circuit, view) ← finish
   need (circuit.logN ≤ FIT_LOG_N) s!"π2's circuit does not fit 2^{FIT_LOG_N} positions: 2^{circuit.logN}"
   let st ← get
