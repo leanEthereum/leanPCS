@@ -18,8 +18,22 @@ pub fn pair(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
     keccak256(&[*left, *right].concat())
 }
 
+/// The bytes of a proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
+/// EIP draft's `k = 32`). The one constant to change for another key length.
+pub const KEY_BYTES: usize = 32;
+
+/// Where the resolved claim's message starts: after `k`, `m` and the key.
+pub const MSG_AT: usize = 2 + KEY_BYTES;
+
 /// The bytes of a membership proof frame's resolved claim ([`Statement::resolved_claim`]).
-pub const RESOLVED_CLAIM_BYTES: usize = 2 + 20 + 64;
+pub const RESOLVED_CLAIM_BYTES: usize = MSG_AT + 64;
+
+/// The key of the PIOP contract at `address`: the address, then zeros (an empty `piop_key`).
+pub fn key_of(address: [u8; 20]) -> [u8; KEY_BYTES] {
+    let mut key = [0; KEY_BYTES];
+    key[..20].copy_from_slice(&address);
+    key
+}
 
 /// The public values: `y` and the Merkle root, and the PIOP contract the proof is for (the key of its leanPCS proof
 /// frame, `docs/night/eipfaithful.md`), whose transcript absorbs the frame's resolved claim.
@@ -27,8 +41,8 @@ pub const RESOLVED_CLAIM_BYTES: usize = 2 + 20 + 64;
 pub struct Statement {
     pub y: [u8; 32],
     pub root: [u8; 32],
-    /// The PIOP contract's address: the proof frame's key (its `piop_key` empty).
-    pub piop: [u8; 20],
+    /// The proof frame's key: the PIOP contract's address, then its `piop_key` (12 zero bytes: none; [`key_of`]).
+    pub piop: [u8; KEY_BYTES],
 }
 
 impl Statement {
@@ -40,12 +54,12 @@ impl Statement {
         msg
     }
 
-    /// The proof frame's resolved claim (the EIP draft's `k || m || key || msg`): `20 || 64 || piop || y || root`.
+    /// The proof frame's resolved claim (the EIP draft's `k || m || key || msg`): `32 || 64 || piop || y || root`.
     pub fn resolved_claim(&self) -> [u8; RESOLVED_CLAIM_BYTES] {
         let mut claim = [0; RESOLVED_CLAIM_BYTES];
-        claim[..2].copy_from_slice(&[20, 64]);
-        claim[2..22].copy_from_slice(&self.piop);
-        claim[22..].copy_from_slice(&self.msg());
+        claim[..2].copy_from_slice(&[KEY_BYTES as u8, 64]);
+        claim[2..MSG_AT].copy_from_slice(&self.piop);
+        claim[MSG_AT..].copy_from_slice(&self.msg());
         claim
     }
 
@@ -69,11 +83,11 @@ impl Secret {
     /// The statement this secret proves, by hashing natively, for no PIOP contract in particular (its `piop` zero:
     /// [`Self::statement_for`] names one).
     pub fn statement(&self) -> Statement {
-        self.statement_for([0; 20])
+        self.statement_for(key_of([0; 20]))
     }
 
-    /// The statement this secret proves, for the PIOP contract at `piop`.
-    pub fn statement_for(&self, piop: [u8; 20]) -> Statement {
+    /// The statement this secret proves, for the PIOP contract whose key is `piop` ([`key_of`] its address).
+    pub fn statement_for(&self, piop: [u8; KEY_BYTES]) -> Statement {
         let leaf = pair(&self.x, &[LEAF_PAD; 32]);
         let root = self.siblings.iter().enumerate().fold(leaf, |node, (i, sibling)| {
             if (self.directions >> i) & 1 == 1 {
