@@ -83,6 +83,7 @@ full-domain protocol (`PROTOCOL.md`) used the same kind of conic for `X, C, V + 
 | floor = gas | 37,312 | **35,776** |
 | code | 4,977 B | 4,904 B |
 | prover, AVX2 (h2, 8 P-cores, `taskset -c 0-7`, x86-64-v3+GFNI+VPCLMUL, medians of 5 interleaved) | 2.313 s | 2.312 s |
+| prover, AVX-512 (h3, 8 cores, `taskset -c 0-7`, medians of 5 interleaved) | 1.039 s | 1.039 s |
 | peak memory | 4.34 GiB | 4.34 GiB |
 
 (h2's load average was 3–4.6 during the A/B from other agents' work outside the lock: the two columns are
@@ -203,6 +204,15 @@ The superseded protocol's shape (one cell a point, one wiring value, the conic o
 +50–70% prover. Not wanted.
 
 ## 5. Next
+
+- **A prover idea the protocol allows (not built, for the prover's owners)**: `W`'s masked layout (`2^26` words for
+  `2^24`) fills the `h = 0` halves and the 32 `a = 1` lanes with uniform words, but Theorem 1's construction
+  (`ZK_PLAIN_WHIR.md` Lemma 3) uses less: the rows need each lane's `h = 0` half of degree `≥ |Q|` only (stage 2
+  interpolates degree `< |Q|`), the out-of-domain answer one more coefficient (stage 3), and `f_1` with its six round
+  polynomials about 6 · 3 `K`-dimensions across the `a = 1` lanes (stage 1: three lanes for `f_1`'s data half, the
+  freedom `N'_α` for the five values of (P)). A layout with short `h = 0` halves (as `T`'s sparse runs) and a few dense
+  `a = 1` lanes, the rest zero, would encode about 35 of 64 lanes and keep zero lanes compact. To prove before use:
+  the theorem for that support (the Lean's `MaskBad` and `MaskKer` hypotheses change).
 
 - The Lean side of v5c (§2.1, §2.2): `Statement5`'s placement and identity, the conic claim, (P5z) with the new owners,
   the anchors, `N2Claims` at the conic point, the one-stage `ε_rev`.
