@@ -67,9 +67,13 @@ fn real(name: &str) -> (vectors::Vector, Recorded, Vec<u8>, [u8; 32]) {
 /// witness may take: one more would be a value no formula constrains.
 const FREE_VALUES: usize = 9;
 
-/// Keccak-f's positions a permutation in D16v (SPEC-REC.md §2.4.1; its `kd` rows as measured by
-/// `circuit::tests::d16_rows_a_permutation`: plane 4's `k4` rows make a fifth of the D values).
-const KECCAK_POSITIONS: usize = 16 * (1536 + 6144 + 160 + 160);
+/// Keccak-f's positions a permutation in D8t (`docs/night/rd8t.md`; `circuit::tests::d8_rows_a_permutation`): 320 Θ
+/// rows and 320 Χ rows a round.
+const KECCAK_POSITIONS: usize = 8 * 24 * 640;
+
+/// The positions a last round's plane not made saves in D8t: its 64 Χ rows, less the 16 `d` rows of four D units that
+/// make the D values those rows held.
+const UNMADE_PLANE_POSITIONS: usize = 8 * (64 - 16);
 
 fn report(name: &str, layout: &str, c: &Compiled) {
     let s = &c.finished.stats;
@@ -135,7 +139,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     let (v, recorded, stream, iv) = real(name);
     let c = compiled_within(&recorded, iv, v.public, &stream, max_positions);
     let s = &c.finished.stats;
-    report(name, "D16v", &c);
+    report(name, "D8t", &c);
     assert_eq!(c.finished.circuit.hashed, hashed, "{name}: the claims hashed in the circuit");
     // The counts: N, the fill, the free values, Keccak-f's positions, a block or two a region.
     assert_eq!(s.log_n, log_n, "{name}: N");
@@ -151,10 +155,10 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
         .filter(|(r, _)| r.starts_with("keccak"))
         .map(|(_, &n)| n)
         .sum();
-    // Every permutation's rows, but the last rounds' planes no lane read needs (D16v: 64 `k1` rows a plane).
+    // Every permutation's rows, but the last rounds' planes no lane read needs.
     assert_eq!(
         keccak << s.log_width,
-        c.permutations * KECCAK_POSITIONS - c.planes_unmade * 64 * 16,
+        c.permutations * KECCAK_POSITIONS - c.planes_unmade * UNMADE_PLANE_POSITIONS,
         "{name}: Keccak-f's positions"
     );
     // At most two blocks a region on average; three where the rows fill `2^L` but for a few (π1-rec3 at 400
@@ -303,23 +307,23 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     s.positions_used
 }
 
-/// π1-rec4 at the reference shape (128 signatures), D16v: `2^24` positions at 98.1% with π1's three claims hashed
-/// (their `K320` payloads).
+/// π1-rec4 at the reference shape (128 signatures), D8t: `2^24` positions at 95.2% with π1's three claims hashed
+/// (their `K320` payloads; D16v: 98.1%).
 #[test]
-fn keccak_rec4_128_d16v() {
+fn keccak_rec4_128_d8t() {
     vectors::deep(|| run("keccak128_rec4", 24, (0.90, 0.99), 1 << 24, &[0, 1, 2]));
 }
 
-/// π1-rec4 at 400 signatures, D16v: `2^24` positions at 99.6% with π1's three claims hashed.
+/// π1-rec4 at 400 signatures, D8t: `2^24` positions at 96.7% with π1's three claims hashed (D16v: 99.6%).
 #[test]
-fn keccak_rec4_400_d16v() {
+fn keccak_rec4_400_d8t() {
     vectors::deep(|| run("keccak_rec4", 24, (0.90, 1.0), 1 << 24, &[0, 1, 2]));
 }
 
 /// π1-rec3 (the Lean's) at the reference shape: `compile::hashed_claims` gives its longer transcript room for `C1`'s
-/// claim alone (94.6%).
+/// claim alone (D16v: 94.6%).
 #[test]
-fn keccak_rec3_128_d16v() {
+fn keccak_rec3_128_d8t() {
     vectors::deep(|| run("keccak128_rec3", 24, (0.90, 0.99), 1 << 24, &[0]));
 }
 
@@ -395,22 +399,26 @@ fn keccak_rec4_128_any_stream() {
     });
 }
 
-/// The main line (every challenge hashed, the batch one variable a round) at 32 signatures, D16v: it does not fit
-/// `2^24` (`2^25` at 53.6%), which is why the recursion proves π1-rec4 (π1-rec3 before it): the compiler refuses it.
+/// The main line (every challenge hashed, the batch one variable a round) at 32 signatures: in D16v it did not fit
+/// `2^24` (`2^25` at 53.6%), which is why the recursion proves π1-rec4 (π1-rec3 before it); D8t's rows fit it in
+/// `2^24`, none of its claims hashed (`compile::hashed_claims`), and its witness holds.
 #[test]
-fn keccak_32_d16v_does_not_fit() {
-    let refused = std::thread::Builder::new()
+fn keccak_32_d8t_fits() {
+    std::thread::Builder::new()
         .stack_size(1 << 30)
         .spawn(|| {
             let v = vectors::committed("keccak");
             let recorded = record_verifier_with(&v.shape, vectors::variant_of(&v.config), &vectors::setup_roots(&v));
-            compiled(&recorded, recorded.iv(&PROGRAM_IV), v.public, &v.calldata[vectors::PI1_STREAM_AT..]);
+            let stream = &v.calldata[vectors::PI1_STREAM_AT..];
+            let c = compiled(&recorded, recorded.iv(&PROGRAM_IV), v.public, stream);
+            report("keccak (main line, 32 signatures)", "D8t", &c);
+            assert_eq!(c.finished.stats.log_n, 24);
+            assert!(c.finished.circuit.hashed.is_empty());
+            assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
         })
         .expect("a thread")
         .join()
-        .expect_err("the compiler refuses the main line");
-    let message = refused.downcast::<String>().expect("a formatted panic");
-    assert!(message.contains("does not fit 2^24 positions: 2^25"), "{message}");
+        .expect("the main line compiles");
 }
 
 /// The budget of π2's circuit before the vectors exist (ignored): π1-rec4's recorded verifier at 128 and 400
@@ -424,7 +432,7 @@ fn keccak_rec4_budget() {
             let stream = leanvm_univariate::contract::sample_stream(recorded.stream_len, 0x5eed);
             let iv = recorded.iv(&PROGRAM_IV);
             let c = compiled(&recorded, iv, [0x5a; 32], &stream);
-            report(&format!("rec4 at {name} signatures (sample stream)"), "D16v", &c);
+            report(&format!("rec4 at {name} signatures (sample stream)"), "D8t", &c);
         }
     });
 }

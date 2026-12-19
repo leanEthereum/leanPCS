@@ -1,5 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The templates on random inputs: every pull equals its push, and the results are the reference's.
+//! The templates on random inputs: every pull equals its push, and the results are the reference's. The sponge's tests
+//! run in rows of 8 (D8t, the compiler's [`LOG_WIDTH`]) and of 16 (D16v).
 
 use leanvm_statement::field::K;
 use leanvm_statement::transcript::keccak256;
@@ -26,9 +27,12 @@ fn no_public() -> PublicInputs {
     }
 }
 
-/// Hash `messages` with free bits on D16v; returns the finished layout and each digest's values.
-fn hash_all(messages: &[Vec<u8>]) -> (Finished, Vec<Vec<Value>>) {
-    let mut b = Builder::new(LOG_WIDTH);
+/// The rows' widths the templates are tested in: D8t's (the compiler's), D16v's.
+const WIDTHS: [u8; 2] = [LOG_WIDTH, 4];
+
+/// Hash `messages` with free bits in rows of `2^log_width`; returns the finished layout and each digest's values.
+fn hash_all(messages: &[Vec<u8>], log_width: u8) -> (Finished, Vec<Vec<Value>>) {
+    let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
     let mut bools = Bools::new(&mut b);
     let mut digests = Vec::new();
@@ -53,13 +57,13 @@ fn digest_bytes(f: &Finished, digest: &[Value]) -> [u8; 32] {
     out
 }
 
-fn check_keccak() {
+fn check_keccak(log_width: u8) {
     let mut seed = 0x9e37_79b9_7f4a_7c15u64;
     let messages: Vec<Vec<u8>> = [0usize, 1, 32, 80, 135, 136, 137, 271, 300]
         .iter()
         .map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect())
         .collect();
-    let (f, digests) = hash_all(&messages);
+    let (f, digests) = hash_all(&messages, log_width);
     assert_eq!(
         f.circuit.check(&f.witness, &no_public()),
         Ok(()),
@@ -84,7 +88,7 @@ fn check_keccak() {
 #[test]
 fn packings_are_the_words() {
     let mut seed = 7u64;
-    for log_width in [4u8, 5] {
+    for log_width in [3u8, 4, 5] {
         let mut b = Builder::new(log_width);
         let mut consts = super::keccak::Constants::new();
         let mut bools = Bools::new(&mut b);
@@ -111,8 +115,29 @@ fn packings_are_the_words() {
 }
 
 #[test]
-fn d16_keccak256_on_random_inputs() {
-    check_keccak();
+fn keccak256_on_random_inputs() {
+    for log_width in WIDTHS {
+        check_keccak(log_width);
+    }
+}
+
+/// D8t's rows a permutation (`keccak8`, `docs/night/rd8t.md`): 320 Θ rows and 320 Χ rows a round, 7,680 each; a
+/// digest's last round makes plane 0's 64 Χ rows alone, its 256 other D values in 64 `d` rows. So 15,360 rows, 122,880
+/// positions a whole permutation; a digest's 121,344.
+#[test]
+fn d8_rows_a_permutation() {
+    let perms = 4;
+    let messages: Vec<Vec<u8>> = (0..perms).map(|k| vec![k as u8; 100]).collect();
+    let (f, _) = hash_all(&messages, 3);
+    let rows = |name: &str| f.stats.rows.get(name).copied().unwrap_or(0);
+    assert_eq!(rows("keccak8/theta"), 7680 * perms);
+    assert_eq!(rows("keccak8/chi"), (7680 - 256) * perms);
+    assert_eq!(rows("keccak8/d"), 64 * perms);
+    assert_eq!(8 * (7680 + 7680), 122_880);
+    assert_eq!(8 * (7680 + 7680 - 256 + 64), 121_344);
+    // The constants (padding, the first block's capacity) are in the Θ rows' spare role: no rows of their own.
+    assert_eq!(rows("const"), 0);
+    println!("{:?}", f.stats);
 }
 
 /// D16v's rows a permutation (SPEC-REC.md §2.4.1): 1,536 `k0`; 6,144 `k1` and `k4` (plane 4 of rounds 0 … 22 is
@@ -123,7 +148,7 @@ fn d16_keccak256_on_random_inputs() {
 fn d16_rows_a_permutation() {
     let perms = 4;
     let messages: Vec<Vec<u8>> = (0..perms).map(|k| vec![k as u8; 100]).collect();
-    let (f, _) = hash_all(&messages);
+    let (f, _) = hash_all(&messages, 4);
     let rows = |name: &str| f.stats.rows.get(name).copied().unwrap_or(0);
     assert_eq!(rows("keccak16/k0"), 1536 * perms);
     assert_eq!(rows("keccak16/k1"), (6144 - 1472 - 256) * perms);
@@ -142,13 +167,19 @@ fn d16_rows_a_permutation() {
 /// 16 lanes read) and a whole one (17: all planes), on one- and several-block messages, against the native sponge;
 /// the circuit holds, and every wired change is caught.
 #[test]
-fn d16_rate_lanes_on_random_inputs() {
+fn rate_lanes_on_random_inputs() {
+    for log_width in WIDTHS {
+        rate_lanes(log_width);
+    }
+}
+
+fn rate_lanes(log_width: u8) {
     let mut seed = 0x51ed_270b_27d1_a5a5u64;
     let cases: Vec<(Vec<u8>, usize)> = [(80usize, 13usize), (100, 16), (200, 16), (300, 17), (32, 4)]
         .iter()
         .map(|&(len, lanes)| ((0..len).map(|_| xorshift(&mut seed) as u8).collect(), lanes))
         .collect();
-    let mut b = Builder::new(LOG_WIDTH);
+    let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
     let mut bools = Bools::new(&mut b);
     let mut outs = Vec::new();
@@ -191,11 +222,17 @@ fn d16_rate_lanes_on_random_inputs() {
 /// blocks' bits XORed at their own slots as the compiler makes them: the circuit holds, the payloads are
 /// `pcs_claim::lean_pcs::k320`'s, and changed words at wired positions are caught.
 #[test]
-fn d16_k320_on_random_inputs() {
+fn k320_on_random_inputs() {
+    for log_width in WIDTHS {
+        k320_random(log_width);
+    }
+}
+
+fn k320_random(log_width: u8) {
     let mut seed = 0x2545_f491_4f6c_dd1du64;
     let lens = [0usize, 90, 134, 135, 136, 271, 642, 714, 738, 762];
     let messages: Vec<Vec<u8>> = lens.iter().map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect()).collect();
-    let mut b = Builder::new(LOG_WIDTH);
+    let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
     let mut bools = Bools::new(&mut b);
     let mut copies = super::units::Copies::new(&mut b);
@@ -246,7 +283,13 @@ fn d16_k320_on_random_inputs() {
 /// the first block; after it, a fused bit, a plain bit through an XOR unit, or a constant): the circuit holds and the
 /// payloads are `pcs_claim::lean_pcs::k320`'s.
 #[test]
-fn d16_k320_at_all_lengths() {
+fn k320_at_all_lengths() {
+    for log_width in WIDTHS {
+        k320_lengths(log_width);
+    }
+}
+
+fn k320_lengths(log_width: u8) {
     let mut seed = 0x1234_5678_9abc_def1u64;
     let mut lens: Vec<usize> = (0..=420).collect();
     lens.extend(540..=548);
@@ -256,7 +299,7 @@ fn d16_k320_at_all_lengths() {
     for batch in lens.chunks(40) {
         let messages: Vec<Vec<u8>> =
             batch.iter().map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect()).collect();
-        let mut b = Builder::new(LOG_WIDTH);
+        let mut b = Builder::new(log_width);
         let mut sponge = Sponge::new(&mut b);
         let mut bools = Bools::new(&mut b);
         let mut copies = super::units::Copies::new(&mut b);
@@ -304,5 +347,5 @@ fn d16_k320_at_all_lengths() {
             checked += 1;
         }
     }
-    println!("K320 agrees on {checked} lengths");
+    println!("K320 agrees on {checked} lengths, rows of 2^{log_width}");
 }

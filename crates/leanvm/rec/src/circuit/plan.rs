@@ -806,6 +806,7 @@ impl WitnessPlan {
             }
         };
         let witness = match self.log_width {
+            3 => self.fill::<8, T>(&locals, &read, &to),
             4 => self.fill::<16, T>(&locals, &read, &to),
             5 => self.fill::<32, T>(&locals, &read, &to),
             l => panic!("rows of 2^{l}"),

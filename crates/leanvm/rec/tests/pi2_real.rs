@@ -3,7 +3,7 @@
 //! Keccak VM π1-rec4 proof (`leanvm_rec::PI1`; `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`, the
 //! reference shape, 128 signatures, the default; `keccak_rec4.txt`, 400), through the adapter (`pi2::adapt`):
 //!
-//! - `real_gas`: the contract's gas on the real circuits, D16v (the verifier's gas depends on the circuit alone),
+//! - `real_gas`: the contract's gas on the real circuits, D8t (the verifier's gas depends on the circuit alone),
 //!   parity with the Rust verifier;
 //! - `real_end_to_end` (`PI2_VECTOR=keccak128_rec4|keccak_rec4`, default `keccak128_rec4`): π2's prover on the real
 //!   witness, its four openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by the reference
@@ -83,7 +83,7 @@ fn gas(name: &str) {
         .sum();
     let products: usize = spec.groups.iter().map(|g| g.formula.products.len()).sum();
     println!(
-        "{name} × D16v: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; π1: {} calls",
+        "{name} × D8t: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; π1: {} calls",
         circuit.log_n,
         circuit.pairs.len(),
         spec.pull_less.len(),
@@ -99,7 +99,7 @@ fn gas(name: &str) {
     let inst = Instance::new(&circuit, &spec, [0x44; 40], F192::new(5, 6, 7), &pi1_iv, &c.finished.circuit.calls);
     let recorded = record_verifier(&spec);
     let report = contract::measure(&inst, &recorded);
-    print!("{}", report.table(&format!("{name} × D16v (real circuit)")));
+    print!("{}", report.table(&format!("{name} × D8t (real circuit)")));
     let stream = sample_stream(recorded.stream_len, 13);
     contract::parity(&inst, &recorded, &[0x5a; 32], &contract::sample_hashed(&inst), &stream);
     println!("parity\n");
@@ -274,7 +274,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         .expect("the adapted circuit holds");
     let spec = Spec::of(&circuit);
     println!(
-        "{name} × D16v: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
+        "{name} × D8t: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
         start.elapsed().as_secs_f64(),
         peak_memory()
     );
@@ -423,14 +423,14 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 hex(&primitives::hash::hash(&code)),
             ],
             [
-                "d243bd3ead80fd462427ba042d12e1ab6dfd149d3d7cf6cb68316cdc4baa2224",
-                "45d33c65709996fadbd5d6d7353142715fa85dffe54246fc2ac5804fae8c4191183a0185aac288f1",
-                "b21b1f615f2353f10c696f6d85e72ea28e5ad68ed6bec9528083bcaea177251dd4b46b0c696d5d85",
-                "68af3fe79c01d00141c893e3dfbc4f01c1691e143021a6b88e41bd158b334b7e",
-                "6666e535af2ae89bfb62b80fec94b4ec78f030f61b0806d3399371f6e8ef7783",
+                "ed55d63f6c2f06879f7a4eff98ac956a8e4de9b0e209afea6f970441986d8d5a",
+                "f73b81497891150bb70e3f1d3bbaff5657dc4580b3b39e8f3d2436d8f1077e13567fb0edac70dabf",
+                "09a046096b40a28e6f91ee1064b9267dc933b806a38a688bf765a970248138fc7fe03f2930c20daa",
+                "ed0b305f25d8013582971bb9dff17fda12c2dacbd4d04ec2a81ff9550be379a7",
+                "c078d1480ee46b3792d8e84d73fec2548867889d1acb9072561c3fd99e323580",
             ],
             "π2's proof and contract at the reference"
         );
-        assert_eq!((execution, alone.total, with.total), (34_345, 43_809, 67_936), "π2's gas at the reference");
+        assert_eq!((execution, alone.total, with.total), (22_715, 29_107, 55_648), "π2's gas at the reference");
     }
 }
