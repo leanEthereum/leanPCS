@@ -160,6 +160,77 @@ theorem lcOK_of_iPoly7 (hV : G.Valid) (hP : Points ω n) (hn : G.logN ≤ n) (hZ
   · have hsum' : ∑ i ∈ range G.N, h.eval (ω i) = 0 := hsum
     rw [Finset.sum_add_distrib, hsum', zero_add, ← Finset.mul_sum, sum_lZero hP hn hZ, mul_one]
 
+
+/-! ## The degrees -/
+
+theorem natDegree_C_add_le (α : F) {p : F[X]} {d : ℕ} (hp : p.natDegree ≤ d) :
+    (C α + p).natDegree ≤ d :=
+  natDegree_add_le_of_degree_le (by rw [natDegree_C]; exact Nat.zero_le _) hp
+
+theorem natDegree_dPoly7_le (S : SetupPolys G ω) (α : F) : (G.dPoly7 ω S α).natDegree ≤ G.N := by
+  have h1 : (C α + X : F[X]).natDegree ≤ 1 := natDegree_C_add_le α natDegree_X_le
+  have h2 : (C α + S.σP).natDegree ≤ G.N - 1 := natDegree_C_add_le α (by have := S.σ_deg; omega)
+  unfold dPoly7
+  refine (natDegree_mul_le_of_le h1 h2).trans ?_
+  have : 1 ≤ G.N := Nat.one_le_two_pow
+  omega
+
+theorem natDegree_pvAll_le (hV : G.Valid) {wP : F[X]} (hw : wP.natDegree < G.N) (γ : F) :
+    (G.pvAll ω wP γ).natDegree ≤ 3 * (G.N - 1) := by
+  unfold pvAll
+  exact natDegree_add_le_of_degree_le (natDegree_pushPolyV_le hV hw γ)
+    ((natDegree_tPoly_le (ω := ω) hV (Φ := fun _ => wP) (fun _ => hw) hw γ).trans (by omega))
+
+theorem natDegree_rPoly7_le (hV : G.Valid) (hP : Points ω n) (hn : G.logN ≤ n) (S : SetupPolys G ω)
+    {wP : F[X]} (hw : wP.natDegree < G.N) (α γ c : F) : (G.rPoly7 ω S wP α γ c).natDegree ≤ 3 * G.N := by
+  have h2 := N_ge_two hV
+  have hd := natDegree_dPoly7_le (ω := ω) S α
+  have hl : (G.lZero ω).natDegree ≤ G.N - 1 := by have := natDegree_lZero (G := G) (ω := ω) hP; omega
+  have hcl : (C c * G.lZero ω).natDegree ≤ G.N - 1 := (natDegree_C_mul_le _ _).trans hl
+  have hs : (C α + S.σP).natDegree ≤ G.N - 1 := natDegree_C_add_le α (by have := S.σ_deg; omega)
+  have hx : (C α + X : F[X]).natDegree ≤ 1 := natDegree_C_add_le α natDegree_X_le
+  have hpv := natDegree_pvAll_le (ω := ω) hV hw γ
+  have hk : (G.pvAll ω wP γ + S.κP).natDegree ≤ 3 * (G.N - 1) :=
+    natDegree_add_le_of_degree_le hpv (by have := S.κ_deg; omega)
+  have t1 := natDegree_mul_le_of_le hcl hd
+  have t2 := natDegree_mul_le_of_le (Nat.le_sub_one_of_lt hw) hs
+  have t3 := natDegree_mul_le_of_le hk hx
+  unfold rPoly7
+  refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le (t1.trans ?_) (t2.trans ?_)) (t3.trans ?_) <;>
+  · generalize G.N = N at *
+    omega
+
+/-- **`I` has degree at most `4N + 1`**, for `w, σ, κ, H, G` below `N` and `A` below `2N`. -/
+theorem natDegree_iPoly7_le (hV : G.Valid) (hP : Points ω n) (hn : G.logN ≤ n) (S : SetupPolys G ω)
+    {wP HP AP GP : F[X]} (hw : wP.natDegree < G.N) (hh : HP.natDegree < G.N) (ha : AP.natDegree < 2 * G.N)
+    (hg : GP.natDegree < G.N) (α γ c : F) : (G.iPoly7 ω S wP HP AP GP α γ c).natDegree ≤ 4 * G.N + 1 := by
+  have h2 := N_ge_two hV
+  have hd := natDegree_dPoly7_le (ω := ω) S α
+  have hr := natDegree_rPoly7_le hV hP hn S hw α γ c
+  have hz := natDegree_zV_le (G := G) (ω := ω)
+  have hX : (X : F[X]).natDegree ≤ 1 := natDegree_X_le
+  have hX2 : (X ^ 2 : F[X]).natDegree ≤ 2 := by rw [natDegree_X_pow]
+  have t1 := natDegree_mul_le_of_le (natDegree_pow_le_of_le 2 hd) (Nat.le_sub_one_of_lt hh)
+  have t2 := natDegree_mul_le_of_le (natDegree_mul_le_of_le (natDegree_mul_le_of_le hX hz) hd)
+    (Nat.le_sub_one_of_lt ha)
+  have t3 := natDegree_mul_le_of_le (natDegree_mul_le_of_le hX2 (natDegree_pow_le_of_le 3 hz))
+    (Nat.le_sub_one_of_lt hg)
+  have t4 := natDegree_mul_le_of_le (natDegree_mul_le_of_le hX hd) hr
+  unfold iPoly7
+  refine natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le
+    (natDegree_add_le_of_degree_le (t1.trans ?_) (t2.trans ?_)) (t3.trans ?_)) (t4.trans ?_) <;>
+  · generalize G.N = N at *
+    omega
+
+open Classical in
+/-- **The identity at a random point** (π2v7): unless `I` is zero, it vanishes at at most `4N + 1` points `t`. -/
+theorem card_iPoly7_eval_eq_zero_le [Fintype F] (hV : G.Valid) (hP : Points ω n) (hn : G.logN ≤ n)
+    (S : SetupPolys G ω) {wP HP AP GP : F[X]} (hw : wP.natDegree < G.N) (hh : HP.natDegree < G.N)
+    (ha : AP.natDegree < 2 * G.N) (hg : GP.natDegree < G.N) (α γ c : F)
+    (hne : G.iPoly7 ω S wP HP AP GP α γ c ≠ 0) :
+    (univ.filter fun t => (G.iPoly7 ω S wP HP AP GP α γ c).eval t = 0).card ≤ 4 * G.N + 1 :=
+  (card_eval_eq_zero_le _ hne).trans (natDegree_iPoly7_le hV hP hn S hw hh ha hg α γ c)
+
 end Circuit
 
 end RecPiop
