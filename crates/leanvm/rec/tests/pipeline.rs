@@ -187,7 +187,7 @@ fn trace_to_recursion() {
                     (witness, public2, stream2, reduced, roots2, openings, [replayed, proving, opening])
                 });
                 let mut streamed = 0.0;
-                let (proof, _) = tracing::info_span!("π1-rec4").in_scope(|| {
+                let (proof, report) = tracing::info_span!("π1-rec4").in_scope(|| {
                     prove_streaming(&trace, trace.keccak_flock(), &PROGRAM_IV, config, |stream| {
                         streamed = started.elapsed().as_secs_f64();
                         mark("π1's proof to its stream");
@@ -196,6 +196,11 @@ fn trace_to_recursion() {
                     .expect("π1's proof")
                 });
                 let pi1_done = started.elapsed().as_secs_f64();
+                if std::env::var_os("PIPELINE_NOTES").is_some() {
+                    for note in &report.notes {
+                        eprintln!("    π1: {note}");
+                    }
+                }
                 mark("π1's openings");
                 // π2 may have failed: its `join` says so.
                 let _ = done_tx.send(());

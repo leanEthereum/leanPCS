@@ -4,7 +4,7 @@
 // univariate_skip_optimized.rs (the fixed small and medium eq coordinates, the shift-reduce, the C part on S lifted
 // to Λ). New here: a univariate skip of any `k` in 3..=6, the round-1 kernel for it, the bit passes' schedule, and the
 // eq point's sampled coordinates as successive squares of one (`EqPoint::Squares`, the univariate PIOP's π1-rec).
-// On aarch64, level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products' tables).
+// Without AVX-512 (aarch64, AVX2), level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products' tables).
 // Imports changed for crate `flock` on leanVM 5b22238c's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0. MIT OR Apache-2.0; see AGENTS.md.
@@ -158,8 +158,9 @@ pub fn prove_skip(
         let pair = if t == 0 && k == MIN_SKIP {
             // Positions of one byte: the products from a table of all of them.
             let weights: [F192; 8] = lagrange[..].try_into().expect("8 weights");
-            if cfg!(target_arch = "aarch64") {
-                // Without a batched product (the Mac): the quads' two lowest eq coordinates in the tables.
+            if cfg!(not(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))) {
+                // Without AVX-512's batched product in lanes (the Mac, AVX2): the quads' two lowest eq coordinates in
+                // the tables (on AVX2, h2: 0.31 s → 0.21 s a proof). [Changed here: AVX2 too.]
                 bit_round_pair_bytes_scaled::<BYTES_SCALE_VARS>(bits, &weights, &r_rest[1..], padding)
             } else {
                 bit_round_pair_bytes(bits, &weights, &r_rest[1..], padding)
