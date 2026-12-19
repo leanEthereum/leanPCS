@@ -181,6 +181,10 @@ noncomputable def conicC0 (t s : E) : E := (t + s) * (1 + t + s)⁻¹
 noncomputable def trueVals (g : WMsg K) (s : E) : Fin 4 → E :=
   ![(mapE g.u).eval s, (mapE g.u).eval (s + 1), (mapE g.v).eval s, (mapE g.v).eval (s + 1)]
 
+/-- **The true triple** `(X, C, S) = (ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))`. -/
+noncomputable def trueTriple (g : WMsg K) (s : E) : Fin 3 → E :=
+  ![(mapE g.u).eval s, (mapE g.v).eval (s + 1), (mapE g.u).eval (s + 1) + (mapE g.v).eval s]
+
 /-- **The revealed triple `(X, C, S)` as the witness claim reads it**: `(ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)) =
 (X, S, 0, C)` (the conic point reads `V` and `Y` with one coefficient: only `S = V + Y` matters). -/
 def expand (v : Fin 3 → E) : Fin 4 → E := ![v 0, v 2, 0, v 1]
