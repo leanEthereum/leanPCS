@@ -266,6 +266,8 @@ pub(crate) fn prove_with_randomness(
     let witness = witness.into_commitment();
     ps.send_root(&witness.root);
     ps.send(witness.ood);
+    // W's words, freed, returned to the system: the allocator would keep them resident to the end. [Added here.]
+    allocator::release();
     drop(span);
     let alpha = ps.sample();
 
@@ -323,6 +325,8 @@ pub(crate) fn prove_with_randomness(
     let table =
         tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords(), &mut arena));
     drop(arena);
+    // Returned to the system: the openings' buffers, of other sizes, would fragment it. [Added here.]
+    allocator::release();
     ps.send_root(&table.root);
     ps.send(table.ood);
     drop(span);
