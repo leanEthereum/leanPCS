@@ -15,9 +15,9 @@ then `PcsQuotient.pcsOpening` with the proof's opening `k`), as today's (`formal
   Keccak-f[1600]) on the proof, as `Bool`s; **`evm_accepts_iff_verifyWith`**: the same, as `verifyWith5`;
 * **`revert_of_degenerate`**: the contract reverts on a degenerate challenge (`degenerate5`);
 * **`evm_accepts_iff_exists`**, over **all** calldata: the contract reverts on calldata of another length
-  (`accepts_of_not_wellFormed`), every calldata of `296` bytes is a proof's (`calldata_surjective`, the inverse of
-  `v5z.rs`'s `calldata`, its `parse`), so the contract accepts `cd` exactly when `cd` is the calldata of a statement
-  and a reduction proof that, with the openings, `verify5` accepts.
+  (`accepts_of_not_wellFormed`), every calldata of `297` bytes is a proof's (`calldata_surjective`, the inverse of
+  `v5z.rs`'s `calldata`, its `parse`), so the contract accepts `cd` exactly when `cd` is the calldata of a statement,
+  a reduction proof and a frame index that, with the openings, `verify5` accepts.
 -/
 
 set_option linter.unusedSectionVars false
@@ -54,8 +54,8 @@ theorem claims_lengths (I : Formula.Vals) :
   refine ⟨?_, ?_, ?_⟩ <;>
     simp [coords5, MaskHA.embedPoint, MaskKer.point, MaskKer.kernelBits]; decide
 
-theorem reduce_some {index : Commitment} {stmt : Statement} {p : V5zCore.ReductionProof5}
-    {cd : List UInt8} (h : calldata stmt p = some cd) {r : Reduced} (hr : reduce5 22 index stmt p = some r) :
+theorem reduce_some {index : Commitment} {stmt : Statement} {p : V5zCore.ReductionProof5} {frame : UInt8}
+    {cd : List UInt8} (h : calldata stmt p frame = some cd) {r : Reduced} (hr : reduce5 22 index stmt p = some r) :
     ∃ I : Formula.Vals, r.claims = Formula.claims I := by
   obtain ⟨rw, rt, hw, ht, -⟩ := calldata_some h
   rw [reduce_eq index stmt p hw ht] at hr
@@ -71,10 +71,10 @@ theorem reduce_some {index : Commitment} {stmt : Statement} {p : V5zCore.Reducti
 deployed Keccak-256 and the circuit's commitment `index` in storage, and with what the block proves of declared
 claim `k` the opening check `pcsOpen` with the proof's openings, the contract accepts exactly when
 `PcsQuotient5.verify5` (`verifyWith5` at Keccak-f[1600]) does. -/
-theorem evm_accepts_eq_verify (index : Commitment) (stmt : Statement) (proof : Proof5)
-    (cd : List UInt8) (h : calldata stmt proof.reduction = some cd) :
+theorem evm_accepts_eq_verify (index : Commitment) (stmt : Statement) (proof : Proof5) (frame : UInt8)
+    (cd : List UInt8) (h : calldata stmt proof.reduction frame = some cd) :
     accepts (pcsOpen proof.openings) (deployed index cd) = verify5 22 index stmt proof := by
-  rw [accepts_calldata _ index stmt proof.reduction cd h, verify5_eq]
+  rw [accepts_calldata _ index stmt proof.reduction frame cd h, verify5_eq]
   rcases hr : reduce5 22 index stmt proof.reduction with _ | r
   · rfl
   · obtain ⟨I, hI⟩ := reduce_some h hr
@@ -87,17 +87,17 @@ theorem evm_accepts_eq_verify (index : Commitment) (stmt : Statement) (proof : P
     rfl
 
 /-- **`evm_accepts_eq_verify`, with the Statement's `verifyWith5`** at `π = Keccak-f[1600]`. -/
-theorem evm_accepts_iff_verifyWith (index : Commitment) (stmt : Statement) (proof : Proof5)
-    (cd : List UInt8) (h : calldata stmt proof.reduction = some cd) :
+theorem evm_accepts_iff_verifyWith (index : Commitment) (stmt : Statement) (proof : Proof5) (frame : UInt8)
+    (cd : List UInt8) (h : calldata stmt proof.reduction frame = some cd) :
     accepts (pcsOpen proof.openings) (deployed index cd) = true ↔
       Id.run (verifyWith5 (m := Id) (fun s ↦ pure (keccakF1600 s)) 22 index stmt proof) = true := by
-  rw [evm_accepts_eq_verify index stmt proof cd h]
+  rw [evm_accepts_eq_verify index stmt proof frame cd h]
   rfl
 
 /-- **The degenerate-coin revert**: on the calldata of a proof whose challenges are degenerate (`degenerate5`: a zero
 among the inverted denominators, `s` or `Z'(s)`), the contract reverts, whatever is attested. -/
 theorem revert_of_degenerate (attest : ℕ → List UInt8 → Bool) (index : Commitment) (stmt : Statement)
-    (p : V5zCore.ReductionProof5) (cd : List UInt8) (h : calldata stmt p = some cd)
+    (p : V5zCore.ReductionProof5) (frame : UInt8) (cd : List UInt8) (h : calldata stmt p frame = some cd)
     (hd : degenerate5 23 (chainVals index stmt p).α (chainVals index stmt p).s (chainVals index stmt p).t p.nextU
       p.nextV = true) :
     run (deployed index cd) = none ∧ accepts attest (deployed index cd) = false := by
@@ -109,13 +109,13 @@ theorem revert_of_degenerate (attest : ℕ → List UInt8 → Bool) (index : Com
         claimsAt5 22 I.stmt I.α I.s I.t I.r I.vals I.nU I.nV from rfl,
       Formula.claimsAt5_eq, if_pos (show degenerate5 23 I.α I.s I.t I.nU I.nV = true from hd)]
     rfl
-  have hr := (run_none_iff index stmt p cd h).mpr hn
+  have hr := (run_none_iff index stmt p frame cd h).mpr hn
   refine ⟨hr, ?_⟩
   rw [accepts, hr]
 
 /-! ## Over all calldata -/
 
-/-- **Fail closed**: the contract reverts on calldata of another length than `296` bytes. -/
+/-- **Fail closed**: the contract reverts on calldata of another length than `297` bytes. -/
 theorem accepts_of_not_wellFormed (attest : ℕ → List UInt8 → Bool) (index : Commitment) {cd : List UInt8}
     (h : ¬ WellFormed cd) : accepts attest (deployed index cd) = false := by
   have hr : run (deployed index cd) = none := if_neg h
@@ -123,15 +123,15 @@ theorem accepts_of_not_wellFormed (attest : ℕ → List UInt8 → Bool) (index 
 
 /-- **Every well-formed calldata is a v5c proof's** (`v5z.rs`'s `parse` inverts its `calldata`). -/
 theorem calldata_surjective {cd : List UInt8} (h : WellFormed cd) :
-    ∃ stmt p, calldata stmt p = some cd := by
-  have hl : cd.length = 296 := by rw [h]; rfl
+    ∃ stmt p frame, calldata stmt p frame = some cd := by
+  have hl : cd.length = 297 := by rw [h]; rfl
   let y : Vector UInt8 32 := ⟨(cd.take 32).toArray, by simp; omega⟩
   let rt : Vector UInt8 32 := ⟨((cd.drop 32).take 32).toArray, by simp; omega⟩
   let R : ℕ → Digest := fun j => digestOf ((cd.drop (64 + 32 * j)).take 32)
   let X : ℕ → E := fun i => elementOf ((cd.drop (128 + 24 * i)).take 24)
   let p : V5zCore.ReductionProof5 :=
     ⟨⟨rootHalves (R 0), X 0⟩, ⟨rootHalves (R 1), X 1⟩, ![X 2, X 3, X 4], X 5, X 6⟩
-  refine ⟨⟨y, rt⟩, p, ?_⟩
+  refine ⟨⟨y, rt⟩, p, cd.getD 296 0, ?_⟩
   have hR : ∀ j, j < 2 → digestBytes (R j) = (cd.drop (64 + 32 * j)).take 32 := fun j hj =>
     digestBytes_lanes _ (by simp; omega)
   have hX : ∀ i, i < 7 → elementBytes (X i) = (cd.drop (128 + 24 * i)).take 24 := fun i hi =>
@@ -143,6 +143,12 @@ theorem calldata_surjective {cd : List UInt8} (h : WellFormed cd) :
       List.flatMap_append, List.append_nil]
     rw [slice_sub _ _ _ _ _ (by norm_num), slice_sub _ _ _ _ _ (by norm_num),
       hR 0 (by norm_num), hR 1 (by norm_num)]
+  have hframe : cd.drop 296 = [cd.getD 296 0] := by
+    apply List.ext_getElem (by simp; omega)
+    intro k h1 h2
+    have : k = 0 := by simp at h2; omega
+    subst this
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show 296 < cd.length by omega)]
   have hsc : scalarsOf p = (List.range 7).map X := by
     simp [scalarsOf, p, List.range_succ, List.ofFn_succ]
   have hscalars : (scalarsOf p).flatMap elementBytes = (cd.drop 128).take 168 := by
@@ -154,32 +160,31 @@ theorem calldata_surjective {cd : List UInt8} (h : WellFormed cd) :
   simp only [calldata, p, rootOfHalves_rootHalves, Option.bind_eq_bind]
   show some _ = some cd
   congr 1
-  rw [hroots, hscalars]
+  rw [hroots, hscalars, ← hframe]
   show cd.take 32 ++ (cd.drop 32).take 32 ++
-    ((cd.drop 64).take 64 ++ (cd.drop 128).take 168) = cd
-  have h168 : (cd.drop 128).take 168 = cd.drop 128 := List.take_of_length_le (by simp; omega)
-  rw [h168, ← take_drop_append' cd 64 64, List.append_assoc,
+    ((cd.drop 64).take 64 ++ ((cd.drop 128).take 168 ++ cd.drop 296)) = cd
+  rw [← take_drop_append' cd 128 168, ← take_drop_append' cd 64 64, List.append_assoc,
     ← take_drop_append' cd 32 32, List.take_append_drop]
 
 /-- **On any calldata, the v5c contract accepts exactly the proofs v5c's verifier accepts**: with what the block
 proves of declared claim `k` the opening check `pcsOpen` with the openings `o`, the deployed contract (v5z's graph,
 the deployed Keccak-256, the circuit's commitment `index` in storage) accepts the calldata `cd` exactly when `cd` is
-the calldata of a statement and a reduction proof such that, with the openings `o`,
+the calldata of a statement, a reduction proof and a frame's index such that, with the openings `o`,
 `PcsQuotient5.verify5` (`verifyWith5` at Keccak-f[1600]) accepts. -/
 theorem evm_accepts_iff_exists (index : Commitment) (o : Openings) (cd : List UInt8) :
     accepts (pcsOpen o) (deployed index cd) = true ↔
-      ∃ stmt p, calldata stmt p = some cd ∧ verify5 22 index stmt ⟨p, o⟩ = true := by
+      ∃ stmt p frame, calldata stmt p frame = some cd ∧ verify5 22 index stmt ⟨p, o⟩ = true := by
   constructor
   · intro h
     by_cases hw : WellFormed cd
-    · obtain ⟨stmt, p, hcd⟩ := calldata_surjective hw
-      refine ⟨stmt, p, hcd, ?_⟩
-      rw [← evm_accepts_eq_verify index stmt ⟨p, o⟩ cd hcd]
+    · obtain ⟨stmt, p, frame, hcd⟩ := calldata_surjective hw
+      refine ⟨stmt, p, frame, hcd, ?_⟩
+      rw [← evm_accepts_eq_verify index stmt ⟨p, o⟩ frame cd hcd]
       exact h
     · rw [accepts_of_not_wellFormed _ _ hw] at h
       cases h
-  · rintro ⟨stmt, p, hcd, hv⟩
-    rw [evm_accepts_eq_verify index stmt ⟨p, o⟩ cd hcd]
+  · rintro ⟨stmt, p, frame, hcd, hv⟩
+    rw [evm_accepts_eq_verify index stmt ⟨p, o⟩ frame cd hcd]
     exact hv
 
 end Evm5

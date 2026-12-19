@@ -8,12 +8,11 @@ import PcsQuotient5.Verifier
 /-!
 # The calldata of a v5c proof, and v5c's chain
 
-`calldata` is `v5z.rs`'s (v5c; no selector, no frame's index: the contract finds the frame of PCS claims by a scan,
-which the Lean abstracts as the declared claims): the statement's `64` bytes, the two roots' `32` bytes each
+`calldata` is `v5z.rs`'s (v5c; no selector): the statement's `64` bytes, the two roots' `32` bytes each
 (`W`'s, then `T`'s: the digests their halves name, `rootOfHalves`; a proof whose roots' halves have a top limb has no
 calldata, as the Rust's `NotARoot`; the deployed contract on leanPCS has `40`-byte roots, which the Statement's
 claims do not yet model), the seven other scalars of the reduction's proof, `24` bytes each (`elementBytes`: the two
-out-of-domain answers, `X, C, S`, `next_u`, `next_v`): `296` bytes. What the contract reads is
+out-of-domain answers, `X, C, S`, `next_u`, `next_v`), and the index of the frame of PCS claims: `297` bytes. What the contract reads is
 `Implementation.deployed`: the deployed Keccak-256 and the circuit's commitment in storage.
 
 `chainVals`: the Statement's leaves for a proof (the statement, the challenges of v5c's Keccak-256 chain, the proof's
@@ -32,13 +31,13 @@ answers, `X, C, S`, `next_u`, `next_v`. -/
 def scalarsOf (p : V5zCore.ReductionProof5) : List E :=
   [p.witness.ood, p.table.ood] ++ List.ofFn p.vals ++ [p.nextU, p.nextV]
 
-/-- **`v5z.rs`'s `calldata`**: the statement, the two roots' bytes, the other scalars (no selector, no frame's
-index); `none` for a proof whose roots' halves have a top limb. -/
-def calldata (stmt : Statement) (p : V5zCore.ReductionProof5) : Option (List UInt8) := do
+/-- **`v5z.rs`'s `calldata`**: the statement, the two roots' bytes, the other scalars, the frame's index (no
+selector); `none` for a proof whose roots' halves have a top limb. -/
+def calldata (stmt : Statement) (p : V5zCore.ReductionProof5) (frame : UInt8) : Option (List UInt8) := do
   let rw ← rootOfHalves p.witness.root
   let rt ← rootOfHalves p.table.root
   pure ((stmt.y.toList ++ stmt.root.toList) ++
-    ([rw, rt].flatMap digestBytes ++ (scalarsOf p).flatMap elementBytes))
+    ([rw, rt].flatMap digestBytes ++ ((scalarsOf p).flatMap elementBytes ++ [frame])))
 
 /-! ## The chain -/
 
@@ -71,11 +70,11 @@ theorem reduce_eq (index : Commitment) (stmt : Statement) (p : V5zCore.Reduction
     hw, ht, Option.map_some, if_neg (not_not.mpr hs), foldl_absorb]
   rfl
 
-theorem calldata_some {stmt : Statement} {p : V5zCore.ReductionProof5} {cd : List UInt8}
-    (h : calldata stmt p = some cd) : ∃ rw rt,
+theorem calldata_some {stmt : Statement} {p : V5zCore.ReductionProof5} {frame : UInt8} {cd : List UInt8}
+    (h : calldata stmt p frame = some cd) : ∃ rw rt,
       rootOfHalves p.witness.root = some rw ∧ rootOfHalves p.table.root = some rt ∧
       cd = (stmt.y.toList ++ stmt.root.toList) ++
-        ([rw, rt].flatMap digestBytes ++ (scalarsOf p).flatMap elementBytes) := by
+        ([rw, rt].flatMap digestBytes ++ ((scalarsOf p).flatMap elementBytes ++ [frame])) := by
   unfold calldata at h
   rcases hw : rootOfHalves p.witness.root with _ | rw <;> rw [hw] at h
   · cases h

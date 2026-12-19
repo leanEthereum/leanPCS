@@ -19,7 +19,7 @@ import Evm5.Verifier
 The membership verifier (v5c, `docs/night/mgas.md`) is an EVM contract (`crates/membership/evm/src/v5z.rs`) compiled,
 as today's, from an operation graph recorded from the Rust verifier (`quotient::v5z::verifier::reduce` on
 `record.rs`'s recorder, the transcript named `membership-v5c`): it reads a statement and the reduction's proof from
-calldata (no selector), runs the reduction, and checks that the transaction declares the three PCS claims it leaves
+calldata (no selector, ending with the frame's index), runs the reduction, and checks that the transaction declares the three PCS claims it leaves
 (the witness claim on `W` in its `h, a` layout, the wiring claim on the circuit's commitment, the copy claim on `T`
 in its kernel layout). The proof is the roots of `W` and `T`, `W`'s and `T`'s out-of-domain answers, `X, C, S`,
 `next_u`, `next_v` (seven scalars after the roots: `S = V + Y`); the challenges `α, s, t, r` of one Keccak-256 chain
@@ -31,14 +31,17 @@ interprets today's (the same node semantics, `FIELD_MUL`, `KECCAK256`, the claim
 inputs, length and nonzero check.
 
 **What the Lean model abstracts of the deployed contract** (the Rust is the truth; these are the differences):
-* *The frame of PCS claims.* The deployed contract finds the frame by a scan (`evm_link::frame_scan_code`: the first
-  dependency verification frame whose data starts with `PCS_SCHEME`; `docs/night/fscan.md`) and compares its payloads
-  `0 .. 2` with the claims' hashes. The Lean calldata has no frame byte (as the Rust's since the scan: 312 bytes with
-  leanPCS's roots); the frame, its mode, scheme byte, scan and `FRAMEDATALOAD` are not modelled: claim `k` is
-  attested or not (`attest k`), as `Implementation` has it, and the theorems hold for whatever frame the scan finds.
+* *The frame of PCS claims.* The calldata ends with the index of the transaction's frame of PCS claims (the Lean
+  `calldata` takes it as `frame`; `WellFormed` is `128 + 24 * inputs + 1` bytes). The deployed contract reads that
+  frame with `FRAMEPARAM` and `FRAMEDATALOAD`, requires it to be a dependency verification frame whose data starts
+  with `PCS_SCHEME` and whose length is exactly `1 + 40 * 3` (a frame of another length fails), and compares its
+  payloads `0 .. 2` with the claims' hashes. The Lean models all of that as the frame's validity: claim `k` is
+  attested or not (`attest k`, `Evm.pcsOpen`), so a frame of the wrong mode, scheme or length is a frame whose
+  claims are not attested, and the theorems hold for whatever frame the index names. The frame's mode, scheme byte,
+  exact length and `FRAMEDATALOAD` are not modelled separately.
 * *The PCS.* The Lean claims are PCS claim version 1's (32-byte roots, `keccak256` payloads: `pcsClaimBytes`), as
-  `formal/Statement5` states them, so the calldata here is `296` bytes (the roots `32` bytes each); the deployed
-  contract is on leanPCS (`40`-byte roots, `K320` payloads, `312` bytes). The graph's nodes, constants, transcript
+  `formal/Statement5` states them, so the calldata here is `297` bytes (the roots `32` bytes each); the deployed
+  contract is on leanPCS (`40`-byte roots, `K320` payloads, `313` bytes). The graph's nodes, constants, transcript
   and claims' fields are the deployed contract's (the graph is regenerated from the deployed Rust: `lean5.rs`'s
   `previous_pcs` drops the roots' extra output words and moves `T`'s root back to calldata `96`); what differs is
   the roots' width and the hashing of the claims, which the Lean models by the previous PCS's.
@@ -72,9 +75,9 @@ circuit commitment `index` in storage, with the deployed Keccak-256:
   `PcsQuotient.pcsOpening` with the proof's opening `k`), the contract accepts exactly when
   `PcsQuotient5.verifyWith5` at Keccak-f[1600] accepts.
 * **The fail-closed entry checks**, over **all** calldata: `accepts_of_not_wellFormed` (any other length reverts),
-  `calldata_surjective` (every calldata of `296` bytes is a proof's: the inverse of `v5z.rs`'s `calldata`, its
+  `calldata_surjective` (every calldata of `297` bytes is a proof's: the inverse of `v5z.rs`'s `calldata`, its
   `parse`), so **`evm_accepts_iff_exists`**: the contract accepts `cd` exactly when `cd` is the calldata of a
-  statement and a reduction proof that, with the openings, `verify5` accepts.
+  statement, a reduction proof and a frame index that, with the openings, `verify5` accepts.
 
 **What remains tested, not proved**, as for today's contract (`formal/EndToEnd/Evm.lean`): that the bytecode computes
 the graph as this interpreter reads it (`v5z.rs`'s parity tests against the Rust verifier, `contract_is_the_verifier`,

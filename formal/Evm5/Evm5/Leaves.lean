@@ -60,24 +60,24 @@ theorem node_statement : ∀ k < 8, nodes[k + 3]? = some (.statement k) := by de
 
 /-! ## On calldata -/
 
-/-- The calldata of a statement and a proof with these roots (`calldata_some`). -/
-def cdOf (stmt : Statement) (p : V5zCore.ReductionProof5) (rw rt : Digest) : List UInt8 :=
+/-- The calldata of a statement, a proof with these roots, and a frame's index (`calldata_some`). -/
+def cdOf (stmt : Statement) (p : V5zCore.ReductionProof5) (frame : UInt8) (rw rt : Digest) : List UInt8 :=
   (stmt.y.toList ++ stmt.root.toList) ++
-    ([rw, rt].flatMap digestBytes ++ (scalarsOf p).flatMap elementBytes)
+    ([rw, rt].flatMap digestBytes ++ ((scalarsOf p).flatMap elementBytes ++ [frame]))
 
 section Calldata
 
-variable (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5) (cd : List UInt8)
+variable (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5) (frame : UInt8) (cd : List UInt8)
   (rw rt : Digest)
 
-local notation "CD" => cdOf stmt p rw rt
+local notation "CD" => cdOf stmt p frame rw rt
 
 local notation "E0" => deployed index CD
 
 theorem length_scalars : ((scalarsOf p).flatMap elementBytes).length = 168 := by
   simp [scalarsOf, length_elementBytes, List.ofFn_succ]
 
-theorem length_CD : (CD).length = 296 := by
+theorem length_CD : (CD).length = 297 := by
   simp [cdOf, length_digestBytes, scalarsOf, length_elementBytes, List.ofFn_succ]
 
 theorem wellFormed_CD : WellFormed CD := by
@@ -90,7 +90,7 @@ theorem stmt_slice : (CD).take 64 = stmt.y.toList ++ stmt.root.toList := by
 
 theorem word_slice (k : ℕ) (hk : k < 8) : ((CD).drop (8 * k)).take 8 =
     ((stmt.y.toList ++ stmt.root.toList).drop (8 * k)).take 8 := by
-  rw [← stmt_slice stmt p rw rt, List.drop_take, List.take_take, Nat.min_eq_left (by omega)]
+  rw [← stmt_slice stmt p frame rw rt, List.drop_take, List.take_take, Nat.min_eq_left (by omega)]
 
 theorem roots_slice (j : ℕ) (hj : j < 2) :
     ((CD).drop (64 + 32 * j)).take 32 = digestBytes ([rw, rt][j]'(by simpa using hj)) := by
@@ -105,8 +105,7 @@ theorem scalars_slice (i : ℕ) (hi : i < 7) :
       elementBytes ((scalarsOf p)[i]'(by rw [scalarsOf_length]; omega)) := by
   rw [cdOf, show 128 + 24 * i = 64 + (64 + 24 * i) by ring, drop_append_add (length_head stmt),
     drop_append_add (length_roots rw rt)]
-  have := flatMap_chunk elementBytes 24 length_elementBytes (scalarsOf p) i (by rw [scalarsOf_length]; omega) []
-  simpa only [List.append_nil] using this
+  exact flatMap_chunk elementBytes 24 length_elementBytes _ i (by rw [scalarsOf_length]; omega) _
 
 /-! ### Values of the leaves -/
 
@@ -124,8 +123,8 @@ theorem vals_seed : (VS).getD 0 0 = beNat (digestBytes (keccak256 (label5 index 
   simp only [label5, List.append_assoc]
 
 theorem vals_stmt (k : ℕ) (hk : k < 8) : (VS).getD (k + 3) 0 = W (ofK (stmt.words.getD k 0)) := by
-  have hl := length_CD stmt p rw rt
-  rw [values_statement E0 (node_statement k hk), word_words stmt k hk, ← word_slice stmt p rw rt k hk]
+  have hl := length_CD stmt p frame rw rt
+  rw [values_statement E0 (node_statement k hk), word_words stmt k hk, ← word_slice stmt p frame rw rt k hk]
   show cdWord (CD) (8 * k) >>> 192 = _
   rw [cdWord_slice _ _ (by omega), Nat.shiftRight_eq_div_pow]
   have h32 : (((CD).drop (8 * k)).take 32).length = 32 := by simp; omega
@@ -134,18 +133,18 @@ theorem vals_stmt (k : ℕ) (hk : k < 8) : (VS).getD (k + 3) 0 = W (ofK (stmt.wo
 
 theorem vals_input (i : ℕ) (hi : i < 7) (n : ℕ) (hn : nodes[n]? = some (.input i)) :
     (VS).getD n 0 = W ((scalarsOf p)[i]'(by rw [scalarsOf_length]; omega)) := by
-  have hl := length_CD stmt p rw rt
+  have hl := length_CD stmt p frame rw rt
   rw [values_input E0 hn]
   show cdWord (CD) (128 + 24 * i) >>> 64 = _
-  rw [cdWord_shr _ _ (by omega), scalars_slice stmt p rw rt i hi, beNat_elementBytes]
+  rw [cdWord_shr _ _ (by omega), scalars_slice stmt p frame rw rt i hi, beNat_elementBytes]
 
 theorem vals_root (j : ℕ) (hj : j < 2) (n : ℕ) (hn : nodes[n]? = some (.root (2 * j))) (n' : ℕ)
     (hn' : nodes[n']? = some (.root (2 * j + 1))) :
     (VS).getD n 0 = beNat ((digestBytes ([rw, rt][j]'(by simpa using hj))).take 16) ∧
       (VS).getD n' 0 = beNat ((digestBytes ([rw, rt][j]'(by simpa using hj))).drop 16) := by
-  have hl := length_CD stmt p rw rt
+  have hl := length_CD stmt p frame rw rt
   have hw : cdWord (CD) (64 + 32 * j) = beNat (digestBytes ([rw, rt][j]'(by simpa using hj))) := by
-    rw [cdWord_slice _ _ (by omega), roots_slice stmt p rw rt j hj]
+    rw [cdWord_slice _ _ (by omega), roots_slice stmt p frame rw rt j hj]
   constructor
   · rw [values_root E0 hn]
     show half (cdWord (CD) (64 + 32 * (2 * j / 2))) (2 * j) = _
@@ -173,23 +172,23 @@ theorem vals_leaves (hw : rootOfHalves p.witness.root = some rw) (ht : rootOfHal
   intro s
   obtain ⟨n0, n11, n12, n13, n14, n15, n16, n17, n18, n19, n20, n21, n22, n23, n24, n25, n26, n27, n28,
     n29⟩ := node_facts
-  have r0 := vals_root index stmt p rw rt 0 (by norm_num) 11 n11 12 n12
-  have r1 := vals_root index stmt p rw rt 1 (by norm_num) 16 n16 17 n17
+  have r0 := vals_root index stmt p frame rw rt 0 (by norm_num) 11 n11 12 n12
+  have r1 := vals_root index stmt p frame rw rt 1 (by norm_num) 16 n16 17 n17
   simp only [List.getElem_cons_zero, List.getElem_cons_succ] at r0 r1
   have b0 := rootOfHalves_bytes hw
   have b1 := rootOfHalves_bytes ht
-  have i0 := vals_input index stmt p rw rt 0 (by norm_num) 13 n13
-  have i1 := vals_input index stmt p rw rt 1 (by norm_num) 18 n18
-  have i2 := vals_input index stmt p rw rt 2 (by norm_num) 21 n21
-  have i3 := vals_input index stmt p rw rt 3 (by norm_num) 22 n22
-  have i4 := vals_input index stmt p rw rt 4 (by norm_num) 23 n23
-  have i5 := vals_input index stmt p rw rt 5 (by norm_num) 24 n24
-  have i6 := vals_input index stmt p rw rt 6 (by norm_num) 25 n25
+  have i0 := vals_input index stmt p frame rw rt 0 (by norm_num) 13 n13
+  have i1 := vals_input index stmt p frame rw rt 1 (by norm_num) 18 n18
+  have i2 := vals_input index stmt p frame rw rt 2 (by norm_num) 21 n21
+  have i3 := vals_input index stmt p frame rw rt 3 (by norm_num) 22 n22
+  have i4 := vals_input index stmt p frame rw rt 4 (by norm_num) 23 n23
+  have i5 := vals_input index stmt p frame rw rt 5 (by norm_num) 24 n24
+  have i6 := vals_input index stmt p frame rw rt 6 (by norm_num) 25 n25
   have hv := ofFn_vals p
   simp only [scalarsOf, hv, List.cons_append, List.nil_append, List.getElem_cons_zero, List.getElem_cons_succ]
     at i0 i1 i2 i3 i4 i5 i6
   have hH : (E0).H = keccakBytes := rfl
-  have v0 := vals_seed index stmt p rw rt
+  have v0 := vals_seed index stmt p frame rw rt
   have v14 := values_hash_st hH n14 v0 (ys := [p.witness.root.1, p.witness.root.2, p.witness.ood])
     (by simp only [List.map_cons, List.map_nil, r0.1, r0.2, i0, b0.1, b0.2])
   have v19 := values_hash_st hH n19 v14 (ys := [p.table.root.1, p.table.root.2, p.table.ood])
@@ -206,27 +205,27 @@ theorem vals_leaves (hw : rootOfHalves p.witness.root = some rw) (ht : rootOfHal
 variable {p rw rt} in
 theorem leafOK_calldata (hw : rootOfHalves p.witness.root = some rw) (ht : rootOfHalves p.table.root = some rt) :
     LeafOK E0 (chainVals index stmt p) := by
-  obtain ⟨-, -, -, -, -, -, x, c, sm, nu, nv, cα, cs, ct, cr⟩ := vals_leaves index stmt hw ht
+  obtain ⟨-, -, -, -, -, -, x, c, sm, nu, nv, cα, cs, ct, cr⟩ := vals_leaves index stmt frame hw ht
   refine ⟨fun k hk => ?_, elem_of_word cα, elem_of_word cs, elem_of_word x, elem_of_word c, elem_of_word sm,
     elem_of_word nu, elem_of_word nv, elem_of_word ct, elem_of_word cr⟩
   have hs : leaves₀.s.getD k 0 = k + 3 := by
     simp only [leaves₀]
     interval_cases k <;> rfl
   rw [hs]
-  exact elem_of_word (vals_stmt index stmt p rw rt k hk)
+  exact elem_of_word (vals_stmt index stmt p frame rw rt k hk)
 
 variable {p rw rt} in
 theorem oods_calldata (hw : rootOfHalves p.witness.root = some rw) (ht : rootOfHalves p.table.root = some rt) :
     val limbsEquiv E0 13 = p.witness.ood ∧ val limbsEquiv E0 18 = p.table.ood := by
-  obtain ⟨-, -, o0, -, -, o1, -⟩ := vals_leaves index stmt hw ht
+  obtain ⟨-, -, o0, -, -, o1, -⟩ := vals_leaves index stmt frame hw ht
   exact ⟨elem_of_word o0, elem_of_word o1⟩
 
 theorem root_word (j : ℕ) (hj : j < 2) :
     beBytes 32 (wordOf E0 (values E0) (.calldata (64 + 32 * j))) =
       digestBytes ([rw, rt][j]'(by simpa using hj)) := by
-  have hl := length_CD stmt p rw rt
+  have hl := length_CD stmt p frame rw rt
   show beBytes 32 (cdWord (CD) (64 + 32 * j)) = _
-  rw [cdWord_slice _ _ (by omega), roots_slice stmt p rw rt j hj, beBytes32_digest]
+  rw [cdWord_slice _ _ (by omega), roots_slice stmt p frame rw rt j hj, beBytes32_digest]
 
 end Calldata
 

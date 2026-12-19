@@ -10,16 +10,16 @@ import Implementation.Interp
 What the v5c contract computes, node by node: `Implementation`'s interpreter (`Implementation.step`), on v5c's
 graph (`Evm5.Emitted`). The only differences are the graph's: the transcript's name (`membership-v5c`, fourteen
 bytes, which `seed` hashes before the circuit's commitment and the statement), the proof's seven scalars
-(`input i` the word at `128 + 24 i`), the calldata's length (`296` bytes, no frame's index), the value required
+(`input i` the word at `128 + 24 i`), the calldata's length (`297` bytes: the last the frame's index), the value required
 nonzero and the claims. This is the contract on the previous PCS's claim form (PCS claim version 1: 32-byte roots,
-so 296 bytes where the deployed leanPCS contract's are 312); see `Evm5.lean` for what is abstracted.
+so 297 bytes where the deployed leanPCS contract's are 313); see `Evm5.lean` for what is abstracted.
 
-`run` adds what the contract checks before its claims, **fail closed**: the calldata's length (`296` bytes; no
+`run` adds what the contract checks before its claims, **fail closed**: the calldata's length (`297` bytes; no
 selector), and that every node of `nonzero` (one: the product of the inverted denominators, `s` and `Z'(s)`) is not
 zero; it gives the words written to its output region. `calls` packs each PCS claim of `claims` from those words as
 `Item::DeclaredClaim` does (`Implementation.claimBytes`). `accepts`: the contract returns the word 1 exactly when it
-reaches its checks and claim `k` is attested for every `k` (`attest k`: payload `k` of the transaction's frame of PCS claims,
-found by the contract's scan, is the claim's hash). How the frame is checked (its mode, its scheme byte,
+reaches its checks and claim `k` is attested for every `k` (`attest k`: payload `k` of the frame of PCS claims the
+calldata's last byte names is the claim's hash). How the frame is checked (its mode, its scheme byte,
 `FRAMEDATALOAD`) and the call's value are not modelled, as in `Implementation`.
 -/
 
@@ -44,9 +44,9 @@ def step (e : Env) (vals : Array Nat) : Node → Nat
 /-- **The values of the graph's nodes.** -/
 def values (e : Env) : Array Nat := nodes.foldl (fun vals n => vals.push (step e vals n)) #[]
 
-/-- The calldata of a call of the verifier: `128 + 24 · inputs` bytes (the frame of PCS claims is found by the
-contract's scan, no index byte), no selector. -/
-def WellFormed (cd : List UInt8) : Prop := cd.length = 128 + 24 * inputs
+/-- The calldata of a call of the verifier: `128 + 24 · inputs + 1` bytes (the last the frame's index), no
+selector. -/
+def WellFormed (cd : List UInt8) : Prop := cd.length = 128 + 24 * inputs + 1
 
 instance (cd : List UInt8) : Decidable (WellFormed cd) := by unfold WellFormed; infer_instance
 

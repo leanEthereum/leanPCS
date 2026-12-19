@@ -76,15 +76,15 @@ theorem values_169_ne (e : Env) : (values e).getD 169 0 ≠ 0 ↔ val limbsEquiv
 Keccak-256 and the circuit's commitment `index` in storage, the contract reaches its checks exactly when v5z's
 reduction accepts, and then checks declared, in order, the EIP encodings of the reduction's three claims on their
 commitments. -/
-theorem run_calldata (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5)
-    (cd : List UInt8) (h : calldata stmt p = some cd) :
+theorem run_calldata (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5) (frame : UInt8)
+    (cd : List UInt8) (h : calldata stmt p frame = some cd) :
     (run (deployed index cd)).map calls =
       (reduce5 22 index stmt p).map fun r => (checkPairs index r).map fun c => pcsClaimBytes c.1 c.2 := by
   obtain ⟨rw, rt, hw, ht, rfl⟩ := calldata_some h
-  change (run (deployed index (cdOf stmt p rw rt))).map calls = _
-  set e := deployed index (cdOf stmt p rw rt) with he
+  change (run (deployed index (cdOf stmt p frame rw rt))).map calls = _
+  set e := deployed index (cdOf stmt p frame rw rt) with he
   set I := chainVals index stmt p with hIdef
-  have hI : LeafOK e I := leafOK_calldata index stmt hw ht
+  have hI : LeafOK e I := leafOK_calldata index stmt frame hw ht
   rw [reduce_eq index stmt p hw ht,
     show claimsAt5 22 stmt I.α I.s I.t I.r p.vals p.nextU p.nextV =
       claimsAt5 22 I.stmt I.α I.s I.t I.r I.vals I.nU I.nV from rfl,
@@ -93,7 +93,7 @@ theorem run_calldata (index : Commitment) (stmt : Statement) (p : V5zCore.Reduct
     checkId_spec (e := e) I hI 169 checkId_some
   have hrun : run e = if (values e).getD 169 0 != 0 then some (outputs.map (wordOf e (values e)))
       else none := by
-    have hwf : WellFormed e.cd := wellFormed_CD stmt p rw rt
+    have hwf : WellFormed e.cd := wellFormed_CD stmt p frame rw rt
     rw [run, if_pos hwf, nonzero_eq]
     simp
   rw [hrun]
@@ -118,7 +118,7 @@ theorem run_calldata (index : Commitment) (stmt : Statement) (p : V5zCore.Reduct
     have hcw : claimWords leaves₀ o = claims.map resolve := by
       simpa using hre
     obtain ⟨hwP, hwV, hfP, hfV, hcP, hcV⟩ := reduceIds_spec (e := e) I hI hden o ho
-    obtain ⟨o0, o1⟩ := oods_calldata index stmt hw ht
+    obtain ⟨o0, o1⟩ := oods_calldata index stmt frame hw ht
     have hf0 : wordOf e (values e) (.const 0) = 0 := rfl
     rw [calls, List.map_congr_left (fun c _ => claimBytes_map _ hf0 c),
       show (fun c => wordsBytes (wordOf e (values e)) (resolve c)) = wordsBytes (wordOf e (values e)) ∘ resolve
@@ -132,22 +132,22 @@ theorem run_calldata (index : Commitment) (stmt : Statement) (p : V5zCore.Reduct
         elementBytes x := fun k x h => by rw [node_word, h]
     simp only [claimWords, checkPairs, List.map_cons, List.map_nil]
     refine congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ rfl))
-    · exact wordsBytes_eq (root_word index stmt p rw rt 0 (by norm_num)) (hval _ _ o0)
+    · exact wordsBytes_eq (root_word index stmt p frame rw rt 0 (by norm_num)) (hval _ _ o0)
         (hlen _ _ hwP) (hpt _ _ hwP) (hval _ _ hwV)
     · exact wordsBytes_eq (beBytes32_digest index.root) (elementBytes_eq index.ood).symm
         (hlen _ _ hfP) (hpt _ _ hfP) (hval _ _ hfV)
-    · exact wordsBytes_eq (root_word index stmt p rw rt 1 (by norm_num)) (hval _ _ o1)
+    · exact wordsBytes_eq (root_word index stmt p frame rw rt 1 (by norm_num)) (hval _ _ o1)
         (hlen _ _ hcP) (hpt _ _ hcP) (hval _ _ hcV)
 
 /-- **The v5c contract's verdict on calldata**: it accepts exactly when v5c's reduction accepts and claim `k` of
 `checkPairs` (its EIP encoding) is attested, for every `k`. -/
 theorem accepts_calldata (attest : ℕ → List UInt8 → Bool) (index : Commitment) (stmt : Statement)
-    (p : V5zCore.ReductionProof5) (cd : List UInt8) (h : calldata stmt p = some cd) :
+    (p : V5zCore.ReductionProof5) (frame : UInt8) (cd : List UInt8) (h : calldata stmt p frame = some cd) :
     accepts attest (deployed index cd) =
       match reduce5 22 index stmt p with
       | none => false
       | some r => allAttested attest 0 ((checkPairs index r).map fun c => pcsClaimBytes c.1 c.2) := by
-  have hr := run_calldata index stmt p cd h
+  have hr := run_calldata index stmt p frame cd h
   unfold accepts
   rcases hrun : run (deployed index cd) with _ | ws <;>
     rcases hred : reduce5 22 index stmt p with _ | r <;> rw [hrun, hred] at hr <;> simp at hr ⊢
@@ -155,10 +155,10 @@ theorem accepts_calldata (attest : ℕ → List UInt8 → Bool) (index : Commitm
 
 /-- **The degenerate-coin revert**: on such calldata the contract reverts (writes nothing, accepts nothing) exactly
 when v5z's reduction rejects; in particular on every degenerate challenge (`degenerate5`). -/
-theorem run_none_iff (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5)
-    (cd : List UInt8) (h : calldata stmt p = some cd) :
+theorem run_none_iff (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5) (frame : UInt8)
+    (cd : List UInt8) (h : calldata stmt p frame = some cd) :
     run (deployed index cd) = none ↔ reduce5 22 index stmt p = none := by
-  have hr := run_calldata index stmt p cd h
+  have hr := run_calldata index stmt p frame cd h
   constructor
   · intro hn
     rw [hn] at hr
