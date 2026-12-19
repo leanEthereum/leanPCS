@@ -1,29 +1,47 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! v5z's two committed layouts and their masks.
+//! v5z's two committed layouts and their masks, **pruned** (`docs/night/mmask.md`): only the lanes Lemmas 3' and 6'
+//! use carry masks; every other partner lane is zero, and so neither encoded nor read by the openings' lane passes.
 //!
 //! - **`W`** in the masked layout of `docs/ZK_PLAIN_WHIR.md` §2 ([`pcs_claim::mask::data_index`]): `(ũ, ṽ)`'s
-//!   coefficients (`2^m` words) at `h = 1, a = 0` of a `2^(m+2)`-word table, every other word uniform.
+//!   coefficients (`2^m` words) at `h = 1, a = 0` of a `2^(m+2)`-word table. The masks: every data lane's `h = 0`
+//!   half at its first [`pcs_claim::mask::short_run`] positions; the partner lanes (`a = 1`) of the groups
+//!   [`pcs_claim::mask::PARTNER_DENSE`] dense at `h = 1` and short at `h = 0`, those of
+//!   [`pcs_claim::mask::PARTNER_SHORT`] at their first [`pcs_claim::mask::H_RUN`] positions of `h = 1` and short
+//!   at `h = 0`; the other 22 partner lanes zero. 42 lanes of 64 are not zero (64 in v5z).
 //! - **`T`** in the kernel layout with partner lanes (§9 there; `V5Z.md` §2), `2^(m+4)` words, `x'' = m − 4`
 //!   in-lane coefficient bits: word `x'' + 2^{x''bits} (f_0 + 2 f_1) + 2^{x''bits + 2} (a + 2 g)`, the group
 //!   `g = c_hi + 8 digit + 16 kind` (`c_hi` the coefficient's top three bits). Data at `a = 0` only: slot
 //!   `f = (0,0), (1,0), (0,1)` holds limb `0, 2, 1` of the `E`-coefficient (`f_0` is read with weight `Y^2`, `f_1`
 //!   with `Y`, so the slots read `c_0 + Y^2 c_2 + Y c_1`); slot `(1,1)` (weight `Y^3`) holds no data. The masks:
-//!   in every group and in-lane position the eight slots `(f, a)` get a vector of `N`, the `K`-kernel of the claim's
-//!   fixed weights (dimension 5): a multiple `μ κ` of `κ = (1, 0, 1, 1)` on the `a = 0` slots (`1 + Y + Y^3 = 0`), the
-//!   four `a = 1` slots uniform. **Dense** in the groups `0 .. MASK_GROUPS` (every position), **sparse** elsewhere
-//!   (positions `x'' <` [`mask_run`]: `2^{r+3}` for the one out-of-domain answer a commitment carries), as §9.4
-//!   there: the masks Lemma 6's construction needs.
+//!   in a group and in-lane position the eight slots `(f, a)` get a vector of `N`, the `K`-kernel of the claim's
+//!   fixed weights (dimension 5): a multiple `μ κ` of `κ = (1, 0, 1, 1)` on the `a = 0` slots, the four `a = 1`
+//!   slots uniform. **Dense** in the groups `0 .. MASK_GROUPS` (= `PARTNER_DENSE`, every position); **short** (positions
+//!   `x'' <` [`mask_run`]: `2^{r+3}` for the one out-of-domain answer a commitment carries) at `a = 0` of the groups
+//!   `4 ..= 24` (the data's and `B_1`'s) and at `a = 1` of `PARTNER_SHORT`; **none** at `a = 0` of the groups
+//!   `25 ..` (no data) and at `a = 1` of the other 22 groups: those 29 lanes are zero. 35 lanes of 64 are not zero.
 //!
 //! **Randomness.** Every mask word, and the padding rows' words, come from ChaCha12 keyed by the proof's 32-byte key
 //! ([`super::prover::Randomness`]), one stream a task. This is a **CSPRNG**: zero knowledge is then computational
 //! (statistical zero knowledge, as `V5Z.md` §4 states it, needs the masks truly random).
 
+use pcs_claim::mask::{H_RUN, PARTNER_DENSE, PARTNER_SHORT};
 use primitives::field::F64;
 use rand_chacha::ChaCha12Rng;
 use rand_chacha::rand_core::{RngCore, SeedableRng};
 
-/// `T`'s groups whose masks are dense ([`self`], `ZK_PLAIN_WHIR.md` §9.4).
+/// `T`'s groups whose masks are dense ([`self`], `ZK_PLAIN_WHIR.md` §9.4): [`PARTNER_DENSE`], groups `0 .. 3`.
 pub const MASK_GROUPS: usize = 4;
+
+/// `T`'s groups whose `a = 0` lane is not zero: the data's (`0 .. 24`) and `B_1`'s (`24`).
+pub const T_DATA_GROUPS: usize = 25;
+
+/// Whether `T`'s lane `a + 2 g` carries masks (and so is not zero): `a = 0` of the groups `..` [`T_DATA_GROUPS`],
+/// `a = 1` of the partner groups [`PARTNER_DENSE`] and [`PARTNER_SHORT`].
+pub fn t_lane_masked(a: usize, g: usize) -> bool {
+    if a == 0 { g < T_DATA_GROUPS } else { pcs_claim::mask::partner_masked(g) }
+}
+
+const _: () = assert!(PARTNER_DENSE[0] == 0 && PARTNER_DENSE[3] == MASK_GROUPS - 1);
 
 /// The out-of-domain answers a commitment of `T` carries: one ([`pcs_claim`]'s claim; the EIP draft's two would
 /// need a longer [`mask_run`]).
@@ -35,12 +53,9 @@ pub const OOD_ANSWERS: usize = 1;
 /// (`pcs_claim::mask`'s `check_kernel_cancellation_at` asserts it, at one and two answers). `2^12` for one answer at
 /// leanPCS's `|Q| = 289` (`2^28` words: `r = 9`).
 pub fn mask_run(m: usize) -> usize {
-    let r = (pcs_claim::lean_pcs::first_level_queries(m + 4) + 2)
-        .next_power_of_two()
-        .trailing_zeros() as usize;
     match OOD_ANSWERS {
-        1 => 1 << (r + 3),
-        2 => 1 << (r + 5),
+        1 => pcs_claim::mask::short_run(m + 4),
+        2 => pcs_claim::mask::short_run(m + 4) << 2,
         _ => unimplemented!("the sparse masks for {OOD_ANSWERS} out-of-domain answers"),
     }
 }
@@ -59,31 +74,59 @@ pub fn random_fill(key: &[u8; 32], stream: u64, out: &mut [F64]) {
     rng.fill_bytes(bytes);
 }
 
-/// `W`: `data` (`2^m` words: `ũ`'s coefficients then `ṽ`'s) in the masked layout, `2^(m+2)` words, the other words
-/// uniform (stream [`STREAM_W`] + lane).
+/// `W`: `data` (`2^m` words: `ũ`'s coefficients then `ṽ`'s) in the pruned masked layout ([`self`]), `2^(m+2)`
+/// words: a data lane's `h = 0` run (stream [`STREAM_W`] + lane), a partner lane's `h = 0` run (the same stream) and
+/// `h = 1` masks (stream [`STREAM_W`] + 64 + lane), zero elsewhere.
 pub fn masked_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
     let len = 4 * data.len();
     let n = len.trailing_zeros() as usize;
     let d = n - pcs_claim::LANE_FOLD;
     let half = 1usize << (d - 1);
+    let run = pcs_claim::mask::short_run(n).min(half);
     // SAFETY: every word is written below, by a lane's task. Its allocation holds `T`'s Merkle tree too (`2^(m+2)`
     // nodes of 40 bytes: five words a cell, `W` being four): freed after `W`'s commitment, it serves `T`'s tree,
     // which no freed allocation would hold otherwise (the allocator keeps freed pages, `allocator::Jemalloc`).
     let mut table = unsafe { pcs_claim::mapped_words_reserving(len, len / 4 * 5) };
     parallel::chunks_mut(&mut table, 1 << d, |lane, block| {
-        if lane & 1 == 1 {
-            random_fill(key, STREAM_W + lane as u64, block);
-        } else {
-            random_fill(key, STREAM_W + lane as u64, &mut block[..half]);
-            let r = lane >> 1;
-            block[half..].copy_from_slice(&data[r * half..(r + 1) * half]);
+        let g = lane >> 1;
+        let (low, high) = block.split_at_mut(half);
+        if lane & 1 == 0 {
+            random_fill(key, STREAM_W + lane as u64, &mut low[..run]);
+            low[run..].fill(F64::ZERO);
+            high.copy_from_slice(&data[g * half..(g + 1) * half]);
+            return;
         }
+        let h1 = if PARTNER_DENSE.contains(&g) {
+            half
+        } else if PARTNER_SHORT.contains(&g) {
+            H_RUN
+        } else {
+            block.fill(F64::ZERO);
+            return;
+        };
+        random_fill(key, STREAM_W + lane as u64, &mut low[..run]);
+        low[run..].fill(F64::ZERO);
+        random_fill(key, STREAM_W + 64 + lane as u64, &mut high[..h1]);
+        high[h1..].fill(F64::ZERO);
     });
     debug_assert!({
         let j = data.len() / 3;
         table[pcs_claim::mask::data_index(n, j)] == data[j]
     });
     table
+}
+
+/// `W`'s words as its commitment holds them: [`masked_witness`]'s without its trailing zero lanes (the partner lane
+/// of group 31), which the commitment leaves out (`pcs_claim::lean_pcs::commit_in`) and the opening must too.
+pub fn committed_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
+    let mut words = masked_witness(data, key);
+    let lane = words.len() >> pcs_claim::LANE_FOLD;
+    let lanes = (0..64)
+        .rev()
+        .find(|&l| l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1))
+        .map_or(64, |l| l + 1);
+    words.truncate(lanes * lane);
+    words
 }
 
 /// `T`'s shape for `2^m` cells: the in-lane coefficient bits `x''` (`m − 4`).
@@ -169,14 +212,14 @@ pub unsafe fn data_columns(t: *mut F64, m: usize) -> [[Column; 3]; 3] {
     std::array::from_fn(|c| std::array::from_fn(|l| unsafe { Column::new(t, m, LIMB_SLOT[l], 8 * c, 8) }))
 }
 
-/// The runs of `T` (a slot `f`, partner bit `a` and group `g`, `2^{x''bits}` words) that hold no data and only sparse
+/// The runs of `T` (a slot `f`, partner bit `a` and group `g`, `2^{x''bits}` words) that hold no data and only short
 /// masks: written at their first [`mask_run`] positions alone ([`kernel_masks`]; [`put_b1`] writes word 0 of three of
-/// them), the rest zero. Every run of the groups `MASK_GROUPS ..` but the data's, the slots `f < 3` at `a = 0` of the
-/// groups `.. 24` ([`data_columns`]).
+/// them), the rest zero. The runs of the masked lanes ([`t_lane_masked`]) outside the dense groups but the data's,
+/// the slots `f < 3` at `a = 0` of the groups `.. 24` ([`data_columns`]). (The zero lanes' runs are never written.)
 pub fn sparse_runs(m: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
     let run = 1usize << kernel_bits(m);
     (MASK_GROUPS..32).flat_map(move |g| {
-        (0..2).flat_map(move |a| {
+        (0..2).filter(move |&a| t_lane_masked(a, g)).flat_map(move |a| {
             (0..4)
                 .filter(move |&f| !(a == 0 && f < 3 && g < 24))
                 .map(move |f| kernel_index(m, f, a, g, 0)..kernel_index(m, f, a, g, 0) + run)
@@ -192,8 +235,9 @@ pub fn put_b1(m: usize, t: &mut [F64], b1: [F64; 3]) {
 }
 
 /// `T`'s masks ([`self`]) on `t`, its data written and every other word zero: the four `a = 1` slots uniform, `μ` at
-/// slot `(1,1)` and added at `(0,0)` and `(0,1)`, at every position of the groups `0 .. MASK_GROUPS` and at the
-/// positions `x'' <` [`mask_run`]`(m)` of the others; nothing else written (the rest of the partner lanes stays zero).
+/// slot `(1,1)` and added at `(0,0)` and `(0,1)`, in the masked lanes ([`t_lane_masked`]) at every position of the
+/// groups `0 .. MASK_GROUPS` and at the positions `x'' <` [`mask_run`]`(m)` of the others; nothing else written (the
+/// rest of the masked lanes' short runs and the 29 zero lanes stay zero).
 /// Stream [`STREAM_T`] `+ 2^24 lane + c` draws the masks of chunk `c` (`2^14` positions) of lane `lane = a + 2 g`.
 pub fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
     let xb = kernel_bits(m);
@@ -211,6 +255,7 @@ pub fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
     let mask_run = mask_run.min(run);
     // The tasks that mask: `(lane, chunk, words masked)`.
     let tasks: Vec<(usize, usize, usize)> = (0..64)
+        .filter(|&lane| t_lane_masked(lane & 1, lane >> 1))
         .flat_map(|lane| {
             let g = lane >> 1;
             (0..run / chunk).filter_map(move |c| {
