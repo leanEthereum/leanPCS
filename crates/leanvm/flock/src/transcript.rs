@@ -2,7 +2,7 @@
 // leanVM), commit 42422001, file crates/fiat_shamir/src/transcript.rs; the transcript is a trait here, so that flock's
 // prover writes to whatever chain implements it (the univariate PIOP's Keccak-256 chain). Formerly its own crate
 // (`lv42_fiat_shamir`, its module `transcript`); the unit tests' implementation on leanPCS's `ProverState` (leanVM
-// 5b22238c's `fiat_shamir_prover`) is new. MIT OR Apache-2.0; see AGENTS.md.
+// 10e6fd15's `fiat_shamir_prover`) is new. MIT OR Apache-2.0; see AGENTS.md.
 //! The transcript flock's prover writes to.
 
 use primitives::field::F192;
@@ -40,7 +40,7 @@ pub trait Transcript {
 /// where flock names it).
 pub type ProverState<'a> = dyn Transcript + 'a;
 
-/// The unit tests' transcript: leanPCS's duplex (leanVM 5b22238c's `fiat_shamir_prover`), each method its own.
+/// The unit tests' transcript: leanPCS's duplex (leanVM 10e6fd15's `fiat_shamir_prover`), each method its own.
 #[cfg(test)]
 impl Transcript for fiat_shamir_prover::ProverState {
     fn add_scalar(&mut self, x: F192) {

@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The commitments the membership proof's claims are on, and their openings: leanPCS's claims (leanVM `5b22238c`,
+//! The commitments the membership proof's claims are on, and their openings: leanPCS's claims (leanVM `10e6fd15`,
 //! `crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`). A table is committed as the multilinear of its `2^n` words
 //! (WHIR at rate `1/2` in a SHAKE256-320 tree), with its out-of-domain answer, which binds the root to one table; a
 //! claim is a plain evaluation of that multilinear at a point, one point a claim, each opened by one leanPCS opening.

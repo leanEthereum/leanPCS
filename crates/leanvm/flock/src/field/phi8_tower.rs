@@ -1,6 +1,6 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/primitives/src/field/phi8_tower.rs.
 // Moved here (crate `flock`, module `field`) from 42422001's `primitives`; changed: `F192` is that of leanVM
-// 5b22238c's `primitives`.
+// 10e6fd15's `primitives`.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 // Copyright 2025 The Binius Developers / Irreducible, Inc.

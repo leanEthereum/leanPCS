@@ -6,7 +6,7 @@
 // GFNI the byte rows' pass of matrix products at half width (`bytes_gfni_avx2`); and `a`, `b` made from `c` by each
 // pass's tasks where they are not given (`PackedWitness::derived`, `range`).
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
-// Imports changed for crate `flock` on leanVM 5b22238c's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
+// Imports changed for crate `flock` on leanVM 10e6fd15's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! Multilinear sumcheck: rounds 2..(m − k_skip + 1) of the zerocheck protocol.

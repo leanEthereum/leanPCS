@@ -11,6 +11,10 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
 
 ## 0. Done (2026-12-18 and 19)
 
+- **leanVM at `10e6fd15`** (2026-12-19, night `lvmsync`; `lean-pcs-zk-for-free` with lane shapes, commit options,
+  `Committed::words`, `open_claim` and shared openings): every leanVM dependency bumped from `5b22238c`; the one API
+  change we meet is `ProverState::grind`, now `Result` (a nonce below `GRIND_TRIES = 2^25`), unwrapped in
+  `whir::transcript` (our windows are at most 17 bits). The same proofs (every pin).
 - **leanVM at `5b22238c`** (2026-12-19; `lean-pcs-zk-for-free` with `main`'s one prover tree, L1 to L5 and
   `open_many`): `primitives`, `parallel`, `fiat_shamir_prover` from `crates/prover/*`, no Cargo renames; `whir`'s
   local SHAKE256-320 sponge (`src/sponge.rs`, about 680 lines) replaced by `keccak256`'s batched SHAKE256 from a state

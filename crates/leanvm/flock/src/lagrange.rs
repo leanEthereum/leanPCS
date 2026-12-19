@@ -1,6 +1,6 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/primitives/src/multilinear.rs:
 // its barycentric Lagrange functions on the φ₈ table (`window_denominator`, `lagrange_weights`, `lagrange_eval`,
-// `lagrange_weights_naive`), copied unchanged. leanVM 5b22238c's `primitives`, which this crate runs on, has the rest
+// `lagrange_weights_naive`), copied unchanged. leanVM 10e6fd15's `primitives`, which this crate runs on, has the rest
 // of that file but not these.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (`lagrange_weights_naive`), MIT OR Apache-2.0.

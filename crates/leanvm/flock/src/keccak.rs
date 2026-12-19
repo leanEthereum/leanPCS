@@ -1,7 +1,7 @@
 // New in this repository (not from leanVM): the Keccak-f[1600] permutation as a Flock block R1CS, for
 // `docs/leanvm/univariate/FLOCK.md` ("The block", "The ports") (design C*, milestone M1). Its walks and its prover entry follow leanVM
 // 42422001's Flock block (`hash.rs` there, left out: src/lib.rs): its row kinds, `C = I`, the `LincheckCircuit`
-// seam and the zerocheck-with-skip and lincheck calls. Crate `flock` runs on leanVM 5b22238c's `primitives` and `whir`;
+// seam and the zerocheck-with-skip and lincheck calls. Crate `flock` runs on leanVM 10e6fd15's `primitives` and `whir`;
 // the φ₈ Lagrange weights and the transcript are this crate's modules (src/lib.rs). MIT OR Apache-2.0 (see
 // LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 //! Keccak-f\[1600\] as one Flock block: `k_log = 17`, `C = I`, every round's state materialised.
