@@ -258,3 +258,93 @@ witness claim's point and value), `prover.rs` (two sums), `crates/membership/evm
 the `revealed_values_are_uniform_by_the_padding_rows` test (rank of `(X, e_2, e_3)`). A day with the tests; the
 Lean's `stepReveal` and `Evm5` change with it.
 
+## 5. Keeping the floor binding: aligned regions with the room D8t frees
+
+Not a new lever (`SPEC-REC.md` §10.4 pads regions when there is room), but ideas 1 and 2 make it the next
+bottleneck. Once the stream is 192 B shorter the standard side binds (§2's table), and π2's execution is mostly its
+selector pairs: **76 gas a pair**, measured from the two shapes (`(42,605 − 34,345)/(305 − 197)`), 197 pairs at 128
+signatures because the circuit is 98.1% full and its regions are cut into many aligned blocks.
+
+D8t's two arrays are exactly `7,680` rows a permutation each (`24 · 320`): a permutation is a Θ block and a Χ block
+of `2^13` rows, `2^17` positions, with 512 spare rows in each block for the glue. Laid on that grid, every Keccak
+formula role is one coset that is **periodic across permutations and rounds** (the indicator of "role `k` of a Θ
+row" is the coset fixing three position bits and one block bit, minus the spare rows' aligned block): about 13
+roles, two fractions each, whatever the number of permutations. 127 permutations take 127 of the 128 blocks of
+`2^24`; the glue (about 0.6M positions today) has the spare rows (`127 · 8,192`) and the last block.
+
+**Estimate.** Pairs 197 → 60–90 (the glue's regions remain), execution −8K to −10K: the floor binds again (52,088
+with ideas 1 and 2), the 400-signature shape pays the same as the 128 one (today 68,481 against 67,936), and the
+contract's code no longer grows with the shape (15.5 KB → 19.3 KB today). The digest's trimmed last rounds are
+given up (a trimmed permutation is not periodic): unread outputs end at free pulls.
+
+**Risk.** The glue must fit the spare rows without new unaligned regions; a non-prefix coset's `Z_U(t)` costs a
+short chain of products per distinct subspace (a few subspaces). **Prototype**: with `keccak8.rs` (idea 2), place
+permutations on the grid in `layout.rs` and read the pair count from `real_gas`.
+
+## 6. Smaller items
+
+- **Public inputs the chain already holds.** The membership benchmark's 337 B count `root` (32 B), which an
+  application reads from its storage and passes in an inner call: −2,048 gas at the floor for one cold `SLOAD` of
+  execution. The same holds for π2's 32-byte public input when it is a value the chain knows. An accounting point:
+  the protocol is unchanged.
+- **Zeros and zero checks are free in the linear copy argument** (idea 1): no constant position, no port, no `Φ`.
+  π2's padded zero ports (lever 3c) and the capacity lanes' zero constants go.
+- **A sum or a broadcast along an aligned coset is one tensor functional** (§0): a row formula may read "the sum of
+  my row" at no cost in values. D8t uses the same alignment through pushes; a v5z-style gate could read a θ column's
+  parity this way, but in cells it does not beat today's XOR rows (rows of 8 cells replace rows of 4).
+
+## 7. Negative results (each thought through, none built)
+
+- **One commitment round** (`W` and `T`/`Q` under one root, saving a root, an answer and a claim: about 7,600 gas).
+  The copy argument needs `α` after the witness. (a) In π2 the witness is a function of π1's stream, which π1's
+  claims' payloads bind, so `α` could come from the seed: **unsound**. The payload ports pin a few cells only; with
+  `α` known, errors `e_i ∈ K` with `Σ e_i/(α + ℓ_i) = 0` are three `K`-linear equations in millions of unknowns.
+  (b) Subtree roots: leanPCS's leaves interleave the lanes, and SHAKE256 is not an EVM instruction. (c) Wiring with
+  no challenge (shifts, or claims at permuted points): rotations are not affine in characteristic 2, and an
+  increment on `k` bits is a sum of `k + 1` tensors, a claim each.
+- **The frame as a channel.** Any claim's hash needs its root and answer in the contract's input (66 bytes into a
+  136-byte block: no shared-state trick), so no root, answer or value can live in the frame alone.
+- **Two row values in v5z** by pinning the claim's coordinate: the quadratic-solve attack of §4.
+- **χ as a lookup.** `K³ → E`, `(x, c, d) ↦ x + Y c + Y² d`, is an injective fingerprint with no challenge (table
+  entries are in `K`), and a four-entry table would give booleanity for free; but a logarithmic-derivative lookup
+  needs multiplicities, which characteristic 2 reduces mod 2, and the vanishing product has degree 4.
+- **Packing 64 bits a word** with a quotient PIOP: unpacking by Frobenius conjugates needs the domain inside a
+  subfield (`GF(2^32)` for `2^22` points: two bits a word) and one claim per conjugate point. A sumcheck-based ring
+  switch is 22 rounds, about 1 KB of calldata. A packed inner proof under a wrapper loses too: the wrapper's
+  circuit is the inner verifier's Keccak-f (π1's has 107), more than the statement's 34.
+- **Sumcheck messages inside the oracle.** Round `i`'s message is a function of the earlier challenges; committing
+  all rounds before any challenge is committing the polynomial itself.
+- **`Q` or `T` below 16 slots.** In idea 1 the honest `(H, q)` spans `8N` words (`q` is an `E` polynomial below `N`
+  plus `(α + x)` times a `K` polynomial below `2N`), but kind, digit and two limb bits are four tensor bits, and no
+  fixed basis of `E` turns the digit's weight `Z(t)` into a limb's. The half domain with virtual pushes needs three
+  digits of `q`: eight super-slots, the same stack. A `K`-valued `h` through the norm of `α + ℓ` gives identities of
+  degree `4N`.
+- **Rows of 4 with virtual pushes**: about 9 positions a state bit a round, `N` stays `2^24`.
+- **π1's three claims** (10,680 gas, no calldata): one per root at π1's point, which is drawn before π2's
+  commitments; π2's point after them. They cannot meet.
+- **Grinding a root** for zero bytes: any change of a word re-encodes its lane.
+
+## 8. Ranking
+
+| | idea | gas (the benchmarks' accounting) | prover, memory | risk |
+|---|---|---|---|---|
+| 1 | **§2 D8t** (rows of 8) | recursion 67,936 → about 57,000 (−16%); floor 55,648 | none | layout to count and audit |
+| 2 | **§1 LC-VP** (π2 on the linear copy argument) | → 64,376, or 62,840 without `κ` (−5 to −7.5%) | −0.15 to −0.2 s; about −1.5 GB | low: v5z's argument, π2's layout proof |
+| 3 | **§4 conic point** (v5z) | membership 37,312 → 35,776 (−4.1%) | none | low |
+| 4 | **§3 v6** (membership on π2's machine) | 41,920–43,456 (+12 to +16%) | 1.08 → about 0.45 s; 2.4 → about 1.0 s on AVX2; 4.34 → about 1.5 GiB | the fit in `2^22`; Theorem 1's point |
+| 5 | **§5 aligned regions** | makes §1 + §2 reach 52,088; 400 signatures pay the same | contract size constant | glue placement |
+| 6 | §6 `root` from storage | −2,048 each | none | accounting only |
+
+**Together.** Recursion: §1 + §2 + §5, **52,088** (−23.3%; 50,552 without `κ`, −25.6%), π2 about 0.2 s faster.
+Membership: §4 alone, **35,776**; v6 is the other end of the trade (the 2 GiB target, one PIOP for both
+benchmarks) and should be decided on its measured position count and timing, which the prototype of §3 gives in an
+afternoon.
+
+**Under the newer draft** (one statement per frame, no per-claim gas or frame bytes): §2 keeps −192 B, §4 −24 B;
+§1's claim is then worth its `K320` execution only, but its prover gain stays; v6's extra values cost the same
+4,608–6,144, and its claims nothing.
+
+**Order of work.** §4 (a day, self-contained); the position counts of §2 and §3 (`keccak8.rs`, no prover change);
+§1 on the synthetic circuits; then §5 and the real circuit. The soundness sketches above are what a Lean port
+would state: §1's residue argument is `V3.md` §2's with pushes in the numerator, §4's is one degree-2 polynomial in
+`ρ`.
