@@ -105,7 +105,8 @@ theorem scalars_slice (i : ℕ) (hi : i < 7) :
       elementBytes ((scalarsOf p)[i]'(by rw [scalarsOf_length]; omega)) := by
   rw [cdOf, show 128 + 24 * i = 64 + (64 + 24 * i) by ring, drop_append_add (length_head stmt),
     drop_append_add (length_roots rw rt)]
-  exact flatMap_chunk elementBytes 24 length_elementBytes _ i (by rw [scalarsOf_length]; omega) _
+  have := flatMap_chunk elementBytes 24 length_elementBytes (scalarsOf p) i (by rw [scalarsOf_length]; omega) []
+  simpa only [List.append_nil] using this
 
 /-! ### Values of the leaves -/
 
