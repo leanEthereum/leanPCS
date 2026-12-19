@@ -19,6 +19,7 @@ import RecPiop.LinearCopy
 import RecPiop.Layout7
 import RecPiop.Rounds7
 import RecPiop.Numbers7
+import RecPiop.Verifier7
 
 /-!
 # RecPiop: the soundness of π2's PIOP, generic over circuits
