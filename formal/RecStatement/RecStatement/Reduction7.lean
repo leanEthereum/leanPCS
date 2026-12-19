@@ -20,7 +20,7 @@ open scoped ENNReal
 
 section With
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (F : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
 
 /-- **The recursive verifier of π2v7** over `F`: the contract's verdict. -/
 def RecDeployment.verifier7With (D : RecDeployment) (roots : RecSetupRoots) (input : Vector UInt8 32)
