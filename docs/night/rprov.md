@@ -42,6 +42,34 @@ flags of `AGENTS.md`, 3 interleaved runs of 3 warm passes:
 The +0.09 s are the codewords encoded again in π2's openings (§2.1: +0.055 s) and π2's proof (+0.02 s). On AVX2 the
 Flock changes more than pay for them; on AVX-512 they are the price of −5 GB.
 
+### 1.2 The low-memory prover (second session): the Pareto points
+
+`pi2::prover::Memory::{Fast, Low}` and π1's `Config::low_memory`; the pipeline runs **Low by default** (`PIPELINE_FAST`
+for the other). h2 (AVX2, 8 P-cores), 3 interleaved runs of 3 warm passes, `b0d28f44`→`8d31c58c`:
+
+| | time (median of the 3 runs) | warm peak RSS | live peak (bytes allocated) |
+|---|---:|---:|---:|
+| base (`night-opt`) | 4.98 s | 15.8 GB | 11.6 GB |
+| Fast | **4.77 s** | 10.8–11.6 GB | 9.5 GB |
+| **Low** (the default) | **5.20 s** (+4% on the base, +9% on Fast) | **7.9–8.1 GB** (once 10.0) | **5.77 GB** |
+| Low, allocations ≥ 256 MiB mapped directly (`PIPELINE_MMAP_BIG=256`) | 5.46 s | 7.3–7.6 GB | 5.77 GB |
+
+Low = π1's `C1` codeword not kept (+0.04 s), π2's `Q` committed one replica at a time and its openings' level-0
+rows encoded again (the first sweep keeping the wanted tiles alone: +0.3 s), no `Q` stack between proofs (+0.05 s),
+`σ`, `κ` on `D` made again each proof from the setup's words (subset sums 0.07 s and two more columns in the coset
+transforms 0.06 s), `w`'s coefficients freed before `Q`'s commitment. Tested: `tests/pi2.rs`
+`low_memory_proves_the_same` (Low's stream, roots and openings are Fast's) and the pipeline's pinned prints.
+
+Where Low's 5.77 GB live peak is (π2's proof, at `Q`'s commitment, and its openings): `Q`'s stack 2.1 GB (1.6
+resident: its zero slots' pages released), the replica's encoding buffer 1.6 GB (commitment) or the level-1 message
+and tree 1.1 GB (openings), `Q`'s tree 0.67 GB (half released after the commitment), the setup's words 0.27, `σ` on
+`V` 0.13, the circuit's `κ` and `σ` 0.2, `w`, `w_B` and the plan 0.4. π1's phase peaks at 5.2 GB (4.7 with the stripe
+made late, §5), Flock's witness 1.6–2.1 GB of it.
+
+The resident set stays 2–2.5 GB above the live peak with jemalloc (freed extents it cannot reuse for the next,
+differently sized, request); mapping the big allocations directly closes half of it at +0.26 s (their pages faulted
+again each proof).
+
 ## 2. What changed (commits)
 
 ### 2.1 `3c1586f0`: the memory profile, `retain:false`, fewer kept codewords
@@ -131,6 +159,25 @@ radix-8 layers 9.6%, the quotient crate's transforms 10.8%, Flock 13–20% (now 
 zerocheck 3.3× (now 2.3×).
 
 ## 5. What next
+
+### 5.0 After the second session (toward ≤ 4 GiB)
+
+- **"Open `Q` from its codeword"** (the first idea below) is worse than Low at the commitment: the stack and the whole
+  codeword are both live while it is encoded (1.6 + 3.2 GB) where Low holds the stack and one replica's buffer
+  (1.6 + 1.6). Low's commitment is the better point; the codeword-only opening would pay only if the encode were in
+  place.
+- **The next GB at π2's peak**: `Q`'s replica buffer encoded in two halves of tiles (the first sweep run twice, each
+  keeping half the tiles: 0.8 GB less, about +0.1 s); `Q`'s Merkle leaves never written (hash a block's leaves into
+  a scratch and climb one level: 0.34 GB less resident at the commitment); the setup's words recomputed from `σ`, `κ`
+  (0.27 GB).
+- **π1's phase**: the stripe made late (done, `9539d26d`, off by default: −0.54 GB at π1's peak, +0.09 s, the run's peak
+  being π2's); then Flock's `a = Az`, `b = Bz` computed in its bit passes rather than stored (1.07 GB).
+- **A π2 format with the four zero slots last** gains nothing on the resident set now (their pages are released,
+  `zero_words`); it would only save the 0.5 GB of address space. Not needed from `rgas`.
+- **jemalloc**: the warm RSS is bimodal (8 or 10 GB for the same binary); a purge after each proof costs +0.07 s and
+  removes about 0.7 GB; direct mapping of ≥ 256 MiB allocations, +0.26 s for −0.6 GB.
+
+### 5.1 The first session's list
 
 Memory (the goal is ≤ 4 GiB; the run's peak is π2's openings, then π1's phase):
 
