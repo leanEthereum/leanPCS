@@ -2,7 +2,6 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md` WP-Q): the deployed index's and the honest first message's arrays, read in the
 -- novel basis over `T'`, are `Kc5`'s index and first message on the deployed instance (`IndexIface`, `CellsIface`).
 import Completeness5.Iface
-import Completeness5.Cells5
 import E2ECompleteness.PcsHBasis
 import E2ECompleteness.PcsNovelDiv
 
@@ -88,12 +87,13 @@ private theorem wmsg_u (a b : K[X]) : (Kc5.WMsg.mk a b).u = a := rfl
 
 private theorem wmsg_v (a b : K[X]) : (Kc5.WMsg.mk a b).v = b := rfl
 
-private theorem cellsOf5_eq (w : Secret) : cellsOf5 w = (membership5 22).cells (membershipInputs w) := rfl
+private theorem cellsOf5_eq (w : Secret) : cellsOf5 w = ((membership 22).cells (membershipInputs w)).mapIdx fun i v ↦
+    if i = 37 ∨ i = 41 then 0 else if i = 39 then 1 else if i = 43 then three else v := rfl
 
 theorem cellsOf5_size (w : Secret) : (cellsOf5 w).size = 2 ^ 24 := by
-  rw [cellsOf5_eq]
+  rw [cellsOf5_eq, Array.size_mapIdx]
   unfold Circuit.cells
-  rw [Array.size_ofFn, membership5_rows_size]; norm_num
+  rw [Array.size_ofFn, Kc3Closed.rows_size]; norm_num
 
 theorem columnCoeffs_eq (c : HalfCircuit) (hcv : c.cellVars = 24) (cells : Array K) :
     columnCoeffs c cells =
@@ -142,13 +142,25 @@ theorem padCells_getD (c : HalfCircuit) (cells₀ : Array K) (coins : RunCoins) 
       simp [h, PcsQuotient.gateK]
   · rfl
 
+theorem patch_getD (a : Array K) {c : ℕ} (hs : c < a.size) :
+    (a.mapIdx fun i v ↦
+      if i = 37 ∨ i = 41 then 0 else if i = 39 then 1 else if i = 43 then three else v).getD c 0 =
+      if c = 37 ∨ c = 41 then 0 else if c = 39 then 1 else if c = 43 then three else a.getD c 0 := by
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_mapIdx, Array.getElem?_eq_getElem hs,
+    Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hs]
+  simp
+
 /-- **v5c's circuit's cells** are today's but for the `Y` and `V` cells of anchors `9`, `10` (`Kc5Circuit.cells5`). -/
 theorem cellsOf5_getD (w : Secret) {c : ℕ} (hc : c < 4 * Kc5Circuit.usedR) :
     (cellsOf5 w).getD c 0 =
       if c = 37 ∨ c = 41 then 0 else if c = 39 then 1 else if c = 43 then three
         else ((membership 22).cells (membershipInputs w)).getD c 0 := by
+  have hs : c < ((membership 22).cells (membershipInputs w)).size := by
+    unfold Circuit.cells
+    rw [Array.size_ofFn, Kc3Closed.rows_size]
+    have := Kc5Circuit.usedR_le; omega
   rw [cellsOf5_eq]
-  exact Cells5.cells_v5c _ (by have := Kc5Circuit.usedR_le; omega)
+  exact patch_getD _ hs
 
 /-- **The padded cells by number** are WP-K1's `cells5`. -/
 theorem honestCells_getD (w : Secret) (coins : V5zCore.Coins5) {c : ℕ} (hc : c < 2 ^ 24) :
