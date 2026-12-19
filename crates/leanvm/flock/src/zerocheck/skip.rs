@@ -4,7 +4,8 @@
 // univariate_skip_optimized.rs (the fixed small and medium eq coordinates, the shift-reduce, the C part on S lifted
 // to Λ). New here: a univariate skip of any `k` in 3..=6, the round-1 kernel for it, the bit passes' schedule, and the
 // eq point's sampled coordinates as successive squares of one (`EqPoint::Squares`, the univariate PIOP's π1-rec).
-// Without AVX-512 (aarch64, AVX2), level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products' tables).
+// Without AVX-512 (aarch64, AVX2), level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products' tables);
+// with AVX2 and GFNI, round 1 at a skip of 3 is `round1_rows`.
 // Imports changed for crate `flock` on leanVM 5b22238c's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0. MIT OR Apache-2.0; see AGENTS.md.
@@ -253,7 +254,8 @@ const GROUPS: usize = 8 * 16;
 /// with GFNI by [`round1_bytes`], otherwise by [`round1_generic`].
 pub fn round1(a: &[u8], b: &[u8], c: &[u8], m: usize, k: usize, r_rest: &[F192]) -> Vec<F192> {
     if k == MIN_SKIP {
-        // With GFNI the byte kernel; without, the products' table ([`round1_table`]).
+        // With AVX-512 and GFNI the byte kernel; with AVX2 and GFNI its rows' fold ([`round1_rows`]); else the
+        // products' table ([`round1_table`]).
         return round1_bytes(a, b, c, m, r_rest);
     }
     if (4..=5).contains(&k) && super::bit_fold::GFNI {
@@ -618,7 +620,97 @@ pub fn round1_bytes(a: &[u8], b: &[u8], c: &[u8], m: usize, r_rest: &[F192]) -> 
     target_feature = "avx512vbmi"
 )))]
 pub fn round1_bytes(a: &[u8], b: &[u8], c: &[u8], m: usize, r_rest: &[F192]) -> Vec<F192> {
+    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni", target_feature = "vpclmulqdq"))]
+    return round1_rows(a, b, c, m, r_rest);
+    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni", target_feature = "vpclmulqdq")))]
     round1_table(a, b, c, m, r_rest)
+}
+
+/// Round 1 at a skip of 3 on AVX2 with GFNI (this repository's addition): [`round1_table`]'s AB rows (8 lookups of the
+/// products' tables a medium position) and C rows (an 8×8 bit transpose), then [`round1_bytes`]' conversion: the 16
+/// medium positions' bytes of a lane are a 16-byte row, and 64 rows (4 `x`s, 8 AB and 8 C lanes each) one [`BitFold`]
+/// of 16-byte rows (GFNI on byte columns), weighted by `eq` four products at a time. The same sums.
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni", target_feature = "vpclmulqdq"))]
+fn round1_rows(a: &[u8], b: &[u8], c: &[u8], m: usize, r_rest: &[F192]) -> Vec<F192> {
+    const ELL: usize = 1 << MIN_SKIP;
+    assert_eq!(r_rest.len(), m - MIN_SKIP);
+    let ntt_s = AdditiveNttGf8::new(MIN_SKIP, F8::ZERO);
+    let ntt_l = AdditiveNttGf8::new(MIN_SKIP, F8(ELL as u8));
+    let table = InvNttTableByteSingleGf8::new(&ntt_s, &ntt_l);
+    let products = product_tables();
+    let eq_small = build_eq(&r_rest[..3]);
+    let cs = c_s();
+    for (kk, &e) in eq_small.iter().enumerate() {
+        assert_eq!(e, cs * PHI_8_TABLE[1 << kk], "the small coordinates' eq is C_s X^K");
+    }
+    // A lane's 16 medium bytes, bit `8 b + i`, weigh eq(r_med, b) C_s φ_8(2^i).
+    let eq_med = build_eq(&r_rest[3..N_INNER]);
+    let weights: Vec<F192> = (0..128).map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)]).collect();
+    let fold = BitFold::new(&weights);
+    let eq = SplitEq::new(&r_rest[N_INNER..]);
+    let lo_size = 1usize << eq.n_lo;
+    let block = GROUPS;
+    assert_eq!(a.len(), (lo_size << eq.n_hi) * block);
+    let word = |data: &[u8], at: usize| u64::from_le_bytes(data[at..at + 8].try_into().expect("8 bytes"));
+    let zero = || ([F192::ZERO; ELL], [F192::ZERO; ELL]);
+    let (ab, c_s_part) = parallel::fold_reduce(
+        1usize << eq.n_hi,
+        zero,
+        |acc, x_hi| {
+            let mut part = [primitives::field::F192Unreduced::ZERO; 2 * ELL];
+            let mut rows = [[0u8; 16]; 64];
+            let mut folded = [F192::ZERO; super::bit_fold::BLOCK];
+            for x_first in (0..lo_size).step_by(4) {
+                let subs = (lo_size - x_first).min(4);
+                // Four `x`s all of zero bytes (the blocks' padding) add nothing: skipped.
+                let first = (x_hi * lo_size + x_first) * block;
+                let span = first..first + subs * block;
+                let zero = |data: &[u8]| data[span.clone()].as_chunks::<8>().0.iter().all(|w| u64::from_ne_bytes(*w) == 0);
+                if zero(a) && zero(b) && zero(c) {
+                    continue;
+                }
+                for sub in 0..subs {
+                    let at = (x_hi * lo_size + x_first + sub) * block;
+                    for medium in 0..16 {
+                        let g = at + 8 * medium;
+                        let row = (0..8).fold(0u64, |w, kk| {
+                            w ^ products[kk][usize::from(a[g + kk]) << 8 | usize::from(b[g + kk])]
+                        });
+                        let crow = transpose_8x8(word(c, g));
+                        for l in 0..ELL {
+                            rows[16 * sub + l][medium] = (row >> (8 * l)) as u8;
+                            rows[16 * sub + ELL + l][medium] = (crow >> (8 * l)) as u8;
+                        }
+                    }
+                }
+                fold.fold_block(&rows[..16 * subs], &mut folded);
+                for sub in 0..subs {
+                    let e = eq.lo[x_first + sub];
+                    for (q, part) in part.chunks_exact_mut(4).enumerate() {
+                        let at = 16 * sub + 4 * q;
+                        let products = primitives::field::mul_unreduced4([e; 4], folded[at..at + 4].try_into().expect("4"));
+                        for (p, x) in part.iter_mut().zip(products) {
+                            *p ^= x;
+                        }
+                    }
+                }
+            }
+            let e = eq.hi[x_hi];
+            for lane in 0..ELL {
+                acc.0[lane] += e * part[lane].reduce();
+                acc.1[lane] += e * part[ELL + lane].reduce();
+            }
+        },
+        |mut x, y| {
+            for l in 0..ELL {
+                x.0[l] += y.0[l];
+                x.1[l] += y.1[l];
+            }
+            x
+        },
+    );
+    let c_lifted = ntt_extend_vec(&c_s_part, &table);
+    ab.iter().zip(&c_lifted).map(|(&x, &y)| x + y).collect()
 }
 
 /// `T_K[a ‖ b]` at a skip of 3: the 8 lanes of `X^K â b̂` (byte `λ`), `â`, `b̂` the bytes `a`, `b` extended from `S` to
@@ -918,5 +1010,40 @@ fn mul_bytes(a: &[u8], b: &[u8], out: &mut [u8]) {
     #[cfg(not(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx512bw")))]
     for ((&x, &y), o) in a.iter().zip(b).zip(out.iter_mut()) {
         *o = (F8(x) * F8(y)).0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
+
+    /// Round 1 at a skip of 3, by the build's kernel ([`round1_bytes`]: GFNI with AVX-512, the rows' fold with AVX2 and
+    /// GFNI, else the products' tables), against [`round1_generic`], on random bits with zero runs (the skipped
+    /// padding) and the fixed eq coordinates the kernels assume.
+    #[test]
+    fn round1_bytes_is_generic() {
+        let mut rng = StdRng::seed_from_u64(0x0520_0001);
+        for m in [MIN_SKIP + N_INNER + 4, MIN_SKIP + N_INNER + 7] {
+            let r_rest: Vec<F192> = small_challenges()
+                .into_iter()
+                .chain(medium_challenges())
+                .chain((0..m - MIN_SKIP - N_INNER).map(|_| rng.random::<F192>()))
+                .collect();
+            let len = 1usize << (m - MIN_SKIP);
+            let mut bytes = || -> Vec<u8> {
+                let mut v = vec![0u8; len];
+                rng.fill_bytes(&mut v);
+                // A zero run of four `x`s, as the blocks' padding has.
+                v[GROUPS * 4..GROUPS * 8].fill(0);
+                v
+            };
+            let (a, b, c) = (bytes(), bytes(), bytes());
+            assert_eq!(
+                round1_bytes(&a, &b, &c, m, &r_rest),
+                round1_generic(&a, &b, &c, m, MIN_SKIP, &r_rest),
+                "m = {m}"
+            );
+        }
     }
 }
