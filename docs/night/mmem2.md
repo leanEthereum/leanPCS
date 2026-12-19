@@ -187,6 +187,13 @@ prover's, a `release()` after `Index::new` measured no lower peak), and at `T`'s
 resident) with its `7n'` buffer. Toward 2 GiB: σ on the coset per proof (−256 MiB live in the index, +32 ms measured
 by `mtsplit.md`), or `T` in four parts (−0.22 GiB at `T`'s commitment, but `b` and `W` then bound it, +8%).
 
+The recursion pipeline after these changes (`whir`'s `commit_tree_skipping_into_parts` now tries compact lanes in
+parts first, which π2's `Q` reaches in `Memory::Low`): h2, three interleaved runs against `night-opt` `c8a89d18`:
+4.070 / 4.082 / 4.098 s against 4.062 / 4.082 / 4.090 s, resident 4.04 GB both; its pins and π1's committed vector
+checked on h4. (On h2 the pipeline binary ends with a panic after its timed passes, the base's as well: it looks for
+the committed vector at its source path, which h2's copy lacks; the timings and the first pass's checks are before
+it.)
+
 ## 5. jemalloc's `retain:false,narenas:1` in `prover_alloc`: tried, kept in the pipeline only
 
 Moved into `prover_alloc` (`bb436ce5`; Linux, `#[used]` and referenced from `ProverAlloc::alloc` so that its object
