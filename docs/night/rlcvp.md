@@ -250,3 +250,16 @@ gas a pair: +6.5K execution, which makes the standard side bind near 63.5K at 12
 at 400) or as public terms of `c(α)` (thousands of fractions). It is a circuit-layout change (`rd8t`'s ground), worth
 revisiting with aligned regions (`fable-ideas.md` §5), where role cosets periodic across permutations come with the
 layout.
+
+## 7. Independent adversarial review (2026-12-19)
+
+A fresh agent, given the diff and `PI2.md` but not §3's argument, derived the soundness argument from `reduce`,
+`prover.rs` and `circuit.rs` and found **no soundness break**. It matched §3 round by round: `ρ` at 16/|E|, `t` at
+`(4N + 1)/|E|` over `L_W L_Q`, the layout lemma, `(2N + 2J + 1)/|E|` for `α, γ` over `L_W`. It found the limb-code-3
+aliases harmless, and checked that every division is covered by the one nonzero requirement. Its own attack, run on a
+copy, was `Cheat::FixSum`: `h` moved at one position after `h_on_v`, so that `Σ_V h = c(α)` and `H` fits its slot,
+with `q` made from the moved `h`. Every one of 32 broken-copy variants, a dishonest port with the sum fixed at 8 holes
+and at 3 positions, and a hole moved off zero, left a false claim. Its findings, all low, are fixed:
+
+- `Circuit::check` now requires the holes to be zero, the relation π2v7 proves;
+- stale docs: `pi2/mod.rs`, `Reduced`, `pipeline.rs`, `adapt.rs`, `circuit.rs`, the public term's doc.

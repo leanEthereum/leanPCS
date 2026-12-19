@@ -15,15 +15,15 @@
 //! plus `κ(ω_i)`, the setup's constants column (zero off the constant positions). So
 //! `P = w + Σ_p I_p · (E_p + w) + κ`, `I_p` the indicator of pair `p`'s coset.
 //!
-//! **Pull-less positions** (new here, `PI2.md` §1): a pair may be marked as pulling nothing. Its positions push to
-//! outside tags only, and their own value is read by no formula. Every check of a value against the public side
-//! consumes a push without feeding a pull, so the circuit has exactly as many pull-less positions as outside pushes:
-//! with every position pulling, the copy argument could not balance.
+//! **Pull-less positions** (`PI2.md` §1): a pair may be marked as pulling nothing. Its positions (the holes) push to
+//! outside tags only, and their own value is read by no formula; the circuit has exactly as many pull-less positions as
+//! outside pushes. π2v7's linear copy argument (`docs/night/rlcvp.md`) has every position pull: nothing pushes to a
+//! hole, so its value must be zero ([`Circuit::check`]).
 //!
 //! **The public side.** The verifier reads the public scalars (the public input's four words, then [`Read`]s from
 //! the stream); each [`PublicTerm`] `J` is the value `F_J` (a linear form in the public scalars, coefficients in `E`,
 //! times powers of `γ`) that the hole pushing to its tag `τ_J` must push. (As the circuit states it, that push is a
-//! pair `(F_J, τ_J)` of the copy argument; the PIOP, `PI2.md` §1, checks it apart, by the ports' term `T`.)
+//! pair `(F_J, τ_J)` of the copy argument: π2v7's public side `c(α) = Σ_J F_J / (α + τ_J)`.)
 
 use primitives::field::{F64, F192};
 use quotient::domain::{beta, point};
@@ -277,7 +277,7 @@ impl Read {
     }
 }
 
-/// One term of the public side: the verifier adds `1/(α + F + β ω_tag)`, `F = value` on the public scalars.
+/// One term of the public side: the verifier adds `F / (α + ω_tag)` to `c(α)`, `F = value` on the public scalars.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct PublicTerm {
     pub tag: u32,
@@ -405,7 +405,7 @@ impl Circuit {
     /// their row (internal pushes in `K`), distinct push tags, an outside push for every pull-less position and a
     /// public term for every outside push, no formula reading a pull-less position's value, and `κ` zero off the
     /// expression slots (pulling pairs). `Spec::of` asserts it (`Setup::new` and `contract::Instance::new` take a circuit it validated): a formula reading
-    /// a hole would be unconstrained.
+    /// a hole would read a zero.
     pub fn validate(&self) -> Result<(), String> {
         let (n, width) = (self.n(), self.width());
         if self.sigma.len() != n || self.kappa.len() != n {
@@ -485,9 +485,14 @@ impl Circuit {
     }
 
     /// The witness `w` satisfies the circuit with these public scalars: every pull is the push sent to it, and every
-    /// outside push is its public term's value (at the challenge `γ`).
+    /// outside push is its public term's value (at the challenge `γ`), and every hole holds zero.
     pub fn check(&self, w: &[F64], public: &[F192], gamma: F192) -> Result<(), String> {
         self.validate()?;
+        // Nothing pushes to a hole: the linear copy argument forces its value to zero.
+        let pulls = self.pulls();
+        if let Some(i) = (0..self.n()).find(|&i| !pulls[i] && w[i] != F64::ZERO) {
+            return Err(format!("the hole {i} holds {:?}, not zero", w[i]));
+        }
         let pushes = self.pushes(w, gamma);
         let n = self.n();
         let values: std::collections::HashMap<u32, F192> = self

@@ -220,7 +220,7 @@ impl Spec {
     }
 }
 
-/// What [`reduce`] leaves: the public scalars, `W`'s and `Q`'s commitments, and the four claims, each a point of its
+/// What [`reduce`] leaves: the public scalars, `W`'s and `Q`'s commitments, and the three claims, each a point of its
 /// commitment's whole stack and a value.
 #[derive(Clone, Debug)]
 pub struct Reduced<S> {
