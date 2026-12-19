@@ -2,7 +2,8 @@
 
 > **Night branch (2026-12-19): the code is now v5c** ([`../night/mgas.md`](../night/mgas.md)), which changes the
 > cells' placement, the copy slot, the revealed values (`X, C, V + Y`), the witness claim's point and the pins; this
-> note describes v5z.
+> note describes v5z. Its masked layouts are now pruned ([`../night/mmask.md`](../night/mmask.md): zero lanes, short
+> runs; the tests of §7 check rows nonzero exactly in the masked lanes).
 
 **The deployed membership protocol** (2026-12-17): it replaces [`PROTOCOL.md`](PROTOCOL.md) (superseded, its Rust
 removed; [`../HISTORY.md`](../HISTORY.md)). **Deployed since 2026-12-18 on leanPCS**, leanVM's 160-bit PCS:

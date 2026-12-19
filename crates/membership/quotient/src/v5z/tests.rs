@@ -230,7 +230,7 @@ fn proofs_are_pinned() {
         .map(|b| format!("{b:02x}"))
         .collect();
     // Since the pruned layouts (`docs/night/mmask.md`): the masks are other words (the verifier unchanged).
-    assert_eq!(hex, "d8b4d8658cf6a724301d450e1ea73d1cf4847d36a0b077facb5251eade243cc8");
+    assert_eq!(hex, "235c436a8774fdd1b6351047f8ee63a147868723eb33b3b73bedbe8f00a9b4fa");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -351,14 +351,17 @@ fn the_tables_are_laid_out() {
             );
         }
     }
-    // The pruned layouts' zero lanes (`docs/night/mmask.md`): 22 of T's, 22 of W's.
+    // The pruned layouts' zero lanes (`docs/night/mmask.md`): 29 of T's (22 with `MASK_EMPTY_GROUPS`), 22 of W's.
     let lane_t = 1usize << (m - 2);
     let zero_t = pcs_claim::zero_lanes(&t, lane_t);
     assert!(
         (0..64).all(|l| zero_t[l] == !layout::t_lane_masked(l & 1, l >> 1)),
         "T's zero lanes"
     );
-    assert_eq!(zero_t.iter().filter(|&&z| z).count(), 22);
+    assert_eq!(
+        zero_t.iter().filter(|&&z| z).count(),
+        if layout::MASK_EMPTY_GROUPS { 22 } else { 29 }
+    );
     let zero_w = pcs_claim::zero_lanes(&w, 1 << (m - 4));
     assert!(
         (0..64).all(|l| zero_w[l] == (l & 1 == 1 && !pcs_claim::mask::partner_masked(l >> 1))),
@@ -757,7 +760,7 @@ fn completeness_on_membership() {
     );
     assert_eq!(
         hex(&super::verifier::digest(&proved.proof, &openings)),
-        "e9f1321c2cbdb7042ce76eefd300532a5fd357f2794d12a4c791e4dbe60917fe",
+        "00038e87ebdd2596c5a4592bdf7b384a06d173a1a4d03cc1099e186abee51722",
         "the proof (the pruned masks, docs/night/mmask.md)"
     );
     assert_eq!(

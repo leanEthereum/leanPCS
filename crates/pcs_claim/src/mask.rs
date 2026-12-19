@@ -436,20 +436,20 @@ mod tests {
                 a0: (0..32).collect(),
             }
         }
-        /// `T`'s pruned layout: every `a = 0` lane (data and `B_1` in the groups `0 ..= 24`, short masks in all), the
-        /// partner lanes of [`PARTNER_DENSE`] and [`PARTNER_SHORT`], the rest zero.
+        /// `T`'s pruned layout as deployed: data (and `B_1`) at `a = 0` of the groups `0 ..= 24`, the partner lanes of
+        /// [`PARTNER_DENSE`] and [`PARTNER_SHORT`], the rest zero.
         fn pruned_t() -> Self {
             Self {
                 dense: PARTNER_DENSE.to_vec(),
                 short: PARTNER_SHORT.to_vec(),
-                a0: (0..32).collect(),
+                a0: (0..=24).collect(),
             }
         }
-        /// [`Self::pruned_t`] with the `a = 0` lanes of the groups `25 ..` zero too (the first version: one masked lane
-        /// in a leaf's first sponge block); the constructions hold there as well.
-        fn pruned_t_lean() -> Self {
+        /// [`Self::pruned_t`] with short masks at `a = 0` of the groups `25 ..` too (`quotient`'s
+        /// `MASK_EMPTY_GROUPS`): 8 masked lanes in a leaf's first sponge block.
+        fn pruned_t_first_block() -> Self {
             Self {
-                a0: (0..=24).collect(),
+                a0: (0..32).collect(),
                 ..Self::pruned_t()
             }
         }
@@ -488,15 +488,19 @@ mod tests {
     #[test]
     fn the_pruned_supports_are_the_layouts() {
         assert_eq!(Support::pruned_w().lanes().len(), 32 + 10);
-        assert_eq!(Support::pruned_t().lanes().len(), 32 + 10);
+        assert_eq!(Support::pruned_t().lanes().len(), 25 + 10);
+        assert_eq!(Support::pruned_t_first_block().lanes().len(), 32 + 10);
         assert!((0..32).all(|g| partner_masked(g) == Support::pruned_w().partners().contains(&g)));
-        // T's zero lanes: the partner lanes outside the ten groups. A leaf's first sponge block (lanes 47 .. 63)
-        // keeps 8 masked lanes in both layouts (the Merkle hybrid's first-block argument).
+        // T's zero lanes: the partner lanes outside the ten groups and a = 0 of the groups 25 .. A leaf's first
+        // sponge block (lanes 47 .. 63) holds 8 masked lanes in W's and T's first-block layouts, one in T's
+        // deployed one, whose second (lanes 30 .. 46) holds 13.
         let zero: Vec<usize> = (0..64).filter(|l| !Support::pruned_t().lanes().contains(l)).collect();
-        assert_eq!(zero.len(), 22);
-        for sup in [Support::pruned_w(), Support::pruned_t()] {
-            assert_eq!(sup.lanes().iter().filter(|&&l| l >= 47).count(), 8);
-        }
+        assert_eq!(zero.len(), 29);
+        let in_block = |sup: &Support, b: std::ops::Range<usize>| sup.lanes().iter().filter(|l| b.contains(l)).count();
+        assert_eq!(in_block(&Support::pruned_w(), 47..64), 8);
+        assert_eq!(in_block(&Support::pruned_t_first_block(), 47..64), 8);
+        assert_eq!(in_block(&Support::pruned_t(), 47..64), 1);
+        assert_eq!(in_block(&Support::pruned_t(), 30..47), 13);
         assert_eq!(short_run(28), 1 << 12);
         assert_eq!(short_run(26), 1 << 12);
     }
@@ -1751,7 +1755,7 @@ mod tests {
             &[(355, 1)],
             partner_constants(),
             &[0, 1, 2],
-            &Support::pruned_t_lean(),
+            &Support::pruned_t_first_block(),
         );
     }
 
@@ -2117,9 +2121,15 @@ mod tests {
                 assert!(!queries[..q].contains(&s));
                 queries[q] = s;
             }
-            // τ on the masked lanes of the leaf's first sponge block (lanes 47 .. 63): eight of them, B_1's and the
-            // a = 0 lanes of the groups 25 .. 31.
-            let tau = block_tau(&mut rng, &Support::pruned_t(), 47);
+            // τ on the masked lanes of the leaf's first two sponge blocks (lanes 30 .. 63) of the deployed layout
+            // (one in the first block, B_1's, thirteen in the second), or of the first block (lanes 47 .. 63) of the
+            // first-block layout (eight).
+            let (sup, from) = if seed & 1 == 0 {
+                (Support::pruned_t(), 30)
+            } else {
+                (Support::pruned_t_first_block(), 47)
+            };
+            let tau = block_tau(&mut rng, &sup, from);
             let c = KCoins {
                 alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
                 z: vec![(0..n).map(|_| rng.random()).collect::<Vec<F192>>()],
@@ -2127,7 +2137,7 @@ mod tests {
                 queries,
                 moved: Some(tau.clone()),
             };
-            let t = cancel_kernel(&vec![F64::ZERO; 1 << n], &c, &Support::pruned_t());
+            let t = cancel_kernel(&vec![F64::ZERO; 1 << n], &c, &sup);
             let w = slot_weights(&c.point, d);
             let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
             for g in 0..32 {
@@ -2136,9 +2146,9 @@ mod tests {
                     assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
                 }
             }
-            assert_in_t_masks(|i| t[i], n, &Support::pruned_t(), 1 << (r + 3));
+            assert_in_t_masks(|i| t[i], n, &sup, 1 << (r + 3));
             let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
-            assert_eq!(&rows[q][47..], &tau[47..], "the unopened row's first block moved by τ");
+            assert_eq!(&rows[q][from..], &tau[from..], "the unopened row's blocks moved by τ");
             view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows[..q]);
         }
     }

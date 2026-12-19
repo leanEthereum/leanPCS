@@ -112,7 +112,10 @@ the group bits `1..5`, in the order `φ(α_B), φ²(α_B), α_B, R'_4, R'_3, R'_
 (`t_5 − P_5` kills every `R'_j`, which all have `P_5` there; `t_j − P_j` kills `R'_{<j}`.) The union of the supports is
 exactly `G`: that is how `S` was chosen. The diagonal is nonzero unless `α_1, α_2 ∈ K` (`φ^t α_b = α_b`), or one of a
 few dozen equalities `φ^t α_b = P_b`, `α_b = P_b`, `φ^t α_b = 1`, `P_b = 1` holds (each `≤ 3 · 2^-192` over `α`, drawn
-after `P`; `P_b = 1` is a condition on `s` of the (N2) kind). For (N5') on the lane bits `0..5` (`L` contains every
+after `P`; `P_b ≠ 1` holds always for `T`'s claim (its coordinates are `w/(1+w)`, `ζ/(1+ζ)` and `k_s/(1+k_s)`-type
+ratios, never 1), and for `W`'s fails only at `t = 1`, `2^-192`). Indices: in (N3') `α_b` is `α`'s coordinate on
+the group bit `t_b` (lane bit `b`), in (N5') on the lane bit `t_b`; both name `α`'s lane-bit coordinates, so
+"`α_0, α_1, α_2 ∉ K`" below covers both. For (N5') on the lane bits `0..5` (`L` contains every
 `a = 0` lane of the groups `0 ..= 24` and the partner lanes of `G`), the same order `φα, φ²α, α, R^z_5, .., R^z_0` with
 `(t_5 − z_5)(t_0 − α_0)(t_1 − φ²α_1)`, `(t_5 − z_5)(t_0 − α_0)`, `(t_5 − z_5)`, then `(t_j − z_j)` for `R^z_{j+1}`:
 supports `{0,1,2,3,32,33,34,35}`, `{0,1,32,33}`, `{0,32}`, `{0,16}`, `{0,8}`, `{0,4}`, `{0,2}`, `{0,1}`, `{0}` (lanes),
@@ -132,21 +135,38 @@ groups do work numerically, but the independence is then a polynomial condition 
 gives only `~2^-58` by Schwartz–Zippel (the conjugates `φ(α)` have degree `2^64` as polynomials over `E`); the
 triangular separation needs the 10 groups above and gives `2^-128`-type conditions, as v5z's.
 
-**(V5), the Merkle hybrid.** v5z's argument needs each unopened row's first sponge block (17 words) uniform given the
-view. In the pruned layouts some lanes are zero, so the argument uses the first block with enough masked lanes: what
-the hybrid needs is that some absorption's input be unpredictable, after which every later sponge state is fresh.
-For `W` the first block (lanes 47..63) holds 8 data lanes (512 bits); for `T` it holds only `B_1`'s lane (64 bits),
-and the second block (lanes 30..46) 13 lanes (832 bits). Stage 2 with one more query moves those lanes of an unopened
-row by any `τ` (tested at `2^22`, `2^23` for `T`, `2^18`, `2^20` for `W`). The Merkle term becomes about
-`Q_H · 2^{d+1} · 2^-512` (`W`) and `2^-832` (`T`), against `2^-1088` before: still negligible.
+**(V5), the Merkle hybrid.** The Lean's argument (`formal/ZK5End`, `LeafProgOpen.lean`'s `hunpred`,
+`FlagStep.lean`) replaces every leaf's sponge chain from its **first** permutation call, which needs each unopened
+row's first block (17 words, lanes 47..63) unpredictable given the view and the commitment's answer: `|E| · |K|^-k`
+for `k` masked lanes in it.
+
+- `W`: the first block holds 8 masked data lanes: `2^192 · 2^-512 = 2^-320` a call. The argument carries over as is.
+- `T` as deployed: the first block holds one masked lane (`B_1`'s, 64 bits): the first-block argument fails (an
+  adversary can guess that block, and a simulator programming an opened row's first call collides with a pre-proof
+  query with probability about `Qpre · 289 · 2^-64`). It is not a leak: the argument must leave **every chain's first
+  call to the real permutation** (unopened rows, opened rows and the simulator's alike) and replace and program from
+  the **second** absorption, whose input `s_1 ⊕ B_2` is unpredictable because `B_2` (lanes 30..46: 13 masked lanes,
+  832 bits) is uniform given the view and `B_1`: `2^192 · 2^-832 = 2^-640` a call. Stage 2 with one more query moves
+  those lanes of an unopened row by any `τ` (tested). The Lean's Merkle hybrid must be rebuilt for this (one more
+  layer of chain, its first call real); Theorems 1 and 5's algebra is unchanged.
+- `T` with `layout::MASK_EMPTY_GROUPS` (short `μ` runs at `a = 0` of the groups `25 .. 31` too, 42 lanes not zero):
+  the first block holds 8 masked lanes and v5z's first-block argument carries over as is, at about **+42 ms** on
+  AVX2 (h4, AVX2 code: `T`'s commitment 0.695 → 0.720 s, its opening 0.656 → 0.673 s). Tested
+  (`Support::pruned_t_first_block`); off as deployed. Turn it on if the Lean's hybrid is not to be rebuilt.
+
+(Found by the adversarial review of this change; its other findings are fixed: `W`'s masks are checked present to the
+end of their runs, the two-answer cases against `2^{r+5}`, the notation below.)
 
 **Each masked commitment opened once**, the claim point fixed before the opening's coins, the masks independent of the
 padding rows: unchanged. Statistical zero knowledge needs true randomness; deployed, ChaCha12 (computational), as
 before.
 
-**For the Lean** (later): `MaskBad`'s conditions at the separating points of the tables above; the masks' space `M'`
-(the `layout` functions); the Merkle hybrid's block (`W`: block 1, 8 lanes; `T`: block 2, 13 lanes);
-`Kc5`/`V5zCore`'s mask spaces restricted. Theorems 1 and 5 themselves need no new idea.
+**For the Lean** (later): `MaskBad`'s conditions at the separating points of the tables above (with `α_b ≠ 1`,
+`z_b ≠ 1`, `P_b ≠ 1` from the `eq(t_b, 0)` factors); the masks' space `M'` (the `layout` functions); the Merkle hybrid
+(`W` as v5z's; `T` from the second sponge block, or `MASK_EMPTY_GROUPS` on and v5z's); the deployed random streams
+(`W`'s `h = 1` masks now `STREAM_W + 64 + lane`, zero lanes drawn from no stream: `V5z.End.deployed_coins` and
+`Statement5`'s prover follow the Rust no more, beyond the leanPCS gap that existed). Lemmas 3 and 6's algebra needs no
+new idea.
 
 ## 4. Tests and measurements
 
