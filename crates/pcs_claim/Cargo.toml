@@ -4,7 +4,7 @@ name = "pcs_claim"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "The EIP draft's PCS claims, leanPCS's: their encoding, their commitment (a WHIR root and an out-of-domain answer) and their opening, by this repository's prover"
+description = "The EIP draft's PCS claims, leanPCS's: their encoding, their commitment (a WHIR root and an out-of-domain answer) and their opening, by leanPCS's own prover"
 
 [lints]
 workspace = true
@@ -12,8 +12,7 @@ workspace = true
 [dependencies]
 evm_link.workspace = true
 primitives.workspace = true
-whir.workspace = true
-fiat_shamir_prover.workspace = true
+lean_pcs_prover.workspace = true
 parallel.workspace = true
 libc.workspace = true
 lean_pcs_verifier.workspace = true
@@ -23,7 +22,7 @@ leanvm_verifier.workspace = true
 evm_link = { workspace = true, features = ["machine"] }
 revm.workspace = true
 rand.workspace = true
-# leanPCS's own prover, for byte equality with ours.
-lean_pcs_prover.workspace = true
+# This repository's WHIR prover, for the masked layouts' tests (their mock transcript, their encoded rows).
+whir.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
 leanvm_statement.workspace = true

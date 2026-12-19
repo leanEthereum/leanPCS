@@ -87,7 +87,7 @@ pub fn short_run(n: usize) -> usize {
 mod tests {
     use super::*;
     use crate::lean_pcs::{commit, first_level_queries, ood_point, open, seed, verify_claim};
-    use crate::{Codeword, LANE_FOLD, LOG_INV_RATE, evaluate};
+    use crate::{LANE_FOLD, LOG_INV_RATE, evaluate};
     use leanvm_verifier as verifier;
     use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
     use whir::whir::{build_eq_table_ext, eq_bits};
@@ -524,7 +524,7 @@ mod tests {
         );
         let committed = commit(table.clone(), true);
         let claim = committed.claim_at(point.clone());
-        let proof = open(&table, &committed, &claim, Codeword::Free);
+        let proof = open(&committed, &claim);
         verify_claim(&claim, &proof).expect("the opening verifies");
 
         // Replay level 0 (leanPCS's `verify_folds`, then `verify_whir`'s first level): `ε`, each round's message, its
@@ -1789,7 +1789,34 @@ mod tests {
     }
 
     use whir::transcript::{Hash40, Shake320, WhirTranscript};
-    use whir::whir::{LaneJob, recursive_prover_with_lane_tensors_batch};
+    use whir::whir::{LaneJob, LaneTensor, Low, ProverConfig, commit_skipping, recursive_prover_with_lane_tensors_batch};
+
+    /// `scale · eq(point, ·)` on the stack, as a lane tensor of this repository's WHIR prover.
+    fn eq_tensor(point: &[F192], scale: F192) -> LaneTensor {
+        let log_lane = point.len() - LANE_FOLD;
+        LaneTensor {
+            scales: (0..1usize << LANE_FOLD)
+                .map(|l| scale * eq_bits(&point[log_lane..], l))
+                .collect(),
+            low: Low(point[..log_lane].to_vec()),
+        }
+    }
+
+    /// leanPCS's shape of the opening of `2^n` words, as this repository's WHIR prover takes it.
+    fn whir_config(n: usize) -> ProverConfig {
+        let shape = crate::lean_pcs::config(n);
+        let levels = shape.folds.len();
+        ProverConfig {
+            log_inv_rates: shape.log_inv_rates.clone(),
+            level_steps: levels - 1,
+            initial_k: shape.folds[0],
+            level_ks: shape.folds[1..].to_vec(),
+            queries: shape.queries.to_vec(),
+            grinding_bits: vec![verifier::QUERY_GRINDING_BITS as usize; levels],
+            ood_samples: (0..levels).map(|level| usize::from(level > 0)).collect(),
+            fold_grinding_bits: shape.fold_grinding_bits.clone(),
+        }
+    }
 
     /// A transcript whose challenges do not depend on the messages: it records everything the prover writes.
     struct Mock {
@@ -1867,9 +1894,9 @@ mod tests {
     /// The prover's opening of `eq(point, ·) + eps eq(z, ·)` on `table` (leanPCS's, after its first challenge), on the
     /// mock transcript of `seed`.
     fn run_mock(table: &[F64], n: usize, point: &[F192], z: &[F192], eps: F192, seed: u64) -> Mock {
-        let committed = commit(table.to_vec(), true);
-        let commitment = &committed.commitment;
-        let weight = [crate::eq_tensor(point, F192::ONE), crate::eq_tensor(z, eps)];
+        let zero = crate::zero_lanes(table, 1 << (n - LANE_FOLD));
+        let (_, codeword, tree) = commit_skipping::<Shake320>(table, n, LANE_FOLD, LOG_INV_RATE, &zero);
+        let weight = [eq_tensor(point, F192::ONE), eq_tensor(z, eps)];
         let target = evaluate(table, point) + eps * evaluate(table, z);
         let mut mock = Mock::new(seed);
         {
@@ -1878,18 +1905,17 @@ mod tests {
                 target,
                 ps: &mut mock,
             }];
-            let kept = commitment.codeword.lock().expect("the codeword");
             recursive_prover_with_lane_tensors_batch(
-                &crate::lean_pcs::config(n),
+                &whir_config(n),
                 n,
-                committed.words(),
+                table,
                 &weight,
                 &[None, None],
                 &mut jobs,
-                kept.as_ref(),
-                Some(&commitment.zero_lanes),
-                &commitment.tree[..],
-                commitment.leaves,
+                Some(&codeword),
+                Some(&zero),
+                &tree[..],
+                true,
             );
         }
         mock

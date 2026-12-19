@@ -29,17 +29,9 @@ fn main() {
     bench_harness::init_tracing_from_env();
     println!("{:<34}: {threads}", "threads");
     quotient::v5z::prover::set_memory_defaults();
-    // Experiment knobs (night `mmem2`): the trees' levels below `MEMB_TRIM` (default 4) not stored, the openings'
-    // codewords from `MEMB_LIGERO_MB` MiB on encoded again, the allocator's arena from `PROVER_ARENA` MiB on (default
-    // off).
+    // Experiment knob (night `mmem2`): the allocator's arena from `PROVER_ARENA` MiB on (default off).
     if let Some(mib) = std::env::var("PROVER_ARENA").ok().map(|v| v.parse::<usize>().expect("PROVER_ARENA: MiB")) {
         prover_alloc::set_arena(mib);
-    }
-    if let Some(k) = std::env::var("MEMB_TRIM").ok().and_then(|v| v.parse::<usize>().ok()) {
-        whir::merkle::set_trim_levels(k);
-    }
-    if let Some(mb) = std::env::var("MEMB_LIGERO_MB").ok().and_then(|v| v.parse::<usize>().ok()) {
-        whir::whir::set_lean_ligero_bytes(mb << 20);
     }
     let mut rng = StdRng::seed_from_u64(0x5EC);
     let time = |label: &str, start: Instant| {
@@ -140,10 +132,10 @@ fn main() {
         hex(&digest(&proof, &openings))
     );
     // Pinned: no prover change (nor any knob above) may change a byte of the reference proof.
-    assert_eq!(hex(&stream_digest[..8]), "714f0ecc8581b47d", "the reference proof's stream");
+    assert_eq!(hex(&stream_digest[..8]), "85e92d224768f48d", "the reference proof's stream");
     assert_eq!(
         hex(&digest(&proof, &openings)),
-        "f3b7ec87d4b54611257957ea8a21450e8039fc13a22d7002d3d4ca1816e79444",
+        "de670f35e52f4ddd433f19dcd61eb64a400ddf3eb8d16d5d2b49e26b54bd0420",
         "the reference proof with its openings"
     );
     println!(

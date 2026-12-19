@@ -777,8 +777,8 @@ fn completeness_on_membership() {
     );
     assert_eq!(
         hex(&super::verifier::digest(&proved.proof, &openings)),
-        "00038e87ebdd2596c5a4592bdf7b384a06d173a1a4d03cc1099e186abee51722",
-        "the proof (the pruned masks, docs/night/mmask.md)"
+        "cee74a85cf52e90aa32238e987181f7e9be5ccd44968dc8ad5726b1f6810521a",
+        "the proof (the pruned masks, docs/night/mmask.md; v5d's label, docs/night/eipfaithful.md)"
     );
     assert_eq!(
         verify_openings(
@@ -907,7 +907,7 @@ fn level0_coins(
     let mut tr = leanvm_verifier::Transcript::new(proof, iv, public_input, false);
     tr.sample();
     let mut out = format!("{n}\n");
-    for _ in 0..shape.initial_k {
+    for _ in 0..shape.folds[0] {
         tr.next_scalars(2).expect("a round's message");
         tr.grind_check(shape.fold_grinding_bits[0]).expect("the grind");
         let a = tr.sample();
@@ -1045,8 +1045,10 @@ mod review_deployed {
         let half = 1usize << (d - 1);
         let run = short_run(n);
         assert!(run < half, "the toy circuit's W has short h = 0 runs");
-        let w = proved.tables.witness_words();
-        assert_eq!(w.len(), 1 << n);
+        // The committed words: all but the trailing zero lane, which the commitment leaves out (zero).
+        let mut w = proved.tables.witness_words();
+        assert_eq!(w.len(), 63 << d, "W's words but its last lane");
+        w.resize(1 << n, F64::ZERO);
         for lane in 0..64 {
             let (h0, h1) = w[lane << d..(lane + 1) << d].split_at(half);
             let g = lane >> 1;

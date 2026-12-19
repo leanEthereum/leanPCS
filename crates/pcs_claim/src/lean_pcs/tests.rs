@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! leanPCS by this crate's prover against leanVM `10a632c8`'s: `lean_pcs_verifier` accepts every opening and rejects
-//! changed ones, and `lean_pcs_prover` (deterministic given the words and the point: its grinds take the least nonce)
-//! makes the same commitments and the same bytes.
+//! leanPCS by this crate (`lean_pcs_prover` with its zero lanes told, codewords kept or not, openings borrowed or
+//! owned) against `lean_pcs_prover` on the whole stack: `lean_pcs_verifier` accepts every opening and rejects changed
+//! ones, and the commitments and bytes are the same (its grinds take the least nonce).
 
 use super::*;
 use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
@@ -36,8 +36,9 @@ fn reference_proof(words: &[F64], n: usize, point: &[F192]) -> (lean_pcs_verifie
     lean_pcs_prover::open(committed, &point)
 }
 
-/// Commitments to whole and partial stacks (a zero lane inside), opened at a point, by `open`, `open_owned`, a batch
-/// and with the codeword kept or not: the claims and the bytes are leanPCS's own prover's, and its verifier accepts.
+/// Commitments to whole and partial stacks (a zero lane inside), opened at a point, borrowed and owned, with the
+/// codeword kept or not: the claims and the bytes are leanPCS's own prover's on the whole stack, and its verifier
+/// accepts.
 #[test]
 fn openings_are_lean_pcs_byte_for_byte() {
     for (n, lanes) in [(16usize, 64usize), (16, 5), (17, 64), (18, 37), (20, 64)] {
@@ -45,27 +46,20 @@ fn openings_are_lean_pcs_byte_for_byte() {
         let p = point(n, 11 + lanes as u64);
         let (reference_claim, reference) = reference_proof(&w, n, &p);
         for keep in [false, true] {
-            let commitment = commit_words(&w, n, keep);
-            let claim = commitment.claim(p.clone(), crate::evaluate_lanes(&w, &p));
+            let committed = commit_leading(w.clone(), n, keep);
+            let claim = committed.claim(p.clone(), crate::evaluate_lanes(&w, &p));
             assert_eq!(claim.reference(), reference_claim, "n {n}, lanes {lanes}: the claim");
-            let proof = open(&w, &commitment, &claim, Codeword::Keep);
+            let proof = open(&committed, &claim);
             assert_eq!(proof, reference, "n {n}, lanes {lanes}, keep {keep}: the bytes");
             assert!(verify(&claim.encode(), &proof));
             assert_eq!(verify_claim(&claim, &proof), Ok(()));
-            assert_eq!(open_owned(&w, commitment, &claim), reference, "owned");
+            let other = committed.claim_at(point(n, 99));
+            assert!(verify(&other.encode(), &open(&committed, &other)), "a second opening");
+            assert_eq!(open_owned(committed, &claim), reference, "owned");
         }
         let committed = commit(whole(&w, n), true);
         let claim = committed.claim_at(p.clone());
         assert_eq!(claim.reference(), reference_claim);
-        let other = committed.claim_at(point(n, 99));
-        let batch = open_batch(
-            committed.words(),
-            &committed,
-            &[claim.clone(), other.clone()],
-            Codeword::Free,
-        );
-        assert_eq!(batch[0], reference, "the batch's first");
-        assert!(verify(&other.encode(), &batch[1]), "the batch's second");
         assert_eq!(committed.open_once(&claim), reference);
     }
 }
@@ -75,10 +69,10 @@ fn openings_are_lean_pcs_byte_for_byte() {
 fn changed_openings_are_rejected() {
     let n = 17;
     let w = words(n, 64, 3);
-    let commitment = commit_words(&w, n, true);
+    let commitment = commit_leading(w.clone(), n, true);
     let p = point(n, 5);
     let claim = commitment.claim(p.clone(), crate::evaluate_lanes(&w, &p));
-    let proof = open(&w, &commitment, &claim, Codeword::Keep);
+    let proof = open(&commitment, &claim);
     assert!(verify(&claim.encode(), &proof));
     // The first level's rows, read off the proof, are the codeword's.
     let (queries, rows) = first_level_rows(&claim, &proof).expect("rows");
@@ -105,7 +99,7 @@ fn changed_openings_are_rejected() {
     assert!(!verify(&other.encode(), &proof), "another root");
     // A false claim, proven by the honest prover's steps, is rejected.
     let false_claim = commitment.claim(p, claim.value + F192::ONE);
-    let proof = open(&w, &commitment, &false_claim, Codeword::Keep);
+    let proof = open(&commitment, &false_claim);
     assert!(!verify(&false_claim.encode(), &proof));
 }
 
@@ -114,7 +108,7 @@ fn changed_openings_are_rejected() {
 fn claims_and_payloads() {
     let n = 16;
     let w = words(n, 64, 1);
-    let commitment = commit_words(&w, n, false);
+    let commitment = commit_leading(w, n, false);
     let claim = commitment.claim(point(n, 2), F192::new(1, 2, 3));
     let bytes = claim.encode();
     assert_eq!(bytes.len(), claim_len(n));
@@ -218,12 +212,11 @@ fn the_ood_answer_changes_with_any_word() {
     assert_eq!(a.ood, naive(a.words(), &ood_point(16, &a.root)));
 }
 
-/// Interior all-zero lanes (as π2's `Q` has four slots of them) are left out of the encodes, of a kept codeword and
-/// of the openings' lane passes: the root, the out-of-domain answer and every proof, alone and batched, from the kept
-/// codeword or encoded again, owned, through a scratch buffer or fresh words, are leanPCS's own prover's.
+/// Interior all-zero lanes (as π2's `Q` has four slots of them), told as zero lanes and not encoded: the root, the
+/// out-of-domain answer and every proof, borrowed or owned, from the kept codeword or encoded again, from moved or
+/// fresh words, are leanPCS's own prover's on the whole stack.
 #[test]
 fn zero_lanes_left_out_change_no_proof() {
-    // A stack the two-sweep encode takes (which a kept codeword of skipped lanes needs).
     let n = 20;
     let lane = 1usize << (n - LANE_FOLD);
     let mut full = words(n, 64, 5);
@@ -233,84 +226,75 @@ fn zero_lanes_left_out_change_no_proof() {
     let points: Vec<Vec<F192>> = (0..3).map(|k| point(n, 20 + k)).collect();
     let want: Vec<Vec<u8>> = points.iter().map(|p| reference_proof(&full, n, p).1).collect();
     for keep in [true, false] {
-        let committed = commit_words(&full, n, keep);
-        assert_eq!(
-            committed.zero_lanes.iter().filter(|&&z| z).count(),
-            17,
-            "the empty slots' lanes flagged, and lane 2 (`words`')"
-        );
-        if keep {
-            let kept = committed
-                .codeword
-                .lock()
-                .expect("the codeword")
-                .as_ref()
-                .map(|kept| kept.words.len());
-            assert_eq!(
-                kept,
-                Some(47 << (n - LANE_FOLD + LOG_INV_RATE)),
-                "the nonzero lanes' codeword alone"
-            );
-        }
+        let committed = commit(full.clone(), keep);
         let claims: Vec<PcsClaim> = points.iter().map(|p| committed.claim(p.clone(), evaluate(&full, p))).collect();
         for (claim, want) in claims.iter().zip(&want) {
-            assert_eq!(
-                &open(&full, &committed, claim, Codeword::Keep),
-                want,
-                "alone (kept: {keep})"
-            );
+            assert_eq!(&open(&committed, claim), want, "borrowed (kept: {keep})");
         }
-        // Batched: from the kept codeword, which the batch frees, then encoded again.
-        assert_eq!(
-            open_batch(&full, &committed, &claims, Codeword::Free),
-            want,
-            "batched (kept: {keep})"
-        );
-        assert_eq!(
-            open_batch(&full, &committed, &claims, Codeword::Free),
-            want,
-            "batched again (kept: {keep})"
-        );
-        // Opened once, the words, tree and kept codeword given to the opening to free (`open_owned`), and through
-        // `Committed::open_once` (its words moved in, kept or fresh); a scratch buffer handed to the commitments.
-        assert_eq!(
-            &open_owned(full.clone(), commit_words(&full, n, keep), &claims[0]),
-            &want[0],
-            "owned (kept: {keep})"
-        );
-        let mut scratch = Vec::new();
-        let committed = commit_in(full.clone(), keep, &mut scratch);
-        assert_eq!(&committed.open_once(&claims[1]), &want[1], "once (kept: {keep})");
+        assert_eq!(&open_owned(committed, &claims[0]), &want[0], "owned (kept: {keep})");
         let mut fresh = FreshWords::new(1 << n);
         fresh.copy_from_slice(&full);
-        let committed = commit_fresh(fresh, keep, &mut scratch);
+        let options = Options {
+            shapes: &[],
+            keep_codeword: keep,
+            parts: if keep { 1 } else { 4 },
+        };
+        let committed = commit_fresh(fresh, &options);
         assert_eq!(&committed.open_once(&claims[2]), &want[2], "once, fresh (kept: {keep})");
     }
 }
 
-/// A panic while the kept codeword's lock is held (an opening that panicked) poisons it, and the openings after it
-/// still prove their claims, from the codeword kept or without it.
+/// Lanes told as runs of rows in each period (`LaneShape::Sparse`, as the membership proof's `T` and `W` have them),
+/// zero and dense lanes, a codeword not kept encoded in parts, and the words taken apart from the commitment and given
+/// back for the opening: the root, the out-of-domain answer and the proof are leanPCS's own prover's on the whole
+/// stack.
 #[test]
-fn openings_survive_a_poisoned_codeword_lock() {
-    let n = 16;
-    for take in [false, true] {
-        let committed = commit(words(n, 64, 9), true);
-        let poison = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut kept = committed.commitment.codeword.lock().expect("not yet poisoned");
-            if take {
-                kept.take();
+fn run_shaped_lanes_parts_and_words_apart_change_no_proof() {
+    let n = 20;
+    let lane = 1usize << (n - LANE_FOLD);
+    let (log_period, len) = (n - LANE_FOLD - 2, 64);
+    let mut full = words(n, 64, 9);
+    let shapes: Vec<LaneShape> = (0..64)
+        .map(|l| match l % 3 {
+            0 => LaneShape::Dense,
+            1 => LaneShape::Zero,
+            _ => LaneShape::Sparse {
+                log_period: log_period as u32,
+                offset: 0,
+                len,
+            },
+        })
+        .collect();
+    for (l, shape) in shapes.iter().enumerate() {
+        for (r, w) in full[l * lane..(l + 1) * lane].iter_mut().enumerate() {
+            let kept = match shape {
+                LaneShape::Dense => true,
+                LaneShape::Zero => false,
+                LaneShape::Sparse { .. } => r % (1 << log_period) < len,
+            };
+            if !kept {
+                *w = F64::ZERO;
             }
-            panic!("an opening that panics");
-        }));
-        assert!(poison.is_err() && committed.commitment.codeword.is_poisoned());
-        let claim = committed.claim_at(point(n, 1));
-        let proof = open(committed.words(), &committed, &claim, Codeword::Keep);
-        assert!(verify(&claim.encode(), &proof), "kept (codeword taken: {take})");
-        let proof = open(committed.words(), &committed, &claim, Codeword::Free);
-        assert!(verify(&claim.encode(), &proof), "freed (codeword taken: {take})");
-        let other = committed.claim_at(point(n, 2));
-        let proof = open(committed.words(), &committed, &other, Codeword::Free);
-        assert!(verify(&other.encode(), &proof), "after (codeword taken: {take})");
+        }
+    }
+    let p = point(n, 31);
+    let (reference, want) = reference_proof(&full, n, &p);
+    for (keep, parts) in [(true, 1), (false, 1), (false, 2), (false, 8)] {
+        let options = Options {
+            shapes: &shapes,
+            keep_codeword: keep,
+            parts,
+        };
+        let committed = commit_leading_with(full.clone(), n, &options);
+        let claim = committed.claim(p.clone(), evaluate(&full, &p));
+        assert_eq!(claim.reference(), reference, "the claim (kept: {keep}, parts: {parts})");
+        let (oracle, words) = committed.into_parts();
+        drop(words);
+        assert_eq!(
+            open_parts(oracle, full.clone(), &claim),
+            want,
+            "words apart (kept: {keep}, parts: {parts})"
+        );
     }
 }
 
@@ -320,10 +304,10 @@ fn openings_survive_a_poisoned_codeword_lock() {
 fn inconsistent_claims_are_rejected() {
     let n = 16;
     let w = words(n, 64, 13);
-    let commitment = commit_words(&w, n, false);
+    let commitment = commit_leading(w.clone(), n, false);
     let p = point(n, 14);
     let claim = commitment.claim(p.clone(), evaluate(&w, &p));
-    let proof = open(&w, &commitment, &claim, Codeword::Keep);
+    let proof = open(&commitment, &claim);
     assert!(claim.is_consistent() && first_level_rows(&claim, &proof).is_some());
     let mut short = claim.clone();
     short.point.pop();
@@ -345,36 +329,4 @@ fn inconsistent_claims_are_rejected() {
     let mut words = claim.words(0);
     words.point.resize(256, words.point[0]);
     assert!(std::panic::catch_unwind(|| PcsClaim::of_words(&words)).is_err(), "n is one byte");
-}
-
-/// A commitment encoded in parts of each replica's tiles is the commitment, and its openings the same proofs (this
-/// repository's addition), with empty slots as π2's `Q` has; and with sparse lanes too (nonzero in their first
-/// words alone, as the membership proof's `T`'s partner lanes), which the encode keeps compact, whole, beside the
-/// parts of the others (`encode_two_sweep_compact_in_parts`).
-#[test]
-fn commitments_in_parts_are_the_commitment() {
-    for (n, sparse) in [(20usize, false), (22, false), (20, true), (22, true)] {
-        let lane = 1usize << (n - LANE_FOLD);
-        let mut full = words(n, 64, 7 + n as u64);
-        for slot in [3usize, 7, 11, 15] {
-            full[4 * slot * lane..4 * (slot + 1) * lane].fill(F64::ZERO);
-        }
-        if sparse {
-            for l in (0..64).filter(|l| l % 3 == 1) {
-                full[l * lane + 16..(l + 1) * lane].fill(F64::ZERO);
-            }
-        }
-        let point = point(n, 40);
-        let whole_commitment = commit_words(&full, n, false);
-        let claim = whole_commitment.claim(point.clone(), evaluate(&full, &point));
-        let want = open(&full, &whole_commitment, &claim, crate::Codeword::Free);
-        for parts in [2usize, 4] {
-            let parted = commit_words_in_parts(&full, n, parts);
-            assert!(
-                parted.root == whole_commitment.root && parted.ood == whole_commitment.ood,
-                "n = {n}, {parts} parts: the same root and answer"
-            );
-            assert_eq!(open(&full, &parted, &claim, crate::Codeword::Free), want, "n = {n}, {parts} parts");
-        }
-    }
 }

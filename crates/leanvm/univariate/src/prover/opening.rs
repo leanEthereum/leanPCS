@@ -6,24 +6,19 @@
 //! rate `1/2` with SHAKE256-320 trees, every verifier message at `2^-160`, `64` lanes at its first fold).
 //!
 //! The stack's words are its leading whole lanes, the rest zero: the commitment encodes those lanes alone, and is the
-//! whole stack's ([`pcs_claim::lean_pcs::commit_words`]).
+//! whole stack's ([`pcs_claim::lean_pcs::commit_leading`]); it holds the words.
 
 use pcs_claim::lean_pcs::{self, PcsClaim};
-pub use pcs_claim::lean_pcs::{Commitment as Committed, LOG_INV_RATE, Proof};
+pub use pcs_claim::lean_pcs::{Committed, LOG_INV_RATE, Proof};
 pub use pcs_claim::LANE_FOLD;
 use primitives::field::{F64, F192};
 
-/// Commit to a stack of whole lanes in `vars` variables (`words.len()` a multiple of `2^(vars - 6)`), keeping the
-/// Merkle tree alone: the opening encodes the rows its queries open again from the stack.
-pub fn commit(words: &[F64], vars: usize) -> Committed {
-    lean_pcs::commit_words(words, vars, false)
-}
-
-/// [`commit`], keeping the codeword too (`2^LOG_INV_RATE` words per word of the stack), from which the first opening
-/// reads the rows its queries open instead of encoding them again, and which it frees. The root, the out-of-domain
-/// answer and the proofs are [`commit`]'s.
-pub fn commit_keeping_codeword(words: &[F64], vars: usize) -> Committed {
-    lean_pcs::commit_words(words, vars, true)
+/// Commit to a stack of whole lanes in `vars` variables (`words.len()` a multiple of `2^(vars - 6)`), the words moved
+/// in. With `keep_codeword`, the codeword is kept too (`2^LOG_INV_RATE` words per word of the stack), from which the
+/// openings read the rows their queries open instead of encoding them again. The root, the out-of-domain answer and
+/// the proofs are the same either way.
+pub fn commit(words: Vec<F64>, vars: usize, keep_codeword: bool) -> Committed {
+    lean_pcs::commit_leading(words, vars, keep_codeword)
 }
 
 /// The claim `stack(point) = value` on `committed`.
@@ -31,14 +26,15 @@ pub fn claim(committed: &Committed, point: &[F192], value: F192) -> PcsClaim {
     committed.claim(point.to_vec(), value)
 }
 
-/// Prove `stack(point) = value` (one opening of the claim). A kept codeword serves this opening and is freed after it.
-pub fn open(words: &[F64], committed: &Committed, point: &[F192], value: F192) -> Proof {
-    lean_pcs::open(words, committed, &claim(committed, point, value), pcs_claim::Codeword::Free)
+/// Prove `stack(point) = value` (one opening of the claim), the commitment kept for other openings.
+pub fn open(committed: &Committed, point: &[F192], value: F192) -> Proof {
+    lean_pcs::open(committed, &claim(committed, point, value))
 }
 
-/// [`open`], keeping a kept codeword (for a commitment opened again by later proofs: the setup's).
-pub fn open_keeping(words: &[F64], committed: &Committed, point: &[F192], value: F192) -> Proof {
-    lean_pcs::open(words, committed, &claim(committed, point, value), pcs_claim::Codeword::Keep)
+/// [`open`], the commitment taken: its words, codeword and tree freed as the opening is done with them.
+pub fn open_owned(committed: Committed, point: &[F192], value: F192) -> Proof {
+    let claim = claim(&committed, point, value);
+    lean_pcs::open_owned(committed, &claim)
 }
 
 /// Check an opening of `claim`: leanPCS's verifier (`pcs_claim::lean_pcs::verify_claim`).

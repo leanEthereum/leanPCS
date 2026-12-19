@@ -34,8 +34,7 @@ use leanvm_statement::transcript::{
 use primitives::field::{F64, F192};
 use quotient::domain::{beta, chain, point};
 use quotient::ntt::{self, ESplat, Ex8, Kx8, Kx8U, MixedSum};
-use pcs_claim::Codeword;
-use pcs_claim::lean_pcs::{Commitment, PcsClaim};
+use pcs_claim::lean_pcs::{Committed, PcsClaim};
 
 use super::circuit::{Circuit, Formula, Lin, Read};
 pub use super::verifier::{
@@ -62,14 +61,24 @@ pub fn extension_offset(log_n: usize) -> F64 {
     beta()[log_n + 1]
 }
 
-/// The parts `Memory::Low` encodes each replica of `Q`'s codeword in (it was the knob `RPROV_Q_PARTS`).
-const QUOTIENT_PARTS: usize = 2;
-
 /// The sub-cosets `Memory::Low` takes each coset's columns' values on, one at a time (it was the knob
 /// `RMEM2_SUBCOSETS`; 2: their buffers half as long, −0.3 GB at the proof's peak; night `rmem2`).
 const SUBCOSETS: usize = 2;
 
+/// The parts `Memory::Low` encodes each coset of `Q`'s codeword in (it was the knob `RPROV_Q_PARTS`;
+/// `lean_pcs_prover`'s `CommitOptions::parts`).
+const QUOTIENT_PARTS: usize = 2;
+
 const _: () = assert!(QUOTIENT_PARTS.is_power_of_two() && SUBCOSETS.is_power_of_two());
+
+/// `Q`'s commitment, its words moved in: with `Memory::Fast` its codeword kept for the opening, with `Memory::Low`
+/// none, each coset encoded in [`QUOTIENT_PARTS`] parts.
+fn commit_quotient(words: Vec<F64>, vars: usize, memory: Memory) -> Committed {
+    match memory {
+        Memory::Fast => pcs_claim::lean_pcs::commit_leading(words, vars, true),
+        Memory::Low => pcs_claim::lean_pcs::commit_leading_in_parts(words, vars, QUOTIENT_PARTS),
+    }
+}
 
 /// What the prover keeps between its steps: the same proofs either way (`docs/night/rprov.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,9 +102,8 @@ pub struct Setup {
     /// `κ` on `D` (`Memory::Fast`), or its novel coefficients (`Memory::Low`); empty if `κ` is zero.
     pub kappa_on_d: Vec<F64>,
     kappa_novel: Vec<F64>,
-    /// The stack's words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
-    pub words: Vec<F64>,
-    pub commitment: Commitment,
+    /// The stack's commitment, which holds its words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
+    pub committed: Committed,
     /// `Q`'s stack, which a proof's openings hand back once done with it, for the next proof to build its own `Q` in:
     /// every word of it is written again (`11 N` words held, 1.5 GB at `2^24`
     /// positions, kept between proofs).
@@ -129,7 +137,7 @@ impl Setup {
         debug_assert_eq!(words.len(), n);
         // Its tree alone kept, not its codeword (537 MB at `2^24` positions, for the prover's whole life): every proof's
         // opening encodes the rows its first queries open again (about 10 ms on AVX2).
-        let commitment = pcs_claim::lean_pcs::commit_words(&words, stack_vars(m)[2], false);
+        let committed = pcs_claim::lean_pcs::commit_leading(words, stack_vars(m)[2], false);
         let offset = extension_offset(m);
         // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words
         // (`κ`'s from its coefficients, kept).
@@ -140,8 +148,7 @@ impl Setup {
             sigma_on_d: on_d(&sigma),
             kappa_on_d: on_d(&kappa),
             kappa_novel: if fast { Vec::new() } else { kappa },
-            words,
-            commitment,
+            committed,
             spare: Mutex::new(Vec::new()),
             memory,
         }
@@ -159,12 +166,17 @@ impl Setup {
     }
 
     pub fn root(&self) -> Hash {
-        self.commitment.root
+        self.committed.root
     }
 
     /// The setup commitment's out-of-domain answer.
     pub fn ood(&self) -> F192 {
-        self.commitment.ood
+        self.committed.ood
+    }
+
+    /// The stack's words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
+    pub fn words(&self) -> &[F64] {
+        self.committed.words()
     }
 }
 
@@ -210,12 +222,12 @@ pub fn public_scalars(public_input: &[u8; 32], values: &[PublicValue]) -> Vec<F1
 }
 
 /// A proof: the stream (the calldata after the public input), the roots, and what the openings need: each stack's
-/// words and commitment.
+/// commitment, which holds its words.
 pub struct Proved {
     pub stream: Vec<u8>,
     pub roots: [Hash; 2],
-    pub witness: (Vec<F64>, Commitment),
-    pub quotient: (Vec<F64>, Commitment),
+    pub witness: Committed,
+    pub quotient: Committed,
     /// The verifier's reduction of the stream: its claims.
     pub reduced: Reduced<E>,
     /// Seconds per step.
@@ -676,7 +688,7 @@ fn quotient_on_extension(
     let sk_clock = Instant::now();
     let kappa_zero = setup.kappa_on_d.is_empty() && setup.kappa_novel.is_empty();
     let sk_novel: Vec<Vec<F64>> = if sk_again {
-        ntt::subset_sums_of_cols(&[&setup.words[..n]])
+        ntt::subset_sums_of_cols(&[&setup.words()[..n]])
     } else {
         Vec::new()
     };
@@ -1111,7 +1123,8 @@ fn prove_inner(
     // Its tree alone kept, not its codeword (twice the stack, 268 MB at `2^24` positions, which would stay live until
     // the openings): its opening encodes the rows its first queries open again. The stack is `w_b` itself, its leading
     // lanes.
-    let witness_committed = pcs_claim::lean_pcs::commit_words(&w_b, wv, false);
+    let witness_committed = pcs_claim::lean_pcs::commit_leading(w_b, wv, false);
+    let w_b = witness_committed.words();
     writer.send_root(&witness_committed.root);
     writer.send(E::from(witness_committed.ood));
     let [alpha, gamma] = [(); 2].map(|_| F192::from(writer.sample()));
@@ -1211,12 +1224,7 @@ fn prove_inner(
 
     // With `Memory::Fast`, kept with its codeword (its nonzero lanes twice) until its opening, which reads the rows its
     // first queries open from it rather than encode them again.
-    let quotient = stack;
-    let quotient_committed = match setup.memory {
-        Memory::Fast => pcs_claim::lean_pcs::commit_words(&quotient, qv, true),
-        // A replica's tiles in parts: a part of a replica's buffer at once (0.8 GB at `2^24` positions and 2 parts).
-        Memory::Low => pcs_claim::lean_pcs::commit_words_in_parts(&quotient, qv, QUOTIENT_PARTS),
-    };
+    let quotient_committed = commit_quotient(stack, qv, setup.memory);
     writer.send_root(&quotient_committed.root);
     writer.send(E::from(quotient_committed.ood));
     let t = F192::from(writer.sample());
@@ -1246,7 +1254,7 @@ fn prove_inner(
         },
     );
     // `σ(t)`, from the setup's words (`κ(t)` is the verifier's).
-    let mut sigma_t = primitives::multilinear::mle_eval_par(&setup.words[..n], &digits[..m]);
+    let mut sigma_t = primitives::multilinear::mle_eval_par(&setup.words()[..n], &digits[..m]);
     if let Cheat::ShiftSigma(e) = cheat {
         sigma_t += e;
     }
@@ -1260,8 +1268,8 @@ fn prove_inner(
     Proved {
         stream,
         roots: [witness_committed.root, quotient_committed.root],
-        witness: (w_b, witness_committed),
-        quotient: (quotient, quotient_committed),
+        witness: witness_committed,
+        quotient: quotient_committed,
         reduced,
         timings,
     }
@@ -1320,19 +1328,23 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
         proof
     };
     let [cw, cs, cq] = claims(m, &reduced, &roots, &setup.root(), setup.ood());
-    let (w_words, w_commitment) = witness;
-    let (q_words, q_commitment) = quotient;
-    let pw = timed("W", &mut || pcs_claim::lean_pcs::open(&w_words, &w_commitment, &cw, Codeword::Free));
-    let ps = timed("setup", &mut || pcs_claim::lean_pcs::open(&setup.words, &setup.commitment, &cs, Codeword::Keep));
-    let pq = timed("Q", &mut || pcs_claim::lean_pcs::open(&q_words, &q_commitment, &cq, Codeword::Free));
+    let mut witness = Some(witness);
+    let pw = timed("W", &mut || {
+        pcs_claim::lean_pcs::open_owned(witness.take().expect("W opened once"), &cw)
+    });
+    let ps = timed("setup", &mut || pcs_claim::lean_pcs::open(&setup.committed, &cs));
+    let pq = if setup.memory == Memory::Fast {
+        let pq = timed("Q", &mut || pcs_claim::lean_pcs::open(&quotient, &cq));
+        // Q's stack back to the setup's spare, for the next proof's.
+        if let Ok(mut spare) = setup.spare.lock() {
+            *spare = quotient.into_words();
+        }
+        pq
+    } else {
+        let mut quotient = Some(quotient);
+        timed("Q", &mut || pcs_claim::lean_pcs::open_owned(quotient.take().expect("Q opened once"), &cq))
+    };
     let proofs = [pw, ps, pq];
-    drop(w_words);
-    // Q's stack back to the setup's spare, for the next proof's.
-    if setup.memory == Memory::Fast
-        && let Ok(mut spare) = setup.spare.lock()
-    {
-        *spare = q_words;
-    }
     (reduced, roots, Openings { proofs })
 }
 
@@ -1359,9 +1371,9 @@ pub fn claims_hold(proved: &Proved, setup: &Setup) -> [bool; CLAIMS] {
         pcs_claim::evaluate_lanes(words, &point) == value
     };
     proved.reduced.claims().map(|(stack, c)| match stack {
-        Pi2Stack::Witness => holds(&proved.witness.0, c),
-        Pi2Stack::Setup => holds(&setup.words, c),
-        Pi2Stack::Quotient => holds(&proved.quotient.0, c),
+        Pi2Stack::Witness => holds(proved.witness.words(), c),
+        Pi2Stack::Setup => holds(setup.words(), c),
+        Pi2Stack::Quotient => holds(proved.quotient.words(), c),
     })
 }
 

@@ -48,7 +48,7 @@ use leanvm_univariate::prover::trace::Trace;
 
 /// At the reference trace (the 128-signature trace whose π1-rec4 proof is `keccak128_rec4.txt`), the leading bytes of
 /// the Keccak-256s of π1's stream, π1's openings, π2's stream and π2's openings (the openings as their `Debug` text).
-const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "aa63bde2", "62302112"];
+const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "14de9120", "4d2e6758"];
 
 fn median(x: &[f64]) -> f64 {
     let mut x = x.to_vec();
@@ -74,18 +74,8 @@ fn trace_to_recursion() {
         // The low-memory provers unless `PIPELINE_FAST` (π1's `C1` codeword and π2's `Q` codeword encoded again for
         // their openings, no stack kept between proofs: `docs/night/rprov.md`).
         let fast = std::env::var_os("PIPELINE_FAST").is_some();
-        // The openings' deeper codewords from `PIPELINE_LIGERO_MB` MiB on encoded again (default 1024, as leanVM's
-        // WHIR keeps them); low memory: π2's openings from 512 MiB on, so that `Q`'s level-1 codeword (805 MB) is not
-        // kept: −0.6 GB at π2's openings (π1's openings are below the run's peak).
-        let ligero_mb = std::env::var("PIPELINE_LIGERO_MB").ok().and_then(|v| v.parse::<usize>().ok());
-        if let Some(mb) = ligero_mb {
-            whir::whir::set_lean_ligero_bytes(mb << 20);
-        }
-        let pi2_ligero = (ligero_mb.is_none() && !fast).then_some(512usize << 20);
-        // Low memory: the trees' levels below `PIPELINE_TRIM` (default 4) not stored, the openings climbing the
-        // blocks they open from their rows (`whir::merkle::set_trim_levels`; `docs/night/rmem2.md`).
-        let trim: usize = std::env::var("PIPELINE_TRIM").ok().map_or(if fast { 0 } else { 4 }, |v| v.parse().expect("levels"));
-        whir::merkle::set_trim_levels(trim);
+        // The commitments and openings are `lean_pcs_prover`'s: its trees keep no level below 4, its deeper levels'
+        // codewords are kept or encoded again as it decides.
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
         // Low memory: the allocations of at least `PIPELINE_ARENA` MiB (default `prover_alloc::DEFAULT_ARENA_MIB`, 2;
         // 0 for jemalloc's) from the provers' allocator's arena, first fit from its lowest address, their pages kept
@@ -218,15 +208,8 @@ fn trace_to_recursion() {
                     }
                     let clock = Instant::now();
                     let stream2 = proved.stream.clone();
-                    // π1's openings are done: the threshold for π2's alone, and back.
-                    if let Some(bytes) = pi2_ligero {
-                        whir::whir::set_lean_ligero_bytes(bytes);
-                    }
                     let (reduced, roots2, openings) =
                         tracing::info_span!("π2: openings").in_scope(|| open(proved, setup));
-                    if pi2_ligero.is_some() {
-                        whir::whir::set_lean_ligero_bytes(1 << 30);
-                    }
                     let opening = clock.elapsed().as_secs_f64();
                     mark("π2's openings");
                     (witness, public2, stream2, reduced, roots2, openings, [replayed, proving, opening])

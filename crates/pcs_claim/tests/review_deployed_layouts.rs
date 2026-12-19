@@ -6,14 +6,15 @@
 //! are too small for a short run, and its sparse patterns have one run a lane, not `T`'s four).
 //!
 //! - `T`: fresh words, 35 lanes not zero (24 data lanes, 4 dense partner lanes, 7 lanes with four short runs each,
-//!   one a limb slot), committed in two parts with a **dirty** scratch buffer of the prover's size (its arena holds
-//!   `q`'s coefficients then), opened once, owned.
-//! - `W`: 42 lanes not zero, short `h = 0` runs, the trailing zero lane left out by the commitment, the words made
-//!   again without it for the opening (`layout::committed_witness`), opened owned.
+//!   one a limb slot), its lanes' shapes told as the prover tells them (`layout::t_lane_shapes`: zero, dense, or a
+//!   run at each slot's start), committed in two parts without a kept codeword, opened once, owned.
+//! - `W`: 42 lanes not zero, short `h = 0` runs, the trailing zero lane left out by the commitment, its shapes told
+//!   (`layout::w_lane_shapes`), its words taken apart from the commitment (`Committed::into_parts`) and given back
+//!   made again for the opening (`open_parts`).
 //!
-//! Both with whole trees and with the trees' levels below 4 left out (`set_memory_defaults`). A lane or run the
-//! compact or skipping encodes dropped, or a scratch word read before it is written, would change the root or the
-//! proof's bytes here. This file is one test: the trim is a process-wide knob.
+//! A lane or run the shaped or skipping encodes dropped would change the root or the proof's bytes here.
+//! (Adapted to `lean_pcs_prover`'s commitments, night `lvmsync3`: crates/whir's scratch buffers and trimmed trees
+//! are no prover's path any more.)
 
 use leanvm_verifier::E;
 use pcs_claim::lean_pcs::*;
@@ -92,10 +93,45 @@ fn w_like(rng: &mut StdRng, n: usize) -> (Vec<F64>, usize) {
     (w, lanes)
 }
 
-fn garbage(rng: &mut StdRng, len: usize, capacity: usize) -> Vec<F64> {
-    let mut v = Vec::with_capacity(capacity);
-    v.extend((0..len).map(|_| F64(rng.next_u64())));
-    v
+/// `T`'s lanes' shapes as the prover tells them (`quotient::v5z::layout::t_lane_shapes`, [`t_like`]'s supports).
+fn t_shapes(n: usize) -> Vec<LaneShape> {
+    let xb = n - LANE_FOLD - 2;
+    let run = LaneShape::Sparse {
+        log_period: xb as u32,
+        offset: 0,
+        len: short_run(n),
+    };
+    (0..64)
+        .map(|lane| match (lane & 1, lane >> 1) {
+            (_, 0..4) | (0, 4..24) => LaneShape::Dense,
+            (0, 24) => run,
+            (1, g) if PARTNER_SHORT.contains(&g) => run,
+            _ => LaneShape::Zero,
+        })
+        .collect()
+}
+
+/// `W`'s committed lanes' shapes as the prover tells them (`quotient::v5z::layout::w_lane_shapes`, [`w_like`]'s
+/// supports), its trailing zero lane left out.
+fn w_shapes(n: usize) -> Vec<LaneShape> {
+    let d = n - LANE_FOLD;
+    let half = 1usize << (d - 1);
+    (0..63)
+        .map(|lane| {
+            let g = lane >> 1;
+            if lane & 1 == 0 || PARTNER_DENSE.contains(&g) {
+                LaneShape::Dense
+            } else if PARTNER_SHORT.contains(&g) {
+                LaneShape::Sparse {
+                    log_period: (d - 1) as u32,
+                    offset: 0,
+                    len: short_run(n).max(H_RUN).min(half),
+                }
+            } else {
+                LaneShape::Zero
+            }
+        })
+        .collect()
 }
 
 #[test]
@@ -110,33 +146,39 @@ fn the_deployed_commitment_paths_are_lean_pcs_byte_for_byte() {
     let random: Vec<F192> = (0..n).map(|_| rng.random()).collect();
     let mut data_only = random.clone();
     data_only[n - LANE_FOLD] = F192::ZERO;
-    for trim in [0, 4] {
-        whir::merkle::set_trim_levels(trim);
-        for point in [&random, &data_only] {
-            // T: fresh words, two parts, the prover's arena (15/32 of `T`'s words, dirty) as scratch.
-            let (claim, proof) = reference(&t, point);
-            let mut fresh = FreshWords::new(1 << n);
-            fresh.copy_from_slice(&t);
-            let mut scratch = garbage(&mut rng, 15 << (n - 5), 15 << (n - 5));
-            let committed = commit_fresh_in_parts(fresh, false, &mut scratch, 2);
-            assert_eq!((committed.root, committed.ood), (claim.root, claim.ood), "T, trim {trim}: commitment");
-            assert_eq!(committed.claim_at(point.clone()), claim, "T, trim {trim}: claim");
-            let ours = committed.open_once(&claim);
-            assert!(ours == proof, "T, trim {trim}: the opening's bytes");
-            assert_eq!(verify_claim(&claim, &ours), Ok(()));
+    let (t_shapes, w_shapes) = (t_shapes(n), w_shapes(n));
+    for point in [&random, &data_only] {
+        // T: fresh words, its shapes told, two parts, no codeword kept, opened owned.
+        let (claim, proof) = reference(&t, point);
+        let mut fresh = FreshWords::new(1 << n);
+        fresh.copy_from_slice(&t);
+        let options = Options {
+            shapes: &t_shapes,
+            keep_codeword: false,
+            parts: 2,
+        };
+        let committed = commit_fresh(fresh, &options);
+        assert_eq!((committed.root, committed.ood), (claim.root, claim.ood), "T: commitment");
+        assert_eq!(committed.claim_at(point.clone()), claim, "T: claim");
+        let ours = committed.open_once(&claim);
+        assert!(ours == proof, "T: the opening's bytes");
+        assert_eq!(verify_claim(&claim, &ours), Ok(()));
 
-            // W: its words whole, one part, a scratch of `W`'s size in a larger allocation; the commitment alone
-            // kept, the words made again without the trailing zero lane, opened owned.
-            let (claim, proof) = reference(&w, point);
-            let mut scratch = garbage(&mut rng, 1 << n, 15 << (n - 3));
-            let committed = commit_in_parts(w.clone(), false, &mut scratch, 1);
-            assert_eq!(committed.words().len(), 63 * lane, "W's words but its last lane");
-            assert_eq!((committed.root, committed.ood), (claim.root, claim.ood), "W, trim {trim}: commitment");
-            let commitment = committed.into_commitment();
-            let ours = open_owned(w[..63 * lane].to_vec(), commitment, &claim);
-            assert!(ours == proof, "W, trim {trim}: the opening's bytes");
-            assert_eq!(verify_claim(&claim, &ours), Ok(()));
-        }
+        // W: its words but the trailing zero lane, its shapes told, one part, no codeword kept; the words taken
+        // apart from the commitment and given back (made again, as `layout::committed_witness` does) to open it.
+        let (claim, proof) = reference(&w, point);
+        let options = Options {
+            shapes: &w_shapes,
+            keep_codeword: false,
+            parts: 1,
+        };
+        let committed = commit_leading_with(w[..63 * lane].to_vec(), n, &options);
+        assert_eq!(committed.words().len(), 63 * lane, "W's words but its last lane");
+        assert_eq!((committed.root, committed.ood), (claim.root, claim.ood), "W: commitment");
+        let (oracle, words) = committed.into_parts();
+        drop(words);
+        let ours = open_parts(oracle, w[..63 * lane].to_vec(), &claim);
+        assert!(ours == proof, "W: the opening's bytes");
+        assert_eq!(verify_claim(&claim, &ours), Ok(()));
     }
-    whir::merkle::set_trim_levels(0);
 }

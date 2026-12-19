@@ -1,8 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. leanPCS is leanVM's (https://github.com/leanEthereum/leanVM,
-// branch `lean-pcs-zk-for-free`, commit 10a632c8244c0acf9db3e0727788c25a4fc5817f, crates/lean_pcs): its claim's bytes,
+// branch `lean-pcs-zk-for-free`, commit 10a632c8554e5152299b1c6fa61f9b54863a2fc4, crates/lean_pcs): its claim's bytes,
 // its out-of-domain point, its seed and its tables are `lean_pcs_verifier`'s, taken as a dependency, whose `verify` is
-// the reference this module's openings are checked by; the commitment and the opening are this repository's prover
-// (`whir`, leanVM `c445e3d5`'s WHIR with its lane tensors and low-memory paths) emitting leanPCS's bytes.
+// the reference this module's openings are checked by; the commitment and the opening are `lean_pcs_prover`'s.
 //! leanPCS: the PCS claim of leanVM's 160-bit plain PCS, its commitment and its opening.
 //!
 //! ```text
@@ -19,33 +18,28 @@
 //! (`lean_pcs_verifier::config`: `287 / 288 / 289` first-level queries at `n = 24 / 26 / 28`), every verifier message
 //! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
-//! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`]; a frame of PCS claims' payload,
-//!   [`list_payload`] (`K320` of a list of claims concatenated, [`encode_list`]; since 2026-12-19 one payload a frame,
-//!   `docs/night/listhash.md`), [`PcsClaim::payload`] that of a list of one.
-//! - [`commit`], [`commit_in`], [`commit_fresh`], [`commit_words`]: the commitments, SHAKE256-320 trees and
-//!   leanPCS's out-of-domain point; the trees' leaf digests released ([`crate::release_leaves`]: half a tree's memory,
-//!   the openings hashing the rows they send again).
-//! - [`open`], [`open_batch`], [`open_owned`]: the opening's bytes, which `lean_pcs_verifier::verify` reads;
-//!   [`verify`], [`verify_claim`]: that verifier.
+//! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::hash`] (`h40("leanPCS-claim",
+//!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); a frame
+//!   of PCS claims' payload, [`list_payload`] (`K320` of a list of claims concatenated, [`encode_list`]), [`PcsClaim::payload`]
+//!   that of a list of one.
+//! - [`commit`], [`commit_leading`], [`commit_fresh`]: the commitments (`lean_pcs_prover::commit_leading_with`, its
+//!   zero lanes told as such and not encoded, its codeword kept or not).
+//! - [`open`], [`open_owned`]: the opening's bytes (`lean_pcs_prover`'s `open_claim` and `open`), which
+//!   `lean_pcs_verifier::verify` reads; [`verify`], [`verify_claim`]: that verifier.
 //!
 //! What leanPCS leaves to the caller: its openings are not zero knowledge ([`crate::mask`] makes what is committed hide
 //! the witness; `lean_pcs_verifier::zk`'s layout is not used here).
 
-use std::sync::PoisonError;
-
-use whir::merkle::Hash40;
-use fiat_shamir_prover::ProverState;
-use whir::whir::{
-    LaneJob, ProverConfig, recursive_prover_with_lane_tensors_batch, recursive_prover_with_lane_tensors_owned,
-};
+use lean_pcs_prover::CommitOptions;
+pub use lean_pcs_prover::LaneShape;
 use primitives::field::{F64, F192};
 
-use crate::{Codeword, FreshWords, LANE_FOLD, eq_tensor, zero_lanes};
+use crate::{FreshWords, LANE_FOLD, zero_lanes};
 pub use lean_pcs_verifier::{DIGEST_BYTES, SECURITY_BITS, VERSION};
-use leanvm_verifier::E;
+use leanvm_verifier::{E, WhirConfig};
 
 /// A commitment's root: a SHAKE256-320 digest.
-pub type Root = Hash40;
+pub type Root = [u8; DIGEST_BYTES];
 
 /// The variables leanPCS commits and opens: `2^16` to `2^32` words (its tables'). The prover panics outside them,
 /// [`verify`] rejects.
@@ -93,8 +87,6 @@ pub fn block_proves(statement: &[u8; PAYLOAD_BYTES], opened: &[(PcsClaim, Proof)
     evm_link::frame::block_proves(statement, &encoded, |i, bytes| verify(bytes, &opened[i].1))
 }
 
-/// A commitment of leanPCS, its trees of SHAKE256-320.
-pub type Commitment = crate::Commitment;
 /// A commitment of leanPCS with its words.
 pub type Committed = crate::Committed;
 /// An opening's bytes, as `lean_pcs_verifier::verify` reads them.
@@ -242,22 +234,10 @@ pub fn seed(claim: &PcsClaim) -> [[u64; 4]; 2] {
     lean_pcs_verifier::claim_seed(&claim.reference()).map(|digest| digest.words())
 }
 
-/// The prover's shape of the opening of `2^n` words: leanPCS's ladder, query counts and fold grinds
-/// (`lean_pcs_verifier::config`), a 17-bit grind before each level's queries, one out-of-domain sample at each level
-/// after the first.
-pub fn config(n: usize) -> ProverConfig {
-    let shape = lean_pcs_verifier::config(n, LOG_INV_RATE).unwrap_or_else(|| panic!("leanPCS has no table at n = {n}"));
-    let levels = shape.folds.len();
-    ProverConfig {
-        log_inv_rates: shape.log_inv_rates.clone(),
-        level_steps: levels - 1,
-        initial_k: shape.folds[0],
-        level_ks: shape.folds[1..].to_vec(),
-        queries: shape.queries.to_vec(),
-        grinding_bits: vec![leanvm_verifier::QUERY_GRINDING_BITS as usize; levels],
-        ood_samples: (0..levels).map(|level| usize::from(level > 0)).collect(),
-        fold_grinding_bits: shape.fold_grinding_bits.clone(),
-    }
+/// The shape of the opening of `2^n` words: leanPCS's ladder, query counts and fold grinds
+/// (`lean_pcs_verifier::config`), a [`leanvm_verifier::QUERY_GRINDING_BITS`]-bit grind before each level's queries.
+pub fn config(n: usize) -> WhirConfig {
+    lean_pcs_verifier::config(n, LOG_INV_RATE).unwrap_or_else(|| panic!("leanPCS has no table at n = {n}"))
 }
 
 /// The first-level query count of an opening of `2^n` words: how many rows of the commitment it opens, at most
@@ -273,87 +253,120 @@ fn check_vars(n: usize) {
     );
 }
 
+/// How a commitment is made (`lean_pcs_prover::CommitOptions`): the shape of each lane of its words, whether it keeps
+/// its codeword for the openings, and the parts each coset of a codeword not kept is encoded in. The root and every
+/// opening are the same whatever the options (the shapes must be the words').
+#[derive(Clone, Copy, Debug)]
+pub struct Options<'a> {
+    /// One a lane of the words (`LaneShape::Zero`, `Dense`, or `Sparse`: a run of rows in each period, zero
+    /// elsewhere), which the encode trusts to skip transforms of zeros (checked with debug assertions); or empty, the
+    /// all-zero lanes then found by reading the words ([`crate::zero_lanes`]).
+    pub shapes: &'a [LaneShape],
+    /// The codeword kept for the openings (`2^LOG_INV_RATE` words a word of the lanes not zero), which otherwise
+    /// encode the rows they open again; the deeper levels' codewords past 64 MiB are never kept (`lean_pcs_prover`).
+    pub keep_codeword: bool,
+    /// Without a kept codeword, each coset encoded in that many pieces (a power of two), one at a time in a buffer
+    /// of that fraction of the coset: less memory, the encode's gathered pass run again for each.
+    pub parts: usize,
+}
+
+impl Options<'_> {
+    /// No shapes told, the codeword kept or not, in one part.
+    pub fn keeping(keep_codeword: bool) -> Self {
+        Options {
+            shapes: &[],
+            keep_codeword,
+            parts: 1,
+        }
+    }
+}
+
+/// `lean_pcs_prover::commit_leading_with` of `words` (whole lanes, the leading ones of the `2^n`), their shapes the
+/// options' or, if those are empty, their all-zero lanes `zero` (found by the caller) told as such.
+fn commit_shaped(words: Vec<F64>, n: usize, zero: Option<&[bool]>, options: &Options<'_>) -> Committed {
+    let found: Vec<LaneShape> = match zero {
+        Some(zero) if options.shapes.is_empty() && zero.iter().any(|&z| z) => {
+            zero.iter().map(|&z| if z { LaneShape::Zero } else { LaneShape::Dense }).collect()
+        }
+        _ => Vec::new(),
+    };
+    let shapes = if options.shapes.is_empty() { &found[..] } else { options.shapes };
+    assert!(
+        shapes.is_empty() || shapes.len() == words.len() >> (n - LANE_FOLD),
+        "a shape a lane of the words"
+    );
+    let options = CommitOptions {
+        shapes,
+        keep_codeword: options.keep_codeword,
+        parts: options.parts,
+    };
+    crate::Committed::new(lean_pcs_prover::commit_leading_with(words, n, &options), n)
+}
+
+fn check_leading(words: &[F64], n: usize) {
+    check_vars(n);
+    let lane = 1usize << (n - LANE_FOLD);
+    assert!(
+        !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
+        "whole leading lanes of the 2^n words"
+    );
+}
+
 /// Commit to the `2^n` words whose leading whole lanes (of `2^(n-6)` words) are `words` and the rest zero
-/// (`MIN_VARIABLES <= n <= MAX_VARIABLES`), without encoding the zero lanes: the commitment of the leading lanes is the
-/// whole stack's (its root and its proofs are those of the `2^n` words; [`open`] sends its rows as the whole stack's).
-/// With `keep_codeword`, the codeword (`2^LOG_INV_RATE` words a word of the lanes not all zero) is kept for the
-/// openings; the root and the proofs are the same.
-pub fn commit_words(words: &[F64], n: usize, keep_codeword: bool) -> Commitment {
+/// (`MIN_VARIABLES <= n <= MAX_VARIABLES`): `lean_pcs_prover::commit_leading_with` of them, their all-zero lanes told
+/// (not encoded; the commitment and every opening are the whole table's). The words are moved in, all of them
+/// ([`Committed::words`] is `words`): an opening reads them. With `keep_codeword`, the codeword is kept for the
+/// openings (which otherwise encode the rows they open again); the root and the proofs are the same.
+pub fn commit_leading(words: Vec<F64>, n: usize, keep_codeword: bool) -> Committed {
+    commit_leading_with(words, n, &Options::keeping(keep_codeword))
+}
+
+/// [`commit_leading`] keeping no codeword, each coset encoded in `parts` parts (a power of two).
+pub fn commit_leading_in_parts(words: Vec<F64>, n: usize, parts: usize) -> Committed {
+    commit_leading_with(
+        words,
+        n,
+        &Options {
+            shapes: &[],
+            keep_codeword: false,
+            parts,
+        },
+    )
+}
+
+/// [`commit_leading`] with `options`: the lanes' shapes told (else the all-zero lanes found), the parts.
+pub fn commit_leading_with(words: Vec<F64>, n: usize, options: &Options<'_>) -> Committed {
+    check_leading(&words, n);
+    let zero = options.shapes.is_empty().then(|| zero_lanes(&words, 1usize << (n - LANE_FOLD)));
+    commit_shaped(words, n, zero.as_deref(), options)
+}
+
+/// Commit to `f`, given by its `2^n` words (`MIN_VARIABLES <= n <= MAX_VARIABLES`): [`commit_leading`] of them but
+/// their trailing all-zero lanes, which are left out of the words kept (the allocation shrunk).
+pub fn commit(mut words: Vec<F64>, keep_codeword: bool) -> Committed {
+    assert!(words.len().is_power_of_two(), "2^n words");
+    let n = words.len().trailing_zeros() as usize;
     check_vars(n);
     let lane = 1usize << (n - LANE_FOLD);
-    assert!(
-        !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
-        "whole leading lanes of the 2^n words"
-    );
-    // The tree built without its leaf digests, which `release_leaves` drops anyway (`whir::merkle::without_leaves`).
-    let zero = zero_lanes(words, lane);
-    let mut commitment =
-        whir::merkle::without_leaves(|| crate::commit_flagged(words, n, keep_codeword, zero, &mut Vec::new(), 1));
-    crate::release_leaves(&mut commitment);
-    commitment
+    let mut zero = zero_lanes(&words, lane);
+    let lanes = zero.iter().rposition(|&z| !z).map_or(1, |last| last + 1);
+    if lanes * lane < words.len() {
+        words.truncate(lanes * lane);
+        // The allocation past them returned (the allocator shrinks a large one in place), for the memory to come.
+        words.shrink_to_fit();
+    }
+    zero.truncate(lanes);
+    commit_shaped(words, n, Some(&zero), &Options::keeping(keep_codeword))
 }
 
-/// [`commit_words`] without the codeword, each replica encoded in `parts` parts of its tiles (a `parts`-th of a
-/// replica's buffer, `parts` first sweeps a replica; `whir::whir::commit_tree_skipping_into_parts`): the same
-/// commitment.
-pub fn commit_words_in_parts(words: &[F64], n: usize, parts: usize) -> Commitment {
-    check_vars(n);
-    let lane = 1usize << (n - LANE_FOLD);
-    assert!(
-        !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
-        "whole leading lanes of the 2^n words"
-    );
-    let zero = zero_lanes(words, lane);
-    let mut commitment =
-        whir::merkle::without_leaves(|| crate::commit_flagged(words, n, false, zero, &mut Vec::new(), parts));
-    crate::release_leaves(&mut commitment);
-    commitment
-}
-
-/// Commit to `f`, given by its `2^n` words (`MIN_VARIABLES <= n <= MAX_VARIABLES`): WHIR's commitment of the `64`
-/// lanes of `2^(n-6)` words, and the out-of-domain answer, its trailing all-zero lanes left out of the words kept (the
-/// commitment and every opening are the whole table's). The words are moved in: an opening reads them.
-/// `keep_codeword` as [`commit_words`]'s.
-pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
-    commit_in(words, keep_codeword, &mut Vec::new())
-}
-
-/// [`commit`], its encoding buffer in `scratch`'s allocation when that holds it (a buffer the caller is done with,
-/// its pages mapped), else in fresh memory; the buffer is left in `scratch` for the caller's next use.
-pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
-    commit_in_parts(words, keep_codeword, scratch, 1)
-}
-
-/// [`commit_in`], without the codeword each replica encoded in `parts` parts of its tiles (as
-/// [`commit_fresh_in_parts`]): the same commitment. [Added here.]
-pub fn commit_in_parts(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>, parts: usize) -> Committed {
+/// [`commit_leading_with`] of fresh words ([`FreshWords`], `2^n` of them), every lane kept.
+pub fn commit_fresh(words: FreshWords, options: &Options<'_>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
-    check_vars(words.len().trailing_zeros() as usize);
-    // The tree built without its leaf digests, which `release_leaves` drops anyway (`whir::merkle::without_leaves`).
-    let mut committed = whir::merkle::without_leaves(|| crate::commit_trimmed(words, keep_codeword, scratch, parts));
-    crate::release_leaves(&mut committed.commitment);
-    committed
+    let n = words.len().trailing_zeros() as usize;
+    commit_leading_with(words.into_vec(), n, options)
 }
 
-/// [`commit`] of fresh words ([`FreshWords`], `2^n` of them), every lane kept (the zero lanes are not encoded); the
-/// encoding buffer as [`commit_in`]'s.
-pub fn commit_fresh(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
-    commit_fresh_in_parts(words, keep_codeword, scratch, 1)
-}
-
-/// [`commit_fresh`], without the codeword each replica encoded in `parts` parts of its tiles (its compact lanes
-/// whole, the others' a `parts`-th of the buffer: `whir::whir::commit_tree_skipping_into_parts`): the same
-/// commitment. [Added here.]
-pub fn commit_fresh_in_parts(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>, parts: usize) -> Committed {
-    assert!(words.len().is_power_of_two(), "2^n words");
-    check_vars(words.len().trailing_zeros() as usize);
-    let mut committed =
-        whir::merkle::without_leaves(|| crate::commit_fresh_with(words, keep_codeword, scratch, parts));
-    crate::release_leaves(&mut committed.commitment);
-    committed
-}
-
-impl Commitment {
+impl Committed {
     /// The claim that `f(point) = value` on this commitment.
     pub fn claim(&self, point: Vec<F192>, value: F192) -> PcsClaim {
         assert_eq!(point.len(), self.n);
@@ -365,19 +378,16 @@ impl Commitment {
             value,
         }
     }
-}
 
-impl Committed {
     /// The claim at `point` with `f`'s value there.
     pub fn claim_at(&self, point: Vec<F192>) -> PcsClaim {
         let value = crate::evaluate_lanes(self.words(), &point);
-        self.commitment.claim(point, value)
+        self.claim(point, value)
     }
 
     /// [`open_owned`] of `claim`, the commitment's one opening.
     pub fn open_once(self, claim: &PcsClaim) -> Proof {
-        let (commitment, words) = self.into_parts();
-        open_owned(words, commitment, claim)
+        open_owned(self, claim)
     }
 }
 
@@ -386,128 +396,35 @@ pub fn evaluate(words: &[F64], point: &[F192]) -> F192 {
     crate::evaluate_lanes(words, point)
 }
 
-/// Prove `claim` on `commitment` of `words` (the leading whole lanes it committed): leanPCS's opening, its bytes.
-pub fn open(words: &[F64], commitment: &Commitment, claim: &PcsClaim, codeword: Codeword) -> Proof {
-    open_batch(words, commitment, std::slice::from_ref(claim), codeword)
-        .pop()
-        .expect("one proof")
-}
-
-/// A claim's transcript after its first challenge `ε`, its target `value + ε ood` and `ε`.
-fn start(claim: &PcsClaim) -> (ProverState, F192, F192) {
-    let [iv, public_input] = seed(claim);
-    let mut ps = ProverState::new(iv, public_input);
-    let epsilon = ps.sample();
-    (ps, claim.value + epsilon * claim.ood, epsilon)
-}
-
-fn check_claim(commitment: &Commitment, claim: &PcsClaim) {
+fn check_claim(committed: &Committed, claim: &PcsClaim) {
     assert!(
-        claim.n as usize == commitment.n && claim.root == commitment.root && claim.ood == commitment.ood,
+        claim.n as usize == committed.n && claim.root == committed.root && claim.ood == committed.ood,
         "a claim on this commitment"
     );
     assert!(claim.is_consistent(), "a claim's point of n = {} coordinates", claim.n);
 }
 
-/// [`open`] of each of `claims`, all on `commitment` of `words`: each proof is the one [`open`] gives it alone, but
-/// the lane rounds of all of them read the words twice in all (`whir::whir::recursive_prover_with_lane_tensors_batch`),
-/// and the out-of-domain point's products with the lanes are the commitment's.
-pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], codeword: Codeword) -> Vec<Proof> {
-    let n = commitment.n;
-    claims.iter().for_each(|claim| check_claim(commitment, claim));
-    let config = config(n);
-    let z = ood_point(n, &commitment.root);
-    // Each claim's weight `eq(point, ·) + ε eq(z, ·)`: its tensors `2c` (the point) and `2c + 1` (the out-of-domain
-    // point at its `ε`, whose products with the lanes are known).
-    let mut states = Vec::with_capacity(claims.len());
-    let mut weight = Vec::with_capacity(2 * claims.len());
-    let mut targets = Vec::with_capacity(claims.len());
-    for claim in claims {
-        let (ps, target, epsilon) = start(claim);
-        weight.push(eq_tensor(&claim.point, F192::ONE));
-        weight.push(eq_tensor(&z, epsilon));
-        targets.push(target);
-        states.push(ps);
-    }
-    let known: Vec<Option<&[F192]>> = (0..weight.len())
-        .map(|c| (c % 2 == 1).then_some(&commitment.ood_lanes[..]))
-        .collect();
-    let mut jobs: Vec<LaneJob<'_, ProverState>> = states
-        .iter_mut()
-        .zip(&targets)
-        .enumerate()
-        .map(|(c, (ps, &target))| LaneJob {
-            tensors: vec![2 * c, 2 * c + 1],
-            target,
-            ps,
-        })
-        .collect();
-    // The codeword is only read under the lock, or taken whole: an opening that panicked leaves it kept or gone, and
-    // either serves the next (without it, an opening encodes its rows again), so a poisoned lock is recovered.
-    let mut kept = commitment.codeword.lock().unwrap_or_else(PoisonError::into_inner);
-    let taken = if codeword == Codeword::Free { kept.take() } else { None };
-    let l0_codeword = if codeword == Codeword::Free {
-        taken.as_ref()
-    } else {
-        kept.as_ref()
-    };
-    recursive_prover_with_lane_tensors_batch(
-        &config,
-        n,
-        words,
-        &weight,
-        &known,
-        &mut jobs,
-        l0_codeword,
-        Some(&commitment.zero_lanes),
-        &commitment.tree[..],
-        commitment.leaves,
-    );
-    drop(jobs);
-    drop((taken, kept));
-    states.into_iter().map(ProverState::into_proof).collect()
+/// Prove `claim` on `committed`, which stays for other openings: leanPCS's opening, its bytes
+/// (`lean_pcs_prover::open_claim`, which reads the words in place and keeps a kept codeword).
+pub fn open(committed: &Committed, claim: &PcsClaim) -> Proof {
+    check_claim(committed, claim);
+    lean_pcs_prover::open_claim(&committed.inner, &claim.reference())
 }
 
-/// [`open`] of `claim` on `commitment` of `words`, both given to own: the words and the level-0 tree are freed once
-/// the level-0 queries are answered (`whir::whir::recursive_prover_with_lane_tensors_owned`). The same proof.
-pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsClaim) -> Proof {
-    check_claim(&commitment, claim);
-    let crate::Commitment {
-        n,
-        root,
-        tree,
-        codeword,
-        ood_lanes,
-        zero_lanes,
-        leaves,
-        ..
-    } = commitment;
-    let config = config(n);
-    let (mut ps, target, epsilon) = start(claim);
-    let weight = [
-        eq_tensor(&claim.point, F192::ONE),
-        eq_tensor(&ood_point(n, &root), epsilon),
-    ];
-    let known = [None, Some(&ood_lanes[..])];
-    let job = LaneJob {
-        tensors: vec![0, 1],
-        target,
-        ps: &mut ps,
-    };
-    let codeword = codeword.into_inner().unwrap_or_else(PoisonError::into_inner);
-    recursive_prover_with_lane_tensors_owned(
-        &config,
-        n,
-        words,
-        &weight,
-        &known,
-        job,
-        codeword.as_ref(),
-        Some(&zero_lanes),
-        tree,
-        leaves,
-    );
-    ps.into_proof()
+/// [`open`] of `claim` on `committed`, taken: its words, codeword and tree are freed as the opening is done with them
+/// (`lean_pcs_prover::open` of an owned commitment, which evaluates `f` at the point itself). The same proof. A false
+/// claim (its value not `f`'s at its point: a dishonest prover's, in the attack tests) gets the opening of `f`'s value,
+/// which does not verify for it, as no opening does.
+pub fn open_owned(committed: Committed, claim: &PcsClaim) -> Proof {
+    check_claim(&committed, claim);
+    let point: Vec<E> = claim.point.iter().map(|&x| E::from(x)).collect();
+    lean_pcs_prover::open(committed.inner, &point).1
+}
+
+/// [`open_owned`] of `claim` on the commitment whose prover's state is `oracle` ([`Committed::into_parts`]), its words
+/// given back: `words` must be the committed words (`lean_pcs_prover::Committed::from_parts`). The same proof.
+pub fn open_parts(oracle: crate::Oracle, words: Vec<F64>, claim: &PcsClaim) -> Proof {
+    open_owned(oracle.with_words(words), claim)
 }
 
 /// leanPCS's `pcs_verify(PCS_claim, opening_proof)`: `lean_pcs_verifier::verify` of the claim `claim_bytes` encode,
@@ -535,6 +452,7 @@ pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, V
         return None;
     }
     let shape = config(n);
+    let initial_k = shape.folds[0];
     let [iv, public_input] = seed(claim).map(|words| {
         let mut digest = [0u8; 32];
         for (k, word) in words.iter().enumerate() {
@@ -544,16 +462,16 @@ pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, V
     });
     let mut tr = leanvm_verifier::Transcript::new(proof, iv, public_input, false);
     tr.sample();
-    for _ in 0..shape.initial_k {
+    for _ in 0..initial_k {
         tr.next_scalars(2).ok()?;
         tr.grind_check(shape.fold_grinding_bits[0]).ok()?;
         tr.sample();
     }
-    let mu = n - shape.initial_k;
+    let mu = n - initial_k;
     tr.next_scalars(2).ok()?;
     tr.samples(mu);
     tr.next_scalar().ok()?;
-    tr.grind_check(shape.grinding_bits[0] as u32).ok()?;
+    tr.grind_check(leanvm_verifier::QUERY_GRINDING_BITS).ok()?;
     let depth = mu + shape.log_inv_rates[0];
     let count = shape.queries[0];
     let mut queries = Vec::with_capacity(count);
@@ -569,7 +487,7 @@ pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, V
     let mut sorted = queries.clone();
     sorted.sort_unstable();
     sorted.dedup();
-    let width = 8 << shape.initial_k;
+    let width = 8 << initial_k;
     let row = |q: &usize| -> Option<Vec<F64>> {
         let i = sorted.binary_search(q).ok()?;
         let bytes = proof.get(proof.len().checked_sub(width * (i + 1))?..proof.len() - width * i)?;

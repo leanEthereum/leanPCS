@@ -14,7 +14,8 @@ fn main() {
     pcs_claim::threads_from_env();
     if std::env::var_os("CONFIG").is_some() {
         for n in 20..=30 {
-            println!("{n}: {:?}", pcs_claim::lean_pcs::config(n));
+            let c = pcs_claim::lean_pcs::config(n);
+            println!("{n}: folds {:?} queries {:?} rates {:?}", c.folds, c.queries, c.log_inv_rates);
         }
         return;
     }

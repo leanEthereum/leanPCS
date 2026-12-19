@@ -7,13 +7,41 @@
 use primitives::field::F64;
 use quotient::ntt::Fill;
 
+use super::opening::Committed;
 use crate::claims::Column;
 use crate::stacks::StackLayout;
 
 /// What a stack commits: whole lanes of `2^(vars - 6)` words, the stack's words past them zero.
 pub struct Stack {
     pub layout: StackLayout,
-    pub words: Vec<F64>,
+    pub words: StackWords,
+}
+
+/// A stack's words: its own, or moved into its commitment ([`Stack::commit`]), which holds them for its openings.
+pub enum StackWords {
+    Plain(Vec<F64>),
+    Committed(Committed),
+}
+
+impl std::ops::Deref for StackWords {
+    type Target = [F64];
+
+    fn deref(&self) -> &[F64] {
+        match self {
+            Self::Plain(words) => words,
+            Self::Committed(committed) => committed.words(),
+        }
+    }
+}
+
+impl std::ops::DerefMut for StackWords {
+    /// A committed stack's words are its commitment's: not written again.
+    fn deref_mut(&mut self) -> &mut [F64] {
+        match self {
+            Self::Plain(words) => words,
+            Self::Committed(_) => panic!("a committed stack's words are not written"),
+        }
+    }
 }
 
 impl Stack {
@@ -24,7 +52,7 @@ impl Stack {
         // shape, C2's 340 MB) took 12 and 6 ms.
         Self {
             layout,
-            words: quotient::ntt::zeros(len),
+            words: StackWords::Plain(quotient::ntt::zeros(len)),
         }
     }
 
@@ -40,13 +68,41 @@ impl Stack {
             })
             .collect();
         let words = quotient::ntt::filled_column(Self::len(&layout), &jobs);
-        Self { layout, words }
+        Self {
+            layout,
+            words: StackWords::Plain(words),
+        }
     }
 
     /// Words of a stack of `layout`: as many whole lanes of `2^(vars - 6)` as its blocks need.
     fn len(layout: &StackLayout) -> usize {
         let lane = 1usize << (layout.vars - super::opening::LANE_FOLD);
         (layout.words() as usize).div_ceil(lane).max(1) * lane
+    }
+
+    /// Commit to the stack (`opening::commit`, the codeword kept or not), its words moved into the commitment, which
+    /// the stack reads them from after.
+    pub fn commit(&mut self, keep_codeword: bool) {
+        let StackWords::Plain(words) = std::mem::replace(&mut self.words, StackWords::Plain(Vec::new())) else {
+            panic!("a stack is committed once");
+        };
+        self.words = StackWords::Committed(super::opening::commit(words, self.layout.vars, keep_codeword));
+    }
+
+    /// The stack's commitment ([`Self::commit`]).
+    pub fn committed(&self) -> &Committed {
+        match &self.words {
+            StackWords::Committed(committed) => committed,
+            StackWords::Plain(_) => panic!("the stack is not committed"),
+        }
+    }
+
+    /// The stack's commitment, taken ([`Self::commit`]).
+    pub fn into_committed(self) -> Committed {
+        match self.words {
+            StackWords::Committed(committed) => committed,
+            StackWords::Plain(_) => panic!("the stack is not committed"),
+        }
     }
 
     /// Words placed (the blocks), as WHIR's verifier is told.
