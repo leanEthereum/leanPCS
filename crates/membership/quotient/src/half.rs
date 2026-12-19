@@ -354,17 +354,17 @@ mod tests {
             .filter(|&c| padded[c] as usize == c)
             .count();
         assert_eq!(fixed, 4 * ((1 << LOG_ROWS) - circuit.used_rows));
-        // V5.md §6's variant: a padding row's two `ṽ`-cells (`Y`, `V`) swapped by the wiring.
+        // V5.md §6's variant: a padding row's two `ṽ`-cells (`Y`, `C` in v5c's placement) swapped by the wiring.
         let mut swapped = padded.clone();
         for r in circuit.used_rows..1 << LOG_ROWS {
-            swapped[4 * r + 1] = 4 * r as u32 + 3;
-            swapped[4 * r + 3] = 4 * r as u32 + 1;
+            swapped[4 * r + 1] = 4 * r as u32 + 2;
+            swapped[4 * r + 2] = 4 * r as u32 + 1;
         }
         let mut rng = StdRng::seed_from_u64(0x5D);
         for (name, sigma) in [
             ("its own wiring", &circuit.sigma),
             ("padding layout", &padded),
-            ("padding, Y <-> V", &swapped),
+            ("padding, Y <-> C", &swapped),
         ] {
             let p = peel(sigma);
             let unseeded = seeded(sigma);

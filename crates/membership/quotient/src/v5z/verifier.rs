@@ -11,7 +11,7 @@
 //! **Claims**, `p_k = w_k(s) / (1 + w_k(s))` the coordinates of `s` in the novel basis (`k < m − 1`):
 //! - **witness**, on `W` at [`pcs_claim::mask::embed_point`]`(c_0, p_1 .. p_{m−2}, t)`, `c_0 = (t + s)/(1 + t + s)`:
 //!   the point of the conic of rank-one points that read `W` through `X, C, S` alone, which reads
-//!   `N' [(1 + t)^2 X + t^2 C + (t + t^2) S] / (1 + t + s)`, `N' = Π_{1 ≤ k < m−1} 1/(1 + w_k(s))`; its three
+//!   `N' [(1 + t^2) X + t^2 C + (t + t^2) S] / (1 + t + s)`, `N' = Π_{1 ≤ k < m−1} 1/(1 + w_k(s))`; its three
 //!   coefficients are independent quadratics in `t`, so a wrong revealed triple passes for two `t` at most;
 //! - **wiring**, on the index at `(p_0 .. p_{m−2}, r)`: `N ((1 + r) next_u + r next_v)`, `N = Π_{k < m−1}
 //!   1/(1 + w_k(s))`;

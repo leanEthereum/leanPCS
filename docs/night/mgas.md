@@ -203,6 +203,17 @@ The superseded protocol's shape (one cell a point, one wiring value, the conic o
 34,240 gas (−1,536 more than v5c), but `T` at `2^29` words for the partner lanes (`ZK_PLAIN_WHIR.md` §9), about
 +50–70% prover. Not wanted.
 
+## 4.6 Review
+
+An independent adversarial review of `6becb659` (soundness, zero knowledge, contract = verifier, code; full-size
+ignored tests rerun on h4) found no critical or major protocol issue: the conic's binding (`ΔX + ΔS t + (ΔX + ΔC +
+ΔS) t^2`), the copy sum's slots, `B`'s owners and the anchors, the prover/verifier/contract agreement and the revealed
+values' rank were re-derived. Its major finding is that the docs and the Lean still describe v5z (status notes added
+to `AGENTS.md`, `V5Z.md`, `V5Z160.md`; the Lean-facing outputs `dump_v5z_circuit`, `v5z_statement_vectors`, `lean5.rs`,
+`dump_circuit` now write v5c's circuit and stream ahead of the Lean). Fixed from its minor findings: the pole test's
+swapped variant (now `Y <-> C`, the two `ṽ`-cells), `record.rs`'s comment. Also noted: the zero-knowledge argument
+needs no extra `2 · 2^-128` for the tied claim point (only (N2), on in-lane coordinates, concerns the point).
+
 ## 5. Next
 
 - **A prover idea the protocol allows (not built, for the prover's owners)**: `W`'s masked layout (`2^26` words for
