@@ -302,7 +302,14 @@ impl WitnessPlan {
         let values = it.producer.len();
         let formula = |p: usize| -> &Formula { &it.roles[it.row_region[p / w] as usize][p % w] };
         let reads_of = |p: usize| -> &[u8] { &it.role_reads[it.row_region[p / w] as usize][p % w] };
-        let kappa = |p: usize| it.kappa.get(&(p as u32)).copied().unwrap_or(K(0));
+        // A push's constant: the setup's `κ` plus its formula's constant term (the `one` region's).
+        let kappa = |p: usize| {
+            let k = it.kappa.get(&(p as u32)).copied().unwrap_or(K(0));
+            match formula(p) {
+                Formula::Expr(poly) => k + poly.constant,
+                _ => k,
+            }
+        };
 
         let given: HashMap<u32, Given> = trace.given.iter().copied().collect();
         assert_eq!(given.len(), it.given.len(), "every given word has a source");

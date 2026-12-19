@@ -176,6 +176,16 @@ pub struct Compiled {
 }
 
 /// The values of a big-endian integer of `nbytes` bytes starting at byte `first`, as `(exponent, bit)`.
+/// A constant word `c`: a zero or a one ([`Constants::fresh`]), else packed from ones (`docs/night/rgas2.md`: no
+/// setup constant `κ`), `Σ x^e` over `c`'s set bits.
+fn konst(b: &mut Builder, consts: &mut Constants, packer: &mut Packer, c: u64) -> Value {
+    if c <= 1 {
+        return consts.fresh(b, K(c));
+    }
+    let bits: Vec<(usize, Value)> = (0..64).filter(|e| c >> e & 1 == 1).map(|e| (e, consts.fresh(b, K(1)))).collect();
+    packer.pack(b, consts, &bits)
+}
+
 fn be_bits(bit: &dyn Fn(usize) -> Value, first: usize, nbytes: usize) -> Vec<(usize, Value)> {
     (0..8 * nbytes)
         .map(|e| (e, bit(8 * (first + nbytes - 1 - e / 8) + e % 8)))
@@ -476,7 +486,10 @@ fn compile_hashing(
         let id = id as u32;
         let zero_pair = |b: &mut Builder, consts: &mut Constants| [consts.fresh(b, K(0)), consts.fresh(b, K(0))];
         let (l, can_end): (Limbs, bool) = match *node {
-            Node::Const([c0, c1, c2]) => ([c0, c1, c2].map(|c| sponge.constants.fresh(&mut b, K(c))), true),
+            Node::Const([c0, c1, c2]) => (
+                [c0, c1, c2].map(|c| konst(&mut b, &mut sponge.constants, &mut packer, c)),
+                true,
+            ),
             Node::Frame(..) => unreachable!("π1's graph reads no frame"),
             Node::Statement(k) => {
                 let [z1, z2] = zero_pair(&mut b, &mut sponge.constants);

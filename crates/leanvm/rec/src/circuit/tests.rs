@@ -44,6 +44,8 @@ fn hash_all(messages: &[Vec<u8>], log_width: u8) -> (Finished, Vec<Vec<Value>>) 
             .collect();
         digests.push(sponge.keccak256(&mut b, &bits));
     }
+    // The `one` region's rows to a power of two (`Constants::close`).
+    sponge.constants.close(&mut b);
     (b.finish(), digests)
 }
 
@@ -192,6 +194,7 @@ fn rate_lanes(log_width: u8) {
         outs.push(sponge.keccak256_lanes(&mut b, &bits, *lanes));
     }
     let unmade = sponge.planes_unmade;
+    sponge.constants.close(&mut b);
     let f = b.finish();
     assert_eq!(f.circuit.check(&f.witness, &no_public()), Ok(()), "every pull equals its push");
     for ((m, lanes), out) in cases.iter().zip(&outs) {

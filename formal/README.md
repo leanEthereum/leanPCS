@@ -298,6 +298,11 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
   x²Z³G + xDR = 0` forces `H(0) = 0`, `D h' = R` on `V_m`, `Σ_V h = c` with `h = h' + c L_0`, `L_0 = Z_V/x`, `LZero`;
   `I` of degree at most `4N + 1`), the rounds (`Rounds7.piop7`: errors `(2N + 2nP − 1 + Σd_j)/|F|`, `(4N + 1)/|F|`,
   `2^r/|F|`) and the bits (`Numbers7`: leanPCS's lists 157 / 148 / 170, the previous PCS's 153 / 140 / 162).
+  In the recursion's composition: `RecStatement/Lemmas/{Push7,Verify7}` (π2v7's verifier arithmetic: `push_side7`, `cFrac7`,
+  `CoreSpec.run7`, `checks_claims_iff7`, `checks_claims_iff_post27`; `RecPiop/Verifier7` the field algebra `claim7_iff`) and
+  `RecCompose/Pi2V7` (`pi2Bound7`, `pi2Bound7_le_bits`, `pi2_rounds_le7`, `Pi2Facts7`, `Pi2Tables7`, `hbind7_of`,
+  `pi2Piop7_post`, **`pi2Extraction7_of_layers`**), conditional on the Fiat–Shamir layer `Pi2FsLayer7` (not ported:
+  `recSoundnessExperiment2` runs π2v4's verifier).
 
 ### The recursion's end theorems
 
