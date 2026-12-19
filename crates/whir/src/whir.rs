@@ -1733,6 +1733,9 @@ fn tensor_msg(scales: &[Vec<F192>], inner: &[Vec<F192>]) -> SumcheckMessage {
     SumcheckMessage { u_0, u_2 }
 }
 
+/// Chunks of one lane a task of [`dense_lane_sums`] reads in order (`2^16` words, 512 KiB). [Added here.]
+const LANE_RUN_CHUNKS: usize = 32;
+
 /// Low weights with at most this many nonzero entries are summed at those entries alone ([`SparseLow`]).
 const SPARSE_LOW_MAX: usize = 64;
 
@@ -1872,7 +1875,7 @@ fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>
     // On a vector carry-less multiplier: each weight's small table packed once for all chunks for `dot_base`, which
     // takes eight terms at a time, then the lanes in turn against them.
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
-    let fold = {
+    let (tasks, fold) = {
         use primitives::field::{Weights8, dot_base};
         let pack = |w: &[F192]| -> Vec<Weights8> { w.as_chunks::<8>().0.iter().map(Weights8::new).collect() };
         let vectored = chunk.is_multiple_of(8);
@@ -1880,33 +1883,34 @@ fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>
             true => chunked.iter().map(|split| pack(&split.lo)).collect(),
             false => Vec::new(),
         };
-        move |acc: &mut Vec<F192Unreduced>, t: usize| {
-            let x0 = t * chunk;
+        // A task: one lane's run of `LANE_RUN_CHUNKS` chunks, read in order (one stream, which the prefetchers
+        // follow), rather than one chunk of every lane (as many streams as lanes). [Added here.]
+        let runs = (block / chunk).div_ceil(LANE_RUN_CHUNKS);
+        let tasks = if vectored { lanes.len() * runs } else { block / chunk };
+        let fold = move |acc: &mut Vec<F192Unreduced>, task: usize| {
             if !vectored {
-                return lane_inner_products_chunk(f, block, &chunked, lanes, acc, t, chunk);
+                return lane_inner_products_chunk(f, block, &chunked, lanes, acc, task, chunk);
             }
-            let weights: Vec<(&[Weights8], F192)> = packed
-                .iter()
-                .zip(&chunked)
-                .map(|(w, split)| (&w[..], split.chunk(t).1))
-                .collect();
-            for &l in lanes {
-                let lane = &f[l * block + x0..l * block + x0 + chunk];
+            let (l, run) = (lanes[task / runs], task % runs);
+            for t in run * LANE_RUN_CHUNKS..((run + 1) * LANE_RUN_CHUNKS).min(block / chunk) {
+                let lane = &f[l * block + t * chunk..][..chunk];
                 // A chunk of zeros adds nothing. [Added here.]
                 if all_zero(lane) {
                     continue;
                 }
-                for (c, &(w, h)) in weights.iter().enumerate() {
-                    acc[c * n_lanes + l] ^= h.mul_unreduced(dot_base(w, lane).reduce());
+                for (c, (w, split)) in packed.iter().zip(&chunked).enumerate() {
+                    acc[c * n_lanes + l] ^= split.chunk(t).1.mul_unreduced(dot_base(w, lane).reduce());
                 }
             }
-        }
+        };
+        (tasks, fold)
     };
     #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
-    let fold =
-        |acc: &mut Vec<F192Unreduced>, t: usize| lane_inner_products_chunk(f, block, &chunked, lanes, acc, t, chunk);
+    let (tasks, fold) = (block / chunk, |acc: &mut Vec<F192Unreduced>, t: usize| {
+        lane_inner_products_chunk(f, block, &chunked, lanes, acc, t, chunk)
+    });
     parallel::fold_reduce(
-        block / chunk,
+        tasks,
         || vec![F192Unreduced::ZERO; lows.len() * n_lanes],
         fold,
         |mut a, b| {
