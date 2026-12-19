@@ -122,3 +122,33 @@ theorem satisfied_of_flow (C : Circuit) (hV : C.toPiop.Valid) {w : ℕ → K} (h
     C.Satisfied w := satisfied_of_copy C w ((RecPiop.Circuit.copy_iff_flow hV (emb w)).mpr h)
 
 end RecCircuit
+
+namespace RecCircuit
+
+open Primitives
+
+/-- In rows of 16 no formula has a constant term (`Checked.constFree`), so `κ` as the PIOP reads it is the circuit's. -/
+theorem formulaAt_constant_zero (C : Circuit) (h : ∀ reg ∈ C.regions, ∀ f ∈ reg.roles, f.constant = 0) (i : ℕ) :
+    (C.formulaAt i).constant = 0 := by
+  unfold Circuit.formulaAt
+  cases C.regionOf (i / C.width) with
+  | none => rfl
+  | some r =>
+    simp only
+    by_cases hr : r < C.regions.size
+    · have hm : C.regions.getD r default ∈ C.regions := by
+        simp [Array.getD_eq_getD_getElem?, hr]
+      generalize C.regions.getD r default = reg at hm
+      by_cases hj : i % C.width < reg.roles.size
+      · apply h reg hm
+        simp [Array.getD_eq_getD_getElem?, hj]
+      · simp [Array.getD_eq_getD_getElem?, hj]; rfl
+    · simp [Array.getD_eq_getD_getElem?, hr]
+      rfl
+
+theorem toPiop_kappa_of_constFree (C : Circuit) (h : ∀ reg ∈ C.regions, ∀ f ∈ reg.roles, f.constant = 0) (i : ℕ) :
+    C.toPiop.kappa i = F192.ofF64 (C.kappaAt i) := by
+  show F192.ofF64 (C.kappaAt i + (C.formulaAt i).constant) = _
+  rw [formulaAt_constant_zero C h i, add_zero]
+
+end RecCircuit

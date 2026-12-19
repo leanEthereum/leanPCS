@@ -908,7 +908,10 @@ def checks (r : Recorded) : List (String × Bool) :=
    ("complete cover", c.completeCover r.graph.streamLen),
    ("sizes", c.live.size == c.nodes.size && c.limbs.size == c.nodes.size && c.digests.size == c.nodes.size &&
       c.bitSelf.size == 8 * r.graph.streamLen && c.circuit.logWidth == r.logWidth &&
-      (r.logWidth == 3 || r.logWidth == 4) && c.circuit.logWidth ≤ c.circuit.logN)]
+      (r.logWidth == 3 || r.logWidth == 4) && c.circuit.logWidth ≤ c.circuit.logN),
+   -- Rows of 16 have no formula constant (only D8t's `one` region has: π2v8), so there `κ` is the circuit's.
+   ("constant-free in rows of 16", r.logWidth == 3 ||
+      c.circuit.regions.all fun reg => reg.roles.all fun f => f.constant == 0)]
 
 end Compiled
 
