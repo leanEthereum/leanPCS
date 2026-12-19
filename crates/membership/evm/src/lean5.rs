@@ -1,6 +1,6 @@
-// Part of this repository: v5z's counterpart of the earlier contract's `lean.rs` (removed; its helpers `nat`, `base`,
+// Part of this repository: v5c's (v5z's) counterpart of the earlier contract's `lean.rs` (removed; its helpers `nat`, `base`,
 // `list` moved here). MIT OR Apache-2.0; see AGENTS.md.
-//! The v5z contract's recorded graph as a Lean term (`formal/Evm5/Evm5/Graph.lean`), as the earlier contract's was
+//! The v5c contract's recorded graph as a Lean term (`formal/Evm5/Evm5/Graph.lean`), as the earlier contract's was
 //! written to `formal/Implementation/Graph.lean` (now frozen: its generator left with that contract).
 //!
 //! The graph is what [`crate::v5z::contract`] compiles: `quotient::v5z::verifier::reduce` run on the recorder, with
@@ -46,6 +46,44 @@ pub(crate) fn list<T>(items: impl IntoIterator<Item = T>, show: impl Fn(T) -> St
     format!("[{}]", items.join(", "))
 }
 
+/// The outputs and claims as `formal/Evm5` states them: on the previous PCS (PCS claim version 1, 32-byte roots, so
+/// one word a root: `W`'s at calldata 64, `T`'s at 96), as the Lean's `Statement5` frames its claims. The graph's
+/// nodes do not depend on the PCS; leanPCS's 40-byte roots add a second output word a claim (the top 8 bytes at
+/// calldata 96 and 136) and move `T`'s root to calldata 104, which this drops and moves back. Each claim is
+/// `(root, answer, point, value)`, indices into the returned outputs.
+#[allow(clippy::type_complexity)]
+fn previous_pcs(
+    outputs: &[Word],
+    claims: &[evm_link::LeanClaimWords],
+) -> (Vec<Word>, Vec<(usize, usize, Vec<usize>, usize)>) {
+    let dropped: Vec<usize> = claims
+        .iter()
+        .filter(|c| c.root[1] != c.ood)
+        .map(|c| {
+            assert!(matches!(outputs[c.root[1]], Word::Calldata(_)), "a root's tail is read from calldata");
+            c.root[1]
+        })
+        .collect();
+    let at = |i: usize| i - dropped.iter().filter(|&&d| d < i).count();
+    let kept = outputs
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !dropped.contains(i))
+        .map(|(_, w)| match *w {
+            Word::Calldata(104) => Word::Calldata(96),
+            Word::Calldata(o) => Word::Calldata(o),
+            Word::Node(k) => Word::Node(k),
+            Word::StoredRoot => Word::StoredRoot,
+            Word::StoredOod => Word::StoredOod,
+        })
+        .collect();
+    let claims = claims
+        .iter()
+        .map(|c| (at(c.root[0]), at(c.ood), c.point.iter().map(|&x| at(x)).collect(), at(c.value)))
+        .collect();
+    (kept, claims)
+}
+
 /// The Lean file: the graph's nodes, the values it requires nonzero, the words the contract writes and how the
 /// three calls split them, and the constants.
 pub fn render() -> String {
@@ -58,6 +96,7 @@ pub fn render() -> String {
     let Ending::Declared(claims) = ending else {
         unreachable!("the deployed contract checks declared claims")
     };
+    let (outputs, claims) = previous_pcs(&outputs, &claims);
     let mut out = String::new();
     let w = &mut out;
     writeln!(w, "-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.").unwrap();
@@ -68,14 +107,14 @@ pub fn render() -> String {
     .unwrap();
     writeln!(
         w,
-        "-- the deployed v5z contract (`deployed({LOG_ROWS})`). Do not edit: `UPDATE_LEAN=1 cargo test -p evm graph5_lean_is_current`"
+        "-- the deployed v5c contract (`deployed({LOG_ROWS})`). Do not edit: `UPDATE_LEAN=1 cargo test -p evm graph5_lean_is_current`"
     )
     .unwrap();
     writeln!(w, "-- rewrites it, and the test fails while it is stale.").unwrap();
     writeln!(w, "import Implementation.Node").unwrap();
     writeln!(w).unwrap();
     writeln!(w, "/-!").unwrap();
-    writeln!(w, "# The deployed v5z contract's graph").unwrap();
+    writeln!(w, "# The deployed v5c contract's graph").unwrap();
     writeln!(w).unwrap();
     writeln!(
         w,
@@ -162,19 +201,18 @@ pub fn render() -> String {
     writeln!(w).unwrap();
     writeln!(
         w,
-        "/-- Each PCS claim, in order: the output words of its root (its first 32 bytes; its last 8, the top of the second), its out-of-domain answer, its point, its value. -/"
+        "/-- Each PCS claim, in order: the output words of its root, its out-of-domain answer, its point, its value. -/"
     )
     .unwrap();
     writeln!(
         w,
-        "def claims : List ((Nat × Nat) × Nat × List Nat × Nat) := {}",
+        "def claims : List (Nat × Nat × List Nat × Nat) := {}",
         list(&claims, |c| format!(
-            "(({}, {}), {}, {}, {})",
-            c.root[0],
-            c.root[1],
-            c.ood,
-            list(&c.point, |x| x.to_string()),
-            c.value
+            "({}, {}, {}, {})",
+            c.0,
+            c.1,
+            list(&c.2, |x| x.to_string()),
+            c.3
         ))
     )
     .unwrap();
@@ -233,13 +271,9 @@ mod tests {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../formal/Evm5/Evm5/Graph.lean")
     }
 
-    /// The checked-in Lean graph is the deployed v5z contract's: `UPDATE_LEAN=1` rewrites it. Ignored while
-    /// `formal/` states the previous PCS (32-byte roots, 321 B of calldata, Keccak-256 payloads): the checked-in
-    /// `formal/Evm5/Evm5/Graph.lean` is the previous PCS's graph, which `formal/Evm5` and `V5z` build on; the leanPCS
-    /// graph reads 40-byte roots (calldata 64/96 for `W`, 104/136 for `T`), and `formal/Evm5` must be adapted to it
-    /// before this test is restored.
+    /// The checked-in Lean graph is the deployed v5c contract's graph in the form `formal/Evm5` states (the previous
+    /// PCS's claims, 32-byte roots: [`previous_pcs`]): `UPDATE_LEAN=1` rewrites it.
     #[test]
-    #[ignore = "formal/ states the previous PCS until it is adapted to leanPCS"]
     fn graph5_lean_is_current() {
         let rendered = render();
         let path = graph_path();
