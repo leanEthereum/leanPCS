@@ -87,6 +87,36 @@ kernel of dimension `1` per 4 slots, which cannot both mask each lane's rows and
   (`§1.1`), so a copy argument whose verifier-side terms are of degree `n'` with two revealed wiring values. None
   known.
 
+### 3.1 The one lead: halve the circuit instead (nets in the copy argument)
+
+An independent brainstorm (a subagent given the problem and the failed directions above, no code) reached the same
+verdict for `n' = 2^23` (by a Bézout count: `Z' a + D b = N` has its small solution unique, positions `n' + deg D`)
+and one way around it: **halve the domain**, `n' = 2^22`, which halves `W`, `T` and the index together, with the
+verifier, its five revealed values and three claims unchanged in form.
+
+- The copy term `Σ_c w(c) (1/(α + own(c)) + 1/(α + ptr(c)))` has, at each label `ℓ`, the residue `w(cell ℓ) + Σ_{ptr(c)
+  = ℓ} w(c)`. With `ptr` a permutation, every residue pairs two cells (copies). **With `ptr` any function, a label's
+  "net" is a `K`-linear (XOR) relation of any size, for free**: the identity, the verifier and the contract are the
+  same polynomials (`S_u = y + σ_u` etc., `σ` no longer a permutation); soundness's step 4 reads "every net sums to
+  zero" instead of "copies"; a cell no one points to and pointing to itself is a free zero.
+- Rows would then be needed for χ's ANDs only, and for fan-out: each cell lies in two nets at most (its own, the one
+  it points to), so a value used in several XORs needs copy rows (`X = 0`: `V = Y + C`, whose `Y` and `C` pointers
+  are two more uses). θ (`A' = A ⊕ D`, `D = P_{x−1} ⊕ P_{x+1}`, `P` the column parities) needs `D` five times and
+  `P` twice; the brainstorm's count is about `0.6` copy rows per AND.
+- **Budget**: `2^21` rows against `34 · 24 · 1,600 = 1,305,600` ANDs leaves `0.6` rows per AND, minus the anchors,
+  pins and statement rows and a few dozen padding rows (`V5Z_HIDING.md`'s rank argument needs about ten rows, not the
+  315,689 the present layout happens to have). **At the edge**: it fits only with a θ gadget near `0.55` rows per AND.
+- What it needs besides: a circuit compiler for nets, the pole condition (P5z) redone for nets (`B ≡ 0` must still
+  force every gate error), the padding rows' and the revealed values' uniformity at `2^21` rows. The decisive first
+  step is a row count of one Keccak-f round under "two nets a cell, rows only for χ and fan-out" (not done tonight).
+  If it fits, it is the largest prover gain available to the membership proof (every table halved, about `−45%` of
+  the prover), with the gas unchanged.
+
+The brainstorm's other directions, all dead under the constraints: `E = GF(2^128)` for `T` (two limbs; about 103
+bits at `s`, and no in-lane kernel left), `K`-valued helpers by norms (the denominators' degree triples), the
+identity's degree-1 fractions removed in closed form (needs `ũ(α)`, more openings), no quotient (a zerocheck by
+sumcheck: tens of revealed values), a symmetric gate (on bits it forces a swap, no AND).
+
 ## 4. Kept: the `b` correction on `q`'s values (`33ba5476`)
 
 `mprov.md` listed two quotient-side memory items for this note's owner: `σ` on the coset per proof (`−256 MiB`) and
@@ -109,7 +139,12 @@ the denominator's three scalars. Proofs unchanged (digest `131bcb9b…`, `proofs
 | | base (`ea5a574b`) | `33ba5476` |
 |---|---:|---:|
 | h2 (AVX2, 8 P-cores), medians of four interleaved | 2.095 s | 2.106 s (+0.5%) |
-| peak memory | 3.56 GiB | **3.18 GiB** |
+| h3 (AVX-512, `taskset -c 0-7`), medians of three interleaved | 1.059 s | 1.068 s (+0.9%) |
+| peak memory (both) | 3.56 GiB | **3.18 GiB** |
+
+The time is `q`'s second pass (`b D` added to the values, `D` made again from `σ` on the coset: `q` 175 → 205 ms on
+h2) less the `b` section's mixed sums (46 → 33 ms). The peak is now at `T`'s commitment (3.18 GiB), then `T`'s
+opening (2.9): `mprov.md`'s "T's first sweep in halves" is the next step down (in `crates/whir`).
 
 **`σ` on the coset per proof: rejected (measured).** Two more columns in each half's forward transforms: `q`'s span
 `175 → 207 ms` on h2 (`+32 ms`, `1.5%`) for `256 MiB`; fusing them into the columns' transform saves nothing (the
