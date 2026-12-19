@@ -8,11 +8,12 @@
 //! - The coefficients of `D_u D_v = Σ_k α^k E_k` (`E_4 = 1`, `E_3 = σ_u + σ_v + 1 + γ`, `D_v = (α + y + 1 + γ)(α + σ_v)`), the `K`-polynomials the `b`
 //!   correction adds `b α^k E_k` of to `q` (`V5.md` §2): `E_0 .. E_2` of degree `≤ 2n'`, `E_0`'s top coefficient
 //!   `c_u c_v` (the half wirings' top coefficients' product); `E_3` is read from the committed table.
-//! - `Z'/Z_{P'}` on the coset, the pins' weight in `q`.
+//! - Not `Z'/Z_{P'}` on the coset, the pins' weight in `q`: the prover makes it a block at a time (one inversion a
+//!   block), rather than keep its `2n'` words.
 
 use primitives::field::F64;
 
-use super::circuit::{HalfCircuit, pins, pole_condition_holds};
+use super::circuit::{HalfCircuit, pole_condition_holds};
 use crate::domain::{beta_ext, point};
 use crate::half::{cell_at, label_index};
 use crate::ntt;
@@ -34,8 +35,6 @@ pub struct Index {
     pub(crate) e: [Vec<F64>; 3],
     /// `c_u c_v`, `D_u D_v`'s coefficient `2n'` (`E_0`'s).
     pub(crate) top: F64,
-    /// `Z'/Z_{P'}` on the coset, both halves (`2n'`).
-    pub(crate) pin_weight: Vec<F64>,
 }
 
 /// The offset of the quotient's coset `β_m + span(β_0 .. β_{m-1})` (`2n'` points, two halves of `n'`).
@@ -123,33 +122,6 @@ impl Index {
         let top = su_c[np - 1] * sv_c[np - 1];
         e[0][0] += top;
 
-        // Z'/Z_{P'} on the coset: Z' = w_{m-1} is a constant a half (`w_{m-1}(β_m + point(k n') + T') = β_1 + k`).
-        let (pin_points, _) = pins();
-        let mut pin_weight = vec![F64::ZERO; n];
-        for k in 0..2 {
-            let base = half_offset(m, k);
-            let z = crate::domain::chain(base, m)[m - 1];
-            parallel::chunks_mut(&mut pin_weight[k * np..(k + 1) * np], 1 << 12, |c, out| {
-                for (i, o) in out.iter_mut().enumerate() {
-                    let x = base + point((c << 12) + i);
-                    *o = pin_points.iter().fold(F64::ONE, |acc, &p| acc * (x + p));
-                }
-                // One inversion a chunk (Montgomery's trick).
-                let mut prefix = Vec::with_capacity(out.len());
-                let mut acc = F64::ONE;
-                for &v in out.iter() {
-                    prefix.push(acc);
-                    acc *= v;
-                }
-                let mut inv = acc.inv();
-                for (o, p) in out.iter_mut().zip(prefix).rev() {
-                    let next = inv * *o;
-                    *o = z * inv * p;
-                    inv = next;
-                }
-            });
-        }
-
         let committed = opening::commit(words, false);
         let whole = (committed.words().len() < n).then(|| {
             let mut whole = committed.words().to_vec();
@@ -164,7 +136,6 @@ impl Index {
             sigma_on,
             e,
             top,
-            pin_weight,
         }
     }
 

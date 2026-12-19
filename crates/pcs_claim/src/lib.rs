@@ -167,18 +167,32 @@ fn commit_flagged(
     }
 }
 
-/// Which lanes (of `lane` words) of `words` are all zero, read in parallel: a run of a lane is read up to its first
-/// nonzero word, so that the scan reads the zero lanes and little else.
+/// Which lanes (of `lane` words) of `words` are all zero, read in parallel: first each lane's first run, which
+/// settles a lane with a nonzero word there (every lane of the membership proof's `T`, whose sparse partner lanes
+/// have their masks at their first in-lane positions), then the other runs of the lanes it did not settle, each read
+/// up to its first nonzero word. [The two passes added here: one pass read every run of `T`'s sparse lanes.]
 pub fn zero_lanes(words: &[F64], lane: usize) -> Vec<bool> {
     const RUN: usize = 1 << 16;
     let run = RUN.min(lane);
-    let zero_runs = parallel::map_collect(words.len() / run, |r| {
-        words[r * run..(r + 1) * run].iter().all(|w| w.is_zero())
-    });
-    zero_runs
-        .chunks(lane / run)
-        .map(|runs| runs.iter().all(|&z| z))
-        .collect()
+    let n_lanes = words.len() / lane;
+    // Whether a run is zero: or-ed 64 words at a time (vectored), up to the first nonzero group.
+    let zero = |at: usize| {
+        words[at..at + run]
+            .chunks(64)
+            .all(|c| c.iter().fold(0u64, |a, w| a | w.0) == 0)
+    };
+    let mut zero_lanes = parallel::map_collect(n_lanes, |l| zero(l * lane));
+    let open: Vec<usize> = (0..n_lanes).filter(|&l| zero_lanes[l]).collect();
+    let rest = lane / run - 1;
+    if rest > 0 && !open.is_empty() {
+        let zero_runs = parallel::map_collect(open.len() * rest, |i| {
+            zero(open[i / rest] * lane + (1 + i % rest) * run)
+        });
+        for (&l, runs) in open.iter().zip(zero_runs.chunks(rest)) {
+            zero_lanes[l] = runs.iter().all(|&z| z);
+        }
+    }
+    zero_lanes
 }
 
 /// `len` words, unwritten, their memory mapped by the workers: each touches its own run of pages once, so that the

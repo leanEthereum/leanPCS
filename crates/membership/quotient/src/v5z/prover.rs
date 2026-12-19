@@ -15,7 +15,7 @@
 
 use primitives::field::{F64, F192};
 
-use super::circuit::{HalfCircuit, pin_interpolant, rows_vanishing};
+use super::circuit::{HalfCircuit, pin_interpolant, pins, rows_vanishing};
 use super::index::{Index, coset, half_offset};
 use super::layout::{self, STREAM_PADDING, random_fill};
 use super::verifier::{Claims, Commitments, label, verify};
@@ -473,6 +473,7 @@ fn q_coefficients(
     let (gamma8, points8) = (Kx8::splat(gamma1(np)), points8());
     let tau = rows_vanishing(h_bits);
     let interpolant = pin_interpolant(&anchor_values(&statement.words()));
+    let (pin_points, _) = pins();
     assert!(qc.iter().all(|q| q.len() == n) && temps.len() >= 5 * np);
     for k in 0..2 {
         let at = half_offset(m, k);
@@ -486,35 +487,56 @@ fn q_coefficients(
         ntt::values_from_cols(&hc, &mut [&mut *a, &mut *b, &mut *c], at);
         let (uk, vk, h0, h1, h2) = (&*uk, &*vk, &*a, &*b, &*c);
         let [suk, svk] = &index.sigma_on[k];
-        let rho = &index.pin_weight[k * np..(k + 1) * np];
         let chain_at = chain(at, m);
+        // `Z'/Z_{P'}` (`Z'` the constant `chain_at[h_bits]` on the half), a block of runs at a time: `Z_{P'}`'s
+        // product over the pins, inverted once a block.
+        let z8 = Kx8::splat(chain_at[h_bits]);
+        let pin_weights = |first: usize, runs: &mut [Kx8]| {
+            // Four runs' products side by side, four independent chains of products.
+            for (c, chunk) in runs.chunks_mut(4).enumerate() {
+                let ys: [Kx8; 4] = std::array::from_fn(|r| Kx8::splat(at + point(8 * (first + 4 * c + r))) + points8);
+                let mut acc = [Kx8::splat(F64::ONE); 4];
+                for &p in pin_points {
+                    let p = Kx8::splat(p);
+                    for (a, &y) in acc.iter_mut().zip(&ys) {
+                        *a = *a * (y + p);
+                    }
+                }
+                chunk.copy_from_slice(&acc[..chunk.len()]);
+            }
+            ntt::invert_lanes_scaled(runs, z8);
+        };
         let inv_z = Kx8::splat(chain_at[h_bits].inv());
         // Z_{R'}(x + 1) at x = at + point(i): Z_{R'}(at) + (1 + (i & 1)) τ_0.
         let z_at: F64 = chain_at.iter().zip(&tau).fold(F64::ZERO, |acc, (&w, &t)| acc + t * w);
         let zr1 = Kx8::new(std::array::from_fn(|l| if l & 1 == 0 { z_at + tau[0] } else { z_at }));
         let [q0, q1, q2] = qc;
         let range = k * np..(k + 1) * np;
-        ntt::fill_limbs8([&mut q0[range.clone()], &mut q1[range.clone()], &mut q2[range]], |j| {
-            let i = 8 * j;
-            let y = Kx8::splat(at + point(i)) + points8;
-            let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
-            // `ṽ` at `y` and at `y + 1` (`ṽ⁺`, the copy slot's cell): the coset's point `y + 1` is lane `l ^ 1`.
-            let (u, v) = (Kx8::load(&uk[i..]), Kx8::load(&vk[i..]));
-            let v1 = v.xor_lanes(1);
-            let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
-            let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
-            let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v1 * (y + gamma8 + sv));
-            let pv = interpolant
-                .iter()
-                .rev()
-                .fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
-            let pin = Kx8::load(&rho[i..]) * (u + pv);
-            // G = Y + V + C + X C: `ṽ(y) + ũ(y + 1) + ṽ(y + 1) + ũ(y) ṽ(y + 1)`.
-            let u1 = u.xor_lanes(1);
-            let g = v + u1 + v1 + u * v1;
-            let extra = dv.mul_k(pin) + Ex8::from_k(zr1 * g);
-            (copy + times_y3(extra)).mul_k(inv_z)
-        });
+        ntt::fill_limbs8_prepared(
+            [&mut q0[range.clone()], &mut q1[range.clone()], &mut q2[range]],
+            pin_weights,
+            |j, rho| {
+                let i = 8 * j;
+                let y = Kx8::splat(at + point(i)) + points8;
+                let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
+                // `ṽ` at `y` and at `y + 1` (`ṽ⁺`, the copy slot's cell): the coset's point `y + 1` is lane `l ^ 1`.
+                let (u, v) = (Kx8::load(&uk[i..]), Kx8::load(&vk[i..]));
+                let v1 = v.xor_lanes(1);
+                let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
+                let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
+                let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v1 * (y + gamma8 + sv));
+                let pv = interpolant
+                    .iter()
+                    .rev()
+                    .fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
+                let pin = rho * (u + pv);
+                // G = Y + V + C + X C: `ṽ(y) + ũ(y + 1) + ṽ(y + 1) + ũ(y) ṽ(y + 1)`.
+                let u1 = u.xor_lanes(1);
+                let g = v + u1 + v1 + u * v1;
+                let extra = dv.mul_k(pin) + Ex8::from_k(zr1 * g);
+                (copy + times_y3(extra)).mul_k(inv_z)
+            },
+        );
     }
     {
         let [q0, q1, q2] = qc;
