@@ -48,8 +48,9 @@ use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
-/// The transcript's 16-byte name.
-pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v5";
+/// The transcript's 16-byte name: π2v5's PIOP on D8t's rows of 8 (`docs/night/rd8t.md`; `leanvm-rec-pi2v5` on
+/// D16v's rows of 16).
+pub const NAME: [u8; 16] = *b"leanvm-rec-pi2d8";
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words).
 pub const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;

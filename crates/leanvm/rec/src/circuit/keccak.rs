@@ -1,11 +1,12 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Keccak-256 as rows (SPEC-REC.md §2.4.1, §2.4.2): [`Sponge`], Keccak-256 over D16v's Keccak-f\[1600\] template
-//! (`keccak16`): the first block's rate from the input bits and the padding (fresh constants), its capacity known zero;
-//! later blocks XORed into the rate; the digest the first four lanes.
+//! Keccak-256 as rows (SPEC-REC.md §2.4.1, §2.4.2): [`Sponge`], Keccak-256 over the rows' Keccak-f\[1600\] template
+//! (`keccak8`, D8t; `keccak16`, D16v): the first block's rate from the input bits and the padding (fresh constants),
+//! its capacity known zero; later blocks XORed into the rate; the digest the first four lanes.
 
 use leanvm_statement::field::K;
 
 use super::keccak16::D16;
+use super::keccak8::D8;
 use super::layout::{Builder, PolyBuilder, Units, Value, forwards};
 use super::spec::{Formula, Poly};
 
@@ -111,15 +112,38 @@ impl Xors {
     }
 }
 
+/// The Keccak-f template of the rows' width: D16v's ([`D16`], rows of 16) or D8t's ([`D8`], rows of 8).
+pub enum Permutation {
+    D16(D16),
+    D8(D8),
+}
+
+impl Permutation {
+    pub fn new(b: &mut Builder) -> Self {
+        match b.width() {
+            16 => Permutation::D16(D16::new(b)),
+            8 => Permutation::D8(D8::new(b)),
+            w => panic!("no Keccak-f template for rows of {w}"),
+        }
+    }
+
+    pub fn permute(&mut self, b: &mut Builder, constants: &mut Constants, input: &[Bit], lanes: usize) -> Vec<Value> {
+        match self {
+            Permutation::D16(p) => p.permute(b, constants, input, lanes),
+            Permutation::D8(p) => p.permute(b, constants, input, lanes),
+        }
+    }
+}
+
 /// Keccak-256's sponge on rows.
 pub struct Sponge {
-    pub permutation: D16,
+    pub permutation: Permutation,
     pub constants: Constants,
     pub xors: Xors,
     /// Permutations run.
     pub permutations: usize,
     /// The last rounds' planes not made, over the permutations (a last block whose caller reads fewer lanes than 25:
-    /// D16v's 64 `k1` rows a plane).
+    /// D8t's 64 Χ rows a plane, D16v's 64 `k1` rows).
     pub planes_unmade: usize,
     /// Each permutation run: its rows, input and output (for the witness plan, `super::plan`).
     pub runs: Vec<Run>,
@@ -137,10 +161,10 @@ pub struct Run {
 }
 
 impl Sponge {
-    /// The sponge on D16v's permutation template, its rows' regions made first.
+    /// The sponge on the rows' permutation template (D16v's or D8t's), its rows' regions made first.
     pub fn new(b: &mut Builder) -> Self {
         Self {
-            permutation: D16::new(b),
+            permutation: Permutation::new(b),
             constants: Constants::new(),
             xors: Xors::new(b),
             permutations: 0,
