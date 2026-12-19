@@ -1846,10 +1846,6 @@ pub fn dense_lane_inner_products_skipping(
 
 /// Whether `words` are all zero: or-ed 64 at a time (vectored), up to the first nonzero group. [Added here.]
 #[inline]
-#[cfg_attr(
-    not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")),
-    allow(dead_code)
-)]
 fn all_zero(words: &[F64]) -> bool {
     words.chunks(64).all(|c| c.iter().fold(0u64, |a, w| a | w.0) == 0)
 }
@@ -1976,11 +1972,10 @@ fn collapse_lanes(
             lanes.iter().map(|&l| (l, eq[l])).collect()
         })
         .collect();
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    let packed: Vec<Vec<(usize, collapse_avx512::Packed)>> = coeffs
+    let packed: Vec<Vec<(usize, collapse_vec::Packed)>> = coeffs
         .iter()
         .map(|c| {
-            let packed = collapse_avx512::pack(&c.iter().map(|&(_, x)| x).collect::<Vec<_>>());
+            let packed = collapse_vec::pack(&c.iter().map(|&(_, x)| x).collect::<Vec<_>>());
             c.iter().map(|&(l, _)| l).zip(packed).collect()
         })
         .collect();
@@ -2012,8 +2007,7 @@ fn collapse_lanes(
         let stream = unsafe { Stream::new() };
         let mut acc = vec![zero; jobs.len()];
         // The lanes not all zero in this chunk: a lane's chunk of zeros adds nothing to the fold. [Added here.]
-        #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-        let packed: Vec<Vec<(usize, collapse_avx512::Packed)>> = {
+        let packed: Vec<Vec<(usize, collapse_vec::Packed)>> = {
             let mut live = vec![false; n_lanes];
             for &l in &lanes {
                 live[l] = !all_zero(&f[l * block + x0..l * block + x0 + chunk]);
@@ -2028,18 +2022,12 @@ fn collapse_lanes(
             for (j, job) in jobs.iter().enumerate() {
                 let mut stage = [[F192::ZERO; STAGE]; 2];
                 let [lo_f, lo_b] = &mut stage;
-                // The witness folded at the lanes' coefficients: on AVX-512 eight words at a time, every lane's
-                // products summed unreduced in registers ([`collapse_avx512`]).
-                #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-                let vectored = n.is_multiple_of(8);
-                #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
-                let vectored = false;
-                if vectored {
-                    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-                    // SAFETY: the features are enabled, every lane holds the stage's words, and `n` is whole vectors.
-                    unsafe {
-                        collapse_avx512::stage(f, block, s, &packed[j], &mut lo_f[..n])
-                    };
+                // The witness folded at the lanes' coefficients: on AVX-512 eight words at a time, on AVX2 with
+                // VPCLMULQDQ four, every lane's products summed unreduced in registers ([`collapse_vec`]); its
+                // lanes those not all zero in the chunk.
+                if n.is_multiple_of(collapse_vec::WIDTH) {
+                    // SAFETY: every lane holds the stage's words, and `n` is whole vectors.
+                    unsafe { collapse_vec::stage(f, block, s, &packed[j], &mut lo_f[..n]) };
                 } else {
                     let mut sums = [F192Unreduced::ZERO; STAGE];
                     for &(l, coeff) in &coeffs[j] {
@@ -2118,11 +2106,142 @@ fn collapse_lanes(
         .collect()
 }
 
+/// The witness fold of [`collapse_lanes`]: `out[k] = Σ_l coeffs[l] · f[l · block + s + k]` over the lanes named,
+/// [`collapse_vec::WIDTH`] words at a time. [The AVX2 and portable forms added here.]
+#[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+use collapse_avx512 as collapse_vec;
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "vpclmulqdq",
+    target_feature = "avx2",
+    not(target_feature = "avx512f")
+))]
+use collapse_avx2 as collapse_vec;
+#[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
+use collapse_portable as collapse_vec;
+
+/// The witness fold of [`collapse_lanes`] one word at a time, where no vector carry-less multiplier is enabled.
+#[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
+mod collapse_portable {
+    use primitives::field::{F64, F192, F192Unreduced};
+
+    pub(super) const WIDTH: usize = 1;
+    pub(super) type Packed = F192;
+
+    pub(super) fn pack(coeffs: &[F192]) -> Vec<Packed> {
+        coeffs.to_vec()
+    }
+
+    /// # Safety
+    ///
+    /// Every lane `l` that `packed` names holds the words `s .. s + out.len()` of `f` (checked).
+    pub(super) unsafe fn stage(f: &[F64], block: usize, s: usize, packed: &[(usize, Packed)], out: &mut [F192]) {
+        let mut sums = [F192Unreduced::ZERO; super::STAGE];
+        for &(l, coeff) in packed {
+            for (sum, &w) in sums.iter_mut().zip(&f[l * block + s..l * block + s + out.len()]) {
+                *sum ^= coeff.mul_base_unreduced(w);
+            }
+        }
+        for (d, sum) in out.iter_mut().zip(&sums) {
+            *d = sum.reduce();
+        }
+    }
+}
+
+/// The witness fold of [`collapse_lanes`] on AVX2 with VPCLMULQDQ: [`collapse_avx512`] at half the width. [Added
+/// here.]
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "vpclmulqdq",
+    target_feature = "avx2",
+    not(target_feature = "avx512f")
+))]
+mod collapse_avx2 {
+    use core::arch::x86_64::*;
+    use primitives::field::gf2_64x3::x86_64::reduce_halves256;
+    use primitives::field::{F64, F192};
+
+    pub(super) const WIDTH: usize = 4;
+
+    /// Vectors of a lane fetched ahead of the one multiplied.
+    const PREFETCH_VECTORS: usize = 8;
+
+    /// A lane's coefficient in both 128-bit lanes: `[c0, c1]`, then `[c2, c2]`.
+    #[derive(Clone, Copy)]
+    pub(super) struct Packed(__m256i, __m256i);
+
+    pub(super) fn pack(coeffs: &[F192]) -> Vec<Packed> {
+        // SAFETY: the cfg enables avx2.
+        coeffs
+            .iter()
+            .map(|c| unsafe {
+                Packed(
+                    _mm256_setr_epi64x(c.c0 as i64, c.c1 as i64, c.c0 as i64, c.c1 as i64),
+                    _mm256_set1_epi64x(c.c2 as i64),
+                )
+            })
+            .collect()
+    }
+
+    /// `out[k] = Σ_l coeffs[l] · f[l · block + s + k]`, four words at a time: per lane six carry-less products
+    /// (each coefficient against the even and the odd words), summed unreduced, and one reduction at the end.
+    ///
+    /// # Safety
+    ///
+    /// `out.len()` is a multiple of 4, and every lane `l` that `packed` names holds the words `s .. s + out.len()`
+    /// of `f`.
+    #[target_feature(enable = "vpclmulqdq", enable = "avx2")]
+    pub(super) unsafe fn stage(f: &[F64], block: usize, s: usize, packed: &[(usize, Packed)], out: &mut [F192]) {
+        // Once a stage (`STAGE` words of every lane named): the loads below read lane `l`'s words `s .. s + out.len()`.
+        assert!(
+            packed
+                .iter()
+                .all(|&(l, _)| (l + 1).checked_mul(block).is_some_and(|w| w <= f.len()))
+                && s + out.len() <= block
+        );
+        let xor = |a, b| _mm256_xor_si256(a, b);
+        for (g, out) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let mut acc = [_mm256_setzero_si256(); 6];
+            for &(l, Packed(t01, t2)) in packed {
+                let at = f.as_ptr().wrapping_add(l * block + s + 4 * g);
+                // Every lane is its own stream, more than the prefetchers follow: fetch a few vectors ahead. A
+                // prefetch never faults, past the lane's end included.
+                _mm_prefetch::<_MM_HINT_T0>(at.wrapping_add(4 * PREFETCH_VECTORS).cast());
+                // SAFETY: the caller vouches for the lane's words.
+                let k = unsafe { _mm256_loadu_si256(at.cast()) };
+                acc = [
+                    xor(acc[0], _mm256_clmulepi64_epi128::<0x00>(t01, k)),
+                    xor(acc[1], _mm256_clmulepi64_epi128::<0x01>(t01, k)),
+                    xor(acc[2], _mm256_clmulepi64_epi128::<0x10>(t01, k)),
+                    xor(acc[3], _mm256_clmulepi64_epi128::<0x11>(t01, k)),
+                    xor(acc[4], _mm256_clmulepi64_epi128::<0x00>(t2, k)),
+                    xor(acc[5], _mm256_clmulepi64_epi128::<0x11>(t2, k)),
+                ];
+            }
+            // Word 2j: [c0, c1] · k_2j in acc 0 and 1; word 2j + 1: in acc 2 and 3; c2 · k in acc 4 and 5.
+            // SAFETY: a register is four qwords.
+            let (even, odd, c2) = unsafe {
+                (
+                    core::mem::transmute::<__m256i, [u64; 4]>(reduce_halves256(acc[0], acc[1])),
+                    core::mem::transmute::<__m256i, [u64; 4]>(reduce_halves256(acc[2], acc[3])),
+                    core::mem::transmute::<__m256i, [u64; 4]>(reduce_halves256(acc[4], acc[5])),
+                )
+            };
+            for (i, o) in out.iter_mut().enumerate() {
+                let (j, w) = (i / 2, if i % 2 == 0 { &even } else { &odd });
+                *o = F192::new(w[2 * j], w[2 * j + 1], c2[i]);
+            }
+        }
+    }
+}
+
 /// The witness fold of [`collapse_lanes`] on AVX-512.
 #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
 mod collapse_avx512 {
     use core::arch::x86_64::*;
     use primitives::field::{F64, F192};
+
+    pub(super) const WIDTH: usize = 8;
 
     /// Vectors of a lane fetched ahead of the one multiplied.
     const PREFETCH_VECTORS: usize = 8;
