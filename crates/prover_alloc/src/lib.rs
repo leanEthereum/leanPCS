@@ -23,6 +23,17 @@ use std::alloc::{GlobalAlloc, Layout};
 /// jemalloc for the small allocations, the arena (Linux) for the big ones.
 pub struct ProverAlloc;
 
+/// jemalloc's options read last (`malloc_conf_2_conf_harder`, a weak symbol jemalloc 5.3 reads after `allocator`'s
+/// `malloc_conf` and the environment's): `retain:false` unmaps the virtual memory a freed extent leaves rather than
+/// keeping it to grow into, and `narenas:1` gives every thread one arena, so that one thread's freed buffers serve
+/// another's (π2 runs on its own thread from π1's stream on) and each proof's serve the next (`docs/night/rprov.md`:
+/// the recursion's resident peak 15.8 → 10.8 GB on AVX2, the time the same). Referenced from the allocator's code
+/// so that its object is linked. [Moved here from the recursion pipeline's test, night `mmem2`.]
+#[cfg(target_os = "linux")]
+#[used]
+#[unsafe(export_name = "_rjem_malloc_conf_2_conf_harder")]
+static MALLOC_CONF_LAST: &[u8; 23] = b"retain:false,narenas:1\0";
+
 /// The arena's default threshold, in MiB.
 pub const DEFAULT_ARENA_MIB: usize = 2;
 
@@ -261,6 +272,8 @@ pub fn release() {
 unsafe impl GlobalAlloc for ProverAlloc {
     #[inline]
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        #[cfg(target_os = "linux")]
+        std::hint::black_box(&MALLOC_CONF_LAST);
         #[cfg(target_os = "linux")]
         if arena::wants(layout.size(), layout.align()) {
             return arena::alloc(layout.size(), layout.align(), false);
