@@ -15,6 +15,13 @@ modelled; superseded versions (π2v1, π2v2 before the PCS claims) are in `docs/
 the same PIOP, 8 fold values, transcript `leanvm-rec-pi2d8`; 401 B of calldata, 22,715 execution, 55,648 gas. The
 figures below are D16v's (`r = 4`).
 
+**π2v7 (night run `rlcvp`, 2026-12-19): the code now runs π2v7**, the linear copy argument with virtual pushes
+([`docs/night/rlcvp.md`](../../night/rlcvp.md)): `h = w/(α + x) + (P_v + κ)/(α + σ)`, `Σ_V h = c(α)`, transcript
+`leanvm-rec-pi2v7`, the stream's `σ(t)`, `κ(t)` instead of `ξ`, `s`; no `P`, `q_P`, `β`, `T`, `Φ`; one claim on `Q`
+(six claims in all, 64,376 gas at 128 signatures). This file describes π2v5 (and π2v4, which the Lean states): its §1,
+§2 (the stream, `Q`'s limb code 3, the claims), §3 and §7 are π2v5's; §4–§6, §8 and §9 hold for π2v7 but where
+`rlcvp.md` says otherwise.
+
 **On leanPCS (2026-12-18)**: the same PIOP on leanPCS's commitments and claims, transcript `leanvm-rec-pi2v5` and IV
 tag `leanvm-rec-iv-v4` (40-byte roots absorbed whole; five-limb ports `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)` for
 π1's `K320` payloads and roots). What changed: [`LEANPCS.md`](LEANPCS.md). §0 gives the current figures; figures marked

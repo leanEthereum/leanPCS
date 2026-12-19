@@ -117,6 +117,31 @@ def pi2_rounds(log_n=LOG_N, row=ROW):
     ]
 
 
+def pi2v7_rounds(log_n=LOG_N, row=ROW, ports=128):
+    """pi2v7's rounds (docs/night/rlcvp.md §3, the linear copy argument with virtual pushes): (label, error numerator
+    over 2^192, union). Q holds H, q's two digits and the zero slot G (16 slots of N, as pi2v5: stack 2^28); `ports`
+    bounds the outside tags J (99 at 128 signatures, 102 at 400)."""
+    n = 1 << log_n
+    lw, lq = CERTIFIED_L0[stack(n)], CERTIFIED_L0[stack(16 * n)]
+    return lw, lq, [
+        # Σ_V h − c(α) = Σ_p r_p / (α + p) over the N + J poles V ∪ T: nonzero unless every residue is (each pull the
+        # push sent to it, each hole zero, each port's fingerprint F_J); its numerator below N + J; D vanishing on V_m
+        # (α ∈ V ∪ T: N + J); a bad port's fingerprint matching at γ (degree 1).
+        ("copy argument (α, γ): N + J poles, D's zeros, the fingerprints", 2 * n + 2 * ports + 1, lw),
+        # I = D² H + x Z_V D A + x² Z_V³ G + x D R, D = (α + x)(α + σ) (deg ≤ N), R ≤ 3N − 1: deg I ≤ 4N + 1.
+        ("t: the copy identity as the claim on Q reads it (I, degree ≤ 4N + 1)", 4 * n + 1, lw * lq),
+        (f"ρ: W's fold (degree {row - 1})", row - 1, lw * lq),
+        ("ρ: the setup's κ(t) + ρ σ(t) (degree 1)", 1, lw * lq),
+    ]
+
+
+def pi2v7_bound():
+    """pi2v7's weakest round after its lists, and its bits at Q = 2^64 with its openings charged once."""
+    _, _, rs = pi2v7_rounds()
+    worst = max(err(num, LOGQ) * union for _, num, union in rs)
+    return worst, uni.per_query(worst)
+
+
 def pi2_bound():
     """pi2's weakest round after its lists, and its bits at Q = 2^64 with its openings charged once (the per-query WHIR term, whatever their number; `pi2Bound`)."""
     _, _, rs = pi2_rounds()
@@ -229,7 +254,8 @@ def leanpcs(lists):
         pi1 = {x: uni.pi1(x, "rec4") for x in (128, 400)}
         worst, pi2_bits = pi2_bound()
         calc, _ = recursion_bits()
-        return pi1, (worst, pi2_bits), calc
+        v7 = pi2v7_bound(), pi2v7_rounds()
+        return pi1, (worst, pi2_bits), calc, v7
     finally:
         uni.CERTIFIED_L0.clear()
         uni.CERTIFIED_L0.update(saved[0])
@@ -277,10 +303,14 @@ def main():
         print(f"  {xmss} signatures: pi2 (MEASURED) {used:,} positions of 2^{LOG_N} ({100 * used / 2 ** LOG_N:.1f}%),"
               f" pi1's three claims hashed into their K320 payloads")
     for name, lists in (("listHi", LEANPCS_LIST_HI), ("jl", LEANPCS_JL)):
-        pi1, (worst, pi2_bits), calc = leanpcs(lists)
+        pi1, (worst, pi2_bits), calc, ((w7, b7), (lw7, lq7, rs7)) = leanpcs(lists)
         print(f"  lists {name}: pi1-rec4 {pi1[128]['total']:.2f} (128 signatures; weakest: {pi1[128]['weakest'][0]},"
               f" {bits(pi1[128]['weakest'][1]):.2f}), {pi1[400]['total']:.2f} (400); pi2 {pi2_bits:.2f} (weakest"
               f" {bits(worst):.2f}); the recursion {calc:.2f} bits as Q / ε at Q = 2^64")
+        print(f"    pi2v7 (docs/night/rlcvp.md, lists {lw7} · {lq7}): {b7:.2f} bits (weakest {bits(w7):.2f}); the recursion"
+              f" stays pi1-rec4's")
+        for label, num, union in rs7:
+            print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
 
     print("\n== the arithmetizations (SPEC-REC.md §3), pi1-rec3 at 128 signatures (MODELLED: the rest as D16v's)")
     for design, d in DESIGNS.items():

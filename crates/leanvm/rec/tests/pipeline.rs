@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The recursion end to end, from a Keccak VM trace (leanVM 9d50c92a3, `crates/leanvm/univariate/src/prover/
 //! dump_keccak`) to π2's proof and openings, timed: π1-rec4's proof (with its three openings), π2's witness (replayed
-//! on π1's stream from the circuit's witness plan, `circuit::plan`), π2's proof and its four openings. π2 runs on its own
+//! on π1's stream from the circuit's witness plan, `circuit::plan`), π2's proof and its three openings. π2 runs on its own
 //! thread from π1's stream on: its witness is replayed while π1's openings run, then its proof waits for them (overlapping
 //! them was no faster, the machine being busy, `docs/PERF_PROVER.md`, "Rejected").
 //!
@@ -46,7 +46,7 @@ use leanvm_univariate::prover::trace::Trace;
 
 /// At the reference trace (the 128-signature trace whose π1-rec4 proof is `keccak128_rec4.txt`), the leading bytes of
 /// the Keccak-256s of π1's stream, π1's openings, π2's stream and π2's openings (the openings as their `Debug` text).
-const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "ed55d63f", "1f858740"];
+const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "681a57d7", "412c8976"];
 
 fn median(x: &[f64]) -> f64 {
     let mut x = x.to_vec();
