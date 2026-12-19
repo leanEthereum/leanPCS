@@ -41,6 +41,10 @@ use super::circuit::{Circuit, Formula, Lin, Read};
 pub use super::verifier::{
     CERTIFIED_FROM, CLAIMS, EMPTY_SLOTS, MIN_CERTIFIED_STACK, MIN_LOG_STACK, QUOTIENT_SLOTS, h_slot, q_slot, stack_vars,
 };
+
+/// The leading slots of `Q`'s stack the prover holds and commits (`H`, `q`, `G` for limbs 0..2): limb code 3, the last
+/// four slots, is zero, so the commitment of these `12 N` words is the whole stack's (`pcs_claim::lean_pcs::commit_words`).
+pub const QUOTIENT_WORDS: usize = 12;
 use super::verifier::{Pi2Stack, Reduced, Spec, claim};
 
 /// Words copied by the workers in runs of this many (`parallel::map_collect` writes each run whole).
@@ -65,7 +69,7 @@ fn quotient_parts() -> usize {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Memory {
     /// `Q`'s codeword kept from its commitment to its openings (3.2 GB at `2^24` positions), whose level-0 rows are
-    /// read from it, and `Q`'s stack kept between proofs (`Setup::spare`, 2.1 GB).
+    /// read from it, and `Q`'s stack kept between proofs (`Setup::spare`, its `12 N` words held: 1.6 GB).
     Fast,
     /// `Q` committed one replica at a time (its tree kept, a replica's buffer meanwhile), its openings' level-0 rows
     /// encoded again, no stack kept between proofs, and `σ`, `κ` on the extension coset made again each proof (0.54 GB
@@ -84,7 +88,7 @@ pub struct Setup {
     pub words: Vec<F64>,
     pub commitment: Commitment,
     /// `Q`'s stack, which a proof's openings hand back once done with it, for the next proof to build its own `Q` in:
-    /// every word of it but the zero slots' is written again, so only those are zeroed (`16 N` words, 2.1 GB at `2^24`
+    /// every word of it is written again (`12 N` words held, 1.6 GB at `2^24`
     /// positions, kept between proofs).
     spare: Mutex<Vec<F64>>,
     /// What the proofs keep.
@@ -1095,12 +1099,17 @@ fn prove_inner(
     // h on V_m, limb by limb ([`h_on_v`]).
     let gammas = super::circuit::gamma_powers(gamma, circuit.max_gamma());
     // Q's stack, built in place: sixteen slots of `N` words (`verifier::QUOTIENT_SLOTS`): `H`, `q`'s two digits, the
-    // zero slot `G`, for each limb, then limb code 3 (zero). Every word of it but limb code 3's is written below
-    // (`h_on_v` writes `h` into `G`'s slots, which are zeroed once `H = x h'` is made from them; then
-    // `quotient_on_extension`), whatever it holds: limb code 3 is zeroed.
-    let mut stack: Vec<F64> = setup.stack(QUOTIENT_SLOTS * n);
-    // Zero, its pages returned to the system (they read as zeros, resident only once written).
-    pcs_claim::zero_words(&mut stack[12 * n..16 * n]);
+    // zero slot `G`, for each limb, then limb code 3, zero: the stack's tail, which is not held (the commitment of its
+    // leading `12 N` words, [`QUOTIENT_WORDS`], is the whole stack's). Every word of it is written below (`h_on_v` writes
+    // `h` into `G`'s slots, which are zeroed once `H = x h'` is made from them; then `quotient_on_extension`), whatever
+    // it holds. A test's cheat writing limb code 3 holds the whole stack.
+    let held = if matches!(cheat, Cheat::AbsorbInK(_) | Cheat::FillK(..)) {
+        QUOTIENT_SLOTS * n
+    } else {
+        QUOTIENT_WORDS * n
+    };
+    let mut stack: Vec<F64> = setup.stack(held);
+    pcs_claim::zero_words(&mut stack[QUOTIENT_WORDS * n..]);
     let run = n.min(1 << 12);
     let public_side_value = public_side(spec, &public, alpha, &gammas);
     if check {
