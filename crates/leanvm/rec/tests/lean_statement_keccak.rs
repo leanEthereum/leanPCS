@@ -164,7 +164,7 @@ fn render(circuit: &Circuit, calls: &[Vec<CallWord>], hashed: &[u32], c: &Consta
         w,
         "{} public terms ({} of them of value zero, in no `Φ`); {} of π1's claims encoded by the contract. Not `σ`, not `κ` (the setup's root and",
         circuit.public.len(),
-        spec.ports - spec.phi.iter().map(|(_, terms)| terms.len()).sum::<usize>(),
+        spec.ports - spec.port_terms.len(),
         calls.len()
     )
     .unwrap();
@@ -349,7 +349,7 @@ fn summary(circuit: &Circuit, calls: &[Vec<CallWord>], c: &Constants) -> String 
         spec.groups.len(),
         circuit.reads.len(),
         circuit.public.len(),
-        spec.ports - spec.phi.iter().map(|(_, terms)| terms.len()).sum::<usize>(),
+        spec.ports - spec.port_terms.len(),
         calls.len(),
         calls.iter().map(Vec::len).collect::<Vec<_>>(),
         circuit.sigma.len(),

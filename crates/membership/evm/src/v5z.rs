@@ -18,20 +18,19 @@
 //!
 //! # ABI
 //!
-//! **The verifier**: `(bytes32 y, bytes32 root, bytes proof)` **packed**, no selector, then the index of the
-//! transaction's frame of PCS claims: calldata is exactly [`CALLDATA_LEN`] (337) bytes,
+//! **The verifier**: `(bytes32 y, bytes32 root, bytes proof)` **packed**, no selector: calldata is exactly
+//! [`CALLDATA_LEN`] (312) bytes, no frame's index (the contract finds the frame of PCS claims by a scan),
 //!
 //! | bytes      | what                                                                                          |
 //! |------------|-----------------------------------------------------------------------------------------------|
 //! | `0..32`    | `y`                                                                                           |
 //! | `32..64`   | `root`                                                                                        |
 //! | `64..144`  | the roots of `W`'s commitment and of `T`'s, 40 bytes each                                     |
-//! | `144..336` | the proof's eight other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `Y`, `V`, `next_u`, `next_v` |
-//! | `336`      | the index of the transaction's frame of PCS claims                                            |
+//! | `144..312` | the proof's seven other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `S`, `next_u`, `next_v` |
 //!
-//! `proof` is bytes `64..336`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
-//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 336
-//! names must be a dependency verification frame of PCS claims, and its payloads `0 .. 2` the `K320` of the three
+//! `proof` is bytes `64..312`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
+//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the transaction's first
+//! dependency verification frame of PCS claims, found by a scan, must have payloads `0 .. 2` the `K320` of the three
 //! claims, 40 bytes each, in order: the witness claim on `W`, the wiring claim on the circuit's commitment, the copy
 //! claim on `T`);
 //! otherwise it returns [`VERIFIED`], the word 1, as `abi.encode(true)`. It writes nothing, so a `STATICCALL` will
@@ -84,8 +83,8 @@ pub const VERIFIED: [u8; 32] = {
 /// The proof's scalars that are not roots' halves: the two out-of-domain answers and the six revealed values.
 pub const INPUTS: usize = stream::LEN - 4;
 
-/// The verifying calldata's length: the statement, two roots, the other scalars, the frame's index.
-pub const CALLDATA_LEN: usize = SCALARS + SCALAR_BYTES * INPUTS + 1;
+/// The verifying calldata's length: the statement, two roots, the other scalars.
+pub const CALLDATA_LEN: usize = SCALARS + SCALAR_BYTES * INPUTS;
 
 /// Where the stream holds the roots' halves.
 const ROOT_SCALARS: [usize; 4] = [
@@ -227,11 +226,8 @@ pub fn set_index_calldata(index: &Commitment) -> Vec<u8> {
     [&SET_INDEX[..], &root, &ood].concat()
 }
 
-/// The index of the transaction's frame of PCS claims that calldata names ([`calldata`]): the first frame.
-pub const PCS_FRAME: u8 = 0;
-
 /// A statement and its proof as calldata verifying them: the statement, the two roots (40 bytes each), the other
-/// scalars in the stream's order, then the frame's index ([`PCS_FRAME`]). A proof with a root's first scalar past 128
+/// scalars in the stream's order. A proof with a root's first scalar past 128
 /// bits, which the Rust verifier rejects, has no calldata (`NotARoot`).
 pub fn calldata(statement: &Statement, proof: &Proof) -> Result<Vec<u8>, TranscriptError> {
     let stream = &proof.stream;
@@ -248,13 +244,12 @@ pub fn calldata(statement: &Statement, proof: &Proof) -> Result<Vec<u8>, Transcr
             data.extend(element_bytes(*scalar));
         }
     }
-    data.push(PCS_FRAME);
     Ok(data)
 }
 
-/// A statement and proof read back from the verifier's arguments ([`calldata`]'s inverse, without the frame's index).
+/// A statement and proof read back from the verifier's arguments ([`calldata`]'s inverse).
 pub fn parse(arguments: &[u8]) -> (Statement, Proof) {
-    assert_eq!(arguments.len(), CALLDATA_LEN - 1);
+    assert_eq!(arguments.len(), CALLDATA_LEN);
     let scalar = |i: usize| {
         element_of(
             arguments[SCALARS + SCALAR_BYTES * i..][..SCALAR_BYTES]
@@ -419,14 +414,14 @@ mod tests {
         let (_, statement, proof) = HONEST.clone();
         assert_eq!(proof.stream.len(), stream::LEN);
         let data = calldata(&statement, &proof).unwrap();
-        assert_eq!((data.len(), data[CALLDATA_LEN - 1]), (CALLDATA_LEN, PCS_FRAME));
-        assert_eq!(CALLDATA_LEN, 337);
-        let (back, again) = parse(&data[..CALLDATA_LEN - 1]);
+        assert_eq!(data.len(), CALLDATA_LEN);
+        assert_eq!(CALLDATA_LEN, 312);
+        let (back, again) = parse(&data[..CALLDATA_LEN]);
         assert_eq!((back, again.stream), (statement, proof.stream));
     }
 
     /// The contract without its checks and the Rust verifier leave the same commitments and claims: on the honest
-    /// proof, on every calldata byte but the frame's index flipped at bit 0 and at bit 7 (statement, roots, every
+    /// proof, on every calldata byte flipped at bit 0 and at bit 7 (statement, roots, every
     /// scalar), and the contract reverts on calldata of another length.
     #[test]
     fn contract_is_the_verifier() {
@@ -439,11 +434,11 @@ mod tests {
         };
         let expected = verify(&index, &statement, &proof, LOG_ROWS).expect("a reduction");
         assert_eq!(returned(&data), Some(expected.clone()));
-        for byte in 0..CALLDATA_LEN - 1 {
+        for byte in 0..CALLDATA_LEN {
             for bit in [0x01, 0x80] {
                 let mut other = data.clone();
                 other[byte] ^= bit;
-                let (statement, proof) = parse(&other[..CALLDATA_LEN - 1]);
+                let (statement, proof) = parse(&other[..CALLDATA_LEN]);
                 let rust = verify(&index, &statement, &proof, LOG_ROWS).ok();
                 assert!(rust.as_ref() != Some(&expected), "{byte} {bit}");
                 assert_eq!(returned(&other), rust, "{byte} {bit}");
@@ -564,11 +559,11 @@ mod tests {
         // The claims declared again after them: payloads 0 .. 2 are what counts.
         let twice = [&all[..], &all[..]].concat();
         assert!(succeeds(&data, &block_of(&twice)));
-        // Another frame named: none there. The frame of another mode or scheme. The claims in a frame after another,
-        // the calldata naming the first, then the right one.
-        let mut elsewhere = data.clone();
-        elsewhere[CALLDATA_LEN - 1] = 1;
-        assert!(!succeeds(&elsewhere, &honest));
+        // The frame of PCS claims is the first by the scan: no frame, or the frame of another mode or scheme, fails;
+        // frames of other kinds before it are skipped; another frame of PCS claims before it is the one read.
+        let mut alone = honest.clone();
+        alone.mode = 1;
+        assert!(!succeeds(&data, &alone));
         let mut moded = honest.clone();
         moded.mode ^= 1;
         assert!(!succeeds(&data, &moded));
@@ -581,14 +576,20 @@ mod tests {
             data: vec![honest.scheme; 1 + 32 * 3],
         });
         assert!(!succeeds(&data, &later));
-        assert!(succeeds(&elsewhere, &later));
+        let mut skipped = honest.clone();
+        skipped.before = vec![
+            Frame { mode: 4, data: vec![0x13; 65] },
+            Frame { mode: 1, data: vec![honest.scheme; 65] },
+            Frame { mode: honest.mode, data: vec![] },
+        ];
+        assert!(succeeds(&data, &skipped));
 
-        for byte in 0..CALLDATA_LEN - 1 {
+        for byte in 0..CALLDATA_LEN {
             for bit in [0x01, 0x80] {
                 let mut other = data.clone();
                 other[byte] ^= bit;
                 assert!(!succeeds(&other, &honest), "{byte} {bit}");
-                let (statement, proof) = parse(&other[..CALLDATA_LEN - 1]);
+                let (statement, proof) = parse(&other[..CALLDATA_LEN]);
                 let verifies = verify(&index, &statement, &proof, LOG_ROWS).is_ok();
                 assert_eq!(
                     succeeds(&other, &block_for(&index, &statement, &proof)),
@@ -699,8 +700,8 @@ mod tests {
         assert_eq!(
             codes,
             [
-                "fa15c94e23b322ff888d2e7bc6fef447f3c314ead46e88b3f5ce8e7fa73742e9",
-                "52cbe530428fe7139cef3885c990ebb6e9750a54ea320f1953a82709bc845bf5",
+                "08c9e5f4c6f8fe853441969ebbb6ff1a60b955e413d497c878538a89ea917b5f",
+                "af96939ec80b1d7deb38620c8c668c2d1c94b56a5618804d6365faceefaa39bb",
             ]
         );
     }
@@ -735,7 +736,7 @@ mod tests {
         assert_eq!(outcome.output, Some(VERIFIED.to_vec()));
         let zeros = data.iter().filter(|&&byte| byte == 0).count();
         println!(
-            "calldata   : {} bytes, {zeros} of them zero: statement 64, roots 80, scalars {}, frame 1",
+            "calldata   : {} bytes, {zeros} of them zero: statement 64, roots 80, scalars {}",
             data.len(),
             SCALAR_BYTES * INPUTS
         );

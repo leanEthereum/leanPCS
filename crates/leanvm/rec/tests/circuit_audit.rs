@@ -9,8 +9,9 @@
 //!    compiler's.
 //! 3. Every bit in the ports' cone reaches (structurally) a zero port or the statement's; a sample of bits flipped
 //!    and the witness re-evaluated is otherwise valid and fails at a zero port.
-//! 3b. Targeted cheats: a non-bit at a fused bit's and a copied bit's self-loop; a wrong value pushed by a `k4` row's
-//!    roles 14 and 15, a fused XOR slot and a `kd` unit, each kept consistent downstream: rejected at the slot.
+//! 3b. Targeted cheats: a non-bit at a fused bit's and a copied bit's self-loop; a wrong value pushed by D8t's Θ rows
+//!    (a `b`, a `C`), its Χ rows (a χ output, a `D`), a last round's D unit and a fused XOR slot, each kept consistent
+//!    downstream: rejected at the slot.
 //! 4. On the real, a flipped and a random stream, the circuit's claim payloads are `K320` of the claims an
 //!    independent path encodes (`eval::call_inputs`: the recorded graph evaluated, `Claim::words`, the reference
 //!    encoder).
@@ -420,8 +421,8 @@ fn audit(name: &str, flips: usize) {
     }
     println!("{name}: {flips} bits flipped and re-evaluated: {caught_by:?}");
 
-    // 3b. Targeted: a non-bit at a fused bit's and a copied bit's self-loop; a wrong value pushed by a k4 row's role 15
-    // (a D value), by a fused XOR slot, by a k4 row's role 14, each kept consistent downstream.
+    // 3b. Targeted: a non-bit at a fused bit's and a copied bit's self-loop; a wrong value pushed by a Θ row (a b, a C),
+    // a Χ row (a χ output, a D), a last round's D unit and a fused XOR slot, each kept consistent downstream.
     for region in ["bit+xor", "bit+copy"] {
         let targets: Vec<usize> =
             bits.iter().copied().filter(|&p| region_name(circuit, &a.row_regions, p) == region).collect();
@@ -447,7 +448,18 @@ fn audit(name: &str, flips: usize) {
         assert!(!slots.is_empty(), "{region} role {role} in the cone");
         slots[xorshift(seed) as usize % slots.len()]
     };
-    for (region, role) in [("keccak16/k4", 15usize), ("keccak16/k4", 14), ("bit+xor", 1), ("bit+xor", 7), ("keccak16/kd", 0)] {
+    for (region, role) in [
+        ("keccak8/theta", 0usize),
+        ("keccak8/theta", 4),
+        ("keccak8/theta", 5),
+        ("keccak8/theta", 6),
+        ("keccak8/chi", 0),
+        ("keccak8/chi", 3),
+        ("keccak8/chi", 5),
+        ("keccak8/d", 2),
+        ("bit+xor", 1),
+        ("bit+xor", 7),
+    ] {
         for _ in 0..3 {
             let p = pick(&mut seed, region, role);
             let w = a.evaluate_with(honest, Some((p, K(1))));
@@ -458,7 +470,7 @@ fn audit(name: &str, flips: usize) {
             }
         }
     }
-    println!("{name}: non-bits at bit slots and wrong pushes at k4's roles 14 and 15, fused XOR slots and D units: all rejected at the slot");
+    println!("{name}: non-bits at bit slots and wrong pushes at the Θ rows' b and C, the Χ rows' χ and D, the last rounds' D units and fused XOR slots: all rejected at the slot");
 
     // 4. The payloads against an independent encoding, on streams that are no proof too.
     let iv = recorded.iv(&PROGRAM_IV);

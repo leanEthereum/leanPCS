@@ -206,6 +206,10 @@ sixteen-slot stack (`PI2.md` §2). No position is spent on outputs, and no gate 
 
 ### 2.4 D16v: the layout
 
+**Night branch (2026-12-19)**: the compiler lays Keccak-f out in rows of 8 instead, D8t (two row arrays a round, one
+per layer, every Keccak value of fan-out one: 122,880 positions a permutation; [`docs/night/rd8t.md`](../../night/rd8t.md)).
+D16v, below, compiles with `compile::pi2_with(…, 4, …)`.
+
 Positions `i = 16y + k`, with role `k < 16` and row `y`. A row is the coset `ω_{16y} + V_4`. From position `x` of role
 `k`, the row's cells are `w(x + ω_{k⊕c})` for `c < 16`. So at `t` the verifier needs the 16 values
 `v_c = w(t + ω_c)`, and every role's formula reads them permuted by `XOR k`.

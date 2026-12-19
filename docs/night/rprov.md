@@ -70,6 +70,58 @@ The resident set stays 2–2.5 GB above the live peak with jemalloc (freed exten
 differently sized, request); mapping the big allocations directly closes half of it at +0.26 s (their pages faulted
 again each proof).
 
+### 1.3 Third session: toward 4 GiB resident (`35b227cc`)
+
+h2, 2–3 interleaved runs of 3 warm passes (medians); "warm RSS" the warm passes' resident peak, which varies from
+run to run with jemalloc (the range shown):
+
+| | time | warm RSS | live peak | where the live peak is |
+|---|---:|---:|---:|---|
+| base | 4.98 s | 15.8 GB | 11.6 GB | π2's openings |
+| Fast (`PIPELINE_FAST`) | 4.70 s | 10.8–13.3 GB | 9.5 GB | π2's openings |
+| **Low (default)**: `Q` committed in 2 parts | **5.32 s** (+7%) | **6.4–8.4 GB** | **5.77 GB** | π2's openings (π2's proof 4.85) |
+| Low + `PIPELINE_LIGERO_MB=256` (deeper codewords encoded again) | 5.44 s (+9%) | 7.0–8.4 GB | 5.23 GB | π1's phase |
+| Low + `PIPELINE_MMAP_BIG=64` (big buffers mapped, unmapped when freed) | 5.66 s (+14%) | **5.79 GB** | 5.77 GB | π2's openings |
+
+- **`Q` in parts** (`encode_two_sweep_blocks_in_parts`): each replica's first sweep runs once per part of its
+  tiles, keeping that part alone; a part of a replica's buffer (0.8 GB at 2 parts) instead of the replica's 1.6 GB.
+  π2's proof 5.66 → 4.85 GB live for +0.12 s; 4 parts +0.34 s. Generic over the stack's shape (lanes and rows), so
+  π2v6's `Q` takes it as is.
+- **RSS = live costs page faults**: mapping the ≥ 64 MiB allocations directly makes the resident peak the live one
+  (5.79 / 5.77 GB) at +0.35–0.4 s; keeping freed mappings for reuse by size under a cap (`PIPELINE_MMAP_CAP`) did not
+  recover the time (5.54–5.65 s, the RSS back up with the cap), nor did a jemalloc purge after each proof (+0.1 s,
+  −0.2 GB). jemalloc's resident set stays 1–2.5 GB above the live peak, depending on the run.
+- **The openings' deeper codewords** (level 2, 0.8 GB for `Q`) encoded again: −0.54 GB live, +0.12–0.33 s (all seven
+  openings take it; process-wide `whir::whir::set_lean_ligero_bytes`).
+- Not done (time): `Q`'s Merkle leaves never written (−0.34 GB resident at the commitment: needs a tree without its
+  level 0 in `whir::merkle` and the openings' indexing); Flock's `a`, `b` in its bit passes (−1.07 GB at π1's peak); the
+  late stripe (done, off: −0.54 GB at π1's peak, worth it only with the deeper codewords encoded again, where π1's
+  phase is the peak: 5.23 → 4.69 GB, then π2's openings 5.19 GB bind).
+
+**The floor of this design without a new idea**: about 4.7–5.2 GB live (π2's openings: `Q`'s stack 1.6 resident,
+the level-1 message and tree 1.1, `Q`'s tree, the setup and `w`; π1's phase: Flock's witness), so ≤ 4 GiB resident
+needs Flock's `a`, `b` not stored and `Q`'s stack not held whole (or π2v6's shape), and big buffers mapped at +0.4 s.
+
+### 1.4 Fourth session: trees without leaves, `Q`'s stack (`e9ddfe3d`)
+
+night-opt merged (mprov's `whir::merkle::without_leaves`); π1's and π2's `commit_words` and
+`commit_words_in_parts` build their trees without the leaf level (which `release_leaves` dropped right after
+anyway). h2, 2 interleaved runs: Low 5.21–5.31 s before, 5.24–5.36 s after; warm RSS 7.2–8.4 GB both (bimodal); with
+`PIPELINE_MMAP_BIG=64` 5.68 s and 5.79 GB. The live peak is unchanged (5.77 GB): the run's peak is π2's openings,
+where `Q`'s leaf level was already released; the gain (0.34 GB resident) is at `Q`'s commitment, which is no
+longer the peak.
+
+**`Q`'s stack never held whole: not done, and not cheap.** What reads the stack after the commitment: `P(t)` (one
+slot), and `Q`'s openings, whose lane rounds take every lane's inner products with the claim's `eq` and whose
+collapse `Σ_b c_b lane_b` and level-0 rows need every lane whole. Producing the stack tile by tile does not work:
+its slots are coefficient vectors, each the inverse transform of a column over all of `D`, and every codeword row
+of a lane depends on all of that lane's coefficients; the leaf of a row needs all 48 lanes at once (a sponge state a
+row instead is 1.7 GB). Re-deriving it at the openings from the witness means running the quotient again (about
+0.6 s on AVX2). Deriving the lane rounds from a kept codeword needs the codeword (3.2 GB) at the commitment. The
+cheap form left is to drop the stack once both of `Q`'s openings have their level-0 rows, which needs the batch
+reordered (both level-1 commitments before either's level-0 rows, holding the second's level-1 message, 0.8 GB, at
+the same time): not a gain. π2v6 (`rgas`: `Q` at `2^29` words, one claim) halves the openings' level-1 state.
+
 ## 2. What changed (commits)
 
 ### 2.1 `3c1586f0`: the memory profile, `retain:false`, fewer kept codewords

@@ -1,5 +1,10 @@
 # Membership v5z: the half domain, zero knowledge over plain WHIR
 
+> **Night branch (2026-12-19): the code is now v5c** ([`../night/mgas.md`](../night/mgas.md)), which changes the
+> cells' placement, the copy slot, the revealed values (`X, C, V + Y`), the witness claim's point and the pins; this
+> note describes v5z. Its masked layouts are now pruned ([`../night/mmask.md`](../night/mmask.md): zero lanes, short
+> runs; the tests of §7 check rows nonzero exactly in the masked lanes).
+
 **The deployed membership protocol** (2026-12-17): it replaces [`PROTOCOL.md`](PROTOCOL.md) (superseded, its Rust
 removed; [`../HISTORY.md`](../HISTORY.md)). **Deployed since 2026-12-18 on leanPCS**, leanVM's 160-bit PCS:
 [`V5Z160.md`](V5Z160.md) (40-byte roots, leanPCS's openings and tables, `K320` frame payloads, calldata 337 B, `T`'s
@@ -261,7 +266,7 @@ then removed):
 | module | what |
 |---|---|
 | `circuit.rs` | `HalfCircuit` (today's circuit, every row from `used_rows` on a padding row: `half::padded_sigma`), `pole_condition_holds` (`half::peel(σ).complete()`, [`V5Z_POLES.md`](V5Z_POLES.md)), the pins at `point(2k + 1)`, `Z_{R'}`'s linearized coefficients `τ` (`Z_{R'+1}(y) = Z_{R'}(y) + τ_0`) |
-| `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words, no codeword kept), their values on the coset's halves (on `T'` the prover reads the circuit's labels), `E_0 .. E_2` with `D_u D_v = Σ α^k E_k` (the correction's coefficients, `E_0`'s top `c_u c_v`; `E_3 = σ_u + σ_v + γ` read from the committed words), `Z'/Z_{P'}` on the coset; about 0.9 GiB at `2^22` rows |
+| `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words, no codeword kept), their values on the coset's halves (on `T'` the prover reads the circuit's labels), the correction's denominator's three scalars (`D_u D_v = Σ α^k E_k`'s coefficient `n'`, `E_0`'s top `c_u c_v`) and the weights that read a coefficient `n'` off the coset's values (night `mtsplit`: the prover adds `b D_u D_v` to `q`'s values, `E_0 .. E_2`'s coefficients no longer kept; [`../night/mtsplit.md`](../night/mtsplit.md) §4) |
 | `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `T`'s kernel layout (§9; `data_columns` the prover writes `A_0`, `A_1`, `B_0` through, `put_b1`, `kernel_masks`: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< mask_run(m)` elsewhere: `2^{r+3}` for one out-of-domain answer, `2^r ≥ |Q| + 2` from the PCS's first-level queries on `T`, `2^12` on leanPCS (`2^11` on the previous PCS); `2^{r+5}` would be needed for two) |
 | `prover.rs` | `Randomness` (the padding rows' cells and the masks' key, derived from an OS seed, the label and the cells' digest), `prove` (`prove_with_seed`, deterministic, for tests and vectors only): the columns, `W`, `h` on `T'`, `q` on the coset's halves (gate and pins with `Y^3`), the `b` correction, `A_1 = Q_h / y`, `P = y h + ζ b`, `T`, the revealed values |
 | `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one opening a claim, at the caller's claims; it takes the prover's opaque `Tables` by value, and nothing else in the API opens `W` or `T` (`quotient::opening::open` is crate-private), so each is opened once), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |

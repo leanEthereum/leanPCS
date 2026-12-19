@@ -18,9 +18,9 @@
 //! bits by 63 rows of Horner's rule (`(X, Y, C) = (3, b, acc)`: `V = b + 2 acc`, `2` the generator of `K`'s
 //! polynomial basis, so the word is the number its bits spell), built after every other row. The first
 //! [`PUBLIC_ROWS`] rows are **anchors**: anchor `k` is `(0, 0, s_k)`, its `C` cell on the cycle of `s_k`, the
-//! packed word `k` for `k < 8`, then the constants `0`, `1` and `3`, whose anchors read their constant as `Y` too:
-//! `(0, 1, 1)` and `(0, 3, 3)`. The verifier pins the anchors' `C` cells to those values ([`anchor_cell`],
-//! [`crate::v5z::verifier`]), which pins every cell on their cycles.
+//! packed word `k` for `k < 8`, then the constants `0`, `1` and `3`; its output `V = s_k` reads nothing else. The
+//! verifier pins the anchors' `V` cells to those values ([`pinned_cell`], [`crate::v5z::verifier`]); with the
+//! anchor's gate that pins its `C` cell ([`anchor_cell`]), and every cell on its cycle.
 //!
 //! **Soundness** asks a condition of the wiring, v5z's pole condition
 //! ([`crate::v5z::circuit::pole_condition_holds`]), which the membership circuit meets.
@@ -44,9 +44,15 @@ pub const WORD_BITS: usize = 64;
 /// The constant the packing rows read as `X`: `V = Y + C + 3 C = Y + 2 C`.
 pub const THREE: F64 = F64(3);
 
-/// The cell the verifier pins for anchor `k`: its `C` cell (`X` cells are the gate's rows, which the pins avoid).
+/// Anchor `k`'s `C` cell, on the cycle of the value it anchors.
 pub const fn anchor_cell(k: usize) -> usize {
     4 * k + 2
+}
+
+/// The cell the verifier pins for anchor `k`: its `V` cell (a fixed point of the wiring; the anchor's gate
+/// `V = C` carries the pin to [`anchor_cell`]).
+pub const fn pinned_cell(k: usize) -> usize {
+    4 * k + 3
 }
 
 /// The values of the anchors' cells: the public words, then the constants `0`, `1`, `3`.
@@ -300,13 +306,11 @@ impl Builder {
         assert!(used_rows <= n, "{used_rows} rows");
         let sources = [&words[..], &[Src::Zero, Src::One, Src::Three]].concat();
         for (row, &c) in self.rows[..PUBLIC_ROWS].iter_mut().zip(&sources) {
-            // A constant's anchor reads it as `Y` too, a cell of its cycle that is neither an `X` cell nor pinned.
-            let y = if matches!(c, Src::One | Src::Three) {
-                c
-            } else {
-                Src::Zero
+            *row = Row {
+                x: Src::Zero,
+                y: Src::Zero,
+                c,
             };
-            *row = Row { x: Src::Zero, y, c };
         }
         assert!(used_rows + RANDOM_ROWS <= n, "room for the random rows");
         self.rows.resize(n, IDLE);
@@ -566,6 +570,7 @@ mod tests {
         let pinned = anchor_values(&statement.words());
         for (k, &value) in pinned.iter().enumerate() {
             assert_eq!(cells[anchor_cell(k)], value, "anchor {k}");
+            assert_eq!(cells[pinned_cell(k)], value, "anchor {k}'s output");
         }
 
         let rank = |r: usize| if r < PUBLIC_ROWS { n + r } else { r };
@@ -645,11 +650,11 @@ mod tests {
             }
         }
         assert!((0..n).all(|r| anchors.iter().all(|&a| cycle[4 * r + 3] != cycle[a])));
-        // The anchors: `(0, 0, word or zero)` and `(0, c, c)` for the constants one and three, each word the last of
-        // its 63 packing rows.
+        // The anchors: `(0, 0, word or constant)`, each word the last of its 63 packing rows; nothing reads their
+        // outputs (the pinned `V` cells are fixed points).
         for (k, row) in circuit.rows[..PUBLIC_ROWS].iter().enumerate() {
-            let y = if k > PUBLIC_WORDS { row.c } else { Src::Zero };
-            assert_eq!([row.x, row.y], [Src::Zero, y]);
+            assert_eq!([row.x, row.y], [Src::Zero, Src::Zero]);
+            assert_eq!(circuit.sigma[pinned_cell(k)] as usize, pinned_cell(k));
             match k {
                 _ if k < PUBLIC_WORDS => {
                     assert_eq!(row.c, Src::Row((start + (k + 1) * (WORD_BITS - 1) - 1) as u32))

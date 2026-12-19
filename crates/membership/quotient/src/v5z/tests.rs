@@ -12,8 +12,9 @@ use super::index::Index;
 use super::layout::{self, MASK_GROUPS, kernel_index, mask_run};
 use super::prover::{Proved, Randomness, prove_with_randomness, prove_with_seed};
 use super::verifier::{Openings, open, stream, verify, verify_openings};
-use crate::circuit::{Builder, Circuit, PUBLIC_ROWS, Src, anchor_cell, public_words};
+use crate::circuit::{Builder, Circuit, PUBLIC_ROWS, Src, anchor_cell, pinned_cell, public_words};
 use crate::domain::point;
+use crate::half::cell_at;
 use crate::opening::{self, Commitment};
 use crate::statement::Statement;
 use crate::transcript::Proof;
@@ -90,15 +91,15 @@ pub(crate) mod cheat {
             return;
         }
         let np = u.len();
-        let gamma = point(np);
+        let gamma = point(np) + F64::ONE;
         let tau0 = rows_vanishing(np.trailing_zeros() as usize)[0];
         let (_, lambda) = pins();
         let values = anchor_values(&statement.words());
         let d = |j: usize| {
             let y = point(j);
             let sigma = |cell: usize| crate::half::label(circuit.sigma[cell] as usize, 2 * np);
-            let du = (alpha + F192::from(y)) * (alpha + F192::from(sigma(2 * j)));
-            let dv = (alpha + F192::from(y + gamma)) * (alpha + F192::from(sigma(2 * j + 1)));
+            let du = (alpha + F192::from(y)) * (alpha + F192::from(sigma(crate::half::cell_at(j, 0))));
+            let dv = (alpha + F192::from(y + gamma)) * (alpha + F192::from(sigma(crate::half::cell_at(j ^ 1, 1))));
             (du, dv)
         };
         let mut add = |j: usize, e: F192| {
@@ -108,7 +109,7 @@ pub(crate) mod cheat {
         };
         for r in 0..np / 2 {
             let j = 2 * r;
-            let g = v[j] + v[j + 1] + u[j + 1] + u[j] * u[j + 1];
+            let g = v[j] + u[j + 1] + v[j + 1] + u[j] * v[j + 1];
             if !g.is_zero() {
                 let (du, dv) = d(j);
                 add(j, (y3() * F192::from(tau0 * g)) * (du * dv).inv());
@@ -228,7 +229,8 @@ fn proofs_are_pinned() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    assert_eq!(hex, "ec49cf7689db850e8de0704e75c48de83f25be1fbf99b03d801da36b8843d9bb");
+    // Since the pruned layouts (`docs/night/mmask.md`): the masks are other words (the verifier unchanged).
+    assert_eq!(hex, "235c436a8774fdd1b6351047f8ee63a147868723eb33b3b73bedbe8f00a9b4fa");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -264,7 +266,7 @@ fn claims_hold_for_a_witness() {
     swapped.0.swap(0, 2);
     assert!(verify_openings(log_rows, &s.commitment, &proved.commitments, &proved.claims, &swapped).is_err());
 
-    // A revealed value changed: X, C, Y, V fail the witness claim, next_u, next_v the wiring claim.
+    // A revealed value changed: X, C, S fail the witness claim, next_u, next_v the wiring claim.
     for at in stream::ROW_VALUES..stream::LEN {
         let mut changed = proved.proof.stream.clone();
         changed[at] += random_e(&mut rng);
@@ -312,11 +314,17 @@ fn the_tables_are_laid_out() {
     let (mut du, mut dv) = (data[..np].to_vec(), data[np..].to_vec());
     crate::ntt::values(&mut du, F64::ZERO);
     crate::ntt::values(&mut dv, F64::ZERO);
-    assert_eq!(&du[..used], (0..used).map(|j| s.cells[2 * j]).collect::<Vec<_>>());
-    assert_eq!(&dv[..used], (0..used).map(|j| s.cells[2 * j + 1]).collect::<Vec<_>>());
+    assert_eq!(
+        &du[..used],
+        (0..used).map(|j| s.cells[cell_at(j, 0)]).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        &dv[..used],
+        (0..used).map(|j| s.cells[cell_at(j, 1)]).collect::<Vec<_>>()
+    );
     // The padding rows' gates hold, their cells not the witness's zeros.
     for r in s.circuit.padding_rows() {
-        let (x, y, c, v) = (du[2 * r], dv[2 * r], du[2 * r + 1], dv[2 * r + 1]);
+        let (x, y, c, v) = (du[2 * r], dv[2 * r], dv[2 * r + 1], du[2 * r + 1]);
         assert_eq!(v, y + c + x * c);
         assert!(!x.is_zero() && !y.is_zero() && !c.is_zero());
     }
@@ -332,15 +340,65 @@ fn the_tables_are_laid_out() {
             for f in 0..4 {
                 assert_eq!(
                     !t[kernel_index(m, f, 1, g, x)].is_zero(),
-                    masked,
+                    masked && layout::t_lane_masked(1, g),
                     "a = 1, group {g}, position {x}, slot {f}"
                 );
             }
             assert_eq!(
                 !t[kernel_index(m, 3, 0, g, x)].is_zero(),
-                masked,
+                masked && layout::t_lane_masked(0, g),
                 "μ, group {g}, position {x}"
             );
+        }
+    }
+    // The pruned layouts' zero lanes (`docs/night/mmask.md`): 29 of T's (22 with `MASK_EMPTY_GROUPS`), 22 of W's.
+    let lane_t = 1usize << (m - 2);
+    let zero_t = pcs_claim::zero_lanes(&t, lane_t);
+    assert!(
+        (0..64).all(|l| zero_t[l] == !layout::t_lane_masked(l & 1, l >> 1)),
+        "T's zero lanes"
+    );
+    assert_eq!(
+        zero_t.iter().filter(|&&z| z).count(),
+        if layout::MASK_EMPTY_GROUPS { 22 } else { 29 }
+    );
+    let zero_w = pcs_claim::zero_lanes(&w, 1 << (m - 4));
+    assert!(
+        (0..64).all(|l| zero_w[l] == (l & 1 == 1 && !pcs_claim::mask::partner_masked(l >> 1))),
+        "W's zero lanes"
+    );
+    // W's masks only in their runs: h = 0 below the short run, h = 1 of a short partner lane below H_RUN.
+    let (lane_w, half_w) = (1usize << (m - 4), 1usize << (m - 5));
+    let run_w = pcs_claim::mask::short_run(m + 2).min(half_w);
+    for l in 0..64 {
+        let words = &w[l * lane_w..(l + 1) * lane_w];
+        assert!(
+            words[run_w..half_w].iter().all(|x| x.is_zero()),
+            "W lane {l}: h = 0 past the run"
+        );
+        if l & 1 == 1 && pcs_claim::mask::PARTNER_SHORT.contains(&(l >> 1)) {
+            assert!(
+                words[half_w + pcs_claim::mask::H_RUN..].iter().all(|x| x.is_zero()),
+                "W lane {l}: h = 1"
+            );
+        }
+        // And the masks are there, to the end of their runs (a smaller mask space would break the coupling).
+        if !zero_w[l] {
+            assert!(
+                !words[0].is_zero() && !words[run_w - 1].is_zero(),
+                "W lane {l}: its h = 0 run"
+            );
+            if l & 1 == 1 {
+                let end = if pcs_claim::mask::PARTNER_DENSE.contains(&(l >> 1)) {
+                    2 * half_w
+                } else {
+                    half_w + pcs_claim::mask::H_RUN
+                };
+                assert!(
+                    !words[half_w].is_zero() && !words[end - 1].is_zero(),
+                    "W lane {l}: its h = 1 masks"
+                );
+            }
         }
     }
     let d = unmask(&t, m);
@@ -372,8 +430,9 @@ fn the_tables_are_laid_out() {
     }
 }
 
-/// The openings' level-0 rows show the masks: in a row of `T` every lane is nonzero (the partner lanes `a = 1` and
-/// the empty groups would be zero without them), and `W`'s and `T`'s openings are of `m + 2` and `m + 4` variables.
+/// The openings' level-0 rows show the masks: in a row of `W` or `T` every lane the pruned layout masks is nonzero
+/// (`T`'s partner lanes and its group 24 would be zero without them) and every other lane is zero; `W`'s and `T`'s
+/// openings are of `m + 2` and `m + 4` variables.
 #[test]
 fn the_openings_rows_carry_the_masks() {
     let mut rng = StdRng::seed_from_u64(0x0E);
@@ -398,10 +457,16 @@ fn the_openings_rows_carry_the_masks() {
         assert!(rows.len() > 100, "queried rows");
         for row in rows {
             assert_eq!(row.len(), 64);
-            assert!(
-                row.iter().all(|w| !w.is_zero()),
-                "opening {k}: every lane of a row is masked or data"
-            );
+            // Row word 63 − l is lane l (the codeword leads with the last lane).
+            for (i, w) in row.iter().enumerate() {
+                let l = 63 - i;
+                let masked = if k == 0 {
+                    l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1)
+                } else {
+                    layout::t_lane_masked(l & 1, l >> 1)
+                };
+                assert_eq!(!w.is_zero(), masked, "opening {k}: lane {l} is masked or data, or zero");
+            }
         }
     }
     let zero = pcs_claim::zero_lanes(&unmasked, 1 << (m - 2));
@@ -426,16 +491,31 @@ fn the_index_holds_d_u_d_v() {
     };
     let (su_c, sv_c) = index.sigma_coefficients();
     let (su, sv) = (novel(su_c, z), novel(sv_c, z));
-    let gamma = F192::from(point(np));
+    // The copy slot's `ṽ`-cell at `y + 1`, labelled `y + 1 + γ`.
+    let gamma = F192::from(point(np) + F64::ONE);
     let direct = (alpha + z) * (alpha + su) * (alpha + z + gamma) * (alpha + sv);
     // X_{2n'} at z: w_{m}(z).
     let x2n = std::iter::successors(Some(z), |&w| Some(w * w + w))
         .nth(np.trailing_zeros() as usize + 1)
         .unwrap();
-    let e: Vec<F192> = (0..3).map(|k| novel(&index.e[k], z)).collect();
-    // E_3 = σ_u + σ_v + γ.
+    let e_k = super::index::e_coefficients(su_c, sv_c);
+    let e: Vec<F192> = (0..3).map(|k| novel(&e_k[k], z)).collect();
+    assert_eq!(index.b_denominator(), [e_k[0][np] + index.top, e_k[1][np], e_k[2][np]]);
+    // The coefficient n' read off the coset's values (`Index::coefficient_weights`) is the interpolation's.
+    {
+        let m = (2 * np).trailing_zeros() as usize;
+        let weights = index.coefficient_weights();
+        let mut values: Vec<F64> = (0..2 * np).map(|_| F64(rng.next_u64())).collect();
+        let by_weights = (0..2 * np).fold(F64::ZERO, |acc, i| {
+            let y = super::index::coset(m) + point(i);
+            acc + values[i] * weights[i / np] * y.inv()
+        });
+        crate::ntt::coefficients_cols(&mut [&mut values[..]], super::index::coset(m));
+        assert_eq!(by_weights, values[np]);
+    }
+    // E_3 = σ_u + σ_v + 1 + γ.
     let mut e3: Vec<F64> = su_c.iter().zip(sv_c).map(|(&a, &b)| a + b).collect();
-    e3[0] += point(np);
+    e3[0] += point(np) + F64::ONE;
     e3.resize(2 * np, F64::ZERO);
     let via = e[0]
         + x2n.mul_base(index.top)
@@ -445,15 +525,15 @@ fn the_index_holds_d_u_d_v() {
         + alpha * alpha * alpha * alpha;
     assert_eq!(via, direct);
     assert!(index.b_denominator().iter().any(|c| !c.is_zero()));
-    // The pins are ũ-positions of the first rows' C cells.
+    // The pins are ũ-positions of the first rows' V cells.
     let (p, _) = pins();
-    assert!((0..PUBLIC_ROWS).all(|k| p[k] == point(crate::half::label_index(anchor_cell(k), 2 * np))));
+    assert!((0..PUBLIC_ROWS).all(|k| p[k] == point(crate::half::label_index(pinned_cell(k), 2 * np))));
 }
 
 /// A cheating prover absorbs a bad witness's errors into `h` after `α` ([`cheat`]): the witness and wiring claims
 /// hold and the copy claim fails, whether it drops `y h`'s coefficient `n'`, spills it into `P`'s digit 1, or zeroes
 /// the sum at one point; for a gate's error (a row's output and its readers), a pin's, a copy's, a copy alone, and
-/// two equal gate errors in two padding rows. The negative control: two padding rows' `X` and `Y` cells made two
+/// two equal gate errors in two padding rows. The negative control: two padding rows' `X` and `C` cells made two
 /// 2-cycles (a wiring the pole condition refuses, and so [`Index::new`]): the same two errors cancel and every claim
 /// holds.
 #[test]
@@ -498,7 +578,9 @@ fn absorbed_errors_fail_the_copy_claim() {
                 .for_each(|i| cells[i] += F64::ONE)
         }),
         ("pin", &|cells, _| {
-            cycle_of(anchor_cell(2)).into_iter().for_each(|i| cells[i] += F64::ONE)
+            // The anchored word and the anchor's output: its gate holds, its pin does not.
+            cycle_of(anchor_cell(2)).into_iter().for_each(|i| cells[i] += F64::ONE);
+            cells[pinned_cell(2)] += F64::ONE;
         }),
         ("copy", &|cells, _| cells[4 * some_row] += F64::ONE),
         ("copy only", &|cells, _| {
@@ -524,7 +606,7 @@ fn absorbed_errors_fail_the_copy_claim() {
 
     // The negative control.
     let mut broken = s.circuit.clone();
-    for (a, b) in [(4 * r1, 4 * r2), (4 * r1 + 1, 4 * r2 + 1)] {
+    for (a, b) in [(4 * r1, 4 * r2), (4 * r1 + 2, 4 * r2 + 2)] {
         broken.sigma[a] = b as u32;
         broken.sigma[b] = a as u32;
     }
@@ -533,7 +615,7 @@ fn absorbed_errors_fail_the_copy_claim() {
     assert!(refused.is_err(), "the index refuses the wiring");
     let unchecked = Index::new_unchecked(&broken);
     let mut randomness = base.clone();
-    // The two rows' X and Y equal (their copies hold), their gates honest: a witness of the broken circuit.
+    // The two rows' X and C equal (their copies hold), their gates honest: a witness of the broken circuit.
     let [x, y, c, _] = randomness.padding[r1 - first];
     randomness.padding[r2 - first] = [x, y, c, y + c + x * c];
     assert_eq!(
@@ -671,17 +753,30 @@ fn completeness_on_membership() {
     let openings = open(proved.tables, &proved.claims, &index);
     let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
     let ood = commitment.ood;
-    println!("index root {}, ood {:016x} {:016x} {:016x}", hex(&commitment.root), ood.c0, ood.c1, ood.c2);
-    println!("proof digest {}", hex(&super::verifier::digest(&proved.proof, &openings)));
+    println!(
+        "index root {}, ood {:016x} {:016x} {:016x}",
+        hex(&commitment.root),
+        ood.c0,
+        ood.c1,
+        ood.c2
+    );
+    println!(
+        "proof digest {}",
+        hex(&super::verifier::digest(&proved.proof, &openings))
+    );
     assert_eq!(
         (hex(&commitment.root), [ood.c0, ood.c1, ood.c2]),
         (
-            "225e8072be9bfeb7e399e248a023015f715db8e4ff2f6bc86768ba10eb4dce35aac15092b7d29ba2".to_string(),
-            [0x8173579fc03c97dc, 0x43ead077457b8595, 0x9bed8323b09b67e3]
+            "bed6d5a75f268b14b791d0f0da09037a58ac6b168b68a5755ef7a67e87fb94850ff66882e2dfcf33".to_string(),
+            [0x137738e9ad791198, 0x2a6e36e3d6a36a04, 0xd4a3b6ebcb8db47f]
         ),
         "the index commitment"
     );
-    assert_eq!(hex(&super::verifier::digest(&proved.proof, &openings)), "ee3f617911c3cd18525d2851c31ae4214c3eb4dc68a806a5cdfffc42ea219422", "the proof");
+    assert_eq!(
+        hex(&super::verifier::digest(&proved.proof, &openings)),
+        "00038e87ebdd2596c5a4592bdf7b384a06d173a1a4d03cc1099e186abee51722",
+        "the proof (the pruned masks, docs/night/mmask.md)"
+    );
     assert_eq!(
         verify_openings(
             half.log_rows,
@@ -723,13 +818,13 @@ fn coordinates(xs: &[F192]) -> Vec<F64> {
     xs.iter().flat_map(|x| [F64(x.c0), F64(x.c1), F64(x.c2)]).collect()
 }
 
-/// The revealed values are uniform by the padding rows (`V5Z.md` §4), and how: on `T'` the Lagrange basis is
-/// `L_j(s) = Z'(s) / (s + point(j))` (`Z'`'s linear coefficient is 1), and `L_j(s + 1) = L_{j ⊕ 1}(s)`. A padding
-/// row's `Y` word enters `ṽ` at `y` and `y + 1` alike, so it moves `Y` and `V` **by the same amount**: the `Y` words
-/// make `Y` uniform (rank 3) and leave `Y + V` alone. `Y + V` comes from the gate's product: with the rows' `X` words
-/// fixed, the `C` words move `(X, C, Y + V)` by `(L_{2r+1}, L_{2r}, (1 + X_r)(L_{2r} + L_{2r+1}))` — rank 9 over `K`,
-/// all of `E^3`. Checked against the prover: one padding word changed, every challenge fixed, the revealed values move
-/// as the formulas say.
+/// The revealed values are uniform by the padding rows (`V5Z.md` §4, `docs/night/mgas.md`), and how: on `T'` the
+/// Lagrange basis is `L_j(s) = Z'(s) / (s + point(j))` (`Z'`'s linear coefficient is 1), and `L_j(s + 1) =
+/// L_{j ⊕ 1}(s)`. A padding row `r` sits at `ũ[2r] = X`, `ṽ[2r] = Y`, `ṽ[2r + 1] = C`, `ũ[2r + 1] = V`, and the
+/// revealed values are `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)`. With `a, b = L_{2r}(s), L_{2r+1}(s)` and
+/// the rows' `X` words fixed, a `C` word moves `(X, C, S)` by `((1 + X_r) b, a, (1 + X_r) a + b)` (`V = Y + C (1 +
+/// X)`): rank 9 over `K`, all of `E^3`. A `Y` word moves it by `(b, b, 0)`. Checked against the prover: one padding
+/// word changed, every challenge fixed, the revealed values move as the formulas say.
 #[test]
 fn revealed_values_are_uniform_by_the_padding_rows() {
     use crate::transcript::FIXED;
@@ -737,7 +832,7 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
     let st = setup(&mut rng);
     let np = st.circuit.cells() / 2;
     let h = np.trailing_zeros() as usize;
-    let challenges: Vec<F192> = (0..5).map(|_| random_e(&mut rng)).collect();
+    let challenges: Vec<F192> = (0..4).map(|_| random_e(&mut rng)).collect();
     let s = challenges[1];
     let z = std::iter::successors(Some(s), |&w| Some(w * w + w)).nth(h).unwrap();
     let lag = |j: usize| z * (s + F192::from(point(j))).inv();
@@ -745,22 +840,14 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
     let first = st.circuit.used_rows;
     let rows: Vec<usize> = st.circuit.padding_rows().skip(1000).take(12).collect();
 
-    // With the X words fixed, the C words: rank 9 onto (X, C, Y + V).
-    let c_columns: Vec<Vec<F64>> = rows
-        .iter()
-        .map(|&r| {
-            let (a, b) = (lag(2 * r), lag(2 * r + 1));
-            let x = base.padding[r - first][0];
-            coordinates(&[b, a, (a + b).mul_base(F64::ONE + x)])
-        })
-        .collect();
+    // With the X words fixed, the C words: rank 9 onto (X, C, S).
+    let c_move = |r: usize, delta: F64| {
+        let (a, b) = (lag(2 * r), lag(2 * r + 1));
+        let g = delta * (F64::ONE + base.padding[r - first][0]);
+        [b.mul_base(g), a.mul_base(delta), a.mul_base(g) + b.mul_base(delta)]
+    };
+    let c_columns: Vec<Vec<F64>> = rows.iter().map(|&r| coordinates(&c_move(r, F64::ONE))).collect();
     assert_eq!(rank(c_columns), 9);
-    // The Y words: rank 3 onto Y, nothing onto Y + V.
-    let y_columns: Vec<Vec<F64>> = rows
-        .iter()
-        .map(|&r| coordinates(&[lag(2 * r) + lag(2 * r + 1)]))
-        .collect();
-    assert_eq!(rank(y_columns), 3);
 
     // Against the prover.
     FIXED.with(|fixed| *fixed.borrow_mut() = Some(challenges.clone()));
@@ -774,34 +861,19 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
             randomness,
         );
         let v = &proved.proof.stream[stream::ROW_VALUES..stream::NEXT];
-        [v[0], v[1], v[2], v[3]]
+        [v[0], v[1], v[2]]
     };
     let before = revealed(&base);
     let r = rows[3];
     let delta = F64(rng.next_u64());
-    for (word, expect) in [
-        // C_r: X += δ L_{2r+1}, C += δ L_{2r}, and V_r = Y_r + C_r (1 + X_r) by δ (1 + X_r): Y += that L_{2r+1},
-        // V += that L_{2r}.
-        (2, {
-            let (a, b) = (lag(2 * r), lag(2 * r + 1));
-            let x = base.padding[r - first][0];
-            let g = delta * (F64::ONE + x);
-            [b.mul_base(delta), a.mul_base(delta), b.mul_base(g), (a + b).mul_base(g)]
-        }),
-        // Y_r: Y and V by δ (L_{2r} + L_{2r+1}), Y + V not.
-        (1, {
-            let e = (lag(2 * r) + lag(2 * r + 1)).mul_base(delta);
-            [F192::ZERO, F192::ZERO, e, F192::ZERO]
-        }),
-    ] {
+    let b = lag(2 * r + 1).mul_base(delta);
+    for (word, expect) in [(2, c_move(r, delta)), (1, [b, b, F192::ZERO])] {
         let mut changed = base.clone();
         let row = &mut changed.padding[r - first];
         row[word] += delta;
         row[3] = row[1] + row[2] + row[0] * row[2];
         let after = revealed(&changed);
-        let moved: [F192; 4] = std::array::from_fn(|i| after[i] + before[i]);
-        // (X, C, Y, V) in the stream; expect is (X, C, Y, Y + V).
-        let moved = [moved[0], moved[1], moved[2], moved[2] + moved[3]];
+        let moved: [F192; 3] = std::array::from_fn(|i| after[i] + before[i]);
         assert_eq!(moved, expect, "padding word {word}");
     }
     FIXED.with(|fixed| *fixed.borrow_mut() = None);
@@ -810,10 +882,15 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
 /// The coins of an opening of `claim` (leanPCS) read off `proof`, in the format `pcs_claim::mask`'s ignored tests
 /// `lemma_6_at_the_real_coins_of_t` and `lemma_3_at_the_real_coins_of_w` read (`MASK_COINS_T`, `MASK_COINS_W`): `n`,
 /// level 0's six fold challenges, the commitment's out-of-domain point, the claim's point (each element `c0 c1 c2` in
-/// hex), the level-0 queries as drawn. Every word of every row the opening shows is nonzero (masks and data).
+/// hex), the level-0 queries as drawn. A word of a row the opening shows is nonzero exactly when its lane is masked
+/// (`masked`, by lane: masks and data; the pruned layouts' other lanes zero).
 /// Returns the text and the query count, distinct and not. [Adopted from the adversarial review of the switch to
 /// leanPCS.]
-fn level0_coins(claim: &pcs_claim::lean_pcs::PcsClaim, proof: &[u8]) -> (String, usize, usize) {
+fn level0_coins(
+    claim: &pcs_claim::lean_pcs::PcsClaim,
+    proof: &[u8],
+    masked: impl Fn(usize) -> bool,
+) -> (String, usize, usize) {
     use std::fmt::Write;
     let n = claim.n as usize;
     let shape = pcs_claim::lean_pcs::config(n);
@@ -833,14 +910,18 @@ fn level0_coins(claim: &pcs_claim::lean_pcs::PcsClaim, proof: &[u8]) -> (String,
         let a = tr.sample();
         writeln!(out, "{:x} {:x} {:x}", a.c0, a.c1, a.c2).unwrap();
     }
-    for x in pcs_claim::lean_pcs::ood_point(n, &claim.root).iter().chain(&claim.point) {
+    for x in pcs_claim::lean_pcs::ood_point(n, &claim.root)
+        .iter()
+        .chain(&claim.point)
+    {
         writeln!(out, "{:x} {:x} {:x}", x.c0, x.c1, x.c2).unwrap();
     }
     let (queries, rows) = pcs_claim::lean_pcs::first_level_rows(claim, proof).expect("the rows");
     assert_eq!(queries.len(), pcs_claim::lean_pcs::first_level_queries(n));
     assert!(
-        rows.iter().all(|row| row.len() == 64 && row.iter().all(|w| *w != F64::ZERO)),
-        "every word of every opened row nonzero"
+        rows.iter()
+            .all(|row| row.len() == 64 && row.iter().enumerate().all(|(i, w)| (*w != F64::ZERO) == masked(63 - i))),
+        "a word of an opened row nonzero exactly in the masked lanes"
     );
     let mut distinct = queries.clone();
     distinct.sort_unstable();
@@ -861,8 +942,18 @@ fn write_level0_coins(
 ) {
     let claims = claims.pcs_claims(index, commitments);
     for (k, name) in [(0, "w"), (2, "t")] {
-        let (text, count, distinct) = level0_coins(&claims[k], &openings.0[k]);
-        println!("{prefix} {name}: n = {}, {count} queries, {distinct} distinct", claims[k].n);
+        let masked = |l: usize| {
+            if k == 0 {
+                l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1)
+            } else {
+                layout::t_lane_masked(l & 1, l >> 1)
+            }
+        };
+        let (text, count, distinct) = level0_coins(&claims[k], &openings.0[k], masked);
+        println!(
+            "{prefix} {name}: n = {}, {count} queries, {distinct} distinct",
+            claims[k].n
+        );
         if let Some(dir) = std::env::var_os("V5Z_COINS_DIR") {
             let path = std::path::Path::new(&dir).join(format!("{prefix}_{name}.txt"));
             std::fs::write(&path, text).expect("the coins file");
@@ -879,7 +970,14 @@ fn write_level0_coins(
 fn v5z_level0_coins() {
     let mut rng = StdRng::seed_from_u64(0x0E);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
+    let proved = prove_with_seed(
+        &s.circuit,
+        &s.index,
+        &s.commitment,
+        &s.statement,
+        &s.cells,
+        &seed(&mut rng),
+    );
     let openings = open(proved.tables, &proved.claims, &s.index);
     write_level0_coins("toy", &s.commitment, &proved.claims, &proved.commitments, &openings);
 }
@@ -904,7 +1002,13 @@ fn v5z_level0_coins_on_membership() {
     let proved = prove_with_seed(&half, &index, &commitment, &secret.statement(), &cells, &seed(&mut rng));
     let openings = open(proved.tables, &proved.claims, &index);
     assert_eq!(
-        verify_openings(half.log_rows, &commitment, &proved.commitments, &proved.claims, &openings),
+        verify_openings(
+            half.log_rows,
+            &commitment,
+            &proved.commitments,
+            &proved.claims,
+            &openings
+        ),
         Ok(())
     );
     write_level0_coins("full", &commitment, &proved.claims, &proved.commitments, &openings);

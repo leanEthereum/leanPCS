@@ -3,27 +3,28 @@
 //!
 //! 1. The cells, the padding rows filled ([`Randomness`]), as two columns `ũ`, `ṽ` over `T'`; their
 //!    coefficients `W`'s data, laid out masked ([`layout::masked_witness`], `2^(m+2)` words) and committed.
-//! 2. `α`; `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'` (one inverse a point, Montgomery's trick), its
-//!    coefficients.
+//! 2. `α`; `h = (ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)` on `T'` (`ṽ⁺(y) = ṽ(y + 1)`, the copy slot's second cell;
+//!    one inverse a point, Montgomery's trick), its coefficients.
 //! 3. `q` on the quotient's coset's two halves (the identity of [`super`], the gate and the pins with `Y^3`), its
 //!    coefficients (degree `< 2n'`); the `b` correction (`V5.md` §2): `b = q_{n'} / ((D_u D_v)_{n'} + c_u c_v)`,
 //!    `q += b D_u D_v` from the index's `E_k`, so `q = A_0 + ζ A_1` (`ζ = Z' y`, `A_1 = Q_h / y`), and `P = y h + ζ b`
 //!    (`B_0 = y h`, `B_1 = b`).
 //! 4. `T` in the kernel layout with partner lanes (`2^(m+4)` fresh words: `A_0`, `A_1`, `B_0` written into their runs
 //!    as they are made, [`layout::data_columns`], then the masks, [`layout::kernel_masks`]), committed.
-//! 5. `s`; `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`, `next_u, next_v = σ_u(s), σ_v(s)`; `c_0, c_23, r`.
+//! 5. `s`; `X, C, S = ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)` (`S = V + Y`), `next_u, next_v = σ_u(s), σ_v(s)`; `t, r`.
 
 use primitives::field::{F64, F192};
 
-use super::circuit::{HalfCircuit, pin_interpolant, rows_vanishing};
+use super::circuit::{HalfCircuit, pin_interpolant, pins, rows_vanishing};
 use super::index::{Index, coset, half_offset};
 use super::layout::{self, STREAM_PADDING, random_fill};
 use super::verifier::{Claims, Commitments, label, verify};
 use crate::circuit::anchor_values;
+use crate::half::cell_at;
 use crate::domain::{chain, point};
 use crate::ntt::{self, Ex8, Kx8};
 use crate::opening::{self, Commitment, Committed};
-use crate::poly::{add_mixed, div_x, evaluate_interleaved, mul_x_word};
+use crate::poly::{div_x, evaluate_interleaved, mul_x_word};
 use crate::statement::Statement;
 use crate::transcript::{Proof, ProverChain};
 
@@ -210,6 +211,11 @@ const ARENA: usize = 15;
 /// Words of a transparent huge page (2 MiB): what [`quotient_data`] leaves `T`'s sparse runs on small pages for.
 const SMALL_PAGES: usize = (2 << 20) / size_of::<F64>();
 
+/// The label offset of the copy slot's `ṽ`-cell at `y`: it sits at `y + 1`, labelled `y + 1 + γ`.
+fn gamma1(np: usize) -> F64 {
+    point(np) + F64::ONE
+}
+
 /// `(c_0 + c_1 Y + c_2 Y^2)(1 + Y)`, the product by `Y^3`, limbwise.
 #[inline(always)]
 fn times_y3(e: Ex8) -> Ex8 {
@@ -255,11 +261,13 @@ pub(crate) fn prove_with_randomness(
     let mut arena = unsafe { pcs_claim::mapped_words(ARENA * np) };
     let witness =
         tracing::info_span!("W commit").in_scope(|| opening::commit_in(w_words, keep_codewords(), &mut arena));
-    // Its words, uniform but in the data's half lanes, have no zero lane: the opening makes them all again.
-    assert_eq!(witness.words().len(), 4 * n, "W's words whole");
+    // Its words but the trailing zero partner lane: the opening makes them again (`layout::committed_witness`).
+    assert_eq!(witness.words().len(), 4 * n / 64 * 63, "W's words but its last lane");
     let witness = witness.into_commitment();
     ps.send_root(&witness.root);
     ps.send(witness.ood);
+    // W's words, freed, returned to the system: the allocator would keep them resident to the end. [Added here.]
+    allocator::release();
     drop(span);
     let alpha = ps.sample();
 
@@ -302,10 +310,10 @@ pub(crate) fn prove_with_randomness(
     // 3. q's coefficients.
     let hc = hc.map(|h| &*h);
     let mut qc = qc;
-    tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, hc, alpha, &mut qc, temps));
+    let b = tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, hc, alpha, &mut qc, temps));
 
-    // The b correction, and T's data written as it is made.
-    let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, alpha, &mut temps[..np]));
+    // T's data written as it is made.
+    let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, b, &mut temps[..np]));
 
     // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
@@ -317,6 +325,8 @@ pub(crate) fn prove_with_randomness(
     let table =
         tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords(), &mut arena));
     drop(arena);
+    // Returned to the system: the openings' buffers, of other sizes, would fragment it. [Added here.]
+    allocator::release();
     ps.send_root(&table.root);
     ps.send(table.ood);
     drop(span);
@@ -324,7 +334,7 @@ pub(crate) fn prove_with_randomness(
     // 5. s and the revealed values; the claims' coins.
     let s = ps.sample();
     revealed(index, &w_data, s).into_iter().for_each(|e| ps.send(e));
-    for _ in 0..3 {
+    for _ in 0..2 {
         ps.sample();
     }
 
@@ -343,16 +353,16 @@ pub(crate) fn prove_with_randomness(
     }
 }
 
-/// The columns `ũ`, `ṽ` over `T'` (`n'` words each): row `r`'s `X, Y, C, V` are `ũ[2r], ṽ[2r], ũ[2r + 1], ṽ[2r + 1]`,
-/// from `cells` below the padding rows and from `padding` from them on.
+/// The columns `ũ`, `ṽ` over `T'` (`n'` words each): row `r`'s `X, Y, C, V` are `ũ[2r], ṽ[2r], ṽ[2r + 1], ũ[2r + 1]`
+/// ([`crate::half::cell_at`]), from `cells` below the padding rows and from `padding` from them on.
 fn columns(circuit: &HalfCircuit, cells: &[F64], padding: &[[F64; 4]]) -> [Vec<F64>; 2] {
     let np = cells.len() / 2;
-    let mut u_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j]);
-    let mut v_vals: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j + 1]);
+    let mut u_vals: Vec<F64> = parallel::map_collect(np, |j| cells[cell_at(j, 0)]);
+    let mut v_vals: Vec<F64> = parallel::map_collect(np, |j| cells[cell_at(j, 1)]);
     let first = circuit.used_rows;
     for (k, &[x, y, c, v]) in padding.iter().enumerate() {
         let j = 2 * (first + k);
-        (u_vals[j], v_vals[j], u_vals[j + 1], v_vals[j + 1]) = (x, y, c, v);
+        (u_vals[j], v_vals[j], v_vals[j + 1], u_vals[j + 1]) = (x, y, c, v);
     }
     [u_vals, v_vals]
 }
@@ -383,22 +393,23 @@ fn points8() -> Kx8 {
     Kx8::new(std::array::from_fn(point))
 }
 
-/// `h = (ũ S_u D_v + ṽ S_v D_u) / (D_u D_v)` on `T'`, three limb columns of `n'` words: one inverse a run of `2^12`
-/// points (Montgomery's trick on eight lanes). `σ_u`, `σ_v` on `T'` are the circuit's wiring's labels
-/// (`point(label_index(σ(cell)))`), the index's polynomials' values there.
+/// `h = (ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)` on `T'` (`ṽ⁺(y) = ṽ(y + 1)`, `S_v = y + 1 + γ + σ_v`), three limb
+/// columns of `n'` words: one inverse a run of `2^12` points (Montgomery's trick on eight lanes). `σ_u`, `σ_v` on `T'`
+/// are the circuit's wiring's labels (`point(label_index(σ(cell)))`), the index's polynomials' values there.
 fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, hc: &mut [&mut [F64]; 3]) {
     let np = u_vals.len();
     let pair8 = Pair8::new(alpha);
-    let (gamma8, points8) = (Kx8::splat(point(np)), points8());
+    let (gamma8, points8) = (Kx8::splat(gamma1(np)), points8());
     let sigma = &circuit.sigma;
     assert_eq!(sigma.len(), 2 * np);
     // `point` is F_2-linear in its index's bits: two tables of 2^12 points, the label index's low and high bits.
     let m = (2 * np).trailing_zeros() as usize;
     assert!(m <= 24);
     let (low, high): (Vec<F64>, Vec<F64>) = (0..1 << 12).map(|i| (point(i), point(i << 12))).unzip();
-    let labels = |i: usize, odd: usize| {
+    // The successor's label of the copy slot's cell at `i + l`: the `ũ`-cell there, or the `ṽ`-cell at the next point.
+    let labels = |i: usize, column: usize| {
         Kx8::new(std::array::from_fn(|l| {
-            let j = crate::half::label_index(sigma[2 * (i + l) + odd] as usize, 2 * np);
+            let j = crate::half::label_index(sigma[cell_at((i + l) ^ column, column)] as usize, 2 * np);
             low[j & 0xfff] + high[j >> 12]
         }))
     };
@@ -422,7 +433,7 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
                 let i = base + 8 * st;
                 let y = Kx8::splat(point(i)) + points8;
                 let (su, sv) = (labels(i, 0), labels(i, 1));
-                let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]));
+                let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]).xor_lanes(1));
                 let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
                 let dd = du * dv;
                 nums.push(du.mul_k(v * (y + gamma8 + sv)) + dv.mul_k(u * (y + su)));
@@ -446,10 +457,16 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
     );
 }
 
-/// `q`'s coefficients (degree `< 2n'`, three limb columns of `n = 2n'` words) from its values on the quotient's
-/// coset's two halves, `(h D_u D_v + ũ S_u D_v + ṽ S_v D_u + Y^3 [ρ (ũ + v) D_v + Z_{R'+1} G]) / Z'` (the identity of
-/// [`super`], `ρ = Z'/Z_{P'}`, `v` the pins' interpolant), `w_data` the columns' coefficients and `hc` `h`'s, into
-/// `qc`; `temps` (`5n'` words) holds a half's values of the columns and of `h`.
+/// `q`'s coefficients with the `b` correction (`q + b D_u D_v`: degree `≤ 2n'`, its coefficient `2n'`, `b c_u c_v`,
+/// added to its coefficient 0 by the interpolation on the coset; three limb columns of `n = 2n'` words) from its
+/// values on the quotient's coset's two halves, `(h D_u D_v + ũ S_u D_v + ṽ⁺ S_v D_u + Y^3 [ρ (ũ + v) D_v +
+/// Z_{R'+1} G]) / Z'` (the identity of [`super`], `ṽ⁺(y) = ṽ(y + 1)`, `ρ = Z'/Z_{P'}`, `v` the pins' interpolant),
+/// `w_data` the columns' coefficients and `hc` `h`'s, into `qc`; `temps` (`5n'` words) holds a half's values of the
+/// columns and of `h`. Returns `b`.
+///
+/// The `b` correction, `q_{n'} + q_{2n'} + b ((D_u D_v)_{n'} + c_u c_v) = 0` (`q_{2n'} = 0`), is made on the
+/// values: the fill also sums `q`'s and `D_u D_v`'s values against [`Index::coefficient_weights`] (their
+/// coefficients `n'`), then adds `b D_u D_v` to `q`'s values before the interpolation.
 fn q_coefficients(
     index: &Index,
     statement: &Statement,
@@ -458,15 +475,19 @@ fn q_coefficients(
     alpha: F192,
     qc: &mut [&mut [F64]; 3],
     temps: &mut [F64],
-) {
+) -> F192 {
     let n = w_data.len();
     let (m, np) = (n.trailing_zeros() as usize, n / 2);
     let h_bits = m - 1;
     let pair8 = Pair8::new(alpha);
-    let (gamma8, points8) = (Kx8::splat(point(np)), points8());
+    let (gamma8, points8) = (Kx8::splat(gamma1(np)), points8());
     let tau = rows_vanishing(h_bits);
     let interpolant = pin_interpolant(&anchor_values(&statement.words()));
+    let (pin_points, _) = pins();
     assert!(qc.iter().all(|q| q.len() == n) && temps.len() >= 5 * np);
+    let weights = index.coefficient_weights();
+    // q's and D_u D_v's coefficients n'.
+    let (mut q_n, mut d_n) = (F192::ZERO, F192::ZERO);
     for k in 0..2 {
         let at = half_offset(m, k);
         // Each written whole by the transforms.
@@ -479,53 +500,129 @@ fn q_coefficients(
         ntt::values_from_cols(&hc, &mut [&mut *a, &mut *b, &mut *c], at);
         let (uk, vk, h0, h1, h2) = (&*uk, &*vk, &*a, &*b, &*c);
         let [suk, svk] = &index.sigma_on[k];
-        let rho = &index.pin_weight[k * np..(k + 1) * np];
         let chain_at = chain(at, m);
+        // `Z'/Z_{P'}` (`Z'` the constant `chain_at[h_bits]` on the half), a block of runs at a time: `Z_{P'}`'s
+        // product over the pins, inverted once a block.
+        let z8 = Kx8::splat(chain_at[h_bits]);
         let inv_z = Kx8::splat(chain_at[h_bits].inv());
+        // `ρ = Z'/Z_{P'}` and `1/y` a run: `Z' / (y Z_{P'})` by one inversion a block, then `ρ` its product by `y` and
+        // `1/y` by `Z_{P'}/Z'`.
+        let pin_weights = |first: usize, rho: &mut [Kx8], inv_y: &mut [Kx8]| {
+            // Four runs' products side by side, four independent chains of products.
+            for (c, (chunk, pchunk)) in rho.chunks_mut(4).zip(inv_y.chunks_mut(4)).enumerate() {
+                let ys: [Kx8; 4] = std::array::from_fn(|r| Kx8::splat(at + point(8 * (first + 4 * c + r))) + points8);
+                let mut acc = [Kx8::splat(F64::ONE); 4];
+                for &p in pin_points {
+                    let p = Kx8::splat(p);
+                    for (a, &y) in acc.iter_mut().zip(&ys) {
+                        *a = *a * (y + p);
+                    }
+                }
+                for r in 0..chunk.len() {
+                    pchunk[r] = acc[r];
+                    chunk[r] = acc[r] * ys[r];
+                }
+            }
+            ntt::invert_lanes_scaled(rho, z8);
+            for (r, (t, p)) in rho.iter_mut().zip(inv_y.iter_mut()).enumerate() {
+                let y = Kx8::splat(at + point(8 * (first + r))) + points8;
+                *p = *t * *p * inv_z;
+                *t = *t * y;
+            }
+        };
         // Z_{R'}(x + 1) at x = at + point(i): Z_{R'}(at) + (1 + (i & 1)) τ_0.
         let z_at: F64 = chain_at.iter().zip(&tau).fold(F64::ZERO, |acc, (&w, &t)| acc + t * w);
         let zr1 = Kx8::new(std::array::from_fn(|l| if l & 1 == 0 { z_at + tau[0] } else { z_at }));
         let [q0, q1, q2] = qc;
         let range = k * np..(k + 1) * np;
-        ntt::fill_limbs8([&mut q0[range.clone()], &mut q1[range.clone()], &mut q2[range]], |j| {
-            let i = 8 * j;
-            let y = Kx8::splat(at + point(i)) + points8;
-            let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
-            let (u, v) = (Kx8::load(&uk[i..]), Kx8::load(&vk[i..]));
-            let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
-            let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
-            let copy = hv * (du * dv) + dv.mul_k(u * (y + su)) + du.mul_k(v * (y + gamma8 + sv));
-            let pv = interpolant
-                .iter()
-                .rev()
-                .fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
-            let pin = Kx8::load(&rho[i..]) * (u + pv);
-            let (u1, v1) = (u.xor_lanes(1), v.xor_lanes(1));
-            let g = v + v1 + u1 + u * u1;
-            let extra = dv.mul_k(pin) + Ex8::from_k(zr1 * g);
-            (copy + times_y3(extra)).mul_k(inv_z)
-        });
+        let sums = ntt::fill_limbs8_sums(
+            [&mut q0[range.clone()], &mut q1[range.clone()], &mut q2[range]],
+            pin_weights,
+            |j, rho, inv_y| {
+                let i = 8 * j;
+                let y = Kx8::splat(at + point(i)) + points8;
+                let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
+                // `ṽ` at `y` and at `y + 1` (`ṽ⁺`, the copy slot's cell): the coset's point `y + 1` is lane `l ^ 1`.
+                let (u, v) = (Kx8::load(&uk[i..]), Kx8::load(&vk[i..]));
+                let v1 = v.xor_lanes(1);
+                let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
+                let hv = Ex8::from_limbs([Kx8::load(&h0[i..]), Kx8::load(&h1[i..]), Kx8::load(&h2[i..])]);
+                let d = du * dv;
+                let copy = hv * d + dv.mul_k(u * (y + su)) + du.mul_k(v1 * (y + gamma8 + sv));
+                let pv = interpolant
+                    .iter()
+                    .rev()
+                    .fold(Kx8::splat(F64::ZERO), |acc, &c| acc * y + Kx8::splat(c));
+                let pin = rho * (u + pv);
+                // G = Y + V + C + X C: `ṽ(y) + ũ(y + 1) + ṽ(y + 1) + ũ(y) ṽ(y + 1)`.
+                let u1 = u.xor_lanes(1);
+                let g = v + u1 + v1 + u * v1;
+                let extra = dv.mul_k(pin) + Ex8::from_k(zr1 * g);
+                let q = (copy + times_y3(extra)).mul_k(inv_z);
+                (q, [q.mul_k(inv_y), d.mul_k(inv_y)])
+            },
+        );
+        q_n += sums[0].mul_base(weights[k]);
+        d_n += sums[1].mul_base(weights[k]);
+    }
+    // b, from the coefficients n': `(D_u D_v)_{n'} + c_u c_v`, `b_denominator` at `α`.
+    let denominator = d_n + F192::from(index.top);
+    debug_assert_eq!(denominator, {
+        let [d0, d1, d2] = index.b_denominator();
+        F192::from(d0) + alpha.mul_base(d1) + (alpha * alpha).mul_base(d2)
+    });
+    assert!(
+        !denominator.is_zero(),
+        "a challenge to reject: the b correction's denominator vanishes"
+    );
+    let b = q_n * denominator.inv();
+    // q's values + b D_u D_v.
+    let b8 = Ex8::splat(b);
+    for k in 0..2 {
+        let at = half_offset(m, k);
+        let [suk, svk] = &index.sigma_on[k];
+        let range = k * np..(k + 1) * np;
+        let [q0, q1, q2] = qc;
+        parallel::map_reduce_chunks_mut(
+            [&mut q0[range.clone()], &mut q1[range.clone()], &mut q2[range]],
+            [1 << 12; 3],
+            || (),
+            || (),
+            |(), (), c, [q0, q1, q2]| {
+                for s in (0..q0.len()).step_by(8) {
+                    let i = (c << 12) + s;
+                    let y = Kx8::splat(at + point(i)) + points8;
+                    let (su, sv) = (Kx8::load(&suk[i..]), Kx8::load(&svk[i..]));
+                    let d = pair8.at(y, su) * pair8.at(y + gamma8, sv);
+                    let q = Ex8::from_limbs([Kx8::load(&q0[s..]), Kx8::load(&q1[s..]), Kx8::load(&q2[s..])]) + b8 * d;
+                    for (out, l) in [&mut q0[..], &mut q1[..], &mut q2[..]].into_iter().zip(q.limbs()) {
+                        l.store_to(&mut out[s..s + 8]);
+                    }
+                }
+            },
+            |(), ()| (),
+        );
     }
     {
         let [q0, q1, q2] = qc;
         ntt::coefficients_cols(&mut [&mut q0[..], &mut q1[..], &mut q2[..]], coset(m));
     }
+    b
 }
 
-/// The `b` correction, `q_{n'} + q_{2n'} + b ((D_u D_v)_{n'} + c_u c_v) = 0` (`q_{2n'} = 0` before it), and `T`'s data:
-/// `T` fresh (zero but where written), `A_0`, `A_1` and `B_0` written into its data runs as they are made
-/// ([`layout::data_columns`]: no copy of the data), `qc` and `hc` (`q`'s and `h`'s coefficients) freed on the way.
-/// Returns `T` and `B_1`'s limbs (`b`, and what the tests' cheating prover spills into it); its masks are the caller's.
+/// `T`'s data from `q`'s coefficients with the `b` correction ([`q_coefficients`]): `T` fresh (zero but where
+/// written), `A_0`, `A_1` and `B_0` written into its data runs as they are made ([`layout::data_columns`]: no copy of
+/// the data), `qc` and `hc` (`q`'s and `h`'s coefficients) freed on the way. Returns `T` and `B_1`'s limbs (`b`, and
+/// what the tests' cheating prover spills into it); its masks are the caller's.
 fn quotient_data(
     index: &Index,
     mut qc: [&mut [F64]; 3],
     hc: [&[F64]; 3],
-    alpha: F192,
+    b: F192,
     scratch: &mut [F64],
 ) -> (pcs_claim::FreshWords, [F64; 3]) {
     let n = qc[0].len();
     let (m, np) = (n.trailing_zeros() as usize, n / 2);
-    let a2 = alpha * alpha;
     let mut t_words = tracing::info_span!("T alloc").in_scope(|| {
         let mut t = pcs_claim::FreshWords::new(1 << (m + 4));
         // The runs of a few mask words on small pages where they are written: a huge page would map 2 MiB for each
@@ -538,64 +635,24 @@ fn quotient_data(
     // SAFETY: `t_words` outlives the columns (dropped before it is returned), of distinct slots and groups; while
     // they live, `t_words` is not touched but through them (a `&mut` reborrow of it would invalidate their pointer).
     let [t_q0, t_q1, t_p] = unsafe { layout::data_columns(t_words.as_mut_ptr(), m) };
-    let target = F192::new(qc[0][np].0, qc[1][np].0, qc[2][np].0);
-    let [d0, d1, d2] = index.b_denominator();
-    let denominator = F192::from(d0) + alpha.mul_base(d1) + a2.mul_base(d2);
-    assert!(
-        !denominator.is_zero(),
-        "a challenge to reject: the b correction's denominator vanishes"
-    );
-    let b = target * denominator.inv();
-    let powers = [b, b * alpha, b * a2, b * a2 * alpha, b * a2 * a2];
-    // A_0 = q's low half + Σ_k b α^k E_k's (E_3 = σ_u + σ_v + γ, and b α^4 at coefficient 0), into T.
+    // A_0 = q's low half, its coefficient 0 freed of b c_u c_v (the interpolation's fold of coefficient 2n'), into T.
     {
-        let e = &index.e;
-        let (su_c, sv_c) = index.sigma_coefficients();
-        let terms: Vec<(ntt::ESplat, &[F64])> = [
-            (powers[0], &e[0][..np]),
-            (powers[1], &e[1][..np]),
-            (powers[2], &e[2][..np]),
-            (powers[3], su_c),
-            (powers[3], sv_c),
-        ]
-        .iter()
-        .map(|&(c, f)| (ntt::ESplat::new(c), f))
-        .collect();
         let lo: [&[F64]; 3] = std::array::from_fn(|l| &qc[l][..np]);
-        let constant = powers[4] + powers[3].mul_base(point(np));
+        let constant = b.mul_base(index.top);
         let constant = [F64(constant.c0), F64(constant.c1), F64(constant.c2)];
         let cols: Vec<&layout::Column> = t_q0.iter().collect();
-        layout::fill_columns(&cols, 1 << 12, |base, outs| {
-            for s in (0..outs[0].len()).step_by(8) {
-                let mut acc = ntt::MixedSum::default();
-                for (c, f) in &terms {
-                    acc.add(c, Kx8::load(&f[base + s..]));
-                }
-                for ((out, q), l) in outs.iter_mut().zip(&lo).zip(acc.reduce().limbs()) {
-                    (Kx8::load(&q[base + s..]) + l).store_to(&mut out[s..s + 8]);
-                }
+        layout::fill_columns(&cols, 1 << 16, |base, outs| {
+            for (out, q) in outs.iter_mut().zip(&lo) {
+                out.copy_from_slice(&q[base..base + out.len()]);
             }
-            // b α^4 at coefficient 0, through the column (never `t_words`, whose `&mut` would invalidate the
-            // columns' pointers while `t_q1`, `t_p` still write through them).
+            // The fold taken out at coefficient 0, through the column (never `t_words`, whose `&mut` would
+            // invalidate the columns' pointers while `t_q1`, `t_p` still write through them).
             if base == 0 {
                 for (out, c) in outs.iter_mut().zip(constant) {
                     out[0] += c;
                 }
             }
         });
-    }
-    {
-        let mut halves = qc.iter_mut().map(|c| &mut c[np..]);
-        let [h0, h1, h2] = std::array::from_fn(|_| halves.next().expect("three limbs"));
-        let e = &index.e;
-        add_mixed(
-            [&mut *h0, &mut *h1, &mut *h2],
-            &[
-                (powers[0], &e[0][np..]),
-                (powers[1], &e[1][np..]),
-                (powers[2], &e[2][np..]),
-            ],
-        );
     }
     // q's coefficient 2n' and A_1 = Q_h / y: Q_h = (q[n'..] with q_{2n'} added at 0) + q_{2n'} Z', Z'/y = Σ_{j<n'} X_j;
     // A_1 into T.
@@ -633,9 +690,9 @@ fn quotient_data(
     (t_words, b1)
 }
 
-/// The revealed values at `s`: `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)` (`w_data` the columns' coefficients) and
-/// `next_u, next_v = σ_u(s), σ_v(s)`, in the stream's order.
-fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 6] {
+/// The revealed values at `s`: `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` (`V + Y`; `w_data` the columns'
+/// coefficients) and `next_u, next_v = σ_u(s), σ_v(s)`, in the stream's order.
+fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 5] {
     let np = w_data.len() / 2;
     let digits: Vec<F192> = std::iter::successors(Some(s), |&w| Some(w * w + w))
         .take(np.trailing_zeros() as usize)
@@ -644,10 +701,10 @@ fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 6] {
         let ab = evaluate_interleaved(coeffs, 2, &digits[1..]);
         (ab[0] + s * ab[1], ab[0] + (s + F192::ONE) * ab[1])
     };
-    let (x, c) = pair(&w_data[..np]);
-    let (y, v) = pair(&w_data[np..]);
+    let (x, v) = pair(&w_data[..np]);
+    let (y, c) = pair(&w_data[np..]);
     let (su_c, sv_c) = index.sigma_coefficients();
     let next_u = evaluate_interleaved(su_c, 1, &digits)[0];
     let next_v = evaluate_interleaved(sv_c, 1, &digits)[0];
-    [x, c, y, v, next_u, next_v]
+    [x, c, v + y, next_u, next_v]
 }

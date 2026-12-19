@@ -4,40 +4,38 @@
 // crates/leanvm_statement's Keccak-256 chain (`KeccakChannel`). MIT OR Apache-2.0; see AGENTS.md.
 //! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the Keccak-256 chain it is
 //! the contract's verifier in Rust ([`verify`]); on the recorder's symbol it is the graph the contract is compiled from
-//! (`pi2::contract`). See `PI2.md` §2 for the protocol.
+//! (`pi2::contract`). See `PI2.md` §2 and `docs/night/rlcvp.md` for the protocol (π2v7: the linear copy argument with
+//! virtual pushes).
 //!
-//! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, β, γ`;
-//! `Q`'s commitment, then `t`; the row's `2^r` fold values `a_k`, `ξ = κ(t) + β σ(t)` and `s = P(t)` (`P` the internal
-//! pushes, committed in `Q`), then `ρ`. At `t` the verifier computes, as fractions with one inversion at the end:
+//! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ`; `Q`'s
+//! commitment, then `t`; the row's `2^r` fold values `a_k`, `σ(t)` and `κ(t)`, then `ρ`. The copy argument is linear:
+//! on `V_m`, `h = w / (α + x) + (P_v + κ) / (α + σ)` (`P_v` every position's push: its pair's formula of its row, a
+//! port's fingerprint at a hole, its own pull at a forward), and `Σ_V h = c(α) = Σ_J F_J / (α + τ_J)` over the ports of
+//! nonzero value. At `t` the verifier computes, as fractions with one inversion at the end:
 //!
-//! 1. the digits `w_l = w_l(t)`, `w_{l+1} = w_l^2 + w_l`, `l ≤ m + 1`;
+//! 1. the digits `w_l = w_l(t)`, `w_{l+1} = w_l^2 + w_l`, `l ≤ m`;
 //! 2. the row's cells `v_c = w(t + ω_c) = Σ_k a_k eq(k, (w_l + ω_{c >> l})_{l<r})`;
 //! 3. every pair's indicator `I_p(t) = w_m / (Ẑ_s(t) + Ẑ_s(c_p))`, the indicators of a group (pairs of one role and
 //!    formula) summed as one fraction `N_g / D_g`;
-//! 4. the internal pushes `P_v(t) = v_0 + w_m A / B`, `A / B = Σ_g (N_g / D_g)(E_g(v_{c ⊕ k_g}) + v_0)` over the
-//!    pulling groups, accumulated as one fraction;
-//! 5. the ports' term: `Φ_k(t) = w_m G_n / G_d`, `G_n / G_d = Σ_J F_J / (w_r + ω_{y_J})` over the ports of role `k`
-//!    of nonzero value (`y_J` the hole's row), and `R_n / R_d = Σ_g (N_g / D_g)(E_g + Δ + Φ_{k_g})` over the port
-//!    groups, `Δ = d_pull + d_push`, `d_pull = α + v_0 + β t`, `d_push = α + s + ξ`: the identity's right side is
-//!    `(1 + 1_S) Δ + T = Δ + w_m R_n / R_d`;
-//! 6. the claims on `Q` (`PI2.md` §2, §7): `Q`'s sixteen slots of `2^m` are `slot = b_0 + 2 b_1 + 4 limb`
-//!    ([`QUOTIENT_SLOTS`]): `H = x h` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)`, a zero slot `G` at
-//!    `(1, 1)`, for limbs 0..2; at limb code 3 `P`, `q_P`'s two digits and a zero slot `S`, likewise. The identity
-//!    `c_h h(t) + w_m q(t) = Δ + w_m R_n / R_d` (`c_h = d_pull d_push`), times `t`, is the claim at `(u, z_0, z_1, y_0,
-//!    y_1)` whose slot ratios are `a = z_0 / (1 + z_0) = t w_m / c_h` and `b = z_1 / (1 + z_1) = a w_m`: `H + a q_0 + b
-//!    q_1 = t h + a q`, and `G` weighs `a b`, which carries `t² w_m³`. With `H` one slot (degree below `N`) the
-//!    identity at `x = 0` forces `H(0) = 0`, so `h = H / x` has degree below `N - 1` and `Σ_V h = 0`: no claim reads
-//!    the sum. `P(t) = s` and the definition `w_m q_P(t) = s + P_v(t)` (and `S(t) = 0`) are the claim at `(u, ρ, z'_1,
-//!    1, 1)`, `z'_1 / (1 + z'_1) = w_m ρ / (1 + ρ)`: limb code 3 alone, a polynomial of degree 2 in `ρ`;
-//! 7. one inversion of `R_d B · Y_1 Y_2 · w_m · Y_3 · c_h D_n` (nonzero required; `Y_1 = c_h + t w_m`, `Y_2 = c_h +
-//!    t w_m²`, `Y_3 = 1 + ρ (1 + w_m)`, `D_n = B (α + P_v(t) + ξ)`), and the digits' inverses down from `1/w_m`:
-//!    `1/w_l = (1 + w_l) / w_{l+1}`;
+//! 4. the pushes `P_v(t) = v_0 + w_m A / B`, `A / B = Σ_g (N_g / D_g)(E_g(v_{c ⊕ k_g}) + v_0)` over every group (the
+//!    ports' too: their fingerprints are their pushes), accumulated as one fraction;
+//! 5. the public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`;
+//! 6. the claim on `Q` (`docs/night/rlcvp.md` §2): `Q`'s sixteen slots of `2^m` are `slot = b_0 + 2 b_1 + 4 limb`
+//!    ([`QUOTIENT_SLOTS`]): `H = x h'` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)`, a zero slot `G` at
+//!    `(1, 1)`, for limbs 0..2; limb code 3 zero. `h' = h + c(α) L_0` (`L_0 = Z_V / x`, the Lagrange polynomial of `0`)
+//!    sums to zero on `V_m`; the identity `Z_V q = h D + w (α + σ) + (P_v + κ)(α + x)` (`D = (α + x)(α + σ)`) reads
+//!    `c_h h'(t) + w_m q(t) = R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) + (P_v(t) + κ(t))(α + t)` (`c_h = D(t)`), which,
+//!    times `t`, is the claim at `(u, z_0, z_1, y_0, y_1)` whose slot ratios are `a = z_0 / (1 + z_0) = t w_m / c_h` and
+//!    `b = z_1 / (1 + z_1) = a w_m`: `H + a q_0 + b q_1 = t h' + a q`, and `G` weighs `a b`, which carries `t² w_m³`.
+//!    With `H` one slot (degree below `N`) the identity at `x = 0` forces `H(0) = 0`, so `h'` has degree below `N - 1`
+//!    and `Σ_V h' = 0`, that is `Σ_V h = c(α)`: no claim reads the sum;
+//! 7. one inversion of `w_m · Y_1 Y_2 · B C_d · c_h` (nonzero required; `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`),
+//!    and the digits' inverses down from `1/w_m`: `1/w_l = (1 + w_l) / w_{l+1}`;
 //!
-//! and leaves four claims, each a point of a commitment's whole stack (its coordinates past the table's zero:
-//! [`stack_vars`]): `W` at `(ρ, ρ², …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, value `Σ_k eq(ρ⃗, k) a_k`; `Q` at
-//! `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`, `u_l = w_l / (1 + w_l)` (the identity, and `P`, `q_P` by `y_0 y_1`), and at
-//! `(u_0, …, u_{m-1}, ρ, z'_1, 1, 1)` (`P`, `q_P` and `S` alone); the setup (its halves `κ` and `κ + σ`) at `(w_0, …,
-//! w_{m-1}, β)`, value `ξ`.
+//! and leaves three claims, each a point of a commitment's whole stack (its coordinates past the table's zero:
+//! [`stack_vars`]): `W` at `(ρ, ρ², …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, value `Σ_k eq(ρ⃗, k) a_k`; the setup (its halves
+//! `κ` and `κ + σ`) at `(w_0, …, w_{m-1}, ρ)`, value `κ(t) + ρ σ(t)`; `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`,
+//! `u_l = w_l / (1 + w_l)`, the identity's value.
 
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
@@ -48,8 +46,9 @@ use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
-/// The transcript's 16-byte name.
-pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v5";
+/// The transcript's 16-byte name: π2v7's PIOP (`docs/night/rlcvp.md`), on the circuit's rows (D8t's rows of 8,
+/// `docs/night/rd8t.md`; the IV binds the circuit's digest).
+pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v7";
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words).
 pub const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
@@ -71,23 +70,23 @@ pub fn stack_vars(log_n: usize) -> [usize; 3] {
     [log_n.max(least), (log_n + 4).max(least), (log_n + 1).max(least)]
 }
 
-/// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 limb` (`PI2.md` §2). For limbs 0, 1, 2: `H = x h` (one
-/// digit) at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)` (slots `4 l + 1`, `4 l + 2`: contiguous), a zero slot
-/// `G` at `(1, 1)`; at limb code 3, `P` at `(0, 0)`, `q_P`'s two digits at `(1, 0)` and `(0, 1)`, a zero slot `S` at
-/// `(1, 1)`.
+/// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 limb` (`docs/night/rlcvp.md` §2). For limbs 0, 1, 2:
+/// `H = x h'` (one digit) at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)` (slots `4 l + 1`, `4 l + 2`:
+/// contiguous), a zero slot `G` at `(1, 1)`; limb code 3 (slots 12 … 15) zero.
 pub const QUOTIENT_SLOTS: usize = 16;
 
-/// The slot of `H`'s limb `l`, of `q`'s limb `l` digit 0 (digit 1 the next), of `P`, of `q_P`'s digit 0.
+/// The slot of `H`'s limb `l`, of `q`'s limb `l` digit 0 (digit 1 the next).
 pub fn h_slot(l: usize) -> usize {
     4 * l
 }
 pub fn q_slot(l: usize) -> usize {
     1 + 4 * l
 }
-pub const P_SLOT: usize = 12;
-pub const QP_SLOT: usize = 13;
-/// The zero slots: `G`'s three limbs, then `S`.
-pub const EMPTY_SLOTS: [usize; 4] = [3, 7, 11, 15];
+/// The zero slots: `G`'s three limbs, then limb code 3.
+pub const EMPTY_SLOTS: [usize; 7] = [3, 7, 11, 12, 13, 14, 15];
+
+/// π2's claims: `W`'s, the setup's, `Q`'s.
+pub const CLAIMS: usize = 3;
 
 /// A pair as the verifier needs it: its block size `s` and `Z_{U_s}(c_p)`.
 #[derive(Clone, Copy, Debug)]
@@ -107,10 +106,11 @@ pub struct Group {
     pub pairs: Vec<usize>,
 }
 
-/// A port of nonzero value in its role's `Φ`: the row of its hole, and its value `F_J` on the public scalars.
+/// A port of nonzero value, a term `F_J / (α + ω_tag)` of the public side `c(α)`: its outside tag, and its value `F_J`
+/// on the public scalars.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PortTerm {
-    pub row: u32,
+    pub tag: u32,
     pub value: Lin,
 }
 
@@ -128,11 +128,9 @@ pub struct Spec {
     /// `I_p(x) = Z_V(x) / (Ẑ_s(x) + Ẑ_s(c_p))`.
     pub c: Vec<F64>,
     pub reads: Vec<Read>,
-    /// The ports of nonzero value by their role `k` (in the order of the circuit's public terms): `Φ_k(x) = Σ_J F_J
-    /// w_m(x) / (w_r(x) + ω_{y_J})`, which is `F_J` at the hole of row `y_J` (`w_r(ω_i) = ω_{i >> r}`,
-    /// `w_m = w_{m-r} ∘ w_r`, `w_{m-r}' = 1`) and zero at the other rows' (`PI2.md` §1). The ports of value zero (π1's
-    /// zero checks and their padding) are in no `Φ`.
-    pub phi: Vec<(usize, Vec<PortTerm>)>,
+    /// The ports of nonzero value (in the order of the circuit's public terms): the public side's terms. The ports of
+    /// value zero (π1's zero checks and their padding) are in none: their pushes must be zero.
+    pub port_terms: Vec<PortTerm>,
     /// The circuit's public terms (ports), all of them.
     pub ports: usize,
     pub max_gamma: usize,
@@ -160,7 +158,7 @@ impl Spec {
     /// hole, `κ` only at expression slots).
     pub fn of(circuit: &Circuit) -> Self {
         circuit.validate().unwrap_or_else(|e| panic!("the circuit is not valid: {e}"));
-        let (m, r, n) = (circuit.log_n, circuit.log_row, circuit.n());
+        let (m, r) = (circuit.log_n, circuit.log_row);
         let e = coset_constants(r, m - r);
         let pairs: Vec<SpecPair> = circuit
             .pairs
@@ -189,22 +187,15 @@ impl Spec {
                 }),
             }
         }
-        // Each outside tag's hole (the position pushing to it; `validate` makes it a pull-less one).
-        let hole: std::collections::HashMap<u32, usize> =
-            (0..n).filter(|&i| circuit.sigma[i] as usize >= n).map(|i| (circuit.sigma[i], i)).collect();
-        let mut phi: Vec<(usize, Vec<PortTerm>)> = Vec::new();
-        for term in circuit.public.iter().filter(|t| !is_zero(&t.value)) {
-            let at = hole[&term.tag];
-            let (role, row) = (at & ((1 << r) - 1), (at >> r) as u32);
-            let port = PortTerm {
-                row,
-                value: term.value.clone(),
-            };
-            match phi.iter_mut().find(|(k, _)| *k == role) {
-                Some((_, terms)) => terms.push(port),
-                None => phi.push((role, vec![port])),
-            }
-        }
+        let port_terms: Vec<PortTerm> = circuit
+            .public
+            .iter()
+            .filter(|t| !is_zero(&t.value))
+            .map(|t| PortTerm {
+                tag: t.tag,
+                value: t.value.clone(),
+            })
+            .collect();
         Self {
             log_n: m,
             log_row: r,
@@ -213,13 +204,13 @@ impl Spec {
             pull_less: (0..circuit.pairs.len()).filter(|&p| !circuit.pairs[p].pulls).collect(),
             c: normalised_constants(&e),
             reads: circuit.reads.clone(),
-            phi,
+            port_terms,
             ports: circuit.public.len(),
             max_gamma: circuit.max_gamma(),
         }
     }
 
-    /// Scalars the proof sends after the roots: the `2^r` fold values, `ξ = κ(t) + β σ(t)` and `s = P(t)`.
+    /// Scalars the proof sends after the roots: the `2^r` fold values, `σ(t)` and `κ(t)`.
     pub fn values(&self) -> usize {
         (1 << self.log_row) + 2
     }
@@ -230,7 +221,7 @@ impl Spec {
     }
 }
 
-/// What [`reduce`] leaves: the public scalars, `W`'s and `Q`'s commitments, and the four claims, each a point of its
+/// What [`reduce`] leaves: the public scalars, `W`'s and `Q`'s commitments, and the three claims, each a point of its
 /// commitment's whole stack and a value.
 #[derive(Clone, Debug)]
 pub struct Reduced<S> {
@@ -242,10 +233,9 @@ pub struct Reduced<S> {
     /// `W`'s and `Q`'s out-of-domain answers (`crates/pcs_claim`), read after their roots.
     pub oods: [S; 2],
     pub witness: (Vec<S>, S),
-    /// `Q`'s identity (with `P`, `q_P` and `S` weighed by `y_0 y_1`), which also gives `Σ_V h = 0` (`PI2.md` §7).
+    /// `Q`'s identity, which also gives `Σ_V h = c(α)` (`docs/night/rlcvp.md` §3).
     pub quotient: (Vec<S>, S),
-    /// `Q`'s `P`, `q_P` and `S`, combined by `ρ`.
-    pub pushes: (Vec<S>, S),
+    /// The setup's `κ(t) + ρ σ(t)`.
     pub setup: (Vec<S>, S),
 }
 
@@ -256,18 +246,17 @@ pub enum Pi2Stack {
     Witness,
     /// The setup (`κ`, `κ + σ`): its commitment is the contract's constant.
     Setup,
-    /// `Q`, the quotients and the pushes.
+    /// `Q`, the quotient.
     Quotient,
 }
 
 impl<S> Reduced<S> {
-    /// The four claims in the contract's order, each with its stack: `W`, the setup, then `Q`'s identity and pushes.
-    pub fn claims(&self) -> [(Pi2Stack, &(Vec<S>, S)); 4] {
+    /// The three claims in the contract's order, each with its stack: `W`, the setup, then `Q`.
+    pub fn claims(&self) -> [(Pi2Stack, &(Vec<S>, S)); CLAIMS] {
         [
             (Pi2Stack::Witness, &self.witness),
             (Pi2Stack::Setup, &self.setup),
             (Pi2Stack::Quotient, &self.quotient),
-            (Pi2Stack::Quotient, &self.pushes),
         ]
     }
 }
@@ -383,13 +372,13 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // challenges (docs/PCS_CLAIM.md).
     let witness_root = channel.next_root()?;
     let witness_ood = channel.next_scalar()?;
-    let [alpha, beta, gamma] = [(); 3].map(|_| channel.sample());
+    let [alpha, gamma] = [(); 2].map(|_| channel.sample());
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
     let a = channel.next_scalars(1 << r)?;
-    let xi = channel.next_scalar()?;
-    let s = channel.next_scalar()?;
+    let sigma_t = channel.next_scalar()?;
+    let kappa_t = channel.next_scalar()?;
     let rho = channel.sample();
 
     let w = {
@@ -458,105 +447,72 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     };
     let gammas = leanvm_statement::scalar::powers(gamma, spec.max_gamma + 1);
 
-    // `Φ_k(t) / w_m = G_n / G_d = Σ_J F_J / (w_r + ω_{y_J})` for each port role: `N ← N d + D F`, `D ← D d`.
-    let phis: Vec<(usize, S, S)> = {
+    // The public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`: `N ← N d + D F`, `D ← D d`.
+    let (c_num, c_den) = {
         let _phase = enter("pi2: public side (ports)");
-        spec.phi
+        let mut terms = spec
+            .port_terms
             .iter()
-            .map(|(role, terms)| {
-                let mut terms = terms
-                    .iter()
-                    .map(|j| (lin(&j.value, &|c| public[c], &gammas), w[r] + base::<S>(point(j.row as usize))));
-                let (f, d) = terms.next().expect("a port");
-                let (n, d) = terms.fold((f, d), |(n, d), (f, x)| (n * x + d * f, d * x));
-                (*role, n, d)
-            })
-            .collect()
+            .map(|j| (lin(&j.value, &|c| public[c], &gammas), alpha + base::<S>(point(j.tag as usize))));
+        match terms.next() {
+            None => (S::zero(), one),
+            Some((f, d)) => terms.fold((f, d), |(n, d), (f, x)| (n * x + d * f, d * x)),
+        }
     };
 
-    let d_pull = alpha + v0 + beta * t;
-    let d_push = alpha + s + xi;
-    let delta = d_pull + d_push;
-    let w_phi: Vec<(usize, S, S)> = phis.iter().map(|&(k, n, d)| (k, w[m] * n, d)).collect();
-
-    // The internal pushes `A / B = Σ_g (N_g / D_g)(E_g + v_0)` over the pulling groups, one fraction: a group of one
-    // pair adds `X / d` (3 products), a larger one its `N_g X / D_g` (4). The ports' `R_n / R_d = Σ_g (N_g / D_g)(E_g +
-    // Δ + Φ_k)` likewise, `E_g + Δ + Φ_k = ((E_g + Δ) G_d + w_m G_n) / G_d`.
-    let (num, den, r_num, r_den) = {
+    // The pushes `A / B = Σ_g (N_g / D_g)(E_g + v_0)` over every group, one fraction: a group of one pair adds `X / d`
+    // (3 products), a larger one its `N_g X / D_g` (4). `P_v(t) = v_0 + w_m A / B`.
+    let (num, den) = {
         let _phase = enter("pi2: push formulas");
-        let add = |acc: (Option<S>, Option<S>), term: S, denominator: S| match acc {
-            (Some(a), Some(b)) => (Some(a * denominator + b * term), Some(b * denominator)),
-            _ => (Some(term), Some(denominator)),
-        };
-        let none: (Option<S>, Option<S>) = (None, None);
-        let (mut internal, mut ports) = (none, none);
+        let mut acc: (Option<S>, Option<S>) = (None, None);
         for (group, &(numerator, denominator)) in spec.groups.iter().zip(&groups) {
             let e = formula(&group.formula, &|c| cells[c ^ group.role], &gammas);
-            let single = group.pairs.len() == 1;
-            if group.pulls {
-                let value = e + v0;
-                internal = add(internal, if single { value } else { numerator * value }, denominator);
-            } else {
-                let (value, denominator) = match w_phi.iter().find(|(k, _, _)| *k == group.role) {
-                    Some(&(_, n, d)) => ((e + delta) * d + n, denominator * d),
-                    None => (e + delta, denominator),
-                };
-                ports = add(ports, if single { value } else { numerator * value }, denominator);
-            }
+            let value = e + v0;
+            let term = if group.pairs.len() == 1 { value } else { numerator * value };
+            acc = match acc {
+                (Some(a), Some(b)) => (Some(a * denominator + b * term), Some(b * denominator)),
+                _ => (Some(term), Some(denominator)),
+            };
         }
-        (
-            internal.0.unwrap_or(S::zero()),
-            internal.1.unwrap_or(one),
-            ports.0.unwrap_or(S::zero()),
-            ports.1.unwrap_or(one),
-        )
+        (acc.0.unwrap_or(S::zero()), acc.1.unwrap_or(one))
     };
 
     let _phase = enter("pi2: identity and claims");
-    // The copy identity at `t`, `c_h h + w_m q = Δ + w_m R_n / R_d = num1 / R_d`; the definition `w_m q_P = s + v_0 +
-    // w_m A / B = num3 / B`. A slot's weighted value at the position coordinates `u` is `(t / w_m)` times its
-    // polynomial's value at `t` (`Π_{l < m} (1 + w_l)^{-1}` telescopes); the limbs' `(y_0, y_1)` weigh limb `l` by
-    // `scale Y^l` (`Y³` at limb code 3). `Q`'s claims (`PI2.md` §2):
-    // - the identity's, at `(u, z_0, z_1, y_0, y_1)`, slot ratios `a = t w_m / c_h`, `b = a w_m` (`z_0 = t w_m / Y_1`,
-    //   `z_1 = t w_m² / Y_2`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so `1 + z_0 = c_h / Y_1`, `1 + z_1 = c_h /
-    //   Y_2`): `H + a q_0 + b q_1 = t h + a q = (t / c_h) num1 / R_d`, and at limb code 3 `P + a q_P = s + t num3 /
-    //   (c_h B)`; its value `scale t c_h (t num1 B + Y³ R_d (c_h s B + t num3)) / (w_m Y_1 Y_2 R_d B)`;
-    // - the pushes', at `(u, ρ, z'_1, 1, 1)` (`z'_1 = ρ w_m / Y_3`, `Y_3 = 1 + ρ + ρ w_m`: ratios `a' = ρ / (1 + ρ)`,
-    //   `b' = a' w_m`), limb code 3 alone: `P + a' q_P`, value `t (1 + ρ)((1 + ρ) w_m s B + ρ num3) / (w_m² B Y_3)`.
+    // The identity at `t` (`docs/night/rlcvp.md` §2): `c_h h'(t) + w_m q(t) = R`, `R = c(α) (w_m / t) c_h + v_0 (α +
+    // σ(t)) + (P_v(t) + κ(t))(α + t)`, `c_h = (α + t)(α + σ(t))`. Times `t B C_d`: `R t B C_d = num_1 = w_m c_h C_n B +
+    // t C_d (B (v_0 (α + σ(t)) + (v_0 + κ(t))(α + t)) + w_m A (α + t))`. A slot's weighted value at the position
+    // coordinates `u` is `(t / w_m)` times its polynomial's value at `t` (`Π_{l < m} (1 + w_l)^{-1}` telescopes); the
+    // limbs' `(y_0, y_1)` weigh limb `l` by `scale Y^l`. The claim at `(u, z_0, z_1, y_0, y_1)`, slot ratios `a = t w_m
+    // / c_h`, `b = a w_m` (`z_0 = t w_m / Y_1`, `z_1 = t w_m² / Y_2`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so `1 +
+    // z_0 = c_h / Y_1`, `1 + z_1 = c_h / Y_2`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale t² c_h R
+    // / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
     let z = w[m];
-    let c_h = d_pull * d_push;
+    let a_t = alpha + t;
+    let a_s = alpha + sigma_t;
+    let c_h = a_t * a_s;
     let tz = t * z;
     let y1 = c_h + tz;
     let y2 = c_h + tz * z;
-    let y3 = one + rho + rho * z;
-    // `D_n = B (α + P_v(t) + ξ)`, required nonzero with the rest: the pushes' fraction `A / B` whole in the check (the
-    // contract computes `A` and `B` together, not `B`'s factors kept for `A`).
-    let d_n = (alpha + v0 + xi) * den + z * num;
-    let num1 = delta * r_den + z * r_num;
-    let num3 = d_n + d_push * den;
-    // One inversion: of `R_d`, `Y_1`, `Y_2`, `B`, `w_m`, `Y_3`, `c_h` (nonzero: `1 + z_0`, `1 + z_1` are not zero, so the
-    // claim binds `H(t)`) and `D_n`.
-    let p1 = r_den * y1;
+    let num1 = z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + (v0 + kappa_t) * a_t) + z * num * a_t);
+    // One inversion: of `w_m`, `Y_1`, `Y_2`, `B`, `C_d` and `c_h` (nonzero: `1 + z_0`, `1 + z_1` are not zero, so the
+    // claim binds `H(t)`).
+    let p1 = z * y1;
     let p2 = p1 * y2;
     let p3 = p2 * den;
-    let p4 = p3 * z;
-    let p5 = p4 * y3;
-    let cd = c_h * d_n;
-    let all = p5 * cd;
+    let p4 = p3 * c_den;
+    let all = p4 * c_h;
     channel.require_nonzero(all, VerifierError::RecDegenerate)?;
     let inv_all = {
         let _phase = enter("pi2: the inversion");
         inverse(all)
     };
-    let inv_p5 = inv_all * cd;
-    let inv_y3 = inv_p5 * p4;
-    let inv_p4 = inv_p5 * y3;
-    let inv_z = inv_p4 * p3;
-    let inv_p3 = inv_p4 * z;
+    let inv_p4 = inv_all * c_h;
+    let inv_p3 = inv_p4 * c_den;
     let inv_p2 = inv_p3 * den;
     let inv_y2 = inv_p2 * p1;
     let inv_p1 = inv_p2 * y2;
-    let inv_y1 = inv_p1 * r_den;
+    let inv_y1 = inv_p1 * z;
+    let inv_z = inv_p1 * y1;
     // `1/w_l = (1 + w_l) / w_{l+1}` (as `w_{l+1} = w_l (1 + w_l)`), down from `1/w_m`.
     let mut w_invs = vec![S::zero(); m + 1];
     w_invs[m] = inv_z;
@@ -564,17 +520,10 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         w_invs[l] = (one + w[l]) * w_invs[l + 1];
     }
     let ([ey0, ey1], escale) = extension();
-    let c3 = ext::<S>(F192::Y * F192::Y * F192::Y);
     let (y0, y1c, scale) = (ext::<S>(ey0), ext::<S>(ey1), ext::<S>(escale));
     let z0 = tz * inv_y1;
     let z1 = tz * z * inv_y2;
-    let zp1 = rho * z * inv_y3;
-    // The identity's value: `scale t c_h (t num1 B + Y³ R_d (c_h s B + t num3)) / (w_m Y_1 Y_2 R_d B)`.
-    let quotient_value =
-        scale * t * c_h * (t * (num1 * den) + c3 * (r_den * (c_h * (s * den) + t * num3))) * inv_p4;
-    // The pushes': `t (1 + ρ)((1 + ρ) w_m s B + ρ num3) / (w_m² B Y_3)`, `1 / (w_m B Y_3) = R_d Y_1 Y_2 / p_5`.
-    let one_rho = one + rho;
-    let pushes_value = t * one_rho * (one_rho * (z * (s * den)) + rho * num3) * (inv_p5 * p2) * inv_z;
+    let quotient_value = scale * t * c_h * num1 * inv_p4;
 
     // `1/(1 + w_l) = 1/w_l + 1/w_{l+1}`.
     let u: Vec<S> = (0..m).map(|l| one + w_invs[l] + w_invs[l + 1]).collect();
@@ -585,7 +534,6 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         point
     };
     let quotient_point = padded([&u[..], &[z0, z1, y0, y1c]].concat(), qv);
-    let pushes_point = padded([&u[..], &[rho, zp1, one, one]].concat(), qv);
 
     let mut rhos = vec![rho];
     for l in 1..r {
@@ -600,7 +548,8 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         fold.truncate(half);
     }
     let witness_point = padded([&rhos[..], &w[r..m]].concat(), wv);
-    let setup_point = padded([&w[..m], &[beta]].concat(), sv);
+    // The setup's halves `κ`, `κ + σ`: at the last coordinate `ρ`, `κ(t) + ρ σ(t)`.
+    let setup_point = padded([&w[..m], &[rho]].concat(), sv);
     let pair_points = public.iter().map(|&x| leanvm_statement::transcript::pair_point(x)).collect();
     Ok(Reduced {
         pair_points,
@@ -609,8 +558,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         oods: [witness_ood, quotient_ood],
         witness: (witness_point, fold[0]),
         quotient: (quotient_point, quotient_value),
-        pushes: (pushes_point, pushes_value),
-        setup: (setup_point, xi),
+        setup: (setup_point, kappa_t + rho * sigma_t),
     })
 }
 
@@ -658,22 +606,35 @@ mod tests {
         }
     }
 
-    /// `Φ`'s basis (`Spec::phi`): `w_r(ω_i) = ω_{i >> r}`, so `w_m(x) / (w_r(x) + ω_y) = L_y(w_r(x))` with
-    /// `L_y(z) = w_{m-r}(z) / (z + ω_y)`, which is zero on `V_{m-r}` but at `ω_y`; and it is `V_{m-r}`'s Lagrange
-    /// basis (`w_{m-r}' = 1`): the `L_y` sum to one everywhere (the interpolation of the constant one).
+    /// What the claim on `Q` takes of `H = x h'` (`docs/night/rlcvp.md` §2): for any `h` of degree below `N`, its top
+    /// novel coefficient is `Σ_V h`, and `quotient::poly::mul_x` (`x h` without its coefficient `N`) is `x (h + Σ_V h ·
+    /// L_0)`, `L_0 = Z_V / x` the Lagrange polynomial of `0` (`Z_V = w_m`, monic, its linear coefficient one), so that
+    /// `h' = h + Σ_V h · L_0` sums to zero on `V_m` and `h(t) = H(t) / t + Σ_V h · w_m(t) / t`.
     #[test]
-    fn the_ports_lagrange_basis() {
-        let (m, r) = (10, 4);
-        for i in (0..1usize << m).step_by(7) {
-            assert_eq!(chain(point(i), r + 1)[r], point(i >> r), "w_r(ω_i) = ω_(i >> r)");
-            assert!(chain(point(i), m + 1)[m].is_zero());
-        }
-        for x in [beta()[m + 1] + point(5), beta()[m + 2] + point(77), F64(0x1234_5678_9abc_def1)] {
-            let z = chain(x, r + 1)[r];
-            let wz = chain(z, m - r + 1)[m - r];
-            assert_eq!(wz, chain(x, m + 1)[m], "w_m = w_(m-r) ∘ w_r");
-            let sum = (0..1usize << (m - r)).fold(F64::ZERO, |acc, y| acc + wz * (z + point(y)).inv());
-            assert_eq!(sum, F64::ONE, "the Lagrange basis of V_(m-r) sums to one");
+    fn the_sum_is_the_top_coefficient_and_mul_x_drops_it_at_zero() {
+        let m = 6;
+        let n = 1usize << m;
+        let h: Vec<F64> = (0..n as u64).map(|i| F64(i.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ 0x1234)).collect();
+        let sum = h.iter().fold(F64::ZERO, |acc, &x| acc + x);
+        let mut coefficients = h.clone();
+        quotient::ntt::coefficients(&mut coefficients, F64::ZERO);
+        assert_eq!(coefficients[n - 1], sum, "Σ_V h is h's top novel coefficient");
+        let mut big = coefficients.clone();
+        let mut hh = vec![F64::ZERO; n];
+        let top = quotient::poly::mul_x(&coefficients, &mut hh);
+        assert_eq!(top, sum);
+        // `H` on `V_m` and off it: `H(x) = x (h(x) + Σ h · w_m(x) / x) = x h(x) + Σ h · w_m(x)`.
+        big.resize(2 * n, F64::ZERO);
+        let mut hh_big = hh.clone();
+        hh_big.resize(2 * n, F64::ZERO);
+        let offset = beta()[m + 1];
+        let (mut hv, mut hhv) = (big, hh_big);
+        quotient::ntt::values(&mut hv, offset);
+        quotient::ntt::values(&mut hhv, offset);
+        for i in (0..2 * n).step_by(5) {
+            let x = offset + point(i);
+            let zv = chain(x, m + 1)[m];
+            assert_eq!(hhv[i], x * hv[i] + sum * zv, "x h' = x h + Σ h · Z_V at {i}");
         }
     }
 }

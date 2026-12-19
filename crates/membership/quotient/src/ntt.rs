@@ -1715,6 +1715,115 @@ pub fn fill_limbs8(out: [&mut [F64]; 3], f: impl Fn(usize) -> Ex8 + Sync) {
     });
 }
 
+/// [`fill_limbs8`] with eight `K`-values a run made a block of [`FILL8_BLOCK`] runs at a time:
+/// `prepare(first, runs)` writes those of runs `first .. first + runs.len()` into `runs`, and `out[k][8 j + p]` is
+/// limb `k` of `f(j, runs[j - first])`'s lane `p` (a value that takes one inversion a block, Montgomery's trick).
+/// [Added here.]
+pub fn fill_limbs8_prepared(
+    out: [&mut [F64]; 3],
+    prepare: impl Fn(usize, &mut [Kx8]) + Sync,
+    f: impl Fn(usize, Kx8) -> Ex8 + Sync,
+) {
+    let len = out[0].len();
+    assert!(out.iter().all(|o| o.len() == len));
+    let ptrs = out.map(|o| SendPtr(o.as_mut_ptr()));
+    let runs = len.div_ceil(8);
+    parallel::for_each(runs.div_ceil(FILL8_BLOCK), |b| {
+        let first = b * FILL8_BLOCK;
+        let count = FILL8_BLOCK.min(runs - first);
+        let mut prepared = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+        prepare(first, &mut prepared[..count]);
+        for (j, &value) in (first..first + count).zip(&prepared) {
+            let limbs = f(j, value).0;
+            for (ptr, limb) in ptrs.iter().zip(limbs) {
+                // SAFETY: a task writes its own runs of the three outputs, each `len` long.
+                unsafe {
+                    if 8 * j + 8 <= len {
+                        store(ptr.add(8 * j).cast(), limb);
+                    } else {
+                        let row = Kx8(limb).to_row();
+                        std::ptr::copy_nonoverlapping(row.0.as_ptr(), ptr.add(8 * j), len - 8 * j);
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// [`fill_limbs8_prepared`] with two prepared values a run and two sums: `f(j, p, p')` gives the run's value, written
+/// as there, and two terms; returns the sums of the terms over every run and lane. [Added here.]
+pub fn fill_limbs8_sums(
+    out: [&mut [F64]; 3],
+    prepare: impl Fn(usize, &mut [Kx8], &mut [Kx8]) + Sync,
+    f: impl Fn(usize, Kx8, Kx8) -> (Ex8, [Ex8; 2]) + Sync,
+) -> [F192; 2] {
+    let len = out[0].len();
+    assert!(out.iter().all(|o| o.len() == len) && len.is_multiple_of(8));
+    let ptrs = out.map(|o| SendPtr(o.as_mut_ptr()));
+    let runs = len / 8;
+    let blocks = runs.div_ceil(FILL8_BLOCK);
+    let zero = Ex8::splat(F192::ZERO);
+    let mut sums = vec![[zero; 2]; blocks];
+    let sums_ptr = SendPtr(sums.as_mut_ptr());
+    parallel::for_each(blocks, |b| {
+        let first = b * FILL8_BLOCK;
+        let count = FILL8_BLOCK.min(runs - first);
+        let mut prepared = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+        let mut prepared2 = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+        prepare(first, &mut prepared[..count], &mut prepared2[..count]);
+        let mut acc = [zero; 2];
+        for (j, (&p, &p2)) in (first..first + count).zip(prepared.iter().zip(&prepared2)) {
+            let (value, terms) = f(j, p, p2);
+            acc[0] = acc[0] + terms[0];
+            acc[1] = acc[1] + terms[1];
+            for (ptr, limb) in ptrs.iter().zip(value.0) {
+                // SAFETY: a task writes its own runs of the three outputs, each `len` long.
+                unsafe { store(ptr.add(8 * j).cast(), limb) };
+            }
+        }
+        // SAFETY: block `b`'s sums, this task's alone.
+        unsafe { sums_ptr.add(b).write(acc) };
+    });
+    let lanes = |e: Ex8| e.to_array().into_iter().fold(F192::ZERO, |a, x| a + x);
+    let total = sums.iter().fold([zero; 2], |a, s| [a[0] + s[0], a[1] + s[1]]);
+    total.map(lanes)
+}
+
+/// Runs a task of [`fill_limbs8_prepared`] takes.
+pub const FILL8_BLOCK: usize = 128;
+
+/// `scale / x` in every lane of each of `xs`, in place: one inversion of each lane's product (Montgomery's trick),
+/// every lane nonzero. [Added here.]
+pub fn invert_lanes_scaled(xs: &mut [Kx8], scale: Kx8) {
+    // prefix[i] = xs[0] · .. · xs[i - 1].
+    let mut prefix = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+    assert!(xs.len() <= FILL8_BLOCK);
+    let mut acc = Kx8::splat(F64::ONE);
+    for (p, &x) in prefix.iter_mut().zip(xs.iter()) {
+        *p = acc;
+        acc = acc * x;
+    }
+    // `scale / Π xs`, which each step turns into `scale / Π xs[..i]`.
+    // The eight lanes inverted by one inversion too.
+    let lanes = acc.to_row().0;
+    let mut lane_prefix = [F64::ONE; 8];
+    for l in 1..8 {
+        lane_prefix[l] = lane_prefix[l - 1] * lanes[l - 1];
+    }
+    let mut lane_inv = (lane_prefix[7] * lanes[7]).inv();
+    let mut inverses = [F64::ZERO; 8];
+    for l in (0..8).rev() {
+        inverses[l] = lane_inv * lane_prefix[l];
+        lane_inv *= lanes[l];
+    }
+    let mut inv = Kx8::new(inverses) * scale;
+    for (x, &p) in xs.iter_mut().zip(&prefix).rev() {
+        let next = inv * *x;
+        *x = inv * p;
+        inv = next;
+    }
+}
+
 /// `out[k][i]` is limb `k` of `f(i)`, in parallel blocks of `block` entries.
 pub fn fill_limbs(out: [&mut [F64]; 3], block: usize, f: impl Fn(usize) -> F192 + Sync) {
     let len = out[0].len();

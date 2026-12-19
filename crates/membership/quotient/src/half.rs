@@ -2,17 +2,19 @@
 //! The pole condition of v5z, the half-domain membership proof whose gate and pins are merged into the quotient with
 //! the fixed constant `Y^3` (`docs/membership/V5Z_POLES.md`, `docs/membership/V5.md`).
 //!
-//! **Labels.** Cell `c` of a domain of `n = 2^m` cells sits at position `c >> 1` of the column `ũ` (`c` even) or `ṽ`
-//! (`c` odd) over `T' = span(β_0 .. β_{m-2})`, and its label is [`label`]`(c) = point(c >> 1) + (c & 1) γ`, `γ =
-//! β_{m-1}`: a bijection of the cells onto `span(β_0 .. β_{m-1})`. Row `r`'s cells `X, Y, C, V` (`4r .. 4r + 3`) are
-//! `ũ(y)`, `ṽ(y)`, `ũ(y + 1)`, `ṽ(y + 1)` at `y = point(2r) ∈ R' = span(β_1 .. β_{m-2})`.
+//! **Labels** (v5c, `docs/night/mgas.md`). Cell `c` of a domain of `n = 2^m` cells sits at position `c >> 1` of the
+//! column `ũ` or `ṽ` ([`column`]) over `T' = span(β_0 .. β_{m-2})`, and its label is
+//! [`label`]`(c) = point(c >> 1) + column(c) γ`, `γ = β_{m-1}`: a bijection of the cells onto
+//! `span(β_0 .. β_{m-1})`. Row `r`'s cells `X, Y, C, V` (`4r .. 4r + 3`) are `ũ(y)`, `ṽ(y)`, `ṽ(y + 1)`, `ũ(y + 1)`
+//! at `y = point(2r) ∈ R' = span(β_1 .. β_{m-2})`. The copy argument pairs, at each point `y` of `T'`, the cells
+//! `ũ(y)` and `ṽ(y + 1)`: a row's `X` and `C` (the gate's product) at its own point.
 //!
 //! **The errors' part.** On `T'` the identity forces `Σ_{T'} h = A(α) + Y^3 B(α)`, with
 //!
-//!   `B(α) = Σ_r Z_{R'}(1) G_r / [D(X_r) D(Y_r)] + Σ_p (Z'/Z_{P'})(p) (ũ(p) + v(p)) / D(p)`,
+//!   `B(α) = Σ_r Z_{R'}(1) G_r / [D(X_r) D(C_r)] + Σ_p (Z'/Z_{P'})(p) (ũ(p) + v(p)) / D(p)`,
 //!
 //! `D(c) = (α + ℓ(c))(α + ℓ(σ c))`, `G_r` row `r`'s gate error, `p` the pinned cells. Each error term **owns**
-//! the edges `c → σ c` of the cells in its denominator: a row's term its `X` and `Y` cells' edges, a pin's its cell's
+//! the edges `c → σ c` of the cells in its denominator: a row's term its `X` and `C` cells' edges, a pin's its cell's
 //! ([`owner`]). **Lemma** (`V5Z_POLES.md` §2): if at some cell exactly one term whose error is not yet known to be
 //! zero owns one of the cell's two edges (in and out), that term's top coefficient at the cell's label is its error
 //! times a nonzero constant, and nothing else has a pole there, so `B ≡ 0` forces that error to zero. [`peel`] applies
@@ -21,16 +23,27 @@
 
 use primitives::field::F64;
 
-use crate::circuit::{Circuit, PUBLIC_ROWS, anchor_cell};
+use crate::circuit::{Circuit, PUBLIC_ROWS, pinned_cell};
 use crate::domain::point;
 
-/// The index of cell `cell`'s label among `cells` cells: `(cell >> 1) | (cell & 1) << (m - 1)`, `cells = 2^m`.
-pub fn label_index(cell: usize, cells: usize) -> usize {
-    debug_assert!(cells.is_power_of_two() && cell < cells);
-    (cell >> 1) | ((cell & 1) * (cells >> 1))
+/// The column of cell `cell`: `0` (`ũ`) for roles `X, V`, `1` (`ṽ`) for roles `Y, C`.
+pub const fn column(cell: usize) -> usize {
+    (cell ^ (cell >> 1)) & 1
 }
 
-/// Cell `cell`'s label: `point(cell >> 1)`, plus `γ = β_{m-1}` for a `ṽ`-cell (odd `cell`).
+/// The cell at position `position` of column `column` (the inverse of [`label_index`]): row `position >> 1`, role
+/// `X, Y` at an even position (`ũ`, `ṽ`), `V, C` at an odd one.
+pub const fn cell_at(position: usize, column: usize) -> usize {
+    2 * position + (column ^ (position & 1))
+}
+
+/// The index of cell `cell`'s label among `cells` cells: `(cell >> 1) | column(cell) << (m - 1)`, `cells = 2^m`.
+pub fn label_index(cell: usize, cells: usize) -> usize {
+    debug_assert!(cells.is_power_of_two() && cell < cells);
+    (cell >> 1) | (column(cell) * (cells >> 1))
+}
+
+/// Cell `cell`'s label: `point(cell >> 1)`, plus `γ = β_{m-1}` for a `ṽ`-cell (roles `Y`, `C`).
 pub fn label(cell: usize, cells: usize) -> F64 {
     point(label_index(cell, cells))
 }
@@ -42,19 +55,20 @@ pub enum Term {
     Pin(usize),
 }
 
-/// The cells whose edges `c → σ c` a term owns: a row's `X` and `Y` cells, a pin's cell.
+/// The cells whose edges `c → σ c` a term owns: a row's `X` and `C` cells (the copy slot at its point `y`:
+/// `ũ(y)`, `ṽ(y + 1)`), a pin's cell.
 pub fn edges(term: Term) -> Vec<usize> {
     match term {
-        Term::Gate(r) => vec![4 * r, 4 * r + 1],
-        Term::Pin(k) => vec![anchor_cell(k)],
+        Term::Gate(r) => vec![4 * r, 4 * r + 2],
+        Term::Pin(k) => vec![pinned_cell(k)],
     }
 }
 
-/// The term owning the edge out of `cell`, if any, for the pins [`anchor_cell`]`(0 .. PUBLIC_ROWS)`.
+/// The term owning the edge out of `cell`, if any, for the pins [`pinned_cell`]`(0 .. PUBLIC_ROWS)`.
 pub fn owner(cell: usize) -> Option<Term> {
     match cell % 4 {
-        0 | 1 => Some(Term::Gate(cell / 4)),
-        2 if cell / 4 < PUBLIC_ROWS => Some(Term::Pin(cell / 4)),
+        0 | 2 => Some(Term::Gate(cell / 4)),
+        3 if cell / 4 < PUBLIC_ROWS => Some(Term::Pin(cell / 4)),
         _ => None,
     }
 }
@@ -87,7 +101,7 @@ fn term_id(term: Term, rows: usize) -> usize {
 }
 
 /// The lemma applied until nothing changes, on the wiring `sigma` (cell `4 r + role`, roles `X, Y, C, V`; the pins
-/// [`anchor_cell`]`(0 .. PUBLIC_ROWS)`). A cell whose edges (from its predecessor, to its successor) have exactly one
+/// [`pinned_cell`]`(0 .. PUBLIC_ROWS)`). A cell whose edges (from its predecessor, to its successor) have exactly one
 /// owner not yet resolved resolves it; resolving a term re-examines the ends of its edges.
 pub fn peel(sigma: &[u32]) -> Peeling {
     let cells = sigma.len();
@@ -182,7 +196,7 @@ pub fn seeded(sigma: &[u32]) -> usize {
 }
 
 /// The labels where `B` may have a double pole: the cells whose two edges (in and out) one term owns, a fixed point
-/// of a row's `X` or `Y` cell included. The common denominator of `Σ_{T'} h` has degree at most `cells` plus this.
+/// of a row's `X` or `C` cell included. The common denominator of `Σ_{T'} h` has degree at most `cells` plus this.
 pub fn double_poles(sigma: &[u32]) -> usize {
     let mut pred = vec![0u32; sigma.len()];
     for (c, &s) in sigma.iter().enumerate() {
@@ -260,8 +274,8 @@ mod tests {
             .collect()
     }
 
-    /// The labels are a bijection of the cells onto `span(β_0 .. β_{m-1})`; a row's cells
-    /// are `y, y + γ, y + 1, y + 1 + γ`.
+    /// The labels are a bijection of the cells onto `span(β_0 .. β_{m-1})`; a row's cells `X, Y, C, V`
+    /// are `y, y + γ, y + 1 + γ, y + 1`; [`cell_at`] inverts the placement.
     #[test]
     fn labels_are_a_bijection() {
         let cells = 1 << 12;
@@ -270,13 +284,13 @@ mod tests {
             let i = label_index(c, cells);
             assert!(!seen[i]);
             seen[i] = true;
-            assert_eq!(i, (c >> 1) | ((c & 1) << 11));
+            assert_eq!(cell_at(i & (cells / 2 - 1), i >> 11), c);
         }
         let gamma = point(cells / 2);
         for r in 0..cells / 4 {
             let y = point(2 * r);
             let l: [F64; 4] = std::array::from_fn(|role| label(4 * r + role, cells));
-            assert_eq!(l, [y, y + gamma, y + F64::ONE, y + F64::ONE + gamma]);
+            assert_eq!(l, [y, y + gamma, y + F64::ONE + gamma, y + F64::ONE]);
         }
     }
 
@@ -298,14 +312,14 @@ mod tests {
         }
     }
 
-    /// A wiring that fails: two rows `r, s` with `X_r ↔ X_s` and `Y_r ↔ Y_s` as 2-cycles. Their two terms have the
+    /// A wiring that fails: two rows `r, s` with `X_r ↔ X_s` and `C_r ↔ C_s` as 2-cycles. Their two terms have the
     /// same denominator, so equal errors cancel in `B` for every `α`; [`peel`] and [`seeded`] both reject it.
     #[test]
     fn a_closed_pair_of_rows_cancels() {
         let circuit = small();
         let mut sigma = padded_sigma(&circuit);
         let (r, s) = (circuit.used_rows, circuit.used_rows + 1); // two padding rows: all four cells fixed points
-        for (a, b) in [(4 * r, 4 * s), (4 * r + 1, 4 * s + 1)] {
+        for (a, b) in [(4 * r, 4 * s), (4 * r + 2, 4 * s + 2)] {
             sigma[a] = b as u32;
             sigma[b] = a as u32;
         }
@@ -340,17 +354,17 @@ mod tests {
             .filter(|&c| padded[c] as usize == c)
             .count();
         assert_eq!(fixed, 4 * ((1 << LOG_ROWS) - circuit.used_rows));
-        // V5.md §6's variant: a padding row's two `ṽ`-cells (`Y`, `V`) swapped by the wiring.
+        // V5.md §6's variant: a padding row's two `ṽ`-cells (`Y`, `C` in v5c's placement) swapped by the wiring.
         let mut swapped = padded.clone();
         for r in circuit.used_rows..1 << LOG_ROWS {
-            swapped[4 * r + 1] = 4 * r as u32 + 3;
-            swapped[4 * r + 3] = 4 * r as u32 + 1;
+            swapped[4 * r + 1] = 4 * r as u32 + 2;
+            swapped[4 * r + 2] = 4 * r as u32 + 1;
         }
         let mut rng = StdRng::seed_from_u64(0x5D);
         for (name, sigma) in [
             ("its own wiring", &circuit.sigma),
             ("padding layout", &padded),
-            ("padding, Y <-> V", &swapped),
+            ("padding, Y <-> C", &swapped),
         ] {
             let p = peel(sigma);
             let unseeded = seeded(sigma);
