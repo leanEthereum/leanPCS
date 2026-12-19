@@ -1675,7 +1675,23 @@ fn transpose_tile<'a>(buf: &mut [F64], n_lanes: usize, rows: usize, lane: impl F
     } else {
         0
     };
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx512f")))]
+    // On AVX2, four lanes by four rows at a time. [Added here.]
+    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
+    let lanes_done = if rows.is_multiple_of(4) {
+        let groups = n_lanes / 4;
+        for b0 in (0..groups).map(|g| 4 * g) {
+            let runs: [&[F64]; 4] = std::array::from_fn(|k| &lane(b0 + 3 - k)[..rows]);
+            for x0 in (0..rows).step_by(4) {
+                // SAFETY: the cfg enables avx2; every run holds `rows` words, and row `x0 + j` of `buf` the four
+                // words from `n_lanes - 4 - b0`.
+                unsafe { transpose_4x4(&runs, x0, &mut buf[x0 * n_lanes + n_lanes - 4 - b0..], n_lanes) };
+            }
+        }
+        4 * groups
+    } else {
+        0
+    };
+    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2")))]
     let lanes_done = 0;
     for x0 in (0..rows).step_by(CHUNK) {
         let n = CHUNK.min(rows - x0);
@@ -1685,6 +1701,36 @@ fn transpose_tile<'a>(buf: &mut [F64], n_lanes: usize, rows: usize, lane: impl F
             for (slot, &word) in out[n_lanes - 1 - b..].iter_mut().step_by(n_lanes).zip(src) {
                 *slot = word;
             }
+        }
+    }
+}
+
+/// Words `x0 .. x0 + 4` of the four runs, transposed: row `j` (`runs[k][x0 + j]` for `k < 4`) to
+/// `out[j * stride ..][..4]`. [Added here: [`transpose_8x8`] at AVX2's width.]
+///
+/// # Safety
+///
+/// The cfg enables avx2, every run holds the four words, and `out` the four rows (as for [`transpose_8x8`]).
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
+#[inline(always)]
+unsafe fn transpose_4x4(runs: &[&[F64]; 4], x0: usize, out: &mut [F64], stride: usize) {
+    use core::arch::x86_64::*;
+    debug_assert!(out.len() >= 3 * stride + 4 && runs.iter().all(|r| r.len() >= x0 + 4));
+    // SAFETY: the caller vouches for the bounds and the features.
+    unsafe {
+        let r: [__m256i; 4] = std::array::from_fn(|k| _mm256_loadu_si256(runs[k].as_ptr().add(x0).cast()));
+        let t0 = _mm256_unpacklo_epi64(r[0], r[1]);
+        let t1 = _mm256_unpackhi_epi64(r[0], r[1]);
+        let t2 = _mm256_unpacklo_epi64(r[2], r[3]);
+        let t3 = _mm256_unpackhi_epi64(r[2], r[3]);
+        let rows = [
+            _mm256_permute2x128_si256::<0x20>(t0, t2),
+            _mm256_permute2x128_si256::<0x20>(t1, t3),
+            _mm256_permute2x128_si256::<0x31>(t0, t2),
+            _mm256_permute2x128_si256::<0x31>(t1, t3),
+        ];
+        for (j, row) in rows.into_iter().enumerate() {
+            _mm256_storeu_si256(out.as_mut_ptr().add(j * stride).cast(), row);
         }
     }
 }
