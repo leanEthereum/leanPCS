@@ -1,12 +1,12 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from this repository's `formal/Kc3Circuit/Kc3CircuitTest/Dump.lean`, for v5z's padded wiring.
+-- Adapted from this repository's `formal/Kc3Circuit/Kc3CircuitTest/Dump.lean`, for v5c's padded wiring.
 import Kc5Circuit.Padded
 import Kc5Circuit.Labels
 
 /-!
-# The differential test of v5z's wiring against the Rust's
+# The differential test of v5c's wiring against the Rust's
 
-`lake exe kc5-dump-circuit OUT` writes `Kc5Circuit.paddedSigma (PcsQuotient.membership 22)` (the wiring
+`lake exe kc5-dump-circuit OUT` writes `Kc5Circuit.paddedSigma` (v5c's padded wiring of the deployed circuit, the wiring
 `Kc5Circuit` proves its theorems about) and `Kc5Circuit.labelIndex` of every cell, in the format of
 `crates/membership/quotient/examples/dump_v5z_circuit.rs` (little-endian `u32`s: the number of rows, the rows used,
 the number of cells; the padded σ; the label indices). The two files must have the same SHA-256; the rows used must
@@ -27,7 +27,7 @@ def pushU32 (b : ByteArray) (x : Nat) : ByteArray :=
 def main (args : List String) : IO Unit := do
   let some path := args.head? | throw (IO.userError "usage: kc5-dump-circuit OUT")
   let c := membership 22
-  let sigma := Kc5Circuit.paddedSigma c
+  let sigma := Kc5Circuit.paddedSigma
   let cells := 4 * c.rows.size
   IO.println s!"rows {c.rows.size} used {c.usedRows} cells {cells} sigma {sigma.size}"
   let mut buf := ByteArray.emptyWithCapacity (4 * (3 + 2 * cells))
