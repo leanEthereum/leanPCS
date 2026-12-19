@@ -744,15 +744,13 @@ fn quotient_on_extension(
     // their `B` coefficients `κ_B`, `κ_B + σ_B`, and the subset sums are their own inverse.
     let sk_again = setup.memory == Memory::Low;
     let sk_clock = Instant::now();
+    // The second column is `σ + κ`'s (the words' second half's subset sums): `σ`'s values are its values plus `κ`'s,
+    // added where the numerators read them rather than in a pass over `σ`'s coefficients.
     let sk_novel: Vec<Vec<F64>> = if sk_again {
         let mut cols = ntt::subset_sums_of_cols(&[&setup.words[..n], &setup.words[n..2 * n]]);
         let kappa_novel = cols.remove(0);
-        let mut sigma_novel = cols.remove(0);
-        const RUN: usize = 1 << 14;
-        parallel::chunks_mut(&mut sigma_novel, RUN, |c, run| {
-            run.iter_mut().zip(&kappa_novel[c * RUN..]).for_each(|(x, &k)| *x += k)
-        });
-        vec![sigma_novel, kappa_novel]
+        let sigma_kappa_novel = cols.remove(0);
+        vec![sigma_kappa_novel, kappa_novel]
     } else {
         Vec::new()
     };
@@ -776,7 +774,7 @@ fn quotient_on_extension(
         let [wd, h0d, h1d, h2d, pd] = &on_coset[..5] else {
             unreachable!("five columns")
         };
-        // `σ` and `κ` on the coset, by the index in it.
+        // `σ` (with `Memory::Low`, `σ + κ`) and `κ` on the coset, by the index in it.
         let (sd, kd): (&[F64], &[F64]) = if sk_again {
             (&on_coset[5], &on_coset[6])
         } else {
@@ -877,7 +875,10 @@ fn quotient_on_extension(
                 let q_p = (p + p_v) * Kx8::splat(zv_inv[coset]);
                 op[8 * j..8 * j + 8].copy_from_slice(&q_p.to_row().0);
                 let d_pull = alpha8 + Ex8::from_k(w) + beta_start + beta_low[j];
-                let d_push = alpha8 + Ex8::from_k(p + Kx8::load(&kd[at..])) + beta8.mul_k(Kx8::load(&sd[at..]));
+                let kappa = Kx8::load(&kd[at..]);
+                // With `Memory::Low`, `sd` is `σ + κ`'s values.
+                let sigma = if sk_again { Kx8::load(&sd[at..]) + kappa } else { Kx8::load(&sd[at..]) };
+                let d_push = alpha8 + Ex8::from_k(p + kappa) + beta8.mul_k(sigma);
                 let h = Ex8::from_limbs([Kx8::load(&hd[0][at..]), Kx8::load(&hd[1][at..]), Kx8::load(&hd[2][at..])]);
                 // `h d_pull d_push + (1 + 1_S)(d_push + d_pull) + T`.
                 let num = h * d_pull * d_push + (d_push + d_pull).mul_k(one8 + one_s) + t_ports;
