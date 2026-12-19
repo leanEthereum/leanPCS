@@ -176,11 +176,14 @@ Every formula has degree ≤ 2 and coefficients 1 (the witness plan's bit progra
 
 ## 4. What was not done, and next
 
-- **Rows of 4** (4 fold values instead of 8: −96 B, −6,144 gas at the floor): a χ row needs its five
-  `b` in one row and a θ column its five `A`, so rows of 4 need forwards or partial sums again, more than the 3.43
-  positions a state bit and round that `2^24` leaves (D8t: 3.2). So `N = 2^25`: π2's proof and openings twice, `Q`'s
-  stack `2^29` words. Not built: against the user's order (gas, then prover time) it is a −11% gas for about +1.5 s
-  (AVX-512) / +3 s (AVX2) and twice π2's memory; worth deciding with the user.
+- **Rows of 4** (4 fold values instead of 8: −96 B, −6,144 gas at the floor, the floor still binding): a χ row
+  needs `b_x … b_(x+2)` in one row and a θ column its five `A`, so rows of 4 bring back forwards and partial sums. A
+  sketch (estimate, not built): χ outputs two a row (`b_0 … b_3 → χ_0, χ_1`; `b_2, b_3, b_4, b_0 → χ_2, χ_3`;
+  `b_4, b_0, b_1 → χ_4`), 12 positions for 5 bits; θ as two partial-sum rows and two `b` rows a column (`A_0, A_1, A_2,
+  D → b_0, b_1, b_2` and `D` forwarded; `A_3, A_4, D → b_3, b_4`) plus a D unit, about 18 positions for 5 bits: about
+  6 positions a state bit and round against D8t's 3.2 and the 3.43 that `2^24` leaves. So `N = 2^25` (about 29M of
+  33.5M): π2's proof and openings and `Q`'s stack (`2^29` words) doubled, about +1.5 s on AVX-512 and +3 s on AVX2,
+  π2's memory doubled. Not built: −11% gas for that is the user's call.
 - **Execution** no longer matters while the floor binds by 10K: the aligned regions (fable-ideas §5) are moot.
 - **Composes with LC-VP** (`rlcvp`, π2's copy argument: `s` and one claim on `Q` fewer): its change is in the PIOP, D8t's
   in the circuit; together `64 · (377 + 241) + 11,000 = 50,552` (estimate), the floor still binding (standard about

@@ -11,6 +11,10 @@ draft's PCS claims (§2, §8), the copy argument's sum forced by `Q`'s layout ra
 π1-rec4 on version 1 (§10). Numbers are **measured** unless marked
 modelled; superseded versions (π2v1, π2v2 before the PCS claims) are in `docs/HISTORY.md`, "leanVM".
 
+**Night branch (2026-12-19): D8t.** π2's circuit is in rows of 8 (`r = 3`, [`docs/night/rd8t.md`](../../night/rd8t.md)):
+the same PIOP, 8 fold values, transcript `leanvm-rec-pi2d8`; 401 B of calldata, 22,715 execution, 55,648 gas. The
+figures below are D16v's (`r = 4`).
+
 **On leanPCS (2026-12-18)**: the same PIOP on leanPCS's commitments and claims, transcript `leanvm-rec-pi2v5` and IV
 tag `leanvm-rec-iv-v4` (40-byte roots absorbed whole; five-limb ports `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)` for
 π1's `K320` payloads and roots). What changed: [`LEANPCS.md`](LEANPCS.md). §0 gives the current figures; figures marked
