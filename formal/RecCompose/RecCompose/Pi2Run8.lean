@@ -1,28 +1,28 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. π2v8's verifier is `formal/RecStatement`'s
--- (`RecStatement/Verifier8.lean`: `reduceWith8`, `runWith8`, `run8`); `Pi2Run7.lean` for π2v8.
+-- (`RecStatement/Verifier8.lean`: `reduceWith8`, `runWith8`, `run8`); `Pi2Run7.lean` ported.
 import RecCompose.Pi2Run
 import RecStatement.Verifier8
 
 /-!
 # π2v8's run: its public data and its success do not depend on the hashes
 
-`Pi2Run.lean` for `RecStatement.runWith8`: over any lawful monad and any permutation `F`, at any IV, it succeeds
+`Pi2Run7.lean` for `RecStatement.runWith8` (the stream: `pi2Bytes8` bytes, the public reads, `W`'s and `Q`'s roots and
+out-of-domain answers, the `2^r` fold values and `σ'` only; the verifier computes `κ(t)`). Originally: over any lawful monad and any permutation `F`, at any IV, it succeeds
 exactly when the stream has `pi2Bytes8 s.spec7.spec` bytes (the same layout as π2v4's: the public reads, `W`'s and `Q`'s roots
-and out-of-domain answers, the `2^r` fold values, then `σ'`; only two challenges `α, γ` are sampled before
+and out-of-domain answers, the `2^r` fold values, then `κ'` and `σ'`; only two challenges `α, γ` are sampled before
 `Q`'s commitment, none read), and then its public scalars are `pi2Pubs s.spec7.spec input frameAt stream` and its pair points
 theirs (`runWith8_post`).
 -/
 
 set_option linter.unusedSectionVars false
 
-/-- **The stream π2v8 reads, in bytes**: `pi2Bytes`'s minus the `24` of `κ'` (the `2^logRow` fold values and `σ'` after `Q`'s
-commitment). -/
-def pi2Bytes8 (s : RecStatement.Spec) : ℕ :=
-  (s.reads.map RecStatement.Read.bytes).sum + (32 + (24 + (32 + (24 + (24 * 2 ^ s.logRow + 24)))))
-
 namespace RecCompose
 
 open UniStatement LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+
+/-- **The bytes π2v8's verifier reads**: the public reads, `W`'s and `Q`'s roots, the `2^r` fold values and `σ'`. -/
+def pi2Bytes8 (s : RecStatement.Spec) : ℕ :=
+  (s.reads.map RecStatement.Read.bytes).sum + (32 + (24 + (32 + (24 + (24 * 2 ^ s.logRow + 24)))))
 
 section Generic
 

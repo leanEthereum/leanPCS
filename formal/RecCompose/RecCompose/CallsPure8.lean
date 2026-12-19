@@ -3,7 +3,6 @@
 -- `recSoundnessExperiment8`; `RecStatement/Security.lean`: `pcsOpenWords`, `contractPi1Openings`); the port of
 -- `CallsPure.lean` to π2v8.
 import RecCompose.Pi2Run8
-import RecCompose.CallsPure7
 import RecCompose.CallsPure
 import RecCompose.Part1
 import RecCompose.Part2
@@ -39,6 +38,10 @@ def DeclaredClaims8 (D : RecDeployment) : Prop :=
 /-- **`DeclaredGood` for π2v8**: on every outcome of `recSoundnessExperiment8`, `CallsGood`. -/
 def DeclaredGood8 (D : RecDeployment) : Prop :=
   ∀ (A : RecAdversary), ∀ z ∈ support (recSoundnessExperiment8 D A), CallsGood z
+
+theorem pcsCalls7_length (c : Circuit) (pi1 : List (List CallWord)) (sr : List UInt8) (so : E)
+    (stream : Array UInt8) (r : Reduced7) : (pcsCalls7 c pi1 sr so stream r).length = pi1.length + 3 := by
+  simp [pcsCalls7]
 
 section Generic
 
