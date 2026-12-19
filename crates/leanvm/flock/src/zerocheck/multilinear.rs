@@ -528,6 +528,21 @@ pub fn bit_round_pair_bytes(bits: PackedWitness<'_>, weights: &[F192; 8], r_eq: 
             second: [[sums[4], sums[1], sums[3]], [sums[5], sums[6], sums[7]]],
         };
     }
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "gfni",
+        target_feature = "vpclmulqdq",
+        not(all(target_feature = "avx512f", target_feature = "avx512bw", target_feature = "avx512vbmi"))
+    ))]
+    if lo_size.is_multiple_of(8) {
+        let sums = bytes_gfni_avx2::sums(bits, weights, &eq_lo, &eq_hi, (quad_in_block_mask, live_quads));
+        let split_v = |v0: F192, v1: F192| v0 + r_v * (v0 + v1);
+        return RoundPair {
+            first: (split_v(sums[0], sums[1]), split_v(sums[2], sums[3])),
+            second: [[sums[4], sums[1], sums[3]], [sums[5], sums[6], sums[7]]],
+        };
+    }
     // The passes below read `a`, `b` whole: made, with `derive`.
     let made = bits.materialize();
     let bits = bits.whole(&made);
@@ -1002,6 +1017,217 @@ mod bytes_gfni {
                 let mut sum = [[zero; 2]; 3];
                 mul_acc(&mut sum, w_c, &r[j]);
                 out[k] += reduce(&sum);
+            }
+            out
+        }
+    }
+}
+
+/// [`bytes_gfni`] on AVX2 with GFNI (this repository's addition): the same GF(2) matrix products, `M_k[s, t] =
+/// Σ_quad eq(quad) x_s y_t` as 24 `gf2p8affine`s a slot and a group of eight quads, on 256-bit registers (two a
+/// slot's 64 pairs `(s, t)`), the accumulators a quarter of the 24 output bytes at a time (12 of 16 registers);
+/// the 64 sums of a slot then weighed by `w_s w_t`, four products at a time. The same sums, in other groupings.
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "avx2",
+    target_feature = "gfni",
+    target_feature = "vpclmulqdq",
+    not(all(target_feature = "avx512f", target_feature = "avx512bw", target_feature = "avx512vbmi"))
+))]
+mod bytes_gfni_avx2 {
+    use super::PackedWitness;
+    use core::arch::x86_64::*;
+    use primitives::field::{F192, F192Unreduced};
+
+    /// The most groups of eight quads a task takes (`2^EQ_LO_VARS` quads).
+    const MAX_GROUPS: usize = (1 << super::EQ_LO_VARS) / 8;
+
+    /// The 8×8 bit transpose: bit `i` of byte `b` of the result is bit `b` of byte `i` of `a`.
+    fn transpose_bits(a: u64) -> u64 {
+        let mut t = 0u64;
+        for i in 0..8 {
+            for b in 0..8 {
+                t |= (a >> (8 * i + b) & 1) << (8 * b + i);
+            }
+        }
+        t
+    }
+
+    /// The eight sums `Σ_quad eq(quad) s_k(quad)`, by task `hi` of `eq_lo.len()` quads, times `eq_hi[hi]`, summed.
+    pub fn sums(
+        bits: PackedWitness<'_>,
+        weights: &[F192; 8],
+        eq_lo: &[F192],
+        eq_hi: &[F192],
+        (mask, live_quads): (usize, usize),
+    ) -> [F192; 8] {
+        let lo_size = eq_lo.len();
+        let groups = lo_size / 8;
+        assert!(lo_size.is_multiple_of(8) && groups <= MAX_GROUPS);
+        assert!(bits.len() >= 4 * lo_size * eq_hi.len());
+        // Group `g`'s eight eq values as 24 bit matrices (as `bytes_gfni`'s): matrix `J` maps a byte whose bit `j` is
+        // quad `7 - j`'s bit to byte `J` of the sum of the eq values of the quads whose bit is set.
+        let matrices: Vec<u64> = (0..groups)
+            .flat_map(|g| {
+                let eq = &eq_lo[8 * g..8 * g + 8];
+                (0..24).map(move |j| {
+                    let byte = |e: F192| ([e.c0, e.c1, e.c2][j / 8] >> (8 * (j % 8))) & 0xff;
+                    let a = (0..8).fold(0u64, |acc, i| acc | byte(eq[i]) << (8 * i));
+                    transpose_bits(a).reverse_bits()
+                })
+            })
+            .collect();
+        // Pair `8 s + t` of a slot weighs `w_s w_t`; the C rows `w_s`.
+        let w_pairs: [F192; 64] = std::array::from_fn(|r| weights[r / 8] * weights[r % 8]);
+        parallel::map_reduce(
+            eq_hi.len(),
+            || [F192::ZERO; 8],
+            // Task `hi` reads its own quads (made, with `derive`).
+            |hi| {
+                bits.range(4 * hi * lo_size, 4 * lo_size, |local| {
+                    // SAFETY: the target features are enabled at compile time; the task's quads are `local`.
+                    unsafe { task(local, &matrices, &w_pairs, weights, hi, lo_size, (mask, live_quads)) }
+                })
+                .map(|s| eq_hi[hi] * s)
+            },
+            |x, y| std::array::from_fn(|i| x[i] + y[i]),
+        )
+    }
+
+    /// `Σ_r w[r] v[r]` of `n` (a multiple of 4) values, reduced.
+    fn weigh(w: &[F192], v: &[F192]) -> F192 {
+        let mut acc = F192Unreduced::ZERO;
+        for (w, v) in w.chunks_exact(4).zip(v.chunks_exact(4)) {
+            let p = primitives::field::mul_unreduced4(w.try_into().expect("4"), v.try_into().expect("4"));
+            acc ^= p[0] ^ p[1] ^ p[2] ^ p[3];
+        }
+        acc.reduce()
+    }
+
+    /// The `F192` of byte `r` of the 24 byte-sliced accumulators (byte `J` of the value in `acc[J]`), `r < 32`.
+    #[inline(always)]
+    fn value(acc: &[[u8; 32]; 24], r: usize) -> F192 {
+        let limb = |l: usize| (0..8).fold(0u64, |x, p| x | u64::from(acc[8 * l + p][r]) << (8 * p));
+        F192::new(limb(0), limb(1), limb(2))
+    }
+
+    /// One task's eight sums, unscaled by its `eq_hi`.
+    ///
+    /// # Safety
+    /// The target features are enabled; `a`, `b`, `c` are the quads `hi lo_size..(hi + 1) lo_size`.
+    #[allow(clippy::needless_range_loop)]
+    unsafe fn task(
+        [a, b, c]: [&[u8]; 3],
+        matrices: &[u64],
+        w_pairs: &[F192; 64],
+        weights: &[F192; 8],
+        hi: usize,
+        lo_size: usize,
+        (mask, live_quads): (usize, usize),
+    ) -> [F192; 8] {
+        // SAFETY: the caller's.
+        unsafe {
+            // Per live group: its slots' transposed `a` bytes (byte `s` = bit `s` of the eight quads, quad `7 - j` at
+            // bit `j`, dead quads cleared), the same of `b`, the C slots' (0, 1, 4) `c` bytes.
+            let mut xs = [[0u64; 8]; MAX_GROUPS];
+            let mut ys = [[0u64; 8]; MAX_GROUPS];
+            let mut zs = [[0u64; 4]; MAX_GROUPS];
+            let mut which = [0usize; MAX_GROUPS];
+            let mut n = 0;
+            let transpose = _mm256_set1_epi64x(0x8040_2010_0804_0201u64 as i64);
+            // In each 128-bit half (four quads), the quads' byte `l` to dword `l`; then dword `l` of both halves to
+            // qword `l`: qword `l` is byte `l` of the eight quads.
+            let gather = _mm256_setr_epi8(
+                0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15, 0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15,
+            );
+            let order = _mm256_setr_epi32(0, 4, 1, 5, 2, 6, 3, 7);
+            let bytes_of = |data: &[u8], g: usize| -> [u64; 4] {
+                let v = _mm256_loadu_si256(data[32 * g..32 * g + 32].as_ptr().cast());
+                let q = _mm256_permutevar8x32_epi32(_mm256_shuffle_epi8(v, gather), order);
+                let t = _mm256_gf2p8affine_epi64_epi8::<0>(transpose, q);
+                let mut out = [0u64; 4];
+                _mm256_storeu_si256(out.as_mut_ptr().cast(), t);
+                out
+            };
+            // The slots' bytes from the quads' bytes 0..3: x1, x3, x0^x1, x2^x3, x2, x0^x2, x1^x3, x0^x1^x2^x3.
+            let slots = |x: [u64; 4], keep: u64| -> [u64; 8] {
+                [x[1], x[3], x[0] ^ x[1], x[2] ^ x[3], x[2], x[0] ^ x[2], x[1] ^ x[3], x[0] ^ x[1] ^ x[2] ^ x[3]].map(|v| v & keep)
+            };
+            for g in 0..lo_size / 8 {
+                let quad = hi * lo_size + 8 * g;
+                let live = (0..8).fold(0u8, |m, k| m | (u8::from(((quad + k) & mask) < live_quads) << k));
+                if live == 0 {
+                    continue;
+                }
+                let keep = u64::from(live.reverse_bits()) * 0x0101_0101_0101_0101;
+                xs[n] = slots(bytes_of(a, g), keep);
+                ys[n] = slots(bytes_of(b, g), !0);
+                let z = bytes_of(c, g);
+                zs[n] = [z[1] & keep, z[3] & keep, z[2] & keep, 0];
+                which[n] = g;
+                n += 1;
+            }
+            let mut out = [F192::ZERO; 8];
+            if n == 0 {
+                return out;
+            }
+            // Byte `8 s + t` of the two registers of a slot's pairs: `x_s`'s byte (`s < 4` in the first) and `y_t`'s.
+            let spread = [
+                _mm256_setr_epi8(
+                    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3,
+                ),
+                _mm256_setr_epi8(
+                    4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7,
+                ),
+            ];
+            // `_mm256_shuffle_epi8` indexes within a 128-bit half: the second half's bytes 16.. come from its own copy
+            // of the word, so the indices above (into eight bytes) hold in both halves.
+            let mut acc = [[0u8; 32]; 24];
+            let mut values = [F192::ZERO; 64];
+            let mut acc_hi = [[0u8; 32]; 24];
+            for k in 0..8 {
+                // Six of the 24 output bytes at a time, for both registers of pairs: 12 accumulators.
+                for quarter in 0..4 {
+                    let mut r = [[_mm256_setzero_si256(); 2]; 6];
+                    for i in 0..n {
+                        let (x, y) = (_mm256_set1_epi64x(xs[i][k] as i64), _mm256_set1_epi64x(ys[i][k] as i64));
+                        let d = spread.map(|sp| _mm256_and_si256(_mm256_shuffle_epi8(x, sp), y));
+                        let m = matrices.as_ptr().add(24 * which[i] + 6 * quarter);
+                        for (j, r) in r.iter_mut().enumerate() {
+                            let e = _mm256_set1_epi64x(*m.add(j) as i64);
+                            r[0] = _mm256_xor_si256(r[0], _mm256_gf2p8affine_epi64_epi8::<0>(d[0], e));
+                            r[1] = _mm256_xor_si256(r[1], _mm256_gf2p8affine_epi64_epi8::<0>(d[1], e));
+                        }
+                    }
+                    for (j, r) in r.iter().enumerate() {
+                        _mm256_storeu_si256(acc[6 * quarter + j].as_mut_ptr().cast(), r[0]);
+                        _mm256_storeu_si256(acc_hi[6 * quarter + j].as_mut_ptr().cast(), r[1]);
+                    }
+                }
+                for r in 0..32 {
+                    values[r] = value(&acc, r);
+                    values[32 + r] = value(&acc_hi, r);
+                }
+                out[k] = weigh(w_pairs, &values);
+            }
+            // The C slots: qword `j` of a register the slot `[0, 1, 4][j]`'s eight bytes.
+            for quarter in 0..4 {
+                let mut r = [_mm256_setzero_si256(); 6];
+                for i in 0..n {
+                    let d = _mm256_loadu_si256(zs[i].as_ptr().cast());
+                    let m = matrices.as_ptr().add(24 * which[i] + 6 * quarter);
+                    for (j, r) in r.iter_mut().enumerate() {
+                        let e = _mm256_set1_epi64x(*m.add(j) as i64);
+                        *r = _mm256_xor_si256(*r, _mm256_gf2p8affine_epi64_epi8::<0>(d, e));
+                    }
+                }
+                for (j, r) in r.iter().enumerate() {
+                    _mm256_storeu_si256(acc[6 * quarter + j].as_mut_ptr().cast(), *r);
+                }
+            }
+            for (j, slot) in [0, 1, 4].into_iter().enumerate() {
+                let v: [F192; 8] = std::array::from_fn(|s| value(&acc, 8 * j + s));
+                out[slot] += weigh(weights, &v);
             }
             out
         }

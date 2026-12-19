@@ -169,7 +169,10 @@ pub fn prove_skip_bits(
         let pair = if t == 0 && k == MIN_SKIP {
             // Positions of one byte: the products from a table of all of them.
             let weights: [F192; 8] = lagrange[..].try_into().expect("8 weights");
-            if cfg!(not(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))) {
+            if cfg!(not(any(
+                all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"),
+                all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni", target_feature = "vpclmulqdq")
+            ))) {
                 // Without AVX-512's batched product in lanes (the Mac, AVX2): the quads' two lowest eq coordinates in
                 // the tables (on AVX2, h2: 0.31 s → 0.21 s a proof). [Changed here: AVX2 too.]
                 bit_round_pair_bytes_scaled::<BYTES_SCALE_VARS>(bits, &weights, &r_rest[1..], padding)
