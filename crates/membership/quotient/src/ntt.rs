@@ -1737,6 +1737,45 @@ pub fn fill_limbs8_prepared(
     });
 }
 
+/// [`fill_limbs8_prepared`] with two prepared values a run and two sums: `f(j, p, p')` gives the run's value, written
+/// as there, and two terms; returns the sums of the terms over every run and lane. [Added here.]
+pub fn fill_limbs8_sums(
+    out: [&mut [F64]; 3],
+    prepare: impl Fn(usize, &mut [Kx8], &mut [Kx8]) + Sync,
+    f: impl Fn(usize, Kx8, Kx8) -> (Ex8, [Ex8; 2]) + Sync,
+) -> [F192; 2] {
+    let len = out[0].len();
+    assert!(out.iter().all(|o| o.len() == len) && len.is_multiple_of(8));
+    let ptrs = out.map(|o| SendPtr(o.as_mut_ptr()));
+    let runs = len / 8;
+    let blocks = runs.div_ceil(FILL8_BLOCK);
+    let zero = Ex8::splat(F192::ZERO);
+    let mut sums = vec![[zero; 2]; blocks];
+    let sums_ptr = SendPtr(sums.as_mut_ptr());
+    parallel::for_each(blocks, |b| {
+        let first = b * FILL8_BLOCK;
+        let count = FILL8_BLOCK.min(runs - first);
+        let mut prepared = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+        let mut prepared2 = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+        prepare(first, &mut prepared[..count], &mut prepared2[..count]);
+        let mut acc = [zero; 2];
+        for (j, (&p, &p2)) in (first..first + count).zip(prepared.iter().zip(&prepared2)) {
+            let (value, terms) = f(j, p, p2);
+            acc[0] = acc[0] + terms[0];
+            acc[1] = acc[1] + terms[1];
+            for (ptr, limb) in ptrs.iter().zip(value.0) {
+                // SAFETY: a task writes its own runs of the three outputs, each `len` long.
+                unsafe { store(ptr.add(8 * j).cast(), limb) };
+            }
+        }
+        // SAFETY: block `b`'s sums, this task's alone.
+        unsafe { sums_ptr.add(b).write(acc) };
+    });
+    let lanes = |e: Ex8| e.to_array().into_iter().fold(F192::ZERO, |a, x| a + x);
+    let total = sums.iter().fold([zero; 2], |a, s| [a[0] + s[0], a[1] + s[1]]);
+    total.map(lanes)
+}
+
 /// Runs a task of [`fill_limbs8_prepared`] takes.
 pub const FILL8_BLOCK: usize = 128;
 

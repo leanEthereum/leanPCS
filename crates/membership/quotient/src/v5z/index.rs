@@ -5,9 +5,12 @@
 //!   `ũ`-cell at `y`, `σ_v(y)` that of the `ṽ`-cell at `y + 1` (the copy slot at `y`, v5c). The committed table is their coefficients, `σ_u` then `σ_v` (`2^m`
 //!   words, `m` variables, the top one choosing `σ_v`); its root and answer are the verifier's index commitment.
 //! - Their values on `T'` (the prover's `h`) and on the quotient's coset's two halves (the prover's `q`).
-//! - The coefficients of `D_u D_v = Σ_k α^k E_k` (`E_4 = 1`, `E_3 = σ_u + σ_v + 1 + γ`, `D_v = (α + y + 1 + γ)(α + σ_v)`), the `K`-polynomials the `b`
-//!   correction adds `b α^k E_k` of to `q` (`V5.md` §2): `E_0 .. E_2` of degree `≤ 2n'`, `E_0`'s top coefficient
-//!   `c_u c_v` (the half wirings' top coefficients' product); `E_3` is read from the committed table.
+//! - Of `D_u D_v = Σ_k α^k E_k` (`E_4 = 1`, `E_3 = σ_u + σ_v + 1 + γ`, `D_v = (α + y + 1 + γ)(α + σ_v)`), only what
+//!   the `b` correction's denominator needs: `E_0 .. E_2`'s coefficients `n'` and `D_u D_v`'s top coefficient
+//!   `c_u c_v` (the half wirings' top coefficients' product). The prover adds `b D_u D_v` to `q`'s values before
+//!   their interpolation, `b` from `q`'s and `D_u D_v`'s coefficients `n'`, which it reads off the values by the
+//!   weights [`Index::coefficient_weights`] (`ℓ_k / y` on the coset's half `k`): no coefficients of `E_k` kept (night
+//!   `mtsplit`, 384 MiB at `2^22` rows).
 //! - Not `Z'/Z_{P'}` on the coset, the pins' weight in `q`: the prover makes it a block at a time (one inversion a
 //!   block), rather than keep its `2n'` words.
 
@@ -31,8 +34,11 @@ pub struct Index {
     whole: Option<Vec<F64>>,
     /// `[half k][σ_u, σ_v]` on the quotient's coset's half `k` (`n'` each).
     pub(crate) sigma_on: [[Vec<F64>; 2]; 2],
-    /// `E_0, E_1, E_2`'s coefficients below `2n'` (`2n'` words each, `E_0`'s coefficient `2n'` in [`Index::top`]).
-    pub(crate) e: [Vec<F64>; 3],
+    /// The `b` correction's denominator in `α` ([`Index::b_denominator`]).
+    b_denominator: [F64; 3],
+    /// `ℓ_0, ℓ_1`: the coefficient `n'` of a polynomial of degree `< 2n'` is `Σ_y f(y) ℓ_k / y` over the quotient's
+    /// coset, `ℓ_k` on its half `k` ([`Index::coefficient_weights`]).
+    weights: [F64; 2],
     /// `c_u c_v`, `D_u D_v`'s coefficient `2n'` (`E_0`'s).
     pub(crate) top: F64,
 }
@@ -70,8 +76,6 @@ impl Index {
         assert_eq!(circuit.sigma.len(), n);
         let m = n.trailing_zeros() as usize;
         let np = n / 2;
-        // The label of the `ṽ`-cell at `y + 1`: `y + 1 + γ`.
-        let gamma = point(np) + F64::ONE;
         let su_vals: Vec<F64> =
             parallel::map_collect(np, |j| point(label_index(circuit.sigma[cell_at(j, 0)] as usize, n)));
         let sv_vals: Vec<F64> =
@@ -88,39 +92,11 @@ impl Index {
             [a, b]
         });
 
-        // E_0 .. E_2 on the coset, then their coefficients. On the coset X_{2n'} = w_m is 1 (`w_m(β_m) = β_0`), so a
-        // polynomial of degree 2n' interpolates to its coefficients below 2n' with its top one added to coefficient 0.
-        let mut e: [Vec<F64>; 3] = std::array::from_fn(|_| vec![F64::ZERO; n]);
-        {
-            let [e0, e1, e2] = &mut e;
-            for k in 0..2 {
-                let base = half_offset(m, k);
-                let [su, sv] = &sigma_on[k];
-                let range = k * np..(k + 1) * np;
-                parallel::map_reduce_chunks_mut(
-                    [&mut e0[range.clone()], &mut e1[range.clone()], &mut e2[range]],
-                    [1 << 12; 3],
-                    || (),
-                    || (),
-                    |(), (), c, [e0, e1, e2]| {
-                        for i in 0..e0.len() {
-                            let at = (c << 12) + i;
-                            let x = base + point(at);
-                            let (u, v) = (su[at], sv[at]);
-                            let (xu, xgv) = (x + u, x + gamma + v);
-                            let (xs, xgs) = (x * u, (x + gamma) * v);
-                            e0[i] = xs * xgs;
-                            e1[i] = xu * xgs + xs * xgv;
-                            e2[i] = xs + xgs + xu * xgv;
-                        }
-                    },
-                    |(), ()| (),
-                );
-            }
-            ntt::coefficients_cols(&mut [&mut e0[..], &mut e1[..], &mut e2[..]], coset(m));
-        }
+        let e = e_coefficients(su_c, sv_c);
         let top = su_c[np - 1] * sv_c[np - 1];
-        e[0][0] += top;
+        let b_denominator = [e[0][np] + top, e[1][np], e[2][np]];
+        drop(e);
+        let weights = coefficient_weights(m);
 
         let committed = opening::commit(words, false);
         let whole = (committed.words().len() < n).then(|| {
@@ -134,7 +110,8 @@ impl Index {
             committed,
             whole,
             sigma_on,
-            e,
+            b_denominator,
+            weights,
             top,
         }
     }
@@ -159,7 +136,88 @@ impl Index {
     /// `E_0[n'] + c_u c_v`, `E_1[n']`, `E_2[n']` (`E_3`, `E_4` have no coefficient `n'`). The prover solves `b` at the
     /// drawn `α`; a nonzero quadratic vanishes at two `α` at most (completeness error `≤ 2/|E|`).
     pub fn b_denominator(&self) -> [F64; 3] {
-        let np = self.e[0].len() / 2;
-        [self.e[0][np] + self.top, self.e[1][np], self.e[2][np]]
+        self.b_denominator
     }
+
+    /// `ℓ_0, ℓ_1`: a polynomial `f` of degree `< 2n'` in the novel basis has coefficient `n'` equal to
+    /// `Σ_{y ∈ half 0} f(y) ℓ_0 / y + Σ_{y ∈ half 1} f(y) ℓ_1 / y` over the quotient's coset's two halves.
+    ///
+    /// Why: with `w = X_{n'} = Ŵ_{m−1}`, the coset's vanishing polynomial is `a (w^2 + w) + 1` (Cantor basis), so the
+    /// Lagrange polynomial of `y` is `L_y(x) = a R_y(x) (w(x) + w(y) + 1) / Z_A'`, `R_y = (w(x) + w(y)) / (x + y)` of
+    /// degree `< n'`; its coefficient `n'` is the quotient's by `w` at `0`, `a R_y(0) / Z_A' = w(y) / (w' y)` (`w'`
+    /// the constant derivative of the linearized `w`). `w` is the constant `w_k` on half `k`: `ℓ_k = w_k / w'`.
+    pub(crate) fn coefficient_weights(&self) -> [F64; 2] {
+        self.weights
+    }
+}
+
+/// [`Index::coefficient_weights`] for `2^m` points: `w_k` on each half, `1 / w'` from `X_{n'}`'s own coefficient
+/// `n'` (one), `Σ_y w(y)^2 / y = 1 / κ` (the halves' sums of `1 / y` by one inversion each, in blocks).
+pub(crate) fn coefficient_weights(m: usize) -> [F64; 2] {
+    let np = 1usize << (m - 1);
+    let w: [F64; 2] = std::array::from_fn(|k| crate::domain::chain(half_offset(m, k), m)[m - 1]);
+    let sums: [F64; 2] = std::array::from_fn(|k| {
+        let at = half_offset(m, k);
+        const BLOCK: usize = 1 << 12;
+        parallel::map_collect(np.div_ceil(BLOCK), |b| {
+            // Σ 1/y over the block by one inversion: Σ_i Π_{j ≠ i} y_j / Π_j y_j, kept as a fraction.
+            let (mut num, mut den) = (F64::ZERO, F64::ONE);
+            for i in b * BLOCK..np.min((b + 1) * BLOCK) {
+                let y = at + point(i);
+                num = num * y + den;
+                den *= y;
+            }
+            num * den.inv()
+        })
+        .into_iter()
+        .fold(F64::ZERO, |a, x| a + x)
+    });
+    let kappa = (w[0] * w[0] * sums[0] + w[1] * w[1] * sums[1]).inv();
+    [kappa * w[0], kappa * w[1]]
+}
+
+/// `E_0, E_1, E_2`'s coefficients below `2n'` (`2n'` words each; `E_0`'s coefficient `2n'`, `c_u c_v`, apart), from
+/// `σ_u`'s and `σ_v`'s (`n'` each): their values on the quotient's coset, interpolated. The index keeps their
+/// coefficients `n'` only ([`Index::b_denominator`]); the tests check them against `D_u D_v`.
+pub(crate) fn e_coefficients(su_c: &[F64], sv_c: &[F64]) -> [Vec<F64>; 3] {
+    let np = su_c.len();
+    let n = 2 * np;
+    let m = n.trailing_zeros() as usize;
+    // The label of the `ṽ`-cell at `y + 1`: `y + 1 + γ`.
+    let gamma = point(np) + F64::ONE;
+    // E_0 .. E_2 on the coset, then their coefficients. On the coset X_{2n'} = w_m is 1 (`w_m(β_m) = β_0`), so a
+    // polynomial of degree 2n' interpolates to its coefficients below 2n' with its top one added to coefficient 0.
+    let mut e: [Vec<F64>; 3] = std::array::from_fn(|_| vec![F64::ZERO; n]);
+    {
+        let [e0, e1, e2] = &mut e;
+        let (mut su, mut sv) = (vec![F64::ZERO; np], vec![F64::ZERO; np]);
+        for k in 0..2 {
+            let base = half_offset(m, k);
+            ntt::values_from_cols(&[su_c, sv_c], &mut [&mut su[..], &mut sv[..]], base);
+            let (su, sv) = (&su, &sv);
+            let range = k * np..(k + 1) * np;
+            parallel::map_reduce_chunks_mut(
+                [&mut e0[range.clone()], &mut e1[range.clone()], &mut e2[range]],
+                [1 << 12; 3],
+                || (),
+                || (),
+                |(), (), c, [e0, e1, e2]| {
+                    for i in 0..e0.len() {
+                        let at = (c << 12) + i;
+                        let x = base + point(at);
+                        let (u, v) = (su[at], sv[at]);
+                        let (xu, xgv) = (x + u, x + gamma + v);
+                        let (xs, xgs) = (x * u, (x + gamma) * v);
+                        e0[i] = xs * xgs;
+                        e1[i] = xu * xgs + xs * xgv;
+                        e2[i] = xs + xgs + xu * xgv;
+                    }
+                },
+                |(), ()| (),
+            );
+        }
+        ntt::coefficients_cols(&mut [&mut e0[..], &mut e1[..], &mut e2[..]], coset(m));
+    }
+    e[0][0] += su_c[np - 1] * sv_c[np - 1];
+    e
 }
