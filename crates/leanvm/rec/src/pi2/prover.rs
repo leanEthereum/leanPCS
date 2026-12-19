@@ -64,7 +64,8 @@ pub enum Memory {
     /// read from it, and `Q`'s stack kept between proofs (`Setup::spare`, 2.1 GB).
     Fast,
     /// `Q` committed one replica at a time (its tree kept, a replica's buffer meanwhile), its openings' level-0 rows
-    /// encoded again, and no stack kept between proofs: the prover's live peak 9.5 → 6.3 GB, +0.3 s on AVX2 (h2).
+    /// encoded again, no stack kept between proofs, and `σ`, `κ` on the extension coset made again each proof (0.54 GB
+    /// less kept): the prover's live peak 9.5 → 6.3 GB, +0.3 s on AVX2 (h2).
     Low,
 }
 
@@ -110,10 +111,12 @@ impl Setup {
         // opening encodes the rows its first queries open again (about 10 ms on AVX2).
         let commitment = pcs_claim::lean_pcs::commit_words(&words, stack_vars(m)[2], false);
         let offset = extension_offset(m);
+        // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words.
+        let on_d = |novel: &[F64]| if memory == Memory::Fast { on_extension(novel, m, offset) } else { Vec::new() };
         Self {
             sigma_on_v,
-            sigma_on_d: on_extension(&sigma, m, offset),
-            kappa_on_d: on_extension(&kappa, m, offset),
+            sigma_on_d: on_d(&sigma),
+            kappa_on_d: on_d(&kappa),
             words,
             commitment,
             spare: Mutex::new(Vec::new()),
@@ -732,7 +735,27 @@ fn quotient_on_extension(
     // One coset `offset + ω_(c N) + V_m = ω_((2 + c) N) + V_m` of `D` at a time: `w`'s, `h`'s and `P`'s values there
     // (one transform of `N` each, from their coefficients, the five in the same dispatches, into buffers the cosets
     // share), then the numerators on it.
-    let polys: [&[F64]; 5] = [w_novel, h_novel[0], h_novel[1], h_novel[2], p_novel];
+    // With `Memory::Low`, `σ`'s and `κ`'s values on each coset too, from their coefficients: the setup's words are
+    // their `B` coefficients `κ_B`, `κ_B + σ_B`, and the subset sums are their own inverse.
+    let sk_again = setup.memory == Memory::Low;
+    let sk_clock = Instant::now();
+    let sk_novel: Vec<Vec<F64>> = if sk_again {
+        let mut cols = ntt::subset_sums_of_cols(&[&setup.words[..n], &setup.words[n..2 * n]]);
+        let kappa_novel = cols.remove(0);
+        let mut sigma_novel = cols.remove(0);
+        const RUN: usize = 1 << 14;
+        parallel::chunks_mut(&mut sigma_novel, RUN, |c, run| {
+            run.iter_mut().zip(&kappa_novel[c * RUN..]).for_each(|(x, &k)| *x += k)
+        });
+        vec![sigma_novel, kappa_novel]
+    } else {
+        Vec::new()
+    };
+    if profile && sk_again {
+        eprintln!("    q: {:7.3} s  σ, κ: coefficients from the setup's words", sk_clock.elapsed().as_secs_f64());
+    }
+    let mut polys: Vec<&[F64]> = vec![w_novel, h_novel[0], h_novel[1], h_novel[2], p_novel];
+    polys.extend(sk_novel.iter().map(|c| &c[..]));
     let mut on_coset: Vec<Vec<F64>> = vec![];
     let (mut transforms, mut numerator) = (0.0, 0.0);
     for coset in 0..2 {
@@ -745,8 +768,14 @@ fn quotient_on_extension(
             let mut buffers: Vec<&mut [F64]> = on_coset.iter_mut().map(|b| &mut b[..]).collect();
             ntt::values_from_cols(&polys, &mut buffers, point(first));
         }
-        let [wd, h0d, h1d, h2d, pd] = &on_coset[..] else {
+        let [wd, h0d, h1d, h2d, pd] = &on_coset[..5] else {
             unreachable!("five columns")
+        };
+        // `σ` and `κ` on the coset, by the index in it.
+        let (sd, kd): (&[F64], &[F64]) = if sk_again {
+            (&on_coset[5], &on_coset[6])
+        } else {
+            (&sd[coset * n..(coset + 1) * n], &kd[coset * n..(coset + 1) * n])
         };
         let hd = [h0d, h1d, h2d];
         transforms += clock.elapsed().as_secs_f64();
@@ -843,7 +872,7 @@ fn quotient_on_extension(
                 let q_p = (p + p_v) * Kx8::splat(zv_inv[coset]);
                 op[8 * j..8 * j + 8].copy_from_slice(&q_p.to_row().0);
                 let d_pull = alpha8 + Ex8::from_k(w) + beta_start + beta_low[j];
-                let d_push = alpha8 + Ex8::from_k(p + Kx8::load(&kd[i..])) + beta8.mul_k(Kx8::load(&sd[i..]));
+                let d_push = alpha8 + Ex8::from_k(p + Kx8::load(&kd[at..])) + beta8.mul_k(Kx8::load(&sd[at..]));
                 let h = Ex8::from_limbs([Kx8::load(&hd[0][at..]), Kx8::load(&hd[1][at..]), Kx8::load(&hd[2][at..])]);
                 // `h d_pull d_push + (1 + 1_S)(d_push + d_pull) + T`.
                 let num = h * d_pull * d_push + (d_push + d_pull).mul_k(one8 + one_s) + t_ports;
