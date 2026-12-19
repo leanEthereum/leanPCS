@@ -204,11 +204,7 @@ pub fn prove_packed_padded(
     // The kernels take the eq challenges of the variables they do not bind.
     // They return the bare `(G(1), G(inf))` that goes on the wire.
     let span = tracing::info_span!("Bit rounds").entered();
-    let bits = PackedWitness {
-        a: a_packed,
-        b: b_packed,
-        c: c_packed,
-    };
+    let bits = PackedWitness::stored(a_packed, b_packed, c_packed);
     let lagrange = lagrange_weights_naive(k_skip, z);
     // The running claim, mirrored from the verifier (same round-1 values, same z).
     // `(1 + r) G(0) + r G(1) = claim` lets the wire drop `G(0)`, so the prover needs it too.
