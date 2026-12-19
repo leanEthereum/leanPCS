@@ -1,7 +1,8 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/flock/src/zerocheck/bit_fold.rs.
 // Changed here: rows of 1, 2 and 4 bytes fold through the byte tables (for a univariate skip below 6); rows of 8
 // bytes or more fold as before; with GFNI, the output transpose is a qword transpose and one byte permute a register,
-// and a fold can leave its values in limb-major registers in quad order (`fold_quads`). MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository
+// and a fold can leave its values in limb-major registers in quad order (`fold_quads`); with AVX2 and GFNI but no AVX-512,
+// rows of 16 bytes or more are transposed to byte columns and folded by `primitives`' GFNI fold of columns. MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository
 // root).
 //! Weighted sums of packed bit rows, the fold that turns witness bits into F192 values.
 //!
@@ -40,6 +41,15 @@ pub struct BitFold {
     imp: Option<Imp>,
     /// The byte tables, for rows of 1, 2 or 4 bytes (a univariate skip below 6: this repository's addition).
     small: Vec<[F192; 256]>,
+    /// With AVX2 and GFNI but no AVX-512, rows of 16 bytes or more: `primitives`' GFNI fold of byte columns on
+    /// 256-bit registers, after an in-register byte transpose of the rows (this repository's addition).
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "gfni",
+        not(all(target_feature = "avx512bw", target_feature = "avx512vbmi"))
+    ))]
+    columns: Option<primitives::bit_fold::BitFold>,
 }
 
 impl BitFold {
@@ -60,12 +70,40 @@ impl BitFold {
                 n_chunks,
                 imp: None,
                 small: lookup_tables(weights),
+                #[cfg(all(
+                    target_arch = "x86_64",
+                    target_feature = "avx2",
+                    target_feature = "gfni",
+                    not(all(target_feature = "avx512bw", target_feature = "avx512vbmi"))
+                ))]
+                columns: None,
+            };
+        }
+        #[cfg(all(
+            target_arch = "x86_64",
+            target_feature = "avx2",
+            target_feature = "gfni",
+            not(all(target_feature = "avx512bw", target_feature = "avx512vbmi"))
+        ))]
+        if n_chunks >= 16 {
+            return Self {
+                n_chunks,
+                imp: None,
+                small: Vec::new(),
+                columns: Some(primitives::bit_fold::BitFold::new(weights)),
             };
         }
         Self {
             n_chunks,
             imp: Some(Imp::new(weights)),
             small: Vec::new(),
+            #[cfg(all(
+                target_arch = "x86_64",
+                target_feature = "avx2",
+                target_feature = "gfni",
+                not(all(target_feature = "avx512bw", target_feature = "avx512vbmi"))
+            ))]
+            columns: None,
         }
     }
 
@@ -108,6 +146,20 @@ impl BitFold {
     pub fn fold_block<const CHUNKS: usize>(&self, rows: &[[u8; CHUNKS]], out: &mut [F192; BLOCK]) {
         debug_assert_eq!(CHUNKS, self.n_chunks);
         assert!(rows.len() <= BLOCK);
+        #[cfg(all(
+            target_arch = "x86_64",
+            target_feature = "avx2",
+            target_feature = "gfni",
+            not(all(target_feature = "avx512bw", target_feature = "avx512vbmi"))
+        ))]
+        if CHUNKS >= 16
+            && let Some(columns) = &self.columns
+        {
+            // SAFETY: AVX2 is enabled at compile time (the cfg above).
+            let cols = unsafe { columns256::transpose::<CHUNKS>(rows) };
+            columns.fold_columns::<CHUNKS>(&cols, out);
+            return;
+        }
         match &self.imp {
             Some(imp) => imp.fold_block(rows, out),
             None => {
@@ -144,6 +196,55 @@ fn fold_row_lookup<const CHUNKS: usize>(tables: &[[F192; 256]], row: &[u8; CHUNK
     row.iter()
         .zip(tables)
         .fold(F192::ZERO, |acc, (&v, sums)| acc + sums[usize::from(v)])
+}
+
+/// Rows to byte columns on AVX2, for `primitives`' GFNI fold of columns (this repository's addition).
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "avx2",
+    target_feature = "gfni",
+    not(all(target_feature = "avx512bw", target_feature = "avx512vbmi"))
+))]
+mod columns256 {
+    use core::arch::x86_64::*;
+
+    use super::BLOCK;
+
+    /// `out[j][p]` is byte `j` of row `p` (zero past `rows.len()`), for rows of a multiple of 16 bytes: per 16 bytes of
+    /// a row and 32 rows, sixteen registers of two rows' 16 bytes (rows `r` and `16 + r` of the 32), transposed in
+    /// their lanes (`primitives::bits::transpose_bytes16x16_per_lane256`): register `k` is byte `k` of the 32 rows.
+    #[target_feature(enable = "avx2")]
+    pub(super) fn transpose<const CHUNKS: usize>(rows: &[[u8; CHUNKS]]) -> [[u8; BLOCK]; CHUNKS] {
+        assert!(CHUNKS.is_multiple_of(16), "rows of a multiple of 16 bytes");
+        let mut padded = [[0u8; CHUNKS]; BLOCK];
+        let rows: &[[u8; CHUNKS]] = if rows.len() < BLOCK {
+            padded[..rows.len()].copy_from_slice(rows);
+            &padded
+        } else {
+            rows
+        };
+        let mut out = [[0u8; BLOCK]; CHUNKS];
+        for c in 0..CHUNKS / 16 {
+            for h in 0..2 {
+                let mut regs: [__m256i; 16] = std::array::from_fn(|r| {
+                    // SAFETY: rows `32 h + r` and `32 h + 16 + r` exist (64 rows), and bytes `16 c .. 16 c + 16` of
+                    // each are in the row.
+                    unsafe {
+                        _mm256_loadu2_m128i(
+                            rows[32 * h + 16 + r][16 * c..].as_ptr().cast(),
+                            rows[32 * h + r][16 * c..].as_ptr().cast(),
+                        )
+                    }
+                });
+                primitives::bits::transpose_bytes16x16_per_lane256(&mut regs);
+                for (k, v) in regs.iter().enumerate() {
+                    // SAFETY: 32 bytes from byte `32 h` of a 64-byte column.
+                    unsafe { _mm256_storeu_si256(out[16 * c + k][32 * h..].as_mut_ptr().cast(), *v) };
+                }
+            }
+        }
+        out
+    }
 }
 
 #[cfg(not(all(
