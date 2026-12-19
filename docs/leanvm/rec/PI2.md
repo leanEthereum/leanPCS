@@ -3,29 +3,23 @@
 # π2's PIOP: prover, verifier, contract, gas
 
 π2 proves that π1's recorded verifier (the Keccak VM's π1-rec4, `SPEC-REC.md` §1) accepts and outputs its PCS claims.
-Its circuit is `SPEC-REC.md` §10's; this file is its PIOP: **π2v5** as deployed on leanPCS (transcript
-`leanvm-rec-pi2v5`, `pi2::verifier::NAME`), the PIOP of π2v4 (transcript `leanvm-rec-pi2v4`, on version 1, which the
-Lean states): the ports out of the copy argument, `P` committed in `Q`, `q` below `2N` (§1, §7), on the EIP
-draft's PCS claims (§2, §8), the copy argument's sum forced by `Q`'s layout rather than claimed (§2, §7: two claims on
-`Q`; π2v3 had a third). Code in `crates/leanvm/rec/src/pi2/`. The Lean (`formal/RecPiop`, `RecStatement`, `RecCompose`) states π2v4 over
-π1-rec4 on version 1 (§10). Numbers are **measured** unless marked
-modelled; superseded versions (π2v1, π2v2 before the PCS claims) are in `docs/HISTORY.md`, "leanVM".
+Its circuit is `SPEC-REC.md` §10's (in D8t's rows of 8 since 2026-12-19, §2.4 there); this file is its PIOP. **The
+deployed PIOP is π2v8** (transcript `leanvm-rec-pi2v8`, `pi2::verifier::NAME`, 2026-12-19): §"π2v8" below states it
+and its figures, from the night's design notes [`docs/night/rlcvp.md`](../../night/rlcvp.md) (π2v7, the linear copy
+argument with virtual pushes), [`docs/night/rgas2.md`](../../night/rgas2.md) (π2v8: no setup constant) and
+[`docs/night/rd8t.md`](../../night/rd8t.md) (D8t). The sections after it (§0–§10) describe **π2v5** (superseded
+2026-12-19), the PIOP of π2v4 (transcript `leanvm-rec-pi2v4`, on version 1, which the Lean states) on leanPCS: the
+ports out of the copy argument, `P` committed in `Q`, `q` below `2N` (§1, §7), on the EIP draft's PCS claims (§2, §8),
+the copy argument's sum forced by `Q`'s layout rather than claimed (§2, §7: two claims on `Q`; π2v3 had a third), in
+D16v's rows of 16. Of those, §1, §2 (the stream, `Q`'s limb code 3, the claims), §3 and §7 are π2v5's; §4–§6, §8 and
+§9 hold for π2v8 but where the π2v8 section says otherwise. Code in `crates/leanvm/rec/src/pi2/`. The Lean
+(`formal/RecPiop`, `RecStatement`, `RecCompose`) states π2v4 over π1-rec4 on version 1 (§10), and π2v7's PIOP and end
+theorem conditional on the compiled circuit's facts (`formal/README.md`). Numbers are **measured** unless marked
+modelled; superseded versions (π2v1 … π2v7) are in `docs/HISTORY.md`, "leanVM".
 
-**Night run (2026-12-19): the code runs π2v8**, transcript `leanvm-rec-pi2v8` (`pi2::verifier::NAME`; IV tag
-unchanged): π2v7's PIOP ([`docs/night/rlcvp.md`](../../night/rlcvp.md): the linear copy argument with virtual pushes,
-`h = w/(α + x) + (P_v + κ)/(α + σ)`, `Σ_V h = c(α)`; no `P`, `q_P`, `β`, `T`, `Φ`; one claim on `Q`) with the setup
-committing `σ` alone and `κ` the verifier's own sum, none in the compiler's circuits
-([`docs/night/rgas2.md`](../../night/rgas2.md): ones as the `one` region's constant formula, wider constants packed
-from ones); the stream's `2^r` fold values and `σ(t)`; three claims of π2's (`W`, the setup, `Q`), six in all. The
-circuit is in rows of 8 (D8t, `r = 3`, [`docs/night/rd8t.md`](../../night/rd8t.md)). At 128 signatures: 377 B of
-calldata, 50,552 gas with the frame and the PCS gas (`rgas2.md`'s 376 B and 50,488 with the frame's index byte
-restored, `docs/night/fscan.md`). This file describes π2v5 (and π2v4, which the Lean
-states), in D16v's rows of 16 (`r = 4`): its §1, §2 (the stream, `Q`'s limb code 3, the claims), §3 and §7 are
-π2v5's; §4–§6, §8 and §9 hold for π2v8 but where `rlcvp.md` and `rgas2.md` say otherwise.
-
-**On leanPCS (2026-12-18)**: the same PIOP on leanPCS's commitments and claims, transcript `leanvm-rec-pi2v5` and IV
+**π2v5 on leanPCS (2026-12-18)**: π2v4's PIOP on leanPCS's commitments and claims, transcript `leanvm-rec-pi2v5` and IV
 tag `leanvm-rec-iv-v4` (40-byte roots absorbed whole; five-limb ports `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)` for
-π1's `K320` payloads and roots). What changed: [`LEANPCS.md`](LEANPCS.md). §0 gives the current figures; figures marked
+π1's `K320` payloads and roots). What changed: [`LEANPCS.md`](LEANPCS.md). §0 gives π2v5's figures; figures marked
 "version 1" are the previous PCS's (32-byte roots, Keccak-256 payloads; its code removed), which the Lean states.
 
 ```sh
@@ -39,7 +33,81 @@ LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ign
 cargo test --release -p leanvm_rec --test pi2 -- --ignored --nocapture gas_report               # the synthetic target shapes
 ```
 
-## 0. Results
+## π2v8, the deployed PIOP (2026-12-19)
+
+Notation as below: `N = 2^m` positions (`m = 24`) on the Cantor subspace `V = V_m`, position `i` at `ω_i`, rows of
+`2^r` positions (`r = 3`, D8t); `Z = w_m`; `E = GF(2^192) ⊃ K = GF(2^64)`.
+
+**Pulls and pushes** (`rlcvp.md` §1). Every position `x ∈ V` pulls its own value `w(x)` at its own tag `x` and pushes
+`P_v(x) + κ(x)` to the tag `σ(x)`: `P_v = w + Σ_p I_p (E_p + w)` over every pair `p` (the internal pairs' formulas, in
+`K`, their constant terms included; the port pairs' fingerprints at the holes, in `E`, with `γ`), `σ` the setup's tags
+(a bijection of the internal positions; the outside tag `τ_J = ω_{N+J}` at port `J`'s hole). A hole pulls too and no
+push reaches it: it is zero. `κ` is a public column the verifier sums itself from its sparse entries
+(`Spec::kappa`, `κ(t) = w_m(t) Σ_i κ_i / (t + ω_i)`); **the compiled circuits have none** (`rgas2.md` §2: ι by a cell
+of each Χ row, ones as the `one` region's constant formula, wider constants packed from ones), only the synthetic
+test circuits keep a few.
+
+**The linear copy argument.** With `α, γ` drawn after `W`,
+
+`h(x) = w(x) / (α + x) + (P_v(x) + κ(x)) / (α + σ(x))` on `V`, and `Σ_V h = c(α) := Σ_J F_J / (α + τ_J)`
+
+over the ports of nonzero public value `F_J`. The poles are `V ∪ T`, all distinct; the residue at `ℓ ∈ V` is `w(ℓ) +
+push(σ⁻¹ ℓ)`, at `τ_J` the hole's push `+ F_J`: the sum is `c(α)` identically iff every pull is its push, every hole
+zero and every port pushes its public value. No multiset argument, no `β`, no `P`, `q_P`, `T`, `Φ`.
+
+**The identity**, `D = (α + x)(α + σ)`: `Z q = h D + w (α + σ) + (P_v + κ)(α + x)`, `q` below `2N` with `P_v`
+uncommitted. **The sum by the layout**: the prover commits `H = mul_x(h) = x h'`, `h' = h + c(α) L_0`, `L_0 = Z / x`,
+`Σ_V h' = 0`; the verifier reads `h(t) = h'(t) + c(α) w_m(t) / t`.
+
+**`Q`**: sixteen slots of `N` (`2^28` words), `slot = b_0 + 2 b_1 + 4 limb`: `H` at `(0, 0)`, `q`'s digits at `(1, 0)`
+and `(0, 1)`, `G` (zero) at `(1, 1)`, limbs 0..2; limb code 3 (π2v5's `P`, `q_P`, `S`) zero. The prover commits `Q`'s
+leading `11N` words (`G`'s limb 2 joins the zero tail: one SHAKE block a leaf from a precomputed state; the same root).
+
+**Transcript** `leanvm-rec-pi2v8` (IV tag `leanvm-rec-iv-v4`): public data; `W`'s root and out-of-domain answer;
+`α, γ`; `Q`'s root and answer; `t`; the `2^r = 8` fold values `w(t + ω_k)` and `σ(t)`; `ρ`.
+
+**The verifier at `t`** (`pi2::verifier::reduce`): the digits, the row's cells, the groups' indicator fractions;
+`P_v(t) + κ(t) = v_0 + w_m A / B` over every group (the ports' and `κ`'s one-position pairs too); `c(α) = C_n / C_d`;
+`R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) + (P_v(t) + κ(t))(α + t)`, `c_h = (α + t)(α + σ(t))`; `c_h h'(t) + w_m q(t) =
+R` is the claim on `Q`. One inversion.
+
+**The three claims** (after π1's three, payloads 3 … 5 of the frame): `W` at `(ρ, ρ², ρ⁴, w_3, …, w_{m−1})`, value the
+row's fold (degree 7 in `ρ`); the setup (`σ`'s `2^m` words alone; π2v7 committed `κ` and `κ + σ`, `2^(m+1)`) at `t`'s
+digits `(w_0, …, w_{m−1})`, value `σ(t)`; `Q` at `(u, z_0, z_1, y_0, y_1)` (π2v5's ratios), the identity's value.
+
+**Soundness** (`rgas2.md` §3, `rlcvp.md` §3; leanPCS's lists `listHi`, `L_W` 825, `L_Q` 277, `Q/ε` at `Q = 2^64`):
+
+| round | error | bits |
+|---|---|---:|
+| copy argument `(α, γ)` | `(2N + 2J + 1)/2^192` over `L_W` | 157.3 |
+| `t`: `I = D² H + x Z D A + x² Z³ G + x D R`, degree `≤ 4N + 1` | over `L_W L_Q` | **148.2** |
+| `ρ`: `W`'s fold, degree 7 | over `L_W L_Q` | 171.4 |
+
+The layout lemma: at `x = 0` every term of `I` but `D² H` vanishes, so `H(0) = 0`; on `V`, `D h' = R`, i.e. `h D = w
+(α + σ) + (P_v + κ)(α + x)` with `Σ_V h = c(α)`. The setup is honest (its commitment the contract's constant), so its
+claim at `t`'s digits makes the sent `σ(t)` exact: no setup challenge. **π2v8 at 148.20 bits**; the recursion stays
+π1-rec4's 139.61. The circuit's Keccak-f (D8t, ι from cell 7): `rd8t.md` §3, `rgas2.md` §3; attack tests
+`tests/d8t_attacks.rs`.
+
+**Results** (128 signatures; `real_gas`, `real_end_to_end`, `night-opt` `fec7c861`):
+
+| | π2v5 (§0) | **π2v8** |
+|---|---:|---:|
+| calldata | 593 B | **377 B** (4 zero): the public input 32, `W`'s and `Q`'s commitments 2 · 64, the 8 fold values 192, `σ(t)` 24, the frame's index 1 |
+| claims (π1's + π2's) | 7 | **6** |
+| frame | 281 B | **241 B** |
+| execution | 34,345 | **21,932** (567 `FIELD_MUL`) |
+| with the frame and the PCS gas | 67,936 | **50,552** (the floor: `64 · (377 + 241) + 11,000`; standard about 42.8K) |
+| at 400 signatures | 68,481 | **50,552** (execution 22,599, standard 43,439) |
+| contract code | 15,539 B (19,319 at 400) | **9,936 B** (10,250 at 400) |
+| selector pairs; formula terms / products | 197; 454 / 176 | **119** (128 at 400); 131 / 21 |
+| positions used of `2^24` | 98.1% | **95.5%** (97.1% at 400) |
+| π2's soundness (`Q/ε`) | 147.88 bits | **148.20 bits** |
+
+The prover: [`AGENTS.md`](../../../AGENTS.md), "Numbers" (the pipeline in its low-memory mode). The steps from π2v5
+(π2v6, D8t, π2v7, π2v8) and their figures: `docs/HISTORY.md`, "leanVM".
+
+## 0. Results (π2v5, superseded 2026-12-19)
 
 At the reference shape (128 signatures; `real_end_to_end`, `SPEC-REC.md` §6):
 
