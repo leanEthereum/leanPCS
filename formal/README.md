@@ -307,9 +307,13 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
   `CoreSpec.claims7`; `Security7`: `contract7With` with six claims, `recSoundnessExperiment7`, `RecKnowledgeSoundness27`) and in
   `RecCompose` (`Pi2Run7`, `CallsPure7`: `declaredClaims7` proved; `Layers7`: `Pi2Layers7`, `pi2Exp7`, `pi2Extraction7_concrete`,
   **`recKnowledgeSoundness27_final`**: `RecKnowledgeSoundness27 D pi2Bound7` from `Pi2FsLayer7` at the concrete experiment,
-  `Pi2Facts7`, `Pi2Tables7` and `Pi2CircuitAccepts7`). Remaining: the Fiat–Shamir layer `Pi2FsLayer7` (the port of
-  `FsDefs … FsClosed`), the concrete facts/tables for the compiled circuit, the real deployment's data (`Data.lean` is D16v at
-  π2v4: it has no π2v7 or D8t constants), and the end-to-end reduction against `KvHolds` (`Part27`, `Couplings7`, `End7`).
+  `Pi2Facts7`, `Pi2Tables7` and `Pi2CircuitAccepts7`). The Fiat–Shamir layer is ported (`Fs*7.lean`, namespace `RecCompose.V7`: `pi2FsLayer7_real_acc`), and the end-to-end reduction
+  (`Reduction7`, `Part27`, `Couplings7`, `End7`, `Final7`): **`RealEnd7.recKnowledgeSoundnessReduction_end_fs7`**:
+  `RecKnowledgeSoundnessReduction7 D pi2Bound7 ∧ pi2Bound7 Q ≤ 2^-64` at `D.Real`, from `Pi2Facts7` (rows of 16, `core`/`terms` =
+  `Spec7.of cc`), `Pi2Tables7` at `V7.Pi2ClaimsHold7 D`, `Pi2CircuitAccepts7` and `GraphsAgreeK4`. Remaining: those three concrete
+  instances for the compiled circuit (as `RealCircuit.lean` does for π2v4), the real deployment's data (`Data.lean` is D16v at π2v4:
+  no π2v7/π2v8 or D8t constants; the end theorem is at `r = 4` because `Fs*7` hardcode D16v's `24`-byte/`2^24`/`16`-fold shapes), the
+  evaluated checks at the new circuit, π2v7's completeness, and the Prop-premise corollaries.
   **π2v8** (`docs/night/rgas2.md`: π2v7 minus the setup constant `κ`) is covered by the same statements: the circuit has
   `κ = 0` (or `κ(t)` computed by the verifier from `κ`'s sparse entries, equal to `κP(t)`), the setup commits `σ` alone, and its
   claim is `σ' = σ(t)` at `t`'s digits with no setup `ρ` round; that implies `Pi2Tables7.claims`'s setup conjunct
