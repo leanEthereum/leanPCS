@@ -6,7 +6,9 @@ Both provers of the EIP draft's benchmarks: the membership proof (`crates/member
 pipeline (`crates/leanvm/rec/tests/pipeline.rs`: leanVM's trace of 128 signatures → π1-rec4 and its three openings →
 π2 and its four openings). Every change below is a prover change: the proofs are the same byte for byte, so the
 calldata, the claims and the gas are untouched. Both provers open with leanPCS since 2026-12-18; the optimisations
-below were made and measured on the previous PCS (claim version 1) and carried over. The current figures:
+below were made and measured on the previous PCS (claim version 1) and carried over. Since 2026-12-19 every
+commitment and opening is leanVM's `lean_pcs_prover`'s and this repository's WHIR prover (`crates/whir`) is removed
+([`MINIMAL.md`](MINIMAL.md) §0): what is said below of `whir` is history. The current figures:
 [`../AGENTS.md`](../AGENTS.md), "Numbers". Superseded figures (64 threads, the M4 Max, earlier protocols, the
 previous PCS) are in [`HISTORY.md`](HISTORY.md), "Provers".
 
@@ -137,14 +139,12 @@ hashing with the next tile's layers.
 
 ## Tests
 
-- Differential tests of every low-memory and fast path against the dense prover: `whir`'s
-  `src/whir/adversarial.rs` (the lean paths against the untouched `commit` and `recursive_prover_with_basis`,
-  randomized shapes), `whir::tests::skipped_zero_lanes_encode_the_codeword`, `compact_lanes_commit_the_codeword`,
-  `batched_openings_skip_zero_lanes`;
-  `pcs_claim::lean_pcs::tests::zero_lanes_left_out_change_no_proof` (also opened once, owned: `open_owned`, `open_once`) and `pcs_claim`'s `tests/self_consistency.rs` (randomized
-  stacks, zero-lane patterns and points: every proof the same alone or batched, kept, compact or encoded again; `wide`
-  ignored); the membership proof's pinned digest.
-- Miri: `cargo +nightly miri test --target x86_64-unknown-linux-gnu -p whir --lib miri_` and `-p quotient --lib
+- Differential tests of every low-memory and fast path against the dense prover: `pcs_claim`'s options on
+  `lean_pcs_prover` (the lanes' shapes, the codeword kept or not, a commitment in parts, words apart) against its
+  dense commitment and opening, byte for byte (`pcs_claim::lean_pcs::tests`, `tests/lean_pcs_reference.rs`,
+  `tests/review_deployed_layouts.rs`); the membership proof's pinned digest and the pipeline's pinned prints. (Until
+  2026-12-19 also `crates/whir`'s own differential tests, removed with it.)
+- Miri (before 2026-12-19, `-p whir` removed since): `cargo +nightly miri test --target x86_64-unknown-linux-gnu -p whir --lib miri_` and `-p quotient --lib
   miri_` (`MIRIFLAGS=-Zmiri-ignore-leaks`) ran `miri_batched_openings`, `miri_compact_codeword`,
   `miri_fused_layers_are_the_domains` and `whir`'s earlier `miri_` tests clean on the vendored `primitives`, whose
   `stream` fell back to ordinary copies under Miri. leanVM's `primitives` (a git dependency since 2026-12-18) has no

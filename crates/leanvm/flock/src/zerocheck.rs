@@ -78,7 +78,7 @@ fn equality_tail(m: usize, mut sample_vec: impl FnMut(usize) -> Vec<F192>) -> Ve
 /// bits `[useful_bits_per_block, 2^k_log)` are zero padding. URM contributions
 /// from a chunk of all-zero bits are themselves zero, so we can skip those
 /// chunks and produce byte-identical output.
-pub use whir::pack::PaddingSpec;
+pub use crate::pack::PaddingSpec;
 
 // ---------------------------------------------------------------------------
 // The claim.

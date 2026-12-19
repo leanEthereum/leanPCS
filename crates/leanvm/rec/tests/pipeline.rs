@@ -13,10 +13,10 @@
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture`
 //! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s; `PIPELINE_FAST` for the provers keeping their
-//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): the trees trimmed
-//! below `PIPELINE_TRIM` levels (4), the allocations of at least `PIPELINE_ARENA` MiB (2) from the provers' allocator's first-fit arena (`prover_alloc`), the
-//! π2's openings' codewords from 512 MiB on encoded again (`PIPELINE_LIGERO_MB` for all openings); `PIPELINE_SMAPS` lists the resident mappings
-//! (`docs/night/rmem2.md`).
+//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): `Q` committed in
+//! parts, the allocations of at least `PIPELINE_ARENA` MiB (2) from the provers' allocator's first-fit arena
+//! (`prover_alloc`); the trees and the openings' deeper codewords are `lean_pcs_prover`'s to keep or not.
+//! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`).
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;

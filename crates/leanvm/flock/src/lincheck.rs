@@ -101,7 +101,7 @@ use primitives::field::F192;
 use primitives::multilinear::eq_table as build_eq;
 
 /// Standard inner product `sum_i a[i] * b[i]` over E: leanVM 42422001's `pcs::ring_switch::inner_product_ext`, copied
-/// unchanged (this repository's `whir` does not have it).
+/// unchanged (leanVM's `primitives` does not have it).
 fn inner_product_ext(a: &[F192], b: &[F192]) -> F192 {
     assert_eq!(a.len(), b.len());
     let mut acc = F192::ZERO;
@@ -1141,7 +1141,7 @@ mod tests {
     /// `pcs::ring_switch::fold_1b_rows`, copied here with that module's removal.
     fn fold_1b_rows(packed_witness: &[F64], suffix_tensor: &[F192]) -> Vec<F192> {
         assert_eq!(packed_witness.len(), suffix_tensor.len());
-        let mut acc = vec![F192::ZERO; whir::pack::PACKING_WIDTH];
+        let mut acc = vec![F192::ZERO; crate::pack::PACKING_WIDTH];
         for (w, &weight) in packed_witness.iter().zip(suffix_tensor) {
             let mut bits = w.0;
             while bits != 0 {
@@ -1508,9 +1508,9 @@ mod tests {
     /// Fold `z_vec`'s `2^|inner_rest_tail|` stripes of 64 slice values against the tail's eq table.
     fn s_hat_v_from_z_vec(z_vec: &[F192], inner_rest_tail: &[F192]) -> Vec<F192> {
         let eq = build_eq(inner_rest_tail);
-        assert_eq!(z_vec.len(), whir::pack::PACKING_WIDTH * eq.len());
-        let mut s_hat_v = vec![F192::ZERO; whir::pack::PACKING_WIDTH];
-        for (stripe, &weight) in z_vec.chunks(whir::pack::PACKING_WIDTH).zip(&eq) {
+        assert_eq!(z_vec.len(), crate::pack::PACKING_WIDTH * eq.len());
+        let mut s_hat_v = vec![F192::ZERO; crate::pack::PACKING_WIDTH];
+        for (stripe, &weight) in z_vec.chunks(crate::pack::PACKING_WIDTH).zip(&eq) {
             for (slot, &value) in s_hat_v.iter_mut().zip(stripe) {
                 *slot += weight * value;
             }
@@ -1530,7 +1530,7 @@ mod tests {
         // partial_fold_packed_z's stripe layout.
         let cases: &[(usize, usize)] = &[(13, 10), (15, 11), (17, 13)];
         for &(m, k_log) in cases {
-            assert!(k_log >= whir::pack::LOG_PACKING);
+            assert!(k_log >= crate::pack::LOG_PACKING);
             assert!(k_log >= K_SKIP);
             let n_log = m - k_log;
             assert!(n_log >= 3);

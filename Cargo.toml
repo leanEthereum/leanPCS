@@ -7,7 +7,6 @@ members = [
     "crates/pcs_claim",
     "crates/membership/*",
     "crates/leanvm/*",
-    "crates/whir",
     "crates/prover_alloc",
 ]
 resolver = "3"
@@ -27,11 +26,13 @@ too_many_arguments = "allow"
 # - the provers' base: the fields and their kernels, the multilinear helpers, the bit transposes and streaming stores
 #   (its optimized tree's `primitives`, here `primitives`), Keccak-256 and its batched forms (`keccak256`, which
 #   `primitives::hash` re-exports), the thread pool (`parallel`) and jemalloc's configuration (`allocator`);
-# - leanPCS, leanVM's 160-bit PCS: its verifier is the reference verifier of `crates/pcs_claim`'s `lean_pcs` (our
-#   prover emits its commitments and openings); its prover only in tests, for byte equality;
+# - leanPCS, leanVM's 160-bit PCS: its prover (`lean_pcs_prover`) makes every commitment and opening of
+#   `crates/pcs_claim`'s `lean_pcs`, its verifier checks them;
 # - its portable `verifier`, taken as `leanvm_verifier` for its field, transcript and errors (the name `verifier`
 #   stays this repository's verifier modules');
-# - the prover transcript (leanPCS's: `fiat_shamir_prover::ProverState`, `whir::transcript`) and the benchmark
+# - leanVM's prover `pcs`, in the masked layouts' tests only (the encode and `open_points`, `pcs_claim`'s
+#   `src/test_whir.rs`);
+# - the prover transcript (leanPCS's: `fiat_shamir_prover::ProverState`) and the benchmark
 #   harness (timing, peak memory, tracing; in the benches, tests and examples).
 primitives = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
 parallel = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
@@ -40,10 +41,10 @@ lean_pcs_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "10a
 lean_pcs_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
 leanvm_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4", package = "verifier" }
 fiat_shamir_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
+pcs = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
 bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
 # This repository.
 evm_link = { path = "crates/evm_link" }
-whir = { path = "crates/whir" }
 flock = { path = "crates/leanvm/flock" }
 pcs_claim = { path = "crates/pcs_claim" }
 prover_alloc = { path = "crates/prover_alloc" }

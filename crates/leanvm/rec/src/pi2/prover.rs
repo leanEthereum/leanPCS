@@ -43,8 +43,8 @@ pub use super::verifier::{
 
 /// The leading slots of `Q`'s stack the prover holds and commits (`H`, `q`, `G` for limbs 0, 1; `H`, `q` for limb 2):
 /// `G`'s limb 2 and limb code 3, the last five slots, are zero, so the commitment of these `11 N` words is the whole
-/// stack's (`pcs_claim::lean_pcs::commit_words`), and each leaf of its tree hashes its 20 zero lanes (160 bytes, a whole
-/// SHAKE256 block) from one precomputed state (`whir::merkle`).
+/// stack's (`pcs_claim::lean_pcs::commit_leading`), and each leaf of its tree hashes its 20 zero lanes (160 bytes, a
+/// whole SHAKE256 block) from one precomputed state (`lean_pcs_prover`'s trees).
 pub const QUOTIENT_WORDS: usize = 11;
 use super::verifier::{Pi2Stack, Reduced, Spec, claim};
 

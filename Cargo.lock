@@ -1338,7 +1338,6 @@ dependencies = [
  "primitives",
  "rand 0.9.5",
  "tracing",
- "whir",
 ]
 
 [[package]]
@@ -1806,7 +1805,6 @@ dependencies = [
  "quotient",
  "tracing",
  "verifier",
- "whir",
 ]
 
 [[package]]
@@ -2123,11 +2121,11 @@ dependencies = [
  "leanvm_statement",
  "libc",
  "parallel",
+ "pcs",
  "primitives",
  "rand 0.9.5",
  "revm",
  "verifier",
- "whir",
 ]
 
 [[package]]
@@ -2345,7 +2343,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber 0.3.23",
  "verifier",
- "whir",
 ]
 
 [[package]]
@@ -3457,18 +3454,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "whir"
-version = "0.1.0"
-dependencies = [
- "fiat_shamir_prover",
- "lean_pcs_verifier",
- "parallel",
- "primitives",
- "rand 0.9.5",
- "tracing",
 ]
 
 [[package]]

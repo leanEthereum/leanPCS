@@ -1,6 +1,6 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/pcs/src/ntt.rs.
 // Modified here: the F64 transform (`additive_ntt_f64`), which flock does not use, left out. Moved here
-// (crate `flock`) from 42422001's `pcs`, which this repository's `whir` replaces; `F8` is `crate::field`'s.
+// (crate `flock`) from 42422001's `pcs`, which leanVM's own `pcs` replaces; `F8` is `crate::field`'s.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! Additive NTTs (Lin-Chung-Han novel polynomial basis).

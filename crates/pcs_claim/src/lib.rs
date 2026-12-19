@@ -306,3 +306,6 @@ pub mod mask;
 
 mod threads;
 pub use threads::threads_from_env;
+
+#[cfg(test)]
+mod test_whir;
