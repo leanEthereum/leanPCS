@@ -19,8 +19,9 @@
 //! (`lean_pcs_verifier::config`: `287 / 288 / 289` first-level queries at `n = 24 / 26 / 28`), every verifier message
 //! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
-//! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::payload`] (its frame payload,
-//!   [`k320`]).
+//! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`]; a frame of PCS claims' payload,
+//!   [`list_payload`] (`K320` of a list of claims concatenated, [`encode_list`]; since 2026-12-19 one payload a frame,
+//!   `docs/night/listhash.md`), [`PcsClaim::payload`] that of a list of one.
 //! - [`commit`], [`commit_in`], [`commit_fresh`], [`commit_words`]: the commitments, SHAKE256-320 trees and
 //!   leanPCS's out-of-domain point; the trees' leaf digests released ([`crate::release_leaves`]: half a tree's memory,
 //!   the openings hashing the rows they send again).
@@ -62,6 +63,22 @@ pub const fn claim_len(n: usize) -> usize {
 /// The bytes of a frame payload ([`k320`]).
 pub const PAYLOAD_BYTES: usize = 40;
 
+/// A list of claims as a frame of PCS claims declares it: their encodings concatenated, in order (self-delimiting:
+/// each claim's length is `90 + 24 n`).
+pub fn encode_list(claims: &[PcsClaim]) -> Vec<u8> {
+    claims.iter().flat_map(PcsClaim::encode).collect()
+}
+
+/// A list of claims read back ([`encode_list`]'s inverse), or `None` if a claim is not well-formed.
+pub fn decode_list(bytes: &[u8]) -> Option<Vec<PcsClaim>> {
+    evm_link::wire::split_claims(bytes)?.into_iter().map(PcsClaim::decode).collect()
+}
+
+/// A frame of PCS claims' payload: [`k320`] of the list ([`encode_list`]).
+pub fn list_payload(claims: &[PcsClaim]) -> [u8; PAYLOAD_BYTES] {
+    k320(&encode_list(claims))
+}
+
 /// A commitment of leanPCS, its trees of SHAKE256-320.
 pub type Commitment = crate::Commitment;
 /// A commitment of leanPCS with its words.
@@ -69,8 +86,8 @@ pub type Committed = crate::Committed;
 /// An opening's bytes, as `lean_pcs_verifier::verify` reads them.
 pub type Proof = Vec<u8>;
 
-/// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: a claim's frame payload, 320 bits from the EVM's
-/// one hash (`docs/membership/V5Z160.md` §4.3).
+/// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: a frame payload of the list of claims `m`, 320 bits
+/// from the EVM's one hash (`docs/membership/V5Z160.md` §4.3).
 pub fn k320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
     let mut buf = Vec::with_capacity(m.len() + 1);
     buf.extend_from_slice(m);
@@ -172,7 +189,7 @@ impl PcsClaim {
     }
 
     /// Its fields as a contract's words ([`Self::of_words`]'s inverse, the root's tail word zero but its top 8 bytes).
-    pub fn words(&self, index: usize) -> evm_link::LeanClaim<[u8; 32]> {
+    pub fn words(&self, frame: usize) -> evm_link::LeanClaim<[u8; 32]> {
         let element = |x: &F192| evm_link::op::word([x.c0, x.c1, x.c2]);
         let mut tail = [0u8; 32];
         tail[..8].copy_from_slice(&self.root[32..]);
@@ -181,11 +198,11 @@ impl PcsClaim {
             ood: element(&self.ood),
             point: self.point.iter().map(element).collect(),
             value: element(&self.value),
-            index,
+            frame,
         }
     }
 
-    /// Its frame payload, [`k320`] of its bytes.
+    /// The frame payload of a list of it alone, [`k320`] of its bytes.
     pub fn payload(&self) -> [u8; PAYLOAD_BYTES] {
         k320(&self.encode())
     }

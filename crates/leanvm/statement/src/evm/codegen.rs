@@ -10,7 +10,7 @@
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, FRAMEDATALOAD, KECCAK256, MSTORE, OR, PUSH0, SHR,
+    ADD, AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, FRAMEDATALOAD, KECCAK256, MSTORE, OR, PUSH0, SHR,
     SLOAD, XOR,
     push, push_usize,
 };
@@ -44,22 +44,26 @@ pub struct Entry {
     /// A check that fails jumps to the instruction after it instead of the revert, so that any calldata runs the whole
     /// code: the gas of a valid proof plus one (a `JUMPDEST`) per check.
     pub measure: bool,
-    /// The frame words the seed hashes after the public input, and the graph's `Node::Frame(j, ..)` read: payload
-    /// `frame[j]` of the transaction's frame of PCS claims (π2's hashed claims' 40-byte `K320` payloads,
-    /// [`PAYLOAD_BYTES`]; `docs/leanvm/rec/SPEC-REC.md` §2.4.6).
+    /// The frame words the seed hashes after the public input, and the graph's `Node::Frame(j, ..)` read: the payload of
+    /// frame `frame[j]` after the frame of PCS claims calldata names (π2's: `K320` of the list of π1's claims hashed in
+    /// its circuit, 40 bytes, [`PAYLOAD_BYTES`]; `docs/leanvm/rec/SPEC-REC.md` §2.4.6, `docs/night/listhash.md`).
     pub frame: Vec<u8>,
 }
 
 impl Entry {
     /// The code pushing word `k` (0: its bytes `0..32`; 1: its bytes `32..64`, of which `32..40` are the payload's) of
-    /// the frame's payload `p` (the frame's index the calldata's last byte; payloads of [`PAYLOAD_BYTES`] bytes).
+    /// the payload of frame `p` after the one calldata's last byte names (a frame's one payload, [`PAYLOAD_BYTES`]
+    /// bytes after its scheme's byte).
     fn frame_word(&self, p: u8, k: usize) -> Vec<Piece> {
         let last = STREAM_AT + self.stream_len;
-        let at = evm_link::wire::payload_offset(p as usize, PAYLOAD_BYTES) + 32 * k;
-        vec![
-            Piece::Calldata { offset: last, len: 1 },
-            Piece::Code([&[CALLDATALOAD][..], &push_usize(248), &[SHR], &push_usize(at), &[FRAMEDATALOAD]].concat()),
-        ]
+        let at = evm_link::wire::PAYLOAD_AT + 32 * k;
+        let mut code = [&[CALLDATALOAD][..], &push_usize(248), &[SHR]].concat();
+        if p > 0 {
+            code.extend(push_usize(p as usize));
+            code.push(ADD);
+        }
+        code.extend([&push_usize(at)[..], &[FRAMEDATALOAD]].concat());
+        vec![Piece::Calldata { offset: last, len: 1 }, Piece::Code(code)]
     }
 }
 
@@ -77,16 +81,18 @@ pub enum Word {
 
 /// A leanPCS claim (`crates/pcs_claim`'s `lean_pcs`) as the contract has its fields: the commitment's root (its first 32
 /// bytes, then a word whose top 8 bytes are its last 8), its out-of-domain answer, the point's coordinates and the
-/// value (elements, words with their top 64 bits zero), and its 40-byte payload's index in the frame of PCS claims.
+/// value (elements, words with their top 64 bits zero), and the frame of PCS claims whose list it is in (counted from the
+/// frame calldata names).
 pub type Claim = evm_link::LeanClaim<Word>;
 
 /// What the contract does once its checks pass.
 pub enum Ending {
     /// Write the outputs and return them.
     Return,
-    /// Revert unless the transaction declares these claims, each as the payload of its index in the frame of PCS
-    /// claims calldata names (`evm_link::declared_claims`); return the word 1. Their fields are written once each
-    /// (claims sharing a point's coordinates write them once).
+    /// Revert unless the transaction declares these claims, each in the list of its frame of PCS claims (counted from
+    /// the one calldata names; `evm_link::declared_lean_claims`: a frame's payload `K320` of its list), and the frames
+    /// [`Entry::frame`] reads are frames of PCS claims; return the word 1. Their fields are written once each (claims
+    /// sharing a point's coordinates write them once).
     Claims(Vec<Claim>),
 }
 
@@ -284,6 +290,12 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             .chain(graph.nonzero.iter().map(|&(id, _)| (id, Check::Nonzero)))
             .collect(),
         outputs: words,
+        frames: if claims.is_empty() {
+            0
+        } else {
+            let read = entry.frame.iter().map(|&f| f as usize + 1);
+            claims.iter().map(|c| c.frame + 1).chain(read).max().unwrap_or(0)
+        },
         lean_claims: claims,
         outputs_tag: CALLS,
         scratch,
@@ -307,9 +319,8 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
                 _ => 0,
             })
             .sum(),
-        // The entry's, the graph's, and the frame's of PCS claims (`evm_link::pcs_frame_check`), if the program has one
-        // (each claim's check is a check of its own, `Program::checks`).
-        checks: graph.zero.len() + graph.nonzero.len() + 1 + usize::from(!matches!(ending, Ending::Return)),
+        // The entry's, the graph's, each frame's of PCS claims (`evm_link::pcs_frame_check`) and each list's.
+        checks: compiled.program.checks(),
     };
     (compiled.program, stats)
 }

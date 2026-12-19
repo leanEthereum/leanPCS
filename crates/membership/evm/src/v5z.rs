@@ -3,14 +3,15 @@
 // crates/membership/evm/src/quotient.rs, through the earlier membership contract (`quotient.rs` here, removed: its
 // ABI, deployment and `setIndexCommitment` moved here unchanged); new here: v5z's reduction, transcript name and
 // stream, the checks of the declared claims, the entry by calldata's length (no selector), the index commitment in
-// storage; with leanPCS (leanVM `10e6fd15`), 40-byte roots and the claims' 40-byte `K320` payloads. MIT OR
+// storage; with leanPCS (leanVM `10e6fd15`), 40-byte roots and the claims' list's 40-byte `K320` payload. MIT OR
 // Apache-2.0; see AGENTS.md.
 //! The membership verifier (`quotient::v5z::verifier::reduce`, `docs/membership/V5Z.md`) as a contract, its ABI,
 //! and its deployment.
 //!
 //! The recorder runs v5z's `reduce` and the graph is compiled. The contract ([`contract`]) checks that its
 //! transaction declares the three leanPCS claims a proof leaves ([`pcs_claims`]: `crates/pcs_claim`'s `lean_pcs`) in
-//! its frame of PCS claims (`evm_link::machine`, 40-byte payloads `K320(claim)`), and returns the word 1; without the
+//! its frame of PCS claims (`evm_link::machine`: its one 40-byte payload `K320(claim_1 || claim_2 || claim_3)`, since
+//! 2026-12-19, `docs/night/listhash.md`), and returns the word 1; without the
 //! checks
 //! ([`claims_contract`]), it returns the commitments and the claims. Its code depends on the circuit's size alone:
 //! the circuit's commitment (the wiring table's root and out-of-domain answer) is in storage, where its owner can
@@ -31,8 +32,8 @@
 //!
 //! `proof` is bytes `64..312`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
 //! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 312
-//! names must be a dependency verification frame of PCS claims, and its payloads `0 .. 2` the `K320` of the three
-//! claims, 40 bytes each, in order: the witness claim on `W`, the wiring claim on the circuit's commitment, the copy
+//! names must be a dependency verification frame of PCS claims of `1 + 40` bytes, and its payload the `K320` of the
+//! three claims' encodings concatenated, in order: the witness claim on `W`, the wiring claim on the circuit's commitment, the copy
 //! claim on `T`);
 //! otherwise it returns [`VERIFIED`], the word 1, as `abi.encode(true)`. It writes nothing, so a `STATICCALL` will
 //! do:
@@ -180,19 +181,19 @@ fn recorded(log_rows: usize, declared: bool) -> Recorded {
             let at = COMMITMENT + ROOT_BYTES * k;
             [Word::Calldata(at), Word::Calldata(at + 32)]
         };
-        let claim = |root: [Word; 2], ood: Word, (point, value): &(Vec<Sym>, Sym), index: usize| evm_link::LeanClaim {
+        let claim = |root: [Word; 2], ood: Word, (point, value): &(Vec<Sym>, Sym)| evm_link::LeanClaim {
             root,
             ood,
             point: point.iter().map(node).collect(),
             value: node(value),
-            index,
+            frame: 0,
         };
         // The circuit's commitment in its two slots: the root's first 32 bytes, then its last 8 and the answer, which
         // is the root's tail word and the answer's word at once.
         let (words, claims) = evm_link::lean_claim_outputs(&[
-            claim(root(0), node(&oods[0]), &witness, 0),
-            claim([Word::StoredRoot, Word::StoredOod], Word::StoredOod, &wiring, 1),
-            claim(root(1), node(&oods[1]), &copy, 2),
+            claim(root(0), node(&oods[0]), &witness),
+            claim([Word::StoredRoot, Word::StoredOod], Word::StoredOod, &wiring),
+            claim(root(1), node(&oods[1]), &copy),
         ]);
         (words, Ending::Declared(claims))
     } else {
@@ -561,9 +562,21 @@ mod tests {
             moved[k].point[0] += F192::ONE;
             assert!(!succeeds(&data, &block_of(&moved)), "{k}");
         }
-        // The claims declared again after them: the frame's length is exact (`1 + 40 · 3`), no payload more.
+        // The claims declared twice in the list, or with a claim more; each claim in a payload of its own (the format
+        // before 2026-12-19: a frame of `1 + 40 · 3` bytes); the claims split over two frames.
         let twice = [&all[..], &all[..]].concat();
         assert!(!succeeds(&data, &block_of(&twice)));
+        let mut more = all.clone();
+        more.push(all[0].clone());
+        assert!(!succeeds(&data, &block_of(&more)));
+        let mut per_claim = vec![evm_link::op::PCS_SCHEME];
+        all.iter().for_each(|c| per_claim.extend(c.payload()));
+        let mut old = PcsFrame::default();
+        old.before = vec![Frame { mode: honest.mode, data: per_claim }];
+        assert!(!succeeds(&data, &old));
+        let mut split = block_of(&all[..2]);
+        split.then([all[2].encode()]);
+        assert!(!succeeds(&data, &split));
         // Another frame named: none there. The frame of another mode or scheme. The claims in a frame after another,
         // the calldata naming the first, then the right one.
         let mut elsewhere = data.clone();
@@ -578,7 +591,7 @@ mod tests {
         let mut later = honest.clone();
         later.before.push(Frame {
             mode: honest.mode,
-            data: vec![honest.scheme; 1 + 32 * 3],
+            data: vec![honest.scheme; 1 + 40],
         });
         assert!(!succeeds(&data, &later));
         assert!(succeeds(&elsewhere, &later));
@@ -599,9 +612,9 @@ mod tests {
         }
     }
 
-    /// The frame's length is checked, exactly `1 + 40 · 3` (`evm_link::pcs_frame_check`): `FRAMEDATALOAD` pads with
-    /// zeros, so without it a frame cut inside its last payload would pass when the payload's missing bytes are zero
-    /// (the final review's attack, M1), and bytes after the payloads would pass too. Here the honest frame's bytes are
+    /// The frame's length is checked, exactly `1 + 40` (`evm_link::pcs_frame_check`): `FRAMEDATALOAD` pads with zeros,
+    /// so without it a frame cut inside its payload would pass when the payload's missing bytes are zero (the final
+    /// review's attack, M1), and bytes after the payload would pass too. Here the honest frame's bytes are
     /// kept and its last bytes zeroed then cut (the bytes the contract reads unchanged, but for the zeroed ones), cut,
     /// or lengthened: all rejected.
     #[test]
@@ -611,7 +624,7 @@ mod tests {
         let data = calldata(&statement, &proof).unwrap();
         let honest = block_for(&index, &statement, &proof);
         let raw = honest.data();
-        assert_eq!(raw.len(), 1 + 40 * 3);
+        assert_eq!(raw.len(), 1 + 40);
         let accepts = |frame: Vec<u8>| {
             let mut pcs = PcsFrame::default();
             pcs.before = vec![Frame {
@@ -642,7 +655,7 @@ mod tests {
 
     /// Two proofs in one transaction, each in its own frame of PCS claims, the calldata's last byte naming it: two
     /// membership proofs (frames 0 and 1, each accepted with its own index and rejected with the other's), and a
-    /// membership proof beside another application's frame of PCS claims (six payloads, as π2's), before or after it.
+    /// membership proof beside another application's frame of PCS claims (a list of six claims), before or after it.
     #[test]
     fn two_proofs_one_transaction() {
         let (index, statement, proof) = HONEST.clone();
@@ -666,12 +679,12 @@ mod tests {
             assert!(!accepts(&with_index(s, p, 1 - k as u8), &both), "proof {k} with the other's");
             assert!(!accepts(&with_index(s, p, 2), &both), "proof {k} naming no frame");
         }
-        // Another application's frame of PCS claims (six payloads), after the membership frame or before it.
+        // Another application's frame of PCS claims (a list of six claims), after the membership frame or before it.
         let foreign = PcsFrame::k320((0..6).map(|j| vec![0x5a + j as u8; 8]));
         let mut after = foreign.clone();
         after.before = a.frames();
         assert!(accepts(&with_index(&statement, &proof, 0), &after));
-        assert!(!accepts(&with_index(&statement, &proof, 1), &after), "the other frame, six payloads");
+        assert!(!accepts(&with_index(&statement, &proof, 1), &after), "the other frame, another list");
         let mut before = a.clone();
         before.before = foreign.frames();
         assert!(accepts(&with_index(&statement, &proof, 1), &before));
@@ -798,7 +811,8 @@ mod tests {
     }
 
     /// The v5z contracts' bytecode, pinned: the Keccak-256 of the deployed contract's code and of the claims
-    /// contract's.
+    /// contract's (the deployed contract's re-pinned 2026-12-19: one `K320` of the claims' list,
+    /// `docs/night/listhash.md`).
     #[test]
     fn v5z_bytecode_is_pinned() {
         let hex = |code: &[u8]| -> String {
@@ -811,7 +825,7 @@ mod tests {
         assert_eq!(
             codes,
             [
-                "64b3fbea9bf61fac882c713e680ec1e1bb0b648a1b0427b73e41bd54123bd91a",
+                "7251725d1a32b008a21c2b51cc6cfad54a5e96b1510fcda5565daa09f72f0ea6",
                 "f6d4c78842e02911ddfc9987f45ae02f3f2735aa8405a6107412b5a40e8155d0",
             ]
         );
@@ -852,7 +866,7 @@ mod tests {
             SCALAR_BYTES * INPUTS
         );
         println!("FIELD_MUL  : {}", contract.field_muls);
-        println!("KECCAK256  : {} (transcript), and two a claim (K320)", contract.hashes);
+        println!("KECCAK256  : {} (transcript), and two for the claims' list (K320)", contract.hashes);
         println!(
             "claims     : {} declared (witness on W, wiring, copy on T)",
             block.claims().len()
@@ -863,7 +877,7 @@ mod tests {
         );
         println!("memory     : {} words", contract.memory_words);
         let gas = block.tx_gas(&data, outcome.execution);
-        let piop = frame_tx_gas(&data, outcome.execution, &[], 0);
+        let piop = frame_tx_gas(&data, outcome.execution, &[], false);
         println!();
         println!("Under EIP-8141 (EIP-7976's floor) with the EIP draft's pcs_gas, without FRAME_TX_INTRINSIC_COST");
         println!(

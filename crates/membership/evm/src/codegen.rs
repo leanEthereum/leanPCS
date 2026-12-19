@@ -3,7 +3,8 @@
 // (no selector), the index commitment in storage, `setIndexCommitment` and the creation code; the compilation and the
 // assembly are now `crates/evm_link`'s (`front`, `assemble`), this file the code of each node, the entry and the
 // outputs; and, with leanPCS, 40-byte roots (in calldata and in the two storage slots) and the claims' 40-byte frame
-// payloads (`evm_link::Item::DeclaredLeanClaim`). MIT OR Apache-2.0; see AGENTS.md.
+// payloads (`evm_link::Item::DeclaredLeanClaims`; since 2026-12-19 one payload a frame, `K320` of the list of
+// claims). MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode: straight-line code, a value used once left on the stack and a shared one
 //! kept in a memory slot, which is reused after its last read.
 
@@ -58,9 +59,9 @@ pub enum Word {
 pub enum Ending {
     /// Return it.
     Return,
-    /// Revert unless the transaction declares these leanPCS claims, their fields words of the region, as payloads
-    /// `0, 1, ...` (40 bytes each, `K320`) of the frame of PCS claims the caller names in the last byte of calldata
-    /// ([`evm_link::declared_lean_claims`]); return the word 1.
+    /// Revert unless the transaction declares these leanPCS claims, their fields words of the region, as the list
+    /// of the frame of PCS claims the caller names in the last byte of calldata (its one 40-byte payload `K320` of the
+    /// claims concatenated, in order; [`evm_link::declared_lean_claims`]); return the word 1.
     Declared(Vec<LeanClaimWords>),
 }
 
@@ -303,6 +304,7 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
             Ending::Return => Vec::new(),
             Ending::Declared(claims) => claims.clone(),
         },
+        frames: usize::from(matches!(ending, Ending::Declared(_))),
         outputs_tag: UNTAGGED,
         scratch: SEED_SCRATCH.max(32 * (1 + absorbed.max().unwrap_or(0))),
         calldata_len,
