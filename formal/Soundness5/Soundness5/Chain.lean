@@ -84,6 +84,5 @@ theorem reduceWithH5_eq_chain5 {m : Type → Type} [Monad m] [LawfulMonad m] (H 
     RootProof5.pre, RootProof5.comW, RootProof5.comT, List.flatMap_cons, List.flatMap_nil, List.nil_append,
     List.append_nil, List.cons_append, List.append_assoc, List.ofFn_succ, List.ofFn_zero, List.foldl_cons,
     List.foldl_nil, Fin.succ_zero_eq_one, Fin.succ_one_eq_two]
-  rfl
 
 end PcsKS5

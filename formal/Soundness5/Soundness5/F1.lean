@@ -48,11 +48,11 @@ theorem stackRel5_of_cells (readW : Column 26 → Kc5.Msg₁ Kc5Deployed.deploye
     StackRel5 Kc5Deployed.deployedParams5 readW := by
   intro stmt st h
   have hr := Kc5Deployed.relation_of_sat_deployed5 stmt _ h
+  have hin : PcsBridge5.halfCircuit22.circuit.inputs = (PcsQuotient.membership 22).inputs := rfl
   have e : PcsQuotient5.inputBitsOfStack5 PcsBridge5.halfCircuit22 st =
       Kc5Deployed.inputBits (Kc5.cells Kc5Deployed.deployedParams5 (readW ⟨st⟩).1) := by
     unfold PcsQuotient5.inputBitsOfStack5 Kc5Deployed.inputBits
-    unfold PcsBridge5.halfCircuit22
-    dsimp only
+    rw [hin]
     refine List.map_congr_left fun r _ => ?_
     by_cases hc : 4 * r + 3 < 4 * 2 ^ 22
     · have hc' : 4 * r + 3 < 2 ^ 24 := by omega
