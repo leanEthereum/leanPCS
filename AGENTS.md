@@ -167,7 +167,7 @@ checked by `lean_pcs_verifier`; the commitments' machinery at the root); `crates
 contract, the claims' wire formats and checks, and with the feature `machine` the EVM the contracts run on in tests:
 the membership contract, 4,912 B, and π2's, 9,936 B at 128 signatures (10,250 B at 400), fit EIP-170; π1's own, about 86 KB,
 does not and is built only to test it against its Rust verifier); `crates/prover_alloc` (the provers' global allocator:
-leanVM's jemalloc, and on Linux the allocations of at least `PROVER_ARENA` MiB, default 2, from one first-fit arena;
+leanVM's jemalloc, and on Linux the allocations of at least 2 MiB (`prover_alloc::set_arena`) from one first-fit arena;
 `prover_alloc::release()`; the recursion pipeline's and the membership bench's, the latter with the arena off;
 [`docs/night/mmem2.md`](docs/night/mmem2.md)); `crates/whir` (the WHIR prover, with trimmed Merkle trees,
 `whir::merkle::set_trim_levels`, which emits

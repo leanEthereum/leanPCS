@@ -149,13 +149,11 @@ pub struct Proved {
 /// The membership prover's memory settings, process-wide (night `mmem2`, `docs/night/mmem2.md`), for a binary whose
 /// global allocator is `prover_alloc::ProverAlloc`: the Merkle trees' levels below 4 not stored (the openings climb
 /// the blocks they open from their rows; −0.1 GiB at `T`'s commitment, the same proofs), and `prover_alloc`'s
-/// big-buffer arena off unless `PROVER_ARENA` sets it (this prover's peak is its live set: the arena lowers nothing
-/// here and costs +2–3% on AVX2). [Added here.]
+/// big-buffer arena off (this prover's peak is its live set: the arena lowers nothing here and costs +2–3% on AVX2;
+/// a binary may set it after, by `prover_alloc::set_arena`). [Added here.]
 pub fn set_memory_defaults() {
     whir::merkle::set_trim_levels(4);
-    if std::env::var_os("PROVER_ARENA").is_none() {
-        prover_alloc::set_arena(0);
-    }
+    prover_alloc::set_arena(0);
 }
 
 /// Prove `statement` from a witness's `cells` ([`crate::circuit::Circuit::cells`]; the padding rows'
@@ -213,12 +211,16 @@ pub fn keep_codewords() -> bool {
     std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
 
-/// The parts `T`'s commitment encodes each replica in (`V5Z_T_PARTS`, default 2): its whole lanes' first sweep that
-/// many times a replica, each keeping a part of the tiles, for a `parts`-th of their encoding buffer (the prover's
-/// peak 2.65 → 2.39 GiB for +2.8% on AVX2, `docs/night/mmem2.md` §4). The same commitment. [Added here.]
-fn t_parts() -> usize {
-    std::env::var("V5Z_T_PARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
-}
+/// The parts `T`'s commitment encodes each replica in: its whole lanes' first sweep that many times a replica, each
+/// keeping a part of the tiles, for a `parts`-th of their encoding buffer (the prover's peak 2.65 → 2.39 GiB for
+/// +2.8% on AVX2, `docs/night/mmem2.md` §4; it was the knob `V5Z_T_PARTS`). The same commitment. [Added here.]
+const T_PARTS: usize = 2;
+
+/// The parts `W`'s commitment encodes each replica in (it was the knob `V5Z_W_PARTS`; 2: the peak 2.39 → 2.27 GiB
+/// with `T` in two parts, +1.2% on AVX2, `docs/night/mmem2.md`). The same commitment. [Added here.]
+const W_PARTS: usize = 1;
+
+const _: () = assert!(T_PARTS.is_power_of_two() && W_PARTS.is_power_of_two());
 
 /// The words, in units of `n'`, of the prover's one large working allocation, which serves in turn `W`'s encoding
 /// buffer (one replica of its `2^(m+2)` words: `8n'`), the quotient's buffers (`h`'s coefficients `3n'`, `q`'s `6n'`,
@@ -277,13 +279,10 @@ pub(crate) fn prove_with_randomness(
     // `T`'s encoding buffer, so that the memory each frees serves the next.
     // SAFETY: plain words, each written before it is read: the encodings write their buffers before they read them,
     // and `h_values`, `q_coefficients`, `quotient_data` write the parts they read.
-    // Its pages mapped for `W`'s encoding buffer alone (`8n'`), the rest touched first by the quotient once `W`'s words
-    // are returned (`V5Z_ARENA_EARLY=1`: mapped whole here). [Added here.]
-    // With `W` encoded in parts (`V5Z_W_PARTS`, default 1; 2: the peak 2.39 → 2.27 GiB with `T` in two parts, +1.2%
-    // on AVX2), its buffer is that part of `8n'`.
-    let w_parts = std::env::var("V5Z_W_PARTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
-    let early = if std::env::var("V5Z_ARENA_EARLY").is_ok_and(|v| v == "1") { ARENA * np } else { 8 * np / w_parts };
-    let mut arena = unsafe { pcs_claim::mapped_words_reserving(early, ARENA * np) };
+    // Its pages mapped for `W`'s encoding buffer alone (`8n'`, or its part with `W` encoded in parts: [`W_PARTS`]),
+    // the rest touched first by the quotient once `W`'s words are returned. [Added here.]
+    let w_parts = W_PARTS;
+    let mut arena = unsafe { pcs_claim::mapped_words_reserving(8 * np / w_parts, ARENA * np) };
     let witness = tracing::info_span!("W commit")
         .in_scope(|| opening::commit_in_parts(w_words, keep_codewords(), &mut arena, w_parts));
     // Its words but the trailing zero partner lane: the opening makes them again (`layout::committed_witness`).
@@ -339,7 +338,7 @@ pub(crate) fn prove_with_randomness(
 
     // T's data written as it is made. With `T` encoded in parts, the arena's words `quotient_data` does not read
     // (its temps past `np`, and the last `n'`) returned first. [Added here.]
-    let parts = t_parts();
+    let parts = T_PARTS;
     if parts > 1 {
         prover_alloc::discard(&mut temps[np..]);
     }

@@ -62,10 +62,14 @@ pub fn extension_offset(log_n: usize) -> F64 {
     beta()[log_n + 1]
 }
 
-/// The parts `Memory::Low` encodes each replica of `Q`'s codeword in (`RPROV_Q_PARTS`, default 2).
-fn quotient_parts() -> usize {
-    std::env::var("RPROV_Q_PARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
-}
+/// The parts `Memory::Low` encodes each replica of `Q`'s codeword in (it was the knob `RPROV_Q_PARTS`).
+const QUOTIENT_PARTS: usize = 2;
+
+/// The sub-cosets `Memory::Low` takes each coset's columns' values on, one at a time (it was the knob
+/// `RMEM2_SUBCOSETS`; 2: their buffers half as long, −0.3 GB at the proof's peak; night `rmem2`).
+const SUBCOSETS: usize = 2;
+
+const _: () = assert!(QUOTIENT_PARTS.is_power_of_two() && SUBCOSETS.is_power_of_two());
 
 /// What the prover keeps between its steps: the same proofs either way (`docs/night/rprov.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -698,12 +702,8 @@ fn quotient_on_extension(
     let mut on_coset: Vec<Vec<F64>> = vec![];
     let (mut transforms, mut numerator) = (0.0, 0.0);
     // With `Memory::Low`, each coset in `parts` sub-cosets of `V_{m - log parts}`, the columns' values on one at a time
-    // (`RMEM2_SUBCOSETS`, default 2: their buffers half as long, −0.3 GB at the proof's peak; night `rmem2`).
-    let parts: usize = if sk_again {
-        std::env::var("RMEM2_SUBCOSETS").ok().map_or(2, |v| v.parse().expect("a power of two"))
-    } else {
-        1
-    };
+    // ([`SUBCOSETS`]).
+    let parts: usize = if sk_again { SUBCOSETS } else { 1 };
     assert!(parts.is_power_of_two(), "sub-cosets a power of two");
     // A sub-coset holds whole chunks (small circuits: one sub-coset a coset).
     let parts = parts.min(n / run).max(1);
@@ -1220,7 +1220,7 @@ fn prove_inner(
     let quotient_committed = match setup.memory {
         Memory::Fast => pcs_claim::lean_pcs::commit_words(&quotient, qv, true),
         // A replica's tiles in parts: a part of a replica's buffer at once (0.8 GB at `2^24` positions and 2 parts).
-        Memory::Low => pcs_claim::lean_pcs::commit_words_in_parts(&quotient, qv, quotient_parts()),
+        Memory::Low => pcs_claim::lean_pcs::commit_words_in_parts(&quotient, qv, QUOTIENT_PARTS),
     };
     writer.send_root(&quotient_committed.root);
     writer.send(E::from(quotient_committed.ood));
