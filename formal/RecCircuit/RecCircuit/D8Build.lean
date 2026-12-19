@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Transcribed from `crates/leanvm/rec/src/circuit/keccak8.rs`
 -- (`D8::new`, `D8::unit`, `D8::permute`); the round constants, rotations and lane permutation are Keccak's (FIPS 202).
-import RecCircuit.D8t
+import RecCircuit.D8Roles
 
 /-!
 # D8t's Keccak-f in the builder's monad (`keccak8.rs`)
@@ -153,6 +153,13 @@ def keccak256Lanes8 (message : Array Bit) (lanes : ℕ) : BM (Array Val) := do
   let digest := out.extract 0 256
   modify fun s => { s with sponges := s.sponges.push ⟨message, perms, inputs, digest, lanes, out⟩ }
   return out
+
+/-- The sponge over the rows' Keccak-f: D8t's in rows of 8, D16v's otherwise. -/
+def keccak256LanesW (message : Array Bit) (lanes : ℕ) : BM (Array Val) := do
+  if (← width) == 8 then keccak256Lanes8 message lanes else keccak256Lanes message lanes
+
+/-- Keccak-256 of `message` over the rows' Keccak-f (`Sponge::keccak256`). -/
+def keccak256W (message : Array Bit) : BM (Array Val) := keccak256LanesW message 4
 
 end Builder
 

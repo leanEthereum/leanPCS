@@ -159,8 +159,8 @@ theorem eval_sum (b : ℕ) (f : ℕ → K) :
     (sumPolyL b).eval f = f b + f (b + 1) + f (b + 2) + f (b + 3) + f (b + 4) := by
   simp [Poly.eval_eq, sumPolyL, one_eq, List.range_succ]; ring
 
-theorem eval_top (b : ℕ) (f : ℕ → K) :
-    (topPolyL b).eval f = ((List.range 4).map fun i => F64.G ^ i * f (b + i)).sum := by
+theorem eval_topPoly (b n : ℕ) (hn : n ≤ 64) (f : ℕ → K) :
+    (topPolyL b n).eval f = ((List.range n).map fun i => F64.G ^ i * f (b + i)).sum := by
   simp only [Poly.eval_eq, topPolyL, List.map_map, List.map_nil, List.sum_nil, add_zero]
   refine congrArg List.sum ?_
   apply List.map_congr_left
@@ -168,14 +168,9 @@ theorem eval_top (b : ℕ) (f : ℕ → K) :
   simp only [Function.comp_apply]
   rw [ofU64_shift i (by simp at hi; omega)]
 
-theorem eval_pack (b : ℕ) (f : ℕ → K) :
-    (packPolyL b).eval f = ((List.range 16).map fun i => F64.G ^ i * f (b + i)).sum := by
-  simp only [Poly.eval_eq, packPolyL, List.map_map, List.map_nil, List.sum_nil, add_zero]
-  refine congrArg List.sum ?_
-  apply List.map_congr_left
-  intro i hi
-  simp only [Function.comp_apply]
-  rw [ofU64_shift i (by simp at hi; omega)]
+theorem eval_packPoly (b n : ℕ) (hn : n ≤ 64) (f : ℕ → K) :
+    (packPolyL b n).eval f = ((List.range n).map fun i => F64.G ^ i * f (b + i)).sum :=
+  eval_topPoly b n hn f
 
 theorem eval_unit_add (b l : ℕ) (f : ℕ → K) : (unitPolyL .add b l).eval f = f (b + l) + f (b + 3 + l) := by
   simp [Poly.eval_eq, unitPolyL, one_eq]

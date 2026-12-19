@@ -69,6 +69,10 @@ end PolyBuilder
 /-- `W` forwards. -/
 def forwards (w : ℕ) : Array Formula := Array.replicate w .forward
 
+/-- The packer's windows in rows of `w` (`units::windows`): Horner's (`w − 1` bits and the accumulator) and the top
+window's width; rows of 8: 7 and 3, else 15 and 4. -/
+def winTop (w : ℕ) : ℕ × ℕ := if w == 8 then (7, 3) else (15, 4)
+
 /-! ## Traces (what the checker reads) -/
 
 /-- One input bit of a Keccak-256 call (`keccak::Bit`). -/
@@ -202,6 +206,8 @@ structure St where
   -- `Arith`
   ended : Array Units := #[]
   forwarded : Array Units := #[]
+  /-- Rows of 8: `Arith`'s own `copy` units (the slot operand's limbs are copied). -/
+  arithCopy : Option Units := none
   arithCounts : Array (Array ℕ) := #[#[0, 0], #[0, 0], #[0, 0]]
   -- `Ports`
   portUnits : Array Units := #[]

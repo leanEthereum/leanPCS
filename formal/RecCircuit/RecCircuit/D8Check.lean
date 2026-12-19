@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-import RecCircuit.D8Build
 import RecCircuit.Gates
+import RecCircuit.D8t
 
 /-!
 # The checker for D8t's Keccak-f, and its soundness
@@ -24,40 +24,6 @@ open Primitives PcsCircuit PcsCircuit.Builder LeanVM.Parameters
 namespace Ctx
 
 variable (X : Ctx)
-
-/-- The Χ rows' planes of round `j`: five, but the last round's `lastPlanes`. -/
-def planesAt8 (t : Keccak8T) (j : ℕ) : ℕ := if j == 23 then t.lastPlanes else 5
-
-/-- **A D8t Keccak-f instance's gates, round by round.** -/
-def keccakOk8 (t : Keccak8T) : Bool :=
-  let A := fun j i => (t.a.getD j #[]).getD i NONE
-  let Cv := fun j i => (t.c.getD j #[]).getD i NONE
-  let C2 := fun j i => (t.c2.getD j #[]).getD i NONE
-  let D := fun j i => (t.d.getD j #[]).getD i NONE
-  let B := fun j i => (t.b.getD j #[]).getD i NONE
-  (1 ≤ t.lastPlanes && t.lastPlanes ≤ 5) &&
-  -- Θ rows' column sums, pushed at roles 5 and 6.
-  allBelow 24 (fun j => allBelow 320 (fun u =>
-    let (x, z) := (u / 64, u % 64)
-    let cells := (List.range 5).map fun y => (y, A j (64 * (x + 5 * y) + z))
-    X.gate (Cv j u) D8.thetaC 0 cells && X.gate (C2 j u) D8.thetaC 0 cells)) &&
-  -- D slots: `D[x][z] = C[x − 1][z] + C[x + 1][z − 1]`.
-  allBelow 24 (fun j => allBelow 320 (fun u =>
-    let (x, z) := (u / 64, u % 64)
-    let v := D j u
-    X.gate v (D8.dUnit (X.role v)) 0
-      [(X.role v, Cv j (64 * ((x + 4) % 5) + z)), (X.role v + 1, C2 j (64 * ((x + 1) % 5) + (z + 63) % 64))])) &&
-  -- Θ rows' `b = A + D`, for the lanes whose Χ row is made.
-  allBelow 24 (fun j => allBelow 25 (fun l => allBelow 64 (fun z =>
-    !(decide (j < 23 ∨ Builder.PI l / 5 < t.lastPlanes)) ||
-      X.gate (B j (64 * l + z)) (D8.thetaB (l / 5)) 0 [(l / 5, A j (64 * l + z)), (7, D j (64 * (l % 5) + z))]))) &&
-  -- Χ rows: `A_(j+1)` on the planes made.
-  allBelow 24 (fun j => allBelow (planesAt8 t j) (fun y => allBelow 320 (fun u =>
-    let (x, z) := (u / 64, u % 64)
-    let cells := (List.range 5).map fun x' =>
-      (x', B j (64 * piInv (x' + 5 * y) + (z + 64 - rho (piInv (x' + 5 * y))) % 64))
-    let k := if x == 0 then (if y == 0 then rcBit j z else 0) else 0
-    X.gate (A (j + 1) (64 * (x + 5 * y) + z)) (D8.chiX x) k cells)))
 
 end Ctx
 
@@ -196,7 +162,7 @@ theorem keccak_rel8 (G : X.Good w) {t : Keccak8T} (h : X.keccakOk8 t = true) :
     have := hBs j hj _ hl hmade _ hz0
     rw [Keccak8T.Xc, this, thB]
     have hl5 : piInv (x' + 5 * y') / 5 < 5 := by omega
-    simp only [Keccak8T.Tc, hl5, if_true, lane_eq]
+    simp only [Keccak8T.Tc, hl5, if_true, d8_lane_eq]
     simp
 
 /-- **A checked D8t Keccak-f instance computes Keccak-f[1600] on bits**, on the lanes of its last round's planes made

@@ -191,3 +191,26 @@ PI2_VECTOR=keccak_rec4 cargo test --release -p leanvm_rec --test pi2_real -- --i
 cargo test --release -p leanvm_rec --test circuit --test circuit_audit -- --ignored --nocapture --test-threads 1
 LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture    # timing, prints
 ```
+
+## 7. On top of rtime (merged `night-opt` `6081df4f`, 2026-12-19)
+
+rtime's prover kernels (π2's numerators in interleaved inversion chains; in `Memory::Low` a `σ + κ` column whose `κ`
+was added in the numerators' loop) merged in `4b00bad3`: with π2v8 the setup's words are `σ`'s alone, so the
+`Memory::Low` column is `σ`'s own and nothing is added; rtime's other changes are kept. The tests after the merge
+(h6): every default `leanvm_rec` test, `d8t_attacks`, `pi2_real` (`real_gas`, `real_end_to_end` at 128 and 400
+signatures: 376 B, 50,488 gas both; the dropped-claim fallback 640 B, 67,384), unchanged pins.
+
+The pipeline on h2 (AVX2 + GFNI, 8 P-cores, `Memory::Low`, interleaved, base = `night-opt` `6081df4f`; load 4.7–6.1
+from other work), π1 / π1's openings / π2's witness / π2's proof / π2's openings / total:
+
+| run | `night-opt` | `night-opt` + π2v8 |
+|---|---|---|
+| 1 | 1.539 / 0.459 / 0.017 / 1.375 / 0.767 / **4.141** | 1.545 / 0.467 / 0.017 / 1.302 / 0.730 / **4.032** |
+| 2 | 1.535 / 0.461 / 0.030 / 1.367 / 0.769 / **4.131** | 1.531 / 0.463 / 0.016 / 1.306 / 0.730 / **4.022** |
+| 3 | 1.538 / 0.456 / 0.031 / 1.370 / 0.766 / **4.137** | 1.502 / 0.449 / 0.017 / 1.284 / 0.713 / **3.943** |
+| median | 4.137 s | **4.022 s (−0.115 s, −2.8%)**: π2's proof −0.07 s, its openings −0.04 s |
+| live peak | 5.02 GB | 4.84 GB |
+
+The π2 prints `aa63bde2`, `62302112` hold (the pipeline's pin check passed on h2). Not adapted: the Lean-facing
+`tests/lean_d8_circuit.rs` (ignored; `formal/RecCircuit`'s D8 runner) still describes D8t's pre-π2v8 sponge (ι by
+`κ`, no `one` region, `Poly` without its constant): to adapt with the Lean.
