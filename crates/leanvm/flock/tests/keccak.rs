@@ -247,10 +247,14 @@ fn a_and_b_derived_from_z() {
             }
         }
         for (s, n) in ranges {
-            let (mut da, mut db) = (vec![0u64; n], vec![!0u64; n]);
-            derive_ab(&z, s, &mut da, &mut db);
-            assert_eq!(da, a[s..s + n], "a, words {s}..{}", s + n);
-            assert_eq!(db, b[s..s + n], "b, words {s}..{}", s + n);
+            // Each output starts as either fill: a word `derive_ab` left unwritten (a worker's stale scratch in
+            // `PackedWitness::range`) shows. [The second fill added by the review of the night's prover changes.]
+            for fill in [[0u64, !0], [!0, 0x5a5a_5a5a_5a5a_5a5a]] {
+                let (mut da, mut db) = (vec![fill[0]; n], vec![fill[1]; n]);
+                derive_ab(&z, s, &mut da, &mut db);
+                assert_eq!(da, a[s..s + n], "a, words {s}..{}", s + n);
+                assert_eq!(db, b[s..s + n], "b, words {s}..{}", s + n);
+            }
         }
     }
 }
