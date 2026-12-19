@@ -199,7 +199,7 @@ figures are measured on `night-opt` `fec7c861` (h4, `gas_report`, `real_gas`, 20
 
 - Membership verifier: openings 424.0 / 386.7 / 474.5 KiB (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:
-  `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md) §0); v5z's
+  `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md), "v5c on leanPCS"); v5z's
   and the superseded protocols' figures: [`docs/HISTORY.md`](docs/HISTORY.md).
 - leanVM at 400 signatures (the real proof, leanPCS): 377 B, 22,599 execution; standard 43,439 (sample calldata), floor 50,552: 50,552
   with the frame and the PCS gas (`tests/pi2_real.rs`, `real_gas`, `real_end_to_end`). π2's circuit fills 95.5% of

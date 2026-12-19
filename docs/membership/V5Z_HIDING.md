@@ -1,5 +1,21 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
-# v5z: the revealed values are uniform
+# v5c and v5z: the revealed values are uniform
+
+## 0. v5c (deployed, 2026-12-19): one stage
+
+v5c ([`V5Z.md`](V5Z.md) §0, [`../night/mgas.md`](../night/mgas.md) §2.2) places a row's cells as `X = ũ(y)`, `Y =
+ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)` and reveals, at `s`, the three values `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1)
++ ṽ(s)`. A padding row `r` holds `X, C, Y` uniform and `V = Y + C (1 + X)`, at `ũ[2r] = X`, `ṽ[2r] = Y`, `ṽ[2r+1] =
+C`, `ũ[2r+1] = V`. With `a, b = L_{2r}(s), L_{2r+1}(s)` and `L_j(s + 1) = L_{j⊕1}(s)`, a row's `C` word moves `(X, C,
+S)` by `((1 + X_r) b, a, (1 + X_r) a + b)` (affine given the `X` and `Y` words), its `Y` word by `(b, b, 0)`. Over the
+315,689 rows' `C` words the map is onto `E³` (rank 9 over `K`) for `s ∉ K`, but for `X` words in a set of probability
+about `|K|^{9 − rows}`. So `(X, C, S)` is uniform on `E³` given the statement, in **one stage** (v5z's argument below
+needs two: `(X, C, Y + V)` by the `C` words, then `Y` by the `Y` words). `ε_rev` has the same form, `≤ 2^-128` (the
+`s ∈ K` term) plus a negligible rank term. Checked exactly at full size: `tests/v5z_hiding.rs`,
+`revealed_values_are_uniform_on_membership` (rank 9 and the closed forms against the prover) and
+`v5z::tests::revealed_values_are_uniform_by_the_padding_rows`. Not yet in Lean (`V5z.End.stepReveal` states v5z's).
+
+**§1–§6 are v5z's** (2026-12-17 to 2026-12-19), with v5z's placement (`C = ũ(y + 1)`, `V = ṽ(y + 1)`).
 
 The companion of [`V5Z.md`](V5Z.md) §4 ("Revealed values"). v5z reveals, at the random `s ∈ E`,
 

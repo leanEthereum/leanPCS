@@ -12,6 +12,20 @@ and a random partner of the first folded variable), adapted to three things that
 and the commitment's out-of-domain answers. Two of the adaptations are forced, and the obvious alternatives leak
 (section 5).
 
+**Deployed: the pruned layouts** (2026-12-19, [`night/mmask.md`](night/mmask.md)). The theorems below are stated
+for the full layouts (every non-data word uniform), which the Lean proves on the previous PCS. The membership prover
+draws its masks from a smaller space `M'`: only the lanes the constructions of Lemmas 3 and 6 use carry masks. Ten
+partner groups `G = D ∪ S` (`D = {0, 1, 2, 3}` dense, `S = {4, 8, 16, 17, 18, 19}` in short runs of `R = 2^{r+3}`
+positions, `r = 9`), the other partner lanes zero; `W`'s `h = 0` halves short (uniform at `x < R`), so 42 of `W`'s 64
+lanes are nonzero; `T`'s data-free `a = 0` lanes (groups 25 … 31) and the `a = 1` lanes outside `G` zero, 35 nonzero.
+Theorems 1 and 5 hold with masks uniform on `M'` (Theorems 1', 5'), the same bad-coin bound up to `2^-190`-type
+distinctness terms: Lemmas 3' and 6' are Lemmas 3 and 6's three stages on those lanes, and their independence
+conditions (N3'), (N5') follow by **triangular separation** (Lemma 4b on a subset: multilinear products supported in
+`G`, nonzero at one point and zero at the later ones; the union of their supports is exactly `G`, which is how `S` was
+chosen). Five groups, or the 3-cube of eight, fail (tested). `T`'s Merkle hybrid (V5) starts at a leaf's second sponge
+block, which holds masked lanes (§9.4); `layout::MASK_EMPTY_GROUPS` restores the masks of `T`'s empty groups, with
+which the first-block argument holds as before. The proof format is unchanged. Not yet in Lean.
+
 For the membership protocol: `W` (`2^24` words) becomes `2^26`; `T` (`2^28`) would become `2^30`, beyond the stacks
 the previous PCS (leanVM `c445e3d5`'s WHIR) was configured and certified for (`2^15 .. 2^28`), so v5z lays `T` out in
 the kernel layout of section 9 at `2^28` instead. Section 6 has the first design and its costs; `crates/pcs_claim/src/mask.rs` builds the layout and checks the proof's construction
@@ -379,9 +393,10 @@ rows (`G` vanishes on `Q`) and (P) (`N_κ` invisible). ∎
 
 ### 9.4 (V5) and the masks a prover draws
 
-*Night branch: the deployed layouts are pruned further ([`night/mmask.md`](night/mmask.md)): ten partner groups, the
-other partner lanes and `T`'s data-free `a = 0` lanes zero, `W`'s `h = 0` halves short. There `T`'s first sponge
-block holds one masked lane and the Merkle hybrid starts at the second block (§3 there).*
+*The deployed layouts are pruned (the top of this note, [`night/mmask.md`](night/mmask.md) §3): ten partner groups,
+the other partner lanes and `T`'s data-free `a = 0` lanes zero, `W`'s `h = 0` halves short. There `T`'s first sponge
+block holds one masked lane and the Merkle hybrid starts at the second block; what follows is the full layout's
+argument.*
 
 (V5) as for Theorem 1: Lemma 6 with `δ = 0` and an extra query `π` whose first block (17 lanes) is set to `τ` (stage 2
 interpolates any row values in its lanes; its three basis lanes and `G_b` lie outside the block), so each unopened
