@@ -147,3 +147,114 @@ indicator groups; the contract's size (15.5 KB today) must stay under EIP-170.
 `permute` with the lanes read), `layout.rs` rows of 8, and run `tests/circuit.rs`'s position counts and
 `pi2_real.rs`'s `real_gas` before touching the prover. The witness plan (`plan.rs`) needs the two templates.
 
+## 3. Membership on π2's machine: `2^22` positions instead of `2^24` cells ("v6")
+
+**Observation.** The membership circuit is 34 Keccak-f and little else; π2's circuit is 127 Keccak-f and little
+else. v5z spends 452,456 cells a permutation (one χ gate a row of 4), π2 128,000 positions (virtual pushes), D8t
+122,880. With ideas 1 and 2 the membership statement is **`34 × 120,000 ≈ 4.08M` positions plus glue: `N = 2^22`**
+(4,194,304), a quarter of today's `2^24` cells. Glue, estimated: 32 path bits and `32 × 256` sibling bits as free
+bits (2 positions each, 16K), the 32 muxes `cur + p (cur + sib)` on 512 bits (degree 2, about 48K), the leaf's and
+`y`'s blocks, the eight public words as ports (no packing rows: a port's fingerprint is linear in its row). About
+99% of `2^22`: **the first thing to count**; if it does not fit, `N = 2^23` and the gain below halves.
+
+**The protocol.** Idea 1's PIOP as it is, with v5z's zero knowledge:
+
+- `W`: `w` (`2^22` words) in the masked layout: `2^24` words (today `2^26`);
+- `T`: `H, q_0, q_1` and the zero slot, limbs, the partner bit `a`: `22 + 5` bits, **`2^27` words** (today `2^28`),
+  in the kernel layout with partner lanes (its claim has v5z's shape: fixed limb weights, `a = 0`, two slot
+  coordinates that depend on `t`);
+- the index: `σ`, `κ`, `2^23` words (today `2^24`);
+- padding: free self-loop rows (a position pushing its own pull to itself carries any word of `K`); three rows of 8
+  give the 24 `K`-dimensions that make the eight fold values uniform, with no gate tying their cells (v5z's
+  two-stage argument for `X, C, Y + V` then `Y` is not needed).
+
+**Cost.**
+
+| | v5z today | v6 (`κ` kept) | v6 (no `κ`) |
+|---|---:|---:|---:|
+| values | 6 | 10 (8 fold, `σ(t)`, `κ(t)`) | 9 |
+| calldata | 337 B | 433 B | 409 B |
+| claims | 3 | 3 | 3 |
+| floor | 37,312 | `64 · 554 + 8,000 =` 43,456 | 41,920 |
+| prover, 8 threads AVX-512 | 1.08 s | about 0.45 s | |
+| prover, 8 P-cores AVX2 (h2) | 2.3–2.5 s | about 1.0 s | |
+| peak memory | 4.34 GiB | about 1.5 GiB | |
+
+The prover's estimate is π2's own measured figures scaled: π2 at `N = 2^24` takes 0.76 s + 0.55 s (proof, four
+openings), so about 0.33 s at `2^22`, plus the masks (`W` four times its data, `T`'s partner lanes). The gas rises by
+4,600 to 6,100: four more values. So v6 is **the prover's and the memory's order of magnitude against 12–16% of
+gas**: the only idea here that meets the 2 GiB target, and the one that makes a single PIOP, prover and contract
+generator serve both benchmarks (v5z's half domain, `b` correction, pole condition and their Lean go).
+
+Computing `σ(t)` on chain instead of the index claim does not pay here: the claim and its two values cost 6,632 gas;
+ρπ's 25 rotations as carry chains over the six `z` coordinates are about 400–600 `FIELD_MUL`, 8–12K of execution,
+which the standard side then pays in full.
+
+**Soundness and zero knowledge.** Soundness is idea 1's: `(2N + J)/2^192` for `α`, `5N/2^192` for `t`, over
+`W`'s and `T`'s lists at `n = 24` and `27`, far below the transcript's 128 bits: about 126 bits as `Q/ε` as today.
+Zero knowledge: Theorem 1 for `W` at the fold's point `(ρ, ρ², ρ⁴, digits of t)` and Theorem 5 for `T`
+(`ZK_PLAIN_WHIR.md` §2, §9), each opened once; the revealed fold values uniform by the padding rows; `σ(t)`,
+`κ(t)` public. To check: Theorem 1's condition on the claim's point ((N2), proved today for v5z's `(c_0, s, c_23)`)
+at a point whose three row coordinates are powers of one `ρ`.
+
+**Risks.** The fit in `2^22`; Theorem 1 at the new point; the contract's execution (about 200 pairs in π2 cost
+34K; the membership circuit has one permutation template and little glue, so fewer, not counted).
+
+**Prototype** (cheap, decisive): compile the membership statement with `leanvm_rec`'s circuit builder
+(`circuit::{keccak16, units, layout}`: `Sponge::keccak256`, `Bools`), print its positions, and run π2's prover on it
+unmasked (`pi2_real`'s harness at `N = 2^22` or `2^23`): that gives the position count and the prover's time before
+any protocol work. D8t is needed for `2^22` (D16v: `34 × 124K = 4.2M`, over).
+
+## 4. v5z: three row values instead of four, by a conic point on `W`
+
+**Observation.** v5z sends `X, C, Y, V` and binds them with `W`'s claim at two independent coordinates `(c_0,
+c_23)`: a full `2 × 2` tensor, four equations, four values. The verifier does not need four numbers. With
+`κ_u = S_u D_v + Y³ (Z'/Z_{P'}) D_v`, `κ_v = S_v D_u`, `g = Y³ Z_{R'}(s + 1)`:
+
+  `rest(s) = κ_u X + κ_v Y + g (Y + V + C + X C) + const`.
+
+Let the claim's point run over a **conic** of the tensor instead: selector weights `(1, ρ)` on `(ũ, ṽ)`, cell
+weights `(1 + ρ m, ρ)` on (the cell at `s`, the cell at `s + 1`). The claim reads
+
+  `X + ρ (m X + C + Y) + ρ² (m Y + V)`,
+
+three equations for one `ρ` drawn after the prover's values: it binds `e_1 = X`, `e_2 = m X + C + Y`,
+`e_3 = m Y + V`. Substituting `C = e_2 + m X + Y`, `V = e_3 + m Y`:
+
+  `rest = κ_u X + const + g (1 + X)(e_2 + m X) + g e_3 + Y · (κ_v + g (X + m))`,
+
+and with **`m = κ_v / g + X`** the coefficient of `Y` vanishes: `rest` is a function of `(X, e_2, e_3)` alone. `m`
+depends on `X` (sent before `ρ`) and public values; `g ≠ 0` joins the degenerate coins (`s + 1 ∉ R'`).
+
+The point: `c_23 = ρ/(1 + ρ)`; `c_0 = N_1/(N_0 + N_1)` with `N_0 = 1 + ρ m + ρ`, `N_1 = s (1 + ρ m) + (s + 1) ρ`
+(from `X = (u_0 + s u_1)/N'`, `C = (u_0 + (s + 1) u_1)/N'`); the claim's value is `X + ρ e_2 + ρ² e_3` times the
+public scale. Stream: `X, e_2, e_3, next_u, next_v`, then `ρ, r`.
+
+**Cost.** One element fewer: calldata 313 B, **`64 · (313 + 121) + 8,000 = 35,776`** (−1,536, −4.1%); about ten
+more `FIELD_MUL` and one more factor in the batched inversion (the standard side is 5,700 below the floor today).
+Prover: unchanged.
+
+**Soundness.** The claim is a polynomial of degree 2 in `ρ` whose three coefficients are fixed before `ρ` (`m` is a
+function of the sent `X`): all three vanish but with probability `2/|E|` over `W`'s list (today `2/|E|` over
+`c_0, c_23`). Then `X` is `ũ*(s)`, so `m` is the honest `m`, and `rest` computed from `(X, e_2, e_3)` is the true
+`rest(s)`; the copy claim's argument (`V5Z.md` §3, steps 2–4) is unchanged. The bound stays about 126 bits.
+
+**Zero knowledge.** `(X, C, Y, V)` is uniform on `E^4` (`V5Z_HIDING.md`); given `X`, `(C, Y, V) ↦ (e_2, e_3)` is
+linear and onto `E²`, so `(X, e_2, e_3)` is uniform on `E³`: the simulator draws it. `W`'s opening is Theorem 1 at
+another point of the same form (two slot coordinates, `s`'s coordinates between them); the point now depends on
+`X` through `m`, as today's depends on the revealed values through the transcript.
+
+**Why not two values.** A line of the tensor (one free coordinate, the other pinned) binds two combinations
+`a X + b C`, `a Y + b V` (or `a X + b Y`, `a C + b V`) with one ratio `a : b` for both, which cannot give `X` alone
+and the rest. Pinning `ρ` to make the weights rank one leaves one equation in which the prover chooses `X`: the
+check becomes a quadratic in the sent `X`, which it solves about half the time (the attack `PI2.md` §9 names for
+`s`). Three is this claim's minimum while `ũ(s) ũ(s + 1)` is a product of two values of `W`.
+
+**Risks.** Small: (N2) of Theorem 1 at the conic point (it is a condition on `s`'s coordinates today); the
+degenerate coins `1 + ρ`, `N_0 + N_1`.
+
+**Prototype.** `crates/membership/quotient/src/v5z/verifier.rs` (`reduce`: the stream of 12 scalars becomes 11, the
+witness claim's point and value), `prover.rs` (two sums), `crates/membership/evm/src/v5z.rs` (313 B), the pins and
+the `revealed_values_are_uniform_by_the_padding_rows` test (rank of `(X, e_2, e_3)`). A day with the tests; the
+Lean's `stepReveal` and `Evm5` change with it.
+
