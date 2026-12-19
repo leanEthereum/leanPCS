@@ -146,6 +146,22 @@ pub fn prove_streaming(
     config: Config,
     on_stream: impl FnOnce(&[u8]),
 ) -> Result<(Proof, Report), String> {
+    prove_streaming_with(trace, flock, iv, config, None, on_stream)
+}
+
+/// [`prove_streaming`], with `F` committed beforehand if given (`setup::SetupCommitment`, made once per program and
+/// shape: it must be `config.roots`'s, and `config.garbage` off): the same proof, without `F`'s stack and commitment.
+pub fn prove_streaming_with(
+    trace: &Trace,
+    flock: FlockWitness,
+    iv: &[u8; 32],
+    config: Config,
+    f: Option<&super::setup::SetupCommitment>,
+    on_stream: impl FnOnce(&[u8]),
+) -> Result<(Proof, Report), String> {
+    if f.is_some() && config.garbage {
+        return Err("a setup commitment made beforehand has no garbage in its unused words".into());
+    }
     let mut report = Report::default();
     let mut clock = Clock { last: Instant::now() };
     if !trace.placed {
@@ -177,17 +193,28 @@ pub fn prove_streaming(
     fills.push((Column::BytecodeFinal, 0, Fill::Sums(&c1.bytecode_final.novel)));
     let mut stack1 = Stack::filled(StackLayout::new(&c1_columns(&shape)), &fills);
     drop(fills);
-    let mut stack_f = super::setup::f_stack(&shape, &setup);
     if config.garbage {
         stack1.fill_unused(0xC1);
-        stack_f.fill_unused(0xF0);
     }
     let committed1 = if config.low_memory {
         opening::commit(&stack1.words, stack1.layout.vars)
     } else {
         opening::commit_keeping_codeword(&stack1.words, stack1.layout.vars)
     };
-    let committed_f = opening::commit_keeping_codeword(&stack_f.words, stack_f.layout.vars);
+    // F: given, or its stack and commitment made here.
+    let own_f = f.is_none().then(|| {
+        let mut stack_f = super::setup::f_stack(&shape, &setup);
+        if config.garbage {
+            stack_f.fill_unused(0xF0);
+        }
+        let committed_f = opening::commit_keeping_codeword(&stack_f.words, stack_f.layout.vars);
+        (stack_f, committed_f)
+    });
+    let (stack_f, committed_f) = match (f, &own_f) {
+        (Some(f), _) => (&f.stack, &f.committed),
+        (None, Some((stack, committed))) => (stack, committed),
+        (None, None) => unreachable!("F made when not given"),
+    };
     // The contract binds F's commitment (and its claim on F is against it): it must be this program's and shape's.
     // Garbage in the unused words makes another F, which only a contract built for it accepts: that contract's is used.
     let roots = if config.garbage {
@@ -461,7 +488,7 @@ pub fn prove_streaming(
         match c {
             Commitment::C1 => (&stack1, &committed1),
             Commitment::C2 => (&stack2, &committed2),
-            Commitment::Setup => (&stack_f, &committed_f),
+            Commitment::Setup => (stack_f, committed_f),
         }
     };
     let weights: Vec<Weight> = combined
@@ -504,7 +531,12 @@ pub fn prove_streaming(
     for ((c, _), &value) in combined.iter().zip(&values) {
         let (stack, committed) = stacks_of(*c);
         let p = point[..stack.layout.vars].to_vec();
-        let proof = opening::open(&stack.words, committed, &p, value);
+        // A given F's commitment serves later proofs too.
+        let proof = if *c == Commitment::Setup && f.is_some() {
+            opening::open_keeping(&stack.words, committed, &p, value)
+        } else {
+            opening::open(&stack.words, committed, &p, value)
+        };
         openings.push(OpeningProof {
             commitment: *c,
             root: committed.root,

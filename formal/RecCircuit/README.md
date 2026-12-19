@@ -216,10 +216,23 @@ The Lean compiler also asserts a few things the Rust takes for granted:
 - `regionOf` takes the first covering block, as RecPiop does, where the Rust's `row_regions` takes the last. The two
   agree on disjoint blocks, which `check_shape` requires.
 
-## D8t's Keccak-f (`RecCircuit/D8t.lean`, night branch, not yet in the compiler's statement)
+## D8t's Keccak-f and sponge (`RecCircuit/D8t.lean`, `D8Build.lean`, `D8Check.lean`, `D8Sponge.lean`; night branch)
 
-The rows' constraints of D8t (`crates/leanvm/rec/src/circuit/keccak8.rs`, `docs/night/rd8t.md`) hold on cells iff the
-outputs are Keccak-f[1600] of the inputs: `d8_keccakF` (soundness, via `D16Rel`), `d8_complete`, `d8t_correct` (iff),
-`bIn_of_scatter` (ρπ as the Rust's scatter), `d8_positions_full/_digest` (122,880 / 121,344). Build:
-`lake build RecCircuit.D8t` in `formal/EndToEnd`. The compiler's transcription (`Templates`/`Check`/`Gates` for D8t's
-`permute`, so that `compile_sound_end` covers it) is not done.
+D8t (`crates/leanvm/rec/src/circuit/keccak8.rs`, `docs/night/rd8t.md`) in the same three layers as D16v, for rows of 8:
+
+- **The rows' constraints** (`D8t.lean`): `D8Rel`, the formulas (`D8.thetaRoles`, `chiRoles`, `dRoles`, evaluated) and the
+  wiring the copy argument gives; `d8_keccakF` (constraints give Keccak-f), `d8_complete`, `d8t_correct` (iff),
+  `bIn_of_scatter`, `d8_positions_full/_digest`.
+- **The builder** (`D8Build.lean`): `permute8` is `D8::permute` and `keccak256Lanes8` the sponge over it, in the builder's
+  monad (`Layout`'s `Keccak8T`, `keccaks8`).
+- **The checker and its soundness** (`D8Check.lean`, `D8Sponge.lean`): `keccakOk8`, `spongeOk8`; `keccak_rel8` derives
+  `D8Rel` (every field, the wiring included) from the gates read in the final view; `keccak_out8`, `sponge_out8`,
+  `sponge_digest8`, `sponges_sound8`: a checked sponge over D8t computes Keccak-256 bit by bit.
+- **Run**: `lake env lean --run ../RecCircuit/RecCircuitTest/D8Run.lean` (from `formal/EndToEnd`) runs the builder and
+  `finish` (the invariants), the checks, the counts (122,880 / 121,344 positions) and a tampered trace; with `dump N
+  LANES` it prints a sponge's circuit, which equals `crates/leanvm/rec/tests/lean_d8_circuit.rs`'s Rust circuit byte
+  for byte (σ's hash included) at 256, 1096 and 2304 message bits.
+
+Not done: the whole compiler in rows of 8. The other unit kinds in rows of 8 (Horner windows of 7 and a top of 3, `E`
+units with copied limbs, ports) are not transcribed, and `RecCompose`/`RecPiop` read `logWidth = 4` (16 fold values), so
+`compile_sound_end` still states D16v.

@@ -36,6 +36,11 @@ pub fn open(words: &[F64], committed: &Committed, point: &[F192], value: F192) -
     lean_pcs::open(words, committed, &claim(committed, point, value), pcs_claim::Codeword::Free)
 }
 
+/// [`open`], keeping a kept codeword (for a commitment opened again by later proofs: the setup's).
+pub fn open_keeping(words: &[F64], committed: &Committed, point: &[F192], value: F192) -> Proof {
+    lean_pcs::open(words, committed, &claim(committed, point, value), pcs_claim::Codeword::Keep)
+}
+
 /// Check an opening of `claim`: leanPCS's verifier (`pcs_claim::lean_pcs::verify_claim`).
 pub fn verify(claim: &PcsClaim, proof: &[u8]) -> Result<(), leanvm_verifier::VerifierError> {
     lean_pcs::verify_claim(claim, proof)

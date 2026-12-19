@@ -41,7 +41,7 @@ use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::prover::{self, Setup, open, prove, verify_openings};
 use leanvm_rec::pi2::verifier::Spec;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_univariate::prover::prove::{Config, prove_streaming};
+use leanvm_univariate::prover::prove::{Config, prove_streaming_with};
 use leanvm_univariate::prover::trace::Trace;
 
 /// At the reference trace (the 128-signature trace whose π1-rec4 proof is `keccak128_rec4.txt`), the leading bytes of
@@ -90,10 +90,12 @@ fn trace_to_recursion() {
         let loaded = started.elapsed().as_secs_f64();
         let started = Instant::now();
         let shape = trace.shape();
-        let roots = leanvm_univariate::prover::setup::shape_roots(
+        // π1's setup commitment `F`, made once (its root the contract's), for every proof's opening of it.
+        let pi1_f = leanvm_univariate::prover::setup::SetupCommitment::new(
             &shape,
             &leanvm_univariate::prover::columns::setup_polys(&trace),
         );
+        let roots = pi1_f.roots();
         let config = Config {
             variant: leanvm_rec::PI1,
             low_memory: !fast,
@@ -200,7 +202,7 @@ fn trace_to_recursion() {
                 });
                 let mut streamed = 0.0;
                 let (proof, report) = tracing::info_span!("π1-rec4").in_scope(|| {
-                    prove_streaming(&trace, trace.keccak_flock(), &PROGRAM_IV, config, |stream| {
+                    prove_streaming_with(&trace, trace.keccak_flock(), &PROGRAM_IV, config, Some(&pi1_f), |stream| {
                         streamed = started.elapsed().as_secs_f64();
                         mark("π1's proof to its stream");
                         stream_tx.send(stream.to_vec()).expect("π2 waits")
@@ -209,6 +211,9 @@ fn trace_to_recursion() {
                 });
                 let pi1_done = started.elapsed().as_secs_f64();
                 if std::env::var_os("PIPELINE_NOTES").is_some() {
+                    for (phase, secs) in &report.phases {
+                        eprintln!("    π1 phase: {secs:7.3} s  {phase}");
+                    }
                     for note in &report.notes {
                         eprintln!("    π1: {note}");
                     }

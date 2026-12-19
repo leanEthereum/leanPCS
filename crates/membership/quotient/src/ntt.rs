@@ -526,17 +526,30 @@ mod lanes {
         reduce_u(clmul_u(a, b))
     }
 
-    /// The 8 x 8 transpose: lane `p` of output `c` is lane `c` of input `p`.
+    /// The 8 x 8 transpose: lane `p` of output `c` is lane `c` of input `p`. In registers: four 4 x 4 transposes of
+    /// the halves (unpacks, then 128-bit permutes), rather than through memory word by word.
     #[inline(always)]
     pub fn transpose(r: [V; 8]) -> [V; 8] {
-        let mut m = [[0u64; 8]; 8];
-        // SAFETY: eight words a row, on the stack.
-        unsafe {
-            for (row, v) in m.iter_mut().zip(r) {
-                store(row.as_mut_ptr(), v);
+        // The 4 x 4 transpose of four registers of four words.
+        #[inline(always)]
+        fn t4([a, b, c, d]: [__m256i; 4]) -> [__m256i; 4] {
+            // SAFETY: the module's cfg enables avx2.
+            unsafe {
+                let (t0, t1) = (_mm256_unpacklo_epi64(a, b), _mm256_unpackhi_epi64(a, b));
+                let (t2, t3) = (_mm256_unpacklo_epi64(c, d), _mm256_unpackhi_epi64(c, d));
+                [
+                    _mm256_permute2x128_si256::<0x20>(t0, t2),
+                    _mm256_permute2x128_si256::<0x20>(t1, t3),
+                    _mm256_permute2x128_si256::<0x31>(t0, t2),
+                    _mm256_permute2x128_si256::<0x31>(t1, t3),
+                ]
             }
         }
-        std::array::from_fn(|c| from_array(std::array::from_fn(|p| m[p][c])))
+        // Output `c < 4`: lanes `0..4` from the inputs `0..4`' first halves, `4..8` from `4..8`'s; `c >= 4` the
+        // second halves'.
+        let block = |rows: usize, half: usize| t4(std::array::from_fn(|i| r[rows + i].0[half]));
+        let (a, b, c, d) = (block(0, 0), block(4, 0), block(0, 1), block(4, 1));
+        std::array::from_fn(|k| if k < 4 { V([a[k], b[k]]) } else { V([c[k - 4], d[k - 4]]) })
     }
 
     /// Lane `i` is `a_(i ^ S)`.
