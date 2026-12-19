@@ -97,7 +97,10 @@ solved sample streams into the Lean transcription's differential vectors.
 4. **Flock** (`flock.rs`, behind one call): the zerocheck at a skip of 3 (`flock::zerocheck::skip`, below; with
    π1-rec3 and π1-rec4 its sampled eq coordinates are successive squares, `EqPoint::Squares`), the lincheck at the row
    weights the skip leaves, the 64 slices, then the ring map's six challenges (with π1-rec4 after `C2`'s commitment).
-   The slices' point is checked against the one the verifier derives. Flock's witness is freed after it.
+   The slices' point is checked against the one the verifier derives. Flock's witness is freed after it. Blocks of
+   one input are one block (the padding rows' Keccak-f of `END_BIT·e₁₆`, 46% of the blocks at 128 signatures): the
+   zerocheck's passes take each such task once, its eq weight the sum of its copies' (`flock::keccak::block_dedup`,
+   `multilinear::Dedup`; the same proof; [`docs/night/pi1speed.md`](../../night/pi1speed.md)).
 5. **The heap** (`bus.rs`, `heap_of`): a leaf per row, the ratio on active rows (`domain::is_active`) and 1 on
    padding rows, the fingerprints eight rows at a time (`prints.rs`, padding runs skipped); every block's leaves in one
    dispatch, a task `2^10` rows of one block (its fingerprints, one inversion by Montgomery's trick, the ratios),
