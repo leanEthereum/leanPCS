@@ -2,6 +2,7 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md` WP-J3; `docs/membership/V5Z.md` §3): v5z's three challenges and the rounds'
 -- error, in the style of `formal/Kc3/{RoundOne,RoundTwo,RoundThree,States}.lean`.
 import Kc5.Identity
+import Kc5.Conic
 
 /-!
 # The three challenges, and the rounds' error

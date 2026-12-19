@@ -6,6 +6,7 @@ import Kc5.Core
 import Kc5.Half
 import Kc5.Protocol
 import Kc5.Identity
+import Kc5.Conic
 import Kc5.Rounds
 import Kc5.Instance
 
