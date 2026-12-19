@@ -12,7 +12,8 @@
 //! circuit the cached one; each pass, that π2's openings verify and that its proofs are the first pass's.
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture`
-//! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s).
+//! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s; `PIPELINE_FAST` for the provers keeping their
+//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak).
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;
@@ -67,6 +68,9 @@ fn trace_to_recursion() {
         println!("threads {threads}");
         let tracing = std::env::var_os("PIPELINE_TRACING").is_some();
         let memprof = std::env::var_os("PIPELINE_MEMPROF").is_some();
+        // The low-memory provers unless `PIPELINE_FAST` (π1's `C1` codeword and π2's `Q` codeword encoded again for
+        // their openings, no stack kept between proofs: `docs/night/rprov.md`).
+        let fast = std::env::var_os("PIPELINE_FAST").is_some();
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
         if tracing {
             bench_harness::init_tracing();
@@ -85,7 +89,7 @@ fn trace_to_recursion() {
         );
         let config = Config {
             variant: leanvm_rec::PI1,
-            low_memory: false,
+            low_memory: !fast,
             check: false,
             garbage: false,
             roots,
@@ -107,7 +111,7 @@ fn trace_to_recursion() {
         let planned = started.elapsed().as_secs_f64();
         let circuit = adapt::adapt(&compiled.finished.circuit);
         let spec = Spec::of(&circuit);
-        let setup = Setup::new(&circuit);
+        let setup = Setup::with_memory(&circuit, if fast { prover::Memory::Fast } else { prover::Memory::Low });
         let digest = circuit.digest();
         let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), setup.ood(), circuit.log_n);
         let pi2_setup = started.elapsed().as_secs_f64();

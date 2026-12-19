@@ -52,6 +52,16 @@ fn frames(bt: &std::backtrace::Backtrace) -> String {
             break;
         }
     }
+    if out.is_empty() {
+        // No frame in this workspace: the first symbols past the allocator's.
+        return text
+            .lines()
+            .filter_map(|l| l.trim().split_once(": ").map(|(_, s)| s.to_string()))
+            .filter(|s| !s.contains("memprof") && !s.contains("alloc::") && !s.contains("backtrace"))
+            .take(4)
+            .collect::<Vec<_>>()
+            .join(" <- ");
+    }
     out.join(" <- ")
 }
 

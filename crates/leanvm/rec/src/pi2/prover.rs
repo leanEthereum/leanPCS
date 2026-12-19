@@ -57,6 +57,17 @@ pub fn extension_offset(log_n: usize) -> F64 {
     beta()[log_n + 1]
 }
 
+/// What the prover keeps between its steps: the same proofs either way (`docs/night/rprov.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Memory {
+    /// `Q`'s codeword kept from its commitment to its openings (3.2 GB at `2^24` positions), whose level-0 rows are
+    /// read from it, and `Q`'s stack kept between proofs (`Setup::spare`, 2.1 GB).
+    Fast,
+    /// `Q` committed one replica at a time (its tree kept, a replica's buffer meanwhile), its openings' level-0 rows
+    /// encoded again, and no stack kept between proofs: the prover's live peak 9.5 → 6.3 GB, +0.3 s on AVX2 (h2).
+    Low,
+}
+
 /// The setup: `σ` and `κ` on the prover's extension coset `D` ([`extension_offset`]; fixed by the circuit, so
 /// computed once here, not per proof), and the committed stack of their `B` coefficients (`κ`'s, then `κ + σ`'s).
 pub struct Setup {
@@ -71,11 +82,19 @@ pub struct Setup {
     /// every word of it but the zero slots' is written again, so only those are zeroed (`16 N` words, 2.1 GB at `2^24`
     /// positions, kept between proofs).
     spare: Mutex<Vec<F64>>,
+    /// What the proofs keep.
+    pub memory: Memory,
 }
 
 impl Setup {
-    /// The setup of `circuit`, which must be valid ([`Circuit::validate`]: `Spec::of` checks it, once a circuit).
+    /// The setup of `circuit`, which must be valid ([`Circuit::validate`]: `Spec::of` checks it, once a circuit), for
+    /// [`Memory::Fast`] proofs.
     pub fn new(circuit: &Circuit) -> Self {
+        Self::with_memory(circuit, Memory::Fast)
+    }
+
+    /// [`Self::new`], for proofs keeping what `memory` says.
+    pub fn with_memory(circuit: &Circuit, memory: Memory) -> Self {
         let (m, n) = (circuit.log_n, circuit.n());
         let sigma_on_v: Vec<F64> = parallel::map_collect(n, |i| point(circuit.sigma[i] as usize));
         let sigma = ntt::coefficients_cols_of(&[&sigma_on_v], F64::ZERO).pop().expect("one column");
@@ -98,6 +117,7 @@ impl Setup {
             words,
             commitment,
             spare: Mutex::new(Vec::new()),
+            memory,
         }
     }
 
@@ -1265,10 +1285,10 @@ fn prove_inner(
     }
     lap("q, q_P on the extension coset, their coefficients", &mut timings);
 
-    // Kept with its codeword (twice the stack, 4.3 GB at `2^24` positions) until its opening, which reads the rows its
-    // first queries open from it rather than encode them again.
+    // With `Memory::Fast`, kept with its codeword (its 48 lanes not all zero twice, 3.2 GB at `2^24` positions) until
+    // its openings, which read the rows their first queries open from it rather than encode them again.
     let quotient = stack;
-    let quotient_committed = pcs_claim::lean_pcs::commit_words(&quotient, qv, true);
+    let quotient_committed = pcs_claim::lean_pcs::commit_words(&quotient, qv, setup.memory == Memory::Fast);
     writer.send_root(&quotient_committed.root);
     writer.send(E::from(quotient_committed.ood));
     let t = F192::from(writer.sample());
@@ -1389,7 +1409,9 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
     let proofs = [pw, ps, pq, pp];
     drop(w_words);
     // Q's stack back to the setup's spare, for the next proof's.
-    if let Ok(mut spare) = setup.spare.lock() {
+    if setup.memory == Memory::Fast
+        && let Ok(mut spare) = setup.spare.lock()
+    {
         *spare = q_words;
     }
     (reduced, roots, Openings { proofs })
