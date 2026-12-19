@@ -54,6 +54,8 @@ attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest
 
 open Accept5
 
+attribute [local irreducible] Accept5.tQuery5
+
 section TBad
 
 variable (w : Secret) (coins : V5zCore.Coins5)
@@ -160,32 +162,30 @@ theorem tBad_pos {ℓ : Log} {d u : Digest} (hu : lookH ℓ (tQuery5 w coins d) 
 noncomputable def htOf (ℓ : Log) : Bytes → Digest := fun x ↦ (lookH ℓ x).getD (tDefault w coins x)
 
 theorem htOf_of_look {ℓ : Log} {x : Bytes} {u : Digest} (h : lookH ℓ x = some u) : htOf w coins ℓ x = u := by
-  simp [htOf, h]
+  unfold htOf
+  rw [h]
+  rfl
 
 /-- **The third challenge is fine, or the log has its bad entry.** -/
 theorem tOk_or_bad (ℓ : Log) (d : Digest) :
     TOk5 w coins (htOf w coins ℓ) d ∨ 1 ≤ tBadPot w coins ℓ := by
-  by_cases hq : ∃ u, lookH ℓ (tQuery5 w coins d) = some u
-  · obtain ⟨u, hu⟩ := hq
-    by_cases h0 : 1 + challengeOf u + challengeOf d = 0
-    · exact Or.inr (tBad_pos w coins hu h0)
-    · left
-      unfold TOk5
-      rw [htOf_of_look w coins hu]
-      exact h0
+  rcases hl : lookH ℓ (tQuery5 w coins d) with _ | u
   · left
-    have hn : lookH ℓ (tQuery5 w coins d) = none := by
-      cases h : lookH ℓ (tQuery5 w coins d) with
-      | none => rfl
-      | some u => exact absurd ⟨u, h⟩ hq
     unfold TOk5
     have e : htOf w coins ℓ (tQuery5 w coins d) = d := by
-      simp only [htOf, hn, Option.getD_none]
+      unfold htOf
+      rw [hl, Option.getD_none]
       exact tDefault_tQuery5 w coins d
     rw [e]
     intro h0
     have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
     exact one_ne_zero (show (1 : E) = 0 by linear_combination h0 - challengeOf d * h2)
+  · rcases Classical.em (1 + challengeOf u + challengeOf d = 0) with h0 | h0
+    · exact Or.inr (tBad_pos w coins hl h0)
+    · left
+      unfold TOk5
+      rw [htOf_of_look w coins hl]
+      exact h0
 
 end TBad
 
