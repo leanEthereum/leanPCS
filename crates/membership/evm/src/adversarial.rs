@@ -21,13 +21,13 @@ use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
 use crate::v5z::{
-    CALLDATA_LEN, Contract, PCS_FRAME, VERIFIED, calldata, claims_contract, contract, decode, pcs_claims,
+    CALLDATA_LEN, Contract, VERIFIED, calldata, claims_contract, contract, decode, pcs_claims,
 };
 
 /// The sizes of circuit the contract takes.
 const LOG_ROWS: std::ops::RangeInclusive<usize> = quotient::v5z::MIN_LOG_ROWS..=quotient::v5z::MAX_LOG_ROWS;
-/// The statement, the two roots and the proof's other scalars; then the index of the frame of PCS claims.
-const ARGS_LEN: usize = CALLDATA_LEN - 1;
+/// The statement, the two roots and the proof's other scalars.
+const ARGS_LEN: usize = CALLDATA_LEN;
 
 /// Calldata as the statement and proof it stands for: the inverse of [`calldata`].
 fn parse(data: &[u8]) -> (Statement, Proof) {
@@ -46,9 +46,9 @@ fn random_bytes<const N: usize>(rng: &mut StdRng) -> [u8; N] {
     std::array::from_fn(|_| rng.random::<u8>())
 }
 
-/// Random arguments, and the frame [`PCS_FRAME`].
+/// Random arguments.
 fn random_calldata(rng: &mut StdRng) -> Vec<u8> {
-    (0..ARGS_LEN).map(|_| rng.random::<u8>()).chain([PCS_FRAME]).collect()
+    (0..ARGS_LEN).map(|_| rng.random::<u8>()).collect()
 }
 
 /// Where the scalar `next_u` sits in calldata: after the statement, the two roots and the stream's other scalars before
@@ -160,13 +160,13 @@ fn random_calldata_agrees() {
             let codes = codes(&index, log_rows);
             let mut extremes: Vec<Vec<u8>> = [0u8, 0xff, 0x80, 0x01]
                 .iter()
-                .map(|&b| [&[b; ARGS_LEN][..], &[PCS_FRAME]].concat())
+                .map(|&b| vec![b; ARGS_LEN])
                 .collect();
             // Roots of all ones, scalars of all zeros, and the reverse.
             let mut mixed = vec![0xff; crate::codegen::SCALARS];
             mixed.resize(ARGS_LEN, 0);
-            extremes.push([&mixed.iter().map(|b| !b).collect::<Vec<_>>()[..], &[PCS_FRAME]].concat());
-            extremes.push([&mixed[..], &[PCS_FRAME]].concat());
+            extremes.push(mixed.iter().map(|b| !b).collect::<Vec<_>>());
+            extremes.push(mixed.clone());
             let other = block_for(&index, &random_calldata(&mut rng), log_rows);
             let samples = extremes.into_iter().chain((0..200).map(|_| random_calldata(&mut rng)));
             for data in samples {
@@ -191,11 +191,7 @@ fn bit_flips_agree() {
         for bit in 0..8 * CALLDATA_LEN {
             let mut data = base.clone();
             data[bit / 8] ^= 1 << (bit % 8);
-            if bit >= 8 * ARGS_LEN {
-                assert_eq!(call(&codes.1, &data, &honest).output, None, "bit {bit}");
-            } else {
-                assert!(agree(&index, log_rows, &codes, &data, &honest), "bit {bit}");
-            }
+            assert!(agree(&index, log_rows, &codes, &data, &honest), "bit {bit}");
         }
     }
 }
@@ -302,8 +298,8 @@ fn calldata_of_a_proof_that_is_not_a_root() {
     assert_ne!(calldata(&statement, &wide).expect("a proof scalar's 192 bits"), data);
 }
 
-/// The contract takes its claims as declared only in the frame calldata names, if it is a dependency verification
-/// frame of PCS claims holding their hashes as payloads `0 .. 2`, in order: the frame after another one, named so,
+/// The contract takes its claims as declared only in the transaction's first dependency verification frame of PCS
+/// claims (found by a scan), holding their hashes as payloads `0 .. 2`, in order: one after frames of other kinds
 /// passes; a frame of another mode, of the leanSPHINCS scheme (whose message hashes its sender chooses), or of no
 /// scheme, a frame the transaction does not have, the claims in another order, one left out or one more first, all
 /// revert.
@@ -322,17 +318,18 @@ fn only_a_frame_of_pcs_claims_passes() {
         outcome.output.is_some()
     };
     assert!(passes(&data, &honest));
-    // After another frame, as calldata names it.
+    // The scan reads the transaction's first frame of PCS claims: frames of other kinds before it are skipped; another
+    // frame of PCS claims before it is the one read (its payloads are not the claims': revert).
     let mut second = honest.clone();
-    second.before.push(Frame {
-        mode: 0,
-        data: honest.data(),
-    });
-    let mut named = data.clone();
-    *named.last_mut().unwrap() = 1;
-    assert!(passes(&named, &second));
-    assert!(!passes(&data, &second), "the frame before it is not of PCS claims");
-    assert!(!passes(&named, &honest), "the transaction has no second frame");
+    second.before = vec![
+        Frame { mode: 0, data: honest.data() },
+        Frame { mode: DEP_VERIFY_FRAME_MODE, data: vec![] },
+        Frame { mode: DEP_VERIFY_FRAME_MODE, data: vec![0x13; 65] },
+    ];
+    assert!(passes(&data, &second), "frames of other kinds before it are skipped");
+    let mut other = honest.clone();
+    other.before = vec![PcsFrame::k320(claims[1..].iter().cloned()).frames().remove(0)];
+    assert!(!passes(&data, &other), "another frame of PCS claims first is the one read");
     // Other kinds of frames.
     for (mode, scheme) in [(0, 0x12), (DEP_VERIFY_FRAME_MODE, 0x10), (DEP_VERIFY_FRAME_MODE, 0x00)] {
         let mut other = honest.clone();
@@ -430,6 +427,16 @@ fn walk(code: &[u8]) -> Walk {
                 pc += n;
                 ("PUSH", 3)
             }
+            0x5b => ("JUMPDEST", 1),
+            0x58 => {
+                stack.push(Some(pc as u64));
+                ("PC", 2)
+            }
+            0x01 => {
+                let (a, b) = (pop(&mut stack), pop(&mut stack));
+                stack.push(a.zip(b).map(|(a, b)| a + b));
+                ("ADD", 3)
+            }
             0x80 => {
                 let top = *stack.last().unwrap();
                 stack.push(top);
@@ -440,7 +447,7 @@ fn walk(code: &[u8]) -> Walk {
                 stack.push(at);
                 ("DUP", 3)
             }
-            0x90 | 0x91 => {
+            0x90..=0x92 => {
                 let len = stack.len();
                 stack.swap(len - 1, len - 2 - (op - 0x90) as usize);
                 ("SWAP", 3)
@@ -508,7 +515,10 @@ fn walk(code: &[u8]) -> Walk {
             0x57 => {
                 let dest = pop(&mut stack).expect("a pushed destination");
                 pop(&mut stack);
-                walk.jumps.push(dest);
+                // The scan's loop jumps back (`evm_link::frame_scan_code`); the others, forward.
+                if dest > pc as u64 {
+                    walk.jumps.push(dest);
+                }
                 ("JUMPI", 10)
             }
             0xb3 => {

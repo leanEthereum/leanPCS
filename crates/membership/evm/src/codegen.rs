@@ -59,8 +59,8 @@ pub enum Ending {
     /// Return it.
     Return,
     /// Revert unless the transaction declares these leanPCS claims, their fields words of the region, as payloads
-    /// `0, 1, ...` (40 bytes each, `K320`) of the frame of PCS claims the caller names in the last byte of calldata
-    /// ([`evm_link::declared_lean_claims`]); return the word 1.
+    /// `0, 1, ...` (40 bytes each, `K320`) of the transaction's first frame of PCS claims
+    /// ([`evm_link::frame_scan_code`]); return the word 1.
     Declared(Vec<LeanClaimWords>),
 }
 
@@ -259,7 +259,7 @@ fn set_index(fail: usize) -> (Vec<u8>, Option<usize>) {
 
 /// The contract, its transcript named `name` (the label's first bytes, 1 to 32 of them). A call of the verifier is
 /// calldata of the arguments, no selector: the statement, the commitments and
-/// `inputs` scalars of the proof, of `SCALAR_BYTES` each, then a byte. On such a call, with no value, it
+/// `inputs` scalars of the proof, of `SCALAR_BYTES` each. On such a call, with no value, it
 /// reverts unless every node of `graph.nonzero` is nonzero (checked after the entry's checks), else writes `outputs`
 /// to a region of fresh memory, one word each, and ends as `ending` says. Any other call is one of
 /// `setIndexCommitment(bytes32 root, bytes32 ood)`, or reverts: from the owner, with no value, it stores them in
@@ -269,8 +269,8 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
         (1..=MAX_NAME).contains(&name.len()),
         "a transcript name of 1 to 32 bytes"
     );
-    // Then a byte, the index of the transaction's frame of PCS claims (a returning contract reads past it).
-    let calldata_len = SCALARS + SCALAR_BYTES * inputs + 1;
+    // The frame of PCS claims is found by a scan: the calldata names none.
+    let calldata_len = SCALARS + SCALAR_BYTES * inputs;
     let words = outputs
         .iter()
         .map(|word| match *word {
@@ -286,6 +286,11 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
         Node::Hash(_, _, n) => *n as usize,
         _ => 0,
     });
+    // The index of the transaction's frame of PCS claims: found by a scan just before the claims (`evm_link::
+    // frame_scan_code`; the other entry, `setIndexCommitment`, has no frame), kept in the word past the scratch.
+    let scan = matches!(ending, Ending::Declared(_));
+    let scratch = SEED_SCRATCH.max(32 * (1 + absorbed.max().unwrap_or(0)));
+    let (frame_slot, scratch) = (scratch, scratch + 32);
     let source = Source {
         dag: &Nodes {
             graph,
@@ -304,8 +309,10 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
             Ending::Declared(claims) => claims.clone(),
         },
         outputs_tag: UNTAGGED,
-        scratch: SEED_SCRATCH.max(32 * (1 + absorbed.max().unwrap_or(0))),
+        scratch,
         calldata_len,
+        frame_scan: scan.then_some(frame_slot),
+        scan_late: true,
     };
     let compiled = front::compile(&source);
     let options = Options {
