@@ -209,7 +209,7 @@ pub fn commit<H: TreeHash>(
     // it before transforming that region in place. The two-sweep encode instead writes every word of every
     // replica in its first sweep (each task its residues of every tile, the tasks covering them) before the second
     // reads a tile, or, with no first sweep, fills each tile from the message.
-    let mut codeword = unsafe { primitives::uninit_vec::<F64>(codeword_len) };
+    let mut codeword = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F64>(codeword_len)) };
 
     // Leaves are hashed as the encode finishes each block of rows.
     let tree = merkle::MerkleBuilder::<H>::new(n_positions, n_lanes, 1usize << log_batch_size);
@@ -387,7 +387,7 @@ fn encoded_rows_within(
     }
     // SAFETY: every group starts with a transpose that writes its message region, from which the encode writes
     // the rest of its codeword before reading it.
-    let mut buffer = unsafe { primitives::uninit_vec::<F64>(group << k_code) };
+    let mut buffer = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F64>(group << k_code)) };
     for first in (0..n_lanes).step_by(group) {
         let g = group.min(n_lanes - first);
         let codeword = &mut buffer[..g << k_code];
@@ -571,7 +571,8 @@ pub fn commit_skipping<H: TreeHash>(
         let spread = Spread::new(&blocks, n_lanes);
         // SAFETY: the two-sweep encode of blocks always has a first sweep, which writes every word of every replica
         // before the second reads a tile; when it declines the shape, nothing reads the buffer.
-        let mut codeword = unsafe { primitives::uninit_vec::<F64>(blocks.len() << k_code) };
+        let mut codeword =
+            unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F64>(blocks.len() << k_code)) };
         let on_rows = |row: usize, rows: &[F64]| spread.absorb(&tree, row, rows);
         let encoded = tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = blocks.len())
             .in_scope(|| {
@@ -774,7 +775,7 @@ impl<H: TreeHash> LigeroWitness<H> {
                 }
                 let mut rows = vec![Vec::new(); positions.len()];
                 // SAFETY: every encode below writes the whole replica before anything reads it.
-                let mut replica = unsafe { primitives::uninit_vec::<F192>(msg.len()) };
+                let mut replica = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F192>(msg.len())) };
                 for b in 0..1usize << log_inv_rate {
                     let local: Vec<usize> = wanted
                         .iter()
@@ -807,7 +808,7 @@ impl<H: TreeHash> LigeroWitness<H> {
 /// `src` copied by the workers (a lean level's message is up to a gigabyte, which one thread copies slowly).
 fn copied<T: Copy + Send + Sync>(src: &[T]) -> Vec<T> {
     // SAFETY: the chunks below cover the vector, each written whole from `src` before it is read.
-    let mut out = unsafe { primitives::uninit_vec::<T>(src.len()) };
+    let mut out = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<T>(src.len())) };
     let chunk = (1usize << 16).min(src.len().max(1));
     parallel::chunks_mut(&mut out, chunk, |k, dst| {
         dst.copy_from_slice(&src[k * chunk..k * chunk + dst.len()])
@@ -882,7 +883,7 @@ fn ligero_commit_ext_within<H: TreeHash>(
         // The encode builds the replicas itself, so the codeword starts uninitialized.
         //
         // SAFETY: the encode writes every matrix element before reading it.
-        let mut mat = unsafe { primitives::uninit_vec::<F192>(codeword_len) };
+        let mut mat = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F192>(codeword_len)) };
         span.in_scope(|| {
             encode_interleaved_ext(ntt, &mut mat, poly, num_interleaved, log_inv_rate, &|row, rows| {
                 builder.absorb(row, rows)
@@ -895,7 +896,7 @@ fn ligero_commit_ext_within<H: TreeHash>(
         // In two sweeps where the shape allows it, a batch of replicas reading the message once.
         let batch = LEAN_BATCH.min(1 << log_inv_rate);
         // SAFETY: the first sweep writes every word of the batch's replicas before the second reads them.
-        let mut work = unsafe { primitives::uninit_vec::<F64>(batch * 3 * poly.len()) };
+        let mut work = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F64>(batch * 3 * poly.len())) };
         let two_sweep = span.in_scope(|| {
             ntt.encode_two_sweep_with(
                 &mut work,
@@ -908,7 +909,9 @@ fn ligero_commit_ext_within<H: TreeHash>(
         });
         drop(work);
         // SAFETY: every encode below writes the whole replica before anything reads it.
-        let mut replica = unsafe { primitives::uninit_vec::<F192>(if two_sweep { 0 } else { poly.len() }) };
+        let mut replica = unsafe {
+            primitives::assume_init_vec(primitives::uninit_vec::<F192>(if two_sweep { 0 } else { poly.len() }))
+        };
         span.in_scope(|| {
             for b in (0..1usize << log_inv_rate).filter(|_| !two_sweep) {
                 let first = b * msg_cols;
@@ -1210,7 +1213,7 @@ fn round_msg_and_eval_lsb_ext(f: &[F192], b: &[F192]) -> (SumcheckMessage, F192)
 #[inline]
 unsafe fn fold_out_buf(n: usize) -> Vec<F192> {
     // SAFETY: forwarded to the caller's obligation, documented above.
-    unsafe { primitives::uninit_vec(n) }
+    unsafe { primitives::assume_init_vec(primitives::uninit_vec(n)) }
 }
 
 /// Unreduced `(u_0, u_2)` over the already-folded E buffers, pair by pair. A
@@ -1488,7 +1491,8 @@ fn fold_base_and_msg_blocks(f: &[F64], b: &[F192], r: F192, block: usize) -> (Ve
         let (i, c) = (t / per, t % per);
         let x0 = c * ROUND_CHUNK;
         let len = ROUND_CHUNK.min(block - x0);
-        let stream = Stream::new();
+        // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+        let stream = unsafe { Stream::new() };
         let mut stage = [[F192::ZERO; STAGE]; 2];
         let mut sums = [[F64::ZERO; STAGE]; 2];
         let (mut acc_a, mut acc_s) = (
@@ -1504,7 +1508,7 @@ fn fold_base_and_msg_blocks(f: &[F64], b: &[F192], r: F192, block: usize) -> (Ve
                 fold_b(out, o, x0 + s);
                 // SAFETY: distinct (o, x0 + s) name disjoint in-bounds windows of
                 // `nb`, which stays borrowed for the whole dispatch.
-                unsafe { stream.copy(nb_base.slice(o * block + x0 + s, n), out) };
+                unsafe { stream.copy_uninit(nb_base.add(o * block + x0 + s), out) };
                 for ((d, &a0), &a1) in sum.iter_mut().zip(lane(2 * o)).zip(lane(2 * o + 1)) {
                     *d = a0 + a1;
                 }
@@ -1579,14 +1583,13 @@ fn fold_and_msg_blocks(
     // time a buffer this size is long evicted, so the fetch an ordinary store
     // would make of every line it overwrites is pure waste.
     let fold_block = |stage: &mut [F192], stage_b: &mut [F192], out_blk: usize, x0: usize, stream: &Stream| {
-        let len = stage.len();
         fold_f(stage, out_blk, x0);
         fold_b(stage_b, out_blk, x0);
         // SAFETY: distinct (out_blk, x0) name disjoint in-bounds windows of `nf`
         // and `nb`, which stay borrowed for the whole dispatch.
         unsafe {
-            stream.copy(nf_base.slice(out_blk * block + x0, len), stage);
-            stream.copy(nb_base.slice(out_blk * block + x0, len), stage_b);
+            stream.copy_uninit(nf_base.add(out_blk * block + x0), stage);
+            stream.copy_uninit(nb_base.add(out_blk * block + x0), stage_b);
         }
     };
 
@@ -1594,7 +1597,8 @@ fn fold_and_msg_blocks(
         let (i, c) = (t / per, t % per);
         let x0 = c * ROUND_CHUNK;
         let len = ROUND_CHUNK.min(block - x0);
-        let stream = Stream::new();
+        // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+        let stream = unsafe { Stream::new() };
         let mut stage = [[F192::ZERO; STAGE]; 4];
         let mut acc = (F192Unreduced::ZERO, F192Unreduced::ZERO);
         for s in (0..len).step_by(STAGE) {
@@ -2085,7 +2089,8 @@ fn collapse_lanes(
     let zero = (F192Unreduced::ZERO, F192Unreduced::ZERO);
     let task = |t: usize| -> Vec<(F192Unreduced, F192Unreduced)> {
         let x0 = t * chunk;
-        let stream = Stream::new();
+        // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+        let stream = unsafe { Stream::new() };
         let mut acc = vec![zero; jobs.len()];
         // The lanes not all zero in this chunk: a lane's chunk of zeros adds nothing to the fold. [Added here.]
         #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
@@ -2154,8 +2159,8 @@ fn collapse_lanes(
                 // SAFETY: distinct stages name disjoint in-bounds windows of each job's `nf` and `nb`, which stay
                 // borrowed for the whole dispatch.
                 unsafe {
-                    stream.copy(bases[j].0.slice(s, n), &lo_f[..n]);
-                    stream.copy(bases[j].1.slice(s, n), &lo_b[..n]);
+                    stream.copy_uninit(bases[j].0.add(s), &lo_f[..n]);
+                    stream.copy_uninit(bases[j].1.add(s), &lo_b[..n]);
                 }
                 // `STAGE`, `ROUND_CHUNK` and `block` are powers of two, so no message pair straddles a stage.
                 let (u_0, u_2) = fold_msg_terms(&lo_f[..n], &lo_b[..n]);
@@ -2514,12 +2519,11 @@ impl<'a> SumcheckProver<'a> {
         self.round += 1;
         let log_size = self.combined_basis.len().ilog2();
         let _span = tracing::info_span!("Sumcheck round", round = self.round, log_size).entered();
-        // In affine ranges ([`parallel::affine`]): a thread's outputs are the next round's inputs it reads.
-        let (nf, nb, msg) = parallel::affine(|| match &self.f {
+        let (nf, nb, msg) = match &self.f {
             Witness::Base(f) => fold_and_msg_lsb(f, &self.combined_basis, r),
             Witness::Ext(f) => fold_and_msg_lsb(f, &self.combined_basis, r),
             Witness::Lifted(..) => unreachable!("a lane round follows the first"),
-        });
+        };
         // Swap the freshly folded buffers in and drop the consumed ones, so the
         // allocator serves the next round's `fold_out_buf` from their memory.
         drop(std::mem::replace(&mut self.f, Witness::Ext(nf)));
@@ -2531,7 +2535,7 @@ impl<'a> SumcheckProver<'a> {
     /// Introduce a fresh basis poly with claimed sum `h_new`; sends the
     /// (u_0, u_2) for `Σ_x f(x) · b_new(x)` at the current dim.
     fn introduce_new(&mut self, b_new: Vec<F192>, h_new: F192) -> SumcheckMessage {
-        let msg = parallel::affine(|| match &self.f {
+        let msg = match &self.f {
             Witness::Base(f) => {
                 assert_eq!(b_new.len(), f.len());
                 round_msg_lsb(f, &b_new)
@@ -2541,7 +2545,7 @@ impl<'a> SumcheckProver<'a> {
                 round_msg_lsb(f, &b_new)
             }
             Witness::Lifted(..) => unreachable!("no claim is introduced between lane rounds"),
-        });
+        };
         self.pending.push((b_new, h_new, RoundQuad::from_msg(msg, h_new)));
         msg
     }
@@ -2555,7 +2559,7 @@ impl<'a> SumcheckProver<'a> {
             Witness::Base(_) | Witness::Lifted(..) => panic!("OOD claim introduced before the lane rounds end"),
         };
         assert_eq!(b_new.len(), f.len());
-        let (msg, h_new) = parallel::affine(|| round_msg_and_eval_lsb_ext(f, &b_new));
+        let (msg, h_new) = round_msg_and_eval_lsb_ext(f, &b_new);
         self.pending.push((b_new, h_new, RoundQuad::from_msg(msg, h_new)));
         (msg, h_new)
     }
@@ -2579,19 +2583,17 @@ impl<'a> SumcheckProver<'a> {
                 }
             } else {
                 let chunk = parallel::recommended_chunk_size(self.combined_basis.len());
-                // In the next round's affine ranges ([`Self::fold`]).
-                parallel::affine(|| {
-                    parallel::chunks_mut_zip(&mut self.combined_basis, &b_new, chunk, |_, accs, news| {
-                        // Four products at a time ([`mul4`]).
-                        let (a4, a_rest) = accs.as_chunks_mut::<4>();
-                        for (acc, v) in a4.iter_mut().zip(news.as_chunks::<4>().0) {
-                            let p = mul4([scalar; 4], *v);
-                            *acc = std::array::from_fn(|i| acc[i] + p[i]);
-                        }
-                        for (acc, &v) in a_rest.iter_mut().zip(&news[4 * a4.len()..]) {
-                            *acc += scalar * v;
-                        }
-                    })
+                parallel::chunks_mut(&mut self.combined_basis, chunk, |k, accs| {
+                    let news = &b_new[k * chunk..][..accs.len()];
+                    // Four products at a time ([`mul4`]).
+                    let (a4, a_rest) = accs.as_chunks_mut::<4>();
+                    for (acc, v) in a4.iter_mut().zip(news.as_chunks::<4>().0) {
+                        let p = mul4([scalar; 4], *v);
+                        *acc = std::array::from_fn(|i| acc[i] + p[i]);
+                    }
+                    for (acc, &v) in a_rest.iter_mut().zip(&news[4 * a4.len()..]) {
+                        *acc += scalar * v;
+                    }
                 });
             }
             self.t_r += scalar * h_new;
@@ -3305,7 +3307,7 @@ mod adversarial;
 mod tests {
     use super::*;
     use crate::whir_config::{lean_config, test_config_for};
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// A transcript for the tests: leanPCS's, its IV the label's first 32 bytes (little-endian words). [Here for
     /// leanVM `c445e3d5`'s `ProverState::from_label`, removed.]
@@ -3323,19 +3325,19 @@ mod tests {
     /// exercises parallel levels; n = 6 stays fully serial).
     #[test]
     fn eq_table_parallel_and_seeded_match_serial() {
-        let mut rng = Rng::new(21);
+        let mut rng = StdRng::seed_from_u64(21);
         for n in [0usize, 1, 6, 13, 15] {
-            let point: Vec<F192> = (0..n).map(|_| rng.ext()).collect();
+            let point: Vec<F192> = (0..n).map(|_| rng.random::<F192>()).collect();
             let serial = build_eq_table_ext(&point);
             assert_eq!(
                 &*build_eq_table_ext_parallel(&point),
                 &serial[..],
                 "parallel mismatch at n={n}"
             );
-            let g = rng.ext();
+            let g = rng.random::<F192>();
             let mut seeded = Box::new_uninit_slice(1 << n).into_vec();
-            primitives::multilinear::fill_eq_table_uninit(&point, g, &mut seeded);
-            // SAFETY: fill_eq_table_uninit initializes every entry.
+            primitives::multilinear::fill_eq_table(&point, g, &mut seeded);
+            // SAFETY: fill_eq_table initializes every entry.
             let seeded = unsafe { seeded.into_boxed_slice().assume_init() }.into_vec();
             let scaled: Vec<F192> = serial.iter().map(|&e| g * e).collect();
             assert_eq!(&*seeded, &scaled, "seeded mismatch at n={n}");
@@ -3373,10 +3375,10 @@ mod tests {
             let pc = test_config_for(log_n);
             let lane_block = 1usize << (log_n - pc.initial_k);
             for &n_lanes in lanes {
-                let mut rng = Rng::new(0x5AFE + n_lanes as u64);
+                let mut rng = StdRng::seed_from_u64(0x5AFE + n_lanes as u64);
                 let used = n_lanes * lane_block;
                 let mut witness: Vec<F64> = (0..1usize << log_n).map(|_| F64(rng.next_u64())).collect();
-                let mut b_initial: Vec<F192> = (0..1usize << log_n).map(|_| rng.ext()).collect();
+                let mut b_initial: Vec<F192> = (0..1usize << log_n).map(|_| rng.random::<F192>()).collect();
                 witness[used..].fill(F64::ZERO);
                 b_initial[used..].fill(F192::ZERO);
                 let target = inner_product_base_ext(&witness, &b_initial);
@@ -3409,7 +3411,7 @@ mod tests {
     /// same rows again.
     #[test]
     fn replicas_encode_the_codeword() {
-        let mut rng = Rng::new(0x2E91);
+        let mut rng = StdRng::seed_from_u64(0x2E91);
         let shapes = [
             (13usize, 1usize, &[1usize, 5, 64][..]),
             (14, 2, &[3][..]),
@@ -3443,7 +3445,7 @@ mod tests {
     /// alike: zero lanes leading, trailing, inside, alone, in runs; none, and all but one.
     #[test]
     fn skipped_zero_lanes_encode_the_codeword() {
-        let mut rng = Rng::new(0x5C1F);
+        let mut rng = StdRng::seed_from_u64(0x5C1F);
         let shapes: [(usize, usize, &[usize]); 5] = [
             (21, 41, &[9, 10, 11, 12, 13, 14, 15, 25, 26, 27, 28, 29, 30, 31]),
             (21, 45, &[13, 14, 15, 29, 30, 31]),
@@ -3479,7 +3481,7 @@ mod tests {
     /// zero lanes the commitment skips or not. [Added here.]
     #[test]
     fn compact_lanes_commit_the_codeword() {
-        let mut rng = Rng::new(0xC0AC);
+        let mut rng = StdRng::seed_from_u64(0xC0AC);
         // (log_n, lanes, the zero lanes flagged)
         for (log_n, n_lanes, flagged) in [
             (21usize, 64usize, &[][..]),
@@ -3551,9 +3553,11 @@ mod tests {
     /// level committed whole.
     #[test]
     fn lean_levels_open_the_codeword() {
-        let mut rng = Rng::new(0x1E4);
+        let mut rng = StdRng::seed_from_u64(0x1E4);
         for (log_msg_cols, log_lanes, log_inv_rate) in [(6usize, 2usize, 1usize), (9, 4, 4), (12, 4, 3)] {
-            let poly = rng.ext_vec(1 << (log_msg_cols + log_lanes));
+            let poly = (0..1 << (log_msg_cols + log_lanes))
+                .map(|_| rng.random())
+                .collect::<Vec<F192>>();
             let ntt = AdditiveNttF64::standard(log_msg_cols + log_inv_rate);
             let whole =
                 ligero_commit_ext_within::<Shake320>(&poly, log_msg_cols, log_lanes, log_inv_rate, &ntt, usize::MAX);
@@ -3577,24 +3581,24 @@ mod tests {
             let pc = test_config_for(log_n);
             let lane_block = 1usize << (log_n - pc.initial_k);
             for &n_lanes in lanes {
-                let mut rng = Rng::new(0x7E5 + n_lanes as u64);
+                let mut rng = StdRng::seed_from_u64(0x7E5 + n_lanes as u64);
                 let witness: Vec<F64> = (0..n_lanes * lane_block).map(|_| F64(rng.next_u64())).collect();
                 let weight: Vec<LaneTensor> = (0..3)
                     .map(|c| LaneTensor {
                         // A lane of zero scale, as a claim whose high coordinates miss it leaves.
                         scales: (0..n_lanes)
-                            .map(|l| if l == c { F192::ZERO } else { rng.ext() })
+                            .map(|l| if l == c { F192::ZERO } else { rng.random::<F192>() })
                             .collect(),
                         // The third a sparse low weight, as a hidden layout's gadget: a few entries, in different
                         // chunks.
                         low: Low::Table(match c {
                             2 => (0..lane_block)
                                 .map(|x| match x == 1 || x == lane_block / 2 + 3 || x == lane_block - 1 {
-                                    true => rng.ext(),
+                                    true => rng.random::<F192>(),
                                     false => F192::ZERO,
                                 })
                                 .collect(),
-                            _ => rng.ext_vec(lane_block),
+                            _ => (0..lane_block).map(|_| rng.random()).collect::<Vec<F192>>(),
                         }),
                     })
                     .collect();
@@ -3657,18 +3661,24 @@ mod tests {
             let pc = test_config_for(log_n);
             let lane_block = 1usize << (log_n - pc.initial_k);
             let log_lane = lane_block.trailing_zeros() as usize;
-            let mut rng = Rng::new(0xE0 + n_lanes as u64);
+            let mut rng = StdRng::seed_from_u64(0xE0 + n_lanes as u64);
             let witness: Vec<F64> = (0..n_lanes * lane_block).map(|_| F64(rng.next_u64())).collect();
             let (_, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
             let boolean: Vec<F192> = (0..log_lane)
                 .map(|j| match j {
-                    0..3 => rng.ext(),
+                    0..3 => rng.random::<F192>(),
                     _ if j % 2 == 0 => F192::ONE,
                     _ => F192::ZERO,
                 })
                 .collect();
-            let points = [rng.ext_vec(log_lane), rng.ext_vec(log_lane), boolean];
-            let scales: Vec<Vec<F192>> = (0..3).map(|_| rng.ext_vec(1 << pc.initial_k)).collect();
+            let points = [
+                (0..log_lane).map(|_| rng.random()).collect::<Vec<F192>>(),
+                (0..log_lane).map(|_| rng.random()).collect::<Vec<F192>>(),
+                boolean,
+            ];
+            let scales: Vec<Vec<F192>> = (0..3)
+                .map(|_| (0..1 << pc.initial_k).map(|_| rng.random()).collect::<Vec<F192>>())
+                .collect();
             let tensors = |eq: bool| -> Vec<LaneTensor> {
                 points
                     .iter()
@@ -3684,7 +3694,7 @@ mod tests {
                     .collect()
             };
             let (tables, eqs) = (tensors(false), tensors(true));
-            let targets = [rng.ext(), rng.ext()];
+            let targets = [rng.random::<F192>(), rng.random::<F192>()];
             let labels: [&[u8]; 2] = [b"job 0", b"job 1"];
             // Job `k` is the tensors `0` and `k + 1`, alone and on tables.
             let expected: Vec<Vec<u8>> = (0..2)
@@ -3763,7 +3773,7 @@ mod tests {
         // under Miri, whose `sqrt` is not IEEE-exact, which `whir_config`'s debug assertions check).
         let (initial_k, log_inv_rate) = (6usize, 1usize);
         let lane_block = 1usize << (log_n - initial_k);
-        let mut rng = Rng::new(0xEC);
+        let mut rng = StdRng::seed_from_u64(0xEC);
         let mut witness: Vec<F64> = (0..n_lanes * lane_block).map(|_| F64(rng.next_u64())).collect();
         for l in [2usize, 3, 20] {
             witness[l * lane_block..(l + 1) * lane_block].fill(F64::ZERO);
@@ -3788,11 +3798,15 @@ mod tests {
         assert_eq!((pc.initial_k, pc.log_inv_rates[0]), (initial_k, log_inv_rate));
         let tensors: Vec<LaneTensor> = (0..2)
             .map(|_| LaneTensor {
-                scales: rng.ext_vec(1 << pc.initial_k),
-                low: Low::Eq(rng.ext_vec(lane_block.trailing_zeros() as usize)),
+                scales: (0..1 << pc.initial_k).map(|_| rng.random()).collect::<Vec<F192>>(),
+                low: Low::Eq(
+                    (0..lane_block.trailing_zeros() as usize)
+                        .map(|_| rng.random())
+                        .collect::<Vec<F192>>(),
+                ),
             })
             .collect();
-        let target = rng.ext();
+        let target = rng.random::<F192>();
         let prove = |codeword: &KeptCodeword| {
             let mut ps = test_ps(b"compact");
             let mut jobs = [LaneJob {
@@ -3826,7 +3840,7 @@ mod tests {
             let pc = test_config_for(log_n);
             let lane_block = 1usize << (log_n - pc.initial_k);
             let log_lane = lane_block.trailing_zeros() as usize;
-            let mut rng = Rng::new(0xE7 + n_lanes as u64);
+            let mut rng = StdRng::seed_from_u64(0xE7 + n_lanes as u64);
             let mut witness: Vec<F64> = (0..n_lanes * lane_block).map(|_| F64(rng.next_u64())).collect();
             // Lane 1 all zero, and lane 3 where there is one past it.
             for l in [1, 3].into_iter().filter(|&l| l + 1 < n_lanes) {
@@ -3842,11 +3856,11 @@ mod tests {
             let (_, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, pc.log_inv_rates[0]);
             let tensors: Vec<LaneTensor> = (0..3)
                 .map(|_| LaneTensor {
-                    scales: rng.ext_vec(1 << pc.initial_k),
-                    low: Low::Eq(rng.ext_vec(log_lane)),
+                    scales: (0..1 << pc.initial_k).map(|_| rng.random()).collect::<Vec<F192>>(),
+                    low: Low::Eq((0..log_lane).map(|_| rng.random()).collect::<Vec<F192>>()),
                 })
                 .collect();
-            let targets = [rng.ext(), rng.ext()];
+            let targets = [rng.random::<F192>(), rng.random::<F192>()];
             let labels: [&[u8]; 2] = [b"job 0", b"job 1"];
             let expected: Vec<Vec<u8>> = (0..2)
                 .map(|k| {
@@ -3915,7 +3929,7 @@ mod tests {
     /// scatter + full-dense-transpose path (log_block < 12, k = 0).
     #[test]
     fn induce_via_ntt_matches_dense() {
-        let mut rng = Rng::new(9);
+        let mut rng = StdRng::seed_from_u64(9);
         for (log_msg_cols, log_inv_rate, lanes_log, n_queries) in [(12usize, 1usize, 5usize, 130usize), (6, 2, 3, 40)] {
             let block_len = 1usize << (log_msg_cols + log_inv_rate);
             let lanes = 1usize << lanes_log;
@@ -3932,8 +3946,8 @@ mod tests {
             let rows: Vec<Vec<F64>> = (0..n_queries)
                 .map(|_| (0..lanes).map(|_| F64(rng.next_u64())).collect())
                 .collect();
-            let v_challenges: Vec<F192> = (0..lanes_log).map(|_| rng.ext()).collect();
-            let weights = powers(rng.ext(), n_queries);
+            let v_challenges: Vec<F192> = (0..lanes_log).map(|_| rng.random::<F192>()).collect();
+            let weights = powers(rng.random::<F192>(), n_queries);
 
             let sks_vks = eval_sk_at_vks(log_msg_cols);
             let dense = induce_sumcheck_poly(log_msg_cols, &sks_vks, &rows, &v_challenges, &qs, &weights);
@@ -3951,11 +3965,11 @@ mod tests {
     fn vectored_ext_rounds_match_one_product_at_a_time() {
         const POWERS: [usize; 6] = [2, 4, 8, 16, 4096, 1 << 14];
         const TAILS: [usize; 4] = [6, 14, 30, 3 << 13];
-        let mut rng = Rng::new(0xe4e4);
+        let mut rng = StdRng::seed_from_u64(0xe4e4);
         for n in POWERS.into_iter().chain(TAILS) {
-            let f = rng.ext_vec(n);
-            let b = rng.ext_vec(n);
-            let r = rng.ext();
+            let f = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
+            let b = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
+            let r = rng.random::<F192>();
             let half = n / 2;
             let pairs =
                 |v: &[F192]| -> Vec<(F192, F192)> { v.as_chunks::<2>().0.iter().map(|x| (x[0], x[1])).collect() };
@@ -4010,7 +4024,7 @@ mod tests {
     /// degenerate ones.
     #[test]
     fn chunked_induce_matches_the_per_query_one() {
-        let mut rng = Rng::new(0x1d0c);
+        let mut rng = StdRng::seed_from_u64(0x1d0c);
         for (log_msg_cols, lanes_log, n_queries) in [
             (0usize, 2usize, 3usize),
             (1, 1, 2),
@@ -4021,9 +4035,11 @@ mod tests {
         ] {
             let block_len = 1usize << (log_msg_cols + 7);
             let qs: Vec<usize> = (0..n_queries).map(|_| (rng.next_u64() as usize) % block_len).collect();
-            let rows: Vec<Vec<F192>> = (0..n_queries).map(|_| rng.ext_vec(1 << lanes_log)).collect();
-            let v_challenges: Vec<F192> = (0..lanes_log).map(|_| rng.ext()).collect();
-            let weights = powers(rng.ext(), n_queries);
+            let rows: Vec<Vec<F192>> = (0..n_queries)
+                .map(|_| (0..1 << lanes_log).map(|_| rng.random()).collect::<Vec<F192>>())
+                .collect();
+            let v_challenges: Vec<F192> = (0..lanes_log).map(|_| rng.random::<F192>()).collect();
+            let weights = powers(rng.random::<F192>(), n_queries);
             let sks_vks = eval_sk_at_vks(log_msg_cols);
             let chunked = induce_sumcheck_poly(log_msg_cols, &sks_vks, &rows, &v_challenges, &qs, &weights);
             let by_query = crate::whir_induce::induce_sumcheck_poly_by_query(
@@ -4042,12 +4058,12 @@ mod tests {
     /// as from the first round's stored fold, at every count of absent lanes.
     #[test]
     fn lifted_lane_fold_matches_the_stored_fold() {
-        let mut rng = Rng::new(0x11F7);
+        let mut rng = StdRng::seed_from_u64(0x11F7);
         for block in [16, ROUND_CHUNK, 2 * ROUND_CHUNK] {
             for lanes in [1, 2, 3, 4, 5, 6, 7, 8, 37] {
                 let f: Vec<F64> = (0..block * lanes).map(|_| F64(rng.next_u64())).collect();
-                let b = rng.ext_vec(f.len());
-                let (r0, r1) = (rng.ext(), rng.ext());
+                let b = (0..f.len()).map(|_| rng.random()).collect::<Vec<F192>>();
+                let (r0, r1) = (rng.random::<F192>(), rng.random::<F192>());
                 let (nf, nb, msg) = fold_and_msg_blocks(lane_fold(&f, block, r0), &b, r0, block, false);
                 assert_eq!(
                     fold_base_and_msg_blocks(&f, &b, r0, block),

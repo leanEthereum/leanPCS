@@ -516,7 +516,7 @@ pub fn membership_inputs(secret: &Secret) -> Vec<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// The circuit's Keccak-256 is Ethereum's, on random blocks.
     #[test]
@@ -526,7 +526,7 @@ mod tests {
         let digest = b.keccak256_64(&message);
         let rows = b.len() - PUBLIC_ROWS - 512;
         let circuit = b.finish(18, &std::array::from_fn(|_| vec![Src::Zero; WORD_BITS]));
-        let mut rng = Rng::new(0x4B);
+        let mut rng = StdRng::seed_from_u64(0x4B);
         for _ in 0..4 {
             let bytes: Vec<u8> = (0..64).map(|_| rng.next_u64() as u8).collect();
             let inputs: Vec<bool> = (0..512).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect();
@@ -554,7 +554,7 @@ mod tests {
     fn membership_is_a_wired_loop_free_circuit() {
         let circuit = membership();
         let n = circuit.rows.len();
-        let mut rng = Rng::new(0x3E);
+        let mut rng = StdRng::seed_from_u64(0x3E);
         let secret = Secret {
             x: std::array::from_fn(|_| rng.next_u64() as u8),
             siblings: std::array::from_fn(|_| std::array::from_fn(|_| rng.next_u64() as u8)),

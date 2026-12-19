@@ -12,6 +12,7 @@
 pub mod merkle;
 pub mod ntt;
 pub mod pack;
+mod sponge;
 pub mod transcript;
 pub mod whir;
 pub mod whir_config;

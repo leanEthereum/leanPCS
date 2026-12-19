@@ -740,7 +740,7 @@ impl Convert {
     fn accumulate_gfni(&mut self, ab: &[[u8; 64]], c: &[[u8; 64]], eq_lo: F192) {
         use crate::zerocheck::bit_fold::gfni::weight_matrices;
         use core::arch::x86_64::*;
-        use primitives::field::{F64, mul_base8, mul4};
+        use primitives::field::{F64, mul4};
 
         // phi_8 of the unit bytes, as base-field scalars.
         static PHI_UNITS: OnceLock<[F64; 8]> = OnceLock::new();
@@ -758,7 +758,7 @@ impl Convert {
         for (quad, m) in gamma.as_chunks::<4>().0.iter().zip(matrices.as_chunks_mut::<4>().0) {
             let t = mul4(*quad, [eq_lo; 4]);
             for (t, m) in t.iter().zip(m) {
-                *m = weight_matrices(&mul_base8(*t, *units));
+                *m = weight_matrices(&units.map(|k| t.mul_base(k)));
             }
         }
 
@@ -1055,19 +1055,19 @@ mod tests {
     use super::*;
     use crate::zerocheck::univariate_skip::round1_naive;
     use crate::ntt::AdditiveNttGf8;
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// The convert stage against the table definition, over full and boundary windows.
     #[test]
     fn convert_matches_table() {
-        let mut rng = Rng::new(0xC0_4E27);
+        let mut rng = StdRng::seed_from_u64(0xC0_4E27);
         let mut partials = Convert::new();
         let (mut want_ab, mut want_c) = ([F192::ZERO; ELL], [F192::ZERO; ELL]);
         // Two full windows of 16 medium positions, then a boundary window of 7.
         for n in [16, 16, 7] {
             let ab: Vec<[u8; 64]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64() as u8)).collect();
             let c: Vec<[u8; 64]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64() as u8)).collect();
-            let eq = rng.ext();
+            let eq = rng.random::<F192>();
             partials.accumulate(&ab, &c, eq);
             for lane in 0..ELL {
                 let conv = |rows: &[[u8; 64]]| {
@@ -1198,11 +1198,11 @@ mod tests {
     fn matches_naive_with_c_s_factor() {
         let c_s = c_s();
         for &m in &[13usize, 14, 15] {
-            let mut rng = Rng::new(100 + m as u64);
-            let a = rng.bits(1 << m);
-            let b = rng.bits(1 << m);
-            let c = rng.bits(1 << m);
-            let outer = rng.ext_vec(m - K_SKIP - N_INNER);
+            let mut rng = StdRng::seed_from_u64(100 + m as u64);
+            let a = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let b = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let c = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let outer = (0..m - K_SKIP - N_INNER).map(|_| rng.random()).collect::<Vec<F192>>();
             let r = build_protocol_r_rest(m, &outer);
             let table = make_inv_table();
 
@@ -1263,16 +1263,16 @@ mod tests {
             let m = k_log + n_blocks_log;
             assert!(m >= K_SKIP + N_INNER);
 
-            let mut rng = Rng::new(0xBEEF_DEAD_u64.wrapping_add((k_log * 31 + m) as u64));
+            let mut rng = StdRng::seed_from_u64(0xBEEF_DEAD_u64.wrapping_add((k_log * 31 + m) as u64));
             let n_blocks = 1usize << n_blocks_log;
             let total_bits = 1usize << m;
             let block_size = 1usize << k_log;
 
             // Random witness, but force bits [useful_bits, 2^k_log) of every
             // block to zero (mirrors the hash-module witness layout).
-            let mut a = rng.bits(total_bits);
-            let mut b = rng.bits(total_bits);
-            let mut c = rng.bits(total_bits);
+            let mut a = (0..total_bits).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let mut b = (0..total_bits).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let mut c = (0..total_bits).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             for blk in 0..n_blocks {
                 for j in useful_bits..block_size {
                     let idx = blk * block_size + j;
@@ -1282,7 +1282,7 @@ mod tests {
                 }
             }
 
-            let outer = rng.ext_vec(m - K_SKIP - N_INNER);
+            let outer = (0..m - K_SKIP - N_INNER).map(|_| rng.random()).collect::<Vec<F192>>();
             let r = build_protocol_r_rest(m, &outer);
             let table = make_inv_table();
             let a_p = pack_bits(&a);
@@ -1315,11 +1315,11 @@ mod tests {
     fn neon_fused_inner_matches_scalar_inner() {
         // The new register-fused NEON kernel: verify against the same scalar
         // oracle as the intermediate one.
-        let mut rng = Rng::new(0xF050D);
+        let mut rng = StdRng::seed_from_u64(0xF050D);
         let m = 14;
         let table = make_inv_table();
-        let a_bits = rng.bits(1 << m);
-        let b_bits = rng.bits(1 << m);
+        let a_bits = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+        let b_bits = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
         let a_packed = super::super::univariate_skip::pack_bits(&a_bits);
         let b_packed = super::super::univariate_skip::pack_bits(&b_bits);
 

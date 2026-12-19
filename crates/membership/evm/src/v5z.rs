@@ -325,13 +325,13 @@ mod tests {
     use super::*;
     use crate::codegen::{INDEX_OOD_SLOT, INDEX_ROOT_SLOT};
     use evm_link::machine::{CALLER, DEPLOYER, Frame, PcsFrame, transaction_gas};
-    use primitives::test_rng::Rng;
     use quotient::circuit::{LOG_ROWS, membership, membership_inputs};
     use quotient::statement::{DEPTH, Secret};
     use quotient::v5z::circuit::HalfCircuit;
     use quotient::v5z::index::Index;
     use quotient::v5z::prover::prove_with_seed;
     use quotient::v5z::verifier::{label, open, verify, verify_openings};
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
     use revm::primitives::{TxKind, U256};
 
     /// Who may change the circuit's commitment.
@@ -346,7 +346,7 @@ mod tests {
     });
 
     /// A full-size v5z membership proof; its openings checked if `open_too`.
-    fn proof(rng: &mut Rng, open_too: bool) -> (Commitment, Statement, Proof) {
+    fn proof(rng: &mut StdRng, open_too: bool) -> (Commitment, Statement, Proof) {
         let mut bytes = || std::array::from_fn(|_| rng.next_u64() as u8);
         let secret = Secret {
             x: bytes(),
@@ -369,7 +369,8 @@ mod tests {
     }
 
     /// The tests' proof (its openings verified), made once for all of them.
-    static HONEST: LazyLock<(Commitment, Statement, Proof)> = LazyLock::new(|| proof(&mut Rng::new(0xE8), true));
+    static HONEST: LazyLock<(Commitment, Statement, Proof)> =
+        LazyLock::new(|| proof(&mut StdRng::seed_from_u64(0xE8), true));
 
     fn deployed(contract: &Contract, index: &Commitment) -> (Chain, Address) {
         let mut chain = Chain::default();
@@ -723,7 +724,7 @@ mod tests {
     #[ignore]
     fn gas_report() {
         use evm_link::machine::frame_tx_gas;
-        let (index, statement, proof) = proof(&mut Rng::new(0x6A6), false);
+        let (index, statement, proof) = proof(&mut StdRng::seed_from_u64(0x6A6), false);
         let data = calldata(&statement, &proof).unwrap();
         let block = block_for(&index, &statement, &proof);
         let contract = contract(LOG_ROWS);

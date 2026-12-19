@@ -5,7 +5,7 @@
 
 use leanvm_statement::N_TABLES;
 use leanvm_statement::layout::{SEP_BYTECODE, SEP_MEM, SEP_STATE, gpow};
-use primitives::field::{F64, F192, g_pow, mul_by_g};
+use primitives::field::{F64, F192, g_pow};
 use quotient::ntt::Kx8;
 
 use super::fingerprint::Fingerprint;
@@ -162,7 +162,7 @@ fn leaf_chunks(trace: &Trace, bus: &Bus, kinds: &[Leaves], rows: usize) -> Resul
                     let limbs = [m[0][lo + i], m[1][lo + i], m[2][lo + i]];
                     *d = bus.memory(address, m[3][lo + i], limbs);
                     *n = bus.memory(address, F64::ONE, limbs);
-                    address = mul_by_g(address);
+                    address = address.mul_by_g();
                 }
             }
             Leaves::Bytecode => {
@@ -176,7 +176,7 @@ fn leaf_chunks(trace: &Trace, bus: &Bus, kinds: &[Leaves], rows: usize) -> Resul
                     };
                     *d = bus.bytecode(|s| slot(s, trace.bytecode_final[lo + i]));
                     *n = bus.bytecode(|s| slot(s, F64::ONE));
-                    pc = mul_by_g(pc);
+                    pc = pc.mul_by_g();
                 }
             }
             Leaves::Table(t) => {

@@ -154,15 +154,15 @@ impl AdditiveNttGf8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
-    fn rand_vec(rng: &mut Rng, n: usize) -> Vec<F8> {
+    fn rand_vec(rng: &mut StdRng, n: usize) -> Vec<F8> {
         (0..n).map(|_| F8((rng.next_u64() & 0xff) as u8)).collect()
     }
 
     #[test]
     fn forward_inverse_roundtrip() {
-        let mut rng = Rng::new(42);
+        let mut rng = StdRng::seed_from_u64(42);
         for k in 1..=7 {
             let ntt = AdditiveNttGf8::new(k, F8::ZERO);
             for _ in 0..8 {
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn nonzero_beta_roundtrip() {
-        let mut rng = Rng::new(45);
+        let mut rng = StdRng::seed_from_u64(45);
         for beta_v in [0x01u8, 0x42, 0xCA, 0xFF] {
             let beta = F8(beta_v);
             for k in 1..=6 {

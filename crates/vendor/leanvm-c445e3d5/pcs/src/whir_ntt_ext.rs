@@ -89,7 +89,7 @@ pub(crate) fn encode_interleaved_ext_rows(
 mod tests {
     use super::*;
     use primitives::log2_strict_usize;
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 
     /// Reference E-valued transform: one butterfly at a time, with the E-by-K product.
     fn forward_scalar(ntt: &AdditiveNttF64, data: &mut [F192], num_ntts: usize, start_layer: usize) {
@@ -131,7 +131,7 @@ mod tests {
         //     (16, 2, 1)             6               one gathered pass reading the message
         //     (12, 1024, 1)          3072            two gathered passes, with streaming stores
         //     (4, 2, 4)              6               rate = log_d: no layer left, copies only
-        let mut rng = Rng::new(0xE192);
+        let mut rng = StdRng::seed_from_u64(0xE192);
         for (log_d, lanes, rate) in [
             (3usize, 1usize, 1usize),
             (8, 4, 2),
@@ -143,7 +143,9 @@ mod tests {
             (4, 2, 4),
         ] {
             let ntt = AdditiveNttF64::standard(log_d);
-            let msg = rng.ext_vec((lanes << log_d) >> rate);
+            let msg = (0..(lanes << log_d) >> rate)
+                .map(|_| rng.random())
+                .collect::<Vec<F192>>();
             // Reference: 2^rate explicit copies, then the E-valued transform from the rate layer.
             let mut want: Vec<F192> = msg.iter().copied().cycle().take(msg.len() << rate).collect();
             forward_scalar(&ntt, &mut want, lanes, rate);

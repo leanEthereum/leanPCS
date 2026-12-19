@@ -1204,17 +1204,24 @@ pub fn sum_parts(mut parts: Vec<Quotient>, count: u64) -> Quotient {
     let mut out = parts.swap_remove(longest);
     const CHUNK: usize = 1 << 14;
     let [a, b, c] = &mut out.novel;
-    parallel::chunks_mut3(a, b, c, CHUNK, |i, a, b, c| {
-        let lo = i * CHUNK;
-        for (k, dst) in [a, b, c].into_iter().enumerate() {
-            for p in &parts {
-                let src = &p.novel[k];
-                if lo < src.len() {
-                    dst.iter_mut().zip(&src[lo..]).for_each(|(x, &y)| *x += y);
+    parallel::map_reduce_chunks_mut(
+        [a, b, c],
+        [CHUNK; 3],
+        || (),
+        || (),
+        |(), (), i, [a, b, c]| {
+            let lo = i * CHUNK;
+            for (k, dst) in [a, b, c].into_iter().enumerate() {
+                for p in &parts {
+                    let src = &p.novel[k];
+                    if lo < src.len() {
+                        dst.iter_mut().zip(&src[lo..]).for_each(|(x, &y)| *x += y);
+                    }
                 }
             }
-        }
-    });
+        },
+        |(), ()| (),
+    );
     Quotient::new(out.novel, count, holds)
 }
 

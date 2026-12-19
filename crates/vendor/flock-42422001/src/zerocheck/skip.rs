@@ -190,9 +190,9 @@ pub fn prove_skip(
         // a round just wrote.
         unsafe {
             (
-                primitives::uninit_vec::<F192>(n_in / 2),
-                primitives::uninit_vec::<F192>(n_in / 2),
-                primitives::uninit_vec::<F192>(n_in / 2),
+                primitives::assume_init_vec(primitives::uninit_vec::<F192>(n_in / 2)),
+                primitives::assume_init_vec(primitives::uninit_vec::<F192>(n_in / 2)),
+                primitives::assume_init_vec(primitives::uninit_vec::<F192>(n_in / 2)),
             )
         }
     } else {

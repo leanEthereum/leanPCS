@@ -303,7 +303,7 @@ pub fn round1_extract_c_packed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     fn make_inv_table(k_skip: usize) -> InvNttTableByteSingleGf8 {
         let ntt_s = AdditiveNttGf8::new(k_skip, F8::ZERO);
@@ -317,11 +317,11 @@ mod tests {
     #[test]
     fn extract_c_matches_naive() {
         for &(m, k_skip) in &[(4, 3), (5, 3), (6, 3), (7, 4), (8, 3), (9, 6)] {
-            let mut rng = Rng::new(100 + m as u64 * 10 + k_skip as u64);
-            let a = rng.bits(1 << m);
-            let b = rng.bits(1 << m);
-            let c = rng.bits(1 << m);
-            let r = rng.ext_vec(m - k_skip);
+            let mut rng = StdRng::seed_from_u64(100 + m as u64 * 10 + k_skip as u64);
+            let a = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let b = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let c = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let r = (0..m - k_skip).map(|_| rng.random()).collect::<Vec<F192>>();
             let table = make_inv_table(k_skip);
 
             let (naive_ab, naive_c) = round1_naive(&a, &b, &c, m, k_skip, &r);
@@ -337,9 +337,9 @@ mod tests {
     fn split_eq_basic() {
         // Building the lo and hi tables separately should produce the same
         // values as the full eq table when indexed appropriately.
-        let mut rng = Rng::new(300);
+        let mut rng = StdRng::seed_from_u64(300);
         let n = 6;
-        let r = rng.ext_vec(n);
+        let r = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
         let full = build_eq(&r);
         let eq = SplitEq::new(&r);
         assert_eq!(eq.n_lo + eq.n_hi, n);

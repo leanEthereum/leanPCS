@@ -29,10 +29,11 @@ use std::mem::MaybeUninit;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+use crate::sponge::LANES;
 pub use crate::transcript::{Hash40, Shake320, TreeHash};
 use parallel::SendPtr;
 use primitives::field::F64;
-use primitives::hash::{LANES, RATE, STATE_LANES, zero_prefix_state};
+use primitives::hash::{RATE, STATE_LANES, zero_prefix_state};
 
 /// Nodes one climb takes at most: 32 KiB of digests, which stay in L1.
 const UNIT: usize = 1 << 10;
@@ -487,7 +488,7 @@ mod tests {
                 .map(|row| {
                     let mut image = vec![0u8; 8 * (leaf_words - row_words)];
                     image.extend_from_slice(words_as_bytes(row));
-                    primitives::hash::shake256_320(&image)
+                    Shake320::hash(&image)
                 })
                 .collect();
             let (mut start, mut len) = (0, num_leaves);

@@ -605,8 +605,8 @@ fn partial_fold_packed_z_oblock_padded(
     let mut out = first.to_vec();
     let col_chunk = parallel::recommended_chunk_size(k);
     for chunk in rest.chunks(k) {
-        parallel::chunks_mut_zip(&mut out, chunk, col_chunk, |_, o, s| {
-            for (o_i, s_i) in o.iter_mut().zip(s) {
+        parallel::chunks_mut(&mut out, col_chunk, |c, o| {
+            for (o_i, s_i) in o.iter_mut().zip(&chunk[c * col_chunk..]) {
                 *o_i += *s_i;
             }
         });
@@ -880,8 +880,8 @@ fn sumcheck_bind_top_in_place_par(v: &mut Vec<F192>, r: F192) {
         let (lo, hi) = v.split_at_mut(half);
         let hi = &hi[..half];
         let chunk = parallel::recommended_chunk_size(half);
-        parallel::chunks_mut_zip(lo, hi, chunk, |_, lo_c, hi_c| {
-            for (lo_i, &hi_i) in lo_c.iter_mut().zip(hi_c) {
+        parallel::chunks_mut(lo, chunk, |c, lo_c| {
+            for (lo_i, &hi_i) in lo_c.iter_mut().zip(&hi[c * chunk..]) {
                 *lo_i = *lo_i + r * (hi_i + *lo_i);
             }
         });
@@ -1134,7 +1134,7 @@ pub fn prove_padded_capture_s_hat_v_rows(
 mod tests {
     use super::*;
     use primitives::field::F64;
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// `Σ_i suffix_tensor[i] · bit_w(packed_witness[i])` for each bit `w` of a word: leanVM c445e3d5's
     /// `pcs::ring_switch::fold_1b_rows`, copied here with that module's removal.
@@ -1180,9 +1180,9 @@ mod tests {
     /// what a real circuit's constant wire does.
     const PIN_COL: usize = 0;
 
-    /// `rng.bits(n)` with the pin honoured in every block.
-    fn pinned_bits(rng: &mut Rng, n: usize, k_log: usize) -> Vec<bool> {
-        let mut z = rng.bits(n);
+    /// `(0..n).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>()` with the pin honoured in every block.
+    fn pinned_bits(rng: &mut StdRng, n: usize, k_log: usize) -> Vec<bool> {
+        let mut z = (0..n).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
         for block in z.chunks_exact_mut(1 << k_log) {
             block[PIN_COL] = true;
         }
@@ -1230,17 +1230,17 @@ mod tests {
 
     /// Sample a random `QuirkyPoint` for testing: z_skip ∈ F₁₉₂,
     /// x_inner_rest of length `k_log − k_skip`, x_outer of length `n_log`.
-    fn random_quirky_point(m: usize, k_log: usize, k_skip: usize, rng: &mut Rng) -> QuirkyPoint {
+    fn random_quirky_point(m: usize, k_log: usize, k_skip: usize, rng: &mut StdRng) -> QuirkyPoint {
         QuirkyPoint {
-            z_skip: rng.ext(),
-            x_inner_rest: rng.ext_vec(k_log - k_skip),
-            x_outer: rng.ext_vec(m - k_log),
+            z_skip: rng.random::<F192>(),
+            x_inner_rest: (0..k_log - k_skip).map(|_| rng.random()).collect::<Vec<F192>>(),
+            x_outer: (0..m - k_log).map(|_| rng.random()).collect::<Vec<F192>>(),
         }
     }
 
     /// Build a sparse boolean matrix with `nnz` random nonzero entries among
     /// `k × k` slots. Used for tests.
-    fn random_sparse_matrix(k: usize, nnz: usize, rng: &mut Rng) -> SparseBinaryMatrix {
+    fn random_sparse_matrix(k: usize, nnz: usize, rng: &mut StdRng) -> SparseBinaryMatrix {
         let mut rows: Vec<Vec<usize>> = vec![Vec::new(); k];
         let mut seen = std::collections::HashSet::new();
         let mut count = 0;
@@ -1264,11 +1264,11 @@ mod tests {
     #[test]
     fn partial_fold_matches_direct() {
         for &(m, k_log) in &[(10usize, 3), (12, 4), (14, 5), (16, 8)] {
-            let mut rng = Rng::new(33 + m as u64);
-            let z = rng.bits(1 << m);
+            let mut rng = StdRng::seed_from_u64(33 + m as u64);
+            let z = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             let z_packed = pack_z_lincheck(&z, m, k_log);
             let n_log = m - k_log;
-            let outer_point = rng.ext_vec(n_log);
+            let outer_point = (0..n_log).map(|_| rng.random()).collect::<Vec<F192>>();
             let eq_outer = build_eq(&outer_point);
 
             let got = partial_fold_packed_z(&z_packed, m, k_log, &eq_outer);
@@ -1293,11 +1293,11 @@ mod tests {
     #[test]
     fn partial_fold_fast_matches_serial() {
         for &(m, k_log) in &[(10usize, 3), (12, 4), (14, 5), (16, 8), (18, 10)] {
-            let mut rng = Rng::new(800 + m as u64);
-            let z = rng.bits(1 << m);
+            let mut rng = StdRng::seed_from_u64(800 + m as u64);
+            let z = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             let z_packed = pack_z_lincheck(&z, m, k_log);
             let n_log = m - k_log;
-            let p = rng.ext_vec(n_log);
+            let p = (0..n_log).map(|_| rng.random()).collect::<Vec<F192>>();
             let eq = build_eq(&p);
 
             let serial = partial_fold_packed_z(&z_packed, m, k_log, &eq);
@@ -1321,14 +1321,14 @@ mod tests {
         ];
         for &(m, k_log, useful_bits) in cases {
             let k = 1usize << k_log;
-            let mut rng = Rng::new(0xF01D + (m * 31 + useful_bits) as u64);
-            let mut z = rng.bits(1 << m);
+            let mut rng = StdRng::seed_from_u64(0xF01D + (m * 31 + useful_bits) as u64);
+            let mut z = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             // Honest padding: zero rows [useful, k) of every block.
             for block in z.chunks_mut(k) {
                 block[useful_bits..].fill(false);
             }
             let z_packed = pack_z_lincheck(&z, m, k_log);
-            let eq = build_eq(&rng.ext_vec(m - k_log));
+            let eq = build_eq(&(0..m - k_log).map(|_| rng.random()).collect::<Vec<F192>>());
             let serial = partial_fold_packed_z(&z_packed, m, k_log, &eq);
             let best = partial_fold_packed_z_best(&z_packed, m, k_log, useful_bits, &eq);
             assert_eq!(serial, best, "m={m} k_log={k_log} useful={useful_bits}");
@@ -1343,11 +1343,11 @@ mod tests {
             if !n_log_ok_for_tile(m, k_log, NEON_TILE_T) {
                 continue;
             }
-            let mut rng = Rng::new(7000 + m as u64);
-            let z = rng.bits(1 << m);
+            let mut rng = StdRng::seed_from_u64(7000 + m as u64);
+            let z = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             let z_packed = pack_z_lincheck(&z, m, k_log);
             let n_log = m - k_log;
-            let p = rng.ext_vec(n_log);
+            let p = (0..n_log).map(|_| rng.random()).collect::<Vec<F192>>();
             let eq = build_eq(&p);
 
             let serial = partial_fold_packed_z(&z_packed, m, k_log, &eq);
@@ -1377,8 +1377,8 @@ mod tests {
             let k = 1usize << k_log;
             let n_log = m - k_log;
             let n_blocks = 1usize << n_log;
-            let mut rng = Rng::new(7200 + (m * 31 + k_log) as u64);
-            let mut z = rng.bits(1 << m);
+            let mut rng = StdRng::seed_from_u64(7200 + (m * 31 + k_log) as u64);
+            let mut z = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             // Honest padding: zero rows [useful, k) of every block.
             for blk in 0..n_blocks {
                 for j in useful_bits..k {
@@ -1386,7 +1386,7 @@ mod tests {
                 }
             }
             let z_packed = pack_z_lincheck(&z, m, k_log);
-            let eq = build_eq(&rng.ext_vec(n_log));
+            let eq = build_eq(&(0..n_log).map(|_| rng.random()).collect::<Vec<F192>>());
             let want = partial_fold_packed_z_iblock_padded(&z_packed, m, k_log, useful_bits, &eq);
             let got = partial_fold_packed_z_oblock_padded(&z_packed, m, k_log, useful_bits, &eq);
             assert_eq!(want, got, "m={m} k_log={k_log} useful={useful_bits}");
@@ -1414,7 +1414,7 @@ mod tests {
             (19, 16, 42_560),
         ];
         for &(m, k_log, useful_bits) in cases {
-            let mut rng = Rng::new(0xBADD_BEEF_u64.wrapping_add((k_log * 31 + m) as u64));
+            let mut rng = StdRng::seed_from_u64(0xBADD_BEEF_u64.wrapping_add((k_log * 31 + m) as u64));
             let total_bits = 1usize << m;
             let n_log = m - k_log;
             let block_size = 1usize << k_log;
@@ -1422,14 +1422,14 @@ mod tests {
 
             // Random witness with bits [useful_bits, block_size) of every block
             // zeroed, mirroring the hash-module layout.
-            let mut z = rng.bits(total_bits);
+            let mut z = (0..total_bits).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             for blk in 0..n_blocks {
                 for j in useful_bits..block_size {
                     z[blk * block_size + j] = false;
                 }
             }
             let z_packed = pack_z_lincheck(&z, m, k_log);
-            let outer_point = rng.ext_vec(n_log);
+            let outer_point = (0..n_log).map(|_| rng.random()).collect::<Vec<F192>>();
             let eq_outer = build_eq(&outer_point);
 
             let dense_fast = partial_fold_packed_z_fast_padded_dense(&z_packed, m, k_log, &eq_outer);
@@ -1472,7 +1472,7 @@ mod tests {
             (14, 7, 0),
         ] {
             let k = 1usize << k_log;
-            let mut rng = Rng::new(55 + (m * 100 + k_log * 10 + k_skip) as u64);
+            let mut rng = StdRng::seed_from_u64(55 + (m * 100 + k_log * 10 + k_skip) as u64);
             let circuit = SparseCircuit {
                 a_0: random_sparse_matrix(k, k * 2, &mut rng),
                 b_0: random_sparse_matrix(k, k * 2, &mut rng),
@@ -1533,10 +1533,10 @@ mod tests {
             assert!(k_log >= K_SKIP);
             let n_log = m - k_log;
             assert!(n_log >= 3);
-            let mut rng = Rng::new(0xCAFE_u64.wrapping_add((m * 131 + k_log) as u64));
+            let mut rng = StdRng::seed_from_u64(0xCAFE_u64.wrapping_add((m * 131 + k_log) as u64));
 
             // Boolean witness in standard logical (linear) layout.
-            let z = rng.bits(1 << m);
+            let z = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             let packed: Vec<F64> = z
                 .chunks(64)
                 .map(|c| F64(c.iter().rev().fold(0, |acc, &b| acc << 1 | b as u64)))
@@ -1545,8 +1545,8 @@ mod tests {
 
             // AB-shaped quirky point: x_inner_rest has k_log − K_SKIP coords;
             // x_outer has n_log coords.
-            let x_inner_rest: Vec<F192> = (0..(k_log - K_SKIP)).map(|_| rng.ext()).collect();
-            let x_outer: Vec<F192> = (0..n_log).map(|_| rng.ext()).collect();
+            let x_inner_rest: Vec<F192> = (0..(k_log - K_SKIP)).map(|_| rng.random::<F192>()).collect();
+            let x_outer: Vec<F192> = (0..n_log).map(|_| rng.random::<F192>()).collect();
 
             // Reference: ring-switch's fold_1b_rows (leanVM c445e3d5's `pcs::ring_switch`, copied below) over the materialized
             // suffix tensor, exactly the path open_batch hits today.

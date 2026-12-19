@@ -19,6 +19,7 @@ pcs.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+rand.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
 # The unit tests' transcript is leanPCS's (`primitives::transcript`), as `transcript::Transcript` (src/transcript.rs).
 # The reference Keccak-f[1600] the block is tested against (RustCrypto's, sha3's permutation).

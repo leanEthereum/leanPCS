@@ -204,13 +204,20 @@ fn transform<M: Module>(data: &mut [M], offset: F64, forward: bool) {
                     for (j, chunk) in data.chunks_exact_mut(block).enumerate() {
                         let lambda = offsets[k] + point(2 * j);
                         let (lo, hi) = chunk.split_at_mut(block / 2);
-                        parallel::chunks_mut2(lo, hi, LEAF, |_, lo, hi| {
-                            if forward {
-                                forward_layer(lo, hi, lambda);
-                            } else {
-                                inverse_layer(lo, hi, lambda);
-                            }
-                        });
+                        parallel::map_reduce_chunks_mut(
+                            [lo, hi],
+                            [LEAF; 2],
+                            || (),
+                            || (),
+                            |(), (), _, [lo, hi]| {
+                                if forward {
+                                    forward_layer(lo, hi, lambda);
+                                } else {
+                                    inverse_layer(lo, hi, lambda);
+                                }
+                            },
+                            |(), ()| (),
+                        );
                     }
                 }
                 _ => unreachable!(),
@@ -266,13 +273,13 @@ pub fn evaluate(coeffs: &[F64], first: usize, step: usize, digits: &[F192]) -> F
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// The transform inverts itself and agrees with direct evaluation, on a coset; a sum over the subspace is the
     /// top coefficient.
     #[test]
     fn transform_matches_the_basis() {
-        let mut rng = Rng::new(0xD0);
+        let mut rng = StdRng::seed_from_u64(0xD0);
         let (m, offset) = (6, beta()[9]);
         let coeffs: Vec<F64> = (0..1 << m).map(|_| F64(rng.next_u64())).collect();
         let direct = |x: F64| {
@@ -303,7 +310,7 @@ mod tests {
     /// Above one worker's block the layers are fused in pairs: the transform still matches the basis there.
     #[test]
     fn wide_transform_matches_the_basis() {
-        let mut rng = Rng::new(0xD2);
+        let mut rng = StdRng::seed_from_u64(0xD2);
         let (m, offset) = (19, beta()[21]);
         let coeffs: Vec<F192> = (0..1 << m)
             .map(|_| F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64()))
@@ -326,7 +333,7 @@ mod tests {
     /// `formal/quotient`'s `sum_digitsEval` assumes of the cells.
     #[test]
     fn digits_are_triangular() {
-        let mut rng = Rng::new(0xD1);
+        let mut rng = StdRng::seed_from_u64(0xD1);
         let m = 22;
         for _ in 0..2000 {
             let i = rng.next_u64() as usize & ((1 << m) - 1);

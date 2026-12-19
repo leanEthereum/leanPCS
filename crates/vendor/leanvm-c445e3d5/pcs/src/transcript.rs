@@ -40,11 +40,13 @@ impl TreeHash for Shake320 {
     const ZERO: Hash40 = [0; 40];
 
     fn hash(data: &[u8]) -> Hash40 {
-        primitives::hash::shake256_320(data)
+        let mut out = [0; 40];
+        crate::sponge::shake320_many(data, data.len(), &[0; STATE_LANES], &mut out);
+        out
     }
 
     fn hash_many_from_state(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [u8]) {
-        primitives::hash::shake256_320_many_from_state(data, len, state, out);
+        crate::sponge::shake320_many(data, len, state, out);
     }
 }
 

@@ -1,5 +1,5 @@
 // Vendored from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/primitives/src/field/gf2_8.rs.
-// Moved here (crate `flock`, module `field`) from 42422001's `primitives`; changed: its test's `test_rng` is c445e3d5's.
+// Moved here (crate `flock`, module `field`) from 42422001's `primitives`; changed: its test draws from `StdRng`.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 // CREDIT: https://github.com/binius-zk/binius64 (`packed_aes_16x8b_multiply`), Apache-2.0.
@@ -217,7 +217,7 @@ pub mod neon {
 mod tests {
     use super::*;
     #[cfg(target_arch = "aarch64")]
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 
     #[test]
     fn inv_roundtrip() {
@@ -232,10 +232,10 @@ mod tests {
     #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
     #[test]
     fn software_matches_neon() {
-        let mut rng = Rng::new(0xDEADBEEF);
+        let mut rng = StdRng::seed_from_u64(0xDEADBEEF);
         for _ in 0..1024 {
-            let a = rng.next_u8();
-            let b = rng.next_u8();
+            let a = rng.random::<u8>();
+            let b = rng.random::<u8>();
             assert_eq!(clmul8(a, b), clmul8_software(a, b));
         }
     }
@@ -260,13 +260,13 @@ mod tests {
         use core::arch::aarch64::*;
         use core::mem::transmute;
 
-        let mut rng = Rng::new(0xBADC0FFEE);
+        let mut rng = StdRng::seed_from_u64(0xBADC0FFEE);
         for _ in 0..256 {
             let mut a_arr = [0u8; 16];
             let mut b_arr = [0u8; 16];
             for i in 0..16 {
-                a_arr[i] = rng.next_u8();
-                b_arr[i] = rng.next_u8();
+                a_arr[i] = rng.random::<u8>();
+                b_arr[i] = rng.random::<u8>();
             }
             // Scalar reference: lane-wise F8 mul.
             let mut expected = [0u8; 16];

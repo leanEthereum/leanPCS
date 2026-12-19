@@ -298,7 +298,7 @@ impl Vec128 for Sse2 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// Naive reference: unpack `bytes` into `ell` GF(2)-valued F8 elements
     /// (one per coefficient bit), apply inv_NTT_S, then fwd_NTT_Λ.
@@ -324,10 +324,10 @@ mod tests {
             let ntt_s = AdditiveNttGf8::new(k, F8::ZERO);
             let ntt_l = AdditiveNttGf8::new(k, F8(1 << k));
             let table = InvNttTableByteSingleGf8::new(&ntt_s, &ntt_l);
-            let mut rng = Rng::new(100 + k as u64);
+            let mut rng = StdRng::seed_from_u64(100 + k as u64);
             let mut out = vec![F8::ZERO; table.ell];
             for _ in 0..32 {
-                let bytes: Vec<u8> = (0..table.n_chunks).map(|_| rng.next_u8()).collect();
+                let bytes: Vec<u8> = (0..table.n_chunks).map(|_| rng.random::<u8>()).collect();
                 table.apply(&bytes, &mut out);
                 assert_eq!(out, naive_apply(&ntt_s, &ntt_l, &bytes), "k={k}, bytes={bytes:02x?}");
             }
@@ -344,7 +344,7 @@ mod tests {
             let ntt_l = AdditiveNttGf8::new(k, F8(1u8 << k));
             let table = InvNttTableByteSingleGf8::new(&ntt_s, &ntt_l);
 
-            let mut rng = Rng::new(100 + k as u64);
+            let mut rng = StdRng::seed_from_u64(100 + k as u64);
             for _ in 0..32 {
                 let bytes: Vec<u8> = (0..table.n_chunks).map(|_| (rng.next_u64() & 0xff) as u8).collect();
                 let mut out_scalar = vec![F8::ZERO; table.ell];

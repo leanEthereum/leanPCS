@@ -449,7 +449,7 @@ impl AdditiveNttF64 {
                         f(sub_idx << log_sub, scratch);
                     }
                     if stream {
-                        Stream::new().copy(sub, scratch);
+                        stream_copy(sub, scratch);
                     } else {
                         sub.copy_from_slice(scratch);
                     }
@@ -532,7 +532,8 @@ impl AdditiveNttF64 {
             with_scratch(if n_blocks > 1 { 2 * len } else { len }, |scratch| {
                 let (gathered, work) = scratch.split_at_mut(len);
                 // One fence at the end of the task covers all its streaming stores.
-                let stream = stream.then(Stream::new);
+                // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+                let stream = stream.then(|| unsafe { Stream::new() });
                 // Row `i` of residue `r`, as a word offset inside its block.
                 let row = |r: usize, i: usize| (r + (i << log_step)) * num_ntts;
                 let block_off = |block: usize| (block << (log_d - layer)) * num_ntts;
@@ -562,7 +563,7 @@ impl AdditiveNttF64 {
                         // SAFETY: this group alone owns these rows of the codeword.
                         let dst = unsafe { base.slice(block_off(block) + row(r, i), num_ntts) };
                         match &stream {
-                            Some(s) => s.copy(dst, src),
+                            Some(s) => stream_into(s, dst, src),
                             None => dst.copy_from_slice(src),
                         }
                     }
@@ -1376,7 +1377,7 @@ impl AdditiveNttF64 {
                 replicas[r].run_layers(buf, log_rows, n, g, log_rows, g, tile);
                 on_rows((r << log_rows) + (tile << t), buf);
                 match stream {
-                    true => Stream::new().copy(region, buf),
+                    true => stream_copy(region, buf),
                     false => region.copy_from_slice(buf),
                 }
             })
@@ -1412,7 +1413,8 @@ impl AdditiveNttF64 {
         parallel::for_each_chunk(count, |lo, hi| {
             with_scratch(if copies { 2 * len } else { len }, |scratch| {
                 let (gathered, work) = scratch.split_at_mut(len);
-                let stream = Stream::new();
+                // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+                let stream = unsafe { Stream::new() };
                 let (n, stride) = (1usize << g, plan.row_stride());
                 for at in lo..hi {
                     let task = compact.as_ref().map_or(at, |c| c.tasks[at]);
@@ -1574,7 +1576,7 @@ impl AdditiveNttF64 {
         // `kept[k * tile_words ..]`: wanted tile `k` after the first sweep, laid out as the message.
         let mut kept = if g > 0 {
             // SAFETY: the first sweep writes every word of every wanted tile before the second reads it.
-            unsafe { primitives::uninit_vec::<F64>(tiles.len() * tile_words) }
+            unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F64>(tiles.len() * tile_words)) }
         } else {
             Vec::new()
         };
@@ -2008,7 +2010,7 @@ pub fn transpose_lane_major(out: &mut [F64], msg: &[F64], n_lanes: usize, log_ro
             }
             // Write the finished tile out as one contiguous run.
             if stream {
-                Stream::new().copy(out_tile, tile);
+                stream_copy(out_tile, tile);
             } else {
                 out_tile.copy_from_slice(tile);
             }
@@ -2063,7 +2065,20 @@ fn stream_words(stream: &Stream, dst: &mut [F64], src: &[F64]) {
         }
         return;
     }
-    stream.copy(dst, src);
+    stream_into(stream, dst, src);
+}
+
+/// `stream.copy(dst, src)` into words already written.
+#[inline(always)]
+fn stream_into(stream: &Stream, dst: &mut [F64], src: &[F64]) {
+    // SAFETY: the copy writes `src`'s words alone, which are initialized.
+    stream.copy(unsafe { primitives::as_uninit_mut(dst) }, src);
+}
+
+/// `dst.copy_from_slice(src)` by streaming stores, fenced before it returns.
+fn stream_copy(dst: &mut [F64], src: &[F64]) {
+    // SAFETY: the region drops at the end of this function, before anything reads `dst`.
+    stream_into(&unsafe { Stream::new() }, dst, src);
 }
 
 /// Words one L2-resident unit of work may span: a gathered row group or a deep sub-block.
@@ -2756,7 +2771,7 @@ mod adversarial;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// Scalar reference: one butterfly at a time over `num_ntts` interleaved lanes.
     fn forward_scalar_from_layer(ntt: &AdditiveNttF64, data: &mut [F64], num_ntts: usize, start_layer: usize) {
@@ -2790,7 +2805,7 @@ mod tests {
         // Invariant: the two-sweep encodes from the message as it lies give the codeword the row-major encode
         // gives (of the transpose, for a lane-major message), word for word: every row through
         // `encode_two_sweep_with`, whatever the batch of replicas, and any rows through `encoded_rows_two_sweep`.
-        let mut rng = Rng::new(0x1A4E);
+        let mut rng = StdRng::seed_from_u64(0x1A4E);
         for (layout, log_rows, n, log_inv_rate) in [
             (MsgLayout::LaneMajor, 13usize, 63usize, 1usize),
             (MsgLayout::LaneMajor, 12, 40, 1),
@@ -2872,7 +2887,7 @@ mod tests {
     #[test]
     fn inverse_roundtrip_and_variants_agree() {
         let ntt = AdditiveNttF64::standard(12);
-        let mut rng = Rng::new(1);
+        let mut rng = StdRng::seed_from_u64(1);
         for log_d in [1usize, 3, 6, 10] {
             let n = 1usize << log_d;
             let orig: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();
@@ -2902,7 +2917,7 @@ mod tests {
         //     (12, 2048, 1)           two gathered passes, with streaming stores
         //
         // A non-zero start is the commit path, which enters at the rate layer.
-        let mut rng = Rng::new(0xC0FFEE);
+        let mut rng = StdRng::seed_from_u64(0xC0FFEE);
         for (log_d, lanes, start_layer) in [
             (7usize, 3usize, 0usize),
             (12, 8, 0),
@@ -2943,7 +2958,7 @@ mod tests {
         //     (4, 8, 4)              rate = log_d: no layer left, rows handed over at the end
         //
         // The handed-over rows must tile the codeword once, each block already final.
-        let mut rng = Rng::new(0xE0C0DE);
+        let mut rng = StdRng::seed_from_u64(0xE0C0DE);
         for (log_d, lanes, log_inv_rate) in [
             (9usize, 8usize, 1usize),
             (12, 64, 2),
@@ -2993,7 +3008,7 @@ mod tests {
     /// counts that are not powers of two (the padding-free commit's whole point).
     #[test]
     fn lane_major_msg_encode_matches_per_lane_reference() {
-        let mut rng = Rng::new(0x1A2E);
+        let mut rng = StdRng::seed_from_u64(0x1A2E);
         for (log_rows, log_inv_rate, n_lanes) in [
             (2usize, 1usize, 3usize),
             (3, 1, 1),
@@ -3032,7 +3047,7 @@ mod tests {
     #[test]
     fn interleaved_lanes_are_independent_ntts() {
         let ntt = AdditiveNttF64::standard(10);
-        let mut rng = Rng::new(2);
+        let mut rng = StdRng::seed_from_u64(2);
         let log_d = 7;
         let n = 1usize << log_d;
         for lanes in [1usize, 2, 4, 8, 64] {
@@ -3071,7 +3086,7 @@ mod tests {
             .expect("a two-sweep shape")
             .t;
         let max_tile = log_rows - parallel::num_threads().next_power_of_two().ilog2() as usize;
-        let mut rng = Rng::new(0x7113);
+        let mut rng = StdRng::seed_from_u64(0x7113);
         let dense: Vec<F64> = (0..rows).map(|_| F64(rng.next_u64())).collect();
         for growth in 0..=3usize {
             let t = t0 + growth;

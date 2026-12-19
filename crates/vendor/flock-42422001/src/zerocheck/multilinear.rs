@@ -50,6 +50,13 @@ use crate::field::PHI_8_TABLE_192 as PHI_8_TABLE;
 use primitives::field::{F192, F192Unreduced};
 use primitives::stream::Stream;
 
+/// `stream.copy(dst, src)` into elements already written.
+#[inline(always)]
+fn stream_into<T: primitives::Plain>(stream: &Stream, dst: &mut [T], src: &[T]) {
+    // SAFETY: the copy writes `src`'s elements alone, which are initialized.
+    stream.copy(unsafe { primitives::as_uninit_mut(dst) }, src);
+}
+
 /// Four independent products. Tuples keep the scalar and NEON paths in registers, while AVX-512 uses the batched helper.
 #[inline(always)]
 fn mul_quad(a: (F192, F192, F192, F192), b: (F192, F192, F192, F192)) -> (F192, F192, F192, F192) {
@@ -130,7 +137,7 @@ fn fold_at_z_naive(witness: &[bool], m: usize, k_skip: usize, weights: &[F192]) 
     assert_eq!(weights.len(), ell);
 
     // SAFETY: the loop below writes every one of the `n_rest` slots.
-    let mut folded = unsafe { primitives::uninit_vec::<F192>(n_rest) };
+    let mut folded = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F192>(n_rest)) };
     for x_rest in 0..n_rest {
         let base = x_rest * ell;
         let mut acc = F192::ZERO;
@@ -1262,17 +1269,21 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
     let live = |pair: usize| (pair & pair_in_block_mask) < live_pairs;
 
     // SAFETY (x3): every slot is written below, padding included.
-    let mut out: [Vec<F192>; 3] = std::array::from_fn(|_| unsafe { primitives::uninit_vec(n_pos) });
+    let mut out: [Vec<F192>; 3] =
+        std::array::from_fn(|_| unsafe { primitives::assume_init_vec(primitives::uninit_vec(n_pos)) });
     let [out_a, out_b, out_c] = &mut out;
-    let chunks = [out_a, out_b, out_c].map(|o| parallel::Chunks::new(o, 2 * lo_size));
+    // Task `hi` writes chunk `hi`, of `2 lo_size` positions, of each output.
+    assert_eq!(n_pos, eq_hi.len() * 2 * lo_size);
+    let chunks = [out_a, out_b, out_c].map(|o| parallel::SendPtr(o.as_mut_ptr()));
 
     let message = parallel::map_reduce(
         eq_hi.len(),
         || (F192::ZERO, F192::ZERO),
         |hi| {
             // SAFETY: task `hi` takes chunk `hi` of each output once, and the buffers outlive the dispatch.
-            let [oa, ob, oc] = chunks.map(|ch| unsafe { ch.get(hi) });
-            let stream = Stream::new();
+            let [oa, ob, oc] = chunks.map(|ch| unsafe { ch.slice(hi * 2 * lo_size, 2 * lo_size) });
+            // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+            let stream = unsafe { Stream::new() };
             let mut g1_acc = F192Unreduced::ZERO;
             let mut ginf_acc = F192Unreduced::ZERO;
             // Thirty-two pairs per folded block.
@@ -1332,7 +1343,7 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
                             .iter_mut()
                             .zip(t.as_chunks::<8>().0)
                         {
-                            stream.copy(d, s);
+                            stream_into(&stream, d, s);
                         }
                     }
                 } else {
@@ -1413,19 +1424,20 @@ pub fn fold_and_compute_round_single_into(c: &[F192], c_out: &mut [F192], r_fold
     let eq_lo = &eq.lo;
     let eq_hi = &eq.hi;
 
-    let c_chunks = parallel::Chunks::new(c_out, chunk_out);
+    let c_chunks = parallel::SendPtr(c_out.as_mut_ptr());
     parallel::map_reduce(
-        c_chunks.count(),
+        hi_size,
         || F192::ZERO,
         |x_hi| {
             // SAFETY: `x_hi` takes chunk `x_hi` exactly once, and the buffer
             // stays borrowed for the whole dispatch.
-            let c_out = unsafe { c_chunks.get(x_hi) };
+            let c_out = unsafe { c_chunks.slice(x_hi * chunk_out, chunk_out) };
             let c_in = &c[x_hi * chunk_in..(x_hi + 1) * chunk_in];
             let mut p1_acc = F192Unreduced::ZERO;
             // Four x_lo per iteration, as in the pair kernel; see there for why
             // the outputs stream.
-            let stream = Stream::new();
+            // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+            let stream = unsafe { Stream::new() };
             let mut x_lo = 0;
             while x_lo + 4 <= lo_size {
                 let ci = 4 * x_lo;
@@ -1462,7 +1474,8 @@ pub fn fold_and_compute_round_single_into(c: &[F192], c_out: &mut [F192], r_fold
                 p1_acc ^= t_d;
 
                 let oi = 2 * x_lo;
-                stream.copy(
+                stream_into(
+                    &stream,
                     &mut c_out[oi..oi + 8],
                     &[c0_a, c1_a, c0_b, c1_b, c0_c, c1_c, c0_d, c1_d],
                 );
@@ -1530,15 +1543,20 @@ pub fn fold_and_compute_round_pair_into(
     let eq_lo = &eq.lo;
     let eq_hi = &eq.hi;
 
-    let a_chunks = parallel::Chunks::new(a_out, chunk_out);
-    let b_chunks = parallel::Chunks::new(b_out, chunk_out);
+    let a_chunks = parallel::SendPtr(a_out.as_mut_ptr());
+    let b_chunks = parallel::SendPtr(b_out.as_mut_ptr());
     let (sum1, sum_inf) = parallel::map_reduce(
-        a_chunks.count(),
+        hi_size,
         || (F192::ZERO, F192::ZERO),
         |x_hi| {
             // SAFETY: `x_hi` takes chunk `x_hi` of each output exactly once, and
             // both buffers stay borrowed for the whole dispatch.
-            let (a_out, b_out) = unsafe { (a_chunks.get(x_hi), b_chunks.get(x_hi)) };
+            let (a_out, b_out) = unsafe {
+                (
+                    a_chunks.slice(x_hi * chunk_out, chunk_out),
+                    b_chunks.slice(x_hi * chunk_out, chunk_out),
+                )
+            };
             let a_in = &a[x_hi * chunk_in..(x_hi + 1) * chunk_in];
             let b_in = &b[x_hi * chunk_in..(x_hi + 1) * chunk_in];
 
@@ -1547,7 +1565,8 @@ pub fn fold_and_compute_round_pair_into(
             // The message is built from the folded values while they are still
             // in registers, so nothing reads `a_out`/`b_out` until the next
             // round, by which time a buffer this size is long evicted.
-            let stream = Stream::new();
+            // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+            let stream = unsafe { Stream::new() };
 
             // Unroll 4 x_lo's per iteration when lo_size % 4 == 0 (the common
             // case for the fused path; falls back to 2-wide for lo_size==2 at
@@ -1615,11 +1634,13 @@ pub fn fold_and_compute_round_pair_into(
                     // Eight consecutive outputs are 192 bytes, three whole cache
                     // lines: the unrolled group is exactly a streaming publish.
                     let oi = 2 * x_lo_a;
-                    stream.copy(
+                    stream_into(
+                        &stream,
                         &mut a_out[oi..oi + 8],
                         &[a0_a, a1_a, a0_b, a1_b, a0_c, a1_c, a0_d, a1_d],
                     );
-                    stream.copy(
+                    stream_into(
+                        &stream,
                         &mut b_out[oi..oi + 8],
                         &[b0_a, b1_a, b0_b, b1_b, b0_c, b1_c, b0_d, b1_d],
                     );
@@ -1690,7 +1711,7 @@ pub fn fold_and_compute_round_pair_into(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// Interpolate a degree-`< 2^k_skip` polynomial at z, given its `2^k_skip`
     /// evaluations on the **extension domain** `Λ = {2^k_skip, …, 2^(k_skip+1) − 1}`
@@ -1709,12 +1730,12 @@ mod tests {
     /// `fold_in_place_pair` correctness: post-fold a[x] = a[2x] + X·(a[2x+1]+a[2x]).
     #[test]
     fn fold_in_place_pair_matches_formula() {
-        let mut rng = Rng::new(300);
+        let mut rng = StdRng::seed_from_u64(300);
         for &log_n in &[1usize, 2, 3, 4, 6] {
             let n = 1usize << log_n;
-            let a_orig: Vec<F192> = (0..n).map(|_| rng.ext()).collect();
-            let b_orig: Vec<F192> = (0..n).map(|_| rng.ext()).collect();
-            let challenge = rng.ext();
+            let a_orig: Vec<F192> = (0..n).map(|_| rng.random::<F192>()).collect();
+            let b_orig: Vec<F192> = (0..n).map(|_| rng.random::<F192>()).collect();
+            let challenge = rng.random::<F192>();
 
             let mut a = a_orig.to_vec();
             let mut b = b_orig.to_vec();
@@ -1749,10 +1770,10 @@ mod tests {
         const N_INNER: usize = 7;
 
         for &m in &[14usize, 15, 16] {
-            let mut rng = Rng::new(500 + m as u64);
-            let a = rng.bits(1 << m);
-            let b = rng.bits(1 << m);
-            let c = rng.bits(1 << m);
+            let mut rng = StdRng::seed_from_u64(500 + m as u64);
+            let a = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let b = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let c = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
 
             // Build the equality tail with the seven protocol-fixed constants,
             // matching how `prove` constructs it.
@@ -1764,9 +1785,9 @@ mod tests {
                 r[3 + i] = *v;
             }
             for slot in r[N_INNER..].iter_mut() {
-                *slot = rng.ext();
+                *slot = rng.random::<F192>();
             }
-            let z = rng.ext();
+            let z = rng.random::<F192>();
 
             let a_packed = pack_bits(&a);
             let b_packed = pack_bits(&b);
@@ -1811,13 +1832,13 @@ mod tests {
     /// `fold_in_place_pair` → `round_pair_naive`.
     #[test]
     fn fused_round_matches_unfused() {
-        let mut rng = Rng::new(310);
+        let mut rng = StdRng::seed_from_u64(310);
         for &log_n in &[10usize, 11, 12] {
             let n = 1usize << log_n;
-            let a: Vec<F192> = (0..n).map(|_| rng.ext()).collect();
-            let b: Vec<F192> = (0..n).map(|_| rng.ext()).collect();
-            let r_fold = rng.ext();
-            let r_eq = rng.ext_vec(log_n - 2);
+            let a: Vec<F192> = (0..n).map(|_| rng.random::<F192>()).collect();
+            let b: Vec<F192> = (0..n).map(|_| rng.random::<F192>()).collect();
+            let r_fold = rng.random::<F192>();
+            let r_eq = (0..log_n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
 
             // Fused path.
             let mut a_fused = vec![F192::ZERO; n / 2];
@@ -1841,14 +1862,14 @@ mod tests {
     /// The fused single-table round against `fold_in_place_single` then `round_single_naive`.
     #[test]
     fn fused_single_round_matches_unfused() {
-        let mut rng = Rng::new(0x51_9C_1E);
+        let mut rng = StdRng::seed_from_u64(0x51_9C_1E);
         // Fused round: same, against fold_in_place_single + round_single_naive.
         // lo_size ≥ 2 needs log_n ≥ 10, which is the path's own gate.
         for &log_n in &[10usize, 11, 12] {
             let n = 1usize << log_n;
-            let c: Vec<F192> = (0..n).map(|_| rng.ext()).collect();
-            let r_fold = rng.ext();
-            let r_eq = rng.ext_vec(log_n - 2);
+            let c: Vec<F192> = (0..n).map(|_| rng.random::<F192>()).collect();
+            let r_fold = rng.random::<F192>();
+            let r_eq = (0..log_n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
 
             let mut c_fused = vec![F192::ZERO; n / 2];
             let m1_fused = fold_and_compute_round_single_into(&c, &mut c_fused, r_fold, &r_eq);
@@ -1863,8 +1884,12 @@ mod tests {
     }
 
     /// A random `a, b, c` witness over `2^m` slots, bits and packed.
-    fn random_witness(rng: &mut Rng, m: usize) -> ([Vec<bool>; 3], [Vec<u8>; 3]) {
-        let bits = [rng.bits(1 << m), rng.bits(1 << m), rng.bits(1 << m)];
+    fn random_witness(rng: &mut StdRng, m: usize) -> ([Vec<bool>; 3], [Vec<u8>; 3]) {
+        let bits = [
+            (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>(),
+            (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>(),
+            (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>(),
+        ];
         let packed = [0, 1, 2].map(|i| pack_bits(&bits[i]));
         (bits, packed)
     }
@@ -1888,12 +1913,12 @@ mod tests {
     fn bit_rounds_match_naive() {
         const K_SKIP: usize = 6;
         for m in [13usize, 14, 15] {
-            let mut rng = Rng::new(0xB17_0000 + m as u64);
+            let mut rng = StdRng::seed_from_u64(0xB17_0000 + m as u64);
             let (bits, packed_bits) = random_witness(&mut rng, m);
             let n_mlv = m - K_SKIP;
-            let z = rng.ext();
-            let r_rest = rng.ext_vec(n_mlv);
-            let rho = rng.ext_vec(n_mlv);
+            let z = rng.random::<F192>();
+            let r_rest = (0..n_mlv).map(|_| rng.random()).collect::<Vec<F192>>();
+            let rho = (0..n_mlv).map(|_| rng.random()).collect::<Vec<F192>>();
             let lagrange = lagrange_weights_naive(K_SKIP, z);
             let dense = PaddingSpec::dense(m);
 
@@ -1933,7 +1958,7 @@ mod tests {
     fn bit_rounds_skip_padding_exactly() {
         const K_SKIP: usize = 6;
         for (m, k_log, useful) in [(17usize, 14usize, 16_000usize), (17, 14, 15_409), (18, 15, 31_401)] {
-            let mut rng = Rng::new(0xFADE_F00D + (k_log * 31 + useful) as u64);
+            let mut rng = StdRng::seed_from_u64(0xFADE_F00D + (k_log * 31 + useful) as u64);
             let ([mut a, mut b, mut c], _) = random_witness(&mut rng, m);
             // Zero bits [useful, 2^k_log) of every block, as the hash witness does.
             for x in [&mut a, &mut b, &mut c] {
@@ -1946,9 +1971,9 @@ mod tests {
                 k_log,
                 useful_bits_per_block: useful,
             };
-            let lagrange = lagrange_weights_naive(K_SKIP, rng.ext());
-            let r_rest = rng.ext_vec(m - K_SKIP);
-            let rho = rng.ext_vec(4);
+            let lagrange = lagrange_weights_naive(K_SKIP, rng.random::<F192>());
+            let r_rest = (0..m - K_SKIP).map(|_| rng.random()).collect::<Vec<F192>>();
+            let rho = (0..4).map(|_| rng.random()).collect::<Vec<F192>>();
             for t in 0..=4 {
                 let fold = BitFold::at_level(&lagrange, &rho[..t]);
                 let r_eq = &r_rest[t + 1..];
@@ -1979,11 +2004,11 @@ mod tests {
     fn round_pair_message_has_degree_two() {
         let m = 6;
         let k_skip = 3;
-        let mut rng = Rng::new(55);
-        let a = rng.bits(1 << m);
-        let b = rng.bits(1 << m);
-        let z = rng.ext();
-        let r_eq = rng.ext_vec(m - k_skip - 1);
+        let mut rng = StdRng::seed_from_u64(55);
+        let a = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+        let b = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+        let z = rng.random::<F192>();
+        let r_eq = (0..m - k_skip - 1).map(|_| rng.random()).collect::<Vec<F192>>();
 
         let weights = lagrange_weights_naive(k_skip, z);
         let a_mlv = fold_at_z_naive(&a, m, k_skip, &weights);
@@ -2015,7 +2040,7 @@ mod tests {
         // Degree-2 check: G(X) reconstructed through (G(0), G(1), G(∞)) must
         // agree with the direct multilinear evaluation at a fresh point X.
         // Char-2 interpolation: G(X) = G(0) + X·(G(0)+G(1)) + X·(X+1)·G(∞).
-        let x = rng.ext();
+        let x = rng.random::<F192>();
         let g_via_poly = g0 + x * (g0 + g1) + x * (x + F192::ONE) * g_inf;
         let mut g_via_sum = F192::ZERO;
         for x_prime in 0..half {

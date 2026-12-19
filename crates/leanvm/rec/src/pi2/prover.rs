@@ -476,18 +476,23 @@ impl Compiled {
     }
 }
 
-/// `parallel::chunks_mut3` with a fourth slice of the same length, its chunks handed out behind (uncontended)
-/// locks: `leanvm_rec` takes no `unsafe`.
+/// `f(i, a_i, b_i, c_i, d_i)` for every chunk `i` of `chunk` words of the four slices, of the same length, in parallel.
 fn chunks_mut4<F>(a: &mut [F64], b: &mut [F64], c: &mut [F64], d: &mut [F64], chunk: usize, f: F)
 where
     F: Fn(usize, &mut [F64], &mut [F64], &mut [F64], &mut [F64]) + Sync,
 {
-    assert_eq!(a.len(), d.len(), "chunks_mut4: slices differ in length");
-    let parts: Vec<std::sync::Mutex<&mut [F64]>> = d.chunks_mut(chunk).map(std::sync::Mutex::new).collect();
-    parallel::chunks_mut3(a, b, c, chunk, |i, a, b, c| {
-        let mut d = parts[i].lock().expect("one task a chunk");
-        f(i, a, b, c, &mut d)
-    });
+    assert!(
+        [b.len(), c.len(), d.len()].iter().all(|&l| l == a.len()),
+        "chunks_mut4: slices differ in length"
+    );
+    parallel::map_reduce_chunks_mut(
+        [a, b, c, d],
+        [chunk; 4],
+        || (),
+        || (),
+        |(), (), i, [a, b, c, d]| f(i, a, b, c, d),
+        |(), ()| (),
+    );
 }
 
 /// The ports' `Φ_k` on a chunk of `D`: for each of the chunk's rows (`run >> r` of them, `w_r(x)` constant on a row:

@@ -546,14 +546,14 @@ pub(crate) mod gfni {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// Every row width, full and short blocks, against the byte-table fold.
     #[test]
     fn fold_block_matches_lookup() {
-        fn check<const CHUNKS: usize>(rng: &mut Rng) {
+        fn check<const CHUNKS: usize>(rng: &mut StdRng) {
             // Random weights, one per bit of a CHUNKS-byte row.
-            let weights: Vec<F192> = (0..8 * CHUNKS).map(|_| rng.ext()).collect();
+            let weights: Vec<F192> = (0..8 * CHUNKS).map(|_| rng.random::<F192>()).collect();
             let fold = BitFold::new(&weights);
             let tables = lookup_tables(&weights);
 
@@ -573,7 +573,7 @@ mod tests {
                 }
             }
         }
-        let mut rng = Rng::new(0xB17_F01D);
+        let mut rng = StdRng::seed_from_u64(0xB17_F01D);
         check::<8>(&mut rng);
         check::<16>(&mut rng);
         check::<32>(&mut rng);
@@ -584,8 +584,8 @@ mod tests {
     /// The byte tables against the definition: the sum of the weights of the set bits.
     #[test]
     fn lookup_matches_definition() {
-        let mut rng = Rng::new(0x5E7_B175);
-        let weights: Vec<F192> = (0..64).map(|_| rng.ext()).collect();
+        let mut rng = StdRng::seed_from_u64(0x5E7_B175);
+        let weights: Vec<F192> = (0..64).map(|_| rng.random::<F192>()).collect();
         let tables = lookup_tables(&weights);
         for _ in 0..64 {
             let row: [u8; 8] = std::array::from_fn(|_| rng.next_u64() as u8);

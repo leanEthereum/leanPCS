@@ -161,7 +161,7 @@ pub(crate) fn induce_sumcheck_poly<T: RowElem>(
         .max(INDUCE_MIN_LOG_CHUNK.min(log_msg_cols));
     let chunk = 1usize << log_chunk;
     // SAFETY: every task writes its whole chunk before anything reads it.
-    let mut basis_poly = unsafe { primitives::uninit_vec::<F192>(n) };
+    let mut basis_poly = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F192>(n)) };
     let expand = |t: usize, out: &mut [F192]| {
         let mut scratch = vec![F192::ZERO; chunk];
         out.fill(F192::ZERO);
@@ -263,8 +263,8 @@ pub(crate) fn induce_sumcheck_poly_by_query<T: RowElem>(
                 }
             } else {
                 let chunk = parallel::recommended_chunk_size(n);
-                parallel::chunks_mut_zip(&mut basis_poly, &partial, chunk, |_, accs, vs| {
-                    for (acc, &v) in accs.iter_mut().zip(vs) {
+                parallel::chunks_mut(&mut basis_poly, chunk, |k, accs| {
+                    for (acc, &v) in accs.iter_mut().zip(&partial[k * chunk..]) {
                         *acc += v;
                     }
                 });
@@ -360,7 +360,14 @@ fn transpose_layers_ext_windowed(
                 let chunk = &mut data[block * block_size..(block + 1) * block_size];
                 let (top, bot) = chunk.split_at_mut(bsh);
                 let chunk_len = parallel::recommended_chunk_size(bsh);
-                parallel::chunks_mut2(top, bot, chunk_len, |_, top_c, bot_c| butterfly(t, top_c, bot_c));
+                parallel::map_reduce_chunks_mut(
+                    [top, bot],
+                    [chunk_len; 2],
+                    || (),
+                    || (),
+                    |(), (), _, [top, bot]| butterfly(t, top, bot),
+                    |(), ()| (),
+                );
             }
         }
     }
@@ -489,7 +496,7 @@ fn transpose_dense_rest(
     };
 
     // SAFETY: the window pass writes every slot before the gathered pass reads it.
-    let mut data = unsafe { primitives::uninit_vec::<F192>(n) };
+    let mut data = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F192>(n)) };
     parallel::chunks_mut(&mut data, win, |c, window| {
         window.fill(F192::ZERO);
         let base = c << w_log;
@@ -638,17 +645,17 @@ pub(crate) fn induce_sumcheck_poly_auto<T: RowElem>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// The sparse transpose against the dense one, with windows small enough to leave a gathered pass.
     #[test]
     fn sparse_transpose_matches_dense() {
-        let mut rng = Rng::new(0x7A);
+        let mut rng = StdRng::seed_from_u64(0x7A);
         for (log_d, window_log, keep_log) in [(13usize, 9usize, 12usize), (14, 11, 11), (12, 12, 11), (16, 8, 15)] {
             let ntt = AdditiveNttF64::standard(log_d);
             let n = 1usize << log_d;
             let positions: Vec<usize> = (0..50).map(|_| rng.next_u64() as usize % n).collect();
-            let values = rng.ext_vec(positions.len());
+            let values = (0..positions.len()).map(|_| rng.random()).collect::<Vec<F192>>();
             let mut want = vec![F192::ZERO; n];
             for (&p, &v) in positions.iter().zip(&values) {
                 want[p] += v;

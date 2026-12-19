@@ -19,5 +19,6 @@ fiat_shamir_prover.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+rand.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
 lean_pcs_verifier.workspace = true

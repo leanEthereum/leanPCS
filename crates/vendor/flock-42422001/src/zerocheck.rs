@@ -248,9 +248,9 @@ pub fn prove_packed_padded(
         // buffer is only ever read over the prefix a round just wrote.
         unsafe {
             (
-                primitives::uninit_vec::<F192>(n_in / 2),
-                primitives::uninit_vec::<F192>(n_in / 2),
-                primitives::uninit_vec::<F192>(n_in / 2),
+                primitives::assume_init_vec(primitives::uninit_vec::<F192>(n_in / 2)),
+                primitives::assume_init_vec(primitives::uninit_vec::<F192>(n_in / 2)),
+                primitives::assume_init_vec(primitives::uninit_vec::<F192>(n_in / 2)),
             )
         }
     } else {
@@ -349,7 +349,7 @@ pub fn prove_packed_padded(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// A transcript's scalars: leanPCS's proof bytes, three little-endian limbs a scalar.
     fn scalars(proof: &[u8]) -> Vec<F192> {
@@ -403,9 +403,9 @@ mod tests {
     #[test]
     fn prove_runs_end_to_end() {
         for &m in &[13usize, 14, 15, 16] {
-            let mut rng = Rng::new(m as u64);
-            let a = rng.bits(1 << m);
-            let b = rng.bits(1 << m);
+            let mut rng = StdRng::seed_from_u64(m as u64);
+            let a = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let b = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             // Honest witness: c = a AND b, so a·b ⊕ c = 0 on the hypercube.
             let c: Vec<bool> = a.iter().zip(&b).map(|(x, y)| *x & *y).collect();
 
@@ -436,9 +436,9 @@ mod tests {
         // 16 and 17 reach the fused single-table kernel (gated on log_n ≥ 10),
         // which the smaller sizes never touch.
         for &m in &[13usize, 14, 15, 16, 17] {
-            let mut rng = Rng::new(2024 + m as u64);
-            let a = rng.bits(1 << m);
-            let b = rng.bits(1 << m);
+            let mut rng = StdRng::seed_from_u64(2024 + m as u64);
+            let a = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+            let b = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
             let c: Vec<bool> = a.iter().zip(&b).map(|(x, y)| *x & *y).collect();
 
             let (a_p, b_p, c_p) = pack_abc(&a, &b, &c);
@@ -462,9 +462,9 @@ mod tests {
     fn false_statement_leaves_a_wrong_claim() {
         for &m in &[13usize, 14, 15] {
             for seed in 0..20u64 {
-                let mut rng = Rng::new(0xBADC0DE ^ seed ^ ((m as u64) << 32));
-                let a = rng.bits(1 << m);
-                let b = rng.bits(1 << m);
+                let mut rng = StdRng::seed_from_u64(0xBADC0DE ^ seed ^ ((m as u64) << 32));
+                let a = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+                let b = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
                 let mut c: Vec<bool> = a.iter().zip(&b).map(|(x, y)| *x & *y).collect();
                 // Flip a random number of bits (1..=4): the statement is now false.
                 let nflip = 1 + (rng.next_u64() as usize % 4);
@@ -488,9 +488,9 @@ mod tests {
     #[test]
     fn prove_deterministic() {
         let m = 14;
-        let mut rng = Rng::new(99);
-        let a = rng.bits(1 << m);
-        let b = rng.bits(1 << m);
+        let mut rng = StdRng::seed_from_u64(99);
+        let a = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
+        let b = (0..1 << m).map(|_| rng.next_u64() & 1 == 1).collect::<Vec<bool>>();
         let c: Vec<bool> = a.iter().zip(&b).map(|(x, y)| *x & *y).collect();
 
         let (a_p, b_p, c_p) = pack_abc(&a, &b, &c);

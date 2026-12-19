@@ -87,10 +87,17 @@ Each in the file its header names; every one keeps the proofs.
 - **The quotient crate's transforms** (`quotient::ntt`, shared by the membership prover, π1 and π2): a row's own three
   layers eight rows at a time, transposed (`own_transposed`, `group_steps`); the row layers two at a time (`quads`,
   `tile_layers`): forward 7.66 → 6.34, inverse 10.3 → 5.9 cycles a vector of butterflies.
-- **AVX-512 Keccak-256** with its transposes in registers (`primitives/src/hash.rs`); affine dispatches, each worker
-  the same contiguous range every call (`parallel/src/lib.rs`); jemalloc's extents on transparent huge pages
-  (`crates/vendor/leanvm-c445e3d5/allocator`, `c445e3d5`'s `bench/src/allocator.rs` as a crate; leanVM `acec1409`'s `allocator`
-also puts jemalloc's metadata on huge pages, `metadata_thp:auto`: about 0.02 GB more peak memory, the same times).
+- **The batched SHAKE256-320** with its transposes in registers, continued from a zero prefix's state
+  (`pcs/src/sponge.rs`, from `c445e3d5`'s `primitives/src/hash.rs`): leanVM's `keccak256` starts its batched SHAKE256
+  from the zero state only and is 5 to 7% slower on inputs of more than a block; the affine dispatch of the transforms,
+  each worker the same contiguous range every call (`quotient::ntt`'s `affine`, on leanVM's pool).
+- **leanVM's base crates** (2026-12-18): `c445e3d5`'s `primitives`, `parallel` and `allocator`, vendored with this
+  repository's speedups, are replaced by leanVM `7ded2a60`'s optimized `primitives` and `parallel`, `keccak256` and
+  `allocator` (jemalloc's extents and, there, its metadata on huge pages). The affine dispatches of the WHIR and π1
+  folds go with the vendored pool (their phases unchanged: π1's batching sumcheck 0.103 s, its openings 0.185 s). The
+  same proofs; on h3 (8 threads, medians of five interleaved `bench.sh` runs) the membership prover 1.035 → 1.030 s,
+  the pipeline 2.293 → 2.277 s, the peak memory unchanged (4.34 GiB, 15.77 → 15.78 GB); on h2 (AVX2, 8 P-cores) the
+  membership prover 2.576 → 2.297 s.
 
 ## Rejected
 

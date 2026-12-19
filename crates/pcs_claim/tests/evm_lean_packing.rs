@@ -8,7 +8,7 @@ use evm_link::{Ending, Item, LeanClaimWords, Options, Program, assemble, declare
 use leanvm_statement::evm::machine::{self, PcsFrame};
 use pcs_claim::lean_pcs::{PcsClaim, claim_len};
 use primitives::field::F192;
-use primitives::test_rng::Rng;
+use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 
 const TAG: &str = "test";
 
@@ -16,13 +16,13 @@ fn word(x: F192) -> [u8; 32] {
     op::word([x.c0, x.c1, x.c2])
 }
 
-fn claim(rng: &mut Rng, n: usize, seed: u8) -> PcsClaim {
+fn claim(rng: &mut StdRng, n: usize, seed: u8) -> PcsClaim {
     PcsClaim {
         n: n as u8,
         root: std::array::from_fn(|i| (i as u8).wrapping_mul(37) ^ seed),
-        ood: rng.ext(),
-        point: rng.ext_vec(n),
-        value: rng.ext(),
+        ood: rng.random::<F192>(),
+        point: (0..n).map(|_| rng.random()).collect::<Vec<F192>>(),
+        value: rng.random::<F192>(),
     }
 }
 
@@ -92,7 +92,7 @@ fn frame(claims: &[&PcsClaim]) -> PcsFrame {
 
 #[test]
 fn a_declared_lean_claim_is_packed_as_encoded_and_passes() {
-    let mut rng = Rng::new(21);
+    let mut rng = StdRng::seed_from_u64(21);
     for n in [1usize, 16, 24, 26, 28, 32] {
         let c = claim(&mut rng, n, n as u8);
         let code = contract(std::slice::from_ref(&c), 1);
@@ -108,7 +108,7 @@ fn a_declared_lean_claim_is_packed_as_encoded_and_passes() {
 
 #[test]
 fn another_lean_claim_payload_or_frame_reverts() {
-    let mut rng = Rng::new(22);
+    let mut rng = StdRng::seed_from_u64(22);
     let c = claim(&mut rng, 24, 1);
     let code = contract(std::slice::from_ref(&c), 1);
     let mut others = Vec::new();
@@ -147,7 +147,7 @@ fn another_lean_claim_payload_or_frame_reverts() {
 
 #[test]
 fn lean_claims_are_checked_as_payloads_in_order() {
-    let mut rng = Rng::new(23);
+    let mut rng = StdRng::seed_from_u64(23);
     let claims: Vec<PcsClaim> = (0..3).map(|k| claim(&mut rng, 24 + 2 * k, k as u8)).collect();
     let code = contract(&claims, 3);
     let outcome = run(&code, &frame(&claims.iter().collect::<Vec<_>>()));
@@ -160,7 +160,7 @@ fn lean_claims_are_checked_as_payloads_in_order() {
 #[test]
 #[ignore]
 fn lean_gas_per_claim() {
-    let mut rng = Rng::new(24);
+    let mut rng = StdRng::seed_from_u64(24);
     println!("{:>4} {:>8} {:>12}", "n", "bytes", "gas a claim");
     for n in [16usize, 24, 26, 28] {
         let claims = [claim(&mut rng, n, 1), claim(&mut rng, n, 2)];

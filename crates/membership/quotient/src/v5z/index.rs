@@ -95,12 +95,12 @@ impl Index {
                 let base = half_offset(m, k);
                 let [su, sv] = &sigma_on[k];
                 let range = k * np..(k + 1) * np;
-                parallel::chunks_mut3(
-                    &mut e0[range.clone()],
-                    &mut e1[range.clone()],
-                    &mut e2[range],
-                    1 << 12,
-                    |c, e0, e1, e2| {
+                parallel::map_reduce_chunks_mut(
+                    [&mut e0[range.clone()], &mut e1[range.clone()], &mut e2[range]],
+                    [1 << 12; 3],
+                    || (),
+                    || (),
+                    |(), (), c, [e0, e1, e2]| {
                         for i in 0..e0.len() {
                             let at = (c << 12) + i;
                             let x = base + point(at);
@@ -112,6 +112,7 @@ impl Index {
                             e2[i] = xs + xgs + xu * xgv;
                         }
                     },
+                    |(), ()| (),
                 );
             }
             ntt::coefficients_cols(&mut [&mut e0[..], &mut e1[..], &mut e2[..]], coset(m));

@@ -61,22 +61,15 @@ where
     let n_groups = n_total / group_blocks;
 
     let total_words = n_total * u64_per_block;
-    // SAFETY (x4): group `g` publishes chunk `g` of every table in full below, and the chunk counts match.
-    // The z/a/b chunks are a group's blocks of packed words, and the stripe chunk is the transpose's k bytes.
-    let mut z = unsafe { primitives::uninit_vec::<u64>(total_words) };
-    let mut a = unsafe { primitives::uninit_vec::<u64>(total_words) };
-    let mut b = unsafe { primitives::uninit_vec::<u64>(total_words) };
-    let mut z_lincheck = unsafe { primitives::uninit_vec::<u8>(n_groups * k) };
-
     // Four output tables at two widths, indexed by the same group: `z`/`a`/`b`
     // take the group's blocks' packed words, `z_lincheck` takes one byte stripe.
+    // Group `g` writes chunk `g` of every table in full below.
     let group_words = group_blocks * u64_per_block;
     let scratch_words = 8 * u64_per_block;
-    let z_chunks = parallel::Chunks::new(&mut z, group_words);
-    let a_chunks = parallel::Chunks::new(&mut a, group_words);
-    let b_chunks = parallel::Chunks::new(&mut b, group_words);
-    let stripe_chunks = parallel::Chunks::new(&mut z_lincheck, k);
-    debug_assert_eq!(z_chunks.count(), stripe_chunks.count());
+    let [mut z, mut a, mut b] = [(); 3].map(|()| primitives::uninit_vec::<u64>(total_words));
+    let mut z_lincheck = primitives::uninit_vec::<u8>(n_groups * k);
+    let [z_at, a_at, b_at] = [&mut z, &mut a, &mut b].map(|t| parallel::SendPtr(t.as_mut_ptr().cast::<u64>()));
+    let stripe_at = parallel::SendPtr(z_lincheck.as_mut_ptr().cast::<u8>());
 
     // Each group builds in its worker's scratch, which stays in cache, then streams out.
     //
@@ -85,7 +78,7 @@ where
     //
     // Building in place instead would fetch every output line before writing it.
     parallel::map_reduce_with_state(
-        z_chunks.count(),
+        n_groups,
         || (vec![0u64; 3 * scratch_words], vec![0u8; k]),
         || (),
         |(scratch, stripe), (), g| {
@@ -119,18 +112,27 @@ where
                 bit_transpose_64bytes(rows.as_flattened().try_into().expect("64 bytes"), out);
             }
 
-            // SAFETY: each group `g` takes chunk `g` of each table exactly once, and
-            // all four tables stay borrowed for the whole dispatch.
-            let stream = Stream::new();
+            // SAFETY: the region drops at the end of the task, before anything reads what it copied.
+            let stream = unsafe { Stream::new() };
+            // SAFETY: each group `g` writes chunk `g` of each table (`group_words` words of `z`, `a`, `b`, `k` bytes
+            // of the stripes: `n_groups` chunks each), once, and all four tables live until the dispatch returns.
             unsafe {
-                stream.copy(z_chunks.get(g), &z_grp[..group_words]);
-                stream.copy(a_chunks.get(g), &a_grp[..group_words]);
-                stream.copy(b_chunks.get(g), &b_grp[..group_words]);
-                stream.copy(stripe_chunks.get(g), stripe);
+                stream.copy_uninit(z_at.add(g * group_words), &z_grp[..group_words]);
+                stream.copy_uninit(a_at.add(g * group_words), &a_grp[..group_words]);
+                stream.copy_uninit(b_at.add(g * group_words), &b_grp[..group_words]);
+                stream.copy_uninit(stripe_at.add(g * k), stripe);
             }
         },
         |(), ()| (),
     );
 
-    (z, a, b, z_lincheck)
+    // SAFETY: the groups wrote every element of the four tables.
+    unsafe {
+        (
+            primitives::assume_init_vec(z),
+            primitives::assume_init_vec(a),
+            primitives::assume_init_vec(b),
+            primitives::assume_init_vec(z_lincheck),
+        )
+    }
 }

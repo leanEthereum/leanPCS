@@ -6,9 +6,9 @@
 //! `LEANVM_NUM_THREADS=4 taskset -c 4-7 cargo run --release -p quotient --example v5z_bench`; `REPEAT=5` for the
 //! medians of five proofs; `BENCH_TRACING=1` for the span tree.
 
+use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::time::Instant;
 
-use primitives::test_rng::Rng;
 use quotient::circuit::{membership, membership_inputs};
 use quotient::opening::Commitment;
 use quotient::statement::{DEPTH, Secret};
@@ -29,7 +29,7 @@ fn main() {
     bench_harness::init_tracing_from_env();
     let repeat: usize = std::env::var("REPEAT").ok().and_then(|r| r.parse().ok()).unwrap_or(1);
     let threads = std::env::var("LEANVM_NUM_THREADS").unwrap_or_default();
-    let mut rng = Rng::new(0x5EC);
+    let mut rng = StdRng::seed_from_u64(0x5EC);
     let start = Instant::now();
     let circuit = membership();
     let half = HalfCircuit::of(&circuit);

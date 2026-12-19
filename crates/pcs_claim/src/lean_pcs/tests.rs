@@ -4,10 +4,10 @@
 //! makes the same commitments and the same bytes.
 
 use super::*;
-use primitives::test_rng::Rng;
+use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
 fn words(n: usize, lanes: usize, seed: u64) -> Vec<F64> {
-    let mut rng = Rng::new(seed);
+    let mut rng = StdRng::seed_from_u64(seed);
     let lane = 1usize << (n - LANE_FOLD);
     let mut w: Vec<F64> = (0..lanes * lane).map(|_| F64(rng.next_u64())).collect();
     // A zero lane among the others, which the commitment does not encode.
@@ -18,8 +18,8 @@ fn words(n: usize, lanes: usize, seed: u64) -> Vec<F64> {
 }
 
 fn point(n: usize, seed: u64) -> Vec<F192> {
-    let mut rng = Rng::new(seed);
-    rng.ext_vec(n)
+    let mut rng = StdRng::seed_from_u64(seed);
+    (0..n).map(|_| rng.random()).collect::<Vec<F192>>()
 }
 
 /// The words of a whole stack: `words` then zeros.
@@ -136,8 +136,9 @@ fn claims_and_payloads() {
     assert_eq!(claim.payload()[..32], k(&bytes, 0));
     assert_eq!(claim.payload()[32..], k(&bytes, 1)[..8]);
     // The out-of-domain point of leanPCS's pinned root (`lean_pcs_verifier`'s `hash.rs`).
-    let leaf = |b: u8| primitives::hash::shake256_320(&[b]);
-    let root = primitives::hash::shake256_320(&[leaf(0), leaf(1)].concat());
+    use pcs::transcript::TreeHash;
+    let leaf = |b: u8| pcs::merkle::Shake320::hash(&[b]);
+    let root = pcs::merkle::Shake320::hash(&[leaf(0), leaf(1)].concat());
     assert_eq!(
         crate::element_bytes(ood_point(1, &root)[0]),
         [

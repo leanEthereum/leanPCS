@@ -8,18 +8,18 @@
 use super::*;
 use super::tests::test_ps;
 use crate::whir_config::{lean_config, test_config_for};
-use primitives::test_rng::Rng;
+use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
-fn rand_words(rng: &mut Rng, n: usize) -> Vec<F64> {
+fn rand_words(rng: &mut StdRng, n: usize) -> Vec<F64> {
     (0..n).map(|_| F64(rng.next_u64())).collect()
 }
 
-fn pick(rng: &mut Rng, n: usize) -> usize {
+fn pick(rng: &mut StdRng, n: usize) -> usize {
     rng.next_u64() as usize % n
 }
 
 /// Lane counts to try for `2^log_batch` lanes: 1, 2, all, all but one, and two at random.
-fn lane_counts(rng: &mut Rng, log_batch: usize) -> Vec<usize> {
+fn lane_counts(rng: &mut StdRng, log_batch: usize) -> Vec<usize> {
     let max = 1usize << log_batch;
     let mut v = vec![
         1,
@@ -55,7 +55,7 @@ fn scratches(len: usize) -> Vec<Vec<F64>> {
 /// 2^6, any lane count, and whatever scratch it is handed.
 #[test]
 fn commit_tree_is_commit() {
-    let mut rng = Rng::new(0xC0);
+    let mut rng = StdRng::seed_from_u64(0xC0);
     for log_n in 2..=19usize {
         for log_batch in 1..=6usize.min(log_n - 1) {
             for log_inv_rate in 1..=3usize {
@@ -86,7 +86,7 @@ fn commit_tree_is_commit() {
 /// groups of any size: one lane, a group that does not divide the lanes, all at once.
 #[test]
 fn encoded_rows_are_the_codeword_rows() {
-    let mut rng = Rng::new(0xC1);
+    let mut rng = StdRng::seed_from_u64(0xC1);
     for log_n in 2..=19usize {
         for log_batch in 1..=6usize.min(log_n - 1) {
             for log_inv_rate in 1..=3usize {
@@ -130,14 +130,16 @@ fn encoded_rows_are_the_codeword_rows() {
 /// rates 2^-1..2^-4 and message sizes from one column.
 #[test]
 fn lean_ligero_is_whole_ligero() {
-    let mut rng = Rng::new(0xC2);
+    let mut rng = StdRng::seed_from_u64(0xC2);
     for log_lanes in 0..=5usize {
         for log_inv_rate in 1..=4usize {
             for log_msg_cols in 0..=12usize {
                 if log_msg_cols + log_lanes > 14 {
                     continue;
                 }
-                let poly = rng.ext_vec(1 << (log_msg_cols + log_lanes));
+                let poly = (0..1 << (log_msg_cols + log_lanes))
+                    .map(|_| rng.random())
+                    .collect::<Vec<F192>>();
                 let ntt = AdditiveNttF64::standard(log_msg_cols + log_inv_rate);
                 let whole = ligero_commit_ext_within::<Shake320>(
                     &poly,
@@ -191,25 +193,27 @@ fn dense_of(weight: &[LaneTensor], n_lanes: usize, block: usize) -> Vec<F192> {
         .collect()
 }
 
-fn tensors(rng: &mut Rng, claims: usize, n_lanes: usize, block: usize, how: Scales) -> Vec<LaneTensor> {
+fn tensors(rng: &mut StdRng, claims: usize, n_lanes: usize, block: usize, how: Scales) -> Vec<LaneTensor> {
     (0..claims)
         .map(|c| {
             let low = if c % 2 == 0 {
-                rng.ext_vec(block)
+                (0..block).map(|_| rng.random()).collect::<Vec<F192>>()
             } else {
                 // An `eq` table, as the openings use.
-                let point = rng.ext_vec(block.trailing_zeros() as usize);
+                let point = (0..block.trailing_zeros() as usize)
+                    .map(|_| rng.random())
+                    .collect::<Vec<F192>>();
                 build_eq_table_ext(&point)
             };
             let one = pick(rng, n_lanes);
             let scales = (0..n_lanes)
                 .map(|l| match how {
-                    Scales::Random => rng.ext(),
+                    Scales::Random => rng.random::<F192>(),
                     Scales::SomeZero => {
-                        if rng.bit() {
+                        if rng.next_u64() & 1 == 1 {
                             F192::ZERO
                         } else {
-                            rng.ext()
+                            rng.random::<F192>()
                         }
                     }
                     Scales::Boolean => {
@@ -239,7 +243,7 @@ fn run(f: impl FnOnce(&mut ProverState)) -> Vec<u8> {
 /// One differential case: the dense prover on the written-out weight against the lane-tensor prover with the
 /// codeword, without it (rows re-encoded), on an owned witness and tree, and with every deeper level lean.
 fn check_case(pc: &ProverConfig, log_n: usize, n_lanes: usize, claims: usize, how: Scales, seed: u64) {
-    let mut rng = Rng::new(seed);
+    let mut rng = StdRng::seed_from_u64(seed);
     let block = 1usize << (log_n - pc.initial_k);
     let witness = rand_words(&mut rng, n_lanes * block);
     let weight = tensors(&mut rng, claims, n_lanes, block, how);
@@ -308,7 +312,7 @@ fn check_case(pc: &ProverConfig, log_n: usize, n_lanes: usize, claims: usize, ho
 /// count, with 1..=5 claims whose scales are random, partly zero, boolean or all zero.
 #[test]
 fn lane_tensor_prover_is_the_dense_prover() {
-    let mut rng = Rng::new(0xC3);
+    let mut rng = StdRng::seed_from_u64(0xC3);
     let mut cases = 0;
     for log_n in 8..=20usize {
         let mut configs = vec![];
@@ -381,7 +385,7 @@ fn print_lean_levels() {
 fn no_claims() {
     let log_n = 15;
     let pc = test_config_for(log_n);
-    let mut rng = Rng::new(0xC4);
+    let mut rng = StdRng::seed_from_u64(0xC4);
     let block = 1usize << (log_n - pc.initial_k);
     let witness = rand_words(&mut rng, 7 * block);
     let (_, pd) = commit::<Shake320>(&witness, log_n, pc.initial_k, 1);
@@ -411,7 +415,7 @@ fn no_claims() {
 /// `encoded_rows` (an uninitialised group buffer), a lean level's commit and rows.
 #[test]
 fn miri_commit_tree_rows_and_lean_level() {
-    let mut rng = Rng::new(0xC5);
+    let mut rng = StdRng::seed_from_u64(0xC5);
     let (log_n, log_batch, log_inv_rate) = (6usize, 2usize, 1usize);
     let message = rand_words(&mut rng, 3 << (log_n - log_batch));
     let (cm, pd) = commit::<Shake320>(&message, log_n, log_batch, log_inv_rate);
@@ -426,7 +430,7 @@ fn miri_commit_tree_rows_and_lean_level() {
             assert_eq!(row[..], pd.codeword[q * 3..(q + 1) * 3]);
         }
     }
-    let poly = rng.ext_vec(1 << 4);
+    let poly = (0..1 << 4).map(|_| rng.random()).collect::<Vec<F192>>();
     let ntt = AdditiveNttF64::standard(3 + 2);
     let whole = ligero_commit_ext_within::<Shake320>(&poly, 3, 1, 2, &ntt, usize::MAX);
     let lean = ligero_commit_ext_within::<Shake320>(&poly, 3, 1, 2, &ntt, 0);
@@ -441,7 +445,7 @@ fn miri_lane_tensor_prover() {
     let log_n = 8;
     let pc = test_config_for(log_n);
     let block = 1usize << (log_n - pc.initial_k);
-    let mut rng = Rng::new(0xC6);
+    let mut rng = StdRng::seed_from_u64(0xC6);
     let n_lanes = (1usize << pc.initial_k) - 1;
     let witness = rand_words(&mut rng, n_lanes * block);
     let weight = tensors(&mut rng, 2, n_lanes, block, Scales::SomeZero);

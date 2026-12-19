@@ -3,9 +3,9 @@
 //! ones they do.
 
 use super::*;
-use primitives::test_rng::Rng;
+use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
-fn rand_words(rng: &mut Rng, n: usize) -> Vec<F64> {
+fn rand_words(rng: &mut StdRng, n: usize) -> Vec<F64> {
     (0..n).map(|_| F64(rng.next_u64())).collect()
 }
 
@@ -87,7 +87,7 @@ fn replica_twiddles_are_the_whole_transforms() {
 /// once, with the codeword's value.
 #[test]
 fn replica_encode_is_the_whole_encode() {
-    let mut rng = Rng::new(0xADE1);
+    let mut rng = StdRng::seed_from_u64(0xADE1);
     for k in 1..=20usize {
         for r in 1..=k.min(4) {
             for &lanes in LANES {
@@ -132,7 +132,7 @@ fn replica_encode_is_the_whole_encode() {
 
 /// Sorted distinct rows to want: none, the first, the last, every one, a few at random, half at random, and
 /// two adjacent at a block boundary.
-fn wanted_sets(rng: &mut Rng, rows: usize) -> Vec<Vec<usize>> {
+fn wanted_sets(rng: &mut StdRng, rows: usize) -> Vec<Vec<usize>> {
     let mut sets = vec![vec![], vec![0], vec![rows - 1], (0..rows).collect()];
     for count in [1usize, 3, 40, rows / 2] {
         let mut s: Vec<usize> = (0..count).map(|_| rng.next_u64() as usize % rows).collect();
@@ -150,7 +150,7 @@ fn wanted_sets(rng: &mut Rng, rows: usize) -> Vec<Vec<usize>> {
 /// of the whole encode, whatever else they leave.
 #[test]
 fn rows_only_encode_gives_the_wanted_rows() {
-    let mut rng = Rng::new(0xADE2);
+    let mut rng = StdRng::seed_from_u64(0xADE2);
     for k in 1..=20usize {
         for r in 1..=k.min(4) {
             for &lanes in LANES {
@@ -231,7 +231,7 @@ fn rows_only_encode_refuses_repeats() {
 /// both models.
 #[test]
 fn miri_replica_and_rows_only_encodes() {
-    let mut rng = Rng::new(0xADE3);
+    let mut rng = StdRng::seed_from_u64(0xADE3);
     for (k, r, lanes) in [(5usize, 1usize, 3usize), (6, 2, 1), (4, 1, 6), (8, 1, 3)] {
         let msg = rand_words(&mut rng, lanes << (k - r));
         let want = whole(k, &msg, lanes, r);
@@ -247,7 +247,7 @@ fn miri_replica_and_rows_only_encodes() {
         full.encode_interleaved_rows_in_place(&mut got, lanes, r, &rows);
         // Separate message, codeword uninitialised as the callers allocate it.
         // SAFETY: under test, the encode must write every word before reading it (Miri checks).
-        let mut fresh = unsafe { primitives::uninit_vec::<F64>(msg.len() << r) };
+        let mut fresh = unsafe { primitives::assume_init_vec(primitives::uninit_vec::<F64>(msg.len() << r)) };
         full.encode_interleaved_rows_with(&mut fresh, &msg, lanes, r, &rows);
         for &q in &rows {
             assert_eq!(got[q * lanes..(q + 1) * lanes], want[q * lanes..(q + 1) * lanes]);

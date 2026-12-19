@@ -194,8 +194,9 @@ Flock end to end on the Keccak-f block is `tests/flock_keccak.rs` ([`FLOCK.md`](
 On many threads the phases are bound by the pool's dispatches more than by arithmetic, so the prover avoids short
 dispatches: each piece's transform runs on one worker, a round of them a dispatch, and columns share dispatches; the
 tables' leaves and `Q_W`'s parts share their dispatches (`quotients::prefix_quotients`), and every block's heap leaves
-are one dispatch (`heap_of`). Columns near `2^25` words span the L3 caches of several CCDs, so the thread-affine
-dispatches (`parallel::for_each_affine`, `affine`) give each worker the same range of a column every call. The
+are one dispatch (`heap_of`). Columns near `2^25` words span the L3 caches of several CCDs, so the transforms'
+thread-affine dispatch (`quotient::ntt`'s `affine`, on leanVM's pool) gives each worker the same range of a column
+every call. The
 per-phase times, on 8 threads of an AMD EPYC 9355P and against leanVM `9d50c92a3`'s own prover, are in
 [`docs/PERF_PROVER.md`](../../PERF_PROVER.md).
 
