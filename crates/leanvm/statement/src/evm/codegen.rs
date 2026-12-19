@@ -121,6 +121,11 @@ pub enum Ending {
     /// [`Entry::frame`] reads are frames of PCS claims; return the word 1. Their fields are written once each (claims
     /// sharing a point's coordinates write them once).
     Claims(Vec<Claim>),
+    /// A PIOP contract of a leanPCS proof frame ([`Entry::claim_key`]; π2v10, `docs/night/eipfaithful.md`): return
+    /// the EIP draft's `pcs_statement` (40 bytes, `evm_link::Item::Statement`) of the `given` claim hashes the stream
+    /// starts with (40 bytes each, which the contract does not check: π2's circuit computes them), then of these
+    /// claims, each packed from its fields' words and hashed.
+    Statement { given: usize, claims: Vec<Claim> },
 }
 
 /// The graph, with how the contract is seeded: the code of each node.
@@ -276,11 +281,19 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
     if let Some(k) = entry.claim_key {
         entry_code.extend([&[PUSH0, CALLDATALOAD][..], &push_usize(240), &[SHR], &push_usize((k as usize) << 8 | 32), &[XOR, OR]].concat());
     }
-    let (outputs, claims) = match ending {
-        Ending::Return => (outputs.to_vec(), Vec::new()),
+    let (outputs, claims, statement) = match ending {
+        Ending::Return => (outputs.to_vec(), Vec::new(), None),
         Ending::Claims(claims) => {
             assert!(outputs.is_empty(), "a contract checking claims writes their fields alone");
-            evm_link::lean_claim_outputs(claims)
+            let (outputs, claims) = evm_link::lean_claim_outputs(claims);
+            (outputs, claims, None)
+        }
+        Ending::Statement { given, claims } => {
+            assert!(outputs.is_empty(), "a contract returning a statement writes its claims' fields alone");
+            assert!(entry.claim_key.is_some(), "a statement is a proof frame's PIOP's");
+            let (outputs, claims) = evm_link::lean_claim_outputs(claims);
+            let given = (*given > 0).then_some((entry.stream_at(), *given));
+            (outputs, Vec::new(), Some(evm_link::StatementSpec { given, claims }))
         }
     };
     let words = outputs
@@ -332,7 +345,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             claims.iter().map(|c| c.frame + 1).chain(read).max().unwrap_or(0)
         },
         lean_claims: claims,
-        statement: None,
+        statement,
         outputs_tag: CALLS,
         scratch,
         calldata_len,

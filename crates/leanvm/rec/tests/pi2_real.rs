@@ -169,6 +169,35 @@ fn statement_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded
     );
 }
 
+/// `LEANPCS_VERIFIER` against the proof frame (`data`, honest): its statement changed at any byte, the frame cut into
+/// its statement or extended, the claim's lengths changed, a zero key, the PIOP at another address (no code there):
+/// rejected.
+fn frame_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8]) {
+    let ok = |d: &[u8]| contract::verifies(inst, recorded, d);
+    assert!(ok(data));
+    let at = contract::STREAM_AT;
+    for k in 0..40 {
+        let mut bad = data.to_vec();
+        bad[at + k] ^= 0x80;
+        assert!(!ok(&bad), "statement byte {k} changed");
+    }
+    assert!(!ok(&data[..at + 39]), "cut inside the statement");
+    assert!(!ok(&data[..data.len() - 1]), "the transcript cut");
+    assert!(!ok(&[data, &[0]].concat()), "a byte appended");
+    for (k, m) in [(52u8, 32u8), (20, 33), (20, 64), (60, 32)] {
+        let mut bad = data.to_vec();
+        bad[..2].copy_from_slice(&[k, m]);
+        assert!(!ok(&bad), "claim lengths {k}, {m}");
+    }
+    let mut bad = data.to_vec();
+    bad[2..22].fill(0);
+    assert!(!ok(&bad), "a zero key");
+    let mut bad = data.to_vec();
+    bad[21] ^= 1;
+    assert!(!ok(&bad), "another PIOP address");
+    println!("proof frame attacks rejected (40 statement bytes, cuts, lengths, key)");
+}
+
 #[test]
 #[ignore]
 fn real_end_to_end() {
@@ -283,17 +312,38 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     println!("pi2 statement {}", hex(&statement));
     contract::parity(&inst, &recorded, &claim, &stream);
     statement_and_calldata_attacks(&inst, &recorded, &data, &block);
-    // The transaction on the real calldata (its zero bytes are the proof's): a frame transaction (EIP-8141, EIP-7976's
-    // floor), without `FRAME_TX_INTRINSIC_COST` and the per-frame costs; the proof frame's data and the PCS gas.
-    let (returned, execution) = contract::verifying_execution(&inst, &recorded, &data);
-    assert_eq!(returned, Some(statement));
-    let zero = data.iter().filter(|&&b| b == 0).count();
-    let with = contract::transaction_of(&data, execution);
+    // The proof frame `claim || statement || transcript`: `LEANPCS_VERIFIER` (the mock machine's) accepts it with exactly
+    // the gas its PIOP takes, not one less; its dependency is the statement, which the block proves by the six claims'
+    // openings (π2's three verified here by `lean_pcs_verifier`; π1's the vector's, which π1's openings prove).
+    let framed = contract::frame(&data, &statement);
+    assert_eq!(evm_link::frame::statement(&framed), Some(statement));
+    let (accepted, execution) = contract::frame_execution(&inst, &recorded, &framed);
+    assert!(accepted, "LEANPCS_VERIFIER accepts the frame with its exact gas");
+    assert!(
+        !contract::chain(&inst, &recorded).leanpcs_verifier(&framed, execution - 1).accepted,
+        "and not with one gas less"
+    );
+    let pi2_opened: Vec<(PcsClaim, Vec<u8>)> = pi2_claims.iter().cloned().zip(openings.proofs.iter().cloned()).collect();
+    let proves = |b: &[PcsClaim]| {
+        let pi1 = b.len() - pi2_opened.len();
+        evm_link::frame::block_proves(&statement, &b.iter().map(PcsClaim::encode).collect::<Vec<_>>(), |i, bytes| {
+            i < pi1 || pcs_claim::lean_pcs::verify(bytes, &pi2_opened[i - pi1].1)
+        })
+    };
+    assert!(proves(&block), "the block proves the statement by the six claims' openings");
+    let mut wrong = block.clone();
+    wrong[4].value += F192::ONE;
+    assert!(!proves(&wrong), "a π2 claim changed: its opening does not prove it");
+    frame_attacks(&inst, &recorded, &framed);
+    let zero = framed.iter().filter(|&&b| b == 0).count();
+    let with = contract::transaction_of(&framed, execution);
     println!(
-        "the real calldata: {} B ({zero} zero; the transcript {} B); execution {execution} (the verifying build); with \
-         the statement and PCS_GAS: standard {}, floor {}: {}",
-        data.len(),
+        "the proof frame: {} B ({zero} zero; claim {}, statement 40, transcript {} B); PIOP {} (limits.execution {execution}); \
+         with PCS_GAS: standard {}, floor {}: {}",
+        framed.len(),
+        contract::STREAM_AT,
         stream.len(),
+        execution - evm_link::frame::COLD_ACCOUNT_ACCESS,
         with.standard,
         with.floor,
         with.total
@@ -307,14 +357,15 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     println!(
         "BENCH leanvm calldata={} piop={} claims={} total={}",
         stream.len(),
-        with.total,
+        execution - evm_link::frame::COLD_ACCOUNT_ACCESS,
         block.len(),
         with.total
     );
     // The deployed reference, pinned: π2's proof (its stream, roots and openings), its contract's code (the Keccak-256
     // of the bytecode, which binds π2's setup commitment) and its gas, so that a change to how the provers or the
-    // compiler compute cannot change a byte of what is proved or deployed (re-pinned 2026-12-19 for π2v9: π1's claims
-    // hashed as one list, two frames, `docs/night/listhash.md`).
+    // compiler compute cannot change a byte of what is proved or deployed (re-pinned 2026-12-19 for π2v10: π1's claims
+    // hashed one by one with the EIP draft's tag, the seed over the resolved claim, the statement returned;
+    // `docs/night/eipfaithful.md`).
     if name == "keccak128_rec4" && max_positions.is_none() {
         let code = contract::compile_verifier(&inst, &recorded, false).code;
         println!("pi2 bytecode keccak {} ({} B)", hex(&primitives::hash::hash(&code)), code.len());
@@ -327,14 +378,14 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 hex(&primitives::hash::hash(&code)),
             ],
             [
-                "10fdf904765d72bd75bea336d56fc2ee11afaa1b5354177b4d621f5e973f24bf",
-                "1bcac0a6a6b968220e9db3652a15278c782ee7636b2be1c6ce3e0e4950004e55d2847af22999a6d7",
-                "6e453189c42fc5e3c3aeb9618060d59681d790937f0b68dabdc9f408bc9a72dd9e290b02d6897927",
-                "5008ddc72a63a987651599bb72b8a460e0b1891111860fc4f961fd07ac9ecd61",
-                "d38fa931bcfe52d520e941423fe65572a02cbd83974a4d90092b3725391d93e5",
+                "b1e579cfa43291da705fe16385c57d065db469a1cabb872d67cb24f0d1fdd0ba",
+                "c7b0c65e9f64254db62ae49e448bc6bd5cec69ea19ad581f277b5657e28fa0a583b3194ddc81ce44",
+                "9fef4ebf43bb94179def0b222af9df02dd0e8758aebf19fbe9b42df9c9e5b908c8758ba88ad1ffa2",
+                "05457bb6a26d47a56acfdac6f53c6eb5f8b424d20c045f64c668ff4d8609c702",
+                "1211785a64963e22df260ec683dcf6e51160b1ab286c361ba90ba66b2c3aadae",
             ],
             "π2's proof and contract at the reference"
         );
-        println!("pi2 gas at the reference: execution {execution}, total {}", with.total);
+        assert_eq!((execution, with.standard, with.total), (24_298, 37_998, 40_712), "π2's proof frame gas at the reference");
     }
 }

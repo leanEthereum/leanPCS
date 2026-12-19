@@ -28,9 +28,10 @@ use evm_link::LeanClaim as Fields;
 use pcs_claim::lean_pcs::Root as Hash;
 use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
 pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
-use leanvm_statement::evm::deploy::{phases, sample_calldata_gas, sample_tx_gas};
+use leanvm_statement::evm::deploy::phases;
+use evm_link::frame::FrameTxGas;
 use leanvm_statement::evm::machine::{
-    Chain, FrameTxGas, Outcome, PcsFrame, call, element_word, frame_tx_gas, transaction_gas,
+    Chain, Outcome, VERIFIER, element_word, transaction_gas,
 };
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
@@ -229,12 +230,19 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
     }
 }
 
-/// The contract: it reverts unless the proof verifies, and returns the claims it encodes' fields (π1's the circuit does
-/// not hash, then π2's three). Interim (π2v10's phase A): the statement is computed from them by [`run`]; phase B
-/// returns the statement itself.
+/// How many of π1's claims hashes the transcript starts with (`Read::Hash`: those π2's circuit computes), which the
+/// statement hashes first.
+pub fn given_hashes(spec: &Spec) -> usize {
+    spec.reads.iter().filter(|r| **r == Read::Hash).count()
+}
+
+/// The PIOP contract of π2's leanPCS proof frame: it reverts unless its input is π2's resolved claim and a transcript
+/// of the stream's length, and returns the statement (40 bytes): the EIP draft's `pcs_statement` of the claim hashes
+/// the transcript starts with ([`given_hashes`]) and of the claims it encodes ([`calls`]: π1's the circuit does not
+/// hash, then π2's three), each packed from its fields' words and hashed (`evm_link::Item::Statement`).
 pub fn compile_verifier(inst: &Instance, recorded: &Recorded, measure: bool) -> Contract {
-    let outputs: Vec<Word> = calls(inst, recorded).iter().flat_map(Claim::words).collect();
-    compile(&recorded.graph, &outputs, &Ending::Return, &entry(inst, recorded, measure))
+    let ending = Ending::Statement { given: given_hashes(inst.spec), claims: calls(inst, recorded) };
+    compile(&recorded.graph, &[], &ending, &entry(inst, recorded, measure))
 }
 
 /// Calldata verifying a proof: the proof frame's resolved claim (`verifier::resolved_claim`, 54 bytes), then the
@@ -247,9 +255,18 @@ pub fn calldata(claim: &[u8], stream: &[u8]) -> Vec<u8> {
 /// Where π2's calldata holds the stream.
 pub const STREAM_AT: usize = CLAIM_BYTES;
 
-/// The PIOP contract's address in the tests' machine (`leanvm_statement::evm::machine::VERIFIER`): the key of the
-/// resolved claims the tests make.
-pub const PIOP: [u8; KEY_BYTES] = leanvm_statement::evm::machine::VERIFIER.0.0;
+/// The proof frame's key in the tests' machine: the PIOP contract's address (`leanvm_statement::evm::machine::VERIFIER`)
+/// first, then zeros up to [`KEY_BYTES`] (none while the key is the address alone).
+pub const PIOP: [u8; KEY_BYTES] = {
+    let mut key = [0u8; KEY_BYTES];
+    let address = VERIFIER.0.0;
+    let mut i = 0;
+    while i < address.len() {
+        key[i] = address[i];
+        i += 1;
+    }
+    key
+};
 
 /// The resolved claim of the tests' proof frames: [`PIOP`]'s, message `public_input`.
 pub fn claim_of(public_input: &[u8; 32]) -> [u8; CLAIM_BYTES] {
@@ -281,7 +298,9 @@ pub fn parity(inst: &Instance, recorded: &Recorded, claim: &[u8], stream: &[u8])
         .chain(checks.map(|&(id, _)| Word::Node(id)))
         .collect();
     let contract = compile(&recorded.graph, &outputs, &Ending::Return, &entry(inst, recorded, true));
-    let outcome = call(&contract.code, &[], &calldata(claim, stream), &PcsFrame::default());
+    let mut chain = Chain::default();
+    chain.install(VERIFIER, &contract.code);
+    let outcome = chain.execute_pure(VERIFIER, &calldata(claim, stream), AMPLE);
     let expected = expected_return(inst, recorded, claim, stream);
     compare(&outcome.output.expect("the measuring build does not revert"), &expected);
     expected.len()
@@ -290,8 +309,12 @@ pub fn parity(inst: &Instance, recorded: &Recorded, claim: &[u8], stream: &[u8])
 /// A verifying contract compiled, and the IV of its instance.
 type CachedCode = ([u8; 32], Vec<Vec<CallWord>>, Arc<Vec<u8>>);
 
-/// The verifying contract's call on `calldata`. The contract is compiled once per instance (the last one asked for).
-fn verifying_call(inst: &Instance, recorded: &Recorded, calldata: &[u8]) -> Outcome {
+/// Gas enough for any run of the PIOP (the frame's limit is the transaction's to set).
+pub const AMPLE: u64 = 30_000_000;
+
+/// The tests' chain: the verifying contract installed at [`PIOP`]. The contract is compiled once per instance (the
+/// last one asked for).
+pub fn chain(inst: &Instance, recorded: &Recorded) -> Chain {
     // The contract is a function of the instance: its IV (π1's IV, the circuit's digest, the setup) and π1's calls.
     static CODE: OnceLock<Mutex<Option<CachedCode>>> = OnceLock::new();
     let code = {
@@ -305,72 +328,71 @@ fn verifying_call(inst: &Instance, recorded: &Recorded, calldata: &[u8]) -> Outc
             }
         }
     };
-    call(&code, &[], calldata, &PcsFrame::default())
+    let mut chain = Chain::default();
+    chain.install(VERIFIER, &code);
+    chain
 }
 
-/// The statement of the verifying contract's output (interim: the claims' fields it returns, hashed here with the
-/// stream's claim hashes), or `None` if it reverted.
-fn statement_of(inst: &Instance, calldata: &[u8], outcome: &Outcome) -> Option<[u8; PAYLOAD_BYTES]> {
-    let output = outcome.output.as_ref()?;
-    let words: Vec<[u8; 32]> = output.chunks(32).map(|w| w.try_into().expect("32 bytes")).collect();
-    let mut claims = Vec::new();
-    let mut at = 0;
-    let shapes: Vec<usize> = inst.pi1.iter().map(|c| c.len()).chain(
-        stack_points(inst.spec).into_iter().map(|n| n + 4),
-    ).collect();
-    for len in shapes {
-        claims.push(claim_of_words(&words[at..at + len]));
-        at += len;
-    }
-    Some(super::verifier::statement(inst.spec, &calldata[STREAM_AT..], &claims))
+/// The verifying contract run on `input` (the resolved claim, then the transcript) in EIP-8141's pure context, as
+/// `LEANPCS_VERIFIER` runs it: the outcome.
+pub fn pure_run(inst: &Instance, recorded: &Recorded, input: &[u8]) -> Outcome {
+    chain(inst, recorded).execute_pure(VERIFIER, input, AMPLE)
 }
 
-/// π2's three claims' numbers of variables: `W`'s, the setup's, `Q`'s.
-fn stack_points(spec: &Spec) -> [usize; 3] {
-    let [wv, qv, sv] = super::verifier::stack_vars(spec.log_n);
-    [wv, sv, qv]
+/// The statement the verifying contract returns on `input`, or `None` if it reverts (or returns anything but 40
+/// bytes).
+pub fn run(inst: &Instance, recorded: &Recorded, input: &[u8]) -> Option<[u8; PAYLOAD_BYTES]> {
+    pure_run(inst, recorded, input).output.and_then(|o| o.try_into().ok())
 }
 
-/// The verifying contract on `calldata`: the statement it returns, or `None` if it reverts.
-pub fn run(inst: &Instance, recorded: &Recorded, calldata: &[u8]) -> Option<[u8; PAYLOAD_BYTES]> {
-    let outcome = verifying_call(inst, recorded, calldata);
-    statement_of(inst, calldata, &outcome)
+/// The leanPCS proof frame's `data` of a PIOP input (`claim || transcript`) and a statement: `claim || statement ||
+/// transcript` (`evm_link::frame::proof_frame`).
+pub fn frame(input: &[u8], statement: &[u8; PAYLOAD_BYTES]) -> Vec<u8> {
+    [&input[..STREAM_AT], statement, &input[STREAM_AT..]].concat()
 }
 
-/// Whether the verifying contract on `calldata` returns the statement of `block`, the claims the block's openings
-/// prove, in order (π1's three, then π2's three): the EIP draft's `LEANPCS_VERIFIER` compares the PIOP's output with
-/// the proof's statement, and the block proves the statement true (`statement::pcs_statement` of claims that hold).
-pub fn accepts(inst: &Instance, recorded: &Recorded, calldata: &[u8], block: &[PcsClaim]) -> bool {
-    let encoded: Vec<Vec<u8>> = block.iter().map(PcsClaim::encode).collect();
-    run(inst, recorded, calldata) == Some(crate::statement::pcs_statement(&encoded))
+/// `LEANPCS_VERIFIER` (the mock machine's, `evm_link::machine::Chain::leanpcs_verifier`) on a proof frame's `data`
+/// with ample gas: whether the PIOP returns exactly the frame's statement.
+pub fn verifies(inst: &Instance, recorded: &Recorded, data: &[u8]) -> bool {
+    chain(inst, recorded).leanpcs_verifier(data, AMPLE).accepted
 }
 
-/// The verifying contract's execution gas on `calldata`, and the statement it returns (`None` if it reverts).
-pub fn verifying_execution(inst: &Instance, recorded: &Recorded, calldata: &[u8]) -> (Option<[u8; PAYLOAD_BYTES]>, u64) {
-    let outcome = verifying_call(inst, recorded, calldata);
-    (statement_of(inst, calldata, &outcome), outcome.execution)
+/// Whether the proof frame of `input` whose statement is that of `block` (the claims the block's openings prove, in
+/// order: π1's three, then π2's three; `pcs_claim::lean_pcs::pcs_statement`) is accepted by `LEANPCS_VERIFIER`: the
+/// block then proves its dependency, the statement, by `block`'s openings (`pcs_claim::lean_pcs::block_proves`, which
+/// the tests check of the openings).
+pub fn accepts(inst: &Instance, recorded: &Recorded, input: &[u8], block: &[PcsClaim]) -> bool {
+    verifies(inst, recorded, &frame(input, &pcs_claim::lean_pcs::pcs_statement(block)))
 }
 
-/// A verifying call's frame-transaction gas (EIP-8141, EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the
-/// per-frame costs): the proof frame's data (its resolved claim's 54 bytes as `calldata` has them, the 40-byte
-/// statement, the transcript), `execution` and the PCS gas. Interim (phase A): the core's proof-frame gas in phase B.
-pub fn transaction_of(calldata: &[u8], execution: u64) -> FrameTxGas {
-    let data = [&calldata[..STREAM_AT], &[0x5a; PAYLOAD_BYTES][..], &calldata[STREAM_AT..]].concat();
-    frame_tx_gas(&data, execution, &[], true)
+/// The gas a proof frame of `data` needs (its `limits.execution`: `COLD_ACCOUNT_ACCESS` and the PIOP's execution),
+/// and whether `LEANPCS_VERIFIER` accepts it with exactly that gas.
+pub fn frame_execution(inst: &Instance, recorded: &Recorded, data: &[u8]) -> (bool, u64) {
+    let chain = chain(inst, recorded);
+    let execution = chain.proof_frame_execution(data).expect("a proof frame");
+    (chain.leanpcs_verifier(data, execution).accepted, execution)
 }
 
-/// What a verifying call costs.
+/// A proof frame's gas (EIP-8141, EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the per-frame costs): its
+/// data at EIP-8141's rates, its `limits.execution` `execution`, and `PCS_GAS` (`evm_link::frame::proof_frame_gas`).
+pub fn transaction_of(data: &[u8], execution: u64) -> FrameTxGas {
+    evm_link::frame::proof_frame_gas(data, execution)
+}
+
+/// What a proof frame costs.
 #[derive(Clone, Debug)]
 pub struct GasReport {
-    pub calldata_bytes: usize,
-    pub calldata_zero_bytes: usize,
+    /// The PIOP's input: the resolved claim and the transcript.
+    pub input_bytes: usize,
     pub stream_bytes: usize,
-    /// Without the claims' frame and PCS gas.
+    /// The sample proof frame's data (`claim || statement || transcript`).
+    pub frame: Vec<u8>,
+    /// The PIOP's execution in the pure context.
     pub execution: u64,
     pub phases: Vec<PhaseGas>,
+    /// The claims the statement hashes: the given hashes, then those the contract encodes.
+    pub given: usize,
     pub claims: usize,
-    /// Its frames of PCS claims: π1's hashed claims' list (whose payload it reads), then the list of those it encodes.
-    pub frames: usize,
     pub pcs_words: usize,
     pub code_bytes: usize,
     pub field_muls: usize,
@@ -385,16 +407,11 @@ pub struct GasReport {
 }
 
 impl GasReport {
-    /// The frame transaction's gas (EIP-8141, EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the per-frame
-    /// costs), this sample calldata's zero bytes and the execution; with `claims`, its `self.frames` frames of PCS
-    /// claims (`1 + 40` bytes each, their payloads counted nonzero) and the flat PCS gas.
-    pub fn transaction(&self, claims: bool) -> FrameTxGas {
-        let frames = if claims { self.frames } else { 0 };
-        sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, frames)
-    }
-
-    pub fn calldata_gas(&self) -> u64 {
-        sample_calldata_gas(self.calldata_bytes, self.calldata_zero_bytes)
+    /// The proof frame's gas (EIP-8141, EIP-7976's floor, `PCS_GAS`; without `FRAME_TX_INTRINSIC_COST` and the
+    /// per-frame costs): the sample frame's data (the zero bytes of the sample transcript), its `limits.execution`
+    /// (`COLD_ACCOUNT_ACCESS` and the PIOP's execution).
+    pub fn transaction(&self) -> FrameTxGas {
+        transaction_of(&self.frame, evm_link::frame::COLD_ACCOUNT_ACCESS + self.execution)
     }
 
     /// The report's table, as text.
@@ -408,11 +425,10 @@ impl GasReport {
         line(
             &mut s,
             format!(
-                "calldata {} B ({} zero, stream {} B), calldata gas {}; code {} B; {} FIELD_MUL, {} XOR, {} hashes ({} B), {} checks, memory {} words",
-                self.calldata_bytes,
-                self.calldata_zero_bytes,
+                "proof frame {} B (claim {STREAM_AT}, statement 40, transcript {} B); code {} B; {} FIELD_MUL, {} XOR, {} \
+                 transcript hashes ({} B), {} checks, memory {} words",
+                self.frame.len(),
                 self.stream_bytes,
-                self.calldata_gas(),
                 self.code_bytes,
                 self.field_muls,
                 self.xors,
@@ -425,8 +441,12 @@ impl GasReport {
         line(
             &mut s,
             format!(
-                "execution: {}; {} frames of PCS claims, {} claims encoded, {} words written for them",
-                self.execution, self.frames, self.claims, self.pcs_words
+                "PIOP execution: {}; the statement of {} claims ({} hashes given, {} encoded, {} words written for them)",
+                self.execution,
+                self.given + self.claims,
+                self.given,
+                self.claims,
+                self.pcs_words
             ),
         );
         for p in &self.phases {
@@ -439,21 +459,20 @@ impl GasReport {
                 self.deployment.0, self.deployment.1, self.deployment.2
             ),
         );
-        let (alone, with) = (self.transaction(false), self.transaction(true));
+        let t = self.transaction();
         line(
             &mut s,
             format!(
-                "frame transaction (EIP-8141, EIP-7976 floor; sample calldata): standard {} / floor {}; with the frame of \
-                 PCS claims and pcs_gas: standard {} / floor {}, paid {}",
-                alone.standard, alone.floor, with.standard, with.floor, with.total
+                "proof frame (EIP-8141, EIP-7976 floor, PCS_GAS; sample transcript): standard {} / floor {}, paid {}",
+                t.standard, t.floor, t.total
             ),
         );
         s
     }
 }
 
-/// Measure the contract: run its measuring build on sample calldata with every claim declared, and check the phases
-/// against the total; and deploy the verifying build.
+/// Measure the contract: run its measuring build on a sample input, and check the phases against the total; and deploy
+/// the verifying build.
 pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
     let contract = compile_verifier(inst, recorded, true);
     let stream = sample_stream(recorded.stream_len, 0x6A5);
@@ -461,23 +480,29 @@ pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
     assert_eq!(data.len(), contract.calldata_len);
     let calls = calls(inst, recorded);
     // The measuring build never reverts.
-    let outcome = call(&contract.code, &[], &data, &PcsFrame::default());
-    assert!(outcome.output.is_some(), "the measuring run returns");
+    let mut chain = Chain::default();
+    chain.install(VERIFIER, &contract.code);
+    let outcome = chain.execute_pure(VERIFIER, &data, AMPLE);
+    let statement: [u8; PAYLOAD_BYTES] = outcome
+        .output
+        .as_deref()
+        .and_then(|o| o.try_into().ok())
+        .expect("the measuring run returns a statement");
     let mut phases = phases(&outcome.gas_by_pc, &contract.phase_of, CALLS);
     let total: u64 = phases.iter().map(|p| p.gas).sum();
     assert_eq!(total, outcome.execution, "the instructions' gas is the execution's");
     let measured = phases.iter().find(|p| p.phase == MEASURE).map_or(0, |p| p.gas);
-    assert_eq!(measured, contract.checks as u64, "one JUMPDEST a check (each frame's and its list's included)");
+    assert_eq!(measured, contract.checks as u64, "one JUMPDEST a check");
     phases.retain(|p| p.phase != MEASURE);
     phases.sort_by_key(|p| std::cmp::Reverse(p.gas));
     GasReport {
-        calldata_bytes: data.len(),
-        calldata_zero_bytes: data.iter().filter(|&&b| b == 0).count(),
+        input_bytes: data.len(),
         stream_bytes: stream.len(),
+        frame: frame(&data, &statement),
         execution: outcome.execution - measured,
         phases,
+        given: given_hashes(inst.spec),
         claims: calls.len(),
-        frames: 0,
         pcs_words: calls.iter().map(|c| c.words().len()).sum(),
         code_bytes: contract.code.len(),
         field_muls: contract.field_muls,
