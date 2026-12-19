@@ -130,7 +130,21 @@ openings), `night-opt` (`6fbd6a5a`, D16v) interleaved with D8t, each run the med
 | live peak (pass 3, the memory profiler) | 5.76 GB | 5.83 GB |
 | peak RSS, warm passes | 6.83–6.85 GB | 7.30–9.29 GB (allocator; the live peak is the same) |
 
-**h2, Intel Core Ultra 7 265, AVX2 + GFNI + VPCLMULQDQ, 8 P-cores (`taskset -c 0-7`):** H2_TABLE
+**h2, Intel Core Ultra 7 265, AVX2 + GFNI + VPCLMULQDQ, 8 P-cores (`taskset -c 0-7`):** 6 interleaved runs each, the host
+shared with another agent's benchmark (same lock; load about 6 between runs), so π1's and the openings' times move by
+±0.1 s from run to run:
+
+| | D16v | D8t |
+|---|---:|---:|
+| π1-rec4 proof (unchanged) | 1.663–1.714 s | 1.688–1.725 s |
+| π2 proof | 1.691–1.729 s (median 1.716) | **1.662–1.698 s (median 1.677)**, −0.04 s (−2%) |
+| π2 openings | 1.408–1.572 s | 1.407–1.483 s |
+| **total** | 5.202–5.417 s (median 5.33) | **5.225–5.357 s (median 5.31)**: the same within the noise |
+| peak RSS, warm passes | 6.85–8.95 GB | 7.30–7.32 GB |
+
+**Memory**: the same. The live peak (`PIPELINE_MEMPROF`'s accounting, h3) is 5.83 GB against 5.76 GB (+1%: the witness
+plan's per-permutation holes, D8t's Θ rows' free ends); the warm passes' resident peak moves with jemalloc's reuse
+between passes (h3: D8t higher in two runs of three, h2: lower).
 
 Why π2's proof is a little faster: the coset pass evaluates rows of 8 with 50 groups of 130 terms and 21 products
 (D16v: 454 terms, 176 products, 197 pairs), and `P_v`'s quadratic form is smaller. Everything else in π2 (`W`, `Q`'s
