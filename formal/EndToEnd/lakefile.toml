@@ -392,6 +392,11 @@ name = "rec-view-check"
 srcDir = "../RecCompose"
 root = "RecComposeTest.ViewCheck"
 
+[[lean_exe]]
+name = "rec-view-check8"
+srcDir = "../RecCompose"
+root = "RecComposeTest.ViewCheck8"
+
 # The real deployment's run-checked inputs (`RecCompose/RealDeployment.lean`: `DigestChecked`, `IvChecked` at three
 # IVs, with `--setup` `SetupRootChecked`), evaluated (`RecComposeTest/RealCheck.lean`).
 [[lean_exe]]

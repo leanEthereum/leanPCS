@@ -329,6 +329,14 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
   formulas' constants (`Circuit.stripConst`) into `effKents = kentsOf ++ pairConsts` (the sum `w_m(t) Σ_i c_i/(t + ω_i)` is the
   Rust's `Σ_p I_p(t) c_p`: not a Lean-checked identity but the model's definition, the effective-κ view `toPiop.kappa i = κ_i +
   formula constant at i`); `kappaAt_eq` (`Lemmas/Kappa8`) proves `kappaAt = κP(t)` from the entries, `Pi2V8c.kappa_eq_of_entries`.
+  **`RealEnd83.recKnowledgeSoundnessReduction_end_fs83'`** (`Pi2Facts83`: `Pi2Facts8` with `core`, `terms`, `kents` fixed to
+  `sp8`'s, so `hcore`, `hterms`, `hkents` hold by definition; `hk` in the form `kentsOf (D.circuitAt r) = []`). Remaining there: `hk`,
+  `Pi2Facts83` (spec, pub7, scale_ne, valid, shape, public limbs), `Pi2Tables8`, `Pi2CircuitAccepts8`, `GraphsAgreeK4`.
+  **Why the rest is not discharged** (`rec-view-check8`, h5, 2026-12-19: the Lean compiler at `lw := 3` on π1-rec4's graph takes 12 min and
+  passes every `validB` part, but its view is not `Data8.circuit`: 63 formulas and 176 pairs against 42 and 119, different public
+  terms, `logRow` 3 as stated; its `κ` has 22,050 nonzero entries where the Rust's D8t has none): the Lean compiler is version 1
+  (four-limb ports, Keccak-256 payloads, no `k4` rows or fused XOR units, no five-limb `K320` ports), `Data8` is the deployed Rust circuit.
+  A `specOf`/view discharge as `RealCircuit.lean` does needs the compiler ported to the deployed circuit first.
   Not done: discharging `Pi2Facts8`/`Pi2Tables8`/`Pi2CircuitAccepts8` for the compiled D8t circuit from `compile_sound_end {lw := 3}`
   (the view check at the new circuit and `pubOfC`-style facts), the `setupOod8` model issue, completeness.
   The earlier note on π2v8 (π2v7's statements cover it):  the circuit has
