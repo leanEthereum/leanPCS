@@ -32,18 +32,18 @@ attribute [local instance 2000] LeanVM.Parameters.instFintypeK
 def claimsMatch5_of (I : Kc5.Index Kc5Deployed.deployedParams5)
     (readW : Column 26 → Kc5.Msg₁ Kc5Deployed.deployedParams5)
     (readT : Column 28 → Kc5.Msg₂ Kc5Deployed.deployedParams5 E)
-    (hacc : ∀ (stmt : PcsQuotient.Statement) (α s c0 c23 r : E) (vals : Fin 4 → E) (nU nV : E)
+    (hacc : ∀ (stmt : PcsQuotient.Statement) (α s t r : E) (vals : Fin 3 → E) (nU nV : E)
       (cl : PcsQuotient.Claims) (qW : Column 26) (qT : Column 28),
-      PcsQuotient5.claimsAt5 22 stmt α s c0 c23 r vals nU nV = some cl →
+      PcsQuotient5.claimsAt5 22 stmt α s t r vals nU nV = some cl →
       colEval qW cl.witness.point = cl.witness.value → colEval wcol5 cl.wiring.point = cl.wiring.value →
       colEval qT cl.copy.point = cl.copy.value →
-      Kc5.Accepts5 PcsQuotient5.y3 I (Kc5Deployed.stmtOf stmt) (readW qW).1 (readT qT).1 α s vals nU nV c0 c23 r) :
+      Kc5.Accepts5 PcsQuotient5.y3 I (Kc5Deployed.stmtOf stmt) (readW qW).1 (readT qT).1 α s vals nU nV t r) :
     ClaimsMatch5 (pcsWire5 I) wcol5 where
   readW := readW
   readT := readT
   accepts a cl qW qT h _ _ _ hw hs hc := by
     unfold claimsD5 at h
-    exact hacc _ _ _ _ _ _ _ _ _ cl qW qT h hw hs hc
+    exact hacc _ _ _ _ _ _ _ _ cl qW qT h hw hs hc
 
 /-- **The rounds' error at the deployed instance**: at most `2^-166`, so at most `2^-164`. -/
 theorem roundError_le5 :

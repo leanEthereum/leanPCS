@@ -1,11 +1,11 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/EndToEnd/Soundness/PcsVHDuplex.lean` of this repository (`hOnly_reduceWithH`,
--- `hOnly_setupWithH`, `disc_verifyWithH`) to v5z; the openings' discipline (`disc_checkAllWithH`) is today's.
+-- `hOnly_setupWithH`, `disc_verifyWithH`) to v5c; the openings' discipline (`disc_checkAllWithH`) is today's.
 import Soundness5.VH
 import Soundness.PcsVHDuplex
 
 /-!
-# The duplex discipline of v5z's verifier
+# The duplex discipline of v5c's verifier
 
 The reduction and the setup only hash (`hOnly_reduceWithH5`, `hOnly_setupWithH5`); each opening starts its own
 duplex (`PcsKS.VH.disc_checkAllWithH`), so the verifier is disciplined from any earlier answers
@@ -32,8 +32,7 @@ theorem hOnly_reduceWithH5 (logRows : ℕ) (index : Commitment) (stmt : Statemen
       dsimp only
       split
       · refine (hOnly_squeezeWithH _).bind fun ⟨s, c₂⟩ ↦ ?_
-        refine (hOnly_squeezeWithH _).bind fun ⟨c0, c₃⟩ ↦ ?_
-        refine (hOnly_squeezeWithH _).bind fun ⟨c23, c₄⟩ ↦ ?_
+        refine (hOnly_squeezeWithH _).bind fun ⟨t, c₃⟩ ↦ ?_
         exact (hOnly_squeezeWithH _).bind fun ⟨r, _⟩ ↦ hOnly_pure _
       · exact hOnly_pure _
     · exact hOnly_pure _
@@ -41,7 +40,7 @@ theorem hOnly_reduceWithH5 (logRows : ℕ) (index : Commitment) (stmt : Statemen
 theorem hOnly_setupWithH5 : HOnly (setupWithH5 callKeccak256) :=
   hOnly_commitmentWithH _ _
 
-/-- **v5z's verifier is disciplined.** -/
+/-- **v5c's verifier is disciplined.** -/
 theorem disc_verifyWithH5 (logRows : ℕ) (index : Commitment) (stmt : Statement) (proof : Proof5) :
     Disc (verifyWithH5 callKeccak256 callKeccakF1600 logRows index stmt proof) := by
   unfold verifyWithH5

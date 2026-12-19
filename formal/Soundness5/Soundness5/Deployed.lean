@@ -30,12 +30,12 @@ attribute [local instance 2000] LeanVM.Parameters.instFintypeK
 theorem knowledgeSoundness5_of_bridge (I : Kc5.Index Kc5Deployed.deployedParams5)
     (readW : Column 26 → Kc5.Msg₁ Kc5Deployed.deployedParams5)
     (readT : Column 28 → Kc5.Msg₂ Kc5Deployed.deployedParams5 E)
-    (hacc : ∀ (stmt : PcsQuotient.Statement) (α s c0 c23 r : E) (vals : Fin 4 → E) (nU nV : E)
+    (hacc : ∀ (stmt : PcsQuotient.Statement) (α s t r : E) (vals : Fin 3 → E) (nU nV : E)
       (cl : PcsQuotient.Claims) (qW : Column 26) (qT : Column 28),
-      PcsQuotient5.claimsAt5 22 stmt α s c0 c23 r vals nU nV = some cl →
+      PcsQuotient5.claimsAt5 22 stmt α s t r vals nU nV = some cl →
       colEval qW cl.witness.point = cl.witness.value → colEval wcol5 cl.wiring.point = cl.wiring.value →
       colEval qT cl.copy.point = cl.copy.value →
-      Kc5.Accepts5 PcsQuotient5.y3 I (Kc5Deployed.stmtOf stmt) (readW qW).1 (readT qT).1 α s vals nU nV c0 c23 r)
+      Kc5.Accepts5 PcsQuotient5.y3 I (Kc5Deployed.stmtOf stmt) (readW qW).1 (readT qT).1 α s vals nU nV t r)
     (hcells : ∀ (q : Column 26) (c : V5zCore.Kc5.Cell Kc5Deployed.R5),
       Kc5.cells Kc5Deployed.deployedParams5 (readW q).1 c =
         (PcsBridge5.cellsOfW5 q.values.toArray).getD (Kc5Deployed.idx c) 0)
@@ -53,7 +53,7 @@ theorem knowledgeSoundness5_of_index (I : Kc5.Index Kc5Deployed.deployedParams5)
         (PcsBridge5.cellsOfW5 q.values.toArray).getD (Kc5Deployed.idx c) 0) :
     PcsQuotient5.KnowledgeSoundness5 ksBound5 :=
   knowledgeSoundness5_of_bridge I PcsBridge5.readW5 PcsBridge5.readT5
-    (fun _ _ _ _ _ _ _ _ _ _ qW qT h hW hσ hT => PcsBridge5.accepts_of_claims5 I hIu hIv h qW qT hW hσ hT)
+    (fun _ _ _ _ _ _ _ _ _ qW qT h hW hσ hT => PcsBridge5.accepts_of_claims5 I hIu hIv h qW qT hW hσ hT)
     hcells PcsBridge5.y3_not_mem_range
 
 end Soundness5

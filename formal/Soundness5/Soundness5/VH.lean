@@ -40,10 +40,9 @@ def reduceWithH5 (logRows : ℕ) (index : Commitment) (stmt : Statement) (p : V5
   let some (table, c) := readCommitment c p.table | return none
   let (s, c) ← squeezeWithH H c
   let c := (((List.ofFn p.vals).foldl Chain.absorb c).absorb p.nextU).absorb p.nextV
-  let (c0, c) ← squeezeWithH H c
-  let (c23, c) ← squeezeWithH H c
+  let (t, c) ← squeezeWithH H c
   let (r, _) ← squeezeWithH H c
-  return (claimsAt5 logRows stmt α s c0 c23 r p.vals p.nextU p.nextV).map fun claims ↦ ⟨⟨witness, table⟩, claims⟩
+  return (claimsAt5 logRows stmt α s t r p.vals p.nextU p.nextV).map fun claims ↦ ⟨⟨witness, table⟩, claims⟩
 
 /-- `verifyWith5` with Keccak-256 `H`. -/
 def verifyWithH5 (logRows : ℕ) (index : Commitment) (stmt : Statement) (proof : Proof5) : m Bool := do
@@ -123,8 +122,8 @@ theorem length_embedPoint (p : List E) : (MaskHA.embedPoint p).length = p.length
   omega
 
 /-- **The claims' points**: `W`'s `m + 2` coordinates (`m = logRows + 2`), the index's `m`, `T`'s `m + 4`. -/
-theorem claimsAt5_lengths {logRows : ℕ} {stmt : Statement} {α s c0 c23 r : E} {vals : Fin 4 → E}
-    {nU nV : E} {cl : Claims} (hm : 6 ≤ logRows) (h : claimsAt5 logRows stmt α s c0 c23 r vals nU nV = some cl) :
+theorem claimsAt5_lengths {logRows : ℕ} {stmt : Statement} {α s t r : E} {vals : Fin 3 → E}
+    {nU nV : E} {cl : Claims} (hm : 6 ≤ logRows) (h : claimsAt5 logRows stmt α s t r vals nU nV = some cl) :
     cl.witness.point.length = cellVars logRows + 2 ∧ cl.wiring.point.length = cellVars logRows ∧
       cl.copy.point.length = cellVars logRows + 4 := by
   unfold claimsAt5 at h
