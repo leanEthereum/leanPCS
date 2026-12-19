@@ -233,6 +233,38 @@ D8t (`crates/leanvm/rec/src/circuit/keccak8.rs`, `docs/night/rd8t.md`) in the sa
   LANES` it prints a sponge's circuit, which equals `crates/leanvm/rec/tests/lean_d8_circuit.rs`'s Rust circuit byte
   for byte (σ's hash included) at 256, 1096 and 2304 message bits.
 
-Not done: the whole compiler in rows of 8. The other unit kinds in rows of 8 (Horner windows of 7 and a top of 3, `E`
-units with copied limbs, ports) are not transcribed, and `RecCompose`/`RecPiop` read `logWidth = 4` (16 fold values), so
-`compile_sound_end` still states D16v.
+## The compiler in rows of 8 (the interface `RecCompose` can consume)
+
+`Recorded` has a field `logWidth : ℕ := 4` and `ofRG g rootsAt iv hashed (logWidth := 4)`; `compile` and `compileRaw` run the
+transcription at `r.logWidth` (3: D8t, rows of 8; 4: D16v, rows of 16; any other value is rejected). D8t's compile
+differs from D16v's in: `initD8` for `initD16`; the sponge over `permute8`; the packer's windows of 7 bits and a top
+window of 3 (`pack-top3`, `winTop`: `Ctx.win`, `Ctx.tb`); `E` units without the forwarded regions (nine roles do not fit),
+the slot operand's limbs copied by `Arith`'s own `copy` units (`St.arithCopy`) and ended at an ended unit (`arithOk`
+accepts a limb or a `copy` unit's copy of it: `Ctx.limbSame`). Ports, bits, copies and XOR units are width-generic.
+
+**What is exported** (all axioms standard; the statements are those of D16v with the circuit's width a parameter):
+
+```lean
+-- the recorded input and the compiler, width a parameter (default 4: every existing statement is the D16v one)
+def ofRG (g : RecGraph.Graph) (rootsAt : List ℕ) (iv : List UInt8) (hashed : List ℕ := []) (logWidth : ℕ := 4) : Recorded
+theorem Compiled.checked_of_compile {r : Recorded} {c : Compiled} (h : compile r = .ok c) : c.Checked r
+-- `Checked.sizes` now reads: c.circuit.logWidth = r.logWidth ∧ (r.logWidth = 3 ∨ r.logWidth = 4) ∧ c.circuit.logWidth ≤ c.circuit.logN
+-- (it said `c.circuit.logWidth = 4`); `Checked` has the new field `keccak8` and `sponge` is `spongeOk ∨ spongeOk8`.
+theorem Compiled.compile_sound_end {lw : ℕ} (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) {pub : ℕ → List F192}
+    {w : ℕ → K} (hw : c.circuit.toPiop.Satisfies pub (emb w)) : EndStatement g rootsAt iv hashed c w lw
+-- also generic in `lw`: compile_sound_{element,element_end,zero,zero_rg,zero_end,zero_const,statement,root,calls,callInputs},
+-- claimHash_port, compile_hashed, expandSound, EndStatement (its last argument `lw := 4`)
+```
+
+Where `RecCompose` reads width 4 (`viewOf_logW`, `Facts.logW`, `cc_logRow`, `bits_rho`, ...), it needs `c.circuit.logWidth =
+r.logWidth` (`Checked.sizes`) and `r.logWidth = 3`: π2's PIOP then has 8 fold values (`logW = 3`). `RecCompose` and
+`RecGraphKeccak` build unchanged at the default width (checked).
+
+**Run**: `lake build rec-circuit-d8 && .lake/build/bin/rec-circuit-d8 3` (from `formal/EndToEnd`) compiles and checks
+`RecGraphKeccak.Emitted.graph` (π1-rec4, its three claims hashed) in rows of 8; `... 4` is D16v. Measured (h5, 2026-12-19, every check
+passing): rows of 16 12 min 18 s (10,617,048 values, 15 regions, 30 blocks, `log_n` 24); rows of 8 14 min 23 s (14,400,095
+values, 12 regions, 20 blocks, `log_n` 24: it fits `2^24`).
+
+**Caveat**: the Lean compiler states version 1 (four-limb ports, Keccak-256 payloads); D8t's version here is that
+compiler with the D8t gadgets, not the deployed leanPCS circuit (`k4` rows, fused XORs, five-limb ports, `K320`), so its
+circuit is not byte-compared with the Rust's (the Keccak-256 sponge over D8t is: `lean_d8_circuit.rs`).

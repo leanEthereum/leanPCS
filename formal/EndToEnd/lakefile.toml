@@ -424,6 +424,12 @@ name = "rec-circuit-keccak"
 srcDir = "../RecGraphKeccak"
 root = "RecGraphKeccakTest.Circuit"
 
+# The same compiler in rows of 8 (D8t) or 16 (`RecGraphKeccakTest/CircuitD8.lean`).
+[[lean_exe]]
+name = "rec-circuit-d8"
+srcDir = "../RecGraphKeccak"
+root = "RecGraphKeccakTest.CircuitD8"
+
 # Knowledge soundness of the Keccak VM's univariate verifier (`formal/UniKeccakSound`): `UniKeccak`'s statements from
 # the Keccak verifier's round-by-round PIOP, Flock on the Keccak-f block, and the code-level and Fiat–Shamir links.
 [[lean_lib]]
