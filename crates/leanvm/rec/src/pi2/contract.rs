@@ -225,7 +225,6 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
         iv: inst.iv,
         stream_len: recorded.stream_len,
         measure,
-        frame: Vec::new(),
         claim_key: Some(KEY_BYTES as u8),
     }
 }

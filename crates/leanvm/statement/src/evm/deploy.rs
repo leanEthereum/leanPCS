@@ -85,7 +85,6 @@ pub fn measure_fragment(f: impl FnOnce(&mut Recorder) -> Vec<Sym>) -> FragmentGa
         iv: [0x77; 32],
         stream_len,
         measure: true,
-        frame: Vec::new(),
         claim_key: None,
     };
     let words: Vec<Word> = outputs.iter().map(|sym| Word::Node(sym.0)).collect();

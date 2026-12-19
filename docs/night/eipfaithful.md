@@ -228,7 +228,31 @@ circuit's public side; `circuit_audit.rs` (`audit_rec4_128`): the hashes are `h4
 flipped and random streams; `review_recursion.rs` (`false_statements_end_to_end`): every false statement leaves a false
 claim on `Q`, a changed claim hash included. Pins re-taken (π2's stream, roots, openings, bytecode, gas).
 
-**Prover** (h2, AVX2, 8 P-cores): see below (the pipeline A/B against π2v9).
+**Prover** (h2, AVX2, 8 P-cores, `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`, x86-64-v3 + GFNI + VPCLMULQDQ, under
+`/root/night-bench.lock`; the pipeline trace → π1-rec4 → π2 and openings, low-memory default; 4 rounds interleaved
+with π2v9's binary, each run the median of 3 warm passes; medians of the 4):
+
+| | π2v9 | π2v10 |
+|---|---:|---:|
+| π1-rec4 proof | 1.308 s | 1.310 s |
+| π1's openings | 0.495 s | 0.496 s |
+| π2's proof | 1.332 s | 1.342 s |
+| π2's openings | 0.745 s | 0.750 s |
+| total | **3.882 s** | **3.899 s** (+0.4%) |
+| peak RSS | 4.03 GB | 4.04 GB |
+
+The 2.4% more positions (three more Keccak-f in π2's circuit) cost about 10 ms in π2's proof; no other change.
+
+**π1's own contract** (`crates/leanvm/univariate`, not deployed, built to test it against its Rust verifier) moved off
+the frame of PCS claims too: its calldata is the public input and the stream (no frame index), and it returns
+`pcs_statement` of its three claims (`Ending::Statement`, nothing given). It is not a proof frame's PIOP: π1's
+transcript (fixed) hashes the public input alone, not a resolved claim. Its vectors' `gas_straight` re-taken with
+`UPDATE_VECTOR_GAS=1` (224,063 → 224,116 for `keccak`, 232,638 → 232,700, 238,738 → 238,798). `leanvm_statement`'s
+codegen has no frame code left (`Entry::frame`, `Ending::Claims`, the frame words in the seed removed;
+`KeccakChannel::frame` removed). The frame-of-claims machinery in `evm_link` (`Item::DeclaredLeanClaims`,
+`declared_lean_claims`, `pcs_frame_check`, `frame_index`, `machine::PcsFrame`'s lists, `FRAMEDATALOAD`) now has no
+contract using it, only its own tests (`pcs_claim/tests/evm_lean_packing.rs`) and the machine's `call` signatures:
+removing it is the core's (shared files).
 
 **For the Lean** (not edited): `RecCircuit`'s compiler hashes each claim with the tag into its own port;
 `Read::Frame` becomes `Read::Hash` (in the stream); the seed hashes `"leanvm-rec-pi2v10" ‖ IV ‖ resolved claim`;

@@ -437,8 +437,6 @@ pub struct KeccakChannel<'a> {
     absorbed: usize,
     state: [u8; 32],
     pub checks: Checks,
-    /// The frame payloads [`Channel::next_frame`] reads, in order (the seed hashed them).
-    pub frame: Vec<[u8; PAYLOAD_BYTES]>,
 }
 
 impl<'a> KeccakChannel<'a> {
@@ -449,7 +447,6 @@ impl<'a> KeccakChannel<'a> {
             absorbed: 0,
             state: seed,
             checks,
-            frame: Vec::new(),
         }
     }
 
@@ -529,11 +526,6 @@ impl Channel<E> for KeccakChannel<'_> {
             .ok_or(VerifierError::StreamExhausted)?;
         self.cursor += bytes;
         Ok(E::new(data.iter().fold(0u64, |acc, &b| acc << 8 | b as u64), 0, 0))
-    }
-
-    fn next_frame(&mut self) -> Result<[E; PAYLOAD_WORDS], VerifierError> {
-        require(!self.frame.is_empty(), VerifierError::StreamExhausted)?;
-        Ok(payload_words(&self.frame.remove(0)))
     }
 
     fn next_narrow(&mut self) -> Result<E, VerifierError> {
