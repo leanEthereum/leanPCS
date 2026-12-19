@@ -11,6 +11,10 @@ untouched; no Lean change is needed.
 Base: `night-opt` `d2dad542` (h2, AVX2: about 4.1 s; live peak 5.0 GB at π2's openings, resident 1–2 GB above it).
 Goal: resident peak ≤ 4 GiB (4.29 GB) at ≤ +5% AVX2 time.
 
+**Result** (h2, AVX2, 8 P-cores, the pipeline's default low-memory mode): on π2v7 6.0–6.8 → **4.20–4.23 GB** resident
+for +2.2% time (§2.3); on π2v8 (`night-opt` since `rgas2`) 6.2–6.6 → **4.09–4.11 GB (3.81 GiB)** for +1.5% (4.00 →
+4.06 s, §2.4); 3.97 GB with the stripe made late (+2.4%). The live peak 5.0 → 3.6 GB. The proofs unchanged.
+
 ## 1. What changed
 
 ### 1.1 Trimmed Merkle trees (`44f060e9`)
@@ -111,16 +115,16 @@ interleaved runs:
 
 | | time a proof | resident peak | live peak by phase (π1, π2's witness, π1's openings, π2's proof, π2's openings) |
 |---|---:|---:|---|
-| π2v8 base (`rgas2` `af4cbb3a`) | 3.992 / 4.011 / 3.956 s | 6.24–6.63 GB | 3.96 / 3.15 / 4.66 / 3.92 / **4.84** |
-| **this branch on π2v8 (the default)** | **4.086 / 4.110 / 4.094 s** (+2.5%) | **4.10–4.11 GB (3.82 GiB)** | **3.58** / 2.03 / 3.21 / 3.29 / 3.08 |
-| … with `PIPELINE_LATE_STRIPE` | see §2.5 | | 3.05 / … / 3.21 / **3.29** / 3.08 (h5) |
+| π2v8 base (`rgas2` `af4cbb3a`) | 3.992 / 4.011 / 3.956 s; idle h2: 3.969 / 4.001 / 4.006 s | 6.24–6.63 GB | 3.96 / 3.15 / 4.66 / 3.92 / **4.84** |
+| **this branch on π2v8 (the default)** | 4.086 / 4.110 / 4.094 s; idle h2: **4.061 / 4.008 / 4.092 s** (median +0.06 s, +1.5%) | **4.09–4.11 GB (3.81 GiB)** | **3.58** / 2.03 / 3.21 / 3.29 / 3.08 |
+| … with `PIPELINE_LATE_STRIPE` | idle h2: 4.096 / 4.099 / 4.105 s (+2.4%) | 3.97 GB | 3.05 / 2.03 / 3.21 / **3.29** / 3.08 |
 
 ### 2.5 Flock's lincheck stripe made late (`5b3259bd`, `PIPELINE_LATE_STRIPE`)
 
 `Trace::keccak_flock_with(false)` builds Flock's witness `z` alone (`flock::keccak::generate_witness_z`); π1's prover
 already makes the stripe from `z` after the zerocheck when it is absent (`prover::flock`), so `z`'s 0.54 GB stripe and
 the zerocheck's tables are never held at once: π1's proof 3.58 → 3.05 GB live, the run's peak then π2's proof (3.29
-GB); h5's resident 4.06 → 3.93 GB.
+GB); resident 4.09 → 3.97 GB on h2 for +0.03 s. Off by default (the gain is small against the time).
 
 ## 3. What did not pay, and why
 
