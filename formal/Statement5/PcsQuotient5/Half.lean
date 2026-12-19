@@ -1,25 +1,29 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Transcribed from `crates/membership/quotient/src/half.rs` (`label_index`, `label`, `Term`, `edges`, `owner`,
--- `peel`, `seeded`, `double_poles`, `padded_sigma`) and `crates/membership/quotient/src/v5z/circuit.rs`
--- (`HalfCircuit`, `pins`, `rows_vanishing`). The circuit is `formal/Statement`'s (`PcsQuotient.Circuit`).
+-- Transcribed from `crates/membership/quotient/src/half.rs` (`column`, `cell_at`, `label_index`, `label`, `Term`,
+-- `edges`, `owner`, `peel`, `seeded`, `double_poles`, `padded_sigma`) and
+-- `crates/membership/quotient/src/v5z/circuit.rs` (`HalfCircuit`, `pins`, `rows_vanishing`), v5c
+-- (`docs/night/mgas.md`). The circuit is `formal/Statement`'s (`PcsQuotient.Circuit`) with the v5c anchors
+-- (`circuitV5c`: anchor `k` is `(0, 0, s_k)` for every public word and the constants `0`, `1`, `3`).
 import PcsQuotient.Circuit
 
 /-!
-# v5z's circuit on the half domain
+# v5c's circuit on the half domain
 
 The membership circuit of `formal/Statement` (`PcsQuotient.Circuit`), relabelled on the half domain
 (`docs/membership/V5Z.md` §1, `V5.md` §1) and its rows from `usedRows` on made **padding rows**.
 
 **Labels** (`halfLabel`). Of `n = 2^m` cells, cell `c` sits at position `c >> 1` of the column `ũ` (`c` even) or
-`ṽ` (`c` odd) over `T' = span(β₀ … β_{m−2})`; its label is `point(c >> 1) + (c & 1) γ`, `γ = β_{m−1}`, a bijection
-of the cells onto `span(β₀ … β_{m−1})` (`labelIndex`). Row `r`'s cells `X, Y, C, V` (`4r … 4r + 3`) are `ũ(y)`,
-`ṽ(y)`, `ũ(y + 1)`, `ṽ(y + 1)` at `y = point(2r)`.
+`ṽ` by its role (`column`: `ũ` for `X, V`, `ṽ` for `Y, C`) over `T' = span(β₀ … β_{m−2})`; its label is
+`point(c >> 1) + column(c) γ`, `γ = β_{m−1}`, a bijection of the cells onto `span(β₀ … β_{m−1})` (`labelIndex`).
+Row `r`'s cells `X, Y, C, V` (`4r … 4r + 3`) are `ũ(y)`, `ṽ(y)`, `ṽ(y + 1)`, `ũ(y + 1)` at `y = point(2r)`; the
+copy slot at `y` pairs `ũ(y)` with `ṽ(y + 1)`, a row's `X` and `C` at its own point.
 
 **Padding rows** (`paddedSigma`): every cell of a row from `usedRows` on is taken out of its cycle and made a
 fixed point of the wiring, the other cells keeping their order.
 
 **The pole condition** (`peel`, `docs/membership/V5Z_POLES.md`): the errors' part `B(α)` of `Σ_{T'} h` has one term
-a row's gate (owning the edges `c → σ c` of its `X` and `Y` cells) and one a pin (owning its `C` cell's edge). The
+a row's gate (owning the edges `c → σ c` of its `X` and `C` cells) and one a pin (owning its `V` cell's edge,
+`pinnedCell`). The
 lemma resolves a term when, at some cell, exactly one unresolved term owns one of the cell's two edges (in and
 out); `peel` applies it until nothing changes, in the Rust's order, and `Peeling.complete` says every term is
 resolved: then `B ≡ 0` forces every gate and pin error to zero. `seeded` states the same condition by cycles
@@ -33,9 +37,16 @@ open LeanVM.Parameters PcsQuotient PcsQuotient.Domain
 
 /-! ### Labels -/
 
+/-- **`column`** (`half.rs`): `0` (`ũ`) for roles `X, V`, `1` (`ṽ`) for roles `Y, C`: `(cell ^ (cell >> 1)) & 1`. -/
+def column (cell : ℕ) : ℕ := (cell ^^^ (cell >>> 1)) &&& 1
+
+/-- **`cell_at`** (`half.rs`): the cell at position `position` of column `column` (the inverse of `labelIndex`):
+row `position >> 1`, role `X, Y` at an even position (`ũ`, `ṽ`), `V, C` at an odd one. -/
+def cellAt (position column : ℕ) : ℕ := 2 * position + (column ^^^ (position &&& 1))
+
 /-- **`label_index`** (`half.rs`): the index of cell `cell`'s label among `cells = 2^m` cells,
-`(cell >> 1) | (cell & 1) · 2^(m−1)`. -/
-def labelIndex (cell cells : ℕ) : ℕ := cell / 2 + (cell % 2) * (cells / 2)
+`(cell >> 1) | column(cell) · 2^(m−1)`. -/
+def labelIndex (cell cells : ℕ) : ℕ := cell / 2 + column cell * (cells / 2)
 
 /-- **`label`** (`half.rs`): cell `cell`'s label, `point(cell >> 1)`, plus `γ = β_{m−1}` for a `ṽ`-cell. -/
 def halfLabel (cell cells : ℕ) : K := point (labelIndex cell cells)
@@ -48,16 +59,20 @@ inductive Term where
   | pin (k : ℕ)
   deriving DecidableEq, Repr
 
-/-- **`edges`** (`half.rs`): the cells whose edges `c → σ c` a term owns, a row's `X` and `Y` cells, a pin's cell
-(`anchorCell k = 4k + 2`). -/
+/-- **`pinned_cell`** (`circuit.rs`): the cell the verifier pins for anchor `k`, its `V` cell (a fixed point of the
+wiring; the anchor's gate `V = C` carries the pin to `anchorCell k = 4k + 2`, its `C` cell). -/
+def pinnedCell (k : ℕ) : ℕ := 4 * k + 3
+
+/-- **`edges`** (`half.rs`): the cells whose edges `c → σ c` a term owns, a row's `X` and `C` cells (the copy slot
+at its point), a pin's cell (`pinnedCell k`). -/
 def Term.edges : Term → List ℕ
-  | .gate r => [4 * r, 4 * r + 1]
-  | .pin k => [anchorCell k]
+  | .gate r => [4 * r, 4 * r + 2]
+  | .pin k => [pinnedCell k]
 
 /-- **`owner`** (`half.rs`): the term owning the edge out of `cell`, if any. -/
 def owner (cell : ℕ) : Option Term :=
-  if cell % 4 < 2 then some (.gate (cell / 4))
-  else if cell % 4 = 2 ∧ cell / 4 < publicRows then some (.pin (cell / 4))
+  if cell % 4 = 0 ∨ cell % 4 = 2 then some (.gate (cell / 4))
+  else if cell % 4 = 3 ∧ cell / 4 < publicRows then some (.pin (cell / 4))
   else none
 
 /-- The term's index among `rows + publicRows` (`term_id`, `half.rs`). -/
@@ -199,7 +214,21 @@ def paddedSigma (c : Circuit) : Array ℕ := Id.run do
     pred := pred.set! cell cell
   return sigma
 
-/-! ### The circuit as v5z sees it (`HalfCircuit`, `v5z/circuit.rs`) -/
+/-! ### The v5c anchors -/
+
+/-- **The v5c circuit** (`finish`, `circuit.rs`, v5c): `c` with every anchor row (`k < publicRows`) the row
+`(0, 0, s_k)`, the constants `1` and `3` no longer read as `Y` too (the old anchors `(0, 1, 1)`, `(0, 3, 3)`), the
+wiring rebuilt from the rows. The pinned cell is the anchor's `V` cell (`pinnedCell`), a fixed point of the wiring. -/
+def circuitV5c (c : Circuit) : Circuit :=
+  let rows := Array.ofFn (n := c.rows.size) fun r ↦
+    let row := c.rows.getD r.val idle
+    if r.val < publicRows then ⟨.zero, .zero, row.c⟩ else row
+  { c with rows := rows, sigma := wiring c.logRows rows }
+
+/-- **The membership circuit, v5c** on `2^logRows` rows (`membership`, `circuit.rs`). -/
+def membership5 (logRows : ℕ) : Circuit := circuitV5c (membership logRows)
+
+/-! ### The circuit as v5c sees it (`HalfCircuit`, `v5z/circuit.rs`) -/
 
 /-- **`HalfCircuit`** (`v5z/circuit.rs`): a circuit's size, the rows its gates use, and its wiring with every row
 from `usedRows` on a padding row; `circuit` keeps the rest (rows, inputs) for the cells. -/
@@ -224,7 +253,7 @@ def HalfCircuit.poleConditionHolds (c : HalfCircuit) : Bool := (peel c.sigma).co
 
 /-! ### The pins and the rows' polynomial (`v5z/circuit.rs`) -/
 
-/-- **`pins`** (`v5z/circuit.rs`): the pins' points `p_k = label(anchorCell k) = point(2k + 1)`, `k < 11`. -/
+/-- **`pins`** (`v5z/circuit.rs`): the pins' points `p_k = label(pinnedCell k) = point(2k + 1)`, `k < 11`. -/
 def pinPoints5 : List K := (List.range publicRows).map fun k ↦ point (2 * k + 1)
 
 /-- **`pins`**: the pins' Lagrange weights `λ_k = 1 / Π_{j ≠ k} (p_k + p_j)`, so that the interpolant of values
@@ -266,9 +295,9 @@ namespace PcsQuotient5
 open PcsQuotient
 
 /-- **The deployed pole condition, as an evaluated check** (the fallback of `docs/LEAN_V5Z_PLAN.md`, WP-K2):
-`peel` resolves every error term of the membership circuit's padded wiring (`2^22` rows). The kernel cannot evaluate
+`peel` resolves every error term of the v5c membership circuit's padded wiring (`2^22` rows). The kernel cannot evaluate
 it at `2^24` cells; `lake exe membership-p5z-check` runs it (compiled), as `membership-wiring-check` runs
 `WiringCheck`. -/
-def P5zChecked : Prop := (peel (paddedSigma (membership 22))).complete = true
+def P5zChecked : Prop := (peel (paddedSigma (membership5 22))).complete = true
 
 end PcsQuotient5
