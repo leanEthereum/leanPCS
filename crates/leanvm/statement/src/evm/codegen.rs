@@ -297,6 +297,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             claims.iter().map(|c| c.frame + 1).chain(read).max().unwrap_or(0)
         },
         lean_claims: claims,
+        statement: None,
         outputs_tag: CALLS,
         scratch,
         calldata_len,

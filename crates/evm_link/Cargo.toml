@@ -11,8 +11,9 @@ workspace = true
 
 [features]
 # The EVM the contracts run on in tests (`machine`): revm with `FIELD_MUL` and EIP-8141's frames.
-machine = ["dep:primitives", "dep:revm"]
+machine = ["dep:revm"]
 
 [dependencies]
-primitives = { workspace = true, optional = true }
+# Keccak-256, for `h40` and `pcs_statement` (`wire`).
+primitives.workspace = true
 revm = { workspace = true, optional = true }

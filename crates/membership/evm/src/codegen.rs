@@ -305,6 +305,7 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
             Ending::Declared(claims) => claims.clone(),
         },
         frames: usize::from(matches!(ending, Ending::Declared(_))),
+        statement: None,
         outputs_tag: UNTAGGED,
         scratch: SEED_SCRATCH.max(32 * (1 + absorbed.max().unwrap_or(0))),
         calldata_len,

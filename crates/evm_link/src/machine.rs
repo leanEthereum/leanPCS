@@ -189,9 +189,8 @@ impl PcsFrame {
     }
 }
 
-/// The EIP draft's PCS gas of a transaction with PCS claims: flat, however many claims and frames (since 2026-12-19;
-/// `5,000 + 1,000` a claim before).
-pub const PCS_GAS: u64 = 5_000;
+/// The EIP draft's PCS gas ([`crate::frame::PCS_GAS`]).
+pub use crate::frame::PCS_GAS;
 
 /// A transaction's intrinsic gas for its PCS claims (the EIP draft): [`PCS_GAS`] if it has any.
 pub fn pcs_gas(has_claims: bool) -> u64 {
@@ -203,18 +202,7 @@ pub fn calldata_gas(data: &[u8]) -> u64 {
     data.iter().map(|&byte| if byte == 0 { 4 } else { 16 }).sum()
 }
 
-/// A frame transaction's gas (EIP-8141, whose calldata floor is EIP-7976's), without `FRAME_TX_INTRINSIC_COST` and
-/// the per-frame costs: the verifying frame's `calldata` and `execution`, and the frames of PCS claims' `data` with
-/// their PCS gas (the EIP draft's flat `pcs_gas`, [`pcs_gas`], added to both sides).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameTxGas {
-    /// Every frame's data at 16 gas a nonzero byte and 4 a zero byte, the execution, the PCS gas.
-    pub standard: u64,
-    /// Every frame's data at 64 gas a byte (EIP-7976's floor), the PCS gas.
-    pub floor: u64,
-    /// The larger: what the transaction pays.
-    pub total: u64,
-}
+pub use crate::frame::FrameTxGas;
 
 /// [`FrameTxGas`] of a verifying call: `calldata`, its `execution`, and its frames of PCS claims ([`PcsFrame::data`],
 /// and whether it has claims; an empty `pcs_data` and `false` for none).
@@ -233,6 +221,33 @@ pub fn frame_tx_gas(calldata: &[u8], execution: u64, pcs_data: &[u8], has_claims
 /// the standard rate plus `execution`, and of its calldata at EIP-7976's floor, 64 gas a byte.
 pub fn transaction_gas(calldata: &[u8], execution: u64) -> u64 {
     21_000 + (calldata_gas(calldata) + execution).max(64 * calldata.len() as u64)
+}
+
+/// Where the EIP draft's `LEANPCS_VERIFIER` is (TBD there): a claim-only address, not a precompile.
+pub const LEANPCS_VERIFIER: Address = Address::with_last_byte(0x12);
+
+/// What `LEANPCS_VERIFIER` did with a proof frame ([`Chain::leanpcs_verifier`]).
+#[derive(Debug)]
+pub struct Verification {
+    /// Whether the PIOP returned exactly the frame's statement.
+    pub accepted: bool,
+    /// The PIOP's run, if the frame got that far.
+    pub outcome: Option<Outcome>,
+}
+
+/// The instructions that halt exceptionally in EIP-8141's pure context: `ADDRESS` to `CALLER`, `GASPRICE` to
+/// `EXTCODECOPY`, `EXTCODEHASH`, `BLOCKHASH` to `SLOTNUM`, `SLOAD`, `TLOAD`, `APPROVE`, `TXPARAM` to `HASCLAIM`; `CALL`,
+/// `CALLCODE`, `DELEGATECALL`, `STATICCALL` (allowed there to a stateless precompile: not here); and what
+/// `STATICCALL` forbids, `SSTORE`, `TSTORE`, `LOG0` to `LOG4`, `CREATE`, `CREATE2`, `SELFDESTRUCT`.
+pub const PURE_HALTS: &[u8] = &[
+    0x30, 0x31, 0x32, 0x33, 0x3a, 0x3b, 0x3c, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a,
+    0x4b, 0x54, 0x5c, 0xaa, 0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xf1, 0xf2, 0xf4, 0xfa, 0x55, 0x5d, 0xa0, 0xa1, 0xa2, 0xa3,
+    0xa4, 0xf0, 0xf5, 0xff,
+];
+
+/// An instruction that halts exceptionally.
+fn halt<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'_, H, W>) {
+    context.interpreter.halt(InstructionResult::InvalidFEOpcode);
 }
 
 /// The running transaction's frames, and what its contract hashed and checked.
@@ -544,6 +559,69 @@ impl Chain {
     /// changes; and the address of the contract it created, if any. Each transaction starts cold (EIP-2929): its
     /// first `SLOAD` of a slot costs 2,100.
     pub fn run(&mut self, from: Address, to: TxKind, data: &[u8], value: U256, pcs: &PcsFrame) -> (Outcome, Option<Address>) {
+        self.execute(from, to, data, value, pcs, None)
+    }
+
+    /// EIP-8141's pure context (its "Pure Context"): run `piop`'s code on `input` with exactly `gas`, the
+    /// instructions that read the call's context, other accounts, the chain, the block, the transaction or storage,
+    /// and those `STATICCALL` forbids, halting exceptionally ([`PURE_HALTS`]; a `STATICCALL` halts too, even of a
+    /// precompile: no PIOP here calls one). The outcome's `execution` is the code's gas, without a call's.
+    pub fn execute_pure(&self, piop: Address, input: &[u8], gas: u64) -> Outcome {
+        self.clone()
+            .execute(CALLER, TxKind::Call(piop), input, U256::ZERO, &PcsFrame::default(), Some(gas))
+            .0
+    }
+
+    /// The EIP draft's `LEANPCS_VERIFIER` on a leanPCS proof frame's `data` ([`crate::frame`]) with the frame's gas
+    /// `gas`: the draft's `proof_start`, the PIOP contract `piop = data[2..22]` (not a precompile nor the verifier, not
+    /// empty nor delegated code) charged `COLD_ACCOUNT_ACCESS`, run in the pure context ([`Self::execute_pure`]) on
+    /// the claim and the transcript (the statement left out) with the rest of the gas; it accepts iff the run succeeds
+    /// and returns exactly the 40 bytes of the statement. The statement itself is the block's to prove
+    /// ([`crate::frame::block_proves`]).
+    pub fn leanpcs_verifier(&self, data: &[u8], gas: u64) -> Verification {
+        use crate::frame::{COLD_ACCOUNT_ACCESS, STATEMENT_BYTES, proof_start};
+        let rejected = Verification {
+            accepted: false,
+            outcome: None,
+        };
+        let Some(end) = proof_start(data) else {
+            return rejected;
+        };
+        let piop = Address::from_slice(&data[2..22]);
+        let code = self.code(piop);
+        let precompile = piop.0[..19] == [0; 19] && piop.0[19] <= 0x11;
+        if precompile || piop == LEANPCS_VERIFIER || gas < COLD_ACCOUNT_ACCESS || code.is_empty() || code.starts_with(&[0xef, 0x01, 0x00]) {
+            return rejected;
+        }
+        let (statement, transcript) = data[end..].split_at(STATEMENT_BYTES);
+        let input = [&data[..end], transcript].concat();
+        let outcome = self.execute_pure(piop, &input, gas - COLD_ACCOUNT_ACCESS);
+        Verification {
+            accepted: outcome.output.as_deref() == Some(statement),
+            outcome: Some(outcome),
+        }
+    }
+
+    /// The gas a leanPCS proof frame of `data` needs, its `limits.execution`: `COLD_ACCOUNT_ACCESS` and what its PIOP
+    /// spends ([`Self::execute_pure`] with all the gas it may want), or `None` if [`crate::frame::proof_start`] rejects
+    /// it.
+    pub fn proof_frame_execution(&self, data: &[u8]) -> Option<u64> {
+        use crate::frame::{COLD_ACCOUNT_ACCESS, STATEMENT_BYTES, proof_start};
+        let end = proof_start(data)?;
+        let input = [&data[..end], &data[end + STATEMENT_BYTES..]].concat();
+        let outcome = self.execute_pure(Address::from_slice(&data[2..22]), &input, 30_000_000);
+        Some(COLD_ACCOUNT_ACCESS + outcome.execution)
+    }
+
+    fn execute(
+        &mut self,
+        from: Address,
+        to: TxKind,
+        data: &[u8],
+        value: U256,
+        pcs: &PcsFrame,
+        pure: Option<u64>,
+    ) -> (Outcome, Option<Address>) {
         // Senders have funds for the value; gas is free.
         let nonce = self.db.cache.accounts.get(&from).map_or(0, |account| account.info.nonce);
         let balance = U256::from(10u64.pow(18));
@@ -559,7 +637,7 @@ impl Chain {
             .kind(to)
             .value(value)
             .data(Bytes::copy_from_slice(data))
-            .gas_limit(100_000_000)
+            .gas_limit(pure.map_or(100_000_000, |gas| 21_000 + calldata_gas(data) + gas))
             .build()
             .expect("a transaction");
         RUNNING.set(Running {
@@ -577,6 +655,11 @@ impl Chain {
         evm.instruction.insert_instruction(FRAMEPARAM, frame_param);
         evm.instruction.insert_instruction(FRAMEDATALOAD, frame_data_load);
         evm.instruction.insert_instruction(KECCAK256, keccak256_keeping);
+        if pure.is_some() {
+            for &op in PURE_HALTS {
+                evm.instruction.insert_instruction(op, halt);
+            }
+        }
         let result = evm.inspect_tx_commit(tx).expect("a valid transaction");
         let mut inspector = std::mem::take(&mut evm.inspector);
         let claims = RUNNING.take().checked;
