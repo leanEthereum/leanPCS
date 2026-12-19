@@ -46,7 +46,7 @@ use leanvm_univariate::prover::trace::Trace;
 
 /// At the reference trace (the 128-signature trace whose π1-rec4 proof is `keccak128_rec4.txt`), the leading bytes of
 /// the Keccak-256s of π1's stream, π1's openings, π2's stream and π2's openings (the openings as their `Debug` text).
-const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "d243bd3e", "9f8beb1a"];
+const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "7da57367", "e35c9793"];
 
 fn median(x: &[f64]) -> f64 {
     let mut x = x.to_vec();

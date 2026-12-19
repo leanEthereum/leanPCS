@@ -6,10 +6,10 @@
 //! - `real_gas`: the contract's gas on the real circuits, D16v (the verifier's gas depends on the circuit alone),
 //!   parity with the Rust verifier;
 //! - `real_end_to_end` (`PI2_VECTOR=keccak128_rec4|keccak_rec4`, default `keccak128_rec4`): π2's prover on the real
-//!   witness, its four openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by the reference
+//!   witness, its three openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by the reference
 //!   verifier `lean_pcs_verifier`, what the block's openings prove), and the contract accepting the proof with its
 //!   frame of PCS claims declaring exactly its claims: π1's three (the vector's, which π1's openings prove) and π2's
-//!   four; flipped calldata bytes, changed roots and payloads and the frame's attacks are rejected
+//!   three; flipped calldata bytes, changed roots and payloads and the frame's attacks are rejected
 //!   (`frame_and_calldata_attacks`). Its gas is the frame transaction's (EIP-8141, EIP-7976's floor; without
 //!   `FRAME_TX_INTRINSIC_COST` and the per-frame costs).
 //! - `dropped_claim_end_to_end`: the same on the reference proof with π2's circuit compiled within one position fewer
@@ -117,7 +117,7 @@ fn real_gas() {
 /// The contract against its frame and its calldata, on the real proof (`data`, its frame declaring `block`): it
 /// rejects a frame of another mode or scheme, swapped payloads, any claim's value, point or out-of-domain answer
 /// changed, a claim missing, a frame index naming a non-PCS frame, a PCS-scheme frame of another mode, calldata one
-/// byte longer or shorter, and every calldata byte flipped at bits 0 and 7; it accepts an eighth claim appended (the frame
+/// byte longer or shorter, and every calldata byte flipped at bits 0 and 7; it accepts a seventh claim appended (the frame
 /// may declare more) and the right index past a frame before it.
 fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8], block: &[PcsClaim]) {
     use leanvm_statement::evm::machine::{Frame, PcsFrame, call};
@@ -131,7 +131,7 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
     let mut f = contract::block(block);
     f.scheme = 0x11;
     assert!(!ok(data, &f), "another scheme");
-    for (i, j) in [(0, 1), (1, 2), (0, 2), (3, 4), (5, 6), (4, 6), (2, 3)] {
+    for (i, j) in [(0, 1), (1, 2), (0, 2), (3, 4), (4, 5), (3, 5), (2, 3)] {
         let mut b = block.to_vec();
         b.swap(i, j);
         assert!(!ok(data, &contract::block(&b)), "payloads {i} and {j} swapped");
@@ -189,7 +189,7 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
     assert!(!ok(data, &contract::block(&block[..block.len() - 1])), "a claim missing");
     let mut b = block.to_vec();
     b.push(block[0].clone());
-    assert!(ok(data, &contract::block(&b)), "an eighth claim appended");
+    assert!(ok(data, &contract::block(&b)), "a seventh claim appended");
     // A frame before the PCS frame: the index byte must name the PCS frame.
     let mut f = contract::block(block);
     f.before = vec![Frame {
@@ -291,7 +291,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     for (step, s) in &proved.timings {
         println!("   {s:>7.2} s  {step}");
     }
-    assert_eq!(claims_hold(&proved, &setup), [true; 4], "the claims hold on the stacks");
+    assert_eq!(claims_hold(&proved, &setup), [true; 3], "the claims hold on the stacks");
     let stream = proved.stream.clone();
     let start = std::time::Instant::now();
     let (reduced, roots, openings) = open(proved, &setup);
@@ -308,7 +308,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     // The openings' sizes, as leanPCS's verifier reads them.
     let bytes = |p: &Vec<u8>| p.len();
     println!(
-        "pi2 openings W, setup, Q (identity, pushes): {:?} bytes",
+        "pi2 openings W, setup, Q: {:?} bytes",
         openings.proofs.iter().map(bytes).collect::<Vec<_>>()
     );
     assert_eq!(
@@ -316,10 +316,10 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         Ok(())
     );
 
-    // The contract: π1's three claims (the vector's, which π1's openings prove) and π2's four (the proof's
+    // The contract: π1's three claims (the vector's, which π1's openings prove) and π2's three (the proof's
     // commitments, its reduction's claims), declared exactly, in order, in its frame of PCS claims.
     let recorded = record_verifier(&spec);
-    // The frame: π1's claims (payloads 0, 1, 2), then π2's four. The contract encodes those at `payloads` from π2's
+    // The frame: π1's claims (payloads 0, 1, 2), then π2's three. The contract encodes those at `payloads` from π2's
     // public data and its reduction; it reads the others (π1's claims hashed in the circuit) as public words.
     let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots, &setup.root(), setup.ood());
     let block: Vec<PcsClaim> = pi1_claims.iter().chain(&pi2_claims).cloned().collect();
@@ -423,14 +423,14 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 hex(&primitives::hash::hash(&code)),
             ],
             [
-                "d243bd3ead80fd462427ba042d12e1ab6dfd149d3d7cf6cb68316cdc4baa2224",
+                "7da573673e92d6d39515bd2ef088136be11b10ca904869c3181b4111828502d0",
                 "45d33c65709996fadbd5d6d7353142715fa85dffe54246fc2ac5804fae8c4191183a0185aac288f1",
-                "b21b1f615f2353f10c696f6d85e72ea28e5ad68ed6bec9528083bcaea177251dd4b46b0c696d5d85",
-                "68af3fe79c01d00141c893e3dfbc4f01c1691e143021a6b88e41bd158b334b7e",
-                "6666e535af2ae89bfb62b80fec94b4ec78f030f61b0806d3399371f6e8ef7783",
+                "ba8696f750f47fadff32048ebe27aaa5ba7b7fe471530df4e0dfc6de59449cb6f1b953fc8ca90858",
+                "50f4638c9f716bf545dc4c23c18a53edd8adccb49beba3bfe1bd91f848d8e9c5",
+                "43a4137ca30b466bf92b9aa2b1a883adc71fdc84e7d4bad7fd0b2fd0818c281a",
             ],
             "π2's proof and contract at the reference"
         );
-        assert_eq!((execution, alone.total, with.total), (34_345, 43_809, 67_936), "π2's gas at the reference");
+        assert_eq!((execution, alone.total, with.total), (32_747, 42_211, 64_376), "π2's gas at the reference");
     }
 }
