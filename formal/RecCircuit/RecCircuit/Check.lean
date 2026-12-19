@@ -371,6 +371,15 @@ def packIs (packOf : Array (Option ℕ)) (u : ℕ) (bits : List (ℕ × ℕ)) : 
   | some t => t < c.st.packs.size && (c.st.packs.getD t default).out == u && (c.st.packs.getD t default).bits == bits
   | none => false
 
+/-- `u` is the output of a packing of ones at exactly the set bits of the word `k` (rows of 8, π2v8: a `K` constant
+`c ∉ {0, 1}` is `Σ_(e ∈ bits c) x^e`, `compile::konst`). -/
+def packedOnes (packOf : Array (Option ℕ)) (u : ℕ) (k : UInt64) : Bool :=
+  match packOf.getD u none with
+  | some t => t < c.st.packs.size && (c.st.packs.getD t default).out == u &&
+      (c.st.packs.getD t default).bits.map (·.1) == (List.range 64).filter (fun e => k.toNat.testBit e) &&
+      (c.st.packs.getD t default).bits.all (fun b => c.ctx.constOk b.2 1)
+  | none => false
+
 def streamBit (i : ℕ) : ℕ := (c.bitSelf.getD i none).getD NONE
 
 def limbsOf (id : ℕ) : Array ℕ := (c.limbs.getD id none).getD #[]
@@ -430,7 +439,9 @@ def nodeOk (X : Ctx) (iv : List UInt8) (packOf : Array (Option ℕ)) (id : ℕ) 
   let sb := c.streamBit
   match c.nodes.getD id default with
   | .const c0 c1 c2 =>
-    l.size == 3 && X.constOk (L 0) (F64.ofU64 c0) && X.constOk (L 1) (F64.ofU64 c1) && X.constOk (L 2) (F64.ofU64 c2)
+    l.size == 3 && (X.constOk (L 0) (F64.ofU64 c0) || c.packedOnes packOf (L 0) c0) &&
+      (X.constOk (L 1) (F64.ofU64 c1) || c.packedOnes packOf (L 1) c1) &&
+      (X.constOk (L 2) (F64.ofU64 c2) || c.packedOnes packOf (L 2) c2)
   | .statement k =>
     k < 4 && l.size == 3 && L 0 == c.statementLimb.getD k NONE && X.constOk (L 1) 0 && X.constOk (L 2) 0
   | .input off len =>

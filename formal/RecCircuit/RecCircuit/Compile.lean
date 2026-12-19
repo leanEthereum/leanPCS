@@ -196,6 +196,16 @@ def freeElement (l : Array Val) (id : ℕ) (message : Array Bit) :
   portOf sum .zero
   return (message, (id, bits, packed, sum))
 
+/-- A constant word (`compile::konst`): in rows of 8 (π2v8: no setup constant) a zero or a one is `fresh`, any other word
+the packing of ones at its set bits; in rows of 16, `fresh` (`κ`). -/
+def konst (c : UInt64) : BM Val := do
+  if (← width) == 8 && 1 < c then
+    let mut bits : List (ℕ × Val) := []
+    for e in [0:64] do
+      if c.toNat.testBit e then bits := bits ++ [(e, ← fresh 1)]
+    pack bits
+  else fresh (F64.ofU64 c)
+
 /-- **π2's circuit for `r` in D16v** (`compile(recorded, 4, D16::new, ·)`). -/
 def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := do
   let streamLen := r.graph.streamLen
@@ -296,9 +306,9 @@ def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := 
       let node := g.getD id default
       let res : Option (Array Val × Bool) ← match node with
         | .const c0 c1 c2 => do
-          let a ← fresh (F64.ofU64 c0)
-          let b ← fresh (F64.ofU64 c1)
-          let c ← fresh (F64.ofU64 c2)
+          let a ← konst c0
+          let b ← konst c1
+          let c ← konst c2
           pure (some (#[a, b, c], true))
         | .statement k => do
           let z1 ← fresh 0
