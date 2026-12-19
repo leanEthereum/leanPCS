@@ -228,8 +228,7 @@ pub fn prove_streaming(
     // 3. Flock on the Keccak-f block, one block a SHA3 row (`flock.rs`), the walked (structured) terminal.
     {
         let log_n = leanvm_statement::layout::KECCAK_R1CS_LOG_SIZE + trace.heights[leanvm_statement::layout::OP_SHA3];
-        let out = super::flock::prove(&mut writer, &flock, config.variant, log_n, eq_first)?;
-        drop(flock);
+        let out = super::flock::prove(&mut writer, flock, config.variant, log_n, eq_first)?;
         report.notes.push(format!("Flock's zerocheck and lincheck: {:.3} s", out.reduction_secs));
         for (stage, secs) in std::mem::take(&mut *flock::zerocheck::skip::STAGES.lock().expect("the stages")) {
             report.notes.push(format!("  the skip's zerocheck, {stage}: {secs:.3} s"));

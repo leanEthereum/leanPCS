@@ -54,7 +54,7 @@
 //! The input lanes are free: binding them (and reading the outputs) is the embedding's job, through the port quads.
 
 use crate::slice::SliceClaim;
-use crate::witness::{drive_witness_packed_and_lincheck, packed_bytes};
+use crate::witness::{drive_witness_packed_and_lincheck, lincheck_stripe as stripe_from_z, packed_bytes};
 use primitives::field::F192;
 
 /// Block dimension: one Keccak-f occupies `2^K_LOG = 131,072` z slots.
@@ -258,9 +258,25 @@ pub fn generate_witness_with_ab_packed_and_lincheck(
     inputs: &[[u64; LANES]],
     n_blocks_log: usize,
 ) -> (Vec<u64>, Vec<u64>, Vec<u64>, Vec<u8>) {
-    drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, |input, z, a, b| {
+    drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, true, |input, z, a, b| {
         build_block_witness(input, z, a, b)
     })
+}
+
+/// [`generate_witness_with_ab_packed_and_lincheck`] without the lincheck stripe (its fourth table empty): the stripe is
+/// made from `z` once the zerocheck is done ([`lincheck_stripe`]), so that the two are not held at once (this
+/// repository's addition).
+pub fn generate_witness_with_ab_packed(inputs: &[[u64; LANES]], n_blocks_log: usize) -> (Vec<u64>, Vec<u64>, Vec<u64>) {
+    let (z, a, b, _) =
+        drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, false, |input, z, a, b| {
+            build_block_witness(input, z, a, b)
+        });
+    (z, a, b)
+}
+
+/// The lincheck stripe of [`generate_witness_with_ab_packed_and_lincheck`], from its packed `z`.
+pub fn lincheck_stripe(z: &[u64], n_blocks_log: usize) -> Vec<u8> {
+    stripe_from_z(z, n_blocks_log, K_LOG)
 }
 
 /// A block's input lanes (the `C` words of its quads), from its `WORDS` packed words.
@@ -508,7 +524,22 @@ impl KeccakSetup {
         z_packed_lincheck: &[u8],
         ps: &mut crate::transcript::ProverState,
     ) -> SliceClaim {
-        let zc = {
+        let zc = self.prove_zerocheck_skip(k, eq, z_packed, a_packed_words, b_packed_words, ps);
+        self.prove_lincheck_skip(k, &zc, z_packed_lincheck, ps)
+    }
+
+    /// The zerocheck of [`Self::prove_reduction_skip`] (this repository's split: the caller may free `a`, `b` and make
+    /// the lincheck stripe before [`Self::prove_lincheck_skip`]).
+    pub fn prove_zerocheck_skip(
+        &self,
+        k: usize,
+        eq: crate::zerocheck::skip::EqPoint,
+        z_packed: &[u64],
+        a_packed_words: &[u64],
+        b_packed_words: &[u64],
+        ps: &mut crate::transcript::ProverState,
+    ) -> crate::zerocheck::ZerocheckClaim {
+        {
             let _span = tracing::info_span!("Zerocheck").entered();
             let packed_len = 1usize << (self.m() - 6);
             assert_eq!(z_packed.len(), packed_len, "wrong packed witness length");
@@ -528,7 +559,17 @@ impl KeccakSetup {
                 &padding,
                 ps,
             )
-        };
+        }
+    }
+
+    /// The lincheck of [`Self::prove_reduction_skip`], after [`Self::prove_zerocheck_skip`]'s claim `zc`.
+    pub fn prove_lincheck_skip(
+        &self,
+        k: usize,
+        zc: &crate::zerocheck::ZerocheckClaim,
+        z_packed_lincheck: &[u8],
+        ps: &mut crate::transcript::ProverState,
+    ) -> SliceClaim {
         let _span = tracing::info_span!("Lincheck").entered();
         assert_eq!(
             z_packed_lincheck.len(),
