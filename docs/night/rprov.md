@@ -24,7 +24,8 @@ three warm passes (median), runs interleaved with the base (`night-opt`, `468989
 | live peak (bytes allocated, the counting allocator) | 11.6 GB | 9.5 GB |
 
 The AVX2 baseline had not been measured before: **4.98 s and 15.8 GB** (h3, AVX-512: 2.29 s). With round 1 on AVX2
-(§2.5, measured against `b0d28f44` alone): a further −0.04 s.
+(§2.5, `677f353c`): round 1 a further −0.04 s; one run of three warm passes 4.74 / 4.85 s (π1 1.71 s), warm peak RSS
+10.8 GB, against the base's 4.98 s and 15.8 GB in the run before it.
 
 ### 1.1 AVX-512 (h3)
 
