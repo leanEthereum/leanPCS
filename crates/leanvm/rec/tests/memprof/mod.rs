@@ -109,6 +109,9 @@ pub fn mmap_big_from_env() {
     if let Some(mib) = std::env::var("PIPELINE_MMAP_BIG").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&m| m > 0) {
         MMAP_FROM.store(mib << 20, Ordering::Relaxed);
     }
+    if let Some(gb) = std::env::var("PIPELINE_MMAP_CAP").ok().and_then(|v| v.parse::<f64>().ok()) {
+        CAP.store((gb * 1e9) as usize, Ordering::Relaxed);
+    }
 }
 
 fn mapped(layout: Layout) -> bool {
@@ -117,6 +120,61 @@ fn mapped(layout: Layout) -> bool {
 
 /// The live mappings of `map`, by address (few: the big allocations).
 static MAPS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+/// Freed mappings kept for an allocation of the same size (`PIPELINE_MMAP_CAP`, GB: the live mappings and these kept
+/// ones together at most that much), oldest first: `(size, address)`.
+static CACHE: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
+static CAP: AtomicUsize = AtomicUsize::new(0);
+static MAPPED_LIVE: AtomicUsize = AtomicUsize::new(0);
+static CACHED: AtomicUsize = AtomicUsize::new(0);
+
+fn unmap(ptr: usize, size: usize) {
+    // SAFETY: a mapping of `map`, of this size, no longer in use.
+    unsafe { libc::munmap(ptr as *mut libc::c_void, size) };
+}
+
+/// A mapping of `size` bytes: a kept one of that size if there is one, else a new one, older kept ones unmapped first
+/// while the cap would be passed.
+fn take(size: usize, zeroed: bool) -> *mut u8 {
+    let cap = CAP.load(Ordering::Relaxed);
+    if cap > 0 {
+        let mut cache = CACHE.lock().unwrap();
+        if let Some(i) = cache.iter().position(|&(s, _)| s == size) {
+            let (_, p) = cache.remove(i);
+            CACHED.fetch_sub(size, Ordering::Relaxed);
+            drop(cache);
+            if zeroed {
+                // SAFETY: the mapping, `size` bytes.
+                unsafe { std::ptr::write_bytes(p as *mut u8, 0, size) };
+            }
+            MAPPED_LIVE.fetch_add(size, Ordering::Relaxed);
+            MAPS.lock().unwrap().push(p);
+            return p as *mut u8;
+        }
+        while !cache.is_empty() && MAPPED_LIVE.load(Ordering::Relaxed) + CACHED.load(Ordering::Relaxed) + size > cap {
+            let (s, p) = cache.remove(0);
+            CACHED.fetch_sub(s, Ordering::Relaxed);
+            unmap(p, s);
+        }
+    }
+    let p = unsafe { map(size, zeroed) };
+    if !p.is_null() {
+        MAPPED_LIVE.fetch_add(size, Ordering::Relaxed);
+    }
+    p
+}
+
+/// Gives a mapping back: kept for its size if the cap allows, else unmapped.
+fn give(ptr: *mut u8, size: usize) {
+    MAPPED_LIVE.fetch_sub(size, Ordering::Relaxed);
+    let cap = CAP.load(Ordering::Relaxed);
+    if cap > 0 && MAPPED_LIVE.load(Ordering::Relaxed) + CACHED.load(Ordering::Relaxed) + size <= cap {
+        CACHE.lock().unwrap().push((size, ptr as usize));
+        CACHED.fetch_add(size, Ordering::Relaxed);
+    } else {
+        unmap(ptr as usize, size);
+    }
+}
 
 fn take_map(ptr: *mut u8) -> bool {
     let mut maps = MAPS.lock().unwrap();
@@ -154,7 +212,7 @@ unsafe fn map(size: usize, zeroed: bool) -> *mut u8 {
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let p = if mapped(layout) {
-            unsafe { map(layout.size(), false) }
+            take(layout.size(), false)
         } else {
             unsafe { allocator::Jemalloc.alloc(layout) }
         };
@@ -163,7 +221,7 @@ unsafe impl GlobalAlloc for Counting {
     }
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         let p = if mapped(layout) {
-            unsafe { map(layout.size(), true) }
+            take(layout.size(), true)
         } else {
             unsafe { allocator::Jemalloc.alloc_zeroed(layout) }
         };
@@ -173,8 +231,7 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         on_free(ptr, layout.size());
         if layout.size() >= 1 << 20 && take_map(ptr) {
-            // SAFETY: mapped by `map` with this size.
-            unsafe { libc::munmap(ptr.cast(), layout.size()) };
+            give(ptr, layout.size());
         } else {
             unsafe { allocator::Jemalloc.dealloc(ptr, layout) }
         }

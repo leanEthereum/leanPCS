@@ -23,7 +23,7 @@ use std::sync::Mutex;
 /// checked by `lean_pcs_verifier`.
 pub mod lean_pcs;
 
-use whir::whir::{KeptCodeword, LaneTensor, Low, commit_tree_skipping_into, eq_bits};
+use whir::whir::{KeptCodeword, LaneTensor, Low, eq_bits};
 use primitives::field::{F64, F192};
 use primitives::multilinear::mle_eval_par;
 
@@ -166,6 +166,7 @@ fn commit_flagged(
     keep_codeword: bool,
     zero: Vec<bool>,
     scratch: &mut Vec<F64>,
+    parts: usize,
 ) -> Commitment {
     let (root, tree, codeword) = if keep_codeword {
         let (commitment, codeword, tree) =
@@ -174,8 +175,15 @@ fn commit_flagged(
     } else {
         // The encoding buffer, one replica of the codeword with its compact lanes compact: `scratch`, or memory
         // mapped by the workers (`commit_tree_skipping_in`).
-        let (commitment, tree) =
-            commit_tree_skipping_into::<Shake320>(words, n, LANE_FOLD, LOG_INV_RATE, &zero, scratch);
+        let (commitment, tree) = whir::whir::commit_tree_skipping_into_parts::<Shake320>(
+            words,
+            n,
+            LANE_FOLD,
+            LOG_INV_RATE,
+            &zero,
+            scratch,
+            parts,
+        );
         (commitment.root, tree, None)
     };
     // The answer from the committed lanes' products with the point's low weight, which the openings reuse.
@@ -422,7 +430,7 @@ fn commit_trimmed(mut words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F6
     // The allocation past them returned (the allocator shrinks a large one in place), for the memory to come.
     words.shrink_to_fit();
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch),
+        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch, 1),
         words: Words::Vec(words),
     }
 }
@@ -433,7 +441,7 @@ fn commit_fresh_with(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F
     let n = words.len().trailing_zeros() as usize;
     let zero = zero_lanes(&words, 1usize << (n - LANE_FOLD));
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch),
+        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch, 1),
         words: Words::Fresh(words),
     }
 }

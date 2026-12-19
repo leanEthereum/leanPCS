@@ -507,6 +507,21 @@ pub fn commit_tree_skipping_into<H: TreeHash>(
     zero: &[bool],
     work: &mut Vec<F64>,
 ) -> (Commitment<H>, Vec<H::Digest>) {
+    commit_tree_skipping_into_parts(message, log_n, log_batch_size, log_inv_rate, zero, work, 1)
+}
+
+/// [`commit_tree_skipping_into`], each replica encoded in `parts` parts of its tiles when `parts > 1` and the shape
+/// allows it (`AdditiveNttF64::encode_two_sweep_blocks_in_parts`): a `parts`-th of the work buffer. The same root and
+/// tree. [Added here.]
+pub fn commit_tree_skipping_into_parts<H: TreeHash>(
+    message: &[F64],
+    log_n: usize,
+    log_batch_size: usize,
+    log_inv_rate: usize,
+    zero: &[bool],
+    work: &mut Vec<F64>,
+    parts: usize,
+) -> (Commitment<H>, Vec<H::Digest>) {
     let (n_lanes, log_rows) = lane_shape(message, log_n, log_batch_size, log_inv_rate);
     let Some(blocks) = nonzero_blocks(message, log_rows, zero) else {
         return commit_tree_into(message, log_n, log_batch_size, log_inv_rate, work);
@@ -523,6 +538,15 @@ pub fn commit_tree_skipping_into<H: TreeHash>(
     .in_scope(|| {
         let on_rows = |row: usize, rows: &[F64]| spread.absorb(&tree, row, rows);
         let ntt = AdditiveNttF64::standard(k_code);
+        // In parts: a `parts`-th of a replica's buffer, `parts` first sweeps a replica. [Added here.]
+        if parts > 1
+            && let Some(words) = AdditiveNttF64::part_words(blocks.len(), log_rows, parts)
+        {
+            *work = work_buffer(std::mem::take(work), words);
+            if ntt.encode_two_sweep_blocks_in_parts(work, &spread.slices, log_inv_rate, parts, &on_rows) {
+                return true;
+            }
+        }
         // The nonzero blocks' compact lanes kept compact between the sweeps.
         if let Some(compact) = ntt.compact_lanes(&spread.slices, log_inv_rate) {
             *work = work_buffer(std::mem::take(work), compact.replica_len);
@@ -697,13 +721,25 @@ thread_local! {
     pub(crate) static LEAN_LIGERO_BYTES_OVERRIDE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
-/// [`LEAN_LIGERO_BYTES`], or (in tests) the knob's value on this thread.
+/// The process's threshold in place of [`LEAN_LIGERO_BYTES`] once set ([`set_lean_ligero_bytes`]; 0: unset).
+static LEAN_LIGERO_BYTES_SET: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Deeper levels' codewords of at least `bytes` are not kept by any opening from now on (their queried rows encoded
+/// again): a prover trading time for memory (π2's `Memory::Low`). The same proofs. [Added here.]
+pub fn set_lean_ligero_bytes(bytes: usize) {
+    LEAN_LIGERO_BYTES_SET.store(bytes.max(1), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// [`LEAN_LIGERO_BYTES`], or the process's ([`set_lean_ligero_bytes`]), or (in tests) the knob's value on this thread.
 fn lean_ligero_bytes() -> usize {
     #[cfg(test)]
     if let Some(bytes) = LEAN_LIGERO_BYTES_OVERRIDE.get() {
         return bytes;
     }
-    LEAN_LIGERO_BYTES
+    match LEAN_LIGERO_BYTES_SET.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => LEAN_LIGERO_BYTES,
+        set => set,
+    }
 }
 
 /// An experiment's knob (temporary).

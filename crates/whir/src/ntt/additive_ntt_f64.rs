@@ -1046,6 +1046,79 @@ impl AdditiveNttF64 {
         )
     }
 
+    /// [`Self::encode_two_sweep_blocks_with`] in `parts` parts of each replica's tiles: for each replica and part,
+    /// the first sweep reads the whole message and keeps that part's tiles alone (as
+    /// [`Self::encoded_rows_two_sweep_blocks`] keeps its wanted ones), in `kept` (at least a part of a replica:
+    /// [`Self::part_words`]), and the second sweep finishes and hands on those tiles. The same rows to `on_rows` as
+    /// the whole encode, in a `parts`-th of its work buffer, for `parts` first sweeps a replica. Returns false, having
+    /// done nothing, for a shape two sweeps do not cover, one with no first sweep, or `parts` not dividing its tiles.
+    /// [Added here.]
+    pub fn encode_two_sweep_blocks_in_parts(
+        &self,
+        kept: &mut [F64],
+        blocks: &[&[F64]],
+        log_inv_rate: usize,
+        parts: usize,
+        on_rows: &RowSink<'_>,
+    ) -> bool {
+        let n = blocks.len();
+        let source = Source::Blocks(blocks);
+        let msg_len = source.len();
+        if n == 0 || parts == 0 || !msg_len.is_multiple_of(n) {
+            return false;
+        }
+        let log_rows = log2_strict_usize(msg_len / n);
+        assert_eq!(
+            log_rows + log_inv_rate,
+            self.log_domain_size(),
+            "the codeword's own transform"
+        );
+        let Some(plan) = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true) else {
+            return false;
+        };
+        let (g, t) = (plan.g, plan.t);
+        if g == 0 || !(1usize << g).is_multiple_of(parts) {
+            return false;
+        }
+        let per_part = (1usize << g) / parts;
+        let tile_words = plan.tile_words();
+        assert!(kept.len() >= per_part * tile_words, "a part of a replica");
+        let msg_at = |task: usize| source.at_task(&plan, task);
+        for r in 0..1usize << log_inv_rate {
+            let replica = self.replica(log_inv_rate, r);
+            for p in 0..parts {
+                let tiles: Vec<usize> = (p * per_part..(p + 1) * per_part).collect();
+                let kept_ptr = parallel::SendPtr(kept.as_mut_ptr());
+                let wanted = [tiles.clone()];
+                self.two_sweep_gathered(&plan, &[&replica], Some(&wanted), None, msg_at, |task, _, buf, _| {
+                    for (k, &tile) in tiles.iter().enumerate() {
+                        let src = &buf[tile * plan.width..][..plan.width];
+                        // SAFETY: each (task, kept tile) alone writes these words of `kept`.
+                        unsafe { kept_ptr.slice(k * tile_words + plan.in_tile(task), plan.width) }.copy_from_slice(src);
+                    }
+                });
+                let kept = &kept[..];
+                parallel::for_each(per_part, |k| {
+                    let tile = p * per_part + k;
+                    with_scratch(tile_words, |buf| {
+                        plan.fill_tile(buf, &kept[k * tile_words..], 1 << t);
+                        replica.run_layers(buf, log_rows, n, g, log_rows, g, tile);
+                        on_rows((r << log_rows) + (tile << t), buf);
+                    })
+                });
+            }
+        }
+        true
+    }
+
+    /// The words of `kept` [`Self::encode_two_sweep_blocks_in_parts`] needs for `n` lanes of `2^log_rows` words in
+    /// `parts` parts, if that shape takes two sweeps. [Added here.]
+    pub fn part_words(n: usize, log_rows: usize, parts: usize) -> Option<usize> {
+        let plan = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true)?;
+        (plan.g > 0 && parts > 0 && (1usize << plan.g).is_multiple_of(parts))
+            .then(|| ((1usize << plan.g) / parts) * plan.tile_words())
+    }
+
     /// The lanes of the lane-major message whose block `b` is `blocks[b]` (`2^d` words each) that a two-sweep encode
     /// at log inverse rate `log_inv_rate` may keep compact between its sweeps: a lane zero but at the rows `i 2^t + x`
     /// (`2^t` the plan's tile rows, `x < 2^t`) with `i` a multiple of `2^k`, `k >= 2`, whose first sweep makes the

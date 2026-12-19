@@ -72,6 +72,11 @@ fn trace_to_recursion() {
         // The low-memory provers unless `PIPELINE_FAST` (π1's `C1` codeword and π2's `Q` codeword encoded again for
         // their openings, no stack kept between proofs: `docs/night/rprov.md`).
         let fast = std::env::var_os("PIPELINE_FAST").is_some();
+        // Low memory: the openings' deeper codewords from `PIPELINE_LIGERO_MB` MiB on encoded again (default 1024, as
+        // leanVM's WHIR keeps them).
+        if let Some(mb) = std::env::var("PIPELINE_LIGERO_MB").ok().and_then(|v| v.parse::<usize>().ok()) {
+            whir::whir::set_lean_ligero_bytes(mb << 20);
+        }
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
         memprof::mmap_big_from_env();
         if tracing {
@@ -213,6 +218,10 @@ fn trace_to_recursion() {
                 let _ = done_tx.send(());
                 (proof, streamed, pi1_done, prover2.join().expect("no panic"))
             });
+            // With `PIPELINE_PURGE`, jemalloc's freed pages returned after each proof, inside its time.
+            if std::env::var_os("PIPELINE_PURGE").is_some() {
+                allocator::release();
+            }
             let total = started.elapsed().as_secs_f64();
             if pass == 0 || pass == repeat {
                 for (name, peak, live, rss) in peaks.lock().unwrap().iter() {

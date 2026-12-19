@@ -57,6 +57,11 @@ pub fn extension_offset(log_n: usize) -> F64 {
     beta()[log_n + 1]
 }
 
+/// The parts `Memory::Low` encodes each replica of `Q`'s codeword in (`RPROV_Q_PARTS`, default 2).
+fn quotient_parts() -> usize {
+    std::env::var("RPROV_Q_PARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
+}
+
 /// What the prover keeps between its steps: the same proofs either way (`docs/night/rprov.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Memory {
@@ -1319,7 +1324,11 @@ fn prove_inner(
     // With `Memory::Fast`, kept with its codeword (its 48 lanes not all zero twice, 3.2 GB at `2^24` positions) until
     // its openings, which read the rows their first queries open from it rather than encode them again.
     let quotient = stack;
-    let quotient_committed = pcs_claim::lean_pcs::commit_words(&quotient, qv, setup.memory == Memory::Fast);
+    let quotient_committed = match setup.memory {
+        Memory::Fast => pcs_claim::lean_pcs::commit_words(&quotient, qv, true),
+        // A replica's tiles in parts: a part of a replica's buffer at once (0.8 GB at `2^24` positions and 2 parts).
+        Memory::Low => pcs_claim::lean_pcs::commit_words_in_parts(&quotient, qv, quotient_parts()),
+    };
     writer.send_root(&quotient_committed.root);
     writer.send(E::from(quotient_committed.ood));
     let t = F192::from(writer.sample());
