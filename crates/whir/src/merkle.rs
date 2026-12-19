@@ -102,8 +102,18 @@ pub fn set_trim_levels(k: usize) {
     TRIM_LEVELS.store(k, Ordering::Relaxed);
 }
 
+#[cfg(test)]
+thread_local! {
+    /// In tests, the trim of the trees this thread starts building, in place of the process-wide knob, so that a test
+    /// of trimmed trees does not trim the trees of the tests running beside it.
+    static TEST_TRIM: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
 /// The levels a tree of `num_leaves` leaves built now leaves out.
 fn trim_for(num_leaves: usize) -> usize {
+    #[cfg(test)]
+    let k = TEST_TRIM.get().unwrap_or_else(|| TRIM_LEVELS.load(Ordering::Relaxed));
+    #[cfg(not(test))]
     let k = TRIM_LEVELS.load(Ordering::Relaxed);
     if k == 0 || num_leaves < TRIM_FROM_LEAVES {
         0
@@ -791,10 +801,11 @@ mod tests {
         };
         let whole = build(false, 1 << 6);
         for (k, block) in [(1usize, 64usize), (3, 64), (4, 64), (6, 64), (4, 1), (6, 4), (8, 64), (8, 2)] {
-            set_trim_levels(k);
+            // This thread's trim (`TEST_TRIM`), not the process-wide knob that the tests beside this one read.
+            TEST_TRIM.set(Some(k));
             let lean = build(true, block);
             let lean_without = without_leaves(|| build(false, block));
-            set_trim_levels(0);
+            TEST_TRIM.set(None);
             assert_eq!(lean, lean_without, "k = {k}, block {block}");
             assert_eq!(trimmed_levels(lean.len(), num_leaves), k);
             let start = 2 * num_leaves - ((2 * num_leaves) >> k);
