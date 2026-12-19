@@ -209,3 +209,17 @@ fn the_backward_walk_is_the_transpose() {
     let batched = marginal_walk(alpha, &u);
     assert_eq!(dot(&batched, &w), dot(&u, &a) + alpha * dot(&u, &b));
 }
+
+/// The lincheck stripe made later from `z` (`lincheck_stripe`) is the one the witness generator makes with it, and the
+/// generator without it makes the same `z`, `a`, `b` (this repository's addition).
+#[test]
+fn the_stripe_from_z_is_the_generators() {
+    for n_blocks_log in [0usize, 2, 3, 4] {
+        let inputs: Vec<[u64; 25]> = (0..(1usize << n_blocks_log) - usize::from(n_blocks_log > 1))
+            .map(|i| std::array::from_fn(|l| (i as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ l as u64))
+            .collect();
+        let (z, a, b, stripe) = flock::keccak::generate_witness_with_ab_packed_and_lincheck(&inputs, n_blocks_log);
+        assert_eq!(flock::keccak::lincheck_stripe(&z, n_blocks_log), stripe, "2^{n_blocks_log} blocks");
+        assert_eq!(flock::keccak::generate_witness_with_ab_packed(&inputs, n_blocks_log), (z, a, b));
+    }
+}

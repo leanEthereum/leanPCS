@@ -346,3 +346,28 @@ fn inconsistent_claims_are_rejected() {
     words.point.resize(256, words.point[0]);
     assert!(std::panic::catch_unwind(|| PcsClaim::of_words(&words)).is_err(), "n is one byte");
 }
+
+/// A commitment encoded in parts of each replica's tiles is the commitment, and its openings the same proofs (this
+/// repository's addition), with empty slots as π2's `Q` has.
+#[test]
+fn commitments_in_parts_are_the_commitment() {
+    for n in [20usize, 22] {
+        let lane = 1usize << (n - LANE_FOLD);
+        let mut full = words(n, 64, 7 + n as u64);
+        for slot in [3usize, 7, 11, 15] {
+            full[4 * slot * lane..4 * (slot + 1) * lane].fill(F64::ZERO);
+        }
+        let point = point(n, 40);
+        let whole_commitment = commit_words(&full, n, false);
+        let claim = whole_commitment.claim(point.clone(), evaluate(&full, &point));
+        let want = open(&full, &whole_commitment, &claim, crate::Codeword::Free);
+        for parts in [2usize, 4] {
+            let parted = commit_words_in_parts(&full, n, parts);
+            assert!(
+                parted.root == whole_commitment.root && parted.ood == whole_commitment.ood,
+                "n = {n}, {parts} parts: the same root and answer"
+            );
+            assert_eq!(open(&full, &parted, &claim, crate::Codeword::Free), want, "n = {n}, {parts} parts");
+        }
+    }
+}

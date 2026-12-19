@@ -249,7 +249,27 @@ pub fn commit_words(words: &[F64], n: usize, keep_codeword: bool) -> Commitment 
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole leading lanes of the 2^n words"
     );
-    let mut commitment = crate::commit_flagged(words, n, keep_codeword, zero_lanes(words, lane), &mut Vec::new());
+    // The tree built without its leaf digests, which `release_leaves` drops anyway (`whir::merkle::without_leaves`).
+    let zero = zero_lanes(words, lane);
+    let mut commitment =
+        whir::merkle::without_leaves(|| crate::commit_flagged(words, n, keep_codeword, zero, &mut Vec::new(), 1));
+    crate::release_leaves(&mut commitment);
+    commitment
+}
+
+/// [`commit_words`] without the codeword, each replica encoded in `parts` parts of its tiles (a `parts`-th of a
+/// replica's buffer, `parts` first sweeps a replica; `whir::whir::commit_tree_skipping_into_parts`): the same
+/// commitment.
+pub fn commit_words_in_parts(words: &[F64], n: usize, parts: usize) -> Commitment {
+    check_vars(n);
+    let lane = 1usize << (n - LANE_FOLD);
+    assert!(
+        !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
+        "whole leading lanes of the 2^n words"
+    );
+    let zero = zero_lanes(words, lane);
+    let mut commitment =
+        whir::merkle::without_leaves(|| crate::commit_flagged(words, n, false, zero, &mut Vec::new(), parts));
     crate::release_leaves(&mut commitment);
     commitment
 }

@@ -57,6 +57,23 @@ pub fn extension_offset(log_n: usize) -> F64 {
     beta()[log_n + 1]
 }
 
+/// The parts `Memory::Low` encodes each replica of `Q`'s codeword in (`RPROV_Q_PARTS`, default 2).
+fn quotient_parts() -> usize {
+    std::env::var("RPROV_Q_PARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
+}
+
+/// What the prover keeps between its steps: the same proofs either way (`docs/night/rprov.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Memory {
+    /// `Q`'s codeword kept from its commitment to its openings (3.2 GB at `2^24` positions), whose level-0 rows are
+    /// read from it, and `Q`'s stack kept between proofs (`Setup::spare`, 2.1 GB).
+    Fast,
+    /// `Q` committed one replica at a time (its tree kept, a replica's buffer meanwhile), its openings' level-0 rows
+    /// encoded again, no stack kept between proofs, and `σ`, `κ` on the extension coset made again each proof (0.54 GB
+    /// less kept): the prover's live peak 9.5 → 6.3 GB, +0.3 s on AVX2 (h2).
+    Low,
+}
+
 /// The setup: `σ` and `κ` on the prover's extension coset `D` ([`extension_offset`]; fixed by the circuit, so
 /// computed once here, not per proof), and the committed stack of their `B` coefficients (`κ`'s, then `κ + σ`'s).
 pub struct Setup {
@@ -71,11 +88,19 @@ pub struct Setup {
     /// every word of it but the zero slots' is written again, so only those are zeroed (`16 N` words, 2.1 GB at `2^24`
     /// positions, kept between proofs).
     spare: Mutex<Vec<F64>>,
+    /// What the proofs keep.
+    pub memory: Memory,
 }
 
 impl Setup {
-    /// The setup of `circuit`, which must be valid ([`Circuit::validate`]: `Spec::of` checks it, once a circuit).
+    /// The setup of `circuit`, which must be valid ([`Circuit::validate`]: `Spec::of` checks it, once a circuit), for
+    /// [`Memory::Fast`] proofs.
     pub fn new(circuit: &Circuit) -> Self {
+        Self::with_memory(circuit, Memory::Fast)
+    }
+
+    /// [`Self::new`], for proofs keeping what `memory` says.
+    pub fn with_memory(circuit: &Circuit, memory: Memory) -> Self {
         let (m, n) = (circuit.log_n, circuit.n());
         let sigma_on_v: Vec<F64> = parallel::map_collect(n, |i| point(circuit.sigma[i] as usize));
         let sigma = ntt::coefficients_cols_of(&[&sigma_on_v], F64::ZERO).pop().expect("one column");
@@ -87,16 +112,20 @@ impl Setup {
         let mut words = kb;
         words.extend(sb.iter().zip(&words[..n]).map(|(&a, &b)| a + b).collect::<Vec<F64>>());
         drop(sb);
-        // Kept with its codeword: every proof opens it, and reads its first queries' rows from it.
-        let commitment = pcs_claim::lean_pcs::commit_words(&words, stack_vars(m)[2], true);
+        // Its tree alone kept, not its codeword (537 MB at `2^24` positions, for the prover's whole life): every proof's
+        // opening encodes the rows its first queries open again (about 10 ms on AVX2).
+        let commitment = pcs_claim::lean_pcs::commit_words(&words, stack_vars(m)[2], false);
         let offset = extension_offset(m);
+        // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words.
+        let on_d = |novel: &[F64]| if memory == Memory::Fast { on_extension(novel, m, offset) } else { Vec::new() };
         Self {
             sigma_on_v,
-            sigma_on_d: on_extension(&sigma, m, offset),
-            kappa_on_d: on_extension(&kappa, m, offset),
+            sigma_on_d: on_d(&sigma),
+            kappa_on_d: on_d(&kappa),
             words,
             commitment,
             spare: Mutex::new(Vec::new()),
+            memory,
         }
     }
 
@@ -711,7 +740,27 @@ fn quotient_on_extension(
     // One coset `offset + ω_(c N) + V_m = ω_((2 + c) N) + V_m` of `D` at a time: `w`'s, `h`'s and `P`'s values there
     // (one transform of `N` each, from their coefficients, the five in the same dispatches, into buffers the cosets
     // share), then the numerators on it.
-    let polys: [&[F64]; 5] = [w_novel, h_novel[0], h_novel[1], h_novel[2], p_novel];
+    // With `Memory::Low`, `σ`'s and `κ`'s values on each coset too, from their coefficients: the setup's words are
+    // their `B` coefficients `κ_B`, `κ_B + σ_B`, and the subset sums are their own inverse.
+    let sk_again = setup.memory == Memory::Low;
+    let sk_clock = Instant::now();
+    let sk_novel: Vec<Vec<F64>> = if sk_again {
+        let mut cols = ntt::subset_sums_of_cols(&[&setup.words[..n], &setup.words[n..2 * n]]);
+        let kappa_novel = cols.remove(0);
+        let mut sigma_novel = cols.remove(0);
+        const RUN: usize = 1 << 14;
+        parallel::chunks_mut(&mut sigma_novel, RUN, |c, run| {
+            run.iter_mut().zip(&kappa_novel[c * RUN..]).for_each(|(x, &k)| *x += k)
+        });
+        vec![sigma_novel, kappa_novel]
+    } else {
+        Vec::new()
+    };
+    if profile && sk_again {
+        eprintln!("    q: {:7.3} s  σ, κ: coefficients from the setup's words", sk_clock.elapsed().as_secs_f64());
+    }
+    let mut polys: Vec<&[F64]> = vec![w_novel, h_novel[0], h_novel[1], h_novel[2], p_novel];
+    polys.extend(sk_novel.iter().map(|c| &c[..]));
     let mut on_coset: Vec<Vec<F64>> = vec![];
     let (mut transforms, mut numerator) = (0.0, 0.0);
     for coset in 0..2 {
@@ -724,8 +773,14 @@ fn quotient_on_extension(
             let mut buffers: Vec<&mut [F64]> = on_coset.iter_mut().map(|b| &mut b[..]).collect();
             ntt::values_from_cols(&polys, &mut buffers, point(first));
         }
-        let [wd, h0d, h1d, h2d, pd] = &on_coset[..] else {
+        let [wd, h0d, h1d, h2d, pd] = &on_coset[..5] else {
             unreachable!("five columns")
+        };
+        // `σ` and `κ` on the coset, by the index in it.
+        let (sd, kd): (&[F64], &[F64]) = if sk_again {
+            (&on_coset[5], &on_coset[6])
+        } else {
+            (&sd[coset * n..(coset + 1) * n], &kd[coset * n..(coset + 1) * n])
         };
         let hd = [h0d, h1d, h2d];
         transforms += clock.elapsed().as_secs_f64();
@@ -822,7 +877,7 @@ fn quotient_on_extension(
                 let q_p = (p + p_v) * Kx8::splat(zv_inv[coset]);
                 op[8 * j..8 * j + 8].copy_from_slice(&q_p.to_row().0);
                 let d_pull = alpha8 + Ex8::from_k(w) + beta_start + beta_low[j];
-                let d_push = alpha8 + Ex8::from_k(p + Kx8::load(&kd[i..])) + beta8.mul_k(Kx8::load(&sd[i..]));
+                let d_push = alpha8 + Ex8::from_k(p + Kx8::load(&kd[at..])) + beta8.mul_k(Kx8::load(&sd[at..]));
                 let h = Ex8::from_limbs([Kx8::load(&hd[0][at..]), Kx8::load(&hd[1][at..]), Kx8::load(&hd[2][at..])]);
                 // `h d_pull d_push + (1 + 1_S)(d_push + d_pull) + T`.
                 let num = h * d_pull * d_push + (d_push + d_pull).mul_k(one8 + one_s) + t_ports;
@@ -1139,9 +1194,10 @@ fn prove_inner(
     // W: the B coefficients of w.
     let w_novel = ntt::coefficients_cols_of(&[w], F64::ZERO).pop().expect("one column");
     let w_b = b_coefficients(&w_novel);
-    // Kept with its codeword (twice the stack, 256 MB at `2^24` positions), as `Q`: its opening reads the rows its
-    // first queries open from it. The stack is `w_b` itself, its leading lanes.
-    let witness_committed = pcs_claim::lean_pcs::commit_words(&w_b, wv, true);
+    // Its tree alone kept, not its codeword (twice the stack, 268 MB at `2^24` positions, which would stay live until
+    // the openings): its opening encodes the rows its first queries open again. The stack is `w_b` itself, its leading
+    // lanes.
+    let witness_committed = pcs_claim::lean_pcs::commit_words(&w_b, wv, false);
     writer.send_root(&witness_committed.root);
     writer.send(E::from(witness_committed.ood));
     let [alpha, beta_, gamma] = [(); 3].map(|_| F192::from(writer.sample()));
@@ -1155,7 +1211,8 @@ fn prove_inner(
     // `quotient_on_extension`), whatever it holds: `S` is zeroed.
     let mut stack: Vec<F64> = setup.stack(QUOTIENT_SLOTS * n);
     let s_slot = EMPTY_SLOTS[3];
-    stack[s_slot * n..(s_slot + 1) * n].iter_mut().for_each(|x| *x = F64::ZERO);
+    // Zero, its pages returned to the system (they read as zeros, resident only once written).
+    pcs_claim::zero_words(&mut stack[s_slot * n..(s_slot + 1) * n]);
     let run = n.min(1 << 12);
     // The ports' values `F_J` in `Spec::phi`'s order.
     let port_values: Vec<F192> = spec
@@ -1233,7 +1290,8 @@ fn prove_inner(
         // `G`'s slots, which held `h`, zeroed.
         for (h, hh) in [(&mut *h0, &mut *hh0), (&mut *h1, &mut *hh1), (&mut *h2, &mut *hh2)] {
             quotient::poly::mul_x(h, hh);
-            parallel::chunks_mut(h, COPY_RUN, |_, c| c.fill(F64::ZERO));
+            // Zero, its pages returned to the system until the next proof's `h` (0.4 GB less resident at `2^24`).
+            pcs_claim::zero_words(h);
         }
         match cheat {
             Cheat::None => {}
@@ -1259,12 +1317,18 @@ fn prove_inner(
             Cheat::ConstP(c) => p[0] += c,
         }
     }
+    // `w`'s coefficients are not read again: freed before `Q`'s commitment, the proof's peak (134 MB at `2^24`).
+    drop(w_novel);
     lap("q, q_P on the extension coset, their coefficients", &mut timings);
 
-    // Kept with its codeword (twice the stack, 4.3 GB at `2^24` positions) until its opening, which reads the rows its
-    // first queries open from it rather than encode them again.
+    // With `Memory::Fast`, kept with its codeword (its 48 lanes not all zero twice, 3.2 GB at `2^24` positions) until
+    // its openings, which read the rows their first queries open from it rather than encode them again.
     let quotient = stack;
-    let quotient_committed = pcs_claim::lean_pcs::commit_words(&quotient, qv, true);
+    let quotient_committed = match setup.memory {
+        Memory::Fast => pcs_claim::lean_pcs::commit_words(&quotient, qv, true),
+        // A replica's tiles in parts: a part of a replica's buffer at once (0.8 GB at `2^24` positions and 2 parts).
+        Memory::Low => pcs_claim::lean_pcs::commit_words_in_parts(&quotient, qv, quotient_parts()),
+    };
     writer.send_root(&quotient_committed.root);
     writer.send(E::from(quotient_committed.ood));
     let t = F192::from(writer.sample());
@@ -1385,7 +1449,9 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
     let proofs = [pw, ps, pq, pp];
     drop(w_words);
     // Q's stack back to the setup's spare, for the next proof's.
-    if let Ok(mut spare) = setup.spare.lock() {
+    if setup.memory == Memory::Fast
+        && let Ok(mut spare) = setup.spare.lock()
+    {
         *spare = q_words;
     }
     (reduced, roots, Openings { proofs })

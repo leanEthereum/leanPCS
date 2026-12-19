@@ -44,6 +44,7 @@ pub(crate) fn drive_witness_packed_and_lincheck<S: Sync, F>(
     padding: Option<&S>,
     n_blocks_log: usize,
     k_log: usize,
+    with_stripe: bool,
     per_block: F,
 ) -> (Vec<u64>, Vec<u64>, Vec<u64>, Vec<u8>)
 where
@@ -68,7 +69,8 @@ where
     let group_words = group_blocks * u64_per_block;
     let scratch_words = 8 * u64_per_block;
     let [mut z, mut a, mut b] = [(); 3].map(|()| primitives::uninit_vec::<u64>(total_words));
-    let mut z_lincheck = primitives::uninit_vec::<u8>(n_groups * k);
+    // Without the stripe (`with_stripe` false), an empty one: [`lincheck_stripe`] makes it later from `z`.
+    let mut z_lincheck = primitives::uninit_vec::<u8>(if with_stripe { n_groups * k } else { 0 });
     let [z_at, a_at, b_at] = [&mut z, &mut a, &mut b].map(|t| parallel::SendPtr(t.as_mut_ptr().cast::<u64>()));
     let stripe_at = parallel::SendPtr(z_lincheck.as_mut_ptr().cast::<u8>());
 
@@ -108,9 +110,8 @@ where
             }
 
             // Bit-transpose 8 z chunks into the lincheck stripe.
-            for (i, out) in stripe.as_chunks_mut::<64>().0.iter_mut().enumerate() {
-                let rows: [[u8; 8]; 8] = std::array::from_fn(|l| z_grp[l * u64_per_block + i].to_le_bytes());
-                bit_transpose_64bytes(rows.as_flattened().try_into().expect("64 bytes"), out);
+            if with_stripe {
+                stripe_of(z_grp, u64_per_block, stripe);
             }
 
             // SAFETY: the region drops at the end of the task, before anything reads what it copied.
@@ -121,7 +122,9 @@ where
                 stream.copy_uninit(z_at.add(g * group_words), &z_grp[..group_words]);
                 stream.copy_uninit(a_at.add(g * group_words), &a_grp[..group_words]);
                 stream.copy_uninit(b_at.add(g * group_words), &b_grp[..group_words]);
-                stream.copy_uninit(stripe_at.add(g * k), stripe);
+                if with_stripe {
+                    stream.copy_uninit(stripe_at.add(g * k), stripe);
+                }
             }
         },
         |(), ()| (),
@@ -136,4 +139,32 @@ where
             primitives::assume_init_vec(z_lincheck),
         )
     }
+}
+
+/// A group's lincheck stripe from its eight blocks' packed `z` words (`z_grp`, `8 · u64_per_block` words, the absent
+/// blocks' zero): the bit transpose of their words, 64 bytes a word index.
+fn stripe_of(z_grp: &[u64], u64_per_block: usize, stripe: &mut [u8]) {
+    for (i, out) in stripe.as_chunks_mut::<64>().0.iter_mut().enumerate() {
+        let rows: [[u8; 8]; 8] = std::array::from_fn(|l| z_grp[l * u64_per_block + i].to_le_bytes());
+        bit_transpose_64bytes(rows.as_flattened().try_into().expect("64 bytes"), out);
+    }
+}
+
+/// The lincheck stripe [`drive_witness_packed_and_lincheck`] makes, from the packed `z` it returns, made later (this
+/// repository's addition: the stripe need not be held through the zerocheck).
+pub(crate) fn lincheck_stripe(z: &[u64], n_blocks_log: usize, k_log: usize) -> Vec<u8> {
+    let k = 1usize << k_log;
+    let u64_per_block = k / 64;
+    let n_total = 1usize << n_blocks_log;
+    let group_blocks = n_total.min(8);
+    let n_groups = n_total / group_blocks;
+    let group_words = group_blocks * u64_per_block;
+    assert_eq!(z.len(), n_total * u64_per_block, "the packed z of every block");
+    let mut out = vec![0u8; n_groups * k];
+    parallel::chunks_mut(&mut out, k, |g, stripe| {
+        let mut z_grp = vec![0u64; 8 * u64_per_block];
+        z_grp[..group_words].copy_from_slice(&z[g * group_words..(g + 1) * group_words]);
+        stripe_of(&z_grp, u64_per_block, stripe);
+    });
+    out
 }
