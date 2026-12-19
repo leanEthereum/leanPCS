@@ -3,18 +3,21 @@
 import Zk5Reveal.Recip
 
 /-!
-# The bad set of `x`-words and its size
+# The bad set of `x`-words and its size (v5c)
 
-Padding row `i` has its point `t_i ∈ K` and `τ_i = S(t_i) = t_i² + t_i`, the `τ_i` distinct. The `c`-words' map is
-onto (`Reveal.lean`) when `NoRel τ (1, t, x)` holds: no quadratics `(ℓ₀, ℓ₁, ℓ₂) ≠ 0` with
-`ℓ₀(τ_i) + t_i ℓ₁(τ_i) + x_i ℓ₂(τ_i) = 0` at every row. **`Bad t`** is the set of `x`-words where it fails; it
-depends on the points `t` alone (not on `s`, `α` or the witness). With `N ≥ 6` rows (`V5Z_HIDING.md` §4):
+Padding row `i` has its point `t_i ∈ K` and `τ_i = S(t_i) = t_i² + t_i`, the `τ_i` distinct. In v5c the `c`-word of row
+`i` moves `(X, C, S)` by `κ/D_i · ((1 + x_i)(s + t_i), s + t_i + 1, 1 + x_i (s + t_i + 1))`, `D_i = σ + τ_i`, which
+is an `E`-linear image of the four sums `Σ c_i g_k(i)/D_i`, `g = (1, t, x, t x)` (`gC`). The four-fold map is onto
+(`Reveal.lean`) when `NoRel τ (gC t x)` holds: no quadratics `(ℓ₀, ℓ₁, ℓ₂, ℓ₃) ≠ 0` with
+`ℓ₀(τ_i) + t_i ℓ₁(τ_i) + x_i (ℓ₂(τ_i) + t_i ℓ₃(τ_i)) = 0` at every row. **`Bad t`** is the set of `x`-words where it
+fails; it depends on the points `t` alone (not on `s`, `α` or the witness). With `N ≥ 6` rows:
 
-* `ℓ₂ = 0` is impossible (`l2_ne_zero`): `ℓ₀(t² + t) + t ℓ₁(t² + t)` is a polynomial of degree `≤ 5` in `t`, zero at
-  `N ≥ 6` distinct points, and its six coefficients determine `ℓ₀, ℓ₁` (characteristic 2);
-* for `ℓ₂ ≠ 0`, `ℓ₂` vanishes at two `τ_i` at most, and at the other rows the relation fixes `x_i`: at most `|K|²`
-  words `x` (`card_relSet_le`);
-* so `|Bad t| ≤ |K|^9 · |K|^2 = |K|^11` (`card_bad_le`), and over a uniform `x`, `Pr[x ∈ Bad t] ≤ |K|^11 / |K|^N`
+* a pair of quadratics `(m₀, m₁)` with `m₀(τ_i) + t_i m₁(τ_i) = 0` at six distinct points is zero (`pair_eq_zero`: the
+  left side is a polynomial of degree `≤ 5` in `t`, whose six coefficients determine `m₀, m₁`, characteristic 2), so a
+  nonzero pair vanishes at five rows at most (`card_pairRoots_le`);
+* so a relation with `(ℓ₂, ℓ₃) = 0` is zero (`pair_zero`), and one with `(ℓ₂, ℓ₃) ≠ 0` fixes `x_i` at every other
+  row: at most `|K|^5` words `x` (`card_relSet_le`);
+* so `|Bad t| ≤ |K|^12 · |K|^5 = |K|^17` (`card_bad_le`), and over a uniform `x`, `Pr[x ∈ Bad t] ≤ |K|^17 / |K|^N`
   (`prob_bad_le`).
 -/
 
@@ -78,107 +81,145 @@ variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 /-- `S(t) = t² + t`, the padding point's image (`(s + t)(s + t + 1) = S(s) + S(t)` in characteristic 2). -/
 def S (t : K) : K := t ^ 2 + t
 
-/-- The `c`-words' functions `g = (1, t, x)` (`V5Z_HIDING.md`'s normal form `(1, t, x_t)/(σ + τ_t)`). -/
-def gC (t x : ι → K) : Fin 3 → ι → K := ![fun _ ↦ 1, t, x]
+/-- The `c`-words' four functions `g = (1, t, x, t x)` (the weights of v5c's `c`-words are `E`-combinations of
+`g_k(i)/(σ + τ_i)`). -/
+def gC (t x : ι → K) : Fin 4 → ι → K := ![fun _ ↦ 1, t, x, fun i ↦ t i * x i]
 
-/-- **The bad set of `x`-words**: a quadratic relation `ℓ₀(τ_i) + t_i ℓ₁(τ_i) + x_i ℓ₂(τ_i) = 0` with `ℓ ≠ 0`.
-It depends on the padding points `t` alone. -/
+/-- **The bad set of `x`-words**: a quadratic relation `ℓ₀(τ_i) + t_i ℓ₁(τ_i) + x_i (ℓ₂(τ_i) + t_i ℓ₃(τ_i)) = 0`
+with `ℓ ≠ 0`. It depends on the padding points `t` alone. -/
 def Bad (t : ι → K) : Set (ι → K) := {x | ¬ NoRel (fun i ↦ S (t i)) (gC t x)}
 
 /-- The relation, unfolded. -/
-def Rel3 (t x : ι → K) (ℓ : Fin 3 → Fin 3 → K) : Prop :=
-  ∀ i, q3 (ℓ 0) (S (t i)) + t i * q3 (ℓ 1) (S (t i)) + x i * q3 (ℓ 2) (S (t i)) = 0
+def Rel4 (t x : ι → K) (ℓ : Fin 4 → Fin 3 → K) : Prop :=
+  ∀ i, q3 (ℓ 0) (S (t i)) + t i * q3 (ℓ 1) (S (t i)) +
+    x i * (q3 (ℓ 2) (S (t i)) + t i * q3 (ℓ 3) (S (t i))) = 0
 
-theorem rel_iff (t x : ι → K) (ℓ : Fin 3 → Fin 3 → K) :
-    (∀ i, ∑ k, gC t x k i * q3 (ℓ k) (S (t i)) = 0) ↔ Rel3 t x ℓ := by
-  simp [Rel3, gC, Fin.sum_univ_three]
+theorem rel_iff (t x : ι → K) (ℓ : Fin 4 → Fin 3 → K) :
+    (∀ i, ∑ k, gC t x k i * q3 (ℓ k) (S (t i)) = 0) ↔ Rel4 t x ℓ := by
+  refine forall_congr' fun i ↦ ?_
+  have : ∑ k, gC t x k i * q3 (ℓ k) (S (t i)) = q3 (ℓ 0) (S (t i)) + t i * q3 (ℓ 1) (S (t i)) +
+      x i * (q3 (ℓ 2) (S (t i)) + t i * q3 (ℓ 3) (S (t i))) := by
+    simp [gC, Fin.sum_univ_succ]
+    ring
+  rw [this]
 
-theorem mem_bad_iff (t x : ι → K) : x ∈ Bad t ↔ ∃ ℓ, ℓ ≠ 0 ∧ Rel3 t x ℓ := by
+theorem mem_bad_iff (t x : ι → K) : x ∈ Bad t ↔ ∃ ℓ, ℓ ≠ 0 ∧ Rel4 t x ℓ := by
   simp only [Bad, NoRel, Set.mem_ofPred_eq, rel_iff, not_forall, exists_prop]
   exact exists_congr fun ℓ ↦ and_comm
 
-/-- **`ℓ₂ = 0` is impossible**: with `N ≥ 6` rows, a relation with `ℓ₂ = 0` is `ℓ = 0`. -/
-theorem l2_ne_zero [CharP K 2] {t x : ι → K} (ht : Function.Injective fun i ↦ S (t i))
-    (hN : 6 ≤ Fintype.card ι) {ℓ : Fin 3 → Fin 3 → K} (hrel : Rel3 t x ℓ) (h2 : ℓ 2 = 0) : ℓ = 0 := by
+/-- The pair polynomial `m₀(τ_i) + t_i m₁(τ_i)`. -/
+def pairP (t : ι → K) (m : Fin 2 → Fin 3 → K) (i : ι) : K :=
+  q3 (m 0) (S (t i)) + t i * q3 (m 1) (S (t i))
+
+/-- **A pair of quadratics vanishing at six rows is zero** (characteristic 2). -/
+theorem pair_eq_zero [CharP K 2] {t : ι → K} (ht : Function.Injective fun i ↦ S (t i)) (Z : Finset ι)
+    (hZ : 6 ≤ Z.card) {m : Fin 2 → Fin 3 → K} (h : ∀ i ∈ Z, pairP t m i = 0) : m = 0 := by
   have h2K : (2 : K) = 0 := CharTwo.two_eq_zero
   have ht' : Function.Injective t := fun i j h ↦ ht (by simp only [S, h])
-  let cf : Fin 6 → K := ![ℓ 0 0, ℓ 0 1 + ℓ 1 0, ℓ 0 1 + ℓ 0 2 + ℓ 1 1, ℓ 1 1 + ℓ 1 2, ℓ 0 2, ℓ 1 2]
-  have hcf := coeffs_eq_zero cf t ht' hN fun i ↦ by
-    have hi := hrel i
-    rw [h2] at hi
-    simp only [q3, Pi.zero_apply, zero_mul, add_zero, mul_zero, S] at hi
+  let cf : Fin 6 → K := ![m 0 0, m 0 1 + m 1 0, m 0 1 + m 0 2 + m 1 1, m 1 1 + m 1 2, m 0 2, m 1 2]
+  have hcf := coeffs_eq_zero cf (fun i : Z ↦ t i.1) (ht'.comp Subtype.val_injective)
+    (by rw [Fintype.card_coe]; exact hZ) fun i ↦ by
+    have hi := h i.1 i.2
+    simp only [pairP, q3, S] at hi
     simp [Fin.sum_univ_succ, cf]
-    linear_combination hi - (ℓ 0 2 * t i ^ 3 + ℓ 1 2 * t i ^ 4) * h2K
-  have c0 : ℓ 0 0 = 0 := congrFun hcf 0
-  have c1 : ℓ 0 1 + ℓ 1 0 = 0 := congrFun hcf 1
-  have c2 : ℓ 0 1 + ℓ 0 2 + ℓ 1 1 = 0 := congrFun hcf 2
-  have c3 : ℓ 1 1 + ℓ 1 2 = 0 := congrFun hcf 3
-  have c4 : ℓ 0 2 = 0 := congrFun hcf 4
-  have c5 : ℓ 1 2 = 0 := congrFun hcf 5
-  have hb1 : ℓ 1 1 = 0 := by rw [c5, add_zero] at c3; exact c3
-  have ha1 : ℓ 0 1 = 0 := by rw [c4, hb1, add_zero, add_zero] at c2; exact c2
-  have hb0 : ℓ 1 0 = 0 := by rw [ha1, zero_add] at c1; exact c1
+    linear_combination hi - (m 0 2 * t i ^ 3 + m 1 2 * t i ^ 4) * h2K
+  have c0 : m 0 0 = 0 := congrFun hcf 0
+  have c1 : m 0 1 + m 1 0 = 0 := congrFun hcf 1
+  have c2 : m 0 1 + m 0 2 + m 1 1 = 0 := congrFun hcf 2
+  have c3 : m 1 1 + m 1 2 = 0 := congrFun hcf 3
+  have c4 : m 0 2 = 0 := congrFun hcf 4
+  have c5 : m 1 2 = 0 := congrFun hcf 5
+  have hb1 : m 1 1 = 0 := by rw [c5, add_zero] at c3; exact c3
+  have ha1 : m 0 1 = 0 := by rw [c4, hb1, add_zero, add_zero] at c2; exact c2
+  have hb0 : m 1 0 = 0 := by rw [ha1, zero_add] at c1; exact c1
   funext k j
-  fin_cases k
-  · fin_cases j <;> simp [c0, ha1, c4]
-  · fin_cases j <;> simp [hb0, hb1, c5]
-  · simp [h2]
+  fin_cases k <;> fin_cases j <;> simp [c0, ha1, c4, hb0, hb1, c5]
+
+/-- **A nonzero pair vanishes at five rows at most.** -/
+theorem card_pairRoots_le [CharP K 2] {t : ι → K} (ht : Function.Injective fun i ↦ S (t i))
+    {m : Fin 2 → Fin 3 → K} (hm : m ≠ 0) [DecidablePred fun i ↦ pairP t m i = 0] :
+    (Finset.univ.filter fun i ↦ pairP t m i = 0).card ≤ 5 := by
+  by_contra hlt
+  rw [not_le] at hlt
+  exact hm (pair_eq_zero ht _ hlt fun i hi ↦ (Finset.mem_filter.1 hi).2)
+
+/-- The `(ℓ₂, ℓ₃)` pair of a relation. -/
+def hiPair (ℓ : Fin 4 → Fin 3 → K) : Fin 2 → Fin 3 → K := ![ℓ 2, ℓ 3]
+/-- The `(ℓ₀, ℓ₁)` pair of a relation. -/
+def loPair (ℓ : Fin 4 → Fin 3 → K) : Fin 2 → Fin 3 → K := ![ℓ 0, ℓ 1]
+
+theorem rel_pairs {t x : ι → K} {ℓ : Fin 4 → Fin 3 → K} (h : Rel4 t x ℓ) (i : ι) :
+    pairP t (loPair ℓ) i + x i * pairP t (hiPair ℓ) i = 0 := by
+  simpa [pairP, loPair, hiPair] using h i
+
+/-- **A relation with `(ℓ₂, ℓ₃) = 0` is zero**: with `N ≥ 6` rows. -/
+theorem pair_zero [CharP K 2] {t x : ι → K} (ht : Function.Injective fun i ↦ S (t i))
+    (hN : 6 ≤ Fintype.card ι) {ℓ : Fin 4 → Fin 3 → K} (hrel : Rel4 t x ℓ) (h2 : hiPair ℓ = 0) : ℓ = 0 := by
+  have hlo : loPair ℓ = 0 := by
+    refine pair_eq_zero ht Finset.univ (by simpa using hN) fun i _ ↦ ?_
+    have := rel_pairs hrel i
+    rw [h2] at this
+    simpa [pairP, q3] using this
+  have h20 : ℓ 2 = 0 := by simpa [hiPair] using congrFun h2 0
+  have h30 : ℓ 3 = 0 := by simpa [hiPair] using congrFun h2 1
+  have h00 : ℓ 0 = 0 := by simpa [loPair] using congrFun hlo 0
+  have h10 : ℓ 1 = 0 := by simpa [loPair] using congrFun hlo 1
+  funext k
+  fin_cases k <;> simpa
 
 /-- The `x`-words meeting one relation `ℓ`. -/
-noncomputable def relSet (t : ι → K) (ℓ : Fin 3 → Fin 3 → K) : Finset (ι → K) := by
-  classical exact Finset.univ.filter fun x ↦ Rel3 t x ℓ
+noncomputable def relSet (t : ι → K) (ℓ : Fin 4 → Fin 3 → K) : Finset (ι → K) := by
+  classical exact Finset.univ.filter fun x ↦ Rel4 t x ℓ
 
-/-- **One relation with `ℓ₂ ≠ 0` fixes `x` but at two rows at most**: at most `|K|²` words. -/
-theorem card_relSet_le (t : ι → K) (ht : Function.Injective fun i ↦ S (t i)) (ℓ : Fin 3 → Fin 3 → K)
-    (h2 : ℓ 2 ≠ 0) : (relSet t ℓ).card ≤ Fintype.card K ^ 2 := by
+/-- **One relation with `(ℓ₂, ℓ₃) ≠ 0` fixes `x` but at five rows at most**: at most `|K|^5` words. -/
+theorem card_relSet_le [CharP K 2] (t : ι → K) (ht : Function.Injective fun i ↦ S (t i))
+    (ℓ : Fin 4 → Fin 3 → K) (h2 : hiPair ℓ ≠ 0) : (relSet t ℓ).card ≤ Fintype.card K ^ 5 := by
   classical
-  set Z := Finset.univ.filter fun i ↦ q3 (ℓ 2) (S (t i)) = 0
-  have hZ : Z.card ≤ 2 := card_roots_le _ ht (ℓ 2) h2
+  set Z := Finset.univ.filter fun i ↦ pairP t (hiPair ℓ) i = 0
+  have hZ : Z.card ≤ 5 := card_pairRoots_le ht h2
   have hinj : Set.InjOn (fun x : ι → K ↦ fun i : Z ↦ x i) (relSet t ℓ : Set (ι → K)) := by
     intro x hx y hy hxy
     simp only [relSet, Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq] at hx hy
     funext i
     by_cases hi : i ∈ Z
     · exact congrFun hxy ⟨i, hi⟩
-    · have hq : q3 (ℓ 2) (S (t i)) ≠ 0 := fun h ↦ hi (Finset.mem_filter.2 ⟨Finset.mem_univ _, h⟩)
-      have := hx i
-      have := hy i
+    · have hq : pairP t (hiPair ℓ) i ≠ 0 := fun h ↦ hi (Finset.mem_filter.2 ⟨Finset.mem_univ _, h⟩)
       apply mul_right_cancel₀ hq
-      linear_combination hx i - hy i
+      linear_combination rel_pairs hx i - rel_pairs hy i
   calc (relSet t ℓ).card ≤ (Finset.univ : Finset (Z → K)).card :=
         Finset.card_le_card_of_injOn _ (fun _ _ ↦ Finset.mem_coe.2 (Finset.mem_univ _)) hinj
     _ = Fintype.card K ^ Z.card := by rw [Finset.card_univ, Fintype.card_fun, Fintype.card_coe]
-    _ ≤ Fintype.card K ^ 2 := Nat.pow_le_pow_right Fintype.card_pos hZ
+    _ ≤ Fintype.card K ^ 5 := Nat.pow_le_pow_right Fintype.card_pos hZ
 
-/-- **`|Bad t| ≤ |K|^11`** (`V5Z_HIDING.md` §4: `|K|^9` relations, `|K|^2` words each). -/
+/-- **`|Bad t| ≤ |K|^17`** (`|K|^12` relations, `|K|^5` words each). -/
 theorem card_bad_le [CharP K 2] (t : ι → K) (ht : Function.Injective fun i ↦ S (t i))
-    (hN : 6 ≤ Fintype.card ι) [Fintype (Bad t)] : Fintype.card (Bad t) ≤ Fintype.card K ^ 11 := by
+    (hN : 6 ≤ Fintype.card ι) [Fintype (Bad t)] : Fintype.card (Bad t) ≤ Fintype.card K ^ 17 := by
   classical
-  let L : Finset (Fin 3 → Fin 3 → K) := Finset.univ.filter fun ℓ ↦ ℓ 2 ≠ 0
+  let L : Finset (Fin 4 → Fin 3 → K) := Finset.univ.filter fun ℓ ↦ hiPair ℓ ≠ 0
   have hsub : (Bad t).toFinset ⊆ L.biUnion (relSet t) := by
     intro x hx
     rw [Set.mem_toFinset, mem_bad_iff] at hx
     obtain ⟨ℓ, hℓ, hrel⟩ := hx
     refine Finset.mem_biUnion.2 ⟨ℓ, Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩, ?_⟩
-    · exact fun h2 ↦ hℓ (l2_ne_zero ht hN hrel h2)
+    · exact fun h2 ↦ hℓ (pair_zero ht hN hrel h2)
     · simp only [relSet, Finset.mem_filter, Finset.mem_univ, true_and]; exact hrel
   calc Fintype.card (Bad t) = (Bad t).toFinset.card := (Set.toFinset_card _).symm
     _ ≤ (L.biUnion (relSet t)).card := Finset.card_le_card hsub
     _ ≤ ∑ ℓ ∈ L, (relSet t ℓ).card := Finset.card_biUnion_le
-    _ ≤ ∑ _ℓ ∈ L, Fintype.card K ^ 2 :=
+    _ ≤ ∑ _ℓ ∈ L, Fintype.card K ^ 5 :=
         Finset.sum_le_sum fun ℓ hℓ ↦ card_relSet_le t ht ℓ (Finset.mem_filter.1 hℓ).2
-    _ ≤ Fintype.card (Fin 3 → Fin 3 → K) * Fintype.card K ^ 2 := by
+    _ ≤ Fintype.card (Fin 4 → Fin 3 → K) * Fintype.card K ^ 5 := by
         rw [Finset.sum_const, smul_eq_mul]
         exact Nat.mul_le_mul_right _ (Finset.card_le_univ _)
-    _ = Fintype.card K ^ 11 := by
-        rw [Fintype.card_fun, Fintype.card_fun, Fintype.card_fin, ← pow_mul, ← pow_add]
+    _ = Fintype.card K ^ 17 := by
+        rw [Fintype.card_fun, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin, ← pow_mul, ← pow_add]
 
 open scoped ENNReal in
-/-- **`Pr[x ∈ Bad t] ≤ |K|^11 / |K|^N`** over a uniform `x`. -/
+/-- **`Pr[x ∈ Bad t] ≤ |K|^17 / |K|^N`** over a uniform `x`. -/
 theorem prob_bad_le [CharP K 2] (t : ι → K) (ht : Function.Injective fun i ↦ S (t i))
     (hN : 6 ≤ Fintype.card ι) :
     (PMF.uniformOfFintype (ι → K)).toOuterMeasure (Bad t) ≤
-      (Fintype.card K : ℝ≥0∞) ^ 11 / (Fintype.card K : ℝ≥0∞) ^ Fintype.card ι := by
+      (Fintype.card K : ℝ≥0∞) ^ 17 / (Fintype.card K : ℝ≥0∞) ^ Fintype.card ι := by
   classical
   rw [PMF.toOuterMeasure_uniformOfFintype_apply, Fintype.card_fun]
   push_cast

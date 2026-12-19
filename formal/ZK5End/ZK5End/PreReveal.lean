@@ -152,10 +152,10 @@ theorem stepRevealPre : StepRevealPre (fun Qpre _ ↦ εRevealPre Qpre) := by
 
 /-! ### In numbers -/
 
-/-- `εRevealBad ≤ 2^-128` (`|K|^11 / |K|^315,689`). -/
+/-- `εRevealBad ≤ 2^-128` (`|K|^17 / |K|^315,689`). -/
 theorem εRevealBad_le_pre : εRevealBad ≤ ((2 : ℝ≥0∞) ^ 128)⁻¹ := by
   rw [V5z.εRevealBad, padRows_eq, ← pow_mul, ← pow_mul, div_eq_mul_inv, V5z.Assemble.inv_two_pow,
-    V5z.Assemble.inv_two_pow, show 64 * 315689 = (128 + 20203264) + 64 * 11 by norm_num,
+    V5z.Assemble.inv_two_pow, show 64 * 315689 = (128 + 20202880) + 64 * 17 by norm_num,
     V5z.Assemble.two_pow_mul_hw']
   exact V5z.Assemble.hw_le (by norm_num)
 

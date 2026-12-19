@@ -107,7 +107,7 @@ theorem queryCost_proveClaimWith (tree : LeanVM.Prover.Tree) (table : Array K) (
   exact costR (E2ECompleteness.Pcs.Cost.cost_proveClaimWithH nonceFuel tree table c claim 24
     (V5zCore.PlainZkTable.blk 24) hv (by unfold V5zCore.PlainZkTable.blk; omega))
 
-/-- **The reduction**: `7` calls. -/
+/-- **The reduction**: `7` calls (v5c uses `6`: label, `α`, `s`, `t` two blocks, `r`; the bound is kept). -/
 theorem queryCost_reduceWith5 (lr : ℕ) (index : Commitment) (stmt : Statement) (p : V5zCore.ReductionProof5) :
     QCR (reduceWith5 queryPermutation lr index stmt p) 7 := by
   have e : reduceWith5 queryPermutation lr index stmt p =
@@ -116,7 +116,7 @@ theorem queryCost_reduceWith5 (lr : ℕ) (index : Commitment) (stmt : Statement)
   rw [e]
   have h := PcsKS5.VH.qc_reduceWithH5_bind lr index stmt p pure 0 (fun o ↦ PcsKS.VH.Cost.qc_pure o 0)
   rw [bind_pure] at h
-  exact costR h
+  exact (costR h).mono (by norm_num)
 
 /-- The transcript's challenge after three scalars: `128` bytes, one call. -/
 theorem length_squeeze3 (d : Digest) (cs : CommitmentScalars) :

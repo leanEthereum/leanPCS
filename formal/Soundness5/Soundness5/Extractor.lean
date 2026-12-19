@@ -1,12 +1,12 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/Statement/PcsQuotient/Extractor.lean` of this repository (`witnessRootOf`, `witnessWord`,
--- `extractFrom`, `transcriptExtractorFor`) to v5z's witness table (`2^26` words, the `h, a` layout).
+-- `extractFrom`, `transcriptExtractorFor`) to v5c's witness table (`2^26` words, the `h, a` layout).
 import PcsBridge5.Cells
 import PcsQuotient5.Verifier
 import PcsQuotient.Extractor
 
 /-!
-# v5z's extractor (computable)
+# v5c's extractor (computable)
 
 As `formal/Statement`'s (`PcsQuotient.transcriptExtractorFor`), at `W`'s size: the setup's and the transcript's
 Keccak-256 evaluations replayed and indexed, `W`'s Merkle tree inverted under the root the proof names (`26`
@@ -50,7 +50,7 @@ def extractFrom5 (c : HalfCircuit) (stmt : Statement) (pre : Digest → ℕ → 
     (UniqueDecoding.uniqueStacks 26 logInvRate word).findSome? witnessOf <|>
     (decodeStacks 26 logInvRate word).findSome? witnessOf
 
-/-- **v5z's extractor in the random-permutation model**: `extractFrom5` on the deployed half circuit, the preimages
+/-- **v5c's extractor in the random-permutation model**: `extractFrom5` on the deployed half circuit, the preimages
 of the setup's evaluations and the transcript's replayed ones. -/
 def extractor5 (stmt : Statement) (setupEvals : List (Bytes × Digest)) (T : Common.OracleQueryLog)
     (proof : Proof5) : Option Secret :=

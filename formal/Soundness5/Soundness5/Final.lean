@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from this repository's `formal/EndToEnd/Soundness/PcsFinal.lean` (`hcmpK`, `ksBound`,
--- `knowledgeSoundness_of`) to v5z (`formal/SoundPcs5`).
+-- `knowledgeSoundness_of`) to v5c (`formal/SoundPcs5`).
 import Soundness5.Game
 import Soundness5.Verifier
 import Soundness5.DExp
@@ -10,12 +10,12 @@ import Soundness5.VHDuplex
 import SoundPcs5.Final5
 
 /-!
-# v5z's knowledge soundness, for any index and claims match
+# v5c's knowledge soundness, for any index and claims match
 
 **`Soundness5.knowledgeSoundness5_of`**: for an index `I` of `Kc5Deployed.deployedParams5` whose rounds are sound
 (`ComposePcs5.RoundsSound5 (pcsWire5 I)`) at round error at most `2^-164`, a match `M` of the claims with `Kc5`'s
 verifier at the index table `wcol5` (`SoundPcs5.ClaimsMatch5`), and `M.readW`'s satisfied tables spelling secrets
-(`StackRel5`), v5z's extractor and experiment have error at most `ksBound5 Q`:
+(`StackRel5`), v5c's extractor and experiment have error at most `ksBound5 Q`:
 
 1. the experiment breaks only where the transfer game's event holds (`prEvent_soundness5_le`, `Game.lean`);
 2. the game moves to mumbai's two-oracle model, against one deterministic adversary `A'` of at most
@@ -69,7 +69,7 @@ variable (I : Kc5.Index Kc5Deployed.deployedParams5) (readW : Column 26 → Kc5.
   (hrel : StackRel5 Kc5Deployed.deployedParams5 readW)
 
 include hrel in
-/-- **The comparison, outcome by outcome**: from any cache and any transcript of it, v5z's verifier's event is at
+/-- **The comparison, outcome by outcome**: from any cache and any transcript of it, v5c's verifier's event is at
 most as likely as `BreaksD5`'s after the chain and the three openings on the converted proof. -/
 theorem hcmpK5 (x : LeanVM.Prover.Tree × PcsQuotient.Commitment) (a : PcsQuotient.Statement × PcsQuotient5.Proof5)
     (c : KeccakCalls.QueryCache) (tA : Transcript) (_ : Consistent tA c) :
@@ -116,14 +116,14 @@ def setupQueries5 : ℕ := 2 ^ 20 + 24
 /-- The setup's calls of `π` (`comCost 24`: `5 · 2^19` for the tree, `24` for the point). -/
 def setupPermCalls5 : ℕ := VH.Cost.comCost 24
 
-/-- **v5z's knowledge-soundness error** for an adversary of `Q` calls of `π`, `π⁻¹`: `SoundPcs5`'s bound for the
+/-- **v5c's knowledge-soundness error** for an adversary of `Q` calls of `π`, `π⁻¹`: `SoundPcs5`'s bound for the
 transfer's deterministic adversary (`2^20 + 24 + Q` queries: it recomputes the public setup), and the transfer's
 term. -/
 noncomputable def ksBound5 (Q : ℕ) : ℝ≥0∞ :=
   deployedBound5 (setupQueries5 + Q) +
     ((setupPermCalls5 + Q + PcsKS5.VH.verifierPermCalls5 : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508
 
-/-- **v5z's knowledge soundness in the random-permutation model, for any index and claims match.** -/
+/-- **v5c's knowledge soundness in the random-permutation model, for any index and claims match.** -/
 theorem knowledgeSoundness5_of (hR : RoundsSound5 (pcsWire5 I))
     (hre : Kc5.roundError Kc5Deployed.deployedParams5 E ≤ ((1 / 2 ^ 164 : ℝ≥0) : ℝ≥0∞))
     (M : ClaimsMatch5 (pcsWire5 I) wcol5) (hrel : StackRel5 Kc5Deployed.deployedParams5 M.readW) :

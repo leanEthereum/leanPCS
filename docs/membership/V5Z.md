@@ -1,13 +1,75 @@
-# Membership v5z: the half domain, zero knowledge over plain WHIR
+# Membership v5c and v5z: the half domain, zero knowledge over plain WHIR
 
-**The deployed membership protocol** (2026-12-17): it replaces [`PROTOCOL.md`](PROTOCOL.md) (superseded, its Rust
-removed; [`../HISTORY.md`](../HISTORY.md)). **Deployed since 2026-12-18 on leanPCS**, leanVM's 160-bit PCS:
-[`V5Z160.md`](V5Z160.md) (40-byte roots, leanPCS's openings and tables, `K320` frame payloads, calldata 337 B, `T`'s
-sparse masks at `2^12` positions, its costs). The protocol below (its algebra, claims, layouts, zero knowledge) is
-unchanged; the PCS's figures here (WHIR at 128 bits, 32-byte roots, calldata 321 B, the timings and gas of §5, §7, §8)
-are the previous PCS's (PCS claim version 1, its Rust removed), and so is what `formal/` proves: the Lean has not yet
-been adapted to leanPCS ([`V5Z160.md`](V5Z160.md) §9). The current figures: [`../../AGENTS.md`](../../AGENTS.md),
-"Numbers".
+**The deployed membership protocol is v5c** (2026-12-19, transcript `membership-v5c`; design note
+[`../night/mgas.md`](../night/mgas.md)): v5z with one row value fewer revealed. §0 states what v5c changes; **§1–§8
+describe v5z** (2026-12-17 to 2026-12-19; the previous version), which v5c keeps but where §0 says otherwise. v5z
+replaced [`PROTOCOL.md`](PROTOCOL.md) (superseded, its Rust removed; [`../HISTORY.md`](../HISTORY.md)). Both run on
+leanPCS, leanVM's 160-bit PCS, since 2026-12-18: [`V5Z160.md`](V5Z160.md) (40-byte roots, leanPCS's openings and
+tables, `K320` frame payloads, `T`'s sparse masks at `2^12` positions, the costs). The PCS's figures in §1–§8 (WHIR at
+128 bits, 32-byte roots, calldata 321 B, the timings and gas of §5, §7, §8) are the previous PCS's (PCS claim version
+1, its Rust removed), and so is what `formal/` proves: the Lean states v5z on the previous PCS, not v5c nor leanPCS
+([`V5Z160.md`](V5Z160.md) §9). The current figures: [`../../AGENTS.md`](../../AGENTS.md), "Numbers".
+
+## 0. v5c, the deployed protocol (2026-12-19)
+
+**The observation** ([`../night/mgas.md`](../night/mgas.md) §2). The gate `V = Y + C + X C` reads `Y` and `V` only
+through `S = V + Y`; v5z's copy argument pairs `ũ(y)` with `ṽ(y)` (`X` with `Y`), so it needs `Y` apart from `V`:
+four revealed values. v5c pairs **`ũ(y)` with `ṽ(y + 1)`** (still a bijection of the cells onto the copy sum's terms:
+`y ↦ y + 1` permutes `T'`) and places a row's cells so that this slot holds the gate's two factors:
+
+  `X = ũ(y)`, `Y = ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)`  (`y = point(2r)`; `half::cell_at`, `half::column`).
+
+The copy argument reads `X = ũ(s)` and `C = ṽ(s + 1)`, the gate also `S = ũ(s + 1) + ṽ(s)`: **three revealed row
+values** `X, C, S` instead of `X, C, Y, V`.
+
+**The witness claim on a conic.** The claim reads `W` at `(c_0, p_1 .. p_{22}, c_23)`; it is a function of `X, C, S`
+alone iff `c_23 = τ = s + c_0/(1 + c_0)`. On that curve, with `t` drawn after the revealed values, `c_23 = t`, `c_0 =
+(t + s)/(1 + t + s)`, it reads `N' [(1 + t²) X + t² C + (t + t²) S] / (1 + t + s)`; the coefficients `(1,0,1),
+(0,0,1), (0,1,1)` in the basis `(1, t, t²)` are independent, so a wrong triple makes a nonzero quadratic in `t`:
+**binding error `≤ 2/|E|`** (`1 + t + s = 0` rejected as degenerate). The superseded full-domain protocol
+(`PROTOCOL.md`) used the same kind of conic; v5z had lost it on the half domain.
+
+**What follows.**
+
+- The identity: `Z' q = h D_u D_v + ũ S_u D_v + ṽ⁺ S_v D_u + Y³ [(Z'/Z_{P'})(ũ + v) D_v + Z_{R'+1} G]`, `ṽ⁺(y) =
+  ṽ(y + 1)`, `S_v = y + 1 + γ + σ_v`, `D_v = (α + y + 1 + γ)(α + σ_v)`, `σ_v(y)` the successor's label of the
+  `ṽ`-cell at `y + 1`; `G(y) = ṽ(y) + ũ(y + 1) + ṽ(y + 1) + ũ(y) ṽ(y + 1)`. At `s`: `rest = X S_u D_v + C S_v D_u +
+  Y³ [...]`, `G(s) = S + C + X C`.
+- The index commits `σ_u` and the shifted `σ_v` (the same size). The pins sit on `V` cells (`ũ`-positions on `R' + 1`,
+  where `Z_{R'+1}` kills the gate term); the anchors are `(0, 0, c)` rows, whose gate gives `C_k = V_k`
+  (`pinned_cell(k) = 4k + 3`, the pins' points unchanged).
+- **Transcript** `membership-v5c`: `W` (root, answer) → `α` → `T` (root, answer) → `s` → `X, C, S, next_u, next_v` →
+  `t, r` (11 scalars). The claims: **witness** on `W` at the conic point; **wiring** on the index, `(1 + r) next_u + r
+  next_v`; **copy** on `T`, value `rest(s)`, as in §2.
+- The prover: `ṽ(y + 1)` on the coset is lane `l ^ 1`; no extra work.
+- **Soundness** (`mgas.md` §2.1): §3 with the witness claim's `2/|E|`; the copy round's `B = Σ_r ε_r / (D(X_r) D(C_r))
+  + Σ_k π_k / D(V_k)` (a row's term owns its `X` and `C` cells' edges, a pin its `V` cell's); the pole condition (P5z)
+  with these owners holds on the membership circuit (`half::peel` resolves all 4,194,315 terms; `Index::new` asserts
+  it). The terms are v5z's at the same sizes: **about 126 bits as `Q/ε`**, the PIOP the limit.
+- **Zero knowledge** (`mgas.md` §2.2): the revealed `(X, C, S)` are uniform on `E³` by the padding rows' `C` words in
+  **one stage** (rank 9 over `K` for `s ∉ K`, checked at full size: [`V5Z_HIDING.md`](V5Z_HIDING.md) §0); `W`'s opening
+  is Theorem 1 at the conic point (its bad coins conditions of genericity the conic meets as an independent point
+  does); `T`'s opening unchanged; each masked commitment opened once. v5z's bound: about `2^-86.6 + Q · 2^-119` on
+  leanPCS (extrapolated, [`V5Z160.md`](V5Z160.md) §5).
+- **Pruned masks** ([`../night/mmask.md`](../night/mmask.md)): only the lanes the zero-knowledge constructions use
+  carry masks: `W` 42 nonzero lanes of 64, `T` 35 (ten partner groups `D ∪ S`, `D = {0..3}` dense, `S = {4, 8, 16, 17,
+  18, 19}` short runs of `2^{r+3} = 4096` positions; `W`'s `h = 0` halves short; `T`'s data-free `a = 0` lanes zero).
+  The proof format, verifier and contract are unchanged (the masks are the prover's choice); the argument is
+  Lemmas 3' and 6' by triangular separation ([`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4); `T`'s Merkle hybrid
+  starts at a leaf's second sponge block (or `layout::MASK_EMPTY_GROUPS`, which masks `T`'s empty groups too). Where
+  §2, §4 and §7 say every word of `W` but its data is uniform, or that opened rows are nonzero in all 64 lanes, they
+  describe v5z's full layouts; the tests now check rows nonzero exactly in the masked lanes.
+- **The index** keeps no `E_0 .. E_2`: the prover adds `b D_u D_v` on `q`'s values
+  ([`../night/mtsplit.md`](../night/mtsplit.md) §4).
+- **Figures** (leanPCS, `gas_report`, `night-opt` `fec7c861`): **313 B** of calldata (statement 64, roots 80, the
+  scalars `X, C, S, next_u, next_v` and two out-of-domain answers 168, the frame's index 1), 16,232 execution (335
+  `FIELD_MUL`), standard 31,152, **35,776 gas** with the frame and the PCS gas (floor: `64 · (313 + 121) + 8,000`);
+  4,912 B of code. v5z: 337 B, 37,312.
+- **The Lean of v5c** (to do; `mgas.md` §5): `Statement5`'s placement and identity, the conic claim, (P5z) with the
+  new owners, the anchors, `N2Claims` at the conic point, the one-stage `ε_rev`; the pruned masks' Theorems 1 and 5
+  (`MaskBad`, `MaskKer` for their support).
+
+## v5z (2026-12-17 to 2026-12-19; §1–§8)
 
 The membership proof of [`V5.md`](V5.md) (half domain, linear copy argument) made **statistically zero knowledge
 with plain WHIR openings**: the openings are leanVM's WHIR as is, and no wrapper or client-side proof is zero
@@ -261,7 +323,7 @@ then removed):
 | module | what |
 |---|---|
 | `circuit.rs` | `HalfCircuit` (today's circuit, every row from `used_rows` on a padding row: `half::padded_sigma`), `pole_condition_holds` (`half::peel(σ).complete()`, [`V5Z_POLES.md`](V5Z_POLES.md)), the pins at `point(2k + 1)`, `Z_{R'}`'s linearized coefficients `τ` (`Z_{R'+1}(y) = Z_{R'}(y) + τ_0`) |
-| `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words, no codeword kept), their values on the coset's halves (on `T'` the prover reads the circuit's labels), `E_0 .. E_2` with `D_u D_v = Σ α^k E_k` (the correction's coefficients, `E_0`'s top `c_u c_v`; `E_3 = σ_u + σ_v + γ` read from the committed words), `Z'/Z_{P'}` on the coset; about 0.9 GiB at `2^22` rows |
+| `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words, no codeword kept), their values on the coset's halves (on `T'` the prover reads the circuit's labels), the correction's denominator's three scalars (`D_u D_v = Σ α^k E_k`'s coefficient `n'`, `E_0`'s top `c_u c_v`) and the weights that read a coefficient `n'` off the coset's values (night `mtsplit`: the prover adds `b D_u D_v` to `q`'s values, `E_0 .. E_2`'s coefficients no longer kept; [`../night/mtsplit.md`](../night/mtsplit.md) §4) |
 | `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `T`'s kernel layout (§9; `data_columns` the prover writes `A_0`, `A_1`, `B_0` through, `put_b1`, `kernel_masks`: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< mask_run(m)` elsewhere: `2^{r+3}` for one out-of-domain answer, `2^r ≥ |Q| + 2` from the PCS's first-level queries on `T`, `2^12` on leanPCS (`2^11` on the previous PCS); `2^{r+5}` would be needed for two) |
 | `prover.rs` | `Randomness` (the padding rows' cells and the masks' key, derived from an OS seed, the label and the cells' digest), `prove` (`prove_with_seed`, deterministic, for tests and vectors only): the columns, `W`, `h` on `T'`, `q` on the coset's halves (gate and pins with `Y^3`), the `b` correction, `A_1 = Q_h / y`, `P = y h + ζ b`, `T`, the revealed values |
 | `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one opening a claim, at the caller's claims; it takes the prover's opaque `Tables` by value, and nothing else in the API opens `W` or `T` (`quotient::opening::open` is crate-private), so each is opened once), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |

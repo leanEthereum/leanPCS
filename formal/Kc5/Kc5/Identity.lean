@@ -28,19 +28,25 @@ namespace Kc5
 
 open V5zCore.Kc5 (Wiring Cell Term Params label gate pinCount)
 
-variable {K E : Type*} [Field K] [DecidableEq K] [Field E] [Algebra K E]
+variable {K E : Type*} [Field K] [DecidableEq K] [CharP K 2] [Field E] [Algebra K E]
 
 /-! ### The half domain's geometry -/
 
 theorem label_uCell (P : Params K) (r : P.R') (j : Fin 2) : P.ℓ (uCell P r j) = pos P r j := by
   fin_cases j <;> simp [uCell, pos, Params.ℓ, label]
 
-theorem label_vCell (P : Params K) (r : P.R') (j : Fin 2) : P.ℓ (vCell P r j) = pos P r j + P.γ := by
-  fin_cases j <;> simp [vCell, pos, Params.ℓ, label]
+/-- The `ṽ`-cell the slot at `y_r + j` pairs: `C` is labelled `y_r + 1 + γ`, `Y` is labelled `y_r + γ = (y_r + 1) + 1 + γ`
+(characteristic 2). -/
+theorem label_vCell (P : Params K) (r : P.R') (j : Fin 2) : P.ℓ (vCell P r j) = pos P r j + (P.γ + 1) := by
+  have h2 : (1 : K) + 1 = 0 := CharTwo.add_self_eq_zero 1
+  fin_cases j
+  · simp [vCell, pos, Params.ℓ, label]; ring
+  · simp [vCell, pos, Params.ℓ, label]
+    linear_combination (-1 : K) * h2
 
 /-- A row's point is no row's point plus one. -/
 theorem row_ne_succ (P : Params K) (r r' : P.R') : r.1 ≠ r'.1 + 1 := fun h => by
-  have : P.ℓ (r, 0) = P.ℓ (r', 2) := by rw [label_X, label_C]; exact h
+  have : P.ℓ (r, 0) = P.ℓ (r', 3) := by rw [label_X, label_V]; exact h
   have := congrArg Prod.snd (P.hLabel this)
   simp at this
 
@@ -74,8 +80,11 @@ theorem cells_uCell (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
   fin_cases j <;> simp [cells, uCell, pos]
 
 theorem cells_vCell (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
-    cells P g (vCell P r j) = g.v.eval (pos P r j) := by
-  fin_cases j <;> simp [cells, vCell, pos]
+    cells P g (vCell P r j) = g.v.eval (pos P r j + 1) := by
+  have h2 : (1 : K) + 1 = 0 := CharTwo.add_self_eq_zero 1
+  fin_cases j
+  · simp [cells, vCell, pos]
+  · simp [cells, vCell, pos, add_assoc, h2]
 
 /-! ### `hSum` over `E` -/
 
@@ -137,7 +146,7 @@ theorem rest_eval_pos (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (α : E)
           Y3 * (algebraMap K E ((kapPoly P stmt g).eval (pos P r j)) * Dc P α (vCell P r j) +
             algebraMap K E ((zPoly P g).eval (pos P r j))) := by
   simp only [restPoly, eval_add, eval_mul, eval_C, mapE, mapE_eval, Du_eval_pos, Dv_eval_pos, map_mul,
-    Su_eval_pos, Sv_eval_pos, cells_uCell, cells_vCell]
+    Su_eval_pos, Sv_eval_pos, cells_uCell, cells_vCell, eval_comp, eval_X, eval_one]
 
 /-! ### The sum by the layout -/
 
@@ -258,7 +267,7 @@ theorem errOf_pin (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (k : Fin pi
   simp [cells, Wiring.pinCell, pinPos]
 
 /-- **No error and the copies give the relation.** -/
-theorem sat_of_errOf [CharP K 2] (P : Params K) (stmt : Params.Stmt K) (g : WMsg K)
+theorem sat_of_errOf (P : Params K) (stmt : Params.Stmt K) (g : WMsg K)
     (h : (∀ c, cells P g (P.wiring.σ c) = cells P g c) ∧
       ∀ t, errOf P (fun y => (kapPoly P stmt g).eval y) (fun y => (zPoly P g).eval y) t = 0) :
     P.Sat stmt (cells P g) := by

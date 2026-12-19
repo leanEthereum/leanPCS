@@ -18,7 +18,7 @@ use quotient::v5z::prover::prove_with_seed;
 use quotient::v5z::verifier::{open, verify, verify_openings};
 
 #[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
+static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
 
 fn median(mut v: Vec<f64>) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -26,6 +26,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 }
 
 fn main() {
+    quotient::v5z::prover::set_memory_defaults();
     let threads = pcs_claim::threads_from_env();
     bench_harness::init_tracing_from_env();
     let repeat: usize = std::env::var("REPEAT").ok().and_then(|r| r.parse().ok()).unwrap_or(1);

@@ -15,8 +15,8 @@ Today's generic calculus (`PcsCost.lean`: `comCost`, `cost_proveClaimWithH28`, `
 `vOpen`, `blockFactor`) carries over; what is new is v5z's:
 
 * **the reduction** (`qc_reduceWith5H_bind`): the label (`134` bytes, one block), `α` after `W`'s three scalars
-  (`128` bytes), `s` after `T`'s (`128` bytes), `c₀` after the six values (`224` bytes, two blocks), `c₂₃` and `r`
-  (`32` bytes each): `7` blocks; its claims' points have at most `m + 4` coordinates (`claimsAt5_len`: `W`'s
+  (`128` bytes), `s` after `T`'s (`128` bytes), `t` after the five values (`192` bytes, two blocks) and `r`
+  (`32` bytes): `6` blocks; its claims' points have at most `m + 4` coordinates (`claimsAt5_len`: `W`'s
   `m + 2`, the wiring's `m`, `T`'s `m + 4`);
 * **the stages** (`stagedV`): the setup's and the prover's index commitments (`24` variables), `W`'s (`26`), the
   label; `s₁`; `T`'s commitment (`28`); `s₂`; the prover's reduction and three openings, the verifier's reduction and
@@ -37,13 +37,13 @@ open E2ECompleteness.Pcs E2ECompleteness.Pcs.Cost
 set_option autoImplicit false
 
 -- The membership circuit is a closed term of `2^22` rows: never evaluate it.
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5
 
 /-! ## The deployed sizes -/
 
-theorem hc5_logRows : hc5.logRows = 22 := membership_logRows
+theorem hc5_logRows : hc5.logRows = 22 := membership5_logRows
 
 theorem hc5_cellVars : hc5.cellVars = 24 := by
   rw [HalfCircuit.cellVars, hc5_logRows]
@@ -57,8 +57,8 @@ theorem length_label5 (index : Commitment) (stmt : Statement) : (label5 index st
   omega
 
 /-- **v5z's claims' points**: `W`'s `m + 2` coordinates, the wiring's `m`, `T`'s `m + 4`. -/
-theorem claimsAt5_len {logRows : ℕ} {stmt : Statement} {α s c0 c23 r : E} {vals : Fin 4 → E} {nU nV : E}
-    {cl : Claims} (h : claimsAt5 logRows stmt α s c0 c23 r vals nU nV = some cl) :
+theorem claimsAt5_len {logRows : ℕ} {stmt : Statement} {α s t r : E} {vals : Fin 3 → E} {nU nV : E}
+    {cl : Claims} (h : claimsAt5 logRows stmt α s t r vals nU nV = some cl) :
     ClaimsLen (cellVars logRows + 4) cl := by
   unfold claimsAt5 at h
   simp only at h
@@ -70,12 +70,12 @@ theorem claimsAt5_len {logRows : ℕ} {stmt : Statement} {α s c0 c23 r : E} {va
       List.length_nil, List.length_take, List.length_drop, List.length_map, List.length_range, cellVars]
     omega
 
-theorem redOK_map5 {logRows : ℕ} {stmt : Statement} {α s c0 c23 r : E} {vals : Fin 4 → E} {nU nV : E}
+theorem redOK_map5 {logRows : ℕ} {stmt : Statement} {α s t r : E} {vals : Fin 3 → E} {nU nV : E}
     (cs : Commitments) :
-    RedOK logRows ((claimsAt5 logRows stmt α s c0 c23 r vals nU nV).map
+    RedOK logRows ((claimsAt5 logRows stmt α s t r vals nU nV).map
       fun claims ↦ (⟨cs, claims⟩ : Reduced)) := by
   intro red hr
-  rcases hc : claimsAt5 logRows stmt α s c0 c23 r vals nU nV with _ | cl
+  rcases hc : claimsAt5 logRows stmt α s t r vals nU nV with _ | cl
   · rw [hc] at hr
     cases hr
   · rw [hc] at hr
@@ -83,37 +83,34 @@ theorem redOK_map5 {logRows : ℕ} {stmt : Statement} {α s c0 c23 r : E} {vals 
     exact claimsAt5_len hc
 
 /-- **v5z's reduction's transcript**, then a continuation charged only at what the reduction may return: the label
-(`134` bytes), `α` and `s` after three scalars (`128` bytes), `c₀` after six values (`224` bytes, two blocks), `c₂₃`
-and `r`. -/
+(`134` bytes), `α` and `s` after three scalars (`128` bytes), `t` after five values (`192` bytes, two blocks) and `r`. -/
 theorem qc_reduceWith5H_bind {β : Type} (logRows : ℕ) (index : Commitment) (stmt : Statement)
     (p : V5zCore.ReductionProof5) (f : Option Reduced → OracleComp KeccakCalls β) (b : ℕ)
     (hf : ∀ o, RedOK logRows o → QC (f o) b) :
-    QC (reduceWith5H callKeccak256 logRows index stmt p >>= f) (7 + b) := by
+    QC (reduceWith5H callKeccak256 logRows index stmt p >>= f) (6 + b) := by
   by_cases hs : Supported logRows
   · simp only [reduceWith5H, hs, not_true_eq_false, ↓reduceIte, startWithH, squeezeWithH, bind_assoc,
       pure_bind]
-    refine (qc_H_le (k := 1) ?_).bind_le (b := 6 + b) (fun s₀ ↦ ?_) (by omega)
+    refine (qc_H_le (k := 1) ?_).bind_le (b := 5 + b) (fun s₀ ↦ ?_) (by omega)
     · rw [length_label5]; omega
     split
     next w c₁ hc₁ =>
       have e₁ := (readCommitment_pending hc₁).2
       simp only [bind_assoc]
-      refine (qc_H_le (k := 1) ?_).bind_le (b := 5 + b) (fun s₁ ↦ ?_) (by omega)
+      refine (qc_H_le (k := 1) ?_).bind_le (b := 4 + b) (fun s₁ ↦ ?_) (by omega)
       · rw [length_squeezeIn, e₁]; simp
       split
       next t c₂ hc₂ =>
         have e₂ := (readCommitment_pending hc₂).2
         simp only [bind_assoc]
-        refine (qc_H_le (k := 1) ?_).bind_le (b := 4 + b) (fun s₂ ↦ ?_) (by omega)
+        refine (qc_H_le (k := 1) ?_).bind_le (b := 3 + b) (fun s₂ ↦ ?_) (by omega)
         · rw [length_squeezeIn, e₂]; simp
-        refine (qc_H_le (k := 2) ?_).bind_le (b := 2 + b) (fun s₃ ↦ ?_) (by omega)
+        refine (qc_H_le (k := 2) ?_).bind_le (b := 1 + b) (fun s₃ ↦ ?_) (by omega)
         · rw [length_squeezeIn]
           simp only [Chain.absorb, foldl_absorb, List.length_append, List.nil_append, List.length_ofFn,
             List.length_cons, List.length_nil]
           omega
-        refine (qc_H_le (k := 1) ?_).bind_le (b := 1 + b) (fun s₄ ↦ ?_) (by omega)
-        · simp [E2ECompleteness.length_digestBytes]
-        refine (qc_H_le (k := 1) ?_).bind_le (b := b) (fun s₅ ↦ ?_) (by omega)
+        refine (qc_H_le (k := 1) ?_).bind_le (b := b) (fun s₄ ↦ ?_) (by omega)
         · simp [E2ECompleteness.length_digestBytes]
         rw [pure_bind]
         exact hf _ (redOK_map5 _)
@@ -124,7 +121,7 @@ theorem qc_reduceWith5H_bind {β : Type} (logRows : ℕ) (index : Commitment) (s
 
 /-- **v5z's verifier**: the reduction, then the three openings. -/
 theorem cost_verifyWith5H (logRows : ℕ) (index : Commitment) (stmt : Statement) (proof : Proof5) :
-    QC (verifyWith5H callKeccak256 callKeccakF1600 logRows index stmt proof) (7 + 3 * vOpen) := by
+    QC (verifyWith5H callKeccak256 callKeccakF1600 logRows index stmt proof) (6 + 3 * vOpen) := by
   unfold verifyWith5H
   refine qc_reduceWith5H_bind _ _ _ _ _ _ fun o _ ↦ ?_
   split
@@ -181,7 +178,7 @@ theorem cost_stageB5 (a : AuxA5) (s₁ : Digest) :
 
 /-- **The prover's tail**: its reduction and the three openings, their points of at most `28` coordinates. -/
 theorem cost_proverTail5 (a : AuxA5) (b : AuxB5) (s₂ : Digest) :
-    QC (proverTail5 stmt w coins a b s₂) (7 + 3 * pOpen nonceFuel) := by
+    QC (proverTail5 stmt w coins a b s₂) (6 + 3 * pOpen nonceFuel) := by
   unfold proverTail5
   refine qc_reduceWith5H_bind _ _ _ _ _ _ fun o ho ↦ ?_
   rcases o with _ | r
@@ -202,7 +199,7 @@ theorem cost_proverTail5 (a : AuxA5) (b : AuxB5) (s₂ : Digest) :
 
 /-- **Stage C**: the prover's tail, then the verifier. -/
 theorem cost_stageC5 (a : AuxA5) (b : AuxB5) (s₁ s₂ : Digest) :
-    QC (stageC5 stmt w coins a b s₁ s₂) (7 + 3 * pOpen nonceFuel + (7 + 3 * vOpen)) := by
+    QC (stageC5 stmt w coins a b s₁ s₂) (6 + 3 * pOpen nonceFuel + (6 + 3 * vOpen)) := by
   unfold stageC5
   refine (cost_proverTail5 stmt w coins a b s₂).bind fun o ↦ ?_
   split

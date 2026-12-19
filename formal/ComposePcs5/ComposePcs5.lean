@@ -4,7 +4,7 @@ import ComposePcs5.Chain5
 import ComposePcs5.Trace5
 
 /-!
-# `ComposePcs5`: v5z's two-root chain (WP-M of `docs/LEAN_V5Z_PLAN.md`)
+# `ComposePcs5`: v5c's two-root chain (WP-M of `docs/LEAN_V5Z_PLAN.md`)
 
 * `Defs.lean`: the wire (`Wire5`), the proof (`RootProof5`), the label, the chain (`chainWith5`), its inputs'
   lengths and injectivity.

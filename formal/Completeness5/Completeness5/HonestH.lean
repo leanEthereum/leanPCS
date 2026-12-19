@@ -11,13 +11,14 @@ import E2ECompleteness.PcsHHonest
 # `h` of the honest prover (`HIface`)
 
 `hCoeffs hc5 cells α` is the coefficients (novel basis over `T' = span(β₀ … β₂₂)`, `n' = 2^23`) of the values
-`(D_u ṽ S_v + D_v ũ S_u) / (D_u D_v)` at the points `y = B(j)`, `j < n'`. So:
+`(D_u ṽ⁺ S_v + D_v ũ S_u) / (D_u D_v)` at the points `y = B(j)`, `j < n'` (v5c: `ṽ⁺(y) = ṽ(y + 1)`,
+`D_v = (α + y + 1 + γ)(α + σ_v)`). So:
 
 * the bridges (`novK_coefficients_eval`, `novE_coefficients_eval`): `coefficients 23 0` interpolates, in `K` and in
   `E`; `sigmaU5_eval_point`, `sigmaV5_eval_point`, `gOf_u_eval_point`, `gOf_v_eval_point`, `honestH_eval_point`:
   `σ_u, σ_v, ũ, ṽ, h` at `B(p)`;
 * the labels are in `labelsE` (`ofK_label_mem`), so off them `D(c) ≠ 0` for every cell;
-* **`h_identity`**: on `T'`, `h D_u D_v = ũ S_u D_v + ṽ S_v D_u`, for every index with the deployed `σ_u, σ_v`;
+* **`h_identity`**: on `T'`, `h D_u D_v = ũ S_u D_v + ṽ⁺ S_v D_u`, for every index with the deployed `σ_u, σ_v`;
 * **`honestH_top`**: `h`'s top coefficient is `Σ_{T'} h` (`top_eq_sum23`), which is the copy part `A(α)`
   (`Kc5.sum_eq_A_add_Y3B` with no errors), zero since the honest cells satisfy `P5` (`CellsIface`);
 * **`hIface_of`**: `CellsIface → IndexIface → HIface`.
@@ -30,14 +31,15 @@ open V5zCore.Kc5 (Params Cell)
 set_option autoImplicit false
 
 attribute [local irreducible] PcsQuotient.membershipBuilder Kc3Circuit.membershipBuild PcsQuotient.membership
+  PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5
 
 /-! ## Sizes -/
 
 private theorem hc5_cellVars : hc5.cellVars = 24 := by
-  show (membership logRows).logRows + 2 = 24
-  rw [E2ECompleteness.Pcs.H.membership_logRows']
+  show (membership5 22).logRows + 2 = 24
+  rw [membership5_logRows]
 
 private theorem sigmaVals_fst_size : hc5.sigmaVals.1.size = 2 ^ 23 := by
   show (Array.ofFn (n := 2 ^ hc5.cellVars / 2) _).size = _
@@ -115,11 +117,12 @@ private theorem h23 : hc5.cellVars - 1 = 23 := by rw [hc5_cellVars]
 /-- `h`'s value at position `j` (`hCoeffs`). -/
 private noncomputable def hVal (c : HalfCircuit) (cells : Array K) (α : E) (j : ℕ) : E :=
   (pairD α (point j) (c.sigmaVals.1.getD j 0) *
-      ofK (cells.getD (2 * j + 1) 0 * (point j + point (2 ^ (c.cellVars - 1)) + c.sigmaVals.2.getD j 0)) +
-    pairD α (point j + point (2 ^ (c.cellVars - 1))) (c.sigmaVals.2.getD j 0) *
-      ofK (cells.getD (2 * j) 0 * (point j + c.sigmaVals.1.getD j 0))) *
+      ofK (cells.getD (cellAt (j ^^^ 1) 1) 0 *
+        (point j + (point (2 ^ (c.cellVars - 1)) + 1) + c.sigmaVals.2.getD j 0)) +
+    pairD α (point j + (point (2 ^ (c.cellVars - 1)) + 1)) (c.sigmaVals.2.getD j 0) *
+      ofK (cells.getD (cellAt j 0) 0 * (point j + c.sigmaVals.1.getD j 0))) *
     (pairD α (point j) (c.sigmaVals.1.getD j 0) *
-      pairD α (point j + point (2 ^ (c.cellVars - 1))) (c.sigmaVals.2.getD j 0))⁻¹
+      pairD α (point j + (point (2 ^ (c.cellVars - 1)) + 1)) (c.sigmaVals.2.getD j 0))⁻¹
 
 private theorem hCoeffs_eq (c : HalfCircuit) (cells : Array K) (α : E) :
     hCoeffs c cells α =
@@ -128,14 +131,26 @@ private theorem hCoeffs_eq (c : HalfCircuit) (cells : Array K) (α : E) :
 
 private theorem columnCoeffs_fst (c : HalfCircuit) (cells : Array K) :
     (columnCoeffs c cells).1 =
-      coefficients (c.cellVars - 1) 0 (Array.ofFn (n := 2 ^ (c.cellVars - 1)) fun j ↦ cells.getD (2 * j.val) 0) :=
+      coefficients (c.cellVars - 1) 0 (Array.ofFn (n := 2 ^ (c.cellVars - 1)) fun j ↦ cells.getD (cellAt j.val 0) 0) :=
   rfl
 
 private theorem columnCoeffs_snd (c : HalfCircuit) (cells : Array K) :
     (columnCoeffs c cells).2 =
       coefficients (c.cellVars - 1) 0
-        (Array.ofFn (n := 2 ^ (c.cellVars - 1)) fun j ↦ cells.getD (2 * j.val + 1) 0) :=
+        (Array.ofFn (n := 2 ^ (c.cellVars - 1)) fun j ↦ cells.getD (cellAt j.val 1) 0) :=
   rfl
+
+/-- `B(p) + 1 = B(p ⊕ 1)`. -/
+private theorem point_add_one_xor (p : ℕ) : point p + 1 = point (p ^^^ 1) := by
+  have h2 : (1 : K) + 1 = 0 := CharTwo.add_self_eq_zero 1
+  rcases Nat.even_or_odd p with he | ho
+  · rw [Nat.xor_one_of_even he]
+    obtain ⟨H, rfl⟩ := he
+    rw [← two_mul, Kc5Circuit.point_two_mul_add_one]
+  · rw [Nat.xor_one_of_odd ho]
+    obtain ⟨H, rfl⟩ := ho
+    have : 2 * H + 1 - 1 = 2 * H := by omega
+    rw [this, Kc5Circuit.point_two_mul_add_one, add_assoc, h2, add_zero]
 
 section Honest
 
@@ -150,14 +165,20 @@ private theorem gOf_v_eq : (gOf w coins).v = novK (columnCoeffs hc5 (honestCells
   dsimp only
 
 private theorem gOf_u_eval_point {p : ℕ} (hp : p < 2 ^ 23) :
-    (gOf w coins).u.eval (point p) = (honestCells w coins).getD (2 * p) 0 := by
+    (gOf w coins).u.eval (point p) = (honestCells w coins).getD (cellAt p 0) 0 := by
   rw [gOf_u_eq, columnCoeffs_fst]
-  exact novK_ofFn_eval (hc5.cellVars - 1) h23 (fun j ↦ (honestCells w coins).getD (2 * j) 0) hp
+  exact novK_ofFn_eval (hc5.cellVars - 1) h23 (fun j ↦ (honestCells w coins).getD (cellAt j 0) 0) hp
 
 private theorem gOf_v_eval_point {p : ℕ} (hp : p < 2 ^ 23) :
-    (gOf w coins).v.eval (point p) = (honestCells w coins).getD (2 * p + 1) 0 := by
+    (gOf w coins).v.eval (point p) = (honestCells w coins).getD (cellAt p 1) 0 := by
   rw [gOf_v_eq, columnCoeffs_snd]
-  exact novK_ofFn_eval (hc5.cellVars - 1) h23 (fun j ↦ (honestCells w coins).getD (2 * j + 1) 0) hp
+  exact novK_ofFn_eval (hc5.cellVars - 1) h23 (fun j ↦ (honestCells w coins).getD (cellAt j 1) 0) hp
+
+/-- `ṽ(B(p) + 1)`: the cell `cellAt (p ⊕ 1) 1`. -/
+private theorem gOf_vplus_eval_point (w : Secret) (coins : V5zCore.Coins5) {p : ℕ} (hp : p < 2 ^ 23) :
+    (gOf w coins).v.eval (point p + 1) = (honestCells w coins).getD (cellAt (p ^^^ 1) 1) 0 := by
+  rw [point_add_one_xor]
+  exact gOf_v_eval_point w coins (Nat.xor_lt_two_pow (n := 23) hp (by norm_num))
 
 private theorem point_top : point (2 ^ 23) = Kc5Circuit.gammaH := by
   have h := Kc5Circuit.point_add_top (m := 0) (by norm_num)
@@ -174,12 +195,12 @@ private theorem honestH_eq (α : E) : honestH w coins α = hCoeffs hc5 (honestCe
 theorem honestH_eval_point (α : E) {p : ℕ} (hp : p < 2 ^ 23) :
     (novE (honestH w coins α)).eval (ofK (point p)) =
       (pairD α (point p) (sigmaU5.eval (point p)) *
-          ofK ((gOf w coins).v.eval (point p) * (point p + Kc5Circuit.gammaH + sigmaV5.eval (point p))) +
-        pairD α (point p + Kc5Circuit.gammaH) (sigmaV5.eval (point p)) *
+          ofK ((gOf w coins).v.eval (point p + 1) * (point p + (Kc5Circuit.gammaH + 1) + sigmaV5.eval (point p))) +
+        pairD α (point p + (Kc5Circuit.gammaH + 1)) (sigmaV5.eval (point p)) *
           ofK ((gOf w coins).u.eval (point p) * (point p + sigmaU5.eval (point p)))) *
         (pairD α (point p) (sigmaU5.eval (point p)) *
-          pairD α (point p + Kc5Circuit.gammaH) (sigmaV5.eval (point p)))⁻¹ := by
-  rw [sigmaU5_eval_point hp, sigmaV5_eval_point hp, gOf_u_eval_point w coins hp, gOf_v_eval_point w coins hp,
+          pairD α (point p + (Kc5Circuit.gammaH + 1)) (sigmaV5.eval (point p)))⁻¹ := by
+  rw [sigmaU5_eval_point hp, sigmaV5_eval_point hp, gOf_u_eval_point w coins hp, gOf_vplus_eval_point w coins hp,
     ← point_top, honestH_eq, hCoeffs_eq, novE_ofFn_eval (hc5.cellVars - 1) h23 _ hp, hVal, h23]
 
 end Honest
@@ -233,12 +254,11 @@ private theorem eDu_point (α : E) (I : Kc5.Index P5) (hU : I.sigmaU = sigmaU5) 
 
 private theorem eDv_point (α : E) (I : Kc5.Index P5) (hV : I.sigmaV = sigmaV5) (p : ℕ) :
     (Kc5.DvPoly I α).eval (algebraMap K E (point p)) =
-      pairD α (point p + Kc5Circuit.gammaH) (sigmaV5.eval (point p)) := by
-  rw [Kc5.DvPoly, hV, pairD, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_add, Polynomial.eval_add,
-    Polynomial.eval_C, Polynomial.eval_C, Polynomial.eval_X, Kc5.mapE_eval, gamma_P5]
-  show _ = (α + algebraMap K E (point p + Kc5Circuit.gammaH)) * _
-  rw [map_add, add_assoc]
-  rfl
+      pairD α (point p + (Kc5Circuit.gammaH + 1)) (sigmaV5.eval (point p)) := by
+  rw [Kc5.DvPoly, hV, pairD]
+  simp only [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, Polynomial.eval_X, Kc5.mapE_eval,
+    ofK_eq_algebraMap, map_add, map_one, gamma_P5, Polynomial.eval_one]
+  ring
 
 private theorem eU_point (I : Kc5.Index P5) (hU : I.sigmaU = sigmaU5) (g : Kc5.WMsg K) (p : ℕ) :
     (Kc5.mapE (g.u * Kc5.SuPoly I)).eval (algebraMap K E (point p)) =
@@ -247,10 +267,11 @@ private theorem eU_point (I : Kc5.Index P5) (hU : I.sigmaU = sigmaU5) (g : Kc5.W
   rfl
 
 private theorem eV_point (I : Kc5.Index P5) (hV : I.sigmaV = sigmaV5) (g : Kc5.WMsg K) (p : ℕ) :
-    (Kc5.mapE (g.v * Kc5.SvPoly I)).eval (algebraMap K E (point p)) =
-      ofK (g.v.eval (point p) * (point p + Kc5Circuit.gammaH + sigmaV5.eval (point p))) := by
+    (Kc5.mapE (g.v.comp (X + 1) * Kc5.SvPoly I)).eval (algebraMap K E (point p)) =
+      ofK (g.v.eval (point p + 1) * (point p + (Kc5Circuit.gammaH + 1) + sigmaV5.eval (point p))) := by
   rw [Kc5.mapE_eval, Kc5.SvPoly, hV, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_add,
-    Polynomial.eval_X, Polynomial.eval_C, gamma_P5]
+    Polynomial.eval_X, Polynomial.eval_C, gamma_P5, Polynomial.eval_comp, Polynomial.eval_add,
+    Polynomial.eval_X, Polynomial.eval_one]
   rfl
 
 private theorem alg_cancel (A B X Y : E) (hAB : A * B ≠ 0) :
@@ -264,7 +285,7 @@ theorem h_identity (α : E) (hα : α ∉ labelsE) (I : Kc5.Index P5) (hU : I.si
     (novE (honestH w coins α)).eval (algebraMap K E y) *
         ((Kc5.DuPoly I α).eval (algebraMap K E y) * (Kc5.DvPoly I α).eval (algebraMap K E y)) =
       (Kc5.mapE ((gOf w coins).u * Kc5.SuPoly I) * Kc5.DvPoly I α +
-        Kc5.mapE ((gOf w coins).v * Kc5.SvPoly I) * Kc5.DuPoly I α).eval (algebraMap K E y) := by
+        Kc5.mapE ((gOf w coins).v.comp (X + 1) * Kc5.SvPoly I) * Kc5.DuPoly I α).eval (algebraMap K E y) := by
   obtain ⟨r, j, rfl⟩ := exists_pos hy
   have hDu : (Kc5.DuPoly I α).eval (algebraMap K E (Kc5.pos P5 r j)) ≠ 0 := by
     rw [Kc5.Du_eval_pos]; exact Kc5.Dc_ne_zero P5 (ne_label hα) _
@@ -288,9 +309,10 @@ theorem identityOnT'_honest (α : E) (hα : α ∉ labelsE) (I : Kc5.Index P5) (
   have e1 : (Kc5.mapE ((gOf w coins).u * Kc5.SuPoly I)).eval (algebraMap K E (Kc5.pos P5 r j)) =
       algebraMap K E (Kc5.cells P5 (gOf w coins) (Kc5.uCell P5 r j)) * Kc5.Sc P5 (Kc5.uCell P5 r j) := by
     rw [Kc5.mapE_eval, Polynomial.eval_mul, map_mul, Kc5.Su_eval_pos, Kc5.cells_uCell]
-  have e2 : (Kc5.mapE ((gOf w coins).v * Kc5.SvPoly I)).eval (algebraMap K E (Kc5.pos P5 r j)) =
+  have e2 : (Kc5.mapE ((gOf w coins).v.comp (X + 1) * Kc5.SvPoly I)).eval (algebraMap K E (Kc5.pos P5 r j)) =
       algebraMap K E (Kc5.cells P5 (gOf w coins) (Kc5.vCell P5 r j)) * Kc5.Sc P5 (Kc5.vCell P5 r j) := by
-    rw [Kc5.mapE_eval, Polynomial.eval_mul, map_mul, Kc5.Sv_eval_pos, Kc5.cells_vCell]
+    rw [Kc5.mapE_eval, Polynomial.eval_mul, map_mul, Kc5.Sv_eval_pos, Kc5.cells_vCell, Polynomial.eval_comp,
+      Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_one]
   rw [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_mul, e1, e2, Kc5.Du_eval_pos, Kc5.Dv_eval_pos] at h
   simp only [zero_mul, add_zero]
   exact h
@@ -354,8 +376,11 @@ theorem honestH_size (w : Secret) (coins : V5zCore.Coins5) (α : E) : (honestH w
 theorem hIface_of (hC : CellsIface) (hI : IndexIface) : HIface := by
   intro stmt w hrel coins α hα
   obtain ⟨I, hU, hV⟩ := hI
-  exact ⟨honestH_size w coins α, honestH_top w coins stmt (hC stmt w hrel coins) I hU hV α hα,
-    fun I' hU' hV' y hy ↦ h_identity w coins α hα I' hU' hV' y hy⟩
+  have hs := hC stmt w hrel coins
+  have ht := honestH_top w coins stmt hs I hU hV α hα
+  refine ⟨honestH_size w coins α, ht, fun I' hU' hV' y hy ↦ ?_⟩
+  have hid := h_identity w coins α hα I' hU' hV' y hy
+  exact hid
 
 end PcsQuotient5.C5
 

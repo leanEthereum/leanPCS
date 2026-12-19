@@ -1,22 +1,18 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The rank conditions of `docs/membership/V5Z_HIDING.md`, checked exactly at a random `s`: the values v5z reveals,
-//! `X, C, Y, V = ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`, computed black-box from the cells (the two columns over `T'`, their
-//! novel-basis coefficients by `ntt::coefficients`, evaluated at `s` and `s + 1`), as functions of the padding rows'
-//! words. A padding row `r` (from `used_rows` on) holds `X = x_r`, `C = c_r`, `Y = e_r` uniform in `K` and
-//! `V = Y + C + X C`; changing a word recomputes its `V`.
+//! The rank conditions of the revealed values' uniformity (`docs/membership/V5Z_HIDING.md`, in v5c's layout:
+//! `docs/night/mgas.md`), checked exactly at a random `s`: the values v5c reveals, `X = ũ(s)`, `C = ṽ(s + 1)`,
+//! `S = ũ(s + 1) + ṽ(s)` (`V + Y`), computed black-box from the cells (the two columns over `T'`, row `r`'s `X, Y, C,
+//! V` at `ũ[2r], ṽ[2r], ṽ[2r + 1], ũ[2r + 1]`, their novel-basis coefficients by `ntt::coefficients`, evaluated at `s`
+//! and `s + 1`), as functions of the padding rows' words. A padding row `r` (from `used_rows` on) holds `X = x_r`,
+//! `C = c_r`, `Y = e_r` uniform in `K` and `V = Y + C + X C`; changing a word recomputes its `V`.
 //!
-//! Checked, on 16 padding rows (the first four, the last four, eight spread between):
+//! Checked, on 16 padding rows (the first four, the last four, eight spread between), `a, b = L_{2r}(s),
+//! L_{2r+1}(s)`, `L_j(s) = κ/(s + point(j))`, `κ = w_{m'}(s)`:
 //!
-//! 1. `(X, C)` over the rows' `x`- and `c`-words: rank 6 (`K`-linear, all of `E^2`);
-//! 2. an `e`-word moves `Y` and `V` by the same amount and leaves `X`, `C` alone; over the `e`-words `Y` has rank 3;
-//! 3. with the `x`-words fixed, `(X, C, Y + V)` over the `c`-words: rank 9, and the map is `K`-linear;
-//! 4. with the `x`-words fixed, `(X, C, Y, V)` over the `c`- and `e`-words: **rank 12**, so `(X, C, Y, V)` is uniform
-//!    on `E^4` given the `x`-words, whatever the witness;
-//! 5. the closed forms of the note (§2): an `x`-word reaches `X` with `κ/(s + t)`, `κ = w_{m'}(s)`; a `c`-word reaches
-//!    `(X, C, Y + V)` with `κ (1/(s + t + 1), 1/(s + t), (1 + x)/(σ + τ))`; an `e`-word reaches `Y` and `V` with
-//!    `κ/(σ + τ)` (`σ = S(s)`, `τ = S(t)`, `t` the row's point);
-//! 6. the maps do not depend on the witness (another secret: the same columns), and the `e`-map not on the `x`- and
-//!    `c`-words (other padding: the same columns).
+//! 1. the closed forms: a `c`-word moves `(X, C, S)` by `((1 + x) b, a, (1 + x) a + b)`, an `e`-word by `(b, b, 0)`;
+//! 2. with the `x`-words fixed, `(X, C, S)` over the `c`-words: **rank 9**, and the map is `K`-linear: `(X, C, S)` is
+//!    uniform on `E^3` given the `x`- and `e`-words, whatever the witness;
+//! 3. the `c`-map does not depend on the witness (another secret: the same columns).
 //!
 //! `cargo test --release -p quotient --test v5z_hiding` (a small circuit); the membership circuit at `2^22` rows:
 //! `-- --ignored`.
@@ -24,7 +20,7 @@
 use primitives::field::{F64, F192};
 use quotient::circuit::{Builder, Circuit, Src, WORD_BITS};
 use quotient::domain::{evaluate, point};
-use quotient::half::padded_sigma;
+use quotient::half::{cell_at, padded_sigma};
 use quotient::ntt;
 use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
@@ -67,21 +63,19 @@ fn chain_e(x: F192, count: usize) -> Vec<F192> {
         .collect()
 }
 
-/// `(X, C, Y, V) = (ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))` of the cells (cell `2j` is `ũ` at `point(j)`, cell `2j + 1`
-/// is `ṽ` there).
-fn reveal(cells: &[F64], s: F192) -> [F192; 4] {
+/// `(X, C, S) = (ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))` of the cells.
+fn reveal(cells: &[F64], s: F192) -> [F192; 3] {
     let np = cells.len() / 2;
     let m = np.trailing_zeros() as usize;
-    let mut u: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j]);
-    let mut v: Vec<F64> = parallel::map_collect(np, |j| cells[2 * j + 1]);
+    let mut u: Vec<F64> = parallel::map_collect(np, |j| cells[cell_at(j, 0)]);
+    let mut v: Vec<F64> = parallel::map_collect(np, |j| cells[cell_at(j, 1)]);
     ntt::coefficients(&mut u, F64::ZERO);
     ntt::coefficients(&mut v, F64::ZERO);
     let (d0, d1) = (chain_e(s, m), chain_e(s + F192::ONE, m));
     [
         evaluate(&u, 0, 1, &d0),
-        evaluate(&u, 0, 1, &d1),
-        evaluate(&v, 0, 1, &d0),
         evaluate(&v, 0, 1, &d1),
+        evaluate(&u, 0, 1, &d1) + evaluate(&v, 0, 1, &d0),
     ]
 }
 
@@ -123,7 +117,7 @@ fn pad(cells: &mut [F64], used_rows: usize, rng: &mut StdRng) {
 }
 
 /// The change of the revealed values when `word` moves by `k`.
-fn delta(cells: &[F64], before: &[F192; 4], s: F192, word: Word, k: F64) -> [F192; 4] {
+fn delta(cells: &[F64], before: &[F192; 3], s: F192, word: Word, k: F64) -> [F192; 3] {
     let after = reveal(&moved(cells, word, k), s);
     std::array::from_fn(|i| after[i] + before[i])
 }
@@ -148,7 +142,6 @@ fn check(circuit: &Circuit, mut cells_a: Vec<F64>, mut cells_b: Vec<F64>, rng: &
     let s = random_e(rng);
     let m = (2 * rows).trailing_zeros() as usize; // n' = 2^m
     let kappa = chain_e(s, m + 1)[m]; // w_m(s) = Z'(s) / Z'_x, and the derivative of w_m is 1
-    let sigma_s = s * s + s;
     let before = reveal(&cells_a, s);
     let d = |w: Word| delta(&cells_a, &before, s, w, F64::ONE);
     let (dx, dc, de): (Vec<_>, Vec<_>, Vec<_>) = (
@@ -156,89 +149,41 @@ fn check(circuit: &Circuit, mut cells_a: Vec<F64>, mut cells_b: Vec<F64>, rng: &
         chosen.iter().map(|&r| d(Word::C(r))).collect(),
         chosen.iter().map(|&r| d(Word::E(r))).collect(),
     );
-    let pick = |v: &[F192; 4], which: &[usize]| -> Vec<F192> { which.iter().map(|&i| v[i]).collect() };
-    let y_plus_v = |v: &[F192; 4]| vec![v[0], v[1], v[2] + v[3]];
 
-    // 5. The closed forms.
+    // 1. The closed forms.
     for (i, &r) in chosen.iter().enumerate() {
         let t = point(2 * r);
-        let tau = t * t + t;
-        let (x, st, st1) = (cells_a[4 * r], s + F192::from(t), s + F192::from(t + F64::ONE));
-        assert_eq!(dx[i][0], kappa * st.inv(), "x-word on X, row {r}");
-        assert_eq!(dx[i][1], kappa * st1.inv(), "x-word on C, row {r}");
-        let ze = kappa * (sigma_s + F192::from(tau)).inv();
-        assert_eq!(
-            y_plus_v(&dc[i]),
-            vec![kappa * st1.inv(), kappa * st.inv(), ze.mul_base(x + F64::ONE)],
-            "c-word, row {r}"
-        );
-        assert_eq!(de[i], [F192::ZERO, F192::ZERO, ze, ze], "e-word, row {r}");
+        let x = cells_a[4 * r];
+        let (a, b) = (kappa * (s + F192::from(t)).inv(), kappa * (s + F192::from(t + F64::ONE)).inv());
+        let g = x + F64::ONE;
+        assert_eq!(dc[i], [b.mul_base(g), a, a.mul_base(g) + b], "c-word, row {r}");
+        assert_eq!(de[i], [b, b, F192::ZERO], "e-word, row {r}");
+        assert_eq!(dx[i][0], a + b.mul_base(cells_a[4 * r + 2]), "x-word on X, row {r}");
     }
-
-    // 1. (X, C) over the x- and c-words.
-    let xc: Vec<Vec<F64>> = dx.iter().chain(&dc).map(|v| coordinates(&pick(v, &[0, 1]))).collect();
-    assert_eq!(rank(xc.clone()), 6, "(X, C) over the x- and c-words");
-    assert_eq!(
-        rank(xc[..3].iter().chain(&xc[16..19]).cloned().collect()),
-        6,
-        "three rows suffice"
-    );
-    // 2. The e-words: Y = V moves, rank 3.
-    assert_eq!(
-        rank(de.iter().map(|v| coordinates(&[v[2]])).collect()),
-        3,
-        "Y over the e-words"
-    );
-    // 3. (X, C, Y + V) over the c-words, the x-words fixed.
-    let c_cols: Vec<Vec<F64>> = dc.iter().map(|v| coordinates(&y_plus_v(v))).collect();
-    assert_eq!(rank(c_cols.clone()), 9, "(X, C, Y + V) over the c-words");
-    // 4. (X, C, Y, V) over the c- and e-words.
-    let all: Vec<Vec<F64>> = dc.iter().chain(&de).map(|v| coordinates(v)).collect();
-    assert_eq!(rank(all), 12, "(X, C, Y, V) over the c- and e-words");
-    // K-linear in the c-words: two together, and one scaled.
-    let (a, b) = (chosen[0], chosen[15]);
+    // 2. (X, C, S) over the c-words, the x-words fixed: rank 9, K-linear.
+    let c_cols: Vec<Vec<F64>> = dc.iter().map(|v| coordinates(v)).collect();
+    assert_eq!(rank(c_cols.clone()), 9, "(X, C, S) over the c-words");
+    let (ra, rb) = (chosen[0], chosen[15]);
     let together = {
-        let both = moved(&moved(&cells_a, Word::C(a), F64::ONE), Word::C(b), F64::ONE);
+        let both = moved(&moved(&cells_a, Word::C(ra), F64::ONE), Word::C(rb), F64::ONE);
         let after = reveal(&both, s);
-        coordinates(&y_plus_v(&std::array::from_fn(|i| after[i] + before[i])))
+        coordinates(&std::array::from_fn::<_, 3, _>(|i| after[i] + before[i]))
     };
     let sum: Vec<F64> = c_cols[0].iter().zip(&c_cols[15]).map(|(&x, &y)| x + y).collect();
     assert_eq!(together, sum, "the c-map is additive");
     let k = F64(rng.next_u64());
-    let scaled = coordinates(&y_plus_v(&delta(&cells_a, &before, s, Word::C(a), k)));
+    let scaled = coordinates(&delta(&cells_a, &before, s, Word::C(ra), k));
     assert_eq!(
         scaled,
         c_cols[0].iter().map(|&x| x * k).collect::<Vec<_>>(),
         "the c-map is K-linear"
     );
-
-    // 6. Another witness, the same padding: the same maps.
+    // 3. Another witness, the same padding: the same c-map.
     let before_b = reveal(&cells_b, s);
     for (i, &r) in chosen.iter().enumerate() {
-        for (w, col) in [(Word::C(r), &dc[i]), (Word::E(r), &de[i])] {
-            assert_eq!(
-                &delta(&cells_b, &before_b, s, w, F64::ONE),
-                col,
-                "{w:?} depends on the witness"
-            );
-        }
+        assert_eq!(delta(&cells_b, &before_b, s, Word::C(r), F64::ONE), dc[i], "the c-map depends on the witness");
     }
-    // Other padding words (the x- and c-words changed): the same e-map.
-    let mut repadded = cells_a.clone();
-    pad(&mut repadded, used, rng);
-    let before_p = reveal(&repadded, s);
-    for (i, &r) in chosen.iter().enumerate() {
-        assert_eq!(
-            delta(&repadded, &before_p, s, Word::E(r), F64::ONE),
-            de[i],
-            "the e-map depends on the padding"
-        );
-    }
-    println!(
-        "{} rows ({} padding), at a random s: (X, C) rank 6; Y = V over the e-words, rank 3; (X, C, Y + V) over the \
-         c-words rank 9; (X, C, Y, V) over the c- and e-words rank 12; closed forms and independence hold",
-        rows, padding
-    );
+    println!("{rows} rows ({padding} padding), at a random s: closed forms hold; (X, C, S) over the c-words rank 9");
 }
 
 /// A small circuit, as `half`'s tests: XORs, χ's and NOTs of a few inputs.

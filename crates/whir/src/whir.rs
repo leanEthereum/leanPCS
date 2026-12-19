@@ -50,8 +50,7 @@
 // Added here, for speed, every proof unchanged (`docs/PERF_PROVER.md`): a kept codeword of the lanes not flagged all
 // zero alone (`commit_skipping`, `KeptCodeword`, which carries which lanes it holds; `commit`'s whole codeword where
 // the shape takes no two sweeps); the lane rounds' passes leave the flagged lanes out
-// (`lane_inner_products`, `collapse_lanes`, `dense_lane_inner_products_skipping`); and a batch's openings, made in
-// turn, keep their level-1 codewords up to 2 GiB (`LEAN_LIGERO_BYTES_IN_TURN`; `after_lane_rounds`' `lean_bytes`).
+// (`lane_inner_products`, `collapse_lanes`, `dense_lane_inner_products_skipping`).
 // Added here, for memory, every proof unchanged: the commitments encoded one replica at a time keep the lanes that
 // are zero but at a few runs compact between the sweeps (`AdditiveNttF64::compact_lanes`,
 // `encode_two_sweep_compact_with`; the membership prover's `T`, whose 36 partner lanes take 2^-9 of their words), in
@@ -91,7 +90,7 @@
 use crate::merkle::{self, Shake320, TreeHash};
 use crate::ntt::AdditiveNttF64;
 use crate::ntt::additive_ntt_f64::MsgLayout;
-use crate::transcript::{WhirTranscript, leaf_siblings, tree_nodes};
+use crate::transcript::{LowNodes, WhirTranscript, leaf_siblings, tree_nodes};
 use fiat_shamir_prover::ProverState;
 
 /// The digest of the trees of a transcript's opening.
@@ -508,6 +507,21 @@ pub fn commit_tree_skipping_into<H: TreeHash>(
     zero: &[bool],
     work: &mut Vec<F64>,
 ) -> (Commitment<H>, Vec<H::Digest>) {
+    commit_tree_skipping_into_parts(message, log_n, log_batch_size, log_inv_rate, zero, work, 1)
+}
+
+/// [`commit_tree_skipping_into`], each replica encoded in `parts` parts of its tiles when `parts > 1` and the shape
+/// allows it (`AdditiveNttF64::encode_two_sweep_blocks_in_parts`): a `parts`-th of the work buffer. The same root and
+/// tree. [Added here.]
+pub fn commit_tree_skipping_into_parts<H: TreeHash>(
+    message: &[F64],
+    log_n: usize,
+    log_batch_size: usize,
+    log_inv_rate: usize,
+    zero: &[bool],
+    work: &mut Vec<F64>,
+    parts: usize,
+) -> (Commitment<H>, Vec<H::Digest>) {
     let (n_lanes, log_rows) = lane_shape(message, log_n, log_batch_size, log_inv_rate);
     let Some(blocks) = nonzero_blocks(message, log_rows, zero) else {
         return commit_tree_into(message, log_n, log_batch_size, log_inv_rate, work);
@@ -524,6 +538,25 @@ pub fn commit_tree_skipping_into<H: TreeHash>(
     .in_scope(|| {
         let on_rows = |row: usize, rows: &[F64]| spread.absorb(&tree, row, rows);
         let ntt = AdditiveNttF64::standard(k_code);
+        // In parts: a `parts`-th of a replica's buffer, `parts` first sweeps a replica; with compact lanes, those
+        // whole and the others' a `parts`-th (`encode_two_sweep_compact_in_parts`). [Added here.]
+        if parts > 1
+            && let Some(compact) = ntt.compact_lanes(&spread.slices, log_inv_rate)
+            && let Some(words) = AdditiveNttF64::compact_part_words(&compact, log_rows, parts)
+        {
+            *work = work_buffer(std::mem::take(work), words);
+            if ntt.encode_two_sweep_compact_in_parts(work, &spread.slices, &compact, log_inv_rate, parts, &on_rows) {
+                return true;
+            }
+        }
+        if parts > 1
+            && let Some(words) = AdditiveNttF64::part_words(blocks.len(), log_rows, parts)
+        {
+            *work = work_buffer(std::mem::take(work), words);
+            if ntt.encode_two_sweep_blocks_in_parts(work, &spread.slices, log_inv_rate, parts, &on_rows) {
+                return true;
+            }
+        }
         // The nonzero blocks' compact lanes kept compact between the sweeps.
         if let Some(compact) = ntt.compact_lanes(&spread.slices, log_inv_rate) {
             *work = work_buffer(std::mem::take(work), compact.replica_len);
@@ -693,35 +726,49 @@ const LEAN_LIGERO_BYTES: usize = 1 << 30;
 
 #[cfg(test)]
 thread_local! {
-    /// Test knob: the lean threshold [`ligero_commit_ext`] uses on this thread, in place of
+    /// Test knob: the lean threshold [`ligero_commit_ext_within`]'s callers use on this thread, in place of
     /// [`LEAN_LIGERO_BYTES`], so that a whole proof can take the lean deeper levels at a small size.
     pub(crate) static LEAN_LIGERO_BYTES_OVERRIDE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
-/// [`LEAN_LIGERO_BYTES`], or (in tests) the knob's value on this thread.
+/// The process's threshold in place of [`LEAN_LIGERO_BYTES`] once set ([`set_lean_ligero_bytes`]; 0: unset).
+static LEAN_LIGERO_BYTES_SET: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Deeper levels' codewords of at least `bytes` are not kept by any opening from now on (their queried rows encoded
+/// again): a prover trading time for memory (π2's `Memory::Low`). The same proofs. [Added here.]
+pub fn set_lean_ligero_bytes(bytes: usize) {
+    LEAN_LIGERO_BYTES_SET.store(bytes.max(1), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// [`LEAN_LIGERO_BYTES`], or the process's ([`set_lean_ligero_bytes`]), or (in tests) the knob's value on this thread.
 fn lean_ligero_bytes() -> usize {
     #[cfg(test)]
     if let Some(bytes) = LEAN_LIGERO_BYTES_OVERRIDE.get() {
         return bytes;
     }
-    LEAN_LIGERO_BYTES
+    match LEAN_LIGERO_BYTES_SET.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => LEAN_LIGERO_BYTES,
+        set => set,
+    }
 }
 
-/// Level-1 codewords of at least this many bytes are not kept by the openings of a batch made one after another (its
-/// level-0 rows read from a kept codeword: π2's `Q`, three openings): kept, a codeword's queried rows are read rather
-/// than encoded again (`Q`: 1.5 GB a level-1 codeword, 16 ms an opening at 8 threads), and each opening's codeword
-/// reuses the memory of the one before. A lone opening keeps [`LEAN_LIGERO_BYTES`]: the membership proof's `T`, opened
-/// once in a cold process, would map 0.94 GiB more for 3 ms; a batch whose level-0 rows are encoded at once holds all
-/// its level-1 commitments together, and keeps [`LEAN_LIGERO_BYTES`] too. [Added here.]
-const LEAN_LIGERO_BYTES_IN_TURN: usize = 2 << 30;
+/// Codewords of at least this many bytes are not kept by an owned opening
+/// ([`recursive_prover_with_lane_tensors_owned`], the membership proof's `W` and `T`, each opened once in a lean
+/// prover): `T`'s level-2 codeword (768 MiB) is then encoded again at its 41 queries rather than kept, which on h2
+/// (AVX2, 8 P-cores) costs no time (mapping it cost as much) and brings the membership prover's peak from 4.34 to
+/// 4.02 GiB. [Added here.]
+const LEAN_LIGERO_BYTES_OWNED: usize = 1 << 29;
 
-/// [`LEAN_LIGERO_BYTES_IN_TURN`], or (in tests) the knob's value on this thread.
-fn lean_ligero_bytes_in_turn() -> usize {
+/// [`LEAN_LIGERO_BYTES_OWNED`], or (in tests) the knob's value on this thread.
+fn lean_ligero_bytes_owned() -> usize {
     #[cfg(test)]
     if let Some(bytes) = LEAN_LIGERO_BYTES_OVERRIDE.get() {
         return bytes;
     }
-    LEAN_LIGERO_BYTES_IN_TURN
+    match LEAN_LIGERO_BYTES_SET.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => LEAN_LIGERO_BYTES_OWNED,
+        set => set.min(LEAN_LIGERO_BYTES_OWNED),
+    }
 }
 
 /// Where a level's opened rows come from.
@@ -802,6 +849,37 @@ impl<H: TreeHash> LigeroWitness<H> {
     pub fn root(&self) -> H::Digest {
         self.tree[self.tree.len() - 1]
     }
+
+    /// The rows at `positions` ([`Self::rows`]), and with a trimmed tree the nodes below its stored levels of the
+    /// blocks they open, from those blocks' rows (read with the queried ones). [Added here.]
+    fn opened_rows(&self, positions: &[usize]) -> (Vec<Vec<F192>>, Option<LowNodes<H::Digest>>) {
+        let k = merkle::trimmed_levels(self.tree.len(), self.block_len);
+        if k == 0 {
+            return (self.rows(positions), None);
+        }
+        let leaves = LowNodes::<H::Digest>::leaves_of(positions, k);
+        let mut rows = self.rows(&[positions, &leaves[..]].concat());
+        let block_rows = rows.split_off(positions.len());
+        let digests: Vec<H::Digest> = block_rows
+            .iter()
+            .map(|row| H::hash(&words_as_bytes(&ext_row_words(row))))
+            .collect();
+        (rows, Some(LowNodes::new(k, &leaves, &digests, H::pair)))
+    }
+
+    /// The tree's node lookup for an opening, `low` from [`Self::opened_rows`].
+    fn nodes<'s>(&'s self, low: &'s Option<LowNodes<H::Digest>>) -> impl Fn(usize, usize) -> H::Digest + 's {
+        let stored = tree_nodes(&self.tree, self.block_len);
+        move |level, i| match low {
+            Some(low) if level < merkle::trimmed_levels(self.tree.len(), self.block_len) => low.node(level, i),
+            _ => stored(level, i),
+        }
+    }
+}
+
+/// Words as their little-endian bytes.
+fn words_as_bytes(words: &[F64]) -> Vec<u8> {
+    words.iter().flat_map(|w| w.0.to_le_bytes()).collect()
 }
 
 /// `src` copied by the workers (a lean level's message is up to a gigabyte, which one thread copies slowly).
@@ -831,28 +909,11 @@ fn row_at<'r, T>(positions: &[usize], rows: &'r [Vec<T>]) -> impl Fn(usize) -> &
     move |q| &rows[positions.iter().position(|&p| p == q).expect("a queried position")]
 }
 
-/// Commit an extension-field polynomial at one recursive WHIR level.
+/// Commit an extension-field polynomial at one recursive WHIR level, keeping the message rather than a codeword of
+/// at least `lean_bytes`.
 ///
 /// - Each lane of the row-major message is RS-encoded with base-field twiddles.
 /// - The codeword is then Merkle-committed, one leaf per row.
-pub(crate) fn ligero_commit_ext<H: TreeHash>(
-    poly: &[F192],
-    log_msg_cols: usize,
-    log_num_interleaved: usize,
-    log_inv_rate: usize,
-    ntt: &AdditiveNttF64,
-) -> LigeroWitness<H> {
-    ligero_commit_ext_within(
-        poly,
-        log_msg_cols,
-        log_num_interleaved,
-        log_inv_rate,
-        ntt,
-        lean_ligero_bytes(),
-    )
-}
-
-/// [`ligero_commit_ext`], keeping the message rather than a codeword of at least `lean_bytes`.
 fn ligero_commit_ext_within<H: TreeHash>(
     poly: &[F192],
     log_msg_cols: usize,
@@ -871,7 +932,8 @@ fn ligero_commit_ext_within<H: TreeHash>(
     let codeword_len = block_len * num_interleaved;
     // One leaf per row, its F192s as K words: hashed as the encode finishes each block.
     let row_words = 3 * num_interleaved;
-    let builder = merkle::MerkleBuilder::<H>::new(block_len, row_words, row_words);
+    // Trimmed (`merkle::set_trim_levels`): its openings read the rows of the blocks they open. [Added here.]
+    let builder = merkle::MerkleBuilder::<H>::trimmed(block_len, row_words, row_words);
     let span = tracing::info_span!(
         "NTT",
         kind = "extension encode",
@@ -1734,6 +1796,10 @@ fn tensor_msg(scales: &[Vec<F192>], inner: &[Vec<F192>]) -> SumcheckMessage {
     SumcheckMessage { u_0, u_2 }
 }
 
+/// Chunks of one lane a task of [`dense_lane_sums`] reads in order (`2^16` words, 512 KiB). [Added here.]
+#[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
+const LANE_RUN_CHUNKS: usize = 32;
+
 /// Low weights with at most this many nonzero entries are summed at those entries alone ([`SparseLow`]).
 const SPARSE_LOW_MAX: usize = 64;
 
@@ -1846,10 +1912,6 @@ pub fn dense_lane_inner_products_skipping(
 
 /// Whether `words` are all zero: or-ed 64 at a time (vectored), up to the first nonzero group. [Added here.]
 #[inline]
-#[cfg_attr(
-    not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")),
-    allow(dead_code)
-)]
 fn all_zero(words: &[F64]) -> bool {
     words.chunks(64).all(|c| c.iter().fold(0u64, |a, w| a | w.0) == 0)
 }
@@ -1877,7 +1939,7 @@ fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>
     // On a vector carry-less multiplier: each weight's small table packed once for all chunks for `dot_base`, which
     // takes eight terms at a time, then the lanes in turn against them.
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
-    let fold = {
+    let (tasks, fold) = {
         use primitives::field::{Weights8, dot_base};
         let pack = |w: &[F192]| -> Vec<Weights8> { w.as_chunks::<8>().0.iter().map(Weights8::new).collect() };
         let vectored = chunk.is_multiple_of(8);
@@ -1885,33 +1947,34 @@ fn dense_lane_sums(f: &[F64], block: usize, lows: &[&Low], zero: Option<&[bool]>
             true => chunked.iter().map(|split| pack(&split.lo)).collect(),
             false => Vec::new(),
         };
-        move |acc: &mut Vec<F192Unreduced>, t: usize| {
-            let x0 = t * chunk;
+        // A task: one lane's run of `LANE_RUN_CHUNKS` chunks, read in order (one stream, which the prefetchers
+        // follow), rather than one chunk of every lane (as many streams as lanes). [Added here.]
+        let runs = (block / chunk).div_ceil(LANE_RUN_CHUNKS);
+        let tasks = if vectored { lanes.len() * runs } else { block / chunk };
+        let fold = move |acc: &mut Vec<F192Unreduced>, task: usize| {
             if !vectored {
-                return lane_inner_products_chunk(f, block, &chunked, lanes, acc, t, chunk);
+                return lane_inner_products_chunk(f, block, &chunked, lanes, acc, task, chunk);
             }
-            let weights: Vec<(&[Weights8], F192)> = packed
-                .iter()
-                .zip(&chunked)
-                .map(|(w, split)| (&w[..], split.chunk(t).1))
-                .collect();
-            for &l in lanes {
-                let lane = &f[l * block + x0..l * block + x0 + chunk];
+            let (l, run) = (lanes[task / runs], task % runs);
+            for t in run * LANE_RUN_CHUNKS..((run + 1) * LANE_RUN_CHUNKS).min(block / chunk) {
+                let lane = &f[l * block + t * chunk..][..chunk];
                 // A chunk of zeros adds nothing. [Added here.]
                 if all_zero(lane) {
                     continue;
                 }
-                for (c, &(w, h)) in weights.iter().enumerate() {
-                    acc[c * n_lanes + l] ^= h.mul_unreduced(dot_base(w, lane).reduce());
+                for (c, (w, split)) in packed.iter().zip(&chunked).enumerate() {
+                    acc[c * n_lanes + l] ^= split.chunk(t).1.mul_unreduced(dot_base(w, lane).reduce());
                 }
             }
-        }
+        };
+        (tasks, fold)
     };
     #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
-    let fold =
-        |acc: &mut Vec<F192Unreduced>, t: usize| lane_inner_products_chunk(f, block, &chunked, lanes, acc, t, chunk);
+    let (tasks, fold) = (block / chunk, |acc: &mut Vec<F192Unreduced>, t: usize| {
+        lane_inner_products_chunk(f, block, &chunked, lanes, acc, t, chunk)
+    });
     parallel::fold_reduce(
-        block / chunk,
+        tasks,
         || vec![F192Unreduced::ZERO; lows.len() * n_lanes],
         fold,
         |mut a, b| {
@@ -1976,11 +2039,10 @@ fn collapse_lanes(
             lanes.iter().map(|&l| (l, eq[l])).collect()
         })
         .collect();
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    let packed: Vec<Vec<(usize, collapse_avx512::Packed)>> = coeffs
+    let packed: Vec<Vec<(usize, collapse_vec::Packed)>> = coeffs
         .iter()
         .map(|c| {
-            let packed = collapse_avx512::pack(&c.iter().map(|&(_, x)| x).collect::<Vec<_>>());
+            let packed = collapse_vec::pack(&c.iter().map(|&(_, x)| x).collect::<Vec<_>>());
             c.iter().map(|&(l, _)| l).zip(packed).collect()
         })
         .collect();
@@ -2012,8 +2074,7 @@ fn collapse_lanes(
         let stream = unsafe { Stream::new() };
         let mut acc = vec![zero; jobs.len()];
         // The lanes not all zero in this chunk: a lane's chunk of zeros adds nothing to the fold. [Added here.]
-        #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-        let packed: Vec<Vec<(usize, collapse_avx512::Packed)>> = {
+        let packed: Vec<Vec<(usize, collapse_vec::Packed)>> = {
             let mut live = vec![false; n_lanes];
             for &l in &lanes {
                 live[l] = !all_zero(&f[l * block + x0..l * block + x0 + chunk]);
@@ -2028,18 +2089,12 @@ fn collapse_lanes(
             for (j, job) in jobs.iter().enumerate() {
                 let mut stage = [[F192::ZERO; STAGE]; 2];
                 let [lo_f, lo_b] = &mut stage;
-                // The witness folded at the lanes' coefficients: on AVX-512 eight words at a time, every lane's
-                // products summed unreduced in registers ([`collapse_avx512`]).
-                #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-                let vectored = n.is_multiple_of(8);
-                #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
-                let vectored = false;
-                if vectored {
-                    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-                    // SAFETY: the features are enabled, every lane holds the stage's words, and `n` is whole vectors.
-                    unsafe {
-                        collapse_avx512::stage(f, block, s, &packed[j], &mut lo_f[..n])
-                    };
+                // The witness folded at the lanes' coefficients: on AVX-512 eight words at a time, on AVX2 with
+                // VPCLMULQDQ four, every lane's products summed unreduced in registers ([`collapse_vec`]); its
+                // lanes those not all zero in the chunk.
+                if n.is_multiple_of(collapse_vec::WIDTH) {
+                    // SAFETY: every lane holds the stage's words, and `n` is whole vectors.
+                    unsafe { collapse_vec::stage(f, block, s, &packed[j], &mut lo_f[..n]) };
                 } else {
                     let mut sums = [F192Unreduced::ZERO; STAGE];
                     for &(l, coeff) in &coeffs[j] {
@@ -2118,11 +2173,142 @@ fn collapse_lanes(
         .collect()
 }
 
+// The witness fold of [`collapse_lanes`]: `out[k] = Σ_l coeffs[l] · f[l · block + s + k]` over the lanes named,
+// `collapse_vec::WIDTH` words at a time. [The AVX2 and portable forms added here.]
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "vpclmulqdq",
+    target_feature = "avx2",
+    not(target_feature = "avx512f")
+))]
+use collapse_avx2 as collapse_vec;
+#[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+use collapse_avx512 as collapse_vec;
+#[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
+use collapse_portable as collapse_vec;
+
+/// The witness fold of [`collapse_lanes`] one word at a time, where no vector carry-less multiplier is enabled.
+#[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
+mod collapse_portable {
+    use primitives::field::{F64, F192, F192Unreduced};
+
+    pub(super) const WIDTH: usize = 1;
+    pub(super) type Packed = F192;
+
+    pub(super) fn pack(coeffs: &[F192]) -> Vec<Packed> {
+        coeffs.to_vec()
+    }
+
+    /// # Safety
+    ///
+    /// Every lane `l` that `packed` names holds the words `s .. s + out.len()` of `f` (checked).
+    pub(super) unsafe fn stage(f: &[F64], block: usize, s: usize, packed: &[(usize, Packed)], out: &mut [F192]) {
+        let mut sums = [F192Unreduced::ZERO; super::STAGE];
+        for &(l, coeff) in packed {
+            for (sum, &w) in sums.iter_mut().zip(&f[l * block + s..l * block + s + out.len()]) {
+                *sum ^= coeff.mul_base_unreduced(w);
+            }
+        }
+        for (d, sum) in out.iter_mut().zip(&sums) {
+            *d = sum.reduce();
+        }
+    }
+}
+
+/// The witness fold of [`collapse_lanes`] on AVX2 with VPCLMULQDQ: [`collapse_avx512`] at half the width. [Added
+/// here.]
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "vpclmulqdq",
+    target_feature = "avx2",
+    not(target_feature = "avx512f")
+))]
+mod collapse_avx2 {
+    use core::arch::x86_64::*;
+    use primitives::field::gf2_64x3::x86_64::reduce_halves256;
+    use primitives::field::{F64, F192};
+
+    pub(super) const WIDTH: usize = 4;
+
+    /// Vectors of a lane fetched ahead of the one multiplied.
+    const PREFETCH_VECTORS: usize = 8;
+
+    /// A lane's coefficient in both 128-bit lanes: `[c0, c1]`, then `[c2, c2]`.
+    #[derive(Clone, Copy)]
+    pub(super) struct Packed(__m256i, __m256i);
+
+    pub(super) fn pack(coeffs: &[F192]) -> Vec<Packed> {
+        // SAFETY: the cfg enables avx2.
+        coeffs
+            .iter()
+            .map(|c| unsafe {
+                Packed(
+                    _mm256_setr_epi64x(c.c0 as i64, c.c1 as i64, c.c0 as i64, c.c1 as i64),
+                    _mm256_set1_epi64x(c.c2 as i64),
+                )
+            })
+            .collect()
+    }
+
+    /// `out[k] = Σ_l coeffs[l] · f[l · block + s + k]`, four words at a time: per lane six carry-less products
+    /// (each coefficient against the even and the odd words), summed unreduced, and one reduction at the end.
+    ///
+    /// # Safety
+    ///
+    /// `out.len()` is a multiple of 4, and every lane `l` that `packed` names holds the words `s .. s + out.len()`
+    /// of `f`.
+    #[target_feature(enable = "vpclmulqdq", enable = "avx2")]
+    pub(super) unsafe fn stage(f: &[F64], block: usize, s: usize, packed: &[(usize, Packed)], out: &mut [F192]) {
+        // Once a stage (`STAGE` words of every lane named): the loads below read lane `l`'s words `s .. s + out.len()`.
+        assert!(
+            packed
+                .iter()
+                .all(|&(l, _)| (l + 1).checked_mul(block).is_some_and(|w| w <= f.len()))
+                && s + out.len() <= block
+        );
+        let xor = |a, b| _mm256_xor_si256(a, b);
+        for (g, out) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let mut acc = [_mm256_setzero_si256(); 6];
+            for &(l, Packed(t01, t2)) in packed {
+                let at = f.as_ptr().wrapping_add(l * block + s + 4 * g);
+                // Every lane is its own stream, more than the prefetchers follow: fetch a few vectors ahead. A
+                // prefetch never faults, past the lane's end included.
+                _mm_prefetch::<_MM_HINT_T0>(at.wrapping_add(4 * PREFETCH_VECTORS).cast());
+                // SAFETY: the caller vouches for the lane's words.
+                let k = unsafe { _mm256_loadu_si256(at.cast()) };
+                acc = [
+                    xor(acc[0], _mm256_clmulepi64_epi128::<0x00>(t01, k)),
+                    xor(acc[1], _mm256_clmulepi64_epi128::<0x01>(t01, k)),
+                    xor(acc[2], _mm256_clmulepi64_epi128::<0x10>(t01, k)),
+                    xor(acc[3], _mm256_clmulepi64_epi128::<0x11>(t01, k)),
+                    xor(acc[4], _mm256_clmulepi64_epi128::<0x00>(t2, k)),
+                    xor(acc[5], _mm256_clmulepi64_epi128::<0x11>(t2, k)),
+                ];
+            }
+            // Word 2j: [c0, c1] · k_2j in acc 0 and 1; word 2j + 1: in acc 2 and 3; c2 · k in acc 4 and 5.
+            // SAFETY: a register is four qwords.
+            let (even, odd, c2) = unsafe {
+                (
+                    core::mem::transmute::<__m256i, [u64; 4]>(reduce_halves256(acc[0], acc[1])),
+                    core::mem::transmute::<__m256i, [u64; 4]>(reduce_halves256(acc[2], acc[3])),
+                    core::mem::transmute::<__m256i, [u64; 4]>(reduce_halves256(acc[4], acc[5])),
+                )
+            };
+            for (i, o) in out.iter_mut().enumerate() {
+                let (j, w) = (i / 2, if i % 2 == 0 { &even } else { &odd });
+                *o = F192::new(w[2 * j], w[2 * j + 1], c2[i]);
+            }
+        }
+    }
+}
+
 /// The witness fold of [`collapse_lanes`] on AVX-512.
 #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
 mod collapse_avx512 {
     use core::arch::x86_64::*;
     use primitives::field::{F64, F192};
+
+    pub(super) const WIDTH: usize = 8;
 
     /// Vectors of a lane fetched ahead of the one multiplied.
     const PREFETCH_VECTORS: usize = 8;
@@ -2740,7 +2926,9 @@ fn l0_shape(
         let kept = skipped.map_or(n_lanes, |zero| zero.iter().filter(|&&z| !z).count());
         assert_eq!(l0_codeword.len(), block_len_0 * kept);
     }
-    assert_eq!(l0_tree_len, 2 * block_len_0 - 1);
+    // Whole, or trimmed (`merkle::set_trim_levels`). [Trimmed added here.]
+    let trim = merkle::trimmed_levels(l0_tree_len, block_len_0);
+    assert_eq!(l0_tree_len, 2 * (block_len_0 >> trim) - 1);
     (n_lanes, lane_block)
 }
 
@@ -2859,12 +3047,10 @@ pub fn recursive_prover_with_lane_tensors_batch<P: WhirTranscript>(
             zero_lanes,
         )
     };
-    // One opening after another: a batch's keep their level-1 codewords up to `LEAN_LIGERO_BYTES_IN_TURN`.
-    let lean_bytes = if jobs.len() > 1 {
-        lean_ligero_bytes_in_turn()
-    } else {
-        lean_ligero_bytes()
-    };
+    // One opening after another, each keeping its level-1 codeword below `LEAN_LIGERO_BYTES` as a lone opening does
+    // (π2's `Q`, 1.6 GB a level-1 codeword, encodes its queried rows again: 0.8 to 1.6 GB less at the prover's peak for
+    // about 15 ms an opening on AVX2). [Changed here.]
+    let lean_bytes = lean_ligero_bytes();
     for (job, (sc_prover, r_lane_fold)) in jobs.iter_mut().zip(started) {
         after_lane_rounds(
             config,
@@ -2919,7 +3105,7 @@ pub fn recursive_prover_with_lane_tensors_owned<P: WhirTranscript>(
         .pop()
         .expect("one job")
     };
-    let lean_bytes = lean_ligero_bytes();
+    let lean_bytes = lean_ligero_bytes_owned();
     after_lane_rounds(
         config,
         log_n,
@@ -3045,7 +3231,18 @@ fn after_lane_rounds<P: WhirTranscript>(
     let span = tracing::info_span!("Open", level = 0).entered();
     // Without the tree's leaf digests (`l0_leaves` false), the rows of the leaves whose digests the opening sends,
     // encoded with the queried ones and hashed. [Added here.]
-    let siblings = if l0_leaves {
+    // A trimmed tree (`merkle::set_trim_levels`): every leaf of each opened block of `2^k`, climbed to level `k`.
+    // [Added here.]
+    let trim_0 = merkle::trimmed_levels(l0_tree.as_ref().len(), block_len_0);
+    let siblings = if trim_0 > 0 {
+        let mut sorted = queries_0.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        LowNodes::<Digest<P>>::leaves_of(&queries_0, trim_0)
+            .into_iter()
+            .filter(|q| sorted.binary_search(q).is_err())
+            .collect()
+    } else if l0_leaves {
         Vec::new()
     } else {
         leaf_siblings(&queries_0)
@@ -3057,15 +3254,23 @@ fn after_lane_rounds<P: WhirTranscript>(
         l0_rows,
         &[&queries_0[..], &siblings[..]].concat(),
     );
-    let sibling_digests: Vec<Digest<P>> = images_0
-        .split_off(queries_0.len())
-        .iter()
-        .map(|row| {
-            let mut image = vec![0u8; 8 * (num_interleaved_0 - row.len())];
-            image.extend(row.iter().flat_map(|w| w.0.to_le_bytes()));
-            <P::Tree as TreeHash>::hash(&image)
-        })
-        .collect();
+    let leaf_digest = |row: &Vec<F64>| {
+        let mut image = vec![0u8; 8 * (num_interleaved_0 - row.len())];
+        image.extend(row.iter().flat_map(|w| w.0.to_le_bytes()));
+        <P::Tree as TreeHash>::hash(&image)
+    };
+    let sibling_digests: Vec<Digest<P>> = images_0.split_off(queries_0.len()).iter().map(leaf_digest).collect();
+    let low_0 = (trim_0 > 0).then(|| {
+        let leaves = LowNodes::<Digest<P>>::leaves_of(&queries_0, trim_0);
+        let digests: Vec<Digest<P>> = leaves
+            .iter()
+            .map(|q| match siblings.binary_search(q) {
+                Ok(at) => sibling_digests[at],
+                Err(_) => leaf_digest(&images_0[queries_0.iter().position(|p| p == q).expect("a queried leaf")]),
+            })
+            .collect();
+        LowNodes::new(trim_0, &leaves, &digests, <P::Tree as TreeHash>::pair)
+    });
     // The committed message is not read again.
     drop(witness);
     // Ordered (dup-possible) rows for the local induce math ...
@@ -3086,8 +3291,9 @@ fn after_lane_rounds<P: WhirTranscript>(
             }),
         "an opening told the level-0 tree holds its leaf digests, of a tree that does not"
     );
-    let node = |level: usize, i: usize| match level {
-        0 if !l0_leaves => sibling_digests[siblings.binary_search(&i).expect("a sibling encoded")],
+    let node = |level: usize, i: usize| match &low_0 {
+        Some(low) if level < trim_0 => low.node(level, i),
+        None if level == 0 && !l0_leaves => sibling_digests[siblings.binary_search(&i).expect("a sibling encoded")],
         _ => tree_node(level, i),
     };
     // leanPCS's level-0 rows are whole leaves: the absent lanes' zeros leading.
@@ -3098,7 +3304,7 @@ fn after_lane_rounds<P: WhirTranscript>(
         leaf
     });
     drop(tree_node);
-    drop((images_0, sibling_digests, l0_tree));
+    drop((images_0, sibling_digests, low_0, l0_tree));
     drop(span);
 
     // Induce basis_0 from the L0 opens. The dispatcher picks the sparse-prefix
@@ -3148,9 +3354,9 @@ fn after_lane_rounds<P: WhirTranscript>(
             // The queries checked against the polynomial sent, no batching challenge; then the tail sumcheck on the
             // weight as it stands, each round's message before its challenge.
             let span = tracing::info_span!("Final level").entered();
-            let rows_last: Vec<Vec<F192>> = wtns_prev.rows(&queries_last);
+            let (rows_last, low) = wtns_prev.opened_rows(&queries_last);
             let row = row_at(&queries_last, &rows_last);
-            let node = tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+            let node = wtns_prev.nodes(&low);
             ps.open(wtns_prev.block_len, &queries_last, node, |q| ext_row_words(row(q)));
             let n_res = sc_prover.f_ext().len().trailing_zeros() as usize;
             for _ in 0..n_res {
@@ -3169,12 +3375,15 @@ fn after_lane_rounds<P: WhirTranscript>(
         let log_inv_rate_next = config.log_inv_rates[i + 2];
         let span = tracing::info_span!("Commit", level = i + 2).entered();
         let ntt_next = AdditiveNttF64::standard(log_msg_cols_next + log_inv_rate_next);
-        let wtns_next = ligero_commit_ext::<P::Tree>(
+        // Deeper levels keep their codewords below `LEAN_LIGERO_BYTES`, or below an owned opening's
+        // `lean_bytes`. [The owned threshold added here.]
+        let wtns_next = ligero_commit_ext_within::<P::Tree>(
             sc_prover.f_ext(),
             log_msg_cols_next,
             log_num_interleaved_next,
             log_inv_rate_next,
             &ntt_next,
+            lean_bytes.min(lean_ligero_bytes()),
         );
         drop(span);
         ps.add_root(&wtns_next.root());
@@ -3189,9 +3398,9 @@ fn after_lane_rounds<P: WhirTranscript>(
         let weights_i = powers(lambda_i, num_queries_i);
         let span = tracing::info_span!("Open", level = i + 1).entered();
         // Ordered rows for the local induce; sorted-unique rows + octopus stored.
-        let opened_rows_i: Vec<Vec<F192>> = wtns_prev.rows(&queries_i);
+        let (opened_rows_i, low) = wtns_prev.opened_rows(&queries_i);
         let row = row_at(&queries_i, &opened_rows_i);
-        let node = tree_nodes(&wtns_prev.tree, wtns_prev.block_len);
+        let node = wtns_prev.nodes(&low);
         ps.open(wtns_prev.block_len, &queries_i, node, |q| ext_row_words(row(q)));
         drop(span);
 

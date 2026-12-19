@@ -50,8 +50,9 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// [`FIT_LOG_N`], the last dropped first ([`pi2`]): it compiles with this list and, while the circuit does not fit,
 /// drops the list's last claim and compiles again. π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27
 /// variables at 128 signatures, 28 at 400, and `C2`'s at 26 and 28: seven permutations each; `F`'s at 23: six), with
-/// its transcript and D16v's trimmed last rounds (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript
-/// is given room for `C1`'s alone; the main line's circuit does not fit with none.
+/// its transcript and the trimmed last rounds (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript
+/// is given room for `C1`'s alone; the main line hashes none (in D8t's rows its circuit fits `2^24` so, at 32
+/// signatures: `tests/circuit.rs`, `keccak_32_d8t_fits`; in D16v's it did not fit even with none).
 pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     match fs {
         FsShape::Rec4 => &[0, 1, 2],
@@ -60,13 +61,14 @@ pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     }
 }
 
-/// The positions `π2`'s circuit must fit: `2^24`, D16v's design point, its quotient commitment `Q` (`12N` words) a
+/// The positions `π2`'s circuit must fit: `2^24`, D8t's design point (D16v's before it), its quotient commitment `Q` (`12N` words) a
 /// `2^28` stack (`docs/leanvm/rec/SPEC-REC.md` §2.5: PCS version 1's largest certified one; leanPCS commits up to
 /// `2^32` words).
 pub const FIT_LOG_N: u8 = 24;
 
-/// D16v's rows: 16 positions ([`super::keccak16::D16`]: Keccak-f in 128,000 positions; SPEC-REC.md §2.4).
-pub const LOG_WIDTH: u8 = 4;
+/// D8t's rows: 8 positions ([`super::keccak8::D8`]: Keccak-f in 122,880 positions, two row arrays a round;
+/// `docs/night/rd8t.md`). D16v's rows of 16 (SPEC-REC.md §2.4) are removed (2026-12-19).
+pub const LOG_WIDTH: u8 = 3;
 
 /// What the Lean compiler checks before the expansion (`formal/RecCircuit/RecCircuit/Expand.lean`, `Graph.typed`):
 /// node 0 is the seed (π1's recorder makes it first, `Recorder::new`, and the expansion replays the graph from it);
@@ -166,7 +168,7 @@ pub struct Compiled {
     pub permutations: usize,
     /// The permutations' last-round planes not made (`keccak::Sponge::planes_unmade`).
     pub planes_unmade: usize,
-    /// `E` units: by op (mul, add, square), slot operand ended / both forwarded.
+    /// `E` units: by op (mul, add, square), slot operand ended / copied first (`units::Arith::op`).
     pub arith: [[usize; 2]; 3],
     pub packings: usize,
     pub free_bits: [usize; 2],
@@ -175,6 +177,16 @@ pub struct Compiled {
 }
 
 /// The values of a big-endian integer of `nbytes` bytes starting at byte `first`, as `(exponent, bit)`.
+/// A constant word `c`: a zero or a one ([`Constants::fresh`]), else packed from ones (`docs/night/rgas2.md`: no
+/// setup constant `κ`), `Σ x^e` over `c`'s set bits.
+fn konst(b: &mut Builder, consts: &mut Constants, packer: &mut Packer, c: u64) -> Value {
+    if c <= 1 {
+        return consts.fresh(b, K(c));
+    }
+    let bits: Vec<(usize, Value)> = (0..64).filter(|e| c >> e & 1 == 1).map(|e| (e, consts.fresh(b, K(1)))).collect();
+    packer.pack(b, consts, &bits)
+}
+
 fn be_bits(bit: &dyn Fn(usize) -> Value, first: usize, nbytes: usize) -> Vec<(usize, Value)> {
     (0..8 * nbytes)
         .map(|e| (e, bit(8 * (first + nbytes - 1 - e / 8) + e % 8)))
@@ -207,10 +219,11 @@ fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
     })
 }
 
-/// `π2`'s circuit (D16v) for `recorded`, with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the
+/// `π2`'s circuit (D8t) for `recorded`, with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the
 /// regions and blocks, the ports and calls, the claims it hashes) depends on `recorded` only. π1's claims hashed in it
 /// are as many of [`hashed_claims`] as fit `2^`[`FIT_LOG_N`] positions, the last dropped first (`Circuit::hashed`);
-/// the contract encodes the others. It panics if the circuit does not fit even with none hashed (π1's main line).
+/// the contract encodes the others. It panics if the circuit does not fit even with none hashed (π1's main line fits
+/// with none in D8t's rows, at 32 signatures).
 pub fn pi2(recorded: &Recorded, inputs: &Inputs) -> Compiled {
     compile(recorded, inputs, false, 1 << FIT_LOG_N).0
 }
@@ -227,6 +240,11 @@ pub fn pi2_within(recorded: &Recorded, inputs: &Inputs, max_positions: usize) ->
 pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs) -> (Compiled, Trace) {
     let (compiled, trace) = compile(recorded, inputs, true, 1 << FIT_LOG_N);
     (compiled, trace.expect("kept"))
+}
+
+/// `recorded` compiled with π1's claims `hashed` hashed in it, whether it fits or not: for the layouts' counts.
+pub fn pi2_with(recorded: &Recorded, inputs: &Inputs, hashed: &[usize]) -> Compiled {
+    compile_hashing(recorded, inputs, false, hashed).0
 }
 
 /// Where a given word (a free value's, a self-referential slot's) comes from: the inputs' bits and bytes.
@@ -468,7 +486,10 @@ fn compile_hashing(
         let id = id as u32;
         let zero_pair = |b: &mut Builder, consts: &mut Constants| [consts.fresh(b, K(0)), consts.fresh(b, K(0))];
         let (l, can_end): (Limbs, bool) = match *node {
-            Node::Const([c0, c1, c2]) => ([c0, c1, c2].map(|c| sponge.constants.fresh(&mut b, K(c))), true),
+            Node::Const([c0, c1, c2]) => (
+                [c0, c1, c2].map(|c| konst(&mut b, &mut sponge.constants, &mut packer, c)),
+                true,
+            ),
             Node::Frame(..) => unreachable!("π1's graph reads no frame"),
             Node::Statement(k) => {
                 let [z1, z2] = zero_pair(&mut b, &mut sponge.constants);

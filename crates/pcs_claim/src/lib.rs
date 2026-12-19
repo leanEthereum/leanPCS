@@ -23,7 +23,7 @@ use std::sync::Mutex;
 /// checked by `lean_pcs_verifier`.
 pub mod lean_pcs;
 
-use whir::whir::{KeptCodeword, LaneTensor, Low, commit_tree_skipping_into, eq_bits};
+use whir::whir::{KeptCodeword, LaneTensor, Low, eq_bits};
 use primitives::field::{F64, F192};
 use primitives::multilinear::mle_eval_par;
 
@@ -106,11 +106,43 @@ pub struct Commitment {
     leaves: bool,
 }
 
+/// Zero `words`, returning the memory of their whole pages to the system (Linux: `MADV_DONTNEED`, the pages read as
+/// zeros and cost nothing until written again; elsewhere, and the partial pages at the ends, written with zeros): for a
+/// buffer kept between proofs whose zero region is large (π2's `Q`, its four zero slots, 0.5 GB at `2^24` positions).
+pub fn zero_words(words: &mut [F64]) {
+    #[cfg(target_os = "linux")]
+    {
+        const PAGE: usize = 4096;
+        let base = words.as_mut_ptr() as usize;
+        let end = base + std::mem::size_of_val(words);
+        let (start, stop) = (base.next_multiple_of(PAGE), end / PAGE * PAGE);
+        if start < stop {
+            // SAFETY: whole pages inside `words`, which this borrows mutably; a private anonymous mapping's pages read
+            // as zeros after `MADV_DONTNEED`. The ends, and the whole slice if the call fails, are written below.
+            let done = unsafe { libc::madvise(start as *mut libc::c_void, stop - start, libc::MADV_DONTNEED) } == 0;
+            if done {
+                let (head, rest) = words.split_at_mut((start - base) / size_of::<F64>());
+                let tail = (end - stop) / size_of::<F64>();
+                let at = rest.len() - tail;
+                head.fill(F64::ZERO);
+                rest[at..].fill(F64::ZERO);
+                return;
+            }
+        }
+    }
+    parallel::chunks_mut(words, 1 << 12, |_, c| c.fill(F64::ZERO));
+}
+
 /// Return the memory of `commitment`'s leaf digests (half its tree) to the system: an opening encodes and hashes the
 /// rows of the leaves whose digests it sends instead (`whir::whir`'s `l0_leaves`). The same proofs. On Linux; elsewhere
 /// only the flag changes.
 pub fn release_leaves(commitment: &mut Commitment) {
     commitment.leaves = false;
+    // A trimmed tree (`whir::merkle::set_trim_levels`) holds no leaf digest. [Added: night `rmem2`.]
+    let num_leaves = 1usize << (commitment.n - LANE_FOLD + LOG_INV_RATE);
+    if commitment.tree.len() != 2 * num_leaves - 1 {
+        return;
+    }
     let leaves = commitment.tree.len().div_ceil(2);
     #[cfg(target_os = "linux")]
     {
@@ -139,6 +171,7 @@ fn commit_flagged(
     keep_codeword: bool,
     zero: Vec<bool>,
     scratch: &mut Vec<F64>,
+    parts: usize,
 ) -> Commitment {
     let (root, tree, codeword) = if keep_codeword {
         let (commitment, codeword, tree) =
@@ -147,8 +180,15 @@ fn commit_flagged(
     } else {
         // The encoding buffer, one replica of the codeword with its compact lanes compact: `scratch`, or memory
         // mapped by the workers (`commit_tree_skipping_in`).
-        let (commitment, tree) =
-            commit_tree_skipping_into::<Shake320>(words, n, LANE_FOLD, LOG_INV_RATE, &zero, scratch);
+        let (commitment, tree) = whir::whir::commit_tree_skipping_into_parts::<Shake320>(
+            words,
+            n,
+            LANE_FOLD,
+            LOG_INV_RATE,
+            &zero,
+            scratch,
+            parts,
+        );
         (commitment.root, tree, None)
     };
     // The answer from the committed lanes' products with the point's low weight, which the openings reuse.
@@ -167,18 +207,32 @@ fn commit_flagged(
     }
 }
 
-/// Which lanes (of `lane` words) of `words` are all zero, read in parallel: a run of a lane is read up to its first
-/// nonzero word, so that the scan reads the zero lanes and little else.
+/// Which lanes (of `lane` words) of `words` are all zero, read in parallel: first each lane's first run, which
+/// settles a lane with a nonzero word there (every lane of the membership proof's `T`, whose sparse partner lanes
+/// have their masks at their first in-lane positions), then the other runs of the lanes it did not settle, each read
+/// up to its first nonzero word. [The two passes added here: one pass read every run of `T`'s sparse lanes.]
 pub fn zero_lanes(words: &[F64], lane: usize) -> Vec<bool> {
     const RUN: usize = 1 << 16;
     let run = RUN.min(lane);
-    let zero_runs = parallel::map_collect(words.len() / run, |r| {
-        words[r * run..(r + 1) * run].iter().all(|w| w.is_zero())
-    });
-    zero_runs
-        .chunks(lane / run)
-        .map(|runs| runs.iter().all(|&z| z))
-        .collect()
+    let n_lanes = words.len() / lane;
+    // Whether a run is zero: or-ed 64 words at a time (vectored), up to the first nonzero group.
+    let zero = |at: usize| {
+        words[at..at + run]
+            .chunks(64)
+            .all(|c| c.iter().fold(0u64, |a, w| a | w.0) == 0)
+    };
+    let mut zero_lanes = parallel::map_collect(n_lanes, |l| zero(l * lane));
+    let open: Vec<usize> = (0..n_lanes).filter(|&l| zero_lanes[l]).collect();
+    let rest = lane / run - 1;
+    if rest > 0 && !open.is_empty() {
+        let zero_runs = parallel::map_collect(open.len() * rest, |i| {
+            zero(open[i / rest] * lane + (1 + i % rest) * run)
+        });
+        for (&l, runs) in open.iter().zip(zero_runs.chunks(rest)) {
+            zero_lanes[l] = runs.iter().all(|&z| z);
+        }
+    }
+    zero_lanes
 }
 
 /// `len` words, unwritten, their memory mapped by the workers: each touches its own run of pages once, so that the
@@ -385,7 +439,7 @@ impl Committed {
 /// moved in: an opening reads them. The encoding buffer in `scratch`'s allocation when that holds it (a buffer the
 /// caller is done with, its pages mapped), else in fresh memory; the buffer is left in `scratch` for the caller's next
 /// use.
-fn commit_trimmed(mut words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
+fn commit_trimmed(mut words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>, parts: usize) -> Committed {
     let n = words.len().trailing_zeros() as usize;
     let lane = 1usize << (n - LANE_FOLD);
     let mut zero = zero_lanes(&words, lane);
@@ -395,18 +449,18 @@ fn commit_trimmed(mut words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F6
     // The allocation past them returned (the allocator shrinks a large one in place), for the memory to come.
     words.shrink_to_fit();
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch),
+        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch, parts),
         words: Words::Vec(words),
     }
 }
 
 /// [`commit_trimmed`] of fresh words ([`FreshWords`], `2^n` of them, `n` checked by the caller), every lane kept (the
 /// zero lanes are not encoded).
-fn commit_fresh_with(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
+fn commit_fresh_with(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>, parts: usize) -> Committed {
     let n = words.len().trailing_zeros() as usize;
     let zero = zero_lanes(&words, 1usize << (n - LANE_FOLD));
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch),
+        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch, parts),
         words: Words::Fresh(words),
     }
 }

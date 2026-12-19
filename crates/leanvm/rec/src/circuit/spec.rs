@@ -3,7 +3,7 @@
 //! (`crate::circuit`) and `π2`'s prover and verifier (branch `leanvm-rec-piop`). Kept small and stable.
 //!
 //! **Positions.** `N = 2^log_n` positions `i = W·y + k`: row `y`, role `k < W`, rows of `W = 2^log_width`
-//! positions. `log_width = 4` is D16v (§2.4). The witness `w` is one `K` word a
+//! positions. `log_width = 3` is D8t (`docs/night/rd8t.md`), `4` D16v (§2.4). The witness `w` is one `K` word a
 //! position ([`Witness`]).
 //!
 //! **Pulls and pushes.** Every position `i` has a pull `(w_i, i)` and a push `(P_i, σ_i)`, with
@@ -51,13 +51,16 @@ use leanvm_statement::field::{E, K};
 /// The witness: one `K` word a position, `N` of them.
 pub type Witness = Vec<K>;
 
-/// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, no constant term (constants are `κ`).
+/// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, and a constant term (`docs/night/rgas2.md`: a
+/// region's constant replaces the setup's `κ` there; D8t's only one is the `one` region's, `keccak::Constants`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Poly {
     /// `(cell, coefficient)`.
     pub linear: Vec<(u8, K)>,
     /// `(cell a, cell b, coefficient)`, `a ≤ b`; `a = b` is a square.
     pub quadratic: Vec<(u8, u8, K)>,
+    /// The constant term.
+    pub constant: K,
 }
 
 impl Poly {
@@ -68,7 +71,7 @@ impl Poly {
     {
         // A coefficient 1 (almost every one) costs no product.
         let scaled = |k: K, x: F| if k == K(1) { x } else { F::from(k) * x };
-        let mut out = F::default();
+        let mut out = if self.constant == K(0) { F::default() } else { F::from(self.constant) };
         for &(c, k) in &self.linear {
             out = out + scaled(k, cells[c as usize]);
         }
@@ -663,10 +666,12 @@ pub fn example() -> (Circuit, Witness, PublicInputs) {
     a[0] = Formula::Expr(Poly {
         linear: vec![],
         quadratic: vec![(0, 0, K(1))],
+        constant: K(0),
     });
     a[1] = Formula::Expr(Poly {
         linear: vec![],
         quadratic: vec![(2, 3, K(1))],
+        constant: K(0),
     });
     let mut p: Vec<Formula> = (0..16).map(|_| fwd()).collect();
     p[15] = Formula::Port(vec![0, 2, 4]);

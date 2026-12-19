@@ -79,9 +79,9 @@ theorem T'_eq (m : ℕ) :
     · exact Or.inl ⟨Fin.tail z, rfl⟩
     · exact Or.inr ⟨_, ⟨Fin.tail z, rfl⟩, (point_cons_true B _).symm⟩
 
-/-- A cell's bits: `(c ∈ {C, V}, x, c ∈ {Y, V})`. -/
+/-- A cell's bits: `(c ∈ {C, V}, x, c ∈ {Y, C})`. -/
 def cellBits {m : ℕ} (x : Fin m → Bool) (c : Fin 4) : Fin (m + 2) → Bool :=
-  Fin.snoc (Fin.cons (decide (c = 2 ∨ c = 3)) x : Fin (m + 1) → Bool) (decide (c = 1 ∨ c = 3))
+  Fin.snoc (Fin.cons (decide (c = 2 ∨ c = 3)) x : Fin (m + 1) → Bool) (decide (c = 1 ∨ c = 2))
 
 /-- **A cell's label is the point of its bits.** -/
 theorem label_eq_point {m : ℕ} (x : Fin m → Bool) (r : cantorR' B m)

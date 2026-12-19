@@ -7,9 +7,11 @@ import E2ECompleteness.PcsWithHash
 import E2ECompleteness.PcsExperiment
 import E2ECompleteness.PcsChain
 import PcsQuotient5
+import Kc5Circuit.Padded
+import Kc3Circuit
 
 /-!
-# v5z's completeness: the statement and the interfaces
+# v5c's completeness: the statement and the interfaces
 
 **The statement** (`PcsQuotient5.Completeness5 δ`, the analogue of `PcsQuotient.Completeness` for v5z): the setup
 (the deployed index's commitment, `setupC5`), uniform coins (`sampleCoins5`: the padding rows' words, `W`'s and
@@ -42,18 +44,48 @@ open scoped ENNReal
 
 set_option autoImplicit false
 
+/-! ## v5c's circuit is today's with the anchors changed
+
+`membership5 = circuitV5c (membership 22)` keeps the rows' number, `logRows` and `usedRows`; its rows and wiring are
+rebuilt (the anchors), which no proof here evaluates: the lemmas below are the only ones that unfold it. -/
+
+namespace PcsQuotient5
+
+theorem circuitV5c_rows_size (c : Circuit) : (circuitV5c c).rows.size = c.rows.size := by
+  simp [circuitV5c, Array.size_ofFn]
+
+theorem membership5_rows_size : (membership5 22).rows.size = 2 ^ 22 := by
+  rw [membership5, circuitV5c_rows_size, Kc3Closed.rows_size]
+
+theorem circuitV5c_logRows (c : Circuit) : (circuitV5c c).logRows = c.logRows := rfl
+
+theorem circuitV5c_usedRows (c : Circuit) : (circuitV5c c).usedRows = c.usedRows := rfl
+
+theorem membership5_logRows : (membership5 22).logRows = 22 := by
+  rw [membership5, circuitV5c_logRows]; exact Kc5Circuit.logRows_eq
+
+theorem membership5_usedRows : (membership5 22).usedRows = Kc5Circuit.usedR := by
+  rw [membership5, circuitV5c_usedRows]; exact Kc5Circuit.usedRows_eq
+
+end PcsQuotient5
+
 -- The membership circuit is a closed term of `2^22` rows: never evaluate it.
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5
 
 /-! ## The deployed system -/
 
-/-- **The deployed half circuit**: the membership circuit (`2^22` rows) with its padded wiring. -/
-def hc5 : HalfCircuit := HalfCircuit.of (membership logRows)
+/-- **The deployed half circuit**: v5c's membership circuit (`2^22` rows, `membership5`) with its padded wiring. -/
+def hc5 : HalfCircuit := HalfCircuit.of (membership5 logRows)
 
-/-- The circuit's cells of a secret (the padding rows are the prover's to fill). -/
-def cellsOf5 (w : Secret) : Array K := (membership logRows).cells (membershipInputs w)
+/-- The circuit's cells of a secret (the padding rows are the prover's to fill): v5c's circuit `membership5` has
+today's cells but for the `Y` cells `37`, `41` (`0`) and the `V` cells `39`, `43` (`1`, `3`) of anchors `9`, `10`
+(`Kc5Circuit.cells5`); written here as that patch of today's cells. **Not proved equal to
+`(membership5 logRows).cells`** (a fold argument over the circuit's `2^22` rows, left open). -/
+def cellsOf5 (w : Secret) : Array K :=
+  ((membership logRows).cells (membershipInputs w)).mapIdx fun i v ↦
+    if i = 37 ∨ i = 41 then 0 else if i = 39 then 1 else if i = 43 then three else v
 
 section With
 
@@ -123,10 +155,9 @@ def reduceWith5H (logRows : ℕ) (index : Commitment) (stmt : Statement) (p : V5
   let some (table, c) := readCommitment c p.table | return none
   let (s, c) ← squeezeWithH H c
   let c := (((List.ofFn p.vals).foldl Chain.absorb c).absorb p.nextU).absorb p.nextV
-  let (c0, c) ← squeezeWithH H c
-  let (c23, c) ← squeezeWithH H c
+  let (t, c) ← squeezeWithH H c
   let (r, _) ← squeezeWithH H c
-  return (claimsAt5 logRows stmt α s c0 c23 r p.vals p.nextU p.nextV).map fun claims ↦ ⟨⟨witness, table⟩, claims⟩
+  return (claimsAt5 logRows stmt α s t r p.vals p.nextU p.nextV).map fun claims ↦ ⟨⟨witness, table⟩, claims⟩
 
 /-- `verifyWith5` with Keccak-256 `H`. -/
 def verifyWith5H (logRows : ℕ) (index : Commitment) (stmt : Statement) (proof : Proof5) : m Bool := do
@@ -217,19 +248,32 @@ def honestTData (α : E) : Option MaskKer.TData :=
 /-- **`T`**, in the kernel layout, of its data. -/
 def honestT (dt : MaskKer.TData) : Array K := MaskKer.embed 24 dt (honestRun coins)
 
-/-- **The values at `s`**: `X, C, Y, V` and `next_u, next_v`. -/
-def honestVals (s : E) : (Fin 4 → E) × E × E :=
+/-- **The values at `s`**: `X, C, S` and `next_u, next_v`. -/
+def honestVals (s : E) : (Fin 3 → E) × E × E :=
   valuesAt5 hc5 (honestUV w coins).1 (honestUV w coins).2 s
+
+/-- **The four partial values at `s`**: `ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`, as `valuesAt5` computes them (the witness
+claim at a rank-one point reads `W` through these; at the conic point only through `X, C, S`). -/
+def honestVals4 (s : E) : Fin 4 → E :=
+  let h := hc5.cellVars - 1
+  let digits := (digitsOf s h).take h
+  let pair (coeffs : Array K) : E × E :=
+    let a := novelEval coeffs 0 2 (digits.drop 1)
+    let b := novelEval coeffs 1 2 (digits.drop 1)
+    (a + s * b, a + (s + 1) * b)
+  let (x, v) := pair (honestUV w coins).1
+  let (y, cc) := pair (honestUV w coins).2
+  ![x, v, y, cc]
 
 end Honest
 
 /-- **The honest tables satisfy the three claims off the degenerate challenges**: off `α ∈ A` the prover's `T`
-exists, and off `s ∈ S α` the reduction returns claims (for every `c₀, c₂₃, r`) that `W`, the index and `T` satisfy. -/
+exists, and off `s ∈ S α` the reduction returns claims (for every `t` with `1 + t + s ≠ 0` and every `r`) that `W`, the index and `T` satisfy. -/
 def HonestClaims5 (A : Finset E) (S : E → Finset E) : Prop :=
   ∀ (stmt : Statement) (w : Secret), Relation stmt w → ∀ (coins : V5zCore.Coins5) (α : E), α ∉ A →
     ∃ dt, honestTData stmt w coins α = some dt ∧
-      ∀ s, s ∉ S α → ∀ c0 c23 r : E, ∃ cl : Claims,
-        claimsAt5 hc5.logRows stmt α s c0 c23 r (honestVals w coins s).1 (honestVals w coins s).2.1
+      ∀ s, s ∉ S α → ∀ t r : E, 1 + t + s ≠ 0 → ∃ cl : Claims,
+        claimsAt5 hc5.logRows stmt α s t r (honestVals w coins s).1 (honestVals w coins s).2.1
           (honestVals w coins s).2.2 = some cl ∧
         tableEval (honestW w coins) cl.witness.point = cl.witness.value ∧
         tableEval hc5.wiringTable5 cl.wiring.point = cl.wiring.value ∧

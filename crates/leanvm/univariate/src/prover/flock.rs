@@ -14,10 +14,13 @@ use leanvm_statement::transcript::{FsShape, KeccakWriter};
 use primitives::field::F192;
 
 /// Flock's prover inputs, as leanVM's witness build leaves them.
+#[derive(Clone)]
 pub struct FlockWitness {
     pub n_blocks: usize,
     pub z: Vec<u64>,
+    /// `A z`, or empty: then the zerocheck makes it from `z` where it reads it (`flock::keccak::derive_ab`).
     pub a: Vec<u64>,
+    /// `B z`, or empty with `a`.
     pub b: Vec<u64>,
     pub z_lincheck: Vec<u8>,
 }
@@ -119,7 +122,7 @@ fn reduction(
 /// `flock::keccak::generate_witness_with_ab_packed_and_lincheck`'s.
 pub fn prove(
     writer: &mut KeccakWriter,
-    witness: &FlockWitness,
+    witness: FlockWitness,
     variant: Variant,
     log_n: usize,
     drawn: Option<E>,
@@ -138,8 +141,26 @@ pub fn prove(
     // The drawn coordinate is the zerocheck's first sampled one; with none sampled (`log_n = k + 7`) the verifier
     // reads none either.
     let drawn = drawn.filter(|_| log_n > k + N_FIXED_CHALLENGES);
+    // The zerocheck reads `z`, `a`, `b`; then `a` and `b` are freed and the lincheck's stripe made from `z` if the
+    // witness came without it (`Trace::keccak_flock`), so that the stripe and `a`, `b` are never held at once (0.54 GB
+    // less at π1's peak at 128 signatures).
+    let FlockWitness {
+        z,
+        a,
+        b,
+        z_lincheck,
+        ..
+    } = witness;
     let out = reduction(writer, variant, log_n, K_LOG - PACKING, drawn, |chain| {
-        setup.prove_reduction_skip(k, eq, &witness.z, &witness.a, &witness.b, &witness.z_lincheck, chain)
+        let zc = setup.prove_zerocheck_skip(k, eq, &z, &a, &b, chain);
+        drop((a, b));
+        let stripe = if z_lincheck.is_empty() {
+            flock::keccak::lincheck_stripe(&z, setup.n_blocks_log())
+        } else {
+            z_lincheck
+        };
+        drop(z);
+        setup.prove_lincheck_skip(k, &zc, &stripe, chain)
     })?;
     if !variant.fs.wide() {
         for _ in 0..RING_MAP_LEN {

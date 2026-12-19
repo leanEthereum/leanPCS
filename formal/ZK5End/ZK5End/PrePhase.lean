@@ -121,7 +121,7 @@ theorem badB_phaseSimF_pre (stmt : Statement) (a₀ : A) (E₀ : Edges) {Qpre : 
       (by omega) 0 fun oT ↦ ?_).trans (by rw [one_mul, add_zero])
     refine badB_last _ _ _ _ fun y' ↦ ?_
     refine le_of_eq (badB_r_zero _ _ fun _ _ ↦ badB_r_zero _ _ fun _ _ ↦ badB_r_zero _ _ fun _ _ ↦
-      badB_r_zero _ _ fun _ _ ↦ badB_ret _ _)
+      badB_ret _ _)
 
 /-! ### The challenges' degenerate sets, ideally -/
 
@@ -184,7 +184,7 @@ theorem idealLe_A (Aα : Finset E) :
   · refine AllRet.bind _ (fun pT ↦ ?_) _
     intro oT
     refine AllRet.bind _ (fun ps ↦ ?_) _
-    intro _ _ _ _
+    intro _ _ _
     exact id
 
 theorem idealLe_S (S : E → Finset E) {Bnd : ℕ} (hS : ∀ a, (S a).card ≤ Bnd) :
@@ -202,7 +202,7 @@ theorem idealLe_S (S : E → Finset E) {Bnd : ℕ} (hS : ∀ a, (S a).card ≤ B
       simp [chainMsg_length, Chain.absorbCommitment, Chain.absorb, rate])]
     refine IdealLe.qEv _ _ (fun y ↦ challengeOf (digestOf y) ∈ S (challengeOf st)) (fun y ↦ ?_)
       ((prEvent_uState_challenge _).trans (by gcongr; exact_mod_cast hS _))
-    intro _ _ _ _ h
+    intro _ _ _ h
     obtain ⟨r, hr, h⟩ := h
     simp only [Option.mem_def, Option.some.injEq] at hr
     subst hr

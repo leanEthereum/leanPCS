@@ -35,9 +35,9 @@ section Bridge
 
 variable {Row : Type*} [Fintype Row] [DecidableEq Row] (W : Wiring Row)
 
-/-- The cells whose edges a term owns: a row its `X` and `Y` cells, a pin its cell. -/
+/-- The cells whose edges a term owns: a row its `X` and `C` cells, a pin its cell. -/
 def own : Term Row → Finset (Cell Row)
-  | .inl r => {(r, 0), (r, 1)}
+  | .inl r => {(r, 0), (r, 2)}
   | .inr k => {W.pinCell k}
 
 theorem mem_own (t : Term Row) (c : Cell Row) : c ∈ own W t ↔ W.Owns t c := by
@@ -53,7 +53,7 @@ theorem termDen_eq (ℓ : Cell Row → K) (t : Term Row) : W.termDen ℓ t = den
   rw [denom_mu]
   cases t with
   | inl r =>
-    have hne : ((r, 0) : Cell Row) ≠ (r, 1) := by simp
+    have hne : ((r, 0) : Cell Row) ≠ (r, 2) := by simp
     simp only [own, Wiring.termDen, Wiring.edgeDen]
     rw [prod_pair hne]
   | inr k => simp [own, Wiring.termDen, Wiring.edgeDen]

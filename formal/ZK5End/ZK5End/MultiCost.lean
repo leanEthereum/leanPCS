@@ -358,7 +358,7 @@ theorem cost_simulatorG {w : FSpec.Domain → ℕ} {c d : ℕ} (hw : WtF w c d) 
   refine (cw_keccak hw _ (by rw [V5z.StepWT.length_squeeze3]; omega)).bind fun d₂ ↦ ?_
   try dsimp only
   refine qca_bind_zero (cw_coin hw) fun x ↦ qca_bind_zero (cw_coin hw) fun cc ↦ qca_bind_zero (cw_coin hw)
-    fun y ↦ qca_bind_zero (cw_coin hw) fun v ↦ ?_
+    fun y ↦ ?_
   rw [reduceWith5_bind_clamp freeOps.F hl]
   refine (cw_reduce hw _ _ _ _).bind fun o ↦ ?_
   rcases o with _ | r

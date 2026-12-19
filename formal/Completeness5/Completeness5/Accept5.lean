@@ -7,7 +7,7 @@ import Completeness5.Duplex5
 import E2ECompleteness.PcsAccept
 
 /-!
-# v5z's prover bridge on the staged run
+# v5c's prover bridge on the staged run
 
 At every hash function `H` and permutation `F`, on v5z's staged run (`stagedRun5`, `Defs.lean`), given the stages'
 run there (**`StagesAt5`**: stage A returns `x`, `s₁ = H(s₀ ‖ W)`, stage B returns `some y`, `s₂ = H(s₁ ‖ T)`) and
@@ -21,7 +21,7 @@ challenges `α = chal s₁ ∉ A`, `s = chal s₂ ∉ S α` for which the honest
 by the WHIR opening's completeness (`opening_ok`, `PcsAccept.lean`) on the three tables (`W`: `2^26` words, the
 index: `2^24`, `T`: `2^28`; `honestW_size`, `wiringTable5_size`, `honestT_size`) at the claims' points
 (`claimsAt5_lengths`). The prover's and the verifier's reductions are the chain (`reduceWith5H_eq_chain`): the
-label's hash `s₀`, `s₁`, `s₂`, then three squeezes (`c₀, c₂₃, r`), which `HonestClaims5` quantifies over.
+label's hash `s₀`, `s₁`, `s₂`, then two squeezes (`t, r`), which `HonestClaims5` quantifies over.
 -/
 
 open OracleComp OracleSpec
@@ -38,7 +38,7 @@ open scoped ENNReal
 set_option autoImplicit false
 
 -- The membership circuit is a closed term of `2^22` rows: never evaluate it.
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5
 
@@ -50,7 +50,7 @@ namespace Accept5
 
 /-! ## The deployed sizes -/
 
-theorem hc5_logRows : hc5.logRows = 22 := membership_logRows
+theorem hc5_logRows : hc5.logRows = 22 := membership5_logRows
 
 theorem hc5_cellVars : hc5.cellVars = 24 := by
   rw [HalfCircuit.cellVars, hc5_logRows]
@@ -82,8 +82,8 @@ theorem honestT_size (coins : V5zCore.Coins5) (dt : MaskKer.TData) :
   simp only [honestT, MaskKer.embed, Array.size_ofFn, hc5_cellVars]
 
 /-- **The claims' points**: `W`'s `26` coordinates, the index's `24`, `T`'s `28`. -/
-theorem claimsAt5_lengths {stmt : Statement} {α s c0 c23 r : E} {vals : Fin 4 → E} {nU nV : E} {cl : Claims}
-    (h : claimsAt5 hc5.logRows stmt α s c0 c23 r vals nU nV = some cl) :
+theorem claimsAt5_lengths {stmt : Statement} {α s t r : E} {vals : Fin 3 → E} {nU nV : E} {cl : Claims}
+    (h : claimsAt5 hc5.logRows stmt α s t r vals nU nV = some cl) :
     cl.witness.point.length = hc5.cellVars + 2 ∧ cl.wiring.point.length = hc5.cellVars ∧
       cl.copy.point.length = hc5.cellVars + 4 := by
   rw [hc5_logRows] at h
@@ -165,35 +165,46 @@ end Stages
 /-! ## The reduction is the chain -/
 
 /-- **The reduction on commitments it names** is the chain: the label's hash `s₀`, `α`'s query `s₁ = H(s₀ ‖ W)`,
-`s`'s `s₂ = H(s₁ ‖ T)`, then the values absorbed and `c₀`'s, `c₂₃`'s, `r`'s queries, then the claims. -/
+`s`'s `s₂ = H(s₁ ‖ T)`, then the values absorbed and `t`'s, `r`'s queries, then the claims. -/
 theorem reduceWith5H_eq_chain {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest)
     {lr : ℕ} (hS : Supported lr) (index : Commitment) (stmt : Statement) (cw ct : Commitment)
-    (vals : Fin 4 → E) (nU nV : E) :
+    (vals : Fin 3 → E) (nU nV : E) :
     reduceWith5H H lr index stmt ⟨.of cw, .of ct, vals, nU, nV⟩ = do
       let s₀ ← H (label5 index stmt)
       let s₁ ← H (in3 s₀ (.of cw))
       let s₂ ← H (in3 s₁ (.of ct))
       let s₃ ← H (digestBytes s₂ ++ (List.ofFn vals ++ [nU, nV]).flatMap scalarBytes)
       let s₄ ← H (digestBytes s₃)
-      let s₅ ← H (digestBytes s₄)
       return (claimsAt5 lr stmt (challengeOf s₁) (challengeOf s₂) (challengeOf s₃) (challengeOf s₄)
-        (challengeOf s₅) vals nU nV).map fun claims ↦ ⟨⟨cw, ct⟩, claims⟩ := by
+        vals nU nV).map fun claims ↦ ⟨⟨cw, ct⟩, claims⟩ := by
   simp only [reduceWith5H, hS, not_true_eq_false, ite_false, startWithH, squeezeWithH,
     readCommitment_of, bind_assoc, pure_bind, foldl_absorb]
   simp only [Chain.absorbCommitment, Chain.absorb, List.nil_append, List.cons_append,
     List.append_nil, in3, CommitmentScalars.stream, CommitmentScalars.of,
     List.flatMap_nil, List.flatMap_cons, List.flatMap_append, List.append_assoc]
 
-/-- **The reduction at functions, on the run's states**: claims at the run's `α`, `s` and some `c₀, c₂₃, r`. -/
+/-- **The reduction at functions, on the run's states**: claims at the run's `α`, `s`, `t = chal s₃` (`s₃` the
+hash of `s₂`'s digest and the values) and some `r`. -/
 theorem reduce5_core (H : Bytes → Digest) (stmt : Statement) (index cw ct : Commitment) (s₀ s₁ s₂ : Digest)
-    (vals : Fin 4 → E) (nU nV : E)
+    (vals : Fin 3 → E) (nU nV : E)
     (h₀ : H (label5 index stmt) = s₀) (h₁ : H (in3 s₀ (.of cw)) = s₁) (h₂ : H (in3 s₁ (.of ct)) = s₂) :
-    ∃ c0 c23 r : E, reduceWith5H (m := Id) H hc5.logRows index stmt ⟨.of cw, .of ct, vals, nU, nV⟩ =
-      (claimsAt5 hc5.logRows stmt (challengeOf s₁) (challengeOf s₂) c0 c23 r vals nU nV).map
+    ∃ r : E, reduceWith5H (m := Id) H hc5.logRows index stmt ⟨.of cw, .of ct, vals, nU, nV⟩ =
+      (claimsAt5 hc5.logRows stmt (challengeOf s₁) (challengeOf s₂)
+        (challengeOf (H (digestBytes s₂ ++ (List.ofFn vals ++ [nU, nV]).flatMap scalarBytes))) r vals nU nV).map
         fun claims ↦ ⟨⟨cw, ct⟩, claims⟩ := by
   rw [reduceWith5H_eq_chain (m := Id) H supported_hc5]
   subst h₀ h₁ h₂
-  exact ⟨_, _, _, rfl⟩
+  exact ⟨_, rfl⟩
+
+/-- **The third challenge's input**: `s₂`'s digest and the honest revealed values at `s = chal s₂`, `t = chal` of its
+hash. -/
+def tQuery5 (w : Secret) (coins : V5zCore.Coins5) (s₂ : Digest) : Bytes :=
+  digestBytes s₂ ++ (List.ofFn (honestVals w coins (challengeOf s₂)).1 ++
+    [(honestVals w coins (challengeOf s₂)).2.1, (honestVals w coins (challengeOf s₂)).2.2]).flatMap scalarBytes
+
+/-- **`t` is not degenerate**: `1 + t + s ≠ 0` (the verifier's `Degenerate`), at a hash function `H`. -/
+def TOk5 (w : Secret) (coins : V5zCore.Coins5) (H : Bytes → Digest) (s₂ : Digest) : Prop :=
+  1 + challengeOf (H (tQuery5 w coins s₂)) + challengeOf s₂ ≠ 0
 
 end Accept5
 
@@ -227,7 +238,7 @@ theorem stageB5_some {stmt : Statement} {w : Secret} (hrel : Relation stmt w) (c
 theorem tailReduces5 {stmt : Statement} {w : Secret} (hrel : Relation stmt w) (coins : V5zCore.Coins5)
     (H : Bytes → Digest) (F : KeccakState → KeccakState) {x : AuxA5 × Digest × CommitmentScalars}
     {s₁ : Digest} {y : AuxB5 × CommitmentScalars} {s₂ : Digest} (hst : StagesAt5 stmt w coins H F x s₁ y s₂)
-    (hα : challengeOf s₁ ∉ A) (hs : challengeOf s₂ ∉ S (challengeOf s₁)) :
+    (hα : challengeOf s₁ ∉ A) (hs : challengeOf s₂ ∉ S (challengeOf s₁)) (ht : TOk5 w coins H s₂) :
     ∃ r, runAt H F (reduceWith5H callKeccak256 hc5.logRows x.1.2.2.1 stmt (proofOf5 w coins x.1 y.1 s₂)) =
       some r := by
   obtain ⟨hA, h₁, hB, h₂⟩ := hst
@@ -238,9 +249,10 @@ theorem tailReduces5 {stmt : Statement} {w : Secret} (hrel : Relation stmt w) (c
   subst hB
   dsimp only at h₁ h₂ ⊢
   rw [runAt_reduceWith5H]
-  obtain ⟨c0, c23, r, hred⟩ := reduce5_core H stmt _ _ _ _ s₁ s₂ (honestVals w coins (challengeOf s₂)).1
+  obtain ⟨r, hred⟩ := reduce5_core H stmt _ _ _ _ s₁ s₂ (honestVals w coins (challengeOf s₂)).1
     (honestVals w coins (challengeOf s₂)).2.1 (honestVals w coins (challengeOf s₂)).2.2 rfl h₁ h₂
-  obtain ⟨cl, hcl', -⟩ := hcl _ hs c0 c23 r
+  obtain ⟨cl, hcl', -⟩ := hcl _ hs _ r ht
+  unfold tQuery5 at hcl'
   rw [hcl', Option.map_some] at hred
   exact ⟨_, hred⟩
 
@@ -249,7 +261,7 @@ set_option maxHeartbeats 2000000 in
 theorem tailAccepts5 {stmt : Statement} {w : Secret} (hrel : Relation stmt w) (coins : V5zCore.Coins5)
     (H : Bytes → Digest) (F : KeccakState → KeccakState) {x : AuxA5 × Digest × CommitmentScalars}
     {s₁ : Digest} {y : AuxB5 × CommitmentScalars} {s₂ : Digest} (hst : StagesAt5 stmt w coins H F x s₁ y s₂)
-    (hα : challengeOf s₁ ∉ A) (hs : challengeOf s₂ ∉ S (challengeOf s₁)) (π : Proof5)
+    (hα : challengeOf s₁ ∉ A) (hs : challengeOf s₂ ∉ S (challengeOf s₁)) (ht : TOk5 w coins H s₂) (π : Proof5)
     (hπ : runAt H F (proverTail5 stmt w coins x.1 y.1 s₂) = some π) :
     runAt H F (verifyWith5H callKeccak256 callKeccakF1600 hc5.logRows x.1.1 stmt π) = true := by
   obtain ⟨hA, h₁, hB, h₂⟩ := hst
@@ -262,9 +274,10 @@ theorem tailAccepts5 {stmt : Statement} {w : Secret} (hrel : Relation stmt w) (c
   generalize hcT : commitmentWithH (m := Id) H (hc5.cellVars + 4) (honestT coins dt) = cT at hB
   subst hB
   dsimp only at h₁ h₂ hπ ⊢
-  obtain ⟨c0, c23, r, hred⟩ := reduce5_core H stmt cI.2 cW.2 cT.2 _ s₁ s₂ (honestVals w coins (challengeOf s₂)).1
+  obtain ⟨r, hred⟩ := reduce5_core H stmt cI.2 cW.2 cT.2 _ s₁ s₂ (honestVals w coins (challengeOf s₂)).1
     (honestVals w coins (challengeOf s₂)).2.1 (honestVals w coins (challengeOf s₂)).2.2 rfl h₁ h₂
-  obtain ⟨cl, hcl', hW, hσ, hT⟩ := hcl _ hs c0 c23 r
+  obtain ⟨cl, hcl', hW, hσ, hT⟩ := hcl _ hs _ r ht
+  unfold tQuery5 at hcl'
   have hlen := claimsAt5_lengths hcl'
   rw [hcl', Option.map_some] at hred
   -- The prover's tail.

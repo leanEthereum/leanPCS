@@ -60,10 +60,25 @@ pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -
     pcs_claim::lean_pcs::commit_in(words, keep_codeword, scratch)
 }
 
+/// [`commit_in`] with each replica encoded in `parts` parts (`pcs_claim::lean_pcs::commit_in_parts`).
+pub fn commit_in_parts(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>, parts: usize) -> Committed {
+    pcs_claim::lean_pcs::commit_in_parts(words, keep_codeword, scratch, parts)
+}
+
 /// [`commit`] of fresh words ([`pcs_claim::FreshWords`]: zero but where written), every lane kept, the encoding
 /// buffer as [`commit_in`]'s.
 pub fn commit_fresh(words: pcs_claim::FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     pcs_claim::lean_pcs::commit_fresh(words, keep_codeword, scratch)
+}
+
+/// [`commit_fresh`] with each replica encoded in `parts` parts (`pcs_claim::lean_pcs::commit_fresh_in_parts`).
+pub fn commit_fresh_in_parts(
+    words: pcs_claim::FreshWords,
+    keep_codeword: bool,
+    scratch: &mut Vec<F64>,
+    parts: usize,
+) -> Committed {
+    pcs_claim::lean_pcs::commit_fresh_in_parts(words, keep_codeword, scratch, parts)
 }
 
 /// The table's multilinear at `point`: of the `2^n` words (`n = point.len()`) whose leading whole lanes are `words`

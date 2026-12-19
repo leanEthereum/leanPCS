@@ -157,10 +157,9 @@ def simulator5With (fd : FakeDataFn) (ms : MaskShiftFn) (stmt : Statement) :
   let (s, _) ← ch.squeezeWith simPerm
   let x ← simCoinE
   let cc ← simCoinE
-  let y ← simCoinE
-  let v ← simCoinE
+  let sv ← simCoinE
   let (_, nextU, nextV) := valuesAt5 c #[] #[] s
-  let proof : ReductionProof5 := ⟨wS, tS, ![x, cc, y, v], nextU, nextV⟩
+  let proof : ReductionProof5 := ⟨wS, tS, ![x, cc, sv], nextU, nextV⟩
   let some r ← reduceWith5 simPerm c.logRows index stmt proof | return none
   let some oW ← simOpenWith fd ms hW r.commitments.witness r.claims.witness | return none
   let some oσ ← proveClaimWith simPerm nonceFuel indexTree sigmaHat index r.claims.wiring | return none

@@ -44,6 +44,8 @@ pub const FRAMEDATALOAD: u8 = 0xb1;
 pub const FRAMEPARAM: u8 = 0xb3;
 /// `FRAMEPARAM`'s parameter of a frame's mode.
 pub const FRAMEPARAM_MODE: u8 = 0x02;
+/// `FRAMEPARAM`'s parameter of the length of a frame's `data`.
+pub const FRAMEPARAM_LEN: u8 = 0x04;
 /// EIP-8288's mode of a dependency verification frame.
 pub const DEP_VERIFY_FRAME_MODE: u8 = 4;
 /// The scheme of PCS claims, a dependency verification frame's first byte (the EIP draft's `PCS_SCHEME`).

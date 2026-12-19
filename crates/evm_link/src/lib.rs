@@ -4,7 +4,7 @@
 //! This repository's contracts are not written by hand: a verifier written on a scalar type is run on a scalar that
 //! records every operation, and the recorded graph is compiled (`crates/membership/evm`, `crates/leanvm/statement`).
 //! The code is straight-line, the cheapest code to run, so it grows with what the verifier computes: the membership
-//! verifier is 4,977 bytes, π2's 15,539 (19,319 at 400 signatures). This crate takes the compiled program, a list of
+//! verifier is 4,912 bytes, π2's 9,936 (10,250 at 400 signatures). This crate takes the compiled program, a list of
 //! [`Item`]s (code, and the values kept in memory slots), and assembles it into one contract ([`assemble`]).
 //!
 //! # Using it from a verifier's code generator
@@ -190,16 +190,24 @@ pub fn frame_index(calldata_len: usize) -> Vec<Item> {
 }
 
 /// Items that revert unless the frame the caller names ([`frame_index`]) is a dependency verification frame of PCS
-/// claims: its mode `DEP_VERIFY_FRAME_MODE` and its first byte `PCS_SCHEME`. Its payloads then declare PCS claims; the
-/// same bytes elsewhere (a message hash of a leanSPHINCS frame, which its sender chooses, say) declare nothing.
-pub fn pcs_frame_check(calldata_len: usize) -> Vec<Item> {
+/// claims of `payloads` payloads: its mode `DEP_VERIFY_FRAME_MODE`, its first byte `PCS_SCHEME`, and its length exactly
+/// `1 + 40 · payloads` (`FRAMEDATALOAD` pads with zeros: without the length, a frame cut inside its last payload would
+/// pass when the payload's missing bytes are zero, and bytes after the payloads would pass as well). Its payloads then
+/// declare PCS claims; the same bytes elsewhere (a message hash of a leanSPHINCS frame, which its sender chooses, say)
+/// declare nothing.
+pub fn pcs_frame_check(calldata_len: usize, payloads: usize) -> Vec<Item> {
     use crate::op::*;
     let mut items = frame_index(calldata_len);
+    let len = 1 + wire::LEAN_PAYLOAD_BYTES * payloads;
     let check = [
         &push_usize(FRAMEPARAM_MODE.into())[..],
         &[DUP2, FRAMEPARAM],
         &push_usize(DEP_VERIFY_FRAME_MODE.into()),
-        &[XOR, SWAP1, PUSH0, FRAMEDATALOAD],
+        &[XOR],
+        &push_usize(FRAMEPARAM_LEN.into()),
+        &[DUP3, FRAMEPARAM],
+        &push_usize(len),
+        &[XOR, OR, SWAP1, PUSH0, FRAMEDATALOAD],
         &push_usize(248),
         &[SHR],
         &push_usize(PCS_SCHEME.into()),
@@ -217,9 +225,11 @@ pub fn declare_lean_claim(calldata_len: usize, words: LeanClaimWords) -> Vec<Ite
     items
 }
 
-/// [`pcs_frame_check`], then [`declare_lean_claim`] of each claim.
+/// [`pcs_frame_check`], then [`declare_lean_claim`] of each claim: the frame has exactly the payloads up to the last
+/// claim's (a contract's own claims are the frame's last payloads; payloads before them it may read, or skip).
 pub fn declared_lean_claims(calldata_len: usize, claims: &[LeanClaimWords]) -> Vec<Item> {
-    let mut items = pcs_frame_check(calldata_len);
+    let payloads = claims.iter().map(|words| words.index + 1).max().expect("a claim");
+    let mut items = pcs_frame_check(calldata_len, payloads);
     for words in claims {
         items.extend(declare_lean_claim(calldata_len, words.clone()));
     }

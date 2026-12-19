@@ -2,7 +2,8 @@
 //! Flock on the Keccak-f\[1600\] block (`flock::keccak`, docs/leanvm/univariate/FLOCK.md, "The block"), end to end:
 //!
 //! - the verifier's walk (`leanvm_statement::keccak_flock`, on `E`) is the prover's (`flock::keccak`, on `F192`);
-//! - `prover::flock::prove`'s stream is accepted by `flock_min::verify_walked::<_, Keccak>` and its ring switch (the structured terminal,
+//! - `prover::flock::prove`'s stream is the same with `a`, `b` made from `z` (`flock::keccak::derive_ab`) as with them
+//!   given, and is accepted by `flock_min::verify_walked::<_, Keccak>` and its ring switch (the structured terminal,
 //!   docs/leanvm/univariate/FLOCK.md, "The structured terminal") and by `verify_walked::<_, KeccakWalked>` (M1's walked terminal) at skips of 3 and 6,
 //!   both eq points; the slices are the witness's at the verifier's point;
 //! - a witness with one state bit flipped (its rows' own values kept, so the zerocheck still holds) and a stream with
@@ -95,7 +96,7 @@ type Run = (Result<(), VerifierError>, Vec<E>, Vec<E>, Vec<u8>, f64);
 fn run(witness: &FlockWitness, variant: Variant, log_n: usize, seed: [u8; 32]) -> Run {
     let mut writer = KeccakWriter::new(seed);
     let started = std::time::Instant::now();
-    let out = prove(&mut writer, witness, variant, log_n, None).expect("a proof");
+    let out = prove(&mut writer, witness.clone(), variant, log_n, None).expect("a proof");
     let secs = started.elapsed().as_secs_f64();
     let verdict = verify(&writer.stream, variant, log_n, seed, &out.point);
     (verdict, out.point, out.slices, writer.stream, secs)
@@ -139,6 +140,13 @@ fn check_end_to_end(witness: &FlockWitness, log_n: usize, label: &str, cases: &[
         let seed = keccak_seed(b"flock keccak e2e", &[skip as u8; 32], &[fs as u8; 32]);
         let (verdict, point, slices, stream, secs) = run(witness, v, log_n, seed);
         assert_eq!(verdict, Ok(()), "{label}: skip {skip} {fs:?} accepted");
+        // Without `a`, `b` (made from `z` where the zerocheck reads them): the same stream.
+        let derived = FlockWitness {
+            a: Vec::new(),
+            b: Vec::new(),
+            ..witness.clone()
+        };
+        assert_eq!(run(&derived, v, log_n, seed).3, stream, "{label}: skip {skip} {fs:?}, a and b made from z");
         assert_eq!(v.scalars_with(log_n, K_LOG - 6) * 24, stream.len(), "the stream's length");
         let direct = slices_of(&witness.z, &point);
         let ours: Vec<F192> = slices.iter().map(|&s| from_e(s)).collect();
@@ -217,7 +225,7 @@ fn flock_keccak_4096() {
         for _ in 0..3 {
             let mut writer = KeccakWriter::new(seed);
             let started = std::time::Instant::now();
-            let out = prove(&mut writer, &w, v, log_n, None).expect("a proof");
+            let out = prove(&mut writer, w.clone(), v, log_n, None).expect("a proof");
             times.push(started.elapsed().as_secs_f64());
             reductions.push(out.reduction_secs);
         }

@@ -7,9 +7,9 @@ import Zk5FS.Phase
 
 Run with the stream `es` (`interpS`), every tracked query of `phaseF5` reads its answer's element back as the
 challenge or out-of-domain coordinate it computes, so the challenges and the revealed scalars are fixed positions of
-the stream (`phaseF5_outputs`: `Φ5 mv es`, `Aof5 mv es`); `phaseF5` has `2 m + 18` tracked queries and draws
-(`countQ_phaseF5`; `66` at the membership circuit's `m = 24`): `W`'s point `m + 2`, its answer, `α`, `T`'s point
-`m + 4`, its answer, `s`, `C, Y, V, X`, `c₀` (two blocks), `c₂₃`, `r`.
+the stream (`phaseF5_outputs`: `Φ5 mv es`, `Aof5 mv es`); `phaseF5` has `2 m + 16` tracked queries and draws
+(`countQ_phaseF5`; `64` at the membership circuit's `m = 24`): `W`'s point `m + 2`, its answer, `α`, `T`'s point
+`m + 4`, its answer, `s`, `C, S, X`, `t` (two blocks), `r`.
 -/
 
 open OracleComp OracleSpec Common
@@ -23,49 +23,46 @@ open FProg
 
 variable {A : Type}
 
-theorem absorbValues_pending (ch : Chain) (vals : Fin 4 → E) (nx : E × E) :
-    (absorbValues ch vals nx).pending = ch.pending ++ [vals 0, vals 1, vals 2, vals 3, nx.1, nx.2] := by
+theorem absorbValues_pending (ch : Chain) (vals : Fin 3 → E) (nx : E × E) :
+    (absorbValues ch vals nx).pending = ch.pending ++ [vals 0, vals 1, vals 2, nx.1, nx.2] := by
   simp [absorbValues, Chain.absorb, List.ofFn_succ]
 
-/-- **The phase's tracked queries and draws**: `2 m + 18`. -/
+/-- **The phase's tracked queries and draws**: `2 m + 16`. -/
 theorem countQ_phaseF5 (c : HalfCircuit) (stmt : Statement) :
-    CountQ (phaseF5 (A := A) c stmt) (2 * c.cellVars + 18) := by
+    CountQ (phaseF5 (A := A) c stmt) (2 * c.cellVars + 16) := by
   simp only [phaseF5]
   intro ix rW
-  refine CountQ.congr (CountQ.bind (b := c.cellVars + 16) (countQ_oodF _ _) fun zW ↦ ?_) (by ring)
+  refine CountQ.congr (CountQ.bind (b := c.cellVars + 14) (countQ_oodF _ _) fun zW ↦ ?_) (by ring)
   intro d
-  refine ⟨c.cellVars + 15, by omega, fun oW ↦ ?_⟩
-  refine CountQ.congr (CountQ.bind (b := c.cellVars + 14) ((countQ_squeezeF _).congr (b := 1)
+  refine ⟨c.cellVars + 13, by omega, fun oW ↦ ?_⟩
+  refine CountQ.congr (CountQ.bind (b := c.cellVars + 12) ((countQ_squeezeF _).congr (b := 1)
     (by simp [Chain.absorbCommitment, Chain.absorb, rate])) fun pα ↦ ?_) (by ring)
   intro rT
-  refine CountQ.congr (CountQ.bind (b := 10) (countQ_oodF _ _) fun zT ↦ ?_) (by ring)
-  refine ⟨9, rfl, fun oT ↦ ?_⟩
-  refine CountQ.congr (CountQ.bind (b := 8) ((countQ_squeezeF _).congr (b := 1)
+  refine CountQ.congr (CountQ.bind (b := 8) (countQ_oodF _ _) fun zT ↦ ?_) (by ring)
+  refine ⟨7, rfl, fun oT ↦ ?_⟩
+  refine CountQ.congr (CountQ.bind (b := 6) ((countQ_squeezeF _).congr (b := 1)
     (by simp [Chain.absorbCommitment, Chain.absorb, rate])) fun ps ↦ ?_) rfl
-  refine ⟨7, rfl, fun vC ↦ ?_⟩
-  refine ⟨6, rfl, fun vY ↦ ?_⟩
-  refine ⟨5, rfl, fun vV ↦ ?_⟩
-  refine ⟨4, rfl, fun vX ↦ ?_⟩
-  refine CountQ.congr (CountQ.bind (b := 2) ((countQ_squeezeF _).congr (b := 2)
-    (by simp [absorbValues_pending, rate])) fun p0 ↦ ?_) rfl
-  refine CountQ.congr (CountQ.bind (b := 1) ((countQ_squeezeF _).congr (b := 1) (by simp [rate]))
-    fun p23 ↦ ?_) rfl
+  refine ⟨5, rfl, fun vC ↦ ?_⟩
+  refine ⟨4, rfl, fun vS ↦ ?_⟩
+  refine ⟨3, rfl, fun vX ↦ ?_⟩
+  refine CountQ.congr (CountQ.bind (b := 1) ((countQ_squeezeF _).congr (b := 2)
+    (by simp [absorbValues_pending, rate])) fun pt ↦ ?_) rfl
   refine CountQ.congr (CountQ.bind (b := 0) ((countQ_squeezeF _).congr (b := 1) (by simp [rate]))
     fun pr ↦ ?_) rfl
   rfl
 
 /-- **The positions of the challenges in the stream**: `W`'s point, `α` (after `W`'s answer), `T`'s point, `s`
-(after `T`'s answer), `c₀` (the last of its two calls, after `C, Y, V, X`), `c₂₃`, `r`. -/
+(after `T`'s answer), `t` (the last of its two calls, after `C, S, X`), `r`. -/
 def Φ5 (mv : ℕ) (es : List E) : Challenges5 :=
   ⟨(List.range (mv + 2)).map fun j ↦ es.getD j 0, es.getD (mv + 3) 0,
-    (List.range (mv + 4)).map fun j ↦ es.getD (mv + 4 + j) 0, es.getD (2 * mv + 9) 0, es.getD (2 * mv + 15) 0,
-    es.getD (2 * mv + 16) 0, es.getD (2 * mv + 17) 0⟩
+    (List.range (mv + 4)).map fun j ↦ es.getD (mv + 4 + j) 0, es.getD (2 * mv + 9) 0, es.getD (2 * mv + 14) 0,
+    es.getD (2 * mv + 15) 0⟩
 
 /-- **The positions of the revealed scalars in the stream**, in the order of `answersOf5`: `W`'s answer, `T`'s,
-then `C, Y, V, X`. -/
+then `C, S, X`. -/
 def Aof5 (mv : ℕ) (es : List E) : List E :=
   [es.getD (mv + 2) 0, es.getD (2 * mv + 8) 0, es.getD (2 * mv + 10) 0, es.getD (2 * mv + 11) 0,
-    es.getD (2 * mv + 12) 0, es.getD (2 * mv + 13) 0]
+    es.getD (2 * mv + 12) 0]
 
 /-- **The ideal challenges and revealed scalars are the stream's elements at `Φ5` and `Aof5`.** -/
 theorem phaseF5_outputs (c : HalfCircuit) (stmt : Statement) (es : List E) (s : Edges × A)
@@ -85,10 +82,8 @@ theorem phaseF5_outputs (c : HalfCircuit) (stmt : Statement) (es : List E) (s : 
   have ho := mem_r ho
   have ho := mem_r ho
   have ho := mem_r ho
-  have ho := mem_r ho
   obtain ⟨p16, h16, ho⟩ := mem_bind (countQ_squeezeF _) ho
   obtain ⟨p17, h17, ho⟩ := mem_bind (countQ_squeezeF _) ho
-  obtain ⟨p18, h18, ho⟩ := mem_bind (countQ_squeezeF _) ho
   simp only [interpS, StateT.run_pure, support_pure, Set.mem_singleton_iff] at ho
   subst ho
   have e3 := out_oodF _ _ _ _ _ h3
@@ -97,11 +92,10 @@ theorem phaseF5_outputs (c : HalfCircuit) (stmt : Statement) (es : List E) (s : 
   have e12 := (out_squeezeF _ _ _ _ h12).1
   have e16 := (out_squeezeF _ _ _ _ h16).1
   have e17 := (out_squeezeF _ _ _ _ h17).1
-  have e18 := (out_squeezeF _ _ _ _ h18).1
   simp only [Chain.absorbCommitment, Chain.absorb, absorbValues_pending, List.length_append, List.length_nil,
-    List.length_cons, rate] at e6 e12 e16 e17 e18
+    List.length_cons, rate] at e6 e12 e16 e17
   refine ⟨?_, ?_⟩
-  · simp only [e3, e6, e10, e12, e16, e17, e18, Φ5, getD_drop, headD_drop, tail_drop, List.drop_drop, rate]
+  · simp only [e3, e6, e10, e12, e16, e17, Φ5, getD_drop, headD_drop, tail_drop, List.drop_drop, rate]
     simp only [Chain.absorbCommitment, Chain.absorb, List.length_append, List.length_nil, List.length_cons,
       Nat.reduceAdd, Nat.reduceMul, Nat.reduceDiv, Nat.mul_zero, Nat.add_zero, Nat.zero_add]
     ring_nf
@@ -109,6 +103,6 @@ theorem phaseF5_outputs (c : HalfCircuit) (stmt : Statement) (es : List E) (s : 
       rate, Chain.absorbCommitment, Chain.absorb, List.length_append, List.length_nil, List.length_cons,
       Nat.reduceAdd, Nat.reduceMul, Nat.reduceDiv, Nat.zero_add]
     simp only [List.cons.injEq, and_true]
-    refine ⟨trivial, ?_, ?_, ?_, ?_, ?_⟩ <;> (simp; ring_nf)
+    refine ⟨trivial, ?_, ?_, ?_, ?_⟩ <;> (simp; ring_nf)
 
 end Zk5FS

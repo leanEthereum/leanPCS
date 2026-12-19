@@ -19,18 +19,18 @@
 //! # ABI
 //!
 //! **The verifier**: `(bytes32 y, bytes32 root, bytes proof)` **packed**, no selector, then the index of the
-//! transaction's frame of PCS claims: calldata is exactly [`CALLDATA_LEN`] (337) bytes,
+//! transaction's frame of PCS claims: calldata is exactly [`CALLDATA_LEN`] (313) bytes,
 //!
 //! | bytes      | what                                                                                          |
 //! |------------|-----------------------------------------------------------------------------------------------|
 //! | `0..32`    | `y`                                                                                           |
 //! | `32..64`   | `root`                                                                                        |
 //! | `64..144`  | the roots of `W`'s commitment and of `T`'s, 40 bytes each                                     |
-//! | `144..336` | the proof's eight other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `Y`, `V`, `next_u`, `next_v` |
-//! | `336`      | the index of the transaction's frame of PCS claims                                            |
+//! | `144..312` | the proof's seven other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `S`, `next_u`, `next_v` |
+//! | `312`      | the index of the transaction's frame of PCS claims                                            |
 //!
-//! `proof` is bytes `64..336`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
-//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 336
+//! `proof` is bytes `64..312`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
+//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 312
 //! names must be a dependency verification frame of PCS claims, and its payloads `0 .. 2` the `K320` of the three
 //! claims, 40 bytes each, in order: the witness claim on `W`, the wiring claim on the circuit's commitment, the copy
 //! claim on `T`);
@@ -38,7 +38,7 @@
 //! do:
 //!
 //! ```solidity
-//! (bool ok, bytes memory ret) = verifier.staticcall(abi.encodePacked(y, root, proof, frame));
+//! (bool ok, bytes memory ret) = verifier.staticcall(abi.encodePacked(y, root, proof, uint8(frameIndex)));
 //! require(ok && ret.length == 32 && abi.decode(ret, (bool)));
 //! ```
 //!
@@ -420,7 +420,7 @@ mod tests {
         assert_eq!(proof.stream.len(), stream::LEN);
         let data = calldata(&statement, &proof).unwrap();
         assert_eq!((data.len(), data[CALLDATA_LEN - 1]), (CALLDATA_LEN, PCS_FRAME));
-        assert_eq!(CALLDATA_LEN, 337);
+        assert_eq!(CALLDATA_LEN, 313);
         let (back, again) = parse(&data[..CALLDATA_LEN - 1]);
         assert_eq!((back, again.stream), (statement, proof.stream));
     }
@@ -561,9 +561,9 @@ mod tests {
             moved[k].point[0] += F192::ONE;
             assert!(!succeeds(&data, &block_of(&moved)), "{k}");
         }
-        // The claims declared again after them: payloads 0 .. 2 are what counts.
+        // The claims declared again after them: the frame's length is exact (`1 + 40 · 3`), no payload more.
         let twice = [&all[..], &all[..]].concat();
-        assert!(succeeds(&data, &block_of(&twice)));
+        assert!(!succeeds(&data, &block_of(&twice)));
         // Another frame named: none there. The frame of another mode or scheme. The claims in a frame after another,
         // the calldata naming the first, then the right one.
         let mut elsewhere = data.clone();
@@ -597,6 +597,85 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The frame's length is checked, exactly `1 + 40 · 3` (`evm_link::pcs_frame_check`): `FRAMEDATALOAD` pads with
+    /// zeros, so without it a frame cut inside its last payload would pass when the payload's missing bytes are zero
+    /// (the final review's attack, M1), and bytes after the payloads would pass too. Here the honest frame's bytes are
+    /// kept and its last bytes zeroed then cut (the bytes the contract reads unchanged, but for the zeroed ones), cut,
+    /// or lengthened: all rejected.
+    #[test]
+    fn frame_length_is_exact() {
+        let (index, statement, proof) = HONEST.clone();
+        let (chain, address) = deployed(&contract(LOG_ROWS), &index);
+        let data = calldata(&statement, &proof).unwrap();
+        let honest = block_for(&index, &statement, &proof);
+        let raw = honest.data();
+        assert_eq!(raw.len(), 1 + 40 * 3);
+        let accepts = |frame: Vec<u8>| {
+            let mut pcs = PcsFrame::default();
+            pcs.before = vec![Frame {
+                mode: honest.mode,
+                data: frame,
+            }];
+            pcs.mode = 0;
+            chain.call(address, &data, &pcs).output == Some(VERIFIED.to_vec())
+        };
+        assert!(accepts(raw.clone()), "the honest frame's bytes, as frame 0");
+        let n = raw.len();
+        for zeros in [1, 2, 8, 9, 40] {
+            // Zeroed and cut: what `FRAMEDATALOAD` reads of the cut frame is the zeroed frame, which declares another
+            // payload; the zeroed frame itself is rejected for its payload, the cut one for its length.
+            let mut zeroed = raw.clone();
+            zeroed[n - zeros..].fill(0);
+            assert!(!accepts(zeroed.clone()), "{zeros} bytes zeroed");
+            assert!(!accepts(zeroed[..n - zeros].to_vec()), "{zeros} zero bytes cut");
+            assert!(!accepts(raw[..n - zeros].to_vec()), "{zeros} bytes cut");
+        }
+        for junk in [1, 7, 32, 40] {
+            assert!(!accepts([&raw[..], &vec![0; junk][..]].concat()), "{junk} zero bytes appended");
+            assert!(!accepts([&raw[..], &vec![0xee; junk][..]].concat()), "{junk} bytes appended");
+        }
+        assert!(!accepts(vec![evm_link::op::PCS_SCHEME]), "no payload");
+        assert!(!accepts(vec![]), "an empty frame");
+    }
+
+    /// Two proofs in one transaction, each in its own frame of PCS claims, the calldata's last byte naming it: two
+    /// membership proofs (frames 0 and 1, each accepted with its own index and rejected with the other's), and a
+    /// membership proof beside another application's frame of PCS claims (six payloads, as π2's), before or after it.
+    #[test]
+    fn two_proofs_one_transaction() {
+        let (index, statement, proof) = HONEST.clone();
+        let (other_statement, other_proof) = {
+            let (other_index, other_statement, other_proof) = self::proof(&mut StdRng::seed_from_u64(0xE9), false);
+            assert_eq!(other_index, index, "one circuit");
+            (other_statement, other_proof)
+        };
+        let (chain, address) = deployed(&contract(LOG_ROWS), &index);
+        let with_index = |statement: &Statement, proof: &Proof, frame: u8| {
+            let mut data = calldata(statement, proof).unwrap();
+            *data.last_mut().unwrap() = frame;
+            data
+        };
+        let accepts = |data: &[u8], pcs: &PcsFrame| chain.call(address, data, pcs).output == Some(VERIFIED.to_vec());
+        let (a, b) = (block_for(&index, &statement, &proof), block_for(&index, &other_statement, &other_proof));
+        let mut both = b.clone();
+        both.before = a.frames();
+        for (k, (s, p)) in [(&statement, &proof), (&other_statement, &other_proof)].into_iter().enumerate() {
+            assert!(accepts(&with_index(s, p, k as u8), &both), "proof {k} with its frame's index");
+            assert!(!accepts(&with_index(s, p, 1 - k as u8), &both), "proof {k} with the other's");
+            assert!(!accepts(&with_index(s, p, 2), &both), "proof {k} naming no frame");
+        }
+        // Another application's frame of PCS claims (six payloads), after the membership frame or before it.
+        let foreign = PcsFrame::k320((0..6).map(|j| vec![0x5a + j as u8; 8]));
+        let mut after = foreign.clone();
+        after.before = a.frames();
+        assert!(accepts(&with_index(&statement, &proof, 0), &after));
+        assert!(!accepts(&with_index(&statement, &proof, 1), &after), "the other frame, six payloads");
+        let mut before = a.clone();
+        before.before = foreign.frames();
+        assert!(accepts(&with_index(&statement, &proof, 1), &before));
+        assert!(!accepts(&with_index(&statement, &proof, 0), &before));
     }
 
     /// The entry: calldata of exactly the verifier's length, no value; `setIndexCommitment`'s calldata is not a call
@@ -699,8 +778,8 @@ mod tests {
         assert_eq!(
             codes,
             [
-                "fa15c94e23b322ff888d2e7bc6fef447f3c314ead46e88b3f5ce8e7fa73742e9",
-                "52cbe530428fe7139cef3885c990ebb6e9750a54ea320f1953a82709bc845bf5",
+                "64b3fbea9bf61fac882c713e680ec1e1bb0b648a1b0427b73e41bd54123bd91a",
+                "f6d4c78842e02911ddfc9987f45ae02f3f2735aa8405a6107412b5a40e8155d0",
             ]
         );
     }

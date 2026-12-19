@@ -73,8 +73,8 @@ theorem zeroKnowledge_plain_of_steps {εW εT εr : ℕ → ℝ≥0∞} (hW : St
   have h := ((hT stmt w hrel D Q hD).trans (hW stmt w hrel D Q hD)).trans (hR stmt w hrel D Q hD)
   rwa [add_comm (εT Q) (εW Q)] at h
 
-/-- **The padding rows' bad set** (`Zk5Reveal.revealedUniform5`, `|K| = 2^64`): `|K|^11 / |K|^padRows`. -/
-def εRevealBad : ℝ≥0∞ := (2 ^ 64) ^ 11 / (2 ^ 64) ^ padRows
+/-- **The padding rows' bad set** (`Zk5Reveal.revealedUniform5`, `|K| = 2^64`): `|K|^17 / |K|^padRows`. -/
+def εRevealBad : ℝ≥0∞ := (2 ^ 64) ^ 17 / (2 ^ 64) ^ padRows
 
 end
 

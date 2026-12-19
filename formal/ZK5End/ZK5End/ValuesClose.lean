@@ -1,18 +1,19 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (`docs/LEAN_V5Z_PLAN.md` §2(e), WP-P, `StepReveal`): `ValuesClose εRevealBad` from WP-N's
--- `Zk5Reveal.revealedUniform5_table` on v5z's deployed columns. The cells' sums are
+-- New here (`docs/LEAN_V5Z_PLAN.md` §2(e), WP-P, `StepReveal`), adapted to v5c: `ValuesClose εRevealBad` from WP-N's
+-- `Zk5Reveal.revealedUniform5_table` (v5c: `(X, C, S)` on `E³`) on v5c's deployed columns. The cells' sums are
 -- `formal/EndToEnd/ZK/PcsGroup1Weights.lean`'s (`nov_coefficients_eval'`, `sq_iterate_pt`, `telescope`) at `2^23`.
 import ZK5End.StepRevealMass
 import Zk5Reveal.Table
 import ZK.PcsGroup1Weights
 import ZK.PcsExtract
 import Kc5Circuit.Labels
+import Completeness5.HonestCells
 
 /-!
-# `X, C, Y, V` within `εRevealBad` of uniform
+# `X, C, S` within `εRevealBad` of uniform (v5c)
 
-`ValuesClose εRevealBad` (`StepRevealMass`): at `s ∉ K`, over the padding rows' words, the prover's four revealed
-values `X, C, Y, V` take every value with at least `1 − |K|^11/|K|^padRows` times its uniform mass.
+`ValuesClose εRevealBad` (`StepRevealMass`): at `s ∉ K`, over the padding rows' words, the prover's three revealed
+values `X, C, S` take every value with at least `1 − |K|^17/|K|^padRows` times its uniform mass.
 
 * **The values are the columns' interpolants** (`valuesAt5_fst`, `novSum_coefficients`): `valuesAt5`'s novel-basis
   evaluation (`ũ`'s even and odd coefficients at `w₁(s) … w₂₂(s)`) is `Σ_{i < 2^23} u_i Λ_i(z)` at `z = s, s + 1`,
@@ -21,12 +22,12 @@ values `X, C, Y, V` take every value with at least `1 − |K|^11/|K|^padRows` ti
   `Lw (B(i)) = Λ_i`. These are the Lagrange weights of `T'`: `Λ_i(z) (z + B(i)) = w₂₃(z)` (`lam23_mul`), the same
   for every `i`, so they meet `LagrangeAt` with `κ = w₂₃(s)` (`lagrangeAt_Lw`; `w₂₃(s + 1) = w₂₃(s)`, and
   `w₂₃(s) ∉ K` for `s ∉ K`).
-* **The padding rows** (`cells_u`, `cells_v`): padding row `k` (row `usedRows + k`) holds its `X, C` at
-  `ũ`'s points `B(2r), B(2r) + 1` and its `Y, V` at `ṽ`'s, `r = usedRows + k`; every other cell is the witness's
+* **The padding rows** (`cells_u`, `cells_v`): padding row `k` (row `usedRows + k`, `r = usedRows + k`) holds its `X, V` at
+  `ũ`'s points `B(2r), B(2r) + 1` and its `Y, C` at `ṽ`'s (`cellAt`); every other cell is the witness's
   (`u0`, `v0`: the cells with the padding rows' words zero). So the revealed values are Zk5Reveal's
-  `revealedTable` (`revealed_eq`) with the `x`-words `X`, the `c`-words `C`, the `e`-words `Y`.
+  `revealedTable` (`revealed_eq`) with the `x`-words `X`, the `c`-words `C`, the `e`-words `Y` (`V = Y + C + X C`).
 * **The probability** (`valuesClose_of`): the words uniform (`prEvent_wordsDist_ge`), `revealedUniform5_table`
-  makes the values exactly uniform off `Bad`, of mass at most `|K|^11/|K|^padRows`.
+  makes the values exactly uniform off `Bad`, of mass at most `|K|^17/|K|^padRows`.
 
 **The one hypothesis** (`PadFits`): `usedRows + padRows ≤ 2^22` for the deployed circuit, i.e.
 `Kc5Circuit.usedR ≤ V5zCore.usedRows = 3,878,615` (`padFits_iff`): the circuit's used rows leave the
@@ -105,32 +106,20 @@ theorem pair_eq (C : Array K) (s : E) :
   · refine sum_congr rfl fun i _ ↦ ?_
     rw [add_comm 1 (2 * i)]; ring
 
-/-- **`valuesAt5`'s values** at the deployed circuit: the columns' novel-basis sums at `s` and `s + 1`. -/
-theorem valuesAt5_fst (uC vC : Array K) (s : E) :
-    (valuesAt5 V5z.circuit5 uC vC s).1 =
-      ![novSum uC s, novSum uC (s + 1), novSum vC s, novSum vC (s + 1)] := by
-  have e : (valuesAt5 V5z.circuit5 uC vC s).1 =
-      ![novelEval uC 0 2 (digs s) + s * novelEval uC 1 2 (digs s),
-        novelEval uC 0 2 (digs s) + (s + 1) * novelEval uC 1 2 (digs s),
-        novelEval vC 0 2 (digs s) + s * novelEval vC 1 2 (digs s),
-        novelEval vC 0 2 (digs s) + (s + 1) * novelEval vC 1 2 (digs s)] := rfl
-  rw [e, (pair_eq uC s).1, (pair_eq uC s).2, (pair_eq vC s).1, (pair_eq vC s).2]
-
+/-- **`valuesAt5`'s values** at the deployed circuit (v5c): `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)`. -/
 theorem valuesAt5_0 (uC vC : Array K) (s : E) : (valuesAt5 V5z.circuit5 uC vC s).1 0 = novSum uC s :=
   (show (valuesAt5 V5z.circuit5 uC vC s).1 0 = novelEval uC 0 2 (digs s) + s * novelEval uC 1 2 (digs s)
     from rfl).trans (pair_eq uC s).1
 
-theorem valuesAt5_1 (uC vC : Array K) (s : E) : (valuesAt5 V5z.circuit5 uC vC s).1 1 = novSum uC (s + 1) :=
-  (show (valuesAt5 V5z.circuit5 uC vC s).1 1 = novelEval uC 0 2 (digs s) + (s + 1) * novelEval uC 1 2 (digs s)
-    from rfl).trans (pair_eq uC s).2
-
-theorem valuesAt5_2 (uC vC : Array K) (s : E) : (valuesAt5 V5z.circuit5 uC vC s).1 2 = novSum vC s :=
-  (show (valuesAt5 V5z.circuit5 uC vC s).1 2 = novelEval vC 0 2 (digs s) + s * novelEval vC 1 2 (digs s)
-    from rfl).trans (pair_eq vC s).1
-
-theorem valuesAt5_3 (uC vC : Array K) (s : E) : (valuesAt5 V5z.circuit5 uC vC s).1 3 = novSum vC (s + 1) :=
-  (show (valuesAt5 V5z.circuit5 uC vC s).1 3 = novelEval vC 0 2 (digs s) + (s + 1) * novelEval vC 1 2 (digs s)
+theorem valuesAt5_1 (uC vC : Array K) (s : E) : (valuesAt5 V5z.circuit5 uC vC s).1 1 = novSum vC (s + 1) :=
+  (show (valuesAt5 V5z.circuit5 uC vC s).1 1 = novelEval vC 0 2 (digs s) + (s + 1) * novelEval vC 1 2 (digs s)
     from rfl).trans (pair_eq vC s).2
+
+theorem valuesAt5_2 (uC vC : Array K) (s : E) :
+    (valuesAt5 V5z.circuit5 uC vC s).1 2 = novSum uC (s + 1) + novSum vC s :=
+  (show (valuesAt5 V5z.circuit5 uC vC s).1 2 = (novelEval uC 0 2 (digs s) + (s + 1) * novelEval uC 1 2 (digs s)) +
+      (novelEval vC 0 2 (digs s) + s * novelEval vC 1 2 (digs s)) from rfl).trans
+    (by rw [(pair_eq uC s).2, (pair_eq vC s).1])
 
 /-! ### The novel-basis sums as sums over `T'` -/
 
@@ -190,12 +179,13 @@ theorem interp_eq (u : K → K) (x : E) :
 def PadFits : Prop := V5z.circuit5.usedRows + padRows ≤ 2 ^ 22
 
 /-- `PadFits` is `usedR ≤ 3,878,615`. -/
-theorem circuit5_eq : V5z.circuit5 = HalfCircuit.of (PcsQuotient.membership 22) := rfl
+theorem circuit5_eq : V5z.circuit5 = HalfCircuit.of (PcsQuotient5.membership5 22) := rfl
 
 theorem usedRows_of (c : Circuit) : (HalfCircuit.of c).usedRows = c.usedRows := rfl
 
 theorem circuit5_usedRows : V5z.circuit5.usedRows = Kc5Circuit.usedR := by
-  rw [circuit5_eq, usedRows_of, Kc5Circuit.usedRows_eq]
+  rw [circuit5_eq, usedRows_of]
+  exact PcsQuotient5.membership5_usedRows
 
 theorem padFits_iff : PadFits ↔ Kc5Circuit.usedR ≤ V5zCore.usedRows := by
   unfold PadFits
@@ -203,7 +193,7 @@ theorem padFits_iff : PadFits ↔ Kc5Circuit.usedR ≤ V5zCore.usedRows := by
   unfold V5zCore.usedRows
   omega
 
-/-- Padding row `k`'s point in `ũ`, `ṽ`: `B(2 (usedRows + k))` (its `X`, `Y` cells; its `C`, `V` at `+ 1`). -/
+/-- Padding row `k`'s point in `ũ`, `ṽ`: `B(2 (usedRows + k))` (its `X`, `Y` cells; its `V`, `C` at `+ 1`). -/
 def tPad (k : Fin padRows) : K := point (2 * (V5z.circuit5.usedRows + k))
 
 theorem tPad_succ (k : Fin padRows) : tPad k + 1 = point (2 * (V5z.circuit5.usedRows + k) + 1) :=
@@ -250,10 +240,10 @@ theorem padCells_getD (c : HalfCircuit) (cells₀ : Array K) (coins : RunCoins) 
 def zeroRun : RunCoins := ⟨fun _ ↦ (0, 0, 0), fun _ ↦ 0, fun _ _ ↦ 0, fun _ _ _ ↦ 0⟩
 
 /-- **The witness's part of `ũ`**: the cells with no padding words, at `T'`'s points. -/
-def u0 (cells₀ : Array K) (y : K) : K := (padCells V5z.circuit5 cells₀ zeroRun).getD (2 * idxOf y) 0
+def u0 (cells₀ : Array K) (y : K) : K := (padCells V5z.circuit5 cells₀ zeroRun).getD (cellAt (idxOf y) 0) 0
 
 /-- The witness's part of `ṽ`. -/
-def v0 (cells₀ : Array K) (y : K) : K := (padCells V5z.circuit5 cells₀ zeroRun).getD (2 * idxOf y + 1) 0
+def v0 (cells₀ : Array K) (y : K) : K := (padCells V5z.circuit5 cells₀ zeroRun).getD (cellAt (idxOf y) 1) 0
 
 /-- The `x`-, `y`- and `c`-words of the padding. -/
 def xs (p : Fin padRows → K × K × K) (k : Fin padRows) : K := (p k).1
@@ -284,14 +274,29 @@ theorem point_ne_tPad (hfit : PadFits) {i : ℕ} (hi : i < 2 ^ 23)
     have := k.isLt
     omega
 
-/-- **`ũ`'s values**: the padding rows' `X` at `B(2r)`, `C` at `B(2r) + 1`, the witness's elsewhere. -/
+theorem cellAt_eq (i c : ℕ) : cellAt i c = 2 * i + (c ^^^ (i % 2)) := by
+  unfold cellAt
+  rw [Nat.and_one_is_mod]
+
+theorem cellAt_zero (i : ℕ) : cellAt i 0 = 2 * i + i % 2 := by
+  rw [cellAt_eq, Nat.zero_xor]
+
+theorem cellAt_one_even {i : ℕ} (h : i % 2 = 0) : cellAt i 1 = 2 * i + 1 := by
+  rw [cellAt_eq, h]; rfl
+
+theorem cellAt_one_odd {i : ℕ} (h : i % 2 = 1) : cellAt i 1 = 2 * i := by
+  rw [cellAt_eq, h]; rfl
+
+/-- **`ũ`'s values** (v5c): the padding rows' `X` at `B(2r)`, `V = Y + C + X C` at `B(2r) + 1`, the witness's
+elsewhere. -/
 theorem cells_u (hfit : PadFits) (cells₀ : Array K) (hsz : cells₀.size = 2 ^ 24) (p : Fin padRows → K × K × K)
     (mW mT) {i : ℕ} (hi : i < 2 ^ 23) :
-    (padCells V5z.circuit5 cells₀ (RunCoins.ofCoins5 ⟨p, mW, mT⟩)).getD (2 * i) 0 =
-      Zk5Reveal.fill tPad (u0 cells₀) (xs p) (cs p) (point i) := by
+    (padCells V5z.circuit5 cells₀ (RunCoins.ofCoins5 ⟨p, mW, mT⟩)).getD (cellAt i 0) 0 =
+      Zk5Reveal.fill tPad (u0 cells₀) (xs p) (fun k ↦ ys p k + cs p k + xs p k * cs p k) (point i) := by
   have hD := distinct_tPad hfit
-  have hn : 2 * i < cells₀.size := by rw [hsz]; omega
-  have h4 : 2 * i / 4 = i / 2 := by omega
+  have hc := cellAt_zero i
+  have hn : cellAt i 0 < cells₀.size := by rw [hsz, hc]; omega
+  have h4 : cellAt i 0 / 4 = i / 2 := by rw [hc]; omega
   by_cases hR : V5z.circuit5.usedRows ≤ i / 2 ∧ i / 2 - V5z.circuit5.usedRows < padRows
   · set k : Fin padRows := ⟨i / 2 - V5z.circuit5.usedRows, hR.2⟩
     have hk : V5z.circuit5.usedRows + (k : ℕ) = i / 2 := by simp only [k]; omega
@@ -299,50 +304,59 @@ theorem cells_u (hfit : PadFits) (cells₀ : Array K) (hsz : cells₀.size = 2 ^
     simp only [RunCoins.ofCoins5, dif_pos hR.2]
     rcases Nat.mod_two_eq_zero_or_one i with he | he
     · have hp : point i = tPad k := by unfold tPad; rw [hk, show 2 * (i / 2) = i by omega]
-      rw [hp, Zk5Reveal.fill_at hD, show 2 * i % 4 = 0 by omega, padWord_0]
+      rw [hp, Zk5Reveal.fill_at hD, show cellAt i 0 % 4 = 0 by omega, padWord_0]
       rfl
     · have hp : point i = tPad k + 1 := by rw [tPad_succ, hk, show 2 * (i / 2) + 1 = i by omega]
-      rw [hp, Zk5Reveal.fill_at_succ hD, show 2 * i % 4 = 2 by omega, padWord_2]
+      rw [hp, Zk5Reveal.fill_at_succ hD, show cellAt i 0 % 4 = 3 by omega, padWord_3]
       rfl
   · obtain ⟨h1, h2⟩ := point_ne_tPad hfit hi hR
     rw [Zk5Reveal.fill_off _ _ _ h1 h2, u0, idxOf_point hi]
     exact cell_off cells₀ p mW mT hn (by rw [h4]; exact hR)
 
-/-- **`ṽ`'s values**: the padding rows' `Y` at `B(2r)`, `V = Y + C + X C` at `B(2r) + 1`, the witness's elsewhere. -/
+/-- **`ṽ`'s values** (v5c): the padding rows' `Y` at `B(2r)`, `C` at `B(2r) + 1`, the witness's elsewhere. -/
 theorem cells_v (hfit : PadFits) (cells₀ : Array K) (hsz : cells₀.size = 2 ^ 24) (p : Fin padRows → K × K × K)
     (mW mT) {i : ℕ} (hi : i < 2 ^ 23) :
-    (padCells V5z.circuit5 cells₀ (RunCoins.ofCoins5 ⟨p, mW, mT⟩)).getD (2 * i + 1) 0 =
-      Zk5Reveal.fill tPad (v0 cells₀) (ys p) (fun k ↦ ys p k + cs p k + xs p k * cs p k) (point i) := by
+    (padCells V5z.circuit5 cells₀ (RunCoins.ofCoins5 ⟨p, mW, mT⟩)).getD (cellAt i 1) 0 =
+      Zk5Reveal.fill tPad (v0 cells₀) (ys p) (cs p) (point i) := by
   have hD := distinct_tPad hfit
-  have hn : 2 * i + 1 < cells₀.size := by rw [hsz]; omega
-  have h4 : (2 * i + 1) / 4 = i / 2 := by omega
-  by_cases hR : V5z.circuit5.usedRows ≤ i / 2 ∧ i / 2 - V5z.circuit5.usedRows < padRows
-  · set k : Fin padRows := ⟨i / 2 - V5z.circuit5.usedRows, hR.2⟩
-    have hk : V5z.circuit5.usedRows + (k : ℕ) = i / 2 := by simp only [k]; omega
-    rw [padCells_getD _ _ _ hn, h4, if_pos hR.1]
-    simp only [RunCoins.ofCoins5, dif_pos hR.2]
-    rcases Nat.mod_two_eq_zero_or_one i with he | he
-    · have hp : point i = tPad k := by unfold tPad; rw [hk, show 2 * (i / 2) = i by omega]
-      rw [hp, Zk5Reveal.fill_at hD, show (2 * i + 1) % 4 = 1 by omega, padWord_1]
+  rcases Nat.mod_two_eq_zero_or_one i with he | he
+  · have hc := cellAt_one_even he
+    have hn : cellAt i 1 < cells₀.size := by rw [hsz, hc]; omega
+    have h4 : cellAt i 1 / 4 = i / 2 := by rw [hc]; omega
+    by_cases hR : V5z.circuit5.usedRows ≤ i / 2 ∧ i / 2 - V5z.circuit5.usedRows < padRows
+    · set k : Fin padRows := ⟨i / 2 - V5z.circuit5.usedRows, hR.2⟩
+      have hk : V5z.circuit5.usedRows + (k : ℕ) = i / 2 := by simp only [k]; omega
+      rw [padCells_getD _ _ _ hn, h4, if_pos hR.1]
+      simp only [RunCoins.ofCoins5, dif_pos hR.2]
+      have hp : point i = tPad k := by unfold tPad; rw [hk, show 2 * (i / 2) = i by omega]
+      rw [hp, Zk5Reveal.fill_at hD, show cellAt i 1 % 4 = 1 by omega, padWord_1]
       rfl
-    · have hp : point i = tPad k + 1 := by rw [tPad_succ, hk, show 2 * (i / 2) + 1 = i by omega]
-      rw [hp, Zk5Reveal.fill_at_succ hD, show (2 * i + 1) % 4 = 3 by omega, padWord_3]
+    · obtain ⟨h1, h2⟩ := point_ne_tPad hfit hi hR
+      rw [Zk5Reveal.fill_off _ _ _ h1 h2, v0, idxOf_point hi]
+      exact cell_off cells₀ p mW mT hn (by rw [h4]; exact hR)
+  · have hc := cellAt_one_odd he
+    have hn : cellAt i 1 < cells₀.size := by rw [hsz, hc]; omega
+    have h4 : cellAt i 1 / 4 = i / 2 := by rw [hc]; omega
+    by_cases hR : V5z.circuit5.usedRows ≤ i / 2 ∧ i / 2 - V5z.circuit5.usedRows < padRows
+    · set k : Fin padRows := ⟨i / 2 - V5z.circuit5.usedRows, hR.2⟩
+      have hk : V5z.circuit5.usedRows + (k : ℕ) = i / 2 := by simp only [k]; omega
+      rw [padCells_getD _ _ _ hn, h4, if_pos hR.1]
+      simp only [RunCoins.ofCoins5, dif_pos hR.2]
+      have hp : point i = tPad k + 1 := by rw [tPad_succ, hk, show 2 * (i / 2) + 1 = i by omega]
+      rw [hp, Zk5Reveal.fill_at_succ hD, show cellAt i 1 % 4 = 2 by omega, padWord_2]
       rfl
-  · obtain ⟨h1, h2⟩ := point_ne_tPad hfit hi hR
-    rw [Zk5Reveal.fill_off _ _ _ h1 h2, v0, idxOf_point hi]
-    exact cell_off cells₀ p mW mT hn (by rw [h4]; exact hR)
+    · obtain ⟨h1, h2⟩ := point_ne_tPad hfit hi hR
+      rw [Zk5Reveal.fill_off _ _ _ h1 h2, v0, idxOf_point hi]
+      exact cell_off cells₀ p mW mT hn (by rw [h4]; exact hR)
 
 /-! ### The revealed values are `revealedTable` -/
 
-theorem cells5_eq (w : Secret) : V5z.cells5 w = (PcsQuotient.membership 22).cells (membershipInputs w) := rfl
-
 theorem cells5_size (w : Secret) : (V5z.cells5 w).size = 2 ^ 24 := by
-  rw [cells5_eq, Kc3Closed.cells_size]
-  norm_num
+  exact PcsQuotient5.C5.cellsOf5_size w
 
-/-- The column array of `padCells`' even (`e = 0`) or odd (`e = 1`) cells. -/
+/-- The column array of `padCells`' column `e` (`cellAt`). -/
 theorem ofFn_getD (cells : Array K) (e : ℕ) {i : ℕ} (hi : i < 2 ^ 23) :
-    (Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (2 * j.val + e) 0).getD i 0 = cells.getD (2 * i + e) 0 := by
+    (Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (cellAt j.val e) 0).getD i 0 = cells.getD (cellAt i e) 0 := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dif_pos hi]
   rfl
 
@@ -351,16 +365,15 @@ theorem ofFn_getD (cells : Array K) (e : ℕ) {i : ℕ} (hi : i < 2 ^ 23) :
 theorem revealed_eq (hfit : PadFits) (stmt : Statement) (w : Secret) (p : Fin padRows → K × K × K) (mW mT)
     (s : E) :
     (revG5 stmt w ⟨p, mW, mT⟩ (.value 0 s), revG5 stmt w ⟨p, mW, mT⟩ (.value 1 s),
-      revG5 stmt w ⟨p, mW, mT⟩ (.value 2 s), revG5 stmt w ⟨p, mW, mT⟩ (.value 3 s)) =
+      revG5 stmt w ⟨p, mW, mT⟩ (.value 2 s)) =
       Zk5Reveal.revealedTable Lw Tp s tPad (u0 (V5z.cells5 w)) (v0 (V5z.cells5 w)) (xs p) (cs p) (ys p) := by
   set cells := padCells V5z.circuit5 (V5z.cells5 w) (RunCoins.ofCoins5 ⟨p, mW, mT⟩)
-  set Au : Array K := Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (2 * j.val + 0) 0
-  set Av : Array K := Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (2 * j.val + 1) 0
+  set Au : Array K := Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (cellAt j.val 0) 0
+  set Av : Array K := Array.ofFn (n := 2 ^ 23) fun j ↦ cells.getD (cellAt j.val 1) 0
   have hcols : colsOf V5z.circuit5 (V5z.cells5 w) (RunCoins.ofCoins5 ⟨p, mW, mT⟩) =
       (coefficients 23 0 Au, coefficients 23 0 Av) := by
     unfold colsOf columnCoeffs
     rw [cellVars_circuit5]
-    rfl
   have hv : ∀ j, revG5 stmt w ⟨p, mW, mT⟩ (.value j s) =
       (valuesAt5 V5z.circuit5 (coefficients 23 0 Au) (coefficients 23 0 Av) s).1 j := fun j ↦ by
     show (valuesAt5 V5z.circuit5 (colsOf V5z.circuit5 (V5z.cells5 w) (RunCoins.ofCoins5 ⟨p, mW, mT⟩)).1
@@ -369,26 +382,26 @@ theorem revealed_eq (hfit : PadFits) (stmt : Statement) (w : Secret) (p : Fin pa
   have hAu : Au.size = 2 ^ 23 := Array.size_ofFn
   have hAv : Av.size = 2 ^ 23 := Array.size_ofFn
   have hU : ∀ z, novSum (coefficients 23 0 Au) z =
-      Zk5Reveal.interp Lw Tp (Zk5Reveal.fill tPad (u0 (V5z.cells5 w)) (xs p) (cs p)) z := fun z ↦ by
+      Zk5Reveal.interp Lw Tp (Zk5Reveal.fill tPad (u0 (V5z.cells5 w)) (xs p) (fun k ↦ ys p k + cs p k + xs p k * cs p k)) z := fun z ↦ by
     rw [novSum_coefficients Au hAu, interp_eq]
     refine sum_congr rfl fun i hi ↦ ?_
-    rw [ofFn_getD cells 0 (mem_range.1 hi), add_zero,
+    rw [ofFn_getD cells 0 (mem_range.1 hi),
       cells_u hfit _ (cells5_size w) p mW mT (mem_range.1 hi)]
   have hV : ∀ z, novSum (coefficients 23 0 Av) z =
       Zk5Reveal.interp Lw Tp
-        (Zk5Reveal.fill tPad (v0 (V5z.cells5 w)) (ys p) fun k ↦ ys p k + cs p k + xs p k * cs p k) z := fun z ↦ by
+        (Zk5Reveal.fill tPad (v0 (V5z.cells5 w)) (ys p) (cs p)) z := fun z ↦ by
     rw [novSum_coefficients Av hAv, interp_eq]
     refine sum_congr rfl fun i hi ↦ ?_
     rw [ofFn_getD cells 1 (mem_range.1 hi), cells_v hfit _ (cells5_size w) p mW mT (mem_range.1 hi)]
   have h0 : revG5 stmt w ⟨p, mW, mT⟩ (.value 0 s) = novSum (coefficients 23 0 Au) s := by
     rw [hv, valuesAt5_0]
-  have h1 : revG5 stmt w ⟨p, mW, mT⟩ (.value 1 s) = novSum (coefficients 23 0 Au) (s + 1) := by
+  have h1 : revG5 stmt w ⟨p, mW, mT⟩ (.value 1 s) = novSum (coefficients 23 0 Av) (s + 1) := by
     rw [hv, valuesAt5_1]
-  have h2 : revG5 stmt w ⟨p, mW, mT⟩ (.value 2 s) = novSum (coefficients 23 0 Av) s := by
+  have h2 : revG5 stmt w ⟨p, mW, mT⟩ (.value 2 s) =
+      novSum (coefficients 23 0 Au) (s + 1) + novSum (coefficients 23 0 Av) s := by
     rw [hv, valuesAt5_2]
-  have h3 : revG5 stmt w ⟨p, mW, mT⟩ (.value 3 s) = novSum (coefficients 23 0 Av) (s + 1) := by
-    rw [hv, valuesAt5_3]
-  rw [h0, h1, h2, h3, hU, hU, hV, hV]
+  rw [h0, h1, h2]
+  simp only [hU, hV]
   unfold Zk5Reveal.revealedTable
   rfl
 
@@ -474,16 +487,16 @@ theorem prEvent_wordsDist_ge (n : ℕ) (f : Fin n → K) :
 theorem uniform_apply {α : Type} [Fintype α] [Nonempty α] (a : α) :
     PMF.uniformOfFintype α a = (Fintype.card α : ℝ≥0∞)⁻¹ := PMF.uniformOfFintype_apply a
 
-theorem card_E4 : ((Fintype.card (E × E × E × E) : ℕ) : ℝ≥0∞) = ((2 : ℝ≥0∞) ^ 192) ^ 4 := by
-  rw [Fintype.card_prod, Fintype.card_prod, Fintype.card_prod, Fintype.card_eq_nat_card, card_E']
+theorem card_E3 : ((Fintype.card (E × E × E) : ℕ) : ℝ≥0∞) = ((2 : ℝ≥0∞) ^ 192) ^ 3 := by
+  rw [Fintype.card_prod, Fintype.card_prod, Fintype.card_eq_nat_card, card_E']
   push_cast
   ring
 
-/-- The four uniform values' mass. -/
-theorem prod_eDist (v : Fin 4 → E) :
-    ∏ j, Pr{let y ← eDist}[y = v j] = (Fintype.card (E × E × E × E) : ℝ≥0∞)⁻¹ := by
-  have h : ∀ a : ℝ≥0∞, (a ^ 64 * (a ^ 64 * a ^ 64)) ^ 4 = (a ^ 192) ^ 4 := fun a ↦ by ring
-  rw [Finset.prod_congr rfl (fun j _ ↦ prEvent_eDist (v j)), prod_const, card_univ, Fintype.card_fin, card_E4,
+/-- The three uniform values' mass. -/
+theorem prod_eDist (v : Fin 3 → E) :
+    ∏ j, Pr{let y ← eDist}[y = v j] = (Fintype.card (E × E × E) : ℝ≥0∞)⁻¹ := by
+  have h : ∀ a : ℝ≥0∞, (a ^ 64 * (a ^ 64 * a ^ 64)) ^ 3 = (a ^ 192) ^ 3 := fun a ↦ by ring
+  rw [Finset.prod_congr rfl (fun j _ ↦ prEvent_eDist (v j)), prod_const, card_univ, Fintype.card_fin, card_E3,
     c64_eq', h, ENNReal.inv_pow, ENNReal.inv_pow]
 
 theorem padRows_ge : 6 ≤ Fintype.card (Fin padRows) := by
@@ -496,9 +509,9 @@ theorem valuesClose_of (hfit : PadFits) : ValuesClose εRevealBad := by
   set N := padRows
   set ι := Fin N
   set u : ℝ≥0∞ := (Fintype.card (ι → K) : ℝ≥0∞)⁻¹
-  set e4 : ℝ≥0∞ := (Fintype.card (E × E × E × E) : ℝ≥0∞)⁻¹
-  set vt : E × E × E × E := (v 0, v 1, v 2, v 3)
-  set F : (ι → K) → (ι → K) × (ι → K) → E × E × E × E := fun x ce ↦
+  set e4 : ℝ≥0∞ := (Fintype.card (E × E × E) : ℝ≥0∞)⁻¹
+  set vt : E × E × E := (v 0, v 1, v 2)
+  set F : (ι → K) → (ι → K) × (ι → K) → E × E × E := fun x ce ↦
     Zk5Reveal.revealedTable Lw Tp s tPad (u0 (V5z.cells5 w)) (v0 (V5z.cells5 w)) x ce.1 ce.2
   obtain ⟨hbad, hunif⟩ := Zk5Reveal.revealedUniform5_table (E := E) (distinct_tPad hfit) (tPad_mem hfit) padRows_ge
   have hL := lagrangeAt_Lw hfit hs
@@ -506,13 +519,11 @@ theorem valuesClose_of (hfit : PadFits) : ValuesClose εRevealBad := by
   have hev : ∀ x y c : ι → K,
       (revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 0 s) = v 0 ∧
         revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 1 s) = v 1 ∧
-        revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 2 s) = v 2 ∧
-        revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 3 s) = v 3) ↔ F x (c, y) = vt := by
+        revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 2 s) = v 2) ↔ F x (c, y) = vt := by
     intro x y c
     have h : F x (c, y) = (revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 0 s),
         revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 1 s),
-        revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 2 s),
-        revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 3 s)) :=
+        revG5 stmt w ⟨fun k ↦ (x k, y k, c k), mW, mT⟩ (.value 2 s)) :=
       (revealed_eq hfit stmt w (fun k ↦ (x k, y k, c k)) mW mT s).symm
     rw [h]
     simp only [vt, Prod.mk.injEq]
@@ -521,7 +532,7 @@ theorem valuesClose_of (hfit : PadFits) : ValuesClose εRevealBad := by
       ∑' y, u * ∑' c, u * (if F x (c, y) = vt then (1 : ℝ≥0∞) else 0) = e4 := by
     intro x hx
     have hm : (PMF.map (F x) (PMF.uniformOfFintype ((ι → K) × (ι → K)))) vt =
-        PMF.uniformOfFintype (E × E × E × E) vt := by
+        PMF.uniformOfFintype (E × E × E) vt := by
       rw [hunif s hs Lw _ hL x hx (u0 (V5z.cells5 w)) (v0 (V5z.cells5 w))]
     rw [PMF.map_apply, uniform_apply] at hm
     refine Eq.trans ?_ hm
@@ -541,8 +552,7 @@ theorem valuesClose_of (hfit : PadFits) : ValuesClose εRevealBad := by
     · ring
   -- the probability as a sum
   have hpr : Pr{let p ← padDist}[revG5 stmt w ⟨p, mW, mT⟩ (.value 0 s) = v 0 ∧
-      revG5 stmt w ⟨p, mW, mT⟩ (.value 1 s) = v 1 ∧ revG5 stmt w ⟨p, mW, mT⟩ (.value 2 s) = v 2 ∧
-      revG5 stmt w ⟨p, mW, mT⟩ (.value 3 s) = v 3] =
+      revG5 stmt w ⟨p, mW, mT⟩ (.value 1 s) = v 1 ∧ revG5 stmt w ⟨p, mW, mT⟩ (.value 2 s) = v 2] =
       ∑' x, Pr{let z ← wordsDist N}[z = x] * ∑' y, Pr{let z ← wordsDist N}[z = y] *
         ∑' c, Pr{let z ← wordsDist N}[z = c] * (if F x (c, y) = vt then 1 else 0) := by
     unfold padDist

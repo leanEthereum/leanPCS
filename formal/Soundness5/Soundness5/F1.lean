@@ -1,12 +1,12 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- Adapted from this repository's `formal/EndToEnd/Soundness/PcsF1.lean` (`StackRel`) to v5z's witness table.
+-- Adapted from this repository's `formal/EndToEnd/Soundness/PcsF1.lean` (`StackRel`) to v5c's witness table.
 import Soundness5.Extractor
 import Kc5Circuit.Deployed
 import Kc5.Protocol
 import WhirBridge.Pcs
 
 /-!
-# What a satisfying first message must spell (v5z)
+# What a satisfying first message must spell (v5c)
 
 The extractor (`PcsQuotient5.secretOfStack5`) reads a candidate stack (`2^26` words) as `W`: its data at
 `h = 1, a = 0` are `ũ`'s and `ṽ`'s novel-basis coefficients, `Domain.values` takes them to the cells, and the input
@@ -22,7 +22,7 @@ set_option linter.deprecated false
 
 open LeanVM.Parameters LeanVM.Protocol WhirBridge WhirBridge.Pcs
 
-/-- **A satisfying first message spells a secret** (v5z). -/
+/-- **A satisfying first message spells a secret** (v5c). -/
 def StackRel5 (P : V5zCore.Kc5.Params K) (readW : Column 26 → Kc5.Msg₁ P) : Prop :=
   ∀ (stmt : PcsQuotient.Statement) (st : Vector K (2 ^ 26)),
     P.Sat (Kc5Deployed.stmtOf stmt) (Kc5.cells P (readW ⟨st⟩).1) →
@@ -39,6 +39,9 @@ theorem idx_cellE_symm (c : ℕ) (hc : c < 2 ^ 24) : Kc5Deployed.idx (Kc5Deploye
   unfold Kc5Deployed.idx
   rw [Equiv.apply_symm_apply]
 
+/-- v5c's circuit keeps the inputs (generic in the circuit, so that no kernel check unfolds the membership circuit). -/
+theorem inputs_circuitV5c (c : PcsQuotient.Circuit) : (PcsQuotient5.circuitV5c c).inputs = c.inputs := rfl
+
 /-- **At the deployed instance, a reading of `W` whose cells are `cellsOfW5`'s satisfies `StackRel5`**
 (`Kc5Deployed.relation_of_sat_deployed5`, the input bits being the same reads of the same cells). -/
 theorem stackRel5_of_cells (readW : Column 26 → Kc5.Msg₁ Kc5Deployed.deployedParams5)
@@ -48,11 +51,12 @@ theorem stackRel5_of_cells (readW : Column 26 → Kc5.Msg₁ Kc5Deployed.deploye
     StackRel5 Kc5Deployed.deployedParams5 readW := by
   intro stmt st h
   have hr := Kc5Deployed.relation_of_sat_deployed5 stmt _ h
+  have hin : PcsBridge5.halfCircuit22.circuit.inputs = (PcsQuotient.membership 22).inputs :=
+    inputs_circuitV5c _
   have e : PcsQuotient5.inputBitsOfStack5 PcsBridge5.halfCircuit22 st =
       Kc5Deployed.inputBits (Kc5.cells Kc5Deployed.deployedParams5 (readW ⟨st⟩).1) := by
     unfold PcsQuotient5.inputBitsOfStack5 Kc5Deployed.inputBits
-    unfold PcsBridge5.halfCircuit22
-    dsimp only
+    rw [hin]
     refine List.map_congr_left fun r _ => ?_
     by_cases hc : 4 * r + 3 < 4 * 2 ^ 22
     · have hc' : 4 * r + 3 < 2 ^ 24 := by omega

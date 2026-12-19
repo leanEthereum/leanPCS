@@ -33,10 +33,10 @@ theorem y3_not_mem_range : y3 ∉ Set.range (algebraMap K E) := by
   exact one_ne_zero h.symm
 
 /-- The challenge of claims that exist is not degenerate. -/
-theorem nondeg_of_claims {stmt : PcsQuotient.Statement} {α s c0 c23 r nU nV : E} {vals : Fin 4 → E}
-    {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s c0 c23 r vals nU nV = some cl) :
-    degenerate5 23 α s nU nV = false := by
-  cases hdg : degenerate5 23 α s nU nV
+theorem nondeg_of_claims {stmt : PcsQuotient.Statement} {α s t r nU nV : E} {vals : Fin 3 → E}
+    {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s t r vals nU nV = some cl) :
+    degenerate5 23 α s t nU nV = false := by
+  cases hdg : degenerate5 23 α s t nU nV
   · rfl
   · exfalso
     unfold claimsAt5 at h
@@ -44,28 +44,28 @@ theorem nondeg_of_claims {stmt : PcsQuotient.Statement} {α s c0 c23 r nU nV : E
     simp at h
 
 /-- **The claims `claimsAt5` returns**, at `2^22` rows. -/
-theorem claimsAt5_spec {stmt : PcsQuotient.Statement} {α s c0 c23 r nU nV : E} {vals : Fin 4 → E}
-    {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s c0 c23 r vals nU nV = some cl) :
-    cl = { witness := ⟨MaskHA.embedPoint ([c0] ++ ((coords5 s 23).drop 1).take 22 ++ [c23]),
-            normRest5 s 23 * wRead5 c0 c23 s vals⟩
+theorem claimsAt5_spec {stmt : PcsQuotient.Statement} {α s t r nU nV : E} {vals : Fin 3 → E}
+    {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s t r vals nU nV = some cl) :
+    cl = { witness := ⟨MaskHA.embedPoint ([conicC05 t s] ++ ((coords5 s 23).drop 1).take 22 ++ [t]),
+            normRest5 s 23 * wRead5 (conicC05 t s) t s (expand5 vals)⟩
            wiring := ⟨coords5 s 23 ++ [r], normAll5 s 23 * ((1 + r) * nU + r * nV)⟩
            copy := ⟨MaskKer.point 24 (coords5 s 23) limbCoordinates.1.1 limbCoordinates.1.2
                (sq^[23] s * s * (1 + sq^[23] s * s)⁻¹)
-               ((α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV)) *
-                 (sq^[23] s * s + (α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV)))⁻¹),
+               ((α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV)) *
+                 (sq^[23] s * s + (α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV)))⁻¹),
              limbCoordinates.2 * normAll5 s 23 * (1 + sq^[23] s * s)⁻¹ * s *
-               restAt5 y3 α s (ofK (point (2 ^ 23))) nU nV (sq^[23] s * pinnedAt5 stmt s (vals 0))
+               restAt5 y3 α s (gamma5 23) nU nV (sq^[23] s * pinnedAt5 stmt s (vals 0))
                  (rowsNextAt5 s 23) vals *
-               (sq^[23] s * s + (α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV)))⁻¹⟩ } := by
+               (sq^[23] s * s + (α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV)))⁻¹⟩ } := by
   have hd := nondeg_of_claims h
-  rw [claimsAt5_eq 22 stmt α s c0 c23 r vals nU nV hd] at h
+  rw [claimsAt5_eq 22 stmt α s t r vals nU nV hd] at h
   simp only [show PcsQuotient.cellVars 22 = 24 from rfl, wAt5_eq (le_refl 23), Option.some.injEq] at h
   exact h.symm
 
 /-- **The claims' points have their commitments' numbers of variables**: `26` (`W`), `24` (the index), `28`
 (`T`). -/
-theorem claimsAt5_lengths {stmt : PcsQuotient.Statement} {α s c0 c23 r nU nV : E} {vals : Fin 4 → E}
-    {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s c0 c23 r vals nU nV = some cl) :
+theorem claimsAt5_lengths {stmt : PcsQuotient.Statement} {α s t r nU nV : E} {vals : Fin 3 → E}
+    {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s t r vals nU nV = some cl) :
     cl.witness.point.length = 26 ∧ cl.wiring.point.length = 24 ∧ cl.copy.point.length = 28 := by
   rw [claimsAt5_spec h]
   refine ⟨?_, by simp [length_coords5], by simp [MaskKer.point, MaskKer.kernelBits, length_coords5]⟩
@@ -81,6 +81,10 @@ theorem one_add_div_add {a b : E} (hab : a + b ≠ 0) : 1 + b * (a + b)⁻¹ = a
   field_simp
   linear_combination b * two
 
+/-- `γ + 1`, the copy slot's shifted offset, as the verifier has it. -/
+theorem gamma5_eq : algebraMap K E (deployedParams5.γ + 1) = gamma5 23 := by
+  rw [gamma_eq]; rfl
+
 theorem copy_final (a0 a1 b0 b1 z s du dv R : E)
     (key : z * s * (a0 + z * s * a1) + du * dv * (b0 + z * s * b1) = s * R) :
     s * z * (a0 + z * s * a1) + du * dv * (b0 + z * s * b1) + s * R = 0 := by
@@ -89,22 +93,22 @@ theorem copy_final (a0 a1 b0 b1 z s du dv R : E)
 
 /-- **The claims hold of tables only if `Kc5`'s verifier accepts their polynomials.** -/
 theorem accepts_of_claims5 (I : Kc5.Index deployedParams5) (hIu : I.sigmaU = tablePoly suTab)
-    (hIv : I.sigmaV = tablePoly svTab) {stmt : PcsQuotient.Statement} {α s c0 c23 r nU nV : E}
-    {vals : Fin 4 → E} {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s c0 c23 r vals nU nV = some cl)
+    (hIv : I.sigmaV = tablePoly svTab) {stmt : PcsQuotient.Statement} {α s t r nU nV : E}
+    {vals : Fin 3 → E} {cl : PcsQuotient.Claims} (h : claimsAt5 22 stmt α s t r vals nU nV = some cl)
     (qW : Column 26) (qT : Column 28)
     (hW : WhirBridge.Pcs.colEval qW cl.witness.point = cl.witness.value)
     (hσ : WhirBridge.Pcs.colEval wiringCol5 cl.wiring.point = cl.wiring.value)
     (hT : WhirBridge.Pcs.colEval qT cl.copy.point = cl.copy.value) :
-    Kc5.Accepts5 y3 I (Kc5Deployed.stmtOf stmt) (readW5 qW).1 (readT5 qT).1 α s vals nU nV c0 c23 r := by
+    Kc5.Accepts5 y3 I (Kc5Deployed.stmtOf stmt) (readW5 qW).1 (readT5 qT).1 α s vals nU nV t r := by
   have ND := nonDeg_of (nondeg_of_claims h)
   rw [claimsAt5_spec h] at hW hσ hT
   dsimp only at hW hσ hT
   have hcs1 : claimScale 1 22 s ≠ 0 := claimScale_ne_zero fun k => ND.one_add _ (by omega)
   have hcs0 : claimScale 0 23 s ≠ 0 := claimScale_ne_zero fun k => ND.one_add _ (by simp)
-  rw [colEval_witness _ _ _ _ ND.one_add, normRest5_eq, wRead5_eq, div_eq_inv_mul] at hW
+  rw [colEval_witness _ _ _ _ ND.one_add, normRest5_eq, wRead5_eq, expand5_eq, conicC05_eq, div_eq_inv_mul] at hW
   rw [colEval_wiring _ _ ND.one_add, normAll5_eq, div_eq_inv_mul] at hσ
   rw [colEval_copy _ _ _ _ ND.one_add, normAll5_eq] at hT
-  refine ⟨mul_left_cancel₀ (inv_ne_zero hcs1) hW, ?_, ?_⟩
+  refine ⟨⟨ND.conic, mul_left_cancel₀ (inv_ne_zero hcs1) hW⟩, ?_, ?_⟩
   · rw [hIu, hIv]
     exact mul_left_cancel₀ (inv_ne_zero hcs0) hσ
   -- the copy claim
@@ -114,12 +118,12 @@ theorem accepts_of_claims5 (I : Kc5.Index deployedParams5) (hIu : I.sigmaU = tab
     simp only [limbCoordinates]; exact inv_ne_zero (mul_ne_zero hY hY2)
   rw [one_add_div_self ND.zeta, one_add_div_add ND.copy] at hT
   have key : sq^[23] s * s * ((limbPoly5 qT false false).eval s + sq^[23] s * s * (limbPoly5 qT true false).eval s) +
-      (α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV)) *
+      (α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV)) *
         ((limbPoly5 qT false true).eval s + sq^[23] s * s * (limbPoly5 qT true true).eval s) =
-      s * restAt5 y3 α s (ofK (point (2 ^ 23))) nU nV (sq^[23] s * pinnedAt5 stmt s (vals 0))
+      s * restAt5 y3 α s (gamma5 23) nU nV (sq^[23] s * pinnedAt5 stmt s (vals 0))
         (rowsNextAt5 s 23) vals := by
     have hf : (1 + sq^[23] s * s)⁻¹ *
-        (sq^[23] s * s + (α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV)))⁻¹ *
+        (sq^[23] s * s + (α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV)))⁻¹ *
         limbCoordinates.2 * (claimScale 0 23 s)⁻¹ ≠ 0 :=
       mul_ne_zero (mul_ne_zero (mul_ne_zero (inv_ne_zero ND.zeta) (inv_ne_zero ND.copy)) hε) (inv_ne_zero hcs0)
     refine mul_right_cancel₀ hf ?_
@@ -127,7 +131,7 @@ theorem accepts_of_claims5 (I : Kc5.Index deployedParams5) (hIu : I.sigmaU = tab
     linear_combination hT
   unfold Kc5.copyCheck
   dsimp only
-  rw [gamma_eq, kap_eq stmt s (vals 0) ND.pins, vRows1_eval]
+  rw [gamma5_eq, kap_eq stmt s (vals 0) ND.pins, vRows1_eval]
   simp only [Kc5.qPoly, Kc5.xhPoly, Kc5.zeta, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_X, vT'_eval,
     readT5_A₀, readT5_A₁, readT5_B₀, readT5_B₁]
   exact copy_final _ _ _ _ _ _ _ _ _ key

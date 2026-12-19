@@ -34,12 +34,12 @@ open E2ECompleteness.Pcs (startWithH squeezeWithH commitmentWithH proveClaimWith
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5
 
 /-- The deployed half circuit has `2^22` rows. -/
-private theorem hc5_logRows' : hc5.logRows = 22 := E2ECompleteness.Pcs.membership_logRows
+private theorem hc5_logRows' : hc5.logRows = 22 := membership5_logRows
 
 /-- The deployed half circuit's cells take `24` variables. -/
 private theorem hc5_cellVars' : hc5.cellVars = 24 := by
@@ -72,7 +72,7 @@ section Generic
 
 variable (setup : OracleComp KeccakCalls (Tree × Commitment)) (c : HalfCircuit) (cells₀ : Array K) (rc : RunCoins)
   (fuel vLogRows : ℕ) (stmt : Statement) (Wt : Array K) (tdF : E → Option MaskKer.TData)
-  (Tt : MaskKer.TData → Array K) (vF : E → (Fin 4 → E) × E × E)
+  (Tt : MaskKer.TData → Array K) (vF : E → (Fin 3 → E) × E × E)
 
 /-- The two-call experiment for any setup, circuit and cells (`expH5`'s body). -/
 def expHG5 : OracleComp KeccakCalls Bool := do
@@ -132,7 +132,7 @@ end Generic
 being the prover's (`hW`, `htd`, `hT`, `hV`). -/
 theorem expHG5_eq_staged (setup : OracleComp KeccakCalls (Tree × Commitment)) (c : HalfCircuit) (cells₀ : Array K)
     (rc : RunCoins) (fuel vLogRows : ℕ) (stmt : Statement) (Wt : Array K) (tdF : E → Option MaskKer.TData)
-    (Tt : MaskKer.TData → Array K) (vF : E → (Fin 4 → E) × E × E)
+    (Tt : MaskKer.TData → Array K) (vF : E → (Fin 3 → E) × E × E)
     (hW : witnessTable5 (columnCoeffs c (padCells c cells₀ rc)).1 (columnCoeffs c (padCells c cells₀ rc)).2 rc = Wt)
     (htd : ∀ α : E, tableData (2 ^ (c.cellVars - 1))
       (quotientRaw c stmt (padCells c cells₀ rc) (columnCoeffs c (padCells c cells₀ rc)).1

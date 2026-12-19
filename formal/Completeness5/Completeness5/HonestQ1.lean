@@ -25,10 +25,11 @@ open E2ECompleteness.Pcs
 set_option autoImplicit false
 
 attribute [local irreducible] PcsQuotient.membershipBuilder Kc3Circuit.membershipBuild PcsQuotient.membership
+  PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5.HonestQ
 
-theorem hc5_logRows : hc5.logRows = 22 := Kc5Circuit.logRows_eq
+theorem hc5_logRows : hc5.logRows = 22 := membership5_logRows
 
 theorem hc5_cellVars : hc5.cellVars = 24 := by
   unfold HalfCircuit.cellVars; rw [hc5_logRows]

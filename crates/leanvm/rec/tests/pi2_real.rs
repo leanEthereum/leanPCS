@@ -3,13 +3,13 @@
 //! Keccak VM π1-rec4 proof (`leanvm_rec::PI1`; `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`, the
 //! reference shape, 128 signatures, the default; `keccak_rec4.txt`, 400), through the adapter (`pi2::adapt`):
 //!
-//! - `real_gas`: the contract's gas on the real circuits, D16v (the verifier's gas depends on the circuit alone),
+//! - `real_gas`: the contract's gas on the real circuits, D8t (the verifier's gas depends on the circuit alone),
 //!   parity with the Rust verifier;
 //! - `real_end_to_end` (`PI2_VECTOR=keccak128_rec4|keccak_rec4`, default `keccak128_rec4`): π2's prover on the real
-//!   witness, its four openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by the reference
+//!   witness, its three openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by the reference
 //!   verifier `lean_pcs_verifier`, what the block's openings prove), and the contract accepting the proof with its
 //!   frame of PCS claims declaring exactly its claims: π1's three (the vector's, which π1's openings prove) and π2's
-//!   four; flipped calldata bytes, changed roots and payloads and the frame's attacks are rejected
+//!   three; flipped calldata bytes, changed roots and payloads and the frame's attacks are rejected
 //!   (`frame_and_calldata_attacks`). Its gas is the frame transaction's (EIP-8141, EIP-7976's floor; without
 //!   `FRAME_TX_INTRINSIC_COST` and the per-frame costs).
 //! - `dropped_claim_end_to_end`: the same on the reference proof with π2's circuit compiled within one position fewer
@@ -83,7 +83,7 @@ fn gas(name: &str) {
         .sum();
     let products: usize = spec.groups.iter().map(|g| g.formula.products.len()).sum();
     println!(
-        "{name} × D16v: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; π1: {} calls",
+        "{name} × D8t: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; π1: {} calls",
         circuit.log_n,
         circuit.pairs.len(),
         spec.pull_less.len(),
@@ -99,7 +99,7 @@ fn gas(name: &str) {
     let inst = Instance::new(&circuit, &spec, [0x44; 40], F192::new(5, 6, 7), &pi1_iv, &c.finished.circuit.calls);
     let recorded = record_verifier(&spec);
     let report = contract::measure(&inst, &recorded);
-    print!("{}", report.table(&format!("{name} × D16v (real circuit)")));
+    print!("{}", report.table(&format!("{name} × D8t (real circuit)")));
     let stream = sample_stream(recorded.stream_len, 13);
     contract::parity(&inst, &recorded, &[0x5a; 32], &contract::sample_hashed(&inst), &stream);
     println!("parity\n");
@@ -116,9 +116,9 @@ fn real_gas() {
 
 /// The contract against its frame and its calldata, on the real proof (`data`, its frame declaring `block`): it
 /// rejects a frame of another mode or scheme, swapped payloads, any claim's value, point or out-of-domain answer
-/// changed, a claim missing, a frame index naming a non-PCS frame, a PCS-scheme frame of another mode, calldata one
-/// byte longer or shorter, and every calldata byte flipped at bits 0 and 7; it accepts an eighth claim appended (the frame
-/// may declare more) and the right index past a frame before it.
+/// changed, a claim missing or appended, the frame cut or lengthened (its length is exact), a frame index naming a
+/// non-PCS frame, a PCS-scheme frame of another mode, calldata one byte longer or shorter, and every calldata byte
+/// flipped at bits 0 and 7; it accepts the right index past a frame before it.
 fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8], block: &[PcsClaim]) {
     use leanvm_statement::evm::machine::{Frame, PcsFrame, call};
     let code = contract::compile_verifier(inst, recorded, false).code;
@@ -131,7 +131,7 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
     let mut f = contract::block(block);
     f.scheme = 0x11;
     assert!(!ok(data, &f), "another scheme");
-    for (i, j) in [(0, 1), (1, 2), (0, 2), (3, 4), (5, 6), (4, 6), (2, 3)] {
+    for (i, j) in [(0, 1), (1, 2), (0, 2), (3, 4), (4, 5), (3, 5), (2, 3)] {
         let mut b = block.to_vec();
         b.swap(i, j);
         assert!(!ok(data, &contract::block(&b)), "payloads {i} and {j} swapped");
@@ -180,17 +180,32 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
                 }
             }
         }
-        for cut in [raw.len() - 1, raw.len() - 8, raw.len() - 9] {
+        // The frame's length is checked (`== 1 + 40 · claims`): `FRAMEDATALOAD` pads with zeros, so a frame cut inside
+        // its last payload would otherwise pass when the payload's missing bytes are zero.
+        for cut in [raw.len() - 1, raw.len() - 2, raw.len() - 8, raw.len() - 9, raw.len() - 40] {
             assert!(!ok(&first, &with_raw(raw[..cut].to_vec())), "the frame cut at {cut}");
             rejected += 1;
         }
-        println!("{rejected} raw frame payloads changed or cut rejected; every claim's root changed rejected");
+        // The payloads' tails zeroed and the frame cut there: the bytes read are the same, the length is not.
+        for zeros in [1usize, 2, 8] {
+            let mut zeroed = raw.clone();
+            let n = zeroed.len();
+            zeroed[n - zeros..].fill(0);
+            let mut zf = contract::block(block);
+            zf.before = vec![Frame { mode, data: zeroed[..n - zeros].to_vec() }];
+            assert!(!ok(&first, &zf), "a frame cut after {zeros} zero bytes");
+            rejected += 1;
+        }
+        for junk in [1usize, 7, 39, 40] {
+            assert!(!ok(&first, &with_raw([&raw[..], &vec![0u8; junk][..]].concat())), "{junk} bytes appended");
+            rejected += 1;
+        }
+        println!("{rejected} raw frame payloads changed, cut or lengthened rejected; every claim's root changed rejected");
     }
     assert!(!ok(data, &contract::block(&block[..block.len() - 1])), "a claim missing");
     let mut b = block.to_vec();
     b.push(block[0].clone());
-    assert!(ok(data, &contract::block(&b)), "an eighth claim appended");
-    // A frame before the PCS frame: the index byte must name the PCS frame.
+    assert!(!ok(data, &contract::block(&b)), "a claim appended: the frame's length is exact");
     let mut f = contract::block(block);
     f.before = vec![Frame {
         mode: 4,
@@ -200,6 +215,17 @@ fn frame_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, da
     let mut moved = data.to_vec();
     *moved.last_mut().expect("the index") = 1;
     assert!(ok(&moved, &f), "index 1 names the PCS frame");
+    // Two frames of PCS claims, two proofs in one transaction: another application's (three payloads, as a membership
+    // proof's) and π2's, in either order, the index choosing π2's.
+    let other = PcsFrame::k320((0..3).map(|j| vec![0x5a + j as u8; 8]));
+    let mut f = contract::block(block);
+    f.before = other.frames();
+    assert!(!ok(data, &f), "index 0 names the other proof's frame");
+    assert!(ok(&moved, &f), "index 1 names π2's frame after the other proof's");
+    let mut f = other.clone();
+    f.before = contract::block(block).frames();
+    assert!(ok(data, &f), "index 0 names π2's frame before the other proof's");
+    assert!(!ok(&moved, &f), "index 1 names the other proof's frame");
     // A frame of the PCS scheme and the right payloads, but not a dependency verification frame.
     let mut f = contract::block(block);
     f.before = vec![Frame {
@@ -274,7 +300,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         .expect("the adapted circuit holds");
     let spec = Spec::of(&circuit);
     println!(
-        "{name} × D16v: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
+        "{name} × D8t: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
         start.elapsed().as_secs_f64(),
         peak_memory()
     );
@@ -291,7 +317,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     for (step, s) in &proved.timings {
         println!("   {s:>7.2} s  {step}");
     }
-    assert_eq!(claims_hold(&proved, &setup), [true; 4], "the claims hold on the stacks");
+    assert_eq!(claims_hold(&proved, &setup), [true; 3], "the claims hold on the stacks");
     let stream = proved.stream.clone();
     let start = std::time::Instant::now();
     let (reduced, roots, openings) = open(proved, &setup);
@@ -308,7 +334,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     // The openings' sizes, as leanPCS's verifier reads them.
     let bytes = |p: &Vec<u8>| p.len();
     println!(
-        "pi2 openings W, setup, Q (identity, pushes): {:?} bytes",
+        "pi2 openings W, setup, Q: {:?} bytes",
         openings.proofs.iter().map(bytes).collect::<Vec<_>>()
     );
     assert_eq!(
@@ -316,10 +342,10 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         Ok(())
     );
 
-    // The contract: π1's three claims (the vector's, which π1's openings prove) and π2's four (the proof's
+    // The contract: π1's three claims (the vector's, which π1's openings prove) and π2's three (the proof's
     // commitments, its reduction's claims), declared exactly, in order, in its frame of PCS claims.
     let recorded = record_verifier(&spec);
-    // The frame: π1's claims (payloads 0, 1, 2), then π2's four. The contract encodes those at `payloads` from π2's
+    // The frame: π1's claims (payloads 0, 1, 2), then π2's three. The contract encodes those at `payloads` from π2's
     // public data and its reduction; it reads the others (π1's claims hashed in the circuit) as public words.
     let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots, &setup.root(), setup.ood());
     let block: Vec<PcsClaim> = pi1_claims.iter().chain(&pi2_claims).cloned().collect();
@@ -423,14 +449,14 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 hex(&primitives::hash::hash(&code)),
             ],
             [
-                "d243bd3ead80fd462427ba042d12e1ab6dfd149d3d7cf6cb68316cdc4baa2224",
-                "45d33c65709996fadbd5d6d7353142715fa85dffe54246fc2ac5804fae8c4191183a0185aac288f1",
-                "b21b1f615f2353f10c696f6d85e72ea28e5ad68ed6bec9528083bcaea177251dd4b46b0c696d5d85",
-                "68af3fe79c01d00141c893e3dfbc4f01c1691e143021a6b88e41bd158b334b7e",
-                "6666e535af2ae89bfb62b80fec94b4ec78f030f61b0806d3399371f6e8ef7783",
+                "aa63bde2a552a9d821c00d93bd6e4d18bd7f3c334859fc245c819ac15aa1020d",
+                "233a5d18117d5e7a8e52cf568b4d800225c5d42a10764dbcbeac31d73d5955f1ab2513cb300f4e66",
+                "f78a8703ebdd8bbdebe7692a3ae103301ab18a06bd5207d6243446750efcbff3f77d1a4158dc3d18",
+                "b69622cac7cd0bfebc36f53197fd317b7401c19a520502bf42e49cbdac9f2662",
+                "4e0219e83320c6a7c3cbf5907baae172beff4e32fd76da558fdea083a7cf3b3f",
             ],
             "π2's proof and contract at the reference"
         );
-        assert_eq!((execution, alone.total, with.total), (34_345, 43_809, 67_936), "π2's gas at the reference");
+        assert_eq!((execution, alone.total, with.total), (21_932, 27_952, 50_552), "π2's gas at the reference");
     }
 }

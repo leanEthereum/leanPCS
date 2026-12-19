@@ -160,7 +160,7 @@ end Ctx
 
 theorem Poly.eval_congr (p : Poly) {f g : ℕ → K} (h : ∀ c ∈ p.reads, f c = g c) : p.eval f = p.eval g := by
   unfold Poly.eval
-  have hl : p.linear.foldl (fun acc t => acc + t.2 * f t.1) 0 = p.linear.foldl (fun acc t => acc + t.2 * g t.1) 0 := by
+  have hl : p.linear.foldl (fun acc t => acc + t.2 * f t.1) p.constant = p.linear.foldl (fun acc t => acc + t.2 * g t.1) p.constant := by
     apply List.foldl_ext
     intro acc t ht
     rw [h t.1 (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : ℕ × K => t.1) ht))]

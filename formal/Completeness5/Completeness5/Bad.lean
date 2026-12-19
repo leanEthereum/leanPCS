@@ -10,7 +10,7 @@ import E2ECompleteness.PcsHBad
 
 * **The `b` correction's denominator** `bden5 stmt α` (`D_u D_v`'s coefficient `n'` on the coset plus `c_u c_v`) is
   `Σ_{k ≤ 4} α^k c_k + c_u c_v`, `c_k ∈ K` the coefficient `n'` of the `k`-th elementary symmetric function of
-  `D_u D_v`'s four roots `x, σ_u, x + γ, σ_v` over the coset (`bden5_eq`; the transform is linear). **`WiringCheck5`**,
+  `D_u D_v`'s four roots `x, σ_u, x + 1 + γ, σ_v` over the coset (`bden5_eq`; the transform is linear). **`WiringCheck5`**,
   an evaluated check on the deployed index: `c₄ = c₃ = 0` and `(c₂, c₁, c₀ + c_u c_v) ≠ 0`. Then the denominator is a
   nonzero polynomial of degree at most two in `α`: at most two roots.
 * **`alphaBad`**: the labels (`2^24`), those roots, `σ_u(0)`, `σ_v(0)`; at most `2^24 + 4` values (`card_alphaBad_le`).
@@ -24,7 +24,7 @@ open PcsQuotient PcsQuotient.Domain QuotientSecurity
 
 set_option autoImplicit false
 
-attribute [local irreducible] PcsQuotient.membershipBuilder
+attribute [local irreducible] PcsQuotient.membershipBuilder PcsQuotient5.membership5 PcsQuotient5.circuitV5c
 
 namespace PcsQuotient5.C5
 

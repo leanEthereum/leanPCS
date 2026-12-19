@@ -99,7 +99,7 @@ theorem witness_of {q v : ℕ} (h : c.pullArr.getD q NONE = v) (hv : v ≠ NONE)
 theorem witness_none {q : ℕ} (h : c.pullArr.getD q NONE = NONE) : c.witness input s q = 0 := by
   unfold witness; rw [if_pos h]
 
-theorem Poly.eval_zero' (p : Poly) : p.eval (fun _ => 0) = 0 := by
+theorem Poly.eval_zero' (p : Poly) : p.eval (fun _ => 0) = p.constant := by
   unfold Poly.eval
   have h1 : ∀ (L : List (ℕ × K)) (a : K), L.foldl (fun acc t => acc + t.2 * (fun _ => (0 : K)) t.1) a = a := by
     intro L; induction L with
@@ -143,11 +143,12 @@ theorem push_witness {r : Recorded} (hc : c.Checked r) {i : ℕ} (hi : i < c.cir
     by_cases hv : c.prodArr.getD i NONE = NONE
     · rw [if_pos (by simpa using hv)] at hs
       simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hs
-      obtain ⟨⟨⟨hsig, hpl⟩, hk0⟩, hreads⟩ := hs
+      obtain ⟨⟨⟨⟨hsig, hpl⟩, hk0⟩, hreads⟩, hconst⟩ := hs
+      have hconst' : p.constant = 0 := by simpa using hconst
       rw [hsig, hk0, add_zero, witness_none hpl]
       refine ⟨hi, ?_⟩
       rw [Poly.eval_congr p (f := c.circuit.cells (c.witness input s) i) (g := fun _ => 0)
-        (fun cl hcl => witness_none (hreads cl hcl)), Poly.eval_zero']
+        (fun cl hcl => witness_none (hreads cl hcl)), Poly.eval_zero', hconst']
     · rw [if_neg (by simpa using hv)] at hs
       set v := c.prodArr.getD i NONE with hvdef
       simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hs
@@ -438,15 +439,15 @@ theorem streamW_witness {r : Recorded} (hc : c.Checked r) (hs : s.length = r.gra
 
 /-- **A zero port carries `RecGraph`'s value of one of π1's zero checks**, on any witness satisfying the circuit
 (`compile_sound_zero_rg`'s, from `Satisfied`). -/
-theorem zero_port_sat {g : RecGraph.Graph} {rootsAt : List ℕ} {iv : List UInt8} {hashed : List ℕ}
-    (hc : compile (ofRG g rootsAt iv hashed) = .ok c) {w : ℕ → K} (hw : c.circuit.Satisfied w) {J : ℕ}
+theorem zero_port_sat {g : RecGraph.Graph} {rootsAt : List ℕ} {iv : List UInt8} {hashed : List ℕ} {lw : ℕ}
+    (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) {w : ℕ → K} (hw : c.circuit.Satisfied w) {J : ℕ}
     (hJ : J < c.circuit.ports.size) (hsrc : (c.circuit.ports.getD J default).source = .zero)
     (hcz : c.claimZeros ≤ c.zeroIndex J) :
-    zeroOrig c (ofRG g rootsAt iv hashed) (c.zeroIndex J - c.claimZeros) ∈ g.zero ∧
+    zeroOrig c (ofRG g rootsAt iv hashed lw) (c.zeroIndex J - c.claimZeros) ∈ g.zero ∧
       c.circuit.portLimbs w J = limbsL (RecGraph.valE
-        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed) w)) (zeroOrig c (ofRG g rootsAt iv hashed) (c.zeroIndex J - c.claimZeros))) := by
+        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed lw) w)) (zeroOrig c (ofRG g rootsAt iv hashed lw) (c.zeroIndex J - c.claimZeros))) := by
   have hchk := checked_of_compile hc
-  set r := ofRG g rootsAt iv hashed
+  set r := ofRG g rootsAt iv hashed lw
   have hzero : c.zero = r.graph.zero.map (fun id => c.map.getD id 0) := (graphOk_parts hchk.graph).2.1
   have hso := allBelow_spec hchk.sources J hJ
   simp only [hsrc, decide_eq_true_eq] at hso

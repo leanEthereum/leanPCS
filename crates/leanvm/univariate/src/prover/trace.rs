@@ -150,6 +150,13 @@ impl Trace {
     /// [`super::check::on_domain`]). The witness (`z`, `A z`, `B z`, the lincheck's stripes) is `flock::keccak`'s,
     /// for `flock::prove`.
     pub fn keccak_flock(&self) -> FlockWitness {
+        self.keccak_flock_with(true)
+    }
+
+    /// [`Self::keccak_flock`], with the lincheck's stripe (`stripe`) or without it: then the prover makes it from `z`
+    /// after the zerocheck (`prover::flock`), so that the two are not held at once (0.54 GB less at π1's peak at 128
+    /// signatures, the stripe made in a pass of its own; night `rmem2`).
+    pub fn keccak_flock_with(&self, stripe: bool) -> FlockWitness {
         assert!(self.placed, "the trace, placed");
         let table = &tables()[OP_SHA3];
         let lane = |prefix: &str, l: usize| {
@@ -168,12 +175,18 @@ impl Trace {
             state
         });
         parallel::init();
-        let (z, a, b, z_lincheck) = block::generate_witness_with_ab_packed_and_lincheck(&inputs, self.heights[OP_SHA3]);
+        // `a = A z`, `b = B z` not stored: the zerocheck makes them from `z` where it reads them (1.07 GB less at 128
+        // signatures; `flock::keccak::derive_ab`).
+        let (z, z_lincheck) = if stripe {
+            block::generate_witness_z_and_lincheck(&inputs, self.heights[OP_SHA3])
+        } else {
+            (block::generate_witness_z(&inputs, self.heights[OP_SHA3]), Vec::new())
+        };
         FlockWitness {
             n_blocks: n,
             z,
-            a,
-            b,
+            a: Vec::new(),
+            b: Vec::new(),
             z_lincheck,
         }
     }

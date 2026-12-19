@@ -305,8 +305,8 @@ fn calldata_of_a_proof_that_is_not_a_root() {
 /// The contract takes its claims as declared only in the frame calldata names, if it is a dependency verification
 /// frame of PCS claims holding their hashes as payloads `0 .. 2`, in order: the frame after another one, named so,
 /// passes; a frame of another mode, of the leanSPHINCS scheme (whose message hashes its sender chooses), or of no
-/// scheme, a frame the transaction does not have, the claims in another order, one left out or one more first, all
-/// revert.
+/// scheme, a frame the transaction does not have, the claims in another order, one left out, one more first or one
+/// more after them (the frame's length is exact), all revert.
 #[test]
 fn only_a_frame_of_pcs_claims_passes() {
     let mut rng = StdRng::seed_from_u64(0x0DA7A);
@@ -346,8 +346,8 @@ fn only_a_frame_of_pcs_claims_passes() {
     assert!(!passes(&data, &frame(&claims[..2])));
     assert!(!passes(&data, &frame(&[vec![vec![0; 32]], claims.clone()].concat())));
     assert!(
-        passes(&data, &frame(&[claims.clone(), vec![vec![1]]].concat())),
-        "a fourth claim, unread"
+        !passes(&data, &frame(&[claims.clone(), vec![vec![1]]].concat())),
+        "a fourth claim: the frame's length is exactly three payloads'"
     );
 }
 

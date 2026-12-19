@@ -82,7 +82,7 @@ theorem programmedPhase5_outputs {A : Type} (c : HalfCircuit) (stmt : Statement)
 /-- The chosen challenges and revealed scalars are independent and uniform: `es` uniform, `(Φ5 es, Aof5 es)` has
 the law of `sampleJoint5`. -/
 theorem programmed_choice5 (mv : ℕ) :
-    (fun es ↦ (Φ5 mv es, Aof5 mv es)) <$> iidE (2 * mv + 18) =ᵈ sampleJoint5 mv :=
+    (fun es ↦ (Φ5 mv es, Aof5 mv es)) <$> iidE (2 * mv + 16) =ᵈ sampleJoint5 mv :=
   joint_iidE5 mv
 
 theorem closeF_congr_right {γ : Type} {X Y Y' : ProbComp γ} {ε : ℝ≥0∞} (h : CloseF X Y ε) (hY : Y =ᵈ Y') :
@@ -96,7 +96,7 @@ phase, at uniformly chosen challenges and scalars, followed by `k`, from no edge
 theorem phase5_programmed {A β : Type} (c : HalfCircuit) (hc : c.cellVars = 24) (stmt : Statement)
     (s : Edges × A) (hs : s.1.length = 0) (k : Challenges5 × PhaseOut5 → StateT (Edges × A) ProbComp β) :
     CloseF ((challengePhase5 c stmt uniformReveal5 >>= k).run s)
-      (do let es ← iidE (2 * c.cellVars + 18); (programmedPhase5 c stmt es >>= k).run s) εfs5 := by
+      (do let es ← iidE (2 * c.cellVars + 16); (programmedPhase5 c stmt es >>= k).run s) εfs5 := by
   rw [← interpR_phaseF5, StateT.run_bind]
   have h1 := ((close (phaseF5 (A := A) c stmt) s).bind_right fun p ↦ (k p.1).run p.2).mono
     (phase_bound5 c hc stmt s hs)

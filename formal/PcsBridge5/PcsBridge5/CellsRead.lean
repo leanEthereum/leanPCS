@@ -94,10 +94,18 @@ theorem vValues (q : Column 26) {p : ℕ} (hp : p < 2 ^ 23) :
 
 theorem cellsOfW5_getD (a : Array K) {c : ℕ} (hc : c < 2 ^ 24) :
     (cellsOfW5 a).getD c 0 =
-      if c % 2 = 0 then (values 23 0 (uArr a)).getD (c / 2) 0 else (values 23 0 (vArr a)).getD (c / 2) 0 := by
+      if PcsQuotient5.column c = 0 then (values 23 0 (uArr a)).getD (c / 2) 0
+      else (values 23 0 (vArr a)).getD (c / 2) 0 := by
   unfold cellsOfW5
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hc, Option.getD_some]
   rfl
+
+/-- **A row's cells' columns**: `ũ` for the roles `X, V` (`0`, `3`), `ṽ` for `Y, C` (`1`, `2`). -/
+theorem column_four_mul_add (k j : ℕ) (hj : j < 4) :
+    PcsQuotient5.column (4 * k + j) = if j = 1 ∨ j = 2 then 1 else 0 := by
+  unfold PcsQuotient5.column
+  rw [Nat.and_one_is_mod, Nat.xor_mod_two_eq, Nat.shiftRight_eq_div_pow]
+  interval_cases j <;> simp <;> omega
 
 /-- **The extractor's cells are `Kc5`'s cells of `readW5`**, at every cell of the deployed instance. -/
 theorem cells_readW5 (q : Column 26) (c : Cell Kc5Deployed.R5) :
@@ -113,19 +121,25 @@ theorem cells_readW5 (q : Column 26) (c : Cell Kc5Deployed.R5) :
   rw [cellsOfW5_getD _ hc]
   unfold Kc5.cells
   rw [readW5_u, readW5_v]
+  have c0 := column_four_mul_add (Kc5Deployed.rowIdx y) 0 (by norm_num)
+  have c1 := column_four_mul_add (Kc5Deployed.rowIdx y) 1 (by norm_num)
+  have c2 := column_four_mul_add (Kc5Deployed.rowIdx y) 2 (by norm_num)
+  have c3 := column_four_mul_add (Kc5Deployed.rowIdx y) 3 (by norm_num)
+  simp only [add_zero] at c0
+  simp at c0 c1 c2 c3
   fin_cases j
   · simp only [Fin.zero_eta, Fin.isValue, Matrix.cons_val_zero, add_zero]
-    rw [ite_eq_left (by omega), show 4 * Kc5Deployed.rowIdx y / 2 = 2 * Kc5Deployed.rowIdx y by omega,
+    rw [c0, ite_eq_left rfl, show 4 * Kc5Deployed.rowIdx y / 2 = 2 * Kc5Deployed.rowIdx y by omega,
       uValues q (by omega), ← hy]
   · simp only [Fin.mk_one, Fin.isValue, Matrix.cons_val_one, Matrix.cons_val_zero]
-    rw [ite_eq_right (by omega), show (4 * Kc5Deployed.rowIdx y + 1) / 2 = 2 * Kc5Deployed.rowIdx y by omega,
+    rw [c1, ite_eq_right one_ne_zero, show (4 * Kc5Deployed.rowIdx y + 1) / 2 = 2 * Kc5Deployed.rowIdx y by omega,
       vValues q (by omega), ← hy]
   · simp only [Fin.reduceFinMk, Matrix.cons_val]
-    rw [ite_eq_left (by omega), show (4 * Kc5Deployed.rowIdx y + 2) / 2 = 2 * Kc5Deployed.rowIdx y + 1 by omega,
-      uValues q (by omega), ← hy1]
-  · simp only [Fin.reduceFinMk, Matrix.cons_val]
-    rw [ite_eq_right (by omega), show (4 * Kc5Deployed.rowIdx y + 3) / 2 = 2 * Kc5Deployed.rowIdx y + 1 by omega,
+    rw [c2, ite_eq_right one_ne_zero, show (4 * Kc5Deployed.rowIdx y + 2) / 2 = 2 * Kc5Deployed.rowIdx y + 1 by omega,
       vValues q (by omega), ← hy1]
+  · simp only [Fin.reduceFinMk, Matrix.cons_val]
+    rw [c3, ite_eq_left rfl, show (4 * Kc5Deployed.rowIdx y + 3) / 2 = 2 * Kc5Deployed.rowIdx y + 1 by omega,
+      uValues q (by omega), ← hy1]
 
 end PcsBridge5
 

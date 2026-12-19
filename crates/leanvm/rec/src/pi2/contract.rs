@@ -5,14 +5,18 @@
 //! straight-line EVM code (`leanvm_statement::evm::codegen`, `crates/evm_link`), run on revm with `FIELD_MUL` and
 //! EIP-8141's frame introspection over a frame of PCS claims (`leanvm_statement::evm::machine`).
 //!
-//! **Calldata** (no selector: the verifier is the only entry): π1's public input (32 bytes, which the seed hashes), the
-//! stream: `W`'s commitment (root, out-of-domain answer), `Q`'s, the values at `t`; then a byte, the index of the
-//! transaction's frame of PCS claims. **Claims**, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`,
-//! `docs/PCS_CLAIM.md`), declared in that frame in order: π1's three, whose `K320` payloads (0 … 2) the contract reads
-//! into the seed and π2's circuit computes from π1's run (`docs/leanvm/rec/SPEC-REC.md` §2.4.6); then π2's four,
-//! checked declared at payloads 3 … 6 (`evm_link::declared_lean_claims`): `W`, the setup (its commitment a constant of the
-//! code), `Q`'s identity and pushes (`verifier::Reduced::claims`). A claim's fields are written once each (the
-//! setup's point `W`'s digits, `Q`'s claims their `u`), packed and hashed where it is checked.
+//! **Calldata** (no selector: the verifier is the only entry): π1's public input (32 bytes, which the seed hashes), then
+//! the stream: `W`'s commitment (root, out-of-domain answer), `Q`'s, the values at `t` (the `2^r` fold values, `σ(t)`).
+//! Then the index of the transaction's frame of PCS claims (one byte, the last), so that one transaction may carry
+//! several proofs, each in its own frame; the frame must be exactly `PCS_SCHEME` and the six payloads below
+//! (`evm_link::pcs_frame_check`, its length `1 + 40 · 6`).
+//! **Claims**, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`), declared in that frame in
+//! order: π1's three, whose `K320` payloads (0 … 2) the contract reads into the seed and π2's circuit computes from
+//! π1's run (`docs/leanvm/rec/SPEC-REC.md` §2.4.6); then π2's three, checked declared at payloads 3 … 5
+//! (`evm_link::declared_lean_claims`): `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, the setup (`σ`, its commitment a
+//! constant of the code) at `(w_0, …, w_{m-1})`, `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`
+//! (`verifier::Reduced::claims`; each past its table's zero coordinates, `verifier::stack_vars`). Each claim is packed
+//! and hashed where it is checked.
 //!
 //! Every root is a commitment's 40 bytes as they are (two words: its first 32 bytes, then a word whose top 8 bytes are
 //! its last 8): π2's `W` and `Q` in calldata as its stream carries them, the setup's a constant; the out-of-domain
@@ -66,7 +70,8 @@ impl<'a> Instance<'a> {
                 && spec.log_row == circuit.log_row
                 && spec.pairs.len() == circuit.pairs.len()
                 && spec.ports == circuit.public.len()
-                && spec.reads == circuit.reads,
+                && spec.reads == circuit.reads
+                && spec.kappa == super::verifier::kappa_terms(circuit),
             "the spec is the circuit's"
         );
         // `pi1` are π1's claims the circuit does not hash, the frame payloads it reads its hashed ones: together π1's
@@ -146,14 +151,14 @@ pub fn frame_payloads(spec: &Spec) -> Vec<u8> {
 }
 
 /// Each claim the contract encodes ([`calls`]), its payload's index in the frame of PCS claims: π1's claims are
-/// payloads `0, 1, …` (those hashed in the circuit the verifier reads instead), then π2's four.
+/// payloads `0, 1, …` (those hashed in the circuit the verifier reads instead), then π2's three.
 pub fn payloads(inst: &Instance) -> Vec<usize> {
     let hashed: Vec<usize> = frame_payloads(inst.spec).iter().map(|&p| p as usize).collect();
     let pi1 = inst.pi1.len() + hashed.len();
-    (0..pi1).filter(|p| !hashed.contains(p)).chain(pi1..pi1 + 4).collect()
+    (0..pi1).filter(|p| !hashed.contains(p)).chain(pi1..pi1 + super::verifier::CLAIMS).collect()
 }
 
-/// The claims' fields, in order (π1's the circuit does not hash, then π2's four), each the payload of its index in
+/// The claims' fields, in order (π1's the circuit does not hash, then π2's three), each the payload of its index in
 /// [`payloads`], for any word type.
 fn claim_words<T: Copy, W: Clone>(
     inst: &Instance,
@@ -187,7 +192,7 @@ fn claim_words<T: Copy, W: Clone>(
         constant(inst.setup_root[..32].try_into().expect("32 bytes")),
         constant(crate::circuit::spec::root_tail(&inst.setup_root)),
     ];
-    // W, the setup (its point's `w_4 … w_{m-1}` W's: written once), then Q's two.
+    // W, the setup (its point `w_0 … w_{m-1}`, whose `w_r …` are W's), then Q.
     for (stack, (point, value)) in reduced.claims() {
         let (root, ood) = match stack {
             Pi2Stack::Witness => ([stream(roots_at[roots]), stream(roots_at[roots] + 32)], scalar(w_ood)),

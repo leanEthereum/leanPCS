@@ -1046,6 +1046,79 @@ impl AdditiveNttF64 {
         )
     }
 
+    /// [`Self::encode_two_sweep_blocks_with`] in `parts` parts of each replica's tiles: for each replica and part,
+    /// the first sweep reads the whole message and keeps that part's tiles alone (as
+    /// [`Self::encoded_rows_two_sweep_blocks`] keeps its wanted ones), in `kept` (at least a part of a replica:
+    /// [`Self::part_words`]), and the second sweep finishes and hands on those tiles. The same rows to `on_rows` as
+    /// the whole encode, in a `parts`-th of its work buffer, for `parts` first sweeps a replica. Returns false, having
+    /// done nothing, for a shape two sweeps do not cover, one with no first sweep, or `parts` not dividing its tiles.
+    /// [Added here.]
+    pub fn encode_two_sweep_blocks_in_parts(
+        &self,
+        kept: &mut [F64],
+        blocks: &[&[F64]],
+        log_inv_rate: usize,
+        parts: usize,
+        on_rows: &RowSink<'_>,
+    ) -> bool {
+        let n = blocks.len();
+        let source = Source::Blocks(blocks);
+        let msg_len = source.len();
+        if n == 0 || parts == 0 || !msg_len.is_multiple_of(n) {
+            return false;
+        }
+        let log_rows = log2_strict_usize(msg_len / n);
+        assert_eq!(
+            log_rows + log_inv_rate,
+            self.log_domain_size(),
+            "the codeword's own transform"
+        );
+        let Some(plan) = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true) else {
+            return false;
+        };
+        let (g, t) = (plan.g, plan.t);
+        if g == 0 || !(1usize << g).is_multiple_of(parts) {
+            return false;
+        }
+        let per_part = (1usize << g) / parts;
+        let tile_words = plan.tile_words();
+        assert!(kept.len() >= per_part * tile_words, "a part of a replica");
+        let msg_at = |task: usize| source.at_task(&plan, task);
+        for r in 0..1usize << log_inv_rate {
+            let replica = self.replica(log_inv_rate, r);
+            for p in 0..parts {
+                let tiles: Vec<usize> = (p * per_part..(p + 1) * per_part).collect();
+                let kept_ptr = parallel::SendPtr(kept.as_mut_ptr());
+                let wanted = [tiles.clone()];
+                self.two_sweep_gathered(&plan, &[&replica], Some(&wanted), None, msg_at, |task, _, buf, _| {
+                    for (k, &tile) in tiles.iter().enumerate() {
+                        let src = &buf[tile * plan.width..][..plan.width];
+                        // SAFETY: each (task, kept tile) alone writes these words of `kept`.
+                        unsafe { kept_ptr.slice(k * tile_words + plan.in_tile(task), plan.width) }.copy_from_slice(src);
+                    }
+                });
+                let kept = &kept[..];
+                parallel::for_each(per_part, |k| {
+                    let tile = p * per_part + k;
+                    with_scratch(tile_words, |buf| {
+                        plan.fill_tile(buf, &kept[k * tile_words..], 1 << t);
+                        replica.run_layers(buf, log_rows, n, g, log_rows, g, tile);
+                        on_rows((r << log_rows) + (tile << t), buf);
+                    })
+                });
+            }
+        }
+        true
+    }
+
+    /// The words of `kept` [`Self::encode_two_sweep_blocks_in_parts`] needs for `n` lanes of `2^log_rows` words in
+    /// `parts` parts, if that shape takes two sweeps. [Added here.]
+    pub fn part_words(n: usize, log_rows: usize, parts: usize) -> Option<usize> {
+        let plan = TwoSweep::new(MsgLayout::LaneMajor, n, log_rows, true)?;
+        (plan.g > 0 && parts > 0 && (1usize << plan.g).is_multiple_of(parts))
+            .then(|| ((1usize << plan.g) / parts) * plan.tile_words())
+    }
+
     /// The lanes of the lane-major message whose block `b` is `blocks[b]` (`2^d` words each) that a two-sweep encode
     /// at log inverse rate `log_inv_rate` may keep compact between its sweeps: a lane zero but at the rows `i 2^t + x`
     /// (`2^t` the plan's tile rows, `x < 2^t`) with `i` a multiple of `2^k`, `k >= 2`, whose first sweep makes the
@@ -1201,6 +1274,105 @@ impl AdditiveNttF64 {
                     on_rows(((first + r) << log_rows) + (tile << t), buf);
                 })
             });
+        }
+        true
+    }
+
+    /// The words of `work` [`Self::encode_two_sweep_compact_in_parts`] needs: a replica's compact lanes whole, its
+    /// other lanes a `parts`-th each. `None` when `parts` does not divide the first sweep's tiles. [Added here.]
+    pub fn compact_part_words(compact: &CompactLanes, log_rows: usize, parts: usize) -> Option<usize> {
+        let g = log_rows.checked_sub(compact.t)?;
+        (parts > 0 && g > 0 && (1usize << g).is_multiple_of(parts)).then(|| {
+            let dense = compact.logs.iter().filter(|&&k| k == 0).count();
+            let whole = compact.replica_len - dense * (1usize << (g + compact.t));
+            whole + dense * (((1usize << g) / parts) << compact.t)
+        })
+    }
+
+    /// [`Self::encode_two_sweep_compact_with`] in `parts` parts of each replica's tiles: per replica, the compact
+    /// lanes' first sweep once (kept whole, they are small), then for each part the whole lanes' first sweep keeping
+    /// that part's tiles alone (its layers run toward them, [`Self::run_layers_toward`]) and the second sweep of
+    /// those tiles. `work` holds [`Self::compact_part_words`] words; the same rows to `on_rows` as the whole encode,
+    /// for `parts` first sweeps of the whole lanes a replica. Returns false, having done nothing, for a shape two
+    /// sweeps do not cover or `parts` not dividing its tiles. [Added here.]
+    pub fn encode_two_sweep_compact_in_parts(
+        &self,
+        work: &mut [F64],
+        blocks: &[&[F64]],
+        compact: &CompactLanes,
+        log_inv_rate: usize,
+        parts: usize,
+        on_rows: &RowSink<'_>,
+    ) -> bool {
+        let n = blocks.len();
+        let source = Source::Blocks(blocks);
+        let log_rows = log2_strict_usize(source.len() / n);
+        assert_eq!(
+            log_rows + log_inv_rate,
+            self.log_domain_size(),
+            "the codeword's own transform"
+        );
+        assert_eq!(compact.logs.len(), n, "a log a lane");
+        let Some(plan) = TwoSweep::with_tile(MsgLayout::LaneMajor, n, log_rows, true, Some(compact.t)) else {
+            return false;
+        };
+        let (g, t) = (plan.g, plan.t);
+        assert_eq!(g + t, log_rows, "tiles of 2^t rows");
+        let Some(len) = Self::compact_part_words(compact, log_rows, parts) else {
+            return false;
+        };
+        assert!(compact.logs.iter().all(|&k| k <= g), "a lane's log within the first sweep");
+        assert!(work.len() >= len, "the work buffer holds a part of a replica");
+        let per_part = (1usize << g) / parts;
+        // Lane `b`'s words in `work`: a compact lane's whole run, a whole lane's part.
+        let mut offsets = Vec::with_capacity(n);
+        let mut at = 0;
+        for &k in &compact.logs {
+            offsets.push(at);
+            at += if k == 0 { per_part << t } else { 1usize << (log_rows - k) };
+        }
+        debug_assert_eq!(at, len);
+        let per_lane = plan.blocks();
+        let log_of = |task: usize| compact.logs[task / per_lane];
+        let (dense, sparse): (Vec<usize>, Vec<usize>) = (0..plan.tasks()).partition(|&task| log_of(task) == 0);
+        let msg_at = |task: usize| source.at_task(&plan, task);
+        for r in 0..1usize << log_inv_rate {
+            let replica = self.replica(log_inv_rate, r);
+            let work_ptr = parallel::SendPtr(work.as_mut_ptr());
+            // The compact lanes, whole, once a replica.
+            let tasks = CompactTasks { tasks: &sparse, log: &log_of };
+            self.two_sweep_gathered(&plan, &[&replica], None, Some(tasks), msg_at, |task, _, rows, _| {
+                let at = offsets[task / per_lane] + (task % per_lane) * plan.per;
+                for (i, src) in rows.chunks_exact(plan.width).enumerate() {
+                    // SAFETY: each task alone writes these words: its residues of tile `i` of its lane's run.
+                    unsafe { work_ptr.slice(at + (i << t), plan.width) }.copy_from_slice(src);
+                }
+            });
+            for p in 0..parts {
+                let tiles: Vec<usize> = (p * per_part..(p + 1) * per_part).collect();
+                let wanted = [tiles.clone()];
+                let tasks = CompactTasks { tasks: &dense, log: &log_of };
+                self.two_sweep_gathered(&plan, &[&replica], Some(&wanted), Some(tasks), msg_at, |task, _, buf, _| {
+                    let at = offsets[task / per_lane] + (task % per_lane) * plan.per;
+                    for (k, &tile) in tiles.iter().enumerate() {
+                        let src = &buf[tile * plan.width..][..plan.width];
+                        // SAFETY: each (task, kept tile) alone writes these words of `work`.
+                        unsafe { work_ptr.slice(at + (k << t), plan.width) }.copy_from_slice(src);
+                    }
+                });
+                let work = &work[..];
+                parallel::for_each(per_part, |k| {
+                    let tile = p * per_part + k;
+                    with_scratch(plan.tile_words(), |buf| {
+                        transpose_tile(buf, n, 1 << t, |b| match compact.logs[b] {
+                            0 => &work[offsets[b] + (k << t)..][..1 << t],
+                            lb => &work[offsets[b] + ((tile >> lb) << t)..][..1 << t],
+                        });
+                        replica.run_layers(buf, log_rows, n, g, log_rows, g, tile);
+                        on_rows((r << log_rows) + (tile << t), buf);
+                    })
+                });
+            }
         }
         true
     }
@@ -1675,7 +1847,23 @@ fn transpose_tile<'a>(buf: &mut [F64], n_lanes: usize, rows: usize, lane: impl F
     } else {
         0
     };
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx512f")))]
+    // On AVX2, four lanes by four rows at a time. [Added here.]
+    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
+    let lanes_done = if rows.is_multiple_of(4) {
+        let groups = n_lanes / 4;
+        for b0 in (0..groups).map(|g| 4 * g) {
+            let runs: [&[F64]; 4] = std::array::from_fn(|k| &lane(b0 + 3 - k)[..rows]);
+            for x0 in (0..rows).step_by(4) {
+                // SAFETY: the cfg enables avx2; every run holds `rows` words, and row `x0 + j` of `buf` the four
+                // words from `n_lanes - 4 - b0`.
+                unsafe { transpose_4x4(&runs, x0, &mut buf[x0 * n_lanes + n_lanes - 4 - b0..], n_lanes) };
+            }
+        }
+        4 * groups
+    } else {
+        0
+    };
+    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2")))]
     let lanes_done = 0;
     for x0 in (0..rows).step_by(CHUNK) {
         let n = CHUNK.min(rows - x0);
@@ -1685,6 +1873,36 @@ fn transpose_tile<'a>(buf: &mut [F64], n_lanes: usize, rows: usize, lane: impl F
             for (slot, &word) in out[n_lanes - 1 - b..].iter_mut().step_by(n_lanes).zip(src) {
                 *slot = word;
             }
+        }
+    }
+}
+
+/// Words `x0 .. x0 + 4` of the four runs, transposed: row `j` (`runs[k][x0 + j]` for `k < 4`) to
+/// `out[j * stride ..][..4]`. [Added here: [`transpose_8x8`] at AVX2's width.]
+///
+/// # Safety
+///
+/// The cfg enables avx2, every run holds the four words, and `out` the four rows (as for [`transpose_8x8`]).
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
+#[inline(always)]
+unsafe fn transpose_4x4(runs: &[&[F64]; 4], x0: usize, out: &mut [F64], stride: usize) {
+    use core::arch::x86_64::*;
+    debug_assert!(out.len() >= 3 * stride + 4 && runs.iter().all(|r| r.len() >= x0 + 4));
+    // SAFETY: the caller vouches for the bounds and the features.
+    unsafe {
+        let r: [__m256i; 4] = std::array::from_fn(|k| _mm256_loadu_si256(runs[k].as_ptr().add(x0).cast()));
+        let t0 = _mm256_unpacklo_epi64(r[0], r[1]);
+        let t1 = _mm256_unpackhi_epi64(r[0], r[1]);
+        let t2 = _mm256_unpacklo_epi64(r[2], r[3]);
+        let t3 = _mm256_unpackhi_epi64(r[2], r[3]);
+        let rows = [
+            _mm256_permute2x128_si256::<0x20>(t0, t2),
+            _mm256_permute2x128_si256::<0x20>(t1, t3),
+            _mm256_permute2x128_si256::<0x31>(t0, t2),
+            _mm256_permute2x128_si256::<0x31>(t1, t3),
+        ];
+        for (j, row) in rows.into_iter().enumerate() {
+            _mm256_storeu_si256(out.as_mut_ptr().add(j * stride).cast(), row);
         }
     }
 }

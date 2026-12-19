@@ -209,3 +209,52 @@ fn the_backward_walk_is_the_transpose() {
     let batched = marginal_walk(alpha, &u);
     assert_eq!(dot(&batched, &w), dot(&u, &a) + alpha * dot(&u, &b));
 }
+
+/// The lincheck stripe made later from `z` (`lincheck_stripe`) is the one the witness generator makes with it, and the
+/// generator without it makes the same `z`, `a`, `b` (this repository's addition).
+#[test]
+fn the_stripe_from_z_is_the_generators() {
+    for n_blocks_log in [0usize, 2, 3, 4] {
+        let inputs: Vec<[u64; 25]> = (0..(1usize << n_blocks_log) - usize::from(n_blocks_log > 1))
+            .map(|i| std::array::from_fn(|l| (i as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ l as u64))
+            .collect();
+        let (z, a, b, stripe) = flock::keccak::generate_witness_with_ab_packed_and_lincheck(&inputs, n_blocks_log);
+        assert_eq!(flock::keccak::lincheck_stripe(&z, n_blocks_log), stripe, "2^{n_blocks_log} blocks");
+        assert_eq!(flock::keccak::generate_witness_with_ab_packed(&inputs, n_blocks_log), (z, a, b));
+    }
+}
+
+/// `derive_ab` makes the generator's `a`, `b` from its `z`, on every word range (whole blocks, parts of blocks, ranges
+/// across blocks), and the generator without them makes the same `z` and stripe (this repository's addition).
+#[test]
+fn a_and_b_derived_from_z() {
+    for n_blocks_log in [0usize, 1, 3] {
+        let inputs: Vec<[u64; 25]> = (0..(1usize << n_blocks_log))
+            .map(|i| std::array::from_fn(|l| (i as u64 + 7).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (l as u64) << 9))
+            .collect();
+        let (z, a, b, stripe) = generate_witness_with_ab_packed_and_lincheck(&inputs, n_blocks_log);
+        assert_eq!(flock::keccak::generate_witness_z_and_lincheck(&inputs, n_blocks_log), (z.clone(), stripe));
+        let mut ranges = vec![(0, z.len())];
+        let mut rng = Rng(0xab0 + n_blocks_log as u64);
+        for _ in 0..200 {
+            let s = rng.next() as usize % z.len();
+            let n = rng.next() as usize % (z.len() - s + 1);
+            ranges.push((s, n));
+        }
+        for len in [1usize, 8, 64, 512, WORDS] {
+            for s in (0..z.len()).step_by(len.max(64)) {
+                ranges.push((s, len.min(z.len() - s)));
+            }
+        }
+        for (s, n) in ranges {
+            // Each output starts as either fill: a word `derive_ab` left unwritten (a worker's stale scratch in
+            // `PackedWitness::range`) shows. [The second fill added by the review of the night's prover changes.]
+            for fill in [[0u64, !0], [!0, 0x5a5a_5a5a_5a5a_5a5a]] {
+                let (mut da, mut db) = (vec![fill[0]; n], vec![fill[1]; n]);
+                derive_ab(&z, s, &mut da, &mut db);
+                assert_eq!(da, a[s..s + n], "a, words {s}..{}", s + n);
+                assert_eq!(db, b[s..s + n], "b, words {s}..{}", s + n);
+            }
+        }
+    }
+}

@@ -2,9 +2,9 @@
 //! The circuit compiler's description (`crate::circuit::spec`, the PIOP-facing interface) as the PIOP's
 //! [`Circuit`], and its public inputs as the stream's public data.
 //!
-//! - Every (block, role) pair whose formula is not a forward is a [`Pair`]; a `Port` pair pulls nothing (its
-//!   positions are the holes, which the PIOP leaves out of the copy argument and checks by the ports' term `T`,
-//!   `PI2.md` §1; [`adapt`] checks that no formula reads a hole).
+//! - Every (block, role) pair whose formula is not a forward is a [`Pair`]; a `Port` pair is marked pull-less
+//!   (its positions are the holes, to which nothing pushes: π2v7's linear copy argument forces their values to zero,
+//!   `docs/night/rlcvp.md` §1; [`adapt`] checks that no formula reads a hole).
 //! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as calldata and the
 //!   frame of PCS claims carry it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is
 //!   the element itself; four limbs (the statement) as `(L_0 + Y L_1) + γ (L_2 + Y L_3)`, its two 16-byte halves; five
@@ -50,6 +50,9 @@ fn expr(poly: &spec::Poly) -> Formula {
         f.products
             .push((Coeff::k(k.0), Lin::cell(a as usize), Lin::cell(b as usize)));
     }
+    if poly.constant != leanvm_statement::field::K(0) {
+        f.lin.constant = Some(Coeff::k(poly.constant.0));
+    }
     f
 }
 
@@ -82,8 +85,8 @@ pub fn public_counts(c: &spec::Circuit) -> (usize, usize) {
     (roots, elements)
 }
 
-/// The PIOP's circuit of the interface's. Panics if a formula reads a hole (a port's own cell), which the PIOP's
-/// pull-less holes would leave unconstrained.
+/// The PIOP's circuit of the interface's. Panics if a formula reads a hole (a port's own cell), whose value is not a
+/// value of the circuit (zero).
 pub fn adapt(c: &spec::Circuit) -> Circuit {
     let (n, width) = (c.n(), c.width());
     let mut formulas: Vec<Formula> = vec![];

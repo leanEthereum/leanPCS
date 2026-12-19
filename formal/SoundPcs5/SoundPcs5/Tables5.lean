@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/SoundPcs/SoundPcs/{Tables,Trace,Final}.lean` of this repository (`listHi_choose_24`, `adm24`,
--- `δc_24`) to `W`'s size in v5z, `26` variables.
+-- `δc_24`) to `W`'s size in v5c, `26` variables.
 import SoundPcs.Final
 
 /-!

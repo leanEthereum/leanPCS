@@ -1,13 +1,14 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! π2's PIOP (`src/pi2`, `PI2.md`), end to end on synthetic circuits built with the interface, D16v:
+//! π2's PIOP (`src/pi2`, `PI2.md`), end to end on synthetic circuits built with the interface, in rows of 16 (D16v's
+//! row types; the PIOP is generic in the rows' width, `tests/d8t_attacks.rs` runs it in rows of 8):
 //!
-//! - `small_*`: the honest proof's four claims hold and their openings verify (`pcs_claim::verify_claim`, what the
-//!   block proves); a witness that breaks one copy, one formula or one public element leaves a false claim; a
-//!   flipped byte of the stream gives claims the openings do not prove;
-//! - `the_copy_sum_from_the_layout`: no claim reads the copy argument's sum (`PI2.md` §7): a dishonest port, the
-//!   identity kept at its hole, leaves the identity's claim false whatever the prover does with `x h`'s coefficient `N`;
-//!   the negative control: the same cheat meets the relation of a layout reading `G` through `Z_V`; `G` or `S` filled
-//!   in an honest `Q`: a false claim;
+//! - `small_*`: the honest proof's three claims hold and their openings verify (`pcs_claim::verify_claim`, what the
+//!   block proves); a witness that breaks one copy, one formula, one hole or one public element leaves a false claim;
+//!   a flipped byte of the stream gives claims the openings do not prove;
+//! - `the_copy_sum_from_the_layout`: no claim reads the copy argument's sum (`docs/night/rlcvp.md` §3): a dishonest
+//!   port leaves the identity's claim false whatever the prover does with `x h`'s coefficient `N`; the negative
+//!   control: the same cheat meets the relation of a layout reading `G` through `Z_V`; `G` or limb code 3 filled in an
+//!   honest `Q`: a false claim; `σ(t)` or `κ(t)` sent off: the setup's claim false;
 //! - `the_interface_example`: the circuit compiler's own example (`circuit::spec::example`), padded, through the
 //!   adapter;
 //! - `contract_*`: the verifier compiled to EVM is the Rust verifier word for word, and
@@ -84,10 +85,10 @@ fn built(design: &Design) -> Fixture {
     fixture(circuit, witness, public_input, values)
 }
 
-/// Positions whose value nothing constrains: pull-less ones, and spare self-loops no formula reads.
+/// Positions whose value nothing constrains: spare self-loops no formula reads. (A hole's value is constrained: no push
+/// reaches it, so the linear copy argument forces it to zero.)
 fn unconstrained(circuit: &Circuit) -> Vec<bool> {
     let pair_of = circuit.pair_of();
-    let pulls = circuit.pulls();
     let width = circuit.width();
     let mut read = vec![false; circuit.n()];
     for (i, &p) in pair_of.iter().enumerate() {
@@ -99,7 +100,7 @@ fn unconstrained(circuit: &Circuit) -> Vec<bool> {
         }
     }
     (0..circuit.n())
-        .map(|i| !pulls[i] || (pair_of[i] == NONE && circuit.sigma[i] as usize == i && !read[i]))
+        .map(|i| pair_of[i] == NONE && circuit.sigma[i] as usize == i && !read[i])
         .collect()
 }
 
@@ -115,7 +116,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     );
     assert_eq!(
         claims_hold(&proved, &f.setup),
-        [true; 4],
+        [true; 3],
         "the honest proof's claims hold"
     );
     let stream = proved.stream.clone();
@@ -193,14 +194,9 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         &f.witness,
         false,
     );
-    // The prover keeps the identity a polynomial one (`h = T / (d_pull d_push)` at the dishonest hole): the copy
-    // argument's sum is not zero (PI2.md §7), so `x h` does not fit `H`'s slot, and the identity's claim is the false
-    // one (`PI2.md` §7).
-    assert_eq!(
-        claims_hold(&proved, &f.setup),
-        [true, true, false, true],
-        "a public element changed"
-    );
+    // The copy argument's sum is not the public side's (`docs/night/rlcvp.md` §3), so `x h'` does not fit `H`'s slot,
+    // and the claim on `Q` is the false one.
+    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "a public element changed");
     let mut public_input = f.public_input;
     public_input[3] ^= 4;
     let proved = prove_with(
@@ -213,16 +209,32 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         &f.witness,
         false,
     );
-    assert_eq!(
-        claims_hold(&proved, &f.setup),
-        [true, true, false, true],
-        "the public input changed"
-    );
+    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "the public input changed");
 }
 
 #[test]
 fn small_d16v() {
     honest_and_mutated(&built(&synth::small_d16v(11)), 24);
+}
+
+/// `Memory::Low` (`Q`'s codeword encoded again, `σ` and `κ` on the extension coset made again, no stack kept) proves
+/// what `Memory::Fast` proves, byte for byte, twice in a row (the second `Fast` proof on the stack the first kept).
+#[test]
+fn low_memory_proves_the_same() {
+    let f = built(&synth::small_d16v(11));
+    let low = Setup::with_memory(&f.circuit, prover::Memory::Low);
+    assert!(low.root() == f.setup.root() && low.ood() == f.setup.ood(), "the same setup commitment");
+    let run = |setup: &Setup| {
+        let proved = prove(&f.circuit, &f.spec, setup, &f.iv, &f.public_input, &f.values, &f.witness);
+        let stream = proved.stream.clone();
+        let (_, roots, openings) = open(proved, setup);
+        (stream, roots, format!("{:?}", openings.proofs))
+    };
+    let fast = run(&f.setup);
+    for _ in 0..2 {
+        assert!(run(&low) == fast, "Memory::Low's proof is Memory::Fast's");
+        assert!(run(&f.setup) == fast, "Memory::Fast's proof on its kept stack");
+    }
 }
 
 /// The circuit compiler's example (`N = 32`), on `2^log_n` positions: the rows past it in no block (forwards, self-loops
@@ -263,13 +275,13 @@ fn the_interface_example() {
         &f.values,
         &f.witness,
     );
-    assert_eq!(claims_hold(&proved, &f.setup), [true; 4]);
+    assert_eq!(claims_hold(&proved, &f.setup), [true; 3]);
     let (reduced, roots, openings) = open(proved, &f.setup);
     assert_eq!(
         verify_openings(f.circuit.log_n, &reduced, &roots, &f.setup.root(), f.setup.ood(), &openings),
         Ok(())
     );
-    // The value the port binds, changed: the copy sum is not zero, and the identity's claim is false (PI2.md §7).
+    // The value the port binds, changed: the copy sum is not the public side's, and the claim on `Q` is false.
     let mut other = public.clone();
     other.elements[0] = leanvm_statement::field::E::new(1, 0, 0);
     let (_, values) = adapt::public_values(&other);
@@ -283,16 +295,16 @@ fn the_interface_example() {
         &f.witness,
         false,
     );
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false, true]);
+    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false]);
 }
 
-/// `Q`'s identity at `t`, read off the stack slot by slot: the relation the identity's claim checks, and the one a
-/// layout reading `G` through `Z_V` alone would (the negative control). With `F_s` the slot `s` at `t`'s position
-/// coordinates (`(t / Z_V) f_s(t)`), `E_jk = Σ_{l<3} Y^l F_(j + 2k + 4l)`, `K_jk = F_(j + 2k + 12)` and the identity's
-/// ratios `a = z_0 / (1 + z_0) = t Z_V / c_h`, `b = a Z_V`: the claim holds iff `E_00 + a E_10 + b E_01 + a b E_11 =
-/// target`, `target` its value over `(1 + z_0)(1 + z_1) scale` less the limb code 3's share `Y³ (K_00 + a K_10 + b
-/// K_01 + a b K_11)`. The other layout (`H`, `G` at one kind, `q`'s digits at the other: `G` weighs `Z_V` against `H`)
-/// checks `E_00 + Z_V E_11 + a E_10 + b E_01 = target`. Returns whether each holds: (this layout's, the other's).
+/// `Q`'s identity at `t`, read off the stack slot by slot: the relation the claim checks, and the one a layout reading
+/// `G` through `Z_V` alone would (the negative control). With `F_s` the slot `s` at `t`'s position coordinates (`(t /
+/// Z_V) f_s(t)`), `E_jk = Σ_{l<3} Y^l F_(j + 2k + 4l)`, `K_jk = F_(j + 2k + 12)` and the identity's ratios `a = z_0 / (1
+/// + z_0) = t Z_V / c_h`, `b = a Z_V`: the claim holds iff `E_00 + a E_10 + b E_01 + a b E_11 = target`, `target` its
+/// value over `(1 + z_0)(1 + z_1) scale` less the limb code 3's share `Y³ (K_00 + a K_10 + b K_01 + a b K_11)`. The
+/// other layout (`H`, `G` at one kind, `q`'s digits at the other: `G` weighs `Z_V` against `H`) checks `E_00 + Z_V E_11
+/// + a E_10 + b E_01 = target`. Returns whether each holds: (this layout's, the other's).
 fn identity_relations(proved: &Proved) -> (bool, bool) {
     let (point, value) = leanvm_rec::pi2::verifier::claim(&proved.reduced.quotient);
     let q = &proved.quotient.0;
@@ -320,41 +332,30 @@ fn identity_relations(proved: &Proved) -> (bool, bool) {
     (this == target, other == target)
 }
 
-/// No claim reads the copy argument's sum (`PI2.md` §7): `H = x h` in one slot of `N` words, the identity's
-/// claim reading `G` through `t² Z_V³ / c_h` (as the polynomial `x² Z_V³` after its product by `d_pull d_push`), force
-/// `H(0) = 0`, so `h = H / x` has degree below `N - 1` and sums to zero on `V_m`.
+/// No claim reads the copy argument's sum (`docs/night/rlcvp.md` §3): `H = x h'` in one slot of `N` words, the
+/// claim reading `G` through `t² Z_V³ / c_h` (as the polynomial `x² Z_V³` after its product by `c_h`), force `H(0) =
+/// 0`, so `h' = H / x` has degree below `N - 1` and sums to zero on `V_m`: `Σ_V h = c(α)`.
 ///
-/// - A dishonest port (a public element changed), the identity kept at its hole (`h = T / (d_pull d_push)`): the sum
-///   is not zero, and whatever the prover does with `x h`'s coefficient `N` (drops it, which moves `h(0)`; keeps it in
-///   `q`; drops it and puts the sum in `G`), the identity's claim is false and the other three hold.
-/// - The negative control: the last cheat (`Cheat::AbsorbInG`) meets the identity's relation of a layout that reads `G`
-///   through `Z_V` (`H` and `G` at one kind, `q`'s two digits at the other): there `D Z_V G` cancels `σ D Z_V`, `x h`'s
-///   overflow, as polynomials. Here it does not. On a witness (`σ = 0`) the cheat is the honest proof: every claim holds.
-/// - An honest `Q` with `G` filled: the identity's claim is false; with `S` filled: the identity's and the pushes'
-///   (which reads `S` at `ρ²`). And `s` sent off `P(t)`: the pushes' claim is false. A constant added to `H`: the
-///   identity's claim false; `S = c` with `G = Y³ c` (cancelling in the identity's claim): the pushes' claim alone false;
-///   `P`'s constant moved after `q_P`: both of `Q`'s claims false.
+/// - A dishonest port (a public element changed): the sum is not `c(α)`, and whatever the prover does with `δ`, `x h +
+///   c(α) Z_V`'s coefficient `N` (drops it, which moves `h'(0)`; keeps it in `q`; drops it and puts it in `G` or in a
+///   limb-code-3 alias), the claim on `Q` is false and the other two hold.
+/// - The negative control: `Cheat::AbsorbInG` meets the identity's relation of a layout that reads `G` through `Z_V`
+///   (`H` and `G` at one kind, `q`'s two digits at the other): there `D Z_V G` cancels `δ D Z_V` as polynomials. Here it
+///   does not. On a witness (`δ = 0`) the cheats are the honest proof: every claim holds.
+/// - A broken internal copy, with the sum absorbed: a false claim each.
+/// - An honest `Q` with `G` or a limb-code-3 slot filled, or `H(0)` moved: the claim on `Q` is false. `σ(t)` or `κ(t)`
+///   sent off: the setup's claim (`κ(t) + ρ σ(t)`, `ρ` drawn after both) is false.
 #[test]
 fn the_copy_sum_from_the_layout() {
     // `2^12` positions: `Q` is then a whole stack of `2^16` words (leanPCS's smallest), as `identity_relations` reads it.
     let f = built(&synth::small_d16v(12));
-    let prove_as = |values: &[PublicValue], cheat: Cheat| {
-        prove_cheating(
-            &f.circuit,
-            &f.spec,
-            &f.setup,
-            &f.iv,
-            &f.public_input,
-            values,
-            &f.witness,
-            false,
-            cheat,
-        )
+    let prove_as = |values: &[PublicValue], w: &[F64], cheat: Cheat| {
+        prove_cheating(&f.circuit, &f.spec, &f.setup, &f.iv, &f.public_input, values, w, false, cheat)
     };
     // On a witness: the cheats that act on the sum are the honest proof.
-    for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ] {
-        let proved = prove_as(&f.values, cheat);
-        assert_eq!(claims_hold(&proved, &f.setup), [true; 4], "{cheat:?} on a witness");
+    for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(12), Cheat::AbsorbInK(15)] {
+        let proved = prove_as(&f.values, &f.witness, cheat);
+        assert_eq!(claims_hold(&proved, &f.setup), [true; 3], "{cheat:?} on a witness");
         assert_eq!(identity_relations(&proved), (true, true), "{cheat:?} on a witness");
     }
     // A dishonest port.
@@ -367,38 +368,50 @@ fn the_copy_sum_from_the_layout() {
         *x += F192::new(7, 0, 1);
     }
     for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ] {
-        let proved = prove_as(&values, cheat);
-        assert_eq!(
-            claims_hold(&proved, &f.setup),
-            [true, true, false, true],
-            "{cheat:?}: a dishonest port"
-        );
+        let proved = prove_as(&values, &f.witness, cheat);
+        assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "{cheat:?}: a dishonest port");
         let (this, other) = identity_relations(&proved);
         assert!(!this, "{cheat:?}: the identity's relation");
         assert_eq!(other, cheat == Cheat::AbsorbInG, "{cheat:?}: the other layout's relation (the negative control)");
     }
-    // Slots an honest `Q` leaves zero, filled.
-    let proved = prove_as(&f.values, Cheat::FillG(F192::new(1, 2, 3)));
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false, true], "G filled");
-    let proved = prove_as(&f.values, Cheat::FillS(F64(5)));
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false, false], "S filled");
-    // `s` off `P(t)`: the pushes' claim, of degree 2 in `ρ` drawn after `s`, is false.
-    let proved = prove_as(&f.values, Cheat::ShiftS(F192::new(0, 0, 9)));
-    assert!(!claims_hold(&proved, &f.setup)[3], "s shifted");
-    // `H(0) ≠ 0` (a constant added to `H`): the identity's claim is false.
-    let proved = prove_as(&f.values, Cheat::ConstH(F192::new(3, 0, 1)));
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false, true], "H's constant moved");
+    // The sum absorbed in the limb-code-3 aliases (of `H`: 12; of `G`: 15).
+    for cheat in [Cheat::AbsorbInK(12), Cheat::AbsorbInK(13), Cheat::AbsorbInK(15)] {
+        let proved = prove_as(&values, &f.witness, cheat);
+        assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "{cheat:?}: a dishonest port");
+    }
+    // A broken internal copy (a witness position changed), with the sum absorbed: a false claim each.
+    let free = unconstrained(&f.circuit);
+    let i = (0..f.circuit.n()).find(|&i| !free[i] && i > 100).expect("a constrained position");
+    let mut bad = f.witness.clone();
+    bad[i] += F64(3);
+    for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::AbsorbInK(12), Cheat::OverflowInQ] {
+        let proved = prove_as(&f.values, &bad, cheat);
+        assert!(claims_hold(&proved, &f.setup).contains(&false), "{cheat:?}: position {i} changed");
+    }
+    // A hole's value moved off zero: a false claim (nothing pushes to it).
+    let pulls = f.circuit.pulls();
+    let hole = (0..f.circuit.n()).find(|&i| !pulls[i]).expect("a hole");
+    let mut bad = f.witness.clone();
+    bad[hole] += F64(1);
+    let proved = prove_as(&f.values, &bad, Cheat::None);
+    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "the hole {hole} moved off zero");
+    // Slots an honest `Q` leaves zero, filled; `H(0)` moved.
+    let proved = prove_as(&f.values, &f.witness, Cheat::FillG(F192::new(1, 2, 3)));
+    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "G filled");
+    for slot in [12, 13, 14, 15] {
+        let proved = prove_as(&f.values, &f.witness, Cheat::FillK(slot, F64(5)));
+        assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "limb-code-3 slot {slot} filled");
+    }
+    let proved = prove_as(&f.values, &f.witness, Cheat::ConstH(F192::new(3, 0, 1)));
+    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "H's constant moved");
     assert!(!identity_relations(&proved).0, "H's constant moved");
-    // `S = c` and `G = Y³ c`, which cancel in the identity's claim: only the pushes' claim (`S(t) = 0` at `ρ²`) sees it.
-    let proved = prove_as(&f.values, Cheat::SinG(F64(5)));
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, true, false], "S in G");
-    // `P`'s constant moved after `q_P` (`P ≠ P_v` on `V_m`): the identity's claim and the pushes' are false.
-    let proved = prove_as(&f.values, Cheat::ConstP(F64(5)));
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false, false], "P's constant moved");
-    // The same cheats with the dishonest port: a false claim each.
-    for cheat in [Cheat::ConstH(F192::new(3, 0, 1)), Cheat::SinG(F64(5)), Cheat::ConstP(F64(5))] {
-        let proved = prove_as(&values, cheat);
-        assert!(claims_hold(&proved, &f.setup).contains(&false), "{cheat:?}: a dishonest port");
+    let proved = prove_as(&values, &f.witness, Cheat::ConstH(F192::new(3, 0, 1)));
+    assert!(claims_hold(&proved, &f.setup).contains(&false), "H's constant moved: a dishonest port");
+    // `σ(t)` off: the setup's claim, `σ(t)`, is false (and the claim on `Q`, whose point and value the verifier computes
+    // from it). `κ(t)` is the verifier's own (π2v8, `docs/night/rgas2.md`): nothing to send off.
+    for cheat in [Cheat::ShiftSigma(F192::new(0, 0, 9)), Cheat::ShiftSigma(F192::new(1, 0, 0))] {
+        let proved = prove_as(&f.values, &f.witness, cheat);
+        assert_eq!(claims_hold(&proved, &f.setup), [true, false, false], "{cheat:?}");
     }
 }
 
