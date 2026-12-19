@@ -445,9 +445,11 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   `src/whir_config.rs`, `config_for_rate`, its transcript, Keccak-256 trees and proof format), `ring_switch`,
   `stack_open`, `tensor_algebra` and benches, and the vendored crates `verifier`, `fiat_shamir`, `bench`,
   `primitives`, `parallel` and `allocator`, replaced by leanVM's (below; the same proofs and speed:
-  [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md)). Kept against leanVM's own provers: `lean_pcs_prover` is about three
-  times slower at `2^26` and `2^28` words, opens a commitment once and commits every lane
-  ([`docs/MINIMAL.md`](docs/MINIMAL.md) §6.1). Each file's header lists its changes. The workspace `Cargo.toml` and
+  [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md)). Kept against leanVM's own provers: `lean_pcs_prover` at `10e6fd15`,
+  ported and measured (branch `lvmsync-port`), is as fast or faster (membership 2.068 against 2.080 s on AVX2, the
+  pipeline 3.955 against 4.060 s) but heavier (membership 4.42 against 2.39 GiB, the pipeline 4.76 against 4.01 GB):
+  it keeps the deeper codewords, encodes half the cosets at once and the short-masked lanes densely, and keeps the
+  words in the commitment ([`docs/MINIMAL.md`](docs/MINIMAL.md) §0, the leanVM changes L11 to L15). Each file's header lists its changes. The workspace `Cargo.toml` and
   `rustfmt.toml` follow leanVM's.
 - **Derived from leanVM `42422001`** (its Flock prover, the last leanVM commit that has one): `crates/leanvm/flock`
   (package `flock`), vendored in `crates/vendor/flock-42422001` until 2026-12-18, on leanVM `10e6fd15`'s `primitives`
