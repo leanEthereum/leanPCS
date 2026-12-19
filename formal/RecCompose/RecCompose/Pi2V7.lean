@@ -88,7 +88,7 @@ section Bits
 /-- **π2's bound in bits**: at most `2^-64` for an adversary of at most `2^64` calls of `π` and `π⁻¹` (`2^-64.93` at
 `2^64`), i.e. at least `128` bits as `Q / ε2`. -/
 theorem pi2Bound7_le_bits (Q : ℕ) (hQ : Q ≤ 2 ^ 64) : pi2Bound7 Q ≤ (2 : ℝ≥0∞)⁻¹ ^ 64 := by
-  unfold pi2Bound7 pi2OpenErr
+  unfold pi2Bound7 pi2BoundE pi2OpenErr
   rw [pi2RoundErr7_eq, eps128_eq, eps156_eq, a256]
   have hN : pi2N Q ≤ 18446744082299486208 := by
     unfold pi2N
@@ -203,7 +203,8 @@ structure Pi2Tables7 (D : RecDeployment) (C : Pi2Circuits D) {r : ℕ} (Fa : Pi2
 /-- **The copy argument's binding** (π2v7, the hazard bookkeeping `Σ_j d_j = 4`): a port's limbs that are not the public ones agree on at most `d_j` of the `γ`s
 (`0` for three limbs, `1` for four), the witness's limbs in `K`: the fingerprints are affine in `γ`, and they agree at every
 `γ` only at the public limbs (`Pi2Facts.pub_canon`). -/
-theorem hbind7_of (C : Pi2Circuits D) (Fa : Pi2Facts7 D C) (T : Pi2Tables7 D C) (roots : RecSetupRoots)
+theorem hbind7_of {acc7 : Acc7} {r : ℕ} (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Tables7 D C Fa acc7)
+    (roots : RecSetupRoots)
     (s : Pi2St) (c : Stk) :
     ∀ j < (C.G roots).nP,
       (C.G roots).limbVals (fun i ↦ ((T.model roots).wP c).eval (pi2Omega i)) j ≠ Fa.pubOf roots s.2 j →
@@ -350,7 +351,7 @@ theorem pi2Extraction7_sat (C : Pi2Circuits D) (Fa : Pi2Facts7 D C r) (T : Pi2Ta
     (X : Pi2Exp) (hfs : Pi2FsLayer7 r X acc7) (A : X.Adv) (Q : ℕ) (hQ : X.cost A Q) :
     Pr{let z ← X.run A}[X.acc z = true ∧ ¬ ∃ w ∈ X.cands z, (C.G (X.rts z)).Satisfies
       (Fa.pubOf (X.rts z) (X.stmt z).2) (RecCircuit.emb (witnessOfStk D (X.rts z) w))] ≤ pi2Bound7 Q :=
-  (prEvent_mono _ _ _ fun z hz ↦ ⟨hz.1, fun ⟨w, hw, hrel⟩ ↦ hz.2 ⟨w, hw, hrel.sat⟩⟩).trans
+  (prEvent_mono _ _ _ fun _ hz ↦ ⟨hz.1, fun ⟨w, hw, hrel⟩ ↦ hz.2 ⟨w, hw, hrel.sat⟩⟩).trans
     (pi2Extraction7_of_layers C Fa T X hfs A Q hQ)
 
 end RecCompose
