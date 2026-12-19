@@ -21,7 +21,7 @@ use evm_link::LeanClaim as Fields;
 use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
 pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
 use leanvm_statement::evm::deploy::{phases, sample_calldata_gas, sample_tx_gas};
-use leanvm_statement::evm::machine::{FrameTxGas, PcsFrame, call, element_word};
+use leanvm_statement::evm::machine::{FrameTxGas, PCS_FRAME, PcsFrame, call, element_word};
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{Checks, KeccakChannel, ROOT_BYTES, keccak_seed, statement_words};
@@ -209,10 +209,10 @@ pub fn compile_verifier(recorded: &Recorded, program_iv: &[u8; 32], measure: boo
     compile(&recorded.graph, &[], &Ending::Claims(calls(recorded)), &entry)
 }
 
-/// Calldata verifying a proof: the public input and the stream; the frame of PCS claims is the transaction's first
-/// (`evm_link::frame_scan_code`: no index byte since night `rgas`).
+/// Calldata verifying a proof: the public input, the stream, then the index of the transaction's frame of PCS claims
+/// ([`PCS_FRAME`]).
 pub fn calldata(public_words: &[u8; 32], stream: &[u8]) -> Vec<u8> {
-    [&public_words[..], stream].concat()
+    [public_words, stream, &[PCS_FRAME]].concat()
 }
 
 /// The Rust verifier on the same calldata: the claims, and the values it requires to be zero, then nonzero.

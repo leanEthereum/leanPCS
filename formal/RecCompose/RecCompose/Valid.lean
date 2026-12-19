@@ -436,21 +436,28 @@ theorem validB_sound (h : validB c = true) : c.toPiop.Valid := by
       rw [show (c.formulaAt i).reads.contains x = true from List.contains_iff_mem.mpr hx] at h1
       exact absurd h1 (by simp)
     kappa_expr := fun i hi hk ↦ by
-      have hk' : c.kappaAt i ≠ 0 := fun h0 ↦ hk (by
-        show F192.ofF64 (c.kappaAt i) = 0
-        rw [h0, F192.ofF64_zero])
-      obtain ⟨e, he, h1, h2⟩ := kappaAt_ne_zero hk'
-      have := arr_all_mem hkappa he
-      simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_false_iff_not, not_lt] at this
       rw [RecCircuit.toPiop_role]
-      rcases this with (h | h) | h
-      · exact absurd (h2 ▸ h) hk'
-      · rw [h1] at h; exact absurd (show i < c.n from hi) (by omega)
-      · rw [h1] at h
+      by_cases hc0 : (c.formulaAt i).constant = 0
+      · have hk' : c.kappaAt i ≠ 0 := fun h0 ↦ hk (by
+          show F192.ofF64 (c.kappaAt i + (c.formulaAt i).constant) = 0
+          rw [h0, hc0, add_zero, F192.ofF64_zero])
+        obtain ⟨e, he, h1, h2⟩ := kappaAt_ne_zero hk'
+        have := arr_all_mem hkappa he
+        simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_false_iff_not, not_lt] at this
+        rcases this with (h | h) | h
+        · exact absurd (h2 ▸ h) hk'
+        · rw [h1] at h; exact absurd (show i < c.n from hi) (by omega)
+        · rw [h1] at h
+          refine toRole_isExpr ?_
+          cases hf : c.formulaAt i with
+          | expr p => exact ⟨p, rfl⟩
+          | forward => rw [hf] at h; simp at h
+          | port ls => rw [hf] at h; simp at h
+      · -- A nonzero formula constant (D8t's `one` region, π2v8): an expression slot.
         refine toRole_isExpr ?_
         cases hf : c.formulaAt i with
         | expr p => exact ⟨p, rfl⟩
-        | forward => rw [hf] at h; simp at h
-        | port ls => rw [hf] at h; simp at h }
+        | forward => rw [hf] at hc0; exact absurd rfl hc0
+        | port ls => rw [hf] at hc0; exact absurd rfl hc0 }
 
 end RecCompose

@@ -11,6 +11,18 @@ draft's PCS claims (§2, §8), the copy argument's sum forced by `Q`'s layout ra
 π1-rec4 on version 1 (§10). Numbers are **measured** unless marked
 modelled; superseded versions (π2v1, π2v2 before the PCS claims) are in `docs/HISTORY.md`, "leanVM".
 
+**Night run (2026-12-19): the code runs π2v8**, transcript `leanvm-rec-pi2v8` (`pi2::verifier::NAME`; IV tag
+unchanged): π2v7's PIOP ([`docs/night/rlcvp.md`](../../night/rlcvp.md): the linear copy argument with virtual pushes,
+`h = w/(α + x) + (P_v + κ)/(α + σ)`, `Σ_V h = c(α)`; no `P`, `q_P`, `β`, `T`, `Φ`; one claim on `Q`) with the setup
+committing `σ` alone and `κ` the verifier's own sum, none in the compiler's circuits
+([`docs/night/rgas2.md`](../../night/rgas2.md): ones as the `one` region's constant formula, wider constants packed
+from ones); the stream's `2^r` fold values and `σ(t)`; three claims of π2's (`W`, the setup, `Q`), six in all. The
+circuit is in rows of 8 (D8t, `r = 3`, [`docs/night/rd8t.md`](../../night/rd8t.md)). At 128 signatures: 377 B of
+calldata, 50,552 gas with the frame and the PCS gas (`rgas2.md`'s 376 B and 50,488 with the frame's index byte
+restored, `docs/night/fscan.md`). This file describes π2v5 (and π2v4, which the Lean
+states), in D16v's rows of 16 (`r = 4`): its §1, §2 (the stream, `Q`'s limb code 3, the claims), §3 and §7 are
+π2v5's; §4–§6, §8 and §9 hold for π2v8 but where `rlcvp.md` and `rgas2.md` say otherwise.
+
 **On leanPCS (2026-12-18)**: the same PIOP on leanPCS's commitments and claims, transcript `leanvm-rec-pi2v5` and IV
 tag `leanvm-rec-iv-v4` (40-byte roots absorbed whole; five-limb ports `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)` for
 π1's `K320` payloads and roots). What changed: [`LEANPCS.md`](LEANPCS.md). §0 gives the current figures; figures marked

@@ -258,9 +258,99 @@ pub fn generate_witness_with_ab_packed_and_lincheck(
     inputs: &[[u64; LANES]],
     n_blocks_log: usize,
 ) -> (Vec<u64>, Vec<u64>, Vec<u64>, Vec<u8>) {
-    drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, true, |input, z, a, b| {
+    drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, true, true, |input, z, a, b| {
         build_block_witness(input, z, a, b)
     })
+}
+
+/// [`generate_witness_with_ab_packed_and_lincheck`]'s `z` and lincheck stripe alone (`a`, `b` empty): the zerocheck
+/// derives `A z` and `B z` from `z` as it reads them ([`derive_ab`]), so that they are never stored (1.07 GB at 128
+/// signatures; this repository's addition).
+pub fn generate_witness_z_and_lincheck(inputs: &[[u64; LANES]], n_blocks_log: usize) -> (Vec<u64>, Vec<u8>) {
+    let (z, _, _, stripe) =
+        drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, true, false, |input, z, a, b| {
+            build_block_witness(input, z, a, b)
+        });
+    (z, stripe)
+}
+
+/// [`generate_witness_z_and_lincheck`]'s `z` alone: the lincheck's stripe is made from `z` once the zerocheck is done
+/// ([`lincheck_stripe`]), so that the two are not held at once (0.54 GB at 128 signatures; night `rmem2`).
+pub fn generate_witness_z(inputs: &[[u64; LANES]], n_blocks_log: usize) -> Vec<u64> {
+    let (z, _, _, _) =
+        drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, false, false, |input, z, a, b| {
+            build_block_witness(input, z, a, b)
+        });
+    z
+}
+
+/// Words `first..first + a.len()` of the packed `A z` and `B z` (`a`, `b`) from the packed `z` of whole blocks, every
+/// block a Keccak-f's (as the generators make them, padding blocks included): what [`build_block_witness`] writes.
+/// A word's `(a, b)` is `(z, z)` on the constant rows, `(z, !0)` on the lin-id rows (free inputs, states, outputs,
+/// copies), `(!b[x+1, y], b[x+2, y])` on `t_j`'s product rows with `b = π ρ θ (A_{j-1})` read from `z`'s state words,
+/// and `(0, 0)` on the empty rows. (This repository's addition.)
+pub fn derive_ab(z: &[u64], first: usize, a: &mut [u64], b: &mut [u64]) {
+    assert_eq!(a.len(), b.len());
+    let end = first + a.len();
+    assert!(end <= z.len() && z.len().is_multiple_of(WORDS));
+    let mut w = first;
+    while w < end {
+        let base = w - w % WORDS;
+        let stop = end.min(base + WORDS);
+        let (o, n) = (w - first, stop - w);
+        derive_block(&z[base..base + WORDS], w - base, &mut a[o..o + n], &mut b[o..o + n]);
+        w = stop;
+    }
+}
+
+/// [`derive_ab`] in one block: words `lo..lo + a.len()` of it.
+#[inline]
+fn derive_block(z: &[u64], lo: usize, a: &mut [u64], b: &mut [u64]) {
+    let hi = lo + a.len();
+    // The port region.
+    for w in lo..hi.min(PORT_WORDS) {
+        let (q, r) = (w / 4, w % 4);
+        let (x, y) = if r == ROLE_Y || (q == X_QUAD && r != ROLE_C) {
+            (z[w], z[w])
+        } else if q < LANES {
+            (z[w], !0)
+        } else {
+            (0, 0)
+        };
+        (a[w - lo], b[w - lo]) = (x, y);
+    }
+    // The rounds' runs: `t_j` (25 product rows, 7 empty), `A_j` (25 lin-id rows for `j < 23`, 7 empty), each made
+    // whole and its part in the range copied.
+    let first_round = lo.saturating_sub(2 * ROUND_WORDS) / ROUND_WORDS;
+    let last_round = (hi.saturating_sub(2 * ROUND_WORDS)).div_ceil(ROUND_WORDS).min(ROUNDS);
+    for j in first_round..last_round {
+        let run = ROUND_WORDS * (j + 2);
+        let (s, e) = (lo.max(run), hi.min(run + ROUND_WORDS));
+        if s >= e {
+            continue;
+        }
+        let (mut ra, mut rb) = ([0u64; ROUND_WORDS], [0u64; ROUND_WORDS]);
+        if s < run + LANES {
+            let state: [u64; LANES] = std::array::from_fn(|l| z[state_word(j as isize - 1, l)]);
+            let bl = pi_rho_theta(&state);
+            for l in 0..LANES {
+                let (x, y) = (l % 5, l / 5);
+                (ra[l], rb[l]) = (!bl[(x + 1) % 5 + 5 * y], bl[(x + 2) % 5 + 5 * y]);
+            }
+        }
+        if j + 1 < ROUNDS && e > run + 32 {
+            ra[32..32 + LANES].copy_from_slice(&z[run + 32..run + 32 + LANES]);
+            rb[32..32 + LANES].fill(!0);
+        }
+        a[s - lo..e - lo].copy_from_slice(&ra[s - run..e - run]);
+        b[s - lo..e - lo].copy_from_slice(&rb[s - run..e - run]);
+    }
+    // Past the rounds: empty.
+    let tail = lo.max(ROUND_WORDS * (ROUNDS + 2));
+    if tail < hi {
+        a[tail - lo..].fill(0);
+        b[tail - lo..].fill(0);
+    }
 }
 
 /// [`generate_witness_with_ab_packed_and_lincheck`] without the lincheck stripe (its fourth table empty): the stripe is
@@ -268,7 +358,7 @@ pub fn generate_witness_with_ab_packed_and_lincheck(
 /// repository's addition).
 pub fn generate_witness_with_ab_packed(inputs: &[[u64; LANES]], n_blocks_log: usize) -> (Vec<u64>, Vec<u64>, Vec<u64>) {
     let (z, a, b, _) =
-        drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, false, |input, z, a, b| {
+        drive_witness_packed_and_lincheck(inputs, Some(&PADDING_INPUT), n_blocks_log, K_LOG, false, true, |input, z, a, b| {
             build_block_witness(input, z, a, b)
         });
     (z, a, b)
@@ -543,22 +633,23 @@ impl KeccakSetup {
             let _span = tracing::info_span!("Zerocheck").entered();
             let packed_len = 1usize << (self.m() - 6);
             assert_eq!(z_packed.len(), packed_len, "wrong packed witness length");
-            assert_eq!(a_packed_words.len(), packed_len, "wrong packed A·z length");
-            assert_eq!(b_packed_words.len(), packed_len, "wrong packed B·z length");
             let padding = crate::zerocheck::PaddingSpec {
                 k_log: K_LOG,
                 useful_bits_per_block: USEFUL_BITS,
             };
-            crate::zerocheck::skip::prove_skip(
-                packed_bytes(a_packed_words),
-                packed_bytes(b_packed_words),
-                packed_bytes(z_packed),
-                self.m(),
-                k,
-                eq,
-                &padding,
-                ps,
-            )
+            // Without `a`, `b` (both empty: `generate_witness_z_and_lincheck`), made from `z` where they are read.
+            let bits = if a_packed_words.is_empty() && b_packed_words.is_empty() {
+                crate::zerocheck::multilinear::PackedWitness::derived(packed_bytes(z_packed), derive_ab)
+            } else {
+                assert_eq!(a_packed_words.len(), packed_len, "wrong packed A·z length");
+                assert_eq!(b_packed_words.len(), packed_len, "wrong packed B·z length");
+                crate::zerocheck::multilinear::PackedWitness::stored(
+                    packed_bytes(a_packed_words),
+                    packed_bytes(b_packed_words),
+                    packed_bytes(z_packed),
+                )
+            };
+            crate::zerocheck::skip::prove_skip_bits(bits, self.m(), k, eq, &padding, ps)
         }
     }
 

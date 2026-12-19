@@ -18,7 +18,9 @@ use primitives::field::F192;
 pub struct FlockWitness {
     pub n_blocks: usize,
     pub z: Vec<u64>,
+    /// `A z`, or empty: then the zerocheck makes it from `z` where it reads it (`flock::keccak::derive_ab`).
     pub a: Vec<u64>,
+    /// `B z`, or empty with `a`.
     pub b: Vec<u64>,
     pub z_lincheck: Vec<u8>,
 }

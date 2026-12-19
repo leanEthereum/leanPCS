@@ -1799,10 +1799,10 @@ dependencies = [
  "leanvm_rec",
  "leanvm_statement",
  "leanvm_univariate",
- "libc",
  "parallel",
  "pcs_claim",
  "primitives",
+ "prover_alloc",
  "quotient",
  "tracing",
  "verifier",
@@ -2304,6 +2304,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "prover_alloc"
+version = "0.1.0"
+dependencies = [
+ "allocator",
+ "libc",
+]
+
+[[package]]
 name = "psm"
 version = "0.1.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2325,17 +2333,18 @@ dependencies = [
 name = "quotient"
 version = "0.1.0"
 dependencies = [
- "allocator",
  "bench_harness",
  "parallel",
  "pcs_claim",
  "primitives",
+ "prover_alloc",
  "rand 0.9.5",
  "rand_chacha 0.9.0",
  "sha3",
  "tracing",
  "tracing-subscriber 0.3.23",
  "verifier",
+ "whir",
 ]
 
 [[package]]

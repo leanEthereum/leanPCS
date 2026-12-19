@@ -35,8 +35,8 @@ leanvm_rec = { path = ".", features = ["test-support"] }
 # The allocator of the proving runs: jemalloc, freed pages kept (leanVM's `allocator`), as crates/leanvm/univariate's.
 bench_harness.workspace = true
 allocator.workspace = true
-# The pipeline's big allocations mapped directly (`tests/memprof`).
-libc.workspace = true
+# The provers' allocator (jemalloc, the big buffers from an arena: `tests/memprof` wraps it).
+prover_alloc.workspace = true
 # The pipeline's low-memory openings (`whir::whir::set_lean_ligero_bytes`).
 whir.workspace = true
 # The trace tree of the pipeline's last pass (`PIPELINE_TRACING`).

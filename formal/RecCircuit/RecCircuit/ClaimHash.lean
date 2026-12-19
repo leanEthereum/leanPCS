@@ -374,7 +374,7 @@ theorem stream_means (S : List UInt8) (a n p : ℕ) (h : a + n ≤ S.length) (hp
   simp only [bitOf]
   rw [slice_getD _ _ _ _ (by omega), show (8 * a + p) / 8 = a + p / 8 by omega, show (8 * a + p) % 8 = p % 8 by omega]
 
-variable {g : RecGraph.Graph} {rootsAt : List ℕ} {iv : List UInt8} {hashed : List ℕ}
+variable {g : RecGraph.Graph} {rootsAt : List ℕ} {iv : List UInt8} {hashed : List ℕ} {lw : ℕ}
 
 theorem mapW_node (c : Compiled) (id : ℕ) : c.mapW (.node id) = .node (c.map.getD id 0) := rfl
 
@@ -387,21 +387,21 @@ theorem wordSpec_succ_node (c : Compiled) (k f q : ℕ) : c.wordSpec (k + 1) (.n
     | _ => ((List.range 192).map fun i => MBit.free f i, [q]) := rfl
 
 /-- **A word's message bits mean its bytes in the encoding** (`wordSpec` against `wBytes`). -/
-theorem word_means (hc : compile (ofRG g rootsAt iv hashed) = .ok c) (w : ℕ → K) (hE : ExpandSound g c)
+theorem word_means (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) (w : ℕ → K) (hE : ExpandSound g c)
     {k f : ℕ} {wd : RecGraph.Word} (hshape : wordShape k wd)
     (hlive : ∀ id, wd = .node id → c.live.getD (c.map.getD id 0) false = true ∧ id < g.nodes.size)
     (hS : ∀ i, MBit.stream i ∈ (c.wordSpec k (c.mapW wd) f).1 →
-      i < 8 * (c.streamW (ofRG g rootsAt iv hashed) w).length)
+      i < 8 * (c.streamW (ofRG g rootsAt iv hashed lw) w).length)
     (nodeOf : ℕ → ℕ)
     (hnodes : ∀ i < (c.wordSpec k (c.mapW wd) f).2.length, nodeOf (f + i) = (c.wordSpec k (c.mapW wd) f).2.getD i 0) :
-    (c.wordSpec k (c.mapW wd) f).1.length = 8 * (wBytes (c.streamW (ofRG g rootsAt iv hashed) w).toArray
-      (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed) w)) k wd).length ∧
-    ∀ p < (c.wordSpec k (c.mapW wd) f).1.length, MBitMeans c (ofRG g rootsAt iv hashed) w nodeOf
+    (c.wordSpec k (c.mapW wd) f).1.length = 8 * (wBytes (c.streamW (ofRG g rootsAt iv hashed lw) w).toArray
+      (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed lw) w)) k wd).length ∧
+    ∀ p < (c.wordSpec k (c.mapW wd) f).1.length, MBitMeans c (ofRG g rootsAt iv hashed lw) w nodeOf
       (f + (c.wordSpec k (c.mapW wd) f).2.length) ((c.wordSpec k (c.mapW wd) f).1.getD p default)
-      (bitOf (wBytes (c.streamW (ofRG g rootsAt iv hashed) w).toArray
-        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed) w)) k wd) p) := by
+      (bitOf (wBytes (c.streamW (ofRG g rootsAt iv hashed lw) w).toArray
+        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed lw) w)) k wd) p) := by
   have hck := checked_of_compile hc
-  set r := ofRG g rootsAt iv hashed
+  set r := ofRG g rootsAt iv hashed lw
   set S := c.streamW r w
   set V := rgVals g iv (c.pubW w) S
   -- Constant bits.
@@ -499,22 +499,22 @@ theorem word_means (hc : compile (ofRG g rootsAt iv hashed) = .ok c) (w : ℕ �
 
 /-- **The words' message bits mean their bytes in the encoding** (`claimSpecAux` against `claimWordBytes`), the free
 elements numbered from `f`. -/
-theorem aux_means (hc : compile (ofRG g rootsAt iv hashed) = .ok c) (w : ℕ → K) (hE : ExpandSound g c)
+theorem aux_means (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) (w : ℕ → K) (hE : ExpandSound g c)
     (nodeOf : ℕ → ℕ) :
     ∀ (ws0 : List RecGraph.Word) (k f : ℕ),
       (∀ i < ws0.length, wordShape (k + i) (ws0.getD i default)) →
       (∀ id, RecGraph.Word.node id ∈ ws0 → c.live.getD (c.map.getD id 0) false = true ∧ id < g.nodes.size) →
       (∀ i, MBit.stream i ∈ (c.claimSpecAux k f (ws0.map c.mapW)).1 →
-        i < 8 * (c.streamW (ofRG g rootsAt iv hashed) w).length) →
+        i < 8 * (c.streamW (ofRG g rootsAt iv hashed lw) w).length) →
       (∀ i < (c.claimSpecAux k f (ws0.map c.mapW)).2.length,
         nodeOf (f + i) = (c.claimSpecAux k f (ws0.map c.mapW)).2.getD i 0) →
       (c.claimSpecAux k f (ws0.map c.mapW)).1.length = 8 * (claimWordBytes
-        (c.streamW (ofRG g rootsAt iv hashed) w).toArray
-        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed) w)) k ws0).length ∧
-      ∀ p < (c.claimSpecAux k f (ws0.map c.mapW)).1.length, MBitMeans c (ofRG g rootsAt iv hashed) w nodeOf
+        (c.streamW (ofRG g rootsAt iv hashed lw) w).toArray
+        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed lw) w)) k ws0).length ∧
+      ∀ p < (c.claimSpecAux k f (ws0.map c.mapW)).1.length, MBitMeans c (ofRG g rootsAt iv hashed lw) w nodeOf
         (f + (c.claimSpecAux k f (ws0.map c.mapW)).2.length) ((c.claimSpecAux k f (ws0.map c.mapW)).1.getD p default)
-        (bitOf (claimWordBytes (c.streamW (ofRG g rootsAt iv hashed) w).toArray
-          (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed) w)) k ws0) p) := by
+        (bitOf (claimWordBytes (c.streamW (ofRG g rootsAt iv hashed lw) w).toArray
+          (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed lw) w)) k ws0) p) := by
   intro ws0
   induction ws0 with
   | nil =>
@@ -623,7 +623,7 @@ theorem claimWordsOk_shape (c : Compiled) :
       cases ws.getD i default <;> simp [mapW, wordShape]
 
 /-- **The claims π2's circuit hashes** are `hashed`'s below the calls' count, in order. -/
-theorem compile_hashed (hc : compile (ofRG g rootsAt iv hashed) = .ok c) :
+theorem compile_hashed (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) :
     c.circuit.hashed = hashed.filter (· < g.calls.length) := by
   rw [(claimsOk_parts (checked_of_compile hc).claims).1]
   simp [hashedOf, ofRG]
@@ -633,21 +633,21 @@ ports carry zeros (as π2's verifier reads them), the `claimHash j` port's four 
 (limb `l` the big-endian word of bytes `8l .. 8l + 8`) of the Keccak-256 (over Keccak-f[1600]) of the EIP draft's PCS-claim
 encoding (`claimEncoding`) of π1's claim `c.circuit.hashed[j]`, built from the graph's call words in `RecGraph`'s
 semantics on the stream and public input the witness encodes. -/
-theorem claimHash_port (hc : compile (ofRG g rootsAt iv hashed) = .ok c) {pub : ℕ → List F192} {w : ℕ → K}
+theorem claimHash_port (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) {pub : ℕ → List F192} {w : ℕ → K}
     (hw : c.circuit.toPiop.Satisfies pub (emb w))
     (hz : ∀ J < c.circuit.ports.size, (c.circuit.ports.getD J default).source = .zero →
       c.circuit.portLimbs w J = [0, 0, 0])
     {J j : ℕ} (hJ : J < c.circuit.ports.size) (hs : (c.circuit.ports.getD J default).source = .claimHash j) :
     j < c.circuit.hashed.length ∧ c.circuit.hashed.getD j 0 < g.calls.length ∧
     c.circuit.portLimbs w J = (List.range 4).map fun l => K.ofLane (beWordAt (digestBytes (keccak256
-      (claimEncoding (c.streamW (ofRG g rootsAt iv hashed) w).toArray
-        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed) w))
+      (claimEncoding (c.streamW (ofRG g rootsAt iv hashed lw) w).toArray
+        (rgVals g iv (c.pubW w) (c.streamW (ofRG g rootsAt iv hashed lw) w))
         (g.calls.getD (c.circuit.hashed.getD j 0) [])))).toArray (8 * l)) := by
   have hck := checked_of_compile hc
   have hsat := satisfied_of_piop _ hw
   have G := hck.good hsat
   have hE := expandSound hc
-  set r := ofRG g rootsAt iv hashed with hr
+  set r := ofRG g rootsAt iv hashed lw with hr
   set S := c.streamW r w
   set V := rgVals g iv (c.pubW w) S
   obtain ⟨hhash, hcsz, hclaims⟩ := claimsOk_parts hck.claims

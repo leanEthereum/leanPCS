@@ -18,7 +18,7 @@ use quotient::v5z::prover::prove_with_seed;
 use quotient::v5z::verifier::{digest, open, verify, verify_openings};
 
 #[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
+static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
 
 fn opening_bytes(proof: &[u8]) -> usize {
     proof.len()
@@ -28,6 +28,15 @@ fn main() {
     let threads = pcs_claim::threads_from_env();
     bench_harness::init_tracing_from_env();
     println!("{:<34}: {threads}", "threads");
+    quotient::v5z::prover::set_memory_defaults();
+    // Experiment knobs (night `mmem2`): the trees' levels below `MEMB_TRIM` (default 4) not stored, the openings'
+    // codewords from `MEMB_LIGERO_MB` MiB on encoded again.
+    if let Some(k) = std::env::var("MEMB_TRIM").ok().and_then(|v| v.parse::<usize>().ok()) {
+        whir::merkle::set_trim_levels(k);
+    }
+    if let Some(mb) = std::env::var("MEMB_LIGERO_MB").ok().and_then(|v| v.parse::<usize>().ok()) {
+        whir::whir::set_lean_ligero_bytes(mb << 20);
+    }
     let mut rng = StdRng::seed_from_u64(0x5EC);
     let time = |label: &str, start: Instant| {
         let secs = start.elapsed().as_secs_f64();
@@ -93,9 +102,9 @@ fn main() {
     time("verify: openings", start);
 
     println!(
-        "{:<34}: {} bytes (statement 64, two 40-byte roots, {} field elements)",
+        "{:<34}: {} bytes (statement 64, two 40-byte roots, {} field elements, the frame's index)",
         "calldata",
-        64 + 2 * 40 + 24 * (proof.stream.len() - 4),
+        64 + 2 * 40 + 24 * (proof.stream.len() - 4) + 1,
         proof.stream.len() - 4
     );
     let vars = [&claims.witness, &claims.wiring, &claims.copy].map(|claim| claim.point.len());

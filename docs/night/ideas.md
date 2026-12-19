@@ -22,7 +22,7 @@ x86-64-v3 + GFNI + VPCLMULQDQ-256.
 | 2 | **Execution once the floor stops binding**: every design that cuts more than ~158 B (recursion) / ~119 B (membership) of calldata makes the *standard* bind, and then π2's 34K of execution is the lever, 1:1 | both | idea 1 + 705; ideas 1 + 3 + up to 3,217 | none | low | rgas |
 | 3 | **One claim on `Q`** (no committed `P`, `d_push` from `P_v`, `q` below `4N`, 64 slots): one claim and `s` fewer | rec | −5,096 alone; with 1: **50,552–53,769 (−20.9% to −25.6%)** | `Q`'s stack `2^30` (64 slots, 15 nonzero): its hashing ×4, +1–1.5 s | **high**: the 32-slot layout is unsound (§2.2); the 64-slot one needs a lemma | rgas |
 | 4 | **Full-domain v5z** (the superseded algebra with v5z's masks and padding rows): 4 revealed values instead of 6 | memb | **37,312 → 34,240 (−3,072, −8.2%)** = this family's floor but 64 | `T` with its kernel masks at `2^29` (data on 40 lanes > 32): prover +50–70% | medium (ZK lemmas to redo) | mgas (decide with mprov) |
-| 5 | **Find the PCS frame by a scan** (no index byte): `FRAMEPARAM` over the frames, execution nearly free while the floor binds | both | −64 each | none | low | mgas, rgas |
+| 5 | **Find the PCS frame by a scan** (no index byte; reverted: one proof a transaction, `fscan.md`): `FRAMEPARAM` over the frames, execution nearly free while the floor binds | both | −64 each | none | low | mgas, rgas |
 
 Alternatives modelled and ranked below them: a π3 wrapper of π2 in the membership's bit gates (−10,824, a whole new
 layer and three more claims), rows of 4 in π2 (−13,559, π2 about 4×), π2 itself in bit gates (−25,064, the recursion

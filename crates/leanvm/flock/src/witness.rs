@@ -1,6 +1,7 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/flock/src/witness.rs,
 // without the bit and adder helpers of upstream's block, which is left out (src/lib.rs). Its tables are written by
-// streaming stores into memory not yet initialized, on leanVM 5b22238c's `primitives`.
+// streaming stores into memory not yet initialized, on leanVM 5b22238c's `primitives`; `a` and `b` may be left out
+// (`with_ab`: the zerocheck makes them from `z`).
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-prover), MIT OR Apache-2.0.
 //! Bit-packing and the witness driver for the block R1CS modules (`keccak`).
@@ -45,6 +46,7 @@ pub(crate) fn drive_witness_packed_and_lincheck<S: Sync, F>(
     n_blocks_log: usize,
     k_log: usize,
     with_stripe: bool,
+    with_ab: bool,
     per_block: F,
 ) -> (Vec<u64>, Vec<u64>, Vec<u64>, Vec<u8>)
 where
@@ -68,7 +70,11 @@ where
     // Group `g` writes chunk `g` of every table in full below.
     let group_words = group_blocks * u64_per_block;
     let scratch_words = 8 * u64_per_block;
-    let [mut z, mut a, mut b] = [(); 3].map(|()| primitives::uninit_vec::<u64>(total_words));
+    // Without `a`, `b` (`with_ab` false), empty ones: the zerocheck derives them from `z` where it reads them
+    // (`keccak::derive_ab`). [Changed here.]
+    let ab_words = if with_ab { total_words } else { 0 };
+    let mut z = primitives::uninit_vec::<u64>(total_words);
+    let [mut a, mut b] = [(); 2].map(|()| primitives::uninit_vec::<u64>(ab_words));
     // Without the stripe (`with_stripe` false), an empty one: [`lincheck_stripe`] makes it later from `z`.
     let mut z_lincheck = primitives::uninit_vec::<u8>(if with_stripe { n_groups * k } else { 0 });
     let [z_at, a_at, b_at] = [&mut z, &mut a, &mut b].map(|t| parallel::SendPtr(t.as_mut_ptr().cast::<u64>()));
@@ -120,8 +126,10 @@ where
             // of the stripes: `n_groups` chunks each), once, and all four tables live until the dispatch returns.
             unsafe {
                 stream.copy_uninit(z_at.add(g * group_words), &z_grp[..group_words]);
-                stream.copy_uninit(a_at.add(g * group_words), &a_grp[..group_words]);
-                stream.copy_uninit(b_at.add(g * group_words), &b_grp[..group_words]);
+                if with_ab {
+                    stream.copy_uninit(a_at.add(g * group_words), &a_grp[..group_words]);
+                    stream.copy_uninit(b_at.add(g * group_words), &b_grp[..group_words]);
+                }
                 if with_stripe {
                     stream.copy_uninit(stripe_at.add(g * k), stripe);
                 }

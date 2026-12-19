@@ -215,3 +215,82 @@ The Lean compiler also asserts a few things the Rust takes for granted:
 - a region registered twice agrees with itself (a `debug_assert` in the Rust);
 - `regionOf` takes the first covering block, as RecPiop does, where the Rust's `row_regions` takes the last. The two
   agree on disjoint blocks, which `check_shape` requires.
+
+## D8t's Keccak-f and sponge (`RecCircuit/D8t.lean`, `D8Build.lean`, `D8Check.lean`, `D8Sponge.lean`; night branch)
+
+D8t (`crates/leanvm/rec/src/circuit/keccak8.rs`, `docs/night/rd8t.md`) in the same three layers as D16v, for rows of 8:
+
+- **The rows' constraints** (`D8t.lean`): `D8Rel`, the formulas (`D8.thetaRoles`, `chiRoles`, `dRoles`, evaluated) and the
+  wiring the copy argument gives; `d8_keccakF` (constraints give Keccak-f), `d8_complete`, `d8t_correct` (iff),
+  `bIn_of_scatter`, `d8_positions_full/_digest`.
+- **The builder** (`D8Build.lean`): `permute8` is `D8::permute` and `keccak256Lanes8` the sponge over it, in the builder's
+  monad (`Layout`'s `Keccak8T`, `keccaks8`).
+- **The checker and its soundness** (`D8Check.lean`, `D8Sponge.lean`): `keccakOk8`, `spongeOk8`; `keccak_rel8` derives
+  `D8Rel` (every field, the wiring included) from the gates read in the final view; `keccak_out8`, `sponge_out8`,
+  `sponge_digest8`, `sponges_sound8`: a checked sponge over D8t computes Keccak-256 bit by bit.
+- **Run**: `lake env lean --run ../RecCircuit/RecCircuitTest/D8Run.lean` (from `formal/EndToEnd`) runs the builder and
+  `finish` (the invariants), the checks, the counts (122,880 / 121,344 positions) and a tampered trace; with `dump N
+  LANES` it prints a sponge's circuit, which equals `crates/leanvm/rec/tests/lean_d8_circuit.rs`'s Rust circuit byte
+  for byte (σ's hash included) at 256, 1096 and 2304 message bits.
+
+## The compiler in rows of 8 (the interface `RecCompose` can consume)
+
+`Recorded` has a field `logWidth : ℕ := 4` and `ofRG g rootsAt iv hashed (logWidth := 4)`; `compile` and `compileRaw` run the
+transcription at `r.logWidth` (3: D8t, rows of 8; 4: D16v, rows of 16; any other value is rejected). D8t's compile
+differs from D16v's in: `initD8` for `initD16`; the sponge over `permute8`; the packer's windows of 7 bits and a top
+window of 3 (`pack-top3`, `winTop`: `Ctx.win`, `Ctx.tb`); `E` units without the forwarded regions (nine roles do not fit),
+the slot operand's limbs copied by `Arith`'s own `copy` units (`St.arithCopy`) and ended at an ended unit (`arithOk`
+accepts a limb or a `copy` unit's copy of it: `Ctx.limbSame`). Ports, bits, copies and XOR units are width-generic.
+
+**What is exported** (all axioms standard; the statements are those of D16v with the circuit's width a parameter):
+
+```lean
+-- the recorded input and the compiler, width a parameter (default 4: every existing statement is the D16v one)
+def ofRG (g : RecGraph.Graph) (rootsAt : List ℕ) (iv : List UInt8) (hashed : List ℕ := []) (logWidth : ℕ := 4) : Recorded
+theorem Compiled.checked_of_compile {r : Recorded} {c : Compiled} (h : compile r = .ok c) : c.Checked r
+-- `Checked.sizes` now reads: c.circuit.logWidth = r.logWidth ∧ (r.logWidth = 3 ∨ r.logWidth = 4) ∧ c.circuit.logWidth ≤ c.circuit.logN
+-- (it said `c.circuit.logWidth = 4`); `Checked` has the new field `keccak8` and `sponge` is `spongeOk ∨ spongeOk8`.
+theorem Compiled.compile_sound_end {lw : ℕ} (hc : compile (ofRG g rootsAt iv hashed lw) = .ok c) {pub : ℕ → List F192}
+    {w : ℕ → K} (hw : c.circuit.toPiop.Satisfies pub (emb w)) : EndStatement g rootsAt iv hashed c w lw
+-- also generic in `lw`: compile_sound_{element,element_end,zero,zero_rg,zero_end,zero_const,statement,root,calls,callInputs},
+-- claimHash_port, compile_hashed, expandSound, EndStatement (its last argument `lw := 4`)
+```
+
+Where `RecCompose` reads width 4 (`viewOf_logW`, `Facts.logW`, `cc_logRow`, `bits_rho`, ...), it needs `c.circuit.logWidth =
+r.logWidth` (`Checked.sizes`) and `r.logWidth = 3`: π2's PIOP then has 8 fold values (`logW = 3`). `RecCompose` and
+`RecGraphKeccak` build unchanged at the default width (checked).
+
+**Run**: `lake build rec-circuit-d8 && .lake/build/bin/rec-circuit-d8 3` (from `formal/EndToEnd`) compiles and checks
+`RecGraphKeccak.Emitted.graph` (π1-rec4, its three claims hashed) in rows of 8; `... 4` is D16v. Measured (h5, 2026-12-19, every check
+passing, π2v8: the `one` region and packed constants): rows of 16 12 min 55 s (10,617,048 values, 15 regions, 30 blocks, `log_n`
+24); rows of 8 16 min 42 s (14,435,961 values, 13 regions, 22 blocks, `log_n` 24: it fits `2^24`).
+
+**Caveat**: the Lean compiler states version 1 (four-limb ports, Keccak-256 payloads); D8t's version here is that
+compiler with the D8t gadgets, not the deployed leanPCS circuit (`k4` rows, fused XORs, five-limb ports, `K320`), so its
+circuit is not byte-compared with the Rust's (the Keccak-256 sponge over D8t is: `lean_d8_circuit.rs`).
+
+## π2v8: D8t without a setup constant (ι from cell 7, the `one` region, `Poly.constant`)
+
+`docs/night/rgas2.md`: no `κ`; D8t's circuit is constant-free in the setup's sense. In Lean (`D8Roles`, `D8t`, `D8Build`,
+`D8Check`, `Check`, `Spec`, `Piop`):
+
+- **`Poly` has a constant term** (`Poly.constant : K := 0`; `Poly.eval` starts from it, `Rust`'s `Poly::eval`). The `one`
+  region's every role is `onePoly = ⟨[], [], 1⟩` (`Builder.onePoly`), D8t's only nonzero constant. The PIOP side reads a
+  formula's constant as part of `κ`: `Circuit.toPiop.kappa i = κ_i + (formulaAt i).constant` (`RecPiop.Poly2` has no constant
+  term; `toPiop_push` is proved with it). **In rows of 16 nothing changes**: `Checked.constFree` (a new check: no region
+  has a constant when `logWidth = 4`) gives `toPiop_kappa_of_constFree` (`κ` is the circuit's). Two proofs in `RecCompose`
+  needed it and were patched (`Valid.lean` `kappa_expr`: a nonzero constant is an expression slot; `Real.lean`
+  `pi2SetupColumns_of_real`: constant-free at width 4); `RecCompose` and `RecGraphKeccak` build.
+- **The gadget**: Χ role 0 is `chiIota = χ_0 + c_7`; cell 7 pulls a one (the `one` region's slot, `Builder.fresh 1` in rows
+  of 8: `oneRow`, `reserveOnes`, `closeOnes`) where `RC_j[z]` is set at plane 0, else the row's own role-6 push (0).
+  `D8Rel` has `iota7 : X j y z 7 = if y = 0 then rcBit j z else 0` and `chi` adds `X j y z 7` at `x = 0`; `d8_keccakF`,
+  `d8_complete`, `d8t_correct`, `keccak_rel8` (from the gates: the `one` slot's gate is `onePoly`, the spare's `sparePoly`),
+  `keccak_out8`, `sponge_*8` are re-proved for it (axioms standard). `constOk v 1` accepts a `one` slot.
+- **Run and vector**: `D8Run` (the builder, `finish`, the checks) and `lean_d8_circuit.rs` (`C<hex>` after a formula whose
+  constant is nonzero, `sponge.close_fused`): the Lean circuit is byte-equal to the Rust's for sponges of 256, 1096 and 2304
+  bits.
+- **`K` constants from ones** (`compile::konst`): in rows of 8 `Compile.konst` makes a constant `c ∉ {0, 1}` as the packing of
+  ones at its set bits (`Check.packedOnes`; `nodeOk`'s `.const` accepts it; `Nodes.packedOnes_word`: it is the word
+  `F64.ofU64 c`). `compile` closes the `one` region (`closeOnes`) before `finish`.
+- **Not done**: the Lean compiler is version 1 (see the caveat above: four-limb ports, Keccak-256 payloads, no `k4`/fused
+  XOR rows, no shared `K320`), so the whole circuit is not byte-compared with the Rust's; only the Keccak-256 sponge is.

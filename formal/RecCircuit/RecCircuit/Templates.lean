@@ -23,14 +23,42 @@ namespace Builder
 /-! ## Constants (`keccak::Constants`) -/
 
 /-- A spare role: an expression slot pushing 0, which a constant may take (`κ`) or which stays dead. -/
-def spare : Formula := .expr ⟨[], []⟩
+def spare : Formula := .expr ⟨[], [], 0⟩
 
 /-- Offer a spare role. -/
 def offer (row role : ℕ) : BM Unit := modify fun s => { s with spare := s.spare.push (row, role) }
 
-/-- A new value of word `k` (`Constants::fresh`): a spare slot, else a role of the `const` region's rows. -/
+/-- The `one` region's formula at every role (π2v8: no setup constant): the constant 1. -/
+def onePoly : Poly := ⟨[], [], 1⟩
+
+/-- A row of the `one` region, its every slot made (`Constants::one_row`; in rows of 8 only). -/
+def oneRow : BM Unit := do
+  let w ← width
+  let r ← region "one" (Array.replicate w (.expr onePoly))
+  let row ← row r
+  modify fun s => { s with oneRows := s.oneRows + 1 }
+  let mut made : Array Val := #[]
+  for role in [0:w] do made := made.push (← produce row role)
+  modify fun s => { s with ones := s.ones ++ made.reverse }
+
+/-- At least `n` ones made and not handed out (`Constants::reserve_ones`). -/
+def reserveOnes (n : ℕ) : BM Unit := do
+  while (← get).ones.size < n do oneRow
+
+/-- The `one` region's rows filled to a power of two (`Constants::close`). -/
+def closeOnes : BM Unit := do
+  if (← get).oneRows > 0 then
+    while !((← get).oneRows &&& ((← get).oneRows - 1) == 0) do oneRow
+
+/-- A new value of word `k` (`Constants::fresh`): in rows of 8, a one is a slot of the `one` region; any other word a
+spare slot, else a role of the `const` region's rows (`κ`). -/
 def fresh (k : K) : BM Val := do
   modify fun s => { s with constMade := s.constMade + 1 }
+  if k == 1 && (← width) == 8 then
+    if (← get).ones.isEmpty then oneRow
+    let s ← get
+    modify fun s => { s with ones := s.ones.pop }
+    return s.ones.back!
   let s ← get
   let (row, role) ← match s.spare.back? with
     | some slot =>
@@ -339,40 +367,40 @@ def copy (v : Val) : BM Val := do
 
 /-! ## Packings (`units::Packer`) -/
 
-def TOP : ℕ := 4
-def WINDOW : ℕ := 15
-
-/-- `pack`'s accumulator slot at `base + 15`: `acc·x^15 + Σ_(i<15) c_(base+i) x^i`. -/
-def packPoly (base : ℕ) : Poly := Id.run do
-  let mut p := (PolyBuilder.mk []).linear (base + 15) ((1 : UInt64) <<< 15)
-  for i in [0:15] do
+/-- `pack`'s accumulator slot at `base + win`: `acc·x^win + Σ_(i<win) c_(base+i) x^i` (`units::Packer::new`). -/
+def packPoly (base win : ℕ) : Poly := Id.run do
+  let mut p := (PolyBuilder.mk []).linear (base + win) ((1 : UInt64) <<< win.toUInt64)
+  for i in [0:win] do
     p := p.addLinear (base + i) (1 <<< i.toUInt64)
   return p.build
 
-/-- `pack-top4`'s slot at `base + 4`: `Σ_(i<4) c_(base+i) x^i`. -/
-def topPoly (base : ℕ) : Poly := Id.run do
+/-- `pack-top`'s slot at `base + tb`: `Σ_(i<tb) c_(base+i) x^i`. -/
+def topPoly (base tb : ℕ) : Poly := Id.run do
   let mut p := PolyBuilder.mk []
-  for i in [0:4] do
+  for i in [0:tb] do
     p := p.addLinear (base + i) (1 <<< i.toUInt64)
   return p.build
 
 def packRoles (w : ℕ) : Array Formula := Id.run do
+  let (win, _) := winTop w
   let mut r := forwards w
-  for u in [0:w / 16] do
-    r := r.set! (16 * u + 15) (.expr (packPoly (16 * u)))
+  for u in [0:w / (win + 1)] do
+    r := r.set! ((win + 1) * u + win) (.expr (packPoly ((win + 1) * u) win))
   return r
 
 def topRoles (w : ℕ) : Array Formula := Id.run do
+  let (_, tb) := winTop w
   let mut r := forwards w
-  for u in [0:w / 5] do
-    r := r.set! (5 * u + 4) (.expr (topPoly (5 * u)))
+  for u in [0:w / (tb + 1)] do
+    r := r.set! ((tb + 1) * u + tb) (.expr (topPoly ((tb + 1) * u) tb))
   return r
 
 def initPacker : BM Unit := do
   let w ← width
+  let (win, tb) := winTop w
   let next ← region "pack" (packRoles w)
-  let top ← region "pack-top4" (topRoles w)
-  modify fun s => { s with packTop := Units.new top 5 (w / 5), packNext := Units.new next 16 (w / 16) }
+  let top ← region s!"pack-top{tb}" (topRoles w)
+  modify fun s => { s with packTop := Units.new top (tb + 1) (w / (tb + 1)), packNext := Units.new next (win + 1) (w / (win + 1)) }
 
 /-- `Σ b x^e` over `(e, b)`, exponents distinct and below 64 (`Packer::pack`); its trace is pushed to `packs`. -/
 def pack (bits : List (ℕ × Val)) : BM Val := do
@@ -381,6 +409,7 @@ def pack (bits : List (ℕ × Val)) : BM Val := do
   for (e, v) in bits do
     need (e < 64 && (at_.getD e none).isNone) "distinct exponents below 64"
     at_ := at_.set! e (some v)
+  let (WINDOW, TOP) := winTop (← width)
   let topE := bits.foldl (fun m t => max m t.1) 0
   let tTop := topE / WINDOW
   let topK := topE - WINDOW * tTop + 1
@@ -411,13 +440,13 @@ def pack (bits : List (ℕ × Val)) : BM Val := do
           let (u, r, base) ← (← get).packNext.next
           modify fun s => { s with packNext := u }
           let z ← fresh 0
-          place r (base + 15) z
-          pure (r, base, base + 15, some z)
+          place r (base + WINDOW) z
+          pure (r, base, base + WINDOW, some z)
       | some prev => do
         let (u, r, base) ← (← get).packNext.next
         modify fun s => { s with packNext := u }
-        place r (base + 15) prev
-        pure (r, base, base + 15, some prev)
+        place r (base + WINDOW) prev
+        pure (r, base, base + WINDOW, some prev)
     for i in [0:cells.size] do
       place r (base + i) (cells.getD i 0)
     let out ← produce r accRole
@@ -469,28 +498,50 @@ def forwardedRoles (op : Op) (w : ℕ) : Array Formula := Id.run do
       r := r.set! (9 * u + 6 + l) (.expr (ps.getD l default))
   return r
 
+/-- `Arith::new`: the ended regions, the forwarded ones in rows of 16 or more (nine roles do not fit rows of 8: there
+the slot operand's limbs are copied, by the `copy` region's units of `Arith`'s own, and end at an ended unit). -/
 def initArith : BM Unit := do
   let w ← width
   let em ← region "e-mul" (endedRoles .mul w)
   let ea ← region "e-add" (endedRoles .add w)
-  let fm ← region "e-mul-fwd" (forwardedRoles .mul w)
-  let fa ← region "e-add-fwd" (forwardedRoles .add w)
-  modify fun s => { s with
-    ended := #[Units.new em 6 (w / 6), Units.new ea 6 (w / 6)]
-    forwarded := #[Units.new fm 9 (w / 9), Units.new fa 9 (w / 9)] }
+  modify fun s => { s with ended := #[Units.new em 6 (w / 6), Units.new ea 6 (w / 6)] }
+  if w ≥ 9 then
+    let fm ← region "e-mul-fwd" (forwardedRoles .mul w)
+    let fa ← region "e-add-fwd" (forwardedRoles .add w)
+    modify fun s => { s with forwarded := #[Units.new fm 9 (w / 9), Units.new fa 9 (w / 9)] }
+  else
+    let r ← region "copy" (copyRoles w)
+    modify fun s => { s with arithCopy := some (Units.new r 2 (w / 2)) }
 
 def opIndex : Op → ℕ
   | .mul => 0
   | .add => 1
   | .square => 2
 
-/-- `op(a, b)` (`b` ignored for a square, which is `a·a`); with `endA`, `a`'s limbs end here (`Arith::op`). -/
+/-- `op(a, b)` (`b` ignored for a square, which is `a·a`); with `endA`, `a`'s limbs end here (`Arith::op`). In rows of 8,
+`a`'s limbs are first copied and the copies end at the unit. -/
 def arith (op : Op) (a b : Array Val) (endA : Bool) : BM (Array Val) := do
   modify fun s => { s with arithCounts := s.arithCounts.modify (opIndex op) fun c => c.modify (if endA then 0 else 1) (· + 1) }
   let (k, b) := match op with
     | .mul => (0, b)
     | .square => (0, a)
     | .add => (1, b)
+  let mut a := a
+  let mut endA := endA
+  match (← get).arithCopy with
+  | some units =>
+    if !endA then
+      let mut cs : Array Val := #[]
+      let mut u := units
+      for l in [0:3] do
+        let (u', r, base) ← u.next
+        u := u'
+        place r (base + 1) (a.getD l 0)
+        cs := cs.push (← produce r base)
+      modify fun s => { s with arithCopy := some u }
+      a := cs
+      endA := true
+  | none => pure ()
   let s ← get
   let (u, slots) := if endA then (s.ended.getD k default, 0) else (s.forwarded.getD k default, 6)
   let (u, r, base) ← u.next

@@ -21,7 +21,8 @@ namespace Compiled
 structure Checked (c : Compiled) (r : Recorded) : Prop where
   view : c.ctx.viewOk = true
   keccak : ∀ t ∈ c.st.keccaks, c.ctx.keccakOk t = true
-  sponge : ∀ s ∈ c.st.sponges, c.ctx.spongeOk c.st.keccaks s = true
+  keccak8 : ∀ t ∈ c.st.keccaks8, c.ctx.keccakOk8 t = true
+  sponge : ∀ s ∈ c.st.sponges, c.ctx.spongeOk c.st.keccaks s = true ∨ c.ctx.spongeOk8 c.st.keccaks8 s = true
   pack : ∀ p ∈ c.st.packs, c.ctx.packOk p = true
   bits : c.bitsOk c.ctx = true
   statement : c.statementOk c.packOf = true
@@ -35,7 +36,10 @@ structure Checked (c : Compiled) (r : Recorded) : Prop where
   claims : c.claimsOk c.ctx r c.packOf = true
   zeroConst : c.zeroConstOk r = true
   sizes : c.live.size = c.nodes.size ∧ c.limbs.size = c.nodes.size ∧ c.digests.size = c.nodes.size ∧
-    c.bitSelf.size = 8 * r.graph.streamLen ∧ c.circuit.logWidth = 4 ∧ c.circuit.logWidth ≤ c.circuit.logN
+    c.bitSelf.size = 8 * r.graph.streamLen ∧ c.circuit.logWidth = r.logWidth ∧ (r.logWidth = 3 ∨ r.logWidth = 4) ∧
+    c.circuit.logWidth ≤ c.circuit.logN
+  /-- No formula has a constant term in rows of 16. -/
+  constFree : r.logWidth = 4 → ∀ reg ∈ c.circuit.regions, ∀ f ∈ reg.roles, f.constant = 0
   /-- The completeness checks (`Complete.lean`). -/
   cSlots : c.completeSlots = true
   cValues : c.completeValues = true
@@ -61,16 +65,23 @@ theorem checked_of_compile {r : Recorded} {c : Compiled} (h : compile r = .ok c)
         rw [hfind] at this; simp at this
       have g := fun (name : String) (b : Bool) (hm : (name, b) ∈ c.checks r) => hall _ hm
       simp only [checks, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hall
-      obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h11', h11'', hcl, h13, hc1, hc2, hc3, hc4, h12⟩ := hall
-      simp only [Array.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h2 h3 h4 h12
-      refine ⟨h1, ?_, ?_, ?_, h5, h6, h7, h8, h9, ?_, h11, h11', h11'', hcl, h13, ?_, hc1, hc2, hc3, hc4⟩
-      · intro t ht; obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp ht; exact h2 i hi
+      obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h11', h11'', hcl, h13, hc1, hc2, hc3, hc4, h12, hcf⟩ := hall
+      simp only [Array.all_eq_true, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h2 h3 h4 h12 hcf
+      refine ⟨h1, ?_, ?_, ?_, ?_, h5, h6, h7, h8, h9, ?_, h11, h11', h11'', hcl, h13, ?_, ?_, hc1, hc2, hc3, hc4⟩
+      · intro t ht; obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp ht; exact h2.1 i hi
+      · intro t ht; obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp ht; exact h2.2 i hi
       · intro t ht; obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp ht; exact h3 i hi
       · intro t ht; obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp ht; exact h4 i hi
       · intro id hid hl
         have := allBelow_spec h10 id hid
         simpa [hl] using this
-      · exact ⟨h12.1.1.1.1.1, h12.1.1.1.1.2, h12.1.1.1.2, h12.1.1.2, h12.1.2, h12.2⟩
+      · exact ⟨h12.1.1.1.1.1.1, h12.1.1.1.1.1.2, h12.1.1.1.1.2, h12.1.1.1.2, h12.1.1.2, h12.1.2, h12.2⟩
+      · intro h4 reg hreg f hf
+        rcases hcf with h3 | h
+        · omega
+        · obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp hreg
+          obtain ⟨j, hj, rfl⟩ := Array.mem_iff_getElem.mp hf
+          exact h i hi j hj
 
 theorem Checked.good {r : Recorded} {c : Compiled} (h : c.Checked r) {w : ℕ → K} (hw : c.circuit.Satisfied w) :
     c.ctx.Good w := ⟨h.view, rfl, hw⟩

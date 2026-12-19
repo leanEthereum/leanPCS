@@ -8,6 +8,7 @@ members = [
     "crates/membership/*",
     "crates/leanvm/*",
     "crates/whir",
+    "crates/prover_alloc",
 ]
 resolver = "3"
 
@@ -45,6 +46,7 @@ evm_link = { path = "crates/evm_link" }
 whir = { path = "crates/whir" }
 flock = { path = "crates/leanvm/flock" }
 pcs_claim = { path = "crates/pcs_claim" }
+prover_alloc = { path = "crates/prover_alloc" }
 quotient = { path = "crates/membership/quotient" }
 leanvm_statement = { path = "crates/leanvm/statement" }
 leanvm_univariate = { path = "crates/leanvm/univariate" }

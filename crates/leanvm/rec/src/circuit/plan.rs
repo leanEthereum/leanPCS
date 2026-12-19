@@ -11,7 +11,7 @@
 //!    (`primitives::hash::keccak_f`) where its first output was made. The Keccak-256 chain is so computed first, at
 //!    the cost of its native permutations (116 at the reference shape).
 //! 2. **The permutations' words** (in parallel): every permutation's rows are one *template*'s (checked when the
-//!    plan is made: the same local program on its inputs, its *leaves*: D16v has one template), a program on bits
+//!    plan is made: the same local program on its inputs, its *leaves*: one template a last round's planes made), a program on bits
 //!    (coefficients 1, `κ` bits) that the plan compiles and runs on 64 permutations at once, bit `b` of a word
 //!    permutation `b`'s.
 //! 3. **The witness** (in parallel, a final row a task): each position's word, from the template (a permutation's
@@ -302,7 +302,14 @@ impl WitnessPlan {
         let values = it.producer.len();
         let formula = |p: usize| -> &Formula { &it.roles[it.row_region[p / w] as usize][p % w] };
         let reads_of = |p: usize| -> &[u8] { &it.role_reads[it.row_region[p / w] as usize][p % w] };
-        let kappa = |p: usize| it.kappa.get(&(p as u32)).copied().unwrap_or(K(0));
+        // A push's constant: the setup's `κ` plus its formula's constant term (the `one` region's).
+        let kappa = |p: usize| {
+            let k = it.kappa.get(&(p as u32)).copied().unwrap_or(K(0));
+            match formula(p) {
+                Formula::Expr(poly) => k + poly.constant,
+                _ => k,
+            }
+        };
 
         let given: HashMap<u32, Given> = trace.given.iter().copied().collect();
         assert_eq!(given.len(), it.given.len(), "every given word has a source");
@@ -666,7 +673,7 @@ impl WitnessPlan {
         }
     }
 
-    /// How many permutation templates the plan holds (one for D16v).
+    /// How many permutation templates the plan holds (one for each last round's planes made).
     pub fn templates(&self) -> usize {
         self.templates.len()
     }
@@ -806,6 +813,7 @@ impl WitnessPlan {
             }
         };
         let witness = match self.log_width {
+            3 => self.fill::<8, T>(&locals, &read, &to),
             4 => self.fill::<16, T>(&locals, &read, &to),
             5 => self.fill::<32, T>(&locals, &read, &to),
             l => panic!("rows of 2^{l}"),

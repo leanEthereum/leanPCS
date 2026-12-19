@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The recursion end to end, from a Keccak VM trace (leanVM 9d50c92a3, `crates/leanvm/univariate/src/prover/
 //! dump_keccak`) to π2's proof and openings, timed: π1-rec4's proof (with its three openings), π2's witness (replayed
-//! on π1's stream from the circuit's witness plan, `circuit::plan`), π2's proof and its four openings. π2 runs on its own
+//! on π1's stream from the circuit's witness plan, `circuit::plan`), π2's proof and its three openings. π2 runs on its own
 //! thread from π1's stream on: its witness is replayed while π1's openings run, then its proof waits for them (overlapping
 //! them was no faster, the machine being busy, `docs/PERF_PROVER.md`, "Rejected").
 //!
@@ -13,8 +13,10 @@
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture`
 //! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s; `PIPELINE_FAST` for the provers keeping their
-//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak, `PIPELINE_MMAP_BIG=<MiB>` for allocations
-//! that large mapped and unmapped directly rather than kept by jemalloc).
+//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): the trees trimmed
+//! below `PIPELINE_TRIM` levels (4), the allocations of at least `PIPELINE_ARENA` MiB (2) from the provers' allocator's first-fit arena (`prover_alloc`), the
+//! π2's openings' codewords from 512 MiB on encoded again (`PIPELINE_LIGERO_MB` for all openings); `PIPELINE_SMAPS` lists the resident mappings
+//! (`docs/night/rmem2.md`).
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;
@@ -41,12 +43,12 @@ use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::prover::{self, Setup, open, prove, verify_openings};
 use leanvm_rec::pi2::verifier::Spec;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_univariate::prover::prove::{Config, prove_streaming};
+use leanvm_univariate::prover::prove::{Config, prove_streaming_with};
 use leanvm_univariate::prover::trace::Trace;
 
 /// At the reference trace (the 128-signature trace whose π1-rec4 proof is `keccak128_rec4.txt`), the leading bytes of
 /// the Keccak-256s of π1's stream, π1's openings, π2's stream and π2's openings (the openings as their `Debug` text).
-const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "d243bd3e", "9f8beb1a"];
+const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "aa63bde2", "62302112"];
 
 fn median(x: &[f64]) -> f64 {
     let mut x = x.to_vec();
@@ -72,13 +74,32 @@ fn trace_to_recursion() {
         // The low-memory provers unless `PIPELINE_FAST` (π1's `C1` codeword and π2's `Q` codeword encoded again for
         // their openings, no stack kept between proofs: `docs/night/rprov.md`).
         let fast = std::env::var_os("PIPELINE_FAST").is_some();
-        // Low memory: the openings' deeper codewords from `PIPELINE_LIGERO_MB` MiB on encoded again (default 1024, as
-        // leanVM's WHIR keeps them).
-        if let Some(mb) = std::env::var("PIPELINE_LIGERO_MB").ok().and_then(|v| v.parse::<usize>().ok()) {
+        // The openings' deeper codewords from `PIPELINE_LIGERO_MB` MiB on encoded again (default 1024, as leanVM's
+        // WHIR keeps them); low memory: π2's openings from 512 MiB on, so that `Q`'s level-1 codeword (805 MB) is not
+        // kept: −0.6 GB at π2's openings (π1's openings are below the run's peak).
+        let ligero_mb = std::env::var("PIPELINE_LIGERO_MB").ok().and_then(|v| v.parse::<usize>().ok());
+        if let Some(mb) = ligero_mb {
             whir::whir::set_lean_ligero_bytes(mb << 20);
         }
+        let pi2_ligero = (ligero_mb.is_none() && !fast).then_some(512usize << 20);
+        // Low memory: the trees' levels below `PIPELINE_TRIM` (default 4) not stored, the openings climbing the
+        // blocks they open from their rows (`whir::merkle::set_trim_levels`; `docs/night/rmem2.md`).
+        let trim: usize = std::env::var("PIPELINE_TRIM").ok().map_or(if fast { 0 } else { 4 }, |v| v.parse().expect("levels"));
+        whir::merkle::set_trim_levels(trim);
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
-        memprof::mmap_big_from_env();
+        // Low memory: the allocations of at least `PIPELINE_ARENA` MiB (default `PROVER_ARENA`'s, 2; 0 for jemalloc's)
+        // from the provers' allocator's arena, first fit from its lowest address, their pages kept
+        // (`prover_alloc`, `docs/night/rmem2.md`).
+        if let Some(mib) = std::env::var("PIPELINE_ARENA").ok().map(|v| v.parse::<usize>().expect("MiB")) {
+            prover_alloc::set_arena(mib);
+        } else if fast {
+            prover_alloc::set_arena(0);
+        }
+        // With `PIPELINE_PURGE`, the freed pages returned after each proof, inside its time (no gain with the arena
+        // and the level-1 codewords encoded again: `docs/night/rmem2.md`).
+        let purge = std::env::var_os("PIPELINE_PURGE").is_some();
+        // With `PIPELINE_LATE_STRIPE`, Flock's lincheck stripe made from `z` after the zerocheck.
+        let late_stripe = std::env::var_os("PIPELINE_LATE_STRIPE").is_some();
         if tracing {
             bench_harness::init_tracing();
         }
@@ -90,10 +111,12 @@ fn trace_to_recursion() {
         let loaded = started.elapsed().as_secs_f64();
         let started = Instant::now();
         let shape = trace.shape();
-        let roots = leanvm_univariate::prover::setup::shape_roots(
+        // π1's setup commitment `F`, made once (its root the contract's), for every proof's opening of it.
+        let pi1_f = leanvm_univariate::prover::setup::SetupCommitment::new(
             &shape,
             &leanvm_univariate::prover::columns::setup_polys(&trace),
         );
+        let roots = pi1_f.roots();
         let config = Config {
             variant: leanvm_rec::PI1,
             low_memory: !fast,
@@ -129,6 +152,7 @@ fn trace_to_recursion() {
         );
 
         memprof::report("the per-circuit setup");
+        println!("RSS after the per-circuit setup {:.2} GB", memprof::rss() as f64 / 1e9);
         println!(
             "memory after the per-circuit setup: live {:.2} GB, peak {:.2} GB",
             memprof::live() as f64 / 1e9,
@@ -184,6 +208,8 @@ fn trace_to_recursion() {
                     let proved = tracing::info_span!("π2: proof")
                         .in_scope(|| prove(circuit, spec, setup, iv, &public_input, &values, &witness));
                     let proving = clock.elapsed().as_secs_f64();
+                    // The witness kept for the first pass's check alone: a prover frees it here (134 MB).
+                    let witness = (pass == 0).then_some(witness);
                     mark("π2's proof");
                     if std::env::var_os("PI2_PROFILE").is_some() {
                         for (name, secs) in &proved.timings {
@@ -192,15 +218,22 @@ fn trace_to_recursion() {
                     }
                     let clock = Instant::now();
                     let stream2 = proved.stream.clone();
+                    // π1's openings are done: the threshold for π2's alone, and back.
+                    if let Some(bytes) = pi2_ligero {
+                        whir::whir::set_lean_ligero_bytes(bytes);
+                    }
                     let (reduced, roots2, openings) =
                         tracing::info_span!("π2: openings").in_scope(|| open(proved, setup));
+                    if pi2_ligero.is_some() {
+                        whir::whir::set_lean_ligero_bytes(1 << 30);
+                    }
                     let opening = clock.elapsed().as_secs_f64();
                     mark("π2's openings");
                     (witness, public2, stream2, reduced, roots2, openings, [replayed, proving, opening])
                 });
                 let mut streamed = 0.0;
                 let (proof, report) = tracing::info_span!("π1-rec4").in_scope(|| {
-                    prove_streaming(&trace, trace.keccak_flock(), &PROGRAM_IV, config, |stream| {
+                    prove_streaming_with(&trace, trace.keccak_flock_with(!late_stripe), &PROGRAM_IV, config, Some(&pi1_f), |stream| {
                         streamed = started.elapsed().as_secs_f64();
                         mark("π1's proof to its stream");
                         stream_tx.send(stream.to_vec()).expect("π2 waits")
@@ -209,6 +242,9 @@ fn trace_to_recursion() {
                 });
                 let pi1_done = started.elapsed().as_secs_f64();
                 if std::env::var_os("PIPELINE_NOTES").is_some() {
+                    for (phase, secs) in &report.phases {
+                        eprintln!("    π1 phase: {secs:7.3} s  {phase}");
+                    }
                     for note in &report.notes {
                         eprintln!("    π1: {note}");
                     }
@@ -218,9 +254,9 @@ fn trace_to_recursion() {
                 let _ = done_tx.send(());
                 (proof, streamed, pi1_done, prover2.join().expect("no panic"))
             });
-            // With `PIPELINE_PURGE`, jemalloc's freed pages returned after each proof, inside its time.
-            if std::env::var_os("PIPELINE_PURGE").is_some() {
-                allocator::release();
+            // With `purge`, the freed pages returned after each proof, inside its time.
+            if purge {
+                prover_alloc::release();
             }
             let total = started.elapsed().as_secs_f64();
             if pass == 0 || pass == repeat {
@@ -232,6 +268,12 @@ fn trace_to_recursion() {
                         *rss as f64 / 1e9
                     );
                 }
+                let (arena_live, arena_touched) = memprof::arena_stats();
+                println!(
+                    "memory, pass {pass}: arena {arena_live:.2} GB handed out, {arena_touched:.2} GB written extent; RSS {:.2} GB, live {:.2} GB",
+                    memprof::rss() as f64 / 1e9,
+                    memprof::live() as f64 / 1e9
+                );
             }
 
             let (witness, public2, stream, reduced, roots2, openings, [replayed, proving, opening]) = out2;
@@ -260,7 +302,8 @@ fn trace_to_recursion() {
                     "the circuit is the cached one"
                 );
                 assert!(
-                    witness == adapt::witness(&compiled.finished.witness) && public2 == compiled.public,
+                    witness.as_ref().expect("the first pass's witness") == &adapt::witness(&compiled.finished.witness)
+                        && public2 == compiled.public,
                     "the replayed witness is the compiler's"
                 );
             }
@@ -289,7 +332,7 @@ fn trace_to_recursion() {
                     "peak RSS {:.2} GB up to the first pass and its checks",
                     bench_harness::peak_rss_bytes() as f64 / 1e9
                 );
-                allocator::release();
+                prover_alloc::release();
                 let _ = std::fs::write("/proc/self/clear_refs", "5");
                 continue;
             }
@@ -330,5 +373,23 @@ fn trace_to_recursion() {
             }
         }
         println!("peak RSS {:.2} GB (the warm passes)", memprof::hwm() as f64 / 1e9);
+        // With `PIPELINE_SMAPS`, the mappings holding the most resident memory now.
+        if std::env::var_os("PIPELINE_SMAPS").is_some() {
+            let smaps = std::fs::read_to_string("/proc/self/smaps").unwrap_or_default();
+            let mut maps: Vec<(usize, String)> = vec![];
+            let mut head = String::new();
+            for line in smaps.lines() {
+                if line.split_whitespace().next().is_some_and(|w| w.contains('-') && !w.ends_with(':')) {
+                    head = line.to_string();
+                } else if let Some(kb) = line.strip_prefix("Rss:") {
+                    let kb: usize = kb.trim().trim_end_matches(" kB").trim().parse().unwrap_or(0);
+                    maps.push((kb, head.clone()));
+                }
+            }
+            maps.sort_by(|a, b| b.0.cmp(&a.0));
+            for (kb, head) in maps.iter().take(12) {
+                println!("smaps: {:8.1} MB  {head}", *kb as f64 / 1e3);
+            }
+        }
     });
 }

@@ -146,6 +146,18 @@ pub struct Proved {
     pub tables: Tables,
 }
 
+/// The membership prover's memory settings, process-wide (night `mmem2`, `docs/night/mmem2.md`), for a binary whose
+/// global allocator is `prover_alloc::ProverAlloc`: the Merkle trees' levels below 4 not stored (the openings climb
+/// the blocks they open from their rows; −0.1 GiB at `T`'s commitment, the same proofs), and `prover_alloc`'s
+/// big-buffer arena off unless `PROVER_ARENA` sets it (this prover's peak is its live set: the arena lowers nothing
+/// here and costs +2–3% on AVX2). [Added here.]
+pub fn set_memory_defaults() {
+    whir::merkle::set_trim_levels(4);
+    if std::env::var_os("PROVER_ARENA").is_none() {
+        prover_alloc::set_arena(0);
+    }
+}
+
 /// Prove `statement` from a witness's `cells` ([`crate::circuit::Circuit::cells`]; the padding rows'
 /// overwritten), with a fresh seed from the operating system.
 pub fn prove(
@@ -267,7 +279,7 @@ pub(crate) fn prove_with_randomness(
     ps.send_root(&witness.root);
     ps.send(witness.ood);
     // W's words, freed, returned to the system: the allocator would keep them resident to the end. [Added here.]
-    allocator::release();
+    prover_alloc::release();
     drop(span);
     let alpha = ps.sample();
 
@@ -326,7 +338,7 @@ pub(crate) fn prove_with_randomness(
         tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords(), &mut arena));
     drop(arena);
     // Returned to the system: the openings' buffers, of other sizes, would fragment it. [Added here.]
-    allocator::release();
+    prover_alloc::release();
     ps.send_root(&table.root);
     ps.send(table.ood);
     drop(span);

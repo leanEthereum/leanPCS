@@ -291,6 +291,34 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
 - **π2's PIOP** (`RecPiop`, π2v4): the copy argument, the identity's claim `I(t) = 0` with `I = D²H + xZDq + x²Z³G +
   xDR` and the layout lemma (`I = 0`, `D(0) ≠ 0` give `H = x h`, `Σ_V h = 0`, `h D + R = 0` on `V_m`), the pushes'
   claim, round-by-round sound (`Rounds.lean`).
+- **π2v7's PIOP** (`RecPiop/{Pole,LZero,LinearCopy,Layout7,Rounds7,Numbers7}`, the night's LC-VP, `docs/night/rlcvp.md`;
+  not yet wired into `RecStatement`/`RecCompose`, which state π2v4): the linear copy argument `Σ_V h = c(α)` with
+  poles at the tags (`LinearCopy`: `residue_zero_iff`, `card_lcOK_le`: `(2N + 2 nP − 1 + Σ d_j)/|F|` over `(α, γ)`;
+  the relation `Satisfies7` = π2v4's plus the holes zero), the layout lemma (`Layout7.lcOK_of_iPoly7`: `I = D²H + xZDA +
+  x²Z³G + xDR = 0` forces `H(0) = 0`, `D h' = R` on `V_m`, `Σ_V h = c` with `h = h' + c L_0`, `L_0 = Z_V/x`, `LZero`;
+  `I` of degree at most `4N + 1`), the rounds (`Rounds7.piop7`: errors `(2N + 2nP − 1 + Σd_j)/|F|`, `(4N + 1)/|F|`,
+  `2^r/|F|`) and the bits (`Numbers7`: leanPCS's lists 157 / 148 / 170, the previous PCS's 153 / 140 / 162).
+  In the recursion's composition: `RecStatement/Lemmas/{Push7,Verify7}` (π2v7's verifier arithmetic: `push_side7`, `cFrac7`,
+  `CoreSpec.run7`, `checks_claims_iff7`, `checks_claims_iff_post27`; `RecPiop/Verifier7` the field algebra `claim7_iff`) and
+  `RecCompose/Pi2V7` (`pi2Bound7`, `pi2Bound7_le_bits`, `pi2_rounds_le7`, `Pi2Facts7`, `Pi2Tables7`, `hbind7_of`,
+  `pi2Piop7_post`, **`pi2Extraction7_of_layers`**), conditional on the Fiat–Shamir layer `Pi2FsLayer7` (not ported:
+  `recSoundnessExperiment2` runs π2v4's verifier).
+  Then the contract and experiment of π2v7 in `RecStatement` (`Verifier7`: the transcript `leanvm-rec-pi2v7`, `α, γ`, `κ', σ'`,
+  `CoreSpec.claims7`; `Security7`: `contract7With` with six claims, `recSoundnessExperiment7`, `RecKnowledgeSoundness27`) and in
+  `RecCompose` (`Pi2Run7`, `CallsPure7`: `declaredClaims7` proved; `Layers7`: `Pi2Layers7`, `pi2Exp7`, `pi2Extraction7_concrete`,
+  **`recKnowledgeSoundness27_final`**: `RecKnowledgeSoundness27 D pi2Bound7` from `Pi2FsLayer7` at the concrete experiment,
+  `Pi2Facts7`, `Pi2Tables7` and `Pi2CircuitAccepts7`). The Fiat–Shamir layer is ported (`Fs*7.lean`, namespace `RecCompose.V7`: `pi2FsLayer7_real_acc`), and the end-to-end reduction
+  (`Reduction7`, `Part27`, `Couplings7`, `End7`, `Final7`): **`RealEnd7.recKnowledgeSoundnessReduction_end_fs7`**:
+  `RecKnowledgeSoundnessReduction7 D pi2Bound7 ∧ pi2Bound7 Q ≤ 2^-64` at `D.Real`, from `Pi2Facts7` (rows of 16, `core`/`terms` =
+  `Spec7.of cc`), `Pi2Tables7` at `V7.Pi2ClaimsHold7 D`, `Pi2CircuitAccepts7` and `GraphsAgreeK4`. Remaining: those three concrete
+  instances for the compiled circuit (as `RealCircuit.lean` does for π2v4), the real deployment's data (`Data.lean` is D16v at π2v4:
+  no π2v7/π2v8 or D8t constants; the end theorem is at `r = 4` because `Fs*7` hardcode D16v's `24`-byte/`2^24`/`16`-fold shapes), the
+  evaluated checks at the new circuit, π2v7's completeness, and the Prop-premise corollaries.
+  **π2v8** (`docs/night/rgas2.md`: π2v7 minus the setup constant `κ`) is covered by the same statements: the circuit has
+  `κ = 0` (or `κ(t)` computed by the verifier from `κ`'s sparse entries, equal to `κP(t)`), the setup commits `σ` alone, and its
+  claim is `σ' = σ(t)` at `t`'s digits with no setup `ρ` round; that implies `Pi2Tables7.claims`'s setup conjunct
+  `κ' + ρσ' = κ(t) + ρσ(t)` (given `κ' = κ(t)`), so `piop7`, `sound_two7` (whose setup case then disappears) and the bound are
+  unchanged; only `Verifier7`'s transcript name, the setup claim's point and value, and the stack variables would change.
 
 ### The recursion's end theorems
 

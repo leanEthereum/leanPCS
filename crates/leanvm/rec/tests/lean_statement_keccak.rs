@@ -1,6 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! π2's circuit as `formal/RecStatement` transcribes it, for the Keccak VM's π1-rec4 (`leanvm_rec::PI1`) at the
-//! 128-signature reference workload (`KECCAK_128`), D16v, π1's three claims hashed in the circuit. Self-contained: the
+//! 128-signature reference workload (`KECCAK_128`), π1's three claims hashed in the circuit (`compile::pi2`: D8t's
+//! rows of 8 since 2026-12-19; the checked-in `Data.lean` and the label [`render`] writes are D16v's until the Lean side
+//! follows). Self-contained: the
 //! renderer ([`render`], the circuit's tables and the instance's constants as Lean data) is here.
 //!
 //! - `keccak_statement_data_is_current` (ignored: it compiles the circuit twice and commits its setup): the checked-in
@@ -164,7 +166,7 @@ fn render(circuit: &Circuit, calls: &[Vec<CallWord>], hashed: &[u32], c: &Consta
         w,
         "{} public terms ({} of them of value zero, in no `Φ`); {} of π1's claims encoded by the contract. Not `σ`, not `κ` (the setup's root and",
         circuit.public.len(),
-        spec.ports - spec.phi.iter().map(|(_, terms)| terms.len()).sum::<usize>(),
+        spec.ports - spec.port_terms.len(),
         calls.len()
     )
     .unwrap();
@@ -349,7 +351,7 @@ fn summary(circuit: &Circuit, calls: &[Vec<CallWord>], c: &Constants) -> String 
         spec.groups.len(),
         circuit.reads.len(),
         circuit.public.len(),
-        spec.ports - spec.phi.iter().map(|(_, terms)| terms.len()).sum::<usize>(),
+        spec.ports - spec.port_terms.len(),
         calls.len(),
         calls.iter().map(Vec::len).collect::<Vec<_>>(),
         circuit.sigma.len(),

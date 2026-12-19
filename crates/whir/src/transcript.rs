@@ -52,9 +52,65 @@ impl TreeHash for Shake320 {
 }
 
 /// Node `i` of level `level` (the leaves level 0) of a tree laid out level by level: its `num_leaves` leaf digests,
-/// then each level up to the root.
+/// then each level up to the root. A trimmed tree (`crate::merkle::set_trim_levels`: its levels `k ..` alone, read
+/// off its length) has no node below level `k`. [Trimmed trees added here.]
 pub fn tree_nodes<D: Copy>(tree: &[D], num_leaves: usize) -> impl Fn(usize, usize) -> D + '_ {
-    move |level, i| tree[2 * num_leaves - ((2 * num_leaves) >> level) + i]
+    let k = crate::merkle::trimmed_levels(tree.len(), num_leaves);
+    let w = num_leaves >> k;
+    move |level, i| {
+        assert!(level >= k, "level {level} of a tree trimmed below level {k}");
+        tree[2 * w - ((2 * w) >> (level - k)) + i]
+    }
+}
+
+/// The nodes below level `k` of the blocks of `2^k` leaves an opening of a trimmed tree reads, climbed from their
+/// leaf digests. [Added here.]
+pub struct LowNodes<D> {
+    k: usize,
+    /// The blocks, ascending.
+    blocks: Vec<usize>,
+    /// Each block's levels `0 .. k`, `2^(k+1) - 2` nodes: its `2^k` leaf digests, then each level up.
+    nodes: Vec<D>,
+}
+
+impl<D: Copy> LowNodes<D> {
+    /// The positions of every leaf of the blocks of `2^k` leaves holding `positions`, ascending.
+    pub fn leaves_of(positions: &[usize], k: usize) -> Vec<usize> {
+        let mut blocks: Vec<usize> = positions.iter().map(|&q| q >> k).collect();
+        blocks.sort_unstable();
+        blocks.dedup();
+        blocks.iter().flat_map(|&b| (b << k)..((b + 1) << k)).collect()
+    }
+
+    /// From the leaf digests of [`Self::leaves_of`]'s positions, in that order, and the hash of two children.
+    pub fn new(k: usize, leaves: &[usize], digests: &[D], pair: impl Fn(&D, &D) -> D) -> Self {
+        assert!(k >= 1 && leaves.len() == digests.len() && leaves.len().is_multiple_of(1 << k));
+        let per = (2usize << k) - 2;
+        let blocks: Vec<usize> = leaves.iter().step_by(1 << k).map(|&q| q >> k).collect();
+        let mut nodes = Vec::with_capacity(blocks.len() * per);
+        for (b, leaf) in digests.chunks_exact(1 << k).enumerate() {
+            debug_assert!((0..1 << k).all(|j| leaves[(b << k) + j] == (blocks[b] << k) + j), "whole blocks");
+            let at = nodes.len();
+            nodes.extend_from_slice(leaf);
+            let (mut start, mut width) = (at, 1usize << k);
+            while width > 2 {
+                for j in 0..width / 2 {
+                    let parent = pair(&nodes[start + 2 * j], &nodes[start + 2 * j + 1]);
+                    nodes.push(parent);
+                }
+                (start, width) = (start + width, width / 2);
+            }
+        }
+        Self { k, blocks, nodes }
+    }
+
+    /// Node `i` of `level < k`.
+    pub fn node(&self, level: usize, i: usize) -> D {
+        assert!(level < self.k);
+        let b = self.blocks.binary_search(&(i >> (self.k - level))).expect("a node of an opened block");
+        let start = (2usize << self.k) - ((2usize << self.k) >> level);
+        self.nodes[b * ((2usize << self.k) - 2) + start + (i & ((1 << (self.k - level)) - 1))]
+    }
 }
 
 /// The sibling positions of the leaves an opening of `positions` sends: those of the distinct positions whose

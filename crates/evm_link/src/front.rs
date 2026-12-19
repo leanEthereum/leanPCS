@@ -95,12 +95,6 @@ pub struct Source<'a, D> {
     /// Bytes of memory the nodes' code uses as scratch, from 0.
     pub scratch: usize,
     pub calldata_len: usize,
-    /// The calldata names no frame: the frame of PCS claims is the transaction's first ([`crate::frame_scan_code`]),
-    /// its index found by the entry and kept in memory at this address.
-    pub frame_scan: Option<usize>,
-    /// With `frame_scan`: the scan is not in `entry` (a contract whose entry may be another call, with no frame) but
-    /// runs just before the claims' checks.
-    pub scan_late: bool,
 }
 
 /// A compiled program, and how often each node is read.
@@ -302,17 +296,7 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
             source.lean_claims.iter().filter_map(fields).all(|k| k < outputs.len()),
             "a claim's fields are outputs"
         );
-        if let (Some(slot), true) = (source.frame_scan, source.scan_late) {
-            compiler.item(Item::Code(
-                [&crate::frame_scan_code()[..], &crate::op::push_usize(slot), &[crate::op::MSTORE]].concat(),
-            ));
-        }
-        let items = if let Some(slot) = source.frame_scan {
-            crate::declared_lean_claims_scanned(slot, &source.lean_claims)
-        } else {
-            crate::declared_lean_claims(source.calldata_len, &source.lean_claims)
-        };
-        items
+        crate::declared_lean_claims(source.calldata_len, &source.lean_claims)
             .into_iter()
             .for_each(|item| compiler.item(item));
     }

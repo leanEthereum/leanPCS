@@ -2,7 +2,7 @@
 //! The Keccak VM's π1-rec4 (`leanvm_rec::PI1`) at the reference shape (128 signatures, `leanvm_rec::REFERENCE`) as a
 //! vector of `formal/RecCircuit`'s differential runner (`RecCircuitTest/Main.lean`): its recorded graph as text (with
 //! the claims π2's circuit hashes, `Circuit::hashed`: as many of `compile::hashed_claims` as fit) and the circuit the
-//! Rust compiler makes of it (D16v), in the format of the runner's vectors: its ports (the claims' hashes `H j` among
+//! Rust compiler makes of it (`compile::pi2`: D8t's rows of 8), in the format of the runner's vectors: its ports (the claims' hashes `H j` among
 //! them), the encoded calls, the hashed claims and the narrow elements. The circuit exercises `layout::pad_counts`'s
 //! look-ahead (at 400 signatures the one-digit greedy made 70).
 //!

@@ -69,6 +69,10 @@ end PolyBuilder
 /-- `W` forwards. -/
 def forwards (w : ℕ) : Array Formula := Array.replicate w .forward
 
+/-- The packer's windows in rows of `w` (`units::windows`): Horner's (`w − 1` bits and the accumulator) and the top
+window's width; rows of 8: 7 and 3, else 15 and 4. -/
+def winTop (w : ℕ) : ℕ × ℕ := if w == 8 then (7, 3) else (15, 4)
+
 /-! ## Traces (what the checker reads) -/
 
 /-- One input bit of a Keccak-256 call (`keccak::Bit`). -/
@@ -88,6 +92,24 @@ structure KeccakT where
   p : Array (Array (Array Val))
   /-- The last round's planes made (`⌈lanes/5⌉`; 5 but for a last block whose caller reads fewer lanes): the other
   planes' outputs in `a 24` are `NONE` (`UNMADE`). -/
+  lastPlanes : ℕ := 5
+  deriving Inhabited
+
+/-- A D8t Keccak-f instance (`keccak8.rs`): its values by round, `24` rounds. `a j` is round `j`'s input (`a 0` the
+permutation's input after its constants, `a 24` its output; index `64·lane + z`), `c j` and `c2 j` round `j`'s column
+sums, pushed at a Θ row's roles 5 and 6 (index `64·x + z`), `d j` its D values (index `64·x + z`), `b j` the Θ rows'
+`b` pushes (index `64·lane + z`, the lane `x + 5y` of the Θ row `(x, z)`'s role `y`; `NONE` for a lane whose Χ row is
+not made, in the last round). -/
+structure Keccak8T where
+  a : Array (Array Val)
+  c : Array (Array Val)
+  c2 : Array (Array Val)
+  d : Array (Array Val)
+  b : Array (Array Val)
+  /-- ι's cell 7 of the Χ rows, by round (index `64·y' + z'`): a one at plane 0 where `RC_j[z']` is 1, else the row's own
+  role-6 push (0). -/
+  io : Array (Array Val)
+  /-- The last round's planes made (`⌈lanes/5⌉`). -/
   lastPlanes : ℕ := 5
   deriving Inhabited
 
@@ -159,6 +181,9 @@ structure St where
   spare : Array (ℕ × ℕ) := #[]
   constMade : ℕ := 0
   constOwnRows : ℕ := 0
+  /-- The `one` region's rows made, and the ones made and not handed out (a stack): D8t (π2v8). -/
+  oneRows : ℕ := 0
+  ones : Array Val := #[]
   -- `Xors`
   xorUnits : Units := default
   -- `D16`
@@ -169,6 +194,11 @@ structure St where
   pool : Array (ℕ × ℕ) := #[]
   poolHead : ℕ := 0
   permutations : ℕ := 0
+  -- `D8` (`keccak8.rs`): the region indices, and the pool of free D units (a stack).
+  th8 : ℕ := 0
+  chi8 : ℕ := 0
+  d8 : ℕ := 0
+  pool8 : Array (ℕ × ℕ) := #[]
   /-- The last rounds' planes not made (`Sponge::planes_unmade`). -/
   planesUnmade : ℕ := 0
   -- `Copies`
@@ -182,11 +212,14 @@ structure St where
   -- `Arith`
   ended : Array Units := #[]
   forwarded : Array Units := #[]
+  /-- Rows of 8: `Arith`'s own `copy` units (the slot operand's limbs are copied). -/
+  arithCopy : Option Units := none
   arithCounts : Array (Array ℕ) := #[#[0, 0], #[0, 0], #[0, 0]]
   -- `Ports`
   portUnits : Array Units := #[]
   -- Traces
   keccaks : Array KeccakT := #[]
+  keccaks8 : Array Keccak8T := #[]
   sponges : Array SpongeT := #[]
   packs : Array PackT := #[]
   deriving Inhabited

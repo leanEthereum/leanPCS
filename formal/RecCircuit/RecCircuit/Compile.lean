@@ -2,6 +2,7 @@
 -- (`compile` with `D16::new`, `pair_coordinate`, `be_bits`, `le_bits`), `crates/leanvm/rec/src/count.rs` (`live`) and
 -- `crates/leanvm/statement/src/evm/machine.rs` (`root_word`, `element_word`), `transcript.rs` (`cantor_beta1`).
 import RecCircuit.Templates
+import RecCircuit.D8Build
 import RecCircuit.Expand
 
 /-!
@@ -34,6 +35,8 @@ structure Recorded where
   Fiat–Shamir shape: the main line none, π1-rec3 `[0]`, π1-rec4 `[0, 1, 2]`); those past the calls are dropped, as in
   the Rust. -/
   hashed : List ℕ := []
+  /-- The circuit's row width, `2^logWidth`: 4 (D16v), or 3 (D8t: Keccak-f in rows of 8, Horner windows of 7). -/
+  logWidth : ℕ := 4
   deriving Inhabited
 
 /-! ## `RecGraph`'s graphs as the compiler's input -/
@@ -45,9 +48,10 @@ def ofRGWord : RecGraph.Word → Word
 
 /-- **The compiler's input for a `RecGraph` graph**, its roots' offsets, π1's contract IV and the claims π2's circuit
 hashes (`compile::hashed_claims` of π1's Fiat–Shamir shape; none by default, π1-rec3 at `f96a7938`). -/
-def ofRG (g : RecGraph.Graph) (rootsAt : List ℕ) (iv : List UInt8) (hashed : List ℕ := []) : Recorded :=
+def ofRG (g : RecGraph.Graph) (rootsAt : List ℕ) (iv : List UInt8) (hashed : List ℕ := []) (logWidth : ℕ := 4) :
+    Recorded :=
   ⟨⟨g.nodes.map ofRGNode, g.zero, g.nonzero, g.kernels, g.calls.map (·.map ofRGWord), g.streamLen⟩, rootsAt, iv,
-    hashed⟩
+    hashed, logWidth⟩
 
 /-- The bits of a big-endian integer of `nbytes` bytes from byte `first`, as `(exponent, bit)` (`be_bits`). -/
 def beBits {α : Type} (bit : ℕ → α) (first nbytes : ℕ) : List (ℕ × α) :=
@@ -192,6 +196,16 @@ def freeElement (l : Array Val) (id : ℕ) (message : Array Bit) :
   portOf sum .zero
   return (message, (id, bits, packed, sum))
 
+/-- A constant word (`compile::konst`): in rows of 8 (π2v8: no setup constant) a zero or a one is `fresh`, any other word
+the packing of ones at its set bits; in rows of 16, `fresh` (`κ`). -/
+def konst (c : UInt64) : BM Val := do
+  if (← width) == 8 && 1 < c then
+    let mut bits : List (ℕ × Val) := []
+    for e in [0:64] do
+      if c.toNat.testBit e then bits := bits ++ [(e, ← fresh 1)]
+    pack bits
+  else fresh (F64.ofU64 c)
+
 /-- **π2's circuit for `r` in D16v** (`compile(recorded, 4, D16::new, ·)`). -/
 def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := do
   let streamLen := r.graph.streamLen
@@ -205,7 +219,7 @@ def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := 
   let live := RecCircuit.live g outputs
   let hashedClaims := r.hashed.filter (· < callWords.length)
   need (hashedClaims.Pairwise (· < ·)) "the hashed claims increase (Lean compiler's check)"
-  initD16
+  if (← width) == 8 then initD8 else initD16
   initXors
   initBools
   initPacker
@@ -253,7 +267,7 @@ def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := 
       match g.getD id default with
       | .seed =>
         let message := constantBits NAME ++ constantBits r.iv ++ publicCopy.map Bit.v
-        digests := digests.set! id (some (← keccak256 message))
+        digests := digests.set! id (some (← keccak256W message))
       | .hash s f t =>
         let state := (digests.getD s none).getD #[]
         let mut message : Array Bit := state.map Bit.v
@@ -266,7 +280,7 @@ def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := 
               need ((bitSelf.getD k none).isSome) "a hashed bit"
               message := message.push (.v (streamBit k))
         let lanes := lanesOf.getD id 4
-        let out ← keccak256Lanes message lanes
+        let out ← keccak256LanesW message lanes
         digests := digests.set! id (some (out.extract 0 256))
         if lanes > 4 then rates := rates.set! id (some out)
       | _ => pure ()
@@ -292,9 +306,9 @@ def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := 
       let node := g.getD id default
       let res : Option (Array Val × Bool) ← match node with
         | .const c0 c1 c2 => do
-          let a ← fresh (F64.ofU64 c0)
-          let b ← fresh (F64.ofU64 c1)
-          let c ← fresh (F64.ofU64 c2)
+          let a ← konst c0
+          let b ← konst c1
+          let c ← konst c2
           pure (some (#[a, b, c], true))
         | .statement k => do
           let z1 ← fresh 0
@@ -443,7 +457,7 @@ def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := 
           frees := frees.push fr
       | _, _ => throw "a claim's word"
     need (message.size == 8 * (82 + 24 * n)) "the claim's encoding"
-    let digest ← keccak256 message
+    let digest ← keccak256W message
     let db := fun i => digest.getD i 0
     let mut limbs4 : Array Val := #[]
     for l in [0:4] do limbs4 := limbs4.push (← pack (beBits db (8 * l) 8))
@@ -521,6 +535,8 @@ def compileM (r : Recorded) (g : Array Node) (map : Array ℕ) : BM Compiled := 
     | .narrow _ => true
     | _ => false
   modify fun s => { s with calls := circuitCalls, hashed := hashedClaims, narrow := narrow }
+  -- The `one` region's rows filled to a power of two (`Sponge::close_fused`'s `Constants::close`): rows of 8 only.
+  closeOnes
   let (circuit, view) ← finish
   need (circuit.logN ≤ FIT_LOG_N) s!"π2's circuit does not fit 2^{FIT_LOG_N} positions: 2^{circuit.logN}"
   let st ← get
@@ -534,7 +550,8 @@ compiler refuses the graph). -/
 def compileRaw (r : Recorded) : Except String Compiled := do
   if !r.graph.typed then throw "the graph is not well typed"
   let (g, map) ← expand r.graph
-  let (c, _) ← (Builder.compileM r g map).run { logWidth := 4 }
+  if r.logWidth != 3 && r.logWidth != 4 then throw "rows of 8 (D8t) or 16 (D16v) only"
+  let (c, _) ← (Builder.compileM r g map).run { logWidth := r.logWidth }
   return { c with nodes := g, map := map }
 
 end RecCircuit
