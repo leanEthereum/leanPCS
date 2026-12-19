@@ -35,14 +35,12 @@ use revm::primitives::hardfork::SpecId;
 use revm::primitives::{Address, Bytes, TxKind, U256, keccak256};
 use revm::state::AccountInfo;
 
-use crate::op::{DEP_VERIFY_FRAME_MODE, FIELD_MUL, FRAMEDATALOAD, FRAMEPARAM, FRAMEPARAM_MODE, KECCAK256, PCS_SCHEME};
+use crate::op::{DEP_VERIFY_FRAME_MODE, FIELD_MUL, FRAMEDATALOAD, FRAMEPARAM, FRAMEPARAM_LEN, FRAMEPARAM_MODE, KECCAK256, PCS_SCHEME};
 
 /// The gas of `FIELD_MUL` (the EIP draft's `MULFIELD`), of EIP-8141's `FRAMEDATALOAD` and `FRAMEPARAM`.
 pub const FIELD_MUL_GAS: u64 = 10;
 const FRAMEDATALOAD_GAS: u64 = 3;
 const FRAMEPARAM_GAS: u64 = 2;
-/// `FRAMEPARAM`'s parameter of the length of a frame's `data`.
-const FRAMEPARAM_LEN: u8 = 0x04;
 
 /// The index of the transaction's frame of PCS claims the contracts' calldata names: the first frame.
 pub const PCS_FRAME: u8 = 0;

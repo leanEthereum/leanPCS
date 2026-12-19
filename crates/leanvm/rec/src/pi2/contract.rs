@@ -7,7 +7,9 @@
 //!
 //! **Calldata** (no selector: the verifier is the only entry): π1's public input (32 bytes, which the seed hashes), then
 //! the stream: `W`'s commitment (root, out-of-domain answer), `Q`'s, the values at `t` (the `2^r` fold values, `σ(t)`).
-//! No frame index: the contract finds the transaction's frame of PCS claims by a scan (`evm_link::frame_scan_code`).
+//! Then the index of the transaction's frame of PCS claims (one byte, the last), so that one transaction may carry
+//! several proofs, each in its own frame; the frame must be exactly `PCS_SCHEME` and the six payloads below
+//! (`evm_link::pcs_frame_check`, its length `1 + 40 · 6`).
 //! **Claims**, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`), declared in that frame in
 //! order: π1's three, whose `K320` payloads (0 … 2) the contract reads into the seed and π2's circuit computes from
 //! π1's run (`docs/leanvm/rec/SPEC-REC.md` §2.4.6); then π2's three, checked declared at payloads 3 … 5
@@ -28,7 +30,7 @@ use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEAS
 pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
 use leanvm_statement::evm::deploy::{phases, sample_calldata_gas, sample_tx_gas};
 use leanvm_statement::evm::machine::{
-    Chain, FrameTxGas, Outcome, PcsFrame, call, element_word, frame_tx_gas, transaction_gas,
+    Chain, FrameTxGas, Outcome, PCS_FRAME, PcsFrame, call, element_word, frame_tx_gas, transaction_gas,
 };
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
@@ -269,11 +271,10 @@ pub fn compile_verifier(inst: &Instance, recorded: &Recorded, measure: bool) -> 
     compile(&recorded.graph, &[], &ending, &entry(inst, recorded, measure))
 }
 
-/// Calldata verifying a proof: π1's public input and the stream; the frame of PCS claims is the transaction's first
-/// (`evm_link::frame_scan_code`: no index byte since night `rgas`). No selector: the verifier is the contract's only
-/// entry (`docs/leanvm/rec/SPEC-REC.md` §12).
+/// Calldata verifying a proof: π1's public input, the stream, then the index of the transaction's frame of PCS claims
+/// ([`PCS_FRAME`]). No selector: the verifier is the contract's only entry (`docs/leanvm/rec/SPEC-REC.md` §12).
 pub fn calldata(public_input: &[u8; 32], stream: &[u8]) -> Vec<u8> {
-    [&public_input[..], stream].concat()
+    [public_input, stream, &[PCS_FRAME]].concat()
 }
 
 /// Where π2's calldata holds the stream.

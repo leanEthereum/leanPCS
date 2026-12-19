@@ -11,7 +11,8 @@ claims, each the EIP draft's PCS claim, leanPCS's (`crates/pcs_claim`'s `lean_pc
 out-of-domain answer, one point, its value; one opening a claim).
 
 On the real 128-signature proof (the reference, `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`):
-376 B of calldata and 50,488 gas with its frame of PCS claims (six) and their PCS gas (`docs/night/rgas2.md`;
+377 B of calldata (the last byte the frame's index) and 50,552 gas with its frame of PCS claims (six) and their PCS
+gas (`docs/night/rgas2.md`, `docs/night/fscan.md`;
 [`AGENTS.md`](../../../AGENTS.md), "Numbers", has the figures as they are adopted). π2 is **π2v8** (transcript
 `leanvm-rec-pi2v8`, IV tag `leanvm-rec-iv-v4`): π2v7's PIOP (`docs/night/rlcvp.md`: the linear copy argument with
 virtual pushes, one claim on `Q`, sixteen slots of `N` words) with the setup committing `σ` alone, the circuit's
