@@ -250,7 +250,7 @@ theorem badB_phaseSimF (stmt : Statement) (a₀ : A) :
       (by simp only [Lph]; omega) 0 fun oT ↦ ?_).trans (by rw [one_mul, add_zero])
     refine badB_last _ _ _ _ fun y' ↦ ?_
     refine le_of_eq (badB_r_zero _ _ fun _ _ ↦ badB_r_zero _ _ fun _ _ ↦ badB_r_zero _ _ fun _ _ ↦
-      badB_r_zero _ _ fun _ _ ↦ badB_ret _ _)
+      badB_ret _ _)
 
 /-! ### `PhaseGood5` -/
 

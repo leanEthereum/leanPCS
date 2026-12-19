@@ -259,7 +259,7 @@ theorem idealLe_W {GW : List E → Prop} {εW : ℝ≥0∞} (hGW : Pr{let z ← 
   · refine AllRet.bind _ (fun pT ↦ ?_) _
     intro oT
     refine AllRet.bind _ (fun ps ↦ ?_) _
-    intro _ _ _ _
+    intro _ _ _
     exact id
 
 theorem idealLe_T {GT : List E → Prop} {εT : ℝ≥0∞} (hGT : Pr{let z ← iidE (circuit5.cellVars + 4)}[¬ GT z] ≤ εT) :
@@ -272,7 +272,7 @@ theorem idealLe_T {GT : List E → Prop} {εT : ℝ≥0∞} (hGT : Pr{let z ← 
   · refine IdealLe.simPre _ _ (fun z ↦ ¬ GT z) (fun ys levels root z ↦ ?_) hGT
     intro oT
     refine AllRet.bind _ (fun ps ↦ ?_) _
-    intro _ _ _ _ h
+    intro _ _ _ h
     obtain ⟨r, hr, h⟩ := h
     simp only [Option.mem_def, Option.some.injEq] at hr
     subst hr
@@ -292,7 +292,7 @@ theorem idealLe_K :
     rw [squeezeF_bind, keccakF_bind_one _ (by
       simp [chainMsg_length, Chain.absorbCommitment, Chain.absorb, rate])]
     refine IdealLe.qEv _ _ (fun y ↦ challengeOf (digestOf y) ∈ Set.range (algebraMap K E)) (fun y ↦ ?_) ?_
-    · intro _ _ _ _ h
+    · intro _ _ _ h
       obtain ⟨r, hr, h⟩ := h
       simp only [Option.mem_def, Option.some.injEq] at hr
       subst hr

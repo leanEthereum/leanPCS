@@ -30,8 +30,8 @@ import ZK5End.RevOpen
   opened by the plain simulator with the tables' own out-of-domain answers, the index and its opening real.
 * **The simulator** (`simulator5`), in v5z's transcript order (`V5zCore.transcript5`): the index (public, real);
   `W`'s root (Merkle hybrid) and a uniform answer; `α` (stopping where the prover does, `denom5 α = 0`, `T`'s
-  correction's denominator, public); `T`'s likewise; `s`; `X, C, Y, V` uniform, `next_u`, `next_v`
-  the public index's; `c₀, c₂₃, r`; the claims (`reduceWith5`, as the verifier); `W`'s opening, the index's (real),
+  correction's denominator, public); `T`'s likewise; `s`; `X, C, S` uniform, `next_u`, `next_v`
+  the public index's; `t, r`; the claims (`reduceWith5`, as the verifier); `W`'s opening, the index's (real),
   `T`'s.
 
 The simulator reads no witness and makes no choice: the fake data and the mask shifts are explicit linear solves
@@ -259,8 +259,8 @@ def denom5 (c : HalfCircuit) (stmt : Statement) (α : E) : E :=
   (quotientRaw c stmt #[] #[] #[] #[] α).2.getD (2 ^ (c.cellVars - 1)) 0 + ofK (bTop c)
 
 /-- **The simulator** (`docs/membership/V5Z.md` §4), in v5z's transcript order: the index (public, real); `W`'s root
-by the Merkle hybrid and a uniform answer; `α`; `T`'s likewise; `s`; `X, C, Y, V` uniform, `next_u, next_v` the
-public index's at `s`; `c₀, c₂₃, r` and the claims (`reduceWith5`, as the verifier); the openings: `W`'s and `T`'s
+by the Merkle hybrid and a uniform answer; `α`; `T`'s likewise; `s`; `X, C, S` uniform, `next_u, next_v` the
+public index's at `s`; `t, r` and the claims (`reduceWith5`, as the verifier); the openings: `W`'s and `T`'s
 simulated (`simOpen`), the index's real. It stops (`none`) where the prover does before `T` (`denom5 α = 0`: `T`'s
 correction `b` has a vanishing denominator, a public function of `α`). It reads the statement only. -/
 def simulator5Of (c : HalfCircuit) (stmt : Statement) : StateT SimState ProbComp (Option Proof5) := do
@@ -279,10 +279,9 @@ def simulator5Of (c : HalfCircuit) (stmt : Statement) : StateT SimState ProbComp
   let (s, _) ← ch.squeezeWith simPerm
   let x ← simCoinE
   let cc ← simCoinE
-  let y ← simCoinE
-  let v ← simCoinE
+  let sv ← simCoinE
   let (_, nextU, nextV) := valuesAt5 c #[] #[] s
-  let proof : ReductionProof5 := ⟨wS, tS, ![x, cc, y, v], nextU, nextV⟩
+  let proof : ReductionProof5 := ⟨wS, tS, ![x, cc, sv], nextU, nextV⟩
   let some r ← reduceWith5 simPerm c.logRows index stmt proof | return none
   let some oW ← simOpen hW r.commitments.witness r.claims.witness | return none
   let some oσ ← proveClaimWith simPerm nonceFuel indexTree sigmaHat index r.claims.wiring | return none
