@@ -1,32 +1,33 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-N; `docs/membership/V5Z_HIDING.md` §1, §2, §4).
+-- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-N; `docs/membership/V5Z_HIDING.md` §1, §2, §4), adapted to v5c (`docs/night/mgas.md` §2.2).
 import Zk5Reveal.Bad
 import Mathlib.Probability.Distributions.Uniform
 
 /-!
-# `revealedUniform5`: `(X, C, Y, V)` is uniform on `E⁴` over the padding rows
+# `revealedUniform5` (v5c): `(X, C, S)` is uniform on `E³` over the padding rows
 
-`V5Z_HIDING.md`'s theorem over **abstract half-domain data**:
+v5c's version of `V5Z_HIDING.md`'s theorem (`docs/night/mgas.md` §2.2) over **abstract half-domain data**. v5c reveals
+`X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` (v5z revealed `(ũ(s), ũ(s+1), ṽ(s), ṽ(s+1))`, uniform on `E⁴`).
 
-* the padding rows `ι` (`N = |ι|`), row `i` with its points `t_i` (its `X`- and `Y`-cells) and `t_i + 1` (its `C`-
-  and `V`-cells) in `K`, the `S(t_i) = t_i² + t_i` distinct;
+* the padding rows `ι` (`N = |ι|`), row `i` with its points `t_i` and `t_i + 1` in `K`, the `S(t_i) = t_i² + t_i`
+  distinct;
 * the interpolation weights `L p z` of the domain point `p` at `z` (`ũ(z) = Σ_p L p z · u(p)`), given at the padding
-  points and `z ∈ {s, s + 1}` by `L p z = κ/(z + p)`, `κ ≠ 0` (`LagrangeAt`: the Lagrange basis of `T'` at `s`, with
-  `κ = Z'(s)/c`, `Lagrange.lean`; the same at `s + 1` as `1 ∈ T'`);
-* padding row `i` has three words `x_i, c_i, e_i ∈ K`: `u(t_i) = x_i`, `u(t_i + 1) = c_i`, `v(t_i) = e_i`,
-  `v(t_i + 1) = e_i + c_i + x_i c_i`; the rest of the witness enters `(X, C, Y, V)` as a constant `w ∈ E⁴`
-  (`revealed5`).
+  points and `z ∈ {s, s + 1}` by `L p z = κ/(z + p)`, `κ ≠ 0` (`LagrangeAt`, unchanged);
+* padding row `i` has three words `x_i, c_i, e_i ∈ K`: `u(t_i) = x_i` (the `X` cell), `v(t_i) = e_i` (`Y`),
+  `v(t_i + 1) = c_i` (`C`), `u(t_i + 1) = e_i + c_i + x_i c_i` (`V`); the rest of the witness enters `(X, C, S)` as a
+  constant `w ∈ E³` (`revealed5`).
 
 **Theorem** (`revealedUniform5`). For `N ≥ 6` there is a set `Bad t` of `x`-words, depending on the points alone, with
-`Pr[x ∈ Bad t] ≤ |K|^11/|K|^N`, such that for every `s ∉ K`, every weights `L` of the shape above, every `x ∉ Bad t`
-and every `w`, `(X, C, Y, V) = revealed5 …` is **exactly uniform on `E⁴`** over uniform `c`- and `e`-words. No `α`
-appears: the revealed values are `W`'s evaluations.
+`Pr[x ∈ Bad t] ≤ |K|^17/|K|^N` (v5z: `|K|^11`), such that for every `s ∉ K`, every weights `L` of the shape above,
+every `x ∉ Bad t` and every `w`, `(X, C, S) = revealed5 …` is **exactly uniform on `E³`** over uniform `c`- and
+`e`-words (the `c`-words alone already suffice: `e` moves `(X, C, S)` by a constant-in-`c` translate). No `α` appears.
 
-*Proof.* Given `x`, `(c, e) ↦ (X, C, Y, V)` is `K`-affine (`revealed5_eq`), its linear part `Λ` onto `E⁴`
-(`lin_surjective`): by the closed forms (`weights`) `Λ` is, in the note's normal form, the `c`-words' map
-`F = (Σ c_i (1, t_i, x_i)/(σ + τ_i))` onto `E³` (Lemmas A and B, `x ∉ Bad t`) for `(X, C, Y + V)`, then the `e`-words'
-`G = Σ e_i/(σ + τ_i)` onto `E` for `Y`. An affine map onto has all fibers of the size of its kernel
-(`card_fiber_affine`), so the image of the uniform distribution is uniform (`map_uniform_of_card_fiber`).
+*Proof.* Given `x`, `(c, e) ↦ (X, C, S)` is `K`-affine (`revealed5_eq`), its linear part `Λ` onto `E³`
+(`lin_surjective`): by the closed forms (`weights`) the `c`-words alone move `(X, C, S)` by
+`κ · ((s F₀ + F₁ + s F₂ + F₃), ((s + 1) F₀ + F₁), (F₀ + (s + 1) F₂ + F₃))`, `F_k = Σ_i c_i g_k(i)/(σ + τ_i)`,
+`g = (1, t, x, t x)`; the four-fold `F` is onto `E⁴` (Lemmas A and B, `x ∉ Bad t`), and the above is onto `E³`
+(solved with `F₃ = 0`). An affine map onto has all fibers of the size of its kernel (`card_fiber_affine`), so the image
+of the uniform distribution is uniform (`map_uniform_of_card_fiber`).
 -/
 
 set_option linter.unusedSectionVars false
@@ -96,20 +97,20 @@ structure LagrangeAt (L : K → E → E) (κ s : E) (t : ι → K) : Prop where
 
 variable [Fintype ι]
 
-/-- The padding rows' part of `ũ(z)`: `Σ_i x_i L_{t_i}(z) + c_i L_{t_i + 1}(z)`. -/
-noncomputable def padU (L : K → E → E) (t x c : ι → K) (z : E) : E :=
-  ∑ i, (algebraMap K E (x i) * L (t i) z + algebraMap K E (c i) * L (t i + 1) z)
+/-- The padding rows' part of `ũ(z)`: `Σ_i x_i L_{t_i}(z) + (e_i + c_i + x_i c_i) L_{t_i + 1}(z)`. -/
+noncomputable def padU (L : K → E → E) (t x c e : ι → K) (z : E) : E :=
+  ∑ i, (algebraMap K E (x i) * L (t i) z + algebraMap K E (e i + c i + x i * c i) * L (t i + 1) z)
 
-/-- The padding rows' part of `ṽ(z)`: `Σ_i e_i L_{t_i}(z) + (e_i + c_i + x_i c_i) L_{t_i + 1}(z)`. -/
-noncomputable def padV (L : K → E → E) (t x c e : ι → K) (z : E) : E :=
-  ∑ i, (algebraMap K E (e i) * L (t i) z + algebraMap K E (e i + c i + x i * c i) * L (t i + 1) z)
+/-- The padding rows' part of `ṽ(z)`: `Σ_i e_i L_{t_i}(z) + c_i L_{t_i + 1}(z)`. -/
+noncomputable def padV (L : K → E → E) (t c e : ι → K) (z : E) : E :=
+  ∑ i, (algebraMap K E (e i) * L (t i) z + algebraMap K E (c i) * L (t i + 1) z)
 
-/-- **The revealed values** `(X, C, Y, V) = (ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))`, the witness's other cells
+/-- **The revealed values** `(X, C, S) = (ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))`, the witness's other cells
 contributing `w`. -/
-noncomputable def revealed5 (L : K → E → E) (s : E) (t : ι → K) (w : E × E × E × E) (x c e : ι → K) :
-    E × E × E × E :=
-  (w.1 + padU L t x c s, w.2.1 + padU L t x c (s + 1), w.2.2.1 + padV L t x c e s,
-    w.2.2.2 + padV L t x c e (s + 1))
+noncomputable def revealed5 (L : K → E → E) (s : E) (t : ι → K) (w : E × E × E) (x c e : ι → K) :
+    E × E × E :=
+  (w.1 + padU L t x c e s, w.2.1 + padV L t c e (s + 1),
+    w.2.2 + (padU L t x c e (s + 1) + padV L t c e s))
 
 end Model
 
@@ -118,30 +119,29 @@ variable {K E : Type*} [Field K] [Fintype K] [DecidableEq K] [Field E] [Fintype 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
 /-- The linear part in `(c, e)`, `x` fixed. -/
-noncomputable def lin (L : K → E → E) (s : E) (t x : ι → K) : ((ι → K) × (ι → K)) →+ E × E × E × E where
+noncomputable def lin (L : K → E → E) (s : E) (t x : ι → K) : ((ι → K) × (ι → K)) →+ E × E × E where
   toFun ce :=
-    (∑ i, algebraMap K E (ce.1 i) * L (t i + 1) s, ∑ i, algebraMap K E (ce.1 i) * L (t i + 1) (s + 1),
-      ∑ i, (algebraMap K E (ce.2 i) * L (t i) s + algebraMap K E (ce.2 i + ce.1 i + x i * ce.1 i) * L (t i + 1) s),
-      ∑ i, (algebraMap K E (ce.2 i) * L (t i) (s + 1) +
-        algebraMap K E (ce.2 i + ce.1 i + x i * ce.1 i) * L (t i + 1) (s + 1)))
+    (∑ i, algebraMap K E (ce.2 i + ce.1 i + x i * ce.1 i) * L (t i + 1) s,
+      ∑ i, (algebraMap K E (ce.2 i) * L (t i) (s + 1) + algebraMap K E (ce.1 i) * L (t i + 1) (s + 1)),
+      ∑ i, (algebraMap K E (ce.2 i + ce.1 i + x i * ce.1 i) * L (t i + 1) (s + 1) +
+        (algebraMap K E (ce.2 i) * L (t i) s + algebraMap K E (ce.1 i) * L (t i + 1) s)))
   map_zero' := by simp
   map_add' a b := by
     simp only [Prod.fst_add, Prod.snd_add, Pi.add_apply, map_add, map_mul, Prod.mk_add_mk,
       ← Finset.sum_add_distrib]
-    refine Prod.ext ?_ (Prod.ext ?_ (Prod.ext ?_ ?_)) <;>
+    refine Prod.ext ?_ (Prod.ext ?_ ?_) <;>
       exact Finset.sum_congr rfl fun i _ ↦ by ring
 
 /-- `revealed5` is `const + lin`. -/
-theorem revealed5_eq (L : K → E → E) (s : E) (t x : ι → K) (w : E × E × E × E) (c e : ι → K) :
+theorem revealed5_eq (L : K → E → E) (s : E) (t x : ι → K) (w : E × E × E) (c e : ι → K) :
     revealed5 L s t w x c e =
-      (w.1 + ∑ i, algebraMap K E (x i) * L (t i) s, w.2.1 + ∑ i, algebraMap K E (x i) * L (t i) (s + 1),
-        w.2.2.1, w.2.2.2) + lin L s t x (c, e) := by
+      (w.1 + ∑ i, algebraMap K E (x i) * L (t i) s, w.2.1,
+        w.2.2 + ∑ i, algebraMap K E (x i) * L (t i) (s + 1)) + lin L s t x (c, e) := by
   simp only [revealed5, lin, padU, padV, AddMonoidHom.coe_mk, ZeroHom.coe_mk, Prod.mk_add_mk]
-  refine Prod.ext ?_ (Prod.ext ?_ (Prod.ext ?_ ?_))
-  · simp only [add_assoc, ← Finset.sum_add_distrib]
+  refine Prod.ext ?_ (Prod.ext ?_ ?_)
   · simp only [add_assoc, ← Finset.sum_add_distrib]
   · rfl
-  · rfl
+  · simp only [add_assoc, ← Finset.sum_add_distrib]
 
 /-- **The closed forms** (`V5Z_HIDING.md` §2): with `T = t_i`, `D = σ + τ_i = (s + T)(s + T + 1)`,
 `L_T(s) = L_{T+1}(s+1) = κ (s + T + 1)/D` and `L_{T+1}(s) = L_T(s+1) = κ (s + T)/D`. -/
@@ -184,9 +184,21 @@ theorem charP_K (E : Type*) [Field E] [Algebra K E] [CharP E 2] : CharP K 2 :=
   ⟨fun n ↦ by
     rw [← (algebraMap K E).injective.eq_iff, map_natCast, map_zero, CharP.cast_eq_zero_iff E 2]⟩
 
-/-- **The linear part is onto `E⁴`** for `s ∉ K` and `x ∉ Bad t`. -/
+/-- The algebra of the solution: `F` as chosen gives `(X, C, S)` as asked (characteristic 2). -/
+theorem solve_aux {κ s ρ1 ρ2 ρ3 r1 r2 r3 : E} (h2E : (2 : E) = 0) (h1 : κ * ρ1 = r1) (h2 : κ * ρ2 = r2)
+    (h3 : κ * ρ3 = r3) :
+    κ * (s * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3)) + (ρ2 + (s + 1) * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3))) +
+        s * (ρ1 + ρ2 + ρ3) + 0) = r1 ∧
+      κ * ((s + 1) * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3)) + (ρ2 + (s + 1) * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3)))) = r2 ∧
+      κ * ((ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3)) + (s + 1) * (ρ1 + ρ2 + ρ3) + 0) = r3 := by
+  refine ⟨?_, ?_, ?_⟩
+  · linear_combination (κ * (ρ2 + s * (ρ1 + ρ2 + ρ3) + s * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3)))) * h2E + h1
+  · linear_combination (κ * (s + 1) * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3))) * h2E + h2
+  · linear_combination (κ * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3))) * h2E + h3
+
+/-- **The linear part is onto `E³`** for `s ∉ K` and `x ∉ Bad t`. -/
 theorem lin_surjective {s : E} (hs : s ∉ Set.range (algebraMap K E)) {L : K → E → E} {κ : E} {t : ι → K}
-    (hL : LagrangeAt L κ s t) (ht : Function.Injective fun i ↦ S (t i)) (hN : 6 ≤ Fintype.card ι)
+    (hL : LagrangeAt L κ s t) (_ht : Function.Injective fun i ↦ S (t i)) (_hN : 6 ≤ Fintype.card ι)
     {x : ι → K} (hx : x ∉ Bad t) : Function.Surjective (lin L s t x) := by
   have : CharP K 2 := charP_K E
   have h2E : (2 : E) = 0 := CharTwo.two_eq_zero
@@ -197,114 +209,90 @@ theorem lin_surjective {s : E} (hs : s ∉ Set.range (algebraMap K E)) {L : K �
     intro i h0
     exact hσ ⟨-τ i, by rw [map_neg]; linear_combination -h0⟩
   have hw := fun i ↦ weights hL i (hD i)
-  -- the `c`-words' map `F` and the `e`-words' map `G`
+  -- the `c`-words' four sums
   have hF : Function.Surjective (combo (K := K) (recipW (s ^ 2 + s) τ (gC t x))) := by
     apply recip_surjective hσ τ (gC t x)
     by_contra h
     exact hx h
-  have hG : Function.Surjective (combo (K := K) (recipW (s ^ 2 + s) τ ![fun _ : ι ↦ (1 : K)])) := by
-    apply recip_surjective hσ τ
-    intro ℓ hℓ
-    funext k
-    fin_cases k
-    simp only [Fin.sum_univ_one, Matrix.cons_val_zero, one_mul] at hℓ
-    have := coeffs_eq_zero (ℓ 0) τ ht (by omega) fun i ↦ by rw [← q3_eq_sum]; exact hℓ i
-    simpa using this
-  -- the four components in terms of `F`, `G`
   set F := combo (K := K) (recipW (s ^ 2 + s) τ (gC t x))
-  set G := combo (K := K) (recipW (s ^ 2 + s) τ ![fun _ : ι ↦ (1 : K)])
-  let H : (ι → K) → E := fun c ↦ ∑ i, algebraMap K E (c i) * (1 + algebraMap K E (x i)) * κ *
-    (s + algebraMap K E (t i)) * (s ^ 2 + s + algebraMap K E (τ i))⁻¹
-  have hc1 : ∀ c e, (lin L s t x (c, e)).1 = κ * (s * F c 0 + F c 1) := by
-    intro c e
-    simp only [lin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, F, combo_apply, recipW, gC, Matrix.cons_val_zero,
-      Matrix.cons_val_one, Finset.mul_sum, ← Finset.sum_add_distrib]
+  have g0 : gC t x 0 = fun _ ↦ 1 := rfl
+  have g1 : gC t x 1 = t := rfl
+  have g2 : gC t x 2 = x := rfl
+  have g3 : gC t x 3 = fun i ↦ t i * x i := rfl
+  have hc1 : ∀ c, (lin L s t x (c, 0)).1 = κ * (s * F c 0 + F c 1 + s * F c 2 + F c 3) := by
+    intro c
+    simp only [lin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, F, combo_apply, recipW, g0, g1, g2, g3, Finset.mul_sum,
+      ← Finset.sum_add_distrib, Pi.zero_apply]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
     rw [(hw i).2.1]
-    simp only [div_eq_mul_inv, map_one, τ]
+    simp only [div_eq_mul_inv, map_one, map_add, map_mul, map_zero, τ]
     ring
-  have hc2 : ∀ c e, (lin L s t x (c, e)).2.1 = κ * ((s + 1) * F c 0 + F c 1) := by
-    intro c e
-    simp only [lin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, F, combo_apply, recipW, gC, Matrix.cons_val_zero,
-      Matrix.cons_val_one, Finset.mul_sum, ← Finset.sum_add_distrib]
+  have hc2 : ∀ c, (lin L s t x (c, 0)).2.1 = κ * ((s + 1) * F c 0 + F c 1) := by
+    intro c
+    simp only [lin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, F, combo_apply, recipW, g0, g1, Finset.mul_sum, ← Finset.sum_add_distrib, Pi.zero_apply]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
     rw [(hw i).2.2.2]
-    simp only [div_eq_mul_inv, map_one, τ]
+    simp only [div_eq_mul_inv, map_one, map_zero, τ]
     ring
-  have hc3 : ∀ c e, (lin L s t x (c, e)).2.2.1 = κ * G e 0 + H c := by
-    intro c e
-    simp only [lin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, G, H, combo_apply, recipW, Matrix.cons_val_zero,
-      Finset.mul_sum, ← Finset.sum_add_distrib]
+  have hc3 : ∀ c, (lin L s t x (c, 0)).2.2 = κ * (F c 0 + (s + 1) * F c 2 + F c 3) := by
+    intro c
+    simp only [lin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, F, combo_apply, recipW, g0, g2, g3, Finset.mul_sum,
+      ← Finset.sum_add_distrib, Pi.zero_apply]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [(hw i).1, (hw i).2.1]
-    simp only [div_eq_mul_inv, map_one, map_add, map_mul, τ]
-    linear_combination (algebraMap K E (e i) * κ * (s + algebraMap K E (t i)) *
-      (s ^ 2 + s + algebraMap K E (S (t i)))⁻¹) * h2E
-  have hc34 : ∀ c e, (lin L s t x (c, e)).2.2.1 + (lin L s t x (c, e)).2.2.2 = κ * (F c 0 + F c 2) := by
-    intro c e
-    simp only [lin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, F, combo_apply, recipW, gC, Matrix.cons_val_zero,
-      Matrix.cons_val_two, Matrix.tail_cons, Matrix.head_cons, Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [(hw i).1, (hw i).2.1, (hw i).2.2.1, (hw i).2.2.2]
-    simp only [div_eq_mul_inv, map_one, map_add, map_mul, τ]
-    linear_combination (κ * (s ^ 2 + s + algebraMap K E (S (t i)))⁻¹ *
-      (algebraMap K E (e i) * (2 * s + 2 * algebraMap K E (t i) + 1) +
-        (algebraMap K E (c i) + algebraMap K E (x i) * algebraMap K E (c i)) *
-          (s + algebraMap K E (t i)))) * h2E
+    rw [(hw i).2.1, (hw i).2.2.2]
+    simp only [div_eq_mul_inv, map_one, map_add, map_mul, map_zero, τ]
+    linear_combination (κ * (s ^ 2 + s + algebraMap K E (S (t i)))⁻¹ * algebraMap K E (c i) *
+      (s + algebraMap K E (t i))) * h2E
   -- solve
-  rintro ⟨r1, r2, r3, r4⟩
+  rintro ⟨r1, r2, r3⟩
   have hκi : κ * κ⁻¹ = 1 := mul_inv_cancel₀ hκ
-  obtain ⟨c, hcF⟩ := hF ![(r1 + r2) * κ⁻¹, r1 * κ⁻¹ + s * ((r1 + r2) * κ⁻¹),
-    (r3 + r4) * κ⁻¹ + (r1 + r2) * κ⁻¹]
-  obtain ⟨e, heG⟩ := hG ![(r3 + H c) * κ⁻¹]
-  have hF0 : F c 0 = (r1 + r2) * κ⁻¹ := by rw [hcF]; rfl
-  have hF1 : F c 1 = r1 * κ⁻¹ + s * ((r1 + r2) * κ⁻¹) := by rw [hcF]; rfl
-  have hF2 : F c 2 = (r3 + r4) * κ⁻¹ + (r1 + r2) * κ⁻¹ := by rw [hcF]; rfl
-  have hG0 : G e 0 = (r3 + H c) * κ⁻¹ := by rw [heG]; rfl
-  refine ⟨(c, e), ?_⟩
-  have e1 : (lin L s t x (c, e)).1 = r1 := by
-    rw [hc1, hF0, hF1]
-    linear_combination (r1 + 2 * s * (r1 + r2)) * hκi + (s * (r1 + r2)) * h2E
-  have e2 : (lin L s t x (c, e)).2.1 = r2 := by
-    rw [hc2, hF0, hF1]
-    linear_combination (2 * s * (r1 + r2) + 2 * r1 + r2) * hκi + (s * (r1 + r2) + r1) * h2E
-  have e3 : (lin L s t x (c, e)).2.2.1 = r3 := by
-    rw [hc3, hG0]
-    linear_combination (r3 + H c) * hκi + H c * h2E
-  have e4 : (lin L s t x (c, e)).2.2.2 = r4 := by
-    have := hc34 c e
-    rw [e3, hF0, hF2] at this
-    linear_combination this + (2 * (r1 + r2) + r3 + r4) * hκi + (r1 + r2) * h2E
-  exact Prod.ext e1 (Prod.ext e2 (Prod.ext e3 e4))
+  obtain ⟨ρ1, hρ1⟩ : ∃ ρ, κ * ρ = r1 := ⟨κ⁻¹ * r1, mul_inv_cancel_left₀ hκ r1⟩
+  obtain ⟨ρ2, hρ2⟩ : ∃ ρ, κ * ρ = r2 := ⟨κ⁻¹ * r2, mul_inv_cancel_left₀ hκ r2⟩
+  obtain ⟨ρ3, hρ3⟩ : ∃ ρ, κ * ρ = r3 := ⟨κ⁻¹ * r3, mul_inv_cancel_left₀ hκ r3⟩
+  obtain ⟨c, hcF⟩ := hF ![ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3),
+    ρ2 + (s + 1) * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3)), ρ1 + ρ2 + ρ3, 0]
+  have e0 : F c 0 = ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3) := by rw [hcF]; rfl
+  have e1 : F c 1 = ρ2 + (s + 1) * (ρ1 + ρ2 + s * (ρ1 + ρ2 + ρ3)) := by rw [hcF]; rfl
+  have e2 : F c 2 = ρ1 + ρ2 + ρ3 := by rw [hcF]; rfl
+  have e3 : F c 3 = 0 := by rw [hcF]; rfl
+  obtain ⟨q1, q2, q3'⟩ := solve_aux (s := s) h2E hρ1 hρ2 hρ3
+  refine ⟨(c, 0), Prod.ext ?_ (Prod.ext ?_ ?_)⟩
+  · rw [hc1, e0, e1, e2, e3]; exact q1
+  · rw [hc2, e0, e1]; exact q2
+  · rw [hc3, e0, e2, e3]; exact q3'
 
-/-- **Given `x ∉ Bad t`, `(X, C, Y, V)` is exactly uniform on `E⁴`** over uniform `c`- and `e`-words. -/
+/-- **Given `x ∉ Bad t`, `(X, C, S)` is exactly uniform on `E³`** over uniform `c`- and `e`-words. -/
 theorem revealed5_uniform {s : E} (hs : s ∉ Set.range (algebraMap K E)) {L : K → E → E} {κ : E}
     {t : ι → K} (hL : LagrangeAt L κ s t) (ht : Function.Injective fun i ↦ S (t i))
-    (hN : 6 ≤ Fintype.card ι) {x : ι → K} (hx : x ∉ Bad t) (w : E × E × E × E) :
+    (hN : 6 ≤ Fintype.card ι) {x : ι → K} (hx : x ∉ Bad t) (w : E × E × E) :
     PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealed5 L s t w x ce.1 ce.2) (PMF.uniformOfFintype _) =
-      PMF.uniformOfFintype (E × E × E × E) := by
+      PMF.uniformOfFintype (E × E × E) := by
   classical
   apply map_uniform_of_card_fiber _ (Finset.univ.filter fun ce ↦ lin L s t x ce = 0).card
   intro r
   rw [← card_fiber_affine (lin L s t x) (lin_surjective hs hL ht hN hx)
-    (w.1 + ∑ i, algebraMap K E (x i) * L (t i) s, w.2.1 + ∑ i, algebraMap K E (x i) * L (t i) (s + 1),
-      w.2.2.1, w.2.2.2) r]
+    (w.1 + ∑ i, algebraMap K E (x i) * L (t i) s, w.2.1,
+      w.2.2 + ∑ i, algebraMap K E (x i) * L (t i) (s + 1)) r]
   congr 1
   exact Finset.filter_congr fun ce _ ↦ by rw [revealed5_eq]
 
 open scoped ENNReal in
-/-- **`revealedUniform5`** (`V5Z_HIDING.md`'s theorem). For `N ≥ 6` padding rows with distinct `S(t_i)`, the bad
-set of `x`-words has probability at most `|K|^11/|K|^N`, and off it, for every `s ∉ K`, every interpolation
-weights at `s, s + 1` of the Lagrange shape and every witness (`w`), the revealed `(X, C, Y, V)` is exactly uniform
-on `E⁴` over the padding rows' `c`- and `e`-words. -/
+/-- **`revealedUniform5`** (v5c). For `N ≥ 6` padding rows with distinct `S(t_i)`, the bad set of `x`-words has
+probability at most `|K|^17/|K|^N`, and off it, for every `s ∉ K`, every interpolation weights at `s, s + 1` of the
+Lagrange shape and every witness (`w`), the revealed `(X, C, S)` is exactly uniform on `E³` over the padding rows'
+`c`- and `e`-words. -/
 theorem revealedUniform5 (t : ι → K) (ht : Function.Injective fun i ↦ S (t i)) (hN : 6 ≤ Fintype.card ι) :
     (PMF.uniformOfFintype (ι → K)).toOuterMeasure (Bad t) ≤
-        (Fintype.card K : ℝ≥0∞) ^ 11 / (Fintype.card K : ℝ≥0∞) ^ Fintype.card ι ∧
+        (Fintype.card K : ℝ≥0∞) ^ 17 / (Fintype.card K : ℝ≥0∞) ^ Fintype.card ι ∧
       ∀ s : E, s ∉ Set.range (algebraMap K E) → ∀ (L : K → E → E) (κ : E), LagrangeAt L κ s t →
-        ∀ x ∉ Bad t, ∀ w : E × E × E × E,
+        ∀ x ∉ Bad t, ∀ w : E × E × E,
           PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealed5 L s t w x ce.1 ce.2) (PMF.uniformOfFintype _) =
-            PMF.uniformOfFintype (E × E × E × E) := by
+            PMF.uniformOfFintype (E × E × E) := by
   have : CharP K 2 := charP_K E
   exact ⟨prob_bad_le t ht hN, fun s hs L κ hL x hx w ↦ revealed5_uniform hs hL ht hN hx w⟩
+
+/-- info: 'Zk5Reveal.revealedUniform5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms revealedUniform5
 
 end Zk5Reveal

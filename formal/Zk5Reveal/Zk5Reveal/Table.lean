@@ -8,9 +8,9 @@ import Zk5Reveal.Lagrange
 The form WP-L and WP-P instantiate. The half-domain `D ⊂ K` (`T'`), the columns `u, v : K → K` read on `D`, their
 interpolants `ũ(z) = Σ_{y ∈ D} u(y) L_y(z)` (`interp`). The padding rows' cells sit at `t_i` and `t_i + 1`, all
 `2N` distinct (`Distinct`) and in `D`; the witness is any pair of tables `u₀, v₀` (its values at the padding cells
-are overwritten, `fill`): `u(t_i) = x_i`, `u(t_i + 1) = c_i`, `v(t_i) = e_i`, `v(t_i + 1) = e_i + c_i + x_i c_i`.
+are overwritten, `fill`): `u(t_i) = x_i`, `u(t_i + 1) = e_i + c_i + x_i c_i`, `v(t_i) = e_i`, `v(t_i + 1) = c_i`.
 
-* `interp_fill`: `ũ(z)` is the rest of the table's part plus `padU`; so `(ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))` is
+* `interp_fill`: `ũ(z)` is the rest of the table's part plus `padU`; so `(ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))` is
   `revealed5` with `w` the rest's part (`revealedTable_eq`).
 * `S_injective`: distinct cells make the `S(t_i)` distinct (`S(t) = S(t')` iff `t' ∈ {t, t + 1}`).
 * **`revealedUniform5_table`**: with any `LagrangeAt` weights; **`revealedUniform5_lagrange`**: with the Lagrange basis
@@ -98,20 +98,23 @@ theorem interp_fill (L : K → E → E) {D : Finset K} {t : ι → K} (ht : Dist
     refine Finset.sum_congr rfl fun i _ ↦ ?_
     rw [fill_at ht, fill_at_succ ht]
 
-/-- The revealed values of the tables: `(ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))` with the padding rows' words written in. -/
+/-- The revealed values of the tables (v5c): `(ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))` with the padding rows' words
+written in (`u(t_i) = x_i`, `u(t_i + 1) = e_i + c_i + x_i c_i`, `v(t_i) = e_i`, `v(t_i + 1) = c_i`). -/
 noncomputable def revealedTable (L : K → E → E) (D : Finset K) (s : E) (t : ι → K) (u₀ v₀ : K → K)
-    (x c e : ι → K) : E × E × E × E :=
-  (interp L D (fill t u₀ x c) s, interp L D (fill t u₀ x c) (s + 1),
-    interp L D (fill t v₀ e fun i ↦ e i + c i + x i * c i) s,
-    interp L D (fill t v₀ e fun i ↦ e i + c i + x i * c i) (s + 1))
+    (x c e : ι → K) : E × E × E :=
+  (interp L D (fill t u₀ x fun i ↦ e i + c i + x i * c i) s, interp L D (fill t v₀ e c) (s + 1),
+    interp L D (fill t u₀ x fun i ↦ e i + c i + x i * c i) (s + 1) + interp L D (fill t v₀ e c) s)
 
 /-- **The tables' revealed values are `revealed5`**, `w` the rest of the tables' part. -/
 theorem revealedTable_eq (L : K → E → E) {D : Finset K} (s : E) {t : ι → K} (ht : Distinct t)
     (hD : ∀ i, t i ∈ D ∧ t i + 1 ∈ D) (u₀ v₀ : K → K) (x c e : ι → K) :
     revealedTable L D s t u₀ v₀ x c e =
-      revealed5 L s t (interp L (D \ padCells t) u₀ s, interp L (D \ padCells t) u₀ (s + 1),
-        interp L (D \ padCells t) v₀ s, interp L (D \ padCells t) v₀ (s + 1)) x c e := by
+      revealed5 L s t (interp L (D \ padCells t) u₀ s, interp L (D \ padCells t) v₀ (s + 1),
+        interp L (D \ padCells t) u₀ (s + 1) + interp L (D \ padCells t) v₀ s) x c e := by
   simp only [revealedTable, revealed5, padU, padV, interp_fill L ht hD]
+  refine Prod.ext rfl (Prod.ext rfl ?_)
+  simp only [add_assoc]
+  abel
 
 end Fill
 
@@ -130,17 +133,17 @@ theorem S_injective [CharP K 2] {t : ι → K} (ht : Distinct t) : Function.Inje
     linear_combination h0 - t j * h2
   · exact absurd (by linear_combination h0 - t j * h2) (ht.succ_ne i j)
 
-/-- **`revealedUniform5` on tables**: for `N ≥ 6` distinct padding cells in `D`, `Pr[x ∈ Bad t] ≤ |K|^11/|K|^N`,
+/-- **`revealedUniform5` on tables**: for `N ≥ 6` distinct padding cells in `D`, `Pr[x ∈ Bad t] ≤ |K|^17/|K|^N`,
 and for every `s ∉ K`, every weights `L` with `LagrangeAt L κ s t`, every `x ∉ Bad t` and every witness tables
-`u₀, v₀`, the revealed `(ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1))` is exactly uniform on `E⁴` over the `c`- and `e`-words. -/
+`u₀, v₀`, the revealed `(ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))` is exactly uniform on `E³` over the `c`- and `e`-words. -/
 theorem revealedUniform5_table {D : Finset K} {t : ι → K} (ht : Distinct t) (hD : ∀ i, t i ∈ D ∧ t i + 1 ∈ D)
     (hN : 6 ≤ Fintype.card ι) :
     (PMF.uniformOfFintype (ι → K)).toOuterMeasure (Bad t) ≤
-        (Fintype.card K : ENNReal) ^ 11 / (Fintype.card K : ENNReal) ^ Fintype.card ι ∧
+        (Fintype.card K : ENNReal) ^ 17 / (Fintype.card K : ENNReal) ^ Fintype.card ι ∧
       ∀ s : E, s ∉ Set.range (algebraMap K E) → ∀ (L : K → E → E) (κ : E), LagrangeAt L κ s t →
         ∀ x ∉ Bad t, ∀ u₀ v₀ : K → K,
           PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealedTable L D s t u₀ v₀ x ce.1 ce.2)
-              (PMF.uniformOfFintype _) = PMF.uniformOfFintype (E × E × E × E) := by
+              (PMF.uniformOfFintype _) = PMF.uniformOfFintype (E × E × E) := by
   have : CharP K 2 := charP_K E
   obtain ⟨hbad, hunif⟩ := revealedUniform5 (E := E) t (S_injective ht) hN
   refine ⟨hbad, fun s hs L κ hL x hx u₀ v₀ ↦ ?_⟩
@@ -152,13 +155,17 @@ weights is left. -/
 theorem revealedUniform5_lagrange {D : Finset K} (hDadd : AddClosed D) (h1 : (1 : K) ∈ D) {t : ι → K}
     (ht : Distinct t) (htD : ∀ i, t i ∈ D) (hN : 6 ≤ Fintype.card ι) :
     (PMF.uniformOfFintype (ι → K)).toOuterMeasure (Bad t) ≤
-        (Fintype.card K : ENNReal) ^ 11 / (Fintype.card K : ENNReal) ^ Fintype.card ι ∧
+        (Fintype.card K : ENNReal) ^ 17 / (Fintype.card K : ENNReal) ^ Fintype.card ι ∧
       ∀ s : E, s ∉ Set.range (algebraMap K E) → ∀ x ∉ Bad t, ∀ u₀ v₀ : K → K,
           PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealedTable (lagrangeW D) D s t u₀ v₀ x ce.1 ce.2)
-              (PMF.uniformOfFintype _) = PMF.uniformOfFintype (E × E × E × E) := by
+              (PMF.uniformOfFintype _) = PMF.uniformOfFintype (E × E × E) := by
   have : CharP K 2 := charP_K E
   obtain ⟨hbad, hunif⟩ := revealedUniform5_table (E := E) ht (fun i ↦ ⟨htD i, hDadd.add _ (htD i) _ h1⟩) hN
   exact ⟨hbad, fun s hs x hx u₀ v₀ ↦
     hunif s hs (lagrangeW D) _ (lagrangeAt_lagrangeW hDadd h1 htD hs) x hx u₀ v₀⟩
+
+/-- info: 'Zk5Reveal.revealedUniform5_lagrange' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms revealedUniform5_lagrange
 
 end Zk5Reveal
