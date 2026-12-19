@@ -38,14 +38,14 @@ fn frames(bt: &std::backtrace::Backtrace) -> String {
     while let Some(line) = lines.next() {
         let line = line.trim();
         // "N: symbol" then "at path:line".
-        if let Some((_, sym)) = line.split_once(": ") {
-            if let Some(next) = lines.peek() {
-                let at = next.trim();
-                if at.starts_with("at ") && at.contains("/crates/") && !at.contains("memprof") {
-                    let file = at.rsplit("/crates/").next().unwrap_or(at);
-                    let sym = sym.split("::{{closure}}").next().unwrap_or(sym);
-                    out.push(format!("{sym} ({file})"));
-                }
+        if let Some((_, sym)) = line.split_once(": ")
+            && let Some(next) = lines.peek()
+        {
+            let at = next.trim();
+            if at.starts_with("at ") && at.contains("/crates/") && !at.contains("memprof") {
+                let file = at.rsplit("/crates/").next().unwrap_or(at);
+                let sym = sym.split("::{{closure}}").next().unwrap_or(sym);
+                out.push(format!("{sym} ({file})"));
             }
         }
         if out.len() >= 4 {
@@ -152,7 +152,7 @@ pub fn report(name: &str) {
         return;
     };
     let mut at = b.at_peak.clone();
-    at.sort_by(|a, b| b.0.cmp(&a.0));
+    at.sort_by_key(|x| std::cmp::Reverse(x.0));
     let total: usize = at.iter().map(|x| x.0).sum();
     println!(
         "memprof, {name}: at the live peak {:.2} GB, {} allocations of at least 32 MiB, {:.2} GB:",

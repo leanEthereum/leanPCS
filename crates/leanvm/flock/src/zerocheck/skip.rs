@@ -630,7 +630,13 @@ pub fn round1_bytes(a: &[u8], b: &[u8], c: &[u8], m: usize, r_rest: &[F192]) -> 
 /// products' tables a medium position) and C rows (an 8×8 bit transpose), then [`round1_bytes`]' conversion: the 16
 /// medium positions' bytes of a lane are a 16-byte row, and 64 rows (4 `x`s, 8 AB and 8 C lanes each) one [`BitFold`]
 /// of 16-byte rows (GFNI on byte columns), weighted by `eq` four products at a time. The same sums.
-#[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni", target_feature = "vpclmulqdq"))]
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "avx2",
+    target_feature = "gfni",
+    target_feature = "vpclmulqdq",
+    not(all(target_feature = "avx512bw", target_feature = "avx512vbmi"))
+))]
 fn round1_rows(a: &[u8], b: &[u8], c: &[u8], m: usize, r_rest: &[F192]) -> Vec<F192> {
     const ELL: usize = 1 << MIN_SKIP;
     assert_eq!(r_rest.len(), m - MIN_SKIP);
