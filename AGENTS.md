@@ -23,7 +23,7 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
     and its own transcript stay Keccak-256, 128-bit. v5z (337 B, 37,312 gas) is history.
   - **leanVM by recursion**: π2 over π1-rec4 ([`docs/leanvm/rec/SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md); π1's
     three claims hashed into their `K320` payloads in π2's circuit; π1 unchanged), **π2v8**
-    ([`docs/leanvm/rec/PI2.md`](docs/leanvm/rec/PI2.md) §0): the linear copy argument with virtual pushes (LC-VP,
+    ([`docs/leanvm/rec/PI2.md`](docs/leanvm/rec/PI2.md), "π2v8"): the linear copy argument with virtual pushes (LC-VP,
     [`docs/night/rlcvp.md`](docs/night/rlcvp.md): one claim on `Q`, no `P`, `q_P`, `β`), a constant-free circuit and a
     setup committing `σ` alone ([`docs/night/rgas2.md`](docs/night/rgas2.md)), Keccak-f in rows of 8 (**D8t**,
     [`docs/night/rd8t.md`](docs/night/rd8t.md): eight fold values at `t` instead of sixteen); transcript
@@ -199,10 +199,10 @@ figures are measured on `night-opt` `fec7c861` (h4, `gas_report`, `real_gas`, 20
 
 - Membership verifier: openings 424.0 / 386.7 / 474.5 KiB (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:
-  `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md), "v5c on leanPCS"); v5z's
-  and the superseded protocols' figures: [`docs/HISTORY.md`](docs/HISTORY.md).
-- leanVM at 400 signatures (the real proof, leanPCS): 377 B, 22,599 execution; standard 43,439 (sample calldata), floor 50,552: 50,552
-  with the frame and the PCS gas (`tests/pi2_real.rs`, `real_gas`, `real_end_to_end`). π2's circuit fills 95.5% of
+  `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md),
+  "v5c on leanPCS"); v5z's and the superseded protocols' figures: [`docs/HISTORY.md`](docs/HISTORY.md).
+- leanVM at 400 signatures (the real proof, leanPCS): 377 B, 22,599 execution; standard 43,439 (sample calldata),
+  floor 50,552: 50,552 with the frame and the PCS gas (`tests/pi2_real.rs`, `real_gas`, `real_end_to_end`). π2's circuit fills 95.5% of
   `2^24` at 128 signatures (16,023,880 positions, 119 selector pairs) and 97.1% at 400, π1's three claims hashed into
   their `K320` payloads (D8t: 122,880 positions a Keccak-f, 121,344 a digest's; the `one` region's 4,096 rows;
   [`docs/night/rd8t.md`](docs/night/rd8t.md), [`docs/night/rgas2.md`](docs/night/rgas2.md)); a larger shape hashes
@@ -210,8 +210,8 @@ figures are measured on `night-opt` `fec7c861` (h4, `gas_report`, `real_gas`, 20
   dropped at 128 signatures, 640 B of calldata and 67,384 gas measured without the frame's index byte, `rgas2.md`;
   [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §2.4.6).
 - π1 alone as a contract (the main line, 128 signatures, leanPCS): 8,081 B calldata, 232,243 execution, 3 claims;
-  standard 361,179, floor 517,184 (`keccak_gas_report`; before the frame's length check, a few gas of execution more
-  since).
+  standard 361,179, floor 517,184 (`keccak_gas_report`, measured before the frame's length check, which adds a few
+  gas of execution).
 - Capacity: π2's `2^24` positions hold π1-rec4 at 400 signatures with its three claims hashed (97.1%); leanPCS commits
   up to `2^32` words, so π1's `C1` no longer stops at `2^28` (about 470 signatures before,
   [`docs/leanvm/univariate/KECCAK.md`](docs/leanvm/univariate/KECCAK.md)).
