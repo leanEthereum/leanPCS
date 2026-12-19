@@ -1,5 +1,5 @@
 // Part of this repository (added to the crate derived from leanVM c445e3d5's `pcs`). MIT OR Apache-2.0; see
-// AGENTS.md. leanPCS's trees and transcript as the WHIR prover reads them (leanVM `10e6fd15`): the transcript is
+// AGENTS.md. leanPCS's trees and transcript as the WHIR prover reads them (leanVM `5544ac75`): the transcript is
 // `fiat_shamir_prover`'s (a git dependency, `fiat_shamir_prover::ProverState`), its Merkle openings that crate's
 // `merkle::open`, the trees' hash `keccak256`'s batched SHAKE256 from a state (`primitives::hash`). Formerly in
 // c445e3d5's `fiat_shamir` (its `merkle` and `lean_pcs`), removed.
@@ -32,7 +32,7 @@ pub trait TreeHash: Send + Sync + 'static {
 /// A SHAKE256-320 digest.
 pub type Hash40 = [u8; 40];
 
-/// leanPCS's trees (leanVM `10e6fd15`, `lean_pcs_verifier`'s `hash.rs`): SHAKE256 read to 320 bits, 40-byte digests.
+/// leanPCS's trees (leanVM `5544ac75`, `lean_pcs_verifier`'s `hash.rs`): SHAKE256 read to 320 bits, 40-byte digests.
 pub struct Shake320;
 
 impl TreeHash for Shake320 {
@@ -128,7 +128,7 @@ pub fn leaf_siblings(positions: &[usize]) -> Vec<usize> {
 
 /// What a WHIR prover reads and writes of its transcript: leanPCS's ([`ProverState`]: SHAKE256-320 trees, bytes):
 /// each fold round's message before its challenge, a grind before a fold challenge, no introduction messages, the
-/// last level's queries checked against its polynomial in the clear (leanVM `10e6fd15`'s `verify_whir`).
+/// last level's queries checked against its polynomial in the clear (leanVM `5544ac75`'s `verify_whir`).
 pub trait WhirTranscript {
     /// The hash of the oracles' trees.
     type Tree: TreeHash;

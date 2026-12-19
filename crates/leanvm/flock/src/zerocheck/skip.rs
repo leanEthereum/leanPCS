@@ -9,7 +9,7 @@
 // level 0 `bit_round_pair_bytes`' `bytes_gfni_avx2`. `a` and `b` may be made from `c` where each pass reads them
 // (`PackedWitness::derived`, `prove_skip_bits`, `round1_bits`). Round 1 skips the tasks of copied blocks
 // (`multilinear::Dedup`).
-// Imports changed for crate `flock` on leanVM 10e6fd15's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
+// Imports changed for crate `flock` on leanVM 5544ac75's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0. MIT OR Apache-2.0; see AGENTS.md.
 //! The zerocheck with a univariate skip of `k` variables, `3 ≤ k ≤ 6`: leanVM's protocol with `k` for its fixed 6

@@ -1,6 +1,6 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/flock/src/witness.rs,
 // without the bit and adder helpers of upstream's block, which is left out (src/lib.rs). Its tables are written by
-// streaming stores into memory not yet initialized, on leanVM 10e6fd15's `primitives`; `a` and `b` may be left out
+// streaming stores into memory not yet initialized, on leanVM 5544ac75's `primitives`; `a` and `b` may be left out
 // (`with_ab`: the zerocheck makes them from `z`).
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-prover), MIT OR Apache-2.0.

@@ -2,7 +2,7 @@
 //! What the block's openings prove, for the univariate PIOP's commitments: each stack is the EIP draft's committed
 //! polynomial (`crates/pcs_claim`, `docs/PCS_CLAIM.md`): the multilinear in the stack's `vars` variables of its
 //! `2^vars` words (the zero tail past its blocks included), committed as `(root, ood)` and claimed at one point a
-//! claim (SPEC.md §8), each claim opened by one opening of leanPCS (`pcs_claim::lean_pcs`: leanVM `10e6fd15`'s WHIR at
+//! claim (SPEC.md §8), each claim opened by one opening of leanPCS (`pcs_claim::lean_pcs`: leanVM `5544ac75`'s WHIR at
 //! rate `1/2` with SHAKE256-320 trees, every verifier message at `2^-160`, `64` lanes at its first fold).
 //!
 //! The stack's words are its leading whole lanes, the rest zero: the commitment encodes those lanes alone, and is the

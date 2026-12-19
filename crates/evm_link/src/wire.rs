@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The EIP draft's PCS claim on the wire (`eip-draft_leanPCS.md`, `docs/PCS_CLAIM.md`), leanPCS's (leanVM
-//! `10e6fd15`): `version || n || root (40) || ood || point || value`, `90 + 24 n` bytes, an element of `E` in 24 bytes.
+//! `5544ac75`): `version || n || root (40) || ood || point || value`, `90 + 24 n` bytes, an element of `E` in 24 bytes.
 //! The contracts pack claims in this format ([`crate::Item::DeclaredLeanClaim`]); `crates/pcs_claim` encodes, decodes
 //! and opens them.
 

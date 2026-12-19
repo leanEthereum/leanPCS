@@ -1,5 +1,5 @@
 // Part of this repository. The GF(2^8) field and its embedding φ₈ into F192, the two modules of leanVM's
-// (https://github.com/leanEthereum/leanVM) `crates/primitives/src/field` at commit 42422001 that leanVM 10e6fd15's
+// (https://github.com/leanEthereum/leanVM) `crates/primitives/src/field` at commit 42422001 that leanVM 5544ac75's
 // `primitives`, which this crate runs on, does not have; these lines are that `field/mod.rs`'s. MIT OR Apache-2.0
 // (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 //! - [`F8`]: GF(2^8) with AES polynomial x^8 + x^4 + x^3 + x + 1

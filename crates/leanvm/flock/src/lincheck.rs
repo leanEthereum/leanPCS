@@ -2,7 +2,7 @@
 // Changed here: the prover's body after its row weights is `prove_padded_capture_s_hat_v_rows`, which also takes
 // row weights a zerocheck skip below 6 leaves; leanVM's entry is unchanged in what it computes. The GFNI partial
 // fold splits by output groups (each task's accumulators in L1, every stripe's matrices built once) instead of
-// by stripes into per-worker accumulators of every group, reduced on the dispatcher. Ported onto leanVM 10e6fd15's
+// by stripes into per-worker accumulators of every group, reduced on the dispatcher. Ported onto leanVM 5544ac75's
 // `primitives` and `parallel`; `inner_product_ext` (42422001's `pcs::ring_switch`) is copied in, and in the tests
 // c445e3d5's `fold_1b_rows` (its `pcs::ring_switch`, removed); the tests' transcript is leanPCS's.
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).

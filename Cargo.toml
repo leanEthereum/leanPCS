@@ -22,7 +22,7 @@ needless_range_loop = "allow"
 too_many_arguments = "allow"
 
 [workspace.dependencies]
-# leanVM (https://github.com/leanEthereum/leanVM), branch `lean-pcs-zk-for-free`, commit 10e6fd15, MIT OR Apache-2.0,
+# leanVM (https://github.com/leanEthereum/leanVM), branch `lean-pcs-zk-for-free`, commit 5544ac75, MIT OR Apache-2.0,
 # as git dependencies:
 # - the provers' base: the fields and their kernels, the multilinear helpers, the bit transposes and streaming stores
 #   (its optimized tree's `primitives`, here `primitives`), Keccak-256 and its batched forms (`keccak256`, which
@@ -33,14 +33,14 @@ too_many_arguments = "allow"
 #   stays this repository's verifier modules');
 # - the prover transcript (leanPCS's: `fiat_shamir_prover::ProverState`, `whir::transcript`) and the benchmark
 #   harness (timing, peak memory, tracing; in the benches, tests and examples).
-primitives = { git = "https://github.com/leanEthereum/leanVM", rev = "10e6fd15244c0acf9db3e0727788c25a4fc5817f" }
-parallel = { git = "https://github.com/leanEthereum/leanVM", rev = "10e6fd15244c0acf9db3e0727788c25a4fc5817f" }
-allocator = { git = "https://github.com/leanEthereum/leanVM", rev = "10e6fd15244c0acf9db3e0727788c25a4fc5817f" }
-lean_pcs_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "10e6fd15244c0acf9db3e0727788c25a4fc5817f" }
-lean_pcs_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "10e6fd15244c0acf9db3e0727788c25a4fc5817f" }
-leanvm_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "10e6fd15244c0acf9db3e0727788c25a4fc5817f", package = "verifier" }
-fiat_shamir_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "10e6fd15244c0acf9db3e0727788c25a4fc5817f" }
-bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "10e6fd15244c0acf9db3e0727788c25a4fc5817f" }
+primitives = { git = "https://github.com/leanEthereum/leanVM", rev = "5544ac754eb7e37d348bbcd867397f5b1d46c8d6" }
+parallel = { git = "https://github.com/leanEthereum/leanVM", rev = "5544ac754eb7e37d348bbcd867397f5b1d46c8d6" }
+allocator = { git = "https://github.com/leanEthereum/leanVM", rev = "5544ac754eb7e37d348bbcd867397f5b1d46c8d6" }
+lean_pcs_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "5544ac754eb7e37d348bbcd867397f5b1d46c8d6" }
+lean_pcs_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "5544ac754eb7e37d348bbcd867397f5b1d46c8d6" }
+leanvm_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "5544ac754eb7e37d348bbcd867397f5b1d46c8d6", package = "verifier" }
+fiat_shamir_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "5544ac754eb7e37d348bbcd867397f5b1d46c8d6" }
+bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "5544ac754eb7e37d348bbcd867397f5b1d46c8d6" }
 # This repository.
 evm_link = { path = "crates/evm_link" }
 whir = { path = "crates/whir" }

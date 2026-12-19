@@ -1,7 +1,7 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 # whir
 
-The WHIR prover of every commitment and opening here, which emits leanPCS's bytes (leanVM `10e6fd15`'s
+The WHIR prover of every commitment and opening here, which emits leanPCS's bytes (leanVM `5544ac75`'s
 `lean_pcs_verifier` checks them; `crates/pcs_claim` compares them with `lean_pcs_prover`'s byte for byte). Derived from
 leanVM `c445e3d5`'s `pcs`, with this repository's lane tensors on a weight never written out, batched openings, compact
 and zero lanes, low-memory commitments and openings ([`docs/PERF_PROVER.md`](../../docs/PERF_PROVER.md)); its trees are

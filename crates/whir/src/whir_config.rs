@@ -7,7 +7,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 //
 // Added here: `ProverConfig::fold_grinding_bits`, the proof of work before each fold challenge of a level (leanPCS's,
-// leanVM `10e6fd15`).
+// leanVM `5544ac75`).
 // Removed here: the 128-bit Johnson/OOD profile and its soundness analysis (`WhirSecurityConfig`, `WhirLevelConfig`,
 // `FinalBlockConfig`, the per-level eta search, `derive_ladder_shape`), which leanVM `c445e3d5`'s own openings used:
 // the openings are leanPCS's, their configuration its tables' (`lean_pcs_verifier::config`, built by
@@ -53,7 +53,7 @@ pub struct ProverConfig {
     /// evaluation claim. Length = level_steps + 1.
     pub ood_samples: Vec<usize>,
     /// Per-level PoW grinding bits before **each fold challenge** of the level (L0, ..., L_r), leanPCS's (leanVM
-    /// `10e6fd15`'s `WhirConfig::fold_grinding_bits`). Length = level_steps + 1. [Added here.]
+    /// `5544ac75`'s `WhirConfig::fold_grinding_bits`). Length = level_steps + 1. [Added here.]
     pub fold_grinding_bits: Vec<u32>,
 }
 
