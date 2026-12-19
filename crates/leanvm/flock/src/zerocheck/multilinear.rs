@@ -348,7 +348,8 @@ impl<'a> PackedWitness<'a> {
         }
     }
 
-    /// `self` with its copied blocks skipped by the passes that weigh tasks ([`Dedup`]).
+    /// `self` with its copied blocks skipped by the passes that weigh tasks ([`Dedup`]). Assumes every copied block's
+    /// bytes equal its first copy's (a valid witness: `keccak::block_dedup` checks it in debug builds).
     pub fn with_dedup(self, dedup: &'a Dedup) -> Self {
         assert_eq!(dedup.rep.len() * dedup.block_bytes, self.len(), "a block per rep");
         Self {
@@ -1834,9 +1835,13 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
             let c = canonical[hi] as usize;
             if c != hi {
                 for ch in chunks {
-                    // SAFETY: task `hi` writes chunk `hi` alone and reads chunk `c`, a first copy, which no task
-                    // writes now; both were written above.
-                    unsafe { ch.slice(hi * len, len).copy_from_slice(ch.slice(c * len, len)) };
+                    // SAFETY: task `hi` writes chunk `hi` alone (a copy's chunk, which no other task touches) and
+                    // reads chunk `c`, a first copy written by the pass above, which no task writes now; the source is
+                    // read through a shared slice, so the tasks reading one first copy hold no aliasing `&mut`.
+                    unsafe {
+                        let src = std::slice::from_raw_parts(ch.0.add(c * len).cast_const(), len);
+                        ch.slice(hi * len, len).copy_from_slice(src)
+                    };
                 }
             }
         });

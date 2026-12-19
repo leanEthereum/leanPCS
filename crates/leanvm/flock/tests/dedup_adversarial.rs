@@ -440,6 +440,9 @@ fn random_witnesses() {
 /// given one: the proof is rejected), as the plain zerocheck's are not either (`ĉ` is derived from the sumcheck, and
 /// the rows do not hold).
 #[test]
+// Release builds only: debug builds' `block_dedup` asserts that every copy equals its first copy, which this test's
+// invalid witnesses break on purpose.
+#[cfg_attr(debug_assertions, ignore)]
 fn invalid_witness_diverges_and_is_not_accepted() {
     #[derive(Debug, PartialEq)]
     enum Skipped {

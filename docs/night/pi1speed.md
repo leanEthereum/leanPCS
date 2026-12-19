@@ -19,7 +19,7 @@ target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; AVX-512: AGENTS.md's flags). 
 `LEANVM_NUM_THREADS=8`, `PIPELINE_REPEAT=3`. Each run's figure is the median of its three warm passes; the
 baseline and the change ran interleaved, three runs each.
 
-## 1. Built: the zerocheck skips copied Keccak-f blocks (`6a98e612`), the same proof
+## 1. Built: the zerocheck skips copied Keccak-f blocks (`89076bf6`), the same proof
 
 **The observation.** π1's padding `SHA3` rows all hold the same thing: Keccak-f of `END_BIT·e₁₆`, the padding row's
 input. At 128 signatures 17,712 of the table's 32,768 rows are active, so 15,056 of Flock's blocks (46%) are copies of
@@ -51,7 +51,7 @@ changes.
 
 **Measured** (3 interleaved runs each, medians of 3 warm passes):
 
-| | `rec-opt` | with `6a98e612` | |
+| | `rec-opt` | with `89076bf6` | |
 |---|---:|---:|---:|
 | **h2 AVX2: π1-rec4 to its stream** | 1.496 / 1.503 / 1.503 s | **1.304 / 1.321 / 1.310 s** | **−0.19 s (−13%)** |
 | h2: Flock (zerocheck, lincheck, slices) | 0.501 / 0.500 / 0.503 | 0.309 / 0.313 / 0.314 | −0.19 s (−38%) |

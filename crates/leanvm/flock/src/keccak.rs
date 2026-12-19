@@ -372,14 +372,21 @@ pub fn lincheck_stripe(z: &[u64], n_blocks_log: usize) -> Vec<u8> {
 /// The blocks of the packed `z` (`WORDS` words each) whose input lanes are an earlier block's, each with its first
 /// such block (this repository's addition): in a valid witness every slot is a row's output (a constant, an input, a
 /// lin-id form, a product, or an empty row's zero), so a block is a function of its input lanes, and blocks of one
-/// input are equal. For a `z` that is not a valid witness the zerocheck's message is that of another `z`: the proof
-/// fails either way.
+/// input are equal. For a `z` that is not a valid witness, copies may differ from their first copy: the zerocheck's
+/// message is then a mix of the passes' reads (first copies here, the blocks there, by build), not the message of any
+/// one `z`, and the verifier rejects the proof either way (the claims are not the committed witness's). Debug builds
+/// check that every copy equals its first copy.
 pub fn block_dedup(z: &[u64]) -> crate::zerocheck::multilinear::Dedup {
     assert!(z.len().is_multiple_of(WORDS));
     let n = z.len() / WORDS;
     let inputs: Vec<[u64; LANES]> = parallel::map_collect(n, |i| block_input(&z[i * WORDS..(i + 1) * WORDS]));
     let mut first: std::collections::HashMap<&[u64; LANES], u32> = std::collections::HashMap::with_capacity(n);
-    let rep = inputs.iter().enumerate().map(|(i, x)| *first.entry(x).or_insert(i as u32)).collect();
+    let rep: Vec<u32> = inputs.iter().enumerate().map(|(i, x)| *first.entry(x).or_insert(i as u32)).collect();
+    // A valid witness's copies equal their first copy; a corrupted copy would otherwise go unnoticed by the prover.
+    debug_assert!(
+        rep.iter().enumerate().all(|(i, &r)| z[i * WORDS..(i + 1) * WORDS] == z[r as usize * WORDS..(r as usize + 1) * WORDS]),
+        "a copied block differs from its first copy: not a valid witness"
+    );
     crate::zerocheck::multilinear::Dedup::new(8 * WORDS, rep)
 }
 

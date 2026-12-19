@@ -141,7 +141,7 @@ J`, with residues as in §1. If `w` is not a witness, some residue is nonzero (a
 zero; a port whose fingerprint `E_J(γ)` is not `F_J(γ)` — the fingerprints are injective on the limbs for all but one
 `γ`, degree 1: `1/|E|`), so `F ≢ 0`, its numerator has degree below `N + J`, and step 3's `F(α) = 0` has probability
 at most `(N + J)/|E|`; `α ∈ V ∪ T` (step 3's `D ≠ 0`) adds `(N + J)/|E|`. Error `(2N + 2J + 1)/|E|` over `L_W` (π2v5:
-`(4N + 4)/|E|`). Push values may be in `E` (the ports'): nothing needs them in `K`.
+`(4N + 4)/|E|`). Push values may be in `E` (the ports'). One assumption is needed, though: the ports' three-limb fingerprint `L_0 + Y L_1 + Y² L_2` (`pi2/adapt.rs`, the zero ports included: π1's zero checks and the hashed claims' element equalities) is injective only on `K`-valued limbs, so `W`'s list element must be `K`-valued on `V`. It is on leanPCS: leaves are `K` words, and at rate 1/2 an `E`-codeword within the proximity radius of a `K`-valued word agrees with it on more than `k` positions, so it is `K`-valued (the recursion review's argument, 2026-12-19; a lemma for the Lean port).
 
 **The rounds** (`python3 -I params/leanvm_rec_params.py`, "on leanPCS", `pi2v7_rounds`; `N = 2^24`, `J ≤ 128`; `L_W`
 825 at `2^24`, `L_Q` 277 at `2^28`, leanPCS's `listHi`):

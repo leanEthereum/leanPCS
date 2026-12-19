@@ -9,7 +9,7 @@
 //!
 //! - [`eval`]: the graph evaluated on a real proof's calldata, every node's value: the witness `π2`'s prover starts
 //!   from, checked against the recorded claims of the committed test vectors.
-//! - [`circuit`]: `π2`'s circuit (D8t, rows of 8; D16v's rows of 16 kept) and its witness, compiled from the graph; `circuit::spec` is the
+//! - [`circuit`]: `π2`'s circuit (D8t, rows of 8) and its witness, compiled from the graph; `circuit::spec` is the
 //!   PIOP's interface (SPEC-REC.md §10).
 //! - [`pi2`]: `π2`'s PIOP: prover, verifier, contract.
 

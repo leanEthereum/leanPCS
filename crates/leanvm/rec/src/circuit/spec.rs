@@ -11,7 +11,7 @@
 //! - `F_i` is the [`Formula`] of `i`'s role in the region of the [`Block`] holding `i`'s row, evaluated on the row's
 //!   `W` pulls (`cells[c] = w_(W·y + c)`). A row in no block is all [`Formula::Forward`].
 //!   - `Forward`: `F_i = w_i`.
-//!   - `Expr(p)`: `F_i = p(cells)`, a polynomial of degree ≤ 2 with coefficients in `K` and no constant term.
+//!   - `Expr(p)`: `F_i = p(cells)`, a polynomial of degree ≤ 2 with coefficients in `K` and a constant term (π2v8's `one` region; the PIOP folds it into `κ`).
 //!   - `Port(limbs)`: `F_i = Σ_l γ^l · cells[limbs[l]]`, with `γ` a challenge of the PIOP (drawn after `w`).
 //! - `κ` (setup) is zero except at `Expr` positions ([`Circuit::kappa`], sparse).
 //! - `σ_i` (setup) is a **tag index**: a position `< N`, or `N + J`, the outside tag of port `J`. The PIOP maps a
@@ -21,9 +21,8 @@
 //! 1. `σ` is injective. Its image is every position but the **holes**, plus the ports' tags. The holes are exactly
 //!    the ports' positions, and port `J` (`ports[J]`) pushes to `N + J`.
 //! 2. Every push to a position equals that position's pull: `w_(σ_i) = P_i` whenever `σ_i < N`.
-//! 3. Every hole's pull is `0`. *Stronger than π2's PIOP: the PIOP leaves the holes out of the
-//!    pulls (`PI2.md` §1, §4.1), so a hole's value is unconstrained there; that is harmless because no formula reads
-//!    a hole, which `pi2::circuit::Circuit::validate` checks and `Spec::of` and `Setup::new` assert.*
+//! 3. Every hole's pull is `0`. *π2v8's PIOP (LC-VP) forces it too: a hole pulls and nothing pushes to it (`PI2.md`, the π2v8 section);
+//!    π2v4's left the holes out of the pulls.*
 //! 4. Port `J`'s push is the public fingerprint `F_J = Σ_l γ^l · L_(J,l)`, the limbs `L_J` given by the public
 //!    inputs ([`Circuit::public_limbs`]). The check compares the limbs, which is the fingerprint for every `γ`.
 //!

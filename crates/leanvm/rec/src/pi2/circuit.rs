@@ -251,9 +251,9 @@ pub enum Read {
     Scalar,
     /// A narrow element (`c2 < 2^32`: π1's batch challenges) as its low 20 bytes (`Channel::next_narrow`): one scalar.
     Narrow,
-    /// A 32-byte word that is not in the stream: payload `p` of the transaction's frame of PCS claims (a π1 claim's
-    /// Keccak-256, `spec::Source::ClaimHash`), which the seed hashes after the public input (`Channel::next_frame`):
-    /// its four big-endian words, four scalars, as the statement's.
+    /// A 40-byte payload that is not in the stream: payload `p` of the transaction's frame of PCS claims (a π1 claim's
+    /// `K320`, `spec::Source::ClaimHash`), which the seed hashes after the public input (`Channel::next_frame`): its
+    /// five big-endian words, five scalars.
     Frame(u8),
 }
 
