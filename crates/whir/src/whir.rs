@@ -50,8 +50,7 @@
 // Added here, for speed, every proof unchanged (`docs/PERF_PROVER.md`): a kept codeword of the lanes not flagged all
 // zero alone (`commit_skipping`, `KeptCodeword`, which carries which lanes it holds; `commit`'s whole codeword where
 // the shape takes no two sweeps); the lane rounds' passes leave the flagged lanes out
-// (`lane_inner_products`, `collapse_lanes`, `dense_lane_inner_products_skipping`); and a batch's openings, made in
-// turn, keep their level-1 codewords up to 2 GiB (`LEAN_LIGERO_BYTES_IN_TURN`; `after_lane_rounds`' `lean_bytes`).
+// (`lane_inner_products`, `collapse_lanes`, `dense_lane_inner_products_skipping`).
 // Added here, for memory, every proof unchanged: the commitments encoded one replica at a time keep the lanes that
 // are zero but at a few runs compact between the sweeps (`AdditiveNttF64::compact_lanes`,
 // `encode_two_sweep_compact_with`; the membership prover's `T`, whose 36 partner lanes take 2^-9 of their words), in
@@ -707,21 +706,9 @@ fn lean_ligero_bytes() -> usize {
     LEAN_LIGERO_BYTES
 }
 
-/// Level-1 codewords of at least this many bytes are not kept by the openings of a batch made one after another (its
-/// level-0 rows read from a kept codeword: π2's `Q`, three openings): kept, a codeword's queried rows are read rather
-/// than encoded again (`Q`: 1.5 GB a level-1 codeword, 16 ms an opening at 8 threads), and each opening's codeword
-/// reuses the memory of the one before. A lone opening keeps [`LEAN_LIGERO_BYTES`]: the membership proof's `T`, opened
-/// once in a cold process, would map 0.94 GiB more for 3 ms; a batch whose level-0 rows are encoded at once holds all
-/// its level-1 commitments together, and keeps [`LEAN_LIGERO_BYTES`] too. [Added here.]
-const LEAN_LIGERO_BYTES_IN_TURN: usize = 2 << 30;
-
-/// [`LEAN_LIGERO_BYTES_IN_TURN`], or (in tests) the knob's value on this thread.
-fn lean_ligero_bytes_in_turn() -> usize {
-    #[cfg(test)]
-    if let Some(bytes) = LEAN_LIGERO_BYTES_OVERRIDE.get() {
-        return bytes;
-    }
-    LEAN_LIGERO_BYTES_IN_TURN
+/// An experiment's knob (temporary).
+pub fn knob(name: &str, default: usize) -> usize {
+    std::env::var(name).ok().map_or(default, |x| x.parse().expect("a number"))
 }
 
 /// Where a level's opened rows come from.
@@ -2859,12 +2846,10 @@ pub fn recursive_prover_with_lane_tensors_batch<P: WhirTranscript>(
             zero_lanes,
         )
     };
-    // One opening after another: a batch's keep their level-1 codewords up to `LEAN_LIGERO_BYTES_IN_TURN`.
-    let lean_bytes = if jobs.len() > 1 {
-        lean_ligero_bytes_in_turn()
-    } else {
-        lean_ligero_bytes()
-    };
+    // One opening after another, each keeping its level-1 codeword below `LEAN_LIGERO_BYTES` as a lone opening does
+    // (π2's `Q`, 1.6 GB a level-1 codeword, encodes its queried rows again: 0.8 to 1.6 GB less at the prover's peak for
+    // about 15 ms an opening on AVX2). [Changed here.]
+    let lean_bytes = lean_ligero_bytes();
     for (job, (sc_prover, r_lane_fold)) in jobs.iter_mut().zip(started) {
         after_lane_rounds(
             config,

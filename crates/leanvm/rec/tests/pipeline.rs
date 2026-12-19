@@ -15,7 +15,17 @@
 //! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s).
 
 #[global_allocator]
-static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
+static ALLOC: memprof::Counting = memprof::Counting;
+
+/// jemalloc's options read last (`malloc_conf_2_conf_harder`, a weak symbol jemalloc 5.3 reads after `allocator`'s
+/// `malloc_conf` and the environment's): `retain:false` unmaps the virtual memory a freed extent leaves rather than
+/// keeping it to grow into, so that π1's freed buffers and π2's share pages: the resident peak 15.8 GB → 13.0 GB on
+/// AVX2 (h2), the time the same (`docs/night/rprov.md`). A proposal for leanVM's `allocator`.
+#[cfg(target_os = "linux")]
+#[unsafe(export_name = "_rjem_malloc_conf_2_conf_harder")]
+static MALLOC_CONF_LAST: &[u8; 13] = b"retain:false\0";
+
+mod memprof;
 
 use std::time::Instant;
 
@@ -55,6 +65,8 @@ fn trace_to_recursion() {
         parallel::init();
         println!("threads {threads}");
         let tracing = std::env::var_os("PIPELINE_TRACING").is_some();
+        let memprof = std::env::var_os("PIPELINE_MEMPROF").is_some();
+        memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
         if tracing {
             bench_harness::init_tracing();
         }
@@ -104,6 +116,20 @@ fn trace_to_recursion() {
             std::path::Path::new(&dir).display()
         );
 
+        memprof::report("the per-circuit setup");
+        println!(
+            "memory after the per-circuit setup: live {:.2} GB, peak {:.2} GB",
+            memprof::live() as f64 / 1e9,
+            memprof::take_peak() as f64 / 1e9
+        );
+        let peaks: std::sync::Mutex<Vec<(&str, usize, usize, usize)>> = std::sync::Mutex::new(vec![]);
+        let peaks = &peaks;
+        let mark = |name: &'static str| {
+            let peak = memprof::take_peak();
+            peaks.lock().unwrap().push((name, peak, memprof::live(), memprof::rss()));
+            memprof::report(name);
+        };
+        let mark = &mark;
         let mut phases: Vec<(&str, Vec<f64>)> = Vec::new();
         // The first pass's π1 stream and openings, π2 stream and openings.
         type Proofs = (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>);
@@ -112,6 +138,10 @@ fn trace_to_recursion() {
             std::thread::sleep(std::time::Duration::from_secs(cooldown));
             // With `PIPELINE_TRACING`, the last pass's trace tree alone.
             let _quiet = (tracing && pass != repeat).then(bench_harness::suppress_tracing);
+            peaks.lock().unwrap().clear();
+            memprof::take_peak();
+            memprof::report("before the pass");
+
             let started = Instant::now();
             // π2 on its own thread from π1's stream on (`prove_streaming` hands it over before π1's openings): its
             // witness replayed, its proof and its openings, while π1's openings run.
@@ -135,12 +165,14 @@ fn trace_to_recursion() {
                     );
                     let (public_input, values) = adapt::public_values(&public2);
                     let replayed = clock.elapsed().as_secs_f64();
+                    mark("π2's witness replayed");
                     // π2's proof waits for π1's openings.
                     done_rx.recv().expect("π1's openings: π1's proof failed after its stream");
                     let clock = Instant::now();
                     let proved = tracing::info_span!("π2: proof")
                         .in_scope(|| prove(circuit, spec, setup, iv, &public_input, &values, &witness));
                     let proving = clock.elapsed().as_secs_f64();
+                    mark("π2's proof");
                     if std::env::var_os("PI2_PROFILE").is_some() {
                         for (name, secs) in &proved.timings {
                             eprintln!("    prove: {secs:7.3} s  {name}");
@@ -151,22 +183,36 @@ fn trace_to_recursion() {
                     let (reduced, roots2, openings) =
                         tracing::info_span!("π2: openings").in_scope(|| open(proved, setup));
                     let opening = clock.elapsed().as_secs_f64();
+                    mark("π2's openings");
                     (witness, public2, stream2, reduced, roots2, openings, [replayed, proving, opening])
                 });
                 let mut streamed = 0.0;
                 let (proof, _) = tracing::info_span!("π1-rec4").in_scope(|| {
                     prove_streaming(&trace, trace.keccak_flock(), &PROGRAM_IV, config, |stream| {
                         streamed = started.elapsed().as_secs_f64();
+                        mark("π1's proof to its stream");
                         stream_tx.send(stream.to_vec()).expect("π2 waits")
                     })
                     .expect("π1's proof")
                 });
                 let pi1_done = started.elapsed().as_secs_f64();
+                mark("π1's openings");
                 // π2 may have failed: its `join` says so.
                 let _ = done_tx.send(());
                 (proof, streamed, pi1_done, prover2.join().expect("no panic"))
             });
             let total = started.elapsed().as_secs_f64();
+            if pass == 0 || pass == repeat {
+                for (name, peak, live, rss) in peaks.lock().unwrap().iter() {
+                    println!(
+                        "memory, pass {pass}: live peak {:.2} GB up to {name}, live {:.2} GB after, RSS {:.2} GB",
+                        *peak as f64 / 1e9,
+                        *live as f64 / 1e9,
+                        *rss as f64 / 1e9
+                    );
+                }
+            }
+
             let (witness, public2, stream, reduced, roots2, openings, [replayed, proving, opening]) = out2;
             let laps: Vec<(&str, f64)> = vec![
                 ("π1-rec4: proof, to its stream", streamed),

@@ -87,8 +87,9 @@ impl Setup {
         let mut words = kb;
         words.extend(sb.iter().zip(&words[..n]).map(|(&a, &b)| a + b).collect::<Vec<F64>>());
         drop(sb);
-        // Kept with its codeword: every proof opens it, and reads its first queries' rows from it.
-        let commitment = pcs_claim::lean_pcs::commit_words(&words, stack_vars(m)[2], true);
+        // Its tree alone kept, not its codeword (537 MB at `2^24` positions, for the prover's whole life): every proof's
+        // opening encodes the rows its first queries open again (about 10 ms on AVX2).
+        let commitment = pcs_claim::lean_pcs::commit_words(&words, stack_vars(m)[2], false);
         let offset = extension_offset(m);
         Self {
             sigma_on_v,
@@ -1139,9 +1140,10 @@ fn prove_inner(
     // W: the B coefficients of w.
     let w_novel = ntt::coefficients_cols_of(&[w], F64::ZERO).pop().expect("one column");
     let w_b = b_coefficients(&w_novel);
-    // Kept with its codeword (twice the stack, 256 MB at `2^24` positions), as `Q`: its opening reads the rows its
-    // first queries open from it. The stack is `w_b` itself, its leading lanes.
-    let witness_committed = pcs_claim::lean_pcs::commit_words(&w_b, wv, true);
+    // Its tree alone kept, not its codeword (twice the stack, 268 MB at `2^24` positions, which would stay live until
+    // the openings): its opening encodes the rows its first queries open again. The stack is `w_b` itself, its leading
+    // lanes.
+    let witness_committed = pcs_claim::lean_pcs::commit_words(&w_b, wv, false);
     writer.send_root(&witness_committed.root);
     writer.send(E::from(witness_committed.ood));
     let [alpha, beta_, gamma] = [(); 3].map(|_| F192::from(writer.sample()));
