@@ -42,6 +42,6 @@ condition is proved). Statement5's `HalfCircuit.of (membership5 22)` uses its ow
 agreement is proved (`PcsQuotient5.paddedSigma_agree`, `Soundness5/SigmaEq.lean`), so this is `HalfCircuit.of
 (membership5 22)` (`V5z.halfCircuit22_eq`). The setup commits this circuit's `wiringTable5`, so the index the theorems use is
 the one `deployedParams5` carries. -/
-def halfCircuit22 : HalfCircuit := ⟨membership5 22, Kc5Circuit.paddedSigma (membership5 22)⟩
+def halfCircuit22 : HalfCircuit := ⟨membership5 22, Kc5Circuit.paddedSigma⟩
 
 end PcsBridge5

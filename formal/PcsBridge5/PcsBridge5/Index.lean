@@ -32,7 +32,30 @@ open Kc5Deployed (deployedParams5)
 
 theorem cellVars22 : halfCircuit22.cellVars = 24 := rfl
 
-theorem sigma22 : halfCircuit22.sigma = Kc5Circuit.paddedSigma (membership 22) := rfl
+theorem sigma22 : halfCircuit22.sigma = Kc5Circuit.paddedSigma := rfl
+
+/-! ## `cellAt` -/
+
+theorem cellAt_zero_even (k : ℕ) : PcsQuotient5.cellAt (2 * k) 0 = 4 * k := by
+  simp [PcsQuotient5.cellAt, Nat.and_one_is_mod]; omega
+
+theorem cellAt_zero_odd (k : ℕ) : PcsQuotient5.cellAt (2 * k + 1) 0 = 4 * k + 3 := by
+  have : (2 * k + 1) % 2 = 1 := by omega
+  simp [PcsQuotient5.cellAt, Nat.and_one_is_mod, this]; omega
+
+theorem cellAt_one_even (k : ℕ) : PcsQuotient5.cellAt (2 * k) 1 = 4 * k + 1 := by
+  simp [PcsQuotient5.cellAt, Nat.and_one_is_mod]; omega
+
+theorem cellAt_one_odd (k : ℕ) : PcsQuotient5.cellAt (2 * k + 1) 1 = 4 * k + 2 := by
+  have : (2 * k + 1) % 2 = 1 := by omega
+  simp [PcsQuotient5.cellAt, Nat.and_one_is_mod, this]; omega
+
+/-- Statement5's `half::column` is `Kc5Circuit`'s. -/
+theorem column_eq (c : ℕ) : PcsQuotient5.column c = Kc5Circuit.column c := by
+  unfold PcsQuotient5.column Kc5Circuit.column
+  rw [Nat.and_one_is_mod, Nat.xor_mod_two_eq, Nat.shiftRight_eq_div_pow]
+  rcases Nat.mod_two_eq_zero_or_one c with h | h <;> rcases Nat.mod_two_eq_zero_or_one (c / 2) with h' | h' <;>
+    simp [h, h'] <;> omega
 
 section Generic
 
@@ -156,6 +179,7 @@ theorem halfLabel5_eq {c : ℕ} (hc : c < 2 ^ 24) :
     PcsQuotient5.halfLabel c (2 ^ 24) = Kc5Circuit.halfLabel c := by
   rw [Kc5Circuit.halfLabel_eq hc]
   unfold PcsQuotient5.halfLabel PcsQuotient5.labelIndex Kc5Circuit.labelIndex
+  rw [column_eq]
   norm_num
 
 /-- The padded σ of a cell, as a label. -/
@@ -192,10 +216,18 @@ theorem hu5 (r : Kc5Deployed.R5) (j : Fin 2) :
     (tablePoly suTab).eval ((r : K) + if j = 0 then 0 else 1) =
       Kc5Circuit.halfLabel (Kc5Deployed.idx (Kc5Deployed.sigma5 (r, if j = 0 then 0 else 3))) := by
   rw [pos_eq, su_eval_point (rowIdx_lt' r j), Kc5Deployed.idx_sigma5]
-  have he : Kc5Deployed.idx (r, if j = 0 then (0 : Fin 4) else 3) = PcsQuotient5.cellAt (2 * Kc5Deployed.rowIdx r + j) 0 := by
+  have he : Kc5Deployed.idx (r, if j = 0 then (0 : Fin 4) else 3) =
+      PcsQuotient5.cellAt (2 * Kc5Deployed.rowIdx r + j) 0 := by
     rw [Kc5Deployed.idx_eq]
-    fin_cases j <;> simp [PcsQuotient5.cellAt] <;> omega
-  rw [he, sigma_label (by have := rowIdx_lt' r j; unfold PcsQuotient5.cellAt; omega)]
+    fin_cases j
+    · simp [cellAt_zero_even]
+    · simp [cellAt_zero_odd]
+  rw [he, sigma_label (by
+    rw [← he, Kc5Deployed.idx_eq]
+    have := Kc5Deployed.rowIdx_lt r
+    have h4 : ((if j = 0 then (0 : Fin 4) else 3 : Fin 4) : ℕ) < 4 := Fin.isLt _
+    simp only [Nat.reducePow] at this ⊢
+    omega)]
 
 /-- `σ_v` at the position of the `ṽ`-cell `(r, j)`: its successor's label. -/
 theorem hv5 (r : Kc5Deployed.R5) (j : Fin 2) :
@@ -206,13 +238,13 @@ theorem hv5 (r : Kc5Deployed.R5) (j : Fin 2) :
       PcsQuotient5.cellAt ((2 * Kc5Deployed.rowIdx r + j) ^^^ 1) 1 := by
     rw [Kc5Deployed.idx_eq]
     fin_cases j
-    · simp [PcsQuotient5.cellAt, xor_one_even]; omega
-    · simp [PcsQuotient5.cellAt, xor_one_odd]; omega
+    · simp [cellAt_one_odd]
+    · simp [xor_one_odd, cellAt_one_even]
   rw [he, sigma_label (by
     have := rowIdx_lt' r j
     fin_cases j
-    · simp [PcsQuotient5.cellAt, xor_one_even]; omega
-    · simp [PcsQuotient5.cellAt, xor_one_odd]; omega)]
+    · simp [cellAt_one_odd]; omega
+    · simp [xor_one_odd, cellAt_one_even]; omega)]
 
 theorem index5_hu (r : deployedParams5.R') (j : Fin 2) :
     (tablePoly suTab).eval (Kc5.pos deployedParams5 r j) =

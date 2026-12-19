@@ -129,16 +129,16 @@ theorem cells_readW5 (q : Column 26) (c : Cell Kc5Deployed.R5) :
   simp at c0 c1 c2 c3
   fin_cases j
   · simp only [Fin.zero_eta, Fin.isValue, Matrix.cons_val_zero, add_zero]
-    rw [c0, if_pos rfl, show 4 * Kc5Deployed.rowIdx y / 2 = 2 * Kc5Deployed.rowIdx y by omega,
+    rw [c0, ite_eq_left rfl, show 4 * Kc5Deployed.rowIdx y / 2 = 2 * Kc5Deployed.rowIdx y by omega,
       uValues q (by omega), ← hy]
   · simp only [Fin.mk_one, Fin.isValue, Matrix.cons_val_one, Matrix.cons_val_zero]
-    rw [c1, if_neg one_ne_zero, show (4 * Kc5Deployed.rowIdx y + 1) / 2 = 2 * Kc5Deployed.rowIdx y by omega,
+    rw [c1, ite_eq_right one_ne_zero, show (4 * Kc5Deployed.rowIdx y + 1) / 2 = 2 * Kc5Deployed.rowIdx y by omega,
       vValues q (by omega), ← hy]
   · simp only [Fin.reduceFinMk, Matrix.cons_val]
-    rw [c2, if_neg one_ne_zero, show (4 * Kc5Deployed.rowIdx y + 2) / 2 = 2 * Kc5Deployed.rowIdx y + 1 by omega,
+    rw [c2, ite_eq_right one_ne_zero, show (4 * Kc5Deployed.rowIdx y + 2) / 2 = 2 * Kc5Deployed.rowIdx y + 1 by omega,
       vValues q (by omega), ← hy1]
   · simp only [Fin.reduceFinMk, Matrix.cons_val]
-    rw [c3, if_pos rfl, show (4 * Kc5Deployed.rowIdx y + 3) / 2 = 2 * Kc5Deployed.rowIdx y + 1 by omega,
+    rw [c3, ite_eq_left rfl, show (4 * Kc5Deployed.rowIdx y + 3) / 2 = 2 * Kc5Deployed.rowIdx y + 1 by omega,
       uValues q (by omega), ← hy1]
 
 end PcsBridge5
