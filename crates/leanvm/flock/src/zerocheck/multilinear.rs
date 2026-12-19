@@ -2,7 +2,9 @@
 // Changed here: the bit-round kernels also take rows of 1, 2 and 4 bytes (for a univariate skip below 6), and the byte
 // rows have a pass with eq-scaled products' tables (`bit_round_pair_bytes_scaled`, for aarch64) and, with AVX-512, a
 // pass eight quads a step in lanes (`bytes_lanes`), and with GFNI one of GF(2) matrix products (`bytes_gfni`); the
-// rest is unchanged; and the batched products of `primitives` on AVX2 with VPCLMULQDQ too (`mul_quad`).
+// rest is unchanged; and the batched products of `primitives` on AVX2 with VPCLMULQDQ too (`mul_quad`); with AVX2 and
+// GFNI the byte rows' pass of matrix products at half width (`bytes_gfni_avx2`); and `a`, `b` made from `c` by each
+// pass's tasks where they are not given (`PackedWitness::derived`, `range`).
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // Imports changed for crate `flock` on leanVM 5b22238c's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).

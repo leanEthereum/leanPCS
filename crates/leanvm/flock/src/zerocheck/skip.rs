@@ -4,8 +4,10 @@
 // univariate_skip_optimized.rs (the fixed small and medium eq coordinates, the shift-reduce, the C part on S lifted
 // to Λ). New here: a univariate skip of any `k` in 3..=6, the round-1 kernel for it, the bit passes' schedule, and the
 // eq point's sampled coordinates as successive squares of one (`EqPoint::Squares`, the univariate PIOP's π1-rec).
-// Without AVX-512 (aarch64, AVX2), level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products' tables);
-// with AVX2 and GFNI, round 1 at a skip of 3 is `round1_rows`.
+// Without AVX-512 and GFNI (aarch64), level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products'
+// tables); with AVX2 and GFNI, round 1 at a skip of 3 is `round1_rows` (GFNI on 256-bit registers, `avx2_rows`) and
+// level 0 `bit_round_pair_bytes`' `bytes_gfni_avx2`. `a` and `b` may be made from `c` where each pass reads them
+// (`PackedWitness::derived`, `prove_skip_bits`, `round1_bits`).
 // Imports changed for crate `flock` on leanVM 5b22238c's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0. MIT OR Apache-2.0; see AGENTS.md.
