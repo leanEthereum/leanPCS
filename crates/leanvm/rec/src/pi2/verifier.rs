@@ -42,19 +42,52 @@
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
 use leanvm_statement::scalar::{Scalar, enter};
-use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, PAYLOAD_BYTES, keccak256, statement_words};
+use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, PAYLOAD_BYTES, PAYLOAD_WORDS, keccak256, statement_words};
 use primitives::field::{F64, F192};
 use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
-/// The transcript's 16-byte name: π2v9 (2026-12-19, `docs/night/listhash.md`), π2v8's PIOP (π2v7's,
-/// `docs/night/rlcvp.md`, with the setup `σ` alone and `κ` the verifier's: `docs/night/rgas2.md`) whose frame word is
-/// the `K320` of the list of π1's claims hashed in the circuit (one payload; π2v8 read one a claim). The PIOP is generic in the rows' width `2^log_row` (the deployed circuit's
-/// D8t rows of 8, `docs/night/rd8t.md`; the tests' synthetic circuits and the interface's example, `Lean`-facing, rows of
-/// 16), so the name is one for every width: the width is bound by the IV, which hashes the circuit's digest
-/// (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment (`prover::iv`).
-pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v9";
+/// The transcript's name: π2v10 (2026-12-19, `docs/night/eipfaithful.md`), the EIP draft's proof frame: the seed
+/// hashes the name, the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP
+/// contract's address, the message π1's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of
+/// π1's claims hashed in π2's circuit (`Read::Hash`), and the verifier returns the statement ([`statement`]) of those
+/// and of π2's own claims. The PIOP otherwise is π2v9's (π2v8's: π2v7's, `docs/night/rlcvp.md`, with the setup `σ`
+/// alone and `κ` the verifier's, `docs/night/rgas2.md`). The PIOP is generic in the rows' width `2^log_row` (the
+/// deployed circuit's D8t rows of 8, `docs/night/rd8t.md`; the tests' synthetic circuits and the interface's example,
+/// `Lean`-facing, rows of 16), so the name is one for every width: the width is bound by the IV, which hashes the
+/// circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment (`prover::iv`).
+pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
+
+/// The proof frame's key: the PIOP contract's 20-byte address, no `piop_key` (the contract's constants are its code).
+pub const KEY_BYTES: usize = 20;
+/// The proof frame's message: π1's public input.
+pub const MSG_BYTES: usize = 32;
+/// The resolved claim's bytes, `k ‖ m ‖ key ‖ msg`.
+pub const CLAIM_BYTES: usize = 2 + KEY_BYTES + MSG_BYTES;
+/// Where the message starts in the resolved claim.
+pub const MSG_AT: usize = 2 + KEY_BYTES;
+
+/// The resolved claim of a π2 proof frame (EIP-8141's `resolve_claim` output): `k = 20 ‖ m = 32 ‖ piop ‖
+/// public_input`.
+pub fn resolved_claim(piop: &[u8; KEY_BYTES], public_input: &[u8; MSG_BYTES]) -> [u8; CLAIM_BYTES] {
+    let mut out = [0u8; CLAIM_BYTES];
+    out[0] = KEY_BYTES as u8;
+    out[1] = MSG_BYTES as u8;
+    out[2..MSG_AT].copy_from_slice(piop);
+    out[MSG_AT..].copy_from_slice(public_input);
+    out
+}
+
+/// The message (π1's public input) of a resolved claim, if it is π2's: `k = 20`, `m = 32`, [`CLAIM_BYTES`] bytes.
+pub fn public_input_of(claim: &[u8]) -> Result<[u8; MSG_BYTES], VerifierError> {
+    match claim {
+        [k, m, ..] if claim.len() == CLAIM_BYTES && *k as usize == KEY_BYTES && *m as usize == MSG_BYTES => {
+            Ok(claim[MSG_AT..].try_into().expect("32 bytes"))
+        }
+        _ => Err(VerifierError::RecClaim),
+    }
+}
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words).
 pub const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
@@ -404,7 +437,11 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
             Read::Root => public.extend(channel.next_root()?),
             Read::Scalar => public.push(channel.next_scalar()?),
             Read::Narrow => public.push(channel.next_narrow()?),
-            Read::Frame(_) => public.extend(channel.next_frame()?),
+            Read::Hash => {
+                for _ in 0..PAYLOAD_WORDS {
+                    public.push(channel.next_integer(8)?);
+                }
+            }
         }
     }
     // Each commitment: its root, then its out-of-domain answer, which binds the root to one polynomial before the
@@ -609,29 +646,48 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
 }
 
 
-/// The transcript's seed: the Keccak-256 of the name, the IV, the public input, then the frame payloads
-/// (`Read::Frame`, in order: the `K320` of the hashed claims' list), which the contract reads from the frame of PCS
-/// claims calldata names.
-pub fn seed(iv: &[u8; 32], public_input: &[u8; 32], frame: &[[u8; PAYLOAD_BYTES]]) -> [u8; 32] {
-    keccak256(&[&NAME[..], iv, public_input, &frame.concat()].concat())
+/// The transcript's seed: the Keccak-256 of the name, the IV and the proof frame's resolved claim (π1's public input
+/// its message), so that the claim is absorbed before any challenge, as the EIP draft requires of a PIOP.
+pub fn seed(iv: &[u8; 32], claim: &[u8]) -> [u8; 32] {
+    keccak256(&[NAME, iv, claim].concat())
 }
 
-/// The verifier on `E` with the Keccak-256 chain, the contract's in Rust: the stream must be read whole. `frame` are
-/// the frame words its `Read::Frame`s read, in order; `checks` what it does with the identities it requires (enforced,
-/// or collected for a comparison with the contract), returned as they end.
+/// The verifier on `E` with the Keccak-256 chain, the contract's in Rust: `claim` is the proof frame's resolved claim
+/// ([`resolved_claim`]; rejected unless π2's), `stream` the transcript, which must be read whole; `checks` what it
+/// does with the identities it requires (enforced, or collected for a comparison with the contract), returned as they
+/// end. The statement it returns with the claims: [`statement`].
 pub fn verify(
     spec: &Spec,
     iv: &[u8; 32],
-    public_input: &[u8; 32],
-    frame: &[[u8; PAYLOAD_BYTES]],
+    claim: &[u8],
     stream: &[u8],
     checks: Checks,
 ) -> Result<(Reduced<E>, Checks), VerifierError> {
-    let mut channel = KeccakChannel::new(seed(iv, public_input, frame), stream, checks);
-    channel.frame = frame.to_vec();
-    let reduced = reduce(spec, statement_words(public_input), &mut channel)?;
+    let public_input = public_input_of(claim)?;
+    let mut channel = KeccakChannel::new(seed(iv, claim), stream, checks);
+    let reduced = reduce(spec, statement_words(&public_input), &mut channel)?;
     channel.finish()?;
     Ok((reduced, channel.checks))
+}
+
+/// The hashes of π1's claims hashed in π2's circuit, as the stream carries them (its first `Read::Hash`es).
+pub fn claim_hashes(spec: &Spec, stream: &[u8]) -> Vec<[u8; PAYLOAD_BYTES]> {
+    let hashes = spec.reads.iter().take_while(|r| **r == Read::Hash).count();
+    assert_eq!(spec.reads.iter().filter(|r| **r == Read::Hash).count(), hashes, "the hashes are read first");
+    (0..hashes)
+        .map(|k| stream[PAYLOAD_BYTES * k..PAYLOAD_BYTES * (k + 1)].try_into().expect("40 bytes"))
+        .collect()
+}
+
+/// The statement π2's PIOP returns (the EIP draft's `pcs_statement`): `h40("leanPCS-statement", …)` of π1's claims'
+/// hashes, as the stream carries those hashed in the circuit ([`claim_hashes`]), then of `claims`' (π1's others, which
+/// the contract encodes, then π2's three: `contract::expected_claims`), in order.
+pub fn statement(spec: &Spec, stream: &[u8], claims: &[pcs_claim::lean_pcs::PcsClaim]) -> [u8; PAYLOAD_BYTES] {
+    let hashes: Vec<[u8; PAYLOAD_BYTES]> = claim_hashes(spec, stream)
+        .into_iter()
+        .chain(claims.iter().map(|c| crate::statement::claim_hash(&c.encode())))
+        .collect();
+    crate::statement::statement_of_hashes(&hashes)
 }
 
 /// A claim of [`Reduced`] in the prover's field: its point and value.

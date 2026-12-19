@@ -2,19 +2,18 @@
 //! The Rust→EVM test vectors, replayed with no prover and no trace: each file of `tests/vectors/` holds a real Keccak
 //! VM proof's calldata, the claims the contract checks (which the proof's WHIR openings prove), and the verdict and
 //! gas it was recorded with. The contract is built from the verifier for the vector's shape and configuration, then,
-//! the proof's calldata followed by the frame byte ([`PCS_FRAME`]):
+//! on the proof's calldata (since 2026-12-19, `docs/night/eipfaithful.md`: it returns the EIP draft's statement):
 //!
-//! - it accepts the calldata, at the recorded gas, when its frame of PCS claims declares exactly the recorded claims,
-//!   in order, and checks exactly those; their commitments are the stream's (`C1`'s and `C2`'s roots and
-//!   out-of-domain answers) and the contract's (`F`);
-//! - it reverts on mutations: a byte of the stream flipped (a root, an out-of-domain answer, a Flock scalar, a value at
-//!   `t`, a round of the batching sumcheck, the last byte), a row count changed, the public input changed, one claim
-//!   left undeclared, a byte of a declared claim flipped.
+//! - it returns, at the recorded gas, `pcs_statement` of exactly the recorded claims, in order; their commitments are
+//!   the stream's (`C1`'s and `C2`'s roots and out-of-domain answers) and the contract's (`F`);
+//! - on mutations it reverts or returns another statement: a byte of the stream flipped (a root, an out-of-domain
+//!   answer, a Flock scalar, a value at `t`, a round of the batching sumcheck, the last byte), a row count changed, the
+//!   public input changed; and the statement is not that of the claims with one left out or a byte flipped.
 //!
 //! A π1-rec4 vector (`keccak*_rec4`, `FsShape::Rec4`: no EVM contract of its own, its wide draws are no `KECCAK256`;
 //! π2's circuit runs its verifier) is replayed by the Rust verifier instead: it gives exactly the recorded claims, and
 //! the stream's mutations change them or are rejected. A vector holds no opening proofs (nor does π1's contract check
-//! any: the frame declares the claims, the block proves them), so the claims' three WHIR openings are verified where
+//! any: its statement hashes the claims, the block proves them), so the claims' three WHIR openings are verified where
 //! the vector is written: `tests/prove_real.rs` (`prover::prove::verify`: the reduction and each opening's WHIR proof
 //! against its claim, the claims the openings' own), on the real trace; π2's by `leanvm_rec`'s `tests/pi2_real.rs`.
 //!
@@ -23,12 +22,12 @@
 
 mod vectors;
 
-use leanvm_statement::evm::machine::{PCS_FRAME, PcsFrame, call};
+use leanvm_statement::evm::machine::{PcsFrame, call};
 use leanvm_univariate::contract::{compile_verifier, expected_claims, record_verifier_with, rust_verifier_with};
 use vectors::{PROGRAM_IV, Vector, read, setup_roots, variant_of};
 
-fn attesting(claims: &[Vec<u8>]) -> PcsFrame {
-    PcsFrame::k320(claims.iter().cloned())
+fn statement(claims: &[Vec<u8>]) -> [u8; 40] {
+    evm_link::wire::pcs_statement(claims)
 }
 
 /// Replay `v`: the gas it measures.
@@ -62,18 +61,17 @@ fn replay(v: Vector) -> u64 {
         return 0;
     }
     let straight = compile_verifier(&recorded, &PROGRAM_IV, false);
-    let block = attesting(&v.claims);
-    // The contract's calldata: the vector's after its selector, then the frame's index.
-    let framed = |data: &[u8]| {
+    // The contract's calldata: the vector's after its selector.
+    let unselected = |data: &[u8]| {
         assert_eq!(data[..4], vectors::SELECTOR);
-        [&data[4..], &[PCS_FRAME]].concat()
+        data[4..].to_vec()
     };
-    let run_straight = |data: &[u8], block: &PcsFrame| call(&straight.code, &[], &framed(data), block);
+    let run_straight = |data: &[u8]| call(&straight.code, &[], &unselected(data), &PcsFrame::default());
 
     let update = std::env::var_os("UPDATE_VECTOR_GAS").is_some();
-    let outcome = run_straight(&v.calldata, &block);
-    assert_eq!(outcome.attests(), v.accepts, "{}: the verdict", v.config);
-    assert_eq!(outcome.claims, v.claims, "{}: the claims checked are the recorded ones", v.config);
+    let outcome = run_straight(&v.calldata);
+    let honest = statement(&v.claims);
+    assert_eq!(outcome.output.as_deref() == Some(&honest[..]), v.accepts, "{}: the verdict, the claims' statement", v.config);
     if !update {
         assert_eq!(outcome.execution, v.gas_straight, "{}: the gas of execution", v.config);
     }
@@ -99,7 +97,7 @@ fn replay(v: Vector) -> u64 {
 
     // Mutations, each of which it must revert on.
     let stream_len = recorded.stream_len;
-    let mut mutants: Vec<(String, Vec<u8>, PcsFrame)> = Vec::new();
+    let mut mutants: Vec<(String, Vec<u8>)> = Vec::new();
     let flip = |at: usize| {
         let mut data = v.calldata.clone();
         data[at] ^= 1;
@@ -115,24 +113,21 @@ fn replay(v: Vector) -> u64 {
         ("the last byte", vectors::PI1_STREAM_AT + stream_len - 1),
         ("the public input", 4 + 7),
     ] {
-        mutants.push((format!("{what} flipped"), flip(at), attesting(&v.claims)));
+        mutants.push((format!("{what} flipped"), flip(at)));
+    }
+    for (what, data) in &mutants {
+        assert_ne!(run_straight(data).output.as_deref(), Some(&honest[..]), "{}: {what}", v.config);
     }
     for k in 0..v.claims.len() {
         let mut claims = v.claims.clone();
         claims.remove(k);
-        mutants.push((format!("claim {k} not declared"), v.calldata.clone(), attesting(&claims)));
+        assert_ne!(statement(&claims), honest, "{}: claim {k} left out", v.config);
         let mut claims = v.claims.clone();
         let last = claims[k].len() - 1;
         claims[k][last] ^= 1;
-        mutants.push((format!("claim {k}'s declared value flipped"), v.calldata.clone(), attesting(&claims)));
-        let mut claims = v.claims.clone();
-        claims[k][34] ^= 1;
-        mutants.push((format!("claim {k}'s declared out-of-domain answer flipped"), v.calldata.clone(), attesting(&claims)));
+        assert_ne!(statement(&claims), honest, "{}: claim {k}'s value flipped", v.config);
     }
-    for (what, data, block) in &mutants {
-        assert!(run_straight(data, block).output.is_none(), "{}: {what} must revert", v.config);
-    }
-    println!("{}: {} mutations revert", v.config, mutants.len());
+    println!("{}: {} mutations give no honest statement", v.config, mutants.len());
     outcome.execution
 }
 

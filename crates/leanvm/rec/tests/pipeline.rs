@@ -206,7 +206,7 @@ fn trace_to_recursion() {
                     done_rx.recv().expect("π1's openings: π1's proof failed after its stream");
                     let clock = Instant::now();
                     let proved = tracing::info_span!("π2: proof")
-                        .in_scope(|| prove(circuit, spec, setup, iv, &public_input, &values, &witness));
+                        .in_scope(|| prove(circuit, spec, setup, iv, &leanvm_rec::pi2::contract::claim_of(&public_input), &values, &witness));
                     let proving = clock.elapsed().as_secs_f64();
                     // The witness kept for the first pass's check alone: a prover frees it here (134 MB).
                     let witness = (pass == 0).then_some(witness);

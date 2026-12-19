@@ -39,7 +39,7 @@ mod tests;
 pub mod verifier;
 
 /// The transcript's name, the label's first bytes ([`verifier::label`]).
-pub const NAME: &[u8] = b"membership-v5c";
+pub const NAME: &[u8] = b"membership-v5d";
 
 /// The fewest rows: the wiring table (`m` variables) must have the `2^16` words leanPCS commits.
 pub const MIN_LOG_ROWS: usize = 14;

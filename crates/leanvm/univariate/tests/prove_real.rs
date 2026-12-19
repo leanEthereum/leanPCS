@@ -10,7 +10,6 @@
 //! `WRITE_VECTORS=<dir>` writes the proof's Rust→EVM vector (`tests/vectors/`) to `<dir>/<config>.txt`, or to
 //! `<dir>/<VECTOR_FILE>.txt`.
 
-use leanvm_statement::evm::codegen::word;
 use leanvm_statement::evm::machine::{PcsFrame, call};
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_univariate::claims::Commitment;
@@ -209,7 +208,7 @@ fn end_to_end(variant: Variant) {
         println!("  π1-rec4: no contract; the Rust verifier's claims are the openings'");
     }
     let (accepted, rejected, gas, calls) = if wide {
-        (Some(word([1, 0, 0]).to_vec()), 0, 0, inputs.clone())
+        (Some(vec![0; 40]), 0, 0, inputs.clone())
     } else {
         vectors::deep(move || {
         let recorded = record_verifier_with(&shape, variant, &roots);
@@ -217,42 +216,32 @@ fn end_to_end(variant: Variant) {
         // The measuring build, word for word against the Rust verifier, on this accepting stream.
         leanvm_univariate::contract::parity_with(&shape, &PROGRAM_IV, &roots, &public, &stream, variant);
         let contract = compile_verifier(&recorded, &PROGRAM_IV, false);
-        // The claims the contract checks, its frame declaring those the openings prove, are those.
-        let calls = call(&contract.code, &[], &data, &PcsFrame::k320(inputs.iter().cloned())).claims;
-        assert_eq!(calls.len(), inputs.len(), "one claim per opening");
-        for (k, (made, proven)) in calls.iter().zip(&inputs).enumerate() {
-            assert_eq!(made, proven, "call {k}: the opening's claim");
-        }
-        let attesting = |skip: Option<usize>| {
-            let mut pcs = PcsFrame::k320(std::iter::empty());
-            for (k, input) in calls.iter().enumerate() {
-                if Some(k) != skip {
-                    pcs.declare(input.clone());
-                }
-            }
-            pcs
-        };
-        let blocks: Vec<PcsFrame> = std::iter::once(attesting(None)).chain((0..calls.len()).map(|k| attesting(Some(k)))).collect();
-        let accepts = |data: &[u8], block: &PcsFrame| call(&contract.code, &[], data, block).attests();
-        let ok = call(&contract.code, &[], &data, &blocks[0]);
+        // The contract returns the statement of the claims the openings prove, in order.
+        let statement = evm_link::wire::pcs_statement(&inputs);
+        let ok = call(&contract.code, &[], &data, &PcsFrame::default());
+        assert_eq!(ok.output.as_deref(), Some(&statement[..]), "the statement of the openings' claims");
+        let returns = |data: &[u8]| leanvm_univariate::contract::statement_of(&contract.code, data);
         let mut bad = data.clone();
-        // The stream's last byte, before the frame's.
-        let last = bad.len() - 2;
+        let last = bad.len() - 1;
         bad[last] ^= 1;
-        let mut rejected = accepts(&bad, &blocks[0]) as usize;
-        // Every claim must be declared.
-        rejected += blocks[1..].iter().filter(|b| accepts(&data, b)).count();
-        (ok.output.clone(), rejected, ok.execution, calls)
+        let mut rejected = (returns(&bad) == Some(statement)) as usize;
+        // Every claim must be in the statement: one left out, or changed, is another statement.
+        for k in 0..inputs.len() {
+            let mut fewer = inputs.clone();
+            fewer.remove(k);
+            rejected += (evm_link::wire::pcs_statement(&fewer) == statement) as usize;
+        }
+        (ok.output.clone(), rejected, ok.execution, inputs.clone())
     })
     };
     if wide {
         println!("  π1-rec4 has no contract: checked against the Rust verifier (its claims, the openings' above)");
     } else {
         println!(
-            "  the contract returns {:?} on the real proof, {gas} gas of execution; parity with the Rust verifier",
-            accepted.as_ref().map(|o| o[31]),
+            "  the contract returns the statement of its {} claims on the real proof, {gas} gas of execution; parity with the Rust verifier",
+            calls.len(),
         );
-        assert_eq!(accepted.as_deref(), Some(&word([1, 0, 0])[..]), "the contract accepts the real proof");
+        assert_eq!(accepted.as_ref().map(Vec::len), Some(40), "the contract returns a statement on the real proof");
     }
     // The Rust→EVM test vector (tests/vectors/): the proof's calldata, the claims declared, the verdict and the gas.
     if let Ok(out) = std::env::var("WRITE_VECTORS") {
@@ -278,7 +267,7 @@ fn end_to_end(variant: Variant) {
         std::fs::write(&path, text).unwrap_or_else(|e| panic!("the vector file {}: {e}", path.display()));
         println!("  test vector written to {}", path.display());
     }
-    assert_eq!(rejected, 0, "the contract rejects a mutated proof, and a proof with one call not attested");
+    assert_eq!(rejected, 0, "a mutated proof, or a claim left out, gives another statement");
 
     // Mutations: a root, a value early on, the middle, a final value, a sumcheck round.
     let mut refused = 0;

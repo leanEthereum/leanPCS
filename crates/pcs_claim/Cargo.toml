@@ -20,6 +20,8 @@ lean_pcs_verifier.workspace = true
 leanvm_verifier.workspace = true
 
 [dev-dependencies]
+evm_link = { workspace = true, features = ["machine"] }
+revm.workspace = true
 rand.workspace = true
 # leanPCS's own prover, for byte equality with ours.
 lean_pcs_prover.workspace = true

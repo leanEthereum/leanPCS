@@ -5,9 +5,10 @@
 //! (`pi2::prover::prove`). The Lean runner reads the interface's circuit as `RecCircuit.Circuit`, runs its prover on
 //! the same inputs and compares the stream byte for byte, `W`'s, `Q`'s and the setup's roots. Besides the example as it
 //! is (its one public element a scalar read), a variant reads that element narrow (`Read::Narrow`, 20 bytes) and
-//! declares one hashed claim (`Read::Frame(0)`: its Keccak-256 a frame word, hashed by the seed after the public input,
-//! four public scalars before the element's; no port reads it), so that the runner checks the seed over the frame
-//! words and the narrow element's bytes.
+//! declares one hashed claim (`Read::Hash`: its 40-byte hash in the stream, five public scalars before the element's;
+//! no port reads it), so that the runner checks the hash's bytes and the narrow element's. Since π2v10
+//! (`docs/night/eipfaithful.md`) the seed hashes the proof frame's resolved claim (`CLAIM`), not the public input
+//! alone: the Lean runner (`formal/`, not edited here) still reads π2v9's seed and is to be adapted.
 //!
 //! `PI2_PROVER_OUT=$PWD/pi2_prover.txt cargo test --release -p leanvm_rec --test lean_pi2_prover -- --ignored --nocapture`
 
@@ -58,7 +59,8 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
     let setup = Setup::new(&circuit);
     let iv = prover::iv(&[0x11; 32], &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
     let witness = adapt::witness(&w);
-    let proved = prove(&circuit, &spec, &setup, &iv, &public_input, &values, &witness);
+    let claim = leanvm_rec::pi2::contract::claim_of(&public_input);
+    let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
     assert_eq!(claims_hold(&proved, &setup), [true; 3]);
     writeln!(out, "VECTOR example {log_n}{}", if variant { " narrow-frame" } else { "" }).unwrap();
     writeln!(out, "SHAPE {} {}", c.log_n, c.log_width).unwrap();
@@ -109,7 +111,7 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
             Read::Root => "R".to_string(),
             Read::Scalar => "S".to_string(),
             Read::Narrow => "N".to_string(),
-            Read::Frame(p) => format!("F{p}"),
+            Read::Hash => "H".to_string(),
         })
         .collect();
     writeln!(out, "READS {}", reads.join(" ")).unwrap();
@@ -119,12 +121,13 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
             PublicValue::Integer(x) => format!("I{x:x}"),
             PublicValue::Root(b) => format!("R{}", hex(b)),
             PublicValue::Scalar(x) => format!("S{:x}:{:x}:{:x}", x.c0, x.c1, x.c2),
-            PublicValue::Word(b) => format!("W{}", hex(b)),
+            PublicValue::Hash(b) => format!("H{}", hex(b)),
         })
         .collect();
     writeln!(out, "VALUES {}", vals.join(" ")).unwrap();
     writeln!(out, "IV {}", hex(&iv)).unwrap();
     writeln!(out, "INPUT {}", hex(&public_input)).unwrap();
+    writeln!(out, "CLAIM {}", hex(&claim)).unwrap();
     let ws: Vec<String> = witness.iter().map(|x| format!("{:x}", x.0)).collect();
     writeln!(out, "WITNESS {}", ws.join(" ")).unwrap();
     writeln!(out, "SETUPROOT {}", hex(&setup.root())).unwrap();

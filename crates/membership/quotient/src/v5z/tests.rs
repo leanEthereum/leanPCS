@@ -31,6 +31,7 @@ fn toy_statement(x: &[u8; 32]) -> Statement {
     Statement {
         y: *x,
         root: crate::statement::pair(x, x),
+        piop: [0; 20],
     }
 }
 
@@ -229,8 +230,9 @@ fn proofs_are_pinned() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    // Since the pruned layouts (`docs/night/mmask.md`): the masks are other words (the verifier unchanged).
-    assert_eq!(hex, "235c436a8774fdd1b6351047f8ee63a147868723eb33b3b73bedbe8f00a9b4fa");
+    // Re-pinned 2026-12-19 (`docs/night/eipfaithful.md`): v5d's label (the name `membership-v5d`, the proof frame's
+    // resolved claim) changes every challenge and the masks' key.
+    assert_eq!(hex, "f973ac3ebe094138abb40639a6d465564476cf7de538e4b41c1a47bc1130b853");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -704,6 +706,7 @@ fn unsupported_sizes_are_rejected() {
     let statement = Statement {
         y: [1; 32],
         root: [2; 32],
+        piop: [3; 20],
     };
     let index = Commitment {
         root: [0; 40],

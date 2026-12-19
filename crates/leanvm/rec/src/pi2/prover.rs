@@ -191,19 +191,8 @@ pub enum PublicValue {
     Integer(u64),
     Root([u8; ROOT_BYTES]),
     Scalar(F192),
-    /// A frame payload (`Read::Frame`): not in the stream, hashed by the seed.
-    Word([u8; PAYLOAD_BYTES]),
-}
-
-/// The frame payloads among `values`, in order: what the seed hashes after the public input.
-pub fn frame_words(values: &[PublicValue]) -> Vec<[u8; PAYLOAD_BYTES]> {
-    values
-        .iter()
-        .filter_map(|v| match v {
-            PublicValue::Word(w) => Some(*w),
-            _ => None,
-        })
-        .collect()
+    /// A claim's hash (`Read::Hash`): its 40 bytes in the stream.
+    Hash([u8; PAYLOAD_BYTES]),
 }
 
 /// The public scalars: the public input's four words, then the values ([`Circuit::public_scalars`]).
@@ -214,7 +203,7 @@ pub fn public_scalars(public_input: &[u8; 32], values: &[PublicValue]) -> Vec<F1
             PublicValue::Integer(x) => out.push(F192::new(x, 0, 0)),
             PublicValue::Root(bytes) => out.extend(root_halves(&bytes).map(F192::from)),
             PublicValue::Scalar(x) => out.push(x),
-            PublicValue::Word(w) => out.extend(payload_words(&w).map(F192::from)),
+            PublicValue::Hash(w) => out.extend(payload_words(&w).map(F192::from)),
         }
     }
     out
@@ -990,18 +979,19 @@ fn on_extension(novel: &[F64], m: usize, offset: F64) -> Vec<F64> {
     out
 }
 
-/// Prove that `w` satisfies `circuit` with the public data `values` (the public input's words in the seed): the
-/// stream, the committed tables and the claims. Panics if `w` does not (the public side's sum differs).
+/// Prove that `w` satisfies `circuit` with the public data `values`, under the proof frame's resolved claim `claim`
+/// (`verifier::resolved_claim`: the seed hashes it; its message, π1's public input, is the statement): the stream, the
+/// committed tables and the claims. Panics if `w` does not (the public side's sum differs).
 pub fn prove(
     circuit: &Circuit,
     spec: &Spec,
     setup: &Setup,
     iv: &[u8; 32],
-    public_input: &[u8; 32],
+    claim: &[u8],
     values: &[PublicValue],
     w: &[F64],
 ) -> Proved {
-    prove_with(circuit, spec, setup, iv, public_input, values, w, true)
+    prove_with(circuit, spec, setup, iv, claim, values, w, true)
 }
 
 /// [`prove`], with `check` false for any `w`: the proof is then made as for a witness (for the tests that show a
@@ -1012,12 +1002,12 @@ pub fn prove_with(
     spec: &Spec,
     setup: &Setup,
     iv: &[u8; 32],
-    public_input: &[u8; 32],
+    claim: &[u8],
     values: &[PublicValue],
     w: &[F64],
     check: bool,
 ) -> Proved {
-    prove_inner(circuit, spec, setup, iv, public_input, values, w, check, Cheat::None)
+    prove_inner(circuit, spec, setup, iv, claim, values, w, check, Cheat::None)
 }
 
 /// The tests' cheats: public with the `test-support` feature alone, so that the production API has no cheating
@@ -1066,13 +1056,13 @@ pub fn prove_cheating(
     spec: &Spec,
     setup: &Setup,
     iv: &[u8; 32],
-    public_input: &[u8; 32],
+    claim: &[u8],
     values: &[PublicValue],
     w: &[F64],
     check: bool,
     cheat: Cheat,
 ) -> Proved {
-    prove_inner(circuit, spec, setup, iv, public_input, values, w, check, cheat)
+    prove_inner(circuit, spec, setup, iv, claim, values, w, check, cheat)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1081,7 +1071,7 @@ fn prove_inner(
     spec: &Spec,
     setup: &Setup,
     iv: &[u8; 32],
-    public_input: &[u8; 32],
+    claim: &[u8],
     values: &[PublicValue],
     w: &[F64],
     check: bool,
@@ -1097,14 +1087,19 @@ fn prove_inner(
         clock = Instant::now();
     };
     let [wv, qv, _] = stack_vars(m);
-    let mut writer = KeccakWriter::new(super::verifier::seed(iv, public_input, &frame_words(values)));
+    let public_input = &super::verifier::public_input_of(claim).expect("π2's resolved claim");
+    let mut writer = KeccakWriter::new(super::verifier::seed(iv, claim));
     for (read, value) in circuit.reads.iter().zip(values) {
         match (*read, *value) {
             (Read::Integer(bytes), PublicValue::Integer(x)) => writer.send_integer(x, bytes as usize),
             (Read::Root, PublicValue::Root(bytes)) => writer.send_root(&bytes),
             (Read::Scalar, PublicValue::Scalar(x)) => writer.send(E::from(x)),
             (Read::Narrow, PublicValue::Scalar(x)) => writer.send_narrow(E::from(x)),
-            (Read::Frame(_), PublicValue::Word(_)) => {}
+            (Read::Hash, PublicValue::Hash(bytes)) => {
+                for word in bytes.chunks(8) {
+                    writer.send_integer(u64::from_be_bytes(word.try_into().expect("8 bytes")), 8);
+                }
+            }
             other => panic!("a public value of another kind than its read: {other:?}"),
         }
     }
@@ -1260,7 +1255,7 @@ fn prove_inner(
     lap("t: the values", &mut timings);
 
     let stream = writer.stream;
-    let (reduced, _) = super::verifier::verify(spec, iv, public_input, &frame_words(values), &stream, Checks::Enforce)
+    let (reduced, _) = super::verifier::verify(spec, iv, claim, &stream, Checks::Enforce)
         .expect("the verifier accepts its own stream");
     Proved {
         stream,

@@ -6,14 +6,13 @@
 //! **Calldata**, no selector: the public input (four 64-bit words, each big-endian: `(cell0.c0, cell0.c1, cell1.c0,
 //! cell1.c1)`; leanVM's 32-byte digest has its words little-endian, so a caller reverses each word's 8 bytes, SPEC.md
 //! §4), then the stream: the six row counts, `C1`'s commitment (its root, its out-of-domain answer), Flock's messages,
-//! `C2`'s commitment, the values at `t`, the batching sumcheck (SPEC.md §8, §13), then a byte, the index of the
-//! transaction's frame of PCS claims. The contract is built for one shape class (the heights), which the transcript's
-//! IV binds with the setup commitment.
+//! `C2`'s commitment, the values at `t`, the batching sumcheck (SPEC.md §8, §13). The contract is built for one shape
+//! class (the heights), which the transcript's IV binds with the setup commitment.
 //!
 //! **Claims**: one per commitment, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`): the
-//! stack in its `n` variables, committed as `(root, ood)`, at the batch's point, which the contract checks its
-//! transaction declares (its frame of PCS claims' one payload is `K320` of the list of the three claims,
-//! `evm_link::declared_lean_claims`). `C1`'s and `C2`'s roots are the stream's 40 bytes as they are (the prover sends
+//! stack in its `n` variables, committed as `(root, ood)`, at the batch's point; the contract returns the EIP draft's
+//! `pcs_statement` of the three (`evm_link::Item::Statement`; it is not a proof frame's PIOP: π1's transcript, fixed,
+//! hashes the public input alone, not a resolved claim; π1 is deployed only inside π2). `C1`'s and `C2`'s roots are the stream's 40 bytes as they are (the prover sends
 //! a root's bytes, `KeccakWriter::send_root`), their out-of-domain answers the stream's elements after them; the setup
 //! commitment `F` is a constant of the code ([`SetupRoots`]: no `SLOAD`).
 
@@ -21,7 +20,7 @@ use evm_link::LeanClaim as Fields;
 use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
 pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
 use leanvm_statement::evm::deploy::{phases, sample_calldata_gas, sample_tx_gas};
-use leanvm_statement::evm::machine::{FrameTxGas, PCS_FRAME, PcsFrame, call, element_word};
+use leanvm_statement::evm::machine::{FrameTxGas, PcsFrame, call, element_word};
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{Checks, KeccakChannel, ROOT_BYTES, keccak_seed, statement_words};
@@ -199,19 +198,24 @@ pub fn calls(recorded: &Recorded) -> Vec<Claim> {
 /// ([`contract_iv`]), as in every function here that takes one.
 pub fn compile_verifier(recorded: &Recorded, program_iv: &[u8; 32], measure: bool) -> Contract {
     let entry = Entry {
-        name: NAME,
+        name: &NAME,
         iv: recorded.iv(program_iv),
         stream_len: recorded.stream_len,
         measure,
-        frame: Vec::new(),
+        claim_key: None,
     };
-    compile(&recorded.graph, &[], &Ending::Claims(calls(recorded)), &entry)
+    compile(&recorded.graph, &[], &Ending::Statement { given: 0, claims: calls(recorded) }, &entry)
 }
 
-/// Calldata verifying a proof: the public input, the stream, then the index of the transaction's frame of PCS claims
-/// ([`PCS_FRAME`]).
+/// Calldata verifying a proof: the public input, then the stream.
 pub fn calldata(public_words: &[u8; 32], stream: &[u8]) -> Vec<u8> {
-    [public_words, stream, &[PCS_FRAME]].concat()
+    [public_words, &stream[..]].concat()
+}
+
+/// The statement a verifying contract's `code` returns on `data` (`pcs_statement` of its three claims), or `None` if it
+/// reverts.
+pub fn statement_of(code: &[u8], data: &[u8]) -> Option<[u8; 40]> {
+    call(code, &[], data, &PcsFrame::default()).output.and_then(|o| o.try_into().ok())
 }
 
 /// The Rust verifier on the same calldata: the claims, and the values it requires to be zero, then nonzero.
@@ -291,15 +295,14 @@ pub fn measure(shape: &Shape, iv: &[u8; 32], variant: Variant) -> GasReport {
     let all_calls = calls(&recorded);
     let claims = recorded.reduced.openings.len();
     let calls_count = all_calls.len();
-    // The measuring build never reverts: no frame declaring the claims is needed (its gas is the same).
-    let outcome = call(&contract.code, &[], &data, &PcsFrame::k320(std::iter::empty()));
-    assert!(outcome.attests(), "the measuring run returns 1");
-    assert_eq!(outcome.claims.len(), calls_count, "one claim per commitment");
+    // The measuring build never reverts.
+    let outcome = call(&contract.code, &[], &data, &PcsFrame::default());
+    assert_eq!(outcome.output.as_ref().map(Vec::len), Some(40), "the measuring run returns a statement");
     let mut phases = phases(&outcome.gas_by_pc, &contract.phase_of, CALLS);
     let total: u64 = phases.iter().map(|p| p.gas).sum();
     assert_eq!(total, outcome.execution, "the instructions' gas is the execution's");
     let measured = phases.iter().find(|p| p.phase == MEASURE).map_or(0, |p| p.gas);
-    assert_eq!(measured, contract.checks as u64, "one JUMPDEST a check (the frame's and its list's included)");
+    assert_eq!(measured, contract.checks as u64, "one JUMPDEST a check");
     phases.retain(|p| p.phase != MEASURE);
     phases.sort_by_key(|p| std::cmp::Reverse(p.gas));
     let terms: Vec<(String, usize, usize)> = recorded
@@ -362,11 +365,11 @@ pub fn parity_with(
 ) {
     let recorded = record_verifier_with(shape, variant, setup);
     let entry = Entry {
-        name: NAME,
+        name: &NAME,
         iv: recorded.iv(iv),
         stream_len: recorded.stream_len,
         measure: true,
-        frame: Vec::new(),
+        claim_key: None,
     };
     let checks = recorded.graph.zero.iter().chain(&recorded.graph.nonzero);
     let outputs: Vec<Word> = calls(&recorded)

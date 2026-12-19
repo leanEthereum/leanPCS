@@ -70,6 +70,9 @@ pub enum VerifierError {
     InvalidShape,
     /// New here (`crates/leanvm/rec`, π2): a denominator of π2's verifier vanishes at its challenges.
     RecDegenerate,
+    /// New here (`crates/leanvm/rec`, π2v10): the proof frame's resolved claim is not π2's (`k = 20`, `m = 32`, 54
+    /// bytes).
+    RecClaim,
 }
 
 impl std::fmt::Display for VerifierError {

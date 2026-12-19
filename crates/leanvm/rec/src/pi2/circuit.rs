@@ -251,17 +251,16 @@ pub enum Read {
     Scalar,
     /// A narrow element (`c2 < 2^32`: π1's batch challenges) as its low 20 bytes (`Channel::next_narrow`): one scalar.
     Narrow,
-    /// A 40-byte payload that is not in the stream: the payload of frame `p` after the frame of PCS claims calldata
-    /// names (`p = 0`: `K320` of the list of π1's claims hashed in the circuit, `spec::Source::ClaimHash`), which the
-    /// seed hashes after the public input (`Channel::next_frame`): its five big-endian words, five scalars.
-    Frame(u8),
+    /// A 40-byte hash in the stream (π2v10: one of π1's claims hashed in the circuit, `h40("leanPCS-claim", claim)`,
+    /// `spec::Source::ClaimHash`): its five big-endian 64-bit words (`Channel::next_integer(8)` each), five scalars.
+    Hash,
 }
 
 impl Read {
     pub fn scalars(self) -> usize {
         match self {
             Read::Root => 2,
-            Read::Frame(_) => leanvm_statement::transcript::PAYLOAD_WORDS,
+            Read::Hash => leanvm_statement::transcript::PAYLOAD_WORDS,
             _ => 1,
         }
     }
@@ -272,7 +271,7 @@ impl Read {
             Read::Root => leanvm_statement::transcript::ROOT_BYTES,
             Read::Scalar => 24,
             Read::Narrow => 20,
-            Read::Frame(_) => 0,
+            Read::Hash => leanvm_statement::transcript::PAYLOAD_BYTES,
         }
     }
 }
@@ -565,7 +564,7 @@ impl Circuit {
                 Read::Root => (1, leanvm_statement::transcript::ROOT_BYTES as u64),
                 Read::Scalar => (2, 24),
                 Read::Narrow => (3, 20),
-                Read::Frame(p) => (4, *p as u64),
+                Read::Hash => (4, leanvm_statement::transcript::PAYLOAD_BYTES as u64),
             };
             put(&mut bytes, kind);
             put(&mut bytes, len);

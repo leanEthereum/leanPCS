@@ -4,8 +4,8 @@
 
 π2 proves that π1's recorded verifier (the Keccak VM's π1-rec4, `SPEC-REC.md` §1) accepts and outputs its PCS claims.
 Its circuit is `SPEC-REC.md` §10's (in D8t's rows of 8 since 2026-12-19, §2.4 there); this file is its PIOP. **The
-deployed PIOP is π2v9** (transcript `leanvm-rec-pi2v9`, `pi2::verifier::NAME`, 2026-12-19: π2v8's with π1's claims
-hashed as one list, §"π2v9"); §"π2v8" below states π2v8
+deployed PIOP is π2v10** (transcript `leanvm-rec-pi2v10`, `pi2::verifier::NAME`, 2026-12-19: π2v9's PIOP as the PIOP
+contract of the EIP draft's leanPCS proof frame, §"π2v10"); §"π2v9" states π2v9; §"π2v8" below states π2v8
 and its figures, from the night's design notes [`docs/night/rlcvp.md`](../../night/rlcvp.md) (π2v7, the linear copy
 argument with virtual pushes), [`docs/night/rgas2.md`](../../night/rgas2.md) (π2v8: no setup constant) and
 [`docs/night/rd8t.md`](../../night/rd8t.md) (D8t). The sections after it (§0–§10) describe **π2v5** (superseded
@@ -34,7 +34,28 @@ LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ign
 cargo test --release -p leanvm_rec --test pi2 -- --ignored --nocapture gas_report               # the synthetic target shapes
 ```
 
-## π2v9, deployed (2026-12-19): π1's claims as one list, two frames
+## π2v10, deployed (2026-12-19): the PIOP contract of a leanPCS proof frame
+
+π2v9's PIOP in the EIP draft's proof-frame model ([`docs/night/eipfaithful.md`](../../night/eipfaithful.md) §7): the
+contract's input is the frame's resolved claim `0x14 ‖ 0x20 ‖ piop ‖ π1's public input` (54 B; the key the contract's
+address, `piop_key` empty) then the transcript, and it **returns the statement** `pcs_statement` of π1's three claims
+and π2's three, which `LEANPCS_VERIFIER` compares with the frame's and the block proves. π2's circuit hashes each of
+π1's claims with the draft's tag, `h40("leanPCS-claim", c)`, into its own port (`ClaimHash(0..3)`; 95.5% of `2^24` at
+128 signatures, 97.1% at 400); the transcript carries the three hashes first (`Read::Hash`, 120 B), then π2v9's
+stream; the seed hashes `leanvm-rec-pi2v10 ‖ IV ‖ resolved claim`. Results (128 signatures; `real_end_to_end`):
+
+| | π2v9 | **π2v10** |
+|---|---:|---:|
+| on chain | 377 B calldata + two frames of claims (82 B) | **one proof frame of 558 B** (claim 54, statement 40, transcript 464) |
+| execution | 19,416 | PIOP 21,698 (`limits.execution` 24,298) |
+| paid (floor) | 34,376 | **40,712** = 64 · 558 + 5,000 (standard 37,998; at 400 signatures the same, standard 38,666) |
+| contract code | 8,624 B | 9,693 B |
+
+Soundness: π2v9's (148.2 bits; the recursion 139.61), the statement's binding `h40`'s collision resistance (160
+bits); the argument in `eipfaithful.md` §7. The dropped-claim fallback stays (a claim the circuit does not hash is
+encoded and hashed by the contract, in π1's order before π2's three: 55,048 gas at 128 signatures with `F`'s dropped).
+
+## π2v9, the deployed PIOP before π2v10 (2026-12-19): π1's claims as one list, two frames
 
 π2v8's PIOP, unchanged but for its frame word ([`docs/night/listhash.md`](../../night/listhash.md)): a frame of PCS
 claims now declares a **list** of claims by one payload, `K320` of their encodings concatenated, and the PCS gas is a

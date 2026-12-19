@@ -12,7 +12,7 @@
 //! 3b. Targeted cheats: a non-bit at a fused bit's and a copied bit's self-loop; a wrong value pushed by D8t's Θ rows
 //!    (a `b`, a `C`), its Χ rows (a χ output, a `D`), a last round's D unit and a fused XOR slot, each kept consistent
 //!    downstream: rejected at the slot.
-//! 4. On the real, a flipped and a random stream, the circuit's claim payloads are `K320` of the claims an
+//! 4. On the real, a flipped and a random stream, the circuit's claim hashes are `h40("leanPCS-claim", ·)` of the claims an
 //!    independent path encodes (`eval::call_inputs`: the recorded graph evaluated, `Claim::words`, the reference
 //!    encoder).
 //!
@@ -484,15 +484,14 @@ fn audit(name: &str, flips: usize) {
         let values = evaluate(&recorded.graph, keccak_seed(&NAME, &iv, &v.public), &v.public, &st);
         let claims = leanvm_rec::eval::call_inputs(&recorded, &values, &st);
         let lens: Vec<usize> = claims.iter().map(Vec::len).collect();
-        let list: Vec<u8> = hashed.iter().flat_map(|&i| claims[i].clone()).collect();
-        let expected: Vec<[u8; 40]> = (!hashed.is_empty()).then(|| pcs_claim::lean_pcs::k320(&list)).into_iter().collect();
-        assert_eq!(public.claim_hashes, expected, "{name}, {label} stream: the payloads");
+        let expected: Vec<[u8; 40]> = hashed.iter().map(|&i| leanvm_rec::statement::claim_hash(&claims[i])).collect();
+        assert_eq!(public.claim_hashes, expected, "{name}, {label} stream: the claims' hashes");
         if let Some(m) = &m {
             assert_eq!(m.finished.circuit.sigma, circuit.sigma);
             assert_eq!(m.finished.circuit.kappa, circuit.kappa);
             assert_eq!(a.evaluate(&m.finished.witness), m.finished.witness, "{label}: re-evaluated");
         }
-        println!("{name}, {label} stream: claims of {lens:?} bytes; the payload is K320 of the independent encodings' list");
+        println!("{name}, {label} stream: claims of {lens:?} bytes; each hash is h40(\"leanPCS-claim\", ·) of its independent encoding");
     }
 }
 
