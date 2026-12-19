@@ -38,7 +38,7 @@ Two remarks that shape everything below.
 
 The repository's EIP draft has since moved to one 40-byte statement per proof frame and a flat
 `PCS_STATEMENT_GAS`: there a claim costs no gas and no frame bytes, only the contract's `K320` (about 800 gas of
-execution) and the prover's aggregation. Under that model ideas 1's and 5's claim savings shrink to execution, and
+execution) and the prover's aggregation. Under that model idea 1's claim saving shrinks to execution, and
 ideas 2 and 4 (values) keep their full gain. The ranking in §8 gives both.
 
 ## 1. π2 on the linear copy argument with virtual pushes ("LC-VP")
@@ -154,7 +154,7 @@ else. v5z spends 452,456 cells a permutation (one χ gate a row of 4), π2 128,0
 122,880. With ideas 1 and 2 the membership statement is **`34 × 120,000 ≈ 4.08M` positions plus glue: `N = 2^22`**
 (4,194,304), a quarter of today's `2^24` cells. Glue, estimated: 32 path bits and `32 × 256` sibling bits as free
 bits (2 positions each, 16K), the 32 muxes `cur + p (cur + sib)` on 512 bits (degree 2, about 48K), the leaf's and
-`y`'s blocks, the eight public words as ports (no packing rows: a port's fingerprint is linear in its row). About
+`y`'s blocks, the eight public words as ports (a word is packed by linear pushes of its bits' rows, about 9 rows a word). About
 99% of `2^22`: **the first thing to count**; if it does not fit, `N = 2^23` and the gain below halves.
 
 **The protocol.** Idea 1's PIOP as it is, with v5z's zero knowledge:
