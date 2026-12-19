@@ -5,7 +5,7 @@
 // to Λ). New here: a univariate skip of any `k` in 3..=6, the round-1 kernel for it, the bit passes' schedule, and the
 // eq point's sampled coordinates as successive squares of one (`EqPoint::Squares`, the univariate PIOP's π1-rec).
 // On aarch64, level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products' tables).
-// Imports changed for crate `flock` on leanVM 7ded2a60's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
+// Imports changed for crate `flock` on leanVM 5b22238c's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0. MIT OR Apache-2.0; see AGENTS.md.
 //! The zerocheck with a univariate skip of `k` variables, `3 ≤ k ≤ 6`: leanVM's protocol with `k` for its fixed 6

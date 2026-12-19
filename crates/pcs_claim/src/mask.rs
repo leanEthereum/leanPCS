@@ -349,10 +349,6 @@ mod tests {
         out
     }
 
-    fn e_of(x: verifier::E) -> F192 {
-        F192::new(x.c0, x.c1, x.c2)
-    }
-
     /// leanVM's query sampling (`verifier::whir::sample_queries`).
     fn sample_queries(tr: &mut verifier::Transcript<'_>, block_length: u64, count: usize) -> Vec<u64> {
         let depth = block_length.trailing_zeros() as usize;
@@ -409,9 +405,9 @@ mod tests {
             verifier::Digest(d)
         });
         let mut tr = verifier::Transcript::new(&proof, iv, public_input, true);
-        let epsilon = e_of(tr.sample());
+        let epsilon = F192::from(tr.sample());
         let target = claim.value + epsilon * claim.ood;
-        let to_v = |x: F192| verifier::E::new(x.c0, x.c1, x.c2);
+        let to_v = verifier::E::from;
         let fold_bits = crate::lean_pcs::config(N).fold_grinding_bits[0];
         let mut polys = Vec::new();
         let mut alpha = Vec::new();
@@ -420,7 +416,7 @@ mod tests {
             let poly = tr.sumcheck_round_poly(3, running, None).unwrap();
             tr.grind_check(fold_bits).unwrap();
             let a = tr.sample();
-            alpha.push(e_of(a));
+            alpha.push(F192::from(a));
             running = poly.iter().rev().fold(verifier::E::new(0, 0, 0), |acc, &c| acc * a + c);
             polys.push(poly);
         }
@@ -461,7 +457,7 @@ mod tests {
         let z = ood_point(N, &claim.root);
         let ours = level0_rounds(&table, N, &[(F192::ONE, &point), (epsilon, &z)], &alpha);
         for (i, (mine, theirs)) in ours.iter().zip(&polys).enumerate() {
-            let theirs: Vec<F192> = theirs.iter().map(|&x| e_of(x)).collect();
+            let theirs: Vec<F192> = theirs.iter().map(|&x| F192::from(x)).collect();
             assert_eq!(mine.to_vec(), theirs, "round {}", i + 1);
         }
     }

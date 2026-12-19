@@ -1,14 +1,14 @@
 // Part of this repository (added to the crate derived from leanVM c445e3d5's `pcs`). MIT OR Apache-2.0; see
-// AGENTS.md. leanPCS's trees and transcript as the WHIR prover reads them (leanVM `7ded2a60`): the transcript is
-// `fiat_shamir_prover`'s (a git dependency, `primitives::transcript::ProverState`), its Merkle openings that crate's
-// `merkle::open`, the trees' hash `crate::sponge`'s. Formerly in c445e3d5's `fiat_shamir` (its `merkle` and
-// `lean_pcs`), removed.
+// AGENTS.md. leanPCS's trees and transcript as the WHIR prover reads them (leanVM `5b22238c`): the transcript is
+// `fiat_shamir_prover`'s (a git dependency, `fiat_shamir_prover::ProverState`), its Merkle openings that crate's
+// `merkle::open`, the trees' hash `keccak256`'s batched SHAKE256 from a state (`primitives::hash`). Formerly in
+// c445e3d5's `fiat_shamir` (its `merkle` and `lean_pcs`), removed.
 //! The hash of the prover's Merkle trees ([`TreeHash`], leanPCS's SHAKE256-320: [`Shake320`]) and the transcript the
 //! WHIR prover writes ([`WhirTranscript`]).
 
 use primitives::field::{F64, F192};
 use primitives::hash::STATE_LANES;
-use primitives::transcript::ProverState;
+use fiat_shamir_prover::ProverState;
 
 /// The hash of a Merkle tree: its digest, a leaf's (the hash of its words' bytes, little-endian) and a node's (the
 /// hash of its two children's digests, left then right).
@@ -32,7 +32,7 @@ pub trait TreeHash: Send + Sync + 'static {
 /// A SHAKE256-320 digest.
 pub type Hash40 = [u8; 40];
 
-/// leanPCS's trees (leanVM `7ded2a60`, `lean_pcs_verifier`'s `hash.rs`): SHAKE256 read to 320 bits, 40-byte digests.
+/// leanPCS's trees (leanVM `5b22238c`, `lean_pcs_verifier`'s `hash.rs`): SHAKE256 read to 320 bits, 40-byte digests.
 pub struct Shake320;
 
 impl TreeHash for Shake320 {
@@ -42,12 +42,12 @@ impl TreeHash for Shake320 {
 
     fn hash(data: &[u8]) -> Hash40 {
         let mut out = [0; 40];
-        crate::sponge::shake320_many(data, data.len(), &[0; STATE_LANES], &mut out);
+        primitives::hash::shake256_hash_many(data, data.len(), &mut out, 40);
         out
     }
 
     fn hash_many_from_state(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [u8]) {
-        crate::sponge::shake320_many(data, len, state, out);
+        primitives::hash::shake256_hash_many_from_state(data, len, state, out, 40);
     }
 }
 
@@ -72,7 +72,7 @@ pub fn leaf_siblings(positions: &[usize]) -> Vec<usize> {
 
 /// What a WHIR prover reads and writes of its transcript: leanPCS's ([`ProverState`]: SHAKE256-320 trees, bytes):
 /// each fold round's message before its challenge, a grind before a fold challenge, no introduction messages, the
-/// last level's queries checked against its polynomial in the clear (leanVM `7ded2a60`'s `verify_whir`).
+/// last level's queries checked against its polynomial in the clear (leanVM `5b22238c`'s `verify_whir`).
 pub trait WhirTranscript {
     /// The hash of the oracles' trees.
     type Tree: TreeHash;

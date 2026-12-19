@@ -3,7 +3,7 @@
 // crates/membership/evm/src/quotient.rs, through the earlier membership contract (`quotient.rs` here, removed: its
 // ABI, deployment and `setIndexCommitment` moved here unchanged); new here: v5z's reduction, transcript name and
 // stream, the checks of the declared claims, the entry by calldata's length (no selector), the index commitment in
-// storage; with leanPCS (leanVM `7ded2a60`), 40-byte roots and the claims' 40-byte `K320` payloads. MIT OR
+// storage; with leanPCS (leanVM `5b22238c`), 40-byte roots and the claims' 40-byte `K320` payloads. MIT OR
 // Apache-2.0; see AGENTS.md.
 //! The membership verifier (`quotient::v5z::verifier::reduce`, `docs/membership/V5Z.md`) as a contract, its ABI,
 //! and its deployment.

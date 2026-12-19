@@ -58,8 +58,8 @@
 // a work buffer the workers map (`work_buffer`), or the caller's, which it gets back (`commit_tree_into`,
 // `commit_tree_skipping_into`); test `compact_lanes_commit_the_codeword`. And an opening that owns its committed
 // message and level-0 tree, freed once its level-0 queries are answered (`recursive_prover_with_lane_tensors_owned`).
-// Changed here: the opening is leanPCS's (leanVM `7ded2a60`, `lean_pcs_verifier` on that commit's `verify_whir`),
-// its transcript `primitives::transcript::ProverState` (`crate::transcript::WhirTranscript`, leanVM `7ded2a60`'s
+// Changed here: the opening is leanPCS's (leanVM `5b22238c`, `lean_pcs_verifier` on that commit's `verify_whir`),
+// its transcript `fiat_shamir_prover::ProverState` (`crate::transcript::WhirTranscript`, leanVM `5b22238c`'s
 // `fiat_shamir_prover`): its trees of SHAKE256-320 (the commitments generic in the tree's hash, `TreeHash`), each fold
 // round's message sent before its challenge, a proof of work before each fold challenge (`ProverConfig::fold_grinding_bits`), no introduction messages (the level's claims glued into
 // the next round's message), the level-0 rows sent as whole leaves, and the last level's queries opened with no
@@ -92,7 +92,7 @@ use crate::merkle::{self, Shake320, TreeHash};
 use crate::ntt::AdditiveNttF64;
 use crate::ntt::additive_ntt_f64::MsgLayout;
 use crate::transcript::{WhirTranscript, leaf_siblings, tree_nodes};
-use primitives::transcript::ProverState;
+use fiat_shamir_prover::ProverState;
 
 /// The digest of the trees of a transcript's opening.
 type Digest<P> = <<P as WhirTranscript>::Tree as TreeHash>::Digest;

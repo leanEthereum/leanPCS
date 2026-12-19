@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! leanPCS by this crate's prover against leanVM `7ded2a60`'s: `lean_pcs_verifier` accepts every opening and rejects
+//! leanPCS by this crate's prover against leanVM `5b22238c`'s: `lean_pcs_verifier` accepts every opening and rejects
 //! changed ones, and `lean_pcs_prover` (deterministic given the words and the point: its grinds take the least nonce)
 //! makes the same commitments and the same bytes.
 
@@ -31,12 +31,8 @@ fn whole(words: &[F64], n: usize) -> Vec<F64> {
 
 /// leanPCS's own prover on the same words and point: its claim and its proof.
 fn reference_proof(words: &[F64], n: usize, point: &[F192]) -> (lean_pcs_verifier::PcsClaim, Vec<u8>) {
-    let stable: Vec<stable_primitives::field::F64> = whole(words, n)
-        .iter()
-        .map(|w| stable_primitives::field::F64(w.0))
-        .collect();
-    let committed = lean_pcs_prover::commit(stable);
-    let point: Vec<E> = point.iter().map(|&x| to_e(x)).collect();
+    let committed = lean_pcs_prover::commit(whole(words, n));
+    let point: Vec<E> = point.iter().map(|&x| E::from(x)).collect();
     lean_pcs_prover::open(committed, &point)
 }
 

@@ -26,7 +26,7 @@ dependencies = [
 [[package]]
 name = "allocator"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
 dependencies = [
  "tikv-jemalloc-sys",
  "tikv-jemallocator",
@@ -630,7 +630,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 [[package]]
 name = "bench_harness"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
 dependencies = [
  "isa",
  "libc",
@@ -1242,8 +1242,8 @@ name = "evm"
 version = "0.1.0"
 dependencies = [
  "evm_link",
- "experimental_primitives",
  "pcs_claim",
+ "primitives",
  "quotient",
  "rand 0.9.5",
  "revm",
@@ -1253,28 +1253,8 @@ dependencies = [
 name = "evm_link"
 version = "0.1.0"
 dependencies = [
- "experimental_primitives",
+ "primitives",
  "revm",
-]
-
-[[package]]
-name = "experimental_parallel"
-version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "experimental_primitives"
-version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover",
- "keccak256",
- "rand 0.9.5",
- "verifier",
 ]
 
 [[package]]
@@ -1312,9 +1292,11 @@ dependencies = [
 [[package]]
 name = "fiat_shamir_prover"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
 dependencies = [
  "keccak256",
+ "parallel",
+ "primitives",
  "verifier",
 ]
 
@@ -1350,9 +1332,10 @@ dependencies = [
 name = "flock"
 version = "0.1.0"
 dependencies = [
- "experimental_parallel",
- "experimental_primitives",
+ "fiat_shamir_prover",
  "keccak",
+ "parallel",
+ "primitives",
  "rand 0.9.5",
  "tracing",
  "whir",
@@ -1450,7 +1433,7 @@ dependencies = [
 name = "gf2_linear"
 version = "0.1.0"
 dependencies = [
- "experimental_primitives",
+ "primitives",
 ]
 
 [[package]]
@@ -1630,7 +1613,7 @@ dependencies = [
 [[package]]
 name = "isa"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
 dependencies = [
  "verifier",
 ]
@@ -1761,7 +1744,7 @@ dependencies = [
 [[package]]
 name = "keccak256"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
 
 [[package]]
 name = "konst"
@@ -1787,12 +1770,13 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 [[package]]
 name = "lean_pcs_prover"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
 dependencies = [
+ "fiat_shamir_prover",
  "lean_pcs_verifier",
+ "pcs",
+ "primitives",
  "rand 0.9.5",
- "stable_pcs",
- "stable_primitives",
  "tracing",
  "verifier",
 ]
@@ -1800,7 +1784,7 @@ dependencies = [
 [[package]]
 name = "lean_pcs_verifier"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
 dependencies = [
  "verifier",
 ]
@@ -1812,12 +1796,12 @@ dependencies = [
  "allocator",
  "bench_harness",
  "evm_link",
- "experimental_parallel",
- "experimental_primitives",
  "leanvm_rec",
  "leanvm_statement",
  "leanvm_univariate",
+ "parallel",
  "pcs_claim",
+ "primitives",
  "quotient",
  "tracing",
  "verifier",
@@ -1828,7 +1812,7 @@ name = "leanvm_statement"
 version = "0.1.0"
 dependencies = [
  "evm_link",
- "experimental_primitives",
+ "primitives",
  "revm",
 ]
 
@@ -1839,12 +1823,12 @@ dependencies = [
  "allocator",
  "bench_harness",
  "evm_link",
- "experimental_parallel",
- "experimental_primitives",
  "flock",
  "gf2_linear",
  "leanvm_statement",
+ "parallel",
  "pcs_claim",
+ "primitives",
  "quotient",
  "verifier",
 ]
@@ -2073,6 +2057,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallel"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "parity-scale-codec"
 version = "3.7.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2107,18 +2099,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
+name = "pcs"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
+dependencies = [
+ "fiat_shamir_prover",
+ "parallel",
+ "primitives",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
 name = "pcs_claim"
 version = "0.1.0"
 dependencies = [
  "evm_link",
- "experimental_parallel",
- "experimental_primitives",
+ "fiat_shamir_prover",
  "lean_pcs_prover",
  "lean_pcs_verifier",
  "leanvm_statement",
  "libc",
+ "parallel",
+ "primitives",
  "rand 0.9.5",
- "stable_primitives",
  "verifier",
  "whir",
 ]
@@ -2253,6 +2257,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "primitives"
+version = "0.1.0"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
+dependencies = [
+ "keccak256",
+ "parallel",
+ "rand 0.9.5",
+ "verifier",
+]
+
+[[package]]
 name = "proc-macro-crate"
 version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2310,9 +2325,9 @@ version = "0.1.0"
 dependencies = [
  "allocator",
  "bench_harness",
- "experimental_parallel",
- "experimental_primitives",
+ "parallel",
  "pcs_claim",
+ "primitives",
  "rand 0.9.5",
  "rand_chacha 0.9.0",
  "sha3",
@@ -3032,34 +3047,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "stable_parallel"
-version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
-
-[[package]]
-name = "stable_pcs"
-version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
-dependencies = [
- "fiat_shamir_prover",
- "stable_parallel",
- "stable_primitives",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "stable_primitives"
-version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
-dependencies = [
- "fiat_shamir_prover",
- "keccak256",
- "stable_parallel",
- "verifier",
-]
-
-[[package]]
 name = "stacker"
 version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3393,7 +3380,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 [[package]]
 name = "verifier"
 version = "0.1.0"
-source = "git+https://github.com/leanEthereum/leanVM?rev=7ded2a60ff82a7104b8faec8a744e67fe781aa04#7ded2a60ff82a7104b8faec8a744e67fe781aa04"
+source = "git+https://github.com/leanEthereum/leanVM?rev=5b22238c216171af076e8d52b4ec1fc41d806049#5b22238c216171af076e8d52b4ec1fc41d806049"
 
 [[package]]
 name = "version_check"
@@ -3464,10 +3451,10 @@ dependencies = [
 name = "whir"
 version = "0.1.0"
 dependencies = [
- "experimental_parallel",
- "experimental_primitives",
  "fiat_shamir_prover",
  "lean_pcs_verifier",
+ "parallel",
+ "primitives",
  "rand 0.9.5",
  "tracing",
 ]

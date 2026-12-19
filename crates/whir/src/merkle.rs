@@ -2,7 +2,7 @@
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 // Changed here: the tree's hash is a parameter (`MerkleBuilder<H: TreeHash>`): leanPCS's SHAKE256-320 and 40-byte
-// digests (leanVM `7ded2a60`), built as leanVM `c445e3d5` builds its Keccak-256 trees, which are removed with
+// digests (leanVM `5b22238c`), built as leanVM `c445e3d5` builds its Keccak-256 trees, which are removed with
 // `merkle_tree` (a tree of byte leaves); the tests build SHAKE256-320 trees.
 //! Binary Merkle tree of SHAKE256-320 ([`TreeHash`]), built in cache-resident subtree blocks.
 //!
@@ -29,11 +29,10 @@ use std::mem::MaybeUninit;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use crate::sponge::LANES;
 pub use crate::transcript::{Hash40, Shake320, TreeHash};
 use parallel::SendPtr;
 use primitives::field::F64;
-use primitives::hash::{RATE, STATE_LANES, zero_prefix_state};
+use primitives::hash::{RATE, STATE_LANES, lanes, zero_prefix_state};
 
 /// Nodes one climb takes at most: 32 KiB of digests, which stay in L1.
 const UNIT: usize = 1 << 10;
@@ -100,7 +99,7 @@ impl<H: TreeHash> MerkleBuilder<H> {
             return unsafe { self.nodes.climb(level, 0, n, n.ilog2() as usize) };
         }
         // Climb while every level still fills whole batches.
-        let height = (n / LANES).max(1).ilog2() as usize;
+        let height = (n / lanes()).max(1).ilog2() as usize;
         // SAFETY: forwarded.
         unsafe { self.nodes.climb(level, first, n, height) };
         let (level, first, n) = (level + height, first >> height, n >> height);
@@ -317,8 +316,8 @@ impl<H: TreeHash> LeafHasher<H> {
             } => {
                 // Whole batches per tile.
                 let per_tile = STAGE_TILE_BYTES / image;
-                let per_tile = if per_tile >= LANES {
-                    per_tile / LANES * LANES
+                let per_tile = if per_tile >= lanes() {
+                    per_tile / lanes() * lanes()
                 } else {
                     per_tile
                 };

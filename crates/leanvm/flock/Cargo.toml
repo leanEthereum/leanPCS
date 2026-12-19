@@ -1,6 +1,6 @@
 # Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, crates/flock (CREDIT:
 # https://github.com/succinctlabs/flock), MIT OR Apache-2.0: this repository's Flock prover of the Keccak-f block,
-# ported onto leanVM 7ded2a60's `primitives` and `parallel` and this repository's `whir`. Changed: its prover writes to
+# ported onto leanVM 5b22238c's `primitives` and `parallel` and this repository's `whir`. Changed: its prover writes to
 # the transcript trait of `src/transcript.rs`; the parts of 42422001's `primitives` and `pcs` it uses that those lack
 # are modules here (`field`, `lagrange`, `ntt`); its `keccak` module (and its test, tests/keccak.rs) and
 # `zerocheck::skip` are new here. See src/lib.rs and AGENTS.md.
@@ -22,7 +22,9 @@ tracing.workspace = true
 [dev-dependencies]
 rand.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
-# The unit tests' transcript is leanPCS's (`primitives::transcript`), as `transcript::Transcript` (src/transcript.rs).
+# The unit tests' transcript is leanPCS's (`fiat_shamir_prover::ProverState`), as `transcript::Transcript`
+# (src/transcript.rs).
+fiat_shamir_prover.workspace = true
 # The reference Keccak-f[1600] the block is tested against (RustCrypto's, sha3's permutation).
 keccak = "0.2"
 

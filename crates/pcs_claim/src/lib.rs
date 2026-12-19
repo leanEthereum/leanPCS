@@ -1,8 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The commitment and the opening call this repository's
 // WHIR prover (crates/whir, derived from leanVM's, https://github.com/leanEthereum/leanVM, commit c445e3d5, with
-// leanPCS's trees and leanVM 7ded2a60's transcript), as crates/membership/quotient/src/opening.rs does.
+// leanPCS's trees and leanVM 5b22238c's transcript), as crates/membership/quotient/src/opening.rs does.
 //! The EIP draft's PCS claims (`eip-draft_leanPCS.md`, "PCS claims"; `docs/PCS_CLAIM.md`): leanPCS's
-//! ([`lean_pcs`], leanVM `7ded2a60`), that the multilinear polynomial `f` over `K = GF(2^64)` in `n` variables
+//! ([`lean_pcs`], leanVM `5b22238c`), that the multilinear polynomial `f` over `K = GF(2^64)` in `n` variables
 //! committed to as `commitment` takes the value `value` (in `E = GF(2^192)`) at `point` (in `E^n`).
 //!
 //! This root holds what the claims' prover is made of: [`Commitment`] (the Merkle tree of the committed lanes'
@@ -19,7 +19,7 @@
 use whir::merkle::Shake320;
 use std::sync::Mutex;
 
-/// leanPCS, leanVM's 160-bit PCS (leanVM `7ded2a60`): its claims, commitments and openings, by this crate's prover,
+/// leanPCS, leanVM's 160-bit PCS (leanVM `5b22238c`): its claims, commitments and openings, by this crate's prover,
 /// checked by `lean_pcs_verifier`.
 pub mod lean_pcs;
 
@@ -38,19 +38,14 @@ pub const LOG_INV_RATE: usize = 1;
 pub const LANE_FOLD: usize = 6;
 
 /// An element of `E` as a claim encodes it: the 192-bit integer `c0 | c1 << 64 | c2 << 128` (`c_k` the coefficient
-/// of `X^k`), big-endian, 24 bytes: the low 24 bytes of the EVM word `MULFIELD` takes.
+/// of `X^k`), big-endian, 24 bytes: the low 24 bytes of the EVM word `MULFIELD` takes (`lean_pcs_verifier`'s).
 pub fn element_bytes(x: F192) -> [u8; ELEMENT_BYTES] {
-    let mut out = [0; ELEMENT_BYTES];
-    out[..8].copy_from_slice(&x.c2.to_be_bytes());
-    out[8..16].copy_from_slice(&x.c1.to_be_bytes());
-    out[16..].copy_from_slice(&x.c0.to_be_bytes());
-    out
+    lean_pcs_verifier::element_bytes(x.into())
 }
 
 /// The element 24 bytes encode ([`element_bytes`]'s inverse; every 24 bytes encode one).
 pub fn element_of(bytes: &[u8; ELEMENT_BYTES]) -> F192 {
-    let limb = |k: usize| u64::from_be_bytes(bytes[8 * k..8 * k + 8].try_into().expect("8 bytes"));
-    F192::new(limb(2), limb(1), limb(0))
+    lean_pcs_verifier::element_of_bytes(bytes).into()
 }
 
 /// `f`'s value at `point`, `f` of the commitments' variable order (`f_i`'s weight `eq(point, bits of i)`, bit 0 first).

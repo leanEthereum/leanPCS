@@ -2,7 +2,7 @@
 // leanPCS (its scratch tests `review.rs` and `review_layouts.rs`, written against `24c55442`): leanPCS's tables, byte
 // equality with leanPCS's own prover on stacks of every kind and at π1's and π2's sizes and paths, and the verifier's
 // robustness; π1's sizes and lane counts are those `review_layouts.rs` listed.
-//! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `7ded2a60`'s: the prover's shape is
+//! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `5b22238c`'s: the prover's shape is
 //! `lean_pcs_verifier::config`'s at every `n` it commits; on stacks of many patterns (whole, partial, with interior
 //! and trailing zero lanes, sparse lanes that the encode keeps compact, one nonzero word) and at points of several
 //! kinds (random, boolean, the out-of-domain point, zero), every way this crate proves a claim (alone, from a kept
@@ -28,10 +28,6 @@ use pcs_claim::{Codeword, FreshWords, LANE_FOLD};
 use primitives::field::{F64, F192};
 use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
-fn to_e(x: F192) -> E {
-    E::new(x.c0, x.c1, x.c2)
-}
-
 /// The words of a whole stack: `words` then zeros.
 fn whole(words: &[F64], n: usize) -> Vec<F64> {
     let mut w = words.to_vec();
@@ -41,10 +37,8 @@ fn whole(words: &[F64], n: usize) -> Vec<F64> {
 
 /// leanPCS's own prover on the same words and point: its claim and its proof.
 fn reference_proof(words: &[F64], n: usize, point: &[F192]) -> (lean_pcs_verifier::PcsClaim, Vec<u8>) {
-    let stable: Vec<stable_primitives::field::F64> =
-        whole(words, n).iter().map(|w| stable_primitives::field::F64(w.0)).collect();
-    let committed = lean_pcs_prover::commit(stable);
-    let point: Vec<E> = point.iter().map(|&x| to_e(x)).collect();
+    let committed = lean_pcs_prover::commit(whole(words, n));
+    let point: Vec<E> = point.iter().map(|&x| E::from(x)).collect();
     lean_pcs_prover::open(committed, &point)
 }
 

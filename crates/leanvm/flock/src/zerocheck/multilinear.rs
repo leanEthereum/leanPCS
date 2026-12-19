@@ -3,7 +3,7 @@
 // rows have a pass with eq-scaled products' tables (`bit_round_pair_bytes_scaled`, for aarch64) and, with AVX-512, a
 // pass eight quads a step in lanes (`bytes_lanes`), and with GFNI one of GF(2) matrix products (`bytes_gfni`); the
 // rest is unchanged. MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
-// Imports changed for crate `flock` on leanVM 7ded2a60's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
+// Imports changed for crate `flock` on leanVM 5b22238c's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! Multilinear sumcheck: rounds 2..(m − k_skip + 1) of the zerocheck protocol.
