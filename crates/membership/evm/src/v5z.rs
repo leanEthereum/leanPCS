@@ -19,18 +19,18 @@
 //! # ABI
 //!
 //! **The verifier**: `(bytes32 y, bytes32 root, bytes proof)` **packed**, no selector, then the index of the
-//! transaction's frame of PCS claims: calldata is exactly [`CALLDATA_LEN`] (337) bytes,
+//! transaction's frame of PCS claims: calldata is exactly [`CALLDATA_LEN`] (313) bytes,
 //!
 //! | bytes      | what                                                                                          |
 //! |------------|-----------------------------------------------------------------------------------------------|
 //! | `0..32`    | `y`                                                                                           |
 //! | `32..64`   | `root`                                                                                        |
 //! | `64..144`  | the roots of `W`'s commitment and of `T`'s, 40 bytes each                                     |
-//! | `144..336` | the proof's eight other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `Y`, `V`, `next_u`, `next_v` |
-//! | `336`      | the index of the transaction's frame of PCS claims                                            |
+//! | `144..312` | the proof's seven other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `S`, `next_u`, `next_v` |
+//! | `312`      | the index of the transaction's frame of PCS claims                                            |
 //!
-//! `proof` is bytes `64..336`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
-//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 336
+//! `proof` is bytes `64..312`, as [`calldata`] writes them. The contract reverts on calldata of another length, on
+//! value, and on a proof the verifier rejects or whose claims the transaction does not declare (the frame byte 312
 //! names must be a dependency verification frame of PCS claims, and its payloads `0 .. 2` the `K320` of the three
 //! claims, 40 bytes each, in order: the witness claim on `W`, the wiring claim on the circuit's commitment, the copy
 //! claim on `T`);
@@ -420,7 +420,7 @@ mod tests {
         assert_eq!(proof.stream.len(), stream::LEN);
         let data = calldata(&statement, &proof).unwrap();
         assert_eq!((data.len(), data[CALLDATA_LEN - 1]), (CALLDATA_LEN, PCS_FRAME));
-        assert_eq!(CALLDATA_LEN, 337);
+        assert_eq!(CALLDATA_LEN, 313);
         let (back, again) = parse(&data[..CALLDATA_LEN - 1]);
         assert_eq!((back, again.stream), (statement, proof.stream));
     }
@@ -699,8 +699,8 @@ mod tests {
         assert_eq!(
             codes,
             [
-                "fa15c94e23b322ff888d2e7bc6fef447f3c314ead46e88b3f5ce8e7fa73742e9",
-                "52cbe530428fe7139cef3885c990ebb6e9750a54ea320f1953a82709bc845bf5",
+                "f71634b739f3d688e07ce3ee2e6b58e61280c7f7cb38b7f857934b57c99fff7f",
+                "f6d4c78842e02911ddfc9987f45ae02f3f2735aa8405a6107412b5a40e8155d0",
             ]
         );
     }

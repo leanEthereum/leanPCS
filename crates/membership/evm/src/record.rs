@@ -9,7 +9,7 @@ use std::ops::{Add, Mul};
 use primitives::field::F192;
 use quotient::scalar::Scalar;
 
-/// The most scalars a transcript step absorbs (v5z's reduction absorbs at most six: the revealed `X, C, Y, V,
+/// The most scalars a transcript step absorbs (v5c's reduction absorbs at most five: the revealed `X, C, S,
 /// next_u, next_v` before the claims' coins; three before `α` and before `s`, a root's two halves and an answer).
 /// Only the first `n` of a [`Node::Hash`]'s slots are its operands (the rest zero), so the bound changes no graph.
 pub const MAX_ABSORBED: usize = 9;

@@ -141,6 +141,10 @@ tree's, `crates/prover/*`: the provers' fields, kernels and pool), `keccak256`
 
 ## Numbers
 
+> **Night branch (2026-12-19)**: membership is **v5c** in the code ([`docs/night/mgas.md`](docs/night/mgas.md)): 313 B
+> of calldata, **35,776 gas** (floor; standard 31,123, execution 16,215), the prover unchanged (AVX2 8 P-cores 2.31 s,
+> AVX-512 8 cores 1.04 s, 4.34 GiB). The table below and "What is proved" still describe v5z; no Lean theorem covers v5c.
+
 The single home of the current figures; how they are measured: [`docs/PERF_PROVER.md`](docs/PERF_PROVER.md). Provers,
 on leanPCS: medians of five runs on 8 physical cores of an idle AMD EPYC 9355P (h4, 2026-12-18), each prover
 interleaved with its previous-PCS build, not with the other prover (as `bench.sh` would). Gas is

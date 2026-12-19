@@ -13,15 +13,22 @@
 //! - [`prover`]: the prover; [`verifier`]: the reduction to three claims ([`verifier::reduce`], generic in its
 //!   scalar), the claims and their openings.
 //!
+//! **v5c** (`docs/night/mgas.md`, 2026-12-19): v5z with the copy argument's slot at `y` the cells `ũ(y)`, `ṽ(y + 1)`
+//! and the row's cells placed so that the slot at a row's point holds the gate's product `X, C`: the proof reveals
+//! `X, C` and `S = V + Y` (three row values instead of four, 24 bytes of calldata fewer), the witness claim at a point
+//! of the conic of rank-one points that read `W` through them alone. Transcript `membership-v5c`.
+//!
 //! **Notation.** `m = log_rows + 2`, `n = 2^m` cells, `n' = n/2`, `T' = span(β_0 .. β_{m-2})` (`n'` points),
 //! `R' = span(β_1 .. β_{m-2})` (the rows), `γ = β_{m-1}`, `Z' = w_{m-1}` vanishing on `T'`. Row `r` (point
-//! `y = point(2r)`) has cells `X, Y, C, V = ũ(y), ṽ(y), ũ(y + 1), ṽ(y + 1)`; the gate is `V = Y + C + X C`.
+//! `y = point(2r)`) has cells `X, Y, C, V = ũ(y), ṽ(y), ṽ(y + 1), ũ(y + 1)`; the gate is `V = Y + C + X C`.
 //!
-//! **The identity** (`V5Z.md` §2), `D_u = (α + y)(α + σ_u)`, `D_v = (α + y + γ)(α + σ_v)`:
+//! **The identity** (`V5Z.md` §2, the copy slot shifted), `ṽ⁺(y) = ṽ(y + 1)`, `D_u = (α + y)(α + σ_u)`,
+//! `D_v = (α + y + 1 + γ)(α + σ_v)`, `σ_v(y)` the successor's label of the `ṽ`-cell at `y + 1`:
 //!
-//!   `Z' q = h D_u D_v + ũ (y + σ_u) D_v + ṽ (y + γ + σ_v) D_u + Y^3 [(Z'/Z_{P'}) (ũ + v) D_v + Z_{R'+1} G]`,
+//!   `Z' q = h D_u D_v + ũ (y + σ_u) D_v + ṽ⁺ (y + 1 + γ + σ_v) D_u + Y^3 [(Z'/Z_{P'}) (ũ + v) D_v + Z_{R'+1} G]`,
 //!
-//! `Σ_{T'} h = 0`, `G(y) = ṽ(y) + ṽ(y + 1) + ũ(y + 1) + ũ(y) ũ(y + 1)`, `Z_{R'+1}(y) = Z_{R'}(y + 1)`.
+//! `Σ_{T'} h = 0`, `G(y) = ṽ(y) + ũ(y + 1) + ṽ(y + 1) + ũ(y) ṽ(y + 1)`, `Z_{R'+1}(y) = Z_{R'}(y + 1)`; the pins are
+//! the anchors' `V` cells, `ũ`-positions on `R' + 1`.
 
 pub mod circuit;
 pub mod index;
@@ -32,7 +39,7 @@ mod tests;
 pub mod verifier;
 
 /// The transcript's name, the label's first bytes ([`verifier::label`]).
-pub const NAME: &[u8] = b"membership-v5z";
+pub const NAME: &[u8] = b"membership-v5c";
 
 /// The fewest rows: the wiring table (`m` variables) must have the `2^16` words leanPCS commits.
 pub const MIN_LOG_ROWS: usize = 14;
