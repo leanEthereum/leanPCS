@@ -69,9 +69,9 @@ more selector pairs (+6.5K execution).
 - **`K` constants packed from ones.** A constant word `c ∉ {0, 1}` is `Σ_{e ∈ bits(c)} x^e` by the existing packer
   (Horner windows of 7), its bits the `one` region's slots, absent bits a shared zero (`compile::konst`).
 
-Cost in positions: 15,967,064 → 16,023,880 (+56,816: 1,024 `one` rows, 337 packings; 95.5% of `2^24`; 97.1% at 400
-signatures). Pairs 110 → 119 (the `one` region's 8 roles, a block of `2^10` rows, and one more block). `κ` = 0 at both
-shapes.
+Cost in positions: 15,967,064 → 16,023,880 (+56,816: 4,096 `one` rows, 32,768 positions, and 337 packings; 95.5%
+of `2^24`; 97.1% at 400 signatures). Pairs 110 → 119 (the `one` region's 8 roles, one block of `2^12` rows, and one
+more block; `tests/circuit.rs`'s report: 4,096 `one` rows at 128 and at 400 signatures). `κ` = 0 at both shapes.
 
 **The PIOP** (`pi2/{verifier,prover}.rs`, transcript `leanvm-rec-pi2v8`, IV tag unchanged: the IV hashes the circuit's
 digest, which binds its formulas, their constants and `κ`):

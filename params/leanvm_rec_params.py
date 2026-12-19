@@ -1,6 +1,7 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""The recursion of docs/leanvm/rec/SPEC-REC.md on the Keccak VM: pi2's sizes (D16v, N = 2^24) and its soundness round
-by round after the union bounds over WHIR's level-0 Johnson lists, pi1-rec4's (from
+"""The recursion of docs/leanvm/rec/SPEC-REC.md on the Keccak VM: pi2's sizes (N = 2^24; the deployed circuit is D8t's
+rows of 8, docs/night/rd8t.md, D16v's earlier figures kept) and its soundness round by round after the union bounds over
+WHIR's level-0 Johnson lists (pi2v2's rounds, pi2v7's, and the deployed pi2v8's: docs/night/rgas2.md), pi1-rec4's (from
 params/leanvm_univariate_params.py), their composition, the arithmetizations SPEC-REC.md §3 compares, and the batch's
 rounds of k variables (docs/leanvm/univariate/SPEC.md §14.3).
 
@@ -78,7 +79,7 @@ POSITIONS_REC4 = {128: 16_413_312, 400: 16_684_592}
 CLAIM_HASH_PERMS = 6
 REST = {128: 507_744, 400: 519_232}  # free bits, packings, later blocks' XORs, E units, ports
 LOG_N = 24
-ROW = 8  # D8t (docs/night/rd8t.md): 8 positions a row, 8 fold values and xi at t (D16v: 16)
+ROW = 8  # D8t (docs/night/rd8t.md): 8 positions a row, 8 fold values at t (and σ(t), pi2v8; D16v: 16)
 PORT_DEGREES = 4  # the four-limb ports' fingerprints, degree 1 in gamma: the statement, pi1's three claim hashes
 
 # pi2's commitments (PI2.md §2): W the witness, 2^24 K-words; Q: h (3N), q < 2N (6N), the pushes P (N, in K) and P's
@@ -133,6 +134,21 @@ def pi2v7_rounds(log_n=LOG_N, row=ROW, ports=128):
         (f"ρ: W's fold (degree {row - 1})", row - 1, lw * lq),
         ("ρ: the setup's κ(t) + ρ σ(t) (degree 1)", 1, lw * lq),
     ]
+
+
+def pi2v8_rounds(log_n=LOG_N, row=ROW, ports=128):
+    """pi2v8's rounds (docs/night/rgas2.md, as deployed: transcript `leanvm-rec-pi2v8`): pi2v7's with the setup `σ`
+    alone and `κ` the verifier's own (none in D8t's circuits). The stream sends `σ(t)`, which the setup's claim reads
+    at t's digits directly: no ρ round binds the setup (pi2v7's κ(t) + ρ σ(t) is gone)."""
+    lw, lq, rs = pi2v7_rounds(log_n, row, ports)
+    return lw, lq, [r for r in rs if "setup" not in r[0]]
+
+
+def pi2v8_bound():
+    """pi2v8's weakest round after its lists, and its bits at Q = 2^64 with its openings charged once."""
+    _, _, rs = pi2v8_rounds()
+    worst = max(err(num, LOGQ) * union for _, num, union in rs)
+    return worst, uni.per_query(worst)
 
 
 def pi2v7_bound():
@@ -241,6 +257,10 @@ EPS_LEANPCS = Fraction(1, 2 ** 160)
 # MEASURED (tests/circuit.rs, keccak_rec4_*_d16v on the leanPCS vectors): pi2 hashing pi1-rec4's three claims into
 # their K320 payloads, D16v with plane 4's D values and the fused later-block XORs.
 POSITIONS_REC4_LEANPCS = {128: 16_450_528, 400: 16_714_528}
+# MEASURED (tests/circuit.rs, keccak_rec4_*_d8t, 2026-12-19): the deployed circuit, D8t's rows of 8 (ROW) with no setup
+# constant (pi2v8: the `one` region, 4,096 rows), pi1-rec4's three claims hashed; 122,880 positions a whole Keccak-f.
+KECCAK_D8T = 122_880
+POSITIONS_REC4_D8T = {128: 16_023_880, 400: 16_287_464}
 
 
 def leanpcs(lists):
@@ -255,7 +275,8 @@ def leanpcs(lists):
         worst, pi2_bits = pi2_bound()
         calc, _ = recursion_bits()
         v7 = pi2v7_bound(), pi2v7_rounds()
-        return pi1, (worst, pi2_bits), calc, v7
+        v8 = pi2v8_bound(), pi2v8_rounds()
+        return pi1, (worst, pi2_bits), calc, v7, v8
     finally:
         uni.CERTIFIED_L0.clear()
         uni.CERTIFIED_L0.update(saved[0])
@@ -300,16 +321,22 @@ def main():
 
     print("\n== on leanPCS (docs/leanvm/rec/LEANPCS.md): its lists, its openings at 2^-160 a query")
     for xmss, used in POSITIONS_REC4_LEANPCS.items():
-        print(f"  {xmss} signatures: pi2 (MEASURED) {used:,} positions of 2^{LOG_N} ({100 * used / 2 ** LOG_N:.1f}%),"
-              f" pi1's three claims hashed into their K320 payloads")
+        d8t = POSITIONS_REC4_D8T[xmss]
+        print(f"  {xmss} signatures: pi2 (MEASURED) {used:,} positions of 2^{LOG_N} ({100 * used / 2 ** LOG_N:.1f}%) in"
+              f" D16v, {d8t:,} ({100 * d8t / 2 ** LOG_N:.1f}%) in D8t's rows of {ROW} (deployed, pi2v8), pi1's three"
+              f" claims hashed into their K320 payloads")
     for name, lists in (("listHi", LEANPCS_LIST_HI), ("jl", LEANPCS_JL)):
-        pi1, (worst, pi2_bits), calc, ((w7, b7), (lw7, lq7, rs7)) = leanpcs(lists)
+        pi1, (worst, pi2_bits), calc, ((w7, b7), (lw7, lq7, rs7)), ((w8, b8), (lw8, lq8, rs8)) = leanpcs(lists)
         print(f"  lists {name}: pi1-rec4 {pi1[128]['total']:.2f} (128 signatures; weakest: {pi1[128]['weakest'][0]},"
               f" {bits(pi1[128]['weakest'][1]):.2f}), {pi1[400]['total']:.2f} (400); pi2 {pi2_bits:.2f} (weakest"
               f" {bits(worst):.2f}); the recursion {calc:.2f} bits as Q / ε at Q = 2^64")
         print(f"    pi2v7 (docs/night/rlcvp.md, lists {lw7} · {lq7}): {b7:.2f} bits (weakest {bits(w7):.2f}); the recursion"
               f" stays pi1-rec4's")
         for label, num, union in rs7:
+            print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
+        print(f"    pi2v8 (deployed, docs/night/rgas2.md: no setup ρ round, lists {lw8} · {lq8}): {b8:.2f} bits (weakest"
+              f" {bits(w8):.2f}); the recursion stays pi1-rec4's")
+        for label, num, union in rs8:
             print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
 
     print("\n== the arithmetizations (SPEC-REC.md §3), pi1-rec3 at 128 signatures (MODELLED: the rest as D16v's)")
