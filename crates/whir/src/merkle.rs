@@ -832,4 +832,215 @@ mod tests {
         builder.absorb(8, &data[..64]);
         builder.absorb(8, &data[..64]);
     }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Trimmed trees under concurrency (review of 87ac2c1c: blocks smaller than `2^trim` leaves, their roots kept in
+    // `SmallBlocks` until the last arrival under their level-`trim` node climbs them). Written by the adversarial review.
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /// A trimmed builder of `trim` levels (`1 ..= log2(num_leaves)`), whatever the process-wide knob and size floor, so
+    /// that these tests run beside the knob's and reach `trim = log2(num_leaves)` (every block below the root).
+    fn trimmed_at(num_leaves: usize, row_words: usize, leaf_words: usize, trim: usize) -> MerkleBuilder<Shake320> {
+        assert!(1 <= trim && trim <= num_leaves.ilog2() as usize);
+        MerkleBuilder {
+            nodes: Nodes::new(num_leaves, false, trim),
+            leaves: LeafHasher::new(8 * row_words, 8 * leaf_words),
+            progress: Progress::new(num_leaves),
+            keep_leaves: false,
+            trim,
+            small: OnceLock::new(),
+        }
+    }
+
+    /// A tiny xorshift for the workers' jitter (no shared RNG between threads).
+    fn xorshift(x: &mut u64) -> u64 {
+        *x ^= *x << 13;
+        *x ^= *x >> 7;
+        *x ^= *x << 17;
+        *x
+    }
+
+    /// One trimmed build: the blocks of `2^log_block` leaves handed out in `order` to `threads` OS threads started
+    /// together, each with its own jitter (spins and yields) before and between blocks.
+    fn build_concurrently(
+        data: &[F64],
+        num_leaves: usize,
+        row_words: usize,
+        trim: usize,
+        log_block: usize,
+        order: &[usize],
+        threads: usize,
+        seed: u64,
+    ) -> Vec<Hash40> {
+        let builder = trimmed_at(num_leaves, row_words, row_words, trim);
+        let next = AtomicUsize::new(0);
+        let start = std::sync::Barrier::new(threads);
+        let rows = row_words << log_block;
+        std::thread::scope(|s| {
+            for w in 0..threads {
+                let (builder, next, start) = (&builder, &next, &start);
+                s.spawn(move || {
+                    let mut x = seed ^ (w as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+                    start.wait();
+                    loop {
+                        match xorshift(&mut x) % 8 {
+                            0 => std::thread::yield_now(),
+                            1 => (0..xorshift(&mut x) % 2048).for_each(|_| std::hint::spin_loop()),
+                            _ => {}
+                        }
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&b) = order.get(i) else { break };
+                        builder.absorb(b << log_block, &data[b * rows..][..rows]);
+                    }
+                });
+            }
+        });
+        builder.finish()
+    }
+
+    /// Random trees, trims, block sizes (above, at and below `2^trim`, down to one leaf), arrival orders and thread
+    /// counts: every stored node is the whole tree's, and the openings' low nodes climbed from the leaves meet the
+    /// stored ones. `reps` builds.
+    fn stress_trimmed(reps: usize, max_threads: usize, seed: u64) {
+        use rand::seq::SliceRandom as _;
+        use rand::{Rng as _, SeedableRng as _};
+        let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
+        // Per tree size: its rows and whole tree, once.
+        let shapes = [(1usize, 3usize), (2, 5), (3, 1), (5, 3), (7, 8), (10, 3), (12, 6)];
+        let sizes: Vec<(usize, usize, Vec<F64>, Vec<Hash40>)> = shapes
+            .into_iter()
+            .map(|(log_n, row_words)| {
+                let n = 1usize << log_n;
+                let data: Vec<F64> = (0..(n * row_words) as u64)
+                    .map(|i| F64((i ^ (log_n as u64) << 40).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(17)))
+                    .collect();
+                let whole = merkle_tree_padded_rows(&data, n, row_words, row_words);
+                (log_n, row_words, data, whole)
+            })
+            .collect();
+        for rep in 0..reps {
+            let (log_n, row_words, data, whole) = &sizes[rng.random_range(0..sizes.len())];
+            let (log_n, row_words) = (*log_n, *row_words);
+            let n = 1usize << log_n;
+            let trim = rng.random_range(1..=log_n);
+            // Mostly blocks below `2^trim`, the new path.
+            let log_block =
+                if rng.random_bool(0.8) { rng.random_range(0..trim) } else { rng.random_range(trim..=log_n) };
+            let blocks = n >> log_block;
+            let mut order: Vec<usize> = (0..blocks).collect();
+            match rng.random_range(0..4) {
+                0 => order.shuffle(&mut rng),
+                1 => order.reverse(),
+                // Siblings far apart in the order: every node's blocks arrive at once at the end.
+                2 => order.sort_by_key(|&b| (b % (1 << (trim.saturating_sub(log_block))), b)),
+                _ => {}
+            }
+            let threads = rng.random_range(2..=max_threads);
+            let what = format!("rep {rep}: 2^{log_n} leaves, trim {trim}, blocks 2^{log_block}, {threads} threads");
+            let lean = build_concurrently(data, n, row_words, trim, log_block, &order, threads, rng.random());
+            assert_eq!(trimmed_levels(lean.len(), n), trim, "{what}");
+            let start = 2 * n - ((2 * n) >> trim);
+            assert!(lean[..] == whole[start..], "{what}: the stored levels");
+            // Openings: the low nodes from the leaves meet the stored nodes up to the root.
+            let full = crate::transcript::tree_nodes(whole, n);
+            let stored = crate::transcript::tree_nodes(&lean, n);
+            let positions: Vec<usize> = (0..3).map(|_| rng.random_range(0..n)).collect();
+            let leaves = crate::transcript::LowNodes::<Hash40>::leaves_of(&positions, trim);
+            let digests: Vec<Hash40> = leaves.iter().map(|&q| full(0, q)).collect();
+            let low = crate::transcript::LowNodes::new(trim, &leaves, &digests, Shake320::pair);
+            for &q in &positions {
+                for level in 0..=log_n {
+                    let i = q >> level;
+                    let got = if level < trim { low.node(level, i) } else { stored(level, i) };
+                    assert_eq!(got, full(level, i), "{what}: level {level}, node {i}");
+                }
+            }
+        }
+    }
+
+    /// [`stress_trimmed`], a short run (the long one below, ignored).
+    #[test]
+    fn trimmed_trees_under_concurrent_small_blocks() {
+        stress_trimmed(200, 16, 1);
+    }
+
+    /// [`stress_trimmed`] at length: `STRESS_REPS` builds (default 20,000) of up to `STRESS_THREADS` threads (default
+    /// 64), seed `STRESS_SEED`. Run it on a loaded host, and under ThreadSanitizer.
+    #[test]
+    #[ignore]
+    fn trimmed_trees_stress() {
+        let var = |k: &str, d: u64| std::env::var(k).ok().map_or(d, |v| v.parse().expect("a number"));
+        stress_trimmed(var("STRESS_REPS", 20_000) as usize, var("STRESS_THREADS", 64) as usize, var("STRESS_SEED", 7));
+    }
+
+    /// Every block of a trimmed tree's single stored node (`trim = log2(num_leaves)`) small: the last arrival writes
+    /// the root itself, at every block size and many orders.
+    #[test]
+    fn a_tree_trimmed_to_its_root_from_small_blocks() {
+        let (log_n, row_words) = (9usize, 4usize);
+        let n = 1usize << log_n;
+        let data: Vec<F64> = (0..(n * row_words) as u64).map(|i| F64(i * 0x1234_5678_9ABC_DEF1 + 3)).collect();
+        let whole = merkle_tree_padded_rows(&data, n, row_words, row_words);
+        for log_block in 0..=log_n {
+            for seed in 0..8u64 {
+                let mut order: Vec<usize> = (0..n >> log_block).collect();
+                let len = order.len();
+                order.rotate_left(seed as usize % len);
+                let lean = build_concurrently(&data, n, row_words, log_n, log_block, &order, 8, seed);
+                assert_eq!(lean, [whole[2 * n - 2]], "blocks of 2^{log_block}");
+            }
+        }
+    }
+
+    /// Blocks of two sizes in one trimmed tree are rejected before anything is written (one below `2^trim`, one
+    /// above, under one stored node).
+    #[test]
+    #[should_panic(expected = "blocks of one size")]
+    fn small_and_large_blocks_in_one_trimmed_tree_are_rejected() {
+        let data = vec![F64::ONE; 4 * 64];
+        let builder = trimmed_at(64, 4, 4, 3);
+        builder.absorb(0, &data[..4]);
+        builder.absorb(8, &data[..4 * 8]);
+    }
+
+    /// A small block absorbed twice is rejected before its root is written again or its node counted twice.
+    #[test]
+    #[should_panic(expected = "a block absorbed twice")]
+    fn a_small_block_absorbed_twice_is_rejected() {
+        let data = vec![F64::ONE; 4 * 64];
+        let builder = trimmed_at(64, 4, 4, 3);
+        builder.absorb(2, &data[..8]);
+        builder.absorb(2, &data[..8]);
+    }
+
+    /// A trimmed tree missing one small block of a node is rejected by `finish` (the node never completed).
+    #[test]
+    #[should_panic(expected = "every leaf absorbed")]
+    fn a_trimmed_tree_missing_a_small_block_is_rejected() {
+        let data = vec![F64::ONE; 4 * 64];
+        let builder = trimmed_at(64, 4, 4, 3);
+        for b in (0..32).filter(|&b| b != 5) {
+            builder.absorb(2 * b, &data[..8]);
+        }
+        let _ = builder.finish();
+    }
+
+    /// [`without_leaves`] restores the thread's flag when its closure panics, and nests.
+    #[test]
+    fn without_leaves_restores_its_flag_on_panic() {
+        std::thread::spawn(|| {
+            assert!(!WITHOUT_LEAVES.get());
+            let caught = std::panic::catch_unwind(|| without_leaves(|| panic!("inside")));
+            assert!(caught.is_err());
+            assert!(!WITHOUT_LEAVES.get(), "restored after a panic");
+            without_leaves(|| {
+                let caught = std::panic::catch_unwind(|| without_leaves(|| panic!("nested")));
+                assert!(caught.is_err());
+                assert!(WITHOUT_LEAVES.get(), "the outer scope's flag kept");
+            });
+            assert!(!WITHOUT_LEAVES.get());
+        })
+        .join()
+        .expect("the checks pass");
+    }
 }
