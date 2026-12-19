@@ -428,3 +428,31 @@ fn keccak_rec4_budget() {
         }
     });
 }
+
+/// D8t's count (`docs/night/rd8t.md`, ignored): π1-rec4's real proofs at 128 and 400 signatures compiled in rows of 8
+/// (`keccak8`) with π1's three claims hashed, beside D16v's; the circuit's pulls and pushes checked
+/// (`spec::Circuit::check`) and its calls the vector's claims.
+#[test]
+#[ignore = "compiles the real circuits at 128 and 400 signatures in rows of 8 and 16"]
+fn d8t_counts() {
+    vectors::deep(|| {
+        for name in ["keccak128_rec4", "keccak_rec4"] {
+            let (v, recorded, stream, _iv) = real(name);
+            let inputs = Inputs {
+                program_iv: PROGRAM_IV,
+                public: v.public,
+                stream: &stream,
+            };
+            for log_width in [3u8, 4] {
+                let t = std::time::Instant::now();
+                let c = leanvm_rec::circuit::compile::pi2_with(&recorded, &inputs, log_width, &[0, 1, 2]);
+                let layout = if log_width == 3 { "D8t" } else { "D16v" };
+                report(name, layout, &c);
+                println!("  compiled in {:.1?}", t.elapsed());
+                c.finished.circuit.check(&c.finished.witness, &c.public).expect("the circuit holds");
+                let hashes: Vec<[u8; 40]> = (0..3).map(|i| pcs_claim::lean_pcs::k320(&v.claims[i])).collect();
+                assert_eq!(c.public.claim_hashes, hashes, "{name} {layout}: the claim hashes");
+            }
+        }
+    });
+}

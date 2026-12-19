@@ -6,6 +6,7 @@
 use leanvm_statement::field::K;
 
 use super::keccak16::D16;
+use super::keccak8::D8;
 use super::layout::{Builder, PolyBuilder, Units, Value, forwards};
 use super::spec::{Formula, Poly};
 
@@ -111,9 +112,32 @@ impl Xors {
     }
 }
 
+/// The Keccak-f template of the rows' width: D16v's ([`D16`], rows of 16) or D8t's ([`D8`], rows of 8).
+pub enum Permutation {
+    D16(D16),
+    D8(D8),
+}
+
+impl Permutation {
+    pub fn new(b: &mut Builder) -> Self {
+        match b.width() {
+            16 => Permutation::D16(D16::new(b)),
+            8 => Permutation::D8(D8::new(b)),
+            w => panic!("no Keccak-f template for rows of {w}"),
+        }
+    }
+
+    pub fn permute(&mut self, b: &mut Builder, constants: &mut Constants, input: &[Bit], lanes: usize) -> Vec<Value> {
+        match self {
+            Permutation::D16(p) => p.permute(b, constants, input, lanes),
+            Permutation::D8(p) => p.permute(b, constants, input, lanes),
+        }
+    }
+}
+
 /// Keccak-256's sponge on rows.
 pub struct Sponge {
-    pub permutation: D16,
+    pub permutation: Permutation,
     pub constants: Constants,
     pub xors: Xors,
     /// Permutations run.
@@ -137,10 +161,10 @@ pub struct Run {
 }
 
 impl Sponge {
-    /// The sponge on D16v's permutation template, its rows' regions made first.
+    /// The sponge on the rows' permutation template (D16v's or D8t's), its rows' regions made first.
     pub fn new(b: &mut Builder) -> Self {
         Self {
-            permutation: D16::new(b),
+            permutation: Permutation::new(b),
             constants: Constants::new(),
             xors: Xors::new(b),
             permutations: 0,

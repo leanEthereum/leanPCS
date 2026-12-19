@@ -229,6 +229,12 @@ pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs) -> (Compiled, Trace) {
     (compiled, trace.expect("kept"))
 }
 
+/// `recorded` compiled in rows of `2^log_width` (4: D16v; 3: D8t), π1's claims `hashed` hashed in it, whether it fits
+/// or not: for the layouts' counts.
+pub fn pi2_with(recorded: &Recorded, inputs: &Inputs, log_width: u8, hashed: &[usize]) -> Compiled {
+    compile_hashing(recorded, inputs, false, hashed, log_width).0
+}
+
 /// Where a given word (a free value's, a self-referential slot's) comes from: the inputs' bits and bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Given {
@@ -277,7 +283,7 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool, max_positions: usiz
     let mut hashed: Vec<usize> =
         hashed_claims(recorded.variant.fs).iter().copied().filter(|&ci| ci < claims).collect();
     loop {
-        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed);
+        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed, LOG_WIDTH);
         let stats = &compiled.finished.stats;
         if stats.log_n <= FIT_LOG_N && stats.positions_used <= max_positions {
             return (compiled, trace);
@@ -301,6 +307,7 @@ fn compile_hashing(
     inputs: &Inputs,
     keep: bool,
     hashed_claims: &[usize],
+    log_width: u8,
 ) -> (Compiled, Option<Trace>) {
     let mut given: Vec<(Value, Given)> = Vec::new();
     let (g, map) = expand(&recorded.graph);
@@ -329,7 +336,7 @@ fn compile_hashing(
         .chain(zero.iter().copied());
     let live = live(&g, outputs);
 
-    let mut b = Builder::new(LOG_WIDTH);
+    let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
     let mut bools = Bools::new(&mut b);
     let mut packer = Packer::new(&mut b);

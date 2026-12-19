@@ -7,6 +7,7 @@
 pub mod compile;
 pub mod keccak;
 pub mod keccak16;
+pub mod keccak8;
 pub mod layout;
 pub mod plan;
 pub mod spec;
