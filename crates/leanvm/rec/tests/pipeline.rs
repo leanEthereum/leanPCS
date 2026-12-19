@@ -209,6 +209,9 @@ fn trace_to_recursion() {
                 });
                 let pi1_done = started.elapsed().as_secs_f64();
                 if std::env::var_os("PIPELINE_NOTES").is_some() {
+                    for (phase, secs) in &report.phases {
+                        eprintln!("    π1 phase: {secs:7.3} s  {phase}");
+                    }
                     for note in &report.notes {
                         eprintln!("    π1: {note}");
                     }

@@ -246,7 +246,14 @@ fn split_eq(r: &[F192]) -> (Vec<F192>, Vec<F192>) {
     (build_eq(&r[..n_lo]), build_eq(&r[n_lo..]))
 }
 
+/// Makes words `first..first + a.len()` of the packed `a` and `b` from the packed `c` (whole blocks): a block
+/// R1CS's `A z`, `B z` from `z` when `C = I` (`keccak::derive_ab`).
+pub type Derive = fn(z: &[u64], first: usize, a: &mut [u64], b: &mut [u64]);
+
 /// The packed `a`, `b`, `c` witnesses, 64 skip bits per row.
+///
+/// With `derive` (this repository's addition), `a` and `b` are empty and made from `c` where a pass reads them: a
+/// task's rows ([`PackedWitness::range`]) into its worker's scratch, so that they are never stored whole.
 #[derive(Clone, Copy, Debug)]
 pub struct PackedWitness<'a> {
     /// The `A z` bits.
@@ -255,21 +262,124 @@ pub struct PackedWitness<'a> {
     pub b: &'a [u8],
     /// The `C z` bits.
     pub c: &'a [u8],
+    /// `a`, `b` made from `c`, if they are not given.
+    pub derive: Option<Derive>,
+}
+
+thread_local! {
+    /// A worker's `a`, `b` words of its task's rows, for [`PackedWitness::range`].
+    static SCRATCH: std::cell::RefCell<Vec<u64>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 impl<'a> PackedWitness<'a> {
-    /// The three witnesses cut into rows of `CHUNKS` bytes, one per position at this level.
-    fn rows<const CHUNKS: usize>(self) -> [&'a [[u8; CHUNKS]]; 3] {
-        let rows = [self.a, self.b, self.c].map(|packed| {
-            let (rows, rest) = packed.as_chunks::<CHUNKS>();
-            assert!(rest.is_empty(), "packed witness is whole rows");
-            rows
-        });
-        let n_pos = rows[0].len();
-        assert!(rows.iter().all(|r| r.len() == n_pos), "a, b, c have one length");
-        assert!(n_pos.is_power_of_two(), "a power-of-two number of positions");
-        rows
+    /// Given `a`, `b`, `c`.
+    pub fn stored(a: &'a [u8], b: &'a [u8], c: &'a [u8]) -> Self {
+        Self { a, b, c, derive: None }
     }
+
+    /// `c` alone, `a` and `b` made from it by `derive` where they are read.
+    pub fn derived(c: &'a [u8], derive: Derive) -> Self {
+        assert!(c.len().is_multiple_of(8));
+        Self {
+            a: &[],
+            b: &[],
+            c,
+            derive: Some(derive),
+        }
+    }
+
+    /// The bytes of each witness.
+    pub fn len(&self) -> usize {
+        self.c.len()
+    }
+
+    /// `c` as words.
+    fn c_words(&self) -> &'a [u64] {
+        // SAFETY: `u64` has no invalid bit patterns; `align_to` keeps the words' alignment.
+        let (head, words, tail) = unsafe { self.c.align_to::<u64>() };
+        assert!(head.is_empty() && tail.is_empty(), "the packed z, whole aligned words");
+        words
+    }
+
+    /// `f` of bytes `start..start + len` of `a`, `b` and `c` (`start`, `len` multiples of 8 with `derive`): slices
+    /// of the given witnesses, or `a` and `b` made into this worker's scratch.
+    #[inline]
+    pub fn range<R>(&self, start: usize, len: usize, f: impl FnOnce([&[u8]; 3]) -> R) -> R {
+        let c = &self.c[start..start + len];
+        let Some(derive) = self.derive else {
+            return f([&self.a[start..start + len], &self.b[start..start + len], c]);
+        };
+        assert!(start.is_multiple_of(8) && len.is_multiple_of(8));
+        SCRATCH.with_borrow_mut(|scratch| {
+            let words = len / 8;
+            if scratch.len() < 2 * words {
+                scratch.resize(2 * words, 0);
+            }
+            let (a, b) = scratch[..2 * words].split_at_mut(words);
+            derive(self.c_words(), start / 8, a, b);
+            let bytes = |w: &[u64]| -> &[u8] {
+                // SAFETY: as `witness::packed_bytes`: `u64` has no padding, `u8`'s alignment divides it.
+                unsafe { core::slice::from_raw_parts(w.as_ptr().cast::<u8>(), 8 * w.len()) }
+            };
+            f([bytes(a), bytes(b), c])
+        })
+    }
+
+    /// [`Self::range`] of bytes `start..start + len` in pieces of `piece` bytes: `f(offset in the range, the piece's
+    /// bytes)`, so that a long task's rows made with `derive` stay in its worker's cache.
+    #[inline]
+    pub fn pieces(&self, start: usize, len: usize, piece: usize, mut f: impl FnMut(usize, [&[u8]; 3])) {
+        for off in (0..len).step_by(piece) {
+            self.range(start + off, piece.min(len - off), |d| f(off, d));
+        }
+    }
+
+    /// The whole `a`, `b` words if they are to be made (for the passes that read them whole), to give to
+    /// [`Self::whole`].
+    pub fn materialize(&self) -> Option<[Vec<u64>; 2]> {
+        let derive = self.derive?;
+        let z = self.c_words();
+        let [mut a, mut b] = [(); 2].map(|()| vec![0u64; z.len()]);
+        const CHUNK: usize = 1 << 14;
+        let (pa, pb) = (parallel::SendPtr(a.as_mut_ptr()), parallel::SendPtr(b.as_mut_ptr()));
+        parallel::for_each(z.len().div_ceil(CHUNK), |i| {
+            let (s, n) = (i * CHUNK, CHUNK.min(z.len() - i * CHUNK));
+            // SAFETY: task `i` writes words `s..s + n` of each, its own.
+            let (a, b) = unsafe { (pa.slice(s, n), pb.slice(s, n)) };
+            derive(z, s, a, b);
+        });
+        Some([a, b])
+    }
+
+    /// The witnesses with `a`, `b` given: `made` is [`Self::materialize`]'s.
+    pub fn whole<'s>(&'s self, made: &'s Option<[Vec<u64>; 2]>) -> PackedWitness<'s> {
+        match made {
+            None => *self,
+            Some([a, b]) => PackedWitness::stored(crate::witness::packed_bytes(a), crate::witness::packed_bytes(b), self.c),
+        }
+    }
+}
+
+/// Three byte slices cut into rows of `CHUNKS` bytes.
+fn rows_of<const CHUNKS: usize>(data: [&[u8]; 3]) -> [&[[u8; CHUNKS]]; 3] {
+    let rows = data.map(|packed| {
+        let (rows, rest) = packed.as_chunks::<CHUNKS>();
+        assert!(rest.is_empty(), "packed witness is whole rows");
+        rows
+    });
+    let n_pos = rows[0].len();
+    assert!(rows.iter().all(|r| r.len() == n_pos), "a, b, c have one length");
+    rows
+}
+
+/// The positions of rows of `CHUNKS` bytes, a power of two.
+fn positions<const CHUNKS: usize>(bits: &PackedWitness<'_>) -> usize {
+    let n_pos = bits.len() / CHUNKS;
+    assert!(bits.len().is_multiple_of(CHUNKS) && n_pos.is_power_of_two(), "a power-of-two number of positions");
+    if bits.derive.is_none() {
+        assert!(bits.a.len() == bits.len() && bits.b.len() == bits.len(), "a, b, c have one length");
+    }
+    n_pos
 }
 
 /// The folded `a`, `b`, `c` values of up to 64 consecutive positions.
@@ -393,9 +503,8 @@ pub fn bit_round_materialize(
 /// bytes `x`, `y` (the sums of values being the values of the bytes' XOR), read from the table of all 65,536
 /// products instead of multiplied. The rest is [`bit_round_pair_kernel`]'s, the same sums in the same slots.
 pub fn bit_round_pair_bytes(bits: PackedWitness<'_>, weights: &[F192; 8], r_eq: &[F192], padding: &PaddingSpec) -> RoundPair {
-    let [a, b, c] = [bits.a, bits.b, bits.c];
-    let n_quads = a.len() / 4;
-    assert!(n_quads >= 1 && b.len() == a.len() && c.len() == a.len());
+    let n_quads = positions::<4>(&bits);
+    assert!(n_quads >= 1);
     assert_eq!(r_eq.len(), n_quads.trailing_zeros() as usize + 1);
     let (r_v, r_quad) = (r_eq[0], &r_eq[1..]);
     let (eq_lo, eq_hi) = split_eq(r_quad);
@@ -419,6 +528,10 @@ pub fn bit_round_pair_bytes(bits: PackedWitness<'_>, weights: &[F192; 8], r_eq: 
             second: [[sums[4], sums[1], sums[3]], [sums[5], sums[6], sums[7]]],
         };
     }
+    // The passes below read `a`, `b` whole: made, with `derive`.
+    let made = bits.materialize();
+    let bits = bits.whole(&made);
+    let [a, b, c] = [bits.a, bits.b, bits.c];
     let values = byte_values(weights);
     let products: Vec<F192> = values.iter().flat_map(|&x| values.iter().map(move |&y| x * y)).collect();
     #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
@@ -753,7 +866,7 @@ mod bytes_gfni {
         let lo_size = eq_lo.len();
         let groups = lo_size / 8;
         assert!(lo_size.is_multiple_of(8) && groups <= MAX_GROUPS);
-        assert!(bits.a.len() >= 4 * lo_size * eq_hi.len());
+        assert!(bits.len() >= 4 * lo_size * eq_hi.len());
         // Group `g`'s eight eq values as 24 bit matrices: matrix `J` maps a byte whose bit `j` is quad `7 - j`'s bit
         // to byte `J` of the sum of the eq values of the quads whose bit is set.
         let matrices: Vec<u64> = (0..groups)
@@ -773,7 +886,13 @@ mod bytes_gfni {
             eq_hi.len(),
             || [F192::ZERO; 8],
             // SAFETY: the target features are enabled at compile time; task `hi`'s quads are in the witness (asserted).
-            |hi| unsafe { task(bits, &matrices, &w_rows, &w_c, hi, lo_size, (mask, live_quads)) }.map(|s| eq_hi[hi] * s),
+            // Task `hi` reads its own quads (made, with `derive`).
+            |hi| {
+                bits.range(4 * hi * lo_size, 4 * lo_size, |local| unsafe {
+                    task(local, &matrices, &w_rows, &w_c, hi, lo_size, (mask, live_quads))
+                })
+                .map(|s| eq_hi[hi] * s)
+            },
             |x, y| std::array::from_fn(|i| x[i] + y[i]),
         )
     }
@@ -784,7 +903,7 @@ mod bytes_gfni {
     /// The target features are enabled; the quads `hi lo_size..(hi + 1) lo_size` are in the witness.
     #[inline(always)]
     unsafe fn task(
-        bits: PackedWitness<'_>,
+        [bits_a, bits_b, bits_c]: [&[u8]; 3],
         matrices: &[u64],
         w_rows: &[Lanes; 8],
         w_c: &Lanes,
@@ -834,13 +953,14 @@ mod bytes_gfni {
                 if live == 0 {
                     continue;
                 }
-                let load = |data: &[u8]| _mm256_loadu_si256(data.as_ptr().add(4 * quad).cast());
-                let ab = _mm512_inserti64x4::<1>(_mm512_castsi256_si512(load(bits.a)), load(bits.b));
+                // The task's own bytes, from its first quad.
+                let load = |data: &[u8]| _mm256_loadu_si256(data[32 * g..32 * g + 32].as_ptr().cast());
+                let ab = _mm512_inserti64x4::<1>(_mm512_castsi256_si512(load(bits_a)), load(bits_b));
                 let t = _mm512_gf2p8affine_epi64_epi8::<0>(transpose, _mm512_permutexvar_epi8(gather_ab, ab));
                 let keep = _mm512_set1_epi8(live.reverse_bits() as i8);
                 xs[n] = _mm512_and_si512(pick(t, &px), keep);
                 ys[n] = pick(t, &py);
-                let c = _mm512_castsi256_si512(load(bits.c));
+                let c = _mm512_castsi256_si512(load(bits_c));
                 let tc =
                     _mm512_gf2p8affine_epi64_epi8::<0>(transpose, _mm512_maskz_permutexvar_epi8(0xFF_FFFF, gather_c, c));
                 zs[n] = _mm512_and_si512(tc, keep);
@@ -913,9 +1033,8 @@ pub fn bit_round_pair_bytes_scaled<const SCALE: usize>(
     padding: &PaddingSpec,
 ) -> RoundPair {
     let values = byte_values(weights);
-    let [a, b, c] = [bits.a, bits.b, bits.c];
-    let n_quads = a.len() / 4;
-    assert!(n_quads >= 1 && b.len() == a.len() && c.len() == a.len());
+    let n_quads = positions::<4>(&bits);
+    assert!(n_quads >= 1);
     assert_eq!(r_eq.len(), n_quads.trailing_zeros() as usize + 1);
     let (r_v, r_quad) = (r_eq[0], &r_eq[1..]);
     let n_lo = r_quad.len().min(EQ_LO_VARS);
@@ -935,10 +1054,11 @@ pub fn bit_round_pair_bytes_scaled<const SCALE: usize>(
     let (quad_in_block_mask, live_quads) = padding_pairs(padding, 4);
     let live = |quad: usize| (quad & quad_in_block_mask) < live_quads;
     let word = |data: &[u8], q: usize| u32::from_le_bytes(data[4 * q..4 * q + 4].try_into().expect("a quad"));
+    // Task `hi` reads its own quads (made, with `derive`).
     let sums = parallel::map_reduce(
         eq_hi.len(),
         || [F192::ZERO; 8],
-        |hi| {
+        |hi| bits.range(4 * hi * lo_size, 4 * lo_size, |[a, b, c]| {
             let mut acc = [F192Unreduced::ZERO; 8];
             for (mid, &e) in eq_mid.iter().enumerate() {
                 let first = hi * lo_size + mid * group;
@@ -953,7 +1073,8 @@ pub fn bit_round_pair_bytes_scaled<const SCALE: usize>(
                     let table: &[F192; 1 << 16] = products[la << 16..(la + 1) << 16].try_into().expect("a table");
                     let cv: &[F192; 256] = c_values[la << 8..(la + 1) << 8].try_into().expect("a table");
                     let product = |x: u32, y: u32| table[((x & 0xff) << 8 | (y & 0xff)) as usize];
-                    let (x, y, z) = (word(a, quad), word(b, quad), word(c, quad));
+                    let local = quad - hi * lo_size;
+                    let (x, y, z) = (word(a, local), word(b, local), word(c, local));
                     // Bytes 0..3 are positions (u, v) = (0,0), (1,0), (0,1), (1,1).
                     let (xu0, xu1, xv0, xv1) = (x ^ x >> 8, x >> 16 ^ x >> 24, x ^ x >> 16, x >> 8 ^ x >> 24);
                     let (yu0, yu1, yv0, yv1) = (y ^ y >> 8, y >> 16 ^ y >> 24, y ^ y >> 16, y >> 8 ^ y >> 24);
@@ -973,7 +1094,7 @@ pub fn bit_round_pair_bytes_scaled<const SCALE: usize>(
                 }
             }
             acc.map(|s| eq_hi[hi] * s.reduce())
-        },
+        }),
         |x, y| std::array::from_fn(|i| x[i] + y[i]),
     );
     let split_v = |v0: F192, v1: F192| v0 + r_v * (v0 + v1);
@@ -1010,8 +1131,7 @@ fn bit_round_pair_kernel<const CHUNKS: usize>(
     r_eq: &[F192],
     padding: &PaddingSpec,
 ) -> RoundPair {
-    let rows = bits.rows::<CHUNKS>();
-    let n_quads = rows[0].len() / 4;
+    let n_quads = positions::<CHUNKS>(&bits) / 4;
     assert!(n_quads >= 1, "two rounds need four positions");
     assert_eq!(r_eq.len(), n_quads.trailing_zeros() as usize + 1);
 
@@ -1025,10 +1145,13 @@ fn bit_round_pair_kernel<const CHUNKS: usize>(
     let (quad_in_block_mask, live_quads) = padding_pairs(padding, quad_log - 1);
     let live = |quad: usize| (quad & quad_in_block_mask) < live_quads;
 
+    // Task `hi` reads its own quads' rows (made, with `derive`).
+    let task_bytes = 4 * lo_size * CHUNKS;
     let sums = parallel::map_reduce(
         eq_hi.len(),
         || [F192::ZERO; 8],
-        |hi| {
+        |hi| bits.range(hi * task_bytes, task_bytes, |local| {
+            let rows = rows_of::<CHUNKS>(local);
             let mut acc = [F192Unreduced::ZERO; 8];
             // Sixteen quads per folded block.
             for lo_first in (0..lo_size).step_by(BLOCK / 4) {
@@ -1038,7 +1161,7 @@ fn bit_round_pair_kernel<const CHUNKS: usize>(
                 if !(quad_first..quad_first + n).any(live) {
                     continue;
                 }
-                let f = FoldedBlock::new(fold, rows, 4 * quad_first, 4 * n);
+                let f = FoldedBlock::new(fold, rows, 4 * lo_first, 4 * n);
                 for i in 0..n {
                     let [a0, a1, a2, a3]: [F192; 4] = f.a[4 * i..4 * i + 4].try_into().expect("a quad");
                     let [b0, b1, b2, b3]: [F192; 4] = f.b[4 * i..4 * i + 4].try_into().expect("a quad");
@@ -1061,7 +1184,7 @@ fn bit_round_pair_kernel<const CHUNKS: usize>(
                 }
             }
             acc.map(|s| eq_hi[hi] * s.reduce())
-        },
+        }),
         |x, y| std::array::from_fn(|i| x[i] + y[i]),
     );
 
@@ -1183,8 +1306,7 @@ mod pair_lanes {
         r_eq: &[F192],
         padding: &PaddingSpec,
     ) -> RoundPair {
-        let rows = bits.rows::<CHUNKS>();
-        let n_quads = rows[0].len() / 4;
+        let n_quads = super::positions::<CHUNKS>(&bits) / 4;
         assert!(n_quads >= 1, "two rounds need four positions");
         assert_eq!(r_eq.len(), n_quads.trailing_zeros() as usize + 1);
         let (r_v, r_quad) = (r_eq[0], &r_eq[1..]);
@@ -1195,10 +1317,13 @@ mod pair_lanes {
         let live = |quad: usize| (quad & quad_in_block_mask) < live_quads;
         // SAFETY: an all-zero bit pattern is a valid `__m512i`.
         let zero: Lanes = unsafe { std::mem::zeroed() };
+        // Task `hi` reads its own quads' rows (made, with `derive`).
+        let task_bytes = 4 * lo_size * CHUNKS;
         let sums = parallel::map_reduce(
             eq_hi.len(),
             || [F192::ZERO; 8],
-            |hi| {
+            |hi| bits.range(hi * task_bytes, task_bytes, |local| {
+                let rows = super::rows_of::<CHUNKS>(local);
                 let mut acc = [zero; 8];
                 // Sixteen quads (64 positions) a fold.
                 for lo_first in (0..lo_size).step_by(16) {
@@ -1207,7 +1332,7 @@ mod pair_lanes {
                     if !(quad_first..quad_first + n).any(live) {
                         continue;
                     }
-                    let span = 4 * quad_first..4 * (quad_first + n);
+                    let span = 4 * lo_first..4 * (lo_first + n);
                     let [fa, fb, fc] = [rows[0], rows[1], rows[2]].map(|r| fold.fold_quads::<CHUNKS>(&r[span.clone()]));
                     let at = |f: &[[__m512i; 8]; 3], k: usize| -> Lanes { [f[0][k], f[1][k], f[2][k]] };
                     for h in 0..n.div_ceil(8) {
@@ -1240,7 +1365,7 @@ mod pair_lanes {
                     }
                 }
                 acc.map(|s| eq_hi[hi] * reduce(&s))
-            },
+            }),
             |x, y| std::array::from_fn(|i| x[i] + y[i]),
         );
         let split_v = |v0: F192, v1: F192| v0 + r_v * (v0 + v1);
@@ -1260,8 +1385,7 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
     r_eq: &[F192],
     padding: &PaddingSpec,
 ) -> ((F192, F192), [Vec<F192>; 3]) {
-    let rows = bits.rows::<CHUNKS>();
-    let n_pos = rows[0].len();
+    let n_pos = positions::<CHUNKS>(&bits);
     assert!(n_pos >= 2, "a round needs two positions");
     assert_eq!(r_eq.len(), n_pos.trailing_zeros() as usize - 1);
 
@@ -1281,10 +1405,13 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
     assert_eq!(n_pos, eq_hi.len() * 2 * lo_size);
     let chunks = [out_a, out_b, out_c].map(|o| parallel::SendPtr(o.as_mut_ptr()));
 
+    // Task `hi` reads its own pairs' rows (made, with `derive`).
+    let task_bytes = 2 * lo_size * CHUNKS;
     let message = parallel::map_reduce(
         eq_hi.len(),
         || (F192::ZERO, F192::ZERO),
-        |hi| {
+        |hi| bits.range(hi * task_bytes, task_bytes, |local| {
+            let rows = rows_of::<CHUNKS>(local);
             // SAFETY: task `hi` takes chunk `hi` of each output once, and the buffers outlive the dispatch.
             let [oa, ob, oc] = chunks.map(|ch| unsafe { ch.slice(hi * 2 * lo_size, 2 * lo_size) });
             // SAFETY: the region drops at the end of the task, before anything reads what it copied.
@@ -1303,7 +1430,7 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
                     }
                     continue;
                 }
-                let f = FoldedBlock::new(fold, rows, 2 * pair_first, o_len);
+                let f = FoldedBlock::new(fold, rows, 2 * lo_first, o_len);
 
                 // Four pairs per step: every product is one lane of a quad.
                 let mut i = 0;
@@ -1358,7 +1485,7 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
                 }
             }
             (eq_hi[hi] * g1_acc.reduce(), eq_hi[hi] * ginf_acc.reduce())
-        },
+        }),
         |(s1, si), (t1, ti)| (s1 + t1, si + ti),
     );
     (message, out)
@@ -1900,11 +2027,7 @@ mod tests {
     }
 
     fn packed(p: &[Vec<u8>; 3]) -> PackedWitness<'_> {
-        PackedWitness {
-            a: &p[0],
-            b: &p[1],
-            c: &p[2],
-        }
+        PackedWitness::stored(&p[0], &p[1], &p[2])
     }
 
     /// The naive message of one round on stored tables: `(G(1), G(inf))` with `c` added to `G(1)`.

@@ -168,12 +168,14 @@ impl Trace {
             state
         });
         parallel::init();
-        let (z, a, b, z_lincheck) = block::generate_witness_with_ab_packed_and_lincheck(&inputs, self.heights[OP_SHA3]);
+        // `a = A z`, `b = B z` not stored: the zerocheck makes them from `z` where it reads them (1.07 GB less at 128
+        // signatures; `flock::keccak::derive_ab`).
+        let (z, z_lincheck) = block::generate_witness_z_and_lincheck(&inputs, self.heights[OP_SHA3]);
         FlockWitness {
             n_blocks: n,
             z,
-            a,
-            b,
+            a: Vec::new(),
+            b: Vec::new(),
             z_lincheck,
         }
     }
