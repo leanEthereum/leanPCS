@@ -678,6 +678,39 @@ mod tests {
         assert!(!accepts(&with_index(&statement, &proof, 0), &before));
     }
 
+    /// Written by the adversarial review of the deployed benchmark (2026-12-19): **every bit** of every calldata
+    /// byte but the frame's index (`contract_is_the_verifier` flips two bits a byte). Flipped, the claims contract
+    /// leaves what the Rust verifier leaves, which is never the honest proof's claims (no calldata bit is outside
+    /// the transcript or the claims), and the contract rejects it against the honest frame. And the frame's index:
+    /// with one frame in the transaction, every other value of the byte is rejected.
+    #[test]
+    fn every_calldata_bit_is_the_verifiers() {
+        let (index, statement, proof) = HONEST.clone();
+        let (claims_chain, claims_at) = deployed(&claims_contract(LOG_ROWS), &index);
+        let (chain, address) = deployed(&contract(LOG_ROWS), &index);
+        let data = calldata(&statement, &proof).unwrap();
+        let honest = block_for(&index, &statement, &proof);
+        let expected = verify(&index, &statement, &proof, LOG_ROWS).expect("a reduction");
+        assert_eq!(chain.call(address, &data, &honest).output, Some(VERIFIED.to_vec()));
+        for byte in 0..CALLDATA_LEN - 1 {
+            for bit in 0..8 {
+                let mut other = data.clone();
+                other[byte] ^= 1 << bit;
+                let (statement, proof) = parse(&other[..CALLDATA_LEN - 1]);
+                let rust = verify(&index, &statement, &proof, LOG_ROWS).ok();
+                assert!(rust.as_ref() != Some(&expected), "{byte} {bit}: a bit the claims do not see");
+                let output = claims_chain.call(claims_at, &other, &PcsFrame::default()).output;
+                assert_eq!(output.as_deref().and_then(|output| decode(output, LOG_ROWS)), rust, "{byte} {bit}");
+                assert!(chain.call(address, &other, &honest).output.is_none(), "{byte} {bit}: accepted");
+            }
+        }
+        for frame in 1..=255u8 {
+            let mut other = data.clone();
+            other[CALLDATA_LEN - 1] = frame;
+            assert!(chain.call(address, &other, &honest).output.is_none(), "frame {frame}");
+        }
+    }
+
     /// The entry: calldata of exactly the verifier's length, no value; `setIndexCommitment`'s calldata is not a call
     /// of the verifier; the index commitment read from storage, changed by the owner only.
     #[test]

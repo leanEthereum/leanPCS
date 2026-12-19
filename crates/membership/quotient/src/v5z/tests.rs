@@ -1013,3 +1013,191 @@ fn v5z_level0_coins_on_membership() {
     );
     write_level0_coins("full", &commitment, &proved.claims, &proved.commitments, &openings);
 }
+
+/// Attack tests written by the adversarial review of the deployed benchmark (v5c with the pruned masks,
+/// 2026-12-19): the prover's secret words (no keystream word drawn twice, in one proof or across proofs; no mask
+/// outside the pruned spaces), and the witness claim's conic (its kernel at a known `t`, closed by the transcript's
+/// order alone).
+mod review_deployed {
+    use std::collections::HashSet;
+
+    use pcs_claim::mask::{H_RUN, PARTNER_DENSE, PARTNER_SHORT, short_run};
+
+    use super::*;
+
+    /// Every secret word a proof draws: the padding rows' `X, Y, C`, `W`'s masks and `T`'s (its `μ` words and its
+    /// partner lanes' words), read off the tables the prover commits. Asserts on the way that no word outside the
+    /// pruned mask spaces `M'` (`docs/night/mmask.md` §2) is set: zero lanes zero, short runs short.
+    fn secret_words(s: &Setup, randomness: &Randomness) -> Vec<u64> {
+        let proved = prove_with_randomness(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, randomness);
+        let m = s.circuit.cells().trailing_zeros() as usize;
+        let mut out: Vec<u64> = randomness
+            .padding
+            .iter()
+            .flat_map(|row| [row[0].0, row[1].0, row[2].0])
+            .collect();
+        // W.
+        let n = m + 2;
+        let d = n - pcs_claim::LANE_FOLD;
+        let half = 1usize << (d - 1);
+        let run = short_run(n);
+        assert!(run < half, "the toy circuit's W has short h = 0 runs");
+        let w = proved.tables.witness_words();
+        assert_eq!(w.len(), 1 << n);
+        for lane in 0..64 {
+            let (h0, h1) = w[lane << d..(lane + 1) << d].split_at(half);
+            let g = lane >> 1;
+            let (masked0, masked1) = if lane & 1 == 0 {
+                (run, 0)
+            } else if PARTNER_DENSE.contains(&g) {
+                (run, half)
+            } else if PARTNER_SHORT.contains(&g) {
+                (run, H_RUN)
+            } else {
+                (0, 0)
+            };
+            assert!(h0[masked0..].iter().all(|w| w.is_zero()), "W lane {lane}: h = 0 past its run");
+            out.extend(h0[..masked0].iter().map(|w| w.0));
+            if lane & 1 == 1 {
+                assert!(h1[masked1..].iter().all(|w| w.is_zero()), "W lane {lane}: h = 1 past its masks");
+                out.extend(h1[..masked1].iter().map(|w| w.0));
+            }
+        }
+        // T: `μ` is the slot `(1,1)` word of an `a = 0` lane; a partner lane's four slots are masks.
+        let t = whole(proved.tables.table.words(), m + 4);
+        let xb = layout::kernel_bits(m);
+        let short = mask_run(m);
+        assert!(short < 1 << xb, "the toy circuit's T has short runs");
+        for g in 0..32 {
+            for a in 0..2 {
+                let masked = if !layout::t_lane_masked(a, g) {
+                    0
+                } else if g < MASK_GROUPS {
+                    1 << xb
+                } else {
+                    short
+                };
+                for f in if a == 0 { 3..4 } else { 0..4 } {
+                    for x in 0..1usize << xb {
+                        let word = t[kernel_index(m, f, a, g, x)];
+                        if x < masked {
+                            out.push(word.0);
+                        } else {
+                            assert!(word.is_zero(), "T: a mask outside M' (a {a}, group {g}, slot {f}, x'' {x})");
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// No keystream word serves twice: within a proof (the padding rows, `W`'s masks and `T`'s are disjoint streams
+    /// of one ChaCha12 key) and across two proofs of one statement and witness with fresh seeds. And the key binds
+    /// the seed, the statement and the witness: a seed used again for another witness gives another key.
+    #[test]
+    fn no_mask_or_padding_word_is_drawn_twice() {
+        let mut rng = StdRng::seed_from_u64(0xFAB1E);
+        let s = setup(&mut rng);
+        let sd = seed(&mut rng);
+        let first = Randomness::derive(&sd, &s.circuit, &s.commitment, &s.statement, &s.cells);
+        let words = secret_words(&s, &first);
+        assert!(words.len() > 500_000, "{} secret words", words.len());
+        assert!(words.iter().all(|&w| w != 0), "a mask position left zero");
+        let mut seen: HashSet<u64> = words.iter().copied().collect();
+        assert_eq!(seen.len(), words.len(), "a keystream word used twice in one proof");
+
+        let other = Randomness::derive(&seed(&mut rng), &s.circuit, &s.commitment, &s.statement, &s.cells);
+        assert_ne!(other.key, first.key);
+        let again = secret_words(&s, &other);
+        assert_eq!(again.len(), words.len());
+        seen.extend(again.iter().copied());
+        assert_eq!(seen.len(), 2 * words.len(), "two proofs share a mask or padding word");
+
+        // The seed used again: for another statement and witness, for one cell changed, against another index
+        // commitment. (For the same inputs it gives the same key: the seed must be fresh, `prove` draws it.)
+        let s2 = setup(&mut rng);
+        let mut cells = s.cells.clone();
+        cells[4 * s.circuit.used_rows - 1] += F64::ONE;
+        let mut index = s.commitment;
+        index.root[0] ^= 1;
+        for key in [
+            Randomness::derive(&sd, &s2.circuit, &s2.commitment, &s2.statement, &s2.cells).key,
+            Randomness::derive(&sd, &s.circuit, &s.commitment, &s.statement, &cells).key,
+            Randomness::derive(&sd, &s.circuit, &index, &s.statement, &s.cells).key,
+        ] {
+            assert_ne!(key, first.key);
+        }
+        assert_eq!(
+            Randomness::derive(&sd, &s.circuit, &s.commitment, &s.statement, &s.cells).key,
+            first.key
+        );
+    }
+
+    /// The witness claim binds `(X, C, S)` through one quadratic in `t`, `ΔX + t ΔS + t² (ΔX + ΔC + ΔS)`: at a `t`
+    /// known before the revealed values (the coins fixed) a wrong triple on its kernel leaves the very same claim,
+    /// true on `W`. So the binding is the transcript's order and nothing else: with the real chain the forged triple
+    /// moves `t` (and `r`), and the claim is false; every revealed scalar moves both, and `T`'s answer moves `s`.
+    #[test]
+    fn the_conics_kernel_is_closed_by_the_transcript_alone() {
+        use crate::transcript::FIXED;
+        let mut rng = StdRng::seed_from_u64(0xC091C);
+        let st = setup(&mut rng);
+        let log_rows = st.circuit.log_rows;
+        let randomness = Randomness::derive(&seed(&mut rng), &st.circuit, &st.commitment, &st.statement, &st.cells);
+        let prove = || {
+            prove_with_randomness(&st.circuit, &st.index, &st.commitment, &st.statement, &st.cells, &randomness)
+        };
+        let claims_of = |scalars: Vec<F192>| {
+            verify(&st.commitment, &st.statement, &Proof { stream: scalars }, log_rows)
+                .expect("a reduction")
+                .1
+        };
+        // A wrong triple on the conic's kernel at `t`.
+        let forge = |scalars: &[F192], t: F192, rng: &mut StdRng| {
+            let (dx, dc) = (random_e(rng), random_e(rng));
+            let t2 = t * t;
+            let ds = ((F192::ONE + t2) * dx + t2 * dc) * (t + t2).inv();
+            let mut forged = scalars.to_vec();
+            for (k, delta) in [dx, dc, ds].into_iter().enumerate() {
+                forged[stream::ROW_VALUES + k] += delta;
+            }
+            forged
+        };
+
+        // The coins fixed: the forged triple leaves the honest witness claim.
+        let challenges: Vec<F192> = (0..4).map(|_| random_e(&mut rng)).collect();
+        FIXED.with(|fixed| *fixed.borrow_mut() = Some(challenges.clone()));
+        let proved = prove();
+        let w = proved.tables.witness_words();
+        let honest = claims_of(proved.proof.stream.clone()).witness;
+        let forged = claims_of(forge(&proved.proof.stream, challenges[2], &mut rng)).witness;
+        FIXED.with(|fixed| *fixed.borrow_mut() = None);
+        assert_eq!(honest.point.last(), Some(&challenges[2]), "the witness point's last coordinate is t");
+        assert_eq!(opening::evaluate(&w, &honest.point), honest.value);
+        assert_eq!(forged, honest, "at a known t the conic's claim does not see its kernel");
+
+        // The real chain: t is drawn after X, C, S.
+        let proved = prove();
+        let w = proved.tables.witness_words();
+        let honest = claims_of(proved.proof.stream.clone());
+        assert_eq!(opening::evaluate(&w, &honest.witness.point), honest.witness.value);
+        let t = *honest.witness.point.last().unwrap();
+        let forged = claims_of(forge(&proved.proof.stream, t, &mut rng)).witness;
+        assert_ne!(forged.point.last(), Some(&t), "t moves with X, C, S");
+        assert_ne!(opening::evaluate(&w, &forged.point), forged.value, "the forged triple's claim is false");
+        for at in stream::ROW_VALUES..stream::LEN {
+            let mut changed = proved.proof.stream.clone();
+            changed[at] += F192::ONE;
+            let other = claims_of(changed);
+            assert_ne!(other.witness.point.last(), honest.witness.point.last(), "scalar {at}: t");
+            assert_ne!(other.wiring.point.last(), honest.wiring.point.last(), "scalar {at}: r");
+            assert_eq!(other.wiring.point[0], honest.wiring.point[0], "scalar {at}: s is drawn before it");
+        }
+        for at in [stream::WITNESS_OOD, stream::TABLE_OOD] {
+            let mut changed = proved.proof.stream.clone();
+            changed[at] += F192::ONE;
+            assert_ne!(claims_of(changed).wiring.point[0], honest.wiring.point[0], "scalar {at}: s");
+        }
+    }
+}
