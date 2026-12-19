@@ -1,9 +1,9 @@
 # Derived from leanVM (https://github.com/leanEthereum/leanVM), commit c445e3d51a5a85031df47240595698f3b24897bf, file crates/pcs/Cargo.toml.
 # MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 # This repository's WHIR prover (package `whir`, formerly the vendored `pcs`), which emits leanPCS's commitments and
-# openings, on leanVM 5544ac75's `primitives` and `parallel` (git dependencies). Changed here: no benches (leanVM's
+# openings, on leanVM 10a632c8's `primitives` and `parallel` (git dependencies). Changed here: no benches (leanVM's
 # `throughput` and the `lanes` bench added here measured leanVM `c445e3d5`'s own openings, removed); leanPCS's verifier
-# in the tests, for its configurations (`whir_config::lean_config`); leanVM 5544ac75's `fiat_shamir_prover` (its Merkle
+# in the tests, for its configurations (`whir_config::lean_config`); leanVM 10a632c8's `fiat_shamir_prover` (its Merkle
 # openings' bytes) for c445e3d5's `fiat_shamir`.
 [package]
 name = "whir"

@@ -2,7 +2,7 @@
 // (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6, file
 // crates/membership/evm/src/quotient.rs, through the earlier membership contract (`quotient.rs` here, removed); new
 // here: v5z's reduction, transcript name and stream, the entry by calldata's length (no selector); with leanPCS (leanVM
-// `5544ac75`), 40-byte roots; since 2026-12-19 (`docs/night/eipfaithful.md`) the PIOP contract of a leanPCS proof
+// `10a632c8`), 40-byte roots; since 2026-12-19 (`docs/night/eipfaithful.md`) the PIOP contract of a leanPCS proof
 // frame (the EIP draft's model): its input the frame's resolved claim and transcript, the circuit's commitment in its
 // code (no storage, no owner, no `setIndexCommitment`), `pcs_statement` of its three claims returned. MIT OR
 // Apache-2.0; see AGENTS.md.

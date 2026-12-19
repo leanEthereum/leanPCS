@@ -2,7 +2,7 @@
 // leanPCS (its scratch tests `review.rs` and `review_layouts.rs`, written against `24c55442`): leanPCS's tables, byte
 // equality with leanPCS's own prover on stacks of every kind and at π1's and π2's sizes and paths, and the verifier's
 // robustness; π1's sizes and lane counts are those `review_layouts.rs` listed.
-//! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `5544ac75`'s: the prover's shape is
+//! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `10a632c8`'s: the prover's shape is
 //! `lean_pcs_verifier::config`'s at every `n` it commits; on stacks of many patterns (whole, partial, with interior
 //! and trailing zero lanes, sparse lanes that the encode keeps compact, one nonzero word) and at points of several
 //! kinds (random, boolean, the out-of-domain point, zero), every way this crate proves a claim (alone, from a kept

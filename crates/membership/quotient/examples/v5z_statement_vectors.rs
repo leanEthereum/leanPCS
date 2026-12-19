@@ -26,7 +26,7 @@
 //! Keccak-256, `root = H(x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
 //! `Q`, `R`, `P` with `--full`).
 //!
-//! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `5544ac75`, `pcs_claim::lean_pcs`): its bytes, in
+//! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `10a632c8`, `pcs_claim::lean_pcs`): its bytes, in
 //! hex, as `lean_pcs_verifier::verify` reads them (scalars from the front, Merkle openings from the back). The Lean
 //! side (`formal/Statement5`) reads version 1's raw form and is to be adapted (`docs/membership/V5Z160.md`).
 //!

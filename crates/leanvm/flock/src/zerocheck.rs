@@ -1,6 +1,6 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/flock/src/zerocheck.rs.
 // Unchanged but for the module `skip` (this repository's: a univariate skip of 3 to 6) and its imports (below).
-// Imports changed for crate `flock` on leanVM 5544ac75's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
+// Imports changed for crate `flock` on leanVM 10a632c8's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs); the tests' transcript is leanPCS's
 // (`crate::transcript::test_transcript`).
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).

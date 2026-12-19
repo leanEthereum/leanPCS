@@ -11,6 +11,10 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
 
 ## 0. Done (2026-12-18 and 19)
 
+- **leanVM at `10a632c8`** (2026-12-19, night `nowhir`; `lean-pcs-zk-for-free` with `233d9d4b` a row-major encode
+  that keeps only its message holds at most four cosets (L18 below) and `10a632c8` the split reads its rows by blocks,
+  long runs staying in the dense encode): every leanVM dependency bumped from `5544ac75`, no API change we meet. The
+  same proofs (every pin).
 - **leanVM at `5544ac75`** (2026-12-19, night `lvmsync2`; `lean-pcs-zk-for-free` with L13 to L17 below: `9e2be183`
   the out-of-domain answer from the lane projection (L17), `08d4b3d8` a commitment's words apart from its prover's
   state (L16), `ce905ee3` sparse lanes as runs of rows in each period (L15), `fce9ee83` deeper levels keep no codeword
