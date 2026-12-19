@@ -4,7 +4,8 @@
 // pass eight quads a step in lanes (`bytes_lanes`), and with GFNI one of GF(2) matrix products (`bytes_gfni`); the
 // rest is unchanged; and the batched products of `primitives` on AVX2 with VPCLMULQDQ too (`mul_quad`); with AVX2 and
 // GFNI the byte rows' pass of matrix products at half width (`bytes_gfni_avx2`); and `a`, `b` made from `c` by each
-// pass's tasks where they are not given (`PackedWitness::derived`, `range`).
+// pass's tasks where they are not given (`PackedWitness::derived`, `range`); the tasks of blocks that copy earlier
+// ones skipped, their weights on the first copy's (`Dedup`, `PackedWitness::task_weights`).
 // MIT OR Apache-2.0 (see LICENSE-MIT, LICENSE-APACHE and AGENTS.md at the repository root).
 // Imports changed for crate `flock` on leanVM 10e6fd15's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
@@ -266,6 +267,68 @@ pub struct PackedWitness<'a> {
     pub c: &'a [u8],
     /// `a`, `b` made from `c`, if they are not given.
     pub derive: Option<Derive>,
+    /// The blocks that copy earlier ones, whose tasks the passes skip ([`Dedup`]; this repository's addition).
+    pub dedup: Option<&'a Dedup>,
+}
+
+/// The blocks of a packed witness that are copies of earlier ones (this repository's addition): π1's padding `SHA3`
+/// rows all hold Keccak-f of one input, so almost half of the blocks at 128 signatures are one block repeated.
+///
+/// A pass's sum is `Σ_hi eq_hi[hi] S(hi)`, `S(hi)` a function of task `hi`'s bytes (and of weights every task
+/// shares). Tasks whose bytes are equal have equal `S`, so the sum is `Σ_hi w[hi] S(hi)` with `w[hi]` the sum of
+/// `eq_hi` over the tasks whose bytes are task `hi`'s, `hi` the first of them, and `w = 0` on the others, which the
+/// passes then skip ([`Dedup::weights`]). The same message, bit for bit: only the order of its additions changes, and
+/// `F192`'s are exact. A task's bytes are known equal from the blocks it covers (`rep`), so a task within a block is
+/// the same task of its block's first copy; a task of several blocks one whose blocks' firsts are the same.
+#[derive(Clone, Debug)]
+pub struct Dedup {
+    /// Bytes a block.
+    block_bytes: usize,
+    /// `rep[i]`: the first block equal to block `i` (`i` itself if none earlier).
+    rep: Vec<u32>,
+}
+
+impl Dedup {
+    /// From `rep[i] ≤ i`, the first block whose bytes are block `i`'s (so `rep[rep[i]] = rep[i]`).
+    pub fn new(block_bytes: usize, rep: Vec<u32>) -> Self {
+        assert!(block_bytes.is_power_of_two());
+        for (i, &r) in rep.iter().enumerate() {
+            assert!(r as usize <= i && rep[r as usize] == r, "rep: each block's first copy");
+        }
+        Self { block_bytes, rep }
+    }
+
+    /// The blocks that copy an earlier one.
+    pub fn copies(&self) -> usize {
+        self.rep.iter().enumerate().filter(|&(i, &r)| r as usize != i).count()
+    }
+
+    /// For each of `tasks` tasks of `task_bytes` bytes, the first task with the same bytes (itself if none earlier).
+    pub fn canonical(&self, tasks: usize, task_bytes: usize) -> Vec<u32> {
+        let identity = || (0..tasks as u32).collect();
+        if tasks * task_bytes != self.rep.len() * self.block_bytes || !task_bytes.is_power_of_two() {
+            return identity();
+        }
+        if task_bytes <= self.block_bytes {
+            let per = self.block_bytes / task_bytes;
+            return (0..tasks).map(|hi| (self.rep[hi / per] as usize * per + hi % per) as u32).collect();
+        }
+        let g = task_bytes / self.block_bytes;
+        let mut first: std::collections::HashMap<&[u32], u32> = std::collections::HashMap::new();
+        (0..tasks)
+            .map(|hi| *first.entry(&self.rep[hi * g..hi * g + g]).or_insert(hi as u32))
+            .collect()
+    }
+
+    /// `eq_hi` with each task's weight moved to its first copy ([`Self::canonical`]), 0 on the copies.
+    pub fn weights(&self, eq_hi: &[F192], task_bytes: usize) -> Vec<F192> {
+        let canonical = self.canonical(eq_hi.len(), task_bytes);
+        let mut w = vec![F192::ZERO; eq_hi.len()];
+        for (hi, &c) in canonical.iter().enumerate() {
+            w[c as usize] += eq_hi[hi];
+        }
+        w
+    }
 }
 
 thread_local! {
@@ -276,7 +339,31 @@ thread_local! {
 impl<'a> PackedWitness<'a> {
     /// Given `a`, `b`, `c`.
     pub fn stored(a: &'a [u8], b: &'a [u8], c: &'a [u8]) -> Self {
-        Self { a, b, c, derive: None }
+        Self {
+            a,
+            b,
+            c,
+            derive: None,
+            dedup: None,
+        }
+    }
+
+    /// `self` with its copied blocks skipped by the passes that weigh tasks ([`Dedup`]).
+    pub fn with_dedup(self, dedup: &'a Dedup) -> Self {
+        assert_eq!(dedup.rep.len() * dedup.block_bytes, self.len(), "a block per rep");
+        Self {
+            dedup: Some(dedup),
+            ..self
+        }
+    }
+
+    /// `eq_hi` as the passes weigh tasks of `task_bytes` bytes: [`Dedup::weights`] (a task of weight 0 is skipped),
+    /// or `eq_hi` itself.
+    pub fn task_weights<'w>(&self, eq_hi: &'w [F192], task_bytes: usize) -> std::borrow::Cow<'w, [F192]> {
+        match self.dedup {
+            Some(d) => std::borrow::Cow::Owned(d.weights(eq_hi, task_bytes)),
+            None => std::borrow::Cow::Borrowed(eq_hi),
+        }
     }
 
     /// `c` alone, `a` and `b` made from it by `derive` where they are read.
@@ -287,6 +374,7 @@ impl<'a> PackedWitness<'a> {
             b: &[],
             c,
             derive: Some(derive),
+            dedup: None,
         }
     }
 
@@ -357,7 +445,10 @@ impl<'a> PackedWitness<'a> {
     pub fn whole<'s>(&'s self, made: &'s Option<[Vec<u64>; 2]>) -> PackedWitness<'s> {
         match made {
             None => *self,
-            Some([a, b]) => PackedWitness::stored(crate::witness::packed_bytes(a), crate::witness::packed_bytes(b), self.c),
+            Some([a, b]) => PackedWitness {
+                dedup: self.dedup,
+                ..PackedWitness::stored(crate::witness::packed_bytes(a), crate::witness::packed_bytes(b), self.c)
+            },
         }
     }
 }
@@ -899,12 +990,18 @@ mod bytes_gfni {
         // Row `8 s + t` of a slot is the pair `(s, t)`: its weight `w_s w_t`; the C rows `8 j + s` weigh `w_s`.
         let w_rows: [Lanes; 8] = std::array::from_fn(|s| lanes(std::array::from_fn(|t| weights[s] * weights[t])));
         let w_c = lanes(*weights);
+        // Copied blocks' tasks weigh 0 and are skipped ([`super::Dedup`]).
+        let eq_hi_w = bits.task_weights(eq_hi, 4 * lo_size);
+        let eq_hi: &[F192] = &eq_hi_w;
         parallel::map_reduce(
             eq_hi.len(),
             || [F192::ZERO; 8],
             // SAFETY: the target features are enabled at compile time; task `hi`'s quads are in the witness (asserted).
             // Task `hi` reads its own quads (made, with `derive`).
             |hi| {
+                if eq_hi[hi] == F192::ZERO {
+                    return [F192::ZERO; 8];
+                }
                 bits.range(4 * hi * lo_size, 4 * lo_size, |local| unsafe {
                     task(local, &matrices, &w_rows, &w_c, hi, lo_size, (mask, live_quads))
                 })
@@ -1081,11 +1178,17 @@ mod bytes_gfni_avx2 {
             .collect();
         // Pair `8 s + t` of a slot weighs `w_s w_t`; the C rows `w_s`.
         let w_pairs: [F192; 64] = std::array::from_fn(|r| weights[r / 8] * weights[r % 8]);
+        // Copied blocks' tasks weigh 0 and are skipped ([`super::Dedup`]).
+        let eq_hi_w = bits.task_weights(eq_hi, 4 * lo_size);
+        let eq_hi: &[F192] = &eq_hi_w;
         parallel::map_reduce(
             eq_hi.len(),
             || [F192::ZERO; 8],
             // Task `hi` reads its own quads (made, with `derive`).
             |hi| {
+                if eq_hi[hi] == F192::ZERO {
+                    return [F192::ZERO; 8];
+                }
                 bits.range(4 * hi * lo_size, 4 * lo_size, |local| {
                     // SAFETY: the target features are enabled at compile time; the task's quads are `local`.
                     unsafe { task(local, &matrices, &w_pairs, weights, hi, lo_size, (mask, live_quads)) }
@@ -1375,10 +1478,12 @@ fn bit_round_pair_kernel<const CHUNKS: usize>(
 
     // Task `hi` reads its own quads' rows (made, with `derive`).
     let task_bytes = 4 * lo_size * CHUNKS;
+    // Copied blocks' tasks weigh 0 and are skipped ([`Dedup`]).
+    let eq_hi = bits.task_weights(&eq_hi, task_bytes).into_owned();
     let sums = parallel::map_reduce(
         eq_hi.len(),
         || [F192::ZERO; 8],
-        |hi| bits.range(hi * task_bytes, task_bytes, |local| {
+        |hi| if eq_hi[hi] == F192::ZERO { [F192::ZERO; 8] } else { bits.range(hi * task_bytes, task_bytes, |local| {
             let rows = rows_of::<CHUNKS>(local);
             let mut acc = [F192Unreduced::ZERO; 8];
             // Sixteen quads per folded block.
@@ -1412,7 +1517,7 @@ fn bit_round_pair_kernel<const CHUNKS: usize>(
                 }
             }
             acc.map(|s| eq_hi[hi] * s.reduce())
-        }),
+        })},
         |x, y| std::array::from_fn(|i| x[i] + y[i]),
     );
 
@@ -1547,10 +1652,12 @@ mod pair_lanes {
         let zero: Lanes = unsafe { std::mem::zeroed() };
         // Task `hi` reads its own quads' rows (made, with `derive`).
         let task_bytes = 4 * lo_size * CHUNKS;
+        // Copied blocks' tasks weigh 0 and are skipped ([`Dedup`]).
+        let eq_hi = bits.task_weights(&eq_hi, task_bytes).into_owned();
         let sums = parallel::map_reduce(
             eq_hi.len(),
             || [F192::ZERO; 8],
-            |hi| bits.range(hi * task_bytes, task_bytes, |local| {
+            |hi| if eq_hi[hi] == F192::ZERO { [F192::ZERO; 8] } else { bits.range(hi * task_bytes, task_bytes, |local| {
                 let rows = super::rows_of::<CHUNKS>(local);
                 let mut acc = [zero; 8];
                 // Sixteen quads (64 positions) a fold.
@@ -1593,7 +1700,7 @@ mod pair_lanes {
                     }
                 }
                 acc.map(|s| eq_hi[hi] * reduce(&s))
-            }),
+            })},
             |x, y| std::array::from_fn(|i| x[i] + y[i]),
         );
         let split_v = |v0: F192, v1: F192| v0 + r_v * (v0 + v1);
@@ -1635,10 +1742,15 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
 
     // Task `hi` reads its own pairs' rows (made, with `derive`).
     let task_bytes = 2 * lo_size * CHUNKS;
+    // A copied block's task is skipped, its weight on its first copy's, and its chunks copied from that one's below
+    // ([`Dedup`]).
+    let canonical = bits.dedup.map(|d| d.canonical(eq_hi.len(), task_bytes));
+    let eq_hi = bits.task_weights(&eq_hi, task_bytes).into_owned();
+    let copied = |hi: usize| canonical.as_ref().is_some_and(|c| c[hi] as usize != hi);
     let message = parallel::map_reduce(
         eq_hi.len(),
         || (F192::ZERO, F192::ZERO),
-        |hi| bits.range(hi * task_bytes, task_bytes, |local| {
+        |hi| if copied(hi) { (F192::ZERO, F192::ZERO) } else { bits.range(hi * task_bytes, task_bytes, |local| {
             let rows = rows_of::<CHUNKS>(local);
             // SAFETY: task `hi` takes chunk `hi` of each output once, and the buffers outlive the dispatch.
             let [oa, ob, oc] = chunks.map(|ch| unsafe { ch.slice(hi * 2 * lo_size, 2 * lo_size) });
@@ -1713,9 +1825,22 @@ fn bit_round_store_kernel<const CHUNKS: usize>(
                 }
             }
             (eq_hi[hi] * g1_acc.reduce(), eq_hi[hi] * ginf_acc.reduce())
-        }),
+        })},
         |(s1, si), (t1, ti)| (s1 + t1, si + ti),
     );
+    if let Some(canonical) = &canonical {
+        let len = 2 * lo_size;
+        parallel::for_each(canonical.len(), |hi| {
+            let c = canonical[hi] as usize;
+            if c != hi {
+                for ch in chunks {
+                    // SAFETY: task `hi` writes chunk `hi` alone and reads chunk `c`, a first copy, which no task
+                    // writes now; both were written above.
+                    unsafe { ch.slice(hi * len, len).copy_from_slice(ch.slice(c * len, len)) };
+                }
+            }
+        });
+    }
     (message, out)
 }
 

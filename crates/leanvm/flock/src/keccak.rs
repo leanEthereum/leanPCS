@@ -369,6 +369,20 @@ pub fn lincheck_stripe(z: &[u64], n_blocks_log: usize) -> Vec<u8> {
     stripe_from_z(z, n_blocks_log, K_LOG)
 }
 
+/// The blocks of the packed `z` (`WORDS` words each) whose input lanes are an earlier block's, each with its first
+/// such block (this repository's addition): in a valid witness every slot is a row's output (a constant, an input, a
+/// lin-id form, a product, or an empty row's zero), so a block is a function of its input lanes, and blocks of one
+/// input are equal. For a `z` that is not a valid witness the zerocheck's message is that of another `z`: the proof
+/// fails either way.
+pub fn block_dedup(z: &[u64]) -> crate::zerocheck::multilinear::Dedup {
+    assert!(z.len().is_multiple_of(WORDS));
+    let n = z.len() / WORDS;
+    let inputs: Vec<[u64; LANES]> = parallel::map_collect(n, |i| block_input(&z[i * WORDS..(i + 1) * WORDS]));
+    let mut first: std::collections::HashMap<&[u64; LANES], u32> = std::collections::HashMap::with_capacity(n);
+    let rep = inputs.iter().enumerate().map(|(i, x)| *first.entry(x).or_insert(i as u32)).collect();
+    crate::zerocheck::multilinear::Dedup::new(8 * WORDS, rep)
+}
+
 /// A block's input lanes (the `C` words of its quads), from its `WORDS` packed words.
 pub fn block_input(block: &[u64]) -> [u64; LANES] {
     std::array::from_fn(|l| block[port_word(l, ROLE_C)])
@@ -649,6 +663,10 @@ impl KeccakSetup {
                     packed_bytes(z_packed),
                 )
             };
+            // Blocks of one input are one block (every slot a row's output: a valid block is a function of its
+            // input lanes), whose tasks the passes take once (π1's padding rows: 46% of the blocks at 128 signatures).
+            let dedup = block_dedup(z_packed);
+            let bits = if dedup.copies() > 0 { bits.with_dedup(&dedup) } else { bits };
             crate::zerocheck::skip::prove_skip_bits(bits, self.m(), k, eq, &padding, ps)
         }
     }
