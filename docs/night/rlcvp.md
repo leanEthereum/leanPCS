@@ -263,3 +263,38 @@ and at 3 positions, and a hole moved off zero, left a false claim. Its findings,
 
 - `Circuit::check` now requires the holes to be zero, the relation π2v7 proves;
 - stale docs: `pi2/mod.rs`, `Reduced`, `pipeline.rs`, `adapt.rs`, `circuit.rs`, the public term's doc.
+
+## 8. On top of D8t and the frame scan (merged 2026-12-19)
+
+`night-opt`'s frame scan (`fscan`: no index byte) and `rd8t`'s D8t (π2's Keccak-f in rows of 8, 8 fold values,
+`48a79f0d`) merged into this branch. The PIOP is unchanged (`r = 3`), the transcript stays `leanvm-rec-pi2v7` (the IV
+binds the circuit's digest, so its rows), and π2v7's overlap with D8t was only the transcript's name and the pins.
+
+| 128 signatures | D8t (π2v5's PIOP, `rd8t.md`) | **D8t + π2v7** |
+|---|---:|---:|
+| calldata | 401 B (index byte; 400 with the scan) | **400 B** (8 fold values, `σ(t)`, `κ(t)`) |
+| claims, frame | 7, 281 B | **6, 241 B** |
+| execution | 22,715 | **21,073** |
+| standard / floor | (floor binds) / 55,648 | 42,293 / 52,024 |
+| **total** | 55,648 (55,584 with the scan) | **52,024** |
+| at 400 signatures | | **52,024** (execution 21,665; the floor binds) |
+| contract code | | 9,527 B |
+| π2's soundness | | 148.20 bits (`W`'s fold of degree 7) |
+
+Prover (the pipeline, 8 threads, 3 warm passes a run, interleaved with D8t's own tip `48a79f0d` under the locks):
+
+| | D8t | D8t + π2v7 | Δ |
+|---|---:|---:|---:|
+| h2 (AVX2), Low: total | 5.183 / 5.203 s | **4.218 / 4.235 / 4.227 s** | **−0.97 s (−18.6%)** |
+| h2 Low: π2's proof / openings | 1.65 / 1.41 | 1.37 / 0.75 | |
+| h2 Low: live peak / warm RSS | 5.83 / 7.3–9.3 GB | **5.30** / 6.5–6.9 GB | |
+| h2 Fast: total | 4.725 s | **3.952 s** | −0.77 s |
+| h3 (AVX-512), Low: total | 2.641 / 2.645 / 2.644 s | **2.153 / 2.153 / 2.158 s** | **−0.49 s (−18.5%)** |
+| h3 Low: live peak / warm RSS | 5.83 / 7.3–7.7 GB | **5.29** / 6.5–6.9 GB | |
+| h3 Fast: total | 2.373 / 2.370 s | **2.004 / 1.988 s** | −0.38 s |
+| h3 Fast: live peak / warm RSS | 9.59 / 13.1–13.3 GB | 8.55 / 10.2–11.8 GB | |
+
+(One D8t run on h2 printed nothing, a failed start; the two others are shown.) Tests on the merge: every default
+`leanvm_rec` test, `pi2_real` (`real_gas`, `real_end_to_end` at 128 and 400 signatures with every frame and calldata
+attack, the dropped-claim fallback at 664 B) and the pipeline's pins (`681a57d7`, `412c8976` for π2's stream and
+openings).
