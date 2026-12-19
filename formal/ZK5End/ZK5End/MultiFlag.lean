@@ -122,8 +122,6 @@ theorem ht_simulatorG (c : HalfCircuit) (stmt : Statement) (hcW : c.cellVars + 2
     (fun cc _ hC ↦ ?_) le_rfl le_rfl le_rfl
   refine HT.seqB 0 0 0 4 0 2 hC (fun _ ↦ (ht_coin _).mono (fun _ h ↦ h) (fun _ _ h ↦ h) bud_zero)
     (fun y _ hC ↦ ?_) le_rfl le_rfl le_rfl
-  refine HT.seqB 0 0 0 4 0 2 hC (fun _ ↦ (ht_coin _).mono (fun _ h ↦ h) (fun _ _ h ↦ h) bud_zero)
-    (fun v _ hC ↦ ?_) le_rfl le_rfl le_rfl
   generalize valuesAt5 c #[] #[] s = vs at hC ⊢
   obtain ⟨_, nextU, nextV⟩ := vs
   dsimp only at hC ⊢
