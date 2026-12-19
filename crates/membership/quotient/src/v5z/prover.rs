@@ -213,11 +213,11 @@ pub fn keep_codewords() -> bool {
     std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
 
-/// The parts `T`'s commitment encodes each replica in (`V5Z_T_PARTS`, default 1): its whole lanes' first sweep that
-/// many times a replica, each keeping a part of the tiles, for a `parts`-th of their encoding buffer. The same
-/// commitment. [Added here.]
+/// The parts `T`'s commitment encodes each replica in (`V5Z_T_PARTS`, default 2): its whole lanes' first sweep that
+/// many times a replica, each keeping a part of the tiles, for a `parts`-th of their encoding buffer (the prover's
+/// peak 2.65 → 2.39 GiB for +2.8% on AVX2, `docs/night/mmem2.md` §4). The same commitment. [Added here.]
 fn t_parts() -> usize {
-    std::env::var("V5Z_T_PARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(1)
+    std::env::var("V5Z_T_PARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(2)
 }
 
 /// The words, in units of `n'`, of the prover's one large working allocation, which serves in turn `W`'s encoding
@@ -279,10 +279,13 @@ pub(crate) fn prove_with_randomness(
     // and `h_values`, `q_coefficients`, `quotient_data` write the parts they read.
     // Its pages mapped for `W`'s encoding buffer alone (`8n'`), the rest touched first by the quotient once `W`'s words
     // are returned (`V5Z_ARENA_EARLY=1`: mapped whole here). [Added here.]
-    let early = if std::env::var("V5Z_ARENA_EARLY").is_ok_and(|v| v == "1") { ARENA } else { 8 };
-    let mut arena = unsafe { pcs_claim::mapped_words_reserving(early * np, ARENA * np) };
-    let witness =
-        tracing::info_span!("W commit").in_scope(|| opening::commit_in(w_words, keep_codewords(), &mut arena));
+    // With `W` encoded in parts (`V5Z_W_PARTS`, default 1; 2: the peak 2.39 → 2.27 GiB with `T` in two parts, +1.2%
+    // on AVX2), its buffer is that part of `8n'`.
+    let w_parts = std::env::var("V5Z_W_PARTS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
+    let early = if std::env::var("V5Z_ARENA_EARLY").is_ok_and(|v| v == "1") { ARENA * np } else { 8 * np / w_parts };
+    let mut arena = unsafe { pcs_claim::mapped_words_reserving(early, ARENA * np) };
+    let witness = tracing::info_span!("W commit")
+        .in_scope(|| opening::commit_in_parts(w_words, keep_codewords(), &mut arena, w_parts));
     // Its words but the trailing zero partner lane: the opening makes them again (`layout::committed_witness`).
     assert_eq!(witness.words().len(), 4 * n / 64 * 63, "W's words but its last lane");
     let witness = witness.into_commitment();
@@ -334,16 +337,20 @@ pub(crate) fn prove_with_randomness(
     let mut qc = qc;
     let b = tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, hc, alpha, &mut qc, temps));
 
-    // T's data written as it is made.
+    // T's data written as it is made. With `T` encoded in parts, the arena's words `quotient_data` does not read
+    // (its temps past `np`, and the last `n'`) returned first. [Added here.]
+    let parts = t_parts();
+    if parts > 1 {
+        prover_alloc::discard(&mut temps[np..]);
+    }
     let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, b, &mut temps[..np]));
 
     // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
-    // With `T` encoded in parts, the arena is done with: returned before `T`'s masks are written. [Added here.]
-    let parts = t_parts();
+    // With `T` encoded in parts, the arena is done with but for its first `8n'` words, which serve `T`'s encoding
+    // buffer (`7n'` and its compact lanes): the rest returned before `T`'s masks are written. [Added here.]
     if parts > 1 {
-        drop(std::mem::take(&mut arena));
-        prover_alloc::release();
+        prover_alloc::discard(&mut arena[8 * np..]);
     }
     tracing::info_span!("T layout").in_scope(|| {
         layout::put_b1(m, &mut t_words, b1);

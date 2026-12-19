@@ -257,6 +257,23 @@ pub fn release() {
     arena::purge();
 }
 
+/// Returns the pages wholly inside `words` to the system (Linux; elsewhere nothing): they read zero when next
+/// touched. For the dead part of a live buffer, so that it is no longer resident. [Added here, night `mmem2`.]
+pub fn discard<T: Copy>(words: &mut [T]) {
+    #[cfg(target_os = "linux")]
+    {
+        const PAGE: usize = 4096;
+        let start = (words.as_mut_ptr() as usize).next_multiple_of(PAGE);
+        let end = (words.as_mut_ptr() as usize + std::mem::size_of_val(words)) / PAGE * PAGE;
+        if end > start {
+            // SAFETY: whole pages inside `words`, which the caller holds mutably: plain data (`Copy`), zero after.
+            unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED) };
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = words;
+}
+
 // SAFETY: every pointer goes back to the allocator that made it: the arena's are inside its reservation (`owns`).
 unsafe impl GlobalAlloc for ProverAlloc {
     #[inline]
