@@ -29,6 +29,8 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
 
 ## 1. Summary
 
+§1 to §13 describe the tree at `e0524670` (the vendored crates, leanVM pinned at `acec1409`); §0 is the current state.
+
 - **Today: 68,335 lines** in 13 crates: 52,634 of code, of which 16,304 are tests, benches and examples; 11,329 of
   comments. 23.9K of it is under `crates/vendor/`.
 - **leanVM has moved under us.** Its `main` (`029b584a`) has one prover tree, `crates/prover/*`, since

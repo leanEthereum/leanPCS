@@ -50,10 +50,12 @@ use crate::field::PHI_8_TABLE_192 as PHI_8_TABLE;
 use primitives::field::{F192, F192Unreduced};
 use primitives::stream::Stream;
 
-/// `stream.copy(dst, src)` into elements already written.
+/// `stream.copy(dst, src)`. `dst` may be written already or be fresh memory taken as `Plain` values
+/// (`bit_round_store_kernel`'s outputs, `primitives::assume_init_vec` of `primitives::uninit_vec`), which this writes.
 #[inline(always)]
 fn stream_into<T: primitives::Plain>(stream: &Stream, dst: &mut [T], src: &[T]) {
-    // SAFETY: the copy writes `src`'s elements alone, which are initialized.
+    // SAFETY: only `src`'s elements, which are initialized, are written through the view, and nothing is read through
+    // it; whatever `dst` held before is overwritten.
     stream.copy(unsafe { primitives::as_uninit_mut(dst) }, src);
 }
 

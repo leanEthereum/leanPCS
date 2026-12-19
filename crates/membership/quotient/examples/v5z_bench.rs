@@ -26,9 +26,9 @@ fn median(mut v: Vec<f64>) -> f64 {
 }
 
 fn main() {
+    let threads = pcs_claim::threads_from_env();
     bench_harness::init_tracing_from_env();
     let repeat: usize = std::env::var("REPEAT").ok().and_then(|r| r.parse().ok()).unwrap_or(1);
-    let threads = std::env::var("LEANVM_NUM_THREADS").unwrap_or_default();
     let mut rng = StdRng::seed_from_u64(0x5EC);
     let start = Instant::now();
     let circuit = membership();

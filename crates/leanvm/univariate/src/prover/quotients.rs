@@ -1204,6 +1204,7 @@ pub fn sum_parts(mut parts: Vec<Quotient>, count: u64) -> Quotient {
     let mut out = parts.swap_remove(longest);
     const CHUNK: usize = 1 << 14;
     let [a, b, c] = &mut out.novel;
+    assert!(a.len() == b.len() && b.len() == c.len(), "three limb columns of one length");
     parallel::map_reduce_chunks_mut(
         [a, b, c],
         [CHUNK; 3],

@@ -51,7 +51,9 @@ fn trace_to_recursion() {
     vectors::deep(move || {
         let repeat: usize = std::env::var("PIPELINE_REPEAT").ok().map_or(3, |x| x.parse().expect("a count"));
         let cooldown: u64 = std::env::var("PIPELINE_COOLDOWN").ok().map_or(2, |x| x.parse().expect("seconds"));
+        let threads = pcs_claim::threads_from_env();
         parallel::init();
+        println!("threads {threads}");
         let tracing = std::env::var_os("PIPELINE_TRACING").is_some();
         if tracing {
             bench_harness::init_tracing();

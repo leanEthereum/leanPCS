@@ -139,6 +139,7 @@ pub(crate) fn evaluate_interleaved(coeffs: &[F64], step: usize, digits: &[F192])
 pub(crate) fn add_mixed(q: [&mut [F64]; 3], terms: &[(F192, &[F64])]) {
     let [q0, q1, q2] = q;
     let len = q0.len();
+    assert!(q1.len() == len && q2.len() == len, "three limb columns of one length");
     assert!(len.is_multiple_of(8) && terms.iter().all(|(_, f)| f.len() >= len));
     let terms: Vec<(ESplat, &[F64])> = terms.iter().map(|&(c, f)| (ESplat::new(c), f)).collect();
     const RUN: usize = 1 << 12;

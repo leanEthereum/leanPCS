@@ -605,6 +605,7 @@ fn partial_fold_packed_z_oblock_padded(
     let mut out = first.to_vec();
     let col_chunk = parallel::recommended_chunk_size(k);
     for chunk in rest.chunks(k) {
+        assert_eq!(chunk.len(), out.len(), "a worker's partial of every column");
         parallel::chunks_mut(&mut out, col_chunk, |c, o| {
             for (o_i, s_i) in o.iter_mut().zip(&chunk[c * col_chunk..]) {
                 *o_i += *s_i;

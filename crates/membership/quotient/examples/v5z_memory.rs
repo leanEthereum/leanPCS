@@ -190,6 +190,7 @@ impl<S: tracing::Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Memory {
 }
 
 fn main() {
+    pcs_claim::threads_from_env();
     T0.get_or_init(Instant::now);
     LOG_ON.store(std::env::var_os("LOG_ALLOC").is_some(), Ordering::Relaxed);
     let max_depth = std::env::var("DEPTH").ok().and_then(|d| d.parse().ok()).unwrap_or(3);

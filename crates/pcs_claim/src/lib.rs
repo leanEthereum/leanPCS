@@ -433,3 +433,6 @@ pub enum Codeword {
 
 /// The masked layout that makes a plain opening reveal nothing beyond the claim (`docs/ZK_PLAIN_WHIR.md`).
 pub mod mask;
+
+mod threads;
+pub use threads::threads_from_env;

@@ -145,9 +145,11 @@ hashing with the next tile's layers.
   stacks, zero-lane patterns and points: every proof the same alone or batched, kept, compact or encoded again; `wide`
   ignored); the membership proof's pinned digest.
 - Miri: `cargo +nightly miri test --target x86_64-unknown-linux-gnu -p whir --lib miri_` and `-p quotient --lib
-  miri_` (`MIRIFLAGS=-Zmiri-ignore-leaks`) run `miri_batched_openings`, `miri_compact_codeword`,
-  `miri_fused_layers_are_the_domains` and `whir`'s earlier `miri_` tests clean, on the portable lanes (the AVX-512
-  paths are not Miri's; under Miri `primitives::stream`'s non-temporal stores are ordinary copies). The in-place NTT
-  encodes are free of the aliasing bug Miri flags in leanVM's (`additive_ntt_f64.rs`).
+  miri_` (`MIRIFLAGS=-Zmiri-ignore-leaks`) ran `miri_batched_openings`, `miri_compact_codeword`,
+  `miri_fused_layers_are_the_domains` and `whir`'s earlier `miri_` tests clean on the vendored `primitives`, whose
+  `stream` fell back to ordinary copies under Miri. leanVM's `primitives` (a git dependency since 2026-12-18) has no
+  such fallback: its `Stream` runs inline assembly, on which Miri aborts, so these runs need leanVM's `stream.rs` to
+  gain a `cfg(not(miri))` fallback (a leanVM change, not made). The in-place NTT encodes are free of the aliasing bug
+  Miri flags in leanVM's (`additive_ntt_f64.rs`).
 - The workspace's tests also run with `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true
   CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`.

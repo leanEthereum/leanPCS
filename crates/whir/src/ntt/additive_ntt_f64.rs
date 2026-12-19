@@ -2068,10 +2068,12 @@ fn stream_words(stream: &Stream, dst: &mut [F64], src: &[F64]) {
     stream_into(stream, dst, src);
 }
 
-/// `stream.copy(dst, src)` into words already written.
+/// `stream.copy(dst, src)`. `dst` may be written already or be a codeword buffer's fresh words, taken as plain words
+/// before the encode writes them (the gathered passes' scatter), which this writes.
 #[inline(always)]
 fn stream_into(stream: &Stream, dst: &mut [F64], src: &[F64]) {
-    // SAFETY: the copy writes `src`'s words alone, which are initialized.
+    // SAFETY: only `src`'s words, which are initialized, are written through the view, and nothing is read through it;
+    // whatever `dst` held before is overwritten.
     stream.copy(unsafe { primitives::as_uninit_mut(dst) }, src);
 }
 

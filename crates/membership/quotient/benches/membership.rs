@@ -25,7 +25,9 @@ fn opening_bytes(proof: &[u8]) -> usize {
 }
 
 fn main() {
+    let threads = pcs_claim::threads_from_env();
     bench_harness::init_tracing_from_env();
+    println!("{:<34}: {threads}", "threads");
     let mut rng = StdRng::seed_from_u64(0x5EC);
     let time = |label: &str, start: Instant| {
         let secs = start.elapsed().as_secs_f64();

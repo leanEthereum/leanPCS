@@ -32,6 +32,7 @@ fn trace() -> Option<(Trace, f64)> {
     let mut trace = Trace::load(&dir).expect("a trace");
     let loaded = started.elapsed().as_secs_f64();
     let started = std::time::Instant::now();
+    pcs_claim::threads_from_env();
     parallel::init();
     trace.place();
     let placed = started.elapsed().as_secs_f64();
