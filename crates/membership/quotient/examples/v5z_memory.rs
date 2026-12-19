@@ -7,12 +7,12 @@
 //! `LEANVM_NUM_THREADS=8 taskset -c 0-7 cargo run --release -p quotient --example v5z_memory` (Linux: it reads
 //! `/proc/self/statm`).
 
+use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::alloc::{GlobalAlloc, Layout};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
-use primitives::test_rng::Rng;
 use quotient::circuit::{membership, membership_inputs};
 use quotient::opening::Commitment;
 use quotient::statement::{DEPTH, Secret};
@@ -190,6 +190,7 @@ impl<S: tracing::Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Memory {
 }
 
 fn main() {
+    pcs_claim::threads_from_env();
     T0.get_or_init(Instant::now);
     LOG_ON.store(std::env::var_os("LOG_ALLOC").is_some(), Ordering::Relaxed);
     let max_depth = std::env::var("DEPTH").ok().and_then(|d| d.parse().ok()).unwrap_or(3);
@@ -220,7 +221,7 @@ fn main() {
         }
     });
 
-    let mut rng = Rng::new(0x5EC);
+    let mut rng = StdRng::seed_from_u64(0x5EC);
     let report = |label: &str| {
         println!(
             "{label:<24}: live {:.2} GiB (peak {:.2}), rss {:.2} GiB (peak {:.2})",

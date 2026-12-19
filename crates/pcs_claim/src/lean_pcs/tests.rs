@@ -1,13 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! leanPCS by this crate's prover against leanVM `acec1409`'s: `lean_pcs_verifier` accepts every opening and rejects
+//! leanPCS by this crate's prover against leanVM `5b22238c`'s: `lean_pcs_verifier` accepts every opening and rejects
 //! changed ones, and `lean_pcs_prover` (deterministic given the words and the point: its grinds take the least nonce)
 //! makes the same commitments and the same bytes.
 
 use super::*;
-use primitives::test_rng::Rng;
+use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
 fn words(n: usize, lanes: usize, seed: u64) -> Vec<F64> {
-    let mut rng = Rng::new(seed);
+    let mut rng = StdRng::seed_from_u64(seed);
     let lane = 1usize << (n - LANE_FOLD);
     let mut w: Vec<F64> = (0..lanes * lane).map(|_| F64(rng.next_u64())).collect();
     // A zero lane among the others, which the commitment does not encode.
@@ -18,8 +18,8 @@ fn words(n: usize, lanes: usize, seed: u64) -> Vec<F64> {
 }
 
 fn point(n: usize, seed: u64) -> Vec<F192> {
-    let mut rng = Rng::new(seed);
-    rng.ext_vec(n)
+    let mut rng = StdRng::seed_from_u64(seed);
+    (0..n).map(|_| rng.random()).collect::<Vec<F192>>()
 }
 
 /// The words of a whole stack: `words` then zeros.
@@ -31,12 +31,8 @@ fn whole(words: &[F64], n: usize) -> Vec<F64> {
 
 /// leanPCS's own prover on the same words and point: its claim and its proof.
 fn reference_proof(words: &[F64], n: usize, point: &[F192]) -> (lean_pcs_verifier::PcsClaim, Vec<u8>) {
-    let stable: Vec<stable_primitives::field::F64> = whole(words, n)
-        .iter()
-        .map(|w| stable_primitives::field::F64(w.0))
-        .collect();
-    let committed = lean_pcs_prover::commit(stable);
-    let point: Vec<E> = point.iter().map(|&x| to_e(x)).collect();
+    let committed = lean_pcs_prover::commit(whole(words, n));
+    let point: Vec<E> = point.iter().map(|&x| E::from(x)).collect();
     lean_pcs_prover::open(committed, &point)
 }
 
@@ -86,7 +82,7 @@ fn changed_openings_are_rejected() {
     assert!(verify(&claim.encode(), &proof));
     // The first level's rows, read off the proof, are the codeword's.
     let (queries, rows) = first_level_rows(&claim, &proof).expect("rows");
-    assert_eq!(rows, pcs::whir::encoded_rows(&w, n, LANE_FOLD, LOG_INV_RATE, &queries));
+    assert_eq!(rows, whir::whir::encoded_rows(&w, n, LANE_FOLD, LOG_INV_RATE, &queries));
     let step = (proof.len() / 97).max(1);
     for at in (0..proof.len()).step_by(step).chain([proof.len() - 1]) {
         let mut bad = proof.clone();
@@ -136,8 +132,9 @@ fn claims_and_payloads() {
     assert_eq!(claim.payload()[..32], k(&bytes, 0));
     assert_eq!(claim.payload()[32..], k(&bytes, 1)[..8]);
     // The out-of-domain point of leanPCS's pinned root (`lean_pcs_verifier`'s `hash.rs`).
-    let leaf = |b: u8| primitives::hash::shake256_320(&[b]);
-    let root = primitives::hash::shake256_320(&[leaf(0), leaf(1)].concat());
+    use whir::transcript::TreeHash;
+    let leaf = |b: u8| whir::merkle::Shake320::hash(&[b]);
+    let root = whir::merkle::Shake320::hash(&[leaf(0), leaf(1)].concat());
     assert_eq!(
         crate::element_bytes(ood_point(1, &root)[0]),
         [

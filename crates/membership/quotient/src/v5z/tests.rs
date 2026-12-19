@@ -5,7 +5,7 @@
 //! adversarial review of the switch to leanPCS), and (ignored by default) the real membership circuit.
 
 use primitives::field::{F64, F192};
-use primitives::test_rng::Rng;
+use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
 use super::circuit::{HalfCircuit, pins, pole_condition_holds};
 use super::index::Index;
@@ -149,7 +149,7 @@ struct Setup {
     cells: Vec<F64>,
 }
 
-fn setup(rng: &mut Rng) -> Setup {
+fn setup(rng: &mut StdRng) -> Setup {
     let circuit = HalfCircuit::of(&toy());
     let index = Index::new(&circuit);
     let commitment = Commitment::of(index.commit());
@@ -165,11 +165,11 @@ fn setup(rng: &mut Rng) -> Setup {
     }
 }
 
-fn seed(rng: &mut Rng) -> [u8; 32] {
-    std::array::from_fn(|_| rng.next_u8())
+fn seed(rng: &mut StdRng) -> [u8; 32] {
+    std::array::from_fn(|_| rng.random::<u8>())
 }
 
-fn random_e(rng: &mut Rng) -> F192 {
+fn random_e(rng: &mut StdRng) -> F192 {
     F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64())
 }
 
@@ -214,7 +214,7 @@ fn unmask(t: &[F64], m: usize) -> Vec<F64> {
 /// that a change to how the prover computes cannot change a byte of what it proves.
 #[test]
 fn proofs_are_pinned() {
-    let mut rng = Rng::new(0x1D);
+    let mut rng = StdRng::seed_from_u64(0x1D);
     let Setup {
         circuit,
         index,
@@ -236,7 +236,7 @@ fn proofs_are_pinned() {
 /// or wiring claim; a proof read against another statement leaves a false claim.
 #[test]
 fn claims_hold_for_a_witness() {
-    let mut rng = Rng::new(0x5A);
+    let mut rng = StdRng::seed_from_u64(0x5A);
     let s = setup(&mut rng);
     let proved = prove_with_seed(
         &s.circuit,
@@ -291,7 +291,7 @@ fn claims_hold_for_a_witness() {
 /// takes the claim's value) though not to a random point; `P = B_0 + ζ B_1` has `B_0(0) = 0` and `B_1` constant.
 #[test]
 fn the_tables_are_laid_out() {
-    let mut rng = Rng::new(0x1A);
+    let mut rng = StdRng::seed_from_u64(0x1A);
     let s = setup(&mut rng);
     let proved = prove_with_seed(
         &s.circuit,
@@ -376,7 +376,7 @@ fn the_tables_are_laid_out() {
 /// the empty groups would be zero without them), and `W`'s and `T`'s openings are of `m + 2` and `m + 4` variables.
 #[test]
 fn the_openings_rows_carry_the_masks() {
-    let mut rng = Rng::new(0x0E);
+    let mut rng = StdRng::seed_from_u64(0x0E);
     let s = setup(&mut rng);
     let proved = prove_with_seed(
         &s.circuit,
@@ -412,7 +412,7 @@ fn the_openings_rows_carry_the_masks() {
 /// `b` correction's denominator is a nonzero polynomial; the pole condition holds.
 #[test]
 fn the_index_holds_d_u_d_v() {
-    let mut rng = Rng::new(0x1D);
+    let mut rng = StdRng::seed_from_u64(0x1D);
     let circuit = HalfCircuit::of(&toy());
     assert!(pole_condition_holds(&circuit.sigma));
     let index = Index::new(&circuit);
@@ -458,7 +458,7 @@ fn the_index_holds_d_u_d_v() {
 /// holds.
 #[test]
 fn absorbed_errors_fail_the_copy_claim() {
-    let mut rng = Rng::new(0xAB5);
+    let mut rng = StdRng::seed_from_u64(0xAB5);
     let s = setup(&mut rng);
     let base = Randomness::derive(&seed(&mut rng), &s.circuit, &s.commitment, &s.statement, &s.cells);
     let run = |circuit: &HalfCircuit, index: &Index, cells: &[F64], randomness: &Randomness, how: Cheat| {
@@ -577,7 +577,7 @@ fn degenerate_next_u(commitment: &Commitment, statement: &Statement, proof: &Pro
 /// A proof whose `next_u` sets `ζ + D_u D_v(s) = 0` is `Degenerate`, and one value off it is not.
 #[test]
 fn a_degenerate_copy_denominator_is_rejected() {
-    let mut rng = Rng::new(0xDE);
+    let mut rng = StdRng::seed_from_u64(0xDE);
     let s = setup(&mut rng);
     let proved = prove_with_seed(
         &s.circuit,
@@ -646,14 +646,15 @@ fn unsupported_sizes_are_rejected() {
 }
 
 /// The real membership circuit (`2^22` rows) and a random secret: three true claims, the openings verify, the pole
-/// condition and the index's checks hold. Ignored by default (`cargo test --release -p quotient --lib v5z --
-/// --ignored`).
+/// condition and the index's checks hold; the index commitment and the proof with its openings
+/// ([`super::verifier::digest`]) are pinned, so that a change to how the prover computes cannot change a byte of the
+/// real proof. Ignored by default (`cargo test --release -p quotient --lib v5z -- --ignored`).
 #[test]
 #[ignore = "the real circuit: cargo test --release -p quotient --lib v5z -- --ignored"]
 fn completeness_on_membership() {
     use crate::circuit::{membership, membership_inputs};
     use crate::statement::{DEPTH, Secret};
-    let mut rng = Rng::new(0x7E);
+    let mut rng = StdRng::seed_from_u64(0x7E);
     let circuit = membership();
     let half = HalfCircuit::of(&circuit);
     let index = Index::new(&half);
@@ -668,6 +669,19 @@ fn completeness_on_membership() {
     let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed(&mut rng));
     assert_eq!(truth(&index, &proved), [true; 3]);
     let openings = open(proved.tables, &proved.claims, &index);
+    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let ood = commitment.ood;
+    println!("index root {}, ood {:016x} {:016x} {:016x}", hex(&commitment.root), ood.c0, ood.c1, ood.c2);
+    println!("proof digest {}", hex(&super::verifier::digest(&proved.proof, &openings)));
+    assert_eq!(
+        (hex(&commitment.root), [ood.c0, ood.c1, ood.c2]),
+        (
+            "225e8072be9bfeb7e399e248a023015f715db8e4ff2f6bc86768ba10eb4dce35aac15092b7d29ba2".to_string(),
+            [0x8173579fc03c97dc, 0x43ead077457b8595, 0x9bed8323b09b67e3]
+        ),
+        "the index commitment"
+    );
+    assert_eq!(hex(&super::verifier::digest(&proved.proof, &openings)), "ee3f617911c3cd18525d2851c31ae4214c3eb4dc68a806a5cdfffc42ea219422", "the proof");
     assert_eq!(
         verify_openings(
             half.log_rows,
@@ -719,7 +733,7 @@ fn coordinates(xs: &[F192]) -> Vec<F64> {
 #[test]
 fn revealed_values_are_uniform_by_the_padding_rows() {
     use crate::transcript::FIXED;
-    let mut rng = Rng::new(0x41D);
+    let mut rng = StdRng::seed_from_u64(0x41D);
     let st = setup(&mut rng);
     let np = st.circuit.cells() / 2;
     let h = np.trailing_zeros() as usize;
@@ -863,7 +877,7 @@ fn write_level0_coins(
 /// real_coins` (`full_*` the real circuit's).
 #[test]
 fn v5z_level0_coins() {
-    let mut rng = Rng::new(0x0E);
+    let mut rng = StdRng::seed_from_u64(0x0E);
     let s = setup(&mut rng);
     let proved = prove_with_seed(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, &seed(&mut rng));
     let openings = open(proved.tables, &proved.claims, &s.index);
@@ -876,7 +890,7 @@ fn v5z_level0_coins() {
 fn v5z_level0_coins_on_membership() {
     use crate::circuit::{membership, membership_inputs};
     use crate::statement::{DEPTH, Secret};
-    let mut rng = Rng::new(0x7E);
+    let mut rng = StdRng::seed_from_u64(0x7E);
     let circuit = membership();
     let half = HalfCircuit::of(&circuit);
     let index = Index::new(&half);

@@ -3,12 +3,12 @@
 # Flock on the Keccak-f block
 
 Flock proves that `C1`'s `q_flock` holds a valid witness of the Keccak-f[1600] block of `flock::keccak`
-(`crates/vendor/flock-42422001/src/keccak.rs`) at every `SHA3` row: one permutation a block of `2^17` bits, every
+(`crates/leanvm/flock/src/keccak.rs`) at every `SHA3` row: one permutation a block of `2^17` bits, every
 round's state materialised, `C = I`. `q_flock` packs 64 bits a `K`-word, so a block is `2^11` words and the zerocheck
 runs over `log_n = 17 + h_SHA3` variables (32 at 128 signatures). The verifier is
 `leanvm_statement::flock_min::verify_walked::<_, keccak_flock::Keccak>` and `ring_end`, with the block's structured lincheck
 terminal (`crates/leanvm/statement/src/keccak_flock.rs`); the prover is `leanvm_univariate::prover::flock::prove` on
-leanVM `42422001`'s Flock prover (`crates/vendor/flock-42422001`) with the skip module `flock::zerocheck::skip`
+leanVM `42422001`'s Flock prover (`crates/leanvm/flock`) with the skip module `flock::zerocheck::skip`
 ([`PROVER.md`](PROVER.md), "The skip kernels"). [`SPEC.md`](SPEC.md) §7 places Flock in π1.
 
 ## The block
@@ -203,7 +203,7 @@ both), so `k < 6` needs that parameter split.
   stream is accepted by both terminals (which must agree) at skips 3 and 6 and both eq points, with the slices the
   witness's at the verifier's point; a flipped state bit and a changed slice are rejected (128 blocks; 4,096 blocks
   ignored, with a benchmark).
-- `crates/vendor/flock-42422001/tests/keccak.rs`: the block against RustCrypto's Keccak-f on random states; the
+- `crates/leanvm/flock/tests/keccak.rs`: the block against RustCrypto's Keccak-f on random states; the
   witness satisfies every row of every block, its port quads hold what "The ports" says, its lincheck stripes are
   `z`'s transpose; every flipped witness bit breaks a row; the non-empty rows are exactly the layout's slots; the
   backward walk is the forward walk's transpose.

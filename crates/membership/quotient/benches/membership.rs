@@ -6,9 +6,9 @@
 //! `cargo bench -p quotient --bench membership`; `TRACING=1` for the span tree. `bench.sh` reads its line
 //! `prover total`. (`examples/v5z_bench.rs` repeats proofs for medians.)
 
+use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::time::Instant;
 
-use primitives::test_rng::Rng;
 use quotient::circuit::{membership, membership_inputs};
 use quotient::opening::Commitment;
 use quotient::statement::{DEPTH, Secret};
@@ -25,8 +25,10 @@ fn opening_bytes(proof: &[u8]) -> usize {
 }
 
 fn main() {
+    let threads = pcs_claim::threads_from_env();
     bench_harness::init_tracing_from_env();
-    let mut rng = Rng::new(0x5EC);
+    println!("{:<34}: {threads}", "threads");
+    let mut rng = StdRng::seed_from_u64(0x5EC);
     let time = |label: &str, start: Instant| {
         let secs = start.elapsed().as_secs_f64();
         println!("{label:<34}: {secs:>8.3} s");

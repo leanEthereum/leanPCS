@@ -26,7 +26,7 @@
 //! Keccak-256, `root = H(x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
 //! `Q`, `R`, `P` with `--full`).
 //!
-//! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `acec1409`, `pcs_claim::lean_pcs`): its bytes, in
+//! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `5b22238c`, `pcs_claim::lean_pcs`): its bytes, in
 //! hex, as `lean_pcs_verifier::verify` reads them (scalars from the front, Merkle openings from the back). The Lean
 //! side (`formal/Statement5`) reads version 1's raw form and is to be adapted (`docs/membership/V5Z160.md`).
 //!
@@ -36,7 +36,6 @@
 use std::fmt::Write as _;
 
 use primitives::field::{F64, F192};
-use primitives::test_rng::Rng;
 use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
 use quotient::half;
 use quotient::opening::{Claim, Commitment, PcsClaim};
@@ -47,6 +46,7 @@ use quotient::v5z::index::Index;
 use quotient::v5z::layout::{self, STREAM_PADDING, STREAM_T, STREAM_W};
 use quotient::v5z::prover::{Randomness, prove_with_seed};
 use quotient::v5z::verifier::{open, stream, verify};
+use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 fn hex_hash(h: &[u8]) -> String {
     h.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -55,11 +55,11 @@ fn hex_e(x: F192) -> String {
     format!("{:016x}:{:016x}:{:016x}", x.c0, x.c1, x.c2)
 }
 
-fn random_e(rng: &mut Rng) -> F192 {
+fn random_e(rng: &mut StdRng) -> F192 {
     F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64())
 }
 
-fn random_hash<const N: usize>(rng: &mut Rng) -> [u8; N] {
+fn random_hash<const N: usize>(rng: &mut StdRng) -> [u8; N] {
     std::array::from_fn(|_| rng.next_u64() as u8)
 }
 
@@ -321,7 +321,7 @@ impl Setup {
 /// the `P` lines (honest and tampered) too.
 fn proofs(
     lines: &mut Vec<String>,
-    rng: &mut Rng,
+    rng: &mut StdRng,
     name: &str,
     s: &Setup,
     cases: &[(Statement, Vec<bool>)],
@@ -362,7 +362,7 @@ fn proofs(
 }
 
 /// `C` lines: ChaCha12's words for a key and a stream.
-fn chacha_lines(lines: &mut Vec<String>, rng: &mut Rng) {
+fn chacha_lines(lines: &mut Vec<String>, rng: &mut StdRng) {
     let key: [u8; 32] = random_hash(rng);
     let streams = [
         STREAM_W,
@@ -396,7 +396,7 @@ fn main() {
     let out = args.get(1).cloned().unwrap_or_else(|| "v5z-vectors.txt".into());
     let full = args.iter().any(|a| a == "--full");
     let with_index = full || args.iter().any(|a| a == "--index");
-    let mut rng = Rng::new(0x5A5_7E5);
+    let mut rng = StdRng::seed_from_u64(0x5A5_7E5);
     let mut lines = Vec::new();
 
     // The reduction on random streams, at sizes v5z takes (`2^14` to `2^22` rows) and two it does not.

@@ -22,11 +22,11 @@
 //! `-- --ignored`.
 
 use primitives::field::{F64, F192};
-use primitives::test_rng::Rng;
 use quotient::circuit::{Builder, Circuit, Src, WORD_BITS};
 use quotient::domain::{evaluate, point};
 use quotient::half::padded_sigma;
 use quotient::ntt;
+use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
 /// The rank over `K` of `columns`, each a vector of `K`-coordinates, by Gaussian elimination.
 fn rank(mut columns: Vec<Vec<F64>>) -> usize {
@@ -56,7 +56,7 @@ fn coordinates(xs: &[F192]) -> Vec<F64> {
     xs.iter().flat_map(|x| [F64(x.c0), F64(x.c1), F64(x.c2)]).collect()
 }
 
-fn random_e(rng: &mut Rng) -> F192 {
+fn random_e(rng: &mut StdRng) -> F192 {
     F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64())
 }
 
@@ -115,7 +115,7 @@ fn moved(cells: &[F64], word: Word, k: F64) -> Vec<F64> {
 }
 
 /// The padding rows made random: `X, C, Y` uniform, `V = Y + C + X C`.
-fn pad(cells: &mut [F64], used_rows: usize, rng: &mut Rng) {
+fn pad(cells: &mut [F64], used_rows: usize, rng: &mut StdRng) {
     for r in used_rows..cells.len() / 4 {
         let (x, c, e) = (F64(rng.next_u64()), F64(rng.next_u64()), F64(rng.next_u64()));
         cells[4 * r..4 * r + 4].copy_from_slice(&[x, e, c, e + c + x * c]);
@@ -129,7 +129,7 @@ fn delta(cells: &[F64], before: &[F192; 4], s: F192, word: Word, k: F64) -> [F19
 }
 
 /// The checks of the module's documentation on `circuit` with the witnesses `cells_a`, `cells_b` (two secrets).
-fn check(circuit: &Circuit, mut cells_a: Vec<F64>, mut cells_b: Vec<F64>, rng: &mut Rng) {
+fn check(circuit: &Circuit, mut cells_a: Vec<F64>, mut cells_b: Vec<F64>, rng: &mut StdRng) {
     let rows = cells_a.len() / 4;
     let used = circuit.used_rows;
     let padding = rows - used;
@@ -260,12 +260,12 @@ fn small() -> Circuit {
 
 #[test]
 fn revealed_values_are_uniform_small() {
-    let mut rng = Rng::new(0x5A1);
+    let mut rng = StdRng::seed_from_u64(0x5A1);
     let circuit = small();
     let mut inputs = || -> Vec<bool> { (0..circuit.inputs.len()).map(|_| rng.next_u64() & 1 == 1).collect() };
     let (a, b) = (circuit.cells(&inputs()), circuit.cells(&inputs()));
     assert_ne!(a, b);
-    check(&circuit, a, b, &mut Rng::new(0x5A2));
+    check(&circuit, a, b, &mut StdRng::seed_from_u64(0x5A2));
 }
 
 /// The membership circuit (`2^22` rows, 315,689 padding rows): about 100 evaluations of the two columns, 17 s on 32
@@ -275,15 +275,15 @@ fn revealed_values_are_uniform_small() {
 fn revealed_values_are_uniform_on_membership() {
     use quotient::circuit::{membership, membership_inputs};
     use quotient::statement::{DEPTH, Secret};
-    let mut rng = Rng::new(0x5A3);
+    let mut rng = StdRng::seed_from_u64(0x5A3);
     let circuit = membership();
     assert_eq!((1usize << circuit.log_rows) - circuit.used_rows, 315_689);
     let mut secret = || Secret {
-        x: std::array::from_fn(|_| rng.next_u8()),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u8())),
+        x: std::array::from_fn(|_| rng.random::<u8>()),
+        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.random::<u8>())),
         directions: rng.next_u64() as u32,
     };
     let (a, b) = (secret(), secret());
     let cells = |s: &Secret| circuit.cells(&membership_inputs(s));
-    check(&circuit, cells(&a), cells(&b), &mut Rng::new(0x5A4));
+    check(&circuit, cells(&a), cells(&b), &mut StdRng::seed_from_u64(0x5A4));
 }

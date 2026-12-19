@@ -1,6 +1,6 @@
 // Part of this repository. The additive transform's layers are domain.rs's (adapted there from leanVM's branch
 // PCS-openings-aggregation, commit 651453c6), in the same order; the lane-wise carry-less product and its reduction
-// are those of crates/vendor/leanvm-c445e3d5/primitives/src/field/{x8,gf2_64x3,gf2_64}.rs (vendored from leanVM c445e3d5, credit binius64).
+// are those of leanVM c445e3d5's crates/primitives/src/field/{x8,gf2_64x3,gf2_64}.rs (credit binius64).
 // MIT OR Apache-2.0; see AGENTS.md.
 //! [`crate::domain`]'s transforms on rows of eight words, a row's eight products one AVX-512 carry-less product (two
 //! AVX2 + VPCLMULQDQ ones, or NEON PMULLs) where
@@ -14,6 +14,7 @@
 //! coset (`D_M`'s first `Σ 2^(e_j)` points, for a polynomial of degree below their count).
 
 use std::ops::{Add, Mul};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use parallel::SendPtr;
 use primitives::field::{F64, F192};
@@ -109,7 +110,7 @@ mod lanes {
     }
 
     /// Lane `i` reduced: the reduction of `gf2_64x3::x86_64::reduce_lanes512`. With GFNI its shifts are byte maps
-    /// (`gfni_reduce`, from the vendored `pcs`'s `additive_ntt_f64.rs`): a high half has at most 63 bits (a sum of
+    /// (`gfni_reduce`, from `whir`'s `additive_ntt_f64.rs`): a high half has at most 63 bits (a sum of
     /// products of two 64-bit factors), so `g(hi ^ spill) = L(hi) ^ rotl8(H(hi)) ^ T(hi >> 56)`.
     #[cfg(target_feature = "gfni")]
     #[inline(always)]
@@ -218,7 +219,7 @@ mod lanes {
     }
 }
 
-/// The byte maps of the AVX-512 reduction on GFNI, as `vgf2p8affineqb` matrices (the vendored `pcs`'s
+/// The byte maps of the AVX-512 reduction on GFNI, as `vgf2p8affineqb` matrices (`whir`'s
 /// `additive_ntt_f64.rs`, `gfni_reduce`). Byte by byte, `b · 0x1B` is twelve bits: its low byte `L(b)` stays in place
 /// and its high nibble `H(b)` moves a byte up; the top byte's nibble moves out, the spill, which the rotation brings
 /// to byte 0 once, so `T(b) = H(b) · 0x1A` adds the rest of its product.
@@ -1022,14 +1023,51 @@ fn tasks(n: usize, serial: bool, f: impl Fn(usize) + Sync) {
 }
 
 /// `f(i)` for every `i < n` by the pool, in one contiguous range of tasks a worker, each range first offered to the
-/// same thread on every call ([`parallel::for_each_affine`]). A column's passes split their tasks in order of rows, so
-/// a transform's leaves and its next wide pass (and back-to-back transforms' last and first passes) give each thread
-/// the rows it wrote last: in its own L2 or its CCD's L3. With the pool's shared claims, rows land on any thread, and a
-/// column about as large as the L3s together (`2^25` words, 256 MiB on the 8-CCD Zen 5 here) is read mostly from other
-/// CCDs' L3s, slower than from memory. One column's transforms back to back, 64 threads: `2^25` words 9.8–10.3 →
-/// 4.4–5.5 ms, `2^24` 3.7 → 2.0–3.0 ms, `2^26` 11–14 → 10 ms. The same tasks, so the same values.
+/// same thread on every call. A column's passes split their tasks in order of rows, so a transform's leaves and its
+/// next wide pass (and back-to-back transforms' last and first passes) give each thread the rows it wrote last: in its
+/// own L2 or its CCD's L3. With the pool's shared claims, rows land on any thread, and a column about as large as the
+/// L3s together (`2^25` words, 256 MiB on the 8-CCD Zen 5 here) is read mostly from other CCDs' L3s, slower than from
+/// memory. One column's transforms back to back, 64 threads: `2^25` words 9.8–10.3 → 4.4–5.5 ms, `2^24` 3.7 →
+/// 2.0–3.0 ms, `2^26` 11–14 → 10 ms. The same tasks, so the same values.
+///
+/// On leanVM's pool, which hands out shared claims only: one dispatch of a task a worker, each task running its
+/// worker's range ([`worker`]) in pieces, then the pieces of the ranges still unfinished (a worker late to the
+/// dispatch, or none of whose tasks it claimed, has its range shared out).
 fn affine(n: usize, f: impl Fn(usize) + Sync) {
-    parallel::for_each_affine(n, |lo, hi| (lo..hi).for_each(&f));
+    /// Pieces a range is claimed in.
+    const PIECES: usize = 8;
+    /// A range's claims so far, on a cache line of its own.
+    #[repr(align(128))]
+    struct Cursor(AtomicUsize);
+    let t = parallel::num_threads();
+    let cursors: Vec<Cursor> = (0..t).map(|_| Cursor(AtomicUsize::new(0))).collect();
+    parallel::for_each(t, |_| {
+        let id = worker() % t;
+        for k in 0..t {
+            let r = (id + k) % t;
+            let (lo, hi) = (r * n / t, (r + 1) * n / t);
+            let piece = (hi - lo).div_ceil(PIECES).max(1);
+            while cursors[r].0.load(Ordering::Relaxed) < hi - lo {
+                let start = lo + cursors[r].0.fetch_add(piece, Ordering::Relaxed);
+                if start >= hi {
+                    break;
+                }
+                (start..(start + piece).min(hi)).for_each(&f);
+            }
+        }
+    });
+}
+
+/// The calling thread's index in leanVM's pool, whose workers are the threads `parallel-<id>` (the dispatcher, any
+/// other thread, worker 0).
+fn worker() -> usize {
+    thread_local! {
+        static ID: usize = std::thread::current()
+            .name()
+            .and_then(|name| name.strip_prefix("parallel-")?.parse().ok())
+            .unwrap_or(0);
+    }
+    ID.with(|&id| id)
 }
 
 /// `kind`'s layers on the `rows` rows of eight words at `data`, read first from `src` if given: position layer `k` is
@@ -1278,7 +1316,7 @@ pub fn on_coset_batch(src: &[K8], first: usize, e: usize, runs: bool) -> Vec<K8>
     assert!(size >= 8 && src.len().is_multiple_of(size));
     // SAFETY: both ways write every row first (the transform's first pass reads `src`; the fold's tasks cover every
     // row).
-    let mut out: Vec<K8> = unsafe { primitives::uninit_vec(size) };
+    let mut out: Vec<K8> = unsafe { primitives::assume_init_vec(primitives::uninit_vec(size)) };
     if size == src.len() {
         values_batch_from(src, &mut out, point(first), runs);
     } else {
@@ -1740,7 +1778,7 @@ pub fn zeros(len: usize) -> Vec<F64> {
 /// The caller writes every word before reading it.
 unsafe fn unwritten(len: usize) -> Vec<F64> {
     // SAFETY: the caller's.
-    unsafe { primitives::uninit_vec(len) }
+    unsafe { primitives::assume_init_vec(primitives::uninit_vec(len)) }
 }
 
 /// The weights folding a polynomial's novel coefficients (`len` blocks of `2^e`) onto the coset `ω_first + V_e`:

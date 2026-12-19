@@ -22,7 +22,7 @@ crates/leanvm/statement/src/layout.rs):
 - the heap's blocks are `heap.rs`'s, the unused blocks included, each an identity of degree < 2^r;
 - the bus's polynomial has degree 4 a tuple (one Schwartz-Zippel over E^5; 16 at pi1-rec3, alpha = (c, c^2, c^4,
   c^8)), with every table full (the counts are the prover's);
-- Flock on the Keccak-f block (crates/vendor/flock-42422001/src/keccak.rs, docs/leanvm/univariate/FLOCK.md):
+- Flock on the Keccak-f block (crates/leanvm/flock/src/keccak.rs, docs/leanvm/univariate/FLOCK.md):
   log_n = 17 + h_SHA3, a univariate skip of 3, seven fixed zerocheck coordinates then the drawn ones (at pi1-rec3 the
   squares of one), the lincheck's 11 rounds, the slices sent and the terminal computed from the block's structure (no
   matrix committed, no claim), the ring map in tower order (6/|E|, crates/leanvm/statement/src/ring_tower.rs);

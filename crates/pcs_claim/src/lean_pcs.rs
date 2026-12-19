@@ -1,8 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. leanPCS is leanVM's (https://github.com/leanEthereum/leanVM,
-// branch `lean-pcs-zk-for-free`, commit acec140949f5091c351501073caaa62d213a7ba6, crates/lean_pcs): its claim's bytes,
+// branch `lean-pcs-zk-for-free`, commit 5b22238c216171af076e8d52b4ec1fc41d806049, crates/lean_pcs): its claim's bytes,
 // its out-of-domain point, its seed and its tables are `lean_pcs_verifier`'s, taken as a dependency, whose `verify` is
 // the reference this module's openings are checked by; the commitment and the opening are this repository's prover
-// (the vendored `pcs`, leanVM `c445e3d5`'s WHIR with its lane tensors and low-memory paths) emitting leanPCS's bytes.
+// (`whir`, leanVM `c445e3d5`'s WHIR with its lane tensors and low-memory paths) emitting leanPCS's bytes.
 //! leanPCS: the PCS claim of leanVM's 160-bit plain PCS, its commitment and its opening.
 //!
 //! ```text
@@ -15,7 +15,7 @@
 //! bytes of `keccak256("leanPCS-ood" || 0x01 || n || root || j)`). An opening proves `f(point) = value` and
 //! `f(z) = ood` at one random combination: its transcript is seeded by `SHAKE256-320(PCS_claim)`
 //! (`lean_pcs_verifier::claim_seed`), whose first challenge `ε` makes the target `value + ε ood` and the weight
-//! `eq(point, ·) + ε eq(z, ·)`; then leanVM `acec1409`'s WHIR with leanPCS's query counts and fold grinds
+//! `eq(point, ·) + ε eq(z, ·)`; then leanVM `5b22238c`'s WHIR with leanPCS's query counts and fold grinds
 //! (`lean_pcs_verifier::config`: `287 / 288 / 289` first-level queries at `n = 24 / 26 / 28`), every verifier message
 //! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
@@ -32,9 +32,9 @@
 
 use std::sync::PoisonError;
 
-use pcs::merkle::Hash40;
-use primitives::transcript::ProverState;
-use pcs::whir::{
+use whir::merkle::Hash40;
+use fiat_shamir_prover::ProverState;
+use whir::whir::{
     LaneJob, ProverConfig, recursive_prover_with_lane_tensors_batch, recursive_prover_with_lane_tensors_owned,
 };
 use primitives::field::{F64, F192};
@@ -68,14 +68,6 @@ pub type Commitment = crate::Commitment;
 pub type Committed = crate::Committed;
 /// An opening's bytes, as `lean_pcs_verifier::verify` reads them.
 pub type Proof = Vec<u8>;
-
-fn to_e(x: F192) -> E {
-    E::new(x.c0, x.c1, x.c2)
-}
-
-fn of_e(x: E) -> F192 {
-    F192::new(x.c0, x.c1, x.c2)
-}
 
 /// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: a claim's frame payload, 320 bits from the EVM's
 /// one hash (`docs/membership/V5Z160.md` §4.3).
@@ -122,10 +114,10 @@ impl PcsClaim {
         lean_pcs_verifier::PcsClaim {
             commitment: lean_pcs_verifier::Commitment {
                 root: lean_pcs_verifier::Digest(self.root),
-                ood: to_e(self.ood),
+                ood: E::from(self.ood),
             },
-            point: self.point.iter().map(|&x| to_e(x)).collect(),
-            value: to_e(self.value),
+            point: self.point.iter().map(|&x| E::from(x)).collect(),
+            value: E::from(self.value),
         }
     }
 
@@ -134,9 +126,9 @@ impl PcsClaim {
         Self {
             n: claim.n() as u8,
             root: claim.commitment.root.0,
-            ood: of_e(claim.commitment.ood),
-            point: claim.point.iter().map(|&x| of_e(x)).collect(),
-            value: of_e(claim.value),
+            ood: claim.commitment.ood.into(),
+            point: claim.point.iter().map(|&x| x.into()).collect(),
+            value: claim.value.into(),
         }
     }
 
@@ -204,7 +196,7 @@ pub fn ood_point(n: usize, root: &Root) -> Vec<F192> {
     assert!((1..=crate::MAX_PCS_VARIABLES).contains(&n));
     lean_pcs_verifier::ood_point(n as u8, &lean_pcs_verifier::Digest(*root))
         .into_iter()
-        .map(of_e)
+        .map(F192::from)
         .collect()
 }
 
@@ -347,7 +339,7 @@ fn check_claim(commitment: &Commitment, claim: &PcsClaim) {
 }
 
 /// [`open`] of each of `claims`, all on `commitment` of `words`: each proof is the one [`open`] gives it alone, but
-/// the lane rounds of all of them read the words twice in all (`pcs::whir::recursive_prover_with_lane_tensors_batch`),
+/// the lane rounds of all of them read the words twice in all (`whir::whir::recursive_prover_with_lane_tensors_batch`),
 /// and the out-of-domain point's products with the lanes are the commitment's.
 pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], codeword: Codeword) -> Vec<Proof> {
     let n = commitment.n;
@@ -406,7 +398,7 @@ pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], c
 }
 
 /// [`open`] of `claim` on `commitment` of `words`, both given to own: the words and the level-0 tree are freed once
-/// the level-0 queries are answered (`pcs::whir::recursive_prover_with_lane_tensors_owned`). The same proof.
+/// the level-0 queries are answered (`whir::whir::recursive_prover_with_lane_tensors_owned`). The same proof.
 pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsClaim) -> Proof {
     check_claim(&commitment, claim);
     let crate::Commitment {

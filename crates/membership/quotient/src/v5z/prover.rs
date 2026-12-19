@@ -203,7 +203,7 @@ pub fn keep_codewords() -> bool {
 /// The words, in units of `n'`, of the prover's one large working allocation, which serves in turn `W`'s encoding
 /// buffer (one replica of its `2^(m+2)` words: `8n'`), the quotient's buffers (`h`'s coefficients `3n'`, `q`'s `6n'`,
 /// a half's values `5n'`) and `T`'s encoding buffer (its 28 whole lanes of `n'/2` words, its compact lanes `2^-9` of
-/// theirs: `pcs::ntt::CompactLanes`). Freed whole after `T`'s commitment, its memory serves the openings' large
+/// theirs: `whir::ntt::CompactLanes`). Freed whole after `T`'s commitment, its memory serves the openings' large
 /// buffers.
 const ARENA: usize = 15;
 
@@ -404,39 +404,46 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
     };
     let [h0, h1, h2] = hc;
     assert!([&h0, &h1, &h2].iter().all(|h| h.len() == np));
-    parallel::chunks_mut3(h0, h1, h2, 1 << 12, |chunk, h0, h1, h2| {
-        let base = chunk << 12;
-        let steps = h0.len() / 8;
-        let (mut dds, mut nums, mut prefix) = (
-            Vec::with_capacity(steps),
-            Vec::with_capacity(steps),
-            Vec::with_capacity(steps),
-        );
-        let mut acc = Ex8::splat(F192::ONE);
-        for st in 0..steps {
-            let i = base + 8 * st;
-            let y = Kx8::splat(point(i)) + points8;
-            let (su, sv) = (labels(i, 0), labels(i, 1));
-            let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]));
-            let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
-            let dd = du * dv;
-            nums.push(du.mul_k(v * (y + gamma8 + sv)) + dv.mul_k(u * (y + su)));
-            prefix.push(acc);
-            acc = acc * dd;
-            dds.push(dd);
-        }
-        let last = acc.to_array().map(|x| x.inv());
-        let mut inv = Ex8::from_limbs(std::array::from_fn(|l| {
-            Kx8::new(std::array::from_fn(|j| F64([last[j].c0, last[j].c1, last[j].c2][l])))
-        }));
-        for st in (0..steps).rev() {
-            let out = inv * prefix[st] * nums[st];
-            inv = inv * dds[st];
-            for (h, c) in [&mut h0[..], &mut h1[..], &mut h2[..]].into_iter().zip(out.limbs()) {
-                c.store_to(&mut h[8 * st..8 * st + 8]);
+    parallel::map_reduce_chunks_mut(
+        [h0, h1, h2],
+        [1 << 12; 3],
+        || (),
+        || (),
+        |(), (), chunk, [h0, h1, h2]| {
+            let base = chunk << 12;
+            let steps = h0.len() / 8;
+            let (mut dds, mut nums, mut prefix) = (
+                Vec::with_capacity(steps),
+                Vec::with_capacity(steps),
+                Vec::with_capacity(steps),
+            );
+            let mut acc = Ex8::splat(F192::ONE);
+            for st in 0..steps {
+                let i = base + 8 * st;
+                let y = Kx8::splat(point(i)) + points8;
+                let (su, sv) = (labels(i, 0), labels(i, 1));
+                let (u, v) = (Kx8::load(&u_vals[i..]), Kx8::load(&v_vals[i..]));
+                let (du, dv) = (pair8.at(y, su), pair8.at(y + gamma8, sv));
+                let dd = du * dv;
+                nums.push(du.mul_k(v * (y + gamma8 + sv)) + dv.mul_k(u * (y + su)));
+                prefix.push(acc);
+                acc = acc * dd;
+                dds.push(dd);
             }
-        }
-    });
+            let last = acc.to_array().map(|x| x.inv());
+            let mut inv = Ex8::from_limbs(std::array::from_fn(|l| {
+                Kx8::new(std::array::from_fn(|j| F64([last[j].c0, last[j].c1, last[j].c2][l])))
+            }));
+            for st in (0..steps).rev() {
+                let out = inv * prefix[st] * nums[st];
+                inv = inv * dds[st];
+                for (h, c) in [&mut h0[..], &mut h1[..], &mut h2[..]].into_iter().zip(out.limbs()) {
+                    c.store_to(&mut h[8 * st..8 * st + 8]);
+                }
+            }
+        },
+        |(), ()| (),
+    );
 }
 
 /// `q`'s coefficients (degree `< 2n'`, three limb columns of `n = 2n'` words) from its values on the quotient's

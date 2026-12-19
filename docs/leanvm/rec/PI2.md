@@ -375,7 +375,7 @@ at `Q = 2^64` (`RecCompose.pi2Bound`, `pi2Bound_le_bits`), the recursion 127.86;
   - every out-of-domain answer is an element: π1's two are elements of its stream, π2's two after their roots, the
     setups' constants;
   - every claim is a point of its commitment's whole stack (`n` its variables), its value the polynomial's there;
-  - **one PCS version** (1, leanPCS's): leanVM `acec1409`'s WHIR at rate `1/2` with leanPCS's tables, every opening
+  - **one PCS version** (1, leanPCS's): leanVM `7ded2a60`'s WHIR at rate `1/2` with leanPCS's tables, every opening
     one claim's (`pcs_claim::lean_pcs::open`, `verify_claim`); the stacks' leading lanes are committed alone (the
     commitment of the whole stack), the opening's rows whole leaves (`pcs_claim::lean_pcs::commit_words`).
 - **The mock frame** (`leanvm_statement::evm::machine::PcsFrame`) declares encoded claims; a measuring run declares any

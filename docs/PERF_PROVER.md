@@ -58,15 +58,15 @@ throughout but at a phase's start: the time is work, not waiting.
 
 Each in the file its header names; every one keeps the proofs.
 
-- **Out-of-domain answers in one pass** over every lane, unreduced `dot_base` products (`pcs::whir::dense_lane_inner_products`;
+- **Out-of-domain answers in one pass** over every lane, unreduced `dot_base` products (`whir::whir::dense_lane_inner_products`;
   `pcs_claim::evaluate_lanes`), and the lane products kept for the openings' first lane round
   (`pcs_claim::Commitment::ood_lanes`, `recursive_prover_with_lane_tensors_batch`'s `known`).
 - **Several openings on one commitment at once** (π2's `Q`: `pcs_claim::lean_pcs::open_batch`,
   `recursive_prover_with_lane_tensors_batch`): their lane rounds read the stack twice in all, not twice each.
-- **`eq` low weights never written out** (`pcs::whir::Low::Eq`): the product of two tables of `2^11`, exact.
+- **`eq` low weights never written out** (`whir::whir::Low::Eq`): the product of two tables of `2^11`, exact.
 - **Tables committed up to their last nonzero lane** (`pcs_claim::lean_pcs::commit`, `opening::commit`): the
   commitment and openings of the leading lanes are those of the whole stack.
-- **All-zero lanes skipped** in commitments, openings' re-encodes and lane rounds (`pcs::whir::commit_tree_skipping_in`,
+- **All-zero lanes skipped** in commitments, openings' re-encodes and lane rounds (`whir::whir::commit_tree_skipping_in`,
   `encoded_rows_skipping`, `lane_inner_products`, `collapse_lanes`,
   `dense_lane_inner_products_skipping`), and left out of kept codewords (`commit_skipping`, `KeptCodeword`,
   `AdditiveNttF64::encode_two_sweep_blocks_into`): π2's `Q` keeps 3 rather than 4 GiB.
@@ -87,17 +87,24 @@ Each in the file its header names; every one keeps the proofs.
 - **The quotient crate's transforms** (`quotient::ntt`, shared by the membership prover, π1 and π2): a row's own three
   layers eight rows at a time, transposed (`own_transposed`, `group_steps`); the row layers two at a time (`quads`,
   `tile_layers`): forward 7.66 → 6.34, inverse 10.3 → 5.9 cycles a vector of butterflies.
-- **AVX-512 Keccak-256** with its transposes in registers (`primitives/src/hash.rs`); affine dispatches, each worker
-  the same contiguous range every call (`parallel/src/lib.rs`); jemalloc's extents on transparent huge pages
-  (`crates/vendor/leanvm-c445e3d5/allocator`, `c445e3d5`'s `bench/src/allocator.rs` as a crate; leanVM `acec1409`'s `allocator`
-also puts jemalloc's metadata on huge pages, `metadata_thp:auto`: about 0.02 GB more peak memory, the same times).
+- **The batched SHAKE256-320** with its transposes in registers, continued from a zero prefix's state
+  (`whir/src/sponge.rs`, from `c445e3d5`'s `primitives/src/hash.rs`): leanVM's `keccak256` starts its batched SHAKE256
+  from the zero state only and is 5 to 7% slower on inputs of more than a block; the affine dispatch of the transforms,
+  each worker the same contiguous range every call (`quotient::ntt`'s `affine`, on leanVM's pool).
+- **leanVM's base crates** (2026-12-18): `c445e3d5`'s `primitives`, `parallel` and `allocator`, vendored with this
+  repository's speedups, are replaced by leanVM `7ded2a60`'s optimized `primitives` and `parallel`, `keccak256` and
+  `allocator` (jemalloc's extents and, there, its metadata on huge pages). The affine dispatches of the WHIR and π1
+  folds go with the vendored pool (their phases unchanged: π1's batching sumcheck 0.103 s, its openings 0.185 s). The
+  same proofs; on h3 (8 threads, medians of five interleaved `bench.sh` runs) the membership prover 1.035 → 1.030 s,
+  the pipeline 2.293 → 2.277 s, the peak memory unchanged (4.34 GiB, 15.77 → 15.78 GB); on h2 (AVX2, 8 P-cores) the
+  membership prover 2.576 → 2.297 s.
 
 ## Rejected
 
 Measured, no gain or a loss:
 
 - Keccak-f's round schedule: unrolled by two or 24, parities recomputed, two or four groups interleaved, states in L1.
-- The pcs NTT's deepest layers block by block in L1: faster on 8-lane tiles, slower on 64-lane ones.
+- The `whir` NTT's deepest layers block by block in L1: faster on 8-lane tiles, slower on 64-lane ones.
 - Other two-sweep tiles (`TWO_SWEEP_TILE_WORDS` `2^16`, `2^18`), first-sweep groups, gathered rows; the quotient
   crate's wide passes of 8 to 12 layers; its row layers two rows a step.
 - Keeping every table's codeword, or `H`'s for its two openings (membership, `f96a7938`): up to +5 GiB of peak for
@@ -119,7 +126,7 @@ fold grinds, [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §4):
 - **Keccak-f[1600], eight states a ZMM** (`primitives::hash`; SHAKE256-320 shares its rate): 100 cycles a permutation on one core (42-45 M/s).
   A round is 95 vector ALU operations; at the measured issue rates 26 cycles a round is the bound, against 33. The
   rest is θ's barrier and spills (25 lanes, 5 parities, 5 θ effects in 32 registers).
-- **The additive NTT's butterfly** (`pcs`, `quotient`): `vpclmulqdq` issues once every two cycles on Zen 5 at any
+- **The additive NTT's butterfly** (`whir`, `quotient`): `vpclmulqdq` issues once every two cycles on Zen 5 at any
   width, so eight butterflies cost at least 4 cycles; the radix-8 sweep takes 4.8 in L1, 5.3-7 from L2.
 
 The rest, each a few percent: π2's numerators on the extension coset (about 150 products a point, within 3x of
@@ -130,17 +137,19 @@ hashing with the next tile's layers.
 
 ## Tests
 
-- Differential tests of every low-memory and fast path against the dense prover: `pcs`'s
+- Differential tests of every low-memory and fast path against the dense prover: `whir`'s
   `src/whir/adversarial.rs` (the lean paths against the untouched `commit` and `recursive_prover_with_basis`,
   randomized shapes), `whir::tests::skipped_zero_lanes_encode_the_codeword`, `compact_lanes_commit_the_codeword`,
   `batched_openings_skip_zero_lanes`;
   `pcs_claim::lean_pcs::tests::zero_lanes_left_out_change_no_proof` (also opened once, owned: `open_owned`, `open_once`) and `pcs_claim`'s `tests/self_consistency.rs` (randomized
   stacks, zero-lane patterns and points: every proof the same alone or batched, kept, compact or encoded again; `wide`
   ignored); the membership proof's pinned digest.
-- Miri: `cargo +nightly miri test --target x86_64-unknown-linux-gnu -p pcs --lib miri_` and `-p quotient --lib
-  miri_` (`MIRIFLAGS=-Zmiri-ignore-leaks`) run `miri_batched_openings`, `miri_compact_codeword`,
-  `miri_fused_layers_are_the_domains` and `pcs`'s earlier `miri_` tests clean, on the portable lanes (the AVX-512
-  paths are not Miri's; under Miri `primitives::stream`'s non-temporal stores are ordinary copies). The in-place NTT
-  encodes are free of the aliasing bug Miri flags in leanVM's (`additive_ntt_f64.rs`).
+- Miri: `cargo +nightly miri test --target x86_64-unknown-linux-gnu -p whir --lib miri_` and `-p quotient --lib
+  miri_` (`MIRIFLAGS=-Zmiri-ignore-leaks`) ran `miri_batched_openings`, `miri_compact_codeword`,
+  `miri_fused_layers_are_the_domains` and `whir`'s earlier `miri_` tests clean on the vendored `primitives`, whose
+  `stream` fell back to ordinary copies under Miri. leanVM's `primitives` (a git dependency since 2026-12-18) has no
+  such fallback: its `Stream` runs inline assembly, on which Miri aborts, so these runs need leanVM's `stream.rs` to
+  gain a `cfg(not(miri))` fallback (a leanVM change, not made). The in-place NTT encodes are free of the aliasing bug
+  Miri flags in leanVM's (`additive_ntt_f64.rs`).
 - The workspace's tests also run with `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true
   CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`.

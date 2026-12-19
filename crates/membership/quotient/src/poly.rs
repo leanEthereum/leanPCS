@@ -139,29 +139,37 @@ pub(crate) fn evaluate_interleaved(coeffs: &[F64], step: usize, digits: &[F192])
 pub(crate) fn add_mixed(q: [&mut [F64]; 3], terms: &[(F192, &[F64])]) {
     let [q0, q1, q2] = q;
     let len = q0.len();
+    assert!(q1.len() == len && q2.len() == len, "three limb columns of one length");
     assert!(len.is_multiple_of(8) && terms.iter().all(|(_, f)| f.len() >= len));
     let terms: Vec<(ESplat, &[F64])> = terms.iter().map(|&(c, f)| (ESplat::new(c), f)).collect();
     const RUN: usize = 1 << 12;
-    parallel::chunks_mut3(q0, q1, q2, RUN, |chunk, q0, q1, q2| {
-        let base = chunk * RUN;
-        for s in (0..q0.len()).step_by(8) {
-            let mut acc = MixedSum::default();
-            for (c, f) in &terms {
-                acc.add(c, Kx8::load(&f[base + s..]));
+    parallel::map_reduce_chunks_mut(
+        [q0, q1, q2],
+        [RUN; 3],
+        || (),
+        || (),
+        |(), (), chunk, [q0, q1, q2]| {
+            let base = chunk * RUN;
+            for s in (0..q0.len()).step_by(8) {
+                let mut acc = MixedSum::default();
+                for (c, f) in &terms {
+                    acc.add(c, Kx8::load(&f[base + s..]));
+                }
+                for (q, l) in [&mut q0[..], &mut q1[..], &mut q2[..]]
+                    .into_iter()
+                    .zip(acc.reduce().limbs())
+                {
+                    (Kx8::load(&q[s..]) + l).store_to(&mut q[s..]);
+                }
             }
-            for (q, l) in [&mut q0[..], &mut q1[..], &mut q2[..]]
-                .into_iter()
-                .zip(acc.reduce().limbs())
-            {
-                (Kx8::load(&q[s..]) + l).store_to(&mut q[s..]);
-            }
-        }
-    });
+        },
+        |(), ()| (),
+    );
 }
 
 #[cfg(test)]
 mod tests {
-    use primitives::test_rng::Rng;
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     use super::*;
     use crate::opening;
@@ -178,7 +186,7 @@ mod tests {
     /// remainder is the polynomial's value at 0; and `X_n / x = Σ_(j < n) X_j`.
     #[test]
     fn products_by_x_in_the_novel_basis() {
-        let mut rng = Rng::new(0xD1);
+        let mut rng = StdRng::seed_from_u64(0xD1);
         for k in [1, 2, 3, 6, 11] {
             let len = 1usize << k;
             let mut f: Vec<F64> = (0..len).map(|_| F64(rng.next_u64())).collect();
@@ -207,7 +215,7 @@ mod tests {
     /// the interleaved evaluation of the witness's row polynomials, and the claim on it, are the whole table's.
     #[test]
     fn a_trimmed_witness_table_evaluates_as_the_whole() {
-        let mut rng = Rng::new(0x7E1);
+        let mut rng = StdRng::seed_from_u64(0x7E1);
         let m = 16;
         let n = 1usize << m;
         let mut table: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();

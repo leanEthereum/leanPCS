@@ -9,7 +9,51 @@ leanVM, or ours, and gives the order of work that keeps the proof bytes, the gas
 **Marks.** *[measured]*: shown by a build, a test or a timing on h4. *[read]*: read in the code, both sides where two
 are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines of `.rs` files (code, comments, tests).
 
+## 0. Done (2026-12-18 and 19)
+
+- **leanVM at `5b22238c`** (2026-12-19; `lean-pcs-zk-for-free` with `main`'s one prover tree, L1 to L5 and
+  `open_many`): `primitives`, `parallel`, `fiat_shamir_prover` from `crates/prover/*`, no Cargo renames; `whir`'s
+  local SHAKE256-320 sponge (`src/sponge.rs`, about 680 lines) replaced by `keccak256`'s batched SHAKE256 from a state
+  (L2), the `F192` and `verifier::E` conversions and `lean_pcs_verifier`'s elements' bytes used (L4); `Chunks` (L3)
+  has no local copy to replace. The same proofs; h3, medians of five interleaved runs: membership 1.033 → 1.038 s,
+  pipeline 2.280 → 2.289 s, the same peaks (4.34 GiB, 15.8 GB). `LEANVM_NUM_THREADS` is read by
+  `pcs_claim::threads_from_env` (leanVM's pool sizes itself from the allowed cores).
+- **`lean_pcs_prover` for every commitment and opening, measured** (2026-12-19, commit "pcs_claim on
+  lean_pcs_prover"): the same proofs (every pin), but slower and heavier, so `crates/whir` stays. h3 (8 cores of an
+  EPYC 9355P), medians of five interleaved runs, ours → `lean_pcs_prover`:
+
+  | | ours (`crates/whir`) | `lean_pcs_prover` | with its global low-memory switch and `Q` moved in |
+  |---|---:|---:|---:|
+  | membership | 1.042 s (reduction 0.554, openings 0.475), 4.34 GiB | 1.131 s (0.733, 0.387), 10.01 GiB | 1.140 s, 7.23 GiB |
+  | pipeline | 2.291 s (π2 0.714 + openings 0.534), 15.79 GB | 2.485 s (0.844 + 0.581), 20.04 GB | 2.452 s, 18.02 GB |
+  | membership on h2 (AVX2) | 2.272 s, 4.34 GiB | 2.098 s, 10.02 GiB | 2.175 s, 7.24 GiB |
+
+  The gaps: `T`'s commitment +0.15 s, its 36 sparse partner lanes encoded densely (the same without a kept codeword:
+  L8); `W`'s and `T`'s codewords kept (1 and 4 GiB) where ours keeps none, which the openings repay (−0.09 s) but the
+  memory does not, and `W`'s words held through the proof (0.5 GiB) where ours makes them again; π2's `Q` copied for
+  the prover's reads after its commitment (2.1 GB, no `Committed::words`), its four zero slots encoded, its two
+  openings two passes. With L8, a per-commitment choice of the kept codeword and `Committed::words`, the import
+  would be measured again.
+
+- **Pins** (§10, step 0): the real `2^22` membership proof and its index commitment
+  (`v5z::tests::completeness_on_membership`, ignored), π2's proof, contract bytecode and gas at 128 signatures
+  (`pi2_real::real_end_to_end`), beside `REFERENCE_PRINTS`, the vectors and `v5z_bytecode_is_pinned`.
+- **The base crates are leanVM's** (§3.1, §5 step 2, without L2 to L4): `primitives`, `parallel` and `allocator`
+  are `7ded2a60`'s `experimental_primitives`, `experimental_parallel` and `allocator`, `keccak256` through
+  `primitives::hash`. The call sites are ported (`uninit_vec`'s `MaybeUninit`, `Stream`, `map_reduce_chunks_mut`,
+  `StdRng` in the tests); what leanVM lacks is local: the batched SHAKE256-320 from a state (`whir/src/sponge.rs`,
+  about 680 lines with its backends and tests; L2 would remove it) and the transforms' affine dispatch
+  (`quotient::ntt`, about 45 lines; L7). The WHIR and π1 folds' affine dispatches are dropped: no measurable effect.
+  The same proofs; h3: membership 1.035 → 1.030 s, pipeline 2.293 → 2.277 s; h2 (AVX2): membership 2.576 → 2.297 s.
+- **No `vendor/`** (§9): `crates/whir` (package `whir`, the former `pcs`), `crates/leanvm/flock`.
+- **Deletions** (§10, step 1, partly): the unused dependencies (`whir` in `quotient`, `leanvm_univariate`,
+  `leanvm_rec`; `serde`, `bincode`, `tikv-jemallocator`, `tracing-forest`), `whir`'s `Low::Table` (built only by
+  tests). Not done: Flock's skip-6 code (D2), `whir_config`'s test-only parts (the tests' small configurations need
+  them), the dead and test-only items of §3.5 to §3.7.
+
 ## 1. Summary
+
+§1 to §13 describe the tree at `e0524670` (the vendored crates, leanVM pinned at `acec1409`); §0 is the current state.
 
 - **Today: 68,335 lines** in 13 crates: 52,634 of code, of which 16,304 are tests, benches and examples; 11,329 of
   comments. 23.9K of it is under `crates/vendor/`.

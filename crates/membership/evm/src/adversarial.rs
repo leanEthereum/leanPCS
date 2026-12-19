@@ -12,12 +12,12 @@ use std::collections::BTreeMap;
 use evm_link::machine::{Chain, FIELD_MUL_GAS, Frame, Outcome, PcsFrame};
 use evm_link::op::{DEP_VERIFY_FRAME_MODE, FIELD_MUL};
 use primitives::field::F192;
-use primitives::test_rng::Rng;
 use quotient::opening::Commitment;
 use quotient::scalar::VerifyError;
 use quotient::statement::Statement;
 use quotient::transcript::{Proof, TranscriptError, halves_root, root_halves};
 use quotient::v5z::verifier::{stream, verify};
+use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
 use crate::v5z::{
@@ -35,20 +35,20 @@ fn parse(data: &[u8]) -> (Statement, Proof) {
     crate::v5z::parse(&data[..ARGS_LEN])
 }
 
-fn random_index(rng: &mut Rng) -> Commitment {
+fn random_index(rng: &mut StdRng) -> Commitment {
     Commitment {
         root: random_bytes(rng),
-        ood: rng.ext(),
+        ood: rng.random::<F192>(),
     }
 }
 
-fn random_bytes<const N: usize>(rng: &mut Rng) -> [u8; N] {
-    std::array::from_fn(|_| rng.next_u8())
+fn random_bytes<const N: usize>(rng: &mut StdRng) -> [u8; N] {
+    std::array::from_fn(|_| rng.random::<u8>())
 }
 
 /// Random arguments, and the frame [`PCS_FRAME`].
-fn random_calldata(rng: &mut Rng) -> Vec<u8> {
-    (0..ARGS_LEN).map(|_| rng.next_u8()).chain([PCS_FRAME]).collect()
+fn random_calldata(rng: &mut StdRng) -> Vec<u8> {
+    (0..ARGS_LEN).map(|_| rng.random::<u8>()).chain([PCS_FRAME]).collect()
 }
 
 /// Where the scalar `next_u` sits in calldata: after the statement, the two roots and the stream's other scalars before
@@ -59,7 +59,7 @@ const NEXT_U_AT: usize = crate::codegen::SCALARS + 24 * (stream::NEXT - 4);
 /// prover controls through `next_u`, sent after `s` (`D_u D_v(s)` is affine in it; `α`, `s` and so `ζ` are drawn
 /// before it). Random calldata, its `next_u` solved for from the copy claim's last two coordinates (`ζ/(1 + ζ)` and
 /// `κ = D_u D_v/(ζ + D_u D_v)`) at two values of it.
-fn degenerate(index: &Commitment, log_rows: usize, rng: &mut Rng) -> Vec<u8> {
+fn degenerate(index: &Commitment, log_rows: usize, rng: &mut StdRng) -> Vec<u8> {
     let (statement, proof) = parse(&random_calldata(rng));
     let at = |next_u: F192| {
         let mut stream = proof.stream.clone();
@@ -150,11 +150,11 @@ fn codes(index: &Commitment, log_rows: usize) -> (Deployed, Deployed) {
 /// Random calldata, at every size of circuit the block knows, with random and extreme index roots.
 #[test]
 fn random_calldata_agrees() {
-    let mut rng = Rng::new(0xADD);
+    let mut rng = StdRng::seed_from_u64(0xADD);
     for log_rows in LOG_ROWS {
-        let extreme = |byte: u8, rng: &mut Rng| Commitment {
+        let extreme = |byte: u8, rng: &mut StdRng| Commitment {
             root: [byte; 40],
-            ood: if byte == 0 { F192::ZERO } else { rng.ext() },
+            ood: if byte == 0 { F192::ZERO } else { rng.random::<F192>() },
         };
         for index in [extreme(0, &mut rng), extreme(0xff, &mut rng), random_index(&mut rng)] {
             let codes = codes(&index, log_rows);
@@ -181,7 +181,7 @@ fn random_calldata_agrees() {
 /// index reverts (the transaction has no such frame).
 #[test]
 fn bit_flips_agree() {
-    let mut rng = Rng::new(0xF11);
+    let mut rng = StdRng::seed_from_u64(0xF11);
     for log_rows in [*LOG_ROWS.start(), *LOG_ROWS.end()] {
         let index = random_index(&mut rng);
         let codes = codes(&index, log_rows);
@@ -207,7 +207,7 @@ fn bit_flips_agree() {
 /// `POP`), every other test of the crate passes.
 #[test]
 fn degenerate_proofs_revert() {
-    let mut rng = Rng::new(0xDE6);
+    let mut rng = StdRng::seed_from_u64(0xDE6);
     for log_rows in [*LOG_ROWS.start(), 20, *LOG_ROWS.end()] {
         let index = random_index(&mut rng);
         let codes = codes(&index, log_rows);
@@ -238,7 +238,7 @@ fn degenerate_proofs_revert() {
 /// right length.
 #[test]
 fn other_lengths_revert() {
-    let mut rng = Rng::new(0x1E2);
+    let mut rng = StdRng::seed_from_u64(0x1E2);
     let index = random_index(&mut rng);
     let codes = codes(&index, 22);
     let full = random_calldata(&mut rng);
@@ -260,7 +260,7 @@ fn other_lengths_revert() {
 /// to one.
 #[test]
 fn root_words_are_the_calldata_words() {
-    let mut rng = Rng::new(0x5007);
+    let mut rng = StdRng::seed_from_u64(0x5007);
     for _ in 0..1000 {
         let data = random_calldata(&mut rng);
         let (_, proof) = parse(&data);
@@ -278,7 +278,7 @@ fn root_words_are_the_calldata_words() {
 /// second scalar (its last 24 bytes) and a proof scalar keep their third limb.
 #[test]
 fn calldata_of_a_proof_that_is_not_a_root() {
-    let mut rng = Rng::new(0x2007);
+    let mut rng = StdRng::seed_from_u64(0x2007);
     let index = random_index(&mut rng);
     let data = random_calldata(&mut rng);
     let (statement, proof) = parse(&data);
@@ -309,7 +309,7 @@ fn calldata_of_a_proof_that_is_not_a_root() {
 /// revert.
 #[test]
 fn only_a_frame_of_pcs_claims_passes() {
-    let mut rng = Rng::new(0x0DA7A);
+    let mut rng = StdRng::seed_from_u64(0x0DA7A);
     let index = random_index(&mut rng);
     let deployed = deploy(&contract(22), &index);
     let data = random_calldata(&mut rng);
@@ -355,7 +355,7 @@ fn only_a_frame_of_pcs_claims_passes() {
 /// wiring table's is against the commitment in storage.
 #[test]
 fn claims_are_the_rust_openings() {
-    let mut rng = Rng::new(0x1A9);
+    let mut rng = StdRng::seed_from_u64(0x1A9);
     for log_rows in LOG_ROWS {
         let index = random_index(&mut rng);
         let deployed = deploy(&contract(log_rows), &index);
@@ -567,7 +567,7 @@ fn boundaries(code: &[u8]) -> Vec<bool> {
 /// `cargo test --release -p evm -- --nocapture gas_by_opcode`.
 #[test]
 fn gas_by_opcode() {
-    let mut rng = Rng::new(0x6A5);
+    let mut rng = StdRng::seed_from_u64(0x6A5);
     for log_rows in LOG_ROWS {
         let index = random_index(&mut rng);
         let returning = claims_contract(log_rows);

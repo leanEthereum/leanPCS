@@ -34,7 +34,7 @@ version 1), not the deployed code, which opens with leanPCS since 2026-12-18 and
 **The Lean states both lines on the previous PCS.** Every theorem here is about the protocols over PCS claim
 version 1 (leanVM `c445e3d5`'s WHIR at 128 bits, the level of mumbai's proofs; Keccak-256 trees, 32-byte roots,
 `keccak256` frame payloads; v5z's calldata 321 bytes, `T`'s masks at `r = 8`). Since 2026-12-18 the Rust opens every
-claim with **leanPCS** (leanVM `acec1409`: 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320`
+claim with **leanPCS** (leanVM `7ded2a60`: 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320`
 payloads; [`docs/membership/V5Z160.md`](../docs/membership/V5Z160.md) §9,
 [`docs/leanvm/rec/LEANPCS.md`](../docs/leanvm/rec/LEANPCS.md)), and version 1's Rust is removed. So, until the Lean is
 adapted:

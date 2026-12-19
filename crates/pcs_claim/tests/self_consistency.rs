@@ -10,27 +10,27 @@
 use pcs_claim::lean_pcs::*;
 use pcs_claim::{Codeword, LANE_FOLD};
 use primitives::field::{F64, F192};
-use primitives::test_rng::Rng;
+use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
-fn bit(rng: &mut Rng) -> F192 {
+fn bit(rng: &mut StdRng) -> F192 {
     if rng.next_u64() & 1 == 1 { F192::ONE } else { F192::ZERO }
 }
 
 /// A point of `n` coordinates: random, boolean everywhere, boolean inside a lane, or boolean in the lane's index.
-fn point(rng: &mut Rng, n: usize, kind: u64) -> Vec<F192> {
+fn point(rng: &mut StdRng, n: usize, kind: u64) -> Vec<F192> {
     (0..n)
         .map(|j| match kind {
-            0 => rng.ext(),
+            0 => rng.random::<F192>(),
             1 => bit(rng),
             2 if j < n - LANE_FOLD => bit(rng),
             3 if j >= n - LANE_FOLD => bit(rng),
-            _ => rng.ext(),
+            _ => rng.random::<F192>(),
         })
         .collect()
 }
 
 /// A stack of `n_lanes` whole lanes of `2^(n - 6)` words, some of them all zero by `pattern`.
-fn stack(rng: &mut Rng, n: usize, n_lanes: usize, pattern: u64) -> Vec<F64> {
+fn stack(rng: &mut StdRng, n: usize, n_lanes: usize, pattern: u64) -> Vec<F64> {
     let lane = 1usize << (n - LANE_FOLD);
     let mut words: Vec<F64> = (0..n_lanes * lane).map(|_| F64(rng.next_u64())).collect();
     for l in 0..n_lanes {
@@ -58,7 +58,7 @@ fn stack(rng: &mut Rng, n: usize, n_lanes: usize, pattern: u64) -> Vec<F64> {
 }
 
 fn run(seed: u64, cases: usize, min_n: usize, max_n: usize) {
-    let mut rng = Rng::new(seed);
+    let mut rng = StdRng::seed_from_u64(seed);
     for case in 0..cases {
         let n = min_n + rng.next_u64() as usize % (max_n - min_n + 1);
         let n_lanes = match rng.next_u64() % 6 {

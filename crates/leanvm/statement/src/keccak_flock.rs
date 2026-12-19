@@ -1,5 +1,5 @@
 // Part of this repository (new here, not from leanVM). The verifier's walk of the Keccak-f[1600] Flock block of
-// `crates/vendor/flock-42422001/src/keccak.rs` (docs/leanvm/univariate/FLOCK.md, "The block", "The ports"), on a generic `Scalar`, and the block's
+// `crates/leanvm/flock/src/keccak.rs` (docs/leanvm/univariate/FLOCK.md, "The block", "The ports"), on a generic `Scalar`, and the block's
 // structured lincheck terminal (M3). MIT OR Apache-2.0; see AGENTS.md.
 //! The Keccak-f block's lincheck terminal, two ways:
 //!

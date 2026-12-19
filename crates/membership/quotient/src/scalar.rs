@@ -118,14 +118,16 @@ pub fn extension() -> ([F192; 2], F192) {
 
 #[cfg(test)]
 mod tests {
+    use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
+
     use super::*;
 
     /// [`inverse`] is the field's inverse.
     #[test]
     fn inverse_is_the_fields() {
-        let mut rng = primitives::test_rng::Rng::new(0x1A5);
+        let mut rng = StdRng::seed_from_u64(0x1A5);
         for _ in 0..100 {
-            let x: F192 = rng.ext();
+            let x: F192 = rng.random::<F192>();
             if x != F192::ZERO {
                 assert_eq!(inverse(x), x.inv());
             }

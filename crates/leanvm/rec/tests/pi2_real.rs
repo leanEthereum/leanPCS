@@ -408,4 +408,29 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         block.len(),
         with.total
     );
+    // The deployed reference, pinned: π2's proof (its stream, roots and openings), its contract's code (the Keccak-256
+    // of the bytecode, which binds π2's setup commitment) and its gas, so that a change to how the provers or the
+    // compiler compute cannot change a byte of what is proved or deployed.
+    if name == "keccak128_rec4" && max_positions.is_none() {
+        let code = contract::compile_verifier(&inst, &recorded, false).code;
+        println!("pi2 bytecode keccak {} ({} B)", hex(&primitives::hash::hash(&code)), code.len());
+        assert_eq!(
+            [
+                hex(&primitives::hash::hash(&stream)),
+                hex(&roots[0]),
+                hex(&roots[1]),
+                hex(&primitives::hash::hash(&openings.proofs.concat())),
+                hex(&primitives::hash::hash(&code)),
+            ],
+            [
+                "d243bd3ead80fd462427ba042d12e1ab6dfd149d3d7cf6cb68316cdc4baa2224",
+                "45d33c65709996fadbd5d6d7353142715fa85dffe54246fc2ac5804fae8c4191183a0185aac288f1",
+                "b21b1f615f2353f10c696f6d85e72ea28e5ad68ed6bec9528083bcaea177251dd4b46b0c696d5d85",
+                "68af3fe79c01d00141c893e3dfbc4f01c1691e143021a6b88e41bd158b334b7e",
+                "6666e535af2ae89bfb62b80fec94b4ec78f030f61b0806d3399371f6e8ef7783",
+            ],
+            "π2's proof and contract at the reference"
+        );
+        assert_eq!((execution, alone.total, with.total), (34_345, 43_809, 67_936), "π2's gas at the reference");
+    }
 }

@@ -60,8 +60,8 @@ mod tests {
     use crate::lean_pcs::{commit, first_level_queries, ood_point, open, seed, verify_claim};
     use crate::{Codeword, LANE_FOLD, LOG_INV_RATE, evaluate};
     use leanvm_verifier as verifier;
-    use pcs::whir::{build_eq_table_ext, eq_bits};
-    use primitives::test_rng::Rng;
+    use whir::whir::{build_eq_table_ext, eq_bits};
+    use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     // ---------------------------------------------------------------------------------------------------------
     // Small fields and linear algebra.
@@ -349,10 +349,6 @@ mod tests {
         out
     }
 
-    fn e_of(x: verifier::E) -> F192 {
-        F192::new(x.c0, x.c1, x.c2)
-    }
-
     /// leanVM's query sampling (`verifier::whir::sample_queries`).
     fn sample_queries(tr: &mut verifier::Transcript<'_>, block_length: u64, count: usize) -> Vec<u64> {
         let depth = block_length.trailing_zeros() as usize;
@@ -373,7 +369,7 @@ mod tests {
     /// The tests' table: `2^20` words, room at leanPCS's `|Q| ≈ 287` for the constructions' high parts.
     const N: usize = 20;
 
-    fn random_k(rng: &mut Rng) -> F64 {
+    fn random_k(rng: &mut StdRng) -> F64 {
         F64(rng.next_u64())
     }
 
@@ -384,10 +380,10 @@ mod tests {
     /// verifies, and the verifier's replay shows section 1's rows (`L_s(y_π)`) and round polynomials.
     #[test]
     fn a_plain_opening_shows_section_1s_view() {
-        let mut rng = Rng::new(1);
+        let mut rng = StdRng::seed_from_u64(1);
         let data: Vec<F64> = (0..1 << (N - 2)).map(|_| random_k(&mut rng)).collect();
         let table = embed(&data, || random_k(&mut rng));
-        let p = rng.ext_vec(N - 2);
+        let p = (0..N - 2).map(|_| rng.random()).collect::<Vec<F192>>();
         let point = embed_point(&p);
         assert_eq!(
             evaluate(&table, &point),
@@ -409,9 +405,9 @@ mod tests {
             verifier::Digest(d)
         });
         let mut tr = verifier::Transcript::new(&proof, iv, public_input, true);
-        let epsilon = e_of(tr.sample());
+        let epsilon = F192::from(tr.sample());
         let target = claim.value + epsilon * claim.ood;
-        let to_v = |x: F192| verifier::E::new(x.c0, x.c1, x.c2);
+        let to_v = verifier::E::from;
         let fold_bits = crate::lean_pcs::config(N).fold_grinding_bits[0];
         let mut polys = Vec::new();
         let mut alpha = Vec::new();
@@ -420,7 +416,7 @@ mod tests {
             let poly = tr.sumcheck_round_poly(3, running, None).unwrap();
             tr.grind_check(fold_bits).unwrap();
             let a = tr.sample();
-            alpha.push(e_of(a));
+            alpha.push(F192::from(a));
             running = poly.iter().rev().fold(verifier::E::new(0, 0, 0), |acc, &c| acc * a + c);
             polys.push(poly);
         }
@@ -461,7 +457,7 @@ mod tests {
         let z = ood_point(N, &claim.root);
         let ours = level0_rounds(&table, N, &[(F192::ONE, &point), (epsilon, &z)], &alpha);
         for (i, (mine, theirs)) in ours.iter().zip(&polys).enumerate() {
-            let theirs: Vec<F192> = theirs.iter().map(|&x| e_of(x)).collect();
+            let theirs: Vec<F192> = theirs.iter().map(|&x| F192::from(x)).collect();
             assert_eq!(mine.to_vec(), theirs, "round {}", i + 1);
         }
     }
@@ -712,9 +708,9 @@ mod tests {
         t
     }
 
-    fn coins(rng: &mut Rng, n: usize, q: usize, m: usize) -> Coins {
+    fn coins(rng: &mut StdRng, n: usize, q: usize, m: usize) -> Coins {
         let d = in_lane(n);
-        let p = rng.ext_vec(n - 2);
+        let p = (0..n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
         let mut queries = Vec::new();
         while queries.len() < q {
             let pi = (rng.next_u64() as usize) & ((1 << (d + 1)) - 1);
@@ -722,9 +718,11 @@ mod tests {
                 queries.push(pi);
             }
         }
-        let z = (0..m).map(|_| rng.ext_vec(n)).collect();
+        let z = (0..m)
+            .map(|_| (0..n).map(|_| rng.random()).collect::<Vec<F192>>())
+            .collect();
         Coins {
-            alpha: rng.ext_vec(LANE_FOLD),
+            alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
             z,
             point: embed_point(&p),
             queries,
@@ -733,7 +731,7 @@ mod tests {
     }
 
     /// Random data with `δ(p) = 0` (three words fixed to cancel its value at `p`).
-    fn null_difference(rng: &mut Rng, n: usize, p_data: &[F192]) -> Vec<F64> {
+    fn null_difference(rng: &mut StdRng, n: usize, p_data: &[F192]) -> Vec<F64> {
         let mut delta: Vec<F64> = (0..1 << (n - 2)).map(|_| random_k(rng)).collect();
         let eq = build_eq_table_ext(p_data);
         let (idx, kb) = k_basis(&eq[..64]);
@@ -765,7 +763,7 @@ mod tests {
         let q = first_level_queries(n);
         let d = in_lane(n);
         for &(seed, m) in cases {
-            let mut rng = Rng::new(seed);
+            let mut rng = StdRng::seed_from_u64(seed);
             let c = coins(&mut rng, n, q, m);
             let p_data: Vec<F192> = [&c.point[..d - 1], &c.point[d + 1..]].concat();
             let delta = null_difference(&mut rng, n, &p_data);
@@ -782,7 +780,7 @@ mod tests {
                 assert_eq!(f1, F192::ZERO, "f_1 at {x}");
             }
             // The rows at the queries, by the PCS's encoding.
-            let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+            let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
             assert!(
                 rows.iter().flatten().all(|&w| w == F64::ZERO),
                 "every opened row is zero"
@@ -805,17 +803,17 @@ mod tests {
     /// different values there, whatever the masks.
     #[test]
     fn without_partner_lanes_round_1_leaks() {
-        let mut rng = Rng::new(7);
+        let mut rng = StdRng::seed_from_u64(7);
         let n = N;
         let d = in_lane(n);
         let half = 1usize << (d - 1);
-        let mut point = rng.ext_vec(n);
+        let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
         point[d - 1] = F192::ONE;
-        let z = rng.ext_vec(n);
-        let alpha = rng.ext_vec(LANE_FOLD);
-        let lambda = rng.ext();
+        let z = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
+        let alpha = (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>();
+        let lambda = rng.random::<F192>();
         // Data (2^(n-1) words) at h = 1 of every lane; masks at h = 0.
-        let place = |data: &[F64], rng: &mut Rng| -> Vec<F64> {
+        let place = |data: &[F64], rng: &mut StdRng| -> Vec<F64> {
             let mut t: Vec<F64> = (0..1usize << n).map(|_| random_k(rng)).collect();
             for (j, &w) in data.iter().enumerate() {
                 t[(j & (half - 1)) | half | ((j >> (d - 1)) << d)] = w;
@@ -947,7 +945,7 @@ mod tests {
     /// last lane), checked against [`novel_eval`] at the first query. (The orientation is not inferred from the rows:
     /// rows the construction made zero read the same either way.)
     fn lane_rows(t: &[F64], n: usize, queries: &[usize], sub: &Subspace) -> Vec<Vec<F64>> {
-        let rows = pcs::whir::encoded_rows(t, n, LANE_FOLD, LOG_INV_RATE, queries);
+        let rows = whir::whir::encoded_rows(t, n, LANE_FOLD, LOG_INV_RATE, queries);
         let w = sub.at(F64(queries[0] as u64));
         for u in [3usize, 60] {
             assert_eq!(rows[0][63 - u], novel_eval(lane(t, n, u), &w), "encoded_rows: lane {u} at index {}", 63 - u);
@@ -1333,8 +1331,8 @@ mod tests {
         let q = first_level_queries(n);
         let d = in_lane(n);
         for &(seed, m) in cases {
-            let mut rng = Rng::new(seed);
-            let mut point = rng.ext_vec(n);
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
             point[d - 2..d + 1].copy_from_slice(&fixed);
             let mut queries = Vec::new();
             while queries.len() < q {
@@ -1344,8 +1342,10 @@ mod tests {
                 }
             }
             let c = KCoins {
-                alpha: rng.ext_vec(LANE_FOLD),
-                z: (0..m).map(|_| rng.ext_vec(n)).collect(),
+                alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
+                z: (0..m)
+                    .map(|_| (0..n).map(|_| rng.random()).collect::<Vec<F192>>())
+                    .collect(),
                 point,
                 queries,
                 moved: None,
@@ -1402,7 +1402,7 @@ mod tests {
                 assert_eq!(f1, F192::ZERO, "f_1 at {x}");
             }
             // The rows at the queries, by the PCS's encoding.
-            let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+            let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
             assert!(
                 rows.iter().flatten().all(|&w| w == F64::ZERO),
                 "every opened row is zero"
@@ -1473,12 +1473,12 @@ mod tests {
         check_kernel_cancellation_at(21, &[(905, 1), (908, 2)], partner_constants(), &[0, 1, 2]);
     }
 
-    use pcs::transcript::{Hash40, Shake320, WhirTranscript};
-    use pcs::whir::{LaneJob, recursive_prover_with_lane_tensors_batch};
+    use whir::transcript::{Hash40, Shake320, WhirTranscript};
+    use whir::whir::{LaneJob, recursive_prover_with_lane_tensors_batch};
 
     /// A transcript whose challenges do not depend on the messages: it records everything the prover writes.
     struct Mock {
-        rng: Rng,
+        rng: StdRng,
         samples: Vec<F192>,
         scalars: Vec<F192>,
         roots: Vec<Hash40>,
@@ -1492,7 +1492,7 @@ mod tests {
     impl Mock {
         fn new(seed: u64) -> Self {
             Self {
-                rng: Rng::new(seed),
+                rng: StdRng::seed_from_u64(seed),
                 samples: vec![],
                 scalars: vec![],
                 roots: vec![],
@@ -1506,7 +1506,7 @@ mod tests {
     impl WhirTranscript for Mock {
         type Tree = Shake320;
         fn sample(&mut self) -> F192 {
-            let x = self.rng.ext();
+            let x = self.rng.random::<F192>();
             self.samples.push(x);
             self.order.push(b's');
             x
@@ -1619,13 +1619,13 @@ mod tests {
     #[test]
     fn the_whole_opening_of_w_is_the_same_but_for_level_0_siblings() {
         let n = N;
-        let mut rng = Rng::new(0xE2E);
-        let p = rng.ext_vec(n - 2);
+        let mut rng = StdRng::seed_from_u64(0xE2E);
+        let p = (0..n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
         let point = embed_point(&p);
-        let z = rng.ext_vec(n);
-        let eps = rng.ext();
+        let z = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
+        let eps = rng.random::<F192>();
         let data: Vec<F64> = (0..1 << (n - 2)).map(|_| random_k(&mut rng)).collect();
-        let mut mask_rng = Rng::new(0xE2F);
+        let mut mask_rng = StdRng::seed_from_u64(0xE2F);
         let t1 = embed(&data, || F64(mask_rng.next_u64()));
         let first = run_mock(&t1, n, &point, &z, eps, 77);
         let c = Coins {
@@ -1657,11 +1657,11 @@ mod tests {
     fn the_whole_opening_of_t_is_the_same_but_for_level_0_siblings() {
         let n = 22;
         let d = in_lane(n);
-        let mut rng = Rng::new(0xE30);
-        let mut point = rng.ext_vec(n);
+        let mut rng = StdRng::seed_from_u64(0xE30);
+        let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
         point[d - 2..d + 1].copy_from_slice(&partner_constants());
-        let z = rng.ext_vec(n);
-        let eps = rng.ext();
+        let z = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
+        let eps = rng.random::<F192>();
         let t1: Vec<F64> = (0..1usize << n).map(|_| random_k(&mut rng)).collect();
         let first = run_mock(&t1, n, &point, &z, eps, 78);
         let c = KCoins {
@@ -1681,7 +1681,7 @@ mod tests {
     }
 
     /// Data `δ` of `T`'s layout in slots 0, 1, 2 at `a = 0` of the groups `0 .. groups`, with `δ(point) = 0`.
-    fn partner_data(rng: &mut Rng, n: usize, groups: usize, point: &[F192]) -> Vec<F64> {
+    fn partner_data(rng: &mut StdRng, n: usize, groups: usize, point: &[F192]) -> Vec<F64> {
         let d = in_lane(n);
         let mut delta = vec![F64::ZERO; 1 << n];
         for g in 0..groups {
@@ -1701,7 +1701,7 @@ mod tests {
     }
 
     /// `count` distinct positions of the first level's codeword (`2^(d+1)` rows).
-    fn random_queries(rng: &mut Rng, d: usize, count: usize) -> Vec<usize> {
+    fn random_queries(rng: &mut StdRng, d: usize, count: usize) -> Vec<usize> {
         let mut queries = Vec::new();
         while queries.len() < count {
             let pi = (rng.next_u64() as usize) & ((1 << (d + 1)) - 1);
@@ -1732,7 +1732,7 @@ mod tests {
 
     /// A random `τ` on the first sponge block of a leaf (its image leads with the last lane: lanes `47 .. 63`, 17
     /// words of SHAKE256's 136-byte rate), zero on the other lanes.
-    fn first_block_tau(rng: &mut Rng) -> Vec<F64> {
+    fn first_block_tau(rng: &mut StdRng) -> Vec<F64> {
         let mut tau = vec![F64::ZERO; 64];
         for t in tau.iter_mut().skip(47) {
             *t = random_k(rng);
@@ -1749,8 +1749,8 @@ mod tests {
         for (n, seed, sibling) in [(22usize, 0xB10u64, false), (22, 0xB12, true), (23, 0xB11, true)] {
             let q = first_level_queries(n);
             let d = in_lane(n);
-            let mut rng = Rng::new(seed);
-            let mut point = rng.ext_vec(n);
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
             point[d - 2..d + 1].copy_from_slice(&partner_constants());
             let mut queries = random_queries(&mut rng, d, q + 1);
             if sibling {
@@ -1760,8 +1760,8 @@ mod tests {
             }
             let tau = first_block_tau(&mut rng);
             let c = KCoins {
-                alpha: rng.ext_vec(LANE_FOLD),
-                z: vec![rng.ext_vec(n)],
+                alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
+                z: vec![(0..n).map(|_| rng.random()).collect::<Vec<F192>>()],
                 point,
                 queries,
                 moved: Some(tau.clone()),
@@ -1790,16 +1790,16 @@ mod tests {
         for (n, seed) in [(18usize, 0xB20u64), (20, 0xB21)] {
             let q = first_level_queries(n);
             let d = in_lane(n);
-            let mut rng = Rng::new(seed);
-            let p = rng.ext_vec(n - 2);
+            let mut rng = StdRng::seed_from_u64(seed);
+            let p = (0..n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
             let mut queries = random_queries(&mut rng, d, q + 1);
             let s = queries[0] ^ 1;
             assert!(!queries[..q].contains(&s));
             queries[q] = s;
             let tau = first_block_tau(&mut rng);
             let c = Coins {
-                alpha: rng.ext_vec(LANE_FOLD),
-                z: vec![rng.ext_vec(n)],
+                alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
+                z: vec![(0..n).map(|_| rng.random()).collect::<Vec<F192>>()],
                 point: embed_point(&p),
                 queries,
                 moved: Some(tau.clone()),
@@ -1863,7 +1863,7 @@ mod tests {
             queries: distinct(&raw),
             moved: None,
         };
-        let delta = partner_data(&mut Rng::new(0xC01), n, 24, &c.point);
+        let delta = partner_data(&mut StdRng::seed_from_u64(0xC01), n, 24, &c.point);
         let t = cancel_kernel(&delta, &c);
         // ρ in the deployed masks: at a = 0 a multiple of κ = (1, 0, 1, 1) (slots f = 0, 2, 3), dense in groups 0..4,
         // elsewhere only at x'' < 2^(r+3).
@@ -1879,7 +1879,7 @@ mod tests {
                 }
             }
         }
-        let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+        let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
         view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
         println!("T at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled", raw.len(), c.queries.len());
     }
@@ -1901,12 +1901,12 @@ mod tests {
             queries: distinct(&raw),
             moved: None,
         };
-        let delta = null_difference(&mut Rng::new(0xC02), n, &p_data);
+        let delta = null_difference(&mut StdRng::seed_from_u64(0xC02), n, &p_data);
         let t = cancel(&delta, &c);
         for (j, &w) in delta.iter().enumerate() {
             assert_eq!(t[data_index(n, j)], w);
         }
-        let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+        let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
         view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
         println!("W at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled", raw.len(), c.queries.len());
     }

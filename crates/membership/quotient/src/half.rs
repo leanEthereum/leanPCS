@@ -216,7 +216,7 @@ pub fn padded_sigma(circuit: &Circuit) -> Vec<u32> {
 mod tests {
     use super::*;
     use crate::circuit::{Builder, LOG_ROWS, PUBLIC_WORDS, Src, WORD_BITS, membership};
-    use primitives::test_rng::Rng;
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// `B(α)` for the errors `errors` (each term's error times its nonzero constant, `Z_{R'}(1)` or `(Z'/Z_{P'})(p)`):
     /// `Σ_t e_t / Π_{c ∈ edges(t)} (α + ℓ(c))(α + ℓ(σ c))`, over `K` (a test of the derivation).
@@ -247,7 +247,7 @@ mod tests {
         b.finish(10, &public)
     }
 
-    fn random_errors(rng: &mut Rng, rows: usize, count: usize) -> Vec<(Term, F64)> {
+    fn random_errors(rng: &mut StdRng, rows: usize, count: usize) -> Vec<(Term, F64)> {
         (0..count)
             .map(|i| {
                 let term = if i % 5 == 4 {
@@ -284,7 +284,7 @@ mod tests {
     #[test]
     fn small_circuit_errors_have_poles() {
         let circuit = small();
-        let mut rng = Rng::new(0x5F);
+        let mut rng = StdRng::seed_from_u64(0x5F);
         let rows = circuit.rows.len();
         for sigma in [circuit.sigma.clone(), padded_sigma(&circuit)] {
             let p = peel(&sigma);
@@ -313,7 +313,7 @@ mod tests {
         assert!(!p.complete());
         assert_eq!(p.left, vec![Term::Gate(r), Term::Gate(s)]);
         assert_eq!(seeded(&sigma), 2);
-        let mut rng = Rng::new(0x5E);
+        let mut rng = StdRng::seed_from_u64(0x5E);
         let e = F64(rng.next_u64());
         for _ in 0..8 {
             let alpha = F64(rng.next_u64());
@@ -346,7 +346,7 @@ mod tests {
             swapped[4 * r + 1] = 4 * r as u32 + 3;
             swapped[4 * r + 3] = 4 * r as u32 + 1;
         }
-        let mut rng = Rng::new(0x5D);
+        let mut rng = StdRng::seed_from_u64(0x5D);
         for (name, sigma) in [
             ("its own wiring", &circuit.sigma),
             ("padding layout", &padded),

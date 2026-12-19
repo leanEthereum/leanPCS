@@ -2,7 +2,7 @@
 
 What `crates/pcs_claim` implements: the EIP draft's PCS claim (`eip-draft_leanPCS.md`, "PCS claims"), its commitment
 and its opening, for **leanPCS** (`pcs_claim::lean_pcs`), leanVM's 160-bit plain PCS (leanVM, branch
-`lean-pcs-zk-for-free`, commit `acec1409`, `crates/lean_pcs`): the PCS of both lines since 2026-12-18, the membership
+`lean-pcs-zk-for-free`, commit `7ded2a60`, `crates/lean_pcs`): the PCS of both lines since 2026-12-18, the membership
 proof ([`membership/V5Z160.md`](membership/V5Z160.md)) and the recursion ([`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md)).
 Both contracts check their claims declared in the transaction's frame of PCS claims (`evm_link::Item::DeclaredLeanClaim`).
 
@@ -23,7 +23,7 @@ commitment = root (40 bytes) || ood (24 bytes)
   Reed–Solomon encoded at rate `1/2`, a leaf the 64 words of a codeword position (their bytes, little-endian), a node
   the hash of its two 40-byte children.
 - `ood = f(z)`, `z_j` the low 24 bytes of `keccak256("leanPCS-ood" || 0x01 || n || root || j)` (`ood_point`).
-- **The opening**: leanVM `acec1409`'s transcript seeded by `SHAKE256-320(PCS_claim)` (five words, three zero words);
+- **The opening**: leanVM `7ded2a60`'s transcript seeded by `SHAKE256-320(PCS_claim)` (five words, three zero words);
   its first challenge `ε`; one WHIR opening of `Σ_x (eq(point, x) + ε eq(z, x)) f(x) = value + ε ood` with leanPCS's
   query counts and fold grinds (`lean_pcs_verifier::config`: `287 / 288 / 289` first-level queries at `n = 24 / 26 / 28`,
   a grind before each fold challenge, 17 bits before each level's queries), every verifier message at `2^-160`. The

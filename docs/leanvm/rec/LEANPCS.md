@@ -3,7 +3,7 @@
 # The recursion on leanPCS
 
 **Status: built (2026-12-18).** π1-rec4 and π2 ([`SPEC-REC.md`](SPEC-REC.md), [`PI2.md`](PI2.md)) commit, open and
-claim with **leanPCS**, leanVM's 160-bit plain PCS (branch `lean-pcs-zk-for-free`, `acec1409`; `crates/pcs_claim`'s
+claim with **leanPCS**, leanVM's 160-bit plain PCS (branch `lean-pcs-zk-for-free`, `7ded2a60`; `crates/pcs_claim`'s
 `lean_pcs`, its verifier `lean_pcs_verifier` a git dependency). The PIOPs, their Keccak-256 transcripts and their
 parameters stay at 128 bits, by decision; the frame of PCS claims carries 40-byte `K320` payloads, as everything
 enshrined in Ethereum is at 160 bits. "Measured" figures are from this branch's tests and runs on h4 (AMD EPYC 9355P);
@@ -127,6 +127,6 @@ lists are leanPCS's, its openings charged once at `2^-160` a query. As `Q/ε` at
 Once both lines ran on leanPCS (2026-12-18), the previous PCS's Rust went: PCS claim version 1 (`pcs_claim`'s root,
 `evm_link`'s `Item::DeclaredClaim` and 32-byte payloads), leanVM `c445e3d5`'s own WHIR profile, transcript and
 Keccak-256 trees in the vendored `pcs`, and the vendored `verifier`, `fiat_shamir` and `bench` (but its allocator),
-replaced by leanVM `acec1409`'s `verifier`, `fiat_shamir_prover` and `bench_harness` (git dependencies at that
+replaced by leanVM `7ded2a60`'s `verifier`, `fiat_shamir_prover` and `bench_harness` (git dependencies at that
 commit). Every
-proof, vector and gas figure above is unchanged ([`../../../crates/vendor/README.md`](../../../crates/vendor/README.md)).
+proof, vector and gas figure above is unchanged ([`AGENTS.md`](../../../AGENTS.md), "Provenance").

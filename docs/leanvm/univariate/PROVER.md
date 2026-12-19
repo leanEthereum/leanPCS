@@ -150,11 +150,11 @@ solved sample streams into the Lean transcription's differential vectors.
 10. **The openings** (`opening.rs`, over `crates/pcs_claim`): one PCS claim per commitment, the EIP draft's: the
     stack in its `vars` variables (its leading lanes committed, the commitment the whole stack's), its root and
     out-of-domain answer (sent after the root, §4 of SPEC.md), the batch's point and the value; one opening of
-    leanPCS (leanVM `acec1409`'s, by the vendored `c445e3d5` prover at rate `1/2` with leanPCS's tables), its
+    leanPCS (leanVM `7ded2a60`'s, by `whir`, derived from `c445e3d5`'s prover, at rate `1/2` with leanPCS's tables), its
     transcript seeded by `SHAKE256-320(PCS_claim)`, proving the claim and the out-of-domain answer at one random
     combination, its level-0 rows the whole stack's leaves (`pcs_claim::lean_pcs::open`).
 
-## The skip kernels (`crates/vendor/flock-42422001/src/zerocheck/skip.rs`)
+## The skip kernels (`crates/leanvm/flock/src/zerocheck/skip.rs`)
 
 leanVM's zerocheck prover hard-codes a skip of 6 in its round-1 kernel; its bit and table rounds were written for
 rows of 8 bytes or more. The skip module proves the zerocheck for any `3 ≤ k ≤ 6`:
@@ -194,8 +194,9 @@ Flock end to end on the Keccak-f block is `tests/flock_keccak.rs` ([`FLOCK.md`](
 On many threads the phases are bound by the pool's dispatches more than by arithmetic, so the prover avoids short
 dispatches: each piece's transform runs on one worker, a round of them a dispatch, and columns share dispatches; the
 tables' leaves and `Q_W`'s parts share their dispatches (`quotients::prefix_quotients`), and every block's heap leaves
-are one dispatch (`heap_of`). Columns near `2^25` words span the L3 caches of several CCDs, so the thread-affine
-dispatches (`parallel::for_each_affine`, `affine`) give each worker the same range of a column every call. The
+are one dispatch (`heap_of`). Columns near `2^25` words span the L3 caches of several CCDs, so the transforms'
+thread-affine dispatch (`quotient::ntt`'s `affine`, on leanVM's pool) gives each worker the same range of a column
+every call. The
 per-phase times, on 8 threads of an AMD EPYC 9355P and against leanVM `9d50c92a3`'s own prover, are in
 [`docs/PERF_PROVER.md`](../../PERF_PROVER.md).
 
