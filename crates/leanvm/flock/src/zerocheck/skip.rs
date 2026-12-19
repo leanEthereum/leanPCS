@@ -267,6 +267,14 @@ const GROUPS: usize = 8 * 16;
 
 /// The `x`s round 1's tasks read at a time (16 KiB of each witness): with `a`, `b` made from `c`, a piece's stay in
 /// the worker's cache.
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "gfni",
+    any(
+        all(target_feature = "avx512bw", target_feature = "avx512vbmi"),
+        all(target_feature = "avx2", target_feature = "vpclmulqdq")
+    )
+))]
 const PIECE: usize = 128;
 
 /// The round-1 message `P(λ) = P^AB(λ) + P^C(λ)` on `Λ`, as the verifier reads it, for a skip of `k`: at `k = 3`
