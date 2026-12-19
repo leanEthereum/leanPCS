@@ -1,5 +1,5 @@
 // Part of this repository. The round constants, rotations and lane permutation are Keccak's (FIPS 202), as in leanVM's
-// `keccak256` (`primitives::hash`), with the wiring of `keccak16` (lane `x + 5y`, bit `z` at index `z`, lane `i`
+// `keccak256` (`primitives::hash`), with D16v's wiring (SPEC-REC.md §2.4.1: lane `x + 5y`, bit `z` at index `z`, lane `i`
 // rotated by `RHO[i]` to `PI[i]`). MIT OR Apache-2.0; see AGENTS.md.
 //! D8t's Keccak-f\[1600\] (`docs/night/rd8t.md`): rows of 8 positions, two row arrays a round, each aligned with one
 //! layer: a **Θ row** is a θ column `(x, ·, z)`, a **Χ row** a χ row `(·, y', z')`; ρπ, which is wiring anyway, joins
