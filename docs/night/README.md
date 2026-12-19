@@ -58,11 +58,18 @@ committed; no critical finding remained.
 
 ## The Lean
 
-See [`../../formal/README.md`](../../formal/README.md) and AGENTS.md, "What is proved". On the previous PCS's model,
-as the rest of `formal/`: D8t's Keccak-f gadget and sponge proved from the compiled gates (byte-equal to the Rust's
-sponge circuit), the compiler generic in the row width; π2v7's and π2v8's PIOP soundness and the recursion's end
-theorem, conditional on the compiled circuit's facts; v5c's port (soundness, contract = verifier, the claims) on the
-v5c Lean branch.
+On the previous PCS's model, as the rest of `formal/` (the leanPCS port is a separate job); details in AGENTS.md,
+"What is proved", and [`../../formal/README.md`](../../formal/README.md). Sorry-free, standard axioms only.
+
+- **Membership v5c, end to end**: knowledge soundness (`V5z.End.knowledgeSoundness`, the conic claim, the pole
+  condition on v5c's circuit), completeness (`2^-143`, the honest cells' equality with the circuit's not proved),
+  zero knowledge (`(X, C, S)` uniform in one stage), contract = verifier (`Evm5`). **Not covered: the pruned masks**
+  (the Lean keeps v5z's full masks). To have the deployed prover covered, either prove the restricted Theorems 1', 5'
+  and `T`'s second-block Merkle hybrid ([`mmask.md`](mmask.md)), or go back to the full masks (about +5–7% on AVX2).
+- **π2v8**: D8t's Keccak-f gadget and sponge proved from the compiled gates (byte-equal to the Rust's sponge
+  circuit), the compiler generic in the row width; π2v8's PIOP and the recursion's end theorem at rows of 8
+  (`recKnowledgeSoundnessReduction_end_fs83'`, `≤ 2^-64` at `2^64` queries), **conditional on the compiled circuit's
+  facts and tables**: discharging them needs the Lean compiler's fused bit+XOR units and five-limb `K320` ports.
 
 ## Ideas notes
 

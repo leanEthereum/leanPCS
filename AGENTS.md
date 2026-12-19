@@ -63,8 +63,9 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
   payloads, four-limb ports). Everything builds, `Evm5` and `V5z` included (2026-12-18, h3, every axiom check): `Evm5`'s
   `Graph.lean` is the previous PCS's contract's, and the Rust test comparing it with the deployed contract's graph
   (`graph5_lean_is_current`) is ignored, as the recursion's (`keccak_graph_lean_is_current`) is. The night added, on
-  the previous PCS's model, D8t's gadget and sponge, π2v7's PIOP and its end theorem conditional on facts about the
-  compiled circuit, and work on v5c ("What is proved", as of 05:00). **The deployed code rests on tests**: v5c on
+  the previous PCS's model, membership v5c end to end (with v5z's masks, not the deployed pruned ones), D8t's gadget
+  and sponge, and π2v8's PIOP and end theorem at rows of 8, conditional on facts about the compiled circuit ("What is
+  proved"). **The deployed code rests on tests**: v5c on
   leanPCS (313 B) and π2v8 (D8t, LC-VP, constant-free, `K320`, 40-byte roots) have no end-to-end Lean theorem, and no
   Lean-to-Rust check covers them; the differential runners cannot read leanPCS's openings; WhirBridge's version-1
   vectors are frozen (their Rust writers are removed). The superseded membership protocol's proofs stay in `formal/`
@@ -245,18 +246,26 @@ D8t, LC-VP, constant-free). Every theorem below but the night's (next paragraph)
 version 1 (leanVM `c445e3d5`'s WHIR, 128 bits, Keccak-256 trees, 32-byte roots and `keccak256` payloads; membership
 v5z, 321 B and `r = 8`; π2v4).
 
-**The night's Lean (as of 05:00; on the previous PCS's model; [`formal/README.md`](formal/README.md),
-[`formal/RecCircuit/README.md`](formal/RecCircuit/README.md))**: **D8t's Keccak-f gadget and sponge** (`RecCircuit.D8t`:
-the rows' constraints hold iff the outputs are Keccak-f[1600], `d8t_correct`; the builder and checker, `keccak_rel8`,
-`sponges_sound8`: a checked sponge over D8t computes Keccak-256; the compiler generic in the row width,
+**The night's Lean (2026-12-19, final; on the previous PCS's model, as the rest of `formal/`;
+[`formal/README.md`](formal/README.md), [`formal/RecCircuit/README.md`](formal/RecCircuit/README.md))**:
+**membership v5c end to end** (`V5z.End.knowledgeSoundness`, `ksBound5 Q ≤ (Q + 2^22)·2^-126 + 2^-378`; the conic
+claim `Kc5.card_conic_le`; the pole condition on v5c's circuit `Kc5Deployed.p5z_deployed`; completeness
+`Completeness5.completeness5_end` at `2^-143` (v5z's `2^-166`: the conic's third query is charged on the oracle log),
+given the evaluated `WiringCheck5` (re-evaluated for v5c) and with the honest cells `cellsOf5` stated as a patch of
+v5z's, their equality with `(membership5 22).cells` not proved; zero knowledge with `(X, C, S)` uniform in one stage,
+`Zk5Reveal.revealedUniform5`, `ZK5End`, `SE5`, its end constants edited, not re-derived; `Evm5` = v5c's contract with
+the frame-index byte; **the pruned masks are not in the Lean**: it keeps v5z's full masks, so the deployed prover's
+zero knowledge rests on `docs/night/mmask.md`'s argument and tests); **D8t's Keccak-f gadget and sponge** for π2v8
+(`RecCircuit.D8t`: the rows' constraints hold iff the outputs are Keccak-f[1600], `d8t_correct`, with ι from cell 7
+and the `one` region; `keccak_rel8`, `sponges_sound8` from the compiled gates; the compiler generic in the row width,
 `compile_sound_end` at rows of 8; the Lean's D8t sponge circuits byte-equal to the Rust's, `lean_d8_circuit`);
-**π2v7's PIOP** (`RecPiop.{LinearCopy,Layout7,Rounds7,Numbers7}`: the linear copy argument, the layout lemma, the
-rounds, `piop7`) and **its end theorem conditional on facts about the compiled circuit**
-(`RealEnd7.recKnowledgeSoundnessReduction_end_fs7`: the recursion's reduction with `pi2Bound7 Q ≤ 2^-64`, the
-Fiat–Shamir layer proved, given `Pi2Facts7`, `Pi2Tables7`, `Pi2CircuitAccepts7` and `GraphsAgreeK4`, at rows of 16;
-the compiled circuit's instances, the real deployment's D8t data and π2v8's transcript, setup claim and stack are not
-yet in it; π2v8 differs from π2v7 by its setup claim, which implies π2v7's); and work on **v5c** (its completeness and
-zero knowledge, on other branches, not merged). No end-to-end theorem states v5c or π2v8 yet. The Lean builds (`Evm5` and `V5z` included, `Evm5`'s graph the previous PCS's contract's); the Rust's
+**π2v7's and π2v8's PIOPs** (`RecPiop.{LinearCopy,Layout7,Rounds7,Rounds8}`: the linear copy argument, the layout
+lemma, `piop7`, `piop8`) and **π2v8's end theorem at rows of 8, conditional on facts about the compiled circuit**
+(`RealEnd83.recKnowledgeSoundnessReduction_end_fs83'`: the recursion's reduction with `pi2Bound7 Q ≤ 2^-64`, the
+verifier arithmetic, the Fiat–Shamir layer and openings proved, the effective κ `kappaAt_eq`; given `Pi2Facts83`,
+`Pi2Tables8`, `Pi2CircuitAccepts8`, `GraphsAgreeK4` and κ empty; discharging them needs the Lean compiler ported to
+the deployed circuit: `rec-view-check8` at rows of 8 matches `Data8` but for the fused bit+XOR units and the
+five-limb `K320` ports). The Lean builds (`Evm5` and `V5z` included, `Evm5`'s graph the previous PCS's contract's); the Rust's
 Lean-facing outputs that depend on the PCS are leanPCS's, so their checks against `formal/` are ignored
 (`graph5_lean_is_current`, `keccak_graph_lean_is_current`) and the differential runners cannot read leanPCS's
 openings: no Lean-to-Rust test covers the current code; WhirBridge's version-1 vectors are frozen. leanPCS's openings
