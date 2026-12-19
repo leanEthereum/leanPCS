@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/SoundPcs/SoundPcs/Trace.lean` of this repository (`ClaimsMatch`, `BreaksD`, `trace_dExpA`,
--- `trace_dExp`) to v5z: `W` at `26` variables, the chain `ComposePcs5.chainWith5`, the claims `claimsD5`, F1's
+-- `trace_dExp`) to v5c: `W` at `26` variables, the chain `ComposePcs5.chainWith5`, the claims `claimsD5`, F1's
 -- decision `Kc5.Accepts5`. The generic lemmas of that file (`stage_undoomed'`, `pin_mem`, `pin_one`,
 -- `cands_transfer`, `setupPcs_run`, …) are reused as they are.
 import SoundPcs5.Deployed5
@@ -9,9 +9,9 @@ import SoundPcs.Trace
 import ComposePcs5.Trace5
 
 /-!
-# The trace of v5z's deployed run
+# The trace of v5c's deployed run
 
-**`trace_dExp5`**: on every table of both oracles, a run of v5z's deployed verifier that accepts while the
+**`trace_dExp5`**: on every table of both oracles, a run of v5c's deployed verifier that accepts while the
 adversary-log extractor finds no witness, with none of the three openings doomed at its end and the two roots'
 lists separated at their out-of-domain points (`¬ EBn5 26`, `¬ EBn5 28`), asks a bad fresh query of
 `ComposePcs5.advBad5P`. Each undoomed opening has a candidate of its root's extracted word satisfying its claim and
@@ -51,7 +51,7 @@ structure ClaimsMatch5 (q₀ : Column 24) where
     colEval qW cl.witness.point = cl.witness.value → colEval q₀ cl.wiring.point = cl.wiring.value →
     colEval qT cl.copy.point = cl.copy.value →
     Kc5.Accepts5 W.Y3 W.I (W.decode a.π.stmt) (readW qW).1 (readT qT).1 a.ch.α a.ch.s a.π.v.1 a.π.v.2.1
-      a.π.v.2.2 a.ch.c0 a.ch.c23 a.ch.r
+      a.π.v.2.2 a.ch.t a.ch.r
 
 variable {W} {q₀ : Column 24}
 
@@ -79,15 +79,14 @@ def BreaksD5 (cW : TableCode (Kc5.Msg₁ P)) (z : Z3) : Prop :=
 
 /-! ## Runs against a table -/
 
-/-- The chain's six inputs, on a table. -/
+/-- The chain's five inputs, on a table. -/
 def chainIns5 (T : QuotientRpm.Table) (π : RootProof5 E) : List (List UInt8) :=
   let x₀ := labelOf5 W π.pre
   let x₁ := afterC5 W (T x₀) π.comW
   let x₂ := afterC5 W (T x₁) π.comT
   let x₃ := W.afterValues (T x₂) π.v
   let x₄ := (T x₃).toList
-  let x₅ := (T x₄).toList
-  [x₀, x₁, x₂, x₃, x₄, x₅]
+  [x₀, x₁, x₂, x₃, x₄]
 
 /-- The chain's challenges, on a table. -/
 def chalsOf5 (T : QuotientRpm.Table) (π : RootProof5 E) : Chals5 E :=
@@ -96,8 +95,7 @@ def chalsOf5 (T : QuotientRpm.Table) (π : RootProof5 E) : Chals5 E :=
   let x₂ := afterC5 W (T x₁) π.comT
   let x₃ := W.afterValues (T x₂) π.v
   let x₄ := (T x₃).toList
-  let x₅ := (T x₄).toList
-  ⟨W.chal (T x₁), W.chal (T x₂), W.chal (T x₃), W.chal (T x₄), W.chal (T x₅)⟩
+  ⟨W.chal (T x₁), W.chal (T x₂), W.chal (T x₃), W.chal (T x₄)⟩
 
 /-- **The adversary and the chain against a table.** -/
 theorem DA5_run (A : OracleComp KeccakCalls (RootProof5 E × Rest)) (T : KTable) :
@@ -353,7 +351,7 @@ theorem trace_dExp5A (O : OpenSpec) (M : ClaimsMatch5 W q₀) (A : OracleComp Ke
   -- The claims, as F1's decision.
   have hacc : Kc5.Accepts5 W.Y3 W.I (W.decode p.1.stmt) (M.readW q1).1 (M.readT q3).1
       (chalsOf5 W (viewT T) p.1).α (chalsOf5 W (viewT T) p.1).s p.1.v.1 p.1.v.2.1 p.1.v.2.2
-      (chalsOf5 W (viewT T) p.1).c0 (chalsOf5 W (viewT T) p.1).c23 (chalsOf5 W (viewT T) p.1).r := by
+      (chalsOf5 W (viewT T) p.1).t (chalsOf5 W (viewT T) p.1).r := by
     have h := M.accepts a cl3 q1 q3 hcl l1 l2 l3 (by rw [← p1, ← v1]; exact hv1)
       (by rw [← p2, ← v2, ← hq20]; exact hv2) (by rw [← p3, ← v3]; exact hv3)
     simp only [h0e] at h
@@ -393,7 +391,7 @@ theorem trace_dExp5A (O : OpenSpec) (M : ClaimsMatch5 W q₀) (A : OracleComp Ke
   have hmem : ∀ y ∈ chainIns5 W (viewT T) p.1, y ∈ L := fun y hy => mL1 y (m10 y (hC0 y hy))
   exact hl (trace_core5P W M.KP L (viewT T) p.1 q1 q3 hmem hWm hW1 hTm hT1 hacc hsat)
 
-/-- **The trace of v5z's deployed run**: on every table of both oracles, a run that breaks knowledge soundness
+/-- **The trace of v5c's deployed run**: on every table of both oracles, a run that breaks knowledge soundness
 while none of the three openings is doomed at its end and both roots' lists are separated at their out-of-domain
 points asks a bad fresh query. -/
 theorem trace_dExp5 (O : OpenSpec) (M : ClaimsMatch5 W q₀)

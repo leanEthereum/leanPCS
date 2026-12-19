@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (WP-M): the numeric bound of v5z's knowledge-soundness error.
+-- New here (WP-M): the numeric bound of v5c's knowledge-soundness error.
 import Soundness5.Final
 import SoundPcs5.Bound5
 

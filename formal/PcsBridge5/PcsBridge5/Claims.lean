@@ -6,7 +6,7 @@ import PcsBridge5.Read
 /-!
 # v5z's three claims on the tables, as polynomial values
 
-At a challenge `s` that is not degenerate (`degenerate5 23 α s nU nV = false`, `NonDeg`), with `w_k = S^k(s)`:
+At a challenge `s` that is not degenerate (`degenerate5 23 α s t nU nV = false`, `NonDeg`), with `w_k = S^k(s)`:
 
 * the scales: `normRest5 s 23 = (claimScale 1 22 s)⁻¹`, `normAll5 s 23 = (claimScale 0 23 s)⁻¹`; the coordinates
   `coords5 s 23` are `claimPoint 0 23 s`;
@@ -34,32 +34,34 @@ theorem wAt5_eq {s : E} {k : ℕ} (hk : k ≤ 23) : wAt5 s 23 k = sq^[k] s := by
   rw [PcsBridge.Kc3.digitsOf_eq, PcsBridge.Kc3.getD_map_range _ (by omega)]
 
 /-- **A challenge that is not degenerate**: what `degenerate5 = false` gives. -/
-structure NonDeg (α s nU nV : E) : Prop where
+structure NonDeg (α s t nU nV : E) : Prop where
   one_add : ∀ k < 23, 1 + sq^[k] s ≠ 0
   zeta : 1 + sq^[23] s * s ≠ 0
-  copy : sq^[23] s * s + (α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV)) ≠ 0
+  copy : sq^[23] s * s + (α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV)) ≠ 0
   pins : ∀ k < 11, s + ofK (pinPoints5.getD k 0) ≠ 0
+  conic : 1 + t + s ≠ 0
   s0 : s ≠ 0
   z0 : sq^[23] s ≠ 0
 
-theorem nonDeg_of {α s nU nV : E} (h : degenerate5 23 α s nU nV = false) : NonDeg α s nU nV := by
+theorem nonDeg_of {α s t nU nV : E} (h : degenerate5 23 α s t nU nV = false) : NonDeg α s t nU nV := by
   unfold degenerate5 at h
   simp only [Bool.or_eq_false_iff, List.any_eq_false, decide_eq_true_eq, decide_eq_false_iff_not] at h
   obtain ⟨⟨hl, hs⟩, hz⟩ := h
   have hz' : sq^[23] s ≠ 0 := by rwa [wAt5_eq le_rfl] at hz
-  refine ⟨fun k hk => ?_, ?_, ?_, fun k hk => ?_, hs, hz'⟩
+  refine ⟨fun k hk => ?_, ?_, ?_, fun k hk => ?_, ?_, hs, hz'⟩
   · have hm : 1 + wAt5 s 23 k ∈ List.map (fun k => 1 + wAt5 s 23 k) (List.range 23) :=
       List.mem_map_of_mem (List.mem_range.mpr hk)
-    have := hl (1 + wAt5 s 23 k) (List.mem_append_left _ (List.mem_append_left _ hm))
+    have := hl (1 + wAt5 s 23 k) (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hm)))
     rwa [wAt5_eq (by omega)] at this
   · have := hl (1 + wAt5 s 23 23 * s) (by simp)
     rwa [wAt5_eq le_rfl] at this
-  · have := hl (wAt5 s 23 23 * s + (α + s) * (α + nU) * ((α + s + ofK (point (2 ^ 23))) * (α + nV))) (by simp)
+  · have := hl (wAt5 s 23 23 * s + (α + s) * (α + nU) * ((α + s + gamma5 23) * (α + nV))) (by simp)
     rwa [wAt5_eq le_rfl] at this
   · have hmem : pinPoints5.getD k 0 ∈ pinPoints5 := by
       rw [List.getD_eq_getElem _ _ (by simp [pinPoints5, PcsQuotient.publicRows, PcsQuotient.publicWords]; omega)]
       exact List.getElem_mem _
-    exact hl _ (List.mem_append_right _ (List.mem_map_of_mem hmem))
+    exact hl _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem hmem)))
+  · exact hl _ (List.mem_append_right _ (by simp))
 
 /-! ## The scales and the coordinates -/
 
