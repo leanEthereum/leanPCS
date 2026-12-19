@@ -18,7 +18,8 @@ Merkle trees, for **+0.9% on AVX2** (h2: 1.962 → 1.980 s) and +3.4% on AVX-512
 itself does not lower the membership prover's peak and costs +2.5–3%, so that prover runs `ProverAlloc` with it off
 (§2.2). Second pass (§4, §5): the working arena mapped for `W`'s buffer alone, **2.82 → 2.65 GiB at no time**
 (h2 1.986 s, h3 1.045 s); `T`'s commitment in two parts reaches **2.47 GiB** for +4% on AVX2 (`V5Z_T_PARTS=2`, off);
-jemalloc's `retain:false,narenas:1` moved into `prover_alloc`, neutral on both provers. 2 GiB was not reached: the
+jemalloc's `retain:false,narenas:1` moved into `prover_alloc` and back (+2% on the membership prover on AVX-512,
+no gain; the pipeline keeps it). 2 GiB was not reached: the
 index, the quotient's buffers and `T`'s data at once (§4).
 
 ## 1. `crates/prover_alloc` (`310742d0`)
@@ -147,18 +148,21 @@ coefficients and a half's values, 0.94 GiB) and `T`'s data words (0.56 GiB) at o
 buffers as `quotient_data` consumes them (it reads them by column), and the index's retained setup pages (0.7 GiB
 resident above the live index: `release()` after `Index::new` helps only if the later phases do not refill them).
 
-## 5. jemalloc's `retain:false,narenas:1` moved into `prover_alloc`
+## 5. jemalloc's `retain:false,narenas:1` in `prover_alloc`: tried, kept in the pipeline only
 
-The pipeline's `malloc_conf_2_conf_harder` (`rprov.md`) is now `prover_alloc`'s (Linux; `#[used]` and referenced
-from `ProverAlloc::alloc` so that its object is linked: `nm` shows it defined in both binaries, the string present),
-so both provers run it. h2, interleaved:
+Moved into `prover_alloc` (`bb436ce5`; Linux, `#[used]` and referenced from `ProverAlloc::alloc` so that its object
+is linked: `nm` shows it defined in both binaries) so that both provers ran it, then moved back (the next commit):
 
-| | before (`3019dc9f`) | with it |
+| | without (`3019dc9f`) | with it in `prover_alloc` |
 |---|---:|---:|
-| membership, four runs | 1.993 / 2.009 / 2.010 / 2.008 s, 2.64–2.65 GiB | 2.001 / 2.006 / 2.013 / 2.019 s, **2.63 GiB** |
-| recursion pipeline, three runs | 4.081 / 4.104 / 4.073 s, 4.04 GB | 4.090 / 4.037 / 4.039 s, 4.04–4.05 GB |
+| membership, h2 (AVX2), four interleaved | 1.993 / 2.009 / 2.010 / 2.008 s, 2.64–2.65 GiB | 2.001 / 2.006 / 2.013 / 2.019 s, 2.63 GiB |
+| membership, h3 (AVX-512), three interleaved | 1.043 / 1.049 / 1.049 s, 2.64 GiB | **1.069 / 1.067 / 1.076 s (+2%)**, 2.63 GiB |
+| recursion pipeline, h2, three interleaved | 4.081 / 4.104 / 4.073 s, 4.04 GB | 4.090 / 4.037 / 4.039 s, 4.04–4.05 GB |
 
-Neutral on both (h2 was slightly busier during the membership runs than in §4's table).
+On the membership prover one jemalloc arena for all threads costs 2% on AVX-512 (its small allocations contend) and
+saves nothing (its big buffers are few and reused by hand); the pipeline needs it (π2's thread reusing π1's freed
+memory, `rprov.md`) and is neutral to where it lives. So it stays in the pipeline's binary
+(`tests/pipeline.rs`, `MALLOC_CONF_LAST`), and `prover_alloc` keeps leanVM's configuration.
 
 ## 6. What was not done, and what would go further
 

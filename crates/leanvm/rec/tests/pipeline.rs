@@ -21,6 +21,15 @@
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;
 
+/// jemalloc's options read last (`malloc_conf_2_conf_harder`, a weak symbol jemalloc 5.3 reads after `allocator`'s
+/// `malloc_conf` and the environment's): `retain:false` unmaps the virtual memory a freed extent leaves rather than
+/// keeping it to grow into, and `narenas:1` gives every thread one arena, so that π1's freed buffers serve π2 (which
+/// runs on its own thread) and each proof's serve the next: the warm passes' resident peak 15.8 GB → 10.8 GB on AVX2
+/// (h2), the time the same (`docs/night/rprov.md`). A proposal for leanVM's `allocator`.
+#[cfg(target_os = "linux")]
+#[unsafe(export_name = "_rjem_malloc_conf_2_conf_harder")]
+static MALLOC_CONF_LAST: &[u8; 23] = b"retain:false,narenas:1\0";
+
 mod memprof;
 
 use std::time::Instant;
