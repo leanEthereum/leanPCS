@@ -138,3 +138,42 @@ Options, measured or estimated (not done tonight):
   tracing layer in a local, uncommitted copy of the bench.
 - Microbenchmarks (scratch, not committed): Keccak lane backends, the AVX2 butterfly variants, `vpclmulqdq`
   throughput (0.40 cycles a YMM product at 3.7 GHz nominal on h2).
+
+## Second pass: memory (on v5c, `night-opt` `e928d58e`)
+
+Base: the merged `night-opt` (membership v5c, 313 B; proof digest `131bcb9b…`), 3.89 GiB. RSS at span boundaries
+(h5, AVX2 build) located the peaks: T's commitment (index and circuit 1.36 GiB, W's dead words 0.5 GiB kept by the
+allocator, the arena 0.94 GiB as T's encoding buffer, T's words 0.73 GiB, T's tree), and T's opening (its level-0
+rows' first-sweep tiles, 0.29 GiB, on top of fragmented retained pages).
+
+**Kept** (`4ac156ab`):
+
+- **Trees without their leaf digests** (`whir::merkle::without_leaves`, used by `pcs_claim::lean_pcs::commit_in` and
+  `commit_fresh`, whose `release_leaves` drops the leaves right after): each block's leaf digests hashed in scratch
+  and climbed from there; the leaf level (T's: 320 MiB) never touched. Same trees above level 0, same proofs.
+- **Freed memory returned** (`allocator::release()`, jemalloc runs with `dirty_decay_ms:-1`) after W's commitment
+  (W's words) and after T's (the arena): the openings then fault the pages they need rather than land on fragmented
+  retained ones.
+
+Peak **3.89 → 3.56 GiB** on both hosts (−8.5%); time h2 (AVX2, 8 P-cores) 2.130 → 2.155 s (+1.2%, medians of four
+interleaved runs), h3 (AVX-512) 1.048 → 1.058 s (+1.0%, three).
+Peaks now: T's commitment 3.49 GiB, T's opening 3.38, W's commitment 3.01, the quotient's last phase 2.98.
+
+**Rejected (measured):**
+
+- **T (and W) encoded in place** (`encode_two_sweep_in_place`: the whole lanes' first sweep in the message's own
+  words, replica 1's from replica 0's by inverse layers, the message restored by a last inverse sweep; tested
+  byte-equal and restoring, patch kept in the night's scratch): T's commitment 614 → 741 ms on h2 (+127 ms; the
+  two inverse sweeps, the extra pass over T's dense lanes, page faults), and the peak only moves to T's opening
+  (3.87–3.96 GiB without the purges, 3.49 with them) since T's opening needs about as much as T's commitment
+  without its buffer. Not worth +6%.
+- **Smaller tiles for the openings' rows encoded again** (a quarter of the encode's): their compact lanes are no
+  longer compact at those tiles, and the opening's first sweep took 1 GiB more.
+- **One replica a read in the owned openings' lean levels** (`LEAN_BATCH` 1): +25 ms, no lower peak (the peak is not
+  at level 1's commitment).
+- An mmap-backed arena returned at its drop: the same effect as `allocator::release`, with page faults moved.
+
+**What would go further** (each estimated, not done): σ on the coset per proof (−190 MiB) and `E_0..E_2` gone
+(−256 MiB) take the index from 1.36 GiB down, which lowers every peak at once (they touch the quotient's code, where
+the `mtsplit` agent works); T's first sweep in halves (−0.45 GiB at T's commitment, +1 read of T's dense lanes)
+then pays, T's opening (3.38 GiB) becoming the peak; below that, T's opening's tiles and level-1 tree.

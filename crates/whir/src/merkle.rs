@@ -49,6 +49,25 @@ pub struct MerkleBuilder<H: TreeHash = Shake320> {
     nodes: Nodes<H>,
     leaves: LeafHasher<H>,
     progress: Progress,
+    /// Whether the leaf digests are written into the tree: not inside [`without_leaves`], whose trees leave their
+    /// level 0 zero (and its pages never touched), each block's leaf digests hashed in scratch and climbed from there.
+    keep_leaves: bool,
+}
+
+thread_local! {
+    /// Set by [`without_leaves`] on the thread that makes the builders. [Added here.]
+    static WITHOUT_LEAVES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `f` with the trees this thread starts building (by [`MerkleBuilder::new`]) leaving their leaf digests out:
+/// their level 0 zero, never written, for a commitment that releases its leaf digests anyway (`pcs_claim`'s,
+/// whose openings hash the rows of the leaves they send). The other levels, the root, and so every proof, are the
+/// same. A tree's leaf level is a third of its memory (`T`'s: 320 MiB of 960). [Added here.]
+pub fn without_leaves<R>(f: impl FnOnce() -> R) -> R {
+    let was = WITHOUT_LEAVES.replace(true);
+    let out = f();
+    WITHOUT_LEAVES.set(was);
+    out
 }
 
 impl<H: TreeHash> MerkleBuilder<H> {
@@ -59,10 +78,12 @@ impl<H: TreeHash> MerkleBuilder<H> {
 
     fn with_bytes(num_leaves: usize, row_bytes: usize, leaf_bytes: usize) -> Self {
         assert!(num_leaves.is_power_of_two(), "num_leaves must be power of 2");
+        let keep_leaves = num_leaves < 2 || !WITHOUT_LEAVES.get();
         Self {
-            nodes: Nodes::new(num_leaves),
+            nodes: Nodes::new(num_leaves, !keep_leaves),
             leaves: LeafHasher::new(row_bytes, leaf_bytes),
             progress: Progress::new(num_leaves),
+            keep_leaves,
         }
     }
 
@@ -79,6 +100,25 @@ impl<H: TreeHash> MerkleBuilder<H> {
         let n = rows.len() / self.leaves.row_bytes();
         assert_eq!(rows.len(), n * self.leaves.row_bytes(), "whole rows");
         self.progress.claim(first_leaf, n);
+        if !self.keep_leaves && n >= 2 {
+            // The leaf digests in scratch, their parents in the tree, and the climb from there.
+            let mut scratch: Vec<MaybeUninit<H::Digest>> = Vec::with_capacity(n);
+            // SAFETY: plain digests, every one written by the hash before the climb reads it.
+            unsafe { scratch.set_len(n) };
+            self.leaves.hash(rows, &mut scratch);
+            // SAFETY: the claim makes these leaves' parents, and their subtree up to the unit, ours alone.
+            unsafe {
+                let parents = self.nodes.level_mut(1, first_leaf / 2, n / 2);
+                H::hash_many_from_state(
+                    digests_as_bytes::<H>(&mut scratch),
+                    2 * H::BYTES,
+                    &[0; STATE_LANES],
+                    digests_as_bytes::<H>(parents),
+                );
+                self.complete(1, first_leaf / 2, n / 2);
+            }
+            return;
+        }
         // SAFETY: the claim makes these leaves, and their subtree up to the unit, ours alone.
         unsafe {
             self.leaves.hash(rows, self.nodes.level_mut(0, first_leaf, n));
@@ -145,8 +185,13 @@ struct Nodes<H: TreeHash> {
 }
 
 impl<H: TreeHash> Nodes<H> {
-    fn new(num_leaves: usize) -> Self {
-        let mut tree = Box::new_uninit_slice(2 * num_leaves - 1).into_vec();
+    /// The tree's storage, `zeroed` for a tree whose leaf level is left unwritten ([`without_leaves`]): zero
+    /// digests, on fresh or purged pages the allocator hands without writing them. [Zeroed here.]
+    fn new(num_leaves: usize, zeroed: bool) -> Self {
+        let mut tree: Vec<MaybeUninit<H::Digest>> = match zeroed {
+            true => Box::<[H::Digest]>::new_zeroed_slice(2 * num_leaves - 1).into_vec(),
+            false => Box::new_uninit_slice(2 * num_leaves - 1).into_vec(),
+        };
         let base = SendPtr(tree.as_mut_ptr());
         Self { tree, base, num_leaves }
     }
@@ -521,6 +566,33 @@ mod tests {
                 builder.absorb(b << log_block, &data[b * rows..][..rows]);
             }
             assert_eq!(&builder.finish()[..], &want[..], "log_block={log_block}");
+        }
+    }
+
+    /// A tree built [`without_leaves`] is the tree but for its leaf level, left zero. [Added here.]
+    #[test]
+    fn a_tree_without_leaves_is_the_tree_above_them() {
+        for (num_leaves, block) in [(1usize << 12, 1usize << 5), (1 << 10, 2), (8, 8), (2, 2)] {
+            let data: Vec<F64> = (0..num_leaves as u64 * 8)
+                .map(|i| F64(i.wrapping_mul(0x9E37_79B9_7F4A_7C15)))
+                .collect();
+            let build = || {
+                let builder = MerkleBuilder::<Shake320>::new(num_leaves, 8, 8);
+                parallel::for_each(num_leaves / block, |b| {
+                    builder.absorb(b * block, &data[b * block * 8..][..block * 8])
+                });
+                builder.finish()
+            };
+            let (whole, lean) = (build(), without_leaves(build));
+            assert_eq!(
+                whole[num_leaves..],
+                lean[num_leaves..],
+                "{num_leaves} leaves, blocks of {block}"
+            );
+            assert!(
+                lean[..num_leaves].iter().all(|d| *d == [0u8; 40]),
+                "the leaf level zero"
+            );
         }
     }
 

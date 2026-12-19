@@ -267,7 +267,8 @@ pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
 pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    let mut committed = crate::commit_trimmed(words, keep_codeword, scratch);
+    // The tree built without its leaf digests, which `release_leaves` drops anyway (`whir::merkle::without_leaves`).
+    let mut committed = whir::merkle::without_leaves(|| crate::commit_trimmed(words, keep_codeword, scratch));
     crate::release_leaves(&mut committed.commitment);
     committed
 }
@@ -277,7 +278,7 @@ pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -
 pub fn commit_fresh(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    let mut committed = crate::commit_fresh_with(words, keep_codeword, scratch);
+    let mut committed = whir::merkle::without_leaves(|| crate::commit_fresh_with(words, keep_codeword, scratch));
     crate::release_leaves(&mut committed.commitment);
     committed
 }
