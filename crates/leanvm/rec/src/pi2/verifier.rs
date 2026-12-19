@@ -48,12 +48,13 @@ use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
-/// The transcript's 16-byte name: π2v8's PIOP (π2v7's, `docs/night/rlcvp.md`, with the setup `σ` alone and `κ` the
-/// verifier's: `docs/night/rgas2.md`). The PIOP is generic in the rows' width `2^log_row` (the deployed circuit's
+/// The transcript's 16-byte name: π2v9 (2026-12-19, `docs/night/listhash.md`), π2v8's PIOP (π2v7's,
+/// `docs/night/rlcvp.md`, with the setup `σ` alone and `κ` the verifier's: `docs/night/rgas2.md`) whose frame word is
+/// the `K320` of the list of π1's claims hashed in the circuit (one payload; π2v8 read one a claim). The PIOP is generic in the rows' width `2^log_row` (the deployed circuit's
 /// D8t rows of 8, `docs/night/rd8t.md`; the tests' synthetic circuits and the interface's example, `Lean`-facing, rows of
 /// 16), so the name is one for every width: the width is bound by the IV, which hashes the circuit's digest
 /// (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment (`prover::iv`).
-pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v8";
+pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v9";
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words).
 pub const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
@@ -609,7 +610,8 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
 
 
 /// The transcript's seed: the Keccak-256 of the name, the IV, the public input, then the frame payloads
-/// (`Read::Frame`, in order: the hashed claims' `K320`s), which the contract reads from the frame of PCS claims.
+/// (`Read::Frame`, in order: the `K320` of the hashed claims' list), which the contract reads from the frame of PCS
+/// claims calldata names.
 pub fn seed(iv: &[u8; 32], public_input: &[u8; 32], frame: &[[u8; PAYLOAD_BYTES]]) -> [u8; 32] {
     keccak256(&[&NAME[..], iv, public_input, &frame.concat()].concat())
 }

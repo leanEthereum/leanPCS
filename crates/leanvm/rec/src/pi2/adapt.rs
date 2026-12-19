@@ -8,13 +8,14 @@
 //! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as calldata and the
 //!   frame of PCS claims carry it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is
 //!   the element itself; four limbs (the statement) as `(L_0 + Y L_1) + γ (L_2 + Y L_3)`, its two 16-byte halves; five
-//!   limbs (a root, a claim's `K320` payload) as `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`: a root's bytes `16..40`
+//!   limbs (a root, the claims' list's `K320` payload) as `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`: a root's bytes `16..40`
 //!   as a scalar plus `γ` times its bytes `0..16` (`spec::root_limbs`), a payload's five 8-byte words. Each binds the
 //!   limbs (the first is injective on `K³`, the others for all but one `γ`), as the interface's `Σ γ^l L_l` does: its
 //!   `Circuit::check` compares the limbs.
-//! - The public data: the `K320` payloads of π1's claims hashed in the circuit (40 bytes each, frame payloads the
-//!   contract reads, `Read::Frame`), π1's roots (40 bytes each, as π1's stream carries them and a claim encodes them),
-//!   then its claims' elements (24 bytes each); the statement is the public input the seed hashes.
+//! - The public data: the `K320` payload of the list of π1's claims hashed in the circuit (40 bytes, the payload of
+//!   the frame of PCS claims calldata names, which the contract reads, `Read::Frame(0)`; none if none is hashed),
+//!   π1's roots (40 bytes each, as π1's stream carries them and a claim encodes them), then its claims' elements (24
+//!   bytes each); the statement is the public input the seed hashes.
 
 use leanvm_statement::field::K;
 use primitives::field::{F64, F192};
@@ -70,7 +71,7 @@ pub fn public_counts(c: &spec::Circuit) -> (usize, usize) {
     for p in &c.ports {
         match p.source {
             spec::Source::Root(i) => see(Some(i), None),
-            spec::Source::ClaimHash(i) => assert!((i as usize) < c.hashed.len(), "a claim hash of a hashed claim"),
+            spec::Source::ClaimHash(i) => assert!(i == 0 && !c.hashed.is_empty(), "the hashed claims' list's hash"),
             spec::Source::Element(i) => see(None, Some(i)),
             _ => {}
         }
@@ -128,10 +129,10 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
     }
     let (roots, elements) = public_counts(c);
     let element_read = |e: usize| if c.narrow.contains(&(e as u32)) { Read::Narrow } else { Read::Scalar };
-    // The hashed claims' `K320` payloads from the frame (π1's claims are its payloads 0, 1, …, in order), then the
-    // stream's roots and elements.
-    let hashes = c.hashed.len();
-    let frames: Vec<Read> = c.hashed.iter().map(|&ci| Read::Frame(ci as u8)).collect();
+    // The hashed claims' list's `K320` payload from the frame calldata names (frame 0, its list π1's hashed claims, in
+    // order), then the stream's roots and elements.
+    let hashes = usize::from(!c.hashed.is_empty());
+    let frames: Vec<Read> = vec![Read::Frame(0); hashes];
     let reads = [frames, vec![Read::Root; roots], (0..elements).map(element_read).collect()].concat();
     let words = leanvm_statement::transcript::PAYLOAD_WORDS;
     let root_at = |i: u32| (4 + words * hashes + 2 * i as usize) as u16;
@@ -198,8 +199,8 @@ pub fn replay(plan: &WitnessPlan, inputs: &Inputs) -> (Vec<F64>, spec::PublicInp
     plan.witness_with(inputs, |k| F64(k.0))
 }
 
-/// The public input and the public values: the hashed claims' `K320` payloads (frame words), the roots (40 bytes
-/// each), then the elements.
+/// The public input and the public values: the hashed claims' list's `K320` payload (frame words), the roots (40
+/// bytes each), then the elements.
 pub fn public_values(public: &spec::PublicInputs) -> ([u8; 32], Vec<PublicValue>) {
     let values = (public.claim_hashes.iter())
         .map(|&h| PublicValue::Word(h))

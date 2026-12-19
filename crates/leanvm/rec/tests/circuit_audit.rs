@@ -484,14 +484,15 @@ fn audit(name: &str, flips: usize) {
         let values = evaluate(&recorded.graph, keccak_seed(&NAME, &iv, &v.public), &v.public, &st);
         let claims = leanvm_rec::eval::call_inputs(&recorded, &values, &st);
         let lens: Vec<usize> = claims.iter().map(Vec::len).collect();
-        let expected: Vec<[u8; 40]> = hashed.iter().map(|&i| pcs_claim::lean_pcs::k320(&claims[i])).collect();
+        let list: Vec<u8> = hashed.iter().flat_map(|&i| claims[i].clone()).collect();
+        let expected: Vec<[u8; 40]> = (!hashed.is_empty()).then(|| pcs_claim::lean_pcs::k320(&list)).into_iter().collect();
         assert_eq!(public.claim_hashes, expected, "{name}, {label} stream: the payloads");
         if let Some(m) = &m {
             assert_eq!(m.finished.circuit.sigma, circuit.sigma);
             assert_eq!(m.finished.circuit.kappa, circuit.kappa);
             assert_eq!(a.evaluate(&m.finished.witness), m.finished.witness, "{label}: re-evaluated");
         }
-        println!("{name}, {label} stream: claims of {lens:?} bytes; the {} payloads are K320 of the independent encodings", expected.len());
+        println!("{name}, {label} stream: claims of {lens:?} bytes; the payload is K320 of the independent encodings' list");
     }
 }
 
