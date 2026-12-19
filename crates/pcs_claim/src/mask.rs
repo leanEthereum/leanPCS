@@ -877,6 +877,17 @@ mod tests {
         check_cancellation_in(N, &[(120, 1)], &sup);
     }
 
+    /// Eight partner groups not a cube (`{0, 1, 2, 3, 4, 8, 16, 17}`): the construction succeeds at random coins, but
+    /// no triangular separation covers them (`mmask.md` §3: its bound would be a Schwartz–Zippel one over `K`), so
+    /// the deployed layouts take the ten groups of `PARTNER_DENSE ∪ PARTNER_SHORT`.
+    #[test]
+    fn eight_partner_groups_work_at_random_coins() {
+        let sup = Support { dense: PARTNER_DENSE.to_vec(), short: vec![4, 8, 16, 17], a0: (0..32).collect() };
+        check_cancellation_in(N, &[(122, 1), (123, 1)], &sup);
+        let sup = Support { dense: PARTNER_DENSE.to_vec(), short: vec![4, 8, 16, 17], a0: (0..=24).collect() };
+        check_kernel_cancellation_in(20, &[(124, 1)], partner_constants(), &[0, 1, 2], &sup);
+    }
+
     /// See [`five_partner_groups_are_too_few`].
     #[test]
     #[should_panic(expected = "(N3)")]
