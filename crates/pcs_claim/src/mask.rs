@@ -58,9 +58,9 @@ pub fn embed_point(p: &[F192]) -> Vec<F192> {
 /// WHIR folds, the claim's coordinate `0`), `g` its group (lane bits `1 .. 5`). The partner lanes (`a = 1`) masked are
 /// those of the groups [`PARTNER_DENSE`] (masks at every in-lane position) and [`PARTNER_SHORT`] (masks at the first
 /// [`short_run`] positions, and at `h = 1` of `W` the first [`H_RUN`]); every other partner lane is zero, and so
-/// encoded and hashed as zero. `PARTNER_DENSE` holds a `K`-basis of the fold's weights (groups `0 .. 3`: the bits 1, 2
-/// of the group free); `PARTNER_DENSE ∪ PARTNER_SHORT` is the 3-cube on the group bits 0, 1, 4 and the groups 4 and 8,
-/// on which the separating products of `mmask.md` §3 live.
+/// encoded and hashed as zero. `PARTNER_DENSE` holds a `K`-basis of the fold's weights (groups `0 .. 3`: the group's
+/// bits 0, 1 free); `PARTNER_DENSE ∪ PARTNER_SHORT` is the 3-cube on the group's bits 0, 1, 4 and the groups 4 and 8,
+/// on which the separating products of `docs/night/mmask.md` §3 live.
 pub const PARTNER_DENSE: [usize; 4] = [0, 1, 2, 3];
 /// See [`PARTNER_DENSE`].
 pub const PARTNER_SHORT: [usize; 6] = [4, 8, 16, 17, 18, 19];
