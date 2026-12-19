@@ -16,9 +16,9 @@ gas (`docs/night/rgas2.md`, `docs/night/fscan.md`;
 [`AGENTS.md`](../../../AGENTS.md), "Numbers", has the figures as they are adopted). π2 is **π2v8** (transcript
 `leanvm-rec-pi2v8`, IV tag `leanvm-rec-iv-v4`): π2v7's PIOP (`docs/night/rlcvp.md`: the linear copy argument with
 virtual pushes, one claim on `Q`, sixteen slots of `N` words) with the setup committing `σ` alone, the circuit's
-constants made without `κ` (`docs/night/rgas2.md`), in D8t's rows of 8 (`docs/night/rd8t.md`). `PI2.md` describes
-π2v5 (π2v4's PIOP on leanPCS, transcript `leanvm-rec-pi2v5`, [`LEANPCS.md`](../../../docs/leanvm/rec/LEANPCS.md)) and
-what still holds of it.
+constants made without `κ` (`docs/night/rgas2.md`), in D8t's rows of 8 (`docs/night/rd8t.md`). `PI2.md` states π2v8
+first (its section "π2v8"), then π2v5 (π2v4's PIOP on leanPCS, transcript `leanvm-rec-pi2v5`,
+[`LEANPCS.md`](../../../docs/leanvm/rec/LEANPCS.md)) as history.
 
 Design: [`SPEC-REC.md`](../../../docs/leanvm/rec/SPEC-REC.md) (the recursion), [`PI2.md`](../../../docs/leanvm/rec/PI2.md)
 (π2's PIOP).
