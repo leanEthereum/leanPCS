@@ -1,11 +1,11 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
--- New here (WP-M): v5z's knowledge soundness at the deployed instance, closed.
+-- New here (WP-M): v5c's knowledge soundness at the deployed instance, closed.
 import Soundness5.Deployed
 import PcsBridge5.Index
 import PcsBridge5.CellsRead
 
 /-!
-# v5z's knowledge soundness, end to end
+# v5c's knowledge soundness, end to end
 
 **`V5z.knowledgeSoundness : PcsQuotient5.KnowledgeSoundness5 Soundness5.ksBound5`**, with no hypothesis: the
 experiment of `Security.lean` (the setup committing the deployed index `halfCircuit22.wiringTable5` over one random
@@ -22,7 +22,7 @@ is `roundError_ofCantor5` (≤ 2^-166).
 
 namespace V5z
 
-/-- **v5z's knowledge soundness**, at the deployed instance, with no hypothesis. -/
+/-- **v5c's knowledge soundness**, at the deployed instance, with no hypothesis. -/
 theorem knowledgeSoundness : PcsQuotient5.KnowledgeSoundness5 Soundness5.ksBound5 :=
   Soundness5.knowledgeSoundness5_of_index PcsBridge5.index5 PcsBridge5.index5_sigmaU PcsBridge5.index5_sigmaV
     PcsBridge5.cells_readW5

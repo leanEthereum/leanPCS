@@ -1,13 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from this repository's `formal/EndToEnd/Soundness/PcsGame.lean` (`setupLog`, `soundnessExperiment_eq`,
--- `prEvent_soundness_le`) to v5z.
+-- `prEvent_soundness_le`) to v5c.
 import Soundness5.Extract
 import Soundness5.Security
 import Soundness5.VH
 import Soundness.PcsGame
 
 /-!
-# v5z's experiment is the transfer game's
+# v5c's experiment is the transfer game's
 
 `PcsQuotient5.soundnessExperiment5` runs the setup (`setupWith5`), the adversary on the setup's commitment and the
 verifier, all over `π`. Its setup and verifier are the two-call computations `setupWithH5 callKeccak256` and
@@ -30,7 +30,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile PcsKS
 
 /-! ## The setup -/
 
-/-- v5z's setup with Keccak-256 a call. -/
+/-- v5c's setup with Keccak-256 a call. -/
 noncomputable abbrev setupS5 : OracleComp KeccakCalls (LeanVM.Prover.Tree × PcsQuotient.Commitment) :=
   PcsKS5.VH.setupWithH5 callKeccak256
 
@@ -70,12 +70,12 @@ def advS5 (A : PcsQuotient5.Adversary5) :
       OracleComp Common.RandomPermutationOracles (PcsQuotient.Statement × PcsQuotient5.Proof5) :=
   fun s => A s.2
 
-/-- v5z's verifier with the two calls, on the setup's commitment. -/
+/-- v5c's verifier with the two calls, on the setup's commitment. -/
 def verV5 (s : LeanVM.Prover.Tree × PcsQuotient.Commitment) (a : PcsQuotient.Statement × PcsQuotient5.Proof5) :
     OracleComp KeccakCalls Bool :=
   PcsKS5.VH.verifyWithH5 callKeccak256 callKeccakF1600 22 s.2 a.1 a.2
 
-/-- v5z's outcome of an outcome of the game. -/
+/-- v5c's outcome of an outcome of the game. -/
 def outS5 (z : (((LeanVM.Prover.Tree × PcsQuotient.Commitment) × (PcsQuotient.Statement × PcsQuotient5.Proof5)) ×
     Bool) × Transcript × Common.OracleQueryLog) : PcsQuotient5.Outcome5 :=
   ((z.1.1.2, z.1.2), PcsQuotient.Tree.evaluations z.1.1.1.1, z.2.2)
@@ -92,7 +92,7 @@ theorem verifier5_qp (s : LeanVM.Prover.Tree × PcsQuotient.Commitment) (stmt : 
   rw [verV5, PcsKS5.VH.simulateQ_verifyWithH5, implH_kcqp, implF_kcqp, PcsQuotient5.verifier5,
     PcsKS5.VH.verifyWith5_eqH]
 
-/-- **v5z's experiment is a function of the game.** -/
+/-- **v5c's experiment is a function of the game.** -/
 theorem soundnessExperiment5_eq (A : PcsQuotient5.Adversary5) :
     PcsQuotient5.soundnessExperiment5 A =
       outS5 <$> Common.runWithRandomPermutation (rpmGameG setupS5 (advS5 A) verV5) := by
@@ -114,7 +114,7 @@ theorem soundnessExperiment5_eq (A : PcsQuotient5.Adversary5) :
     Common.runWithRandomPermutation, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
     Functor.map_map, Functor.map_map]
 
-/-- **v5z's experiment breaks only where the game's event holds.** -/
+/-- **v5c's experiment breaks only where the game's event holds.** -/
 theorem prEvent_soundness5_le (A : PcsQuotient5.Adversary5) :
     Pr{let z ← PcsQuotient5.soundnessExperiment5 A}[PcsQuotient5.BreaksKnowledgeSoundness5 z] ≤
       Pr{let z ← Common.runWithRandomPermutation (rpmGameG setupS5 (advS5 A) verV5)}[BreaksG EvK5 z] := by

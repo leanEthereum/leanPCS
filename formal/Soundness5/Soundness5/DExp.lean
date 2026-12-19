@@ -1,12 +1,12 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/EndToEnd/Soundness/PcsDExp.lean` of this repository (`verS`, `map_stage_gate`,
--- `map_stage_first`, `map_dExp`, `contD`, `setc`, `le_dExp`) to v5z's deployed run (`SoundPcs5.dExp5`: the openings
+-- `map_stage_first`, `map_dExp`, `contD`, `setc`, `le_dExp`) to v5c's deployed run (`SoundPcs5.dExp5`: the openings
 -- at `26`, `24`, `28` variables); `stage_bind`, the transfer's game (`gLG`, `BreaksCG`) are today's.
 import Soundness.PcsDExp
 import SoundPcs5.Deployed5
 
 /-!
-# The two-oracle game is bounded by v5z's deployed run
+# The two-oracle game is bounded by v5c's deployed run
 
 * `verS5`, **`map_dExp5`**: what an event on the protocol state and the verdict reads of `dExp5`'s outcome
   (`projD5`) is the adversary's run, logged, the chain, then the three gated openings, the stages' logs dropped;
@@ -104,7 +104,7 @@ theorem DA5_bind {γ : Type} (A : OracleComp KeccakCalls (RootProof5 E × Rest))
 
 variable {σ₀ α : Type}
 
-/-- **The two-oracle game is bounded by v5z's deployed run**: for a setup `S` whose output `setupPcs q₀` reads
+/-- **The two-oracle game is bounded by v5c's deployed run**: for a setup `S` whose output `setupPcs q₀` reads
 (`hS`), an adversary `A'` whose output `conv0` converts, an event `Bk` on the protocol state and the verdict, and a
 verifier `V` whose event from any cache is at most as likely as `Bk` after the chain and the openings on the
 converted proof with the setup's commitment, any transcript of that cache as the adversary's log (`hcmp`). -/

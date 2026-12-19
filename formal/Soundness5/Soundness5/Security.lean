@@ -1,13 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from `formal/Statement/PcsQuotient/Security.lean` of this repository (`setupWith`, `verifier`,
--- `Adversary`, `Outcome`, `soundnessExperiment`, `BreaksKnowledgeSoundness`, `KnowledgeSoundness`) to v5z.
+-- `Adversary`, `Outcome`, `soundnessExperiment`, `BreaksKnowledgeSoundness`, `KnowledgeSoundness`) to v5c.
 import Soundness5.Extractor
 import PcsQuotient.Security
 
 /-!
-# v5z's knowledge soundness, stated (WP-M)
+# v5c's knowledge soundness, stated (WP-M)
 
-In the random-permutation model of `formal/Statement` (`PcsQuotient/Security.lean`), for v5z:
+In the random-permutation model of `formal/Statement` (`PcsQuotient/Security.lean`), for v5c:
 
 * **the setup** (`setupWith5`): the index's commitment, the WHIR commitment of the deployed half circuit's wiring
   table (`PcsBridge5.halfCircuit22.wiringTable5`, `σ_u`'s then `σ_v`'s coefficients, `24` variables), with its tree;
@@ -35,7 +35,7 @@ def verifier5 {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) 
     (stmt : Statement) (proof : Proof5) : m Bool :=
   verifyWith5 F 22 index stmt proof
 
-/-- An adversary in the random-permutation model: given the index commitment, a statement and a v5z proof. -/
+/-- An adversary in the random-permutation model: given the index commitment, a statement and a v5c proof. -/
 abbrev Adversary5 : Type := Commitment → OracleComp RandomPermutationOracles (Statement × Proof5)
 
 /-- An outcome of the experiment: the statement and the proof, the verdict, the setup's Keccak-256 evaluations,
@@ -63,7 +63,7 @@ def BreaksKnowledgeSoundness5 (z : Outcome5) : Prop :=
   z.accepted ∧ ¬ ∃ w, extractor5 z.statement z.setupEvaluations z.transcript z.proof = some w ∧
     Relation z.statement w
 
-/-- **v5z's knowledge soundness in the random-permutation model**, with error `ε Q` for `Q` calls of `π`, `π⁻¹`. -/
+/-- **v5c's knowledge soundness in the random-permutation model**, with error `ε Q` for `Q` calls of `π`, `π⁻¹`. -/
 def KnowledgeSoundness5 (ε : ℕ → ℝ≥0∞) : Prop :=
   ∀ (A : Adversary5) (Q : ℕ), (∀ index, QueryCostAtMost (A index) permutationCallCost Q) →
     Pr{let z ← soundnessExperiment5 A}[BreaksKnowledgeSoundness5 z] ≤ ε Q

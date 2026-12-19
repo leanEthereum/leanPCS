@@ -1,13 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from this repository's `formal/EndToEnd/Soundness/PcsExtract.lean` (`wordT`, `ExtractsT`, `EvK`,
--- `extracts_of_mem`, `extractFrom_spec`, `witnessWord_eq_committed`, `extractor_of_extracts`) to v5z's witness table
+-- `extracts_of_mem`, `extractFrom_spec`, `witnessWord_eq_committed`, `extractor_of_extracts`) to v5c's witness table
 -- (`2^26` words, Merkle height `21`).
 import Soundness5.F1
 import Soundness.PcsExtract
 import SoundPcs.Tables
 
 /-!
-# What v5z's extractors read of a transcript
+# What v5c's extractors read of a transcript
 
 As `Soundness/PcsExtract.lean`, at `W`'s size (`26` variables, rate `1/2`: height `21`, leaves of `512` bytes):
 
@@ -43,7 +43,7 @@ def wordT5 (tr : Transcript) (r : Digest) : Word :=
   wordOfMerkle (WhirBridge.rootHeight 26 WhirBridge.logInvRate) (2 ^ WhirBridge.laneFold)
     (merkleWord (histOfTr tr) (tableOfTr tr) (WhirBridge.rootHeight 26 WhirBridge.logInvRate) leafBytes (toB r))
 
-/-- **The extraction succeeds on a transcript** (v5z). -/
+/-- **The extraction succeeds on a transcript** (v5c). -/
 def ExtractsT5 (a : PcsQuotient.Statement × PcsQuotient5.Proof5) (tr : Transcript) : Prop :=
   ∃ r, PcsQuotient.rootOfHalves a.2.reduction.witness.root = some r ∧
     ∃ st ∈ LeanVM.Extraction.decodeStacks 26 WhirBridge.logInvRate (wordT5 tr r),
@@ -118,7 +118,7 @@ theorem extractFrom5_spec (circuit : PcsQuotient5.HalfCircuit) (stmt : PcsQuotie
   rw [ite_eq_left hrel]
   rfl
 
-/-- **v5z's witness word is mumbai's `committedLeaves`** on the setup's evaluations and the transcript's, at a
+/-- **v5c's witness word is mumbai's `committedLeaves`** on the setup's evaluations and the transcript's, at a
 proof naming the `W` root `d` (height `21`). -/
 theorem witnessWord5_eq_committed (setupEvals : List (List UInt8 × Digest)) (T : Common.OracleQueryLog)
     (proof : PcsQuotient5.Proof5) (d : Digest)
