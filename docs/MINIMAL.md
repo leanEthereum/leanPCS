@@ -9,7 +9,31 @@ leanVM, or ours, and gives the order of work that keeps the proof bytes, the gas
 **Marks.** *[measured]*: shown by a build, a test or a timing on h4. *[read]*: read in the code, both sides where two
 are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines of `.rs` files (code, comments, tests).
 
-## 0. Done (2026-12-18, with leanVM unchanged, pinned at `7ded2a60`)
+## 0. Done (2026-12-18 and 19)
+
+- **leanVM at `5b22238c`** (2026-12-19; `lean-pcs-zk-for-free` with `main`'s one prover tree, L1 to L5 and
+  `open_many`): `primitives`, `parallel`, `fiat_shamir_prover` from `crates/prover/*`, no Cargo renames; `whir`'s
+  local SHAKE256-320 sponge (`src/sponge.rs`, about 680 lines) replaced by `keccak256`'s batched SHAKE256 from a state
+  (L2), the `F192` and `verifier::E` conversions and `lean_pcs_verifier`'s elements' bytes used (L4); `Chunks` (L3)
+  has no local copy to replace. The same proofs; h3, medians of five interleaved runs: membership 1.033 → 1.038 s,
+  pipeline 2.280 → 2.289 s, the same peaks (4.34 GiB, 15.8 GB). `LEANVM_NUM_THREADS` is read by
+  `pcs_claim::threads_from_env` (leanVM's pool sizes itself from the allowed cores).
+- **`lean_pcs_prover` for every commitment and opening, measured** (2026-12-19, commit "pcs_claim on
+  lean_pcs_prover"): the same proofs (every pin), but slower and heavier, so `crates/whir` stays. h3 (8 cores of an
+  EPYC 9355P), medians of five interleaved runs, ours → `lean_pcs_prover`:
+
+  | | ours (`crates/whir`) | `lean_pcs_prover` | with its global low-memory switch and `Q` moved in |
+  |---|---:|---:|---:|
+  | membership | 1.042 s (reduction 0.554, openings 0.475), 4.34 GiB | 1.131 s (0.733, 0.387), 10.01 GiB | 1.140 s, 7.23 GiB |
+  | pipeline | 2.291 s (π2 0.714 + openings 0.534), 15.79 GB | 2.485 s (0.844 + 0.581), 20.04 GB | 2.452 s, 18.02 GB |
+  | membership on h2 (AVX2) | 2.272 s, 4.34 GiB | 2.098 s, 10.02 GiB | 2.175 s, 7.24 GiB |
+
+  The gaps: `T`'s commitment +0.15 s, its 36 sparse partner lanes encoded densely (the same without a kept codeword:
+  L8); `W`'s and `T`'s codewords kept (1 and 4 GiB) where ours keeps none, which the openings repay (−0.09 s) but the
+  memory does not, and `W`'s words held through the proof (0.5 GiB) where ours makes them again; π2's `Q` copied for
+  the prover's reads after its commitment (2.1 GB, no `Committed::words`), its four zero slots encoded, its two
+  openings two passes. With L8, a per-commitment choice of the kept codeword and `Committed::words`, the import
+  would be measured again.
 
 - **Pins** (§10, step 0): the real `2^22` membership proof and its index commitment
   (`v5z::tests::completeness_on_membership`, ignored), π2's proof, contract bytecode and gas at 128 signatures
