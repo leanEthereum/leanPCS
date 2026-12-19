@@ -9,7 +9,7 @@ import Implementation.Constants
 # v5z's graph's constants are the Statement's
 
 The constants v5z's graph carries (`Evm5/Graph.lean`, written by the Rust: `tau`, `pinPoints`, `pinWeights`,
-`gamma`, `y3`, `e0`, `e1`, `scale`) are the elements `formal/Statement5` computes (`rowsVanishing5 23`, `pinPoints5`,
+`gamma` (`γ`; the contract uses `γ + 1`), `y3`, `e0`, `e1`, `scale`) are the elements `formal/Statement5` computes (`rowsVanishing5 23`, `pinPoints5`,
 `pinWeights5`, `point (2^23)`, `y3`, `limbCoordinates`): the words by kernel evaluation (`tau_lanes` through
 `Tau.lean`'s elimination steps, `pinPoints_lanes`, `gamma_lane`), the inverses (the pins' weights, the limb
 coordinates and their scale) by their defining products (`mulE` evaluated; the limb coordinates are today's
@@ -39,12 +39,14 @@ theorem elem_tau (k : ℕ) : EL (Evm5.Emitted.tau.getD k 0) = ofK ((rowsVanishin
 
 /-! ## `γ` -/
 
-theorem gamma_lane : [point (2 ^ 23)].map K.lane = [Evm5.Emitted.gamma].map Nat.toUInt64 := by
+theorem gamma_lane : [point (2 ^ 23) + 1].map K.lane = [Evm5.Emitted.gamma ^^^ 1].map Nat.toUInt64 := by
   decide +kernel
 
-theorem elem_gamma : EL Evm5.Emitted.gamma = ofK (point (2 ^ 23)) := by
+/-- **The shifted offset** `γ + 1` the copy slot's `ṽ`-cell is labelled with: the graph's constant is its `gamma`
+(`point(2^23)`) plus one. -/
+theorem elem_gamma : EL (Evm5.Emitted.gamma ^^^ 1) = gamma5 23 := by
   have h := elem_list gamma_lane (by decide +kernel) 0
-  simpa using h
+  simpa [gamma5] using h
 
 /-! ## The pins -/
 
