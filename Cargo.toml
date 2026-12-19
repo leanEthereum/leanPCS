@@ -7,8 +7,7 @@ members = [
     "crates/pcs_claim",
     "crates/membership/*",
     "crates/leanvm/*",
-    "crates/vendor/leanvm-c445e3d5/pcs",
-    "crates/vendor/flock-42422001",
+    "crates/whir",
 ]
 resolver = "3"
 
@@ -22,10 +21,6 @@ needless_range_loop = "allow"
 too_many_arguments = "allow"
 
 [workspace.dependencies]
-# leanVM c445e3d5's WHIR prover, vendored (crates/vendor/leanvm-c445e3d5/pcs).
-pcs = { path = "crates/vendor/leanvm-c445e3d5/pcs" }
-# leanVM 42422001's Flock prover, vendored and ported (crates/vendor/flock-42422001).
-flock = { path = "crates/vendor/flock-42422001" }
 # leanVM (https://github.com/leanEthereum/leanVM), branch `lean-pcs-zk-for-free`, commit 7ded2a60, MIT OR Apache-2.0,
 # as git dependencies:
 # - the provers' base: the fields and their kernels, the multilinear helpers, the bit transposes and streaming stores
@@ -35,7 +30,7 @@ flock = { path = "crates/vendor/flock-42422001" }
 #   prover emits its commitments and openings); its prover only in tests, for byte equality;
 # - its portable `verifier`, taken as `leanvm_verifier` for its field, transcript and errors (the name `verifier`
 #   stays this repository's verifier modules');
-# - the prover transcript (leanPCS's: `primitives::transcript`, `pcs::transcript`) and the benchmark harness (timing,
+# - the prover transcript (leanPCS's: `primitives::transcript`, `whir::transcript`) and the benchmark harness (timing,
 #   peak memory, tracing; in the benches, tests and examples).
 primitives = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04", package = "experimental_primitives" }
 parallel = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04", package = "experimental_parallel" }
@@ -48,6 +43,8 @@ fiat_shamir_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "7d
 bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "7ded2a60ff82a7104b8faec8a744e67fe781aa04" }
 # This repository.
 evm_link = { path = "crates/evm_link" }
+whir = { path = "crates/whir" }
+flock = { path = "crates/leanvm/flock" }
 pcs_claim = { path = "crates/pcs_claim" }
 quotient = { path = "crates/membership/quotient" }
 leanvm_statement = { path = "crates/leanvm/statement" }

@@ -1,6 +1,7 @@
-# Part of this repository. Builds on crates/leanvm/univariate and crates/leanvm/statement (which vendors and adapts
+# Part of this repository. Builds on crates/leanvm/univariate and crates/leanvm/statement (which adapts
 # leanVM (https://github.com/leanEthereum/leanVM), commit 42422001), MIT OR Apache-2.0; pi2 (src/pi2) also on
-# crates/membership/quotient (its Cantor basis, transforms and opening layouts) and leanVM's WHIR (c445e3d5). See AGENTS.md.
+# crates/membership/quotient (its Cantor basis, transforms and opening layouts) and crates/whir (from leanVM c445e3d5's
+# WHIR). See AGENTS.md.
 [package]
 name = "leanvm_rec"
 version.workspace = true
@@ -25,14 +26,14 @@ evm_link.workspace = true
 quotient.workspace = true
 pcs_claim.workspace = true
 primitives.workspace = true
-pcs.workspace = true
+whir.workspace = true
 leanvm_verifier.workspace = true
 parallel.workspace = true
 
 [dev-dependencies]
 # This crate with its tests' cheating prover (`test-support`), for the integration tests.
 leanvm_rec = { path = ".", features = ["test-support"] }
-# The allocator of the proving runs: jemalloc, freed pages kept (crates/vendor/leanvm-c445e3d5/bench), as crates/leanvm/univariate's.
+# The allocator of the proving runs: jemalloc, freed pages kept (leanVM's `allocator`), as crates/leanvm/univariate's.
 bench_harness.workspace = true
 allocator.workspace = true
 # The trace tree of the pipeline's last pass (`PIPELINE_TRACING`).

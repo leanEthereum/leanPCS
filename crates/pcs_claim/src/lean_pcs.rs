@@ -2,7 +2,7 @@
 // branch `lean-pcs-zk-for-free`, commit 7ded2a60ff82a7104b8faec8a744e67fe781aa04, crates/lean_pcs): its claim's bytes,
 // its out-of-domain point, its seed and its tables are `lean_pcs_verifier`'s, taken as a dependency, whose `verify` is
 // the reference this module's openings are checked by; the commitment and the opening are this repository's prover
-// (the vendored `pcs`, leanVM `c445e3d5`'s WHIR with its lane tensors and low-memory paths) emitting leanPCS's bytes.
+// (`whir`, leanVM `c445e3d5`'s WHIR with its lane tensors and low-memory paths) emitting leanPCS's bytes.
 //! leanPCS: the PCS claim of leanVM's 160-bit plain PCS, its commitment and its opening.
 //!
 //! ```text
@@ -32,9 +32,9 @@
 
 use std::sync::PoisonError;
 
-use pcs::merkle::Hash40;
+use whir::merkle::Hash40;
 use primitives::transcript::ProverState;
-use pcs::whir::{
+use whir::whir::{
     LaneJob, ProverConfig, recursive_prover_with_lane_tensors_batch, recursive_prover_with_lane_tensors_owned,
 };
 use primitives::field::{F64, F192};
@@ -347,7 +347,7 @@ fn check_claim(commitment: &Commitment, claim: &PcsClaim) {
 }
 
 /// [`open`] of each of `claims`, all on `commitment` of `words`: each proof is the one [`open`] gives it alone, but
-/// the lane rounds of all of them read the words twice in all (`pcs::whir::recursive_prover_with_lane_tensors_batch`),
+/// the lane rounds of all of them read the words twice in all (`whir::whir::recursive_prover_with_lane_tensors_batch`),
 /// and the out-of-domain point's products with the lanes are the commitment's.
 pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], codeword: Codeword) -> Vec<Proof> {
     let n = commitment.n;
@@ -406,7 +406,7 @@ pub fn open_batch(words: &[F64], commitment: &Commitment, claims: &[PcsClaim], c
 }
 
 /// [`open`] of `claim` on `commitment` of `words`, both given to own: the words and the level-0 tree are freed once
-/// the level-0 queries are answered (`pcs::whir::recursive_prover_with_lane_tensors_owned`). The same proof.
+/// the level-0 queries are answered (`whir::whir::recursive_prover_with_lane_tensors_owned`). The same proof.
 pub fn open_owned(words: impl AsRef<[F64]>, commitment: Commitment, claim: &PcsClaim) -> Proof {
     check_claim(&commitment, claim);
     let crate::Commitment {

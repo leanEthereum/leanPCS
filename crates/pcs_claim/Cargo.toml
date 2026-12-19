@@ -12,7 +12,7 @@ workspace = true
 [dependencies]
 evm_link.workspace = true
 primitives.workspace = true
-pcs.workspace = true
+whir.workspace = true
 parallel.workspace = true
 libc.workspace = true
 lean_pcs_verifier.workspace = true

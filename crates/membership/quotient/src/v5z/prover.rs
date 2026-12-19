@@ -203,7 +203,7 @@ pub fn keep_codewords() -> bool {
 /// The words, in units of `n'`, of the prover's one large working allocation, which serves in turn `W`'s encoding
 /// buffer (one replica of its `2^(m+2)` words: `8n'`), the quotient's buffers (`h`'s coefficients `3n'`, `q`'s `6n'`,
 /// a half's values `5n'`) and `T`'s encoding buffer (its 28 whole lanes of `n'/2` words, its compact lanes `2^-9` of
-/// theirs: `pcs::ntt::CompactLanes`). Freed whole after `T`'s commitment, its memory serves the openings' large
+/// theirs: `whir::ntt::CompactLanes`). Freed whole after `T`'s commitment, its memory serves the openings' large
 /// buffers.
 const ARENA: usize = 15;
 

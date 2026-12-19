@@ -1,4 +1,4 @@
-# Part of this repository. Builds on crates/leanvm/statement (which vendors and adapts leanVM
+# Part of this repository. Builds on crates/leanvm/statement (which adapts leanVM
 # (https://github.com/leanEthereum/leanVM), commit 42422001), MIT OR Apache-2.0. See AGENTS.md.
 [package]
 name = "leanvm_univariate"
@@ -15,14 +15,14 @@ leanvm_statement.workspace = true
 evm_link.workspace = true
 # The prover (src/prover): leanVM's WHIR (c445e3d5, leanPCS's openings), the Cantor transforms of crates/membership/quotient.
 primitives.workspace = true
-pcs.workspace = true
+whir.workspace = true
 parallel.workspace = true
 quotient.workspace = true
 pcs_claim.workspace = true
 leanvm_verifier.workspace = true
 # The ring switch's twisted weight: GF(2)-linear maps of E, eight at once with GFNI.
 gf2_linear.workspace = true
-# Flock's prover: leanVM 42422001's, vendored and ported onto c445e3d5 (crates/vendor/flock-42422001).
+# Flock's prover: derived from leanVM 42422001's (crates/leanvm/flock).
 flock.workspace = true
 
 [dev-dependencies]

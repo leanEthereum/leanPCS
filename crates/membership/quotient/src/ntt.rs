@@ -110,7 +110,7 @@ mod lanes {
     }
 
     /// Lane `i` reduced: the reduction of `gf2_64x3::x86_64::reduce_lanes512`. With GFNI its shifts are byte maps
-    /// (`gfni_reduce`, from the vendored `pcs`'s `additive_ntt_f64.rs`): a high half has at most 63 bits (a sum of
+    /// (`gfni_reduce`, from `whir`'s `additive_ntt_f64.rs`): a high half has at most 63 bits (a sum of
     /// products of two 64-bit factors), so `g(hi ^ spill) = L(hi) ^ rotl8(H(hi)) ^ T(hi >> 56)`.
     #[cfg(target_feature = "gfni")]
     #[inline(always)]
@@ -219,7 +219,7 @@ mod lanes {
     }
 }
 
-/// The byte maps of the AVX-512 reduction on GFNI, as `vgf2p8affineqb` matrices (the vendored `pcs`'s
+/// The byte maps of the AVX-512 reduction on GFNI, as `vgf2p8affineqb` matrices (`whir`'s
 /// `additive_ntt_f64.rs`, `gfni_reduce`). Byte by byte, `b · 0x1B` is twelve bits: its low byte `L(b)` stays in place
 /// and its high nibble `H(b)` moves a byte up; the top byte's nibble moves out, the spill, which the rotation brings
 /// to byte 0 once, so `T(b) = H(b) · 0x1A` adds the rest of its product.

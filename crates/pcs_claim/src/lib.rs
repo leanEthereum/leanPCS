@@ -1,6 +1,6 @@
-// Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The commitment and the opening call leanVM's WHIR
-// (https://github.com/leanEthereum/leanVM, commit c445e3d5, vendored in crates/vendor/leanvm-c445e3d5, with leanPCS's
-// trees added there and leanVM 7ded2a60's transcript), as crates/membership/quotient/src/opening.rs does.
+// Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The commitment and the opening call this repository's
+// WHIR prover (crates/whir, derived from leanVM's, https://github.com/leanEthereum/leanVM, commit c445e3d5, with
+// leanPCS's trees and leanVM 7ded2a60's transcript), as crates/membership/quotient/src/opening.rs does.
 //! The EIP draft's PCS claims (`eip-draft_leanPCS.md`, "PCS claims"; `docs/PCS_CLAIM.md`): leanPCS's
 //! ([`lean_pcs`], leanVM `7ded2a60`), that the multilinear polynomial `f` over `K = GF(2^64)` in `n` variables
 //! committed to as `commitment` takes the value `value` (in `E = GF(2^192)`) at `point` (in `E^n`).
@@ -16,14 +16,14 @@
 //! words, `x_{n-6} .. x_{n-1}` the lane's index (word `i` is word `i mod 2^(n-6)` of lane `i >> (n-6)`), which is
 //! the order WHIR's prover and verifier read a point of the stack in.
 
-use pcs::merkle::Shake320;
+use whir::merkle::Shake320;
 use std::sync::Mutex;
 
 /// leanPCS, leanVM's 160-bit PCS (leanVM `7ded2a60`): its claims, commitments and openings, by this crate's prover,
 /// checked by `lean_pcs_verifier`.
 pub mod lean_pcs;
 
-use pcs::whir::{KeptCodeword, LaneTensor, Low, commit_tree_skipping_into, eq_bits};
+use whir::whir::{KeptCodeword, LaneTensor, Low, commit_tree_skipping_into, eq_bits};
 use primitives::field::{F64, F192};
 use primitives::multilinear::mle_eval_par;
 
@@ -76,7 +76,7 @@ fn lane_products(words: &[F64], point: &[F192], zero: Option<&[bool]>) -> Vec<F1
         !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
         "whole lanes of the 2^n words"
     );
-    pcs::whir::dense_lane_inner_products_skipping(words, lane, &[&Low::Eq(point[..log_lane].to_vec())], zero)
+    whir::whir::dense_lane_inner_products_skipping(words, lane, &[&Low::Eq(point[..log_lane].to_vec())], zero)
         .pop()
         .expect("one low weight")
 }
@@ -112,7 +112,7 @@ pub struct Commitment {
 }
 
 /// Return the memory of `commitment`'s leaf digests (half its tree) to the system: an opening encodes and hashes the
-/// rows of the leaves whose digests it sends instead (`pcs::whir`'s `l0_leaves`). The same proofs. On Linux; elsewhere
+/// rows of the leaves whose digests it sends instead (`whir::whir`'s `l0_leaves`). The same proofs. On Linux; elsewhere
 /// only the flag changes.
 pub fn release_leaves(commitment: &mut Commitment) {
     commitment.leaves = false;
@@ -147,7 +147,7 @@ fn commit_flagged(
 ) -> Commitment {
     let (root, tree, codeword) = if keep_codeword {
         let (commitment, codeword, tree) =
-            pcs::whir::commit_skipping::<Shake320>(words, n, LANE_FOLD, LOG_INV_RATE, &zero);
+            whir::whir::commit_skipping::<Shake320>(words, n, LANE_FOLD, LOG_INV_RATE, &zero);
         (commitment.root, tree, Some(codeword))
     } else {
         // The encoding buffer, one replica of the codeword with its compact lanes compact: `scratch`, or memory
@@ -384,7 +384,7 @@ impl Committed {
     }
 }
 
-/// Commit to `f`, given by its `2^n` words (`n` checked by the caller): leanVM's commitment ([`pcs::whir::commit`]'s
+/// Commit to `f`, given by its `2^n` words (`n` checked by the caller): leanVM's commitment ([`whir::whir::commit`]'s
 /// root and tree) of the `64` lanes of `2^(n-6)` words, and the out-of-domain answer, its trailing all-zero lanes left
 /// out of the words kept ([`commit_flagged`]: the commitment and every opening are the whole table's). The words are
 /// moved in: an opening reads them. The encoding buffer in `scratch`'s allocation when that holds it (a buffer the

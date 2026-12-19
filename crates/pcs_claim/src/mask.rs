@@ -60,7 +60,7 @@ mod tests {
     use crate::lean_pcs::{commit, first_level_queries, ood_point, open, seed, verify_claim};
     use crate::{Codeword, LANE_FOLD, LOG_INV_RATE, evaluate};
     use leanvm_verifier as verifier;
-    use pcs::whir::{build_eq_table_ext, eq_bits};
+    use whir::whir::{build_eq_table_ext, eq_bits};
     use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
     // ---------------------------------------------------------------------------------------------------------
@@ -784,7 +784,7 @@ mod tests {
                 assert_eq!(f1, F192::ZERO, "f_1 at {x}");
             }
             // The rows at the queries, by the PCS's encoding.
-            let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+            let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
             assert!(
                 rows.iter().flatten().all(|&w| w == F64::ZERO),
                 "every opened row is zero"
@@ -949,7 +949,7 @@ mod tests {
     /// last lane), checked against [`novel_eval`] at the first query. (The orientation is not inferred from the rows:
     /// rows the construction made zero read the same either way.)
     fn lane_rows(t: &[F64], n: usize, queries: &[usize], sub: &Subspace) -> Vec<Vec<F64>> {
-        let rows = pcs::whir::encoded_rows(t, n, LANE_FOLD, LOG_INV_RATE, queries);
+        let rows = whir::whir::encoded_rows(t, n, LANE_FOLD, LOG_INV_RATE, queries);
         let w = sub.at(F64(queries[0] as u64));
         for u in [3usize, 60] {
             assert_eq!(rows[0][63 - u], novel_eval(lane(t, n, u), &w), "encoded_rows: lane {u} at index {}", 63 - u);
@@ -1406,7 +1406,7 @@ mod tests {
                 assert_eq!(f1, F192::ZERO, "f_1 at {x}");
             }
             // The rows at the queries, by the PCS's encoding.
-            let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+            let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
             assert!(
                 rows.iter().flatten().all(|&w| w == F64::ZERO),
                 "every opened row is zero"
@@ -1477,8 +1477,8 @@ mod tests {
         check_kernel_cancellation_at(21, &[(905, 1), (908, 2)], partner_constants(), &[0, 1, 2]);
     }
 
-    use pcs::transcript::{Hash40, Shake320, WhirTranscript};
-    use pcs::whir::{LaneJob, recursive_prover_with_lane_tensors_batch};
+    use whir::transcript::{Hash40, Shake320, WhirTranscript};
+    use whir::whir::{LaneJob, recursive_prover_with_lane_tensors_batch};
 
     /// A transcript whose challenges do not depend on the messages: it records everything the prover writes.
     struct Mock {
@@ -1883,7 +1883,7 @@ mod tests {
                 }
             }
         }
-        let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+        let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
         view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
         println!("T at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled", raw.len(), c.queries.len());
     }
@@ -1910,7 +1910,7 @@ mod tests {
         for (j, &w) in delta.iter().enumerate() {
             assert_eq!(t[data_index(n, j)], w);
         }
-        let rows = pcs::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
+        let rows = whir::whir::encoded_rows(&t, n, LANE_FOLD, LOG_INV_RATE, &c.queries);
         view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
         println!("W at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled", raw.len(), c.queries.len());
     }

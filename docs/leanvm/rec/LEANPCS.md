@@ -129,4 +129,4 @@ Once both lines ran on leanPCS (2026-12-18), the previous PCS's Rust went: PCS c
 Keccak-256 trees in the vendored `pcs`, and the vendored `verifier`, `fiat_shamir` and `bench` (but its allocator),
 replaced by leanVM `7ded2a60`'s `verifier`, `fiat_shamir_prover` and `bench_harness` (git dependencies at that
 commit). Every
-proof, vector and gas figure above is unchanged ([`../../../crates/vendor/README.md`](../../../crates/vendor/README.md)).
+proof, vector and gas figure above is unchanged ([`AGENTS.md`](../../../AGENTS.md), "Provenance").

@@ -86,7 +86,7 @@ fn changed_openings_are_rejected() {
     assert!(verify(&claim.encode(), &proof));
     // The first level's rows, read off the proof, are the codeword's.
     let (queries, rows) = first_level_rows(&claim, &proof).expect("rows");
-    assert_eq!(rows, pcs::whir::encoded_rows(&w, n, LANE_FOLD, LOG_INV_RATE, &queries));
+    assert_eq!(rows, whir::whir::encoded_rows(&w, n, LANE_FOLD, LOG_INV_RATE, &queries));
     let step = (proof.len() / 97).max(1);
     for at in (0..proof.len()).step_by(step).chain([proof.len() - 1]) {
         let mut bad = proof.clone();
@@ -136,9 +136,9 @@ fn claims_and_payloads() {
     assert_eq!(claim.payload()[..32], k(&bytes, 0));
     assert_eq!(claim.payload()[32..], k(&bytes, 1)[..8]);
     // The out-of-domain point of leanPCS's pinned root (`lean_pcs_verifier`'s `hash.rs`).
-    use pcs::transcript::TreeHash;
-    let leaf = |b: u8| pcs::merkle::Shake320::hash(&[b]);
-    let root = pcs::merkle::Shake320::hash(&[leaf(0), leaf(1)].concat());
+    use whir::transcript::TreeHash;
+    let leaf = |b: u8| whir::merkle::Shake320::hash(&[b]);
+    let root = whir::merkle::Shake320::hash(&[leaf(0), leaf(1)].concat());
     assert_eq!(
         crate::element_bytes(ood_point(1, &root)[0]),
         [
