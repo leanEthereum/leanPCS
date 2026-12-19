@@ -215,3 +215,11 @@ The Lean compiler also asserts a few things the Rust takes for granted:
 - a region registered twice agrees with itself (a `debug_assert` in the Rust);
 - `regionOf` takes the first covering block, as RecPiop does, where the Rust's `row_regions` takes the last. The two
   agree on disjoint blocks, which `check_shape` requires.
+
+## D8t's Keccak-f (`RecCircuit/D8t.lean`, night branch, not yet in the compiler's statement)
+
+The rows' constraints of D8t (`crates/leanvm/rec/src/circuit/keccak8.rs`, `docs/night/rd8t.md`) hold on cells iff the
+outputs are Keccak-f[1600] of the inputs: `d8_keccakF` (soundness, via `D16Rel`), `d8_complete`, `d8t_correct` (iff),
+`bIn_of_scatter` (ρπ as the Rust's scatter), `d8_positions_full/_digest` (122,880 / 121,344). Build:
+`lake build RecCircuit.D8t` in `formal/EndToEnd`. The compiler's transcription (`Templates`/`Check`/`Gates` for D8t's
+`permute`, so that `compile_sound_end` covers it) is not done.
