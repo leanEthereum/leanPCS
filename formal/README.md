@@ -332,11 +332,22 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
   **`RealEnd83.recKnowledgeSoundnessReduction_end_fs83'`** (`Pi2Facts83`: `Pi2Facts8` with `core`, `terms`, `kents` fixed to
   `sp8`'s, so `hcore`, `hterms`, `hkents` hold by definition; `hk` in the form `kentsOf (D.circuitAt r) = []`). Remaining there: `hk`,
   `Pi2Facts83` (spec, pub7, scale_ne, valid, shape, public limbs), `Pi2Tables8`, `Pi2CircuitAccepts8`, `GraphsAgreeK4`.
-  **Why the rest is not discharged** (`rec-view-check8`, h5, 2026-12-19: the Lean compiler at `lw := 3` on π1-rec4's graph takes 12 min and
-  passes every `validB` part, but its view is not `Data8.circuit`: 63 formulas and 176 pairs against 42 and 119, different public
-  terms, `logRow` 3 as stated; its `κ` has 22,050 nonzero entries where the Rust's D8t has none): the Lean compiler is version 1
-  (four-limb ports, Keccak-256 payloads, no `k4` rows or fused XOR units, no five-limb `K320` ports), `Data8` is the deployed Rust circuit.
-  A `specOf`/view discharge as `RealCircuit.lean` does needs the compiler ported to the deployed circuit first.
+  **Why the rest is not discharged** (`rec-view-check8`). The first run (lean-facts83) compiled at the default `logWidth := 4`
+  (D16v; `ViewCheck8` omitted the argument), hence 63 formulas, 176 pairs and 22,050 `κ` entries. **Corrected** (lean-compiler8,
+  h5, 2026-12-19, `ViewCheck8` passes `3`; compile 955 s, every `validB` part true): the Lean compiler at `lw := 3` on π1-rec4's
+  graph gives `logN` and `logRow` equal to `Data8`'s, reads 3/3, calls and `hashed` equal, **0 `κ` entries (the Rust's D8t has
+  none: step 1, constants from ones, was already ported by `konst`/`Constants`)**, 40 formulas against 42, 85 pairs against 119, 99
+  public terms against 99 but not equal. The remaining distance is the leanPCS layer (`k4` rows are not in D8t: they went with
+  D16v): (a) the `bit+xor` region (`units::Bools::bit_fused`, `Sponge::fused`/`close_fused`: a later block's free bit XORs at its
+  own slot, 2 positions a bit instead of 4) is one more formula-set and its selector pairs; (b) `K320` payloads
+  (`Sponge::k320`: two Keccak-256 sharing the claim's whole blocks, the second reading `copies` of the shared state) and
+  five-limb `claimHash` ports (`PAYLOAD_WORDS`, `Source::ClaimHash` limbs at tags `4 + 5i ..`) in place of one Keccak-256 and four
+  limbs (`Compile.lean`'s claims loop, `limbs4`); also the claim encoding itself is version 1's (a 32-byte root, length `8 * (82 + 24 n)` in
+  `Compile.lean`) against leanPCS's 40-byte root (`pcs_claim::lean_pcs::claim_len(n)`). Porting (b) touches `Templates.keccak256Lanes` (a state-sharing
+  `absorb`), `Sponge.lean`'s `sponge_out`/`sponge_digest` (a K320 record: two chained sponges), `ClaimHash.lean`'s `claimHash_port`
+  (Keccak-256 of the encoding becomes `K320`), and downstream the four-limb views (`ViewDefs`, `Facts`, `FsDefs*8`'s
+  `length_claimHash = 32`, `Pi2Witness`); (a) touches `Check`'s region checks and the XOR lemmas of `Gates`. None of it was
+  done: each step needs its soundness lemmas and a 16-minute view-check run (955 s compile now).
   Not done: discharging `Pi2Facts8`/`Pi2Tables8`/`Pi2CircuitAccepts8` for the compiled D8t circuit from `compile_sound_end {lw := 3}`
   (the view check at the new circuit and `pubOfC`-style facts), the `setupOod8` model issue, completeness.
   The earlier note on π2v8 (π2v7's statements cover it):  the circuit has
