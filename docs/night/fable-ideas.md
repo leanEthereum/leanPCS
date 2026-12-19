@@ -93,7 +93,57 @@ recursion at π1's 139.6. Push values may be in `E` (ports' fingerprints): nothi
 `D` no longer depends on `Q`). (c) Completeness: `α` a tag (`2N/2^192`).
 
 **Prototype.** `crates/leanvm/rec/src/pi2/{prover,verifier,contract}.rs`: replace `h_on_v` by the linear `h`
-(one inversion per position of `(α + x)(α + σ)`, `σ`'s part once per `α`... per proof), drop `P_SLOT`, `QP_SLOT` and
+(one batched inversion of `(α + x)(α + σ)` per run of positions), drop `P_SLOT`, `QP_SLOT` and
 the pushes' claim; `tests/pi2.rs`'s cheats (`ConstH`, `AbsorbInG`, dishonest ports) carry over unchanged. First
 step: `synth::small_d16v` with `κ` kept; measure `real_gas`.
+
+## 2. D8t: Keccak-f in rows of 8, two coset alignments a round
+
+**Observation.** `PI2.md` §9 sets D8v aside at "about 2× D16v's positions": a χ row of 8 cannot hold `A`, `D` and
+the partial sums. That count keeps one row alignment. With virtual pushes a round can use **two arrays of rows of 8,
+each aligned with one layer**, and ρπ, which is wiring anyway, joins them:
+
+| array (320 rows a round) | the row is | pulls (slot: what) | pushes |
+|---|---|---|---|
+| **Θ**: the coset over `y` of `(x, ·, z)` | a θ column | 0–4: `A[x, y, z]`; 7: `D[x][z]`; 5, 6: spare | 0–4: `A + D` (degree 1), to the Χ array at `ρπ(x, y, z)`; 5, 6: `C[x][z] = Σ_{y<5} A[x, y, z]` (the row's own sum), to two D units; 7: spare |
+| **Χ**: the coset over `x` of `(·, y', z')` | a χ row | 0–4: `b[x, y', z']`; 5, 6: `C[x−1][z]`, `C[x+1][z−1]` of one D unit; 7: spare | 0–4: `b_x + (1 + b_{x+1}) b_{x+2}` (+ ι), to the next round's Θ array at `(x, y', z')`; 5: `D = c_1 + c_2`, to its Θ row's slot 7; 6, 7: spare |
+
+- θ's parity costs no position: `C` is a linear push of the column's own row, `D[x][z]` is pulled once and read by
+  the five pushes of its column (D16v forwards each `D` through five lanes and chains the partial sums `P_y`).
+- Each row has 8 pulls and 8 pushes; the three spare pushes of a (Θ, Χ) pair feed its three spare pulls (or carry
+  constants and later blocks' XORs, as `k1`'s spare role does today). Every formula has degree ≤ 2; every pull that
+  ends is read by a formula of its row (the layout's invariant, `SPEC-REC.md` §2.3).
+- **Positions: `24 · 640 · 8 = 122,880` a permutation** (D16v: 128,000), about 120,000 for a digest's (the last
+  round's Χ array is plane 0's 64 rows; the D units they held move to spare slots). π2 stays at `N = 2^24`, with
+  about 4% more room.
+- **The verifier reads 8 fold values, not 16**; the row's fold is 12 products, not 32.
+
+**Cost.** π2's stream loses 8 elements, 192 B.
+
+| | today | D8t alone | D8t + idea 1 (`κ` kept) |
+|---|---:|---:|---:|
+| calldata | 593 B | 401 B | 401 B |
+| claims, frame | 7, 281 B | 7, 281 B | 6, 241 B |
+| floor | 67,936 | `64 · 682 + 12,000 =` 55,648 | `64 · 642 + 11,000 =` **52,088** |
+| standard (estimate: execution 33–34K, 32–33K) | 60,293 | about 57,000 | about 53,500 |
+| pays | 67,936 | **about 57,000** | **about 53,500** |
+
+The floor stops binding: from here each 1,000 gas of execution counts, down to the floor (55,648, 52,088). The
+execution is mostly the pairs' fractions (197 pairs today); D8t has two Keccak row types of 6 and 7 formula roles
+against D16v's five types, so fewer groups are plausible, not counted. Prover: unchanged size; the coset pass
+evaluates rows of 8.
+
+**Soundness.** The PIOP is unchanged (rows of `2^r`, `r = 3`: `pi2::circuit::Circuit` is generic in `r`); `W`'s
+fold has degree 7 in `ρ` instead of 15. The circuit's correctness is the layout's: each Θ row's pushes are functions
+of its eight pulls, the wiring is a permutation of positions, bits stay bits (free bits are self-loops, every other
+value a degree-2 function of bits). To audit as D16v was (`tests/circuit_audit.rs`).
+
+**Risks.** (a) The glue (packings, `E` units of 6 pulls and 3 pushes, ports) is laid out for rows of 16: units of
+6 pulls need rows of 8 with 2 spare, so the `E` arithmetic packs one product a row instead of two: about +0.2M
+positions, inside the room D8t frees (to count). (b) Role-dependent XOR offsets: 13 formula roles need their
+indicator groups; the contract's size (15.5 KB today) must stay under EIP-170.
+
+**Prototype.** `crates/leanvm/rec/src/circuit/keccak16.rs` is D16v's permutation; add `keccak8.rs` (the two arrays,
+`permute` with the lanes read), `layout.rs` rows of 8, and run `tests/circuit.rs`'s position counts and
+`pi2_real.rs`'s `real_gas` before touching the prover. The witness plan (`plan.rs`) needs the two templates.
 
