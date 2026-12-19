@@ -348,14 +348,21 @@ fn inconsistent_claims_are_rejected() {
 }
 
 /// A commitment encoded in parts of each replica's tiles is the commitment, and its openings the same proofs (this
-/// repository's addition), with empty slots as π2's `Q` has.
+/// repository's addition), with empty slots as π2's `Q` has; and with sparse lanes too (nonzero in their first
+/// words alone, as the membership proof's `T`'s partner lanes), which the encode keeps compact, whole, beside the
+/// parts of the others (`encode_two_sweep_compact_in_parts`).
 #[test]
 fn commitments_in_parts_are_the_commitment() {
-    for n in [20usize, 22] {
+    for (n, sparse) in [(20usize, false), (22, false), (20, true), (22, true)] {
         let lane = 1usize << (n - LANE_FOLD);
         let mut full = words(n, 64, 7 + n as u64);
         for slot in [3usize, 7, 11, 15] {
             full[4 * slot * lane..4 * (slot + 1) * lane].fill(F64::ZERO);
+        }
+        if sparse {
+            for l in (0..64).filter(|l| l % 3 == 1) {
+                full[l * lane + 16..(l + 1) * lane].fill(F64::ZERO);
+            }
         }
         let point = point(n, 40);
         let whole_commitment = commit_words(&full, n, false);

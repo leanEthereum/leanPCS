@@ -538,7 +538,17 @@ pub fn commit_tree_skipping_into_parts<H: TreeHash>(
     .in_scope(|| {
         let on_rows = |row: usize, rows: &[F64]| spread.absorb(&tree, row, rows);
         let ntt = AdditiveNttF64::standard(k_code);
-        // In parts: a `parts`-th of a replica's buffer, `parts` first sweeps a replica. [Added here.]
+        // In parts: a `parts`-th of a replica's buffer, `parts` first sweeps a replica; with compact lanes, those
+        // whole and the others' a `parts`-th (`encode_two_sweep_compact_in_parts`). [Added here.]
+        if parts > 1
+            && let Some(compact) = ntt.compact_lanes(&spread.slices, log_inv_rate)
+            && let Some(words) = AdditiveNttF64::compact_part_words(&compact, log_rows, parts)
+        {
+            *work = work_buffer(std::mem::take(work), words);
+            if ntt.encode_two_sweep_compact_in_parts(work, &spread.slices, &compact, log_inv_rate, parts, &on_rows) {
+                return true;
+            }
+        }
         if parts > 1
             && let Some(words) = AdditiveNttF64::part_words(blocks.len(), log_rows, parts)
         {

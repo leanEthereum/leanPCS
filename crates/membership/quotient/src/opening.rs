@@ -66,6 +66,16 @@ pub fn commit_fresh(words: pcs_claim::FreshWords, keep_codeword: bool, scratch: 
     pcs_claim::lean_pcs::commit_fresh(words, keep_codeword, scratch)
 }
 
+/// [`commit_fresh`] with each replica encoded in `parts` parts (`pcs_claim::lean_pcs::commit_fresh_in_parts`).
+pub fn commit_fresh_in_parts(
+    words: pcs_claim::FreshWords,
+    keep_codeword: bool,
+    scratch: &mut Vec<F64>,
+    parts: usize,
+) -> Committed {
+    pcs_claim::lean_pcs::commit_fresh_in_parts(words, keep_codeword, scratch, parts)
+}
+
 /// The table's multilinear at `point`: of the `2^n` words (`n = point.len()`) whose leading whole lanes are `words`
 /// and the rest zero, as [`Committed::words`] holds them.
 pub fn evaluate(words: &[F64], point: &[F192]) -> F192 {

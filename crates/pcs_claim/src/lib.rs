@@ -456,11 +456,11 @@ fn commit_trimmed(mut words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F6
 
 /// [`commit_trimmed`] of fresh words ([`FreshWords`], `2^n` of them, `n` checked by the caller), every lane kept (the
 /// zero lanes are not encoded).
-fn commit_fresh_with(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
+fn commit_fresh_with(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>, parts: usize) -> Committed {
     let n = words.len().trailing_zeros() as usize;
     let zero = zero_lanes(&words, 1usize << (n - LANE_FOLD));
     Committed {
-        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch, 1),
+        commitment: commit_flagged(&words, n, keep_codeword, zero, scratch, parts),
         words: Words::Fresh(words),
     }
 }

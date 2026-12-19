@@ -213,6 +213,13 @@ pub fn keep_codewords() -> bool {
     std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
 
+/// The parts `T`'s commitment encodes each replica in (`V5Z_T_PARTS`, default 1): its whole lanes' first sweep that
+/// many times a replica, each keeping a part of the tiles, for a `parts`-th of their encoding buffer. The same
+/// commitment. [Added here.]
+fn t_parts() -> usize {
+    std::env::var("V5Z_T_PARTS").ok().and_then(|v| v.parse().ok()).unwrap_or(1)
+}
+
 /// The words, in units of `n'`, of the prover's one large working allocation, which serves in turn `W`'s encoding
 /// buffer (one replica of its `2^(m+2)` words: `8n'`), the quotient's buffers (`h`'s coefficients `3n'`, `q`'s `6n'`,
 /// a half's values `5n'`) and `T`'s encoding buffer (its 28 whole lanes of `n'/2` words, its compact lanes `2^-9` of
@@ -270,7 +277,10 @@ pub(crate) fn prove_with_randomness(
     // `T`'s encoding buffer, so that the memory each frees serves the next.
     // SAFETY: plain words, each written before it is read: the encodings write their buffers before they read them,
     // and `h_values`, `q_coefficients`, `quotient_data` write the parts they read.
-    let mut arena = unsafe { pcs_claim::mapped_words(ARENA * np) };
+    // Its pages mapped for `W`'s encoding buffer alone (`8n'`), the rest touched first by the quotient once `W`'s words
+    // are returned (`V5Z_ARENA_EARLY=1`: mapped whole here). [Added here.]
+    let early = if std::env::var("V5Z_ARENA_EARLY").is_ok_and(|v| v == "1") { ARENA } else { 8 };
+    let mut arena = unsafe { pcs_claim::mapped_words_reserving(early * np, ARENA * np) };
     let witness =
         tracing::info_span!("W commit").in_scope(|| opening::commit_in(w_words, keep_codewords(), &mut arena));
     // Its words but the trailing zero partner lane: the opening makes them again (`layout::committed_witness`).
@@ -329,13 +339,26 @@ pub(crate) fn prove_with_randomness(
 
     // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
+    // With `T` encoded in parts, the arena is done with: returned before `T`'s masks are written. [Added here.]
+    let parts = t_parts();
+    if parts > 1 {
+        drop(std::mem::take(&mut arena));
+        prover_alloc::release();
+    }
     tracing::info_span!("T layout").in_scope(|| {
         layout::put_b1(m, &mut t_words, b1);
         layout::kernel_masks(m, &mut t_words, key);
     });
-    // The arena's buffers done with, its memory serves T's encoding, then is freed whole for the openings.
-    let table =
-        tracing::info_span!("T commit").in_scope(|| opening::commit_fresh(t_words, keep_codewords(), &mut arena));
+    // The arena's buffers done with, its memory serves T's encoding, then is freed whole for the openings. With
+    // `parts > 1` (`t_parts`), T's encoding buffer is a `parts`-th of a replica's whole lanes: the arena is returned
+    // first and the encode maps its own smaller buffer. [Parts added here.]
+    let table = tracing::info_span!("T commit").in_scope(|| {
+        if parts > 1 {
+            opening::commit_fresh_in_parts(t_words, keep_codewords(), &mut arena, parts)
+        } else {
+            opening::commit_fresh(t_words, keep_codewords(), &mut arena)
+        }
+    });
     drop(arena);
     // Returned to the system: the openings' buffers, of other sizes, would fragment it. [Added here.]
     prover_alloc::release();

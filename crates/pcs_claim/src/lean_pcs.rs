@@ -296,9 +296,17 @@ pub fn commit_in(words: Vec<F64>, keep_codeword: bool, scratch: &mut Vec<F64>) -
 /// [`commit`] of fresh words ([`FreshWords`], `2^n` of them), every lane kept (the zero lanes are not encoded); the
 /// encoding buffer as [`commit_in`]'s.
 pub fn commit_fresh(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>) -> Committed {
+    commit_fresh_in_parts(words, keep_codeword, scratch, 1)
+}
+
+/// [`commit_fresh`], without the codeword each replica encoded in `parts` parts of its tiles (its compact lanes
+/// whole, the others' a `parts`-th of the buffer: `whir::whir::commit_tree_skipping_into_parts`): the same
+/// commitment. [Added here.]
+pub fn commit_fresh_in_parts(words: FreshWords, keep_codeword: bool, scratch: &mut Vec<F64>, parts: usize) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     check_vars(words.len().trailing_zeros() as usize);
-    let mut committed = whir::merkle::without_leaves(|| crate::commit_fresh_with(words, keep_codeword, scratch));
+    let mut committed =
+        whir::merkle::without_leaves(|| crate::commit_fresh_with(words, keep_codeword, scratch, parts));
     crate::release_leaves(&mut committed.commitment);
     committed
 }
