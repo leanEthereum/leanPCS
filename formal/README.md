@@ -291,6 +291,13 @@ each the EIP draft's PCS claim, opened alone by `WhirBridge.Pcs`'s transcription
 - **π2's PIOP** (`RecPiop`, π2v4): the copy argument, the identity's claim `I(t) = 0` with `I = D²H + xZDq + x²Z³G +
   xDR` and the layout lemma (`I = 0`, `D(0) ≠ 0` give `H = x h`, `Σ_V h = 0`, `h D + R = 0` on `V_m`), the pushes'
   claim, round-by-round sound (`Rounds.lean`).
+- **π2v7's PIOP** (`RecPiop/{Pole,LZero,LinearCopy,Layout7,Rounds7,Numbers7}`, the night's LC-VP, `docs/night/rlcvp.md`;
+  not yet wired into `RecStatement`/`RecCompose`, which state π2v4): the linear copy argument `Σ_V h = c(α)` with
+  poles at the tags (`LinearCopy`: `residue_zero_iff`, `card_lcOK_le`: `(2N + 2 nP − 1 + Σ d_j)/|F|` over `(α, γ)`;
+  the relation `Satisfies7` = π2v4's plus the holes zero), the layout lemma (`Layout7.lcOK_of_iPoly7`: `I = D²H + xZDA +
+  x²Z³G + xDR = 0` forces `H(0) = 0`, `D h' = R` on `V_m`, `Σ_V h = c` with `h = h' + c L_0`, `L_0 = Z_V/x`, `LZero`;
+  `I` of degree at most `4N + 1`), the rounds (`Rounds7.piop7`: errors `(2N + 2nP − 1 + Σd_j)/|F|`, `(4N + 1)/|F|`,
+  `2^r/|F|`) and the bits (`Numbers7`: leanPCS's lists 157 / 148 / 170, the previous PCS's 153 / 140 / 162).
 
 ### The recursion's end theorems
 
