@@ -18,7 +18,7 @@ open RecCompose
 def checkAt (label : String) (iv : List UInt8) : IO Bool := do
   let t0 ← IO.monoMsNow
   match RecCircuit.compile (RecCircuit.ofRG (emittedAt realRoots) RecGraphKeccak.Emitted.rootsAt iv
-      RecStatement.Data8.hashed) with
+      RecStatement.Data8.hashed 3) with
   | .error m => IO.println s!"{label}: the compiler rejects the graph: {m}"; return false
   | .ok c =>
     let t1 ← IO.monoMsNow
