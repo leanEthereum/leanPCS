@@ -427,14 +427,14 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 hex(&primitives::hash::hash(&code)),
             ],
             [
-                "681a57d71c0892ca70d5e0f726ffa2be6f4b0080aa2b58349aa4df974b2aa280",
-                "f73b81497891150bb70e3f1d3bbaff5657dc4580b3b39e8f3d2436d8f1077e13567fb0edac70dabf",
-                "caff4020e5234b9d9c94920cac4622e63ffc1cb8f58f665c1ec8c594bd50461d23d9f8ea5c32598f",
-                "48db6f53088e7b48a774d23e8aa03c41b7995b286c6be5303d17655568d2699d",
-                "903f2f19f699d98a4a1545f50394685384767c07bf3b7e9196bc5246729585a5",
+                "aa63bde2a552a9d821c00d93bd6e4d18bd7f3c334859fc245c819ac15aa1020d",
+                "233a5d18117d5e7a8e52cf568b4d800225c5d42a10764dbcbeac31d73d5955f1ab2513cb300f4e66",
+                "f78a8703ebdd8bbdebe7692a3ae103301ab18a06bd5207d6243446750efcbff3f77d1a4158dc3d18",
+                "b69622cac7cd0bfebc36f53197fd317b7401c19a520502bf42e49cbdac9f2662",
+                "8faa4b3d525ddae4c1c5ce1fe7ab1b90f012cad04c5dcf28fddb05b9b84c57fa",
             ],
             "π2's proof and contract at the reference"
         );
-        assert_eq!((execution, alone.total, with.total), (21_073, 27_449, 52_024), "π2's gas at the reference");
+        assert_eq!((execution, alone.total, with.total), (21_800, 27_816, 50_488), "π2's gas at the reference");
     }
 }

@@ -51,13 +51,16 @@ use leanvm_statement::field::{E, K};
 /// The witness: one `K` word a position, `N` of them.
 pub type Witness = Vec<K>;
 
-/// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, no constant term (constants are `κ`).
+/// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, and a constant term (`docs/night/rgas2.md`: a
+/// region's constant replaces the setup's `κ` there; D8t's only one is the `one` region's, `keccak::Constants`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Poly {
     /// `(cell, coefficient)`.
     pub linear: Vec<(u8, K)>,
     /// `(cell a, cell b, coefficient)`, `a ≤ b`; `a = b` is a square.
     pub quadratic: Vec<(u8, u8, K)>,
+    /// The constant term.
+    pub constant: K,
 }
 
 impl Poly {
@@ -68,7 +71,7 @@ impl Poly {
     {
         // A coefficient 1 (almost every one) costs no product.
         let scaled = |k: K, x: F| if k == K(1) { x } else { F::from(k) * x };
-        let mut out = F::default();
+        let mut out = if self.constant == K(0) { F::default() } else { F::from(self.constant) };
         for &(c, k) in &self.linear {
             out = out + scaled(k, cells[c as usize]);
         }
@@ -663,10 +666,12 @@ pub fn example() -> (Circuit, Witness, PublicInputs) {
     a[0] = Formula::Expr(Poly {
         linear: vec![],
         quadratic: vec![(0, 0, K(1))],
+        constant: K(0),
     });
     a[1] = Formula::Expr(Poly {
         linear: vec![],
         quadratic: vec![(2, 3, K(1))],
+        constant: K(0),
     });
     let mut p: Vec<Formula> = (0..16).map(|_| fwd()).collect();
     p[15] = Formula::Port(vec![0, 2, 4]);

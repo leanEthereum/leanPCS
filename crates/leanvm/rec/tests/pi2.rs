@@ -406,9 +406,9 @@ fn the_copy_sum_from_the_layout() {
     assert!(!identity_relations(&proved).0, "H's constant moved");
     let proved = prove_as(&values, &f.witness, Cheat::ConstH(F192::new(3, 0, 1)));
     assert!(claims_hold(&proved, &f.setup).contains(&false), "H's constant moved: a dishonest port");
-    // `σ(t)` or `κ(t)` off: the setup's claim, `κ(t) + ρ σ(t)` with `ρ` drawn after both, is false (and the claim on `Q`,
-    // whose value the verifier computes from them).
-    for cheat in [Cheat::ShiftSigma(F192::new(0, 0, 9)), Cheat::ShiftKappa(F192::new(1, 0, 0))] {
+    // `σ(t)` off: the setup's claim, `σ(t)`, is false (and the claim on `Q`, whose point and value the verifier computes
+    // from it). `κ(t)` is the verifier's own (π2v8, `docs/night/rgas2.md`): nothing to send off.
+    for cheat in [Cheat::ShiftSigma(F192::new(0, 0, 9)), Cheat::ShiftSigma(F192::new(1, 0, 0))] {
         let proved = prove_as(&f.values, &f.witness, cheat);
         assert_eq!(claims_hold(&proved, &f.setup), [true, false, false], "{cheat:?}");
     }
