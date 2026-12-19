@@ -21,7 +21,6 @@ static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
 use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;
-use pcs_claim::lean_pcs::PcsClaim;
 use leanvm_rec::circuit::spec::{self, CallWord};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::{Circuit, NONE};
@@ -110,7 +109,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         &f.spec,
         &f.setup,
         &f.iv,
-        &f.public_input,
+        &contract::claim_of(&f.public_input),
         &f.values,
         &f.witness,
     );
@@ -140,7 +139,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     for at in [0, stream.len() / 2, stream.len() - 1] {
         let mut bad = stream.clone();
         bad[at] ^= 0x20;
-        let (other, _) = leanvm_rec::pi2::verifier::verify(&f.spec, &f.iv, &f.public_input, &[], &bad, leanvm_statement::transcript::Checks::Enforce).expect("the length");
+        let (other, _) = leanvm_rec::pi2::verifier::verify(&f.spec, &f.iv, &contract::claim_of(&f.public_input), &bad, leanvm_statement::transcript::Checks::Enforce).expect("the length");
         assert!(
             verify_openings(f.circuit.log_n, &other, &roots, &f.setup.root(), f.setup.ood(), &openings).is_err(),
             "byte {at} flipped"
@@ -167,7 +166,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
             &f.spec,
             &f.setup,
             &f.iv,
-            &f.public_input,
+            &contract::claim_of(&f.public_input),
             &f.values,
             &bad,
             false,
@@ -189,7 +188,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         &f.spec,
         &f.setup,
         &f.iv,
-        &f.public_input,
+        &contract::claim_of(&f.public_input),
         &values,
         &f.witness,
         false,
@@ -204,7 +203,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         &f.spec,
         &f.setup,
         &f.iv,
-        &public_input,
+        &contract::claim_of(&public_input),
         &f.values,
         &f.witness,
         false,
@@ -225,7 +224,7 @@ fn low_memory_proves_the_same() {
     let low = Setup::with_memory(&f.circuit, prover::Memory::Low);
     assert!(low.root() == f.setup.root() && low.ood() == f.setup.ood(), "the same setup commitment");
     let run = |setup: &Setup| {
-        let proved = prove(&f.circuit, &f.spec, setup, &f.iv, &f.public_input, &f.values, &f.witness);
+        let proved = prove(&f.circuit, &f.spec, setup, &f.iv, &contract::claim_of(&f.public_input), &f.values, &f.witness);
         let stream = proved.stream.clone();
         let (_, roots, openings) = open(proved, setup);
         (stream, roots, format!("{:?}", openings.proofs))
@@ -271,7 +270,7 @@ fn the_interface_example() {
         &f.spec,
         &f.setup,
         &f.iv,
-        &f.public_input,
+        &contract::claim_of(&f.public_input),
         &f.values,
         &f.witness,
     );
@@ -290,7 +289,7 @@ fn the_interface_example() {
         &f.spec,
         &f.setup,
         &f.iv,
-        &f.public_input,
+        &contract::claim_of(&f.public_input),
         &values,
         &f.witness,
         false,
@@ -350,7 +349,7 @@ fn the_copy_sum_from_the_layout() {
     // `2^12` positions: `Q` is then a whole stack of `2^16` words (leanPCS's smallest), as `identity_relations` reads it.
     let f = built(&synth::small_d16v(12));
     let prove_as = |values: &[PublicValue], w: &[F64], cheat: Cheat| {
-        prove_cheating(&f.circuit, &f.spec, &f.setup, &f.iv, &f.public_input, values, w, false, cheat)
+        prove_cheating(&f.circuit, &f.spec, &f.setup, &f.iv, &contract::claim_of(&f.public_input), values, w, false, cheat)
     };
     // On a witness: the cheats that act on the sum are the honest proof.
     for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(12), Cheat::AbsorbInK(15)] {
@@ -448,15 +447,15 @@ fn contract_checks(design: Design) {
             &f.spec,
             &f.setup,
             &f.iv,
-            &f.public_input,
+            &contract::claim_of(&f.public_input),
             &f.values,
             &f.witness,
         );
         let stream = proved.stream.clone();
         assert_eq!(stream.len(), recorded.stream_len);
         // Word for word, on the honest stream and on a random one.
-        let words = contract::parity(&inst, &recorded, &f.public_input, &[], &stream);
-        contract::parity(&inst, &recorded, &[0x5a; 32], &[], &sample_stream(stream.len(), 7));
+        let words = contract::parity(&inst, &recorded, &contract::claim_of(&f.public_input), &stream);
+        contract::parity(&inst, &recorded, &contract::claim_of(&[0x5a; 32]), &sample_stream(stream.len(), 7));
         println!("parity: {words} words");
 
         // The honest proof: the contract checks π1's claims and those the openings prove, declared.
@@ -466,22 +465,28 @@ fn contract_checks(design: Design) {
             Ok(())
         );
         let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
-        let data = calldata(&f.public_input, &stream);
-        let (accepted, calls) = contract::run(&inst, &recorded, &data, &block);
-        assert!(accepted, "the contract accepts the honest proof");
-        assert_eq!(calls, block.iter().map(PcsClaim::encode).collect::<Vec<_>>());
+        let data = calldata(&contract::claim_of(&f.public_input), &stream);
+        assert!(contract::accepts(&inst, &recorded, &data, &block), "the contract returns the honest proof's statement");
+        assert_eq!(
+            contract::run(&inst, &recorded, &data),
+            Some(leanvm_rec::pi2::verifier::statement(&f.spec, &stream, &block)),
+            "the contract's statement is the Rust verifier's"
+        );
         // π2's claims are those `pcs_claim::verify_claim` accepted.
         let pi2 = prover::claims(f.circuit.log_n, &reduced, &roots, &f.setup.root(), f.setup.ood());
         assert_eq!(block[pi1.len()..], pi2[..]);
         assert_eq!(pi2[0].value, F192::from(reduced.witness.1));
-        for at in [contract::STREAM_AT, data.len() / 2, data.len() - 2, data.len() - 1] {
+        // Every byte of the resolved claim (its lengths, the key, the message) and some of the transcript.
+        let mut ats: Vec<usize> = (0..contract::STREAM_AT).collect();
+        ats.extend([contract::STREAM_AT, data.len() / 2, data.len() - 2, data.len() - 1]);
+        for at in ats {
             let mut bad = data.clone();
             bad[at] ^= 1;
-            assert!(
-                !contract::run(&inst, &recorded, &bad, &block).0,
-                "calldata byte {at} flipped"
-            );
+            assert!(!contract::accepts(&inst, &recorded, &bad, &block), "calldata byte {at} flipped");
         }
+        // Calldata cut or extended by a byte: reverted.
+        assert_eq!(contract::run(&inst, &recorded, &data[..data.len() - 1]), None, "calldata cut");
+        assert_eq!(contract::run(&inst, &recorded, &[&data[..], &[0]].concat()), None, "calldata extended");
     });
 }
 

@@ -199,11 +199,12 @@ pub fn calls(recorded: &Recorded) -> Vec<Claim> {
 /// ([`contract_iv`]), as in every function here that takes one.
 pub fn compile_verifier(recorded: &Recorded, program_iv: &[u8; 32], measure: bool) -> Contract {
     let entry = Entry {
-        name: NAME,
+        name: &NAME,
         iv: recorded.iv(program_iv),
         stream_len: recorded.stream_len,
         measure,
         frame: Vec::new(),
+        claim_key: None,
     };
     compile(&recorded.graph, &[], &Ending::Claims(calls(recorded)), &entry)
 }
@@ -362,11 +363,12 @@ pub fn parity_with(
 ) {
     let recorded = record_verifier_with(shape, variant, setup);
     let entry = Entry {
-        name: NAME,
+        name: &NAME,
         iv: recorded.iv(iv),
         stream_len: recorded.stream_len,
         measure: true,
         frame: Vec::new(),
+        claim_key: None,
     };
     let checks = recorded.graph.zero.iter().chain(&recorded.graph.nonzero);
     let outputs: Vec<Word> = calls(&recorded)

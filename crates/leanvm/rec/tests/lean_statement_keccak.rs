@@ -112,7 +112,7 @@ fn read_text(r: &Read) -> String {
         Read::Root => ".root".to_string(),
         Read::Scalar => ".scalar".to_string(),
         Read::Narrow => ".narrow".to_string(),
-        Read::Frame(p) => format!(".frame {p}"),
+        Read::Hash => ".hash".to_string(),
     }
 }
 
@@ -387,8 +387,10 @@ fn keccak_statement_data_is_current() {
 
 /// `Data8.lean`: the same data for the current circuit (D8t, π2v8: rows of 8, the setup commits σ alone). **Stale since
 /// 2026-12-19** (π2v9, `docs/night/listhash.md`: π1's three claims hashed as one list, one `ClaimHash` port and one
-/// `Read::Frame`, the seed's name `leanvm-rec-pi2v9`): the checked-in `Data8.lean` is π2v8's until the Lean side follows
-/// (`formal/` is not edited here); regenerate it with `UPDATE_LEAN=1` together with the Lean update.
+/// `Read::Frame`, the seed's name `leanvm-rec-pi2v9`), and since π2v10 (`docs/night/eipfaithful.md`: three `ClaimHash`
+/// ports of `h40("leanPCS-claim", c)`, `Read::Hash`es in the stream, the seed over the resolved claim, the name
+/// `leanvm-rec-pi2v10`): the checked-in `Data8.lean` is π2v8's until the Lean side follows (`formal/` is not edited
+/// here); regenerate it with `UPDATE_LEAN=1` together with the Lean update.
 #[test]
 #[ignore = "compiles π2's circuit twice and commits its setup; Data8.lean stale since π2v9 (listhash) until the Lean follows"]
 fn keccak_statement_data8_is_current() {

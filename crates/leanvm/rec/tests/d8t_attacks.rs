@@ -368,7 +368,7 @@ impl Piop {
     fn claims(&self, w: &[K], public: &PublicInputs) -> [bool; 3] {
         let (statement, values) = adapt::public_values(public);
         let proved =
-            prove_with(&self.circuit, &self.spec, &self.setup, &self.iv, &statement, &values, &adapt::witness(w), false);
+            prove_with(&self.circuit, &self.spec, &self.setup, &self.iv, &contract::claim_of(&statement), &values, &adapt::witness(w), false);
         claims_hold(&proved, &self.setup)
     }
 }
@@ -472,7 +472,7 @@ fn attacks() {
     let (statement, values) = adapt::public_values(&fx.built.public);
     let witness = adapt::witness(&honest);
     let p = &fx.piop;
-    let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &statement, &values, &witness);
+    let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &contract::claim_of(&statement), &values, &witness);
     assert_eq!(claims_hold(&proved, &p.setup), [true; 3], "the honest proof's claims hold");
 
     // The stream's last nine scalars are the 8 fold values and σ(t) (π2v8: `κ(t)` is the verifier's own, zero here):
@@ -482,7 +482,7 @@ fn attacks() {
     for k in 0..9 {
         let mut bad = stream.clone();
         bad[stream.len() - 24 * (9 - k) + 7] ^= 0x10;
-        let (other, _) = verify(&p.spec, &p.iv, &statement, &[], &bad, Checks::Enforce).expect("no degenerate challenge");
+        let (other, _) = verify(&p.spec, &p.iv, &contract::claim_of(&statement), &bad, Checks::Enforce).expect("no degenerate challenge");
         proved.reduced = other;
         let holds = claims_hold(&proved, &p.setup);
         match k {
@@ -897,7 +897,7 @@ fn v8_constant_free() {
     let (statement2, values2) = adapt::public_values(&public2);
     // The prover's algebra is σ''s; the transcript and the reduction are the contract's (its IV, its verifier).
     let proved2 =
-        prove_with(&piop2.circuit, &p.spec, &piop2.setup, &p.iv, &statement2, &values2, &adapt::witness(&w2), true);
+        prove_with(&piop2.circuit, &p.spec, &piop2.setup, &p.iv, &contract::claim_of(&statement2), &values2, &adapt::witness(&w2), true);
     assert_eq!(claims_hold(&proved2, &piop2.setup), [true; 3], "honest for σ'");
     assert_eq!(claims_hold(&proved2, &p.setup), [true, false, true], "the setup's claim alone is false");
     let stream2 = proved2.stream.clone();
@@ -912,31 +912,31 @@ fn v8_constant_free() {
     let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 32], &pi1);
     assert_eq!(inst.iv, p.iv);
     let recorded = record_verifier(&p.spec);
-    let data2 = calldata(&statement2, &stream2);
+    let data2 = calldata(&contract::claim_of(&statement2), &stream2);
     // What the contract checks declared: its setup claim is on its own setup, and false.
     let declared = contract::expected_claims(&inst, &recorded, &reduced2, &stream2);
     assert_eq!(declared[1].root, p.setup.root());
-    assert!(contract::run(&inst, &recorded, &data2, &declared).0, "the contract only checks its claims declared");
+    assert!(contract::accepts(&inst, &recorded, &data2, &declared), "the contract only checks its claims declared");
     assert!(pcs_claim::evaluate_lanes(&p.setup.words, &declared[1].point) != declared[1].value);
     assert!(verify_claim(&declared[1], &openings2.proofs[1]).is_err(), "σ''s opening does not prove the contract's claim");
     // A frame declaring the claims the cheater can open (on σ''s commitment): the contract rejects.
     let cheater = prover::claims(log_n, &reduced2, &roots2, &piop2.setup.root(), piop2.setup.ood());
-    assert!(!contract::run(&inst, &recorded, &data2, &cheater).0, "a frame declaring σ''s claim");
+    assert!(!contract::accepts(&inst, &recorded, &data2, &cheater), "a frame declaring σ''s claim");
     println!("a wrong pull source for ι (σ'): the setup's claim alone false, its opening and its frame rejected");
 
     // 5. The honest proof, end to end; then the setup's claim: `σ(t)` sent off, and the setup opened at another point.
     let (statement, values) = adapt::public_values(&fx.built.public);
-    let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &statement, &values, &adapt::witness(&honest));
+    let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &contract::claim_of(&statement), &values, &adapt::witness(&honest));
     assert_eq!(claims_hold(&proved, &p.setup), [true; 3]);
     let stream = proved.stream.clone();
-    let data = calldata(&statement, &stream);
-    contract::parity(&inst, &recorded, &statement, &[], &stream);
-    contract::parity(&inst, &recorded, &[0x5a; 32], &[], &sample_stream(stream.len(), 8));
+    let data = calldata(&contract::claim_of(&statement), &stream);
+    contract::parity(&inst, &recorded, &contract::claim_of(&statement), &stream);
+    contract::parity(&inst, &recorded, &contract::claim_of(&[0x5a; 32]), &sample_stream(stream.len(), 8));
     // σ(t), the stream's last scalar, changed: the setup's claim and the claim on Q false (ρ follows it: W's claim
     // moves, and holds).
     let mut bad = stream.clone();
     bad[stream.len() - 24 + 5] ^= 0x04;
-    let (reduced_bad, _) = verify(&p.spec, &p.iv, &statement, &[], &bad, Checks::Enforce).expect("no degenerate challenge");
+    let (reduced_bad, _) = verify(&p.spec, &p.iv, &contract::claim_of(&statement), &bad, Checks::Enforce).expect("no degenerate challenge");
     let honest_reduced = std::mem::replace(&mut proved.reduced, reduced_bad.clone());
     assert_eq!(claims_hold(&proved, &p.setup), [true, false, false], "σ(t) sent off");
     proved.reduced = honest_reduced;
@@ -944,11 +944,11 @@ fn v8_constant_free() {
     assert_eq!(verify_openings(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood(), &openings), Ok(()));
     let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
     assert_eq!(block[..], prover::claims(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood())[..]);
-    assert!(contract::run(&inst, &recorded, &data, &block).0, "the contract accepts the honest proof");
-    let bad_data = calldata(&statement, &bad);
-    assert!(!contract::run(&inst, &recorded, &bad_data, &block).0, "σ(t) sent off, the honest frame");
+    assert!(contract::accepts(&inst, &recorded, &data, &block), "the contract accepts the honest proof");
+    let bad_data = calldata(&contract::claim_of(&statement), &bad);
+    assert!(!contract::accepts(&inst, &recorded, &bad_data, &block), "σ(t) sent off, the honest frame");
     let declared = contract::expected_claims(&inst, &recorded, &reduced_bad, &bad);
-    assert!(contract::run(&inst, &recorded, &bad_data, &declared).0);
+    assert!(contract::accepts(&inst, &recorded, &bad_data, &declared));
     assert_eq!(declared[1].point, block[1].point, "the setup's point is t's digits: σ(t) does not move it");
     assert!(declared[1].value != block[1].value);
     assert!(verify_claim(&declared[1], &openings.proofs[1]).is_err(), "σ(t) sent off: the setup's opening");
@@ -968,7 +968,7 @@ fn v8_constant_free() {
         assert!(verify_claim(&block[1], &proof).is_err(), "coordinate {k}: an opening at another point");
         let mut frame = block.clone();
         frame[1] = other.clone();
-        assert!(!contract::run(&inst, &recorded, &data, &frame).0, "coordinate {k}: a frame declaring another point");
+        assert!(!contract::accepts(&inst, &recorded, &data, &frame), "coordinate {k}: a frame declaring another point");
         // The other point's value with the contract's point: a false claim, which neither opening proves.
         let mut mixed = block[1].clone();
         mixed.value = other.value;
@@ -984,14 +984,14 @@ fn v8_constant_free() {
     // The setup's claim with another value, on another root, or out of its place in the frame.
     let mut frame = block.clone();
     frame[1].value = frame[1].value + F192::ONE;
-    assert!(!contract::run(&inst, &recorded, &data, &frame).0, "the setup's value changed");
+    assert!(!contract::accepts(&inst, &recorded, &data, &frame), "the setup's value changed");
     let mut frame = block.clone();
     frame[1].root = block[0].root;
-    assert!(!contract::run(&inst, &recorded, &data, &frame).0, "the setup's claim on W's root");
+    assert!(!contract::accepts(&inst, &recorded, &data, &frame), "the setup's claim on W's root");
     let mut frame = block.clone();
     frame.swap(1, 2);
-    assert!(!contract::run(&inst, &recorded, &data, &frame).0, "the setup's and Q's claims swapped");
-    assert!(!contract::run(&inst, &recorded, &data, &block[..2]).0, "a frame of two claims");
+    assert!(!contract::accepts(&inst, &recorded, &data, &frame), "the setup's and Q's claims swapped");
+    assert!(!contract::accepts(&inst, &recorded, &data, &block[..2]), "a frame of two claims");
     println!("the setup's claim: σ(t) off, another point, another value, another root, another place: rejected");
 }
 
@@ -1020,13 +1020,13 @@ fn v8_setup_constants() {
     // the proof and on a random stream) and accepts.
     let (statement, values) = adapt::public_values(&fx.built.public);
     let witness = adapt::witness(&honest);
-    let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &statement, &values, &witness);
+    let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &contract::claim_of(&statement), &values, &witness);
     assert_eq!(claims_hold(&proved, &p.setup), [true; 3]);
     let stream = proved.stream.clone();
     // The verifier without its sum of κ (the negative control: the sum is what binds κ): the claim on Q is false.
     let mut blind = p.spec.clone();
     blind.kappa.clear();
-    let (reduced_blind, _) = verify(&blind, &p.iv, &statement, &[], &stream, Checks::Enforce).expect("no degenerate challenge");
+    let (reduced_blind, _) = verify(&blind, &p.iv, &contract::claim_of(&statement), &stream, Checks::Enforce).expect("no degenerate challenge");
     let honest_reduced = std::mem::replace(&mut proved.reduced, reduced_blind);
     assert_eq!(claims_hold(&proved, &p.setup), [true, true, false], "a verifier that drops κ's sum");
     proved.reduced = honest_reduced;
@@ -1038,13 +1038,13 @@ fn v8_setup_constants() {
     }));
     assert!(refused.is_err(), "an instance of a spec that drops κ");
     let recorded = record_verifier(&p.spec);
-    contract::parity(&inst, &recorded, &statement, &[], &stream);
-    contract::parity(&inst, &recorded, &[0x5a; 32], &[], &sample_stream(stream.len(), 9));
+    contract::parity(&inst, &recorded, &contract::claim_of(&statement), &stream);
+    contract::parity(&inst, &recorded, &contract::claim_of(&[0x5a; 32]), &sample_stream(stream.len(), 9));
     let (reduced, roots, openings) = open(proved, &p.setup);
     assert_eq!(verify_openings(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood(), &openings), Ok(()));
     let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
-    let data = calldata(&statement, &stream);
-    assert!(contract::run(&inst, &recorded, &data, &block).0, "the contract accepts the honest proof");
+    let data = calldata(&contract::claim_of(&statement), &stream);
+    assert!(contract::accepts(&inst, &recorded, &data, &block), "the contract accepts the honest proof");
 
     // A constant's slot pushing another word, consistent downstream (its port moves).
     for &(q, _) in &c.kappa {
@@ -1066,11 +1066,11 @@ fn v8_setup_constants() {
     assert_eq!(c3.check(&w3, &public3), Ok(()), "a witness of κ'");
     assert!(c.check(&w3, &public3).is_err() && c.check(&w3, &fx.built.public).is_err());
     let (statement3, values3) = adapt::public_values(&public3);
-    let own = prove_with(&piop3.circuit, &piop3.spec, &piop3.setup, &piop3.iv, &statement3, &values3, &adapt::witness(&w3), true);
+    let own = prove_with(&piop3.circuit, &piop3.spec, &piop3.setup, &piop3.iv, &contract::claim_of(&statement3), &values3, &adapt::witness(&w3), true);
     assert_eq!(claims_hold(&own, &piop3.setup), [true; 3], "honest for κ'");
     for (label, public) in [("its own ports", &public3), ("the honest ports", &fx.built.public)] {
         let (st, vs) = adapt::public_values(public);
-        let cheat = prove_with(&piop3.circuit, &p.spec, &piop3.setup, &p.iv, &st, &vs, &adapt::witness(&w3), false);
+        let cheat = prove_with(&piop3.circuit, &p.spec, &piop3.setup, &p.iv, &contract::claim_of(&st), &vs, &adapt::witness(&w3), false);
         assert_eq!(claims_hold(&cheat, &p.setup), [true, true, false], "κ' with {label}");
         let cheat_stream = cheat.stream.clone();
         let (r, roots, o) = open(cheat, &p.setup);

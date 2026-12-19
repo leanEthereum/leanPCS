@@ -21,7 +21,8 @@ use crate::transcript::PAYLOAD_BYTES;
 
 /// Calldata, no selector (the verifier is a contract's only entry): the public input's four 64-bit words (big-endian
 /// each, word 0 first) at 0, the stream from [`STREAM_AT`], then a byte, the index of the transaction's frame of PCS
-/// claims (a returning contract reads past it).
+/// claims (a returning contract reads past it). A PIOP contract of the EIP draft's proof frame
+/// ([`Entry::claim_key`], π2v10) has the resolved claim before the stream instead, and no index.
 pub const STREAM_AT: usize = 32;
 
 /// The phases of what is not the verifier's arithmetic.
@@ -36,8 +37,9 @@ pub const MAX_CODE: usize = 24_576;
 /// How the contract is entered and seeded.
 #[derive(Clone, Debug)]
 pub struct Entry {
-    /// The transcript's seed hashes this name, the program's IV and the public input.
-    pub name: [u8; 16],
+    /// The transcript's seed hashes this name (at most 32 bytes), the program's IV and the public input (or the
+    /// resolved claim, [`Entry::claim_key`]).
+    pub name: &'static [u8],
     pub iv: [u8; 32],
     /// Bytes of the stream.
     pub stream_len: usize,
@@ -48,13 +50,38 @@ pub struct Entry {
     /// frame `frame[j]` after the frame of PCS claims calldata names (π2's: `K320` of the list of π1's claims hashed in
     /// its circuit, 40 bytes, [`PAYLOAD_BYTES`]; `docs/leanvm/rec/SPEC-REC.md` §2.4.6, `docs/night/listhash.md`).
     pub frame: Vec<u8>,
+    /// A PIOP contract of the EIP draft's proof frame (π2v10, `docs/night/eipfaithful.md`): calldata is the resolved
+    /// claim `k ‖ m ‖ key ‖ msg` (`k` this, `m = 32`: the message is the public input), then the stream, and no frame
+    /// index; the seed hashes the whole claim, and the entry checks `k` and `m`. `None`: the public input at 0, the
+    /// stream at [`STREAM_AT`], then the frame index.
+    pub claim_key: Option<u8>,
 }
 
 impl Entry {
+    /// Where calldata holds the public input: the resolved claim's message, or 0.
+    pub fn input_at(&self) -> usize {
+        self.claim_key.map_or(0, |k| 2 + k as usize)
+    }
+
+    /// Where calldata holds the stream; the seed hashes calldata's bytes before it (the public input, or the claim).
+    pub fn stream_at(&self) -> usize {
+        self.input_at() + 32
+    }
+
+    /// The calldata's length.
+    pub fn calldata_len(&self) -> usize {
+        self.stream_at() + self.stream_len + usize::from(self.claim_key.is_none())
+    }
+
+    /// Bytes the seed hashes: the name, the IV, the bytes before the stream and the frame words.
+    fn seed_len(&self) -> usize {
+        self.name.len() + 32 + self.stream_at() + PAYLOAD_BYTES * self.frame.len()
+    }
     /// The code pushing word `k` (0: its bytes `0..32`; 1: its bytes `32..64`, of which `32..40` are the payload's) of
     /// the payload of frame `p` after the one calldata's last byte names (a frame's one payload, [`PAYLOAD_BYTES`]
     /// bytes after its scheme's byte).
     fn frame_word(&self, p: u8, k: usize) -> Vec<Piece> {
+        assert!(self.claim_key.is_none(), "a proof frame's PIOP reads no frame of PCS claims");
         let last = STREAM_AT + self.stream_len;
         let at = evm_link::wire::PAYLOAD_AT + 32 * k;
         let mut code = [&[CALLDATALOAD][..], &push_usize(248), &[SHR]].concat();
@@ -134,7 +161,7 @@ impl Dag for Nodes<'_> {
         match self.graph.nodes[id as usize] {
             Node::Const(limbs) => front::code(push(&word(limbs))),
             Node::Statement(k) => vec![
-                read(8 * k as usize, 32),
+                read(self.entry.input_at() + 8 * k as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(192), &[SHR]]),
             ],
             // A frame payload's 64-bit word: payload `frame[j]`, its bytes `8l..8l+8`.
@@ -148,37 +175,41 @@ impl Dag for Nodes<'_> {
                 code
             }
             Node::Input { offset, len } => vec![
-                read(STREAM_AT + offset as usize, 32),
+                read(self.entry.stream_at() + offset as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(256 - 8 * len as usize), &[SHR]]),
             ],
             Node::Add(..) => front::code(vec![XOR]),
             Node::Mul(..) => front::code(vec![FIELD_MUL]),
-            // The name and the IV, as two overlapping words at 0 and 16, then the public input at 48.
+            // The name and the IV, as two overlapping words at 0 and `L` (the name's length), then calldata's bytes
+            // before the stream (the public input, or the resolved claim) at `L + 32`.
             Node::Seed => {
-                let head = [&self.entry.name[..], &self.entry.iv[..16]].concat();
+                let (l, seeded) = (self.entry.name.len(), self.entry.stream_at());
+                assert!(l <= 32, "a name of at most 32 bytes");
+                let head = [self.entry.name, &self.entry.iv[..32 - l]].concat();
+                let frames_at = l + 32 + seeded;
                 vec![
                     bytes(&[
                         &push(&head),
                         &[PUSH0, MSTORE],
                         &push(&self.entry.iv),
-                        &push_usize(16),
+                        &push_usize(l),
                         &[MSTORE],
-                        &push_usize(32),
+                        &push_usize(seeded),
                     ]),
-                    read(0, 32),
-                    bytes(&[&push_usize(48), &[CALLDATACOPY]]),
+                    read(0, seeded),
+                    bytes(&[&push_usize(l + 32), &[CALLDATACOPY]]),
                 ]
                 .into_iter()
-                // Each payload's 40 bytes at `80 + 40 j`: its first word, then its second, whose tail the next
+                // Each payload's 40 bytes at `frames_at + 40 j`: its first word, then its second, whose tail the next
                 // payload's first word overwrites.
-                .chain(self.entry.frame.iter().enumerate().flat_map(|(j, &p)| {
+                .chain(self.entry.frame.iter().enumerate().flat_map(move |(j, &p)| {
                     (0..2).flat_map(move |k| {
                         let mut code = self.entry.frame_word(p, k);
-                        code.push(bytes(&[&push_usize(80 + PAYLOAD_BYTES * j + 32 * k), &[MSTORE]]));
+                        code.push(bytes(&[&push_usize(frames_at + PAYLOAD_BYTES * j + 32 * k), &[MSTORE]]));
                         code
                     })
                 }))
-                .chain([bytes(&[&push_usize(80 + PAYLOAD_BYTES * self.entry.frame.len()), &[PUSH0, KECCAK256]])])
+                .chain([bytes(&[&push_usize(self.entry.seed_len()), &[PUSH0, KECCAK256]])])
                 .collect()
             }
             // The state (evaluated first: its evaluation may hash too) at 0, then the stream's bytes.
@@ -188,7 +219,7 @@ impl Dag for Nodes<'_> {
                 if len > 0 {
                     code.extend([
                         bytes(&[&push_usize(len)]),
-                        read(STREAM_AT + from as usize, len),
+                        read(self.entry.stream_at() + from as usize, len),
                         bytes(&[&push_usize(32), &[CALLDATACOPY]]),
                     ]);
                 }
@@ -238,9 +269,13 @@ pub struct Contract {
 
 /// The program, and what it computes.
 fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (Program, Stats) {
-    let calldata_len = STREAM_AT + entry.stream_len + 1;
-    // Not a call of the verifier: calldata of another length, or value.
-    let entry_code = [&[CALLDATASIZE][..], &push_usize(calldata_len), &[XOR, CALLVALUE, OR]].concat();
+    let calldata_len = entry.calldata_len();
+    // Not a call of the verifier: calldata of another length, or value; a proof frame's resolved claim of other
+    // lengths than `k ‖ 32`.
+    let mut entry_code = [&[CALLDATASIZE][..], &push_usize(calldata_len), &[XOR, CALLVALUE, OR]].concat();
+    if let Some(k) = entry.claim_key {
+        entry_code.extend([&[PUSH0, CALLDATALOAD][..], &push_usize(240), &[SHR], &push_usize((k as usize) << 8 | 32), &[XOR, OR]].concat());
+    }
     let (outputs, claims) = match ending {
         Ending::Return => (outputs.to_vec(), Vec::new()),
         Ending::Claims(claims) => {
@@ -256,7 +291,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             Word::Stream(offset) => front::Word::Code(
                 vec![
                     Piece::Calldata {
-                        offset: STREAM_AT + offset,
+                        offset: entry.stream_at() + offset,
                         len: 32,
                     },
                     Piece::Code(vec![CALLDATALOAD]),
@@ -273,7 +308,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         Node::Hash(_, from, to) => (to - from) as usize,
         _ => 0,
     });
-    let scratch = (32 + absorbed.max().unwrap_or(0)).max(80 + PAYLOAD_BYTES * entry.frame.len() + 32).next_multiple_of(32);
+    let scratch = (32 + absorbed.max().unwrap_or(0)).max(entry.seed_len() + 32).next_multiple_of(32);
     // A ring-weight kernel's words, from 0 (the hashing's scratch is free between nodes).
     let kernels = graph.nodes.iter().map(|node| match node {
         Node::RingWeight(_, n) => 32 * crate::evm::kernel::scratch_words(*n as usize),
@@ -315,7 +350,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             .map(|at| match graph.nodes[at] {
                 Node::Hash(_, from, to) => 32 + (to - from) as usize,
                 // The name and IV's head, the public input and the frame words the seed reads (`Node::Seed`).
-                Node::Seed => 80 + PAYLOAD_BYTES * entry.frame.len(),
+                Node::Seed => entry.seed_len(),
                 _ => 0,
             })
             .sum(),

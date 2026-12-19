@@ -12,12 +12,14 @@
 //! - [`circuit`]: `π2`'s circuit (D8t, rows of 8) and its witness, compiled from the graph; `circuit::spec` is the
 //!   PIOP's interface (SPEC-REC.md §10).
 //! - [`pi2`]: `π2`'s PIOP: prover, verifier, contract.
+//! - [`statement`]: the EIP draft's claim hashes and statement (`h40`, `pcs_statement`), which π2 returns.
 
 #![forbid(unsafe_code)]
 
 pub mod circuit;
 pub mod eval;
 pub mod pi2;
+pub mod statement;
 
 use leanvm_univariate::{KECCAK_REC4, Shape, Variant};
 

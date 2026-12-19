@@ -10,17 +10,18 @@
 //!   of the Rust verifier, or an operation the recorder does not see, would show here.
 //! - `false_statements_end_to_end` (ignored: `2^24` positions, about a minute): π2's prover run on the real circuit
 //!   for statements that are false, with every cheat the test prover has: a π1 stream that fails a zero check of π1's
-//!   verifier (one of each kind), a `K320` payload of a π1 claim that is not the circuit's, another public input, a
+//!   verifier (one of each kind), a hash of a π1 claim that is not the circuit's, another public input, a
 //!   zero port's limbs forced to zero against their producers, a hole moved, a `one` slot's consumer cleared. In every
 //!   case π2's claim on `Q` is false on the committed table, its opening by the honest opener is rejected by
-//!   `lean_pcs_verifier`, and the contract declares exactly that false claim (so the block cannot prove it).
+//!   `lean_pcs_verifier`, and the statement the contract returns hashes exactly that false claim (so the block cannot
+//!   prove it).
 //!
 //! - `trace_to_contract_with_every_opening` (ignored, `LEANVM_TRACE=<trace>`): one run from the trace to the contract in
 //!   which each of the six declared claims has an opening the reference verifier accepts: π1-rec4's proof made from
 //!   the trace (Flock's copied-block skip on, the low-memory prover), its three openings verified
 //!   (`prover::prove::verify`: the Rust verifier's claims, `lean_pcs_verifier`), the claims they prove being exactly
-//!   those whose `K320` π2's circuit computes; π2's proof of that stream, its three openings verified; the contract
-//!   accepting the frame of the six. The pipeline's test times this path but verifies neither π1's openings nor the
+//!   those whose hashes π2's circuit computes; π2's proof of that stream, its three openings verified; the contract
+//!   returning the statement of the six. The pipeline's test times this path but verifies neither π1's openings nor the
 //!   contract; `pi2_real.rs` takes π1's claims from a committed vector.
 //!
 //! `cargo test --release -p leanvm_rec --test review_recursion -- --include-ignored --nocapture`
@@ -156,24 +157,21 @@ fn false_statements_end_to_end() {
         let log_n = circuit.log_n;
 
         // One attempt: π2's prover on `w` with the public data `(public_input, values)` and `cheat`; π1's claims as
-        // the frame declares them. Returns which of π2's claims hold on the committed tables, whether the honest
-        // opener's openings verify, and whether the contract accepts with a frame declaring π1's claims and π2's.
+        // the block proves them. Returns which of π2's claims hold on the committed tables, whether the honest
+        // opener's openings verify, and whether the contract returns the statement of π1's claims and π2's.
         let attempt = |label: &str, w: &[F64], public_input: &[u8; 32], values: &[PublicValue], pi1: &[PcsClaim], cheat: Cheat| {
-            let proved = prove_cheating(&circuit, &spec, &setup, &iv, public_input, values, w, false, cheat);
+            let proved = prove_cheating(&circuit, &spec, &setup, &iv, &contract::claim_of(public_input), values, w, false, cheat);
             let hold = claims_hold(&proved, &setup);
             let stream = proved.stream.clone();
             let (reduced, roots, openings) = open(proved, &setup);
             let verified = verify_openings(log_n, &reduced, &roots, &setup.root(), setup.ood(), &openings).is_ok();
             let pi2_claims = prover::claims(log_n, &reduced, &roots, &setup.root(), setup.ood());
             let block: Vec<PcsClaim> = pi1.iter().chain(&pi2_claims).cloned().collect();
-            let data = calldata(public_input, &stream);
-            let (accepted, made) = contract::run(&inst, &recorded2, &data, &block);
-            // What the contract checked declared is exactly π2's three claims: a false one is then the block's to
-            // refuse.
-            if accepted {
-                assert_eq!(made, pi2_claims.iter().map(PcsClaim::encode).collect::<Vec<_>>(), "{label}: the claims the contract checks");
-            }
-            println!("{label} [{cheat:?}]: claims hold {hold:?}, openings verify {verified}, contract accepts its own frame {accepted}");
+            let data = calldata(&contract::claim_of(public_input), &stream);
+            // The contract's statement is that of π1's claims as π2's circuit hashes them and of π2's three: a false
+            // one is then the block's to refuse.
+            let accepted = contract::accepts(&inst, &recorded2, &data, &block);
+            println!("{label} [{cheat:?}]: claims hold {hold:?}, openings verify {verified}, contract returns their statement {accepted}");
             (hold, verified, accepted)
         };
         let cheats = [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(12), Cheat::AbsorbInK(15)];
@@ -235,9 +233,9 @@ fn false_statements_end_to_end() {
                 call_inputs(&recorded1, &values1, s).iter().map(|c| PcsClaim::decode(c).expect("a claim")).collect();
             let (public_input, values) = adapt::public_values(&m.public);
             assert_eq!(
-                prover::frame_words(&values),
-                vec![pcs_claim::lean_pcs::list_payload(&pi1)],
-                "the circuit's payloads are that run's claims'"
+                m.public.claim_hashes,
+                pi1.iter().map(|c| leanvm_rec::statement::claim_hash(&c.encode())).collect::<Vec<_>>(),
+                "the circuit's claim hashes are that run's claims'"
             );
             let w = adapt::witness(&m.finished.witness);
             for cheat in cheats {
@@ -268,8 +266,8 @@ fn false_statements_end_to_end() {
         }
 
         // 1b. A π1 stream that passes every zero check with other claims: π2's proof of it is a true proof (π1's
-        // verifier does accept that stream, leaving those claims), and the frame must declare *those* claims: with the
-        // real proof's claims in the frame the contract rejects.
+        // verifier does accept that stream, leaving those claims), and the statement is of *those* claims: not of the
+        // real proof's.
         if let Some(s) = passing {
             let m = compiled(&recorded1, v.public, &s);
             assert_eq!(m.finished.circuit.check(&m.finished.witness, &m.public), Ok(()));
@@ -292,22 +290,22 @@ fn false_statements_end_to_end() {
                 Cheat::None,
             );
             assert_eq!(hold, [true; 3]);
-            assert!(!accepted, "π1's claims in the frame are not the circuit's payloads: the contract rejects");
+            assert!(!accepted, "π1's claims proven are not the circuit's: the statement is not theirs");
         }
 
-        // 2. The honest witness with a `K320` payload of one of π1's claims that is not the circuit's (each payload,
-        // a bit of each of its five words), and with another public input.
+        // 2. The honest witness with a hash of one of π1's claims that is not the circuit's (each hash, a bit of each of
+        // its five words), and with another public input.
         for (k, value) in values.iter().enumerate() {
-            let PublicValue::Word(word) = *value else { continue };
+            let PublicValue::Hash(word) = *value else { continue };
             for byte in [0usize, 9, 20, 31, 39] {
                 let mut bad = values.clone();
                 let mut changed = word;
                 changed[byte] ^= 0x10;
-                bad[k] = PublicValue::Word(changed);
+                bad[k] = PublicValue::Hash(changed);
                 for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(12)] {
                     let (hold, verified, _) =
-                        attempt(&format!("payload {k}'s byte {byte} changed"), &witness, &public_input, &bad, &pi1_honest, cheat);
-                    assert_eq!(hold, [true, true, false], "payload {k}'s byte {byte} changed, {cheat:?}");
+                        attempt(&format!("claim hash {k}'s byte {byte} changed"), &witness, &public_input, &bad, &pi1_honest, cheat);
+                    assert_eq!(hold, [true, true, false], "claim hash {k}'s byte {byte} changed, {cheat:?}");
                     assert!(!verified);
                 }
             }
@@ -394,7 +392,7 @@ fn trace_to_contract_with_every_opening() {
             assert_eq!(c.finished.circuit.hashed, [0, 1, 2]);
             assert_eq!(
                 c.public.claim_hashes,
-                vec![pcs_claim::lean_pcs::list_payload(&pi1)],
+                pi1.iter().map(|c| leanvm_rec::statement::claim_hash(&c.encode())).collect::<Vec<_>>(),
                 "π2's circuit hashes the claims π1's openings prove"
             );
             let circuit = adapt::adapt(&c.finished.circuit);
@@ -405,21 +403,21 @@ fn trace_to_contract_with_every_opening() {
             let recorded2 = record_verifier(&spec);
             let (public_input, values) = adapt::public_values(&c.public);
             let witness = adapt::witness(&c.finished.witness);
-            let proved = prover::prove(&circuit, &spec, &setup, &inst.iv, &public_input, &values, &witness);
+            let claim = contract::claim_of(&public_input);
+            let proved = prover::prove(&circuit, &spec, &setup, &inst.iv, &claim, &values, &witness);
             assert_eq!(claims_hold(&proved, &setup), [true; 3]);
             let stream = proved.stream.clone();
             let (reduced, roots2, openings) = open(proved, &setup);
             assert_eq!(verify_openings(circuit.log_n, &reduced, &roots2, &setup.root(), setup.ood(), &openings), Ok(()));
             let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots2, &setup.root(), setup.ood());
             let block: Vec<PcsClaim> = pi1.iter().chain(&pi2_claims).cloned().collect();
-            let data = calldata(&public_input, &stream);
-            let (accepted, _) = contract::run(&inst, &recorded2, &data, &block);
-            assert!(accepted, "the contract accepts the frame of the six opened claims");
-            // π1's proof with one opening's claim moved (its value): `verify` refuses it, and the frame declaring it
+            let data = calldata(&claim, &stream);
+            assert!(contract::accepts(&inst, &recorded2, &data, &block), "the contract returns the statement of the six opened claims");
+            // π1's proof with one opening's claim moved (its value): `verify` refuses it, and the statement of it
             // is not the circuit's.
             let mut moved = block.clone();
             moved[0].value += primitives::field::F192::ONE;
-            assert!(!contract::run(&inst, &recorded2, &data, &moved).0, "a π1 claim its opening does not prove");
+            assert!(!contract::accepts(&inst, &recorded2, &data, &moved), "a π1 claim its opening does not prove");
             let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
             println!(
                 "low_memory {low_memory}: π1 stream keccak {}, π2 stream keccak {}; 6 claims, 6 openings verified, the contract accepts ({} B of calldata)",
