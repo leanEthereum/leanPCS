@@ -127,7 +127,7 @@ theorem badWT_false (hW : C5.WiringCheck5) {stmt : Statement} {w : Secret} (hrel
   have hne : 1 + t + challengeOf s₂ ≠ 0 := by
     intro h1
     rw [hred, claimsAt5_eq_none_of h1, Option.map_none] at hr
-    exact Option.noConfusion hr
+    exact absurd hr (by simp)
   obtain ⟨cl, hcl', hWc, -, hTc⟩ := hcl _ hs t r' hne
   have hlen := Accept5.claimsAt5_lengths hcl'
   rw [hred, hcl', Option.map_some] at hr
@@ -137,8 +137,8 @@ theorem badWT_false (hW : C5.WiringCheck5) {stmt : Statement} {w : Secret} (hrel
   have hcW : r.claims.witness = cl.witness := by rw [hr']
   have hcT : r.claims.copy = cl.copy := by rw [hr']
   have hK' : ¬ MaskBad.InK K (challengeOf s₂) := hK
-  have hgW : goodW cl.witness.point := goodW_goodW stmt _ _ _ _ _ _ _ _ cl hcl' hK'
-  have hgT : goodT cl.copy.point := goodT_goodT stmt _ _ _ _ _ _ _ _ cl hcl' hK'
+  have hgW : goodW cl.witness.point := goodW_goodW stmt _ _ _ _ _ _ _ _ hcl' hK'
+  have hgT : goodT cl.copy.point := goodT_goodT stmt _ _ _ _ _ _ _ _ hcl' hK'
   have hcpW : clampN 26 cl.witness = cl.witness := clampN_of_le (by rw [hlen.1, Accept5.hc5_cellVars])
   have hcpT : clampN 28 cl.copy = cl.copy := clampN_of_le (by rw [hlen.2.2, Accept5.hc5_cellVars])
   have hl : ¬ V5zCore.tLayout.n < cl.copy.point.length := by

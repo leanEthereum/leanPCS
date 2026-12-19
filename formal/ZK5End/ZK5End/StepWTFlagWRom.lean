@@ -126,7 +126,7 @@ theorem cost_stageBWG (a : AuxA5) (s₁ : Digest) :
 theorem cost_flagCWG (a : AuxA5) (b : MaskKer.TData × Commitment) (s₁ s₂ : Digest) :
     E2ECompleteness.Pcs.Cost.QC (flagCWG good c stmt Wt vF a b s₁ s₂) (7 + 0) := by
   unfold flagCWG
-  refine qc_reduceWith5H_bind _ _ _ _ _ _ fun o _ ↦ ?_
+  refine E2ECompleteness.Pcs.Cost.QC.mono (a := 6 + 0) (qc_reduceWith5H_bind _ _ _ _ _ _ fun o _ ↦ ?_) (by norm_num)
   split <;> exact E2ECompleteness.Pcs.Cost.qc_pure _ _
 
 end Generic

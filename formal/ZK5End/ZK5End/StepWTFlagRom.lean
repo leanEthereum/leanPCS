@@ -126,7 +126,7 @@ theorem cost_stageAT :
 theorem cost_flagC (a : AuxA5) (b : AuxB5) (s₁ s₂ : Digest) :
     E2ECompleteness.Pcs.Cost.QC (flagC good stmt w coins a b s₁ s₂) (7 + 0) := by
   unfold flagC
-  refine qc_reduceWith5H_bind _ _ _ _ _ _ fun o _ ↦ ?_
+  refine E2ECompleteness.Pcs.Cost.QC.mono (a := 6 + 0) (qc_reduceWith5H_bind _ _ _ _ _ _ fun o _ ↦ ?_) (by norm_num)
   split <;> exact E2ECompleteness.Pcs.Cost.qc_pure _ _
 
 theorem cost_flagRunT : Common.QueryCostAtMost (flagRunT good stmt w coins) hashBlocks (2 ^ 48) := by
@@ -173,6 +173,17 @@ theorem stageAT_id (H : Bytes → Digest) (F : KeccakState → KeccakState) (stm
   simp only [stageAT, runAt, simulateQ_bind, simulateQ_pure, simulateQ_commitmentWithH, simulateQ_queryH,
     implH_totalImpl]
   rfl
+
+/-- **At `1 + t + s = 0` the reduction has no claims** (`degenerate5`). -/
+theorem claimsAt5_eq_none_of {lr : ℕ} {stmt : Statement} {α s t r : E} {vals : Fin 3 → E} {nU nV : E}
+    (h : 1 + t + s = 0) : claimsAt5 lr stmt α s t r vals nU nV = none := by
+  unfold claimsAt5
+  dsimp only
+  rw [if_pos]
+  unfold degenerate5
+  simp only [Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq]
+  left; left
+  exact ⟨1 + t + s, by simp, h⟩
 
 /-- **`Accept5.reduce5_core` with the conic parameter `t` named** (v5c: `t` is the third challenge). -/
 theorem reduce5_core' (H : Bytes → Digest) (stmt : Statement) (index cw ct : Commitment) (s₀ s₁ s₂ : Digest)

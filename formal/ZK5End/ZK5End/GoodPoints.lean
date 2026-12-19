@@ -86,17 +86,6 @@ theorem claimsAt5_one_add_ne {lr : ℕ} {stmt : Statement} {α s t r : E} {vals 
   left; left
   exact ⟨1 + t + s, by simp, h0⟩
 
-/-- **At `1 + t + s = 0` the reduction has no claims** (`degenerate5`). -/
-theorem claimsAt5_eq_none_of {lr : ℕ} {stmt : Statement} {α s t r : E} {vals : Fin 3 → E} {nU nV : E}
-    (h : 1 + t + s = 0) : claimsAt5 lr stmt α s t r vals nU nV = none := by
-  unfold claimsAt5
-  dsimp only
-  rw [if_pos]
-  unfold degenerate5
-  simp only [Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq]
-  left; left
-  exact ⟨1 + t + s, by simp, h⟩
-
 end
 
 end V5z.StepWT

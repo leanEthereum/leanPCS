@@ -7,6 +7,7 @@ import Zk5Reveal.Table
 import ZK.PcsGroup1Weights
 import ZK.PcsExtract
 import Kc5Circuit.Labels
+import Completeness5.HonestCells
 
 /-!
 # `X, C, S` within `εRevealBad` of uniform (v5c)
@@ -178,12 +179,13 @@ theorem interp_eq (u : K → K) (x : E) :
 def PadFits : Prop := V5z.circuit5.usedRows + padRows ≤ 2 ^ 22
 
 /-- `PadFits` is `usedR ≤ 3,878,615`. -/
-theorem circuit5_eq : V5z.circuit5 = HalfCircuit.of (PcsQuotient.membership 22) := rfl
+theorem circuit5_eq : V5z.circuit5 = HalfCircuit.of (PcsQuotient5.membership5 22) := rfl
 
 theorem usedRows_of (c : Circuit) : (HalfCircuit.of c).usedRows = c.usedRows := rfl
 
 theorem circuit5_usedRows : V5z.circuit5.usedRows = Kc5Circuit.usedR := by
-  rw [circuit5_eq, usedRows_of, Kc5Circuit.usedRows_eq]
+  rw [circuit5_eq, usedRows_of]
+  exact PcsQuotient5.membership5_usedRows
 
 theorem padFits_iff : PadFits ↔ Kc5Circuit.usedR ≤ V5zCore.usedRows := by
   unfold PadFits
@@ -349,11 +351,8 @@ theorem cells_v (hfit : PadFits) (cells₀ : Array K) (hsz : cells₀.size = 2 ^
 
 /-! ### The revealed values are `revealedTable` -/
 
-theorem cells5_eq (w : Secret) : V5z.cells5 w = (PcsQuotient.membership 22).cells (membershipInputs w) := rfl
-
 theorem cells5_size (w : Secret) : (V5z.cells5 w).size = 2 ^ 24 := by
-  rw [cells5_eq, Kc3Closed.cells_size]
-  norm_num
+  exact PcsQuotient5.C5.cellsOf5_size w
 
 /-- The column array of `padCells`' column `e` (`cellAt`). -/
 theorem ofFn_getD (cells : Array K) (e : ℕ) {i : ℕ} (hi : i < 2 ^ 23) :

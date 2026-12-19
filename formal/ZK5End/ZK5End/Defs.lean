@@ -52,10 +52,12 @@ noncomputable section
 /-! ### The real experiment -/
 
 /-- The deployed half circuit (`2^22` rows, the padded wiring). -/
-def circuit5 : HalfCircuit := HalfCircuit.of (membership logRows)
+def circuit5 : HalfCircuit := HalfCircuit.of (membership5 logRows)
 
 /-- The circuit's cells of a secret (the padding rows overwritten by the prover). -/
-def cells5 (w : Secret) : Array K := (membership logRows).cells (membershipInputs w)
+def cells5 (w : Secret) : Array K :=
+  ((membership logRows).cells (membershipInputs w)).mapIdx fun i v ↦
+    if i = 37 ∨ i = 41 then 0 else if i = 39 then 1 else if i = 43 then PcsQuotient.three else v
 
 /-- `n` uniform words of `K` from the model's coins. -/
 def sampleWords (n : ℕ) : OracleComp RandomPermutationOracles (Fin n → K) := do

@@ -97,7 +97,7 @@ theorem interp_phase_pure (c : HalfCircuit) (stmt : Statement) (g : Rev5 → E) 
         let pT ← simCommitPre (c.cellVars + 4)
         let ps ← (pα.2.absorbCommitment (CommitmentScalars.of ⟨pT.root, g (.oodT pα.1 pT.z)⟩)).squeezeWith simPerm
         pure ⟨ix.1, ix.2, pW, g (.oodW pW.z), pα.1, some (pT, g (.oodT pα.1 pT.z), ps.1,
-          ![g (.value 0 ps.1), g (.value 1 ps.1), g (.value 2 ps.1), g (.value 3 ps.1)])⟩) := by
+          ![g (.value 0 ps.1), g (.value 1 ps.1), g (.value 2 ps.1)])⟩) := by
   simp only [phaseProg5, RProg.interp, interp_ite, pure_bind]
 
 /-- `T`'s data at `α` from the prover's arrays (`preT`'s, `revAns5`'s). -/
