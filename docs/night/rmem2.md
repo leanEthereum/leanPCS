@@ -104,6 +104,24 @@ nothing (π2's proof is even 20 ms faster: less to write); the sub-cosets +0.06 
 before each sub-coset's transform), for −0.3 GB resident; π1's `C2` +0.03 s on π1's openings; π2's level-1 codeword
 encoded again about +0.01 s; the arena about even with jemalloc.
 
+### 2.4 On π2v8 (`rgas2`: the setup `σ` alone, no `κ`; merged as `b77de6ca`)
+
+The same changes on π2v8 (pins `6d1721f5 / dd9036d2 / aa63bde2 / 62302112`, checked on h5), h2 as in §2.3, three
+interleaved runs:
+
+| | time a proof | resident peak | live peak by phase (π1, π2's witness, π1's openings, π2's proof, π2's openings) |
+|---|---:|---:|---|
+| π2v8 base (`rgas2` `af4cbb3a`) | 3.992 / 4.011 / 3.956 s | 6.24–6.63 GB | 3.96 / 3.15 / 4.66 / 3.92 / **4.84** |
+| **this branch on π2v8 (the default)** | **4.086 / 4.110 / 4.094 s** (+2.5%) | **4.10–4.11 GB (3.82 GiB)** | **3.58** / 2.03 / 3.21 / 3.29 / 3.08 |
+| … with `PIPELINE_LATE_STRIPE` | see §2.5 | | 3.05 / … / 3.21 / **3.29** / 3.08 (h5) |
+
+### 2.5 Flock's lincheck stripe made late (`5b3259bd`, `PIPELINE_LATE_STRIPE`)
+
+`Trace::keccak_flock_with(false)` builds Flock's witness `z` alone (`flock::keccak::generate_witness_z`); π1's prover
+already makes the stripe from `z` after the zerocheck when it is absent (`prover::flock`), so `z`'s 0.54 GB stripe and
+the zerocheck's tables are never held at once: π1's proof 3.58 → 3.05 GB live, the run's peak then π2's proof (3.29
+GB); h5's resident 4.06 → 3.93 GB.
+
 ## 3. What did not pay, and why
 
 - **Splitting the arena by size** (the few largest buffers apart from the mid-sized ones): each part fragments on its
