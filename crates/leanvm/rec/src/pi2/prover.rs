@@ -20,7 +20,7 @@
 //! 4. the stack `Q`: `H = x h'` (`h' = h + c(α) L_0`, degree below `N`: `quotient::poly::mul_x`, which drops `x h`'s
 //!    coefficient `N`) and `q`'s two chunks, three limbs each, in sixteen slots of `N` words
 //!    (`verifier::QUOTIENT_SLOTS`, seven of them zero: `G` and limb code 3), committed;
-//! 5. `t`; the fold values, `σ(t)` and `κ(t)`; `ρ`; the claims (the verifier's three, each a point of its commitment's
+//! 5. `t`; the fold values and `σ(t)` (π2v8: `κ(t)` is the verifier's, `docs/night/rgas2.md`); `ρ`; the claims (the verifier's three, each a point of its commitment's
 //!    whole stack), opened: one opening per claim (`pcs_claim`).
 
 use std::sync::Mutex;
@@ -80,13 +80,16 @@ pub enum Memory {
 }
 
 /// The setup: `σ` and `κ` on the prover's extension coset `D` ([`extension_offset`]; fixed by the circuit, so
-/// computed once here, not per proof), and the committed stack of their `B` coefficients (`κ`'s, then `κ + σ`'s).
+/// computed once here, not per proof), and the committed stack of `σ`'s `B` coefficients (π2v8,
+/// `docs/night/rgas2.md`: `κ` is not committed; the verifier sums it, and D8t's circuits have none).
 pub struct Setup {
     /// `σ`'s values on `V_m`, the points `ω_(σ(i))`.
     pub sigma_on_v: Vec<F64>,
     pub sigma_on_d: Vec<F64>,
+    /// `κ` on `D` (`Memory::Fast`), or its novel coefficients (`Memory::Low`); empty if `κ` is zero.
     pub kappa_on_d: Vec<F64>,
-    /// The stack's words (`2^(m+1)`, its leading lanes).
+    kappa_novel: Vec<F64>,
+    /// The stack's words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
     pub words: Vec<F64>,
     pub commitment: Commitment,
     /// `Q`'s stack, which a proof's openings hand back once done with it, for the next proof to build its own `Q` in:
@@ -109,24 +112,30 @@ impl Setup {
         let (m, n) = (circuit.log_n, circuit.n());
         let sigma_on_v: Vec<F64> = parallel::map_collect(n, |i| point(circuit.sigma[i] as usize));
         let sigma = ntt::coefficients_cols_of(&[&sigma_on_v], F64::ZERO).pop().expect("one column");
-        let mut kappa = circuit.kappa.clone();
-        ntt::coefficients(&mut kappa, F64::ZERO);
-        // The halves `κ` and `κ + σ` (PI2.md §9): the claim at the last coordinate `β` is `κ(t) + β σ(t)`, the one value
-        // `d_push` needs.
-        let (sb, kb) = (b_coefficients(&sigma), b_coefficients(&kappa));
-        let mut words = kb;
-        words.extend(sb.iter().zip(&words[..n]).map(|(&a, &b)| a + b).collect::<Vec<F64>>());
-        drop(sb);
+        let kappa_zero = circuit.kappa.iter().all(|&k| k == F64::ZERO);
+        let kappa = if kappa_zero {
+            Vec::new()
+        } else {
+            let mut kappa = circuit.kappa.clone();
+            ntt::coefficients(&mut kappa, F64::ZERO);
+            kappa
+        };
+        // The claim at `t`'s digits is `σ(t)`, the one value the identity needs of the setup.
+        let words = b_coefficients(&sigma);
+        debug_assert_eq!(words.len(), n);
         // Its tree alone kept, not its codeword (537 MB at `2^24` positions, for the prover's whole life): every proof's
         // opening encodes the rows its first queries open again (about 10 ms on AVX2).
         let commitment = pcs_claim::lean_pcs::commit_words(&words, stack_vars(m)[2], false);
         let offset = extension_offset(m);
-        // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words.
-        let on_d = |novel: &[F64]| if memory == Memory::Fast { on_extension(novel, m, offset) } else { Vec::new() };
+        // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words
+        // (`κ`'s from its coefficients, kept).
+        let fast = memory == Memory::Fast;
+        let on_d = |novel: &[F64]| if fast && !novel.is_empty() { on_extension(novel, m, offset) } else { Vec::new() };
         Self {
             sigma_on_v,
             sigma_on_d: on_d(&sigma),
             kappa_on_d: on_d(&kappa),
+            kappa_novel: if fast { Vec::new() } else { kappa },
             words,
             commitment,
             spare: Mutex::new(Vec::new()),
@@ -669,16 +678,12 @@ fn quotient_on_extension(
     // transform of `N` each, from their coefficients, the four in the same dispatches, into buffers the cosets share),
     // then the numerators on it.
     // With `Memory::Low`, `σ`'s and `κ`'s values on each coset too, from their coefficients: the setup's words are
-    // their `B` coefficients `κ_B`, `κ_B + σ_B`, and the subset sums are their own inverse.
+    // `σ`'s `B` coefficients, whose subset sums are its novel ones; `κ`'s are kept (none in D8t's circuits).
     let sk_again = setup.memory == Memory::Low;
     let sk_clock = Instant::now();
-    // The second column is `σ + κ`'s (the words' second half's subset sums): `σ`'s values are its values plus `κ`'s,
-    // added where the numerators read them rather than in a pass over `σ`'s coefficients.
+    let kappa_zero = setup.kappa_on_d.is_empty() && setup.kappa_novel.is_empty();
     let sk_novel: Vec<Vec<F64>> = if sk_again {
-        let mut cols = ntt::subset_sums_of_cols(&[&setup.words[..n], &setup.words[n..2 * n]]);
-        let kappa_novel = cols.remove(0);
-        let sigma_kappa_novel = cols.remove(0);
-        vec![sigma_kappa_novel, kappa_novel]
+        ntt::subset_sums_of_cols(&[&setup.words[..n]])
     } else {
         Vec::new()
     };
@@ -687,6 +692,9 @@ fn quotient_on_extension(
     }
     let mut polys: Vec<&[F64]> = vec![w_novel, h_novel[0], h_novel[1], h_novel[2]];
     polys.extend(sk_novel.iter().map(|c| &c[..]));
+    if sk_again && !kappa_zero {
+        polys.push(&setup.kappa_novel);
+    }
     let mut on_coset: Vec<Vec<F64>> = vec![];
     let (mut transforms, mut numerator) = (0.0, 0.0);
     for coset in 0..2 {
@@ -702,11 +710,11 @@ fn quotient_on_extension(
         let [wd, h0d, h1d, h2d] = &on_coset[..4] else {
             unreachable!("four columns")
         };
-        // `σ` (with `Memory::Low`, `σ + κ`) and `κ` on the coset, by the index in it.
+        // `σ` and `κ` on the coset, by the index in it (π2v8: the setup's words are `σ`'s alone).
         let (sd, kd): (&[F64], &[F64]) = if sk_again {
-            (&on_coset[4], &on_coset[5])
+            (&on_coset[4], if kappa_zero { &[] } else { &on_coset[5] })
         } else {
-            (&sd[coset * n..(coset + 1) * n], &kd[coset * n..(coset + 1) * n])
+            (&sd[coset * n..(coset + 1) * n], if kappa_zero { &[] } else { &kd[coset * n..(coset + 1) * n] })
         };
         let hd = [h0d, h1d, h2d];
         transforms += clock.elapsed().as_secs_f64();
@@ -782,9 +790,8 @@ fn quotient_on_extension(
                     }
                 }
                 let ix = i & (n - 1);
-                let kappa = Kx8::load(&kd[ix..]);
-                // With `Memory::Low`, `sd` is `σ + κ`'s values.
-                let sigma = if sk_again { Kx8::load(&sd[ix..]) + kappa } else { Kx8::load(&sd[ix..]) };
+                let kappa = if kappa_zero { zero8 } else { Kx8::load(&kd[ix..]) };
+                let sigma = Kx8::load(&sd[ix..]);
                 let x = x_start + x_low[j];
                 // `p = P_v + κ` but the ports' share, in `K`.
                 let p = w + (pushed + Kx8U::product(w, selected)).reduce() + kappa;
@@ -1028,8 +1035,6 @@ mod cheat {
         ConstH(F192),
         /// An honest `Q`, `σ(t)` sent off by this.
         ShiftSigma(F192),
-        /// An honest `Q`, `κ(t)` sent off by this.
-        ShiftKappa(F192),
     }
 }
 
@@ -1171,7 +1176,7 @@ fn prove_inner(
             pcs_claim::zero_words(h);
         }
         match cheat {
-            Cheat::None | Cheat::ShiftSigma(_) | Cheat::ShiftKappa(_) => {}
+            Cheat::None | Cheat::ShiftSigma(_) => {}
             Cheat::AbsorbInG => (h0[0], h1[0], h2[0]) = (F64(delta.c0), F64(delta.c1), F64(delta.c2)),
             Cheat::AbsorbInK(slot) => k_words[(slot - 12) * n] = F64(delta.c0),
             Cheat::OverflowInQ => {
@@ -1230,17 +1235,12 @@ fn prove_inner(
             a
         },
     );
-    // `σ(t)` and `κ(t)`, from the setup's halves `κ` and `κ + σ`.
-    let setup_stack = &setup.words;
-    let mut kappa_t = primitives::multilinear::mle_eval_par(&setup_stack[..n], &digits[..m]);
-    let sum_t = primitives::multilinear::mle_eval_par(&setup_stack[n..2 * n], &digits[..m]);
-    let mut sigma_t = kappa_t + sum_t;
-    match cheat {
-        Cheat::ShiftSigma(e) => sigma_t += e,
-        Cheat::ShiftKappa(e) => kappa_t += e,
-        _ => {}
+    // `σ(t)`, from the setup's words (`κ(t)` is the verifier's).
+    let mut sigma_t = primitives::multilinear::mle_eval_par(&setup.words[..n], &digits[..m]);
+    if let Cheat::ShiftSigma(e) = cheat {
+        sigma_t += e;
     }
-    folds.iter().chain([&sigma_t, &kappa_t]).for_each(|&x| writer.send(E::from(x)));
+    folds.iter().chain([&sigma_t]).for_each(|&x| writer.send(E::from(x)));
     let _rho = writer.sample();
     lap("t: the values", &mut timings);
 

@@ -309,6 +309,7 @@ fn build(a: &[u8], m: &[u8]) -> Built {
     for (i, e) in [product, sum, square].iter().enumerate() {
         ports.port(&mut b, e, Source::Element(4 + i as u32));
     }
+    sponge.constants.close(&mut b);
     let runs = sponge.runs.clone();
     Built {
         f: b.finish(),
@@ -333,7 +334,7 @@ impl Piop {
         let circuit = adapt::adapt(c);
         assert_eq!(circuit.log_row, 3, "rows of 8");
         let spec = Spec::of(&circuit);
-        assert_eq!(spec.values(), 8 + 2, "8 fold values, σ(t) and κ(t)");
+        assert_eq!(spec.values(), 8 + 1, "8 fold values and σ(t)");
         let setup = Setup::new(&circuit);
         let iv = prover::iv(&[0x11; 32], &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
         Self { circuit, spec, setup, iv }
@@ -450,24 +451,22 @@ fn attacks() {
     let mut proved = prove(&p.circuit, &p.spec, &p.setup, &p.iv, &statement, &values, &witness);
     assert_eq!(claims_hold(&proved, &p.setup), [true; 3], "the honest proof's claims hold");
 
-    // The stream's last ten scalars are the 8 fold values, σ(t) and κ(t): each changed leaves its claim false (W's for a
-    // fold value; the setup's, `κ(t) + ρ σ(t)` with `ρ` drawn after both, for σ(t) or κ(t), which the claim on `Q` reads
-    // too).
+    // The stream's last nine scalars are the 8 fold values and σ(t) (π2v8: `κ(t)` is the verifier's own, zero here):
+    // each changed leaves its claim false (W's for a fold value; the setup's for σ(t), which the claim on `Q` reads too).
     let stream = proved.stream.clone();
     let honest_reduced = proved.reduced.clone();
-    for k in 0..10 {
+    for k in 0..9 {
         let mut bad = stream.clone();
-        bad[stream.len() - 24 * (10 - k) + 7] ^= 0x10;
+        bad[stream.len() - 24 * (9 - k) + 7] ^= 0x10;
         let (other, _) = verify(&p.spec, &p.iv, &statement, &[], &bad, Checks::Enforce).expect("no degenerate challenge");
         proved.reduced = other;
         let holds = claims_hold(&proved, &p.setup);
         match k {
             0..8 => assert!(!holds[0], "fold value {k} changed: {holds:?}"),
-            8 => assert!(!holds[1] && !holds[2], "σ(t) changed: {holds:?}"),
-            _ => assert!(!holds[1] && !holds[2], "κ(t) changed: {holds:?}"),
+            _ => assert!(!holds[1] && !holds[2], "σ(t) changed: {holds:?}"),
         }
     }
-    println!("the 8 fold values, σ(t) and κ(t): each changed leaves its claim false");
+    println!("the 8 fold values and σ(t): each changed leaves its claim false");
     proved.reduced = honest_reduced;
     let (reduced, roots, openings) = open(proved, &p.setup);
     assert_eq!(
@@ -564,10 +563,11 @@ fn attacks() {
                 }
             }
             fx.cheat(&a, &format!("run {run}: round {j} skipped"), &forced, true);
+            // ι's ones: the plane-0 Χ rows whose cell 7 holds a one (π2v8: the `one` region's, no `κ`).
             let iota: Vec<(usize, Force)> = (0..64)
-                .map(|z| fx.at(fx.chi(run, j, 0, z), 0))
-                .filter(|&q| a.kappa[q] != K(0))
-                .map(|q| (q, Force::Add(K(1))))
+                .map(|z| fx.chi(run, j, 0, z))
+                .filter(|&row| honest[fx.at(row, 7)] == K(1))
+                .map(|row| (fx.at(row, 0), Force::Add(K(1))))
                 .collect();
             assert!(!iota.is_empty());
             fx.cheat(&a, &format!("run {run}: round {j}'s ι skipped"), &iota, j == 0);
@@ -575,14 +575,17 @@ fn attacks() {
     }
     assert_eq!((0..3).map(|run| fx.last_planes(run)).collect::<Vec<_>>(), vec![1, 5, 3]);
 
-    // 5. The constants of a permutation's input (padding, capacity): the spare slots pushing into a first round's
-    // Θ row; the later block's XORs (fused slots: `bit+xor`'s odd roles); the `E` units' copies and limbs.
+    // 5. The constants of a permutation's input (padding, capacity): the spare slots (zeros) and the `one` region's
+    // slots (ones) pushing into a first round's Θ row; the later block's XORs (fused slots: `bit+xor`'s odd roles); the
+    // `E` units' copies and limbs.
     for run in [0usize, 1] {
         let consts: Vec<usize> = (0..320 * 5)
             .map(|k| a.origin[fx.at(fx.theta(run, 0, (k / 5) / 64, (k / 5) % 64), k % 5)] as usize)
-            .filter(|&q| a.region(q) == "keccak8/theta" && q % W == 7)
+            .filter(|&q| (a.region(q) == "keccak8/theta" && q % W == 7) || a.region(q) == "one")
             .collect();
-        let ones: Vec<usize> = consts.iter().copied().filter(|&q| a.kappa[q] == K(1)).collect();
+        let ones: Vec<usize> = consts.iter().copied().filter(|&q| a.region(q) == "one").collect();
+        // No setup constant: a one's push is its formula's constant (its pull a free end).
+        assert!(consts.iter().all(|&q| a.kappa[q] == K(0)));
         println!("run {run}: {} input constants in Θ rows' spare role, {} of them one", consts.len(), ones.len());
         // A's one block holds pad10*1's two ones; B's first block is all message, its capacity zeros.
         assert_eq!(ones.len(), if run == 0 { 2 } else { 0 }, "pad10*1's two ones");
@@ -601,11 +604,10 @@ fn attacks() {
         .step_by(2)
         .flat_map(|role| slots("xor", role))
         .map(|q| a.origin[q + 1] as usize)
-        .filter(|&o| a.region(o) == "keccak8/theta" && o % W == 7)
+        .filter(|&o| a.region(o) == "one")
         .collect();
     assert_eq!(pad.len(), 2, "pad10*1's two ones of the second block");
     for &q in &pad {
-        assert_eq!(a.kappa[q], K(1));
         fx.cheat(&a, &format!("run 2: a padding one at {q} made zero"), &[(q, Force::Add(K(1)))], true);
     }
     for (region, role) in [("bit+xor", 1usize), ("bit+xor", 5), ("xor", 0), ("copy", 0), ("e-mul", 1), ("e-add", 2), ("pack", 7), ("pack-top3", 3), ("bit+copy", 3)] {
@@ -615,8 +617,8 @@ fn attacks() {
         fx.cheat(&a, &format!("{region} role {role} at {q}, + 1"), &[(q, Force::Add(K(1)))], true);
     }
 
-    // 6. A raw change of one cell (nothing recomputed), every role of the three regions' live rows: rejected, but at a
-    // Χ row's role 7 (a forward no formula reads, a self-loop: free, and changing nothing else).
+    // 6. A raw change of one cell (nothing recomputed), every role of the three regions' live rows: rejected (π2v8: a
+    // Χ row's role 7 too, ι's cell).
     let mut free = 0;
     for (region, row_role) in [("keccak8/theta", 5usize), ("keccak8/chi", 0), ("keccak8/d", 0)] {
         let rows: Vec<usize> = slots(region, row_role).iter().map(|q| q / W).collect();
@@ -628,13 +630,12 @@ fn attacks() {
                 let mut w = honest.clone();
                 w[q] = w[q] + K(1 + k);
                 let result = c.check(&w, &fx.built.public);
+                // π2v8: a Χ row's role 7 is ι's cell (read by role 0), no longer a free self-loop.
                 if region == "keccak8/chi" && role == 7 {
-                    assert!(matches!(a.formula(q), Formula::Forward) && c.sigma[q] as usize == q);
-                    let r = c.row_regions()[q / W] as usize;
-                    assert!(c.regions[r].roles.iter().all(|f| !f.reads().contains(&7)), "no formula reads a Χ row's role 7");
-                    assert_eq!(result, Ok(()));
+                    assert!(matches!(a.formula(q), Formula::Forward) && c.sigma[q] as usize != q);
                     free += 1;
-                } else {
+                }
+                {
                     assert!(result.is_err(), "{region} role {role} at {q}: a raw change is not caught");
                     if k == 0 {
                         let holds = fx.piop.claims(&w, &fx.built.public);
@@ -644,7 +645,7 @@ fn attacks() {
             }
         }
     }
-    println!("raw changes of one cell: rejected at every role, but the Χ rows' role 7 ({free} tried), free and unread");
+    println!("raw changes of one cell: rejected at every role, the Χ rows' role 7 (ι's cell, {free} tried) included");
 
     // 7. A non-bit at a message bit's self-loop: rejected at its own loop.
     let bit_loops = |region: &str| -> Vec<usize> { (0..n).filter(|&q| a.kind[q] == 2 && a.region(q) == region).collect() };

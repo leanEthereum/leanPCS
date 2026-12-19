@@ -50,6 +50,9 @@ fn expr(poly: &spec::Poly) -> Formula {
         f.products
             .push((Coeff::k(k.0), Lin::cell(a as usize), Lin::cell(b as usize)));
     }
+    if poly.constant != leanvm_statement::field::K(0) {
+        f.lin.constant = Some(Coeff::k(poly.constant.0));
+    }
     f
 }
 

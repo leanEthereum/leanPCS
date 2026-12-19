@@ -8,7 +8,9 @@
 //! virtual pushes).
 //!
 //! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ`; `Q`'s
-//! commitment, then `t`; the row's `2^r` fold values `a_k`, `σ(t)` and `κ(t)`, then `ρ`. The copy argument is linear:
+//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (π2v8, `docs/night/rgas2.md`: the
+//! setup commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's own sum
+//! `κ(t) = w_m Σ_i κ_i / (t + ω_i)`, a pair of one position each). The copy argument is linear:
 //! on `V_m`, `h = w / (α + x) + (P_v + κ) / (α + σ)` (`P_v` every position's push: its pair's formula of its row, a
 //! port's fingerprint at a hole, its own pull at a forward), and `Σ_V h = c(α) = Σ_J F_J / (α + τ_J)` over the ports of
 //! nonzero value. At `t` the verifier computes, as fractions with one inversion at the end:
@@ -33,8 +35,8 @@
 //!    and the digits' inverses down from `1/w_m`: `1/w_l = (1 + w_l) / w_{l+1}`;
 //!
 //! and leaves three claims, each a point of a commitment's whole stack (its coordinates past the table's zero:
-//! [`stack_vars`]): `W` at `(ρ, ρ², …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, value `Σ_k eq(ρ⃗, k) a_k`; the setup (its halves
-//! `κ` and `κ + σ`) at `(w_0, …, w_{m-1}, ρ)`, value `κ(t) + ρ σ(t)`; `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`,
+//! [`stack_vars`]): `W` at `(ρ, ρ², …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, value `Σ_k eq(ρ⃗, k) a_k`; the setup (`σ`) at
+//! `(w_0, …, w_{m-1})`, value `σ(t)`; `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`,
 //! `u_l = w_l / (1 + w_l)`, the identity's value.
 
 use leanvm_statement::VerifierError;
@@ -46,9 +48,10 @@ use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
-/// The transcript's 16-byte name: π2v7's PIOP (`docs/night/rlcvp.md`), on the circuit's rows (D8t's rows of 8,
-/// `docs/night/rd8t.md`; the IV binds the circuit's digest).
-pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v7";
+/// The transcript's 16-byte name: π2v8's PIOP (π2v7's, `docs/night/rlcvp.md`, with the setup `σ` alone and `κ` the
+/// verifier's: `docs/night/rgas2.md`), on the circuit's rows (D8t's rows of 8, `docs/night/rd8t.md`; the IV binds the
+/// circuit's digest).
+pub const NAME: [u8; 16] = *b"leanvm-rec-pi2v8";
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words).
 pub const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
@@ -60,14 +63,14 @@ pub const MIN_CERTIFIED_STACK: usize = 24;
 pub const CERTIFIED_FROM: usize = 20;
 
 /// The variables of π2's three committed stacks at `2^log_n` positions: `W` (its `2^m` words), `Q` (sixteen slots of
-/// `2^m`, [`QUOTIENT_SLOTS`]) and the setup (`κ` then `κ + σ`: `2^(m+1)` words), each at least the smallest stack.
+/// `2^m`, [`QUOTIENT_SLOTS`]) and the setup (`σ`: `2^m` words), each at least the smallest stack.
 pub fn stack_vars(log_n: usize) -> [usize; 3] {
     let least = if log_n >= CERTIFIED_FROM {
         MIN_CERTIFIED_STACK
     } else {
         MIN_LOG_STACK
     };
-    [log_n.max(least), (log_n + 4).max(least), (log_n + 1).max(least)]
+    [log_n.max(least), (log_n + 4).max(least), log_n.max(least)]
 }
 
 /// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 limb` (`docs/night/rlcvp.md` §2). For limbs 0, 1, 2:
@@ -131,6 +134,9 @@ pub struct Spec {
     /// The ports of nonzero value (in the order of the circuit's public terms): the public side's terms. The ports of
     /// value zero (π1's zero checks and their padding) are in none: their pushes must be zero.
     pub port_terms: Vec<PortTerm>,
+    /// The setup's constants `κ_i ≠ 0` (π2v8: public, not committed; none in D8t's circuits, whose constants are the
+    /// `one` region's formulas), each the pair of its one position: `κ(t) = w_m Σ_i κ_i / (t + ω_i)`.
+    pub kappa: Vec<(SpecPair, F64)>,
     /// The circuit's public terms (ports), all of them.
     pub ports: usize,
     pub max_gamma: usize,
@@ -205,14 +211,37 @@ impl Spec {
             c: normalised_constants(&e),
             reads: circuit.reads.clone(),
             port_terms,
+            kappa: circuit
+                .kappa
+                .iter()
+                .enumerate()
+                .filter(|&(_, &k)| k != F64::ZERO)
+                .map(|(i, &k)| {
+                    let pair = super::circuit::Pair {
+                        first_row: i >> r,
+                        log_rows: 0,
+                        role: i & ((1 << r) - 1),
+                        formula: 0,
+                        pulls: true,
+                    };
+                    let (z, norm) = pair_constants(&pair, r, &e);
+                    (
+                        SpecPair {
+                            log_rows: 0,
+                            z: z * norm.inv(),
+                        },
+                        k,
+                    )
+                })
+                .collect(),
             ports: circuit.public.len(),
             max_gamma: circuit.max_gamma(),
         }
     }
 
-    /// Scalars the proof sends after the roots: the `2^r` fold values, `σ(t)` and `κ(t)`.
+    /// Scalars the proof sends after the roots: the `2^r` fold values and `σ(t)`.
     pub fn values(&self) -> usize {
-        (1 << self.log_row) + 2
+        (1 << self.log_row) + 1
     }
 
     /// The largest block size.
@@ -235,7 +264,7 @@ pub struct Reduced<S> {
     pub witness: (Vec<S>, S),
     /// `Q`'s identity, which also gives `Σ_V h = c(α)` (`docs/night/rlcvp.md` §3).
     pub quotient: (Vec<S>, S),
-    /// The setup's `κ(t) + ρ σ(t)`.
+    /// The setup's `σ(t)`.
     pub setup: (Vec<S>, S),
 }
 
@@ -244,7 +273,7 @@ pub struct Reduced<S> {
 pub enum Pi2Stack {
     /// `W`, the witness.
     Witness,
-    /// The setup (`κ`, `κ + σ`): its commitment is the contract's constant.
+    /// The setup (`σ`): its commitment is the contract's constant.
     Setup,
     /// `Q`, the quotient.
     Quotient,
@@ -378,7 +407,6 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let t = channel.sample();
     let a = channel.next_scalars(1 << r)?;
     let sigma_t = channel.next_scalar()?;
-    let kappa_t = channel.next_scalar()?;
     let rho = channel.sample();
 
     let w = {
@@ -474,6 +502,14 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
                 _ => (Some(term), Some(denominator)),
             };
         }
+        // `κ(t)`, as the pushes' share of one-position pairs: `κ_i / (t + ω_i)` (`Ẑ_0(t) = t`), `w_m` factored out.
+        for &(pair, k) in &spec.kappa {
+            let (value, denominator) = (base::<S>(k), zt[0] + base::<S>(pair.z));
+            acc = match acc {
+                (Some(a), Some(b)) => (Some(a * denominator + b * value), Some(b * denominator)),
+                _ => (Some(value), Some(denominator)),
+            };
+        }
         (acc.0.unwrap_or(S::zero()), acc.1.unwrap_or(one))
     };
 
@@ -493,7 +529,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let tz = t * z;
     let y1 = c_h + tz;
     let y2 = c_h + tz * z;
-    let num1 = z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + (v0 + kappa_t) * a_t) + z * num * a_t);
+    let num1 = z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t);
     // One inversion: of `w_m`, `Y_1`, `Y_2`, `B`, `C_d` and `c_h` (nonzero: `1 + z_0`, `1 + z_1` are not zero, so the
     // claim binds `H(t)`).
     let p1 = z * y1;
@@ -548,8 +584,8 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         fold.truncate(half);
     }
     let witness_point = padded([&rhos[..], &w[r..m]].concat(), wv);
-    // The setup's halves `κ`, `κ + σ`: at the last coordinate `ρ`, `κ(t) + ρ σ(t)`.
-    let setup_point = padded([&w[..m], &[rho]].concat(), sv);
+    // The setup, `σ`: at `t`'s digits, `σ(t)`.
+    let setup_point = padded(w[..m].to_vec(), sv);
     let pair_points = public.iter().map(|&x| leanvm_statement::transcript::pair_point(x)).collect();
     Ok(Reduced {
         pair_points,
@@ -558,7 +594,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         oods: [witness_ood, quotient_ood],
         witness: (witness_point, fold[0]),
         quotient: (quotient_point, quotient_value),
-        setup: (setup_point, kappa_t + rho * sigma_t),
+        setup: (setup_point, sigma_t),
     })
 }
 
