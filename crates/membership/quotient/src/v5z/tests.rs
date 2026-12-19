@@ -713,7 +713,7 @@ fn completeness_on_membership() {
         ),
         "the index commitment"
     );
-    assert_eq!(hex(&super::verifier::digest(&proved.proof, &openings)), "98b74893f6992eabfc459c019a6cd629846041eb1d08421c90c2ab66e94bd5c9", "the proof");
+    assert_eq!(hex(&super::verifier::digest(&proved.proof, &openings)), "00038e87ebdd2596c5a4592bdf7b384a06d173a1a4d03cc1099e186abee51722", "the proof (the pruned masks, docs/night/mmask.md)");
     assert_eq!(
         verify_openings(
             half.log_rows,
