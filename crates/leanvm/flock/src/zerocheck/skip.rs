@@ -7,8 +7,9 @@
 // Without AVX-512 and GFNI (aarch64), level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products'
 // tables); with AVX2 and GFNI, round 1 at a skip of 3 is `round1_rows` (GFNI on 256-bit registers, `avx2_rows`) and
 // level 0 `bit_round_pair_bytes`' `bytes_gfni_avx2`. `a` and `b` may be made from `c` where each pass reads them
-// (`PackedWitness::derived`, `prove_skip_bits`, `round1_bits`).
-// Imports changed for crate `flock` on leanVM 5b22238c's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
+// (`PackedWitness::derived`, `prove_skip_bits`, `round1_bits`). Round 1 skips the tasks of copied blocks
+// (`multilinear::Dedup`).
+// Imports changed for crate `flock` on leanVM 10e6fd15's `primitives`: `F8`, φ₈, the φ₈ Lagrange weights, the
 // GF(2^8) NTT and the transcript are this crate's modules (src/lib.rs).
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0. MIT OR Apache-2.0; see AGENTS.md.
 //! The zerocheck with a univariate skip of `k` variables, `3 ≤ k ≤ 6`: leanVM's protocol with `k` for its fixed 6
@@ -575,10 +576,15 @@ pub fn round1_bytes(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F
         unsafe { _mm512_loadu_si512(bytes.as_ptr().cast()) }
     });
     let zero = || ([F192::ZERO; ELL], [F192::ZERO; ELL]);
+    // Copied blocks' tasks weigh 0 and are skipped (`multilinear::Dedup`).
+    let hi_w = bits.task_weights(&eq.hi, lo_size * block);
     let (ab, c_s_part) = parallel::fold_reduce(
         1usize << eq.n_hi,
         zero,
         |acc, x_hi| {
+            if hi_w[x_hi] == F192::ZERO {
+                return;
+            }
             // An `x`'s sixteen products by its eq value, four at a time, summed unreduced.
             let mut part = [primitives::field::F192Unreduced::ZERO; 2 * ELL];
             let mut rows = [[0u8; 16]; 64];
@@ -634,7 +640,7 @@ pub fn round1_bytes(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F
                 }
             }
             });
-            let e = eq.hi[x_hi];
+            let e = hi_w[x_hi];
             for lane in 0..ELL {
                 acc.0[lane] += e * part[lane].reduce();
                 acc.1[lane] += e * part[ELL + lane].reduce();
@@ -702,10 +708,15 @@ fn round1_rows(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F192> 
     let block = GROUPS;
     assert_eq!(bits.len(), (lo_size << eq.n_hi) * block);
     let zero = || ([F192::ZERO; ELL], [F192::ZERO; ELL]);
+    // Copied blocks' tasks weigh 0 and are skipped (`multilinear::Dedup`).
+    let hi_w = bits.task_weights(&eq.hi, lo_size * block);
     let (ab, c_s_part) = parallel::fold_reduce(
         1usize << eq.n_hi,
         zero,
         |acc, x_hi| {
+            if hi_w[x_hi] == F192::ZERO {
+                return;
+            }
             let mut part = [primitives::field::F192Unreduced::ZERO; 2 * ELL];
             let mut rows = [[0u8; 16]; 64];
             let mut folded = [F192::ZERO; super::bit_fold::BLOCK];
@@ -741,7 +752,7 @@ fn round1_rows(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F192> 
                 }
             }
             });
-            let e = eq.hi[x_hi];
+            let e = hi_w[x_hi];
             for lane in 0..ELL {
                 acc.0[lane] += e * part[lane].reduce();
                 acc.1[lane] += e * part[ELL + lane].reduce();
@@ -1218,6 +1229,38 @@ mod tests {
                 round1_generic(&a, &b, &c, m, MIN_SKIP, &r_rest),
                 "m = {m}"
             );
+        }
+    }
+
+    /// The zerocheck with copied blocks skipped ([`super::super::multilinear::Dedup`]) is the zerocheck without: the
+    /// same claim, so the same transcript, at skips 3, 4 and 6, on 64 Keccak-f blocks of 18 inputs: 8 distinct, then
+    /// those 8 again (a round-1 task of copies), two more, the rest the generator's padding (this repository's
+    /// addition).
+    #[test]
+    fn copied_blocks_skipped_give_the_same_zerocheck() {
+        use crate::keccak::{K_LOG, LANES, USEFUL_BITS, block_dedup, derive_ab, generate_witness_z};
+        use crate::transcript::test_transcript;
+        let distinct: Vec<[u64; LANES]> = (0..10u64)
+            .map(|i| std::array::from_fn(|l| (i + 3).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (l as u64) << 11))
+            .collect();
+        let inputs: Vec<[u64; LANES]> = (0..8).chain(0..8).chain([8, 9]).map(|i| distinct[i]).collect();
+        let n_blocks_log = 6;
+        let z = generate_witness_z(&inputs, n_blocks_log);
+        let m = K_LOG + n_blocks_log;
+        let dedup = block_dedup(&z);
+        assert_eq!(dedup.copies(), 8 + (64 - 18 - 1));
+        let padding = PaddingSpec {
+            k_log: K_LOG,
+            useful_bits_per_block: USEFUL_BITS,
+        };
+        let bytes = crate::witness::packed_bytes(&z);
+        for k in [3, 4, 6] {
+            for eq in [EqPoint::Sampled, EqPoint::Squares] {
+                let bits = PackedWitness::derived(bytes, derive_ab);
+                let plain = prove_skip_bits(bits, m, k, eq, &padding, &mut test_transcript());
+                let skipped = prove_skip_bits(bits.with_dedup(&dedup), m, k, eq, &padding, &mut test_transcript());
+                assert_eq!(plain, skipped, "skip {k}, {eq:?}");
+            }
         }
     }
 }

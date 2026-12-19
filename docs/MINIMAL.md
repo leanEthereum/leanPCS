@@ -11,6 +11,49 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
 
 ## 0. Done (2026-12-18 and 19)
 
+- **leanVM at `10e6fd15`** (2026-12-19, night `lvmsync`; `lean-pcs-zk-for-free` with lane shapes, commit options,
+  `Committed::words`, `open_claim` and shared openings): every leanVM dependency bumped from `5b22238c`; the one API
+  change we meet is `ProverState::grind`, now `Result` (a nonce below `GRIND_TRIES = 2^25`), unwrapped in
+  `whir::transcript` (our windows are at most 17 bits). The same proofs (every pin).
+- **`lean_pcs_prover` at `10e6fd15` for every commitment and opening, measured again** (2026-12-19, night `lvmsync`;
+  the port is the local branch `lvmsync-port`, commit `ba1a0263`, on top of the bump): `pcs_claim` commits by
+  `commit_leading_with` (zero lanes told as `LaneShape::Zero`, `keep_codeword` as before), opens by `open_claim`
+  (borrowed: the index, π1's `F`, π2's setup and fast-mode `Q`, whose words go back to the spare by `into_words`)
+  or `open` of an owned commitment (`W`, `T`, π1's `C1` and `C2`, π2's `W` and low-memory `Q`); the commitment holds
+  the words (π1's stacks read theirs from it). Every pin passes (h4: `proofs_are_pinned`, the real `2^22`
+  `completeness_on_membership`, the bench's digest `f3b7ec87…`, `pi2_real`, the pipeline's four prints in both
+  modes). **As fast or faster, but heavier: `crates/whir` stays.** Interleaved runs, base `rec-opt` (`3ada4189`)
+  against the port, medians (3 runs; h3's pipeline in the port's default mode 2, a duplicate run cut short):
+
+  | | h2 AVX2: base → port | h3 AVX-512: base → port |
+  |---|---|---|
+  | membership prover | 2.080 → 2.068 s (reduction 1.199 → 1.199, openings 0.864 → 0.854) | 1.074 → 1.030 s (0.600 → 0.601, 0.463 → 0.419) |
+  | membership peak | **2.39 → 4.42 GiB** | **2.38 → 4.41 GiB** |
+  | pipeline, low memory (default) | 4.060 → 3.955 s (π2 1.336 → 1.273, its openings 0.741 → 0.694) | 2.172 → 2.056 s |
+  | its max RSS | **4.01 → 4.76 GB** | **4.00 → 4.76 GB** |
+  | pipeline, fast | 3.681 → 3.601 s | 1.956 → 1.880 s |
+  | its max RSS | 11.0 → 10.3 GB | 10.8 → 10.1 GB |
+
+  Where the memory goes (h4, `examples/v5z_memory`, resident set): `T`'s opening commits its level-1 codeword whole
+  (2.25 → 3.75 GiB at that `Commit`; ours encodes its opened rows again above a size, `set_lean_ligero_bytes`), `T`'s
+  commitment encodes half its cosets at once with its 7 short-masked partner lanes dense (2.11 → 3.42 GiB; ours: a
+  part of a replica, the short lanes compact, 2.27), and `W`'s words (0.5 GiB) stay in its commitment through the
+  reduction (ours makes them again for the opening). In the pipeline, π2's `Q`: its level-1 codeword kept at its
+  opening (ours: not above 512 MiB, −0.6 GB) and its commitment not in parts (ours: 2 parts). The leanVM changes that
+  would close these gaps, each small:
+  - **L13, deeper codewords not kept above a size**: `ligero_commit_ext` with `Keep::Nothing` when the codeword
+    exceeds a bound (a `set_low_memory`-like switch or an option of the opening), `LigeroWitness` keeping its message
+    `poly` (`2^mu` elements, 96 MiB for `T`) and its `open` rebuilding the queried rows from it, as L0's `rows` does.
+  - **L14, the commitment's encode in parts**: `CommitOptions { parts }`, without a kept codeword each coset's first
+    sweep run `parts` times over a `1/parts` buffer (ours: `encode_two_sweep_compact_in_parts`).
+  - **L15, run-shaped sparse lanes**: `LaneShape::Sparse` with a run, zero but at rows `r` with
+    `r mod 2^log_period < len` (`T`'s short-masked lanes: a run of `mask_run` words at each quarter's start), split off
+    as the one-word shapes are (ours: `AdditiveNttF64::compact_lanes`).
+  - **L16, words apart from the oracle**: `Committed::into_parts() -> (oracle, Vec<F64>)` and an opening of the oracle
+    with the words given again (owned or borrowed), so that `W`'s words leave memory through the reduction, and a
+    caller that keeps its words (π2's setup, π1's stacks) need not move them in.
+  - **L17 (time)**: the commitment's out-of-domain answer from the lanes' projection on its point (one pass), kept in
+    `ood_projection`, instead of `mle_eval_par` at the commitment and the projection again at the first opening.
 - **leanVM at `5b22238c`** (2026-12-19; `lean-pcs-zk-for-free` with `main`'s one prover tree, L1 to L5 and
   `open_many`): `primitives`, `parallel`, `fiat_shamir_prover` from `crates/prover/*`, no Cargo renames; `whir`'s
   local SHAKE256-320 sponge (`src/sponge.rs`, about 680 lines) replaced by `keccak256`'s batched SHAKE256 from a state
