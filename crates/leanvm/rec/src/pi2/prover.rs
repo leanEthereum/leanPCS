@@ -696,7 +696,9 @@ fn quotient_on_extension(
     } else {
         1
     };
-    assert!(parts.is_power_of_two() && n >= parts * run);
+    assert!(parts.is_power_of_two(), "sub-cosets a power of two");
+    // A sub-coset holds whole chunks (small circuits: one sub-coset a coset).
+    let parts = parts.min(n / run).max(1);
     let lp = parts.trailing_zeros() as usize;
     let per = n / parts;
     for sub in 0..2 * parts {
