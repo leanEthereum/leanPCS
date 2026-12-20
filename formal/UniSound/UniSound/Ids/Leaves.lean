@@ -26,7 +26,7 @@ theorem formP_eval (f : Form) (cols : ℕ → Polynomial E) (row : ℕ → K) (�
     have hmc := hK mc (List.mem_cons_self ..)
     unfold formP formK at *
     rw [List.map_cons, List.sum_cons, Polynomial.eval_add, ih', List.map_cons, List.sum_cons, ofK_add]
-    congr 1
+    refine congrArg (· + _) ?_
     rcases mc with ⟨m, cf⟩
     rcases m with _ | ⟨i, _ | ⟨j, _ | ⟨_, _⟩⟩⟩
     · simp [hmc]

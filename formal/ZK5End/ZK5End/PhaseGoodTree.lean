@@ -400,10 +400,9 @@ theorem prEvent_cons_le {τ : Type} (X : ProbComp τ) (Y : ProbComp (List τ)) (
           obtain ⟨xs, -, rfl⟩ := hl
           exact ha h.1
       rw [h0, mul_zero]
-  calc ∑' a, Pr{let z ← X}[z = a] * Pr{let l ← (do let xs ← Y; pure (a :: xs))}[l.headD a₀ = a₀ ∧ P l.tail]
-      ≤ ∑' a, if a = a₀ then Pr{let z ← X}[z = a₀] * q else 0 := ENNReal.tsum_le_tsum h
-    _ = Pr{let z ← X}[z = a₀] * q := tsum_ite_eq _ _
-    _ ≤ p * q := by gcongr
+  refine le_trans (ENNReal.tsum_le_tsum h) ?_
+  rw [tsum_ite_eq]
+  exact mul_le_mul' hX le_rfl
 
 /-- **The first four of `n + 4` uniform words** have mass at most `c64^4`. -/
 theorem prEvent_four_words (n : ℕ) (r : Digest) :

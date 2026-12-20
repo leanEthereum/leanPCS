@@ -111,7 +111,7 @@ theorem kap_eq (stmt : PcsQuotient.Statement) (s x : E) (hp : ∀ k < 11, s + of
       ofK (pinWeights5.getD i 0) := fun i => by
     have hi : (i : ℕ) < 11 := by have := i.isLt; unfold V5zCore.Kc5.pinCount at this; exact this
     rw [ofK_pinWeights5 hi, Lagrange.nodalWeight, prod_inv_distrib]
-    congr 1
+    refine congrArg (·⁻¹) ?_
     refine Finset.prod_bij (fun j _ => (j : ℕ)) ?_ ?_ ?_ ?_
     · intro j hj
       have hj11 : (j : ℕ) < 11 := by have := j.isLt; unfold V5zCore.Kc5.pinCount at this; exact this

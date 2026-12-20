@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-N; `docs/membership/V5Z_HIDING.md` §4, "The `c`-words").
 import Zk5Reveal.Recip
+import Zk5Reveal.Uniform
 
 /-!
 # The bad set of `x`-words and its size (v5c)
@@ -218,10 +219,10 @@ open scoped ENNReal in
 /-- **`Pr[x ∈ Bad t] ≤ |K|^17 / |K|^N`** over a uniform `x`. -/
 theorem prob_bad_le [CharP K 2] (t : ι → K) (ht : Function.Injective fun i ↦ S (t i))
     (hN : 6 ≤ Fintype.card ι) :
-    (PMF.uniformOfFintype (ι → K)).toOuterMeasure (Bad t) ≤
+    (PMF.uniformFintype (ι → K)).toOuterMeasure (Bad t) ≤
       (Fintype.card K : ℝ≥0∞) ^ 17 / (Fintype.card K : ℝ≥0∞) ^ Fintype.card ι := by
   classical
-  rw [PMF.toOuterMeasure_uniformOfFintype_apply, Fintype.card_fun]
+  rw [PMF.toOuterMeasure_uniformFintype_apply, Fintype.card_fun]
   push_cast
   gcongr
   exact_mod_cast card_bad_le t ht hN

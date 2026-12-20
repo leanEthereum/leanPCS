@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- New here (v5z, `docs/LEAN_V5Z_PLAN.md` WP-N; `docs/membership/V5Z_HIDING.md` §1, §2).
 import Zk5Reveal.Lagrange
+import Zk5Reveal.Uniform
 
 /-!
 # The theorem on tables: the witness's columns over the half-domain
@@ -138,12 +139,12 @@ and for every `s ∉ K`, every weights `L` with `LagrangeAt L κ s t`, every `x 
 `u₀, v₀`, the revealed `(ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))` is exactly uniform on `E³` over the `c`- and `e`-words. -/
 theorem revealedUniform5_table {D : Finset K} {t : ι → K} (ht : Distinct t) (hD : ∀ i, t i ∈ D ∧ t i + 1 ∈ D)
     (hN : 6 ≤ Fintype.card ι) :
-    (PMF.uniformOfFintype (ι → K)).toOuterMeasure (Bad t) ≤
+    (PMF.uniformFintype (ι → K)).toOuterMeasure (Bad t) ≤
         (Fintype.card K : ENNReal) ^ 17 / (Fintype.card K : ENNReal) ^ Fintype.card ι ∧
       ∀ s : E, s ∉ Set.range (algebraMap K E) → ∀ (L : K → E → E) (κ : E), LagrangeAt L κ s t →
         ∀ x ∉ Bad t, ∀ u₀ v₀ : K → K,
           PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealedTable L D s t u₀ v₀ x ce.1 ce.2)
-              (PMF.uniformOfFintype _) = PMF.uniformOfFintype (E × E × E) := by
+              (PMF.uniformFintype _) = PMF.uniformFintype (E × E × E) := by
   have : CharP K 2 := charP_K E
   obtain ⟨hbad, hunif⟩ := revealedUniform5 (E := E) t (S_injective ht) hN
   refine ⟨hbad, fun s hs L κ hL x hx u₀ v₀ ↦ ?_⟩
@@ -154,11 +155,11 @@ theorem revealedUniform5_table {D : Finset K} {t : ι → K} (ht : Distinct t) (
 weights is left. -/
 theorem revealedUniform5_lagrange {D : Finset K} (hDadd : AddClosed D) (h1 : (1 : K) ∈ D) {t : ι → K}
     (ht : Distinct t) (htD : ∀ i, t i ∈ D) (hN : 6 ≤ Fintype.card ι) :
-    (PMF.uniformOfFintype (ι → K)).toOuterMeasure (Bad t) ≤
+    (PMF.uniformFintype (ι → K)).toOuterMeasure (Bad t) ≤
         (Fintype.card K : ENNReal) ^ 17 / (Fintype.card K : ENNReal) ^ Fintype.card ι ∧
       ∀ s : E, s ∉ Set.range (algebraMap K E) → ∀ x ∉ Bad t, ∀ u₀ v₀ : K → K,
           PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealedTable (lagrangeW D) D s t u₀ v₀ x ce.1 ce.2)
-              (PMF.uniformOfFintype _) = PMF.uniformOfFintype (E × E × E) := by
+              (PMF.uniformFintype _) = PMF.uniformFintype (E × E × E) := by
   have : CharP K 2 := charP_K E
   obtain ⟨hbad, hunif⟩ := revealedUniform5_table (E := E) ht (fun i ↦ ⟨htD i, hDadd.add _ (htD i) _ h1⟩) hN
   exact ⟨hbad, fun s hs x hx u₀ v₀ ↦
