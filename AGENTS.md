@@ -243,7 +243,13 @@ parentheses), same flags, `taskset -c 0-7`, idle hosts under their locks, memory
   248), PIOP execution 12,077 in the pure context (no `SLOAD`: the circuit's commitment in the code), the frame's
   `limits.execution` 14,677 (with `COLD_ACCOUNT_ACCESS`), standard 25,469, floor **29,704** = 64 · 386 + 5,000 (paid);
   no constructor arguments. The prover is unchanged (the label 98 bytes instead of 64).
-- Membership verifier: openings 421.8 / 386.4 / 476.4 KiB (the bench's pinned proof) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
+- **leanPCS's WHIR shape** (2026-12-20, [`crates/upstream/README.md`](crates/upstream/README.md)): after level 0 the
+  domain shrinks by 4 bits instead of 3, and later levels fold 5 variables instead of 4 (level 0 unchanged; leanVM's
+  own WHIR unchanged). Membership prover on h5, 8 threads (`taskset -c 0-7`), medians of 5 interleaved: 1.068 to
+  **0.936 s** (openings 0.437 to 0.304 s, the reduction unchanged), peak memory unchanged; the h2 and h3 rows above
+  predate it. Proofs and gas unchanged; the openings grow 11.8%.
+- Membership verifier: openings 470.8 / 434.2 / 531.7 KiB (the bench's pinned proof; 421.8 / 386.4 / 476.4 KiB before
+  leanPCS's shape of 2026-12-20) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:
   `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md),
   "v5c on leanPCS"); v5z's and the superseded protocols' figures: [`docs/HISTORY.md`](docs/HISTORY.md).
@@ -373,7 +379,8 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   `propext`, `Classical.choice`, `Quot.sound`): `LeanPcs.theorems_hold`, leanPCS's extraction (binding), completeness,
   zero-knowledge-layout completeness and zero knowledge, for leanVM's extractor and simulator, with the explanation
   [`docs/leanpcs/zk_for_free.tex`](docs/leanpcs/zk_for_free.tex). It states leanPCS itself, not this repository's two
-  lines on top of it (their Lean is still on the previous PCS).
+  lines on top of it (their Lean is still on the previous PCS), and at leanVM's ladder: since 2026-12-20 the Rust's
+  leanPCS has its own WHIR shape, which `formal/LeanPcs` does not state yet (its README).
 - **Argued and tested (current code)**: v5c's soundness and zero knowledge ([`docs/night/mgas.md`](docs/night/mgas.md)
   §2: the conic's binding, the pole condition (P5z) with v5c's owners asserted by `Index::new`, the revealed values'
   rank 9 at full size, `tests/v5z_hiding.rs`), the pruned masks' constructions and tests

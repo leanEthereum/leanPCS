@@ -135,7 +135,7 @@ fn main() {
     assert_eq!(hex(&stream_digest[..8]), "85e92d224768f48d", "the reference proof's stream");
     assert_eq!(
         hex(&digest(&proof, &openings)),
-        "de670f35e52f4ddd433f19dcd61eb64a400ddf3eb8d16d5d2b49e26b54bd0420",
+        "5e58f481638722bd6a8016aab21214f21b16da1370a572383575ce66b671d47a",
         "the reference proof with its openings"
     );
     println!(

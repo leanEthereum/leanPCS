@@ -21,5 +21,16 @@ upstream is listed below.
 ## Changes against upstream
 
 - `formal/`: the three Lean files of leanVM's `formal/` that tests read (`Spec/Prover/Run.lean`,
-  `Spec/Schemes/LeanPcsVerifier.lean`, `Spec/Verifier/Parameters.lean`), copied unchanged; the three paths to them
-  (`fiat_shamir_prover`'s `src/lib.rs`, `lean_pcs_verifier`'s and `verifier`'s `tests/whir_table/main.rs`) point here.
+  `Spec/Schemes/LeanPcsVerifier.lean`, `Spec/Verifier/Parameters.lean`), copied unchanged but for leanPCS's tables
+  below; the three paths to them (`fiat_shamir_prover`'s `src/lib.rs`, `lean_pcs_verifier`'s and `verifier`'s
+  `tests/whir_table/main.rs`) point here.
+- **leanPCS's WHIR shape** (2026-12-20): after level 0 the domain shrinks by 4 bits instead of 3 (level 1 at rate
+  1/8 instead of 1/16), and every later level folds 5 variables instead of 4; level 0 is leanVM's (64 lanes, rate
+  1/2). `verifier`'s `whir.rs` gains `Ladder` and `WhirConfig::with_ladder` (`WhirConfig::new` is `with_ladder` on
+  `LEANVM_LADDER`, its constants: leanVM's own WHIR and table are unchanged); `lean_pcs_verifier`'s `LADDER` is
+  leanPCS's, which `config` and the `whir_table` search read; `WHIR_QUERIES` and `WHIR_FOLD_GRINDING` are the
+  search's output at that shape, as are `Spec/Schemes/LeanPcsVerifier.lean`'s `queryTable` and `foldGrindingTable`
+  (whose `ladder` is still upstream's: `formal/LeanPcs` states the previous shape until it is ported);
+  `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments and claims unchanged). It makes the
+  membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s, modelled) for about 2% more Keccak-f
+  to verify the openings in leanVM.

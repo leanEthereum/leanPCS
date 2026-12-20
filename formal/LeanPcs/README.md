@@ -30,6 +30,11 @@ signature proofs, the CLI executables, the tests) is vendored.
 - `lake-manifest.json` of `Proofs/lean_vm` is as `lake update` rewrote it (the order of two path packages).
 - No proof is changed. Everything this is not about is absent as whole modules.
 
+**Stale since 2026-12-20**: this states leanPCS at leanVM's ladder (after level 0 the domain shrinks by 3 bits, later
+levels fold 4 variables). The Rust's leanPCS has its own ladder since then (4 bits, folds of 5,
+`crates/upstream/README.md`), so these theorems are about the previous shape until the port: `LeanPcs.ladder` on
+leanPCS's ladder, `LadderFacts` (two to six levels, later folds of 5), and `pcsCertTable` regenerated.
+
 ## Build
 
 On the Lean build host, in `/root/pcs-quotient-fv/` (Lean `v4.36.0`, Mathlib `v4.36.0`; the dependencies are cloned by Lake):
