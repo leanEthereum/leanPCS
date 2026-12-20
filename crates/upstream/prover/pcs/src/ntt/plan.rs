@@ -19,6 +19,9 @@ pub(crate) struct Plan {
     pub(super) deep_start: usize,
     /// Most layers one gathered pass runs: what the L2 budget holds.
     pub(super) max_g: usize,
+    /// Leading words of every row that are zero, those of a lane-major message's padding lanes: the sweeps may leave
+    /// them out. [Added here.]
+    pub(super) pad: usize,
 }
 
 impl Plan {
@@ -31,7 +34,25 @@ impl Plan {
             start,
             deep_start,
             max_g: fit(L2_WORDS, num_ntts),
+            pad: 0,
         }
+    }
+
+    /// The plan with `pad` leading zero words a row. [Added here.]
+    pub(super) fn with_pad(self, pad: usize) -> Self {
+        assert!(pad < self.num_ntts, "a row holds a lane");
+        Self { pad, ..self }
+    }
+
+    /// The zero words of a row of the buffer, as a mask of its first 64 words. [Added here.]
+    pub(super) fn zero_words(&self) -> u64 {
+        low_bits(self.pad)
+    }
+
+    /// The zero words of a stage row of the lanes `8 * octet..8 * octet + 8` of [`BATCH`](super::stage::BATCH)
+    /// residues, word `8 * s + k` lane `8 * octet + k` of residue `s`. [Added here.]
+    pub(super) fn zero_stage_words(&self, octet: usize) -> u64 {
+        low_bits(self.pad.saturating_sub(8 * octet).min(8)) * 0x0101_0101_0101_0101
     }
 
     /// Whether the first gathered pass can read a lane-major message itself: it has a layer to run, whole cache
@@ -103,6 +124,11 @@ impl Plan {
     pub fn words(&self) -> usize {
         self.num_ntts << self.log_d
     }
+}
+
+/// The mask of the lowest `n` of 64 bits.
+fn low_bits(n: usize) -> u64 {
+    if n >= 64 { u64::MAX } else { (1u64 << n) - 1 }
 }
 
 /// How many rows, as a log, a cache budget of `words` holds.

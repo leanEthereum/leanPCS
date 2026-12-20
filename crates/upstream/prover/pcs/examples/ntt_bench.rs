@@ -16,7 +16,11 @@ fn env(name: &str, default: usize) -> usize {
 }
 
 fn main() {
-    let (log_rows, log_inv_rate, repeat) = (env("NTT_LOG_ROWS", 18), env("NTT_LOG_INV_RATE", 1), env("NTT_REPEAT", 5));
+    let (log_rows, log_inv_rate, repeat) = (
+        env("NTT_LOG_ROWS", 18),
+        env("NTT_LOG_INV_RATE", 1),
+        env("NTT_REPEAT", 5),
+    );
     let lanes = env("NTT_LANES", 64);
     let ntt = AdditiveNttF64::standard(log_rows + log_inv_rate);
     let msg_len = lanes << log_rows;
@@ -37,7 +41,9 @@ fn main() {
         ntt.encode_interleaved_in_place(&mut data, lanes, log_inv_rate);
         best = best.min(t.elapsed().as_secs_f64());
     }
-    let digest = data.iter().enumerate().fold(0u64, |h, (i, w)| (h ^ w.0.rotate_left(i as u32 % 64)).wrapping_mul(0x100_0000_01b3));
+    let digest = data.iter().enumerate().fold(0u64, |h, (i, w)| {
+        (h ^ w.0.rotate_left(i as u32 % 64)).wrapping_mul(0x100_0000_01b3)
+    });
     println!(
         "encode 2^{log_rows} x {lanes} rate 1/{}: best {:.2} ms, {:.0} Mword/s, digest {digest:016x}",
         1 << log_inv_rate,

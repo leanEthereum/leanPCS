@@ -75,3 +75,6 @@ x86 (h5, 5 interleaved runs): 1.068 to 1.066 s. Peak memory unchanged (2.5 GiB o
 
 Files: `crates/upstream/prover/pcs/src/ntt/openings.rs` (`Rebuild::run`; spans `Rebuild`, `Finish`),
 `ntt/stage.rs` (`Stage::pad`, `Stage::fill_narrow`), `whir.rs` (spans `Split rows`, `Merkle open`).
+
+**Merged (2026-12-20):** `Stage::fill_narrow` was replaced, at the merge with the encode work, by the encode's
+`run_layers_skipping`, which leaves the same padding words out (on aarch64; docs/mobile/encode.md).

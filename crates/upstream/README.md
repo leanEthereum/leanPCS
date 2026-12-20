@@ -62,11 +62,17 @@ upstream is listed below.
 - **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
   cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
   about 104 GB) proves, verifies, and rejects a wrong value.
-- `prover/pcs/src/ntt/openings.rs`, `ntt/stage.rs` (mobile-benchmark, `docs/mobile/openings.md`): `Rebuild::run` fills
-  and transforms the octet where the row's zero padding ends at the width of its lanes only (`Stage::fill_narrow`,
-  `Stage::pad`), not the padding's zero lanes; the same rows. Spans `Rebuild`, `Finish` (`ntt/openings.rs`),
-  `Split rows`, `Merkle open` (`whir.rs`) in level 0's opening.
+- `prover/pcs/src/whir.rs`, `ntt/openings.rs` (mobile-benchmark, `docs/mobile/openings.md`): spans `Rebuild`, `Finish`,
+  `Split rows`, `Merkle open` in level 0's opening. (The rebuild's padding lanes are skipped by the encode's
+  `run_layers_skipping`, below.)
 - `keccak256` (`src/lanes.rs`): on AArch64 the batched permutation runs three states, two in NEON and one in the
   integer registers (`Pair`): `Pair<Neon<false>, u64>` without SHA3, `Pair<Neon<true, 4>, u64>` with it (four of a
   row's χ lanes in `BIC`/`EOR` off `BCAX`); upstream runs two in NEON. A batch's remainder is hashed as one
   zero-extended group, not one state at a time. Same digests; [`docs/mobile/keccak.md`](../../docs/mobile/keccak.md).
+- `prover/pcs/src/ntt` (the commitments' encode on aarch64, `docs/mobile/encode.md`): the NEON product's reduction by
+  PMULL2 and a `TBL` lookup (`kernels.rs`, `reduce_pair_tbl`, the default `NTT_RED=tbl` off macOS); the leading zero
+  words of a lane-major message's rows (`Plan::pad`) left out of the NEON sweeps (`run_layers_skipping`, the sweeps'
+  `zero` mask); sweeps that fuse only layers whose blocks are all live when some rows are wanted (`layers.rs`,
+  `live_radix`, every target); on aarch64, a lane-major gathered pass's and a rebuild's tasks one octet of lanes of a
+  residue batch (`stage.rs`, `octet_tasks`), and software prefetch of their strided reads (`scratch.rs`, `prefetch`).
+  The same codewords.

@@ -105,7 +105,7 @@ impl AdditiveNttF64 {
         assert!(log_inv_rate >= 1, "a codeword has at least two cosets");
         assert!(parts.is_power_of_two(), "a power of two of parts");
         let log_d = log2_strict_usize(msg_rows) + log_inv_rate;
-        let plan = Plan::new(log_d, num_ntts, log_inv_rate);
+        let plan = Plan::new(log_d, num_ntts, log_inv_rate).with_pad(num_ntts - n_lanes);
         let by_halves = keep == Keep::Nothing && plan.rebuilds_from_lanes();
         if by_halves && parts > 1 {
             self.encode_in_parts(&plan, lanes, parts, on_rows);
@@ -258,7 +258,11 @@ impl AdditiveNttF64 {
         assert!(start <= log_d);
 
         // The plan reads the original message, before a lane-major one is transposed.
-        let plan = Plan::new(log_d, num_ntts, start);
+        let pad = match src {
+            Source::Lanes(lanes) => num_ntts - lanes.n_lanes,
+            _ => 0,
+        };
+        let plan = Plan::new(log_d, num_ntts, start).with_pad(pad);
 
         // Phase 1: gathered passes, each at most one L2 group of layers.
         //
