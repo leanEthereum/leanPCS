@@ -1,0 +1,73 @@
+name = "lean-vm"
+version = "0.1.0"
+defaultTargets = ["LeanVM"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
+
+# The statement: what an implementation computes (`Spec/`) and the security proved of it
+# (`Security/`), definitions and end statements only, knowledge soundness and completeness in the
+# random-permutation model among them (`Security/LeanVmSoundness.lean`, `Security/LeanVmCompleteness.lean`).
+[[require]]
+name = "spec"
+path = "../../Spec"
+
+[[require]]
+name = "security"
+path = "../../Security"
+
+# The proofs below leanVM's: the random-permutation model's indifferentiability and the ROM-to-RPM
+# transfers for Keccak-256, the fields' bridges, and the schemes' and LeanDA's facts.
+[[require]]
+name = "common"
+path = "../common"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+# Clean's last main commit on this toolchain before `ProverData` became a structure (f3abad7c);
+# from d7b65e4a its `Vector.get_eq_getElem` also clashes with Batteries' (imported through CompPoly).
+# Older Clean, before its bus API changed (0d764091, b4af9072), no longer builds on this Mathlib.
+[[require]]
+name = "Clean"
+git = "https://github.com/Verified-zkEVM/clean"
+rev = "b41c196b10cf0f389d2badf5e19e1435e78e6d98"
+
+# Root requirements take precedence over inherited manifests. Mathlib stays on the release
+# matching the toolchain.
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
+
+# Native probability carriers and the free monads used by Protocol oracle computations.
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
+
+[[lean_lib]]
+name = "LeanVM"
+globs = ["LeanVM.*"]

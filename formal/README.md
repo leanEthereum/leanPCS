@@ -59,6 +59,12 @@ names at `f96a7938` (`docs/HISTORY.md` maps them).
 Every end theorem below is sorry-free, without `native_decide`, on `propext`, `Classical.choice` and `Quot.sound` only
 (`#guard_msgs` in each library, `Evm5` and `V5z` included, rebuilt from scratch on h3 on 2026-12-18).
 
+## leanPCS (vendored from leanVM)
+
+[`formal/LeanPcs`](LeanPcs/README.md) holds leanVM `3f48028f`'s Lean statements and proofs of leanPCS (extraction,
+completeness, zero-knowledge completeness, zero knowledge: `LeanPcs.theorems_hold`), a separate Lake project on Lean
+`v4.36.0`, built on its own; its explanation is [`docs/leanpcs/zk_for_free.tex`](../docs/leanpcs/zk_for_free.tex).
+
 ## Provenance
 
 Toolchain and dependencies are leanerVM `mumbai`'s (commit `6175f1a0`; Lean `v4.34.1`, Mathlib `d13f23b7`, VCVio

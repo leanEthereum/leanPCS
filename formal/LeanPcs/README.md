@@ -1,0 +1,45 @@
+# formal/LeanPcs: leanPCS's Lean statements and proofs, from leanVM
+
+Vendored from leanVM (<https://github.com/leanEthereum/leanVM>) commit `3f48028f8570e86aedb7bb8178b95a481dcbdb70`
+(branch `lean-pcs-zk-for-free`, `formal/`), Copyright (c) 2026 leanEthereum, MIT OR Apache-2.0
+([`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)). The layout is leanVM's: `Spec/`, `Security/`,
+`Proofs/{common,fast,lean_vm}/`, each its own Lake package. Its explanation is
+[`docs/leanpcs/zk_for_free.tex`](../../docs/leanpcs/zk_for_free.tex).
+
+## What is here
+
+The import closure (within leanVM's `formal/`) of the modules that state and prove leanPCS's end theorems: 529 `.lean`
+files, 168,377 lines (`Spec` 29 files, `Security` 5, `Proofs/common` 34, `Proofs/fast` 4, `Proofs/lean_vm/LeanVM` 457,
+of them `LeanVM/Pcs/**` 162). Nothing else of leanVM's `formal/` (its own end theorems, the guest, the ELF and
+signature proofs, the CLI executables, the tests) is vendored.
+
+- **Statements**: `Security/LeanPcs.lean`: the structure `Security.LeanPcsTheorems extractor simulator`, with the four
+  fields `extraction` (the commitment binds the words the extractor reads), `completeness`, `zkCompleteness`
+  (the zero-knowledge layout's honest opening is made and accepted) and `zeroKnowledge` (commitment and opening
+  simulated from the data's size, the point and the claim's value).
+- **End theorem**: `LeanPcs.theorems_hold : Security.LeanPcsTheorems LeanPcs.pcsExtractor LeanPcs.Zk.zkSimulator`,
+  in `Proofs/lean_vm/LeanVM.lean`, from `LeanPcs.extraction_holds` (`LeanVM/Pcs/Sound/Main.lean`),
+  `LeanPcs.Complete.completeness_holds` (`Pcs/Complete/Theorem.lean`), `zkCompleteness_holds`
+  (`Pcs/Complete/ZkTheorem.lean`) and `LeanPcs.Zk.zeroKnowledge_holds` (`Pcs/Zk/Main.lean`). A `#guard_msgs` pins its
+  axioms to `propext`, `Classical.choice`, `Quot.sound`.
+
+## Changes against upstream
+
+- `Proofs/lean_vm/LeanVM.lean` keeps only `LeanPcs.theorems_hold` (upstream's also states leanVM's own end theorems).
+- `Proofs/lean_vm/lakefile.toml` drops the `Literals` and `Elaborators` libraries, the tests and every `lean_exe`.
+- `lake-manifest.json` of `Proofs/lean_vm` is as `lake update` rewrote it (the order of two path packages).
+- No proof is changed. Everything this is not about is absent as whole modules.
+
+## Build
+
+On the Lean build host, in `/root/pcs-quotient-fv/` (Lean `v4.36.0`, Mathlib `v4.36.0`; the dependencies are cloned by Lake):
+
+```sh
+cd formal/LeanPcs/Proofs/lean_vm
+lake update && lake exe cache get      # once
+LEAN_NUM_THREADS=8 systemd-run --scope -p MemoryMax=48G lake build LeanVM
+```
+
+Built on h3 (2026-12-20): 10,069 jobs, 1 min 32 s wall (8 min 50 s CPU, Mathlib from the cache), no error;
+`LeanPcs.theorems_hold` depends on `[propext, Classical.choice, Quot.sound]` only (`#guard_msgs` in the build).
+Not part of the other `formal/` builds, which use the previous toolchain (leanerVM `mumbai`, Lean `v4.34.1`).

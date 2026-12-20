@@ -369,6 +369,11 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   (`delta2Closed ≤ 2^-164`); **the recursion's completeness at the real deployment** (`RecCompose.Pi1K.recCompleteness_real`:
   the composed Lean prover rejected with probability at most δ1 + δh + 2^-164, under the evaluated checks and the two
   premises `Pi1CompletenessKeccak δ1`, `Pi1HazardKeccakHonest δh` about the honest π1-rec4 run at Keccak-f[1600]).
+- **leanPCS in Lean, vendored from leanVM `3f48028f`** ([`formal/LeanPcs`](formal/LeanPcs/README.md), built on h3, axioms
+  `propext`, `Classical.choice`, `Quot.sound`): `LeanPcs.theorems_hold`, leanPCS's extraction (binding), completeness,
+  zero-knowledge-layout completeness and zero knowledge, for leanVM's extractor and simulator, with the explanation
+  [`docs/leanpcs/zk_for_free.tex`](docs/leanpcs/zk_for_free.tex). It states leanPCS itself, not this repository's two
+  lines on top of it (their Lean is still on the previous PCS).
 - **Argued and tested (current code)**: v5c's soundness and zero knowledge ([`docs/night/mgas.md`](docs/night/mgas.md)
   §2: the conic's binding, the pole condition (P5z) with v5c's owners asserted by `Index::new`, the revealed values'
   rank 9 at full size, `tests/v5z_hiding.rs`), the pruned masks' constructions and tests
@@ -501,6 +506,9 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   from a state) and `allocator`; `fiat_shamir_prover` (the provers' leanPCS transcript and the Merkle openings'
   bytes); `bench_harness` (the benches' and tests' harness); `lean_pcs_prover` (every commitment and opening of
   `pcs_claim::lean_pcs`); `pcs` (its prover's WHIR, in `pcs_claim`'s masked-layout tests only, `src/test_whir.rs`).
+- **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0): `formal/LeanPcs` (the import closure of
+  leanPCS's end theorems, unchanged but for the trimmed root; origin, changes and build in its README) and
+  `docs/leanpcs/zk_for_free.tex` (unchanged).
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`, `params/`,
   `formal/Statement`.
 - **Lean**: built on leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0; `formal/WhirBridge`, `formal/Statement`'s
