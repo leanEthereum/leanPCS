@@ -46,9 +46,11 @@ the faults cost more).
 |---|---|---|
 | j4 (1 + 2 + 3 + 5) | 18.12, 18.48, 19.22 | 16.81, 17.57, 17.78, 18.09, 18.40 |
 | j5 (all) | 18.22, 18.20, 18.78 | 16.93, 17.29, 17.85 |
+| j6 (all; a slower device) | (27.59), 21.92, 22.87 | 22.69, 21.39, 21.18 |
 
-About -1.0 s (-5.5%) on 18.4 s; run-to-run noise about 0.5 s, the phone slowing as it heats up.
+About -1.0 s (-5.5%); run-to-run noise about 0.5 s, the phone slowing as it heats up.
 
-An option measured apart (`v5z::prover::T_PARTS = 1`, not in this branch's code): `T` committed by halves of its
-codeword, not in two parts a half, saves two passes over its 1.1 GiB message; peak memory 2.9 GiB (x86 max RSS
-3,054,000 KB) against 2.4 GiB, x86 prover 1.077 -> 1.039 s.
+**`T` in one part a coset** (`v5z::prover::T_PARTS = 1`, its own commit): `T`'s codeword encoded by halves, not in two
+parts a half, saves two passes over its 1.1 GiB message (the gathered pass's fills) and two layers' worth of
+butterflies a coset. j6: 20.33, 20.64, 20.53 s, -0.8 s more; peak memory 2.9 GiB against 2.5 (x86 max RSS 3,053,640 KB
+against 2,540,252), under the 3.0 GiB cap but close to it; x86 prover 1.077 -> 1.039 s.
