@@ -10,15 +10,15 @@
 name = "whir-bridge"
 version = "0.1.0"
 defaultTargets = ["WhirBridge"]
-packagesDir = "../leanervm/lean_vm/.lake/packages"
+packagesDir = "../.packages"
 
 [leanOptions]
 autoImplicit = false
 relaxedAutoImplicit = false
 
 [[require]]
-name = "lean-vm"
-path = "../leanervm/lean_vm"
+name = "leanervm"
+path = "../leanervm"
 
 [[lean_lib]]
 name = "WhirBridge"

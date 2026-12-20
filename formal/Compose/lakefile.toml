@@ -11,15 +11,15 @@
 name = "pcs-quotient-compose"
 version = "0.1.0"
 defaultTargets = ["Compose"]
-packagesDir = "../leanervm/lean_vm/.lake/packages"
+packagesDir = "../.packages"
 
 [leanOptions]
 autoImplicit = false
 relaxedAutoImplicit = false
 
 [[require]]
-name = "lean-vm"
-path = "../leanervm/lean_vm"
+name = "leanervm"
+path = "../leanervm"
 
 # The reduction (F1), from `formal/QuotientSecurity`.
 [[lean_lib]]

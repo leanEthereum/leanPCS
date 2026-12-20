@@ -12,15 +12,15 @@
 name = "pcs-quotient-completeness"
 version = "0.1.0"
 defaultTargets = ["Completeness"]
-packagesDir = "../leanervm/lean_vm/.lake/packages"
+packagesDir = "../.packages"
 
 [leanOptions]
 autoImplicit = false
 relaxedAutoImplicit = false
 
 [[require]]
-name = "lean-vm"
-path = "../leanervm/lean_vm"
+name = "leanervm"
+path = "../leanervm"
 
 # The reduction (F1) and the circuit (F0a), from `formal/QuotientSecurity`.
 [[lean_lib]]

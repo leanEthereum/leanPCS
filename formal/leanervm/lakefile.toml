@@ -1,0 +1,67 @@
+# Vendored from leanerVM (https://github.com/Verified-zkEVM/leanerVM), `mumbai` branch, commit
+# 6175f1a07f0dc33bd3d640de0063d1006143ee91: the import closure of what `formal/` uses from its `Statement/`,
+# `common/` and `lean_vm/` projects, as one Lake package. MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE).
+# Changes: the three projects are one package, the dependencies are those of leanVM 3f48028f's `formal/`
+# (`formal/LeanPcs`, Lean v4.36.0), the sources ported to Lean v4.36.0. See README.md.
+name = "leanervm"
+version = "0.1.0"
+defaultTargets = ["Statement", "Common", "LeanVM"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+linter.concreteInstances = false
+linter.unusedTactic = false
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+# Clean at 42fe4b26 (the revision `mumbai` builds against), vendored and ported (`../clean`).
+[[require]]
+name = "Clean"
+path = "../clean"
+
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
+
+# leanerVM's `Statement/` (modules `Statement.*`, sources at `Statement/`).
+[[lean_lib]]
+name = "Statement"
+srcDir = "."
+globs = ["Statement.+"]
+
+# leanerVM's `common/` (modules `Common.*`).
+[[lean_lib]]
+name = "Common"
+srcDir = "common"
+globs = ["Common.+"]
+
+# leanerVM's `lean_vm/` (modules `LeanVM.*`).
+[[lean_lib]]
+name = "LeanVM"
+srcDir = "lean_vm"
+globs = ["LeanVM.+"]

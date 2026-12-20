@@ -7,6 +7,7 @@
 name = "pcs-quotient-circuit"
 version = "0.1.0"
 defaultTargets = ["Circuit"]
+packagesDir = "../.packages"
 
 [leanOptions]
 autoImplicit = false
@@ -14,34 +15,9 @@ relaxedAutoImplicit = false
 pp.unicode.fun = true
 
 [[require]]
-name = "mathlib"
-scope = "leanprover-community"
-git = "https://github.com/leanprover-community/mathlib4"
-rev = "d13f23b723b8a846827a245b89c10fc7d3f11612"
+name = "leanervm"
+path = "../leanervm"
 
-[[require]]
-name = "PolyFun"
-git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "41d3b21dcc99817fe4f9f24ca7b2b58f0578083d"
-
-[[require]]
-name = "VCVio"
-git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "afa6593f15e1e79ecb3cf22fc56191cecb452bb0"
-
-[[require]]
-name = "CompPoly"
-git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "572f997390aa4fc131ef30b1186fa1dcf292ca10"
-
-# leanerVM's `Statement/` package (`statement`), at the commit the formal/ port pins.
-[[require]]
-name = "statement"
-git = "https://github.com/Verified-zkEVM/leanerVM"
-rev = "6175f1a07f0dc33bd3d640de0063d1006143ee91"
-subDir = "Statement"
-
-# The circuit and the proofs.
 [[lean_lib]]
 name = "Circuit"
 globs = ["Circuit", "Circuit.+"]

@@ -13,15 +13,15 @@
 name = "pcs-quotient-end-to-end"
 version = "0.1.0"
 defaultTargets = ["Soundness"]
-packagesDir = "../leanervm/lean_vm/.lake/packages"
+packagesDir = "../.packages"
 
 [leanOptions]
 autoImplicit = false
 relaxedAutoImplicit = false
 
 [[require]]
-name = "lean-vm"
-path = "../leanervm/lean_vm"
+name = "leanervm"
+path = "../leanervm"
 
 # ---- The libraries of `formal/`, compiled from their sources ----
 
