@@ -8,7 +8,7 @@ in [`docs/README.md`](docs/README.md); superseded protocols and figures, in [`do
 ## Status (2026-12-19)
 
 - **The Rust** is the deployed system, both lines on **leanPCS** since 2026-12-18: leanVM's 160-bit plain PCS
-  (leanVM `10a632c8`, branch `lean-pcs-zk-for-free`, a git dependency; `lean_pcs_verifier` the reference verifier,
+  (leanVM `10a632c8`, branch `lean-pcs-zk-for-free`, vendored in `crates/upstream` since 2026-12-20; `lean_pcs_verifier` the reference verifier,
   `lean_pcs_prover` every commitment and opening since 2026-12-19, our own WHIR prover `crates/whir` removed): SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a commitment, 40-byte `K320`
   frame payloads. The previous PCS (PCS claim version 1: leanVM `c445e3d5`'s WHIR at 128 bits, Keccak-256 trees,
   32-byte roots and payloads) is removed from the Rust. The night of 2026-12-19 (branch `night-opt`, design notes in
@@ -201,7 +201,7 @@ leanVM's jemalloc, and on Linux the allocations of at least 2 MiB (`prover_alloc
 `c445e3d5`'s `pcs`, removed on 2026-12-19: [`docs/MINIMAL.md`](docs/MINIMAL.md) §0); leanVM `10a632c8`'s `primitives` and `parallel` (its one prover
 tree's, `crates/prover/*`: the provers' fields, kernels and pool), `keccak256`
 (through `primitives::hash`), `allocator` (jemalloc), `verifier` (as `leanvm_verifier`), `lean_pcs_prover`, `fiat_shamir_prover`,
-`bench_harness` and `pcs` (in `pcs_claim`'s tests), git dependencies; `params/` (WHIR's, π1's and π2's soundness bits);
+`bench_harness` and `pcs` (in `pcs_claim`'s tests), vendored in `crates/upstream` (leanVM's layout and licenses, its README listing the changes); `params/` (WHIR's, π1's and π2's soundness bits);
 `formal/` (the Lean 4 proofs, [`formal/README.md`](formal/README.md)).
 
 ## Numbers
@@ -493,7 +493,7 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
   scalar; new here: the Keccak-256 chain, the tower-order ring map, the Keccak-f terminal, the workloads, the EVM
   recorder). Its `SHA3` table and the workloads follow leanVM **`9d50c92a3`**, which `prover/dump_keccak/` patches to
   write its traces.
-- **leanVM `10a632c8`, git dependencies** (leanVM, branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0):
+- **leanVM `10a632c8`, vendored in `crates/upstream`** (since 2026-12-20, git dependencies before; leanVM, branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0; its README lists the changes against upstream):
   `lean_pcs_verifier` (the reference verifier of `pcs_claim::lean_pcs`; also the elements' bytes); its `verifier`
   crate as `leanvm_verifier` (leanPCS's field, transcript and errors); `primitives` and `parallel` (its one prover
   tree's base, `crates/prover/*`: fields and their conversions to `verifier::E`, kernels, multilinear helpers,
@@ -517,7 +517,7 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
 
 - **Layout.** A crate's directory is its package name without its group's prefix: `crates/membership/*`,
   `crates/leanvm/*` (`leanvm_*`; `statement` is `leanvm_statement`; `flock`). What leanVM has is
-  imported at one revision as git dependencies, not copied: no crate is vendored. Design documents live in `docs/`, by
+  vendored at one revision in `crates/upstream`, in leanVM's own layout, so that it can be changed here; its README lists every change against upstream. Design documents live in `docs/`, by
   line; each crate's README says what it is, how to test it, and where its design is.
 - **Figures.** Current figures live in this file's "Numbers" and in the README's tables; design documents give the
   figures their design explains; superseded ones go to [`docs/HISTORY.md`](docs/HISTORY.md).

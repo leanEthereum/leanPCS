@@ -4,9 +4,9 @@
 The EIP draft's PCS claims, leanPCS's ([`docs/PCS_CLAIM.md`](../../docs/PCS_CLAIM.md)): leanVM's 160-bit plain PCS
 (leanVM `10a632c8`, branch `lean-pcs-zk-for-free`), `pcs_claim::lean_pcs`: claims `1 || n || root (40) || ood || point
 || value` (`90 + 24 n` bytes), SHAKE256-320 trees, the seed `SHAKE256-320(PCS_claim)`, leanPCS's query and fold-grind
-tables. Its commitments and openings are `lean_pcs_prover`'s (a git dependency; `lean_pcs::Options`: the lanes'
+tables. Its commitments and openings are `lean_pcs_prover`'s (leanVM's, vendored in `crates/upstream`; `lean_pcs::Options`: the lanes'
 shapes, zero, dense or runs of rows, the codeword kept or not, a commitment in parts; `Committed::into_parts` for words
-made again before the opening); `lean_pcs_verifier` (a git dependency) is the reference verifier, `lean_pcs::verify` the EIP's `pcs_verify`. A claim's frame payload is `K320(PCS_claim)`, 40
+made again before the opening); `lean_pcs_verifier` (vendored likewise) is the reference verifier, `lean_pcs::verify` the EIP's `pcs_verify`. A claim's frame payload is `K320(PCS_claim)`, 40
 bytes; the EVM check of a claim declared in a frame is `evm_link::Item::DeclaredLeanClaim`. The crate's root holds the
 commitments' machinery (`Committed`, `Oracle`, `FreshWords`, `evaluate_lanes`, the elements' bytes); `mask` is
 the masked layout that makes a plain opening reveal nothing beyond the claim (`docs/ZK_PLAIN_WHIR.md`).

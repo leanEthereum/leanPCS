@@ -8,12 +8,28 @@ members = [
     "crates/membership/*",
     "crates/leanvm/*",
     "crates/prover_alloc",
+    # leanVM 10a632c8, vendored (crates/upstream/README.md).
+    "crates/upstream/allocator",
+    "crates/upstream/bench_harness",
+    "crates/upstream/isa",
+    "crates/upstream/keccak256",
+    "crates/upstream/verifier",
+    "crates/upstream/lean_pcs/prover",
+    "crates/upstream/lean_pcs/verifier",
+    "crates/upstream/prover/fiat_shamir_prover",
+    "crates/upstream/prover/parallel",
+    "crates/upstream/prover/pcs",
+    "crates/upstream/prover/primitives",
 ]
 resolver = "3"
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+
+[workspace.lints.rust]
+# leanVM's `scripts/tier-rustc` sets it on the CPU tiers' copies.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 
 # Numeric kernels legitimately index by loop variable and take many arguments.
 [workspace.lints.clippy]
@@ -22,7 +38,7 @@ too_many_arguments = "allow"
 
 [workspace.dependencies]
 # leanVM (https://github.com/leanEthereum/leanVM), branch `lean-pcs-zk-for-free`, commit 10a632c8, MIT OR Apache-2.0,
-# as git dependencies:
+# vendored in `crates/upstream` (leanVM's own layout; crates/upstream/README.md):
 # - the provers' base: the fields and their kernels, the multilinear helpers, the bit transposes and streaming stores
 #   (its optimized tree's `primitives`, here `primitives`), Keccak-256 and its batched forms (`keccak256`, which
 #   `primitives::hash` re-exports), the thread pool (`parallel`) and jemalloc's configuration (`allocator`);
@@ -34,15 +50,19 @@ too_many_arguments = "allow"
 #   `src/test_whir.rs`);
 # - the prover transcript (leanPCS's: `fiat_shamir_prover::ProverState`) and the benchmark
 #   harness (timing, peak memory, tracing; in the benches, tests and examples).
-primitives = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
-parallel = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
-allocator = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
-lean_pcs_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
-lean_pcs_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
-leanvm_verifier = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4", package = "verifier" }
-fiat_shamir_prover = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
-pcs = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
-bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "10a632c8554e5152299b1c6fa61f9b54863a2fc4" }
+primitives = { path = "crates/upstream/prover/primitives" }
+parallel = { path = "crates/upstream/prover/parallel" }
+allocator = { path = "crates/upstream/allocator" }
+lean_pcs_verifier = { path = "crates/upstream/lean_pcs/verifier" }
+lean_pcs_prover = { path = "crates/upstream/lean_pcs/prover" }
+leanvm_verifier = { path = "crates/upstream/verifier", package = "verifier" }
+# The names leanVM's own crates use.
+verifier = { path = "crates/upstream/verifier" }
+isa = { path = "crates/upstream/isa" }
+keccak256 = { path = "crates/upstream/keccak256" }
+fiat_shamir_prover = { path = "crates/upstream/prover/fiat_shamir_prover" }
+pcs = { path = "crates/upstream/prover/pcs" }
+bench_harness = { path = "crates/upstream/bench_harness" }
 # This repository.
 evm_link = { path = "crates/evm_link" }
 flock = { path = "crates/leanvm/flock" }
@@ -56,6 +76,9 @@ libc = "0.2"
 rand = "0.9"
 rand_chacha = "0.9"
 sha3 = "0.11"
+tikv-jemalloc-sys = "0.7"
+tikv-jemallocator = "0.7"
+tracing-forest = { version = "0.3.0", features = ["ansi", "smallvec"] }
 tracing = "0.1.26"
 tracing-subscriber = { version = "0.3.23", features = ["std", "env-filter"] }
 revm = { version = "27.1.0", default-features = false, features = ["std"] }
