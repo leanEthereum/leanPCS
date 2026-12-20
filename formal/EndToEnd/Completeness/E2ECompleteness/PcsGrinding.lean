@@ -248,6 +248,12 @@ def RejectGood (bad : Secret → Coins → Finset (E × E × E × E)) (εpow : �
   ∀ (stmt : Statement) (w : Secret), Relation stmt w → ∀ c : Coins,
     Pr{let z ← (simulateQ ro (stagedRun stmt w c)).run' ∅}[z.1 = false ∧ z.2 ∉ bad w c] ≤ εpow
 
+/-- A run against the logged oracles is the computation's value at the final log (stated for one computation,
+so that the kernel checks its types once). -/
+theorem look_of_mem_loggedRO {β : Type} (X : OracleComp KeccakCalls β) (z : β × Log)
+    (hz : z ∈ support ((simulateQ loggedRO X).run [])) : simulateQ (lookImpl z.2) X = some z.1 :=
+  (simulateQ_look_of_mem_support X [] z hz).2 z.2 (List.prefix_refl _)
+
 /-- **`RejectGood bad 2^-304`**, from the block count `2^48` of the deployed staged run, (Acc) and (Red). -/
 theorem rejectGood_of_tail (bad : Secret → Coins → Finset (E × E × E × E))
     (hcost : ∀ stmt w coins, Common.QueryCostAtMost (stagedRun stmt w coins) hashBlocks (2 ^ 48))
@@ -273,13 +279,21 @@ theorem rejectGood_of_tail (bad : Secret → Coins → Finset (E × E × E × E)
     exact prEvent_run_randomOracle_eq_loggedRO _
       (fun (z : Bool × (E × E × E × E)) _ ↦ z.1 = false ∧ z.2 ∉ bad w c)
   rw [e]
-  refine (prEvent_run_loggedRO_le_of_freshStepBound hstep _ (2 ^ 48)
-    (isTotalQueryBound_of_queryCostAtMost (hcost stmt w c)) []
+  have hc := isTotalQueryBound_of_queryCostAtMost (hcost stmt w c)
+  have hacc' := hacc stmt w hrel c
+  have hred' := hred stmt w hrel c
+  have hX : stagedRun stmt w c = stagedRunG (setupWithH callKeccak256) (membership logRows) (cellsOf w) c
+      nonceFuel logRows stmt := rfl
+  clear e hcost hacc hred
+  generalize stagedRun stmt w c = X at hX hc ⊢
+  refine (prEvent_run_loggedRO_le_of_freshStepBound hstep _ (2 ^ 48) hc []
     (fun (z : Bool × (E × E × E × E)) _ ↦ z.1 = false ∧ z.2 ∉ bad w c)
     fun z hz hev ↦ ?_).trans ?_
-  · have hlook := (simulateQ_look_of_mem_support _ [] z hz).2 z.2 (List.prefix_refl _)
-    exact one_le_powPot_of_rejected _ _ _ _ _ _ _ hfuel hfuel0 (hacc stmt w hrel c)
-      (hred stmt w hrel c) hlook hev.1 hev.2
+  · have hlook := look_of_mem_loggedRO X z hz
+    rw [hX] at hlook
+    exact one_le_powPot_of_rejected (setup := setupWithH callKeccak256) (circuit := membership logRows)
+      (cells₀ := cellsOf w) (coins := c) (fuel := nonceFuel) (vLogRows := logRows) (stmt := stmt)
+      hfuel hfuel0 hacc' hred' hlook hev.1 hev.2
   · rw [powPot_nil, zero_add]
     exact grinding_le
 

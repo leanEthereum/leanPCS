@@ -87,28 +87,25 @@ theorem hashOK_ood (n : ℕ) (root : Digest) :
     (E2ECompleteness.hashOK_callKeccak256 (VH.Cost.length_oodInput _ _ _))
     fun _ ↦ E2ECompleteness.HashOK.pure _ _
 
-/-- **The setup's log** is its tree's evaluations, then the out-of-domain point's `46`-byte inputs. -/
-theorem setupLog {s : (LeanVM.Prover.Tree × PcsQuotient.Commitment) × Transcript}
-    (hs : s ∈ support (loggedKC setupS)) :
+/-- **The log of the commitment**, at any size and table. -/
+theorem commitmentLog (μ : ℕ) (table : Array K)
+    {s : (LeanVM.Prover.Tree × PcsQuotient.Commitment) × Transcript}
+    (hs : s ∈ support (loggedKC (VH.commitmentWithH callKeccak256 μ table))) :
     ∃ L : Transcript, s.2 = Soundness.treeTr s.1.1 ++ L ∧ ∀ e ∈ L, e.1.length = 46 := by
-  unfold setupS VH.setupWithH VH.commitmentWithH at hs
+  unfold VH.commitmentWithH at hs
   unfold loggedKC at hs
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hs
   obtain ⟨tl, htl, hs⟩ := hs
-  have hb : (simulateQ logImplKC (VH.commitWithH callKeccak256
-      (PcsQuotient.cellVars PcsQuotient.logRows)
-      (PcsQuotient.membership PcsQuotient.logRows).wiringTable)).run [] =
-      (fun t => (t, Soundness.treeTr t)) <$> VH.commitWithH callKeccak256
-        (PcsQuotient.cellVars PcsQuotient.logRows) (PcsQuotient.membership PcsQuotient.logRows).wiringTable :=
+  have hb : (simulateQ logImplKC (VH.commitWithH callKeccak256 μ table)).run [] =
+      (fun t => (t, Soundness.treeTr t)) <$> VH.commitWithH callKeccak256 μ table :=
     Soundness.loggedKC_buildTree _ _
   rw [hb, support_map] at htl
   obtain ⟨t, -, rfl⟩ := htl
-  have hm : (VH.oodPointWithH callKeccak256 (PcsQuotient.cellVars PcsQuotient.logRows) t.root >>=
-      fun z => (pure (t, (⟨t.root, PcsQuotient.tableEval (PcsQuotient.membership PcsQuotient.logRows).wiringTable z⟩ :
-        PcsQuotient.Commitment)) : OracleComp KeccakCalls _)) =
-      (fun z => (t, (⟨t.root, PcsQuotient.tableEval (PcsQuotient.membership PcsQuotient.logRows).wiringTable z⟩ :
-        PcsQuotient.Commitment))) <$>
-        VH.oodPointWithH callKeccak256 (PcsQuotient.cellVars PcsQuotient.logRows) t.root := by
+  have hm : (VH.oodPointWithH callKeccak256 μ t.root >>=
+      fun z => (pure (t, (⟨t.root, PcsQuotient.tableEval table z⟩ : PcsQuotient.Commitment)) :
+        OracleComp KeccakCalls _)) =
+      (fun z => (t, (⟨t.root, PcsQuotient.tableEval table z⟩ : PcsQuotient.Commitment))) <$>
+        VH.oodPointWithH callKeccak256 μ t.root := by
     rw [map_eq_bind_pure_comp]
     rfl
   simp only at hs
@@ -116,6 +113,14 @@ theorem setupLog {s : (LeanVM.Prover.Tree × PcsQuotient.Commitment) × Transcri
   obtain ⟨p, hp, rfl⟩ := hs
   obtain ⟨L, hL, hP⟩ := log_support (fun x => x.length = 46) _ (hashOK_ood _ _) _ p hp
   exact ⟨L, hL, hP⟩
+
+theorem setupLog {s : (LeanVM.Prover.Tree × PcsQuotient.Commitment) × Transcript}
+    (hs : s ∈ support (loggedKC setupS)) :
+    ∃ L : Transcript, s.2 = Soundness.treeTr s.1.1 ++ L ∧ ∀ e ∈ L, e.1.length = 46 := by
+  have e : setupS = VH.commitmentWithH callKeccak256 (PcsQuotient.cellVars PcsQuotient.logRows)
+      (PcsQuotient.membership PcsQuotient.logRows).wiringTable := rfl
+  rw [e] at hs
+  exact commitmentLog _ _ hs
 
 /-! ## The experiment -/
 
@@ -179,14 +184,27 @@ theorem soundnessExperiment_eq (A : PcsQuotient.Adversary) :
     Common.runWithRandomPermutation, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
     Functor.map_map, Functor.map_map]
 
+/-- The support of the game, generic in its three parts (stated apart so that the kernel never unfolds the
+Statement's concrete setup). -/
+theorem rpmGameG_support {σ₀ α β : Type} (S : OracleComp KeccakCalls σ₀)
+    (A : σ₀ → OracleComp Common.RandomPermutationOracles α) (V : σ₀ → α → OracleComp KeccakCalls β)
+    {z : ((σ₀ × α) × β) × Transcript × Common.OracleQueryLog}
+    (hz : z ∈ support (Common.runWithRandomPermutation (rpmGameG S A V))) :
+    ∃ x ∈ support (simulateQ keccakCallsOverQueryPermutation (loggedKC S)),
+      ∃ x_1 ∈ support ((simulateQ Common.loggedOracles (A x.1)).run []),
+        ∃ x_2 ∈ support (simulateQ keccakCallsOverQueryPermutation (V x.1 x_1.1)),
+          z = (((x.1, x_1.1), x_2), x.2, x_1.2) := by
+  have hz' := support_simulateQ_run'_subset _ _ _ hz
+  simp only [rpmGameG, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
+  exact hz'
+
 /-- **The Statement's experiment breaks only where the game's event holds.** -/
 theorem prEvent_soundness_le (A : PcsQuotient.Adversary) :
     Pr{let z ← PcsQuotient.soundnessExperiment A}[PcsQuotient.BreaksKnowledgeSoundness z] ≤
       Pr{let z ← Common.runWithRandomPermutation (rpmGameG setupS (advS A) verV)}[BreaksG EvK z] := by
   rw [soundnessExperiment_eq, prEvent_map]
   refine prEvent_mono_of_support _ _ _ fun z hz hb => ?_
-  have hz' := support_simulateQ_run'_subset _ _ _ hz
-  simp only [rpmGameG, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
+  have hz' := rpmGameG_support setupS (advS A) verV hz
   obtain ⟨s, hs, p, -, v, -, rfl⟩ := hz'
   obtain ⟨L, hL, hP⟩ := setupLog (support_simulateQ_subset' _ _ hs)
   refine ⟨hb.1, fun hx => hb.2 ?_⟩
