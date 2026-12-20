@@ -88,9 +88,6 @@ pub const END_BIT: u64 = (PAD_LAST as u64) << 56;
 
 mod lanes;
 
-#[doc(hidden)]
-#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
-pub use lanes::exp;
 pub use lanes::{first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes};
 pub use lanes::{shake256_hash_many, shake256_hash_many_from_state, shake256_hash_many_from_state_uninit};
 

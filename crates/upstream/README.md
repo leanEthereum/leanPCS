@@ -66,3 +66,7 @@ upstream is listed below.
   and transforms the octet where the row's zero padding ends at the width of its lanes only (`Stage::fill_narrow`,
   `Stage::pad`), not the padding's zero lanes; the same rows. Spans `Rebuild`, `Finish` (`ntt/openings.rs`),
   `Split rows`, `Merkle open` (`whir.rs`) in level 0's opening.
+- `keccak256` (`src/lanes.rs`): on AArch64 the batched permutation runs three states, two in NEON and one in the
+  integer registers (`Pair`): `Pair<Neon<false>, u64>` without SHA3, `Pair<Neon<true, 4>, u64>` with it (four of a
+  row's χ lanes in `BIC`/`EOR` off `BCAX`); upstream runs two in NEON. A batch's remainder is hashed as one
+  zero-extended group, not one state at a time. Same digests; [`docs/mobile/keccak.md`](../../docs/mobile/keccak.md).
