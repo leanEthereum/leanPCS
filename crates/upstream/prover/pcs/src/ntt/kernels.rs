@@ -157,7 +157,33 @@ pub(super) fn butterfly_interleaved_fused_3layer(
         // SAFETY: this code is compiled only where PCLMULQDQ and AVX2 (and VPCLMULQDQ when enabled) are present.
         unsafe { sweep(block, src, t, eighth, num_ntts) }
     }
+    #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+    {
+        #[inline]
+        #[target_feature(enable = "neon,aes")]
+        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 7], eighth: usize, num_ntts: usize) {
+            neon::fused_sweep::<8, 7>(
+                block,
+                src,
+                eighth,
+                num_ntts,
+                t,
+                #[inline(always)]
+                |v, t| {
+                    radix8_schedule(
+                        #[inline(always)]
+                        |top, bot, k| neon::butterfly_regs(v, top, bot, t[k]),
+                    );
+                },
+                #[inline(always)]
+                |src, rows| radix8_butterflies(src, rows, t),
+            );
+        }
+        // SAFETY: this code is compiled only where the aes feature (PMULL) is enabled; NEON is aarch64's baseline.
+        unsafe { sweep(block, src, t, eighth, num_ntts) }
+    }
     #[cfg(not(any(
+        all(target_arch = "aarch64", target_feature = "aes"),
         all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"),
         all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "avx2")
     )))]
@@ -286,7 +312,33 @@ pub(super) fn butterfly_interleaved_fused_2layer(
         // SAFETY: as in `butterfly_interleaved_fused_3layer`.
         unsafe { sweep(block, src, t, quarter, num_ntts) }
     }
+    #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+    {
+        #[inline]
+        #[target_feature(enable = "neon,aes")]
+        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 3], quarter: usize, num_ntts: usize) {
+            neon::fused_sweep::<4, 3>(
+                block,
+                src,
+                quarter,
+                num_ntts,
+                t,
+                #[inline(always)]
+                |v, t| {
+                    radix4_schedule(
+                        #[inline(always)]
+                        |top, bot, k| neon::butterfly_regs(v, top, bot, t[k]),
+                    );
+                },
+                #[inline(always)]
+                |src, rows| radix4_butterflies(src, rows, t),
+            );
+        }
+        // SAFETY: as in `butterfly_interleaved_fused_3layer`.
+        unsafe { sweep(block, src, t, quarter, num_ntts) }
+    }
     #[cfg(not(any(
+        all(target_arch = "aarch64", target_feature = "aes"),
         all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"),
         all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "avx2")
     )))]
@@ -441,15 +493,12 @@ fn butterfly_lanes_neon(top: &mut [F64], bot: &mut [F64], twiddle: u64) -> usize
 #[target_feature(enable = "neon,aes")]
 fn butterfly_lanes_neon_8(top: &mut [F64], bot: &mut [F64], twiddle: u64) {
     use core::arch::aarch64::*;
-    use primitives::field::gf2_64::aarch64::{pmull, pmull_hi, reduce_pair_pmull4};
     use primitives::{load_at, store_at};
 
     let v: [uint64x2_t; 4] = std::array::from_fn(|i| load_at(bot, 2 * i));
     let tw = vdupq_n_u64(twiddle);
     for i in 0..4 {
-        // SAFETY: the function carries the aes target feature the helpers need.
-        let prod = unsafe { reduce_pair_pmull4(pmull(vgetq_lane_u64::<0>(v[i]), twiddle), pmull_hi(v[i], tw)) };
-        let new_u = veorq_u64(load_at(top, 2 * i), prod);
+        let new_u = neon::mul_xor(load_at(top, 2 * i), v[i], tw);
         store_at(top, 2 * i, new_u);
         store_at(bot, 2 * i, veorq_u64(v[i], new_u));
     }
@@ -478,7 +527,6 @@ fn transpose_butterfly_lanes_neon(top: &mut [F64], bot: &mut [F64], twiddle: u64
 #[target_feature(enable = "neon,aes")]
 fn transpose_butterfly_lanes_neon_8(top: &mut [F64], bot: &mut [F64], twiddle: u64) {
     use core::arch::aarch64::*;
-    use primitives::field::gf2_64::aarch64::{pmull, pmull_hi, reduce_pair_pmull4};
     use primitives::{load_at, store_at};
 
     let u: [uint64x2_t; 4] = std::array::from_fn(|i| load_at(top, 2 * i));
@@ -486,10 +534,8 @@ fn transpose_butterfly_lanes_neon_8(top: &mut [F64], bot: &mut [F64], twiddle: u
     let tw = vdupq_n_u64(twiddle);
     for i in 0..4 {
         let s = veorq_u64(u[i], v[i]);
-        // SAFETY: the function carries the aes target feature the helpers need.
-        let prod = unsafe { reduce_pair_pmull4(pmull(vgetq_lane_u64::<0>(s), twiddle), pmull_hi(s, tw)) };
         store_at(top, 2 * i, s);
-        store_at(bot, 2 * i, veorq_u64(v[i], prod));
+        store_at(bot, 2 * i, neon::mul_xor(v[i], s, tw));
     }
 }
 
@@ -699,7 +745,11 @@ mod avx2 {
     /// With 128-bit PCLMULQDQ only, keeping one vector per row leaves eight YMM registers free for
     /// the radix-8 reduction temps and avoids stack spills inside the twelve butterflies.
     #[cfg(target_feature = "vpclmulqdq")]
-    const LANE_VECTORS: usize = 2;
+    const LANE_VECTORS: usize = match option_env!("NTT_LV") {
+        Some(v) if const_eq(v, "1") => 1,
+        Some(v) if const_eq(v, "3") => 3,
+        _ => 2,
+    };
     #[cfg(not(target_feature = "vpclmulqdq"))]
     const LANE_VECTORS: usize = 1;
 
@@ -922,5 +972,147 @@ mod avx2 {
             store_prefix(top, vectors, tail, s);
             store_prefix(bot, vectors, tail, mul_xor(v, s, tw));
         }
+    }
+}
+
+/// The register kernels on NEON with PMULL: the AVX2 ones at 128 bits, two lanes a vector.
+///
+/// - A row group's rows are loaded once a chunk, and its butterflies run on registers.
+/// - A product's reduction is shared by the two lanes of a vector: their high words zipped into one vector,
+///   folded by shifts, so a vector costs two PMULLs (see [`mul_xor`]).
+#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+mod neon {
+    use core::arch::aarch64::*;
+
+    use primitives::field::F64;
+    use primitives::field::gf2_64::aarch64::{pmull_hi_asm, pmull_lo_asm};
+    use primitives::{load_at, store_at};
+
+    use super::fused_rows;
+
+    /// Two-lane vectors of every row that a register kernel keeps in flight: a radix-8 group holds 16 of the 32
+    /// vector registers, the products' temporaries the rest.
+    const LANE_VECTORS: usize = match option_env!("NTT_LV") {
+        Some(v) if const_eq(v, "1") => 1,
+        Some(v) if const_eq(v, "3") => 3,
+        _ => 2,
+    };
+
+    /// A broadcast twiddle, and whether it is zero: the butterfly is then `v' = v + u`, with no product.
+    pub(super) type Twiddle = (uint64x2_t, bool);
+
+    /// The vectors of `N` rows held in registers: `v[row][k]` is vector `k` of the row.
+    pub(super) type RowVectors<const N: usize> = [[uint64x2_t; LANE_VECTORS]; N];
+
+    #[inline(always)]
+    fn xor3(a: uint64x2_t, b: uint64x2_t, c: uint64x2_t) -> uint64x2_t {
+        // SAFETY: NEON is baseline; EOR3 needs sha3, which the shim checks at compile time.
+        unsafe { primitives::field::neon::xor3_u64(a, b, c) }
+    }
+
+    /// `u ^ v * tw` in both lanes.
+    ///
+    /// The products `p0 = v0 * t`, `p1 = v1 * t` are 128 bits: low words `L`, high words `H` (degree at most 62).
+    /// With `x^64 = x^4 + x^3 + x + 1`, `H x^64 = H + H x + H x^3 + H x^4` overflows by `O = (H >> 60) ^ (H >> 61)`
+    /// (degree at most 2), whose own fold fits a word: so `H x^64 = trunc(G · 0x1B)` with `G = H ^ O`, and
+    ///
+    /// ```text
+    ///     v * t = L ^ G ^ (G << 1) ^ (G << 3) ^ (G << 4),   G = H ^ (H >> 60) ^ (H >> 61)
+    /// ```
+    #[inline]
+    #[target_feature(enable = "neon,aes")]
+    pub(super) fn mul_xor(u: uint64x2_t, v: uint64x2_t, tw: uint64x2_t) -> uint64x2_t {
+        // SAFETY: the function carries the aes target feature.
+        let (p0, p1) = unsafe { (pmull_lo_asm(v, tw), pmull_hi_asm(v, tw)) };
+        const RED: &str = match option_env!("NTT_RED") {
+            Some(v) => v,
+            None => "shift",
+        };
+        if const_eq(RED, "pmull4") {
+            // SAFETY: the function carries the aes target feature.
+            return veorq_u64(u, unsafe { primitives::field::gf2_64::aarch64::reduce_pair_pmull4(p0, p1) });
+        }
+        let (l, h) = (vzip1q_u64(p0, p1), vzip2q_u64(p0, p1));
+        let g = xor3(h, vshrq_n_u64::<60>(h), vshrq_n_u64::<61>(h));
+        if const_eq(RED, "mixed") {
+            let r = vdupq_n_u64(primitives::field::gf2_64::R64);
+            // SAFETY: the function carries the aes target feature.
+            let (q0, q1) = unsafe { (pmull_lo_asm(g, r), pmull_hi_asm(g, r)) };
+            return xor3(u, l, vzip1q_u64(q0, q1));
+        }
+        let r = xor3(u, l, g);
+        let r = xor3(r, vshlq_n_u64::<1>(g), vshlq_n_u64::<3>(g));
+        veorq_u64(r, vshlq_n_u64::<4>(g))
+    }
+
+    const fn const_eq(a: &str, b: &str) -> bool {
+        let (a, b) = (a.as_bytes(), b.as_bytes());
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut i = 0;
+        while i < a.len() {
+            if a[i] != b[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+
+    /// Butterfly rows `top` and `bot` of every vector in flight.
+    #[inline]
+    #[target_feature(enable = "neon,aes")]
+    pub(super) fn butterfly_regs<const N: usize>(v: &mut RowVectors<N>, top: usize, bot: usize, (tw, zero): Twiddle) {
+        for k in 0..LANE_VECTORS {
+            let (u, w) = (v[top][k], v[bot][k]);
+            let new_u = if zero { u } else { mul_xor(u, w, tw) };
+            v[top][k] = new_u;
+            v[bot][k] = veorq_u64(w, new_u);
+        }
+    }
+
+    /// The sweep of [`fused_rows`] with `kernel` on registers, [`LANE_VECTORS`] two-lane vectors of every row at a
+    /// time; the lanes past the last whole chunk go to `tail`, on the rows' ends.
+    #[inline]
+    #[target_feature(enable = "neon,aes")]
+    pub(super) fn fused_sweep<const N: usize, const T: usize>(
+        block: &mut [F64],
+        src: Option<&[F64]>,
+        stride_rows: usize,
+        num_ntts: usize,
+        twiddles: &[F64; T],
+        kernel: impl Fn(&mut RowVectors<N>, &[Twiddle; T]),
+        tail: impl Fn(Option<[&[F64]; N]>, &mut [&mut [F64]; N]),
+    ) {
+        const CHUNK: usize = 2 * LANE_VECTORS;
+        let tw = twiddles.map(|t| (vdupq_n_u64(t.0), t == F64::ZERO));
+        let whole = num_ntts / CHUNK * CHUNK;
+        fused_rows::<N>(block, src, stride_rows, num_ntts, |src, rows| {
+            let mut lane = 0;
+            while lane < whole {
+                let chunks: [&mut [F64; CHUNK]; N] = rows
+                    .each_mut()
+                    .map(|row| (&mut row[lane..lane + CHUNK]).try_into().unwrap());
+                let mut v: RowVectors<N> = match &src {
+                    Some(src) => std::array::from_fn(|i| {
+                        let from: &[F64; CHUNK] = src[i][lane..lane + CHUNK].try_into().unwrap();
+                        std::array::from_fn(|k| load_at(from, 2 * k))
+                    }),
+                    None => std::array::from_fn(|i| std::array::from_fn(|k| load_at(&*chunks[i], 2 * k))),
+                };
+                kernel(&mut v, &tw);
+                for i in 0..N {
+                    for k in 0..LANE_VECTORS {
+                        store_at(chunks[i], 2 * k, v[i][k]);
+                    }
+                }
+                lane += CHUNK;
+            }
+            if whole < num_ntts {
+                let mut ends = rows.each_mut().map(|row| &mut row[whole..]);
+                tail(src.map(|src| src.map(|row| &row[whole..])), &mut ends);
+            }
+        });
     }
 }

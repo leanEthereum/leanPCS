@@ -28,6 +28,14 @@ pub(crate) trait Lane: Copy {
     /// χ on one lane: `a ^ (!b & c)`.
     fn chi(a: Self, b: Self, c: Self) -> Self;
 
+    /// How many of a row's five χ lanes take [`chi_plain`](Self::chi_plain).
+    const PLAIN_CHI: usize = 0;
+    /// χ in instructions other than [`chi`](Self::chi)'s, to spread a round over more execution units.
+    #[inline(always)]
+    fn chi_plain(a: Self, b: Self, c: Self) -> Self {
+        Self::chi(a, b, c)
+    }
+
     #[inline(always)]
     fn xor5(a: Self, b: Self, c: Self, d: Self, e: Self) -> Self {
         a.xor(b).xor(c).xor(d).xor(e)
@@ -171,16 +179,22 @@ fn pi_row<S: Lane>(a: &[S; STATE_LANES], d: &[S; 5], y: usize) -> [S; 5] {
     }
 }
 
+/// χ on lane `x` of a row: [`Lane::chi_plain`] on the first [`Lane::PLAIN_CHI`] lanes.
+#[inline(always)]
+fn chi_x<S: Lane>(x: usize, a: S, b: S, c: S) -> S {
+    if x < S::PLAIN_CHI { S::chi_plain(a, b, c) } else { S::chi(a, b, c) }
+}
+
 /// Output row `y` from its lanes before χ (`pi_row`), each rotated by its ρ: χ, ι on row 0, stored into `out` and folded
 /// into the column parities `c`.
 #[inline(always)]
 fn chi_row<S: Lane>(out: &mut [S; STATE_LANES], c: &mut [S; 5], y: usize, [b0, b1, b2, b3, b4]: [S; 5], rc: u64) {
     let mut r = [
-        S::chi(b0, b1, b2),
-        S::chi(b1, b2, b3),
-        S::chi(b2, b3, b4),
-        S::chi(b3, b4, b0),
-        S::chi(b4, b0, b1),
+        chi_x::<S>(0, b0, b1, b2),
+        chi_x::<S>(1, b1, b2, b3),
+        chi_x::<S>(2, b2, b3, b4),
+        chi_x::<S>(3, b3, b4, b0),
+        chi_x::<S>(4, b4, b0, b1),
     ];
     if y == 0 {
         r[0] = r[0].xor(S::splat(rc));
@@ -260,25 +274,39 @@ fn round<S: Lane, const ROWS: usize>(a: &[S; STATE_LANES], out: &mut [S; STATE_L
 pub(crate) fn permute<S: Lane>(a: &mut [S; STATE_LANES]) {
     let mut c = parities(a);
     for &rc in &RC {
-        let d = theta(&c);
-        let rows = [
-            pi_row(a, &d, 0),
-            pi_row(a, &d, 1),
-            pi_row(a, &d, 2),
-            pi_row(a, &d, 3),
-            pi_row(a, &d, 4),
-        ];
-        for (y, &row) in rows.iter().enumerate() {
-            chi_row(a, &mut c, y, row, rc);
-        }
+        round(a, &mut c, rc);
     }
 }
 
-/// The whole [`permute`]: every lane comes out permuted, which covers the first row the callers read.
+/// One round in place, `c` holding the column parities of `a` on entry and on exit.
+#[cfg(not(target_arch = "x86_64"))]
+#[inline(always)]
+fn round<S: Lane>(a: &mut [S; STATE_LANES], c: &mut [S; 5], rc: u64) {
+    let d = theta(c);
+    let rows = [
+        pi_row(a, &d, 0),
+        pi_row(a, &d, 1),
+        pi_row(a, &d, 2),
+        pi_row(a, &d, 3),
+        pi_row(a, &d, 4),
+    ];
+    for (y, &row) in rows.iter().enumerate() {
+        chi_row(a, c, y, row, rc);
+    }
+}
+
+/// [`permute`] where only the first row of the result is read, as a digest, a grind's lane or a challenge reads it:
+/// lanes `0..5` come out permuted, the others are left stale. The last round computes that row alone.
 #[cfg(not(target_arch = "x86_64"))]
 #[inline(always)]
 pub(crate) fn permute_first_row<S: Lane>(a: &mut [S; STATE_LANES]) {
-    permute(a);
+    let mut c = parities(a);
+    for &rc in &RC[..RC.len() - 1] {
+        round(a, &mut c, rc);
+    }
+    let d = theta(&c);
+    let row = pi_row(a, &d, 0);
+    chi_row(a, &mut c, 0, row, RC[RC.len() - 1]);
 }
 
 /// One state: the scalar permutation, and the batched one where no vector backend applies.
@@ -308,6 +336,131 @@ impl Lane for u64 {
     #[inline(always)]
     fn chi(a: Self, b: Self, c: Self) -> Self {
         a ^ (!b & c)
+    }
+}
+
+/// Two backends side by side, `A`'s states first: every operation runs on both, so their instructions interleave and
+/// different execution units (vector and integer) work at once.
+#[derive(Clone, Copy)]
+pub(crate) struct Pair<A, B>(A, B);
+
+impl<A: Lane, B: Lane> Lane for Pair<A, B> {
+    const WIDTH: usize = A::WIDTH + B::WIDTH;
+
+    #[inline(always)]
+    fn load(src: &[u64]) -> Self {
+        Pair(A::load(&src[..A::WIDTH]), B::load(&src[A::WIDTH..Self::WIDTH]))
+    }
+    #[inline(always)]
+    fn store(self, dst: &mut [u64]) {
+        self.0.store(&mut dst[..A::WIDTH]);
+        self.1.store(&mut dst[A::WIDTH..Self::WIDTH]);
+    }
+    #[inline(always)]
+    fn splat(x: u64) -> Self {
+        Pair(A::splat(x), B::splat(x))
+    }
+    #[inline(always)]
+    fn xor(self, o: Self) -> Self {
+        Pair(self.0.xor(o.0), self.1.xor(o.1))
+    }
+    #[inline(always)]
+    fn rotl<const N: i32>(self) -> Self {
+        Pair(self.0.rotl::<N>(), self.1.rotl::<N>())
+    }
+    #[inline(always)]
+    fn chi(a: Self, b: Self, c: Self) -> Self {
+        Pair(A::chi(a.0, b.0, c.0), B::chi(a.1, b.1, c.1))
+    }
+    const PLAIN_CHI: usize = A::PLAIN_CHI;
+    #[inline(always)]
+    fn chi_plain(a: Self, b: Self, c: Self) -> Self {
+        Pair(A::chi_plain(a.0, b.0, c.0), B::chi(a.1, b.1, c.1))
+    }
+    #[inline(always)]
+    fn xor5(a: Self, b: Self, c: Self, d: Self, e: Self) -> Self {
+        Pair(A::xor5(a.0, b.0, c.0, d.0, e.0), B::xor5(a.1, b.1, c.1, d.1, e.1))
+    }
+    #[inline(always)]
+    fn theta_d(c_prev: Self, c_next: Self) -> Self {
+        Pair(A::theta_d(c_prev.0, c_next.0), B::theta_d(c_prev.1, c_next.1))
+    }
+    #[inline(always)]
+    fn absorb(st: &mut [Self; STATE_LANES], inputs: &[u8], len: usize, at: usize, words: usize) {
+        let mut a: [A; STATE_LANES] = core::array::from_fn(|i| st[i].0);
+        let mut b: [B; STATE_LANES] = core::array::from_fn(|i| st[i].1);
+        A::absorb(&mut a, inputs, len, at, words);
+        B::absorb(&mut b, &inputs[A::WIDTH * len..], len, at, words);
+        for (i, lane) in st.iter_mut().enumerate() {
+            *lane = Pair(a[i], b[i]);
+        }
+    }
+    #[inline(always)]
+    fn digests(st: &[Self; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
+        let a: [A; STATE_LANES] = core::array::from_fn(|i| st[i].0);
+        let b: [B; STATE_LANES] = core::array::from_fn(|i| st[i].1);
+        let (x, y) = out.split_at_mut(A::WIDTH * OUT_LEN);
+        A::digests(&a, x);
+        B::digests(&b, y);
+    }
+}
+
+/// Experiments: the batched hashes on a chosen backend.
+#[doc(hidden)]
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
+pub mod exp {
+    use super::*;
+    type N = arm::Neon<{ cfg!(target_feature = "sha3") }>;
+    type P = arm::Neon<false>;
+    type M<const K: usize> = arm::Neon<{ cfg!(target_feature = "sha3") }, K>;
+    macro_rules! variants {
+        ($v:expr, $f:ident($($a:expr),*)) => {
+            match $v {
+                0 => $f::<N>($($a),*),
+                1 => $f::<M<1>>($($a),*),
+                2 => $f::<M<2>>($($a),*),
+                3 => $f::<M<3>>($($a),*),
+                4 => $f::<M<4>>($($a),*),
+                5 => $f::<M<5>>($($a),*),
+                6 => $f::<Pair<N, u64>>($($a),*),
+                7 => $f::<Pair<M<2>, u64>>($($a),*),
+                8 => $f::<Pair<M<3>, u64>>($($a),*),
+                9 => $f::<Pair<M<4>, u64>>($($a),*),
+                10 => $f::<Pair<M<5>, u64>>($($a),*),
+                11 => $f::<Pair<N, Pair<u64, u64>>>($($a),*),
+                12 => $f::<Pair<M<4>, Pair<u64, u64>>>($($a),*),
+                13 => $f::<u64>($($a),*),
+                14 => $f::<P>($($a),*),
+                _ => $f::<Pair<P, u64>>($($a),*),
+            }
+        };
+    }
+    pub const VARIANTS: usize = 16;
+    pub const NAMES: [&str; VARIANTS] = ["neon", "mix1", "mix2", "mix3", "mix4", "mix5", "neon+1", "mix2+1", "mix3+1", "mix4+1", "mix5+1", "neon+2", "mix4+2", "scalar", "nosha3", "nosha3+1"];
+    #[inline(never)]
+    pub fn shake(
+        v: usize,
+        data: &[u8],
+        len: usize,
+        state: &[u64; STATE_LANES],
+        out: &mut [MaybeUninit<u8>],
+        out_len: usize,
+    ) {
+        variants!(v, shake_many_with(data, len, state, out, out_len))
+    }
+    #[inline(never)]
+    pub fn nonce(
+        v: usize,
+        template: &[u64; STATE_LANES],
+        at: usize,
+        nonces: Range<u64>,
+        out: usize,
+        mask: u64,
+    ) -> Option<u64> {
+        variants!(v, first_nonce_with(template, at, nonces.clone(), out, mask))
+    }
+    pub fn width(v: usize) -> usize {
+        variants!(v, lanes_with())
     }
 }
 
@@ -341,7 +494,7 @@ macro_rules! dispatch {
                 dispatch!(@first $with, $params, $args, $ret; "avx512f" => x86::Avx512, "avx2" => x86::Avx2; u64)
             }
             all(target_arch = "aarch64", target_endian = "little", target_feature = "neon") => {
-                dispatch!(@first $with, $params, $args, $ret; "sha3" => arm::Neon<true>; arm::Neon<false>)
+                dispatch!(@first $with, $params, $args, $ret; "sha3" => Sha3Lane; NoSha3Lane)
             }
             _ => $with::<u64> $args,
         }
@@ -362,6 +515,35 @@ macro_rules! dispatch {
         $with::<$fallback> $args
     }};
 }
+
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
+mod sel {
+    use super::{Pair, arm::Neon};
+    #[cfg(not(any(kv_mix4, kv_mix3, kv_mix4p1, kv_mix3p1, kv_mix2p1, kv_neonp1, kv_mix5, kv_mix5p1)))]
+    pub(super) type Sha3Lane = Neon<true>;
+    #[cfg(kv_mix3)]
+    pub(super) type Sha3Lane = Neon<true, 3>;
+    #[cfg(kv_mix4)]
+    pub(super) type Sha3Lane = Neon<true, 4>;
+    #[cfg(kv_mix5)]
+    pub(super) type Sha3Lane = Neon<true, 5>;
+    #[cfg(kv_neonp1)]
+    pub(super) type Sha3Lane = Pair<Neon<true>, u64>;
+    #[cfg(kv_mix2p1)]
+    pub(super) type Sha3Lane = Pair<Neon<true, 2>, u64>;
+    #[cfg(kv_mix3p1)]
+    pub(super) type Sha3Lane = Pair<Neon<true, 3>, u64>;
+    #[cfg(kv_mix4p1)]
+    pub(super) type Sha3Lane = Pair<Neon<true, 4>, u64>;
+    #[cfg(kv_mix5p1)]
+    pub(super) type Sha3Lane = Pair<Neon<true, 5>, u64>;
+    #[cfg(not(kv_nosha3p1))]
+    pub(super) type NoSha3Lane = Neon<false>;
+    #[cfg(kv_nosha3p1)]
+    pub(super) type NoSha3Lane = Pair<Neon<false>, u64>;
+}
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
+use sel::{NoSha3Lane, Sha3Lane};
 
 /// How many states the batched entry points permute at once on this CPU. They take any count, and permute the
 /// remainder one at a time.
@@ -784,10 +966,29 @@ mod arm {
     /// rotate-and-XOR one `RAX1`, so its methods run only once `cpu_has!` has found sha3: inlined into the
     /// function `dispatch!` compiles with it, or out of line in tests.
     #[derive(Clone, Copy)]
-    pub(super) struct Neon<const SHA3: bool>(uint64x2_t);
+    pub(super) struct Neon<const SHA3: bool, const MIX: usize = 0>(uint64x2_t);
 
-    impl<const SHA3: bool> Lane for Neon<SHA3> {
+    impl<const SHA3: bool, const MIX: usize> Lane for Neon<SHA3, MIX> {
         const WIDTH: usize = 2;
+
+        const PLAIN_CHI: usize = if SHA3 { MIX } else { 0 };
+        /// `BIC` and an `EOR` LLVM cannot fuse into a `BCAX`: plain logic, which more vector pipes run than `SHA3`'s.
+        #[inline(always)]
+        fn chi_plain(a: Self, b: Self, c: Self) -> Self {
+            // SAFETY: NEON is in the aarch64 baseline; the asm only computes a register from two.
+            unsafe {
+                let t = vbicq_u64(c.0, b.0);
+                let r: uint64x2_t;
+                core::arch::asm!(
+                    "eor {r:v}.16b, {a:v}.16b, {t:v}.16b",
+                    r = lateout(vreg) r,
+                    a = in(vreg) a.0,
+                    t = in(vreg) t,
+                    options(pure, nomem, nostack, preserves_flags)
+                );
+                Self(r)
+            }
+        }
 
         #[inline(always)]
         fn load(src: &[u64]) -> Self {
@@ -945,7 +1146,9 @@ mod tests {
             all(target_arch = "x86_64", target_feature = "sse2") => {
                 if cpu_has!("avx512f") { 8 } else if cpu_has!("avx2") { 4 } else { 1 }
             }
-            all(target_arch = "aarch64", target_endian = "little", target_feature = "neon") => 2,
+            all(target_arch = "aarch64", target_endian = "little", target_feature = "neon") => {
+                if cpu_has!("sha3") { Sha3Lane::WIDTH } else { NoSha3Lane::WIDTH }
+            }
             _ => 1,
         };
         assert_eq!(lanes(), widest);
@@ -966,8 +1169,14 @@ mod tests {
         #[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
         {
             matches_the_scalar_backend::<arm::Neon<false>>();
+            matches_the_scalar_backend::<Pair<arm::Neon<false>, u64>>();
+            matches_the_scalar_backend::<NoSha3Lane>();
             if cpu_has!("sha3") {
                 matches_the_scalar_backend::<arm::Neon<true>>();
+                matches_the_scalar_backend::<arm::Neon<true, 2>>();
+                matches_the_scalar_backend::<arm::Neon<true, 5>>();
+                matches_the_scalar_backend::<Pair<arm::Neon<true, 4>, u64>>();
+                matches_the_scalar_backend::<Sha3Lane>();
             }
         }
     }

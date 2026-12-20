@@ -280,7 +280,8 @@ mod gfni_reduce {
 #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
 mod lanes {
     use core::arch::aarch64::*;
-    use primitives::field::gf2_64::aarch64::{pmull_hi_asm, pmull_lo_asm, reduce_pair_pmull4};
+    use primitives::field::gf2_64::aarch64::{pmull_hi_asm, pmull_lo_asm};
+    use primitives::field::neon::xor3_u64;
 
     /// Eight K elements in four NEON registers, lanes `2 j` and `2 j + 1` in register `j`.
     #[derive(Clone, Copy)]
@@ -354,13 +355,18 @@ mod lanes {
         U(std::array::from_fn(|i| unsafe { veorq_u64(a.0[i], b.0[i]) }))
     }
 
-    /// Lane `i` reduced: two folds by `0x1B` with PMULL, a pair of lanes at a time
-    /// (`gf2_64::aarch64::reduce_pair_pmull4`).
+    /// Lane `i` reduced, a pair of lanes at a time: their high words `H` (degree at most 62) zipped into one register
+    /// and folded by shifts, no PMULL. `H x^64 = trunc(G · 0x1B)` with `G = H ^ (H >> 60) ^ (H >> 61)` (the fold's
+    /// overflow folded first), so a pair is `L ^ G ^ (G << 1) ^ (G << 3) ^ (G << 4)`.
     #[inline(always)]
     pub fn reduce_u(p: U) -> V {
-        // SAFETY: the module's cfg enables aes.
+        // SAFETY: NEON is baseline on aarch64; `xor3_u64` is EOR3 where sha3 is enabled.
         V(std::array::from_fn(|j| unsafe {
-            reduce_pair_pmull4(p.0[2 * j], p.0[2 * j + 1])
+            let (p0, p1) = (p.0[2 * j], p.0[2 * j + 1]);
+            let (l, h) = (vzip1q_u64(p0, p1), vzip2q_u64(p0, p1));
+            let g = xor3_u64(h, vshrq_n_u64::<60>(h), vshrq_n_u64::<61>(h));
+            let r = xor3_u64(l, g, vshlq_n_u64::<1>(g));
+            xor3_u64(r, vshlq_n_u64::<3>(g), vshlq_n_u64::<4>(g))
         }))
     }
 
