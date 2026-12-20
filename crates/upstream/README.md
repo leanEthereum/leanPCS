@@ -62,3 +62,7 @@ upstream is listed below.
 - **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
   cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
   about 104 GB) proves, verifies, and rejects a wrong value.
+- `prover/pcs/src/ntt/openings.rs`, `ntt/stage.rs` (mobile-benchmark, `docs/mobile/openings.md`): `Rebuild::run` fills
+  and transforms the octet where the row's zero padding ends at the width of its lanes only (`Stage::fill_narrow`,
+  `Stage::pad`), not the padding's zero lanes; the same rows. Spans `Rebuild`, `Finish` (`ntt/openings.rs`),
+  `Split rows`, `Merkle open` (`whir.rs`) in level 0's opening.

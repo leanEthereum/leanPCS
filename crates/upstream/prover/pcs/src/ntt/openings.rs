@@ -81,9 +81,11 @@ impl AdditiveNttF64 {
                 let log_sub = plan.log_sub();
                 let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
                 subs.dedup();
-                let built = Rebuild::new(&plan, lanes, &subs).run(self);
+                let built = tracing::info_span!("Rebuild", subs = subs.len())
+                    .in_scope(|| Rebuild::new(&plan, lanes, &subs).run(self));
                 let sub_len = plan.sub_len();
-                self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
+                tracing::info_span!("Finish")
+                    .in_scope(|| self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len]))
             }
             Codeword::Message(ref msg, plan) => {
                 let log_sub = plan.log_sub();
@@ -244,6 +246,7 @@ impl<'a> Rebuild<'a> {
         } = self.plan;
         let (rows, log_step) = (1usize << (deep_start - start), self.plan.log_sub());
         let sub_len = self.plan.sub_len();
+        let pad = self.stage.pad();
         let mut built = primitives::uninit_vec(self.n_subs * sub_len);
         // A group writes row `r` of every queried sub-block, and the groups cover every residue `r`.
         let out = parallel::SendPtr(built.as_mut_ptr());
@@ -257,31 +260,38 @@ impl<'a> Rebuild<'a> {
                 let (stage, scratch) = all.split_at_mut(stage_len);
                 for t in lo..hi {
                     for octet in 0..num_ntts / 8 {
-                        self.stage.fill(stage, t * BATCH, octet);
+                        // The octet's lanes past the padding: a narrower transform where the padding ends in it.
+                        let w = (8 * octet + 8).saturating_sub(pad).min(8);
+                        let width = BATCH * w;
+                        let (stage, scratch) = (&mut stage[..rows * width], &mut scratch[..rows * width]);
+                        match w {
+                            8 => self.stage.fill(stage, t * BATCH, octet),
+                            0 => {}
+                            _ => self.stage.fill_narrow(stage, t * BATCH, octet, w),
+                        }
                         for (coset, run, live) in &self.cosets {
-                            let live_rows = Some(&live[..]);
-                            ntt.run_layers(
-                                scratch,
-                                Some(stage),
-                                deep_start,
-                                BATCH * 8,
-                                start,
-                                start,
-                                *coset,
-                                live_rows,
-                            );
+                            if w > 0 {
+                                ntt.run_layers(
+                                    scratch,
+                                    Some(stage),
+                                    deep_start,
+                                    width,
+                                    start,
+                                    start,
+                                    *coset,
+                                    Some(&live[..]),
+                                );
+                            }
                             for (pos, &i) in run.clone().zip(live) {
-                                for (s, line) in scratch[i * BATCH * 8..][..BATCH * 8]
-                                    .as_chunks::<8>()
-                                    .0
-                                    .iter()
-                                    .enumerate()
-                                {
+                                for s in 0..BATCH {
+                                    // The residue's eight words: the padding's zeros, then its `w` lanes.
+                                    let mut line = [F64::ZERO; 8];
+                                    line[8 - w..].copy_from_slice(&scratch[(i * BATCH + s) * w..][..w]);
                                     // SAFETY: this task alone owns row `t * BATCH + s` of every sub-block,
                                     // and `built` outlives the tasks.
                                     let dst =
                                         unsafe { out.slice(pos * sub_len + (t * BATCH + s) * num_ntts + 8 * octet, 8) };
-                                    stream.copy(dst, line);
+                                    stream.copy(dst, &line);
                                 }
                             }
                         }

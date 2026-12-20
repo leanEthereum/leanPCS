@@ -83,6 +83,8 @@ fn main() {
                 .flat_map(u64::to_le_bytes)
                 .collect::<Vec<u8>>(),
         );
+        let full = quotient::v5z::verifier::digest(&proved.proof, &openings);
+        println!("  openings digest {}", full[..8].iter().map(|b| format!("{b:02x}")).collect::<String>());
         println!(
             "  proof digest {}",
             digest[..8].iter().map(|b| format!("{b:02x}")).collect::<String>()

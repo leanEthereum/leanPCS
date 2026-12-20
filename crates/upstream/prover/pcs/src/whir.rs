@@ -109,7 +109,7 @@ impl<const N: usize, H> ProverData<N, H> {
         };
         let rows = self.ntt.rows(&self.codeword, msg, positions);
         match &self.split {
-            Some(split) => split.rows_at(&self.ntt, positions, &rows),
+            Some(split) => tracing::info_span!("Split rows").in_scope(|| split.rows_at(&self.ntt, positions, &rows)),
             None => rows,
         }
     }
@@ -1050,7 +1050,9 @@ fn upper_levels<const N: usize, H: TreeHash<N>>(
                         &padded[k * carried_lanes..][..carried_lanes]
                     }
                 };
-                ps.add_merkle_opening(l0_tree.open::<H>(&queries, row_words, num_interleaved_0, &group_rows, carried));
+                let opening = tracing::info_span!("Merkle open")
+                    .in_scope(|| l0_tree.open::<H>(&queries, row_words, num_interleaved_0, &group_rows, carried));
+                ps.add_merkle_opening(opening);
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
                 rows

@@ -153,6 +153,39 @@ impl<'a> Stage<'a> {
     }
 }
 
+impl Stage<'_> {
+    /// The leading words of a row that are zero padding: no lane of the message.
+    pub(super) fn pad(&self) -> usize {
+        self.row_words - self.lanes.n_lanes
+    }
+
+    /// [`Stage::fill`] of the octet's last `w` lanes only, `w` words a residue: `stage` has `rows` rows of
+    /// `BATCH * w` words, lane `8 * octet + 8 - w + k` of row `t0 + s + i * step` at word `(i * BATCH + s) * w + k`.
+    /// For the octet that holds the end of the padding, whose first `8 - w` lanes are zero. [Added here.]
+    pub(super) fn fill_narrow(&self, stage: &mut [F64], t0: usize, octet: usize, w: usize) {
+        let Self {
+            lanes,
+            log_step,
+            msg_rows,
+            row_words,
+        } = *self;
+        let rows = stage.len() / (BATCH * w);
+        assert!((1..=8).contains(&w) && stage.len() == rows * BATCH * w);
+        assert!(8 * octet + 8 - w >= self.pad() && 8 * octet + 8 <= row_words);
+        assert!(rows == 0 || t0 + ((rows - 1) << log_step) + BATCH <= msg_rows.min(lanes.rows));
+        for k in 0..w {
+            let block = row_words - 1 - (8 * octet + 8 - w + k);
+            let lane = &lanes.words[lanes.start(block) + t0..];
+            for i in 0..rows {
+                let line = &lane[i << log_step..][..BATCH];
+                for (s, &word) in line.iter().enumerate() {
+                    stage[(i * BATCH + s) * w + k] = word;
+                }
+            }
+        }
+    }
+}
+
 /// [`Stage::fill`], a target-feature function where AVX-512 or AVX2 is enabled, so its tiles move through registers.
 #[cfg_attr(
     all(target_arch = "x86_64", target_feature = "avx512f"),
