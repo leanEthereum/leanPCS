@@ -38,29 +38,9 @@ noncomputable abbrev setupS5 : OracleComp KeccakCalls (LeanVM.Prover.Tree × Pcs
 theorem setupLog5 {s : (LeanVM.Prover.Tree × PcsQuotient.Commitment) × Transcript}
     (hs : s ∈ support (loggedKC setupS5)) :
     ∃ L : Transcript, s.2 = Soundness.treeTr s.1.1 ++ L ∧ ∀ e ∈ L, e.1.length = 46 := by
-  unfold setupS5 PcsKS5.VH.setupWithH5 VH.commitmentWithH at hs
-  unfold loggedKC at hs
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hs
-  obtain ⟨tl, htl, hs⟩ := hs
-  have hb : (simulateQ logImplKC (VH.commitWithH callKeccak256 24
-      PcsBridge5.halfCircuit22.wiringTable5)).run [] =
-      (fun t => (t, Soundness.treeTr t)) <$> VH.commitWithH callKeccak256 24
-        PcsBridge5.halfCircuit22.wiringTable5 :=
-    Soundness.loggedKC_buildTree _ _
-  rw [hb, support_map] at htl
-  obtain ⟨t, -, rfl⟩ := htl
-  have hm : (VH.oodPointWithH callKeccak256 24 t.root >>=
-      fun z => (pure (t, (⟨t.root, PcsQuotient.tableEval PcsBridge5.halfCircuit22.wiringTable5 z⟩ :
-        PcsQuotient.Commitment)) : OracleComp KeccakCalls _)) =
-      (fun z => (t, (⟨t.root, PcsQuotient.tableEval PcsBridge5.halfCircuit22.wiringTable5 z⟩ :
-        PcsQuotient.Commitment))) <$> VH.oodPointWithH callKeccak256 24 t.root := by
-    rw [map_eq_bind_pure_comp]
-    rfl
-  simp only at hs
-  rw [hm, simulateQ_map, StateT.run_map, support_map] at hs
-  obtain ⟨p, hp, rfl⟩ := hs
-  obtain ⟨L, hL, hP⟩ := log_support (fun x => x.length = 46) _ (hashOK_ood _ _) _ p hp
-  exact ⟨L, hL, hP⟩
+  have e : setupS5 = VH.commitmentWithH callKeccak256 24 PcsBridge5.halfCircuit22.wiringTable5 := rfl
+  rw [e] at hs
+  exact PcsKS.commitmentLog _ _ hs
 
 /-! ## The experiment -/
 
@@ -120,8 +100,7 @@ theorem prEvent_soundness5_le (A : PcsQuotient5.Adversary5) :
       Pr{let z ← Common.runWithRandomPermutation (rpmGameG setupS5 (advS5 A) verV5)}[BreaksG EvK5 z] := by
   rw [soundnessExperiment5_eq, prEvent_map]
   refine prEvent_mono_of_support _ _ _ fun z hz hb => ?_
-  have hz' := support_simulateQ_run'_subset _ _ _ hz
-  simp only [rpmGameG, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
+  have hz' := PcsKS.rpmGameG_support setupS5 (advS5 A) verV5 hz
   obtain ⟨s, hs, p, -, v, -, rfl⟩ := hz'
   obtain ⟨L, hL, hP⟩ := setupLog5 (support_simulateQ_subset' _ _ hs)
   refine ⟨hb.1, fun hx => hb.2 ?_⟩

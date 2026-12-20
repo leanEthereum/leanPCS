@@ -306,11 +306,14 @@ theorem rejectGood5_of_honest {A : Finset E} {S : E → Finset E}
     exact prEvent_run_randomOracle_eq_loggedRO _
       (fun (z : Bool × (E × Option E)) _ ↦ z.1 = false ∧ ¬ BadV A S z.2)
   rw [e]
-  refine (prEvent_run_loggedRO_le_of_freshStepBound hstep _ (2 ^ 48)
-    (isTotalQueryBound_of_queryCostAtMost (hcost stmt w c)) []
+  have hc := isTotalQueryBound_of_queryCostAtMost (hcost stmt w c)
+  clear e hcost
+  generalize hXe : stagedRun5 stmt w c = X at hc ⊢
+  refine (prEvent_run_loggedRO_le_of_freshStepBound hstep _ (2 ^ 48) hc []
     (fun (z : Bool × (E × Option E)) _ ↦ z.1 = false ∧ ¬ BadV A S z.2)
     fun z hz hev ↦ ?_).trans ?_
-  · have hlook := (simulateQ_look_of_mem_support _ [] z hz).2 z.2 (List.prefix_refl _)
+  · have hlook := E2ECompleteness.Pcs.look_of_mem_loggedRO X z hz
+    rw [← hXe] at hlook
     exact one_le_powPot_of_rejected5 hH hrel c hlook hev.1 hev.2
   · rw [powPot_nil, tBadPot_nil, zero_add, zero_add, mul_add]
     exact add_le_add grinding_le εT5_le
