@@ -9,7 +9,7 @@ public import LeanVM.Protocol.Compile.Cost
 
 `calls_runFromLog`: the run of the honest prover (`runFromLog`) beside a verifier's program of cost
 `n` makes at most `n` times `runUnit fuel` calls of the permutation, if the matrices its script
-commits have rows of at most `64` words (`ScriptWordsLE`, which `wordsLE_proveWhir` proves of the
+commits have rows of at most `96` words (`ScriptWordsLE`, which `wordsLE_proveWhir` proves of the
 honest script on every valid ladder).
 -/
 
@@ -127,11 +127,11 @@ theorem length_flatMap_three {γ : Type} (f g h : ℕ → γ) :
     simp only [List.length_cons, List.length_nil]
     omega
 
-/-- **The honest levels commit rows of at most `64` words**, on levels whose committed rows are
+/-- **The honest levels commit rows of at most `96` words**, on levels whose committed rows are
 (`pcsHeightsLE`). -/
 theorem wordsLE_levelsA (height : ℕ) :
     ∀ (levels : List Level) (mu : ℕ) (w p : Array E), pcsHeightsLE height mu levels = true →
-      ScriptWordsLE 64 (Prover.levelsA mu levels w p)
+      ScriptWordsLE 96 (Prover.levelsA mu levels w p)
   | [], _, _, _, _ => by unfold Prover.levelsA; trivial
   | ⟨level, bits⟩ :: rest, mu, w, p, h => by
     unfold Prover.levelsA
@@ -154,11 +154,11 @@ theorem wordsLE_levelsA (height : ℕ) :
         rw [length_flatMap_three, List.length_range]
         exact h.1.2
 
-/-- **The honest script commits rows of at most `64` words** on a ladder that passes
+/-- **The honest script commits rows of at most `96` words** on a ladder that passes
 `pcsHeightsLE`. -/
 theorem wordsLE_proveWhir (height : ℕ) (levels : List Level) (n : ℕ) (words : Array K)
     (point oodPoint : List E) (h : pcsHeightsLE height n levels = true) :
-    ScriptWordsLE 64 (Prover.proveWhir levels n words point oodPoint) := by
+    ScriptWordsLE 96 (Prover.proveWhir levels n words point oodPoint) := by
   unfold Prover.proveWhir
   exact ScriptWordsLE.bind ScriptWordsLE.sampleE fun _ ↦ wordsLE_levelsA height _ _ _ _ h
 
@@ -203,16 +203,16 @@ theorem wordOf_length {α : Type} {B : ℕ} {S : Option (Script α)} (h : OptWor
 
 /-! ## The run -/
 
-/-- **The calls of one unit of a program's cost**: a tree of height `36` over rows of `64` words, or
-a search of `fuel` nonces, with the absorptions. -/
+/-- **The calls of one unit of a program's cost**: half a tree of height `36` over rows of `96`
+words (a commitment costs two units), or a search of `fuel` nonces, with the absorptions. -/
 def runUnit (fuel : ℕ) : ℕ := 5 * 2 ^ 36 + 2 * fuel + 2
 
 /-- **`runFromLog` makes at most `n · runUnit fuel` calls** on a program of cost `n` whose
-commitments have height at most `height ≤ 36`, if its script commits rows of at most `64` words. -/
+commitments have height at most `height ≤ 36`, if its script commits rows of at most `96` words. -/
 theorem calls_runFromLog (fuel height : ℕ) (hh : height ≤ 36) {α β : Type} :
     ∀ (P : VerifierProgram α) (S : Option (Script β)) (sp : Sponge)
       (cs : List (Prover.Tree × ℕ)) (n : ℕ) (Q : α → Prop),
-      P.Costs height n Q → OptWordsLE 64 S →
+      RCosts 96 height P n Q → OptWordsLE 96 S →
       Calls (runFromLog callKeccakF1600 fuel P S sp cs) (n * runUnit fuel)
   | .ret _, _, _, _, _, _, _, _ => by
     unfold runFromLog
@@ -265,9 +265,9 @@ theorem calls_runFromLog (fuel height : ℕ) (hh : height ≤ 36) {α β : Type}
     have h1 := hp.2.2.1
     have hht : ht ≤ 36 := hp.1.trans hh
     have hp2 : 2 ^ ht ≤ 2 ^ 36 := Nat.pow_le_pow_right (by norm_num) hht
-    have hT := calls_buildTree ht 64 (Script.wordOf S) (wordOf_length hS)
-    have hU : 5 * 2 ^ 36 + 2 ≤ 2 * runUnit fuel := by unfold runUnit; omega
-    refine Calls.mono (N := (2 ^ ht * (8 * 64 / 136 + 1) + 2 ^ ht) +
+    have hT := calls_buildTree ht 96 (Script.wordOf S) (wordOf_length hS)
+    have hU : 7 * 2 ^ 36 + 2 ≤ 2 * runUnit fuel := by unfold runUnit; omega
+    refine Calls.mono (N := (2 ^ ht * (8 * 96 / 136 + 1) + 2 ^ ht) +
       (1 + (1 + ((n - 2) * runUnit fuel + 0))))
       (hT.bind fun tree ↦ (calls_absorb _ _ _).bind fun sp0 ↦ (calls_absorb _ _ _).bind
         fun sp1 ↦ (calls_runFromLog fuel height hh k _ sp1 _ (n - 2) Q hp.2.2.2

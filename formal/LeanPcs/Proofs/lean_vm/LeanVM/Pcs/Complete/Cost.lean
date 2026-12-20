@@ -38,18 +38,19 @@ open OracleComp OracleSpec
 /-! ## The verifier's program -/
 
 /-- **The cost of `verifyWhir` on a valid shape**: at most `2^20` quarters of a query, its
-commitments of height at most `36`. -/
+commitments of height at most `36` and rows of at most `96` words. -/
 theorem costLE_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Level}
     (hl : ladder shape.n shape.logInvRate = some levels) (point : List E) (value : E)
     (ood : List E) (oodValue : E) :
-    (verifyWhir levels shape.n point value ood oodValue).CostLE 36 (2 ^ 20) := by
+    RCostLE 96 36 (verifyWhir levels shape.n point value ood oodValue) (2 ^ 20) := by
   have hc := pcsCheck_of_valid hs
   unfold pcsCheck at hc
   rw [hl] at hc
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨hH, hD⟩, hcost⟩ := hc
   unfold LeanPcs.verifyWhir
-  refine VerifierProgram.Costs.seq (a := 4) VerifierProgram.Costs.sampleE (fun _ _ ↦ ?_)
+  refine RCosts.seq (a := 4) (RCosts.ofCosts (by norm_num) VerifierProgram.Costs.sampleE)
+    (fun _ _ ↦ ?_)
     (by omega)
   exact (costs_whirLevels shape.n _ _ levels 0 _ shape.n (by simp) hH hD).mono (by omega)
     fun _ h ↦ h
@@ -57,16 +58,16 @@ theorem costLE_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Leve
 /-! ## The run with the roots given -/
 
 /-- The calls of `grindRun` on a program of cost `n`. -/
-theorem isTotalQueryBound_grindRunAux (fuel height : ℕ) {α β : Type} :
+theorem isTotalQueryBound_grindRunAux (fuel W height : ℕ) {α β : Type} :
     ∀ (P : VerifierProgram α) (S : Option (Script β)) (sp : Sponge) (cs : List (ℕ × Word))
-      (roots : List Digest320) (n : ℕ) (Q : α → Prop), P.Costs height n Q →
+      (roots : List Digest320) (n : ℕ) (Q : α → Prop), RCosts W height P n Q →
       IsTotalQueryBound (grindRun callKeccakF1600 fuel P S sp cs roots) (n * (2 * fuel + 2))
   | .ret _, _, _, _, _, _, _, _ => trivial
   | .fail, _, _, _, _, _, _, _ => trivial
   | .read k, S, sp, cs, roots, n, Q, hp => by
     simp only [grindRun]
     refine (isTotalQueryBound_absorb_le (n := (n - 1) * (2 * fuel + 2)) _ _ _ fun sp' ↦
-      isTotalQueryBound_grindRunAux fuel height _ _ sp' cs roots (n - 1) Q (hp.2 _)).mono ?_
+      isTotalQueryBound_grindRunAux fuel W height _ _ sp' cs roots (n - 1) Q (hp.2 _)).mono ?_
     have h1 := hp.1
     obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
     rw [Nat.add_sub_cancel, Nat.add_mul]
@@ -74,7 +75,7 @@ theorem isTotalQueryBound_grindRunAux (fuel height : ℕ) {α β : Type} :
   | .sample k, S, sp, cs, roots, n, Q, hp => by
     simp only [grindRun]
     refine (isTotalQueryBound_squeeze_le (n := (n - 4) * (2 * fuel + 2)) _ fun r ↦
-      isTotalQueryBound_grindRunAux fuel height _ _ r.2 cs roots (n - 4) Q (hp.2 _)).mono ?_
+      isTotalQueryBound_grindRunAux fuel W height _ _ r.2 cs roots (n - 4) Q (hp.2 _)).mono ?_
     have h1 := hp.1
     obtain ⟨n', rfl⟩ : ∃ n', n = n' + 4 := ⟨n - 4, by omega⟩
     rw [Nat.add_sub_cancel, Nat.add_mul]
@@ -86,7 +87,7 @@ theorem isTotalQueryBound_grindRunAux (fuel height : ℕ) {α β : Type} :
     · split
       · trivial
       · exact isTotalQueryBound_absorbNonce_le (c := (n - 5) * (2 * fuel + 2)) _ _ fun r ↦
-          isTotalQueryBound_grindRunAux fuel height k _ r.2 cs roots (n - 5) Q hp.2
+          isTotalQueryBound_grindRunAux fuel W height k _ r.2 cs roots (n - 5) Q hp.2
     · have h1 := hp.1
       obtain ⟨n', rfl⟩ : ∃ n', n = n' + 5 := ⟨n - 5, by omega⟩
       rw [Nat.add_sub_cancel, Nat.add_mul]
@@ -95,7 +96,7 @@ theorem isTotalQueryBound_grindRunAux (fuel height : ℕ) {α β : Type} :
     simp only [grindRun]
     refine (isTotalQueryBound_absorb_le (n := (n - 2) * (2 * fuel + 2) + 1) _ _ _ fun sp0 ↦
       isTotalQueryBound_absorb_le _ _ _ fun sp1 ↦
-        isTotalQueryBound_grindRunAux fuel height k _ sp1 _ _ (n - 2) Q hp.2.2.2).mono ?_
+        isTotalQueryBound_grindRunAux fuel W height k _ sp1 _ _ (n - 2) Q hp.2.2.2).mono ?_
     have h1 := hp.2.2.1
     obtain ⟨n', rfl⟩ : ∃ n', n = n' + 2 := ⟨n - 2, by omega⟩
     rw [Nat.add_sub_cancel, Nat.add_mul]
@@ -104,16 +105,16 @@ theorem isTotalQueryBound_grindRunAux (fuel height : ℕ) {α β : Type} :
     simp only [grindRun]
     split
     · trivial
-    · exact (isTotalQueryBound_grindRunAux fuel height _ _ sp cs roots
+    · exact (isTotalQueryBound_grindRunAux fuel W height _ _ sp cs roots
         (n - VerifierProgram.openCost height ps.length) Q (hp.2 _)).mono
         (Nat.mul_le_mul_right _ (Nat.sub_le _ _))
 
 /-- **`grindRun` makes at most `n (2 fuel + 2)` calls** on a program of cost `n`. -/
-theorem isTotalQueryBound_grindRun (fuel : ℕ) {α β : Type} {height n : ℕ} {P : VerifierProgram α}
-    (hP : P.CostLE height n) (S : Option (Script β)) (sp : Sponge) (cs : List (ℕ × Word))
+theorem isTotalQueryBound_grindRun (fuel : ℕ) {α β : Type} {W height n : ℕ}
+    {P : VerifierProgram α} (hP : RCostLE W height P n) (S : Option (Script β)) (sp : Sponge) (cs : List (ℕ × Word))
     (roots : List Digest320) :
     IsTotalQueryBound (grindRun callKeccakF1600 fuel P S sp cs roots) (n * (2 * fuel + 2)) :=
-  isTotalQueryBound_grindRunAux fuel height P S sp cs roots n _ hP
+  isTotalQueryBound_grindRunAux fuel W height P S sp cs roots n _ hP
 
 /-- **Every call of `grindRun` is short**: it calls the permutation alone. -/
 theorem allQ_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S : Option (Script β))
@@ -266,18 +267,19 @@ theorem qc_verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : Pc
       show 2 ^ Whir.initialFold ≤ 64
       decide +kernel
     have hroots : ∀ r ∈ [(commitment.root, levelHeight shape.n first.whir, shape.lanes,
-        shape.lanes)], r.2.1 ≤ 36 ∧ r.2.2.1 ≤ 64 ∧ r.2.2.2 ≤ 64 := by
+        shape.lanes)], r.2.1 ≤ 36 ∧ r.2.2.1 ≤ 96 ∧ r.2.2.2 ≤ 96 := by
       intro r hr
       rw [List.mem_singleton] at hr
       subst hr
-      exact ⟨show levelHeight shape.n first.whir ≤ 36 by omega, hlanes, hlanes⟩
+      exact ⟨show levelHeight shape.n first.whir ≤ 36 by omega, hlanes.trans (by norm_num),
+        hlanes.trans (by norm_num)⟩
     have hseed : Calls (claimSeedWith callKeccakF1600 shape commitment claim) (7 + 1) := by
       unfold claimSeedWith
       exact ((calls_shake256_320 _).mono (M := 7) (by
         rw [claimBytes_length]; omega)).bind fun _ ↦ Calls.queryF _
     refine Calls.mono (N := shape.n + ((7 + 1) + (2 ^ 20 + 0)))
       ((calls_oodPoint _ _).bind fun oodPoint ↦ hseed.bind fun seed ↦
-        (calls_run 36 _ _ (2 ^ 20) _
+        (calls_run 36 (by norm_num) _ _ (2 ^ 20) _
           (costLE_verifyWhir hv hl claim.point.toList claim.value oodPoint commitment.oodValue)
           (widthsLE_verifyWhir _ _ _ _ _ _ (foldsLE_of_pcsHeightsLE _ _ _ hc.1.1))
           hroots).bind fun r ↦ ?_) ?_
