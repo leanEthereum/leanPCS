@@ -375,12 +375,13 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   (`delta2Closed ≤ 2^-164`); **the recursion's completeness at the real deployment** (`RecCompose.Pi1K.recCompleteness_real`:
   the composed Lean prover rejected with probability at most δ1 + δh + 2^-164, under the evaluated checks and the two
   premises `Pi1CompletenessKeccak δ1`, `Pi1HazardKeccakHonest δh` about the honest π1-rec4 run at Keccak-f[1600]).
-- **leanPCS in Lean, vendored from leanVM `3f48028f`** ([`formal/LeanPcs`](formal/LeanPcs/README.md), built on h3, axioms
+- **leanPCS in Lean, vendored from leanVM `3f48028f`** ([`formal/LeanPcs`](formal/LeanPcs/README.md), built on h5, axioms
   `propext`, `Classical.choice`, `Quot.sound`): `LeanPcs.theorems_hold`, leanPCS's extraction (binding), completeness,
   zero-knowledge-layout completeness and zero knowledge, for leanVM's extractor and simulator, with the explanation
   [`docs/leanpcs/zk_for_free.tex`](docs/leanpcs/zk_for_free.tex). It states leanPCS itself, not this repository's two
-  lines on top of it (their Lean is still on the previous PCS), and at leanVM's ladder: since 2026-12-20 the Rust's
-  leanPCS has its own WHIR shape, which `formal/LeanPcs` does not state yet (its README).
+  lines on top of it (their Lean is still on the previous PCS), at the Rust's WHIR shape (since 2026-12-20: after
+  level 0 the domain shrinks by 4 bits, later levels fold 5), its 160-bit tables checked in exact arithmetic
+  (`pcsShapeOK`) from certificates the Rust search writes (its README).
 - **Argued and tested (current code)**: v5c's soundness and zero knowledge ([`docs/night/mgas.md`](docs/night/mgas.md)
   §2: the conic's binding, the pole condition (P5z) with v5c's owners asserted by `Index::new`, the revealed values'
   rank 9 at full size, `tests/v5z_hiding.rs`), the pruned masks' constructions and tests
