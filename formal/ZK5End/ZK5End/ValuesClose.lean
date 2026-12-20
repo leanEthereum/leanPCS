@@ -4,6 +4,7 @@
 -- `formal/EndToEnd/ZK/PcsGroup1Weights.lean`'s (`nov_coefficients_eval'`, `sq_iterate_pt`, `telescope`) at `2^23`.
 import ZK5End.StepRevealMass
 import Zk5Reveal.Table
+import Zk5Reveal.Uniform
 import ZK.PcsGroup1Weights
 import ZK.PcsExtract
 import Kc5Circuit.Labels
@@ -485,7 +486,7 @@ theorem prEvent_wordsDist_ge (n : ℕ) (f : Fin n → K) :
 
 /-- The uniform mass of a finite type, as `ℝ≥0∞`. -/
 theorem uniform_apply {α : Type} [Fintype α] [Nonempty α] (a : α) :
-    PMF.uniformOfFintype α a = (Fintype.card α : ℝ≥0∞)⁻¹ := PMF.uniformOfFintype_apply a
+    PMF.uniformFintype α a = (Fintype.card α : ℝ≥0∞)⁻¹ := PMF.uniformFintype_apply a
 
 theorem card_E3 : ((Fintype.card (E × E × E) : ℕ) : ℝ≥0∞) = ((2 : ℝ≥0∞) ^ 192) ^ 3 := by
   rw [Fintype.card_prod, Fintype.card_prod, Fintype.card_eq_nat_card, card_E']
@@ -531,8 +532,8 @@ theorem valuesClose_of (hfit : PadFits) : ValuesClose εRevealBad := by
   have hin : ∀ x ∉ Zk5Reveal.Bad tPad,
       ∑' y, u * ∑' c, u * (if F x (c, y) = vt then (1 : ℝ≥0∞) else 0) = e4 := by
     intro x hx
-    have hm : (PMF.map (F x) (PMF.uniformOfFintype ((ι → K) × (ι → K)))) vt =
-        PMF.uniformOfFintype (E × E × E) vt := by
+    have hm : (PMF.map (F x) (PMF.uniformFintype ((ι → K) × (ι → K)))) vt =
+        PMF.uniformFintype (E × E × E) vt := by
       rw [hunif s hs Lw _ hL x hx (u0 (V5z.cells5 w)) (v0 (V5z.cells5 w))]
     rw [PMF.map_apply, uniform_apply] at hm
     refine Eq.trans ?_ hm
@@ -572,7 +573,7 @@ theorem valuesClose_of (hfit : PadFits) : ValuesClose εRevealBad := by
         (ENNReal.tsum_le_tsum fun c ↦ mul_le_mul' (hge c) le_rfl)
   refine le_trans ?_ hlow
   -- the good `x`-words' mass
-  set U := PMF.uniformOfFintype (ι → K)
+  set U := PMF.uniformFintype (ι → K)
   have hgood : ∑' x, u * (if x ∈ Zk5Reveal.Bad tPad then 0 else e4) =
       e4 * U.toOuterMeasure (Zk5Reveal.Bad tPad)ᶜ := by
     rw [PMF.toOuterMeasure_apply, ← ENNReal.tsum_mul_left]

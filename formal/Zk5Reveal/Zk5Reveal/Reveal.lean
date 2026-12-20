@@ -61,10 +61,15 @@ theorem card_fiber_affine {G H : Type*} [AddCommGroup G] [AddCommGroup H] [Finty
     abel
 
 open scoped ENNReal in
+theorem sum_ite_const {α : Type*} [Fintype α] (p : α → Prop) [DecidablePred p] (c : ℝ≥0∞) :
+    (∑ x, if p x then c else 0) = (Finset.univ.filter p).card * c := by
+  rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
+
+open scoped ENNReal in
 /-- **Equal fibers make the image of the uniform distribution uniform.** -/
 theorem map_uniform_of_card_fiber {α β : Type*} [Fintype α] [Fintype β] [DecidableEq β] [Nonempty α]
     [Nonempty β] (f : α → β) (k : ℕ) (hk : ∀ b, (Finset.univ.filter fun a ↦ f a = b).card = k) :
-    PMF.map f (PMF.uniformOfFintype α) = PMF.uniformOfFintype β := by
+    PMF.map f (PMF.uniformFintype α) = PMF.uniformFintype β := by
   have hα : Fintype.card α = Fintype.card β * k := by
     rw [← Finset.card_univ, Finset.card_eq_sum_card_fiberwise (f := f) (t := Finset.univ)
       (fun _ _ ↦ Finset.mem_coe.2 (Finset.mem_univ _))]
@@ -74,12 +79,16 @@ theorem map_uniform_of_card_fiber {α β : Type*} [Fintype α] [Fintype β] [Dec
     rw [h, mul_zero] at hα
     exact Fintype.card_ne_zero hα
   ext b
-  rw [PMF.map_apply, tsum_fintype, PMF.uniformOfFintype_apply]
-  simp only [PMF.uniformOfFintype_apply]
-  rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
-  have hfil : (Finset.univ.filter fun a ↦ b = f a) = Finset.univ.filter fun a ↦ f a = b :=
-    Finset.filter_congr fun _ _ ↦ eq_comm
-  rw [hfil, hk, hα, Nat.cast_mul, ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _))
+  rw [PMF.map_apply, tsum_fintype, PMF.uniformFintype_apply]
+  simp only [PMF.uniformFintype_apply]
+  erw [sum_ite_const]
+  have hfc : ∀ [DecidablePred fun a ↦ b = f a], (Finset.univ.filter fun a ↦ b = f a).card = k :=
+    fun {_} ↦ by
+      rw [← hk b]
+      congr 1
+      ext a
+      simp [eq_comm]
+  rw [@hfc (fun a ↦ Classical.propDecidable _), hα, Nat.cast_mul, ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _))
     (Or.inr (by exact_mod_cast hk0)), mul_comm, mul_assoc,
     ENNReal.inv_mul_cancel (by exact_mod_cast hk0) (ENNReal.natCast_ne_top _), mul_one]
 
@@ -265,8 +274,8 @@ theorem lin_surjective {s : E} (hs : s ∉ Set.range (algebraMap K E)) {L : K �
 theorem revealed5_uniform {s : E} (hs : s ∉ Set.range (algebraMap K E)) {L : K → E → E} {κ : E}
     {t : ι → K} (hL : LagrangeAt L κ s t) (ht : Function.Injective fun i ↦ S (t i))
     (hN : 6 ≤ Fintype.card ι) {x : ι → K} (hx : x ∉ Bad t) (w : E × E × E) :
-    PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealed5 L s t w x ce.1 ce.2) (PMF.uniformOfFintype _) =
-      PMF.uniformOfFintype (E × E × E) := by
+    PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealed5 L s t w x ce.1 ce.2) (PMF.uniformFintype _) =
+      PMF.uniformFintype (E × E × E) := by
   classical
   apply map_uniform_of_card_fiber _ (Finset.univ.filter fun ce ↦ lin L s t x ce = 0).card
   intro r
@@ -282,12 +291,12 @@ probability at most `|K|^17/|K|^N`, and off it, for every `s ∉ K`, every inter
 Lagrange shape and every witness (`w`), the revealed `(X, C, S)` is exactly uniform on `E³` over the padding rows'
 `c`- and `e`-words. -/
 theorem revealedUniform5 (t : ι → K) (ht : Function.Injective fun i ↦ S (t i)) (hN : 6 ≤ Fintype.card ι) :
-    (PMF.uniformOfFintype (ι → K)).toOuterMeasure (Bad t) ≤
+    (PMF.uniformFintype (ι → K)).toOuterMeasure (Bad t) ≤
         (Fintype.card K : ℝ≥0∞) ^ 17 / (Fintype.card K : ℝ≥0∞) ^ Fintype.card ι ∧
       ∀ s : E, s ∉ Set.range (algebraMap K E) → ∀ (L : K → E → E) (κ : E), LagrangeAt L κ s t →
         ∀ x ∉ Bad t, ∀ w : E × E × E,
-          PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealed5 L s t w x ce.1 ce.2) (PMF.uniformOfFintype _) =
-            PMF.uniformOfFintype (E × E × E) := by
+          PMF.map (fun ce : (ι → K) × (ι → K) ↦ revealed5 L s t w x ce.1 ce.2) (PMF.uniformFintype _) =
+            PMF.uniformFintype (E × E × E) := by
   have : CharP K 2 := charP_K E
   exact ⟨prob_bad_le t ht hN, fun s hs L κ hL x hx w ↦ revealed5_uniform hs hL ht hN hx w⟩
 

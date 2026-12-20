@@ -267,7 +267,7 @@ theorem prEvent_length_ne (n : ℕ) : Pr{let z ← iidE n}[z.length ≠ n] = 0 :
 
 theorem c64_eq : c64 = ((2 : ℝ≥0∞) ^ 64)⁻¹ := by
   rw [c64]
-  congr 1
+  refine congrArg (·⁻¹) ?_
   norm_num
 
 theorem κE_le : κE ≤ c64 * c64 := by

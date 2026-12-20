@@ -75,6 +75,7 @@ theorem prEvent_firstBlock_eq [SampleableType (Fin L.maskDim → K)] (D : Fin L.
     exact tsum_prEvent_eq_one _
   simpa only [true_and, sub_eq_zero, hT, one_mul] using key
 
+set_option linter.concreteInstances false in
 open Classical in
 /-- **The leaves' collisions, averaged over a uniform mask**: under `PairShift i j` for every pair `j < i` of
 leaves, `E[leafErr] ≤ N² |K|^-17 + 2 (4N) (4N) / |S|`. -/
