@@ -1,7 +1,7 @@
 //! The permutation over any lane type, and the batched entry points that permute several states at once, one vector
-//! register per state lane: AVX-512 (eight states), AVX2 (four), NEON on little-endian AArch64 (two, with the SHA3
-//! instructions where the CPU has them), or one at a time elsewhere. Every batched function is byte-identical to its
-//! one-input form.
+//! register per state lane: AVX-512 (eight states), AVX2 (four), on little-endian AArch64 two in NEON (with the SHA3
+//! instructions where the CPU has them) beside a third in the integer registers, or one at a time elsewhere. Every
+//! batched function is byte-identical to its one-input form.
 //!
 //! Each entry point takes the widest backend the CPU runs. With the `std` feature it asks the OS, so a build for the
 //! architecture's baseline still uses every backend; without it, the build's target features decide.
@@ -341,9 +341,11 @@ impl Lane for u64 {
 
 /// Two backends side by side, `A`'s states first: every operation runs on both, so their instructions interleave and
 /// different execution units (vector and integer) work at once.
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
 #[derive(Clone, Copy)]
 pub(crate) struct Pair<A, B>(A, B);
 
+#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
 impl<A: Lane, B: Lane> Lane for Pair<A, B> {
     const WIDTH: usize = A::WIDTH + B::WIDTH;
 
@@ -405,65 +407,6 @@ impl<A: Lane, B: Lane> Lane for Pair<A, B> {
     }
 }
 
-/// Experiments: the batched hashes on a chosen backend.
-#[doc(hidden)]
-#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
-pub mod exp {
-    use super::*;
-    type N = arm::Neon<{ cfg!(target_feature = "sha3") }>;
-    type P = arm::Neon<false>;
-    type M<const K: usize> = arm::Neon<{ cfg!(target_feature = "sha3") }, K>;
-    macro_rules! variants {
-        ($v:expr, $f:ident($($a:expr),*)) => {
-            match $v {
-                0 => $f::<N>($($a),*),
-                1 => $f::<M<1>>($($a),*),
-                2 => $f::<M<2>>($($a),*),
-                3 => $f::<M<3>>($($a),*),
-                4 => $f::<M<4>>($($a),*),
-                5 => $f::<M<5>>($($a),*),
-                6 => $f::<Pair<N, u64>>($($a),*),
-                7 => $f::<Pair<M<2>, u64>>($($a),*),
-                8 => $f::<Pair<M<3>, u64>>($($a),*),
-                9 => $f::<Pair<M<4>, u64>>($($a),*),
-                10 => $f::<Pair<M<5>, u64>>($($a),*),
-                11 => $f::<Pair<N, Pair<u64, u64>>>($($a),*),
-                12 => $f::<Pair<M<4>, Pair<u64, u64>>>($($a),*),
-                13 => $f::<u64>($($a),*),
-                14 => $f::<P>($($a),*),
-                _ => $f::<Pair<P, u64>>($($a),*),
-            }
-        };
-    }
-    pub const VARIANTS: usize = 16;
-    pub const NAMES: [&str; VARIANTS] = ["neon", "mix1", "mix2", "mix3", "mix4", "mix5", "neon+1", "mix2+1", "mix3+1", "mix4+1", "mix5+1", "neon+2", "mix4+2", "scalar", "nosha3", "nosha3+1"];
-    #[inline(never)]
-    pub fn shake(
-        v: usize,
-        data: &[u8],
-        len: usize,
-        state: &[u64; STATE_LANES],
-        out: &mut [MaybeUninit<u8>],
-        out_len: usize,
-    ) {
-        variants!(v, shake_many_with(data, len, state, out, out_len))
-    }
-    #[inline(never)]
-    pub fn nonce(
-        v: usize,
-        template: &[u64; STATE_LANES],
-        at: usize,
-        nonces: Range<u64>,
-        out: usize,
-        mask: u64,
-    ) -> Option<u64> {
-        variants!(v, first_nonce_with(template, at, nonces.clone(), out, mask))
-    }
-    pub fn width(v: usize) -> usize {
-        variants!(v, lanes_with())
-    }
-}
-
 /// Whether the CPU runs target feature `$f`: the OS's answer with `std`, else whether the build enables it.
 #[cfg(any(
     all(target_arch = "x86_64", target_feature = "sse2"),
@@ -517,36 +460,10 @@ macro_rules! dispatch {
 }
 
 #[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
-mod sel {
-    use super::{Pair, arm::Neon};
-    #[cfg(not(any(kv_mix4, kv_mix3, kv_mix4p1, kv_mix3p1, kv_mix2p1, kv_neonp1, kv_mix5, kv_mix5p1)))]
-    pub(super) type Sha3Lane = Neon<true>;
-    #[cfg(kv_mix3)]
-    pub(super) type Sha3Lane = Neon<true, 3>;
-    #[cfg(kv_mix4)]
-    pub(super) type Sha3Lane = Neon<true, 4>;
-    #[cfg(kv_mix5)]
-    pub(super) type Sha3Lane = Neon<true, 5>;
-    #[cfg(kv_neonp1)]
-    pub(super) type Sha3Lane = Pair<Neon<true>, u64>;
-    #[cfg(kv_mix2p1)]
-    pub(super) type Sha3Lane = Pair<Neon<true, 2>, u64>;
-    #[cfg(kv_mix3p1)]
-    pub(super) type Sha3Lane = Pair<Neon<true, 3>, u64>;
-    #[cfg(kv_mix4p1)]
-    pub(super) type Sha3Lane = Pair<Neon<true, 4>, u64>;
-    #[cfg(kv_mix5p1)]
-    pub(super) type Sha3Lane = Pair<Neon<true, 5>, u64>;
-    #[cfg(not(kv_nosha3p1))]
-    pub(super) type NoSha3Lane = Neon<false>;
-    #[cfg(kv_nosha3p1)]
-    pub(super) type NoSha3Lane = Pair<Neon<false>, u64>;
-}
-#[cfg(all(target_arch = "aarch64", target_endian = "little", target_feature = "neon"))]
-use sel::{NoSha3Lane, Sha3Lane};
+use arm::{NoSha3Lane, Sha3Lane};
 
-/// How many states the batched entry points permute at once on this CPU. They take any count, and permute the
-/// remainder one at a time.
+/// How many states the batched entry points permute at once on this CPU. They take any count, and permute a
+/// remainder as one zero-extended group, or one at a time when its inputs are long.
 pub fn lanes() -> usize {
     dispatch!(lanes_with() -> usize)
 }
@@ -650,9 +567,29 @@ fn hash_many_with<S: Lane>(data: &[u8], len: usize, state: &[u64; STATE_LANES], 
     for (g, digests) in out.chunks_exact_mut(S::WIDTH * OUT_LEN).enumerate() {
         hash_group::<S>(&data[g * S::WIDTH * len..][..S::WIDTH * len], len, state, digests);
     }
-    for i in n / S::WIDTH * S::WIDTH..n {
+    let full = n / S::WIDTH * S::WIDTH;
+    if pads::<S>(n - full, len) {
+        let (mut buf, mut digests) = ([0; PADDED_BYTES], [MaybeUninit::uninit(); MAX_WIDTH * OUT_LEN]);
+        buf[..(n - full) * len].copy_from_slice(&data[full * len..]);
+        hash_group::<S>(&buf[..S::WIDTH * len], len, state, &mut digests[..S::WIDTH * OUT_LEN]);
+        out[full * OUT_LEN..].copy_from_slice(&digests[..(n - full) * OUT_LEN]);
+        return;
+    }
+    for i in full..n {
         out[i * OUT_LEN..][..OUT_LEN].write_copy_of_slice(&hash_from_state(&data[i * len..][..len], state));
     }
+}
+
+/// Bytes of the stack buffer a remainder is zero-extended to a whole group in.
+const PADDED_BYTES: usize = 4096;
+
+/// Whether a batch's remainder of `rest` inputs of `len` bytes, fewer than [`Lane::WIDTH`], is hashed as one whole
+/// group, zero-extended in a [`PADDED_BYTES`] buffer, its extra digests dropped: one permutation of a group costs less
+/// than one per input of the remainder (with three states a group, a tree level of 16 nodes is five groups and one
+/// such remainder).
+#[inline(always)]
+fn pads<S: Lane>(rest: usize, len: usize) -> bool {
+    rest > 0 && S::WIDTH > 1 && S::WIDTH * len <= PADDED_BYTES
 }
 
 /// The digests of [`Lane::WIDTH`] inputs of `len` bytes, input `l` at `inputs[l * len..]`.
@@ -763,7 +700,16 @@ fn shake_many_with<S: Lane>(
             out,
         );
     }
-    for i in n / S::WIDTH * S::WIDTH..n {
+    let full = n / S::WIDTH * S::WIDTH;
+    if pads::<S>(n - full, len) {
+        let (mut buf, mut rows) = ([0; PADDED_BYTES], [MaybeUninit::uninit(); MAX_WIDTH * 40]);
+        buf[..(n - full) * len].copy_from_slice(&data[full * len..]);
+        let st = absorb_group::<S>(&buf[..S::WIDTH * len], len, state, crate::SHAKE_PAD_FIRST);
+        first_row(&st, out_len, &mut rows[..S::WIDTH * out_len]);
+        out[full * out_len..].copy_from_slice(&rows[..(n - full) * out_len]);
+        return;
+    }
+    for i in full..n {
         let st = absorb_group::<u64>(&data[i * len..][..len], len, state, crate::SHAKE_PAD_FIRST);
         first_row(&st, out_len, &mut out[i * out_len..][..out_len]);
     }
@@ -961,6 +907,18 @@ mod arm {
     use super::Lane;
     use crate::{RATE_LANES, STATE_LANES};
     use core::arch::aarch64::*;
+
+    use super::Pair;
+
+    /// The backend with `SHA3` (Armv8.2-SHA3: Cortex-X2, A710, A510 and later): two states in NEON, four of each
+    /// row's five χ lanes in plain `BIC` and `EOR` rather than `BCAX` (more pipes run them), and a third state in the
+    /// integer registers.
+    pub(super) type Sha3Lane = Pair<Neon<true, 4>, u64>;
+    /// The backend without (Cortex-X1, A78, A55: the Galaxy S21): two states in NEON and a third in the integer
+    /// registers, whose instructions interleave on the integer pipes the NEON code leaves idle. On the S21 it beats
+    /// NEON alone and the integer code alone on the big and the little cores, and every other mix measured
+    /// (`docs/mobile/keccak.md`).
+    pub(super) type NoSha3Lane = Pair<Neon<false>, u64>;
 
     /// Two states in a NEON register. With `SHA3`, χ is one `BCAX`, the column parity two `EOR3` and θ's
     /// rotate-and-XOR one `RAX1`, so its methods run only once `cpu_has!` has found sha3: inlined into the

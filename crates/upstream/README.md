@@ -62,3 +62,7 @@ upstream is listed below.
 - **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
   cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
   about 104 GB) proves, verifies, and rejects a wrong value.
+- `keccak256` (`src/lanes.rs`): on AArch64 the batched permutation runs three states, two in NEON and one in the
+  integer registers (`Pair`): `Pair<Neon<false>, u64>` without SHA3, `Pair<Neon<true, 4>, u64>` with it (four of a
+  row's χ lanes in `BIC`/`EOR` off `BCAX`); upstream runs two in NEON. A batch's remainder is hashed as one
+  zero-extended group, not one state at a time. Same digests; [`docs/mobile/keccak.md`](../../docs/mobile/keccak.md).
