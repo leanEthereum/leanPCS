@@ -8,10 +8,12 @@ public import Spec.Verifier.Whir
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
 `E^n`. The public data hold the claimed value and the value `f` takes at a point that the
 commitment fixes. The opening is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of these two
-claims, batched by a challenge `ε`, for `securityBits` bits of security, with three differences:
+claims, batched by a challenge `ε`, for `securityBits` bits of security, with four differences:
 
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`rootScalars`);
+* the ladder is leanPCS's own (`ladderShape`): after level `0` the domain shrinks by `4` bits
+  (leanVM `3`), and every later level folds `5` variables (leanVM `4`);
 * the query counts are leanPCS's own (`queryTable`);
 * each fold challenge follows a proof of work (`foldGrindingTable`).
 
@@ -21,8 +23,8 @@ uniform, and a claim on the data is a claim on the table.
 
 ## The protocol, in order
 
-* **The levels** (`ladder`), from `n` and the rate exponent: leanVM's ladder shape
-  (`Whir.ladderShape`) with leanPCS's query counts and fold grinds.
+* **The levels** (`ladder`), from `n` and the rate exponent: leanPCS's ladder shape
+  (`ladderShape`) with leanPCS's query counts and fold grinds.
 * **The claim.** A commitment is the Merkle root of level `0`, every lane committed, and the value
   of `f` at the point that `n` and the root fix (`oodPointWith`). The transcript starts from the
   hash of the claim's bytes (`claimSeedWith`).
@@ -75,6 +77,39 @@ def Shape.Valid (shape : Shape) : Prop :=
 instance {shape : Shape} : Decidable shape.Valid :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
 
+/-! ## The ladder
+
+leanVM's ladder (`Whir.ladderShape`) but for two of its constants: level `0` folds the
+`2^Whir.initialFold` lanes, as leanVM's, the domain then shrinks by `initialReduction` bits, every
+later level folds `subsequentFold` variables and shrinks the domain by `Whir.subsequentReduction`,
+until at most `Whir.residualMaxLog` variables remain. -/
+
+/-- Bits the Reed-Solomon domain shrinks by after level `0` (leanVM's `Whir.initialReduction` is
+`3`). -/
+def initialReduction : Nat := 4
+
+/-- Variables folded at every later level (leanVM's `Whir.subsequentFold` is `4`). -/
+def subsequentFold : Nat := 5
+
+/-- The levels after the first, as pairs (fold, rate exponent), as `Whir.levelsFrom` with
+`subsequentFold`: while more than `Whir.residualMaxLog` variables remain, fold `subsequentFold` of
+them (or all that remain) at the rate exponent the previous level's fold and the pending domain
+reduction give. -/
+def levelsFrom : (fuel remaining prevFold prevRate reduction : Nat) → List (Nat × Nat)
+  | 0, _, _, _, _ => []
+  | fuel + 1, remaining, prevFold, prevRate, reduction =>
+    if remaining ≤ Whir.residualMaxLog then []
+    else
+      let rate := prevRate + prevFold - reduction
+      let fold := min subsequentFold remaining
+      (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate Whir.subsequentReduction
+
+/-- **leanPCS's ladder geometry**, a pair (fold, rate exponent) per level, for `2^n` words at the
+rate exponent `logInvRate`. -/
+def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
+  (Whir.initialFold, logInvRate) ::
+    levelsFrom n (n - Whir.initialFold) Whir.initialFold logInvRate initialReduction
+
 /-! ## The query counts and the levels -/
 
 /-- The query counts: list `ν_0 - 1` for the rate exponent `ν_0`, entry `n - minVariables` for
@@ -125,13 +160,13 @@ structure Level where
   foldGrindingBits : Nat
   deriving DecidableEq
 
-/-- **The levels of `2^n` words** at the rate exponent `logInvRate`: leanVM's ladder shape
-(`Whir.ladderShape`) with the tabulated query counts and fold grinds. `none` outside the valid
+/-- **The levels of `2^n` words** at the rate exponent `logInvRate`: leanPCS's ladder shape
+(`ladderShape`) with the tabulated query counts and fold grinds. `none` outside the valid
 shapes, and `none` if the tables do not have one count and one fold grind for each level, so that
 no level or grind is silently dropped. -/
 def ladder (n logInvRate : Nat) : Option (List Level) :=
   if Shape.Valid ⟨n, logInvRate⟩ then
-    let shape := Whir.ladderShape n logInvRate
+    let shape := ladderShape n logInvRate
     let queries := (queryTable.getD (logInvRate - 1) []).getD (n - minVariables) []
     let foldGrindingBits :=
       (foldGrindingTable.getD (logInvRate - 1) []).getD (n - minVariables) []
