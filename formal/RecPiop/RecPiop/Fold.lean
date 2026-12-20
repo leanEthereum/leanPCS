@@ -88,7 +88,7 @@ theorem eq_zero_of_add_X_pow_mul {A B : F[X]} {d : ℕ} (hA : A.natDegree < d)
     ext j
     rw [coeff_zero]
     by_cases hj : j < d
-    · have := congrArg (fun p => coeff p j) h
+    · have := congrArg (fun p => p.coeff j) h
       simp only [coeff_add, coeff_X_pow_mul', coeff_zero] at this
       rwa [ite_eq_right (by omega), add_zero] at this
     · exact coeff_eq_zero_of_natDegree_lt (by omega)

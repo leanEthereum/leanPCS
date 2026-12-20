@@ -14,6 +14,8 @@ name = "pcs-quotient-end-to-end"
 version = "0.1.0"
 defaultTargets = ["Soundness"]
 packagesDir = "../.packages"
+# Lean v4.36.0's kernel needs a deeper stack on a few proofs (`Soundness/PcsGame`, `Completeness/E2ECompleteness/PcsGrinding`).
+moreLeanArgs = ["--tstack=1000000"]
 
 [leanOptions]
 autoImplicit = false
@@ -55,7 +57,7 @@ root = "Kc3CircuitTest.Dump"
 name = "Kc5Circuit"
 srcDir = "../Kc5Circuit"
 globs = ["Kc5Circuit", "Kc5Circuit.+"]
-leanOptions = { warningAsError = true, linter.deprecated = false }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The differential test of v5z's wiring against `crates/membership/quotient/examples/dump_v5z_circuit.rs`.
 [[lean_exe]]
@@ -111,7 +113,7 @@ globs = ["ComposePcs", "ComposePcs.+"]
 name = "ComposePcs5"
 srcDir = "../ComposePcs5"
 globs = ["ComposePcs5", "ComposePcs5.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z's claims as `formal/Kc5`'s decision (`formal/PcsBridge5`, WP-M): the tables read as F1's messages
 # (`W`'s data, `T`'s limbs through the fixed weights, the index's `σ_u, σ_v`), `accepts_of_claims5`.
@@ -119,7 +121,7 @@ leanOptions = { warningAsError = true }
 name = "PcsBridge5"
 srcDir = "../PcsBridge5"
 globs = ["PcsBridge5", "PcsBridge5.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z's deployed composition of the EIP's PCS claims (`formal/SoundPcs5`, WP-M): the openings at `26`, `24`, `28`
 # variables, the binding of `W`'s and `T`'s lists, the chain; `knowledgeSoundness_deployed_pcs5_of`.
@@ -127,7 +129,7 @@ leanOptions = { warningAsError = true }
 name = "SoundPcs5"
 srcDir = "../SoundPcs5"
 globs = ["SoundPcs5", "SoundPcs5.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z's knowledge soundness end to end (`formal/Soundness5`, WP-M): the experiment, the verifier over Keccak-256,
 # the random-permutation transfer, the extractor; `V5z.knowledgeSoundness`.
@@ -135,7 +137,7 @@ leanOptions = { warningAsError = true }
 name = "Soundness5"
 srcDir = "../Soundness5"
 globs = ["Soundness5", "Soundness5.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # Completeness's proof layer, `formal/Completeness`.
 [[lean_lib]]
@@ -157,7 +159,7 @@ globs = ["PcsQuotient", "PcsQuotient.+"]
 name = "Lv42"
 srcDir = "../Lv42"
 globs = ["Lv42.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The Keccak VM (`docs/leanvm/univariate/KECCAK.md`), `formal/KeccakVm`: leanVM 42422001 with its hash instruction
 # (opcode `g^5`) replaced by leanVM 9d50c92a3's `SHA3` (one step of its cell sponge over leanerVM's Keccak-f[1600]);
@@ -166,7 +168,7 @@ leanOptions = { warningAsError = true }
 name = "KeccakVm"
 srcDir = "../KeccakVm"
 globs = ["KeccakVm", "KeccakVm.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The Keccak VM's Keccak-f block (`crates/vendor/flock-42422001/src/keccak.rs`, `docs/leanvm/univariate/FLOCK.md`), `formal/KeccakFlock`:
 # its R1CS, `KeccakVm.KeccakFlockSpec`'s inhabitant, the structured lincheck terminal.
@@ -174,7 +176,7 @@ leanOptions = { warningAsError = true }
 name = "KeccakFlock"
 srcDir = "../KeccakFlock"
 globs = ["KeccakFlock", "KeccakFlock.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The Keccak VM's arithmetization, `formal/KeccakArith`: the `SHA3` table as a Clean component, `KeccakVm.KvHolds`
 # against the Keccak VM's valid executions.
@@ -182,7 +184,7 @@ leanOptions = { warningAsError = true }
 name = "KeccakArith"
 srcDir = "../KeccakArith"
 globs = ["KeccakArith", "KeccakArith.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The univariate PIOP's bus (`docs/leanvm/univariate/SPEC.md` §5, branch `leanvm-univariate`) as a
 # product heap, `formal/Heap`: the tree, leaf and root identities give the push and pull products'
@@ -192,7 +194,7 @@ leanOptions = { warningAsError = true }
 name = "Heap"
 srcDir = "../Heap"
 globs = ["Heap", "Heap.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The Statement's differential test against the Rust (`formal/Statement/PcsQuotientTest/Differential.lean`), on the
 # vectors `crates/membership/quotient/examples/statement_vectors.rs` writes.
@@ -216,7 +218,7 @@ root = "PcsQuotientTest.WiringCheck"
 name = "PcsQuotient5"
 srcDir = "../Statement5"
 globs = ["PcsQuotient5", "PcsQuotient5.+"]
-leanOptions = { warningAsError = true, linter.deprecated = false }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z's differential test against the Rust (`formal/Statement5/PcsQuotient5Test/Differential.lean`), on the vectors
 # `crates/membership/quotient/examples/v5z_statement_vectors.rs` writes.
@@ -281,7 +283,7 @@ name = "Evm"
 name = "UniStatement"
 srcDir = "../UniStatement"
 globs = ["UniStatement", "UniStatement.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The univariate verifier for the Keccak VM (`crates/leanvm/univariate/src/verifier.rs`, `Variant`),
 # `formal/UniKeccak`: its transcription and its end statements against `KeccakVm.KvHolds`.
@@ -289,7 +291,7 @@ leanOptions = { warningAsError = true }
 name = "UniKeccak"
 srcDir = "../UniKeccak"
 globs = ["UniKeccak", "UniKeccak.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The univariate PIOP's soundness layers (`formal/UniSound`): the round-by-round PIOP, the identities, the code-level
 # and Fiat–Shamir links and the bounds, generic or at the deployment, which `UniKeccakSound` instantiates for the
@@ -298,7 +300,7 @@ leanOptions = { warningAsError = true }
 name = "UniSound"
 srcDir = "../UniSound"
 globs = ["UniSound.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # Flock's soundness (`crates/leanvm/statement/src/flock_min.rs`, `docs/leanvm/univariate/FLOCK.md`),
 # `formal/FlockSound`: generic sumcheck, univariate-skip, lincheck and ring-switch soundness over the
@@ -322,7 +324,7 @@ globs = ["FlockSoundUni", "FlockSoundUni.+"]
 name = "UniComplete"
 srcDir = "../UniComplete"
 globs = ["UniComplete.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # π2's PIOP, generic over circuits (`crates/leanvm/rec`, `PI2.md`, branch `leanvm-rec` @ 4247e37),
 # `formal/RecPiop`: the circuit description and its `validate`, the copy argument in characteristic two
@@ -341,7 +343,7 @@ globs = ["RecPiop", "RecPiop.+"]
 name = "RecGraph"
 srcDir = "../RecGraph"
 globs = ["RecGraph", "RecGraph.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # π2's circuit (`crates/leanvm/rec/src/circuit`, branch `lean-rec-circuit`), `formal/RecCircuit`: the compiler from
 # π1's recorded verifier graph to π2's circuit, transcribed, and the proof that a satisfied compiled circuit's ports
@@ -373,7 +375,7 @@ root = "RecCircuitTest.Main"
 name = "RecStatement"
 srcDir = "../RecStatement"
 globs = ["RecStatement", "RecStatement.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The recursive verifier's end theorems (`formal/RecCompose`): π2's part `RecStatement.RecKnowledgeSoundness2` from
 # π2's layers (the Fiat–Shamir layer, the openings, `RecPiop`'s rounds, `RecCircuit`'s corollary), its bound in bits,
@@ -383,7 +385,7 @@ leanOptions = { warningAsError = true }
 name = "RecCompose"
 srcDir = "../RecCompose"
 globs = ["RecCompose", "RecCompose.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The view check of `RecCompose.Facts` (`Pi2ViewChecked`) on the compiler's circuit for the Keccak π1-rec3
 # (`RecGraphKeccak.Emitted`; `RecComposeTest/ViewCheck.lean`).
@@ -410,7 +412,7 @@ root = "RecComposeTest.RealCheck"
 name = "KeccakFlushes"
 srcDir = "../KeccakFlushes"
 globs = ["KeccakFlushes"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The Keccak VM's π1-rec3 as a graph (`formal/RecGraphKeccak`): its recorded verifier graph
 # (`crates/leanvm/rec/tests/lean_graph_keccak.rs` writes `RecGraphKeccak/Emitted.lean`, data only), the verifier as a
@@ -420,7 +422,7 @@ leanOptions = { warningAsError = true }
 name = "RecGraphKeccak"
 srcDir = "../RecGraphKeccak"
 globs = ["RecGraphKeccak", "RecGraphKeccak.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The compiler on `RecGraphKeccak.Emitted.graph` itself, against the Rust's circuit for the Keccak π1-rec4
 # (`RecGraphKeccakTest/Circuit.lean`; the graph and circuit from `crates/leanvm/rec/tests/lean_circuit_keccak.rs`).
@@ -441,7 +443,7 @@ root = "RecGraphKeccakTest.CircuitD8"
 name = "UniKeccakSound"
 srcDir = "../UniKeccakSound"
 globs = ["UniKeccakSound", "UniKeccakSound.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # Completeness of the Keccak VM's univariate verifier (`formal/UniKeccakComplete`): `UniKeccak`'s completeness
 # statements at the Keccak-f block from the staged premise, by `UniComplete`'s probability layer at the Keccak
@@ -450,7 +452,7 @@ leanOptions = { warningAsError = true }
 name = "UniKeccakComplete"
 srcDir = "../UniKeccakComplete"
 globs = ["UniKeccakComplete", "UniKeccakComplete.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The deployed composition of the EIP's PCS claims (`formal/SoundPcs`): the setup computing the circuit's
 # commitment (its tree and out-of-domain answer) with the oracle, the four-root chain, the claims of
@@ -469,7 +471,7 @@ globs = ["SoundPcs", "SoundPcs.+"]
 name = "V5zCore"
 srcDir = "../V5zCore"
 globs = ["V5zCore", "V5zCore.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-H (`docs/LEAN_V5Z_PLAN.md`): level 0's Merkle data in the random-permutation model, `ZK_PLAIN_WHIR.md` §3 "(V5)":
 # the real commitment against the hybrid with fresh leaf digests, the opened leaves' hashes answered on reveal.
@@ -477,7 +479,7 @@ leanOptions = { warningAsError = true }
 name = "MerkleHide"
 srcDir = "../MerkleHide"
 globs = ["MerkleHide", "MerkleHide.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z's soundness algebra (`docs/LEAN_V5Z_PLAN.md` WP-J1, WP-J2; `docs/membership/V5Z_POLES.md`): cleared numerators
 # at distinct labels, the linear copy argument's residues, the merge by `Y³ ∉ K`, the residue equations, the peeling
@@ -486,7 +488,7 @@ leanOptions = { warningAsError = true }
 name = "Kc5"
 srcDir = "../Kc5"
 globs = ["Kc5", "Kc5.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z (`docs/LEAN_V5Z_PLAN.md` WP-F): Lemma 2's coupling of two masked views and the uniform first
 # block (`formal/Coupling`).
@@ -494,7 +496,7 @@ leanOptions = { warningAsError = true }
 name = "Coupling"
 srcDir = "../Coupling"
 globs = ["Coupling", "Coupling.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z (`docs/LEAN_V5Z_PLAN.md` WP-B): the level-0 view of a plain WHIR opening is linear in the table, and vanishes
 # off its lines' points (`formal/PlainView`).
@@ -502,7 +504,7 @@ leanOptions = { warningAsError = true }
 name = "PlainView"
 srcDir = "../PlainView"
 globs = ["PlainView", "PlainView.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-A of `docs/LEAN_V5Z_PLAN.md` (`formal/ZkAlg`): over abstract `K ⊂ E` with `[E : K] = 3`, the Frobenius and the
 # trace, Lemma 4 (a)–(c) of `docs/ZK_PLAIN_WHIR.md`, the cube's `eq` and its lane–in-lane split, the novel basis,
@@ -511,7 +513,7 @@ leanOptions = { warningAsError = true }
 name = "ZkAlg"
 srcDir = "../ZkAlg"
 globs = ["ZkAlg", "ZkAlg.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z (`docs/LEAN_V5Z_PLAN.md` WP-E, `formal/MaskBad`): the share of the opening's coins in the bad sets of Lemmas 3
 # and 6 for `m ≤ 2` out-of-domain points, as proved numbers (`W`'s `h, a` layout, `T`'s kernel layout), the
@@ -520,7 +522,7 @@ leanOptions = { warningAsError = true }
 name = "MaskBad"
 srcDir = "../MaskBad"
 globs = ["MaskBad", "MaskBad.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 # WP-C of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskHA`): Lemma 3 for `W`'s `h, a` layout (`docs/ZK_PLAIN_WHIR.md` §3):
 # under (N0)–(N5), every data difference with a zero claim is cancelled in the plain WHIR view by a mask
 # (`V5zCore.Layout.Cancels`), and (V5)'s first block is free (`BlockFree`).
@@ -528,7 +530,7 @@ leanOptions = { warningAsError = true }
 name = "MaskHA"
 srcDir = "../MaskHA"
 globs = ["MaskHA", "MaskHA.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-D of `docs/LEAN_V5Z_PLAN.md` (`formal/MaskKer`): Lemma 6 of `docs/ZK_PLAIN_WHIR.md` §9 for `T`'s kernel layout
 # with partner lanes (`V5zCore.tLayout`): `KConds → Cancels` and `BlockFree`, the masks in the sparse `M` of §9.4;
@@ -537,7 +539,7 @@ leanOptions = { warningAsError = true }
 name = "MaskKer"
 srcDir = "../MaskKer"
 globs = ["MaskKer", "MaskKer.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-G of `docs/LEAN_V5Z_PLAN.md` (`formal/WhirView`): what one honest plain WHIR opening (mumbai's prover, run by
 # the Statement's `proveClaimWith`) shows of its table: level 0's lane rounds, `f₁`, the opened leaves and the tree,
@@ -546,7 +548,7 @@ leanOptions = { warningAsError = true }
 name = "WhirView"
 srcDir = "../WhirView"
 globs = ["WhirView", "WhirView.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # v5z's half domain on a Cantor basis (`docs/LEAN_V5Z_PLAN.md` WP-J3): `Kc5.Params.ofCantor5` (`T'` sums
 # low-degree polynomials to zero by `Kc3.sum_cells_eq_zero`) and the rounds' error at the deployed size. Apart
@@ -555,7 +557,7 @@ leanOptions = { warningAsError = true }
 name = "Kc5Cantor"
 srcDir = "../Kc5Cantor"
 globs = ["Kc5Cantor"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-N of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5Reveal`; `docs/membership/V5Z_HIDING.md`): the revealed values
 # `(X, C, Y, V)` are exactly uniform on `E⁴` over the padding rows' `c`- and `e`-words, off a set of `x`-words of
@@ -564,7 +566,7 @@ leanOptions = { warningAsError = true }
 name = "Zk5Reveal"
 srcDir = "../Zk5Reveal"
 globs = ["Zk5Reveal", "Zk5Reveal.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-Q of `docs/LEAN_V5Z_PLAN.md` (`formal/Completeness5`): v5z's completeness. The honest tables are the messages
 # `Kc5`'s identity needs, the `b` correction's denominator is nonzero off two `α` (`WiringCheck5`, evaluated on the
@@ -573,7 +575,7 @@ leanOptions = { warningAsError = true }
 name = "Completeness5"
 srcDir = "../Completeness5"
 globs = ["Completeness5", "Completeness5.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # The runner of v5z's completeness checks (`PcsQuotient5.C5.wiringCheck5B`, `paddedSigmaB`;
 # `formal/Completeness5/Completeness5Test/WiringCheck.lean`).
@@ -588,7 +590,7 @@ root = "Completeness5Test.WiringCheck"
 name = "PlainZkTable"
 srcDir = "../PlainZkTable"
 globs = ["PlainZkTable", "PlainZkTable.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-P of `docs/LEAN_V5Z_PLAN.md` (`formal/ZK5End`): v5z over plain WHIR (`realPcs` on the masked layouts) is
 # statistically zero knowledge for an explicit simulator in transcript order, by the hybrid chain real → `W`
@@ -604,7 +606,7 @@ globs = ["ZK5End", "ZK5End.+"]
 name = "N2Claims"
 srcDir = "../N2Claims"
 globs = ["N2Claims", "N2Claims.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-R of `docs/LEAN_V5Z_PLAN.md` (`formal/Evm5`): the v5z contract is v5z's verifier. Its recorded graph
 # (`Evm5/Graph.lean`, written by `crates/membership/evm/src/lean5.rs`), interpreted as today's (`Implementation`), holds
@@ -615,7 +617,7 @@ leanOptions = { warningAsError = true }
 name = "Evm5"
 srcDir = "../Evm5"
 globs = ["Evm5", "Evm5.+"]
-leanOptions = { warningAsError = true, linter.deprecated = false }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # WP-O of `docs/LEAN_V5Z_PLAN.md` (`formal/Zk5FS`): v5z's Fiat–Shamir phase in the random-permutation model (the
 # transcript `membership-v5z`, its challenges and revealed scalars near-uniform; the openings' sponges), after
@@ -624,7 +626,7 @@ leanOptions = { warningAsError = true, linter.deprecated = false }
 name = "Zk5FS"
 srcDir = "../Zk5FS"
 globs = ["Zk5FS", "Zk5FS.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }
 
 # Simulation-extractability of v5z (`formal/SE5`): an adversary with simulated proofs of statements of its choice
 # (`simulator5` on the programmed permutation) whose output proof verifies without a programmed edge is extractable,
@@ -643,4 +645,4 @@ globs = ["SE5", "SE5.+"]
 name = "V5z"
 srcDir = "../V5z"
 globs = ["V5z", "V5z.+"]
-leanOptions = { warningAsError = true }
+leanOptions = { warningAsError = true, weak.linter.deprecated = false, weak.linter.unusedSimpArgs = false, weak.linter.unusedTactic = false, weak.linter.unreachableTactic = false, weak.linter.unnecessarySeqFocus = false, maxRecDepth = 20000 }

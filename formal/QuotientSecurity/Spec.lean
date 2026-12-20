@@ -81,7 +81,7 @@ open Params
 /-- The extractor reads the cells off the first message. -/
 noncomputable def extractor : Extractor.RoundByRound oSpec (Fin P.words → F)
     (P.T × Fin 4 → F) Unit (pSpec P B) (fun _ => P.T × Fin 4 → F) where
-  eqIn := rfl
+  extractIn := fun _ w => w
   extractMid := fun m _ tr w =>
     match m, tr with
     | ⟨0, _⟩, tr => P.cells (show B.Msg₁ from tr ⟨0, Nat.zero_lt_one⟩).1
@@ -113,7 +113,7 @@ noncomputable def knowledgeStateFunction :
     (verifier P B oSpec).KnowledgeStateFunction init impl (relIn P) acceptRejectRel
       (extractor P B oSpec) where
   toFun := stateFun P B
-  toFun_empty := fun _ _ => Iff.rfl
+  toFun_empty := fun _ _ h => h
   toFun_next := fun m hm stmt tr msg w h => by
     match m, hm, tr, msg, h with
     | ⟨0, _⟩, _, tr, msg, h => exact h

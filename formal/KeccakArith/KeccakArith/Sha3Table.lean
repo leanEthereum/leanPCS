@@ -247,6 +247,7 @@ def lanesOf (cells : Fin 13 → E) : Vector K 25 := Vector.ofFn fun l ↦ K.ofLa
 theorem sha3Canonical_cellsOfState (S : KState) (c : Fin 13) : Sha3Canonical c (cellsOfState S c) := by
   fin_cases c <;> exact ⟨rfl, by simp [sha3CellLanes, cellsOfState]⟩
 
+set_option maxHeartbeats 8000000 in
 /-- Canonical cells are the cell words of the lanes they hold. -/
 theorem cellWord_lanesOf {cells : Fin 13 → E} (h : ∀ c, Sha3Canonical c (cells c)) (c : Fin 13) :
     cellWord (lanesOf cells) c = cells c := by
@@ -261,6 +262,7 @@ theorem laneState_lanesOf (cells : Fin 13 → E) : laneState (lanesOf cells) = s
   apply Vector.ext
   intro l hl
   simp [laneState, lanesOf]
+  generalize (stateOfCells cells)[l] = w
   rfl
 
 /-- The thirteen words of the image at the frame-relative offsets `offset`, `0` where a read fails. -/

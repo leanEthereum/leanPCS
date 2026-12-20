@@ -389,7 +389,7 @@ theorem randomize_getD (c : Circuit) (A : Array K) (rows : Fin randomWords → K
   simp only [shapeVal]
 
 theorem gateBits_K (a b c : Bool) : bK (gateBits a b c) = gateK (bK a) (bK b) (bK c) := by
-  cases a <;> cases b <;> cases c <;> decide
+  cases a <;> cases b <;> cases c <;> decide +kernel
 
 /-! ## The honest cells -/
 
@@ -412,7 +412,7 @@ theorem gateBits_K_idle (v : Array Bool) (u : Array K) :
       gateK (readK u idle.x) (readK u idle.y) (readK u idle.c) := by
   rw [show idle = ⟨.zero, .zero, .zero⟩ from rfl]
   simp only [readSrc_zero, readK_zero, gateBits_K]
-  decide
+  decide +kernel
 
 /-- The prover's cells (`Prover.lean`): the circuit's cells for the secret's inputs, the random rows filled. -/
 def hArr (w : Secret) (rows : Fin randomWords → K) : Array K :=
@@ -646,7 +646,8 @@ theorem input_bit (w : Secret) (rows : Fin randomWords → K) (k : ℕ) (hk : k 
     · exact absurd hm hn
   have hreads : Reads r r := by
     unfold Reads; rw [rows_getD r (by omega), hrow]; exact Or.inl rfl
-  unfold vOf wH
+  rw [vOf]
+  unfold wH
   rw [hArr_out w rows r (by omega), (K_facts _).2 r (by omega), (bits_facts _).2.1 r (by omega) hreads,
     inputsSet_input _ (membershipInputs_length w) k hk, ofK_bK, decide_bE]
 

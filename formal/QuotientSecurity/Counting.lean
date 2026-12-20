@@ -88,10 +88,10 @@ theorem card_powers_le {k : ℕ} (e : Fin k → F) (he : e ≠ 0) :
   set Q : F[X] := ∑ J : Fin k, monomial (J : ℕ) (e J) with hQ
   have hcoeff : ∀ J₀ : Fin k, Q.coeff J₀ = e J₀ := by
     intro J₀
-    rw [hQ, finset_sum_coeff, Finset.sum_eq_single J₀]
+    rw [hQ, finsetSum_coeff, Finset.sum_eq_single J₀]
     · simp
     · intro J _ hJ
-      rw [coeff_monomial, if_neg fun h => hJ (Fin.ext h)]
+      rw [coeff_monomial_apply, if_neg fun h => hJ (Fin.ext h)]
     · intro h; exact absurd (Finset.mem_univ _) h
   have hQ0 : Q ≠ 0 := by
     intro h

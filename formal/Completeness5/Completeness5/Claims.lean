@@ -145,6 +145,7 @@ theorem copy_claim (hS : ScalarIface) (hT : ReadTIface) (I : Kc5.Index P5) (hIu 
   rw [show wAt5 s 23 23 * s * s⁻¹ = wAt5 s 23 23 by field_simp]
   linear_combination hcopy
 
+set_option maxHeartbeats 8000000 in
 /-- **The witness claim holds of `W`** at the conic point: `W` reads `wRead` of the four partial values, the claim
 `wRead` of `(X, C, S)` expanded, equal by the conic's reading (`Kc5.wRead_conic`). -/
 theorem witness_claim (hW : ReadWIface) (hV : ValsIface) (w : Secret) (coins : V5zCore.Coins5) (s t : E)
@@ -166,6 +167,8 @@ theorem witness_claim (hW : ReadWIface) (hV : ValsIface) (w : Secret) (coins : V
     Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
   ring
 
+set_option maxHeartbeats 8000000 in
+set_option maxRecDepth 20000 in
 /-- **The honest tables satisfy the claims off the degenerate challenges.** -/
 theorem honestClaims5_of (hI : IndexIface) (hH : HonestIface) (hS : ScalarIface) (hV : ValsIface)
     (hW : ReadWIface) (hX : ReadIndexIface) (hT : ReadTIface) (A : Finset E)

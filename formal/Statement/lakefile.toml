@@ -12,6 +12,12 @@ packagesDir = "../.packages"
 
 [leanOptions]
 warningAsError = true
+weak.linter.deprecated = false
+weak.linter.unusedSimpArgs = false
+weak.linter.unusedTactic = false
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+maxRecDepth = 20000
 autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true

@@ -49,7 +49,7 @@ theorem trueRound_poly {m : ℕ} (w : Fin (m + 1) → Option F) {Φ : (Fin (m + 
   choose p hp hpe using fun b : Cube m ↦ hΦ.zero (cube b)
   refine ⟨∑ b, C (eqW (Fin.tail w) b) * p b, ?_, fun x ↦ ?_⟩
   · exact natDegree_sum_le_of_forall_le _ _ fun b _ ↦ (natDegree_C_mul_le _ _).trans (hp b)
-  · simp only [trueRound, cubeSum, eval_finset_sum, eval_mul, eval_C, hpe]
+  · simp only [trueRound, cubeSum, eval_finsetSum, eval_mul, eval_C, hpe]
 
 section Bad
 

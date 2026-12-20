@@ -27,10 +27,10 @@ theorem colPoly_eval_congr (L : StackLayout) (V : ℕ) (C : Stk) (col : Column) 
     (colPoly L V C col P).eval x = (colPoly L V C col P').eval y := by
   unfold colPoly
   rw [eval_listSum, eval_listSum, List.map_map, List.map_map]
-  congr 1
+  refine congrArg List.sum ?_
   refine List.map_congr_left fun b _ ↦ ?_
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C]
-  congr 1
+  refine congrArg (limbScale b.1 * ·) ?_
   rw [eval_mlP _ _ _ x ((List.range b.2.1).map fun l ↦ (P l).eval x) (fun l hl ↦ (getD_map_range (fun l ↦ (P l).eval x) hl).symm),
     eval_mlP _ _ _ y ((List.range b.2.1).map fun l ↦ (P l).eval x)
       (fun l hl ↦ by rw [getD_map_range (fun l ↦ (P l).eval x) hl, h l])]

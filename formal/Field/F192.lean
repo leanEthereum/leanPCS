@@ -190,7 +190,7 @@ theorem sum_testBit (n : ℕ) :
 /-- **The powers `x^i`, `i < 64`, are independent over `GF(2)`.** -/
 theorem bits_eq_false (b : Fin 64 → Bool)
     (h : (∑ i : Fin 64, if b i then G ^ (i : ℕ) else 0) = 0) (i : Fin 64) : b i = false := by
-  have hp := congrArg (fun p => Polynomial.coeff p i) (congrArg BF64.toPolyBF64 h)
+  have hp := congrArg (fun p => p.coeff i) (congrArg BF64.toPolyBF64 h)
   simp only [toPolyBF64_sum, BF64.toPolyBF64_zero, coeff_zero, finsetSum_coeff] at hp
   rw [Finset.sum_eq_single i (fun k _ hk => by
       have hik : (i : ℕ) ≠ k := fun e => hk (Fin.ext e.symm)

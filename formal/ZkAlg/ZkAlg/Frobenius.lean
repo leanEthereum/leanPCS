@@ -246,10 +246,11 @@ theorem trForm_injective : Function.Injective (trForm (K := K) (E := E)) := by
   exact hx (by rw [← trForm_apply, hθ, LinearMap.zero_apply])
 
 theorem trForm_bijective : Function.Bijective (trForm (K := K) (E := E)) := by
-  have : FiniteDimensional K E := Module.Finite.of_finite
+  have hfd : FiniteDimensional K E := Module.Finite.of_finite
+  have hdim : Module.finrank K E = Module.finrank K (Module.Dual K E) :=
+    (Subspace.dual_finrank_eq (K := K) (V := E)).symm
   refine ⟨trForm_injective, ?_⟩
-  exact (LinearMap.injective_iff_surjective_of_finrank_eq_finrank Subspace.dual_finrank_eq.symm).1
-    trForm_injective
+  exact (LinearMap.injective_iff_surjective_of_finrank_eq_finrank hdim).1 trForm_injective
 
 /-- **Every `K`-linear form on `E` is `x ↦ trK (θ x)`**, for exactly one `θ`. -/
 theorem exists_unique_trK_repr (ℓ : Module.Dual K E) : ∃! θ : E, ∀ x, ℓ x = trK (θ * x) := by

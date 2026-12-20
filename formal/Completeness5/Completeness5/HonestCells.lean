@@ -195,6 +195,7 @@ theorem gOf_v_eval_point (w : Secret) (coins : V5zCore.Coins5) {j : ℕ} (hj : j
     (gOf w coins).v.eval (point j) = (honestCells w coins).getD (cellAt j 1) 0 := by
   rw [gOf, wmsg_v, honestUV, columnCoeffs_eq hc5 hc5_cellVars, snd_mk', novK_coefficients_eval _ (Array.size_ofFn) hj, getD_ofFn _ hj]
 
+set_option maxRecDepth 20000 in
 /-- The cells of the honest first message, cell by cell. -/
 theorem cells_gOf_apply (w : Secret) (coins : V5zCore.Coins5) (i : V5zCore.Kc5.Cell Kc5Deployed.R5) :
     Kc5.cells P5 (gOf w coins) i = Kc5Deployed.honestCells5 w coins.pad i := by

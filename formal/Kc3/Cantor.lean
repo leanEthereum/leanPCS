@@ -56,7 +56,7 @@ theorem coeff_tablePoly_top {m : ℕ} (c : (Fin m → Bool) → F) :
     · exact (digitPoly_monic_natDegree _).2
     · simp
   unfold tablePoly
-  rw [finset_sum_coeff, Finset.sum_eq_single fun _ => true]
+  rw [finsetSum_coeff, Finset.sum_eq_single fun _ => true]
   · rw [coeff_C_mul]
     have h1 := hdeg fun _ => true
     have hm1 := hmon fun _ => true

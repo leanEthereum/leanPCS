@@ -110,7 +110,6 @@ every copy and the public words", the extractor reading the cells off the first 
 theorem verifier_rbrKnowledgeSoundness :
     (verifier P B oSpec).rbrKnowledgeSoundness init impl (relIn P) acceptRejectRel
       (rbrError P B) := by
-  apply Verifier.rbrKnowledgeSoundnessWorstCase_implies_rbrKnowledgeSoundness
   refine ⟨_, extractor P B oSpec, knowledgeStateFunction P B oSpec init impl, ?_⟩
   intro stmt i tr
   match i, tr with

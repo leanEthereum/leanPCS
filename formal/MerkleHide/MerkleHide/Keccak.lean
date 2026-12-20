@@ -36,6 +36,8 @@ What the hiding bound uses:
 open OracleComp OracleSpec Common
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
+set_option linter.concreteInstances false
+
 namespace MerkleHide
 
 namespace KeccakLeaf

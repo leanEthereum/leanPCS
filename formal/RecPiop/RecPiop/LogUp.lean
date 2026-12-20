@@ -93,7 +93,7 @@ theorem oddPairs_nonempty (s : Finset ι) (e : ι → F × F) (h : ¬ EvenAll s 
   unfold EvenAll at h
   push Not at h
   obtain ⟨q, hq⟩ := h
-  have hq' : Odd (mult s e q) := Nat.not_even_iff_odd.mp hq
+  have hq' : Odd (mult s e q) := hq
   refine ⟨q, Finset.mem_filter.mpr ⟨?_, hq'⟩⟩
   obtain ⟨x, hx⟩ : (s.filter fun x => e x = q).Nonempty := by
     rw [← Finset.card_pos]
@@ -172,8 +172,8 @@ theorem cleared_ne_zero (O : Finset (F × F)) (hO : O.Nonempty) : cleared O ≠ 
   have hne : ∀ q, q ≠ q₀ → φ (linD q) ≠ 0 := by
     intro q hq h0
     rw [hφ] at h0
-    have h1 := congrArg (fun p => Polynomial.coeff p 0) h0
-    have h2 := congrArg (fun p => Polynomial.coeff p 1) h0
+    have h1 := congrArg (fun p => p.coeff 0) h0
+    have h2 := congrArg (fun p => p.coeff 1) h0
     simp only [Polynomial.coeff_add, Polynomial.coeff_zero, Polynomial.coeff_C,
       Polynomial.coeff_C_mul, Polynomial.coeff_X_zero, Polynomial.coeff_X_one] at h1 h2
     simp at h1 h2
@@ -343,8 +343,8 @@ theorem killAt_self (q₀ : F × F) : killAt q₀ (linD q₀) = 0 := by
 theorem killAt_ne {q₀ q : F × F} (hq : q ≠ q₀) : killAt q₀ (linD q) ≠ 0 := by
   intro h0
   rw [killAt_linD] at h0
-  have h1 := congrArg (fun p => Polynomial.coeff p 0) h0
-  have h2 := congrArg (fun p => Polynomial.coeff p 1) h0
+  have h1 := congrArg (fun p => p.coeff 0) h0
+  have h2 := congrArg (fun p => p.coeff 1) h0
   simp only [Polynomial.coeff_add, Polynomial.coeff_zero, Polynomial.coeff_C,
     Polynomial.coeff_C_mul, Polynomial.coeff_X_zero, Polynomial.coeff_X_one] at h1 h2
   simp at h1 h2

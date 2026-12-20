@@ -74,7 +74,7 @@ theorem coeff_natPoly (n j : ℕ) : (natPoly n).coeff j = if n.testBit j then 1 
 
 theorem natPoly_injective : Function.Injective natPoly := fun a b h =>
   Nat.eq_of_testBit_eq fun j => by
-    have hj := congrArg (coeff · j) h
+    have hj := congrArg (·.coeff j) h
     simp only [coeff_natPoly] at hj
     cases ha : a.testBit j <;> cases hb : b.testBit j <;> simp [ha, hb] at hj ⊢
 

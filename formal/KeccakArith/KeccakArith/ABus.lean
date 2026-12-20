@@ -530,7 +530,10 @@ theorem boundaryTuples_push :
   · refine List.map_congr_left fun x _ ↦ (coords_coordCell (keccakIsaInstance prog s) _ _ q
         x).trans ?_
     simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
-    rfl
+    refine congrArg₂ tupleOf ?_ ?_
+    · unfold channelSep
+      simp [MemPush, MemPull, StatePull, StatePush, Channel.toRaw]
+    · rfl
   · refine List.map_congr_left fun i _ ↦ (coords_coordCell (keccakIsaInstance prog s) _ _ q
         i).trans ?_
     have hl : ((Coord.known (idxColumn prog.logSize) :: Coord.const 1 ::
@@ -561,7 +564,10 @@ theorem boundaryTuples_pull :
   · refine List.map_congr_left fun x _ ↦ (coords_coordCell (keccakIsaInstance prog s) _ _ q
         x).trans ?_
     simp [M3Instance.coordCell, idxColumn, powersTable, Vector.get_ofFn]
-    rfl
+    refine congrArg₂ tupleOf ?_ ?_
+    · unfold channelSep
+      simp [MemPush, MemPull, StatePull, StatePush, Channel.toRaw]
+    · rfl
   · refine List.map_congr_left fun i _ ↦ (coords_coordCell (keccakIsaInstance prog s) _ _ q
         i).trans ?_
     have hl : ((Coord.known (idxColumn prog.logSize) :: Coord.committed bfcntCol rfl ::

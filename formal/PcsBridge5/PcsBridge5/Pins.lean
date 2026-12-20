@@ -80,6 +80,7 @@ theorem pinnedAt5_eq (stmt : PcsQuotient.Statement) (s x : E) :
 theorem nodE_ne_zero {s : E} (hp : ∀ k < 11, s + ofK (pinPoints5.getD k 0) ≠ 0) : nodE s ≠ 0 :=
   prod_ne_zero_iff.mpr fun k _ => hp k (by have := k.isLt; unfold V5zCore.Kc5.pinCount at this; exact this)
 
+set_option maxRecDepth 20000 in
 /-- **The pins' term**: `(Z'/Z_{P'})(s)(x + v(s)) = Z'(s) · pinnedAt5`. -/
 theorem kap_eq (stmt : PcsQuotient.Statement) (s x : E) (hp : ∀ k < 11, s + ofK (pinPoints5.getD k 0) ≠ 0) :
     (Kc5.mapE (Kc5.cofPins deployedParams5) : E[X]).eval s *

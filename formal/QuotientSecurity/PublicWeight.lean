@@ -251,8 +251,13 @@ theorem region_weights (γ : F) (x : Fin (22 + 2) → Bool) :
     rw [h8, b8, b9, b10]
     cases h8' : x 8 <;> cases h9' : x 9 <;> cases h10' : x 10 <;>
       simp [wordOf, regionMu, h8', h9', h10'] <;> ring
-  · simp [h, regionWeight]
+  · rw [ite_cond_eq_false _ _ (eq_false h)]
+    have hr : ∀ J, regionWeight c J x = 0 := fun J => by
+      unfold regionWeight
+      exact ite_cond_eq_false _ _ (eq_false fun h' => h h'.1)
+    simp only [hr, mul_zero, Finset.sum_const_zero]
 
+set_option maxHeartbeats 8000000 in
 /-- **The verifier's product is a public weight** for the eight words of the region. -/
 theorem membershipPub_hPub (hm : 22 + 2 ≤ N) (hb0 : b 0 = 1)
     (hb : ∀ d, 1 ≤ d → d < 11 → ∑ e ∈ Finset.range (d + 1), b e * B.β (d - e) = 0) :

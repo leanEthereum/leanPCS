@@ -118,7 +118,7 @@ theorem one_stack_of_sepAt {S : Set (Column n)} {z : Vector E n} (hsep : SepAt S
   hsep q hq q' hq' (h.trans h'.symm)
 
 /-- The candidates of a root: the stacks of its extracted word's Johnson list at level 0. -/
-def rootList (Hc : Bytes → Option Digest) (r : Digest) : Set (Column n) :=
+noncomputable def rootList (Hc : Bytes → Option Digest) (r : Digest) : Set (Column n) :=
   Candidates n logInvRate (code₀ n logInvRate).thr
     (extract Hc r (rootHeight n logInvRate) (2 ^ laneFold))
 

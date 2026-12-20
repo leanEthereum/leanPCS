@@ -70,7 +70,7 @@ theorem getD_ofFnE {n : ℕ} (f : Fin n → E) (j : ℕ) :
 theorem coeff_polyOf (a : Array E) (i : ℕ) : (polyOf a).coeff i = a.getD i 0 := by
   unfold polyOf
   rw [Polynomial.finsetSum_coeff]
-  simp only [coeff_monomial]
+  simp only [coeff_monomial_apply]
   rw [Finset.sum_ite_eq' (Finset.range a.size) i]
   by_cases hi : i < a.size
   · simp [hi]
@@ -123,7 +123,7 @@ theorem polyOf_step_quo (q : Array E) (d : ℕ) (acc : Array E × Array E) (i : 
     (h0 : acc.1.getD (i - d) 0 = 0) :
     polyOf (divStepAt q d acc i).1 = polyOf acc.1 + monomial (i - d) (acc.2.getD i 0) := by
   refine Polynomial.ext fun j ↦ ?_
-  rw [coeff_add, coeff_polyOf, coeff_polyOf, coeff_monomial, divStepAt_quo_getD q d acc i j hs]
+  rw [coeff_add, coeff_polyOf, coeff_polyOf, coeff_monomial_apply, divStepAt_quo_getD q d acc i j hs]
   by_cases h : j = i - d
   · subst h
     simp [h0]

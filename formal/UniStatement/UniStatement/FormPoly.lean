@@ -186,7 +186,7 @@ def tupSP (tup : List Form) : List SP := (List.range 16).map fun s ↦ formSP (t
 
 theorem getD_map_range (g : ℕ → SP) (s : ℕ) (hs : s < 16) :
     (((List.range 16).map g).map spNorm).getD s [] = spNorm (g s) := by
-  rw [List.getD_eq_getElem _ _ (by simp [hs])]
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [hs]), Option.getD_some]
   simp
 
 /-- **`tupleK` is its polynomials' values.** -/

@@ -67,12 +67,19 @@ completeness, zero-knowledge completeness, zero knowledge: `LeanPcs.theorems_hol
 
 ## Provenance
 
-Toolchain and dependencies are leanerVM `mumbai`'s (commit `6175f1a0`; Lean `v4.34.1`, Mathlib `d13f23b7`, VCVio
-`afa6593f`, CompPoly `572f9973`, ArkLib `4dae3acf`), so its results are imported rather than reproved:
-Keccak-256 and Keccak-f[1600], the random-permutation model, the WHIR verifier `verifyStackedOpening` and its
-soundness, the prover's pieces, the list decoder. `QuotientSecurity` starts from leanVM's `formal/quotient` (branch
-`PCS-openings-aggregation`, `651453c6`); `Lv42` is adapted from leanerVM `f0393df4`. Each adapted file says so in its
-header.
+Toolchain and dependencies: Lean `v4.36.0`, Mathlib `v4.36.0`, and the revisions pinned in
+[`leanervm/lakefile.toml`](leanervm/lakefile.toml) (CompPoly `afb9b136`, ArkLib `608f550b`, VCVio `f1e63c78`, PolyFun
+`528b3b1f`, the revisions ArkLib `608f550b` itself pins), the same toolchain as [`LeanPcs`](LeanPcs). The results of
+leanerVM `mumbai` (commit `6175f1a0`) are imported rather than reproved: Keccak-256 and Keccak-f[1600], the
+random-permutation model, the WHIR verifier `verifyStackedOpening` and its soundness, the prover's pieces, the list
+decoder. What `formal/` uses of leanerVM is **vendored** in [`leanervm/`](leanervm/README.md) (the import closure, 377 files, each
+with its origin in its header, ported from Lean `v4.34.1` to `v4.36.0`), together with the revision of Clean it was built
+against, [`clean/`](clean/README.md) (169 files); no external checkout is linked. `QuotientSecurity` starts from
+leanVM's `formal/quotient` (branch `PCS-openings-aggregation`, `651453c6`); `Lv42` is adapted from leanerVM `f0393df4`.
+Each adapted file says so in its header. The port to Lean `v4.36.0` changed proofs, imports and build options only, no
+statement but the two that follow ArkLib's interface (`QuotientSecurity.extractor`'s `extractIn` for the old `eqIn`, the
+knowledge state function's `toFun_empty` as an implication, and `rbrKnowledgeSoundness` now unfolding to the extractor,
+state function and error bound directly).
 
 ## Membership (v5z): the end theorems
 
@@ -494,8 +501,9 @@ roots: the runner reads the previous PCS's, from git history, until adapted), `l
 `lake exe membership-v5z-wiring-check` (`WiringCheck5`, about 20 minutes; `RUN_CHECKS=1 sh formal/v5z-build.sh` runs
 it after the build).
 
-On h1, under `/root/pcs-quotient-fv/` only (AGENTS.md, "Lean builds"): copy the repository there (rsync, without
-`.lake`), link `formal/leanervm` to `/root/pcs-quotient-fv/leanervm` (a built leanerVM `6175f1a0`), then:
+On a build host, under `/root/pcs-quotient-fv/` only (AGENTS.md, "Lean builds"): copy the repository there (rsync, without
+`.lake` and `.packages`), then, once per project, `lake update && lake exe cache get` (the dependencies are cloned into
+`formal/.packages`, shared by every project of `formal/`; nothing is linked):
 
 ```sh
 cd formal/EndToEnd

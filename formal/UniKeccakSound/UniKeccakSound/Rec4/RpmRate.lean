@@ -546,7 +546,7 @@ end UniKeccakSound.Rec4
 #guard_msgs in
 #print axioms UniKeccakSound.Rec4.rpm_le_kcSR
 
-/-- info: 'UniKeccakSound.Rec4.simulateQ_liftR' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'UniKeccakSound.Rec4.simulateQ_liftR' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms UniKeccakSound.Rec4.simulateQ_liftR
 

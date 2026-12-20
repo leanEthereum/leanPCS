@@ -32,6 +32,8 @@ history sets (`hist`), the prover's call count (`queries`) and the hybrids' coup
 `formal/PlainZkTable/README.md` for which are proved and which remain.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash
