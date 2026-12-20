@@ -5,7 +5,7 @@ use std::mem::MaybeUninit;
 use primitives::field::F64;
 use primitives::stream::Stream;
 
-use super::scratch::with_scratch;
+use super::scratch::{PREFETCH_ROWS, prefetch, with_scratch};
 use super::source::Lanes;
 use super::window::STREAM_MIN_WORDS;
 
@@ -84,6 +84,35 @@ pub(super) fn transpose_lane_major(out: &mut [MaybeUninit<F64>], lanes: &Lanes<'
 /// Residues a lane-major first pass takes at once, as a log: one cache line of a lane block.
 pub(super) const LOG_BATCH: usize = 3;
 pub(super) const BATCH: usize = 1 << LOG_BATCH;
+
+/// Whether a task of a lane-major gathered pass takes one octet of lanes of its residue batches rather than all of
+/// them: on aarch64, so that tasks are small enough for the last ones to end together on cores of unequal speeds (a
+/// batch's five octets of the Galaxy S21's `T` took 0.3 s on its Cortex-A55). [Added here.]
+const SPLIT_OCTETS: bool = cfg!(target_arch = "aarch64");
+
+/// The tasks of a lane-major gathered pass over `batches` residue batches of `octets` octets of lanes.
+/// [Added here.]
+pub(super) fn octet_tasks(batches: usize, octets: usize) -> usize {
+    if SPLIT_OCTETS { batches * octets } else { batches }
+}
+
+/// The `(octet, batch)` pairs of the tasks `lo..hi` of [`octet_tasks`]; with whole batches a task, octet by octet if
+/// `octet_major`, else batch by batch. [Added here.]
+pub(super) fn octet_batches(
+    lo: usize,
+    hi: usize,
+    batches: usize,
+    octets: usize,
+    octet_major: bool,
+) -> impl Iterator<Item = (usize, usize)> {
+    let n = hi - lo;
+    let count = if SPLIT_OCTETS { n } else { octets * n };
+    (0..count).map(move |j| match (SPLIT_OCTETS, octet_major) {
+        (true, _) => ((lo + j) / batches, (lo + j) % batches),
+        (false, true) => (j / n, lo + j % n),
+        (false, false) => (j % octets, lo + j / octets),
+    })
+}
 
 /// The transpose of a lane-major message through a stage, for one gathered pass.
 ///
@@ -200,13 +229,28 @@ fn fill_stage_tiles(
     let dst = stage.as_mut_ptr();
     if pad_lines == 0 {
         for i in 0..rows {
+            prefetch_ahead(&bases, i, rows, step, 0);
             // SAFETY: bounds checked above for every `i < rows` and `pad_lines == 0`.
             unsafe { fill_tile::<false>(dst.add(i * BATCH * 8), &bases, i * step, 0) };
         }
     } else {
         for i in 0..rows {
+            prefetch_ahead(&bases, i, rows, step, pad_lines);
             // SAFETY: bounds checked above for every `i < rows`, and zero lanes are masked by `pad_lines`.
             unsafe { fill_tile::<true>(dst.add(i * BATCH * 8), &bases, i * step, pad_lines) };
+        }
+    }
+}
+
+/// Prefetch the lines row `i + PREFETCH_ROWS` of a fill reads: its eight lines a row are `2^log_step` words apart in
+/// each lane block. [Added here.]
+#[inline(always)]
+fn prefetch_ahead(bases: &[*const F64; 8], i: usize, rows: usize, step: usize, zeros: u8) {
+    if i + PREFETCH_ROWS < rows {
+        for (k, base) in bases.iter().enumerate() {
+            if zeros >> k & 1 == 0 {
+                prefetch(base.wrapping_add((i + PREFETCH_ROWS) * step), 8);
+            }
         }
     }
 }

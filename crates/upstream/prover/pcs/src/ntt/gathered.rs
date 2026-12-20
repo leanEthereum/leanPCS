@@ -4,9 +4,9 @@ use primitives::field::F64;
 use primitives::stream::Stream;
 
 use super::plan::Plan;
-use super::scratch::{Line, with_scratch};
+use super::scratch::{Line, PREFETCH_ROWS, prefetch, with_scratch};
 use super::source::Source;
-use super::stage::{BATCH, Stage};
+use super::stage::{BATCH, Stage, octet_batches, octet_tasks};
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
 
@@ -41,7 +41,8 @@ use super::window::Window;
 /// - A task takes a range of residues, each over every block the buffer holds.
 /// - With a message, it gathers the message's rows once, and every block transforms a copy of them.
 /// - The message may be the buffer's block 0, so block 0 goes last.
-/// - Tasks own disjoint residues, so no task reads rows another task writes.
+/// - Tasks own disjoint residues (with a lane-major message, disjoint octets of them), so no task reads words another
+///   task writes.
 ///
 /// # With a lane-major message
 ///
@@ -127,11 +128,18 @@ impl<'a> GatheredPass<'a> {
         }
     }
 
-    /// Sweep the buffer once, one task per range of residues.
+    /// Sweep the buffer once, one task per range of residues, or with a lane-major message, on aarch64, per residue
+    /// batch and octet of lanes ([`octet_tasks`]). [Changed here.]
     pub(super) fn run(&self, ntt: &AdditiveNttF64, win: &mut Window) {
         let base = win.base();
         let win = &*win;
-        parallel::for_each_chunk(self.step / self.batch, |lo, hi| {
+        let (batches, octets) = (self.step / self.batch, self.num_ntts / 8);
+        let tasks = if self.staging.is_some() {
+            octet_tasks(batches, octets)
+        } else {
+            batches
+        };
+        parallel::for_each_chunk(tasks, |lo, hi| {
             with_scratch(self.stage_len + self.scratch_len, |all| {
                 let (stage, scratch) = all.split_at_mut(self.stage_len);
                 // One fence at the end of the task covers all its streaming stores.
@@ -142,27 +150,25 @@ impl<'a> GatheredPass<'a> {
                     Some(staging) => {
                         // Whether `stage` holds only zeros, which every block's transform leaves as they are.
                         let mut zeroed = false;
-                        for octet in 0..self.num_ntts / 8 {
-                            for t in lo..hi {
-                                let r = t * self.batch;
-                                let zero = staging.zero(r, octet);
-                                let zero_words = self.plan.zero_stage_words(octet);
-                                if zero && !zeroed {
-                                    stage.fill(F64::ZERO);
-                                } else if !zero {
-                                    staging.fill(stage, r, octet);
-                                }
-                                zeroed = zero;
-                                for block in self.blocks.clone().rev() {
-                                    let dst = win.row(self.block_rows, block, r) + 8 * octet;
-                                    if zero {
-                                        self.drain(stage, stream, base, dst);
-                                    } else if block == self.blocks.start {
-                                        self.transform_and_drain(ntt, stage, None, stream, base, block, dst, zero_words);
-                                    } else {
-                                        let from = Some(&*stage);
-                                        self.transform_and_drain(ntt, scratch, from, stream, base, block, dst, zero_words);
-                                    }
+                        for (octet, t) in octet_batches(lo, hi, batches, octets, true) {
+                            let r = t * self.batch;
+                            let zero = staging.zero(r, octet);
+                            let zero_words = self.plan.zero_stage_words(octet);
+                            if zero && !zeroed {
+                                stage.fill(F64::ZERO);
+                            } else if !zero {
+                                staging.fill(stage, r, octet);
+                            }
+                            zeroed = zero;
+                            for block in self.blocks.clone().rev() {
+                                let dst = win.row(self.block_rows, block, r) + 8 * octet;
+                                if zero {
+                                    self.drain(stage, stream, base, dst);
+                                } else if block == self.blocks.start {
+                                    self.transform_and_drain(ntt, stage, None, stream, base, block, dst, zero_words);
+                                } else {
+                                    let from = Some(&*stage);
+                                    self.transform_and_drain(ntt, scratch, from, stream, base, block, dst, zero_words);
                                 }
                             }
                         }
@@ -221,7 +227,11 @@ impl<'a> GatheredPass<'a> {
     #[inline(always)]
     fn gather(&self, dst: &mut [F64], src: *const F64) {
         let (num_ntts, step) = (self.num_ntts, self.step);
+        let rows = dst.len() / num_ntts;
         for (i, dst) in dst.chunks_exact_mut(num_ntts).enumerate() {
+            if i + PREFETCH_ROWS < rows {
+                prefetch(src.wrapping_add((i + PREFETCH_ROWS) * step * num_ntts), num_ntts);
+            }
             // SAFETY:
             // - The message and the buffer both cover every row addressed here.
             // - Tasks own disjoint residues, so no other task writes these rows.
@@ -264,7 +274,8 @@ impl<'a> GatheredPass<'a> {
                     for (k, line) in row.iter().enumerate() {
                         // SAFETY:
                         // - The group lies inside the buffer, and every streamed line is 64-byte aligned.
-                        // - Only this group's task writes these rows of the buffer.
+                        // - Only this group's task writes these words of the buffer: its rows, of a lane-major
+                        //   message the words of its octet.
                         unsafe {
                             s.copy_lines(base.add(row_dst + k * self.piece_stride).cast::<Line>(), line);
                         }
@@ -277,7 +288,8 @@ impl<'a> GatheredPass<'a> {
                     for (k, piece) in row.chunks_exact(self.piece).enumerate() {
                         // SAFETY:
                         // - The group lies inside the buffer, so every piece is in bounds.
-                        // - Only this group's task writes these rows of the buffer.
+                        // - Only this group's task writes these words of the buffer: its rows, of a lane-major
+                        //   message the words of its octet.
                         unsafe {
                             base.add(row_dst + k * self.piece_stride)
                                 .copy_from_nonoverlapping(piece.as_ptr(), self.piece);

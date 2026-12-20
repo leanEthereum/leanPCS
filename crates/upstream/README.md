@@ -62,3 +62,10 @@ upstream is listed below.
 - **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
   cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
   about 104 GB) proves, verifies, and rejects a wrong value.
+- `prover/pcs/src/ntt` (the commitments' encode on aarch64, `docs/mobile/encode.md`): the NEON product's reduction by
+  PMULL2 and a `TBL` lookup (`kernels.rs`, `reduce_pair_tbl`, the default `NTT_RED=tbl` off macOS); the leading zero
+  words of a lane-major message's rows (`Plan::pad`) left out of the NEON sweeps (`run_layers_skipping`, the sweeps'
+  `zero` mask); sweeps that fuse only layers whose blocks are all live when some rows are wanted (`layers.rs`,
+  `live_radix`, every target); on aarch64, a lane-major gathered pass's and a rebuild's tasks one octet of lanes of a
+  residue batch (`stage.rs`, `octet_tasks`), and software prefetch of their strided reads (`scratch.rs`, `prefetch`).
+  The same codewords.

@@ -160,9 +160,6 @@ fn par_log(log_d: usize) -> usize {
 fn deep_start(log_d: usize, num_ntts: usize, start: usize) -> usize {
     let deep = if log_d - start <= fit(L3_WORDS, num_ntts) {
         fit(L3_WORDS, num_ntts)
-    } else if log_d - start - fit(DEEP_WORDS, num_ntts) <= fit(L2_WORDS, num_ntts) {
-        // A smaller deep sub-block, while one gathered pass still covers the rest. [Added here.]
-        fit(DEEP_WORDS, num_ntts)
     } else {
         fit(L2_WORDS, num_ntts)
     };
@@ -186,24 +183,6 @@ fn deep_start(log_d: usize, num_ntts: usize, start: usize) -> usize {
 pub(super) const L2_WORDS: usize = 1 << 17;
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 pub(super) const L2_WORDS: usize = 1 << 21;
-
-/// Words a deep sub-block spans when one gathered pass still covers the layers before it: [`L2_WORDS`] but on Android,
-/// whose cores' L2 (512 KiB on the Galaxy S21's Cortex-A78) holds half of it. [Added here.]
-const DEEP_WORDS: usize = 1
-    << match option_env!("NTT_DEEP_LOG") {
-        Some(v) => const_log(v),
-        None => 17,
-    };
-
-/// The decimal number `v`, at compile time.
-const fn const_log(v: &str) -> usize {
-    let (v, mut n, mut i) = (v.as_bytes(), 0, 0);
-    while i < v.len() {
-        n = 10 * n + (v[i] - b'0') as usize;
-        i += 1;
-    }
-    n
-}
 
 /// Deep sub-blocks cut per worker, as a log.
 ///

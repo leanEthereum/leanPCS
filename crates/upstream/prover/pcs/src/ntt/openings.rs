@@ -6,7 +6,7 @@ use super::encode::Codeword;
 use super::plan::Plan;
 use super::scratch::with_scratch;
 use super::source::Lanes;
-use super::stage::{BATCH, Stage};
+use super::stage::{BATCH, Stage, octet_batches, octet_tasks};
 use super::twiddles::AdditiveNttF64;
 
 /// The rows at the sorted `positions` of a codeword kept whole, `row_words` words each, back to back.
@@ -115,7 +115,17 @@ impl AdditiveNttF64 {
         let zero = plan.zero_words();
         built_rows(num_ntts, plan.log_sub(), positions, |i, sub_idx, live, sub| {
             let src = Some(src(i, sub_idx));
-            self.run_layers_skipping(sub, src, log_d, num_ntts, deep_start, deep_start, sub_idx, Some(live), zero);
+            self.run_layers_skipping(
+                sub,
+                src,
+                log_d,
+                num_ntts,
+                deep_start,
+                deep_start,
+                sub_idx,
+                Some(live),
+                zero,
+            );
         })
     }
 }
@@ -248,7 +258,9 @@ impl<'a> Rebuild<'a> {
         let mut built = primitives::uninit_vec(self.n_subs * sub_len);
         // A group writes row `r` of every queried sub-block, and the groups cover every residue `r`.
         let out = parallel::SendPtr(built.as_mut_ptr());
-        parallel::for_each_chunk((1usize << log_step) / BATCH, |lo, hi| {
+        // On aarch64 one task per batch of residues and octet of lanes ([`octet_tasks`]). [Changed here.]
+        let (batches, octets) = ((1usize << log_step) / BATCH, num_ntts / 8);
+        parallel::for_each_chunk(octet_tasks(batches, octets), |lo, hi| {
             // One octet of lanes of a batch of residues is 64 lanes of one transform.
             let stage_len = rows * BATCH * 8;
             // `built` is far larger than a node's L3 share and is read only after every task: its lines stream.
@@ -256,35 +268,33 @@ impl<'a> Rebuild<'a> {
             let stream = unsafe { primitives::stream::Stream::new() };
             with_scratch(2 * stage_len, |all| {
                 let (stage, scratch) = all.split_at_mut(stage_len);
-                for t in lo..hi {
-                    for octet in 0..num_ntts / 8 {
-                        self.stage.fill(stage, t * BATCH, octet);
-                        for (coset, run, live) in &self.cosets {
-                            let live_rows = Some(&live[..]);
-                            ntt.run_layers_skipping(
-                                scratch,
-                                Some(stage),
-                                deep_start,
-                                BATCH * 8,
-                                start,
-                                start,
-                                *coset,
-                                live_rows,
-                                self.plan.zero_stage_words(octet),
-                            );
-                            for (pos, &i) in run.clone().zip(live) {
-                                for (s, line) in scratch[i * BATCH * 8..][..BATCH * 8]
-                                    .as_chunks::<8>()
-                                    .0
-                                    .iter()
-                                    .enumerate()
-                                {
-                                    // SAFETY: this task alone owns row `t * BATCH + s` of every sub-block,
-                                    // and `built` outlives the tasks.
-                                    let dst =
-                                        unsafe { out.slice(pos * sub_len + (t * BATCH + s) * num_ntts + 8 * octet, 8) };
-                                    stream.copy(dst, line);
-                                }
+                for (octet, t) in octet_batches(lo, hi, batches, octets, false) {
+                    self.stage.fill(stage, t * BATCH, octet);
+                    for (coset, run, live) in &self.cosets {
+                        let live_rows = Some(&live[..]);
+                        ntt.run_layers_skipping(
+                            scratch,
+                            Some(stage),
+                            deep_start,
+                            BATCH * 8,
+                            start,
+                            start,
+                            *coset,
+                            live_rows,
+                            self.plan.zero_stage_words(octet),
+                        );
+                        for (pos, &i) in run.clone().zip(live) {
+                            for (s, line) in scratch[i * BATCH * 8..][..BATCH * 8]
+                                .as_chunks::<8>()
+                                .0
+                                .iter()
+                                .enumerate()
+                            {
+                                // SAFETY: this task alone owns octet `octet` of row `t * BATCH + s` of every
+                                // sub-block, and `built` outlives the tasks.
+                                let dst =
+                                    unsafe { out.slice(pos * sub_len + (t * BATCH + s) * num_ntts + 8 * octet, 8) };
+                                stream.copy(dst, line);
                             }
                         }
                     }
@@ -292,7 +302,7 @@ impl<'a> Rebuild<'a> {
             });
         });
         // SAFETY: the dispatch has returned, and its tasks wrote every word: `new` asserts the plan rebuilds from
-        // lanes, so a row is whole octets and the `2^log_step` rows whole batches, the tasks cover every batch, and the
+        // lanes, so a row is whole octets and the `2^log_step` rows whole batches, the tasks cover every batch and octet, and the
         // cosets' runs every queried sub-block.
         unsafe { primitives::assume_init_vec(built) }
     }

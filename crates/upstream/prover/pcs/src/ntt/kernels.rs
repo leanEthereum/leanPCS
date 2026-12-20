@@ -1046,7 +1046,9 @@ mod neon {
         };
         if const_eq(RED, "pmull4") {
             // SAFETY: the function carries the aes target feature.
-            return veorq_u64(u, unsafe { primitives::field::gf2_64::aarch64::reduce_pair_pmull4(p0, p1) });
+            return veorq_u64(u, unsafe {
+                primitives::field::gf2_64::aarch64::reduce_pair_pmull4(p0, p1)
+            });
         }
         if const_eq(RED, "tbl") {
             // SAFETY: the function carries the aes target feature.

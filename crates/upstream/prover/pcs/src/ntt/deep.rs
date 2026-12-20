@@ -117,7 +117,17 @@ impl<'s> DeepPass<'s> {
             if self.defer {
                 // The rows are hashed from scratch and the buffer keeps its pre-deep state.
                 with_scratch(task_len, |scratch| {
-                    ntt.run_layers_skipping(scratch, Some(&*words), log_d, num_ntts, deep_start, outer, task, None, zero);
+                    ntt.run_layers_skipping(
+                        scratch,
+                        Some(&*words),
+                        log_d,
+                        num_ntts,
+                        deep_start,
+                        outer,
+                        task,
+                        None,
+                        zero,
+                    );
                     if let Some(f) = sink {
                         f(task << log_task, scratch);
                     }
