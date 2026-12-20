@@ -112,9 +112,10 @@ impl AdditiveNttF64 {
             deep_start,
             ..
         } = *plan;
+        let zero = plan.zero_words();
         built_rows(num_ntts, plan.log_sub(), positions, |i, sub_idx, live, sub| {
             let src = Some(src(i, sub_idx));
-            self.run_layers(sub, src, log_d, num_ntts, deep_start, deep_start, sub_idx, Some(live));
+            self.run_layers_skipping(sub, src, log_d, num_ntts, deep_start, deep_start, sub_idx, Some(live), zero);
         })
     }
 }
@@ -260,7 +261,7 @@ impl<'a> Rebuild<'a> {
                         self.stage.fill(stage, t * BATCH, octet);
                         for (coset, run, live) in &self.cosets {
                             let live_rows = Some(&live[..]);
-                            ntt.run_layers(
+                            ntt.run_layers_skipping(
                                 scratch,
                                 Some(stage),
                                 deep_start,
@@ -269,6 +270,7 @@ impl<'a> Rebuild<'a> {
                                 start,
                                 *coset,
                                 live_rows,
+                                self.plan.zero_stage_words(octet),
                             );
                             for (pos, &i) in run.clone().zip(live) {
                                 for (s, line) in scratch[i * BATCH * 8..][..BATCH * 8]

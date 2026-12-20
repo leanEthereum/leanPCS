@@ -19,6 +19,9 @@ pub(crate) struct Plan {
     pub(super) deep_start: usize,
     /// Most layers one gathered pass runs: what the L2 budget holds.
     pub(super) max_g: usize,
+    /// Leading words of every row that are zero, those of a lane-major message's padding lanes: the sweeps may leave
+    /// them out. [Added here.]
+    pub(super) pad: usize,
 }
 
 impl Plan {
@@ -31,7 +34,25 @@ impl Plan {
             start,
             deep_start,
             max_g: fit(L2_WORDS, num_ntts),
+            pad: 0,
         }
+    }
+
+    /// The plan with `pad` leading zero words a row. [Added here.]
+    pub(super) fn with_pad(self, pad: usize) -> Self {
+        assert!(pad < self.num_ntts, "a row holds a lane");
+        Self { pad, ..self }
+    }
+
+    /// The zero words of a row of the buffer, as a mask of its first 64 words. [Added here.]
+    pub(super) fn zero_words(&self) -> u64 {
+        low_bits(self.pad)
+    }
+
+    /// The zero words of a stage row of the lanes `8 * octet..8 * octet + 8` of [`BATCH`](super::stage::BATCH)
+    /// residues, word `8 * s + k` lane `8 * octet + k` of residue `s`. [Added here.]
+    pub(super) fn zero_stage_words(&self, octet: usize) -> u64 {
+        low_bits(self.pad.saturating_sub(8 * octet).min(8)) * 0x0101_0101_0101_0101
     }
 
     /// Whether the first gathered pass can read a lane-major message itself: it has a layer to run, whole cache
@@ -105,6 +126,11 @@ impl Plan {
     }
 }
 
+/// The mask of the lowest `n` of 64 bits.
+fn low_bits(n: usize) -> u64 {
+    if n >= 64 { u64::MAX } else { (1u64 << n) - 1 }
+}
+
 /// How many rows, as a log, a cache budget of `words` holds.
 ///
 /// At 51 lanes: 2^17 / 51 -> 2^11 rows in L2, 2^18 / 51 -> 2^12 rows in L3.
@@ -134,6 +160,9 @@ fn par_log(log_d: usize) -> usize {
 fn deep_start(log_d: usize, num_ntts: usize, start: usize) -> usize {
     let deep = if log_d - start <= fit(L3_WORDS, num_ntts) {
         fit(L3_WORDS, num_ntts)
+    } else if log_d - start - fit(DEEP_WORDS, num_ntts) <= fit(L2_WORDS, num_ntts) {
+        // A smaller deep sub-block, while one gathered pass still covers the rest. [Added here.]
+        fit(DEEP_WORDS, num_ntts)
     } else {
         fit(L2_WORDS, num_ntts)
     };
@@ -157,6 +186,24 @@ fn deep_start(log_d: usize, num_ntts: usize, start: usize) -> usize {
 pub(super) const L2_WORDS: usize = 1 << 17;
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 pub(super) const L2_WORDS: usize = 1 << 21;
+
+/// Words a deep sub-block spans when one gathered pass still covers the layers before it: [`L2_WORDS`] but on Android,
+/// whose cores' L2 (512 KiB on the Galaxy S21's Cortex-A78) holds half of it. [Added here.]
+const DEEP_WORDS: usize = 1
+    << match option_env!("NTT_DEEP_LOG") {
+        Some(v) => const_log(v),
+        None => 17,
+    };
+
+/// The decimal number `v`, at compile time.
+const fn const_log(v: &str) -> usize {
+    let (v, mut n, mut i) = (v.as_bytes(), 0, 0);
+    while i < v.len() {
+        n = 10 * n + (v[i] - b'0') as usize;
+        i += 1;
+    }
+    n
+}
 
 /// Deep sub-blocks cut per worker, as a log.
 ///

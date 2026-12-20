@@ -101,7 +101,11 @@ pub(super) fn butterfly_interleaved_fused_3layer(
     t: &[F64; 7],
     eighth: usize,
     num_ntts: usize,
+    zero: u64,
 ) {
+    // Only the NEON sweep leaves the zero words out.
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+    let _ = zero;
     // On AVX-512 the whole sweep is one target-feature function, so each group's butterflies run on registers
     // inside the sweep's loop: a call per group would pass the vectors through memory.
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
@@ -161,12 +165,13 @@ pub(super) fn butterfly_interleaved_fused_3layer(
     {
         #[inline]
         #[target_feature(enable = "neon,aes")]
-        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 7], eighth: usize, num_ntts: usize) {
+        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 7], eighth: usize, num_ntts: usize, zero: u64) {
             neon::fused_sweep::<8, 7>(
                 block,
                 src,
                 eighth,
                 num_ntts,
+                zero,
                 t,
                 #[inline(always)]
                 |v, t| {
@@ -180,7 +185,7 @@ pub(super) fn butterfly_interleaved_fused_3layer(
             );
         }
         // SAFETY: this code is compiled only where the aes feature (PMULL) is enabled; NEON is aarch64's baseline.
-        unsafe { sweep(block, src, t, eighth, num_ntts) }
+        unsafe { sweep(block, src, t, eighth, num_ntts, zero) }
     }
     #[cfg(not(any(
         all(target_arch = "aarch64", target_feature = "aes"),
@@ -258,7 +263,11 @@ pub(super) fn butterfly_interleaved_fused_2layer(
     t: &[F64; 3],
     quarter: usize,
     num_ntts: usize,
+    zero: u64,
 ) {
+    // Only the NEON sweep leaves the zero words out.
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+    let _ = zero;
     // On AVX-512 the sweep is one target-feature function, like the radix-8 one.
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
     {
@@ -316,12 +325,13 @@ pub(super) fn butterfly_interleaved_fused_2layer(
     {
         #[inline]
         #[target_feature(enable = "neon,aes")]
-        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 3], quarter: usize, num_ntts: usize) {
+        fn sweep(block: &mut [F64], src: Option<&[F64]>, t: &[F64; 3], quarter: usize, num_ntts: usize, zero: u64) {
             neon::fused_sweep::<4, 3>(
                 block,
                 src,
                 quarter,
                 num_ntts,
+                zero,
                 t,
                 #[inline(always)]
                 |v, t| {
@@ -335,7 +345,7 @@ pub(super) fn butterfly_interleaved_fused_2layer(
             );
         }
         // SAFETY: as in `butterfly_interleaved_fused_3layer`.
-        unsafe { sweep(block, src, t, quarter, num_ntts) }
+        unsafe { sweep(block, src, t, quarter, num_ntts, zero) }
     }
     #[cfg(not(any(
         all(target_arch = "aarch64", target_feature = "aes"),
@@ -1019,18 +1029,29 @@ mod neon {
     /// ```text
     ///     v * t = L ^ G ^ (G << 1) ^ (G << 3) ^ (G << 4),   G = H ^ (H >> 60) ^ (H >> 61)
     /// ```
+    ///
+    /// That is `NTT_RED=shift`. The default, `tbl`, reduces with two more PMULLs and a lookup instead
+    /// ([`reduce_pair_tbl`]): twelve instructions a vector without EOR3 where `shift` takes seventeen, 29% less time on
+    /// the Galaxy S21's Cortex-A78 (`docs/mobile/encode.md`). [Changed here.]
     #[inline]
     #[target_feature(enable = "neon,aes")]
     pub(super) fn mul_xor(u: uint64x2_t, v: uint64x2_t, tw: uint64x2_t) -> uint64x2_t {
         // SAFETY: the function carries the aes target feature.
         let (p0, p1) = unsafe { (pmull_lo_asm(v, tw), pmull_hi_asm(v, tw)) };
+        // Apple silicon keeps `shift`, which was measured there; `tbl` is measured on the Galaxy S21 only.
         const RED: &str = match option_env!("NTT_RED") {
             Some(v) => v,
-            None => "shift",
+            None if cfg!(target_os = "macos") => "shift",
+            None => "tbl",
         };
         if const_eq(RED, "pmull4") {
             // SAFETY: the function carries the aes target feature.
             return veorq_u64(u, unsafe { primitives::field::gf2_64::aarch64::reduce_pair_pmull4(p0, p1) });
+        }
+        if const_eq(RED, "tbl") {
+            // SAFETY: the function carries the aes target feature.
+            let (low, over) = unsafe { reduce_pair_tbl(p0, p1) };
+            return xor3(u, low, over);
         }
         let (l, h) = (vzip1q_u64(p0, p1), vzip2q_u64(p0, p1));
         let g = xor3(h, vshrq_n_u64::<60>(h), vshrq_n_u64::<61>(h));
@@ -1043,6 +1064,28 @@ mod neon {
         let r = xor3(u, l, g);
         let r = xor3(r, vshlq_n_u64::<1>(g), vshlq_n_u64::<3>(g));
         veorq_u64(r, vshlq_n_u64::<4>(g))
+    }
+
+    /// `[reduce(p0), reduce(p1)]` of two 128-bit products `p_i = H_i x^64 + L_i` (`H_i` of degree at most 62), as two
+    /// vectors to add, in seven instructions:
+    ///
+    /// ```text
+    ///     q_i = H_i * 0x1B = O_i x^64 + M_i     PMULL2 reads the high lanes: no zip before it; O_i < 8
+    ///     reduce(p_i) = L_i ^ M_i ^ O_i * 0x1B   O_i * 0x1B < 2^7, one byte: a TBL lookup
+    /// ```
+    #[inline]
+    #[target_feature(enable = "neon,aes")]
+    unsafe fn reduce_pair_tbl(p0: uint64x2_t, p1: uint64x2_t) -> (uint64x2_t, uint64x2_t) {
+        /// `x * 0x1B` carry-less, for `x < 8`; zero past them, so the zero bytes of `O` look up zero.
+        const TIMES_R: [u8; 16] = [0x00, 0x1B, 0x36, 0x2D, 0x6C, 0x77, 0x5A, 0x41, 0, 0, 0, 0, 0, 0, 0, 0];
+        let r = vdupq_n_u64(primitives::field::gf2_64::R64);
+        // SAFETY: the function carries the aes target feature.
+        let (q0, q1) = unsafe { (pmull_hi_asm(p0, r), pmull_hi_asm(p1, r)) };
+        let low = vzip1q_u64(veorq_u64(p0, q0), veorq_u64(p1, q1));
+        let over = vreinterpretq_u8_u64(vzip2q_u64(q0, q1));
+        // SAFETY: the table is 16 readable bytes.
+        let table = unsafe { vld1q_u8(TIMES_R.as_ptr()) };
+        (low, vreinterpretq_u64_u8(vqtbl1q_u8(table, over)))
     }
 
     const fn const_eq(a: &str, b: &str) -> bool {
@@ -1081,11 +1124,13 @@ mod neon {
         src: Option<&[F64]>,
         stride_rows: usize,
         num_ntts: usize,
+        zero: u64,
         twiddles: &[F64; T],
         kernel: impl Fn(&mut RowVectors<N>, &[Twiddle; T]),
         tail: impl Fn(Option<[&[F64]; N]>, &mut [&mut [F64]; N]),
     ) {
         const CHUNK: usize = 2 * LANE_VECTORS;
+        const ONES: u64 = (1 << CHUNK) - 1;
         let tw = twiddles.map(|t| (vdupq_n_u64(t.0), t == F64::ZERO));
         let whole = num_ntts / CHUNK * CHUNK;
         fused_rows::<N>(block, src, stride_rows, num_ntts, |src, rows| {
@@ -1094,6 +1139,18 @@ mod neon {
                 let chunks: [&mut [F64; CHUNK]; N] = rows
                     .each_mut()
                     .map(|row| (&mut row[lane..lane + CHUNK]).try_into().unwrap());
+                // Words known zero stay zero: left alone in place, written as zeros over a copy. [Added here.]
+                if lane + CHUNK <= 64 && (zero >> lane) & ONES == ONES {
+                    if src.is_some() {
+                        for chunk in chunks {
+                            for k in 0..LANE_VECTORS {
+                                store_at(chunk, 2 * k, vdupq_n_u64(0));
+                            }
+                        }
+                    }
+                    lane += CHUNK;
+                    continue;
+                }
                 let mut v: RowVectors<N> = match &src {
                     Some(src) => std::array::from_fn(|i| {
                         let from: &[F64; CHUNK] = src[i][lane..lane + CHUNK].try_into().unwrap();
