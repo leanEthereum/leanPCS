@@ -34,7 +34,8 @@ upstream is listed below.
     `MIN_STACKED_LOG` and `MAX_STACKED_LOG` moved to `whir.rs`;
   - `keccak256`: SHAKE256 and Keccak-256 of secrets (`shake256`, `shake256_many`, `hash_secret`, `wipe`), leanXMSS's
     tweakable hash (`th`, `adrs`, `frame`, `path_fold`, `truncate`), `pad`, `permutations` and the module
-    `positions`; the batched SHAKE256's test checks it against `sha3`'s;
+    `positions`; the batched SHAKE256's test checks it against `sha3`'s, and `lanes.rs`'s comments name the removed
+    `shake256_many` and `hash_secret` without linking them;
   - `lean_pcs_prover`: `commit_leading` (the tests call `commit_leading_with`) and `CommittedOracle`'s `commitment`,
     `open`, `open_many` (`Committed::from_parts`, then `open`);
   - `fiat_shamir_prover`: `merkle::{hash_words, hash_pair}` and the re-export `SECURITY_BITS`;
