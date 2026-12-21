@@ -24,6 +24,8 @@ The bound: `ε Q = 2 (leafBound N + (Q + Qp) β) + εc Q`, `β = hybBeta` at `pB
 `2^-1040 + (Q + Qp) 2^-1062` (at `N ≤ 2^23`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

@@ -23,6 +23,8 @@ the permutation's edges) are within `Q δ` and `2 Q δ` on every `[0, 1]`-valued
 `δ = |V| / (|state| − Lmax)` (`|state| = 2^1600`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Emulate
 
 open OracleComp OracleSpec Common MerkleHide PcsQuotient.EndToEnd PcsQuotient.EndToEnd.Eager
@@ -442,6 +444,7 @@ theorem err_step {Q : ℕ} (hQ : 1 ≤ Q) (V : PE) (Lmax : ℕ) :
   · rw [← h]; ring
   · rw [← h]; ring
 
+set_option maxHeartbeats 4000000 in
 /-- **The two runs are close**: the simulator's oracle with `V` programmed in front of `W`, and the private lookup
 of `V` in front of the simulator's oracle with `W`, on the edges alone. -/
 theorem close_both (V W : PE) {Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState) {α : Type}
@@ -519,10 +522,14 @@ theorem close_both (V W : PE) {Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState
           intro z; simp only [List.length_cons]; omega
         have hVl : (V.map Prod.snd).length = V.length := List.length_map _
         constructor
-        · refine (close_fresh hsub hex hl₁ hl₂ hL (fun z ↦ (z, (x, z) :: E)) _ _ _
+        · refine (close_fresh (Vout := V.map Prod.snd) hsub hex hl₁ hl₂ hL (fun z ↦ (z, (x, z) :: E))
+            (fun p ↦ (simulateQ (progE (V ++ W)) (k p.1)).run p.2)
+            (fun p ↦ (simulateQ (privE V W) (k p.1)).run p.2) ((Q - 1 : ℕ) * δ V Lmax)
             fun z hz ↦ (ih z (Q - 1) (hQ' z) _ (hnc z hz) (hlen' z)).1).mono (le_of_eq ?_)
           rw [hVl]; exact (err_step hQ1 V Lmax).1
-        · refine (close_fresh' hsub hex hl₁ hl₂ hL (fun z ↦ (z, (x, z) :: E)) _ _ _
+        · refine (close_fresh' (Vout := V.map Prod.snd) hsub hex hl₁ hl₂ hL (fun z ↦ (z, (x, z) :: E))
+            (fun p ↦ (simulateQ (progE (V ++ W)) (k p.1)).run p.2)
+            (fun p ↦ (simulateQ (privE V W) (k p.1)).run p.2) (2 * (Q - 1 : ℕ) * δ V Lmax)
             fun z hz ↦ (ih z (Q - 1) (hQ' z) _ (hnc z hz) (hlen' z)).2).mono (le_of_eq ?_)
           rw [hVl]; exact (err_step hQ1 V Lmax).2
       · obtain ⟨e₁, e₂⟩ := fwd_some hNC hfx
@@ -580,10 +587,14 @@ theorem close_both (V W : PE) {Lmax : ℕ} (hL : Lmax < Fintype.card KeccakState
           intro z; simp only [List.length_cons]; omega
         have hVl : (V.map Prod.fst).length = V.length := List.length_map _
         constructor
-        · refine (close_fresh hsub hex hl₁ hl₂ hL (fun z ↦ (z, (z, y) :: E)) _ _ _
+        · refine (close_fresh (Vout := V.map Prod.fst) hsub hex hl₁ hl₂ hL (fun z ↦ (z, (z, y) :: E))
+            (fun p ↦ (simulateQ (progE (V ++ W)) (k p.1)).run p.2)
+            (fun p ↦ (simulateQ (privE V W) (k p.1)).run p.2) ((Q - 1 : ℕ) * δ V Lmax)
             fun z hz ↦ (ih z (Q - 1) (hQ' z) _ (hnc z hz) (hlen' z)).1).mono (le_of_eq ?_)
           rw [hVl]; exact (err_step hQ1 V Lmax).1
-        · refine (close_fresh' hsub hex hl₁ hl₂ hL (fun z ↦ (z, (z, y) :: E)) _ _ _
+        · refine (close_fresh' (Vout := V.map Prod.fst) hsub hex hl₁ hl₂ hL (fun z ↦ (z, (z, y) :: E))
+            (fun p ↦ (simulateQ (progE (V ++ W)) (k p.1)).run p.2)
+            (fun p ↦ (simulateQ (privE V W) (k p.1)).run p.2) (2 * (Q - 1 : ℕ) * δ V Lmax)
             fun z hz ↦ (ih z (Q - 1) (hQ' z) _ (hnc z hz) (hlen' z)).2).mono (le_of_eq ?_)
           rw [hVl]; exact (err_step hQ1 V Lmax).2
       · obtain ⟨e₁, e₂⟩ := inv_some hNC hfy

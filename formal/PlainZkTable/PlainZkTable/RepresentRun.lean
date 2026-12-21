@@ -24,6 +24,8 @@ import PlainZkTable.Represent
   data oracle replaying the prover (`simulateQ_implR`: Keccak-256 over `π` in the model is Keccak-256 over `π`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
