@@ -72,7 +72,8 @@ returns the 40 bytes. `tests/evm_statement.rs`: the contract's statement is the 
 **Removed** (membership): its frame-of-claims checks (`FRAMEPARAM`/`FRAMEDATALOAD`, the frame-index byte, the frame's
 length check), the storage slots, `setIndexCommitment`. π2 and π1's test contract moved off the frame of claims too
 (§7), so no contract uses `evm_link`'s frame-of-claims machinery (`Item::DeclaredLeanClaims`, `declared_lean_claims`,
-`pcs_frame_check`, `machine::PcsFrame`'s lists, `FRAMEDATALOAD`) any more; only its own tests do.
+`pcs_frame_check`, `machine::PcsFrame`'s lists, `FRAMEDATALOAD`) any more; only its own tests did, and it was removed
+on 2026-12-21.
 
 ## 2. Gas, before and after (measured, membership)
 
@@ -257,7 +258,7 @@ transcript (fixed) hashes the public input alone, not a resolved claim. Its vect
 `UPDATE_VECTOR_GAS=1` (224,063 → 224,116 for `keccak`, 232,638 → 232,700, 238,738 → 238,798). `leanvm_statement`'s
 codegen has no frame code left (`Entry::frame`, `Ending::Claims`, the frame words in the seed removed;
 `KeccakChannel::frame` removed). With it, the frame-of-claims machinery in `evm_link` has no contract left, only its
-own tests (`pcs_claim/tests/evm_lean_packing.rs`) and the machine's `call` signatures.
+own tests (`pcs_claim/tests/evm_lean_packing.rs`) and the machine's `call` signatures (all removed on 2026-12-21).
 
 **For the Lean** (not edited): `RecCircuit`'s compiler hashes each claim with the tag into its own port;
 `Read::Frame` becomes `Read::Hash` (in the stream); the seed hashes `"leanvm-rec-pi2v10" ‖ IV ‖ resolved claim`;

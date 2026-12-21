@@ -5,7 +5,8 @@
 **Superseded** by the proof-frame model (`eipfaithful.md`, 2026-12-19): no contract reads a frame of PCS claims now;
 a proof frame's statement is `h40("leanPCS-statement", …)` of the claims' `h40("leanPCS-claim", ·)` hashes, and
 `PCS_GAS = 5,000` a proof frame. π2v9 became π2v10; this note's gas figures (v5c 27,656, π2v9 34,376) are history.
-The EIP draft has the proof frame instead.
+The EIP draft has the proof frame instead. The `evm_link` machinery and the tests named below were removed on
+2026-12-21.
 
 Before this change a frame of PCS claims carried one 40-byte payload a claim, `K320(claim)`, and a transaction paid
 `pcs_gas = 5,000 + 1,000` a claim. The change:

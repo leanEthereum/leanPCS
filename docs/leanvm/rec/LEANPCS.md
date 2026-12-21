@@ -55,7 +55,7 @@ pairs), π2 at 16,714,528 positions (99.6%), the three claims hashed. π1-rec3 (
   `0..16`, a 128-bit element, then `16..40`, a scalar), in π1's IV (`SetupRoots`: `F`'s root), in π2's IV (tag
   `leanvm-rec-iv-v4`) and transcript (then `leanvm-rec-pi2v5`, now `leanvm-rec-pi2v10`), which absorb `W`'s and `Q`'s whole roots.
 - **Claims and contracts** (π2v5's frame, history): `evm_link::LeanClaim` (a root as two words: its first 32 bytes, then its last 8 on top of a
-  word), `declared_lean_claims`; π2's seed reads π1's three `K320` payloads (five 64-bit words each, `PAYLOAD_WORDS`,
+  word), `declared_lean_claims` (removed 2026-12-21); π2's seed reads π1's three `K320` payloads (five 64-bit words each, `PAYLOAD_WORDS`,
   two `FRAMEDATALOAD`s a payload).
 - **π1's transcript** takes one Keccak-f more (107): the call that absorbs `C2`'s commitment (1,592 B and the state)
   reaches 1,632 B, one byte past 12 blocks. Its slices and `C2`'s commitment must all precede `t`, so the block stays.

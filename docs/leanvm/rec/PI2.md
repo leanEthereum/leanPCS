@@ -260,7 +260,7 @@ coordinates (the contract writes them once). The honest prover leaves `G` and `S
 
 **The contract** (`contract`): reads π1's three claims' hashes from the frame's payloads 0 … 2 into the seed (π2's
 circuit computes them from π1's run), reads the stream, runs the verifier, then checks π2's four claims declared at
-payloads 3 … 6, each the EIP draft's PCS claim (`evm_link::declared_lean_claims`: its `90 + 24 n` bytes packed and
+payloads 3 … 6, each the EIP draft's PCS claim (`evm_link::declared_lean_claims`, removed 2026-12-21: its `90 + 24 n` bytes packed and
 hashed into `K320`, the 40-byte payload of the frame): `W`'s, the setup's (its commitment a constant) and `Q`'s two. With the fallback
 (`SPEC-REC.md` §2.4.6) it encodes the claims the circuit does not hash, from the stream and constants.
 
