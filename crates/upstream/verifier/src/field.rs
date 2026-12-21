@@ -138,24 +138,6 @@ impl E {
         }
         bytes
     }
-
-    pub fn square(self) -> Self {
-        let (s0, s1, s2) = (spread(self.c0), spread(self.c1), spread(self.c2));
-        // y^4 = y^2 + y.
-        Self::new(reduce(s0), reduce(s2), reduce(s1 ^ s2))
-    }
-
-    pub fn pow(self, exponent: u64) -> Self {
-        let (mut base, mut out, mut n) = (self, Self::ONE, exponent);
-        while n != 0 {
-            if n & 1 == 1 {
-                out *= base;
-            }
-            base = base.square();
-            n >>= 1;
-        }
-        out
-    }
 }
 
 impl From<K> for E {
@@ -384,8 +366,7 @@ mod tests {
         let e = |limbs: [u64; 3]| E::new(limbs[0], limbs[1], limbs[2]);
         for (a, b, c, s) in E_VECTORS {
             assert_eq!(e(a) * e(b), e(c));
-            assert_eq!(e(a).square(), e(s));
-            assert_eq!(e(a).pow(5), e(a).square().square() * e(a));
+            assert_eq!(e(a) * e(a), e(s));
         }
         let y = E::new(0, 1, 0);
         assert_eq!(y * y * y, y + E::ONE);

@@ -30,7 +30,7 @@ upstream is listed below.
   - `verifier`: leanVM's execution-proof verifier (`bus`, `bytecode`, `da`, `keccak`, `layout`, `ring_switch`,
     `merkle`, `verify_execution`, `replay_unchecked`, `verify_keccak_batch`), its Keccak-256 tree (`KeccakTree`,
     `Transcript::{merkle, next_digest, scalars_read}`, `Read::openings`), the error variants only they raised,
-    `E::{inv, frobenius, GEN}` and the unused multilinear helpers: leanPCS's field, transcript and WHIR are left,
+    `E::{inv, frobenius, GEN, square, pow}` and the unused multilinear helpers: leanPCS's field, transcript and WHIR are left,
     `MIN_STACKED_LOG` and `MAX_STACKED_LOG` moved to `whir.rs`;
   - `keccak256`: SHAKE256 and Keccak-256 of secrets (`shake256`, `shake256_many`, `hash_secret`, `wipe`), leanXMSS's
     tweakable hash (`th`, `adrs`, `frame`, `path_fold`, `truncate`), `pad`, `permutations` and the module
@@ -40,7 +40,9 @@ upstream is listed below.
   - `fiat_shamir_prover`: `merkle::{hash_words, hash_pair}` and the re-export `SECURITY_BITS`;
   - `pcs`: the module `ood` and the re-export `RingSwitchOpen`;
   - `primitives`: `F64::div_by_g`, `F192::pow` (its test now checks products against the verifier's), `log2_ceil_usize`,
-    `multilinear::{eq_eval, shrink_eq_high, poly_eval}`, the re-exports `F64x8` and `mul2`.
+    `multilinear::{eq_eval, shrink_eq_high, poly_eval}`, the re-exports `F64x8` and `mul2`, and the module
+    `field::x8` (AVX-512's coefficient-major lanes, which only its tests used);
+  - `allocator`: the feature `library` (for a host program's `dlopen`).
 - `formal/`: the three Lean files of leanVM's `formal/` that tests read (`Spec/Prover/Run.lean`,
   `Spec/Schemes/LeanPcsVerifier.lean`, `Spec/Verifier/Parameters.lean`), copied unchanged but for leanPCS's tables
   below; the three paths to them (`fiat_shamir_prover`'s `src/lib.rs`, `lean_pcs_verifier`'s and `verifier`'s
