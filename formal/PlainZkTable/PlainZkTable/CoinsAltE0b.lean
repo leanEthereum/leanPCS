@@ -80,7 +80,7 @@ theorem suf_edgePerm (x : KeccakState) (s : Edges × A) (q : KeccakState × (Edg
     subst hq
     exact ⟨[], rfl, hmem, fun e he ↦ absurd he List.not_mem_nil⟩
   | none =>
-    rw [lazy_run_none hx, Functor.map_map, support_map] at hq
+    simp only [lazy_run_none hx, Functor.map_map, support_map, Set.mem_image] at hq
     obtain ⟨y, -, rfl⟩ := hq
     exact ⟨[(x, y)], rfl, hmem, fun e he ↦ by simp at he; rw [he]⟩
 
