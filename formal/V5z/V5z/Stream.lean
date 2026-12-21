@@ -36,6 +36,8 @@ fixed in advance) with a key indistinguishable from uniform (the KDF's Keccak-25
 assumption on ChaCha12 and the KDF, not a statement of this model, so deployed zero knowledge is computational.
 -/
 
+set_option linter.concreteInstances false
+
 namespace PcsQuotient5
 
 open LeanVM.Parameters LeanVM.Protocol

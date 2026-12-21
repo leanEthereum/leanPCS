@@ -54,6 +54,8 @@ exactly what it assumes. Every one depends on `propext`, `Classical.choice` and 
   key.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5z.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

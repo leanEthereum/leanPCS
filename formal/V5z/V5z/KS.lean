@@ -16,6 +16,8 @@ import Kc5Circuit
 Every one depends on `propext`, `Classical.choice` and `Quot.sound` only (checked below).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5z.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

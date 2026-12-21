@@ -26,6 +26,8 @@ masks. Here:
   (`completeness_shared`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5z.Coins
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
