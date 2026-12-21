@@ -83,24 +83,6 @@ impl EqPoint {
     }
 }
 
-/// The zerocheck with a skip of `k`: leanVM's own prover ([`super::prove_packed_padded`]) at `k = 6` with leanVM's
-/// point, this module's otherwise.
-pub fn prove_packed_padded_skip(
-    a_packed: &[u8],
-    b_packed: &[u8],
-    c_packed: &[u8],
-    m: usize,
-    k: usize,
-    eq: EqPoint,
-    padding: &PaddingSpec,
-    ps: &mut ProverState,
-) -> ZerocheckClaim {
-    if k == K_SKIP && eq == EqPoint::Sampled {
-        return super::prove_packed_padded(a_packed, b_packed, c_packed, m, padding, ps);
-    }
-    prove_skip(a_packed, b_packed, c_packed, m, k, eq, padding, ps)
-}
-
 /// The last [`prove_skip`]'s stages and their seconds (round 1, each bit pass, the storing pass, the table rounds),
 /// for profiling.
 pub static STAGES: std::sync::Mutex<Vec<(String, f64)>> = std::sync::Mutex::new(Vec::new());
