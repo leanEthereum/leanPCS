@@ -1,13 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The EIP draft's PCS claim on the wire (`eip-draft_leanPCS.md`, `docs/PCS_CLAIM.md`), leanPCS's (leanVM
-//! `10a632c8`): `version || n || root (40) || ood || point || value`, `90 + 24 n` bytes, an element of `E` in 24 bytes.
-//! The contracts pack claims in this format ([`crate::Item::DeclaredLeanClaims`]); `crates/pcs_claim` encodes, decodes
-//! and opens them.
+//! `10a632c8`): `version || n || root (40) || ood || point || value`, `90 + 24 n` bytes, an element of `E` in 24 bytes;
+//! a claim's hash and a statement's (`h40`, [`claim_hash`], [`pcs_statement`]), which a PIOP contract of a leanPCS
+//! proof frame returns ([`crate::Item::Statement`], [`crate::frame`]). `crates/pcs_claim` encodes, decodes and opens
+//! claims.
 //!
-//! **A frame of PCS claims** declares a *list* of claims (since 2026-12-19, `docs/night/listhash.md`): its `data` is
-//! `PCS_SCHEME` then one 40-byte payload, `K320(claim_1 || claim_2 || … || claim_k)`, the claims' encodings
-//! concatenated (self-delimiting: each claim's length is `90 + 24 n`, `n` its second byte). One payload a frame, the
-//! frame `1 + 40` bytes whatever the number of claims.
+//! The payload constants and [`split_claims`] are those of a frame of PCS claims (`docs/night/listhash.md`,
+//! [`crate::declared_lean_claims`]): `PCS_SCHEME` then `K320(claim_1 || … || claim_k)`, the claims' encodings
+//! concatenated (self-delimiting: a claim's length is `90 + 24 n`, `n` its second byte).
 
 /// The PCS version a claim's first byte names: leanPCS's `1` (`lean_pcs_verifier::VERSION`).
 pub const VERSION: u8 = 1;

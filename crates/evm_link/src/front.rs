@@ -87,7 +87,7 @@ pub struct Source<'a, D> {
     /// returned; or (none) the outputs returned.
     pub lean_claims: Vec<crate::LeanClaimWords>,
     /// The frames of PCS claims checked (their mode, scheme and length), from the one the caller names on: every claim's
-    /// frame, and frames whose payload the code reads itself (π2's of π1's claims). Zero with no claims.
+    /// frame, and any whose payload the code reads itself. Zero with no claims.
     pub frames: usize,
     /// Computes the EIP draft's `pcs_statement` of these claims (their fields any of the outputs) and returns it
     /// ([`crate::Item::Statement`], [`crate::Ending::Statement`]): a PIOP contract of a leanPCS proof frame. Then

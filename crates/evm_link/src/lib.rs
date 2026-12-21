@@ -80,8 +80,8 @@ pub struct LeanClaim<W> {
     pub ood: W,
     pub point: Vec<W>,
     pub value: W,
-    /// The frame of PCS claims whose list it is in, counted from the frame the caller names ([`frame_index`]): `0`
-    /// that frame, `1` the next.
+    /// The frame of PCS claims whose list it is in, counted from the frame the caller names
+    /// ([`declared_lean_claims`]): `0` that frame, `1` the next; `0` in a statement.
     pub frame: usize,
 }
 

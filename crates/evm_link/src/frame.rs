@@ -48,7 +48,7 @@ fn claim(key: &[u8], msg: &[u8]) -> Vec<u8> {
     [&[key.len() as u8, msg.len() as u8][..], key, msg].concat()
 }
 
-/// A leanPCS proof frame's `data`: [`claim`]`(key, msg) || statement || transcript`.
+/// A leanPCS proof frame's `data`: `claim(key, msg) || statement || transcript`, the claim `k || m || key || msg`.
 pub fn proof_frame(key: &[u8], msg: &[u8], statement: &[u8; STATEMENT_BYTES], transcript: &[u8]) -> Vec<u8> {
     [&claim(key, msg)[..], statement, transcript].concat()
 }

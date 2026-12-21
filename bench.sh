@@ -9,8 +9,8 @@
 #    Keccak VM) patched by crates/leanvm/univariate/src/prover/dump_keccak/apply.sh, and kept in $BENCH_DIR.
 #
 # It ends with the figures of the EIP draft's table: the prover column (the measured prover time plus 0.1 s a PCS
-# claim), the calldata, the PIOP column (the PIOP's frame alone: max(standard, floor) of its calldata and execution),
-# the claims and the total.
+# claim), the calldata (the proof frame's transcript), the PIOP column (the PIOP contract's execution gas in the pure
+# context), the claims and the total.
 #
 # It prints only the measured times and that table; every command's output goes to $BENCH_DIR/logs.
 #
@@ -92,8 +92,8 @@ m_piop=$(grouped "$(bench "$logs/membership-gas" membership piop)")
 m_total=$(grouped "$(bench "$logs/membership-gas" membership total)")
 l_claims=$(bench "$logs/leanvm-gas" leanvm claims)
 l_calldata=$(bench "$logs/leanvm-gas" leanvm calldata)
-l_piop=$(bench "$logs/leanvm-gas" leanvm piop)
-l_total=$(bench "$logs/leanvm-gas" leanvm total)
+l_piop=$(grouped "$(bench "$logs/leanvm-gas" leanvm piop)")
+l_total=$(grouped "$(bench "$logs/leanvm-gas" leanvm total)")
 
 echo
 echo "== The EIP draft's table ($repeat run(s); prover = median + 0.1 s a claim)"

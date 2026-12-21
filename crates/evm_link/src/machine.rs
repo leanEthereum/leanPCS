@@ -164,8 +164,8 @@ fn calldata_gas(data: &[u8]) -> u64 {
     data.iter().map(|&byte| if byte == 0 { 4 } else { 16 }).sum()
 }
 
-/// [`FrameTxGas`] of a verifying call: `calldata`, its `execution`, and its frames of PCS claims ([`PcsFrame::data`], and
-/// whether it has claims, which adds [`PCS_GAS`]; an empty `pcs_data` and `false` for none).
+/// [`FrameTxGas`] of a verifying call: `calldata`, its `execution`, and its frames of PCS claims
+/// ([`PcsFrame::data`], and whether it has claims, which adds [`PCS_GAS`]; an empty `pcs_data` and `false` for none).
 pub fn frame_tx_gas(calldata: &[u8], execution: u64, pcs_data: &[u8], has_claims: bool) -> FrameTxGas {
     let pcs = if has_claims { PCS_GAS } else { 0 };
     let standard = calldata_gas(calldata) + calldata_gas(pcs_data) + execution + pcs;
@@ -527,7 +527,7 @@ impl Chain {
 
     /// EIP-8141's pure context (its "Pure Context"): run `piop`'s code on `input` with exactly `gas`, the
     /// instructions that read the call's context, other accounts, the chain, the block, the transaction or storage,
-    /// and those `STATICCALL` forbids, halting exceptionally ([`PURE_HALTS`]; a `STATICCALL` halts too, even of a
+    /// and those `STATICCALL` forbids, halting exceptionally (`PURE_HALTS`; a `STATICCALL` halts too, even of a
     /// precompile: no PIOP here calls one). The outcome's `execution` is the code's gas, without a call's.
     pub fn execute_pure(&self, piop: Address, input: &[u8], gas: u64) -> Outcome {
         self.clone()

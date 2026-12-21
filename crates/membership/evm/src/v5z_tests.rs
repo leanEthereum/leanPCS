@@ -459,10 +459,8 @@ fn gas_report() {
     );
     println!("gas       {}", grouped(gas.total));
     println!(
-        "BENCH membership calldata={} piop={} claims=3 total={}",
-        TRANSCRIPT_LEN,
-        gas.total - evm_link::frame::PCS_GAS,
-        gas.total
+        "BENCH membership calldata={} piop={piop} claims=3 total={}",
+        TRANSCRIPT_LEN, gas.total
     );
     let (_, (init, deployment)) = deploy(&mut Chain::default(), &contract);
     println!(
