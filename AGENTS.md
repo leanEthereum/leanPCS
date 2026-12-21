@@ -468,5 +468,9 @@ sh ../v5z-build.sh     # membership v5z: every v5z library, its executables and 
 ```
 
 `formal/LeanPcs` (leanVM's leanPCS proofs, `Proofs/lean_vm`, `lake build LeanVM`) is on the same toolchain and builds on
-its own. Build figures of the port to `v4.36.0`: JOBS. The evaluated checks and differential runs:
+its own. Build figures of the port to `v4.36.0` (h3, 2026-12-21, from scratch for the vendored `leanervm` and `clean`, Mathlib
+from the cache): the list above 33,349 jobs, `v5z-build.sh` 31,583 jobs (they share most of them; 34,301 for both), every
+`#guard_msgs` axiom check passing, no `sorry` and no new axiom; `formal/LeanPcs` (`lake build LeanVM`) 10,069 jobs on h5.
+The heaviest module of the port peaks at about 12 GB (the ZK5End and SE5 proofs that took 46 GB were restated at an
+abstract state type); a `lean` process over 48 GB is killed by the cap. The evaluated checks and differential runs:
 [`formal/README.md`](formal/README.md), "Building".
