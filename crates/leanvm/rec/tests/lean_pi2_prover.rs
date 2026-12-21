@@ -8,7 +8,9 @@
 //! declares one hashed claim (`Read::Hash`: its 40-byte hash in the stream, five public scalars before the element's;
 //! no port reads it), so that the runner checks the hash's bytes and the narrow element's. Since π2v10
 //! (`docs/night/eipfaithful.md`) the seed hashes the proof frame's resolved claim (`CLAIM`), not the public input
-//! alone: the Lean runner (`formal/`, not edited here) still reads π2v9's seed and is to be adapted.
+//! alone: the Lean runner (`formal/`, not edited here) still reads π2v9's seed and is to be adapted. The circuits are
+//! of `2^10` and `2^11` positions (`2^9` and `2^10` before leanPCS): a commitment's words are whole lanes of
+//! `2^(n - 6)` words, `n` at least 16, so `W` and the setup need `2^10` words at least.
 //!
 //! `PI2_PROVER_OUT=$PWD/pi2_prover.txt cargo test --release -p leanvm_rec --test lean_pi2_prover -- --ignored --nocapture`
 
@@ -156,10 +158,10 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
 fn lean_pi2_prover_vectors() {
     let path = std::env::var("PI2_PROVER_OUT").unwrap_or_else(|_| "pi2_prover.txt".into());
     let mut out = String::new();
-    for log_n in [9u8, 10] {
+    for log_n in [10u8, 11] {
         vector(log_n, false, &mut out);
     }
-    vector(9, true, &mut out);
+    vector(10, true, &mut out);
     std::fs::write(&path, out).expect("the vectors are written");
     eprintln!("wrote {path}");
 }
