@@ -3,7 +3,7 @@
 //! [`Circuit`], and its public inputs as the stream's public data.
 //!
 //! - Every (block, role) pair whose formula is not a forward is a [`Pair`]; a `Port` pair is marked pull-less
-//!   (its positions are the holes, to which nothing pushes: π2v7's linear copy argument forces their values to zero,
+//!   (its positions are the holes, to which nothing pushes: the linear copy argument forces their values to zero,
 //!   `docs/night/rlcvp.md` §1; [`adapt`] checks that no formula reads a hole).
 //! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as calldata and the
 //!   frame of PCS claims carry it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is

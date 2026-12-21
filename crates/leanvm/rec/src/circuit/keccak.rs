@@ -94,7 +94,7 @@ impl Constants {
 
     /// A new value of word `k`, a zero or a one (no setup constant `κ`: a wider word packs from ones, `compile`).
     pub fn fresh(&mut self, b: &mut Builder, k: K) -> Value {
-        assert!(k == K(0) || k == K(1), "a fresh constant is 0 or 1 (π2v8: no setup constant κ), not {}", k.0);
+        assert!(k == K(0) || k == K(1), "a fresh constant is 0 or 1 (no setup constant κ), not {}", k.0);
         self.made += 1;
         if k == K(1) {
             if self.ones.is_empty() {

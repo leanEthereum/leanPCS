@@ -4,11 +4,11 @@
 // crates/leanvm_statement's Keccak-256 chain (`KeccakChannel`). MIT OR Apache-2.0; see AGENTS.md.
 //! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the Keccak-256 chain it is
 //! the contract's verifier in Rust ([`verify`]); on the recorder's symbol it is the graph the contract is compiled from
-//! (`pi2::contract`). See `PI2.md` §2 and `docs/night/rlcvp.md` for the protocol (π2v7: the linear copy argument with
+//! (`pi2::contract`). See `PI2.md` §2 and `docs/night/rlcvp.md` for the protocol (the linear copy argument with
 //! virtual pushes).
 //!
 //! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ`; `Q`'s
-//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (π2v8, `docs/night/rgas2.md`: the
+//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/night/rgas2.md`: the
 //! setup commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's own sum
 //! `κ(t) = w_m Σ_i κ_i / (t + ω_i)`, a pair of one position each). The copy argument is linear:
 //! on `V_m`, `h = w / (α + x) + (P_v + κ) / (α + σ)` (`P_v` every position's push: its pair's formula of its row, a
@@ -48,14 +48,11 @@ use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants};
 
-/// The transcript's name: π2v10 (2026-12-19, `docs/night/eipfaithful.md`), the EIP draft's proof frame: the seed
-/// hashes the name, the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP
-/// contract's address, the message π1's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of
-/// π1's claims hashed in π2's circuit (`Read::Hash`), and the verifier returns the statement ([`statement`]) of those
-/// and of π2's own claims. The PIOP otherwise is π2v9's (π2v8's: π2v7's, `docs/night/rlcvp.md`, with the setup `σ`
-/// alone and `κ` the verifier's, `docs/night/rgas2.md`). The PIOP is generic in the rows' width `2^log_row` (the
-/// deployed circuit's D8t rows of 8, `docs/night/rd8t.md`; the tests' synthetic circuits and the interface's example,
-/// `Lean`-facing, rows of 16), so the name is one for every width: the width is bound by the IV, which hashes the
+/// The transcript's name (π2v10, `docs/night/eipfaithful.md`: the EIP draft's proof frame): the seed hashes the name,
+/// the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP contract's
+/// address, the message π1's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of π1's claims
+/// hashed in π2's circuit (`Read::Hash`), and the verifier returns the statement ([`statement`]) of those and of π2's
+/// own claims. One name for every row width (D8t's 8, the tests' 16): the IV binds the width, as it hashes the
 /// circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment (`prover::iv`).
 pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
 
@@ -179,7 +176,7 @@ pub struct Spec {
     /// The ports of nonzero value (in the order of the circuit's public terms): the public side's terms. The ports of
     /// value zero (π1's zero checks and their padding) are in none: their pushes must be zero.
     pub port_terms: Vec<PortTerm>,
-    /// The setup's constants `κ_i ≠ 0` (π2v8: public, not committed; none in D8t's circuits, whose constants are the
+    /// The setup's constants `κ_i ≠ 0` (public, not committed; none in D8t's circuits, whose constants are the
     /// `one` region's formulas), each the pair of its one position: `κ(t) = w_m Σ_i κ_i / (t + ω_i)`.
     pub kappa: Vec<(SpecPair, F64)>,
     /// The circuit's public terms (ports), all of them.
@@ -307,7 +304,7 @@ impl Spec {
 #[derive(Clone, Debug)]
 pub struct Reduced<S> {
     pub public: Vec<S>,
-    /// `transcript::pair_point` of every public scalar: the coordinates of π1-rec3's paired batch, which its calls
+    /// `transcript::pair_point` of every public scalar: the coordinates of π1's paired batch, which its calls
     /// take (`CallWord::Pair`); a contract computes only those its calls read.
     pub pair_points: Vec<[S; 2]>,
     pub roots: [[S; 2]; 2],

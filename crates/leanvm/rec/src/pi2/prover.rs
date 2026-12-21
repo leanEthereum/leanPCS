@@ -1,9 +1,9 @@
 // Part of this repository. The quotient's computation on an extension coset follows
 // crates/membership/quotient/src/protocol.rs (`prove_with_randomness`, adapted there from leanVM's `flock::quotient`,
 // branch PCS-openings-aggregation, commit 651453c6), without its hiding; the transforms are crates/membership/quotient's
-// (`ntt`, AVX-512), the commitments and openings the EIP draft's PCS claims (`crates/pcs_claim`, leanVM's WHIR at
-// c445e3d5). MIT OR Apache-2.0; see AGENTS.md.
-//! π2's prover (`PI2.md` §3; π2v7, the linear copy argument with virtual pushes: `docs/night/rlcvp.md`), for any
+// (`ntt`, AVX-512), the commitments and openings the EIP draft's PCS claims (`crates/pcs_claim`, leanPCS's by
+// leanVM's `lean_pcs_prover`). MIT OR Apache-2.0; see AGENTS.md.
+//! π2's prover (`PI2.md` §3; the linear copy argument with virtual pushes: `docs/night/rlcvp.md`), for any
 //! [`Circuit`]:
 //!
 //! 1. `w`'s novel coefficients (one transform on `V_m`), then its `B` coefficients (subset sums): the table `W`,
@@ -20,7 +20,7 @@
 //! 4. the stack `Q`: `H = x h'` (`h' = h + c(α) L_0`, degree below `N`: `quotient::poly::mul_x`, which drops `x h`'s
 //!    coefficient `N`) and `q`'s two chunks, three limbs each, in sixteen slots of `N` words
 //!    (`verifier::QUOTIENT_SLOTS`, seven of them zero: `G` and limb code 3), committed;
-//! 5. `t`; the fold values and `σ(t)` (π2v8: `κ(t)` is the verifier's, `docs/night/rgas2.md`); `ρ`; the claims (the verifier's three, each a point of its commitment's
+//! 5. `t`; the fold values and `σ(t)` (`κ(t)` is the verifier's, `docs/night/rgas2.md`); `ρ`; the claims (the verifier's three, each a point of its commitment's
 //!    whole stack), opened: one opening per claim (`pcs_claim`).
 
 use std::sync::Mutex;
@@ -61,12 +61,11 @@ fn extension_offset(log_n: usize) -> F64 {
     beta()[log_n + 1]
 }
 
-/// The sub-cosets `Memory::Low` takes each coset's columns' values on, one at a time (it was the knob
-/// `RMEM2_SUBCOSETS`; 2: their buffers half as long, −0.3 GB at the proof's peak; night `rmem2`).
+/// The sub-cosets `Memory::Low` takes each coset's columns' values on, one at a time (2: their buffers half as long,
+/// −0.3 GB at the proof's peak).
 const SUBCOSETS: usize = 2;
 
-/// The parts `Memory::Low` encodes each coset of `Q`'s codeword in (it was the knob `RPROV_Q_PARTS`;
-/// `lean_pcs_prover`'s `CommitOptions::parts`).
+/// The parts `Memory::Low` encodes each coset of `Q`'s codeword in (`lean_pcs_prover`'s `CommitOptions::parts`).
 const QUOTIENT_PARTS: usize = 2;
 
 const _: () = assert!(QUOTIENT_PARTS.is_power_of_two() && SUBCOSETS.is_power_of_two());
@@ -93,8 +92,8 @@ pub enum Memory {
 }
 
 /// The setup: `σ` and `κ` on the prover's extension coset `D` ([`extension_offset`]; fixed by the circuit, so
-/// computed once here, not per proof), and the committed stack of `σ`'s `B` coefficients (π2v8,
-/// `docs/night/rgas2.md`: `κ` is not committed; the verifier sums it, and D8t's circuits have none).
+/// computed once here, not per proof), and the committed stack of `σ`'s `B` coefficients
+/// (`docs/night/rgas2.md`: `κ` is not committed; the verifier sums it, and D8t's circuits have none).
 pub struct Setup {
     /// `σ`'s values on `V_m`, the points `ω_(σ(i))`.
     pub sigma_on_v: Vec<F64>,
@@ -726,7 +725,7 @@ fn quotient_on_extension(
         let [wd, h0d, h1d, h2d] = &on_coset[..4] else {
             unreachable!("four columns")
         };
-        // `σ` and `κ` on the coset, by the index in it (π2v8: the setup's words are `σ`'s alone).
+        // `σ` and `κ` on the coset, by the index in it (the setup's words are `σ`'s alone).
         let (sd, kd): (&[F64], &[F64]) = if sk_again {
             (&on_coset[4], if kappa_zero { &[] } else { &on_coset[5] })
         } else {

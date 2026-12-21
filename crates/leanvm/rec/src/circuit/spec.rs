@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! `π2`'s circuit as its PIOP sees it (SPEC-REC.md §2.3, §2.4): the interface between the circuit compiler
-//! (`crate::circuit`) and `π2`'s prover and verifier (branch `leanvm-rec-piop`). Kept small and stable.
+//! (`crate::circuit`) and `π2`'s prover and verifier (`crate::pi2::adapt`).
 //!
 //! **Positions.** `N = 2^log_n` positions `i = W·y + k`: row `y`, role `k < W`, rows of `W = 2^log_width`
-//! positions. `log_width = 3` is D8t (`docs/night/rd8t.md`), `4` D16v (§2.4). The witness `w` is one `K` word a
+//! positions. `log_width = 3` is D8t (`docs/night/rd8t.md`). The witness `w` is one `K` word a
 //! position ([`Witness`]).
 //!
 //! **Pulls and pushes.** Every position `i` has a pull `(w_i, i)` and a push `(P_i, σ_i)`, with
@@ -11,7 +11,7 @@
 //! - `F_i` is the [`Formula`] of `i`'s role in the region of the [`Block`] holding `i`'s row, evaluated on the row's
 //!   `W` pulls (`cells[c] = w_(W·y + c)`). A row in no block is all [`Formula::Forward`].
 //!   - `Forward`: `F_i = w_i`.
-//!   - `Expr(p)`: `F_i = p(cells)`, a polynomial of degree ≤ 2 with coefficients in `K` and a constant term (π2v8's `one` region; the PIOP folds it into `κ`).
+//!   - `Expr(p)`: `F_i = p(cells)`, a polynomial of degree ≤ 2 with coefficients in `K` and a constant term (the `one` region's).
 //!   - `Port(limbs)`: `F_i = Σ_l γ^l · cells[limbs[l]]`, with `γ` a challenge of the PIOP (drawn after `w`).
 //! - `κ` (setup) is zero except at `Expr` positions ([`Circuit::kappa`], sparse).
 //! - `σ_i` (setup) is a **tag index**: a position `< N`, or `N + J`, the outside tag of port `J`. The PIOP maps a
@@ -21,17 +21,14 @@
 //! 1. `σ` is injective. Its image is every position but the **holes**, plus the ports' tags. The holes are exactly
 //!    the ports' positions, and port `J` (`ports[J]`) pushes to `N + J`.
 //! 2. Every push to a position equals that position's pull: `w_(σ_i) = P_i` whenever `σ_i < N`.
-//! 3. Every hole's pull is `0`. *π2v8's PIOP (LC-VP) forces it too: a hole pulls and nothing pushes to it (`PI2.md`, the π2v8 section);
-//!    π2v4's left the holes out of the pulls.*
+//! 3. Every hole's pull is `0`. *π2's PIOP (the linear copy argument) forces it too: a hole pulls and nothing pushes to
+//!    it (`PI2.md`).*
 //! 4. Port `J`'s push is the public fingerprint `F_J = Σ_l γ^l · L_(J,l)`, the limbs `L_J` given by the public
 //!    inputs ([`Circuit::public_limbs`]). The check compares the limbs, which is the fingerprint for every `γ`.
 //!
 //! **The copy argument** this is (SPEC-REC §2.3): with `D(v, τ) = α + v + β·ω(τ)`, (1)–(4) give, in characteristic 2,
 //!
 //! `Σ_(i<N) [1/D(w_i, i) + 1/D(P_i, σ_i)] = Σ_J 1/D(F_J, N + J) + Σ_(holes h) 1/D(0, h)`.
-//!
-//! *π2's PIOP proves the pull-less form (`PI2.md` §1), which (1), (2) and (4) give without (3):*
-//! `Σ_(i<N, i not a hole) 1/D(w_i, i) + Σ_(i<N) 1/D(P_i, σ_i) = Σ_J 1/D(F_J, N + J)`.
 //!
 //! The holes are cosets ([`Circuit::hole_cosets`]): the role-`k` positions of a block of `2^s` aligned rows starting
 //! at row `y0`, that is `ω(W·y0 + k) + span(β_log_width, …, β_(log_width + s − 1))`. Their sum has a closed form
@@ -42,7 +39,7 @@
 //!
 //! **The public side.** [`PublicInputs`] are `π1`'s statement (32 bytes), its commitments' roots and its claims'
 //! distinct elements. Each port's [`Source`] says which; [`Circuit::calls`] rebuilds `π1`'s claims from
-//! them, as `π2`'s contract will (`machine.rs`'s ABI: 32-byte words).
+//! them, as `π2`'s contract does (32-byte words).
 
 use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
 use leanvm_statement::field::{E, K};
@@ -197,7 +194,7 @@ pub enum CallWord {
     RootTail(u32),
     /// An element, as `machine::element_word`: `c2, c1, c0` big-endian in bytes `8..32`.
     Element(u32),
-    /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (π1-rec3's paired batch,
+    /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (π1's paired batch,
     /// univariate `SPEC.md` §14.1: a pair's challenge `z` is the port, its two coordinates `y_0(z) = z + β_1 y_1(z)`,
     /// `y_1(z) = z² + z` words of the calls), as an element's word.
     Pair { element: u32, coordinate: u8 },

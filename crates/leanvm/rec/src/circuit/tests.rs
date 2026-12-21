@@ -111,7 +111,7 @@ fn packings_are_the_words() {
     }
 }
 
-/// The compiler's constants are zeros and ones (π2v8, `docs/night/rgas2.md`: no setup constant `κ`): `fresh` refuses
+/// The compiler's constants are zeros and ones (`docs/night/rgas2.md`: no setup constant `κ`): `fresh` refuses
 /// any other word, which the compiler packs from ones.
 #[test]
 #[should_panic(expected = "a fresh constant is 0 or 1")]

@@ -18,7 +18,8 @@
 //!   well typed (`assert_typed`: node 0 not the seed, a hash or a challenge of an element, a sum, a product, a bit
 //!   field or a ring weight of a state, a ring weight's map not of 6 stages), a read never hashed that is not a
 //!   24-byte scalar, a bit field of a read of more than 8 bytes, an empty hashed read;
-//! - `Add`, `Mul` → `E` units on limbs (a product, a square, a sum), constants → `κ` slots;
+//! - `Add`, `Mul` → `E` units on limbs (a product, a square, a sum), constants → zero slots and the `one` region's
+//!   ones (`keccak::Constants`);
 //! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
 //! - π1's claims [`hashed_claims`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
 //!   draft's `h40("leanPCS-claim", claim) = keccak256(tag ‖ claim ‖ 0x00) ‖ keccak256(tag ‖ claim ‖ 0x01)[0..8]`
@@ -55,8 +56,7 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: tagged, 751, 727 and 655 bytes, twenty permutations;
 /// 95.5% of `2^24` at 128 signatures, 97.1% at 400), with its transcript and the trimmed last rounds
 /// (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript is given room for `C1`'s alone; the main line
-/// hashes none (in D8t's rows its circuit fits `2^24` so, at 32 signatures: `tests/circuit.rs`, `keccak_32_d8t_fits`;
-/// in D16v's it did not fit even with none).
+/// hashes none (its circuit fits `2^24` so, at 32 signatures: `tests/circuit.rs`, `keccak_32_d8t_fits`).
 pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     match fs {
         FsShape::Rec4 => &[0, 1, 2],
@@ -65,13 +65,13 @@ pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     }
 }
 
-/// The positions `π2`'s circuit must fit: `2^24`, D8t's design point (D16v's before it), its quotient commitment `Q` (`12N` words) a
+/// The positions `π2`'s circuit must fit: `2^24`, D8t's design point, its quotient commitment `Q` (`12N` words) a
 /// `2^28` stack (`docs/leanvm/rec/SPEC-REC.md` §2.5: PCS version 1's largest certified one; leanPCS commits up to
 /// `2^32` words).
 const FIT_LOG_N: u8 = 24;
 
 /// D8t's rows: 8 positions ([`super::keccak8::D8`]: Keccak-f in 122,880 positions, two row arrays a round;
-/// `docs/night/rd8t.md`). D16v's rows of 16 (SPEC-REC.md §2.4) are removed (2026-12-19).
+/// `docs/night/rd8t.md`).
 pub const LOG_WIDTH: u8 = 3;
 
 /// What the Lean compiler checks before the expansion (`formal/RecCircuit/RecCircuit/Expand.lean`, `Graph.typed`):
