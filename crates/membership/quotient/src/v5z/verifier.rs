@@ -38,7 +38,7 @@ use crate::statement::Statement;
 use crate::transcript::{Proof, VerifierChain, halves_root};
 
 /// The transcript's seed: [`NAME`], the index commitment (root and answer), then the proof frame's whole resolved
-/// claim, `20 || 64 || piop || y || root` ([`Statement::resolved_claim`]: the EIP draft's PIOP absorbs it before any
+/// claim, `32 || 64 || piop || y || root` ([`Statement::resolved_claim`]: the EIP draft's PIOP absorbs it before any
 /// challenge).
 pub fn label(index: &Commitment, statement: &Statement) -> Vec<u8> {
     [
