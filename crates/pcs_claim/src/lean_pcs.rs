@@ -261,12 +261,17 @@ impl Options<'_> {
 /// options' or, if those are empty, their all-zero lanes `zero` (found by the caller) told as such.
 fn commit_shaped(words: Vec<F64>, n: usize, zero: Option<&[bool]>, options: &Options<'_>) -> Committed {
     let found: Vec<LaneShape> = match zero {
-        Some(zero) if options.shapes.is_empty() && zero.iter().any(|&z| z) => {
-            zero.iter().map(|&z| if z { LaneShape::Zero } else { LaneShape::Dense }).collect()
-        }
+        Some(zero) if options.shapes.is_empty() && zero.iter().any(|&z| z) => zero
+            .iter()
+            .map(|&z| if z { LaneShape::Zero } else { LaneShape::Dense })
+            .collect(),
         _ => Vec::new(),
     };
-    let shapes = if options.shapes.is_empty() { &found[..] } else { options.shapes };
+    let shapes = if options.shapes.is_empty() {
+        &found[..]
+    } else {
+        options.shapes
+    };
     assert!(
         shapes.is_empty() || shapes.len() == words.len() >> (n - LANE_FOLD),
         "a shape a lane of the words"
@@ -313,7 +318,10 @@ pub fn commit_leading_in_parts(words: Vec<F64>, n: usize, parts: usize) -> Commi
 /// [`commit_leading`] with `options`: the lanes' shapes told (else the all-zero lanes found), the parts.
 pub fn commit_leading_with(words: Vec<F64>, n: usize, options: &Options<'_>) -> Committed {
     check_leading(&words, n);
-    let zero = options.shapes.is_empty().then(|| zero_lanes(&words, 1usize << (n - LANE_FOLD)));
+    let zero = options
+        .shapes
+        .is_empty()
+        .then(|| zero_lanes(&words, 1usize << (n - LANE_FOLD)));
     commit_shaped(words, n, zero.as_deref(), options)
 }
 

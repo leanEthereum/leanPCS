@@ -226,7 +226,10 @@ fn zero_lanes_left_out_change_no_proof() {
     let want: Vec<Vec<u8>> = points.iter().map(|p| reference_proof(&full, n, p).1).collect();
     for keep in [true, false] {
         let committed = commit(full.clone(), keep);
-        let claims: Vec<PcsClaim> = points.iter().map(|p| committed.claim(p.clone(), evaluate(&full, p))).collect();
+        let claims: Vec<PcsClaim> = points
+            .iter()
+            .map(|p| committed.claim(p.clone(), evaluate(&full, p)))
+            .collect();
         for (claim, want) in claims.iter().zip(&want) {
             assert_eq!(&open(&committed, claim), want, "borrowed (kept: {keep})");
         }
@@ -318,7 +321,12 @@ fn inconsistent_claims_are_rejected() {
     let mut large = claim.clone();
     large.n = 33;
     large.point.resize(33, F192::ZERO);
-    for (bad, name) in [(&short, "short"), (&long, "long"), (&small, "n = 15"), (&large, "n = 33")] {
+    for (bad, name) in [
+        (&short, "short"),
+        (&long, "long"),
+        (&small, "n = 15"),
+        (&large, "n = 33"),
+    ] {
         assert!(verify_claim(bad, &proof).is_err(), "{name}");
         assert!(first_level_rows(bad, &proof).is_none(), "{name}");
     }
@@ -327,5 +335,8 @@ fn inconsistent_claims_are_rejected() {
     assert!(refused.is_err(), "an inconsistent claim has no encoding");
     let mut words = claim.words();
     words.point.resize(256, words.point[0]);
-    assert!(std::panic::catch_unwind(|| PcsClaim::of_words(&words)).is_err(), "n is one byte");
+    assert!(
+        std::panic::catch_unwind(|| PcsClaim::of_words(&words)).is_err(),
+        "n is one byte"
+    );
 }

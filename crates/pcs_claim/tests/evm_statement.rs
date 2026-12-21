@@ -57,7 +57,14 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
     let outputs = data.len() / 32;
     let mut items = Vec::new();
     if outputs > 0 {
-        items.push((Item::CopyConst { first: 0, words: outputs, data: 0 }, TAG));
+        items.push((
+            Item::CopyConst {
+                first: 0,
+                words: outputs,
+                data: 0,
+            },
+            TAG,
+        ));
     }
     items.push((Item::Statement(StatementSpec { given, claims: words }), TAG));
     let program = Program {
@@ -74,7 +81,11 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
 fn the_contracts_statement_is_pcs_statement() {
     let mut rng = StdRng::seed_from_u64(31);
     for ns in [&[1usize][..], &[16], &[24, 26, 28], &[32, 7, 24, 1], &[28; 6]] {
-        let claims: Vec<PcsClaim> = ns.iter().enumerate().map(|(k, &n)| claim(&mut rng, n, k as u8)).collect();
+        let claims: Vec<PcsClaim> = ns
+            .iter()
+            .enumerate()
+            .map(|(k, &n)| claim(&mut rng, n, k as u8))
+            .collect();
         for c in &claims {
             assert_eq!(evm_link::wire::lean_claim_len(c.point.len()), c.encode().len());
         }
@@ -135,7 +146,11 @@ fn leanpcs_verifier_accepts_the_statement_returned() {
         assert!(!chain.leanpcs_verifier(&other, gas).accepted, "{byte}");
     }
     assert!(!chain.leanpcs_verifier(&data[..98 + 39], gas).accepted);
-    for (at, code) in [(0x78u8, vec![]), (0x01, vec![0x00]), (0x79, [&[0xef, 0x01, 0x00][..], &piop.0.0].concat())] {
+    for (at, code) in [
+        (0x78u8, vec![]),
+        (0x01, vec![0x00]),
+        (0x79, [&[0xef, 0x01, 0x00][..], &piop.0.0].concat()),
+    ] {
         let address = Address::with_last_byte(at);
         if !code.is_empty() {
             chain.install(address, &code);
@@ -171,11 +186,17 @@ fn the_block_proves_a_statement_by_its_openings() {
     let statement = pcs_statement(&claims);
     assert!(pcs_claim::lean_pcs::block_proves(&statement, &opened));
     let swapped = [opened[1].clone(), opened[0].clone()];
-    assert!(!pcs_claim::lean_pcs::block_proves(&statement, &swapped), "another order");
+    assert!(
+        !pcs_claim::lean_pcs::block_proves(&statement, &swapped),
+        "another order"
+    );
     let mut wrong = opened.clone();
     wrong[1].0.value += F192::ONE;
     let wrong_statement = pcs_statement(&[wrong[0].0.clone(), wrong[1].0.clone()]);
-    assert!(!pcs_claim::lean_pcs::block_proves(&wrong_statement, &wrong), "a false claim");
+    assert!(
+        !pcs_claim::lean_pcs::block_proves(&wrong_statement, &wrong),
+        "a false claim"
+    );
     assert!(!pcs_claim::lean_pcs::block_proves(&statement, &opened[..1]));
     assert!(!pcs_claim::lean_pcs::block_proves(&statement, &[]));
 }
