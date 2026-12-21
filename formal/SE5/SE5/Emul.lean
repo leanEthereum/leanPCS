@@ -69,9 +69,11 @@ theorem lazy_fwd (x : KeccakState) (S : PE) {a : KeccakState} {b : PE}
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨h1, Ext.refl _, by omega⟩
 
-set_option maxHeartbeats 0 in
-theorem lazy_inv (y : KeccakState) (S : PE) (hS : S.length < Fintype.card KeccakState) {a : KeccakState} {b : PE}
-    (h : (a, b) ∈ support ((lazyRandomPermutation (.inverse y)).run S)) : Ext S b ∧ b.length ≤ S.length + 1 := by
+/-- `lazy_inv`, at any state type (so that the kernel never meets `KeccakState`'s instances). -/
+theorem lazy_inv_gen {St : Type} [DecidableEq St] [Fintype St] [SampleableType St] (y : St)
+    (S : PermutationEdges St) (hS : S.length < Fintype.card St) {a : St} {b : PermutationEdges St}
+    (h : (a, b) ∈ support ((lazyRandomPermutation (.inverse y)).run S)) :
+    (∀ a' b', forwardLookup S a' = some b' → forwardLookup b a' = some b') ∧ b.length ≤ S.length + 1 := by
   simp only [lazyRandomPermutation, StateT.run_mk] at h
   rcases h1 : inverseLookup S y with _ | x
   · rw [h1] at h
@@ -85,12 +87,17 @@ theorem lazy_inv (y : KeccakState) (S : PE) (hS : S.length < Fintype.card Keccak
       exact d.2
     refine ⟨fun a' b' h' ↦ ?_, by simp⟩
     have hne : a' ≠ c := fun he ↦ hnot (he ▸ List.mem_map.2 ⟨_, PcsQuotient.EndToEnd.Eager.forwardLookup_mem h', rfl⟩)
-    rw [fl_cons_ne hne]
+    have : forwardLookup ((c, y) :: S) a' = forwardLookup S a' := by simp [forwardLookup, Ne.symm hne]
+    rw [this]
     exact h'
   · rw [h1] at h
     simp only [support_pure, Set.mem_singleton_iff, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨Ext.refl _, by omega⟩
+    exact ⟨fun _ _ h ↦ h, by omega⟩
+
+theorem lazy_inv (y : KeccakState) (S : PE) (hS : S.length < Fintype.card KeccakState) {a : KeccakState} {b : PE}
+    (h : (a, b) ∈ support ((lazyRandomPermutation (.inverse y)).run S)) : Ext S b ∧ b.length ≤ S.length + 1 :=
+  lazy_inv_gen y S hS h
 
 /-! ### The invariant of the fused run -/
 
