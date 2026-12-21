@@ -279,8 +279,10 @@ theorem prEvent_flag_rom_zero {A : Finset E} {S : E → Finset E} (hH : HonestCl
     exact prEvent_run_randomOracle_eq_loggedRO _
       (fun (z : Bool × (E × Option E)) _ ↦ z.1 = true ∧ ¬ BadV A (badSK S) z.2)
   rw [e]
+  generalize hX : flagRunT good stmt w coins = X at *
   refine prEvent_eq_zero_of_forall_mem_support _ _ fun z hz hev ↦ ?_
-  have hlook := (simulateQ_look_of_mem_support _ [] z hz).2 z.2 (List.prefix_refl _)
+  have hlook := E2ECompleteness.Pcs.look_of_mem_loggedRO X z hz
+  rw [← hX] at hlook
   have := flag_false_of_look hH hG hrel coins hlook hev.2
   rw [hev.1] at this
   cases this
