@@ -20,12 +20,15 @@ use quotient::v5z::verifier::{stream, verify};
 use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
+use crate::codegen::{PIOP_KEY_AT, PIOP_KEY_BYTES, SCALARS};
 use crate::v5z::{INPUT_LEN, claims_contract, contract, decode, input, parse, statement};
 
 /// The sizes of circuit the contract takes.
 const LOG_ROWS: std::ops::RangeInclusive<usize> = quotient::v5z::MIN_LOG_ROWS..=quotient::v5z::MAX_LOG_ROWS;
 /// Gas enough for any run.
 const AMPLE: u64 = 1_000_000;
+/// Where the input holds the key's `piop_key`, which must be empty.
+const PIOP_KEY: std::ops::Range<usize> = PIOP_KEY_AT..PIOP_KEY_AT + PIOP_KEY_BYTES;
 
 fn random_index(rng: &mut StdRng) -> Commitment {
     Commitment {
@@ -41,25 +44,27 @@ fn random_bytes<const N: usize>(rng: &mut StdRng) -> [u8; N] {
 /// A random input: the claim's lengths `32, 64`, then random bytes (the key's address, statement, transcript), the key's
 /// `piop_key` empty (12 zero bytes: a nonempty one reverts, `the_piop_key_is_empty`).
 fn random_input(rng: &mut StdRng) -> Vec<u8> {
-    let mut data: Vec<u8> = [32u8, 64].into_iter().chain((2..INPUT_LEN).map(|_| rng.random::<u8>())).collect();
-    data[crate::codegen::PIOP_KEY_AT..crate::codegen::PIOP_KEY_AT + crate::codegen::PIOP_KEY_BYTES].fill(0);
+    let mut data: Vec<u8> = [32u8, 64]
+        .into_iter()
+        .chain((2..INPUT_LEN).map(|_| rng.random::<u8>()))
+        .collect();
+    data[PIOP_KEY].fill(0);
     data
 }
 
 /// Where the scalar `next_u` sits in the input: after the claim, the two roots and the stream's other scalars before
 /// it (the roots' four halves are not scalars of the input).
-const NEXT_U_AT: usize = crate::codegen::SCALARS + 24 * (stream::NEXT - 4);
+const NEXT_U_AT: usize = SCALARS + 24 * (stream::NEXT - 4);
 
-/// Input the Rust verifier rejects as degenerate: the copy claim's denominator `ζ + D_u D_v(s)` is zero, which the
-/// prover controls through `next_u`, sent after `s` (`D_u D_v(s)` is affine in it; `α`, `s` and so `ζ` are drawn
-/// before it). Random input, its `next_u` solved for from the copy claim's last two coordinates (`ζ/(1 + ζ)` and
+/// The `next_u` that makes the copy claim's denominator `ζ + D_u D_v(s)` vanish, which the Rust verifier rejects as
+/// degenerate: the prover controls it through `next_u`, sent after `s` (`D_u D_v(s)` is affine in it; `α`, `s` and so
+/// `ζ` are drawn before it), solved for from the copy claim's last two coordinates (`ζ/(1 + ζ)` and
 /// `κ = D_u D_v/(ζ + D_u D_v)`) at two values of it.
-fn degenerate(index: &Commitment, log_rows: usize, rng: &mut StdRng) -> Vec<u8> {
-    let (statement, proof) = parse(&random_input(rng));
+pub(crate) fn degenerate_next_u(index: &Commitment, statement: &Statement, proof: &Proof, log_rows: usize) -> F192 {
     let at = |next_u: F192| {
         let mut stream = proof.stream.clone();
         stream[stream::NEXT] = next_u;
-        let (_, claims) = verify(index, &statement, &Proof { stream }, log_rows).expect("a reduction");
+        let (_, claims) = verify(index, statement, &Proof { stream }, log_rows).expect("a reduction");
         let point = &claims.copy.point;
         let (t, kappa) = (point[point.len() - 2], point[point.len() - 1]);
         let zeta = t * (F192::ONE + t).inv();
@@ -68,9 +73,14 @@ fn degenerate(index: &Commitment, log_rows: usize, rng: &mut StdRng) -> Vec<u8> 
     let n1 = proof.stream[stream::NEXT];
     let n2 = n1 + F192::ONE;
     let ((d1, zeta), (d2, _)) = (at(n1), at(n2));
-    let mut stream = proof.stream.clone();
-    stream[stream::NEXT] = n1 + (zeta + d1) * ((n1 + n2) * (d1 + d2).inv());
-    input(&statement, &Proof { stream }).expect("roots of 128 bits")
+    n1 + (zeta + d1) * ((n1 + n2) * (d1 + d2).inv())
+}
+
+/// Random input made degenerate by its `next_u` ([`degenerate_next_u`]).
+fn degenerate(index: &Commitment, log_rows: usize, rng: &mut StdRng) -> Vec<u8> {
+    let (statement, mut proof) = parse(&random_input(rng));
+    proof.stream[stream::NEXT] = degenerate_next_u(index, &statement, &proof, log_rows);
+    input(&statement, &proof).expect("roots of 128 bits")
 }
 
 /// The statement the Rust verifier's claims give on `data`, if it leaves any.
@@ -80,29 +90,26 @@ fn rust_statement(index: &Commitment, data: &[u8], log_rows: usize) -> Option<[u
     Some(statement(index, &commitments, &claims))
 }
 
-/// The two contracts for a circuit, on a chain: the claims contract at `0xc1`, the contract at `0xc2`.
-struct Codes {
-    chain: Chain,
-}
-
 const CLAIMS_AT: Address = Address::with_last_byte(0xc1);
 const STATEMENT_AT: Address = Address::with_last_byte(0xc2);
 
-fn codes(index: &Commitment, log_rows: usize) -> Codes {
+/// The two contracts for a circuit, on a chain: the claims contract at [`CLAIMS_AT`], the contract at
+/// [`STATEMENT_AT`].
+fn codes(index: &Commitment, log_rows: usize) -> Chain {
     let mut chain = Chain::default();
     chain.install(CLAIMS_AT, &claims_contract(log_rows, index).code);
     chain.install(STATEMENT_AT, &contract(log_rows, index).code);
-    Codes { chain }
+    chain
 }
 
 /// A run of one of the contracts on `data`, in the pure context.
-fn call(codes: &Codes, at: Address, data: &[u8]) -> Outcome {
-    codes.chain.execute_pure(at, data, AMPLE)
+fn call(codes: &Chain, at: Address, data: &[u8]) -> Outcome {
+    codes.execute_pure(at, data, AMPLE)
 }
 
 /// The verifiers on one input, each check one assertion: the claims contract returns what `verify` leaves; the
 /// contract returns the statement of those claims exactly when `verify` accepts, and reverts otherwise.
-fn agree(index: &Commitment, log_rows: usize, codes: &Codes, data: &[u8]) -> bool {
+fn agree(index: &Commitment, log_rows: usize, codes: &Chain, data: &[u8]) -> bool {
     let (statement_, proof) = parse(data);
     let expected = verify(index, &statement_, &proof, log_rows);
     assert_ne!(
@@ -140,13 +147,12 @@ fn random_input_agrees() {
                 .map(|&b| [&[32u8, 64][..], &[b; INPUT_LEN - 2][..]].concat())
                 .collect();
             // Roots of all ones, scalars of all zeros, and the reverse.
-            let mut mixed = vec![0xff; crate::codegen::SCALARS - 2];
+            let mut mixed = vec![0xff; SCALARS - 2];
             mixed.resize(INPUT_LEN - 2, 0);
             extremes.push([&[32u8, 64][..], &mixed.iter().map(|b| !b).collect::<Vec<_>>()[..]].concat());
             extremes.push([&[32u8, 64][..], &mixed[..]].concat());
             // The key's `piop_key` empty (a nonempty one reverts: `the_piop_key_is_empty`).
-            let key = crate::codegen::PIOP_KEY_AT..crate::codegen::PIOP_KEY_AT + crate::codegen::PIOP_KEY_BYTES;
-            extremes.iter_mut().for_each(|e| e[key.clone()].fill(0));
+            extremes.iter_mut().for_each(|e| e[PIOP_KEY].fill(0));
             let samples = extremes.into_iter().chain((0..200).map(|_| random_input(&mut rng)));
             for data in samples {
                 assert!(agree(&index, log_rows, &codes, &data));
@@ -170,18 +176,25 @@ fn bit_flips_agree() {
         for bit in 0..8 * INPUT_LEN {
             let mut data = base.clone();
             data[bit / 8] ^= 1 << (bit % 8);
-            let key = 8 * crate::codegen::PIOP_KEY_AT..8 * (crate::codegen::PIOP_KEY_AT + crate::codegen::PIOP_KEY_BYTES);
-            if bit < 16 || key.contains(&bit) {
+            if bit < 16 || PIOP_KEY.contains(&(bit / 8)) {
                 // The claim's lengths, or a nonempty `piop_key`: both contracts revert, the Rust verifier rejects.
                 assert_eq!(call(&codes, STATEMENT_AT, &data).output, None, "bit {bit}");
                 assert_eq!(call(&codes, CLAIMS_AT, &data).output, None, "bit {bit}");
                 if bit >= 16 {
                     let (statement_, proof) = parse(&data);
-                    assert_eq!(verify(&index, &statement_, &proof, log_rows).err(), Some(VerifyError::Key), "bit {bit}");
+                    assert_eq!(
+                        verify(&index, &statement_, &proof, log_rows).err(),
+                        Some(VerifyError::Key),
+                        "bit {bit}"
+                    );
                 }
             } else {
                 assert!(agree(&index, log_rows, &codes, &data), "bit {bit}");
-                assert_ne!(call(&codes, STATEMENT_AT, &data).output, Some(honest.to_vec()), "bit {bit}");
+                assert_ne!(
+                    call(&codes, STATEMENT_AT, &data).output,
+                    Some(honest.to_vec()),
+                    "bit {bit}"
+                );
             }
         }
     }
@@ -301,14 +314,18 @@ fn the_piop_key_is_empty() {
     let codes = codes(&index, 22);
     let data = random_input(&mut rng);
     assert!(call(&codes, STATEMENT_AT, &data).output.is_some());
-    for at in crate::codegen::PIOP_KEY_AT..crate::codegen::PIOP_KEY_AT + crate::codegen::PIOP_KEY_BYTES {
+    for at in PIOP_KEY {
         for byte in [0x01u8, 0x80, 0xff] {
             let mut other = data.clone();
             other[at] = byte;
             assert!(call(&codes, STATEMENT_AT, &other).output.is_none(), "{at} {byte}");
             assert!(call(&codes, CLAIMS_AT, &other).output.is_none(), "{at} {byte}");
             let (statement_, proof) = parse(&other);
-            assert_eq!(verify(&index, &statement_, &proof, 22).err(), Some(VerifyError::Key), "{at} {byte}");
+            assert_eq!(
+                verify(&index, &statement_, &proof, 22).err(),
+                Some(VerifyError::Key),
+                "{at} {byte}"
+            );
         }
     }
 }
@@ -490,7 +507,10 @@ fn gas_by_opcode() {
         let codes = codes(&index, log_rows);
         let data = random_input(&mut rng);
         let mut totals = vec![];
-        for (name, compiled, at) in [("returning", &returning, CLAIMS_AT), ("statement", &stating, STATEMENT_AT)] {
+        for (name, compiled, at) in [
+            ("returning", &returning, CLAIMS_AT),
+            ("statement", &stating, STATEMENT_AT),
+        ] {
             let code = &compiled.code;
             let walk = walk(code);
             assert!(walk.max_stack <= 1024);
@@ -522,7 +542,19 @@ fn gas_by_opcode() {
         let vars = quotient::v5z::table_vars(log_rows);
         let claim = |k: usize| (13 + evm_link::wire::lean_claim_len(vars[k]) + 1) as u64;
         let statement_size = 17 + 3 * 40 + 1;
-        assert_eq!(sizes, [claim(0), claim(0), claim(1), claim(1), claim(2), claim(2), statement_size, statement_size]);
+        assert_eq!(
+            sizes,
+            [
+                claim(0),
+                claim(0),
+                claim(1),
+                claim(1),
+                claim(2),
+                claim(2),
+                statement_size,
+                statement_size
+            ]
+        );
         if log_rows == 22 {
             println!("difference: {}", totals[1] - totals[0]);
         }

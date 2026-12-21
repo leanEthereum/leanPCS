@@ -51,15 +51,10 @@ use quotient::v5z::verifier::{Claims, Commitments, Reduced, reduce, stream};
 use quotient::v5z::{NAME, table_vars};
 use revm::primitives::Address;
 
+pub use crate::codegen::Contract;
 use crate::codegen::{CLAIM_BYTES, COMMITMENT, Ending, ROOT_BYTES, SCALAR_BYTES, SCALARS, Word, compile};
-pub use crate::codegen::{Contract, creation_code};
 use crate::contract::Recorder;
 use crate::record::{Graph, Sym, record};
-
-/// An element as a contract holds it, a word: limb 0 lowest, the top 64 bits zero.
-pub fn element_word(x: F192) -> [u8; 32] {
-    evm_link::op::word([x.c0, x.c1, x.c2])
-}
 
 /// The proof's scalars that are not roots' halves: the two out-of-domain answers and the five revealed values (v5c: `X`, `C`, `S`, `next_u`, `next_v`).
 pub const INPUTS: usize = stream::LEN - 4;
@@ -89,9 +84,9 @@ pub fn claims_contract(log_rows: usize, index: &Commitment) -> Contract {
     build(log_rows, index, false)
 }
 
-/// The init code deploying `contract`: its creation code.
+/// The init code deploying `contract`: it reverts on value or on any argument, else returns the code.
 pub fn init_code(contract: &Contract) -> Vec<u8> {
-    creation_code(contract)
+    evm_link::creation_code(&contract.code, &[], None)
 }
 
 /// The circuit's commitment as two words: its 64 bytes, `root (40) || ood (24)`, as a claim encodes them.
@@ -127,8 +122,7 @@ pub(crate) struct Recorded {
     pub(crate) inputs: usize,
 }
 
-/// What [`contract`] is compiled from (`formal/Evm5` is about this graph). Used by the test that emits it as Lean
-/// (`lean5.rs`).
+/// What [`contract`] is compiled from (`formal/Evm5` is about this graph): the graph `lean5.rs` writes as Lean.
 #[cfg(test)]
 pub(crate) fn deployed(log_rows: usize, index: &Commitment) -> Recorded {
     recorded(log_rows, index, true)
@@ -231,7 +225,12 @@ pub fn input(statement: &Statement, proof: &Proof) -> Result<Vec<u8>, Transcript
 /// The leanPCS proof frame's `data` of a statement and its proof, its statement `pcs` (the claims' `pcs_statement`):
 /// `32 || 64 || piop || y || root || pcs || transcript`.
 pub fn frame(statement: &Statement, proof: &Proof, pcs: &[u8; 40]) -> Result<Vec<u8>, TranscriptError> {
-    Ok(evm_link::frame::proof_frame(&statement.piop, &statement.msg(), pcs, &transcript(proof)?))
+    Ok(evm_link::frame::proof_frame(
+        &statement.piop,
+        &statement.msg(),
+        pcs,
+        &transcript(proof)?,
+    ))
 }
 
 /// A statement and proof read back from the contract's input ([`input`]'s inverse; the claim's two length bytes not
