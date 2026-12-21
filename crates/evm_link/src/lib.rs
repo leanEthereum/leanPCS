@@ -3,21 +3,21 @@
 //!
 //! This repository's contracts are not written by hand: a verifier written on a scalar type is run on a scalar that
 //! records every operation, and the recorded graph is compiled (`crates/membership/evm`, `crates/leanvm/statement`).
-//! The code is straight-line, the cheapest code to run, so it grows with what the verifier computes: the membership
-//! verifier is 4,912 bytes, π2's 9,936 (10,250 at 400 signatures). This crate takes the compiled program, a list of
-//! [`Item`]s (code, and the values kept in memory slots), and assembles it into one contract ([`assemble`]).
+//! The code is straight-line, the cheapest code to run, so it grows with what the verifier computes. This crate takes
+//! the compiled program, a list of [`Item`]s (code, and the values kept in memory slots), and assembles it into one
+//! contract ([`assemble`]).
 //!
 //! # Using it from a verifier's code generator
 //!
 //! A code generator turns its graph into items: for each node, its operands' evaluation, its code (calldata offsets
 //! as [`Item::Calldata`]) and a [`Item::Store`] if it is read again; checks with [`Item::FailIf`]; the outputs with
-//! [`Item::Output`] and [`Item::CopyConst`] and the checks of the PCS claims declared (the EIP draft's encoding,
-//! packed from their fields' words, [`wire`]; a frame of PCS claims declares one list of claims by one `K320`
-//! payload) with [`declared_lean_claims`]. [`front`] is such a generator for any graph of
-//! nodes whose code works on their operands on the stack ([`front::Dag`]): `crates/leanvm/statement`
-//! (`src/evm/codegen.rs`) and `crates/membership/evm` (`src/codegen.rs`) give it their nodes' code, entry and
-//! outputs. [`creation_code`] deploys a contract. With the feature `machine`, [`machine`] is the EVM the contracts
-//! run on in tests: revm with `FIELD_MUL` and EIP-8141's frames.
+//! [`Item::Output`] and [`Item::CopyConst`]; then the EIP draft's `pcs_statement` of the PCS claims whose fields the
+//! outputs are ([`Item::Statement`], a PIOP contract of a leanPCS proof frame, [`frame`]), or the checks that a frame
+//! of PCS claims declares them ([`declared_lean_claims`]). [`front`] is such a generator for any graph of nodes whose
+//! code works on their operands on the stack ([`front::Dag`]): `crates/leanvm/statement` (`src/evm/codegen.rs`) and
+//! `crates/membership/evm` (`src/codegen.rs`) give it their nodes' code, entry and outputs. [`creation_code`] deploys
+//! a contract. With the feature `machine`, [`machine`] is the EVM the contracts run on in tests: revm with
+//! `FIELD_MUL` and EIP-8141's frames.
 
 mod assemble;
 pub mod frame;
@@ -27,7 +27,7 @@ pub mod machine;
 pub mod op;
 pub mod wire;
 
-use assemble::assemble_program;
+pub use assemble::assemble;
 
 /// What an item's code computes, for a breakdown of the gas (a protocol's phase).
 pub type Tag = &'static str;
@@ -118,7 +118,6 @@ impl<W> LeanClaim<W> {
     pub fn claim_len(&self) -> usize {
         wire::lean_claim_len(self.point.len())
     }
-
 }
 
 /// The claims a contract's statement hashes ([`Item::Statement`], the EIP draft's `pcs_statement`), in order: `given`
@@ -140,24 +139,6 @@ impl StatementSpec {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
-
-    /// Bytes of memory its computation takes past the outputs: a claim's buffer (30 bytes before it, the longest
-    /// claim, the suffix byte), rounded to words, then the statement's (its tag's word, the hashes, the suffix).
-    pub fn buffer(&self) -> usize {
-        self.statement_at() + 32 + 40 * self.len() + 32
-    }
-
-    /// Where, from the start of its buffer, the statement's buffer is: past the claims' buffer.
-    pub fn statement_at(&self) -> usize {
-        let longest = self.claims.iter().map(LeanClaim::claim_len).max().unwrap_or(0);
-        (30 + longest + 1).div_ceil(32) * 32
-    }
-}
-
-/// Bytes of memory the packing of a list of claims takes past the outputs: the first claim's header word (the list's
-/// bytes start at 30), the claims' bytes and the suffix byte.
-pub fn list_buffer<W>(claims: &[LeanClaim<W>]) -> usize {
-    30 + claims.iter().map(LeanClaim::claim_len).sum::<usize>() + 1
 }
 
 /// The distinct words of `claims`' fields, in the order they first appear, and each claim's fields as indices of
@@ -203,17 +184,11 @@ pub struct Program {
     /// Words of the outputs region.
     pub outputs: usize,
     pub ending: Ending,
-    /// The length of calldata, which the program's entry checks.
+    /// The length of calldata, which the program's entry checks (not read here: the entry's code has it).
     pub calldata_len: usize,
 }
 
 impl Program {
-    /// The data a run of items needs in its code: all of it if it copies any.
-    fn data_of(&self, items: &[(Item, Tag)]) -> Vec<u8> {
-        let copies = items.iter().any(|(item, _)| matches!(item, Item::CopyConst { .. }));
-        if copies { self.data.clone() } else { Vec::new() }
-    }
-
     /// The program's checks, each one `JUMPDEST` in a measuring build.
     pub fn checks(&self) -> usize {
         let checks = |item: &Item| matches!(item, Item::FailIf | Item::DeclaredLeanClaims(_));
@@ -221,11 +196,34 @@ impl Program {
     }
 }
 
-/// Items that push the index of the transaction's frame of PCS claims `frame` after the one the caller names, which
-/// it gives as the last byte of the calldata (of `calldata_len` bytes): the named frame for `frame = 0`, the next for
-/// `1` (π2's: π1's claims in the named frame, its own in the next). A transaction may so carry several proofs, each
-/// naming its own frames.
-pub fn frame_index(calldata_len: usize, frame: usize) -> Vec<Item> {
+/// Items that revert unless the transaction's frames of PCS claims declare `claims`: each of the `frames` frames from
+/// the one the caller names on (its index the last byte of the calldata, of `calldata_len` bytes; so a transaction
+/// may carry several proofs, each naming its own frames) is a dependency verification frame of PCS claims of exactly
+/// `1 + 40` bytes, and its payload is `K320` of the list of its claims (those of `claims` whose [`LeanClaim::frame`]
+/// it is, in their order, [`Item::DeclaredLeanClaims`]). A frame no claim is in is only checked a frame of PCS claims.
+pub fn declared_lean_claims(calldata_len: usize, frames: usize, claims: &[LeanClaimWords]) -> Vec<Item> {
+    assert!(
+        claims.iter().all(|c| c.frame < frames),
+        "a claim's frame is one of the frames checked"
+    );
+    let mut items: Vec<Item> = Vec::new();
+    for f in 0..frames {
+        items.extend(frame_index(calldata_len, f));
+        items.push(Item::Code(frame_is_pcs()));
+        items.push(Item::FailIf);
+    }
+    for f in 0..frames {
+        let list: Vec<LeanClaimWords> = claims.iter().filter(|c| c.frame == f).cloned().collect();
+        if !list.is_empty() {
+            items.extend(frame_index(calldata_len, f));
+            items.push(Item::DeclaredLeanClaims(list));
+        }
+    }
+    items
+}
+
+/// Items that push the index of frame `frame` after the one the caller names in the last byte of the calldata.
+fn frame_index(calldata_len: usize, frame: usize) -> Vec<Item> {
     use crate::op::{ADD, CALLDATALOAD, SHR, push_usize};
     let mut code = [&[CALLDATALOAD][..], &push_usize(248), &[SHR]].concat();
     if frame > 0 {
@@ -241,16 +239,15 @@ pub fn frame_index(calldata_len: usize, frame: usize) -> Vec<Item> {
     ]
 }
 
-/// Items that revert unless frame `frame` ([`frame_index`]) is a dependency verification frame of PCS claims: its mode
-/// `DEP_VERIFY_FRAME_MODE`, its first byte `PCS_SCHEME`, and its length exactly `1 + 40` ([`wire::FRAME_BYTES`]:
-/// `FRAMEDATALOAD` pads with zeros, so without the length a frame cut inside its payload would pass when the
-/// payload's missing bytes are zero, and bytes after the payload would pass as well). Its payload then declares a list
-/// of PCS claims; the same bytes elsewhere (a message hash of a leanSPHINCS frame, which its sender chooses, say)
-/// declare nothing.
-pub fn pcs_frame_check(calldata_len: usize, frame: usize) -> Vec<Item> {
+/// Code that pops a frame's index and pushes zero iff that frame is a dependency verification frame of PCS claims:
+/// its mode `DEP_VERIFY_FRAME_MODE`, its first byte `PCS_SCHEME`, and its length exactly `1 + 40`
+/// ([`wire::FRAME_BYTES`]: `FRAMEDATALOAD` pads with zeros, so without the length a frame cut inside its payload would
+/// pass when the payload's missing bytes are zero, and bytes after the payload would pass as well). Its payload then
+/// declares a list of PCS claims; the same bytes elsewhere (a message hash of a leanSPHINCS frame, which its sender
+/// chooses, say) declare nothing.
+fn frame_is_pcs() -> Vec<u8> {
     use crate::op::*;
-    let mut items = frame_index(calldata_len, frame);
-    let check = [
+    [
         &push_usize(FRAMEPARAM_MODE.into())[..],
         &[DUP2, FRAMEPARAM],
         &push_usize(DEP_VERIFY_FRAME_MODE.into()),
@@ -263,34 +260,8 @@ pub fn pcs_frame_check(calldata_len: usize, frame: usize) -> Vec<Item> {
         &[SHR],
         &push_usize(PCS_SCHEME.into()),
         &[XOR, OR],
-    ];
-    items.push(Item::Code(check.concat()));
-    items.push(Item::FailIf);
-    items
-}
-
-/// Items that revert unless frame `frame`'s payload is `K320` of the list of the leanPCS claims of `claims`, in order.
-pub fn declare_lean_claims(calldata_len: usize, frame: usize, claims: Vec<LeanClaimWords>) -> Vec<Item> {
-    assert!(!claims.is_empty(), "a list of claims");
-    let mut items = frame_index(calldata_len, frame);
-    items.push(Item::DeclaredLeanClaims(claims));
-    items
-}
-
-/// [`pcs_frame_check`] of each of the `frames` frames from the one the caller names on, then [`declare_lean_claims`]
-/// of each frame's claims (those of `claims` whose [`LeanClaim::frame`] it is, in their order). A frame no claim is in
-/// is checked a frame of PCS claims and its payload left to the code to read (π2's frame of π1's claims hashed in its
-/// circuit).
-pub fn declared_lean_claims(calldata_len: usize, frames: usize, claims: &[LeanClaimWords]) -> Vec<Item> {
-    assert!(claims.iter().all(|c| c.frame < frames), "a claim's frame is one of the frames checked");
-    let mut items: Vec<Item> = (0..frames).flat_map(|f| pcs_frame_check(calldata_len, f)).collect();
-    for f in 0..frames {
-        let list: Vec<LeanClaimWords> = claims.iter().filter(|c| c.frame == f).cloned().collect();
-        if !list.is_empty() {
-            items.extend(declare_lean_claims(calldata_len, f, list));
-        }
-    }
-    items
+    ]
+    .concat()
 }
 
 /// The tags of the code the assembler adds.
@@ -352,13 +323,6 @@ pub struct Assembled {
     pub memory_words: usize,
     /// Where [`Options::other`]'s word to write at deployment is.
     pub other_patch: Option<usize>,
-    /// Memory slots it reuses.
-    pub slots: usize,
-}
-
-/// The program as one contract.
-pub fn assemble(program: &Program, options: &Options) -> Assembled {
-    assemble_program(program, options)
 }
 
 /// The creation code of `runtime`, which the constructor's arguments follow in the init code: one word for each of

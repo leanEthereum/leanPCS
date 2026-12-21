@@ -9,12 +9,13 @@
 //! A node's value is computed where it is first needed, from its operands' values on the stack: a value read once is
 //! left there for its reader, one read more than once is also kept in a memory slot ([`Item::Store`]) and read from it
 //! after ([`Item::Load`]). The program checks the values it must (zero, or nonzero), then writes its outputs, then ends:
-//! it returns them, or checks that the transaction declares the PCS claims whose fields they are and returns the word
-//! 1.
+//! it returns them, or the statement of the PCS claims whose fields they are, or checks that the transaction declares
+//! those claims and returns the word 1.
 
-use crate::{Ending, Item, Program, Tag};
+use crate::wire::MAX_PCS_CLAIMS_PER_STATEMENT;
+use crate::{Ending, Item, LeanClaimWords, Program, Tag};
 
-/// A piece of a node's code: instructions, a push of a calldata offset, or a write of an output.
+/// A piece of a node's code: instructions, or a push of a calldata offset.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Piece {
     Code(Vec<u8>),
@@ -24,9 +25,6 @@ pub enum Piece {
         offset: usize,
         len: usize,
     },
-    /// Pop the word on top into output word `k` ([`Word::Written`]): a word the node's code reads on its way (a
-    /// commitment loaded from storage for the seed, and a claim's field).
-    Output(usize),
 }
 
 /// Code of instructions only.
@@ -71,8 +69,6 @@ pub enum Word {
     Const([u8; 32]),
     /// Code that pushes the word (from calldata, or storage), and what it computes.
     Code(Vec<Piece>, Tag),
-    /// A word a node's code writes itself ([`Piece::Output`]): nothing is written for it here.
-    Written,
 }
 
 /// What a program is compiled from.
@@ -138,7 +134,6 @@ impl<D: Dag> Compiler<'_, D> {
             match piece {
                 Piece::Code(bytes) => self.code(bytes),
                 Piece::Calldata { offset, len } => self.item(Item::Calldata { offset, len }),
-                Piece::Output(k) => self.item(Item::Output(k)),
             }
         }
     }
@@ -187,7 +182,6 @@ impl<D: Dag> Compiler<'_, D> {
                 self.tag = tag;
                 self.pieces(pieces.clone());
             }
-            Word::Written => unreachable!("a word a node writes"),
         }
         self.tag = outputs_tag;
     }
@@ -249,7 +243,11 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
         tag: source.entry_tag,
     };
     compiler.code(source.entry.clone());
-    compiler.item(if source.entry_other { Item::OtherIf } else { Item::FailIf });
+    compiler.item(if source.entry_other {
+        Item::OtherIf
+    } else {
+        Item::FailIf
+    });
     for &(id, check) in &source.checks {
         compiler.eval(id);
         compiler.tag = dag.tag(id).unwrap_or(source.entry_tag);
@@ -287,54 +285,44 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
             k += run;
             continue;
         }
-        if outputs[k] != Word::Written && outputs[k] != Word::Const([0; 32]) {
+        if outputs[k] != Word::Const([0; 32]) {
             compiler.word(&outputs[k], source.outputs_tag);
             compiler.item(Item::Output(k));
         }
         k += 1;
     }
-    for (k, _) in outputs.iter().enumerate().filter(|(_, word)| **word == Word::Written) {
-        let written = compiler.items.iter().any(|(item, _)| *item == Item::Output(k));
-        assert!(written, "output {k} is written by a node's code");
-    }
-    if !source.lean_claims.is_empty() {
-        let fields = |c: &crate::LeanClaimWords| c.words().into_iter().max();
-        assert!(
-            source.lean_claims.iter().filter_map(fields).all(|k| k < outputs.len()),
-            "a claim's fields are outputs"
-        );
-        crate::declared_lean_claims(source.calldata_len, source.frames, &source.lean_claims)
-            .into_iter()
-            .for_each(|item| compiler.item(item));
-    }
-    if let Some(spec) = &source.statement {
-        assert!(source.lean_claims.is_empty(), "a statement returned or claims declared, not both");
-        assert!(
-            (1..=crate::wire::MAX_PCS_CLAIMS_PER_STATEMENT).contains(&spec.len()),
-            "a statement of 1 to {} claims",
-            crate::wire::MAX_PCS_CLAIMS_PER_STATEMENT
-        );
-        let fields = |c: &crate::LeanClaimWords| c.words().into_iter().max();
-        assert!(
-            spec.claims.iter().filter_map(fields).all(|k| k < outputs.len()),
-            "a claim's fields are outputs"
-        );
-        compiler.item(crate::Item::Statement(spec.clone()));
-    }
-    let attests = !source.lean_claims.is_empty();
+    let are_outputs =
+        |claims: &[LeanClaimWords]| claims.iter().flat_map(LeanClaimWords::words).all(|k| k < outputs.len());
+    let ending = match &source.statement {
+        Some(spec) => {
+            assert!(
+                source.lean_claims.is_empty(),
+                "a statement returned or claims declared, not both"
+            );
+            assert!(
+                (1..=MAX_PCS_CLAIMS_PER_STATEMENT).contains(&spec.len()),
+                "a statement of 1 to {MAX_PCS_CLAIMS_PER_STATEMENT} claims"
+            );
+            assert!(are_outputs(&spec.claims), "a claim's fields are outputs");
+            compiler.item(Item::Statement(spec.clone()));
+            Ending::Statement
+        }
+        None if !source.lean_claims.is_empty() => {
+            assert!(are_outputs(&source.lean_claims), "a claim's fields are outputs");
+            for item in crate::declared_lean_claims(source.calldata_len, source.frames, &source.lean_claims) {
+                compiler.item(item);
+            }
+            Ending::Attest
+        }
+        None => Ending::Return,
+    };
     Compiled {
         program: Program {
             items: compiler.items,
             data,
             scratch: source.scratch,
             outputs: outputs.len(),
-            ending: if source.statement.is_some() {
-                Ending::Statement
-            } else if attests {
-                Ending::Attest
-            } else {
-                Ending::Return
-            },
+            ending,
             calldata_len: source.calldata_len,
         },
         uses,
