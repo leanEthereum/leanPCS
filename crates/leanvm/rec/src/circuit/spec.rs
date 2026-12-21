@@ -219,9 +219,14 @@ pub struct PublicInputs {
     pub claim_hashes: Vec<[u8; PAYLOAD_BYTES]>,
 }
 
+/// `bytes`' `L` limbs in order: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
+fn be_limbs<const L: usize>(bytes: &[u8]) -> [u64; L] {
+    std::array::from_fn(|l| u64::from_be_bytes(bytes[8 * l..8 * l + 8].try_into().expect("8 bytes")))
+}
+
 /// A frame payload's limbs: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
 pub fn payload_limbs(payload: &[u8; PAYLOAD_BYTES]) -> [u64; PAYLOAD_WORDS] {
-    std::array::from_fn(|l| u64::from_be_bytes(payload[8 * l..8 * l + 8].try_into().expect("8 bytes")))
+    be_limbs(payload)
 }
 
 /// A root's limbs: limb `l` the big-endian `u64` of bytes `32−8l..40−8l`, so that `L_0 + Y L_1 + Y² L_2` is its bytes
@@ -235,11 +240,6 @@ pub fn root_tail(root: &[u8; ROOT_BYTES]) -> [u8; 32] {
     let mut word = [0u8; 32];
     word[..ROOT_BYTES - 32].copy_from_slice(&root[32..]);
     word
-}
-
-/// A 32-byte word's four limbs in the statement's order: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
-fn statement_limbs(word: &[u8; 32]) -> [u64; 4] {
-    std::array::from_fn(|l| u64::from_be_bytes(word[8 * l..8 * l + 8].try_into().expect("8 bytes")))
 }
 
 /// A 32-byte word's four limbs, limb `l` the big-endian `u64` of bytes `24−8l..32−8l` (an element word's fourth limb
@@ -380,7 +380,7 @@ impl Circuit {
         self.ports
             .iter()
             .map(|p| match p.source {
-                Source::Statement => statement_limbs(&public.statement).to_vec(),
+                Source::Statement => be_limbs::<4>(&public.statement).to_vec(),
                 Source::ClaimHash(i) => payload_limbs(&public.claim_hashes[i as usize]).to_vec(),
                 Source::Root(i) => root_limbs(&public.roots[i as usize]).to_vec(),
                 Source::Element(i) => {

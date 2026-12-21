@@ -37,8 +37,8 @@ use quotient::ntt::{self, ESplat, Ex8, Kx8, Kx8U, MixedSum};
 use pcs_claim::lean_pcs::{Committed, PcsClaim};
 
 use super::circuit::{Circuit, Formula, Lin, Read};
-pub use super::verifier::{
-    CERTIFIED_FROM, CLAIMS, EMPTY_SLOTS, MIN_CERTIFIED_STACK, MIN_LOG_STACK, QUOTIENT_SLOTS, h_slot, q_slot, stack_vars,
+use super::verifier::{
+    CLAIMS, EMPTY_SLOTS, Pi2Stack, QUOTIENT_SLOTS, Reduced, Spec, claim, h_slot, q_slot, stack_vars,
 };
 
 /// The leading slots of `Q`'s stack the prover holds and commits (`H`, `q`, `G` for limbs 0, 1; `H`, `q` for limb 2):
@@ -46,7 +46,6 @@ pub use super::verifier::{
 /// stack's (`pcs_claim::lean_pcs::commit_leading`), and each leaf of its tree hashes its 20 zero lanes (160 bytes, a
 /// whole SHAKE256 block) from one precomputed state (`lean_pcs_prover`'s trees).
 const QUOTIENT_WORDS: usize = 11;
-use super::verifier::{Pi2Stack, Reduced, Spec, claim};
 
 /// Words copied by the workers in runs of this many (`parallel::map_collect` writes each run whole).
 const COPY_RUN: usize = 64;

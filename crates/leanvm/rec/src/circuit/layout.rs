@@ -479,7 +479,7 @@ impl Builder {
         for &r in &self.row_region {
             count[r as usize] += 1;
         }
-        let padded = pad_counts(&count, &self.regions, self.log_width);
+        let padded = pad_counts(&count, &self.regions);
         // A padding row pushes its formulas' constants, which no pull takes: so a region with a constant formula (the
         // `one` region, `keccak::Constants::close`) must not be padded, or the copy argument would not hold.
         for (r, region) in self.regions.iter().enumerate() {
@@ -749,7 +749,7 @@ pub fn pad(c: usize, k: u32) -> usize {
 /// Each region's rows padded with empty rows to fewer blocks (fewer selector pairs), within the `2^L` rows the
 /// unpadded layout needs: greedily, the region whose next binary digit saves the most rows per added pair. Port
 /// regions are not padded (their rows are the holes).
-pub fn pad_counts(count: &[usize], regions: &[Region], _log_width: u8) -> Vec<usize> {
+pub fn pad_counts(count: &[usize], regions: &[Region]) -> Vec<usize> {
     let total: usize = count.iter().sum();
     let budget = total.max(1).next_power_of_two();
     let roles: Vec<usize> = regions

@@ -96,13 +96,13 @@ pub fn public_input_of(claim: &[u8]) -> Result<[u8; MSG_BYTES], VerifierError> {
 }
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words).
-pub const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
+const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
 
 /// The smallest stack leanerVM's certified parameters cover (`params/whir_params.py --large`), kept for the stacks:
 /// circuits of `2^CERTIFIED_FROM` positions or more commit no smaller stack (a `W` of `2^23` words takes a `2^24`
 /// stack, half its lanes absent); smaller circuits, the tests', take [`MIN_LOG_STACK`].
-pub const MIN_CERTIFIED_STACK: usize = 24;
-pub const CERTIFIED_FROM: usize = 20;
+const MIN_CERTIFIED_STACK: usize = 24;
+const CERTIFIED_FROM: usize = 20;
 
 /// The variables of π2's three committed stacks at `2^log_n` positions: `W` (its `2^m` words), `Q` (sixteen slots of
 /// `2^m`, [`QUOTIENT_SLOTS`]) and the setup (`σ`: `2^m` words), each at least the smallest stack.
