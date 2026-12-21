@@ -476,6 +476,12 @@ theorem run_bodyX_mapL (simX : Bool) (D : Fin wLayout.dataDim → K)
   rw [bodyX_mapL post₁ simX D mid, StateT.run_map]
   rfl
 
+/-- `f` of a support point is in the support of `f <$>`, at any types. -/
+theorem mem_support_map_of_mem {α β : Type} (f : α → β) (X : ProbComp α) (z : α) (hz : z ∈ support X) :
+    f z ∈ support (f <$> X) := by
+  rw [support_map]
+  exact Set.mem_image_of_mem _ hz
+
 set_option linter.constructorNameAsVariable false in
 theorem confBoundWL_of_noConf {qo Lmax : ℕ} {κ : ℕ → ℝ≥0∞} (hqc : ∀ tt, QCR (tCommitM tt) qo)
     (hqo : ∀ tree t c (cl : Claim), cl.point.length ≤ tLayout.n →
@@ -497,9 +503,9 @@ theorem confBoundWL_of_noConf {qo Lmax : ℕ} {κ : ℕ → ℝ≥0∞} (hqc : �
         (Q₂ + (qo + Q₃)) + (V5zCore.PlainZkTable.qpo wLayout.n + (Q₄ + qo))) ∧
       z.2.2.length ≤ 4 * 2 ^ height wLayout.n ∧ OkOut (outFst (σ₄ := σ₄) z.1) := by
     intro z hz
-    have h := hI3 (Prod.map outFst id z) (by rw [support_map]; exact Set.mem_image_of_mem _ hz)
-    simp only [Prod.map_fst, Prod.map_snd, id, List.length_nil, zero_add] at h
-    exact h
+    obtain ⟨h1, h2, h3⟩ := hI3 (Prod.map outFst id z) (mem_support_map_of_mem _ X z hz)
+    rw [List.length_nil, zero_add] at h2
+    exact ⟨h1, h2, h3⟩
   generalize E2ECompleteness.Pcs.Cost.comCost wLayout.n = cc at hI2 ⊢
   generalize V5zCore.PlainZkTable.qpo wLayout.n = qp at hI2 ⊢
   generalize 4 * 2 ^ height wLayout.n = MW at hI2 ⊢
