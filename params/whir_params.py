@@ -1,7 +1,9 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""Replicates leanVM's WHIR eta search (crates/pcs/src/whir_config.rs) at the stack sizes 2^24 ..= 2^28, rate 1/2,
-the sizes of every commitment of both lines (the membership proof's 2^24, 2^24, 2^28; leanVM's up to 2^28), and
-checks them against leanerVM's certified codes (formal/WhirBridge/WhirBridge/Large*.lean).
+"""PCS claim version 1's WHIR (leanVM c445e3d5, 128 bits; removed from the Rust on 2026-12-18, still what formal/ and
+the previous-PCS figures state): replicates its eta search (crates/pcs/src/whir_config.rs there) at the stack sizes
+2^24 ..= 2^28, rate 1/2, and checks them against leanerVM's certified codes (formal/WhirBridge/WhirBridge/Large*.lean).
+leanPCS's own tables (160 bits) come from crates/upstream's whir_table search (crates/upstream/README.md); this
+script's lists feed params/leanvm_univariate_params.py's previous-PCS bounds.
 
     python3 params/whir_params.py            # (`--large` is accepted and gives the same report)
 

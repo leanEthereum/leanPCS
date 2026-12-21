@@ -1,7 +1,8 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 """The recursion of docs/leanvm/rec/SPEC-REC.md on the Keccak VM: pi2's sizes (N = 2^24; the deployed circuit is D8t's
 rows of 8, docs/night/rd8t.md, D16v's earlier figures kept) and its soundness round by round after the union bounds over
-WHIR's level-0 Johnson lists (pi2v2's rounds, pi2v7's, and the deployed pi2v8's: docs/night/rgas2.md), pi1-rec4's (from
+WHIR's level-0 Johnson lists (pi2v2's rounds, pi2v7's, and pi2v8's: docs/night/rgas2.md; the deployed pi2v10 runs
+pi2v8's rounds, docs/night/eipfaithful.md §7), pi1-rec4's (from
 params/leanvm_univariate_params.py), their composition, the arithmetizations SPEC-REC.md §3 compares, and the batch's
 rounds of k variables (docs/leanvm/univariate/SPEC.md §14.3).
 
@@ -137,8 +138,8 @@ def pi2v7_rounds(log_n=LOG_N, row=ROW, ports=128):
 
 
 def pi2v8_rounds(log_n=LOG_N, row=ROW, ports=128):
-    """pi2v8's rounds (docs/night/rgas2.md, as deployed: transcript `leanvm-rec-pi2v8`): pi2v7's with the setup `σ`
-    alone and `κ` the verifier's own (none in D8t's circuits). The stream sends `σ(t)`, which the setup's claim reads
+    """pi2v8's rounds (docs/night/rgas2.md; the deployed pi2v10's, transcript `leanvm-rec-pi2v10`): pi2v7's with the
+    setup `σ` alone and `κ` the verifier's own (none in D8t's circuits). The stream sends `σ(t)`, which the setup's claim reads
     at t's digits directly: no ρ round binds the setup (pi2v7's κ(t) + ρ σ(t) is gone)."""
     lw, lq, rs = pi2v7_rounds(log_n, row, ports)
     return lw, lq, [r for r in rs if "setup" not in r[0]]
@@ -257,8 +258,9 @@ EPS_LEANPCS = Fraction(1, 2 ** 160)
 # MEASURED (tests/circuit.rs, keccak_rec4_*_d16v on the leanPCS vectors): pi2 hashing pi1-rec4's three claims into
 # their K320 payloads, D16v with plane 4's D values and the fused later-block XORs.
 POSITIONS_REC4_LEANPCS = {128: 16_450_528, 400: 16_714_528}
-# MEASURED (tests/circuit.rs, keccak_rec4_*_d8t, 2026-12-19): the deployed circuit, D8t's rows of 8 (ROW) with no setup
-# constant (pi2v8: the `one` region, 4,096 rows), pi1-rec4's three claims hashed; 122,880 positions a whole Keccak-f.
+# MEASURED (tests/circuit.rs, keccak_rec4_*_d8t, 2026-12-19): pi2v8's circuit, D8t's rows of 8 (ROW) with no setup
+# constant (the `one` region, 4,096 rows), pi1-rec4's three claims hashed into their K320 payloads; 122,880 positions
+# a whole Keccak-f. The deployed pi2v10 hashes each claim with its tag (h40): 16,024,504 / 16,288,088 (AGENTS.md).
 KECCAK_D8T = 122_880
 POSITIONS_REC4_D8T = {128: 16_023_880, 400: 16_287_464}
 
