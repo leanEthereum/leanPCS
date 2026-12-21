@@ -34,7 +34,8 @@ upstream is listed below.
     `MIN_STACKED_LOG` and `MAX_STACKED_LOG` moved to `whir.rs`;
   - `keccak256`: SHAKE256 and Keccak-256 of secrets (`shake256`, `shake256_many`, `hash_secret`, `wipe`), leanXMSS's
     tweakable hash (`th`, `adrs`, `frame`, `path_fold`, `truncate`), `pad`, `permutations` and the module
-    `positions`; the batched SHAKE256's test checks it against `sha3`'s;
+    `positions`; the batched SHAKE256's test checks it against `sha3`'s, and `lanes.rs`'s comments name the removed
+    `shake256_many` and `hash_secret` without linking them;
   - `lean_pcs_prover`: `commit_leading` (the tests call `commit_leading_with`) and `CommittedOracle`'s `commitment`,
     `open`, `open_many` (`Committed::from_parts`, then `open`);
   - `fiat_shamir_prover`: `merkle::{hash_words, hash_pair}` and the re-export `SECURITY_BITS`;
@@ -58,3 +59,6 @@ upstream is listed below.
   `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments and claims unchanged). It makes the
   membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s, modelled) for about 2% more Keccak-f
   to verify the openings in leanVM.
+- **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
+  cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
+  about 104 GB) proves, verifies, and rejects a wrong value.

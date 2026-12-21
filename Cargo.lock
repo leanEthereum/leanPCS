@@ -2106,7 +2106,6 @@ dependencies = [
  "fiat_shamir_prover",
  "lean_pcs_prover",
  "lean_pcs_verifier",
- "leanvm_statement",
  "libc",
  "parallel",
  "pcs",

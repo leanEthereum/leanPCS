@@ -74,8 +74,8 @@ pub type Committed = crate::Committed;
 /// An opening's bytes, as `lean_pcs_verifier::verify` reads them.
 pub type Proof = Vec<u8>;
 
-/// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: 320 bits from the EVM's one hash (a frame of PCS
-/// claims' payload, of the list of claims `m` concatenated; π2's circuit computes it, `Sponge::k320`).
+/// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: 320 bits from the EVM's one hash (`h40(tag, x)` is
+/// `K320(tag || x)`; π2's circuit computes it, `Sponge::k320`).
 pub fn k320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
     let mut buf = Vec::with_capacity(m.len() + 1);
     buf.extend_from_slice(m);
@@ -177,7 +177,7 @@ impl PcsClaim {
     }
 
     /// Its fields as a contract's words ([`Self::of_words`]'s inverse, the root's tail word zero but its top 8 bytes).
-    pub fn words(&self, frame: usize) -> evm_link::LeanClaim<[u8; 32]> {
+    pub fn words(&self) -> evm_link::LeanClaim<[u8; 32]> {
         let element = |x: &F192| evm_link::op::word([x.c0, x.c1, x.c2]);
         let mut tail = [0u8; 32];
         tail[..8].copy_from_slice(&self.root[32..]);
@@ -186,7 +186,6 @@ impl PcsClaim {
             ood: element(&self.ood),
             point: self.point.iter().map(element).collect(),
             value: element(&self.value),
-            frame,
         }
     }
 
@@ -262,12 +261,17 @@ impl Options<'_> {
 /// options' or, if those are empty, their all-zero lanes `zero` (found by the caller) told as such.
 fn commit_shaped(words: Vec<F64>, n: usize, zero: Option<&[bool]>, options: &Options<'_>) -> Committed {
     let found: Vec<LaneShape> = match zero {
-        Some(zero) if options.shapes.is_empty() && zero.iter().any(|&z| z) => {
-            zero.iter().map(|&z| if z { LaneShape::Zero } else { LaneShape::Dense }).collect()
-        }
+        Some(zero) if options.shapes.is_empty() && zero.iter().any(|&z| z) => zero
+            .iter()
+            .map(|&z| if z { LaneShape::Zero } else { LaneShape::Dense })
+            .collect(),
         _ => Vec::new(),
     };
-    let shapes = if options.shapes.is_empty() { &found[..] } else { options.shapes };
+    let shapes = if options.shapes.is_empty() {
+        &found[..]
+    } else {
+        options.shapes
+    };
     assert!(
         shapes.is_empty() || shapes.len() == words.len() >> (n - LANE_FOLD),
         "a shape a lane of the words"
@@ -314,7 +318,10 @@ pub fn commit_leading_in_parts(words: Vec<F64>, n: usize, parts: usize) -> Commi
 /// [`commit_leading`] with `options`: the lanes' shapes told (else the all-zero lanes found), the parts.
 pub fn commit_leading_with(words: Vec<F64>, n: usize, options: &Options<'_>) -> Committed {
     check_leading(&words, n);
-    let zero = options.shapes.is_empty().then(|| zero_lanes(&words, 1usize << (n - LANE_FOLD)));
+    let zero = options
+        .shapes
+        .is_empty()
+        .then(|| zero_lanes(&words, 1usize << (n - LANE_FOLD)));
     commit_shaped(words, n, zero.as_deref(), options)
 }
 

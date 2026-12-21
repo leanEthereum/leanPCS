@@ -6,7 +6,7 @@
 //! pure context's halts, and the block's check of a statement by its claims' openings.
 
 use evm_link::frame::{self, COLD_ACCOUNT_ACCESS, proof_frame, proof_frame_gas};
-use evm_link::machine::{self, Chain, PcsFrame};
+use evm_link::machine::{self, Chain};
 use evm_link::op;
 use evm_link::wire::{claim_hash, statement_of_hashes};
 use evm_link::{Ending, Item, LeanClaimWords, Options, Program, StatementSpec, assemble};
@@ -29,7 +29,7 @@ fn claim(rng: &mut StdRng, n: usize, seed: u8) -> PcsClaim {
 
 /// A contract whose outputs are these claims' words (copied from its code; the even claims' answer as a word
 /// `root[32..40] || ood`), returning the statement of `given` hashes at calldata offset `at`, then of the claims.
-fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>, calldata_len: usize) -> Vec<u8> {
+fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
     let mut data = Vec::new();
     let mut words = Vec::new();
     for (index, c) in claims.iter().enumerate() {
@@ -52,13 +52,19 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>, calldata_len: us
             ood: first + 2,
             point: (first + 3..first + 3 + n).collect(),
             value: first + 3 + n,
-            frame: 0,
         });
     }
     let outputs = data.len() / 32;
     let mut items = Vec::new();
     if outputs > 0 {
-        items.push((Item::CopyConst { first: 0, words: outputs, data: 0 }, TAG));
+        items.push((
+            Item::CopyConst {
+                first: 0,
+                words: outputs,
+                data: 0,
+            },
+            TAG,
+        ));
     }
     items.push((Item::Statement(StatementSpec { given, claims: words }), TAG));
     let program = Program {
@@ -67,7 +73,6 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>, calldata_len: us
         scratch: 0,
         outputs,
         ending: Ending::Statement,
-        calldata_len,
     };
     assemble(&program, &Options::default()).code
 }
@@ -76,22 +81,29 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>, calldata_len: us
 fn the_contracts_statement_is_pcs_statement() {
     let mut rng = StdRng::seed_from_u64(31);
     for ns in [&[1usize][..], &[16], &[24, 26, 28], &[32, 7, 24, 1], &[28; 6]] {
-        let claims: Vec<PcsClaim> = ns.iter().enumerate().map(|(k, &n)| claim(&mut rng, n, k as u8)).collect();
-        let code = contract(&claims, None, 0);
-        let output = machine::call(&code, &[], &[], &PcsFrame::default()).output;
+        let claims: Vec<PcsClaim> = ns
+            .iter()
+            .enumerate()
+            .map(|(k, &n)| claim(&mut rng, n, k as u8))
+            .collect();
+        for c in &claims {
+            assert_eq!(evm_link::wire::lean_claim_len(c.point.len()), c.encode().len());
+        }
+        let code = contract(&claims, None);
+        let output = machine::call(&code, &[], &[]).output;
         assert_eq!(output, Some(pcs_statement(&claims).to_vec()), "{ns:?}");
         // Given hashes first, from calldata.
         let given: Vec<[u8; 40]> = (0..3).map(|k| [k as u8 + 7; 40]).collect();
         let calldata = [&[0xee; 5][..], given.as_flattened()].concat();
-        let code = contract(&claims, Some((5, 3)), calldata.len());
-        let output = machine::call(&code, &[], &calldata, &PcsFrame::default()).output;
+        let code = contract(&claims, Some((5, 3)));
+        let output = machine::call(&code, &[], &calldata).output;
         let hashes: Vec<[u8; 40]> = given.iter().copied().chain(claims.iter().map(PcsClaim::hash)).collect();
         assert_eq!(output, Some(statement_of_hashes(&hashes).to_vec()), "{ns:?}");
     }
     // Given hashes alone.
     let calldata = [9u8; 80];
-    let code = contract(&[], Some((0, 2)), 80);
-    let output = machine::call(&code, &[], &calldata, &PcsFrame::default()).output;
+    let code = contract(&[], Some((0, 2)));
+    let output = machine::call(&code, &[], &calldata).output;
     assert_eq!(output, Some(statement_of_hashes(&[[9; 40], [9; 40]]).to_vec()));
     let c = claim(&mut rng, 3, 1);
     assert_eq!(c.hash(), claim_hash(&c.encode()));
@@ -134,7 +146,11 @@ fn leanpcs_verifier_accepts_the_statement_returned() {
         assert!(!chain.leanpcs_verifier(&other, gas).accepted, "{byte}");
     }
     assert!(!chain.leanpcs_verifier(&data[..98 + 39], gas).accepted);
-    for (at, code) in [(0x78u8, vec![]), (0x01, vec![0x00]), (0x79, [&[0xef, 0x01, 0x00][..], &piop.0.0].concat())] {
+    for (at, code) in [
+        (0x78u8, vec![]),
+        (0x01, vec![0x00]),
+        (0x79, [&[0xef, 0x01, 0x00][..], &piop.0.0].concat()),
+    ] {
         let address = Address::with_last_byte(at);
         if !code.is_empty() {
             chain.install(address, &code);
@@ -170,11 +186,17 @@ fn the_block_proves_a_statement_by_its_openings() {
     let statement = pcs_statement(&claims);
     assert!(pcs_claim::lean_pcs::block_proves(&statement, &opened));
     let swapped = [opened[1].clone(), opened[0].clone()];
-    assert!(!pcs_claim::lean_pcs::block_proves(&statement, &swapped), "another order");
+    assert!(
+        !pcs_claim::lean_pcs::block_proves(&statement, &swapped),
+        "another order"
+    );
     let mut wrong = opened.clone();
     wrong[1].0.value += F192::ONE;
     let wrong_statement = pcs_statement(&[wrong[0].0.clone(), wrong[1].0.clone()]);
-    assert!(!pcs_claim::lean_pcs::block_proves(&wrong_statement, &wrong), "a false claim");
+    assert!(
+        !pcs_claim::lean_pcs::block_proves(&wrong_statement, &wrong),
+        "a false claim"
+    );
     assert!(!pcs_claim::lean_pcs::block_proves(&statement, &opened[..1]));
     assert!(!pcs_claim::lean_pcs::block_proves(&statement, &[]));
 }

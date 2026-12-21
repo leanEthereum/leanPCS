@@ -297,18 +297,14 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
     let source = Source {
         dag: &Nodes { graph, entry },
         entry: entry_code,
-        entry_other: false,
         entry_tag: ENTRY,
         checks: checks
             .chain(graph.nonzero.iter().map(|&(id, _)| (id, Check::Nonzero)))
             .collect(),
         outputs: words,
-        frames: 0,
-        lean_claims: Vec::new(),
         statement,
         outputs_tag: CALLS,
         scratch,
-        calldata_len,
     };
     let compiled = front::compile(&source);
     let n = graph.nodes.len();
@@ -343,11 +339,10 @@ struct Stats {
     checks: usize,
 }
 
-fn options(measure: bool, jump_width: usize) -> Options<'static> {
+fn options(measure: bool, jump_width: usize) -> Options {
     Options {
         jump_width,
         measure,
-        other: None,
         tags: Tags {
             measure: MEASURE,
             ending: CALLS,

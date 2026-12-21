@@ -86,7 +86,7 @@ pub fn claims_contract(log_rows: usize, index: &Commitment) -> Contract {
 
 /// The init code deploying `contract`: it reverts on value or on any argument, else returns the code.
 pub fn init_code(contract: &Contract) -> Vec<u8> {
-    evm_link::creation_code(&contract.code, &[], None)
+    evm_link::creation_code(&contract.code)
 }
 
 /// The circuit's commitment as two words: its 64 bytes, `root (40) || ood (24)`, as a claim encodes them.
@@ -154,7 +154,6 @@ fn recorded(log_rows: usize, index: &Commitment, returns_statement: bool) -> Rec
             ood,
             point: point.iter().map(node).collect(),
             value: node(value),
-            frame: 0,
         };
         // The circuit's commitment as two constants: the root's first 32 bytes, then its last 8 and the answer, which
         // is the root's tail word and the answer's word at once.

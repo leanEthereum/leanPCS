@@ -22,7 +22,7 @@
 
 mod vectors;
 
-use leanvm_statement::evm::machine::{PcsFrame, call};
+use leanvm_statement::evm::machine::call;
 use leanvm_univariate::contract::{compile_verifier, expected_claims, record_verifier_with, rust_verifier_with};
 use vectors::{PROGRAM_IV, Vector, read, setup_roots, variant_of};
 
@@ -92,7 +92,7 @@ fn replay(v: Vector) -> u64 {
         assert_eq!(data[..4], vectors::SELECTOR);
         data[4..].to_vec()
     };
-    let run_straight = |data: &[u8]| call(&straight.code, &[], &unselected(data), &PcsFrame::default());
+    let run_straight = |data: &[u8]| call(&straight.code, &[], &unselected(data));
 
     let update = std::env::var_os("UPDATE_VECTOR_GAS").is_some();
     let outcome = run_straight(&v.calldata);

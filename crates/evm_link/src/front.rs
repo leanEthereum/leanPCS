@@ -9,8 +9,7 @@
 //! A node's value is computed where it is first needed, from its operands' values on the stack: a value read once is
 //! left there for its reader, one read more than once is also kept in a memory slot ([`Item::Store`]) and read from it
 //! after ([`Item::Load`]). The program checks the values it must (zero, or nonzero), then writes its outputs, then ends:
-//! it returns them, or the statement of the PCS claims whose fields they are, or checks that the transaction declares
-//! those claims and returns the word 1.
+//! it returns them, or the statement of the PCS claims whose fields they are.
 
 use crate::wire::MAX_PCS_CLAIMS_PER_STATEMENT;
 use crate::{Ending, Item, LeanClaimWords, Program, Tag};
@@ -74,30 +73,19 @@ pub enum Word {
 /// What a program is compiled from.
 pub struct Source<'a, D> {
     pub dag: &'a D,
-    /// Code leaving one word, nonzero unless the call is one of the verifier: it reverts then, or with `entry_other`
-    /// jumps to the other entry ([`crate::Options::other`]).
+    /// Code leaving one word, nonzero unless the call is one of the verifier: it reverts then.
     pub entry: Vec<u8>,
-    pub entry_other: bool,
     pub entry_tag: Tag,
     pub checks: Vec<(u32, Check)>,
     pub outputs: Vec<Word>,
-    /// Checks that the transaction declares these PCS claims (the EIP draft's encoding, [`crate::declared_lean_claims`]:
-    /// a frame's one 40-byte payload `K320` of its list of claims), their fields any of the outputs, each in the list of
-    /// frame `lean_claims[j].frame` after the one the caller names in the last byte of calldata, then the word 1
-    /// returned; or (none) the outputs returned.
-    pub lean_claims: Vec<crate::LeanClaimWords>,
-    /// The frames of PCS claims checked (their mode, scheme and length), from the one the caller names on: every claim's
-    /// frame, and any whose payload the code reads itself. Zero with no claims.
-    pub frames: usize,
     /// Computes the EIP draft's `pcs_statement` of these claims (their fields any of the outputs) and returns it
-    /// ([`crate::Item::Statement`], [`crate::Ending::Statement`]): a PIOP contract of a leanPCS proof frame. Then
-    /// `lean_claims` is empty.
+    /// ([`crate::Item::Statement`], [`crate::Ending::Statement`]): a PIOP contract of a leanPCS proof frame; or (none)
+    /// the outputs returned.
     pub statement: Option<crate::StatementSpec>,
-    /// The tag of the outputs written and of the claims' checks.
+    /// The tag of the outputs written and of the statement.
     pub outputs_tag: Tag,
     /// Bytes of memory the nodes' code uses as scratch, from 0.
     pub scratch: usize,
-    pub calldata_len: usize,
 }
 
 /// A compiled program, and how often each node is read.
@@ -243,11 +231,7 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
         tag: source.entry_tag,
     };
     compiler.code(source.entry.clone());
-    compiler.item(if source.entry_other {
-        Item::OtherIf
-    } else {
-        Item::FailIf
-    });
+    compiler.item(Item::FailIf);
     for &(id, check) in &source.checks {
         compiler.eval(id);
         compiler.tag = dag.tag(id).unwrap_or(source.entry_tag);
@@ -291,28 +275,21 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
         }
         k += 1;
     }
-    let are_outputs =
-        |claims: &[LeanClaimWords]| claims.iter().flat_map(LeanClaimWords::words).all(|k| k < outputs.len());
     let ending = match &source.statement {
         Some(spec) => {
-            assert!(
-                source.lean_claims.is_empty(),
-                "a statement returned or claims declared, not both"
-            );
             assert!(
                 (1..=MAX_PCS_CLAIMS_PER_STATEMENT).contains(&spec.len()),
                 "a statement of 1 to {MAX_PCS_CLAIMS_PER_STATEMENT} claims"
             );
-            assert!(are_outputs(&spec.claims), "a claim's fields are outputs");
+            assert!(
+                spec.claims
+                    .iter()
+                    .flat_map(LeanClaimWords::words)
+                    .all(|k| k < outputs.len()),
+                "a claim's fields are outputs"
+            );
             compiler.item(Item::Statement(spec.clone()));
             Ending::Statement
-        }
-        None if !source.lean_claims.is_empty() => {
-            assert!(are_outputs(&source.lean_claims), "a claim's fields are outputs");
-            for item in crate::declared_lean_claims(source.calldata_len, source.frames, &source.lean_claims) {
-                compiler.item(item);
-            }
-            Ending::Attest
         }
         None => Ending::Return,
     };
@@ -323,7 +300,6 @@ pub fn compile<D: Dag>(source: &Source<D>) -> Compiled {
             scratch: source.scratch,
             outputs: outputs.len(),
             ending,
-            calldata_len: source.calldata_len,
         },
         uses,
     }

@@ -10,7 +10,7 @@ model (history); today's proof frame: `eipfaithful.md`.
 
 ## 0. The cost model, itemised
 
-`crates/evm_link/src/machine.rs`, `frame_tx_gas`: with `c` claims, calldata `B` bytes, frame `1 + 40 c` bytes,
+`crates/evm_link/src/machine.rs`, `frame_tx_gas` (since removed): with `c` claims, calldata `B` bytes, frame `1 + 40 c` bytes,
 
 - `floor = 64 · (B + 1 + 40 c) + 5,000 + 1,000 c`
 - `standard = 16 · nonzero + 4 · zero (calldata and frame) + execution + 5,000 + 1,000 c`

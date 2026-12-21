@@ -4,10 +4,6 @@
 //! a claim's hash and a statement's (`h40`, [`claim_hash`], [`pcs_statement`]), which a PIOP contract of a leanPCS
 //! proof frame returns ([`crate::Item::Statement`], [`crate::frame`]). `crates/pcs_claim` encodes, decodes and opens
 //! claims.
-//!
-//! The payload constants and [`split_claims`] are those of a frame of PCS claims (`docs/night/listhash.md`,
-//! [`crate::declared_lean_claims`]): `PCS_SCHEME` then `K320(claim_1 || … || claim_k)`, the claims' encodings
-//! concatenated (self-delimiting: a claim's length is `90 + 24 n`, `n` its second byte).
 
 /// The PCS version a claim's first byte names: leanPCS's `1` (`lean_pcs_verifier::VERSION`).
 pub const VERSION: u8 = 1;
@@ -18,39 +14,12 @@ pub const MAX_PCS_VARIABLES: usize = 32;
 /// The bytes of an element of `E`: the low 24 bytes of the word `FIELD_MUL` takes, big-endian.
 pub const ELEMENT_BYTES: usize = 24;
 
-/// A claim's root: 40 bytes (SHAKE256-320, `crates/pcs_claim`'s `lean_pcs`). A frame's payload is `K320(list) =
-/// keccak256(list || 0x00) || keccak256(list || 0x01)[0..8]` of its list of claims, [`LEAN_PAYLOAD_BYTES`].
+/// A claim's root: 40 bytes (SHAKE256-320, `crates/pcs_claim`'s `lean_pcs`).
 pub const LEAN_ROOT_BYTES: usize = 40;
-
-/// The bytes of a frame payload of leanPCS: `K320` of the frame's list of claims.
-pub const LEAN_PAYLOAD_BYTES: usize = 40;
-
-/// Where a frame's payload starts in its `data`: after the scheme's byte.
-pub const PAYLOAD_AT: usize = 1;
-
-/// The bytes of a frame of PCS claims: the scheme's byte and the one payload.
-pub const FRAME_BYTES: usize = PAYLOAD_AT + LEAN_PAYLOAD_BYTES;
 
 /// The bytes of a leanPCS claim on `n` variables: `90 + 24 n`.
 pub const fn lean_claim_len(n: usize) -> usize {
     2 + LEAN_ROOT_BYTES + ELEMENT_BYTES * (n + 2)
-}
-
-/// A list of claims split into its claims by their lengths (`90 + 24 n`, `n` each claim's second byte), or `None` if
-/// it is not such a list (a claim cut short, `n` past [`MAX_PCS_VARIABLES`]).
-pub fn split_claims(list: &[u8]) -> Option<Vec<&[u8]>> {
-    let mut claims = Vec::new();
-    let mut rest = list;
-    while !rest.is_empty() {
-        let n = *rest.get(1)? as usize;
-        if n > MAX_PCS_VARIABLES {
-            return None;
-        }
-        let (claim, tail) = rest.split_at_checked(lean_claim_len(n))?;
-        claims.push(claim);
-        rest = tail;
-    }
-    Some(claims)
 }
 
 /// The tag of a claim's hash, [`claim_hash`] (the EIP draft's `h40("leanPCS-claim", c)`).

@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The EVM the contracts run on: `evm_link`'s (revm with `FIELD_MUL`, EIP-8141's frame introspection, per-instruction
-//! gas), and an element of [`E`] as a contract holds it.
+//! The EVM the contracts run on: `evm_link`'s (revm with `FIELD_MUL`, EIP-8141's pure context, per-instruction gas),
+//! and an element of [`E`] as a contract holds it.
 
 pub use evm_link::machine::*;
 

@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 
 use super::*;
 use evm_link::frame::{COLD_ACCOUNT_ACCESS, proof_frame_gas, proof_start};
-use evm_link::machine::{DEPLOYER, PcsFrame, transaction_gas};
+use evm_link::machine::{DEPLOYER, transaction_gas};
 use quotient::circuit::{LOG_ROWS, membership, membership_inputs};
 use quotient::statement::{DEPTH, Secret, key_of};
 use quotient::v5z::circuit::HalfCircuit;
@@ -358,7 +358,7 @@ fn deployment_and_size() {
     for init in [&init[..init.len() - 1], &long[..]] {
         assert_eq!(chain.deploy(init).0, None, "{}", init.len());
     }
-    let (_, created) = chain.run(DEPLOYER, TxKind::Create, &init, U256::from(1), &PcsFrame::default());
+    let (_, created) = chain.run(DEPLOYER, TxKind::Create, &init, U256::from(1));
     assert_eq!(created, None);
     let (address, _) = deploy(&mut chain, &contract);
     let address = address.expect("a deployment");

@@ -10,7 +10,7 @@ description = "Straight-line EVM programs (a verifier's recorded graph compiled)
 workspace = true
 
 [features]
-# The EVM the contracts run on in tests (`machine`): revm with `FIELD_MUL` and EIP-8141's frames.
+# The EVM the contracts run on in tests (`machine`): revm with `FIELD_MUL` and EIP-8141's pure context.
 machine = ["dep:revm"]
 
 [dependencies]

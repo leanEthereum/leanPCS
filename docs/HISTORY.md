@@ -274,7 +274,7 @@ prover's optimisations, 4.4 s + 1.7 s openings and 3.8 s of witness, 9.8 GB.
   read with `FRAMEPARAM` and `FRAMEDATALOAD`, the frame's index the calldata's last byte, its exact length checked
   ([`night/fscan.md`](night/fscan.md)), one payload a claim and, from the list hash, one a frame. Replaced by the proof
   frame ([`night/eipfaithful.md`](night/eipfaithful.md)); its machinery in `evm_link` (`Item::DeclaredLeanClaims`,
-  `declared_lean_claims`, `pcs_frame_check`) outlived its last contract.
+  `declared_lean_claims`, `pcs_frame_check`) outlived its last contract until it was removed on 2026-12-21.
 - **`crates/whir`** (removed 2026-12-19, [`night/nowhir.md`](night/nowhir.md)): this repository's WHIR prover, from
   leanVM `c445e3d5`'s `pcs`, with low-memory paths, lane tensors and trimmed trees; every commitment and opening is
   `lean_pcs_prover`'s since. leanVM's crates were git dependencies until 2026-12-20, then vendored in `crates/upstream`.

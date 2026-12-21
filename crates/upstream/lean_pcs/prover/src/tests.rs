@@ -1,6 +1,6 @@
 use lean_pcs_verifier::{
-    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, MAX_VARIABLES, PcsClaim, VERSION, config, ood_point,
-    verify, verify_at_rate, verify_with,
+    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, config,
+    ood_point, verify, verify_at_rate, verify_with,
 };
 use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -40,6 +40,26 @@ fn an_honest_opening_verifies() {
         let (claim, proof) = prove(shape, shape.0 as u64);
         assert!(verify_at_rate(&claim, shape.1, &proof).is_ok(), "shape {shape:?}");
         assert_eq!(verify(&claim, &proof), shape.1 == LOG_INV_RATE, "shape {shape:?}");
+    }
+}
+
+/// Every `n` of leanPCS's table at its rate, `REVIEW_LO..=REVIEW_HI` (by default `16..=30`): an opening verifies, and
+/// the same proof of a wrong value is rejected.
+#[test]
+#[ignore = "every n of leanPCS: REVIEW_LO/REVIEW_HI bound n (default 16..=30; n = 32 needs about 104 GB)"]
+fn every_n_proves_and_rejects() {
+    let bound = |name: &str, default: usize| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
+    let (lo, hi) = (bound("REVIEW_LO", MIN_VARIABLES), bound("REVIEW_HI", 30));
+    assert!(
+        MIN_VARIABLES <= lo && hi <= MAX_VARIABLES,
+        "n in {MIN_VARIABLES}..={MAX_VARIABLES}"
+    );
+    for n in lo..=hi {
+        let (claim, proof) = prove((n, LOG_INV_RATE), 1000 + n as u64);
+        assert!(verify(&claim, &proof), "n = {n}");
+        let mut wrong = claim.clone();
+        wrong.value += E::ONE;
+        assert!(!verify(&wrong, &proof), "n = {n}: a wrong value");
     }
 }
 
