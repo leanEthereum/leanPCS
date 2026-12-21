@@ -50,12 +50,14 @@ documents are indexed in [`docs/README.md`](docs/README.md); superseded protocol
   verified without the simulator's programmed edges, no hypothesis, `formal/SE5`; `formal/V5z` gathers the end
   theorems, `V5z.End.*`) and the recursion as it was on version 1 (π2v4 over π1-rec4: 32-byte roots, Keccak-256
   payloads, four-limb ports). Everything builds, `Evm5` and `V5z` included (2026-12-18, h3, every axiom check): `Evm5`'s
-  `Graph.lean` is the previous PCS's contract's, and the Rust test comparing it with the deployed contract's graph
-  (`graph5_lean_is_current`) runs again since 2026-12-19: `Evm5`'s `Graph.lean` is v5c's deployed contract's graph with its claims read in the previous PCS's form (`lean5.rs`, `previous_pcs`); the recursion's (`keccak_graph_lean_is_current`) stays ignored. The night added, on
+  `Graph.lean` is the previous PCS's contract's: the Rust tests comparing the checked-in graphs with the deployed
+  contracts' (`graph5_lean_is_current` in `crates/membership/evm/src/lean5.rs`, `keccak_graph_lean_is_current`) are
+  ignored. The night added, on
   the previous PCS's model, membership v5c end to end (with v5z's masks, not the deployed pruned ones), D8t's gadget
   and sponge, and π2v8's PIOP and end theorem at rows of 8, conditional on facts about the compiled circuit ("What is
   proved"). **The deployed code rests on tests**: v5c on
-  leanPCS (313 B) and π2v8 (D8t, LC-VP, constant-free, `K320`, 40-byte roots) have no end-to-end Lean theorem, and no
+  leanPCS (membership v5d, a proof frame of 386 B, 29,704 gas) and π2v10 (570 B, 41,480 gas; D8t, LC-VP,
+  constant-free, `h40` claim hashes, 40-byte roots) have no end-to-end Lean theorem, and no
   Lean-to-Rust check covers them; the differential runners cannot read leanPCS's openings; WhirBridge's version-1
   vectors are frozen (their Rust writers are removed). The superseded membership protocol's proofs stay in `formal/`
   and build. What the port leaves: [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md).
@@ -184,8 +186,9 @@ EPYC 9355P (AVX-512).
 
 **The Lean describes both lines on the previous PCS; the deployed code rests on tests.** Since 2026-12-18 both lines
 open their claims with leanPCS (160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320` payloads); since
-2026-12-19 membership is v5c (313 B of calldata, pruned masks, `T`'s masks at `r = 9`) and the recursion π2v8 (377 B,
-D8t, LC-VP, constant-free). Every theorem below but the night's (next paragraph) is about the protocols on PCS claim
+2026-12-19 membership is v5d (v5c's protocol as the PIOP of a leanPCS proof frame of 386 B, 29,704 gas; pruned masks,
+`T`'s masks at `r = 9`) and the recursion π2v10 (a proof frame of 570 B, 41,480 gas; D8t, LC-VP, constant-free, `h40` claim
+hashes). Every theorem below but the night's (next paragraph) is about the protocols on PCS claim
 version 1 (leanVM `c445e3d5`'s WHIR, 128 bits, Keccak-256 trees, 32-byte roots and `keccak256` payloads; membership
 v5z, 321 B and `r = 8`; π2v4).
 
@@ -210,7 +213,7 @@ verifier arithmetic, the Fiat–Shamir layer and openings proved, the effective 
 the deployed circuit: `rec-view-check8` at rows of 8 matches `Data8` but for the fused bit+XOR units and the
 five-limb `K320` ports). The Lean builds (`Evm5` and `V5z` included, `Evm5`'s graph the previous PCS's contract's); the Rust's
 Lean-facing outputs that depend on the PCS are leanPCS's, so their checks against `formal/` are ignored
-(`keccak_graph_lean_is_current`; membership's `graph5_lean_is_current` compares v5c's graph in the previous PCS's claim form and passes) and the differential runners cannot read leanPCS's
+(`keccak_graph_lean_is_current`, `graph5_lean_is_current`: both ignored) and the differential runners cannot read leanPCS's
 openings: no Lean-to-Rust test covers the current code; WhirBridge's version-1 vectors are frozen. leanPCS's openings
 are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Lean
 ([`docs/membership/V5Z160.md`](docs/membership/V5Z160.md) §9, [`docs/LEAN_PORT.md`](docs/LEAN_PORT.md)).
