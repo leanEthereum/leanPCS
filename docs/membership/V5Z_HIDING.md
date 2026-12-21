@@ -1,7 +1,7 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 # v5c and v5z: the revealed values are uniform
 
-## 0. v5c (deployed, 2026-12-19): one stage
+## 0. v5c (2026-12-19; deployed as v5d): one stage
 
 v5c ([`V5Z.md`](V5Z.md) §0, [`../night/mgas.md`](../night/mgas.md) §2.2) places a row's cells as `X = ũ(y)`, `Y =
 ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)` and reveals, at `s`, the three values `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1)

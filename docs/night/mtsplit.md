@@ -3,7 +3,7 @@
 # Night note `mtsplit`: can the quotient table `T` be halved?
 
 Goal (the night's brief): halve `T`, the membership proof's quotient table (`2^28` words: about three quarters of
-the prover's hashing and its memory peak), **without adding gas** (v5c: 313 B, 3 claims, 35,776 gas), keeping zero
+the prover's hashing and its memory peak), **without adding gas** (v5c then: 313 B, 3 claims, 35,776 gas; today v5d's frame, `eipfaithful.md`), keeping zero
 knowledge and about 126-bit soundness.
 
 **Result: not without adding gas or a new zero-knowledge theorem.** Section 1 shows why `T` is `2^28`, as a product
@@ -119,8 +119,8 @@ sumcheck: tens of revealed values), a symmetric gate (on bits it forces a swap, 
 
 ## 4. Kept: the `b` correction on `q`'s values (`33ba5476`)
 
-`mprov.md` listed two quotient-side memory items for this note's owner: `σ` on the coset per proof (`−256 MiB`) and
-`E_0 .. E_2` dropped (`−384 MiB`).
+`mprov.md` listed two quotient-side memory items: `σ` on the coset per proof (`−256 MiB`) and `E_0 .. E_2` dropped
+(`−384 MiB`).
 
 **`E_0 .. E_2` dropped.** The `b` correction adds `b D` to `q` (`b` making `q`'s coefficient `n'` vanish), which
 needed `D`'s coefficients (`Σ α^k E_k`, `E_0 .. E_2` kept in the index, `2n'` words each). Now `b` is found from
@@ -144,7 +144,7 @@ the denominator's three scalars. Proofs unchanged (digest `131bcb9b…`, `proofs
 
 The time is `q`'s second pass (`b D` added to the values, `D` made again from `σ` on the coset: `q` 175 → 205 ms on
 h2) less the `b` section's mixed sums (46 → 33 ms). The peak is now at `T`'s commitment (3.18 GiB), then `T`'s
-opening (2.9): `mprov.md`'s "T's first sweep in halves" is the next step down (in `crates/whir`).
+opening (2.9): `mprov.md`'s "T's first sweep in halves" was the next step down (in `crates/whir`, since removed: `nowhir.md`).
 
 **`σ` on the coset per proof: rejected (measured).** Two more columns in each half's forward transforms: `q`'s span
 `175 → 207 ms` on h2 (`+32 ms`, `1.5%`) for `256 MiB`; fusing them into the columns' transform saves nothing (the

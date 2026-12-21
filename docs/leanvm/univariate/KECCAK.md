@@ -11,13 +11,13 @@ verifies π1 ([`docs/leanvm/rec/SPEC-REC.md`](../rec/SPEC-REC.md), its gas §6).
 400):
 - the Rust verifier accepts and the three openings (leanPCS's) verify, for `KECCAK_MAIN`, `KECCAK_REC3` and `KECCAK_REC4`;
 - π1's contract (`KECCAK_MAIN`, `KECCAK_REC3`: the verifier recorded, compiled to EVM code, run on revm) equals the
-  Rust verifier word for word and accepts the real calldata, its frame declaring exactly the claims the openings prove;
-  mutated proofs are rejected. π1-rec4 has no contract (SPEC.md §14.4): its claims are checked against the Rust
+  Rust verifier word for word and, on the real calldata, returns `pcs_statement` of exactly the claims the openings
+  prove; mutated proofs give another statement. π1-rec4 has no contract (SPEC.md §14.4): its claims are checked against the Rust
   verifier's;
-- π2 (`crates/leanvm/rec`) proves the real 128- and 400-signature π1-rec4 proofs, and the recursion's contract accepts
-  them with its frame declaring its 7 claims (`tests/pi2_real.rs`, `real_end_to_end`). It rejects 21 chosen calldata
-  bytes flipped at bit 0, and every one of the 592 calldata bytes before the frame's index flipped at bits 0 and 7,
-  with the frame's attacks (`frame_and_calldata_attacks`).
+- π2 (`crates/leanvm/rec`) proves the real 128- and 400-signature π1-rec4 proofs: its contract returns `pcs_statement`
+  of the six claims the openings prove (π1's three, π2's three) and `LEANPCS_VERIFIER` accepts the proof frame
+  (`tests/pi2_real.rs`, `real_end_to_end`); every calldata byte flipped at bits 0 and 7 gives another statement
+  (SPEC-REC.md §11).
 
 **The reference workload is 128 signatures** (`leanvm_statement::shapes::reference()`, `leanvm_rec::REFERENCE`): the
 committed vector `tests/vectors/keccak128_rec4.txt`, the contract's reference setup commitment, the recursion's
@@ -74,7 +74,7 @@ signatures**. At 400 signatures `C1` is `2^28` words. At 1,000 signatures (138,2
 leanPCS commits `2^16` to `2^32` words (`tests/keccak_vm.rs`, `keccak_stacks_against_whir`, checks every stack in
 that range, at least `2^23`, the largest `2^28` at 400 signatures), so
 the PCS no longer stops π1 there, but no workload past 400 signatures has been proved. π2's circuit is the recursion's
-limit: at 400 signatures it fills 99.6% of `2^24` positions, and past it hashes fewer of π1's claims, the last dropped
+limit: at 400 signatures it fills 97.1% of `2^24` positions, and past it hashes fewer of π1's claims, the last dropped
 first (SPEC-REC.md §2.4.6).
 
 A smaller `C1`: commit `q_flock` in two commitments (one more claim), or a denser Keccak-f block that keeps a cheap

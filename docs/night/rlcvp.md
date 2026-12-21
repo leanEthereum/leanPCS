@@ -4,12 +4,16 @@
 
 Goal (`docs/night/fable-ideas.md` §1, "LC-VP"): move π2's push value from the copy argument's denominator to its
 numerator, so that `P`, `q_P`, `s`, `β` and the second claim on `Q` disappear, and gas, prover time and memory improve
-together (π2v6, `docs/night/rgas.md`, bought −5.1K gas with +20% prover time). π1 is fixed (its PIOP, format,
+together (π2v6, on branch `night-pi2v6`, bought −5.1K gas with +20% prover time). π1 is fixed (its PIOP, format,
 commitments and three claims); only π2's PIOP, prover and contract change. The circuit (`crate::circuit`, D16v) is
 untouched: the interface `pi2::circuit::Circuit` is the same, so `rd8t`'s rows of 8 plug in unchanged.
 
-Measured figures are from this branch's tests (h5 for correctness; h3 and h2 for timing, under their locks, interleaved
-with the base `night-opt` `6fbd6a5a`); "estimate" marks the rest.
+Measured figures are from this branch's tests (h5 for correctness; h3 and h2 for timing, interleaved with the base
+`night-opt` `6fbd6a5a`); "estimate" marks the rest.
+
+**Status (2026-12-21).** LC-VP is current: π2v8 (`rgas2.md`) is π2v7 with a constant-free circuit and a setup
+committing `σ` alone (so §6's `κ` was removed after all), and π2v10 (`eipfaithful.md` §7) keeps it. The gas figures
+here are of the frame-of-claims model, history; §8's frame scan was reverted (`fscan.md`).
 
 ## 0. Result
 
@@ -206,7 +210,7 @@ binds (305 pairs): the pairs' indicators are the lever there (`fable-ideas.md` �
 ## 5. Prover time and memory (measured)
 
 The pipeline (`tests/pipeline.rs`: trace of 128 signatures → π1-rec4 and its openings → π2's witness, proof and
-openings), 8 threads, one run = 3 warm passes (median), runs interleaved base / π2v7, under the hosts' bench locks. Base
+openings), 8 threads, one run = 3 warm passes (median), runs interleaved base / π2v7. Base
 = `night-opt` `6fbd6a5a`; π2v7 = `c7e094aa` (`Q`'s leading `11 N` words held). Low = the pipeline's default
 (`prover::Memory::Low`), Fast = `PIPELINE_FAST`. Phases: π1 / π1's openings / π2's witness / π2's proof / π2's openings.
 
@@ -239,7 +243,7 @@ openings: `Q` 0.27 s (one claim, where π2v5 batched two), setup 0.05, `W` 0.03.
 (5.23 GB, unchanged: π1's prover). Reaching 4 GiB needs π1's prover (Flock's witness, `rprov.md` §1.3) and about 0.6
 GB more off π2's openings (`Q`'s 1.48 GB stack, its 0.67 GB tree, the level-1 message): not attempted here.
 
-## 6. `κ`'s removal: not done (why)
+## 6. `κ`'s removal: not done here (done in π2v8, `rgas2.md`)
 
 Sending `κ(t)` costs 24 B (1,536 gas at the floor). It cannot be dropped inside the PIOP: the verifier needs `σ(t)` and
 `κ(t)` apart (`σ(t)` enters the claim on `Q`'s point through `c_h`, `κ(t)` its value), and any claim's value is a
@@ -253,7 +257,7 @@ layout.
 
 ## 7. Independent adversarial review (2026-12-19)
 
-A fresh agent, given the diff and `PI2.md` but not §3's argument, derived the soundness argument from `reduce`,
+An independent reviewer, given the diff and `PI2.md` but not §3's argument, derived the soundness argument from `reduce`,
 `prover.rs` and `circuit.rs` and found **no soundness break**. It matched §3 round by round: `ρ` at 16/|E|, `t` at
 `(4N + 1)/|E|` over `L_W L_Q`, the layout lemma, `(2N + 2J + 1)/|E|` for `α, γ` over `L_W`. It found the limb-code-3
 aliases harmless, and checked that every division is covered by the one nonzero requirement. Its own attack, run on a
@@ -281,7 +285,7 @@ binds the circuit's digest, so its rows), and π2v7's overlap with D8t was only 
 | contract code | | 9,527 B |
 | π2's soundness | | 148.20 bits (`W`'s fold of degree 7) |
 
-Prover (the pipeline, 8 threads, 3 warm passes a run, interleaved with D8t's own tip `48a79f0d` under the locks):
+Prover (the pipeline, 8 threads, 3 warm passes a run, interleaved with D8t's own tip `48a79f0d`):
 
 | | D8t | D8t + π2v7 | Δ |
 |---|---:|---:|---:|

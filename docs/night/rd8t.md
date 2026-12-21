@@ -6,6 +6,10 @@ Base: `night-opt` (`6fbd6a5a`). The idea is `docs/night/fable-ideas.md` §2 ("D8
 three claims) is unchanged; only π2's circuit (row width, Keccak-f gadget), and with it π2's verifier, prover and
 contract, change.
 
+**Status (2026-12-21).** D8t is current: π2's circuit in π2v8 and on (π2v10 today, `eipfaithful.md` §7). The gas
+figures here are of the frame-of-claims model (`pcs_gas` 5,000 + 1,000 a claim, the frame-index byte), history; §5's
+frame scan was reverted (`fscan.md`).
+
 ## 1. Step 1, the go/no-go: the count (measured)
 
 `crates/leanvm/rec/src/circuit/keccak8.rs` (D8t's Keccak-f), the units in rows of 8 (`units.rs`: Horner windows of 7
@@ -116,7 +120,7 @@ out-of-domain answers (48), the 8 fold values (192), `ξ` and `s` (48) and the f
 
 The pipeline (`tests/pipeline.rs`: trace of 128 signatures → π1-rec4 and its openings → π2's witness, proof and four
 openings), `night-opt` (`6fbd6a5a`, D16v) interleaved with D8t, each run the median of 3 warm passes,
-`LEANVM_NUM_THREADS=8`, under the hosts' benchmark locks; binaries built on h4 (AVX-512:
+`LEANVM_NUM_THREADS=8`; binaries built on h4 (AVX-512:
 `x86-64-v4 +gfni,+vpclmulqdq,…`; AVX2: `x86-64-v3 +pclmulqdq,+vpclmulqdq,+gfni,+aes`).
 
 **h3, AMD EPYC 9355P, AVX-512, `taskset -c 0-7`, 6 interleaved runs each:**
@@ -131,8 +135,8 @@ openings), `night-opt` (`6fbd6a5a`, D16v) interleaved with D8t, each run the med
 | peak RSS, warm passes | 6.83–6.85 GB | 7.30–9.29 GB (allocator; the live peak is the same) |
 
 **h2, Intel Core Ultra 7 265, AVX2 + GFNI + VPCLMULQDQ, 8 P-cores (`taskset -c 0-7`):** 6 interleaved runs each, the host
-shared with another agent's benchmark (same lock; load about 6 between runs), so π1's and the openings' times move by
-±0.1 s from run to run:
+shared with another benchmark (load about 6 between runs), so π1's and the openings' times move by ±0.1 s from run to
+run:
 
 | | D16v | D8t |
 |---|---:|---:|
@@ -197,17 +201,16 @@ Every formula has degree ≤ 2 and coefficients 1 (the witness plan's bit progra
   D → b_0, b_1, b_2` and `D` forwarded; `A_3, A_4, D → b_3, b_4`) plus a D unit, about 18 positions for 5 bits: about
   6 positions a state bit and round against D8t's 3.2 and the 3.43 that `2^24` leaves. So `N = 2^25` (about 29M of
   33.5M): π2's proof and openings and `Q`'s stack (`2^29` words) doubled, about +1.5 s on AVX-512 and +3 s on AVX2,
-  π2's memory doubled. Not built: −11% gas for that is the user's call.
+  π2's memory doubled. Not built: −11% gas at that prover cost was left as a decision.
 - **Execution** no longer matters while the floor binds by 10K: the aligned regions (fable-ideas §5) are moot.
-- **Composes with LC-VP** (`rlcvp`, π2's copy argument: `s` and one claim on `Q` fewer): its change is in the PIOP, D8t's
-  in the circuit; together `64 · (377 + 241) + 11,000 = 50,552` (estimate), the floor still binding (standard about
-  41K).
+- **Composes with LC-VP** (`rlcvp.md`, π2's copy argument: `s` and one claim on `Q` fewer): its change is in the PIOP,
+  D8t's in the circuit; together `64 · (377 + 241) + 11,000 = 50,552` (estimate; built as π2v8, measured 50,552).
 - The free room (`2^24 − 15,967,064 = 810,152` positions at 128 signatures, 553,768 at 400) could hold more
   signatures (π1-rec4 at about 600 is an estimate to count) or π1's main line (it fits now).
 
-## 5. With night-opt's frame scan (merged, `79fc9323`+)
+## 5. With night-opt's frame scan (`79fc9323`, later reverted)
 
-Both contracts find the PCS frame by a scan (no index byte). D8t with it, measured (h6, `real_end_to_end`):
+Both contracts found the PCS frame by a scan (no index byte). D8t with it, measured (h6, `real_end_to_end`):
 **400 B of calldata, 22,594 execution, 55,584 gas** at 128 signatures (standard 45,478); 400 signatures: 23,187
 execution, 55,584; `F`'s claim dropped: 664 B, 72,480. Code 10,116 B (10,398 B at 400). π2's proof bytes are
 unchanged by the merge (stream `ed55d63f…`, openings `ed0b305f…`); the code pin is `853150ff…`.

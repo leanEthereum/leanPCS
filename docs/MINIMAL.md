@@ -1,22 +1,22 @@
-<!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
-
 # The Rust as small as possible: an audit and a plan
 
-A proposal, not a change: no code was touched. It classifies every crate and every module of about 200 lines or more
-of `crates/` at `e0524670` (branch `zk-with-basic-WHIR`) as importable from leanVM, importable after a change to
-leanVM, or ours, and gives the order of work that keeps the proof bytes, the gas and the speed at every step.
+**Status (2026-12-21).** An audit of `crates/` at `e0524670` (2026-12-18), with its plan. §0 says what has been done;
+§1 to §13 are the audit as written, **history**: the tree they describe (`crates/vendor/`, our WHIR prover
+`crates/whir`, leanVM pinned at `acec1409`) is gone, and their figures and line counts are of that tree.
 
 **Marks.** *[measured]*: shown by a build, a test or a timing on h4. *[read]*: read in the code, both sides where two
 are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines of `.rs` files (code, comments, tests).
 
-## 0. Done (2026-12-18 and 19)
+## 0. Done (2026-12-18 to 20)
 
-- **`lean_pcs_prover` for every commitment and opening, `crates/whir` removed** (2026-12-19, night `nowhir`, the
-  user's decision: about 5% on AVX2's membership is acceptable for one WHIR prover): the port below
-  (`lean-pcs-prover-port2`) and the prepared deletion (`lvmsync2-nowhir`) re-applied on the main line
-  (`zk-with-basic-WHIR` `7fe83b94`: v5d, π2v10) at leanVM `10a632c8`. The same proofs (every pin, re-taken from
-  `7fe83b94` where the main line had left them stale). `crates/**/*.rs` net −10,944 lines. Interleaved against
-  `7fe83b94`, 5 runs, medians ([`night/nowhir.md`](night/nowhir.md)):
+- **leanVM `10a632c8` vendored in `crates/upstream`** (2026-12-20; branch `lean-pcs-zk-for-free`, leanVM's layout, its
+  README listing every change, leanPCS's own WHIR shape among them): `primitives`, `parallel`, `allocator`,
+  `keccak256`, `verifier`, `lean_pcs_verifier`, `lean_pcs_prover`, `fiat_shamir_prover`, `pcs`, `bench_harness`.
+  No `crates/vendor/` is left; Flock is `crates/leanvm/flock`.
+- **`lean_pcs_prover` for every commitment and opening, `crates/whir` removed** (2026-12-19, night `nowhir`,
+  [`night/nowhir.md`](night/nowhir.md); the user's decision: about 5% on AVX2's membership is acceptable for one WHIR
+  prover). The same proofs (every pin). `crates/**/*.rs` net −10,944 lines. Interleaved against `7fe83b94`
+  (`crates/whir`'s prover), 5 runs, medians:
 
   | | h2 AVX2: `crates/whir` → `lean_pcs_prover` | h3 AVX-512 |
   |---|---|---|
@@ -27,104 +27,25 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
   | pipeline, fast | 3.423 → 3.438 s (+0.4%) | 1.815 → 1.790 s (−1.4%) |
   | its max RSS | 11.07 → 9.76 GB | 11.46 → 10.57 GB |
 
-  What would win the membership's AVX2 time back: L19 below (run-shaped lanes encoded compactly in leanVM).
-- **leanVM at `10a632c8`** (2026-12-19, night `nowhir`; `lean-pcs-zk-for-free` with `233d9d4b` a row-major encode
-  that keeps only its message holds at most four cosets (L18 below) and `10a632c8` the split reads its rows by blocks,
-  long runs staying in the dense encode): every leanVM dependency bumped from `5544ac75`, no API change we meet. The
-  same proofs (every pin).
-- **leanVM at `5544ac75`** (2026-12-19, night `lvmsync2`; `lean-pcs-zk-for-free` with L13 to L17 below: `9e2be183`
-  the out-of-domain answer from the lane projection (L17), `08d4b3d8` a commitment's words apart from its prover's
-  state (L16), `ce905ee3` sparse lanes as runs of rows in each period (L15), `fce9ee83` deeper levels keep no codeword
-  past a bound (L13), `5544ac75` a commitment without a kept codeword encodes each coset in parts (L14)): every leanVM
-  dependency bumped from `10e6fd15`, no API change we meet. The same proofs (every pin).
-- **leanVM at `10e6fd15`** (2026-12-19, night `lvmsync`; `lean-pcs-zk-for-free` with lane shapes, commit options,
-  `Committed::words`, `open_claim` and shared openings): every leanVM dependency bumped from `5b22238c`; the one API
-  change we meet is `ProverState::grind`, now `Result` (a nonce below `GRIND_TRIES = 2^25`), unwrapped in
-  `whir::transcript` (our windows are at most 17 bits). The same proofs (every pin).
-- **`lean_pcs_prover` at `10e6fd15` for every commitment and opening, measured again** (2026-12-19, night `lvmsync`;
-  the port is the local branch `lvmsync-port`, commit `ba1a0263`, on top of the bump): `pcs_claim` commits by
-  `commit_leading_with` (zero lanes told as `LaneShape::Zero`, `keep_codeword` as before), opens by `open_claim`
-  (borrowed: the index, π1's `F`, π2's setup and fast-mode `Q`, whose words go back to the spare by `into_words`)
-  or `open` of an owned commitment (`W`, `T`, π1's `C1` and `C2`, π2's `W` and low-memory `Q`); the commitment holds
-  the words (π1's stacks read theirs from it). Every pin passes (h4: `proofs_are_pinned`, the real `2^22`
-  `completeness_on_membership`, the bench's digest `f3b7ec87…`, `pi2_real`, the pipeline's four prints in both
-  modes). **As fast or faster, but heavier: `crates/whir` stays.** Interleaved runs, base `rec-opt` (`3ada4189`)
-  against the port, medians (3 runs; h3's pipeline in the port's default mode 2, a duplicate run cut short):
-
-  | | h2 AVX2: base → port | h3 AVX-512: base → port |
-  |---|---|---|
-  | membership prover | 2.080 → 2.068 s (reduction 1.199 → 1.199, openings 0.864 → 0.854) | 1.074 → 1.030 s (0.600 → 0.601, 0.463 → 0.419) |
-  | membership peak | **2.39 → 4.42 GiB** | **2.38 → 4.41 GiB** |
-  | pipeline, low memory (default) | 4.060 → 3.955 s (π2 1.336 → 1.273, its openings 0.741 → 0.694) | 2.172 → 2.056 s |
-  | its max RSS | **4.01 → 4.76 GB** | **4.00 → 4.76 GB** |
-  | pipeline, fast | 3.681 → 3.601 s | 1.956 → 1.880 s |
-  | its max RSS | 11.0 → 10.3 GB | 10.8 → 10.1 GB |
-
-  Where the memory goes (h4, `examples/v5z_memory`, resident set): `T`'s opening commits its level-1 codeword whole
-  (2.25 → 3.75 GiB at that `Commit`; ours encodes its opened rows again above a size, `set_lean_ligero_bytes`), `T`'s
-  commitment encodes half its cosets at once with its 7 short-masked partner lanes dense (2.11 → 3.42 GiB; ours: a
-  part of a replica, the short lanes compact, 2.27), and `W`'s words (0.5 GiB) stay in its commitment through the
-  reduction (ours makes them again for the opening). In the pipeline, π2's `Q`: its level-1 codeword kept at its
-  opening (ours: not above 512 MiB, −0.6 GB) and its commitment not in parts (ours: 2 parts). The leanVM changes that
-  would close these gaps, each small:
-  - **L13, deeper codewords not kept above a size**: `ligero_commit_ext` with `Keep::Nothing` when the codeword
-    exceeds a bound (a `set_low_memory`-like switch or an option of the opening), `LigeroWitness` keeping its message
-    `poly` (`2^mu` elements, 96 MiB for `T`) and its `open` rebuilding the queried rows from it, as L0's `rows` does.
-  - **L14, the commitment's encode in parts**: `CommitOptions { parts }`, without a kept codeword each coset's first
-    sweep run `parts` times over a `1/parts` buffer (ours: `encode_two_sweep_compact_in_parts`).
-  - **L15, run-shaped sparse lanes**: `LaneShape::Sparse` with a run, zero but at rows `r` with
-    `r mod 2^log_period < len` (`T`'s short-masked lanes: a run of `mask_run` words at each quarter's start), split off
-    as the one-word shapes are (ours: `AdditiveNttF64::compact_lanes`).
-  - **L16, words apart from the oracle**: `Committed::into_parts() -> (oracle, Vec<F64>)` and an opening of the oracle
-    with the words given again (owned or borrowed), so that `W`'s words leave memory through the reduction, and a
-    caller that keeps its words (π2's setup, π1's stacks) need not move them in.
-  - **L17 (time)**: the commitment's out-of-domain answer from the lanes' projection on its point (one pass), kept in
-    `ood_projection`, instead of `mle_eval_par` at the commitment and the projection again at the first opening.
-- **leanVM at `5b22238c`** (2026-12-19; `lean-pcs-zk-for-free` with `main`'s one prover tree, L1 to L5 and
-  `open_many`): `primitives`, `parallel`, `fiat_shamir_prover` from `crates/prover/*`, no Cargo renames; `whir`'s
-  local SHAKE256-320 sponge (`src/sponge.rs`, about 680 lines) replaced by `keccak256`'s batched SHAKE256 from a state
-  (L2), the `F192` and `verifier::E` conversions and `lean_pcs_verifier`'s elements' bytes used (L4); `Chunks` (L3)
-  has no local copy to replace. The same proofs; h3, medians of five interleaved runs: membership 1.033 → 1.038 s,
-  pipeline 2.280 → 2.289 s, the same peaks (4.34 GiB, 15.8 GB). `LEANVM_NUM_THREADS` is read by
-  `pcs_claim::threads_from_env` (leanVM's pool sizes itself from the allowed cores).
-- **`lean_pcs_prover` for every commitment and opening, measured** (2026-12-19, commit "pcs_claim on
-  lean_pcs_prover"): the same proofs (every pin), but slower and heavier, so `crates/whir` stays. h3 (8 cores of an
-  EPYC 9355P), medians of five interleaved runs, ours → `lean_pcs_prover`:
-
-  | | ours (`crates/whir`) | `lean_pcs_prover` | with its global low-memory switch and `Q` moved in |
-  |---|---:|---:|---:|
-  | membership | 1.042 s (reduction 0.554, openings 0.475), 4.34 GiB | 1.131 s (0.733, 0.387), 10.01 GiB | 1.140 s, 7.23 GiB |
-  | pipeline | 2.291 s (π2 0.714 + openings 0.534), 15.79 GB | 2.485 s (0.844 + 0.581), 20.04 GB | 2.452 s, 18.02 GB |
-  | membership on h2 (AVX2) | 2.272 s, 4.34 GiB | 2.098 s, 10.02 GiB | 2.175 s, 7.24 GiB |
-
-  The gaps: `T`'s commitment +0.15 s, its 36 sparse partner lanes encoded densely (the same without a kept codeword:
-  L8); `W`'s and `T`'s codewords kept (1 and 4 GiB) where ours keeps none, which the openings repay (−0.09 s) but the
-  memory does not, and `W`'s words held through the proof (0.5 GiB) where ours makes them again; π2's `Q` copied for
-  the prover's reads after its commitment (2.1 GB, no `Committed::words`), its four zero slots encoded, its two
-  openings two passes. With L8, a per-commitment choice of the kept codeword and `Committed::words`, the import
-  would be measured again.
-
+  What would win the membership's AVX2 time back: **L19**, run-shaped lanes encoded compactly in leanVM (about 0.07
+  s, [`night/nowhir.md`](night/nowhir.md)).
+- **The leanVM changes that made it possible**, made on `lean-pcs-zk-for-free` (2026-12-19), each bump keeping every
+  proof: at `5b22238c`, `main`'s one prover tree with L1 to L5 and `open_many` (our local SHAKE256-320 sponge replaced
+  by `keccak256`'s, L2; the elements' conversions, L4); at `10e6fd15`, lane shapes, commit options,
+  `Committed::words`, `open_claim` and shared openings; at `5544ac75`, L13 to L17 (deeper codewords not kept above a
+  size; a commitment's encode in parts; run-shaped sparse lanes; a commitment's words apart from its oracle; the
+  out-of-domain answer from the lanes' projection); at `10a632c8`, L18 (a row-major encode holding at most four
+  cosets) and the split reading its rows by blocks. Before L13 to L18 the port was as fast but heavier (membership
+  peak 2.39 → 4.42 GiB on h2), so `crates/whir` stayed until `nowhir`.
 - **Pins** (§10, step 0): the real `2^22` membership proof and its index commitment
   (`v5z::tests::completeness_on_membership`, ignored), π2's proof, contract bytecode and gas at 128 signatures
   (`pi2_real::real_end_to_end`), beside `REFERENCE_PRINTS`, the vectors and `v5z_bytecode_is_pinned`.
-- **The base crates are leanVM's** (§3.1, §5 step 2, without L2 to L4): `primitives`, `parallel` and `allocator`
-  are `7ded2a60`'s `experimental_primitives`, `experimental_parallel` and `allocator`, `keccak256` through
-  `primitives::hash`. The call sites are ported (`uninit_vec`'s `MaybeUninit`, `Stream`, `map_reduce_chunks_mut`,
-  `StdRng` in the tests); what leanVM lacks is local: the batched SHAKE256-320 from a state (`whir/src/sponge.rs`,
-  about 680 lines with its backends and tests; L2 would remove it) and the transforms' affine dispatch
-  (`quotient::ntt`, about 45 lines; L7). The WHIR and π1 folds' affine dispatches are dropped: no measurable effect.
-  The same proofs; h3: membership 1.035 → 1.030 s, pipeline 2.293 → 2.277 s; h2 (AVX2): membership 2.576 → 2.297 s.
-- **No `vendor/`** (§9): `crates/whir` (package `whir`, the former `pcs`), `crates/leanvm/flock`.
-- **Deletions** (§10, step 1, partly): the unused dependencies (`whir` in `quotient`, `leanvm_univariate`,
-  `leanvm_rec`; `serde`, `bincode`, `tikv-jemallocator`, `tracing-forest`), `whir`'s `Low::Table` (built only by
-  tests). Not done: Flock's skip-6 code (D2), `whir_config`'s test-only parts (the tests' small configurations need
-  them), the dead and test-only items of §3.5 to §3.7.
+- **Deletions** (§10, step 1, partly): the unused dependencies (`serde`, `bincode`, `tikv-jemallocator`,
+  `tracing-forest`). Not done: Flock's skip-6 code (D2), the dead and test-only items of §3.5 to §3.7.
 
 ## 1. Summary
 
-§1 to §13 describe the tree at `e0524670` (the vendored crates, leanVM pinned at `acec1409`); §0 is the current state.
-
-- **Today: 68,335 lines** in 13 crates: 52,634 of code, of which 16,304 are tests, benches and examples; 11,329 of
+- **At `e0524670`: 68,335 lines** in 13 crates: 52,634 of code, of which 16,304 are tests, benches and examples; 11,329 of
   comments. 23.9K of it is under `crates/vendor/`.
 - **leanVM has moved under us.** Its `main` (`029b584a`) has one prover tree, `crates/prover/*`, since
   `1dc254984e` "one prover (#1210)" (2026-12-16): the stable tree is deleted. The branch we import from

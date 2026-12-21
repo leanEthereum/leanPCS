@@ -11,18 +11,17 @@ are in [`docs/PERF_PROVER.md`](../../PERF_PROVER.md).
 
 ## Status
 
-On real executions (32, 128 and 400 signatures) and every variant: the Rust verifier accepts; the three WHIR openings
-verify; the contract (`KECCAK_MAIN`, `KECCAK_REC3`) accepts the real calldata, word for word with the Rust verifier,
-with the frame declaring exactly the claims the openings prove, and rejects a flipped byte and a claim left
-undeclared; five stream mutations are rejected by the Rust verifier (`tests/prove_real.rs`).
+On real executions (32, 128 and 400 signatures) and every variant: the Rust verifier accepts; the three leanPCS
+openings verify; the contract (`KECCAK_MAIN`, `KECCAK_REC3`), word for word with the Rust verifier, returns on the real
+calldata `pcs_statement` of exactly the claims the openings prove, and another statement on a flipped byte or with a
+claim left out; five stream mutations are rejected by the Rust verifier (`tests/prove_real.rs`).
 
 **Rust→EVM test vectors.** `tests/vectors/` holds five real proofs ([`KECCAK.md`](KECCAK.md), "Vectors"). Each holds
-the calldata, the claims the contract checks declared, the committed roots, the verdict and the gas, straight and
-deployed. `tests/evm_vectors.rs` replays them with no prover and no trace, the contract binding the vector's own `F`
-(its third claim's root): both builds accept at the recorded gas, check exactly the recorded claims declared, and
-revert on 17 mutations each (a row count, `C1`'s root, `C1`'s out-of-domain answer, two scalars, a batching round, the
-last byte or the public input flipped; each claim left undeclared; each declared value and each declared
-out-of-domain answer flipped). The π1-rec4 vectors, which have no contract, are replayed through the Rust verifier:
+the calldata, the claims, the committed roots, the verdict and the gas. `tests/evm_vectors.rs` replays them with no
+prover and no trace, the contract binding the vector's own `F` (its third claim's root): it returns, at the recorded
+gas, `pcs_statement` of exactly the recorded claims, and another statement (or reverts) on 8 mutations (a row count,
+`C1`'s root, `C1`'s out-of-domain answer, two scalars, a batching round, the last byte or the public input flipped);
+the statement of the claims with one left out or a value flipped differs. The π1-rec4 vectors, which have no contract, are replayed through the Rust verifier:
 it gives the recorded claims, and 9 flipped bytes change them. `tests/lean_keccak_vectors.rs` turns the real proofs and
 solved sample streams into the Lean transcription's differential vectors.
 
@@ -67,7 +66,7 @@ solved sample streams into the Lean transcription's differential vectors.
 
    - `proves_and_verifies_keccak` (`KECCAK_MAIN`), `proves_and_verifies_keccak_rec3` (`KECCAK_REC3`) and
      `proves_and_verifies_keccak_rec4` (`KECCAK_REC4`): the proof, the quotients' degrees, every combined claim against
-     its stack, the Rust verifier, the WHIR openings, the contract on the real calldata (word-for-word parity with the
+     its stack, the Rust verifier, the openings, the contract on the real calldata (word-for-word parity with the
      Rust verifier; π1-rec4 has none, its Rust verifier's claims are the openings'), each claim against the one its
      opening proves, and the mutations. With `WRITE_VECTORS=<dir>` each writes its test vector (`VECTOR_FILE` names
      it).
@@ -85,12 +84,12 @@ solved sample streams into the Lean transcription's differential vectors.
 1. **`C1` and the setup** (`columns.rs`, `stack.rs`, `setup.rs`): every column through the inverse additive NTT to
    its novel coefficients (`crates/membership/quotient/src/ntt.rs`, vectorized), then by subset sums to basis `B`
    straight into the stack; the counter inverses `z_T = 1/Π c_j` on every row; `q_flock` as values, from the Flock
-   witness. The setup `F`: the bytecode's 16 tuple slots interleaved and the memory's addresses. Then leanVM's WHIR
-   commits of both. The prover checks that the contract's `F` root is the one it commits (`setup::shape_roots`).
+   witness. The setup `F`: the bytecode's 16 tuple slots interleaved and the memory's addresses. Then leanPCS commits
+   both (`lean_pcs_prover`). The prover checks that the contract's `F` root is the one it commits (`setup::shape_roots`).
    `Config::low_memory` commits `C1` without keeping its codeword (twice its stack), so that its opening re-encodes the
    rows its queries open: the same proof, a lower peak.
 2. **The seed** is `keccak(name ‖ contract_iv(shape, variant, program IV, roots) ‖ public input)` (`SPEC.md` §13,
-   F2). The stream starts with the six row counts, then `C1`'s commitment: its root's 32 bytes as they are (`KeccakWriter::send_root`),
+   F2). The stream starts with the six row counts, then `C1`'s commitment: its root's 40 bytes as they are (`KeccakWriter::send_root`),
    then its out-of-domain answer, which binds the root to one polynomial before any challenge.
 3. **The challenges** `α, β, γ`; with π1-rec3 and π1-rec4 `α = (c, c², c⁴, c⁸)`, squared in `E` as the verifier
    squares it; with π1-rec4 drawn wide, as the verifier draws them (`SPEC.md` §14.4).
@@ -136,8 +135,8 @@ solved sample streams into the Lean transcription's differential vectors.
      every quotient's degree is checked below the verifier's count.
    - `C1`'s polynomials are freed after the quotients, before `C2`'s commitment.
 7. **`C2`**: the heap and every quotient's chunks (`Q = Q_0 + w_{e_0}(Q_1 + w_{e_1} Q_2)`, slices of the novel
-   coefficients since `X_{2^e + k} = w_e X_k`), put in basis `B` limb by limb in place in the stack; leanVM's WHIR
-   commit, its root and out-of-domain answer sent; then **`t`** and the values at `t`, in the verifier's order.
+   coefficients since `X_{2^e + k} = w_e X_k`), put in basis `B` limb by limb in place in the stack; leanPCS's
+   commitment, its root and out-of-domain answer sent; then **`t`** and the values at `t`, in the verifier's order.
 8. **`ρ`, and the combined claims**: the verifier's own `reduce_combined` on the stream so far (a `KeccakChannel`
    collecting its checks; it reads nothing after `ρ`), the ring switch's weight written as its 64 twisted terms
    (`verifier::expand_ring`). The verifier's checks on the stream so far are required to hold. Then each claim's
@@ -153,8 +152,8 @@ solved sample streams into the Lean transcription's differential vectors.
 10. **The openings** (`opening.rs`, over `crates/pcs_claim`): one PCS claim per commitment, the EIP draft's: the
     stack in its `vars` variables (its leading lanes committed, the commitment the whole stack's), its root and
     out-of-domain answer (sent after the root, §4 of SPEC.md), the batch's point and the value; one opening of
-    leanPCS (by `lean_pcs_prover`, leanVM `10a632c8`'s, at rate `1/2` with leanPCS's tables; by this repository's
-    `whir`, derived from `c445e3d5`'s prover, until 2026-12-19), its
+    leanPCS (by `lean_pcs_prover`, leanVM `10a632c8`'s, vendored in `crates/upstream`, at rate `1/2` with leanPCS's
+    tables), its
     transcript seeded by `SHAKE256-320(PCS_claim)`, proving the claim and the out-of-domain answer at one random
     combination, its level-0 rows the whole stack's leaves (`pcs_claim::lean_pcs::open`).
 
@@ -206,7 +205,7 @@ per-phase times, on 8 threads of an AMD EPYC 9355P and against leanVM `9d50c92a3
 
 ## The stacks' unused words
 
-WHIR commits a stack's whole lanes that carry data; the words past the columns' blocks inside them are the
+leanPCS commits a stack's whole lanes that carry data; the words past the columns' blocks inside them are the
 prover's. The verifier relies on nothing there: `unused_words_are_not_relied_on` fills them with pseudo-random words
 (`Stack::fill_unused`, `Config::garbage`), and the proof is accepted by the verifier and the contract that bind the
 resulting `F` root (garbage in the setup's unused words makes another `F`).
