@@ -141,6 +141,16 @@ theorem mem_of_forwardLookup : ∀ {E : Edges} {x y : KeccakState}, forwardLooku
     · cases h; subst hax; exact List.mem_cons_self ..
     · exact List.mem_cons_of_mem _ (mem_of_forwardLookup h)
 
+/-- Support of a doubly mapped computation, generic in the computation (so that the kernel never sees the game). -/
+theorem support_map_map_pair {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m] {α β γ : Type}
+    {X : m α} {f : α → β} {g : β → γ} {q : γ}
+    (hq : q ∈ support (g <$> (f <$> X))) : ∃ y, g (f y) = q := by
+  rw [support_map] at hq
+  obtain ⟨b, hb, rfl⟩ := hq
+  rw [support_map] at hb
+  obtain ⟨y, -, rfl⟩ := hb
+  exact ⟨y, rfl⟩
+
 /-- What one call of the permutation does to the edges. -/
 theorem supp_edgePerm (x : KeccakState) (s : Edges × A) (q : KeccakState × (Edges × A))
     (hq : q ∈ support ((edgePerm x).run s)) :
@@ -154,7 +164,7 @@ theorem supp_edgePerm (x : KeccakState) (s : Edges × A) (q : KeccakState × (Ed
     subst hq
     exact ⟨fun e he ↦ he, fun e he ↦ Or.inl he⟩
   | none =>
-    rw [lazy_run_none hx, Functor.map_map, support_map] at hq
+    simp only [lazy_run_none hx, Functor.map_map, support_map, Set.mem_image] at hq
     obtain ⟨y, -, rfl⟩ := hq
     refine ⟨fun e he ↦ List.mem_cons_of_mem _ he, fun e he ↦ ?_⟩
     rcases List.mem_cons.1 he with rfl | he

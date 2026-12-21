@@ -301,6 +301,7 @@ def CoinPrefixSplit : Prop :=
   ∀ (F : KeccakState → KeccakState) (n : ℕ) (t : Array K) (point : List E) (dg : Array Digest),
     coinPrefix (m := Id) F n t point dg = coinTail F n nonceFuel (coinPre F n t point dg)
 
+set_option maxHeartbeats 4000000 in
 /-- **`CoinsUnfold`**, given level 0's shape. -/
 theorem coinsUnfold (L : Layout) (nq : ℕ) (h6 : 6 ≤ L.n) (hlad : LadderShape L.n) (hsplit : CoinPrefixSplit) :
     CoinsUnfold L nq := by
