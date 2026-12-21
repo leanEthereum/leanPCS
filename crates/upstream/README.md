@@ -59,3 +59,6 @@ upstream is listed below.
   `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments and claims unchanged). It makes the
   membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s, modelled) for about 2% more Keccak-f
   to verify the openings in leanVM.
+- **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
+  cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
+  about 104 GB) proves, verifies, and rejects a wrong value.
