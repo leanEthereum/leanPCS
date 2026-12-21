@@ -216,17 +216,18 @@ theorem cut_supp {α : Type} (X : OracleComp MultiSpec α) :
       have hK' : QueryCostAtMost (k u) reqCost K := (hK.2 u).mono (Nat.sub_le _ _)
       exact ih u m Q K hQ' hK' c hu r k' hck
     · rw [cut_inr] at hc
-      split at hc
-      · rename_i hrel
+      by_cases hrel : Relation r₀.1 r₀.2
+      · rw [if_pos hrel] at hc
         rcases m with _ | m
         · simp only [support_pure, Set.mem_singleton_iff] at hc
           subst hc
           cases hck
           exact ⟨hrel, fun p ↦ ⟨(hQ.2 p).mono (Nat.sub_le _ _), (hK.2 p).mono (Nat.sub_le _ _)⟩⟩
-        · rw [mem_support_bind_iff] at hc
+        · simp only [support_bind, Set.mem_iUnion, exists_prop] at hc
           obtain ⟨p, -, hp⟩ := hc
           exact ih p m Q K ((hQ.2 p).mono (Nat.sub_le _ _)) ((hK.2 p).mono (Nat.sub_le _ _)) c hp r k' hck
-      · exact ih none m Q K ((hQ.2 none).mono (Nat.sub_le _ _)) ((hK.2 none).mono (Nat.sub_le _ _)) c hc r k' hck
+      · rw [if_neg hrel] at hc
+        exact ih none m Q K ((hQ.2 none).mono (Nat.sub_le _ _)) ((hK.2 none).mono (Nat.sub_le _ _)) c hc r k' hck
 
 theorem qca_cut_step {β : Type} {C m Q : ℕ} (X : OracleComp RandomPermutationOracles (Option Proof5))
     (hX : QueryCostAtMost X permutationCallCost C) (f : Option Proof5 → OracleComp RandomPermutationOracles β)
