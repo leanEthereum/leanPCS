@@ -1,5 +1,5 @@
 // Part of this repository (from the adversarial review of D8t, `docs/night/rd8t.md`). The evaluator is
-// `tests/circuit_audit.rs`'s (`Audit`), with several forced pushes. MIT OR Apache-2.0; see AGENTS.md.
+// `tests/support`'s (`Audit`), with several forced pushes. MIT OR Apache-2.0; see AGENTS.md.
 //! Attacks on D8t's Keccak-f gadget (`circuit::keccak8`, rows of 8) and on π2's PIOP in rows of 8 (`r = 3`), on a
 //! small circuit built with the compiler's own units: a one-block Keccak-256 whose digest is the statement's port, a
 //! two-block sponge read on 13 lanes (three planes of its last round made, the other D values in `keccak8/d` rows,
@@ -52,200 +52,12 @@ use leanvm_statement::transcript::{Checks, keccak256, keccak256_rate};
 use pcs_claim::lean_pcs::verify_claim;
 use primitives::field::F192;
 
-const FREE: u32 = u32::MAX;
-const HOLE: u32 = u32::MAX - 1;
+mod support;
+
+use support::{Audit, Force, deep, xorshift};
+
+/// D8t's rows.
 const W: usize = 8;
-
-/// A forced push: the formula's plus a difference, or a word.
-#[derive(Clone, Copy)]
-enum Force {
-    Add(K),
-    Set(K),
-}
-
-/// `tests/circuit_audit.rs`'s evaluator: the circuit from its description alone.
-struct Audit<'a> {
-    c: &'a Circuit,
-    row_regions: Vec<u16>,
-    kappa: Vec<K>,
-    /// Per position: the expression slot whose push it holds, FREE (a forward-only cycle) or HOLE.
-    origin: Vec<u32>,
-    /// Per position: 0 not an expression slot, 1 an ordinary one, 2 a bit (`c^2` of itself), 3 another self-reference.
-    kind: Vec<u8>,
-    order: Vec<u32>,
-}
-
-impl<'a> Audit<'a> {
-    fn formula(&self, i: usize) -> &Formula {
-        self.c.formula(&self.row_regions, i)
-    }
-
-    fn region(&self, p: usize) -> &str {
-        match self.row_regions[p / W] {
-            u16::MAX => "(none)",
-            r => &self.c.regions[r as usize].name,
-        }
-    }
-
-    fn new(c: &'a Circuit) -> Self {
-        c.check_shape().expect("the shape");
-        assert_eq!(c.width(), W);
-        let n = c.n();
-        let row_regions = c.row_regions();
-        let kappa = c.kappa_column();
-        let mut pred = vec![u32::MAX; n];
-        for (i, &s) in c.sigma.iter().enumerate() {
-            if (s as usize) < n {
-                assert_eq!(pred[s as usize], u32::MAX, "sigma injective");
-                pred[s as usize] = i as u32;
-            }
-        }
-        let is_forward = |i: usize| matches!(c.formula(&row_regions, i), Formula::Forward);
-        let mut origin = vec![FREE; n];
-        for q in 0..n {
-            let mut j = pred[q];
-            if j == u32::MAX {
-                assert!(matches!(c.formula(&row_regions, q), Formula::Port(_)), "only a hole has no push into it");
-                origin[q] = HOLE;
-                continue;
-            }
-            let mut free = false;
-            while is_forward(j as usize) {
-                if j as usize == q {
-                    free = true;
-                    break;
-                }
-                j = pred[j as usize];
-            }
-            origin[q] = if free { FREE } else { j };
-        }
-        let mut kind = vec![0u8; n];
-        for p in 0..n {
-            let Formula::Expr(poly) = c.formula(&row_regions, p) else { continue };
-            let row = p & !(W - 1);
-            let selfref = poly.reads().any(|cell| origin[row + cell as usize] == p as u32);
-            kind[p] = if !selfref {
-                1
-            } else if poly.linear.is_empty()
-                && poly.quadratic == vec![((p - row) as u8, (p - row) as u8, K(1))]
-                && kappa[p] == K(0)
-            {
-                2
-            } else {
-                3
-            };
-        }
-        let mut a = Self { c, row_regions, kappa, origin, kind, order: Vec::new() };
-        a.sort();
-        a
-    }
-
-    fn sort(&mut self) {
-        let n = self.c.n();
-        let mut state = vec![0u8; n];
-        let mut order = Vec::new();
-        let mut stack: Vec<(u32, u8)> = Vec::new();
-        for p0 in 0..n {
-            if self.kind[p0] != 1 || state[p0] != 0 {
-                continue;
-            }
-            state[p0] = 1;
-            stack.push((p0 as u32, 0));
-            while let Some(&(p, k)) = stack.last() {
-                let p = p as usize;
-                let Formula::Expr(poly) = self.formula(p) else { unreachable!() };
-                let reads: Vec<u8> = poly.reads().collect();
-                let row = p & !(W - 1);
-                let mut pushed = false;
-                let mut k = k as usize;
-                while k < reads.len() {
-                    let o = self.origin[row + reads[k] as usize];
-                    k += 1;
-                    if o == FREE || o == HOLE || self.kind[o as usize] != 1 {
-                        continue;
-                    }
-                    let o = o as usize;
-                    match state[o] {
-                        0 => {
-                            stack.last_mut().expect("a frame").1 = k as u8;
-                            state[o] = 1;
-                            stack.push((o as u32, 0));
-                            pushed = true;
-                            break;
-                        }
-                        1 => panic!("a cycle of expression slots through {o} and {p}"),
-                        _ => {}
-                    }
-                }
-                if !pushed {
-                    state[p] = 2;
-                    order.push(p as u32);
-                    stack.pop();
-                }
-            }
-        }
-        self.order = order;
-    }
-
-    /// The witness recomputed from `given` (its words at the bits, the other self-references, the free cycles and the
-    /// holes), the pushes of the `forced` slots replaced.
-    fn evaluate(&self, given: &[K], forced: &HashMap<usize, Force>) -> Vec<K> {
-        let n = self.c.n();
-        let mut push = vec![K(0); n];
-        let value_of = |push: &[K], q: usize| -> K {
-            match self.origin[q] {
-                FREE | HOLE => given[q],
-                o => match self.kind[o as usize] {
-                    1 => push[o as usize],
-                    _ => given[o as usize],
-                },
-            }
-        };
-        let mut cells = vec![K(0); W];
-        for &p in &self.order {
-            let p = p as usize;
-            let Formula::Expr(poly) = self.formula(p) else { unreachable!() };
-            let row = p & !(W - 1);
-            for cell in poly.reads() {
-                cells[cell as usize] = value_of(&push, row + cell as usize);
-            }
-            push[p] = match forced.get(&p) {
-                None => poly.eval(&cells) + self.kappa[p],
-                Some(Force::Add(d)) => poly.eval(&cells) + self.kappa[p] + *d,
-                Some(Force::Set(v)) => *v,
-            };
-        }
-        (0..n).map(|q| value_of(&push, q)).collect()
-    }
-}
-
-/// The public inputs a witness's ports hold.
-fn public_of(c: &Circuit, w: &[K], like: &PublicInputs) -> PublicInputs {
-    let row_regions = c.row_regions();
-    let mut public = like.clone();
-    for port in &c.ports {
-        let Formula::Port(cells) = c.formula(&row_regions, port.position as usize) else { unreachable!() };
-        let row = port.position as usize & !(W - 1);
-        let limbs: Vec<u64> = cells.iter().map(|&cell| w[row + cell as usize].0).collect();
-        match port.source {
-            Source::Statement => {
-                for (l, x) in limbs.iter().enumerate() {
-                    public.statement[8 * l..8 * l + 8].copy_from_slice(&x.to_be_bytes());
-                }
-            }
-            Source::Element(i) => public.elements[i as usize] = E::new(limbs[0], limbs[1], limbs[2]),
-            other => panic!("no {other:?} port here"),
-        }
-    }
-    public
-}
-
-fn xorshift(seed: &mut u64) -> u64 {
-    *seed ^= *seed << 13;
-    *seed ^= *seed >> 7;
-    *seed ^= *seed << 17;
-    *seed
-}
 
 const LEN_A: usize = 100;
 const LEN_B: usize = 200;
@@ -414,7 +226,7 @@ impl Fixture {
         }
         let w = a.evaluate(honest, &map);
         assert!(w != *honest, "{label}: the cheat changes the witness");
-        let public = public_of(self.c(), &w, &self.built.public);
+        let public = a.public_of(&w, &self.built.public);
         match self.c().check(&w, &public) {
             Err(Failure::Push { position, .. }) => {
                 assert!(map.contains_key(&(position as usize)), "{label}: rejected at {position}, not a forced slot")
@@ -440,10 +252,6 @@ fn messages(seed: &mut u64) -> (Vec<u8>, Vec<u8>) {
     (a, b)
 }
 
-fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    std::thread::Builder::new().stack_size(1 << 30).spawn(f).expect("a thread").join().expect("no panic")
-}
-
 #[test]
 fn d8t_attacks() {
     deep(attacks);
@@ -465,8 +273,8 @@ fn attacks() {
     // The honest witness: the ports are Keccak-256's and the sponge's (the reference), the evaluator reproduces it,
     // π2's proof of it leaves three true claims and its openings verify.
     assert_eq!(c.check(&honest, &fx.built.public), Ok(()));
-    assert_eq!(public_of(c, &honest, &fx.built.public), fx.built.public);
     let a = Audit::new(c);
+    assert_eq!(a.public_of(&honest, &fx.built.public), fx.built.public);
     assert!(a.evaluate(&honest, &HashMap::new()) == honest, "the witness is the formulas' on its bits");
     let (statement, values) = adapt::public_values(&fx.built.public);
     let witness = adapt::witness(&honest);
@@ -678,7 +486,7 @@ fn attacks() {
         let mut given = honest.clone();
         given[q] = K(2);
         let w = a.evaluate(&given, &HashMap::new());
-        let public = public_of(c, &w, &fx.built.public);
+        let public = a.public_of(&w, &fx.built.public);
         match c.check(&w, &public) {
             Err(Failure::Push { position, .. }) => assert_eq!(a.origin[position as usize], q as u32),
             other => panic!("a non-bit at {q} ({region}): {other:?}"),
@@ -721,7 +529,7 @@ fn attacks() {
         let w = a.evaluate(&given, &HashMap::new());
         let public = reference(&ma, &mb);
         assert_eq!(c.check(&w, &public), Ok(()), "trial {trial}: the recomputed witness holds with the reference's ports");
-        assert_eq!(public_of(c, &w, &public), public);
+        assert_eq!(a.public_of(&w, &public), public);
         if trial == 2 {
             assert_eq!(fx.piop.claims(&w, &public), [true; 3]);
             // … and not with the first messages' public inputs.
@@ -886,7 +694,7 @@ fn v8_constant_free() {
     c2.check_shape().expect("σ' is a wiring of the same shape");
     let a2 = Audit::new(&c2);
     let w2 = a2.evaluate(&honest, &HashMap::new());
-    let public2 = public_of(&c2, &w2, &fx.built.public);
+    let public2 = a2.public_of(&w2, &fx.built.public);
     assert_eq!(c2.check(&w2, &public2), Ok(()), "a witness of σ'");
     assert_eq!(w2[cell7], K(0));
     assert!(public2 != fx.built.public, "the digest moved");
@@ -1060,8 +868,9 @@ fn v8_setup_constants() {
     assert_eq!(piop3.setup.ood(), p.setup.ood());
     assert_ne!(piop3.circuit.digest(), p.circuit.digest(), "the circuit's digest binds κ");
     assert_ne!(piop3.iv, p.iv, "and so does the IV");
-    let w3 = Audit::new(&c3).evaluate(&honest, &HashMap::new());
-    let public3 = public_of(&c3, &w3, &fx.built.public);
+    let a3 = Audit::new(&c3);
+    let w3 = a3.evaluate(&honest, &HashMap::new());
+    let public3 = a3.public_of(&w3, &fx.built.public);
     assert_eq!(c3.check(&w3, &public3), Ok(()), "a witness of κ'");
     assert!(c.check(&w3, &public3).is_err() && c.check(&w3, &fx.built.public).is_err());
     let (statement3, values3) = adapt::public_values(&public3);

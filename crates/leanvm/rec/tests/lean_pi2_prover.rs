@@ -12,6 +12,10 @@
 //!
 //! `PI2_PROVER_OUT=$PWD/pi2_prover.txt cargo test --release -p leanvm_rec --test lean_pi2_prover -- --ignored --nocapture`
 
+mod support;
+
+use support::hex;
+
 use std::fmt::Write as _;
 
 use leanvm_rec::circuit::spec::{self, Formula, Source};
@@ -39,10 +43,6 @@ fn padded_example(log_n: u8) -> (spec::Circuit, spec::Witness, spec::PublicInput
     c.log_n = log_n;
     w.resize(n, leanvm_statement::field::K(0));
     (c, w, public)
-}
-
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
 fn vector(log_n: u8, variant: bool, out: &mut String) {

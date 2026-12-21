@@ -28,6 +28,10 @@
 
 #![allow(clippy::needless_range_loop)]
 
+mod support;
+
+use support::xorshift;
+
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
@@ -47,13 +51,6 @@ use leanvm_statement::transcript::keccak_seed;
 use leanvm_univariate::contract::{NAME, Recorded, expected_claims, record_verifier_with, rust_verifier_with};
 use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F64;
-
-fn xorshift(seed: &mut u64) -> u64 {
-    *seed ^= *seed << 13;
-    *seed ^= *seed >> 7;
-    *seed ^= *seed << 17;
-    *seed
-}
 
 /// The graph's and the Rust verifier's zero checks and claims on `(public, stream)`, asserted equal: the zero checks'
 /// values (in order) and the encoded claims.

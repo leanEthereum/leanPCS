@@ -23,275 +23,21 @@
 mod vectors;
 
 use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2};
-use leanvm_rec::circuit::spec::{Circuit, Failure, Formula, PublicInputs, Source};
+use leanvm_rec::circuit::spec::{Failure, Formula, Source};
 use leanvm_rec::eval::evaluate;
 use leanvm_statement::field::K;
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::keccak_seed;
 use leanvm_univariate::contract::{NAME, Recorded, record_verifier_with};
 
-const FREE: u32 = u32::MAX;
-const HOLE: u32 = u32::MAX - 1;
+mod support;
 
-struct Audit<'a> {
-    c: &'a Circuit,
-    w: usize,
-    row_regions: Vec<u16>,
-    kappa: Vec<K>,
-    /// Per position: the expression slot whose push it holds, FREE (a forward-only cycle) or HOLE.
-    origin: Vec<u32>,
-    /// Per position: 0 not an expression slot, 1 an ordinary one, 2 a bit (`c^2` of itself), 3 another self-reference.
-    kind: Vec<u8>,
-    /// The ordinary expression slots, operands first.
-    order: Vec<u32>,
-}
+use std::collections::HashMap;
 
-impl<'a> Audit<'a> {
-    fn formula(&self, i: usize) -> &Formula {
-        self.c.formula(&self.row_regions, i)
-    }
-
-    fn new(c: &'a Circuit) -> Self {
-        c.check_shape().expect("the shape");
-        let (n, w) = (c.n(), c.width());
-        let row_regions = c.row_regions();
-        let kappa = c.kappa_column();
-        let mut pred = vec![u32::MAX; n];
-        for (i, &s) in c.sigma.iter().enumerate() {
-            if (s as usize) < n {
-                assert_eq!(pred[s as usize], u32::MAX, "sigma injective");
-                pred[s as usize] = i as u32;
-            }
-        }
-        let is_forward = |i: usize| matches!(c.formula(&row_regions, i), Formula::Forward);
-        let mut origin = vec![FREE; n];
-        for q in 0..n {
-            let mut j = pred[q];
-            if j == u32::MAX {
-                assert!(matches!(c.formula(&row_regions, q), Formula::Port(_)), "only a hole has no push into it");
-                origin[q] = HOLE;
-                continue;
-            }
-            let mut free = false;
-            while is_forward(j as usize) {
-                if j as usize == q {
-                    free = true;
-                    break;
-                }
-                j = pred[j as usize];
-                assert_ne!(j, u32::MAX, "a forward is pushed to");
-            }
-            origin[q] = if free { FREE } else { j };
-            if !free {
-                assert!(matches!(c.formula(&row_regions, j as usize), Formula::Expr(_)), "a port pushes outside");
-            }
-        }
-        let mut kind = vec![0u8; n];
-        for p in 0..n {
-            let Formula::Expr(poly) = c.formula(&row_regions, p) else { continue };
-            let row = p & !(w - 1);
-            let selfref = poly.reads().any(|cell| origin[row + cell as usize] == p as u32);
-            kind[p] = if !selfref {
-                1
-            } else if poly.linear.is_empty()
-                && poly.quadratic == vec![((p - row) as u8, (p - row) as u8, K(1))]
-                && kappa[p] == K(0)
-            {
-                2
-            } else {
-                3
-            };
-        }
-        let mut a = Self { c, w, row_regions, kappa, origin, kind, order: Vec::new() };
-        a.sort();
-        a
-    }
-
-    /// The ordinary expression slots in an order where each comes after those it reads; panics on a cycle.
-    fn sort(&mut self) {
-        let n = self.c.n();
-        let mut state = vec![0u8; n];
-        let mut order = Vec::new();
-        let mut stack: Vec<(u32, u8)> = Vec::new();
-        for p0 in 0..n {
-            if self.kind[p0] != 1 || state[p0] != 0 {
-                continue;
-            }
-            state[p0] = 1;
-            stack.push((p0 as u32, 0));
-            while let Some(&(p, k)) = stack.last() {
-                let p = p as usize;
-                let Formula::Expr(poly) = self.formula(p) else { unreachable!() };
-                let reads: Vec<u8> = poly.reads().collect();
-                let row = p & !(self.w - 1);
-                let mut pushed = false;
-                let mut k = k as usize;
-                while k < reads.len() {
-                    let o = self.origin[row + reads[k] as usize];
-                    k += 1;
-                    if o == FREE || o == HOLE {
-                        continue;
-                    }
-                    let o = o as usize;
-                    if self.kind[o] != 1 {
-                        continue;
-                    }
-                    match state[o] {
-                        0 => {
-                            stack.last_mut().expect("a frame").1 = k as u8;
-                            state[o] = 1;
-                            stack.push((o as u32, 0));
-                            pushed = true;
-                            break;
-                        }
-                        1 => panic!("a cycle of expression slots through {o} and {p}"),
-                        _ => {}
-                    }
-                }
-                if !pushed {
-                    state[p] = 2;
-                    order.push(p as u32);
-                    stack.pop();
-                }
-            }
-        }
-        self.order = order;
-    }
-
-    /// The witness recomputed from `given`: its words at the bits, the other self-references, the free cycles and the
-    /// holes; every other position from the formulas.
-    fn evaluate(&self, given: &[K]) -> Vec<K> {
-        self.evaluate_with(given, None)
-    }
-
-    /// [`Self::evaluate`], the push of one ordinary slot replaced by `forced` plus its formula's (a cheating prover's
-    /// consistent witness downstream of a wrong value).
-    fn evaluate_with(&self, given: &[K], forced: Option<(usize, K)>) -> Vec<K> {
-        let n = self.c.n();
-        let mut push = vec![K(0); n];
-        let value_of = |push: &[K], q: usize| -> K {
-            match self.origin[q] {
-                FREE | HOLE => given[q],
-                o => match self.kind[o as usize] {
-                    1 => push[o as usize],
-                    _ => given[o as usize],
-                },
-            }
-        };
-        let mut cells = vec![K(0); self.w];
-        for &p in &self.order {
-            let p = p as usize;
-            let Formula::Expr(poly) = self.formula(p) else { unreachable!() };
-            let row = p & !(self.w - 1);
-            for cell in poly.reads() {
-                cells[cell as usize] = value_of(&push, row + cell as usize);
-            }
-            push[p] = poly.eval(&cells) + self.kappa[p];
-            if let Some((at, delta)) = forced
-                && at == p
-            {
-                push[p] = push[p] + delta;
-            }
-        }
-        (0..n).map(|q| value_of(&push, q)).collect()
-    }
-
-    /// Each port's limb cells.
-    fn port_cells(&self) -> Vec<Vec<usize>> {
-        self.c
-            .ports
-            .iter()
-            .map(|port| {
-                let Formula::Port(cells) = self.formula(port.position as usize) else { unreachable!() };
-                let row = port.position as usize & !(self.w - 1);
-                cells.iter().map(|&cell| row + cell as usize).collect()
-            })
-            .collect()
-    }
-
-    /// Per position: the ports its value reaches (bit `J % 128` of word `J / 128`).
-    fn port_masks(&self) -> Vec<[u128; 2]> {
-        let n = self.c.n();
-        assert!(self.c.ports.len() <= 256);
-        let mut mask = vec![[0u128; 2]; n];
-        for (j, cells) in self.port_cells().iter().enumerate() {
-            for &q in cells {
-                match self.origin[q] {
-                    FREE => mask[q][j / 128] |= 1 << (j % 128),
-                    HOLE => panic!("a port reads a hole"),
-                    o => mask[o as usize][j / 128] |= 1 << (j % 128),
-                }
-            }
-        }
-        for &p in self.order.iter().rev() {
-            let p = p as usize;
-            let m = mask[p];
-            if m == [0, 0] {
-                continue;
-            }
-            let Formula::Expr(poly) = self.formula(p) else { unreachable!() };
-            let row = p & !(self.w - 1);
-            for cell in poly.reads() {
-                let q = row + cell as usize;
-                let at = match self.origin[q] {
-                    FREE => q,
-                    HOLE => panic!("slot {p} in the ports' cone reads a hole"),
-                    o => o as usize,
-                };
-                mask[at][0] |= m[0];
-                mask[at][1] |= m[1];
-            }
-        }
-        mask
-    }
-}
-
-fn region_name(c: &Circuit, row_regions: &[u16], p: usize) -> String {
-    match row_regions[p >> c.log_width] {
-        u16::MAX => "(none)".into(),
-        r => c.regions[r as usize].name.clone(),
-    }
-}
-
-/// The public inputs the witness's ports hold (the zero ports aside).
-fn public_of(c: &Circuit, a: &Audit, w: &[K], like: &PublicInputs) -> PublicInputs {
-    let mut public = like.clone();
-    for (port, cells) in c.ports.iter().zip(a.port_cells()) {
-        let limbs: Vec<u64> = cells.iter().map(|&q| w[q].0).collect();
-        match port.source {
-            Source::Statement => {
-                for (l, x) in limbs.iter().enumerate() {
-                    public.statement[8 * l..8 * l + 8].copy_from_slice(&x.to_be_bytes());
-                }
-            }
-            Source::ClaimHash(i) => {
-                for (l, x) in limbs.iter().enumerate() {
-                    public.claim_hashes[i as usize][8 * l..8 * l + 8].copy_from_slice(&x.to_be_bytes());
-                }
-            }
-            Source::Root(i) => {
-                for (l, x) in limbs.iter().enumerate() {
-                    public.roots[i as usize][32 - 8 * l..40 - 8 * l].copy_from_slice(&x.to_be_bytes());
-                }
-            }
-            Source::Element(i) => {
-                public.elements[i as usize] = leanvm_statement::field::E::new(limbs[0], limbs[1], limbs[2]);
-            }
-            Source::Zero | Source::Pad => {}
-        }
-    }
-    public
-}
+use support::{Audit, FREE, Force, HOLE, xorshift};
 
 fn compiled(recorded: &Recorded, public: [u8; 32], stream: &[u8]) -> Compiled {
     pi2(recorded, &Inputs { program_iv: PROGRAM_IV, public, stream })
-}
-
-fn xorshift(seed: &mut u64) -> u64 {
-    *seed ^= *seed << 13;
-    *seed ^= *seed >> 7;
-    *seed ^= *seed << 17;
-    *seed
 }
 
 fn audit(name: &str, flips: usize) {
@@ -307,7 +53,7 @@ fn audit(name: &str, flips: usize) {
     let n = circuit.n();
 
     // 2. The evaluator reproduces the compiler's witness from the bits and the free values alone.
-    let again = a.evaluate(honest);
+    let again = a.evaluate(honest, &HashMap::new());
     let differing = (0..n).filter(|&i| again[i] != honest[i]).count();
     assert_eq!(differing, 0, "{name}: the witness is the formulas' on its bits and free values");
 
@@ -351,7 +97,7 @@ fn audit(name: &str, flips: usize) {
             (_, 1) => ordinary += 1,
             (_, 2) => {
                 bits.push(p);
-                *by_region.entry(region_name(circuit, &a.row_regions, p)).or_default() += 1;
+                *by_region.entry(a.region(p).to_string()).or_default() += 1;
                 assert!(honest[p] == K(0) || honest[p] == K(1));
                 let zeros = ones(and(masks[p], zero_mask));
                 let statement = ones(and(masks[p], statement_mask));
@@ -400,8 +146,8 @@ fn audit(name: &str, flips: usize) {
         let p = pool[xorshift(&mut seed) as usize % pool.len()];
         let mut given = honest.clone();
         given[p] = given[p] + K(1);
-        let w = a.evaluate(&given);
-        let public = public_of(circuit, &a, &w, &c.public);
+        let w = a.evaluate(&given, &HashMap::new());
+        let public = a.public_of(&w, &c.public);
         let payloads_changed = public.claim_hashes != c.public.claim_hashes;
         match circuit.check(&w, &public) {
             Err(Failure::Public { port, .. }) => {
@@ -415,7 +161,7 @@ fn audit(name: &str, flips: usize) {
             }
             other => panic!(
                 "{name}: bit {p} ({}) flipped: {other:?}; payloads changed: {payloads_changed}",
-                region_name(circuit, &a.row_regions, p)
+                a.region(p)
             ),
         }
     }
@@ -425,13 +171,13 @@ fn audit(name: &str, flips: usize) {
     // a Χ row (a χ output, a D), a last round's D unit and a fused XOR slot, each kept consistent downstream.
     for region in ["bit+xor", "bit+copy"] {
         let targets: Vec<usize> =
-            bits.iter().copied().filter(|&p| region_name(circuit, &a.row_regions, p) == region).collect();
+            bits.iter().copied().filter(|&p| a.region(p) == region).collect();
         for k in 0..3 {
             let p = targets[xorshift(&mut seed) as usize % targets.len()];
             let mut given = honest.clone();
             given[p] = K(2 + k);
-            let w = a.evaluate(&given);
-            let public = public_of(circuit, &a, &w, &c.public);
+            let w = a.evaluate(&given, &HashMap::new());
+            let public = a.public_of(&w, &c.public);
             match circuit.check(&w, &public) {
                 Err(Failure::Push { position, .. }) => {
                     assert_eq!(a.origin[position as usize], p as u32, "the bit's own loop rejects it")
@@ -443,7 +189,7 @@ fn audit(name: &str, flips: usize) {
     let w16 = a.w;
     let pick = |seed: &mut u64, region: &str, role: usize| -> usize {
         let slots: Vec<usize> = (0..n)
-            .filter(|&p| p % w16 == role && in_cone(p) && a.kind[p] == 1 && region_name(circuit, &a.row_regions, p) == region)
+            .filter(|&p| p % w16 == role && in_cone(p) && a.kind[p] == 1 && a.region(p) == region)
             .collect();
         assert!(!slots.is_empty(), "{region} role {role} in the cone");
         slots[xorshift(seed) as usize % slots.len()]
@@ -462,8 +208,8 @@ fn audit(name: &str, flips: usize) {
     ] {
         for _ in 0..3 {
             let p = pick(&mut seed, region, role);
-            let w = a.evaluate_with(honest, Some((p, K(1))));
-            let public = public_of(circuit, &a, &w, &c.public);
+            let w = a.evaluate(honest, &HashMap::from([(p, Force::Add(K(1)))]));
+            let public = a.public_of(&w, &c.public);
             match circuit.check(&w, &public) {
                 Err(Failure::Push { position, .. }) => assert_eq!(position as usize, p, "the slot's own formula rejects it"),
                 other => panic!("{name}: a wrong push at {p} ({region} role {role}): {other:?}"),
@@ -489,7 +235,7 @@ fn audit(name: &str, flips: usize) {
         if let Some(m) = &m {
             assert_eq!(m.finished.circuit.sigma, circuit.sigma);
             assert_eq!(m.finished.circuit.kappa, circuit.kappa);
-            assert_eq!(a.evaluate(&m.finished.witness), m.finished.witness, "{label}: re-evaluated");
+            assert_eq!(a.evaluate(&m.finished.witness, &HashMap::new()), m.finished.witness, "{label}: re-evaluated");
         }
         println!("{name}, {label} stream: claims of {lens:?} bytes; each hash is h40(\"leanPCS-claim\", ·) of its independent encoding");
     }
@@ -588,8 +334,8 @@ fn audit_v8(name: &str) {
     for (label, pool, delta) in [("a one feeding ι", &by_one, K(1)), ("a spare zero feeding ι", &by_spare, K(1)), ("a one feeding ι, a non-bit", &by_one, K(6))] {
         let p = pool[xorshift(&mut seed) as usize % pool.len()];
         assert_eq!(a.kind[p], 1);
-        let wrong = a.evaluate_with(honest, Some((p, delta)));
-        let public = public_of(circuit, &a, &wrong, &c.public);
+        let wrong = a.evaluate(honest, &HashMap::from([(p, Force::Add(delta))]));
+        let public = a.public_of(&wrong, &c.public);
         match circuit.check(&wrong, &public) {
             Err(Failure::Push { position, .. }) => assert_eq!(position as usize, p, "the slot's own formula rejects it"),
             other => panic!("{name}: {label} at {p}: {other:?}"),

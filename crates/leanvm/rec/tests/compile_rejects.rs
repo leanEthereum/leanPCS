@@ -13,6 +13,10 @@
 //!
 //! `cargo test --release -p leanvm_rec --test compile_rejects`
 
+mod support;
+
+use support::deep;
+
 use leanvm_statement::evm::record::{Graph, Node, Recorder, Sym, record};
 use leanvm_statement::field::K;
 use leanvm_statement::scalar::Scalar;
@@ -26,19 +30,6 @@ use leanvm_univariate::contract::{NAME, Recorded, SetupRoots};
 use leanvm_univariate::{KECCAK_REC4, Opening, Reduced};
 
 const PUBLIC: [u8; 32] = [3; 32];
-
-/// `f` on a thread with a deep stack, its panic (if any) re-raised as is, so `should_panic` sees its message.
-fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    match std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(f)
-        .expect("a thread")
-        .join()
-    {
-        Ok(r) => r,
-        Err(panic) => std::panic::resume_unwind(panic),
-    }
-}
 
 fn point(point: Vec<Sym>, value: Sym) -> Opening<Sym> {
     Opening { point, value }

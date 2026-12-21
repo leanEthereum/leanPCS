@@ -11,10 +11,14 @@
 //!   honest `Q`: a false claim; `σ(t)` or `κ(t)` sent off: the setup's claim false;
 //! - `the_interface_example`: the circuit compiler's own example (`circuit::spec::example`), padded, through the
 //!   adapter;
-//! - `contract_*`: the verifier compiled to EVM is the Rust verifier word for word, and
-//!   accepts the honest proof with its frame of PCS claims declaring them, and rejects a flipped byte;
+//! - `contract_*`: the verifier compiled to EVM is the Rust verifier word for word; it accepts the honest proof's
+//!   proof frame, whose statement is that of the claims the openings prove, and rejects a flipped byte;
 //!
 //! `cargo test --release -p leanvm_rec --test pi2 -- --nocapture`.
+
+mod support;
+
+use support::deep;
 
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
@@ -32,15 +36,6 @@ use leanvm_rec::pi2::prover::{
 use leanvm_rec::pi2::synth::{self, Built, Design};
 use leanvm_rec::pi2::verifier::Spec;
 use primitives::field::{F64, F192};
-
-fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(f)
-        .expect("a thread")
-        .join()
-        .expect("no panic")
-}
 
 const PI1_IV: [u8; 32] = [0x11; 32];
 

@@ -14,6 +14,10 @@
 //!
 //! `cargo test --release -p leanvm_rec --test lean_graph_keccak`
 
+mod support;
+
+use support::deep;
+
 use std::fmt::Write;
 
 use leanvm_rec::REFERENCE;
@@ -29,15 +33,6 @@ const KECCAK_128_CELLS: usize = 721_598;
 
 /// The nodes of one Lean definition: the file's definitions stay small enough to elaborate quickly.
 const CHUNK: usize = 1000;
-
-fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(f)
-        .expect("a thread")
-        .join()
-        .expect("no panic")
-}
 
 fn graph_path() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../formal/RecGraphKeccak/RecGraphKeccak/Emitted.lean")

@@ -23,6 +23,10 @@
 //!
 //! `RUSTFLAGS="-C target-cpu=native" cargo test --release -p leanvm_rec --test lean_statement_keccak -- --ignored --nocapture`
 
+mod support;
+
+use support::{deep, hex};
+
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
@@ -44,15 +48,6 @@ use leanvm_rec::PI1;
 /// `leanvm_statement::shapes::reference()`; Lean's `RecGraphKeccak.Pi1.keccak128`).
 const KECCAK_128: Shape = REFERENCE;
 
-fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(f)
-        .expect("a thread")
-        .join()
-        .expect("no panic")
-}
-
 fn data_path(ns: &str) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(format!("../../../formal/RecStatement/RecStatement/{ns}.lean"))
@@ -71,10 +66,6 @@ struct Constants {
     setup_root: [u8; 40],
     /// `circuit.digest()`.
     digest: [u8; 32],
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn coeff_text(c: &Coeff) -> String {
