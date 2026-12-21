@@ -496,6 +496,7 @@ theorem mem_support_liftSim {α : Type} {X : OracleComp RandomPermutationOracles
 
 /-! ### The edges a run adds -/
 
+set_option maxHeartbeats 0 in
 theorem progOracle_len (t : RandomPermutationOracles.Domain) (s : SimState) :
     ∀ z ∈ support ((progOracle t).run s), z.2.1.length ≤ s.1.length + permutationCallCost t ∧ z.2.2 = s.2 := by
   intro z hz
@@ -651,6 +652,7 @@ variable {σ₀ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
   (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
   (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
 
+set_option maxHeartbeats 0 in
 theorem midE_short (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (st₁ : σ₁) (c : Commitment) :
     ShortClaims wLayout.n (midE mid₁ mid₂ st₁ c) := by
   intro q cW clW he
