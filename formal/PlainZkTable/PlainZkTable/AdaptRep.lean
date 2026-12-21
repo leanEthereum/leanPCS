@@ -83,12 +83,12 @@ theorem run_driveA (D : DataOracle Ω (ADS N A I Out) (ADQ N I) (ADA P Out) N) (
     refine bind_congr fun p ↦ ?_
     simp only [adataQ]
     rw [run_query_bind]
-    have hadv : advance c (h ++ [p.1]) = κ p.1 := by
+    have hadv : advance c (h ++ [(show KeccakState from p.1)]) = κ p.1 := by
       rw [advance_concat, hc, feed_query_bind]
     change (pure ((D.step ω (run h) (.inr (.inl p.1))).1, (p.2, (D.step ω (run h) (.inr (.inl p.1))).2)) >>= _)
       = _
     rw [pure_bind, hstep, hadv]
-    exact ih p.1 k (hk2 p.1) (h ++ [p.1]) p.2 hadv
+    exact ih p.1 k (hk2 p.1) (h ++ [(show KeccakState from p.1)]) p.2 hadv
 
 /-! ## The game's run -/
 
