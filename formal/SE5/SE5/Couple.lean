@@ -58,8 +58,44 @@ theorem flag_noProg {α : Type} (Y : OracleComp FSpec α) (hY : QueryCostAtMost 
     · simp only [trueG, StateT.run_mk, support_pure, Set.mem_singleton_iff] at hp
       subst hp; rfl
 
+theorem seFlatImpl_inr (r : Statement) : seFlatImpl (Sum.inr r) = markQ >>= fun _ ↦ simFree r := rfl
+
+theorem seRange (r : Statement) : SESpec.Range (Sum.inr r) = Option Proof5 := rfl
+
+/-- **A simulation request's run adds at most `Csim + Pmax` edges**, in the ghost-marking world, at any type that
+is the request's answer type (so that the kernel never compares the two forms of that type inside a proof). -/
+theorem size_trueG_cast {γ : Type} (hγ : γ = Option Proof5) (r : Statement) (Z : OracleComp FSpec γ)
+    (hZ : HEq Z (markQ >>= fun _ ↦ simFree r)) (s : SimState × Ghost) (z : γ × (SimState × Ghost))
+    (hz : z ∈ support ((simulateQ trueG Z).run s)) :
+    (z.2.1.1 ++ z.2.1.2).length ≤ (s.1.1 ++ s.1.2).length + (Csim + Pmax) := by
+  subst hγ
+  have hZ' := eq_of_heq hZ
+  subst hZ'
+  have hcost : QueryCostAtMost (markQ >>= fun _ ↦ simFree r) (fun t ↦ costPiF t + costProgF t)
+      (Csim + Pmax) := by
+    refine qca_add ?_ ?_
+    · exact (isWeightBound_query costPiF _).bind (fun _ ↦ costPi_simFree r) |>.mono (by simp [costPiF])
+    · exact (isWeightBound_query costProgF _).bind (fun _ ↦ costProg_simFree r) |>.mono (by simp [costProgF])
+  exact size_trueG _ hcost s z hz
+
 /-- The weight of the flag's budget: a call one, a request `Csim + Pmax`. -/
 def wSE (t : SESpec.Domain) : ℕ := sePiCost t + (Csim + Pmax) * seReqCost t
+
+/-- **The flattened implementation adds at most its weight in edges** (a lemma of its own, so that the kernel meets
+it at a shallow depth). -/
+theorem seFlat_size (t : SESpec.Domain) (s : SimState × Ghost) (z : SESpec.Range t × (SimState × Ghost))
+    (hz : z ∈ support (((trueG ∘ₛ seFlatImpl) t).run s)) :
+    (z.2.1.1 ++ z.2.1.2).length ≤ (s.1.1 ++ s.1.2).length + wSE t := by
+  rcases t with q | r
+  · have e : (trueG ∘ₛ seFlatImpl) (.inl q) = trueG (.inl q) := by
+      simp [QueryImpl.apply_compose, seFlatImpl, rpoLift]
+    rw [e] at hz
+    have := (trueG_size_flag (.inl q) s z hz).1
+    rcases q with n | q <;> simp only [wSE, sePiCost, seReqCost, costPiF, costProgF] at this ⊢ <;> omega
+  · rw [QueryImpl.apply_compose] at hz
+    have := size_trueG_cast (seRange r) r (seFlatImpl (Sum.inr r)) (heq_of_eq (seFlatImpl_inr r)) s z hz
+    have hw : wSE (Sum.inr r) = Csim + Pmax := by simp [wSE, sePiCost, seReqCost]
+    rw [hw]; exact this
 
 /-- **The flattened adversary's flag** (`prFlag_flat_le` for simulation requests). -/
 theorem prFlag_seFlat_le {β : ℝ≥0∞} {N : ℕ} (hβ : FlagCall β N) {α : Type} (X : OracleComp SESpec α) {Q K : ℕ}
@@ -74,18 +110,7 @@ theorem prFlag_seFlat_le {β : ℝ≥0∞} {N : ℕ} (hβ : FlagCall β N) {α :
     (qca_add hQ (qca_scale (Csim + Pmax) hK)) ((E, P), ⟨E ++ P, [], false⟩) trivial (by simpa using hN)
   · simpa using h
   · intro t s _ z hz
-    rcases t with q | r
-    · have e : (trueG ∘ₛ seFlatImpl) (.inl q) = trueG (.inl q) := by
-        simp [QueryImpl.apply_compose, seFlatImpl, rpoLift]
-      rw [e] at hz
-      have := (trueG_size_flag (.inl q) s z hz).1
-      rcases q with n | q <;> simp only [wSE, sePiCost, seReqCost, costPiF, costProgF] at this ⊢ <;> omega
-    · simp only [QueryImpl.apply_compose, seFlatImpl] at hz
-      have := size_trueG (markQ >>= fun _ ↦ simFree r) (n := Csim + Pmax) ?_ s z hz
-      · simpa [wSE, sePiCost, seReqCost] using this
-      · refine qca_add ?_ ?_
-        · exact (isWeightBound_query costPiF _).bind (fun _ ↦ costPi_simFree r) |>.mono (by simp [costPiF])
-        · exact (isWeightBound_query costProgF _).bind (fun _ ↦ costProg_simFree r) |>.mono (by simp [costProgF])
+    exact seFlat_size t s z hz
   · intro t s _ hs hsz
     rcases t with q | r
     · have e : (trueG ∘ₛ seFlatImpl) (.inl q) = trueG (.inl q) := by
