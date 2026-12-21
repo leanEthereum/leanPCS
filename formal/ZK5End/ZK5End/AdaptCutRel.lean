@@ -138,9 +138,13 @@ theorem frzRelO_filter (H H' H₁ H₁' : Finset Ω) (h : List KeccakState) (a :
     (h1' : ∀ r, r ∈ H₁' ↔ r ∈ H' ∧ frz bad n0 (nD' r) h = a) : frzRelO bad n0 nD nD' F F' H₁ H₁' h := by
   obtain ⟨Sv, hH, hH'⟩ := hR
   refine ⟨{v | v ∈ Sv ∧ v.getLast? = some a}, fun r ↦ ?_, fun r ↦ ?_⟩
-  · rw [h1, hH, Set.mem_ofPred_eq, getLast?_movesAlong, Option.some_inj]
+  · rw [h1, hH]
+    simp only [Set.mem_setOf_eq]
+    rw [getLast?_movesAlong, Option.some_inj]
     exact and_assoc
-  · rw [h1', hH', Set.mem_ofPred_eq, getLast?_movesAlong, Option.some_inj]
+  · rw [h1', hH']
+    simp only [Set.mem_setOf_eq]
+    rw [getLast?_movesAlong, Option.some_inj]
     exact and_assoc
 
 /-- **An answer keeps both sets.** -/
@@ -148,8 +152,12 @@ theorem frzRelO_append (H H' : Finset Ω) (h : List KeccakState) (y : KeccakStat
     (hR : frzRelO bad n0 nD nD' F F' H H' h) : frzRelO bad n0 nD nD' F F' H H' (h ++ [y]) := by
   obtain ⟨Sv, hH, hH'⟩ := hR
   refine ⟨{v | v.dropLast ∈ Sv}, fun r ↦ ?_, fun r ↦ ?_⟩
-  · rw [hH, Set.mem_ofPred_eq, dropLast_movesAlong_concat]
-  · rw [hH', Set.mem_ofPred_eq, dropLast_movesAlong_concat]
+  · rw [hH]
+    simp only [Set.mem_setOf_eq]
+    rw [dropLast_movesAlong_concat]
+  · rw [hH']
+    simp only [Set.mem_setOf_eq]
+    rw [dropLast_movesAlong_concat]
 
 variable [AddCommGroup Ω] (keeps : Ω → Prop)
 
