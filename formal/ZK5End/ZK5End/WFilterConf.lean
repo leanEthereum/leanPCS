@@ -206,11 +206,43 @@ theorem tOpenG_facts {γ : Type} (F : OracleComp RandomPermutationOracles (Array
   · exact Or.inl (hw1 ▸ h)
   · exact Or.inr h
 
+/-- `fakeTable` makes no call, abstract in its arguments. -/
+theorem qcr_fakeTable (L : V5zCore.Layout) (claim : Claim) (z : List E) (o : E) :
+    QCR (fakeTable L claim z o) 0 :=
+  queryCost_fakeTable rfl
+
+/-- `tOpenRunL` at an arbitrary layout (so that proofs never meet the concrete `tLayout`). -/
+def tOpenRunLG (L : V5zCore.Layout) (th : TH) (cT : Commitment) (clT : Claim) :
+    StateT SimState ProbComp (Array K × Option Compile.Proof × PE) := do
+  let table ← liftSim (fakeTable L clT th.2.2 cT.ood)
+  let p ← liftSim (logRun (proveClaimWith queryPermutation nonceFuel
+    ⟨height L.n, stackWordFast L.n logInvRate table, th.2.1.toArray⟩ table cT clT))
+  pure (table, p.1, p.2)
+
+set_option linter.constructorNameAsVariable false in
+theorem tOpenRunLG_facts (L : V5zCore.Layout) (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) :
+    ∀ z ∈ support ((tOpenRunLG L th cT clT).run s),
+      z.2.2 = s.2 ∧ (∀ e ∈ z.1.2.2, forwardLookup (z.2.1 ++ z.2.2) e.1 = some e.2) ∧
+        (∀ e ∈ z.2.1, e ∈ s.1 ∨ e.1 ∈ z.1.2.2.map Prod.fst) := by
+  intro z hz
+  unfold tOpenRunLG at hz
+  exact tOpenG_facts (fakeTable L clT th.2.2 cT.ood) (qcr_fakeTable L clT th.2.2 cT.ood)
+    (fun table : Array K ↦ proveClaimWith queryPermutation nonceFuel
+      ⟨height L.n, stackWordFast L.n logInvRate table, th.2.1.toArray⟩ table cT clT)
+    (fun table : Array K ↦ fwdOnly_proveClaimWith ⟨height L.n, stackWordFast L.n logInvRate table, th.2.1.toArray⟩
+      table cT clT) s z hz
+
+theorem tOpenRunL_eq_G (th : TH) (cT : Commitment) (clT : Claim) :
+    tOpenRunL th cT clT = tOpenRunLG tLayout th cT clT := by
+  unfold tOpenRunL tOpenRunLG
+  rfl
+
 theorem tOpenRunL_facts (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) :
     ∀ z ∈ support ((tOpenRunL th cT clT).run s),
       z.2.2 = s.2 ∧ (∀ e ∈ z.1.2.2, forwardLookup (z.2.1 ++ z.2.2) e.1 = some e.2) ∧
-        (∀ e ∈ z.2.1, e ∈ s.1 ∨ e.1 ∈ z.1.2.2.map Prod.fst) :=
-  tOpenG_facts _ (queryCost_fakeTable rfl) _ (fun _ ↦ fwdOnly_proveClaimWith _ _ _ _) s
+        (∀ e ∈ z.2.1, e ∈ s.1 ∨ e.1 ∈ z.1.2.2.map Prod.fst) := by
+  rw [tOpenRunL_eq_G]
+  exact tOpenRunLG_facts tLayout th cT clT s
 
 /-! ### The bound -/
 
@@ -290,7 +322,7 @@ theorem noConfBoundWL : NoConfBoundWL qoT (κW (ρW 0)) := by
   subst hmap
   have hGood : ∀ z ∈ support X, Good Lb (Prod.map outFst id z) := by
     intro z hz
-    obtain ⟨h1, h2, -⟩ := hI2 (Prod.map outFst id z) (by rw [support_map]; exact Set.mem_image_of_mem _ hz)
+    obtain ⟨h1, h2, -⟩ := hI2 (Prod.map outFst id z) (mem_support_map_of_mem _ X z hz)
     simp only [List.length_nil, zero_add] at h1 h2
     simp only [Good, List.length_append]
     rw [hLb]
