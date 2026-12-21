@@ -70,6 +70,21 @@ theorem interp_mem_of_semL {σ Q R α : Type} (f : Q → StateT σ ProbComp R) (
   rw [PcsQuotient.EndToEnd.RProg.interp_liftAns_run _ _ _ [], support_map]
   exact ⟨y, hy, rfl⟩
 
+/-- A property of the run's outcome that holds on the whole support of the interpreted run holds on the outcome
+of the run without its log, at any program. -/
+theorem semL_outcome_of_interp {σ Q R α : Type} (f : Q → StateT σ ProbComp R) (ν : Q → ProbComp R)
+    (hf : f = liftAns ν) (P : RProg σ Q R α) (s : σ) (T : α × σ → Prop)
+    (hT : ∀ z ∈ support ((RProg.interp f P).run s), T z) :
+    ∀ y ∈ support (semL ν P s []), T (y.1, y.2.1) :=
+  fun y hy ↦ hT _ (interp_mem_of_semL f ν hf P s y hy)
+
+/-- The parts of `GoodF` that the flag's lemma reads, at any parameters (so that the kernel never unfolds the
+concrete ones). -/
+theorem goodF_parts {GW GT : List E → Prop} {Aα : Finset E} {S : E → Finset E} {stmt : Statement} {o : PhaseOut5}
+    (h : GoodF GW GT Aα S stmt o) :
+    o.α ∉ Aα ∧ ∀ r ∈ o.rest, r.2.2.1 ∉ S o.α ∧ r.2.2.1 ∉ Set.range (algebraMap K E) :=
+  ⟨h.2.1, fun r hr ↦ ⟨h.2.2 r hr, (h.1.2 r hr).2⟩⟩
+
 /-- **The hybrid's phase, then the flag**, from any state: at most the phase's mass off `GoodF`. -/
 theorem phaseFlag_le (hW : C5.WiringCheck5) {stmt : Statement} {w : Secret} (hrel : Relation stmt w)
     (s : SimState) :
@@ -85,15 +100,16 @@ theorem phaseFlag_le (hW : C5.WiringCheck5) {stmt : Statement} {w : Secret} (hre
     funext q s
     simp only [liftAns, map_pure]
     rfl
-  rw [StateT.run_bind, map_bind, hans, PcsQuotient.EndToEnd.RProg.interp_liftAns_run _ _ _ [], bind_map_left]
-  refine prEvent_bind_le_of_imp _ _ (fun y : PhaseOut5 × SimState × List (Rev5 × E) ↦ ¬ GoodF MaskUniform.GW MaskUniform.GT alphaBad (badS alphaBad) stmt y.1)
-    fun y hy hg b hb ↦ ?_
-  have hy' : (y.1, y.2.1) ∈ support ((RProg.interp (fun q ↦ (pure (revG5 stmt w c q) :
-      StateT SimState ProbComp E)) (phaseProg5 circuit5 stmt)).run s) :=
-    interp_mem_of_semL (fun q ↦ (pure (revG5 stmt w c q) : StateT SimState ProbComp E))
-      (fun q ↦ pure (revG5 stmt w c q)) (pure_eq_liftAns (revG5 stmt w c)) (phaseProg5 circuit5 stmt) s y hy
-  have hgood : GoodF MaskUniform.GW MaskUniform.GT alphaBad (badS alphaBad) stmt y.1 := not_not.1 hg
-  exact flagFinH_false hW hrel c s (y.1, y.2.1) hy' hgood.2.1 (fun r hr ↦ ⟨hgood.2.2 r hr, (hgood.1.2 r hr).2⟩) b hb
+  rw [StateT.run_bind, map_bind]
+  dsimp only
+  refine (prEvent_bind_le_of_imp _ _
+    (fun a : PhaseOut5 × SimState ↦ ¬ GoodF MaskUniform.GW MaskUniform.GT alphaBad (badS alphaBad) stmt a.1)
+    ?_).trans (le_of_eq ?_)
+  · intro a ha hg b hb
+    have hgood : GoodF MaskUniform.GW MaskUniform.GT alphaBad (badS alphaBad) stmt a.1 := not_not.1 hg
+    rw [← StateT.run'_eq] at hb
+    exact flagFinH_false hW hrel c s a ha (goodF_parts hgood).1 (goodF_parts hgood).2 b hb
+  · rw [hans, PcsQuotient.EndToEnd.RProg.interp_liftAns_run _ _ _ [], prEvent_map]
 
 /-- The pre-proof phase's bound on the world `true, true`'s flag. -/
 noncomputable def εH (Qpre : ℕ) : ℝ≥0∞ := εRevealBad + 2 * εPhF alphaBad (5 * 2 ^ 23 + 12) Qpre
