@@ -234,7 +234,7 @@ fn index_line(name: &str, circuit: &Circuit, commitment: &Commitment) -> String 
         "I {name} {} {} {} {} {}",
         circuit.log_rows,
         circuit.used_rows,
-        circuit.n_inputs(),
+        circuit.inputs.len(),
         hex_hash(&commitment.root),
         hex_e(commitment.ood)
     )
@@ -434,7 +434,14 @@ fn main() {
     let cases: Vec<(Statement, Vec<bool>)> = (0..2)
         .map(|_| {
             let x = random_hash(&mut rng);
-            (Statement { y: x, root: x, piop: [0; 32] }, bits(&x))
+            (
+                Statement {
+                    y: x,
+                    root: x,
+                    piop: [0; 32],
+                },
+                bits(&x),
+            )
         })
         .collect();
     proofs(&mut lines, &mut rng, "small14", &small, &cases, true);
