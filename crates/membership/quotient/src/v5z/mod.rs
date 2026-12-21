@@ -16,7 +16,8 @@
 //! **v5c** (`docs/night/mgas.md`, 2026-12-19): v5z with the copy argument's slot at `y` the cells `ũ(y)`, `ṽ(y + 1)`
 //! and the row's cells placed so that the slot at a row's point holds the gate's product `X, C`: the proof reveals
 //! `X, C` and `S = V + Y` (three row values instead of four, 24 bytes of calldata fewer), the witness claim at a point
-//! of the conic of rank-one points that read `W` through them alone. Transcript `membership-v5c`.
+//! of the conic of rank-one points that read `W` through them alone. **v5d** is v5c as the PIOP of a leanPCS proof frame
+//! (`docs/night/eipfaithful.md`): its transcript [`NAME`] seeded by the frame's resolved claim ([`verifier::label`]).
 //!
 //! **Notation.** `m = log_rows + 2`, `n = 2^m` cells, `n' = n/2`, `T' = span(β_0 .. β_{m-2})` (`n'` points),
 //! `R' = span(β_1 .. β_{m-2})` (the rows), `γ = β_{m-1}`, `Z' = w_{m-1}` vanishing on `T'`. Row `r` (point

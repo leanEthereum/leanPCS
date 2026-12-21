@@ -16,7 +16,7 @@
 
 use primitives::field::F64;
 
-use super::circuit::{HalfCircuit, pole_condition_holds};
+use super::circuit::{HalfCircuit, gamma1, pole_condition_holds};
 use crate::domain::{beta_ext, point};
 use crate::half::{cell_at, label_index};
 use crate::ntt;
@@ -183,8 +183,7 @@ pub(crate) fn e_coefficients(su_c: &[F64], sv_c: &[F64]) -> [Vec<F64>; 3] {
     let np = su_c.len();
     let n = 2 * np;
     let m = n.trailing_zeros() as usize;
-    // The label of the `ṽ`-cell at `y + 1`: `y + 1 + γ`.
-    let gamma = point(np) + F64::ONE;
+    let gamma = gamma1(np);
     // E_0 .. E_2 on the coset, then their coefficients. On the coset X_{2n'} = w_m is 1 (`w_m(β_m) = β_0`), so a
     // polynomial of degree 2n' interpolates to its coefficients below 2n' with its top one added to coefficient 0.
     let mut e: [Vec<F64>; 3] = std::array::from_fn(|_| vec![F64::ZERO; n]);

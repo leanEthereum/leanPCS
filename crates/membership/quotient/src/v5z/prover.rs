@@ -15,13 +15,13 @@
 
 use primitives::field::{F64, F192};
 
-use super::circuit::{HalfCircuit, pin_interpolant, pins, rows_vanishing};
+use super::circuit::{HalfCircuit, gamma1, pin_interpolant, pins, rows_vanishing};
 use super::index::{Index, coset, half_offset};
 use super::layout::{self, STREAM_PADDING, random_fill};
 use super::verifier::{Claims, Commitments, label, verify};
 use crate::circuit::anchor_values;
-use crate::half::cell_at;
 use crate::domain::{chain, point};
+use crate::half::cell_at;
 use crate::ntt::{self, Ex8, Kx8};
 use crate::opening::{self, Commitment, Committed};
 use crate::poly::{div_x, evaluate_interleaved, mul_x_word};
@@ -110,7 +110,7 @@ fn cells_digest(cells: &[F64]) -> [u8; 32] {
 
 /// A proof's 32-byte seed from the operating system's generator (`rand`'s `OsRng`, that is `getrandom`), which
 /// keeps no state in the process: a forked process does not repeat it. [`prove`] draws one per proof.
-pub fn fresh_seed() -> [u8; 32] {
+fn fresh_seed() -> [u8; 32] {
     use rand::TryRngCore;
     let mut seed = [0; 32];
     rand::rngs::OsRng
@@ -206,7 +206,7 @@ use super::tests::cheat;
 /// (`2^29` words, 4 GiB) and `W`'s (1 GiB) take the prover's peak from about 6 to 11 GiB at `2^22` rows, and the
 /// time they save at the openings their commitments spend mapping them (a cold proof is no faster). The proofs are
 /// the same either way.
-pub fn keep_codewords() -> bool {
+fn keep_codewords() -> bool {
     std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
 
@@ -237,11 +237,6 @@ const ARENA: usize = 15;
 
 /// Words of a transparent huge page (2 MiB): what [`quotient_data`] leaves `T`'s sparse runs on small pages for.
 const SMALL_PAGES: usize = (2 << 20) / size_of::<F64>();
-
-/// The label offset of the copy slot's `ṽ`-cell at `y`: it sits at `y + 1`, labelled `y + 1 + γ`.
-fn gamma1(np: usize) -> F64 {
-    point(np) + F64::ONE
-}
 
 /// `(c_0 + c_1 Y + c_2 Y^2)(1 + Y)`, the product by `Y^3`, limbwise.
 #[inline(always)]
@@ -723,9 +718,7 @@ fn quotient_data(
 /// coefficients) and `next_u, next_v = σ_u(s), σ_v(s)`, in the stream's order.
 fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 5] {
     let np = w_data.len() / 2;
-    let digits: Vec<F192> = std::iter::successors(Some(s), |&w| Some(w * w + w))
-        .take(np.trailing_zeros() as usize)
-        .collect();
+    let digits = chain(s, np.trailing_zeros() as usize);
     let pair = |coeffs: &[F64]| {
         let ab = evaluate_interleaved(coeffs, 2, &digits[1..]);
         (ab[0] + s * ab[1], ab[0] + (s + F192::ONE) * ab[1])

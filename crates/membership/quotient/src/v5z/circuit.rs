@@ -53,6 +53,12 @@ impl HalfCircuit {
     }
 }
 
+/// `1 + γ` for `n'` positions (`γ = β_{m-1} = point(n')`): the copy slot's `ṽ`-cell at `y` sits at `y + 1`, labelled
+/// `y + 1 + γ`.
+pub(crate) fn gamma1(np: usize) -> F64 {
+    point(np) + F64::ONE
+}
+
 /// The pole condition on v5's wiring (`docs/membership/V5Z_POLES.md`): `B ≡ 0` (the errors' part of `Σ_{T'} h`)
 /// forces every gate and pin error to zero, by the peeling lemma ([`crate::half::peel`]). [`super::index::Index::new`]
 /// asserts it, so no circuit that fails it is indexed.

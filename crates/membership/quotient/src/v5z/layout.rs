@@ -41,7 +41,7 @@ pub const MASK_GROUPS: usize = 4;
 pub const MASK_EMPTY_GROUPS: bool = false;
 
 /// `T`'s groups whose `a = 0` lane holds data: `0 .. 24`, and `B_1` in `24`.
-pub const T_DATA_GROUPS: usize = 25;
+const T_DATA_GROUPS: usize = 25;
 
 /// Whether `T`'s lane `a + 2 g` carries masks (and so is not zero): `a = 0` of the groups `..` [`T_DATA_GROUPS`]
 /// (and of the others if [`MASK_EMPTY_GROUPS`]), `a = 1` of the partner groups [`PARTNER_DENSE`] and
@@ -56,21 +56,13 @@ pub fn t_lane_masked(a: usize, g: usize) -> bool {
 
 const _: () = assert!(PARTNER_DENSE[0] == 0 && PARTNER_DENSE[3] == MASK_GROUPS - 1);
 
-/// The out-of-domain answers a commitment of `T` carries: one ([`pcs_claim`]'s claim; the EIP draft's two would
-/// need a longer [`mask_run`]).
-pub const OOD_ANSWERS: usize = 1;
-
-/// The in-lane positions of `T`'s sparse masks for `2^m` cells (`ZK_PLAIN_WHIR.md` §9.4): `2^{r+3}` for one
-/// out-of-domain answer, `2^{r+5}` for two, `2^r ≥ |Q| + 2` with `|Q|` leanPCS's first-level queries on `T`'s
-/// `m + 4` variables (`pcs_claim::lean_pcs::first_level_queries`). Lemma 6's construction stays inside it
-/// (`pcs_claim::mask`'s `check_kernel_cancellation_at` asserts it, at one and two answers). `2^12` for one answer at
-/// leanPCS's `|Q| = 289` (`2^28` words: `r = 9`).
+/// The in-lane positions of `T`'s sparse masks for `2^m` cells (`ZK_PLAIN_WHIR.md` §9.4): `2^{r+3}` for the one
+/// out-of-domain answer a commitment carries (two would need `2^{r+5}`), `2^r ≥ |Q| + 2` with `|Q|` leanPCS's
+/// first-level queries on `T`'s `m + 4` variables (`pcs_claim::lean_pcs::first_level_queries`). Lemma 6's
+/// construction stays inside it (`pcs_claim::mask`'s `check_kernel_cancellation_at` asserts it). `2^12` at leanPCS's
+/// `|Q| = 289` (`2^28` words: `r = 9`).
 pub fn mask_run(m: usize) -> usize {
-    match OOD_ANSWERS {
-        1 => pcs_claim::mask::short_run(m + 4),
-        2 => pcs_claim::mask::short_run(m + 4) << 2,
-        _ => unimplemented!("the sparse masks for {OOD_ANSWERS} out-of-domain answers"),
-    }
+    pcs_claim::mask::short_run(m + 4)
 }
 
 /// The streams of the key: `W`'s masks, `T`'s, the padding rows.
@@ -87,10 +79,21 @@ pub fn random_fill(key: &[u8; 32], stream: u64, out: &mut [F64]) {
     rng.fill_bytes(bytes);
 }
 
+/// Whether `W`'s lane `a + 2 g` is not zero: a data lane (`a = 0`), or a partner lane of [`PARTNER_DENSE`] or
+/// [`PARTNER_SHORT`].
+pub fn w_lane_masked(lane: usize) -> bool {
+    lane & 1 == 0 || pcs_claim::mask::partner_masked(lane >> 1)
+}
+
+/// The lanes of `W` its commitment holds: all but the trailing zero ones (the partner lane of group 31).
+fn w_committed_lanes() -> usize {
+    (0..64).rev().find(|&l| w_lane_masked(l)).map_or(64, |l| l + 1)
+}
+
 /// `W`: `data` (`2^m` words: `ũ`'s coefficients then `ṽ`'s) in the pruned masked layout ([`self`]), `2^(m+2)`
 /// words: a data lane's `h = 0` run (stream [`STREAM_W`] + lane), a partner lane's `h = 0` run (the same stream) and
 /// `h = 1` masks (stream [`STREAM_W`] + 64 + lane), zero elsewhere.
-pub fn masked_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
+fn masked_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
     let len = 4 * data.len();
     let n = len.trailing_zeros() as usize;
     let d = n - pcs_claim::LANE_FOLD;
@@ -134,11 +137,7 @@ pub fn masked_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
 pub fn committed_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
     let mut words = masked_witness(data, key);
     let lane = words.len() >> pcs_claim::LANE_FOLD;
-    let lanes = (0..64)
-        .rev()
-        .find(|&l| l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1))
-        .map_or(64, |l| l + 1);
-    words.truncate(lanes * lane);
+    words.truncate(w_committed_lanes() * lane);
     words
 }
 
@@ -151,11 +150,7 @@ pub fn w_lane_shapes(n: usize) -> Vec<LaneShape> {
     let d = n - pcs_claim::LANE_FOLD;
     let half = 1usize << (d - 1);
     let run = pcs_claim::mask::short_run(n).max(H_RUN).min(half);
-    let lanes = (0..64)
-        .rev()
-        .find(|&l| l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1))
-        .map_or(64, |l| l + 1);
-    (0..lanes)
+    (0..w_committed_lanes())
         .map(|lane| {
             let g = lane >> 1;
             if lane & 1 == 0 || PARTNER_DENSE.contains(&g) {
@@ -300,7 +295,7 @@ pub fn sparse_runs(m: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
 /// `P`'s digit 1, the constant `B_1 = b1`: word 0 of group 24's limb slots.
 pub fn put_b1(m: usize, t: &mut [F64], b1: [F64; 3]) {
     for (l, &f) in LIMB_SLOT.iter().enumerate() {
-        t[kernel_index(m, f, 0, 16 + 8, 0)] = b1[l];
+        t[kernel_index(m, f, 0, 24, 0)] = b1[l];
     }
 }
 
@@ -319,7 +314,7 @@ pub fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
     // 1's three positions `< 64`.
     let mask_run = mask_run(m);
     assert!(
-        OOD_ANSWERS == 1 && mask_run.is_power_of_two() && mask_run >= 64,
+        mask_run.is_power_of_two() && mask_run >= 64,
         "T's sparse masks: 2^(r+3) positions for one out-of-domain answer"
     );
     let mask_run = mask_run.min(run);
@@ -457,10 +452,20 @@ mod tests {
         let shapes = t_lane_shapes(m);
         let lane = t.len() / 64;
         for (l, &shape) in shapes.iter().enumerate() {
-            assert!(has_shape(&t[l * lane..(l + 1) * lane], shape), "T's lane {l}: {shape:?}");
-            assert_eq!(shape == LaneShape::Zero, t[l * lane..(l + 1) * lane].iter().all(|w| w.is_zero()), "T's lane {l}");
+            assert!(
+                has_shape(&t[l * lane..(l + 1) * lane], shape),
+                "T's lane {l}: {shape:?}"
+            );
+            assert_eq!(
+                shape == LaneShape::Zero,
+                t[l * lane..(l + 1) * lane].iter().all(|w| w.is_zero()),
+                "T's lane {l}"
+            );
         }
-        assert_eq!(shapes.iter().filter(|s| matches!(s, LaneShape::Sparse { .. })).count(), 7);
+        assert_eq!(
+            shapes.iter().filter(|s| matches!(s, LaneShape::Sparse { .. })).count(),
+            7
+        );
         let data: Vec<F64> = (0..1u64 << 14).map(|i| F64(i * 31 + 5)).collect();
         let w = committed_witness(&data, &key);
         let n = (4 * data.len()).trailing_zeros() as usize;
@@ -468,7 +473,10 @@ mod tests {
         let lane = 1usize << (n - pcs_claim::LANE_FOLD);
         assert_eq!(shapes.len() * lane, w.len(), "a shape a committed lane");
         for (l, &shape) in shapes.iter().enumerate() {
-            assert!(has_shape(&w[l * lane..(l + 1) * lane], shape), "W's lane {l}: {shape:?}");
+            assert!(
+                has_shape(&w[l * lane..(l + 1) * lane], shape),
+                "W's lane {l}: {shape:?}"
+            );
         }
     }
 }

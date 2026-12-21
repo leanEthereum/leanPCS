@@ -136,14 +136,12 @@ mod tests {
     use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     use super::*;
+    use crate::domain::chain;
     use crate::opening;
 
     /// `F(r)` in the novel basis, `f` its coefficients.
     fn novel(f: &[F64], r: F192) -> F192 {
-        let digits: Vec<F192> = std::iter::successors(Some(r), |&w| Some(w * w + w))
-            .take(f.len().trailing_zeros() as usize)
-            .collect();
-        evaluate_interleaved(f, 1, &digits)[0]
+        evaluate_interleaved(f, 1, &chain(r, f.len().trailing_zeros() as usize))[0]
     }
 
     /// [`mul_x`] and [`div_x`] are the product by `x` and its inverse in the novel basis, at random points; the
@@ -157,7 +155,7 @@ mod tests {
             let mut g = vec![F64::ZERO; len];
             let top = mul_x(&f, &mut g);
             let r = F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64());
-            let x_n = std::iter::successors(Some(r), |&w| Some(w * w + w)).nth(k).unwrap();
+            let x_n = chain(r, k + 1)[k];
             assert_eq!(novel(&g, r) + x_n * F192::from(top), r * novel(&f, r), "x F, 2^{k}");
             // Back: exactly when the top coefficient is zero; with a remainder `G(0)` otherwise.
             f[len - 1] = F64::ZERO;
@@ -187,7 +185,7 @@ mod tests {
         let committed = opening::commit(table.clone(), false);
         assert!(committed.words().len() < n, "the zero lane is left out");
         let t = F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64());
-        let digits: Vec<F192> = std::iter::successors(Some(t), |&w| Some(w * w + w)).take(m).collect();
+        let digits = chain(t, m);
         assert_eq!(
             evaluate_interleaved(committed.words(), 4, &digits[2..m]),
             evaluate_interleaved(&table, 4, &digits[2..m])
