@@ -18,9 +18,6 @@
 
 use crate::wire::{H40_BYTES, MAX_PCS_CLAIMS_PER_STATEMENT, pcs_statement, well_formed};
 
-/// The EIP draft's `LEANPCS_SCHEME`: a dependency record's scheme byte.
-pub const LEANPCS_SCHEME: u8 = 0x12;
-
 /// The EIP draft's `PCS_GAS`: what each leanPCS proof frame adds, whatever its number of claims.
 pub const PCS_GAS: u64 = 5_000;
 
@@ -31,7 +28,7 @@ pub const COLD_ACCOUNT_ACCESS: u64 = 2_600;
 pub const PIOP_BYTES: usize = 20;
 
 /// The key's lengths the draft allows: the address and a `piop_key` of 12 (zero bytes: none), 32 or 40 bytes.
-pub const KEY_LENGTHS: [usize; 3] = [32, 52, 60];
+const KEY_LENGTHS: [usize; 3] = [32, 52, 60];
 
 /// The key of a PIOP contract that needs no `piop_key`: its address, then 12 zero bytes (`k = 32`).
 pub fn empty_key(piop: &[u8; PIOP_BYTES]) -> [u8; 32] {
@@ -45,7 +42,7 @@ pub const STATEMENT_BYTES: usize = H40_BYTES;
 
 /// A leanPCS claim: `k || m || key || msg`. Panics on lengths the draft does not allow (`k` of 32, 52 or 60 bytes,
 /// `m` of 32 to 64).
-pub fn claim(key: &[u8], msg: &[u8]) -> Vec<u8> {
+fn claim(key: &[u8], msg: &[u8]) -> Vec<u8> {
     assert!(KEY_LENGTHS.contains(&key.len()), "a key of 32, 52 or 60 bytes");
     assert!((32..=64).contains(&msg.len()), "a message of 32 to 64 bytes");
     [&[key.len() as u8, msg.len() as u8][..], key, msg].concat()
@@ -70,17 +67,11 @@ pub fn proof_start(data: &[u8]) -> Option<usize> {
     ok.then_some(end)
 }
 
-/// The frame's statement, read without running the EVM: its dependency is `(LEANPCS_SCHEME, statement,
-/// PCS_VK_HASH)`. `None` for a frame [`proof_start`] rejects.
+/// The frame's statement, its dependency `(LEANPCS_SCHEME, statement, PCS_VK_HASH)`, read without running the EVM.
+/// `None` for a frame [`proof_start`] rejects.
 pub fn statement(data: &[u8]) -> Option<[u8; STATEMENT_BYTES]> {
     let end = proof_start(data)?;
     data[end..end + STATEMENT_BYTES].try_into().ok()
-}
-
-/// The dependency record of a statement, as EIP-8288's dependencies are encoded under the draft: 31 zero bytes, the
-/// scheme, the statement, the verification key hash (104 bytes).
-pub fn dependency_record(statement: &[u8; STATEMENT_BYTES], pcs_vk_hash: &[u8; 32]) -> Vec<u8> {
-    [&[0u8; 31][..], &[LEANPCS_SCHEME], statement, pcs_vk_hash].concat()
 }
 
 /// What the block's recursive STARK checks of a statement (the draft, "Proving statements"): `1 <= k <=
@@ -93,7 +84,10 @@ pub fn block_proves<C: AsRef<[u8]>>(
     mut claim_verifies: impl FnMut(usize, &[u8]) -> bool,
 ) -> bool {
     (1..=MAX_PCS_CLAIMS_PER_STATEMENT).contains(&claims.len())
-        && claims.iter().enumerate().all(|(i, c)| well_formed(c.as_ref()) && claim_verifies(i, c.as_ref()))
+        && claims
+            .iter()
+            .enumerate()
+            .all(|(i, c)| well_formed(c.as_ref()) && claim_verifies(i, c.as_ref()))
         && pcs_statement(claims) == *statement
 }
 
@@ -110,7 +104,7 @@ pub struct FrameTxGas {
 
 /// EIP-8141's tokens of a proof frame's `data`: the claim's at 1 a zero byte and 4 a nonzero byte, the proof's at 4 a
 /// byte whatever its value (a proof is elided from the signature hash, so its cost is a function of its length).
-pub fn proof_frame_tokens(data: &[u8]) -> u64 {
+fn proof_frame_tokens(data: &[u8]) -> u64 {
     let end = proof_start(data).unwrap_or(data.len());
     let claim: u64 = data[..end].iter().map(|&b| if b == 0 { 1 } else { 4 }).sum();
     claim + 4 * (data.len() - end) as u64
@@ -156,6 +150,5 @@ mod tests {
         let claim_gas = 2 * 16 + 20 * 16 + 12 * 4 + 32 * 4;
         assert_eq!(gas.standard, claim_gas + 41 * 16 + 100 + PCS_GAS);
         assert_eq!(gas.floor, 64 * (66 + 41) + PCS_GAS);
-        assert_eq!(dependency_record(&[1; 40], &[2; 32]).len(), 104);
     }
 }
