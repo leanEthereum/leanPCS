@@ -77,6 +77,14 @@ def Lm (k Q : ℕ) : ℕ := QS + (Q + k * Csim + QV) + k * Pmax
 /-- The flag's state size. -/
 def Nm (k Q : ℕ) : ℕ := QS + (Q + (Csim + Pmax) * k)
 
+/-- The setup's run adds at most its cost, at any computation and any bound (so that the kernel never meets
+the concrete ones). -/
+theorem setup_size {α : Type} (X : OracleComp RandomPermutationOracles α) (Q0 : ℕ)
+    (hX : QueryCostAtMost X permutationCallCost Q0) (z : α × (PE × PE))
+    (hz : z ∈ support ((liftSim X).run simS₀)) : z.2.2 = [] ∧ z.2.1.length ≤ Q0 := by
+  obtain ⟨hP, hE⟩ := size_liftSim X hX [] [] z hz
+  exact ⟨hP, by simpa using hE⟩
+
 /-- **The coupling's error**: a fresh answer of the emulation on a programmed output, and the flag. -/
 def coupleErr (k Q : ℕ) : ℝ≥0∞ :=
   ((Q + k * Csim + QV : ℕ) : ℝ≥0∞) * ((k * Pmax : ℕ) * cInv KeccakState (Lm k Q)) +
@@ -94,8 +102,9 @@ theorem se_le_ks (B : SEAdv5) (k Q : ℕ) (hk : ∀ index, QueryCostAtMost (B in
       Pr{let z ← soundnessExperiment5 (advKS B)}[BreaksKnowledgeSoundness5 z] + coupleErr k Q := by
   rw [seExperiment5_eq, soundnessExperiment5_eq]
   refine prEvent_bind_le_add_supp _ _ _ _ _ _ fun z hz ↦ ?_
-  obtain ⟨hP, hE⟩ := size_liftSim _ queryCost_setup [] [] z hz
-  simp only [List.length_nil, zero_add] at hE
+  have hcs := queryCost_setup
+  generalize setupWith5 queryPermutation = X at hz hcs
+  obtain ⟨hP, hE⟩ := setup_size X QS hcs z hz
   have hz2 : z.2 = (z.2.1, []) := Prod.ext rfl hP
   rw [hz2, prEvent_map, liftSim_run'_nil]
   have hβ : FlagCall (βcall (Nm k Q) Csim) (Nm k Q) := fun stmt s g hg hN ↦
