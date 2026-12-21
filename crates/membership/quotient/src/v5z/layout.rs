@@ -43,7 +43,7 @@ pub const MASK_EMPTY_GROUPS: bool = false;
 /// `T`'s groups whose `a = 0` lane holds data: `0 .. 24`, and `B_1` in `24`.
 const T_DATA_GROUPS: usize = 25;
 
-/// Whether `T`'s lane `a + 2 g` carries masks (and so is not zero): `a = 0` of the groups `..` [`T_DATA_GROUPS`]
+/// Whether `T`'s lane `a + 2 g` carries masks (and so is not zero): `a = 0` of the groups `..` `T_DATA_GROUPS`
 /// (and of the others if [`MASK_EMPTY_GROUPS`]), `a = 1` of the partner groups [`PARTNER_DENSE`] and
 /// [`PARTNER_SHORT`].
 pub fn t_lane_masked(a: usize, g: usize) -> bool {
@@ -132,7 +132,7 @@ fn masked_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
     table
 }
 
-/// `W`'s words as its commitment holds them: [`masked_witness`]'s without its trailing zero lanes (the partner lane
+/// `W`'s words as its commitment holds them: `masked_witness`'s without its trailing zero lanes (the partner lane
 /// of group 31), which the commitment leaves out (`pcs_claim::lean_pcs::commit_leading`).
 pub fn committed_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
     let mut words = masked_witness(data, key);
@@ -145,7 +145,7 @@ pub fn committed_witness(data: &[F64], key: &[u8; 32]) -> Vec<F64> {
 /// told it (`pcs_claim::lean_pcs::Options::shapes`, which the encode trusts to skip transforms of zeros): a data lane
 /// (`a = 0`) dense; a partner lane of [`PARTNER_DENSE`] dense, of [`PARTNER_SHORT`] a run at the start of each half
 /// (its `h = 0` masks' [`pcs_claim::mask::short_run`], its `h = 1` masks' [`H_RUN`]: the longer of the two), the
-/// others zero. [Added here, for leanVM `10a632c8`'s run-shaped lanes.]
+/// others zero.
 pub fn w_lane_shapes(n: usize) -> Vec<LaneShape> {
     let d = n - pcs_claim::LANE_FOLD;
     let half = 1usize << (d - 1);
@@ -171,8 +171,7 @@ pub fn w_lane_shapes(n: usize) -> Vec<LaneShape> {
 /// The shape of each of `T`'s 64 lanes (`2^(m+4)` words; a lane `a + 2 g` its four slots `f` of `2^{x''bits}` words),
 /// as its commitment is told it: dense in the groups `0 ..` [`MASK_GROUPS`] and at `a = 0` of the data's groups
 /// `.. 24`; a run of [`mask_run`] words at the start of each slot at `a = 0` of group 24 (`B_1` at its word 0, short
-/// masks) and at `a = 1` of [`PARTNER_SHORT`] (short masks); zero where [`t_lane_masked`] is not. [Added here, for
-/// leanVM `10a632c8`'s run-shaped lanes.]
+/// masks) and at `a = 1` of [`PARTNER_SHORT`] (short masks); zero where [`t_lane_masked`] is not.
 pub fn t_lane_shapes(m: usize) -> Vec<LaneShape> {
     let xb = kernel_bits(m);
     let run = mask_run(m).min(1 << xb);
@@ -211,7 +210,7 @@ pub const LIMB_SLOT: [usize; 3] = [0, 2, 1];
 /// A data column of `T`: limb slot `f` at `a = 0` of the groups `g0 .. g0 + count`, a run of `2^{x''bits}` words a
 /// group; its word `j` is word `j mod 2^{x''bits}` of group `g0 + j / 2^{x''bits}`'s run. `q`'s digit `d`'s limb
 /// `l` is [`LIMB_SLOT`]`[l]` of the groups `8 d .. 8 d + 8`, `P`'s digit 0's of the groups `16 .. 24`.
-pub struct Column {
+pub(crate) struct Column {
     base: parallel::SendPtr<F64>,
     starts: Vec<usize>,
     xb: usize,
@@ -220,7 +219,7 @@ pub struct Column {
 impl Column {
     /// # Safety
     /// `t` holds `T`'s `2^(m+4)` words and outlives the column; columns used at once are of distinct `(f, g)`.
-    pub unsafe fn new(t: *mut F64, m: usize, f: usize, g0: usize, count: usize) -> Self {
+    unsafe fn new(t: *mut F64, m: usize, f: usize, g0: usize, count: usize) -> Self {
         assert!(f < 4 && g0 + count <= 32);
         Self {
             base: parallel::SendPtr(t),
@@ -230,13 +229,8 @@ impl Column {
     }
 
     /// The column's words.
-    pub fn len(&self) -> usize {
+    fn len(&self) -> usize {
         self.starts.len() << self.xb
-    }
-
-    /// Whether it holds no word.
-    pub fn is_empty(&self) -> bool {
-        self.starts.is_empty()
     }
 
     /// Its words `start .. start + len`, inside one run.
@@ -256,7 +250,7 @@ impl Column {
 
 /// `fill(start, outs)` for every `chunk` words of `columns` (of one length; `chunk` a power of two, cut to a run),
 /// by the workers: `outs[c]` is column `c`'s words `start .. start + chunk`, written by that task alone.
-pub fn fill_columns(columns: &[&Column], chunk: usize, fill: impl Fn(usize, &mut [&mut [F64]]) + Sync) {
+pub(crate) fn fill_columns(columns: &[&Column], chunk: usize, fill: impl Fn(usize, &mut [&mut [F64]]) + Sync) {
     let len = columns.first().map_or(0, |c| c.len());
     assert!(columns.iter().all(|c| c.len() == len && c.xb == columns[0].xb) && chunk.is_power_of_two());
     let chunk = chunk.min(columns.first().map_or(1, |c| 1 << c.xb));
@@ -272,7 +266,7 @@ pub fn fill_columns(columns: &[&Column], chunk: usize, fill: impl Fn(usize, &mut
 ///
 /// # Safety
 /// As [`Column::new`]'s.
-pub unsafe fn data_columns(t: *mut F64, m: usize) -> [[Column; 3]; 3] {
+pub(crate) unsafe fn data_columns(t: *mut F64, m: usize) -> [[Column; 3]; 3] {
     // SAFETY: the caller's.
     std::array::from_fn(|c| std::array::from_fn(|l| unsafe { Column::new(t, m, LIMB_SLOT[l], 8 * c, 8) }))
 }
@@ -281,7 +275,7 @@ pub unsafe fn data_columns(t: *mut F64, m: usize) -> [[Column; 3]; 3] {
 /// masks: written at their first [`mask_run`] positions alone ([`kernel_masks`]; [`put_b1`] writes word 0 of three of
 /// them), the rest zero. The runs of the masked lanes ([`t_lane_masked`]) outside the dense groups but the data's,
 /// the slots `f < 3` at `a = 0` of the groups `.. 24` ([`data_columns`]). (The zero lanes' runs are never written.)
-pub fn sparse_runs(m: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
+pub(crate) fn sparse_runs(m: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
     let run = 1usize << kernel_bits(m);
     (MASK_GROUPS..32).flat_map(move |g| {
         (0..2).filter(move |&a| t_lane_masked(a, g)).flat_map(move |a| {
@@ -293,7 +287,7 @@ pub fn sparse_runs(m: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
 }
 
 /// `P`'s digit 1, the constant `B_1 = b1`: word 0 of group 24's limb slots.
-pub fn put_b1(m: usize, t: &mut [F64], b1: [F64; 3]) {
+pub(crate) fn put_b1(m: usize, t: &mut [F64], b1: [F64; 3]) {
     for (l, &f) in LIMB_SLOT.iter().enumerate() {
         t[kernel_index(m, f, 0, 24, 0)] = b1[l];
     }
@@ -304,7 +298,7 @@ pub fn put_b1(m: usize, t: &mut [F64], b1: [F64; 3]) {
 /// groups `0 .. MASK_GROUPS` and at the positions `x'' <` [`mask_run`]`(m)` of the others; nothing else written (the
 /// rest of the masked lanes' short runs and the 29 zero lanes stay zero).
 /// Stream [`STREAM_T`] `+ 2^24 lane + c` draws the masks of chunk `c` (`2^14` positions) of lane `lane = a + 2 g`.
-pub fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
+pub(crate) fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
     let xb = kernel_bits(m);
     let run = 1usize << xb;
     assert_eq!(t.len(), 1 << (m + 4));

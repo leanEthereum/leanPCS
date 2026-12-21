@@ -1721,7 +1721,7 @@ pub fn fill_limbs8(out: [&mut [F64]; 3], f: impl Fn(usize) -> Ex8 + Sync) {
     });
 }
 
-/// [`fill_limbs8`] with two `K`-values a run made a block of [`FILL8_BLOCK`] runs at a time and two sums:
+/// [`fill_limbs8`] with two `K`-values a run made a block of `FILL8_BLOCK` runs at a time and two sums:
 /// `prepare(first, p, p')` writes those of runs `first .. first + p.len()` (values that take one inversion a block,
 /// Montgomery's trick), `f(j, p_j, p'_j)` gives run `j`'s value, written as there, and two terms; returns the sums of
 /// the terms over every run and lane. [Added here.]

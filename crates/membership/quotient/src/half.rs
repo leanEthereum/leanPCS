@@ -3,7 +3,7 @@
 //! the fixed constant `Y^3` (`docs/membership/V5Z_POLES.md`, `docs/membership/V5.md`).
 //!
 //! **Labels** (v5c, `docs/night/mgas.md`). Cell `c` of a domain of `n = 2^m` cells sits at position `c >> 1` of the
-//! column `ũ` or `ṽ` ([`column`]) over `T' = span(β_0 .. β_{m-2})`, and its label is
+//! column `ũ` or `ṽ` ([`column()`]) over `T' = span(β_0 .. β_{m-2})`, and its label is
 //! [`label`]`(c) = point(c >> 1) + column(c) γ`, `γ = β_{m-1}`: a bijection of the cells onto
 //! `span(β_0 .. β_{m-1})`. Row `r`'s cells `X, Y, C, V` (`4r .. 4r + 3`) are `ũ(y)`, `ṽ(y)`, `ṽ(y + 1)`, `ũ(y + 1)`
 //! at `y = point(2r) ∈ R' = span(β_1 .. β_{m-2})`. The copy argument pairs, at each point `y` of `T'`, the cells

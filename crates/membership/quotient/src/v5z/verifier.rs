@@ -301,7 +301,7 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
     } = tables;
     let t = tracing::info_span!("open T").in_scope(|| opening::open_once(table, &claims.copy));
     // `T`'s freed words, tree and buffers returned to the system before `W`'s words are made again: the allocator
-    // would keep them resident (`prover_alloc::release`). [Added here.]
+    // would keep them resident (`prover_alloc::release`).
     prover_alloc::release();
     let i = tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring));
     let words = tracing::info_span!("W layout").in_scope(|| super::layout::committed_witness(&w_data, &key));
