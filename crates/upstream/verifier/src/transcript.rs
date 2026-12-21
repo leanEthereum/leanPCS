@@ -228,4 +228,3 @@ pub fn sumcheck(
     }
     Ok((point, claim))
 }
-

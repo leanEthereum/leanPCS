@@ -7,8 +7,7 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
 use crate::{
-    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading_with, open, open_claim,
-    open_many, zk,
+    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading_with, open, open_claim, open_many, zk,
 };
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
@@ -377,7 +376,10 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
         let mut table = leading.clone();
         table.resize(1 << n, F64::ZERO);
         let point = point(n, &mut rng);
-        let (short, full) = (commit_leading_with(leading.clone(), n, &CommitOptions::default()), commit(table.clone()));
+        let (short, full) = (
+            commit_leading_with(leading.clone(), n, &CommitOptions::default()),
+            commit(table.clone()),
+        );
         assert!(short.words() == leading && full.words() == table, "{lanes} lanes");
         assert_eq!(short.commitment(), full.commitment(), "{lanes} lanes");
         let (claim, proof) = open(short, &point);

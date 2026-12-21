@@ -33,7 +33,7 @@ pub use lean_pcs_prover::LaneShape;
 use primitives::field::{F64, F192};
 
 use crate::{FreshWords, LANE_FOLD, zero_lanes};
-pub use lean_pcs_verifier::{DIGEST_BYTES, SECURITY_BITS, VERSION};
+pub use lean_pcs_verifier::{DIGEST_BYTES, VERSION};
 use leanvm_verifier::{E, WhirConfig};
 
 /// A commitment's root: a SHAKE256-320 digest.
