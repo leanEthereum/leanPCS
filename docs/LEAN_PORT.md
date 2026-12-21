@@ -20,7 +20,7 @@ Ported (`lean/membership`). What remains:
   implying it, and a ZK-WHIR PCS proved to meet it; the deployed openings (plain WHIR) do not.
 - **`WiringCheck`** (completeness's evaluated hypothesis: the wiring's coefficient `n − 2` nonzero) by a kernel proof.
 - Deduplication between the soundness and completeness lines (`Soundness/PcsVH*.lean` copy
-  `E2ECompleteness.Pcs{WithHash,Duplex,Cost}`; `tableEval_eq_mle`, `tau_systemL`).
+  `E2ECompleteness.Pcs{WithHash,Duplex,Cost}`; `tau_systemL`).
 
 ## leanVM
 

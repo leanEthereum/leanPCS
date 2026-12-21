@@ -1,14 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 -- Adapted from this repository's `formal/EndToEnd/Bridge/Setup.lean` (`wiringSetup_eq`) at commit abe22812 to the
 -- EIP's PCS claims: the Statement's setup (`setupWith`, the commitment with its out-of-domain answer) is `SoundPcs`'s
--- `setupPcs` of the Statement's wiring table. `wiringTable_eq` and `tableEval_eq_mle` are copies of
--- `formal/EndToEnd/Completeness/E2ECompleteness/{PcsCircuit,PcsClaims}.lean`'s, so that this line does not import
--- the completeness line.
+-- `setupPcs` of the Statement's wiring table. `wiringTable_eq` comes from
+-- `formal/EndToEnd/Completeness/E2ECompleteness/PcsCircuit.lean` at commit c258aadd.
+-- The table-evaluation lemmas come from `Shared.PcsTableEval`.
 import Soundness.PcsExtract
 import Bridge.Setup
 import Completeness.Read
-import LeanVM.Prover.Mle
-import LeanVM.Protocol.Whir.Complete.Tables
+import Shared.PcsTableEval
 
 /-!
 # The circuit's commitment
@@ -28,6 +27,7 @@ namespace PcsKS
 
 open QuotientRpm QuotientSecurity Compose ComposePcs LeanVM LeanVM.Parameters
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile WhirBridge WhirBridge.Pcs SoundPcs
+open Shared.PcsTableEval (tableEval_eq_mle_arr)
 
 /-! ## A computation's continuation on its support -/
 
@@ -60,42 +60,6 @@ theorem wiringTable_size (hσ : SigmaSize) :
 
 theorem cellOf_idx (x : Fin (22 + 2) → Bool) : QuotientSecurity.cellOf (Completeness.idx x) = x :=
   funext fun k ↦ Completeness.testBit_idx x k
-
-/-! ## Claims on arrays are claims on tables -/
-
-/-- **An array's claim is F1's `mle` of the table it holds.** -/
-theorem tableEval_eq_mle {V : ℕ} (A : Array K) (hsz : A.size = 2 ^ V) (c : (Fin V → Bool) → K)
-    (hA : ∀ i, A.getD i 0 = Completeness.natTable c i) (p : List E) (hp : p.length = V) :
-    PcsQuotient.tableEval A p = mle (fun b ↦ ofK (c b)) (fun k : Fin V ↦ p.getD k 0) := by
-  rw [Completeness.mle_eq_tableEvalN]
-  have hl : List.ofFn (fun k : Fin V ↦ p.getD k 0) = p := by
-    apply List.ext_getElem (by simp [hp])
-    intro i h1 h2
-    simp [List.getElem?_eq_getElem h2]
-  rw [hl, PcsQuotient.tableEval, LeanVM.Prover.mleK_eq,
-    Whir.Complete.multilinearEval_eq_sum V _ _ (by simp [hsz]) hp, Completeness.tableEvalN]
-  refine Finset.sum_congr rfl fun i hi ↦ ?_
-  have hi' : i < 2 ^ V := Finset.mem_range.1 hi
-  have h2 : (A.toList.map ofK).getD i 0 = ofK (A.getD i 0) := by
-    simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, hi', hsz]
-  rw [h2, hA]
-
-/-- An array read as a table on `V` digits. -/
-def arrTable {V : ℕ} (A : Array K) : (Fin V → Bool) → K := fun b ↦ A.getD (Completeness.idx b) 0
-
-theorem getD_eq_natTable_arr {V : ℕ} (A : Array K) (hsz : A.size = 2 ^ V) (i : ℕ) :
-    A.getD i 0 = Completeness.natTable (arrTable (V := V) A) i := by
-  unfold Completeness.natTable arrTable
-  split_ifs with h
-  · rw [Completeness.idx_bitsOf V i h]
-  · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]
-    rfl
-
-/-- **An array's claim is F1's `mle` of the array read on the cube.** -/
-theorem tableEval_eq_mle_arr {V : ℕ} (A : Array K) (hsz : A.size = 2 ^ V) (p : List E)
-    (hp : p.length = V) :
-    PcsQuotient.tableEval A p = mle (fun b ↦ ofK (arrTable (V := V) A b)) (fun k : Fin V ↦ p.getD k 0) :=
-  tableEval_eq_mle A hsz _ (getD_eq_natTable_arr A hsz) p hp
 
 /-! ## The wiring table as a column -/
 
