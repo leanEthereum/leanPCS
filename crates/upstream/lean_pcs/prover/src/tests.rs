@@ -7,7 +7,7 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
 use crate::{
-    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading, commit_leading_with, open, open_claim,
+    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading_with, open, open_claim,
     open_many, zk,
 };
 
@@ -377,7 +377,7 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
         let mut table = leading.clone();
         table.resize(1 << n, F64::ZERO);
         let point = point(n, &mut rng);
-        let (short, full) = (commit_leading(leading.clone(), n), commit(table.clone()));
+        let (short, full) = (commit_leading_with(leading.clone(), n, &CommitOptions::default()), commit(table.clone()));
         assert!(short.words() == leading && full.words() == table, "{lanes} lanes");
         assert_eq!(short.commitment(), full.commitment(), "{lanes} lanes");
         let (claim, proof) = open(short, &point);
@@ -458,7 +458,7 @@ fn lane_shapes_leave_the_bytes_unchanged() {
             })
             .collect();
         let points = [point(n, &mut rng), point(n, &mut rng)];
-        let plain = commit_leading(words.clone(), n);
+        let plain = commit_leading_with(words.clone(), n, &CommitOptions::default());
         let want = open_many(&plain, &points);
         assert!(want.iter().all(|(claim, proof)| verify(claim, proof)), "layout {k}");
         for (shapes, keep_codeword, parts) in [
@@ -514,7 +514,7 @@ fn leading_lanes_open_by_reference_as_the_table() {
     let points: Vec<Vec<E>> = (0..3).map(|_| point(n, &mut rng)).collect();
     // Each opening alone, by value, of the table's own commitment.
     let alone: Vec<_> = points.iter().map(|p| open(commit(table.clone()), p)).collect();
-    let short = commit_leading(leading, n);
+    let short = commit_leading_with(leading, n, &CommitOptions::default());
     assert_eq!(open(&short, &points[0]), alone[0]);
     assert_eq!(open_many(&short, &points), alone);
 }
@@ -569,8 +569,8 @@ fn a_claim_opens_as_its_point() {
     }
 }
 
-/// A commitment split into its prover's state and its words opens, the words given back borrowed or owned, as the
-/// whole commitment does; the out-of-domain projection travels with the state.
+/// A commitment split into its prover's state and its words opens, the words given back, as the whole commitment
+/// does; the out-of-domain projection travels with the state.
 #[test]
 fn a_commitment_opens_from_its_parts() {
     let n = 17;
@@ -579,8 +579,6 @@ fn a_commitment_opens_from_its_parts() {
     let points: Vec<Vec<E>> = (0..2).map(|_| point(n, &mut rng)).collect();
     let want: Vec<_> = points.iter().map(|p| open(commit(table.clone()), p)).collect();
     let (oracle, words) = commit(table).into_parts();
-    assert_eq!(oracle.open(&words, &points[0]), want[0]);
-    assert_eq!(oracle.open_many(&words, &points), want);
     let committed = Committed::from_parts(oracle, words);
     assert_eq!(open_many(&committed, &points), want);
     assert_eq!(open(committed, &points[1]), want[1]);
@@ -597,7 +595,7 @@ fn a_commitment_refuses_other_words() {
     } else {
         words.pop();
     }
-    oracle.open(&words, &point(17, &mut rng));
+    let _ = Committed::from_parts(oracle, words);
 }
 
 /// Each proof of `open_many` is the proof `open` gives alone, from a commitment that shares nothing with the others, and

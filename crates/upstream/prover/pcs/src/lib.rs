@@ -6,7 +6,6 @@
 
 pub mod merkle;
 pub mod ntt;
-pub mod ood;
 pub mod pack;
 pub mod ring_switch;
 pub mod stack_open;
@@ -17,5 +16,5 @@ mod whir_lanes;
 mod whir_ntt_ext;
 
 pub use ntt::LaneShape;
-pub use stack_open::{PointOpening, RingSwitchOpen, StackClaim, open_points, project_claims};
+pub use stack_open::{PointOpening, StackClaim, open_points, project_claims};
 pub use whir::{CommitOptions, Keccak256, Oracle, ProverData, TreeHash, commit_oracle};

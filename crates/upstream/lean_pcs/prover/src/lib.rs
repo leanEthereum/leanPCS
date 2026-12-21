@@ -46,7 +46,7 @@ pub struct Committed {
     words: Vec<F64>,
 }
 
-/// The prover's state of a commitment apart from its words, which [`CommittedOracle::open`] takes back.
+/// The prover's state of a commitment apart from its words, which [`Committed::from_parts`] takes back.
 pub struct CommittedOracle {
     head: Head,
     prover: ProverData<DIGEST_BYTES, ShakeTree>,
@@ -70,7 +70,7 @@ impl Committed {
         self.oracle.head.commitment
     }
 
-    /// Returns the committed words: the leading lanes [`commit_leading`] was given, or the whole table.
+    /// Returns the committed words: the leading lanes [`commit_leading_with`] was given, or the whole table.
     pub fn words(&self) -> &[F64] {
         &self.words
     }
@@ -94,39 +94,6 @@ impl Committed {
     pub fn from_parts(oracle: CommittedOracle, words: Vec<F64>) -> Self {
         oracle.head.check(&words);
         Self { oracle, words }
-    }
-}
-
-impl CommittedOracle {
-    /// Returns the public commitment.
-    pub fn commitment(&self) -> Commitment {
-        self.head.commitment
-    }
-
-    /// Opens the commitment at `point`, the words given back: the opening [`open`] gives of the whole commitment.
-    /// `words` must be the committed words, as [`Committed::from_parts`] says.
-    ///
-    /// # Panics
-    ///
-    /// As [`Committed::from_parts`] and [`open`].
-    pub fn open(&self, words: &[F64], point: &[E]) -> (PcsClaim, Vec<u8>) {
-        self.open_many(words, &[point]).pop().expect("one opening")
-    }
-
-    /// [`open_many`] with the words given back, as [`CommittedOracle::open`].
-    ///
-    /// # Panics
-    ///
-    /// As [`Committed::from_parts`] and [`open_many`].
-    pub fn open_many<P: AsRef<[E]>>(&self, words: &[F64], points: &[P]) -> Vec<(PcsClaim, Vec<u8>)> {
-        self.head.check(words);
-        let points: Vec<(&[E], Option<E>)> = points.iter().map(|point| (point.as_ref(), None)).collect();
-        open_oracle(
-            &self.head,
-            Oracle::Borrowed(&self.prover),
-            Cow::Borrowed(words),
-            &points,
-        )
     }
 }
 
@@ -172,16 +139,8 @@ pub fn commit(words: Vec<F64>) -> Committed {
 
 /// Commits to the table of `2^n` words whose first words are `words` and the rest zero, for `16 <= n <= 32`. Only the
 /// leading lanes are encoded: `words` is a whole number of the `2^(n - 6)` words of a lane, at most `2^n`. The
-/// commitment and the openings are those of the table with its zeros written out.
-///
-/// # Panics
-///
-/// If `n` is unsupported or `words` is not such a length.
-pub fn commit_leading(words: Vec<F64>, n: usize) -> Committed {
-    commit_leading_with(words, n, &CommitOptions::default())
-}
-
-/// [`commit_leading`] with `options`, which do not change the commitment or its openings.
+/// commitment and the openings are those of the table with its zeros written out. `options` do not change the
+/// commitment or its openings:
 ///
 /// - `options.shapes` is empty, or the shape of each leading lane, lane `i` being words `i * 2^(n - 6)` to
 ///   `(i + 1) * 2^(n - 6)` and its row `r` the word `r` of it. The encode skips transforms of the zeros a shape
@@ -194,8 +153,8 @@ pub fn commit_leading(words: Vec<F64>, n: usize) -> Committed {
 ///
 /// # Panics
 ///
-/// As [`commit_leading`], if the shapes are neither none nor one per lane, or, with debug assertions, if a lane does
-/// not have its shape.
+/// If `n` is unsupported or `words` is not such a length, if the shapes are neither none nor one per lane, or, with
+/// debug assertions, if a lane does not have its shape.
 pub fn commit_leading_with(words: Vec<F64>, n: usize, options: &CommitOptions<'_>) -> Committed {
     commit_leading_at_rate(words, n, LOG_INV_RATE, options)
 }
