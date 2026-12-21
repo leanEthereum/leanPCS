@@ -45,7 +45,7 @@ pub use super::verifier::{
 /// `G`'s limb 2 and limb code 3, the last five slots, are zero, so the commitment of these `11 N` words is the whole
 /// stack's (`pcs_claim::lean_pcs::commit_leading`), and each leaf of its tree hashes its 20 zero lanes (160 bytes, a
 /// whole SHAKE256 block) from one precomputed state (`lean_pcs_prover`'s trees).
-pub const QUOTIENT_WORDS: usize = 11;
+const QUOTIENT_WORDS: usize = 11;
 use super::verifier::{Pi2Stack, Reduced, Spec, claim};
 
 /// Words copied by the workers in runs of this many (`parallel::map_collect` writes each run whole).
@@ -57,7 +57,7 @@ fn b_coefficients(novel: &[F64]) -> Vec<F64> {
 }
 
 /// The extension coset `D = β_{m+1} + V_{m+1}` (`2N` points, disjoint from `V_m`): its offset.
-pub fn extension_offset(log_n: usize) -> F64 {
+fn extension_offset(log_n: usize) -> F64 {
     beta()[log_n + 1]
 }
 
@@ -259,7 +259,7 @@ fn broken_holes(circuit: &Circuit, w: &[F64], public: &[F192], gammas: &[F192]) 
 }
 
 /// The public side `c(α) = Σ_J F_J / (α + ω_{τ_J})` over the ports of nonzero value.
-pub fn public_side(spec: &Spec, public: &[F192], alpha: F192, gammas: &[F192]) -> F192 {
+fn public_side(spec: &Spec, public: &[F192], alpha: F192, gammas: &[F192]) -> F192 {
     spec.port_terms.iter().fold(F192::ZERO, |acc, j| {
         acc + j.value.eval(&|c| public[c], gammas) * (alpha + F192::from(point(j.tag as usize))).inv()
     })

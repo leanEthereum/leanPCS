@@ -68,7 +68,7 @@ pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
 /// The positions `π2`'s circuit must fit: `2^24`, D8t's design point (D16v's before it), its quotient commitment `Q` (`12N` words) a
 /// `2^28` stack (`docs/leanvm/rec/SPEC-REC.md` §2.5: PCS version 1's largest certified one; leanPCS commits up to
 /// `2^32` words).
-pub const FIT_LOG_N: u8 = 24;
+const FIT_LOG_N: u8 = 24;
 
 /// D8t's rows: 8 positions ([`super::keccak8::D8`]: Keccak-f in 122,880 positions, two row arrays a round;
 /// `docs/night/rd8t.md`). D16v's rows of 16 (SPEC-REC.md §2.4) are removed (2026-12-19).

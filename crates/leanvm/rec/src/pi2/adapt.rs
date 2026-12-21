@@ -58,7 +58,7 @@ fn expr(poly: &spec::Poly) -> Formula {
 }
 
 /// How many roots and elements the public inputs hold: one past the largest index the ports and the calls name.
-pub fn public_counts(c: &spec::Circuit) -> (usize, usize) {
+fn public_counts(c: &spec::Circuit) -> (usize, usize) {
     let (mut roots, mut elements) = (0, 0);
     let mut see = |root: Option<u32>, element: Option<u32>| {
         if let Some(i) = root {
@@ -92,7 +92,7 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
     let (n, width) = (c.n(), c.width());
     let mut formulas: Vec<Formula> = vec![];
     let mut pairs = vec![];
-    for (r, region) in c.regions.iter().enumerate() {
+    for region in &c.regions {
         let holes: Vec<usize> = (0..width)
             .filter(|&k| matches!(region.roles[k], spec::Formula::Port(_)))
             .collect();
@@ -101,7 +101,6 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
                 panic!("region {}: role {k} reads the hole {h}", region.name);
             }
         }
-        let _ = r;
     }
     let id = |f: Formula, formulas: &mut Vec<Formula>| match formulas.iter().position(|g| *g == f) {
         Some(i) => i,

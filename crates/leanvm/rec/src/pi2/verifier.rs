@@ -217,7 +217,7 @@ pub fn kappa_terms(circuit: &Circuit) -> Vec<(SpecPair, F64)> {
 }
 
 /// `Ẑ_s`'s recursion constants `c_1 … c_count`.
-pub fn normalised_constants(e: &[F64]) -> Vec<F64> {
+fn normalised_constants(e: &[F64]) -> Vec<F64> {
     let mut norm = F64::ONE;
     e.iter()
         .map(|&x| {

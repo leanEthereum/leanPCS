@@ -77,7 +77,7 @@ impl Constants {
 
     /// At least `n` ones made and not handed out: a permutation's are made before its rows, which are consecutive
     /// (`Sponge::absorb`).
-    pub fn reserve_ones(&mut self, b: &mut Builder, n: usize) {
+    fn reserve_ones(&mut self, b: &mut Builder, n: usize) {
         while self.ones.len() < n {
             self.one_row(b);
         }

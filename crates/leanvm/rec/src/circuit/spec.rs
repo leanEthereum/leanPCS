@@ -204,7 +204,7 @@ pub enum CallWord {
 }
 
 /// `CallWord::Pair`'s word: coordinate `k` of `pair_point(z)`.
-pub fn pair_word(z: E, k: u8) -> [u8; 32] {
+fn pair_word(z: E, k: u8) -> [u8; 32] {
     element_word(leanvm_statement::transcript::pair_point(z)[k as usize])
 }
 
@@ -241,13 +241,13 @@ pub fn root_tail(root: &[u8; ROOT_BYTES]) -> [u8; 32] {
 }
 
 /// A 32-byte word's four limbs in the statement's order: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
-pub fn statement_limbs(word: &[u8; 32]) -> [u64; 4] {
+fn statement_limbs(word: &[u8; 32]) -> [u64; 4] {
     std::array::from_fn(|l| u64::from_be_bytes(word[8 * l..8 * l + 8].try_into().expect("8 bytes")))
 }
 
 /// A 32-byte word's four limbs, limb `l` the big-endian `u64` of bytes `24−8l..32−8l` (an element word's fourth limb
 /// is zero).
-pub fn word_limbs(word: &[u8; 32]) -> [u64; 4] {
+fn word_limbs(word: &[u8; 32]) -> [u64; 4] {
     std::array::from_fn(|l| u64::from_be_bytes(word[24 - 8 * l..32 - 8 * l].try_into().expect("8 bytes")))
 }
 

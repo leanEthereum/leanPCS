@@ -30,9 +30,7 @@ use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEAS
 pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
 use leanvm_statement::evm::deploy::phases;
 use evm_link::frame::FrameTxGas;
-use leanvm_statement::evm::machine::{
-    Chain, Outcome, VERIFIER, element_word, transaction_gas,
-};
+use leanvm_statement::evm::machine::{Chain, VERIFIER, element_word, transaction_gas};
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{Checks, PAYLOAD_BYTES};
@@ -189,7 +187,7 @@ pub fn calls(inst: &Instance, recorded: &Recorded) -> Vec<Claim> {
 }
 
 /// The claims the Rust verifier's reduction of `stream` gives, as words: what the contract must write.
-pub fn expected_calls(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<Fields<[u8; 32]>> {
+fn expected_calls(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<Fields<[u8; 32]>> {
     claim_words(
         inst,
         reduced,
@@ -231,7 +229,7 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
 
 /// How many of π1's claims hashes the transcript starts with (`Read::Hash`: those π2's circuit computes), which the
 /// statement hashes first.
-pub fn given_hashes(spec: &Spec) -> usize {
+fn given_hashes(spec: &Spec) -> usize {
     spec.reads.iter().filter(|r| **r == Read::Hash).count()
 }
 
@@ -332,16 +330,10 @@ pub fn chain(inst: &Instance, recorded: &Recorded) -> Chain {
     chain
 }
 
-/// The verifying contract run on `input` (the resolved claim, then the transcript) in EIP-8141's pure context, as
-/// `LEANPCS_VERIFIER` runs it: the outcome.
-pub fn pure_run(inst: &Instance, recorded: &Recorded, input: &[u8]) -> Outcome {
-    chain(inst, recorded).execute_pure(VERIFIER, input, AMPLE)
-}
-
-/// The statement the verifying contract returns on `input`, or `None` if it reverts (or returns anything but 40
-/// bytes).
+/// The statement the verifying contract returns on `input` (the resolved claim, then the transcript) in EIP-8141's
+/// pure context, as `LEANPCS_VERIFIER` runs it, or `None` if it reverts (or returns anything but 40 bytes).
 pub fn run(inst: &Instance, recorded: &Recorded, input: &[u8]) -> Option<[u8; PAYLOAD_BYTES]> {
-    pure_run(inst, recorded, input).output.and_then(|o| o.try_into().ok())
+    chain(inst, recorded).execute_pure(VERIFIER, input, AMPLE).output.and_then(|o| o.try_into().ok())
 }
 
 /// The leanPCS proof frame's `data` of a PIOP input (`claim || transcript`) and a statement: `claim || statement ||
@@ -381,8 +373,6 @@ pub fn transaction_of(data: &[u8], execution: u64) -> FrameTxGas {
 /// What a proof frame costs.
 #[derive(Clone, Debug)]
 pub struct GasReport {
-    /// The PIOP's input: the resolved claim and the transcript.
-    pub input_bytes: usize,
     pub stream_bytes: usize,
     /// The sample proof frame's data (`claim || statement || transcript`).
     pub frame: Vec<u8>,
@@ -495,7 +485,6 @@ pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
     phases.retain(|p| p.phase != MEASURE);
     phases.sort_by_key(|p| std::cmp::Reverse(p.gas));
     GasReport {
-        input_bytes: data.len(),
         stream_bytes: stream.len(),
         frame: frame(&data, &statement),
         execution: outcome.execution - measured,
