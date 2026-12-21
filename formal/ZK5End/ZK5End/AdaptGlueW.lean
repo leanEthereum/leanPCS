@@ -496,34 +496,42 @@ theorem mem_support_liftSim {α : Type} {X : OracleComp RandomPermutationOracles
 
 /-! ### The edges a run adds -/
 
-set_option maxHeartbeats 0 in
+/-- `π`'s step adds at most one edge, at any state type (so that the proof never meets `KeccakState`). -/
+theorem permWith_len {S : Type} [DecidableEq S] [Fintype S] [SampleableType S] (V E : PermutationEdges S)
+    (q : (permutationOracleSpec S).Domain) :
+    ∀ z ∈ support ((MerkleHide.permWith V q).run E), z.2.length ≤ E.length + 1 := by
+  intro z hz
+  rcases q with x | y
+  · simp only [MerkleHide.permWith, StateT.run_mk] at hz
+    split at hz
+    · simp only [support_pure, Set.mem_singleton_iff] at hz
+      subst hz; exact Nat.le_succ _
+    · simp only [support_map, Set.mem_image] at hz
+      obtain ⟨y, -, rfl⟩ := hz
+      simp only [List.length_cons]; omega
+  · simp only [MerkleHide.permWith, StateT.run_mk] at hz
+    split at hz
+    · simp only [support_pure, Set.mem_singleton_iff] at hz
+      subst hz; exact Nat.le_succ _
+    · simp only [support_map, Set.mem_image] at hz
+      obtain ⟨y, -, rfl⟩ := hz
+      simp only [List.length_cons]; omega
+
 theorem progOracle_len (t : RandomPermutationOracles.Domain) (s : SimState) :
     ∀ z ∈ support ((progOracle t).run s), z.2.1.length ≤ s.1.length + permutationCallCost t ∧ z.2.2 = s.2 := by
   intro z hz
-  rcases t with n | (x | y)
+  rcases t with n | q
   · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
     obtain ⟨u, -, rfl⟩ := hz
-    simp
+    simp [permutationCallCost]
   · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
     obtain ⟨p, hp, rfl⟩ := hz
-    simp only [MerkleHide.permWith, StateT.run_mk] at hp
-    split at hp
-    · simp only [support_pure, Set.mem_singleton_iff] at hp
-      subst hp
-      simp [permutationCallCost]
-    · simp only [support_map, Set.mem_image] at hp
-      obtain ⟨y, -, rfl⟩ := hp
-      simp [permutationCallCost]
-  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-    obtain ⟨p, hp, rfl⟩ := hz
-    simp only [MerkleHide.permWith, StateT.run_mk] at hp
-    split at hp
-    · simp only [support_pure, Set.mem_singleton_iff] at hp
-      subst hp
-      simp [permutationCallCost]
-    · simp only [support_map, Set.mem_image] at hp
-      obtain ⟨y, -, rfl⟩ := hp
-      simp [permutationCallCost]
+    refine ⟨?_, rfl⟩
+    have := permWith_len s.2 s.1 q p hp
+    have hc : permutationCallCost (Sum.inr q) = 1 := by
+      rcases q with x | y <;> rfl
+    simp only [hc]
+    exact this
 
 /-- **A run of at most `Q` calls adds at most `Q` edges** and programs none. -/
 theorem liftSim_len {α : Type} (oa : OracleComp RandomPermutationOracles α) :
@@ -652,21 +660,38 @@ variable {σ₀ : Type} (pre₀ : OracleComp RandomPermutationOracles σ₀)
   (mid₁ : σ₁ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂ × Array K)))
   (mid₂ : σ₂ → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃ × Commitment × Claim)))
 
-set_option maxHeartbeats 0 in
-theorem midE_short (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (st₁ : σ₁) (c : Commitment) :
-    ShortClaims wLayout.n (midE mid₁ mid₂ st₁ c) := by
+/-- `midE`, abstract in `T`'s commitment, so that the proof never elaborates the concrete `tCommitM`. -/
+theorem midG_short {σ₁' σ₂' σ₃' Θ : Type} (tC : Array K → OracleComp RandomPermutationOracles (Θ × Commitment))
+    (mid₁' : σ₁' → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₂' × Array K)))
+    (mid₂' : σ₂' → Commitment → OracleComp RandomPermutationOracles (Bool ⊕ (σ₃' × Commitment × Claim)))
+    (hS : ∀ s c, ShortClaims wLayout.n (mid₂' s c)) (st₁ : σ₁') (c : Commitment) :
+    ShortClaims wLayout.n
+      (do
+        let e₁ ← mid₁' st₁ c
+        match e₁ with
+        | .inl b => pure (.inl b)
+        | .inr (st₂, tt) => do
+          let p ← tC tt
+          let e₂ ← mid₂' st₂ p.2
+          match e₂ with
+          | .inl b => (pure (.inl b) : OracleComp RandomPermutationOracles _)
+          | .inr (st₃, cW, clW) => pure (.inr ((st₃, p.1), cW, clW))) := by
   intro q cW clW he
-  simp only [midE, mem_support_bind_iff] at he
+  simp only [mem_support_bind_iff] at he
   obtain ⟨e₁, -, he⟩ := he
   rcases e₁ with b | ⟨st₂, tt⟩
-  · simp at he
+  · simp only [support_pure, Set.mem_singleton_iff, reduceCtorEq] at he
   · simp only [mem_support_bind_iff] at he
     obtain ⟨p, -, e₂, h₂, he⟩ := he
     rcases e₂ with b | ⟨st₃, cW', clW'⟩
-    · simp at he
+    · simp only [support_pure, Set.mem_singleton_iff, reduceCtorEq] at he
     · simp only [support_pure, Set.mem_singleton_iff, Sum.inr.injEq, Prod.mk.injEq] at he
       rw [he.2.2]
       exact hS st₂ p.2 st₃ cW' clW' h₂
+
+theorem midE_short (hS : ∀ s c, ShortClaims wLayout.n (mid₂ s c)) (st₁ : σ₁) (c : Commitment) :
+    ShortClaims wLayout.n (midE mid₁ mid₂ st₁ c) :=
+  midG_short tCommitM mid₁ mid₂ hS st₁ c
 
 /-- **A bad opening after the mask**, its badness `bad`. -/
 def flagRG {σ : Type} (bad : Array K → Commitment → Commitment → Claim → Bool) (D : Fin wLayout.dataDim → K)
