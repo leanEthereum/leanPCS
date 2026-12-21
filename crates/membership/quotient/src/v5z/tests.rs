@@ -758,8 +758,9 @@ fn completeness_on_membership() {
         "the index commitment"
     );
     assert_eq!(
-        digest, "cee74a85cf52e90aa32238e987181f7e9be5ccd44968dc8ad5726b1f6810521a",
-        "the proof (the pruned masks, docs/night/mmask.md; v5d's label, docs/night/eipfaithful.md)"
+        digest, "2cf6ebe89275bd1b99e74a8165b57bf3ded828ea7b287d1bba15067a0c6e64cf",
+        "the proof (the pruned masks, docs/night/mmask.md; v5d's label, docs/night/eipfaithful.md; leanPCS's WHIR shape, \
+         crates/upstream/README.md)"
     );
     assert_eq!(
         verify_openings(
