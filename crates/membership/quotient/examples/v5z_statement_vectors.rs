@@ -38,7 +38,7 @@ use std::fmt::Write as _;
 use primitives::field::{F64, F192};
 use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
 use quotient::half;
-use quotient::opening::{Claim, Commitment, PcsClaim};
+use quotient::opening::{Claim, Commitment};
 use quotient::statement::{DEPTH, Secret, Statement, pair};
 use quotient::transcript::Proof;
 use quotient::v5z::circuit::HalfCircuit;
@@ -109,22 +109,9 @@ fn reduction_line(log_rows: usize, index: &Commitment, statement: &Statement, st
     out
 }
 
-/// An opening: leanPCS's bytes.
-#[derive(Clone)]
-struct RawOpening {
-    bytes: Vec<u8>,
-}
-
-impl RawOpening {
-    fn tokens(&self, out: &mut String) {
-        write!(out, " {} {}", self.bytes.len(), hex_hash(&self.bytes)).unwrap();
-    }
-}
-
-/// An honest opening, checked.
-fn raw(claim: &PcsClaim, proof: &[u8]) -> RawOpening {
-    pcs_claim::lean_pcs::verify_claim(claim, proof).expect("the opening holds");
-    RawOpening { bytes: proof.to_vec() }
+/// An opening's tokens: its length, then its bytes (leanPCS's) in hex.
+fn opening_tokens(out: &mut String, opening: &[u8]) {
+    write!(out, " {} {}", opening.len(), hex_hash(opening)).unwrap();
 }
 
 /// A whole proof: the reduction's stream and the three openings.
@@ -134,7 +121,7 @@ struct Whole {
     index: Commitment,
     statement: Statement,
     stream: Vec<F192>,
-    openings: [RawOpening; 3],
+    openings: [Vec<u8>; 3],
 }
 
 impl Whole {
@@ -150,14 +137,14 @@ impl Whole {
             .pcs_claims(&self.index, &commitments)
             .iter()
             .zip(&self.openings)
-            .all(|(claim, raw)| pcs_claim::lean_pcs::verify_claim(claim, &raw.bytes).is_ok())
+            .all(|(claim, opening)| pcs_claim::lean_pcs::verify_claim(claim, opening).is_ok())
     }
 
     fn line(&self) -> String {
         let mut out = String::new();
         head(&mut out, "P", self.log_rows, &self.index, &self.statement, &self.stream);
         for opening in &self.openings {
-            opening.tokens(&mut out);
+            opening_tokens(&mut out, opening);
         }
         out.push_str(if self.accepts() { " ACCEPT" } else { " REJECT" });
         out
@@ -183,18 +170,16 @@ fn tampered(honest: &Whole) -> Vec<(&'static str, Whole)> {
     add("statement", &|w| w.statement.root[3] ^= 0x10);
     add("index root", &|w| w.index.root[39] ^= 1);
     add("index ood", &|w| w.index.ood += F192::ONE);
-    add("opening's first byte", &|w| w.openings[0].bytes[0] ^= 1 << 7);
+    add("opening's first byte", &|w| w.openings[0][0] ^= 1 << 7);
     add("opening's middle byte", &|w| {
-        let at = w.openings[1].bytes.len() / 2;
-        w.openings[1].bytes[at] ^= 1
+        let at = w.openings[1].len() / 2;
+        w.openings[1][at] ^= 1
     });
-    add("opening's last byte", &|w| {
-        *w.openings[2].bytes.last_mut().unwrap() ^= 0x10
-    });
+    add("opening's last byte", &|w| *w.openings[2].last_mut().unwrap() ^= 0x10);
     add("opening truncated", &|w| {
-        w.openings[1].bytes.pop();
+        w.openings[1].pop();
     });
-    add("opening extended", &|w| w.openings[2].bytes.push(0));
+    add("opening extended", &|w| w.openings[2].push(0));
     add("openings swapped", &|w| w.openings.swap(0, 2));
     cases
 }
@@ -234,7 +219,7 @@ fn index_line(name: &str, circuit: &Circuit, commitment: &Commitment) -> String 
         "I {name} {} {} {} {} {}",
         circuit.log_rows,
         circuit.used_rows,
-        circuit.n_inputs(),
+        circuit.inputs.len(),
         hex_hash(&commitment.root),
         hex_e(commitment.ood)
     )
@@ -268,7 +253,7 @@ fn prover_line(
     seed: &[u8; 32],
     randomness: &Randomness,
     stream: &[F192],
-    openings: &[RawOpening; 3],
+    openings: &[Vec<u8>; 3],
 ) -> String {
     let mut out = format!("Q {name} {}", inputs.len());
     for byte in inputs.chunks(8) {
@@ -290,7 +275,7 @@ fn prover_line(
         write!(out, " {}", hex_e(x)).unwrap();
     }
     for opening in openings {
-        opening.tokens(&mut out);
+        opening_tokens(&mut out, opening);
     }
     out
 }
@@ -335,7 +320,10 @@ fn proofs(
         let stream = proved.proof.stream.clone();
         let openings = open(proved.tables, &proved.claims, &s.index);
         let claims = proved.claims.pcs_claims(&s.commitment, &proved.commitments);
-        let openings: [RawOpening; 3] = std::array::from_fn(|i| raw(&claims[i], &openings.0[i]));
+        for (claim, opening) in claims.iter().zip(&openings.0) {
+            pcs_claim::lean_pcs::verify_claim(claim, opening).expect("the opening holds");
+        }
+        let openings = openings.0;
         lines.push(prover_line(name, inputs, &seed, &randomness, &stream, &openings));
         lines.push(reduction_line(s.circuit.log_rows, &s.commitment, statement, &stream));
         assert!(
@@ -434,7 +422,14 @@ fn main() {
     let cases: Vec<(Statement, Vec<bool>)> = (0..2)
         .map(|_| {
             let x = random_hash(&mut rng);
-            (Statement { y: x, root: x, piop: [0; 32] }, bits(&x))
+            (
+                Statement {
+                    y: x,
+                    root: x,
+                    piop: [0; 32],
+                },
+                bits(&x),
+            )
         })
         .collect();
     proofs(&mut lines, &mut rng, "small14", &small, &cases, true);

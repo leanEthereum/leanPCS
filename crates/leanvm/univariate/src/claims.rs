@@ -191,7 +191,10 @@ impl<S: Scalar + PartialEq> Relations<S> {
         let mut merged: Vec<(Column, usize, u8, S)> = Vec::new();
         for (column, p, twist, coefficient) in terms {
             let p = renumber(p);
-            match merged.iter_mut().find(|(c, q, k, _)| *c == column && *q == p && *k == twist) {
+            match merged
+                .iter_mut()
+                .find(|(c, q, k, _)| *c == column && *q == p && *k == twist)
+            {
                 Some((_, _, _, existing)) => *existing += coefficient,
                 None => merged.push((column, p, twist, coefficient)),
             }

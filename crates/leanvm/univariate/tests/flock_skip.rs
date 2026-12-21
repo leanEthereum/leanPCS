@@ -11,17 +11,17 @@
 //!
 //! `cargo test --release -p leanvm_univariate --test flock_skip -- --nocapture`
 
-use leanvm_statement::field::E;
-use leanvm_statement::transcript::{Checks, FsShape, KeccakChannel, KeccakWriter, keccak_seed, sumcheck};
-use leanvm_univariate::prover::flock::Chain;
+use flock::field::F8;
+use flock::lagrange::lagrange_weights_naive;
 use flock::zerocheck::skip::{EqPoint, prove_skip, round1};
 use flock::zerocheck::univariate_skip_optimized::{
     c_s, medium_challenges, round1_shift_reduce_extract_c_packed_padded, small_challenges,
 };
 use flock::zerocheck::{PaddingSpec, prove_packed_padded};
-use flock::field::F8;
+use leanvm_statement::field::E;
+use leanvm_statement::transcript::{Checks, FsShape, KeccakChannel, KeccakWriter, keccak_seed, sumcheck};
+use leanvm_univariate::prover::flock::Chain;
 use primitives::field::F192;
-use flock::lagrange::lagrange_weights_naive;
 use primitives::multilinear::eq_table;
 
 struct Rng(u64);
@@ -153,7 +153,11 @@ fn byte_pair_pass_is_the_generic_pass() {
         let r_eq: Vec<F192> = (0..m - 4).map(|_| rng.ext()).collect();
         let bits = PackedWitness::stored(&a, &b, &c);
         let generic = bit_round_pair(bits, &BitFold::new(&weights), &r_eq, &padding);
-        assert_eq!(bit_round_pair_bytes(bits, &weights, &r_eq, &padding), generic, "m = {m}");
+        assert_eq!(
+            bit_round_pair_bytes(bits, &weights, &r_eq, &padding),
+            generic,
+            "m = {m}"
+        );
     }
 }
 
@@ -175,9 +179,21 @@ fn scaled_byte_pair_pass_is_the_byte_pass() {
         let w8: [F192; 8] = std::array::from_fn(|_| rng.ext());
         let r_eq: Vec<F192> = (0..m - 4).map(|_| rng.ext()).collect();
         let want = bit_round_pair_bytes(bits, &w8, &r_eq, &padding);
-        assert_eq!(bit_round_pair_bytes_scaled::<1>(bits, &w8, &r_eq, &padding), want, "m = {m}");
-        assert_eq!(bit_round_pair_bytes_scaled::<2>(bits, &w8, &r_eq, &padding), want, "m = {m}");
-        assert_eq!(bit_round_pair_bytes_scaled::<3>(bits, &w8, &r_eq, &padding), want, "m = {m}");
+        assert_eq!(
+            bit_round_pair_bytes_scaled::<1>(bits, &w8, &r_eq, &padding),
+            want,
+            "m = {m}"
+        );
+        assert_eq!(
+            bit_round_pair_bytes_scaled::<2>(bits, &w8, &r_eq, &padding),
+            want,
+            "m = {m}"
+        );
+        assert_eq!(
+            bit_round_pair_bytes_scaled::<3>(bits, &w8, &r_eq, &padding),
+            want,
+            "m = {m}"
+        );
     }
 }
 
@@ -199,7 +215,11 @@ fn round1_bytes_is_the_generic_round1() {
             .chain((0..m - 3 - 7).map(|_| rng.ext()))
             .collect();
         assert_eq!(
-            flock::zerocheck::skip::round1_bytes(flock::zerocheck::multilinear::PackedWitness::stored(&a, &b, &c), m, &r_rest),
+            flock::zerocheck::skip::round1_bytes(
+                flock::zerocheck::multilinear::PackedWitness::stored(&a, &b, &c),
+                m,
+                &r_rest
+            ),
             flock::zerocheck::skip::round1_generic(&a, &b, &c, m, 3, &r_rest),
             "m = {m}"
         );
@@ -225,7 +245,11 @@ fn round1_folded_is_the_generic_round1() {
                 .chain((0..m - k - 7).map(|_| rng.ext()))
                 .collect();
             let generic = flock::zerocheck::skip::round1_generic(&a, &b, &c, m, k, &r_rest);
-            assert_eq!(flock::zerocheck::skip::round1_folded(&a, &b, &c, m, k, &r_rest), generic, "k = {k}, m = {m}");
+            assert_eq!(
+                flock::zerocheck::skip::round1_folded(&a, &b, &c, m, k, &r_rest),
+                generic,
+                "k = {k}, m = {m}"
+            );
             if (4..=5).contains(&k) {
                 assert_eq!(
                     flock::zerocheck::skip::round1_words(&a, &b, &c, m, k, &r_rest),
@@ -267,7 +291,10 @@ fn zerocheck_at_six_is_leanvms() {
         };
         assert_eq!(w1.stream, w2.stream, "m = {m}: the streams");
         assert_eq!(theirs, mine, "m = {m}: the claims");
-        println!("m = {m}: skip 6, {} stream bytes, identical to leanVM's", w1.stream.len());
+        println!(
+            "m = {m}: skip 6, {} stream bytes, identical to leanVM's",
+            w1.stream.len()
+        );
     }
 }
 
@@ -323,7 +350,10 @@ fn zerocheck_skips_verify_and_are_faithful() {
             assert_eq!(claim.a_eval, quirky(&a, k, claim.z, &chi), "k = {k}, m = {m}: â");
             assert_eq!(claim.b_eval, quirky(&b, k, claim.z, &chi), "k = {k}, m = {m}: b̂");
             assert_eq!(claim.c_eval, quirky(&c, k, claim.z, &chi), "k = {k}, m = {m}: ĉ");
-            println!("k = {k}, m = {m}, {eq:?}: {} stream bytes, accepted, claims true", writer.stream.len());
+            println!(
+                "k = {k}, m = {m}, {eq:?}: {} stream bytes, accepted, claims true",
+                writer.stream.len()
+            );
         }
     }
 }

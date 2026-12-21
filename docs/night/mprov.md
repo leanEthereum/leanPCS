@@ -8,6 +8,11 @@ memory, AVX-512 (h3) second. **No protocol change**: every commit keeps the proo
 `proof digest (with openings)` stays `278e7618f11b…`), so the calldata (337 B), the gas (37,312) and the
 soundness and zero-knowledge arguments are untouched; nothing here needs a Lean change.
 
+**Status (2026-12-21).** A record. The commits marked `whir` below were in `crates/whir`, removed the same night
+(`nowhir.md`): every commitment and opening is now `lean_pcs_prover`'s, and today's figures are in `AGENTS.md`
+"Numbers". `allocator::release` is now `prover_alloc::release`; σ on the coset and `E_0..E_2` were later settled by
+`mtsplit.md` §4.
+
 ## Result
 
 Medians of five runs interleaved with the base (`night-opt`, `4689893f`), `cargo bench -p quotient --bench
@@ -20,8 +25,8 @@ membership`, `LEANVM_NUM_THREADS=8`, `taskset -c 0-7`, 2026-12-19:
 | h3 (AVX-512, `taskset -c 0-7`): prover | 1.042 s | 1.046 s | +0.4% (noise level) |
 | peak memory (both) | 4.34 GiB | **3.89 GiB** | **−10.4%**, below 4 GiB |
 
-h2's base varies between sessions (2.28–2.32 s; other agents build there outside the lock); the interleaved
-differences are stable: −0.12 to −0.18 s.
+h2's base varies between sessions (2.28–2.32 s, other builds on the host); the interleaved differences are
+stable: −0.12 to −0.18 s.
 
 ## Commits
 
@@ -121,7 +126,7 @@ Options, measured or estimated (not done tonight):
   Its data (A_0, A_1, B_0: 9 K-columns of `2^23`) does not fit in the 8 slots of `a = 0` at `2^26`, and a third
   fixed claim coordinate would have to be the digit, whose weight `ζ(s)/(1+ζ(s))` depends on `s` (§9.1's "three
   generic constants" instance needs `q`'s digits read apart: one more revealed value that no claim binds). It needs
-  a new quotient split or claim structure; left as a research item for the protocol agents.
+  a new quotient split or claim structure: a research item (`mtsplit.md`, `mmask.md` §5).
 - **W inside T's unused slots** (limb `(1,1)`, `B_1`'s limbs: 7 slots of `2^23` at `a = 0`): one claim and one
   commitment fewer (−3,560 gas, about −0.4 s on h2), but `X, C, Y, V` enter the verifier's `rest(s)` non-linearly
   and are bound today by W's own claim at the rank-one points `(c_0, c_23)`; a single claim on T reads `ũ` at `s`
@@ -129,11 +134,9 @@ Options, measured or estimated (not done tonight):
 
 ## How it was measured
 
-- h2: `cargo vendor` made on h5 and relayed (h2 has no route to GitHub), `.cargo/config.toml` source replacement;
-  `RUSTFLAGS="-C target-cpu=native"`; bench binaries A/B'ed by `~/night-mprov/ab.sh N binA binB` under
-  `flock /root/night-bench.lock`, `LEANVM_NUM_THREADS=8 taskset -c 0-7` (the P-cores: CPUs 0–7, their own L2).
-  h2's P-cores run at 3.7–3.8 GHz (`cpuinfo_max_freq`).
-- h3: binaries built on h5 with `AGENTS.md`'s AVX-512 flags, run under `flock /root/pcs-perf/bench.lock`.
+- h2: `RUSTFLAGS="-C target-cpu=native"`; bench binaries A/B'ed in interleaved runs, `LEANVM_NUM_THREADS=8 taskset
+  -c 0-7` (the P-cores: CPUs 0–7, their own L2, 3.7–3.8 GHz).
+- h3: binaries built with `AGENTS.md`'s AVX-512 flags.
 - Profiles: `perf record -F 4000..20000` and `perf report --time a%-b%` slices; RSS at span entry and exit by a
   tracing layer in a local, uncommitted copy of the bench.
 - Microbenchmarks (scratch, not committed): Keccak lane backends, the AVX2 butterfly variants, `vpclmulqdq`
@@ -174,6 +177,6 @@ Peaks now: T's commitment 3.49 GiB, T's opening 3.38, W's commitment 3.01, the q
 - An mmap-backed arena returned at its drop: the same effect as `allocator::release`, with page faults moved.
 
 **What would go further** (each estimated, not done): σ on the coset per proof (−190 MiB) and `E_0..E_2` gone
-(−256 MiB) take the index from 1.36 GiB down, which lowers every peak at once (they touch the quotient's code, where
-the `mtsplit` agent works); T's first sweep in halves (−0.45 GiB at T's commitment, +1 read of T's dense lanes)
+(−256 MiB) take the index from 1.36 GiB down, which lowers every peak at once (the quotient's code: `mtsplit.md` §4);
+T's first sweep in halves (−0.45 GiB at T's commitment, +1 read of T's dense lanes)
 then pays, T's opening (3.38 GiB) becoming the peak; below that, T's opening's tiles and level-1 tree.

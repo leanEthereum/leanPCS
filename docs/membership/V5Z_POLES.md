@@ -1,6 +1,10 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 # v5z: the pole condition on the half domain
 
+**Status.** Written for v5z's placement of a row's cells. v5c (deployed as v5d) shifts the copy slot and gives the
+copy round's terms other owners; the same condition with those owners holds on the membership circuit and
+`Index::new` asserts it ([`V5Z.md`](V5Z.md) §0, [`../night/mgas.md`](../night/mgas.md) §2.1).
+
 v5z is [`V5.md`](V5.md)'s half-domain membership proof with the gate and the pins merged into the quotient by the
 fixed constant `Y^3 = Y + 1 ∈ E \ K`, as in [`V3.md`](V3.md) §2:
 

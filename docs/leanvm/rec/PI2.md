@@ -3,85 +3,49 @@
 # π2's PIOP: prover, verifier, contract, gas
 
 π2 proves that π1's recorded verifier (the Keccak VM's π1-rec4, `SPEC-REC.md` §1) accepts and outputs its PCS claims.
-Its circuit is `SPEC-REC.md` §10's (in D8t's rows of 8 since 2026-12-19, §2.4 there); this file is its PIOP. **The
-deployed PIOP is π2v10** (transcript `leanvm-rec-pi2v10`, `pi2::verifier::NAME`, 2026-12-19: π2v9's PIOP as the PIOP
-contract of the EIP draft's leanPCS proof frame, §"π2v10"); §"π2v9" states π2v9; §"π2v8" below states π2v8
-and its figures, from the night's design notes [`docs/night/rlcvp.md`](../../night/rlcvp.md) (π2v7, the linear copy
-argument with virtual pushes), [`docs/night/rgas2.md`](../../night/rgas2.md) (π2v8: no setup constant) and
-[`docs/night/rd8t.md`](../../night/rd8t.md) (D8t). The sections after it (§0–§10) describe **π2v5** (superseded
-2026-12-19), the PIOP of π2v4 (transcript `leanvm-rec-pi2v4`, on version 1, which the Lean states) on leanPCS: the
-ports out of the copy argument, `P` committed in `Q`, `q` below `2N` (§1, §7), on the EIP draft's PCS claims (§2, §8),
-the copy argument's sum forced by `Q`'s layout rather than claimed (§2, §7: two claims on `Q`; π2v3 had a third), in
-D16v's rows of 16. Of those, §1, §2 (the stream, `Q`'s limb code 3, the claims), §3 and §7 are π2v5's; §4–§6, §8 and
-§9 hold for π2v8 but where the π2v8 section says otherwise. Code in `crates/leanvm/rec/src/pi2/`. The Lean
-(`formal/RecPiop`, `RecStatement`, `RecCompose`) states π2v4 over π1-rec4 on version 1 (§10), and π2v7's PIOP and end
-theorem conditional on the compiled circuit's facts (`formal/README.md`). Numbers are **measured** unless marked
-modelled; superseded versions (π2v1 … π2v7) are in `docs/HISTORY.md`, "leanVM".
+Its circuit is `SPEC-REC.md` §10's, in D8t's rows of 8 (§2.4 there); this file is its PIOP, code in
+`crates/leanvm/rec/src/pi2/`. **The deployed PIOP is π2v10** (2026-12-19, the next section): π2v8's PIOP (the linear
+copy argument with virtual pushes, [`docs/night/rlcvp.md`](../../night/rlcvp.md); no setup constant,
+[`docs/night/rgas2.md`](../../night/rgas2.md); D8t, [`docs/night/rd8t.md`](../../night/rd8t.md)) as the PIOP contract
+of the EIP draft's leanPCS proof frame ([`docs/night/eipfaithful.md`](../../night/eipfaithful.md) §7).
 
-**π2v5 on leanPCS (2026-12-18)**: π2v4's PIOP on leanPCS's commitments and claims, transcript `leanvm-rec-pi2v5` and IV
-tag `leanvm-rec-iv-v4` (40-byte roots absorbed whole; five-limb ports `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)` for
-π1's `K320` payloads and roots). What changed: [`LEANPCS.md`](LEANPCS.md). §0 gives π2v5's figures; figures marked
-"version 1" are the previous PCS's (32-byte roots, Keccak-256 payloads; its code removed), which the Lean states.
+§0–§10 describe **π2v5** (superseded 2026-12-19): π2v4's PIOP on leanPCS, in D16v's rows of 16, with `P` committed in
+`Q` and two claims on `Q`. They stay because the Lean (`formal/RecPiop`, `RecStatement`, `RecCompose`) states π2v4 on
+PCS claim version 1 and cites them by number (§10). Of them, the fingerprints and bases (§4 items 2, 4), the synthetic
+circuits (§5), the claims' encoding (§8) and levers 3a–3c (§9) still hold for π2v10; the protocol (§1–§3) and its
+soundness (§7) are π2v5's. Superseded versions and figures: [`docs/HISTORY.md`](../../HISTORY.md), "leanVM". Numbers
+are **measured** unless marked modelled.
 
 ```sh
 export RUSTFLAGS="-C target-cpu=native"   # the field's native SIMD paths (AVX-512/GFNI on x86)
-cargo test --release -p leanvm_rec --lib pi2                                                  # indicators, Φ's basis, inverse, WHIR queries
+cargo test --release -p leanvm_rec --lib pi2                                                  # indicators, inverse, Q's slots, mul_x
 cargo test --release -p leanvm_rec --test pi2 -- --nocapture                                   # synthetic circuits, contract parity
 cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real_gas            # the real circuits' gas
 cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real_end_to_end     # 2^24 prover, end to end
 PI2_VECTOR=keccak_rec4 cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real_end_to_end   # 400 signatures
 LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture                     # trace → π1 → π2, timed
-cargo test --release -p leanvm_rec --test pi2 -- --ignored --nocapture gas_report               # the synthetic target shapes
 ```
 
-## π2v10, deployed (2026-12-19): the PIOP contract of a leanPCS proof frame
+## π2v10, deployed (2026-12-19)
 
-π2v9's PIOP in the EIP draft's proof-frame model ([`docs/night/eipfaithful.md`](../../night/eipfaithful.md) §7): the
-contract's input is the frame's resolved claim `0x20 ‖ 0x20 ‖ piop ‖ bytes(12) ‖ π1's public input` (66 B; the key the
-contract's address and an empty `piop_key`, 12 zero bytes) then the transcript, and it **returns the statement** `pcs_statement` of π1's three claims
-and π2's three, which `LEANPCS_VERIFIER` compares with the frame's and the block proves. π2's circuit hashes each of
-π1's claims with the draft's tag, `h40("leanPCS-claim", c)`, into its own port (`ClaimHash(0..3)`; 95.5% of `2^24` at
-128 signatures, 97.1% at 400); the transcript carries the three hashes first (`Read::Hash`, 120 B), then π2v9's
-stream; the seed hashes `leanvm-rec-pi2v10 ‖ IV ‖ resolved claim`. Results (128 signatures; `real_end_to_end`):
+Notation: `N = 2^m` positions (`m = 24`) on the Cantor subspace `V = V_m`, position `i` at `ω_i`, rows of `2^r`
+positions (`r = 3`, D8t); `Z = w_m`; `E = GF(2^192) ⊃ K = GF(2^64)`.
 
-| | π2v9 | **π2v10** |
-|---|---:|---:|
-| on chain | 377 B calldata + two frames of claims (82 B) | **one proof frame of 570 B** (claim 66, statement 40, transcript 464) |
-| execution | 19,416 | PIOP 21,716 (`limits.execution` 24,316) |
-| paid (floor) | 34,376 | **41,480** = 64 · 570 + 5,000 (standard 38,064; at 400 signatures the same, standard 38,732) |
-| contract code | 8,624 B | 9,700 B |
+**The proof frame** (`eipfaithful.md` §7). The key is `piop ‖ bytes(12)`: π2's contract's 20-byte address, then an
+empty `piop_key` (`k = 32`; the setup's commitment and the IV are constants of the code; `verifier::KEY_BYTES`). The
+message is π1's public input (32 bytes). So the resolved claim is `0x20 ‖ 0x20 ‖ piop ‖ bytes(12) ‖ public input`
+(66 bytes, `verifier::resolved_claim`). `LEANPCS_VERIFIER` runs the contract in EIP-8141's pure context on `claim ‖
+transcript`; the entry reverts on another length, on value, on lengths other than `32, 32` or on a nonempty
+`piop_key`. The transcript (464 B) is **π1's three claim hashes** `h40("leanPCS-claim", c_i)` (120 B), then `W`'s and
+`Q`'s commitments (root and out-of-domain answer, 2 · 64 B), the 8 fold values and `σ(t)` (216 B). The contract
+**returns the statement**, `pcs_statement` of six claims: π1's three by the hashes it was given, then π2's three,
+packed and hashed by the contract (`Ending::Statement`). `LEANPCS_VERIFIER` accepts iff that is the frame's statement,
+which the block proves.
 
-Soundness: π2v9's (148.2 bits; the recursion 139.61), the statement's binding `h40`'s collision resistance (160
-bits); the argument in `eipfaithful.md` §7. The dropped-claim fallback stays (a claim the circuit does not hash is
-encoded and hashed by the contract, in π1's order before π2's three: 55,816 gas at 128 signatures with `F`'s dropped).
-
-## π2v9, the deployed PIOP before π2v10 (2026-12-19): π1's claims as one list, two frames
-
-π2v8's PIOP, unchanged but for its frame word ([`docs/night/listhash.md`](../../night/listhash.md)): a frame of PCS
-claims now declares a **list** of claims by one payload, `K320` of their encodings concatenated, and the PCS gas is a
-flat 5,000 a transaction. π2's circuit hashes π1's three claims' encodings as **one message** into one five-limb port
-(`Source::ClaimHash(0)`, three before; 124 Keccak-f instead of 127; 93.3% of `2^24` used at 128 signatures, 94.9% at
-400), the contract reads it from frame `i` (the calldata's last byte; `Read::Frame(0)`, the seed's one frame word) and
-checks π2's three claims as the list of frame `i + 1`, packed and hashed by `evm_link`; each frame exactly `1 + 40`
-bytes. Transcript `leanvm-rec-pi2v9`. Results (128 signatures; at 400 the same total):
-
-| | π2v8 | **π2v9** |
-|---|---:|---:|
-| frames | 241 B (1 + 6 · 40) | **82 B** (2 · (1 + 40)) |
-| PCS gas | 11,000 | **5,000** |
-| execution | 21,932 | **19,416** (19,712 at 400) |
-| with the frames and the PCS gas | 50,552 | **34,376** (the floor: `64 · (377 + 82) + 5,000`; standard 31,724) |
-| contract code | 9,936 B | **8,624 B** (8,764 at 400) |
-| selector pairs | 119 (128 at 400) | **94** (98 at 400) |
-
-The soundness is π2v8's (148.20 bits; the copy argument's ports `J` fewer), the list's binding `K320`'s collision
-resistance at 160 bits. A shape that hashes fewer of π1's claims puts the others in frame `i + 1`'s list, before π2's
-three; one hashing none has one frame of all six. The sections below state π2v8 (and π2v5) as they were.
-
-## π2v8, the deployed PIOP before π2v9 (2026-12-19)
-
-Notation as below: `N = 2^m` positions (`m = 24`) on the Cantor subspace `V = V_m`, position `i` at `ω_i`, rows of
-`2^r` positions (`r = 3`, D8t); `Z = w_m`; `E = GF(2^192) ⊃ K = GF(2^64)`.
+**π1's claim hashes** are computed in π2's circuit: each claim with its tag (`Sponge::k320` of `"leanPCS-claim" ‖
+c`: 751, 727 and 655 bytes at 128 signatures, 20 Keccak-f), into its own five-limb port `ClaimHash(0..3)`
+(`SPEC-REC.md` §2.4.6). A shape whose circuit cannot hash all three drops the last first; the contract encodes and
+hashes a dropped claim, before π2's three.
 
 **Pulls and pushes** (`rlcvp.md` §1). Every position `x ∈ V` pulls its own value `w(x)` at its own tag `x` and pushes
 `P_v(x) + κ(x)` to the tag `σ(x)`: `P_v = w + Σ_p I_p (E_p + w)` over every pair `p` (the internal pairs' formulas, in
@@ -105,20 +69,25 @@ uncommitted. **The sum by the layout**: the prover commits `H = mul_x(h) = x h'`
 `Σ_V h' = 0`; the verifier reads `h(t) = h'(t) + c(α) w_m(t) / t`.
 
 **`Q`**: sixteen slots of `N` (`2^28` words), `slot = b_0 + 2 b_1 + 4 limb`: `H` at `(0, 0)`, `q`'s digits at `(1, 0)`
-and `(0, 1)`, `G` (zero) at `(1, 1)`, limbs 0..2; limb code 3 (π2v5's `P`, `q_P`, `S`) zero. The prover commits `Q`'s
-leading `11N` words (`G`'s limb 2 joins the zero tail: one SHAKE block a leaf from a precomputed state; the same root).
+and `(0, 1)`, `G` (zero) at `(1, 1)`, limbs 0..2; limb code 3 zero (`verifier::{QUOTIENT_SLOTS, EMPTY_SLOTS}`). The
+prover commits `Q`'s leading `11N` words (`G`'s limb 2 joins the zero tail: one SHAKE block a leaf from a precomputed
+state; the same root).
 
-**Transcript** `leanvm-rec-pi2v8` (IV tag `leanvm-rec-iv-v4`): public data; `W`'s root and out-of-domain answer;
-`α, γ`; `Q`'s root and answer; `t`; the `2^r = 8` fold values `w(t + ω_k)` and `σ(t)`; `ρ`.
+**Transcript** `leanvm-rec-pi2v10` (`verifier::NAME`): the seed `keccak256(NAME ‖ IV ‖ resolved claim)`, so the claim
+(both lengths, the key, π1's public input) is absorbed before any challenge; π1's claim hashes (`Read::Hash`, five
+big-endian words each), absorbed with the first challenge; `W`'s root and out-of-domain answer; `α, γ`; `Q`'s root
+and answer; `t`; the `2^r = 8` fold values `w(t + ω_k)` and `σ(t)`; `ρ`. The IV, a constant of the code, is
+`keccak("leanvm-rec-iv-v4" ‖ π1's contract IV ‖ the setup root ‖ its out-of-domain answer ‖ the circuit's digest ‖
+log_n)` (`prover::iv`; the digest binds the rows' width).
 
 **The verifier at `t`** (`pi2::verifier::reduce`): the digits, the row's cells, the groups' indicator fractions;
 `P_v(t) + κ(t) = v_0 + w_m A / B` over every group (the ports' and `κ`'s one-position pairs too); `c(α) = C_n / C_d`;
 `R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) + (P_v(t) + κ(t))(α + t)`, `c_h = (α + t)(α + σ(t))`; `c_h h'(t) + w_m q(t) =
 R` is the claim on `Q`. One inversion.
 
-**The three claims** (after π1's three, payloads 3 … 5 of the frame): `W` at `(ρ, ρ², ρ⁴, w_3, …, w_{m−1})`, value the
-row's fold (degree 7 in `ρ`); the setup (`σ`'s `2^m` words alone; π2v7 committed `κ` and `κ + σ`, `2^(m+1)`) at `t`'s
-digits `(w_0, …, w_{m−1})`, value `σ(t)`; `Q` at `(u, z_0, z_1, y_0, y_1)` (π2v5's ratios), the identity's value.
+**π2's three claims** (in the statement after π1's three): `W` at `(ρ, ρ², ρ⁴, w_3, …, w_{m−1})`, value the row's
+fold (degree 7 in `ρ`); the setup (`σ`'s `2^m` words alone) at `t`'s digits `(w_0, …, w_{m−1})`, value `σ(t)`; `Q` at
+`(u, z_0, z_1, y_0, y_1)` (§2's ratios), the identity's value.
 
 **Soundness** (`rgas2.md` §3, `rlcvp.md` §3; leanPCS's lists `listHi`, `L_W` 825, `L_Q` 277, `Q/ε` at `Q = 2^64`):
 
@@ -130,46 +99,41 @@ digits `(w_0, …, w_{m−1})`, value `σ(t)`; `Q` at `(u, z_0, z_1, y_0, y_1)` 
 
 The layout lemma: at `x = 0` every term of `I` but `D² H` vanishes, so `H(0) = 0`; on `V`, `D h' = R`, i.e. `h D = w
 (α + σ) + (P_v + κ)(α + x)` with `Σ_V h = c(α)`. The setup is honest (its commitment the contract's constant), so its
-claim at `t`'s digits makes the sent `σ(t)` exact: no setup challenge. **π2v8 at 148.20 bits**; the recursion stays
-π1-rec4's 139.61. The circuit's Keccak-f (D8t, ι from cell 7): `rd8t.md` §3, `rgas2.md` §3; attack tests
-`tests/d8t_attacks.rs`.
+claim at `t`'s digits makes the sent `σ(t)` exact: no setup challenge. **π2 at 148.20 bits**; the recursion stays
+π1-rec4's 139.61. The statement binds the six claims by `h40`'s collision resistance (320 bits, 160 as collisions):
+off a collision, π2's three claims hold, and π2's circuit, whose public ports are the given hashes, binds them to π1's
+claims as π1's verifier leaves them (the argument: `eipfaithful.md` §7). The circuit's Keccak-f (D8t, ι from cell 7):
+`rd8t.md` §3, `rgas2.md` §3; attack tests `tests/d8t_attacks.rs`.
 
-**Results** (128 signatures; `real_gas`, `real_end_to_end`, `night-opt` `fec7c861`):
+**Results** (128 signatures; `real_end_to_end`, `real_gas`; without the per-transaction and per-frame costs):
 
-| | π2v5 (§0) | **π2v8** |
-|---|---:|---:|
-| calldata | 593 B | **377 B** (4 zero): the public input 32, `W`'s and `Q`'s commitments 2 · 64, the 8 fold values 192, `σ(t)` 24, the frame's index 1 |
-| claims (π1's + π2's) | 7 | **6** |
-| frame | 281 B | **241 B** |
-| execution | 34,345 | **21,932** (567 `FIELD_MUL`) |
-| with the frame and the PCS gas | 67,936 | **50,552** (the floor: `64 · (377 + 241) + 11,000`; standard about 42.8K) |
-| at 400 signatures | 68,481 | **50,552** (execution 22,599, standard 43,439) |
-| contract code | 15,539 B (19,319 at 400) | **9,936 B** (10,250 at 400) |
-| selector pairs; formula terms / products | 197; 454 / 176 | **119** (128 at 400); 131 / 21 |
-| positions used of `2^24` | 98.1% | **95.5%** (97.1% at 400) |
-| π2's soundness (`Q/ε`) | 147.88 bits | **148.20 bits** |
+| | π2v10 |
+|---|---:|
+| proof frame | **570 B**: claim 66 (lengths 2, key 32, π1's public input 32), statement 40, transcript 464 (claim hashes 120, π2's stream 344) |
+| claims (π1's + π2's) | 6 |
+| PIOP execution | 21,716 (22,384 at 400 signatures); `limits.execution` 24,316 (with `COLD_ACCOUNT_ACCESS`) |
+| paid: the floor `64 · 570 + 5,000` | **41,480** at 128 and 400 signatures (standard 38,064; 38,732 at 400) |
+| contract code | 9,700 B (10,017 at 400) |
+| positions used of `2^24` | 95.5% (97.1% at 400) |
+| π2's soundness (`Q/ε`) | 148.20 bits |
+| with `F`'s claim dropped (`dropped_claim_end_to_end`) | 794 B, 55,816 gas (PIOP 22,219) |
 
-The prover: [`AGENTS.md`](../../../AGENTS.md), "Numbers" (the pipeline in its low-memory mode). The steps from π2v5
-(π2v6, D8t, π2v7, π2v8) and their figures: `docs/HISTORY.md`, "leanVM".
+The prover: [`AGENTS.md`](../../../AGENTS.md), "Numbers" (the pipeline in its low-memory mode). Tests: §6.
+
+**Before π2v10** (2026-12-19, superseded the same day; [`docs/HISTORY.md`](../../HISTORY.md), "leanVM"): **π2v8**
+declared its six claims in a frame of PCS claims (`1 + 6 · 40` B, each claim's `K320` payload; 377 B of calldata,
+50,552 gas); **π2v9** ([`docs/night/listhash.md`](../../night/listhash.md)) declared π1's three as one list in frame
+`i` (hashed in π2's circuit, read into the seed) and π2's three as the list of frame `i + 1` (377 B + 82 B of frames,
+34,376 gas). Their PIOP is π2v10's; π2v10 adds the 120 B of claim hashes, the 66-byte claim and the statement's 40
+bytes, less the frames and the frame-index byte.
 
 ## 0. Results (π2v5, superseded 2026-12-19)
 
-At the reference shape (128 signatures; `real_end_to_end`, `SPEC-REC.md` §6):
+At the reference shape: 593 B of calldata, 34,345 execution, **67,936** gas with its frame of 7 PCS claims (281 B) and
+the PCS gas (12,000); 15,539 B of code, 197 selector pairs, 98.1% of `2^24`; the table of versions is in
+[`docs/HISTORY.md`](../../HISTORY.md), "leanVM", with π2v4 on version 1 (577 B, 63,328 gas), which the Lean states.
 
-- **Calldata** 593 B (2 zero): the public input, `W`'s and `Q`'s commitments (40-byte roots), the 18 values at `t`, the
-  frame's index.
-- **Gas**: 34,345 execution; frame transaction standard 43,809, floor 37,952; **67,936** with the frame of the 7 PCS
-  claims (281 B: `K320` payloads of 40 bytes) and the PCS gas (12,000; the floor binds: `64 · (593 + 281) + 12,000`).
-  At 400 signatures: 42,605 execution, 68,481 (the standard binds: 305 selector pairs).
-- **The contract**: 15,539 B of code (19,319 B at 400 signatures), four claims encoded (π2's), at payloads 3 … 6.
-- **The prover**: the pipeline (trace → π1-rec4 → π2 and openings) in [`AGENTS.md`](../../../AGENTS.md), "Numbers" (π2's
-  proof 0.76 s, its four openings 0.55 s on leanPCS; [`LEANPCS.md`](LEANPCS.md) §0, §4).
-- **Version 1**: 577 B, 31,212 execution, 63,328 with the frame (225 B); 14,328 B of code, 798 `FIELD_MUL`s. π2v3 on
-  version 1: 31,524 and 66,376 (eight claims); its prover 2.52 s a proof against π2v4's 2.29 s (one opening of `Q`'s
-  `2^28` words fewer; `H = x h`, `mul_x`, within the noise), interleaved A/B on h3 (`bench.sh`'s protocol, 8 threads,
-  four runs each, the last two on an idle host: π2v3 2.516, 2.515 s; π2v4 2.290, 2.292 s).
-
-## 1. What π2 proves
+## 1. What π2 proves (π2v5)
 
 `crate::circuit::spec` is the interface (SPEC-REC.md §10.1); `pi2::adapt` turns it into the PIOP's
 `pi2::circuit::Circuit`:
@@ -201,7 +165,7 @@ q_P`. Degrees: `h`, `P`, `w`, `σ`, `κ`, `I_p`, `Φ_k` below `N`, the formulas 
 so `T` below `2N`, `P_v` below `3N`, both identities below `3N`, and `q`, `q_P` below `2N` (checked on the real circuit
 by its claims: §6).
 
-## 2. The protocol
+## 2. The protocol (π2v5)
 
 **Transcript** (`KeccakChannel`): the seed `keccak(NAME ‖ IV ‖ public input ‖ frame words)`, `NAME =
 "leanvm-rec-pi2v5"`, the frame words the `K320` payloads of π1's claims hashed in the circuit (all three at 128 and 400
@@ -300,7 +264,7 @@ payloads 3 … 6, each the EIP draft's PCS claim (`evm_link::declared_lean_claim
 hashed into `K320`, the 40-byte payload of the frame): `W`'s, the setup's (its commitment a constant) and `Q`'s two. With the fallback
 (`SPEC-REC.md` §2.4.6) it encodes the claims the circuit does not hash, from the stream and constants.
 
-## 3. The prover (`prover`)
+## 3. The prover (`prover`, π2v5)
 
 1. `w`'s novel coefficients (`quotient::ntt`), its `B` coefficients (subset sums): `W`, committed.
 2. `α, β, γ`; on `V_m` (`h_on_v`, eight rows at a time, one batched inversion a run of 4,096), in `Q`'s stack: `P_v`
@@ -326,6 +290,9 @@ hashed into `K320`, the 40-byte payload of the frame): `W`'s, the setup's (its c
 
 ## 4. Decisions and deviations from SPEC-REC's design
 
+Items 2, 4 and 6–10 hold for π2v10; 1, 3, 5 and 11–14 are π2v5's (π2v10 keeps the holes in its linear copy argument,
+reads `h` through `H = x h'`, takes `ρ` for `W`'s fold alone and has no `P`, `Φ` or `D_n`).
+
 1. **Holes are out of the copy argument** (the design added the holes' sums `Σ 1/D(0, ω_h)` to the target). Pulls and
    pushes are weighted by `1 + 1_S`: the copy argument is over the internal positions, its sum is zero, and the ports
    are `T`'s (§1). A hole's value is unconstrained: `adapt` checks that no formula of a port's region reads a hole (the
@@ -333,7 +300,7 @@ hashed into `K320`, the 40-byte payload of the frame): `W`'s, the setup's (its c
    path (`Spec::of`, `Setup::new`, `contract::Instance::new`) too.
 2. **The ports' fingerprints are not `Σ γ^l L_l`.** Three limbs (an element, a zero check) are `L_0 + Y L_1 + Y² L_2`:
    the element itself. Four limbs (the statement) are `(L_0 + Y L_1) + γ (L_2 + Y L_3)`, a 32-byte word's two
-   16-byte halves, one product; five limbs (a 40-byte root, a claim's `K320` payload) are `(L_0 + Y L_1 + Y² L_2) + γ
+   16-byte halves, one product; five limbs (a 40-byte root, a claim hash) are `(L_0 + Y L_1 + Y² L_2) + γ
    (L_3 + Y L_4)` over its five 64-bit words (`spec.rs`'s `root_limbs`, `payload_limbs`), one product. Each binds the limbs (injective on `K³`; for all but one
    `γ` on `K⁴`, `K⁵`), as `spec::Circuit::check` compares them.
 3. **`h(t)` is not sent** (§9, lever 2): `Q`'s claim is the identity's combination of `H(t)` and `q(t)`, and the
@@ -371,41 +338,36 @@ construction (FIFO wiring), small (`2^11`, `2^12` positions, `synth::small_d16v`
 with the real circuit). They remain the PIOP's and the contract's tests. The real D16v circuit of the Keccak VM's
 π1-rec4 has 197 pairs at the reference shape (176 on version 1; its ports all at role 15).
 
-## 6. Tests
+## 6. Tests (π2v10)
 
-- `lib`: an indicator is one on its coset and zero on `V_m`'s rest (every alignment and size); `Φ`'s basis (`w_r(ω_i)
-  = ω_{i >> r}`, `w_m = w_{m-r} ∘ w_r`, `V_{m-r}`'s Lagrange basis sums to one off `V_m`); the inverse; the stacks'
-  `Q`'s slots are their bits (`quotient_slots_are_their_bits`).
-- `tests/pi2.rs`, D16v synthetic circuits and the interface's own example (padded, through `adapt`):
-  - the honest proof's four claims hold and their openings verify (`pcs_claim::verify_claim`);
-  - witness mutations (random constrained positions): a false claim;
-  - a changed element, a changed public input (a dishonest port, the identity kept by the prover): exactly the
-    identity's claim is false, `[true, true, false, true]` (§7's lemmas at work);
-  - `the_copy_sum_from_the_layout` (`prover::prove_cheating`, `Cheat`): on a witness the cheats that act on the sum
-    are the honest proof (every claim holds, both layouts' relations hold); a dishonest port with `x h`'s coefficient
-    `N` dropped (`None`: `h(0)` moved by `σ`), kept in `q`'s second digit (`OverflowInQ`) or dropped with `σ` in `G`
-    (`AbsorbInG`): `[true, true, false, true]`; **the negative control** (`identity_relations`, `Q` read slot by slot
-    at `t`): `AbsorbInG` meets the relation of the layout that would read `G` through `Z_V` (§7) and not this one's;
-    `G` filled: `[true, true, false, true]`; `S` filled: `[true, true, false, false]`; `s` sent off `P(t)`: the
-    pushes' claim false; a constant added to `H` (`ConstH`): `[true, true, false, true]`; `S = c` with `G = Y³ c`,
-    which cancel in the identity's claim (`SinG`): `[true, true, true, false]`, the pushes' claim alone catching it;
-    `P`'s constant moved after `q_P` (`ConstP`): `[true, true, false, false]`. The cheats are the `test-support`
-    feature's (`prover::{Cheat, prove_cheating}`), which `tests/pi2.rs` turns on; the production API has none;
-  - flipped stream bytes: claims the openings do not prove;
-  - the contract equals the Rust verifier word for word, on the honest stream and a random one; it accepts the honest
-    proof with its frame declaring exactly its claims, and rejects flipped bytes.
+- `lib`: an indicator is one on its coset and zero on `V_m`'s rest (every alignment and size); the inverse; `Q`'s
+  slots are their bits (`quotient_slots_are_their_bits`); `h`'s sum is its top coefficient, which `mul_x` drops.
+- `tests/pi2.rs`, synthetic circuits in rows of 16 (§5) and the interface's own example (padded, through `adapt`):
+  - the honest proof's three claims hold and their openings verify (`pcs_claim::verify_claim`); a witness that breaks
+    one copy, one formula, one hole or one public element leaves a false claim; flipped stream bytes give claims the
+    openings do not prove;
+  - `the_copy_sum_from_the_layout` (`prover::prove_cheating`, `Cheat`, the `test-support` feature's; the production
+    API has none): on a witness the cheats that act on the sum are the honest proof; with a dishonest port the
+    identity's claim is false whatever the prover does with `x h`'s coefficient `N` (`None`, `OverflowInQ`,
+    `AbsorbInG`, `AbsorbInK`); **the negative control** (`identity_relations`): `AbsorbInG` meets the relation of a
+    layout that would read `G` through `Z_V` (§7) and not this one's; `G` or a limb-code-3 slot filled, `H`'s constant
+    moved: the identity's claim false; `σ(t)` sent off: the setup's claim false;
+  - `contract_*`: the contract equals the Rust verifier word for word, on the honest stream and a random one, returns
+    the statement of the honest claims, and no honest statement on a flipped byte.
+- `tests/d8t_attacks.rs`: the same PIOP in D8t's rows of 8, against attacks on the Keccak regions (ι skipped, padding
+  ones, constants, a raw change at every role).
 - `tests/pi2_real.rs`, the real circuits (`PI2_VECTOR=keccak128_rec4`, the default, or `keccak_rec4`; the
-  `keccak*_rec3` vectors give π2 over π1-rec3 with `C1`'s claim alone hashed): `real_gas`, the gas, deployment and
-  parity of D16v; `real_end_to_end` (`SPEC-REC.md` §11: the openings, the frame and calldata attacks). The claims
-  holding on the real tables are the degrees' check (§1): a `q` or `q_P` of a degree above `2N` would not be determined
-  by `D`'s `2N` points, and its claim would fail.
-- `tests/pipeline.rs`: the prover timed from a trace, π2's proof and openings among its stages (§0).
-- `tests/pi2_real.rs`, `real_gas`: π1-rec4 (`leanvm_rec::PI1`) at 128 and 400 signatures compiled into D16v on the
-  real proofs, the contract's gas and parity.
+  `keccak*_rec3` vectors give π2 over π1-rec3 with `C1`'s claim alone hashed): `real_gas`; `real_end_to_end` and
+  `dropped_claim_end_to_end` (`SPEC-REC.md` §11: the openings, the statement, the frame and calldata attacks). The
+  claims holding on the real tables are the degrees' check: a `q` of a degree above `2N` would not be determined by
+  `D`'s `2N` points, and its claim would fail.
+- `tests/review_recursion.rs` (`false_statements_end_to_end`): every false statement leaves a false claim on `Q`, a
+  changed claim hash included.
+- `tests/pipeline.rs`: the prover timed from a trace, π2's proof and openings among its stages.
 - `tests/lean_pi2_prover.rs`: vectors for the Lean honest prover's differential test (`formal/RecCompose`, of π2v3 as
-  of `f96a7938`: §10).
+  of `f96a7938`: §10; stale for π2v10, its check ignored).
 
-## 7. Soundness (as SPEC-REC §5)
+## 7. Soundness (π2v5, as SPEC-REC §5)
 
 **The ports' lemma.** Fix `W`'s list element `w` (committed before `α, β, γ`) and `γ`. If the identity and `P`'s
 definition hold as polynomials (else `t` errs, below) then on `V_m`: `P = P_v` (a function of `w`), off the holes `h =
@@ -490,22 +452,23 @@ at `Q = 2^64` (`RecCompose.pi2Bound`, `pi2Bound_le_bits`), the recursion 127.86;
 
 ## 8. The claims' encoding, the IVs, the setup path
 
-- **One encoding for the seven claims**: the EIP draft's PCS claim (`crates/pcs_claim`, `docs/PCS_CLAIM.md`), `1 || n
-  || root || ood || point || value`, `90 + 24 n` bytes, its `K320` (40 bytes) a payload of the transaction's frame of
-  PCS claims:
+- **One encoding for the six claims** (π2v5: seven): the EIP draft's PCS claim (`crates/pcs_claim`,
+  `docs/PCS_CLAIM.md`), `1 || n || root || ood || point || value`, `90 + 24 n` bytes, hashed into the statement as
+  `h40("leanPCS-claim", claim)`:
   - every root is the commitment's 40 bytes as they are: π1's prover sends a root's bytes, so π1's stream carries
     `C1`'s and `C2`'s as the claims encode them, and π2's circuit reads the stream's bytes as they are
-    (`circuit::compile`); π2's `W` and `Q` roots are in calldata so; π1's setup root `F` and π2's setup root are
+    (`circuit::compile`); π2's `W` and `Q` roots are in the transcript so; π1's setup root `F` and π2's setup root are
     constants so;
   - every out-of-domain answer is an element: π1's two are elements of its stream, π2's two after their roots, the
     setups' constants;
   - every claim is a point of its commitment's whole stack (`n` its variables), its value the polynomial's there;
-  - **one PCS version** (1, leanPCS's): leanVM `7ded2a60`'s WHIR at rate `1/2` with leanPCS's tables, every opening
-    one claim's (`pcs_claim::lean_pcs::open`, `verify_claim`); the stacks' leading lanes are committed alone (the
-    commitment of the whole stack), the opening's rows whole leaves (`pcs_claim::lean_pcs::commit_words`).
-- **The mock frame** (`leanvm_statement::evm::machine::PcsFrame`) declares encoded claims; a measuring run declares any
-  well-formed one. The end-to-end tests declare π1's claims from the vector (written by π1's prover from its openings)
-  and π2's from the proof's commitments and reduction (`prover::claims`), so a claim in another format fails them.
+  - every opening is leanPCS's (leanVM `10a632c8`, vendored in `crates/upstream`), one claim's
+    (`pcs_claim::lean_pcs::open`, `verify_claim`); the stacks' leading lanes are committed alone (the commitment of the
+    whole stack), the opening's rows whole leaves (`pcs_claim::lean_pcs::commit_words`).
+- **The block in the tests**: the end-to-end tests take π1's claims from the vector (written by π1's prover from its
+  openings) and π2's from the proof's commitments and reduction (`prover::claims`), and check that the contract's
+  statement is `pcs_statement` of them (`evm_link::frame::block_proves`, π2's openings verified by
+  `lean_pcs_verifier`), so a claim in another format fails them.
 - **The holes on the setup path.** `Spec::of` and `Setup::new` assert `Circuit::validate`, which also requires `κ` zero
   off the expression slots.
 - **Derived instances.** The circuit compiler takes the program's IV (`compile::Inputs::program_iv`) and derives
@@ -523,20 +486,20 @@ claims) in `SPEC-REC.md` §2.4.1, §2.4.6.
 
 **Lever 3c: the zero checks as no term.** π1's zero checks are ports of value 0. The circuit compiler makes them the
 first ports, padded with constant-zero ports (`spec::Source::Pad`) to a power of two `2^k`, so that their outside tags
-are the aligned coset `ω_N + V_k`. A zero port is in no `Φ` (§1): it costs the verifier nothing, the padding included
-(kept from π2v1, whose verifier summed the coset in closed form).
+are the aligned coset `ω_N + V_k`. A zero port is in no term of the public side (π2v10's `c(α)`, π2v5's `Φ`): it costs
+the verifier nothing, the padding included (kept from π2v1, whose verifier summed the coset in closed form).
 
 **Lever 3b: the claims' words written once** (`evm_link::lean_claim_outputs`). The
 claims' fields are written as the distinct words in first appearance, so claims sharing a point's coordinates write
-them once: π2's claims are ordered `W`, the setup, `Q`, so the setup's point reuses `W`'s digits `w_4 … w_{m-1}`, and
-`Q`'s identity and pushes claims share their position coordinates. A word written once is read once, so it is not
+them once: π2's claims are ordered `W`, the setup, `Q`, so the setup's point reuses `W`'s digits `w_r … w_{m-1}` (and
+π2v5's two claims on `Q` shared their position coordinates). A word written once is read once, so it is not
 kept in a memory slot either.
 
 **Lever 3a: the fold's siblings.** At every level of the row's fold, the cells `2k` and `2k + 1` fold their parent at
 `z = w_l + ω_{2k}` and `z + 1` (`ω_{2k+1} = ω_{2k} + β_0`, `β_0 = 1`), so the odd one is the even one plus the
-parent's difference `p_j + p_{j+half}`: `r 2^(r-1)` products instead of `r 2^r` (D16v 32 instead of 64).
+parent's difference `p_j + p_{j+half}`: `r 2^(r-1)` products instead of `r 2^r` (D8t 12 instead of 24).
 
-**Lever 2.**
+**Lever 2** (π2v5's; π2v10 sends `σ(t)` alone and has no `β`).
 
 - **`σ(t)` and `κ(t)` as one value.** The verifier uses them only in `d_push`: as `ξ = κ(t) + βσ(t)`. The setup's halves
   are `κ` and `κ + σ`, so its one claim at `(w_0, …, w_{m-1}, β)` is `(1 + β)κ(t) + β(κ + σ)(t) = ξ`, with no
@@ -546,7 +509,8 @@ parent's difference `p_j + p_{j+half}`: `r 2^(r-1)` products instead of `r 2^r` 
   at `t` is the one combination of `h(t)` and `q(t)` it is, `c_h h + c_q q = Δ + w_m R_n/R_d`, and `Q`'s claim takes
   it normalised, `(1 + ρ')h(t) + ρ'q(t)` at `ρ' = c_q/(c_h + c_q)` (with `P(t) = s` and `P`'s definition, §2).
 
-**Not taken.**
+**Not taken in π2v5** (π2v7 and π2v8 later took two of them another way: D8t's rows of 8, `SPEC-REC.md` §2.4, and
+one claim on `Q` by the linear copy argument).
 
 - **D8v** (rows of 8, 8 fold values: −192 B). With `Q = 12N` words, `N` must stay `2^24` (`2^25` gives `2^28.58`). A
   χ output reads three `b = A + D` of its plane, so a row of 8 holds the inputs of at most two outputs, or must
@@ -573,7 +537,6 @@ parent's difference `p_j + p_{j+half}`: `r 2^(r-1)` products instead of `r 2^r` 
 - **The membership's `x h` layout** (`H`'s second digit a blinding constant solving `q`'s coefficient `N`, the digit
   coordinate `Z x`): `q_P` shares the digit coordinate and its coefficient `N` has no free term (a second digit of `P`
   would lift `d_push` to `2N` and the identity to `4N`). π2v4's layout needs no fix-up.
-- **The frame's index byte** (−64): the convention π2 shares with the membership contract (`evm_link::frame_index`).
 
 ## 10. The Lean side
 

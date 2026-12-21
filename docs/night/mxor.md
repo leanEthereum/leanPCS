@@ -118,7 +118,7 @@ Locality makes waste unavoidable in the gadgets tried. Each `b` value must sit i
 `C` of row `x − 2`), each `D_x` reaches five lanes, and each `P_x` reaches two `D`s. A cell defined by a net has one
 spare port, and only a gate-defined cell (`V`) has two.
 
-## 3. The row count (`mxor/count_nets.py`, run on h4)
+## 3. The row count ([`mxor/count_nets.py`](mxor/count_nets.py))
 
 ### 3.1 The model and the check
 
@@ -182,7 +182,7 @@ rows for 5 ANDs (0.6 a AND), which is the brainstorm's estimate.
   waste down to zero in principle, so the lower bound is not proved. No gadget tried came close: the `{Y, C}, {V, X}`
   pairing (`τ_v = y + 1`) gives a free in-row copy `Y = C` and puts the product in the `{V, X}` net, but it leaves
   `V`'s pointer dead (one wasted unit a row, about 0.33 extra rows a AND by the budget) before `D`'s fan-out is even
-  paid. I would not spend more night time on it.
+  paid. Not worth more time.
 - **If such a gadget were found**, the implementation would need:
   - the compiler: nets with own pairs, the identity with `τ`'s fixed polynomial, the contract evaluating `τ(s)`;
   - (P5z) restated over nets and evaluated;

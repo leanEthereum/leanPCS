@@ -2,7 +2,7 @@
 //! v5z's prover (`docs/membership/V5Z.md` §2).
 //!
 //! 1. The cells, the padding rows filled ([`Randomness`]), as two columns `ũ`, `ṽ` over `T'`; their
-//!    coefficients `W`'s data, laid out masked ([`layout::masked_witness`], `2^(m+2)` words) and committed.
+//!    coefficients `W`'s data, laid out masked ([`layout::committed_witness`], `2^(m+2)` words) and committed.
 //! 2. `α`; `h = (ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)` on `T'` (`ṽ⁺(y) = ṽ(y + 1)`, the copy slot's second cell;
 //!    one inverse a point, Montgomery's trick), its coefficients.
 //! 3. `q` on the quotient's coset's two halves (the identity of [`super`], the gate and the pins with `Y^3`), its
@@ -10,18 +10,18 @@
 //!    `q += b D_u D_v` made on `q`'s values before their interpolation (the index keeps no `E_k`), so `q = A_0 + ζ A_1` (`ζ = Z' y`, `A_1 = Q_h / y`), and `P = y h + ζ b`
 //!    (`B_0 = y h`, `B_1 = b`).
 //! 4. `T` in the kernel layout with partner lanes (`2^(m+4)` fresh words: `A_0`, `A_1`, `B_0` written into their runs
-//!    as they are made, [`layout::data_columns`], then the masks, [`layout::kernel_masks`]), committed.
+//!    as they are made, `layout::data_columns`, then the masks, `layout::kernel_masks`), committed.
 //! 5. `s`; `X, C, S = ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)` (`S = V + Y`), `next_u, next_v = σ_u(s), σ_v(s)`; `t, r`.
 
 use primitives::field::{F64, F192};
 
-use super::circuit::{HalfCircuit, pin_interpolant, pins, rows_vanishing};
+use super::circuit::{HalfCircuit, gamma1, pin_interpolant, pins, rows_vanishing};
 use super::index::{Index, coset, half_offset};
 use super::layout::{self, STREAM_PADDING, random_fill};
 use super::verifier::{Claims, Commitments, label, verify};
 use crate::circuit::anchor_values;
-use crate::half::cell_at;
 use crate::domain::{chain, point};
+use crate::half::cell_at;
 use crate::ntt::{self, Ex8, Kx8};
 use crate::opening::{self, Commitment, Committed};
 use crate::poly::{div_x, evaluate_interleaved, mul_x_word};
@@ -110,7 +110,7 @@ fn cells_digest(cells: &[F64]) -> [u8; 32] {
 
 /// A proof's 32-byte seed from the operating system's generator (`rand`'s `OsRng`, that is `getrandom`), which
 /// keeps no state in the process: a forked process does not repeat it. [`prove`] draws one per proof.
-pub fn fresh_seed() -> [u8; 32] {
+fn fresh_seed() -> [u8; 32] {
     use rand::TryRngCore;
     let mut seed = [0; 32];
     rand::rngs::OsRng
@@ -150,7 +150,6 @@ pub struct Proved {
 /// global allocator is `prover_alloc::ProverAlloc`: `prover_alloc`'s big-buffer arena off (this prover's peak is its
 /// live set: the arena lowers nothing here and costs +2–3% on AVX2; a binary may set it after, by
 /// `prover_alloc::set_arena`). The Merkle trees are `lean_pcs_prover`'s, their levels below 4 never stored.
-/// [Added here.]
 pub fn set_memory_defaults() {
     prover_alloc::set_arena(0);
 }
@@ -206,16 +205,16 @@ use super::tests::cheat;
 /// (`2^29` words, 4 GiB) and `W`'s (1 GiB) take the prover's peak from about 6 to 11 GiB at `2^22` rows, and the
 /// time they save at the openings their commitments spend mapping them (a cold proof is no faster). The proofs are
 /// the same either way.
-pub fn keep_codewords() -> bool {
+fn keep_codewords() -> bool {
     std::env::var("V5Z_KEEP_CODEWORDS").is_ok_and(|v| v == "1")
 }
 
 /// The parts `T`'s commitment encodes each coset of its codeword in, a coset's buffer a `T_PARTS`-th at once
 /// (`lean_pcs_prover`'s `CommitOptions::parts`; it was the knob `V5Z_T_PARTS`, `docs/night/mmem2.md` §4). The same
-/// commitment. [Added here.]
+/// commitment.
 const T_PARTS: usize = 2;
 
-/// The parts `W`'s commitment encodes each coset in (it was the knob `V5Z_W_PARTS`). The same commitment. [Added here.]
+/// The parts `W`'s commitment encodes each coset in (it was the knob `V5Z_W_PARTS`). The same commitment.
 const W_PARTS: usize = 1;
 
 const _: () = assert!(T_PARTS.is_power_of_two() && W_PARTS.is_power_of_two());
@@ -237,11 +236,6 @@ const ARENA: usize = 15;
 
 /// Words of a transparent huge page (2 MiB): what [`quotient_data`] leaves `T`'s sparse runs on small pages for.
 const SMALL_PAGES: usize = (2 << 20) / size_of::<F64>();
-
-/// The label offset of the copy slot's `ṽ`-cell at `y`: it sits at `y + 1`, labelled `y + 1 + γ`.
-fn gamma1(np: usize) -> F64 {
-    point(np) + F64::ONE
-}
 
 /// `(c_0 + c_1 Y + c_2 Y^2)(1 + Y)`, the product by `Y^3`, limbwise.
 #[inline(always)]
@@ -292,7 +286,7 @@ pub(crate) fn prove_with_randomness(
     let (witness, w_words) = witness.into_parts();
     drop(w_words);
     // The commitment's freed buffers and `W`'s words returned to the system: the allocator would keep them resident
-    // to the end. [Added here.]
+    // to the end.
     prover_alloc::release();
     drop(span);
     let alpha = ps.sample();
@@ -337,13 +331,13 @@ pub(crate) fn prove_with_randomness(
     let b = tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, hc, alpha, &mut qc, temps));
 
     // T's data written as it is made, the arena's words `quotient_data` does not read (its temps past `np`, and the
-    // last `n'`) returned first. [Added here.]
+    // last `n'`) returned first.
     prover_alloc::discard(&mut temps[np..]);
     let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, b, &mut temps[..np]));
 
     // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
     let span = tracing::info_span!("T").entered();
-    // The arena done with, returned before `T`'s masks are written and `T`'s commitment. [Added here.]
+    // The arena done with, returned before `T`'s masks are written and `T`'s commitment.
     drop(arena);
     prover_alloc::release();
     tracing::info_span!("T layout").in_scope(|| {
@@ -354,7 +348,7 @@ pub(crate) fn prove_with_randomness(
     let t_shapes = layout::t_lane_shapes(m);
     let table = tracing::info_span!("T commit")
         .in_scope(|| opening::commit_fresh(t_words, &commit_options(&t_shapes, T_PARTS)));
-    // Returned to the system: the openings' buffers, of other sizes, would fragment it. [Added here.]
+    // Returned to the system: the openings' buffers, of other sizes, would fragment it.
     prover_alloc::release();
     ps.send_root(&table.root);
     ps.send(table.ood);
@@ -723,9 +717,7 @@ fn quotient_data(
 /// coefficients) and `next_u, next_v = σ_u(s), σ_v(s)`, in the stream's order.
 fn revealed(index: &Index, w_data: &[F64], s: F192) -> [F192; 5] {
     let np = w_data.len() / 2;
-    let digits: Vec<F192> = std::iter::successors(Some(s), |&w| Some(w * w + w))
-        .take(np.trailing_zeros() as usize)
-        .collect();
+    let digits = chain(s, np.trailing_zeros() as usize);
     let pair = |coeffs: &[F64]| {
         let ab = evaluate_interleaved(coeffs, 2, &digits[1..]);
         (ab[0] + s * ab[1], ab[0] + (s + F192::ONE) * ab[1])

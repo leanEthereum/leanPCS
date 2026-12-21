@@ -2,20 +2,23 @@
 
 # π1's prover time on 8 AVX2 cores (night run `pi1speed`, 2026-12-19)
 
-The goal: make π1 (the inner proof of the 128-signature Keccak-VM trace) much faster to prove on 8 AVX2 cores. The
-user's binding decisions, received during the run:
+The goal: make π1 (the inner proof of the 128-signature Keccak-VM trace) much faster to prove on 8 AVX2 cores, under
+three decisions:
 - the current recursion (π1-rec4 → π2v8) stays byte-identical, and a π1 redesign goes into a separate third benchmark,
   "fast recursion";
 - the recursion's gas stays under 75,000;
 - Keccak-f[1600] stays everywhere: no arithmetization-friendly hash.
 
 This run delivers one prover change that keeps every byte (§1). For the fast-recursion design it gives measured cost
-shares and estimates (§2–§4); none of that design is built yet.
+shares and estimates (§2–§4); none of that design is built.
+
+**Status (2026-12-21).** §1 is kept. The gas figures (50,552, "3,560 gas a claim declared", π1's claims hashed into
+`K320` payloads) are π2v8's in the frame-of-claims model, history: π2v10 pays 41,480 and hashes each of π1's claims
+with `h40` (`eipfaithful.md` §7). `lvmnative.md`, cited below, is another run's note, not kept in this repository.
 
 Base: `rec-opt` (`3ada4189`). Hosts: h5 builds the binaries (AVX2: `-C target-cpu=x86-64-v3 -C
 target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; AVX-512: AGENTS.md's flags). h2 times them (Arrow Lake, AVX2,
-8 P-cores, `taskset -c 0-7`, `/root/night-bench.lock`), and so does h3 (EPYC 9355P, AVX-512, `taskset -c 0-7`,
-`/root/pcs-perf/bench.lock`). The benchmark is `crates/leanvm/rec/tests/pipeline.rs` in its default low-memory mode,
+8 P-cores, `taskset -c 0-7`), and so does h3 (EPYC 9355P, AVX-512, `taskset -c 0-7`). The benchmark is `crates/leanvm/rec/tests/pipeline.rs` in its default low-memory mode,
 `LEANVM_NUM_THREADS=8`, `PIPELINE_REPEAT=3`. Each run's figure is the median of its three warm passes; the
 baseline and the change ran interleaved, three runs each.
 
@@ -171,8 +174,8 @@ its padding blocks zero.
 
 ## 5. What was not done, and why
 
-- Design A and Design B are not built. After §1 about 1.5 h of the 3 h were left, and each touches the verifier, its
-  recorded graph, π2's compiled circuit and the vectors; they are specified above for the next run.
+- Design A and Design B are not built: each touches the verifier, its recorded graph, π2's compiled circuit and the
+  vectors, more than the run's time allowed; they are specified above.
 - The batching sumcheck over copied blocks (0.163 s on h2) is not done. The ring weight is a sum of 64 twisted eq
   terms, each a product of an instance factor and a word factor, so the padding blocks' contribution is
   `Σ_word C_pad(word) Σ_k c_k E_k eq(p_w^(2^k), word)`, with `E_k` the twisted eq summed over the padding instances:
@@ -181,5 +184,5 @@ its padding blocks zero.
 - Witness generation of the copied blocks (each padding block's Keccak-f computed again) costs about 0.01 s: not worth
   changing.
 - The `C1` and `C2` commits of stacks that are mostly zero in their upper half: the PCS side (leanVM `10e6fd15`'s lane
-  shapes skip zero lanes) belongs to `lvmsync`'s run. π1's `C1` (`2^26.21` of `2^27`) would gain there with no change
-  to π1.
+  shapes skip zero lanes) is `lean_pcs_prover`'s (`nowhir.md`). π1's `C1` (`2^26.21` of `2^27`) would gain there with
+  no change to π1.

@@ -2,10 +2,14 @@
 
 # `crates/whir` removed: every commitment and opening by `lean_pcs_prover` (`nowhir`, 2026-12-19)
 
-The user's decision: a membership prover about 5% slower on AVX2 is acceptable for one WHIR prover, leanVM's. So every
+Decision: a membership prover about 5% slower on AVX2 is acceptable for one WHIR prover, leanVM's. So every
 commitment and opening of both lines is `lean_pcs_prover`'s (leanVM `lean-pcs-zk-for-free` `10a632c8`), and this
 repository's WHIR prover, `crates/whir` (derived from leanVM `c445e3d5`'s `pcs`, 10,710 lines), is deleted. A prover
 change only: every proof byte, the calldata and the gas are unchanged.
+
+**Status (2026-12-21).** Current. Since 2026-12-20 leanVM `10a632c8` is vendored in `crates/upstream` (git
+dependencies here), and leanPCS has its own WHIR shape (proofs and gas unchanged, openings 11.8% larger, membership
+prover 1.068 → 0.936 s on h5): the figures below predate it.
 
 ## What was done
 

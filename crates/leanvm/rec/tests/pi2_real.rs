@@ -380,7 +380,8 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     // of the bytecode, which binds π2's setup commitment) and its gas, so that a change to how the provers or the
     // compiler compute cannot change a byte of what is proved or deployed (re-pinned 2026-12-19 for π2v10: π1's claims
     // hashed one by one with the EIP draft's tag, the seed over the resolved claim (its key 32 bytes, its empty
-    // `piop_key` checked), the statement returned; `docs/night/eipfaithful.md`).
+    // `piop_key` checked), the statement returned; `docs/night/eipfaithful.md`); the openings' digest re-pinned
+    // 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`).
     if name == "keccak128_rec4" && max_positions.is_none() {
         let code = contract::compile_verifier(&inst, &recorded, false).code;
         println!("pi2 bytecode keccak {} ({} B)", hex(&primitives::hash::hash(&code)), code.len());
@@ -396,7 +397,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 "14de9120a0f603b356b6dc7ab42489a5b8218ea9a39c04d02c2b445f3996f38c",
                 "c7b0c65e9f64254db62ae49e448bc6bd5cec69ea19ad581f277b5657e28fa0a583b3194ddc81ce44",
                 "6cdf9be2120fbf6c28a5415f36632ffb8dfe31080e410fe53322d0c131931a7701e52c2db1047d39",
-                "37d6ced96d10bdfd428bf6cfe829c695a18299e8c789097ddefed069f16b3a67",
+                "0f91c24e817b040c324d787f194f03c0cf832207c0d72211d449e1ca32243e99",
                 "bda82194a3f98c795fe6068f79e4fb46d7286dfe559885b16316fcfe510fdec8",
             ],
             "π2's proof and contract at the reference"

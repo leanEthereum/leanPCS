@@ -4,17 +4,20 @@
 
 The benchmark: `crates/leanvm/rec/tests/pipeline.rs` (a 128-signature trace → π1-rec4 and its three openings → π2's
 witness, proof and four openings), in its default low-memory mode. The area: π1-rec4's prover (Flock, the heap and
-quotients, its commitments), π2's PIOP arithmetic (not its memory: `rprov` owns `Q`'s commitment and openings and the
-pipeline's memory modes). Every change here is a prover change: **the proofs are the same byte for byte** (the
+quotients, its commitments), π2's PIOP arithmetic (not its memory: `rprov.md` covers `Q`'s commitment and openings and
+the pipeline's memory modes). Every change here is a prover change: **the proofs are the same byte for byte** (the
 pipeline's pinned prints, π1's stream the committed `keccak128_rec4.txt`), so calldata, claims, gas and every soundness argument are untouched; nothing needs a Lean
 change.
 
 Base: `night-rprov` (`35b227cc`), then `night-opt` (`a25124a2`: D8t, π2v7) merged in (`b0ca4268`, then `50a85036` for its `55eea311`); the final
 figures are against `night-opt`, whose pins the merged branch keeps (pipeline `6d1721f5 / dd9036d2 / 681a57d7 /
 412c8976`). Hosts: h2 (Intel Core Ultra 7 265, Arrow Lake, AVX2 + GFNI + 256-bit VPCLMULQDQ,
-8 P-cores `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`, under `flock /root/night-bench.lock`), binaries built on h4 with
+8 P-cores `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`), binaries built on h4 with
 `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; h3 (AMD EPYC 9355P, AVX-512,
-`taskset -c 0-7`, its lock), built with `AGENTS.md`'s AVX-512 flags.
+`taskset -c 0-7`), built with `AGENTS.md`'s AVX-512 flags.
+
+**Status (2026-12-21).** A record; its kernels are kept. Since then π2v8 dropped `κ` (§3.3's `σ + κ` column is `σ`'s
+alone, `rgas2.md` §7) and `crates/whir` was removed (`nowhir.md`): today's pipeline is 3.915 s on h2 (`AGENTS.md`).
 
 ## 1. Results
 
@@ -165,8 +168,8 @@ GFNI columns (`primitives::bit_fold` takes rows of 8 bytes or more).
   over memory need a different tile shape (not wider groups: §4). π2's numerators (0.15 s on both hosts) are compute
   bound and equal on AVX2 and AVX-512.
 - **Memory**: π1's phases are now at most 4.82 GB live (its openings; 4.13 with C2's codeword dropped, +25 ms), below
-  π2's openings (5.0 GB, `rprov`'s area). Flock's stripe (0.54 GB) could be made from `z` in the lincheck's own pass
+  π2's openings (5.0 GB, `rprov.md`). Flock's stripe (0.54 GB) could be made from `z` in the lincheck's own pass
   (`rprov`'s late stripe, +0.09 s on AVX2 before; with `a`, `b` gone the stripe is now Flock's largest buffer after
   `z`).
-- Upstream proposals for leanVM (`AGENTS.md`'s minimal-codebase rule): `derive_ab` and the derived `PackedWitness`
-  belong with Flock's Keccak block; `gf2_linear`'s and Flock's AVX2 + GFNI kernels with their AVX-512 ones.
+- Candidates for leanVM upstream: `derive_ab` and the derived `PackedWitness` belong with Flock's Keccak block;
+  `gf2_linear`'s and Flock's AVX2 + GFNI kernels with their AVX-512 ones.

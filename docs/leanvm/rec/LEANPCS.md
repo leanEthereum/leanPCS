@@ -2,20 +2,19 @@
 
 # The recursion on leanPCS
 
-**Status: built (2026-12-18); π2 since superseded by π2v8 (below).** π1-rec4 and π2 ([`SPEC-REC.md`](SPEC-REC.md), [`PI2.md`](PI2.md)) commit, open and
-claim with **leanPCS**, leanVM's 160-bit plain PCS (branch `lean-pcs-zk-for-free`, `7ded2a60`; `crates/pcs_claim`'s
-`lean_pcs`, its verifier `lean_pcs_verifier` a git dependency). The PIOPs, their Keccak-256 transcripts and their
-parameters stay at 128 bits, by decision; the frame of PCS claims carries 40-byte `K320` payloads, as everything
-enshrined in Ethereum is at 160 bits. "Measured" figures are from this branch's tests and runs on h4 (AMD EPYC 9355P);
-"modelled", from `params/leanvm_rec_params.py`.
+**Status: the switch of 2026-12-18; π2 since superseded.** π1-rec4 and π2 ([`SPEC-REC.md`](SPEC-REC.md),
+[`PI2.md`](PI2.md)) commit, open and claim with **leanPCS**, leanVM's 160-bit plain PCS (then leanVM `7ded2a60`, a git
+dependency; since 2026-12-20 leanVM `10a632c8`, vendored in `crates/upstream`; `crates/pcs_claim`'s `lean_pcs`,
+checked by `lean_pcs_verifier`). The PIOPs, their Keccak-256 transcripts and their parameters stay at 128 bits, by
+decision; what is enshrined in Ethereum is at 160 bits. "Measured" figures are from this branch's tests and runs on h4
+(AMD EPYC 9355P); "modelled", from `params/leanvm_rec_params.py`.
 
-**Since 2026-12-19 π2 is π2v8 on D8t** ([`PI2.md`](PI2.md), "π2v8"; [`SPEC-REC.md`](SPEC-REC.md) §2.4): the same
-leanPCS layer (40-byte roots, `K320` payloads, π1's three claims hashed in π2's circuit, five-limb ports), but rows of
-8, the linear copy argument with virtual pushes and no constant column: 377 B of calldata, six claims (241 B of frame),
-**50,552 gas**, π2 at 148.20 bits as `Q/ε` (the recursion 139.61, unchanged). π2's openings are three (`W`, the
-setup's `σ` at `2^24` words, `Q`) instead of four. This note describes the switch to leanPCS of π2v5 on D16v (its §2
-and §3: D16v's `k4` rows and fused later-block XORs, removed with D16v's code), now history; π1-rec4's part (§1, §2,
-§5) is current.
+This note describes π2v5 on D16v, the switch's π2: its frame of PCS claims with `K320` payloads (§0, §1) and D16v's
+`k4` rows and fused later-block XORs (§3) are history. **π2 is now π2v10 on D8t** ([`PI2.md`](PI2.md)): the same
+leanPCS layer (40-byte roots, five-limb ports, π1's three claims hashed in π2's circuit), but each claim hashed with
+its tag, `h40("leanPCS-claim", c)`, into the statement of one leanPCS proof frame; 570 B, **41,480 gas**, three openings
+of π2 (`W`, the setup's `σ` at `2^24` words, `Q`), π2 at 148.20 bits as `Q/ε` (the recursion 139.61, unchanged).
+π1-rec4's part (§1; §2's roots and π1's transcript; §5) is current.
 
 ## 0. Before and after, 128 signatures (the EIP draft's benchmark)
 
@@ -44,7 +43,7 @@ pairs), π2 at 16,714,528 positions (99.6%), the three claims hashed. π1-rec3 (
 | target | each WHIR group `≤ 2^-128` (`269 · 2^-137` a query) | each verifier message `≤ 2^-160` (a ground one after its grind) |
 | Merkle hash, root | Keccak-256, 32 B | SHAKE256-320, **40 B** (the same Keccak-f count) |
 | claim | `1 ‖ n ‖ root(32) ‖ ood(24) ‖ point ‖ value`, `82 + 24n` B | `1 ‖ n ‖ root(40) ‖ ood(24) ‖ point ‖ value`, **`90 + 24n` B** |
-| frame payload | `keccak256(claim)`, 32 B | **`K320(claim) = keccak256(claim ‖ 0x00) ‖ keccak256(claim ‖ 0x01)[0..8]`**, 40 B |
+| frame payload (then) | `keccak256(claim)`, 32 B | **`K320(claim) = keccak256(claim ‖ 0x00) ‖ keccak256(claim ‖ 0x01)[0..8]`**, 40 B (π2v10: `h40("leanPCS-claim", claim) = K320("leanPCS-claim" ‖ claim)`, into the statement) |
 | opening seed | `keccak256(claim)` | `SHAKE256-320(claim)` |
 | `n` | 15 … 28 | 16 … 32 |
 | level-0 queries (rate 1/2), fold grinds | 223–225, none | 287–289, up to 16 bits before each fold challenge |
@@ -54,13 +53,13 @@ pairs), π2 at 16,714,528 positions (99.6%), the three claims hashed. π1-rec3 (
 
 - **Roots of 40 bytes** in both streams (`transcript::ROOT_BYTES`; `Channel::next_root` reads a root as its bytes
   `0..16`, a 128-bit element, then `16..40`, a scalar), in π1's IV (`SetupRoots`: `F`'s root), in π2's IV (tag
-  `leanvm-rec-iv-v4`) and transcript (`leanvm-rec-pi2v5`), which absorb `W`'s and `Q`'s whole roots.
-- **Claims and contracts**: `evm_link::LeanClaim` (a root as two words: its first 32 bytes, then its last 8 on top of a
+  `leanvm-rec-iv-v4`) and transcript (then `leanvm-rec-pi2v5`, now `leanvm-rec-pi2v10`), which absorb `W`'s and `Q`'s whole roots.
+- **Claims and contracts** (π2v5's frame, history): `evm_link::LeanClaim` (a root as two words: its first 32 bytes, then its last 8 on top of a
   word), `declared_lean_claims`; π2's seed reads π1's three `K320` payloads (five 64-bit words each, `PAYLOAD_WORDS`,
   two `FRAMEDATALOAD`s a payload).
 - **π1's transcript** takes one Keccak-f more (107): the call that absorbs `C2`'s commitment (1,592 B and the state)
   reaches 1,632 B, one byte past 12 blocks. Its slices and `C2`'s commitment must all precede `t`, so the block stays.
-- **π2's circuit** hashes π1's three claims into their `K320` payloads (`Sponge::k320`): the two Keccak-256 share every
+- **π2's circuit** (π2v5; π2v10 hashes each claim with its tag) hashes π1's three claims into their `K320` payloads (`Sponge::k320`): the two Keccak-256 share every
   block within the claim, absorbed once; the second's last block reads copies of that state, so a payload costs one
   permutation more than a hash, not a second hash. Payloads and roots are five-limb ports, fingerprint
   `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)` (degree 1 in `γ`, as the four-limb one).
@@ -109,25 +108,22 @@ lists are leanPCS's, its openings charged once at `2^-160` a query. As `Q/ε` at
 |---|---|---:|---:|
 | π1-rec4, 128 signatures | the batch's 13 narrow pairs, `8/2^160 · L_C1 L_C2` | 128.79 | **139.61** (144.15) |
 | π1-rec4, 400 signatures | the same, 14 pairs | 128.86 | 140.77 (145.28) |
-| π2 (`N = 2^24`) | `t`, `5N/2^192 · L_W L_Q` | 128.93 | 147.88 (152.39) |
+| π2v5 (`N = 2^24`; π2v10: 148.20, [`PI2.md`](PI2.md)) | `t`, `5N/2^192 · L_W L_Q` | 128.93 | 147.88 (152.39) |
 | **the recursion** (π2, π1-rec4 and the merge hazard `2^16/2^192`) | | 127.86 | **139.61** (144.14) |
 
 - **The PIOPs limit it, not the PCS.** Before, WHIR's `2^-128.93` a query set every figure (charged twice in the
   recursion: 127.86). With leanPCS the weakest term is π1-rec4's paired batch, 160-bit narrow challenges at degree 8
   (`2^-157` before the lists: at most 157 bits whatever the PCS).
 - **At 128 bits, by decision**: π1's and π2's Keccak-256 transcripts (collisions after `2^128` calls) and the narrow
-  challenges; the per-query figures above are at `Q = 2^64`. The frame's payloads are `K320`'s (collisions at
-  `2^160`), and the in-circuit payloads with them.
+  challenges; the per-query figures above are at `Q = 2^64`. The frame's payloads were `K320`'s (collisions at
+  `2^160`), and the in-circuit payloads with them; π2v10's claim hashes and statement are `h40`'s, the same bound.
 - The Lean (`formal/`) states the previous PCS (`WhirBridge`'s `269 · 2^-137`, 32-byte digests and roots, the 128-bit
   lists) until it is adapted.
 
 ## 6. What is left
 
-- A larger shape than 400 signatures hashes fewer of π1's claims (the compiler drops the last first: `F`'s 12 narrow
-  challenges and value in calldata, +264 B; SPEC-REC §2.4.6) unless D16v makes more room; the k1 rows' spare roles (about
-  4,600 a permutation) are the largest left.
-- At 400 signatures the selector pairs (305) put the execution above the floor (68,481 against 67,936): fewer pairs
-  need slack in `2^24`.
+- Past 400 signatures π2's circuit (D8t: 97.1% of `2^24` at 400) hashes fewer of π1's claims, the last dropped first
+  (SPEC-REC §2.4.6).
 - `formal/` on leanPCS, and the Lean-facing outputs of §3 with it.
 
 ## 7. The previous PCS's code, removed
@@ -136,5 +132,5 @@ Once both lines ran on leanPCS (2026-12-18), the previous PCS's Rust went: PCS c
 `evm_link`'s `Item::DeclaredClaim` and 32-byte payloads), leanVM `c445e3d5`'s own WHIR profile, transcript and
 Keccak-256 trees in the vendored `pcs`, and the vendored `verifier`, `fiat_shamir` and `bench` (but its allocator),
 replaced by leanVM `7ded2a60`'s `verifier`, `fiat_shamir_prover` and `bench_harness` (git dependencies at that
-commit). Every
+commit; leanVM `10a632c8`'s, vendored in `crates/upstream`, since 2026-12-20). Every
 proof, vector and gas figure above is unchanged ([`AGENTS.md`](../../../AGENTS.md), "Provenance").

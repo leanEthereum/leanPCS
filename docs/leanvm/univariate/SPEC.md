@@ -24,15 +24,14 @@ the sixth (§1). The proof of it is not leanVM's:
   multisets equal modulo 2 (§5.1).
 - **The hash argument** is Flock on a Keccak-f[1600] block, one permutation a `SHA3` row, with a univariate skip of 3
   and the lincheck's terminal computed from the block's structure (§7).
-- **Claims.** On the main line (`machine.rs`'s claim encoding, point claims), one batching sumcheck over the three
-  stacks turns every commitment's relations into one point claim: 3 claims, declared as 3 (`C1`, `C2`, `F`). Extension
-  W (weighted claims) drops that sumcheck.
+- **Claims.** One batching sumcheck over the three stacks turns every commitment's relations into one point claim:
+  3 claims (`C1`, `C2`, `F`), whose `pcs_statement` π1's own contract returns. Extension W (weighted claims) drops
+  that sumcheck.
 - **Three Fiat–Shamir shapes** (§4): `KECCAK_MAIN` (π1's own contract), `KECCAK_REC3` (π1-rec3, the recursion's
   earlier inner proof) and `KECCAK_REC4` (π1-rec4, the deployed recursion's inner proof); the Lean states all three. The last two
   run the batch two variables a round and π1-rec4 draws several challenges from one Keccak-f (§14).
-- **Result** at the reference workload (128 signatures), measured, π1 alone as a contract (`KECCAK_MAIN`): 8,081 B of
-  calldata, 232,243 gas of execution; as an EIP-8141 frame transaction, standard 361,179, EIP-7976 floor 517,184,
-  without its frame of claims (§10). Under the recursion π1 is not on chain: π2 verifies it
+- **Result** at the reference workload (128 signatures), π1 alone as a contract (`KECCAK_MAIN`): about 8 KB of
+  calldata and 232K gas of execution, the floor about 517K (§10). Under the recursion π1 is not on chain: π2 verifies it
   (`docs/leanvm/rec/SPEC-REC.md`).
 
 ## 1. Statement and workload
@@ -92,9 +91,9 @@ Table rows XOR 24,260, MUL 36,229, SET 24,626, DEREF 35,812, JUMP 15,509, `SHA3`
 | `C2` | after `α, β, γ` and Flock | the heap `T` (`2^22` E), `Q_tree`, one leaf quotient `Q_b` per heap block, the constraint quotient `Q_W`, each E-valued as three K-limb columns | `2^25.35` / `2^26` |
 
 The setup commitment is a constant in the code (no `SLOAD`). The `C1` and `C2` commitments (root and out-of-domain
-answer) are in calldata. Each commitment's relations end as **one** declared claim (the batching sumcheck, §8). That
-is a choice of cost, not of binding: the out-of-domain answer binds each root to one table
-([`docs/PCS_CLAIM.md`](../../PCS_CLAIM.md)), so claims on one commitment could be declared and proven apart.
+answer) are in calldata. Each commitment's relations end as **one** claim (the batching sumcheck, §8). That is a
+choice of cost, not of binding: the out-of-domain answer binds each root to one table
+([`docs/PCS_CLAIM.md`](../../PCS_CLAIM.md)), so claims on one commitment could be stated and proven apart.
 `src/stacks.rs` gives each column an aligned block, largest first. A claim reads only its column's block. Nothing relies on the stack's unused words, nor on the zero padding of
 a column shorter than its lane, which leanVM's `Layout::new` does not force (`PROVER.md`, "The stacks' unused
 words").
@@ -270,25 +269,25 @@ A push fingerprint the sent values give is derived (`D'_j = D_j + eq(α, 2)(g + 
 
 Each commitment's relations are combined by the powers of `ρ` (`Relations::combine`).
 
-**Claims, main line: the claims' encoding** (`crates/evm_link/src/machine.rs`: point claims, `c` each). A batching
+**Claims, main line: point claims.** A batching
 sumcheck takes `Σ_k λ^k Σ_u W_k(u) C_k(u) = Σ_k λ^k v_k` over the longest stack (27 variables at 128 signatures), the
 others zero-extended. With `KECCAK_MAIN` it has two scalars a round; with `KECCAK_REC3` and `KECCAK_REC4` it runs
 two variables a round (`transcript::sumcheck_pairs_drawn`, §14.1). Then come the three stacks' values at its point `r`. The verifier
 evaluates every `W_k(r)` (`verifier::weight_at`): columns at one row point share their eq factor, selector factors
 share their high bits, Frobenius twists are cached (`stacks::EqCache`), `q_flock`'s slot terms share the eq of their
 instance coordinates, and the ring-switch term is evaluated by its map (§7). The result is one point claim per
-commitment: 3 claims, declared as 3.
+commitment: 3 claims.
 
-**What the contract itself checks.** The verifier is linearised: every relation it states is a claim it checks
-declared. The checks it makes itself are the row counts' range (§13, F1), Flock's lincheck terminal and, in point
+**What the contract itself checks.** The verifier is linearised: every relation it states ends in a claim, hashed into
+the statement it returns. The checks it makes itself are the row counts' range (§13, F1), Flock's lincheck terminal and, in point
 mode, the batching sumcheck's terminal; each is affine in the last scalar read before it. So with the openings
 mocked, a stream solved for those scalars is accepted at any challenges (`tests/lean_keccak_vectors.rs` builds such
 streams); that is expected, not a bug. The verdict means something only together with the openings.
 
 **Extension W: weighted claims** (`reduce_combined` with `expand_ring`). A claim is `root, layout, k`, then per claim its points (each a
 column's low coordinates), its terms (`column | point << 32 | twist << 48`, then the coefficient) and its value. The
-block's opening evaluates the weight, as leanVM's own WHIR verifier does. No batching sumcheck. Price `c` a claim; the
-opening's work grows with the terms. No contract checks it: the verifier states it (`reduce_combined`, the claims before the batch), the Lean vectors
+block's opening evaluates the weight, as leanVM's own WHIR verifier does. No batching sumcheck. The opening's work
+grows with the terms. No contract checks it: the verifier states it (`reduce_combined`, the claims before the batch), the Lean vectors
 cover it (`tests/lean_keccak_vectors.rs`), and the prover writes its weights from it; it has no opening.
 
 ## 9. Soundness
@@ -345,13 +344,17 @@ summed queries stay under the same cap (the largest is the batch's pairs, `2^35/
 
 Measured on revm (`tests/keccak_vm.rs`, `keccak_gas_report`, which prints every workload and the phases at 128
 and 400 signatures), `KECCAK_MAIN`, point claims, π1 alone as a contract at 128 signatures, on leanPCS: **8,081 B** of
-calldata, **232,243** execution, 3 claims (version 1: 8,065 B, 231,489). As an EIP-8141 frame transaction (without the 21,000 base, `FRAME_TX_INTRINSIC_COST`
-and the per-frame costs, and without its frame of claims and the PCS gas): standard (`16` a nonzero byte, `4` a zero
-byte, plus execution) 361,179; EIP-7976's floor (`64` a byte) **517,184**, which binds.
+calldata, **232,243** execution, 3 claims (version 1: 8,065 B, 231,489). As an EIP-8141 frame transaction (without the
+21,000 base, `FRAME_TX_INTRINSIC_COST`, the per-frame costs and the PCS gas): standard (`16` a nonzero byte, `4` a
+zero byte, plus execution) 361,179; EIP-7976's floor (`64` a byte) **517,184**, which binds. These were measured when
+the contract declared its claims in a frame of PCS claims, the frame's index the calldata's last byte; since
+2026-12-19 it returns `pcs_statement` of its three claims (`evm_link::Item::Statement`) and its calldata has no index
+(8,080 B; the execution not re-measured: the π1-rec3 vector's moved from 232,638 to 232,700). It is not a proof
+frame's PIOP: π1's transcript hashes the public input alone, not a resolved claim.
 
 **Calldata at 128 signatures** (no selector: the length and the value alone are checked): public input 32 B, row counts 24 B, `C1`'s and `C2`'s commitments
 (40-byte root and out-of-domain answer) 128 B, Flock's 154 scalars 3,696 B, the 118 values at `t` 2,832 B, the batching
-sumcheck (27 rounds of 2 scalars, 3 values) 1,368 B, the frame's index 1 B. The design is almost size-independent:
+sumcheck (27 rounds of 2 scalars, 3 values) 1,368 B. The design is almost size-independent:
 the values at `t` are fixed, and Flock's rounds and the batch grow only with the logarithms of the sizes. The gas is a
 function of the shape: the real proofs run at the gas a sample stream of their shape gives (`tests/evm_vectors.rs`
 replays them at their recorded gas). The recursion's contract is π2's (`docs/leanvm/rec/SPEC-REC.md` §6).
@@ -368,9 +371,8 @@ replays them at their recorded gas). The recursion's contract is π2's (`docs/le
 2. **The main line pays for faithfulness in execution.**
    - The point ABI forces a batching sumcheck, whose weight carries the ring switch's 64 Frobenius-twisted eq terms:
      the cost leanVM's verifier pays at WHIR's terminal point. Extension W moves it to the block's openings.
-   - Execution binds on the main line, so `c` shows at once (+3c).
-3. **Extension W changes what the block proves.** Its price per claim should grow with the terms, which the table
-   does not charge.
+3. **Extension W changes what the block proves.** Its price should grow with the terms, which `PCS_GAS` does not
+   charge.
 4. **Faithfulness deltas** (the statement is the same):
    - `CountsNonzero` by inverse columns `z_T` instead of leanVM's count product;
    - the `SHA3` lanes committed twice, with `copy = ℓ(q_flock)` (and `END_BIT` on `in_16`) in `Q_W`;
@@ -453,10 +455,10 @@ The design's refinements, by the labels the code cites. Each entry states the ru
    - Each claim is the EIP draft's PCS claim (`crates/pcs_claim`): the stack in its `vars` variables (its `2^vars`
      words, the zero tail past its blocks included: the claim is a point of the whole stack, as the batching sumcheck
      leaves it, §8), committed as `(root, ood)`, at the batch's point, of the value the prover sends; its encoding
-     `version || n || root || ood || point || value`, its `K320`, is a payload of the transaction's frame of PCS claims
-     (`evm_link::declared_lean_claims`). No layout word: a verifier knows the stack's size from `n`, and the commitment
+     `version || n || root || ood || point || value`, hashed as `h40("leanPCS-claim", claim)` into the statement the
+     contract returns (`pcs_statement`). No layout word: a verifier knows the stack's size from `n`, and the commitment
      of a stack's leading lanes is the whole stack's (`pcs_claim::lean_pcs::commit_words`).
-   - The openings (`prover::opening`, `crates/pcs_claim`): one a claim, leanPCS's (leanVM `7ded2a60`: WHIR at rate
+   - The openings (`prover::opening`, `crates/pcs_claim`): one a claim, leanPCS's (leanVM `10a632c8`, vendored: WHIR at rate
      `1/2` with leanPCS's tables, its transcript seeded by `SHAKE256-320(PCS_claim)`), proving `f(point) = value` and
      `f(z) = ood` at one random combination ([`../rec/LEANPCS.md`](../rec/LEANPCS.md); PCS version 1, removed, was
      leanVM `c445e3d5`'s WHIR seeded by `keccak256(PCS_claim)`).
@@ -494,7 +496,7 @@ The design's refinements, by the labels the code cites. Each entry states the ru
     Rust (`ring_tower::weight_at`). The report's `FIELD_MUL` count is the graph's, without the kernel's.
 
 12. **Lever 5a** (extension B, a bit-slice claim type on the ABI) is not built: no claim of the Keccak VM's π1 is on
-    bit slices. A declared claim holds point claims, or weighted claims under extension W.
+    bit slices. A PCS claim is a point claim, or a weighted claim under extension W.
 
 13. **The Lean transcription's findings** (documentation):
     - `weight_at` keys `q_flock`'s slot rows by their point (entry 4), not by the slot;
@@ -545,7 +547,7 @@ subtracted). Modelled: the public input's byte swap (about 110 gas, not built). 
 ## 14. The recursion's Fiat–Shamir shapes: the paired batch and the wide draws
 
 π2's circuit runs π1's verifier (`docs/leanvm/rec/SPEC-REC.md`), so π1's transcript is what π2 pays for: a Keccak-f
-is 128,000 of π2's `2^24` positions (SPEC-REC.md §2.4.1; 130,944 when these shapes were chosen). π1-rec3 and π1-rec4 shape the transcript for π2 and keep
+is 122,880 of π2's `2^24` positions (D8t, SPEC-REC.md §2.4; 130,944 in D16v when these shapes were chosen). π1-rec3 and π1-rec4 shape the transcript for π2 and keep
 π1's stream, statement, relations and claims. π1-rec3 is `FsShape::Rec3`: the derived runs of `Rec` (`α` and Flock's
 zerocheck point as successive squares, SPEC-REC.md §1.4), the narrow batch challenges of `Rec2` (§13, entry 14) and
 the paired batch (§14.1). π1-rec4 is `FsShape::Rec4`: π1-rec3 with the wide draws (§14.4).
@@ -599,7 +601,7 @@ calldata; the paired batch stays as π1-rec3's and π1-rec4's batch, at no Kecca
 
 `C1` carries Flock's ring switch (§7), one of `C1`'s relations:
 `Σ_u Φ(eq(P, u)) q_flock(u) = target`, with `Φ(eq(P, ·)) = Σ_(k<64) c_k eq(P^(2^k), ·)` and `P` challenges of Flock's
-rounds. A declared claim holds point claims (`E`-linear evaluations), and the 64 values `q̂(P^(2^k))` are unknown
+rounds. A PCS claim is a point claim (an `E`-linear evaluation), and the 64 values `q̂(P^(2^k))` are unknown
 (sending them would make 64 claims). So the claim is reduced by a sumcheck over `q_flock`'s variables, as Binius's ring
 switch ends, and a sumcheck's challenges must be drawn after its rounds' messages. That sumcheck is the batch, whose
 point every other relation shares at no extra coordinate. The alternatives give the coordinates back as claim values,
@@ -627,7 +629,7 @@ does better: a curve through the `2^k` corners on `2^k` points has coordinates o
 
 π2 hashes that data. Over 27 variables (modelled, `params/leanvm_rec_params.py`; Keccak-256's rate is 136 bytes):
 
-| rounds of | challenges | scalars | Keccak-f | in π2 |
+| rounds of | challenges | scalars | Keccak-f | in π2 (D16v's 130,944 a Keccak-f) |
 |---|---:|---:|---:|---|
 | 1 variable | 27 | 54 | 27 | |
 | **2 variables (π1-rec3, π1-rec4)** | **14** | 106 | **27** | **+0 Keccak-f** |
@@ -637,8 +639,8 @@ does better: a curve through the `2^k` corners on `2^k` points has coordinates o
 
 - **Pairs cost no permutation.** A plain round's 2 scalars and the 32-byte state are 80 bytes, one block. A pair's 8
   scalars and the state are 224 bytes: one hash of two blocks, where two plain rounds take two hashes of one block.
-- **Triples do not pay**: each costs 2 more permutations against pairs and saves half a challenge; π2 has about 0.33M
-  positions left at 128 signatures and 0.06M at 400 (SPEC-REC.md §2.4.5).
+- **Triples do not pay**: each costs 2 more permutations against pairs and saves half a challenge; π2 has about 0.75M
+  positions left at 128 signatures and 0.49M at 400 (D8t, SPEC-REC.md §2.4.5).
 - **In π2** the pairs send more stream scalars (8 where two plain rounds send 4), fewer challenge packings, one later
   block a pair, and about twice the batch's `E` operations (278 against 135, recorded); π2's verifier has 13 fewer
   ports.
