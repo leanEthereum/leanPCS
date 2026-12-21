@@ -57,7 +57,7 @@ fn rewrite_trace_percentages(rendered: &str, percentages: &[f64]) -> String {
                 .next()
                 .expect("trace formatter found more spans than trace-tree timings");
             output.push_str(&line[..value_start]);
-            output.push_str(&isa::pretty_f64(*percentage));
+            output.push_str(&pretty_f64(*percentage));
             output.push_str(&line[percent_end..]);
         } else {
             output.push_str(line);
@@ -72,13 +72,55 @@ fn rewrite_trace_percentages(rendered: &str, percentages: &[f64]) -> String {
     output
 }
 
+/// An integer with its decimal digits in comma-separated groups of three, a leading `-` kept (`isa`'s, moved here).
+fn pretty_integer(value: impl ToString) -> String {
+    let raw = value.to_string();
+    let (sign, digits) = raw.split_at(usize::from(raw.starts_with('-')));
+    let mut out = String::from(sign);
+    for (i, c) in digits.chars().enumerate() {
+        if i != 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// A float with a grouped integer part and at most three meaningful fractional digits, leading zeroes after the
+/// point not counted, so tiny nonzero values stay visible; rounded, trailing zeroes trimmed, non-finite values in
+/// Rust's spelling (`isa`'s, moved here).
+fn pretty_f64(value: f64) -> String {
+    if !value.is_finite() {
+        return value.to_string();
+    }
+    let magnitude = value.abs();
+    let precision = if magnitude == 0.0 || magnitude >= 1.0 {
+        3
+    } else {
+        ((-magnitude.log10().floor()) as usize).saturating_add(2)
+    };
+    let raw = format!("{value:.precision$}");
+    let raw = if raw.contains('.') {
+        raw.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        &raw
+    };
+    if raw == "-0" {
+        return "0".into();
+    }
+    match raw.split_once('.') {
+        Some((integer, fraction)) => format!("{}.{fraction}", pretty_integer(integer)),
+        None => pretty_integer(raw),
+    }
+}
+
 /// Set while [`suppress_tracing`]'s guard is alive; read by the trace tree's
 /// filter on every span and event.
 static TRACE_SUPPRESSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Suppress trace-tree output until the returned guard is dropped.
 ///
-/// A benchmark pass is run several times ([`crate::Plan`]: one warmup plus
+/// A benchmark pass is run several times (warmup passes, then
 /// `repeat` measured passes), so with `--tracing` the tree would carry one
 /// subtree per pass and say nothing extra. Wrapping every pass but the final
 /// measured one in this guard leaves exactly one tree, for the proof the report's

@@ -46,19 +46,6 @@ impl F64 {
         Self((self.0 << 1) ^ (R64 * carry))
     }
 
-    /// `self / g` with `g = x`, the inverse of the product by `g`.
-    ///
-    /// Bit 0 says whether that product folded: if so, unfold it and set bit 63.
-    #[inline(always)]
-    #[must_use]
-    pub const fn div_by_g(self) -> Self {
-        Self(if self.0 & 1 == 1 {
-            (self.0 ^ R64) >> 1 | 1 << 63
-        } else {
-            self.0 >> 1
-        })
-    }
-
     /// Squaring, as a bit spread followed by one reduction.
     ///
     /// Cross terms vanish in characteristic 2, so the square moves bit `i` to bit `2i`.
@@ -655,15 +642,13 @@ mod tests {
         assert_eq!(F64::G.pow(n), F64::ONE);
     }
 
-    /// The shift by `g` is the product by `g`, and the shift back undoes it, on both sides of the fold.
+    /// The shift by `g` is the product by `g`, on both sides of the fold.
     #[test]
-    fn mul_by_g_is_the_product_and_div_by_g_inverts_it() {
+    fn mul_by_g_is_the_product() {
         let mut rng = StdRng::seed_from_u64(4);
         let corners = [0, 1, u64::MAX, 1 << 63, (1 << 63) | 1, R64].map(F64);
         for a in (0..200).map(|_| rng.random()).chain(corners) {
             assert_eq!(a.mul_by_g(), a * F64::G, "{a:?}");
-            assert_eq!(a.mul_by_g().div_by_g(), a, "{a:?}");
-            assert_eq!(a.div_by_g().mul_by_g(), a, "{a:?}");
         }
     }
 }

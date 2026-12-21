@@ -11,13 +11,6 @@ pub fn hash_to_scalars(hash: &Hash) -> [F192; 2] {
     [low, high].map(|half| F192::new(half.c0, half.c1, half.c2))
 }
 
-/// Hash one leaf given as its words, little-endian on any host.
-pub fn hash_words(words: impl IntoIterator<Item = u64>) -> Hash {
-    keccak256::hash(&words.into_iter().flat_map(u64::to_le_bytes).collect::<Vec<u8>>())
-}
-
-pub use keccak256::hash_pair;
-
 /// The opening of `positions` in a tree of `num_leaves` leaves, as it sits at the proof's end: `verifier`'s transcript
 /// reads it from the back, a row or a sibling at a time, so the last token it reads comes first. `node(level, i)` is
 /// node `i` of `level`, leaves at level 0, a digest of the tree's hash.

@@ -19,9 +19,7 @@
 //! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
 //! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::hash`] (`h40("leanPCS-claim",
-//!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); a frame
-//!   of PCS claims' payload, [`list_payload`] (`K320` of a list of claims concatenated, [`encode_list`]), [`PcsClaim::payload`]
-//!   that of a list of one.
+//!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); [`k320`].
 //! - [`commit`], [`commit_leading`], [`commit_fresh`]: the commitments (`lean_pcs_prover::commit_leading_with`, its
 //!   zero lanes told as such and not encoded, its codeword kept or not).
 //! - [`open`], [`open_owned`]: the opening's bytes (`lean_pcs_prover`'s `open_claim` and `open`), which
@@ -35,7 +33,7 @@ pub use lean_pcs_prover::LaneShape;
 use primitives::field::{F64, F192};
 
 use crate::{FreshWords, LANE_FOLD, zero_lanes};
-pub use lean_pcs_verifier::{DIGEST_BYTES, SECURITY_BITS, VERSION};
+pub use lean_pcs_verifier::{DIGEST_BYTES, VERSION};
 use leanvm_verifier::{E, WhirConfig};
 
 /// A commitment's root: a SHAKE256-320 digest.
@@ -54,24 +52,8 @@ pub const fn claim_len(n: usize) -> usize {
     evm_link::wire::lean_claim_len(n)
 }
 
-/// The bytes of a frame payload ([`k320`]).
+/// The bytes of a statement ([`pcs_statement`]) and of [`k320`].
 pub const PAYLOAD_BYTES: usize = 40;
-
-/// A list of claims as a frame of PCS claims declares it: their encodings concatenated, in order (self-delimiting:
-/// each claim's length is `90 + 24 n`).
-pub fn encode_list(claims: &[PcsClaim]) -> Vec<u8> {
-    claims.iter().flat_map(PcsClaim::encode).collect()
-}
-
-/// A list of claims read back ([`encode_list`]'s inverse), or `None` if a claim is not well-formed.
-pub fn decode_list(bytes: &[u8]) -> Option<Vec<PcsClaim>> {
-    evm_link::wire::split_claims(bytes)?.into_iter().map(PcsClaim::decode).collect()
-}
-
-/// A frame of PCS claims' payload: [`k320`] of the list ([`encode_list`]).
-pub fn list_payload(claims: &[PcsClaim]) -> [u8; PAYLOAD_BYTES] {
-    k320(&encode_list(claims))
-}
 
 /// The EIP draft's `pcs_statement` of these claims, in order (`evm_link::wire::pcs_statement`): what a PIOP contract
 /// returns and the block proves.
@@ -92,8 +74,8 @@ pub type Committed = crate::Committed;
 /// An opening's bytes, as `lean_pcs_verifier::verify` reads them.
 pub type Proof = Vec<u8>;
 
-/// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: a frame payload of the list of claims `m`, 320 bits
-/// from the EVM's one hash (`docs/membership/V5Z160.md` §4.3).
+/// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: 320 bits from the EVM's one hash (a frame of PCS
+/// claims' payload, of the list of claims `m` concatenated; π2's circuit computes it, `Sponge::k320`).
 pub fn k320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
     let mut buf = Vec::with_capacity(m.len() + 1);
     buf.extend_from_slice(m);
@@ -120,8 +102,8 @@ pub struct PcsClaim {
 
 impl PcsClaim {
     /// Its `n` and its point agree: a point of `n` coordinates. [`verify_claim`] and [`first_level_rows`] reject a
-    /// claim that is not; the functions that encode it ([`Self::reference`], [`Self::encode`], [`Self::payload`],
-    /// [`seed`]) panic on it.
+    /// claim that is not; the functions that encode it ([`Self::reference`], [`Self::encode`], [`seed`]) panic
+    /// on it.
     pub fn is_consistent(&self) -> bool {
         self.point.len() == self.n as usize
     }
@@ -211,11 +193,6 @@ impl PcsClaim {
     /// Its hash, `h40("leanPCS-claim", claim)` (`evm_link::wire::claim_hash`).
     pub fn hash(&self) -> [u8; PAYLOAD_BYTES] {
         evm_link::wire::claim_hash(&self.encode())
-    }
-
-    /// The frame payload of a list of it alone, [`k320`] of its bytes.
-    pub fn payload(&self) -> [u8; PAYLOAD_BYTES] {
-        k320(&self.encode())
     }
 }
 

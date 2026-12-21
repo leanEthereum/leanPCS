@@ -16,7 +16,7 @@ pub mod merkle;
 mod transcript;
 
 pub use transcript::ProverState;
-pub use verifier::{RATE_SCALARS, SECURITY_BITS};
+pub use verifier::RATE_SCALARS;
 
 use keccak256::STATE_LANES;
 use primitives::field::F192;

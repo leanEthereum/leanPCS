@@ -123,8 +123,8 @@ fn claims_and_payloads() {
     other[0] = 2;
     assert_eq!(PcsClaim::decode(&other), None);
     let k = |m: &[u8], b: u8| primitives::hash::hash(&[m, &[b]].concat());
-    assert_eq!(claim.payload()[..32], k(&bytes, 0));
-    assert_eq!(claim.payload()[32..], k(&bytes, 1)[..8]);
+    assert_eq!(k320(&bytes)[..32], k(&bytes, 0));
+    assert_eq!(k320(&bytes)[32..], k(&bytes, 1)[..8]);
     // The out-of-domain point of leanPCS's pinned root (`lean_pcs_verifier`'s `hash.rs`).
     let leaf = |b: u8| lean_pcs_verifier::shake256_320(&[b]).0;
     let root = lean_pcs_verifier::shake256_320(&[leaf(0), leaf(1)].concat()).0;

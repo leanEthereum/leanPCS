@@ -1,13 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! `evm_link`'s check of a declared list of leanPCS claims ([`evm_link::Item::DeclaredLeanClaims`]) on revm, a frame of
 //! PCS claims of one 40-byte payload, `K320` of the claims concatenated: the bytes the contract packs and hashes are
-//! [`pcs_claim::lean_pcs::encode_list`]'s, the list declared passes, any other list (a claim changed, missing, extra,
+//! the claims' encodings, the list declared passes, any other list (a claim changed, missing, extra,
 //! reordered, moved to another frame), payload or frame reverts; two frames; and its gas.
 
 use evm_link::op;
 use evm_link::{Ending, Item, LeanClaimWords, Options, Program, assemble, declared_lean_claims};
 use leanvm_statement::evm::machine::{self, PcsFrame};
-use pcs_claim::lean_pcs::{PcsClaim, claim_len};
+use pcs_claim::lean_pcs::{PcsClaim, claim_len, k320};
 use primitives::field::F192;
 use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 
@@ -97,6 +97,11 @@ fn frame(claims: &[&PcsClaim]) -> PcsFrame {
     PcsFrame::k320(claims.iter().map(|c| c.encode()))
 }
 
+/// A frame of PCS claims' payload: [`k320`] of the claims' encodings concatenated.
+fn payload(claims: &[&PcsClaim]) -> [u8; 40] {
+    k320(&claims.iter().flat_map(|c| c.encode()).collect::<Vec<u8>>())
+}
+
 #[test]
 fn a_declared_lean_claim_is_packed_as_encoded_and_passes() {
     let mut rng = StdRng::seed_from_u64(21);
@@ -104,8 +109,8 @@ fn a_declared_lean_claim_is_packed_as_encoded_and_passes() {
         let c = claim(&mut rng, n, n as u8);
         let code = contract(std::slice::from_ref(&c), 1);
         let pcs = frame(&[&c]);
-        assert_eq!(pcs.data()[1..], c.payload());
-        assert_eq!(c.payload(), pcs_claim::lean_pcs::list_payload(std::slice::from_ref(&c)));
+        assert_eq!(pcs.data()[1..], payload(&[&c]));
+        assert_eq!(payload(&[&c]), k320(&c.encode()));
         let outcome = run(&code, &pcs);
         assert!(outcome.attests(), "n = {n}");
         assert_eq!(outcome.claims, vec![c.encode()], "n = {n}: the bytes hashed");
@@ -164,11 +169,10 @@ fn lean_claims_are_checked_as_one_list_in_order() {
     let all: Vec<&PcsClaim> = claims.iter().collect();
     let honest = frame(&all);
     assert_eq!(honest.data().len(), 1 + 40);
-    assert_eq!(honest.data()[1..], pcs_claim::lean_pcs::list_payload(&claims));
+    assert_eq!(honest.data()[1..], payload(&all));
     let outcome = run(&code, &honest);
     assert!(outcome.attests());
     assert_eq!(outcome.claims, claims.iter().map(PcsClaim::encode).collect::<Vec<_>>());
-    assert_eq!(pcs_claim::lean_pcs::decode_list(&pcs_claim::lean_pcs::encode_list(&claims)), Some(claims.clone()));
     for order in [[1, 0, 2], [0, 2, 1], [2, 1, 0], [1, 2, 0]] {
         assert!(!run(&code, &frame(&order.map(|k| &claims[k]))).attests(), "{order:?}");
     }
@@ -204,7 +208,7 @@ fn lean_claims_are_checked_as_one_list_in_order() {
         assert!(!run(&code, &as_frame([&raw[..], &vec![0; junk]].concat())).attests(), "{junk} zeros appended");
     }
     let mut per_claim = vec![op::PCS_SCHEME];
-    claims.iter().for_each(|c| per_claim.extend(c.payload()));
+    claims.iter().for_each(|c| per_claim.extend(payload(&[c])));
     assert!(!run(&code, &as_frame(per_claim)).attests(), "a payload per claim");
 }
 
