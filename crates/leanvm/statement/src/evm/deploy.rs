@@ -45,11 +45,6 @@ pub fn sample_stream(len: usize, seed: u64) -> Vec<u8> {
         .collect()
 }
 
-/// Calldata of `bytes` bytes, `zeros` of them zero, at the standard rate (16 gas a nonzero byte, 4 a zero byte).
-pub fn sample_calldata_gas(bytes: usize, zeros: usize) -> u64 {
-    16 * (bytes - zeros) as u64 + 4 * zeros as u64
-}
-
 /// The frame transaction's gas ([`frame_tx_gas`]) of a call of sample calldata of `bytes` bytes, `zeros` of them
 /// zero, and `execution`; with `frames` frames of PCS claims (none: `0`), `1 + 40` bytes each (their `K320` payloads
 /// counted nonzero), and the flat PCS gas.
@@ -71,7 +66,6 @@ pub struct FragmentGas {
     pub field_muls: usize,
     pub xors: usize,
     pub hashes: usize,
-    pub memory_words: usize,
 }
 
 pub fn measure_fragment(f: impl FnOnce(&mut Recorder) -> Vec<Sym>) -> FragmentGas {
@@ -103,6 +97,5 @@ pub fn measure_fragment(f: impl FnOnce(&mut Recorder) -> Vec<Sym>) -> FragmentGa
         field_muls: contract.field_muls,
         xors: contract.xors,
         hashes: contract.hashes,
-        memory_words: contract.memory_words,
     }
 }

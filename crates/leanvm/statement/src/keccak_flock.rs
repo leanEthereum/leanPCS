@@ -13,7 +13,7 @@
 
 use primitives::hash::{RC, RHO};
 
-use crate::flock_min::WalkedCircuit;
+use crate::flock_min::{PACKING, WalkedCircuit};
 use crate::multilinear::eq_kernel;
 use crate::scalar::Scalar;
 
@@ -151,7 +151,6 @@ pub fn structured_terminal<S: Scalar>(
     s: &[S],
     alpha: S,
 ) -> S {
-    const PACKING: usize = 6;
     assert_eq!(chi_in.len(), LOG_SIZE - PACKING);
     assert_eq!(chi_in_prime.len(), LOG_SIZE - PACKING);
     assert_eq!(s.len(), 1 << PACKING);

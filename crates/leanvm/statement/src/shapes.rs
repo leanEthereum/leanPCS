@@ -34,7 +34,6 @@ const fn workload(name: &'static str, xmss: usize, rows: [u64; N_TABLES], memory
         shape: Shape {
             log_memory: 64 - (memory_cells - 1).leading_zeros() as u64,
             table_rows: rows,
-            log_inv_rate: 1,
             bytecode_len: 1 << (LOG_BYTECODE + BUS_BITS),
         },
         memory_cells,

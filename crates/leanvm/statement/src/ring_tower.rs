@@ -108,7 +108,15 @@ fn into_subfield(e: E, j: usize) -> E {
 impl Tower {
     fn new() -> Self {
         // θ_j = x^((2^64 - 1) / (2^(2^(j+1)) - 1)) generates F_(j+1)^* (x is primitive in K); θ_5 = x.
-        Self::with_theta(std::array::from_fn(|j| into_subfield(GEN, j)))
+        let theta = std::array::from_fn(|j| into_subfield(GEN, j));
+        let leaves = Self::leaves_of(&theta);
+        let (xors, sums) = xor_network(&leaves);
+        Self {
+            theta,
+            leaves,
+            xors,
+            sums,
+        }
     }
 
     fn leaves_of(theta: &[E; STAGES]) -> [u64; K_BITS] {
@@ -141,17 +149,6 @@ impl Tower {
             }
         }
         leaves
-    }
-
-    fn with_theta(theta: [E; STAGES]) -> Self {
-        let leaves = Self::leaves_of(&theta);
-        let (xors, sums) = xor_network(&leaves);
-        Self {
-            theta,
-            leaves,
-            xors,
-            sums,
-        }
     }
 
     /// `x^i = Σ_w ε_(i,w) Π_j θ_j^(w_j)`: the basis the leaves are coordinates in.
@@ -281,33 +278,6 @@ mod tests {
             acc + d[k] * crate::multilinear::eq_eval(&twisted, &r)
         });
         assert_eq!(weight_at(&point, &a, &map), direct);
-    }
-
-    /// The XOR network's size for other choices of `θ` (random elements of each `F_(j+1) \ F_j`):
-    /// `cargo test --release -p leanvm_statement --lib theta_search -- --ignored --nocapture`.
-    #[test]
-    #[ignore]
-    fn theta_search() {
-        let mut seed = 0x7e7a_u64;
-        let size = |tower: &Tower| tower.xors.len() + tower.sums.iter().map(|s| s.len().saturating_sub(1)).sum::<usize>();
-        let base = size(tower());
-        let mut best: Vec<(u32, [E; STAGES])> = Vec::new();
-        for _ in 0..400 {
-            let theta: [E; STAGES] = std::array::from_fn(|j| loop {
-                let t = into_subfield(E::new(element(&mut seed).c0, 0, 0), j);
-                if conjugate(t, j) != t {
-                    break t;
-                }
-            });
-            let ones: u32 = Tower::leaves_of(&theta).iter().map(|m| m.count_ones()).sum();
-            best.push((ones, theta));
-        }
-        best.sort_by_key(|(ones, _)| *ones);
-        println!("x's θ: {base} XORs; the fewest slice terms among 400 random θ: {:?}", best.iter().take(5).map(|b| b.0).collect::<Vec<_>>());
-        for (ones, theta) in best.iter().take(5) {
-            let tower = Tower::with_theta(*theta);
-            println!("  {ones} terms: {} XORs; θ = {:x?}", size(&tower), theta.map(|t| t.c0));
-        }
     }
 
     /// The ring switch's identity on a packed table: `Σ_u Φ(eq(p, u)) q(u) = Σ_i x^i Φ(s_i)`, `s_i = ẑ(i, p)`.

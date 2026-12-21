@@ -29,9 +29,6 @@ pub const CALLS: &str = "claims: written, hashed, the statement";
 pub const ROOTS: &str = "claims: fixed commitments read (cold SLOAD)";
 pub const MEASURE: &str = "measurement only (JUMPDEST after each check, subtracted)";
 
-/// EIP-170's limit on a contract's code.
-pub const MAX_CODE: usize = 24_576;
-
 /// How the contract is entered and seeded.
 #[derive(Clone, Debug)]
 pub struct Entry {

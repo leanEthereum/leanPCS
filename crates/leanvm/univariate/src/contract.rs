@@ -19,7 +19,7 @@
 use evm_link::LeanClaim as Fields;
 use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
 pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
-use leanvm_statement::evm::deploy::{phases, sample_calldata_gas, sample_tx_gas};
+use leanvm_statement::evm::deploy::{phases, sample_tx_gas};
 use leanvm_statement::evm::machine::{FrameTxGas, PcsFrame, call, element_word};
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
@@ -218,18 +218,8 @@ pub fn statement_of(code: &[u8], data: &[u8]) -> Option<[u8; 40]> {
     call(code, &[], data, &PcsFrame::default()).output.and_then(|o| o.try_into().ok())
 }
 
-/// The Rust verifier on the same calldata: the claims, and the values it requires to be zero, then nonzero.
-pub fn rust_verifier(
-    shape: &Shape,
-    iv: &[u8; 32],
-    public_words: &[u8; 32],
-    stream: &[u8],
-    variant: Variant,
-) -> Result<(Reduced<E>, Vec<E>, Vec<E>), leanvm_statement::VerifierError> {
-    rust_verifier_with(shape, iv, &SetupRoots::REFERENCE, public_words, stream, variant)
-}
-
-/// [`rust_verifier`] for a contract that binds `setup` in its IV.
+/// The Rust verifier on the same calldata, for a contract that binds `setup` in its IV: the claims, and the values it
+/// requires to be zero, then nonzero.
 pub fn rust_verifier_with(
     shape: &Shape,
     iv: &[u8; 32],
@@ -277,10 +267,6 @@ impl GasReport {
     /// per-frame costs): this calldata and execution, and a frame of PCS claims (its list of claims), or none.
     pub fn transaction(&self, claims: bool) -> FrameTxGas {
         sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, usize::from(claims))
-    }
-
-    pub fn calldata_gas(&self) -> u64 {
-        sample_calldata_gas(self.calldata_bytes, self.calldata_zero_bytes)
     }
 }
 

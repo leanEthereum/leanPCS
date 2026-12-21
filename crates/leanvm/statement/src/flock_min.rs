@@ -110,14 +110,13 @@ fn zerocheck<S: Scalar>(
 }
 
 /// The weights of the row's 6 packing bits: the skip's Lagrange weights on its `k`, eq on the `6 - k` others.
-fn row_low_weights<S: Scalar>(z_skip: Option<S>, low: &[S]) -> (Vec<S>, Vec<S>) {
+fn row_low_weights<S: Scalar>(z_skip: Option<S>, low: &[S]) -> Vec<S> {
     let skip = match z_skip {
         Some(z) => lagrange_weights(1 << (PACKING - low.len()), z),
         None => vec![S::one()],
     };
     let mle = eq_kernel(low);
-    let weights = mle.iter().flat_map(|&m| skip.iter().map(move |&l| l * m)).collect();
-    (skip, weights)
+    mle.iter().flat_map(|&m| skip.iter().map(move |&l| l * m)).collect()
 }
 
 /// Flock on the block circuit `C`: the zerocheck, the lincheck, the slices and the terminal `r_lc` against
@@ -131,7 +130,7 @@ pub fn verify_walked<S: Scalar, C: WalkedCircuit>(
     transcript: &mut impl Channel<S>,
     eq_first: Option<S>,
 ) -> Result<(Vec<S>, Vec<S>), VerifierError> {
-    let front = front_with(log_n, variant, C::LOG_SIZE, transcript, eq_first)?;
+    let front = zerocheck_and_lincheck(log_n, variant, C::LOG_SIZE, transcript, eq_first)?;
     let slices = &front.slices;
     let terminal = {
         let _phase = enter(C::TERMINAL_PHASE);
@@ -160,7 +159,7 @@ pub fn walked_terminal_with<S: Scalar, C: WalkedCircuit>(
     s: &[S],
     alpha: S,
 ) -> S {
-    let (_, low_weights) = row_low_weights(z_skip, row_low);
+    let low_weights = row_low_weights(z_skip, row_low);
     let high = eq_kernel(chi_in_prime);
     let mut w = vec![S::zero(); 1 << C::LOG_SIZE];
     for (h, &weight) in high.iter().enumerate() {
@@ -179,7 +178,7 @@ pub fn walked_terminal_with<S: Scalar, C: WalkedCircuit>(
         }
         matrix += row_weight * (l_sum + alpha * r_sum);
     }
-    let (c_weight, pin_weight) = known_weights_with(alpha, chi_in, chi_in_prime, C::CONSTANT_COLUMN);
+    let (c_weight, pin_weight) = known_weights(alpha, chi_in, chi_in_prime, C::CONSTANT_COLUMN);
     matrix + c_weight * dot(&low_weights, s) + pin_weight * s[C::CONSTANT_COLUMN % K_BITS]
 }
 
@@ -198,7 +197,7 @@ struct Front<S> {
 
 /// The zerocheck and the lincheck for a block of `2^log_size` slots (the lincheck's `log_size - 6` rounds), then the
 /// slices.
-fn front_with<S: Scalar>(
+fn zerocheck_and_lincheck<S: Scalar>(
     log_n: usize,
     variant: Variant,
     log_size: usize,
@@ -254,7 +253,7 @@ pub fn ring_end_at<S: Scalar>(s: &[S], map: Vec<S>) -> End<S> {
 
 /// The weights of the terminal's two known terms, the `C = I` claim's and the constant position's pin, with the
 /// constant wire at `constant_column` (its word's bits, `chi_in'.len()` of them).
-fn known_weights_with<S: Scalar>(alpha: S, chi_in: &[S], chi_in_prime: &[S], constant_column: usize) -> (S, S) {
+fn known_weights<S: Scalar>(alpha: S, chi_in: &[S], chi_in_prime: &[S], constant_column: usize) -> (S, S) {
     let constant_bits: Vec<S> = (0..chi_in_prime.len())
         .map(|bit| S::constant(E::new((constant_column / K_BITS) as u64 >> bit & 1, 0, 0)))
         .collect();
