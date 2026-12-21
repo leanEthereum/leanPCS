@@ -119,7 +119,7 @@ theorem run_driveO (Dt : DataOracle Ω DS (ADQ N I) (ADA P Out') N) (ω : Ω) {�
       have hd : (worldImpl Dt ω (fun _ ↦ []) (Sum.inr (Sum.inr (Sum.inl p.1)))).run (p.2, run h) =
           pure ((Dt.step ω (run h) (.inr (.inl p.1))).1, (p.2, (Dt.step ω (run h) (.inr (.inl p.1))).2)) := rfl
       rw [hd, pure_bind, hstep]
-      exact ih (h ++ [p.1]) p.2
+      exact ih (h ++ [(show KeccakState from p.1)]) p.2
     · simp [driveA, drvS, hh]
 
 end Drive

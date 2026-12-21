@@ -122,7 +122,7 @@ theorem sum_drv_eq
           ∑ ω ∈ G.filter (fun ω ↦ n ω h = .inl x), ν ω *
               Pr{let b ← (drv (n ω) (k + 1) h >>= f ω).run' s}[b = true] =
             ∑' p, Pr{let q ← (simPerm x).run s}[q = p] * ∑ ω ∈ G.filter (fun ω ↦ n ω h = .inl x), ν ω *
-              Pr{let b ← (drv (n ω) k (h ++ [p.1]) >>= f ω).run' p.2}[b = true] := by
+              Pr{let b ← (drv (n ω) k (h ++ [(show KeccakState from p.1)]) >>= f ω).run' p.2}[b = true] := by
         intro Θ n f ν G
         rw [← V5zCore.PlainZkTable.sum_tsum_swap]
         refine Finset.sum_congr rfl fun ω hω ↦ ?_
@@ -130,7 +130,7 @@ theorem sum_drv_eq
       rw [e, e]
       refine tsum_congr fun p ↦ ?_
       congr 1
-      exact ih _ _ (h ++ [p.1]) p.2 (hnext _ _ h x p.1 hR' (fun ω hω ↦ (Finset.mem_filter.1 hω).2)
+      exact ih _ _ (h ++ [(show KeccakState from p.1)]) p.2 (hnext _ _ h x p.1 hR' (fun ω hω ↦ (Finset.mem_filter.1 hω).2)
         (fun ω hω ↦ (Finset.mem_filter.1 hω).2))
     · -- the output
       have e : ∀ {Θ : Type} (n : Θ → List KeccakState → KeccakState ⊕ Out)

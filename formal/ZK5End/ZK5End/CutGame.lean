@@ -81,12 +81,12 @@ theorem run_driveG (D : DataOracle Ω DS (ADQ N I) (ADA P Out) N) (ω : Ω) {β 
     refine bind_congr fun p ↦ ?_
     simp only [adataQ]
     rw [run_query_bind]
-    have hadv : advance c (h ++ [p.1]) = κ p.1 := by
+    have hadv : advance c (h ++ [(show KeccakState from p.1)]) = κ p.1 := by
       rw [V5zCore.PlainZkTable.advance_concat, hc, V5zCore.PlainZkTable.feed_query_bind]
     have hd : (worldImpl D ω (fun _ ↦ []) (Sum.inr (Sum.inr (Sum.inl p.1)))).run (p.2, run h) =
         pure ((D.step ω (run h) (.inr (.inl p.1))).1, (p.2, (D.step ω (run h) (.inr (.inl p.1))).2)) := rfl
     rw [hd, pure_bind, hstep, hadv]
-    exact ih p.1 k (hk2 p.1) (h ++ [p.1]) p.2 hadv
+    exact ih p.1 k (hk2 p.1) (h ++ [(show KeccakState from p.1)]) p.2 hadv
 
 /-- **Driving the oracle through one phase**, the stop state a function of the output (`run_driveA` for any state
 type). -/
@@ -119,12 +119,12 @@ theorem run_driveS (D : DataOracle Ω DS (ADQ N I) (ADA P Out) N) (ω : Ω) {β 
     refine bind_congr fun p ↦ ?_
     simp only [adataQ]
     rw [run_query_bind]
-    have hadv : advance c (h ++ [p.1]) = κ p.1 := by
+    have hadv : advance c (h ++ [(show KeccakState from p.1)]) = κ p.1 := by
       rw [V5zCore.PlainZkTable.advance_concat, hc, V5zCore.PlainZkTable.feed_query_bind]
     have hd : (worldImpl D ω (fun _ ↦ []) (Sum.inr (Sum.inr (Sum.inl p.1)))).run (p.2, run h) =
         pure ((D.step ω (run h) (.inr (.inl p.1))).1, (p.2, (D.step ω (run h) (.inr (.inl p.1))).2)) := rfl
     rw [hd, pure_bind, hstep, hadv]
-    exact ih p.1 k (hk2 p.1) (h ++ [p.1]) p.2 hadv
+    exact ih p.1 k (hk2 p.1) (h ++ [(show KeccakState from p.1)]) p.2 hadv
 
 end Drive
 
