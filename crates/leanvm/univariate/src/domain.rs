@@ -129,40 +129,6 @@ pub fn coordinates_at<S: Scalar>(t: S, functionals: &[Vec<K>]) -> Vec<S> {
         .collect()
 }
 
-/// The vanishing polynomial of the first `rows` points of `V_r` at the point whose digits are `w`: the product over
-/// the aligned cosets `ω_a + V_b` of `[0, rows)`'s binary decomposition of `w_b + ω_{a >> b}`.
-pub fn prefix_vanishing<S: Scalar>(w: &[S], rows: u64) -> S {
-    let mut product = S::one();
-    let mut start = 0u64;
-    for b in (0..64).rev() {
-        if rows >> b & 1 == 1 {
-            product *= w[b] + S::constant(point_e(start >> b));
-            start += 1 << b;
-        }
-    }
-    product
-}
-
-/// [`prefix_vanishing`] at `t` for a count known only by its bits `bits[b]` (the scalars 0 or 1, `b ≤ r`, so up to
-/// `2^r`): `Π_b (1 + bit_b · d_b)`, `d` the digits of `t + ω_rows`. A set bit `b` contributes the coset
-/// `ω_start + V_b`, `start` the bits above `b`: its factor `w_b(t) + ω_(start >> b)` is `d_b + 1`, since `w_b` is
-/// GF(2)-linear and `ω_(rows >> b) = ω_(start >> b) + 1` (SPEC.md §13).
-pub fn prefix_vanishing_from_bits<S: Scalar>(t: S, bits: &[S]) -> S {
-    let omega = bits
-        .iter()
-        .enumerate()
-        .fold(S::zero(), |acc, (b, &bit)| acc + bit * S::constant(point_e(1 << b)));
-    let mut digit = t + omega;
-    let mut product = S::one();
-    for (b, &bit) in bits.iter().enumerate() {
-        if b > 0 {
-            digit = digit * digit + digit;
-        }
-        product *= S::one() + bit * digit;
-    }
-    product
-}
-
 /// The active rows' fixed cosets (SPEC.md §13): bit `b < r` of a count owns the rows `[2^r - 2^(b+1), 2^r - 2^b)`,
 /// and bit `r` (a count of `2^r`) all of `V_r`. A count's active rows are the cosets of its set bits, the highest
 /// first, so a count above `2^(r-1)` starts with the prefix `[0, 2^(r-1))`; the last row `2^r - 1` is active only
@@ -206,22 +172,6 @@ pub fn active_vanishing_from_bits<S: Scalar>(w: &[S], bits: &[S], r: usize) -> S
     let mut product = one + bits[r] * (w[r] + one);
     for (b, &bit) in bits[..r].iter().enumerate() {
         product *= one + bit * (w[b] + S::constant(coset_offset(r, b) + ONE));
-    }
-    product
-}
-
-/// The vanishing polynomial of `[rows, 2^r)` in `V_r`, likewise.
-pub fn suffix_vanishing<S: Scalar>(w: &[S], rows: u64, r: usize) -> S {
-    let mut product = S::one();
-    let mut start = rows;
-    while start < 1 << r {
-        let b = (start.trailing_zeros() as usize).min(r);
-        let mut b = b;
-        while start + (1 << b) > 1 << r {
-            b -= 1;
-        }
-        product *= w[b] + S::constant(point_e(start >> b));
-        start += 1 << b;
     }
     product
 }
@@ -294,21 +244,10 @@ mod tests {
         }
     }
 
-    /// The prefix and suffix vanishing polynomials vanish exactly where they should and multiply to `w_r`.
+    /// `w_m = w_r · Π_{j=r}^{m-1} (w_j + 1)`.
     #[test]
-    fn active_and_padding_vanishing() {
-        let r = 12;
-        let rows = 2_731;
-        for i in [0u64, 1, 2_730, 2_731, 2_732, 4_095, 1_000] {
-            let w = digits(point_e(i), r + 1);
-            let act = prefix_vanishing(&w, rows);
-            let pad = suffix_vanishing(&w, rows, r);
-            assert_eq!(act == E::default(), i < rows, "active at {i}");
-            assert_eq!(pad == E::default(), i >= rows, "padding at {i}");
-        }
+    fn vanishing_ratio_lifts() {
         let t = E::new(0x1234_5678_9abc, 0x42, 0x77);
-        let w = digits(t, r + 1);
-        assert_eq!(prefix_vanishing(&w, rows) * suffix_vanishing(&w, rows, r), w[r]);
         assert_eq!(vanishing_ratio(&digits(t, 22), 17, 21) * w_at(t, 17), w_at(t, 21));
     }
 
@@ -333,20 +272,6 @@ mod tests {
                 let w = digits(t, r + 1);
                 let z = active_vanishing_from_bits(&w, &bits, r);
                 assert_ne!(z, E::default());
-            }
-        }
-    }
-
-    /// From the count's bits, the prefix vanishing polynomial is the one from the count, up to `2^r` included.
-    #[test]
-    fn prefix_vanishing_from_the_bits() {
-        let mut next = rng(11);
-        for r in [2usize, 5, 12, 18] {
-            for rows in [1u64, (1 << (r - 1)) + 1, (1 << r) - 1, 1 << r, next() % (1 << r) + 1] {
-                let t = E::new(next(), next(), next());
-                let bits: Vec<E> = (0..=r).map(|b| E::new(rows >> b & 1, 0, 0)).collect();
-                let w = digits(t, r + 2);
-                assert_eq!(prefix_vanishing_from_bits(t, &bits), prefix_vanishing(&w, rows), "r {r}, rows {rows}");
             }
         }
     }

@@ -16,47 +16,43 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use leanvm_statement::layout::{OP_JUMP, OP_SHA3, keccak_slot, keccak_slot_offset, tables};
-use leanvm_univariate_domain::{active_factors, padding_factors};
 use primitives::field::{F64, F192};
 
 use super::bus::Bus;
 use super::columns::{C1Polys, SetupPolys};
-use super::poly::omega;
 use super::prints::{Print, PullPush, PullPush8};
 use super::trace::Trace;
 use crate::verifier::degree;
+use quotient::domain::point as omega;
 use quotient::ntt::{self, ESplat, Ex8, K8, Kx8, MixedSum};
 
-/// The domain helpers the vanishing polynomials need, kept apart for the tests.
-mod leanvm_univariate_domain {
-    /// The active rows of a height-`r` table of `rows` rows as aligned cosets `ω_a + V_b`, the factors `(b, a)` of
-    /// `Z_act = Π (w_b + ω_a)`: bit `b < r` of `rows` owns `[2^r - 2^(b+1), 2^r - 2^b)`, `a = 2^(r-b) - 2`, and a full
-    /// table is `V_r` (`crate::domain::active_positions`, SPEC.md §13, F1b).
-    pub fn active_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
-        if rows == 1 << r {
-            return vec![(r, 0)];
-        }
-        (0..r)
-            .rev()
-            .filter(|&b| rows >> b & 1 == 1)
-            .map(|b| (b, (1 << (r - b)) - 2))
-            .collect()
+/// The active rows of a height-`r` table of `rows` rows as aligned cosets `ω_a + V_b`, the factors `(b, a)` of
+/// `Z_act = Π (w_b + ω_a)`: bit `b < r` of `rows` owns `[2^r - 2^(b+1), 2^r - 2^b)`, `a = 2^(r-b) - 2`, and a full
+/// table is `V_r` (`crate::domain::active_positions`, SPEC.md §13, F1b).
+fn active_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
+    if rows == 1 << r {
+        return vec![(r, 0)];
     }
+    (0..r)
+        .rev()
+        .filter(|&b| rows >> b & 1 == 1)
+        .map(|b| (b, (1 << (r - b)) - 2))
+        .collect()
+}
 
-    /// The padding rows likewise, the factors of `Z_pad = w_r / Z_act`: the cosets of the count's unset bits below
-    /// `r`, and the last row `2^r - 1`, unless the table is full.
-    pub fn padding_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
-        if rows == 1 << r {
-            return Vec::new();
-        }
-        let mut out: Vec<(usize, u64)> = (0..r)
-            .rev()
-            .filter(|&b| rows >> b & 1 == 0)
-            .map(|b| (b, (1 << (r - b)) - 2))
-            .collect();
-        out.push((0, (1 << r) - 1));
-        out
+/// The padding rows likewise, the factors of `Z_pad = w_r / Z_act`: the cosets of the count's unset bits below
+/// `r`, and the last row `2^r - 1`, unless the table is full.
+fn padding_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
+    if rows == 1 << r {
+        return Vec::new();
     }
+    let mut out: Vec<(usize, u64)> = (0..r)
+        .rev()
+        .filter(|&b| rows >> b & 1 == 0)
+        .map(|b| (b, (1 << (r - b)) - 2))
+        .collect();
+    out.push((0, (1 << r) - 1));
+    out
 }
 
 /// Table `t`'s vanishing polynomials' factors `(b, a)`, `Π (w_b + ω_a)`: of its active rows (`Z_act`) and of its

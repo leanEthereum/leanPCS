@@ -495,7 +495,7 @@ pub fn prove_streaming_with(
     };
     let weights: Vec<Weight> = combined
         .iter()
-        .map(|(c, claim)| Weight::with_slot_bits(claim, &stacks_of(*c).0.layout, crate::verifier::QFLOCK_ROW_BITS))
+        .map(|(c, claim)| Weight::new(claim, &stacks_of(*c).0.layout, crate::verifier::QFLOCK_ROW_BITS))
         .collect();
     clock.lap(&mut report, "claims: weights");
     if config.check {

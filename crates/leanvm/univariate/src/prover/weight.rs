@@ -31,9 +31,6 @@ use crate::stacks::StackLayout;
 
 /// The variables a factored piece's `low` covers: the rounds read from the stack's words must not outlast it.
 pub const LOW_VARS: usize = 8;
-/// The slot bits [`Weight::new`] takes: a `q_flock` of `2^8` words a row (this module's tests; the Keccak VM's are 11,
-/// [`Weight::with_slot_bits`]).
-const SLOT_BITS: usize = 8;
 /// Words per task of a round.
 const TASK_WORDS: usize = 1 << 15;
 
@@ -250,14 +247,9 @@ pub struct Weight {
 }
 
 impl Weight {
-    /// The weight of `claim` on the stack `layout` places, `q_flock` at 8 slot bits.
-    pub fn new(claim: &Combined<E>, layout: &StackLayout) -> Self {
-        Self::with_slot_bits(claim, layout, SLOT_BITS)
-    }
-
-    /// [`Weight::new`] with `q_flock`'s word `j + 2^slot_bits u` slot `j` of instance `u` (`verifier::QFLOCK_ROW_BITS`:
-    /// 11 for the Keccak-f block).
-    pub fn with_slot_bits(claim: &Combined<E>, layout: &StackLayout, slot_bits: usize) -> Self {
+    /// The weight of `claim` on the stack `layout` places, `q_flock`'s word `j + 2^slot_bits u` slot `j` of instance
+    /// `u` (`verifier::QFLOCK_ROW_BITS`: 11 for the Keccak-f block).
+    pub fn new(claim: &Combined<E>, layout: &StackLayout, slot_bits: usize) -> Self {
         let basis = [F192::ONE, F192::new(0, 1, 0), F192::new(0, 0, 1)];
         let points: Vec<Vec<F192>> = claim
             .points
@@ -1121,6 +1113,9 @@ pub fn fold_stack(words: &[F64], e: &[F192], len: usize) -> Vec<F192> {
 
 #[cfg(test)]
 mod tests {
+    /// The tests' `q_flock`: `2^8` words a row (the Keccak VM's are 11).
+    const SLOT_BITS: usize = 8;
+
     use super::*;
     use crate::claims::Column;
 
@@ -1232,7 +1227,7 @@ mod tests {
         };
         let words: Vec<F64> = (0..len).map(|_| F64(rng.u64())).collect();
         let words = &words[..];
-        let mut weight = Weight::new(&claim, &layout);
+        let mut weight = Weight::new(&claim, &layout, SLOT_BITS);
         let mut e = vec![F192::ONE];
         for j in 0..6 {
             assert!(check_round_pair(&weight, words, &e, &mut rng), "round {j} pairs");
@@ -1289,7 +1284,7 @@ mod tests {
         // Words past the blocks are not zero: nothing may rely on them.
         let words: Vec<F64> = (0..len).map(|_| F64(rng.u64())).collect();
         let mut dense = reference(&claim, &layout, len);
-        let mut weight = Weight::new(&claim, &layout);
+        let mut weight = Weight::new(&claim, &layout, SLOT_BITS);
         let direct = dense
             .iter()
             .zip(&words)
