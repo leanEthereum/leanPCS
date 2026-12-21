@@ -27,7 +27,6 @@ fn node_line(node: &Node) -> String {
     match *node {
         Node::Const([a, b, c]) => format!("C {a} {b} {c}"),
         Node::Statement(k) => format!("S {k}"),
-        Node::Frame(..) => unreachable!("π1's graph reads no frame"),
         Node::Input { offset, len } => format!("I {offset} {len}"),
         Node::Add(a, b) => format!("A {a} {b}"),
         Node::Mul(a, b) => format!("M {a} {b}"),
@@ -84,7 +83,6 @@ fn graph_text(recorded: &Recorded, hashed: &[u32]) -> String {
                 Word::Node(id) => format!(" n{id}"),
                 Word::Const(bytes) => format!(" c{}", word_hex(bytes)),
                 Word::Stream(at) => format!(" t{at}"),
-                Word::Stored(_) => panic!("no stored words"),
             })
             .collect();
         writeln!(o, "call {}{words}", c.len()).unwrap();

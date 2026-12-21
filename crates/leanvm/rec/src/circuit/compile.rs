@@ -135,7 +135,7 @@ pub fn expand(graph: &Graph) -> (Graph, Vec<u32>) {
             let m = |id: u32| map[id as usize];
             let s = match *node {
                 Node::Const([a, b, c]) => Sym::constant(E::new(a, b, c)),
-                Node::Statement(_) | Node::Frame(..) | Node::Input { .. } | Node::Seed => Sym::new(*node),
+                Node::Statement(_) | Node::Input { .. } | Node::Seed => Sym::new(*node),
                 Node::Add(a, b) => m(a) + m(b),
                 Node::Mul(a, b) => m(a) * m(b),
                 Node::Hash(s, from, to) => Sym::new(Node::Hash(m(s).0, from, to)),
@@ -510,7 +510,6 @@ fn compile_hashing(
                 [c0, c1, c2].map(|c| konst(&mut b, &mut sponge.constants, &mut packer, c)),
                 true,
             ),
-            Node::Frame(..) => unreachable!("π1's graph reads no frame"),
             Node::Statement(k) => {
                 let [z1, z2] = zero_pair(&mut b, &mut sponge.constants);
                 ([statement_limb[k as usize], z1, z2], true)
@@ -877,7 +876,6 @@ fn compile_hashing(
                         CallWord::Element(e)
                     }
                 },
-                Word::Stored(_) => panic!("no stored words"),
             });
         }
         circuit_calls.push(words);
@@ -948,7 +946,7 @@ fn operands(graph: &Graph, node: Node) -> Vec<u32> {
         Node::Hash(s, _, _) => vec![s],
         Node::Low(h) | Node::Narrow(h) | Node::Wide(h, _) | Node::Bits(h, _, _) => vec![h],
         Node::RingWeight(k, _) => graph.kernels[k as usize].clone(),
-        Node::Const(_) | Node::Statement(_) | Node::Frame(..) | Node::Input { .. } | Node::Seed => vec![],
+        Node::Const(_) | Node::Statement(_) | Node::Input { .. } | Node::Seed => vec![],
     }
 }
 

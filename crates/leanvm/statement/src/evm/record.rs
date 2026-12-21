@@ -20,9 +20,6 @@ pub enum Node {
     Const([u64; 3]),
     /// Word `k` of the public input, a 64-bit number.
     Statement(u8),
-    /// Word `l` of the `j`-th frame payload read. No channel records one since the EIP draft's proof frame (π2v10):
-    /// unused, still matched by `crates/leanvm/rec`.
-    Frame(u8, u8),
     /// The scalar at byte `offset` of the stream, `len` bytes big-endian (24, or 16 for a root's half).
     Input {
         offset: u32,

@@ -10,8 +10,8 @@
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, KECCAK256, MSTORE, OR, PUSH0, SHR, SLOAD, XOR,
-    push, push_usize,
+    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, KECCAK256, MSTORE, OR, PUSH0, SHR, XOR, push,
+    push_usize,
 };
 use evm_link::{Options, Program, Tags};
 
@@ -25,7 +25,6 @@ pub const STREAM_AT: usize = 32;
 /// The phases of what is not the verifier's arithmetic.
 pub const ENTRY: &str = "entry: length, no value";
 pub const CALLS: &str = "claims: written, hashed, the statement";
-pub const ROOTS: &str = "claims: fixed commitments read (cold SLOAD)";
 pub const MEASURE: &str = "measurement only (JUMPDEST after each check, subtracted)";
 
 /// How the contract is entered and seeded.
@@ -77,8 +76,6 @@ pub enum Word {
     Const([u8; 32]),
     /// The word of the stream at this byte offset: a root's two 16-byte halves.
     Stream(usize),
-    /// The word in this storage slot: a fixed commitment.
-    Stored(u8),
 }
 
 /// A leanPCS claim (`crates/pcs_claim`'s `lean_pcs`) as the contract has its fields: the commitment's root (its first 32
@@ -138,7 +135,6 @@ impl Dag for Nodes<'_> {
                 read(self.entry.input_at() + 8 * k as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(192), &[SHR]]),
             ],
-            Node::Frame(..) => panic!("no contract reads a frame payload (the EIP draft's proof frame, π2v10)"),
             Node::Input { offset, len } => vec![
                 read(self.entry.stream_at() + offset as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(256 - 8 * len as usize), &[SHR]]),
@@ -281,9 +277,6 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
                 ],
                 CALLS,
             ),
-            Word::Stored(slot) => {
-                front::Word::Code(front::code([&push_usize(slot.into())[..], &[SLOAD]].concat()), ROOTS)
-            }
         })
         .collect();
     // Below the slots: the hashing scratch, a state and the longest run of the stream absorbed (and the seed's 80).
