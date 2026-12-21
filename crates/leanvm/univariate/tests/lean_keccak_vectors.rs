@@ -2,7 +2,7 @@
 //! Test vectors for the Lean transcription of the Keccak VM's verifier (`formal/UniKeccak`): `reduce` with
 //! the Keccak VM (`KECCAK.md`) on random, accepting and mutated streams and on the real Keccak proofs of
 //! `tests/vectors/keccak*.txt`, each with the Rust verifier's verdict and its intermediate values (every challenge,
-//! every value it requires to be zero, the claims it checks declared); and the Keccak-f block's structured lincheck
+//! every value it requires to be zero, its claims); and the Keccak-f block's structured lincheck
 //! terminal (`keccak_flock::structured_terminal`) on random inputs at every skip, with the walked terminal's value.
 //!
 //! `KECCAK_VECTORS_OUT=$PWD/keccak_vectors.txt cargo test --release -p leanvm_univariate --test lean_keccak_vectors -- --ignored --nocapture`

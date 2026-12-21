@@ -139,7 +139,7 @@ impl Dag for Nodes<'_> {
                 read(self.entry.input_at() + 8 * k as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(192), &[SHR]]),
             ],
-            Node::Frame(..) => panic!("no contract reads a frame of PCS claims (the EIP draft's proof frame, π2v10)"),
+            Node::Frame(..) => panic!("no contract reads a frame payload (the EIP draft's proof frame, π2v10)"),
             Node::Input { offset, len } => vec![
                 read(self.entry.stream_at() + offset as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(256 - 8 * len as usize), &[SHR]]),

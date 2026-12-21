@@ -11,6 +11,7 @@ use quotient::ntt::Fill;
 use super::columns::SetupPolys;
 use super::stack::Stack;
 use crate::claims::Column;
+use crate::contract::SetupRoots;
 use crate::stacks::StackLayout;
 use crate::verifier::{Shape, setup_columns};
 
@@ -26,9 +27,6 @@ pub fn f_stack(shape: &Shape, setup: &SetupPolys) -> Stack {
         ],
     )
 }
-
-/// The roots a contract is built with (the contract's type: its IV binds them, SPEC.md §13, F2).
-pub use crate::contract::SetupRoots;
 
 /// The setup commitment of `shape`'s contract: `F`'s root and out-of-domain answer.
 pub fn shape_roots(shape: &Shape, setup: &SetupPolys) -> SetupRoots {

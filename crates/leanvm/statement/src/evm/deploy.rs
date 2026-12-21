@@ -46,11 +46,11 @@ pub fn sample_stream(len: usize, seed: u64) -> Vec<u8> {
 }
 
 /// The frame transaction's gas ([`frame_tx_gas`]) of a call of sample calldata of `bytes` bytes, `zeros` of them
-/// zero, and `execution`; with `frames` frames of PCS claims (none: `0`), `1 + 40` bytes each (their `K320` payloads
-/// counted nonzero), and the flat PCS gas.
+/// zero, and `execution`; with `frames` more frames of `1 + 40` bytes each, counted nonzero (none: `0`), and then the
+/// flat PCS gas: an estimate for a contract that is not a proof frame's PIOP (π1's own).
 pub fn sample_tx_gas(bytes: usize, zeros: usize, execution: u64, frames: usize) -> FrameTxGas {
     let calldata: Vec<u8> = std::iter::repeat_n(1u8, bytes - zeros).chain(std::iter::repeat_n(0u8, zeros)).collect();
-    // A frame of PCS claims: its scheme's byte, then its one payload (`K320` of its list of claims).
+    // A byte, then a 40-byte digest.
     let frame = vec![1u8; (1 + crate::transcript::PAYLOAD_BYTES) * frames];
     frame_tx_gas(&calldata, execution, &frame, frames > 0)
 }

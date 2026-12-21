@@ -1,8 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The prover on real Keccak VM traces (leanVM 9d50c92a3, written by `src/prover/dump_keccak`; KECCAK.md): SPEC.md's
 //! identities on the domain, the quotients' degrees, every combined relation at `t`, the Rust verifier's and the EVM
-//! contract's acceptance of the proof (the claims the contract checks declared being exactly those the WHIR openings
-//! prove), and the rejection of mutated proofs.
+//! contract's acceptance of the proof (the claims its statement commits to being exactly those the openings prove),
+//! and the rejection of mutated proofs.
 //!
 //! `LEANVM_TRACE=<dir of one trace>` (the directory `trace_dump.rs` wrote), then, built with
 //! `RUSTFLAGS="-C target-cpu=native"` as leanVM is,

@@ -32,8 +32,8 @@ fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
         .expect("no panic")
 }
 
-/// The contract computes what the Rust verifier computes, word for word, on sample streams: the claims it checks
-/// declared and every value it checks (point claims, the PCS claims a contract checks; the smallest Keccak shape).
+/// The contract computes what the Rust verifier computes, word for word, on sample streams: its point claims and every
+/// value it checks (the smallest Keccak shape).
 #[test]
 fn keccak_contract_is_the_rust_verifier() {
     deep(|| {
@@ -107,7 +107,7 @@ fn keccak_gas_report() {
     deep(|| {
         println!(
             "| configuration | signatures | largest stack | calldata B | execution | FIELD_MUL | claims | \
-             standard / floor | with the frame of PCS claims and pcs_gas | (EIP-8141 frame transaction, EIP-7976 floor, \
+             standard / floor | with a 41-byte claims frame and pcs_gas | (EIP-8141 frame transaction, EIP-7976 floor, \
              without FRAME_TX_INTRINSIC_COST and per-frame costs)"
         );
         println!("|---|---:|---:|---:|---:|---:|---:|---:|---:|");

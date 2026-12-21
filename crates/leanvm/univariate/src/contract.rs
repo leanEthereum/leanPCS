@@ -11,10 +11,11 @@
 //!
 //! **Claims**: one per commitment, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`): the
 //! stack in its `n` variables, committed as `(root, ood)`, at the batch's point; the contract returns the EIP draft's
-//! `pcs_statement` of the three (`evm_link::Item::Statement`; it is not a proof frame's PIOP: π1's transcript, fixed,
-//! hashes the public input alone, not a resolved claim; π1 is deployed only inside π2). `C1`'s and `C2`'s roots are the stream's 40 bytes as they are (the prover sends
-//! a root's bytes, `KeccakWriter::send_root`), their out-of-domain answers the stream's elements after them; the setup
-//! commitment `F` is a constant of the code ([`SetupRoots`]: no `SLOAD`).
+//! `pcs_statement` of the three (`evm_link::Item::Statement`). It is not a proof frame's PIOP (π1's transcript hashes
+//! the public input alone, not a resolved claim) and is not deployed: π1 runs inside π2, and this contract is built
+//! to test it against the Rust verifier and to measure it. `C1`'s and `C2`'s roots are the stream's 40 bytes as they
+//! are (the prover sends a root's bytes, `KeccakWriter::send_root`), their out-of-domain answers the stream's elements
+//! after them; the setup commitment `F` is a constant of the code ([`SetupRoots`]: no `SLOAD`).
 
 use evm_link::LeanClaim as Fields;
 use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
@@ -153,9 +154,8 @@ fn scalar(sym: Sym) -> Word {
     Word::Node(sym.0)
 }
 
-/// The claims the contract checks declared (point claims), in order, as the list of its frame: each commitment's root and
-/// out-of-domain answer (the stream's for `C1` and `C2`, the code's constants for `F`), the point and the value, in
-/// any word type.
+/// The point claims the contract returns the statement of, in order: each commitment's root and out-of-domain answer
+/// (the stream's for `C1` and `C2`, the code's constants for `F`), the point and the value, in any word type.
 fn claims_with<T: Copy, W>(
     recorded: &Recorded,
     reduced: &Reduced<T>,
@@ -189,7 +189,7 @@ fn claims_with<T: Copy, W>(
         .collect()
 }
 
-/// The claims the contract checks declared, as words of the contract.
+/// The contract's claims, as words of the contract.
 pub fn calls(recorded: &Recorded) -> Vec<Claim> {
     claims_with(recorded, &recorded.reduced, Word::Stream, Word::Const, scalar)
 }
@@ -264,14 +264,14 @@ pub struct GasReport {
 
 impl GasReport {
     /// The frame transaction's gas (EIP-8141 with EIP-7976's floor, without `FRAME_TX_INTRINSIC_COST` and the
-    /// per-frame costs): this calldata and execution, and a frame of PCS claims (its list of claims), or none.
+    /// per-frame costs) of this calldata and execution; with `claims`, one more 41-byte frame for the statement and the
+    /// flat PCS gas ([`sample_tx_gas`]'s estimate).
     pub fn transaction(&self, claims: bool) -> FrameTxGas {
         sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, usize::from(claims))
     }
 }
 
-/// Measure the verifier for `shape`: build it, run it on sample calldata with every claim declared, and check the
-/// phases against the total.
+/// Measure the verifier for `shape`: build it, run it on sample calldata, and check the phases against the total.
 pub fn measure(shape: &Shape, iv: &[u8; 32], variant: Variant) -> GasReport {
     let recorded = record_verifier(shape, variant);
     let contract = compile_verifier(&recorded, iv, true);
@@ -320,22 +320,21 @@ pub fn measure(shape: &Shape, iv: &[u8; 32], variant: Variant) -> GasReport {
     }
 }
 
-/// The claims the contract checks declared, as words, for the Rust verifier's reduction of `stream`: what the
-/// contract must write.
+/// The contract's claims, as words, for the Rust verifier's reduction of `stream`: what the contract must write.
 fn expected_words(reduced: &Reduced<E>, recorded: &Recorded, stream: &[u8]) -> Vec<Fields<[u8; 32]>> {
     // The stream's word at `at`, as `CALLDATALOAD` reads it (zeros past the stream's end).
     let root = |at: usize| -> [u8; 32] { std::array::from_fn(|i| stream.get(at + i).copied().unwrap_or(0)) };
     claims_with(recorded, reduced, root, |b| b, element_word)
 }
 
-/// The PCS claims a proof's stream gives (the Rust verifier's reduction of it), in the contract's order: what its
-/// transaction must declare, and what the block's openings must prove.
+/// The PCS claims a proof's stream gives (the Rust verifier's reduction of it), in the contract's order: what the
+/// contract's statement commits to, and what the block's openings must prove.
 pub fn expected_claims(recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<pcs_claim::lean_pcs::PcsClaim> {
     expected_words(reduced, recorded, stream).iter().map(pcs_claim::lean_pcs::PcsClaim::of_words).collect()
 }
 
-/// The contract, built to return the claims it would check declared and every value it checks, against the Rust verifier
-/// on the same calldata: word for word.
+/// The contract, built to return its claims and every value it checks, against the Rust verifier on the same calldata:
+/// word for word.
 pub fn parity(shape: &Shape, iv: &[u8; 32], public_words: &[u8; 32], stream: &[u8], variant: Variant) {
     parity_with(shape, iv, &SetupRoots::REFERENCE, public_words, stream, variant);
 }
