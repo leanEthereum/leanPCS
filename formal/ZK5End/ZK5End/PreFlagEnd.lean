@@ -54,6 +54,22 @@ theorem prEvent_bind_le_of_imp {α : Type} (X : ProbComp α) (k : α → ProbCom
   · rw [prEvent_eq_zero_of_not_mem_support X ha, zero_mul]
     exact zero_le
 
+/-- `pure` answers are `liftAns`, at any types. -/
+theorem pure_eq_liftAns {σ Q R : Type} (g : Q → R) :
+    (fun q ↦ (pure (g q) : StateT σ ProbComp R)) = liftAns (fun q ↦ (pure (g q) : ProbComp R)) := by
+  funext q s
+  simp only [liftAns, map_pure]
+  rfl
+
+/-- The run's outcome without its log is in the run's support, at any program (so that the kernel never meets the
+concrete one). -/
+theorem interp_mem_of_semL {σ Q R α : Type} (f : Q → StateT σ ProbComp R) (ν : Q → ProbComp R)
+    (hf : f = liftAns ν) (P : RProg σ Q R α) (s : σ) (y : α × σ × List (Q × R))
+    (hy : y ∈ support (semL ν P s [])) : (y.1, y.2.1) ∈ support ((RProg.interp f P).run s) := by
+  subst hf
+  rw [PcsQuotient.EndToEnd.RProg.interp_liftAns_run _ _ _ [], support_map]
+  exact ⟨y, hy, rfl⟩
+
 /-- **The hybrid's phase, then the flag**, from any state: at most the phase's mass off `GoodF`. -/
 theorem phaseFlag_le (hW : C5.WiringCheck5) {stmt : Statement} {w : Secret} (hrel : Relation stmt w)
     (s : SimState) :
@@ -73,9 +89,9 @@ theorem phaseFlag_le (hW : C5.WiringCheck5) {stmt : Statement} {w : Secret} (hre
   refine prEvent_bind_le_of_imp _ _ (fun y : PhaseOut5 × SimState × List (Rev5 × E) ↦ ¬ GoodF MaskUniform.GW MaskUniform.GT alphaBad (badS alphaBad) stmt y.1)
     fun y hy hg b hb ↦ ?_
   have hy' : (y.1, y.2.1) ∈ support ((RProg.interp (fun q ↦ (pure (revG5 stmt w c q) :
-      StateT SimState ProbComp E)) (phaseProg5 circuit5 stmt)).run s) := by
-    rw [hans, PcsQuotient.EndToEnd.RProg.interp_liftAns_run _ _ _ [], support_map]
-    exact ⟨y, hy, rfl⟩
+      StateT SimState ProbComp E)) (phaseProg5 circuit5 stmt)).run s) :=
+    interp_mem_of_semL (fun q ↦ (pure (revG5 stmt w c q) : StateT SimState ProbComp E))
+      (fun q ↦ pure (revG5 stmt w c q)) (pure_eq_liftAns (revG5 stmt w c)) (phaseProg5 circuit5 stmt) s y hy
   have hgood : GoodF MaskUniform.GW MaskUniform.GT alphaBad (badS alphaBad) stmt y.1 := not_not.1 hg
   exact flagFinH_false hW hrel c s (y.1, y.2.1) hy' hgood.2.1 (fun r hr ↦ ⟨hgood.2.2 r hr, (hgood.1.2 r hr).2⟩) b hb
 
