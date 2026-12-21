@@ -48,7 +48,9 @@ pub fn eval_k(b: &[F64], w: &[F192]) -> F192 {
 /// [`eval_k`] for an E-column held as its three limbs: `Σ_l y^l Σ_k b_(l,k) B_k(t)`.
 pub fn eval_limbs(b: [&[F64]; 3], w: &[F192]) -> F192 {
     let y = [F192::ONE, F192::new(0, 1, 0), F192::new(0, 0, 1)];
-    b.iter().zip(y).fold(F192::ZERO, |acc, (limb, y)| acc + y * eval_k(limb, w))
+    b.iter()
+        .zip(y)
+        .fold(F192::ZERO, |acc, (limb, y)| acc + y * eval_k(limb, w))
 }
 
 #[cfg(test)]
@@ -58,7 +60,9 @@ mod tests {
 
     /// The digits `w_0(x), …, w_{count-1}(x)` of a K point.
     fn digits_k(x: F64, count: usize) -> Vec<F64> {
-        std::iter::successors(Some(x), |&w| Some(w.square() + w)).take(count).collect()
+        std::iter::successors(Some(x), |&w| Some(w.square() + w))
+            .take(count)
+            .collect()
     }
 
     fn rng(seed: u64) -> impl FnMut() -> u64 {

@@ -288,7 +288,10 @@ mod tests {
             state ^= state << 17;
             state
         };
-        let operands: Vec<u64> = CORNERS.into_iter().chain(std::iter::repeat_with(&mut next).take(200)).collect();
+        let operands: Vec<u64> = CORNERS
+            .into_iter()
+            .chain(std::iter::repeat_with(&mut next).take(200))
+            .collect();
         for &a in &operands {
             for &b in &operands {
                 assert_eq!(clmul(a, b), clmul_soft(a, b));

@@ -279,7 +279,11 @@ pub fn pair_point<S: Scalar>(z: S) -> [S; 2] {
 /// A pair's round polynomial `G` of degree `4 · degree` (`degree` the summand's in each variable): the transcript holds
 /// its monomial coefficients but `c_3`, which the claim gives. Over `V_2 = GF(4)` the power sum `Σ_x x^e` is 1 when
 /// `e > 0` and `3 | e`, else 0, so `Σ_(x ∈ V_2) G(x) = Σ_(e > 0, 3 | e) c_e`.
-fn pair_round_poly<S: Scalar>(transcript: &mut impl Channel<S>, degree: usize, claim: S) -> Result<Vec<S>, VerifierError> {
+fn pair_round_poly<S: Scalar>(
+    transcript: &mut impl Channel<S>,
+    degree: usize,
+    claim: S,
+) -> Result<Vec<S>, VerifierError> {
     let top = 4 * degree;
     assert!(top >= 3, "a pair's polynomial reaches x^3");
     let low = transcript.next_scalars(3)?;
@@ -354,7 +358,13 @@ pub fn root_halves(root: &[u8; ROOT_BYTES]) -> [E; 2] {
 
 /// `bytes` as `N` big-endian 64-bit words, each an element's low limb.
 fn be_words<const N: usize>(bytes: &[u8]) -> [E; N] {
-    std::array::from_fn(|k| E::new(u64::from_be_bytes(bytes[8 * k..8 * k + 8].try_into().expect("8 bytes")), 0, 0))
+    std::array::from_fn(|k| {
+        E::new(
+            u64::from_be_bytes(bytes[8 * k..8 * k + 8].try_into().expect("8 bytes")),
+            0,
+            0,
+        )
+    })
 }
 
 /// A frame payload's words: its big-endian 64-bit words, each an element's low limb.
@@ -415,7 +425,10 @@ impl Checks {
 pub fn wide_draw(input: &[u8], count: usize) -> ([u8; 32], Vec<E>) {
     assert!((1..=WIDE_MAX).contains(&count), "one to five challenges a wide draw");
     let out = keccak256_rate(input);
-    (out[..32].try_into().expect("32 bytes"), (0..count).map(|k| challenge_at(&out, k)).collect())
+    (
+        out[..32].try_into().expect("32 bytes"),
+        (0..count).map(|k| challenge_at(&out, k)).collect(),
+    )
 }
 
 /// The contract's chain, verifier side: the stream as calldata bytes.
@@ -696,7 +709,9 @@ mod tests {
     /// `Σ_i Π_t tables[t][i]` with each table's low variables bound by `bind`.
     fn sum_bound(tables: &[Vec<E>], bind: impl Fn(&[E]) -> Vec<E>) -> E {
         let bound: Vec<Vec<E>> = tables.iter().map(|t| bind(t)).collect();
-        (0..bound[0].len()).map(|i| bound.iter().fold(ONE, |acc, t| acc * t[i])).fold(ZERO, |a, b| a + b)
+        (0..bound[0].len())
+            .map(|i| bound.iter().fold(ONE, |acc, t| acc * t[i]))
+            .fold(ZERO, |a, b| a + b)
     }
 
     /// The honest prover of `Σ_i Π_t tables[t][i]` in [`sumcheck_pairs_drawn`]'s rounds (`degree` = the tables' count): each
@@ -761,13 +776,17 @@ mod tests {
     fn pairs_are_complete_and_sound() {
         for (degree, vars) in [(2, 10), (2, 11), (3, 7), (1, 6), (2, 1)] {
             let mut seed = 0x9a12_5eed ^ (degree * 100 + vars) as u64;
-            let tables: Vec<Vec<E>> =
-                (0..degree).map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect()).collect();
+            let tables: Vec<Vec<E>> = (0..degree)
+                .map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect())
+                .collect();
             let claim = sum_bound(&tables, |t| t.to_vec());
             let bytes = keccak_seed(b"sumcheck pairs 1", &[degree as u8; 32], &[vars as u8; 32]);
             let mut writer = KeccakWriter::new(bytes);
             let point = prove_pairs(&mut writer, tables.clone());
-            assert_eq!(writer.stream.len(), 24 * ((vars / 2) * 4 * degree + (vars % 2) * degree));
+            assert_eq!(
+                writer.stream.len(),
+                24 * ((vars / 2) * 4 * degree + (vars % 2) * degree)
+            );
             let product_at = |r: &[E]| tables.iter().fold(ONE, |acc, t| acc * multilinear_eval(t, r));
             let run = |stream: &[u8], claim: E| {
                 let mut channel = KeccakChannel::new(bytes, stream, Checks::Enforce);
@@ -784,7 +803,11 @@ mod tests {
                 let mut stream = writer.stream.clone();
                 stream[24 * k + 23] ^= 1;
                 let (r, last) = run(&stream, claim);
-                assert_ne!(last, product_at(&r), "degree {degree}, {vars} variables: scalar {k} flipped");
+                assert_ne!(
+                    last,
+                    product_at(&r),
+                    "degree {degree}, {vars} variables: scalar {k} flipped"
+                );
             }
         }
     }

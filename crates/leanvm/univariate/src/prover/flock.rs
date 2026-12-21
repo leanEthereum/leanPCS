@@ -135,7 +135,10 @@ pub fn prove(
     parallel::init();
     let setup = KeccakSetup::new(witness.n_blocks);
     if setup.m() != log_n {
-        return Err(format!("Flock's witness has {} variables, the verifier's shape {log_n}", setup.m()));
+        return Err(format!(
+            "Flock's witness has {} variables, the verifier's shape {log_n}",
+            setup.m()
+        ));
     }
     let eq = eq_point(variant);
     // The drawn coordinate is the zerocheck's first sampled one; with none sampled (`log_n = k + 7`) the verifier
@@ -145,11 +148,7 @@ pub fn prove(
     // witness came without it (`Trace::keccak_flock`), so that the stripe and `a`, `b` are never held at once (0.54 GB
     // less at π1's peak at 128 signatures).
     let FlockWitness {
-        z,
-        a,
-        b,
-        z_lincheck,
-        ..
+        z, a, b, z_lincheck, ..
     } = witness;
     let out = reduction(writer, variant, log_n, K_LOG - PACKING, drawn, |chain| {
         let zc = setup.prove_zerocheck_skip(k, eq, &z, &a, &b, chain);

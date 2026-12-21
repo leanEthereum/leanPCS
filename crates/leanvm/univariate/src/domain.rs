@@ -74,7 +74,9 @@ pub fn point_e(index: u64) -> E {
 
 /// `w_0(t), …, w_{count-1}(t)`.
 pub fn digits<S: Scalar>(t: S, count: usize) -> Vec<S> {
-    std::iter::successors(Some(t), |&w| Some(w * w + w)).take(count).collect()
+    std::iter::successors(Some(t), |&w| Some(w * w + w))
+        .take(count)
+        .collect()
 }
 
 /// `a[l][m]` with `y_l(x) = Σ_{m<r} a[l][m] x^(2^m)` and `y_l(ω_i) = i_l` for `i < 2^r`: the inverse of the
@@ -96,7 +98,9 @@ pub fn coordinate_functionals(r: usize) -> Vec<Vec<K>> {
         })
         .collect();
     for col in 0..r {
-        let pivot = (col..r).find(|&i| rows[i][col].0 != 0).expect("the Moore matrix is invertible");
+        let pivot = (col..r)
+            .find(|&i| rows[i][col].0 != 0)
+            .expect("the Moore matrix is invertible");
         rows.swap(col, pivot);
         let inverse = rows[col][col].inv();
         rows[col].iter_mut().for_each(|x| *x = *x * inverse);
@@ -104,7 +108,10 @@ pub fn coordinate_functionals(r: usize) -> Vec<Vec<K>> {
             let factor = rows[i][col];
             if i != col && factor.0 != 0 {
                 let pivot_row = rows[col].clone();
-                rows[i].iter_mut().zip(&pivot_row).for_each(|(x, &p)| *x = *x + factor * p);
+                rows[i]
+                    .iter_mut()
+                    .zip(&pivot_row)
+                    .for_each(|(x, &p)| *x = *x + factor * p);
             }
         }
     }

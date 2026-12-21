@@ -78,11 +78,14 @@ pub fn c1_polys(trace: &Trace) -> C1Polys {
     let mut inverses = Vec::with_capacity(N_TABLES);
     for (t, table) in layout.iter().enumerate() {
         let columns = &trace.tables[t];
-        tables_out.push(Column::novel_only_many(&columns.iter().map(|c| &c[..]).collect::<Vec<_>>()));
+        tables_out.push(Column::novel_only_many(
+            &columns.iter().map(|c| &c[..]).collect::<Vec<_>>(),
+        ));
         let n = 1usize << trace.heights[t];
         let counters: Vec<usize> = table.count_columns().collect();
         // Every row's counters are nonzero (the placed trace's padding rows hold 1: SPEC.md §13, F1).
-        let mut z: Vec<F64> = parallel::map_collect(n, |i| counters.iter().fold(F64::ONE, |acc, &c| acc * columns[c][i]));
+        let mut z: Vec<F64> =
+            parallel::map_collect(n, |i| counters.iter().fold(F64::ONE, |acc, &c| acc * columns[c][i]));
         // One inversion a chunk.
         parallel::chunks_mut(&mut z, 1 << 12, |_, chunk| {
             let mut prefix = Vec::with_capacity(chunk.len());

@@ -10,8 +10,7 @@
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, KECCAK256, MSTORE, OR, PUSH0, SHR,
-    SLOAD, XOR,
+    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, KECCAK256, MSTORE, OR, PUSH0, SHR, SLOAD, XOR,
     push, push_usize,
 };
 use evm_link::{Options, Program, Tags};
@@ -230,18 +229,38 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
     // lengths than `k ‖ 32`.
     let mut entry_code = [&[CALLDATASIZE][..], &push_usize(calldata_len), &[XOR, CALLVALUE, OR]].concat();
     if let Some(k) = entry.claim_key {
-        entry_code.extend([&[PUSH0, CALLDATALOAD][..], &push_usize(240), &[SHR], &push_usize((k as usize) << 8 | 32), &[XOR, OR]].concat());
+        entry_code.extend(
+            [
+                &[PUSH0, CALLDATALOAD][..],
+                &push_usize(240),
+                &[SHR],
+                &push_usize((k as usize) << 8 | 32),
+                &[XOR, OR],
+            ]
+            .concat(),
+        );
         // A nonempty `piop_key`: the key's bytes after the 20-byte address not all zero.
         let piop_key = k as usize - 20;
         if piop_key > 0 {
             assert!(piop_key <= 32, "a piop_key of at most 32 bytes is read by one word");
-            entry_code.extend([&push_usize(22)[..], &[CALLDATALOAD], &push_usize(256 - 8 * piop_key), &[SHR, OR]].concat());
+            entry_code.extend(
+                [
+                    &push_usize(22)[..],
+                    &[CALLDATALOAD],
+                    &push_usize(256 - 8 * piop_key),
+                    &[SHR, OR],
+                ]
+                .concat(),
+            );
         }
     }
     let (outputs, statement) = match ending {
         Ending::Return => (outputs.to_vec(), None),
         Ending::Statement { given, claims } => {
-            assert!(outputs.is_empty(), "a contract returning a statement writes its claims' fields alone");
+            assert!(
+                outputs.is_empty(),
+                "a contract returning a statement writes its claims' fields alone"
+            );
             let (outputs, claims) = evm_link::lean_claim_outputs(claims);
             let given = (*given > 0).then_some((entry.stream_at(), *given));
             (outputs, Some(evm_link::StatementSpec { given, claims }))
@@ -272,7 +291,9 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         Node::Hash(_, from, to) => (to - from) as usize,
         _ => 0,
     });
-    let scratch = (32 + absorbed.max().unwrap_or(0)).max(entry.seed_len() + 32).next_multiple_of(32);
+    let scratch = (32 + absorbed.max().unwrap_or(0))
+        .max(entry.seed_len() + 32)
+        .next_multiple_of(32);
     // A ring-weight kernel's words, from 0 (the hashing's scratch is free between nodes).
     let kernels = graph.nodes.iter().map(|node| match node {
         Node::RingWeight(_, n) => 32 * crate::evm::kernel::scratch_words(*n as usize),

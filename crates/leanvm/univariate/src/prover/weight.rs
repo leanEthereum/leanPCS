@@ -658,7 +658,10 @@ impl Weight {
         // Per shape: a factored piece's coefficient of the word at `(l << j) + y` of a unit in each sum (times
         // `e(y)`), cut after the last nonzero one.
         enum Prep2 {
-            Factored { coefficients: Vec<Sums>, span: usize },
+            Factored {
+                coefficients: Vec<Sums>,
+                span: usize,
+            },
             Dense,
             Twisted {
                 lo: Vec<F192>,
@@ -709,7 +712,10 @@ impl Weight {
                                 }
                             }
                         }
-                        let used = t.iter().rposition(|c| c.iter().any(|x| !x.is_zero())).map_or(0, |i| i + 1);
+                        let used = t
+                            .iter()
+                            .rposition(|c| c.iter().any(|x| !x.is_zero()))
+                            .map_or(0, |i| i + 1);
                         t.truncate(used);
                         Prep2::Factored {
                             coefficients: t,
@@ -836,7 +842,16 @@ impl Weight {
                     }
                     out
                 }
-                (Prep2::Twisted { lo, hi, bits, map, lo_limbs }, _) => {
+                (
+                    Prep2::Twisted {
+                        lo,
+                        hi,
+                        bits,
+                        map,
+                        lo_limbs,
+                    },
+                    _,
+                ) => {
                     let mut at = vec![[F192Unreduced::ZERO; SUMS]; span];
                     // Eight units a step in eight lanes: with `A = W(2u)`, `D = W(2u) + W(2u + 1)`, `B = A + D` and,
                     // at offset `y` of the units' runs, `P`, `Q` the words of their even and odd runs, a group's eight
@@ -868,10 +883,13 @@ impl Weight {
                             // The eight units' words at offset `y` of their even (`P`) and odd (`Q`) runs: the even
                             // and odd words of two registers (round 0), or eight registers' transposes (a unit's
                             // `2^(j + 1)` words a multiple of 8).
-                            let rows = |at: usize| Kx8::transpose8(std::array::from_fn(|l| Kx8::load(&words[off + (l << (j + 1)) + at..])));
+                            let rows = |at: usize| {
+                                Kx8::transpose8(std::array::from_fn(|l| Kx8::load(&words[off + (l << (j + 1)) + at..])))
+                            };
                             match j {
                                 0 => {
-                                    let (p, q) = Kx8::evens_odds(Kx8::load(&words[off..]), Kx8::load(&words[off + 8..]));
+                                    let (p, q) =
+                                        Kx8::evens_odds(Kx8::load(&words[off..]), Kx8::load(&words[off + 8..]));
                                     add(0, p, q);
                                 }
                                 1 => {
@@ -909,7 +927,16 @@ impl Weight {
                     let mut out = weigh(&at);
                     for (lanes, &ey) in lanes.iter().zip(e) {
                         let [s0, s1, s2, s3] = lanes.map(|l| l.reduce().to_array());
-                        let laned = [even(&s0), odd(&s0), even(&s3), even(&s1), odd(&s1), even(&s2), odd(&s2), odd(&s3)];
+                        let laned = [
+                            even(&s0),
+                            odd(&s0),
+                            even(&s3),
+                            even(&s1),
+                            odd(&s1),
+                            even(&s2),
+                            odd(&s2),
+                            odd(&s3),
+                        ];
                         for (o, x) in out.iter_mut().zip(laned) {
                             *o += ey * x;
                         }
@@ -1178,7 +1205,11 @@ mod tests {
         for (k, x) in [F192::ZERO, F192::ONE, beta].into_iter().enumerate() {
             let mut w = weight.clone();
             w.fold(x);
-            let e2: Vec<F192> = e.iter().map(|&y| y * (F192::ONE + x)).chain(e.iter().map(|&y| y * x)).collect();
+            let e2: Vec<F192> = e
+                .iter()
+                .map(|&y| y * (F192::ONE + x))
+                .chain(e.iter().map(|&y| y * x))
+                .collect();
             assert_eq!(p[1 + k], w.round(words, &e2), "the clone at {k}");
         }
         true
@@ -1200,12 +1231,9 @@ mod tests {
         let layout = StackLayout::new(&columns);
         let lane = 1usize << (layout.vars - super::super::opening::LANE_FOLD);
         let len = (layout.words() as usize).div_ceil(lane) * lane;
-        let points: Vec<Vec<E>> = (0..5)
-            .map(|_| (0..13).map(|_| E::from(rng.e())).collect())
-            .collect();
+        let points: Vec<Vec<E>> = (0..5).map(|_| (0..13).map(|_| E::from(rng.e())).collect()).collect();
         let mut terms = Vec::new();
-        let mut term =
-            |column: Column, p: usize, twist: u8| terms.push((column, p, twist, E::from(rng.e())));
+        let mut term = |column: Column, p: usize, twist: u8| terms.push((column, p, twist, E::from(rng.e())));
         term(Column::Table { table: 0, column: 0 }, 0, 0);
         for p in 0..3 {
             term(Column::Heap, p, 0);
@@ -1256,12 +1284,9 @@ mod tests {
         let layout = StackLayout::new(&columns);
         let lane = 1usize << (layout.vars - super::super::opening::LANE_FOLD);
         let len = (layout.words() as usize).div_ceil(lane) * lane;
-        let points: Vec<Vec<E>> = (0..5)
-            .map(|_| (0..12).map(|_| E::from(rng.e())).collect())
-            .collect();
+        let points: Vec<Vec<E>> = (0..5).map(|_| (0..12).map(|_| E::from(rng.e())).collect()).collect();
         let mut terms = Vec::new();
-        let mut term =
-            |column: Column, p: usize, twist: u8| terms.push((column, p, twist, E::from(rng.e())));
+        let mut term = |column: Column, p: usize, twist: u8| terms.push((column, p, twist, E::from(rng.e())));
         term(Column::Table { table: 0, column: 0 }, 0, 0);
         for p in 0..3 {
             term(Column::Heap, p, 0);

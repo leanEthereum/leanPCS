@@ -77,7 +77,11 @@ fn xor_network(leaves: &[u64; K_BITS]) -> (Vec<(usize, usize)>, Vec<Vec<usize>>)
                 }
             }
         }
-        let (best, &most) = count.iter().enumerate().max_by_key(|&(at, &c)| (c, std::cmp::Reverse(at))).unwrap();
+        let (best, &most) = count
+            .iter()
+            .enumerate()
+            .max_by_key(|&(at, &c)| (c, std::cmp::Reverse(at)))
+            .unwrap();
         if most < 2 {
             break;
         }
@@ -102,7 +106,11 @@ fn conjugate(c: E, j: usize) -> E {
 
 /// `e^((2^64 - 1) / (2^(2^(j+1)) - 1))`, an element of `F_(j+1)`.
 fn into_subfield(e: E, j: usize) -> E {
-    if j == STAGES - 1 { e } else { e.pow(u64::MAX / ((1u64 << (1 << (j + 1))) - 1)) }
+    if j == STAGES - 1 {
+        e
+    } else {
+        e.pow(u64::MAX / ((1u64 << (1 << (j + 1))) - 1))
+    }
 }
 
 impl Tower {
@@ -211,7 +219,12 @@ pub fn weight_at<S: Scalar>(point: &[S], one_plus_r: &[S], map: &[S]) -> S {
         if k > 0 {
             chain.iter_mut().for_each(|c| *c = c.square());
         }
-        g.push(chain.iter().zip(one_plus_r).fold(S::one(), |acc, (&c, &a)| acc * (a + c)));
+        g.push(
+            chain
+                .iter()
+                .zip(one_plus_r)
+                .fold(S::one(), |acc, (&c, &a)| acc * (a + c)),
+        );
     }
     for (j, &f) in map.iter().enumerate() {
         let step = 1 << j;
@@ -253,7 +266,10 @@ mod tests {
         }
         let ones: u32 = tower.leaves.iter().map(|m| m.count_ones()).sum();
         let xors = tower.xors.len() + tower.sums.iter().map(|s| s.len().saturating_sub(1)).sum::<usize>();
-        println!("tower leaves: {ones} slice terms over 64 leaves; {xors} XORs in the network ({} shared)", tower.xors.len());
+        println!(
+            "tower leaves: {ones} slice terms over 64 leaves; {xors} XORs in the network ({} shared)",
+            tower.xors.len()
+        );
     }
 
     /// The coefficients are the map's, the target is `Σ_i x^i Φ(s_i)`, and the weight at a point is the twisted sum.

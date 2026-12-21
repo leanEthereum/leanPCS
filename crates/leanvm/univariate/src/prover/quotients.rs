@@ -147,7 +147,11 @@ fn slot(k: usize) -> Slot {
 /// PMULLs, four registers), or portable code. There [`table_leaf_numerator`] evaluates its numerator one point at a time in `E` ([`PullPush`]: a mixed
 /// product three unreduced base products, a push from its pull's sum) rather than eight at a time ([`product`]: a
 /// mixed product three reduced ones). With the NEON lanes (M4 Max), [`PullPush`] and [`product`] cost the same.
-const PORTABLE_LANES: bool = !cfg!(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"));
+const PORTABLE_LANES: bool = !cfg!(all(
+    target_arch = "x86_64",
+    target_feature = "avx512f",
+    target_feature = "vpclmulqdq"
+));
 
 /// [`ntt::values_batch`] with `runs`, by one worker: row `i` of `data` becomes the eight columns at `offset + ω_i`,
 /// then each eight rows transposed ([`Points::Batches`]). The layers from the highest down, two a pass above the
@@ -269,9 +273,15 @@ fn prefix_quotient<D: Send + Sync>(
         };
         singles.iter_mut().for_each(|s| s.resize(s.len().max(8), F64::ZERO));
         let data = piece(first, e);
-        let (rows, words): (Vec<&[K8]>, Vec<&[F64]>) =
-            (work.iter().map(|w| &w[..]).collect(), singles.iter().map(|w| &w[..]).collect());
-        let points = if alone { Points::Alone(&words) } else { Points::Batches(&rows) };
+        let (rows, words): (Vec<&[K8]>, Vec<&[F64]>) = (
+            work.iter().map(|w| &w[..]).collect(),
+            singles.iter().map(|w| &w[..]).collect(),
+        );
+        let points = if alone {
+            Points::Alone(&words)
+        } else {
+            Points::Batches(&rows)
+        };
         ntt::fill_limbs8(out, |j| value(&data, &points, j));
     };
     let mut limbs: [Vec<F64>; 3] = std::array::from_fn(|_| ntt::zeros(total));
@@ -480,7 +490,11 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
                 base,
                 total,
                 alone,
-                width: if alone { columns.len() } else { columns.len().div_ceil(8) },
+                width: if alone {
+                    columns.len()
+                } else {
+                    columns.len().div_ceil(8)
+                },
                 check: (base + total, g),
             }
         })
@@ -519,12 +533,14 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
         .iter()
         .map(|p| std::array::from_fn(|_| vec![F64::ZERO; 1 << p.check.1]))
         .collect();
-    let unit_bytes = |&(q, _, p, _): &(usize, usize, usize, bool)| plans[q].width << p << if plans[q].alone { 3 } else { 6 };
+    let unit_bytes =
+        |&(q, _, p, _): &(usize, usize, usize, bool)| plans[q].width << p << if plans[q].alone { 3 } else { 6 };
     {
         // The fills, piece by piece (`fill_first[u]..fill_first[u + 1]`): the piece, its runs, and its outputs, the
         // limbs (or the checks) split in the order of the pieces.
         let mut tails: Vec<[&mut [F64]; 3]> = limbs.iter_mut().map(|l| l.each_mut().map(|v| &mut v[..])).collect();
-        let mut check_tails: Vec<[&mut [F64]; 3]> = checks.iter_mut().map(|l| l.each_mut().map(|v| &mut v[..])).collect();
+        let mut check_tails: Vec<[&mut [F64]; 3]> =
+            checks.iter_mut().map(|l| l.each_mut().map(|v| &mut v[..])).collect();
         let mut fills: Vec<(usize, Range<usize>, Mutex<Option<[&mut [F64]; 3]>>)> = Vec::new();
         let mut fill_first = vec![0];
         for (u, &(q, _, p, check)) in units.iter().enumerate() {
@@ -657,7 +673,12 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
                         let size = 1usize << p;
                         let held: Vec<Arc<Values>> = outputs[u]
                             .iter()
-                            .map(|v| v.lock().expect("a piece's transform").clone().expect("the piece's transforms"))
+                            .map(|v| {
+                                v.lock()
+                                    .expect("a piece's transform")
+                                    .clone()
+                                    .expect("the piece's transforms")
+                            })
                             .collect();
                         let values = held.iter().map(|v| &**v);
                         let (rows, words): (Vec<&[K8]>, Vec<&[F64]>) = if plans[q].alone {
@@ -673,7 +694,11 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
                             });
                             (rows.collect(), Vec::new())
                         };
-                        let points = if plans[q].alone { Points::Alone(&words) } else { Points::Batches(&rows) };
+                        let points = if plans[q].alone {
+                            Points::Alone(&words)
+                        } else {
+                            Points::Batches(&rows)
+                        };
                         let piece = data[u].get().expect("the piece's data");
                         let out = out.lock().expect("a fill's outputs").take().expect("each fill once");
                         jobs[q].fill(&**piece, &points, runs.clone(), out);
@@ -687,7 +712,11 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
                             // The piece's buffers, for the pieces after it (its other fills are done).
                             s.live -= unit_bytes(&units[u]);
                             for v in &outputs[u] {
-                                let held = v.lock().expect("a piece's transform").take().expect("the piece's transforms");
+                                let held = v
+                                    .lock()
+                                    .expect("a piece's transform")
+                                    .take()
+                                    .expect("the piece's transforms");
                                 s.free.push(Arc::into_inner(held).expect("the piece's fills are done"));
                             }
                         }
@@ -954,7 +983,10 @@ pub fn tree(heap_novel: &[Vec<F64>; 3]) -> Quotient {
             let at_s = both.split_off(3);
             (both, at_s)
         } else {
-            (ntt::on_coset_prefix_cols(&limbs, first, e), ntt::on_coset_prefix_cols(&limbs, first >> 1, e - 1))
+            (
+                ntt::on_coset_prefix_cols(&limbs, first, e),
+                ntt::on_coset_prefix_cols(&limbs, first >> 1, e - 1),
+            )
         };
         let w_h_inv = Kx8::splat(omega(first >> h).inv());
         if e < 3 {
@@ -1174,21 +1206,15 @@ pub fn public_part(trace: &Trace, c1: &C1Polys, gs: [F192; 3], public_lines: [(F
     };
     let gs = gs.map(ESplat::new);
     let lanes = Kx8::new(std::array::from_fn(omega));
-    prefix_quotient(
-        lm,
-        (1u64 << lm) - 2,
-        &columns,
-        piece,
-        |(x0, inverses), v, j| {
-            let x = Kx8::splat(*x0 + omega(8 * j)) + lanes;
-            let mut sum = MixedSum::default();
-            for (k, &(low, high)) in public_lines.iter().enumerate() {
-                sum.add(&gs[k], v.at(slot(k), j) + Kx8::splat(low) + x * Kx8::splat(low + high));
-            }
-            sum.reduce()
-                .mul_k(Kx8::new(std::array::from_fn(|p| inverses[4 * j + p / 2])))
-        },
-    )
+    prefix_quotient(lm, (1u64 << lm) - 2, &columns, piece, |(x0, inverses), v, j| {
+        let x = Kx8::splat(*x0 + omega(8 * j)) + lanes;
+        let mut sum = MixedSum::default();
+        for (k, &(low, high)) in public_lines.iter().enumerate() {
+            sum.add(&gs[k], v.at(slot(k), j) + Kx8::splat(low) + x * Kx8::splat(low + high));
+        }
+        sum.reduce()
+            .mul_k(Kx8::new(std::array::from_fn(|p| inverses[4 * j + p / 2])))
+    })
 }
 
 /// The sum of quotients, coefficient by coefficient, in one dispatch: `count` the result's.
@@ -1200,7 +1226,10 @@ pub fn sum_parts(mut parts: Vec<Quotient>, count: u64) -> Quotient {
     let mut out = parts.swap_remove(longest);
     const CHUNK: usize = 1 << 14;
     let [a, b, c] = &mut out.novel;
-    assert!(a.len() == b.len() && b.len() == c.len(), "three limb columns of one length");
+    assert!(
+        a.len() == b.len() && b.len() == c.len(),
+        "three limb columns of one length"
+    );
     parallel::map_reduce_chunks_mut(
         [a, b, c],
         [CHUNK; 3],
@@ -1316,8 +1345,13 @@ mod tests {
             });
             // Under Miri (whose clock runs with the interpreted code, slowly) the test waits for good, else it fails.
             let wait = std::time::Duration::from_secs(if cfg!(miri) { u32::MAX as u64 } else { 120 });
-            let panicked = rx.recv_timeout(wait).expect("prefix_quotients returned or panicked rather than hung");
-            assert!(panicked, "the injected panic (piece {bad_piece}, fill {bad_fill}) reached the caller");
+            let panicked = rx
+                .recv_timeout(wait)
+                .expect("prefix_quotients returned or panicked rather than hung");
+            assert!(
+                panicked,
+                "the injected panic (piece {bad_piece}, fill {bad_fill}) reached the caller"
+            );
         }
     }
 }

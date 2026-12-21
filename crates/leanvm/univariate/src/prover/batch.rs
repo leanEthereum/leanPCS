@@ -223,7 +223,10 @@ pub fn prove(
 
 /// `e ⊗ (1 + r, r)`: the eq table of one more bound variable.
 fn extend(e: &[F192], r: F192) -> Vec<F192> {
-    e.iter().map(|&x| x * (F192::ONE + r)).chain(e.iter().map(|&x| x * r)).collect()
+    e.iter()
+        .map(|&x| x * (F192::ONE + r))
+        .chain(e.iter().map(|&x| x * r))
+        .collect()
 }
 
 /// A polynomial's product with another (monomial coefficients, low first).
@@ -260,7 +263,10 @@ pub fn prove_pairs(
     // A stack shorter than the batch with an odd number of variables ends inside a pair: its last variable is the
     // pair's first, the second an extension variable. Past the rounds that read the words that is the folded
     // table's own case (one word is its own pair with zero, `Folded`), so only the words' rounds must not reach it.
-    if stacks.iter().any(|&(_, v)| v % 2 == 1 && v != vars && v <= base_rounds + 1) {
+    if stacks
+        .iter()
+        .any(|&(_, v)| v % 2 == 1 && v != vars && v <= base_rounds + 1)
+    {
         return Err("a stack shorter than the batch ends inside a pair the words' rounds read".into());
     }
     let scales: Vec<F192> = primitives::field::powers(lambda, stacks.len());
@@ -313,9 +319,11 @@ pub fn prove_pairs(
                 .collect::<Option<Vec<_>>>()
                 .map(|per| {
                     std::array::from_fn(|s| {
-                        per.iter().zip(&scales).fold((F192::ZERO, F192::ZERO), |acc, (p, &scale)| {
-                            (acc.0 + scale * p[s].0, acc.1 + scale * p[s].1)
-                        })
+                        per.iter()
+                            .zip(&scales)
+                            .fold((F192::ZERO, F192::ZERO), |acc, (p, &scale)| {
+                                (acc.0 + scale * p[s].0, acc.1 + scale * p[s].1)
+                            })
                     })
                 })
         } else {

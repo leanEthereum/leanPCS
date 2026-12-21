@@ -101,7 +101,12 @@ pub fn write(v: &Vector) -> String {
     }
     out.push_str(&format!("config {}\n", v.config));
     let rows: Vec<String> = v.shape.table_rows.iter().map(u64::to_string).collect();
-    out.push_str(&format!("shape {} {} {}\n", v.shape.log_memory, v.shape.log_bytecode, rows.join(" ")));
+    out.push_str(&format!(
+        "shape {} {} {}\n",
+        v.shape.log_memory,
+        v.shape.log_bytecode,
+        rows.join(" ")
+    ));
     out.push_str(&format!("public {}\n", hex(&v.public)));
     out.push_str(&format!("calldata {}\n", hex(&v.calldata)));
     for claim in &v.claims {

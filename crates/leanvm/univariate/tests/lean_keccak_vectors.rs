@@ -32,12 +32,12 @@ mod vectors;
 use vectors::{deep, hex};
 
 use leanvm_statement::VerifierError;
+use leanvm_statement::evm::record::{Recorder, record};
 use leanvm_statement::field::{E, ONE, ZERO};
 use leanvm_statement::flock_min::walked_terminal_with;
 use leanvm_statement::keccak_flock::{KeccakWalked, structured_terminal};
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, ROOT_BYTES, keccak_seed, narrow, scalar_bytes};
-use leanvm_statement::evm::record::{Recorder, record};
 use leanvm_univariate::claims::{Combined, Commitment};
 use leanvm_univariate::contract::{NAME, SetupRoots, contract_iv, record_verifier, sample_stream};
 use leanvm_univariate::verifier::expand_ring;
@@ -72,7 +72,8 @@ fn stream_len(shape: &Shape, variant: Variant, claims: Claims) -> usize {
         Claims::Weighted => {
             let (cursor, _) = record(|| {
                 let mut recorder = Recorder::new();
-                reduce_combined(shape, Recorder::statement(), &mut recorder, variant).expect("a recorder rejects nothing");
+                reduce_combined(shape, Recorder::statement(), &mut recorder, variant)
+                    .expect("a recorder rejects nothing");
                 recorder.cursor as usize
             });
             cursor
@@ -201,7 +202,11 @@ fn run(config: &Config, iv: &[u8; 32], public: &[u8; 32], stream: &[u8]) -> Run 
             relations: r.relations,
             oods: r.oods,
             stack_vars: r.layouts.iter().map(|(c, l)| (*c, l.vars)).collect(),
-            openings: r.combined.iter().map(|(c, claim)| (*c, Claim::Weighted(expand_ring(claim, &r.ring_map)))).collect(),
+            openings: r
+                .combined
+                .iter()
+                .map(|(c, claim)| (*c, Claim::Weighted(expand_ring(claim, &r.ring_map))))
+                .collect(),
         }),
     };
     let result = reduced.and_then(|reduced| {
@@ -335,7 +340,13 @@ impl Writer {
         )
         .unwrap();
         writeln!(out, "PROGRAMIV {}", hex(&config.program_iv)).unwrap();
-        writeln!(out, "SETUPROOTS {} {}", hex(&config.roots.f), element(config.roots.f_ood)).unwrap();
+        writeln!(
+            out,
+            "SETUPROOTS {} {}",
+            hex(&config.roots.f),
+            element(config.roots.f_ood)
+        )
+        .unwrap();
         writeln!(out, "CONTRACTIV {}", hex(&config.contract_iv())).unwrap();
         let counts: Vec<String> = (0..6)
             .filter(|k| 4 * k + 4 <= stream.len())
@@ -633,7 +644,13 @@ fn lean_keccak_vectors() {
 
         // The real Keccak proofs, if there, with the contract's claims, and three mutations each.
         let dir = std::env::var("KECCAK_REAL_DIR").unwrap_or_else(|_| "tests/vectors".to_string());
-        for file in ["keccak.txt", "keccak128_rec3.txt", "keccak_rec3.txt", "keccak128_rec4.txt", "keccak_rec4.txt"] {
+        for file in [
+            "keccak.txt",
+            "keccak128_rec3.txt",
+            "keccak_rec3.txt",
+            "keccak128_rec4.txt",
+            "keccak_rec4.txt",
+        ] {
             let Ok(text) = std::fs::read_to_string(format!("{dir}/{file}")) else {
                 println!("no {dir}/{file}: no real vector");
                 continue;

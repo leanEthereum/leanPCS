@@ -245,10 +245,8 @@ pub fn structured_terminal<S: Scalar>(
     // A rows' t term, and the C = I claim.
     let free = grouped(LANES, &krh_g, |q| lr[lane_of(q, ROLE_C)] * lh[lane_of(q, ROLE_C)]);
     let copies = grouped(LANES, &krh_g, |q| lr[lane_of(q, ROLE_V)] * lh[lane_of(q, ROLE_X)]);
-    let a_t_mid = kd[1]
-        * kh[0]
-        * S::sum((0..LANES).map(|l| lr[l] * lh[l]))
-        * S::sum((2..=ROUNDS).map(|f| rd[f] * rh[f]));
+    let a_t_mid =
+        kd[1] * kh[0] * S::sum((0..LANES).map(|l| lr[l] * lh[l])) * S::sum((2..=ROUNDS).map(|f| rd[f] * rh[f]));
     let a_t_last = kh[0] * rh[ROUNDS + 1] * S::sum((0..LANES).map(|l| rx[l] * lh[l]));
     let c_claim = alpha2 * crate::multilinear::eq_eval(chi_in, chi_in_prime);
     let diagonal = es * (free + copies + a_t_mid + a_t_last + c_claim);

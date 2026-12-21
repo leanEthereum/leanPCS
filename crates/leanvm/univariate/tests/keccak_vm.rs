@@ -58,9 +58,13 @@ fn keccak_stacks_against_whir() {
         let shape = Shape::of(&workload.shape);
         let vars: Vec<usize> = layouts(&shape).iter().map(|(_, l)| l.vars).collect();
         let largest = largest_stack(&shape);
-        println!("xmss {}: stacks 2^{vars:?}, the largest proof stack 2^{largest}", workload.xmss);
+        println!(
+            "xmss {}: stacks 2^{vars:?}, the largest proof stack 2^{largest}",
+            workload.xmss
+        );
         assert!(
-            vars.iter().all(|&v| (MIN_VARIABLES..=MAX_VARIABLES).contains(&v) && v >= 23),
+            vars.iter()
+                .all(|&v| (MIN_VARIABLES..=MAX_VARIABLES).contains(&v) && v >= 23),
             "xmss {}: {vars:?}",
             workload.xmss
         );

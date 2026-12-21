@@ -135,7 +135,12 @@ pub fn record_verifier_with(shape: &Shape, variant: Variant, setup: &SetupRoots)
         let mut recorder = Recorder::new();
         let words = Recorder::statement();
         let reduced = reduce(shape, words, &mut recorder, variant).expect("a recorder rejects nothing");
-        (reduced, recorder.cursor as usize, recorder.roots.clone(), recorder.reads)
+        (
+            reduced,
+            recorder.cursor as usize,
+            recorder.roots.clone(),
+            recorder.reads,
+        )
     });
     assert_eq!(roots.len(), 2, "two commitments in the stream");
     Recorded {
@@ -184,7 +189,13 @@ fn claims_with<T: Copy, W>(
                 Commitment::Setup => (f_root.map(&constant), constant(element_word(recorded.roots.f_ood))),
             };
             let point = opening.point.iter().map(|&x| scalar(x)).collect();
-            Fields { root, ood, point, value: scalar(opening.value), frame: 0 }
+            Fields {
+                root,
+                ood,
+                point,
+                value: scalar(opening.value),
+                frame: 0,
+            }
         })
         .collect()
 }
@@ -204,7 +215,15 @@ pub fn compile_verifier(recorded: &Recorded, program_iv: &[u8; 32], measure: boo
         measure,
         claim_key: None,
     };
-    compile(&recorded.graph, &[], &Ending::Statement { given: 0, claims: calls(recorded) }, &entry)
+    compile(
+        &recorded.graph,
+        &[],
+        &Ending::Statement {
+            given: 0,
+            claims: calls(recorded),
+        },
+        &entry,
+    )
 }
 
 /// Calldata verifying a proof: the public input, then the stream.
@@ -215,7 +234,9 @@ pub fn calldata(public_words: &[u8; 32], stream: &[u8]) -> Vec<u8> {
 /// The statement a verifying contract's `code` returns on `data` (`pcs_statement` of its three claims), or `None` if it
 /// reverts.
 pub fn statement_of(code: &[u8], data: &[u8]) -> Option<[u8; 40]> {
-    call(code, &[], data, &PcsFrame::default()).output.and_then(|o| o.try_into().ok())
+    call(code, &[], data, &PcsFrame::default())
+        .output
+        .and_then(|o| o.try_into().ok())
 }
 
 /// The Rust verifier on the same calldata, for a contract that binds `setup` in its IV: the claims, and the values it
@@ -267,7 +288,12 @@ impl GasReport {
     /// per-frame costs) of this calldata and execution; with `claims`, one more 41-byte frame for the statement and the
     /// flat PCS gas ([`sample_tx_gas`]'s estimate).
     pub fn transaction(&self, claims: bool) -> FrameTxGas {
-        sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, usize::from(claims))
+        sample_tx_gas(
+            self.calldata_bytes,
+            self.calldata_zero_bytes,
+            self.execution,
+            usize::from(claims),
+        )
     }
 }
 
@@ -283,7 +309,11 @@ pub fn measure(shape: &Shape, iv: &[u8; 32], variant: Variant) -> GasReport {
     let calls_count = all_calls.len();
     // The measuring build never reverts.
     let outcome = call(&contract.code, &[], &data, &PcsFrame::default());
-    assert_eq!(outcome.output.as_ref().map(Vec::len), Some(40), "the measuring run returns a statement");
+    assert_eq!(
+        outcome.output.as_ref().map(Vec::len),
+        Some(40),
+        "the measuring run returns a statement"
+    );
     let mut phases = phases(&outcome.gas_by_pc, &contract.phase_of, CALLS);
     let total: u64 = phases.iter().map(|p| p.gas).sum();
     assert_eq!(total, outcome.execution, "the instructions' gas is the execution's");
@@ -330,7 +360,10 @@ fn expected_words(reduced: &Reduced<E>, recorded: &Recorded, stream: &[u8]) -> V
 /// The PCS claims a proof's stream gives (the Rust verifier's reduction of it), in the contract's order: what the
 /// contract's statement commits to, and what the block's openings must prove.
 pub fn expected_claims(recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<pcs_claim::lean_pcs::PcsClaim> {
-    expected_words(reduced, recorded, stream).iter().map(pcs_claim::lean_pcs::PcsClaim::of_words).collect()
+    expected_words(reduced, recorded, stream)
+        .iter()
+        .map(pcs_claim::lean_pcs::PcsClaim::of_words)
+        .collect()
 }
 
 /// The contract, built to return its claims and every value it checks, against the Rust verifier on the same calldata:
@@ -365,13 +398,20 @@ pub fn parity_with(
     let contract = compile(&recorded.graph, &outputs, &Ending::Return, &entry);
     let (reduced, zero, nonzero) =
         rust_verifier_with(shape, iv, setup, public_words, stream, variant).expect("the stream's length");
-    let mut expected: Vec<[u8; 32]> = expected_words(&reduced, &recorded, stream).iter().flat_map(Fields::words).collect();
+    let mut expected: Vec<[u8; 32]> = expected_words(&reduced, &recorded, stream)
+        .iter()
+        .flat_map(Fields::words)
+        .collect();
     expected.extend(zero.iter().chain(&nonzero).map(|&x| element_word(x)));
-    let outcome = call(&contract.code, &[], &calldata(public_words, stream), &PcsFrame::default());
+    let outcome = call(
+        &contract.code,
+        &[],
+        &calldata(public_words, stream),
+        &PcsFrame::default(),
+    );
     let output = outcome.output.expect("the measuring build does not revert");
     assert_eq!(output.len(), 32 * expected.len(), "words returned");
     for (k, (got, want)) in output.chunks(32).zip(&expected).enumerate() {
         assert_eq!(got, &want[..], "word {k}");
     }
 }
-

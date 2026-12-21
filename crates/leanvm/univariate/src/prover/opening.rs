@@ -8,9 +8,9 @@
 //! The stack's words are its leading whole lanes, the rest zero: the commitment encodes those lanes alone, and is the
 //! whole stack's ([`pcs_claim::lean_pcs::commit_leading`]); it holds the words.
 
+pub use pcs_claim::LANE_FOLD;
 use pcs_claim::lean_pcs::{self, PcsClaim};
 pub use pcs_claim::lean_pcs::{Committed, Proof};
-pub use pcs_claim::LANE_FOLD;
 use primitives::field::{F64, F192};
 
 /// Commit to a stack of whole lanes in `vars` variables (`words.len()` a multiple of `2^(vars - 6)`), the words moved

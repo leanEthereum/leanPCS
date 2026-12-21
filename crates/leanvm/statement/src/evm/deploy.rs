@@ -49,7 +49,9 @@ pub fn sample_stream(len: usize, seed: u64) -> Vec<u8> {
 /// zero, and `execution`; with `frames` more frames of `1 + 40` bytes each, counted nonzero (none: `0`), and then the
 /// flat PCS gas: an estimate for a contract that is not a proof frame's PIOP (π1's own).
 pub fn sample_tx_gas(bytes: usize, zeros: usize, execution: u64, frames: usize) -> FrameTxGas {
-    let calldata: Vec<u8> = std::iter::repeat_n(1u8, bytes - zeros).chain(std::iter::repeat_n(0u8, zeros)).collect();
+    let calldata: Vec<u8> = std::iter::repeat_n(1u8, bytes - zeros)
+        .chain(std::iter::repeat_n(0u8, zeros))
+        .collect();
     // A byte, then a 40-byte digest.
     let frame = vec![1u8; (1 + crate::transcript::PAYLOAD_BYTES) * frames];
     frame_tx_gas(&calldata, execution, &frame, frames > 0)
@@ -85,7 +87,12 @@ pub fn measure_fragment(f: impl FnOnce(&mut Recorder) -> Vec<Sym>) -> FragmentGa
     let contract = compile(&graph, &words, &Ending::Return, &entry);
     let stream = sample_stream(stream_len, 0x9E37_79B9);
     // A fragment's calldata: a public input of four words, then the stream (and no frame's index: it returns).
-    let outcome = call(&contract.code, &[], &[&[0x5a; 32][..], &stream].concat(), &PcsFrame::default());
+    let outcome = call(
+        &contract.code,
+        &[],
+        &[&[0x5a; 32][..], &stream].concat(),
+        &PcsFrame::default(),
+    );
     assert!(outcome.output.is_some(), "the measuring build returns");
     let mut phases = phases(&outcome.gas_by_pc, &contract.phase_of, CALLS);
     phases.retain(|p| ![MEASURE, CALLS, ENTRY].contains(&p.phase));
