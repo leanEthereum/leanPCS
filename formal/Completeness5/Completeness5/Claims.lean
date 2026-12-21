@@ -167,6 +167,9 @@ theorem witness_claim (hW : ReadWIface) (hV : ValsIface) (w : Secret) (coins : V
     Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
   ring
 
+theorem ex_some_of {α : Type} {c : α} {P : α → Prop} (h : P c) : ∃ cl, some c = some cl ∧ P cl :=
+  ⟨c, rfl, h⟩
+
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 20000 in
 /-- **The honest tables satisfy the claims off the degenerate challenges.** -/
@@ -190,9 +193,12 @@ theorem honestClaims5_of (hI : IndexIface) (hH : HonestIface) (hS : ScalarIface)
     ((Kc5.mapE sigmaV5).eval s) hnd
   have e24 : cellVars 22 = 24 := rfl
   simp only [e24] at hcl
-  refine ⟨_, hcl, ?_, ?_, ?_⟩
+  rw [hcl]
+  refine ex_some_of ?_
+  refine ⟨?_, ?_, ?_⟩
   · exact hW'
-  · exact hX'
+  · dsimp only at hX' ⊢
+    exact hX'
   · exact copy_claim hS hT I hIu hIv stmt w coins α a b0 b ha hb0 (hcons I hIu hIv) s hnd0
 
 end PcsQuotient5.C5

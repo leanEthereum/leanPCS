@@ -492,12 +492,10 @@ theorem _root_.PcsQuotient5.C5.valsIface : ValsIface := by
   · rw [vals_fst3, Kc5.trueTriple, gOf, wmsg_u, wmsg_v,
       (col_vals (honestUV w coins).1 s).1, (col_vals (honestUV w coins).1 s).2,
       (col_vals (honestUV w coins).2 s).1, (col_vals (honestUV w coins).2 s).2]
-  · show (honestVals w coins s).2.1 = (Kc5.mapE sigmaU5).eval s
-    rw [vals_snd1, sigma_eval]
-    rfl
-  · show (honestVals w coins s).2.2 = (Kc5.mapE sigmaV5).eval s
-    rw [vals_snd2, sigma_eval]
-    rfl
+  · dsimp only
+    rw [vals_snd1, sigma_eval, sigmaU5]
+  · dsimp only
+    rw [vals_snd2, sigma_eval, sigmaV5]
   · rw [vals_fst, Kc5.trueVals, gOf, wmsg_u, wmsg_v,
       (col_vals (honestUV w coins).1 s).1, (col_vals (honestUV w coins).1 s).2,
       (col_vals (honestUV w coins).2 s).1, (col_vals (honestUV w coins).2 s).2]

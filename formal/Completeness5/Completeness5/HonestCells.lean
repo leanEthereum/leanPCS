@@ -195,6 +195,11 @@ theorem gOf_v_eval_point (w : Secret) (coins : V5zCore.Coins5) {j : ℕ} (hj : j
     (gOf w coins).v.eval (point j) = (honestCells w coins).getD (cellAt j 1) 0 := by
   rw [gOf, wmsg_v, honestUV, columnCoeffs_eq hc5 hc5_cellVars, snd_mk', novK_coefficients_eval _ (Array.size_ofFn) hj, getD_ofFn _ hj]
 
+theorem vec4_zero {α : Type*} (a b c d : α) (h : 0 < 4) : (![a, b, c, d] : Fin 4 → α) ⟨0, h⟩ = a := rfl
+theorem vec4_one {α : Type*} (a b c d : α) (h : 1 < 4) : (![a, b, c, d] : Fin 4 → α) ⟨1, h⟩ = b := rfl
+theorem vec4_two {α : Type*} (a b c d : α) (h : 2 < 4) : (![a, b, c, d] : Fin 4 → α) ⟨2, h⟩ = c := rfl
+theorem vec4_three {α : Type*} (a b c d : α) (h : 3 < 4) : (![a, b, c, d] : Fin 4 → α) ⟨3, h⟩ = d := rfl
+
 set_option maxRecDepth 20000 in
 /-- The cells of the honest first message, cell by cell. -/
 theorem cells_gOf_apply (w : Secret) (coins : V5zCore.Coins5) (i : V5zCore.Kc5.Cell Kc5Deployed.R5) :
@@ -209,16 +214,24 @@ theorem cells_gOf_apply (w : Secret) (coins : V5zCore.Coins5) (i : V5zCore.Kc5.C
   unfold Kc5.cells
   dsimp only
   fin_cases j
-  · show (gOf w coins).u.eval y.1 = _
-    rw [← hy, gOf_u_eval_point _ _ (by omega), cellAt_even _ _ (by norm_num), honestCells_getD _ _ (by omega)]
-  · show (gOf w coins).v.eval y.1 = _
-    rw [← hy, gOf_v_eval_point _ _ (by omega), cellAt_even _ _ (by norm_num), honestCells_getD _ _ (by omega)]
-  · show (gOf w coins).v.eval (y.1 + 1) = _
-    rw [← hy1, gOf_v_eval_point _ _ (by omega), cellAt_odd _ _ (by norm_num), honestCells_getD _ _ (by omega)]
-    simp
-  · show (gOf w coins).u.eval (y.1 + 1) = _
-    rw [← hy1, gOf_u_eval_point _ _ (by omega), cellAt_odd _ _ (by norm_num), honestCells_getD _ _ (by omega)]
-    all_goals rfl
+  · refine (vec4_zero _ _ _ _ _).trans ?_
+    have h := gOf_u_eval_point w coins (j := 2 * Kc5Deployed.rowIdx y) (by omega)
+    rw [hy] at h
+    rw [h, cellAt_even _ _ (by norm_num), honestCells_getD _ _ (by omega)]
+  · refine (vec4_one _ _ _ _ _).trans ?_
+    have h := gOf_v_eval_point w coins (j := 2 * Kc5Deployed.rowIdx y) (by omega)
+    rw [hy] at h
+    rw [h, cellAt_even _ _ (by norm_num), honestCells_getD _ _ (by omega)]
+  · refine (vec4_two _ _ _ _ _).trans ?_
+    have h := gOf_v_eval_point w coins (j := 2 * Kc5Deployed.rowIdx y + 1) (by omega)
+    rw [hy1] at h
+    rw [h, cellAt_odd _ _ (by norm_num), honestCells_getD _ _ (by omega)]
+    rfl
+  · refine (vec4_three _ _ _ _ _).trans ?_
+    have h := gOf_u_eval_point w coins (j := 2 * Kc5Deployed.rowIdx y + 1) (by omega)
+    rw [hy1] at h
+    rw [h, cellAt_odd _ _ (by norm_num), honestCells_getD _ _ (by omega)]
+    rfl
 
 /-- **The cells of the honest first message** are WP-K1's honest cells. -/
 theorem cells_gOf (w : Secret) (coins : V5zCore.Coins5) :

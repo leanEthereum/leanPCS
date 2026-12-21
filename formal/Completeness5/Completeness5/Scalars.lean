@@ -351,9 +351,9 @@ theorem pinned_cofPins (stmt : Statement) (s x : E) (hs : ∀ p ∈ pinPoints5, 
   rw [pinnedAt5_eq]
   rw [pinPoly_eval]
   rw [mul_assoc]
-  refine congrArg (_ * ·) ?_
+  refine congrArg (HMul.hMul (Polynomial.eval s (Kc5.mapE (Kc5.cofPins P5)))) ?_
   rw [mul_add, mul_left_comm, hQ, mul_one, Finset.mul_sum]
-  refine congrArg (x + ·) (Finset.sum_congr rfl fun k _ => ?_)
+  refine congrArg (HAdd.hAdd x) (Finset.sum_congr rfl fun k _ => ?_)
   rw [ofK_pinWeights5, ← Finset.mul_prod_erase univ (fun j : Fin 11 => s + pE j) (mem_univ k)]
   linear_combination (ofK (anchorValues stmt.words k) * ((∏ j ∈ univ.erase k, (pE k + pE j))⁻¹ *
     ∏ j ∈ univ.erase k, (s + pE j))) * mul_inv_cancel₀ (hk k)
