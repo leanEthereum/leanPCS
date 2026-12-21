@@ -21,6 +21,8 @@ run's edges (`edgeF`), the table a table of the run (`runTable`) and the leaf di
   lazily sampled permutation, is WP-O's object.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Coins
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

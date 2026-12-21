@@ -10,6 +10,8 @@ edges good above `B`, level 0's top input was not asked. **`top0Cost_le`**: so i
 `K0 n · δB Nb R + Nb 2^-1600`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

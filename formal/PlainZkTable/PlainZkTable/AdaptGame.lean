@@ -32,6 +32,8 @@ calls), runs `mid` on it, hands the oracle the input, drives it until the openin
 `post`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

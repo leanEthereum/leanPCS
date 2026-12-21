@@ -10,6 +10,8 @@ At `N ≤ 2^23` leaves (`W`: `2^21`, `T`: `2^23`): `leafBound N ≤ 2^-1041`, `�
 `2^-1040 + (Q + Qp) 2^-1062 + εc Q`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

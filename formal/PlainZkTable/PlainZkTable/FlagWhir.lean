@@ -22,6 +22,8 @@ query of it) ends with coins in `BadStar`, when the prover has the prefix congru
 hypothesis `hflag`, from `RunFacts` for every flagged run and `ProverFacts`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

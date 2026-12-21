@@ -18,6 +18,8 @@ import PlainZkTable.CoinsAltFront
   answer (`tree1_root`: the root is its digest; the halves sit in lanes `8 … 15`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

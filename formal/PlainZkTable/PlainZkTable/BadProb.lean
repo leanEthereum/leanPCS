@@ -29,6 +29,8 @@ The hypotheses left: `hflag` (the prefix view's `bad` steps are prefix-bad, from
 and `hfresh` (`CoinsUniform`, WP-O at the opening's coins).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics

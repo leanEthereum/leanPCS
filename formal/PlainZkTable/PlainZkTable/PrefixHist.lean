@@ -23,6 +23,8 @@ which revealed rows are constant and an unrevealed leaf's first block takes each
   field `hist` of `Game.Sound`, and `revealed₀` (`PrefixView.revealed₀_freeze`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

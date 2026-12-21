@@ -13,6 +13,8 @@ inputs and the claim's first block are fresh in the root (`digestOf yT`), every 
 answer.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -19,6 +19,8 @@ answers on the zero table), are within the probability that the run takes a bad 
   `prEvent_run_le_add_bad`, `prEvent_run_bad_eq`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

@@ -18,6 +18,8 @@ points it computes and the path of its opening (`postA_fst`: its output is `post
 * over a feed answering its calls by `F` (`feed_bridge`): the same values.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

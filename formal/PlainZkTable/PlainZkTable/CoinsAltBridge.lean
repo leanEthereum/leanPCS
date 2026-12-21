@@ -13,6 +13,8 @@ The opening's computations are written once for every monad and permutation `F`.
 one lemma per helper). `simulateQ impl` is one (`isHom_simulateQ`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Coins
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

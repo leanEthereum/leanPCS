@@ -17,6 +17,8 @@ import PlainZkTable.CoinsAltSupp
   work, the query squeezes.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

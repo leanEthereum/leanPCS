@@ -15,6 +15,8 @@ its probability with `π` (`ProverBridgeEager.lean`'s induction, the state carri
 the same edges `(x, b) :: E` in both runs). **`eagerFlag`**: `EagerFlag L` for every layout.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Coins
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol

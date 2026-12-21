@@ -126,7 +126,7 @@ theorem card_quad_le' {F : Type} [Fintype F] [DecidableEq F] [Field F] [CharP F 
 theorem nov_coeff (k : ℕ) (f : ℕ → E) {j : ℕ} (hj : j < 2 ^ k) (hz : ∀ i, j < i → i < 2 ^ k → f i = 0) :
     (Novel.nov 0 k f).coeff j = f j := by
   unfold Novel.nov
-  rw [finset_sum_coeff, Finset.sum_eq_single j]
+  rw [finsetSum_coeff, Finset.sum_eq_single j]
   · have h1 : (Novel.basisAt (F := E) 0 k j).coeff j = 1 := by
       have := (Novel.basisAt_monic (F := E) k j).coeff_natDegree
       rwa [Novel.natDegree_basisAt (F := E) k j hj] at this

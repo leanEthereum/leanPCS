@@ -13,6 +13,8 @@ monad morphism too (`isHom_pureId`), so that is `pure` of `coinsM` over `π` in 
 for every layout.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Coins
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol

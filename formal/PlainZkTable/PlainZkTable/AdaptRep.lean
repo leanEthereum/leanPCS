@@ -16,6 +16,8 @@ import PlainZkTable.AdaptGame
   `post` `Qq`, and every `Q₂ i ≤ V`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

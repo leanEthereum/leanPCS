@@ -23,6 +23,8 @@ statements:
 **`coinsUniform_of`**: then the run's coins are uniform up to `ε` (`TGame.CoinsUniform`), for every flag.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Coins
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

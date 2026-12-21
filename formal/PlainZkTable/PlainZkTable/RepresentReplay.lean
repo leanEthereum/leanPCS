@@ -28,6 +28,8 @@ names, hand it the answer (`drive`); on its output `o`, run `fin o` (the disting
 * **`queryCost_replayGame`**: the game makes at most `Q + Qp` calls of `π`, `π⁻¹` when every `fin o` makes at most `Q`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Semantics LeanVM.Protocol

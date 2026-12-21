@@ -12,6 +12,8 @@ for the proof of work's failure. Its middle (`midC0`) is `midC` without level 1'
 claim's sponge, `λ` and two reads (`pfxC`), then the six lane rounds.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -25,6 +25,8 @@ point, a set that depends on `p` cannot be fed to `CoinsUniform`. The split (`Ma
   (`CoinsUniform`, now only used at the point-free set) and `hpt` (the point's bad `α`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics

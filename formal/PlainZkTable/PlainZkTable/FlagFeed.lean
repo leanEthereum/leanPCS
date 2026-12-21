@@ -14,6 +14,8 @@ extending `ys`, the head after `k` answers is the `k`-th call of the log, or the
 (`head_advance_run`). The prover over the feed is mumbai's code with `π` the feed (`post_feed`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

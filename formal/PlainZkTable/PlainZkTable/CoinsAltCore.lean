@@ -16,6 +16,8 @@ out-of-domain samples, the proof-of-work trials) a tracked non-coin query; the M
 * **`interpR_coinsC`**: run for real (the lazily sampled permutation), it is `coinsM edgePerm`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -14,6 +14,8 @@ import PlainZkTable.CoinsAltDeployed
   `CoinsUniform` holds within **`2^-148`**, given only `CoinsHeads` (no `TopFresh1`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -34,6 +34,8 @@ The deployed layouts: `adaptRepresents_W`, `adaptRepresents_T` (any form), `adap
 (`bclaimOp`, `pointOp`: at most `Qm + Qq + qp n`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

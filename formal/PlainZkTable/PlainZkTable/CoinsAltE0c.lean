@@ -13,6 +13,8 @@ import PlainZkTable.CoinsAltE0b
   `K0 n · δB N R + N 2^-1600` (`N` the edges' bound, `R` the rows' first 32 bytes).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

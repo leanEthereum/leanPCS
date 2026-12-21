@@ -12,6 +12,8 @@ import PlainZkTable.CoinsAltDrop2
 fresh because its input carries the last lane answer's capacity, which nothing level 1's tree asked carries.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -11,6 +11,8 @@ a program with tracked queries whose steps break `NoColl` within their `NC` budg
 most the rest of `c`; then its ideal run breaks `NoColl` with probability at most `c δN R N` (`ncf_interpI`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -16,6 +16,8 @@ commitment has `n − 6` levels) makes the path `λ`, the lane challenges, …, 
 (`LadderShape`), which holds at `n = 26` and `n = 28` (`ladderShape_26`, `ladderShape_28`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Coins
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -22,6 +22,8 @@ Theorems 1 and 5 (`theorem1`, `theorem5`) take, for every pair of leaves `j < i`
 and 5 with only the game's soundness as hypothesis.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open Finset LeanVM.Parameters LeanVM.Protocol MaskBad MaskHA

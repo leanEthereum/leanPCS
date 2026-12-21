@@ -14,6 +14,8 @@ asked neither in `N` (`topIn_fresh`) nor in `B` (its left digest is a new answer
 call's cost from `B` is at most `K0 n · δB + (|B| + K0 n) 2^-1600` when no leaf's first block is an input of `B`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

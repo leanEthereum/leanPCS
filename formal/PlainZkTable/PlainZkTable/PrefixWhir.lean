@@ -40,6 +40,8 @@ final coins are not prefix-bad takes no bad step, because at each state the prov
 the view at every completion of the coins read so far, and the good completions give `Cancels` and (V5).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

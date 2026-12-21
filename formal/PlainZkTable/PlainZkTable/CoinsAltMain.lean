@@ -17,6 +17,8 @@ within `coinsC`'s cost of its ideal run (`close`), whose coins are uniform but f
 (`ideal_coinsC`). **`coinsCore_of_badB`**: `CoinsCore L (q0 n) (δfail + ε)` once the cost is at most `ε`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

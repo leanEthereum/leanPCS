@@ -12,6 +12,8 @@ as many calls, computes the same out-of-domain points, has a proof or none toget
 table (`ts_pcsOpening`, `ss_pcsOpeningScript`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

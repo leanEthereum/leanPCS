@@ -2,6 +2,8 @@
 -- New here (`docs/LEAN_V5Z_PLAN.md`, WP-O at the opening's coins).
 import PlainZkTable.CoinsAltRunUnfold
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Coins
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

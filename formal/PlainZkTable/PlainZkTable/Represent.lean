@@ -41,6 +41,8 @@ commitment and opening make fewer than `2^46` calls at both sizes (`qp_26_leaves
 `rev`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

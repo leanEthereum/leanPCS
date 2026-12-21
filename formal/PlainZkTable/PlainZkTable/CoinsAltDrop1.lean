@@ -23,6 +23,8 @@ real) adds no input carrying the last lane answer's capacity (lanes `16 … 24`)
   **`no_capHit`**: so no input of the final edges carries `y₆`'s capacity.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

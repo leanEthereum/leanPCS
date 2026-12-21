@@ -9,6 +9,8 @@ import Zk5FS.OpeningAltPow
 work fail; **`δfail_le`**: at most `2^-256`, from `(1 − 2^-17)^(2^17) ≤ e^-1 < 1/2`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM.Parameters Zk5FS.OpeningAlt

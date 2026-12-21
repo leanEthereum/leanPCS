@@ -13,6 +13,8 @@ among the unused states, so it breaks `NoColl` with probability at most `2 ((|E|
 `N - k` edges, at most `k` times that (`NC`, `NC.bind`, `NC.mapM`, `nc_keccak`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

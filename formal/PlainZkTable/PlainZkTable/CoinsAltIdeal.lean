@@ -16,6 +16,8 @@ import PlainZkTable.CoinsAltFail
   (`streamC`, `prEvent_coinsOfStream`); **`fail_le`**: `(1 − 2^-17)^(2^25) ≤ 2^-256`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -27,6 +27,8 @@ claims:
 **`theorem5_of_prefix`** at the deployed layouts with WP-C's and WP-D's pair conditions.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

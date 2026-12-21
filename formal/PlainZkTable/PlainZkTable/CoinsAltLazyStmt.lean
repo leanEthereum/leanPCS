@@ -15,6 +15,8 @@ coins with at most its share plus **`εLazy Qpre = (Qpre + 2^29) · 2^-180`**.
   `T` (`2^28` words, `q0 28 = 225`); the theorems `coinsLazyE₀_W`, `coinsLazyE₀_T` prove them.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol

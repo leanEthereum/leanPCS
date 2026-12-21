@@ -13,6 +13,8 @@ the mask (`prEvent_not_maskOK`, each first block uniform on `|K|^17` values: `su
 coins). In all, at most **`εLazy Qpre = (Qpre + 2^29) 2^-180`**.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

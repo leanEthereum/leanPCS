@@ -13,6 +13,8 @@ positions) are uniform up to `ε0 + ε1 + 2^-149`, `ε0`, `ε1` the Merkle trees
 (`TopFresh0`, `TopFresh1`), given the prover's congruence (`CoinsHeads`); the path's unfolding is `coinsUnfold`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics PcsQuotient.EndToEnd

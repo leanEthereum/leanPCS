@@ -10,6 +10,8 @@ collision-free but with probability `K · δN` (`NC`); on collision-free edges t
 (`topIn_fresh`). **`topFresh0`**: `TopFresh0 L (ε0 L.n)`, `ε0 n = K δN + K 2^-1600`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

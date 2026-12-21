@@ -15,6 +15,8 @@ answer, its capacity uniform given the test (`prEvent_ok_cap`).
 **`badB_tailC`**: `(n − 6 + q0 n) δq L + 2^17 ((L + 1) 2^-576 + L 2^-1600) + ((L + 1) 2^-576 + L 2^-1600)`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

@@ -11,6 +11,8 @@ for the honest opening's table game `repTGame L rev (qp n)` both are proved (`re
 `repGame_queries`). What remains is the prefix views of `repTGame`, its shifts and its bad-coin probability.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics

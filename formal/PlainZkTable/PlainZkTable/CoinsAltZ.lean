@@ -12,6 +12,8 @@ out-of-domain input (`firstBlock_ne_oodX`: its first byte is the version, `1`, t
 top answer, both are fresh among the edges before it except with mass `2^-192` an edge.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

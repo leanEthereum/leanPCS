@@ -10,6 +10,8 @@ Fix a table `t₀`, a function `F` and the run's answers `ys`, `F` answering the
 `t₀`'s run on it is its run over `F` (`run_W`): the coins of the feed's path are `idCoins` (`coins_W`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

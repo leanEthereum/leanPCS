@@ -21,6 +21,8 @@ prover's next call of `π` (or its output) when its calls so far were answered `
   - `reveal`: an output with a proof shows the leaves at the query positions.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

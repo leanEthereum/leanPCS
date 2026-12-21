@@ -21,6 +21,8 @@ In the flagged run of the honest opening's history game with `π` drawn first (`
   0's query positions).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.Coins
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

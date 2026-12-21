@@ -35,6 +35,8 @@ padding block of `QFLOCK` is a Keccak-f block, whose output port is not zero whe
 shape's (`keccakRefShape`: `h = 15, 16, 15, 16, 14, 15`, `lm = 20`, `lb = 18`) is `3,227,648 < 2^22`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace UniKeccakComplete.Mapping
 
 open UniComplete

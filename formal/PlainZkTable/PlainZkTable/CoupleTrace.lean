@@ -26,6 +26,8 @@ good, the revealed rows equal" (`frzRel`), its mass the shift's bijection `r ↦
 congruence. This is `Game.Sound.coupled` with `εc = 0` for the frozen game.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

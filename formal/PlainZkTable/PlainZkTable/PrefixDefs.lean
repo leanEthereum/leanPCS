@@ -25,6 +25,8 @@ zero table (independently of the mask) and reveals nothing more, its classes tho
 oracle is the real game (`realRun_flag`), and identical to the frozen one until the flag (`Couple*.lean`).
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Semantics LeanVM.Protocol.KeccakHash

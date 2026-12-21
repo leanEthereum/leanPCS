@@ -16,6 +16,8 @@ import PlainZkTable.CoinsAltFront
   reads, six lane rounds, then a cost-free continuation): `εq` of the first block `+ (blocks + 1 + 7) · δq L`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

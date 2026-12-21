@@ -13,6 +13,8 @@ state `B` is unconstrained. A fresh answer keeps `NoCollB` but with probability 
 (`2 ((2N + |R|) 2^-256 + (N + 1) 2^-512)`), so along level 0's tree (`K0 n` calls) with probability `K0 n · δB`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile

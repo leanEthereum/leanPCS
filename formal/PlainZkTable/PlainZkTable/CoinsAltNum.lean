@@ -13,6 +13,8 @@ import PlainZkTable.CoinsAltFail
 * **`fail_add_le`**: with the failed proof of work, `2^-149`.
 -/
 
+set_option linter.concreteInstances false
+
 namespace V5zCore.PlainZkTable.CoinsAlt
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol
