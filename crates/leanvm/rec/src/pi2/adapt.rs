@@ -5,8 +5,8 @@
 //! - Every (block, role) pair whose formula is not a forward is a [`Pair`]; a `Port` pair is marked pull-less
 //!   (its positions are the holes, to which nothing pushes: the linear copy argument forces their values to zero,
 //!   `docs/night/rlcvp.md` §1; [`adapt`] checks that no formula reads a hole).
-//! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as calldata and the
-//!   frame of PCS claims carry it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is
+//! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as the proof frame
+//!   carries it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is
 //!   the element itself; four limbs (the statement) as `(L_0 + Y L_1) + γ (L_2 + Y L_3)`, its two 16-byte halves; five
 //!   limbs (a root, a claim's hash) as `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`: a root's bytes `16..40`
 //!   as a scalar plus `γ` times its bytes `0..16` (`spec::root_limbs`), a hash's five 8-byte words. Each binds the

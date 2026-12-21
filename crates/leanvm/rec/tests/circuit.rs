@@ -326,14 +326,14 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     s.positions_used
 }
 
-/// π1-rec4 at the reference shape (128 signatures), D8t: `2^24` positions at 95.2% with π1's three claims hashed
-/// (their `K320` payloads; D16v: 98.1%).
+/// π1-rec4 at the reference shape (128 signatures), D8t: `2^24` positions at 95.5% with π1's three claims hashed
+/// (each `h40("leanPCS-claim", c)`).
 #[test]
 fn keccak_rec4_128_d8t() {
     vectors::deep(|| run("keccak128_rec4", 24, (0.90, 0.99), 1 << 24, &[0, 1, 2]));
 }
 
-/// π1-rec4 at 400 signatures, D8t: `2^24` positions at 96.7% with π1's three claims hashed (D16v: 99.6%).
+/// π1-rec4 at 400 signatures, D8t: `2^24` positions at 97.1% with π1's three claims hashed.
 #[test]
 fn keccak_rec4_400_d8t() {
     vectors::deep(|| run("keccak_rec4", 24, (0.90, 1.0), 1 << 24, &[0, 1, 2]));

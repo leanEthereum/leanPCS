@@ -65,9 +65,8 @@ pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     }
 }
 
-/// The positions `π2`'s circuit must fit: `2^24`, D8t's design point, its quotient commitment `Q` (`12N` words) a
-/// `2^28` stack (`docs/leanvm/rec/SPEC-REC.md` §2.5: PCS version 1's largest certified one; leanPCS commits up to
-/// `2^32` words).
+/// The positions `π2`'s circuit must fit: `2^24`, D8t's design point; its quotient commitment `Q` is then a `2^28` stack
+/// (sixteen slots of `N` words, the leading `11N` committed, `pi2::prover`; leanPCS commits up to `2^32` words).
 const FIT_LOG_N: u8 = 24;
 
 /// D8t's rows: 8 positions ([`super::keccak8::D8`]: Keccak-f in 122,880 positions, two row arrays a round;
@@ -870,7 +869,7 @@ fn compile_hashing(
     });
     for (limbs, payload) in claim_hash_limbs.iter().zip(&claim_hashes) {
         let words = limbs.map(|v| finished.words[v as usize].0);
-        assert_eq!(words, super::spec::payload_limbs(payload), "the circuit's payload is the claims' list's K320");
+        assert_eq!(words, super::spec::payload_limbs(payload), "the circuit's hash is the claim's h40");
     }
     let compiled = Compiled {
         public: PublicInputs {

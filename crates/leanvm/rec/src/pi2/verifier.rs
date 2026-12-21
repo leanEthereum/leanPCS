@@ -4,7 +4,7 @@
 // crates/leanvm_statement's Keccak-256 chain (`KeccakChannel`). MIT OR Apache-2.0; see AGENTS.md.
 //! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the Keccak-256 chain it is
 //! the contract's verifier in Rust ([`verify`]); on the recorder's symbol it is the graph the contract is compiled from
-//! (`pi2::contract`). See `PI2.md` §2 and `docs/night/rlcvp.md` for the protocol (the linear copy argument with
+//! (`pi2::contract`). See `PI2.md`, "π2v10", and `docs/night/rlcvp.md` for the protocol (the linear copy argument with
 //! virtual pushes).
 //!
 //! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ`; `Q`'s

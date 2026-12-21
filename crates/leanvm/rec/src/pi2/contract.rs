@@ -2,8 +2,9 @@
 // crates/leanvm/univariate/src/contract.rs (itself after crates/membership/evm/src/quotient.rs, now v5z.rs). MIT OR
 // Apache-2.0; see AGENTS.md.
 //! π2's verifier as a contract: [`super::verifier::reduce`] recorded on `leanvm_statement`'s symbol, compiled to
-//! straight-line EVM code (`leanvm_statement::evm::codegen`, `crates/evm_link`), run on revm with `FIELD_MUL` and
-//! EIP-8141's frame introspection over a frame of PCS claims (`leanvm_statement::evm::machine`).
+//! straight-line EVM code (`leanvm_statement::evm::codegen`, `crates/evm_link`): the PIOP contract of a leanPCS proof
+//! frame (`docs/night/eipfaithful.md` §7), run on revm with `FIELD_MUL` in EIP-8141's pure context, as the mock
+//! `LEANPCS_VERIFIER` runs it (`leanvm_statement::evm::machine`).
 //!
 //! **Calldata** (no selector: the verifier is the only entry; π2v10, `docs/night/eipfaithful.md`): what the EIP
 //! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (66 bytes:

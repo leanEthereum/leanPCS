@@ -3,7 +3,7 @@
 // branch PCS-openings-aggregation, commit 651453c6), without its hiding; the transforms are crates/membership/quotient's
 // (`ntt`, AVX-512), the commitments and openings the EIP draft's PCS claims (`crates/pcs_claim`, leanPCS's by
 // leanVM's `lean_pcs_prover`). MIT OR Apache-2.0; see AGENTS.md.
-//! π2's prover (`PI2.md` §3; the linear copy argument with virtual pushes: `docs/night/rlcvp.md`), for any
+//! π2's prover (`PI2.md`, "π2v10"; the linear copy argument with virtual pushes: `docs/night/rlcvp.md`), for any
 //! [`Circuit`]:
 //!
 //! 1. `w`'s novel coefficients (one transform on `V_m`), then its `B` coefficients (subset sums): the table `W`,
