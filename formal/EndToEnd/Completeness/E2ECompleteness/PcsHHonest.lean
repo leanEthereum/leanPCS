@@ -348,7 +348,9 @@ theorem valuesAt_fst_gen :
       Vector.ofFn (P.rowValues (_root_.Kc3.Params.opened (gH w coins) t) t) := by
   have hfun : (fun j : Fin 4 => (Novel.nov 0 22 (fun i => ofK ((witnessParts (membership logRows) (cellsOf w)
       coins).2.getD (j + 4 * i) 0))).eval (sq^[2] t)) = _root_.Kc3.Params.opened (gH w coins) t :=
-    (funext fun j => (opened_eq w coins t j).symm)
+    by
+      funext j
+      exact (opened_eq w coins t j).symm
   rw [valuesAt_fst _ _ _ hl_m, P.rowValues_eq, hM.theta, hfun]
 
 theorem valuesAt_snd_gen : (valuesAt (membership logRows) (cellsOf w) coins t).2 = P.sigmaPoly.eval t := by

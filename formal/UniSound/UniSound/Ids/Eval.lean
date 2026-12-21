@@ -112,7 +112,7 @@ theorem formP_evalE (f : Form) (cols : ℕ → Polynomial E) (t : E) :
   | cons mc f ih =>
     unfold formP formE at *
     rw [List.map_cons, List.sum_cons, Polynomial.eval_add, ih, List.map_cons, List.sum_cons]
-    congr 1
+    refine congrArg₂ (· + ·) ?_ rfl
     rcases mc with ⟨m, cf⟩
     rcases m with _ | ⟨i, _ | ⟨j, _ | ⟨_, _⟩⟩⟩ <;> simp [monoE, mul_assoc]
 
