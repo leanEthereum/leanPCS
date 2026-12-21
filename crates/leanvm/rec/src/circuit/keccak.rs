@@ -68,7 +68,9 @@ impl Constants {
     /// A row of the `one` region, its every slot made.
     fn one_row(&mut self, b: &mut Builder) {
         let w = b.width();
-        let region = *self.one.get_or_insert_with(|| b.region("one", (0..w).map(|_| one()).collect()));
+        let region = *self
+            .one
+            .get_or_insert_with(|| b.region("one", (0..w).map(|_| one()).collect()));
         let row = b.row(region);
         self.one_rows += 1;
         let made: Vec<Value> = (0..w).map(|role| b.produce(row, role)).collect();
@@ -77,7 +79,7 @@ impl Constants {
 
     /// At least `n` ones made and not handed out: a permutation's are made before its rows, which are consecutive
     /// (`Sponge::absorb`).
-    pub fn reserve_ones(&mut self, b: &mut Builder, n: usize) {
+    fn reserve_ones(&mut self, b: &mut Builder, n: usize) {
         while self.ones.len() < n {
             self.one_row(b);
         }
@@ -94,7 +96,11 @@ impl Constants {
 
     /// A new value of word `k`, a zero or a one (no setup constant `κ`: a wider word packs from ones, `compile`).
     pub fn fresh(&mut self, b: &mut Builder, k: K) -> Value {
-        assert!(k == K(0) || k == K(1), "a fresh constant is 0 or 1 (π2v8: no setup constant κ), not {}", k.0);
+        assert!(
+            k == K(0) || k == K(1),
+            "a fresh constant is 0 or 1 (no setup constant κ), not {}",
+            k.0
+        );
         self.made += 1;
         if k == K(1) {
             if self.ones.is_empty() {
@@ -332,7 +338,11 @@ impl Sponge {
                 }
                 Some(state) => {
                     for (i, slot) in input.iter_mut().enumerate() {
-                        let bit = if i < RATE_BITS { bit_of(block * RATE_BITS + i) } else { Bit::Zero };
+                        let bit = if i < RATE_BITS {
+                            bit_of(block * RATE_BITS + i)
+                        } else {
+                            Bit::Zero
+                        };
                         *slot = Bit::V(match bit {
                             Bit::V(v) => self.xor(b, state[i], v),
                             Bit::Zero => state[i],
@@ -346,7 +356,8 @@ impl Sponge {
             }
             // The ones the permutation takes (ι's, the input's), made before its rows, which are consecutive.
             let iota = super::keccak8::iota_ones();
-            self.constants.reserve_ones(b, iota + input.iter().filter(|&&x| x == Bit::One).count());
+            self.constants
+                .reserve_ones(b, iota + input.iter().filter(|&&x| x == Bit::One).count());
             let first_row = b.rows() as u32;
             // A later block reads the whole state; the last, the lanes asked for.
             let read = if block + 1 == end { lanes } else { 25 };

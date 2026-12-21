@@ -48,7 +48,6 @@ pub fn evaluate(graph: &Graph, seed: [u8; 32], public: &[u8; 32], stream: &[u8])
         let value = match *node {
             Node::Const([c0, c1, c2]) => Value::E(E::new(c0, c1, c2)),
             Node::Statement(k) => Value::E(E::new(be(&public[8 * k as usize..8 * k as usize + 8]), 0, 0)),
-            Node::Frame(..) => unreachable!("π1's graph reads no frame"),
             Node::Input { offset, len } => {
                 let bytes = &stream[offset as usize..offset as usize + len as usize];
                 Value::E(match len {
@@ -65,7 +64,9 @@ pub fn evaluate(graph: &Graph, seed: [u8; 32], public: &[u8; 32], stream: &[u8])
                 Value::State(keccak256(&input))
             }
             Node::Low(h) => Value::E(challenge_of(&values[h as usize].state())),
-            Node::Narrow(h) => Value::E(leanvm_statement::transcript::narrow(challenge_of(&values[h as usize].state()))),
+            Node::Narrow(h) => Value::E(leanvm_statement::transcript::narrow(challenge_of(
+                &values[h as usize].state(),
+            ))),
             // A wide draw's challenge `k`: the hash `h`'s sponge rate, recomputed from its input.
             Node::Wide(h, k) => {
                 let Node::Hash(s, from, to) = graph.nodes[h as usize] else {
@@ -99,7 +100,6 @@ pub fn call_inputs(recorded: &Recorded, values: &[Value], stream: &[u8]) -> Vec<
                     Word::Const(bytes) => *bytes,
                     // A root's word as `CALLDATALOAD` reads it (zeros past the stream's end).
                     Word::Stream(at) => std::array::from_fn(|i| stream.get(at + i).copied().unwrap_or(0)),
-                    Word::Stored(_) => panic!("no stored words: the setup roots are code constants"),
                 })
                 .collect();
             crate::pi2::contract::claim_of_words(&words).encode()

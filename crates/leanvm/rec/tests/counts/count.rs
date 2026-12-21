@@ -7,10 +7,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use leanvm_rec::circuit::compile::live;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::{Graph, Node, Sym, record};
 use leanvm_statement::ring_tower;
-use leanvm_rec::circuit::compile::live;
 use leanvm_univariate::contract::{Recorded, calls};
 
 /// The operations of a graph, by kind.
@@ -193,7 +193,7 @@ pub fn count(recorded: &Recorded) -> Counts {
         }
         match *node {
             Node::Const(_) => c.consts += 1,
-            Node::Statement(_) | Node::Frame(..) => c.statement += 1,
+            Node::Statement(_) => c.statement += 1,
             Node::Input { offset, len } => {
                 match len {
                     24 => c.scalars += 1,

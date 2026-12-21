@@ -353,7 +353,7 @@ fn chi(a: [usize; 5], d: [usize; 5], x: usize, rc: bool) -> Formula {
 }
 
 /// The row types of D16v (SPEC-REC.md §2.4.1, §2.4.3, §2.4.4) and the sinks of §2.4.6, 16 cells a row.
-pub fn d16v_types() -> Vec<RowType> {
+fn d16v_types() -> Vec<RowType> {
     let a = [0, 1, 2, 3, 4];
     let d = [5, 6, 7, 8, 9];
     let mut types = vec![];

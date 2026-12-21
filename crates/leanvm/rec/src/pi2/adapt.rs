@@ -3,10 +3,10 @@
 //! [`Circuit`], and its public inputs as the stream's public data.
 //!
 //! - Every (block, role) pair whose formula is not a forward is a [`Pair`]; a `Port` pair is marked pull-less
-//!   (its positions are the holes, to which nothing pushes: π2v7's linear copy argument forces their values to zero,
+//!   (its positions are the holes, to which nothing pushes: the linear copy argument forces their values to zero,
 //!   `docs/night/rlcvp.md` §1; [`adapt`] checks that no formula reads a hole).
-//! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as calldata and the
-//!   frame of PCS claims carry it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is
+//! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as the proof frame
+//!   carries it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is
 //!   the element itself; four limbs (the statement) as `(L_0 + Y L_1) + γ (L_2 + Y L_3)`, its two 16-byte halves; five
 //!   limbs (a root, a claim's hash) as `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`: a root's bytes `16..40`
 //!   as a scalar plus `γ` times its bytes `0..16` (`spec::root_limbs`), a hash's five 8-byte words. Each binds the
@@ -33,7 +33,13 @@ pub fn port_formula(limbs: &[u8]) -> Formula {
         3 => vec![Coeff::ONE, y, Coeff::e(F192::Y * F192::Y)],
         4 => vec![Coeff::ONE, y, Coeff::gamma(1), Coeff { gamma: 1, ..y }],
         // A root, a frame payload: `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`.
-        5 => vec![Coeff::ONE, y, Coeff::e(F192::Y * F192::Y), Coeff::gamma(1), Coeff { gamma: 1, ..y }],
+        5 => vec![
+            Coeff::ONE,
+            y,
+            Coeff::e(F192::Y * F192::Y),
+            Coeff::gamma(1),
+            Coeff { gamma: 1, ..y },
+        ],
         n => panic!("a port of {n} limbs"),
     };
     Formula::linear(Lin {
@@ -58,7 +64,7 @@ fn expr(poly: &spec::Poly) -> Formula {
 }
 
 /// How many roots and elements the public inputs hold: one past the largest index the ports and the calls name.
-pub fn public_counts(c: &spec::Circuit) -> (usize, usize) {
+fn public_counts(c: &spec::Circuit) -> (usize, usize) {
     let (mut roots, mut elements) = (0, 0);
     let mut see = |root: Option<u32>, element: Option<u32>| {
         if let Some(i) = root {
@@ -92,7 +98,7 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
     let (n, width) = (c.n(), c.width());
     let mut formulas: Vec<Formula> = vec![];
     let mut pairs = vec![];
-    for (r, region) in c.regions.iter().enumerate() {
+    for region in &c.regions {
         let holes: Vec<usize> = (0..width)
             .filter(|&k| matches!(region.roles[k], spec::Formula::Port(_)))
             .collect();
@@ -101,7 +107,6 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
                 panic!("region {}: role {k} reads the hole {h}", region.name);
             }
         }
-        let _ = r;
     }
     let id = |f: Formula, formulas: &mut Vec<Formula>| match formulas.iter().position(|g| *g == f) {
         Some(i) => i,
@@ -128,10 +133,21 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
         }
     }
     let (roots, elements) = public_counts(c);
-    let element_read = |e: usize| if c.narrow.contains(&(e as u32)) { Read::Narrow } else { Read::Scalar };
+    let element_read = |e: usize| {
+        if c.narrow.contains(&(e as u32)) {
+            Read::Narrow
+        } else {
+            Read::Scalar
+        }
+    };
     // The hashed claims' hashes (in order), then the stream's roots and elements.
     let hashes = c.hashed.len();
-    let reads = [vec![Read::Hash; hashes], vec![Read::Root; roots], (0..elements).map(element_read).collect()].concat();
+    let reads = [
+        vec![Read::Hash; hashes],
+        vec![Read::Root; roots],
+        (0..elements).map(element_read).collect(),
+    ]
+    .concat();
     let words = leanvm_statement::transcript::PAYLOAD_WORDS;
     let root_at = |i: u32| (4 + words * hashes + 2 * i as usize) as u16;
     let element_at = |i: u32| (4 + words * hashes + 2 * roots + i as usize) as u16;
