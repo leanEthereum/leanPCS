@@ -27,4 +27,3 @@ rand.workspace = true
 pcs.workspace = true
 fiat_shamir_prover.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
-leanvm_statement.workspace = true

@@ -21,7 +21,7 @@ use evm_link::LeanClaim as Fields;
 use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
 pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
 use leanvm_statement::evm::deploy::{phases, sample_tx_gas};
-use leanvm_statement::evm::machine::{FrameTxGas, PcsFrame, call, element_word};
+use leanvm_statement::evm::machine::{FrameTxGas, call, element_word};
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{Checks, KeccakChannel, ROOT_BYTES, keccak_seed, statement_words};
@@ -194,7 +194,6 @@ fn claims_with<T: Copy, W>(
                 ood,
                 point,
                 value: scalar(opening.value),
-                frame: 0,
             }
         })
         .collect()
@@ -234,9 +233,7 @@ pub fn calldata(public_words: &[u8; 32], stream: &[u8]) -> Vec<u8> {
 /// The statement a verifying contract's `code` returns on `data` (`pcs_statement` of its three claims), or `None` if it
 /// reverts.
 pub fn statement_of(code: &[u8], data: &[u8]) -> Option<[u8; 40]> {
-    call(code, &[], data, &PcsFrame::default())
-        .output
-        .and_then(|o| o.try_into().ok())
+    call(code, &[], data).output.and_then(|o| o.try_into().ok())
 }
 
 /// The Rust verifier on the same calldata, for a contract that binds `setup` in its IV: the claims, and the values it
@@ -288,12 +285,7 @@ impl GasReport {
     /// per-frame costs) of this calldata and execution; with `claims`, one more 41-byte frame for the statement and the
     /// flat PCS gas ([`sample_tx_gas`]'s estimate).
     pub fn transaction(&self, claims: bool) -> FrameTxGas {
-        sample_tx_gas(
-            self.calldata_bytes,
-            self.calldata_zero_bytes,
-            self.execution,
-            usize::from(claims),
-        )
+        sample_tx_gas(self.calldata_bytes, self.calldata_zero_bytes, self.execution, claims)
     }
 }
 
@@ -308,7 +300,7 @@ pub fn measure(shape: &Shape, iv: &[u8; 32], variant: Variant) -> GasReport {
     let claims = recorded.reduced.openings.len();
     let calls_count = all_calls.len();
     // The measuring build never reverts.
-    let outcome = call(&contract.code, &[], &data, &PcsFrame::default());
+    let outcome = call(&contract.code, &[], &data);
     assert_eq!(
         outcome.output.as_ref().map(Vec::len),
         Some(40),
@@ -403,12 +395,7 @@ pub fn parity_with(
         .flat_map(Fields::words)
         .collect();
     expected.extend(zero.iter().chain(&nonzero).map(|&x| element_word(x)));
-    let outcome = call(
-        &contract.code,
-        &[],
-        &calldata(public_words, stream),
-        &PcsFrame::default(),
-    );
+    let outcome = call(&contract.code, &[], &calldata(public_words, stream));
     let output = outcome.output.expect("the measuring build does not revert");
     assert_eq!(output.len(), 32 * expected.len(), "words returned");
     for (k, (got, want)) in output.chunks(32).zip(&expected).enumerate() {

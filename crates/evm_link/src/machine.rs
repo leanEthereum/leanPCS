@@ -1,26 +1,11 @@
 // Part of this repository; merged from crates/membership/evm/src/machine.rs (adapted from leanVM
 // (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6: revm with `FIELD_MUL`)
-// and crates/leanvm/statement/src/evm/machine.rs (adapted from it): EIP-8141's frame introspection over a frame of PCS
-// claims, a `Chain` that deploys or installs contracts and keeps their storage across transactions, every
-// instruction's gas, and the EIP draft's `LEANPCS_VERIFIER` in EIP-8141's pure context. MIT OR Apache-2.0; see
-// AGENTS.md.
-//! The EVM the contracts run on in tests: revm with `FIELD_MUL`, EIP-8141's frame introspection, the EIP draft's
-//! `LEANPCS_VERIFIER` ([`Chain::leanpcs_verifier`]: a leanPCS proof frame's PIOP contract run in EIP-8141's pure
-//! context), and per-instruction gas.
-//!
-//! # Frames of PCS claims
-//!
-//! A contract may instead check that its transaction declares its claims in frames of PCS claims
-//! (`docs/night/listhash.md`): EIP-8288 dependency verification frames, each of `data` `PCS_SCHEME` then one payload,
-//! `K320` of its list of claims, their encodings concatenated ([`crate::wire`]), which the block's aggregated proof
-//! proves. The contract finds them with EIP-8141's introspection: `FRAMEPARAM` (`0xb3`, 2 gas; the mode and the
-//! length of `data`) and `FRAMEDATALOAD` (`0xb1`, 3 gas). [`PcsFrame`] is a transaction's frames of PCS claims,
-//! standing for a block that proves their claims. A transaction with PCS claims pays a flat [`PCS_GAS`], however
-//! many claims and frames; under EIP-8141 a frame transaction pays the larger of its standard gas (16 a nonzero byte
-//! and 4 a zero byte of its frames' data, plus execution) and its floor (64 a byte, EIP-7976), the EIP draft adding
-//! `PCS_GAS` to both ([`frame_tx_gas`]).
-
-use std::cell::RefCell;
+// and crates/leanvm/statement/src/evm/machine.rs (adapted from it): a `Chain` that deploys or installs contracts and
+// keeps their storage across transactions, every instruction's gas, and the EIP draft's `LEANPCS_VERIFIER` in
+// EIP-8141's pure context. MIT OR Apache-2.0; see AGENTS.md.
+//! The EVM the contracts run on in tests: revm with `FIELD_MUL`, the EIP draft's `LEANPCS_VERIFIER`
+//! ([`Chain::leanpcs_verifier`]: a leanPCS proof frame's PIOP contract run in EIP-8141's pure context), and
+//! per-instruction gas.
 
 use primitives::field::F192;
 use revm::bytecode::Bytecode;
@@ -29,26 +14,19 @@ use revm::context::{Context, TxEnv};
 use revm::database::{CacheDB, EmptyDB};
 use revm::handler::{MainBuilder, MainContext};
 use revm::inspector::{InspectCommitEvm, Inspector};
-use revm::interpreter::interpreter_types::{InputsTr, InterpreterTypes, Jumps, MemoryTr, StackTr};
+use revm::interpreter::interpreter_types::{InputsTr, InterpreterTypes, Jumps, StackTr};
 use revm::interpreter::{CallInputs, CallOutcome, InstructionContext, InstructionResult, Interpreter, gas};
 use revm::primitives::hardfork::SpecId;
-use revm::primitives::{Address, Bytes, TxKind, U256, keccak256};
+use revm::primitives::{Address, Bytes, TxKind, U256};
 use revm::state::AccountInfo;
 
 use crate::frame::{COLD_ACCOUNT_ACCESS, STATEMENT_BYTES, proof_start};
-use crate::op::{
-    DEP_VERIFY_FRAME_MODE, FIELD_MUL, FRAMEDATALOAD, FRAMEPARAM, FRAMEPARAM_LEN, FRAMEPARAM_MODE, KECCAK256, PCS_SCHEME,
-};
+use crate::op::FIELD_MUL;
 
 pub use crate::frame::{FrameTxGas, PCS_GAS};
 
-/// The gas of `FIELD_MUL` (the EIP draft's `MULFIELD`), of EIP-8141's `FRAMEDATALOAD` and `FRAMEPARAM`.
+/// The gas of `FIELD_MUL` (the EIP draft's `MULFIELD`).
 pub const FIELD_MUL_GAS: u64 = 10;
-const FRAMEDATALOAD_GAS: u64 = 3;
-const FRAMEPARAM_GAS: u64 = 2;
-
-/// The index of the transaction's frame of PCS claims the contracts' calldata names: the first frame.
-pub const PCS_FRAME: u8 = 0;
 
 /// Where [`call`] installs a contract.
 pub const VERIFIER: Address = Address::with_last_byte(0xc0);
@@ -73,108 +51,9 @@ fn field_mul<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'_, H, 
     *b = U256::from_limbs([product.c0, product.c1, product.c2, 0]);
 }
 
-/// A frame as EIP-8141's introspection shows it: its mode and its `data`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Frame {
-    pub mode: u8,
-    pub data: Vec<u8>,
-}
-
-/// A frame payload: `K320(list) = keccak256(list || 0x00) || keccak256(list || 0x01)[0..8]`, 40 bytes, of a list of
-/// claims (their encodings concatenated).
-pub fn k320(list: &[u8]) -> Vec<u8> {
-    let h = |b: u8| keccak256([list, &[b]].concat()).0;
-    [&h(0)[..], &h(1)[..8]].concat()
-}
-
-/// A transaction's frames of PCS claims, standing for a block that proves their claims: each frame's `data` is its
-/// scheme then [`k320`] of its list of claims (encoded PCS claims, [`crate::wire`], concatenated), or its scheme alone
-/// for an empty list. They are the transaction's first frames ([`PCS_FRAME`] the first) unless [`PcsFrame::before`]
-/// puts frames before them; [`PcsFrame::mode`] and [`PcsFrame::scheme`] make them another kind of frame, for tests.
-/// The default: none.
-#[derive(Clone, Debug)]
-pub struct PcsFrame {
-    /// Each frame's list of claims, in order.
-    lists: Vec<Vec<Vec<u8>>>,
-    /// The transaction's frames before them.
-    pub before: Vec<Frame>,
-    /// Their mode, `DEP_VERIFY_FRAME_MODE`.
-    pub mode: u8,
-    /// Their first byte, `PCS_SCHEME`.
-    pub scheme: u8,
-}
-
-impl Default for PcsFrame {
-    fn default() -> Self {
-        Self {
-            lists: Vec::new(),
-            before: Vec::new(),
-            mode: DEP_VERIFY_FRAME_MODE,
-            scheme: PCS_SCHEME,
-        }
-    }
-}
-
-impl PcsFrame {
-    /// One frame declaring the list of these claims (encoded), in order.
-    pub fn k320(claims: impl IntoIterator<Item = Vec<u8>>) -> Self {
-        Self {
-            lists: vec![claims.into_iter().collect()],
-            ..Self::default()
-        }
-    }
-
-    /// Frames declaring these lists of claims (encoded), in order, a frame a list.
-    pub fn lists(lists: impl IntoIterator<Item = Vec<Vec<u8>>>) -> Self {
-        Self {
-            lists: lists.into_iter().collect(),
-            ..Self::default()
-        }
-    }
-
-    /// Frame `k`'s `data`: its scheme, then `K320` of its list (nothing for an empty list).
-    fn frame_data(&self, k: usize) -> Vec<u8> {
-        let list = &self.lists[k];
-        let mut data = vec![self.scheme];
-        if !list.is_empty() {
-            data.extend(k320(&list.concat()));
-        }
-        data
-    }
-
-    /// The frames' `data`, concatenated: what the transaction's frames of PCS claims take of it (`1 + 40` bytes a
-    /// frame).
-    pub fn data(&self) -> Vec<u8> {
-        (0..self.lists.len()).flat_map(|k| self.frame_data(k)).collect()
-    }
-
-    /// The transaction's frames: those before them, then them.
-    fn frames(&self) -> Vec<Frame> {
-        let mut frames = self.before.clone();
-        frames.extend((0..self.lists.len()).map(|k| Frame {
-            mode: self.mode,
-            data: self.frame_data(k),
-        }));
-        frames
-    }
-}
-
 /// Bytes at the standard rate: 16 gas a nonzero byte, 4 a zero byte.
 fn calldata_gas(data: &[u8]) -> u64 {
     data.iter().map(|&byte| if byte == 0 { 4 } else { 16 }).sum()
-}
-
-/// [`FrameTxGas`] of a verifying call: `calldata`, its `execution`, and its frames of PCS claims
-/// ([`PcsFrame::data`], and whether it has claims, which adds [`PCS_GAS`]; an empty `pcs_data` and `false` for none).
-pub fn frame_tx_gas(calldata: &[u8], execution: u64, pcs_data: &[u8], has_claims: bool) -> FrameTxGas {
-    let pcs = if has_claims { PCS_GAS } else { 0 };
-    let standard = calldata_gas(calldata) + calldata_gas(pcs_data) + execution + pcs;
-    let floor = 64 * (calldata.len() + pcs_data.len()) as u64 + pcs;
-    FrameTxGas {
-        standard,
-        floor,
-        total: standard.max(floor),
-    }
 }
 
 /// A legacy transaction's gas (a deployment): its base cost, then the larger of its calldata at
@@ -220,113 +99,6 @@ const PURE_HALTS: &[u8] = &[
 /// An instruction that halts exceptionally.
 fn halt<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'_, H, W>) {
     context.interpreter.halt(InstructionResult::InvalidFEOpcode);
-}
-
-/// The running transaction's frames, and what its contract hashed and checked.
-#[derive(Default)]
-struct Running {
-    frames: Vec<Frame>,
-    /// The bytes the last `KECCAK256` hashed.
-    last: Vec<u8>,
-    /// Before each read of a payload, what the last `KECCAK256` hashed, split into its claims: the claims the contract
-    /// checked.
-    checked: Vec<Vec<u8>>,
-}
-
-thread_local! {
-    static RUNNING: RefCell<Running> = RefCell::default();
-}
-
-/// `FRAMEPARAM`: the mode (`0x02`) or the length of `data` (`0x04`) of a frame of the transaction; another parameter,
-/// or a frame it does not have, halts.
-fn frame_param<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'_, H, W>) {
-    gas!(context.interpreter, FRAMEPARAM_GAS);
-    let Some(([index], param)) = context.interpreter.stack.popn_top() else {
-        context.interpreter.halt(InstructionResult::StackUnderflow);
-        return;
-    };
-    let value = RUNNING.with_borrow(|running| {
-        let frame = running.frames.get(usize::try_from(index).ok()?)?;
-        match u8::try_from(*param).ok()? {
-            FRAMEPARAM_MODE => Some(U256::from(frame.mode)),
-            FRAMEPARAM_LEN => Some(U256::from(frame.data.len())),
-            _ => None,
-        }
-    });
-    match value {
-        Some(value) => *param = value,
-        None => context.interpreter.halt(InstructionResult::InvalidFEOpcode),
-    }
-}
-
-/// `FRAMEDATALOAD`: the word of a frame's `data` at an offset, zero past its end, as `CALLDATALOAD`; a frame the
-/// transaction does not have halts. A read of a payload's first word (a frame's `data` from its second byte) keeps what
-/// the last `KECCAK256` hashed, split into its claims, as the claims checked.
-fn frame_data_load<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'_, H, W>) {
-    gas!(context.interpreter, FRAMEDATALOAD_GAS);
-    let Some(([offset], index)) = context.interpreter.stack.popn_top() else {
-        context.interpreter.halt(InstructionResult::StackUnderflow);
-        return;
-    };
-    let offset = usize::try_from(offset).unwrap_or(usize::MAX);
-    let word = RUNNING.with_borrow_mut(|running| {
-        let frame = usize::try_from(*index).ok()?;
-        let data = &running.frames.get(frame)?.data;
-        let mut word = [0u8; 32];
-        if offset < data.len() {
-            let n = 32.min(data.len() - offset);
-            word[..n].copy_from_slice(&data[offset..offset + n]);
-        }
-        // A list checked at its payload's first word; its last hash was of the list and its suffix.
-        if offset == crate::wire::PAYLOAD_AT {
-            let mut last = running.last.clone();
-            last.pop();
-            match crate::wire::split_claims(&last) {
-                Some(claims) => running.checked.extend(claims.into_iter().map(<[u8]>::to_vec)),
-                None => running.checked.push(last),
-            }
-        }
-        Some(U256::from_be_bytes(word))
-    });
-    match word {
-        Some(word) => *index = word,
-        None => context.interpreter.halt(InstructionResult::InvalidFEOpcode),
-    }
-}
-
-/// `KECCAK256`, as revm's, keeping the bytes it hashed.
-fn keccak256_keeping<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'_, H, W>) {
-    let Some([offset, len]) = context.interpreter.stack.popn() else {
-        context.interpreter.halt(InstructionResult::StackUnderflow);
-        return;
-    };
-    let Ok(len) = usize::try_from(len) else {
-        context.interpreter.halt(InstructionResult::InvalidOperandOOG);
-        return;
-    };
-    match gas::keccak256_cost(len) {
-        Some(cost) if context.interpreter.gas.record_cost(cost) => {}
-        _ => {
-            context.interpreter.halt(InstructionResult::OutOfGas);
-            return;
-        }
-    }
-    let bytes = if len == 0 {
-        Vec::new()
-    } else {
-        let Ok(from) = usize::try_from(offset) else {
-            context.interpreter.halt(InstructionResult::InvalidOperandOOG);
-            return;
-        };
-        if !context.interpreter.resize_memory(from, len) {
-            context.interpreter.halt(InstructionResult::MemoryOOG);
-            return;
-        }
-        context.interpreter.memory.slice_len(from, len).to_vec()
-    };
-    let hash = keccak256(&bytes);
-    RUNNING.with_borrow_mut(|running| running.last = bytes);
-    let _ = context.interpreter.stack.push(U256::from_be_bytes(hash.0));
 }
 
 /// A call frame being run: whose code, and its last instruction started (its pc and the gas left then).
@@ -442,33 +214,22 @@ impl<CTX, INTR: InterpreterTypes> Inspector<CTX, INTR> for GasByPc {
 pub struct Outcome {
     /// What it returned (a creation: the code it deployed), or `None` if it reverted or halted.
     pub output: Option<Vec<u8>>,
-    /// The gas of its execution: the transaction's without its base cost, its calldata, its frames' `data` and its
-    /// claims' intrinsic gas ([`PCS_GAS`]). A creation's includes its 32,000, its init code's 2 a word and its
-    /// code's deposit, 200 a byte.
+    /// The gas of its execution: the transaction's without its base cost and its calldata. A creation's includes its
+    /// 32,000, its init code's 2 a word and its code's deposit, 200 a byte.
     pub execution: u64,
     /// Each instruction's gas, by program counter, of the code called.
     pub gas_by_pc: Vec<u64>,
-    /// The claims it checked against its frames of PCS claims, in order: what it hashed before each payload read, split
-    /// into its claims.
-    pub claims: Vec<Vec<u8>>,
 }
 
-impl Outcome {
-    /// Whether it returned the word 1: a verifying contract's acceptance (`abi.encode(true)`).
-    pub fn attests(&self) -> bool {
-        self.output.as_deref() == Some(&crate::op::word([1, 0, 0])[..])
-    }
-}
-
-/// Call `code`, installed at [`VERIFIER`] with storage `storage` (slot, word), with `calldata`, from [`CALLER`], in a
-/// transaction whose frame of PCS claims is `pcs`; the transaction starts cold (EIP-2929).
-pub fn call(code: &[u8], storage: &[(u8, [u8; 32])], calldata: &[u8], pcs: &PcsFrame) -> Outcome {
+/// Call `code`, installed at [`VERIFIER`] with storage `storage` (slot, word), with `calldata`, from [`CALLER`]; the
+/// transaction starts cold (EIP-2929).
+pub fn call(code: &[u8], storage: &[(u8, [u8; 32])], calldata: &[u8]) -> Outcome {
     let mut chain = Chain::default();
     chain.install(VERIFIER, code);
     for &(slot, word) in storage {
         chain.store(VERIFIER, slot, word);
     }
-    chain.call(VERIFIER, calldata, pcs)
+    chain.call(VERIFIER, calldata)
 }
 
 /// The accounts transactions run on, kept across them.
@@ -501,28 +262,19 @@ impl Chain {
     /// Deploy `init_code` by a transaction from [`DEPLOYER`] (EIP-170's and EIP-3860's limits enforced): the address,
     /// unless the creation failed, and the transaction's outcome.
     pub fn deploy(&mut self, init_code: &[u8]) -> (Option<Address>, Outcome) {
-        let (outcome, created) = self.run(DEPLOYER, TxKind::Create, init_code, U256::ZERO, &PcsFrame::default());
+        let (outcome, created) = self.run(DEPLOYER, TxKind::Create, init_code, U256::ZERO);
         (created, outcome)
     }
 
-    /// Send `calldata` from [`CALLER`] to `to`, with no value, in a transaction whose frames of PCS claims are `pcs`,
-    /// leaving the chain as it was.
-    pub fn call(&self, to: Address, calldata: &[u8], pcs: &PcsFrame) -> Outcome {
-        self.clone().run(CALLER, TxKind::Call(to), calldata, U256::ZERO, pcs).0
+    /// Send `calldata` from [`CALLER`] to `to`, with no value, leaving the chain as it was.
+    pub fn call(&self, to: Address, calldata: &[u8]) -> Outcome {
+        self.clone().run(CALLER, TxKind::Call(to), calldata, U256::ZERO).0
     }
 
-    /// Run a transaction from `from`, sending `value` wei, whose frame of PCS claims is `pcs`, and keep what it
-    /// changes; and the address of the contract it created, if any. Each transaction starts cold (EIP-2929): its
-    /// first `SLOAD` of a slot costs 2,100.
-    pub fn run(
-        &mut self,
-        from: Address,
-        to: TxKind,
-        data: &[u8],
-        value: U256,
-        pcs: &PcsFrame,
-    ) -> (Outcome, Option<Address>) {
-        self.execute(from, to, data, value, pcs, None)
+    /// Run a transaction from `from`, sending `value` wei, and keep what it changes; and the address of the contract
+    /// it created, if any. Each transaction starts cold (EIP-2929): its first `SLOAD` of a slot costs 2,100.
+    pub fn run(&mut self, from: Address, to: TxKind, data: &[u8], value: U256) -> (Outcome, Option<Address>) {
+        self.execute(from, to, data, value, None)
     }
 
     /// EIP-8141's pure context (its "Pure Context"): run `piop`'s code on `input` with exactly `gas`, the
@@ -531,14 +283,7 @@ impl Chain {
     /// precompile: no PIOP here calls one). The outcome's `execution` is the code's gas, without a call's.
     pub fn execute_pure(&self, piop: Address, input: &[u8], gas: u64) -> Outcome {
         self.clone()
-            .execute(
-                CALLER,
-                TxKind::Call(piop),
-                input,
-                U256::ZERO,
-                &PcsFrame::default(),
-                Some(gas),
-            )
+            .execute(CALLER, TxKind::Call(piop), input, U256::ZERO, Some(gas))
             .0
     }
 
@@ -583,7 +328,6 @@ impl Chain {
         to: TxKind,
         data: &[u8],
         value: U256,
-        pcs: &PcsFrame,
         pure: Option<u64>,
     ) -> (Outcome, Option<Address>) {
         // Senders have funds for the value; gas is free.
@@ -614,10 +358,6 @@ impl Chain {
             .gas_limit(pure.map_or(100_000_000, |gas| 21_000 + calldata_gas(data) + gas))
             .build()
             .expect("a transaction");
-        RUNNING.set(Running {
-            frames: pcs.frames(),
-            ..Running::default()
-        });
         // Cancun has no calldata floor, so the gas it reports separates into calldata and execution.
         let mut evm = Context::mainnet()
             .with_db(&mut self.db)
@@ -625,9 +365,6 @@ impl Chain {
             .modify_block_chained(|block| block.gas_limit = u64::MAX)
             .build_mainnet_with_inspector(inspector);
         evm.instruction.insert_instruction(FIELD_MUL, field_mul);
-        evm.instruction.insert_instruction(FRAMEPARAM, frame_param);
-        evm.instruction.insert_instruction(FRAMEDATALOAD, frame_data_load);
-        evm.instruction.insert_instruction(KECCAK256, keccak256_keeping);
         if pure.is_some() {
             for &op in PURE_HALTS {
                 evm.instruction.insert_instruction(op, halt);
@@ -635,7 +372,6 @@ impl Chain {
         }
         let result = evm.inspect_tx_commit(tx).expect("a valid transaction");
         let mut inspector = std::mem::take(&mut evm.inspector);
-        let claims = RUNNING.take().checked;
         while !inspector.frames.is_empty() {
             inspector.finish();
         }
@@ -664,43 +400,7 @@ impl Chain {
             output,
             execution,
             gas_by_pc: gas_by_pc.unwrap_or_default(),
-            claims,
         };
         (outcome, created)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A frame of PCS claims: its scheme byte, then `K320` of its claims concatenated, after the frames before it; a
-    /// second frame after it; the claims split back from a list.
-    #[test]
-    fn frame_data_is_the_lists_payload() {
-        let mut pcs = PcsFrame::lists([vec![vec![1, 2, 3], vec![], vec![4]], vec![vec![5]]]);
-        let data = pcs.frame_data(0);
-        assert_eq!(data.len(), 1 + 40);
-        assert_eq!(data[0], PCS_SCHEME);
-        assert_eq!(&data[1..33], &keccak256([1, 2, 3, 4, 0]).0[..]);
-        assert_eq!(&data[33..41], &keccak256([1, 2, 3, 4, 1]).0[..8]);
-        assert_eq!(&pcs.frame_data(1)[1..33], &keccak256([5, 0]).0[..]);
-        pcs.before.push(Frame { mode: 0, data: vec![7] });
-        let frames = pcs.frames();
-        assert_eq!(frames.len(), 3);
-        assert_eq!(
-            frames[1],
-            Frame {
-                mode: DEP_VERIFY_FRAME_MODE,
-                data
-            }
-        );
-        assert_eq!(PcsFrame::k320([]).frame_data(0), [PCS_SCHEME]);
-        let claim = |n: u8| [&[1, n][..], &vec![n; crate::wire::lean_claim_len(n as usize) - 2]].concat();
-        let list = [claim(3), claim(1), claim(32)].concat();
-        let split = crate::wire::split_claims(&list).expect("a list");
-        assert_eq!(split, [&claim(3)[..], &claim(1)[..], &claim(32)[..]]);
-        assert_eq!(crate::wire::split_claims(&list[..list.len() - 1]), None);
-        assert_eq!(crate::wire::split_claims(&[1, 33]), None);
     }
 }

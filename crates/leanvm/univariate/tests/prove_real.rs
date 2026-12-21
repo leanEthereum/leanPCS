@@ -10,7 +10,7 @@
 //! `WRITE_VECTORS=<dir>` writes the proof's Rust→EVM vector (`tests/vectors/`) to `<dir>/<config>.txt`, or to
 //! `<dir>/<VECTOR_FILE>.txt`.
 
-use leanvm_statement::evm::machine::{PcsFrame, call};
+use leanvm_statement::evm::machine::call;
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_univariate::claims::Commitment;
 use leanvm_univariate::contract::{SetupRoots, calldata, compile_verifier, record_verifier_with};
@@ -248,7 +248,7 @@ fn end_to_end(variant: Variant) {
             let contract = compile_verifier(&recorded, &PROGRAM_IV, false);
             // The contract returns the statement of the claims the openings prove, in order.
             let statement = evm_link::wire::pcs_statement(&inputs);
-            let ok = call(&contract.code, &[], &data, &PcsFrame::default());
+            let ok = call(&contract.code, &[], &data);
             assert_eq!(
                 ok.output.as_deref(),
                 Some(&statement[..]),

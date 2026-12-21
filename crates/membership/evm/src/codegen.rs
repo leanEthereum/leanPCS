@@ -264,12 +264,9 @@ pub fn compile(
     let source = Source {
         dag: &Nodes { graph, name, index },
         entry,
-        entry_other: false,
         entry_tag: UNTAGGED,
         checks: graph.nonzero.iter().map(|&id| (id, Check::Nonzero)).collect(),
         outputs: words,
-        lean_claims: Vec::new(),
-        frames: 0,
         statement: match ending {
             Ending::Return => None,
             Ending::Statement(claims) => Some(StatementSpec {
@@ -279,7 +276,6 @@ pub fn compile(
         },
         outputs_tag: UNTAGGED,
         scratch: SEED_SCRATCH.max(32 * (1 + absorbed.max().unwrap_or(0))),
-        calldata_len,
     };
     let compiled = front::compile(&source);
     let assembled = evm_link::assemble(&compiled.program, &Options::default());

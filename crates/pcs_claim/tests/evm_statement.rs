@@ -6,7 +6,7 @@
 //! pure context's halts, and the block's check of a statement by its claims' openings.
 
 use evm_link::frame::{self, COLD_ACCOUNT_ACCESS, proof_frame, proof_frame_gas};
-use evm_link::machine::{self, Chain, PcsFrame};
+use evm_link::machine::{self, Chain};
 use evm_link::op;
 use evm_link::wire::{claim_hash, statement_of_hashes};
 use evm_link::{Ending, Item, LeanClaimWords, Options, Program, StatementSpec, assemble};
@@ -29,7 +29,7 @@ fn claim(rng: &mut StdRng, n: usize, seed: u8) -> PcsClaim {
 
 /// A contract whose outputs are these claims' words (copied from its code; the even claims' answer as a word
 /// `root[32..40] || ood`), returning the statement of `given` hashes at calldata offset `at`, then of the claims.
-fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>, calldata_len: usize) -> Vec<u8> {
+fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
     let mut data = Vec::new();
     let mut words = Vec::new();
     for (index, c) in claims.iter().enumerate() {
@@ -52,7 +52,6 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>, calldata_len: us
             ood: first + 2,
             point: (first + 3..first + 3 + n).collect(),
             value: first + 3 + n,
-            frame: 0,
         });
     }
     let outputs = data.len() / 32;
@@ -67,7 +66,6 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>, calldata_len: us
         scratch: 0,
         outputs,
         ending: Ending::Statement,
-        calldata_len,
     };
     assemble(&program, &Options::default()).code
 }
@@ -77,21 +75,24 @@ fn the_contracts_statement_is_pcs_statement() {
     let mut rng = StdRng::seed_from_u64(31);
     for ns in [&[1usize][..], &[16], &[24, 26, 28], &[32, 7, 24, 1], &[28; 6]] {
         let claims: Vec<PcsClaim> = ns.iter().enumerate().map(|(k, &n)| claim(&mut rng, n, k as u8)).collect();
-        let code = contract(&claims, None, 0);
-        let output = machine::call(&code, &[], &[], &PcsFrame::default()).output;
+        for c in &claims {
+            assert_eq!(evm_link::wire::lean_claim_len(c.point.len()), c.encode().len());
+        }
+        let code = contract(&claims, None);
+        let output = machine::call(&code, &[], &[]).output;
         assert_eq!(output, Some(pcs_statement(&claims).to_vec()), "{ns:?}");
         // Given hashes first, from calldata.
         let given: Vec<[u8; 40]> = (0..3).map(|k| [k as u8 + 7; 40]).collect();
         let calldata = [&[0xee; 5][..], given.as_flattened()].concat();
-        let code = contract(&claims, Some((5, 3)), calldata.len());
-        let output = machine::call(&code, &[], &calldata, &PcsFrame::default()).output;
+        let code = contract(&claims, Some((5, 3)));
+        let output = machine::call(&code, &[], &calldata).output;
         let hashes: Vec<[u8; 40]> = given.iter().copied().chain(claims.iter().map(PcsClaim::hash)).collect();
         assert_eq!(output, Some(statement_of_hashes(&hashes).to_vec()), "{ns:?}");
     }
     // Given hashes alone.
     let calldata = [9u8; 80];
-    let code = contract(&[], Some((0, 2)), 80);
-    let output = machine::call(&code, &[], &calldata, &PcsFrame::default()).output;
+    let code = contract(&[], Some((0, 2)));
+    let output = machine::call(&code, &[], &calldata).output;
     assert_eq!(output, Some(statement_of_hashes(&[[9; 40], [9; 40]]).to_vec()));
     let c = claim(&mut rng, 3, 1);
     assert_eq!(c.hash(), claim_hash(&c.encode()));

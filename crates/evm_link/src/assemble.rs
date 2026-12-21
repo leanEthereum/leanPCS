@@ -1,15 +1,15 @@
 // Part of this repository; the assembly of a straight-line program (values kept in memory slots reused after their
 // last read, one revert, constants copied from the code) is moved here from crates/membership/evm/src/codegen.rs
 // (adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6) and
-// crates/leanvm_statement/src/evm/codegen.rs, unchanged; new here: the checks of declared PCS claims (a frame's one
-// payload `K320` of its list of claims) and the statement of a PIOP contract. MIT OR Apache-2.0; see AGENTS.md.
+// crates/leanvm_statement/src/evm/codegen.rs, unchanged; new here: the statement of a PIOP contract. MIT OR
+// Apache-2.0; see AGENTS.md.
 //! A program's code, as one contract.
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::op::*;
-use crate::wire::{CLAIM_TAG, H40_BYTES, MAX_PCS_VARIABLES, PAYLOAD_AT, STATEMENT_TAG, VERSION};
+use crate::wire::{CLAIM_TAG, H40_BYTES, MAX_PCS_VARIABLES, STATEMENT_TAG, VERSION};
 use crate::{Assembled, Ending, Item, LeanClaim, LeanClaimWords, Options, Program, StatementSpec, Tag};
 
 /// The memory slot of each node an [`Item::Store`] keeps, by id, and the number of slots: a slot is free again after
@@ -84,8 +84,8 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
     let address = |id: u32| program.scratch + 32 * slot[&id];
     let tags = &options.tags;
 
-    // `other`: the other entry; `fail`: the revert; `data_at`: the constants.
-    let lay = |other: usize, fail: usize, data_at: usize| {
+    // `fail`: the revert; `data_at`: the constants.
+    let lay = |fail: usize, data_at: usize| {
         let mut out = Out::default();
         // A check: jump to the revert if the top of the stack is nonzero, or, measuring, to the next instruction.
         let check = |out: &mut Out, tag: Tag| {
@@ -114,19 +114,12 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
                     ];
                     out.put(&bytes.concat(), tag);
                 }
-                Item::DeclaredLeanClaims(claims) => {
-                    out.put(&declared_claims(claims, &memory), tag);
-                    check(&mut out, tag);
-                }
                 Item::Statement(spec) => out.put(&statement(spec, &memory), tag),
                 Item::FailIf => check(&mut out, tag),
-                Item::OtherIf => out.put(&[&push_fixed(other, w)[..], &[JUMPI]].concat(), tag),
             }
         }
         let ending = match program.ending {
             Ending::Return => [&push_usize(32 * program.outputs)[..], &push_usize(returned), &[RETURN]].concat(),
-            // The word 1, which an account without code does not return.
-            Ending::Attest => [&push_usize(1)[..], &[PUSH0, MSTORE], &push_usize(32), &[PUSH0, RETURN]].concat(),
             Ending::Statement => {
                 let spec = program.items.iter().find_map(|(item, _)| match item {
                     Item::Statement(spec) => Some(spec),
@@ -140,16 +133,8 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
         out
     };
     // Laid out twice: every jump destination is pushed in `w` bytes, so the first pass gives the addresses.
-    let body = lay(0, 0, 0).code.len();
-    let fail = body + options.other.map_or(0, |other| other(0).0.len());
-    let other = if options.other.is_some() { body } else { fail };
-    let Out { mut code, mut tags } = lay(other, fail, fail + REVERT_CODE.len());
-    let mut other_patch = None;
-    if let Some(make) = options.other {
-        let (tail, patch) = make(fail);
-        other_patch = patch.map(|at| code.len() + at);
-        code.extend(tail);
-    }
+    let fail = lay(0, 0).code.len();
+    let Out { mut code, mut tags } = lay(fail, fail + REVERT_CODE.len());
     code.extend(REVERT_CODE);
     if program
         .items
@@ -159,12 +144,10 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
         code.extend_from_slice(&program.data);
     }
     tags.resize(code.len(), options.tags.tail);
-    // The memory the claims' packing takes past the outputs.
+    // The memory the claims' packing takes past the outputs: the claims' buffer, then the statement's (its tag's word,
+    // the hashes, the suffix's word).
     let buffer = (program.items.iter())
         .filter_map(|(item, _)| match item {
-            // The first claim's header word (the list's bytes start at 30), the claims and the suffix byte.
-            Item::DeclaredLeanClaims(claims) => Some(30 + claims.iter().map(LeanClaim::claim_len).sum::<usize>() + 1),
-            // The claims' buffer, then the statement's: its tag's word, the hashes, the suffix's word.
             Item::Statement(spec) => Some(statement_at(spec) + 32 + 40 * spec.len() + 32),
             _ => None,
         })
@@ -174,7 +157,6 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
         code,
         tags,
         memory_words: (memory.pack + buffer).div_ceil(32),
-        other_patch,
     }
 }
 
@@ -183,35 +165,6 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
 fn statement_at(spec: &StatementSpec) -> usize {
     let longest = spec.claims.iter().map(LeanClaim::claim_len).max().unwrap_or(0);
     (30 + longest + 1).div_ceil(32) * 32
-}
-
-/// [`Item::DeclaredLeanClaims`], the frame's index on the stack: the claims' encodings concatenated from `pack + 30`
-/// on, the last claim packed first (a claim's packing writes the 30 bytes before its start, which are the previous
-/// claim's tail, packed after it); then `K320` of the list (the suffix byte after it, two hashes) and the payload's two
-/// words compared. Leaves the difference, zero iff they are equal.
-fn declared_claims(claims: &[LeanClaimWords], memory: &Memory) -> Vec<u8> {
-    assert!(!claims.is_empty(), "a list of claims");
-    let mut bytes = Vec::new();
-    let mut starts = Vec::with_capacity(claims.len());
-    let mut len = 0;
-    for words in claims {
-        starts.push(memory.pack + len);
-        len += words.claim_len();
-    }
-    for (words, &at) in claims.iter().zip(&starts).rev() {
-        bytes.extend(pack_claim(words, at, memory, &[VERSION, words.point.len() as u8]));
-    }
-    let start = memory.pack + 30;
-    bytes.extend(two_hashes(start, start + len, len));
-    // [index, h0, h1]: the payload's second word's top 8 bytes against h1's, then its first against h0.
-    bytes.push(DUP3);
-    bytes.extend(push_usize(PAYLOAD_AT + 32));
-    bytes.extend([FRAMEDATALOAD, XOR]);
-    bytes.extend(push_usize(192));
-    bytes.extend([SHR, SWAP2]);
-    bytes.extend(push_usize(PAYLOAD_AT));
-    bytes.extend([FRAMEDATALOAD, XOR, OR]);
-    bytes
 }
 
 /// [`Item::Statement`]: the statement's tag's word at `sb` (the tag in its low 17 bytes, the hashes from `sb + 32`),

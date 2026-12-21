@@ -117,7 +117,7 @@ fn claims_and_payloads() {
     assert_eq!(&bytes[2..42], &claim.root);
     assert_eq!(bytes[42..66], crate::element_bytes(claim.ood));
     assert_eq!(PcsClaim::decode(&bytes), Some(claim.clone()));
-    assert_eq!(PcsClaim::of_words(&claim.words(3)), claim);
+    assert_eq!(PcsClaim::of_words(&claim.words()), claim);
     assert_eq!(PcsClaim::decode(&bytes[1..]), None);
     let mut other = bytes.clone();
     other[0] = 2;
@@ -325,7 +325,7 @@ fn inconsistent_claims_are_rejected() {
     assert!(!short.is_consistent() && !long.is_consistent() && small.is_consistent());
     let refused = std::panic::catch_unwind(|| short.encode());
     assert!(refused.is_err(), "an inconsistent claim has no encoding");
-    let mut words = claim.words(0);
+    let mut words = claim.words();
     words.point.resize(256, words.point[0]);
     assert!(std::panic::catch_unwind(|| PcsClaim::of_words(&words)).is_err(), "n is one byte");
 }

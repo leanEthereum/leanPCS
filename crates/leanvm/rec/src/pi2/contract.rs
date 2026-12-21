@@ -149,7 +149,6 @@ fn claim_words<T: Copy, W: Clone>(
             scalar(reduced.pair_points[elements[element as usize]][coordinate as usize])
         }
     };
-    let frame = 0;
     let mut out: Vec<Fields<W>> = inst
         .pi1
         .iter()
@@ -164,7 +163,6 @@ fn claim_words<T: Copy, W: Clone>(
                 ood: word(&c[2]),
                 point,
                 value: word(&c[c.len() - 1]),
-                frame,
             }
         })
         .collect();
@@ -189,7 +187,6 @@ fn claim_words<T: Copy, W: Clone>(
             ood,
             point,
             value: scalar(*value),
-            frame,
         });
     }
     out
@@ -237,7 +234,6 @@ pub fn claim_of_words(words: &[[u8; 32]]) -> PcsClaim {
         ood: words[2],
         point: words[3..3 + n].to_vec(),
         value: words[3 + n],
-        frame: 0,
     })
 }
 
@@ -545,7 +541,7 @@ pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
 /// `contract` deployed by a transaction (no constructor arguments): its code bytes, the deployment's execution, and
 /// its transaction gas with EIP-7976's floor, without the base.
 fn deployment(contract: &Contract) -> (usize, u64, u64) {
-    let init = evm_link::creation_code(&contract.code, &[], None);
+    let init = evm_link::creation_code(&contract.code);
     let mut chain = Chain::default();
     let (address, outcome) = chain.deploy(&init);
     let address = address.expect("the contract deploys");

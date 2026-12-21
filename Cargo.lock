@@ -1733,7 +1733,6 @@ name = "keccak256"
 version = "0.1.0"
 dependencies = [
  "sha3",
- "verifier",
 ]
 
 [[package]]
@@ -2107,7 +2106,6 @@ dependencies = [
  "fiat_shamir_prover",
  "lean_pcs_prover",
  "lean_pcs_verifier",
- "leanvm_statement",
  "libc",
  "parallel",
  "pcs",

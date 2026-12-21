@@ -3,7 +3,6 @@
 // AGENTS.md.
 //! The opcodes the generated code uses, `PUSH` of numbers, and a field element as a word.
 
-pub const ADD: u8 = 0x01;
 pub const ISZERO: u8 = 0x15;
 pub const AND: u8 = 0x16;
 pub const OR: u8 = 0x17;
@@ -24,30 +23,14 @@ pub const MLOAD: u8 = 0x51;
 pub const MSTORE: u8 = 0x52;
 pub const MSTORE8: u8 = 0x53;
 pub const SLOAD: u8 = 0x54;
-pub const SSTORE: u8 = 0x55;
 pub const JUMPI: u8 = 0x57;
 pub const JUMPDEST: u8 = 0x5b;
 pub const PUSH0: u8 = 0x5f;
 pub const DUP1: u8 = 0x80;
 pub const DUP2: u8 = 0x81;
-pub const DUP3: u8 = 0x82;
 pub const SWAP1: u8 = 0x90;
-pub const SWAP2: u8 = 0x91;
 pub const RETURN: u8 = 0xf3;
 pub const REVERT: u8 = 0xfd;
-
-/// EIP-8141's `FRAMEDATALOAD`: the word of frame `frameIndex`'s `data` at `offset` (on top), as `CALLDATALOAD`.
-pub const FRAMEDATALOAD: u8 = 0xb1;
-/// EIP-8141's `FRAMEPARAM`: parameter `param` of frame `frameIndex` (on top).
-pub const FRAMEPARAM: u8 = 0xb3;
-/// `FRAMEPARAM`'s parameter of a frame's mode.
-pub const FRAMEPARAM_MODE: u8 = 0x02;
-/// `FRAMEPARAM`'s parameter of the length of a frame's `data`.
-pub const FRAMEPARAM_LEN: u8 = 0x04;
-/// EIP-8288's mode of a dependency verification frame.
-pub const DEP_VERIFY_FRAME_MODE: u8 = 4;
-/// The scheme of PCS claims, a dependency verification frame's first byte (the EIP draft's `PCS_SCHEME`).
-pub const PCS_SCHEME: u8 = 0x12;
 
 /// The revert every failed check jumps to.
 pub const REVERT_CODE: [u8; 4] = [JUMPDEST, PUSH0, PUSH0, REVERT];
