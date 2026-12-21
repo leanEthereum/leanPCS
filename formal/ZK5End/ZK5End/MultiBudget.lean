@@ -35,65 +35,54 @@ noncomputable section
 /-! ### Sizes -/
 
 theorem permWith_size (P : PE) (q : PermutationQuery KeccakState) (E : PE) :
-    ∀ z ∈ support ((MerkleHide.permWith P q).run E), z.2.length ≤ E.length + 1 := by
-  intro z hz
-  rcases q with x | y
-  · simp only [MerkleHide.permWith, StateT.run_mk] at hz
-    split at hz
-    · simp only [support_pure, Set.mem_singleton_iff] at hz; subst hz; simp
-    · simp only [support_map, Set.mem_image] at hz
-      obtain ⟨_, _, rfl⟩ := hz; simp
-  · simp only [MerkleHide.permWith, StateT.run_mk] at hz
-    split at hz
-    · simp only [support_pure, Set.mem_singleton_iff] at hz; subst hz; simp
-    · simp only [support_map, Set.mem_image] at hz
-      obtain ⟨_, _, rfl⟩ := hz; simp
+    ∀ z ∈ support ((MerkleHide.permWith P q).run E), z.2.length ≤ E.length + 1 :=
+  V5z.StepWT.GlueW.permWith_len P E q
 
 /-- **A model computation in the simulator's model**: at most `n` new own edges, the programmed ones kept. -/
 theorem size_liftSim {α : Type} (X : OracleComp RandomPermutationOracles α) {n : ℕ}
     (hX : QueryCostAtMost X permutationCallCost n) (E P : PE) :
-    ∀ z ∈ support ((liftSim X).run (E, P)), z.2.2 = P ∧ z.2.1.length ≤ E.length + n := by
-  intro z hz
-  have hinv : ∀ (t : RandomPermutationOracles.Domain) (s : SimState), s.2 = P →
-      ∀ z ∈ support ((progOracle t).run s), z.2.2 = P ∧ z.2.1.length ≤ s.1.length + permutationCallCost t := by
-    intro t s hs z hz
-    rcases t with n | q
-    · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-      obtain ⟨_, _, rfl⟩ := hz; exact ⟨hs, by simp⟩
-    · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-      obtain ⟨p, hp, rfl⟩ := hz
-      exact ⟨hs, by simpa [permutationCallCost] using permWith_size s.2 q s.1 p hp⟩
-  have h1 := Common.inv_of_mem_support_run progOracle (fun s : SimState ↦ s.2 = P)
-    (fun t s hs z hz ↦ (hinv t s hs z hz).1) X (s := (E, P)) rfl z hz
-  have h2 := Common.size_le_of_mem_support_run progOracle (fun s : SimState ↦ s.2 = P) permutationCallCost
-    (fun s ↦ s.1.length) (fun t s hs z hz ↦ (hinv t s hs z hz).1) (fun t s hs z hz ↦ (hinv t s hs z hz).2) X n hX
-    (s₀ := (E, P)) rfl z hz
-  exact ⟨h1, h2⟩
+    ∀ z ∈ support ((liftSim X).run (E, P)), z.2.2 = P ∧ z.2.1.length ≤ E.length + n := fun z hz ↦
+  ⟨(V5z.StepWT.GlueW.liftSim_len X n hX (E, P) z hz).2, (V5z.StepWT.GlueW.liftSim_len X n hX (E, P) z hz).1⟩
 
 theorem trueF_size (q : FSpec.Domain) (s : SimState) :
     ∀ z ∈ support ((trueF q).run s),
       z.2.1.length + z.2.2.length ≤ s.1.length + s.2.length + (costPiF q + costProgF q) := by
   intro z hz
   rcases q with (n | q) | (V | u)
-  · simp only [trueF, progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-    obtain ⟨_, _, rfl⟩ := hz; simp
-  · simp only [trueF, progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-    obtain ⟨p, hp, rfl⟩ := hz
-    have := permWith_size s.2 q s.1 p hp
-    simp only [costPiF, costProgF]; omega
+  · have h := V5z.StepWT.GlueW.progOracle_len (Sum.inl n) s z (by simpa [trueF] using hz)
+    have hc : permutationCallCost (Sum.inl n) = 0 := rfl
+    rw [hc] at h
+    obtain ⟨h1, h2⟩ := h
+    have e1 : costPiF (Sum.inl (Sum.inl n)) = 0 := rfl
+    have e2 : costProgF (Sum.inl (Sum.inl n)) = 0 := rfl
+    rw [e1, e2, h2]; omega
+  · have h := V5z.StepWT.GlueW.progOracle_len (Sum.inr q) s z (by simpa [trueF] using hz)
+    have hc : permutationCallCost (Sum.inr q) = 1 := by rcases q with x | y <;> rfl
+    rw [hc] at h
+    obtain ⟨h1, h2⟩ := h
+    have e1 : costPiF (Sum.inl (Sum.inr q)) = 1 := rfl
+    have e2 : costProgF (Sum.inl (Sum.inr q)) = 0 := rfl
+    rw [e1, e2, h2]; omega
   · simp only [trueF, StateT.run_modify, support_pure, Set.mem_singleton_iff] at hz
     subst hz; simp [costPiF, costProgF]; omega
   · simp only [trueF, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz; simp [costPiF, costProgF]
+
+/-- **A run in the free spec** adds at most its cost, at any computation (so that the kernel never meets `simFree`). -/
+theorem size_trueF_run {α : Type} (X : OracleComp FSpec α) {n : ℕ}
+    (hX : QueryCostAtMost X (fun t ↦ costPiF t + costProgF t) n) (s : SimState) :
+    ∀ z ∈ support ((simulateQ trueF X).run s),
+      z.2.1.length + z.2.2.length ≤ s.1.length + s.2.length + n :=
+  fun z hz ↦ Common.size_le_of_mem_support_run trueF (fun _ ↦ True) (fun t ↦ costPiF t + costProgF t)
+    (fun s ↦ s.1.length + s.2.length) (fun _ _ _ _ _ ↦ trivial) (fun t s _ z hz ↦ trueF_size t s z hz)
+    X n hX trivial z hz
 
 /-- **A simulated proof**: at most `Csim + Pmax` new edges (own and programmed). -/
 theorem size_simulator5 (stmt : Statement) (s : SimState) :
     ∀ z ∈ support ((simulator5 stmt).run s),
       z.2.1.length + z.2.2.length ≤ s.1.length + s.2.length + (Csim + Pmax) := by
   rw [← simulateQ_trueF_simFree]
-  exact Common.size_le_of_mem_support_run trueF (fun _ ↦ True) (fun t ↦ costPiF t + costProgF t)
-    (fun s ↦ s.1.length + s.2.length) (fun _ _ _ _ _ ↦ trivial) (fun t s _ z hz ↦ trueF_size t s z hz)
-    (simFree stmt) (Csim + Pmax) (qca_add (costPi_simFree stmt) (costProg_simFree stmt)) trivial
+  exact size_trueF_run (simFree stmt) (qca_add (costPi_simFree stmt) (costProg_simFree stmt)) s
 
 /-! ### The emulation's closeness -/
 
@@ -156,6 +145,21 @@ theorem size_trueG {α : Type} (Z : OracleComp FSpec α) {n : ℕ}
     (fun s ↦ (s.1.1 ++ s.1.2).length) (fun _ _ _ _ _ ↦ trivial) (fun t s _ z hz ↦ (trueG_size_flag t s z hz).1)
     Z n hZ trivial
 
+/-- **A request's run adds at most `Csim + Pmax` edges**, in the ghost-marking world. -/
+theorem size_trueG_flat {r : Statement × Secret} (hrel : Relation r.1 r.2) (s : SimState × Ghost)
+    (z : (Option Proof5) × (SimState × Ghost))
+    (hz : z ∈ support ((simulateQ trueG (flatImpl (Sum.inr r))).run s)) :
+    (z.2.1.1 ++ z.2.1.2).length ≤ (s.1.1 ++ s.1.2).length + (Csim + Pmax) := by
+  have e : flatImpl (Sum.inr r) = markQ >>= fun _ ↦ simFree r.1 := if_pos hrel
+  have hz2 : z ∈ support ((simulateQ trueG (markQ >>= fun _ ↦ simFree r.1)).run s) := by
+    rw [← e]; exact hz
+  have hcost : QueryCostAtMost (markQ >>= fun _ ↦ simFree r.1) (fun t ↦ costPiF t + costProgF t)
+      (Csim + Pmax) := by
+    refine qca_add ?_ ?_
+    · exact (isWeightBound_query costPiF _).bind (fun _ ↦ costPi_simFree r.1) |>.mono (by simp [costPiF])
+    · exact (isWeightBound_query costProgF _).bind (fun _ ↦ costProg_simFree r.1) |>.mono (by simp [costProgF])
+  exact size_trueG _ hcost s z hz2
+
 /-- The weight of the flag's budget: a call one, a request `Csim + Pmax`. -/
 def wB (t : MultiSpec.Domain) : ℕ := piCost t + (Csim + Pmax) * reqCost t
 
@@ -179,14 +183,13 @@ theorem prFlag_flat_le {β : ℝ≥0∞} {N : ℕ} (hβ : FlagCall β N) (X : Or
       rw [e] at hz
       have := (trueG_size_flag (.inl q) s z hz).1
       rcases q with n | q <;> simp only [wB, piCost, reqCost, costPiF, costProgF] at this ⊢ <;> omega
-    · simp only [QueryImpl.apply_compose, flatImpl] at hz
-      split at hz
-      · have := size_trueG (markQ >>= fun _ ↦ simFree r.1) (n := Csim + Pmax) ?_ s z hz
-        · simpa [wB, piCost, reqCost] using this
-        · refine qca_add ?_ ?_
-          · exact (isWeightBound_query costPiF _).bind (fun _ ↦ costPi_simFree r.1) |>.mono (by simp [costPiF])
-          · exact (isWeightBound_query costProgF _).bind (fun _ ↦ costProg_simFree r.1) |>.mono (by simp [costProgF])
-      · simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
+    · by_cases hrel : Relation r.1 r.2
+      · have := size_trueG_flat hrel s z (by simpa [QueryImpl.apply_compose] using hz)
+        have hw : wB (Sum.inr r) = Csim + Pmax := by simp [wB, piCost, reqCost]
+        rw [hw]; exact this
+      · simp only [QueryImpl.apply_compose, flatImpl] at hz
+        rw [if_neg hrel] at hz
+        simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
         subst hz; simp
   · intro t s _ hs hsz
     rcases t with q | r
@@ -198,12 +201,14 @@ theorem prFlag_flat_le {β : ℝ≥0∞} {N : ℕ} (hβ : FlagCall β N) (X : Or
       · rw [(trueG_size_flag (.inl q) s z hz).2 rfl]
         exact hs
     · simp only [QueryImpl.apply_compose, flatImpl]
-      split
-      · refine (hβ r.1 s.1 s.2 (by simpa using hs) (by simp only [wB, reqCost, piCost, List.length_append] at hsz ⊢; omega)).trans ?_
+      by_cases hrel : Relation r.1 r.2
+      · rw [if_pos hrel]
+        refine (hβ r.1 s.1 s.2 (by simpa using hs) (by simp only [wB, reqCost, piCost, List.length_append] at hsz ⊢; omega)).trans ?_
         simp only [wB, piCost, reqCost, mul_one, zero_add]
         calc β = 1 * β := (one_mul β).symm
           _ ≤ _ := by gcongr; exact_mod_cast hW
-      · simp only [simulateQ_pure, StateT.run_pure, prEvent_pure]
+      · rw [if_neg hrel]
+        simp only [simulateQ_pure, StateT.run_pure, prEvent_pure]
         simp [hs]
 
 end
