@@ -322,110 +322,151 @@ theorem getD_map_finRange {N : ℕ} {β : Type} [Inhabited β] (g : Fin N → β
 theorem startDigests_runQs (dg : Fin (nLeaves L) → Digest) (ys : List KeccakState) :
     startDigests (N := nLeaves L) (runQs L dg ys) = dg := rfl
 
+/-- Support of a simulated bind, generic in the computation (so that the kernel never sees the concrete game). -/
+theorem support_run_simulateQ_bind' {ι : Type} {spec : OracleSpec ι} {σ α β : Type}
+    (impl : QueryImpl spec (StateT σ ProbComp)) (oa : OracleComp spec α) (f : α → OracleComp spec β) (s : σ)
+    {z : β × σ} (hz : z ∈ support ((simulateQ impl (oa >>= f)).run s)) :
+    ∃ w ∈ support ((simulateQ impl oa).run s), z ∈ support ((simulateQ impl (f w.1)).run w.2) := by
+  rw [simulateQ_bind, StateT.run_bind] at hz
+  exact (mem_support_bind_iff _ _ _).1 hz
+
+/-- Transport of a support statement along an equality of computations. -/
+theorem support_run_simulateQ_congr' {ι : Type} {spec : OracleSpec ι} {σ α : Type}
+    (impl : QueryImpl spec (StateT σ ProbComp)) {oa oa' : OracleComp spec α} (h : oa = oa') (s : σ)
+    {z : α × σ} (hz : z ∈ support ((simulateQ impl oa).run s)) :
+    z ∈ support ((simulateQ impl oa').run s) := h ▸ hz
+
+/-- **The leaves stage**, generic in the data oracle and the number of leaves (so that the kernel never sees the
+concrete game): the leaves' digests are Keccak-256 over `π` of the rows, the run keeps the data state and adds only
+`π`'s edges. -/
+theorem leaves_stage {Ω DS DQ DA β : Type} {N : ℕ} (π : Equiv.Perm KeccakState) (D : DataOracle Ω DS DQ DA N)
+    (ω : Ω) (row : Fin N → List K) (hlen : ∀ i, (row i).length = 64)
+    (G : (Fin N → Digest) → OracleComp (GSpec KeccakState DQ DA) β) (s : DS)
+    {z : β × (PermutationEdges KeccakState × DS)}
+    (hz : z ∈ support ((simulateQ (worldImplπ π D ω) (leaves keccakChain row >>= G)).run ([], s))) :
+    ∃ w : List Digest × (PermutationEdges KeccakState × DS), w.2.2 = s ∧ PiEdges π w.2.1 ∧
+      (fun j : Fin N ↦ w.1.getD j.val default) =
+        (fun j ↦ keccak256With (m := Id) π ((row j).flatMap kBytes)) ∧
+      z ∈ support ((simulateQ (worldImplπ π D ω) (G (fun j : Fin N ↦ w.1.getD j.val default))).run w.2) := by
+  obtain ⟨w, hw, hz2⟩ := support_run_simulateQ_bind' _ _ _ _
+    (support_run_simulateQ_congr' _ (leaves_bind (DQ := DQ) (DA := DA) row G) _ hz)
+  have hdet : Det π D ω
+      ((List.finRange N).mapM (fun i ↦ keccakChain.out <$> chainHash (DQ := DQ) (DA := DA)
+          keccakChain (row i)))
+      ((List.finRange N).map fun i ↦ keccak256With (m := Id) π ((row i).flatMap kBytes)) :=
+    det_listMapM π _ ω _ _ (fun i ↦ by
+      rw [← keccak256With_fwd _ (hlen i)]
+      exact det_keccak π _ ω _) _
+  obtain ⟨hw1, hw2, hw3, -⟩ := hdet [] s (fun e he ↦ absurd he List.not_mem_nil) w hw
+  refine ⟨w, hw2, hw3, ?_, hz2⟩
+  funext j
+  rw [hw1]
+  simp [List.getD_eq_getElem?_getD]
+
+/-- **The replay game's first call**, generic in the data oracle: the oracle's answer to the start query, then the
+drive of that answer and the distinguisher on its output. -/
+theorem replay_start {Ω DS Out : Type} {N : ℕ} (π : Equiv.Perm KeccakState) (D : DataOracle Ω DS (RDQ N) (RDA Out) N)
+    (ω : Ω) (Qp : ℕ) (fin : Out → OracleComp RandomPermutationOracles Bool) (dg : Fin N → Digest)
+    (G : (Fin N → Digest) → OracleComp (RSpec N Out) Bool) (hG : ∀ dg, G dg = replayGame Qp fin dg)
+    (e : PermutationEdges KeccakState × DS) {z : Bool × (PermutationEdges KeccakState × DS)}
+    (hz : z ∈ support ((simulateQ (worldImplπ π D ω) (G dg)).run e)) :
+    ∃ q ∈ support ((simulateQ (worldImplπ π D ω) (drive Qp (D.step ω e.2 (.inl dg)).1)).run
+        (e.1, (D.step ω e.2 (.inl dg)).2)),
+      z ∈ support ((simulateQ (worldImplπ π D ω) (finish fin q.1)).run q.2) := by
+  rw [hG] at hz
+  unfold replayGame at hz
+  simp only [dataQ] at hz
+  rw [simulateQ_bind, simulateQ_spec_query, StateT.run_bind] at hz
+  have hdata : ∀ (d : RDQ N) (s' : PermutationEdges KeccakState × DS),
+      (worldImplπ π D ω (.inr d)).run s' =
+        pure ((D.step ω s'.2 d).1, (s'.1, (D.step ω s'.2 d).2)) := fun _ _ ↦ rfl
+  rw [hdata, pure_bind, simulateQ_bind, StateT.run_bind] at hz
+  exact (mem_support_bind_iff _ _ _).1 hz
+
 /-- **`CoinsIdent`** from the two statements about the honest prover. -/
 theorem coinsIdent (hn6 : 6 ≤ L.n) (hn : L.n ≤ 28) (nq : ℕ) (hH : CoinsHeads L nq) (hU : CoinsUnfold L nq) :
     CoinsIdent L nq := by
   intro bad Dd p A ω π z hz
-  set t := L.table Dd ω
-  set N := nLeaves L
   -- the leaves
-  have hz' : z ∈ support ((simulateQ (worldImplπ π (DOf L bad Dd p) ω)
-      ((List.finRange N).mapM (fun i ↦ keccakChain.out <$> chainHash (DQ := RDQ N) (DA := RDA OpenOut)
-          keccakChain (rowOf L Dd ω i)) >>=
-        fun ds ↦ replayGame (qp L.n) (fun o : OpenOut ↦ A o.1 o.2) (fun j ↦ ds.getD j.val default))).run
-      ([], ((([] : List (RDQ N)), ([] : List (RDA OpenOut)), (∅ : Finset (Fin N))), none))) := by
-    rw [← leaves_bind]
+  have hz0 : z ∈ support ((simulateQ (worldImplπ π (DOf L bad Dd p) ω)
+      (leaves keccakChain (rowOf L Dd ω) >>=
+        fun dg ↦ replayGame (qp L.n) (fun o : OpenOut ↦ A o.1 o.2) dg)).run
+      ([], ((([] : List (RDQ (nLeaves L))), ([] : List (RDA OpenOut)), (∅ : Finset (Fin (nLeaves L)))), none))) := by
     exact hz
-  rw [simulateQ_bind, StateT.run_bind] at hz'
-  obtain ⟨w, hw, hz'⟩ := (mem_support_bind_iff _ _ _).1 hz'
-  have hdet : Det π (DOf L bad Dd p) ω
-      ((List.finRange N).mapM (fun i ↦ keccakChain.out <$> chainHash (DQ := RDQ N) (DA := RDA OpenOut)
-          keccakChain (rowOf L Dd ω i)))
-      ((List.finRange N).map fun i ↦ keccak256With (m := Id) π ((rowOf L Dd ω i).flatMap kBytes)) :=
-    det_listMapM π _ ω _ _ (fun i ↦ by
-      rw [← keccak256With_fwd _ (length_rowOf L Dd ω i)]
-      exact det_keccak π _ ω _) _
-  obtain ⟨hw1, hw2, hw3, -⟩ := hdet [] _ (fun e he ↦ absurd he List.not_mem_nil) w hw
-  set dg : Fin N → Digest := fun j ↦ w.1.getD j.val default
-  have hdg : dg = fun j ↦ keccak256With (m := Id) π ((rowOf L Dd ω j).flatMap kBytes) := by
-    funext j
-    show w.1.getD j.val default = _
-    rw [hw1]
-    simp [List.getD_eq_getElem?_getD]
+  clear hz
+  generalize hAf : (fun o : OpenOut ↦ A o.1 o.2) = Af at hz0
+  generalize hG : (fun dg ↦ replayGame (qp L.n) Af dg) = G at hz0
+  obtain ⟨w, hw2, hw3, hdg, hzL⟩ := leaves_stage π (DOf L bad Dd p) ω (rowOf L Dd ω) (length_rowOf L Dd ω) G _ hz0
   -- the start query
-  rw [show replayGame (qp L.n) (fun o : OpenOut ↦ A o.1 o.2) (fun j ↦ w.1.getD j.val default) =
-      replayGame (qp L.n) (fun o : OpenOut ↦ A o.1 o.2) dg from rfl] at hz'
-  unfold replayGame at hz'
-  simp only [dataQ] at hz'
-  rw [simulateQ_bind, simulateQ_spec_query, StateT.run_bind] at hz'
-  have hdata : ∀ (d : RDQ N) (s' : PermutationEdges KeccakState × ((honestG L).DS × Option (honestG L).DS)),
-      (worldImplπ π (DOf L bad Dd p) ω (.inr d)).run s' =
-        pure (((DOf L bad Dd p).step ω s'.2 d).1, (s'.1, ((DOf L bad Dd p).step ω s'.2 d).2)) := fun _ _ ↦ rfl
-  rw [hdata, pure_bind] at hz'
+  obtain ⟨q, hq, hz'⟩ := replay_start π (DOf L bad Dd p) ω (qp L.n) Af (fun j ↦ w.1.getD j.val default) G
+    (fun dg ↦ (congrFun hG dg).symm) w.2 hzL
+  clear hzL
+  subst hG
+  generalize hdgdef : (fun j : Fin (nLeaves L) ↦ w.1.getD j.val default) = dg at hq hdg
   obtain ⟨f₀, hf₀⟩ := flag_step L bad Dd p ω w.2.2 (.inl dg)
-  simp only [hf₀] at hz'
-  have hw2' : w.2.2.1 = (([] : List (Γ₀ L).DQ), ([] : List (Γ₀ L).DA), (∅ : Finset (Fin N))) := by
+  simp only [hf₀] at hq
+  have hw2' : w.2.2.1 = (([] : List (Γ₀ L).DQ), ([] : List (Γ₀ L).DA), (∅ : Finset (Fin (nLeaves L)))) := by
     rw [hw2]; rfl
   have hq0 : ([] : List (Γ₀ L).DQ) ++ [qStart L dg] = runQs L dg [] := rfl
-  have ha0 : ((honestG L).step p t w.2.2.1 (Sum.inl dg)).1 = head (post L p t dg) := by
+  have ha0 : ((honestG L).step p (L.table Dd ω) w.2.2.1 (Sum.inl dg)).1 = head (post L p (L.table Dd ω) dg) := by
     rw [hw2']
-    show (Γ₀ L).ans p t [] (qStart L dg) = _
-    rw [ans_runQs L p t _ _ dg _ hq0]
+    show (Γ₀ L).ans p (L.table Dd ω) [] (qStart L dg) = _
+    rw [ans_runQs L p (L.table Dd ω) _ _ dg _ hq0]
     rfl
-  have hs1 : ((honestG L).step p t w.2.2.1 (Sum.inl dg)).2.1 = runQs L dg [] := by
+  have hs1 : ((honestG L).step p (L.table Dd ω) w.2.2.1 (Sum.inl dg)).2.1 = runQs L dg [] := by
     rw [hw2']; rfl
-  have hs2 : ((honestG L).step p t w.2.2.1 (Sum.inl dg)).2.2.1 = hdList L p t dg [] := by
+  have hs2 : ((honestG L).step p (L.table Dd ω) w.2.2.1 (Sum.inl dg)).2.2.1 = hdList L p (L.table Dd ω) dg [] := by
     rw [hw2']
-    show [] ++ [(Γ₀ L).ans p t [] (qStart L dg)] = _
-    rw [ans_runQs L p t _ _ dg _ hq0]
+    show [] ++ [(Γ₀ L).ans p (L.table Dd ω) [] (qStart L dg)] = _
+    rw [ans_runQs L p (L.table Dd ω) _ _ dg _ hq0]
     simp [hdList]
-  rw [ha0, simulateQ_bind, StateT.run_bind] at hz'
-  obtain ⟨q, hq, hz'⟩ := (mem_support_bind_iff _ _ _).1 hz'
-  obtain ⟨ys, o, hq1, hq2, hq3, hq4, hq5, -, hq7⟩ := drive_facts π L bad Dd p ω dg (post L p t dg) (qp L.n) []
-    w.2.1 _ f₀ rfl (queryCost_post L hn p t dg) hs1 hs2 hw3 (fun j hj ↦ absurd hj (by simp)) q hq
+  rw [ha0] at hq
+  obtain ⟨ys, o, hq1, hq2, hq3, hq4, hq5, -, hq7⟩ := drive_facts π L bad Dd p ω dg (post L p (L.table Dd ω) dg) (qp L.n) []
+    w.2.1 _ f₀ rfl (queryCost_post L hn p (L.table Dd ω) dg) hs1 hs2 hw3 (fun j hj ↦ absurd hj (by simp)) q hq
   -- the distinguisher
+  subst hAf
   rw [hq1] at hz'
   obtain ⟨hz1, hz2, hz3⟩ := lift_facts π (DOf L bad Dd p) ω (A o.1 o.2) q.2.1 q.2.2 hq5 z hz'
   -- the coins
   set ds := z.2.2.1
   have hds1 : ds.1 = runQs L dg ys := by simp only [ds, hz1]; exact hq2
-  have hds2 : ds.2.1 = hdList L p t dg ys := by simp only [ds, hz1]; exact hq3
-  have hlook : ∀ j (hj : j < ys.length), ∃ x, hd L p t dg (ys.take j) = .inl x ∧
+  have hds2 : ds.2.1 = hdList L p (L.table Dd ω) dg ys := by simp only [ds, hz1]; exact hq3
+  have hlook : ∀ j (hj : j < ys.length), ∃ x, hd L p (L.table Dd ω) dg (ys.take j) = .inl x ∧
       forwardLookup z.2.1 x = some ys[j] := fun j hj ↦ by
     obtain ⟨x, hx, hl⟩ := hq7 j hj
     exact ⟨x, hx, hz3 _ _ hl⟩
-  have hCE : Consistent L p (edgeF z.2.1) t dg ys := fun j hj x hx ↦ by
+  have hCE : Consistent L p (edgeF z.2.1) (L.table Dd ω) dg ys := fun j hj x hx ↦ by
     obtain ⟨x', hx', hl⟩ := hlook j hj
     rw [hx] at hx'
     cases hx'
     simp [edgeF, hl]
-  have hCπ : Consistent L p π t dg ys := fun j hj x hx ↦ by
+  have hCπ : Consistent L p π (L.table Dd ω) dg ys := fun j hj x hx ↦ by
     obtain ⟨x', hx', hl⟩ := hlook j hj
     rw [hx] at hx'
     cases hx'
     exact (lookup_pi π hz2 hl).symm
-  have hκ : (Γ₀ L).κH p ds t = ds.2.1 := by rw [κH_runQs L p ds t dg ys hds1, hds2]
-  have hRT : hdList L p (runTable L p ds) dg ys = hdList L p t dg ys := by
-    rw [← κH_runQs L p ds _ dg ys hds1, κH_runTable L p ds t hκ, hds2]
+  have hκ : (Γ₀ L).κH p ds (L.table Dd ω) = ds.2.1 := by rw [κH_runQs L p ds (L.table Dd ω) dg ys hds1, hds2]
+  have hRT : hdList L p (runTable L p ds) dg ys = hdList L p (L.table Dd ω) dg ys := by
+    rw [← κH_runQs L p ds _ dg ys hds1, κH_runTable L p ds (L.table Dd ω) hκ, hds2]
   rw [PlainZkTable.coinsOf_eq, hds1, startDigests_runQs,
-    hH p π (edgeF z.2.1) t (runTable L p ds) dg ys o hCπ hCE hq4 hRT, hU p π t dg]
+    hH p π (edgeF z.2.1) (L.table Dd ω) (runTable L p ds) dg ys o hCπ hCE hq4 hRT, hU p π (L.table Dd ω) dg]
   -- `coinsM` over `π`
-  have hleaf : leafDigs (m := Id) π L.n t = Array.ofFn dg := by
+  have hleaf : leafDigs (m := Id) π L.n (L.table Dd ω) = Array.ofFn dg := by
     rw [hdg]
     unfold leafDigs
-    have hN : 2 ^ (L.n - 6 + 1) = N := by simp only [N, nLeaves]; congr 1; omega
+    have hN : 2 ^ (L.n - 6 + 1) = (nLeaves L) := by simp only [nLeaves]; congr 1; omega
     rw [hN]
-    rw [show (Array.range N).mapM (m := Id) (fun i ↦ keccak256With (m := Id) π ((rowsOf t i).flatMap kBytes)) =
-      ((Array.range N).mapM (m := Id) fun i ↦ keccak256With (m := Id) π ((rowsOf t i).flatMap kBytes)).run from rfl,
+    rw [show (Array.range (nLeaves L)).mapM (m := Id) (fun i ↦ keccak256With (m := Id) π ((rowsOf (L.table Dd ω) i).flatMap kBytes)) =
+      ((Array.range (nLeaves L)).mapM (m := Id) fun i ↦ keccak256With (m := Id) π ((rowsOf (L.table Dd ω) i).flatMap kBytes)).run from rfl,
       Array.idRun_mapM]
     apply Array.ext
     · simp
     · intro i h1 h2
       simp only [Array.getElem_map, Array.getElem_range, Array.getElem_ofFn]
       rfl
-  rw [show coinsM (m := Id) π L nq p t = mkCoins L.n nq
-      (coinPrefix (m := Id) π L.n t.toArray (List.ofFn (L.point p)) (leafDigs (m := Id) π L.n t)).1
-      (coinPrefix (m := Id) π L.n t.toArray (List.ofFn (L.point p)) (leafDigs (m := Id) π L.n t)).2 from rfl,
+  rw [show coinsM (m := Id) π L nq p (L.table Dd ω) = mkCoins L.n nq
+      (coinPrefix (m := Id) π L.n (L.table Dd ω).toArray (List.ofFn (L.point p)) (leafDigs (m := Id) π L.n (L.table Dd ω))).1
+      (coinPrefix (m := Id) π L.n (L.table Dd ω).toArray (List.ofFn (L.point p)) (leafDigs (m := Id) π L.n (L.table Dd ω))).2 from rfl,
     hleaf]
 
 end Ident
