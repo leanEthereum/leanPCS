@@ -512,7 +512,8 @@ leanEthereum) and is licensed, like leanVM, under the MIT license ([`LICENSE-MIT
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`, `params/`,
   `formal/Statement`.
 - **Lean**: built on leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0; `formal/WhirBridge`, `formal/Statement`'s
-  style), with `formal/Lv42` adapted from leanerVM `f0393df4`; dependencies pinned in `formal/lakefile.toml`:
+  style), vendored (the import closure) in `formal/leanervm`, with Clean `42fe4b26` in `formal/clean`, both ported to Lean
+  `v4.36.0`; `formal/Lv42` adapted from leanerVM `f0393df4`; dependencies pinned in `formal/leanervm/lakefile.toml`:
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
   [VCVio](https://github.com/dtumad/VCV-io), [Mathlib](https://github.com/leanprover-community/mathlib4)
   (Apache-2.0). Each adapted file says so in its header.
@@ -595,10 +596,12 @@ A trace is written by leanVM `9d50c92a3` itself, patched by `crates/leanvm/univa
 
 ## Lean builds
 
-The Lean builds run on the build hosts (h1, h3) under `/root/pcs-quotient-fv/` only (the rest of each host is other
-work). Copy the repository there (rsync, without `.lake`), link `formal/leanervm` to `/root/pcs-quotient-fv/leanervm`
-(a built leanerVM `6175f1a0`, which `WhirBridge`, `Compose`, `Completeness` and `EndToEnd` build against; its
-`lean_vm/.lake/packages` holds Mathlib and the other dependencies, the libraries' `packagesDir`), then:
+The Lean builds run on the build hosts (h1, h3, and h4 to h6 where allowed) under `/root/pcs-quotient-fv/` only (the rest
+of each host is other work), on Lean `v4.36.0` and Mathlib `v4.36.0`. Copy the repository there (rsync, without `.lake`
+and `.packages`). Nothing is linked: what `formal/` uses of leanerVM `mumbai` is vendored in `formal/leanervm` and Clean
+in `formal/clean` (their READMEs), and every project's dependencies are cloned by Lake into the shared `formal/.packages`
+(`packagesDir = "../.packages"`). Once, in `formal/EndToEnd`: `lake update` (writes its `lake-manifest.json` from the
+committed revisions) and `lake exe cache get`; then:
 
 ```sh
 cd formal/EndToEnd
@@ -612,8 +615,6 @@ systemd-run --scope -p MemoryMax=48G lake build \
 sh ../v5z-build.sh     # membership v5z: every v5z library, its executables and `V5z` (the end theorems), by name
 ```
 
-Jobs, counted on a cached build (2026-12-18): 21,425 for the list above, 20,163 for `v5z-build.sh`, which passes,
-`Evm5` and `V5z` (rebuilt from scratch, every axiom check) included (h3, 2026-12-18; they state the previous PCS). A clean build of the leanVM line and the
-superseded membership protocol (every in-repo module from scratch, the dependencies replayed from leanerVM's
-`.lake/packages`): 14 min on h3 (2026-11-12, before v5z). The evaluated checks and differential runs:
+`formal/LeanPcs` (leanVM's leanPCS proofs, `Proofs/lean_vm`, `lake build LeanVM`) is on the same toolchain and builds on
+its own. Build figures of the port to `v4.36.0`: JOBS. The evaluated checks and differential runs:
 [`formal/README.md`](formal/README.md), "Building".

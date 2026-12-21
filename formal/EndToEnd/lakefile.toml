@@ -14,8 +14,6 @@ name = "pcs-quotient-end-to-end"
 version = "0.1.0"
 defaultTargets = ["Soundness"]
 packagesDir = "../.packages"
-# Lean v4.36.0's kernel needs a deeper stack on a few proofs (`Soundness/PcsGame`, `Completeness/E2ECompleteness/PcsGrinding`).
-moreLeanArgs = ["--tstack=1000000"]
 
 [leanOptions]
 autoImplicit = false
