@@ -178,6 +178,13 @@ After the night (128 signatures; the same at 400):
 | π2v10, a proof frame with a 20-byte key (`bccfcc33`, [`night/eipfaithful.md`](night/eipfaithful.md) §7) | 558 | 6 | 40,712 | each of π1's claims hashed with its tag (`h40`) in π2's circuit, the hashes in the transcript, `pcs_statement` returned; transcript `leanvm-rec-pi2v10` |
 | π2v10 with a 32-byte key (`e04670af`) | 570 | 6 | 41,480 | current |
 
+The contract's execution by phase (128 signatures): π2v8 on D8t (21,932): indicators 5,450 + 895, push formulas
+5,093, claims written, hashed and checked 3,457, identity and claims 2,199, inversion 1,208, digits 861, fold 849,
+transcript 712, calldata reads 638, ports 544, entry 26 (9,936 B, 119 selector pairs, 131 formula terms, 21 products).
+π2v4 on version 1 (31,212): indicators 8,812 + 913, push formulas 8,558, claims 3,422, identity and claims 2,897, fold
+2,336, inversion 1,208, digits 832, transcript 797, calldata reads 776, ports 512, setup 123, entry 26. π2v5 at 400
+signatures: 52,021 standard, 68,481 with the frame (305 selector pairs, the standard binding).
+
 The prover's night, the same proofs: the pipeline's low-memory mode (`Memory::Low`: `Q` in parts and on sub-cosets,
 codewords not kept, trimmed trees, the big-buffer arena, now `crates/prover_alloc`), from 15.8 GB toward 4 GiB resident
 ([`night/rprov.md`](night/rprov.md), [`night/rmem2.md`](night/rmem2.md)), and AVX2 + GFNI kernels for Flock and
