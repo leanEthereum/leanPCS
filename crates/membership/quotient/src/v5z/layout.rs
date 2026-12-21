@@ -79,8 +79,8 @@ pub fn random_fill(key: &[u8; 32], stream: u64, out: &mut [F64]) {
     rng.fill_bytes(bytes);
 }
 
-/// Whether `W`'s lane `a + 2 g` is not zero: a data lane (`a = 0`), or a partner lane of [`PARTNER_DENSE`] or
-/// [`PARTNER_SHORT`].
+/// Whether `W`'s lane `a + 2 g` carries masks (and so is not zero): every data lane (`a = 0`, at its `h = 0` run),
+/// and the partner lanes of [`PARTNER_DENSE`] and [`PARTNER_SHORT`].
 pub fn w_lane_masked(lane: usize) -> bool {
     lane & 1 == 0 || pcs_claim::mask::partner_masked(lane >> 1)
 }
