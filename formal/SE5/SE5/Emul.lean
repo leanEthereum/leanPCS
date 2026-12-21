@@ -69,6 +69,7 @@ theorem lazy_fwd (x : KeccakState) (S : PE) {a : KeccakState} {b : PE}
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨h1, Ext.refl _, by omega⟩
 
+set_option maxHeartbeats 0 in
 theorem lazy_inv (y : KeccakState) (S : PE) (hS : S.length < Fintype.card KeccakState) {a : KeccakState} {b : PE}
     (h : (a, b) ∈ support ((lazyRandomPermutation (.inverse y)).run S)) : Ext S b ∧ b.length ≤ S.length + 1 := by
   simp only [lazyRandomPermutation, StateT.run_mk] at h
