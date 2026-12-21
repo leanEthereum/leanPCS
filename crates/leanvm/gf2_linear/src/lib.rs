@@ -70,40 +70,15 @@ impl<const N: usize> Linear<N> {
         acc
     }
 
-    /// The maps at eight elements.
+    /// The maps at eight elements: [`Self::at8_limbs`] on their limbs.
     #[inline]
     pub fn at8(&self, x: &[F192; 8]) -> [[F192; 8]; N] {
-        #[cfg(all(
-            target_arch = "x86_64",
-            target_feature = "gfni",
-            target_feature = "avx512f",
-            target_feature = "avx512bw",
-            target_feature = "avx512vbmi"
-        ))]
-        {
-            // SAFETY: the kernel's target features are enabled at compile time.
-            unsafe { self.at8_gfni(x) }
-        }
-        #[cfg(all(
-            target_arch = "x86_64",
-            target_feature = "gfni",
-            target_feature = "avx2",
-            not(all(target_feature = "avx512f", target_feature = "avx512bw", target_feature = "avx512vbmi"))
-        ))]
-        {
-            let limbs: [[u64; 8]; 3] = std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
-            // SAFETY: the kernel's target features are enabled at compile time.
-            let out = unsafe { self.at8_limbs_avx2(&limbs) };
-            std::array::from_fn(|n| std::array::from_fn(|e| F192::new(out[n][0][e], out[n][1][e], out[n][2][e])))
-        }
-        #[cfg(not(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx2")))]
-        {
-            let each: [[F192; N]; 8] = std::array::from_fn(|e| self.at(x[e]));
-            std::array::from_fn(|n| std::array::from_fn(|e| each[e][n]))
-        }
+        let limbs: [[u64; 8]; 3] = std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
+        let out = self.at8_limbs(&limbs);
+        std::array::from_fn(|n| std::array::from_fn(|e| F192::new(out[n][0][e], out[n][1][e], out[n][2][e])))
     }
 
-    /// [`Self::at8`] limb by limb: `limbs[h][e]` is limb `h` of element `e`, and so is the output's (`out[n][h][e]`).
+    /// The maps at eight elements, limb by limb: `limbs[h][e]` is limb `h` of element `e`, and so is the output's (`out[n][h][e]`).
     #[inline]
     pub fn at8_limbs(&self, limbs: &[[u64; 8]; 3]) -> [[[u64; 8]; 3]; N] {
         #[cfg(all(
@@ -134,22 +109,7 @@ impl<const N: usize> Linear<N> {
         }
     }
 
-    #[cfg(all(
-        target_arch = "x86_64",
-        target_feature = "gfni",
-        target_feature = "avx512f",
-        target_feature = "avx512bw",
-        target_feature = "avx512vbmi"
-    ))]
-    #[inline]
-    unsafe fn at8_gfni(&self, x: &[F192; 8]) -> [[F192; 8]; N] {
-        let limbs: [[u64; 8]; 3] = std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
-        // SAFETY: the caller's target features.
-        let out = unsafe { self.at8_limbs_gfni(&limbs) };
-        std::array::from_fn(|n| std::array::from_fn(|e| F192::new(out[n][0][e], out[n][1][e], out[n][2][e])))
-    }
-
-    /// [`Self::at8`] by `vgf2p8affineqb`: the eight elements' limbs transposed so that qword lane `l` of limb `h`'s
+    /// [`Self::at8_limbs`] by `vgf2p8affineqb`: the eight elements' limbs transposed so that qword lane `l` of limb `h`'s
     /// register holds byte `l` of the eight elements, then per input byte `i` (broadcast) and output limb `h`, one
     /// affine product by the blocks from byte `i` to the limb's eight bytes; the sums transposed back.
     #[cfg(all(
