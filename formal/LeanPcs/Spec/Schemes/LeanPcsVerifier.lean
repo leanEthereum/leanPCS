@@ -8,10 +8,12 @@ public import Spec.Verifier.Whir
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
 `E^n`. The public data hold the claimed value and the value `f` takes at a point that the
 commitment fixes. The opening is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of these two
-claims, batched by a challenge `ε`, for `securityBits` bits of security, with three differences:
+claims, batched by a challenge `ε`, for `securityBits` bits of security, with four differences:
 
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`rootScalars`);
+* the ladder is leanPCS's own (`ladderShape`): after level `0` the domain shrinks by `4` bits
+  (leanVM `3`), and every later level folds `5` variables (leanVM `4`);
 * the query counts are leanPCS's own (`queryTable`);
 * each fold challenge follows a proof of work (`foldGrindingTable`).
 
@@ -21,8 +23,8 @@ uniform, and a claim on the data is a claim on the table.
 
 ## The protocol, in order
 
-* **The levels** (`ladder`), from `n` and the rate exponent: leanVM's ladder shape
-  (`Whir.ladderShape`) with leanPCS's query counts and fold grinds.
+* **The levels** (`ladder`), from `n` and the rate exponent: leanPCS's ladder shape
+  (`ladderShape`) with leanPCS's query counts and fold grinds.
 * **The claim.** A commitment is the Merkle root of level `0`, every lane committed, and the value
   of `f` at the point that `n` and the root fix (`oodPointWith`). The transcript starts from the
   hash of the claim's bytes (`claimSeedWith`).
@@ -75,6 +77,39 @@ def Shape.Valid (shape : Shape) : Prop :=
 instance {shape : Shape} : Decidable shape.Valid :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
 
+/-! ## The ladder
+
+leanVM's ladder (`Whir.ladderShape`) but for two of its constants: level `0` folds the
+`2^Whir.initialFold` lanes, as leanVM's, the domain then shrinks by `initialReduction` bits, every
+later level folds `subsequentFold` variables and shrinks the domain by `Whir.subsequentReduction`,
+until at most `Whir.residualMaxLog` variables remain. -/
+
+/-- Bits the Reed-Solomon domain shrinks by after level `0` (leanVM's `Whir.initialReduction` is
+`3`). -/
+def initialReduction : Nat := 4
+
+/-- Variables folded at every later level (leanVM's `Whir.subsequentFold` is `4`). -/
+def subsequentFold : Nat := 5
+
+/-- The levels after the first, as pairs (fold, rate exponent), as `Whir.levelsFrom` with
+`subsequentFold`: while more than `Whir.residualMaxLog` variables remain, fold `subsequentFold` of
+them (or all that remain) at the rate exponent the previous level's fold and the pending domain
+reduction give. -/
+def levelsFrom : (fuel remaining prevFold prevRate reduction : Nat) → List (Nat × Nat)
+  | 0, _, _, _, _ => []
+  | fuel + 1, remaining, prevFold, prevRate, reduction =>
+    if remaining ≤ Whir.residualMaxLog then []
+    else
+      let rate := prevRate + prevFold - reduction
+      let fold := min subsequentFold remaining
+      (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate Whir.subsequentReduction
+
+/-- **leanPCS's ladder geometry**, a pair (fold, rate exponent) per level, for `2^n` words at the
+rate exponent `logInvRate`. -/
+def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
+  (Whir.initialFold, logInvRate) ::
+    levelsFrom n (n - Whir.initialFold) Whir.initialFold logInvRate initialReduction
+
 /-! ## The query counts and the levels -/
 
 /-- The query counts: list `ν_0 - 1` for the rate exponent `ν_0`, entry `n - minVariables` for
@@ -83,45 +118,39 @@ parameter search with the round-by-round analysis of leanVM's `thm:rbr`, for an 
 `2^-securityBits` for each verifier message, with a query grind of `Whir.queryGrindingBits` bits
 and the fold grinds of `foldGrindingTable`. -/
 def queryTable : List (List (List Nat)) := [
-  [[286, 72, 39], [286, 72, 40], [287, 72, 41], [287, 72, 41], [287, 72, 41, 28], [287, 72, 41, 29],
-   [287, 72, 41, 29], [287, 72, 41, 29], [287, 72, 41, 29, 22], [288, 72, 41, 29, 22],
-   [288, 72, 41, 29, 22], [288, 72, 41, 29, 22], [289, 72, 41, 29, 23, 18],
-   [289, 72, 41, 29, 23, 18], [290, 72, 42, 29, 23, 18], [291, 72, 42, 29, 23, 18],
-   [292, 72, 42, 29, 23, 19, 15]],
-  [[143, 57, 34], [144, 58, 35], [144, 58, 36], [144, 58, 36], [144, 58, 36, 26], [144, 58, 36, 26],
-   [144, 58, 36, 26], [144, 58, 36, 26], [144, 58, 36, 26, 20], [144, 58, 36, 27, 21],
-   [144, 58, 36, 27, 21], [144, 58, 36, 27, 21], [144, 58, 36, 27, 21, 17],
-   [145, 58, 36, 27, 21, 17], [145, 58, 36, 27, 21, 17], [145, 58, 36, 27, 21, 18],
-   [146, 58, 37, 27, 21, 18, 15]],
-  [[96, 48, 31], [96, 48, 32], [96, 48, 32], [96, 48, 32], [96, 48, 32, 24], [96, 48, 32, 24],
-   [96, 48, 32, 24], [96, 48, 32, 24], [96, 48, 32, 24, 19], [96, 48, 32, 24, 19],
-   [96, 48, 32, 24, 20], [96, 48, 32, 24, 20], [96, 48, 32, 24, 20, 16], [97, 48, 32, 24, 20, 16],
-   [97, 49, 33, 25, 20, 17], [97, 49, 33, 25, 20, 17], [97, 49, 33, 25, 20, 17, 17]],
-  [[72, 41, 28], [72, 41, 29], [72, 41, 29], [72, 41, 29], [72, 41, 29, 22], [72, 41, 29, 22],
-   [72, 41, 29, 22], [72, 41, 29, 22], [72, 41, 29, 23, 18], [72, 41, 29, 23, 18],
-   [72, 42, 29, 23, 18], [72, 42, 29, 23, 18], [72, 42, 29, 23, 19, 15], [73, 42, 29, 23, 19, 16],
-   [73, 42, 29, 23, 19, 16], [73, 42, 29, 23, 19, 17], [73, 42, 30, 23, 19, 19, 21]]]
+  [[286, 94], [286, 95, 36], [287, 95, 39], [287, 96, 40], [287, 96, 41], [287, 96, 41],
+   [287, 96, 41, 24], [287, 96, 41, 26], [287, 96, 41, 26], [288, 96, 41, 26], [288, 96, 41, 26],
+   [288, 96, 41, 26, 18], [289, 96, 41, 27, 19], [289, 96, 41, 27, 19], [290, 96, 41, 27, 20],
+   [291, 96, 41, 27, 20], [292, 96, 42, 27, 20, 15]],
+  [[143, 71], [144, 72, 32], [144, 72, 34], [144, 72, 35], [144, 72, 36], [144, 72, 36],
+   [144, 72, 36, 22], [144, 72, 36, 24], [144, 72, 36, 24], [144, 72, 36, 24], [144, 72, 36, 24],
+   [144, 72, 36, 24, 17], [144, 72, 36, 24, 18], [145, 72, 36, 24, 18], [145, 72, 36, 24, 18],
+   [145, 72, 36, 24, 18], [146, 72, 36, 24, 19, 14]],
+  [[96, 57], [96, 57, 29], [96, 58, 31], [96, 58, 32], [96, 58, 32], [96, 58, 32],
+   [96, 58, 32, 21], [96, 58, 32, 22], [96, 58, 32, 22], [96, 58, 32, 22], [96, 58, 32, 22],
+   [96, 58, 32, 23, 16], [96, 58, 32, 23, 17], [97, 58, 32, 23, 17], [97, 58, 32, 23, 17],
+   [97, 58, 32, 23, 18], [97, 58, 33, 23, 18, 16]],
+  [[72, 48], [72, 48, 26], [72, 48, 28], [72, 48, 29], [72, 48, 29], [72, 48, 29],
+   [72, 48, 29, 20], [72, 48, 29, 20], [72, 48, 29, 21], [72, 48, 29, 21], [72, 48, 29, 21],
+   [72, 48, 29, 21, 16], [72, 48, 29, 21, 16], [73, 48, 29, 21, 16], [73, 48, 29, 21, 17],
+   [73, 49, 29, 21, 17], [73, 49, 29, 21, 17, 19]]]
 
 /-- The bits of the proof of work before each fold challenge `α` of a level, indexed as
 `queryTable`, one count for each level. They are tabulated, not derived, by the same parameter
 search. -/
 def foldGrindingTable : List (List (List Nat)) := [
-  [[8, 0, 0], [13, 0, 1], [9, 2, 0], [10, 3, 1], [12, 4, 4, 0], [13, 5, 6, 0], [14, 6, 8, 1],
-   [15, 7, 9, 3], [16, 8, 10, 5, 4], [14, 9, 12, 6, 7], [15, 10, 13, 7, 11], [16, 11, 14, 8, 15],
-   [15, 12, 15, 9, 6, 8], [16, 13, 16, 10, 7, 11], [16, 14, 8, 11, 8, 14], [16, 15, 9, 12, 9, 16],
-   [16, 16, 10, 13, 10, 12, 16]],
-  [[14, 9, 4], [4, 0, 5], [5, 0, 0], [7, 1, 2], [8, 2, 4, 0], [9, 3, 5, 3], [10, 4, 7, 7],
-   [11, 5, 8, 11], [12, 6, 9, 15, 10], [13, 7, 10, 4, 5], [14, 8, 11, 5, 6], [15, 9, 12, 6, 8],
-   [16, 10, 13, 7, 9, 10], [14, 11, 14, 8, 10, 12], [15, 12, 15, 9, 11, 15],
-   [16, 13, 16, 10, 12, 13], [15, 14, 11, 11, 13, 14, 16]],
-  [[3, 1, 0], [5, 2, 0], [6, 4, 1], [7, 5, 4], [8, 6, 5, 1], [9, 7, 7, 3], [10, 9, 8, 6],
-   [11, 10, 9, 8], [12, 11, 11, 10, 8], [13, 12, 12, 12, 13], [14, 13, 13, 13, 8],
-   [15, 14, 14, 14, 9], [16, 15, 15, 15, 10, 12], [13, 16, 16, 16, 11, 15],
-   [14, 11, 10, 10, 12, 14], [15, 12, 11, 11, 13, 15], [16, 13, 12, 12, 14, 16, 16]],
-  [[4, 4, 0], [5, 6, 0], [6, 8, 1], [7, 9, 3], [8, 10, 5, 4], [9, 12, 6, 7], [10, 13, 7, 11],
-   [11, 14, 8, 15], [12, 15, 9, 6, 8], [13, 16, 10, 7, 11], [14, 8, 11, 8, 14], [15, 9, 12, 9, 16],
-   [16, 10, 13, 10, 12, 16], [13, 11, 14, 11, 13, 15], [14, 12, 15, 12, 14, 16],
-   [15, 13, 16, 13, 15, 16], [16, 14, 12, 14, 16, 16, 16]]]
+  [[8, 0], [13, 0, 0], [9, 9, 0], [10, 0, 1], [12, 2, 0], [13, 3, 1], [14, 5, 4, 5], [15, 6, 6, 0],
+   [16, 7, 8, 3], [14, 8, 9, 7], [15, 9, 10, 11], [16, 10, 12, 15, 12], [15, 11, 13, 4, 8],
+   [16, 12, 14, 5, 13], [16, 13, 15, 6, 8], [16, 14, 16, 7, 9], [16, 15, 8, 8, 10, 14]],
+  [[14, 0], [4, 0, 0], [5, 0, 4], [7, 2, 5], [8, 3, 0], [9, 4, 2], [10, 5, 4, 15], [11, 6, 5, 1],
+   [12, 7, 7, 3], [13, 8, 8, 6], [14, 9, 9, 8], [15, 10, 10, 10, 12], [16, 11, 11, 12, 8],
+   [14, 12, 12, 13, 11], [15, 13, 13, 14, 14], [16, 14, 14, 15, 16], [15, 15, 15, 16, 12, 16]],
+  [[3, 1], [5, 9, 0], [6, 0, 0], [7, 0, 0], [8, 1, 1], [9, 2, 4], [10, 3, 5, 3], [11, 4, 7, 4],
+   [12, 5, 8, 7], [13, 6, 9, 11], [14, 7, 11, 15], [15, 8, 12, 6, 16], [16, 9, 13, 7, 10],
+   [13, 10, 14, 8, 12], [14, 11, 15, 9, 15], [15, 12, 16, 10, 13], [16, 13, 10, 11, 14, 16]],
+  [[4, 0], [5, 1, 6], [6, 2, 0], [7, 4, 0], [8, 5, 1], [9, 6, 3], [10, 7, 5, 4], [11, 9, 6, 10],
+   [12, 10, 7, 5], [13, 11, 8, 6], [14, 12, 9, 8], [15, 13, 10, 9, 12], [16, 14, 11, 10, 12],
+   [13, 15, 12, 11, 15], [14, 16, 13, 12, 14], [15, 11, 14, 13, 15], [16, 12, 15, 14, 16, 16]]]
 
 /-- One level of the opening: a level of leanVM's opening, and its fold grind. -/
 structure Level where
@@ -131,13 +160,13 @@ structure Level where
   foldGrindingBits : Nat
   deriving DecidableEq
 
-/-- **The levels of `2^n` words** at the rate exponent `logInvRate`: leanVM's ladder shape
-(`Whir.ladderShape`) with the tabulated query counts and fold grinds. `none` outside the valid
+/-- **The levels of `2^n` words** at the rate exponent `logInvRate`: leanPCS's ladder shape
+(`ladderShape`) with the tabulated query counts and fold grinds. `none` outside the valid
 shapes, and `none` if the tables do not have one count and one fold grind for each level, so that
 no level or grind is silently dropped. -/
 def ladder (n logInvRate : Nat) : Option (List Level) :=
   if Shape.Valid ⟨n, logInvRate⟩ then
-    let shape := Whir.ladderShape n logInvRate
+    let shape := ladderShape n logInvRate
     let queries := (queryTable.getD (logInvRate - 1) []).getD (n - minVariables) []
     let foldGrindingBits :=
       (foldGrindingTable.getD (logInvRate - 1) []).getD (n - minVariables) []

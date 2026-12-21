@@ -28,7 +28,20 @@ signature proofs, the CLI executables, the tests) is vendored.
 - `Proofs/lean_vm/LeanVM.lean` keeps only `LeanPcs.theorems_hold` (upstream's also states leanVM's own end theorems).
 - `Proofs/lean_vm/lakefile.toml` drops the `Literals` and `Elaborators` libraries, the tests and every `lean_exe`.
 - `lake-manifest.json` of `Proofs/lean_vm` is as `lake update` rewrote it (the order of two path packages).
-- No proof is changed. Everything this is not about is absent as whole modules.
+- **leanPCS's own WHIR shape** (2026-12-20, as the Rust's, `crates/upstream/README.md`): after level 0 the domain
+  shrinks by 4 bits instead of 3, and every later level folds 5 variables instead of 4. leanVM's own WHIR (`Whir.*`,
+  its tables and proofs) is unchanged.
+  - `Spec/Schemes/LeanPcsVerifier.lean`: `initialReduction`, `subsequentFold`, `levelsFrom` and `ladderShape`, which
+    `ladder` reads instead of `Whir.ladderShape`; the new `queryTable` and `foldGrindingTable`.
+  - `Pcs/Ladder.lean`: `LadderFacts` for two to six levels, later folds of 5, 1 to 5 variables left.
+  - `Pcs/Params/Table.lean`: `pcsCertTable` written by the Rust search
+    (`cargo test --release -p lean_pcs_verifier --test whir_table write_lean_cert_table -- --ignored`, in
+    `crates/upstream`); `pcsShapeOK` checks it in exact arithmetic at every shape.
+  - Later leaves are `3 · 2^5 = 96` words, above the 64 of leanVM's cost calculus: `Pcs/Complete/CostProgram.lean`
+    adds `RCosts W` (`VerifierProgram.Costs` with rows of `W` words), which `Complete/{Cost,CostRun,CostVerify}`
+    use at 96, and `Sound/Calls.lean` counts the verifier's calls at widths of 96. Every bound of `Security/` is
+    unchanged.
+- No other proof is changed. Everything this is not about is absent as whole modules.
 
 ## Build
 
@@ -40,6 +53,8 @@ lake update && lake exe cache get      # once
 LEAN_NUM_THREADS=8 systemd-run --scope -p MemoryMax=48G lake build LeanVM
 ```
 
-Built on h3 (2026-12-20): 10,069 jobs, 1 min 32 s wall (8 min 50 s CPU, Mathlib from the cache), no error;
-`LeanPcs.theorems_hold` depends on `[propext, Classical.choice, Quot.sound]` only (`#guard_msgs` in the build).
+Built on h5 (2026-12-20, the new shape, a fresh directory): 10,069 jobs, 30 s wall, no error (35 modules
+compiled, the others restored from Lake's artifact cache by their hashes); `LeanPcs.theorems_hold` depends on
+`[propext, Classical.choice, Quot.sound]` only (`#guard_msgs` in the build). Before the shape, on h3: 10,069 jobs,
+1 min 32 s wall, Mathlib from the cache.
 Not part of the other `formal/` builds, which use the previous toolchain (leanerVM `mumbai`, Lean `v4.34.1`).

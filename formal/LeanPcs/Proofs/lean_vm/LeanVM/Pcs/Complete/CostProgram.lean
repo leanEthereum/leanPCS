@@ -10,6 +10,10 @@ The cost, in leanVM's calculus (`VerifierProgram.Costs`), of leanPCS's `verifyWh
 rounds, each a round polynomial, a proof of work and a challenge (`costs_foldRounds`), then the
 levels' commitments, samples and openings (`costs_whirLevels`). On every valid shape the levels
 are admitted and `pcsCost` is at most `2^20` at height `36` (`pcsCheck_all`).
+
+leanVM's calculus bounds a commitment's rows by `64` words, leanVM's widest; leanPCS's later levels
+commit rows of `3 · 2^5 = 96` words. `RCosts W` is the same calculus with rows of at most `W` words
+(`RCosts.ofCosts` lifts leanVM's costs to it).
 -/
 
 @[expose] public section
@@ -18,6 +22,97 @@ namespace LeanPcs.Complete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+/-! ## The calculus with rows of `W` words -/
+
+/-- **`VerifierProgram.Costs` with rows of at most `W` words**: every commitment of `p` has height
+at most `height` and rows of at most `W` words, every run of `p` costs at most `n` quarters, and
+every value `p` returns satisfies `Q`. -/
+def RCosts (W height : ℕ) {α : Type} : VerifierProgram α → ℕ → (α → Prop) → Prop
+  | .ret a, _, Q => Q a
+  | .fail, _, _ => True
+  | .read k, n, Q => 1 ≤ n ∧ ∀ x, RCosts W height (k x) (n - 1) Q
+  | .sample k, n, Q => 4 ≤ n ∧ ∀ c, RCosts W height (k c) (n - 4) Q
+  | .grind _ k, n, Q => 5 ≤ n ∧ RCosts W height k (n - 5) Q
+  | .commit h _ r k, n, Q => h ≤ height ∧ r ≤ W ∧ 2 ≤ n ∧ RCosts W height k (n - 2) Q
+  | .query _ ps k, n, Q => VerifierProgram.openCost height ps.length ≤ n ∧
+      ∀ rows, RCosts W height (k rows) (n - VerifierProgram.openCost height ps.length) Q
+
+/-- `RCosts` without a postcondition. -/
+def RCostLE (W height : ℕ) {α : Type} (p : VerifierProgram α) (n : ℕ) : Prop :=
+  RCosts W height p n fun _ ↦ True
+
+namespace RCosts
+
+variable {W height : ℕ} {α β : Type}
+
+/-- **leanVM's costs are costs with rows of `W ≥ 64` words.** -/
+theorem ofCosts (hW : 64 ≤ W) {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}
+    (h : VerifierProgram.Costs height p n Q) : RCosts W height p n Q := by
+  induction p generalizing n with
+  | ret a => exact h
+  | fail => trivial
+  | read k ih => exact ⟨h.1, fun x ↦ ih x (h.2 x)⟩
+  | sample k ih => exact ⟨h.1, fun x ↦ ih x (h.2 x)⟩
+  | grind b k ih => exact ⟨h.1, ih h.2⟩
+  | commit ht w r k ih => exact ⟨h.1, h.2.1.trans hW, h.2.2.1, ih h.2.2.2⟩
+  | query i ps k ih => exact ⟨h.1, fun r ↦ ih r (h.2 r)⟩
+
+/-- Monotonicity in the budget and the postcondition. -/
+theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : RCosts W height p n Q)
+    (hnm : n ≤ m) (hQR : ∀ a, Q a → R a) : RCosts W height p m R := by
+  induction p generalizing n m with
+  | ret a => exact hQR a h
+  | fail => trivial
+  | read k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
+  | sample k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
+  | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
+  | commit ht w r k ih => exact ⟨h.1, h.2.1, by have := h.2.2.1; omega, ih h.2.2.2 (by omega)⟩
+  | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
+
+/-- **Sequencing**: the costs add, the continuation charged only at the values the first part
+returns. -/
+theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ} {Q : α → Prop}
+    {R : β → Prop} (hp : RCosts W height p n Q) (hf : ∀ a, Q a → RCosts W height (f a) m R) :
+    RCosts W height (p.bind f) (n + m) R := by
+  induction p generalizing n with
+  | ret a => exact (hf a hp).mono (by omega) fun _ h ↦ h
+  | fail => trivial
+  | read k ih =>
+    refine ⟨by have := hp.1; omega, fun x ↦ ?_⟩
+    have := ih x (hp.2 x)
+    rwa [show n - 1 + m = n + m - 1 by have := hp.1; omega] at this
+  | sample k ih =>
+    refine ⟨by have := hp.1; omega, fun x ↦ ?_⟩
+    have := ih x (hp.2 x)
+    rwa [show n - 4 + m = n + m - 4 by have := hp.1; omega] at this
+  | grind b k ih =>
+    refine ⟨by have := hp.1; omega, ?_⟩
+    have := ih hp.2
+    rwa [show n - 5 + m = n + m - 5 by have := hp.1; omega] at this
+  | commit ht w r k ih =>
+    refine ⟨hp.1, hp.2.1, by have := hp.2.2.1; omega, ?_⟩
+    have := ih hp.2.2.2
+    rwa [show n - 2 + m = n + m - 2 by have := hp.2.2.1; omega] at this
+  | query i ps k ih =>
+    refine ⟨by have := hp.1; omega, fun r ↦ ?_⟩
+    have := ih r (hp.2 r)
+    rwa [show n - VerifierProgram.openCost height ps.length + m =
+      n + m - VerifierProgram.openCost height ps.length by have := hp.1; omega] at this
+
+/-- Sequencing against a fixed budget: the first part spends `a` of `n`, the continuation the
+rest. -/
+theorem seq {p : VerifierProgram α} {f : α → VerifierProgram β} {a n : ℕ} {Q : α → Prop}
+    {R : β → Prop} (hp : RCosts W height p a Q) (hf : ∀ x, Q x → RCosts W height (f x) (n - a) R)
+    (ha : a ≤ n) : RCosts W height (p >>= f) n R :=
+  (bind hp hf).mono (by omega) fun _ h ↦ h
+
+/-- A commitment of height at most `height` and rows of at most `W` words costs `2`. -/
+theorem commitP {ht r : ℕ} (w : ℕ) (hht : ht ≤ height) (hr : r ≤ W) :
+    RCosts W height (VerifierProgram.readCommitment ht w r) 2 fun _ ↦ True :=
+  ⟨hht, hr, le_rfl, trivial⟩
+
+end RCosts
 
 /-! ## The fold rounds -/
 
@@ -57,13 +152,13 @@ def pcsCost (height : ℕ) : ℕ → List Level → ℕ
       pcsCost height (μ - level.whir.fold) (next :: rest)
 
 /-- Every commitment the levels read from a message of `μ` variables has height at most `height`
-and rows of at most `64` words. -/
+and rows of at most `96` words. -/
 def pcsHeightsLE (height : ℕ) : ℕ → List Level → Bool
   | _, [] => true
   | _, [_] => true
   | μ, level :: next :: rest =>
     decide (μ - level.whir.fold - next.whir.fold + next.whir.logInvRate ≤ height) &&
-      decide (3 * 2 ^ next.whir.fold ≤ 64) &&
+      decide (3 * 2 ^ next.whir.fold ≤ 96) &&
       pcsHeightsLE height (μ - level.whir.fold) (next :: rest)
 
 /-- Every query position of the levels has between `1` and `64` bits. -/
@@ -84,7 +179,7 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     ∀ (levels : List Level) (index : ℕ) (s : WhirState) (μ : ℕ),
       logN - s.alphas.length = μ → pcsHeightsLE height μ levels = true →
       pcsDepthsLE μ levels = true →
-      VerifierProgram.Costs height (whirLevels logN laneFolds evaluateBasis index levels s)
+      RCosts 96 height (whirLevels logN laneFolds evaluateBasis index levels s)
         (pcsCost height μ levels) fun _ ↦ True
   | [], _, _, _, _, _, _ => trivial
   | ⟨level, bits⟩ :: [], index, s, μ, hμ, _, hD => by
@@ -92,26 +187,26 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     have hr3 : roundCost 3 = 6 := rfl
     simp only [pcsCost]
     generalize hP : 2 ^ (μ - level.fold) = P
-    refine VerifierProgram.Costs.seq (costs_foldRounds bits level.fold s.claim)
+    refine RCosts.seq (RCosts.ofCosts (by norm_num) (costs_foldRounds bits level.fold s.claim))
       (fun r hr ↦ ?_) (by omega)
     obtain ⟨alphas, claim⟩ := r
     simp only at hr
     have hm : logN - (s.alphas ++ alphas).length = μ - level.fold := by
       rw [List.length_append, hr]; omega
-    refine VerifierProgram.Costs.seq (VerifierProgram.Costs.readN _) (fun _ _ ↦
-      VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
-          VerifierProgram.Costs.seq
-        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun queries hq ↦ ?_)
+    refine RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.readN _)) (fun _ _ ↦
+      RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.grindP _)) (fun _ _ ↦
+          RCosts.seq
+        (RCosts.ofCosts (by norm_num) (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1))) (fun queries hq ↦ ?_)
           ?_) ?_) ?_
     · have hqm := openCost_mono (height := height) hq
-      refine VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP index queries) (fun words _ ↦
-        VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
-          VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_)
+      refine RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.queryP index queries)) (fun words _ ↦
+        RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.require (n := 0) _)) (fun _ _ ↦
+          RCosts.seq (RCosts.ofCosts (by norm_num) (costs_sumcheck 3 _ _)) (fun r _ ↦ ?_) ?_)
             (Nat.zero_le _)) ?_
       · obtain ⟨tail, claim⟩ := r
-        refine VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _)
+        refine RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.require (n := 0) _))
           (fun _ _ ↦ ?_) (Nat.zero_le _)
-        exact (VerifierProgram.Costs.pure0 _).mono (Nat.zero_le _) fun _ _ ↦ trivial
+        exact (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.pure0 _)).mono (Nat.zero_le _) fun _ _ ↦ trivial
       all_goals simp only [hm, hP, hr3, List.length_replicate]
       all_goals omega
     all_goals simp only [hm, hP, hr3]
@@ -120,23 +215,23 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     simp only [pcsHeightsLE, Bool.and_eq_true, decide_eq_true_eq] at hH
     rw [pcsDepthsLE, Bool.and_eq_true, decide_eq_true_eq] at hD
     simp only [pcsCost]
-    refine VerifierProgram.Costs.seq (costs_foldRounds bits level.fold s.claim)
+    refine RCosts.seq (RCosts.ofCosts (by norm_num) (costs_foldRounds bits level.fold s.claim))
       (fun r hr ↦ ?_) (by omega)
     obtain ⟨alphas, claim⟩ := r
     simp only at hr
     have hm : logN - (s.alphas ++ alphas).length = μ - level.fold := by
       rw [List.length_append, hr]; omega
-    refine VerifierProgram.Costs.seq (VerifierProgram.Costs.commitP _
+    refine RCosts.seq (RCosts.commitP _
         (by rw [hm]; exact hH.1.1) hH.1.2) (fun _ _ ↦
-      VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _) (fun _ _ ↦
-      VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun _ _ ↦
-      VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
-      VerifierProgram.Costs.seq
-        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun queries hq ↦ ?_)
+      RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.sampleN _)) (fun _ _ ↦
+      RCosts.seq (RCosts.ofCosts (by norm_num) VerifierProgram.Costs.readE) (fun _ _ ↦
+      RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.grindP _)) (fun _ _ ↦
+      RCosts.seq
+        (RCosts.ofCosts (by norm_num) (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1))) (fun queries hq ↦ ?_)
           ?_) ?_) ?_) ?_) ?_
     · have hqm := openCost_mono (height := height) hq
-      refine VerifierProgram.Costs.seq VerifierProgram.Costs.sampleE (fun lam _ ↦
-        VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP index queries) (fun words _ ↦
+      refine RCosts.seq (RCosts.ofCosts (by norm_num) VerifierProgram.Costs.sampleE) (fun lam _ ↦
+        RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.queryP index queries)) (fun words _ ↦
           (costs_whirLevels logN laneFolds evaluateBasis (next :: rest) (index + 1) _
             (μ - level.fold) (by rw [glueLevel_alphas]; exact hm) hH.2 hD.2).mono ?_
             fun _ h ↦ h) ?_) ?_

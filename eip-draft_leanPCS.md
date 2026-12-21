@@ -30,7 +30,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 |--------------------------------|-------------------|
 | `LEANPCS_VERIFIER`             | TBD               |
 | `MAX_PCS_VARIABLES`            | `32`              |
-| `MAX_PCS_CLAIMS_PER_STATEMENT` | `256`             |
+| `MAX_PCS_CLAIMS_PER_STATEMENT` | `16` (provisional) |
 | `MAX_PCS_STATEMENTS_PER_WRAPPER` | `1024` (provisional) |
 | `PCS_GAS`                      | `5000`            |
 | `LEANPCS_SCHEME`               | `0x12`            |
@@ -237,7 +237,7 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 ## Reference Implementation
 
-Version `1`: leanVM's [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/5544ac754eb7e37d348bbcd867397f5b1d46c8d6/crates/lean_pcs).
+Version `1`: leanVM's [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/5544ac754eb7e37d348bbcd867397f5b1d46c8d6/crates/lean_pcs), with the WHIR shape of this repository's `crates/upstream` (after level 0 the domain shrinks by 4 bits instead of 3, and every later level folds 5 variables instead of 4; the query counts and grinds searched again at 160 bits).
 
 ## Security Considerations
 

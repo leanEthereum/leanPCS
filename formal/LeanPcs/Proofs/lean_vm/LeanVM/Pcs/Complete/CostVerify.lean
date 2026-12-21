@@ -10,7 +10,7 @@ public import LeanVM.Protocol.OpenWithHash
 
 `calls_run`: the verifier's run of a program of cost `n` (`LeanPcs.run`) makes at most `n` calls of
 the permutation, if the matrices of its commitments, and of the roots it starts from, have at most
-`64` words a row (`WidthsLE`, which `widthsLE_whirLevels` proves of the levels of a valid ladder),
+`96` words a row (`WidthsLE`, which `widthsLE_whirLevels` proves of the levels of a valid ladder),
 and heights at most those the cost allows. A read costs one, a challenge four, a proof of work
 five, a commitment two and an opening `4 k (1 + height)`, and each makes at most so many calls
 (`calls_openWith`).
@@ -246,11 +246,11 @@ theorem sampleQueries (depth count : ℕ) : WidthsLE W (sampleQueries depth coun
 
 end WidthsLE
 
-/-- Every level after the first of the levels reads rows of at most `64` words. -/
+/-- Every level after the first of the levels reads rows of at most `96` words. -/
 def foldsLE : List Level → Prop
   | [] => True
   | [_] => True
-  | _ :: next :: rest => 3 * 2 ^ next.whir.fold ≤ 64 ∧ foldsLE (next :: rest)
+  | _ :: next :: rest => 3 * 2 ^ next.whir.fold ≤ 96 ∧ foldsLE (next :: rest)
 
 /-- A ladder within the height bound has folds within the bound. -/
 theorem foldsLE_of_pcsHeightsLE (height : ℕ) :
@@ -261,11 +261,11 @@ theorem foldsLE_of_pcsHeightsLE (height : ℕ) :
     simp only [pcsHeightsLE, Bool.and_eq_true, decide_eq_true_eq] at h
     exact ⟨h.1.2, foldsLE_of_pcsHeightsLE height (next :: rest) _ h.2⟩
 
-/-- **The levels of the opening commit rows of at most `64` words**, on levels whose folds are
+/-- **The levels of the opening commit rows of at most `96` words**, on levels whose folds are
 short. -/
 theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     ∀ (levels : List Level) (index : ℕ) (s : WhirState), foldsLE levels →
-      WidthsLE 64 (whirLevels logN laneFolds evaluateBasis index levels s)
+      WidthsLE 96 (whirLevels logN laneFolds evaluateBasis index levels s)
   | [], _, _, _ => by unfold whirLevels; exact trivial
   | ⟨level, bits⟩ :: rest, index, s, h => by
     unfold whirLevels
@@ -286,21 +286,21 @@ theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E
         fun _ ↦ WidthsLE.bind (WidthsLE.queryP _ _) fun _ ↦ ?_
       exact widthsLE_whirLevels logN laneFolds evaluateBasis (next :: rest) _ _ h.2
 
-/-- **The opening's program commits rows of at most `64` words** on a ladder whose folds are
+/-- **The opening's program commits rows of at most `96` words** on a ladder whose folds are
 short. -/
 theorem widthsLE_verifyWhir (levels : List Level) (n : ℕ) (point : List E) (value : E)
     (ood : List E) (oodValue : E) (h : foldsLE levels) :
-    WidthsLE 64 (verifyWhir levels n point value ood oodValue) := by
+    WidthsLE 96 (verifyWhir levels n point value ood oodValue) := by
   unfold verifyWhir
   exact WidthsLE.bind WidthsLE.sampleE fun _ ↦ widthsLE_whirLevels _ _ _ _ _ _ h
 
 /-! ## The run -/
 
 /-- **`run` makes at most `n` calls** on a program of cost `n` whose commitments, and the roots it
-starts from, have at most `64` words a row and height at most `height`. -/
-theorem calls_run (height : ℕ) {α : Type} :
-    ∀ (P : VerifierProgram α) (s : PcsState) (n : ℕ) (Q : α → Prop), P.Costs height n Q →
-      WidthsLE 64 P → (∀ r ∈ s.roots, r.2.1 ≤ height ∧ r.2.2.1 ≤ 64 ∧ r.2.2.2 ≤ 64) →
+starts from, have at most `96` words a row and height at most `height ≥ 1`. -/
+theorem calls_run (height : ℕ) (hh1 : 1 ≤ height) {α : Type} :
+    ∀ (P : VerifierProgram α) (s : PcsState) (n : ℕ) (Q : α → Prop), RCosts 96 height P n Q →
+      WidthsLE 96 P → (∀ r ∈ s.roots, r.2.1 ≤ height ∧ r.2.2.1 ≤ 96 ∧ r.2.2.2 ≤ 96) →
       Calls (run callKeccakF1600 P s) n
   | .ret _, s, _, _, _, _, _ => by
     unfold run
@@ -314,7 +314,7 @@ theorem calls_run (height : ℕ) {α : Type} :
     · have h1 := hp.1
       refine Calls.mono (N := 1 + (n - 1))
         ((calls_absorb _ _ _).bind fun sp ↦
-          calls_run height _ _ (n - 1) Q (hp.2 _) (hW _) (by exact hs)) ?_
+          calls_run height hh1 _ _ (n - 1) Q (hp.2 _) (hW _) (by exact hs)) ?_
       omega
     · exact Calls.pure' _ _
   | .sample k, s, n, Q, hp, hW, hs => by
@@ -323,7 +323,7 @@ theorem calls_run (height : ℕ) {α : Type} :
     refine Calls.mono (N := 1 + (n - 4))
       ((calls_squeeze _).bind fun r ↦ ?_) ?_
     · obtain ⟨c, sp⟩ := r
-      exact calls_run height (k c) _ (n - 4) Q (hp.2 _) (hW _) (by exact hs)
+      exact calls_run height hh1 (k c) _ (n - 4) Q (hp.2 _) (hW _) (by exact hs)
     · omega
   | .grind bits k, s, n, Q, hp, hW, hs => by
     unfold run
@@ -334,7 +334,7 @@ theorem calls_run (height : ℕ) {α : Type} :
       · obtain ⟨pow, sp⟩ := r
         dsimp only
         split
-        · exact calls_run height k _ (n - 5) Q hp.2 hW (by exact hs)
+        · exact calls_run height hh1 k _ (n - 5) Q hp.2 hW (by exact hs)
         · exact Calls.pure' _ _
       · omega
     · exact Calls.pure' _ _
@@ -345,7 +345,7 @@ theorem calls_run (height : ℕ) {α : Type} :
       refine Calls.mono (N := 1 + (1 + (n - 2)))
         ((calls_absorb _ _ _).bind fun sp ↦ (calls_absorb _ _ _).bind fun sp' ↦ ?_) ?_
       · dsimp only
-        refine calls_run height k _ (n - 2) Q hp.2.2.2 hW.2 ?_
+        refine calls_run height hh1 k _ (n - 2) Q hp.2.2.2 hW.2 ?_
         intro r hr
         rcases List.mem_append.mp hr with hr | hr
         · exact hs r hr
@@ -360,16 +360,17 @@ theorem calls_run (height : ℕ) {α : Type} :
       obtain ⟨hht, hw, hr⟩ := hs _ (List.mem_of_getElem? hroot)
       dsimp only at hht hw hr
       have hle : VerifierProgram.openCost height ps.length ≤ n := hp.1
-      have hO := calls_openWith root ht w row 64 hw hr ps s.proof
-      refine Calls.mono (N := (ps.length * (8 * 64 / 136 + 1) + ps.length * ht) +
+      have hO := calls_openWith root ht w row 96 hw hr ps s.proof
+      refine Calls.mono (N := (ps.length * (8 * 96 / 136 + 1) + ps.length * ht) +
         (n - VerifierProgram.openCost height ps.length))
         (hO.bind fun o ↦ ?_) ?_
       · split
-        · exact calls_run height (k _) _ _ Q (hp.2 _) (hW _) (by exact hs)
+        · exact calls_run height hh1 (k _) _ _ Q (hp.2 _) (hW _) (by exact hs)
         · exact Calls.pure' _ _
       · have h3 : ps.length * ht ≤ ps.length * height := Nat.mul_le_mul_left _ hht
         have e : ps.length * (1 + height) = ps.length + ps.length * height := by ring
-        have e2 : 8 * 64 / 136 = 3 := by norm_num
+        have e2 : 8 * 96 / 136 = 5 := by norm_num
+        have h4 : ps.length ≤ ps.length * height := Nat.le_mul_of_pos_right _ hh1
         unfold VerifierProgram.openCost at hle ⊢
         rw [e] at hle ⊢
         rw [e2]

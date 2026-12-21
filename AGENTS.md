@@ -243,7 +243,13 @@ parentheses), same flags, `taskset -c 0-7`, idle hosts under their locks, memory
   248), PIOP execution 12,077 in the pure context (no `SLOAD`: the circuit's commitment in the code), the frame's
   `limits.execution` 14,677 (with `COLD_ACCOUNT_ACCESS`), standard 25,469, floor **29,704** = 64 · 386 + 5,000 (paid);
   no constructor arguments. The prover is unchanged (the label 98 bytes instead of 64).
-- Membership verifier: openings 421.8 / 386.4 / 476.4 KiB (the bench's pinned proof) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
+- **leanPCS's WHIR shape** (2026-12-20, [`crates/upstream/README.md`](crates/upstream/README.md)): after level 0 the
+  domain shrinks by 4 bits instead of 3, and later levels fold 5 variables instead of 4 (level 0 unchanged; leanVM's
+  own WHIR unchanged). Membership prover on h5, 8 threads (`taskset -c 0-7`), medians of 5 interleaved: 1.068 to
+  **0.936 s** (openings 0.437 to 0.304 s, the reduction unchanged), peak memory unchanged; the h2 and h3 rows above
+  predate it. Proofs and gas unchanged; the openings grow 11.8%.
+- Membership verifier: openings 470.8 / 434.2 / 531.7 KiB (the bench's pinned proof; 421.8 / 386.4 / 476.4 KiB before
+  leanPCS's shape of 2026-12-20) (the witness's, the circuit's and `T`'s, leanPCS's bytes;
   the format unchanged by v5c and the pruned masks). The gas:
   `cargo test --release -p evm -- --ignored --nocapture gas_report` ([`V5Z160.md`](docs/membership/V5Z160.md),
   "v5c on leanPCS"); v5z's and the superseded protocols' figures: [`docs/HISTORY.md`](docs/HISTORY.md).
@@ -369,11 +375,13 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   (`delta2Closed ≤ 2^-164`); **the recursion's completeness at the real deployment** (`RecCompose.Pi1K.recCompleteness_real`:
   the composed Lean prover rejected with probability at most δ1 + δh + 2^-164, under the evaluated checks and the two
   premises `Pi1CompletenessKeccak δ1`, `Pi1HazardKeccakHonest δh` about the honest π1-rec4 run at Keccak-f[1600]).
-- **leanPCS in Lean, vendored from leanVM `3f48028f`** ([`formal/LeanPcs`](formal/LeanPcs/README.md), built on h3, axioms
+- **leanPCS in Lean, vendored from leanVM `3f48028f`** ([`formal/LeanPcs`](formal/LeanPcs/README.md), built on h5, axioms
   `propext`, `Classical.choice`, `Quot.sound`): `LeanPcs.theorems_hold`, leanPCS's extraction (binding), completeness,
   zero-knowledge-layout completeness and zero knowledge, for leanVM's extractor and simulator, with the explanation
   [`docs/leanpcs/zk_for_free.tex`](docs/leanpcs/zk_for_free.tex). It states leanPCS itself, not this repository's two
-  lines on top of it (their Lean is still on the previous PCS).
+  lines on top of it (their Lean is still on the previous PCS), at the Rust's WHIR shape (since 2026-12-20: after
+  level 0 the domain shrinks by 4 bits, later levels fold 5), its 160-bit tables checked in exact arithmetic
+  (`pcsShapeOK`) from certificates the Rust search writes (its README).
 - **Argued and tested (current code)**: v5c's soundness and zero knowledge ([`docs/night/mgas.md`](docs/night/mgas.md)
   §2: the conic's binding, the pole condition (P5z) with v5c's owners asserted by `Index::new`, the revealed values'
   rank 9 at full size, `tests/v5z_hiding.rs`), the pruned masks' constructions and tests

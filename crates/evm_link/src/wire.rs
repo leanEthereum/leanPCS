@@ -62,8 +62,9 @@ pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
 /// The bytes of [`h40`]: a claim's hash, a statement.
 pub const H40_BYTES: usize = 40;
 
-/// The EIP draft's `MAX_PCS_CLAIMS_PER_STATEMENT`.
-pub const MAX_PCS_CLAIMS_PER_STATEMENT: usize = 256;
+/// The EIP draft's `MAX_PCS_CLAIMS_PER_STATEMENT`: one leanVM proof verifies every opening of a statement, so a
+/// statement must fit one proof. `16` is provisional (leanVM has not measured it); change it here only.
+pub const MAX_PCS_CLAIMS_PER_STATEMENT: usize = 16;
 
 /// The EIP draft's `h40(tag, x) = keccak256(tag || x || 0x00) || keccak256(tag || x || 0x01)[:8]`.
 pub fn h40(tag: &[u8], x: &[u8]) -> [u8; H40_BYTES] {

@@ -232,7 +232,8 @@ fn proofs_are_pinned() {
         .collect();
     // Re-pinned 2026-12-19 (`docs/night/eipfaithful.md`): v5d's label (the name `membership-v5d`, the proof frame's
     // resolved claim) changes every challenge and the masks' key; again for the 32-byte key (`k = 32`, 12 zero bytes).
-    assert_eq!(hex, "4124941c9bc9bb0f518eb4284313f98fd5c924e03d78cb6efabb90f94e86934e");
+    // Re-pinned 2026-12-20: leanPCS's WHIR shape (`crates/upstream/README.md`) changes the openings, not the proof.
+    assert_eq!(hex, "92633263688740d287c0d4180b153a2167b53b705f20dd2f1ba67bff65608ec3");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what

@@ -4,7 +4,7 @@
 
 mod search;
 
-use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
+use lean_pcs_verifier::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
 const LEAN_VERIFIER: &str = "Spec/Schemes/LeanPcsVerifier.lean";
@@ -77,6 +77,9 @@ fn lean_tables_match_the_search() {
         ("securityBits", SECURITY_BITS as usize),
         ("minVariables", MIN_VARIABLES),
         ("maxVariables", MAX_VARIABLES),
+        // leanPCS's own ladder; its level 0, later reductions and residual are leanVM's `Whir` constants.
+        ("initialReduction", LADDER.initial_reduction),
+        ("subsequentFold", LADDER.subsequent_fold),
     ] {
         assert_eq!(
             lean_value(&source, &format!("def {name} : Nat :=")),

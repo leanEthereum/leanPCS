@@ -17,35 +17,35 @@ open LeanVM LeanVM.Parameters
 
 /-- **What the levels of a valid shape satisfy.** -/
 structure LadderFacts (shape : Shape) (levels : List Level) : Prop where
-  /-- There are three to seven levels. -/
-  three_le_length : 3 ≤ levels.length
-  length_le : levels.length ≤ 7
-  /-- The pairs `(ℓ_i, ν_i)` are leanVM's ladder shape. -/
+  /-- There are two to six levels. -/
+  two_le_length : 2 ≤ levels.length
+  length_le : levels.length ≤ 6
+  /-- The pairs `(ℓ_i, ν_i)` are leanPCS's ladder shape. -/
   shape_eq : levels.map (fun level ↦ (level.whir.fold, level.whir.logInvRate)) =
-    Whir.ladderShape shape.n shape.logInvRate
-  /-- Every level folds `4` to `6` variables, queries `1` to `292` positions and grinds at most
+    ladderShape shape.n shape.logInvRate
+  /-- Every level folds `5` to `6` variables, queries `1` to `292` positions and grinds at most
   `16` bits before a fold challenge. -/
-  level_bounds : ∀ level ∈ levels, 4 ≤ level.whir.fold ∧ level.whir.fold ≤ 6 ∧
+  level_bounds : ∀ level ∈ levels, 5 ≤ level.whir.fold ∧ level.whir.fold ≤ 6 ∧
     1 ≤ level.whir.queries ∧ level.whir.queries ≤ 292 ∧ level.foldGrindingBits ≤ 16
   /-- The first level has the shape's rate and folds the `2^6` lanes. -/
   first : ∀ level ∈ levels.head?, level.whir.logInvRate = shape.logInvRate ∧
     level.whir.fold = Whir.initialFold
-  /-- The later levels fold four variables. -/
-  rest : ∀ level ∈ levels.tail, level.whir.fold = 4
-  /-- The folds leave `2` to `5` variables. -/
-  sum_fold : (levels.map (·.whir.fold)).sum + 2 ≤ shape.n ∧
+  /-- The later levels fold `subsequentFold` (five) variables. -/
+  rest : ∀ level ∈ levels.tail, level.whir.fold = subsequentFold
+  /-- The folds leave `1` to `5` variables. -/
+  sum_fold : (levels.map (·.whir.fold)).sum + 1 ≤ shape.n ∧
     shape.n ≤ (levels.map (·.whir.fold)).sum + 5
 
 instance (shape : Shape) (levels : List Level) : Decidable (LadderFacts shape levels) :=
-  decidable_of_iff (3 ≤ levels.length ∧ levels.length ≤ 7 ∧
+  decidable_of_iff (2 ≤ levels.length ∧ levels.length ≤ 6 ∧
     levels.map (fun level ↦ (level.whir.fold, level.whir.logInvRate)) =
-      Whir.ladderShape shape.n shape.logInvRate ∧
-    (∀ level ∈ levels, 4 ≤ level.whir.fold ∧ level.whir.fold ≤ 6 ∧
+      ladderShape shape.n shape.logInvRate ∧
+    (∀ level ∈ levels, 5 ≤ level.whir.fold ∧ level.whir.fold ≤ 6 ∧
       1 ≤ level.whir.queries ∧ level.whir.queries ≤ 292 ∧ level.foldGrindingBits ≤ 16) ∧
     (∀ level ∈ levels.head?, level.whir.logInvRate = shape.logInvRate ∧
       level.whir.fold = Whir.initialFold) ∧
-    (∀ level ∈ levels.tail, level.whir.fold = 4) ∧
-    ((levels.map (·.whir.fold)).sum + 2 ≤ shape.n ∧
+    (∀ level ∈ levels.tail, level.whir.fold = subsequentFold) ∧
+    ((levels.map (·.whir.fold)).sum + 1 ≤ shape.n ∧
       shape.n ≤ (levels.map (·.whir.fold)).sum + 5))
     ⟨fun ⟨a, b, c, d, e, f, g⟩ ↦ ⟨a, b, c, d, e, f, g⟩,
       fun ⟨a, b, c, d, e, f, g⟩ ↦ ⟨a, b, c, d, e, f, g⟩⟩
