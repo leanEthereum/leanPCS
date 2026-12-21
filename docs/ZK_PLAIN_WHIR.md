@@ -1,15 +1,17 @@
 # Zero knowledge over plain WHIR, by the committed layout
 
-**Question.** The membership proof's zero knowledge is proved over a zero-knowledge PCS (ZK-WHIR); the openings the
-code makes are leanVM's WHIR, which is not zero knowledge. Can the proof stay statistically zero knowledge when the
+**Question.** The superseded membership protocol's zero knowledge was proved over a zero-knowledge PCS (ZK-WHIR);
+the openings the code makes are plain WHIR's, which are not zero knowledge. Can the proof stay statistically zero knowledge when the
 openings are plain WHIR, by changing only what is committed?
 
 **Answer.** Yes, for any table: commit it in a **masked layout** (below), four times its size, and plain WHIR's
-opening reveals nothing about the data beyond the claim's value (Theorem 1). The layout follows
-[`zk_whir_for_free.tex`](../../zk-for-free/zk_whir_for_free.tex) (random values in a half that the claim does not read,
-and a random partner of the first folded variable), adapted to three things that note does not have: entries in
-`K = GF(2^64)` with challenges in `E = GF(2^192)`, WHIR's first round folding six variables (the lanes) by a sumcheck,
-and the commitment's out-of-domain answers. Two of the adaptations are forced, and the obvious alternatives leak
+opening reveals nothing about the data beyond the claim's value (Theorem 1). The layout follows the zk-for-free note
+(random values in a half that the claim does not read, and a random partner of the first folded variable), adapted to
+three things its first version did not have: entries in `K = GF(2^64)` with challenges in `E = GF(2^192)`, WHIR's
+first round folding six variables (the lanes) by a sumcheck, and the commitment's out-of-domain answers. The note's
+current version, leanVM's ("WHIR is already zero-knowledge", [`leanpcs/zk_for_free.tex`](leanpcs/zk_for_free.tex),
+proved in `formal/LeanPcs`), now has all three; it is leanPCS's own zero-knowledge layout, which the membership proof
+does not use. Two of the adaptations are forced, and the obvious alternatives leak
 (section 5).
 
 **Deployed: the pruned layouts** (2026-12-19, [`night/mmask.md`](night/mmask.md)). The theorems below are stated
@@ -39,15 +41,14 @@ multilinear extension of `g : {0,1}^m → E` is `g(p) = Σ_i g(i) eq(p, i)`; `φ
 ## 1. What a plain WHIR opening reveals
 
 `pcs_claim::lean_pcs::open` proves a claim `f(P) = v` on a table `f ∈ K^{2^n}` (`n = d + 6`) with leanPCS's WHIR
-(rate `1/2`; this section was written for the previous PCS, leanVM `c445e3d5`'s WHIR, whose view is the same in
-form). Index `i = x + 2^d s`: `x ∈ [0, 2^d)` the **in-lane** index, `s ∈ [0, 64)` the **lane**; a
+(rate `1/2`; this section was written for the previous PCS, leanVM `c445e3d5`'s WHIR, whose view has the same form). Index `i = x + 2^d s`: `x ∈ [0, 2^d)` the **in-lane** index, `s ∈ [0, 64)` the **lane**; a
 point `p ∈ E^n` is `(p^in, p^lane)`, coordinate `b` for bit `b`. Lane `s` is the polynomial
 `L_s(Y) = Σ_x f(x, s) X_x(Y)` in the novel basis `X_x = Π_{b ∈ x} Ŵ_b` of the PCS's NTT (`Ŵ_b` the normalized
 subspace polynomial of `span(1, Y, ..., Y^{b−1})` in `K`'s polynomial basis), encoded at the `2^{d+1}` points
-`y_π ∈ K` (`π`'s bits as `K`'s). The opening (PCS claim version 1's, whose Rust is removed; leanPCS's,
-`lean_pcs_verifier::verify`, takes `γ_P = 1` and `γ_z = ε`, its first challenge, with the same view) is,
-with `C = {P, z_1, ..., z_m}` the claim and the out-of-domain points (`m = 1` in `pcs_claim`, `2` in the EIP draft),
-`λ` the first challenge and `W = Σ_{c ∈ C} γ_c eq(c, ·)` (`γ_P = λ`, `γ_{z_k}` fixed):
+`y_π ∈ K` (`π`'s bits as `K`'s). The opening (`lean_pcs_verifier::verify`) is, with `C = {P, z_1, ..., z_m}` the
+claim and the out-of-domain points (`m = 1` in leanPCS and the EIP draft; the construction holds for any `m`, and is
+checked at 1 and 2) and `W = Σ_{c ∈ C} γ_c eq(c, ·)` (leanPCS: `γ_P = 1`, `γ_z = ε` its first challenge; version 1
+had `γ_P = λ`, the same view):
 
 - **(V1)** the commitment's answers `f(z_k)` and the claim's value `v`;
 - **(V2)** level 0's sumcheck: six round polynomials `S_i(Y) = Σ_{u_{>i} ∈ {0,1}} F(α_{<i}, Y, u_{>i})` of
@@ -211,8 +212,8 @@ block is uniform on `K^{17}` given the view: 1,088 bits. So the hybrid fails wit
 
 ## 4. Statistical zero knowledge of an application
 
-Theorem 1 is for one opening per commitment (`pcs_claim::open_batch` on several claims would show `k |Q|` rows and
-`k` folds `f_1`: not covered; an application must never open `W` or `T` twice), with the claim point fixed before the
+Theorem 1 is for one opening per commitment (`k` claims opened on one commitment would show `k |Q|` rows and `k`
+folds `f_1`: not covered; an application must never open `W` or `T` twice), with the claim point fixed before the
 opening's coins.
 
 **Under Fiat–Shamir the claim point depends on the commitment**: on its root and on its out-of-domain answers
@@ -298,19 +299,15 @@ The tables holding witness data are `W` and `T`; the circuit's table is public.
 ## 8. Remaining
 
 Built since: the membership protocol in these layouts, v5z ([`membership/V5Z.md`](membership/V5Z.md): `W` in this
-section's layout, `T` in section 9's at `2^28`, sparse masks), and its Lean zero knowledge over plain WHIR (on the
-previous PCS; not yet adapted to leanPCS, [`membership/V5Z160.md`](membership/V5Z160.md) §9). Left:
+section's layout, `T` in section 9's at `2^28`; the cheaper variant first written here, sparse masks and the limb
+kernel in place of `h`, is what v5z took), with pruned masks since v5c ([`night/mmask.md`](night/mmask.md)), and its
+Lean zero knowledge over plain WHIR (full masks, on the previous PCS; [`membership/V5Z160.md`](membership/V5Z160.md)
+§9). Left:
 
 - Several openings of one commitment (Lemma 3 for `k` folds).
-- An end-to-end test of the inventory: a prover hook fixing the coins, and the whole streams of `embed(D) + R` and
-  `embed(D') + R + ρ` compared but for level 0's Merkle data (the tests check (V2) by the document's formula, checked
-  against the prover on one table).
-- **A cheaper variant** (written before v5z, which took its sparse masks and the limb kernel, section 9): the random
-  region need only contain the construction's corrections, so the masks can be sparse (about 256 low coefficients a lane, about ten nonzero partner lanes, all-zero lanes skipped by
-  the commitment); and for `T` the limb kernel, with the limbs as in-lane bits and generic limb weights `(1, a, b,
-  ab)`, can mask the rows in place of `h`. `T` split into `T_q` and `T_P` (`2^28` each) then fits WHIR, at one more
-  commitment, claim and revealed value (39,848 gas with one out-of-domain answer); the prover is estimated at about
-  1.5× today's.
+
+Done since: the end-to-end test of the inventory, the whole openings of `embed(D) + R` and `embed(D') + R + ρ` equal at
+the same coins but for level 0's sibling digests (`mask::tests::the_whole_opening_of_{w,t}_is_the_same_but_for_level_0_siblings`).
 
 ## 9. The kernel layout (for `T`)
 
@@ -404,8 +401,8 @@ row's first block is uniform given the view.
 
 `M` need only contain the constructions' masks, for every coin: **dense in four fixed groups** (0–3; three of them
 are a `K`-basis for `c'_g` except with probability `≤ 2^{-127}`, and three of their lanes for `c_u`), and at in-lane
-positions `< 2^{r+3}` elsewhere for **one** out-of-domain answer (`2^11` at `|Q| ≤ 254`, `2^12` at leanPCS's 289; as deployed: `pcs_claim`'s
-commitment carries one answer, v5z's `layout::mask_run`), `< 2^{r+5}` for **two** (the EIP draft's): stage 1's `H` on
+positions `< 2^{r+3}` elsewhere for **one** out-of-domain answer (`2^11` at `|Q| ≤ 254`, `2^12` at leanPCS's 289; as
+deployed: one answer a commitment, v5z's `layout::mask_run`), `< 2^{r+5}` for **two** (an earlier EIP draft's): stage 1's `H` on
 three positions `< 64`, stage 2 below `2^r`, stage 3's `U ⊗ V` with `V` on the high bits (N4) needs: three bits
 suffice for `m = 1` out-of-domain point, five for `m = 2`. So a prover draws about `5 · 4 · 2^{d−2}` words plus
 `5 · 28 · 2^{r+3}` (one answer): for `T` at `2^28`, about 21 M words, and `a = 1` lanes outside the four groups are

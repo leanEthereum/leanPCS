@@ -6,14 +6,14 @@ knowledge over plain WHIR; [`../formal/README.md`](../formal/README.md), "Member
 and its work packages: [`LEAN_V5Z_PLAN.md`](LEAN_V5Z_PLAN.md)) and the **recursion**
 ([`leanvm/rec/SPEC-REC.md`](leanvm/rec/SPEC-REC.md): π2v4 over π1-rec4, π1's three claims hashed in π2's circuit, the
 copy sum forced by `Q`'s layout; "leanVM by recursion: the end theorems"), both on PCS claim version 1. The deployed
-code (v5z on leanPCS; π2v5: `k4` rows, fused bit+XOR units, five-limb ports, the `K320` fork, 40-byte roots) has no
-Lean theorem: it rests on tests. This is what each port leaves; the
+code (membership v5d and π2v10 on leanPCS, each the PIOP contract of a leanPCS proof frame returning `pcs_statement`,
+[`night/eipfaithful.md`](night/eipfaithful.md)) has no end-to-end Lean theorem: it rests on tests. This is what each port leaves; the
 intermediate protocols of `866ba889` were never ported.
 
 **Both ports are over the previous PCS.** The theorems are about PCS claim version 1 (leanVM `c445e3d5`'s WHIR at 128
 bits, Keccak-256 trees, 32-byte roots, `keccak256` payloads). Since 2026-12-18 the Rust opens with leanPCS (leanVM
-`7ded2a60`: 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds, `K320` payloads) and version 1's Rust is
-removed. Until the Lean is adapted ([`membership/V5Z160.md`](membership/V5Z160.md) §9,
+`10a632c8`, vendored in `crates/upstream`: 160 bits, SHAKE256-320 trees, 40-byte roots, fold grinds) and version 1's
+Rust is removed. Until the Lean is adapted ([`membership/V5Z160.md`](membership/V5Z160.md) §9,
 [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md) §3): everything builds, `Evm5` and `V5z` on the previous PCS's
 contract graph (restored 2026-12-18), and the Rust's checks of the checked-in graphs against the deployed ones are
 ignored (`graph5_lean_is_current`, `keccak_graph_lean_is_current`); the differential runners do not read the Rust's
@@ -110,7 +110,7 @@ removed; their last outputs come from git history (not committed).
 
 | writer | Lean file | state |
 |---|---|---|
-| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`, passing since 2026-12-19: v5c's graph in the previous PCS's claim form) | `formal/Evm5/Evm5/Graph.lean` | the previous PCS's contract (restored 2026-12-18 after a regeneration for leanPCS broke `Evm5`; the writer now writes leanPCS's graph, so its check is ignored until `Evm5` is adapted) |
+| `crates/membership/evm/src/lean5.rs` (`graph5_lean_is_current`, ignored since v5d) | `formal/Evm5/Evm5/Graph.lean` | v5c's contract in the previous PCS's claim form; v5d's contract (proof frame, statement returned) is not what `Evm5` states |
 | `crates/membership/quotient/examples/v5z_statement_vectors.rs` | `formal/Statement5`'s `membership-v5z-differential` | leanPCS's roots and openings; the runner reads version 1's raw form: to adapt |
 | `crates/membership/quotient/examples/dump_v5z_circuit.rs` | `formal/Kc5Circuit`'s `kc5-dump-circuit` | v5z's padded wiring (current) |
 | (removed with the superseded protocol's Rust) `crates/membership/evm/src/lean.rs` | `formal/Implementation/Graph.lean`, `Implementation/Diff.lean`'s inputs | the superseded graph: 537 nodes, 39 output words, three claims (frozen, no generator left; `Evm5` imports `Implementation`) |
@@ -120,7 +120,7 @@ removed; their last outputs come from git history (not committed).
 | `crates/leanvm/rec/tests/lean_statement_keccak.rs` (`keccak_statement_data_is_current`, ignored: slow) | `formal/RecStatement/RecStatement/Data.lean` | **π1-rec4's** circuit on the previous PCS (last regenerated 2026-11-11, not for leanPCS) |
 | `crates/leanvm/rec/tests/lean_graph_keccak.rs` | `RecGraphKeccak/Emitted.lean` | **π1-rec4's** on the previous PCS (`GraphsAgreeK4` holds there); the Rust's check `keccak_graph_lean_is_current` is ignored until the Lean states leanPCS |
 | `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` | `UniKeccakTest/Runner.lean`'s input | π1-rec4's vectors too (`keccak_rec4`, the real `keccak{128,}_rec4.txt`), now leanPCS's proofs (40-byte roots) |
-| `crates/leanvm/rec/tests/lean_circuit_keccak.rs` (`keccak_pi1_rec4`) | `RecCircuit`'s `rec-circuit-diff`, `rec-circuit-keccak` | **π1-rec4's** (identical to the Rust's on the previous PCS; π2's circuit now hashes `K320` payloads) |
+| `crates/leanvm/rec/tests/lean_circuit_keccak.rs` (`keccak_pi1_rec4`) | `RecCircuit`'s `rec-circuit-diff`, `rec-circuit-keccak` | **π1-rec4's** (identical to the Rust's on the previous PCS; π2's circuit now hashes each of π1's claims with `h40("leanPCS-claim", ·)`) |
 | `crates/leanvm/rec/tests/lean_pi2_prover.rs` | `RecCompose`'s `RecComposeTest/Pi2Prover.lean` | **π2v4's** (3/3 vectors agreed on the previous PCS) |
 
 **Lean comments** of the leanVM line cite the design documents by their names at `f96a7938` (`SPEC-FLOCK.md`,

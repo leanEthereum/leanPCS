@@ -236,6 +236,11 @@ The night of 2026-12-19 and one WHIR prover (8 cores, medians of 5 interleaved; 
 pipeline on h2: 4.879, 3.888, 3.915 s (fast mode 3.423, 3.438 s); on h3: 2.289, 2.037, 2.007 s (fast 1.815,
 1.790 s); resident 15.8, 4.10, 3.98 GB.
 
+`lean_pcs_prover` before leanVM's L13–L18 (2026-12-19): as fast but heavier, so `crates/whir` stayed until `nowhir`.
+At leanVM `5b22238c` (h3, ours → `lean_pcs_prover`): membership 1.042 s, 4.34 GiB → 1.131 s, 10.01 GiB; pipeline
+2.291 s, 15.79 GB → 2.485 s, 20.04 GB. At `10e6fd15` (h2, AVX2, `3ada4189` → the port): membership 2.080 → 2.068 s,
+peak 2.39 → 4.42 GiB; pipeline (low memory) 4.060 → 3.955 s, 4.01 → 4.76 GB.
+
 Before the PCS claims the pipeline took 2.06 s on the M4 Max and 0.59 s on 64 threads; π2 on the M4 Max before the
 prover's optimisations, 4.4 s + 1.7 s openings and 3.8 s of witness, 9.8 GB.
 
