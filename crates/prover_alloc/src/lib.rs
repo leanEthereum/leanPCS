@@ -40,11 +40,11 @@ mod arena {
 
     /// Allocations of at least this many bytes come from the arena; `UNSET` before the first big allocation (then
     /// the default), `OFF` for none.
-    pub static FROM: AtomicUsize = AtomicUsize::new(UNSET);
-    pub const UNSET: usize = 0;
-    pub const OFF: usize = usize::MAX;
+    static FROM: AtomicUsize = AtomicUsize::new(UNSET);
+    const UNSET: usize = 0;
+    const OFF: usize = usize::MAX;
     /// The smallest request that may be the arena's: below it, no check of [`FROM`]'s state is needed.
-    pub const SMALLEST: usize = 64 << 10;
+    const SMALLEST: usize = 64 << 10;
     static BASE: AtomicUsize = AtomicUsize::new(0);
     static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -250,7 +250,7 @@ pub fn release() {
 }
 
 /// Returns the pages wholly inside `words` to the system (Linux; elsewhere nothing): they read zero when next
-/// touched. For the dead part of a live buffer, so that it is no longer resident. [Added here, night `mmem2`.]
+/// touched. For the dead part of a live buffer, so that it is no longer resident.
 pub fn discard<T: Copy>(words: &mut [T]) {
     #[cfg(target_os = "linux")]
     {

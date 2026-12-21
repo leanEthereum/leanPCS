@@ -1,7 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Test-only: leanPCS's WHIR as the tests of the masked
 // layouts read it, on leanVM's own prover crates (`pcs`, its encode and `open_points`) and verifier
-// (`verifier::verify_whir`), in place of this repository's former WHIR prover (`crates/whir`, removed). The tree hash
-// is `lean_pcs_prover`'s (`ShakeTree` there, private), copied.
+// (`verifier::verify_whir`). The tree hash is `lean_pcs_prover`'s (`ShakeTree` there, private), copied.
 //! What the tests of [`crate::mask`] and [`crate::lean_pcs`] need of a WHIR opening besides its bytes: the codeword's
 //! rows at chosen positions ([`encoded_rows`]), and an opening at coins that depend on no root ([`run_opening`]), with
 //! everything it shows ([`Opening`]: every scalar, every Merkle opening's rows and sibling digests, the fold
