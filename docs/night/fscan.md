@@ -1,5 +1,9 @@
 # fscan: the frame of PCS claims found by a scan (no index byte)
 
+**Superseded twice**: reverted the same night (last section), and the frame of PCS claims itself replaced by the
+proof-frame model (`eipfaithful.md`, 2026-12-19): no contract reads a frame, carries an index byte or checks a frame's
+length any more.
+
 Calldata of the membership contract (v5c) and of π2v5 (and π1's main-line contract) no longer ends with the index of
 the transaction's frame of PCS claims. The contract scans frames from 0 (`evm_link::frame_scan_code`): the first
 dependency verification frame whose `data` starts with `PCS_SCHEME`; a transaction without one halts (`FRAMEPARAM` on a

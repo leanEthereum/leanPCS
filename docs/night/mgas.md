@@ -5,6 +5,10 @@ prover by more than ~5% on 8 AVX2 cores, keeping zero knowledge and ~128-bit sou
 (−1,536, −4.1%), the prover unchanged** (AVX2 8 P-cores 2.312 s against 2.313 s, 4.34 GiB both). The rest of this
 note explains where the gas goes, why the family the proof belongs to has little more to give, and the dead ends.
 
+**Status (2026-12-21).** v5c's protocol is current: since the proof-frame model it is the PIOP of membership **v5d**
+(`eipfaithful.md`: a frame of 386 B, 29,704 gas). The gas figures here (37,312, 35,776) are of the frame-of-claims
+model with per-claim payloads and `pcs_gas = 5,000 + 1,000` a claim (then 27,656 with `listhash.md`), all history.
+
 ## 1. Where the 337 bytes and the three claims come from (base)
 
 The transaction is floor-bound: `gas = max(standard, floor)`, `floor = 64 · (calldata + frame) + pcs_gas`,
@@ -86,8 +90,7 @@ full-domain protocol (`PROTOCOL.md`) used the same kind of conic for `X, C, V + 
 | prover, AVX-512 (h3, 8 cores, `taskset -c 0-7`, medians of 5 interleaved) | 1.039 s | 1.039 s |
 | peak memory | 4.34 GiB | 4.34 GiB |
 
-(h2's load average was 3–4.6 during the A/B from other agents' work outside the lock: the two columns are
-comparable, not absolute.)
+(h2's load average was 3–4.6 during the A/B: the two columns are comparable, not absolute.)
 
 ### 2.1 Soundness (v5c), as V5Z.md §3 with these changes
 
@@ -192,8 +195,7 @@ claim the ood point (a point of independent coordinates, never `(p_k(s), limb we
 ### 4.4 Small options, not taken
 
 - **The frame's index byte** (−64): the contract could find the PCS frame (scan, or a fixed position) instead of
-  reading its index; it needs the frame count (`TXPARAM`, not in the mock machine) or a convention, and the ABI is
-  shared with π2. A decision for the EIP's integration, not a protocol change.
+  reading its index. Tried and reverted (`fscan.md`); moot since the proof frame.
 - **The statement's 64 bytes**: in an application the root is the calling contract's storage and the call to the
   verifier is not transaction calldata; the benchmark calls the verifier directly.
 
@@ -203,7 +205,7 @@ The superseded protocol's shape (one cell a point, one wiring value, the conic o
 34,240 gas (−1,536 more than v5c), but `T` at `2^29` words for the partner lanes (`ZK_PLAIN_WHIR.md` §9), about
 +50–70% prover. Not wanted.
 
-## 4.6 Review
+### 4.6 Review
 
 An independent adversarial review of `6becb659` (soundness, zero knowledge, contract = verifier, code; full-size
 ignored tests rerun on h4) found no critical or major protocol issue: the conic's binding (`ΔX + ΔS t + (ΔX + ΔC +
@@ -214,9 +216,9 @@ to `AGENTS.md`, `V5Z.md`, `V5Z160.md`; the Lean-facing outputs `dump_v5z_circuit
 swapped variant (now `Y <-> C`, the two `ṽ`-cells), `record.rs`'s comment. Also noted: the zero-knowledge argument
 needs no extra `2 · 2^-128` for the tied claim point (only (N2), on in-lane coordinates, concerns the point).
 
-## 5. Next
+## 5. Next (as of the run)
 
-- **A prover idea the protocol allows (not built, for the prover's owners)**: `W`'s masked layout (`2^26` words for
+- **A prover idea the protocol allows** (built the same night as the pruned masks, `mmask.md`): `W`'s masked layout (`2^26` words for
   `2^24`) fills the `h = 0` halves and the 32 `a = 1` lanes with uniform words, but Theorem 1's construction
   (`ZK_PLAIN_WHIR.md` Lemma 3) uses less: the rows need each lane's `h = 0` half of degree `≥ |Q|` only (stage 2
   interpolates degree `< |Q|`), the out-of-domain answer one more coefficient (stage 3), and `f_1` with its six round
@@ -226,5 +228,6 @@ needs no extra `2 · 2^-128` for the tied claim point (only (N2), on in-lane coo
   the theorem for that support (the Lean's `MaskBad` and `MaskKer` hypotheses change).
 
 - The Lean side of v5c (§2.1, §2.2): `Statement5`'s placement and identity, the conic claim, (P5z) with the new owners,
-  the anchors, `N2Claims` at the conic point, the one-stage `ε_rev`.
-- `V5Z.md`, `V5Z160.md`, `V5Z_HIDING.md`, `V5Z_POLES.md` and `AGENTS.md`'s numbers to move to v5c when it is merged.
+  the anchors, `N2Claims` at the conic point, the one-stage `ε_rev` (since done on the previous PCS's model, with
+  v5z's full masks: `AGENTS.md`, "Lean, v5c").
+- `V5Z.md`, `V5Z160.md`, `V5Z_HIDING.md`, `V5Z_POLES.md` and `AGENTS.md`'s numbers to move to v5c (done at the merge).

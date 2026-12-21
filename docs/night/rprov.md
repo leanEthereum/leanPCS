@@ -7,10 +7,15 @@ witness, proof and four openings; `bench.sh`'s second benchmark). Every change b
 are the same byte for byte** (the pipeline's pinned prints `6d1721f5 / dd9036d2 / d243bd3e / 9f8beb1a`, π1's stream
 the committed `keccak128_rec4.txt`), so calldata, claims and gas are untouched. No format changed.
 
+**Status (2026-12-21).** A record of π2v5's prover (D16v). Its `whir` knobs (`set_lean_ligero_bytes`,
+`PIPELINE_LIGERO_MB`, the encode in parts, `whir::merkle`) were `crates/whir`'s, removed the same night (`nowhir.md`);
+the arena became `crates/prover_alloc` (`mmem2.md`). Today's pipeline: 3.915 s on h2, 3.98 GB (`nowhir.md`). π2v6
+(`rgas` below) lives on branch `night-pi2v6`, not merged; π2v7 (`rlcvp.md`) took its place.
+
 ## 1. Results
 
 h2 (Intel Core Ultra 7 265, Arrow Lake, AVX2 + GFNI + 256-bit VPCLMULQDQ, no AVX-512), 8 P-cores (`taskset -c 0-7`,
-`LEANVM_NUM_THREADS=8`), `RUSTFLAGS=-C target-cpu=native`, under `flock /root/night-bench.lock`; each figure a run of
+`LEANVM_NUM_THREADS=8`), `RUSTFLAGS=-C target-cpu=native`; each figure a run of
 three warm passes (median), runs interleaved with the base (`night-opt`, `4689893f`):
 
 | | base | `b0d28f44` |
@@ -30,7 +35,7 @@ The AVX2 baseline had not been measured before: **4.98 s and 15.8 GB** (h3, AVX-
 ### 1.1 AVX-512 (h3)
 
 The AVX2 changes are behind `cfg(not(avx512…))`; the memory changes (§2.1, §2.4) apply to every target and cost
-AVX-512 what they cost AVX2. h3 (AMD EPYC 9355P), `taskset -c 0-7`, its lock, binaries built on h5 with the Zen 5
+AVX-512 what they cost AVX2. h3 (AMD EPYC 9355P), `taskset -c 0-7`, binaries built on h5 with the Zen 5
 flags of `AGENTS.md`, 3 interleaved runs of 3 warm passes:
 
 | | base | `b0d28f44` |

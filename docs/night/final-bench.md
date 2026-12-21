@@ -1,15 +1,19 @@
 # Final benchmark of the night: baseline `4689893f` against `night-opt` `49b857f3`
 
+**Status (2026-12-21).** A measurement of 2026-12-19, before the list hash, the proof frame and `crates/whir`'s
+removal: its gas rows are of the frame-of-claims model (history), its prover rows `crates/whir`'s. Current figures:
+`AGENTS.md`, "Numbers".
+
 Tag `finalbench`. Both commits built from `git archive` copies on h4 with the same flags, binaries copied to the
-benchmark hosts; 8 threads (`LEANVM_NUM_THREADS=8`), `taskset -c 0-7` (h2: its 8 P-cores; h3: 8 cores), under the
-hosts' bench locks, **5 runs of each, interleaved, medians** (the recursion pipeline's run is itself the median of 3
+benchmark hosts; 8 threads (`LEANVM_NUM_THREADS=8`), `taskset -c 0-7` (h2: its 8 P-cores; h3: 8 cores),
+**5 runs of each, interleaved, medians** (the recursion pipeline's run is itself the median of 3
 warm passes, `PIPELINE_REPEAT=3`). AVX2 build (h2, Arrow Lake): `-C target-cpu=x86-64-v3 -C
 target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`. AVX-512 build (h3, Zen 5): the AGENTS.md flags. Gas and calldata
 from `gas_report` and `real_end_to_end` (h4, same on any host). Memory: the benchmark's own peak and
 `/usr/bin/time -v` max RSS agree for membership; for the pipeline, "peak RSS" is the warm passes' resident peak as the
 test prints it. Night-opt defaults to its low-memory pipeline; `PIPELINE_FAST=1` is its fast mode.
 
-## ZK Merkle membership (v5z)
+## ZK Merkle membership (v5z → v5c)
 
 "prover total" is the bench's witness .. openings (the setup index, 0.34 s, is built once and excluded, as in the
 baseline's figure).
@@ -73,4 +77,3 @@ Phases are medians over the 5 runs of each run's median of 3 warm passes; the to
 - The `time -v` max RSS of the fast pipeline (11.2 GB) is above the warm-pass peak (9.7 GB): it includes the
   first, cold pass and the per-circuit setup.
 - All gas figures exclude the 21,000 base and the frame's per-frame costs, as in AGENTS.md.
-- Raw logs: h2 `/root/night-finalbench/logs-avx2`, h3 `/root/night-finalbench/logs-avx512`, h4 `/root/night-finalbench/gas-*.log`.

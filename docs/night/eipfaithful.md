@@ -2,13 +2,13 @@
 
 # The prototype on the EIP draft's proof-frame model (`eipfaithful`, 2026-12-19)
 
-The EIP draft (`eip-draft_leanPCS.md`, the user's current version) replaces the frame of PCS claims (a dependency
+The EIP draft (`eip-draft_leanPCS.md`) replaces the frame of PCS claims (a dependency
 frame whose payload a contract checks with `FRAMEDATALOAD`) by **one leanPCS proof frame a STARK**: the frame names
 the protocol verifier `LEANPCS_VERIFIER`, which runs the PIOP contract in EIP-8141's pure context and accepts iff the
 contract returns the frame's 40-byte **statement**, `pcs_statement` of the claims, which the block proves. This note
-says what the prototype now does, the gas before and after, the soundness and zero-knowledge argument of the
-change, and where the prototype still differs from the draft. Scope here: the shared core and membership; the
-recursion's π2 (π2v10) is the agent `eiprec`'s.
+says what the prototype does, the gas before and after, the soundness and zero-knowledge argument of the change, and
+where the prototype still differs from the draft: §1–§6 the shared core and membership (v5d), §7 the recursion
+(π2v10). This is the current model; the frame of PCS claims it replaced (`fscan.md`, `listhash.md`) is history.
 
 ## 1. What changed
 
@@ -24,7 +24,9 @@ leanPCS's verifier (`decode`) also asks `n` in its tables (`16..=32`). `evm_link
 
 **The statement** (`evm_link::wire`): `h40(tag, x) = keccak256(tag ‖ x ‖ 0x00) ‖ keccak256(tag ‖ x ‖ 0x01)[:8]`,
 `claim_hash(c) = h40("leanPCS-claim", c)`, `pcs_statement(claims) = h40("leanPCS-statement", claim_hash(c_1) ‖ … ‖
-claim_hash(c_k))`, `1 ≤ k ≤ 256`; `pcs_claim::lean_pcs::{PcsClaim::hash, pcs_statement, block_proves}`.
+claim_hash(c_k))`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (one named constant in `evm_link::wire`, provisional:
+leanVM has not measured it; 256 until 2026-12-21); `pcs_claim::lean_pcs::{PcsClaim::hash, pcs_statement,
+block_proves}`.
 
 **In contracts** (`evm_link::Item::Statement`, `StatementSpec`, `Ending::Statement`; `front::Source::statement`): the
 code packs each claim from output words after its tag (the header word `"leanPCS-claim" ‖ 0x01 ‖ n`, then root,
@@ -44,7 +46,7 @@ returns the 40 bytes. `tests/evm_statement.rs`: the contract's statement is the 
   `TLOAD`, `APPROVE`, `TXPARAM`–`HASCLAIM`, every call, `SSTORE`, `TSTORE`, logs, creations and `SELFDESTRUCT` halt) on
   `claim ‖ transcript` with exactly the rest of the gas; accepted iff it succeeds and returns exactly the statement.
   `Chain::proof_frame_execution(data)` is the frame's `limits.execution` a sender sets: `2,600` + the PIOP's gas.
-- The block: `frame::block_proves(statement, claims, verify)` (`1 ≤ k ≤ 256`, each well-formed with a successful
+- The block: `frame::block_proves(statement, claims, verify)` (`1 ≤ k ≤ 16`, each well-formed with a successful
   `pcs_verify`, `pcs_statement(claims) = statement`); `pcs_claim::lean_pcs::block_proves` with `lean_pcs_verifier`.
 - **Gas** (`frame::proof_frame_gas`): EIP-8141's tokens of a proof frame (the claim at 4 tokens a nonzero byte and 1
   a zero byte, the proof at 4 tokens a byte whatever its value: a proof is elided from the signature hash) at 4 gas a
@@ -68,10 +70,9 @@ returns the 40 bytes. `tests/evm_statement.rs`: the contract's statement is the 
   `Secret::statement_for`): the prover and the Rust verifier absorb the same claim (`v5z::verifier::label`).
 
 **Removed** (membership): its frame-of-claims checks (`FRAMEPARAM`/`FRAMEDATALOAD`, the frame-index byte, the frame's
-length check), the storage slots, `setIndexCommitment`. **Kept for now** in `evm_link` (the old frame-of-claims
-machinery, `Item::DeclaredLeanClaims`, `declared_lean_claims`, `pcs_frame_check`, `machine::PcsFrame`,
-`FRAMEDATALOAD`): π1's test contract (`crates/leanvm/univariate`, `crates/leanvm/statement`) and π2 (until `eiprec`
-lands) still use it; the last user to move removes it.
+length check), the storage slots, `setIndexCommitment`. π2 and π1's test contract moved off the frame of claims too
+(§7), so no contract uses `evm_link`'s frame-of-claims machinery (`Item::DeclaredLeanClaims`, `declared_lean_claims`,
+`pcs_frame_check`, `machine::PcsFrame`'s lists, `FRAMEDATALOAD`) any more; only its own tests do.
 
 ## 2. Gas, before and after (measured, membership)
 
@@ -148,8 +149,9 @@ hashed. The statement `pcs_statement` is a hash of the claims, which the block s
 - **Not modelled**: `HASCLAIM`, `resolve_claim`'s signing-hash substitution (our `msg` is 64 explicit bytes, never
   substituted), the wrappers, `DEPS_HASH`, the mempool rules, per-transaction and per-frame costs.
 - **The membership contract checks `CALLVALUE`** (always zero in the pure context; harmless).
-- **π1's own contract** (the main line, not deployed, `crates/leanvm/univariate`) still declares its claims in a
-  frame of PCS claims and is called directly; the recursion's π2 moves in π2v10 (`eiprec`).
+- **π1's own contract** (the main line, not deployed, `crates/leanvm/univariate`) is called directly, not as a proof
+  frame's PIOP: it returns `pcs_statement` of its three claims, but its fixed transcript hashes the public input, not
+  a resolved claim (§7).
 
 ## 6. For the Lean (not edited here)
 
@@ -159,7 +161,7 @@ constants, and the ending (`pcs_statement` returned, compared by the verifier; t
 statement is `pcs_statement` of true claims", with `h40`'s collision resistance in the model). `graph5_lean_is_current`
 is ignored (`lean5.rs` still renders the graph in `Evm5`'s form); `v5z_statement_vectors` writes v5d's streams.
 
-## 7. The recursion: π2v10 (`eiprec`)
+## 7. The recursion: π2v10
 
 π2 is the PIOP contract of a leanPCS proof frame. π1 is unchanged (its PIOP, proof, commitments and claims).
 
@@ -233,9 +235,9 @@ circuit's public side; `circuit_audit.rs` (`audit_rec4_128`): the hashes are `h4
 flipped and random streams; `review_recursion.rs` (`false_statements_end_to_end`): every false statement leaves a false
 claim on `Q`, a changed claim hash included. Pins re-taken (π2's stream, roots, openings, bytecode, gas).
 
-**Prover** (h2, AVX2, 8 P-cores, `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`, x86-64-v3 + GFNI + VPCLMULQDQ, under
-`/root/night-bench.lock`; the pipeline trace → π1-rec4 → π2 and openings, low-memory default; 4 rounds interleaved
-with π2v9's binary, each run the median of 3 warm passes; medians of the 4):
+**Prover** (h2, AVX2, 8 P-cores, `taskset -c 0-7`, x86-64-v3 + GFNI + VPCLMULQDQ; the pipeline trace → π1-rec4 → π2
+and openings, low-memory default; 4 rounds interleaved with π2v9's binary, each the median of 3 warm passes; medians
+of the 4):
 
 | | π2v9 | π2v10 |
 |---|---:|---:|
@@ -254,10 +256,8 @@ the frame of PCS claims too: its calldata is the public input and the stream (no
 transcript (fixed) hashes the public input alone, not a resolved claim. Its vectors' `gas_straight` re-taken with
 `UPDATE_VECTOR_GAS=1` (224,063 → 224,116 for `keccak`, 232,638 → 232,700, 238,738 → 238,798). `leanvm_statement`'s
 codegen has no frame code left (`Entry::frame`, `Ending::Claims`, the frame words in the seed removed;
-`KeccakChannel::frame` removed). The frame-of-claims machinery in `evm_link` (`Item::DeclaredLeanClaims`,
-`declared_lean_claims`, `pcs_frame_check`, `frame_index`, `machine::PcsFrame`'s lists, `FRAMEDATALOAD`) now has no
-contract using it, only its own tests (`pcs_claim/tests/evm_lean_packing.rs`) and the machine's `call` signatures:
-removing it is the core's (shared files).
+`KeccakChannel::frame` removed). With it, the frame-of-claims machinery in `evm_link` has no contract left, only its
+own tests (`pcs_claim/tests/evm_lean_packing.rs`) and the machine's `call` signatures.
 
 **For the Lean** (not edited): `RecCircuit`'s compiler hashes each claim with the tag into its own port;
 `Read::Frame` becomes `Read::Hash` (in the stream); the seed hashes `"leanvm-rec-pi2v10" ‖ IV ‖ resolved claim`;
