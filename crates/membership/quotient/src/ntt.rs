@@ -549,7 +549,13 @@ mod lanes {
         // second halves'.
         let block = |rows: usize, half: usize| t4(std::array::from_fn(|i| r[rows + i].0[half]));
         let (a, b, c, d) = (block(0, 0), block(4, 0), block(0, 1), block(4, 1));
-        std::array::from_fn(|k| if k < 4 { V([a[k], b[k]]) } else { V([c[k - 4], d[k - 4]]) })
+        std::array::from_fn(|k| {
+            if k < 4 {
+                V([a[k], b[k]])
+            } else {
+                V([c[k - 4], d[k - 4]])
+            }
+        })
     }
 
     /// Lane `i` is `a_(i ^ S)`.
@@ -1715,43 +1721,10 @@ pub fn fill_limbs8(out: [&mut [F64]; 3], f: impl Fn(usize) -> Ex8 + Sync) {
     });
 }
 
-/// [`fill_limbs8`] with eight `K`-values a run made a block of [`FILL8_BLOCK`] runs at a time:
-/// `prepare(first, runs)` writes those of runs `first .. first + runs.len()` into `runs`, and `out[k][8 j + p]` is
-/// limb `k` of `f(j, runs[j - first])`'s lane `p` (a value that takes one inversion a block, Montgomery's trick).
-/// [Added here.]
-pub fn fill_limbs8_prepared(
-    out: [&mut [F64]; 3],
-    prepare: impl Fn(usize, &mut [Kx8]) + Sync,
-    f: impl Fn(usize, Kx8) -> Ex8 + Sync,
-) {
-    let len = out[0].len();
-    assert!(out.iter().all(|o| o.len() == len));
-    let ptrs = out.map(|o| SendPtr(o.as_mut_ptr()));
-    let runs = len.div_ceil(8);
-    parallel::for_each(runs.div_ceil(FILL8_BLOCK), |b| {
-        let first = b * FILL8_BLOCK;
-        let count = FILL8_BLOCK.min(runs - first);
-        let mut prepared = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
-        prepare(first, &mut prepared[..count]);
-        for (j, &value) in (first..first + count).zip(&prepared) {
-            let limbs = f(j, value).0;
-            for (ptr, limb) in ptrs.iter().zip(limbs) {
-                // SAFETY: a task writes its own runs of the three outputs, each `len` long.
-                unsafe {
-                    if 8 * j + 8 <= len {
-                        store(ptr.add(8 * j).cast(), limb);
-                    } else {
-                        let row = Kx8(limb).to_row();
-                        std::ptr::copy_nonoverlapping(row.0.as_ptr(), ptr.add(8 * j), len - 8 * j);
-                    }
-                }
-            }
-        }
-    });
-}
-
-/// [`fill_limbs8_prepared`] with two prepared values a run and two sums: `f(j, p, p')` gives the run's value, written
-/// as there, and two terms; returns the sums of the terms over every run and lane. [Added here.]
+/// [`fill_limbs8`] with two `K`-values a run made a block of `FILL8_BLOCK` runs at a time and two sums:
+/// `prepare(first, p, p')` writes those of runs `first .. first + p.len()` (values that take one inversion a block,
+/// Montgomery's trick), `f(j, p_j, p'_j)` gives run `j`'s value, written as there, and two terms; returns the sums of
+/// the terms over every run and lane. [Added here.]
 pub fn fill_limbs8_sums(
     out: [&mut [F64]; 3],
     prepare: impl Fn(usize, &mut [Kx8], &mut [Kx8]) + Sync,
@@ -1789,8 +1762,8 @@ pub fn fill_limbs8_sums(
     total.map(lanes)
 }
 
-/// Runs a task of [`fill_limbs8_prepared`] takes.
-pub const FILL8_BLOCK: usize = 128;
+/// Runs a task of [`fill_limbs8_sums`] takes.
+const FILL8_BLOCK: usize = 128;
 
 /// `scale / x` in every lane of each of `xs`, in place: one inversion of each lane's product (Montgomery's trick),
 /// every lane nonzero. [Added here.]
@@ -2239,8 +2212,18 @@ pub fn on_coset_prefix_cols(novels: &[&[F64]], first: usize, e: usize) -> Vec<Ve
     out
 }
 
-/// [`interpolate_prefix`] on several columns at once (one length, the same blocks), each step's dispatches for all
-/// of them: the same values.
+/// The novel coefficients of the polynomials of degree `< T = Σ 2^(sizes[j])` whose values at `ω_(base + i)`, `i < T`,
+/// are the columns `data` (in place; one length, the same blocks, each step's dispatches for all of them). `sizes`
+/// decrease strictly and `2^(sizes[0] + 1) | base`.
+///
+/// With `R_0 = Q` and `R_j = Q_j + w_(e_j) R_(j+1)`, `deg Q_j < 2^(e_j)`: on block `j`, `w_(e_j)` is a constant
+/// `λ_j`, so the inverse transform there gives `U_j = Q_j + λ_j R_(j+1)`; on the later blocks `w_(e_j) = λ_j + 1`, so
+/// `R_(j+1) = R_j + U_j` there. Last, `Q_j = U_j + λ_j R_(j+1)` from the end, and `Q = [Q_0, Q_1, ...]` (since
+/// `X_(2^e + k) = w_e X_k`).
+///
+/// Block `j`'s values of `R_j` are its values of `Q` plus every earlier `U_i`'s there, so its inverse transform is that
+/// of `Q`'s values plus each `U_i`'s fold onto its coset (the inverse of [`on_coset_prefix`]): every block's transform
+/// on `Q`'s values first, then the folds added, no forward transform.
 pub fn interpolate_prefix_cols(data: &mut [&mut [F64]], sizes: &[usize], base: usize) {
     let total: usize = sizes.iter().map(|&e| 1usize << e).sum();
     assert!(data.iter().all(|d| d.len() == total));
@@ -2323,7 +2306,7 @@ unsafe fn add_folds(data: *mut F64, at: usize, size: usize, rows: std::ops::Rang
     }
 }
 
-/// [`interpolate_prefix`]'s last step on columns: `Q_j = U_j + λ_j R_(j+1)` from the end.
+/// [`interpolate_prefix_cols`]' last step: `Q_j = U_j + λ_j R_(j+1)` from the end.
 fn back_substitute(ptrs: &[SendPtr<F64>], n: usize, starts: &[usize], sizes: &[usize], base: usize, total: usize) {
     // SAFETY (all uses): each call's ranges are disjoint from the others' live at once, inside the columns.
     let range = |c: usize, at: usize, len: usize| -> &mut [F64] { unsafe { ptrs[c].slice(at, len) } };
@@ -2602,21 +2585,6 @@ pub fn prefix_starts(sizes: &[usize], base: usize) -> Vec<usize> {
             s
         })
         .collect()
-}
-
-/// The novel coefficients of the polynomial of degree `< T = Σ 2^(sizes[j])` whose values at `ω_(base + i)`, `i < T`,
-/// are `data` (in place). `sizes` decrease strictly and `2^(sizes[0] + 1) | base`.
-///
-/// With `R_0 = Q` and `R_j = Q_j + w_(e_j) R_(j+1)`, `deg Q_j < 2^(e_j)`: on block `j`, `w_(e_j)` is a constant
-/// `λ_j`, so the inverse transform there gives `U_j = Q_j + λ_j R_(j+1)`; on the later blocks `w_(e_j) = λ_j + 1`, so
-/// `R_(j+1) = R_j + U_j` there. Last, `Q_j = U_j + λ_j R_(j+1)` from the end, and `Q = [Q_0, Q_1, ...]` (since
-/// `X_(2^e + k) = w_e X_k`).
-///
-/// Block `j`'s values of `R_j` are its values of `Q` plus every earlier `U_i`'s there, so its inverse transform is that
-/// of `Q`'s values plus each `U_i`'s fold onto its coset (the inverse of [`on_coset_prefix`]): every block's transform
-/// on `Q`'s values first, then the folds added, no forward transform.
-pub fn interpolate_prefix(data: &mut [F64], sizes: &[usize], base: usize) {
-    interpolate_prefix_cols(&mut [data], sizes, base);
 }
 
 /// Novel to `B` coefficients (or back), in place: `b_k = Σ_(j ⊆ k) a_j`. The low variables on blocks of 256 KiB
@@ -3381,7 +3349,7 @@ mod tests {
             all.resize(1 << m, F64::ZERO);
             crate::domain::values(&mut all, point(1 << m));
             let mut got = all[..total].to_vec();
-            interpolate_prefix(&mut got, &sizes, 1 << m);
+            interpolate_prefix_cols(&mut [&mut got[..]], &sizes, 1 << m);
             assert_eq!(got, novel, "count {count}, blocks {sizes:?}");
         }
     }
@@ -3449,7 +3417,7 @@ mod tests {
                 .iter()
                 .map(|c| {
                     let mut c = c.clone();
-                    interpolate_prefix(&mut c, &sizes, base);
+                    interpolate_prefix_cols(&mut [&mut c[..]], &sizes, base);
                     c
                 })
                 .collect();

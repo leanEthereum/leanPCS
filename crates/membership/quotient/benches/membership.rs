@@ -4,7 +4,7 @@
 //! the prover's peak memory.
 //!
 //! `cargo bench -p quotient --bench membership`; `TRACING=1` for the span tree. `bench.sh` reads its line
-//! `prover total`. (`examples/v5z_bench.rs` repeats proofs for medians.)
+//! `prover total` (`REPEAT=5 sh bench.sh` for medians).
 
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::time::Instant;
@@ -20,17 +20,16 @@ use quotient::v5z::verifier::{digest, open, verify, verify_openings};
 #[global_allocator]
 static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
 
-fn opening_bytes(proof: &[u8]) -> usize {
-    proof.len()
-}
-
 fn main() {
     let threads = pcs_claim::threads_from_env();
     bench_harness::init_tracing_from_env();
     println!("{:<34}: {threads}", "threads");
     quotient::v5z::prover::set_memory_defaults();
     // Experiment knob (night `mmem2`): the allocator's arena from `PROVER_ARENA` MiB on (default off).
-    if let Some(mib) = std::env::var("PROVER_ARENA").ok().map(|v| v.parse::<usize>().expect("PROVER_ARENA: MiB")) {
+    if let Some(mib) = std::env::var("PROVER_ARENA")
+        .ok()
+        .map(|v| v.parse::<usize>().expect("PROVER_ARENA: MiB"))
+    {
         prover_alloc::set_arena(mib);
     }
     let mut rng = StdRng::seed_from_u64(0x5EC);
@@ -112,10 +111,10 @@ fn main() {
         println!(
             "{:<34}: {:.1} KiB (2^{vars} words)",
             format!("opening: {name}"),
-            opening_bytes(proof) as f64 / 1024.0
+            proof.len() as f64 / 1024.0
         );
     }
-    // `examples/v5z_bench.rs`'s digest (the proof's stream alone), then the whole proof's with its openings.
+    // The proof's stream's digest, then the whole proof's with its openings.
     let stream_digest = primitives::hash::hash(
         &proof
             .stream
@@ -132,7 +131,11 @@ fn main() {
         hex(&digest(&proof, &openings))
     );
     // Pinned: no prover change (nor any knob above) may change a byte of the reference proof.
-    assert_eq!(hex(&stream_digest[..8]), "85e92d224768f48d", "the reference proof's stream");
+    assert_eq!(
+        hex(&stream_digest[..8]),
+        "85e92d224768f48d",
+        "the reference proof's stream"
+    );
     assert_eq!(
         hex(&digest(&proof, &openings)),
         "5e58f481638722bd6a8016aab21214f21b16da1370a572383575ce66b671d47a",

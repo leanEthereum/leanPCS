@@ -35,7 +35,7 @@ impl Commitment {
         }
     }
 
-    /// The PCS claim `claim` on this commitment, of a table in `n` variables.
+    /// The PCS claim `claim` on this commitment (`n` its point's length).
     pub fn pcs_claim(&self, claim: &Claim) -> PcsClaim {
         PcsClaim {
             n: claim.point.len() as u8,
@@ -87,12 +87,6 @@ pub(crate) fn open(committed: &Committed, claim: &Claim) -> Proof {
 pub(crate) fn open_once(committed: Committed, claim: &Claim) -> Proof {
     let claim = Commitment::of(&committed).pcs_claim(claim);
     committed.open_once(&claim)
-}
-
-/// [`open_once`] of the commitment whose words were taken apart (`Committed::into_parts`), given back as `words`
-/// (made again for the opening: `W`'s). Crate-private, as [`open`] is.
-pub(crate) fn open_parts(oracle: Oracle, words: Vec<F64>, claim: &Claim) -> Proof {
-    open_once(oracle.with_words(words), claim)
 }
 
 /// Check an opening of `claim` against `commitment`.
