@@ -204,6 +204,17 @@ theorem prEvent_uState_mem (l : List KeccakState) :
     fun e _ ↦ (PcsQuotient.EndToEnd.prEvent_uState e).le
   refine le_trans (prEvent_mono _ _ _ fun y hy ↦ ⟨y, hy, rfl⟩) h
 
+theorem fwdG_inv_size (σ : GS) (t : KeccakState) (τ : GS) (hτ : τ.1.2 = σ.1.2 ∧ τ.2 = σ.2) :
+    ∀ z ∈ support ((fwdG t).run τ), (z.2.1.2 = σ.1.2 ∧ z.2.2 = σ.2) ∧
+      (z.2.1.1 ++ z.2.1.2).length ≤ (τ.1.1 ++ τ.1.2).length + 1 := by
+  intro z hz
+  rw [fwdG_run, support_map] at hz
+  obtain ⟨p, hp, rfl⟩ := hz
+  have h := V5z.StepWT.GlueW.permWith_len τ.1.2 τ.1.1 (.forward t) p hp
+  refine ⟨hτ, ?_⟩
+  simp only [List.length_append] at h ⊢
+  omega
+
 theorem ht_fwd {α : Type} (Y : OracleComp FwdSpec α) (C : ℕ) (hY : QueryCostAtMost (simulateQ embF Y) costPiF C)
     (ref : PE) (Wt : List KeccakState) (B : ℕ) (hB : 2 * (B + C) ≤ Fintype.card KeccakState) :
     HT (Ok ref Wt B) (simulateQ embF Y) (fun _ ↦ Ok ref Wt (B + C)) (εF Wt.length C) := by
@@ -214,23 +225,8 @@ theorem ht_fwd {α : Type} (Y : OracleComp FwdSpec α) (C : ℕ) (hY : QueryCost
   let bad : GS → Prop := fun τ ↦ ∃ w ∈ Wt, w ∈ (ref ++ τ.1.1).map Prod.snd
   let inv : GS → Prop := fun τ ↦ τ.1.2 = σ.1.2 ∧ τ.2 = σ.2
   let size : GS → ℕ := fun τ ↦ (τ.1.1 ++ τ.1.2).length
-  have hI : ∀ t τ, inv τ → ∀ z ∈ support ((fwdG t).run τ), inv z.2 ∧ size z.2 ≤ size τ + 1 := by
-    intro t τ hτ z hz
-    rw [fwdG_run] at hz
-    rw [support_map] at hz
-    obtain ⟨p, hp, rfl⟩ := hz
-    refine ⟨hτ, ?_⟩
-    simp only [size, List.length_append]
-    cases hl : forwardLookup (τ.1.1 ++ τ.1.2) t with
-    | some y =>
-      rw [V5zCore.PlainZkTable.Emulate.permWith_fwd_some hl, support_pure, Set.mem_singleton_iff] at hp
-      subst hp
-      simp
-    | none =>
-      rw [V5zCore.PlainZkTable.Emulate.permWith_fwd_none hl, support_map] at hp
-      obtain ⟨y, -, rfl⟩ := hp
-      simp
-      omega
+  have hI : ∀ t τ, inv τ → ∀ z ∈ support ((fwdG t).run τ), inv z.2 ∧ size z.2 ≤ size τ + 1 :=
+    fun t τ hτ z hz ↦ fwdG_inv_size σ t τ hτ z hz
   have hstep : ∀ t τ, inv τ → ¬ bad τ → size τ + (fun _ ↦ 1) t ≤ B + C →
       Pr{let z ← (fwdG t).run τ}[bad z.2] ≤ ((fun _ ↦ 1) t : ℕ) * (2 * (Wt.length * nInv)) := by
     intro t τ _ hb hs
