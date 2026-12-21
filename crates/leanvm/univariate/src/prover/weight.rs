@@ -31,9 +31,6 @@ use crate::stacks::StackLayout;
 
 /// The variables a factored piece's `low` covers: the rounds read from the stack's words must not outlast it.
 pub const LOW_VARS: usize = 8;
-/// The slot bits [`Weight::new`] takes: a `q_flock` of `2^8` words a row (this module's tests; the Keccak VM's are 11,
-/// [`Weight::with_slot_bits`]).
-const SLOT_BITS: usize = 8;
 /// Words per task of a round.
 const TASK_WORDS: usize = 1 << 15;
 
@@ -250,14 +247,9 @@ pub struct Weight {
 }
 
 impl Weight {
-    /// The weight of `claim` on the stack `layout` places, `q_flock` at 8 slot bits.
-    pub fn new(claim: &Combined<E>, layout: &StackLayout) -> Self {
-        Self::with_slot_bits(claim, layout, SLOT_BITS)
-    }
-
-    /// [`Weight::new`] with `q_flock`'s word `j + 2^slot_bits u` slot `j` of instance `u` (`verifier::QFLOCK_ROW_BITS`:
-    /// 11 for the Keccak-f block).
-    pub fn with_slot_bits(claim: &Combined<E>, layout: &StackLayout, slot_bits: usize) -> Self {
+    /// The weight of `claim` on the stack `layout` places, `q_flock`'s word `j + 2^slot_bits u` slot `j` of instance
+    /// `u` (`verifier::QFLOCK_ROW_BITS`: 11 for the Keccak-f block).
+    pub fn new(claim: &Combined<E>, layout: &StackLayout, slot_bits: usize) -> Self {
         let basis = [F192::ONE, F192::new(0, 1, 0), F192::new(0, 0, 1)];
         let points: Vec<Vec<F192>> = claim
             .points
@@ -666,7 +658,10 @@ impl Weight {
         // Per shape: a factored piece's coefficient of the word at `(l << j) + y` of a unit in each sum (times
         // `e(y)`), cut after the last nonzero one.
         enum Prep2 {
-            Factored { coefficients: Vec<Sums>, span: usize },
+            Factored {
+                coefficients: Vec<Sums>,
+                span: usize,
+            },
             Dense,
             Twisted {
                 lo: Vec<F192>,
@@ -717,7 +712,10 @@ impl Weight {
                                 }
                             }
                         }
-                        let used = t.iter().rposition(|c| c.iter().any(|x| !x.is_zero())).map_or(0, |i| i + 1);
+                        let used = t
+                            .iter()
+                            .rposition(|c| c.iter().any(|x| !x.is_zero()))
+                            .map_or(0, |i| i + 1);
                         t.truncate(used);
                         Prep2::Factored {
                             coefficients: t,
@@ -844,7 +842,16 @@ impl Weight {
                     }
                     out
                 }
-                (Prep2::Twisted { lo, hi, bits, map, lo_limbs }, _) => {
+                (
+                    Prep2::Twisted {
+                        lo,
+                        hi,
+                        bits,
+                        map,
+                        lo_limbs,
+                    },
+                    _,
+                ) => {
                     let mut at = vec![[F192Unreduced::ZERO; SUMS]; span];
                     // Eight units a step in eight lanes: with `A = W(2u)`, `D = W(2u) + W(2u + 1)`, `B = A + D` and,
                     // at offset `y` of the units' runs, `P`, `Q` the words of their even and odd runs, a group's eight
@@ -876,10 +883,13 @@ impl Weight {
                             // The eight units' words at offset `y` of their even (`P`) and odd (`Q`) runs: the even
                             // and odd words of two registers (round 0), or eight registers' transposes (a unit's
                             // `2^(j + 1)` words a multiple of 8).
-                            let rows = |at: usize| Kx8::transpose8(std::array::from_fn(|l| Kx8::load(&words[off + (l << (j + 1)) + at..])));
+                            let rows = |at: usize| {
+                                Kx8::transpose8(std::array::from_fn(|l| Kx8::load(&words[off + (l << (j + 1)) + at..])))
+                            };
                             match j {
                                 0 => {
-                                    let (p, q) = Kx8::evens_odds(Kx8::load(&words[off..]), Kx8::load(&words[off + 8..]));
+                                    let (p, q) =
+                                        Kx8::evens_odds(Kx8::load(&words[off..]), Kx8::load(&words[off + 8..]));
                                     add(0, p, q);
                                 }
                                 1 => {
@@ -917,7 +927,16 @@ impl Weight {
                     let mut out = weigh(&at);
                     for (lanes, &ey) in lanes.iter().zip(e) {
                         let [s0, s1, s2, s3] = lanes.map(|l| l.reduce().to_array());
-                        let laned = [even(&s0), odd(&s0), even(&s3), even(&s1), odd(&s1), even(&s2), odd(&s2), odd(&s3)];
+                        let laned = [
+                            even(&s0),
+                            odd(&s0),
+                            even(&s3),
+                            even(&s1),
+                            odd(&s1),
+                            even(&s2),
+                            odd(&s2),
+                            odd(&s3),
+                        ];
                         for (o, x) in out.iter_mut().zip(laned) {
                             *o += ey * x;
                         }
@@ -1121,6 +1140,9 @@ pub fn fold_stack(words: &[F64], e: &[F192], len: usize) -> Vec<F192> {
 
 #[cfg(test)]
 mod tests {
+    /// The tests' `q_flock`: `2^8` words a row (the Keccak VM's are 11).
+    const SLOT_BITS: usize = 8;
+
     use super::*;
     use crate::claims::Column;
 
@@ -1183,7 +1205,11 @@ mod tests {
         for (k, x) in [F192::ZERO, F192::ONE, beta].into_iter().enumerate() {
             let mut w = weight.clone();
             w.fold(x);
-            let e2: Vec<F192> = e.iter().map(|&y| y * (F192::ONE + x)).chain(e.iter().map(|&y| y * x)).collect();
+            let e2: Vec<F192> = e
+                .iter()
+                .map(|&y| y * (F192::ONE + x))
+                .chain(e.iter().map(|&y| y * x))
+                .collect();
             assert_eq!(p[1 + k], w.round(words, &e2), "the clone at {k}");
         }
         true
@@ -1205,12 +1231,9 @@ mod tests {
         let layout = StackLayout::new(&columns);
         let lane = 1usize << (layout.vars - super::super::opening::LANE_FOLD);
         let len = (layout.words() as usize).div_ceil(lane) * lane;
-        let points: Vec<Vec<E>> = (0..5)
-            .map(|_| (0..13).map(|_| E::from(rng.e())).collect())
-            .collect();
+        let points: Vec<Vec<E>> = (0..5).map(|_| (0..13).map(|_| E::from(rng.e())).collect()).collect();
         let mut terms = Vec::new();
-        let mut term =
-            |column: Column, p: usize, twist: u8| terms.push((column, p, twist, E::from(rng.e())));
+        let mut term = |column: Column, p: usize, twist: u8| terms.push((column, p, twist, E::from(rng.e())));
         term(Column::Table { table: 0, column: 0 }, 0, 0);
         for p in 0..3 {
             term(Column::Heap, p, 0);
@@ -1232,7 +1255,7 @@ mod tests {
         };
         let words: Vec<F64> = (0..len).map(|_| F64(rng.u64())).collect();
         let words = &words[..];
-        let mut weight = Weight::new(&claim, &layout);
+        let mut weight = Weight::new(&claim, &layout, SLOT_BITS);
         let mut e = vec![F192::ONE];
         for j in 0..6 {
             assert!(check_round_pair(&weight, words, &e, &mut rng), "round {j} pairs");
@@ -1261,12 +1284,9 @@ mod tests {
         let layout = StackLayout::new(&columns);
         let lane = 1usize << (layout.vars - super::super::opening::LANE_FOLD);
         let len = (layout.words() as usize).div_ceil(lane) * lane;
-        let points: Vec<Vec<E>> = (0..5)
-            .map(|_| (0..12).map(|_| E::from(rng.e())).collect())
-            .collect();
+        let points: Vec<Vec<E>> = (0..5).map(|_| (0..12).map(|_| E::from(rng.e())).collect()).collect();
         let mut terms = Vec::new();
-        let mut term =
-            |column: Column, p: usize, twist: u8| terms.push((column, p, twist, E::from(rng.e())));
+        let mut term = |column: Column, p: usize, twist: u8| terms.push((column, p, twist, E::from(rng.e())));
         term(Column::Table { table: 0, column: 0 }, 0, 0);
         for p in 0..3 {
             term(Column::Heap, p, 0);
@@ -1289,7 +1309,7 @@ mod tests {
         // Words past the blocks are not zero: nothing may rely on them.
         let words: Vec<F64> = (0..len).map(|_| F64(rng.u64())).collect();
         let mut dense = reference(&claim, &layout, len);
-        let mut weight = Weight::new(&claim, &layout);
+        let mut weight = Weight::new(&claim, &layout, SLOT_BITS);
         let direct = dense
             .iter()
             .zip(&words)

@@ -19,7 +19,7 @@
 
 use primitives::field::{F64, F192};
 use quotient::circuit::{Builder, Circuit, Src, WORD_BITS};
-use quotient::domain::{evaluate, point};
+use quotient::domain::{chain, evaluate, point};
 use quotient::half::{cell_at, padded_sigma};
 use quotient::ntt;
 use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
@@ -56,13 +56,6 @@ fn random_e(rng: &mut StdRng) -> F192 {
     F192::new(rng.next_u64(), rng.next_u64(), rng.next_u64())
 }
 
-/// `w_0(x) .. w_{count-1}(x)` over `E`: `w_0 = x`, `w_{k+1} = w_k^2 + w_k`.
-fn chain_e(x: F192, count: usize) -> Vec<F192> {
-    std::iter::successors(Some(x), |&w| Some(w * w + w))
-        .take(count)
-        .collect()
-}
-
 /// `(X, C, S) = (ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s))` of the cells.
 fn reveal(cells: &[F64], s: F192) -> [F192; 3] {
     let np = cells.len() / 2;
@@ -71,7 +64,7 @@ fn reveal(cells: &[F64], s: F192) -> [F192; 3] {
     let mut v: Vec<F64> = parallel::map_collect(np, |j| cells[cell_at(j, 1)]);
     ntt::coefficients(&mut u, F64::ZERO);
     ntt::coefficients(&mut v, F64::ZERO);
-    let (d0, d1) = (chain_e(s, m), chain_e(s + F192::ONE, m));
+    let (d0, d1) = (chain(s, m), chain(s + F192::ONE, m));
     [
         evaluate(&u, 0, 1, &d0),
         evaluate(&v, 0, 1, &d1),
@@ -141,7 +134,7 @@ fn check(circuit: &Circuit, mut cells_a: Vec<F64>, mut cells_b: Vec<F64>, rng: &
         .collect();
     let s = random_e(rng);
     let m = (2 * rows).trailing_zeros() as usize; // n' = 2^m
-    let kappa = chain_e(s, m + 1)[m]; // w_m(s) = Z'(s) / Z'_x, and the derivative of w_m is 1
+    let kappa = chain(s, m + 1)[m]; // w_m(s) = Z'(s) / Z'_x, and the derivative of w_m is 1
     let before = reveal(&cells_a, s);
     let d = |w: Word| delta(&cells_a, &before, s, w, F64::ONE);
     let (dx, dc, de): (Vec<_>, Vec<_>, Vec<_>) = (
@@ -154,7 +147,10 @@ fn check(circuit: &Circuit, mut cells_a: Vec<F64>, mut cells_b: Vec<F64>, rng: &
     for (i, &r) in chosen.iter().enumerate() {
         let t = point(2 * r);
         let x = cells_a[4 * r];
-        let (a, b) = (kappa * (s + F192::from(t)).inv(), kappa * (s + F192::from(t + F64::ONE)).inv());
+        let (a, b) = (
+            kappa * (s + F192::from(t)).inv(),
+            kappa * (s + F192::from(t + F64::ONE)).inv(),
+        );
         let g = x + F64::ONE;
         assert_eq!(dc[i], [b.mul_base(g), a, a.mul_base(g) + b], "c-word, row {r}");
         assert_eq!(de[i], [b, b, F192::ZERO], "e-word, row {r}");
@@ -181,7 +177,11 @@ fn check(circuit: &Circuit, mut cells_a: Vec<F64>, mut cells_b: Vec<F64>, rng: &
     // 3. Another witness, the same padding: the same c-map.
     let before_b = reveal(&cells_b, s);
     for (i, &r) in chosen.iter().enumerate() {
-        assert_eq!(delta(&cells_b, &before_b, s, Word::C(r), F64::ONE), dc[i], "the c-map depends on the witness");
+        assert_eq!(
+            delta(&cells_b, &before_b, s, Word::C(r), F64::ONE),
+            dc[i],
+            "the c-map depends on the witness"
+        );
     }
     println!("{rows} rows ({padding} padding), at a random s: closed forms hold; (X, C, S) over the c-words rank 9");
 }

@@ -13,10 +13,3 @@ workspace = true
 
 [dev-dependencies]
 sha3.workspace = true
-bench_harness.workspace = true
-parallel.workspace = true
-verifier.workspace = true
-
-[[bench]]
-name = "hash_throughput"
-harness = false

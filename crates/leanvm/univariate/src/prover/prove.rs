@@ -170,7 +170,11 @@ pub fn prove_streaming_with(
     }
     let shape = trace.shape();
     if shape.heights() != trace.heights {
-        return Err(format!("leanVM's heights {:?} are not the verifier's {:?}", trace.heights, shape.heights()));
+        return Err(format!(
+            "leanVM's heights {:?} are not the verifier's {:?}",
+            trace.heights,
+            shape.heights()
+        ));
     }
     shape.validate().map_err(|e| format!("the shape: {e:?}"))?;
     let public = trace.public_input();
@@ -225,11 +229,17 @@ pub fn prove_streaming_with(
         config.roots
     };
     if committed_f.root != roots.f || E::from(committed_f.ood) != roots.f_ood {
-        return Err("the contract's F commitment is not this program's and shape's (prover::setup::shape_roots)".into());
+        return Err(
+            "the contract's F commitment is not this program's and shape's (prover::setup::shape_roots)".into(),
+        );
     }
     report.roots = Some(roots);
-    report.stacks.push((Commitment::C1, stack1.placed(), stack1.layout.vars));
-    report.stacks.push((Commitment::Setup, stack_f.placed(), stack_f.layout.vars));
+    report
+        .stacks
+        .push((Commitment::C1, stack1.placed(), stack1.layout.vars));
+    report
+        .stacks
+        .push((Commitment::Setup, stack_f.placed(), stack_f.layout.vars));
     clock.lap(&mut report, "C1 and setup: WHIR commits");
 
     // 0. The seed (the contract's IV binds the setup root), then the six row counts (SPEC.md §13, F1), absorbed with
@@ -255,9 +265,13 @@ pub fn prove_streaming_with(
     {
         let log_n = leanvm_statement::layout::KECCAK_R1CS_LOG_SIZE + trace.heights[leanvm_statement::layout::OP_SHA3];
         let out = super::flock::prove(&mut writer, flock, config.variant, log_n, eq_first)?;
-        report.notes.push(format!("Flock's zerocheck and lincheck: {:.3} s", out.reduction_secs));
+        report
+            .notes
+            .push(format!("Flock's zerocheck and lincheck: {:.3} s", out.reduction_secs));
         for (stage, secs) in std::mem::take(&mut *flock::zerocheck::skip::STAGES.lock().expect("the stages")) {
-            report.notes.push(format!("  the skip's zerocheck, {stage}: {secs:.3} s"));
+            report
+                .notes
+                .push(format!("  the skip's zerocheck, {stage}: {secs:.3} s"));
         }
         clock.lap(&mut report, "Flock: zerocheck, lincheck, slices");
     }
@@ -267,7 +281,10 @@ pub fn prove_streaming_with(
     let layout = shape.heap();
     let heap_values = heap_of(trace, &bus, &layout)?;
     let root = expected_root(&bus, trace.log_bytecode);
-    report.checks.push(("bus: the heap's root is the state boundary's ratio (push = pull)".into(), heap_values[1] == root));
+    report.checks.push((
+        "bus: the heap's root is the state boundary's ratio (push = pull)".into(),
+        heap_values[1] == root,
+    ));
     if heap_values[1] != root {
         return Err("the bus does not balance: the heap's root is not fp(final) / fp(initial)".into());
     }
@@ -294,7 +311,9 @@ pub fn prove_streaming_with(
 
     // 5. The quotients.
     let tree = quotients::tree(&heap_novel);
-    report.quotients.push(("tree".into(), tree.degree, tree.count, layout.h + 1));
+    report
+        .quotients
+        .push(("tree".into(), tree.degree, tree.count, layout.h + 1));
     clock.lap(&mut report, "quotient: tree");
     // The tables' leaves and `Q_W`'s tables' parts, every stage of all of them in the same dispatches; then the
     // memory's and the bytecode's leaves and `Q_W`'s public part, whose columns are long.
@@ -314,7 +333,10 @@ pub fn prove_streaming_with(
     for (&(index, kind, r), r_novel) in blocks.iter().zip(&r_novels) {
         let n = 1u64 << r;
         let (name, q) = match kind {
-            Leaves::Memory => ("leaf: memory".to_string(), quotients::memory_leaf(trace, &c1, &setup, &bus, r_novel, n - 1)),
+            Leaves::Memory => (
+                "leaf: memory".to_string(),
+                quotients::memory_leaf(trace, &c1, &setup, &bus, r_novel, n - 1),
+            ),
             Leaves::Bytecode => (
                 "leaf: bytecode".to_string(),
                 quotients::bytecode_leaf(trace, &c1, &setup, &bus, r_novel, n - 1),
@@ -341,13 +363,18 @@ pub fn prove_streaming_with(
     let mut constraint_parts: Vec<Quotient> = batched.collect();
     constraint_parts.push(quotients::public_part(trace, &c1, parts.publics, lines));
     let constraint = quotients::sum_parts(constraint_parts, constraint_count(&shape));
-    report
-        .quotients
-        .push(("constraints Q_W".into(), constraint.degree, constraint.count, quotients::extension_vars(constraint.count, r_w)));
+    report.quotients.push((
+        "constraints Q_W".into(),
+        constraint.degree,
+        constraint.count,
+        quotients::extension_vars(constraint.count, r_w),
+    ));
     clock.lap(&mut report, "quotient: constraints");
     for (name, degree, count, _) in &report.quotients {
         if *degree >= *count as i64 {
-            return Err(format!("{name}: degree {degree} is not below the verifier's count {count}"));
+            return Err(format!(
+                "{name}: degree {degree} is not below the verifier's count {count}"
+            ));
         }
     }
     // Past the quotients, C1's polynomials are not read again (the values at t read the stacks): freed
@@ -371,7 +398,11 @@ pub fn prove_streaming_with(
             (&constraint, &constraint_sizes[..], Box::new(Column::ConstraintQuotient)),
         ];
         for ((block, q), (_, sizes)) in leaf_quotients.iter().zip(&leaf_sizes) {
-            all.push((q, sizes, Box::new(move |chunk| Column::LeafQuotient { block: *block, chunk })));
+            all.push((
+                q,
+                sizes,
+                Box::new(move |chunk| Column::LeafQuotient { block: *block, chunk }),
+            ));
         }
         for (q, sizes, column) in &all {
             for chunk in 0..sizes.len() {
@@ -380,7 +411,10 @@ pub fn prove_streaming_with(
                 }
             }
         }
-        Stack::filled(StackLayout::new(&c2_columns(layout.h, &constraint_sizes, &leaf_sizes)), &fills)
+        Stack::filled(
+            StackLayout::new(&c2_columns(layout.h, &constraint_sizes, &leaf_sizes)),
+            &fills,
+        )
     };
     drop((heap_novel, tree, constraint, leaf_quotients));
     clock.lap(&mut report, "C2: chunks in basis B");
@@ -391,7 +425,9 @@ pub fn prove_streaming_with(
     // −0.69 GB at π1's openings for about 25 ms on AVX2 (`docs/night/rmem2.md`).
     stack2.commit(!config.low_memory);
     let committed2 = stack2.committed();
-    report.stacks.push((Commitment::C2, stack2.placed(), stack2.layout.vars));
+    report
+        .stacks
+        .push((Commitment::C2, stack2.placed(), stack2.layout.vars));
     clock.lap(&mut report, "C2: WHIR commit");
     writer.send_root(&committed2.root);
     writer.send(committed2.ood.into());
@@ -400,13 +436,21 @@ pub fn prove_streaming_with(
     // (the verifier's; the prover's batch weights take the map from the verifier's replay below).
     let t = F192::from(point_challenge(fs, &mut writer).0);
     let digit_count = layout.h.max(r_w + 4) + 2;
-    let w: Vec<F192> = std::iter::successors(Some(t), |&x| Some(x * x + x)).take(digit_count).collect();
+    let w: Vec<F192> = std::iter::successors(Some(t), |&x| Some(x * x + x))
+        .take(digit_count)
+        .collect();
     let mut sent_values: Vec<F192> = Vec::new();
     let weights = &bus.weights;
     for table in tables() {
         let tvars = &table_vars[table.opcode];
-        let b = |c: usize| stack1.k(Column::Table { table: table.opcode, column: c });
-        let at: Vec<F192> = parallel::map_collect(tvars.len(), |c| primitives::multilinear::mle_eval(b(c), &w[..tvars[c]]));
+        let b = |c: usize| {
+            stack1.k(Column::Table {
+                table: table.opcode,
+                column: c,
+            })
+        };
+        let at: Vec<F192> =
+            parallel::map_collect(tvars.len(), |c| primitives::multilinear::mle_eval(b(c), &w[..tvars[c]]));
         let mut sent = vec![false; table.width()];
         for c in sent_columns(&table) {
             sent_values.push(at[c]);
@@ -436,7 +480,9 @@ pub fn prove_streaming_with(
     let slots_at: Vec<F192> = setup.slots.iter().map(|s| eval_k(&s.b, &w[..lb])).collect();
     let bytecode_pull = beta
         + weights[2] * bytecode_final_at
-        + (0..16).filter(|&s| s != 2).fold(F192::ZERO, |acc, s| acc + weights[s] * slots_at[s]);
+        + (0..16)
+            .filter(|&s| s != 2)
+            .fold(F192::ZERO, |acc, s| acc + weights[s] * slots_at[s]);
     sent_values.extend([bytecode_final_at, bytecode_pull]);
     let heap_at = eval_limbs(stack2.limbs(Column::Heap), &w);
     let constraint_at = {
@@ -470,8 +516,13 @@ pub fn prove_streaming_with(
         let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::collect());
         let c = reduce_combined(&shape, statement_words(&public), &mut channel, config.variant)
             .map_err(|e| format!("{e:?}"))?;
-        channel.finish().map_err(|e| format!("the verifier reads the stream so far: {e:?}"))?;
-        report.checks.push(("the verifier's checks on the stream so far".into(), channel.checks.hold()));
+        channel
+            .finish()
+            .map_err(|e| format!("the verifier reads the stream so far: {e:?}"))?;
+        report.checks.push((
+            "the verifier's checks on the stream so far".into(),
+            channel.checks.hold(),
+        ));
         for (commitment, layout) in &c.layouts {
             let mine = match commitment {
                 Commitment::C1 => stack1.layout.vars,
@@ -479,10 +530,16 @@ pub fn prove_streaming_with(
                 Commitment::Setup => stack_f.layout.vars,
             };
             if mine != layout.vars {
-                return Err(format!("{commitment:?}: the verifier's stack has {} variables, the prover's {mine}", layout.vars));
+                return Err(format!(
+                    "{commitment:?}: the verifier's stack has {} variables, the prover's {mine}",
+                    layout.vars
+                ));
             }
         }
-        c.combined.iter().map(|(commitment, claim)| (*commitment, expand_ring(claim, &c.ring_map))).collect()
+        c.combined
+            .iter()
+            .map(|(commitment, claim)| (*commitment, expand_ring(claim, &c.ring_map)))
+            .collect()
     };
     clock.lap(&mut report, "claims: the verifier's combination");
 
@@ -495,15 +552,16 @@ pub fn prove_streaming_with(
     };
     let weights: Vec<Weight> = combined
         .iter()
-        .map(|(c, claim)| Weight::with_slot_bits(claim, &stacks_of(*c).0.layout, crate::verifier::QFLOCK_ROW_BITS))
+        .map(|(c, claim)| Weight::new(claim, &stacks_of(*c).0.layout, crate::verifier::QFLOCK_ROW_BITS))
         .collect();
     clock.lap(&mut report, "claims: weights");
     if config.check {
         for ((c, claim), weight) in combined.iter().zip(&weights) {
             let sum = weight.sum(&stacks_of(*c).0.words);
-            report
-                .checks
-                .push((format!("{c:?}: its {} relations, combined by ρ, hold", claim.relations), sum == F192::from(claim.value)));
+            report.checks.push((
+                format!("{c:?}: its {} relations, combined by ρ, hold", claim.relations),
+                sum == F192::from(claim.value),
+            ));
         }
         clock.lap(&mut report, "claims: the combined-claims check (test only)");
     }
@@ -558,10 +616,7 @@ pub fn prove_streaming_with(
     }
     clock.lap(&mut report, "openings: WHIR");
     report.stream_bytes = writer.stream.len();
-    report.opening_bytes = openings
-        .iter()
-        .map(|o| o.proof.len())
-        .collect();
+    report.opening_bytes = openings.iter().map(|o| o.proof.len()).collect();
     Ok((
         Proof {
             stream: writer.stream,
@@ -610,14 +665,19 @@ pub fn verify(
             Commitment::Setup => mine.root == roots.f && ood == roots.f_ood,
         };
         if !commitment_ok {
-            return Err(format!("{commitment:?}: the claim's commitment is not the stream's (or the contract's)"));
+            return Err(format!(
+                "{commitment:?}: the claim's commitment is not the stream's (or the contract's)"
+            ));
         }
-        let stack_vars = reduced.stack_vars.iter().find(|(c, _)| c == commitment).map(|&(_, v)| v);
+        let stack_vars = reduced
+            .stack_vars
+            .iter()
+            .find(|(c, _)| c == commitment)
+            .map(|&(_, v)| v);
         if stack_vars != Some(mine.vars) {
             return Err(format!("{commitment:?}: the claim's variables are not the stack's"));
         }
-        opening::verify(&mine.claim(), &mine.proof)
-            .map_err(|e| format!("{commitment:?}: WHIR rejects: {e:?}"))?;
+        opening::verify(&mine.claim(), &mine.proof).map_err(|e| format!("{commitment:?}: WHIR rejects: {e:?}"))?;
     }
     Ok(())
 }

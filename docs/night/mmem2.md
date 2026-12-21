@@ -9,10 +9,14 @@ pipeline's test allocator, and the membership (v5z) prover's memory toward 2 GiB
 62302112` and π1's stream the committed `keccak128_rec4.txt`), so calldata, gas and every soundness and
 zero-knowledge argument are untouched; no Lean change.
 
-After the final review (`fixes3`), the knobs below are constants in the code at their defaults (`V5Z_T_PARTS` →
-`T_PARTS` = 2, `V5Z_W_PARTS` → `W_PARTS` = 1, `V5Z_ARENA_EARLY` off), `prover_alloc` reads no `PROVER_ARENA` (its
-default, or `set_arena`: the membership bench reads `PROVER_ARENA` itself), and the bench pins its proof (stream
-`714f0ecc8581b47d`, with openings `f3b7ec87d4b5…`).
+After the night's final review the knobs below became constants at their defaults (`T_PARTS` = 2, `W_PARTS` = 1,
+the arena mapped late), `prover_alloc` reads no `PROVER_ARENA` (the membership bench reads it itself and calls
+`set_arena`), and the bench pins its proof.
+
+**Status (2026-12-21).** A record. The trees' trimming (`whir::merkle::set_trim_levels`, `MEMB_TRIM`,
+`MEMB_LIGERO_MB`) and `whir`'s encode in parts were `crates/whir`'s, removed the same night (`nowhir.md`): commitments
+in parts are now `lean_pcs::Options`, and `lean_pcs_prover` decides what it keeps. `crates/prover_alloc` stays. The
+membership peak after that change: 2.42 GiB (`nowhir.md`).
 
 Base: `night-opt` `81d73a79`.
 
@@ -53,7 +57,7 @@ trees' levels below 4 not stored (`whir::merkle::set_trim_levels(4)`, `rmem2.md`
 built without leaves, keep their levels `4 ..` alone, and the openings climb the blocks they open from the rows they
 encode again), and the arena off unless `PROVER_ARENA` is set.
 
-### 2.1 h2 (AVX2, 8 P-cores, `taskset -c 0-7`, `flock /root/night-bench.lock`), five interleaved runs
+### 2.1 h2 (AVX2, 8 P-cores, `taskset -c 0-7`), five interleaved runs
 
 Binaries built on h4 with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`.
 
@@ -84,7 +88,7 @@ buffers are all 2 MiB-plus, and every variant tried (threshold, alignment, purge
 So the membership prover runs `ProverAlloc` with the arena off by default; the recursion pipeline keeps it on (its
 big buffers come in other sizes each phase, and the arena takes its resident peak from 5.3–6.2 GB to 4.1 GB, `rmem2.md`).
 
-### 2.3 h3 (AVX-512, `taskset -c 0-7`, `flock /root/pcs-perf/bench.lock`), three interleaved runs
+### 2.3 h3 (AVX-512, `taskset -c 0-7`), three interleaved runs
 
 Binaries built on h4 with `AGENTS.md`'s AVX-512 flags.
 
@@ -111,7 +115,7 @@ time-for-memory knob (`MEMB_TRIM=0` restores the base's time and 3.10 GiB).
 
 ## 3. The recursion pipeline on the shared allocator (h2)
 
-The pipeline (its default low-memory mode, `PIPELINE_REPEAT=3`, `/root/night-rprov-run.sh`), base (`rmem2`'s
+The pipeline (its default low-memory mode, `PIPELINE_REPEAT=3`), base (`rmem2`'s
 test-harness arena) against `310742d0` (`prover_alloc`'s), three interleaved runs, medians of the warm passes:
 
 | | total (runs) | resident peak (`VmHWM`, the first pass and its checks) |
@@ -195,9 +199,7 @@ by `mtsplit.md`), or `T` in four parts (−0.22 GiB at `T`'s commitment, but `b`
 The recursion pipeline after these changes (`whir`'s `commit_tree_skipping_into_parts` now tries compact lanes in
 parts first, which π2's `Q` reaches in `Memory::Low`): h2, three interleaved runs against `night-opt` `c8a89d18`:
 4.070 / 4.082 / 4.098 s against 4.062 / 4.082 / 4.090 s, resident 4.04 GB both; its pins and π1's committed vector
-checked on h4. (On h2 the pipeline binary ends with a panic after its timed passes, the base's as well: it looks for
-the committed vector at its source path, which h2's copy lacks; the timings and the first pass's checks are before
-it.)
+checked on h4.
 
 ## 5. jemalloc's `retain:false,narenas:1` in `prover_alloc`: tried, kept in the pipeline only
 

@@ -1,16 +1,16 @@
 # Membership v5c and v5z: the half domain, zero knowledge over plain WHIR
 
-**The deployed membership protocol is v5c** (2026-12-19, transcript `membership-v5c`; design note
-[`../night/mgas.md`](../night/mgas.md)): v5z with one row value fewer revealed. §0 states what v5c changes; **§1–§8
-describe v5z** (2026-12-17 to 2026-12-19; the previous version), which v5c keeps but where §0 says otherwise. v5z
-replaced [`PROTOCOL.md`](PROTOCOL.md) (superseded, its Rust removed; [`../HISTORY.md`](../HISTORY.md)). Both run on
-leanPCS, leanVM's 160-bit PCS, since 2026-12-18: [`V5Z160.md`](V5Z160.md) (40-byte roots, leanPCS's openings and
-tables, `K320` frame payloads, `T`'s sparse masks at `2^12` positions, the costs). The PCS's figures in §1–§8 (WHIR at
-128 bits, 32-byte roots, calldata 321 B, the timings and gas of §5, §7, §8) are the previous PCS's (PCS claim version
-1, its Rust removed), and so is what `formal/` proves: the Lean states v5z on the previous PCS, not v5c nor leanPCS
-([`V5Z160.md`](V5Z160.md) §9). The current figures: [`../../AGENTS.md`](../../AGENTS.md), "Numbers".
+**Status (2026-12-21).** Deployed: **v5d**, the protocol **v5c** (§0; design note [`../night/mgas.md`](../night/mgas.md))
+as the PIOP contract of a leanPCS proof frame (transcript `membership-v5d`, its label the frame's resolved claim;
+[`V5Z160.md`](V5Z160.md), [`../night/eipfaithful.md`](../night/eipfaithful.md)). v5c is v5z with one row value fewer
+revealed; **§1–§8 describe v5z** (2026-12-17 to 2026-12-19), which v5c keeps but where §0 says otherwise. v5z
+replaced [`PROTOCOL.md`](PROTOCOL.md) (superseded; [`../HISTORY.md`](../HISTORY.md)). The PCS's figures in §1–§8 (WHIR
+at 128 bits, 32-byte roots, calldata 321 B, the timings and gas of §5, §7, §8) are the previous PCS's (PCS claim
+version 1, its Rust removed); leanPCS, since 2026-12-18: [`V5Z160.md`](V5Z160.md). `formal/` states v5z on the
+previous PCS, not v5c nor leanPCS ([`V5Z160.md`](V5Z160.md) §9). The current figures:
+[`../../AGENTS.md`](../../AGENTS.md), "Numbers".
 
-## 0. v5c, the deployed protocol (2026-12-19)
+## 0. v5c (2026-12-19; deployed as v5d)
 
 **The observation** ([`../night/mgas.md`](../night/mgas.md) §2). The gate `V = Y + C + X C` reads `Y` and `V` only
 through `S = V + Y`; v5z's copy argument pairs `ũ(y)` with `ṽ(y)` (`X` with `Y`), so it needs `Y` apart from `V`:
@@ -38,8 +38,8 @@ alone iff `c_23 = τ = s + c_0/(1 + c_0)`. On that curve, with `t` drawn after t
 - The index commits `σ_u` and the shifted `σ_v` (the same size). The pins sit on `V` cells (`ũ`-positions on `R' + 1`,
   where `Z_{R'+1}` kills the gate term); the anchors are `(0, 0, c)` rows, whose gate gives `C_k = V_k`
   (`pinned_cell(k) = 4k + 3`, the pins' points unchanged).
-- **Transcript** `membership-v5c`: `W` (root, answer) → `α` → `T` (root, answer) → `s` → `X, C, S, next_u, next_v` →
-  `t, r` (11 scalars). The claims: **witness** on `W` at the conic point; **wiring** on the index, `(1 + r) next_u + r
+- **Transcript** `membership-v5c` (v5d: `membership-v5d`, its label the resolved claim): `W` (root, answer) → `α` →
+  `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r` (11 scalars). The claims: **witness** on `W` at the conic point; **wiring** on the index, `(1 + r) next_u + r
   next_v`; **copy** on `T`, value `rest(s)`, as in §2.
 - The prover: `ṽ(y + 1)` on the coset is lane `l ^ 1`; no extra work.
 - **Soundness** (`mgas.md` §2.1): §3 with the witness claim's `2/|E|`; the copy round's `B = Σ_r ε_r / (D(X_r) D(C_r))
@@ -61,10 +61,10 @@ alone iff `c_23 = τ = s + c_0/(1 + c_0)`. On that curve, with `t` drawn after t
   describe v5z's full layouts; the tests now check rows nonzero exactly in the masked lanes.
 - **The index** keeps no `E_0 .. E_2`: the prover adds `b D_u D_v` on `q`'s values
   ([`../night/mtsplit.md`](../night/mtsplit.md) §4).
-- **Figures** (leanPCS, `gas_report`, `night-opt` `fec7c861`): **313 B** of calldata (statement 64, roots 80, the
-  scalars `X, C, S, next_u, next_v` and two out-of-domain answers 168, the frame's index 1), 16,232 execution (335
-  `FIELD_MUL`), standard 31,152, **35,776 gas** with the frame and the PCS gas (floor: `64 · (313 + 121) + 8,000`);
-  4,912 B of code. v5z: 337 B, 37,312.
+- **Figures**: as v5d, one proof frame of **386 B** (claim 98, statement 40, transcript 248: the roots 80, the
+  scalars `X, C, S, next_u, next_v` and two out-of-domain answers 168), **29,704 gas** (the floor, `64 · 386 + 5,000`);
+  4,995 B of code ([`V5Z160.md`](V5Z160.md)). In the earlier frame-of-claims model: v5c 313 B and 35,776 gas (27,656
+  with the list hash), v5z 337 B and 37,312 ([`../HISTORY.md`](../HISTORY.md)).
 - **The Lean of v5c** (to do; `mgas.md` §5): `Statement5`'s placement and identity, the conic claim, (P5z) with the
   new owners, the anchors, `N2Claims` at the conic point, the one-stage `ε_rev`; the pruned masks' Theorems 1 and 5
   (`MaskBad`, `MaskKer` for their support).
@@ -134,7 +134,7 @@ uniform in `K`, `V = Y + C + X C`, every cell a fixed point of `σ`. They make t
   lane group and in-lane position the eight slots (limbs, `a`) get a mask `k ∈ N`, the `K`-kernel of the claim's fixed
   weights on them (dimension 5: a multiple of `κ` on the `a = 0` slots, the `a = 1` slots free): dense in groups 0–3,
   at in-lane positions `< 2^{r+3}` (`2^r ≥ |Q| + 2`; `2^12` at leanPCS's `|Q| = 289`, `2^11` at `|Q| ≤ 254`) elsewhere, for the one out-of-domain
-  answer a commitment carries, as deployed (`layout::mask_run`); two answers (the EIP draft's) would need `2^{r+5}`
+  answer a commitment carries, as deployed (`layout::mask_run`); two answers (an earlier EIP draft's) would need `2^{r+5}`
   ([`ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4).
   **`W` and `T` are opened exactly once each** (the theorems cover one opening per commitment): a claim on either is
   never batched with another nor proven twice; `verifier::open` takes the prover's tables by value, so the API opens
@@ -326,7 +326,7 @@ then removed):
 | `index.rs` | `Index::new` (asserts the pole condition and that the `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` is a nonzero quadratic in `α`): `σ_u, σ_v`'s coefficients (the committed `2^m` words, no codeword kept), their values on the coset's halves (on `T'` the prover reads the circuit's labels), the correction's denominator's three scalars (`D_u D_v = Σ α^k E_k`'s coefficient `n'`, `E_0`'s top `c_u c_v`) and the weights that read a coefficient `n'` off the coset's values (night `mtsplit`: the prover adds `b D_u D_v` to `q`'s values, `E_0 .. E_2`'s coefficients no longer kept; [`../night/mtsplit.md`](../night/mtsplit.md) §4) |
 | `layout.rs` | `masked_witness` (`W`, [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §2), `T`'s kernel layout (§9; `data_columns` the prover writes `A_0`, `A_1`, `B_0` through, `put_b1`, `kernel_masks`: slots `(f_0, f_1) = (0,0), (1,0), (0,1)` hold limbs `0, 2, 1`, the mask `μ κ = μ (1, 0, 1, 1)` on the `a = 0` slots and four words on the `a = 1` slots, dense in groups `0 .. 4`, at positions `< mask_run(m)` elsewhere: `2^{r+3}` for one out-of-domain answer, `2^r ≥ |Q| + 2` from the PCS's first-level queries on `T`, `2^12` on leanPCS (`2^11` on the previous PCS); `2^{r+5}` would be needed for two) |
 | `prover.rs` | `Randomness` (the padding rows' cells and the masks' key, derived from an OS seed, the label and the cells' digest), `prove` (`prove_with_seed`, deterministic, for tests and vectors only): the columns, `W`, `h` on `T'`, `q` on the coset's halves (gate and pins with `Y^3`), the `b` correction, `A_1 = Q_h / y`, `P = y h + ζ b`, `T`, the revealed values |
-| `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one opening a claim, at the caller's claims; it takes the prover's opaque `Tables` by value, and nothing else in the API opens `W` or `T` (`quotient::opening::open` is crate-private), so each is opened once), `verify_openings`; transcript label `membership-v5z`, stream of 12 scalars |
+| `verifier.rs` | `reduce` (generic in its scalar, for the contract), `verify`, the claims, `open` (one opening a claim, at the caller's claims; it takes the prover's opaque `Tables` by value, and nothing else in the API opens `W` or `T` (`quotient::opening::open` is crate-private), so each is opened once), `verify_openings`; transcript label `membership-v5d` (v5z's: `membership-v5z`, 12 scalars), stream of 11 scalars |
 | `tests.rs` | below |
 
 **Tests** (`cargo test --release -p quotient --lib v5z`; the real circuit with `-- --ignored`):
@@ -383,10 +383,8 @@ cells 0.13 GiB, `T`'s words 0.74 GiB resident (of 2 GiB mapped), the working all
   against the prover). So "`Y, V` affine in the padding rows' `Y` words" (§4) must read: `(X, C, Y + V)` uniform by the
   `C` words given the `X` words (a bad set that includes `X` words with too few distinct values of `1 + X_r`), then `Y`
   by the `Y` words. `V5Z_HIDING.md` should argue it in this order.
-- **`T`'s dense masks** are `5 · 4 · 2^20 ≈ 21 M` words at `2^28` (plus `5 · 28 · 2^11`), not the "about 11 M" of
-  [`../ZK_PLAIN_WHIR.md`](../ZK_PLAIN_WHIR.md) §9.4.
 - **`T`'s sparse masks** run `2^{r+3}` positions (`2^11` at `|Q| ≤ 254`), enough for the **one** out-of-domain answer
-  a commitment carries (`pcs_claim`); the EIP draft's two answers would need `2^{r+5}` (`2^13`). `layout::mask_run`
+  a commitment carries; two answers (an earlier EIP draft's) would need `2^{r+5}` (`2^13`). `layout::mask_run`
   derives it from WHIR's first-round queries on `T` and `layout::OOD_ANSWERS`;
   `mask::tests::check_kernel_cancellation_at` asserts the construction stays inside it at one answer (`2^20`, `2^22`,
   `2^28`) and at two.
@@ -401,8 +399,9 @@ nonzero coefficients in four runs of `2^11`).
 
 ## 8. Contract and gas
 
-On the previous PCS; on leanPCS (337 bytes, 40-byte roots, `K320` payloads, the gas): [`V5Z160.md`](V5Z160.md) §3,
-§6. `crates/membership/evm/src/v5z.rs`, made as the superseded protocol's contract: the recorder runs
+v5z's, on the previous PCS, in the frame-of-claims model (history). The deployed contract (v5d: a proof frame's
+PIOP, its input the resolved claim and the transcript, the circuit's commitment in its code, `pcs_statement`
+returned): [`V5Z160.md`](V5Z160.md) §3. `crates/membership/evm/src/v5z.rs`, made as the superseded protocol's contract: the recorder runs
 `v5z::verifier::reduce` and the graph is compiled. ABI: no selector, 321 bytes: `y`, `root`, the roots of `W` and `T`, then eight scalars of 24 bytes in
 the stream's order (`W`'s and `T`'s answers, `X, C, Y, V, next_u, next_v`), then the frame's index. The circuit's
 commitment (the wiring table's root and answer) in storage slots 0 and 1, deployment and `setIndexCommitment` as

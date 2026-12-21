@@ -117,14 +117,14 @@ fn claims_and_payloads() {
     assert_eq!(&bytes[2..42], &claim.root);
     assert_eq!(bytes[42..66], crate::element_bytes(claim.ood));
     assert_eq!(PcsClaim::decode(&bytes), Some(claim.clone()));
-    assert_eq!(PcsClaim::of_words(&claim.words(3)), claim);
+    assert_eq!(PcsClaim::of_words(&claim.words()), claim);
     assert_eq!(PcsClaim::decode(&bytes[1..]), None);
     let mut other = bytes.clone();
     other[0] = 2;
     assert_eq!(PcsClaim::decode(&other), None);
     let k = |m: &[u8], b: u8| primitives::hash::hash(&[m, &[b]].concat());
-    assert_eq!(claim.payload()[..32], k(&bytes, 0));
-    assert_eq!(claim.payload()[32..], k(&bytes, 1)[..8]);
+    assert_eq!(k320(&bytes)[..32], k(&bytes, 0));
+    assert_eq!(k320(&bytes)[32..], k(&bytes, 1)[..8]);
     // The out-of-domain point of leanPCS's pinned root (`lean_pcs_verifier`'s `hash.rs`).
     let leaf = |b: u8| lean_pcs_verifier::shake256_320(&[b]).0;
     let root = lean_pcs_verifier::shake256_320(&[leaf(0), leaf(1)].concat()).0;
@@ -226,7 +226,10 @@ fn zero_lanes_left_out_change_no_proof() {
     let want: Vec<Vec<u8>> = points.iter().map(|p| reference_proof(&full, n, p).1).collect();
     for keep in [true, false] {
         let committed = commit(full.clone(), keep);
-        let claims: Vec<PcsClaim> = points.iter().map(|p| committed.claim(p.clone(), evaluate(&full, p))).collect();
+        let claims: Vec<PcsClaim> = points
+            .iter()
+            .map(|p| committed.claim(p.clone(), evaluate(&full, p)))
+            .collect();
         for (claim, want) in claims.iter().zip(&want) {
             assert_eq!(&open(&committed, claim), want, "borrowed (kept: {keep})");
         }
@@ -318,14 +321,22 @@ fn inconsistent_claims_are_rejected() {
     let mut large = claim.clone();
     large.n = 33;
     large.point.resize(33, F192::ZERO);
-    for (bad, name) in [(&short, "short"), (&long, "long"), (&small, "n = 15"), (&large, "n = 33")] {
+    for (bad, name) in [
+        (&short, "short"),
+        (&long, "long"),
+        (&small, "n = 15"),
+        (&large, "n = 33"),
+    ] {
         assert!(verify_claim(bad, &proof).is_err(), "{name}");
         assert!(first_level_rows(bad, &proof).is_none(), "{name}");
     }
     assert!(!short.is_consistent() && !long.is_consistent() && small.is_consistent());
     let refused = std::panic::catch_unwind(|| short.encode());
     assert!(refused.is_err(), "an inconsistent claim has no encoding");
-    let mut words = claim.words(0);
+    let mut words = claim.words();
     words.point.resize(256, words.point[0]);
-    assert!(std::panic::catch_unwind(|| PcsClaim::of_words(&words)).is_err(), "n is one byte");
+    assert!(
+        std::panic::catch_unwind(|| PcsClaim::of_words(&words)).is_err(),
+        "n is one byte"
+    );
 }

@@ -11,7 +11,6 @@ members = [
     # leanVM 10a632c8, vendored (crates/upstream/README.md).
     "crates/upstream/allocator",
     "crates/upstream/bench_harness",
-    "crates/upstream/isa",
     "crates/upstream/keccak256",
     "crates/upstream/verifier",
     "crates/upstream/lean_pcs/prover",
@@ -49,7 +48,7 @@ too_many_arguments = "allow"
 # - leanVM's prover `pcs`, in the masked layouts' tests only (the encode and `open_points`, `pcs_claim`'s
 #   `src/test_whir.rs`);
 # - the prover transcript (leanPCS's: `fiat_shamir_prover::ProverState`) and the benchmark
-#   harness (timing, peak memory, tracing; in the benches, tests and examples).
+#   harness (peak memory, tracing; in the benches, tests and examples).
 primitives = { path = "crates/upstream/prover/primitives" }
 parallel = { path = "crates/upstream/prover/parallel" }
 allocator = { path = "crates/upstream/allocator" }
@@ -58,7 +57,6 @@ lean_pcs_prover = { path = "crates/upstream/lean_pcs/prover" }
 leanvm_verifier = { path = "crates/upstream/verifier", package = "verifier" }
 # The names leanVM's own crates use.
 verifier = { path = "crates/upstream/verifier" }
-isa = { path = "crates/upstream/isa" }
 keccak256 = { path = "crates/upstream/keccak256" }
 fiat_shamir_prover = { path = "crates/upstream/prover/fiat_shamir_prover" }
 pcs = { path = "crates/upstream/prover/pcs" }

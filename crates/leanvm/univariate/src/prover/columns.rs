@@ -61,8 +61,6 @@ impl Column {
 pub struct C1Polys {
     pub tables: Vec<Vec<Column>>,
     pub inverses: Vec<Column>,
-    /// The inverse columns' values, `1 / Π_j c_j` on every row.
-    pub inverse_values: Vec<Vec<F64>>,
     pub memory: [Column; 4],
     pub bytecode_final: Column,
 }
@@ -78,14 +76,16 @@ pub fn c1_polys(trace: &Trace) -> C1Polys {
     let layout = leanvm_statement::layout::tables();
     let mut tables_out = Vec::with_capacity(N_TABLES);
     let mut inverses = Vec::with_capacity(N_TABLES);
-    let mut inverse_values = Vec::with_capacity(N_TABLES);
     for (t, table) in layout.iter().enumerate() {
         let columns = &trace.tables[t];
-        tables_out.push(Column::novel_only_many(&columns.iter().map(|c| &c[..]).collect::<Vec<_>>()));
+        tables_out.push(Column::novel_only_many(
+            &columns.iter().map(|c| &c[..]).collect::<Vec<_>>(),
+        ));
         let n = 1usize << trace.heights[t];
         let counters: Vec<usize> = table.count_columns().collect();
         // Every row's counters are nonzero (the placed trace's padding rows hold 1: SPEC.md §13, F1).
-        let mut z: Vec<F64> = parallel::map_collect(n, |i| counters.iter().fold(F64::ONE, |acc, &c| acc * columns[c][i]));
+        let mut z: Vec<F64> =
+            parallel::map_collect(n, |i| counters.iter().fold(F64::ONE, |acc, &c| acc * columns[c][i]));
         // One inversion a chunk.
         parallel::chunks_mut(&mut z, 1 << 12, |_, chunk| {
             let mut prefix = Vec::with_capacity(chunk.len());
@@ -107,12 +107,10 @@ pub fn c1_polys(trace: &Trace) -> C1Polys {
             }
         });
         inverses.push(Column::novel_only(&z));
-        inverse_values.push(z);
     }
     C1Polys {
         tables: tables_out,
         inverses,
-        inverse_values,
         memory: Column::novel_only_many(&trace.memory.iter().map(|m| &m[..]).collect::<Vec<_>>())
             .try_into()
             .unwrap_or_else(|_| unreachable!("four columns")),

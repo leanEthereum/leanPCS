@@ -45,20 +45,8 @@ impl std::ops::DerefMut for StackWords {
 }
 
 impl Stack {
-    /// A zero stack of `layout`, as many whole lanes as its blocks need.
-    pub fn new(layout: StackLayout) -> Self {
-        let len = Self::len(&layout);
-        // Zeroed by the workers: one thread's `vec![F64::ZERO; len]` (a memset of C1's 620 MB at the reference
-        // shape, C2's 340 MB) took 12 and 6 ms.
-        Self {
-            layout,
-            words: StackWords::Plain(quotient::ntt::zeros(len)),
-        }
-    }
-
     /// The stack of `layout` with each `(column, limb, fill)`'s block filled (a column's `B` coefficients from its
-    /// novel ones, or its words), the rest zero: as [`Stack::new`] then the puts, but each word written once
-    /// (`quotient::ntt::filled_column`), not zeroed first (C1's and C2's zeroing took the workers 2.9 and 1.4 ms).
+    /// novel ones, or its words), the rest zero, each word written once (`quotient::ntt::filled_column`).
     pub fn filled(layout: StackLayout, fills: &[(Column, usize, Fill<'_>)]) -> Self {
         let jobs: Vec<(usize, usize, Fill)> = fills
             .iter()
@@ -105,7 +93,7 @@ impl Stack {
         }
     }
 
-    /// Words placed (the blocks), as WHIR's verifier is told.
+    /// Words placed (the blocks).
     pub fn placed(&self) -> u64 {
         self.layout.words()
     }

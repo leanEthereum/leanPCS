@@ -183,20 +183,6 @@ impl F192 {
         }
     }
 
-    /// `self^exponent` by square-and-multiply, low bit first.
-    #[must_use]
-    pub fn pow(self, mut exponent: u64) -> Self {
-        let (mut result, mut base) = (Self::ONE, self);
-        while exponent != 0 {
-            if exponent & 1 == 1 {
-                result *= base;
-            }
-            base = base.square();
-            exponent >>= 1;
-        }
-        result
-    }
-
     /// Multiplicative inverse: `self^(2^192 − 2)`. `ZERO.inv() == ZERO`.
     ///
     /// Via the norm to the base field. With `φ` the Frobenius and
@@ -1290,19 +1276,13 @@ mod tests {
         }
     }
 
-    /// `pow` is repeated products, and agrees with the verifier's `E::pow` through the conversions.
+    /// Products agree with the verifier's `E` through the conversions, which round-trip.
     #[test]
-    fn pow_matches_repeated_products_and_the_verifiers() {
+    fn products_match_the_verifiers() {
         let mut rng = StdRng::seed_from_u64(3);
         for _ in 0..8 {
-            let x: F192 = rng.random();
-            let mut want = F192::ONE;
-            for e in 0..20 {
-                assert_eq!(x.pow(e), want, "exponent {e}");
-                want *= x;
-            }
-            let e = rng.random::<u64>();
-            assert_eq!(verifier::E::from(x.pow(e)), verifier::E::from(x).pow(e));
+            let (x, y): (F192, F192) = (rng.random(), rng.random());
+            assert_eq!(verifier::E::from(x * y), verifier::E::from(x) * verifier::E::from(y));
             assert_eq!(F192::from(verifier::E::from(x)), x);
         }
     }

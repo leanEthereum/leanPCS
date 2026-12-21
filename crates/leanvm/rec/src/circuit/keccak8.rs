@@ -1,5 +1,5 @@
 // Part of this repository. The round constants, rotations and lane permutation are Keccak's (FIPS 202), as in leanVM's
-// `keccak256` (`primitives::hash`), with D16v's wiring (SPEC-REC.md §2.4.1: lane `x + 5y`, bit `z` at index `z`, lane `i`
+// `keccak256` (`primitives::hash`), with SPEC-REC.md §2.4.1's wiring (lane `x + 5y`, bit `z` at index `z`, lane `i`
 // rotated by `RHO[i]` to `PI[i]`). MIT OR Apache-2.0; see AGENTS.md.
 //! D8t's Keccak-f\[1600\] (`docs/night/rd8t.md`): rows of 8 positions, two row arrays a round, each aligned with one
 //! layer: a **Θ row** is a θ column `(x, ·, z)`, a **Χ row** a χ row `(·, y', z')`; ρπ, which is wiring anyway, joins
@@ -17,10 +17,10 @@
 //! (`D[x+1][z]` reads `C[x][z]` at role 5, `D[x−1][z+1]` at role 6). Every formula has degree ≤ 2 in its row's cells;
 //! every placed cell is read by a formula of its row (role 7 by roles 0–4, role 6 of a Χ row by role 5).
 //!
-//! **Positions**: `24 · 640 · 8 = 122,880` a permutation (D16v: 128,000). The D values of round `j` are made in round
+//! **Positions**: `24 · 640 · 8 = 122,880` a permutation. The D values of round `j` are made in round
 //! `j`'s Χ rows (one a row: 320 rows, 320 values), so no `kprep` nor `kd` rows.
 //!
-//! **The last round makes the lanes read alone** (as D16v, `SPEC-REC.md` §2.4.1): a permutation whose caller reads
+//! **The last round makes the lanes read alone** (`SPEC-REC.md` §2.4.1): a permutation whose caller reads
 //! lanes `0 .. lanes` makes round 23's Χ rows of planes `0 .. ⌈lanes/5⌉` only; its Θ rows are all made (`C_23`
 //! reads every lane of `A_22`, and each column holds one lane of plane 0), their pushes to planes not made are junk,
 //! and the D values the missing Χ rows would hold are made in `d` rows (four a row): a digest's permutation is
@@ -46,7 +46,13 @@ pub struct D8 {
 /// `χ_x` on a Χ row's cells `0..5`.
 fn chi(x: usize) -> Formula {
     let (x1, x2) = ((x + 1) % 5, (x + 2) % 5);
-    Formula::Expr(PolyBuilder::new().linear(x, 1).linear(x2, 1).quadratic(x1, x2, 1).build())
+    Formula::Expr(
+        PolyBuilder::new()
+            .linear(x, 1)
+            .linear(x2, 1)
+            .quadratic(x1, x2, 1)
+            .build(),
+    )
 }
 
 /// `c_s + c_(s+1)`.
@@ -69,12 +75,20 @@ impl D8 {
             }
             Formula::Expr(p.build())
         };
-        let mut theta: Vec<Formula> =
-            (0..5).map(|y| Formula::Expr(PolyBuilder::new().linear(y, 1).linear(7, 1).build())).collect();
+        let mut theta: Vec<Formula> = (0..5)
+            .map(|y| Formula::Expr(PolyBuilder::new().linear(y, 1).linear(7, 1).build()))
+            .collect();
         theta.extend([column(), column(), spare()]);
         let mut chi_roles: Vec<Formula> = (0..5).map(chi).collect();
         // ι: `χ_0 + c_7`, the cell 7 holding `RC_j[z']` (plane 0), else 0.
-        chi_roles[0] = Formula::Expr(PolyBuilder::new().linear(0, 1).linear(2, 1).quadratic(1, 2, 1).linear(7, 1).build());
+        chi_roles[0] = Formula::Expr(
+            PolyBuilder::new()
+                .linear(0, 1)
+                .linear(2, 1)
+                .quadratic(1, 2, 1)
+                .linear(7, 1)
+                .build(),
+        );
         chi_roles.extend([d_unit(5), spare(), Formula::Forward]);
         let d: Vec<Formula> = (0..8).map(|c| if c % 2 == 0 { d_unit(c) } else { spare() }).collect();
         Self {
@@ -151,7 +165,11 @@ impl D8 {
             for x in 0..5 {
                 for z in 0..64 {
                     let k = 64 * x + z;
-                    let (row, s) = if k < chi_rows.len() { (chi_rows[k], 5) } else { self.unit(b) };
+                    let (row, s) = if k < chi_rows.len() {
+                        (chi_rows[k], 5)
+                    } else {
+                        self.unit(b)
+                    };
                     b.place(row, s, c[(x + 4) % 5][z]);
                     b.place(row, s + 1, c2[(x + 1) % 5][(z + 63) % 64]);
                     let d = b.produce(row, s);

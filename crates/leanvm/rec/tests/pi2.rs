@@ -11,36 +11,31 @@
 //!   honest `Q`: a false claim; `σ(t)` or `κ(t)` sent off: the setup's claim false;
 //! - `the_interface_example`: the circuit compiler's own example (`circuit::spec::example`), padded, through the
 //!   adapter;
-//! - `contract_*`: the verifier compiled to EVM is the Rust verifier word for word, and
-//!   accepts the honest proof with its frame of PCS claims declaring them, and rejects a flipped byte;
+//! - `contract_*`: the verifier compiled to EVM is the Rust verifier word for word; it accepts the honest proof's
+//!   proof frame, whose statement is that of the claims the openings prove, and rejects a flipped byte;
 //!
 //! `cargo test --release -p leanvm_rec --test pi2 -- --nocapture`.
+
+mod support;
+
+use support::deep;
 
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
-use leanvm_statement::evm::machine::element_word;
-use leanvm_statement::field::E;
 use leanvm_rec::circuit::spec::{self, CallWord};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::{Circuit, NONE};
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{
-    self, Cheat, PublicValue, Proved, Setup, claims_hold, open, prove, prove_cheating, prove_with, public_scalars,
+    self, Cheat, Proved, PublicValue, Setup, claims_hold, open, prove, prove_cheating, prove_with, public_scalars,
     verify_openings,
 };
 use leanvm_rec::pi2::synth::{self, Built, Design};
 use leanvm_rec::pi2::verifier::Spec;
+use leanvm_statement::evm::machine::element_word;
+use leanvm_statement::field::E;
 use primitives::field::{F64, F192};
-
-fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(f)
-        .expect("a thread")
-        .join()
-        .expect("no panic")
-}
 
 const PI1_IV: [u8; 32] = [0x11; 32];
 
@@ -131,7 +126,14 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     );
     let (reduced, roots, openings) = open(proved, &f.setup);
     assert_eq!(
-        verify_openings(f.circuit.log_n, &reduced, &roots, &f.setup.root(), f.setup.ood(), &openings),
+        verify_openings(
+            f.circuit.log_n,
+            &reduced,
+            &roots,
+            &f.setup.root(),
+            f.setup.ood(),
+            &openings
+        ),
         Ok(())
     );
 
@@ -139,9 +141,24 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     for at in [0, stream.len() / 2, stream.len() - 1] {
         let mut bad = stream.clone();
         bad[at] ^= 0x20;
-        let (other, _) = leanvm_rec::pi2::verifier::verify(&f.spec, &f.iv, &contract::claim_of(&f.public_input), &bad, leanvm_statement::transcript::Checks::Enforce).expect("the length");
+        let (other, _) = leanvm_rec::pi2::verifier::verify(
+            &f.spec,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            &bad,
+            leanvm_statement::transcript::Checks::Enforce,
+        )
+        .expect("the length");
         assert!(
-            verify_openings(f.circuit.log_n, &other, &roots, &f.setup.root(), f.setup.ood(), &openings).is_err(),
+            verify_openings(
+                f.circuit.log_n,
+                &other,
+                &roots,
+                &f.setup.root(),
+                f.setup.ood(),
+                &openings
+            )
+            .is_err(),
             "byte {at} flipped"
         );
     }
@@ -195,7 +212,11 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     );
     // The copy argument's sum is not the public side's (`docs/night/rlcvp.md` §3), so `x h'` does not fit `H`'s slot,
     // and the claim on `Q` is the false one.
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "a public element changed");
+    assert_eq!(
+        claims_hold(&proved, &f.setup),
+        [true, true, false],
+        "a public element changed"
+    );
     let mut public_input = f.public_input;
     public_input[3] ^= 4;
     let proved = prove_with(
@@ -208,7 +229,11 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         &f.witness,
         false,
     );
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "the public input changed");
+    assert_eq!(
+        claims_hold(&proved, &f.setup),
+        [true, true, false],
+        "the public input changed"
+    );
 }
 
 #[test]
@@ -222,9 +247,20 @@ fn small_d16v() {
 fn low_memory_proves_the_same() {
     let f = built(&synth::small_d16v(11));
     let low = Setup::with_memory(&f.circuit, prover::Memory::Low);
-    assert!(low.root() == f.setup.root() && low.ood() == f.setup.ood(), "the same setup commitment");
+    assert!(
+        low.root() == f.setup.root() && low.ood() == f.setup.ood(),
+        "the same setup commitment"
+    );
     let run = |setup: &Setup| {
-        let proved = prove(&f.circuit, &f.spec, setup, &f.iv, &contract::claim_of(&f.public_input), &f.values, &f.witness);
+        let proved = prove(
+            &f.circuit,
+            &f.spec,
+            setup,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            &f.values,
+            &f.witness,
+        );
         let stream = proved.stream.clone();
         let (_, roots, openings) = open(proved, setup);
         (stream, roots, format!("{:?}", openings.proofs))
@@ -277,7 +313,14 @@ fn the_interface_example() {
     assert_eq!(claims_hold(&proved, &f.setup), [true; 3]);
     let (reduced, roots, openings) = open(proved, &f.setup);
     assert_eq!(
-        verify_openings(f.circuit.log_n, &reduced, &roots, &f.setup.root(), f.setup.ood(), &openings),
+        verify_openings(
+            f.circuit.log_n,
+            &reduced,
+            &roots,
+            &f.setup.root(),
+            f.setup.ood(),
+            &openings
+        ),
         Ok(())
     );
     // The value the port binds, changed: the copy sum is not the public side's, and the claim on `Q` is false.
@@ -349,10 +392,26 @@ fn the_copy_sum_from_the_layout() {
     // `2^12` positions: `Q` is then a whole stack of `2^16` words (leanPCS's smallest), as `identity_relations` reads it.
     let f = built(&synth::small_d16v(12));
     let prove_as = |values: &[PublicValue], w: &[F64], cheat: Cheat| {
-        prove_cheating(&f.circuit, &f.spec, &f.setup, &f.iv, &contract::claim_of(&f.public_input), values, w, false, cheat)
+        prove_cheating(
+            &f.circuit,
+            &f.spec,
+            &f.setup,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            values,
+            w,
+            false,
+            cheat,
+        )
     };
     // On a witness: the cheats that act on the sum are the honest proof.
-    for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(12), Cheat::AbsorbInK(15)] {
+    for cheat in [
+        Cheat::None,
+        Cheat::AbsorbInG,
+        Cheat::OverflowInQ,
+        Cheat::AbsorbInK(12),
+        Cheat::AbsorbInK(15),
+    ] {
         let proved = prove_as(&f.values, &f.witness, cheat);
         assert_eq!(claims_hold(&proved, &f.setup), [true; 3], "{cheat:?} on a witness");
         assert_eq!(identity_relations(&proved), (true, true), "{cheat:?} on a witness");
@@ -368,24 +427,41 @@ fn the_copy_sum_from_the_layout() {
     }
     for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ] {
         let proved = prove_as(&values, &f.witness, cheat);
-        assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "{cheat:?}: a dishonest port");
+        assert_eq!(
+            claims_hold(&proved, &f.setup),
+            [true, true, false],
+            "{cheat:?}: a dishonest port"
+        );
         let (this, other) = identity_relations(&proved);
         assert!(!this, "{cheat:?}: the identity's relation");
-        assert_eq!(other, cheat == Cheat::AbsorbInG, "{cheat:?}: the other layout's relation (the negative control)");
+        assert_eq!(
+            other,
+            cheat == Cheat::AbsorbInG,
+            "{cheat:?}: the other layout's relation (the negative control)"
+        );
     }
     // The sum absorbed in the limb-code-3 aliases (of `H`: 12; of `G`: 15).
     for cheat in [Cheat::AbsorbInK(12), Cheat::AbsorbInK(13), Cheat::AbsorbInK(15)] {
         let proved = prove_as(&values, &f.witness, cheat);
-        assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "{cheat:?}: a dishonest port");
+        assert_eq!(
+            claims_hold(&proved, &f.setup),
+            [true, true, false],
+            "{cheat:?}: a dishonest port"
+        );
     }
     // A broken internal copy (a witness position changed), with the sum absorbed: a false claim each.
     let free = unconstrained(&f.circuit);
-    let i = (0..f.circuit.n()).find(|&i| !free[i] && i > 100).expect("a constrained position");
+    let i = (0..f.circuit.n())
+        .find(|&i| !free[i] && i > 100)
+        .expect("a constrained position");
     let mut bad = f.witness.clone();
     bad[i] += F64(3);
     for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::AbsorbInK(12), Cheat::OverflowInQ] {
         let proved = prove_as(&f.values, &bad, cheat);
-        assert!(claims_hold(&proved, &f.setup).contains(&false), "{cheat:?}: position {i} changed");
+        assert!(
+            claims_hold(&proved, &f.setup).contains(&false),
+            "{cheat:?}: position {i} changed"
+        );
     }
     // A hole's value moved off zero: a false claim (nothing pushes to it).
     let pulls = f.circuit.pulls();
@@ -393,22 +469,40 @@ fn the_copy_sum_from_the_layout() {
     let mut bad = f.witness.clone();
     bad[hole] += F64(1);
     let proved = prove_as(&f.values, &bad, Cheat::None);
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "the hole {hole} moved off zero");
+    assert_eq!(
+        claims_hold(&proved, &f.setup),
+        [true, true, false],
+        "the hole {hole} moved off zero"
+    );
     // Slots an honest `Q` leaves zero, filled; `H(0)` moved.
     let proved = prove_as(&f.values, &f.witness, Cheat::FillG(F192::new(1, 2, 3)));
     assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "G filled");
     for slot in [12, 13, 14, 15] {
         let proved = prove_as(&f.values, &f.witness, Cheat::FillK(slot, F64(5)));
-        assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "limb-code-3 slot {slot} filled");
+        assert_eq!(
+            claims_hold(&proved, &f.setup),
+            [true, true, false],
+            "limb-code-3 slot {slot} filled"
+        );
     }
     let proved = prove_as(&f.values, &f.witness, Cheat::ConstH(F192::new(3, 0, 1)));
-    assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "H's constant moved");
+    assert_eq!(
+        claims_hold(&proved, &f.setup),
+        [true, true, false],
+        "H's constant moved"
+    );
     assert!(!identity_relations(&proved).0, "H's constant moved");
     let proved = prove_as(&values, &f.witness, Cheat::ConstH(F192::new(3, 0, 1)));
-    assert!(claims_hold(&proved, &f.setup).contains(&false), "H's constant moved: a dishonest port");
+    assert!(
+        claims_hold(&proved, &f.setup).contains(&false),
+        "H's constant moved: a dishonest port"
+    );
     // `σ(t)` off: the setup's claim, `σ(t)`, is false (and the claim on `Q`, whose point and value the verifier computes
     // from it). `κ(t)` is the verifier's own (π2v8, `docs/night/rgas2.md`): nothing to send off.
-    for cheat in [Cheat::ShiftSigma(F192::new(0, 0, 9)), Cheat::ShiftSigma(F192::new(1, 0, 0))] {
+    for cheat in [
+        Cheat::ShiftSigma(F192::new(0, 0, 9)),
+        Cheat::ShiftSigma(F192::new(1, 0, 0)),
+    ] {
         let proved = prove_as(&f.values, &f.witness, cheat);
         assert_eq!(claims_hold(&proved, &f.setup), [true, false, false], "{cheat:?}");
     }
@@ -455,18 +549,33 @@ fn contract_checks(design: Design) {
         assert_eq!(stream.len(), recorded.stream_len);
         // Word for word, on the honest stream and on a random one.
         let words = contract::parity(&inst, &recorded, &contract::claim_of(&f.public_input), &stream);
-        contract::parity(&inst, &recorded, &contract::claim_of(&[0x5a; 32]), &sample_stream(stream.len(), 7));
+        contract::parity(
+            &inst,
+            &recorded,
+            &contract::claim_of(&[0x5a; 32]),
+            &sample_stream(stream.len(), 7),
+        );
         println!("parity: {words} words");
 
         // The honest proof: the contract checks π1's claims and those the openings prove, declared.
         let (reduced, roots, openings) = open(proved, &f.setup);
         assert_eq!(
-            verify_openings(f.circuit.log_n, &reduced, &roots, &f.setup.root(), f.setup.ood(), &openings),
+            verify_openings(
+                f.circuit.log_n,
+                &reduced,
+                &roots,
+                &f.setup.root(),
+                f.setup.ood(),
+                &openings
+            ),
             Ok(())
         );
         let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
         let data = calldata(&contract::claim_of(&f.public_input), &stream);
-        assert!(contract::accepts(&inst, &recorded, &data, &block), "the contract returns the honest proof's statement");
+        assert!(
+            contract::accepts(&inst, &recorded, &data, &block),
+            "the contract returns the honest proof's statement"
+        );
         assert_eq!(
             contract::run(&inst, &recorded, &data),
             Some(leanvm_rec::pi2::verifier::statement(&f.spec, &stream, &block)),
@@ -482,11 +591,22 @@ fn contract_checks(design: Design) {
         for at in ats {
             let mut bad = data.clone();
             bad[at] ^= 1;
-            assert!(!contract::accepts(&inst, &recorded, &bad, &block), "calldata byte {at} flipped");
+            assert!(
+                !contract::accepts(&inst, &recorded, &bad, &block),
+                "calldata byte {at} flipped"
+            );
         }
         // Calldata cut or extended by a byte: reverted.
-        assert_eq!(contract::run(&inst, &recorded, &data[..data.len() - 1]), None, "calldata cut");
-        assert_eq!(contract::run(&inst, &recorded, &[&data[..], &[0]].concat()), None, "calldata extended");
+        assert_eq!(
+            contract::run(&inst, &recorded, &data[..data.len() - 1]),
+            None,
+            "calldata cut"
+        );
+        assert_eq!(
+            contract::run(&inst, &recorded, &[&data[..], &[0]].concat()),
+            None,
+            "calldata extended"
+        );
     });
 }
 

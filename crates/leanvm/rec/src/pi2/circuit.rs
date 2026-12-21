@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! π2's circuit as the PIOP sees it (SPEC-REC.md §2.3–§2.4): the local form of the interface the circuit compiler
-//! (branch `leanvm-rec-circuit`, `circuit/spec.rs`) defines, which [`Circuit`] is built from (`pi2::adapt`).
+//! defines (`crate::circuit::spec`), which [`Circuit`] is built from (`pi2::adapt`).
 //!
 //! **Positions.** `N = 2^log_n` positions on the Cantor subspace `V_m`, position `i` at the point `ω_i`; a row is
-//! `2^log_row` consecutive positions (8 in D8t, 16 in D16v), position `i = row · 2^log_row + role`.
+//! `2^log_row` consecutive positions (8 in D8t, 16 in the tests' synthetic circuits), position `i = row · 2^log_row + role`.
 //!
 //! **Pushes.** Every position pulls its own value `(w(ω_i), ω_i)` and pushes `(P(ω_i), σ(ω_i))`, `σ` a setup column of
 //! tags (points `ω_j`: inside `V_m` for `j < N`, outside it for `N ≤ j < 2^28`). `P(ω_i)` is:
@@ -17,13 +17,13 @@
 //!
 //! **Pull-less positions** (`PI2.md` §1): a pair may be marked as pulling nothing. Its positions (the holes) push to
 //! outside tags only, and their own value is read by no formula; the circuit has exactly as many pull-less positions as
-//! outside pushes. π2v7's linear copy argument (`docs/night/rlcvp.md`) has every position pull: nothing pushes to a
+//! outside pushes. The linear copy argument (`docs/night/rlcvp.md`) has every position pull: nothing pushes to a
 //! hole, so its value must be zero ([`Circuit::check`]).
 //!
 //! **The public side.** The verifier reads the public scalars (the public input's four words, then [`Read`]s from
 //! the stream); each [`PublicTerm`] `J` is the value `F_J` (a linear form in the public scalars, coefficients in `E`,
 //! times powers of `γ`) that the hole pushing to its tag `τ_J` must push. (As the circuit states it, that push is a
-//! pair `(F_J, τ_J)` of the copy argument: π2v7's public side `c(α) = Σ_J F_J / (α + τ_J)`.)
+//! pair `(F_J, τ_J)` of the copy argument: the public side `c(α) = Σ_J F_J / (α + τ_J)`.)
 
 use primitives::field::{F64, F192};
 use quotient::domain::{beta, point};
@@ -251,7 +251,7 @@ pub enum Read {
     Scalar,
     /// A narrow element (`c2 < 2^32`: π1's batch challenges) as its low 20 bytes (`Channel::next_narrow`): one scalar.
     Narrow,
-    /// A 40-byte hash in the stream (π2v10: one of π1's claims hashed in the circuit, `h40("leanPCS-claim", claim)`,
+    /// A 40-byte hash in the stream (one of π1's claims hashed in the circuit, `h40("leanPCS-claim", claim)`,
     /// `spec::Source::ClaimHash`): its five big-endian 64-bit words (`Channel::next_integer(8)` each), five scalars.
     Hash,
 }

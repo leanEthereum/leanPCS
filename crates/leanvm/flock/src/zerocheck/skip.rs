@@ -83,24 +83,6 @@ impl EqPoint {
     }
 }
 
-/// The zerocheck with a skip of `k`: leanVM's own prover ([`super::prove_packed_padded`]) at `k = 6` with leanVM's
-/// point, this module's otherwise.
-pub fn prove_packed_padded_skip(
-    a_packed: &[u8],
-    b_packed: &[u8],
-    c_packed: &[u8],
-    m: usize,
-    k: usize,
-    eq: EqPoint,
-    padding: &PaddingSpec,
-    ps: &mut ProverState,
-) -> ZerocheckClaim {
-    if k == K_SKIP && eq == EqPoint::Sampled {
-        return super::prove_packed_padded(a_packed, b_packed, c_packed, m, padding, ps);
-    }
-    prove_skip(a_packed, b_packed, c_packed, m, k, eq, padding, ps)
-}
-
 /// The last [`prove_skip`]'s stages and their seconds (round 1, each bit pass, the storing pass, the table rounds),
 /// for profiling.
 pub static STAGES: std::sync::Mutex<Vec<(String, f64)>> = std::sync::Mutex::new(Vec::new());
@@ -119,7 +101,14 @@ pub fn prove_skip(
 ) -> ZerocheckClaim {
     let bytes = (1usize << m) / 8;
     assert!(a_packed.len() == bytes && b_packed.len() == bytes);
-    prove_skip_bits(PackedWitness::stored(a_packed, b_packed, c_packed), m, k, eq, padding, ps)
+    prove_skip_bits(
+        PackedWitness::stored(a_packed, b_packed, c_packed),
+        m,
+        k,
+        eq,
+        padding,
+        ps,
+    )
 }
 
 /// [`prove_skip`] of packed witnesses whose `a`, `b` may be made from `c` where they are read
@@ -173,8 +162,17 @@ pub fn prove_skip_bits(
             // Positions of one byte: the products from a table of all of them.
             let weights: [F192; 8] = lagrange[..].try_into().expect("8 weights");
             if cfg!(not(any(
-                all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"),
-                all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni", target_feature = "vpclmulqdq")
+                all(
+                    target_arch = "x86_64",
+                    target_feature = "avx512f",
+                    target_feature = "vpclmulqdq"
+                ),
+                all(
+                    target_arch = "x86_64",
+                    target_feature = "avx2",
+                    target_feature = "gfni",
+                    target_feature = "vpclmulqdq"
+                )
             ))) {
                 // Without AVX-512's batched product in lanes (the Mac, AVX2): the quads' two lowest eq coordinates in
                 // the tables (on AVX2, h2: 0.31 s → 0.21 s a proof). [Changed here: AVX2 too.]
@@ -222,8 +220,14 @@ pub fn prove_skip_bits(
         let r_eq = &r_rest[i + 2..];
         let (m1, mi) = if log_n_before >= 10 {
             let half = a_mlv.len() / 2;
-            let (m1, mi) =
-                fold_and_compute_round_pair_into(&a_mlv, &b_mlv, &mut a_nxt[..half], &mut b_nxt[..half], chi_prev, r_eq);
+            let (m1, mi) = fold_and_compute_round_pair_into(
+                &a_mlv,
+                &b_mlv,
+                &mut a_nxt[..half],
+                &mut b_nxt[..half],
+                chi_prev,
+                r_eq,
+            );
             let m1c = fold_and_compute_round_single_into(&c_mlv, &mut c_nxt[..half], chi_prev, r_eq);
             std::mem::swap(&mut a_mlv, &mut a_nxt);
             std::mem::swap(&mut b_mlv, &mut b_nxt);
@@ -241,7 +245,9 @@ pub fn prove_skip_bits(
         let r = r_rest[i + 1];
         let g0 = (r == F192::ONE).then(|| {
             let eq = build_eq(r_eq);
-            (0..eq.len()).fold(F192::ZERO, |acc, x| acc + eq[x] * (a_mlv[2 * x] * b_mlv[2 * x] + c_mlv[2 * x]))
+            (0..eq.len()).fold(F192::ZERO, |acc, x| {
+                acc + eq[x] * (a_mlv[2 * x] * b_mlv[2 * x] + c_mlv[2 * x])
+            })
         });
         c_running = send_round(ps, c_running, r, g0, m1, mi, &mut mlv_chis);
     }
@@ -304,7 +310,12 @@ pub fn round1_bits(bits: PackedWitness<'_>, m: usize, k: usize, r_rest: &[F192])
 /// medium position and per 8 lanes, the 8 groups' extension is `nc` affines (byte `j` of every group broadcast, against
 /// lane `λ`'s matrix of bits `8 j..8 j + 8`), XORed; then the products, the powers `X^K`, the fold over `K`; the C row
 /// is `nc` bit transposes; the medium positions a [`BitFold`] of 16-byte rows.
-#[cfg(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx512bw", target_feature = "avx512vbmi"))]
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "gfni",
+    target_feature = "avx512bw",
+    target_feature = "avx512vbmi"
+))]
 pub fn round1_words(a: &[u8], b: &[u8], c: &[u8], m: usize, k: usize, r_rest: &[F192]) -> Vec<F192> {
     use core::arch::x86_64::*;
     assert!((4..=5).contains(&k));
@@ -332,7 +343,8 @@ pub fn round1_words(a: &[u8], b: &[u8], c: &[u8], m: usize, k: usize, r_rest: &[
                     std::array::from_fn(|q| {
                         let lane = 8 * g + q;
                         (0..8).fold(0u64, |acc, bit| {
-                            let row = (0..8).fold(0u64, |r, i| r | u64::from(columns[8 * j + i][lane].0 >> bit & 1) << i);
+                            let row =
+                                (0..8).fold(0u64, |r, i| r | u64::from(columns[8 * j + i][lane].0 >> bit & 1) << i);
                             acc | row << (8 * (7 - bit))
                         })
                     })
@@ -346,7 +358,9 @@ pub fn round1_words(a: &[u8], b: &[u8], c: &[u8], m: usize, k: usize, r_rest: &[
         assert_eq!(e, cs * PHI_8_TABLE[1 << kk], "the small coordinates' eq is C_s X^K");
     }
     let eq_med = build_eq(&r_rest[3..N_INNER]);
-    let weights: Vec<F192> = (0..128).map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)]).collect();
+    let weights: Vec<F192> = (0..128)
+        .map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)])
+        .collect();
     let fold = BitFold::new(&weights);
     let eq = SplitEq::new(&r_rest[N_INNER..]);
     let lo_size = 1usize << eq.n_lo;
@@ -354,15 +368,22 @@ pub fn round1_words(a: &[u8], b: &[u8], c: &[u8], m: usize, k: usize, r_rest: &[
     assert_eq!(a.len(), (lo_size << eq.n_hi) * block);
 
     // Byte j of the 8 groups at `at` (group K at at + K nc), one byte a group.
-    let gather = |data: &[u8], at: usize, j: usize| (0..8).fold(0u64, |w, kk| w | u64::from(data[at + kk * nc + j]) << (8 * kk));
+    let gather =
+        |data: &[u8], at: usize, j: usize| (0..8).fold(0u64, |w, kk| w | u64::from(data[at + kk * nc + j]) << (8 * kk));
     // SAFETY: the target features are enabled at compile time; the matrices are 8 qwords each.
     let ab_row = |x: &[u64], y: &[u64], g: usize| -> u64 {
         unsafe {
             let (mut ea, mut eb) = (_mm512_setzero_si512(), _mm512_setzero_si512());
             for j in 0..nc {
                 let mj = _mm512_loadu_si512(matrices[j][g].as_ptr().cast());
-                ea = _mm512_xor_si512(ea, _mm512_gf2p8affine_epi64_epi8::<0>(_mm512_set1_epi64(x[j] as i64), mj));
-                eb = _mm512_xor_si512(eb, _mm512_gf2p8affine_epi64_epi8::<0>(_mm512_set1_epi64(y[j] as i64), mj));
+                ea = _mm512_xor_si512(
+                    ea,
+                    _mm512_gf2p8affine_epi64_epi8::<0>(_mm512_set1_epi64(x[j] as i64), mj),
+                );
+                eb = _mm512_xor_si512(
+                    eb,
+                    _mm512_gf2p8affine_epi64_epi8::<0>(_mm512_set1_epi64(y[j] as i64), mj),
+                );
             }
             let powers = _mm512_set1_epi64(0x8040_2010_0804_0201u64 as i64);
             let t = _mm512_gf2p8mul_epi8(_mm512_gf2p8mul_epi8(ea, eb), powers);
@@ -453,7 +474,9 @@ pub fn round1_folded(a: &[u8], b: &[u8], c: &[u8], m: usize, k: usize, r_rest: &
         assert_eq!(e, cs * PHI_8_TABLE[1 << kk], "the small coordinates' eq is C_s X^K");
     }
     let eq_med = build_eq(&r_rest[3..N_INNER]);
-    let weights: Vec<F192> = (0..128).map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)]).collect();
+    let weights: Vec<F192> = (0..128)
+        .map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)])
+        .collect();
     let fold = BitFold::new(&weights);
     let eq = SplitEq::new(&r_rest[N_INNER..]);
     let lo_size = 1usize << eq.n_lo;
@@ -514,7 +537,12 @@ pub fn round1_folded(a: &[u8], b: &[u8], c: &[u8], m: usize, k: usize, r_rest: &
 /// - the C row is the word's 8×8 bit transpose (lane `s`, bit `K`);
 /// - the 16 medium positions' rows of a lane are a 16-byte row, `Σ_b eq(r_med, b) C_s φ_8(row_b)` one GF(2)-linear
 ///   map of it: [`BitFold`]'s, 64 rows (4 `x`s, 8 AB and 8 C lanes each) at a time.
-#[cfg(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx512bw", target_feature = "avx512vbmi"))]
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "gfni",
+    target_feature = "avx512bw",
+    target_feature = "avx512vbmi"
+))]
 pub fn round1_bytes(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F192> {
     use core::arch::x86_64::*;
     const ELL: usize = 8;
@@ -545,7 +573,9 @@ pub fn round1_bytes(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F
     }
     // A lane's 16 medium bytes, bit `8 b + i`, weigh eq(r_med, b) C_s φ_8(2^i).
     let eq_med = build_eq(&r_rest[3..N_INNER]);
-    let weights: Vec<F192> = (0..128).map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)]).collect();
+    let weights: Vec<F192> = (0..128)
+        .map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)])
+        .collect();
     let fold = BitFold::new(&weights);
     let eq = SplitEq::new(&r_rest[N_INNER..]);
     let lo_size = 1usize << eq.n_lo;
@@ -590,56 +620,70 @@ pub fn round1_bytes(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F
             let mut rows = [[0u8; 16]; 64];
             let mut folded = [F192::ZERO; super::bit_fold::BLOCK];
             // Task `x_hi` reads its own `x`s' bytes, `PIECE` of them at a time (made, with `derive`).
-            bits.pieces(x_hi * lo_size * block, lo_size * block, PIECE * block, |off, [a, b, c]| {
-            let (x0, n_x) = (off / block, c.len() / block);
-            for x_first in (0..n_x).step_by(4) {
-                let subs = (n_x - x_first).min(4);
-                // Four `x`s all of zero bytes (the blocks' padding) add nothing: skipped.
-                let first = x_first * block;
-                let span = first..first + subs * block;
-                let zero = |data: &[u8]| data[span.clone()].as_chunks::<8>().0.iter().all(|w| u64::from_ne_bytes(*w) == 0);
-                if zero(a) && zero(b) && zero(c) {
-                    continue;
-                }
-                for sub in 0..subs {
-                    let at = (x_first + sub) * block;
-                    let (mut ab, mut cr) = ([0u64; 16], [0u64; 16]);
-                    for medium in 0..16 {
-                        let o = at + 8 * medium;
-                        ab[medium] = ab_row(word(a, o), word(b, o));
-                        cr[medium] = transpose_8x8(word(c, o));
-                    }
-                    // Lane `l`'s row is byte `l` of the sixteen medium words: a 16 × 8 byte transpose, two byte
-                    // permutes of the two registers of words each.
-                    // SAFETY: the target features are enabled at compile time; `rows[16 sub..16 sub + 16]` is 256
-                    // bytes, `ab` and `cr` 128 each.
-                    unsafe {
-                        let dst = rows[16 * sub..].as_mut_ptr().cast::<u8>();
-                        for (half, words) in [ab, cr].iter().enumerate() {
-                            let (lo, hi) = (
-                                _mm512_loadu_si512(words.as_ptr().cast()),
-                                _mm512_loadu_si512(words[8..].as_ptr().cast()),
-                            );
-                            for (q, idx) in transpose_index.iter().enumerate() {
-                                let v = _mm512_permutex2var_epi8(lo, *idx, hi);
-                                _mm512_storeu_si512(dst.add(128 * half + 64 * q).cast(), v);
+            bits.pieces(
+                x_hi * lo_size * block,
+                lo_size * block,
+                PIECE * block,
+                |off, [a, b, c]| {
+                    let (x0, n_x) = (off / block, c.len() / block);
+                    for x_first in (0..n_x).step_by(4) {
+                        let subs = (n_x - x_first).min(4);
+                        // Four `x`s all of zero bytes (the blocks' padding) add nothing: skipped.
+                        let first = x_first * block;
+                        let span = first..first + subs * block;
+                        let zero = |data: &[u8]| {
+                            data[span.clone()]
+                                .as_chunks::<8>()
+                                .0
+                                .iter()
+                                .all(|w| u64::from_ne_bytes(*w) == 0)
+                        };
+                        if zero(a) && zero(b) && zero(c) {
+                            continue;
+                        }
+                        for sub in 0..subs {
+                            let at = (x_first + sub) * block;
+                            let (mut ab, mut cr) = ([0u64; 16], [0u64; 16]);
+                            for medium in 0..16 {
+                                let o = at + 8 * medium;
+                                ab[medium] = ab_row(word(a, o), word(b, o));
+                                cr[medium] = transpose_8x8(word(c, o));
+                            }
+                            // Lane `l`'s row is byte `l` of the sixteen medium words: a 16 × 8 byte transpose, two byte
+                            // permutes of the two registers of words each.
+                            // SAFETY: the target features are enabled at compile time; `rows[16 sub..16 sub + 16]` is 256
+                            // bytes, `ab` and `cr` 128 each.
+                            unsafe {
+                                let dst = rows[16 * sub..].as_mut_ptr().cast::<u8>();
+                                for (half, words) in [ab, cr].iter().enumerate() {
+                                    let (lo, hi) = (
+                                        _mm512_loadu_si512(words.as_ptr().cast()),
+                                        _mm512_loadu_si512(words[8..].as_ptr().cast()),
+                                    );
+                                    for (q, idx) in transpose_index.iter().enumerate() {
+                                        let v = _mm512_permutex2var_epi8(lo, *idx, hi);
+                                        _mm512_storeu_si512(dst.add(128 * half + 64 * q).cast(), v);
+                                    }
+                                }
+                            }
+                        }
+                        fold.fold_block(&rows[..16 * subs], &mut folded);
+                        for sub in 0..subs {
+                            let e = eq.lo[x0 + x_first + sub];
+                            for (q, part) in part.chunks_exact_mut(4).enumerate() {
+                                let at = 16 * sub + 4 * q;
+                                let products = primitives::field::mul_unreduced4(
+                                    [e; 4],
+                                    folded[at..at + 4].try_into().expect("4"),
+                                );
+                                for (p, x) in part.iter_mut().zip(products) {
+                                    *p ^= x;
+                                }
                             }
                         }
                     }
-                }
-                fold.fold_block(&rows[..16 * subs], &mut folded);
-                for sub in 0..subs {
-                    let e = eq.lo[x0 + x_first + sub];
-                    for (q, part) in part.chunks_exact_mut(4).enumerate() {
-                        let at = 16 * sub + 4 * q;
-                        let products = primitives::field::mul_unreduced4([e; 4], folded[at..at + 4].try_into().expect("4"));
-                        for (p, x) in part.iter_mut().zip(products) {
-                            *p ^= x;
-                        }
-                    }
-                }
-            }
-            });
+                },
+            );
             let e = hi_w[x_hi];
             for lane in 0..ELL {
                 acc.0[lane] += e * part[lane].reduce();
@@ -665,9 +709,19 @@ pub fn round1_bytes(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F
     target_feature = "avx512vbmi"
 )))]
 pub fn round1_bytes(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F192> {
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni", target_feature = "vpclmulqdq"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "gfni",
+        target_feature = "vpclmulqdq"
+    ))]
     return round1_rows(bits, m, r_rest);
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni", target_feature = "vpclmulqdq")))]
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "gfni",
+        target_feature = "vpclmulqdq"
+    )))]
     {
         let made = bits.materialize();
         let PackedWitness { a, b, c, .. } = bits.whole(&made);
@@ -701,7 +755,9 @@ fn round1_rows(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F192> 
     }
     // A lane's 16 medium bytes, bit `8 b + i`, weigh eq(r_med, b) C_s φ_8(2^i).
     let eq_med = build_eq(&r_rest[3..N_INNER]);
-    let weights: Vec<F192> = (0..128).map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)]).collect();
+    let weights: Vec<F192> = (0..128)
+        .map(|w| eq_med[w / 8] * cs * PHI_8_TABLE[1 << (w % 8)])
+        .collect();
     let fold = BitFold::new(&weights);
     let eq = SplitEq::new(&r_rest[N_INNER..]);
     let lo_size = 1usize << eq.n_lo;
@@ -721,37 +777,56 @@ fn round1_rows(bits: PackedWitness<'_>, m: usize, r_rest: &[F192]) -> Vec<F192> 
             let mut rows = [[0u8; 16]; 64];
             let mut folded = [F192::ZERO; super::bit_fold::BLOCK];
             // Task `x_hi` reads its own `x`s' bytes, `PIECE` of them at a time (made, with `derive`).
-            bits.pieces(x_hi * lo_size * block, lo_size * block, PIECE * block, |off, [a, b, c]| {
-            let (x0, n_x) = (off / block, c.len() / block);
-            for x_first in (0..n_x).step_by(4) {
-                let subs = (n_x - x_first).min(4);
-                // Four `x`s all of zero bytes (the blocks' padding) add nothing: skipped.
-                let first = x_first * block;
-                let span = first..first + subs * block;
-                let zero = |data: &[u8]| data[span.clone()].as_chunks::<8>().0.iter().all(|w| u64::from_ne_bytes(*w) == 0);
-                if zero(a) && zero(b) && zero(c) {
-                    continue;
-                }
-                for sub in 0..subs {
-                    let at = (x_first + sub) * block;
-                    fn words(data: &[u8], at: usize) -> &[u8; 128] {
-                        data[at..at + 128].try_into().expect("an x")
-                    }
-                    lanes.rows(words(a, at), words(b, at), words(c, at), &mut rows[16 * sub..16 * sub + 16]);
-                }
-                fold.fold_block(&rows[..16 * subs], &mut folded);
-                for sub in 0..subs {
-                    let e = eq.lo[x0 + x_first + sub];
-                    for (q, part) in part.chunks_exact_mut(4).enumerate() {
-                        let at = 16 * sub + 4 * q;
-                        let products = primitives::field::mul_unreduced4([e; 4], folded[at..at + 4].try_into().expect("4"));
-                        for (p, x) in part.iter_mut().zip(products) {
-                            *p ^= x;
+            bits.pieces(
+                x_hi * lo_size * block,
+                lo_size * block,
+                PIECE * block,
+                |off, [a, b, c]| {
+                    let (x0, n_x) = (off / block, c.len() / block);
+                    for x_first in (0..n_x).step_by(4) {
+                        let subs = (n_x - x_first).min(4);
+                        // Four `x`s all of zero bytes (the blocks' padding) add nothing: skipped.
+                        let first = x_first * block;
+                        let span = first..first + subs * block;
+                        let zero = |data: &[u8]| {
+                            data[span.clone()]
+                                .as_chunks::<8>()
+                                .0
+                                .iter()
+                                .all(|w| u64::from_ne_bytes(*w) == 0)
+                        };
+                        if zero(a) && zero(b) && zero(c) {
+                            continue;
+                        }
+                        for sub in 0..subs {
+                            let at = (x_first + sub) * block;
+                            fn words(data: &[u8], at: usize) -> &[u8; 128] {
+                                data[at..at + 128].try_into().expect("an x")
+                            }
+                            lanes.rows(
+                                words(a, at),
+                                words(b, at),
+                                words(c, at),
+                                &mut rows[16 * sub..16 * sub + 16],
+                            );
+                        }
+                        fold.fold_block(&rows[..16 * subs], &mut folded);
+                        for sub in 0..subs {
+                            let e = eq.lo[x0 + x_first + sub];
+                            for (q, part) in part.chunks_exact_mut(4).enumerate() {
+                                let at = 16 * sub + 4 * q;
+                                let products = primitives::field::mul_unreduced4(
+                                    [e; 4],
+                                    folded[at..at + 4].try_into().expect("4"),
+                                );
+                                for (p, x) in part.iter_mut().zip(products) {
+                                    *p ^= x;
+                                }
+                            }
                         }
                     }
-                }
-            }
-            });
+                },
+            );
             let e = hi_w[x_hi];
             for lane in 0..ELL {
                 acc.0[lane] += e * part[lane].reduce();
@@ -806,7 +881,12 @@ mod avx2_rows {
                 })
             });
             // SAFETY: the module's target features are enabled at compile time; 4 qwords each.
-            let matrices = unsafe { [_mm256_loadu_si256(m.as_ptr().cast()), _mm256_loadu_si256(m[4..].as_ptr().cast())] };
+            let matrices = unsafe {
+                [
+                    _mm256_loadu_si256(m.as_ptr().cast()),
+                    _mm256_loadu_si256(m[4..].as_ptr().cast()),
+                ]
+            };
             Self { matrices }
         }
 
@@ -832,11 +912,14 @@ mod avx2_rows {
                 // its bytes 0..4: lanes (0, 1, 4, 5) and (2, 3, 6, 7).
                 let u = _mm256_or_si256(lo, _mm256_slli_epi64::<32>(hi));
                 let pick = _mm256_setr_epi8(
-                    0, 8, 4, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 8, 4, 12, -1, -1, -1, -1, -1, -1, -1, -1,
-                    -1, -1, -1, -1,
+                    0, 8, 4, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 8, 4, 12, -1, -1, -1, -1, -1, -1,
+                    -1, -1, -1, -1, -1, -1,
                 );
                 let v = _mm256_shuffle_epi8(u, pick);
-                let (p, q) = (_mm256_extract_epi32::<0>(v) as u32 as u64, _mm256_extract_epi32::<4>(v) as u32 as u64);
+                let (p, q) = (
+                    _mm256_extract_epi32::<0>(v) as u32 as u64,
+                    _mm256_extract_epi32::<4>(v) as u32 as u64,
+                );
                 (p & 0xffff) | (q & 0xffff) << 16 | (p >> 16) << 32 | (q >> 16) << 48
             }
         }
@@ -853,7 +936,8 @@ mod avx2_rows {
                 // reversed (result byte `j` bit `k` is the matrix's byte `7 - k` bit `j`).
                 let identity = _mm256_set1_epi64x(0x8040_2010_0804_0201u64 as i64);
                 let reverse = _mm256_setr_epi8(
-                    7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8,
+                    7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11,
+                    10, 9, 8,
                 );
                 let mut out = [0u64; 16];
                 for q in 0..4 {
@@ -1145,7 +1229,11 @@ impl Rows {
         // y_K = â b̂, then X^K y_K, summed over K: lane l of the row.
         let len = 8 * ell;
         let mut products = [0u8; 8 * 64];
-        mul_bytes(bytes_of(&self.ea[..len]), bytes_of(&self.eb[..len]), &mut products[..len]);
+        mul_bytes(
+            bytes_of(&self.ea[..len]),
+            bytes_of(&self.eb[..len]),
+            &mut products[..len],
+        );
         let mut shifted = [0u8; 8 * 64];
         mul_bytes(&products[..len], &self.powers[..len], &mut shifted[..len]);
         let mut row = [0u8; 64];
@@ -1188,7 +1276,10 @@ fn mul_bytes(a: &[u8], b: &[u8], out: &mut [u8]) {
     unsafe {
         use core::arch::x86_64::*;
         for ((x, y), o) in a.chunks_exact(64).zip(b.chunks_exact(64)).zip(out.chunks_exact_mut(64)) {
-            let p = _mm512_gf2p8mul_epi8(_mm512_loadu_si512(x.as_ptr().cast()), _mm512_loadu_si512(y.as_ptr().cast()));
+            let p = _mm512_gf2p8mul_epi8(
+                _mm512_loadu_si512(x.as_ptr().cast()),
+                _mm512_loadu_si512(y.as_ptr().cast()),
+            );
             _mm512_storeu_si512(o.as_mut_ptr().cast(), p);
         }
     }

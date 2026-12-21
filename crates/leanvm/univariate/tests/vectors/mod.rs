@@ -1,8 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The Rust→EVM test vectors (`tests/vectors/*.txt`): a real proof's calldata (without the frame byte a verifying call
-//! appends), the PCS claims the contract checks declared (which the proof's openings prove), the verdict and the gas.
-//! Written by `tests/prove_real.rs` (`WRITE_VECTORS=<dir>`), replayed by `tests/evm_vectors.rs` with no prover and no
-//! trace.
+//! The Rust→EVM test vectors (`tests/vectors/*.txt`): a real proof's calldata, the contract's PCS claims (which the
+//! proof's openings prove), the verdict and the gas. Written by `tests/prove_real.rs` (`WRITE_VECTORS=<dir>`), replayed
+//! by `tests/evm_vectors.rs` with no prover and no trace.
 //!
 //! The format is lines of `key value`, the bytes in lowercase hex: `config`, `shape` (`log_memory log_bytecode` and
 //! the six row counts), `public`, `calldata`, one `claim` line per claim in order (the EIP draft's PCS claim as
@@ -15,7 +14,7 @@
 use leanvm_univariate::{KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, Shape, Variant};
 
 /// The four bytes the vectors' calldata starts with: the selector of `verify(bytes32,bytes)`, which π1's contracts took
-/// when the vectors were written. A contract's calldata is what follows, then the frame's index.
+/// when the vectors were written. A contract's calldata is what follows.
 pub const SELECTOR: [u8; 4] = [0x8e, 0x76, 0x0a, 0xfe];
 
 /// The program's IV the vectors' contracts are built with (`leanvm_statement::shapes::PROGRAM_IV`).
@@ -102,7 +101,12 @@ pub fn write(v: &Vector) -> String {
     }
     out.push_str(&format!("config {}\n", v.config));
     let rows: Vec<String> = v.shape.table_rows.iter().map(u64::to_string).collect();
-    out.push_str(&format!("shape {} {} {}\n", v.shape.log_memory, v.shape.log_bytecode, rows.join(" ")));
+    out.push_str(&format!(
+        "shape {} {} {}\n",
+        v.shape.log_memory,
+        v.shape.log_bytecode,
+        rows.join(" ")
+    ));
     out.push_str(&format!("public {}\n", hex(&v.public)));
     out.push_str(&format!("calldata {}\n", hex(&v.calldata)));
     for claim in &v.claims {

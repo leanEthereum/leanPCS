@@ -3,7 +3,7 @@
 //! the fixed constant `Y^3` (`docs/membership/V5Z_POLES.md`, `docs/membership/V5.md`).
 //!
 //! **Labels** (v5c, `docs/night/mgas.md`). Cell `c` of a domain of `n = 2^m` cells sits at position `c >> 1` of the
-//! column `ũ` or `ṽ` ([`column`]) over `T' = span(β_0 .. β_{m-2})`, and its label is
+//! column `ũ` or `ṽ` ([`column()`]) over `T' = span(β_0 .. β_{m-2})`, and its label is
 //! [`label`]`(c) = point(c >> 1) + column(c) γ`, `γ = β_{m-1}`: a bijection of the cells onto
 //! `span(β_0 .. β_{m-1})`. Row `r`'s cells `X, Y, C, V` (`4r .. 4r + 3`) are `ũ(y)`, `ṽ(y)`, `ṽ(y + 1)`, `ũ(y + 1)`
 //! at `y = point(2r) ∈ R' = span(β_1 .. β_{m-2})`. The copy argument pairs, at each point `y` of `T'`, the cells
@@ -93,11 +93,29 @@ impl Peeling {
     }
 }
 
+/// The terms numbered: the gates `0 .. rows`, then the pins.
 fn term_id(term: Term, rows: usize) -> usize {
     match term {
         Term::Gate(r) => r,
         Term::Pin(k) => rows + k,
     }
+}
+
+fn term_of(id: usize, rows: usize) -> Term {
+    if id < rows {
+        Term::Gate(id)
+    } else {
+        Term::Pin(id - rows)
+    }
+}
+
+/// Each cell's predecessor on its cycle of `sigma`.
+fn predecessors(sigma: &[u32]) -> Vec<u32> {
+    let mut pred = vec![0u32; sigma.len()];
+    for (c, &s) in sigma.iter().enumerate() {
+        pred[s as usize] = c as u32;
+    }
+    pred
 }
 
 /// The lemma applied until nothing changes, on the wiring `sigma` (cell `4 r + role`, roles `X, Y, C, V`; the pins
@@ -108,10 +126,7 @@ pub fn peel(sigma: &[u32]) -> Peeling {
     assert!(cells.is_multiple_of(4) && cells / 4 >= PUBLIC_ROWS);
     let rows = cells / 4;
     let terms = rows + PUBLIC_ROWS;
-    let mut pred = vec![0u32; cells];
-    for (c, &s) in sigma.iter().enumerate() {
-        pred[s as usize] = c as u32;
-    }
+    let pred = predecessors(sigma);
     let owner_id = |c: usize| owner(c).map(|t| term_id(t, rows));
     let mut resolved = vec![false; terms];
     let (mut count, mut doubles) = (0, 0);
@@ -130,8 +145,7 @@ pub fn peel(sigma: &[u32]) -> Peeling {
         };
         resolved[t] = true;
         count += 1;
-        let term = if t < rows { Term::Gate(t) } else { Term::Pin(t - rows) };
-        for e in edges(term) {
+        for e in edges(term_of(t, rows)) {
             work.push(e as u32);
             work.push(sigma[e]);
         }
@@ -139,7 +153,7 @@ pub fn peel(sigma: &[u32]) -> Peeling {
     let left = (0..terms)
         .filter(|&t| !resolved[t])
         .take(16)
-        .map(|t| if t < rows { Term::Gate(t) } else { Term::Pin(t - rows) })
+        .map(|t| term_of(t, rows))
         .collect();
     Peeling {
         terms,
@@ -198,10 +212,7 @@ pub fn seeded(sigma: &[u32]) -> usize {
 /// The labels where `B` may have a double pole: the cells whose two edges (in and out) one term owns, a fixed point
 /// of a row's `X` or `C` cell included. The common denominator of `Σ_{T'} h` has degree at most `cells` plus this.
 pub fn double_poles(sigma: &[u32]) -> usize {
-    let mut pred = vec![0u32; sigma.len()];
-    for (c, &s) in sigma.iter().enumerate() {
-        pred[s as usize] = c as u32;
-    }
+    let pred = predecessors(sigma);
     (0..sigma.len())
         .filter(|&c| owner(c).is_some() && owner(c) == owner(pred[c] as usize))
         .count()
@@ -212,10 +223,7 @@ pub fn double_poles(sigma: &[u32]) -> usize {
 /// (the other cells keep their order).
 pub fn padded_sigma(circuit: &Circuit) -> Vec<u32> {
     let mut sigma = circuit.sigma.clone();
-    let mut pred = vec![0u32; sigma.len()];
-    for (c, &s) in sigma.iter().enumerate() {
-        pred[s as usize] = c as u32;
-    }
+    let mut pred = predecessors(&sigma);
     for c in 4 * circuit.used_rows..sigma.len() {
         let (p, s) = (pred[c] as usize, sigma[c] as usize);
         sigma[p] = s as u32;

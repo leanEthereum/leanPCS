@@ -11,6 +11,11 @@ untouched; no Lean change is needed.
 Base: `night-opt` `d2dad542` (h2, AVX2: about 4.1 s; live peak 5.0 GB at π2's openings, resident 1–2 GB above it).
 Goal: resident peak ≤ 4 GiB (4.29 GB) at ≤ +5% AVX2 time.
 
+**Status (2026-12-21).** A record. The trimmed trees (§1.1) and the `PIPELINE_TRIM` / `PIPELINE_LIGERO_MB` knobs were
+`crates/whir`'s, removed the same night (`nowhir.md`: `lean_pcs_prover` decides what it keeps); the arena (§1.4)
+became `crates/prover_alloc` (`mmem2.md`). The sub-cosets and π1's `C2` without its codeword stay. Today's pipeline:
+3.98 GB max RSS on h2 (`nowhir.md`).
+
 **Result** (h2, AVX2, 8 P-cores, the pipeline's default low-memory mode): on π2v7 6.0–6.8 → **4.20–4.23 GB** resident
 for +2.2% time (§2.3); on π2v8 (`night-opt` since `rgas2`) 6.2–6.6 → **4.09–4.11 GB (3.81 GiB)** for +1.5% (4.00 →
 4.06 s, §2.4); 3.97 GB with the stripe made late (+2.4%). The live peak 5.0 → 3.6 GB. The proofs unchanged.
@@ -94,11 +99,11 @@ handed-out bytes and written extent.
 | arena ≥ 2 MiB, best fit | 4.65–4.92 GB | worse than first fit |
 | arena ≥ 2 MiB, two arenas split at 100 / 600 MiB | 4.93 / 6.16 GB | worse: each arena fragments on its own |
 
-### 2.3 h2 (AVX2, 8 P-cores, `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`, `flock /root/night-bench.lock`)
+### 2.3 h2 (AVX2, 8 P-cores, `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`)
 
 Binaries built on h5 with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; each line a
-run of three warm passes (median), runs interleaved (`~/night-rmem2/ab.sh`); another agent's benchmarks shared the
-lock (one outlier run, 6.28 s, dropped). "Resident" is the warm passes' `VmHWM`.
+run of three warm passes (median), runs interleaved; one outlier run (6.28 s, another benchmark on the host) dropped.
+"Resident" is the warm passes' `VmHWM`.
 
 | | time a proof (runs) | resident peak | live peak (by phase: π1, π2's witness, π1's openings, π2's proof, π2's openings) |
 |---|---:|---:|---|

@@ -1,12 +1,16 @@
 # Night notes (`fable-ideas`): new PIOP designs for the two benchmarks
 
-Design ideas only: nothing here is built or measured. Every figure is an **estimate** from the documents' measured
-figures (`AGENTS.md` "Numbers", `docs/membership/V5Z.md`, `docs/leanvm/rec/SPEC-REC.md`, `PI2.md`), unless it says
-"measured" and names its source. Base: `night-opt` (`4689893f`).
+Design ideas only: nothing here was built or measured when written. Every figure is an **estimate** from the
+documents' measured figures (`AGENTS.md` "Numbers", `docs/membership/V5Z.md`, `docs/leanvm/rec/SPEC-REC.md`, `PI2.md`),
+unless it says "measured" and names its source. Base: `night-opt` (`4689893f`).
+
+**Status (2026-12-21).** Built later the same night: §1 LC-VP (`rlcvp.md`, π2v7; without `κ` in π2v8, `rgas2.md`), §2
+D8t (`rd8t.md`), §4 the conic (`mgas.md`, v5c). §3 (v6) and §5 not built. The gas figures are of the frame-of-claims
+model (history); today's proof frame: `eipfaithful.md`.
 
 ## 0. The cost model, itemised
 
-`crates/evm_link/src/machine.rs`, `frame_tx_gas`: with `c` claims, calldata `B` bytes, frame `1 + 40 c` bytes,
+`crates/evm_link/src/machine.rs`, `frame_tx_gas` (since removed): with `c` claims, calldata `B` bytes, frame `1 + 40 c` bytes,
 
 - `floor = 64 · (B + 1 + 40 c) + 5,000 + 1,000 c`
 - `standard = 16 · nonzero + 4 · zero (calldata and frame) + execution + 5,000 + 1,000 c`
@@ -36,9 +40,9 @@ Two remarks that shape everything below.
   quadratic check needs is the dimension of the span of the tensor curve the claim's point runs over, not the row
   width times the number of polynomials (a line binds 2 combinations, a conic 3, a full `2 × 2` tensor 4).
 
-The repository's EIP draft has since moved to one 40-byte statement per proof frame and a flat
-`PCS_STATEMENT_GAS`: there a claim costs no gas and no frame bytes, only the contract's `K320` (about 800 gas of
-execution) and the prover's aggregation. Under that model idea 1's claim saving shrinks to execution, and
+The repository's EIP draft has since moved to one 40-byte statement per proof frame and a flat `PCS_GAS`: there a
+claim costs no gas and no frame bytes, only the contract's hash of it (about 800 gas of execution) and the prover's
+aggregation. Under that model idea 1's claim saving shrinks to execution, and
 ideas 2 and 4 (values) keep their full gain. The ranking in §8 gives both.
 
 ## 1. π2 on the linear copy argument with virtual pushes ("LC-VP")
@@ -341,7 +345,7 @@ benchmarks) and should be decided on its measured position count and timing, whi
 afternoon.
 
 **Under the newer draft** (one statement per frame, no per-claim gas or frame bytes): §2 keeps −192 B, §4 −24 B;
-§1's claim is then worth its `K320` execution only, but its prover gain stays; v6's extra values cost the same
+§1's claim is then worth its hash's execution only, but its prover gain stays; v6's extra values cost the same
 4,608–6,144, and its claims nothing.
 
 **Order of work.** §4 (a day, self-contained); the position counts of §2 and §3 (`keccak8.rs`, no prover change);

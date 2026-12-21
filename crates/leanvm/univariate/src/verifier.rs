@@ -5,26 +5,26 @@
 //! The verifier of SPEC.md, generic over the scalar it computes on: from the proof's stream (two commitments, Flock's
 //! messages, the values at `t`) to one weighted claim per commitment.
 
+use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
-use leanvm_statement::ring_tower;
-use leanvm_statement::flock_min::{self, End};
 pub use leanvm_statement::flock_min::Variant;
+use leanvm_statement::flock_min::{self, End};
 use leanvm_statement::keccak_flock::Keccak;
 use leanvm_statement::layout::{
     Form, KECCAK_R1CS_LOG_SIZE, N_TABLES, OP_DEREF, OP_JUMP, OP_MUL, OP_SHA3, SEP_MEM, SEP_STATE, Table, gpow,
     keccak_slot, keccak_slot_offset, tables,
 };
 use leanvm_statement::multilinear::{eq_kernel, log2_ceil};
+use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::{Scalar, enter};
 use leanvm_statement::transcript::{Channel, Draws, FsShape, squares, sumcheck, sumcheck_pairs_drawn};
-use leanvm_statement::VerifierError;
 
 use crate::claims::{COMMITMENTS, Column, Combined, Commitment, Relations, Term, term};
-use crate::stacks::{EqCache, StackLayout, limb_basis};
 use crate::domain::{
     active_vanishing_from_bits, coordinate_functionals, coordinates_at, digits, point_e, vanishing_ratio,
 };
 use crate::heap::{HeapLayout, Leaves};
+use crate::stacks::{EqCache, StackLayout, limb_basis};
 
 /// The sizes a contract is built for (SPEC.md §1): one shape per contract, so the proof announces none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +49,11 @@ impl Shape {
 
     /// The domain of the constraint quotient: the largest table or the memory.
     pub fn constraint_vars(&self) -> usize {
-        self.heights().into_iter().chain([self.log_memory]).max().expect("tables")
+        self.heights()
+            .into_iter()
+            .chain([self.log_memory])
+            .max()
+            .expect("tables")
     }
 
     pub fn heap(&self) -> HeapLayout {
@@ -92,22 +96,26 @@ fn factor_columns(opcode: usize) -> &'static [&'static str] {
 }
 
 fn column_index(table: &Table, name: &str) -> usize {
-    table.columns.iter().position(|&c| c == name).expect("a column of the table")
+    table
+        .columns
+        .iter()
+        .position(|&c| c == name)
+        .expect("a column of the table")
 }
 
 /// The columns of `table` whose values are sent, in the order they are sent: counters, then factors.
 pub fn sent_columns(table: &Table) -> Vec<usize> {
     let mut sent: Vec<usize> = table.count_columns().collect();
-    sent.extend(factor_columns(table.opcode).iter().map(|&name| column_index(table, name)));
+    sent.extend(
+        factor_columns(table.opcode)
+            .iter()
+            .map(|&name| column_index(table, name)),
+    );
     sent
 }
 
 /// `Σ_s weights[s] · tuple[s]` split into what the sent values give and the terms in the other columns.
-fn linearise<S: Scalar>(
-    tuple: &[Form],
-    weights: &[S],
-    sent: &[Option<S>],
-) -> (S, Vec<(usize, S)>) {
+fn linearise<S: Scalar>(tuple: &[Form], weights: &[S], sent: &[Option<S>]) -> (S, Vec<(usize, S)>) {
     let mut known = S::zero();
     let mut terms: Vec<(usize, S)> = Vec::new();
     let mut add = |column: usize, coefficient: S| match terms.iter_mut().find(|(c, _)| *c == column) {
@@ -170,12 +178,7 @@ pub fn chunks(count: u64) -> Vec<usize> {
 }
 
 /// The value at `t` of a quotient in chunks `Q = Q_0 + w_(e_0) (Q_1 + w_(e_1) Q_2 ...)` scaled by `scale`: its terms.
-fn quotient_terms<S: Scalar>(
-    column: impl Fn(usize) -> Column,
-    sizes: &[usize],
-    w: &[S],
-    scale: S,
-) -> Vec<Term<S>> {
+fn quotient_terms<S: Scalar>(column: impl Fn(usize) -> Column, sizes: &[usize], w: &[S], scale: S) -> Vec<Term<S>> {
     let mut factor = scale;
     let mut out = Vec::new();
     for (chunk, &e) in sizes.iter().enumerate() {
@@ -268,7 +271,12 @@ pub fn flush_difference(pushed: &[Form], pulled: &[Form]) -> Vec<Form> {
 /// sized for the height's fewest rows ([`Shape::least_rows`], SPEC.md §13, F1).
 pub fn table_leaf_count(table: &Table, r: usize) -> u64 {
     let n = 1u64 << r;
-    let pull = 1 + table.flushes.pull.iter().map(|tuple| tuple_degree(tuple)).sum::<usize>();
+    let pull = 1 + table
+        .flushes
+        .pull
+        .iter()
+        .map(|tuple| tuple_degree(tuple))
+        .sum::<usize>();
     let push: usize = table.flushes.push.iter().map(|tuple| tuple_degree(tuple)).sum();
     degree(pull.max(push) as u64 * (n - 1) + (n - Shape::least_rows(r)), n) + 1
 }
@@ -346,7 +354,12 @@ pub fn expand_ring<S: Scalar>(claim: &Combined<S>, map: &[S]) -> Combined<S> {
     for &(column, p, twist, coefficient) in &claim.terms {
         if twist == RING_TWIST {
             let coefficients = ring_tower::coefficients(map);
-            terms.extend(coefficients.iter().enumerate().map(|(k, &c)| (column, p, k as u8, coefficient * c)));
+            terms.extend(
+                coefficients
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &c)| (column, p, k as u8, coefficient * c)),
+            );
         } else {
             terms.push((column, p, twist, coefficient));
         }
@@ -361,17 +374,26 @@ pub fn expand_ring<S: Scalar>(claim: &Combined<S>, map: &[S]) -> Combined<S> {
 
 /// The Keccak VM's main line (`KECCAK.md`): the univariate skip of 3 (M3's cheaper terminal), the slices sent and the
 /// structured terminal, the point claims.
-pub const KECCAK_MAIN: Variant = Variant { skip: 3, fs: FsShape::Main };
+pub const KECCAK_MAIN: Variant = Variant {
+    skip: 3,
+    fs: FsShape::Main,
+};
 
 /// The Keccak VM's π1 under the recursion as `formal/` states it: [`KECCAK_MAIN`] with π1-rec3's
 /// Fiat–Shamir shape (`FsShape::Rec3`).
-pub const KECCAK_REC3: Variant = Variant { skip: 3, fs: FsShape::Rec3 };
+pub const KECCAK_REC3: Variant = Variant {
+    skip: 3,
+    fs: FsShape::Rec3,
+};
 
 /// The Keccak VM's π1 under the recursion since π1-rec4 (`docs/leanvm/univariate/SPEC.md` §14.4): [`KECCAK_REC3`] with the
 /// challenges no message separates drawn from one Keccak-f each (`FsShape::Rec4`), 107 Keccak-f in its transcript at
 /// the reference shape on leanPCS (106 on version 1's 32-byte roots, against π1-rec3's 116 there). It has no EVM contract of its own (`KECCAK256` gives no sponge rate): π2's
 /// circuit runs it.
-pub const KECCAK_REC4: Variant = Variant { skip: 3, fs: FsShape::Rec4 };
+pub const KECCAK_REC4: Variant = Variant {
+    skip: 3,
+    fs: FsShape::Rec4,
+};
 
 /// The challenges after `C1`'s commitment: the bus's `α` (one by one, or with π1-rec3 `c, c², c⁴, c⁸` of one `c`),
 /// `β`, the constraints' `γ`; under π1-rec4 one wide draw that also gives Flock's zerocheck its first eq coordinate.
@@ -485,7 +507,11 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
     // Z_act, and the counters are nonzero on every row.
     let active: Vec<S> = {
         let _phase = enter("row counts: Z_act from the bits");
-        count_bits.iter().zip(&heights).map(|(bits, &r)| active_vanishing_from_bits(&w, bits, r)).collect()
+        count_bits
+            .iter()
+            .zip(&heights)
+            .map(|(bits, &r)| active_vanishing_from_bits(&w, bits, r))
+            .collect()
     };
 
     // 4. The values at t, with the relations they take part in.
@@ -519,11 +545,7 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
             .collect();
         relations.push(
             terms,
-            memory_pull
-                + beta
-                + weights[0] * c(SEP_MEM)
-                + weights[1] * address
-                + weights[2] * memory_final_count,
+            memory_pull + beta + weights[0] * c(SEP_MEM) + weights[1] * address + weights[2] * memory_final_count,
         );
         memory_push = memory_pull + weights[2] * (one + memory_final_count);
     }
@@ -749,7 +771,9 @@ pub fn layouts(shape: &Shape) -> Vec<(Commitment, StackLayout)> {
         }
     }
     let words = [E::default(); 4];
-    reduce_combined(shape, words, &mut Null, KECCAK_MAIN).expect("a valid shape").layouts
+    reduce_combined(shape, words, &mut Null, KECCAK_MAIN)
+        .expect("a valid shape")
+        .layouts
 }
 
 /// The stacks' layouts, `C2`'s from its column list (`C1`: `q_flock` of `2^11` words a `SHA3` row, the tables'
@@ -769,7 +793,16 @@ pub fn c1_columns(shape: &Shape) -> Vec<(Column, usize, bool)> {
     let mut c1: Vec<(Column, usize, bool)> = vec![(Column::Qflock, heights[OP_SHA3] + QFLOCK_ROW_BITS, false)];
     for table in tables() {
         let h = heights[table.opcode];
-        c1.extend((0..table.width()).map(|column| (Column::Table { table: table.opcode, column }, h, false)));
+        c1.extend((0..table.width()).map(|column| {
+            (
+                Column::Table {
+                    table: table.opcode,
+                    column,
+                },
+                h,
+                false,
+            )
+        }));
         c1.push((Column::Inverse(table.opcode), h, false));
     }
     c1.extend((0..4).map(|k| (Column::Memory(k), shape.log_memory, false)));
@@ -787,15 +820,29 @@ pub fn setup_columns(shape: &Shape) -> Vec<(Column, usize, bool)> {
 
 /// `C2`'s columns: the heap, the tree quotient's two chunks, the constraint quotient's chunks, then each heap
 /// block's leaf quotient's chunks (`leaf_chunks`: the block, its chunks' sizes).
-pub fn c2_columns(h: usize, constraint_chunks: &[usize], leaf_chunks: &[(usize, Vec<usize>)]) -> Vec<(Column, usize, bool)> {
+pub fn c2_columns(
+    h: usize,
+    constraint_chunks: &[usize],
+    leaf_chunks: &[(usize, Vec<usize>)],
+) -> Vec<(Column, usize, bool)> {
     let mut c2 = vec![
         (Column::Heap, h, true),
         (Column::TreeQuotient(0), h, true),
         (Column::TreeQuotient(1), 0, true),
     ];
-    c2.extend(constraint_chunks.iter().enumerate().map(|(c, &e)| (Column::ConstraintQuotient(c), e, true)));
+    c2.extend(
+        constraint_chunks
+            .iter()
+            .enumerate()
+            .map(|(c, &e)| (Column::ConstraintQuotient(c), e, true)),
+    );
     for (block, sizes) in leaf_chunks {
-        c2.extend(sizes.iter().enumerate().map(|(chunk, &e)| (Column::LeafQuotient { block: *block, chunk }, e, true)));
+        c2.extend(
+            sizes
+                .iter()
+                .enumerate()
+                .map(|(chunk, &e)| (Column::LeafQuotient { block: *block, chunk }, e, true)),
+        );
     }
     c2
 }
@@ -806,13 +853,7 @@ pub fn c2_columns(h: usize, constraint_chunks: &[usize], leaf_chunks: &[(usize, 
 /// Shared work: a column's limbs share its row, so a column's part is `Σ_limb basis_limb · selector_limb` once; terms
 /// on one row (point, length, twist) add their `coefficient · part` before the row multiplies them; `q_flock`'s slots
 /// at one point share the instance coordinates' eq, and differ only in their 8 slot bits' factors.
-fn weight_at<S: Scalar>(
-    claim: &Combined<S>,
-    layout: &StackLayout,
-    r: &[S],
-    base_id: usize,
-    ring_map: &[S],
-) -> S {
+fn weight_at<S: Scalar>(claim: &Combined<S>, layout: &StackLayout, r: &[S], base_id: usize, ring_map: &[S]) -> S {
     let mut cache = EqCache::new(r);
     let basis = limb_basis::<S>();
     let mut parts: Vec<(Column, usize, S)> = Vec::new();
@@ -877,7 +918,11 @@ fn weight_at<S: Scalar>(
     for (p, sum) in slots {
         let point = &claim.points[p];
         let (_, qflock) = part(&mut cache, Column::Qflock);
-        let slot_bits = slot_bits_of.iter().find(|&&(q, _)| q == p).expect("a slot term's point").1;
+        let slot_bits = slot_bits_of
+            .iter()
+            .find(|&&(q, _)| q == p)
+            .expect("a slot term's point")
+            .1;
         let instance = cache.row_from(base_id + 1000 + p, point, slot_bits);
         total += sum * instance * qflock;
     }

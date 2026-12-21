@@ -9,6 +9,8 @@ only summed up here.
 Gas is without the 21,000 base; "frame transaction" is EIP-8141 under EIP-7976's floor without the per-frame costs;
 "with the frame" adds the frame of PCS claims (`1 + 32` B a claim on PCS claim version 1, `1 + 40` on leanPCS) and
 `pcs_gas` (5,000 + 1,000 a claim).
+Since 2026-12-19 the contracts are PIOP contracts of leanPCS proof frames
+([`night/eipfaithful.md`](night/eipfaithful.md)): everything below in a frame of PCS claims is history.
 
 ## Membership
 
@@ -45,6 +47,14 @@ and `crates/prover_alloc` ([`night/mmem2.md`](night/mmem2.md): 3.10 → 2.82 GiB
 ([`night/mtsplit.md`](night/mtsplit.md): every direction costs gas or a new theorem), XOR nets in the copy argument
 ([`night/mxor.md`](night/mxor.md): no XOR relation from a function `σ`; the corrected form does not fit `2^21` rows
 cheaply), the full domain with the conic (34,240 gas, `T` at `2^29`: [`night/mgas.md`](night/mgas.md) §4.5).
+
+### After the night (2026-12-19): the list hash, then the proof frame
+
+| step | bytes | gas | what |
+|---|---:|---:|---|
+| the list hash (`e4f5264f`, [`night/listhash.md`](night/listhash.md)) | 313 calldata + 41 frame | 27,656 | one frame payload, `K320` of the three claims' encodings concatenated; the PCS gas a flat 5,000 (execution 16,089, standard 26,729; 4,812 B of code, 1,138,067 gas to deploy) |
+| v5d, a proof frame with a 20-byte key (`bccfcc33`, [`night/eipfaithful.md`](night/eipfaithful.md)) | 374 | 28,936 | the PIOP contract of a leanPCS proof frame: no frame reads, no storage, `pcs_statement` returned; transcript `membership-v5d` |
+| v5d with a 32-byte key (`e04670af`) | 386 | 29,704 | the key the address and an empty `piop_key` (12 zero bytes); current |
 
 At `f96a7938`, checking the claims declared cost 61 gas once (the frame's mode and scheme) and 43 a claim beyond its
 `KECCAK256` (not re-measured; [`PCS_CLAIM.md`](PCS_CLAIM.md) gives the per-claim gas now).
@@ -160,6 +170,21 @@ notes in [`night/`](night/), the current figures in [`../AGENTS.md`](../AGENTS.m
 | π2v8 (`rgas2`, `1d9af007`; with the scan) | 376 B | 6 | 50,488 | no setup constant: ι by a cell, ones a region's constant formula, `K` constants packed from ones; the setup `σ` alone (`2^24` words), `κ(t)` gone ([`night/rgas2.md`](night/rgas2.md)) |
 | π2v8 with the index byte and the length check (`415be543`) | 377 B | 6 | 50,552 | the deployed contract (9,936 B; D16v's code removed in `7e8fd964`) |
 
+After the night (128 signatures; the same at 400):
+
+| step | bytes | claims | gas | what |
+|---|---:|---:|---:|---|
+| π2v9, the list hash (`e4f5264f`, [`night/listhash.md`](night/listhash.md)) | 377 calldata + 82 frames | 6 | 34,376 | π1's three claims hashed in π2's circuit as one list (frame `i`), π2's three the list of frame `i + 1`; execution 19,416, standard 31,724; 8,624 B of code (8,764 at 400); 93.3% of `2^24` (94.9% at 400) |
+| π2v10, a proof frame with a 20-byte key (`bccfcc33`, [`night/eipfaithful.md`](night/eipfaithful.md) §7) | 558 | 6 | 40,712 | each of π1's claims hashed with its tag (`h40`) in π2's circuit, the hashes in the transcript, `pcs_statement` returned; transcript `leanvm-rec-pi2v10` |
+| π2v10 with a 32-byte key (`e04670af`) | 570 | 6 | 41,480 | current |
+
+The contract's execution by phase (128 signatures): π2v8 on D8t (21,932): indicators 5,450 + 895, push formulas
+5,093, claims written, hashed and checked 3,457, identity and claims 2,199, inversion 1,208, digits 861, fold 849,
+transcript 712, calldata reads 638, ports 544, entry 26 (9,936 B, 119 selector pairs, 131 formula terms, 21 products).
+π2v4 on version 1 (31,212): indicators 8,812 + 913, push formulas 8,558, claims 3,422, identity and claims 2,897, fold
+2,336, inversion 1,208, digits 832, transcript 797, calldata reads 776, ports 512, setup 123, entry 26. π2v5 at 400
+signatures: 52,021 standard, 68,481 with the frame (305 selector pairs, the standard binding).
+
 The prover's night, the same proofs: the pipeline's low-memory mode (`Memory::Low`: `Q` in parts and on sub-cosets,
 codewords not kept, trimmed trees, the big-buffer arena, now `crates/prover_alloc`), from 15.8 GB toward 4 GiB resident
 ([`night/rprov.md`](night/rprov.md), [`night/rmem2.md`](night/rmem2.md)), and AVX2 + GFNI kernels for Flock and
@@ -212,6 +237,17 @@ All on the AMD EPYC 9355P (h3) unless said otherwise; every speedup kept the pro
 | `perf2/provers` (`866ba889`, 8 threads) | 1.235 → 1.158 s (four claims) | 2.629 → 2.511 s, peak 15.05 → 15.59 GB |
 | `perf2/provers-main` (`fd525b68`, 8 threads) | 1.033 → 1.006 s | 2.617 → 2.501 s |
 
+The night of 2026-12-19 and one WHIR prover (8 cores, medians of 5 interleaved; [`night/final-bench.md`](night/final-bench.md),
+[`night/nowhir.md`](night/nowhir.md)): membership 2.313 s on h2 (AVX2) before the night, 2.078 s after it with
+`crates/whir`, 2.148 s with `lean_pcs_prover`; on h3 1.041, 1.073, 1.085 s; peak 4.34, 2.39, 2.42 GiB. The recursion's
+pipeline on h2: 4.879, 3.888, 3.915 s (fast mode 3.423, 3.438 s); on h3: 2.289, 2.037, 2.007 s (fast 1.815,
+1.790 s); resident 15.8, 4.10, 3.98 GB.
+
+`lean_pcs_prover` before leanVM's L13–L18 (2026-12-19): as fast but heavier, so `crates/whir` stayed until `nowhir`.
+At leanVM `5b22238c` (h3, ours → `lean_pcs_prover`): membership 1.042 s, 4.34 GiB → 1.131 s, 10.01 GiB; pipeline
+2.291 s, 15.79 GB → 2.485 s, 20.04 GB. At `10e6fd15` (h2, AVX2, `3ada4189` → the port): membership 2.080 → 2.068 s,
+peak 2.39 → 4.42 GiB; pipeline (low memory) 4.060 → 3.955 s, 4.01 → 4.76 GB.
+
 Before the PCS claims the pipeline took 2.06 s on the M4 Max and 0.59 s on 64 threads; π2 on the M4 Max before the
 prover's optimisations, 4.4 s + 1.7 s openings and 3.8 s of witness, 9.8 GB.
 
@@ -234,6 +270,15 @@ prover's optimisations, 4.4 s + 1.7 s openings and 3.8 s of witness, 9.8 GB.
   writers (`pcs_claim`'s `examples/lean_vector.rs`, `quotient`'s `tests/whir_bridge_vector.rs` and
   `tests/whir_large_params.rs`) went with it. The vendored `verifier`, `fiat_shamir` and `bench` (but its allocator)
   went too, replaced by leanVM `acec1409`'s (`crates/vendor/README.md`). In git before `42569318`.
+- **The frame of PCS claims** (to 2026-12-19): a dependency frame of scheme `PCS_SCHEME` whose payload the contract
+  read with `FRAMEPARAM` and `FRAMEDATALOAD`, the frame's index the calldata's last byte, its exact length checked
+  ([`night/fscan.md`](night/fscan.md)), one payload a claim and, from the list hash, one a frame. Replaced by the proof
+  frame ([`night/eipfaithful.md`](night/eipfaithful.md)); its machinery in `evm_link` (`Item::DeclaredLeanClaims`,
+  `declared_lean_claims`, `pcs_frame_check`) outlived its last contract until it was removed on 2026-12-21.
+- **`crates/whir`** (removed 2026-12-19, [`night/nowhir.md`](night/nowhir.md)): this repository's WHIR prover, from
+  leanVM `c445e3d5`'s `pcs`, with low-memory paths, lane tensors and trimmed trees; every commitment and opening is
+  `lean_pcs_prover`'s since. leanVM's crates were git dependencies until 2026-12-20, then vendored in `crates/upstream`.
+- **`MAX_PCS_CLAIMS_PER_STATEMENT = 256`**, the EIP draft's first value, until 2026-12-21: now 16.
 - **`formal/Compose`'s layout-opening statements** and `Completeness`'s own end theorems stay built, superseded for the
   end theorems by `SoundPcs.knowledgeSoundness_deployed_pcs_of` and `EndToEnd`.
 

@@ -2,12 +2,17 @@
 
 # Night ideas: first-principles redesigns of the two benchmarks
 
-The research agent's note (tag `ideas`, 2026-12-19). It asks what the ideal proof system for each statement would be
+The research run's note (tag `ideas`, 2026-12-19). It asks what the ideal proof system for each statement would be
 under the fixed EIP layer (leanPCS single-point claims, `K320` payloads, the EIP-7976 floor), ranks concrete designs
 by a careful cost model, and records the negative results, so that the implementers do not spend the night on them.
 Nothing here is implemented; every prover figure is an **estimate** unless marked measured. The cost model is a
 script: [`ideas/gas_model.py`](ideas/gas_model.py) (`python3 -I docs/night/ideas/gas_model.py`), which reproduces
 both measured baselines to the gas.
+
+**Status (2026-12-21).** A record, in the frame-of-claims gas model (`pcs = 5,000 + 1,000 c`, a frame of `1 + 40 c`
+bytes, `machine::frame_tx_gas`, since removed), which the proof frame replaced (`eipfaithful.md`: `PCS_GAS = 5,000` a proof frame,
+`evm_link::frame::proof_frame_gas`); its figures are history. What became of the ideas: 1 as D8t at `N = 2^24`
+(`rd8t.md`), 3 as LC-VP (`rlcvp.md`), 5 tried and reverted (`fscan.md`); 4 not built (`mgas.md` §4.5).
 
 Constraints taken as binding (the brief and the user's answers): π1 (its PIOP, format, commitments, three claims) is
 fixed, only π2 may change; no zero knowledge for the recursion; zero knowledge for membership, masked commitments
@@ -40,7 +45,7 @@ family's floor, π2 about 3–4× and far over the memory goal).
 
 ## 1. The cost model
 
-From `crates/evm_link/src/machine.rs` (`frame_tx_gas`, `dependency_gas`): with `c` claims,
+From `crates/evm_link/src/machine.rs` as it was (`frame_tx_gas`, `dependency_gas`, both since removed): with `c` claims,
 `pcs = 5,000 + 1,000 c`, frame `= 1 + 40 c` bytes, and
 
     standard = 16·(nonzero bytes) + 4·(zero bytes)   [calldata and frame]  + execution + pcs

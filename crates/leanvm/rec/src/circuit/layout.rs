@@ -41,7 +41,6 @@ const FREE: u32 = u32::MAX;
 #[derive(Clone, Debug, Default)]
 pub struct PolyBuilder {
     terms: BTreeMap<(u8, u8), u64>,
-    constant: u64,
 }
 
 /// The marker of a linear term in [`PolyBuilder`]'s keys.
@@ -74,25 +73,8 @@ impl PolyBuilder {
         self
     }
 
-    /// The constant term `k`.
-    pub fn constant(mut self, k: u64) -> Self {
-        self.constant ^= k;
-        self
-    }
-
-    /// Add another polynomial times the constant `k ∈ {0, 1}` (sums of polynomials with coefficient 1).
-    pub fn add(&mut self, other: &PolyBuilder) {
-        for (&key, &v) in &other.terms {
-            let e = self.terms.entry(key).or_insert(0);
-            *e ^= v;
-        }
-    }
-
     pub fn build(self) -> Poly {
-        let mut p = Poly {
-            constant: K(self.constant),
-            ..Poly::default()
-        };
+        let mut p = Poly::default();
         for ((a, b), k) in self.terms {
             if k == 0 {
                 continue;
@@ -390,8 +372,11 @@ impl Builder {
             );
         }
         // Each (region, role)'s reads, once.
-        let role_reads: Vec<Vec<Vec<u8>>> =
-            self.regions.iter().map(|r| r.roles.iter().map(Formula::reads).collect()).collect();
+        let role_reads: Vec<Vec<Vec<u8>>> = self
+            .regions
+            .iter()
+            .map(|r| r.roles.iter().map(Formula::reads).collect())
+            .collect();
         // Rows a task of the checks below takes.
         const CHECK_ROWS: usize = 1 << 12;
         let dead = parallel::map_reduce(
@@ -497,7 +482,7 @@ impl Builder {
         for &r in &self.row_region {
             count[r as usize] += 1;
         }
-        let padded = pad_counts(&count, &self.regions, self.log_width);
+        let padded = pad_counts(&count, &self.regions);
         // A padding row pushes its formulas' constants, which no pull takes: so a region with a constant formula (the
         // `one` region, `keccak::Constants::close`) must not be padded, or the copy argument would not hold.
         for (r, region) in self.regions.iter().enumerate() {
@@ -767,7 +752,7 @@ pub fn pad(c: usize, k: u32) -> usize {
 /// Each region's rows padded with empty rows to fewer blocks (fewer selector pairs), within the `2^L` rows the
 /// unpadded layout needs: greedily, the region whose next binary digit saves the most rows per added pair. Port
 /// regions are not padded (their rows are the holes).
-pub fn pad_counts(count: &[usize], regions: &[Region], _log_width: u8) -> Vec<usize> {
+pub fn pad_counts(count: &[usize], regions: &[Region]) -> Vec<usize> {
     let total: usize = count.iter().sum();
     let budget = total.max(1).next_power_of_two();
     let roles: Vec<usize> = regions
@@ -792,7 +777,12 @@ pub fn pad_counts(count: &[usize], regions: &[Region], _log_width: u8) -> Vec<us
     let step = |r: usize, k: u32| -> (u32, f64) {
         let c = count[r];
         (k + 1..=c.count_ones())
-            .map(|j| (j, (pad(c, k) - pad(c, j)) as f64 / (j - k) as f64 / roles[r].max(1) as f64))
+            .map(|j| {
+                (
+                    j,
+                    (pad(c, k) - pad(c, j)) as f64 / (j - k) as f64 / roles[r].max(1) as f64,
+                )
+            })
             .fold((k + 1, f64::MIN), |best, s| if s.1 > best.1 { s } else { best })
     };
     while rows(&k) > budget {

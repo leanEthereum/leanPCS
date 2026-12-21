@@ -9,14 +9,14 @@
 //!   the `b` correction's denominator needs: `E_0 .. E_2`'s coefficients `n'` and `D_u D_v`'s top coefficient
 //!   `c_u c_v` (the half wirings' top coefficients' product). The prover adds `b D_u D_v` to `q`'s values before
 //!   their interpolation, `b` from `q`'s and `D_u D_v`'s coefficients `n'`, which it reads off the values by the
-//!   weights [`Index::coefficient_weights`] (`ℓ_k / y` on the coset's half `k`): no coefficients of `E_k` kept (night
+//!   weights `Index::coefficient_weights` (`ℓ_k / y` on the coset's half `k`): no coefficients of `E_k` kept (night
 //!   `mtsplit`, 384 MiB at `2^22` rows).
 //! - Not `Z'/Z_{P'}` on the coset, the pins' weight in `q`: the prover makes it a block at a time (one inversion a
 //!   block), rather than keep its `2n'` words.
 
 use primitives::field::F64;
 
-use super::circuit::{HalfCircuit, pole_condition_holds};
+use super::circuit::{HalfCircuit, gamma1, pole_condition_holds};
 use crate::domain::{beta_ext, point};
 use crate::half::{cell_at, label_index};
 use crate::ntt;
@@ -153,7 +153,7 @@ impl Index {
 
 /// [`Index::coefficient_weights`] for `2^m` points: `w_k` on each half, `1 / w'` from `X_{n'}`'s own coefficient
 /// `n'` (one), `Σ_y w(y)^2 / y = 1 / κ` (the halves' sums of `1 / y` by one inversion each, in blocks).
-pub(crate) fn coefficient_weights(m: usize) -> [F64; 2] {
+fn coefficient_weights(m: usize) -> [F64; 2] {
     let np = 1usize << (m - 1);
     let w: [F64; 2] = std::array::from_fn(|k| crate::domain::chain(half_offset(m, k), m)[m - 1]);
     let sums: [F64; 2] = std::array::from_fn(|k| {
@@ -183,8 +183,7 @@ pub(crate) fn e_coefficients(su_c: &[F64], sv_c: &[F64]) -> [Vec<F64>; 3] {
     let np = su_c.len();
     let n = 2 * np;
     let m = n.trailing_zeros() as usize;
-    // The label of the `ṽ`-cell at `y + 1`: `y + 1 + γ`.
-    let gamma = point(np) + F64::ONE;
+    let gamma = gamma1(np);
     // E_0 .. E_2 on the coset, then their coefficients. On the coset X_{2n'} = w_m is 1 (`w_m(β_m) = β_0`), so a
     // polynomial of degree 2n' interpolates to its coefficients below 2n' with its top one added to coefficient 0.
     let mut e: [Vec<F64>; 3] = std::array::from_fn(|_| vec![F64::ZERO; n]);

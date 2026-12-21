@@ -3,8 +3,10 @@
 > **Superseded (2026-12-17) by v5z**, [`V5Z.md`](V5Z.md): the same statement, circuit and claims' form on the half
 > domain, zero knowledge over plain WHIR. This protocol's Rust is removed; its Lean proofs stay in `formal/`; its
 > figures are in [`../HISTORY.md`](../HISTORY.md); its PCS (claim version 1, Keccak-256 trees, 32-byte roots) is removed
-> too ([`V5Z160.md`](V5Z160.md)). Kept as the reference v5z builds on (soundness, the sum by the layout, the
-> integration notes, which apply to v5z's contract unchanged).
+> too ([`V5Z160.md`](V5Z160.md)). Kept as the reference v5z builds on (soundness, the sum by the layout). Of its
+> integration notes, only "No application context" applies to the deployed contract (v5d: no owner, no storage, a
+> proof frame's PIOP; [`../night/eipfaithful.md`](../night/eipfaithful.md) §3). Its ABI and gas are of the frame of PCS
+> claims, history.
 
 A zero-knowledge proof of Keccak-256 Merkle membership (depth 32: `y = H(x | 0x11..)`, a path from
 `H(x | 0x22..)` to `root`), reduced to **three PCS claims on two commitments and the circuit's** by six field

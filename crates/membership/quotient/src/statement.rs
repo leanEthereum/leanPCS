@@ -30,7 +30,7 @@ pub const RESOLVED_CLAIM_BYTES: usize = MSG_AT + 64;
 
 /// Whether `key` is a PIOP contract's address with an empty `piop_key` (its bytes after the address all zero): the
 /// only key the membership contract and verifier accept.
-pub fn key_is_empty(key: &[u8; KEY_BYTES]) -> bool {
+pub(crate) fn key_is_empty(key: &[u8; KEY_BYTES]) -> bool {
     key[20..].iter().all(|&b| b == 0)
 }
 

@@ -4,7 +4,11 @@
 
 Base: `night-opt` `55eea311` (π2v7 on D8t with the frame scan: 400 B, 6 claims, **52,024 gas**, standard 42,293).
 π1 is fixed (its PIOP, format, commitments, three claims); only π2 changes. Measured figures are this branch's (h6 for
-correctness, h2 and h3 for timing under their locks); "estimate" marks the rest.
+correctness, h2 and h3 for timing); "estimate" marks the rest.
+
+**Status (2026-12-21).** π2v8's PIOP and constant-free circuit are current (π2v10 keeps them, `eipfaithful.md` §7).
+The gas figures here are of the frame-of-claims model (`pcs_gas` 5,000 + 1,000 a claim, 40 B of frame a claim), history;
+today π2v10's proof frame pays 41,480 at 128 signatures.
 
 ## 0. Result
 
@@ -22,7 +26,7 @@ correctness, h2 and h3 for timing under their locks); "estimate" marks the rest.
 | circuit: positions used / pairs | 15,967,064 / 110 | 16,023,880 (95.5% of `2^24`) / 119 |
 | the setup commitment | `2^25` words (`κ`, `κ + σ`) | `2^24` words (`σ`) |
 
-Prover (the pipeline, 8 threads, interleaved with the base under the locks): §4.
+Prover (the pipeline, 8 threads, interleaved with the base): §4.
 
 ## 1. The inventory (π2v7, 128 signatures)
 
@@ -123,7 +127,7 @@ every length, both widths), `tests/witness_plan.rs`.
 
 The pipeline (`tests/pipeline.rs`: trace of 128 signatures → π1-rec4 and its openings → π2's witness, proof and
 openings), 8 threads, `Memory::Low` (the default), one run = 3 warm passes (median), base = `55eea311`'s source
-(π2v7 on D8t), interleaved under the hosts' bench locks. Phases: π1 / π1's openings / π2's witness / π2's proof / π2's
+(π2v7 on D8t), interleaved. Phases: π1 / π1's openings / π2's witness / π2's proof / π2's
 openings / total.
 
 **h2** (Intel Core Ultra 7 265, AVX2 + GFNI + 256-bit VPCLMULQDQ, 8 P-cores `taskset -c 0-7`, `-C target-cpu=native`,
@@ -147,9 +151,6 @@ from its own target directory):
 | 3 | 0.871 / 0.215 / 0.012 / 0.681 / 0.374 / **2.136** | 0.874 / 0.213 / 0.011 / 0.672 / 0.373 / **2.135** |
 | median total | 2.148 s | **2.147 s** (the same) |
 | live peak | 5.29 GB | 5.29 GB (π1's phase) |
-
-(On h3 the binaries were built on h6, so the pipeline's last check, which reads the committed vector at its build
-path, panics after the timings; the π2 prints `aa63bde2`, `62302112` were checked on h2.)
 
 Where π2 gains: the setup's opening at `2^24` words instead of `2^25` (π2's openings), and no `κ` on `D` (zero: not
 transformed in `Memory::Low`, not stored in `Memory::Fast`; π2v7 kept `2N` words of `κ` on `D` in `Fast`). The circuit
@@ -211,6 +212,6 @@ from other work), π1 / π1's openings / π2's witness / π2's proof / π2's ope
 | median | 4.137 s | **4.022 s (−0.115 s, −2.8%)**: π2's proof −0.07 s, its openings −0.04 s |
 | live peak | 5.02 GB | 4.84 GB |
 
-The π2 prints `aa63bde2`, `62302112` hold (the pipeline's pin check passed on h2). Not adapted: the Lean-facing
+The π2 prints `aa63bde2`, `62302112` hold (the pipeline's pin check passed on h2). Not adapted at the time: the Lean-facing
 `tests/lean_d8_circuit.rs` (ignored; `formal/RecCircuit`'s D8 runner) still describes D8t's pre-π2v8 sponge (ι by
 `κ`, no `one` region, `Poly` without its constant): to adapt with the Lean.

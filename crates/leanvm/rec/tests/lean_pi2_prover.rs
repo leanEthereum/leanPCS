@@ -8,9 +8,15 @@
 //! declares one hashed claim (`Read::Hash`: its 40-byte hash in the stream, five public scalars before the element's;
 //! no port reads it), so that the runner checks the hash's bytes and the narrow element's. Since π2v10
 //! (`docs/night/eipfaithful.md`) the seed hashes the proof frame's resolved claim (`CLAIM`), not the public input
-//! alone: the Lean runner (`formal/`, not edited here) still reads π2v9's seed and is to be adapted.
+//! alone: the Lean runner (`formal/`, not edited here) still reads π2v9's seed and is to be adapted. The circuits are
+//! of `2^10` and `2^11` positions (`2^9` and `2^10` before leanPCS): a commitment's words are whole lanes of
+//! `2^(n - 6)` words, `n` at least 16, so `W` and the setup need `2^10` words at least.
 //!
 //! `PI2_PROVER_OUT=$PWD/pi2_prover.txt cargo test --release -p leanvm_rec --test lean_pi2_prover -- --ignored --nocapture`
+
+mod support;
+
+use support::hex;
 
 use std::fmt::Write as _;
 
@@ -41,10 +47,6 @@ fn padded_example(log_n: u8) -> (spec::Circuit, spec::Witness, spec::PublicInput
     (c, w, public)
 }
 
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
 fn vector(log_n: u8, variant: bool, out: &mut String) {
     let (mut c, w, mut public) = padded_example(log_n);
     if variant {
@@ -57,12 +59,23 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
     let (public_input, values) = adapt::public_values(&public);
     let spec = Spec::of(&circuit);
     let setup = Setup::new(&circuit);
-    let iv = prover::iv(&[0x11; 32], &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
+    let iv = prover::iv(
+        &[0x11; 32],
+        &circuit.digest(),
+        &setup.root(),
+        setup.ood(),
+        circuit.log_n,
+    );
     let witness = adapt::witness(&w);
     let claim = leanvm_rec::pi2::contract::claim_of(&public_input);
     let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
     assert_eq!(claims_hold(&proved, &setup), [true; 3]);
-    writeln!(out, "VECTOR example {log_n}{}", if variant { " narrow-frame" } else { "" }).unwrap();
+    writeln!(
+        out,
+        "VECTOR example {log_n}{}",
+        if variant { " narrow-frame" } else { "" }
+    )
+    .unwrap();
     writeln!(out, "SHAPE {} {}", c.log_n, c.log_width).unwrap();
     for region in &c.regions {
         let roles: Vec<String> = region
@@ -72,8 +85,11 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
                 Formula::Forward => "F".to_string(),
                 Formula::Expr(p) => {
                     let lin: Vec<String> = p.linear.iter().map(|(c, k)| format!("{c}:{:x}", k.0)).collect();
-                    let quad: Vec<String> =
-                        p.quadratic.iter().map(|(a, b, k)| format!("{a}:{b}:{:x}", k.0)).collect();
+                    let quad: Vec<String> = p
+                        .quadratic
+                        .iter()
+                        .map(|(a, b, k)| format!("{a}:{b}:{:x}", k.0))
+                        .collect();
                     format!("E{};{}", lin.join(","), quad.join(","))
                 }
                 Formula::Port(limbs) => {
@@ -142,10 +158,10 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
 fn lean_pi2_prover_vectors() {
     let path = std::env::var("PI2_PROVER_OUT").unwrap_or_else(|_| "pi2_prover.txt".into());
     let mut out = String::new();
-    for log_n in [9u8, 10] {
+    for log_n in [10u8, 11] {
         vector(log_n, false, &mut out);
     }
-    vector(9, true, &mut out);
+    vector(10, true, &mut out);
     std::fs::write(&path, out).expect("the vectors are written");
     eprintln!("wrote {path}");
 }

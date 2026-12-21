@@ -28,20 +28,17 @@
 
 use primitives::field::{F64, F192};
 
-use crate::opening::{Root, VerifierError as OpeningError};
-
-use super::circuit::{pins, rows_vanishing};
+use super::circuit::{gamma1, pins, rows_vanishing};
 use super::index::Index;
 use super::{NAME, supported};
 use crate::circuit::{PUBLIC_ROWS, PUBLIC_WORDS, anchor_values};
-use crate::domain::point;
-use crate::opening::{self, Claim, Commitment, Committed, PcsClaim};
+use crate::opening::{self, Claim, Commitment, Committed, PcsClaim, Root, VerifierError as OpeningError};
 use crate::scalar::{Channel, Scalar, Stream, VerifyError, inverse};
 use crate::statement::Statement;
 use crate::transcript::{Proof, VerifierChain, halves_root};
 
 /// The transcript's seed: [`NAME`], the index commitment (root and answer), then the proof frame's whole resolved
-/// claim, `20 || 64 || piop || y || root` ([`Statement::resolved_claim`]: the EIP draft's PIOP absorbs it before any
+/// claim, `32 || 64 || piop || y || root` ([`Statement::resolved_claim`]: the EIP draft's PIOP absorbs it before any
 /// challenge).
 pub fn label(index: &Commitment, statement: &Statement) -> Vec<u8> {
     [
@@ -124,8 +121,7 @@ pub fn reduce<S: Scalar>(channel: &mut impl Channel<S>, log_rows: usize) -> Resu
     }
     let z = w[h];
     let zeta = z * s;
-    // The copy slot's `ṽ`-cell at `s + 1`, labelled `s + 1 + γ`.
-    let gamma = base(point(1 << h) + F64::ONE);
+    let gamma = base(gamma1(1 << h));
     let (du, dv) = ((alpha + s) * (alpha + next_u), (alpha + s + gamma) * (alpha + next_v));
     let dd = du * dv;
     let (pin_points, lambda) = pins();
@@ -305,12 +301,12 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
     } = tables;
     let t = tracing::info_span!("open T").in_scope(|| opening::open_once(table, &claims.copy));
     // `T`'s freed words, tree and buffers returned to the system before `W`'s words are made again: the allocator
-    // would keep them resident (`prover_alloc::release`). [Added here.]
+    // would keep them resident (`prover_alloc::release`).
     prover_alloc::release();
     let i = tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring));
     let words = tracing::info_span!("W layout").in_scope(|| super::layout::committed_witness(&w_data, &key));
     drop(w_data);
-    let w = tracing::info_span!("open W").in_scope(|| opening::open_parts(witness, words, &claims.witness));
+    let w = tracing::info_span!("open W").in_scope(|| opening::open_once(witness.with_words(words), &claims.witness));
     Openings([w, i, t])
 }
 

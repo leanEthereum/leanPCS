@@ -2,8 +2,9 @@
 // crates/leanvm/univariate/src/contract.rs (itself after crates/membership/evm/src/quotient.rs, now v5z.rs). MIT OR
 // Apache-2.0; see AGENTS.md.
 //! π2's verifier as a contract: [`super::verifier::reduce`] recorded on `leanvm_statement`'s symbol, compiled to
-//! straight-line EVM code (`leanvm_statement::evm::codegen`, `crates/evm_link`), run on revm with `FIELD_MUL` and
-//! EIP-8141's frame introspection over a frame of PCS claims (`leanvm_statement::evm::machine`).
+//! straight-line EVM code (`leanvm_statement::evm::codegen`, `crates/evm_link`): the PIOP contract of a leanPCS proof
+//! frame (`docs/night/eipfaithful.md` §7), run on revm with `FIELD_MUL` in EIP-8141's pure context, as the mock
+//! `LEANPCS_VERIFIER` runs it (`leanvm_statement::evm::machine`).
 //!
 //! **Calldata** (no selector: the verifier is the only entry; π2v10, `docs/night/eipfaithful.md`): what the EIP
 //! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (66 bytes:
@@ -25,18 +26,16 @@
 use std::sync::{Arc, Mutex, OnceLock};
 
 use evm_link::LeanClaim as Fields;
-use pcs_claim::lean_pcs::Root as Hash;
-use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
-pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
-use leanvm_statement::evm::deploy::phases;
 use evm_link::frame::FrameTxGas;
-use leanvm_statement::evm::machine::{
-    Chain, Outcome, VERIFIER, element_word, transaction_gas,
-};
+use leanvm_statement::evm::codegen::{CALLS, Claim, Contract, Ending, Entry, MEASURE, Word, compile};
+use leanvm_statement::evm::deploy::phases;
+pub use leanvm_statement::evm::deploy::{PhaseGas, sample_stream};
+use leanvm_statement::evm::machine::{Chain, VERIFIER, element_word, transaction_gas};
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{Checks, PAYLOAD_BYTES};
 use pcs_claim::lean_pcs::PcsClaim;
+use pcs_claim::lean_pcs::Root as Hash;
 use primitives::field::F192;
 
 use super::circuit::{Circuit, Read};
@@ -146,16 +145,25 @@ fn claim_words<T: Copy, W: Clone>(
         CallWord::Root(i) => stream(roots_at[i as usize]),
         CallWord::RootTail(i) => stream(roots_at[i as usize] + 32),
         CallWord::Element(i) => scalar(reduced.public[elements[i as usize]]),
-        CallWord::Pair { element, coordinate } => scalar(reduced.pair_points[elements[element as usize]][coordinate as usize]),
+        CallWord::Pair { element, coordinate } => {
+            scalar(reduced.pair_points[elements[element as usize]][coordinate as usize])
+        }
     };
-    let frame = 0;
     let mut out: Vec<Fields<W>> = inst
         .pi1
         .iter()
         .map(|c| {
-            assert!(c.len() >= 4, "a claim's root (two words), out-of-domain answer, point and value");
+            assert!(
+                c.len() >= 4,
+                "a claim's root (two words), out-of-domain answer, point and value"
+            );
             let point = c[3..c.len() - 1].iter().map(word).collect();
-            Fields { root: [word(&c[0]), word(&c[1])], ood: word(&c[2]), point, value: word(&c[c.len() - 1]), frame }
+            Fields {
+                root: [word(&c[0]), word(&c[1])],
+                ood: word(&c[2]),
+                point,
+                value: word(&c[c.len() - 1]),
+            }
         })
         .collect();
     let [w_ood, q_ood] = reduced.oods;
@@ -168,10 +176,18 @@ fn claim_words<T: Copy, W: Clone>(
         let (root, ood) = match stack {
             Pi2Stack::Witness => ([stream(roots_at[roots]), stream(roots_at[roots] + 32)], scalar(w_ood)),
             Pi2Stack::Setup => (setup_root.clone(), constant(element_word(inst.setup_ood.into()))),
-            Pi2Stack::Quotient => ([stream(roots_at[roots + 1]), stream(roots_at[roots + 1] + 32)], scalar(q_ood)),
+            Pi2Stack::Quotient => (
+                [stream(roots_at[roots + 1]), stream(roots_at[roots + 1] + 32)],
+                scalar(q_ood),
+            ),
         };
         let point = point.iter().map(|&x| scalar(x)).collect();
-        out.push(Fields { root, ood, point, value: scalar(*value), frame });
+        out.push(Fields {
+            root,
+            ood,
+            point,
+            value: scalar(*value),
+        });
     }
     out
 }
@@ -189,7 +205,7 @@ pub fn calls(inst: &Instance, recorded: &Recorded) -> Vec<Claim> {
 }
 
 /// The claims the Rust verifier's reduction of `stream` gives, as words: what the contract must write.
-pub fn expected_calls(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<Fields<[u8; 32]>> {
+fn expected_calls(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<Fields<[u8; 32]>> {
     claim_words(
         inst,
         reduced,
@@ -203,7 +219,10 @@ pub fn expected_calls(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E>
 /// The claims the Rust verifier's reduction of `stream` gives, as PCS claims: what the transaction must declare, in
 /// order, and the block's openings prove.
 pub fn expected_claims(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<PcsClaim> {
-    expected_calls(inst, recorded, reduced, stream).iter().map(PcsClaim::of_words).collect()
+    expected_calls(inst, recorded, reduced, stream)
+        .iter()
+        .map(PcsClaim::of_words)
+        .collect()
 }
 
 /// A leanPCS claim from its words in order (the root's two, out-of-domain answer, point, value; elements with their top
@@ -215,7 +234,6 @@ pub fn claim_of_words(words: &[[u8; 32]]) -> PcsClaim {
         ood: words[2],
         point: words[3..3 + n].to_vec(),
         value: words[3 + n],
-        frame: 0,
     })
 }
 
@@ -231,7 +249,7 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
 
 /// How many of π1's claims hashes the transcript starts with (`Read::Hash`: those π2's circuit computes), which the
 /// statement hashes first.
-pub fn given_hashes(spec: &Spec) -> usize {
+fn given_hashes(spec: &Spec) -> usize {
     spec.reads.iter().filter(|r| **r == Read::Hash).count()
 }
 
@@ -240,7 +258,10 @@ pub fn given_hashes(spec: &Spec) -> usize {
 /// the transcript starts with ([`given_hashes`]) and of the claims it encodes ([`calls`]: π1's the circuit does not
 /// hash, then π2's three), each packed from its fields' words and hashed (`evm_link::Item::Statement`).
 pub fn compile_verifier(inst: &Instance, recorded: &Recorded, measure: bool) -> Contract {
-    let ending = Ending::Statement { given: given_hashes(inst.spec), claims: calls(inst, recorded) };
+    let ending = Ending::Statement {
+        given: given_hashes(inst.spec),
+        claims: calls(inst, recorded),
+    };
     compile(&recorded.graph, &[], &ending, &entry(inst, recorded, measure))
 }
 
@@ -276,8 +297,13 @@ pub fn claim_of(public_input: &[u8; 32]) -> [u8; CLAIM_BYTES] {
 /// it required to be zero, then nonzero.
 fn expected_return(inst: &Instance, recorded: &Recorded, claim: &[u8], stream: &[u8]) -> Vec<[u8; 32]> {
     let (reduced, checks) = verify(inst.spec, &inst.iv, claim, stream, Checks::collect()).expect("the stream's length");
-    let Checks::Collect { zero, nonzero } = checks else { unreachable!("collected") };
-    let mut out: Vec<[u8; 32]> = expected_calls(inst, recorded, &reduced, stream).iter().flat_map(Fields::words).collect();
+    let Checks::Collect { zero, nonzero } = checks else {
+        unreachable!("collected")
+    };
+    let mut out: Vec<[u8; 32]> = expected_calls(inst, recorded, &reduced, stream)
+        .iter()
+        .flat_map(Fields::words)
+        .collect();
     out.extend(zero.iter().chain(&nonzero).map(|&x| element_word(x)));
     out
 }
@@ -332,16 +358,13 @@ pub fn chain(inst: &Instance, recorded: &Recorded) -> Chain {
     chain
 }
 
-/// The verifying contract run on `input` (the resolved claim, then the transcript) in EIP-8141's pure context, as
-/// `LEANPCS_VERIFIER` runs it: the outcome.
-pub fn pure_run(inst: &Instance, recorded: &Recorded, input: &[u8]) -> Outcome {
-    chain(inst, recorded).execute_pure(VERIFIER, input, AMPLE)
-}
-
-/// The statement the verifying contract returns on `input`, or `None` if it reverts (or returns anything but 40
-/// bytes).
+/// The statement the verifying contract returns on `input` (the resolved claim, then the transcript) in EIP-8141's
+/// pure context, as `LEANPCS_VERIFIER` runs it, or `None` if it reverts (or returns anything but 40 bytes).
 pub fn run(inst: &Instance, recorded: &Recorded, input: &[u8]) -> Option<[u8; PAYLOAD_BYTES]> {
-    pure_run(inst, recorded, input).output.and_then(|o| o.try_into().ok())
+    chain(inst, recorded)
+        .execute_pure(VERIFIER, input, AMPLE)
+        .output
+        .and_then(|o| o.try_into().ok())
 }
 
 /// The leanPCS proof frame's `data` of a PIOP input (`claim || transcript`) and a statement: `claim || statement ||
@@ -361,7 +384,11 @@ pub fn verifies(inst: &Instance, recorded: &Recorded, data: &[u8]) -> bool {
 /// block then proves its dependency, the statement, by `block`'s openings (`pcs_claim::lean_pcs::block_proves`, which
 /// the tests check of the openings).
 pub fn accepts(inst: &Instance, recorded: &Recorded, input: &[u8], block: &[PcsClaim]) -> bool {
-    verifies(inst, recorded, &frame(input, &pcs_claim::lean_pcs::pcs_statement(block)))
+    verifies(
+        inst,
+        recorded,
+        &frame(input, &pcs_claim::lean_pcs::pcs_statement(block)),
+    )
 }
 
 /// The gas a proof frame of `data` needs (its `limits.execution`: `COLD_ACCOUNT_ACCESS` and the PIOP's execution),
@@ -381,8 +408,6 @@ pub fn transaction_of(data: &[u8], execution: u64) -> FrameTxGas {
 /// What a proof frame costs.
 #[derive(Clone, Debug)]
 pub struct GasReport {
-    /// The PIOP's input: the resolved claim and the transcript.
-    pub input_bytes: usize,
     pub stream_bytes: usize,
     /// The sample proof frame's data (`claim || statement || transcript`).
     pub frame: Vec<u8>,
@@ -495,7 +520,6 @@ pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
     phases.retain(|p| p.phase != MEASURE);
     phases.sort_by_key(|p| std::cmp::Reverse(p.gas));
     GasReport {
-        input_bytes: data.len(),
         stream_bytes: stream.len(),
         frame: frame(&data, &statement),
         execution: outcome.execution - measured,
@@ -517,10 +541,14 @@ pub fn measure(inst: &Instance, recorded: &Recorded) -> GasReport {
 /// `contract` deployed by a transaction (no constructor arguments): its code bytes, the deployment's execution, and
 /// its transaction gas with EIP-7976's floor, without the base.
 fn deployment(contract: &Contract) -> (usize, u64, u64) {
-    let init = evm_link::creation_code(&contract.code, &[], None);
+    let init = evm_link::creation_code(&contract.code);
     let mut chain = Chain::default();
     let (address, outcome) = chain.deploy(&init);
     let address = address.expect("the contract deploys");
     assert_eq!(chain.code(address), contract.code);
-    (contract.code.len(), outcome.execution, transaction_gas(&init, outcome.execution) - 21_000)
+    (
+        contract.code.len(),
+        outcome.execution,
+        transaction_gas(&init, outcome.execution) - 21_000,
+    )
 }

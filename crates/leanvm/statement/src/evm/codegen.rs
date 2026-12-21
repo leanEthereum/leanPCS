@@ -10,9 +10,8 @@
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, KECCAK256, MSTORE, OR, PUSH0, SHR,
-    SLOAD, XOR,
-    push, push_usize,
+    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, KECCAK256, MSTORE, OR, PUSH0, SHR, XOR, push,
+    push_usize,
 };
 use evm_link::{Options, Program, Tags};
 
@@ -26,11 +25,7 @@ pub const STREAM_AT: usize = 32;
 /// The phases of what is not the verifier's arithmetic.
 pub const ENTRY: &str = "entry: length, no value";
 pub const CALLS: &str = "claims: written, hashed, the statement";
-pub const ROOTS: &str = "claims: fixed commitments read (cold SLOAD)";
 pub const MEASURE: &str = "measurement only (JUMPDEST after each check, subtracted)";
-
-/// EIP-170's limit on a contract's code.
-pub const MAX_CODE: usize = 24_576;
 
 /// How the contract is entered and seeded.
 #[derive(Clone, Debug)]
@@ -81,8 +76,6 @@ pub enum Word {
     Const([u8; 32]),
     /// The word of the stream at this byte offset: a root's two 16-byte halves.
     Stream(usize),
-    /// The word in this storage slot: a fixed commitment.
-    Stored(u8),
 }
 
 /// A leanPCS claim (`crates/pcs_claim`'s `lean_pcs`) as the contract has its fields: the commitment's root (its first 32
@@ -142,7 +135,6 @@ impl Dag for Nodes<'_> {
                 read(self.entry.input_at() + 8 * k as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(192), &[SHR]]),
             ],
-            Node::Frame(..) => panic!("no contract reads a frame of PCS claims (the EIP draft's proof frame, π2v10)"),
             Node::Input { offset, len } => vec![
                 read(self.entry.stream_at() + offset as usize, 32),
                 bytes(&[&[CALLDATALOAD], &push_usize(256 - 8 * len as usize), &[SHR]]),
@@ -233,18 +225,38 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
     // lengths than `k ‖ 32`.
     let mut entry_code = [&[CALLDATASIZE][..], &push_usize(calldata_len), &[XOR, CALLVALUE, OR]].concat();
     if let Some(k) = entry.claim_key {
-        entry_code.extend([&[PUSH0, CALLDATALOAD][..], &push_usize(240), &[SHR], &push_usize((k as usize) << 8 | 32), &[XOR, OR]].concat());
+        entry_code.extend(
+            [
+                &[PUSH0, CALLDATALOAD][..],
+                &push_usize(240),
+                &[SHR],
+                &push_usize((k as usize) << 8 | 32),
+                &[XOR, OR],
+            ]
+            .concat(),
+        );
         // A nonempty `piop_key`: the key's bytes after the 20-byte address not all zero.
         let piop_key = k as usize - 20;
         if piop_key > 0 {
             assert!(piop_key <= 32, "a piop_key of at most 32 bytes is read by one word");
-            entry_code.extend([&push_usize(22)[..], &[CALLDATALOAD], &push_usize(256 - 8 * piop_key), &[SHR, OR]].concat());
+            entry_code.extend(
+                [
+                    &push_usize(22)[..],
+                    &[CALLDATALOAD],
+                    &push_usize(256 - 8 * piop_key),
+                    &[SHR, OR],
+                ]
+                .concat(),
+            );
         }
     }
     let (outputs, statement) = match ending {
         Ending::Return => (outputs.to_vec(), None),
         Ending::Statement { given, claims } => {
-            assert!(outputs.is_empty(), "a contract returning a statement writes its claims' fields alone");
+            assert!(
+                outputs.is_empty(),
+                "a contract returning a statement writes its claims' fields alone"
+            );
             let (outputs, claims) = evm_link::lean_claim_outputs(claims);
             let given = (*given > 0).then_some((entry.stream_at(), *given));
             (outputs, Some(evm_link::StatementSpec { given, claims }))
@@ -265,9 +277,6 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
                 ],
                 CALLS,
             ),
-            Word::Stored(slot) => {
-                front::Word::Code(front::code([&push_usize(slot.into())[..], &[SLOAD]].concat()), ROOTS)
-            }
         })
         .collect();
     // Below the slots: the hashing scratch, a state and the longest run of the stream absorbed (and the seed's 80).
@@ -275,7 +284,9 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         Node::Hash(_, from, to) => (to - from) as usize,
         _ => 0,
     });
-    let scratch = (32 + absorbed.max().unwrap_or(0)).max(entry.seed_len() + 32).next_multiple_of(32);
+    let scratch = (32 + absorbed.max().unwrap_or(0))
+        .max(entry.seed_len() + 32)
+        .next_multiple_of(32);
     // A ring-weight kernel's words, from 0 (the hashing's scratch is free between nodes).
     let kernels = graph.nodes.iter().map(|node| match node {
         Node::RingWeight(_, n) => 32 * crate::evm::kernel::scratch_words(*n as usize),
@@ -286,18 +297,14 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
     let source = Source {
         dag: &Nodes { graph, entry },
         entry: entry_code,
-        entry_other: false,
         entry_tag: ENTRY,
         checks: checks
             .chain(graph.nonzero.iter().map(|&(id, _)| (id, Check::Nonzero)))
             .collect(),
         outputs: words,
-        frames: 0,
-        lean_claims: Vec::new(),
         statement,
         outputs_tag: CALLS,
         scratch,
-        calldata_len,
     };
     let compiled = front::compile(&source);
     let n = graph.nodes.len();
@@ -332,11 +339,10 @@ struct Stats {
     checks: usize,
 }
 
-fn options(measure: bool, jump_width: usize) -> Options<'static> {
+fn options(measure: bool, jump_width: usize) -> Options {
     Options {
         jump_width,
         measure,
-        other: None,
         tags: Tags {
             measure: MEASURE,
             ending: CALLS,

@@ -34,7 +34,6 @@ const fn workload(name: &'static str, xmss: usize, rows: [u64; N_TABLES], memory
         shape: Shape {
             log_memory: 64 - (memory_cells - 1).leading_zeros() as u64,
             table_rows: rows,
-            log_inv_rate: 1,
             bytecode_len: 1 << (LOG_BYTECODE + BUS_BITS),
         },
         memory_cells,
@@ -46,7 +45,12 @@ pub const WORKLOADS: [Workload; 4] = [
     workload("xmss32", 32, [6956, 9877, 6578, 9652, 3995, 4440], 184_479),
     workload("xmss128", 128, [24260, 36229, 24626, 35812, 15509, 17712], 721_598),
     workload("xmss400", 400, [73288, 110893, 75762, 109932, 48157, 55316], 2_243_324),
-    workload("xmss1000", 1000, [181438, 275593, 188562, 273432, 120085, 138266], 5_600_312),
+    workload(
+        "xmss1000",
+        1000,
+        [181438, 275593, 188562, 273432, 120085, 138266],
+        5_600_312,
+    ),
 ];
 
 /// The reference workload: 128 signatures (memory `2^20`, bytecode `2^18`).

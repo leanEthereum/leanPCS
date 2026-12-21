@@ -16,10 +16,34 @@ upstream is listed below.
 | `fiat_shamir_prover` | `prover/fiat_shamir_prover` | the provers' leanPCS transcript |
 | `verifier` | `verifier` | leanPCS's field, transcript and errors (as `leanvm_verifier` in this repository's crates) |
 | `allocator` | `allocator` | jemalloc's configuration |
-| `bench_harness`, `isa` | `bench_harness`, `isa` | the benches' and tests' harness (`isa`: its dependency) |
+| `bench_harness` | `bench_harness` | the benches' and tests' harness: peak memory, the trace tree |
 
 ## Changes against upstream
 
+- **Removed: what this repository does not reach** (2026-12-21):
+  - the crate `isa`: its `pretty_f64`, which `bench_harness`'s trace tree prints its percentages with, is now private
+    to `bench_harness/src/trace.rs`;
+  - the benches of `keccak256`, `lean_pcs_prover` and `pcs`, and the dev-dependencies only they used (`pcs` keeps
+    `allocator` for `mobile-benchmark`'s `examples/ntt_bench.rs`);
+  - `bench_harness`'s timing (`Plan`, `Timing`, `env_usize`, `bencher_json`): `peak_rss_bytes` and the trace tree
+    are left.
+  - `verifier`: leanVM's execution-proof verifier (`bus`, `bytecode`, `da`, `keccak`, `layout`, `ring_switch`,
+    `merkle`, `verify_execution`, `replay_unchecked`, `verify_keccak_batch`), its Keccak-256 tree (`KeccakTree`,
+    `Transcript::{merkle, next_digest, scalars_read}`, `Read::openings`), the error variants only they raised,
+    `E::{inv, frobenius, GEN, square, pow}` and the unused multilinear helpers: leanPCS's field, transcript and WHIR are left,
+    `MIN_STACKED_LOG` and `MAX_STACKED_LOG` moved to `whir.rs`;
+  - `keccak256`: SHAKE256 and Keccak-256 of secrets (`shake256`, `shake256_many`, `hash_secret`, `wipe`), leanXMSS's
+    tweakable hash (`th`, `adrs`, `frame`, `path_fold`, `truncate`), `pad`, `permutations` and the module
+    `positions`; the batched SHAKE256's test checks it against `sha3`'s, and `lanes.rs`'s comments name the removed
+    `shake256_many` and `hash_secret` without linking them;
+  - `lean_pcs_prover`: `commit_leading` (the tests call `commit_leading_with`) and `CommittedOracle`'s `commitment`,
+    `open`, `open_many` (`Committed::from_parts`, then `open`);
+  - `fiat_shamir_prover`: `merkle::{hash_words, hash_pair}` and the re-export `SECURITY_BITS`;
+  - `pcs`: the module `ood` and the re-export `RingSwitchOpen`;
+  - `primitives`: `F64::div_by_g`, `F192::pow` (its test now checks products against the verifier's), `log2_ceil_usize`,
+    `multilinear::{eq_eval, shrink_eq_high, poly_eval}`, the re-exports `F64x8` and `mul2`, and the module
+    `field::x8` (AVX-512's coefficient-major lanes, which only its tests used);
+  - `allocator`: the feature `library` (for a host program's `dlopen`).
 - `formal/`: the three Lean files of leanVM's `formal/` that tests read (`Spec/Prover/Run.lean`,
   `Spec/Schemes/LeanPcsVerifier.lean`, `Spec/Verifier/Parameters.lean`), copied unchanged but for leanPCS's tables
   below; the three paths to them (`fiat_shamir_prover`'s `src/lib.rs`, `lean_pcs_verifier`'s and `verifier`'s
@@ -35,3 +59,6 @@ upstream is listed below.
   `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments and claims unchanged). It makes the
   membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s, modelled) for about 2% more Keccak-f
   to verify the openings in leanVM.
+- **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
+  cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
+  about 104 GB) proves, verifies, and rejects a wrong value.

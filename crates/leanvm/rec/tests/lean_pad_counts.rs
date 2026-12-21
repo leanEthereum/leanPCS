@@ -39,7 +39,7 @@ impl Rng {
 fn line(case: usize, spec: &[(usize, usize, usize, bool)]) -> String {
     let count: Vec<usize> = spec.iter().map(|s| s.0).collect();
     let regions: Vec<Region> = spec.iter().map(|&(_, e, f, p)| region(e, f, p)).collect();
-    let padded = pad_counts(&count, &regions, 0);
+    let padded = pad_counts(&count, &regions);
     let ins: Vec<String> = spec
         .iter()
         .map(|&(c, e, f, p)| format!("{c} {e} {f} {}", p as u8))

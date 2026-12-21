@@ -1,11 +1,11 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
 // file crates/flock/src/quotient/domain.rs: copied unchanged but for this header, the basis continued to `EXT_BASIS`
-// vectors (`beta_ext`), and its row polynomial and coordinates left out (no caller since the earlier membership
-// protocol). MIT OR Apache-2.0; see AGENTS.md.
+// vectors (`beta_ext`), `chain` generic over the field (`K` or `E`), and its row polynomial and coordinates left out
+// (no caller since the earlier membership protocol). MIT OR Apache-2.0; see AGENTS.md.
 //! The Cantor basis of `GF(2^64)`, its subspaces, and the additive transform between a polynomial's novel-basis
 //! coefficients and its values on a coset.
 
-use std::ops::Add;
+use std::ops::{Add, Mul};
 use std::sync::OnceLock;
 
 use primitives::field::{F64, F192};
@@ -82,9 +82,11 @@ pub fn point(index: usize) -> F64 {
     })
 }
 
-/// `w_k(x)` for `k < count`: `w_0 = x`, `w_{k+1} = S(w_k)`.
-pub fn chain(x: F64, count: usize) -> Vec<F64> {
-    std::iter::successors(Some(x), |&w| Some(s(w))).take(count).collect()
+/// `w_k(x)` for `k < count`: `w_0 = x`, `w_{k+1} = S(w_k)`, in `K` or in `E`.
+pub fn chain<T: Copy + Add<Output = T> + Mul<Output = T>>(x: T, count: usize) -> Vec<T> {
+    std::iter::successors(Some(x), |&w| Some(w * w + w))
+        .take(count)
+        .collect()
 }
 
 /// What the transform moves: the field, or its extension.
@@ -240,7 +242,7 @@ pub fn values<M: Module>(data: &mut [M], offset: F64) {
 
 /// [`values`] on at most one worker's block (`LEAF` entries), by the calling thread alone (no dispatch to the pool,
 /// so callable from a pool task): its leaves' layers, as [`values`] runs them on one block, so the same values.
-pub fn values_small<M: Module>(data: &mut [M], offset: F64) {
+pub(crate) fn values_small<M: Module>(data: &mut [M], offset: F64) {
     let m = data.len().trailing_zeros() as usize;
     assert!(data.len().is_power_of_two() && data.len() <= LEAF);
     let order: Vec<usize> = (0..m).rev().collect();

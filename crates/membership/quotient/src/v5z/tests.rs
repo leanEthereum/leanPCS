@@ -7,13 +7,13 @@
 use primitives::field::{F64, F192};
 use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
-use super::circuit::{HalfCircuit, pins, pole_condition_holds};
+use super::circuit::{HalfCircuit, gamma1, pins, pole_condition_holds};
 use super::index::Index;
 use super::layout::{self, MASK_GROUPS, kernel_index, mask_run};
 use super::prover::{Proved, Randomness, prove_with_randomness, prove_with_seed};
 use super::verifier::{Openings, open, stream, verify, verify_openings};
 use crate::circuit::{Builder, Circuit, PUBLIC_ROWS, Src, anchor_cell, pinned_cell, public_words};
-use crate::domain::point;
+use crate::domain::{chain, point};
 use crate::half::cell_at;
 use crate::opening::{self, Commitment};
 use crate::statement::Statement;
@@ -92,7 +92,7 @@ pub(crate) mod cheat {
             return;
         }
         let np = u.len();
-        let gamma = point(np) + F64::ONE;
+        let gamma = super::super::circuit::gamma1(np);
         let tau0 = rows_vanishing(np.trailing_zeros() as usize)[0];
         let (_, lambda) = pins();
         let values = anchor_values(&statement.words());
@@ -167,6 +167,32 @@ fn setup(rng: &mut StdRng) -> Setup {
     }
 }
 
+impl Setup {
+    /// An honest proof, its seed drawn from `rng`.
+    fn prove(&self, rng: &mut StdRng) -> Proved {
+        prove_with_seed(
+            &self.circuit,
+            &self.index,
+            &self.commitment,
+            &self.statement,
+            &self.cells,
+            &seed(rng),
+        )
+    }
+
+    /// A proof with the randomness given.
+    fn prove_with(&self, randomness: &Randomness) -> Proved {
+        prove_with_randomness(
+            &self.circuit,
+            &self.index,
+            &self.commitment,
+            &self.statement,
+            &self.cells,
+            randomness,
+        )
+    }
+}
+
 fn seed(rng: &mut StdRng) -> [u8; 32] {
     std::array::from_fn(|_| rng.random::<u8>())
 }
@@ -217,15 +243,9 @@ fn unmask(t: &[F64], m: usize) -> Vec<F64> {
 #[test]
 fn proofs_are_pinned() {
     let mut rng = StdRng::seed_from_u64(0x1D);
-    let Setup {
-        circuit,
-        index,
-        commitment,
-        statement,
-        cells,
-    } = setup(&mut rng);
-    let proved = prove_with_seed(&circuit, &index, &commitment, &statement, &cells, &seed(&mut rng));
-    let openings = open(proved.tables, &proved.claims, &index);
+    let s = setup(&mut rng);
+    let proved = s.prove(&mut rng);
+    let openings = open(proved.tables, &proved.claims, &s.index);
     let hex: String = super::verifier::digest(&proved.proof, &openings)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -243,14 +263,7 @@ fn proofs_are_pinned() {
 fn claims_hold_for_a_witness() {
     let mut rng = StdRng::seed_from_u64(0x5A);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(
-        &s.circuit,
-        &s.index,
-        &s.commitment,
-        &s.statement,
-        &s.cells,
-        &seed(&mut rng),
-    );
+    let proved = s.prove(&mut rng);
     assert_eq!(truth(&s.index, &proved), [true; 3]);
     let st = &proved.proof.stream;
     assert_eq!(st.len(), stream::LEN);
@@ -298,14 +311,7 @@ fn claims_hold_for_a_witness() {
 fn the_tables_are_laid_out() {
     let mut rng = StdRng::seed_from_u64(0x1A);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(
-        &s.circuit,
-        &s.index,
-        &s.commitment,
-        &s.statement,
-        &s.cells,
-        &seed(&mut rng),
-    );
+    let proved = s.prove(&mut rng);
     let m = s.circuit.cells().trailing_zeros() as usize;
     let np = 1usize << (m - 1);
 
@@ -367,7 +373,7 @@ fn the_tables_are_laid_out() {
     );
     let zero_w = pcs_claim::zero_lanes(&w, 1 << (m - 4));
     assert!(
-        (0..64).all(|l| zero_w[l] == (l & 1 == 1 && !pcs_claim::mask::partner_masked(l >> 1))),
+        (0..64).all(|l| zero_w[l] == !layout::w_lane_masked(l)),
         "W's zero lanes"
     );
     // W's masks only in their runs: h = 0 below the short run, h = 1 of a short partner lane below H_RUN.
@@ -440,14 +446,7 @@ fn the_tables_are_laid_out() {
 fn the_openings_rows_carry_the_masks() {
     let mut rng = StdRng::seed_from_u64(0x0E);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(
-        &s.circuit,
-        &s.index,
-        &s.commitment,
-        &s.statement,
-        &s.cells,
-        &seed(&mut rng),
-    );
+    let proved = s.prove(&mut rng);
     let m = s.circuit.cells().trailing_zeros() as usize;
     // Without the masks, half of T's lanes (a = 1) are zero: their rows' words would be.
     let unmasked = unmask(&whole(proved.tables.table.words(), m + 4), m);
@@ -464,7 +463,7 @@ fn the_openings_rows_carry_the_masks() {
             for (i, w) in row.iter().enumerate() {
                 let l = 63 - i;
                 let masked = if k == 0 {
-                    l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1)
+                    layout::w_lane_masked(l)
                 } else {
                     layout::t_lane_masked(l & 1, l >> 1)
                 };
@@ -486,27 +485,20 @@ fn the_index_holds_d_u_d_v() {
     let index = Index::new(&circuit);
     let np = circuit.cells() / 2;
     let (z, alpha) = (random_e(&mut rng), random_e(&mut rng));
-    let novel = |f: &[F64], at: F192| {
-        let digits: Vec<F192> = std::iter::successors(Some(at), |&w| Some(w * w + w))
-            .take(f.len().trailing_zeros() as usize)
-            .collect();
-        crate::poly::evaluate_interleaved(f, 1, &digits)[0]
-    };
+    let novel =
+        |f: &[F64], at: F192| crate::poly::evaluate_interleaved(f, 1, &chain(at, f.len().trailing_zeros() as usize))[0];
     let (su_c, sv_c) = index.sigma_coefficients();
     let (su, sv) = (novel(su_c, z), novel(sv_c, z));
-    // The copy slot's `ṽ`-cell at `y + 1`, labelled `y + 1 + γ`.
-    let gamma = F192::from(point(np) + F64::ONE);
+    let gamma = F192::from(gamma1(np));
     let direct = (alpha + z) * (alpha + su) * (alpha + z + gamma) * (alpha + sv);
     // X_{2n'} at z: w_{m}(z).
-    let x2n = std::iter::successors(Some(z), |&w| Some(w * w + w))
-        .nth(np.trailing_zeros() as usize + 1)
-        .unwrap();
+    let m = np.trailing_zeros() as usize + 1;
+    let x2n = chain(z, m + 1)[m];
     let e_k = super::index::e_coefficients(su_c, sv_c);
     let e: Vec<F192> = (0..3).map(|k| novel(&e_k[k], z)).collect();
     assert_eq!(index.b_denominator(), [e_k[0][np] + index.top, e_k[1][np], e_k[2][np]]);
     // The coefficient n' read off the coset's values (`Index::coefficient_weights`) is the interpolation's.
     {
-        let m = (2 * np).trailing_zeros() as usize;
         let weights = index.coefficient_weights();
         let mut values: Vec<F64> = (0..2 * np).map(|_| F64(rng.next_u64())).collect();
         let by_weights = (0..2 * np).fold(F64::ZERO, |acc, i| {
@@ -518,7 +510,7 @@ fn the_index_holds_d_u_d_v() {
     }
     // E_3 = σ_u + σ_v + 1 + γ.
     let mut e3: Vec<F64> = su_c.iter().zip(sv_c).map(|(&a, &b)| a + b).collect();
-    e3[0] += point(np) + F64::ONE;
+    e3[0] += gamma1(np);
     e3.resize(2 * np, F64::ZERO);
     let via = e[0]
         + x2n.mul_base(index.top)
@@ -664,14 +656,7 @@ fn degenerate_next_u(commitment: &Commitment, statement: &Statement, proof: &Pro
 fn a_degenerate_copy_denominator_is_rejected() {
     let mut rng = StdRng::seed_from_u64(0xDE);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(
-        &s.circuit,
-        &s.index,
-        &s.commitment,
-        &s.statement,
-        &s.cells,
-        &seed(&mut rng),
-    );
+    let proved = s.prove(&mut rng);
     let log_rows = s.circuit.log_rows;
     let next_u = degenerate_next_u(&s.commitment, &s.statement, &proved.proof, log_rows);
     let mut stream = proved.proof.stream.clone();
@@ -697,7 +682,6 @@ fn the_sparse_mask_run_is_derived() {
             "2^{log_rows} rows: |Q| = {q}"
         );
     }
-    assert_eq!(layout::OOD_ANSWERS, 1);
     assert_eq!(mask_run(24), 1 << 12);
 }
 
@@ -731,13 +715,8 @@ fn unsupported_sizes_are_rejected() {
     }
 }
 
-/// The real membership circuit (`2^22` rows) and a random secret: three true claims, the openings verify, the pole
-/// condition and the index's checks hold; the index commitment and the proof with its openings
-/// ([`super::verifier::digest`]) are pinned, so that a change to how the prover computes cannot change a byte of the
-/// real proof. Ignored by default (`cargo test --release -p quotient --lib v5z -- --ignored`).
-#[test]
-#[ignore = "the real circuit: cargo test --release -p quotient --lib v5z -- --ignored"]
-fn completeness_on_membership() {
+/// The real membership circuit (`2^22` rows), its index and commitment, and a proof for a random secret.
+fn membership_proof() -> (HalfCircuit, Index, Commitment, Proved) {
     use crate::circuit::{membership, membership_inputs};
     use crate::statement::{DEPTH, Secret};
     let mut rng = StdRng::seed_from_u64(0x7E);
@@ -750,36 +729,38 @@ fn completeness_on_membership() {
         siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
         directions: rng.next_u64() as u32,
     };
-    let statement = secret.statement();
     let cells = circuit.cells(&membership_inputs(&secret));
-    let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed(&mut rng));
+    let proved = prove_with_seed(&half, &index, &commitment, &secret.statement(), &cells, &seed(&mut rng));
+    (half, index, commitment, proved)
+}
+
+/// The real membership circuit (`2^22` rows) and a random secret: three true claims, the openings verify, the pole
+/// condition and the index's checks hold; the index commitment and the proof with its openings
+/// ([`super::verifier::digest`]) are pinned, so that a change to how the prover computes cannot change a byte of the
+/// real proof. Ignored by default (`cargo test --release -p quotient --lib v5z -- --ignored`).
+#[test]
+#[ignore = "the real circuit: cargo test --release -p quotient --lib v5z -- --ignored"]
+fn completeness_on_membership() {
+    let (half, index, commitment, proved) = membership_proof();
     assert_eq!(truth(&index, &proved), [true; 3]);
     let openings = open(proved.tables, &proved.claims, &index);
     let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
-    let ood = commitment.ood;
-    println!(
-        "index root {}, ood {:016x} {:016x} {:016x}",
-        hex(&commitment.root),
-        ood.c0,
-        ood.c1,
-        ood.c2
-    );
-    println!(
-        "proof digest {}",
-        hex(&super::verifier::digest(&proved.proof, &openings))
-    );
+    let (root, ood) = (hex(&commitment.root), commitment.ood);
+    let digest = hex(&super::verifier::digest(&proved.proof, &openings));
+    println!("index root {root}, ood {:016x} {:016x} {:016x}", ood.c0, ood.c1, ood.c2);
+    println!("proof digest {digest}");
     assert_eq!(
-        (hex(&commitment.root), [ood.c0, ood.c1, ood.c2]),
+        (root.as_str(), [ood.c0, ood.c1, ood.c2]),
         (
-            "bed6d5a75f268b14b791d0f0da09037a58ac6b168b68a5755ef7a67e87fb94850ff66882e2dfcf33".to_string(),
+            "bed6d5a75f268b14b791d0f0da09037a58ac6b168b68a5755ef7a67e87fb94850ff66882e2dfcf33",
             [0x137738e9ad791198, 0x2a6e36e3d6a36a04, 0xd4a3b6ebcb8db47f]
         ),
         "the index commitment"
     );
     assert_eq!(
-        hex(&super::verifier::digest(&proved.proof, &openings)),
-        "cee74a85cf52e90aa32238e987181f7e9be5ccd44968dc8ad5726b1f6810521a",
-        "the proof (the pruned masks, docs/night/mmask.md; v5d's label, docs/night/eipfaithful.md)"
+        digest, "2cf6ebe89275bd1b99e74a8165b57bf3ded828ea7b287d1bba15067a0c6e64cf",
+        "the proof (the pruned masks, docs/night/mmask.md; v5d's label, docs/night/eipfaithful.md; leanPCS's WHIR shape, \
+         crates/upstream/README.md)"
     );
     assert_eq!(
         verify_openings(
@@ -838,7 +819,7 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
     let h = np.trailing_zeros() as usize;
     let challenges: Vec<F192> = (0..4).map(|_| random_e(&mut rng)).collect();
     let s = challenges[1];
-    let z = std::iter::successors(Some(s), |&w| Some(w * w + w)).nth(h).unwrap();
+    let z = chain(s, h + 1)[h];
     let lag = |j: usize| z * (s + F192::from(point(j))).inv();
     let base = Randomness::derive(&seed(&mut rng), &st.circuit, &st.commitment, &st.statement, &st.cells);
     let first = st.circuit.used_rows;
@@ -856,14 +837,7 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
     // Against the prover.
     FIXED.with(|fixed| *fixed.borrow_mut() = Some(challenges.clone()));
     let revealed = |randomness: &Randomness| {
-        let proved = prove_with_randomness(
-            &st.circuit,
-            &st.index,
-            &st.commitment,
-            &st.statement,
-            &st.cells,
-            randomness,
-        );
+        let proved = st.prove_with(randomness);
         let v = &proved.proof.stream[stream::ROW_VALUES..stream::NEXT];
         [v[0], v[1], v[2]]
     };
@@ -948,7 +922,7 @@ fn write_level0_coins(
     for (k, name) in [(0, "w"), (2, "t")] {
         let masked = |l: usize| {
             if k == 0 {
-                l & 1 == 0 || pcs_claim::mask::partner_masked(l >> 1)
+                layout::w_lane_masked(l)
             } else {
                 layout::t_lane_masked(l & 1, l >> 1)
             }
@@ -974,14 +948,7 @@ fn write_level0_coins(
 fn v5z_level0_coins() {
     let mut rng = StdRng::seed_from_u64(0x0E);
     let s = setup(&mut rng);
-    let proved = prove_with_seed(
-        &s.circuit,
-        &s.index,
-        &s.commitment,
-        &s.statement,
-        &s.cells,
-        &seed(&mut rng),
-    );
+    let proved = s.prove(&mut rng);
     let openings = open(proved.tables, &proved.claims, &s.index);
     write_level0_coins("toy", &s.commitment, &proved.claims, &proved.commitments, &openings);
 }
@@ -990,20 +957,7 @@ fn v5z_level0_coins() {
 #[test]
 #[ignore = "the real circuit: V5Z_COINS_DIR=<dir> cargo test --release -p quotient --lib -- --ignored v5z_level0_coins"]
 fn v5z_level0_coins_on_membership() {
-    use crate::circuit::{membership, membership_inputs};
-    use crate::statement::{DEPTH, Secret};
-    let mut rng = StdRng::seed_from_u64(0x7E);
-    let circuit = membership();
-    let half = HalfCircuit::of(&circuit);
-    let index = Index::new(&half);
-    let commitment = Commitment::of(index.commit());
-    let secret = Secret {
-        x: std::array::from_fn(|_| rng.next_u64() as u8),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
-        directions: rng.next_u64() as u32,
-    };
-    let cells = circuit.cells(&membership_inputs(&secret));
-    let proved = prove_with_seed(&half, &index, &commitment, &secret.statement(), &cells, &seed(&mut rng));
+    let (half, index, commitment, proved) = membership_proof();
     let openings = open(proved.tables, &proved.claims, &index);
     assert_eq!(
         verify_openings(
@@ -1033,7 +987,7 @@ mod review_deployed {
     /// partner lanes' words), read off the tables the prover commits. Asserts on the way that no word outside the
     /// pruned mask spaces `M'` (`docs/night/mmask.md` §2) is set: zero lanes zero, short runs short.
     fn secret_words(s: &Setup, randomness: &Randomness) -> Vec<u64> {
-        let proved = prove_with_randomness(&s.circuit, &s.index, &s.commitment, &s.statement, &s.cells, randomness);
+        let proved = s.prove_with(randomness);
         let m = s.circuit.cells().trailing_zeros() as usize;
         let mut out: Vec<u64> = randomness
             .padding
@@ -1062,10 +1016,16 @@ mod review_deployed {
             } else {
                 (0, 0)
             };
-            assert!(h0[masked0..].iter().all(|w| w.is_zero()), "W lane {lane}: h = 0 past its run");
+            assert!(
+                h0[masked0..].iter().all(|w| w.is_zero()),
+                "W lane {lane}: h = 0 past its run"
+            );
             out.extend(h0[..masked0].iter().map(|w| w.0));
             if lane & 1 == 1 {
-                assert!(h1[masked1..].iter().all(|w| w.is_zero()), "W lane {lane}: h = 1 past its masks");
+                assert!(
+                    h1[masked1..].iter().all(|w| w.is_zero()),
+                    "W lane {lane}: h = 1 past its masks"
+                );
                 out.extend(h1[..masked1].iter().map(|w| w.0));
             }
         }
@@ -1089,7 +1049,10 @@ mod review_deployed {
                         if x < masked {
                             out.push(word.0);
                         } else {
-                            assert!(word.is_zero(), "T: a mask outside M' (a {a}, group {g}, slot {f}, x'' {x})");
+                            assert!(
+                                word.is_zero(),
+                                "T: a mask outside M' (a {a}, group {g}, slot {f}, x'' {x})"
+                            );
                         }
                     }
                 }
@@ -1151,9 +1114,7 @@ mod review_deployed {
         let st = setup(&mut rng);
         let log_rows = st.circuit.log_rows;
         let randomness = Randomness::derive(&seed(&mut rng), &st.circuit, &st.commitment, &st.statement, &st.cells);
-        let prove = || {
-            prove_with_randomness(&st.circuit, &st.index, &st.commitment, &st.statement, &st.cells, &randomness)
-        };
+        let prove = || st.prove_with(&randomness);
         let claims_of = |scalars: Vec<F192>| {
             verify(&st.commitment, &st.statement, &Proof { stream: scalars }, log_rows)
                 .expect("a reduction")
@@ -1179,7 +1140,11 @@ mod review_deployed {
         let honest = claims_of(proved.proof.stream.clone()).witness;
         let forged = claims_of(forge(&proved.proof.stream, challenges[2], &mut rng)).witness;
         FIXED.with(|fixed| *fixed.borrow_mut() = None);
-        assert_eq!(honest.point.last(), Some(&challenges[2]), "the witness point's last coordinate is t");
+        assert_eq!(
+            honest.point.last(),
+            Some(&challenges[2]),
+            "the witness point's last coordinate is t"
+        );
         assert_eq!(opening::evaluate(&w, &honest.point), honest.value);
         assert_eq!(forged, honest, "at a known t the conic's claim does not see its kernel");
 
@@ -1191,19 +1156,34 @@ mod review_deployed {
         let t = *honest.witness.point.last().unwrap();
         let forged = claims_of(forge(&proved.proof.stream, t, &mut rng)).witness;
         assert_ne!(forged.point.last(), Some(&t), "t moves with X, C, S");
-        assert_ne!(opening::evaluate(&w, &forged.point), forged.value, "the forged triple's claim is false");
+        assert_ne!(
+            opening::evaluate(&w, &forged.point),
+            forged.value,
+            "the forged triple's claim is false"
+        );
         for at in stream::ROW_VALUES..stream::LEN {
             let mut changed = proved.proof.stream.clone();
             changed[at] += F192::ONE;
             let other = claims_of(changed);
-            assert_ne!(other.witness.point.last(), honest.witness.point.last(), "scalar {at}: t");
+            assert_ne!(
+                other.witness.point.last(),
+                honest.witness.point.last(),
+                "scalar {at}: t"
+            );
             assert_ne!(other.wiring.point.last(), honest.wiring.point.last(), "scalar {at}: r");
-            assert_eq!(other.wiring.point[0], honest.wiring.point[0], "scalar {at}: s is drawn before it");
+            assert_eq!(
+                other.wiring.point[0], honest.wiring.point[0],
+                "scalar {at}: s is drawn before it"
+            );
         }
         for at in [stream::WITNESS_OOD, stream::TABLE_OOD] {
             let mut changed = proved.proof.stream.clone();
             changed[at] += F192::ONE;
-            assert_ne!(claims_of(changed).wiring.point[0], honest.wiring.point[0], "scalar {at}: s");
+            assert_ne!(
+                claims_of(changed).wiring.point[0],
+                honest.wiring.point[0],
+                "scalar {at}: s"
+            );
         }
     }
 }

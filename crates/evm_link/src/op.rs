@@ -1,20 +1,17 @@
 // Part of this repository; the push helpers are moved here from crates/membership/evm/src/codegen.rs (adapted from leanVM
 // (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6). MIT OR Apache-2.0; see
 // AGENTS.md.
-//! The opcodes the generated code uses, `PUSH` of numbers, and the stack effect of straight-line code.
+//! The opcodes the generated code uses, `PUSH` of numbers, and a field element as a word.
 
-pub const STOP: u8 = 0x00;
-pub const ADD: u8 = 0x01;
-/// `FIELD_MUL`, the EIP draft's `MULFIELD` (unassigned on mainnet): the product in `GF(2^192)` of two words' low 192 bits.
-pub const FIELD_MUL: u8 = 0x1f;
 pub const ISZERO: u8 = 0x15;
 pub const AND: u8 = 0x16;
 pub const OR: u8 = 0x17;
 pub const XOR: u8 = 0x18;
 pub const SHL: u8 = 0x1b;
 pub const SHR: u8 = 0x1c;
+/// `FIELD_MUL`, the EIP draft's `MULFIELD` (unassigned on mainnet): the product in `GF(2^192)` of two words' low 192 bits.
+pub const FIELD_MUL: u8 = 0x1f;
 pub const KECCAK256: u8 = 0x20;
-pub const CALLER: u8 = 0x33;
 pub const CALLVALUE: u8 = 0x34;
 pub const CALLDATALOAD: u8 = 0x35;
 pub const CALLDATASIZE: u8 = 0x36;
@@ -26,31 +23,14 @@ pub const MLOAD: u8 = 0x51;
 pub const MSTORE: u8 = 0x52;
 pub const MSTORE8: u8 = 0x53;
 pub const SLOAD: u8 = 0x54;
-pub const SSTORE: u8 = 0x55;
 pub const JUMPI: u8 = 0x57;
 pub const JUMPDEST: u8 = 0x5b;
 pub const PUSH0: u8 = 0x5f;
-pub const PUSH32: u8 = 0x7f;
 pub const DUP1: u8 = 0x80;
 pub const DUP2: u8 = 0x81;
-pub const DUP3: u8 = 0x82;
-pub const SWAP2: u8 = 0x91;
 pub const SWAP1: u8 = 0x90;
 pub const RETURN: u8 = 0xf3;
 pub const REVERT: u8 = 0xfd;
-
-/// EIP-8141's `FRAMEDATALOAD`: the word of frame `frameIndex`'s `data` at `offset` (on top), as `CALLDATALOAD`.
-pub const FRAMEDATALOAD: u8 = 0xb1;
-/// EIP-8141's `FRAMEPARAM`: parameter `param` of frame `frameIndex` (on top).
-pub const FRAMEPARAM: u8 = 0xb3;
-/// `FRAMEPARAM`'s parameter of a frame's mode.
-pub const FRAMEPARAM_MODE: u8 = 0x02;
-/// `FRAMEPARAM`'s parameter of the length of a frame's `data`.
-pub const FRAMEPARAM_LEN: u8 = 0x04;
-/// EIP-8288's mode of a dependency verification frame.
-pub const DEP_VERIFY_FRAME_MODE: u8 = 4;
-/// The scheme of PCS claims, a dependency verification frame's first byte (the EIP draft's `PCS_SCHEME`).
-pub const PCS_SCHEME: u8 = 0x12;
 
 /// The revert every failed check jumps to.
 pub const REVERT_CODE: [u8; 4] = [JUMPDEST, PUSH0, PUSH0, REVERT];

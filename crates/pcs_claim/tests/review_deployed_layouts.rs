@@ -13,8 +13,6 @@
 //!   made again for the opening (`open_parts`).
 //!
 //! A lane or run the shaped or skipping encodes dropped would change the root or the proof's bytes here.
-//! (Adapted to `lean_pcs_prover`'s commitments, night `lvmsync3`: crates/whir's scratch buffers and trimmed trees
-//! are no prover's path any more.)
 
 use leanvm_verifier::E;
 use pcs_claim::lean_pcs::*;
@@ -68,7 +66,7 @@ fn t_like(rng: &mut StdRng, n: usize) -> (Vec<F64>, usize) {
     (t, lanes)
 }
 
-/// `W`'s pruned masked layout (`quotient::v5z::layout::masked_witness`): the data at `h = 1` of the `a = 0` lanes.
+/// `W`'s pruned masked layout (`quotient::v5z::layout::committed_witness`): the data at `h = 1` of the `a = 0` lanes.
 fn w_like(rng: &mut StdRng, n: usize) -> (Vec<F64>, usize) {
     let d = n - LANE_FOLD;
     let half = 1usize << (d - 1);

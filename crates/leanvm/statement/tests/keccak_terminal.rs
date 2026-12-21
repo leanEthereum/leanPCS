@@ -67,8 +67,14 @@ impl Inputs {
             &self.s,
             self.alpha,
         );
-        let structured =
-            structured_terminal(self.z_skip, &self.row_low, &self.chi_in, &self.chi_in_prime, &self.s, self.alpha);
+        let structured = structured_terminal(
+            self.z_skip,
+            &self.row_low,
+            &self.chi_in,
+            &self.chi_in_prime,
+            &self.s,
+            self.alpha,
+        );
         (walked, structured)
     }
 }
@@ -94,7 +100,9 @@ fn structured_equals_walked_at_every_packing_position() {
     for k in [3, 6] {
         let mut inputs = Inputs::random(&mut rng, k);
         for i in 0..64 {
-            inputs.s = (0..64).map(|j| if i == j { E::new(1, 0, 0) } else { E::new(0, 0, 0) }).collect();
+            inputs.s = (0..64)
+                .map(|j| if i == j { E::new(1, 0, 0) } else { E::new(0, 0, 0) })
+                .collect();
             let (walked, structured) = inputs.both();
             assert_eq!(structured, walked, "skip {k}, position {i}");
             // And a random weight there, other points.
@@ -113,14 +121,22 @@ fn structured_equals_walked_at_every_packing_position() {
 }
 
 /// The recorded `E` operations of the terminal alone: (products, of which by a constant, sums).
-fn terminal_ops(k: usize, terminal: impl FnOnce(Option<Sym>, &[Sym], &[Sym], &[Sym], &[Sym], Sym) -> Sym) -> (usize, usize, usize) {
+fn terminal_ops(
+    k: usize,
+    terminal: impl FnOnce(Option<Sym>, &[Sym], &[Sym], &[Sym], &[Sym], Sym) -> Sym,
+) -> (usize, usize, usize) {
     const PHASE: &str = "keccak terminal under test";
     let (_, graph) = record(|| {
         let mut recorder = Recorder::new();
         let mut next = |n: usize| recorder.next_scalars(n).expect("recorded");
         let z_skip = (k > 0).then(|| next(1)[0]);
-        let (row_low, chi_in, chi_in_prime, s, alpha) =
-            (next(6 - k), next(LINCHECK_ROUNDS), next(LINCHECK_ROUNDS), next(64), next(1)[0]);
+        let (row_low, chi_in, chi_in_prime, s, alpha) = (
+            next(6 - k),
+            next(LINCHECK_ROUNDS),
+            next(LINCHECK_ROUNDS),
+            next(64),
+            next(1)[0],
+        );
         let _phase = enter(PHASE);
         terminal(z_skip, &row_low, &chi_in, &chi_in_prime, &s, alpha)
     });

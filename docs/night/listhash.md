@@ -2,9 +2,14 @@
 
 # One hash of a list of PCS claims a frame (`listhash`, 2026-12-19)
 
-The user's change, implementation first (the EIP draft `eip-draft_leanPCS.md` is **not** edited here: the user will
-update it later). Before, a frame of PCS claims carried one 40-byte payload a claim, `K320(claim)`, and a transaction
-paid `pcs_gas = 5,000 + 1,000` a claim. Now:
+**Superseded** by the proof-frame model (`eipfaithful.md`, 2026-12-19): no contract reads a frame of PCS claims now;
+a proof frame's statement is `h40("leanPCS-statement", …)` of the claims' `h40("leanPCS-claim", ·)` hashes, and
+`PCS_GAS = 5,000` a proof frame. π2v9 became π2v10; this note's gas figures (v5c 27,656, π2v9 34,376) are history.
+The EIP draft has the proof frame instead. The `evm_link` machinery and the tests named below were removed on
+2026-12-21.
+
+Before this change a frame of PCS claims carried one 40-byte payload a claim, `K320(claim)`, and a transaction paid
+`pcs_gas = 5,000 + 1,000` a claim. The change:
 
 - **A frame of PCS claims declares a list of claims by one payload**, the **flat** hash of the list:
   `payload = K320(claim_1 ‖ claim_2 ‖ … ‖ claim_k)`, each claim's bytes as before (`0x01 ‖ n ‖ root (40) ‖ ood (24) ‖
@@ -81,9 +86,8 @@ Positions used of `2^24`: **93.3%** at 128 signatures (15,652,504; was 95.5%, 16
 
 ## The prover (h2, AVX2, measured)
 
-The pipeline (trace → π1-rec4 → π2 and openings, low-memory default), h2 (8 P-cores, `taskset -c 0-7`,
-`LEANVM_NUM_THREADS=8`, x86-64-v3 + GFNI + VPCLMULQDQ), under `/root/night-bench.lock`, 4 rounds interleaved with the
-base `fafa930f`, each run the median of 3 warm passes; medians of the 4:
+The pipeline (trace → π1-rec4 → π2 and openings, low-memory default), h2 (8 P-cores, `taskset -c 0-7`, x86-64-v3 +
+GFNI + VPCLMULQDQ), 4 rounds interleaved with the base `fafa930f`, each the median of 3 warm passes; medians of the 4:
 
 | | base `fafa930f` | listhash |
 |---|---:|---:|
@@ -132,34 +136,11 @@ hashes; the block sees the claims); one hash of their concatenation reveals no m
 
 ## Tests
 
-- `crates/pcs_claim/tests/evm_lean_packing.rs`: the list packed as `encode_list` and hashed once; reordered, missing,
-  extra (repeated, foreign) and changed claims rejected; the frame cut, zeroed and cut, extended, or a payload a claim
-  (the old format) rejected; claims in two frames (swapped, a claim moved, one frame, the second missing, named past
-  another frame).
-- `crates/membership/evm` (`v5z.rs`, `adversarial.rs`): the contract = the Rust verifier (unchanged tests), the
-  declared-claims tests with a claim more, a payload a claim and the list split over two frames, the exact frame length
-  `1 + 40`, two proofs a transaction, the bytecode pin re-taken.
-- `crates/leanvm/rec/tests/pi2_real.rs` (`real_end_to_end`, `frame_and_calldata_attacks`): the frames swapped, π1's
-  frame alone, one frame of all six, claims swapped within and across the lists, the lists split elsewhere, every
-  claim's fields changed, each raw frame's payload bits, cuts, zeroed tails and appended bytes, a payload a claim in
-  the second frame, a non-PCS frame before, two proofs' frames in either order, mode-1 frames; the pins (π2's stream,
-  roots, openings, bytecode, gas) re-taken. `dropped_claim_end_to_end` passes with the fallback. `circuit.rs`,
-  `circuit_audit.rs`, `review_recursion.rs` check the circuit's payload against `K320` of the claims' list.
+`crates/pcs_claim/tests/evm_lean_packing.rs` (the list packed and hashed once; reordered, missing, extra and changed
+claims, cut, zeroed and extended frames, claims split over two frames: rejected), the membership contract's
+declared-claims and frame-length tests, and `pi2_real.rs`'s frame and calldata attacks (frames swapped, one frame
+alone, claims moved within and across the lists, raw-frame cuts, two proofs' frames in either order); pins re-taken.
 
-## For the Lean (not edited here)
+## For the Lean
 
-What moves, for the agents who port `formal/` later:
-- `Evm5`: the contract's claims check is one `K320` of the three claims' concatenation against the frame's one
-  payload, and the frame's length `1 + 40` (the model `pcsOpen` of a declared claim becomes a declared list). The
-  check `graph5_lean_is_current` was already ignored (leanPCS); the recorded graph itself is unchanged (the check is
-  emitted by `evm_link`, not recorded).
-- The recursion: π2's circuit has one `ClaimHash` port over the list (`formal/RecCircuit`'s compiler hashes each
-  claim); `Read::Frame(0)` once; the transcript name `leanvm-rec-pi2v9`; `RecCompose`'s collision adversary is on the
-  list's hash. `keccak_statement_data8_is_current` (`Data8.lean`) is stale and marked so (ignored, as before);
-  `lean_pi2_prover`'s vectors (an ignored writer) carry the new name.
-
-## The EIP (for the user's later update)
-
-The draft's per-claim payloads become one payload a frame, `K320` of the concatenated claims; `pcs_gas` becomes a flat
-5,000 a transaction with PCS claims; a frame's `data` is exactly `PCS_SCHEME ‖ 40 bytes`. The block parses each list
-by the claims' lengths.
+Moot since the proof frame (`eipfaithful.md` §6 and §7 say what the Lean must state now).

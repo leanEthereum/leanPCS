@@ -64,6 +64,7 @@ pub fn anchor_values(words: &[F64; PUBLIC_WORDS]) -> [F64; PUBLIC_ROWS] {
         _ => THREE,
     })
 }
+
 /// The membership circuit's rows: `2^LOG_ROWS`.
 pub const LOG_ROWS: usize = 22;
 
@@ -124,7 +125,7 @@ const IDLE: Row = Row {
 };
 
 /// The gate on bits: `y ⊕ (c ∧ ¬x)`.
-pub fn gate_bits(x: u8, y: u8, c: u8) -> u8 {
+fn gate_bits(x: u8, y: u8, c: u8) -> u8 {
     y ^ (c & !x & 1)
 }
 
@@ -157,16 +158,10 @@ impl Default for Builder {
 }
 
 impl Builder {
+    /// A builder holding the anchor rows (made at [`Builder::finish`]).
     pub fn new() -> Self {
-        Self::with_capacity(PUBLIC_ROWS)
-    }
-
-    /// A builder with room for `rows` rows, so that a large circuit's rows are not copied as they grow.
-    pub fn with_capacity(rows: usize) -> Self {
-        let mut all = Vec::with_capacity(rows.max(PUBLIC_ROWS));
-        all.resize(PUBLIC_ROWS, IDLE);
         Self {
-            rows: all,
+            rows: vec![IDLE; PUBLIC_ROWS],
             inputs: Vec::new(),
         }
     }
@@ -362,7 +357,7 @@ impl Builder {
 
 /// The bit a source holds, given every row's output (a free cell and the constant three read as `0`: the bits
 /// are not the packing rows' values, which [`Circuit::cells`] takes over `K`).
-pub fn read(v: &[u8], src: Src) -> u8 {
+fn read(v: &[u8], src: Src) -> u8 {
     match src {
         Src::Zero | Src::Three | Src::Free => 0,
         Src::One => 1,
@@ -371,10 +366,6 @@ pub fn read(v: &[u8], src: Src) -> u8 {
 }
 
 impl Circuit {
-    pub fn n_inputs(&self) -> usize {
-        self.inputs.len()
-    }
-
     /// Every row's output bit, from the free inputs (the packing rows' and the anchors' are not bits: see
     /// [`Circuit::cells`]).
     pub fn outputs(&self, inputs: &[bool]) -> Vec<u8> {
@@ -400,12 +391,20 @@ impl Circuit {
             let row = self.rows[r];
             v[r] = gate_k(read_k(&v, row.x), read_k(&v, row.y), read_k(&v, row.c));
         }
-        self.cells_k(&v)
+        parallel::map_collect(4 * self.rows.len(), |cell| {
+            let row = self.rows[cell / 4];
+            match cell % 4 {
+                0 => read_k(&v, row.x),
+                1 => read_k(&v, row.y),
+                2 => read_k(&v, row.c),
+                _ => v[cell / 4],
+            }
+        })
     }
 }
 
 /// The `K` value a source holds, given every row's output (a free cell's is the witness's `0`).
-pub fn read_k(v: &[F64], src: Src) -> F64 {
+fn read_k(v: &[F64], src: Src) -> F64 {
     match src {
         Src::Zero | Src::Free => F64::ZERO,
         Src::One => F64::ONE,
@@ -415,49 +414,8 @@ pub fn read_k(v: &[F64], src: Src) -> F64 {
 }
 
 /// The gate over `K`: `y + c + x·c`.
-pub fn gate_k(x: F64, y: F64, c: F64) -> F64 {
+fn gate_k(x: F64, y: F64, c: F64) -> F64 {
     y + c + x * c
-}
-
-impl Circuit {
-    /// Every cell's value over `K`, from every row's output.
-    pub fn cells_k(&self, v: &[F64]) -> Vec<F64> {
-        assert_eq!(v.len(), self.rows.len());
-        parallel::map_collect(4 * self.rows.len(), |cell| {
-            let row = self.rows[cell / 4];
-            match cell % 4 {
-                0 => read_k(v, row.x),
-                1 => read_k(v, row.y),
-                2 => read_k(v, row.c),
-                _ => v[cell / 4],
-            }
-        })
-    }
-
-    /// Whether `cells` satisfy every row's gate and are constant on every cycle of the wiring; else the first
-    /// row whose gate fails, or the first cell that differs from its successor.
-    pub fn check_k(&self, cells: &[F64]) -> Result<(), CheckError> {
-        assert_eq!(cells.len(), 4 * self.rows.len());
-        if let Some(r) = (0..self.rows.len()).find(|&r| {
-            let [x, y, c, v] = std::array::from_fn(|role| cells[4 * r + role]);
-            gate_k(x, y, c) != v
-        }) {
-            return Err(CheckError::Gate(r));
-        }
-        if let Some(cell) = (0..cells.len()).find(|&i| cells[self.sigma[i] as usize] != cells[i]) {
-            return Err(CheckError::Wiring(cell));
-        }
-        Ok(())
-    }
-}
-
-/// Why cells are not a witness of a circuit ([`Circuit::check_k`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CheckError {
-    /// The row's gate fails.
-    Gate(usize),
-    /// The cell differs from its successor on its cycle.
-    Wiring(usize),
 }
 
 /// The 256 wires of `y` and of `root` (32 bytes each, bit `i` bit `i % 8` of byte `i / 8`) to the eight public
@@ -566,7 +524,9 @@ mod tests {
         };
         let statement = secret.statement();
         let cells = circuit.cells(&membership_inputs(&secret));
-        assert_eq!(circuit.check_k(&cells), Ok(()));
+        // Every row's gate holds, and the cells are constant on every cycle of the wiring.
+        assert!((0..n).all(|r| gate_k(cells[4 * r], cells[4 * r + 1], cells[4 * r + 2]) == cells[4 * r + 3]));
+        assert!((0..4 * n).all(|i| cells[circuit.sigma[i] as usize] == cells[i]));
         let pinned = anchor_values(&statement.words());
         for (k, &value) in pinned.iter().enumerate() {
             assert_eq!(cells[anchor_cell(k)], value, "anchor {k}");

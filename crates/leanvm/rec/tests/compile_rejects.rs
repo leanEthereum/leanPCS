@@ -13,32 +13,23 @@
 //!
 //! `cargo test --release -p leanvm_rec --test compile_rejects`
 
+mod support;
+
+use support::deep;
+
+use leanvm_rec::REFERENCE;
+use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2};
+use leanvm_rec::eval::evaluate;
 use leanvm_statement::evm::record::{Graph, Node, Recorder, Sym, record};
 use leanvm_statement::field::K;
 use leanvm_statement::scalar::Scalar;
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::{Channel, keccak_seed};
-use leanvm_rec::REFERENCE;
-use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2};
-use leanvm_rec::eval::evaluate;
 use leanvm_univariate::claims::Commitment;
 use leanvm_univariate::contract::{NAME, Recorded, SetupRoots};
 use leanvm_univariate::{KECCAK_REC4, Opening, Reduced};
 
 const PUBLIC: [u8; 32] = [3; 32];
-
-/// `f` on a thread with a deep stack, its panic (if any) re-raised as is, so `should_panic` sees its message.
-fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    match std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(f)
-        .expect("a thread")
-        .join()
-    {
-        Ok(r) => r,
-        Err(panic) => std::panic::resume_unwind(panic),
-    }
-}
 
 fn point(point: Vec<Sym>, value: Sym) -> Opening<Sym> {
     Opening { point, value }
@@ -175,7 +166,12 @@ fn by_hand(nodes: &[Node], kernels: Vec<Vec<u32>>) -> Recorded {
     let mut graph = Graph::default();
     graph.nodes.extend_from_slice(nodes);
     graph.kernels = kernels;
-    recorded(graph, reduced([[Sym(0), Sym(0)], [Sym(0), Sym(0)]], vec![]), 64, [0, 32])
+    recorded(
+        graph,
+        reduced([[Sym(0), Sym(0)], [Sym(0), Sym(0)]], vec![]),
+        64,
+        [0, 32],
+    )
 }
 
 #[test]
@@ -190,7 +186,10 @@ fn rejects_a_graph_not_seeded_first() {
 #[should_panic(expected = "a hash or a challenge reads a state")]
 fn rejects_a_hash_of_an_element() {
     deep(|| {
-        compile(&by_hand(&[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::Hash(1, 0, 24)], vec![]));
+        compile(&by_hand(
+            &[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::Hash(1, 0, 24)],
+            vec![],
+        ));
     });
 }
 
@@ -198,7 +197,10 @@ fn rejects_a_hash_of_an_element() {
 #[should_panic(expected = "a sum or a product reads elements")]
 fn rejects_a_sum_of_a_state() {
     deep(|| {
-        compile(&by_hand(&[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::Add(0, 1)], vec![]));
+        compile(&by_hand(
+            &[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::Add(0, 1)],
+            vec![],
+        ));
     });
 }
 
@@ -206,7 +208,10 @@ fn rejects_a_sum_of_a_state() {
 #[should_panic(expected = "a ring weight's map has 6 stages")]
 fn rejects_a_ring_weight_of_a_short_map() {
     deep(|| {
-        compile(&by_hand(&[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::RingWeight(0, 1)], vec![vec![1; 7]]));
+        compile(&by_hand(
+            &[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::RingWeight(0, 1)],
+            vec![vec![1; 7]],
+        ));
     });
 }
 
