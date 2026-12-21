@@ -1,3 +1,5 @@
+-- Vendored from Clean (https://github.com/Verified-zkEVM/clean), commit 42fe4b268132a46604d40cc73f642a1995f26547,
+-- file Clean/Table/Inductive.lean. MIT (formal/clean/LICENSE, Copyright (c) 2024-2025 zkSecurity, LLC). Changes: none.
 /-
 "Inductive" tables are specified by a circuit on a `k`-row window of cells, which
 take the first `k-1` rows as input variables and return the `k`-th row as output.

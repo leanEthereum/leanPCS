@@ -1,3 +1,5 @@
+-- Vendored from Clean (https://github.com/Verified-zkEVM/clean), commit 42fe4b268132a46604d40cc73f642a1995f26547,
+-- file Clean/Utils/Bits.lean. MIT (formal/clean/LICENSE, Copyright (c) 2024-2025 zkSecurity, LLC). Changes: none.
 /-
 This file defines a conversion between a field element and its bit representation.
 The bits are themselves typed as field elements, with values in { 0, 1 }.

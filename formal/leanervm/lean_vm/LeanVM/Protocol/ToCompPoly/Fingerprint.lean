@@ -1,3 +1,5 @@
+-- Vendored from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit 6175f1a07f0dc33bd3d640de0063d1006143ee91,
+-- file lean_vm/LeanVM/Protocol/ToCompPoly/Fingerprint.lean. MIT OR Apache-2.0 (formal/leanervm/LICENSE-MIT, LICENSE-APACHE). Changes: none.
 /-
 Copyright (c) 2026 leanerVM Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.

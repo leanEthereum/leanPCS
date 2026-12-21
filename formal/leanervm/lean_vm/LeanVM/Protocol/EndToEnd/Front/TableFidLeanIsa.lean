@@ -1,3 +1,5 @@
+-- Vendored from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit 6175f1a07f0dc33bd3d640de0063d1006143ee91,
+-- file lean_vm/LeanVM/Protocol/EndToEnd/Front/TableFidLeanIsa.lean. MIT OR Apache-2.0 (formal/leanervm/LICENSE-MIT, LICENSE-APACHE). Changes: ported to Lean v4.36.0 (lines of the original edited: 53-55, 483-487, 504-509, 514-515).
 /-
   LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
 

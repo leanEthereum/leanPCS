@@ -1,3 +1,5 @@
+-- Vendored from Clean (https://github.com/Verified-zkEVM/clean), commit 42fe4b268132a46604d40cc73f642a1995f26547,
+-- file Clean/Circuit/Explicit.lean. MIT (formal/clean/LICENSE, Copyright (c) 2024-2025 zkSecurity, LLC). Changes: none.
 /-
 This file introduces `ExplicitCircuit`, a variant of `ElaboratedCircuit` that can be auto-derived
 using the `infer_explicit_circuit(s)` tactic.

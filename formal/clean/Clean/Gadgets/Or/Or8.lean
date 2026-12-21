@@ -1,3 +1,5 @@
+-- Vendored from Clean (https://github.com/Verified-zkEVM/clean), commit 42fe4b268132a46604d40cc73f642a1995f26547,
+-- file Clean/Gadgets/Or/Or8.lean. MIT (formal/clean/LICENSE, Copyright (c) 2024-2025 zkSecurity, LLC). Changes: ported to Lean v4.36.0 (lines of the original edited: 37-50).
 module
 
 public import Clean.Circuit

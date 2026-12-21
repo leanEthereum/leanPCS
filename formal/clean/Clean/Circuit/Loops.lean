@@ -1,3 +1,5 @@
+-- Vendored from Clean (https://github.com/Verified-zkEVM/clean), commit 42fe4b268132a46604d40cc73f642a1995f26547,
+-- file Clean/Circuit/Loops.lean. MIT (formal/clean/LICENSE, Copyright (c) 2024-2025 zkSecurity, LLC). Changes: none.
 /-
 This file proves some properties about `forM`, `mapM`, and `foldlM` monad loops when used in a `Circuit`,
 typically leveraging a `ConstantLength` assumption on the loop body.

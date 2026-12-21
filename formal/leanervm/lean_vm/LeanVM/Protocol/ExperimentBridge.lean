@@ -1,3 +1,5 @@
+-- Vendored from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit 6175f1a07f0dc33bd3d640de0063d1006143ee91,
+-- file lean_vm/LeanVM/Protocol/ExperimentBridge.lean. MIT OR Apache-2.0 (formal/leanervm/LICENSE-MIT, LICENSE-APACHE). Changes: none.
 import LeanVM.Protocol.WithHashBridge
 import LeanVM.Protocol.Compile.Rom.Bridge
 import LeanVM.Prover.Refine

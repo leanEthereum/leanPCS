@@ -1,3 +1,5 @@
+-- Vendored from Clean (https://github.com/Verified-zkEVM/clean), commit 42fe4b268132a46604d40cc73f642a1995f26547,
+-- file Clean/Gadgets/Equality.lean. MIT (formal/clean/LICENSE, Copyright (c) 2024-2025 zkSecurity, LLC). Changes: none.
 /-
 This file provides the built-in `assertEquals` gadget, which works for any provable type
 and smoothly simplifies to an equality statement under `circuit_norm`.
