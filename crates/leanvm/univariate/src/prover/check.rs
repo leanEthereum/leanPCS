@@ -47,7 +47,14 @@ pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
         let bad = (0..n)
             .filter(|&i| t.count_columns().any(|c| trace.tables[t.opcode][c][i].is_zero()))
             .count();
-        out.push(check(format!("{}: counters nonzero (every row)", leanvm_statement::TABLE_NAMES[t.opcode]), n, bad));
+        out.push(check(
+            format!(
+                "{}: counters nonzero (every row)",
+                leanvm_statement::TABLE_NAMES[t.opcode]
+            ),
+            n,
+            bad,
+        ));
     }
     // Padding rows: what they hold against padRow, but their counters (not a constraint here: their leaves are 1).
     for t in &layout {
@@ -61,7 +68,10 @@ pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
             })
             .count();
         out.push(check(
-            format!("{}: padding rows hold padRow (informative)", leanvm_statement::TABLE_NAMES[t.opcode]),
+            format!(
+                "{}: padding rows hold padRow (informative)",
+                leanvm_statement::TABLE_NAMES[t.opcode]
+            ),
             n - rows as usize,
             bad,
         ));
@@ -110,17 +120,27 @@ pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
             let layout = trace.shape().heap();
             let values = heap(&layout, &leaves);
             let root = expected_root(&bus, trace.log_bytecode);
-            out.push(check("bus: Π push = Π pull (root = fp(final)/fp(initial))", 1, (values[1] != root) as usize));
+            out.push(check(
+                "bus: Π push = Π pull (root = fp(final)/fp(initial))",
+                1,
+                (values[1] != root) as usize,
+            ));
             // The tree identity on V_H \ V_1 by construction; the unused blocks are 1.
             let unused: usize = layout
                 .blocks
                 .iter()
                 .filter(|b| b.leaves == Leaves::Unused)
-                .map(|b| (0..1usize << b.r).filter(|&i| values[b.position as usize + i] != F192::ONE).count())
+                .map(|b| {
+                    (0..1usize << b.r)
+                        .filter(|&i| values[b.position as usize + i] != F192::ONE)
+                        .count()
+                })
                 .sum();
             out.push(check("heap: unused leaves are 1", 1, unused));
             let size = values.len();
-            let tree_bad = (2..size / 2).filter(|&p| values[p] != values[2 * p] * values[2 * p + 1]).count();
+            let tree_bad = (2..size / 2)
+                .filter(|&p| values[p] != values[2 * p] * values[2 * p + 1])
+                .count();
             out.push(check("heap: T(s(x)) = T(x) T(x + 1) on V_H \\ V_1", size - 2, tree_bad));
         }
     }

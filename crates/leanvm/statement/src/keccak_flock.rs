@@ -13,7 +13,7 @@
 
 use primitives::hash::{RC, RHO};
 
-use crate::flock_min::WalkedCircuit;
+use crate::flock_min::{PACKING, WalkedCircuit};
 use crate::multilinear::eq_kernel;
 use crate::scalar::Scalar;
 
@@ -151,7 +151,6 @@ pub fn structured_terminal<S: Scalar>(
     s: &[S],
     alpha: S,
 ) -> S {
-    const PACKING: usize = 6;
     assert_eq!(chi_in.len(), LOG_SIZE - PACKING);
     assert_eq!(chi_in_prime.len(), LOG_SIZE - PACKING);
     assert_eq!(s.len(), 1 << PACKING);
@@ -246,10 +245,8 @@ pub fn structured_terminal<S: Scalar>(
     // A rows' t term, and the C = I claim.
     let free = grouped(LANES, &krh_g, |q| lr[lane_of(q, ROLE_C)] * lh[lane_of(q, ROLE_C)]);
     let copies = grouped(LANES, &krh_g, |q| lr[lane_of(q, ROLE_V)] * lh[lane_of(q, ROLE_X)]);
-    let a_t_mid = kd[1]
-        * kh[0]
-        * S::sum((0..LANES).map(|l| lr[l] * lh[l]))
-        * S::sum((2..=ROUNDS).map(|f| rd[f] * rh[f]));
+    let a_t_mid =
+        kd[1] * kh[0] * S::sum((0..LANES).map(|l| lr[l] * lh[l])) * S::sum((2..=ROUNDS).map(|f| rd[f] * rh[f]));
     let a_t_last = kh[0] * rh[ROUNDS + 1] * S::sum((0..LANES).map(|l| rx[l] * lh[l]));
     let c_claim = alpha2 * crate::multilinear::eq_eval(chi_in, chi_in_prime);
     let diagonal = es * (free + copies + a_t_mid + a_t_last + c_claim);

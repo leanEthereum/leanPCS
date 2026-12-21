@@ -8,13 +8,13 @@
 //! The stack's words are its leading whole lanes, the rest zero: the commitment encodes those lanes alone, and is the
 //! whole stack's ([`pcs_claim::lean_pcs::commit_leading`]); it holds the words.
 
-use pcs_claim::lean_pcs::{self, PcsClaim};
-pub use pcs_claim::lean_pcs::{Committed, LOG_INV_RATE, Proof};
 pub use pcs_claim::LANE_FOLD;
+use pcs_claim::lean_pcs::{self, PcsClaim};
+pub use pcs_claim::lean_pcs::{Committed, Proof};
 use primitives::field::{F64, F192};
 
 /// Commit to a stack of whole lanes in `vars` variables (`words.len()` a multiple of `2^(vars - 6)`), the words moved
-/// in. With `keep_codeword`, the codeword is kept too (`2^LOG_INV_RATE` words per word of the stack), from which the
+/// in. With `keep_codeword`, the codeword is kept too (two words per word of the stack, at rate `1/2`), from which the
 /// openings read the rows their queries open instead of encoding them again. The root, the out-of-domain answer and
 /// the proofs are the same either way.
 pub fn commit(words: Vec<F64>, vars: usize, keep_codeword: bool) -> Committed {
@@ -22,7 +22,7 @@ pub fn commit(words: Vec<F64>, vars: usize, keep_codeword: bool) -> Committed {
 }
 
 /// The claim `stack(point) = value` on `committed`.
-pub fn claim(committed: &Committed, point: &[F192], value: F192) -> PcsClaim {
+fn claim(committed: &Committed, point: &[F192], value: F192) -> PcsClaim {
     committed.claim(point.to_vec(), value)
 }
 

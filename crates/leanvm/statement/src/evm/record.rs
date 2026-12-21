@@ -20,8 +20,8 @@ pub enum Node {
     Const([u64; 3]),
     /// Word `k` of the public input, a 64-bit number.
     Statement(u8),
-    /// Word `l` (bytes `8l .. 8l + 8`, a 64-bit number) of the `j`-th frame payload read (`codegen::Entry::frame`'s
-    /// `j`-th: π2's, a hashed claim's Keccak-256).
+    /// Word `l` of the `j`-th frame payload read. No channel records one since the EIP draft's proof frame (π2v10):
+    /// unused, still matched by `crates/leanvm/rec`.
     Frame(u8, u8),
     /// The scalar at byte `offset` of the stream, `len` bytes big-endian (24, or 16 for a root's half).
     Input {
@@ -177,8 +177,6 @@ pub struct Recorder {
     pub roots: Vec<u32>,
     /// The stream's bytes, by the phase that reads them.
     pub reads: Vec<(&'static str, u32)>,
-    /// Frame words read (`Channel::next_frame`).
-    pub frames: usize,
 }
 
 impl Recorder {
@@ -190,7 +188,6 @@ impl Recorder {
             absorbed: 0,
             roots: Vec::new(),
             reads: Vec::new(),
-            frames: 0,
         }
     }
 
@@ -277,13 +274,5 @@ impl Channel<Sym> for Recorder {
     /// A 20-byte read: the contract's `CALLDATALOAD` shifted right by 96, the element with `c2 < 2^32`.
     fn next_narrow(&mut self) -> Result<Sym, VerifierError> {
         Ok(self.input(20))
-    }
-
-    /// The `j`-th frame payload read, as its 64-bit words (`codegen::Entry::frame`'s payload `j`).
-    fn next_frame(&mut self) -> Result<[Sym; crate::transcript::PAYLOAD_WORDS], VerifierError> {
-        let _phase = crate::scalar::enter(CALLDATA);
-        let j = self.frames as u8;
-        self.frames += 1;
-        Ok(std::array::from_fn(|l| Sym::new(Node::Frame(j, l as u8))))
     }
 }

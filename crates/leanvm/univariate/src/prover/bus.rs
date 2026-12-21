@@ -31,11 +31,23 @@ impl Bus {
         let layout = leanvm_statement::layout::tables();
         let pull = layout
             .iter()
-            .map(|t| t.flushes.pull.iter().map(|tuple| Fingerprint::new(tuple, &weights, beta)).collect())
+            .map(|t| {
+                t.flushes
+                    .pull
+                    .iter()
+                    .map(|tuple| Fingerprint::new(tuple, &weights, beta))
+                    .collect()
+            })
             .collect();
         let push = layout
             .iter()
-            .map(|t| t.flushes.push.iter().map(|tuple| Fingerprint::new(tuple, &weights, beta)).collect())
+            .map(|t| {
+                t.flushes
+                    .push
+                    .iter()
+                    .map(|tuple| Fingerprint::new(tuple, &weights, beta))
+                    .collect()
+            })
             .collect();
         Self {
             weights,
@@ -78,13 +90,21 @@ pub fn heap(layout: &HeapLayout, leaves: &[(Leaves, Vec<F192>)]) -> Vec<F192> {
         if block.leaves == Leaves::Unused {
             continue;
         }
-        let (_, values) = leaves.iter().find(|(l, _)| *l == block.leaves).expect("the block's leaves");
+        let (_, values) = leaves
+            .iter()
+            .find(|(l, _)| *l == block.leaves)
+            .expect("the block's leaves");
         assert_eq!(values.len(), 1 << block.r);
         sources.push((block.position as usize, values));
     }
     let mut heap: Vec<F192> = parallel::map_collect(size, |_| F192::ONE);
     // Chunks no longer than the shortest block: each in one block or none.
-    let chunk = sources.iter().map(|(_, v)| v.len()).min().unwrap_or(size).clamp(1, 1 << 12);
+    let chunk = sources
+        .iter()
+        .map(|(_, v)| v.len())
+        .min()
+        .unwrap_or(size)
+        .clamp(1, 1 << 12);
     parallel::chunks_mut(&mut heap, chunk, |j, part| {
         let first = j * chunk;
         if let Some((at, v)) = sources.iter().find(|(at, v)| (*at..*at + v.len()).contains(&first)) {
@@ -135,7 +155,12 @@ const LEAF_ROWS: usize = 1 << 10;
 /// `firsts[k]..firsts[k + 1]`, all in one dispatch: a chunk's fingerprints (a table's eight rows at a time, its padding
 /// rows' skipped), their inverses by Montgomery's trick, the ratios. Fails if a table's pulled fingerprint vanishes
 /// (its first such row).
-fn leaf_chunks(trace: &Trace, bus: &Bus, kinds: &[Leaves], rows: usize) -> Result<(Vec<Vec<F192>>, Vec<usize>), String> {
+fn leaf_chunks(
+    trace: &Trace,
+    bus: &Bus,
+    kinds: &[Leaves],
+    rows: usize,
+) -> Result<(Vec<Vec<F192>>, Vec<usize>), String> {
     assert!(trace.placed, "the rows at the verifier's positions");
     let heights = block_rows(trace, kinds);
     let mut firsts = vec![0];
@@ -144,8 +169,9 @@ fn leaf_chunks(trace: &Trace, bus: &Bus, kinds: &[Leaves], rows: usize) -> Resul
         firsts.push(firsts[firsts.len() - 1] + (1usize << r) / rows);
     }
     let prints = |list: &[Fingerprint]| -> Vec<Print<usize>> { list.iter().map(|f| Print::new(f, |c| c)).collect() };
-    let tables: Vec<(Vec<Print<usize>>, Vec<Print<usize>>)> =
-        (0..N_TABLES).map(|t| (prints(&bus.pull[t]), prints(&bus.push[t]))).collect();
+    let tables: Vec<(Vec<Print<usize>>, Vec<Print<usize>>)> = (0..N_TABLES)
+        .map(|t| (prints(&bus.pull[t]), prints(&bus.push[t])))
+        .collect();
     let n_bytecode = 1usize << trace.log_bytecode;
     let chunks: Vec<Result<Vec<F192>, usize>> = parallel::map_collect(firsts[kinds.len()], |task| {
         let k = firsts.partition_point(|&f| f <= task) - 1;
@@ -182,10 +208,18 @@ fn leaf_chunks(trace: &Trace, bus: &Bus, kinds: &[Leaves], rows: usize) -> Resul
             Leaves::Table(t) => {
                 let columns = &trace.tables[t];
                 let (r, count) = (trace.heights[t], trace.rows[t]);
-                active.iter_mut().enumerate().for_each(|(i, a)| *a = is_active((lo + i) as u64, count, r));
+                active
+                    .iter_mut()
+                    .enumerate()
+                    .for_each(|(i, a)| *a = is_active((lo + i) as u64, count, r));
                 let (pull, push) = &tables[t];
                 if rows >= 8 {
-                    for (j, ((d, n), a)) in den.chunks_exact_mut(8).zip(num.chunks_exact_mut(8)).zip(active.chunks_exact(8)).enumerate() {
+                    for (j, ((d, n), a)) in den
+                        .chunks_exact_mut(8)
+                        .zip(num.chunks_exact_mut(8))
+                        .zip(active.chunks_exact(8))
+                        .enumerate()
+                    {
                         if !a.iter().any(|&a| a) {
                             continue;
                         }
@@ -196,8 +230,12 @@ fn leaf_chunks(trace: &Trace, bus: &Bus, kinds: &[Leaves], rows: usize) -> Resul
                     }
                 } else {
                     for i in 0..rows {
-                        den[i] = bus.pull[t].iter().fold(F192::ONE, |acc, f| acc * f.at(|c| columns[c][lo + i]));
-                        num[i] = bus.push[t].iter().fold(F192::ONE, |acc, f| acc * f.at(|c| columns[c][lo + i]));
+                        den[i] = bus.pull[t]
+                            .iter()
+                            .fold(F192::ONE, |acc, f| acc * f.at(|c| columns[c][lo + i]));
+                        num[i] = bus.push[t]
+                            .iter()
+                            .fold(F192::ONE, |acc, f| acc * f.at(|c| columns[c][lo + i]));
                     }
                 }
                 for ((d, n), &a) in den.iter_mut().zip(num.iter_mut()).zip(&active) {
@@ -232,7 +270,9 @@ fn leaf_chunks(trace: &Trace, bus: &Bus, kinds: &[Leaves], rows: usize) -> Resul
             Ok(c) => out.push(c),
             Err(row) => {
                 let k = firsts.partition_point(|&f| f <= task) - 1;
-                let Leaves::Table(t) = kinds[k] else { unreachable!("only a table's leaves fail") };
+                let Leaves::Table(t) = kinds[k] else {
+                    unreachable!("only a table's leaves fail")
+                };
                 return Err(format!("table {t}: a pull fingerprint vanishes at row {row}"));
             }
         }
@@ -248,7 +288,9 @@ pub fn heap_of(trace: &Trace, bus: &Bus, layout: &HeapLayout) -> Result<Vec<F192
     let heights = block_rows(trace, &kinds);
     assert!(blocks.iter().zip(&heights).all(|(b, &r)| b.r == r));
     let size = 1usize << layout.h;
-    let rows = LEAF_ROWS.min(1 << heights.iter().copied().min().expect("a block")).min(size / 2);
+    let rows = LEAF_ROWS
+        .min(1 << heights.iter().copied().min().expect("a block"))
+        .min(size / 2);
     let (chunks, firsts) = leaf_chunks(trace, bus, &kinds, rows)?;
     // Each `rows`-aligned run of positions: its chunk of leaves, or none (an inner node's, or an unused block's).
     let mut chunk_at: Vec<Option<usize>> = vec![None; size / rows];

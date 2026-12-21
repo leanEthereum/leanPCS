@@ -14,14 +14,14 @@
 //! `cargo test --release -p leanvm_univariate --test flock_keccak -- --nocapture`;
 //! `cargo test --release -p leanvm_univariate --test flock_keccak -- --ignored --nocapture` (4,096 blocks).
 
+use flock::keccak::{self as block, K, K_LOG, LANES, WORDS};
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
-use leanvm_statement::flock_min::{self, Variant};
 use leanvm_statement::flock_min::WalkedCircuit;
+use leanvm_statement::flock_min::{self, Variant};
 use leanvm_statement::keccak_flock::{Keccak, KeccakWalked};
 use leanvm_statement::transcript::{Checks, FsShape, KeccakChannel, KeccakWriter, keccak_seed};
 use leanvm_univariate::prover::flock::{FlockWitness, prove};
-use flock::keccak::{self as block, K, K_LOG, LANES, WORDS};
 use primitives::field::F192;
 use primitives::multilinear::eq_table;
 
@@ -79,14 +79,13 @@ fn slices_of(z: &[u64], point: &[E]) -> Vec<F192> {
             s
         })
         .collect();
-    (0..64).map(|i| parts.iter().fold(F192::ZERO, |acc, p| acc + p[i])).collect()
+    (0..64)
+        .map(|i| parts.iter().fold(F192::ZERO, |acc, p| acc + p[i]))
+        .collect()
 }
 
 fn variant(skip: usize, fs: FsShape) -> Variant {
-    Variant {
-        skip,
-        fs,
-    }
+    Variant { skip, fs }
 }
 
 /// What [`run`] returns: the verdict, the proof's slices' point, its slices, its stream and its seconds.
@@ -146,8 +145,16 @@ fn check_end_to_end(witness: &FlockWitness, log_n: usize, label: &str, cases: &[
             b: Vec::new(),
             ..witness.clone()
         };
-        assert_eq!(run(&derived, v, log_n, seed).3, stream, "{label}: skip {skip} {fs:?}, a and b made from z");
-        assert_eq!(v.scalars_with(log_n, K_LOG - 6) * 24, stream.len(), "the stream's length");
+        assert_eq!(
+            run(&derived, v, log_n, seed).3,
+            stream,
+            "{label}: skip {skip} {fs:?}, a and b made from z"
+        );
+        assert_eq!(
+            v.scalars_with(log_n, K_LOG - 6) * 24,
+            stream.len(),
+            "the stream's length"
+        );
         let direct = slices_of(&witness.z, &point);
         let ours: Vec<F192> = slices.iter().map(|&s| from_e(s)).collect();
         assert_eq!(ours, direct, "{label}: the slices are the witness's");
@@ -155,8 +162,14 @@ fn check_end_to_end(witness: &FlockWitness, log_n: usize, label: &str, cases: &[
         let end = stream.len();
         let mut wrong = stream.clone();
         wrong[end - 24 * 64 + 24 * 17 + 23] ^= 1;
-        assert!(verify(&wrong, v, log_n, seed, &point).is_err(), "{label}: a wrong slice is rejected");
-        println!("{label}, skip {skip}, {fs:?}: {} stream bytes, accepted, slices true ({secs:.3} s)", stream.len());
+        assert!(
+            verify(&wrong, v, log_n, seed, &point).is_err(),
+            "{label}: a wrong slice is rejected"
+        );
+        println!(
+            "{label}, skip {skip}, {fs:?}: {} stream bytes, accepted, slices true ({secs:.3} s)",
+            stream.len()
+        );
     }
 }
 
@@ -179,7 +192,17 @@ fn flock_keccak_end_to_end() {
     let inputs: Vec<[u64; LANES]> = (0..121).map(|_| rng.state()).collect();
     let mut w = witness(&inputs);
     let log_n = K_LOG + 7;
-    check_end_to_end(&w, log_n, "128 blocks", &[(3, FsShape::Rec3), (6, FsShape::Rec3), (3, FsShape::Main), (6, FsShape::Main)]);
+    check_end_to_end(
+        &w,
+        log_n,
+        "128 blocks",
+        &[
+            (3, FsShape::Rec3),
+            (6, FsShape::Rec3),
+            (3, FsShape::Main),
+            (6, FsShape::Main),
+        ],
+    );
     // A flipped state bit (A_9 lane 13 bit 40 of block 77): rejected at both skips.
     flip_state_bit(&mut w, 77, 64 * block::a_word(9, 13) + 40);
     for skip in [3, 6] {

@@ -36,8 +36,8 @@ pub trait Channel<S: Scalar> {
 
     fn sample(&mut self) -> S;
 
-    /// A challenge of [`NARROW_BITS`] bits (π1-rec2's batching sumcheck, `docs/leanvm/rec/SPEC-REC.md` §12): the
-    /// hash's low 160 bits instead of 192, so that its 24 calldata bytes start with four zeros.
+    /// A narrow challenge ([`narrow`]: the batching sumcheck of π1-rec3 and π1-rec4, `docs/leanvm/rec/SPEC-REC.md`
+    /// §12): the hash's low 160 bits instead of 192, so that its 24 calldata bytes start with four zeros.
     fn sample_narrow(&mut self) -> S {
         unimplemented!("this channel draws no narrow challenges")
     }
@@ -57,17 +57,11 @@ pub trait Channel<S: Scalar> {
         unimplemented!("this channel reads no packed integers")
     }
 
-    /// A narrow element ([`NARROW_BITS`] bits, `c2 < 2^32`) as its low 20 bytes, big-endian (`c2`'s low four bytes,
+    /// A narrow element (160 bits, `c2 < 2^32`) as its low 20 bytes, big-endian (`c2`'s low four bytes,
     /// `c1`, `c0`): another proof's [`Channel::sample_narrow`] challenge carried as public data without its four zero
     /// bytes (`docs/leanvm/rec/SPEC-REC.md` §2.4.6). Absorbed like every byte of the stream.
     fn next_narrow(&mut self) -> Result<S, VerifierError> {
         unimplemented!("this channel reads no narrow elements")
-    }
-
-    /// The next payload of the transaction's frame of PCS claims that the verifier reads (not the stream's: the seed
-    /// hashes it after the public input), as its [`PAYLOAD_WORDS`] big-endian 64-bit words ([`payload_words`]).
-    fn next_frame(&mut self) -> Result<[S; PAYLOAD_WORDS], VerifierError> {
-        unimplemented!("this channel reads no frame words")
     }
 
     /// `count` challenges (at most [`WIDE_MAX`]) from one Keccak-256 of the state and the bytes since the last
@@ -160,7 +154,7 @@ pub enum FsShape {
     Main = 0,
     /// `π1-rec3`'s (SPEC-REC.md §1.4, §12, univariate `SPEC.md` §14.1): in each of the two runs, the first challenge
     /// `c` is drawn and the others are `c², c⁴, …`, each the square of the one before (no hash); the batching
-    /// sumcheck's challenges are of [`NARROW_BITS`] bits ([`Channel::sample_narrow`]: the claims' point, which the
+    /// sumcheck's challenges are narrow ([`Channel::sample_narrow`]: the claims' point, which the
     /// recursion carries, has four zero bytes a coordinate) and take two variables a round ([`sumcheck_pairs_drawn`]):
     /// one narrow challenge `z_j` a pair, the point's two coordinates [`pair_point`]`(z_j)`, so 14 challenges for 27
     /// coordinates.
@@ -174,11 +168,9 @@ pub enum FsShape {
     Rec4 = 4,
 }
 
-/// The bits of a narrow challenge: its top limb's low 32 (`c2 < 2^32`). Soundness: a sumcheck round of degree 2 errs
-/// with probability `2/2^160`; the paired batch, 27 rounds over `C1`'s and `C2`'s lists (`2^24.3`), at `2^-130`.
-pub const NARROW_BITS: usize = 160;
-
-/// The narrow challenge of a hash's challenge: its limb 2 cut to 32 bits.
+/// The narrow challenge of a hash's challenge: its limb 2 cut to 32 bits, 160 bits in all. Soundness: a sumcheck round
+/// of degree 2 errs with probability `2/2^160`; the paired batch, 27 rounds over `C1`'s and `C2`'s lists (`2^24.3`),
+/// at `2^-130`.
 pub fn narrow(x: E) -> E {
     E::new(x.c0, x.c1, x.c2 & 0xFFFF_FFFF)
 }
@@ -195,7 +187,7 @@ impl FsShape {
     }
 
     /// The batching sumcheck takes two variables a round with narrow challenges ([`sumcheck_pairs_drawn`],
-    /// [`NARROW_BITS`]); on the main line, one variable a round with whole challenges.
+    /// [`narrow`]); on the main line, one variable a round with whole challenges.
     pub fn paired_batch(self) -> bool {
         self != FsShape::Main
     }
@@ -287,7 +279,11 @@ pub fn pair_point<S: Scalar>(z: S) -> [S; 2] {
 /// A pair's round polynomial `G` of degree `4 · degree` (`degree` the summand's in each variable): the transcript holds
 /// its monomial coefficients but `c_3`, which the claim gives. Over `V_2 = GF(4)` the power sum `Σ_x x^e` is 1 when
 /// `e > 0` and `3 | e`, else 0, so `Σ_(x ∈ V_2) G(x) = Σ_(e > 0, 3 | e) c_e`.
-fn pair_round_poly<S: Scalar>(transcript: &mut impl Channel<S>, degree: usize, claim: S) -> Result<Vec<S>, VerifierError> {
+fn pair_round_poly<S: Scalar>(
+    transcript: &mut impl Channel<S>,
+    degree: usize,
+    claim: S,
+) -> Result<Vec<S>, VerifierError> {
     let top = 4 * degree;
     assert!(top >= 3, "a pair's polynomial reaches x^3");
     let low = transcript.next_scalars(3)?;
@@ -301,22 +297,13 @@ fn pair_round_poly<S: Scalar>(transcript: &mut impl Channel<S>, degree: usize, c
     Ok([low, vec![c3], high].concat())
 }
 
-/// π1-pairs' batching sumcheck (`docs/leanvm/univariate/SPEC.md` §14.1): `vars` variables of a summand of degree `degree`
+/// The paired batching sumcheck (`docs/leanvm/univariate/SPEC.md` §14.1): `vars` variables of a summand of degree `degree`
 /// in each, two at a time, low variables first. Pair `j`'s round polynomial is
 /// `G_j(X) = Σ_rest f(r_(<2j), y_0(X), y_1(X), rest)`, so that `Σ_(x ∈ V_2) G_j(x)` is the sum over the pair's four
 /// corners; one challenge `z_j` a pair, the point's coordinates `(y_0(z_j), y_1(z_j))` ([`pair_point`]). With `vars`
-/// odd, the last variable is an ordinary round ([`sumcheck`]'s). Returns the point and the last claim.
-pub fn sumcheck_pairs<S: Scalar>(
-    transcript: &mut impl Channel<S>,
-    claim: S,
-    degree: usize,
-    vars: usize,
-) -> Result<(Vec<S>, S), VerifierError> {
-    sumcheck_pairs_drawn(transcript, claim, degree, vars, false).map(|(point, _, end)| (point, end))
-}
-
-/// [`sumcheck_pairs`], its challenges narrow ([`Channel::sample_narrow`]) when `narrow` (π1-rec3, `FsShape::Rec3`):
-/// returns the point, the challenges (a pair's `z_j`, then the last plain round's), and the last claim.
+/// odd, the last variable is an ordinary round ([`sumcheck`]'s). Its challenges are narrow
+/// ([`Channel::sample_narrow`]) when `narrow` (π1-rec3, π1-rec4). Returns the point, the challenges (a pair's `z_j`,
+/// then the last plain round's), and the last claim.
 pub fn sumcheck_pairs_drawn<S: Scalar>(
     transcript: &mut impl Channel<S>,
     mut claim: S,
@@ -369,15 +356,26 @@ pub fn root_halves(root: &[u8; ROOT_BYTES]) -> [E; 2] {
     [E::new(word(8), word(0), 0), E::new(word(32), word(24), word(16))]
 }
 
-/// A frame payload's words ([`Channel::next_frame`]): its big-endian 64-bit words, each an element's low limb.
-pub fn payload_words(payload: &[u8; PAYLOAD_BYTES]) -> [E; PAYLOAD_WORDS] {
-    std::array::from_fn(|k| E::new(u64::from_be_bytes(payload[8 * k..8 * k + 8].try_into().expect("8 bytes")), 0, 0))
+/// `bytes` as `N` big-endian 64-bit words, each an element's low limb.
+fn be_words<const N: usize>(bytes: &[u8]) -> [E; N] {
+    std::array::from_fn(|k| {
+        E::new(
+            u64::from_be_bytes(bytes[8 * k..8 * k + 8].try_into().expect("8 bytes")),
+            0,
+            0,
+        )
+    })
 }
 
-/// A 32-byte word as the statement reads it: four big-endian 64-bit words, each an element's low limb (the public
-/// input's words, low first; a frame word, [`Channel::next_frame`]).
+/// A frame payload's words: its big-endian 64-bit words, each an element's low limb.
+pub fn payload_words(payload: &[u8; PAYLOAD_BYTES]) -> [E; PAYLOAD_WORDS] {
+    be_words(payload)
+}
+
+/// A 32-byte word as the statement reads it (the public input's words, low first): four big-endian 64-bit words, each
+/// an element's low limb.
 pub fn statement_words(word: &[u8; 32]) -> [E; 4] {
-    std::array::from_fn(|k| E::new(u64::from_be_bytes(word[8 * k..8 * k + 8].try_into().expect("8 bytes")), 0, 0))
+    be_words(word)
 }
 
 /// The challenge a Keccak state gives: its low 192 bits, limb 0 lowest.
@@ -427,7 +425,10 @@ impl Checks {
 pub fn wide_draw(input: &[u8], count: usize) -> ([u8; 32], Vec<E>) {
     assert!((1..=WIDE_MAX).contains(&count), "one to five challenges a wide draw");
     let out = keccak256_rate(input);
-    (out[..32].try_into().expect("32 bytes"), (0..count).map(|k| challenge_at(&out, k)).collect())
+    (
+        out[..32].try_into().expect("32 bytes"),
+        (0..count).map(|k| challenge_at(&out, k)).collect(),
+    )
 }
 
 /// The contract's chain, verifier side: the stream as calldata bytes.
@@ -656,7 +657,11 @@ mod tests {
     }
 
     use crate::field::ONE;
-    use crate::multilinear::multilinear_eval;
+
+    /// A table's multilinear extension at `point`, low variable first.
+    fn multilinear_eval(table: &[E], point: &[E]) -> E {
+        point.iter().fold(table.to_vec(), |t, &r| fold(&t, r))[0]
+    }
 
     fn element(seed: &mut u64) -> E {
         let mut next = || {
@@ -704,10 +709,12 @@ mod tests {
     /// `Σ_i Π_t tables[t][i]` with each table's low variables bound by `bind`.
     fn sum_bound(tables: &[Vec<E>], bind: impl Fn(&[E]) -> Vec<E>) -> E {
         let bound: Vec<Vec<E>> = tables.iter().map(|t| bind(t)).collect();
-        (0..bound[0].len()).map(|i| bound.iter().fold(ONE, |acc, t| acc * t[i])).fold(ZERO, |a, b| a + b)
+        (0..bound[0].len())
+            .map(|i| bound.iter().fold(ONE, |acc, t| acc * t[i]))
+            .fold(ZERO, |a, b| a + b)
     }
 
-    /// The honest prover of `Σ_i Π_t tables[t][i]` in [`sumcheck_pairs`]' rounds (`degree` = the tables' count): each
+    /// The honest prover of `Σ_i Π_t tables[t][i]` in [`sumcheck_pairs_drawn`]'s rounds (`degree` = the tables' count): each
     /// pair's `G` from its values at `4 · degree + 1` points, interpolated, sent but `c_3`; a last single variable as
     /// [`sumcheck`] reads it (`c_0`, then `c_2 …`). Returns the point.
     fn prove_pairs(writer: &mut KeccakWriter, mut tables: Vec<Vec<E>>) -> Vec<E> {
@@ -769,19 +776,23 @@ mod tests {
     fn pairs_are_complete_and_sound() {
         for (degree, vars) in [(2, 10), (2, 11), (3, 7), (1, 6), (2, 1)] {
             let mut seed = 0x9a12_5eed ^ (degree * 100 + vars) as u64;
-            let tables: Vec<Vec<E>> =
-                (0..degree).map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect()).collect();
+            let tables: Vec<Vec<E>> = (0..degree)
+                .map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect())
+                .collect();
             let claim = sum_bound(&tables, |t| t.to_vec());
             let bytes = keccak_seed(b"sumcheck pairs 1", &[degree as u8; 32], &[vars as u8; 32]);
             let mut writer = KeccakWriter::new(bytes);
             let point = prove_pairs(&mut writer, tables.clone());
-            assert_eq!(writer.stream.len(), 24 * ((vars / 2) * 4 * degree + (vars % 2) * degree));
-            let product_at = |r: &[E]| tables.iter().fold(ONE, |acc, t| acc * multilinear_eval(t, r).unwrap());
+            assert_eq!(
+                writer.stream.len(),
+                24 * ((vars / 2) * 4 * degree + (vars % 2) * degree)
+            );
+            let product_at = |r: &[E]| tables.iter().fold(ONE, |acc, t| acc * multilinear_eval(t, r));
             let run = |stream: &[u8], claim: E| {
                 let mut channel = KeccakChannel::new(bytes, stream, Checks::Enforce);
-                let out = sumcheck_pairs(&mut channel, claim, degree, vars).unwrap();
+                let (point, _, last) = sumcheck_pairs_drawn(&mut channel, claim, degree, vars, false).unwrap();
                 channel.finish().unwrap();
-                out
+                (point, last)
             };
             let (r, last) = run(&writer.stream, claim);
             assert_eq!(r, point, "degree {degree}, {vars} variables");
@@ -792,7 +803,11 @@ mod tests {
                 let mut stream = writer.stream.clone();
                 stream[24 * k + 23] ^= 1;
                 let (r, last) = run(&stream, claim);
-                assert_ne!(last, product_at(&r), "degree {degree}, {vars} variables: scalar {k} flipped");
+                assert_ne!(
+                    last,
+                    product_at(&r),
+                    "degree {degree}, {vars} variables: scalar {k} flipped"
+                );
             }
         }
     }
@@ -809,7 +824,8 @@ mod tests {
                 let mut recorder = Recorder::new();
                 let claim = recorder.next_scalar().unwrap();
                 let (point, last) = if paired {
-                    sumcheck_pairs(&mut recorder, claim, 2, 27).unwrap()
+                    let (point, _, last) = sumcheck_pairs_drawn(&mut recorder, claim, 2, 27, false).unwrap();
+                    (point, last)
                 } else {
                     sumcheck(&mut recorder, claim, 3, &[None; 27]).unwrap()
                 };

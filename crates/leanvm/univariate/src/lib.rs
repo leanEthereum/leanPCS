@@ -14,6 +14,8 @@ pub mod prover;
 pub mod stacks;
 pub mod verifier;
 
-pub use leanvm_statement::transcript::FsShape;
 pub use leanvm_statement::flock_min::Variant;
-pub use verifier::{Combination, KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, Opening, Reduced, Shape, reduce, reduce_combined};
+pub use leanvm_statement::transcript::FsShape;
+pub use verifier::{
+    Combination, KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, Opening, Reduced, Shape, reduce, reduce_combined,
+};

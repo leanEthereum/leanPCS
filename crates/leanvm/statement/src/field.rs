@@ -1,7 +1,7 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/field.rs:
-// unchanged but for this header, `E::frobenius` made public, `Scaled` (a speed-up the port does not use) kept for its
-// test only, and the carry-less product primitives' `gf2_64::mul_wide` (one PMULL or PCLMULQDQ where the build has
-// it), the integer version kept as the test's reference. MIT OR Apache-2.0; see AGENTS.md.
+// unchanged but for this header, `E::frobenius` made public, without what nothing here uses (`K::to_bytes`, `E::sum`,
+// `E::masked`, `powers`, `Scaled`), and the carry-less product primitives' `gf2_64::mul_wide` (one PMULL or PCLMULQDQ
+// where the build has it), the integer version kept as the test's reference. MIT OR Apache-2.0; see AGENTS.md.
 //! Field arithmetic: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)` and `E = K[y]/(y^3 + y + 1)`, on plain integers.
 
 use std::ops::{Add, AddAssign, Mul, MulAssign};
@@ -69,11 +69,6 @@ fn base_mul(left: u64, right: u64) -> u64 {
 pub struct K(pub u64);
 
 impl K {
-    /// Its transport image: one 64-bit little-endian word.
-    pub fn to_bytes(self) -> [u8; 8] {
-        self.0.to_le_bytes()
-    }
-
     pub fn square(self) -> Self {
         Self(reduce(spread(self.0)))
     }
@@ -129,15 +124,6 @@ pub const GEN: E = E::new(2, 0, 0);
 impl E {
     pub const fn new(c0: u64, c1: u64, c2: u64) -> Self {
         Self { c0, c1, c2 }
-    }
-
-    pub fn sum(values: impl IntoIterator<Item = E>) -> E {
-        values.into_iter().fold(ZERO, |acc, value| acc + value)
-    }
-
-    /// Each limb ANDed with `mask`: itself under all ones, zero under zero.
-    pub fn masked(self, mask: u64) -> Self {
-        Self::new(self.c0 & mask, self.c1 & mask, self.c2 & mask)
     }
 
     pub fn is_zero(self) -> bool {
@@ -237,69 +223,6 @@ impl MulAssign for E {
     }
 }
 
-/// How many bits of the other operand one [`Scaled`] lookup consumes.
-#[cfg(test)]
-const WINDOW: usize = 6;
-#[cfg(test)]
-const WINDOWS_PER_LIMB: usize = 64usize.div_ceil(WINDOW);
-
-/// Multiplication by one fixed `r`, which is F2-linear: `r * x^(WINDOW j) * y^t * n` tabulated for every window value
-/// `n`, so a product is the sum of one entry per window of the other operand, with nothing left to reduce. It pays
-/// where `r` multiplies many values.
-///
-/// One flat run of tables, indexed through bounds checks the compiler cannot discharge: they keep the lookups, and loops
-/// of products, from being vectorized into AVX-512 gathers, which lose to the scalar loads.
-#[cfg(test)]
-pub struct Scaled(Vec<E>);
-
-#[cfg(test)]
-impl Scaled {
-    pub fn new(r: E) -> Self {
-        // r * x^k * y^t, k ascending: each step multiplies every limb by x.
-        let times_x = |value: u64| value << 1 ^ (0u64.wrapping_sub(value >> 63) & 0x1B);
-        let mut tables = vec![ZERO; (3 * WINDOWS_PER_LIMB) << WINDOW];
-        let mut monomial = r;
-        for limb_tables in tables.as_chunks_mut::<{ WINDOWS_PER_LIMB << WINDOW }>().0 {
-            let mut power = monomial;
-            for table in limb_tables.as_chunks_mut::<{ 1 << WINDOW }>().0 {
-                for bit in 0..WINDOW {
-                    for low in 0..1 << bit {
-                        table[1 << bit | low] = table[low] + power;
-                    }
-                    power = E::new(times_x(power.c0), times_x(power.c1), times_x(power.c2));
-                }
-            }
-            // times y, with y^3 = y + 1.
-            monomial = E::new(monomial.c2, monomial.c0 ^ monomial.c2, monomial.c1);
-        }
-        Self(tables)
-    }
-
-    #[inline]
-    pub fn mul(&self, a: E) -> E {
-        let mut product = ZERO;
-        let mut table = 0;
-        for limb in [a.c0, a.c1, a.c2] {
-            for window in 0..WINDOWS_PER_LIMB {
-                product += self.0[(table << WINDOW) | ((limb >> (WINDOW * window)) as usize % (1 << WINDOW))];
-                table += 1;
-            }
-        }
-        product
-    }
-}
-
-/// `[1, base, base^2, ...]`, `count` terms.
-pub fn powers(base: E, count: usize) -> Vec<E> {
-    let mut out = Vec::with_capacity(count);
-    let mut power = ONE;
-    for _ in 0..count {
-        out.push(power);
-        power *= base;
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -365,7 +288,10 @@ mod tests {
             state ^= state << 17;
             state
         };
-        let operands: Vec<u64> = CORNERS.into_iter().chain(std::iter::repeat_with(&mut next).take(200)).collect();
+        let operands: Vec<u64> = CORNERS
+            .into_iter()
+            .chain(std::iter::repeat_with(&mut next).take(200))
+            .collect();
         for &a in &operands {
             for &b in &operands {
                 assert_eq!(clmul(a, b), clmul_soft(a, b));
@@ -414,12 +340,6 @@ mod tests {
         }
         let y = E::new(0, 1, 0);
         assert_eq!(y * y * y, y + ONE);
-        for (a, b, _, _) in E_VECTORS {
-            let scaled = Scaled::new(e(a));
-            for value in [e(b), y, ONE, ZERO, E::new(u64::MAX, u64::MAX, u64::MAX)] {
-                assert_eq!(scaled.mul(value), e(a) * value);
-            }
-        }
         assert_eq!(ZERO.inv(), ZERO);
     }
 }

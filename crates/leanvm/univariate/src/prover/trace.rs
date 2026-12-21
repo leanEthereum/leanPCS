@@ -7,9 +7,9 @@
 
 use std::path::Path;
 
+use flock::keccak::{self as block, LANES};
 use leanvm_statement::N_TABLES;
 use leanvm_statement::layout::{OP_SHA3, SHA3_END_BIT, tables};
-use flock::keccak::{self as block, LANES};
 use primitives::field::F64;
 
 use super::flock::FlockWitness;
@@ -65,7 +65,9 @@ impl Trace {
     pub fn load(dir: &Path) -> std::io::Result<Self> {
         let meta = std::fs::read_to_string(dir.join("meta.txt"))?;
         if !meta.lines().any(|l| l.starts_with("vm keccak")) {
-            return Err(std::io::Error::other("not a Keccak VM trace (dump it with src/prover/dump_keccak)"));
+            return Err(std::io::Error::other(
+                "not a Keccak VM trace (dump it with src/prover/dump_keccak)",
+            ));
         }
         let meta = meta.as_str();
         let field = |name: &str| -> Vec<u64> {
@@ -73,7 +75,10 @@ impl Trace {
                 .lines()
                 .find(|l| l.split_whitespace().next() == Some(name))
                 .unwrap_or_else(|| panic!("meta.txt has no {name}"));
-            line.split_whitespace().skip(1).map(|x| x.parse().expect("a number")).collect()
+            line.split_whitespace()
+                .skip(1)
+                .map(|x| x.parse().expect("a number"))
+                .collect()
         };
         let log_memory = field("log_mem")[0] as usize;
         let log_bytecode = field("log_bytecode")[0] as usize;
@@ -85,7 +90,13 @@ impl Trace {
         let lengths: Vec<usize> = meta
             .lines()
             .filter(|l| l.starts_with("column "))
-            .map(|l| l.split_whitespace().nth(2).expect("a length").parse().expect("a number"))
+            .map(|l| {
+                l.split_whitespace()
+                    .nth(2)
+                    .expect("a length")
+                    .parse()
+                    .expect("a number")
+            })
             .collect();
         let all = std::fs::read(dir.join("columns.bin"))?;
         let total: usize = lengths.iter().sum();
@@ -99,7 +110,11 @@ impl Trace {
         drop(all);
         let layout = tables();
         let widths: Vec<usize> = layout.iter().map(|t| t.width()).collect();
-        assert_eq!(columns.len(), 5 + widths.iter().sum::<usize>(), "leanVM 9d50c92a3's columns are the port's");
+        assert_eq!(
+            columns.len(),
+            5 + widths.iter().sum::<usize>(),
+            "leanVM 9d50c92a3's columns are the port's"
+        );
         let mut rest = columns.split_off(5);
         let bytecode_final = columns.pop().expect("the bytecode's final counts");
         let memory: [Vec<F64>; 4] = columns.try_into().expect("the memory's four columns");
@@ -203,7 +218,12 @@ impl Trace {
             let to = placement(self.rows[t], self.heights[t]);
             let rows = self.rows[t] as usize;
             let counters: Vec<usize> = table.count_columns().collect();
-            let moved: Vec<(usize, usize)> = to.iter().enumerate().filter(|(i, p)| i != *p).map(|(i, &p)| (i, p)).collect();
+            let moved: Vec<(usize, usize)> = to
+                .iter()
+                .enumerate()
+                .filter(|(i, p)| i != *p)
+                .map(|(i, &p)| (i, p))
+                .collect();
             // One column a task (`for_each_mut` takes 64 items a task at least).
             parallel::chunks_mut(&mut self.tables[t], 1, |c, column| {
                 let column = &mut column[0];
@@ -232,7 +252,12 @@ impl Trace {
     /// then cell 1's (the verifier's lines put word `k` and `k + 2` at limb `k` of cells 0 and 1).
     pub fn public_input(&self) -> [u8; 32] {
         let mut out = [0u8; 32];
-        let words = [self.public[0][0], self.public[0][1], self.public[1][0], self.public[1][1]];
+        let words = [
+            self.public[0][0],
+            self.public[0][1],
+            self.public[1][0],
+            self.public[1][1],
+        ];
         for (k, w) in words.iter().enumerate() {
             out[8 * k..8 * k + 8].copy_from_slice(&w.to_be_bytes());
         }
