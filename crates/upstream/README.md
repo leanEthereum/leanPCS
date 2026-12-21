@@ -16,10 +16,17 @@ upstream is listed below.
 | `fiat_shamir_prover` | `prover/fiat_shamir_prover` | the provers' leanPCS transcript |
 | `verifier` | `verifier` | leanPCS's field, transcript and errors (as `leanvm_verifier` in this repository's crates) |
 | `allocator` | `allocator` | jemalloc's configuration |
-| `bench_harness`, `isa` | `bench_harness`, `isa` | the benches' and tests' harness (`isa`: its dependency) |
+| `bench_harness` | `bench_harness` | the benches' and tests' harness: peak memory, the trace tree |
 
 ## Changes against upstream
 
+- **Removed: what this repository does not reach** (2026-12-21):
+  - the crate `isa`: its `pretty_f64`, which `bench_harness`'s trace tree prints its percentages with, is now private
+    to `bench_harness/src/trace.rs`;
+  - the benches of `keccak256`, `lean_pcs_prover` and `pcs`, and the dev-dependencies only they used (`pcs` keeps
+    `allocator` for `mobile-benchmark`'s `examples/ntt_bench.rs`);
+  - `bench_harness`'s timing (`Plan`, `Timing`, `env_usize`, `bencher_json`): `peak_rss_bytes` and the trace tree
+    are left.
 - `formal/`: the three Lean files of leanVM's `formal/` that tests read (`Spec/Prover/Run.lean`,
   `Spec/Schemes/LeanPcsVerifier.lean`, `Spec/Verifier/Parameters.lean`), copied unchanged but for leanPCS's tables
   below; the three paths to them (`fiat_shamir_prover`'s `src/lib.rs`, `lean_pcs_verifier`'s and `verifier`'s

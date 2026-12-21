@@ -630,7 +630,6 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 name = "bench_harness"
 version = "0.1.0"
 dependencies = [
- "isa",
  "libc",
  "tracing-forest",
  "tracing-subscriber 0.3.23",
@@ -1607,13 +1606,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "isa"
-version = "0.1.0"
-dependencies = [
- "verifier",
-]
-
-[[package]]
 name = "itertools"
 version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1740,8 +1732,6 @@ dependencies = [
 name = "keccak256"
 version = "0.1.0"
 dependencies = [
- "bench_harness",
- "parallel",
  "sha3",
  "verifier",
 ]
@@ -1771,10 +1761,7 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 name = "lean_pcs_prover"
 version = "0.1.0"
 dependencies = [
- "allocator",
- "bench_harness",
  "fiat_shamir_prover",
- "isa",
  "lean_pcs_verifier",
  "pcs",
  "primitives",
@@ -2104,9 +2091,7 @@ name = "pcs"
 version = "0.1.0"
 dependencies = [
  "allocator",
- "bench_harness",
  "fiat_shamir_prover",
- "isa",
  "parallel",
  "primitives",
  "rand 0.9.5",
