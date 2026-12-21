@@ -1733,7 +1733,6 @@ name = "keccak256"
 version = "0.1.0"
 dependencies = [
  "sha3",
- "verifier",
 ]
 
 [[package]]
