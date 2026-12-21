@@ -38,33 +38,44 @@ noncomputable section
 
 /-! ### The state only grows -/
 
+section GenericGrow
+
+variable {S : Type} [DecidableEq S] [Fintype S] [SampleableType S]
+
+/-- **`π`'s step only conses edges**, at any state type (so that the proof never meets `KeccakState`). -/
+theorem permWith_grow (V E : PermutationEdges S) (q : (permutationOracleSpec S).Domain) :
+    ∀ z ∈ support ((MerkleHide.permWith V q).run E), E <:+ z.2 := by
+  intro z hz
+  rcases q with x | y
+  · simp only [MerkleHide.permWith, StateT.run_mk] at hz
+    split at hz
+    · simp only [support_pure, Set.mem_singleton_iff] at hz
+      subst hz
+      exact List.suffix_refl _
+    · simp only [support_map, Set.mem_image] at hz
+      obtain ⟨y, -, rfl⟩ := hz
+      exact List.suffix_cons _ _
+  · simp only [MerkleHide.permWith, StateT.run_mk] at hz
+    split at hz
+    · simp only [support_pure, Set.mem_singleton_iff] at hz
+      subst hz
+      exact List.suffix_refl _
+    · simp only [support_map, Set.mem_image] at hz
+      obtain ⟨x, -, rfl⟩ := hz
+      exact List.suffix_cons _ _
+
+end GenericGrow
+
 theorem progOracle_grow (t : RandomPermutationOracles.Domain) (s : SimState) :
     ∀ z ∈ support ((progOracle t).run s), s.1 <:+ z.2.1 ∧ z.2.2 = s.2 := by
   intro z hz
-  rcases t with n | (x | y)
+  rcases t with n | q
   · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact ⟨List.suffix_refl _, rfl⟩
   · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
     obtain ⟨p, hp, rfl⟩ := hz
-    simp only [MerkleHide.permWith, StateT.run_mk] at hp
-    split at hp
-    · simp only [support_pure, Set.mem_singleton_iff] at hp
-      subst hp
-      exact ⟨List.suffix_refl _, rfl⟩
-    · simp only [support_map, Set.mem_image] at hp
-      obtain ⟨y, -, rfl⟩ := hp
-      exact ⟨List.suffix_cons _ _, rfl⟩
-  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-    obtain ⟨p, hp, rfl⟩ := hz
-    simp only [MerkleHide.permWith, StateT.run_mk] at hp
-    split at hp
-    · simp only [support_pure, Set.mem_singleton_iff] at hp
-      subst hp
-      exact ⟨List.suffix_refl _, rfl⟩
-    · simp only [support_map, Set.mem_image] at hp
-      obtain ⟨x, -, rfl⟩ := hp
-      exact ⟨List.suffix_cons _ _, rfl⟩
+    exact ⟨permWith_grow s.2 s.1 q p hp, rfl⟩
 
 /-- **A model computation run in the simulator's model only adds edges** of its own, the programmed ones kept. -/
 theorem liftSim_grow {α : Type} (oa : OracleComp RandomPermutationOracles α) :
@@ -160,11 +171,19 @@ theorem run_pair_fst {γ : Type} (t : Array K) (Y : OracleComp RandomPermutation
 /-- A computation's mass on `False`. -/
 theorem pr_false_le {α : Type} (mx : ProbComp α) (c : ℝ≥0∞) : Pr{let _x ← mx}[False] ≤ c := by simp
 
+set_option linter.constructorNameAsVariable false in
 /-- **`T`'s opening only grows the state.** -/
 theorem tOpenRun_grow (th : TH) (cT : Commitment) (clT : Claim) (s : SimState) :
     ∀ z ∈ support ((tOpenRun th cT clT).run s), (s.1 ++ s.2).length ≤ (z.2.1 ++ z.2.2).length :=
-  run_two_grow (fakeTable tLayout clT th.2.2 cT.ood) (fun table ↦ proveClaimWith queryPermutation nonceFuel
-    ⟨height tLayout.n, stackWordFast tLayout.n logInvRate table, th.2.1.toArray⟩ table cT clT) s
+  fun z hz ↦ by
+    obtain ⟨X, f, hXf⟩ : ∃ (X : OracleComp RandomPermutationOracles (Array K))
+        (f : Array K → OracleComp RandomPermutationOracles (Option Compile.Proof)),
+        tOpenRun th cT clT = (liftSim X >>= fun a ↦ liftSim (f a) >>= fun b ↦
+          (pure (a, b) : StateT SimState ProbComp (Array K × Option Compile.Proof))) :=
+      ⟨fakeTable tLayout clT th.2.2 cT.ood, fun table ↦ proveClaimWith queryPermutation nonceFuel
+        ⟨height tLayout.n, stackWordFast tLayout.n logInvRate table, th.2.1.toArray⟩ table cT clT, rfl⟩
+    rw [hXf] at hz
+    exact run_two_grow X f s z hz
 
 /-! ### The edges before the fake table -/
 

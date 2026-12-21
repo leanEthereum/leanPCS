@@ -91,34 +91,30 @@ theorem exists_not_mem_of_length_lt [Fintype S] {l : List S} (hl : l.length < Fi
 
 end Lookup
 
-set_option linter.constructorNameAsVariable false in
-/-- **A call of the simulator's oracle keeps the recorded forward answers**, the state having fewer than
-`|KeccakState|` edges. -/
-theorem progOracle_keeps (t : RandomPermutationOracles.Domain) (s : SimState)
-    (hs : s.1.length + s.2.length < Fintype.card KeccakState) :
-    ∀ z ∈ support ((progOracle t).run s), Keeps s z.2 := by
+section Generic
+
+variable {S : Type} [DecidableEq S] [Fintype S] [SampleableType S]
+
+/-- **`π`'s step keeps the recorded forward answers**, at any state type (so that the proof never meets
+`KeccakState`). -/
+theorem permWith_keeps (V E : PermutationEdges S) (hs : E.length + V.length < Fintype.card S)
+    (q : (permutationOracleSpec S).Domain) :
+    ∀ z ∈ support ((MerkleHide.permWith V q).run E),
+      ∀ x y, forwardLookup (E ++ V) x = some y → forwardLookup (z.2 ++ V) x = some y := by
   intro z hz
-  rcases t with n | (x | y)
-  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-    obtain ⟨u, -, rfl⟩ := hz
-    exact Keeps.refl s
-  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-    obtain ⟨p, hp, rfl⟩ := hz
-    rcases hfl : forwardLookup (s.1 ++ s.2) x with _ | y
-    · simp only [MerkleHide.permWith, StateT.run_mk, hfl, support_map, Set.mem_image] at hp
-      obtain ⟨y, -, rfl⟩ := hp
+  rcases q with x | y
+  · rcases hfl : forwardLookup (E ++ V) x with _ | y
+    · simp only [MerkleHide.permWith, StateT.run_mk, hfl, support_map, Set.mem_image] at hz
+      obtain ⟨y, -, rfl⟩ := hz
       intro x' y' h
-      show forwardLookup ((x, y) :: (s.1 ++ s.2)) x' = some y'
       exact forwardLookup_cons_of_none hfl y h
-    · simp only [MerkleHide.permWith, StateT.run_mk, hfl, support_pure, Set.mem_singleton_iff] at hp
-      subst hp
-      exact Keeps.refl s
-  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
-    obtain ⟨p, hp, rfl⟩ := hz
-    rcases hil : inverseLookup (s.1 ++ s.2) y with _ | x
-    · simp only [MerkleHide.permWith, StateT.run_mk, hil, support_map, Set.mem_image] at hp
-      obtain ⟨x, hx, rfl⟩ := hp
-      have hl : ((s.1 ++ s.2).map Prod.fst).length < Fintype.card KeccakState := by
+    · simp only [MerkleHide.permWith, StateT.run_mk, hfl, support_pure, Set.mem_singleton_iff] at hz
+      subst hz
+      exact fun _ _ h ↦ h
+  · rcases hil : inverseLookup (E ++ V) y with _ | x
+    · simp only [MerkleHide.permWith, StateT.run_mk, hil, support_map, Set.mem_image] at hz
+      obtain ⟨x, hx, rfl⟩ := hz
+      have hl : ((E ++ V).map Prod.fst).length < Fintype.card S := by
         rw [List.length_map, List.length_append]
         exact hs
       have hex := exists_not_mem_of_length_lt hl
@@ -126,11 +122,26 @@ theorem progOracle_keeps (t : RandomPermutationOracles.Domain) (s : SimState)
       rw [dif_pos hex, support_map] at hx
       obtain ⟨⟨x₀, hx'⟩, -, rfl⟩ := hx
       intro x' y' h
-      show forwardLookup ((x₀, y) :: (s.1 ++ s.2)) x' = some y'
       exact forwardLookup_cons_of_none (forwardLookup_eq_none hx') y h
-    · simp only [MerkleHide.permWith, StateT.run_mk, hil, support_pure, Set.mem_singleton_iff] at hp
-      subst hp
-      exact Keeps.refl s
+    · simp only [MerkleHide.permWith, StateT.run_mk, hil, support_pure, Set.mem_singleton_iff] at hz
+      subst hz
+      exact fun _ _ h ↦ h
+
+end Generic
+
+/-- **A call of the simulator's oracle keeps the recorded forward answers**, the state having fewer than
+`|KeccakState|` edges. -/
+theorem progOracle_keeps (t : RandomPermutationOracles.Domain) (s : SimState)
+    (hs : s.1.length + s.2.length < Fintype.card KeccakState) :
+    ∀ z ∈ support ((progOracle t).run s), Keeps s z.2 := by
+  intro z hz
+  rcases t with n | q
+  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
+    obtain ⟨u, -, rfl⟩ := hz
+    exact Keeps.refl s
+  · simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
+    obtain ⟨p, hp, rfl⟩ := hz
+    exact permWith_keeps s.2 s.1 hs q p hp
 
 /-- **A run of at most `Q` calls keeps the recorded forward answers**, from a state of `ℓ` edges with
 `ℓ + Q < |KeccakState|`. -/

@@ -143,6 +143,37 @@ theorem fwdOnly_proveClaimWith (tree : Tree) (t : Array K) (c : Commitment) (cl 
 
 /-! ### What the log records, run in the simulator's model -/
 
+section GenericFwd
+
+variable {S : Type} [DecidableEq S] [Fintype S] [SampleableType S]
+
+/-- **`π`'s forward step**, at any state type (so that the proof never meets `KeccakState`). -/
+theorem permWith_fwd_facts (V E : PermutationEdges S) (x : S) :
+    ∀ z ∈ support ((MerkleHide.permWith V (.forward x)).run E),
+      forwardLookup (z.2 ++ V) x = some z.1 ∧
+      (∀ e : S × S, forwardLookup (E ++ V) e.1 = some e.2 → forwardLookup (z.2 ++ V) e.1 = some e.2) ∧
+      ∀ e ∈ z.2, e ∈ E ∨ e.1 = x := by
+  intro z hz
+  rcases hfl : forwardLookup (E ++ V) x with _ | y
+  · simp only [MerkleHide.permWith, StateT.run_mk, hfl, support_map, Set.mem_image] at hz
+    obtain ⟨y, -, rfl⟩ := hz
+    refine ⟨?_, fun e he ↦ ?_, fun e he ↦ ?_⟩
+    · simp [forwardLookup]
+    · have hne : x ≠ e.1 := by
+        rintro rfl
+        rw [hfl] at he
+        cases he
+      simp only [List.cons_append, forwardLookup, hne, ↓reduceIte]
+      exact he
+    · rcases List.mem_cons.1 he with rfl | he
+      · exact Or.inr rfl
+      · exact Or.inl he
+  · simp only [MerkleHide.permWith, StateT.run_mk, hfl, support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    exact ⟨hfl, fun e he ↦ he, fun e he ↦ Or.inl he⟩
+
+end GenericFwd
+
 /-- **A forward call in the simulator's model**: the programmed edges kept, the answer the new state's lookup, the
 state's answers kept, and a new edge only at the input. -/
 theorem progOracle_fwd (x : KeccakState) (s : SimState) :
@@ -154,24 +185,7 @@ theorem progOracle_fwd (x : KeccakState) (s : SimState) :
   intro z hz
   simp only [progOracle, StateT.run_mk, support_map, Set.mem_image] at hz
   obtain ⟨p, hp, rfl⟩ := hz
-  rcases hfl : forwardLookup (s.1 ++ s.2) x with _ | y
-  · rw [permWith_fwd_none hfl, support_map] at hp
-    obtain ⟨y, -, rfl⟩ := hp
-    refine ⟨rfl, ?_, fun e he ↦ ?_, fun e he ↦ ?_⟩
-    · simp [forwardLookup]
-    · have hne : x ≠ e.1 := by
-        rintro rfl
-        rw [hfl] at he
-        cases he
-      simp only [List.cons_append]
-      rw [V5zCore.PlainZkTable.Emulate.fl_cons_ne _ hne]
-      exact he
-    · rcases List.mem_cons.1 he with rfl | he
-      · exact Or.inr rfl
-      · exact Or.inl he
-  · rw [permWith_fwd_some hfl, support_pure, Set.mem_singleton_iff] at hp
-    subst hp
-    exact ⟨rfl, hfl, fun e he ↦ he, fun e he ↦ Or.inl he⟩
+  exact ⟨rfl, permWith_fwd_facts s.2 s.1 x p hp⟩
 
 /-- **The log's facts**: run in the simulator's model from `s` with the log `l` (every logged edge the state's
 forward answer), a computation making no inverse call ends with the programmed edges unchanged, every logged edge

@@ -58,7 +58,9 @@ theorem drift {α : Type} (F : Edges → ℝ≥0∞) (c : ℝ≥0∞) (M : ℕ)
     intro Q hQ E hE
     rw [Common.isWeightBound_query_bind_iff] at hQ
     rw [simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
-    refine (expect_bind_le_fun _ _ _ (fun p ↦ F p.2 + ((Q - permutationCallCost t : ℕ) : ℝ≥0∞) * c)
+    refine (expect_bind_le_fun ((lazyRandomPermutationOracles t).run E)
+      (fun p ↦ (simulateQ lazyRandomPermutationOracles (k p.1)).run p.2) (fun p ↦ F p.2)
+      (fun p ↦ F p.2 + ((Q - permutationCallCost t : ℕ) : ℝ≥0∞) * c)
       fun p hp ↦ ih p.1 (Q - permutationCallCost t) (hQ.2 p.1) p.2 ?_).trans ?_
     · have := lazy_len t E p hp
       omega
