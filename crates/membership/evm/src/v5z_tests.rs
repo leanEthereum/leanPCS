@@ -159,7 +159,10 @@ fn the_frame_proves_the_statement() {
     let mut changed = opened.clone();
     changed[1].0.value += F192::ONE;
     let other = pcs_claim::lean_pcs::pcs_statement(&changed.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>());
-    assert!(!pcs_claim::lean_pcs::block_proves(&other, &changed), "a claim that does not hold");
+    assert!(
+        !pcs_claim::lean_pcs::block_proves(&other, &changed),
+        "a claim that does not hold"
+    );
 }
 
 /// The claims contract and the Rust verifier leave the same commitments and claims: on the honest input, on every
@@ -194,25 +197,6 @@ fn contract_is_the_verifier() {
     }
 }
 
-/// The `next_u` that makes the copy claim's denominator `ζ + D_u D_v(s)` vanish: `D_u D_v` is affine in it (`α`,
-/// `s` drawn before it), read off the copy claim's last two coordinates (`ζ/(1 + ζ)`, `D_u D_v/(ζ + D_u D_v)`) at
-/// two choices of it.
-fn degenerate_next_u(index: &Commitment, statement: &Statement, proof: &Proof) -> F192 {
-    let at = |next_u: F192| {
-        let mut stream = proof.stream.clone();
-        stream[stream::NEXT] = next_u;
-        let (_, claims) = verify(index, statement, &Proof { stream }, LOG_ROWS).expect("a reduction");
-        let point = &claims.copy.point;
-        let (t, kappa) = (point[point.len() - 2], point[point.len() - 1]);
-        let zeta = t * (F192::ONE + t).inv();
-        (kappa * zeta * (F192::ONE + kappa).inv(), zeta)
-    };
-    let n1 = proof.stream[stream::NEXT];
-    let n2 = n1 + F192::ONE;
-    let ((d1, zeta), (d2, _)) = (at(n1), at(n2));
-    n1 + (zeta + d1) * ((n1 + n2) * (d1 + d2).inv())
-}
-
 /// A proof driven to `ζ + D_u D_v(s) = 0` by its `next_u`: the Rust verifier returns `Degenerate`, both contracts
 /// revert, its frame is rejected whatever its statement (the honest one too); one value off it, they agree with the
 /// Rust verifier again.
@@ -220,7 +204,7 @@ fn degenerate_next_u(index: &Commitment, statement: &Statement, proof: &Proof) -
 fn a_degenerate_proof_reverts() {
     let (index, statement, proof) = honest();
     let mut stream = proof.stream.clone();
-    stream[stream::NEXT] = degenerate_next_u(&index, &statement, &proof);
+    stream[stream::NEXT] = crate::adversarial::degenerate_next_u(&index, &statement, &proof, LOG_ROWS);
     let degenerate = Proof { stream };
     assert_eq!(
         verify(&index, &statement, &degenerate, LOG_ROWS).err(),
@@ -291,7 +275,11 @@ fn the_frames_attacks_are_rejected() {
             if let Some((pcs, _)) = &own {
                 with_own[98..138].copy_from_slice(pcs);
             }
-            assert_eq!(accepts(&with_own), own.is_some(), "byte {byte} bit {bit} with its own statement");
+            assert_eq!(
+                accepts(&with_own),
+                own.is_some(),
+                "byte {byte} bit {bit} with its own statement"
+            );
             // A few of them all the way to the block: the honest openings prove none of the changed claims.
             if byte % 37 == 0
                 && let Some((pcs, opened)) = own
@@ -319,7 +307,10 @@ fn every_input_bit_is_the_verifiers() {
             other[byte] ^= 1 << bit;
             let (statement, proof) = parse(&other);
             let rust = verify(&index, &statement, &proof, LOG_ROWS).ok();
-            assert!(rust.as_ref() != Some(&expected), "{byte} {bit}: a bit the claims do not see");
+            assert!(
+                rust.as_ref() != Some(&expected),
+                "{byte} {bit}: a bit the claims do not see"
+            );
             assert_eq!(returned(&other), rust, "{byte} {bit}");
             let framed = [&other[..98], &pcs, &other[98..]].concat();
             assert!(!accepts(&framed), "{byte} {bit}: accepted");
@@ -340,11 +331,18 @@ fn a_nonempty_piop_key_is_rejected() {
         assert!(!accepts(&other), "frame byte {at}");
         let mut other = input.clone();
         other[at] = 0x80;
-        assert!(CHAIN.execute_pure(PIOP, &other, AMPLE).output.is_none(), "input byte {at}");
+        assert!(
+            CHAIN.execute_pure(PIOP, &other, AMPLE).output.is_none(),
+            "input byte {at}"
+        );
         assert_eq!(returned(&other), None, "input byte {at}");
         let mut keyed = statement;
         keyed.piop[at - 2] = 1;
-        assert_eq!(verify(&index, &keyed, &proof, LOG_ROWS).err(), Some(quotient::scalar::VerifyError::Key), "{at}");
+        assert_eq!(
+            verify(&index, &keyed, &proof, LOG_ROWS).err(),
+            Some(quotient::scalar::VerifyError::Key),
+            "{at}"
+        );
     }
 }
 
@@ -380,9 +378,17 @@ fn deployment_and_size() {
 /// for the key of 32 bytes, `k = 32`, and its empty `piop_key` checked).
 #[test]
 fn v5z_bytecode_is_pinned() {
-    let hex = |code: &[u8]| -> String { primitives::hash::hash(code).iter().map(|b| format!("{b:02x}")).collect() };
+    let hex = |code: &[u8]| -> String {
+        primitives::hash::hash(code)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    };
     let index = CIRCUIT.2;
-    let codes = [hex(&contract(LOG_ROWS, &index).code), hex(&claims_contract(LOG_ROWS, &index).code)];
+    let codes = [
+        hex(&contract(LOG_ROWS, &index).code),
+        hex(&claims_contract(LOG_ROWS, &index).code),
+    ];
     assert_eq!(
         codes,
         [
@@ -424,18 +430,33 @@ fn gas_report() {
         SCALAR_BYTES * INPUTS
     );
     println!("FIELD_MUL  : {}", contract.field_muls);
-    println!("KECCAK256  : {} (transcript), 6 for the claims' hashes, 2 for the statement", contract.hashes);
+    println!(
+        "KECCAK256  : {} (transcript), 6 for the claims' hashes, 2 for the statement",
+        contract.hashes
+    );
     println!("claims     : 3 (witness on W, wiring, copy on T)");
-    println!("code       : {} bytes (EIP-170 limit 24,576)", grouped(contract.code.len() as u64));
+    println!(
+        "code       : {} bytes (EIP-170 limit 24,576)",
+        grouped(contract.code.len() as u64)
+    );
     println!("memory     : {} words", contract.memory_words);
     let gas = proof_frame_gas(&data, execution);
     println!();
     println!("One leanPCS proof frame under EIP-8141 (EIP-7976's floor) with PCS_GAS, without FRAME_TX_INTRINSIC_COST");
     println!("and the per-frame costs:");
     println!("PIOP      {}  (its execution in the pure context)", grouped(piop));
-    println!("execution {}  (the frame's limits.execution: COLD_ACCOUNT_ACCESS 2,600 and the PIOP)", grouped(execution));
-    println!("standard  {}  (the claim at 16/4 a byte, the proof at 16, execution, PCS_GAS)", grouped(gas.standard));
-    println!("floor     {}  (64 a byte of the frame's data, PCS_GAS)", grouped(gas.floor));
+    println!(
+        "execution {}  (the frame's limits.execution: COLD_ACCOUNT_ACCESS 2,600 and the PIOP)",
+        grouped(execution)
+    );
+    println!(
+        "standard  {}  (the claim at 16/4 a byte, the proof at 16, execution, PCS_GAS)",
+        grouped(gas.standard)
+    );
+    println!(
+        "floor     {}  (64 a byte of the frame's data, PCS_GAS)",
+        grouped(gas.floor)
+    );
     println!("gas       {}", grouped(gas.total));
     println!(
         "BENCH membership calldata={} piop={} claims=3 total={}",

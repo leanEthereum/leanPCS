@@ -38,9 +38,10 @@ pub const STATEMENT: usize = quotient::statement::MSG_AT;
 /// follow them.
 pub const COMMITMENT: usize = CLAIM_BYTES;
 /// The bytes of a root (leanPCS's, SHAKE256-320).
-pub const ROOT_BYTES: usize = 40;
+pub const ROOT_BYTES: usize = evm_link::wire::LEAN_ROOT_BYTES;
+/// Where the input holds the proof's other scalars, and their bytes each.
 pub const SCALARS: usize = COMMITMENT + 2 * ROOT_BYTES;
-pub const SCALAR_BYTES: usize = 24;
+pub const SCALAR_BYTES: usize = evm_link::wire::ELEMENT_BYTES;
 
 /// A word the contract writes to its output region.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,7 +217,14 @@ pub struct Contract {
 /// `32, 64`, unless every node of `graph.nonzero` is nonzero (checked after the entry's checks); else it writes
 /// `outputs` to a region of fresh memory, one word each, and ends as `ending` says. It reads no storage and makes no
 /// call: it runs in EIP-8141's pure context.
-pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, inputs: usize, index: [[u8; 32]; 2]) -> Contract {
+pub fn compile(
+    name: &[u8],
+    graph: &Graph,
+    outputs: &[Word],
+    ending: &Ending,
+    inputs: usize,
+    index: [[u8; 32]; 2],
+) -> Contract {
     assert!(
         (1..=MAX_NAME).contains(&name.len()),
         "a transcript name of 1 to 32 bytes"
@@ -286,9 +294,4 @@ pub fn compile(name: &[u8], graph: &Graph, outputs: &[Word], ending: &Ending, in
         hashes: used(&|node| matches!(node, Node::Hash(..) | Node::Seed)),
         memory_words: assembled.memory_words,
     }
-}
-
-/// The creation code of `contract`: it reverts on value or on any argument, else returns the code.
-pub fn creation_code(contract: &Contract) -> Vec<u8> {
-    evm_link::creation_code(&contract.code, &[], None)
 }
