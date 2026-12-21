@@ -12,7 +12,12 @@ use leanvm_statement::field::{E, K};
 
 /// `f` on a thread of a 1 GiB stack (the recorder's and the compiler's recursion), its panic passed on.
 pub fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    match std::thread::Builder::new().stack_size(1 << 30).spawn(f).expect("a thread").join() {
+    match std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(f)
+        .expect("a thread")
+        .join()
+    {
         Ok(r) => r,
         Err(panic) => std::panic::resume_unwind(panic),
     }
@@ -55,7 +60,11 @@ fn formula_text(f: &Formula, constants: bool) -> String {
             s
         }
         Formula::Port(limbs) => {
-            format!("P {}{}", limbs.len(), limbs.iter().map(|l| format!(" {l}")).collect::<String>())
+            format!(
+                "P {}{}",
+                limbs.len(),
+                limbs.iter().map(|l| format!(" {l}")).collect::<String>()
+            )
         }
     }
 }
@@ -178,7 +187,10 @@ impl<'a> Audit<'a> {
         for q in 0..n {
             let mut j = pred[q];
             if j == u32::MAX {
-                assert!(matches!(c.formula(&row_regions, q), Formula::Port(_)), "only a hole has no push into it");
+                assert!(
+                    matches!(c.formula(&row_regions, q), Formula::Port(_)),
+                    "only a hole has no push into it"
+                );
                 origin[q] = HOLE;
                 continue;
             }
@@ -193,12 +205,17 @@ impl<'a> Audit<'a> {
             }
             origin[q] = if free { FREE } else { j };
             if !free {
-                assert!(matches!(c.formula(&row_regions, j as usize), Formula::Expr(_)), "a port pushes outside");
+                assert!(
+                    matches!(c.formula(&row_regions, j as usize), Formula::Expr(_)),
+                    "a port pushes outside"
+                );
             }
         }
         let mut kind = vec![0u8; n];
         for p in 0..n {
-            let Formula::Expr(poly) = c.formula(&row_regions, p) else { continue };
+            let Formula::Expr(poly) = c.formula(&row_regions, p) else {
+                continue;
+            };
             let row = p & !(w - 1);
             let selfref = poly.reads().any(|cell| origin[row + cell as usize] == p as u32);
             kind[p] = if !selfref {
@@ -212,7 +229,15 @@ impl<'a> Audit<'a> {
                 3
             };
         }
-        let mut a = Self { c, w, row_regions, kappa, origin, kind, order: Vec::new() };
+        let mut a = Self {
+            c,
+            w,
+            row_regions,
+            kappa,
+            origin,
+            kind,
+            order: Vec::new(),
+        };
         a.sort();
         a
     }
@@ -231,7 +256,9 @@ impl<'a> Audit<'a> {
             stack.push((p0 as u32, 0));
             while let Some(&(p, k)) = stack.last() {
                 let p = p as usize;
-                let Formula::Expr(poly) = self.formula(p) else { unreachable!() };
+                let Formula::Expr(poly) = self.formula(p) else {
+                    unreachable!()
+                };
                 let reads: Vec<u8> = poly.reads().collect();
                 let row = p & !(self.w - 1);
                 let mut pushed = false;
@@ -283,7 +310,9 @@ impl<'a> Audit<'a> {
         let mut cells = vec![K(0); self.w];
         for &p in &self.order {
             let p = p as usize;
-            let Formula::Expr(poly) = self.formula(p) else { unreachable!() };
+            let Formula::Expr(poly) = self.formula(p) else {
+                unreachable!()
+            };
             let row = p & !(self.w - 1);
             for cell in poly.reads() {
                 cells[cell as usize] = value_of(&push, row + cell as usize);
@@ -303,7 +332,9 @@ impl<'a> Audit<'a> {
             .ports
             .iter()
             .map(|port| {
-                let Formula::Port(cells) = self.formula(port.position as usize) else { unreachable!() };
+                let Formula::Port(cells) = self.formula(port.position as usize) else {
+                    unreachable!()
+                };
                 let row = port.position as usize & !(self.w - 1);
                 cells.iter().map(|&cell| row + cell as usize).collect()
             })
@@ -330,7 +361,9 @@ impl<'a> Audit<'a> {
             if m == [0, 0] {
                 continue;
             }
-            let Formula::Expr(poly) = self.formula(p) else { unreachable!() };
+            let Formula::Expr(poly) = self.formula(p) else {
+                unreachable!()
+            };
             let row = p & !(self.w - 1);
             for cell in poly.reads() {
                 let q = row + cell as usize;

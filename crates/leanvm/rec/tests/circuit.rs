@@ -19,13 +19,13 @@
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
+use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2_within};
+use leanvm_rec::circuit::spec::{CallWord, Failure};
+use leanvm_rec::eval::{Value, evaluate};
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::field::K;
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::keccak_seed;
-use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2_within};
-use leanvm_rec::circuit::spec::{CallWord, Failure};
-use leanvm_rec::eval::{Value, evaluate};
 use leanvm_univariate::contract::{NAME, Recorded, record_verifier_with};
 
 fn compiled(recorded: &Recorded, iv: [u8; 32], public: [u8; 32], stream: &[u8]) -> Compiled {
@@ -46,7 +46,10 @@ fn compiled_within(
         stream,
     };
     let c = pi2_within(recorded, &inputs, max_positions);
-    assert_eq!(c.pi1_iv, iv, "the circuit's seed hashes the recorded verifier's contract IV");
+    assert_eq!(
+        c.pi1_iv, iv,
+        "the circuit's seed hashes the recorded verifier's contract IV"
+    );
     c
 }
 
@@ -140,7 +143,10 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     let c = compiled_within(&recorded, iv, v.public, &stream, max_positions);
     let s = &c.finished.stats;
     report(name, "D8t", &c);
-    assert_eq!(c.finished.circuit.hashed, hashed, "{name}: the claims hashed in the circuit");
+    assert_eq!(
+        c.finished.circuit.hashed, hashed,
+        "{name}: the claims hashed in the circuit"
+    );
     // The counts: N, the fill, the free values, Keccak-f's positions, a block or two a region.
     assert_eq!(s.log_n, log_n, "{name}: N");
     assert_eq!(s.free_values, FREE_VALUES, "{name}: the free values");
@@ -173,11 +179,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     assert!(circuit.kappa.is_empty() && s.kappa == 0, "{name}: no setup constant κ");
 
     // Every pull equals its push, and the public side holds.
-    assert_eq!(
-        circuit.check(w, &c.public),
-        Ok(()),
-        "{name}: the circuit holds"
-    );
+    assert_eq!(circuit.check(w, &c.public), Ok(()), "{name}: the circuit holds");
     // The calls on the public inputs are the vector's claims, word by word (root, out-of-domain answer, point,
     // value: the claims the contract packs and hashes).
     // The claims hashed in the circuit are the vector's by their hashes `h40("leanPCS-claim", c)` (π2v10); the others
@@ -187,13 +189,25 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
         .filter(|(i, _)| !hashed.contains(i))
         .map(|(_, claim)| claim_words(claim))
         .collect();
-    assert_eq!(circuit.call_inputs(&c.public), words, "{name}: the calls are the vector's");
-    let hashes: Vec<[u8; 40]> = hashed.iter().map(|&i| leanvm_rec::statement::claim_hash(&v.claims[i])).collect();
-    assert_eq!(c.public.claim_hashes, hashes, "{name}: the claims' hashes are the vector's claims'");
-    let back = circuit.public_from_calls(v.public, &words).map(|p| leanvm_rec::circuit::spec::PublicInputs {
-        claim_hashes: hashes.clone(),
-        ..p
-    });
+    assert_eq!(
+        circuit.call_inputs(&c.public),
+        words,
+        "{name}: the calls are the vector's"
+    );
+    let hashes: Vec<[u8; 40]> = hashed
+        .iter()
+        .map(|&i| leanvm_rec::statement::claim_hash(&v.claims[i]))
+        .collect();
+    assert_eq!(
+        c.public.claim_hashes, hashes,
+        "{name}: the claims' hashes are the vector's claims'"
+    );
+    let back = circuit
+        .public_from_calls(v.public, &words)
+        .map(|p| leanvm_rec::circuit::spec::PublicInputs {
+            claim_hashes: hashes.clone(),
+            ..p
+        });
     // A pair's challenge `z` is read back from its two coordinates; one alone (`y_0(z)`, a quadratic in `z`) does not
     // give it: so where an encoded call has a pair's one coordinate, its other in a claim the circuit hashes (`F`'s
     // last with `C1`'s and `C2`'s claims hashed), the calls do not give the public inputs back.
@@ -204,9 +218,16 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
         }
     }
     if coordinates.values().all(|&[y0, y1]| y0 && y1) {
-        assert_eq!(back.as_ref(), Some(&c.public), "{name}: the public inputs are read back from the calls");
+        assert_eq!(
+            back.as_ref(),
+            Some(&c.public),
+            "{name}: the public inputs are read back from the calls"
+        );
     } else {
-        assert_eq!(back, None, "{name}: a pair's one coordinate does not give its challenge");
+        assert_eq!(
+            back, None,
+            "{name}: a pair's one coordinate does not give its challenge"
+        );
     }
     // The digests and the elements are the evaluator's.
     let seed = keccak_seed(&NAME, &iv, &v.public);
@@ -304,7 +325,10 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     let mut mutated = stream.clone();
     mutated[stream.len() / 2] ^= 1;
     let m = compiled_within(&recorded, iv, v.public, &mutated, max_positions);
-    assert_eq!(m.finished.circuit.hashed, circuit.hashed, "the claims hashed do not depend on the proof");
+    assert_eq!(
+        m.finished.circuit.hashed, circuit.hashed,
+        "the claims hashed do not depend on the proof"
+    );
     assert_eq!(
         m.finished.circuit.sigma, circuit.sigma,
         "the circuit does not depend on the proof"
@@ -447,8 +471,15 @@ fn keccak_32_d8t_fits() {
 #[ignore = "compiles the circuit at 128 and 400 signatures on sample streams"]
 fn keccak_rec4_budget() {
     vectors::deep(|| {
-        for (name, shape) in [("128", leanvm_rec::REFERENCE), ("400", vectors::committed("keccak_rec4").shape)] {
-            let recorded = record_verifier_with(&shape, leanvm_univariate::KECCAK_REC4, &leanvm_univariate::contract::SetupRoots::REFERENCE);
+        for (name, shape) in [
+            ("128", leanvm_rec::REFERENCE),
+            ("400", vectors::committed("keccak_rec4").shape),
+        ] {
+            let recorded = record_verifier_with(
+                &shape,
+                leanvm_univariate::KECCAK_REC4,
+                &leanvm_univariate::contract::SetupRoots::REFERENCE,
+            );
             let stream = leanvm_univariate::contract::sample_stream(recorded.stream_len, 0x5eed);
             let iv = recorded.iv(&PROGRAM_IV);
             let c = compiled(&recorded, iv, [0x5a; 32], &stream);
@@ -475,8 +506,14 @@ fn d8t_counts() {
             let c = leanvm_rec::circuit::compile::pi2_with(&recorded, &inputs, &[0, 1, 2]);
             report(name, "D8t", &c);
             println!("  compiled in {:.1?}", t.elapsed());
-            c.finished.circuit.check(&c.finished.witness, &c.public).expect("the circuit holds");
-            let hashes: Vec<[u8; 40]> = v.claims[..3].iter().map(|c| leanvm_rec::statement::claim_hash(c)).collect();
+            c.finished
+                .circuit
+                .check(&c.finished.witness, &c.public)
+                .expect("the circuit holds");
+            let hashes: Vec<[u8; 40]> = v.claims[..3]
+                .iter()
+                .map(|c| leanvm_rec::statement::claim_hash(c))
+                .collect();
             assert_eq!(c.public.claim_hashes, hashes, "{name}: the claims' hashes");
         }
     });

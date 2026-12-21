@@ -26,15 +26,15 @@
 use std::sync::Mutex;
 use std::time::Instant;
 
-use pcs_claim::lean_pcs::Root as Hash;
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{
     Checks, KeccakWriter, PAYLOAD_BYTES, ROOT_BYTES, payload_words, root_halves, statement_words,
 };
+use pcs_claim::lean_pcs::Root as Hash;
+use pcs_claim::lean_pcs::{Committed, PcsClaim};
 use primitives::field::{F64, F192};
 use quotient::domain::{beta, chain, point};
 use quotient::ntt::{self, ESplat, Ex8, Kx8, Kx8U, MixedSum};
-use pcs_claim::lean_pcs::{Committed, PcsClaim};
 
 use super::circuit::{Circuit, Formula, Lin, Read};
 use super::verifier::{
@@ -121,7 +121,9 @@ impl Setup {
     pub fn with_memory(circuit: &Circuit, memory: Memory) -> Self {
         let (m, n) = (circuit.log_n, circuit.n());
         let sigma_on_v: Vec<F64> = parallel::map_collect(n, |i| point(circuit.sigma[i] as usize));
-        let sigma = ntt::coefficients_cols_of(&[&sigma_on_v], F64::ZERO).pop().expect("one column");
+        let sigma = ntt::coefficients_cols_of(&[&sigma_on_v], F64::ZERO)
+            .pop()
+            .expect("one column");
         let kappa_zero = circuit.kappa.iter().all(|&k| k == F64::ZERO);
         let kappa = if kappa_zero {
             Vec::new()
@@ -140,7 +142,13 @@ impl Setup {
         // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words
         // (`κ`'s from its coefficients, kept).
         let fast = memory == Memory::Fast;
-        let on_d = |novel: &[F64]| if fast && !novel.is_empty() { on_extension(novel, m, offset) } else { Vec::new() };
+        let on_d = |novel: &[F64]| {
+            if fast && !novel.is_empty() {
+                on_extension(novel, m, offset)
+            } else {
+                Vec::new()
+            }
+        };
         Self {
             sigma_on_v,
             sigma_on_d: on_d(&sigma),
@@ -276,14 +284,20 @@ impl KLin {
         let terms = l.terms.iter().map(|&(c, cell)| (F64(c.value[0]), cell as usize ^ role));
         Self {
             ones: terms.clone().filter(|&(c, _)| c == F64::ONE).map(|(_, i)| i).collect(),
-            scaled: terms.filter(|&(c, _)| c != F64::ONE).map(|(c, i)| (Kx8::splat(c), i)).collect(),
+            scaled: terms
+                .filter(|&(c, _)| c != F64::ONE)
+                .map(|(c, i)| (Kx8::splat(c), i))
+                .collect(),
             constant: l.constant.map_or(F64::ZERO, |c| F64(c.value[0])),
         }
     }
 
     #[inline(always)]
     fn eval(&self, cells: &[Kx8]) -> Kx8 {
-        let sum = self.ones.iter().fold(Kx8::splat(self.constant), |acc, &i| acc + cells[i]);
+        let sum = self
+            .ones
+            .iter()
+            .fold(Kx8::splat(self.constant), |acc, &i| acc + cells[i]);
         if self.scaled.is_empty() {
             sum
         } else {
@@ -433,7 +447,9 @@ impl Quadratic {
             len += 1;
             rows.push((a, bs));
         }
-        let linear: Vec<usize> = (0..width).filter(|a| linear[*a] && !index.contains_key(&(*a, NONE))).collect();
+        let linear: Vec<usize> = (0..width)
+            .filter(|a| linear[*a] && !index.contains_key(&(*a, NONE)))
+            .collect();
         for &a in &linear {
             index.insert((a, NONE), len);
             len += 1;
@@ -475,7 +491,9 @@ impl Quadratic {
         let mut next = || *t.next().expect("the plan's coefficients");
         let mut acc = Kx8U::zero();
         for (a, bs) in &self.rows {
-            let inner = bs.iter().fold(Kx8U::zero(), |acc, &b| acc + Kx8U::product(next(), cells[b]));
+            let inner = bs
+                .iter()
+                .fold(Kx8U::zero(), |acc, &b| acc + Kx8U::product(next(), cells[b]));
             acc = acc + Kx8U::product(inner.reduce() + next(), cells[*a]);
         }
         for &a in &self.linear {
@@ -576,9 +594,17 @@ fn quotient_on_extension(
     };
     if profile {
         let mut hist = std::collections::BTreeMap::new();
-        spec.pairs.iter().for_each(|p| *hist.entry(p.log_rows).or_insert(0usize) += 1);
+        spec.pairs
+            .iter()
+            .for_each(|p| *hist.entry(p.log_rows).or_insert(0usize) += 1);
         let kinds = spec.groups.iter().fold([0usize; 3], |mut k, g| {
-            k[if g.formula.is_base() { 0 } else if g.formula.products.is_empty() { 1 } else { 2 }] += 1;
+            k[if g.formula.is_base() {
+                0
+            } else if g.formula.products.is_empty() {
+                1
+            } else {
+                2
+            }] += 1;
             k
         });
         let terms: usize = spec.groups.iter().map(|g| g.formula.lin.terms.len()).sum();
@@ -652,7 +678,13 @@ fn quotient_on_extension(
     let groups: Vec<(Compiled, &[usize], Vec<usize>)> = spec
         .groups
         .iter()
-        .map(|g| (Compiled::new(&g.formula, g.role, &gammas), &g.pairs[..], narrow(&g.pairs)))
+        .map(|g| {
+            (
+                Compiled::new(&g.formula, g.role, &gammas),
+                &g.pairs[..],
+                narrow(&g.pairs),
+            )
+        })
         .collect();
     // The internal groups' wide parts, as one quadratic form of the row's cells whose coefficients are periodic in a
     // chunk ([`Quadratic`]); their narrow pairs are evaluated group by group. The port groups (their fingerprints in
@@ -691,7 +723,10 @@ fn quotient_on_extension(
         Vec::new()
     };
     if profile && sk_again {
-        eprintln!("    q: {:7.3} s  σ, κ: coefficients from the setup's words", sk_clock.elapsed().as_secs_f64());
+        eprintln!(
+            "    q: {:7.3} s  σ, κ: coefficients from the setup's words",
+            sk_clock.elapsed().as_secs_f64()
+        );
     }
     let mut polys: Vec<&[F64]> = vec![w_novel, h_novel[0], h_novel[1], h_novel[2]];
     polys.extend(sk_novel.iter().map(|c| &c[..]));
@@ -728,7 +763,14 @@ fn quotient_on_extension(
         let (sd, kd): (&[F64], &[F64]) = if sk_again {
             (&on_coset[4], if kappa_zero { &[] } else { &on_coset[5] })
         } else {
-            (&sd[sub * per..(sub + 1) * per], if kappa_zero { &[] } else { &kd[sub * per..(sub + 1) * per] })
+            (
+                &sd[sub * per..(sub + 1) * per],
+                if kappa_zero {
+                    &[]
+                } else {
+                    &kd[sub * per..(sub + 1) * per]
+                },
+            )
         };
         let hd = [h0d, h1d, h2d];
         transforms += clock.elapsed().as_secs_f64();
@@ -809,7 +851,11 @@ fn quotient_on_extension(
                 let x = x_start + x_low[j];
                 // `p = P_v + κ` but the ports' share, in `K`.
                 let p = w + (pushed + Kx8U::product(w, selected)).reduce() + kappa;
-                let h = Ex8::from_limbs([Kx8::load(&hd[0][ix..]), Kx8::load(&hd[1][ix..]), Kx8::load(&hd[2][ix..])]);
+                let h = Ex8::from_limbs([
+                    Kx8::load(&hd[0][ix..]),
+                    Kx8::load(&hd[1][ix..]),
+                    Kx8::load(&hd[2][ix..]),
+                ]);
                 let d = alpha2 + alpha8.mul_k(x + sigma) + Ex8::from_k(x * sigma);
                 // `h D + w (α + σ) + p (α + x)`, the `K` parts summed first.
                 let mut num = h * d + alpha8.mul_k(w + p) + Ex8::from_k(w * sigma + p * x);
@@ -862,7 +908,10 @@ fn h_on_v(
 ) {
     let (r, n, width) = (circuit.log_row, circuit.n(), circuit.width());
     let tile = 8 * width;
-    assert!(run.is_multiple_of(tile) && n.is_multiple_of(run), "chunks of whole eight-row tiles");
+    assert!(
+        run.is_multiple_of(tile) && n.is_multiple_of(run),
+        "chunks of whole eight-row tiles"
+    );
     let compiled: Vec<Compiled> = circuit.formulas.iter().map(|f| Compiled::new(f, 0, gammas)).collect();
     let mut by_role: Vec<Vec<(usize, usize, usize)>> = vec![vec![]; width];
     for (p, pair) in circuit.pairs.iter().enumerate() {
@@ -1137,19 +1186,29 @@ fn prove_inner(
     // below (`h_on_v` writes `h` into `G`'s slots, which are zeroed once `H = x h'` is made from them, `h`'s limb 2 in a
     // buffer of its own; then `quotient_on_extension`), whatever it held. A test's cheat writing the tail holds the
     // whole stack.
-    let held = if matches!(cheat, Cheat::AbsorbInK(_) | Cheat::FillK(..) | Cheat::AbsorbInG | Cheat::FillG(_)) {
+    let held = if matches!(
+        cheat,
+        Cheat::AbsorbInK(_) | Cheat::FillK(..) | Cheat::AbsorbInG | Cheat::FillG(_)
+    ) {
         QUOTIENT_SLOTS
     } else {
         QUOTIENT_WORDS
     };
     let mut stack: Vec<F64> = setup.stack(held * n);
     pcs_claim::zero_words(&mut stack[QUOTIENT_WORDS * n..]);
-    let mut h2_buffer: Vec<F64> = if held == QUOTIENT_WORDS { ntt::zeros(n) } else { Vec::new() };
+    let mut h2_buffer: Vec<F64> = if held == QUOTIENT_WORDS {
+        ntt::zeros(n)
+    } else {
+        Vec::new()
+    };
     let run = n.min(1 << 12);
     let public_side_value = public_side(spec, &public, alpha, &gammas);
     if check {
         let broken = broken_holes(circuit, w, &public, &gammas);
-        assert!(broken.is_empty(), "a port does not hold at the holes {broken:?}: the witness does not satisfy the circuit");
+        assert!(
+            broken.is_empty(),
+            "a port does not hold at the holes {broken:?}: the witness does not satisfy the circuit"
+        );
     }
     {
         // Slots `4 l` (`H`), `4 l + 1, 4 l + 2` (`q`), `4 l + 3` (`G`, holding `h` meanwhile: limb 2's in its own buffer
@@ -1168,7 +1227,15 @@ fn prove_inner(
             rest.split_at_mut(n)
         };
         debug_assert_eq!((h_slot(1), q_slot(1), EMPTY_SLOTS), (4, 5, [3, 7, 11, 12, 13, 14, 15]));
-        h_on_v(circuit, &setup.sigma_on_v, w, alpha, &gammas, run, [&mut *h0, &mut *h1, &mut *h2]);
+        h_on_v(
+            circuit,
+            &setup.sigma_on_v,
+            w,
+            alpha,
+            &gammas,
+            run,
+            [&mut *h0, &mut *h1, &mut *h2],
+        );
         // The three columns' transforms in the same dispatches.
         ntt::coefficients_cols(&mut [&mut *h0, &mut *h1, &mut *h2], F64::ZERO);
         // `Σ_V h` is `h`'s top novel coefficient (`Σ_V X_(N-1) = 1`): `H = x h'` fits its slot, and the claim on `Q`
@@ -1340,7 +1407,9 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
         pq
     } else {
         let mut quotient = Some(quotient);
-        timed("Q", &mut || pcs_claim::lean_pcs::open_owned(quotient.take().expect("Q opened once"), &cq))
+        timed("Q", &mut || {
+            pcs_claim::lean_pcs::open_owned(quotient.take().expect("Q opened once"), &cq)
+        })
     };
     let proofs = [pw, ps, pq];
     (reduced, roots, Openings { proofs })
@@ -1356,7 +1425,10 @@ pub fn verify_openings(
     setup_ood: F192,
     openings: &Openings,
 ) -> Result<(), ::leanvm_verifier::VerifierError> {
-    for (claim, proof) in claims(log_n, reduced, roots, setup_root, setup_ood).iter().zip(&openings.proofs) {
+    for (claim, proof) in claims(log_n, reduced, roots, setup_root, setup_ood)
+        .iter()
+        .zip(&openings.proofs)
+    {
         pcs_claim::lean_pcs::verify_claim(claim, proof)?;
     }
     Ok(())

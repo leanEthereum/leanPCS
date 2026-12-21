@@ -193,7 +193,11 @@ fn rate_lanes(log_width: u8) {
     let unmade = sponge.planes_unmade;
     sponge.constants.close(&mut b);
     let f = b.finish();
-    assert_eq!(f.circuit.check(&f.witness, &no_public()), Ok(()), "every pull equals its push");
+    assert_eq!(
+        f.circuit.check(&f.witness, &no_public()),
+        Ok(()),
+        "every pull equals its push"
+    );
     for ((m, lanes), out) in cases.iter().zip(&outs) {
         let rate = leanvm_statement::transcript::keccak256_rate(m);
         let mut bytes = vec![0u8; 8 * lanes];
@@ -229,7 +233,10 @@ fn k320_on_random_inputs() {
 fn k320_random(log_width: u8) {
     let mut seed = 0x2545_f491_4f6c_dd1du64;
     let lens = [0usize, 90, 134, 135, 136, 271, 642, 714, 738, 762];
-    let messages: Vec<Vec<u8>> = lens.iter().map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect()).collect();
+    let messages: Vec<Vec<u8>> = lens
+        .iter()
+        .map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect())
+        .collect();
     let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
     let mut bools = Bools::new(&mut b);
@@ -252,9 +259,17 @@ fn k320_random(log_width: u8) {
             .collect();
         payloads.push(sponge.k320(&mut b, &mut copies, &bits));
     }
-    assert_eq!(sponge.close_fused(&mut b), 0, "every later block's bit XORed at its slot");
+    assert_eq!(
+        sponge.close_fused(&mut b),
+        0,
+        "every later block's bit XORed at its slot"
+    );
     let f = b.finish();
-    assert_eq!(f.circuit.check(&f.witness, &no_public()), Ok(()), "every pull equals its push");
+    assert_eq!(
+        f.circuit.check(&f.witness, &no_public()),
+        Ok(()),
+        "every pull equals its push"
+    );
     for (m, p) in messages.iter().zip(&payloads) {
         let mut got = [0u8; 40];
         for (i, &v) in p.iter().enumerate() {
@@ -293,8 +308,10 @@ fn k320_lengths(log_width: u8) {
     lens.extend([738, 714, 642, 762, 810, 815, 816, 817, 858]);
     let mut checked = 0;
     for batch in lens.chunks(40) {
-        let messages: Vec<Vec<u8>> =
-            batch.iter().map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect()).collect();
+        let messages: Vec<Vec<u8>> = batch
+            .iter()
+            .map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect())
+            .collect();
         let mut b = Builder::new(log_width);
         let mut sponge = Sponge::new(&mut b);
         let mut bools = Bools::new(&mut b);
@@ -331,7 +348,11 @@ fn k320_lengths(log_width: u8) {
         }
         assert_eq!(sponge.close_fused(&mut b), 0);
         let f = b.finish();
-        assert_eq!(f.circuit.check(&f.witness, &no_public()), Ok(()), "every pull equals its push");
+        assert_eq!(
+            f.circuit.check(&f.witness, &no_public()),
+            Ok(()),
+            "every pull equals its push"
+        );
         for (m, p) in messages.iter().zip(&payloads) {
             let mut got = [0u8; 40];
             for (i, &v) in p.iter().enumerate() {

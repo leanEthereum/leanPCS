@@ -42,7 +42,9 @@
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
 use leanvm_statement::scalar::{Scalar, enter};
-use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, PAYLOAD_BYTES, PAYLOAD_WORDS, keccak256, statement_words};
+use leanvm_statement::transcript::{
+    Channel, Checks, KeccakChannel, PAYLOAD_BYTES, PAYLOAD_WORDS, keccak256, statement_words,
+};
 use primitives::field::{F64, F192};
 use quotient::domain::point;
 
@@ -234,7 +236,9 @@ impl Spec {
     /// The verifier of `circuit`, which must be valid ([`Circuit::validate`]: no formula reads a
     /// hole, `κ` only at expression slots).
     pub fn of(circuit: &Circuit) -> Self {
-        circuit.validate().unwrap_or_else(|e| panic!("the circuit is not valid: {e}"));
+        circuit
+            .validate()
+            .unwrap_or_else(|e| panic!("the circuit is not valid: {e}"));
         let (m, r) = (circuit.log_n, circuit.log_row);
         let e = coset_constants(r, m - r);
         let pairs: Vec<SpecPair> = circuit
@@ -531,10 +535,12 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // The public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`: `N ← N d + D F`, `D ← D d`.
     let (c_num, c_den) = {
         let _phase = enter("pi2: public side (ports)");
-        let mut terms = spec
-            .port_terms
-            .iter()
-            .map(|j| (lin(&j.value, &|c| public[c], &gammas), alpha + base::<S>(point(j.tag as usize))));
+        let mut terms = spec.port_terms.iter().map(|j| {
+            (
+                lin(&j.value, &|c| public[c], &gammas),
+                alpha + base::<S>(point(j.tag as usize)),
+            )
+        });
         match terms.next() {
             None => (S::zero(), one),
             Some((f, d)) => terms.fold((f, d), |(n, d), (f, x)| (n * x + d * f, d * x)),
@@ -549,7 +555,11 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         for (group, &(numerator, denominator)) in spec.groups.iter().zip(&groups) {
             let e = formula(&group.formula, &|c| cells[c ^ group.role], &gammas);
             let value = e + v0;
-            let term = if group.pairs.len() == 1 { value } else { numerator * value };
+            let term = if group.pairs.len() == 1 {
+                value
+            } else {
+                numerator * value
+            };
             acc = match acc {
                 (Some(a), Some(b)) => (Some(a * denominator + b * term), Some(b * denominator)),
                 _ => (Some(term), Some(denominator)),
@@ -639,7 +649,10 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let witness_point = padded([&rhos[..], &w[r..m]].concat(), wv);
     // The setup, `σ`: at `t`'s digits, `σ(t)`.
     let setup_point = padded(w[..m].to_vec(), sv);
-    let pair_points = public.iter().map(|&x| leanvm_statement::transcript::pair_point(x)).collect();
+    let pair_points = public
+        .iter()
+        .map(|&x| leanvm_statement::transcript::pair_point(x))
+        .collect();
     Ok(Reduced {
         pair_points,
         public,
@@ -650,7 +663,6 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         setup: (setup_point, sigma_t),
     })
 }
-
 
 /// The transcript's seed: the Keccak-256 of the name, the IV and the proof frame's resolved claim (π1's public input
 /// its message), so that the claim is absorbed before any challenge, as the EIP draft requires of a PIOP.
@@ -679,9 +691,17 @@ pub fn verify(
 /// The hashes of π1's claims hashed in π2's circuit, as the stream carries them (its first `Read::Hash`es).
 pub fn claim_hashes(spec: &Spec, stream: &[u8]) -> Vec<[u8; PAYLOAD_BYTES]> {
     let hashes = spec.reads.iter().take_while(|r| **r == Read::Hash).count();
-    assert_eq!(spec.reads.iter().filter(|r| **r == Read::Hash).count(), hashes, "the hashes are read first");
+    assert_eq!(
+        spec.reads.iter().filter(|r| **r == Read::Hash).count(),
+        hashes,
+        "the hashes are read first"
+    );
     (0..hashes)
-        .map(|k| stream[PAYLOAD_BYTES * k..PAYLOAD_BYTES * (k + 1)].try_into().expect("40 bytes"))
+        .map(|k| {
+            stream[PAYLOAD_BYTES * k..PAYLOAD_BYTES * (k + 1)]
+                .try_into()
+                .expect("40 bytes")
+        })
         .collect()
 }
 
@@ -723,7 +743,9 @@ mod tests {
     fn the_sum_is_the_top_coefficient_and_mul_x_drops_it_at_zero() {
         let m = 6;
         let n = 1usize << m;
-        let h: Vec<F64> = (0..n as u64).map(|i| F64(i.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ 0x1234)).collect();
+        let h: Vec<F64> = (0..n as u64)
+            .map(|i| F64(i.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ 0x1234))
+            .collect();
         let sum = h.iter().fold(F64::ZERO, |acc, &x| acc + x);
         let mut coefficients = h.clone();
         quotient::ntt::coefficients(&mut coefficients, F64::ZERO);

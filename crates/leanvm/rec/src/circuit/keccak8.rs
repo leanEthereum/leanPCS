@@ -46,7 +46,13 @@ pub struct D8 {
 /// `χ_x` on a Χ row's cells `0..5`.
 fn chi(x: usize) -> Formula {
     let (x1, x2) = ((x + 1) % 5, (x + 2) % 5);
-    Formula::Expr(PolyBuilder::new().linear(x, 1).linear(x2, 1).quadratic(x1, x2, 1).build())
+    Formula::Expr(
+        PolyBuilder::new()
+            .linear(x, 1)
+            .linear(x2, 1)
+            .quadratic(x1, x2, 1)
+            .build(),
+    )
 }
 
 /// `c_s + c_(s+1)`.
@@ -69,12 +75,20 @@ impl D8 {
             }
             Formula::Expr(p.build())
         };
-        let mut theta: Vec<Formula> =
-            (0..5).map(|y| Formula::Expr(PolyBuilder::new().linear(y, 1).linear(7, 1).build())).collect();
+        let mut theta: Vec<Formula> = (0..5)
+            .map(|y| Formula::Expr(PolyBuilder::new().linear(y, 1).linear(7, 1).build()))
+            .collect();
         theta.extend([column(), column(), spare()]);
         let mut chi_roles: Vec<Formula> = (0..5).map(chi).collect();
         // ι: `χ_0 + c_7`, the cell 7 holding `RC_j[z']` (plane 0), else 0.
-        chi_roles[0] = Formula::Expr(PolyBuilder::new().linear(0, 1).linear(2, 1).quadratic(1, 2, 1).linear(7, 1).build());
+        chi_roles[0] = Formula::Expr(
+            PolyBuilder::new()
+                .linear(0, 1)
+                .linear(2, 1)
+                .quadratic(1, 2, 1)
+                .linear(7, 1)
+                .build(),
+        );
         chi_roles.extend([d_unit(5), spare(), Formula::Forward]);
         let d: Vec<Formula> = (0..8).map(|c| if c % 2 == 0 { d_unit(c) } else { spare() }).collect();
         Self {
@@ -151,7 +165,11 @@ impl D8 {
             for x in 0..5 {
                 for z in 0..64 {
                     let k = 64 * x + z;
-                    let (row, s) = if k < chi_rows.len() { (chi_rows[k], 5) } else { self.unit(b) };
+                    let (row, s) = if k < chi_rows.len() {
+                        (chi_rows[k], 5)
+                    } else {
+                        self.unit(b)
+                    };
                     b.place(row, s, c[(x + 4) % 5][z]);
                     b.place(row, s + 1, c2[(x + 1) % 5][(z + 63) % 64]);
                     let d = b.produce(row, s);

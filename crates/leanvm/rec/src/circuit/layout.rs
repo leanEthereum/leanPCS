@@ -372,8 +372,11 @@ impl Builder {
             );
         }
         // Each (region, role)'s reads, once.
-        let role_reads: Vec<Vec<Vec<u8>>> =
-            self.regions.iter().map(|r| r.roles.iter().map(Formula::reads).collect()).collect();
+        let role_reads: Vec<Vec<Vec<u8>>> = self
+            .regions
+            .iter()
+            .map(|r| r.roles.iter().map(Formula::reads).collect())
+            .collect();
         // Rows a task of the checks below takes.
         const CHECK_ROWS: usize = 1 << 12;
         let dead = parallel::map_reduce(
@@ -774,7 +777,12 @@ pub fn pad_counts(count: &[usize], regions: &[Region]) -> Vec<usize> {
     let step = |r: usize, k: u32| -> (u32, f64) {
         let c = count[r];
         (k + 1..=c.count_ones())
-            .map(|j| (j, (pad(c, k) - pad(c, j)) as f64 / (j - k) as f64 / roles[r].max(1) as f64))
+            .map(|j| {
+                (
+                    j,
+                    (pad(c, k) - pad(c, j)) as f64 / (j - k) as f64 / roles[r].max(1) as f64,
+                )
+            })
             .fold((k + 1, f64::MIN), |best, s| if s.1 > best.1 { s } else { best })
     };
     while rows(&k) > budget {

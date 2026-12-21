@@ -41,8 +41,8 @@
 //! distinct elements. Each port's [`Source`] says which; [`Circuit::calls`] rebuilds `π1`'s claims from
 //! them, as `π2`'s contract does (32-byte words).
 
-use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
 use leanvm_statement::field::{E, K};
+use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
 
 /// The witness: one `K` word a position, `N` of them.
 pub type Witness = Vec<K>;
@@ -67,7 +67,11 @@ impl Poly {
     {
         // A coefficient 1 (almost every one) costs no product.
         let scaled = |k: K, x: F| if k == K(1) { x } else { F::from(k) * x };
-        let mut out = if self.constant == K(0) { F::default() } else { F::from(self.constant) };
+        let mut out = if self.constant == K(0) {
+            F::default()
+        } else {
+            F::from(self.constant)
+        };
         for &(c, k) in &self.linear {
             out = out + scaled(k, cells[c as usize]);
         }
@@ -197,7 +201,10 @@ pub enum CallWord {
     /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (π1's paired batch,
     /// univariate `SPEC.md` §14.1: a pair's challenge `z` is the port, its two coordinates `y_0(z) = z + β_1 y_1(z)`,
     /// `y_1(z) = z² + z` words of the calls), as an element's word.
-    Pair { element: u32, coordinate: u8 },
+    Pair {
+        element: u32,
+        coordinate: u8,
+    },
 }
 
 /// `CallWord::Pair`'s word: coordinate `k` of `pair_point(z)`.
@@ -232,7 +239,13 @@ pub fn payload_limbs(payload: &[u8; PAYLOAD_BYTES]) -> [u64; PAYLOAD_WORDS] {
 /// A root's limbs: limb `l` the big-endian `u64` of bytes `32−8l..40−8l`, so that `L_0 + Y L_1 + Y² L_2` is its bytes
 /// `16..40` as a scalar and `L_3 + Y L_4` its bytes `0..16` (`transcript::root_halves`).
 pub fn root_limbs(root: &[u8; ROOT_BYTES]) -> [u64; ROOT_BYTES / 8] {
-    std::array::from_fn(|l| u64::from_be_bytes(root[ROOT_BYTES - 8 - 8 * l..ROOT_BYTES - 8 * l].try_into().expect("8 bytes")))
+    std::array::from_fn(|l| {
+        u64::from_be_bytes(
+            root[ROOT_BYTES - 8 - 8 * l..ROOT_BYTES - 8 * l]
+                .try_into()
+                .expect("8 bytes"),
+        )
+    })
 }
 
 /// A root's tail word (`CallWord::RootTail`).
@@ -404,7 +417,9 @@ impl Circuit {
                         CallWord::Root(i) => public.roots[i as usize][..32].try_into().expect("32 bytes"),
                         CallWord::RootTail(i) => root_tail(&public.roots[i as usize]),
                         CallWord::Element(i) => element_word(public.elements[i as usize]),
-                        CallWord::Pair { element, coordinate } => pair_word(public.elements[element as usize], coordinate),
+                        CallWord::Pair { element, coordinate } => {
+                            pair_word(public.elements[element as usize], coordinate)
+                        }
                     })
                     .collect()
             })

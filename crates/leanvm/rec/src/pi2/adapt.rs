@@ -33,7 +33,13 @@ pub fn port_formula(limbs: &[u8]) -> Formula {
         3 => vec![Coeff::ONE, y, Coeff::e(F192::Y * F192::Y)],
         4 => vec![Coeff::ONE, y, Coeff::gamma(1), Coeff { gamma: 1, ..y }],
         // A root, a frame payload: `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`.
-        5 => vec![Coeff::ONE, y, Coeff::e(F192::Y * F192::Y), Coeff::gamma(1), Coeff { gamma: 1, ..y }],
+        5 => vec![
+            Coeff::ONE,
+            y,
+            Coeff::e(F192::Y * F192::Y),
+            Coeff::gamma(1),
+            Coeff { gamma: 1, ..y },
+        ],
         n => panic!("a port of {n} limbs"),
     };
     Formula::linear(Lin {
@@ -127,10 +133,21 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
         }
     }
     let (roots, elements) = public_counts(c);
-    let element_read = |e: usize| if c.narrow.contains(&(e as u32)) { Read::Narrow } else { Read::Scalar };
+    let element_read = |e: usize| {
+        if c.narrow.contains(&(e as u32)) {
+            Read::Narrow
+        } else {
+            Read::Scalar
+        }
+    };
     // The hashed claims' hashes (in order), then the stream's roots and elements.
     let hashes = c.hashed.len();
-    let reads = [vec![Read::Hash; hashes], vec![Read::Root; roots], (0..elements).map(element_read).collect()].concat();
+    let reads = [
+        vec![Read::Hash; hashes],
+        vec![Read::Root; roots],
+        (0..elements).map(element_read).collect(),
+    ]
+    .concat();
     let words = leanvm_statement::transcript::PAYLOAD_WORDS;
     let root_at = |i: u32| (4 + words * hashes + 2 * i as usize) as u16;
     let element_at = |i: u32| (4 + words * hashes + 2 * roots + i as usize) as u16;

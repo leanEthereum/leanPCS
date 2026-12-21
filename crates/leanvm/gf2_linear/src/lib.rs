@@ -96,7 +96,11 @@ impl<const N: usize> Linear<N> {
             target_arch = "x86_64",
             target_feature = "gfni",
             target_feature = "avx2",
-            not(all(target_feature = "avx512f", target_feature = "avx512bw", target_feature = "avx512vbmi"))
+            not(all(
+                target_feature = "avx512f",
+                target_feature = "avx512bw",
+                target_feature = "avx512vbmi"
+            ))
         ))]
         {
             // SAFETY: the kernel's target features are enabled at compile time.
@@ -104,8 +108,11 @@ impl<const N: usize> Linear<N> {
         }
         #[cfg(not(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx2")))]
         {
-            let each: [[F192; N]; 8] = std::array::from_fn(|e| self.at(F192::new(limbs[0][e], limbs[1][e], limbs[2][e])));
-            std::array::from_fn(|n| std::array::from_fn(|h| std::array::from_fn(|e| [each[e][n].c0, each[e][n].c1, each[e][n].c2][h])))
+            let each: [[F192; N]; 8] =
+                std::array::from_fn(|e| self.at(F192::new(limbs[0][e], limbs[1][e], limbs[2][e])));
+            std::array::from_fn(|n| {
+                std::array::from_fn(|h| std::array::from_fn(|e| [each[e][n].c0, each[e][n].c1, each[e][n].c2][h]))
+            })
         }
     }
 
@@ -164,7 +171,11 @@ impl<const N: usize> Linear<N> {
     target_arch = "x86_64",
     target_feature = "gfni",
     target_feature = "avx2",
-    not(all(target_feature = "avx512f", target_feature = "avx512bw", target_feature = "avx512vbmi"))
+    not(all(
+        target_feature = "avx512f",
+        target_feature = "avx512bw",
+        target_feature = "avx512vbmi"
+    ))
 ))]
 impl<const N: usize> Linear<N> {
     /// [`Linear::at8_limbs`] by `vgf2p8affineqb` on 256-bit registers (this repository's AVX2 + GFNI port of the
@@ -207,7 +218,11 @@ impl<const N: usize> Linear<N> {
     target_arch = "x86_64",
     target_feature = "gfni",
     target_feature = "avx2",
-    not(all(target_feature = "avx512f", target_feature = "avx512bw", target_feature = "avx512vbmi"))
+    not(all(
+        target_feature = "avx512f",
+        target_feature = "avx512bw",
+        target_feature = "avx512vbmi"
+    ))
 ))]
 #[inline(always)]
 fn transpose_bytes(w: &[u64; 8]) -> [u64; 8] {
@@ -285,10 +300,14 @@ mod tests {
                 };
                 assert_eq!(map.at(xk), [direct(&a), direct(&b[..17])]);
                 assert_eq!([eight[0][k], eight[1][k]], map.at(xk));
-                let limbs: [[u64; 8]; 3] = std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
+                let limbs: [[u64; 8]; 3] =
+                    std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
                 let by_limbs = map.at8_limbs(&limbs);
                 for n in 0..2 {
-                    assert_eq!(F192::new(by_limbs[n][0][k], by_limbs[n][1][k], by_limbs[n][2][k]), eight[n][k]);
+                    assert_eq!(
+                        F192::new(by_limbs[n][0][k], by_limbs[n][1][k], by_limbs[n][2][k]),
+                        eight[n][k]
+                    );
                 }
             }
         }

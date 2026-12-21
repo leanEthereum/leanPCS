@@ -37,7 +37,14 @@ use std::collections::HashMap;
 use support::{Audit, FREE, Force, HOLE, xorshift};
 
 fn compiled(recorded: &Recorded, public: [u8; 32], stream: &[u8]) -> Compiled {
-    pi2(recorded, &Inputs { program_iv: PROGRAM_IV, public, stream })
+    pi2(
+        recorded,
+        &Inputs {
+            program_iv: PROGRAM_IV,
+            public,
+            stream,
+        },
+    )
 }
 
 fn audit(name: &str, flips: usize) {
@@ -55,7 +62,10 @@ fn audit(name: &str, flips: usize) {
     // 2. The evaluator reproduces the compiler's witness from the bits and the free values alone.
     let again = a.evaluate(honest, &HashMap::new());
     let differing = (0..n).filter(|&i| again[i] != honest[i]).count();
-    assert_eq!(differing, 0, "{name}: the witness is the formulas' on its bits and free values");
+    assert_eq!(
+        differing, 0,
+        "{name}: the witness is the formulas' on its bits and free values"
+    );
 
     // 1, 3. The ports' cone.
     let masks = a.port_masks();
@@ -134,15 +144,26 @@ fn audit(name: &str, flips: usize) {
     assert_eq!(other_self, 0, "{name}: a non-bit self-reference in the ports' cone");
     // The free values the ports read are the compiler's (`Stats::free_values`), nine: the limbs of π1's three 24-byte
     // stream scalars never hashed. Another would be a value no formula constrains.
-    assert_eq!(free_cycles.len(), c.finished.stats.free_values, "{name}: the free cycles in the ports' cone");
+    assert_eq!(
+        free_cycles.len(),
+        c.finished.stats.free_values,
+        "{name}: the free cycles in the ports' cone"
+    );
     assert_eq!(c.finished.stats.free_values, 9, "{name}: the free values");
-    assert_eq!(unchecked, 0, "{name}: a bit in the cone that no zero port and no statement reads");
+    assert_eq!(
+        unchecked, 0,
+        "{name}: a bit in the cone that no zero port and no statement reads"
+    );
 
     // 3. Bits flipped, the witness re-evaluated: valid but for the public side, and a zero port catches it.
     let mut seed = 0x9e37_79b9_7f4a_7c15u64;
     let mut caught_by: std::collections::BTreeMap<String, usize> = Default::default();
     for k in 0..flips {
-        let pool = if k % 2 == 0 && !element_like.is_empty() { &element_like } else { &bits };
+        let pool = if k % 2 == 0 && !element_like.is_empty() {
+            &element_like
+        } else {
+            &bits
+        };
         let p = pool[xorshift(&mut seed) as usize % pool.len()];
         let mut given = honest.clone();
         given[p] = given[p] + K(1);
@@ -151,7 +172,11 @@ fn audit(name: &str, flips: usize) {
         let payloads_changed = public.claim_hashes != c.public.claim_hashes;
         match circuit.check(&w, &public) {
             Err(Failure::Public { port, .. }) => {
-                assert_eq!(circuit.ports[port as usize].source, Source::Zero, "only a zero port is left to fail");
+                assert_eq!(
+                    circuit.ports[port as usize].source,
+                    Source::Zero,
+                    "only a zero port is left to fail"
+                );
                 *caught_by
                     .entry(format!(
                         "zero port (payloads {})",
@@ -170,8 +195,7 @@ fn audit(name: &str, flips: usize) {
     // 3b. Targeted: a non-bit at a fused bit's and a copied bit's self-loop; a wrong value pushed by a Θ row (a b, a C),
     // a Χ row (a χ output, a D), a last round's D unit and a fused XOR slot, each kept consistent downstream.
     for region in ["bit+xor", "bit+copy"] {
-        let targets: Vec<usize> =
-            bits.iter().copied().filter(|&p| a.region(p) == region).collect();
+        let targets: Vec<usize> = bits.iter().copied().filter(|&p| a.region(p) == region).collect();
         for k in 0..3 {
             let p = targets[xorshift(&mut seed) as usize % targets.len()];
             let mut given = honest.clone();
@@ -211,12 +235,16 @@ fn audit(name: &str, flips: usize) {
             let w = a.evaluate(honest, &HashMap::from([(p, Force::Add(K(1)))]));
             let public = a.public_of(&w, &c.public);
             match circuit.check(&w, &public) {
-                Err(Failure::Push { position, .. }) => assert_eq!(position as usize, p, "the slot's own formula rejects it"),
+                Err(Failure::Push { position, .. }) => {
+                    assert_eq!(position as usize, p, "the slot's own formula rejects it")
+                }
                 other => panic!("{name}: a wrong push at {p} ({region} role {role}): {other:?}"),
             }
         }
     }
-    println!("{name}: non-bits at bit slots and wrong pushes at the Θ rows' b and C, the Χ rows' χ and D, the last rounds' D units and fused XOR slots: all rejected at the slot");
+    println!(
+        "{name}: non-bits at bit slots and wrong pushes at the Θ rows' b and C, the Χ rows' χ and D, the last rounds' D units and fused XOR slots: all rejected at the slot"
+    );
 
     // 4. The payloads against an independent encoding, on streams that are no proof too.
     let iv = recorded.iv(&PROGRAM_IV);
@@ -225,19 +253,35 @@ fn audit(name: &str, flips: usize) {
     let random = leanvm_univariate::contract::sample_stream(stream.len(), 0xfeed_beef);
     let hashed: Vec<usize> = circuit.hashed.iter().map(|&i| i as usize).collect();
     for (label, st) in [("real", stream.clone()), ("flipped", flipped), ("random", random)] {
-        let m = if label == "real" { None } else { Some(compiled(&recorded, v.public, &st)) };
+        let m = if label == "real" {
+            None
+        } else {
+            Some(compiled(&recorded, v.public, &st))
+        };
         let public = m.as_ref().map_or(&c.public, |m| &m.public);
         let values = evaluate(&recorded.graph, keccak_seed(&NAME, &iv, &v.public), &v.public, &st);
         let claims = leanvm_rec::eval::call_inputs(&recorded, &values, &st);
         let lens: Vec<usize> = claims.iter().map(Vec::len).collect();
-        let expected: Vec<[u8; 40]> = hashed.iter().map(|&i| leanvm_rec::statement::claim_hash(&claims[i])).collect();
-        assert_eq!(public.claim_hashes, expected, "{name}, {label} stream: the claims' hashes");
+        let expected: Vec<[u8; 40]> = hashed
+            .iter()
+            .map(|&i| leanvm_rec::statement::claim_hash(&claims[i]))
+            .collect();
+        assert_eq!(
+            public.claim_hashes, expected,
+            "{name}, {label} stream: the claims' hashes"
+        );
         if let Some(m) = &m {
             assert_eq!(m.finished.circuit.sigma, circuit.sigma);
             assert_eq!(m.finished.circuit.kappa, circuit.kappa);
-            assert_eq!(a.evaluate(&m.finished.witness, &HashMap::new()), m.finished.witness, "{label}: re-evaluated");
+            assert_eq!(
+                a.evaluate(&m.finished.witness, &HashMap::new()),
+                m.finished.witness,
+                "{label}: re-evaluated"
+            );
         }
-        println!("{name}, {label} stream: claims of {lens:?} bytes; each hash is h40(\"leanPCS-claim\", ·) of its independent encoding");
+        println!(
+            "{name}, {label} stream: claims of {lens:?} bytes; each hash is h40(\"leanPCS-claim\", ·) of its independent encoding"
+        );
     }
 }
 
@@ -277,7 +321,13 @@ fn audit_v8(name: &str) {
     let (n, w) = (circuit.n(), a.w);
     assert_eq!(w, 8, "D8t");
     assert!(circuit.kappa.is_empty(), "{name}: a setup constant");
-    let region = |name: &str| circuit.regions.iter().position(|r| r.name == name).unwrap_or_else(|| panic!("region {name}")) as u16;
+    let region = |name: &str| {
+        circuit
+            .regions
+            .iter()
+            .position(|r| r.name == name)
+            .unwrap_or_else(|| panic!("region {name}")) as u16
+    };
     let (one, chi) = (region("one"), region("keccak8/chi"));
     for (r, reg) in circuit.regions.iter().enumerate() {
         for f in &reg.roles {
@@ -292,7 +342,11 @@ fn audit_v8(name: &str) {
     }
     let one_blocks: Vec<_> = circuit.blocks.iter().filter(|b| b.region == one).collect();
     assert_eq!(one_blocks.len(), 1, "{name}: the `one` region is one block");
-    assert_eq!(1usize << one_blocks[0].log_rows, c.finished.stats.rows["one"], "{name}: no padding row of ones");
+    assert_eq!(
+        1usize << one_blocks[0].log_rows,
+        c.finished.stats.rows["one"],
+        "{name}: no padding row of ones"
+    );
     let mut ones = 0usize;
     for q in (0..n).filter(|&q| a.row_regions[q / w] == one) {
         assert_eq!(a.kind[q], 1);
@@ -316,13 +370,21 @@ fn audit_v8(name: &str) {
             assert_eq!(honest[cell], K(0));
             by_spare.push(origin as usize);
         } else {
-            assert_eq!(a.row_regions[origin as usize / w], one, "{name}: Χ row {row}'s cell 7 pulls neither a one nor its spare");
+            assert_eq!(
+                a.row_regions[origin as usize / w],
+                one,
+                "{name}: Χ row {row}'s cell 7 pulls neither a one nor its spare"
+            );
             assert_eq!(honest[cell], K(1));
             by_one.push(origin as usize);
         }
     }
     assert_eq!(by_one.len(), 86 * c.permutations, "{name}: ι's ones, 86 a permutation");
-    assert_eq!(by_one.len() + by_spare.len(), c.finished.stats.rows["keccak8/chi"], "{name}: every Χ row made");
+    assert_eq!(
+        by_one.len() + by_spare.len(),
+        c.finished.stats.rows["keccak8/chi"],
+        "{name}: every Χ row made"
+    );
     println!(
         "{name}: no κ; {ones} ones in one block; {} Χ rows' cell 7: {} pull a one ({} permutations), {} their own spare zero; {padding} padding rows",
         by_one.len() + by_spare.len(),
@@ -331,13 +393,19 @@ fn audit_v8(name: &str) {
         by_spare.len()
     );
     let mut seed = 0x51ed_270b_9e37_79b9u64;
-    for (label, pool, delta) in [("a one feeding ι", &by_one, K(1)), ("a spare zero feeding ι", &by_spare, K(1)), ("a one feeding ι, a non-bit", &by_one, K(6))] {
+    for (label, pool, delta) in [
+        ("a one feeding ι", &by_one, K(1)),
+        ("a spare zero feeding ι", &by_spare, K(1)),
+        ("a one feeding ι, a non-bit", &by_one, K(6)),
+    ] {
         let p = pool[xorshift(&mut seed) as usize % pool.len()];
         assert_eq!(a.kind[p], 1);
         let wrong = a.evaluate(honest, &HashMap::from([(p, Force::Add(delta))]));
         let public = a.public_of(&wrong, &c.public);
         match circuit.check(&wrong, &public) {
-            Err(Failure::Push { position, .. }) => assert_eq!(position as usize, p, "the slot's own formula rejects it"),
+            Err(Failure::Push { position, .. }) => {
+                assert_eq!(position as usize, p, "the slot's own formula rejects it")
+            }
             other => panic!("{name}: {label} at {p}: {other:?}"),
         }
         assert!(circuit.check(&wrong, &c.public).is_err());

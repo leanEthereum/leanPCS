@@ -32,17 +32,17 @@ static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
 use std::fmt::Write;
 
-use leanvm_statement::shapes::PROGRAM_IV;
+use leanvm_rec::PI1;
+use leanvm_rec::REFERENCE;
 use leanvm_rec::circuit::compile::{Inputs, pi2};
 use leanvm_rec::circuit::spec::CallWord;
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::{Circuit, Coeff, Formula, Lin, Read};
 use leanvm_rec::pi2::prover::Setup;
 use leanvm_rec::pi2::verifier::Spec;
-use leanvm_rec::REFERENCE;
-use leanvm_univariate::contract::{Recorded, SetupRoots, contract_iv, record_verifier};
+use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_univariate::Shape;
-use leanvm_rec::PI1;
+use leanvm_univariate::contract::{Recorded, SetupRoots, contract_iv, record_verifier};
 
 /// The reference workload: leanVM 9d50c92a3's Keccak VM at 128 signatures (`leanvm_rec::REFERENCE`,
 /// `leanvm_statement::shapes::reference()`; Lean's `RecGraphKeccak.Pi1.keccak128`).
@@ -54,7 +54,11 @@ fn data_path(ns: &str) -> std::path::PathBuf {
 }
 
 fn regenerate_command(ns: &str) -> String {
-    let test = if ns == "Data8" { "keccak_statement_data8_is_current" } else { "keccak_statement_data_is_current" };
+    let test = if ns == "Data8" {
+        "keccak_statement_data8_is_current"
+    } else {
+        "keccak_statement_data_is_current"
+    };
     format!("UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_statement_keccak -- --ignored {test}")
 }
 
@@ -247,7 +251,12 @@ fn render(circuit: &Circuit, calls: &[Vec<CallWord>], hashed: &[u32], c: &Consta
     writeln!(
         w,
         "def holes : List ℕ := [{}]",
-        circuit.public.iter().map(|t| hole[&t.tag].to_string()).collect::<Vec<_>>().join(", ")
+        circuit
+            .public
+            .iter()
+            .map(|t| hole[&t.tag].to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
     )
     .unwrap();
     writeln!(w).unwrap();
@@ -311,7 +320,12 @@ fn render(circuit: &Circuit, calls: &[Vec<CallWord>], hashed: &[u32], c: &Consta
     writeln!(w).unwrap();
     if ns == "Data8" {
         writeln!(w).unwrap();
-        writeln!(w, "theorem circuit_logRow : circuit.logRow = {} := rfl", circuit.log_row).unwrap();
+        writeln!(
+            w,
+            "theorem circuit_logRow : circuit.logRow = {} := rfl",
+            circuit.log_row
+        )
+        .unwrap();
         writeln!(w, "theorem circuit_logN : circuit.logN = {} := rfl", circuit.log_n).unwrap();
         writeln!(w).unwrap();
     }
@@ -328,7 +342,9 @@ struct Made {
 }
 
 fn make(recorded: &Recorded, seed: usize, public: [u8; 32]) -> Made {
-    let stream: Vec<u8> = (0..recorded.stream_len).map(|i| (i * (37 + 2 * seed) + 11 + seed) as u8).collect();
+    let stream: Vec<u8> = (0..recorded.stream_len)
+        .map(|i| (i * (37 + 2 * seed) + 11 + seed) as u8)
+        .collect();
     let c = pi2(
         recorded,
         &Inputs {
@@ -395,12 +411,7 @@ fn data_is_current(ns: &'static str) {
         assert_eq!(KECCAK_128.log_memory, 20);
         assert_eq!(KECCAK_128.log_bytecode, 18);
         assert_eq!(KECCAK_128.table_rows, [24260, 36229, 24626, 35812, 15509, 17712]);
-        let iv = contract_iv(
-            &KECCAK_128,
-            PI1,
-            &PROGRAM_IV,
-            &SetupRoots::REFERENCE,
-        );
+        let iv = contract_iv(&KECCAK_128, PI1, &PROGRAM_IV, &SetupRoots::REFERENCE);
         assert_eq!(recorded.iv(&PROGRAM_IV), iv);
         eprintln!("SetupRoots::REFERENCE: f {}", hex(&SetupRoots::REFERENCE.f));
         let a = make(&recorded, 0, [3; 32]);
@@ -419,7 +430,11 @@ fn data_is_current(ns: &'static str) {
             assert_eq!(a.hashed, b.hashed, "the hashed claims do not depend on the stream");
             assert_eq!(a.circuit.sigma, b.circuit.sigma, "σ does not depend on the stream");
             assert_eq!(a.circuit.kappa, b.circuit.kappa, "κ does not depend on the stream");
-            assert_eq!(a.circuit.digest(), b.circuit.digest(), "the digest does not depend on the stream");
+            assert_eq!(
+                a.circuit.digest(),
+                b.circuit.digest(),
+                "the digest does not depend on the stream"
+            );
             assert!(
                 text_a == render(&b.circuit, &b.calls, &b.hashed, &placeholder(&b), ns),
                 "the circuit's tables do not depend on the stream"

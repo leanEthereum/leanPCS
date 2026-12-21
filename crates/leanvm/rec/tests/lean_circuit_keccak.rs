@@ -14,15 +14,14 @@ use std::fmt::Write;
 
 use support::{circuit_text, deep, hex, word_hex};
 
+use leanvm_rec::PI1;
+use leanvm_rec::REFERENCE;
+use leanvm_rec::circuit::compile::{Inputs, pi2};
 use leanvm_statement::VerifierError;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_rec::circuit::compile::{Inputs, pi2};
 use leanvm_univariate::contract::{Recorded, calls, record_verifier};
-use leanvm_rec::REFERENCE;
-use leanvm_rec::PI1;
-
 
 fn node_line(node: &Node) -> String {
     match *node {
@@ -51,7 +50,13 @@ fn graph_text(recorded: &Recorded, hashed: &[u32]) -> String {
     writeln!(o, "iv {}", hex(&recorded.iv(&PROGRAM_IV))).unwrap();
     writeln!(o, "stream_len {}", recorded.stream_len).unwrap();
     writeln!(o, "roots_at {} {}", recorded.roots_at[0], recorded.roots_at[1]).unwrap();
-    writeln!(o, "hashed {}{}", hashed.len(), hashed.iter().map(|i| format!(" {i}")).collect::<String>()).unwrap();
+    writeln!(
+        o,
+        "hashed {}{}",
+        hashed.len(),
+        hashed.iter().map(|i| format!(" {i}")).collect::<String>()
+    )
+    .unwrap();
     writeln!(o, "nodes {}", g.nodes.len()).unwrap();
     for n in &g.nodes {
         writeln!(o, "{}", node_line(n)).unwrap();
@@ -61,7 +66,13 @@ fn graph_text(recorded: &Recorded, hashed: &[u32]) -> String {
     writeln!(o, "nonzero {}{}", g.nonzero.len(), ids(&g.nonzero)).unwrap();
     writeln!(o, "kernels {}", g.kernels.len()).unwrap();
     for k in &g.kernels {
-        writeln!(o, "kernel {}{}", k.len(), k.iter().map(|i| format!(" {i}")).collect::<String>()).unwrap();
+        writeln!(
+            o,
+            "kernel {}{}",
+            k.len(),
+            k.iter().map(|i| format!(" {i}")).collect::<String>()
+        )
+        .unwrap();
     }
     let cs = calls(recorded);
     writeln!(o, "calls {}", cs.len()).unwrap();

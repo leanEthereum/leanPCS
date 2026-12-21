@@ -57,12 +57,23 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
     let (public_input, values) = adapt::public_values(&public);
     let spec = Spec::of(&circuit);
     let setup = Setup::new(&circuit);
-    let iv = prover::iv(&[0x11; 32], &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
+    let iv = prover::iv(
+        &[0x11; 32],
+        &circuit.digest(),
+        &setup.root(),
+        setup.ood(),
+        circuit.log_n,
+    );
     let witness = adapt::witness(&w);
     let claim = leanvm_rec::pi2::contract::claim_of(&public_input);
     let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
     assert_eq!(claims_hold(&proved, &setup), [true; 3]);
-    writeln!(out, "VECTOR example {log_n}{}", if variant { " narrow-frame" } else { "" }).unwrap();
+    writeln!(
+        out,
+        "VECTOR example {log_n}{}",
+        if variant { " narrow-frame" } else { "" }
+    )
+    .unwrap();
     writeln!(out, "SHAPE {} {}", c.log_n, c.log_width).unwrap();
     for region in &c.regions {
         let roles: Vec<String> = region
@@ -72,8 +83,11 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
                 Formula::Forward => "F".to_string(),
                 Formula::Expr(p) => {
                     let lin: Vec<String> = p.linear.iter().map(|(c, k)| format!("{c}:{:x}", k.0)).collect();
-                    let quad: Vec<String> =
-                        p.quadratic.iter().map(|(a, b, k)| format!("{a}:{b}:{:x}", k.0)).collect();
+                    let quad: Vec<String> = p
+                        .quadratic
+                        .iter()
+                        .map(|(a, b, k)| format!("{a}:{b}:{:x}", k.0))
+                        .collect();
                     format!("E{};{}", lin.join(","), quad.join(","))
                 }
                 Formula::Port(limbs) => {

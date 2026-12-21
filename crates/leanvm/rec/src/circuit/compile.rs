@@ -88,7 +88,10 @@ fn assert_typed(graph: &Graph) {
         };
         match *node {
             Node::Add(a, b) | Node::Mul(a, b) => {
-                assert!(!is_state(earlier(a)) && !is_state(earlier(b)), "a sum or a product reads elements")
+                assert!(
+                    !is_state(earlier(a)) && !is_state(earlier(b)),
+                    "a sum or a product reads elements"
+                )
             }
             Node::Bits(v, ..) => assert!(!is_state(earlier(v)), "a bit field reads an element"),
             Node::Hash(s, ..) | Node::Low(s) | Node::Narrow(s) => {
@@ -99,11 +102,18 @@ fn assert_typed(graph: &Graph) {
                     matches!(graph.nodes[earlier(s) as usize], Node::Hash(..)),
                     "a wide challenge reads a hash"
                 );
-                assert!((1..leanvm_statement::transcript::WIDE_MAX as u8).contains(&k), "a wide challenge's index");
+                assert!(
+                    (1..leanvm_statement::transcript::WIDE_MAX as u8).contains(&k),
+                    "a wide challenge's index"
+                );
             }
             Node::RingWeight(k, n) => {
                 let ops = &graph.kernels[k as usize];
-                assert_eq!(ops.len(), 2 * n as usize + ring_tower::STAGES, "a ring weight's map has 6 stages");
+                assert_eq!(
+                    ops.len(),
+                    2 * n as usize + ring_tower::STAGES,
+                    "a ring weight's map has 6 stages"
+                );
                 for &a in ops {
                     assert!(!is_state(earlier(a)), "a ring weight reads elements");
                 }
@@ -186,7 +196,10 @@ fn konst(b: &mut Builder, consts: &mut Constants, packer: &mut Packer, c: u64) -
     if c <= 1 {
         return consts.fresh(b, K(c));
     }
-    let bits: Vec<(usize, Value)> = (0..64).filter(|e| c >> e & 1 == 1).map(|e| (e, consts.fresh(b, K(1)))).collect();
+    let bits: Vec<(usize, Value)> = (0..64)
+        .filter(|e| c >> e & 1 == 1)
+        .map(|e| (e, consts.fresh(b, K(1))))
+        .collect();
     packer.pack(b, consts, &bits)
 }
 
@@ -296,8 +309,11 @@ pub struct Trace {
 /// `recorded` gets the same circuit.
 fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool, max_positions: usize) -> (Compiled, Option<Trace>) {
     let claims = calls(recorded).len();
-    let mut hashed: Vec<usize> =
-        hashed_claims(recorded.variant.fs).iter().copied().filter(|&ci| ci < claims).collect();
+    let mut hashed: Vec<usize> = hashed_claims(recorded.variant.fs)
+        .iter()
+        .copied()
+        .filter(|&ci| ci < claims)
+        .collect();
     loop {
         let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed);
         let stats = &compiled.finished.stats;
@@ -657,7 +673,11 @@ fn compile_hashing(
             message.extend(constant_bits(&encoding));
             // A forwarded bit at the message's next position.
             let mut forwarded = |message: &mut Vec<Bit>, b: &mut Builder, v: Value| {
-                let bit = if message.len() < crate::KECCAK_RATE * 8 { copies.copy(b, v) } else { v };
+                let bit = if message.len() < crate::KECCAK_RATE * 8 {
+                    copies.copy(b, v)
+                } else {
+                    v
+                };
                 message.push(Bit::V(bit));
             };
             for (k, w) in words.iter().enumerate() {
@@ -691,7 +711,9 @@ fn compile_hashing(
                         encoding.extend(&bytes[8..]);
                         match g.nodes[id as usize] {
                             Node::Const(_) => message.extend(constant_bits(&bytes[8..])),
-                            Node::Input { offset, len: 24 } if hashed[offset as usize..offset as usize + 24].iter().all(|&h| h) => {
+                            Node::Input { offset, len: 24 }
+                                if hashed[offset as usize..offset as usize + 24].iter().all(|&h| h) =>
+                            {
                                 for i in 8 * offset as usize..8 * (offset as usize + 24) {
                                     forwarded(&mut message, &mut b, stream_bit(i));
                                 }
@@ -719,7 +741,13 @@ fn compile_hashing(
                                             free_bits[0] += 1;
                                             v
                                         };
-                                        given.push((v, Given::Bit { value: l[li], bit: e as u8 }));
+                                        given.push((
+                                            v,
+                                            Given::Bit {
+                                                value: l[li],
+                                                bit: e as u8,
+                                            },
+                                        ));
                                         limb_bits[li].push((e, v));
                                     }
                                 }
@@ -735,14 +763,21 @@ fn compile_hashing(
                     other => panic!("a claim's word {other:?}"),
                 }
             }
-            assert_eq!(encoding.len(), pcs_claim::lean_pcs::claim_len(n), "the claim's encoding");
-            assert_eq!(message.len(), 8 * (tag.len() + encoding.len()), "a message bit a tagged claim's bit");
+            assert_eq!(
+                encoding.len(),
+                pcs_claim::lean_pcs::claim_len(n),
+                "the claim's encoding"
+            );
+            assert_eq!(
+                message.len(),
+                8 * (tag.len() + encoding.len()),
+                "a message bit a tagged claim's bit"
+            );
             // `h40` is `K320` of the tagged claim: two Keccak-256 sharing its whole blocks.
             let hash = sponge.k320(&mut b, &mut copies, &message);
             let hash_bit = |i: usize| hash[i];
-            let limbs: [Value; PAYLOAD_WORDS] = std::array::from_fn(|l| {
-                packer.pack(&mut b, &mut sponge.constants, &be_bits(&hash_bit, 8 * l, 8))
-            });
+            let limbs: [Value; PAYLOAD_WORDS] =
+                std::array::from_fn(|l| packer.pack(&mut b, &mut sponge.constants, &be_bits(&hash_bit, 8 * l, 8)));
             packings += 1;
             ports.port(&mut b, &limbs, Source::ClaimHash(k as u32));
             claim_hash_limbs.push(limbs);
@@ -796,7 +831,13 @@ fn compile_hashing(
         roots_at.push(at);
         assert!(hashed[at..at + ROOT_BYTES].iter().all(|&h| h), "a root is hashed");
         let root_limbs: Vec<Value> = (0..ROOT_BYTES / 8)
-            .map(|l| packer.pack(&mut b, &mut sponge.constants, &be_bits(&stream_bit, at + ROOT_BYTES - 8 - 8 * l, 8)))
+            .map(|l| {
+                packer.pack(
+                    &mut b,
+                    &mut sponge.constants,
+                    &be_bits(&stream_bit, at + ROOT_BYTES - 8 - 8 * l, 8),
+                )
+            })
             .collect();
         packings += 1;
         root_of.insert(at, roots.len() as u32);
@@ -869,7 +910,11 @@ fn compile_hashing(
     });
     for (limbs, payload) in claim_hash_limbs.iter().zip(&claim_hashes) {
         let words = limbs.map(|v| finished.words[v as usize].0);
-        assert_eq!(words, super::spec::payload_limbs(payload), "the circuit's hash is the claim's h40");
+        assert_eq!(
+            words,
+            super::spec::payload_limbs(payload),
+            "the circuit's hash is the claim's h40"
+        );
     }
     let compiled = Compiled {
         public: PublicInputs {
@@ -919,4 +964,3 @@ pub fn live(graph: &Graph, outputs: impl IntoIterator<Item = u32>) -> Vec<bool> 
     }
     live
 }
-
