@@ -16,9 +16,9 @@ shares and estimates (§2–§4); none of that design is built.
 `K320` payloads) are π2v8's in the frame-of-claims model, history: π2v10 pays 41,480 and hashes each of π1's claims
 with `h40` (`eipfaithful.md` §7). `lvmnative.md`, cited below, is another run's note, not kept in this repository.
 
-Base: `rec-opt` (`3ada4189`). Hosts: h5 builds the binaries (AVX2: `-C target-cpu=x86-64-v3 -C
-target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; AVX-512: AGENTS.md's flags). h2 times them (Arrow Lake, AVX2,
-8 P-cores, `taskset -c 0-7`), and so does h3 (EPYC 9355P, AVX-512, `taskset -c 0-7`). The benchmark is `crates/leanvm/rec/tests/pipeline.rs` in its default low-memory mode,
+Base: `rec-opt` (`3ada4189`). Builds (AVX2: `-C target-cpu=x86-64-v3 -C
+target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; AVX-512: AGENTS.md's flags). Timed on an Intel Core Ultra 7 265 (Arrow Lake, AVX2,
+8 P-cores, `taskset -c 0-7`) and on an AMD EPYC 9355P (AVX-512, `taskset -c 0-7`). The benchmark is `crates/leanvm/rec/tests/pipeline.rs` in its default low-memory mode,
 `LEANVM_NUM_THREADS=8`, `PIPELINE_REPEAT=3`. Each run's figure is the median of its three warm passes; the
 baseline and the change ran interleaved, three runs each.
 
@@ -56,23 +56,23 @@ changes.
 
 | | `rec-opt` | with `89076bf6` | |
 |---|---:|---:|---:|
-| **h2 AVX2: π1-rec4 to its stream** | 1.496 / 1.503 / 1.503 s | **1.304 / 1.321 / 1.310 s** | **−0.19 s (−13%)** |
-| h2: Flock (zerocheck, lincheck, slices) | 0.501 / 0.500 / 0.503 | 0.309 / 0.313 / 0.314 | −0.19 s (−38%) |
-| h2: π1's openings, π2's proof, π2's openings | 0.495, 1.339, 0.746 | 0.498, 1.343, 0.747 | even |
-| **h2: pipeline total** | 4.066 / 4.088 / 4.093 s | **3.889 / 3.924 / 3.901 s** | **−0.19 s (−4.6%)** |
-| **h3 AVX-512: π1-rec4 to its stream** | 0.853 / 0.858 / 0.872 s | **0.725 / 0.725 / 0.726 s** | **−0.13 s (−15%)** |
-| h3: Flock | 0.331 / 0.329 / 0.344 | 0.197 / 0.196 / 0.197 | −0.14 s |
-| **h3: pipeline total** | 2.170 / 2.181 / 2.199 s | **2.032 / 2.037 / 2.038 s** | **−0.14 s (−6.6%)** |
+| **AVX2: π1-rec4 to its stream** | 1.496 / 1.503 / 1.503 s | **1.304 / 1.321 / 1.310 s** | **−0.19 s (−13%)** |
+| AVX2: Flock (zerocheck, lincheck, slices) | 0.501 / 0.500 / 0.503 | 0.309 / 0.313 / 0.314 | −0.19 s (−38%) |
+| AVX2: π1's openings, π2's proof, π2's openings | 0.495, 1.339, 0.746 | 0.498, 1.343, 0.747 | even |
+| **AVX2: pipeline total** | 4.066 / 4.088 / 4.093 s | **3.889 / 3.924 / 3.901 s** | **−0.19 s (−4.6%)** |
+| **AVX-512: π1-rec4 to its stream** | 0.853 / 0.858 / 0.872 s | **0.725 / 0.725 / 0.726 s** | **−0.13 s (−15%)** |
+| AVX-512: Flock | 0.331 / 0.329 / 0.344 | 0.197 / 0.196 / 0.197 | −0.14 s |
+| **AVX-512: pipeline total** | 2.170 / 2.181 / 2.199 s | **2.032 / 2.037 / 2.038 s** | **−0.14 s (−6.6%)** |
 
-Flock's stages on h5 (AVX2 build, 8 threads): round 1 0.049 → 0.028 s, level 0 0.187 → 0.102 s, level 2 0.146 →
+Flock's stages on an AMD EPYC 9575F (AVX2 build, 8 threads): round 1 0.049 → 0.028 s, level 0 0.187 → 0.102 s, level 2 0.146 →
 0.080 s, level 4 0.055 → 0.030 s, the storing pass 0.038 → 0.024 s. The table rounds (0.016 s) and the lincheck do not
 skip copies.
 
 Calldata, claims, gas (50,552), π2's circuit, the soundness and the Lean are unchanged.
 
-## 2. Where π1's time goes now (h2, AVX2, 8 P-cores)
+## 2. Where π1's time goes now (Core Ultra, AVX2, 8 P-cores)
 
-π1-rec4's phases on h2 at `rec-opt` (measured, `PIPELINE_NOTES=1`), with Flock as the change leaves it:
+π1-rec4's phases on the Core Ultra at `rec-opt` (measured, `PIPELINE_NOTES=1`), with Flock as the change leaves it:
 
 | phase | s | what scales it |
 |---|---:|---|
@@ -98,33 +98,33 @@ about 14–17 ms of π2's AVX2 time, measured in `lvmnative.md`), few `E` operat
 claims (each about 3,560 gas declared; π1's three are hashed into their `K320` payloads inside π2's circuit). π2's
 circuit at 128 signatures uses 15,967,064 of `2^24` positions (95.2%; 0.81M free).
 
-leanVM's own prover proves a comparable statement in 0.112 s on h2 (`lvmnative.md`). It commits `2^22.7` words in all
+leanVM's own prover proves a comparable statement in 0.112 s on the Core Ultra (`lvmnative.md`). It commits `2^22.7` words in all
 and proves Keccak by GKR, so its verifier has 775 permutations. π1 commits every round's state (`2^27.6` words in
 all) and its verifier has 107. Those are the two ends of one trade: each GKR layer is about 40 inner permutations,
-about 4.9M of π2's positions (0.6 s of π2 on h2), so π2 rules out a GKR over all of Keccak's rounds and also a GKR
+about 4.9M of π2's positions (0.6 s of π2 on the Core Ultra), so π2 rules out a GKR over all of Keccak's rounds and also a GKR
 bus (the bus's GKR alone is 187 permutations in leanVM). A denser sponge (π1-rec4 already draws up to five
 challenges a permutation and fills the rate with its messages, 107 against the 105 minimum on its stream, SPEC.md
 §14.4) leaves little to gain on π1-rec4's own transcript. The levers that keep π1's transcript at about 107
 permutations are therefore the ones that **commit less with the same verifier shape**. Every option below keeps
 Keccak-f[1600] for the hash being proved and for the transcript.
 
-Estimates are marked as estimates. "π1" means the proof to its stream plus its openings on h2, after §1 (1.81 s).
+Estimates are marked as estimates. "π1" means the proof to its stream plus its openings on the Core Ultra, after §1 (1.81 s).
 Gas is the recursion's total (today 50,552); the cap is 75,000.
 
-| option | what changes | π1 on h2 (est.) | π2 positions (est.) | gas (est.) | verdict |
+| option | what changes | π1 on AVX2 (est.) | π2 positions (est.) | gas (est.) | verdict |
 |---|---|---:|---|---:|---|
 | **A. Sparse `q_flock`**: padding blocks zero, not committed | the lincheck's constant pin becomes the active-row indicator; `q_flock` committed as one column a set bit of the `SHA3` count (5 cubes at 128 sigs, `2^25.11` words); `C1` `2^27 → 2^26` | **−0.32 s** (commit −0.14, opening −0.12, batch −0.06) → ≈ 1.49 | +≈ 60K (the ring term on 5 cubes) −≈ 120K (batch 26 variables: one Keccak-f fewer) | **50,552** (same claims) | **best first step** |
 | B. Denser Keccak block (`k_log = 16`, `C` general) | `q_flock` `2^10` words a permutation; `v_c` sent; structured terminal with `C`'s 12 nonzeros a row | −0.29 s on top of A (Flock −0.15, `C1` `2^26 → 2^25`: commit and opening −0.14) → ≈ 1.2 | +≈ 25K (terminal), ±0 Keccak-f | 50,552 | second step; Flock kernels with a third witness |
 | C. `q_flock` in its own commitment | 4 claims: `C1'` `2^24`, `Q` `2^26` | −0.2 s | +≈ 0.37M (a root, a `K320`) | +3,560 → ≈ 54,100 | dominated by A |
 | D. Lower-degree `SHA3` leaf (commit `fp·o`) | `SHA3`'s leaf 54.5 → 28.5 pieces | −≈ 0.01–0.03 s | +≈ 7 copies in `Q_W` | 50,552 | small |
 | E. One proof commitment (bus by GKR, constraints by sumcheck) | `C2` gone | −0.3–0.5 s | +≈ 190 Keccak-f (bus GKR) +≈ 70 (table sumcheck): ≈ +32M, `2^25`–`2^26` | ≈ 50K | **no**: π2 grows to 2–4×, slower overall |
-| F. Keccak by GKR over some rounds (commit every `d`-th round's state) | `q_flock` ÷ `d`; GKR over `d − 1` rounds between committed states | up to −0.6 s | ≈ 40 Keccak-f a GKR layer; `d = 2` (12 layers): ≈ +59M | ≈ 50K | **no**: each GKR layer costs π2 ≈ 0.6 s on h2 |
+| F. Keccak by GKR over some rounds (commit every `d`-th round's state) | `q_flock` ÷ `d`; GKR over `d − 1` rounds between committed states | up to −0.6 s | ≈ 40 Keccak-f a GKR layer; `d = 2` (12 layers): ≈ +59M | ≈ 50K | **no**: each GKR layer costs π2 ≈ 0.6 s on AVX2 |
 | G. Smaller `C2` (heap, `Q_tree`) | the bus's product tree on `2^21` leaves is half of `C2` | — | — | — | open: no cheaper grand product without GKR rounds |
 
 **A + B together** (estimate): `C1` at `2^25` (`2^24.11` of `q_flock`, `2^23.26` of columns); `C2` (`2^26`) becomes
-the longest stack. On h2, π1 plus openings ≈ 1.81 − 0.32 − 0.29 ≈ **1.2 s**, and the pipeline ≈ 3.9 − 0.6 ≈ **3.3 s**
-(h3 ≈ 1.75 s). Gas stays 50,552, π2's circuit stays at `2^24`, memory drops about 1–1.5 GB. **Under 1 s for the
-pipeline is out of reach while π2 itself is 2.1 s on h2** (π2's proof 1.34 s plus its openings 0.75 s, measured), as
+the longest stack. On the Core Ultra, π1 plus openings ≈ 1.81 − 0.32 − 0.29 ≈ **1.2 s**, and the pipeline ≈ 3.9 − 0.6 ≈ **3.3 s**
+(EPYC ≈ 1.75 s). Gas stays 50,552, π2's circuit stays at `2^24`, memory drops about 1–1.5 GB. **Under 1 s for the
+pipeline is out of reach while π2 itself is 2.1 s on the Core Ultra** (π2's proof 1.34 s plus its openings 0.75 s, measured), as
 `lvmnative.md` also finds. π1 alone at A + B + §1 would be about 1.2 s; below that, the floor is `C2` (heap and
 quotients, about 0.45 s with its opening) and the quotients (0.3 s).
 
@@ -176,7 +176,7 @@ its padding blocks zero.
 
 - Design A and Design B are not built: each touches the verifier, its recorded graph, π2's compiled circuit and the
   vectors, more than the run's time allowed; they are specified above.
-- The batching sumcheck over copied blocks (0.163 s on h2) is not done. The ring weight is a sum of 64 twisted eq
+- The batching sumcheck over copied blocks (0.163 s on the Core Ultra) is not done. The ring weight is a sum of 64 twisted eq
   terms, each a product of an instance factor and a word factor, so the padding blocks' contribution is
   `Σ_word C_pad(word) Σ_k c_k E_k eq(p_w^(2^k), word)`, with `E_k` the twisted eq summed over the padding instances:
   `2^11` words × 64 terms, computed once. It is not wired into `Weight`'s generic pieces; the estimated gain is −0.04

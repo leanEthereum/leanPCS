@@ -6,8 +6,8 @@
 [`PI2.md`](PI2.md)) commit, open and claim with **leanPCS**, leanVM's 160-bit plain PCS (then leanVM `7ded2a60`, a git
 dependency; since 2026-12-20 leanVM `10a632c8`, vendored in `crates/upstream`; `crates/pcs_claim`'s `lean_pcs`,
 checked by `lean_pcs_verifier`). The PIOPs, their Keccak-256 transcripts and their parameters stay at 128 bits, by
-decision; what is enshrined in Ethereum is at 160 bits. "Measured" figures are from this branch's tests and runs on h4
-(AMD EPYC 9355P); "modelled", from `params/leanvm_rec_params.py`.
+decision; what is enshrined in Ethereum is at 160 bits. "Measured" figures are from this branch's tests and runs on an
+AMD EPYC 9355P; "modelled", from `params/leanvm_rec_params.py`.
 
 This note describes π2v5 on D16v, the switch's π2: its frame of PCS claims with `K320` payloads (§0, §1) and D16v's
 `k4` rows and fused later-block XORs (§3) are history. **π2 is now π2v10 on D8t** ([`PI2.md`](PI2.md)): the same
@@ -20,7 +20,7 @@ of π2 (`W`, the setup's `σ` at `2^24` words, `Q`), π2 at 148.20 bits as `Q/ε
 
 | | before (PCS version 1, `2bec254f`) | after (leanPCS) |
 |---|---:|---:|
-| prover, trace → π1-rec4 → π2 and openings (the pipeline: median of 5 runs interleaved with the other column's, each the median of 5 warm passes, 8 threads, `taskset -c 0-7`, h4, 2026-12-18) | 2.382 s | **2.406 s** |
+| prover, trace → π1-rec4 → π2 and openings (the pipeline: median of 5 runs interleaved with the other column's, each the median of 5 warm passes, 8 threads, `taskset -c 0-7`, the EPYC, 2026-12-18) | 2.382 s | **2.406 s** |
 | of which π1-rec4 / its openings / π2 / its openings (one run) | 0.885 / 0.183 / 0.784 / 0.521 s | 0.900 / 0.200 / 0.758 / 0.547 s |
 | peak RSS | 15.35 GB | 15.76 GB |
 | calldata | 577 B | **593 B** (two roots of 40 bytes) |

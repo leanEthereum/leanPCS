@@ -3,8 +3,8 @@
 # Night run `rgas2`: the recursion's next cut, from an inventory (π2v8: no setup constant)
 
 Base: `night-opt` `55eea311` (π2v7 on D8t with the frame scan: 400 B, 6 claims, **52,024 gas**, standard 42,293).
-π1 is fixed (its PIOP, format, commitments, three claims); only π2 changes. Measured figures are this branch's (h6 for
-correctness, h2 and h3 for timing); "estimate" marks the rest.
+π1 is fixed (its PIOP, format, commitments, three claims); only π2 changes. Measured figures are this branch's (timings on an Intel Core
+Ultra 7 265 and an AMD EPYC 9355P); "estimate" marks the rest.
 
 **Status (2026-12-21).** π2v8's PIOP and constant-free circuit are current (π2v10 keeps them, `eipfaithful.md` §7).
 The gas figures here are of the frame-of-claims model (`pcs_gas` 5,000 + 1,000 a claim, 40 B of frame a claim), history;
@@ -130,8 +130,8 @@ openings), 8 threads, `Memory::Low` (the default), one run = 3 warm passes (medi
 (π2v7 on D8t), interleaved. Phases: π1 / π1's openings / π2's witness / π2's proof / π2's
 openings / total.
 
-**h2** (Intel Core Ultra 7 265, AVX2 + GFNI + 256-bit VPCLMULQDQ, 8 P-cores `taskset -c 0-7`, `-C target-cpu=native`,
-built on h2; load 4.8–6.2 from other work on the other cores):
+**Intel Core Ultra 7 265** (AVX2 + GFNI + 256-bit VPCLMULQDQ, 8 P-cores `taskset -c 0-7`, `-C target-cpu=native`,
+built on it; load 4.8–6.2 from other work on the other cores):
 
 | run | base | π2v8 |
 |---|---|---|
@@ -141,7 +141,7 @@ built on h2; load 4.8–6.2 from other work on the other cores):
 | median total | 4.243 s | **4.207 s (−0.04 s, −0.8%)**: π2's proof −0.05 s, its openings −0.02 s |
 | live peak / warm RSS | 5.30 GB / 6.5–6.9 GB | 5.12 GB / 6.3–7.6 GB |
 
-**h3** (AMD EPYC 9355P, AVX-512, `taskset -c 0-7`, idle; both binaries built on h6 with `AGENTS.md`'s Zen 5 flags, each
+**AMD EPYC 9355P** (AVX-512, `taskset -c 0-7`, idle; both binaries built with `AGENTS.md`'s Zen 5 flags, each
 from its own target directory):
 
 | run | base | π2v8 |
@@ -197,11 +197,11 @@ LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ign
 
 rtime's prover kernels (π2's numerators in interleaved inversion chains; in `Memory::Low` a `σ + κ` column whose `κ`
 was added in the numerators' loop) merged in `4b00bad3`: with π2v8 the setup's words are `σ`'s alone, so the
-`Memory::Low` column is `σ`'s own and nothing is added; rtime's other changes are kept. The tests after the merge
-(h6): every default `leanvm_rec` test, `d8t_attacks`, `pi2_real` (`real_gas`, `real_end_to_end` at 128 and 400
+`Memory::Low` column is `σ`'s own and nothing is added; rtime's other changes are kept. The tests after the merge:
+every default `leanvm_rec` test, `d8t_attacks`, `pi2_real` (`real_gas`, `real_end_to_end` at 128 and 400
 signatures: 376 B, 50,488 gas both; the dropped-claim fallback 640 B, 67,384), unchanged pins.
 
-The pipeline on h2 (AVX2 + GFNI, 8 P-cores, `Memory::Low`, interleaved, base = `night-opt` `6081df4f`; load 4.7–6.1
+The pipeline on the Core Ultra (AVX2 + GFNI, 8 P-cores, `Memory::Low`, interleaved, base = `night-opt` `6081df4f`; load 4.7–6.1
 from other work), π1 / π1's openings / π2's witness / π2's proof / π2's openings / total:
 
 | run | `night-opt` | `night-opt` + π2v8 |
@@ -212,6 +212,6 @@ from other work), π1 / π1's openings / π2's witness / π2's proof / π2's ope
 | median | 4.137 s | **4.022 s (−0.115 s, −2.8%)**: π2's proof −0.07 s, its openings −0.04 s |
 | live peak | 5.02 GB | 4.84 GB |
 
-The π2 prints `aa63bde2`, `62302112` hold (the pipeline's pin check passed on h2). Not adapted at the time: the Lean-facing
+The π2 prints `aa63bde2`, `62302112` hold (the pipeline's pin check passed on the Core Ultra). Not adapted at the time: the Lean-facing
 `tests/lean_d8_circuit.rs` (ignored; `formal/RecCircuit`'s D8 runner) still describes D8t's pre-π2v8 sponge (ι by
 `κ`, no `one` region, `Poly` without its constant): to adapt with the Lean.

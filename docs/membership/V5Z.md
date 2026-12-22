@@ -89,7 +89,7 @@ uniformity).
 
 | | superseded (`PROTOCOL.md`) | v5z |
 |---|---|---|
-| prover, 4 threads (h3, previous PCS) | 1.83 s | 1.82 s (`examples/v5z_bench.rs`, 2026-12-17) |
+| prover, 4 threads (EPYC 9355P, previous PCS) | 1.83 s | 1.82 s (`examples/v5z_bench.rs`, 2026-12-17) |
 | tables | `W` `2^24`, `T` `2^28` | `W` `2^26` (masked), `T` `2^28` (kernel layout with partner lanes) |
 | claims | 3 | 3 |
 | revealed elements | 6 | 8 (**+3,072 gas** at 64 a byte) |
@@ -294,11 +294,11 @@ edges (the usual one in the programmable random-oracle model):
 ## 5. Costs
 
 On the previous PCS (current figures: [`../../AGENTS.md`](../../AGENTS.md), "Numbers"). A first prototype (dense
-masks, a scatter pass; since removed) took 2.02 s on 4 threads of h3. The prover (`v5z::prover`,
+masks, a scatter pass; since removed) took 2.02 s on 4 threads of an AMD EPYC 9355P. The prover (`v5z::prover`,
 `examples/v5z_bench.rs`), `T` written in
 place in fresh memory (`A_0`, `A_1`, `B_0` into their runs as they are made, then the masks alone, the rest of the
 partner lanes never written) and the PCS skipping zero runs: **1.82 s** (reduction 1.19 s, openings 0.63 s), against
-1.83 s for the superseded protocol on the same host (whose openings are not zero knowledge); medians of three interleaved runs, idle h3,
+1.83 s for the superseded protocol on the same host (whose openings are not zero knowledge); medians of three interleaved runs, idle EPYC,
 2026-12-17. Its stages: randomness 0.01 s; `W` 0.24 s (layout 0.04, commitment 0.18); `h` 0.04 s; `q` 0.15 s; the
 `b` correction with `T`'s data 0.04 s; `T`'s masks 0.02 s and commitment 0.69 s; openings `T` 0.48, `W` 0.13, index
 0.04 s. `T`'s commitment is mostly its codeword's Keccak leaves (`2^29` words), which no layout changes.
@@ -347,7 +347,7 @@ two errors cancel and every claim holds); `revealed_values_are_uniform_by_the_pa
 `data_columns_are_written_through_their_pointer_alone` (the prover's writes into `T`'s columns, small enough for Miri);
 `completeness_on_membership` (`2^22` rows, ignored by default, 2.4 s on 16 threads).
 
-**Timings on the previous PCS** (`cargo bench -p quotient --bench membership`, one cold proof a run, h4 = AMD EPYC
+**Timings on the previous PCS** (`cargo bench -p quotient --bench membership`, one cold proof a run, AMD EPYC
 9355P, 2026-12-18, medians of five interleaved with the 2026-12-17 prover's; codewords not kept,
 `V5Z_KEEP_CODEWORDS=1` keeps them; on leanPCS: [`V5Z160.md`](V5Z160.md) §6):
 
@@ -358,7 +358,7 @@ two errors cancel and every claim holds); `revealed_values_are_uniform_by_the_pa
 | peak memory | **4.0 GiB** | 11.0 GiB | 5.9 GiB |
 | verifier | reduction 0.04 ms, openings 6.1 ms | | |
 
-On AVX2 (h2, Intel Core Ultra 7 265, its P-cores), the same way: 2.43 s on 8 threads (2.46 s on 2026-12-17), 4.30 s
+On AVX2 (Intel Core Ultra 7 265, its P-cores), the same way: 2.43 s on 8 threads (2.46 s on 2026-12-17), 4.30 s
 on 4 (4.21 s), 4.0 GiB (11.0 GiB).
 
 Stages on 4 threads (cores 4–7; `examples/v5z_memory.rs`, which also gives each stage's resident set and live heap):

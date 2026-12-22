@@ -5,18 +5,18 @@
 The benchmark: `crates/leanvm/rec/tests/pipeline.rs` in its default low-memory mode (π1-rec4 and its three
 openings, π2v7 on D8t and its openings). Every change here is a prover change: **the proofs are the same byte for
 byte** (the pipeline's pins `6d1721f5 / dd9036d2 / 681a57d7 / 412c8976`, π1's stream the committed
-`keccak128_rec4.txt`, checked on h5 after each change), so calldata, claims, gas and every soundness argument are
+`keccak128_rec4.txt`, checked after each change), so calldata, claims, gas and every soundness argument are
 untouched; no Lean change is needed.
 
-Base: `night-opt` `d2dad542` (h2, AVX2: about 4.1 s; live peak 5.0 GB at π2's openings, resident 1–2 GB above it).
+Base: `night-opt` `d2dad542` (Intel Core Ultra 7 265, AVX2: about 4.1 s; live peak 5.0 GB at π2's openings, resident 1–2 GB above it).
 Goal: resident peak ≤ 4 GiB (4.29 GB) at ≤ +5% AVX2 time.
 
 **Status (2026-12-21).** A record. The trimmed trees (§1.1) and the `PIPELINE_TRIM` / `PIPELINE_LIGERO_MB` knobs were
 `crates/whir`'s, removed the same night (`nowhir.md`: `lean_pcs_prover` decides what it keeps); the arena (§1.4)
 became `crates/prover_alloc` (`mmem2.md`). The sub-cosets and π1's `C2` without its codeword stay. Today's pipeline:
-3.98 GB max RSS on h2 (`nowhir.md`).
+3.98 GB max RSS on the Core Ultra (`nowhir.md`).
 
-**Result** (h2, AVX2, 8 P-cores, the pipeline's default low-memory mode): on π2v7 6.0–6.8 → **4.20–4.23 GB** resident
+**Result** (Core Ultra, AVX2, 8 P-cores, the pipeline's default low-memory mode): on π2v7 6.0–6.8 → **4.20–4.23 GB** resident
 for +2.2% time (§2.3); on π2v8 (`night-opt` since `rgas2`) 6.2–6.6 → **4.09–4.11 GB (3.81 GiB)** for +1.5% (4.00 →
 4.06 s, §2.4); 3.97 GB with the stripe made late (+2.4%). The live peak 5.0 → 3.6 GB. The proofs unchanged.
 
@@ -74,7 +74,7 @@ handed-out bytes and written extent.
 
 ## 2. Results
 
-### 2.1 Live peaks by phase (h5, AVX2 build, a warm pass)
+### 2.1 Live peaks by phase (AMD EPYC 9575F, AVX2 build, a warm pass)
 
 | phase | base | trees trimmed, `C2` not kept, witness freed | + sub-cosets |
 |---|---:|---:|---:|
@@ -86,7 +86,7 @@ handed-out bytes and written extent.
 | **the run's live peak** | **5.07** | 4.03 | **3.82** |
 | + π2's openings' codewords ≥ 512 MiB encoded again (default) | | | π2's openings 3.22: **3.72** (π1's proof) |
 
-### 2.2 Resident peak (warm passes, `VmHWM`), h5
+### 2.2 Resident peak (warm passes, `VmHWM`), EPYC 9575F
 
 | allocator | resident | note |
 |---|---:|---|
@@ -99,9 +99,9 @@ handed-out bytes and written extent.
 | arena ≥ 2 MiB, best fit | 4.65–4.92 GB | worse than first fit |
 | arena ≥ 2 MiB, two arenas split at 100 / 600 MiB | 4.93 / 6.16 GB | worse: each arena fragments on its own |
 
-### 2.3 h2 (AVX2, 8 P-cores, `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`)
+### 2.3 Core Ultra (AVX2, 8 P-cores, `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`)
 
-Binaries built on h5 with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; each line a
+Binaries built with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; each line a
 run of three warm passes (median), runs interleaved; one outlier run (6.28 s, another benchmark on the host) dropped.
 "Resident" is the warm passes' `VmHWM`.
 
@@ -116,28 +116,28 @@ run of three warm passes (median), runs interleaved; one outlier run (6.28 s, an
 | arena, every opening's codewords ≥ 512 MiB encoded again | 4.133 / 4.232 | 3.90–3.94 GB | π1's openings 2.73 |
 | jemalloc, trees trimmed + sub-cosets + `C2` (`t7`) | 4.193 / 4.110 | 5.35–5.37 GB | |
 
-So: **resident 6.0–6.8 → 4.2 GB (≤ 4 GiB) for +0.09 s (+2.2%)** on AVX2. Per knob, on h2: the trimmed trees cost
+So: **resident 6.0–6.8 → 4.2 GB (≤ 4 GiB) for +0.09 s (+2.2%)** on AVX2. Per knob, on the Core Ultra: the trimmed trees cost
 nothing (π2's proof is even 20 ms faster: less to write); the sub-cosets +0.06 s on π2's proof (the fold to `N/2`
 before each sub-coset's transform), for −0.3 GB resident; π1's `C2` +0.03 s on π1's openings; π2's level-1 codeword
 encoded again about +0.01 s; the arena about even with jemalloc.
 
 ### 2.4 On π2v8 (`rgas2`: the setup `σ` alone, no `κ`; merged as `b77de6ca`)
 
-The same changes on π2v8 (pins `6d1721f5 / dd9036d2 / aa63bde2 / 62302112`, checked on h5), h2 as in §2.3, three
+The same changes on π2v8 (pins `6d1721f5 / dd9036d2 / aa63bde2 / 62302112`, checked), the Core Ultra as in §2.3, three
 interleaved runs:
 
 | | time a proof | resident peak | live peak by phase (π1, π2's witness, π1's openings, π2's proof, π2's openings) |
 |---|---:|---:|---|
-| π2v8 base (`rgas2` `af4cbb3a`) | 3.992 / 4.011 / 3.956 s; idle h2: 3.969 / 4.001 / 4.006 s | 6.24–6.63 GB | 3.96 / 3.15 / 4.66 / 3.92 / **4.84** |
-| **this branch on π2v8 (the default)** | 4.086 / 4.110 / 4.094 s; idle h2: **4.061 / 4.008 / 4.092 s** (median +0.06 s, +1.5%) | **4.09–4.11 GB (3.81 GiB)** | **3.58** / 2.03 / 3.21 / 3.29 / 3.08 |
-| … with `PIPELINE_LATE_STRIPE` | idle h2: 4.096 / 4.099 / 4.105 s (+2.4%) | 3.97 GB | 3.05 / 2.03 / 3.21 / **3.29** / 3.08 |
+| π2v8 base (`rgas2` `af4cbb3a`) | 3.992 / 4.011 / 3.956 s; idle: 3.969 / 4.001 / 4.006 s | 6.24–6.63 GB | 3.96 / 3.15 / 4.66 / 3.92 / **4.84** |
+| **this branch on π2v8 (the default)** | 4.086 / 4.110 / 4.094 s; idle: **4.061 / 4.008 / 4.092 s** (median +0.06 s, +1.5%) | **4.09–4.11 GB (3.81 GiB)** | **3.58** / 2.03 / 3.21 / 3.29 / 3.08 |
+| … with `PIPELINE_LATE_STRIPE` | idle: 4.096 / 4.099 / 4.105 s (+2.4%) | 3.97 GB | 3.05 / 2.03 / 3.21 / **3.29** / 3.08 |
 
 ### 2.5 Flock's lincheck stripe made late (`5b3259bd`, `PIPELINE_LATE_STRIPE`)
 
 `Trace::keccak_flock_with(false)` builds Flock's witness `z` alone (`flock::keccak::generate_witness_z`); π1's prover
 already makes the stripe from `z` after the zerocheck when it is absent (`prover::flock`), so `z`'s 0.54 GB stripe and
 the zerocheck's tables are never held at once: π1's proof 3.58 → 3.05 GB live, the run's peak then π2's proof (3.29
-GB); resident 4.09 → 3.97 GB on h2 for +0.03 s. Off by default (the gain is small against the time).
+GB); resident 4.09 → 3.97 GB on the Core Ultra for +0.03 s. Off by default (the gain is small against the time).
 
 ## 3. What did not pay, and why
 

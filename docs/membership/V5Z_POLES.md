@@ -158,7 +158,7 @@ component. The peeling step never applies there while those terms are outside `Z
 The anchors of `1` and `3` read their constant twice, to give the superseded protocol's argument a free cell on those cycles.
 (P5z) does not need this, and it does no harm.
 
-**Evaluated** (`half::tests::membership_errors_have_their_own_poles_on_the_half_domain`, h5, under 1 s; `peel` and
+**Evaluated** (`half::tests::membership_errors_have_their_own_poles_on_the_half_domain`, AMD EPYC 9575F, under 1 s; `peel` and
 `seeded` agree):
 
 | layout | terms (rows + pins) | forced to zero | double-pole labels `d` | unseeded terms |

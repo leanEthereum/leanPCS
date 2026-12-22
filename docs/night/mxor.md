@@ -155,7 +155,7 @@ spares and two `V` ports. `V`'s second port carries `D + p`, which is the wrong 
 
 ### 3.3 Result
 
-`python3 -I count_nets.py --levels 32` (h4, 5 s):
+`python3 -I count_nets.py --levels 32` (5 s):
 
 | rows | count | per Keccak-f |
 |---|---:|---:|

@@ -11,13 +11,13 @@ change.
 
 Base: `night-rprov` (`35b227cc`), then `night-opt` (`a25124a2`: D8t, π2v7) merged in (`b0ca4268`, then `50a85036` for its `55eea311`); the final
 figures are against `night-opt`, whose pins the merged branch keeps (pipeline `6d1721f5 / dd9036d2 / 681a57d7 /
-412c8976`). Hosts: h2 (Intel Core Ultra 7 265, Arrow Lake, AVX2 + GFNI + 256-bit VPCLMULQDQ,
-8 P-cores `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`), binaries built on h4 with
-`-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; h3 (AMD EPYC 9355P, AVX-512,
+412c8976`). Hosts: an Intel Core Ultra 7 265 (Arrow Lake, AVX2 + GFNI + 256-bit VPCLMULQDQ,
+8 P-cores `taskset -c 0-7`, `LEANVM_NUM_THREADS=8`), binaries built with
+`-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`; and an AMD EPYC 9355P (AVX-512,
 `taskset -c 0-7`), built with `AGENTS.md`'s AVX-512 flags.
 
 **Status (2026-12-21).** A record; its kernels are kept. Since then π2v8 dropped `κ` (§3.3's `σ + κ` column is `σ`'s
-alone, `rgas2.md` §7) and `crates/whir` was removed (`nowhir.md`): today's pipeline is 3.915 s on h2 (`AGENTS.md`).
+alone, `rgas2.md` §7) and `crates/whir` was removed (`nowhir.md`): today's pipeline is 3.915 s on the Core Ultra (`AGENTS.md`).
 
 ## 1. Results
 
@@ -26,22 +26,22 @@ each (medians of the passes; the runs' totals listed):
 
 | | `night-opt` | this branch | |
 |---|---:|---:|---:|
-| **h2 (AVX2, 8 P-cores): total a proof** | 4.292 / 4.299 / 4.302 s | **4.133 / 4.140 / 4.131 s** | **−0.166 s (−3.9%)** |
-| h2: π1-rec4 to its stream | 1.687 / 1.689 / 1.697 | 1.509 / 1.517 / 1.512 | −0.177 s (−10.5%) |
-| h2: π1's openings, π2's proof, π2's openings | 0.450, 1.384, 0.765 | 0.458, 1.379, 0.768 | about even |
-| h3 (AVX-512, `taskset -c 0-7`): total | 2.153 / 2.155 / 2.162 s | 2.154 / 2.146 / 2.143 s | −0.006 s (even) |
-| h3: π1 / its openings / π2's proof / its openings | 0.873 / 0.219 / 0.687 / 0.374 | 0.876 / 0.224 / 0.661 / 0.374 | |
-| **live peak at π1's proof** (the counting allocator, h2, pass 0) | **5.27 GB** | **4.11 GB** | **−1.16 GB** |
+| **AVX2 (8 P-cores): total a proof** | 4.292 / 4.299 / 4.302 s | **4.133 / 4.140 / 4.131 s** | **−0.166 s (−3.9%)** |
+| AVX2: π1-rec4 to its stream | 1.687 / 1.689 / 1.697 | 1.509 / 1.517 / 1.512 | −0.177 s (−10.5%) |
+| AVX2: π1's openings, π2's proof, π2's openings | 0.450, 1.384, 0.765 | 0.458, 1.379, 0.768 | about even |
+| AVX-512 (`taskset -c 0-7`): total | 2.153 / 2.155 / 2.162 s | 2.154 / 2.146 / 2.143 s | −0.006 s (even) |
+| AVX-512: π1 / its openings / π2's proof / its openings | 0.873 / 0.219 / 0.687 / 0.374 | 0.876 / 0.224 / 0.661 / 0.374 | |
+| **live peak at π1's proof** (the counting allocator, Core Ultra, pass 0) | **5.27 GB** | **4.11 GB** | **−1.16 GB** |
 | live peak of the run | 5.27 GB (π1's proof) | 5.00 GB (π2's openings) | −0.27 GB |
 
-The live peaks of the merged branch's phases (h2, pass 0): π1's proof 4.11 GB, π2's witness 3.40, π1's openings 4.82,
+The live peaks of the merged branch's phases (Core Ultra, pass 0): π1's proof 4.11 GB, π2's witness 3.40, π1's openings 4.82,
 π2's proof 4.15, π2's openings 5.00 GB: π1's phase is no longer the run's peak. (The resident set stays 1–2 GB above
 the live bytes and varies from run to run with jemalloc, as `rprov.md` §3.2 has it.)
 
-Per change, on h2 (AVX2), each measured interleaved against the commit before it (π1's phases from `PIPELINE_NOTES`,
-π2's from `PI2_PROFILE`); h2's totals drift by ±0.05–0.1 s between sessions, the phases much less:
+Per change, on the Core Ultra (AVX2), each measured interleaved against the commit before it (π1's phases from `PIPELINE_NOTES`,
+π2's from `PI2_PROFILE`); its totals drift by ±0.05–0.1 s between sessions, the phases much less:
 
-| commit | change | h2 (AVX2) | h3 (AVX-512) |
+| commit | change | Core Ultra (AVX2) | EPYC (AVX-512) |
 |---|---|---|---|
 | `f173f3b3` | Flock's `A z`, `B z` made from `z` in each pass's tasks, not stored | π1 about −10 ms (the witness writes 1.07 GB less; the passes about even); **−1.07 GB** at π1's peak | Flock +13 ms (the derivation, where bandwidth is no limit) |
 | `f173f3b3` | round 1 on AVX2 + GFNI (`avx2_rows`) | round 1 0.093 → 0.048 s | — (AVX-512 kernel unchanged) |
@@ -51,15 +51,15 @@ Per change, on h2 (AVX2), each measured interleaved against the commit before it
 | `a4a02b5c` | the quotient crate's 8 × 8 transpose in AVX2 registers | π1's quotients −6 ms, C2 −5 ms; total about −0.04 s | — |
 | `064cf00e` | `gf2_linear`'s maps on AVX2 + GFNI | batching sumcheck 0.211 → 0.159 s | — |
 
-Flock on h2 went from 0.586 s to about 0.49 s (round 1 0.048, level 0 0.166, level 2 0.13, level 4 0.055, storing
+Flock on the Core Ultra went from 0.586 s to about 0.49 s (round 1 0.048, level 0 0.166, level 2 0.13, level 4 0.055, storing
 0.04, table rounds 0.023, lincheck 0.04).
 
-## 2. Where the time was (h2 against h3, the base)
+## 2. Where the time was (Core Ultra against EPYC, the base)
 
 π1-rec4's phases (`PIPELINE_NOTES=1` prints them now) and π2's (`PI2_PROFILE=1`), medians of a run of three warm
 passes:
 
-| phase | h2 (AVX2) | h3 (AVX-512) | ratio |
+| phase | Core Ultra (AVX2) | EPYC (AVX-512) | ratio |
 |---|---:|---:|---:|
 | π1: C1 and setup, WHIR commits | 0.313 | 0.135 | 2.3 |
 | π1: Flock (zerocheck, lincheck) | 0.586 | 0.316 | 1.9 |
@@ -80,9 +80,9 @@ passes:
 | π2: Q, table and commit (`rprov`'s) | 0.80 | 0.39 | 2.1 |
 | π2: openings (W, setup, Q twice) | 0.06 + 0.10 + 1.24 | 0.03 + 0.05 + 0.63 | 2.0 |
 
-`perf` (whole run, h2): Keccak-f (the trees' SHAKE256-320) 28.5%, `whir`'s NTT layers 12.5%, the quotient crate's
+`perf` (whole run, Core Ultra): Keccak-f (the trees' SHAKE256-320) 28.5%, `whir`'s NTT layers 12.5%, the quotient crate's
 transforms (`wide`, `leaves`, the subset sums) 13%, Flock 7%, π2's numerators 3%. The AVX2 gaps above 2×: Flock's
-round 1 (table lookups where AVX-512 has GFNI), and the transforms on `2^24`–`2^25` words, which on h2 (two DDR5
+round 1 (table lookups where AVX-512 has GFNI), and the transforms on `2^24`–`2^25` words, which on the Core Ultra (two DDR5
 channels) are bound by memory (σ, κ's subset sums 5.5×, the coset transforms 2.6–2.9×).
 
 ## 3. What changed (commits)
@@ -162,9 +162,9 @@ GFNI columns (`primitives::bit_fold` takes rows of 8 bytes or more).
 
 ## 5. What next
 
-- **Keccak-f is 28.5% of h2's time** and fixed by leanPCS's format (rows of 512 bytes, 4 permutations a leaf) and by
+- **Keccak-f is 28.5% of the Core Ultra's time** and fixed by leanPCS's format (rows of 512 bytes, 4 permutations a leaf) and by
   leanVM's `keccak256` (`mprov.md`: at the vector ALUs' issue rate). The trees are the floor of the commitments.
-- **Memory bandwidth on h2**: the quotient crate's transforms on `2^24`–`2^25` words run 2.6–2.9× h3's; fewer passes
+- **Memory bandwidth on the Core Ultra**: the quotient crate's transforms on `2^24`–`2^25` words run 2.6–2.9× the EPYC's; fewer passes
   over memory need a different tile shape (not wider groups: §4). π2's numerators (0.15 s on both hosts) are compute
   bound and equal on AVX2 and AVX-512.
 - **Memory**: π1's phases are now at most 4.82 GB live (its openings; 4.13 with C2's codeword dropped, +25 ms), below

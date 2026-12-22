@@ -9,7 +9,7 @@ change only: every proof byte, the calldata and the gas are unchanged.
 
 **Status (2026-12-21).** Current. Since 2026-12-20 leanVM `10a632c8` is vendored in `crates/upstream` (git
 dependencies here), and leanPCS has its own WHIR shape (proofs and gas unchanged, openings 11.8% larger, membership
-prover 1.068 → 0.936 s on h5): the figures below predate it.
+prover 1.068 → 0.936 s on an AMD EPYC 9575F): the figures below predate it.
 
 ## What was done
 
@@ -39,7 +39,7 @@ big-buffer arena of the recursion's pipeline; `release()` between `T`'s and `W`'
 
 ## The same proofs
 
-Checked on h5 (AVX-512 build). The main line's pins were stale before this change (left from before v5d and π2v10:
+Checked on an AVX-512 build. The main line's pins were stale before this change (left from before v5d and π2v10:
 `7fe83b94` itself fails them), so they were re-taken from `7fe83b94` and checked equal after the port:
 
 | pin | value |
@@ -52,21 +52,21 @@ Checked on h5 (AVX-512 build). The main line's pins were stale before this chang
 | π1's committed vectors (`evm_vectors`) | pass |
 
 `pcs_claim`'s tests with the ignored ones (the real-coins Lemma 3 and 6 checks, `MASK_COINS_T` / `MASK_COINS_W`), and
-`cargo test --release --workspace`, pass (h5).
+`cargo test --release --workspace`, pass.
 
 ## Measurements
 
-Binaries built on h5 from `git archive` copies of `7fe83b94` (`crates/whir`; its stale pin constants replaced by the
+Binaries built from `git archive` copies of `7fe83b94` (`crates/whir`; its stale pin constants replaced by the
 values above, nothing else) and of this branch, the same flags: AVX2 `-C target-cpu=x86-64-v3 -C
-target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes` (h2, Intel Core Ultra 7 265, its 8 P-cores), AVX-512 the AGENTS.md
-flags (h3, 8 cores of an AMD EPYC 9355P). `LEANVM_NUM_THREADS=8`, `taskset -c 0-7`, under the hosts' bench locks, idle,
+target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes` (Intel Core Ultra 7 265, its 8 P-cores), AVX-512 the AGENTS.md
+flags (8 cores of an AMD EPYC 9355P). `LEANVM_NUM_THREADS=8`, `taskset -c 0-7`, idle,
 **5 runs of each, interleaved** (base, new, base, new, …), medians. The membership figure is the bench's "prover
 total" (witness .. openings, the index excluded); the pipeline's is its total over 3 warm passes
 (`PIPELINE_REPEAT=3`), the run's median; memory is `/usr/bin/time -v`'s max RSS (and the bench's own peak for
 membership, which agrees). (The pipeline's check against the committed vector after the timing fails on the
-benchmark hosts, where the vector's build path does not exist; the prints were checked on h5.)
+benchmark hosts, where the vector's build path does not exist; the prints were checked separately.)
 
-| | h2 AVX2: `crates/whir` → `lean_pcs_prover` | h3 AVX-512: `crates/whir` → `lean_pcs_prover` |
+| | Core Ultra, AVX2: `crates/whir` → `lean_pcs_prover` | EPYC, AVX-512: `crates/whir` → `lean_pcs_prover` |
 |---|---|---|
 | membership prover | 2.078 → **2.148 s (+3.4%)** (reduction 1.190 → 1.242, openings 0.872 → 0.889) | 1.073 → 1.085 s (+1.1%) (0.597 → 0.628, 0.462 → 0.445) |
 | membership peak | 2.39 → **2.42 GiB** | 2.38 → 2.43 GiB |
@@ -75,11 +75,11 @@ benchmark hosts, where the vector's build path does not exist; the prints were c
 | pipeline, fast (`PIPELINE_FAST=1`) | 3.423 → 3.438 s (+0.4%) | 1.815 → 1.790 s (−1.4%) |
 | its max RSS | 11.07 → **9.76 GB** (runs 7.9 to 10.6) | 11.46 → **10.57 GB** (7.9 to 10.6) |
 
-As expected from the port's measurements on `main-speed` (+5.0% and 2.42 GiB on h2 with L18): membership +3.4% on
+As expected from the port's measurements on `main-speed` (+5.0% and 2.42 GiB on the Core Ultra with L18): membership +3.4% on
 AVX2, +1.1% on AVX-512, 0.03 GiB more. The recursion: less memory in both modes (−0.12 GB default, −0.9 to −1.3 GB
 fast) and faster on AVX-512 (−1.5%); on AVX2 within 1% (+0.7% default, +0.4% fast: π2's proof 0.03 s slower, its
-openings 0.02 s faster), as the port measured on `main-speed` (+1.1% default, −1.1% fast on h2; −3.0% and −2.9% on
-h3).
+openings 0.02 s faster), as the port measured on `main-speed` (+1.1% default, −1.1% fast on the Core Ultra; −3.0% and −2.9% on
+the EPYC).
 
 Where the membership's AVX2 time goes, as the port measured it ([`../MINIMAL.md`](../MINIMAL.md) §0): about 0.07 s
 is the 13 lanes that are zero but a run of `2^12` rows in each period (`T`'s 7 short-masked lanes, `W`'s 6 short

@@ -8,8 +8,8 @@ together (π2v6, on branch `night-pi2v6`, bought −5.1K gas with +20% prover ti
 commitments and three claims); only π2's PIOP, prover and contract change. The circuit (`crate::circuit`, D16v) is
 untouched: the interface `pi2::circuit::Circuit` is the same, so `rd8t`'s rows of 8 plug in unchanged.
 
-Measured figures are from this branch's tests (h5 for correctness; h3 and h2 for timing, interleaved with the base
-`night-opt` `6fbd6a5a`); "estimate" marks the rest.
+Measured figures are from this branch's tests (timings on an AMD EPYC 9355P and an Intel Core Ultra 7 265,
+interleaved with the base `night-opt` `6fbd6a5a`); "estimate" marks the rest.
 
 **Status (2026-12-21).** LC-VP is current: π2v8 (`rgas2.md`) is π2v7 with a constant-free circuit and a setup
 committing `σ` alone (so §6's `κ` was removed after all), and π2v10 (`eipfaithful.md` §7) keeps it. The gas figures
@@ -192,7 +192,7 @@ bits, the raw frame's payloads, the six claims' values, points, answers and root
 
 ## 4. Gas
 
-`real_gas`, `real_end_to_end` (h5):
+`real_gas`, `real_end_to_end`:
 
 | | 128 signatures | 400 signatures |
 |---|---:|---:|
@@ -214,7 +214,7 @@ openings), 8 threads, one run = 3 warm passes (median), runs interleaved base / 
 = `night-opt` `6fbd6a5a`; π2v7 = `c7e094aa` (`Q`'s leading `11 N` words held). Low = the pipeline's default
 (`prover::Memory::Low`), Fast = `PIPELINE_FAST`. Phases: π1 / π1's openings / π2's witness / π2's proof / π2's openings.
 
-**h2** (Intel Core Ultra 7 265, AVX2 + GFNI + 256-bit VPCLMULQDQ, 8 P-cores `taskset -c 0-7`, `-C target-cpu=native`):
+**Intel Core Ultra 7 265** (AVX2 + GFNI + 256-bit VPCLMULQDQ, 8 P-cores `taskset -c 0-7`, `-C target-cpu=native`):
 
 | | base | π2v7 | Δ |
 |---|---:|---:|---:|
@@ -224,7 +224,7 @@ openings), 8 threads, one run = 3 warm passes (median), runs interleaved base / 
 | Fast: total (`c7e094aa`; 3 runs of `f44a9425` before: 4.047 / 4.056 / 3.965 against 4.744 / 4.762 / 4.764) | 4.656 s | **3.934 s** | −0.72 s (−15.5%) |
 | Fast: live peak / warm RSS | 9.53 / 13.25 GB | 8.49 / 9.5 GB | −1.04 GB live |
 
-**h3** (AMD EPYC 9355P, AVX-512, `taskset -c 0-7`; binaries built on h5 with `AGENTS.md`'s Zen 5 flags):
+**AMD EPYC 9355P** (AVX-512, `taskset -c 0-7`; binaries built with `AGENTS.md`'s Zen 5 flags):
 
 | | base | π2v7 | Δ |
 |---|---:|---:|---:|
@@ -234,7 +234,7 @@ openings), 8 threads, one run = 3 warm passes (median), runs interleaved base / 
 | Fast: total (2 runs) | 2.402 / 2.418 s | **2.039 / 2.042 s** | −0.37 s (−15%) |
 | Fast: live peak / warm RSS | 9.52 / 13.25 GB | 8.48 / 11.5–11.9 GB | −1.04 GB live |
 
-Where π2's time went (h5, 8 threads, `PI2_PROFILE=1`, Fast): `Q`'s commitment 0.31 s (36 nonzero lanes of 64, its
+Where π2's time went (AMD EPYC 9575F, 8 threads, `PI2_PROFILE=1`, Fast): `Q`'s commitment 0.31 s (36 nonzero lanes of 64, its
 leaves' 20 zero lanes a SHAKE block from a precomputed state; 0.34 s with `12 N` words held), `q` on `D` 0.27 s (`w`,
 `h` on `D` 0.07, numerators 0.15, coefficients 0.04: no `P` transform, no `q_P` column, no `Φ`), `h` on `V` 0.07 s;
 openings: `Q` 0.27 s (one claim, where π2v5 batched two), setup 0.05, `W` 0.03.
@@ -289,16 +289,16 @@ Prover (the pipeline, 8 threads, 3 warm passes a run, interleaved with D8t's own
 
 | | D8t | D8t + π2v7 | Δ |
 |---|---:|---:|---:|
-| h2 (AVX2), Low: total | 5.183 / 5.203 s | **4.218 / 4.235 / 4.227 s** | **−0.97 s (−18.6%)** |
-| h2 Low: π2's proof / openings | 1.65 / 1.41 | 1.37 / 0.75 | |
-| h2 Low: live peak / warm RSS | 5.83 / 7.3–9.3 GB | **5.30** / 6.5–6.9 GB | |
-| h2 Fast: total | 4.725 s | **3.952 s** | −0.77 s |
-| h3 (AVX-512), Low: total | 2.641 / 2.645 / 2.644 s | **2.153 / 2.153 / 2.158 s** | **−0.49 s (−18.5%)** |
-| h3 Low: live peak / warm RSS | 5.83 / 7.3–7.7 GB | **5.29** / 6.5–6.9 GB | |
-| h3 Fast: total | 2.373 / 2.370 s | **2.004 / 1.988 s** | −0.38 s |
-| h3 Fast: live peak / warm RSS | 9.59 / 13.1–13.3 GB | 8.55 / 10.2–11.8 GB | |
+| AVX2, Low: total | 5.183 / 5.203 s | **4.218 / 4.235 / 4.227 s** | **−0.97 s (−18.6%)** |
+| AVX2 Low: π2's proof / openings | 1.65 / 1.41 | 1.37 / 0.75 | |
+| AVX2 Low: live peak / warm RSS | 5.83 / 7.3–9.3 GB | **5.30** / 6.5–6.9 GB | |
+| AVX2 Fast: total | 4.725 s | **3.952 s** | −0.77 s |
+| AVX-512, Low: total | 2.641 / 2.645 / 2.644 s | **2.153 / 2.153 / 2.158 s** | **−0.49 s (−18.5%)** |
+| AVX-512 Low: live peak / warm RSS | 5.83 / 7.3–7.7 GB | **5.29** / 6.5–6.9 GB | |
+| AVX-512 Fast: total | 2.373 / 2.370 s | **2.004 / 1.988 s** | −0.38 s |
+| AVX-512 Fast: live peak / warm RSS | 9.59 / 13.1–13.3 GB | 8.55 / 10.2–11.8 GB | |
 
-(One D8t run on h2 printed nothing, a failed start; the two others are shown.) Tests on the merge: every default
+(One D8t run on the Core Ultra printed nothing, a failed start; the two others are shown.) Tests on the merge: every default
 `leanvm_rec` test, `pi2_real` (`real_gas`, `real_end_to_end` at 128 and 400 signatures with every frame and calldata
 attack, the dropped-claim fallback at 664 B) and the pipeline's pins (`681a57d7`, `412c8976` for π2's stream and
 openings).

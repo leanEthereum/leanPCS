@@ -153,5 +153,5 @@ circuit's cells with the padding rows filled as above (and checks that `half::pa
 
 **Result**: all hold on a small circuit (`2^10` rows, 285 padding rows; the default test) and on the membership
 circuit (`2^22` rows, 315,689 padding rows; `cargo test --release -p quotient --test v5z_hiding -- --ignored`,
-17 s on 32 threads of h5, 2026-12-17). The test checks the maps of the proof at one `s`; the theorem's bound is the
+17 s on 32 threads of an AMD EPYC 9575F, 2026-12-17). The test checks the maps of the proof at one `s`; the theorem's bound is the
 proof's, not the test's.

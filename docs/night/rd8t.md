@@ -14,7 +14,7 @@ frame scan was reverted (`fscan.md`).
 
 `crates/leanvm/rec/src/circuit/keccak8.rs` (D8t's Keccak-f), the units in rows of 8 (`units.rs`: Horner windows of 7
 bits, a top window of 3, the `E` units whose slot operand cannot end there copied first), compiled from π1-rec4's
-recorded verifier on the real proofs (`tests/circuit.rs`, `d8t_counts`, ignored; h6, 2026-12-19), π1's three claims
+recorded verifier on the real proofs (`tests/circuit.rs`, `d8t_counts`, ignored; 2026-12-19), π1's three claims
 hashed (their `K320` payloads), the witness checked by `spec::Circuit::check` and the claims' hashes equal to the
 vector's:
 
@@ -70,7 +70,7 @@ What changed, and what did not:
 - **The contract** is regenerated from the recorded verifier at `r = 3`: 10,184 B of code at 128 signatures (D16v
   15,539), 10,466 B at 400 (19,319).
 
-### 2.1 Tests (h6, 2026-12-19; all pass)
+### 2.1 Tests (2026-12-19; all pass)
 
 - `cargo test --release -p leanvm_rec` (every default test): the sponge's tests in **both widths** (`circuit::tests`:
   Keccak-256, the rate lanes of the wide draws, `K320` at every length `0 ..= 420` and π1's claims' lengths, every pull
@@ -78,7 +78,7 @@ What changed, and what did not:
   digest's 64 `d` rows, no constant rows); `tests/circuit.rs` on the real π1-rec4 and π1-rec3 proofs (the calls and
   payloads the vector's, every digest and element the evaluator's, mutations caught, the claims dropped last first at
   smaller bounds: `[0, 1, 2]` 15,967,064 positions, `[0, 1]` 15,212,728, `[0]` 14,333,928, none 13,454,112);
-  `tests/witness_plan.rs` (the plan replays the compiler's witness; replay 7.9 ms on h6); `tests/pi2.rs` (the PIOP's
+  `tests/witness_plan.rs` (the plan replays the compiler's witness; replay 7.9 ms on an Intel Xeon 6787P); `tests/pi2.rs` (the PIOP's
   synthetic D16v circuits, unchanged).
 - **The main line at 32 signatures now fits `2^24`** (16,670,432 positions, 99.4%, none of its claims hashed: D16v
   needed `2^25`): `keccak_32_d8t_fits` replaces `keccak_32_d16v_does_not_fit`.
@@ -120,10 +120,10 @@ out-of-domain answers (48), the 8 fold values (192), `ξ` and `s` (48) and the f
 
 The pipeline (`tests/pipeline.rs`: trace of 128 signatures → π1-rec4 and its openings → π2's witness, proof and four
 openings), `night-opt` (`6fbd6a5a`, D16v) interleaved with D8t, each run the median of 3 warm passes,
-`LEANVM_NUM_THREADS=8`; binaries built on h4 (AVX-512:
+`LEANVM_NUM_THREADS=8`; binaries (AVX-512:
 `x86-64-v4 +gfni,+vpclmulqdq,…`; AVX2: `x86-64-v3 +pclmulqdq,+vpclmulqdq,+gfni,+aes`).
 
-**h3, AMD EPYC 9355P, AVX-512, `taskset -c 0-7`, 6 interleaved runs each:**
+**AMD EPYC 9355P, AVX-512, `taskset -c 0-7`, 6 interleaved runs each:**
 
 | | D16v | D8t |
 |---|---:|---:|
@@ -134,7 +134,7 @@ openings), `night-opt` (`6fbd6a5a`, D16v) interleaved with D8t, each run the med
 | live peak (pass 3, the memory profiler) | 5.76 GB | 5.83 GB |
 | peak RSS, warm passes | 6.83–6.85 GB | 7.30–9.29 GB (allocator; the live peak is the same) |
 
-**h2, Intel Core Ultra 7 265, AVX2 + GFNI + VPCLMULQDQ, 8 P-cores (`taskset -c 0-7`):** 6 interleaved runs each, the host
+**Intel Core Ultra 7 265, AVX2 + GFNI + VPCLMULQDQ, 8 P-cores (`taskset -c 0-7`):** 6 interleaved runs each, the host
 shared with another benchmark (load about 6 between runs), so π1's and the openings' times move by ±0.1 s from run to
 run:
 
@@ -146,9 +146,9 @@ run:
 | **total** | 5.202–5.417 s (median 5.33) | **5.225–5.357 s (median 5.31)**: the same within the noise |
 | peak RSS, warm passes | 6.85–8.95 GB | 7.30–7.32 GB |
 
-**Memory**: the same. The live peak (`PIPELINE_MEMPROF`'s accounting, h3) is 5.83 GB against 5.76 GB (+1%: the witness
+**Memory**: the same. The live peak (`PIPELINE_MEMPROF`'s accounting, EPYC) is 5.83 GB against 5.76 GB (+1%: the witness
 plan's per-permutation holes, D8t's Θ rows' free ends); the warm passes' resident peak moves with jemalloc's reuse
-between passes (h3: D8t higher in two runs of three, h2: lower).
+between passes (EPYC: D8t higher in two runs of three, Core Ultra: lower).
 
 Why π2's proof is a little faster: the coset pass evaluates rows of 8 with 50 groups of 130 terms and 21 products
 (D16v: 454 terms, 176 products, 197 pairs), and `P_v`'s quadratic form is smaller. Everything else in π2 (`W`, `Q`'s
@@ -210,7 +210,7 @@ Every formula has degree ≤ 2 and coefficients 1 (the witness plan's bit progra
 
 ## 5. With night-opt's frame scan (`79fc9323`, later reverted)
 
-Both contracts found the PCS frame by a scan (no index byte). D8t with it, measured (h6, `real_end_to_end`):
+Both contracts found the PCS frame by a scan (no index byte). D8t with it, measured (`real_end_to_end`):
 **400 B of calldata, 22,594 execution, 55,584 gas** at 128 signatures (standard 45,478); 400 signatures: 23,187
 execution, 55,584; `F`'s claim dropped: 664 B, 72,480. Code 10,116 B (10,398 B at 400). π2's proof bytes are
 unchanged by the merge (stream `ed55d63f…`, openings `ed0b305f…`); the code pin is `853150ff…`.

@@ -9,12 +9,12 @@ the committed `keccak128_rec4.txt`), so calldata, claims and gas are untouched. 
 
 **Status (2026-12-21).** A record of π2v5's prover (D16v). Its `whir` knobs (`set_lean_ligero_bytes`,
 `PIPELINE_LIGERO_MB`, the encode in parts, `whir::merkle`) were `crates/whir`'s, removed the same night (`nowhir.md`);
-the arena became `crates/prover_alloc` (`mmem2.md`). Today's pipeline: 3.915 s on h2, 3.98 GB (`nowhir.md`). π2v6
+the arena became `crates/prover_alloc` (`mmem2.md`). Today's pipeline: 3.915 s on the Core Ultra, 3.98 GB (`nowhir.md`). π2v6
 (`rgas` below) lives on branch `night-pi2v6`, not merged; π2v7 (`rlcvp.md`) took its place.
 
 ## 1. Results
 
-h2 (Intel Core Ultra 7 265, Arrow Lake, AVX2 + GFNI + 256-bit VPCLMULQDQ, no AVX-512), 8 P-cores (`taskset -c 0-7`,
+An Intel Core Ultra 7 265 (Arrow Lake, AVX2 + GFNI + 256-bit VPCLMULQDQ, no AVX-512), 8 P-cores (`taskset -c 0-7`,
 `LEANVM_NUM_THREADS=8`), `RUSTFLAGS=-C target-cpu=native`; each figure a run of
 three warm passes (median), runs interleaved with the base (`night-opt`, `4689893f`):
 
@@ -28,14 +28,14 @@ three warm passes (median), runs interleaved with the base (`night-opt`, `468989
 | **peak RSS** | **15.8 GB** | **10.8–13.3 GB** (the warm passes; bimodal, §3.2) |
 | live peak (bytes allocated, the counting allocator) | 11.6 GB | 9.5 GB |
 
-The AVX2 baseline had not been measured before: **4.98 s and 15.8 GB** (h3, AVX-512: 2.29 s). With round 1 on AVX2
+The AVX2 baseline had not been measured before: **4.98 s and 15.8 GB** (AMD EPYC 9355P, AVX-512: 2.29 s). With round 1 on AVX2
 (§2.5, `677f353c`): round 1 a further −0.04 s; one run of three warm passes 4.74 / 4.85 s (π1 1.71 s), warm peak RSS
 10.8 GB, against the base's 4.98 s and 15.8 GB in the run before it.
 
-### 1.1 AVX-512 (h3)
+### 1.1 AVX-512 (EPYC 9355P)
 
 The AVX2 changes are behind `cfg(not(avx512…))`; the memory changes (§2.1, §2.4) apply to every target and cost
-AVX-512 what they cost AVX2. h3 (AMD EPYC 9355P), `taskset -c 0-7`, binaries built on h5 with the Zen 5
+AVX-512 what they cost AVX2. The EPYC 9355P, `taskset -c 0-7`, binaries built with the Zen 5
 flags of `AGENTS.md`, 3 interleaved runs of 3 warm passes:
 
 | | base | `b0d28f44` |
@@ -50,7 +50,7 @@ Flock changes more than pay for them; on AVX-512 they are the price of −5 GB.
 ### 1.2 The low-memory prover (second session): the Pareto points
 
 `pi2::prover::Memory::{Fast, Low}` and π1's `Config::low_memory`; the pipeline runs **Low by default** (`PIPELINE_FAST`
-for the other). h2 (AVX2, 8 P-cores), 3 interleaved runs of 3 warm passes, `b0d28f44`→`8d31c58c`:
+for the other). Core Ultra (AVX2, 8 P-cores), 3 interleaved runs of 3 warm passes, `b0d28f44`→`8d31c58c`:
 
 | | time (median of the 3 runs) | warm peak RSS | live peak (bytes allocated) |
 |---|---:|---:|---:|
@@ -77,7 +77,7 @@ again each proof).
 
 ### 1.3 Third session: toward 4 GiB resident (`35b227cc`)
 
-h2, 2–3 interleaved runs of 3 warm passes (medians); "warm RSS" the warm passes' resident peak, which varies from
+Core Ultra, 2–3 interleaved runs of 3 warm passes (medians); "warm RSS" the warm passes' resident peak, which varies from
 run to run with jemalloc (the range shown):
 
 | | time | warm RSS | live peak | where the live peak is |
@@ -111,7 +111,7 @@ needs Flock's `a`, `b` not stored and `Q`'s stack not held whole (or π2v6's sha
 
 night-opt merged (mprov's `whir::merkle::without_leaves`); π1's and π2's `commit_words` and
 `commit_words_in_parts` build their trees without the leaf level (which `release_leaves` dropped right after
-anyway). h2, 2 interleaved runs: Low 5.21–5.31 s before, 5.24–5.36 s after; warm RSS 7.2–8.4 GB both (bimodal); with
+anyway). Core Ultra, 2 interleaved runs: Low 5.21–5.31 s before, 5.24–5.36 s after; warm RSS 7.2–8.4 GB both (bimodal); with
 `PIPELINE_MMAP_BIG=64` 5.68 s and 5.79 GB. The live peak is unchanged (5.77 GB): the run's peak is π2's openings,
 where `Q`'s leaf level was already released; the gain (0.34 GB resident) is at `Q`'s commitment, which is no
 longer the peak.
@@ -173,11 +173,11 @@ lincheck 0.80 → 0.65 s. Tested by `fold_block_matches_lookup` (rows of 8 to 12
 `round1_bytes` without AVX-512 (`round1_rows`): the AB rows by the products' tables and the C rows by an 8×8 bit
 transpose, as `round1_table`, then the 16 medium positions of a lane as a 16-byte row and 64 rows one `BitFold` (the
 column fold of §2.3), weighted four products at a time (`mul_unreduced4`), as the AVX-512 kernel: round 1 0.130 →
-0.091 s on h2. Tested against `round1_generic` (`skip::tests::round1_bytes_is_generic`, on AVX2 and AVX-512 builds).
+0.091 s on the Core Ultra. Tested against `round1_generic` (`skip::tests::round1_bytes_is_generic`, on AVX2 and AVX-512 builds).
 
 ## 3. Where the memory is
 
-### 3.1 Live bytes at each phase's peak (base, `PIPELINE_MEMPROF`, h5)
+### 3.1 Live bytes at each phase's peak (base, `PIPELINE_MEMPROF`, AMD EPYC 9575F)
 
 | phase peak | live | what holds it (≥ 32 MiB) |
 |---|---:|---|
@@ -198,7 +198,7 @@ included, 10.2 GB): whether jemalloc serves the next proof's 2 GB buffers from t
 new ones. `dirty_decay_ms:2000` makes it 8.8 GB at +0.45 s (the pages faulted again); a purge after each proof would do
 the same.
 
-### 3.3 What did not pay (measured on h2)
+### 3.3 What did not pay (measured on the Core Ultra)
 
 | knob | memory | time |
 |---|---|---|
@@ -210,7 +210,7 @@ the same.
 
 ## 4. Where the time is (AVX2)
 
-`perf` of the base pipeline on h2 (whole run): **Keccak-f (SHAKE256-320 leaves and nodes) 28.6%**, the `whir` NTT's
+`perf` of the base pipeline on the Core Ultra (whole run): **Keccak-f (SHAKE256-320 leaves and nodes) 28.6%**, the `whir` NTT's
 radix-8 layers 9.6%, the quotient crate's transforms 10.8%, Flock 13–20% (now about 7%), π2's numerators on the coset
 3.1%. AVX2 against AVX-512 per phase: the transforms and commitments about 2.0–2.2×, π2's numerators 1.2×, Flock's
 zerocheck 3.3× (now 2.3×).
