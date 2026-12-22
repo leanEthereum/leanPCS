@@ -1612,8 +1612,11 @@ dependencies = [
  "libc",
  "pcs_claim",
  "primitives",
+ "prover_alloc",
  "quotient",
  "rand 0.9.5",
+ "tracing",
+ "tracing-subscriber 0.3.23",
 ]
 
 [[package]]
