@@ -301,26 +301,33 @@ pub extern "C" fn lpq_membership_bench(repeat: u32, log: Option<extern "C" fn(*c
 }
 
 /// The C entry point of the recursion's pipeline: [`recursion::run`] on the trace in the directory `trace` (a
-/// NUL-terminated path), as [`lpq_membership_bench`].
+/// NUL-terminated path), π2 in rows of `rows` (32: S32; 8: D8t), as [`lpq_membership_bench`].
 ///
 /// # Safety
 /// `trace` is a valid NUL-terminated string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lpq_recursion_bench(
     trace: *const c_char,
+    rows: u32,
     repeat: u32,
     log: Option<extern "C" fn(*const c_char)>,
 ) -> *mut c_char {
     // SAFETY: the caller's contract.
-    let dir = unsafe { std::ffi::CStr::from_ptr(trace) }.to_string_lossy().into_owned();
-    c_run(log, |emit| recursion::run(std::path::Path::new(&dir), repeat.max(1) as usize, emit))
+    let dir = unsafe { std::ffi::CStr::from_ptr(trace) }
+        .to_string_lossy()
+        .into_owned();
+    c_run(log, |emit| {
+        let log_width = match rows {
+            8 => leanvm_rec::circuit::compile::LOG_WIDTH,
+            32 => leanvm_rec::circuit::compile::S32_LOG_WIDTH,
+            _ => panic!("rows of {rows}: 8 or 32"),
+        };
+        recursion::run(std::path::Path::new(&dir), log_width, repeat.max(1) as usize, emit)
+    })
 }
 
 /// Runs `f` with a logger calling `log`, and returns its summary line (or `panic: <message>`) as a C string.
-fn c_run(
-    log: Option<extern "C" fn(*const c_char)>,
-    f: impl FnOnce(&mut dyn FnMut(&str)) -> String,
-) -> *mut c_char {
+fn c_run(log: Option<extern "C" fn(*const c_char)>, f: impl FnOnce(&mut dyn FnMut(&str)) -> String) -> *mut c_char {
     let mut emit = |line: &str| {
         if let (Some(f), Ok(c)) = (log, CString::new(line)) {
             f(c.as_ptr());

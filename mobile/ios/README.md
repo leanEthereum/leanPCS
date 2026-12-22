@@ -17,11 +17,11 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
   logs.
 - On the host, the same benchmark: `REPEAT=3 cargo run --release -p ios_bench --example run` (same digests as
   `v5z_bench`).
-- The recursion (`testRecursionProver`, skipped without a trace): `leanvm_rec::pipeline` at S32's rows of 32, low
-  memory, on an 8-signature Keccak VM trace (`crates/leanvm/univariate/src/prover/dump_keccak`) copied to
-  `traces/xmss8/` (git-ignored; the test bundle carries it): one cold proof and three warm, each step's footprint.
-  On the host: `REPEAT=3 cargo run --release -p ios_bench --example recursion -- <trace dir>` (the prints of
-  `tests/pipeline.rs` at `PI2_ROWS=32`).
+- The recursion (`testRecursionS32`, `testRecursionD8t`; skipped without a trace): `leanvm_rec::pipeline`, π2 in
+  S32's rows of 32 or D8t's of 8, low memory, on an 8-signature Keccak VM trace
+  (`crates/leanvm/univariate/src/prover/dump_keccak`) copied to `traces/xmss8/` (git-ignored; the test bundle carries
+  it): one cold proof and three warm, each step's footprint. On the host: `PI2_ROWS=32 REPEAT=3 cargo run --release -p
+  ios_bench --example recursion -- <trace dir>` (the prints of `tests/pipeline.rs`).
 
 On iOS, `prover_alloc` is the global allocator: the system allocator for small allocations, each buffer of 8 MiB or
 more a mapping of its own; the vendored crates' Apple-silicon tuning applies (`crates/upstream/README.md`).

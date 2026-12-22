@@ -79,4 +79,4 @@ jobs:
           [ -d mobile/ios/traces/xmss8 ] || { echo "no trace"; exit 0; }
           rustup toolchain install stable --profile minimal && rustup default stable
           sysctl -n machdep.cpu.brand_string hw.memsize hw.ncpu
-          REPEAT=1 cargo run --release --locked -p ios_bench --example recursion -- mobile/ios/traces/xmss8
+          PI2_ROWS=32 REPEAT=1 cargo run --release --locked -p ios_bench --example recursion -- mobile/ios/traces/xmss8

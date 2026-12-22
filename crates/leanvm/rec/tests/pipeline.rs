@@ -293,7 +293,11 @@ fn trace_to_recursion() {
         let reference = (shape == leanvm_rec::REFERENCE).then(|| vectors::committed(leanvm_rec::PI1_VECTOR_128));
         let d8t = log_width == LOG_WIDTH;
         if let Some(reference) = reference.filter(|r| d8t && r.shape == shape && r.public == pipeline.public) {
-            assert_eq!(reference.stream(), &first.pi1_stream[..], "π1's stream is the committed vector's");
+            assert_eq!(
+                reference.stream(),
+                &first.pi1_stream[..],
+                "π1's stream is the committed vector's"
+            );
             println!("π1's stream is the committed vector {}'s", leanvm_rec::PI1_VECTOR_128);
             for ((name, print), pinned) in prints.iter().zip(REFERENCE_PRINTS) {
                 assert!(print.starts_with(pinned), "{name}: {print}, pinned {pinned}…");

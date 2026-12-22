@@ -1,13 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 // The membership prover's benchmark (crates/membership/ios_bench, quotient's v5z_bench) and the recursion's pipeline
-// (its `recursion`, on the trace bundled as `xmss8`, if any) on the device: every line they report is logged with NSLog
-// and printed behind the marker `LPQ-RESULT:`.
+// (its `recursion`, on the trace bundled as `xmss8`, if any; π2 in S32's rows of 32 or D8t's of 8) on the device:
+// every line they report is logged with NSLog and printed behind the marker `LPQ-RESULT:`.
 #import <XCTest/XCTest.h>
 #include <stdint.h>
 #include <stdio.h>
 
 extern char *lpq_membership_bench(uint32_t repeat, void (*log)(const char *line));
-extern char *lpq_recursion_bench(const char *trace, uint32_t repeat, void (*log)(const char *line));
+extern char *lpq_recursion_bench(const char *trace, uint32_t rows, uint32_t repeat, void (*log)(const char *line));
 extern void lpq_free_string(char *s);
 
 static void lpq_log(const char *line) {
@@ -44,15 +44,24 @@ static NSString *lpq_done(char *summary) {
     XCTAssertFalse([result hasPrefix:@"panic"], @"%@", result);
 }
 
-- (void)testRecursionProver {
+- (void)recursionWithRows:(uint32_t)rows {
     NSString *trace = [[NSBundle bundleForClass:[self class]] pathForResource:@"xmss8" ofType:nil];
     if (trace == nil) {
         XCTSkip(@"no trace bundled (traces/xmss8)");
         return;
     }
-    lpq_start(@"recursion");
-    NSString *result = lpq_done(lpq_recursion_bench(trace.fileSystemRepresentation, 3, lpq_log));
+    lpq_start([NSString stringWithFormat:@"recursion, rows of %u", rows]);
+    NSString *result = lpq_done(lpq_recursion_bench(trace.fileSystemRepresentation, rows, 3, lpq_log));
     XCTAssertFalse([result hasPrefix:@"panic"], @"%@", result);
+}
+
+// S32's rows of 32; D8t's of 8 (π2 at twice the positions: about twice the memory, above a 4 GB iPhone's limit).
+- (void)testRecursionS32 {
+    [self recursionWithRows:32];
+}
+
+- (void)testRecursionD8t {
+    [self recursionWithRows:8];
 }
 
 @end

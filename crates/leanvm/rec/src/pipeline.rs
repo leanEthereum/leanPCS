@@ -13,7 +13,6 @@
 use std::path::Path;
 use std::time::Instant;
 
-use leanvm_verifier::VerifierError;
 use leanvm_statement::field::E;
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_univariate::Shape;
@@ -21,6 +20,7 @@ use leanvm_univariate::contract::{Recorded, record_verifier_with};
 use leanvm_univariate::prover::prove::{Config, Proof, Report, prove_streaming_with};
 use leanvm_univariate::prover::setup::SetupCommitment;
 use leanvm_univariate::prover::trace::Trace;
+use leanvm_verifier::VerifierError;
 use pcs_claim::lean_pcs::Root as Hash;
 use primitives::field::F64;
 
@@ -118,12 +118,7 @@ pub struct Proofs {
 impl Proofs {
     /// The Keccak-256s of the four, in hex: the proofs' fingerprints (the provers are deterministic).
     pub fn prints(&self) -> [(&'static str, String); 4] {
-        let hex = |b: &[u8]| -> String {
-            primitives::hash::hash(b)
-                .iter()
-                .map(|x| format!("{x:02x}"))
-                .collect()
-        };
+        let hex = |b: &[u8]| -> String { primitives::hash::hash(b).iter().map(|x| format!("{x:02x}")).collect() };
         [
             ("pi1 stream", hex(&self.pi1_stream)),
             ("pi1 openings", hex(&self.pi1_openings)),
@@ -137,8 +132,7 @@ impl Pass {
     pub fn proofs(&self) -> Proofs {
         Proofs {
             pi1_stream: self.pi1.stream.clone(),
-            pi1_openings: format!("{:?}", self.pi1.openings.iter().map(|o| &o.proof).collect::<Vec<_>>())
-                .into_bytes(),
+            pi1_openings: format!("{:?}", self.pi1.openings.iter().map(|o| &o.proof).collect::<Vec<_>>()).into_bytes(),
             pi2_stream: self.stream2.clone(),
             pi2_openings: format!("{:?}", self.openings.proofs).into_bytes(),
         }
@@ -156,10 +150,7 @@ impl Pipeline {
         let started = Instant::now();
         let shape = trace.shape();
         // π1's setup commitment `F`, made once (its root the contract's), for every proof's opening of it.
-        let pi1_f = SetupCommitment::new(
-            &shape,
-            &leanvm_univariate::prover::columns::setup_polys(&trace),
-        );
+        let pi1_f = SetupCommitment::new(&shape, &leanvm_univariate::prover::columns::setup_polys(&trace));
         let roots = pi1_f.roots();
         let config = Config {
             variant: crate::PI1,
