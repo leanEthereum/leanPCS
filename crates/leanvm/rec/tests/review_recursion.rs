@@ -38,7 +38,7 @@ static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2};
+use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, pi2};
 use leanvm_rec::circuit::spec::{Failure, Source};
 use leanvm_rec::eval::{call_inputs, checks, evaluate};
 use leanvm_rec::pi2::adapt;
@@ -164,6 +164,7 @@ fn compiled(recorded: &Recorded, public: [u8; 32], stream: &[u8]) -> Compiled {
             public,
             stream,
         },
+        LOG_WIDTH,
     )
 }
 

@@ -145,6 +145,30 @@ fn keccak256_on_random_inputs() {
     check_keccak(LOG_WIDTH);
 }
 
+/// S32's template (`keccak32`, rows of 32, one row a slice: `docs/night/s32gas.md`): Keccak-256,
+/// the rate lanes and `K320` on random inputs, the circuit holding and every wired change caught.
+#[test]
+fn s32_keccak_on_random_inputs() {
+    check_keccak(5);
+    rate_lanes(5);
+    k320_random(5);
+}
+
+/// S32's rows a permutation: 64 θ rows and `23 · 64` slice rows; a digest's last round 13 `chi` rows (plane 0's 64
+/// plane-rows, five a row), a whole state's 64. So 49,152 + 416 positions a digest's permutation.
+#[test]
+fn s32_rows_a_permutation() {
+    let perms = 4;
+    let messages: Vec<Vec<u8>> = (0..perms).map(|k| vec![k as u8; 100]).collect();
+    let (f, _) = hash_all(&messages, 5);
+    let rows = |name: &str| f.stats.rows.get(name).copied().unwrap_or(0);
+    assert_eq!(rows("keccak32/theta"), 64 * perms);
+    assert_eq!(rows("keccak32/slice"), 23 * 64 * perms);
+    assert_eq!(rows("keccak32/chi"), 13 * perms);
+    assert_eq!(32 * (24 * 64 + 13), 49_568);
+    println!("{:?} const rows {}", f.stats.positions_used, rows("const"));
+}
+
 /// D8t's rows a permutation (`keccak8`, `docs/night/rd8t.md`): 320 Θ rows and 320 Χ rows a round, 7,680 each; a
 /// digest's last round makes plane 0's 64 Χ rows alone, its 256 other D values in 64 `d` rows. So 15,360 rows, 122,880
 /// positions a whole permutation; a digest's 121,344.

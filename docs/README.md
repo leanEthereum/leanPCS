@@ -59,3 +59,5 @@ history describe code that is no longer deployed.
   earlier versions as history.
 - [`leanvm/rec/LEANPCS.md`](leanvm/rec/LEANPCS.md): the recursion's move to leanPCS (2026-12-18): what changed for
   π1-rec4 and π2, the costs before and after, soundness.
+- [`night/s32gas.md`](night/s32gas.md): **S32**, π2's circuit in rows of 32 (`2^23`), the prover-optimized option
+  (benchmark 2.b: 78,344 gas, the recursion's prover −41%).

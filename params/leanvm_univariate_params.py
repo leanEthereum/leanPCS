@@ -83,6 +83,7 @@ TABLES = {
 
 # The workloads (shapes.rs): rows per table in the order above, memory cells used. Memory 2^ceil(log2 cells).
 WORKLOADS = {
+    8: ([2630, 3289, 2066, 3112, 1095, 1122], 65_536),  # the trace of keccak8_rec4.txt: memory 2^16
     32: ([6956, 9877, 6578, 9652, 3995, 4440], 184_479),
     128: ([24260, 36229, 24626, 35812, 15509, 17712], 721_598),
     400: ([73288, 110893, 75762, 109932, 48157, 55316], 2_243_324),

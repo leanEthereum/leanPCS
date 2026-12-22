@@ -16,7 +16,8 @@
 //! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): `Q` committed in
 //! parts, the allocations of at least `PIPELINE_ARENA` MiB (2) from the provers' allocator's first-fit arena
 //! (`prover_alloc`); the trees and the openings' deeper codewords are `lean_pcs_prover`'s to keep or not.
-//! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`).
+//! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`). `PI2_ROWS=32`: π2's circuit in S32's rows of
+//! 32 (`docs/night/s32gas.md`), D8t's rows of 8 by default.
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;
@@ -37,7 +38,7 @@ use std::time::Instant;
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Inputs, pi2};
+use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, log_width_from_env, pi2};
 use leanvm_rec::circuit::plan::WitnessPlan;
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::prover::{self, Setup, open, prove, verify_openings};
@@ -64,8 +65,12 @@ fn trace_to_recursion() {
         return;
     };
     vectors::deep(move || {
-        let repeat: usize = std::env::var("PIPELINE_REPEAT").ok().map_or(3, |x| x.parse().expect("a count"));
-        let cooldown: u64 = std::env::var("PIPELINE_COOLDOWN").ok().map_or(2, |x| x.parse().expect("seconds"));
+        let repeat: usize = std::env::var("PIPELINE_REPEAT")
+            .ok()
+            .map_or(3, |x| x.parse().expect("a count"));
+        let cooldown: u64 = std::env::var("PIPELINE_COOLDOWN")
+            .ok()
+            .map_or(2, |x| x.parse().expect("seconds"));
         let threads = pcs_claim::threads_from_env();
         parallel::init();
         println!("threads {threads}");
@@ -80,7 +85,10 @@ fn trace_to_recursion() {
         // Low memory: the allocations of at least `PIPELINE_ARENA` MiB (default `prover_alloc::DEFAULT_ARENA_MIB`, 2;
         // 0 for jemalloc's) from the provers' allocator's arena, first fit from its lowest address, their pages kept
         // (`prover_alloc`, `docs/night/rmem2.md`).
-        if let Some(mib) = std::env::var("PIPELINE_ARENA").ok().map(|v| v.parse::<usize>().expect("MiB")) {
+        if let Some(mib) = std::env::var("PIPELINE_ARENA")
+            .ok()
+            .map(|v| v.parse::<usize>().expect("MiB"))
+        {
             prover_alloc::set_arena(mib);
         } else if fast {
             prover_alloc::set_arena(0);
@@ -120,6 +128,7 @@ fn trace_to_recursion() {
         // π2's circuit and its witness plan depend on π1's verifier only: compiled on a zero stream.
         let started = Instant::now();
         let zeros = vec![0u8; recorded.stream_len];
+        let log_width = log_width_from_env();
         let (compiled, plan) = WitnessPlan::compile(
             &recorded,
             &Inputs {
@@ -127,11 +136,26 @@ fn trace_to_recursion() {
                 public,
                 stream: &zeros,
             },
+            log_width,
+        );
+        println!(
+            "π2's circuit: rows of {}, 2^{} positions ({} used), π1's claims hashed {:?}",
+            1 << log_width,
+            compiled.finished.stats.log_n,
+            compiled.finished.stats.positions_used,
+            compiled.finished.circuit.hashed
         );
         let planned = started.elapsed().as_secs_f64();
         let circuit = adapt::adapt(&compiled.finished.circuit);
         let spec = Spec::of(&circuit);
-        let setup = Setup::with_memory(&circuit, if fast { prover::Memory::Fast } else { prover::Memory::Low });
+        let setup = Setup::with_memory(
+            &circuit,
+            if fast {
+                prover::Memory::Fast
+            } else {
+                prover::Memory::Low
+            },
+        );
         let digest = circuit.digest();
         let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), setup.ood(), circuit.log_n);
         let pi2_setup = started.elapsed().as_secs_f64();
@@ -152,7 +176,10 @@ fn trace_to_recursion() {
         let peaks = &peaks;
         let mark = |name: &'static str| {
             let peak = memprof::take_peak();
-            peaks.lock().unwrap().push((name, peak, memprof::live(), memprof::rss()));
+            peaks
+                .lock()
+                .unwrap()
+                .push((name, peak, memprof::live(), memprof::rss()));
             memprof::report(name);
         };
         let mark = &mark;
@@ -193,10 +220,21 @@ fn trace_to_recursion() {
                     let replayed = clock.elapsed().as_secs_f64();
                     mark("π2's witness replayed");
                     // π2's proof waits for π1's openings.
-                    done_rx.recv().expect("π1's openings: π1's proof failed after its stream");
+                    done_rx
+                        .recv()
+                        .expect("π1's openings: π1's proof failed after its stream");
                     let clock = Instant::now();
-                    let proved = tracing::info_span!("π2: proof")
-                        .in_scope(|| prove(circuit, spec, setup, iv, &leanvm_rec::pi2::contract::claim_of(&public_input), &values, &witness));
+                    let proved = tracing::info_span!("π2: proof").in_scope(|| {
+                        prove(
+                            circuit,
+                            spec,
+                            setup,
+                            iv,
+                            &leanvm_rec::pi2::contract::claim_of(&public_input),
+                            &values,
+                            &witness,
+                        )
+                    });
                     let proving = clock.elapsed().as_secs_f64();
                     // The witness kept for the first pass's check alone: a prover frees it here (134 MB).
                     let witness = (pass == 0).then_some(witness);
@@ -212,15 +250,30 @@ fn trace_to_recursion() {
                         tracing::info_span!("π2: openings").in_scope(|| open(proved, setup));
                     let opening = clock.elapsed().as_secs_f64();
                     mark("π2's openings");
-                    (witness, public2, stream2, reduced, roots2, openings, [replayed, proving, opening])
+                    (
+                        witness,
+                        public2,
+                        stream2,
+                        reduced,
+                        roots2,
+                        openings,
+                        [replayed, proving, opening],
+                    )
                 });
                 let mut streamed = 0.0;
                 let (proof, report) = tracing::info_span!("π1-rec4").in_scope(|| {
-                    prove_streaming_with(&trace, trace.keccak_flock_with(!late_stripe), &PROGRAM_IV, config, Some(&pi1_f), |stream| {
-                        streamed = started.elapsed().as_secs_f64();
-                        mark("π1's proof to its stream");
-                        stream_tx.send(stream.to_vec()).expect("π2 waits")
-                    })
+                    prove_streaming_with(
+                        &trace,
+                        trace.keccak_flock_with(!late_stripe),
+                        &PROGRAM_IV,
+                        config,
+                        Some(&pi1_f),
+                        |stream| {
+                            streamed = started.elapsed().as_secs_f64();
+                            mark("π1's proof to its stream");
+                            stream_tx.send(stream.to_vec()).expect("π2 waits")
+                        },
+                    )
                     .expect("π1's proof")
                 });
                 let pi1_done = started.elapsed().as_secs_f64();
@@ -262,7 +315,10 @@ fn trace_to_recursion() {
             let (witness, public2, stream, reduced, roots2, openings, [replayed, proving, opening]) = out2;
             let laps: Vec<(&str, f64)> = vec![
                 ("π1-rec4: proof, to its stream", streamed),
-                ("π1-rec4: its openings (π2's witness replayed meanwhile)", pi1_done - streamed),
+                (
+                    "π1-rec4: its openings (π2's witness replayed meanwhile)",
+                    pi1_done - streamed,
+                ),
                 ("π2: its witness, replayed", replayed),
                 ("π2: proof", proving),
                 ("π2: openings", opening),
@@ -279,6 +335,7 @@ fn trace_to_recursion() {
                         public,
                         stream: &pi1_proof.stream,
                     },
+                    log_width,
                 );
                 assert!(
                     adapt::adapt(&compiled.finished.circuit).digest() == digest,
@@ -295,15 +352,14 @@ fn trace_to_recursion() {
                 Ok(())
             );
             let opened = format!("{:?}", &openings.proofs).into_bytes();
-            let opened1 = format!(
-                "{:?}",
-                pi1_proof.openings.iter().map(|o| &o.proof).collect::<Vec<_>>()
-            )
-            .into_bytes();
+            let opened1 = format!("{:?}", pi1_proof.openings.iter().map(|o| &o.proof).collect::<Vec<_>>()).into_bytes();
             match &first {
                 None => first = Some((pi1_proof.stream.clone(), opened1, stream, opened)),
                 Some((s1, o1, s2, o2)) => {
-                    assert!(s1 == &pi1_proof.stream && o1 == &opened1, "π1's proof is the first pass's");
+                    assert!(
+                        s1 == &pi1_proof.stream && o1 == &opened1,
+                        "π1's proof is the first pass's"
+                    );
                     assert!(s2 == &stream && o2 == &opened, "π2's proof is the first pass's");
                 }
             }
@@ -349,7 +405,8 @@ fn trace_to_recursion() {
         }
         // The committed vector read at the reference shape only (from the source tree, which a phone does not have).
         let reference = (shape == leanvm_rec::REFERENCE).then(|| vectors::committed(leanvm_rec::PI1_VECTOR_128));
-        if let Some(reference) = reference.filter(|r| r.shape == shape && r.public == public) {
+        let d8t = log_width == LOG_WIDTH;
+        if let Some(reference) = reference.filter(|r| d8t && r.shape == shape && r.public == public) {
             assert_eq!(reference.stream(), &s1[..], "π1's stream is the committed vector's");
             println!("π1's stream is the committed vector {}'s", leanvm_rec::PI1_VECTOR_128);
             for ((name, print), pinned) in prints.iter().zip(REFERENCE_PRINTS) {
@@ -363,7 +420,11 @@ fn trace_to_recursion() {
             let mut maps: Vec<(usize, String)> = vec![];
             let mut head = String::new();
             for line in smaps.lines() {
-                if line.split_whitespace().next().is_some_and(|w| w.contains('-') && !w.ends_with(':')) {
+                if line
+                    .split_whitespace()
+                    .next()
+                    .is_some_and(|w| w.contains('-') && !w.ends_with(':'))
+                {
                     head = line.to_string();
                 } else if let Some(kb) = line.strip_prefix("Rss:") {
                     let kb: usize = kb.trim().trim_end_matches(" kB").trim().parse().unwrap_or(0);

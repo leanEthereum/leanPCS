@@ -18,7 +18,7 @@ mod support;
 use support::deep;
 
 use leanvm_rec::REFERENCE;
-use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2};
+use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, pi2};
 use leanvm_rec::eval::evaluate;
 use leanvm_statement::evm::record::{Graph, Node, Recorder, Sym, record};
 use leanvm_statement::field::K;
@@ -98,6 +98,7 @@ fn compile(recorded: &Recorded) -> Compiled {
             public: PUBLIC,
             stream: &stream,
         },
+        LOG_WIDTH,
     )
 }
 

@@ -41,6 +41,8 @@ Every protocol change was reviewed adversarially by an agent that did not write 
 - [`rlcvp.md`](rlcvp.md): **π2v7**, the linear copy argument with virtual pushes (no `P`, one claim on `Q`).
 - [`rgas2.md`](rgas2.md): **π2v8**, a constant-free circuit, the setup committing `σ` alone; the inventory and dead
   ends.
+- [`s32gas.md`](s32gas.md): **S32**, π2's circuit in rows of 32 (`2^23`), an option (`PI2_ROWS=32`, benchmark 2.b):
+  1,146 B and 78,344 gas for the recursion's prover −41% (−45% on a Galaxy S25).
 - [`nowhir.md`](nowhir.md): one WHIR prover: every commitment and opening by leanVM's `lean_pcs_prover`,
   `crates/whir` removed (membership +3.4% on AVX2).
 

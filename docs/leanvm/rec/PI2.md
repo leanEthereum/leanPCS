@@ -42,6 +42,10 @@ transcript`; the entry reverts on another length, on value, on lengths other tha
 packed and hashed by the contract (`Ending::Statement`). `LEANPCS_VERIFIER` accepts iff that is the frame's statement,
 which the block proves.
 
+**S32, an option** ([`s32gas.md`](../../night/s32gas.md); `PI2_ROWS=32`, `compile::S32_LOG_WIDTH`): the same PIOP in
+rows of 32 (`r = 5`, `m = 23`, one row a Keccak-f slice): 32 fold values at `t` (a 1,040-byte transcript), `W` and the
+setup at 23 variables, `Q` at 27; the IV binds the width. D8t is the default and its proofs are unchanged.
+
 **π1's claim hashes** are computed in π2's circuit: each claim with its tag (`Sponge::k320` of `"leanPCS-claim" ‖
 c`: 751, 727 and 655 bytes at 128 signatures, 20 Keccak-f), into its own five-limb port `ClaimHash(0..3)`
 (`SPEC-REC.md` §2.4.6). A shape whose circuit cannot hash all three drops the last first; the contract encodes and
@@ -204,9 +208,10 @@ included), and every claim a point of it.
 
 (`verifier::{h_slot, q_slot, P_SLOT, QP_SLOT, EMPTY_SLOTS}`; a two-digit polynomial's digits are contiguous slots, on
 the slot bits' anti-diagonal.) A point of `Q`'s stack is then `(position (m), b_0, b_1, limb bit 0, limb bit 1)`, and
-its weight on the slots is a product over these bits: the claims below choose them so as to weigh what each needs. The stacks are at least `2^24` words, the smallest leanerVM's
-certified parameters cover; every opening is leanPCS's ([`LEANPCS.md`](LEANPCS.md)). Small test circuits take `2^16`
-stacks, leanPCS's smallest.
+its weight on the slots is a product over these bits: the claims below choose them so as to weigh what each needs. Every stack is at least `2^16` words, leanPCS's smallest
+(`verifier::stack_vars`; D8t's are `2^24` and `2^28`, S32's `2^23` and `2^27`); every opening is leanPCS's
+([`LEANPCS.md`](LEANPCS.md)). Until S32 the stacks had a `2^24` floor, PCS claim version 1's certified ladder, which
+leanPCS does not have.
 
 **The verifier at `t`** (`verifier::reduce`, generic over `Scalar`):
 
@@ -314,7 +319,8 @@ reads `h` through `H = x h'`, takes `ρ` for `W`'s fold alone and has no `P`, `�
 7. **The public data is in the seed and the stream**, absorbed by the first challenge (the design: a separate
    `D = keccak(public data)`).
 8. **No row counts among the public terms** (SPEC-REC §10.4 item 3).
-9. **Stacks of at least `2^24` words** at the target shapes (§2).
+9. **Stacks of at least `2^16` words**, leanPCS's smallest (§2; until S32, of at least `2^24`, PCS claim version 1's
+   certified ladder).
 10. **The verifier's arithmetic** (§2): normalised indicators, fractions by groups, the inverse by the norm. Measured on
     the synthetic D16v target: 56.3K → 46.2K execution, before §9's levers.
 11. **`P` is committed in `Q`**, after `α, β`: its definition pins it on `V_m` to `P_v`, a function of `W` (§7).

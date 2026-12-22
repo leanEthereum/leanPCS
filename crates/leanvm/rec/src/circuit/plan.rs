@@ -141,7 +141,10 @@ impl Template {
                 Some((s, t)) => [poly.linear.len(), s.len(), t.len()],
                 None => [poly.linear.len(), poly.quadratic.len(), 0],
             };
-            assert!(counts.iter().all(|&c| c <= 0xff), "a row formula of at most 255 terms a part");
+            assert!(
+                counts.iter().all(|&c| c <= 0xff),
+                "a row formula of at most 255 terms a part"
+            );
             let mut header = op.kappa as u32 | (poly.linear.len() as u32) << 8;
             match &factors {
                 Some((s, t)) => header |= PRODUCT_OF_SUMS | (s.len() as u32) << 16 | (t.len() as u32) << 24,
@@ -267,8 +270,8 @@ impl WitnessPlan {
     /// Compile `recorded` on `inputs` ([`super::compile::pi2`]), and the plan of its circuit (for any
     /// stream of `recorded` with `inputs.program_iv`), checked to replay this compilation. Needs the compiler's deep
     /// stack, as `pi2` does; not from inside a `parallel` task (the replay dispatches), as [`WitnessPlan::witness`].
-    pub fn compile(recorded: &Recorded, inputs: &Inputs) -> (Compiled, WitnessPlan) {
-        let (compiled, trace) = pi2_traced(recorded, inputs);
+    pub fn compile(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compiled, WitnessPlan) {
+        let (compiled, trace) = pi2_traced(recorded, inputs, log_width);
         let plan = Self::of(&compiled, trace, recorded, inputs.program_iv);
         // The plan replays the compilation it was made from (its native permutations are the circuit's).
         let (witness, public) = plan.witness(inputs);
@@ -279,8 +282,9 @@ impl WitnessPlan {
         (compiled, plan)
     }
 
-    /// The plan of `recorded`'s circuit, for π1's program IV `program_iv` (compiled on a zero stream).
-    pub fn new(recorded: &Recorded, program_iv: [u8; 32]) -> WitnessPlan {
+    /// The plan of `recorded`'s circuit in rows of `2^log_width`, for π1's program IV `program_iv` (compiled on a
+    /// zero stream).
+    pub fn new(recorded: &Recorded, program_iv: [u8; 32], log_width: u8) -> WitnessPlan {
         let stream = vec![0u8; recorded.stream_len];
         Self::compile(
             recorded,
@@ -289,6 +293,7 @@ impl WitnessPlan {
                 public: [0; 32],
                 stream: &stream,
             },
+            log_width,
         )
         .1
     }
@@ -823,7 +828,11 @@ impl WitnessPlan {
             roots: self
                 .roots_at
                 .iter()
-                .map(|&at| stream[at..at + leanvm_statement::transcript::ROOT_BYTES].try_into().expect("a root's bytes"))
+                .map(|&at| {
+                    stream[at..at + leanvm_statement::transcript::ROOT_BYTES]
+                        .try_into()
+                        .expect("a root's bytes")
+                })
                 .collect(),
             elements: self
                 .elements

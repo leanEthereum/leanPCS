@@ -69,9 +69,25 @@ pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
 /// (sixteen slots of `N` words, the leading `11N` committed, `pi2::prover`; leanPCS commits up to `2^32` words).
 const FIT_LOG_N: u8 = 24;
 
-/// D8t's rows: 8 positions ([`super::keccak8::D8`]: Keccak-f in 122,880 positions, two row arrays a round;
-/// `docs/night/rd8t.md`).
+/// D8t's rows, the deployed default: 8 positions ([`super::keccak8::D8`]: Keccak-f in 122,880 positions, two row
+/// arrays a round; `docs/night/rd8t.md`).
 pub const LOG_WIDTH: u8 = 3;
+
+/// S32's rows: 32 positions ([`super::keccak32::S32`]: one row a slice, 49,152 positions a permutation;
+/// `docs/night/s32gas.md`). π2's circuit in them fits `2^23` positions where D8t's needs `2^24`, for 24 more values at
+/// `t` in the transcript (576 B of calldata). The PIOP is generic in the width; the IV binds it (`Circuit::digest`
+/// hashes `log_row`).
+pub const S32_LOG_WIDTH: u8 = 5;
+
+/// The rows `PI2_ROWS` names for the tests and `bench.sh`: `8` (D8t's, [`LOG_WIDTH`], when unset) or `32` (S32's,
+/// [`S32_LOG_WIDTH`]).
+pub fn log_width_from_env() -> u8 {
+    match std::env::var("PI2_ROWS").as_deref() {
+        Err(_) | Ok("8") => LOG_WIDTH,
+        Ok("32") => S32_LOG_WIDTH,
+        Ok(other) => panic!("PI2_ROWS={other}: 8 or 32"),
+    }
+}
 
 /// What the Lean compiler checks before the expansion (`formal/RecCircuit/RecCircuit/Expand.lean`, `Graph.typed`):
 /// node 0 is the seed (π1's recorder makes it first, `Recorder::new`, and the expansion replays the graph from it);
@@ -235,32 +251,33 @@ fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
     })
 }
 
-/// `π2`'s circuit (D8t) for `recorded`, with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the
-/// regions and blocks, the ports and calls, the claims it hashes) depends on `recorded` only. π1's claims hashed in it
-/// are as many of [`hashed_claims`] as fit `2^`[`FIT_LOG_N`] positions, the last dropped first (`Circuit::hashed`);
-/// the contract encodes the others. It panics if the circuit does not fit even with none hashed (π1's main line fits
-/// with none in D8t's rows, at 32 signatures).
-pub fn pi2(recorded: &Recorded, inputs: &Inputs) -> Compiled {
-    compile(recorded, inputs, false, 1 << FIT_LOG_N).0
+/// `π2`'s circuit for `recorded` in rows of `2^log_width` ([`LOG_WIDTH`], D8t's, deployed; or [`S32_LOG_WIDTH`]),
+/// with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the regions and blocks, the ports and calls, the
+/// claims it hashes) depends on `recorded` and the width only. π1's claims hashed in it are as many of
+/// [`hashed_claims`] as fit `2^`[`FIT_LOG_N`] positions, the last dropped first (`Circuit::hashed`); the contract
+/// encodes the others. It panics if the circuit does not fit even with none hashed (π1's main line fits with none in
+/// D8t's rows, at 32 signatures).
+pub fn pi2(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> Compiled {
+    compile(recorded, inputs, false, 1 << FIT_LOG_N, log_width).0
 }
 
 /// [`pi2`] within `max_positions` used positions (and `2^`[`FIT_LOG_N`]): π1's claims of [`hashed_claims`] dropped,
 /// the last first, until the circuit's used positions (`Stats::positions_used`) are at most `max_positions`. [`pi2`]
-/// is `pi2_within(…, 2^FIT_LOG_N)`; a smaller bound is for tests of the drop on the real shapes, which fit with all
+/// is `pi2_within(…, 2^FIT_LOG_N, …)`; a smaller bound is for tests of the drop on the real shapes, which fit with all
 /// their claims hashed.
-pub fn pi2_within(recorded: &Recorded, inputs: &Inputs, max_positions: usize) -> Compiled {
-    compile(recorded, inputs, false, max_positions).0
+pub fn pi2_within(recorded: &Recorded, inputs: &Inputs, max_positions: usize, log_width: u8) -> Compiled {
+    compile(recorded, inputs, false, max_positions, log_width).0
 }
 
 /// [`pi2`], and the [`Trace`] the witness plan reads (`super::plan`).
-pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs) -> (Compiled, Trace) {
-    let (compiled, trace) = compile(recorded, inputs, true, 1 << FIT_LOG_N);
+pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compiled, Trace) {
+    let (compiled, trace) = compile(recorded, inputs, true, 1 << FIT_LOG_N, log_width);
     (compiled, trace.expect("kept"))
 }
 
 /// `recorded` compiled with π1's claims `hashed` hashed in it, whether it fits or not: for the layouts' counts.
-pub fn pi2_with(recorded: &Recorded, inputs: &Inputs, hashed: &[usize]) -> Compiled {
-    compile_hashing(recorded, inputs, false, hashed).0
+pub fn pi2_with(recorded: &Recorded, inputs: &Inputs, hashed: &[usize], log_width: u8) -> Compiled {
+    compile_hashing(recorded, inputs, false, hashed, log_width).0
 }
 
 /// Where a given word (a free value's, a self-referential slot's) comes from: the inputs' bits and bytes.
@@ -307,7 +324,13 @@ pub struct Trace {
 /// `2^`[`FIT_LOG_N`] positions and `max_positions` used ones, the last dropped first; with `keep`, its [`Trace`].
 /// Whether a circuit fits depends on `recorded` alone (the layout does not read the stream), so every proof of
 /// `recorded` gets the same circuit.
-fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool, max_positions: usize) -> (Compiled, Option<Trace>) {
+fn compile(
+    recorded: &Recorded,
+    inputs: &Inputs,
+    keep: bool,
+    max_positions: usize,
+    log_width: u8,
+) -> (Compiled, Option<Trace>) {
     let claims = calls(recorded).len();
     let mut hashed: Vec<usize> = hashed_claims(recorded.variant.fs)
         .iter()
@@ -315,7 +338,7 @@ fn compile(recorded: &Recorded, inputs: &Inputs, keep: bool, max_positions: usiz
         .filter(|&ci| ci < claims)
         .collect();
     loop {
-        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed);
+        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed, log_width);
         let stats = &compiled.finished.stats;
         if stats.log_n <= FIT_LOG_N && stats.positions_used <= max_positions {
             return (compiled, trace);
@@ -339,6 +362,7 @@ fn compile_hashing(
     inputs: &Inputs,
     keep: bool,
     hashed_claims: &[usize],
+    log_width: u8,
 ) -> (Compiled, Option<Trace>) {
     let mut given: Vec<(Value, Given)> = Vec::new();
     let (g, map) = expand(&recorded.graph);
@@ -367,7 +391,7 @@ fn compile_hashing(
         .chain(zero.iter().copied());
     let live = live(&g, outputs);
 
-    let mut b = Builder::new(LOG_WIDTH);
+    let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
     let mut bools = Bools::new(&mut b);
     let mut packer = Packer::new(&mut b);

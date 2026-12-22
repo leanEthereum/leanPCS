@@ -16,7 +16,7 @@ use support::{circuit_text, deep, hex, word_hex};
 
 use leanvm_rec::PI1;
 use leanvm_rec::REFERENCE;
-use leanvm_rec::circuit::compile::{Inputs, pi2};
+use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, pi2};
 use leanvm_statement::VerifierError;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
@@ -100,6 +100,7 @@ fn emit(name: &str, recorded: &Recorded) {
             public: [3; 32],
             stream: &stream,
         },
+        LOG_WIDTH,
     );
     let graph = graph_text(recorded, &c.finished.circuit.hashed);
     let circuit = circuit_text(&c.finished.circuit, false);

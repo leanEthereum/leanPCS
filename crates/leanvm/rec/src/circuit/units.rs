@@ -143,7 +143,7 @@ pub const TOP: usize = 3;
 impl Packer {
     pub fn new(b: &mut Builder) -> Self {
         let w = b.width();
-        assert_eq!(w, WINDOW + 1, "packings in rows of 8");
+        assert!(w.is_multiple_of(WINDOW + 1), "packings in rows of a multiple of 8");
         let (window, top_bits) = (WINDOW, TOP);
         let unit = window + 1;
         let mut roles = forwards(w);
@@ -189,7 +189,13 @@ impl Packer {
         let t_top = top_e / window;
         let top_k = top_e - window * t_top + 1;
         // The windows' cells: absent exponents (and a short top window's) read a shared zero, at forwards.
-        let k_of = |t: usize| if t == t_top && top_k <= top_bits { top_bits } else { window };
+        let k_of = |t: usize| {
+            if t == t_top && top_k <= top_bits {
+                top_bits
+            } else {
+                window
+            }
+        };
         if (0..=t_top).any(|t| (0..k_of(t)).any(|i| at.get(window * t + i).copied().flatten().is_none()))
             && self.zero.is_none()
         {
@@ -351,7 +357,9 @@ pub struct Ports {
 
 impl Ports {
     pub fn new(b: &mut Builder) -> Self {
-        let mut ports = Self { units: [None, None, None] };
+        let mut ports = Self {
+            units: [None, None, None],
+        };
         ports.units_of(b, 3);
         ports.units_of(b, 4);
         ports

@@ -654,7 +654,10 @@ fn quotient_on_extension(
     // period `2^r` (a *wide* pair: `period` points of it per chunk); otherwise it is computed at every point of the
     // chunk. Every chunk's indicators are one batched inversion.
     let width = 1usize << r;
-    let run = n.min(1 << LOW);
+    // Chunks of `2^12` points; in rows of 32 (S32) of `2^11`, so that its blocks of 64 rows are wide (their
+    // indicators periodic in a chunk). Not in rows of 8: D8t's chunks, and so its prover's work, unchanged.
+    let log_run = if r >= 5 { LOW - 1 } else { LOW };
+    let run = n.min(1 << log_run);
     // A vector of eight points lies in one row (`Φ` is one value on it).
     assert!(r >= 3 && run.is_power_of_two() && run >= 8 * width);
     let log_run = run.trailing_zeros() as usize;

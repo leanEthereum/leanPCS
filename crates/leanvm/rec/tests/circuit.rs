@@ -19,7 +19,7 @@
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, pi2_within};
+use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2, pi2_with, pi2_within};
 use leanvm_rec::circuit::spec::{CallWord, Failure};
 use leanvm_rec::eval::{Value, evaluate};
 use leanvm_statement::evm::record::Node;
@@ -45,7 +45,7 @@ fn compiled_within(
         public,
         stream,
     };
-    let c = pi2_within(recorded, &inputs, max_positions);
+    let c = pi2_within(recorded, &inputs, max_positions, LOG_WIDTH);
     assert_eq!(
         c.pi1_iv, iv,
         "the circuit's seed hashes the recorded verifier's contract IV"
@@ -503,7 +503,7 @@ fn d8t_counts() {
                 stream: &stream,
             };
             let t = std::time::Instant::now();
-            let c = leanvm_rec::circuit::compile::pi2_with(&recorded, &inputs, &[0, 1, 2]);
+            let c = pi2_with(&recorded, &inputs, &[0, 1, 2], LOG_WIDTH);
             report(name, "D8t", &c);
             println!("  compiled in {:.1?}", t.elapsed());
             c.finished
@@ -515,6 +515,38 @@ fn d8t_counts() {
                 .map(|c| leanvm_rec::statement::claim_hash(c))
                 .collect();
             assert_eq!(c.public.claim_hashes, hashes, "{name}: the claims' hashes");
+        }
+    });
+}
+
+/// S32's count (`docs/night/s32gas.md`, ignored): π1-rec4's real proofs (`S32_VECTORS`, default `keccak128_rec4` and
+/// `keccak_rec4`) compiled in rows of 32 (`keccak32`: one row a slice) with π1's three claims hashed; the circuit's pulls
+/// and pushes checked (`spec::Circuit::check`) and its claim hashes the vector's.
+#[test]
+#[ignore = "compiles the real circuit in rows of 32"]
+fn s32_counts() {
+    vectors::deep(|| {
+        let names = std::env::var("S32_VECTORS").unwrap_or_else(|_| "keccak128_rec4,keccak_rec4".into());
+        for name in names.split(',') {
+            let (v, recorded, stream, _iv) = real(name);
+            let inputs = Inputs {
+                program_iv: PROGRAM_IV,
+                public: v.public,
+                stream: &stream,
+            };
+            let t = std::time::Instant::now();
+            let c = pi2(&recorded, &inputs, S32_LOG_WIDTH);
+            assert_eq!(c.finished.circuit.hashed, [0, 1, 2], "{name}: π1's three claims hashed");
+            report(name, "S32", &c);
+            println!("  compiled in {:.1?}", t.elapsed());
+            c.finished
+                .circuit
+                .check(&c.finished.witness, &c.public)
+                .expect("the circuit holds");
+            let hashes: Vec<[u8; 40]> = (0..3)
+                .map(|i| leanvm_rec::statement::claim_hash(&v.claims[i]))
+                .collect();
+            assert_eq!(c.public.claim_hashes, hashes, "{name}: the claim hashes");
         }
     });
 }

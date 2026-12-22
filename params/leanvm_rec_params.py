@@ -91,8 +91,8 @@ def pi2_stacks(log_n=LOG_N):
 
 
 def stack(words):
-    """A stack's variables, at least 24: the certified lists start at 2^24."""
-    return uni.stack_vars(words, floor=24)
+    """A stack's variables, at least 16, leanPCS's smallest (`verifier::stack_vars`; no 2^24 floor since S32)."""
+    return uni.stack_vars(words, floor=16)
 
 
 def pi2_rounds(log_n=LOG_N, row=ROW):
@@ -145,9 +145,9 @@ def pi2v8_rounds(log_n=LOG_N, row=ROW, ports=128):
     return lw, lq, [r for r in rs if "setup" not in r[0]]
 
 
-def pi2v8_bound():
+def pi2v8_bound(log_n=LOG_N, row=ROW):
     """pi2v8's weakest round after its lists, and its bits at Q = 2^64 with its openings charged once."""
-    _, _, rs = pi2v8_rounds()
+    _, _, rs = pi2v8_rounds(log_n, row)
     worst = max(err(num, LOGQ) * union for _, num, union in rs)
     return worst, uni.per_query(worst)
 
@@ -273,12 +273,13 @@ def leanpcs(lists):
     uni.CERTIFIED_L0.update(lists)
     uni.EPS_WHIR = EPS_LEANPCS
     try:
-        pi1 = {x: uni.pi1(x, "rec4") for x in (128, 400)}
+        pi1 = {x: uni.pi1(x, "rec4") for x in (8, 128, 400)}
         worst, pi2_bits = pi2_bound()
         calc, _ = recursion_bits()
         v7 = pi2v7_bound(), pi2v7_rounds()
         v8 = pi2v8_bound(), pi2v8_rounds()
-        return pi1, (worst, pi2_bits), calc, v7, v8
+        s32 = pi2v8_bound(23, 32), pi2v8_rounds(23, 32)
+        return pi1, (worst, pi2_bits), calc, v7, v8, s32
     finally:
         uni.CERTIFIED_L0.clear()
         uni.CERTIFIED_L0.update(saved[0])
@@ -328,9 +329,9 @@ def main():
               f" D16v, {d8t:,} ({100 * d8t / 2 ** LOG_N:.1f}%) in D8t's rows of {ROW} (deployed, pi2v8), pi1's three"
               f" claims hashed into their K320 payloads")
     for name, lists in (("listHi", LEANPCS_LIST_HI), ("jl", LEANPCS_JL)):
-        pi1, (worst, pi2_bits), calc, ((w7, b7), (lw7, lq7, rs7)), ((w8, b8), (lw8, lq8, rs8)) = leanpcs(lists)
+        pi1, (worst, pi2_bits), calc, ((w7, b7), (lw7, lq7, rs7)), ((w8, b8), (lw8, lq8, rs8)), s32 = leanpcs(lists)
         print(f"  lists {name}: pi1-rec4 {pi1[128]['total']:.2f} (128 signatures; weakest: {pi1[128]['weakest'][0]},"
-              f" {bits(pi1[128]['weakest'][1]):.2f}), {pi1[400]['total']:.2f} (400); pi2 {pi2_bits:.2f} (weakest"
+              f" {bits(pi1[128]['weakest'][1]):.2f}), {pi1[400]['total']:.2f} (400), {pi1[8]['total']:.2f} (8); pi2 {pi2_bits:.2f} (weakest"
               f" {bits(worst):.2f}); the recursion {calc:.2f} bits as Q / ε at Q = 2^64")
         print(f"    pi2v7 (docs/night/rlcvp.md, lists {lw7} · {lq7}): {b7:.2f} bits (weakest {bits(w7):.2f}); the recursion"
               f" stays pi1-rec4's")
@@ -339,6 +340,11 @@ def main():
         print(f"    pi2v8 (deployed, docs/night/rgas2.md: no setup ρ round, lists {lw8} · {lq8}): {b8:.2f} bits (weakest"
               f" {bits(w8):.2f}); the recursion stays pi1-rec4's")
         for label, num, union in rs8:
+            print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
+        (ws, bs), (lws, lqs, rss) = s32
+        print(f"    pi2v8 in S32's rows of 32 (docs/night/s32gas.md: N = 2^23, W at 2^23, Q at 2^27, lists {lws} · {lqs}):"
+              f" {bs:.2f} bits (weakest {bits(ws):.2f})")
+        for label, num, union in rss:
             print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
 
     print("\n== the arithmetizations (SPEC-REC.md §3), pi1-rec3 at 128 signatures (MODELLED: the rest as D16v's)")

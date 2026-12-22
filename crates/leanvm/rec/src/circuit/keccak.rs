@@ -6,6 +6,7 @@
 use leanvm_statement::field::K;
 
 use super::keccak8::D8;
+use super::keccak32::S32;
 use super::layout::{Builder, PolyBuilder, Units, Value, forwards};
 use super::spec::{Formula, Poly};
 
@@ -182,10 +183,26 @@ impl Xors {
     }
 }
 
+/// Keccak-f's template, by the rows' width: [`D8`] in rows of 8 (π2's circuits, the default), [`S32`] in rows of 32
+/// (`docs/night/s32gas.md`).
+pub enum Template {
+    D8(D8),
+    S32(S32),
+}
+
+impl Template {
+    fn permute(&mut self, b: &mut Builder, constants: &mut Constants, input: &[Bit], lanes: usize) -> Vec<Value> {
+        match self {
+            Template::D8(t) => t.permute(b, constants, input, lanes),
+            Template::S32(t) => t.permute(b, constants, input, lanes),
+        }
+    }
+}
+
 /// Keccak-256's sponge on rows.
 pub struct Sponge {
-    /// Keccak-f's template ([`D8`], rows of 8).
-    pub permutation: D8,
+    /// Keccak-f's template ([`D8`], rows of 8; [`S32`], rows of 32).
+    pub permutation: Template,
     pub constants: Constants,
     pub xors: Xors,
     /// Permutations run.
@@ -209,11 +226,15 @@ pub struct Run {
 }
 
 impl Sponge {
-    /// The sponge on D8t's permutation template (rows of 8), its rows' regions made first.
+    /// The sponge on D8t's permutation template (rows of 8; S32's in rows of 32), its rows' regions made first.
     pub fn new(b: &mut Builder) -> Self {
-        assert_eq!(b.width(), 8, "Keccak-f's template is D8t's, in rows of 8");
+        let permutation = match b.width() {
+            8 => Template::D8(D8::new(b)),
+            32 => Template::S32(S32::new(b)),
+            w => panic!("no Keccak-f template in rows of {w}"),
+        };
         Self {
-            permutation: D8::new(b),
+            permutation,
             constants: Constants::new(),
             xors: Xors::new(b),
             permutations: 0,

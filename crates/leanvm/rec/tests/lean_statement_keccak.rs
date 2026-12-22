@@ -34,7 +34,7 @@ use std::fmt::Write;
 
 use leanvm_rec::PI1;
 use leanvm_rec::REFERENCE;
-use leanvm_rec::circuit::compile::{Inputs, pi2};
+use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, pi2};
 use leanvm_rec::circuit::spec::CallWord;
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::{Circuit, Coeff, Formula, Lin, Read};
@@ -352,6 +352,7 @@ fn make(recorded: &Recorded, seed: usize, public: [u8; 32]) -> Made {
             public,
             stream: &stream,
         },
+        LOG_WIDTH,
     );
     Made {
         circuit: adapt::adapt(&c.finished.circuit),

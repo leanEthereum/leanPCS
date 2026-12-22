@@ -97,24 +97,20 @@ pub fn public_input_of(claim: &[u8]) -> Result<[u8; MSG_BYTES], VerifierError> {
     }
 }
 
-/// The smallest stack leanPCS takes (its tables start at `2^16` words).
+/// The smallest stack leanPCS takes (its tables start at `2^16` words). Every stack is at least this, whatever the
+/// circuit's size. (Until 2026-12-22 circuits of `2^20` positions or more committed no stack below `2^24`, PCS claim
+/// version 1's certified ladder, which leanPCS does not have. No D8t circuit is in `2^20 … 2^23`, so their proofs are
+/// unchanged; S32's, at `2^23`, commit `W` and the setup at 23 variables: `docs/night/s32gas.md`.)
 const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
-
-/// The smallest stack leanerVM's certified parameters cover (`params/whir_params.py --large`), kept for the stacks:
-/// circuits of `2^CERTIFIED_FROM` positions or more commit no smaller stack (a `W` of `2^23` words takes a `2^24`
-/// stack, half its lanes absent); smaller circuits, the tests', take [`MIN_LOG_STACK`].
-const MIN_CERTIFIED_STACK: usize = 24;
-const CERTIFIED_FROM: usize = 20;
 
 /// The variables of π2's three committed stacks at `2^log_n` positions: `W` (its `2^m` words), `Q` (sixteen slots of
 /// `2^m`, [`QUOTIENT_SLOTS`]) and the setup (`σ`: `2^m` words), each at least the smallest stack.
 pub fn stack_vars(log_n: usize) -> [usize; 3] {
-    let least = if log_n >= CERTIFIED_FROM {
-        MIN_CERTIFIED_STACK
-    } else {
-        MIN_LOG_STACK
-    };
-    [log_n.max(least), (log_n + 4).max(least), log_n.max(least)]
+    [
+        log_n.max(MIN_LOG_STACK),
+        (log_n + 4).max(MIN_LOG_STACK),
+        log_n.max(MIN_LOG_STACK),
+    ]
 }
 
 /// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 limb` (`docs/night/rlcvp.md` §2). For limbs 0, 1, 2:
@@ -184,6 +180,113 @@ pub struct Spec {
     /// The circuit's public terms (ports), all of them.
     pub ports: usize,
     pub max_gamma: usize,
+    /// In rows of 32 or more: the groups' formulas as sums of shared atoms ([`SumPlan`]), else `None`.
+    pub sums: Option<SumPlan>,
+}
+
+/// The groups' formulas (relative to their role, [`Spec::of`]) as sums of shared atoms, in rows of 32 or more
+/// (`docs/night/s32gas.md`): atoms `0 .. 2^r` the row's cells, then the products of two cells the formulas read, then
+/// sums of two earlier atoms, chosen greedily (the pair of atoms the most groups' sums hold, while one is held by two):
+/// S32's θ and slice rows of a role share their column sums, so the contract computes each once. The values are the
+/// formulas' (`formula`): the sums only reassociate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SumPlan {
+    pub products: Vec<(usize, usize)>,
+    pub pairs: Vec<(usize, usize)>,
+    /// Per group: its formula's constant (in `K`) and atoms, or `None` (a formula not of this shape: `formula`).
+    pub groups: Vec<Option<(F64, Vec<usize>)>>,
+}
+
+impl SumPlan {
+    fn new(groups: &[Group], width: usize) -> Self {
+        let mut products: Vec<(usize, usize)> = Vec::new();
+        let mut product_at: std::collections::BTreeMap<(usize, usize), usize> = Default::default();
+        let single = |l: &Lin| -> Option<usize> {
+            match (&l.terms[..], l.constant) {
+                ([(c, cell)], None) if c.is_one() => Some(*cell as usize),
+                _ => None,
+            }
+        };
+        let mut sets: Vec<Option<(F64, Vec<usize>)>> = groups
+            .iter()
+            .map(|g| {
+                let f = &g.formula;
+                if g.role != 0 || !f.is_base() || !f.lin.terms.iter().all(|(c, _)| c.is_one()) {
+                    return None;
+                }
+                let mut atoms: Vec<usize> = f.lin.terms.iter().map(|&(_, cell)| cell as usize).collect();
+                for (c, a, b) in &f.products {
+                    let (Some(a), Some(b)) = (single(a), single(b)) else {
+                        return None;
+                    };
+                    if !c.is_one() {
+                        return None;
+                    }
+                    let key = (a.min(b), a.max(b));
+                    let at = *product_at.entry(key).or_insert_with(|| {
+                        products.push(key);
+                        width + products.len() - 1
+                    });
+                    atoms.push(at);
+                }
+                // A repeated atom cancels (characteristic 2).
+                atoms.sort_unstable();
+                let mut kept: Vec<usize> = Vec::with_capacity(atoms.len());
+                for a in atoms {
+                    if kept.last() == Some(&a) {
+                        kept.pop();
+                    } else {
+                        kept.push(a);
+                    }
+                }
+                Some((f.lin.constant.map_or(F64::ZERO, |c| F64(c.value[0])), kept))
+            })
+            .collect();
+        let mut pairs: Vec<(usize, usize)> = Vec::new();
+        let mut next = width + products.len();
+        loop {
+            let mut count: std::collections::HashMap<(usize, usize), u32> = Default::default();
+            for (_, set) in sets.iter().flatten() {
+                for (i, &a) in set.iter().enumerate() {
+                    for &b in &set[i + 1..] {
+                        *count.entry((a, b)).or_default() += 1;
+                    }
+                }
+            }
+            let Some((&(a, b), &n)) = count.iter().max_by(|x, y| x.1.cmp(y.1).then(y.0.cmp(x.0))) else {
+                break;
+            };
+            if n < 2 {
+                break;
+            }
+            pairs.push((a, b));
+            for (_, set) in sets.iter_mut().flatten() {
+                if set.binary_search(&a).is_ok() && set.binary_search(&b).is_ok() {
+                    set.retain(|&x| x != a && x != b);
+                    set.push(next);
+                    set.sort_unstable();
+                }
+            }
+            next += 1;
+        }
+        Self {
+            products,
+            pairs,
+            groups: sets,
+        }
+    }
+}
+
+/// `f` with every cell `c` it reads made `c ^ role` (the cell the verifier reads at a position of role `role`).
+fn shifted(f: &Formula, role: usize) -> Formula {
+    let lin = |l: &Lin| Lin {
+        terms: l.terms.iter().map(|&(c, cell)| (c, cell ^ role as u16)).collect(),
+        constant: l.constant,
+    };
+    Formula {
+        lin: lin(&f.lin),
+        products: f.products.iter().map(|(c, a, b)| (*c, lin(a), lin(b))).collect(),
+    }
 }
 
 /// The setup's constants `κ_i ≠ 0` of `circuit` as [`Spec::kappa`] has them, each the pair of its one position.
@@ -253,21 +356,34 @@ impl Spec {
             })
             .collect();
         let mut groups: Vec<Group> = Vec::new();
+        // In rows of 32 or more (S32, `docs/night/s32gas.md`), pairs are grouped by their formula **relative to their
+        // role** (every cell `c` read as `c ^ role`, the cell the verifier reads it at), role 0: a group's value
+        // `E_g(y_(c ^ role))` depends on that alone, so the four units of a region in rows of 32 (roles `8u + k`, cells
+        // `8u + k'`: relative cells `k ^ k'`), and the cell-free formulas of every role, are one group each. The identity
+        // is the same sum over pairs (`P_v = w + Σ_p I_p (E_p + w)`), grouped otherwise; it keeps S32's contract within
+        // EIP-170. In rows of 8 the groups are by role and formula as before, so D8t's verifier and contract are
+        // unchanged.
+        let relative = r >= 5;
         for (index, p) in circuit.pairs.iter().enumerate() {
-            let formula = &circuit.formulas[p.formula];
+            let (role, formula) = if relative {
+                (0, shifted(&circuit.formulas[p.formula], p.role))
+            } else {
+                (p.role, circuit.formulas[p.formula].clone())
+            };
             match groups
                 .iter_mut()
-                .find(|g| g.role == p.role && g.pulls == p.pulls && g.formula == *formula)
+                .find(|g| g.role == role && g.pulls == p.pulls && g.formula == formula)
             {
                 Some(g) => g.pairs.push(index),
                 None => groups.push(Group {
-                    role: p.role,
-                    formula: formula.clone(),
+                    role,
+                    formula,
                     pulls: p.pulls,
                     pairs: vec![index],
                 }),
             }
         }
+        let sums = relative.then(|| SumPlan::new(&groups, 1 << r));
         let port_terms: Vec<PortTerm> = circuit
             .public
             .iter()
@@ -289,6 +405,7 @@ impl Spec {
             kappa: kappa_terms(circuit),
             ports: circuit.public.len(),
             max_gamma: circuit.max_gamma(),
+            sums,
         }
     }
 
@@ -552,8 +669,28 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let (num, den) = {
         let _phase = enter("pi2: push formulas");
         let mut acc: (Option<S>, Option<S>) = (None, None);
-        for (group, &(numerator, denominator)) in spec.groups.iter().zip(&groups) {
-            let e = formula(&group.formula, &|c| cells[c ^ group.role], &gammas);
+        // In rows of 32 or more, the shared atoms first ([`SumPlan`]).
+        let atoms: Vec<S> = match &spec.sums {
+            None => Vec::new(),
+            Some(plan) => {
+                let mut atoms = cells.clone();
+                for &(a, b) in &plan.products {
+                    let p = atoms[a] * atoms[b];
+                    atoms.push(p);
+                }
+                for &(a, b) in &plan.pairs {
+                    let x = atoms[a] + atoms[b];
+                    atoms.push(x);
+                }
+                atoms
+            }
+        };
+        for (gi, (group, &(numerator, denominator))) in spec.groups.iter().zip(&groups).enumerate() {
+            let planned = spec.sums.as_ref().and_then(|plan| plan.groups[gi].as_ref());
+            let e = match planned {
+                Some((constant, set)) => set.iter().fold(base::<S>(*constant), |acc, &a| acc + atoms[a]),
+                None => formula(&group.formula, &|c| cells[c ^ group.role], &gammas),
+            };
             let value = e + v0;
             let term = if group.pairs.len() == 1 {
                 value

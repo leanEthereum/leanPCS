@@ -73,6 +73,14 @@ impl PolyBuilder {
         self
     }
 
+    /// Adds `other`'s terms (equal terms cancel).
+    pub fn add(&mut self, other: &PolyBuilder) {
+        for (&key, &v) in &other.terms {
+            let e = self.terms.entry(key).or_insert(0);
+            *e ^= v;
+        }
+    }
+
     pub fn build(self) -> Poly {
         let mut p = Poly::default();
         for ((a, b), k) in self.terms {
