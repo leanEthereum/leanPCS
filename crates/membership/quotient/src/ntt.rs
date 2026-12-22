@@ -3065,11 +3065,7 @@ fn row_steps() -> &'static [[u64; 3]; 32] {
 /// `base` holds `8 size` words of the caller's own.
 #[inline(always)]
 unsafe fn own_stepped<T: RowLanes>(kind: &T, base: *mut u64, first: usize, size: usize) {
-    // On AArch64 too, where `lanes_with`'s products are on every lane, half of them for nothing (`own_transposed`).
-    #[cfg(any(
-        all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"),
-        all(target_arch = "aarch64", target_feature = "aes")
-    ))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
     if size.is_multiple_of(8) {
         // SAFETY: forwarded; `first` is a multiple of `size`, so of eight.
         return unsafe { own_transposed(kind, base, first, size) };
@@ -3106,10 +3102,7 @@ unsafe fn own_stepped<T: RowLanes>(kind: &T, base: *mut u64, first: usize, size:
 
 /// [`own_transposed`]'s twiddle steps: from row `8 q` to `8 (q + 1)` a row's twiddles move by `B(2 d), B(4 d), B(8 d)`,
 /// `d = 8 (q ^ (q + 1)) = 8 (2^(z + 1) - 1)` for `z` the trailing ones of `q` (`B` is linear); entry `z`.
-#[cfg(any(
-    all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"),
-    all(target_arch = "aarch64", target_feature = "aes")
-))]
+#[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
 fn group_steps() -> &'static [[u64; 3]; 32] {
     static STEPS: std::sync::OnceLock<[[u64; 3]; 32]> = std::sync::OnceLock::new();
     STEPS.get_or_init(|| {
@@ -3124,7 +3117,7 @@ fn group_steps() -> &'static [[u64; 3]; 32] {
     })
 }
 
-/// [`own_stepped`] eight rows at a time, transposed (AVX-512, and NEON with PMULL): lane `k` of vector `j` is row `R + k`'s word `j`, so a
+/// [`own_stepped`] eight rows at a time, transposed (AVX-512): lane `k` of vector `j` is row `R + k`'s word `j`, so a
 /// row's butterflies (between its words) are butterflies between whole vectors, each vector's twiddles the eight
 /// rows' (row `R + k`'s are row `R`'s plus `k`'s: `B` is linear). Each layer's products are then whole vector
 /// products rather than half of [`paired`]'s, and the swaps between lanes two transposes. The same butterflies, so
@@ -3132,10 +3125,7 @@ fn group_steps() -> &'static [[u64; 3]; 32] {
 ///
 /// # Safety
 /// `base` holds `8 size` words of the caller's own, `size` and `first` multiples of eight.
-#[cfg(any(
-    all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"),
-    all(target_arch = "aarch64", target_feature = "aes")
-))]
+#[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
 #[inline(always)]
 unsafe fn own_transposed<T: RowLanes>(kind: &T, base: *mut u64, first: usize, size: usize) {
     debug_assert!(size.is_multiple_of(8) && first.is_multiple_of(8));

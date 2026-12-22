@@ -32,27 +32,29 @@ the S25, 41% on the A56; the trees' SHAKE256 24% and 14%; `quotient::ntt`'s tran
    S25 38 → 32 ms (−16%), A56 122 → 112 ms (−8%); a `Kx8` product −13% (S25), −6% (A56); an `Ex8` product by the
    lookup +10% on both (14.8 → 16.3 ns, 41.8 → 45.6 ns), hence the shift fold there. `QNTT_RED=shift` at build time
    restores the fold everywhere.
-2. **A row's own three layers transposed on NEON** (`own_transposed`, until now AVX-512 only): eight rows at a time,
-   so each layer's products are whole-vector products, not `lanes_with`'s products on every lane of which half are
-   masked away.
-3. **The SHA3 Keccak with χ in `BCAX`** (`keccak256`, `Sha3Lane = Pair<Neon<true, 0>, u64>`, was `Neon<true, 4>`'s
+2. **The SHA3 Keccak with χ in `BCAX`** (`keccak256`, `Sha3Lane = Pair<Neon<true, 0>, u64>`, was `Neon<true, 4>`'s
    four plain χ lanes): batched SHAKE256 on 8 threads, S25 19.3 → 21.5 Mperm/s, A56 (noisy, its little cores) 3.3 →
    4.3 Mperm/s on 80-byte nodes. Of the other backends measured on the S25 (two NEON states alone, a second scalar
    state, four NEON states, the scalar code, the non-SHA3 hybrid) none was faster; two NEON states alone with `BCAX`
    was as fast in one round of two. The S21 (no SHA3) is unchanged.
 
 Kept as they are, measured on the S25: leanPCS's encode's `NTT_RED=tbl` (`shift` 5% slower, `pmull4` and `mixed`
-1-4%).
+1-4%). Tried and dropped: a row's own three layers eight rows at a time transposed on NEON (`own_transposed`, AVX-512
+only), half the products of `lanes_with`'s on every lane: the same time on the S25 and the A56 (four columns of
+`2^22`: 43 against 43 ms, 109 against 110 ms).
 
 ## Numbers
 
 The pipeline's total, the base (`1fcbc258`'s builds) and this change interleaved in one job (base, new, base, new),
-two warm passes a run:
+two warm passes a run (the new builds also took `own_transposed`, dropped since as neutral):
 
 | Phone | base | with the changes |
 |---|---|---|
 | Galaxy A56 (`leanvm_sha3`) | 15.64, 15.81, 15.79, 15.61 s | 15.44, 15.16, 15.40, 15.16 s (**−2.7%**) |
+| Galaxy S21 (`leanvm_base`, no SHA3: the reduction only) | 15.47, 15.56, 16.15, 15.84 s | 15.09, 15.34, 15.72, 15.43 s (**−2.3%**) |
+| Galaxy S25 (`leanvm_sha3`) | 5.55, 6.28, 8.75, 8.59 s | 7.94, 7.98, 7.16, 6.38 s (throttled: no result) |
 
 On the A56, `q` on the extension coset 3.13 → 2.94 s, `Q`'s table and commitment 5.56 → 5.43 s, π2's proof 9.9 →
-9.6 s. Transforms alone (four columns of `2^22`, 8 threads): the fold and every lane's products 121 ms, the lookup 111,
-and the own layers transposed 109-111 (no further gain on the A56).
+9.6 s; on the S21, `q` on the extension coset 3.21 → 2.83 s. The S25 ran that job at about 60% of its clock of an
+hour before (a `Kx8` product 4.5 ns against 2.6), its passes drifting from 5.5 to 8.7 s: its 5.3 s of the profile
+above was measured cool, the changes' effect there not.
