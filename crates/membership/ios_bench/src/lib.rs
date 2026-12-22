@@ -42,9 +42,9 @@ fn max_rss() -> u64 {
 /// The process's physical footprint and its peak, in bytes (`task_info(TASK_VM_INFO)`), on Apple targets.
 #[cfg(target_vendor = "apple")]
 fn footprint() -> Option<(u64, u64)> {
-    // `struct task_vm_info` up to revision 3 (`<mach/task_info.h>`, `#pragma pack(4)`).
+    // `struct task_vm_info` (`<mach/task_info.h>`, `#pragma pack(4)`) to revision 3's first field, then room for the
+    // later revisions' fields: the kernel fills a revision's fields only if the count asked for holds them all.
     #[repr(C, packed(4))]
-    #[derive(Default)]
     #[allow(dead_code)]
     struct TaskVmInfo {
         virtual_size: u64,
@@ -55,13 +55,15 @@ fn footprint() -> Option<(u64, u64)> {
         min_address: u64,
         max_address: u64,
         ledger_phys_footprint_peak: i64,
+        later: [i64; 64],
     }
     const TASK_VM_INFO: i32 = 22;
     unsafe extern "C" {
         static mach_task_self_: u32;
         fn task_info(task: u32, flavor: i32, info: *mut i32, count: *mut u32) -> i32;
     }
-    let mut info = TaskVmInfo::default();
+    // SAFETY: plain integers, all zero.
+    let mut info: TaskVmInfo = unsafe { std::mem::zeroed() };
     let mut count = (std::mem::size_of::<TaskVmInfo>() / 4) as u32;
     // SAFETY: `info` holds `count` 32-bit words; the kernel writes at most that many and lowers `count` to what it
     // wrote.
@@ -69,7 +71,7 @@ fn footprint() -> Option<(u64, u64)> {
     if rc != 0 {
         return None;
     }
-    let peak = if count as usize * 4 >= std::mem::size_of::<TaskVmInfo>() {
+    let peak = if count as usize * 4 >= std::mem::offset_of!(TaskVmInfo, later) {
         info.ledger_phys_footprint_peak
     } else {
         0
@@ -90,6 +92,16 @@ fn memory() -> String {
             now as f64 / GIB,
             peak as f64 / GIB
         );
+        // iOS's limit on the footprint: what is left of it (`<os/proc.h>`), added to the footprint.
+        #[cfg(target_os = "ios")]
+        {
+            unsafe extern "C" {
+                fn os_proc_available_memory() -> usize;
+            }
+            // SAFETY: a libSystem query without arguments.
+            let left = unsafe { os_proc_available_memory() } as u64;
+            s += &format!(", limit {:.2} GiB", (now + left) as f64 / GIB);
+        }
     }
     s
 }
@@ -164,6 +176,12 @@ pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
         let start = Instant::now();
         let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed);
         reduce_t.push(start.elapsed().as_secs_f64());
+        log(&format!(
+            "proof {}/{repeat}: reduction {:.3} s; {}",
+            i + 1,
+            reduce_t[i],
+            memory()
+        ));
         let start = Instant::now();
         let openings = open(proved.tables, &proved.claims, &index);
         open_t.push(start.elapsed().as_secs_f64());

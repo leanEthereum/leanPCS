@@ -21,8 +21,8 @@ static void lpq_log(const char *line) {
 
 - (void)testMembershipProver {
     NSProcessInfo *info = [NSProcessInfo processInfo];
-    NSString *start = [NSString stringWithFormat:@"start: %@, iOS %@, %lu cores (%lu active), %.2f GiB RAM, thermal %ld",
-                                                 info.hostName, info.operatingSystemVersionString,
+    NSString *start = [NSString stringWithFormat:@"start: iOS %@, %lu cores (%lu active), %.2f GiB RAM, thermal %ld",
+                                                 info.operatingSystemVersionString,
                                                  (unsigned long)info.processorCount,
                                                  (unsigned long)info.activeProcessorCount,
                                                  info.physicalMemory / (double)(1ull << 30), (long)info.thermalState];

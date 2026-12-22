@@ -1,6 +1,7 @@
 # The iOS benchmark's build (README.md). Kept here, outside .github/workflows, so that it never runs in this
 # repository: copied to .github/workflows/ of a private copy, it builds the Rust staticlib and the XcodeGen app on a
-# macOS runner and uploads Device Farm's XCTEST packages (app.ipa, tests.zip; also ad-hoc signed variants).
+# macOS runner and uploads Device Farm's XCTEST packages (app.ipa, tests.zip; also ad-hoc signed variants, `-mem`
+# with the increased-memory-limit entitlement).
 name: ios-bench
 on:
   push:
@@ -52,6 +53,13 @@ jobs:
           codesign -f -s - signed/LPQBench.app
           codesign -dv signed/LPQBench.app 2>&1 | head -5
           pack signed "-adhoc"
+          # The app ad-hoc signed with iOS's increased memory limit (App/LPQBench-mem.entitlements): the prover's
+          # peak is above the default limit of a 4 GB iPhone.
+          cp -R $P signed-mem
+          codesign -f -s - signed-mem/LPQBench.app/PlugIns/LPQBenchTests.xctest
+          codesign -f -s - --entitlements App/LPQBench-mem.entitlements signed-mem/LPQBench.app
+          codesign -d --entitlements - signed-mem/LPQBench.app 2>&1 | tail -5
+          pack signed-mem "-mem"
           ls -la out
       - uses: actions/upload-artifact@v4
         with:

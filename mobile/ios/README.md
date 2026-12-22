@@ -9,8 +9,9 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
   private repository with this file at `.github/workflows/ios-bench.yml`; the run builds
   `cargo rustc --release -p ios_bench --target aarch64-apple-ios` (`-C target-cpu=apple-a15`), generates the project,
   runs `xcodebuild build-for-testing -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO` and uploads the
-  artifact `devicefarm`: `app.ipa` (`Payload/LPQBench.app`) and `tests.zip` (`LPQBenchTests.xctest`), and ad-hoc
-  signed variants (`-adhoc`).
+  artifact `devicefarm`: `app.ipa` (`Payload/LPQBench.app`) and `tests.zip` (`LPQBenchTests.xctest`), ad-hoc
+  signed variants (`-adhoc`), and the app ad-hoc signed with `com.apple.developer.kernel.increased-memory-limit`
+  (`-mem`).
 - Device Farm: upload `app.ipa` as `IOS_APP` and `tests.zip` as `XCTEST_TEST_PACKAGE`, schedule a run of type
   `XCTEST` on the device (Device Farm re-signs both for its public devices), and read `LPQ-RESULT:` in the job's
   logs.
