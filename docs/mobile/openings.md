@@ -19,7 +19,7 @@ group transform pruned to the queried sub-blocks' rows), then `finished_rows` ru
 | `W` (`2^26`, 42 lanes in 48 words) | 243 of 1024 | 9 of 20 | 0.25 to 0.34 s |
 | index (`2^24`, 64 lanes) | 173 of 256 | 7 of 18 | 0.10 to 0.15 s |
 
-(x86, h5: `T` 44 ms, of which the rebuild 40 ms; `W` 20 ms; the index 17 ms.) The levels past 0 keep the folded
+(x86, an AMD EPYC 9575F: `T` 44 ms, of which the rebuild 40 ms; `W` 20 ms; the index 17 ms.) The levels past 0 keep the folded
 message (`Codeword::Message`, over 64 MiB) and rebuild too: `T`'s level 1 0.2 s on the S21, the rest small.
 
 - **Most of `Rebuild::run` is not the openings**: in the S21 profile about two thirds of its samples are `T`'s
@@ -61,7 +61,7 @@ S21 (job `opn5`: base and new four runs each, in the order b n n b b n n b; medi
 
 About 0.34 s of spans (1.8% of the prover): 0.2 s off `T`'s commitment, 0.11 s off `T`'s opening, 0.03 s off `W`'s,
 as the 12.5% predicts; the prover's total is inside its run-to-run noise (job `opn4`, three runs each, agrees).
-x86 (h5, 5 interleaved runs): 1.068 to 1.066 s. Peak memory unchanged (2.5 GiB on the S21, 2.4 on x86).
+x86 (the EPYC 9575F, 5 interleaved runs): 1.068 to 1.066 s. Peak memory unchanged (2.5 GiB on the S21, 2.4 on x86).
 
 ## What would remove the rest
 
@@ -78,3 +78,18 @@ Files: `crates/upstream/prover/pcs/src/ntt/openings.rs` (`Rebuild::run`; spans `
 
 **Merged (2026-12-20):** `Stage::fill_narrow` was replaced, at the merge with the encode work, by the encode's
 `run_layers_skipping`, which leaves the same padding words out (on aarch64; docs/mobile/encode.md).
+
+## leanPCS's WHIR shape on the S21 (2026-12-22)
+
+leanPCS's own shape (after level 0 the domain shrinks by 4 bits, later levels fold 5; `crates/upstream/README.md`)
+against the shape before it, the same mobile code, interleaved in one Device Farm job (b n n b b n n b, 8 threads):
+
+| | before (fold 4, reduction 3) | leanPCS's shape |
+|---|---|---|
+| prover | 20.29 s (19.72, 19.98, 20.60, 20.88) | **16.82 s** (16.45, 16.80, 16.83, 16.96) |
+| openings | 8.32 s (7.86 to 8.80) | 5.06 s (4.86 to 5.40) |
+| reduction | 11.97 s (11.67 to 12.27) | 11.68 s (11.56 to 11.76) |
+
+-3.5 s (-17%), all of it the openings; peak memory 2.5 GiB both. The proof is the same (`85e92d224768f48d`) and the
+openings are the x86 build's (`openings digest 5e58f481638722bd`), 11.8% larger. This S21 ran the baseline at about
+20 s, like job j6's (docs/mobile/encode.md).

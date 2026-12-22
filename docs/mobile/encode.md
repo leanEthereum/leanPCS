@@ -2,7 +2,7 @@
 
 What the encode of leanPCS's commitments (`crates/upstream/prover/pcs/src/ntt`) does differently on the phone, and why.
 The proofs are the same (digest `85e92d224768f48d`, on the phone and under qemu-aarch64); the x86 prover is unchanged
-(h5, 8 threads, medians of 5: 1.064-1.065 s before, 1.066-1.067 s after).
+(an AMD EPYC 9575F, 8 threads, medians of 5: 1.064-1.065 s before, 1.066-1.067 s after).
 
 ## What the S21 is bound by
 
