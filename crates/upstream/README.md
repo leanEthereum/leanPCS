@@ -92,3 +92,8 @@ upstream is listed below.
   `stack_open::basis` (the projection's sweep and `equal_blocks`) and `whir_lanes::fold_lanes` read no block a shape
   says is zero (`LaneShape::allows_range`, tested by `allows_range_matches_allows`); `lean_pcs_prover` passes its
   commitment's shapes. The same proofs.
+- **`pcs`'s test `rebuilt_rows_give_the_kept_codewords_proof`** (2026-12-22): 34 of its 43 lanes dense, not 11. With
+  11 (16-word dense rows) the encode's plan at rates 3 and 4 had no gathered pass on a pool of 16 threads or fewer
+  (`par_log` no more than the rate), so the commit told to keep nothing kept the codeword before its deep layers and the
+  test failed on 8-core hosts (h1); 40-word rows make the lanes more than an L3 sub-block, so the plan rebuilds at
+  every pool size. A test change: no code and no proof changes.

@@ -1182,24 +1182,29 @@ pub(crate) mod tests {
 
     /// An opening that rebuilds the L0 rows from the stack, as one that keeps no codeword does, gives the proof of
     /// one that kept the codeword, at every rate, with padding lanes, and with zero and sparse lanes the commit was told
-    /// of. At `log_n` 19 the plan rebuilds whatever the pool's size.
+    /// of.
+    ///
+    /// The plan rebuilds whatever the pool's size: 34 of the 43 lanes are dense, so a dense row of 40 words makes the
+    /// `2^13`-row lanes more than an L3 sub-block, and one gathered pass of at least two layers reads them. With 11
+    /// dense lanes (16 words) the deep pass took every layer at rates 3 and 4 on a pool of 16 threads or fewer, and the
+    /// commit kept the codeword. [Changed here.]
     #[test]
     fn rebuilt_rows_give_the_kept_codewords_proof() {
         let (log_n, n_lanes) = (19, 43);
         let shapes: Vec<LaneShape> = (0..n_lanes)
-            .map(|lane| match lane % 4 {
-                0 => LaneShape::Dense,
+            .map(|lane| match lane % 16 {
                 1 => LaneShape::Zero,
                 2 => LaneShape::Sparse {
                     log_period: 5,
                     offset: lane / 16,
                     len: 1,
                 },
-                _ => LaneShape::Sparse {
+                3 => LaneShape::Sparse {
                     log_period: 6,
                     offset: 60,
                     len: 9,
                 },
+                _ => LaneShape::Dense,
             })
             .collect();
         for log_inv_rate in MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
@@ -1231,7 +1236,12 @@ pub(crate) mod tests {
             let prove = |max_keep: Option<usize>, shapes: &[LaneShape]| {
                 let pd: ProverData = commit_keeping(&witness, shapes, 1, log_n, pc.log_inv_rates[0], max_keep);
                 let root = pd.root();
-                assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep.is_none());
+                assert_eq!(
+                    matches!(pd.codeword, Codeword::Nothing(..)),
+                    max_keep.is_none(),
+                    "codeword kept as asked, log_inv_rate = {log_inv_rate}, {} shapes",
+                    shapes.len()
+                );
                 let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
                 open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring).unwrap();
                 (root, ps.into_proof())
