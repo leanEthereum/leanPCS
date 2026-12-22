@@ -5,19 +5,23 @@
 //! [`run`] does what the example does, with the same seeds, so the digests are the example's: it builds the circuit
 //! and its index, then proves, opens and verifies `repeat` times, and reports each line through a callback. The pool
 //! takes every core (`parallel`'s default topology). Peak memory is `ru_maxrss` and, on Apple targets, the
-//! kernel's peak physical footprint (`task_vm_info`'s `ledger_phys_footprint_peak`, what iOS's memory limit counts).
+//! kernel's peak physical footprint (`task_vm_info`'s `ledger_phys_footprint_peak`, what iOS's memory limit counts),
+//! with each phase's footprint and peak (`phases`).
 
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::ffi::{CString, c_char};
 use std::time::Instant;
 
 use quotient::circuit::{membership, membership_inputs};
-use quotient::opening::Commitment;
 use quotient::statement::{DEPTH, Secret};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::prover::prove_with_seed;
 use quotient::v5z::verifier::{open, verify, verify_openings};
+
+/// The provers' allocator (`prover_alloc`): on iOS, each big buffer a mapping of its own, returned when freed.
+#[global_allocator]
+static ALLOC: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
 
 const GIB: f64 = (1u64 << 30) as f64;
 
@@ -39,55 +43,9 @@ fn max_rss() -> u64 {
     if cfg!(target_vendor = "apple") { max } else { max * 1024 }
 }
 
-/// The process's physical footprint and its peak, in bytes (`task_info(TASK_VM_INFO)`), on Apple targets.
-#[cfg(target_vendor = "apple")]
-fn footprint() -> Option<(u64, u64)> {
-    // `struct task_vm_info` (`<mach/task_info.h>`, `#pragma pack(4)`) to revision 3's first field, then room for the
-    // later revisions' fields: the kernel fills a revision's fields only if the count asked for holds them all, and
-    // warns past its `TASK_VM_INFO_COUNT` (93 words in the iOS 18.5 SDK; this struct is 92).
-    #[repr(C, packed(4))]
-    #[allow(dead_code)]
-    struct TaskVmInfo {
-        virtual_size: u64,
-        region_count: i32,
-        page_size: i32,
-        sizes: [u64; 16],
-        phys_footprint: u64,
-        min_address: u64,
-        max_address: u64,
-        ledger_phys_footprint_peak: i64,
-        later: [i64; 24],
-    }
-    const TASK_VM_INFO: i32 = 22;
-    unsafe extern "C" {
-        static mach_task_self_: u32;
-        fn task_info(task: u32, flavor: i32, info: *mut i32, count: *mut u32) -> i32;
-    }
-    // SAFETY: plain integers, all zero.
-    let mut info: TaskVmInfo = unsafe { std::mem::zeroed() };
-    let mut count = (std::mem::size_of::<TaskVmInfo>() / 4) as u32;
-    // SAFETY: `info` holds `count` 32-bit words; the kernel writes at most that many and lowers `count` to what it
-    // wrote.
-    let rc = unsafe { task_info(mach_task_self_, TASK_VM_INFO, (&raw mut info).cast(), &raw mut count) };
-    if rc != 0 {
-        return None;
-    }
-    let peak = if count as usize * 4 >= std::mem::offset_of!(TaskVmInfo, later) {
-        info.ledger_phys_footprint_peak
-    } else {
-        0
-    };
-    Some((info.phys_footprint, peak as u64))
-}
-
-#[cfg(not(target_vendor = "apple"))]
-fn footprint() -> Option<(u64, u64)> {
-    None
-}
-
 fn memory() -> String {
     let mut s = format!("max RSS {:.2} GiB", max_rss() as f64 / GIB);
-    if let Some((now, peak)) = footprint() {
+    if let Some((now, peak)) = prover_alloc::footprint() {
         s += &format!(
             ", footprint {:.2} GiB (peak {:.2} GiB)",
             now as f64 / GIB,
@@ -105,6 +63,86 @@ fn memory() -> String {
         }
     }
     s
+}
+
+/// The prover's phases' footprint, on Apple targets: at the close of each span of [`PHASES`], the footprint then and its
+/// peak while the span ran, sampled every millisecond.
+mod phases {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use tracing::span::Id;
+    use tracing_subscriber::layer::{Context, Layer, SubscriberExt as _};
+    use tracing_subscriber::registry::LookupSpan;
+
+    const PHASES: [&str; 10] = [
+        "W",
+        "W commit",
+        "h",
+        "q",
+        "b",
+        "T",
+        "T commit",
+        "open T",
+        "open index",
+        "open W",
+    ];
+    static PEAK: AtomicU64 = AtomicU64::new(0);
+    static ON: AtomicBool = AtomicBool::new(false);
+    /// The open phases, each with the peak before it; the lines of the closed ones.
+    static OPEN: Mutex<Vec<(u64, u64)>> = Mutex::new(Vec::new());
+    static LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    fn now() -> u64 {
+        prover_alloc::footprint().map_or(0, |(now, _)| now)
+    }
+
+    struct Phases;
+
+    impl<S: tracing::Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Phases {
+        fn on_enter(&self, id: &Id, ctx: Context<'_, S>) {
+            if ctx.span(id).is_some_and(|s| PHASES.contains(&s.name())) {
+                let outer = PEAK.swap(now(), Ordering::Relaxed);
+                OPEN.lock().unwrap().push((id.into_u64(), outer));
+            }
+        }
+
+        fn on_exit(&self, id: &Id, ctx: Context<'_, S>) {
+            let mut open = OPEN.lock().unwrap();
+            let Some(at) = open.iter().position(|&(i, _)| i == id.into_u64()) else {
+                return;
+            };
+            let (_, outer) = open.remove(at);
+            let at_end = now();
+            let peak = PEAK.fetch_max(at_end, Ordering::Relaxed).max(at_end);
+            PEAK.fetch_max(outer, Ordering::Relaxed);
+            let name = ctx.span(id).map_or("?", |s| s.name());
+            let gib = |b: u64| b as f64 / (1u64 << 30) as f64;
+            LINES.lock().unwrap().push(format!(
+                "{name}: footprint {:.2} GiB, peak {:.2} GiB",
+                gib(at_end),
+                gib(peak)
+            ));
+        }
+    }
+
+    /// Starts the sampler and the spans' layer (once), on Apple targets.
+    pub fn start() {
+        if prover_alloc::footprint().is_none() || ON.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let _ = tracing::subscriber::set_global_default(tracing_subscriber::registry().with(Phases));
+        std::thread::spawn(|| {
+            loop {
+                PEAK.fetch_max(now(), Ordering::Relaxed);
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        });
+    }
+
+    /// The lines of the phases closed since the last call.
+    pub fn take() -> Vec<String> {
+        std::mem::take(&mut *LINES.lock().unwrap())
+    }
 }
 
 /// The machine's name (`hw.machine`, e.g. `iPhone14,5`), on Apple targets.
@@ -134,6 +172,7 @@ fn machine() -> String {
 /// line (medians) is returned.
 pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
     quotient::v5z::prover::set_memory_defaults();
+    phases::start();
     let threads = pcs_claim::threads_from_env();
     #[cfg(target_arch = "aarch64")]
     let features = format!(
@@ -150,15 +189,18 @@ pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
     ));
     let mut rng = StdRng::seed_from_u64(0x5EC);
     let start = Instant::now();
-    let circuit = membership();
-    let half = HalfCircuit::of(&circuit);
-    let index = Index::new(&half);
-    let commitment = Commitment::of(index.commit());
+    let half = HalfCircuit::of(&membership());
+    let mut index = Index::new(&half);
+    let commitment = index.commitment();
+    // What the proofs do not read is not kept: the circuit (a proof's cells are computed by one made for them, dropped
+    // before the proof), and the index's tables are moved to file mappings, which iOS does not count.
+    let mapped = index.map_tables(&std::env::temp_dir());
     log(&format!(
-        "v5z, 2^{} rows ({} padding), threads {threads}: index {:.2} s; {}",
+        "v5z, 2^{} rows ({} padding), threads {threads}: index {:.2} s (tables {}); {}",
         half.log_rows,
         half.padding_rows().len(),
         start.elapsed().as_secs_f64(),
+        mapped.map_or_else(|e| format!("not mapped: {e}"), |()| "mapped".into()),
         memory()
     ));
 
@@ -172,11 +214,15 @@ pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
         let statement = secret.statement();
         let seed: [u8; 32] = std::array::from_fn(|_| rng.next_u64() as u8);
         let start = Instant::now();
-        let cells = circuit.cells(&membership_inputs(&secret));
+        let cells = membership().cells(&membership_inputs(&secret));
         cells_t.push(start.elapsed().as_secs_f64());
         let start = Instant::now();
         let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed);
         reduce_t.push(start.elapsed().as_secs_f64());
+        drop(cells);
+        for line in phases::take() {
+            log(&format!("proof {}/{repeat}: {line}", i + 1));
+        }
         log(&format!(
             "proof {}/{repeat}: reduction {:.3} s; {}",
             i + 1,
@@ -186,6 +232,9 @@ pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
         let start = Instant::now();
         let openings = open(proved.tables, &proved.claims, &index);
         open_t.push(start.elapsed().as_secs_f64());
+        for line in phases::take() {
+            log(&format!("proof {}/{repeat}: {line}", i + 1));
+        }
         let start = Instant::now();
         let (commitments, claims) = verify(&commitment, &statement, &proved.proof, half.log_rows).expect("a proof");
         verify_t.push(start.elapsed().as_secs_f64());
@@ -203,7 +252,7 @@ pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
         );
         let full = quotient::v5z::verifier::digest(&proved.proof, &openings);
         log(&format!(
-            "proof {}/{repeat}: prover {:.3} s (reduction {:.3} s, openings {:.3} s; cells {:.3} s apart), verifier \
+            "proof {}/{repeat}: prover {:.3} s (reduction {:.3} s, openings {:.3} s; circuit and cells {:.3} s apart), verifier \
              {:.2} ms + openings {:.1} ms; proof digest {}, openings digest {}; {}",
             i + 1,
             reduce_t[i] + open_t[i],
@@ -219,7 +268,7 @@ pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
     }
     let (r, o) = (median(reduce_t), median(open_t));
     let summary = format!(
-        "median of {repeat}: prover {:.3} s (reduction {r:.3} s, openings {o:.3} s; the cells {:.3} s apart), verifier \
+        "median of {repeat}: prover {:.3} s (reduction {r:.3} s, openings {o:.3} s; the circuit and cells {:.3} s apart), verifier \
          {:.2} ms + openings {:.1} ms; threads {threads}; {}",
         r + o,
         median(cells_t),

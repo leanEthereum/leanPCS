@@ -131,6 +131,21 @@ impl Oracle {
             inner: lean_pcs_prover::Committed::from_parts(self.inner, words),
         }
     }
+
+    /// The opening of `claim` on this commitment, its words lent back (`lean_pcs_prover::open_claim_parts`): the proof
+    /// [`lean_pcs::open`] gives on the whole commitment. `words` must be the committed words.
+    ///
+    /// # Panics
+    ///
+    /// If `claim` is on another commitment or `words` is not as long as the committed words.
+    pub fn open(&self, words: &[F64], claim: &lean_pcs::PcsClaim) -> lean_pcs::Proof {
+        assert!(
+            claim.n as usize == self.n && claim.root == self.root && claim.ood == self.ood,
+            "a claim on this commitment"
+        );
+        assert!(claim.is_consistent(), "a claim's point of n = {} coordinates", claim.n);
+        lean_pcs_prover::open_claim_parts(&self.inner, words, &claim.reference())
+    }
 }
 
 /// Zero `words`, returning the memory of their whole pages to the system (Linux: `MADV_DONTNEED`, the pages read as
@@ -298,6 +313,86 @@ impl std::ops::Deref for FreshWords {
 impl std::ops::DerefMut for FreshWords {
     fn deref_mut(&mut self) -> &mut [F64] {
         &mut self.words
+    }
+}
+
+/// Read-only words in a private mapping of a file of their own, which is unlinked once mapped: for tables made once and
+/// only read after (`crates/membership/quotient`'s index). Their pages are the file's, clean: on iOS they do not count
+/// in the app's memory footprint, and every system can drop them under pressure and read them back.
+pub struct FileWords {
+    ptr: *const F64,
+    len: usize,
+}
+
+// SAFETY: a read-only mapping, never written while it lives.
+unsafe impl Send for FileWords {}
+// SAFETY: as above.
+unsafe impl Sync for FileWords {}
+
+impl FileWords {
+    /// `words` written to a new file in `dir`, then mapped.
+    ///
+    /// # Errors
+    ///
+    /// If the file cannot be made, written or mapped.
+    pub fn new(words: &[F64], dir: &std::path::Path) -> std::io::Result<Self> {
+        use std::io::Write as _;
+        use std::os::fd::AsRawFd as _;
+        assert!(!words.is_empty(), "at least one word");
+        let path = dir.join(format!(
+            "file-words-{}-{:x}.bin",
+            std::process::id(),
+            words.as_ptr() as usize
+        ));
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        let bytes = std::mem::size_of_val(words);
+        // SAFETY: `F64` is a transparent `u64`: its words' bytes.
+        let written = file.write_all(unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), bytes) });
+        let mapped = written.and_then(|()| {
+            // SAFETY: a read-only private mapping of the whole file, which `written` filled.
+            let p = unsafe {
+                libc::mmap(
+                    std::ptr::null_mut(),
+                    bytes,
+                    libc::PROT_READ,
+                    libc::MAP_PRIVATE,
+                    file.as_raw_fd(),
+                    0,
+                )
+            };
+            if p == libc::MAP_FAILED {
+                Err(std::io::Error::last_os_error())
+            } else {
+                Ok(p)
+            }
+        });
+        // The mapping keeps the file's pages: the name and the descriptor go.
+        let _ = std::fs::remove_file(&path);
+        let ptr = mapped?;
+        Ok(Self {
+            ptr: ptr.cast(),
+            len: words.len(),
+        })
+    }
+}
+
+impl std::ops::Deref for FileWords {
+    type Target = [F64];
+
+    fn deref(&self) -> &[F64] {
+        // SAFETY: `len` words mapped readable at `ptr` while `self` lives.
+        unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+    }
+}
+
+impl Drop for FileWords {
+    fn drop(&mut self) {
+        // SAFETY: the mapping `new` made, unmapped once.
+        unsafe { libc::munmap(self.ptr as *mut libc::c_void, self.len * size_of::<F64>()) };
     }
 }
 

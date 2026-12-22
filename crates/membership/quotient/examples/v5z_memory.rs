@@ -5,7 +5,7 @@
 //! jemalloc keeps of freed memory (its dirty pages never decay) and `T`'s own mapping (`pcs_claim::FreshWords`).
 //!
 //! `LEANVM_NUM_THREADS=8 taskset -c 0-7 cargo run --release -p quotient --example v5z_memory` (Linux: it reads
-//! `/proc/self/statm`).
+//! `/proc/self/statm`; on Apple targets it reads the physical footprint instead, `prover_alloc::footprint`).
 
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::alloc::{GlobalAlloc, Layout};
@@ -14,7 +14,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
 use quotient::circuit::{membership, membership_inputs};
-use quotient::opening::Commitment;
 use quotient::statement::{DEPTH, Secret};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
@@ -102,7 +101,11 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
+/// The resident set (Linux), or on Apple targets the physical footprint (what iOS's memory limit counts).
 fn rss() -> usize {
+    if let Some((now, _)) = prover_alloc::footprint() {
+        return now as usize;
+    }
     let statm = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
     let pages: usize = statm
         .split_whitespace()
@@ -235,8 +238,16 @@ fn main() {
     let circuit = membership();
     let half = HalfCircuit::of(&circuit);
     report("circuit");
-    let index = tracing::info_span!("index").in_scope(|| Index::new(&half));
-    let commitment = Commitment::of(index.commit());
+    let mut index = tracing::info_span!("index").in_scope(|| Index::new(&half));
+    let commitment = index.commitment();
+    // `V5Z_IOS=1`: as the iOS benchmark (`ios_bench`), the circuit dropped once the cells are made, the index's tables
+    // in file mappings, the cells dropped before the openings.
+    let ios = std::env::var("V5Z_IOS").is_ok_and(|v| v == "1");
+    if ios {
+        index
+            .map_tables(&std::env::temp_dir())
+            .expect("the index's tables mapped");
+    }
     report("index");
     let secret = Secret {
         x: std::array::from_fn(|_| rng.next_u64() as u8),
@@ -246,11 +257,17 @@ fn main() {
     let statement = secret.statement();
     let seed: [u8; 32] = std::array::from_fn(|_| rng.next_u64() as u8);
     let cells = circuit.cells(&membership_inputs(&secret));
+    if ios {
+        drop(circuit);
+    }
     report("cells");
     let start = Instant::now();
     let proved = tracing::info_span!("prove")
         .in_scope(|| prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed));
     let reduction = start.elapsed().as_secs_f64();
+    if ios {
+        drop(cells);
+    }
     report("reduction");
     let start = Instant::now();
     let openings = tracing::info_span!("open").in_scope(|| open(proved.tables, &proved.claims, &index));
@@ -268,6 +285,9 @@ fn main() {
         "peak rss (getrusage): {:.2} GiB",
         bench_harness::peak_rss_bytes() as f64 / f64::powi(1024.0, 3)
     );
+    if let Some((_, peak)) = prover_alloc::footprint() {
+        println!("peak footprint (task_info): {:.2} GiB", gib(peak as usize));
+    }
     if LOG_ON.swap(false, Ordering::Relaxed) {
         for e in LOG.iter().take(LOG_LEN.load(Ordering::Relaxed).min(LOG.len())) {
             let (t, size, at, alloc) = (

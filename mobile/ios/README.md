@@ -18,12 +18,34 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
 - On the host, the same benchmark: `REPEAT=3 cargo run --release -p ios_bench --example run` (same digests as
   `v5z_bench`).
 
-On iOS, `prover_alloc` uses the system allocator (jemalloc is not built), and the vendored crates' Apple-silicon
-tuning applies (`crates/upstream/README.md`).
+On iOS, `prover_alloc` is the global allocator: the system allocator for small allocations, each buffer of 8 MiB or
+more a mapping of its own; the vendored crates' Apple-silicon tuning applies (`crates/upstream/README.md`).
 
-Memory: iOS kills an app whose physical footprint passes its per-app limit, and the prover's footprint on iOS is
-larger than its resident peak on Linux (2.4 GiB): on Device Farm (2026-12-22) it was killed at 2,098 MB on an
-iPhone 13 (4 GB, iOS 17.6.1) and at 3,072 MB on an iPhone 13 Pro Max (6 GB) during the first reduction, and on an
-iPhone 16 Pro (8 GB, iOS 18.3.1, limit 3.30 GiB) during the first openings, after a reduction of 4.56 s at 2.99 GiB.
+Memory: iOS kills an app whose physical footprint passes its per-app limit (2.05 GiB on an iPhone 13: 4 GB, iOS
+17.6.1). Before 2026-12-22 the prover was killed there during its first reduction (2,098 MB), and on an iPhone 16 Pro
+(limit 3.30 GiB) during its openings (4.6 GB). Why the footprint was larger than the resident peak on Linux (2.4 GiB),
+measured phase by phase on a GitHub macOS arm64 runner (`examples/v5z_memory`, which reads the footprint on Apple
+targets) and on the iPhone 13 (the benchmark logs each phase's footprint and peak):
+
+- Apple's kernels have no shared zero page: a read of an untouched page maps a fresh one, counted. The commitment's
+  and the openings' sweeps read all of `T`'s 2 GiB (29 of its 64 lanes zero): now they skip what the lanes' shapes
+  say is zero (`pcs`, `crates/upstream/README.md`). `T`'s commitment 2.58 to 2.30 GiB, its opening 4.57 to 3.66.
+- `prover_alloc::discard` was Linux-only (the quotient's dead buffers, 0.32 GiB): on Apple targets it maps fresh
+  pages over them.
+- macOS's `L2_WORDS` (`2^21`-word deep sub-blocks) made the opening's rebuild of `T`'s rows 1.7 GiB: iOS takes x86's
+  `2^17` (`T`'s opening 3.66 to 2.25 GiB, and faster).
+- `T`'s commitment in four parts on iOS (2.30 to 1.98 GiB, +8% on the reduction).
+- The index's tables (the wiring table and its values on the coset, 384 MiB) in read-only file mappings
+  (`Index::map_tables`, in the app's temporary directory): clean pages, not counted. The benchmark also drops the
+  circuit's wiring after the index and each proof's cells before its openings.
+- iOS's allocator kept freed big buffers counted (0.4 GiB after `W`'s commitment on the iPhone, not on macOS): the big
+  buffers are now mappings of their own (`prover_alloc`).
+
+- The level-1 commitment in `T`'s opening holds one coset at a time on iOS, not four (0.29 GiB).
+
+The macOS runner undercounts against the phone (by 0.3–0.4 GiB: its allocator recycles freed pages uncounted), so the
+phone settles it. **iPhone 13 (iOS 17.6.1, Device Farm, 2026-12-22): three proofs, the same digests as Linux
+(`85e92d22…`/`5e58f481…` for the first), prover 11.21 s (median of 3: 11.35, 11.17, 11.46 s), peak footprint
+1.91 GiB of the 2.05 GiB limit**, at the level-1 commitment of `T`'s opening (`T`'s commitment 1.80 GiB, `W`'s 1.36).
 The entitlement `com.apple.developer.kernel.increased-memory-limit` (the `-mem` app) did not survive Device Farm's
 re-signing (same limit).

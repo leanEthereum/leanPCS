@@ -10,7 +10,6 @@ use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::time::Instant;
 
 use quotient::circuit::{membership, membership_inputs};
-use quotient::opening::Commitment;
 use quotient::statement::{DEPTH, Secret};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
@@ -35,7 +34,7 @@ fn main() {
     let circuit = membership();
     let half = HalfCircuit::of(&circuit);
     let index = Index::new(&half);
-    let commitment = Commitment::of(index.commit());
+    let commitment = index.commitment();
     println!(
         "v5z, 2^{} rows ({} padding), threads {threads}: index {:.2} s",
         half.log_rows,

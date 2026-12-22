@@ -17,7 +17,8 @@
 //!
 //! The arena's threshold: [`DEFAULT_ARENA_MIB`], or [`set_arena`] (`0` for none; a binary may read it from its
 //! environment, the library does not). Elsewhere than on Linux there is no arena: jemalloc serves everything (on
-//! iOS, the system's allocator: `mobile/ios`'s benchmark).
+//! iOS, the system's allocator for the small allocations and a mapping of its own for each big one, [`direct`]:
+//! `mobile/ios`'s benchmark).
 
 use std::alloc::{GlobalAlloc, Layout};
 
@@ -27,11 +28,53 @@ use allocator::Jemalloc as Small;
 #[cfg(target_os = "ios")]
 use std::alloc::System as Small;
 
-/// jemalloc for the small allocations (the system's allocator on iOS), the arena (Linux) for the big ones.
+/// jemalloc for the small allocations (the system's allocator on iOS), the arena (Linux) or their own mappings (iOS)
+/// for the big ones.
 pub struct ProverAlloc;
 
 /// The arena's default threshold, in MiB.
 pub const DEFAULT_ARENA_MIB: usize = 2;
+
+/// iOS: each allocation of at least [`direct::FROM`] bytes is a mapping of its own, unmapped when freed. The system's
+/// allocator kept freed big buffers counted in the app's footprint (on an iPhone 13, iOS 17.6: 0.4 GiB after `W`'s
+/// commitment), which iOS's per-app memory limit counts.
+#[cfg(target_os = "ios")]
+mod direct {
+    /// The smallest allocation mapped on its own: 8 MiB.
+    pub const FROM: usize = 8 << 20;
+    /// Apple silicon's page: the largest alignment a mapping gives.
+    const PAGE: usize = 16384;
+
+    #[inline]
+    pub fn wants(size: usize, align: usize) -> bool {
+        size >= FROM && align <= PAGE
+    }
+
+    /// A fresh mapping of `size` bytes (zero), or null.
+    pub fn alloc(size: usize) -> *mut u8 {
+        // SAFETY: an anonymous private mapping.
+        let p = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                size,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_ANON,
+                -1,
+                0,
+            )
+        };
+        if p == libc::MAP_FAILED {
+            std::ptr::null_mut()
+        } else {
+            p.cast()
+        }
+    }
+
+    pub fn free(p: *mut u8, size: usize) {
+        // SAFETY: the mapping `alloc` made for this size.
+        unsafe { libc::munmap(p.cast(), size) };
+    }
+}
 
 #[cfg(target_os = "linux")]
 mod arena {
@@ -101,7 +144,11 @@ mod arena {
     /// Sets the threshold (`0`: no arena from now on).
     pub fn set(from: usize) {
         let _g = INIT.lock().unwrap_or_else(|e| e.into_inner());
-        let from = if from == 0 || !reserve() { OFF } else { from.max(SMALLEST) };
+        let from = if from == 0 || !reserve() {
+            OFF
+        } else {
+            from.max(SMALLEST)
+        };
         FROM.store(from, Ordering::Release);
     }
 
@@ -114,7 +161,11 @@ mod arena {
             return from;
         }
         let mib = super::DEFAULT_ARENA_MIB;
-        let from = if mib == 0 || !reserve() { OFF } else { (mib << 20).max(SMALLEST) };
+        let from = if mib == 0 || !reserve() {
+            OFF
+        } else {
+            (mib << 20).max(SMALLEST)
+        };
         FROM.store(from, Ordering::Release);
         from
     }
@@ -253,25 +304,98 @@ pub fn arena_stats() -> (usize, usize) {
 pub fn release() {
     #[cfg(not(target_os = "ios"))]
     allocator::release();
+    // The system's allocator asked to return its free pages (`<malloc/malloc.h>`); the big buffers are unmapped already.
+    #[cfg(target_os = "ios")]
+    {
+        unsafe extern "C" {
+            fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
+        }
+        // SAFETY: every zone (null), no goal.
+        unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
+    }
     #[cfg(target_os = "linux")]
     arena::purge();
 }
 
-/// Returns the pages wholly inside `words` to the system (Linux; elsewhere nothing): they read zero when next
-/// touched. For the dead part of a live buffer, so that it is no longer resident.
+/// Returns the pages wholly inside `words` to the system (Linux: `MADV_DONTNEED`; Apple targets: fresh anonymous pages
+/// mapped over them, whose footprint is nothing until written; elsewhere nothing): they read zero when next touched.
+/// For the dead part of a live buffer, so that it is no longer resident.
 pub fn discard<T: Copy>(words: &mut [T]) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_vendor = "apple"))]
     {
-        const PAGE: usize = 4096;
+        // Apple silicon's pages are 16 KiB (a larger multiple of x86 macOS's 4 KiB serves both).
+        const PAGE: usize = if cfg!(target_vendor = "apple") { 16384 } else { 4096 };
         let start = (words.as_mut_ptr() as usize).next_multiple_of(PAGE);
         let end = (words.as_mut_ptr() as usize + std::mem::size_of_val(words)) / PAGE * PAGE;
         if end > start {
             // SAFETY: whole pages inside `words`, which the caller holds mutably: plain data (`Copy`), zero after.
-            unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED) };
+            #[cfg(target_os = "linux")]
+            unsafe {
+                libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED)
+            };
+            // SAFETY: as above; the new private anonymous mapping replaces the pages in place (`MAP_FIXED`), and the
+            // allocator later unmaps the whole allocation, whatever its mappings.
+            #[cfg(target_vendor = "apple")]
+            unsafe {
+                libc::mmap(
+                    start as *mut libc::c_void,
+                    end - start,
+                    libc::PROT_READ | libc::PROT_WRITE,
+                    libc::MAP_PRIVATE | libc::MAP_ANON | libc::MAP_FIXED,
+                    -1,
+                    0,
+                )
+            };
         }
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
     let _ = words;
+}
+
+/// The process's physical footprint and its peak, in bytes (`task_info(TASK_VM_INFO)`: what iOS's per-app memory limit
+/// counts), on Apple targets; `None` elsewhere.
+pub fn footprint() -> Option<(u64, u64)> {
+    #[cfg(target_vendor = "apple")]
+    {
+        // `struct task_vm_info` (`<mach/task_info.h>`, `#pragma pack(4)`) to revision 3's first field, then room for
+        // the later revisions' fields: the kernel fills a revision's fields only if the count asked for holds them
+        // all, and warns past its `TASK_VM_INFO_COUNT` (93 words in the iOS 18.5 SDK; this struct is 92).
+        #[repr(C, packed(4))]
+        #[allow(dead_code)]
+        struct TaskVmInfo {
+            virtual_size: u64,
+            region_count: i32,
+            page_size: i32,
+            sizes: [u64; 16],
+            phys_footprint: u64,
+            min_address: u64,
+            max_address: u64,
+            ledger_phys_footprint_peak: i64,
+            later: [i64; 24],
+        }
+        const TASK_VM_INFO: i32 = 22;
+        unsafe extern "C" {
+            static mach_task_self_: u32;
+            fn task_info(task: u32, flavor: i32, info: *mut i32, count: *mut u32) -> i32;
+        }
+        // SAFETY: plain integers, all zero.
+        let mut info: TaskVmInfo = unsafe { std::mem::zeroed() };
+        let mut count = (size_of::<TaskVmInfo>() / 4) as u32;
+        // SAFETY: `info` holds `count` 32-bit words; the kernel writes at most that many and lowers `count` to what
+        // it wrote.
+        let rc = unsafe { task_info(mach_task_self_, TASK_VM_INFO, (&raw mut info).cast(), &raw mut count) };
+        if rc != 0 {
+            return None;
+        }
+        let peak = if count as usize * 4 >= std::mem::offset_of!(TaskVmInfo, later) {
+            info.ledger_phys_footprint_peak
+        } else {
+            0
+        };
+        Some((info.phys_footprint, peak as u64))
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    None
 }
 
 // SAFETY: every pointer goes back to the allocator that made it: the arena's are inside its reservation (`owns`).
@@ -281,6 +405,10 @@ unsafe impl GlobalAlloc for ProverAlloc {
         #[cfg(target_os = "linux")]
         if arena::wants(layout.size(), layout.align()) {
             return arena::alloc(layout.size(), layout.align(), false);
+        }
+        #[cfg(target_os = "ios")]
+        if direct::wants(layout.size(), layout.align()) {
+            return direct::alloc(layout.size());
         }
         // SAFETY: forwarded.
         unsafe { Small.alloc(layout) }
@@ -292,6 +420,11 @@ unsafe impl GlobalAlloc for ProverAlloc {
         if arena::wants(layout.size(), layout.align()) {
             return arena::alloc(layout.size(), layout.align(), true);
         }
+        // A fresh mapping reads zero.
+        #[cfg(target_os = "ios")]
+        if direct::wants(layout.size(), layout.align()) {
+            return direct::alloc(layout.size());
+        }
         // SAFETY: forwarded.
         unsafe { Small.alloc_zeroed(layout) }
     }
@@ -302,6 +435,11 @@ unsafe impl GlobalAlloc for ProverAlloc {
         if arena::owns(ptr) {
             return arena::free(ptr, layout.size());
         }
+        // The layout the allocation was made with: mapped iff `direct` wanted it.
+        #[cfg(target_os = "ios")]
+        if direct::wants(layout.size(), layout.align()) {
+            return direct::free(ptr, layout.size());
+        }
         // SAFETY: forwarded: jemalloc's.
         unsafe { Small.dealloc(ptr, layout) }
     }
@@ -309,7 +447,11 @@ unsafe impl GlobalAlloc for ProverAlloc {
     #[inline]
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         #[cfg(target_os = "linux")]
-        if arena::owns(ptr) || arena::wants(new_size, layout.align()) {
+        let moved = arena::owns(ptr) || arena::wants(new_size, layout.align());
+        #[cfg(target_os = "ios")]
+        let moved = direct::wants(layout.size(), layout.align()) || direct::wants(new_size, layout.align());
+        #[cfg(any(target_os = "linux", target_os = "ios"))]
+        if moved {
             // SAFETY: a layout of `layout`'s alignment and a size the caller vouches for.
             let new_layout = unsafe { Layout::from_size_align_unchecked(new_size, layout.align()) };
             // SAFETY: as `alloc` and `dealloc`; the smaller of the two sizes copied.
@@ -341,7 +483,9 @@ mod tests {
         set_arena(1);
         let mut kept = vec![];
         for round in 0..4usize {
-            let mut bufs: Vec<Vec<u64>> = (0..6).map(|i| vec![(round * 10 + i) as u64; (1 << 18) + i * 4096]).collect();
+            let mut bufs: Vec<Vec<u64>> = (0..6)
+                .map(|i| vec![(round * 10 + i) as u64; (1 << 18) + i * 4096])
+                .collect();
             for (i, b) in bufs.iter().enumerate() {
                 assert!(b.iter().all(|&x| x == (round * 10 + i) as u64));
             }

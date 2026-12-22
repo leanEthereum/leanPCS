@@ -28,7 +28,7 @@ const AMPLE: u64 = 1_000_000;
 static CIRCUIT: LazyLock<(HalfCircuit, Index, Commitment)> = LazyLock::new(|| {
     let circuit = HalfCircuit::of(&membership());
     let index = Index::new(&circuit);
-    let commitment = Commitment::of(index.commit());
+    let commitment = index.commitment();
     (circuit, index, commitment)
 });
 

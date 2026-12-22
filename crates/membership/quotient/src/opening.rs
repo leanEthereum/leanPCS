@@ -75,15 +75,9 @@ pub fn evaluate(words: &[F64], point: &[F192]) -> F192 {
     }
 }
 
-/// Open `claim` on `committed`, which stays (a kept codeword kept) for other openings. Crate-private: a masked table
-/// is opened once, by [`crate::v5z::verifier::open`].
-pub(crate) fn open(committed: &Committed, claim: &Claim) -> Proof {
-    let claim = Commitment::of(committed).pcs_claim(claim);
-    pcs_claim::lean_pcs::open(committed, &claim)
-}
-
-/// [`open`] of the commitment's one claim, the commitment taken: its words and tree are freed as soon as the opening
-/// is done with them (`pcs_claim::open_owned`). Crate-private, as [`open`] is.
+/// The opening of the commitment's one claim, the commitment taken: its words and tree are freed as soon as the opening
+/// is done with them (`pcs_claim::open_owned`). Crate-private: a masked table is opened once, by
+/// [`crate::v5z::verifier::open`].
 pub(crate) fn open_once(committed: Committed, claim: &Claim) -> Proof {
     let claim = Commitment::of(&committed).pcs_claim(claim);
     committed.open_once(&claim)

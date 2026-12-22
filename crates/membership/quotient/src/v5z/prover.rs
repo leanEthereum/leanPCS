@@ -211,8 +211,9 @@ fn keep_codewords() -> bool {
 
 /// The parts `T`'s commitment encodes each coset of its codeword in, a coset's buffer a `T_PARTS`-th at once
 /// (`lean_pcs_prover`'s `CommitOptions::parts`; it was the knob `V5Z_T_PARTS`, `docs/night/mmem2.md` §4). The same
-/// commitment.
-const T_PARTS: usize = 2;
+/// commitment. Four on iOS, whose per-app memory limit counts every page touched (`mobile/ios`): `T`'s commitment then
+/// peaks 0.3 GiB lower, for +8% on the reduction (a GitHub M1 runner).
+const T_PARTS: usize = if cfg!(target_os = "ios") { 4 } else { 2 };
 
 /// The parts `W`'s commitment encodes each coset in (it was the knob `V5Z_W_PARTS`). The same commitment.
 const W_PARTS: usize = 1;

@@ -292,7 +292,7 @@ impl Setup {
     fn of(circuit: Circuit) -> Self {
         let half = HalfCircuit::of(&circuit);
         let index = Index::new(&half);
-        let commitment = Commitment::of(index.commit());
+        let commitment = index.commitment();
         Self {
             circuit,
             half,

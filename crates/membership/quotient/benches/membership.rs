@@ -10,7 +10,6 @@ use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::time::Instant;
 
 use quotient::circuit::{membership, membership_inputs};
-use quotient::opening::Commitment;
 use quotient::statement::{DEPTH, Secret};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
@@ -55,7 +54,7 @@ fn main() {
     let peak = || bench_harness::peak_rss_bytes() as f64 / f64::powi(1024.0, 3);
     let start = Instant::now();
     let index = Index::new(&half);
-    let commitment = Commitment::of(index.commit());
+    let commitment = index.commitment();
     time("index (wiring table, committed)", start);
     let peak_index = peak();
 

@@ -32,7 +32,7 @@ use super::circuit::{gamma1, pins, rows_vanishing};
 use super::index::Index;
 use super::{NAME, supported};
 use crate::circuit::{PUBLIC_ROWS, PUBLIC_WORDS, anchor_values};
-use crate::opening::{self, Claim, Commitment, Committed, PcsClaim, Root, VerifierError as OpeningError};
+use crate::opening::{self, Claim, Commitment, PcsClaim, Root, VerifierError as OpeningError};
 use crate::scalar::{Channel, Scalar, Stream, VerifyError, inverse};
 use crate::statement::Statement;
 use crate::transcript::{Proof, VerifierChain, halves_root};
@@ -292,7 +292,6 @@ pub struct Openings(pub [opening::Proof; 3]);
 /// Each table is freed as its opening is done with it (its words and tree once its level-0 queries are answered),
 /// `T` first, then the index, then `W`, whose words are made again for it.
 pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Openings {
-    let index: &Committed = index.commit();
     let super::prover::Tables {
         witness,
         w_data,
@@ -303,7 +302,7 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
     // `T`'s freed words, tree and buffers returned to the system before `W`'s words are made again: the allocator
     // would keep them resident (`prover_alloc::release`).
     prover_alloc::release();
-    let i = tracing::info_span!("open index").in_scope(|| opening::open(index, &claims.wiring));
+    let i = tracing::info_span!("open index").in_scope(|| index.open(&claims.wiring));
     let words = tracing::info_span!("W layout").in_scope(|| super::layout::committed_witness(&w_data, &key));
     drop(w_data);
     let w = tracing::info_span!("open W").in_scope(|| opening::open_once(witness.with_words(words), &claims.witness));

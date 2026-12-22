@@ -154,7 +154,7 @@ struct Setup {
 fn setup(rng: &mut StdRng) -> Setup {
     let circuit = HalfCircuit::of(&toy());
     let index = Index::new(&circuit);
-    let commitment = Commitment::of(index.commit());
+    let commitment = index.commitment();
     let x: [u8; 32] = std::array::from_fn(|_| rng.next_u64() as u8);
     let statement = toy_statement(&x);
     let cells = toy_cells(&toy(), &x);
@@ -537,7 +537,7 @@ fn absorbed_errors_fail_the_copy_claim() {
     let s = setup(&mut rng);
     let base = Randomness::derive(&seed(&mut rng), &s.circuit, &s.commitment, &s.statement, &s.cells);
     let run = |circuit: &HalfCircuit, index: &Index, cells: &[F64], randomness: &Randomness, how: Cheat| {
-        let commitment = Commitment::of(index.commit());
+        let commitment = index.commitment();
         let proved = cheat::with(how, || {
             prove_with_randomness(circuit, index, &commitment, &s.statement, cells, randomness)
         });
@@ -723,7 +723,7 @@ fn membership_proof() -> (HalfCircuit, Index, Commitment, Proved) {
     let circuit = membership();
     let half = HalfCircuit::of(&circuit);
     let index = Index::new(&half);
-    let commitment = Commitment::of(index.commit());
+    let commitment = index.commitment();
     let secret = Secret {
         x: std::array::from_fn(|_| rng.next_u64() as u8),
         siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),

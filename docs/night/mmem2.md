@@ -227,3 +227,14 @@ memory, `rprov.md`) and is neutral to where it lives. So it stays in the pipelin
   and the wiring table's tree, then `T`'s opening (its level-0 rows' tiles, 0.29 GiB) become the peak.
 - **The arena's time on the membership prover** (§2.2): a profile (`perf` on the reduction's spans, jemalloc against
   the arena) would say which buffers are slower from the arena; not done.
+
+## 7. iOS (2026-12-22)
+
+The iPhone 13's limit (2.05 GiB of physical footprint) killed the prover: Apple's kernels map a fresh page for a read
+of an untouched one, so the sweeps of `T`'s zero lanes counted 0.9 GiB more than Linux's resident set, and more on
+top. The fixes, every proof the same (digests `85e92d224768f48d`, `5e58f481638722bd`): the openings' sweeps skip what
+the lanes' shapes say is zero (all targets; `crates/upstream/README.md`), `discard` on Apple targets, iOS's own
+`L2_WORDS`, `T` in four parts and big buffers as their own mappings on iOS, and the index's tables in file mappings
+(`Index::map_tables`, the iOS benchmark only). The iPhone 13 then proves (11.2 s, peak footprint 1.91 GiB); phase by
+phase: [`mobile/ios/README.md`](../../mobile/ios/README.md).
+

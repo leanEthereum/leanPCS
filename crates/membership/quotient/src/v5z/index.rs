@@ -20,20 +20,22 @@ use super::circuit::{HalfCircuit, gamma1, pole_condition_holds};
 use crate::domain::{beta_ext, point};
 use crate::half::{cell_at, label_index};
 use crate::ntt;
-use crate::opening::{self, Committed};
+use crate::opening::{self, Claim, Commitment, Oracle, Proof};
 
 /// The circuit's index ([`Index::new`]).
 pub struct Index {
     pub log_rows: usize,
     pub used_rows: usize,
-    /// The committed wiring table: `σ_u`'s coefficients then `σ_v`'s. Private: an index is made by [`Index::new`],
-    /// which checks the circuit.
-    committed: Committed,
-    /// The whole table, only when the commitment left trailing zero lanes out of [`Committed::words`] (else
+    /// The commitment of the wiring table, its words apart. Private: an index is made by [`Index::new`], which checks
+    /// the circuit.
+    oracle: Oracle,
+    /// The committed wiring table: `σ_u`'s coefficients then `σ_v`'s (its leading lanes).
+    words: Table,
+    /// The whole table, only when the commitment left trailing zero lanes out of its words (else
     /// [`Index::sigma_coefficients`] reads the committed words).
     whole: Option<Vec<F64>>,
     /// `[half k][σ_u, σ_v]` on the quotient's coset's half `k` (`n'` each).
-    pub(crate) sigma_on: [[Vec<F64>; 2]; 2],
+    pub(crate) sigma_on: [[Table; 2]; 2],
     /// The `b` correction's denominator in `α` ([`Index::b_denominator`]).
     b_denominator: [F64; 3],
     /// `ℓ_0, ℓ_1`: the coefficient `n'` of a polynomial of degree `< 2n'` is `Σ_y f(y) ℓ_k / y` over the quotient's
@@ -41,6 +43,23 @@ pub struct Index {
     weights: [F64; 2],
     /// `c_u c_v`, `D_u D_v`'s coefficient `2n'` (`E_0`'s).
     pub(crate) top: F64,
+}
+
+/// A table of the index: on the heap, or in a file mapping ([`Index::map_tables`]).
+pub(crate) enum Table {
+    Heap(Vec<F64>),
+    File(pcs_claim::FileWords),
+}
+
+impl std::ops::Deref for Table {
+    type Target = [F64];
+
+    fn deref(&self) -> &[F64] {
+        match self {
+            Self::Heap(words) => words,
+            Self::File(words) => words,
+        }
+    }
 }
 
 /// The offset of the quotient's coset `β_m + span(β_0 .. β_{m-1})` (`2n'` points, two halves of `n'`).
@@ -86,10 +105,10 @@ impl Index {
             ntt::coefficients_from_cols(&[&su_vals[..], &sv_vals[..]], &mut [su_c, sv_c], F64::ZERO);
         }
         let (su_c, sv_c) = words.split_at(np);
-        let sigma_on: [[Vec<F64>; 2]; 2] = std::array::from_fn(|k| {
+        let sigma_on: [[Table; 2]; 2] = std::array::from_fn(|k| {
             let (mut a, mut b) = (vec![F64::ZERO; np], vec![F64::ZERO; np]);
             ntt::values_from_cols(&[su_c, sv_c], &mut [&mut a[..], &mut b[..]], half_offset(m, k));
-            [a, b]
+            [Table::Heap(a), Table::Heap(b)]
         });
 
         let e = e_coefficients(su_c, sv_c);
@@ -98,16 +117,17 @@ impl Index {
         drop(e);
         let weights = coefficient_weights(m);
 
-        let committed = opening::commit(words, false);
-        let whole = (committed.words().len() < n).then(|| {
-            let mut whole = committed.words().to_vec();
+        let (oracle, words) = opening::commit(words, false).into_parts();
+        let whole = (words.len() < n).then(|| {
+            let mut whole = words.clone();
             whole.resize(n, F64::ZERO);
             whole
         });
         Self {
             log_rows: circuit.log_rows,
             used_rows: circuit.used_rows,
-            committed,
+            oracle,
+            words: Table::Heap(words),
             whole,
             sigma_on,
             b_denominator,
@@ -116,20 +136,44 @@ impl Index {
         }
     }
 
+    /// Moves the index's tables (the wiring table and its values on the coset, `6n'` words, 384 MiB at `2^22` rows)
+    /// to read-only mappings of files in `dir` ([`pcs_claim::FileWords`]): clean pages, which iOS does not count in an
+    /// app's memory footprint (the iOS benchmark, `mobile/ios`). The same index; the proofs read them as before.
+    ///
+    /// # Errors
+    ///
+    /// If a file cannot be written or mapped; the tables not moved stay where they are.
+    pub fn map_tables(&mut self, dir: &std::path::Path) -> std::io::Result<()> {
+        for table in self.sigma_on.iter_mut().flatten().chain([&mut self.words]) {
+            if let Table::Heap(words) = table {
+                *table = Table::File(pcs_claim::FileWords::new(words, dir)?);
+            }
+        }
+        Ok(())
+    }
+
     /// `σ_u`, `σ_v`'s coefficients (`n'` each): the committed table's halves.
     pub(crate) fn sigma_coefficients(&self) -> (&[F64], &[F64]) {
-        let words = self.whole.as_deref().unwrap_or(self.committed.words());
+        let words = self.whole.as_deref().unwrap_or(&self.words);
         words.split_at(words.len() / 2)
     }
 
     /// The circuit's commitment: its wiring table's (its codeword encoded again at every proof's opening).
-    pub fn commit(&self) -> &Committed {
-        &self.committed
+    pub fn commitment(&self) -> Commitment {
+        Commitment {
+            root: self.oracle.root,
+            ood: self.oracle.ood,
+        }
     }
 
-    /// The committed wiring table (its leading lanes: [`Committed::words`]).
+    /// The committed wiring table (its leading lanes).
     pub fn wiring(&self) -> &[F64] {
-        self.committed.words()
+        &self.words
+    }
+
+    /// The opening of `claim` on the wiring table, which stays for the next proofs.
+    pub(crate) fn open(&self, claim: &Claim) -> Proof {
+        self.oracle.open(&self.words, &self.commitment().pcs_claim(claim))
     }
 
     /// The `b` correction's denominator `(D_u D_v)_{n'} + c_u c_v` as a polynomial in `α`, lowest first:
