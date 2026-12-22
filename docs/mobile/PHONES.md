@@ -1,8 +1,10 @@
 # The provers on phones
 
-Time of one proof, AWS Device Farm, 2026-12-22, commit `aaa1e9b1` (the iPhone: `ace87a0a`, the same provers); every
-proof byte-identical to x86's. Median of 3 interleaved runs (the 4 GB phones: one), the best build (SHA3 where the
-phone has it), 8 threads (the iPhone: 6).
+Time to make what a benchmark needs on chain, on the phone: **its proof plus the aggregation of its leanPCS openings
+into one leanVM proof** (leanVM `lean-pcs-zk-for-free` at `6a633f64`, `mobile/aggregate`; one node, low memory). AWS
+Device Farm, 2026-12-22, commit `aaa1e9b1` for the provers; every proof byte-identical to x86's, every opening
+accepted and every statement equal to leanVM's. Medians of 3 interleaved runs (the 4 GB phones: one), the best build
+(SHA3 where the phone has it), 8 threads (the iPhone: 6).
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas |
 |---|---|---|---|
@@ -11,20 +13,22 @@ phone has it), 8 threads (the iPhone: 6).
 | **leanVM 2.b** | the same, prover-optimized | 1,146 B | 78,344 |
 
 What the transaction carries is the proof frame: the claim, the 40-byte statement and the PIOP's transcript. The
-PCS openings are not sent: the block's recursive proof covers them.
+openings are not sent: the leanVM proof that aggregates them (314–326 KB) goes to the block.
 
 | Phone | Released | RAM | Membership | leanVM 2.a | leanVM 2.b |
 |---|---|---|---|---|---|
-| Galaxy S25 | 2025 | 12 GB | 4.8 s | 4.4 s | **2.7 s** |
-| iPhone 13 | 2021 | 4 GB | 10.9 s | out of memory | **6.4 s** |
-| Galaxy A56 | 2025 | 8 GB | 13.3 s | 15.5 s | **8.4 s** |
-| Galaxy S21 | 2021 | 8 GB | 14.3 s | 15.5 s | **8.8 s** |
-| Galaxy A14 5G | 2023 | 4 GB | 53.0 s | out of memory | **18.0 s** |
-| Pixel 3a | 2019 | 4 GB | 40.5 s | out of memory | **23.6 s** |
-| Galaxy A15 5G | 2023 | 4 GB | 69.8 s | out of memory | **30.7 s** |
+| Galaxy S25 | 2025 | 12 GB | 5.7 s | 6.5 s | **4.7 s** |
+| Galaxy A56 | 2025 | 8 GB | 16.3 s | 21.5 s | **14.4 s** |
+| Galaxy S21 | 2021 | 8 GB | 17.8 s | 22.7 s | **16.0 s** |
+| iPhone 13 | 2021 | 4 GB | 10.9 s + aggregation (not run) | out of memory | 6.4 s + aggregation (not run) |
+| Pixel 3a | 2019 | 4 GB | 48.5 s | out of memory | 52.5 s |
+| Galaxy A15 5G | 2023 | 4 GB | 83.3 s | out of memory | 83.4 s |
+| Galaxy A14 5G | 2023 | 4 GB | 53.0 s + aggregation (not run) | out of memory | out of memory (the aggregation) |
 
-Peak memory: membership 2.5 GiB (the iPhone 1.91 GiB of its 2.05), 2.a 3.4 GB, 2.b 1.8 GB (the iPhone 1.53 GiB). A
-4 GB phone runs one such proof at a time: 2.a there, or a second proof right after another, stalls.
+Aggregation alone: S25 0.9 s (3 openings) / 2.0 s (6), A56 2.9 / 6.0 s, S21 3.6 / 7.2 s; it peaks at 2.4 GB (3
+openings) and 2.9 GB (6), above the iPhone 13's 2.05 GiB per-app limit and close to what a 4 GB Android has. The
+provers peak at 2.5 GiB (membership; the iPhone 1.91 GiB), 3.4 GB (2.a) and 1.8 GB (2.b; the iPhone 1.53 GiB). A
+4 GB phone runs one such step at a time; more, or 2.a, stalls.
 
 ## Reproduce
 
