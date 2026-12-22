@@ -53,6 +53,8 @@ Every protocol change was reviewed adversarially by an agent that did not write 
   kernels), [`rmem2.md`](rmem2.md) (the pipeline's resident memory), [`pi1speed.md`](pi1speed.md) (copied Keccak-f
   blocks skipped in π1's zerocheck, −13%);
 - [`final-bench.md`](final-bench.md): the night's baseline against `night-opt`.
+- [`ppipe.md`](ppipe.md) (2026-12-22): the recursion's pipeline at 8 signatures on phones: thermal state, threads on
+  big.LITTLE (a big-core default rejected), overlap (rejected), the fast provers on Android with 6 GiB available.
 
 **Superseded or rejected:**
 - [`fscan.md`](fscan.md): a frame scan without the index byte, reverted the same night (one proof a transaction, an
