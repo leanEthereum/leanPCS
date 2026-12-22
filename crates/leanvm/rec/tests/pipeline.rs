@@ -3,7 +3,8 @@
 //! dump_keccak`) to π2's proof and openings, timed: π1-rec4's proof (with its three openings), π2's witness (replayed
 //! on π1's stream from the circuit's witness plan, `circuit::plan`), π2's proof and its three openings. π2 runs on its own
 //! thread from π1's stream on: its witness is replayed while π1's openings run, then its proof waits for them (overlapping
-//! them was no faster, the machine being busy, `docs/PERF_PROVER.md`, "Rejected").
+//! them was no faster, on x86 and on phones: `docs/PERF_PROVER.md`, "Rejected"; `docs/night/ppipe.md`). The first pass,
+//! cold, is printed apart: a phone's single proof.
 //!
 //! What depends on the program and the shape only is computed once, before the timed passes, and reported apart (the
 //! per-circuit setup): π1's setup root (its `F`), π1's recorded verifier, π2's circuit (adapted) and its witness plan,
@@ -13,7 +14,8 @@
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture`
 //! (`PIPELINE_REPEAT`, default 3; `PIPELINE_COOLDOWN`, default 2 s; `PIPELINE_FAST` for the provers keeping their
-//! codewords, `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): `Q` committed in
+//! codewords, on Android by default when 6 GiB are available, `PIPELINE_LOW` for the low-memory ones there,
+//! `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): `Q` committed in
 //! parts, the allocations of at least `PIPELINE_ARENA` MiB (2) from the provers' allocator's first-fit arena
 //! (`prover_alloc`); the trees and the openings' deeper codewords are `lean_pcs_prover`'s to keep or not.
 //! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`). `PI2_ROWS=32`: π2's circuit in S32's rows of
@@ -51,6 +53,26 @@ use leanvm_univariate::prover::trace::Trace;
 /// the Keccak-256s of π1's stream, π1's openings, π2's stream and π2's openings (the openings as their `Debug` text).
 const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "14de9120", "4d2e6758"];
 
+/// The memory the system can give without swapping (`MemAvailable`) from which, on Android, the pipeline runs the fast
+/// provers: their resident peak is 6.3 to 6.8 GB at 8 signatures (π2 at `2^24` positions), the low-memory ones' 3.4 GB.
+/// A Galaxy S25 (12 GB, 6.7 GB available) runs them without swapping, 15% faster; an 8 GB phone (3.7 GB available)
+/// cannot (`docs/night/ppipe.md`).
+const FAST_MIN_AVAILABLE: u64 = 6 << 30;
+
+/// `MemAvailable` from `/proc/meminfo`, in bytes, where the system has it.
+fn mem_available() -> Option<u64> {
+    let info = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let kb: u64 = info
+        .lines()
+        .find_map(|line| line.strip_prefix("MemAvailable:"))?
+        .trim()
+        .trim_end_matches("kB")
+        .trim()
+        .parse()
+        .ok()?;
+    Some(kb << 10)
+}
+
 fn median(x: &[f64]) -> f64 {
     let mut x = x.to_vec();
     x.sort_by(f64::total_cmp);
@@ -77,8 +99,18 @@ fn trace_to_recursion() {
         let tracing = std::env::var_os("PIPELINE_TRACING").is_some();
         let memprof = std::env::var_os("PIPELINE_MEMPROF").is_some();
         // The low-memory provers unless `PIPELINE_FAST` (π1's `C1` codeword and π2's `Q` codeword encoded again for
-        // their openings, no stack kept between proofs: `docs/night/rprov.md`).
-        let fast = std::env::var_os("PIPELINE_FAST").is_some();
+        // their openings, no stack kept between proofs: `docs/night/rprov.md`). On Android, unless `PIPELINE_LOW`, the
+        // fast provers when the system has the memory for them (`FAST_MIN_AVAILABLE`).
+        let available = mem_available();
+        let fast = std::env::var_os("PIPELINE_FAST").is_some()
+            || (cfg!(target_os = "android")
+                && std::env::var_os("PIPELINE_LOW").is_none()
+                && available.is_some_and(|a| a >= FAST_MIN_AVAILABLE));
+        println!(
+            "memory: {} provers ({:.2} GB available)",
+            if fast { "fast" } else { "low-memory" },
+            available.unwrap_or(0) as f64 / 1e9
+        );
         // The commitments and openings are `lean_pcs_prover`'s: its trees keep no level below 4, its deeper levels'
         // codewords are kept or encoded again as it decides.
         memprof::TRACK.store(memprof, std::sync::atomic::Ordering::Relaxed);
@@ -365,6 +397,10 @@ fn trace_to_recursion() {
             }
             drop((pi1_proof, witness));
             if pass == 0 {
+                // The first pass, cold (its pages faulted): a phone's single proof.
+                println!(
+                    "first pass (cold): total {total:.3} s (π1 to its stream {streamed:.3} s, π2's proof {proving:.3} s, its openings {opening:.3} s)"
+                );
                 // The warm passes' resident peak apart: the first pass's checks (π2's circuit compiled again) freed,
                 // their pages returned, and the high-water mark reset (Linux: `clear_refs` 5).
                 println!(
