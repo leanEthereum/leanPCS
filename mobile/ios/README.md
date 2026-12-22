@@ -23,6 +23,14 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
   it): one cold proof and three warm, each step's footprint. On the host: `PI2_ROWS=32 REPEAT=3 cargo run --release -p
   ios_bench --example recursion -- <trace dir>` (the prints of `tests/pipeline.rs`).
 
+**iPhone 13 (iOS 17.6.1, Device Farm, 2026-12-22), 6 threads.** The recursion at 8 signatures, S32: the same four
+prints as x86 (`42060b4b`, `6b89896b`, `2b631fb4`, `ead37814`); a warm proof 6.16 and 6.69 s (medians of 3 in two
+runs: 5.87, 6.18, 6.16 s; 6.72, 6.64, 6.69 s; the cold one 5.90 and 6.37 s; π2's proof 3.7–4.0 s of it, its
+openings 1.3–1.4 s, π1 1.0–1.2 s), the per-circuit setup 2.1–2.4 s apart; **peak footprint 1.53 GiB** of 2.05, in
+π2's proof (`Q`'s table and commitment). D8t (π2 at `2^24` positions) is killed during π2's proof: 0.72 GiB after π1,
+and S32's proof adds 1.1 GiB at half the positions. Membership in the same runs: 11.07 and 10.93 s, peak 1.91 GiB,
+the digests unchanged.
+
 On iOS, `prover_alloc` is the global allocator: the system allocator for small allocations, each buffer of 8 MiB or
 more a mapping of its own; the vendored crates' Apple-silicon tuning applies (`crates/upstream/README.md`).
 
