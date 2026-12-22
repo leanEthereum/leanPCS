@@ -11,8 +11,8 @@ documents are indexed in [`docs/README.md`](docs/README.md); superseded protocol
   A frame carries `claim ‖ statement ‖ transcript`. `LEANPCS_VERIFIER` runs the frame's PIOP contract in EIP-8141's
   pure context on `claim ‖ transcript` and accepts iff it returns the 40-byte statement, which the block proves:
   `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", h40("leanPCS-claim", c_1) ‖ … ‖ h40("leanPCS-claim", c_k))`,
-  `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`; provisional, leanVM has not measured it: one leanVM
-  proof verifies every opening of a statement). The PCS gas is a flat 5,000 a proof frame.
+  `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`; leanVM's: a node of its aggregation verifies at most
+  16 raw openings, `RAW_PCS_WEIGHT` 12,500 of 200,000, one proof every opening of a statement). The PCS gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a
   commitment. leanVM `10a632c8` is vendored in `crates/upstream` (since 2026-12-20, with leanPCS's own WHIR shape:
   [`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
@@ -375,7 +375,6 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 - leanVM: capacity past 400 signatures (π2's circuit at 97.1% of `2^24` there); a lower-degree `SHA3` leaf by
   committing its seven address products `fp·o` in `C1` (54.5 → 28.5 pieces, about 11 ms a proof: a π1 format change
   not yet worth it).
-- `MAX_PCS_CLAIMS_PER_STATEMENT = 16` is provisional until leanVM measures how many openings one proof verifies.
 
 ## Provenance and licensing
 

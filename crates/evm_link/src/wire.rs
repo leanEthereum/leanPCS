@@ -48,7 +48,7 @@ pub const fn tag32(tag: &[u8]) -> [u8; TAG_BYTES] {
 }
 
 /// The EIP draft's `MAX_PCS_CLAIMS_PER_STATEMENT`: one leanVM proof verifies every opening of a statement, so a
-/// statement must fit one proof. `16` is provisional (leanVM has not measured it); change it here only.
+/// statement must fit one proof: leanVM's aggregation verifies at most 16 raw openings a node (`RAW_PCS_WEIGHT`).
 pub const MAX_PCS_CLAIMS_PER_STATEMENT: usize = 16;
 
 /// The EIP draft's `h40(tag, x) = keccak256(tag32 || x || 0x00) || keccak256(tag32 || x || 0x01)[:8]`, `tag32` the
