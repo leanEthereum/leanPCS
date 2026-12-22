@@ -4,15 +4,16 @@ Time of one proof, AWS Device Farm, 2026-12-22, commit `aaa1e9b1` (the iPhone: `
 proof byte-identical to x86's. Median of 3 interleaved runs (the 4 GB phones: one), the best build (SHA3 where the
 phone has it), 8 threads (the iPhone: 6).
 
-The three benchmarks, each with the gas it costs on chain (the proof frame's paid gas):
-- **Membership** (29,704 gas): a zero-knowledge proof that a value is a leaf of a Keccak-256 Merkle tree of depth 32,
-  without revealing which (v5d; the index, made once per circuit, excluded).
-- **leanVM 2.a** (41,480 gas): leanVM verifying 8 leanXMSS signatures, proven by recursion (π1-rec4, then π2 proving
-  π1's verifier, with their openings); gas-optimized: π2's circuit in rows of 8.
-- **leanVM 2.b** (78,344 gas): the same, prover-optimized: π2's circuit in rows of 32, half the size, for 576 more
-  bytes of calldata.
+| Benchmark | What it proves | In the transaction (calldata) | Gas |
+|---|---|---|---|
+| **Membership** | a value is a leaf of a Keccak-256 Merkle tree of depth 32, without revealing which | 386 B | 29,704 |
+| **leanVM 2.a** | 8 leanXMSS signatures verified by leanVM (recursion), gas-optimized | 570 B | 41,480 |
+| **leanVM 2.b** | the same, prover-optimized | 1,146 B | 78,344 |
 
-| Phone | Released | RAM | Membership (29,704 gas) | leanVM 2.a (41,480 gas) | leanVM 2.b (78,344 gas) |
+What the transaction carries is the proof frame: the claim, the 40-byte statement and the PIOP's transcript. The
+PCS openings are not sent: the block's recursive proof covers them.
+
+| Phone | Released | RAM | Membership | leanVM 2.a | leanVM 2.b |
 |---|---|---|---|---|---|
 | Galaxy S25 | 2025 | 12 GB | 4.8 s | 4.4 s | **2.7 s** |
 | iPhone 13 | 2021 | 4 GB | 10.9 s | out of memory | **6.4 s** |
