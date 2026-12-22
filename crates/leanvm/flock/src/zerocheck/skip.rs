@@ -174,8 +174,8 @@ pub fn prove_skip_bits(
                     target_feature = "vpclmulqdq"
                 )
             ))) {
-                // Without AVX-512's batched product in lanes (the Mac, AVX2): the quads' two lowest eq coordinates in
-                // the tables (on AVX2, h2: 0.31 s → 0.21 s a proof). [Changed here: AVX2 too.]
+                // Without AVX-512's batched product in lanes (NEON, AVX2): the quads' two lowest eq coordinates in
+                // the tables (on AVX2: 0.31 s → 0.21 s a proof). [Changed here: AVX2 too.]
                 bit_round_pair_bytes_scaled::<BYTES_SCALE_VARS>(bits, &weights, &r_rest[1..], padding)
             } else {
                 bit_round_pair_bytes(bits, &weights, &r_rest[1..], padding)

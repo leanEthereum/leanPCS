@@ -331,7 +331,7 @@ randomness comes from a KDF or ChaCha8 (computational), to say in the README.
 
 ## 3. Work packages, dependencies, parallelism
 
-Lines include proofs. Agent-hours assume Linux builds (never on the Mac) and today's pace (about 100–150 checked
+Lines include proofs. Agent-hours assume Linux build machines and today's pace (about 100–150 checked
 lines an agent-hour on algebra, 50–80 on oracle and probability code). **WP0 first**: it fixes the shared definitions
 and statements, so the rest proceeds in parallel against stated `def`s and theorem statements; merges are sorry-free.
 **WP0 is done**: [`formal/V5zCore`](../formal/V5zCore/README.md).

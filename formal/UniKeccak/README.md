@@ -35,7 +35,7 @@ openings, the model) and `KeccakVm` (the relation).
 ```sh
 cd formal/EndToEnd
 systemd-run --scope -p MemoryMax=10G lake build UniKeccak         # the library; #guard_msgs checks the axioms
-# the vectors (from the repository root, on the Mac; an absolute path: cargo runs tests in the crate's directory)
+# the vectors (from the repository root; an absolute path: cargo runs tests in the crate's directory)
 KECCAK_VECTORS_OUT=$PWD/keccak_vectors.txt cargo test --release -p leanvm_univariate --test lean_keccak_vectors -- --ignored --nocapture
 KECCAK_VECTORS=<path>/keccak_vectors.txt lake env lean ../UniKeccak/UniKeccakTest/Runner.lean   # the runner
 ```

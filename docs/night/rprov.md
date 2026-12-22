@@ -146,7 +146,7 @@ the same time): not a gain. π2v6 (`rgas`: `Q` at `2^29` words, one claim) halve
 Flock's zerocheck took 0.91 s on AVX2 against 0.28 s on AVX-512 (3.3×; everything else is about 2×): its kernels are
 AVX-512 + GFNI + VBMI, and AVX2 fell back to scalar code.
 
-- **Level 0 at a skip of 3** takes `bit_round_pair_bytes_scaled` (the Mac's: the quads' two lowest eq coordinates in
+- **Level 0 at a skip of 3** takes `bit_round_pair_bytes_scaled` (aarch64's: the quads' two lowest eq coordinates in
   four product tables) rather than the scalar table-and-multiply path: 0.31 → 0.21 s.
 - **`mul_quad`, `mul_quad_unreduced`** take `primitives`' `mul4` / `mul_unreduced4` on AVX2 with VPCLMULQDQ (two
   products a `vpclmulqdq`) rather than four scalar products: the passes at levels 2 and 4, 0.27 → 0.22 s.

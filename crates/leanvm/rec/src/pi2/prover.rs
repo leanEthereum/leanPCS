@@ -86,7 +86,7 @@ pub enum Memory {
     Fast,
     /// `Q` committed one replica at a time (its tree kept, a replica's buffer meanwhile), its openings' level-0 rows
     /// encoded again, no stack kept between proofs, and `σ`, `κ` on the extension coset made again each proof (0.54 GB
-    /// less kept): the prover's live peak 9.5 → 6.3 GB, +0.3 s on AVX2 (h2).
+    /// less kept): the prover's live peak 9.5 → 6.3 GB, +0.3 s on AVX2.
     Low,
 }
 

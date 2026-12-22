@@ -1,7 +1,7 @@
 # The Rust as small as possible: an audit and a plan
 
 **Status (2026-12-21).** An audit of `crates/` at `e0524670` (2026-12-18), with its plan. §0 says what has been done;
-§1 to §13 are the audit as written, **history**: the tree they describe (`crates/vendor/`, our WHIR prover
+§1 to §12 are the audit as written, **history**: the tree they describe (`crates/vendor/`, our WHIR prover
 `crates/whir`, leanVM pinned at `acec1409`) is gone, and their figures and line counts are of that tree.
 
 **Marks.** *[measured]*: shown by a build, a test or a timing on an AMD EPYC 9355P (the EPYC below). *[read]*: read in
@@ -585,7 +585,7 @@ and `bench.sh`, since π1's verifier runs inside the pipeline's setup.
   dispatch costs, L7 or the nine `affine` sites keep a local helper.
 - `pcs_claim` on `lean_pcs_prover`: `bench.sh` decides between deleting `pcs`, asking for L8 and L9, or keeping
   `crates/whir` (§6.1).
-- `quotient::ntt`'s lanes from leanVM's `f192x8` after L10: `bench.sh` on the EPYC, the Core Ultra and the Mac, since
+- `quotient::ntt`'s lanes from leanVM's `f192x8` after L10: `bench.sh` on the EPYC, the Core Ultra and an Apple M4 Max, since
   this is the
   transforms' inner loop on three backends.
 
@@ -597,7 +597,7 @@ and `bench.sh`, since π1's verifier runs inside the pipeline's setup.
 |---|---|---:|---|
 | **D1** | drop `KECCAK_MAIN` and `KECCAK_REC3` with π1's own EVM contract (only π1-rec4 is deployed, and it has no contract) | about 300 in `univariate/src`, 200 in `statement`, 300 of tests, three vectors (67 KB) | "π1 alone as a contract" (8,081 B, 232,243 gas) in `AGENTS.md`; the only test that runs the recorder and codegen on π1's large graph as EVM code (π2's own parity covers the deployed line); the Rust counterpart of the Lean's `keccakMain` and `keccakRec3` verifiers (`UniKeccakTest` reads their vectors; no Lean build breaks, and the Lean still uses `keccakRec3`'s definitions) |
 | **D2** | Flock at skip 3 only: delete leanVM's skip-6 zerocheck kept beside ours | 2,400 (in A above) | the tests "our skip at 6 is leanVM's" (`zerocheck_at_six_is_leanvms`, `round1_at_six_is_leanvms`); no proof changes |
-| **D3** | which CPUs must be fast: AVX-512 with GFNI only, or also AVX2 (the Core Ultra 7 265 and 155H) and aarch64 (the Mac) | 700 to 1,200 in Flock (the tiers of other CPUs), about 220 in π1's prover (`quotients.rs:159-222, 827-858`, `prints.rs:124-216`) | speed on the dropped targets; the proofs stay the same everywhere through the portable paths |
+| **D3** | which CPUs must be fast: AVX-512 with GFNI only, or also AVX2 (the Core Ultra 7 265 and 155H) and aarch64 (Apple M4 Max) | 700 to 1,200 in Flock (the tiers of other CPUs), about 220 in π1's prover (`quotients.rs:159-222, 827-858`, `prints.rs:124-216`) | speed on the dropped targets; the proofs stay the same everywhere through the portable paths |
 | **D4** | π2's tests on small circuits built by the real compiler instead of `synth.rs`, then drop the prover's `Compiled::E` branch | about 550 | `synth`'s sinks cover formula shapes the real compiler may not emit |
 | **D5** | one circuit type in `leanvm_rec` (the compiler emits `pi2::circuit::Circuit`; `adapt.rs` goes) | 350 to 500 | nothing in Rust, but `formal/RecCircuit` and `formal/RecStatement` transcribe both types and the adapter: with the Lean port, not before |
 | **D6** | `pcs_claim::mask`'s tests (1,387 lines: the masking lemmas checked on real encodings, `W`'s layout, `T`'s kernel and partner layouts, four full-size or longer runs), now that the Lean proves zero knowledge | 1,387, whole: the tests share their solvers and cancellation helpers, so a partial cut saves little | the only executable check of the layouts on leanPCS (the Lean states the previous PCS); leanVM has no equivalent for `T`'s |
@@ -654,14 +654,3 @@ deployed path, of the file's lines):
   at the reference shape, nor `Weight::sum` (`397-445`).
 - **`leanvm/statement`**: `evm/kernel.rs` 0 of 97 and `evm/deploy.rs` 0 of 57 (π1's own contract, the gas tooling).
 - **`membership/quotient`**: `ntt.rs` 1,295 of 1,633 (258 by tests only, 80 by nothing).
-
-The reports, the line ranges (`cov-ranges.py <file>`) and the profiles are in the audit's scratch directory (§13)
-(`cov-report.txt`, `prod.lcov`, `all.lcov`).
-
-## 13. What this audit leaves on the EPYC
-
-In its scratch directory (nothing elsewhere): `leanPCS/` (the copy of `e0524670` without `formal/`), `cov/`,
-`target-cov/`, `prof-prod/` and `prof-tests/` (the coverage build and its profiles), `target-main/`, `prim-audit/`
-(the swap experiment, 1.4 GB, with its logs `swapA..E*.log`),
-`pcs-audit/` (the timing harness and its logs), `flock-audit/` and `memb-audit/` (the dead-code experiments' scripts
-and results). To delete once this plan is read.
