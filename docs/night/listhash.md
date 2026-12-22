@@ -52,7 +52,7 @@ Before this change a frame of PCS claims carried one 40-byte payload a claim, `K
 
 ## Gas, before and after (measured)
 
-`gas_report` (membership), `real_gas` and `real_end_to_end` (recursion), h6, 2026-12-19. Transaction gas without the
+`gas_report` (membership), `real_gas` and `real_end_to_end` (recursion), Intel Xeon 6787P, 2026-12-19. Transaction gas without the
 21,000 base and the per-frame costs, as `AGENTS.md` "Numbers".
 
 | | membership (v5c) before | **after** | recursion (128 sig.) before | **after** | 400 sig. before | **after** |
@@ -84,9 +84,9 @@ of about 2,100 bytes: 16 sponge blocks, the last one twice for `K320`'s two suff
 Positions used of `2^24`: **93.3%** at 128 signatures (15,652,504; was 95.5%, 16,023,880) and **94.9%** at 400
 (15,916,104; was 97.1%, 16,287,464): more room for larger shapes.
 
-## The prover (h2, AVX2, measured)
+## The prover (Core Ultra, AVX2, measured)
 
-The pipeline (trace → π1-rec4 → π2 and openings, low-memory default), h2 (8 P-cores, `taskset -c 0-7`, x86-64-v3 +
+The pipeline (trace → π1-rec4 → π2 and openings, low-memory default), Intel Core Ultra 7 265 (8 P-cores, `taskset -c 0-7`, x86-64-v3 +
 GFNI + VPCLMULQDQ), 4 rounds interleaved with the base `fafa930f`, each the median of 3 warm passes; medians of the 4:
 
 | | base `fafa930f` | listhash |

@@ -77,7 +77,7 @@ on 2026-12-21.
 
 ## 2. Gas, before and after (measured, membership)
 
-`gas_report` on h5, 2026-12-19 (one proof frame; without the per-transaction and per-frame costs):
+`gas_report` on an AMD EPYC 9575F (Zen 5, AVX-512), 2026-12-19 (one proof frame; without the per-transaction and per-frame costs):
 
 | | v5c, frame of claims (listhash) | **v5d, proof frame** |
 |---|---:|---:|
@@ -188,7 +188,7 @@ challenge; the claim hashes are the stream's first reads (`Read::Hash`, five big
 first challenge. `verifier::statement` is the Rust side: `pcs_statement` of the stream's hashes, then of the claims the
 contract encodes (π1's the circuit does not hash, then π2's three).
 
-**Gas** (`real_end_to_end`, `real_gas`, h6, 2026-12-19; one proof frame, without per-transaction and per-frame costs):
+**Gas** (`real_end_to_end`, `real_gas`, Intel Xeon 6787P, 2026-12-19; one proof frame, without per-transaction and per-frame costs):
 
 | | π2v9 (listhash: two frames of claims) | **π2v10 (one proof frame)** |
 |---|---:|---:|
@@ -236,7 +236,7 @@ circuit's public side; `circuit_audit.rs` (`audit_rec4_128`): the hashes are `h4
 flipped and random streams; `review_recursion.rs` (`false_statements_end_to_end`): every false statement leaves a false
 claim on `Q`, a changed claim hash included. Pins re-taken (π2's stream, roots, openings, bytecode, gas).
 
-**Prover** (h2, AVX2, 8 P-cores, `taskset -c 0-7`, x86-64-v3 + GFNI + VPCLMULQDQ; the pipeline trace → π1-rec4 → π2
+**Prover** (Intel Core Ultra 7 265, AVX2, 8 P-cores, `taskset -c 0-7`, x86-64-v3 + GFNI + VPCLMULQDQ; the pipeline trace → π1-rec4 → π2
 and openings, low-memory default; 4 rounds interleaved with π2v9's binary, each the median of 3 warm passes; medians
 of the 4):
 

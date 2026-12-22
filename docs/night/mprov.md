@@ -3,8 +3,8 @@
 # Night run `mprov`: the membership (v5z) prover on 8 cores of AVX2
 
 Goal: the ZK Merkle membership prover (`crates/membership/quotient`, v5z on leanPCS) faster on 8 cores of AVX2
-(h2, Intel Core Ultra 7 265, Arrow Lake, 8 P-cores, AVX2 + GFNI + 256-bit VPCLMULQDQ, no AVX-512) and in less
-memory, AVX-512 (h3) second. **No protocol change**: every commit keeps the proofs byte for byte (the bench's
+(an Intel Core Ultra 7 265, Arrow Lake, 8 P-cores, AVX2 + GFNI + 256-bit VPCLMULQDQ, no AVX-512) and in less
+memory, AVX-512 (an AMD EPYC 9355P) second. **No protocol change**: every commit keeps the proofs byte for byte (the bench's
 `proof digest (with openings)` stays `278e7618f11b…`), so the calldata (337 B), the gas (37,312) and the
 soundness and zero-knowledge arguments are untouched; nothing here needs a Lean change.
 
@@ -20,17 +20,17 @@ membership`, `LEANVM_NUM_THREADS=8`, `taskset -c 0-7`, 2026-12-19:
 
 | | base | now | |
 |---|---:|---:|---:|
-| h2 (AVX2, 8 P-cores): prover | 2.319 s | **2.139 s** | **−7.8%** |
-| h2: reduction / openings | 1.218 / 1.086 s | 1.169 / 0.955 s | |
-| h3 (AVX-512, `taskset -c 0-7`): prover | 1.042 s | 1.046 s | +0.4% (noise level) |
+| Core Ultra (AVX2, 8 P-cores): prover | 2.319 s | **2.139 s** | **−7.8%** |
+| Core Ultra: reduction / openings | 1.218 / 1.086 s | 1.169 / 0.955 s | |
+| EPYC (AVX-512, `taskset -c 0-7`): prover | 1.042 s | 1.046 s | +0.4% (noise level) |
 | peak memory (both) | 4.34 GiB | **3.89 GiB** | **−10.4%**, below 4 GiB |
 
-h2's base varies between sessions (2.28–2.32 s, other builds on the host); the interleaved differences are
+The Core Ultra's base varies between sessions (2.28–2.32 s, other builds on the host); the interleaved differences are
 stable: −0.12 to −0.18 s.
 
 ## Commits
 
-| commit | what | h2 (AVX2) | h3 (AVX-512) | memory |
+| commit | what | Core Ultra (AVX2) | EPYC (AVX-512) | memory |
 |---|---|---|---|---|
 | `f0bec6af` | `whir`: the lane collapse (`collapse_lanes`, the first WHIR round's fold of the 64 lanes) vectored on AVX2 + VPCLMULQDQ (`collapse_avx2`, the AVX-512 kernel at half width); its zero-chunk filter on every target | 2.328 → 2.223 s | = | = |
 | `86cce683` | `whir`: an owned opening (W's, T's) keeps codewords below 512 MiB only, and the deeper levels take the opening's threshold (they used the global 1 GiB one): T's level-2 codeword (768 MiB) is encoded again at its queries | = (mapping it cost what re-encoding costs) | +5 ms | **4.34 → 4.02 GiB** |
@@ -40,16 +40,16 @@ stable: −0.12 to −0.18 s.
 | `203f4110` | `whir::dense_lane_sums`: a task reads one lane's run of 2^16 words in order rather than one 2048-word chunk of all 64 lanes (64 streams a worker) | −10 ms (T's first sumcheck 71.6 → 66.0 ms) | = | = |
 
 Tests: `cargo test --release --workspace` passes with the AVX2 flags (`-C target-cpu=x86-64-v3 -C
-target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`) and the AVX-512 flags of `AGENTS.md` (h5); the membership proof
+target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`) and the AVX-512 flags of `AGENTS.md` (AMD EPYC 9575F, Zen 5); the membership proof
 digest is unchanged at full size on both. The `whir` changes reach the recursion prover too: on AVX-512 its paths
 are unchanged (the deeper levels' threshold is `min(opening's, 1 GiB)`, which is 1 GiB for every non-owned
 opening), on AVX2 it gets the vectored collapse, the transpose and the lane runs.
 
-## Where the time goes on AVX2 (h2, after the commits)
+## Where the time goes on AVX2 (Core Ultra, after the commits)
 
-Span tree, one run (`BENCH_TRACING=1`), h2 vs h3:
+Span tree, one run (`BENCH_TRACING=1`), Core Ultra vs EPYC:
 
-| phase | h2 (AVX2) | h3 (AVX-512) | ratio |
+| phase | Core Ultra (AVX2) | EPYC (AVX-512) | ratio |
 |---|---:|---:|---:|
 | W (layout, commit `2^26`) | 242 ms | 130 ms | 1.9 |
 | h, q, b (the quotient) | 41 + 176 + 47 ms | 17 + 76 + 25 ms | 2.3 |
@@ -65,13 +65,13 @@ What bounds it:
 - **Keccak-f[1600], ~0.8 s of 2.14 s.** About 96 M permutations a proof (T's codeword 4 GiB at level 0: 42 M,
   its deeper levels 33 M; W 18 M; the index's openings 2 M; grinds about 1 M), fixed by leanPCS (64-word rows,
   SHAKE256-320, the rates). leanVM's AVX2 backend (4 states a YMM register) runs **65.6 ns a permutation a core**
-  on h2's P-cores (measured on 512-, 384- and 80-byte inputs alike), about 40 cycles a round for four states: at
+  on the Core Ultra's P-cores (measured on 512-, 384- and 80-byte inputs alike), about 40 cycles a round for four states: at
   the vector ALUs' issue rate. No room left there (below).
 - **The additive NTT, ~0.4 s.** The AVX2 butterfly through L1 (`butterfly_lanes_avx2`, one layer a sweep) runs
-  0.79 cycles a butterfly on h2, as fast as anything tried (below).
-- **Memory bandwidth.** h2 is dual-channel DDR5: the passes over T's 0.9 GiB of dense lanes (the first sweep once
+  0.79 cycles a butterfly on the Core Ultra, as fast as anything tried (below).
+- **Memory bandwidth.** The Core Ultra is dual-channel DDR5: the passes over T's 0.9 GiB of dense lanes (the first sweep once
   a replica, the commitment's out-of-domain products, the opening's lane products and collapse, the level-0 rows'
-  first sweep: about seven) cost about 18 ms each; the first sumcheck (two passes) is 3.9× h3's for that reason.
+  first sweep: about seven) cost about 18 ms each; the first sumcheck (two passes) is 3.9× the EPYC's for that reason.
 
 ## Rejected (measured)
 
@@ -92,7 +92,7 @@ What bounds it:
 
 ## Memory: where 3.89 GiB is, and how to go lower
 
-RSS at span boundaries (`MEMTRACE`-style layer in a local copy of the bench, h5, AVX2 build): after the index
+RSS at span boundaries (`MEMTRACE`-style layer in a local copy of the bench, EPYC 9575F, AVX2 build): after the index
 1.37 GiB (the circuit and the index: `sigma_on` 256 MiB, `E_0..E_2` 384 MiB, the wiring table 128 MiB and its
 tree, the circuit's rows and wirings); W's words +0.5 GiB; the working arena (`ARENA = 15 n'`, 0.94 GiB: W's
 encoding buffer, then the quotient's buffers, then T's encoding buffer) +0.94; T's data +0.56, masks +0.17; T's
@@ -113,7 +113,7 @@ Options, measured or estimated (not done tonight):
    its own), so T's encoding buffer is 7n' + its compact lanes instead of 14n'; with the quotient's temps (5n')
    released (`MADV_DONTNEED`) once q is made and the arena released before T's masks: the peaks at the quotient
    (~3.3 GiB) and at T's commitment (~3.3 GiB), for one more read of T's dense lanes a replica (about +25–35 ms on
-   h2's bandwidth, estimate).
+   the Core Ultra's bandwidth, estimate).
 4. **Towards 2 GiB**: 1 + 2 + 3, T's encode in place in T's own words (forward first sweep, second sweep and
    hashing, then the inverse first sweep to restore them: no encoding buffer at all, +1 inverse first sweep a
    replica, ~35 ms), and W's words never materialized whole (its masks are ChaCha12 keyed per proof: its rows
@@ -122,30 +122,30 @@ Options, measured or estimated (not done tonight):
 ## Protocol-level ideas looked at (not pursued tonight)
 
 - **T at `2^27` instead of `2^28`.** The `a` bit doubles T for its partner lanes (ZK, `ZK_PLAIN_WHIR.md` §5, §9),
-  and T's codeword is three quarters of all hashing: halving T would save about 0.4 s on h2 (~19%) and about 1 GiB.
+  and T's codeword is three quarters of all hashing: halving T would save about 0.4 s on the Core Ultra (~19%) and about 1 GiB.
   Its data (A_0, A_1, B_0: 9 K-columns of `2^23`) does not fit in the 8 slots of `a = 0` at `2^26`, and a third
   fixed claim coordinate would have to be the digit, whose weight `ζ(s)/(1+ζ(s))` depends on `s` (§9.1's "three
   generic constants" instance needs `q`'s digits read apart: one more revealed value that no claim binds). It needs
   a new quotient split or claim structure: a research item (`mtsplit.md`, `mmask.md` §5).
 - **W inside T's unused slots** (limb `(1,1)`, `B_1`'s limbs: 7 slots of `2^23` at `a = 0`): one claim and one
-  commitment fewer (−3,560 gas, about −0.4 s on h2), but `X, C, Y, V` enter the verifier's `rest(s)` non-linearly
+  commitment fewer (−3,560 gas, about −0.4 s on the Core Ultra), but `X, C, Y, V` enter the verifier's `rest(s)` non-linearly
   and are bound today by W's own claim at the rank-one points `(c_0, c_23)`; a single claim on T reads `ũ` at `s`
   only (its bit-0 coordinate is `s`'s), so `ũ(s+1)` is unbound and soundness breaks. Not viable as is.
 
 ## How it was measured
 
-- h2: `RUSTFLAGS="-C target-cpu=native"`; bench binaries A/B'ed in interleaved runs, `LEANVM_NUM_THREADS=8 taskset
+- Core Ultra: `RUSTFLAGS="-C target-cpu=native"`; bench binaries A/B'ed in interleaved runs, `LEANVM_NUM_THREADS=8 taskset
   -c 0-7` (the P-cores: CPUs 0–7, their own L2, 3.7–3.8 GHz).
-- h3: binaries built with `AGENTS.md`'s AVX-512 flags.
+- EPYC 9355P: binaries built with `AGENTS.md`'s AVX-512 flags.
 - Profiles: `perf record -F 4000..20000` and `perf report --time a%-b%` slices; RSS at span entry and exit by a
   tracing layer in a local, uncommitted copy of the bench.
 - Microbenchmarks (scratch, not committed): Keccak lane backends, the AVX2 butterfly variants, `vpclmulqdq`
-  throughput (0.40 cycles a YMM product at 3.7 GHz nominal on h2).
+  throughput (0.40 cycles a YMM product at 3.7 GHz nominal on the Core Ultra).
 
 ## Second pass: memory (on v5c, `night-opt` `e928d58e`)
 
 Base: the merged `night-opt` (membership v5c, 313 B; proof digest `131bcb9b…`), 3.89 GiB. RSS at span boundaries
-(h5, AVX2 build) located the peaks: T's commitment (index and circuit 1.36 GiB, W's dead words 0.5 GiB kept by the
+(EPYC 9575F, AVX2 build) located the peaks: T's commitment (index and circuit 1.36 GiB, W's dead words 0.5 GiB kept by the
 allocator, the arena 0.94 GiB as T's encoding buffer, T's words 0.73 GiB, T's tree), and T's opening (its level-0
 rows' first-sweep tiles, 0.29 GiB, on top of fragmented retained pages).
 
@@ -158,15 +158,15 @@ rows' first-sweep tiles, 0.29 GiB, on top of fragmented retained pages).
   (W's words) and after T's (the arena): the openings then fault the pages they need rather than land on fragmented
   retained ones.
 
-Peak **3.89 → 3.56 GiB** on both hosts (−8.5%); time h2 (AVX2, 8 P-cores) 2.130 → 2.155 s (+1.2%, medians of four
-interleaved runs), h3 (AVX-512) 1.048 → 1.058 s (+1.0%, three).
+Peak **3.89 → 3.56 GiB** on both hosts (−8.5%); time Core Ultra (AVX2, 8 P-cores) 2.130 → 2.155 s (+1.2%, medians of four
+interleaved runs), EPYC (AVX-512) 1.048 → 1.058 s (+1.0%, three).
 Peaks now: T's commitment 3.49 GiB, T's opening 3.38, W's commitment 3.01, the quotient's last phase 2.98.
 
 **Rejected (measured):**
 
 - **T (and W) encoded in place** (`encode_two_sweep_in_place`: the whole lanes' first sweep in the message's own
   words, replica 1's from replica 0's by inverse layers, the message restored by a last inverse sweep; tested
-  byte-equal and restoring, patch kept in the night's scratch): T's commitment 614 → 741 ms on h2 (+127 ms; the
+  byte-equal and restoring, patch kept in the night's scratch): T's commitment 614 → 741 ms on the Core Ultra (+127 ms; the
   two inverse sweeps, the extra pass over T's dense lanes, page faults), and the peak only moves to T's opening
   (3.87–3.96 GiB without the purges, 3.49 with them) since T's opening needs about as much as T's commitment
   without its buffer. Not worth +6%.

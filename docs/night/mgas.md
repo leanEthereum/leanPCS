@@ -77,7 +77,7 @@ full-domain protocol (`PROTOCOL.md`) used the same kind of conic for `X, C, V + 
   extra work. Transcript `membership-v5c` (same length as `membership-v5z`); stream `W, α, T, s, X, C, S, next_u,
   next_v, t, r` (11 scalars).
 
-**Measured** (`cargo test --release -p evm -- --ignored --nocapture gas_report`, h4):
+**Measured** (`cargo test --release -p evm -- --ignored --nocapture gas_report`, AMD EPYC 9355P):
 
 | | v5z (base) | v5c |
 |---|---|---|
@@ -86,11 +86,11 @@ full-domain protocol (`PROTOCOL.md`) used the same kind of conic for `X, C, V + 
 | standard | 31,597 | 31,123 |
 | floor = gas | 37,312 | **35,776** |
 | code | 4,977 B | 4,904 B |
-| prover, AVX2 (h2, 8 P-cores, `taskset -c 0-7`, x86-64-v3+GFNI+VPCLMUL, medians of 5 interleaved) | 2.313 s | 2.312 s |
-| prover, AVX-512 (h3, 8 cores, `taskset -c 0-7`, medians of 5 interleaved) | 1.039 s | 1.039 s |
+| prover, AVX2 (Core Ultra 7 265, 8 P-cores, `taskset -c 0-7`, x86-64-v3+GFNI+VPCLMUL, medians of 5 interleaved) | 2.313 s | 2.312 s |
+| prover, AVX-512 (EPYC 9355P, 8 cores, `taskset -c 0-7`, medians of 5 interleaved) | 1.039 s | 1.039 s |
 | peak memory | 4.34 GiB | 4.34 GiB |
 
-(h2's load average was 3–4.6 during the A/B: the two columns are comparable, not absolute.)
+(The Core Ultra's load average was 3–4.6 during the A/B: the two columns are comparable, not absolute.)
 
 ### 2.1 Soundness (v5c), as V5Z.md §3 with these changes
 
@@ -208,7 +208,7 @@ The superseded protocol's shape (one cell a point, one wiring value, the conic o
 ### 4.6 Review
 
 An independent adversarial review of `6becb659` (soundness, zero knowledge, contract = verifier, code; full-size
-ignored tests rerun on h4) found no critical or major protocol issue: the conic's binding (`ΔX + ΔS t + (ΔX + ΔC +
+ignored tests rerun) found no critical or major protocol issue: the conic's binding (`ΔX + ΔS t + (ΔX + ΔC +
 ΔS) t^2`), the copy sum's slots, `B`'s owners and the anchors, the prover/verifier/contract agreement and the revealed
 values' rank were re-derived. Its major finding is that the docs and the Lean still describe v5z (status notes added
 to `AGENTS.md`, `V5Z.md`, `V5Z160.md`; the Lean-facing outputs `dump_v5z_circuit`, `v5z_statement_vectors`, `lean5.rs`,

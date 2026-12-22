@@ -10,7 +10,7 @@ knowledge and about 126-bit soundness.
 of three independent lower bounds of the present design; section 2 goes through every direction found (the brief's
 and others), each with the obstacle that stops it; section 3 says what would have to give. On the way, a prover
 change the quotient's structure allows (section 4): **`E_0 .. E_2` no longer kept**, the `b` correction made on
-`q`'s values with a closed-form coefficient extraction: peak **3.56 → 3.18 GiB**, the same proofs, time +0.5% (h2).
+`q`'s values with a closed-form coefficient extraction: peak **3.56 → 3.18 GiB**, the same proofs, time +0.5% (Core Ultra 7 265).
 
 Notation as [`../membership/V5Z.md`](../membership/V5Z.md) and [`mgas.md`](mgas.md) (v5c): `K = GF(2^64)`,
 `E = K[Y]/(Y^3 + Y + 1)`, `n' = 2^23` points of `T'`, `R'` the rows, `D = D_u D_v`, `ζ = Z' y`.
@@ -138,16 +138,16 @@ the denominator's three scalars. Proofs unchanged (digest `131bcb9b…`, `proofs
 
 | | base (`ea5a574b`) | `33ba5476` |
 |---|---:|---:|
-| h2 (AVX2, 8 P-cores), medians of four interleaved | 2.095 s | 2.106 s (+0.5%) |
-| h3 (AVX-512, `taskset -c 0-7`), medians of three interleaved | 1.059 s | 1.068 s (+0.9%) |
+| Core Ultra 7 265 (AVX2, 8 P-cores), medians of four interleaved | 2.095 s | 2.106 s (+0.5%) |
+| EPYC 9355P (AVX-512, `taskset -c 0-7`), medians of three interleaved | 1.059 s | 1.068 s (+0.9%) |
 | peak memory (both) | 3.56 GiB | **3.18 GiB** |
 
 The time is `q`'s second pass (`b D` added to the values, `D` made again from `σ` on the coset: `q` 175 → 205 ms on
-h2) less the `b` section's mixed sums (46 → 33 ms). The peak is now at `T`'s commitment (3.18 GiB), then `T`'s
+the Core Ultra) less the `b` section's mixed sums (46 → 33 ms). The peak is now at `T`'s commitment (3.18 GiB), then `T`'s
 opening (2.9): `mprov.md`'s "T's first sweep in halves" was the next step down (in `crates/whir`, since removed: `nowhir.md`).
 
 **`σ` on the coset per proof: rejected (measured).** Two more columns in each half's forward transforms: `q`'s span
-`175 → 207 ms` on h2 (`+32 ms`, `1.5%`) for `256 MiB`; fusing them into the columns' transform saves nothing (the
+`175 → 207 ms` on the Core Ultra (`+32 ms`, `1.5%`) for `256 MiB`; fusing them into the columns' transform saves nothing (the
 transforms are bound per column). With `D`'s coefficients made per proof instead (an inverse transform of three
 more columns, `+45 ms`) the two together cost `+85 ms` (`+4%`) for `0.54 GiB`: the values-domain correction above
 gets most of the memory for almost no time.

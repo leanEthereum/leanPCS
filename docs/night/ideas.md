@@ -256,7 +256,7 @@ The provers are dominated by the outer quotient table: membership's `T` (`2^28` 
 - **The recursion's 15.8 GB** is, most likely (to profile), π1's and π2's tables alive together; the protocol allows π1's codewords to be dropped
   after its openings, before π2 commits (π1's openings depend only on π1's transcript). Ideas 1 and 3 raise π2's share;
   pair them with `Q`'s low-memory commit.
-- **AVX2**: the field is `GF(2^64)` with VPCLMULQDQ-256 and GFNI; the ratio h2/h4 (2.58/1.08 = 2.4) says the provers
+- **AVX2**: the field is `GF(2^64)` with VPCLMULQDQ-256 and GFNI; the ratio Core Ultra 7 265 / EPYC 9355P (2.58/1.08 = 2.4) says the provers
   are multiplication-bound. Not a protocol question.
 
 ## 6. Out of scope tonight (for the user, about the EIP)

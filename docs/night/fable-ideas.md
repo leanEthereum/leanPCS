@@ -181,7 +181,7 @@ bits (2 positions each, 16K), the 32 muxes `cur + p (cur + sib)` on 512 bits (de
 | claims | 3 | 3 | 3 |
 | floor | 37,312 | `64 · 554 + 8,000 =` 43,456 | 41,920 |
 | prover, 8 threads AVX-512 | 1.08 s | about 0.45 s | |
-| prover, 8 P-cores AVX2 (h2) | 2.3–2.5 s | about 1.0 s | |
+| prover, 8 P-cores AVX2 (Core Ultra 7 265) | 2.3–2.5 s | about 1.0 s | |
 | peak memory | 4.34 GiB | about 1.5 GiB | |
 
 The prover's estimate is π2's own measured figures scaled: π2 at `N = 2^24` takes 0.76 s + 0.55 s (proof, four

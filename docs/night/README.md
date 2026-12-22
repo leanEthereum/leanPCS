@@ -17,13 +17,13 @@ after the night (below), so today's figures differ.
 |---|---|---|
 | **Membership** gas (floor) | 37,312 | **35,776** (−4.1%) |
 | calldata | 337 B | 313 B |
-| prover, h2 (8 P-cores, AVX2 + GFNI + VPCLMULQDQ) | 2.313 s | **2.071 s** (−10.5%) |
-| prover, h3 (8 cores, AVX-512) | 1.041 s | 1.066 s (+2.4%) |
+| prover, Core Ultra 7 265 (8 P-cores, AVX2 + GFNI + VPCLMULQDQ) | 2.313 s | **2.071 s** (−10.5%) |
+| prover, EPYC 9355P (8 cores, AVX-512) | 1.041 s | 1.066 s (+2.4%) |
 | peak memory | 4.34 GiB | **2.39 GiB** (−45%) |
 | **Recursion** gas (floor, 128 and 400 signatures) | 67,936 | **50,552** (−25.6%) |
 | calldata / claims | 593 B / 7 | 377 B / 6 |
-| pipeline, h2, low-memory default / fast | 4.879 s | **4.081 s** (−16%) / 3.683 s (−25%) |
-| pipeline, h3, default / fast | 2.289 s | 2.183 s (−5%) / 1.956 s (−15%) |
+| pipeline, Core Ultra, low-memory default / fast | 4.879 s | **4.081 s** (−16%) / 3.683 s (−25%) |
+| pipeline, EPYC, default / fast | 2.289 s | 2.183 s (−5%) / 1.956 s (−15%) |
 | resident peak, default / fast | 15.8 GB | **4.04 GB** / 9.7 GB |
 
 Every protocol change was reviewed adversarially by an agent that did not write it; the attack tests are committed.

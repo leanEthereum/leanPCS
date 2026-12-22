@@ -22,11 +22,11 @@ Base: `night-opt` `81d73a79`.
 
 **Result.** (1) The arena is now `crates/prover_alloc` (`ProverAlloc`, jemalloc + the arena on Linux), the global
 allocator of the recursion pipeline and of the membership bench and examples: the pipeline's time and resident peak
-unchanged on h2 (4.08 s, 4.04 GB). (2) The membership prover's peak **3.10 → 2.82 GiB** (h2 and h3) by trimmed
-Merkle trees, for **+0.9% on AVX2** (h2: 1.962 → 1.980 s) and +3.4% on AVX-512 (h3: 1.019 → 1.053 s). The arena
+unchanged on the Core Ultra 7 265 (4.08 s, 4.04 GB). (2) The membership prover's peak **3.10 → 2.82 GiB** (Core Ultra and EPYC 9355P) by trimmed
+Merkle trees, for **+0.9% on AVX2** (Core Ultra: 1.962 → 1.980 s) and +3.4% on AVX-512 (EPYC: 1.019 → 1.053 s). The arena
 itself does not lower the membership prover's peak and costs +2.5–3%, so that prover runs `ProverAlloc` with it off
 (§2.2). Second pass (§4, §5): the working arena mapped for `W`'s buffer alone, **2.82 → 2.65 GiB at no time**
-(h2 1.986 s, h3 1.045 s); `T`'s commitment in two parts reaches **2.47 GiB** for +4% on AVX2 (`V5Z_T_PARTS=2`, off);
+(Core Ultra 1.986 s, EPYC 1.045 s); `T`'s commitment in two parts reaches **2.47 GiB** for +4% on AVX2 (`V5Z_T_PARTS=2`, off);
 jemalloc's `retain:false,narenas:1` moved into `prover_alloc` and back (+2% on the membership prover on AVX-512,
 no gain; the pipeline keeps it). Third pass (§4.1): `T` in two parts by default, **2.39 GiB for +2.8% on AVX2**
 (+2.3% on AVX-512); with `W` in two parts too (`V5Z_W_PARTS=2`), **2.27 GiB** for +4.1% (+3.2%). 2 GiB was not reached: the
@@ -57,9 +57,9 @@ trees' levels below 4 not stored (`whir::merkle::set_trim_levels(4)`, `rmem2.md`
 built without leaves, keep their levels `4 ..` alone, and the openings climb the blocks they open from the rows they
 encode again), and the arena off unless `PROVER_ARENA` is set.
 
-### 2.1 h2 (AVX2, 8 P-cores, `taskset -c 0-7`), five interleaved runs
+### 2.1 Core Ultra 7 265 (AVX2, 8 P-cores, `taskset -c 0-7`), five interleaved runs
 
-Binaries built on h4 with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`.
+Binaries built with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,+vpclmulqdq,+gfni,+aes`.
 
 | | prover (runs) | median | reduction / openings | peak (`VmHWM`) |
 |---|---|---:|---:|---:|
@@ -68,7 +68,7 @@ Binaries built on h4 with `-C target-cpu=x86-64-v3 -C target-feature=+pclmulqdq,
 
 The cost is the openings' (+19 ms: the opened blocks' rows encoded and hashed again); the reduction is unchanged.
 
-### 2.2 The arena on the membership prover: no gain (measured, h2, interleaved with the base)
+### 2.2 The arena on the membership prover: no gain (measured, Core Ultra, interleaved with the base)
 
 | variant | prover | peak |
 |---|---:|---:|
@@ -77,7 +77,7 @@ The cost is the openings' (+19 ms: the opened blocks' rows encoded and hashed ag
 | arena ≥ 64 MiB / ≥ 512 MiB | +3% / +3.5% | 3.10 / 3.29 GiB |
 | arena, its free ranges not purged by `release()` | +2% | 3.79 GiB |
 | arena, buffers ≥ 8 or 64 MiB on huge-page boundaries (no offset) | +3–5% | 3.10 GiB |
-| arena, zeroed allocations left to jemalloc | about +2% (h2 noisy then) | 3.14 GiB |
+| arena, zeroed allocations left to jemalloc | about +2% (Core Ultra noisy then) | 3.14 GiB |
 
 Why: the membership prover's resident peak is its live set (at `T`'s commitment: the index and circuit 0.8 GiB, the
 working buffer `ARENA = 15n'` 0.94 GiB as `T`'s encoding buffer, `T`'s tree in `W`'s freed words, `T`'s own mapping
@@ -88,9 +88,9 @@ buffers are all 2 MiB-plus, and every variant tried (threshold, alignment, purge
 So the membership prover runs `ProverAlloc` with the arena off by default; the recursion pipeline keeps it on (its
 big buffers come in other sizes each phase, and the arena takes its resident peak from 5.3–6.2 GB to 4.1 GB, `rmem2.md`).
 
-### 2.3 h3 (AVX-512, `taskset -c 0-7`), three interleaved runs
+### 2.3 EPYC 9355P (AVX-512, `taskset -c 0-7`), three interleaved runs
 
-Binaries built on h4 with `AGENTS.md`'s AVX-512 flags.
+Binaries built with `AGENTS.md`'s AVX-512 flags.
 
 | | prover (runs) | reduction / openings | peak |
 |---|---|---:|---:|
@@ -101,7 +101,7 @@ Binaries built on h4 with `AGENTS.md`'s AVX-512 flags.
 On AVX-512 the openings' blocks encoded again cost relatively more (+40 ms against +19 on AVX2): the trimming is a
 time-for-memory knob (`MEMB_TRIM=0` restores the base's time and 3.10 GiB).
 
-### 2.4 Other knobs (h2, two interleaved runs)
+### 2.4 Other knobs (Core Ultra, two interleaved runs)
 
 | | prover | peak |
 |---|---:|---:|
@@ -111,9 +111,9 @@ time-for-memory knob (`MEMB_TRIM=0` restores the base's time and 3.10 GiB).
 | at 4, the openings' codewords from 256 MiB on encoded again (`MEMB_LIGERO_MB=256`) | 2.094 / 2.097 s | 2.82 GiB (the peak is not at the openings) |
 | not trimmed (`MEMB_TRIM=0`) | 2.008 / 2.009 s | 3.10 GiB |
 
-(h2 was busier during these runs than during §2.1: compare within the table.)
+(The Core Ultra was busier during these runs than during §2.1: compare within the table.)
 
-## 3. The recursion pipeline on the shared allocator (h2)
+## 3. The recursion pipeline on the shared allocator (Core Ultra)
 
 The pipeline (its default low-memory mode, `PIPELINE_REPEAT=3`), base (`rmem2`'s
 test-harness arena) against `310742d0` (`prover_alloc`'s), three interleaved runs, medians of the warm passes:
@@ -123,30 +123,30 @@ test-harness arena) against `310742d0` (`prover_alloc`'s), three interleaved run
 | base `81d73a79` | 4.068 / 4.081 / 4.106 s | 4.04–4.05 GB |
 | **`310742d0`** | 4.076 / 4.085 / 4.091 s | **4.04–4.05 GB** |
 
-The same time and memory: the arena moved, unchanged in what it does (h4, AVX2 build, two passes: warm `VmHWM`
+The same time and memory: the arena moved, unchanged in what it does (EPYC, AVX2 build, two passes: warm `VmHWM`
 4.07 GB, the arena's written extent 3.82 GB, the pins equal).
 
 ## 4. Second pass: the working arena mapped late, `T` in parts (`3019dc9f`)
 
-Profile (`examples/v5z_memory`, h4, after §2): the peak 2.82 GiB was at `W`'s commitment and at the end of the
+Profile (`examples/v5z_memory`, EPYC, after §2): the peak 2.82 GiB was at `W`'s commitment and at the end of the
 quotient (`b`, `T`'s data written) and `T`'s masks, each about the index (0.64 GiB live, 1.34 resident with the
 setup's freed pages), the working arena (`15n'`, 0.94 GiB) and `W`'s or `T`'s words.
 
 - **The arena mapped for `W`'s buffer alone.** `pcs_claim::mapped_words` touched all `15n'` words before `W`'s
   commitment, which uses `8n'` of them; now `mapped_words_reserving(8n', 15n')`, the other `7n'` first touched by the
-  quotient after `W`'s words are returned. **2.82 → 2.65 GiB, no time** (h2: 1.984 → 1.986 s medians of four; h3:
+  quotient after `W`'s words are returned. **2.82 → 2.65 GiB, no time** (Core Ultra: 1.984 → 1.986 s medians of four; EPYC:
   1.049 → 1.045 s, three). On by default (`V5Z_ARENA_EARLY=1` for the old mapping).
 - **`T`'s commitment in parts** (`V5Z_T_PARTS=2`, off by default): `whir`'s
   `AdditiveNttF64::encode_two_sweep_compact_in_parts` keeps `T`'s compact (partner) lanes whole and its 28 whole
   lanes' first sweep a `parts`-th of the tiles at a time (layers run toward them, `run_layers_toward`), so the
   encoding buffer is `7n'` + the compact lanes instead of `14n'`; the prover then returns the arena before `T`'s
   masks (it is done with after the quotient's data). The peak moves to the quotient's data (`b`): **2.47 GiB**, for
-  **+4% on AVX2** (h2: 2.064 s, the whole lanes' first sweep twice a replica: +70 ms, above `mprov.md`'s estimate of
-  25–35) and +2.6% on AVX-512 (h3: 1.075 s). Four parts: +8%, the same peak. A Pareto point, not the default (the
+  **+4% on AVX2** (Core Ultra: 2.064 s, the whole lanes' first sweep twice a replica: +70 ms, above `mprov.md`'s estimate of
+  25–35) and +2.6% on AVX-512 (EPYC: 1.075 s). Four parts: +8%, the same peak. A Pareto point, not the default (the
   budget was +3%). Same commitment (test `commitments_in_parts_are_the_commitment` with compact lanes; the bench's
   digest with 1, 2 and 4 parts).
 
-| h2 (AVX2), medians of four | prover | peak |
+| Core Ultra (AVX2), medians of four | prover | peak |
 |---|---:|---:|
 | `night-opt` `c8a89d18` (§2) | 1.984 s | 2.82 GiB |
 | **`3019dc9f`, the default** | **1.986 s** | **2.65 GiB** |
@@ -169,7 +169,7 @@ resident above the live index: `release()` after `Index::new` helps only if the 
   GiB** with `T` in two parts.
 - **`T` in two parts is the default** (`V5Z_T_PARTS`, default 2; `1` for the previous behaviour).
 
-| h2 (AVX2), four interleaved | prover (runs) | median | peak |
+| Core Ultra (AVX2), four interleaved | prover (runs) | median | peak |
 |---|---|---:|---:|
 | `3019dc9f` (the arena mapped late, `T` whole) | 1.986 / 2.009 / 2.019 / 2.008 s | 2.008 s | 2.65 GiB |
 | `T` whole (`V5Z_T_PARTS=1`) | 1.991 / 2.008 / 2.011 / 2.013 s | 2.010 s | 2.65 GiB |
@@ -177,10 +177,10 @@ resident above the live index: `release()` after `Index::new` helps only if the 
 | **`T` in two parts (the default)** | 2.059 / 2.071 / 2.076 / 2.054 s | **2.065 s (+2.8%)** | **2.39 GiB** |
 | `T` and `W` in two parts | 2.082 / 2.090 / 2.093 / 2.090 s | 2.090 s (+4.1%) | **2.27 GiB** |
 
-(h2 was busier in this session than in §2.1's: `3019dc9f` 2.008 s here against 1.986 s there; the percentages are
+(The Core Ultra was busier in this session than in §2.1's: `3019dc9f` 2.008 s here against 1.986 s there; the percentages are
 against `3019dc9f` in the same session.)
 
-| h3 (AVX-512), three interleaved | median | peak |
+| EPYC (AVX-512), three interleaved | median | peak |
 |---|---:|---:|
 | `3019dc9f` | 1.046 s | 2.65 GiB |
 | `T` whole | 1.050 s | 2.64 GiB |
@@ -197,9 +197,9 @@ resident) with its `7n'` buffer. Toward 2 GiB: σ on the coset per proof (−256
 by `mtsplit.md`), or `T` in four parts (−0.22 GiB at `T`'s commitment, but `b` and `W` then bound it, +8%).
 
 The recursion pipeline after these changes (`whir`'s `commit_tree_skipping_into_parts` now tries compact lanes in
-parts first, which π2's `Q` reaches in `Memory::Low`): h2, three interleaved runs against `night-opt` `c8a89d18`:
+parts first, which π2's `Q` reaches in `Memory::Low`): Core Ultra, three interleaved runs against `night-opt` `c8a89d18`:
 4.070 / 4.082 / 4.098 s against 4.062 / 4.082 / 4.090 s, resident 4.04 GB both; its pins and π1's committed vector
-checked on h4.
+checked on the EPYC.
 
 ## 5. jemalloc's `retain:false,narenas:1` in `prover_alloc`: tried, kept in the pipeline only
 
@@ -208,9 +208,9 @@ is linked: `nm` shows it defined in both binaries) so that both provers ran it, 
 
 | | without (`3019dc9f`) | with it in `prover_alloc` |
 |---|---:|---:|
-| membership, h2 (AVX2), four interleaved | 1.993 / 2.009 / 2.010 / 2.008 s, 2.64–2.65 GiB | 2.001 / 2.006 / 2.013 / 2.019 s, 2.63 GiB |
-| membership, h3 (AVX-512), three interleaved | 1.043 / 1.049 / 1.049 s, 2.64 GiB | **1.069 / 1.067 / 1.076 s (+2%)**, 2.63 GiB |
-| recursion pipeline, h2, three interleaved | 4.081 / 4.104 / 4.073 s, 4.04 GB | 4.090 / 4.037 / 4.039 s, 4.04–4.05 GB |
+| membership, Core Ultra (AVX2), four interleaved | 1.993 / 2.009 / 2.010 / 2.008 s, 2.64–2.65 GiB | 2.001 / 2.006 / 2.013 / 2.019 s, 2.63 GiB |
+| membership, EPYC (AVX-512), three interleaved | 1.043 / 1.049 / 1.049 s, 2.64 GiB | **1.069 / 1.067 / 1.076 s (+2%)**, 2.63 GiB |
+| recursion pipeline, Core Ultra, three interleaved | 4.081 / 4.104 / 4.073 s, 4.04 GB | 4.090 / 4.037 / 4.039 s, 4.04–4.05 GB |
 
 On the membership prover one jemalloc arena for all threads costs 2% on AVX-512 (its small allocations contend) and
 saves nothing (its big buffers are few and reused by hand); the pipeline needs it (π2's thread reusing π1's freed
@@ -223,7 +223,7 @@ memory, `rprov.md`) and is neutral to where it lives. So it stays in the pipelin
   −256 MiB, `mtsplit.md` §4, rejected), **a compact index**: not attempted in this run's time. With the trees trimmed
   the peak (2.82 GiB) is still at `T`'s commitment: the index and circuit (0.8 GiB live), the working buffer (0.94 GiB,
   14n' of it `T`'s encoding buffer) and `T`'s words. `T`'s first sweep in halves would take the encoding buffer to 7n'
-  (−0.44 GiB, an estimated +25–35 ms on h2's bandwidth): about 2.4 GiB. Below that, the index's `sigma_on` (256 MiB)
+  (−0.44 GiB, an estimated +25–35 ms on the Core Ultra's bandwidth): about 2.4 GiB. Below that, the index's `sigma_on` (256 MiB)
   and the wiring table's tree, then `T`'s opening (its level-0 rows' tiles, 0.29 GiB) become the peak.
 - **The arena's time on the membership prover** (§2.2): a profile (`perf` on the reduction's spans, jemalloc against
   the arena) would say which buffers are slower from the arena; not done.

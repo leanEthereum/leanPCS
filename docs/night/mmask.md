@@ -4,8 +4,8 @@ Goal: make the membership prover (v5c on `night-opt`) cheaper by masking less, k
 leanPCS openings with a bound comparable to v5z/v5c's. Result: **the pruned layouts** — only the lanes the
 zero-knowledge constructions use carry masks: `W` has 42 nonzero lanes of 64 (64 before), `T` 35 (64 before). The
 proof format, the transcripts, the verifier and the contract are unchanged (the masks are the prover's private
-choice); the honest proofs verify with `lean_pcs_verifier` as before. Measured: **AVX2 8 P-cores (h2) 2.09–2.13 →
-1.98–1.99 s (−5 to −7%), AVX-512 8 cores (h3) 1.043 → 0.995 s (−4.6%)**, peak memory unchanged (3.89 → 3.91 GiB). The zero-knowledge
+choice); the honest proofs verify with `lean_pcs_verifier` as before. Measured: **AVX2 8 P-cores (Core Ultra 7 265) 2.09–2.13 →
+1.98–1.99 s (−5 to −7%), AVX-512 8 cores (EPYC 9355P) 1.043 → 0.995 s (−4.6%)**, peak memory unchanged (3.89 → 3.91 GiB). The zero-knowledge
 bound is v5z's (§3). The rest of this note says why the structural costs (`W` at `2^26`, `T` at `2^28`) cannot be cut
 with masks alone, and what failed (§5).
 
@@ -16,10 +16,10 @@ commitment is now `lean_pcs_prover`'s. The format paragraph's 313 B and 35,776 g
 
 ## 1. Where the masked tables' cost is
 
-On 8 threads, AVX2 code (h4, `examples/v5z_memory.rs`, `night-opt` at `e928d58e`): `W` 0.26 s (layout 0.02, commitment
+On 8 threads, AVX2 code (EPYC 9355P, `examples/v5z_memory.rs`, `night-opt` at `e928d58e`): `W` 0.26 s (layout 0.02, commitment
 0.19) + its opening 0.18 s; `T` 0.71 s (commitment) + its opening 0.73 s; the rest (index, `h`, `q`, `b`, the index's
 opening) about 0.33 s. Synthetic tables of the same shapes (`crates/pcs_claim/examples/lane_patterns.rs`: commit and
-open one claim, by lane pattern, `N=28`, 8 threads, AVX2 code on h4):
+open one claim, by lane pattern, `N=28`, 8 threads, AVX2 code on the EPYC):
 
 | `2^28`, lanes | commit | open |
 |---|---|---|
@@ -156,7 +156,7 @@ for `k` masked lanes in it.
   layer of chain, its first call real); Theorems 1 and 5's algebra is unchanged.
 - `T` with `layout::MASK_EMPTY_GROUPS` (short `μ` runs at `a = 0` of the groups `25 .. 31` too, 42 lanes not zero):
   the first block holds 8 masked lanes and v5z's first-block argument carries over as is, at about **+42 ms** on
-  AVX2 (h4, AVX2 code: `T`'s commitment 0.695 → 0.720 s, its opening 0.656 → 0.673 s). Tested
+  AVX2 (EPYC, AVX2 code: `T`'s commitment 0.695 → 0.720 s, its opening 0.656 → 0.673 s). Tested
   (`Support::pruned_t_first_block`); off as deployed. Turn it on if the Lean's hybrid is not to be rebuilt.
 
 (Found by the adversarial review of this change; its other findings are fixed: `W`'s masks are checked present to the
@@ -175,12 +175,12 @@ new idea.
 
 ## 4. Tests and measurements
 
-**Tests** (`cargo test --release -p pcs_claim --lib mask`, `-p quotient --lib v5z`, `-p evm`; on h4):
+**Tests** (`cargo test --release -p pcs_claim --lib mask`, `-p quotient --lib v5z`, `-p evm`; on an AMD EPYC 9355P):
 
 - `pcs_claim::mask`: Lemmas 3 and 6 take a lane support (`Support`: the full ones of v5z, the pruned ones), and every
   check asserts `ρ ∈ M'` (`assert_in_w_masks`, `assert_in_t_masks`: zero lanes zero, short runs short).
   `the_pruned_construction_cancels_the_view` (`2^20`, `2^18`; one and two answers), `the_pruned_partner_kernel_layout_
-  cancels_the_view` (`2^22`, `2^20`), at full size (ignored, both pass on h4: `2^26` and `2^28`, 33 s); the negative
+  cancels_the_view` (`2^22`, `2^20`), at full size (ignored, both pass: `2^26` and `2^28`, 33 s); the negative
   controls above; the whole opening's inventory at the same coins (`the_whole_opening_of_{w,t}_...`, on pruned tables),
   the unopened rows' blocks, and Lemmas 3', 6' at the coins of real proofs (`lemma_{3,6}_at_the_real_coins_of_{w,t}`,
   toy and full circuit: view cancelled).
@@ -195,23 +195,23 @@ interleaved runs, base `night-opt` `e928d58e`):
 
 | | base | pruned |
 |---|---|---|
-| h2, AVX2 (x86-64-v3 + GFNI + VPCLMUL), 8 P-cores, 5 runs | 2.094 s | **1.992 s** (−4.9%) |
-| h2, the same, 7 runs (later) | 2.131 s | **1.981 s** (−7.0%) |
-| h3, AVX-512, 8 cores, 5 runs | 1.043 s | **0.995 s** (−4.6%) |
+| Core Ultra 7 265, AVX2 (x86-64-v3 + GFNI + VPCLMUL), 8 P-cores, 5 runs | 2.094 s | **1.992 s** (−4.9%) |
+| Core Ultra, the same, 7 runs (later) | 2.131 s | **1.981 s** (−7.0%) |
+| EPYC 9355P, AVX-512, 8 cores, 5 runs | 1.043 s | **0.995 s** (−4.6%) |
 | peak memory | 3.89 GiB | 3.91 GiB |
 
-(h2's load average was 4–6 and two runs of each series of seven were disturbed: the columns are comparable, not
-absolute. Undisturbed h2 runs: base 2.08–2.14 s, pruned 1.94–1.99 s.)
-Per stage (8 threads, AVX2 code on idle h4, three interleaved runs, identical each time): `W` 0.263 → 0.238 s,
+(The Core Ultra's load average was 4–6 and two runs of each series of seven were disturbed: the columns are comparable, not
+absolute. Undisturbed Core Ultra runs: base 2.08–2.14 s, pruned 1.94–1.99 s.)
+Per stage (8 threads, AVX2 code on an idle EPYC, three interleaved runs, identical each time): `W` 0.263 → 0.238 s,
 `T` 0.713 → 0.692, `T`'s opening 0.730 → 0.656, `W`'s words made again 0.019 → 0.009, `W`'s opening 0.181 → 0.165:
-−0.143 s. On AVX-512 (h3) `T`'s commitment is 23 ms slower (0.289 → 0.312 s): its zero lanes take the commitment's
+−0.143 s. On AVX-512 (EPYC) `T`'s commitment is 23 ms slower (0.289 → 0.312 s): its zero lanes take the commitment's
 skipping path, whose rows are spread to whole rows before hashing (`whir::Spread`), where v5z's sparse lanes took the
 compact path; on AVX2 the encode saved outweighs it. Skipping the spread's re-zeroing of lent buffers was tried and
 is slower (0.316–0.321 s): rejected.
 
 ## 5. What masks alone cannot do (and dead ends)
 
-- **`T` at `2^27`** (about 0.4 s and 1 GiB on h2, per [`mprov.md`](mprov.md)). The masks that a one-point claim does
+- **`T` at `2^27`** (about 0.4 s and 1 GiB on the Core Ultra, per [`mprov.md`](mprov.md)). The masks that a one-point claim does
   not read must come from coordinates the claim reads with **fixed** weights (a Boolean `0`, or constants). Per
   in-lane position, `F` such fixed bits give `2^F` slots of which the claim reads one `E`-value: data density `3/2^F`
   for `E`-valued data. Rows need in-lane masks (the limb kernel, `F = 2`, `3/4`); `f_1` and the claim's round
@@ -229,7 +229,7 @@ is slower (0.316–0.321 s): rejected.
   four variables, so a mask supported on few positions loses rank level by level (the final level, `2^6` coefficients
   at `n = 28`, is opened at 18 rows of 16: fully revealed); the masks must be dense in the high bits at every scale,
   that is dense. Stage 1's three dense partner lanes are the minimum.
-- **A zero prefix for `T`'s rows** (one hash block of four, about 70 ms on h2): needs lanes 47..63 zero, i.e. every
+- **A zero prefix for `T`'s rows** (one hash block of four, about 70 ms on the Core Ultra): needs lanes 47..63 zero, i.e. every
   nonzero `a = 0` group below 24. The data take 24 groups and `B_1` (`P`'s second digit, the `b` correction's constant)
   a 25th, at `(kind 1, digit 1)`: no bit order fits 25 groups below 24, and `b` cannot move (its claim weight is
   `k d eq(c, 0)`; elsewhere it would be read with another weight; removing the correction needs `ζ = Z'`, whose
