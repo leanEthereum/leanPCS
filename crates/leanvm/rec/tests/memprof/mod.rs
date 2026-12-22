@@ -159,6 +159,46 @@ pub fn hwm() -> usize {
         .map_or(0, |kib| kib * 1024)
 }
 
+/// A field of `/proc/self/status` (in kB there), in bytes.
+fn status(field: &str) -> usize {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with(field))
+                .and_then(|l| l.split_whitespace().nth(1).and_then(|x| x.parse::<usize>().ok()))
+        })
+        .map_or(0, |kib| kib * 1024)
+}
+
+/// The anonymous resident memory now (Linux, Android: `RssAnon`): what neither Android can drop under pressure nor
+/// iOS leaves out of an app's footprint, unlike the file pages (`RssFile`), in bytes.
+pub fn rss_anon() -> usize {
+    status("RssAnon:")
+}
+
+/// The file pages resident now (`RssFile`), in bytes.
+pub fn rss_file() -> usize {
+    status("RssFile:")
+}
+
+static ANON_PEAK: AtomicUsize = AtomicUsize::new(0);
+
+/// Samples [`rss_anon`] every 5 ms from now on, for [`take_anon_peak`].
+pub fn sample_anon() {
+    std::thread::spawn(|| {
+        loop {
+            ANON_PEAK.fetch_max(rss_anon(), Ordering::Relaxed);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    });
+}
+
+/// The sampled peak of [`rss_anon`] since the last call (with [`sample_anon`]), reset to now.
+pub fn take_anon_peak() -> usize {
+    ANON_PEAK.swap(rss_anon(), Ordering::Relaxed)
+}
+
 /// The live peak since the last reset, and resets it to the live bytes now.
 pub fn take_peak() -> usize {
     PEAK.swap(LIVE.load(Ordering::Relaxed), Ordering::Relaxed)

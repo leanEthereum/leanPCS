@@ -1062,7 +1062,7 @@ fn v8_constant_free() {
         let mut other = block[1].clone();
         other.point[k] = other.point[k] + F192::ONE;
         other.value = pcs_claim::evaluate_lanes(p.setup.words(), &other.point);
-        let proof = pcs_claim::lean_pcs::open(&p.setup.committed, &other);
+        let proof = p.setup.open(&other);
         assert_eq!(verify_claim(&other, &proof), Ok(()), "the setup opens at another point");
         assert!(
             verify_claim(&block[1], &proof).is_err(),

@@ -44,6 +44,9 @@ pub struct Options {
     pub fast: bool,
     /// Flock's lincheck stripe made from `z` after the zerocheck.
     pub late_stripe: bool,
+    /// With the low-memory provers, π2's big tables in files in the system's temporary directory
+    /// (`prover::Setup::map_files`: file pages, which iOS does not count and Android can drop; for phones of 4 GB).
+    pub files: bool,
 }
 
 /// The per-circuit setup's times, in seconds: the trace loaded and placed; π1's setup root and recorded verifier;
@@ -194,7 +197,12 @@ impl Pipeline {
         } else {
             prover::Memory::Low
         };
-        let setup = Setup::with_memory(&circuit, memory);
+        let mut setup = Setup::with_memory(&circuit, memory);
+        if options.files && !options.fast {
+            setup.map_files(&std::env::temp_dir())?;
+            // The openings' deeper commitments a coset at a time (process-wide).
+            pcs_claim::lean_pcs::hold_one_coset(true);
+        }
         let digest = circuit.digest();
         let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), setup.ood(), circuit.log_n);
         let pi2 = started.elapsed().as_secs_f64();
@@ -254,20 +262,17 @@ impl Pipeline {
                     .recv()
                     .expect("π1's openings: π1's proof failed after its stream");
                 let clock = Instant::now();
-                let proved = tracing::info_span!("π2: proof").in_scope(|| {
-                    prove(
-                        &self.circuit,
-                        &self.spec,
-                        &self.setup,
-                        &self.iv,
-                        &crate::pi2::contract::claim_of(&public_input),
-                        &values,
-                        &witness,
-                    )
+                let claim = crate::pi2::contract::claim_of(&public_input);
+                let (c, sp, st, iv) = (&self.circuit, &self.spec, &self.setup, &self.iv);
+                // Unless kept, the witness is the prover's, which frees it once read (134 MB at `2^24` positions).
+                let (proved, witness) = tracing::info_span!("π2: proof").in_scope(|| {
+                    if keep_witness {
+                        (prove(c, sp, st, iv, &claim, &values, &witness), Some(witness))
+                    } else {
+                        (prover::prove_owned(c, sp, st, iv, &claim, &values, witness), None)
+                    }
                 });
                 let proving = clock.elapsed().as_secs_f64();
-                // A prover frees the witness here (134 MB at `2^24` positions).
-                let witness = keep_witness.then_some(witness);
                 mark("π2's proof");
                 let timings = proved.timings.clone();
                 let clock = Instant::now();

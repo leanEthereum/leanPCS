@@ -14,7 +14,7 @@ Goal: resident peak ≤ 4 GiB (4.29 GB) at ≤ +5% AVX2 time.
 **Status (2026-12-21).** A record. The trimmed trees (§1.1) and the `PIPELINE_TRIM` / `PIPELINE_LIGERO_MB` knobs were
 `crates/whir`'s, removed the same night (`nowhir.md`: `lean_pcs_prover` decides what it keeps); the arena (§1.4)
 became `crates/prover_alloc` (`mmem2.md`). The sub-cosets and π1's `C2` without its codeword stay. Today's pipeline:
-3.98 GB max RSS on the Core Ultra (`nowhir.md`).
+3.98 GB max RSS on the Core Ultra (`nowhir.md`). π2's tables in files for 4 GB phones: `mem2a.md`.
 
 **Result** (Core Ultra, AVX2, 8 P-cores, the pipeline's default low-memory mode): on π2v7 6.0–6.8 → **4.20–4.23 GB** resident
 for +2.2% time (§2.3); on π2v8 (`night-opt` since `rgas2`) 6.2–6.6 → **4.09–4.11 GB (3.81 GiB)** for +1.5% (4.00 →

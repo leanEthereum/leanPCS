@@ -30,7 +30,7 @@
 //! the witness; `lean_pcs_verifier::zk`'s layout is not used here).
 
 use lean_pcs_prover::CommitOptions;
-pub use lean_pcs_prover::LaneShape;
+pub use lean_pcs_prover::{LaneShape, hold_one_coset};
 use primitives::field::{F64, F192};
 
 use crate::{FreshWords, LANE_FOLD, zero_lanes};
@@ -278,7 +278,21 @@ impl Options<'_> {
 /// `lean_pcs_prover::commit_leading_with` of `words` (whole lanes, the leading ones of the `2^n`), their shapes the
 /// options' or, if those are empty, their all-zero lanes `zero` (found by the caller) told as such.
 fn commit_shaped(words: Vec<F64>, n: usize, zero: Option<&[bool]>, options: &Options<'_>) -> Committed {
-    let found: Vec<LaneShape> = match zero {
+    let mut found = Vec::new();
+    let options = commit_options(words.len(), n, zero, options, &mut found);
+    crate::Committed::new(lean_pcs_prover::commit_leading_with(words, n, &options), n)
+}
+
+/// `lean_pcs_prover`'s options for `len` words: the shapes the options' or, if those are empty, the all-zero lanes
+/// `zero` told as such (held in `found`).
+fn commit_options<'a>(
+    len: usize,
+    n: usize,
+    zero: Option<&[bool]>,
+    options: &Options<'a>,
+    found: &'a mut Vec<LaneShape>,
+) -> CommitOptions<'a> {
+    *found = match zero {
         Some(zero) if options.shapes.is_empty() && zero.iter().any(|&z| z) => zero
             .iter()
             .map(|&z| if z { LaneShape::Zero } else { LaneShape::Dense })
@@ -291,15 +305,14 @@ fn commit_shaped(words: Vec<F64>, n: usize, zero: Option<&[bool]>, options: &Opt
         options.shapes
     };
     assert!(
-        shapes.is_empty() || shapes.len() == words.len() >> (n - LANE_FOLD),
+        shapes.is_empty() || shapes.len() == len >> (n - LANE_FOLD),
         "a shape a lane of the words"
     );
-    let options = CommitOptions {
+    CommitOptions {
         shapes,
         keep_codeword: options.keep_codeword,
         parts: options.parts,
-    };
-    crate::Committed::new(lean_pcs_prover::commit_leading_with(words, n, &options), n)
+    }
 }
 
 fn check_leading(words: &[F64], n: usize) {
@@ -341,6 +354,21 @@ pub fn commit_leading_with(words: Vec<F64>, n: usize, options: &Options<'_>) -> 
         .is_empty()
         .then(|| zero_lanes(&words, 1usize << (n - LANE_FOLD)));
     commit_shaped(words, n, zero.as_deref(), options)
+}
+
+/// [`commit_leading_with`] of words lent, which stay where they are (a file mapping, say), no codeword kept: the
+/// commitment's [`crate::Oracle`], which [`crate::Oracle::open`] opens with the same words lent back. The same
+/// commitment.
+pub fn commit_leading_lent(words: &[F64], n: usize, options: &Options<'_>) -> crate::Oracle {
+    check_leading(words, n);
+    assert!(!options.keep_codeword, "no codeword kept");
+    let zero = options
+        .shapes
+        .is_empty()
+        .then(|| zero_lanes(words, 1usize << (n - LANE_FOLD)));
+    let mut found = Vec::new();
+    let options = commit_options(words.len(), n, zero.as_deref(), options, &mut found);
+    crate::Oracle::new(lean_pcs_prover::commit_leading_lent(words, n, &options), n)
 }
 
 /// Commit to `f`, given by its `2^n` words (`MIN_VARIABLES <= n <= MAX_VARIABLES`): [`commit_leading`] of them but

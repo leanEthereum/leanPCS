@@ -44,6 +44,8 @@ fn prove(dir: &Path, log_width: u8, repeat: usize, tx: &mpsc::Sender<String>) ->
             log_width,
             fast: false,
             late_stripe: false,
+            // π2 at `2^24` positions (D8t): its big tables in files, which iOS does not count.
+            files: log_width == leanvm_rec::circuit::compile::LOG_WIDTH,
         },
     )
     .unwrap_or_else(|e| panic!("no trace at {}: {e}", dir.display()));

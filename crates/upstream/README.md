@@ -86,6 +86,11 @@ upstream is listed below.
   coset at a time, not four, when it keeps only the message (0.29 GiB less in `T`'s opening).
 - `lean_pcs_prover::open_claim_parts` (2026-12-22): an opening from a commitment's oracle and its words lent back
   (the membership index's words in a file mapping).
+- `lean_pcs_prover::commit_leading_lent` and `CommittedOracle::commitment` (2026-12-23): a commitment of words lent
+  (π2's `W`, `Q` and setup in file mappings, `docs/night/mem2a.md`), its oracle opened by `open_claim_parts`; the
+  same commitment (`commit_leading_at_rate` is it on owned words). `pcs::ntt::hold_one_coset` (re-exported by
+  `lean_pcs_prover`): a process-wide switch to iOS's one coset at a time in `encode_interleaved_with` (off by
+  default; the same codewords).
 - **The openings' sweeps skip what the lanes' shapes say is zero** (2026-12-22, `mobile/ios`: Apple's kernels have no
   shared zero page, so a read of an untouched zero page maps a fresh one, which iOS counts against an app's limit):
   `pcs`'s `ProverData` keeps the shapes its commit was told (`ProverData::shapes`); `project_claims` takes them, and

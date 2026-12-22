@@ -1,15 +1,16 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 # Runs on the phone, in a directory holding the recursion's pipeline (`BENCH=leanvm sh build.sh`, BIN, default
 # leanvm_base) and a trace's three files (bytecode.bin, columns.bin, meta.txt: bench.sh's trace, flat). Writes to out/:
-# the pipeline's output (o_N.txt), the memory every 2 s (mem.txt: MemAvailable, SwapFree, the process's VmRSS and
-# VmHWM), a summary (runs.txt, also printed), then out/done. CONFIGS: one run per word, each word an environment
-# assignment for the pipeline or `-` for none (default `-`: one run, low memory, 3 timed passes after an untimed one).
+# the pipeline's output (o_N.txt), the memory every 2 s (mem.txt: MemAvailable, SwapFree, the process's VmRSS,
+# VmHWM, RssAnon and RssFile), a summary (runs.txt, also printed), then out/done. CONFIGS: one run per word, each word
+# an environment assignment for the pipeline or `-` for none (default `-`: one run, low memory, 3 timed passes after
+# an untimed one).
 BIN=${BIN:-leanvm_base}
 CONFIGS=${CONFIGS:--}
 mkdir -p out trace
 for f in bytecode.bin columns.bin meta.txt; do [ -f $f ] && mv -f $f trace/; done
 echo "INFO model=$(getprop ro.product.model) board=$(getprop ro.board.platform) android=$(getprop ro.build.version.release) $(grep -E "MemTotal|MemAvailable|SwapTotal" /proc/meminfo | tr -s " " | tr "\n" " ")" | tee out/runs.txt
-(while true; do p=$(pidof $BIN | cut -d" " -f1); echo "$(date +%T) $(grep -E "MemAvailable|SwapFree" /proc/meminfo | tr -s " " | tr "\n" " ") $([ -n "$p" ] && grep -E "VmRSS|VmHWM" /proc/$p/status | tr -s " " | tr "\n" " ")"; sleep 2; done) > out/mem.txt 2>&1 &
+(while true; do p=$(pidof $BIN | cut -d" " -f1); echo "$(date +%T) $(grep -E "MemAvailable|SwapFree" /proc/meminfo | tr -s " " | tr "\n" " ") $([ -n "$p" ] && grep -E "VmRSS|VmHWM|RssAnon|RssFile" /proc/$p/status | tr -s " " | tr "\n" " ")"; sleep 2; done) > out/mem.txt 2>&1 &
 M=$!
 i=0
 for c in $CONFIGS; do i=$((i+1)); [ "$c" = - ] && c=

@@ -12,6 +12,7 @@ use std::mem::MaybeUninit;
 
 use fiat_shamir_prover::ProverState;
 use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
+pub use pcs::ntt::hold_one_coset;
 pub use pcs::{CommitOptions, LaneShape};
 use pcs::{Oracle, PointOpening, ProverData, StackClaim, TreeHash, commit_oracle, open_points, project_claims};
 use primitives::field::{F64, F192};
@@ -62,6 +63,13 @@ struct Head {
     ood_projection: Vec<F192>,
     /// The number of committed words.
     len: usize,
+}
+
+impl CommittedOracle {
+    /// Returns the public commitment. [Added here.]
+    pub fn commitment(&self) -> Commitment {
+        self.head.commitment
+    }
 }
 
 impl Committed {
@@ -180,6 +188,22 @@ pub fn commit_leading_at_rate(
     log_inv_rate: usize,
     options: &CommitOptions<'_>,
 ) -> Committed {
+    let oracle = commit_words(&words, n, log_inv_rate, options);
+    Committed { oracle, words }
+}
+
+/// [`commit_leading_with`] of words lent (wherever they live: a file mapping, say), keeping none: the commitment's
+/// oracle, which [`open_claim_parts`] opens with the same words lent back. The same commitment. [Added here.]
+///
+/// # Panics
+///
+/// As [`commit_leading_with`].
+pub fn commit_leading_lent(words: &[F64], n: usize, options: &CommitOptions<'_>) -> CommittedOracle {
+    commit_words(words, n, LOG_INV_RATE, options)
+}
+
+/// The commitment of [`commit_leading_at_rate`], its words read in place.
+fn commit_words(words: &[F64], n: usize, log_inv_rate: usize, options: &CommitOptions<'_>) -> CommittedOracle {
     let _span = tracing::info_span!("Commit").entered();
     let config = config(n, log_inv_rate).expect("a supported number of words");
     let lane = 1usize << (n - INITIAL_FOLDING_FACTOR);
@@ -191,13 +215,13 @@ pub fn commit_leading_at_rate(
         options.shapes.is_empty() || options.shapes.len() == words.len() / lane,
         "a shape for each lane"
     );
-    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(&words, n, log_inv_rate, options);
+    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(words, n, log_inv_rate, options);
     let root = Digest(oracle.root());
     let ood_point: Vec<F192> = ood_point(n as u8, &root).into_iter().map(F192::from).collect();
     // One sweep of the words projects the out-of-domain point onto the lanes, which gives its value.
     let ood_projection = tracing::info_span!("OOD").in_scope(|| {
         let claim = point_claim(&ood_point, F192::ZERO);
-        project_claims(&words, oracle.shapes(), &config, &[claim])
+        project_claims(words, oracle.shapes(), &config, &[claim])
             .pop()
             .expect("one projection")
     });
@@ -212,10 +236,7 @@ pub fn commit_leading_at_rate(
         ood_projection,
         len: words.len(),
     };
-    Committed {
-        oracle: CommittedOracle { head, prover: oracle },
-        words,
-    }
+    CommittedOracle { head, prover: oracle }
 }
 
 /// The claim of the value `value` at the point `low_point` of the stack.

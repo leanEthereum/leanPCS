@@ -242,7 +242,9 @@ fn small_d16v() {
 }
 
 /// `Memory::Low` (`Q`'s codeword encoded again, `σ` and `κ` on the extension coset made again, no stack kept) proves
-/// what `Memory::Fast` proves, byte for byte, twice in a row (the second `Fast` proof on the stack the first kept).
+/// what `Memory::Fast` proves, byte for byte, twice in a row (the second `Fast` proof on the stack the first kept); so
+/// does `Memory::Low` with its tables in files (`Setup::map_files`; the second proof in the files the first handed
+/// back), the witness taken (`prove_owned`).
 #[test]
 fn low_memory_proves_the_same() {
     let f = built(&synth::small_d16v(11));
@@ -251,6 +253,11 @@ fn low_memory_proves_the_same() {
         low.root() == f.setup.root() && low.ood() == f.setup.ood(),
         "the same setup commitment"
     );
+    let mut files = Setup::with_memory(&f.circuit, prover::Memory::Low);
+    files
+        .map_files(&std::env::temp_dir())
+        .expect("files in the temporary directory");
+    assert!(f.circuit.kappa.iter().any(|&k| k != F64::ZERO), "κ read on D");
     let run = |setup: &Setup| {
         let proved = prove(
             &f.circuit,
@@ -269,6 +276,21 @@ fn low_memory_proves_the_same() {
     for _ in 0..2 {
         assert!(run(&low) == fast, "Memory::Low's proof is Memory::Fast's");
         assert!(run(&f.setup) == fast, "Memory::Fast's proof on its kept stack");
+        let proved = prover::prove_owned(
+            &f.circuit,
+            &f.spec,
+            &files,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            &f.values,
+            f.witness.clone(),
+        );
+        let stream = proved.stream.clone();
+        let (_, roots, openings) = open(proved, &files);
+        assert!(
+            (stream, roots, format!("{:?}", openings.proofs)) == fast,
+            "Memory::Low's proof with its tables in files is Memory::Fast's"
+        );
     }
 }
 

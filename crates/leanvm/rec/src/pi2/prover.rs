@@ -31,7 +31,8 @@ use leanvm_statement::transcript::{
     Checks, KeccakWriter, PAYLOAD_BYTES, ROOT_BYTES, payload_words, root_halves, statement_words,
 };
 use pcs_claim::lean_pcs::Root as Hash;
-use pcs_claim::lean_pcs::{Committed, PcsClaim};
+use pcs_claim::lean_pcs::{Committed, LaneShape, PcsClaim};
+use pcs_claim::{FileWords, Oracle, SharedWords, Words};
 use primitives::field::{F64, F192};
 use quotient::domain::{beta, chain, point};
 use quotient::ntt::{self, ESplat, Ex8, Kx8, Kx8U, MixedSum};
@@ -67,7 +68,11 @@ const SUBCOSETS: usize = 2;
 /// The parts `Memory::Low` encodes each coset of `Q`'s codeword in (`lean_pcs_prover`'s `CommitOptions::parts`).
 const QUOTIENT_PARTS: usize = 2;
 
-const _: () = assert!(QUOTIENT_PARTS.is_power_of_two() && SUBCOSETS.is_power_of_two());
+/// The parts with [`Setup::map_files`]: the encode's buffer a quarter of a coset (0.34 GB at `2^24` positions).
+const FILES_QUOTIENT_PARTS: usize = 4;
+
+const _: () =
+    assert!(QUOTIENT_PARTS.is_power_of_two() && FILES_QUOTIENT_PARTS.is_power_of_two() && SUBCOSETS.is_power_of_two());
 
 /// `Q`'s commitment, its words moved in: with `Memory::Fast` its codeword kept for the opening, with `Memory::Low`
 /// none, each coset encoded in [`QUOTIENT_PARTS`] parts.
@@ -95,19 +100,25 @@ pub enum Memory {
 /// (`docs/night/rgas2.md`: `κ` is not committed; the verifier sums it, and D8t's circuits have none).
 pub struct Setup {
     /// `σ`'s values on `V_m`, the points `ω_(σ(i))`.
-    pub sigma_on_v: Vec<F64>,
-    pub sigma_on_d: Vec<F64>,
+    pub sigma_on_v: Words,
+    /// `σ` on `D` (`Memory::Fast`, or [`Setup::map_files`]), else empty.
+    pub sigma_on_d: Words,
     /// `κ` on `D` (`Memory::Fast`), or its novel coefficients (`Memory::Low`); empty if `κ` is zero.
     pub kappa_on_d: Vec<F64>,
     kappa_novel: Vec<F64>,
-    /// The stack's commitment, which holds its words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
-    pub committed: Committed,
+    /// The stack's commitment and its words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
+    oracle: Oracle,
+    words: Words,
     /// `Q`'s stack, which a proof's openings hand back once done with it, for the next proof to build its own `Q` in:
     /// every word of it is written again (`11 N` words held, 1.5 GB at `2^24`
     /// positions, kept between proofs).
     spare: Mutex<Vec<F64>>,
     /// What the proofs keep.
     pub memory: Memory,
+    /// The directory of the files a proof's big tables are mapped from ([`Setup::map_files`]), if any.
+    files: Option<std::path::PathBuf>,
+    /// Those mappings, handed back by a proof for the next (their pages written again, not mapped again).
+    spare_files: Mutex<Vec<SharedWords>>,
 }
 
 impl Setup {
@@ -137,7 +148,7 @@ impl Setup {
         debug_assert_eq!(words.len(), n);
         // Its tree alone kept, not its codeword (537 MB at `2^24` positions, for the prover's whole life): every proof's
         // opening encodes the rows its first queries open again (about 10 ms on AVX2).
-        let committed = pcs_claim::lean_pcs::commit_leading(words, stack_vars(m)[2], false);
+        let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, stack_vars(m)[2], false).into_parts();
         let offset = extension_offset(m);
         // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words
         // (`κ`'s from its coefficients, kept).
@@ -150,13 +161,66 @@ impl Setup {
             }
         };
         Self {
-            sigma_on_v,
-            sigma_on_d: on_d(&sigma),
+            sigma_on_v: Words::Heap(sigma_on_v),
+            sigma_on_d: Words::Heap(on_d(&sigma)),
             kappa_on_d: on_d(&kappa),
             kappa_novel: if fast { Vec::new() } else { kappa },
-            committed,
+            oracle,
+            words: Words::Heap(words),
             spare: Mutex::new(Vec::new()),
             memory,
+            files: None,
+            spare_files: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// For `Memory::Low`: `σ`'s values on `V_m` and the stack's words moved to read-only mappings of files in `dir`,
+    /// `σ` on `D` made once into a shared mapping of one (rather than each proof), and each proof's `W`, `h` and `Q`
+    /// in shared mappings of files there ([`pcs_claim::FileWords`], [`pcs_claim::SharedWords`]): file pages, which
+    /// iOS does not count in an app's footprint and Android can write back and drop under pressure (π2 at `2^24`
+    /// positions on 4 GB phones). The same proofs.
+    ///
+    /// # Errors
+    ///
+    /// If a file cannot be made, written or mapped; the tables not moved stay where they are.
+    pub fn map_files(&mut self, dir: &std::path::Path) -> std::io::Result<()> {
+        assert_eq!(self.memory, Memory::Low, "the low-memory provers' files");
+        let n = self.sigma_on_v.len();
+        let m = n.trailing_zeros() as usize;
+        if self.sigma_on_d.is_empty() {
+            let novel = b_coefficients(&self.words[..n]);
+            let mut on_d = SharedWords::new(2 * n, dir)?;
+            on_extension_into(&novel, m, extension_offset(m), &mut on_d);
+            self.sigma_on_d = Words::Shared(on_d);
+        }
+        for table in [&mut self.sigma_on_v, &mut self.words] {
+            if let Words::Heap(words) = table {
+                *table = Words::File(FileWords::new(words, dir)?);
+            }
+        }
+        self.files = Some(dir.to_owned());
+        Ok(())
+    }
+
+    /// `len` words in a file mapping ([`Setup::map_files`]): a spare one of that length (its words those of the proof
+    /// before: every one the proof reads it writes first, and the words of `Q`'s `G` slots are never written), or a
+    /// new one, zero.
+    fn shared_words(&self, len: usize) -> SharedWords {
+        let dir = self.files.as_deref().expect("a directory for the files");
+        let mut spare = self.spare_files.lock().expect("no panic held the spare files");
+        if let Some(k) = spare.iter().position(|w| w.len() == len) {
+            return spare.swap_remove(k);
+        }
+        drop(spare);
+        SharedWords::new(len, dir).unwrap_or_else(|e| panic!("π2's tables in a file in {}: {e}", dir.display()))
+    }
+
+    /// `words`, if in a file mapping, kept for the next proof's [`Setup::shared_words`].
+    fn keep_words(&self, words: Words) {
+        if let Words::Shared(words) = words
+            && let Ok(mut spare) = self.spare_files.lock()
+        {
+            spare.push(words);
         }
     }
 
@@ -172,17 +236,65 @@ impl Setup {
     }
 
     pub fn root(&self) -> Hash {
-        self.committed.root
+        self.oracle.root
     }
 
     /// The setup commitment's out-of-domain answer.
     pub fn ood(&self) -> F192 {
-        self.committed.ood
+        self.oracle.ood
     }
 
     /// The stack's words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
     pub fn words(&self) -> &[F64] {
-        self.committed.words()
+        &self.words
+    }
+
+    /// The opening of `claim` on the setup commitment, which stays for the next proofs.
+    pub fn open(&self, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
+        self.oracle.open(&self.words, claim)
+    }
+}
+
+/// A proof's committed stack: a commitment holding its words, or one whose words are in a file mapping
+/// ([`Setup::map_files`]).
+pub enum Stack {
+    Heap(Committed),
+    Lent(Oracle, Words),
+}
+
+impl Stack {
+    pub fn words(&self) -> &[F64] {
+        match self {
+            Self::Heap(committed) => committed.words(),
+            Self::Lent(_, words) => words,
+        }
+    }
+
+    pub fn root(&self) -> Hash {
+        match self {
+            Self::Heap(committed) => committed.root,
+            Self::Lent(oracle, _) => oracle.root,
+        }
+    }
+
+    pub fn ood(&self) -> F192 {
+        match self {
+            Self::Heap(committed) => committed.ood,
+            Self::Lent(oracle, _) => oracle.ood,
+        }
+    }
+
+    /// Its one opening, of `claim`: what it holds freed as the opening is done with it, its file mapping kept for
+    /// `setup`'s next proof.
+    fn open_once(self, claim: &PcsClaim, setup: &Setup) -> pcs_claim::lean_pcs::Proof {
+        match self {
+            Self::Heap(committed) => pcs_claim::lean_pcs::open_owned(committed, claim),
+            Self::Lent(oracle, words) => {
+                let proof = oracle.open(&words, claim);
+                setup.keep_words(words);
+                proof
+            }
+        }
     }
 }
 
@@ -232,8 +344,8 @@ pub fn public_scalars(public_input: &[u8; 32], values: &[PublicValue]) -> Vec<F1
 pub struct Proved {
     pub stream: Vec<u8>,
     pub roots: [Hash; 2],
-    pub witness: Committed,
-    pub quotient: Committed,
+    pub witness: Stack,
+    pub quotient: Stack,
     /// The verifier's reduction of the stream: its claims.
     pub reduced: Reduced<E>,
     /// Seconds per step.
@@ -715,17 +827,19 @@ fn quotient_on_extension(
     // One coset `offset + ω_(c N) + V_m = ω_((2 + c) N) + V_m` of `D` at a time: `w`'s and `h`'s values there (one
     // transform of `N` each, from their coefficients, the four in the same dispatches, into buffers the cosets share),
     // then the numerators on it.
-    // With `Memory::Low`, `σ`'s and `κ`'s values on each coset too, from their coefficients: the setup's words are
-    // `σ`'s `B` coefficients, whose subset sums are its novel ones; `κ`'s are kept (none in D8t's circuits).
-    let sk_again = setup.memory == Memory::Low;
+    // With `Memory::Low`, `σ`'s and `κ`'s values on each coset too, from their coefficients (`σ`'s kept on `D` in a
+    // file with `Setup::map_files`): the setup's words are `σ`'s `B` coefficients, whose subset sums are its novel
+    // ones; `κ`'s are kept (none in D8t's circuits).
+    let sigma_again = sd.is_empty();
+    let kappa_again = !setup.kappa_novel.is_empty();
     let sk_clock = Instant::now();
-    let kappa_zero = setup.kappa_on_d.is_empty() && setup.kappa_novel.is_empty();
-    let sk_novel: Vec<Vec<F64>> = if sk_again {
+    let kappa_zero = setup.kappa_on_d.is_empty() && !kappa_again;
+    let sk_novel: Vec<Vec<F64>> = if sigma_again {
         ntt::subset_sums_of_cols(&[&setup.words()[..n]])
     } else {
         Vec::new()
     };
-    if profile && sk_again {
+    if profile && sigma_again {
         eprintln!(
             "    q: {:7.3} s  σ, κ: coefficients from the setup's words",
             sk_clock.elapsed().as_secs_f64()
@@ -733,14 +847,14 @@ fn quotient_on_extension(
     }
     let mut polys: Vec<&[F64]> = vec![w_novel, h_novel[0], h_novel[1], h_novel[2]];
     polys.extend(sk_novel.iter().map(|c| &c[..]));
-    if sk_again && !kappa_zero {
+    if kappa_again {
         polys.push(&setup.kappa_novel);
     }
     let mut on_coset: Vec<Vec<F64>> = vec![];
     let (mut transforms, mut numerator) = (0.0, 0.0);
     // With `Memory::Low`, each coset in `parts` sub-cosets of `V_{m - log parts}`, the columns' values on one at a time
     // ([`SUBCOSETS`]).
-    let parts: usize = if sk_again { SUBCOSETS } else { 1 };
+    let parts: usize = if setup.memory == Memory::Low { SUBCOSETS } else { 1 };
     assert!(parts.is_power_of_two(), "sub-cosets a power of two");
     // A sub-coset holds whole chunks (small circuits: one sub-coset a coset).
     let parts = parts.min(n / run).max(1);
@@ -763,17 +877,17 @@ fn quotient_on_extension(
             unreachable!("four columns")
         };
         // `σ` and `κ` on the coset, by the index in it (the setup's words are `σ`'s alone).
-        let (sd, kd): (&[F64], &[F64]) = if sk_again {
-            (&on_coset[4], if kappa_zero { &[] } else { &on_coset[5] })
+        let sd: &[F64] = if sigma_again {
+            &on_coset[4]
         } else {
-            (
-                &sd[sub * per..(sub + 1) * per],
-                if kappa_zero {
-                    &[]
-                } else {
-                    &kd[sub * per..(sub + 1) * per]
-                },
-            )
+            &sd[sub * per..(sub + 1) * per]
+        };
+        let kd: &[F64] = if kappa_zero {
+            &[]
+        } else if kappa_again {
+            &on_coset[4 + sigma_again as usize]
+        } else {
+            &kd[sub * per..(sub + 1) * per]
         };
         let hd = [h0d, h1d, h2d];
         transforms += clock.elapsed().as_secs_f64();
@@ -903,6 +1017,7 @@ fn quotient_on_extension(
 fn h_on_v(
     circuit: &Circuit,
     sigma_on_v: &[F64],
+    kappa: Option<&[F64]>,
     w: &[F64],
     alpha: F192,
     gammas: &[F192],
@@ -966,7 +1081,9 @@ fn h_on_v(
             for c in 0..width {
                 let x = lane_x + Kx8::splat(x_tile + cell_x[c]);
                 let sigma = Kx8::new(std::array::from_fn(|l| sigma_on_v[at(l, c)]));
-                let kappa = Kx8::new(std::array::from_fn(|l| circuit.kappa[at(l, c)]));
+                let kappa = kappa.map_or(Kx8::splat(F64::ZERO), |k| {
+                    Kx8::new(std::array::from_fn(|l| k[at(l, c)]))
+                });
                 let own = cells[c];
                 den.push(alpha2 + alpha8.mul_k(x + sigma) + Ex8::from_k(x * sigma));
                 let (pair, whole) = column(row0, c);
@@ -1041,6 +1158,15 @@ fn on_extension(novel: &[F64], m: usize, offset: F64) -> Vec<F64> {
     out
 }
 
+/// [`on_extension`] into `out` (`2^(m+1)` words).
+fn on_extension_into(novel: &[F64], m: usize, offset: F64, out: &mut [F64]) {
+    let n = novel.len();
+    assert!(n == 1 << m && out.len() == 2 * n);
+    for (c, half) in out.chunks_mut(n).enumerate() {
+        ntt::values_from(novel, half, offset + point(c << m));
+    }
+}
+
 /// Prove that `w` satisfies `circuit` with the public data `values`, under the proof frame's resolved claim `claim`
 /// (`verifier::resolved_claim`: the seed hashes it; its message, π1's public input, is the statement): the stream, the
 /// committed tables and the claims. Panics if `w` does not (the public side's sum differs).
@@ -1069,7 +1195,21 @@ pub fn prove_with(
     w: &[F64],
     check: bool,
 ) -> Proved {
-    prove_inner(circuit, spec, setup, iv, claim, values, w, check, Cheat::None)
+    prove_inner(circuit, spec, setup, iv, claim, values, w.into(), check, Cheat::None)
+}
+
+/// [`prove`], the witness taken: freed once read (after `h`, before the quotient), 134 MB less at the proof's peak at
+/// `2^24` positions.
+pub fn prove_owned(
+    circuit: &Circuit,
+    spec: &Spec,
+    setup: &Setup,
+    iv: &[u8; 32],
+    claim: &[u8],
+    values: &[PublicValue],
+    w: Vec<F64>,
+) -> Proved {
+    prove_inner(circuit, spec, setup, iv, claim, values, w.into(), true, Cheat::None)
 }
 
 /// The tests' cheats: public with the `test-support` feature alone, so that the production API has no cheating
@@ -1124,7 +1264,7 @@ pub fn prove_cheating(
     check: bool,
     cheat: Cheat,
 ) -> Proved {
-    prove_inner(circuit, spec, setup, iv, claim, values, w, check, cheat)
+    prove_inner(circuit, spec, setup, iv, claim, values, w.into(), check, cheat)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1135,7 +1275,7 @@ fn prove_inner(
     iv: &[u8; 32],
     claim: &[u8],
     values: &[PublicValue],
-    w: &[F64],
+    w: std::borrow::Cow<'_, [F64]>,
     check: bool,
     cheat: Cheat,
 ) -> Proved {
@@ -1167,16 +1307,27 @@ fn prove_inner(
     }
     let public = public_scalars(public_input, values);
 
+    // With `Setup::map_files`, `W`, `h` and `Q` in files there (the honest prover's alone).
+    let files = setup.files.as_deref().filter(|_| cheat == Cheat::None);
+
     // W: the B coefficients of w.
-    let w_novel = ntt::coefficients_cols_of(&[w], F64::ZERO).pop().expect("one column");
-    let w_b = b_coefficients(&w_novel);
+    let w_novel = ntt::coefficients_cols_of(&[&w], F64::ZERO).pop().expect("one column");
     // Its tree alone kept, not its codeword (twice the stack, 268 MB at `2^24` positions, which would stay live until
     // the openings): its opening encodes the rows its first queries open again. The stack is `w_b` itself, its leading
     // lanes.
-    let witness_committed = pcs_claim::lean_pcs::commit_leading(w_b, wv, false);
+    let witness_committed = match files {
+        None => Stack::Heap(pcs_claim::lean_pcs::commit_leading(b_coefficients(&w_novel), wv, false)),
+        Some(_) => {
+            let mut w_b = setup.shared_words(n);
+            ntt::subset_sums_many(&mut [(&w_novel[..], &mut w_b[..])]);
+            let options = pcs_claim::lean_pcs::Options::keeping(false);
+            let oracle = pcs_claim::lean_pcs::commit_leading_lent(&w_b, wv, &options);
+            Stack::Lent(oracle, Words::Shared(w_b))
+        }
+    };
     let w_b = witness_committed.words();
-    writer.send_root(&witness_committed.root);
-    writer.send(E::from(witness_committed.ood));
+    writer.send_root(&witness_committed.root());
+    writer.send(E::from(witness_committed.ood()));
     let [alpha, gamma] = [(); 2].map(|_| F192::from(writer.sample()));
     lap("W: transform, commit", &mut timings);
 
@@ -1197,17 +1348,29 @@ fn prove_inner(
     } else {
         QUOTIENT_WORDS
     };
-    let mut stack: Vec<F64> = setup.stack(held * n);
-    pcs_claim::zero_words(&mut stack[QUOTIENT_WORDS * n..]);
-    let mut h2_buffer: Vec<F64> = if held == QUOTIENT_WORDS {
-        ntt::zeros(n)
-    } else {
-        Vec::new()
+    // With files, `h`'s three limbs in a file of their own, and `Q`'s held words in another, whose `G` slots are never
+    // written (holes of the file, told zero to the commitment).
+    let (mut stack, mut h2_buffer, mut files_q): (Vec<F64>, Vec<F64>, Option<[SharedWords; 2]>) = match files {
+        Some(_) => (
+            Vec::new(),
+            Vec::new(),
+            Some([setup.shared_words(QUOTIENT_WORDS * n), setup.shared_words(3 * n)]),
+        ),
+        None => {
+            let mut stack: Vec<F64> = setup.stack(held * n);
+            pcs_claim::zero_words(&mut stack[QUOTIENT_WORDS * n..]);
+            let h2_buffer = if held == QUOTIENT_WORDS {
+                ntt::zeros(n)
+            } else {
+                Vec::new()
+            };
+            (stack, h2_buffer, None)
+        }
     };
     let run = n.min(1 << 12);
     let public_side_value = public_side(spec, &public, alpha, &gammas);
     if check {
-        let broken = broken_holes(circuit, w, &public, &gammas);
+        let broken = broken_holes(circuit, &w, &public, &gammas);
         assert!(
             broken.is_empty(),
             "a port does not hold at the holes {broken:?}: the witness does not satisfy the circuit"
@@ -1216,29 +1379,45 @@ fn prove_inner(
     {
         // Slots `4 l` (`H`), `4 l + 1, 4 l + 2` (`q`), `4 l + 3` (`G`, holding `h` meanwhile: limb 2's in its own buffer
         // unless the whole stack is held) for each limb; `12 … 15` (limb code 3) zero.
+        let (stack, h_file): (&mut [F64], Option<&mut [F64]>) = match &mut files_q {
+            Some([q, h]) => (&mut q[..], Some(&mut h[..])),
+            None => (&mut stack[..], None),
+        };
         let (limb0, rest) = stack.split_at_mut(4 * n);
         let (hh0, limb0) = limb0.split_at_mut(n);
-        let (q0, h0) = limb0.split_at_mut(2 * n);
+        let (q0, g0) = limb0.split_at_mut(2 * n);
         let (limb1, rest) = rest.split_at_mut(4 * n);
         let (hh1, limb1) = limb1.split_at_mut(n);
-        let (q1, h1) = limb1.split_at_mut(2 * n);
+        let (q1, g1) = limb1.split_at_mut(2 * n);
         let (limb2, rest) = rest.split_at_mut(3 * n);
         let (hh2, q2) = limb2.split_at_mut(n);
-        let (h2, k_words): (&mut [F64], &mut [F64]) = if held == QUOTIENT_WORDS {
-            (&mut h2_buffer[..], &mut [])
-        } else {
-            rest.split_at_mut(n)
+        let (h0, h1, h2, k_words): (&mut [F64], &mut [F64], &mut [F64], &mut [F64]) = match h_file {
+            Some(h) => {
+                let (h0, h) = h.split_at_mut(n);
+                let (h1, h2) = h.split_at_mut(n);
+                (h0, h1, h2, &mut [])
+            }
+            None if held == QUOTIENT_WORDS => (g0, g1, &mut h2_buffer[..], &mut []),
+            None => {
+                let (h2, k_words) = rest.split_at_mut(n);
+                (g0, g1, h2, k_words)
+            }
         };
         debug_assert_eq!((h_slot(1), q_slot(1), EMPTY_SLOTS), (4, 5, [3, 7, 11, 12, 13, 14, 15]));
+        // `κ` read only if nonzero (none in D8t's circuits).
+        let kappa_zero = setup.kappa_on_d.is_empty() && setup.kappa_novel.is_empty();
         h_on_v(
             circuit,
             &setup.sigma_on_v,
-            w,
+            (!kappa_zero).then_some(&circuit.kappa[..]),
+            &w,
             alpha,
             &gammas,
             run,
             [&mut *h0, &mut *h1, &mut *h2],
         );
+        // Not read again (freed here if taken).
+        drop(w);
         // The three columns' transforms in the same dispatches.
         ntt::coefficients_cols(&mut [&mut *h0, &mut *h1, &mut *h2], F64::ZERO);
         // `Σ_V h` is `h`'s top novel coefficient (`Σ_V X_(N-1) = 1`): `H = x h'` fits its slot, and the claim on `Q`
@@ -1263,8 +1442,11 @@ fn prove_inner(
         // for a witness), then `G`'s slots, which held `h`, zeroed.
         for (h, hh) in [(&mut *h0, &mut *hh0), (&mut *h1, &mut *hh1), (&mut *h2, &mut *hh2)] {
             quotient::poly::mul_x(h, hh);
-            // Zero, its pages returned to the system until the next proof's `h` (0.4 GB less resident at `2^24`).
-            pcs_claim::zero_words(h);
+            // Zero, its pages returned to the system until the next proof's `h` (0.4 GB less resident at `2^24`); with
+            // files, `h`'s file is dropped below.
+            if files.is_none() {
+                pcs_claim::zero_words(h);
+            }
         }
         match cheat {
             Cheat::None | Cheat::ShiftSigma(_) => {}
@@ -1292,9 +1474,35 @@ fn prove_inner(
 
     // With `Memory::Fast`, kept with its codeword (its nonzero lanes twice) until its opening, which reads the rows its
     // first queries open from it rather than encode them again.
-    let quotient_committed = commit_quotient(stack, qv, setup.memory);
-    writer.send_root(&quotient_committed.root);
-    writer.send(E::from(quotient_committed.ood));
+    let quotient_committed = match files_q {
+        None => Stack::Heap(commit_quotient(stack, qv, setup.memory)),
+        Some([q, h]) => {
+            setup.keep_words(Words::Shared(h));
+            // The lanes inside `G`'s slots (3 and 7) zero.
+            let lane = 1usize << (qv - pcs_claim::LANE_FOLD);
+            let shapes: Vec<LaneShape> = (0..q.len() / lane)
+                .map(|l| {
+                    let slots = (l * lane / n)..((l + 1) * lane).div_ceil(n);
+                    if slots.clone().all(|s| s == 3 || s == 7) {
+                        LaneShape::Zero
+                    } else {
+                        LaneShape::Dense
+                    }
+                })
+                .collect();
+            let options = pcs_claim::lean_pcs::Options {
+                shapes: &shapes,
+                keep_codeword: false,
+                parts: FILES_QUOTIENT_PARTS,
+            };
+            Stack::Lent(
+                pcs_claim::lean_pcs::commit_leading_lent(&q, qv, &options),
+                Words::Shared(q),
+            )
+        }
+    };
+    writer.send_root(&quotient_committed.root());
+    writer.send(E::from(quotient_committed.ood()));
     let t = F192::from(writer.sample());
     lap("Q: table, commit", &mut timings);
 
@@ -1335,7 +1543,7 @@ fn prove_inner(
         .expect("the verifier accepts its own stream");
     Proved {
         stream,
-        roots: [witness_committed.root, quotient_committed.root],
+        roots: [witness_committed.root(), quotient_committed.root()],
         witness: witness_committed,
         quotient: quotient_committed,
         reduced,
@@ -1398,21 +1606,24 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
     let [cw, cs, cq] = claims(m, &reduced, &roots, &setup.root(), setup.ood());
     let mut witness = Some(witness);
     let pw = timed("W", &mut || {
-        pcs_claim::lean_pcs::open_owned(witness.take().expect("W opened once"), &cw)
+        witness.take().expect("W opened once").open_once(&cw, setup)
     });
-    let ps = timed("setup", &mut || pcs_claim::lean_pcs::open(&setup.committed, &cs));
-    let pq = if setup.memory == Memory::Fast {
-        let pq = timed("Q", &mut || pcs_claim::lean_pcs::open(&quotient, &cq));
-        // Q's stack back to the setup's spare, for the next proof's.
-        if let Ok(mut spare) = setup.spare.lock() {
-            *spare = quotient.into_words();
+    let ps = timed("setup", &mut || setup.open(&cs));
+    let pq = match quotient {
+        Stack::Heap(quotient) if setup.memory == Memory::Fast => {
+            let pq = timed("Q", &mut || pcs_claim::lean_pcs::open(&quotient, &cq));
+            // Q's stack back to the setup's spare, for the next proof's.
+            if let Ok(mut spare) = setup.spare.lock() {
+                *spare = quotient.into_words();
+            }
+            pq
         }
-        pq
-    } else {
-        let mut quotient = Some(quotient);
-        timed("Q", &mut || {
-            pcs_claim::lean_pcs::open_owned(quotient.take().expect("Q opened once"), &cq)
-        })
+        quotient => {
+            let mut quotient = Some(quotient);
+            timed("Q", &mut || {
+                quotient.take().expect("Q opened once").open_once(&cq, setup)
+            })
+        }
     };
     let proofs = [pw, ps, pq];
     (reduced, roots, Openings { proofs })

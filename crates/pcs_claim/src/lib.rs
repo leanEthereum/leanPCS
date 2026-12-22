@@ -117,6 +117,16 @@ pub struct Oracle {
 }
 
 impl Oracle {
+    fn new(inner: lean_pcs_prover::CommittedOracle, n: usize) -> Self {
+        let commitment = inner.commitment();
+        Self {
+            n,
+            root: commitment.root.0,
+            ood: commitment.ood.into(),
+            inner,
+        }
+    }
+
     /// The commitment, its words given back: `words` must be the committed words (`lean_pcs_prover::Committed::
     /// from_parts`: other words of the same length fail a debug assertion and give openings that do not verify).
     ///
@@ -394,6 +404,109 @@ impl Drop for FileWords {
     fn drop(&mut self) {
         // SAFETY: the mapping `new` made, unmapped once.
         unsafe { libc::munmap(self.ptr as *mut libc::c_void, self.len * size_of::<F64>()) };
+    }
+}
+
+/// Words in a shared, writable mapping of a file of their own, unlinked once mapped, zero until written: for the big
+/// tables a proof writes once and then reads (π2's `Q` in the low-memory pipeline on phones). Their pages are the
+/// file's: iOS does not count them in the app's memory footprint, and Linux and Android can write them back and drop
+/// them under pressure. The pages never written stay holes of the file.
+pub struct SharedWords {
+    ptr: *mut F64,
+    len: usize,
+}
+
+// SAFETY: the mapping is the struct's alone; `&self` reads it, `&mut self` writes it.
+unsafe impl Send for SharedWords {}
+// SAFETY: as above.
+unsafe impl Sync for SharedWords {}
+
+impl SharedWords {
+    /// `len` zero words in a new file in `dir`.
+    ///
+    /// # Errors
+    ///
+    /// If the file cannot be made, sized or mapped.
+    pub fn new(len: usize, dir: &std::path::Path) -> std::io::Result<Self> {
+        use std::os::fd::AsRawFd as _;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        assert!(len > 0, "at least one word");
+        let path = dir.join(format!(
+            "shared-words-{}-{}.bin",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        let bytes = len * size_of::<F64>();
+        let mapped = file.set_len(bytes as u64).and_then(|()| {
+            // SAFETY: a shared mapping of the whole file, which `set_len` sized.
+            let p = unsafe {
+                libc::mmap(
+                    std::ptr::null_mut(),
+                    bytes,
+                    libc::PROT_READ | libc::PROT_WRITE,
+                    libc::MAP_SHARED,
+                    file.as_raw_fd(),
+                    0,
+                )
+            };
+            if p == libc::MAP_FAILED {
+                Err(std::io::Error::last_os_error())
+            } else {
+                Ok(p)
+            }
+        });
+        // The mapping keeps the file's pages: the name and the descriptor go.
+        let _ = std::fs::remove_file(&path);
+        let ptr = mapped?;
+        Ok(Self { ptr: ptr.cast(), len })
+    }
+}
+
+impl std::ops::Deref for SharedWords {
+    type Target = [F64];
+
+    fn deref(&self) -> &[F64] {
+        // SAFETY: `len` words mapped readable at `ptr` while `self` lives.
+        unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+    }
+}
+
+impl std::ops::DerefMut for SharedWords {
+    fn deref_mut(&mut self) -> &mut [F64] {
+        // SAFETY: `len` words mapped writable at `ptr` while `self` lives, borrowed mutably.
+        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.len) }
+    }
+}
+
+impl Drop for SharedWords {
+    fn drop(&mut self) {
+        // SAFETY: the mapping `new` made, unmapped once; the file, unlinked, goes with it.
+        unsafe { libc::munmap(self.ptr.cast(), self.len * size_of::<F64>()) };
+    }
+}
+
+/// A table's words: on the heap, or in a file mapping ([`FileWords`], read-only; [`SharedWords`]).
+pub enum Words {
+    Heap(Vec<F64>),
+    File(FileWords),
+    Shared(SharedWords),
+}
+
+impl std::ops::Deref for Words {
+    type Target = [F64];
+
+    fn deref(&self) -> &[F64] {
+        match self {
+            Self::Heap(words) => words,
+            Self::File(words) => words,
+            Self::Shared(words) => words,
+        }
     }
 }
 

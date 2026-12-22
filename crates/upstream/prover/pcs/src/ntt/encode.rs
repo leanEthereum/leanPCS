@@ -11,6 +11,16 @@ use super::source::{Lanes, Source};
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
 
+/// [`hold_one_coset`]'s setting. [Added here.]
+static ONE_COSET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// From now on (process-wide), an encode keeping only its message holds one coset at a time, as on iOS, rather than
+/// up to four: less memory in the openings' deeper commitments (0.3 GB in π2's `Q` opening at `2^24` positions), the
+/// gathered pass run once a coset. The same codewords. [Added here.]
+pub fn hold_one_coset(on: bool) {
+    ONE_COSET.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Receives a finished block of codeword rows, as `(first_row, rows)`.
 ///
 /// - It is called from pool tasks.
@@ -183,7 +193,8 @@ impl AdditiveNttF64 {
         // membership prover's level-1 commitment of `T`'s opening passed with four: 0.29 GiB less), when the opening
         // rebuilds the rows. [iOS's one added here.]
         let held = if by_halves {
-            ((1usize << log_inv_rate) >> 1).min(if cfg!(target_os = "ios") { 1 } else { 4 })
+            let one = cfg!(target_os = "ios") || ONE_COSET.load(std::sync::atomic::Ordering::Relaxed);
+            ((1usize << log_inv_rate) >> 1).min(if one { 1 } else { 4 })
         } else {
             1usize << log_inv_rate
         };

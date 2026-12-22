@@ -124,6 +124,14 @@ fn trace_to_recursion() {
         let purge = std::env::var_os("PIPELINE_PURGE").is_some();
         // With `PIPELINE_LATE_STRIPE`, Flock's lincheck stripe made from `z` after the zerocheck.
         let late_stripe = std::env::var_os("PIPELINE_LATE_STRIPE").is_some();
+        // With `PIPELINE_FILES` (low memory), π2's big tables in files in the temporary directory
+        // (`prover::Setup::map_files`); `PIPELINE_ANON` samples the anonymous resident memory's peak (which those leave
+        // out) either way.
+        let files = !fast && std::env::var_os("PIPELINE_FILES").is_some();
+        let anon = files || std::env::var_os("PIPELINE_ANON").is_some();
+        if anon {
+            memprof::sample_anon();
+        }
         if tracing {
             bench_harness::init_tracing();
         }
@@ -136,6 +144,7 @@ fn trace_to_recursion() {
                 log_width,
                 fast,
                 late_stripe,
+                files,
             },
         )
         .expect("a trace");
@@ -151,31 +160,47 @@ fn trace_to_recursion() {
         );
         let shape = pipeline.shape;
 
+        // The per-circuit setup's freed pages returned.
+        prover_alloc::release();
         memprof::report("the per-circuit setup");
         println!("RSS after the per-circuit setup {:.2} GB", memprof::rss() as f64 / 1e9);
+        if anon {
+            println!(
+                "anonymous resident after the per-circuit setup {:.2} GB (peak {:.2} GB), file pages {:.2} GB",
+                memprof::rss_anon() as f64 / 1e9,
+                memprof::take_anon_peak() as f64 / 1e9,
+                memprof::rss_file() as f64 / 1e9
+            );
+        }
         println!(
             "memory after the per-circuit setup: live {:.2} GB, peak {:.2} GB",
             memprof::live() as f64 / 1e9,
             memprof::take_peak() as f64 / 1e9
         );
-        let peaks: std::sync::Mutex<Vec<(&str, usize, usize, usize)>> = std::sync::Mutex::new(vec![]);
+        let peaks: std::sync::Mutex<Vec<(&str, usize, usize, usize, usize)>> = std::sync::Mutex::new(vec![]);
         let mark = |name: &'static str| {
             let peak = memprof::take_peak();
+            let anon_peak = if anon { memprof::take_anon_peak() } else { 0 };
             peaks
                 .lock()
                 .unwrap()
-                .push((name, peak, memprof::live(), memprof::rss()));
+                .push((name, peak, memprof::live(), memprof::rss(), anon_peak));
             memprof::report(name);
         };
         let mut phases: Vec<(&str, Vec<f64>)> = Vec::new();
         // The first pass's proofs.
         let mut first: Option<Proofs> = None;
+        // The anonymous resident peak of the warm passes, sampled.
+        let mut warm_anon = 0;
         for pass in 0..=repeat {
             std::thread::sleep(std::time::Duration::from_secs(cooldown));
             // With `PIPELINE_TRACING`, the last pass's trace tree alone.
             let _quiet = (tracing && pass != repeat).then(bench_harness::suppress_tracing);
             peaks.lock().unwrap().clear();
             memprof::take_peak();
+            if anon {
+                memprof::take_anon_peak();
+            }
             memprof::report("before the pass");
 
             // The witness kept for the first pass's check alone.
@@ -202,12 +227,17 @@ fn trace_to_recursion() {
                 }
             }
             if pass == 0 || pass == repeat {
-                for (name, peak, live, rss) in peaks.lock().unwrap().iter() {
+                for (name, peak, live, rss, anon_peak) in peaks.lock().unwrap().iter() {
                     println!(
-                        "memory, pass {pass}: live peak {:.2} GB up to {name}, live {:.2} GB after, RSS {:.2} GB",
+                        "memory, pass {pass}: live peak {:.2} GB up to {name}, live {:.2} GB after, RSS {:.2} GB{}",
                         *peak as f64 / 1e9,
                         *live as f64 / 1e9,
-                        *rss as f64 / 1e9
+                        *rss as f64 / 1e9,
+                        if anon {
+                            format!(", anonymous peak {:.2} GB", *anon_peak as f64 / 1e9)
+                        } else {
+                            String::new()
+                        }
                     );
                 }
                 let (arena_live, arena_touched) = memprof::arena_stats();
@@ -216,6 +246,10 @@ fn trace_to_recursion() {
                     memprof::rss() as f64 / 1e9,
                     memprof::live() as f64 / 1e9
                 );
+            }
+            if pass > 0 {
+                let pass_anon = peaks.lock().unwrap().iter().map(|p| p.4).max().unwrap_or(0);
+                warm_anon = warm_anon.max(pass_anon);
             }
             let l = out.laps;
             let laps: Vec<(&str, f64)> = vec![
@@ -304,6 +338,13 @@ fn trace_to_recursion() {
             }
         }
         println!("peak RSS {:.2} GB (the warm passes)", memprof::hwm() as f64 / 1e9);
+        if anon {
+            println!(
+                "peak anonymous resident {:.2} GB (the warm passes, sampled every 5 ms); file pages now {:.2} GB",
+                warm_anon as f64 / 1e9,
+                memprof::rss_file() as f64 / 1e9
+            );
+        }
         // With `PIPELINE_SMAPS`, the mappings holding the most resident memory now.
         if std::env::var_os("PIPELINE_SMAPS").is_some() {
             let smaps = std::fs::read_to_string("/proc/self/smaps").unwrap_or_default();
