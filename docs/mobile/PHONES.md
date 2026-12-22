@@ -59,6 +59,10 @@ LEANVM_TRACE=$T LEANVM_NUM_THREADS=8 RUSTFLAGS="-C target-cpu=native" taskset -c
   cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture       # x86, 2.a; PI2_ROWS=32: 2.b
 ```
 
+The openings aggregated by leanVM (one proof that every opening of the benchmarks' statements is valid):
+[`mobile/aggregate`](../../mobile/aggregate/README.md) writes each benchmark's statement with its openings, then proves
+them in one leanVM node.
+
 The devices (us-west-2): Galaxy S21 `BD033A4151EB4C06BB755BBB0715C3C9`, Pixel 3a `F1C3B0D61013491A8EE2FA19FAA80306`,
 Galaxy A14 5G `79F9A58D576F4D2AB1A8AAF683201ADB`, Galaxy A15 `9B74AD95597D4BF39827A4EAD83B9F6D`,
 Galaxy S25 (Android 15) `69977E819F314BD481F194580E8EFC16`, Galaxy A56

@@ -340,3 +340,32 @@ fn inconsistent_claims_are_rejected() {
         "n is one byte"
     );
 }
+
+/// A statement's file: the statement, the count, then each claim and its opening after their lengths, in order; a
+/// statement its openings do not prove has none.
+#[test]
+fn statement_files() {
+    let n = 16;
+    let opened: Vec<(PcsClaim, Proof)> = (0..2)
+        .map(|seed| {
+            let committed = commit_leading(words(n, 64, seed), n, false);
+            let claim = committed.claim_at(point(n, seed + 10));
+            let proof = open(&committed, &claim);
+            (claim, proof)
+        })
+        .collect();
+    let claims: Vec<PcsClaim> = opened.iter().map(|(c, _)| c.clone()).collect();
+    let statement = pcs_statement(&claims);
+    let file = statement_file(&statement, &opened);
+    let mut expected = [&statement[..], &2u32.to_le_bytes()].concat();
+    for (claim, proof) in &opened {
+        let claim = claim.encode();
+        for part in [&claim, proof] {
+            expected.extend((part.len() as u32).to_le_bytes());
+            expected.extend(part);
+        }
+    }
+    assert_eq!(file, expected);
+    let swapped = pcs_statement(&[claims[1].clone(), claims[0].clone()]);
+    assert!(std::panic::catch_unwind(|| statement_file(&swapped, &opened)).is_err());
+}

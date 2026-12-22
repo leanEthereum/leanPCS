@@ -19,7 +19,8 @@
 //! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
 //! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::hash`] (`h40("leanPCS-claim",
-//!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); [`k320`].
+//!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); [`k320`];
+//!   [`statement_file`], a statement with its openings, for leanVM's aggregation.
 //! - [`commit`], [`commit_leading`], [`commit_fresh`]: the commitments (`lean_pcs_prover::commit_leading_with`, its
 //!   zero lanes told as such and not encoded, its codeword kept or not).
 //! - [`open`], [`open_owned`]: the opening's bytes (`lean_pcs_prover`'s `open_claim` and `open`), which
@@ -67,6 +68,23 @@ pub fn pcs_statement(claims: &[PcsClaim]) -> [u8; PAYLOAD_BYTES] {
 pub fn block_proves(statement: &[u8; PAYLOAD_BYTES], opened: &[(PcsClaim, Proof)]) -> bool {
     let encoded: Vec<Vec<u8>> = opened.iter().map(|(claim, _)| claim.encode()).collect();
     evm_link::frame::block_proves(statement, &encoded, |i, bytes| verify(bytes, &opened[i].1))
+}
+
+/// A statement with its claims' openings as one file, for leanVM's aggregation of the openings (`mobile/aggregate`):
+/// the 40-byte statement, the number of claims, then each claim's bytes ([`PcsClaim::encode`]) and its opening's, in
+/// the statement's order, each after its length. Numbers are `u32`, little-endian. Panics unless [`block_proves`].
+pub fn statement_file(statement: &[u8; PAYLOAD_BYTES], opened: &[(PcsClaim, Proof)]) -> Vec<u8> {
+    assert!(block_proves(statement, opened), "the openings prove the statement");
+    let len = |n: usize| u32::try_from(n).expect("under 4 GiB").to_le_bytes();
+    let mut file = statement.to_vec();
+    file.extend(len(opened.len()));
+    for (claim, proof) in opened {
+        for part in [&claim.encode(), proof] {
+            file.extend(len(part.len()));
+            file.extend(part);
+        }
+    }
+    file
 }
 
 /// A commitment of leanPCS with its words.

@@ -8,7 +8,8 @@
 //! commitment (its `F`), π1's recorded verifier, π2's circuit (adapted) and its witness plan, its spec, its setup
 //! commitment (`σ`, `κ`) and its IV. [`Pipeline::prove`] is one proof: π2 runs on its own thread from π1's stream on,
 //! its witness replayed while π1's openings run, then its proof waits for them (overlapping them was no faster, on x86
-//! and on phones: `docs/PERF_PROVER.md`, "Rejected"; `docs/night/ppipe.md`).
+//! and on phones: `docs/PERF_PROVER.md`, "Rejected"; `docs/night/ppipe.md`). [`Pipeline::opened`] lists a proof's six
+//! claims with their openings, [`Pipeline::contract_statement`] runs π2's contract on it (`examples/recursion_statement.rs`).
 
 use std::path::Path;
 use std::time::Instant;
@@ -21,14 +22,15 @@ use leanvm_univariate::prover::prove::{Config, Proof, Report, prove_streaming_wi
 use leanvm_univariate::prover::setup::SetupCommitment;
 use leanvm_univariate::prover::trace::Trace;
 use leanvm_verifier::VerifierError;
-use pcs_claim::lean_pcs::Root as Hash;
+use pcs_claim::lean_pcs::{PcsClaim, Root as Hash};
 use primitives::field::F64;
 
 use crate::circuit::compile::{Inputs, pi2};
 use crate::circuit::plan::WitnessPlan;
-use crate::circuit::spec::PublicInputs;
+use crate::circuit::spec::{CallWord, PublicInputs};
 use crate::pi2::adapt;
 use crate::pi2::circuit::Circuit;
+use crate::pi2::contract::{self, Instance};
 use crate::pi2::prover::{self, Openings, Setup, open, prove, verify_openings};
 use crate::pi2::verifier::{Reduced, Spec};
 
@@ -69,6 +71,9 @@ pub struct Pipeline {
     spec: Spec,
     pub setup: Setup,
     iv: [u8; 32],
+    /// π1's contract IV and its calls, which π2's contract is built from (`contract::Instance`).
+    pi1_iv: [u8; 32],
+    calls: Vec<Vec<CallWord>>,
     /// The adapted circuit's digest.
     pub digest: [u8; 32],
     /// π2's circuit: its rows, positions, the positions used and π1's claims it hashes.
@@ -206,6 +211,8 @@ impl Pipeline {
             spec,
             setup,
             iv,
+            pi1_iv: compiled.pi1_iv,
+            calls: compiled.finished.circuit.calls,
             digest,
             described,
             times: SetupTimes {
@@ -346,6 +353,37 @@ impl Pipeline {
                 && pass.public2 == compiled.public,
             "the replayed witness is the compiler's"
         );
+    }
+
+    /// The six PCS claims of `pass`, in the statement's order (π1's three, then π2's three), each with its opening.
+    pub fn opened(&self, pass: &Pass) -> Vec<(PcsClaim, pcs_claim::lean_pcs::Proof)> {
+        let pi1 = pass.pi1.openings.iter().map(|o| (o.claim(), o.proof.clone()));
+        let pi2 = prover::claims(
+            self.circuit.log_n,
+            &pass.reduced,
+            &pass.roots2,
+            &self.setup.root(),
+            self.setup.ood(),
+        );
+        pi1.chain(pi2.into_iter().zip(pass.openings.proofs.iter().cloned()))
+            .collect()
+    }
+
+    /// The statement π2's contract returns on `pass`'s input (its resolved claim, then π2's transcript) in EIP-8141's
+    /// pure context, or `None` if it reverts. The contract is compiled on the first call. Run it on a thread with a
+    /// deep stack.
+    pub fn contract_statement(&self, pass: &Pass) -> Option<[u8; 40]> {
+        let inst = Instance::new(
+            &self.circuit,
+            &self.spec,
+            self.setup.root(),
+            self.setup.ood(),
+            &self.pi1_iv,
+            &self.calls,
+        );
+        let (public_input, _) = adapt::public_values(&pass.public2);
+        let input = contract::calldata(&contract::claim_of(&public_input), &pass.stream2);
+        contract::run(&inst, &contract::record_verifier(&self.spec), &input)
     }
 
     /// What the block's openings prove of `pass`'s π2 claims (`prover::verify_openings`).

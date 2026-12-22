@@ -1,0 +1,23 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Its own workspace (excluded from the root one): it builds
+# on leanVM's `lean_vm` crate as a git dependency, not on the leanVM crates vendored in `crates/upstream`.
+[package]
+name = "aggregate"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Aggregates the leanPCS openings of this repository's benchmarks into one leanVM proof"
+
+[dependencies]
+# leanVM (https://github.com/leanEthereum/leanVM), branch `lean-pcs-zk-for-free`, MIT OR Apache-2.0: its public API
+# (`aggregate`, leanPCS's `verify` and `statement`) and its allocator (jemalloc, as its benchmarks install it).
+lean_vm = { git = "https://github.com/leanEthereum/leanVM", rev = "6a633f6480f553e8170bd88910618d4507bbcb65" }
+allocator = { git = "https://github.com/leanEthereum/leanVM", rev = "6a633f6480f553e8170bd88910618d4507bbcb65" }
+# The peak resident memory (`getrusage`).
+libc = "0.2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[workspace]
