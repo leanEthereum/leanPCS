@@ -1,7 +1,9 @@
 #!/bin/bash
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-# Run phone_job.sh on one AWS Device Farm Android phone and print its output.
-#   APP=any.apk sh mobile/android/devicefarm.sh DEVICE_ARN OUTDIR BINARY... [BINS="..."]
+# Run phone_job.sh (or JOB) on one AWS Device Farm Android phone and print its output.
+#   APP=any.apk sh mobile/android/devicefarm.sh DEVICE_ARN OUTDIR FILE... [BINS="..."]
+#   APP=any.apk JOB=mobile/android/leanvm_job.sh BIN=leanvm_base sh mobile/android/devicefarm.sh DEVICE_ARN OUTDIR \
+#     leanvm_base TRACE/bytecode.bin TRACE/columns.bin TRACE/meta.txt
 # DEVICE_ARN: from `aws devicefarm list-devices --region us-west-2`. APP: any APK (Device Farm's custom-environment
 # Appium Node test needs an app under test; the benchmark itself is pushed and run with adb). PROJECT_ARN: an existing
 # project, else one named lpq-bench is created. Budget guard: it refuses unless at least MIN_TRIAL (100) free trial
@@ -15,7 +17,8 @@ echo "trial minutes remaining: $REM"
 awk "BEGIN{exit !($REM >= ${MIN_TRIAL:-100})}" || { echo "budget guard: fewer than ${MIN_TRIAL:-100} free minutes left"; exit 3; }
 mkdir -p "$OUT"; W=$(mktemp -d); mkdir -p "$W/package/bin"
 cp "$@" "$W/package/bin/"
-{ [ -n "${BINS:-}" ] && echo "BINS=\"$BINS\""; cat "$HERE/phone_job.sh"; } > "$W/package/bin/run.sh"
+{ [ -n "${BINS:-}" ] && echo "BINS=\"$BINS\""; [ -n "${BIN:-}" ] && echo "BIN=$BIN"
+  [ -n "${CONFIGS:-}" ] && echo "CONFIGS=\"$CONFIGS\""; cat "${JOB:-$HERE/phone_job.sh}"; } > "$W/package/bin/run.sh"
 printf '{"name":"lpqbench","version":"1.0.0","files":["bin"]}\n' > "$W/package/package.json"
 (cd "$W" && tar czf lpqbench-1.0.0.tgz package && python3 -c "import zipfile; z=zipfile.ZipFile('tests.zip','w'); z.write('lpqbench-1.0.0.tgz'); z.close()")
 cat > "$W/spec.yml" <<"YML"
