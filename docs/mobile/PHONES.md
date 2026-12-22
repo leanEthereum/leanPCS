@@ -6,19 +6,19 @@ built once per circuit) on phones of AWS Device Farm, 2026-12-22. Every run that
 EPYC 9575F, 8 threads). Times are seconds, the median of the runs listed; "memory" is the prover's peak resident
 memory as it reports it (Android: RSS; a phone can keep part of it in its compressed swap).
 
-| Phone (released, OS) | Chip, cores | RAM (available at start) | Commit, build | Prover: runs → median | Reduction / openings | Memory | Result |
-|---|---|---|---|---|---|---|---|
-| Galaxy S25 (2025, Android 15) | Snapdragon 8 Elite: 8 Oryon | 11.4 GB (6.4) | `4219dc9d`, baseline | 5.07, 5.53, 5.57 → **5.53** | 3.83 / 1.71 | 2.5 GiB | ok |
-| Galaxy S25 (2025, Android 15) | same phone, same job | | `4219dc9d`, sha3 | 5.02, 5.02, 5.68 → **5.02** | 3.48 / 1.57 | 2.5 GiB | ok |
-| Galaxy A56 (2025, Android 15) | Exynos 1580: 4 A720, 4 A520 | 7.6 GB (3.9) | `4219dc9d`, baseline | 16.49, 16.07, 15.79 → **16.07** | 10.87 / 5.23 | 2.5 GiB | ok |
-| Galaxy A56 (2025, Android 15) | same phone, same job | | `4219dc9d`, sha3 | 14.10, 14.04, 14.11 → **14.10** | 9.33 / 4.76 | 2.5 GiB | ok |
-| Galaxy S21 (2021, Android 12) | Snapdragon 888: 1 X1, 3 A78, 4 A55 | 7.5 GB (3.8) | `4219dc9d`, baseline | 15.69, 17.37, 16.87 → **16.87** | 11.80 / 4.99 | 2.5 GiB | ok |
-| Galaxy S21 (2021, Android 12) | same phone, same job | | `4219dc9d`, `cortex-a78` | 15.17, 15.73, 16.75 → **15.73** | 10.88 / 4.85 | 2.5 GiB | ok |
-| Pixel 3a (2019, Android 10) | Snapdragon 670: 2 A75, 6 A55 | 3.7 GB (1.6) | `4219dc9d`, baseline | 48.18, 39.63, 39.28 → **39.63** | 27.36 / 12.39 | 2.2–2.5 GiB | ok |
-| Galaxy A14 5G (2023, Android 13) | Dimensity 700: 2 A76, 6 A55 | 3.7 GB (1.4–1.6) | `4219dc9d`, baseline | 41.44, 41.56, 44.61 → **41.56** | 30.43 / 11.14 | 2.2 GiB | one proof a job: a second proof right after stalls (13 min, 30 MB available, swapping) |
-| Galaxy A15 5G (2023, Android 14) | Dimensity 6100+: 2 A76, 6 A55 | 3.7 GB (1.2) | `4219dc9d`, baseline | 57.64, 60.50, 54.28 → **57.64** | 39.90 / 17.74 | 1.5–1.7 GiB | ok (the rest in swap) |
-| LG Stylo 5 (2019, Android 9) | Snapdragon 450: 8 A53 | 2.9 GB (1.2) | `4219dc9d`, baseline | none | | 1.8 GB when it died | the phone reboots about 30 s into the first proof (138 MB available, swap 0.5 of 1.4 GB left); three jobs |
-| iPhone 13 (2021, iOS 17.6.1) | A15 Bionic: 2 P, 4 E (6 threads) | 4 GB; iOS allows an app 2.05 GiB | `78d40248` (`mobile/ios`) | none | | | killed by iOS 2 s into the reduction (`EXC_RESOURCE`, footprint over 2,098 MB) |
+| Phone (released, OS) | Chip, cores | RAM (available at start) | Commit, build | Prover: runs → median | Memory | Result |
+|---|---|---|---|---|---|---|
+| Galaxy S25 (2025, Android 15) | Snapdragon 8 Elite: 8 Oryon | 11.4 GB (6.4) | `4219dc9d`, baseline | 5.07, 5.53, 5.57 → **5.53** | 2.5 GiB | ok |
+| Galaxy S25 (2025, Android 15) | same phone, same job | | `4219dc9d`, sha3 | 5.02, 5.02, 5.68 → **5.02** | 2.5 GiB | ok |
+| Galaxy A56 (2025, Android 15) | Exynos 1580: 4 A720, 4 A520 | 7.6 GB (3.9) | `4219dc9d`, baseline | 16.49, 16.07, 15.79 → **16.07** | 2.5 GiB | ok |
+| Galaxy A56 (2025, Android 15) | same phone, same job | | `4219dc9d`, sha3 | 14.10, 14.04, 14.11 → **14.10** | 2.5 GiB | ok |
+| Galaxy S21 (2021, Android 12) | Snapdragon 888: 1 X1, 3 A78, 4 A55 | 7.5 GB (3.8) | `4219dc9d`, baseline | 15.69, 17.37, 16.87 → **16.87** | 2.5 GiB | ok |
+| Galaxy S21 (2021, Android 12) | same phone, same job | | `4219dc9d`, `cortex-a78` | 15.17, 15.73, 16.75 → **15.73** | 2.5 GiB | ok |
+| Pixel 3a (2019, Android 10) | Snapdragon 670: 2 A75, 6 A55 | 3.7 GB (1.6) | `4219dc9d`, baseline | 48.18, 39.63, 39.28 → **39.63** | 2.2–2.5 GiB | ok |
+| Galaxy A14 5G (2023, Android 13) | Dimensity 700: 2 A76, 6 A55 | 3.7 GB (1.4–1.6) | `4219dc9d`, baseline | 41.44, 41.56, 44.61 → **41.56** | 2.2 GiB | one proof a job: a second proof right after stalls (13 min, 30 MB available, swapping) |
+| Galaxy A15 5G (2023, Android 14) | Dimensity 6100+: 2 A76, 6 A55 | 3.7 GB (1.2) | `4219dc9d`, baseline | 57.64, 60.50, 54.28 → **57.64** | 1.5–1.7 GiB | ok (the rest in swap) |
+| LG Stylo 5 (2019, Android 9) | Snapdragon 450: 8 A53 | 2.9 GB (1.2) | `4219dc9d`, baseline | none | 1.8 GB when it died | the phone reboots about 30 s into the first proof (138 MB available, swap 0.5 of 1.4 GB left); three jobs |
+| iPhone 13 (2021, iOS 17.6.1) | A15 Bionic: 2 P, 4 E (6 threads) | 4 GB; iOS allows an app 2.05 GiB | `78d40248` (`mobile/ios`) | none | | killed by iOS 2 s into the reduction (`EXC_RESOURCE`, footprint over 2,098 MB) |
 
 - Android runs use 8 threads; "baseline" is `-C target-feature=+aes` (any ARMv8-A phone with the crypto
   extension), `cortex-a78` the tuned build, "sha3" `cortex-a78` with `+sha3` (the trees' Keccak in the SHA3
