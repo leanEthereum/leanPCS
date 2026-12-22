@@ -1,19 +1,20 @@
 # The membership prover on phones
 
 Time of one membership proof (v5d, 8 threads), AWS Device Farm, 2026-12-22, commit `4219dc9d` (the iPhone:
-`78d40248`). Median of 3 runs, best build. x86 reference: 0.94 s (AMD EPYC 9575F).
+`23a63880`, 6 threads). Median of 3 runs, best build. x86 reference: 0.94 s (AMD EPYC 9575F).
 
 | Phone | Released | RAM | Prover |
 |---|---|---|---|
 | Galaxy S25 | 2025 | 12 GB | **5.0 s** |
+| iPhone 13 | 2021 | 4 GB | **11.2 s** |
 | Galaxy A56 | 2025 | 8 GB | **14.1 s** |
 | Galaxy S21 | 2021 | 8 GB | **15.7 s** |
 | Pixel 3a | 2019 | 4 GB | **39.6 s** |
 | Galaxy A14 5G | 2023 | 4 GB | **41.6 s** |
 | Galaxy A15 5G | 2023 | 4 GB | **57.6 s** |
-| iPhone 13 | 2021 | 4 GB | out of memory (iOS allows an app 2.05 GiB) |
 
-The prover peaks at 2.5 GiB. The 4 GB Androids run one proof (the A14 stalls on a second in a row).
+The prover peaks at 2.5 GiB on Android, 1.91 GiB on the iPhone 13 (iOS allows an app 2.05 GiB; `mobile/ios`). The
+4 GB Androids run one proof (the A14 stalls on a second in a row).
 
 ## Reproduce
 
