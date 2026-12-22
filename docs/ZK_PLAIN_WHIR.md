@@ -268,7 +268,8 @@ The tables holding witness data are `W` and `T`; the circuit's table is public.
 - **The PIOP's randomness.** The random rows stay (they make `X`, `C`, `V + Y` at `t` uniform). The answers of `W` and
   `T` are part of each opening's view, which Theorem 1 makes independent of the data given the claim's value, so the
   slack words and the blinding `b_0, b_1` are no longer needed for zero knowledge (`b_2` stays, for completeness).
-- **Cost** (the superseded protocol on the previous PCS). One commitment and one opening of random words, 8 threads of h3 (version 1's `examples/open_timing.rs`, removed): `2^24`
+- **Cost** (the superseded protocol on the previous PCS). One commitment and one opening of random words, 8 threads of
+  an AMD EPYC 9355P (version 1's `examples/open_timing.rs`, removed): `2^24`
   0.11 s, `2^26` 0.34 s, `2^28` 1.27 s (4.5 GiB). Masking `W` adds about 0.25 s. `T` today commits 40 of its 64 lanes (limb 3 and
   `x h`'s second digit are empty, `protocol.rs`), which a mask fills, so its encoding grows about 6×; at `2^30` its
   commitment and opening would take about 5 s (8 threads) and 8 GiB of words plus 16 GiB of codeword if kept, against
@@ -289,7 +290,7 @@ The tables holding witness data are `W` and `T`; the circuit's table is public.
    verifier's replay shows rows `(L_s(y_π))_s` at the queried positions (lane `s` at row word `63 − s`) and round
    polynomials `S_1 .. S_6` equal to section 1's formula at the replayed coins.
 2. `the_construction_cancels_the_view` (`2^18`, one and two out-of-domain points) and
-   `the_construction_cancels_the_view_at_w_size` (`2^26`, ignored by default, 31 s on h3): for fresh coins and a
+   `the_construction_cancels_the_view_at_w_size` (`2^26`, ignored by default, 31 s on the EPYC): for fresh coins and a
    random data difference with `δ(p) = 0`, Lemma 3's construction (`cancel`) keeps the data and gives
    `V(embed(δ) + ρ) = 0`: `f_1 = 0`, every row at the queries zero by the PCS's own encoder (`encoded_rows`), the six
    round polynomials of the claim's and each answer's part zero, the answers and the claim zero.

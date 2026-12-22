@@ -92,7 +92,7 @@ bits); their Lv42-instance theorems are unused. `UniComplete` is not imported.
 ## Build
 
 ```sh
-cd formal/EndToEnd   # on h1, under /root/pcs-quotient-fv/ only, with formal/leanervm linked
+cd formal/EndToEnd
 systemd-run --scope -p MemoryMax=12G lake build UniKeccakSound   # every file; the root's #guard_msgs check the axioms
 ```
 

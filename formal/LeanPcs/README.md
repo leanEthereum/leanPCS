@@ -45,7 +45,7 @@ signature proofs, the CLI executables, the tests) is vendored.
 
 ## Build
 
-On the Lean build host, in `/root/pcs-quotient-fv/` (Lean `v4.36.0`, Mathlib `v4.36.0`; the dependencies are cloned by Lake):
+On a Linux machine with at least 48 GB of RAM (Lean `v4.36.0`, Mathlib `v4.36.0`; the dependencies are cloned by Lake):
 
 ```sh
 cd formal/LeanPcs/Proofs/lean_vm
@@ -53,8 +53,9 @@ lake update && lake exe cache get      # once
 LEAN_NUM_THREADS=8 systemd-run --scope -p MemoryMax=48G lake build LeanVM
 ```
 
-Built on h5 (2026-12-20, the new shape, a fresh directory): 10,069 jobs, 30 s wall, no error (35 modules
+Built on an AMD EPYC 9575F (2026-12-20, the new shape, a fresh directory): 10,069 jobs, 30 s wall, no error (35 modules
 compiled, the others restored from Lake's artifact cache by their hashes); `LeanPcs.theorems_hold` depends on
-`[propext, Classical.choice, Quot.sound]` only (`#guard_msgs` in the build). Before the shape, on h3: 10,069 jobs,
+`[propext, Classical.choice, Quot.sound]` only (`#guard_msgs` in the build). Before the shape, on an AMD EPYC 9355P:
+10,069 jobs,
 1 min 32 s wall, Mathlib from the cache.
 Not part of the other `formal/` builds, which use the previous toolchain (leanerVM `mumbai`, Lean `v4.34.1`).

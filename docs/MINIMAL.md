@@ -4,7 +4,8 @@
 §1 to §13 are the audit as written, **history**: the tree they describe (`crates/vendor/`, our WHIR prover
 `crates/whir`, leanVM pinned at `acec1409`) is gone, and their figures and line counts are of that tree.
 
-**Marks.** *[measured]*: shown by a build, a test or a timing on h4. *[read]*: read in the code, both sides where two
+**Marks.** *[measured]*: shown by a build, a test or a timing on an AMD EPYC 9355P (the EPYC below). *[read]*: read in
+the code, both sides where two
 are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines of `.rs` files (code, comments, tests).
 
 ## 0. Done (2026-12-18 to 20)
@@ -18,7 +19,7 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
   prover). The same proofs (every pin). `crates/**/*.rs` net −10,944 lines. Interleaved against `7fe83b94`
   (`crates/whir`'s prover), 5 runs, medians:
 
-  | | h2 AVX2: `crates/whir` → `lean_pcs_prover` | h3 AVX-512 |
+  | | Core Ultra 7 265, AVX2: `crates/whir` → `lean_pcs_prover` | EPYC 9355P, AVX-512 |
   |---|---|---|
   | membership prover | 2.078 → 2.148 s (+3.4%) | 1.073 → 1.085 s (+1.1%) |
   | membership peak | 2.39 → 2.42 GiB | 2.38 → 2.43 GiB |
@@ -36,7 +37,7 @@ are compared. *[inferred]*: reasoned, not checked. Line counts are whole lines o
   size; a commitment's encode in parts; run-shaped sparse lanes; a commitment's words apart from its oracle; the
   out-of-domain answer from the lanes' projection); at `10a632c8`, L18 (a row-major encode holding at most four
   cosets) and the split reading its rows by blocks. Before L13 to L18 the port was as fast but heavier (membership
-  peak 2.39 → 4.42 GiB on h2), so `crates/whir` stayed until `nowhir`.
+  peak 2.39 → 4.42 GiB on the Core Ultra), so `crates/whir` stayed until `nowhir`.
 - **Pins** (§10, step 0): the real `2^22` membership proof and its index commitment
   (`v5z::tests::completeness_on_membership`, ignored), π2's proof, contract bytecode and gas at 128 signatures
   (`pi2_real::real_end_to_end`), beside `REFERENCE_PRINTS`, the vectors and `v5z_bytecode_is_pinned`.
@@ -82,7 +83,7 @@ With every decision of §11 taken, about 41K. If our WHIR prover is kept (pruned
 
 Five audits ran in parallel, one per group of crates, each reading our code against leanVM's branch
 `lean-pcs-zk-for-free` (`5ef933cc`, read-only copy), `origin/main` (`029b584a`) and the commits we derive from
-(`c445e3d5`, `42422001`, `651453c6`, `9d50c92a3`). Their evidence, on h4 only:
+(`c445e3d5`, `42422001`, `651453c6`, `9d50c92a3`). Their evidence, on the EPYC only:
 
 - **Unused dependencies** (`cargo machete`): `pcs` in `quotient`, `leanvm_univariate` and `leanvm_rec`; `bincode` in
   `primitives`. Confirmed by grep.
@@ -91,7 +92,7 @@ Five audits ran in parallel, one per group of crates, each reading our code agai
   `evm`, `evm_link`). x86-64-v4 with GFNI only: code behind another `cfg` was judged by reading.
 - **The swap experiment** (§5): `primitives` and `parallel` replaced by leanVM's at `acec1409`, the default tests run.
 - **Timings** of commit and open at `2^24`, `2^26`, `2^28` dense words for our prover and leanVM's three (§6.1), on
-  h4 while it was loaded: indicative only.
+  the EPYC while it was loaded: indicative only.
 - **Not done**: no rewrite was built; no benchmark ran on an idle machine; the ignored tests (`pipeline`, `pi2_real`,
   `prove_real`, the gas reports, the full-size openings) were not run on any modified tree; nothing was built for AVX2
   or aarch64; several large files were judged by outline and call sites, not read in full (they are marked "not read
@@ -301,7 +302,7 @@ calls `lean_pcs_verifier`. What stays ours: the two Keccak-256 chains for the EV
 `quotient/src/transcript.rs`) and the two `Scalar` traits; their wire formats differ (24-byte against 32-byte
 scalars), so one for both lines would change proofs and contracts.
 
-**The evidence** *[measured]*. On h4, `primitives` and `parallel` replaced by `experimental_primitives` and
+**The evidence** *[measured]*. On the EPYC, `primitives` and `parallel` replaced by `experimental_primitives` and
 `experimental_parallel` at `acec1409` through Cargo renames:
 
 - Alone, `pcs` fails with 51 errors: 42 from `uninit_vec` (ours returns `Vec<T>`, upstream's `Vec<MaybeUninit<T>>`)
@@ -317,8 +318,8 @@ scalars), so one for both lines would change proofs and contracts.
 
 **Speed, from the code** *[read; nothing measured]*. Upstream's batched Keccak on AVX-512 has the same in-register
 transposes as ours and computes only the first row in the last permutation, which ours does not; its field kernels are
-`c445e3d5`'s algorithms with an in-register reduce. Expect equal or better. To measure: `bench.sh` on an idle h3, and
-the AVX2 tier on h2.
+`c445e3d5`'s algorithms with an in-register reduce. Expect equal or better. To measure: `bench.sh` on an idle EPYC, and
+the AVX2 tier on the Core Ultra.
 
 **Steps**, each leaving every proof as it is:
 
@@ -340,7 +341,7 @@ the AVX2 tier on h2.
 
 ### 6.1 Import it, or keep it
 
-*[measured]*, h4, 8 cores, dense random words, one claim, commit + open in ms. The machine was loaded (48 to 83):
+*[measured]*, EPYC, 8 cores, dense random words, one claim, commit + open in ms. The machine was loaded (48 to 83):
 indicative.
 
 | `n` | ours (160 bits, SHAKE), codeword not kept | ours, kept | `lean_pcs_prover` (stable tree, 160 bits) | leanVM's stable `pcs` (128 bits, Keccak) | leanVM's optimized `pcs` (128 bits, Keccak) |
@@ -373,7 +374,7 @@ The cost of going without L8 and L9 *[inferred]*: `T`'s encode does about 2.3 ti
 against 28 and 36 compact) with about 1 GiB more, perhaps 15 to 25% of the membership prover; `Q` encodes 64 lanes
 instead of 47 and keeps 4 GiB instead of 3; each claim on `Q` reads the stack again.
 
-**Proposal.** L1 first, since leanVM needs it. Then, on an idle h3, `bench.sh` with `pcs_claim` on `lean_pcs_prover`
+**Proposal.** L1 first, since leanVM needs it. Then, on an idle EPYC, `bench.sh` with `pcs_claim` on `lean_pcs_prover`
 after L1, L5 and L6:
 
 - within noise of today: delete `pcs`, and L8 and L9 are not needed;
@@ -385,7 +386,8 @@ field types share the process.
 
 ### 6.2 Proof bytes
 
-`cargo test --release -p pcs_claim --lib -- lean_pcs --include-ignored` passes on h4 *[measured]*: our openings equal
+`cargo test --release -p pcs_claim --lib -- lean_pcs --include-ignored` passes on the EPYC *[measured]*: our openings
+equal
 `lean_pcs_prover`'s byte for byte at `n` = 16, 17, 18, 20 (partial stacks, zero lanes, batched, owned, kept or not)
 and at `2^24`, `2^26`, `2^28`. Read on both sides: the lane order and the leaf (the absent lanes' zeros, then the
 row), the node (SHAKE256-320 of left then right), the paths (all three provers call
@@ -537,7 +539,7 @@ stays.
 ## 10. Sequencing
 
 Every step is one or a few commits on a feature branch, each with the default tests, and before a merge the pins of
-step 0 and an adversarial review. A step that touches a prover's hot path also takes `bench.sh` on an idle h3
+step 0 and an adversarial review. A step that touches a prover's hot path also takes `bench.sh` on an idle EPYC
 (medians of five interleaved runs against the commit before) and is kept only within noise.
 
 **0. Pins.** What every later step is checked against:
@@ -546,7 +548,7 @@ step 0 and an adversarial review. A step that touches a prover's hot path also t
 - `REFERENCE_PRINTS` (π1's stream and openings, π2's stream and openings) and the committed vectors;
 - the two contracts' bytecode digests (`v5z_bytecode_is_pinned`; π2's contract has no such test: add it) and their
   gas reports;
-- `bench.sh`'s medians on an idle h3, and the AVX2 figure on h2.
+- `bench.sh`'s medians on an idle EPYC, and the AVX2 figure on the Core Ultra.
 
 **1. Deletions that need nothing** (no hot path touched; about −4.4K):
 
@@ -583,7 +585,8 @@ and `bench.sh`, since π1's verifier runs inside the pipeline's setup.
   dispatch costs, L7 or the nine `affine` sites keep a local helper.
 - `pcs_claim` on `lean_pcs_prover`: `bench.sh` decides between deleting `pcs`, asking for L8 and L9, or keeping
   `crates/whir` (§6.1).
-- `quotient::ntt`'s lanes from leanVM's `f192x8` after L10: `bench.sh` on h3, h2 and the Mac, since this is the
+- `quotient::ntt`'s lanes from leanVM's `f192x8` after L10: `bench.sh` on the EPYC, the Core Ultra and the Mac, since
+  this is the
   transforms' inner loop on three backends.
 
 **5. The decisions of §11**, each on its own.
@@ -594,7 +597,7 @@ and `bench.sh`, since π1's verifier runs inside the pipeline's setup.
 |---|---|---:|---|
 | **D1** | drop `KECCAK_MAIN` and `KECCAK_REC3` with π1's own EVM contract (only π1-rec4 is deployed, and it has no contract) | about 300 in `univariate/src`, 200 in `statement`, 300 of tests, three vectors (67 KB) | "π1 alone as a contract" (8,081 B, 232,243 gas) in `AGENTS.md`; the only test that runs the recorder and codegen on π1's large graph as EVM code (π2's own parity covers the deployed line); the Rust counterpart of the Lean's `keccakMain` and `keccakRec3` verifiers (`UniKeccakTest` reads their vectors; no Lean build breaks, and the Lean still uses `keccakRec3`'s definitions) |
 | **D2** | Flock at skip 3 only: delete leanVM's skip-6 zerocheck kept beside ours | 2,400 (in A above) | the tests "our skip at 6 is leanVM's" (`zerocheck_at_six_is_leanvms`, `round1_at_six_is_leanvms`); no proof changes |
-| **D3** | which CPUs must be fast: AVX-512 with GFNI only, or also AVX2 (h2, the NUC) and aarch64 (the Mac) | 700 to 1,200 in Flock (the tiers of other CPUs), about 220 in π1's prover (`quotients.rs:159-222, 827-858`, `prints.rs:124-216`) | speed on the dropped targets; the proofs stay the same everywhere through the portable paths |
+| **D3** | which CPUs must be fast: AVX-512 with GFNI only, or also AVX2 (the Core Ultra 7 265 and 155H) and aarch64 (the Mac) | 700 to 1,200 in Flock (the tiers of other CPUs), about 220 in π1's prover (`quotients.rs:159-222, 827-858`, `prints.rs:124-216`) | speed on the dropped targets; the proofs stay the same everywhere through the portable paths |
 | **D4** | π2's tests on small circuits built by the real compiler instead of `synth.rs`, then drop the prover's `Compiled::E` branch | about 550 | `synth`'s sinks cover formula shapes the real compiler may not emit |
 | **D5** | one circuit type in `leanvm_rec` (the compiler emits `pi2::circuit::Circuit`; `adapt.rs` goes) | 350 to 500 | nothing in Rust, but `formal/RecCircuit` and `formal/RecStatement` transcribe both types and the adapter: with the Lean port, not before |
 | **D6** | `pcs_claim::mask`'s tests (1,387 lines: the masking lemmas checked on real encodings, `W`'s layout, `T`'s kernel and partner layouts, four full-size or longer runs), now that the Lean proves zero knowledge | 1,387, whole: the tests share their solvers and cancellation helpers, so a partial cut saves little | the only executable check of the layouts on leanPCS (the Lean states the previous PCS); leanVM has no equivalent for `T`'s |
@@ -609,7 +612,7 @@ Lean states leanPCS; D7 by `bench.sh`; D9 no.
 
 ## 12. What the deployed path and the tests execute
 
-*[measured]* A build with `-C instrument-coverage` on h4, one prover thread: first what `bench.sh` runs (the
+*[measured]* A build with `-C instrument-coverage` on the EPYC, one prover thread: first what `bench.sh` runs (the
 membership bench, the pipeline on the 128-signature trace, `gas_report` and `real_end_to_end`; all four pass, the
 pipeline with its reference prints), then every default test. Lines are those that carry a code region outside test
 modules (26.8K of the 36.3K lines of code outside tests; `evm/src/lean5.rs`, a `cfg(test)` module in a file of its
@@ -652,12 +655,12 @@ deployed path, of the file's lines):
 - **`leanvm/statement`**: `evm/kernel.rs` 0 of 97 and `evm/deploy.rs` 0 of 57 (π1's own contract, the gas tooling).
 - **`membership/quotient`**: `ntt.rs` 1,295 of 1,633 (258 by tests only, 80 by nothing).
 
-The reports, the line ranges (`cov-ranges.py <file>`) and the profiles are in `~/minimal-audit/` on h4
+The reports, the line ranges (`cov-ranges.py <file>`) and the profiles are in the audit's scratch directory (§13)
 (`cov-report.txt`, `prod.lcov`, `all.lcov`).
 
-## 13. What this audit leaves on h4
+## 13. What this audit leaves on the EPYC
 
-Under `~/minimal-audit/` (nothing elsewhere): `leanPCS/` (the copy of `e0524670` without `formal/`), `cov/`,
+In its scratch directory (nothing elsewhere): `leanPCS/` (the copy of `e0524670` without `formal/`), `cov/`,
 `target-cov/`, `prof-prod/` and `prof-tests/` (the coverage build and its profiles), `target-main/`, `prim-audit/`
 (the swap experiment, 1.4 GB, with its logs `swapA..E*.log`),
 `pcs-audit/` (the timing harness and its logs), `flock-audit/` and `memb-audit/` (the dead-code experiments' scripts

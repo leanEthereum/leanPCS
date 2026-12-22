@@ -9,7 +9,7 @@ verifier proves knowledge of, in the form `formal/Lv42` gives leanVM 42422001's.
 `formal/EndToEnd` (`KeccakVm`, `srcDir = "../KeccakVm"`, `warningAsError`), next to `Lv42`, whose definitions it reuses.
 
 ```sh
-cd formal/EndToEnd   # on h1, under /root/pcs-quotient-fv/ only, with formal/leanervm linked
+cd formal/EndToEnd
 systemd-run --scope -p MemoryMax=12G lake build KeccakVm UniStatement.KeccakTables   # #guard_msgs checks the axioms
 lake env lean ../KeccakVm/KeccakVmTest/Isa.lean                     # sha3Step against SHA3-256
 lake env lean ../UniStatement/UniStatementTest/KeccakTables.lean    # the verifier's tables against the Rust's

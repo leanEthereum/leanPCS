@@ -12,7 +12,7 @@ A library of `formal/EndToEnd` (`UniComplete`, `srcDir = "../UniComplete"`, `glo
 file), plain (non-`module`) Lean files, since it imports `E2ECompleteness`. Sorry-free, no `native_decide`.
 
 ```sh
-cd formal/EndToEnd   # on h1, under /root/pcs-quotient-fv/ only, with formal/leanervm linked
+cd formal/EndToEnd
 systemd-run --scope -p MemoryMax=10G lake build UniComplete     # the 13 modules
 ```
 

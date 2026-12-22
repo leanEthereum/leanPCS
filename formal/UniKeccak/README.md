@@ -33,7 +33,7 @@ It is a library of `formal/EndToEnd` (`UniKeccak`, `srcDir = "../UniKeccak"`, `w
 openings, the model) and `KeccakVm` (the relation).
 
 ```sh
-cd formal/EndToEnd   # on h1, under /root/pcs-quotient-fv/ only, with formal/leanervm linked
+cd formal/EndToEnd
 systemd-run --scope -p MemoryMax=10G lake build UniKeccak         # the library; #guard_msgs checks the axioms
 # the vectors (from the repository root, on the Mac; an absolute path: cargo runs tests in the crate's directory)
 KECCAK_VECTORS_OUT=$PWD/keccak_vectors.txt cargo test --release -p leanvm_univariate --test lean_keccak_vectors -- --ignored --nocapture
@@ -134,14 +134,16 @@ reads the vectors of `crates/leanvm/univariate/tests/lean_keccak_vectors.rs`:
   table's 86 columns; `source` is a permutation of the lanes with `rho`'s rotations; there are 40 shift offsets;
   `C1` is `2^28` words at 400 signatures.
 
-**Results with π1-rec4** (h3, 2026-11-11, branch `lean/pi1-rec4`): the writer now also emits π1-rec4's sets (128
+**Results with π1-rec4** (AMD EPYC 9355P, 2026-11-11, branch `lean/pi1-rec4`): the writer now also emits π1-rec4's sets
+(128
 signatures point claims, 32 signatures point and weighted claims) and the real `keccak128_rec4.txt`, `keccak_rec4.txt`
 (`runKV`: `runK4` at `keccak_rec4`): **134/134 vectors agree on every value**, 47 accepted and 87 rejected by both
 (accept 20/0, counts 18/0, badcount 0/9, random 0/20, mutate 4/25, truncate 0/9, extend 0/9, real 5/0, real-mutate 0/15;
 the accepted mutations are weighted-mode streams mutated after the last check), every PCS claim of the five real proofs
 byte for byte, 14/14 terminals, 6/6 self-tests, 693 s.
 
-**Results** (h1, 2026-11-10, on the PCS claims; π1-rec3 and the main line): 90/90 vectors agree on every value, 31 accepted and 59 rejected by
+**Results** (AMD Ryzen 7 PRO 8700GE, 2026-11-10, on the PCS claims; π1-rec3 and the main line): 90/90 vectors agree on
+every value, 31 accepted and 59 rejected by
 both (accept 14/0, counts 12/0, badcount 0/6, random 0/14, mutate 2/18, truncate 0/6, extend 0/6, real 3/0,
 real-mutate 0/9; the two accepted mutations are weighted-mode streams mutated after the last check, which only the
 openings would reject); 14/14 terminals; 6/6 self-tests; 528 s for the vectors, about 30 minutes in all (mostly the

@@ -10,7 +10,7 @@ import libraries that are not either, namely `formal/Circuit`'s `KeccakBits`, `f
 and `UniSound.Ids.Facts`.
 
 ```sh
-cd formal/EndToEnd   # on h1, under /root/pcs-quotient-fv/ only, with formal/leanervm linked
+cd formal/EndToEnd
 systemd-run --scope -p MemoryMax=10G lake build KeccakFlock     # #guard_msgs checks the axioms
 lake env lean ../KeccakFlock/KeccakFlockTest/Rows.lean           # the rows against the Rust's walk (~30 s)
 lake env lean ../KeccakFlock/KeccakFlockTest/Honest.lean         # the honest column, evaluated (~35 s)

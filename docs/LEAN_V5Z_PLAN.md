@@ -55,7 +55,7 @@ check); `formal/v5z-build.sh` builds every v5z library, the executables and `V5z
 | **(P5z), the row count** | **done, by structure**: `Kc5Deployed.p5z_deployed`, `Kc5Circuit.usedR_eq_count` |
 | **Zero knowledge over plain WHIR** | **done, under the evaluated `WiringCheck5`**, no `PcsZeroKnowledge` hypothesis: `V5z.End.zeroKnowledge_plainWhir`, `zkBound_le'` (`(Q + 2^30) · 2^-119 + (Q + 2^30)² · 2^-195 + 2^-123` for `Q ≤ 2^64`, about `2^-89 + Q · 2^-119`, 119 bits as `Q/ε`); the chain and the simulator (WP-P); the revealed scalars' step (`V5z.End.stepReveal`: WP-N's values, `valuesClose_closed`; the masks' uniformity, `maskWUniform`, `maskTUniform`; WP-O's phase, `phaseGood5_masks`); Theorems 1 and 5 at a fixed point (WP-A–I) and with the point after the commitment, lifted to v5z (`StepT`: `V5z.StepWT.stepT_tight`; `StepW`: `V5z.StepWT.GlueW.stepW_tight`). Scope: one proof, the distinguisher's queries after it, the prover's coins uniform (ChaCha12 in the Rust: computational there) |
 | **Completeness** | **done, under the evaluated `WiringCheck5`** (WP-Q): `V5z.End.completeness`, `≤ 2^-166` |
-| **`WiringCheck5`** | **evaluated** (`lake exe membership-v5z-wiring-check`: `c₀ … c₄ = 12547470161698479193, 5287901263603474502, 1088465089426765114, 0, 0`, `wiringCheck5B = true`; about 20 minutes; h5 and h3); not proved in the kernel |
+| **`WiringCheck5`** | **evaluated** (`lake exe membership-v5z-wiring-check`: `c₀ … c₄ = 12547470161698479193, 5287901263603474502, 1088465089426765114, 0, 0`, `wiringCheck5B = true`; about 20 minutes; an AMD EPYC 9575F and an AMD EPYC 9355P); not proved in the kernel |
 
 ## 0. What exists
 
@@ -85,7 +85,7 @@ Protocol-specific (about 4,000 lines, redone or retired): `Zk.lean`'s `Coins`, `
 **No Lean exists for the masked layouts or for (P5z).** Theorems 1 and 5, Lemmas 3 and 6 are Rust checks
 (`mask.rs`) and arguments in `ZK_PLAIN_WHIR.md`; (P5z) is `half.rs` and `V5Z_POLES.md`.
 
-**leanerVM `mumbai`** (`formal/leanervm` → `h3:/root/pcs-quotient-fv/leanervm`, `6175f1a0`; §4): the verifier, **a
+**leanerVM `mumbai`** (`formal/leanervm`, `6175f1a0`; §4): the verifier, **a
 complete honest WHIR prover** (all levels, Merkle trees, grinding), the encoding, ROM and RPM models,
 identical-until-bad tools. **No zero knowledge, hiding or simulation of any kind**; no Frobenius or trace; unsalted
 leaves.
@@ -331,7 +331,7 @@ randomness comes from a KDF or ChaCha8 (computational), to say in the README.
 
 ## 3. Work packages, dependencies, parallelism
 
-Lines include proofs. Agent-hours assume builds on h3–h6 (never on the Mac) and today's pace (about 100–150 checked
+Lines include proofs. Agent-hours assume Linux builds (never on the Mac) and today's pace (about 100–150 checked
 lines an agent-hour on algebra, 50–80 on oracle and probability code). **WP0 first**: it fixes the shared definitions
 and statements, so the rest proceeds in parallel against stated `def`s and theorem statements; merges are sorry-free.
 **WP0 is done**: [`formal/V5zCore`](../formal/V5zCore/README.md).
@@ -395,7 +395,7 @@ opening's coins), WP-P and WP-Q run the prover. WP-A … F, J, K, M, N do not ne
 
 ## 4. leanerVM's WHIR: what exists and what WP-G, WP-H build on
 
-From a read-only survey of `h3:/root/pcs-quotient-fv/leanervm` (`LVM = lean_vm/LeanVM`).
+From a read-only survey of `formal/leanervm` (`LVM = lean_vm/LeanVM`).
 
 - **Verifier** (`Statement/LeanVmVerifier.lean`, 2,068 lines): `Prog` (`ret | fail | read | sample | grind |
   commit | query`); `verifyStackedOpening` → `verifyWhir` → `whirLevels` (`foldRounds`, `tailRounds`,
@@ -459,7 +459,7 @@ level-0 tree, which WP-H takes over. Then transfer to `openingFast` by `corr_ope
 - **R6 (algebra): Frobenius and trace.** Mumbai has neither. Avoid Mathlib's Galois API: `φ x = x ^ Fintype.card K`
   (a ring hom fixing `K`), `Tr = id + φ + φ²` (`K`-valued as `φ³ = id`), nondegenerate as a nonzero polynomial map of
   degree `|K|² < |E|`; every `K`-linear form on `E` is then `x ↦ Tr(θ x)` by dimension, and Lemma 4 (a) follows.
-  Check on h3 first that `BF64.Ext3` carries `Algebra BF64 _` with `finrank 3` (`PcsGroup1Alg.finrank_KE` suggests so).
+  Check first that `BF64.Ext3` carries `Algebra BF64 _` with `finrank 3` (`PcsGroup1Alg.finrank_KE` suggests so).
 - **R7: `M` and the constants.** Lemma 6's masks must lie in §9.4's sparse `M` for every coin; state the
   construction so (`ρ ∈ M`), or the prover's sparse masks are not covered. (C2) = (K3a) at `partner_constants`:
   decide early whether the kernel evaluates it.

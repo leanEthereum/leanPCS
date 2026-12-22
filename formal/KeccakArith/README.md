@@ -11,7 +11,7 @@ stack satisfying `KvHonest`), by Lv42's arithmetization proofs ported to the Kec
 `formal/EndToEnd` (`KeccakArith`, `srcDir = "../KeccakArith"`, `warningAsError`), on top of `Lv42` and `KeccakVm`.
 
 ```sh
-cd formal/EndToEnd   # on h1, under /root/pcs-quotient-fv/ only, with formal/leanervm linked
+cd formal/EndToEnd
 systemd-run --scope -p MemoryMax=12G lake build KeccakArith KeccakFlushes   # #guard_msgs checks the axioms
 ```
 

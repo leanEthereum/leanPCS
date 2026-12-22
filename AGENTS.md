@@ -43,13 +43,13 @@ documents are indexed in [`docs/README.md`](docs/README.md); superseded protocol
   v5c's owners), knowledge soundness (`V5z.End.ksBound_le`), completeness (2^-143, `Completeness5`'s third challenge
   charged on the oracle log; honest input cells defined as a patch of today's cells), the one-stage reveal
   (`Zk5Reveal.revealedUniform5`, Bad bound |K|^17), `ZK5End`, `Evm5` (frame-index byte kept). Build gate:
-  `sh formal/v5z-build.sh` on a build host.
+  `sh formal/v5z-build.sh`.
 - **The Lean** (`formal/`) **describes both lines on the previous PCS**, not the deployed code: v5z on PCS claim
   version 1 (knowledge soundness with no hypothesis, the contract = the verifier, completeness and zero knowledge over
   plain WHIR under one evaluated hypothesis, `WiringCheck5`; simulation-extractability with the challenge proof
   verified without the simulator's programmed edges, no hypothesis, `formal/SE5`; `formal/V5z` gathers the end
   theorems, `V5z.End.*`) and the recursion as it was on version 1 (π2v4 over π1-rec4: 32-byte roots, Keccak-256
-  payloads, four-limb ports). Everything builds, `Evm5` and `V5z` included (2026-12-18, h3, every axiom check): `Evm5`'s
+  payloads, four-limb ports). Everything builds, `Evm5` and `V5z` included (2026-12-18, every axiom check): `Evm5`'s
   `Graph.lean` is the previous PCS's contract's: the Rust tests comparing the checked-in graphs with the deployed
   contracts' (`graph5_lean_is_current` in `crates/membership/evm/src/lean5.rs`, `keccak_graph_lean_is_current`) are
   ignored. The night added, on
@@ -145,8 +145,8 @@ per-frame costs: standard `4 · tokens + execution + 5,000`, floor `64 · len(da
 paid (`evm_link::frame::proof_frame_gas`; `gas_report`, `real_gas`, `real_end_to_end`, 2026-12-19,
 [`docs/night/eipfaithful.md`](docs/night/eipfaithful.md)). Provers: 8 cores (`taskset -c 0-7`), medians of 5 runs
 interleaved on idle hosts, 2026-12-19, every opening by `lean_pcs_prover` ([`docs/night/nowhir.md`](docs/night/nowhir.md),
-[`docs/PERF_PROVER.md`](docs/PERF_PROVER.md)): h2 is an Intel Core Ultra 7 265 (AVX2 + GFNI + VPCLMULQDQ), h3 an AMD
-EPYC 9355P (AVX-512).
+[`docs/PERF_PROVER.md`](docs/PERF_PROVER.md)), on an Intel Core Ultra 7 265 (AVX2 + GFNI + VPCLMULQDQ; the Core Ultra)
+and an AMD EPYC 9355P (AVX-512; the EPYC).
 
 | | Membership (v5d) | leanVM by recursion (π2v10, 128 signatures) |
 |---|---|---|
@@ -156,13 +156,14 @@ EPYC 9355P (AVX-512).
 | Gas, standard / **floor (paid)** | 25,469 / **29,704** = 64 · 386 + 5,000 | 38,064 / **41,480** = 64 · 570 + 5,000 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) |
 | Contract code | 4,995 B | 9,700 B |
-| Prover | **2.148 s** on h2 (reduction 1.242, openings 0.889); 1.085 s on h3; the index's 0.34 s excluded | **3.915 s** on h2, low-memory default (π1 1.325, its openings 0.496, π2 1.367, its openings 0.724); 3.438 s fast (`PIPELINE_FAST=1`); h3 2.007 s, 1.790 s fast |
-| Prover memory | **2.42 GiB** peak | **3.98 GB** max RSS, low-memory; fast 9.8 GB (h2), 10.6 GB (h3) |
+| Prover | **2.148 s** on the Core Ultra (reduction 1.242, openings 0.889); 1.085 s on the EPYC; the index's 0.34 s excluded | **3.915 s** on the Core Ultra, low-memory default (π1 1.325, its openings 0.496, π2 1.367, its openings 0.724); 3.438 s fast (`PIPELINE_FAST=1`); EPYC 2.007 s, 1.790 s fast |
+| Prover memory | **2.42 GiB** peak | **3.98 GB** max RSS, low-memory; fast 9.8 GB (Core Ultra), 10.6 GB (EPYC) |
 | The EIP's prover column (+ 0.1 s a claim) | 2.4 s (AVX2), 1.4 s (AVX-512) | 4.5 s (AVX2), 2.6 s (AVX-512) |
 | Soundness, as `Q/ε` | about 126 bits | π2 148.20 bits; the recursion 139.61 |
 
 - **leanPCS's WHIR shape** (2026-12-20, after the rows above were measured): membership prover 1.068 → **0.936 s** on
-  h5, 8 threads (openings 0.437 → 0.304 s), peak memory unchanged; proofs and gas unchanged; the openings 11.8%
+  an AMD EPYC 9575F, 8 threads (openings 0.437 → 0.304 s), peak memory unchanged; proofs and gas unchanged; the openings
+  11.8%
   larger: membership's 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).
 - **At 400 signatures**: the same 570 B and 41,480 gas (PIOP 22,384, standard 38,732), 10,017 B of code.
 - **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,024,504 positions) and 97.1% at 400 (16,288,088),
@@ -277,7 +278,7 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
   (`delta2Closed ≤ 2^-164`); **the recursion's completeness at the real deployment** (`RecCompose.Pi1K.recCompleteness_real`:
   the composed Lean prover rejected with probability at most δ1 + δh + 2^-164, under the evaluated checks and the two
   premises `Pi1CompletenessKeccak δ1`, `Pi1HazardKeccakHonest δh` about the honest π1-rec4 run at Keccak-f[1600]).
-- **leanPCS in Lean, vendored from leanVM `3f48028f`** ([`formal/LeanPcs`](formal/LeanPcs/README.md), built on h5, axioms
+- **leanPCS in Lean, vendored from leanVM `3f48028f`** ([`formal/LeanPcs`](formal/LeanPcs/README.md), axioms
   `propext`, `Classical.choice`, `Quot.sound`): `LeanPcs.theorems_hold`, leanPCS's extraction (binding), completeness,
   zero-knowledge-layout completeness and zero knowledge, for leanVM's extractor and simulator, with the explanation
   [`docs/leanpcs/zk_for_free.tex`](docs/leanpcs/zk_for_free.tex). It states leanPCS itself, not this repository's two
@@ -448,9 +449,9 @@ A trace is written by leanVM `9d50c92a3` itself, patched by `crates/leanvm/univa
 
 ## Lean builds
 
-The Lean builds run on the build hosts (h1, h3, and h4 to h6 where allowed) under `/root/pcs-quotient-fv/` only (the rest
-of each host is other work), on Lean `v4.36.0` and Mathlib `v4.36.0`. Copy the repository there (rsync, without `.lake`
-and `.packages`). Nothing is linked: what `formal/` uses of leanerVM `mumbai` is vendored in `formal/leanervm` and Clean
+The Lean builds run on a Linux machine with at least 48 GB of RAM, on Lean `v4.36.0` and Mathlib `v4.36.0`. Copying the
+repository there, leave out `.lake` and `.packages`. Nothing is linked: what `formal/` uses of leanerVM `mumbai` is
+vendored in `formal/leanervm` and Clean
 in `formal/clean` (their READMEs), and every project's dependencies are cloned by Lake into the shared `formal/.packages`
 (`packagesDir = "../.packages"`). Once, in `formal/EndToEnd`: `lake update` (writes its `lake-manifest.json` from the
 committed revisions) and `lake exe cache get`; then:
@@ -468,9 +469,11 @@ sh ../v5z-build.sh     # membership v5z: every v5z library, its executables and 
 ```
 
 `formal/LeanPcs` (leanVM's leanPCS proofs, `Proofs/lean_vm`, `lake build LeanVM`) is on the same toolchain and builds on
-its own. Build figures of the port to `v4.36.0` (h3, 2026-12-21, from scratch for the vendored `leanervm` and `clean`, Mathlib
+its own. Build figures of the port to `v4.36.0` (AMD EPYC 9355P, 2026-12-21, from scratch for the vendored `leanervm`
+and `clean`, Mathlib
 from the cache): the list above 33,349 jobs, `v5z-build.sh` 31,583 jobs (they share most of them; 34,301 for both), every
-`#guard_msgs` axiom check passing, no `sorry` and no new axiom; `formal/LeanPcs` (`lake build LeanVM`) 10,069 jobs on h5.
+`#guard_msgs` axiom check passing, no `sorry` and no new axiom; `formal/LeanPcs` (`lake build LeanVM`) 10,069 jobs on an
+AMD EPYC 9575F.
 The heaviest module of the port peaks at about 12 GB (the ZK5End and SE5 proofs that took 46 GB were restated at an
 abstract state type); a `lean` process over 48 GB is killed by the cap. The evaluated checks and differential runs:
 [`formal/README.md`](formal/README.md), "Building".

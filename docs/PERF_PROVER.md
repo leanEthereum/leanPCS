@@ -12,7 +12,8 @@ superseded ones (64 threads, the M4 Max, earlier protocols, the previous PCS): [
 
 ## How it is measured
 
-`bench.sh` reproduces both benchmarks. On h3 (AMD EPYC 9355P, Zen 5, AVX-512; cores 0-7 are two of its eight CCDs),
+`bench.sh` reproduces both benchmarks. On an AMD EPYC 9355P (Zen 5, AVX-512; cores 0-7 are two of its eight CCDs; the
+EPYC below),
 with `RUSTFLAGS` as [`AGENTS.md`](../AGENTS.md), "Build and test", gives them for Zen 5:
 
 ```sh
@@ -23,7 +24,8 @@ It builds first (unpinned), then runs the two provers `REPEAT` times interleaved
 and reports their medians: the membership figure is `cargo bench -p quotient --bench membership`'s prover total (one
 cold proof a run, the index excluded), the leanVM figure the pipeline's total (`PIPELINE_REPEAT=5`, each run itself
 the median of five warm passes). Then the gas: the membership contract's `gas_report` and π2's `real_end_to_end`. It
-ends with the EIP draft's table, whose prover column is the median plus 0.1 s a PCS claim (on h3: 1.085 + 3 · 0.1 =
+ends with the EIP draft's table, whose prover column is the median plus 0.1 s a PCS claim (on the EPYC: 1.085 + 3 · 0.1
+=
 1.4 s; 2.007 + 6 · 0.1 = 2.6 s).
 
 The proofs are pinned: the membership bench prints a proof digest (and `v5z::tests::proofs_are_pinned` pins a
@@ -34,9 +36,9 @@ openings (`REFERENCE_PRINTS`). A prover change must leave them as they are.
 
 8 threads (`taskset -c 0-7`), 2026-12-19, every opening by `lean_pcs_prover`: medians of 5 runs interleaved with
 `crates/whir`'s prover ([`night/nowhir.md`](night/nowhir.md)); memory as max RSS. The pipeline in its low-memory
-default (`PIPELINE_FAST=1`: 3.438 s on h2, 1.790 s on h3, about 10 GB).
+default (`PIPELINE_FAST=1`: 3.438 s on an Intel Core Ultra 7 265, 1.790 s on the EPYC, about 10 GB).
 
-| | h2 (AVX2) | h3 (AVX-512) |
+| | Core Ultra 7 265 (AVX2) | EPYC 9355P (AVX-512) |
 |---|---:|---:|
 | membership: reduction (witness, `W`, the quotient, `T`) | 1.242 s | 0.628 s |
 | membership: three openings | 0.889 s | 0.445 s |
@@ -49,7 +51,8 @@ default (`PIPELINE_FAST=1`: 3.438 s on h2, 1.790 s on h3, about 10 GB).
 | **leanVM: total a proof** (π2's witness replay overlaps π1's openings) | **3.915 s** | **2.007 s** |
 | leanVM: max RSS | 3.98 GB | 3.97 GB |
 
-leanPCS's own WHIR shape (2026-12-20, `crates/upstream/README.md`) postdates these rows: on h5 it took the membership
+leanPCS's own WHIR shape (2026-12-20, `crates/upstream/README.md`) postdates these rows: on an AMD EPYC 9575F it took
+the membership
 prover from 1.068 to 0.936 s (openings 0.437 to 0.304 s), the same proofs and peak.
 
 From `perf` at 8 threads (the previous PCS, 2026-11-11): membership, Keccak-f (the Merkle leaves and nodes) 28%, the WHIR encodes' radix-8 layers
@@ -85,7 +88,7 @@ all-zero lanes skipped and short lanes kept compact, the encode in two block-wis
 codewords kept up to a bound, and a batched SHAKE256-320 continued from a zero prefix's state. leanVM's
 `lean_pcs_prover` now does the equivalent (leanVM's L1 to L5 and L13 to L18, [`MINIMAL.md`](MINIMAL.md) §0) but for
 compact run-shaped lanes (L19, about 0.07 s of the membership's AVX2 time). leanVM's base crates replaced the vendored
-`c445e3d5` ones on 2026-12-18 (h2: membership 2.576 → 2.297 s).
+`c445e3d5` ones on 2026-12-18 (Core Ultra: membership 2.576 → 2.297 s).
 
 ## Rejected
 

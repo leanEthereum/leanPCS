@@ -65,7 +65,7 @@ fn stream_into<T: primitives::Plain>(stream: &Stream, dst: &mut [T], src: &[T]) 
 
 /// Four independent products. Tuples keep the scalar and NEON paths in registers, while AVX-512 and AVX2 with VPCLMULQDQ
 /// use the batched helper (on AVX2 two products a `vpclmulqdq`: [changed here] for AVX2 too, the bit passes at levels 2
-/// and 4 0.27 s → 0.22 s a proof on h2).
+/// and 4 0.27 s → 0.22 s a proof on an Intel Core Ultra 7 265).
 #[inline(always)]
 fn mul_quad(a: (F192, F192, F192, F192), b: (F192, F192, F192, F192)) -> (F192, F192, F192, F192) {
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]

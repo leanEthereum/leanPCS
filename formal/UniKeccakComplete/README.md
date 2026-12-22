@@ -15,7 +15,7 @@ commits, opens and claims with leanPCS (40-byte roots, SHAKE256-320 trees, `K320
 [`docs/leanvm/rec/LEANPCS.md`](../../docs/leanvm/rec/LEANPCS.md)), which `formal/` does not yet state.
 
 ```sh
-cd formal/EndToEnd   # on h1, under /root/pcs-quotient-fv/ only, with formal/leanervm linked
+cd formal/EndToEnd
 systemd-run --scope -p MemoryMax=12G lake build UniKeccakComplete   # every file; the root's #guard_msgs check the axioms
 ```
 

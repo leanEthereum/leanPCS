@@ -45,4 +45,4 @@ system (the Rust computes both at run time). The PCS-claim composition reuses th
 ## Building
 
 A library of `formal/EndToEnd`, built as in [`../README.md`](../README.md), "Building" (against a built leanerVM
-`6175f1a0` at `formal/leanervm`; on h1 under `/root/pcs-quotient-fv/` only). `Compose` itself builds in about a minute.
+`6175f1a0` at `formal/leanervm`). `Compose` itself builds in about a minute.

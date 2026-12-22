@@ -24,7 +24,7 @@ Since 2026-12-19 the contracts are PIOP contracts of leanPCS proof frames
 | standard price | | 40,315 | 32,270 | 29,625 (29,649 before the slack words: the measured proof's zero bytes) | 30,220 | 31,597 |
 | transaction (EIP-8141, `pcs_gas` in the floor) | 30,400 (with `PCS_OPEN`) | 52,856 (`64 · (461 + 193) + 11,000`) | 36,520 | 31,680 | 34,752 | 37,312 |
 | code / deployment | | 6,667 B / 1,536,984 gas | 5,304 B / 1,242,838 gas | 4,866 B / 1,149,640 gas | 4,832 B / 1,142,221 gas | 4,977 B / 1,173,668 gas |
-| prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads | 1.01 s on 8 threads (0.66, 0.34), 11.0 GiB; 1.82 s on 4; then 0.995 s on h4 (0.56, 0.42), 3.98 GiB | 1.08 s on 8 threads of h4 (0.58, 0.49), 4.34 GiB |
+| prover | 1.7–2.2 s (M4 Max) | 2.8 s M4 Max (reduction 1.71, openings 1.08), 8.6 GiB; 2.29 s on 8 threads (1.49, 0.79); 0.91 s on 64 | 1.23 s on 8 threads (0.60, 0.62), 6.0 GiB; 0.63 s on 64 | 1.01 s on 8 threads | 1.01 s on 8 threads (0.66, 0.34), 11.0 GiB; 1.82 s on 4; then 0.995 s on an EPYC 9355P (0.56, 0.42), 3.98 GiB | 1.08 s on 8 threads of an EPYC 9355P (0.58, 0.49), 4.34 GiB |
 | openings' sizes | | 291 / 278 / 313 / 335 / 288 / 311 KiB | 279 / 279 / 335 / 335 KiB | 278 / 276 / 336 KiB | 301.9 / 277.6 / 334.9 KiB (`W`, index, `T`) | 424.0 / 386.7 / 474.5 KiB |
 | soundness as `Q/ε` | | 125.4 bits (proved) | 126.0 bits | 126.4 bits | 126 bits (proved, `ksBound5_le`) | about 126 bits (the PIOP's; `formal/` not yet adapted) |
 
@@ -132,7 +132,7 @@ claim on a conic binds three row values (−1,536), no selector (−256).
 | with the frame | | 99,912 | 89,672 (90,952 at 400) | 66,376 | 63,328 | 67,936 (68,481 at 400) |
 | contract | 13,219 B | 13.2 KB | 17,185 B, 205 selector pairs | 14,513 B, 176 pairs | 14,328 B, 176 pairs | 15,539 B, 197 pairs |
 | π2's positions of `2^24` | 15,668,416 (93.4%) | | 16,482,912 (98.2%) | 16,413,312 (97.8%) | 16,413,312 (97.8%) | 16,450,528 (98.1%) |
-| prover | 2.06 s M4 Max; 0.59 s on 64 threads | 3.7 s M4 Max (π1-rec3 1.41, π2 0.95, openings 1.25), 14.3 GB; 2.82 s on 8 threads | 2.62 s on 8 threads | 2.52 s on 8 threads | 2.29 s on 8 threads (π2's openings 0.73 → 0.51 s) | 2.41 s on 8 threads of h4 (2.38 s on version 1, interleaved) |
+| prover | 2.06 s M4 Max; 0.59 s on 64 threads | 3.7 s M4 Max (π1-rec3 1.41, π2 0.95, openings 1.25), 14.3 GB; 2.82 s on 8 threads | 2.62 s on 8 threads | 2.52 s on 8 threads | 2.29 s on 8 threads (π2's openings 0.73 → 0.51 s) | 2.41 s on 8 threads of an EPYC 9355P (2.38 s on version 1, interleaved) |
 
 The `866ba889` round, step by step from `f96a7938`: narrow challenges as 20 bytes (`Read::Narrow`, −56 B, 96,328),
 no selector (−4 B, 96,072), `C1`'s claim hashed (`HASHED_CLAIMS = [0]`, −100 B, 89,672). Then (`perf2/leanvm-gas`,
@@ -143,7 +143,8 @@ positions (107.1%) with `866ba889`'s transcript, 16,664,192 with π1-rec4, 16,41
 `leanvm-rec-pi2v4` → `leanvm-rec-pi2v5`, IV tag `leanvm-rec-iv-v3` → `v4`; π1-rec4 106 → 107 Keccak-f (9,280 → 9,296 B
 of stream); π1's claims hashed into `K320` payloads in π2's circuit (D16v's `k4` rows, 130,944 → 128,000 positions a
 Keccak-f; 176 → 197 selector pairs); π2's contract 14,328 B (16,287 at 400) → 15,539 B (19,319 at 400); the prover 2.29 s,
-15.6 GB on h3 (2026-11-11) → 2.41 s, 15.8 GB on h4; soundness as `Q/ε` 127.86 → 139.61 bits (modelled). π1's main
+15.6 GB on an AMD EPYC 9355P (2026-11-11) → 2.41 s, 15.8 GB on a second one; soundness as `Q/ε` 127.86 → 139.61 bits
+(modelled). π1's main
 line alone: 8,065 B, 231,489 execution → 8,081 B, 232,243.
 
 π2v3 → π2v4 (`perf3/leanvm-claims`, −3,048 gas): `Q`'s sum claim (`h`'s top coefficient at `(1^m, 0, 0, y_0, y_1)`)
@@ -227,7 +228,7 @@ codewords not kept, trimmed trees, the big-buffer arena, now `crates/prover_allo
 
 ## Provers
 
-All on the AMD EPYC 9355P (h3) unless said otherwise; every speedup kept the proofs byte for byte
+All on the AMD EPYC 9355P unless said otherwise; every speedup kept the proofs byte for byte
 ([`PERF_PROVER.md`](PERF_PROVER.md)).
 
 | branch (base) | membership | leanVM pipeline |
@@ -238,14 +239,18 @@ All on the AMD EPYC 9355P (h3) unless said otherwise; every speedup kept the pro
 | `perf2/provers-main` (`fd525b68`, 8 threads) | 1.033 → 1.006 s | 2.617 → 2.501 s |
 
 The night of 2026-12-19 and one WHIR prover (8 cores, medians of 5 interleaved; [`night/final-bench.md`](night/final-bench.md),
-[`night/nowhir.md`](night/nowhir.md)): membership 2.313 s on h2 (AVX2) before the night, 2.078 s after it with
-`crates/whir`, 2.148 s with `lean_pcs_prover`; on h3 1.041, 1.073, 1.085 s; peak 4.34, 2.39, 2.42 GiB. The recursion's
-pipeline on h2: 4.879, 3.888, 3.915 s (fast mode 3.423, 3.438 s); on h3: 2.289, 2.037, 2.007 s (fast 1.815,
+[`night/nowhir.md`](night/nowhir.md)): membership 2.313 s on an Intel Core Ultra 7 265 (AVX2) before the night, 2.078 s
+after it with
+`crates/whir`, 2.148 s with `lean_pcs_prover`; on the EPYC 1.041, 1.073, 1.085 s; peak 4.34, 2.39, 2.42 GiB. The
+recursion's
+pipeline on the Core Ultra: 4.879, 3.888, 3.915 s (fast mode 3.423, 3.438 s); on the EPYC: 2.289, 2.037, 2.007 s (fast
+1.815,
 1.790 s); resident 15.8, 4.10, 3.98 GB.
 
 `lean_pcs_prover` before leanVM's L13–L18 (2026-12-19): as fast but heavier, so `crates/whir` stayed until `nowhir`.
-At leanVM `5b22238c` (h3, ours → `lean_pcs_prover`): membership 1.042 s, 4.34 GiB → 1.131 s, 10.01 GiB; pipeline
-2.291 s, 15.79 GB → 2.485 s, 20.04 GB. At `10e6fd15` (h2, AVX2, `3ada4189` → the port): membership 2.080 → 2.068 s,
+At leanVM `5b22238c` (EPYC, ours → `lean_pcs_prover`): membership 1.042 s, 4.34 GiB → 1.131 s, 10.01 GiB; pipeline
+2.291 s, 15.79 GB → 2.485 s, 20.04 GB. At `10e6fd15` (Core Ultra, AVX2, `3ada4189` → the port): membership 2.080 → 2.068
+s,
 peak 2.39 → 4.42 GiB; pipeline (low memory) 4.060 → 3.955 s, 4.01 → 4.76 GB.
 
 Before the PCS claims the pipeline took 2.06 s on the M4 Max and 0.59 s on 64 threads; π2 on the M4 Max before the

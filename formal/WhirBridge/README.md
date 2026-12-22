@@ -165,5 +165,5 @@ import them:
 ## Building
 
 A library of `formal/EndToEnd`: `cd formal/EndToEnd && lake build WhirBridge`, against a built leanerVM `6175f1a0` at
-`formal/leanervm` (on h1 a link to `/root/pcs-quotient-fv/leanervm`; AGENTS.md, "Lean builds"). The `Pcs*` modules
-build in about 15 s on h1, the `Large*` ones in about 20 s.
+`formal/leanervm` (AGENTS.md, "Lean builds"). The `Pcs*` modules
+build in about 15 s on an AMD Ryzen 7 PRO 8700GE, the `Large*` ones in about 20 s.
