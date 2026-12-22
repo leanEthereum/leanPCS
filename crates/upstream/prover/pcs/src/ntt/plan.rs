@@ -179,9 +179,9 @@ fn deep_start(log_d: usize, num_ntts: usize, start: usize) -> usize {
 /// - A gathered layer costs more than a deep one, its rows scattered over more streams than the prefetcher follows.
 /// - So the budget is sized to push layers into the deep pass, not to fit a cache.
 /// - It exceeds [`L3_WORDS`], which then changes no plan.
-#[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+#[cfg(not(all(target_arch = "aarch64", target_vendor = "apple")))]
 pub(super) const L2_WORDS: usize = 1 << 17;
-#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
 pub(super) const L2_WORDS: usize = 1 << 21;
 
 /// Deep sub-blocks cut per worker, as a log.
@@ -189,9 +189,9 @@ pub(super) const L2_WORDS: usize = 1 << 21;
 /// - Apple silicon mixes performance and efficiency cores.
 /// - With one sub-block each, the performance cores would wait on the efficiency cores' sub-blocks.
 /// - Elsewhere every core is alike, and one each suffices.
-#[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+#[cfg(not(all(target_arch = "aarch64", target_vendor = "apple")))]
 const LOG_SUBS_PER_WORKER: usize = 0;
-#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
 const LOG_SUBS_PER_WORKER: usize = 2;
 
 /// Words a deep sub-block may span when it alone covers every layer.

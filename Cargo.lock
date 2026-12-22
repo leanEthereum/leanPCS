@@ -1606,6 +1606,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ios_bench"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "pcs_claim",
+ "primitives",
+ "quotient",
+ "rand 0.9.5",
+]
+
+[[package]]
 name = "itertools"
 version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

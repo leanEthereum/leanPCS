@@ -1,0 +1,60 @@
+# The iOS benchmark's build (README.md). Kept here, outside .github/workflows, so that it never runs in this
+# repository: copied to .github/workflows/ of a private copy, it builds the Rust staticlib and the XcodeGen app on a
+# macOS runner and uploads Device Farm's XCTEST packages (app.ipa, tests.zip; also ad-hoc signed variants).
+name: ios-bench
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust for aarch64-apple-ios
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-ios
+          rustup default stable
+          rustc --version
+      - name: The staticlib
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+          RUSTFLAGS: "-C target-cpu=apple-a15"
+        run: |
+          cargo rustc --release -p ios_bench --lib --crate-type staticlib --target aarch64-apple-ios \
+            -- --print native-static-libs
+          mkdir -p mobile/ios/lib
+          cp target/aarch64-apple-ios/release/libios_bench.a mobile/ios/lib/
+          ls -la mobile/ios/lib
+          nm -gU mobile/ios/lib/libios_bench.a 2>/dev/null | grep lpq_ || true
+      - name: The app and its test bundle
+        working-directory: mobile/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -version
+          xcodebuild build-for-testing -project LPQBench.xcodeproj -scheme LPQBench -sdk iphoneos \
+            -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -n 40
+      - name: Device Farm packages
+        working-directory: mobile/ios
+        run: |
+          P=build/Build/Products/Release-iphoneos
+          ls -la $P $P/LPQBench.app $P/LPQBench.app/PlugIns
+          mkdir -p out
+          pack() { # dir-of-app suffix
+            rm -rf stage && mkdir -p stage/Payload && cp -R "$1/LPQBench.app" stage/Payload/
+            (cd stage && zip -qry "../out/app$2.ipa" Payload)
+            (cd "$1/LPQBench.app/PlugIns" && zip -qry "$OLDPWD/out/tests$2.zip" LPQBenchTests.xctest)
+          }
+          pack $P ""
+          cp -R $P signed
+          codesign -f -s - signed/LPQBench.app/PlugIns/LPQBenchTests.xctest
+          codesign -f -s - signed/LPQBench.app
+          codesign -dv signed/LPQBench.app 2>&1 | head -5
+          pack signed "-adhoc"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: devicefarm
+          path: mobile/ios/out/
+          retention-days: 3

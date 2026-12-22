@@ -16,11 +16,18 @@
 //! ```
 //!
 //! The arena's threshold: [`DEFAULT_ARENA_MIB`], or [`set_arena`] (`0` for none; a binary may read it from its
-//! environment, the library does not). Elsewhere than on Linux there is no arena: jemalloc serves everything.
+//! environment, the library does not). Elsewhere than on Linux there is no arena: jemalloc serves everything (on
+//! iOS, the system's allocator: `mobile/ios`'s benchmark).
 
 use std::alloc::{GlobalAlloc, Layout};
 
-/// jemalloc for the small allocations, the arena (Linux) for the big ones.
+/// The allocator of everything the arena does not serve: jemalloc, or on iOS the system's.
+#[cfg(not(target_os = "ios"))]
+use allocator::Jemalloc as Small;
+#[cfg(target_os = "ios")]
+use std::alloc::System as Small;
+
+/// jemalloc for the small allocations (the system's allocator on iOS), the arena (Linux) for the big ones.
 pub struct ProverAlloc;
 
 /// The arena's default threshold, in MiB.
@@ -244,6 +251,7 @@ pub fn arena_stats() -> (usize, usize) {
 /// Returns the freed memory the allocator keeps (jemalloc's, the arena's free ranges) to the system: the next
 /// allocations fault their pages again.
 pub fn release() {
+    #[cfg(not(target_os = "ios"))]
     allocator::release();
     #[cfg(target_os = "linux")]
     arena::purge();
@@ -275,7 +283,7 @@ unsafe impl GlobalAlloc for ProverAlloc {
             return arena::alloc(layout.size(), layout.align(), false);
         }
         // SAFETY: forwarded.
-        unsafe { allocator::Jemalloc.alloc(layout) }
+        unsafe { Small.alloc(layout) }
     }
 
     #[inline]
@@ -285,7 +293,7 @@ unsafe impl GlobalAlloc for ProverAlloc {
             return arena::alloc(layout.size(), layout.align(), true);
         }
         // SAFETY: forwarded.
-        unsafe { allocator::Jemalloc.alloc_zeroed(layout) }
+        unsafe { Small.alloc_zeroed(layout) }
     }
 
     #[inline]
@@ -295,7 +303,7 @@ unsafe impl GlobalAlloc for ProverAlloc {
             return arena::free(ptr, layout.size());
         }
         // SAFETY: forwarded: jemalloc's.
-        unsafe { allocator::Jemalloc.dealloc(ptr, layout) }
+        unsafe { Small.dealloc(ptr, layout) }
     }
 
     #[inline]
@@ -315,7 +323,7 @@ unsafe impl GlobalAlloc for ProverAlloc {
             }
         }
         // SAFETY: forwarded: jemalloc's.
-        unsafe { allocator::Jemalloc.realloc(ptr, layout, new_size) }
+        unsafe { Small.realloc(ptr, layout, new_size) }
     }
 }
 

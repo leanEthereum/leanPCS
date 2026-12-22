@@ -10,5 +10,8 @@ description = "The provers' global allocator: leanVM's jemalloc, the big buffers
 workspace = true
 
 [dependencies]
-allocator.workspace = true
 libc.workspace = true
+
+# jemalloc everywhere but iOS, where the system allocator serves everything (the iOS benchmark app, `mobile/ios`).
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+allocator.workspace = true

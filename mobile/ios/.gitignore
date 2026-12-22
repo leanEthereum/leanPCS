@@ -1,0 +1,7 @@
+lib/
+build/
+out/
+stage/
+signed/
+*.xcodeproj/
+App/Info.plist

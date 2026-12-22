@@ -76,3 +76,7 @@ upstream is listed below.
   `live_radix`, every target); on aarch64, a lane-major gathered pass's and a rebuild's tasks one octet of lanes of a
   residue batch (`stage.rs`, `octet_tasks`), and software prefetch of their strided reads (`scratch.rs`, `prefetch`).
   The same codewords.
+- Apple silicon is `target_vendor = "apple"` on aarch64, not only macOS (2026-12-22, for the iOS benchmark,
+  `mobile/ios`): iOS gets macOS's NTT plan (`plan.rs`'s `L2_WORDS`, `LOG_SUBS_PER_WORKER`), reduction (`kernels.rs`,
+  `shift`), `primitives::REBUILD_OVER_STORE`, and `parallel`'s core topology and QoS classes; `bench_harness`'s
+  `peak_rss_bytes` reads `ru_maxrss` as bytes on every Apple target. Nothing changes off Apple targets.

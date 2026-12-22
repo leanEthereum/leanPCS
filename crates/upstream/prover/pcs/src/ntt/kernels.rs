@@ -1037,7 +1037,7 @@ mod neon {
         // Apple silicon keeps `shift`, which was measured there; `tbl` is measured on the Galaxy S21 only.
         const RED: &str = match option_env!("NTT_RED") {
             Some(v) => v,
-            None if cfg!(target_os = "macos") => "shift",
+            None if cfg!(target_vendor = "apple") => "shift",
             None => "tbl",
         };
         if const_eq(RED, "pmull4") {

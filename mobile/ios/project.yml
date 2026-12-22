@@ -1,0 +1,51 @@
+# XcodeGen spec of the iOS benchmark app (README.md): `xcodegen generate` in this directory, after the Rust staticlib
+# is built into lib/libios_bench.a.
+name: LPQBench
+options:
+  bundleIdPrefix: org.lpqbench
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ARCHS: arm64
+    ENABLE_BITCODE: NO
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+targets:
+  LPQBench:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: LPQBench
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.lpqbench.app
+  LPQBenchTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: LPQBench
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.lpqbench.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LPQBench.app/LPQBench"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        OTHER_LDFLAGS: ["$(PROJECT_DIR)/lib/libios_bench.a", "-framework", "Security"]
+schemes:
+  LPQBench:
+    build:
+      targets:
+        LPQBench: all
+        LPQBenchTests: [test]
+    test:
+      config: Release
+      targets: [LPQBenchTests]

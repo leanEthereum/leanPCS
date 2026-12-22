@@ -1,0 +1,20 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "ios_bench"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The membership prover's benchmark (quotient's `v5z_bench`) as a C function, for the iOS app of mobile/ios"
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+quotient.workspace = true
+pcs_claim.workspace = true
+primitives.workspace = true
+rand.workspace = true
+libc.workspace = true
