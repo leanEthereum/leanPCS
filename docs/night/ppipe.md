@@ -44,7 +44,7 @@ app may pin 4 threads to the big cores on the A56 (`LEANVM_NUM_THREADS=4`, `task
 
 ## 4. Overlap
 
-π2's proof not waiting for π1's openings (`PIPELINE_OVERLAP`): x86 1.98 vs 1.97 s (4 interleaved rounds), A56 16.03
+π2's proof not waiting for π1's openings (a switch, removed: no gain): x86 1.98 vs 1.97 s (4 interleaved rounds), A56 16.03
 vs 15.93 s, S21 17.93 vs 17.90 s (hot). The two provers share one pool whose dispatches serialize; π1's openings are
 4% of the total. Kept as a switch, rejected.
 
