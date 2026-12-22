@@ -755,11 +755,7 @@ mod avx2 {
     /// With 128-bit PCLMULQDQ only, keeping one vector per row leaves eight YMM registers free for
     /// the radix-8 reduction temps and avoids stack spills inside the twelve butterflies.
     #[cfg(target_feature = "vpclmulqdq")]
-    const LANE_VECTORS: usize = match option_env!("NTT_LV") {
-        Some(v) if const_eq(v, "1") => 1,
-        Some(v) if const_eq(v, "3") => 3,
-        _ => 2,
-    };
+    const LANE_VECTORS: usize = 2;
     #[cfg(not(target_feature = "vpclmulqdq"))]
     const LANE_VECTORS: usize = 1;
 
