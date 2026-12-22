@@ -910,10 +910,11 @@ mod arm {
 
     use super::Pair;
 
-    /// The backend with `SHA3` (Armv8.2-SHA3: Cortex-X2, A710, A510 and later): two states in NEON, four of each
-    /// row's five χ lanes in plain `BIC` and `EOR` rather than `BCAX` (more pipes run them), and a third state in the
-    /// integer registers.
-    pub(super) type Sha3Lane = Pair<Neon<true, 4>, u64>;
+    /// The backend with `SHA3` (Armv8.2-SHA3: Cortex-X2, A710, A510 and later): two states in NEON, χ in `BCAX`, and
+    /// a third state in the integer registers. On the Galaxy S25 (Oryon) and A56 (Cortex-A720 and A520) it beats four
+    /// of each row's five χ lanes in plain `BIC` and `EOR` (`Neon<true, 4>`, the previous choice) by 10% and more on
+    /// eight threads (`docs/mobile/keccak.md`).
+    pub(super) type Sha3Lane = Pair<Neon<true, 0>, u64>;
     /// The backend without (Cortex-X1, A78, A55: the Galaxy S21): two states in NEON and a third in the integer
     /// registers, whose instructions interleave on the integer pipes the NEON code leaves idle. On the S21 it beats
     /// NEON alone and the integer code alone on the big and the little cores, and every other mix measured

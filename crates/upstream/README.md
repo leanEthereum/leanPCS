@@ -66,8 +66,9 @@ upstream is listed below.
   `Split rows`, `Merkle open` in level 0's opening. (The rebuild's padding lanes are skipped by the encode's
   `run_layers_skipping`, below.)
 - `keccak256` (`src/lanes.rs`): on AArch64 the batched permutation runs three states, two in NEON and one in the
-  integer registers (`Pair`): `Pair<Neon<false>, u64>` without SHA3, `Pair<Neon<true, 4>, u64>` with it (four of a
-  row's χ lanes in `BIC`/`EOR` off `BCAX`); upstream runs two in NEON. A batch's remainder is hashed as one
+  integer registers (`Pair`): `Pair<Neon<false>, u64>` without SHA3, `Pair<Neon<true, 0>, u64>` with it (χ in `BCAX`;
+  `Neon<true, 4>`, four of a row's χ lanes in `BIC`/`EOR`, is 10% slower on the Galaxy S25 and A56); upstream runs
+  two in NEON. A batch's remainder is hashed as one
   zero-extended group, not one state at a time. Same digests; [`docs/mobile/keccak.md`](../../docs/mobile/keccak.md).
 - `prover/pcs/src/ntt` (the commitments' encode on aarch64, `docs/mobile/encode.md`): the NEON product's reduction by
   PMULL2 and a `TBL` lookup (`kernels.rs`, `reduce_pair_tbl`, the default `NTT_RED=tbl` off macOS); the leading zero

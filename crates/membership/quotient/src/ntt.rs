@@ -355,11 +355,18 @@ mod lanes {
         U(std::array::from_fn(|i| unsafe { veorq_u64(a.0[i], b.0[i]) }))
     }
 
+    /// Lane `i` reduced: [`reduce_u_tbl`], or [`reduce_u_shift`] if built with `QNTT_RED=shift` (as leanPCS's encode
+    /// takes `NTT_RED`).
+    #[inline(always)]
+    pub fn reduce_u(p: U) -> V {
+        if matches!(option_env!("QNTT_RED"), Some("shift")) { reduce_u_shift(p) } else { reduce_u_tbl(p) }
+    }
+
     /// Lane `i` reduced, a pair of lanes at a time: their high words `H` (degree at most 62) zipped into one register
     /// and folded by shifts, no PMULL. `H x^64 = trunc(G · 0x1B)` with `G = H ^ (H >> 60) ^ (H >> 61)` (the fold's
     /// overflow folded first), so a pair is `L ^ G ^ (G << 1) ^ (G << 3) ^ (G << 4)`.
     #[inline(always)]
-    pub fn reduce_u(p: U) -> V {
+    pub fn reduce_u_shift(p: U) -> V {
         // SAFETY: NEON is baseline on aarch64; `xor3_u64` is EOR3 where sha3 is enabled.
         V(std::array::from_fn(|j| unsafe {
             let (p0, p1) = (p.0[2 * j], p.0[2 * j + 1]);
@@ -368,6 +375,27 @@ mod lanes {
             let r = xor3_u64(l, g, vshlq_n_u64::<1>(g));
             xor3_u64(r, vshlq_n_u64::<3>(g), vshlq_n_u64::<4>(g))
         }))
+    }
+
+    /// [`reduce_u`] by a lookup, as leanPCS's encode on the phones (`pcs::ntt::kernels`, `reduce_pair_tbl`,
+    /// `docs/mobile/encode.md`): `q_i = H_i · 0x1B` by PMULL2 on the products as they are (no zip first), its high word
+    /// `O_i < 8`, then `L_i ^ M_i ^ O_i · 0x1B`, the last one `TBL`.
+    #[inline(always)]
+    pub fn reduce_u_tbl(p: U) -> V {
+        /// `x · 0x1B` carry-less for `x < 8`; zero past them, so that the zero bytes of `O` look up zero.
+        const TIMES_R: [u8; 16] = [0x00, 0x1B, 0x36, 0x2D, 0x6C, 0x77, 0x5A, 0x41, 0, 0, 0, 0, 0, 0, 0, 0];
+        // SAFETY: the module's cfg enables aes (PMULL); the table is 16 readable bytes.
+        unsafe {
+            let r = vdupq_n_u64(primitives::field::gf2_64::R64);
+            let table = vld1q_u8(TIMES_R.as_ptr());
+            V(std::array::from_fn(|j| {
+                let (p0, p1) = (p.0[2 * j], p.0[2 * j + 1]);
+                let (q0, q1) = (pmull_hi_asm(p0, r), pmull_hi_asm(p1, r));
+                let low = vzip1q_u64(veorq_u64(p0, q0), veorq_u64(p1, q1));
+                let over = vreinterpretq_u8_u64(vzip2q_u64(q0, q1));
+                veorq_u64(low, vreinterpretq_u64_u8(vqtbl1q_u8(table, over)))
+            }))
+        }
     }
 
     /// Lane `i` is `a_i b_i` in K.
@@ -1656,7 +1684,21 @@ impl Mul for Ex8 {
         let d0 = xor_u(xor_u(p0, p1), xor_u(p2, p12));
         let d1 = xor_u(xor_u(p0, p01), p12);
         let d2 = xor_u(xor_u(p0, p1), p02);
-        Self([reduce_u(d0), reduce_u(d1), reduce_u(d2)])
+        Self([reduce_ext(d0), reduce_ext(d1), reduce_ext(d2)])
+    }
+}
+
+/// An [`Ex8`] product's limb reduced: on AArch64 by the shift fold, which takes no PMULL, where the six lane products
+/// already load the PMULL pipes (the lookup is 10% slower here on the Galaxy S25 and A56, `docs/mobile/recursion.md`).
+#[inline(always)]
+fn reduce_ext(p: U) -> V {
+    #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+    {
+        lanes::reduce_u_shift(p)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+    {
+        reduce_u(p)
     }
 }
 
@@ -3023,7 +3065,11 @@ fn row_steps() -> &'static [[u64; 3]; 32] {
 /// `base` holds `8 size` words of the caller's own.
 #[inline(always)]
 unsafe fn own_stepped<T: RowLanes>(kind: &T, base: *mut u64, first: usize, size: usize) {
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
+    // On AArch64 too, where `lanes_with`'s products are on every lane, half of them for nothing (`own_transposed`).
+    #[cfg(any(
+        all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"),
+        all(target_arch = "aarch64", target_feature = "aes")
+    ))]
     if size.is_multiple_of(8) {
         // SAFETY: forwarded; `first` is a multiple of `size`, so of eight.
         return unsafe { own_transposed(kind, base, first, size) };
@@ -3060,7 +3106,10 @@ unsafe fn own_stepped<T: RowLanes>(kind: &T, base: *mut u64, first: usize, size:
 
 /// [`own_transposed`]'s twiddle steps: from row `8 q` to `8 (q + 1)` a row's twiddles move by `B(2 d), B(4 d), B(8 d)`,
 /// `d = 8 (q ^ (q + 1)) = 8 (2^(z + 1) - 1)` for `z` the trailing ones of `q` (`B` is linear); entry `z`.
-#[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
+#[cfg(any(
+    all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"),
+    all(target_arch = "aarch64", target_feature = "aes")
+))]
 fn group_steps() -> &'static [[u64; 3]; 32] {
     static STEPS: std::sync::OnceLock<[[u64; 3]; 32]> = std::sync::OnceLock::new();
     STEPS.get_or_init(|| {
@@ -3075,7 +3124,7 @@ fn group_steps() -> &'static [[u64; 3]; 32] {
     })
 }
 
-/// [`own_stepped`] eight rows at a time, transposed (AVX-512): lane `k` of vector `j` is row `R + k`'s word `j`, so a
+/// [`own_stepped`] eight rows at a time, transposed (AVX-512, and NEON with PMULL): lane `k` of vector `j` is row `R + k`'s word `j`, so a
 /// row's butterflies (between its words) are butterflies between whole vectors, each vector's twiddles the eight
 /// rows' (row `R + k`'s are row `R`'s plus `k`'s: `B` is linear). Each layer's products are then whole vector
 /// products rather than half of [`paired`]'s, and the swaps between lanes two transposes. The same butterflies, so
@@ -3083,7 +3132,10 @@ fn group_steps() -> &'static [[u64; 3]; 32] {
 ///
 /// # Safety
 /// `base` holds `8 size` words of the caller's own, `size` and `first` multiples of eight.
-#[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
+#[cfg(any(
+    all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"),
+    all(target_arch = "aarch64", target_feature = "aes")
+))]
 #[inline(always)]
 unsafe fn own_transposed<T: RowLanes>(kind: &T, base: *mut u64, first: usize, size: usize) {
     debug_assert!(size.is_multiple_of(8) && first.is_multiple_of(8));
@@ -3917,6 +3969,9 @@ mod neon_tests {
                     .0
             });
             assert_eq!(words(reduce_u(acc)), want);
+            // Both reductions, whichever `reduce_u` is.
+            assert_eq!(words(super::lanes::reduce_u_shift(acc)), want);
+            assert_eq!(words(super::lanes::reduce_u_tbl(acc)), want);
             assert_eq!(words(splat(a[0][1])), [a[0][1]; 8]);
             assert_eq!(words(xor(va, vb)), std::array::from_fn(|i| a[0][i] ^ b[0][i]));
             assert_eq!(words(swap::<1>(va)), std::array::from_fn(|i| a[0][i ^ 1]));
