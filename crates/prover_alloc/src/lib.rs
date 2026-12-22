@@ -1,6 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The provers' global allocator: leanVM's jemalloc (`allocator`, its freed pages kept), with the big buffers (at
-//! least 2 MiB by default) served from one arena on Linux (night runs `rmem2`, `mmem2`: `docs/night/mmem2.md`).
+//! least 2 MiB by default) served from one arena on Linux and Android (night runs `rmem2`, `mmem2`:
+//! `docs/night/mmem2.md`).
 //!
 //! A proof allocates its big buffers phase after phase in other sizes. jemalloc keeps the freed extents it cannot
 //! reuse for them (1–2 GB above the live bytes in the recursion's pipeline), and mapping each afresh faults its pages
@@ -16,9 +17,9 @@
 //! ```
 //!
 //! The arena's threshold: [`DEFAULT_ARENA_MIB`], or [`set_arena`] (`0` for none; a binary may read it from its
-//! environment, the library does not). Elsewhere than on Linux there is no arena: jemalloc serves everything (on
-//! iOS, the system's allocator for the small allocations and a mapping of its own for each big one, [`direct`]:
-//! `mobile/ios`'s benchmark).
+//! environment, the library does not). Elsewhere than on Linux and Android there is no arena: jemalloc serves
+//! everything (on iOS, the system's allocator for the small allocations and a mapping of its own for each big one,
+//! [`direct`]: `mobile/ios`'s benchmark).
 
 use std::alloc::{GlobalAlloc, Layout};
 
@@ -28,8 +29,8 @@ use allocator::Jemalloc as Small;
 #[cfg(target_os = "ios")]
 use std::alloc::System as Small;
 
-/// jemalloc for the small allocations (the system's allocator on iOS), the arena (Linux) or their own mappings (iOS)
-/// for the big ones.
+/// jemalloc for the small allocations (the system's allocator on iOS), the arena (Linux, Android) or their own mappings
+/// (iOS) for the big ones.
 pub struct ProverAlloc;
 
 /// The arena's default threshold, in MiB.
@@ -76,14 +77,15 @@ mod direct {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 mod arena {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// The address space reserved (not committed: a page is resident once written).
-    const RESERVE: usize = 1 << 40;
+    /// The address space reserved (not committed: a page is resident once written): 1 TiB, 64 GiB on Android (whose
+    /// kernels give a process 39 bits of address space).
+    const RESERVE: usize = if cfg!(target_os = "android") { 1 << 36 } else { 1 << 40 };
     const HUGE: usize = 2 << 20;
     /// The granule; an allocation's offset in its first page is below it.
     const SLACK: usize = 4096;
@@ -278,22 +280,22 @@ mod arena {
     }
 }
 
-/// From now on, allocations of at least `mib` MiB come from the arena (Linux; `0`: none). Without a call,
+/// From now on, allocations of at least `mib` MiB come from the arena (Linux, Android; `0`: none). Without a call,
 /// [`DEFAULT_ARENA_MIB`]'s from the first big allocation.
 pub fn set_arena(mib: usize) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     arena::set(mib << 20);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     let _ = mib;
 }
 
 /// The arena's bytes handed out and its written extent (the pages it touched, at most), in bytes.
 pub fn arena_stats() -> (usize, usize) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         arena::stats()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         (0, 0)
     }
@@ -313,15 +315,15 @@ pub fn release() {
         // SAFETY: every zone (null), no goal.
         unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     arena::purge();
 }
 
-/// Returns the pages wholly inside `words` to the system (Linux: `MADV_DONTNEED`; Apple targets: fresh anonymous pages
-/// mapped over them, whose footprint is nothing until written; elsewhere nothing): they read zero when next touched.
-/// For the dead part of a live buffer, so that it is no longer resident.
+/// Returns the pages wholly inside `words` to the system (Linux, Android: `MADV_DONTNEED`; Apple targets: fresh
+/// anonymous pages mapped over them, whose footprint is nothing until written; elsewhere nothing): they read zero when
+/// next touched. For the dead part of a live buffer, so that it is no longer resident.
 pub fn discard<T: Copy>(words: &mut [T]) {
-    #[cfg(any(target_os = "linux", target_vendor = "apple"))]
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
     {
         // Apple silicon's pages are 16 KiB (a larger multiple of x86 macOS's 4 KiB serves both).
         const PAGE: usize = if cfg!(target_vendor = "apple") { 16384 } else { 4096 };
@@ -329,7 +331,7 @@ pub fn discard<T: Copy>(words: &mut [T]) {
         let end = (words.as_mut_ptr() as usize + std::mem::size_of_val(words)) / PAGE * PAGE;
         if end > start {
             // SAFETY: whole pages inside `words`, which the caller holds mutably: plain data (`Copy`), zero after.
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "android"))]
             unsafe {
                 libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED)
             };
@@ -348,7 +350,7 @@ pub fn discard<T: Copy>(words: &mut [T]) {
             };
         }
     }
-    #[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
     let _ = words;
 }
 
@@ -402,7 +404,7 @@ pub fn footprint() -> Option<(u64, u64)> {
 unsafe impl GlobalAlloc for ProverAlloc {
     #[inline]
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         if arena::wants(layout.size(), layout.align()) {
             return arena::alloc(layout.size(), layout.align(), false);
         }
@@ -416,7 +418,7 @@ unsafe impl GlobalAlloc for ProverAlloc {
 
     #[inline]
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         if arena::wants(layout.size(), layout.align()) {
             return arena::alloc(layout.size(), layout.align(), true);
         }
@@ -431,7 +433,7 @@ unsafe impl GlobalAlloc for ProverAlloc {
 
     #[inline]
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         if arena::owns(ptr) {
             return arena::free(ptr, layout.size());
         }
@@ -446,11 +448,11 @@ unsafe impl GlobalAlloc for ProverAlloc {
 
     #[inline]
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         let moved = arena::owns(ptr) || arena::wants(new_size, layout.align());
         #[cfg(target_os = "ios")]
         let moved = direct::wants(layout.size(), layout.align()) || direct::wants(new_size, layout.align());
-        #[cfg(any(target_os = "linux", target_os = "ios"))]
+        #[cfg(any(target_os = "linux", target_os = "android", target_os = "ios"))]
         if moved {
             // SAFETY: a layout of `layout`'s alignment and a size the caller vouches for.
             let new_layout = unsafe { Layout::from_size_align_unchecked(new_size, layout.align()) };
@@ -504,7 +506,7 @@ mod tests {
         release();
         let z = vec![0u64; 1 << 20];
         assert!(z.iter().all(|&x| x == 0));
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         assert!(arena_stats().1 > 0);
     }
 }

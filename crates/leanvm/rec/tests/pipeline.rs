@@ -26,7 +26,7 @@ static ALLOC: memprof::Counting = memprof::Counting;
 /// keeping it to grow into, and `narenas:1` gives every thread one arena, so that π1's freed buffers serve π2 (which
 /// runs on its own thread) and each proof's serve the next: the warm passes' resident peak 15.8 GB → 10.8 GB on AVX2
 /// (an Intel Core Ultra 7 265), the time the same (`docs/night/rprov.md`). A proposal for leanVM's `allocator`.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 #[unsafe(export_name = "_rjem_malloc_conf_2_conf_harder")]
 static MALLOC_CONF_LAST: &[u8; 23] = b"retain:false,narenas:1\0";
 
@@ -337,7 +337,6 @@ fn trace_to_recursion() {
         // The proofs' fingerprints: at the reference trace, π1's stream is the committed vector's
         // (`keccak128_rec4.txt`), and the four Keccak-256s below are pinned (the provers are deterministic).
         let (s1, o1, s2, o2) = first.expect("a pass");
-        let reference = vectors::committed(leanvm_rec::PI1_VECTOR_128);
         let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
         let prints = [
             ("pi1 stream", hex(&primitives::hash::hash(&s1))),
@@ -348,7 +347,9 @@ fn trace_to_recursion() {
         for (name, print) in &prints {
             println!("{name} keccak {print}");
         }
-        if reference.shape == shape && reference.public == public {
+        // The committed vector read at the reference shape only (from the source tree, which a phone does not have).
+        let reference = (shape == leanvm_rec::REFERENCE).then(|| vectors::committed(leanvm_rec::PI1_VECTOR_128));
+        if let Some(reference) = reference.filter(|r| r.shape == shape && r.public == public) {
             assert_eq!(reference.stream(), &s1[..], "π1's stream is the committed vector's");
             println!("π1's stream is the committed vector {}'s", leanvm_rec::PI1_VECTOR_128);
             for ((name, print), pinned) in prints.iter().zip(REFERENCE_PRINTS) {
