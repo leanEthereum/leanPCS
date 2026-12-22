@@ -42,8 +42,8 @@ pub const DEFAULT_ARENA_MIB: usize = 2;
 mod direct {
     /// The smallest allocation mapped on its own: 8 MiB.
     pub const FROM: usize = 8 << 20;
-    /// Apple silicon's page: the largest alignment a mapping gives.
-    const PAGE: usize = 16384;
+    /// The page, the largest alignment a mapping gives: 16 KiB on Apple silicon, 4 KiB on the Intel simulator.
+    const PAGE: usize = if cfg!(target_arch = "aarch64") { 16384 } else { 4096 };
 
     #[inline]
     pub fn wants(size: usize, align: usize) -> bool {
