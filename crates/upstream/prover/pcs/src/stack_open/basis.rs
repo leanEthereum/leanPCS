@@ -19,6 +19,7 @@ use primitives::field::{Acc8, F64, F192, F192x8, Weights8, dot_base, msg_lone8_e
 use std::mem::MaybeUninit;
 
 use super::{RingSwitchOpen, StackClaim};
+use crate::ntt::LaneShape;
 use crate::ring_switch::{RingWeight, coordinate_basis};
 use crate::tensor_algebra::{DEGREE_E, transpose_s_hat};
 use crate::whir::InitialBasis;
@@ -128,12 +129,24 @@ fn flush(folds: &mut [Option<[F192; ROWS]>], masses: &mut [F192], sigmas: &mut [
     }
 }
 
-/// For each block of `2^LOW_VARS` words of `stack`, whether it equals the block before it.
-fn equal_blocks(stack: &[F64]) -> Vec<bool> {
+/// For each block of `2^LOW_VARS` words of `stack` (lanes of `lane_block` words, of `shapes` or none), whether it
+/// equals the block before it; a block the shapes say is zero, and one after it, are not read and not tagged.
+fn equal_blocks(stack: &[F64], lane_block: usize, shapes: &[LaneShape]) -> Vec<bool> {
     let blocks = primitives::cast_slice::<F64, u64>(stack)
         .as_chunks::<{ 1 << LOW_VARS }>()
         .0;
-    parallel::map_collect(blocks.len(), |b| b > 0 && blocks[b] == blocks[b - 1])
+    let per_lane = lane_block >> LOW_VARS;
+    let zero = |b: usize| zero_block(shapes, b / per_lane, b % per_lane, LOW_VARS);
+    parallel::map_collect(blocks.len(), |b| {
+        b > 0 && !zero(b) && !zero(b - 1) && blocks[b] == blocks[b - 1]
+    })
+}
+
+/// Whether `shapes` (one a lane, or none) say block `h` of `2^low` words of lane `lane` is zero. [Added here.]
+fn zero_block(shapes: &[LaneShape], lane: usize, h: usize, low: usize) -> bool {
+    shapes
+        .get(lane)
+        .is_some_and(|shape| !shape.allows_range(h << low..(h + 1) << low))
 }
 
 /// A ring claim's block structure and where its terms sit.
@@ -165,6 +178,8 @@ pub(crate) struct Terms {
     repeats: Vec<bool>,
     /// Claims whose projection onto the stack's lanes the caller gave, one value per lane.
     known: Vec<(usize, Vec<F192>)>,
+    /// The shape of each lane of the stack, or none: what they say is zero is not read. [Added here.]
+    shapes: Vec<LaneShape>,
 }
 
 impl Terms {
@@ -172,6 +187,11 @@ impl Terms {
     fn gamma(&self, c: usize) -> &[F192] {
         let n_blocks = 1 << (self.lane_vars - self.low_vars);
         &self.gamma[c * n_blocks..][..n_blocks]
+    }
+
+    /// The shape of each lane of the stack, or none.
+    pub(crate) fn shapes(&self) -> &[LaneShape] {
+        &self.shapes
     }
 
     /// One term per claim, then [`DEGREE_E`] per ring claim.
@@ -198,8 +218,9 @@ impl Terms {
                 .repeats
                 .get(lane * n_blocks + blocks.start..lane * n_blocks + blocks.end)
                 .unwrap_or(&[]);
+            let zero: Vec<bool> = blocks.clone().map(|h| zero_block(&self.shapes, lane, h, low)).collect();
             let mut projection = Projection::new(self, blocks);
-            projection.feed(self, words, repeats);
+            projection.feed(self, words, repeats, &zero);
             let mut row = vec![F192::ZERO; n_terms];
             projection.finish(self, &mut row);
             row
@@ -317,18 +338,18 @@ impl Projection {
     }
 
     /// Feeds the range's `words` with their repeat tags: a tag says a block equals the one before it, and means
-    /// nothing on the range's first block.
-    fn feed(&mut self, terms: &Terms, words: &[F64], repeats: &[bool]) {
+    /// nothing on the range's first block. A block `zero` tags is zero, and not read.
+    fn feed(&mut self, terms: &Terms, words: &[F64], repeats: &[bool], zero: &[bool]) {
         match terms.low_vars {
-            6 => self.sweep::<8>(terms, words, repeats),
-            7 => self.sweep::<16>(terms, words, repeats),
-            8 => self.sweep::<32>(terms, words, repeats),
-            9 => self.sweep::<64>(terms, words, repeats),
-            _ => self.sweep::<128>(terms, words, repeats),
+            6 => self.sweep::<8>(terms, words, repeats, zero),
+            7 => self.sweep::<16>(terms, words, repeats, zero),
+            8 => self.sweep::<32>(terms, words, repeats, zero),
+            9 => self.sweep::<64>(terms, words, repeats, zero),
+            _ => self.sweep::<128>(terms, words, repeats, zero),
         }
     }
 
-    fn sweep<const CHUNKS: usize>(&mut self, terms: &Terms, words: &[F64], repeats: &[bool]) {
+    fn sweep<const CHUNKS: usize>(&mut self, terms: &Terms, words: &[F64], repeats: &[bool], zero: &[bool]) {
         let (low, start) = (terms.low_vars, self.blocks.start);
         let n_blocks = words.len() >> low;
         debug_assert_eq!(n_blocks, self.blocks.len());
@@ -343,6 +364,9 @@ impl Projection {
                     if !repeat(h) {
                         *dot = None;
                     }
+                    if zero[h] {
+                        *dot = Some(F192::ZERO);
+                    }
                     if pattern.project && pattern.active[start + h] {
                         self.q[p * range + h] = *dot.get_or_insert_with(|| pattern.low.dot(block(h)));
                     }
@@ -351,6 +375,10 @@ impl Projection {
             for h in blocks {
                 if !repeat(h) {
                     flush(&mut self.folds, &mut self.masses, &mut self.sigmas);
+                }
+                // A zero block folds to zero, and the block after it is not a repeat.
+                if zero[h] {
+                    continue;
                 }
                 let mut transposed = false;
                 for ((ring, fold), mass) in terms.rings.iter().zip(&mut self.folds).zip(&mut self.masses) {
@@ -409,10 +437,12 @@ impl Projection {
 ///
 /// `stack` is the committed lanes, `lane_vars` must be at least 6, and every claim must lie inside `2^log_n` words.
 /// `known[c]`, if given, is the projection of claim `c` onto each lane of `stack` ([`Terms::project`] of the claim
-/// alone), which the sweep then does not compute.
+/// alone), which the sweep then does not compute. `shapes` (one a lane of `stack`, or none) say what is zero, which
+/// no sweep reads.
 pub(super) fn initial_basis(
     known: &[Option<&[F192]>],
     stack: &[F64],
+    shapes: &[LaneShape],
     log_n: usize,
     lane_vars: usize,
     claims: &[StackClaim],
@@ -450,10 +480,11 @@ pub(super) fn initial_basis(
             .collect(),
         // Padding repeats blocks, which the stack's projection skips, if it reads the stack.
         repeats: if low_vars == LOW_VARS && (!rings.is_empty() || known.len() < claims.len() || known.contains(&None)) {
-            tracing::info_span!("Repeats").in_scope(|| equal_blocks(stack))
+            tracing::info_span!("Repeats").in_scope(|| equal_blocks(stack, block, shapes))
         } else {
             Vec::new()
         },
+        shapes: shapes.to_vec(),
     };
     // The claims' lane weights, then the rings', each `1 << lane_bits` long.
     let mut lanes: Vec<F192> = Vec::new();

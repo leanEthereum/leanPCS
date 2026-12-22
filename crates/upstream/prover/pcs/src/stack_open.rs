@@ -54,6 +54,7 @@ use std::borrow::Cow;
 use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{F64, F192, powers};
 
+use super::ntt::LaneShape;
 use super::ring_switch;
 use super::whir::{Oracle, ProverData, TreeHash};
 use verifier::{MAX_STACKED_CLAIMS, WhirConfig};
@@ -217,8 +218,19 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     // lifted weight over the stack is never built.
     let lane_vars = log_n - config.folds[0];
     let rings: Vec<_> = rs_outputs.into_iter().map(|output| output.weight).collect();
-    let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&[], &stack, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
+    let initial_basis = tracing::info_span!("Basis").in_scope(|| {
+        basis::initial_basis(
+            &[],
+            &stack,
+            &prover_data.shapes,
+            log_n,
+            lane_vars,
+            point_claims,
+            lambdas_pd,
+            ring,
+            &rings,
+        )
+    });
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
@@ -301,8 +313,19 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
             .map(|(claim, &scalar)| scalar * claim.value())
             .sum();
         let known: Vec<Option<&[F192]>> = projections.iter().map(|&p| Some(p)).collect();
-        let basis = tracing::info_span!("Basis")
-            .in_scope(|| basis::initial_basis(&known, &stack, log_n, lane_vars, claims, scalars, &ring, &[]));
+        let basis = tracing::info_span!("Basis").in_scope(|| {
+            basis::initial_basis(
+                &known,
+                &stack,
+                &oracle.shapes,
+                log_n,
+                lane_vars,
+                claims,
+                scalars,
+                &ring,
+                &[],
+            )
+        });
         bases.push((basis, target, ps));
     }
     if let [_] = bases[..] {
@@ -325,15 +348,21 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
 }
 
 /// The projection of each claim's weight onto each lane of `stack`, in one sweep of it: what [`PointOpening`] takes.
-/// It depends on the stack and the claim alone, so it serves every opening of them.
-pub fn project_claims(stack: &[F64], config: &WhirConfig, claims: &[StackClaim]) -> Vec<Vec<F192>> {
+/// It depends on the stack and the claim alone, so it serves every opening of them. The sweep does not read what
+/// `shapes` (the commitment's, [`ProverData::shapes`], or none) say is zero. [Shapes added here.]
+pub fn project_claims(
+    stack: &[F64],
+    shapes: &[LaneShape],
+    config: &WhirConfig,
+    claims: &[StackClaim],
+) -> Vec<Vec<F192>> {
     let lane_vars = config.log_n - config.folds[0];
     let ring = RingSwitchOpen {
         offset: 0,
         claims: Vec::new(),
     };
     let ones = vec![F192::ONE; claims.len()];
-    let basis = basis::initial_basis(&[], stack, config.log_n, lane_vars, claims, &ones, &ring, &[]);
+    let basis = basis::initial_basis(&[], stack, shapes, config.log_n, lane_vars, claims, &ones, &ring, &[]);
     let rows = basis.terms.project(stack);
     (0..claims.len())
         .map(|c| rows.chunks_exact(claims.len()).map(|row| row[c]).collect())
@@ -457,6 +486,7 @@ mod tests {
                 let projected = basis::initial_basis(
                     &[],
                     &stack,
+                    &[],
                     lane_vars + LANE_ROUNDS,
                     lane_vars,
                     &claims,

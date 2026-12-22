@@ -179,9 +179,13 @@ fn deep_start(log_d: usize, num_ntts: usize, start: usize) -> usize {
 /// - A gathered layer costs more than a deep one, its rows scattered over more streams than the prefetcher follows.
 /// - So the budget is sized to push layers into the deep pass, not to fit a cache.
 /// - It exceeds [`L3_WORDS`], which then changes no plan.
-#[cfg(not(all(target_arch = "aarch64", target_vendor = "apple")))]
+/// - Not on iOS: an opening that keeps no codeword rebuilds every deep sub-block a query reads, and sub-blocks of
+///   `2^21` words take most of a large codeword (1.7 GiB for the membership proof's `T`, past an iPhone's memory
+///   limit). iOS takes `2^17`, as on x86: on a GitHub M1 runner the membership prover was no slower with it (4.68 s
+///   against 4.96 s for the reduction, 2.29 s against 2.74 s for the openings). [Changed here.]
+#[cfg(not(all(target_arch = "aarch64", target_vendor = "apple", not(target_os = "ios"))))]
 pub(super) const L2_WORDS: usize = 1 << 17;
-#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+#[cfg(all(target_arch = "aarch64", target_vendor = "apple", not(target_os = "ios")))]
 pub(super) const L2_WORDS: usize = 1 << 21;
 
 /// Deep sub-blocks cut per worker, as a log.

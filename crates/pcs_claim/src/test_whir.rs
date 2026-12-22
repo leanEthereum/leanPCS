@@ -160,7 +160,7 @@ pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], z: &[F192], s
         low_point: p.to_vec(),
         value,
     };
-    let projections = project_claims(table, &config, &[at(point, F192::ZERO), at(z, F192::ZERO)]);
+    let projections = project_claims(table, data.shapes(), &config, &[at(point, F192::ZERO), at(z, F192::ZERO)]);
     let (iv, public_input) = ([seed, 1, 2, 3], [0u64; 4]);
     let mut ps = ProverState::new(iv, public_input);
     let eps = ps.sample();

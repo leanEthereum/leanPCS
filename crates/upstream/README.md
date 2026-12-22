@@ -79,4 +79,12 @@ upstream is listed below.
 - Apple silicon is `target_vendor = "apple"` on aarch64, not only macOS (2026-12-22, for the iOS benchmark,
   `mobile/ios`): iOS gets macOS's NTT plan (`plan.rs`'s `L2_WORDS`, `LOG_SUBS_PER_WORKER`), reduction (`kernels.rs`,
   `shift`), `primitives::REBUILD_OVER_STORE`, and `parallel`'s core topology and QoS classes; `bench_harness`'s
-  `peak_rss_bytes` reads `ru_maxrss` as bytes on every Apple target. Nothing changes off Apple targets.
+  `peak_rss_bytes` reads `ru_maxrss` as bytes on every Apple target. Nothing changes off Apple targets. But
+  `L2_WORDS` is x86's `2^17` on iOS (2026-12-22, `mobile/ios`): `2^21`-word deep sub-blocks made the rebuild of a
+  codeword kept as nothing take most of it (1.7 GiB for the membership prover's `T`).
+- **The openings' sweeps skip what the lanes' shapes say is zero** (2026-12-22, `mobile/ios`: Apple's kernels have no
+  shared zero page, so a read of an untouched zero page maps a fresh one, which iOS counts against an app's limit):
+  `pcs`'s `ProverData` keeps the shapes its commit was told (`ProverData::shapes`); `project_claims` takes them, and
+  `stack_open::basis` (the projection's sweep and `equal_blocks`) and `whir_lanes::fold_lanes` read no block a shape
+  says is zero (`LaneShape::allows_range`, tested by `allows_range_matches_allows`); `lean_pcs_prover` passes its
+  commitment's shapes. The same proofs.

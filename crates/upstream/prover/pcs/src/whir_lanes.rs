@@ -15,6 +15,7 @@ use primitives::multilinear::{eq_table, interp};
 use std::borrow::Cow;
 use std::mem::MaybeUninit;
 
+use crate::ntt::LaneShape;
 use crate::stack_open::Terms;
 use crate::whir::{InitialBasis, SumcheckMessage};
 
@@ -45,8 +46,14 @@ fn fold_rows(rows: &[F192], width: usize, r: F192) -> Vec<F192> {
 }
 
 /// `sum_l weights[i][l] * lane_l` over the stack's lanes, `lane_block` words each, for each `i`. A task reads its
-/// chunk of the lanes once for every `i`, from cache after the first.
-pub(crate) fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[Vec<F192>]) -> Vec<Vec<F192>> {
+/// chunk of the lanes once for every `i`, from cache after the first, but the rows `shapes` (one a lane, or none) say
+/// are zero. [Shapes added here.]
+pub(crate) fn fold_lanes(
+    stack: &[F64],
+    lane_block: usize,
+    weights: &[Vec<F192>],
+    shapes: &[LaneShape],
+) -> Vec<Vec<F192>> {
     assert!(lane_block.is_multiple_of(8), "a lane block is whole eights");
     let lanes: Vec<&[[F64; 8]]> = stack
         .chunks_exact(lane_block)
@@ -62,7 +69,11 @@ pub(crate) fn fold_lanes(stack: &[F64], lane_block: usize, weights: &[Vec<F192>]
             // SAFETY: this task alone takes chunk `c` of each output, once, and the outputs outlive the dispatch.
             let out = unsafe { chunks.get(c) };
             let mut acc = [Prod8::ZERO; CHUNK];
-            for (&w, lane) in weights.iter().zip(&lanes) {
+            let rows = 8 * CHUNK * c..(8 * CHUNK * (c + 1)).min(lane_block);
+            for (l, (&w, lane)) in weights.iter().zip(&lanes).enumerate() {
+                if shapes.get(l).is_some_and(|shape| !shape.allows_range(rows.clone())) {
+                    continue;
+                }
                 for (a, words) in acc.iter_mut().zip(&lane[CHUNK * c..]) {
                     *a ^= mul_base_splat8(w, words);
                 }
@@ -140,7 +151,7 @@ impl<'a> LaneRounds<'a> {
     /// The folded lane and its weight once the rounds are done, and the stack if `keep_stack`.
     pub(crate) fn finish(self, keep_stack: bool) -> (Vec<F192>, Vec<F192>, Cow<'a, [F64]>) {
         let (w, weights) = self.weight();
-        let fold = || fold_lanes(&self.stack, self.lane_block, &[weights]);
+        let fold = || fold_lanes(&self.stack, self.lane_block, &[weights], self.terms.shapes());
         let f = tracing::info_span!("Fold lanes")
             .in_scope(fold)
             .pop()

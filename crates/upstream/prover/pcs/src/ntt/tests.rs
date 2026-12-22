@@ -594,3 +594,44 @@ fn deferred_deep_rows_match_the_full_encode() {
     }
     assert!(splits > 0, "some shape plans a deferred deep pass");
 }
+
+/// `allows_range` says whether some row of the range is allowed, as `allows` row by row. [Added here.]
+#[test]
+fn allows_range_matches_allows() {
+    let shapes = [
+        LaneShape::Dense,
+        LaneShape::Zero,
+        LaneShape::Sparse {
+            log_period: 4,
+            offset: 0,
+            len: 3,
+        },
+        LaneShape::Sparse {
+            log_period: 4,
+            offset: 13,
+            len: 5,
+        },
+        LaneShape::Sparse {
+            log_period: 6,
+            offset: 40,
+            len: 1,
+        },
+        LaneShape::Sparse {
+            log_period: 6,
+            offset: 0,
+            len: 64,
+        },
+    ];
+    for shape in shapes {
+        for start in 0..128 {
+            for len in 1..80 {
+                let rows = start..start + len;
+                assert_eq!(
+                    shape.allows_range(rows.clone()),
+                    rows.clone().any(|r| shape.allows(r)),
+                    "{shape:?} {rows:?}"
+                );
+            }
+        }
+    }
+}

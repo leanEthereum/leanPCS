@@ -84,6 +84,9 @@ pub struct ProverData<const N: usize = OUT_LEN, H = Keccak256> {
     split: Option<Box<Split>>,
     /// Words per codeword row: the committed lanes, with zero lanes in front up to the vector width.
     row_words: usize,
+    /// The shape of each committed lane the commit was told, or none: the openings' sweeps skip what is zero.
+    /// [Added here.]
+    pub(crate) shapes: Vec<LaneShape>,
     pub(crate) merkle_tree: merkle::CutTree<N>,
     hash: PhantomData<fn() -> H>,
 }
@@ -92,6 +95,11 @@ impl<const N: usize, H> ProverData<N, H> {
     /// The root of the committed oracle.
     pub fn root(&self) -> [u8; N] {
         self.merkle_tree.root()
+    }
+
+    /// The shape of each committed lane the commit was told, or none. [Added here.]
+    pub fn shapes(&self) -> &[LaneShape] {
+        &self.shapes
     }
 
     /// Words of a row of the encoded lanes' codeword.
@@ -305,6 +313,7 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
         codeword,
         split,
         row_words,
+        shapes,
         merkle_tree,
         hash: PhantomData,
     }
@@ -851,7 +860,8 @@ pub(crate) fn recursive_prover_many<const N: usize, H: TreeHash<N>>(
         rounds.push((rs, claim, w, ps));
         weights.push(lane_weights);
     }
-    let folded = tracing::info_span!("Fold lanes").in_scope(|| whir_lanes::fold_lanes(witness, lane_block, &weights));
+    let folded = tracing::info_span!("Fold lanes")
+        .in_scope(|| whir_lanes::fold_lanes(witness, lane_block, &weights, &prover_data.shapes));
     for ((rs, claim, w, ps), p) in rounds.into_iter().zip(folded) {
         let l0 = (
             Oracle::Borrowed(prover_data),

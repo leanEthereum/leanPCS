@@ -103,7 +103,8 @@ impl Head {
     fn check(&self, words: &[F64]) {
         assert_eq!(words.len(), self.len, "the committed words");
         debug_assert!(
-            project_claims(words, &self.config, &[point_claim(&self.ood_point, F192::ZERO)])[0] == self.ood_projection,
+            project_claims(words, &[], &self.config, &[point_claim(&self.ood_point, F192::ZERO)])[0]
+                == self.ood_projection,
             "the committed words"
         );
     }
@@ -196,7 +197,9 @@ pub fn commit_leading_at_rate(
     // One sweep of the words projects the out-of-domain point onto the lanes, which gives its value.
     let ood_projection = tracing::info_span!("OOD").in_scope(|| {
         let claim = point_claim(&ood_point, F192::ZERO);
-        project_claims(&words, &config, &[claim]).pop().expect("one projection")
+        project_claims(&words, oracle.shapes(), &config, &[claim])
+            .pop()
+            .expect("one projection")
     });
     let ood = lanes_value(&ood_point, &ood_projection);
     let head = Head {
@@ -275,8 +278,22 @@ pub fn open_many<P: AsRef<[E]>>(committed: &Committed, points: &[P]) -> Vec<(Pcs
 /// If `claim` is on another commitment, its point does not have `n` coordinates, or a grind finds no nonce below
 /// [`fiat_shamir_prover::GRIND_TRIES`], which a grind of at most 17 bits does with probability below `2^-300`.
 pub fn open_claim(committed: &Committed, claim: &PcsClaim) -> Vec<u8> {
-    assert_eq!(claim.commitment, committed.commitment(), "a claim on this commitment");
-    let (_, proof) = open_by_reference(committed, &[(&claim.point, Some(claim.value))])
+    open_claim_parts(&committed.oracle, &committed.words, claim)
+}
+
+/// [`open_claim`] on the commitment whose parts [`Committed::into_parts`] gave, its words lent back (wherever they
+/// live: a file mapping, say). `words` must be the committed words: other words of their length give an opening that
+/// does not verify. [Added here.]
+///
+/// # Panics
+///
+/// As [`open_claim`], and if `words` is not as long as the committed words.
+pub fn open_claim_parts(oracle: &CommittedOracle, words: &[F64], claim: &PcsClaim) -> Vec<u8> {
+    let CommittedOracle { head, prover } = oracle;
+    assert_eq!(claim.commitment, head.commitment, "a claim on this commitment");
+    head.check(words);
+    let points = [(&claim.point[..], Some(claim.value))];
+    let (_, proof) = open_oracle(head, Oracle::Borrowed(prover), Cow::Borrowed(words), &points)
         .pop()
         .expect("one opening");
     proof
@@ -311,7 +328,8 @@ fn open_oracle(
         .collect();
     // One sweep projects every point.
     let swept: Vec<StackClaim> = field_points.iter().map(|p| point_claim(p, F192::ZERO)).collect();
-    let projections = tracing::info_span!("Project").in_scope(|| project_claims(&words, config, &swept));
+    let projections =
+        tracing::info_span!("Project").in_scope(|| project_claims(&words, oracle.shapes(), config, &swept));
     let ood_claim = point_claim(ood_point, F192::from(commitment.ood));
     let mut claims = Vec::with_capacity(points.len());
     let mut openings = Vec::with_capacity(points.len());
