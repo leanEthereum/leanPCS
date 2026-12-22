@@ -151,27 +151,30 @@ and an AMD EPYC 9355P (AVX-512; the EPYC).
 | | Membership (v5d) | leanVM by recursion (π2v10, 128 signatures) |
 |---|---|---|
 | Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) |
-| PIOP execution (pure context) | 12,077 | 21,716 |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 14,677 | 24,316 |
-| Gas, standard / **floor (paid)** | 25,469 / **29,704** = 64 · 386 + 5,000 | 38,064 / **41,480** = 64 · 570 + 5,000 |
+| PIOP execution (pure context) | 12,120 | 21,748 |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 14,720 | 24,348 |
+| Gas, standard / **floor (paid)** | 25,512 / **29,704** = 64 · 386 + 5,000 | 38,096 / **41,480** = 64 · 570 + 5,000 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) |
-| Contract code | 4,995 B | 9,700 B |
+| Contract code | 5,082 B | 9,787 B |
 | Prover | **2.148 s** on the Core Ultra (reduction 1.242, openings 0.889); 1.085 s on the EPYC; the index's 0.34 s excluded | **3.915 s** on the Core Ultra, low-memory default (π1 1.325, its openings 0.496, π2 1.367, its openings 0.724); 3.438 s fast (`PIPELINE_FAST=1`); EPYC 2.007 s, 1.790 s fast |
 | Prover memory | **2.42 GiB** peak | **3.98 GB** max RSS, low-memory; fast 9.8 GB (Core Ultra), 10.6 GB (EPYC) |
 | The EIP's prover column (+ 0.1 s a claim) | 2.4 s (AVX2), 1.4 s (AVX-512) | 4.5 s (AVX2), 2.6 s (AVX-512) |
 | Soundness, as `Q/ε` | about 126 bits | π2 148.20 bits; the recursion 139.61 |
 
+- **`h40`'s tag padded to 32 bytes** (2026-12-22: `keccak256(tag32 ‖ x ‖ ·)`, the tag then zeros, so `x` starts on a
+  word in the EVM and in leanVM's Keccak): the rows above are re-measured (PIOP +43 and +32 gas, the paid floors
+  unchanged; π2's circuit +912 positions); the EIP draft's vectors in `crates/pcs_claim/tests/eip_vectors.rs`.
 - **leanPCS's WHIR shape** (2026-12-20, after the rows above were measured): membership prover 1.068 → **0.936 s** on
   an AMD EPYC 9575F, 8 threads (openings 0.437 → 0.304 s), peak memory unchanged; proofs and gas unchanged; the openings
   11.8%
   larger: membership's 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).
-- **At 400 signatures**: the same 570 B and 41,480 gas (PIOP 22,384, standard 38,732), 10,017 B of code.
-- **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,024,504 positions) and 97.1% at 400 (16,288,088),
+- **At 400 signatures**: the same 570 B and 41,480 gas (PIOP 22,415, standard 38,763), 10,102 B of code.
+- **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,025,416 positions) and 97.1% at 400 (16,289,000),
   each of π1's claims hashed on its own with its tag. A shape that does not fit drops the last hashes, and the contract
   encodes those claims itself: `F`'s claim dropped at 128 signatures gives 794 B and 55,816 gas
   (`dropped_claim_end_to_end`, [`SPEC-REC.md`](docs/leanvm/rec/SPEC-REC.md) §2.4.6).
 - **π1 alone as a contract** (a test artifact; 128 signatures; measured on 2026-12-18 in the frame-of-claims model):
-  8,081 B of calldata, 232,243 execution, standard 361,179, floor 517,184 (`keccak_gas_report`).
+  8,081 B of calldata, 232,307 execution, standard 361,243, floor 517,184 (`keccak_gas_report`).
 - **Capacity**: π2's `2^24` positions hold π1-rec4 at 400 signatures; leanPCS commits up to `2^32` words
   ([`docs/leanvm/univariate/KECCAK.md`](docs/leanvm/univariate/KECCAK.md)).
 - **Soundness.** Membership: the PIOP is the limit, as for v5z (the conic `≤ 2/|E|`,
@@ -312,8 +315,8 @@ are checked by `lean_pcs_verifier` (leanVM's Rust, the reference), not by our Le
 - **leanPCS** is checked by `lean_pcs_verifier` (the reference) and made by `lean_pcs_prover`, byte-equal across
   `pcs_claim`'s options to its dense commitment and opening (tested at `2^16` and `2^17` by default, up to `2^32` words
   ignored). Its tables rest on [Jo26] and the sharp Johnson list, which `formal/` does not have. The statement's `h40`
-  is 320 bits from two Keccak-256 calls, collisions at `2^160`; the tags `leanPCS-claim` and `leanPCS-statement` keep
-  its two uses apart.
+  is 320 bits from two Keccak-256 calls, collisions at `2^160`; the tags `leanPCS-claim` and `leanPCS-statement`,
+  each zero-padded to one 32-byte word (`tag32`, `evm_link::wire`), keep its two uses apart.
 - **One opening per masked commitment.** The membership proof's `W` and `T` are opened exactly once each, one claim
   each; a second opening, or a batching of their claim with another, is outside Theorems 1 and 5 and may leak the
   witness. The API enforces it: `Tables` is opaque and not `Clone`, `verifier::open` takes it by value and opens `W`

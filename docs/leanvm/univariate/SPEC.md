@@ -344,9 +344,9 @@ summed queries stay under the same cap (the largest is the batch's pairs, `2^35/
 
 Measured on revm (`tests/keccak_vm.rs`, `keccak_gas_report`, which prints every workload and the phases at 128
 and 400 signatures), `KECCAK_MAIN`, point claims, π1 alone as a contract at 128 signatures, on leanPCS: **8,081 B** of
-calldata, **232,243** execution, 3 claims (version 1: 8,065 B, 231,489). As an EIP-8141 frame transaction (without the
+calldata, **232,307** execution, 3 claims (version 1: 8,065 B, 231,489). As an EIP-8141 frame transaction (without the
 21,000 base, `FRAME_TX_INTRINSIC_COST`, the per-frame costs and the PCS gas): standard (`16` a nonzero byte, `4` a
-zero byte, plus execution) 361,179; EIP-7976's floor (`64` a byte) **517,184**, which binds. These were measured when
+zero byte, plus execution) 361,243; EIP-7976's floor (`64` a byte) **517,184**, which binds. These were measured when
 the contract declared its claims in a frame of PCS claims, the frame's index the calldata's last byte; since
 2026-12-19 it returns `pcs_statement` of its three claims (`evm_link::Item::Statement`) and its calldata has no index
 (8,080 B; the execution not re-measured: the π1-rec3 vector's moved from 232,638 to 232,700). It is not a proof

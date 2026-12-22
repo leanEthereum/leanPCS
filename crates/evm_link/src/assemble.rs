@@ -9,7 +9,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::op::*;
-use crate::wire::{CLAIM_TAG, H40_BYTES, MAX_PCS_VARIABLES, STATEMENT_TAG, VERSION};
+use crate::wire::{CLAIM_TAG, H40_BYTES, MAX_PCS_VARIABLES, STATEMENT_TAG, TAG_BYTES, VERSION, tag32};
 use crate::{Assembled, Ending, Item, LeanClaim, LeanClaimWords, Options, Program, StatementSpec, Tag};
 
 /// The memory slot of each node an [`Item::Store`] keeps, by id, and the number of slots: a slot is free again after
@@ -160,24 +160,24 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
     }
 }
 
-/// Where, from `pack`, an [`Item::Statement`] leaves its statement: past a claim's buffer (30 bytes before the claim,
-/// the longest claim, the suffix byte), rounded to words.
+/// Where, from `pack`, an [`Item::Statement`] leaves its statement: past a claim's buffer (its tag's word from
+/// `pack + 30`, the claim from `pack + 62`, the longest claim, the suffix byte), rounded to words.
 fn statement_at(spec: &StatementSpec) -> usize {
     let longest = spec.claims.iter().map(LeanClaim::claim_len).max().unwrap_or(0);
-    (30 + longest + 1).div_ceil(32) * 32
+    (30 + TAG_BYTES + longest + 1).div_ceil(32) * 32
 }
 
-/// [`Item::Statement`]: the statement's tag's word at `sb` (the tag in its low 17 bytes, the hashes from `sb + 32`),
-/// the given hashes copied from calldata, each claim packed at `pack` after its tag (the header word `tag || VERSION
-/// || n` in the low 15 bytes of the word at `pack`, the claim from `pack + 30`), hashed twice and its hash written in
-/// its place (the second digest's word after the first: its 24 tail bytes overwritten by the next hash, or past the
+/// [`Item::Statement`]: the statement's tag's word at `sb` (`tag32`, the hashes from `sb + 32`), the given hashes
+/// copied from calldata, each claim packed at `pack + 32` (the header `VERSION || n` the low 2 bytes of the word at
+/// `pack + 32`, the claim from `pack + 62`) and its tag's word `tag32` stored after it at `pack + 30`, hashed twice
+/// from `pack + 30` and its hash written in its place (the second digest's word after the first: its 24 tail bytes overwritten by the next hash, or past the
 /// hashes), then the statement's two hashes, left at `sb` (40 bytes).
 fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
     let pack = memory.pack;
     let sb = pack + statement_at(spec);
     let k = spec.len();
     let mut bytes = Vec::new();
-    bytes.extend(push(STATEMENT_TAG));
+    bytes.extend(push(&tag32(STATEMENT_TAG)));
     bytes.extend(push_usize(sb));
     bytes.push(MSTORE);
     let given = spec.given.map_or(0, |(_, k)| k);
@@ -188,25 +188,21 @@ fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
         bytes.push(CALLDATACOPY);
     }
     for (j, words) in spec.claims.iter().enumerate() {
-        let header = [CLAIM_TAG, &[VERSION, words.point.len() as u8]].concat();
-        bytes.extend(pack_claim(words, pack, memory, &header));
+        let header = [VERSION, words.point.len() as u8];
+        bytes.extend(pack_claim(words, pack + 32, memory, &header));
+        // The tag's word last: it overwrites the header word's zeros, not its 2 bytes.
+        bytes.extend(push(&tag32(CLAIM_TAG)));
+        bytes.extend(push_usize(pack + 30));
+        bytes.push(MSTORE);
         let len = words.claim_len();
-        bytes.extend(two_hashes(
-            pack + 30 - CLAIM_TAG.len(),
-            pack + 30 + len,
-            CLAIM_TAG.len() + len,
-        ));
+        bytes.extend(two_hashes(pack + 30, pack + 62 + len, TAG_BYTES + len));
         let at = sb + 32 + 40 * (given + j);
         bytes.extend(push_usize(at + 32));
         bytes.push(MSTORE);
         bytes.extend(push_usize(at));
         bytes.push(MSTORE);
     }
-    bytes.extend(two_hashes(
-        sb + 32 - STATEMENT_TAG.len(),
-        sb + 32 + 40 * k,
-        STATEMENT_TAG.len() + 40 * k,
-    ));
+    bytes.extend(two_hashes(sb, sb + 32 + 40 * k, TAG_BYTES + 40 * k));
     bytes.extend(push_usize(sb + 32));
     bytes.push(MSTORE);
     bytes.extend(push_usize(sb));

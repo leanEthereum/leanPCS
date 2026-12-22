@@ -31,7 +31,7 @@ commitment = root (40 bytes) || ood (24 bytes)
   (`pcs_claim/src/lean_pcs/tests.rs`, `tests/lean_pcs_reference.rs`).
 - **The statement** of `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` claims (`evm_link::wire`; 16 provisional) is
   `pcs_statement(claims) = h40("leanPCS-statement", h40("leanPCS-claim", c_1) ‖ … ‖ h40("leanPCS-claim", c_k))`,
-  `h40(tag, x) = keccak256(tag ‖ x ‖ 0x00) ‖ keccak256(tag ‖ x ‖ 0x01)[:8]`: 320 bits from the EVM's one hash,
+  `h40(tag, x) = keccak256(tag32 ‖ x ‖ 0x00) ‖ keccak256(tag32 ‖ x ‖ 0x01)[:8]`, `tag32` the tag then zeros to 32 bytes: 320 bits from the EVM's one hash,
   collisions at `2^160`. A contract packs each claim from its output words (a root as two words: its first 32 bytes,
   and a word whose top 8 bytes are its last 8), hashes it with its tag, then hashes the list
   (`evm_link::Item::Statement`; `tests/evm_statement.rs`, every vector of the draft in `tests/eip_vectors.rs`).

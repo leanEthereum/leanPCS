@@ -260,7 +260,7 @@ EPS_LEANPCS = Fraction(1, 2 ** 160)
 POSITIONS_REC4_LEANPCS = {128: 16_450_528, 400: 16_714_528}
 # MEASURED (tests/circuit.rs, keccak_rec4_*_d8t, 2026-12-19): pi2v8's circuit, D8t's rows of 8 (ROW) with no setup
 # constant (the `one` region, 4,096 rows), pi1-rec4's three claims hashed into their K320 payloads; 122,880 positions
-# a whole Keccak-f. The deployed pi2v10 hashes each claim with its tag (h40): 16,024,504 / 16,288,088 (AGENTS.md).
+# a whole Keccak-f. The deployed pi2v10 hashes each claim with its tag (h40): 16,025,416 / 16,289,000 (AGENTS.md).
 KECCAK_D8T = 122_880
 POSITIONS_REC4_D8T = {128: 16_023_880, 400: 16_287_464}
 

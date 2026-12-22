@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! Every test vector of the EIP draft's "Test Cases" (`eip-draft_leanPCS.md`): the Merkle tree's hash of two one-byte
 //! leaves, the out-of-domain point, the claims' hashes, `pcs_statement` in both orders and its five `K` words, and the
-//! claims at `n = 7, 24, 32`, whose tagged bytes end on or past a Keccak block. Our claim encoding is
+//! claims at `n = 7, 24, 32`. Our claim encoding is
 //! `lean_pcs_verifier`'s, which is the draft's (big-endian `c || b || a` elements).
 
 use evm_link::wire::{claim_hash, pcs_statement};
@@ -39,26 +39,26 @@ fn the_drafts_test_cases() {
     let (c0, c1) = (c(0), c(1));
     assert_eq!(c0.len(), 90 + 24);
     assert!(evm_link::wire::well_formed(&c0));
-    assert_eq!(hex(&claim_hash(&c0)), "8f44d4019a816e7e219c089880061ed01fb186144eeab114952b5891c30cf58e54f9e1fbca097231");
-    assert_eq!(hex(&claim_hash(&c1)), "b2fce7d24393ae7741e70f7e4b08340413e66da9d0e7d795eb963f2f0f31ea990d3eb61b544f35a1");
+    assert_eq!(hex(&claim_hash(&c0)), "e492ca525574599df56ba2ddab42882716d52b8b2b78f252811a161be3214effebf6f003d733d13a");
+    assert_eq!(hex(&claim_hash(&c1)), "17c42bbb9ef3c50d2fe850a2a1c5e0b0139c00362adff0e7e1fe2534706725ff3a2509ca80f2a645");
     let statement = pcs_statement(&[&c0, &c1]);
-    assert_eq!(hex(&statement), "266689b5769c3d2020d067078c8819d71c7d371a49d60f915591b7aed9287b55d4860076a0af8aaf");
+    assert_eq!(hex(&statement), "49fe0bede534054fd55b8e441715107e6fe215c2cd3a406e14a2d3cb8d32a1e8ca1bce959d40f626");
     assert_eq!(
         hex(&pcs_statement(&[&c1, &c0])),
-        "adb6509bc38f9dfd44d4f37beb6bef57b0c4ded02b502ccc89caa6bd10b205fe824f8df8180ccf73"
+        "f7ae4cbd9da1b9f93ba9b48e3d6738880b1d5f4addf78b290b1367a4934d89b9b19114b20c92ecfa"
     );
     // The five K words, in circuit input order: 8-byte big-endian words.
     let words: Vec<u64> = statement.chunks(8).map(|w| u64::from_be_bytes(w.try_into().unwrap())).collect();
     assert_eq!(
         words,
-        [0x266689b5769c3d20, 0x20d067078c8819d7, 0x1c7d371a49d60f91, 0x5591b7aed9287b55, 0xd4860076a0af8aaf]
+        [0x49fe0bede534054f, 0xd55b8e441715107e, 0x6fe215c2cd3a406e, 0x14a2d3cb8d32a1e8, 0xca1bce959d40f626]
     );
 
-    // n = 7 and n = 24: the tagged claim fills a 136-byte block exactly (13 + 90 + 24 n + 1 = 0 mod 136).
+    // n = 7, 24 and 32 (no claim fills a 136-byte block exactly: 32 + 90 + 24 n + 1 is odd).
     for (n, zeros, expected) in [
-        (7u8, 256, "25d0044e497bc183674a5b1944f106e261ce3b169747e5e384031525b0a629f18cd286027519554d"),
-        (24, 664, "25043852648d2c6f1caf44f411b50e789681d003ef387cc371441ee68a55840b58e4a0cc4551645b"),
-        (32, 856, "f9ae590cacec28cee71aae8025e2ebe159581196c88c93f640725d07a8751c4fc7558fcca29de063"),
+        (7u8, 256, "fe4117485213d8154f80f78e11ed35da59b99ec230cc7c66820eebf084201282d2b63a9ec8974bea"),
+        (24, 664, "1ffda4e41aed05b5e22559919af35e7ea396ef013a0ed2138f060ce758f5ba47dd1649a9daf61202"),
+        (32, 856, "4992e6b78a21fe6db7a75187a46c2ba26832b767a921af6dab5faa0fa49d87f409316bc7cb52970e"),
     ] {
         let claim = [&[1, n][..], &vec![0; zeros]].concat();
         assert_eq!(claim.len(), 90 + 24 * n as usize);

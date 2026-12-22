@@ -22,7 +22,7 @@
 //!   ones (`keccak::Constants`);
 //! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
 //! - π1's claims [`hashed_claims`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
-//!   draft's `h40("leanPCS-claim", claim) = keccak256(tag ‖ claim ‖ 0x00) ‖ keccak256(tag ‖ claim ‖ 0x01)[0..8]`
+//!   draft's `h40("leanPCS-claim", claim) = keccak256(tag32 ‖ claim ‖ 0x00) ‖ keccak256(tag32 ‖ claim ‖ 0x01)[0..8]`
 //!   ([`Sponge::k320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
 //!   and the contract encodes the other claims only (π2v10, `docs/night/eipfaithful.md`; `docs/leanvm/rec/SPEC-REC.md`
@@ -651,7 +651,7 @@ fn compile_hashing(
     }
 
     // π1's claims hashed here (`hashed_claims`), each on its own (π2v10, `docs/night/eipfaithful.md`): the EIP draft's
-    // claim hash `h40("leanPCS-claim", claim)` (`crate::statement::claim_hash`), the tag's bytes then the claim's
+    // claim hash `h40("leanPCS-claim", claim)` (`crate::statement::claim_hash`), the tag's 32 bytes (`tag32`) then the claim's
     // encoding as message bits, in byte order, low bit first; its five big-endian words, a port (`ClaimHash(k)`, the
     // `k`-th hashed claim), which π2's transcript carries and its verifier hashes into the statement. A root's bytes and a hashed read's are the stream's bits
     // (forwarded, or a copy where the first block ends them at the permutation's input); another element's 24 bytes are
@@ -664,8 +664,8 @@ fn compile_hashing(
         let values = crate::eval::evaluate(&g, seed, &inputs.public, stream);
         for (k, &ci) in hashed_claims.iter().enumerate() {
             // The claim's bytes and its hash's message bits: the tag, then the claim.
-            let tag = crate::statement::CLAIM_TAG;
-            let mut message: Vec<Bit> = constant_bits(tag);
+            let tag = crate::statement::tag32(crate::statement::CLAIM_TAG);
+            let mut message: Vec<Bit> = constant_bits(&tag);
             let words = &call_words[ci];
             let n = words.len() - 4;
             let mut encoding: Vec<u8> = vec![pcs_claim::lean_pcs::VERSION, n as u8];

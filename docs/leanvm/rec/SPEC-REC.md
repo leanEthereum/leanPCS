@@ -52,10 +52,10 @@ cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture real
 | measured, π2v10 on D8t, no 21,000 base nor per-frame costs | 128 signatures (reference) | 400 signatures |
 |---|---:|---:|
 | π1-rec4's verifier: Keccak-256 calls / Keccak-f / stream | 60 / 107 / 9,296 B | 61 / 109 / 9,488 B |
-| π2's positions (D8t, `N = 2^24`, π1's three claims hashed) | 16,024,504 (95.5%) | 16,288,088 (97.1%) |
+| π2's positions (D8t, `N = 2^24`, π1's three claims hashed) | 16,025,416 (95.5%) | 16,289,000 (97.1%) |
 | proof frame (claim 66, statement 40, transcript 464) | 570 B | 570 B |
-| PIOP execution | 21,716 | 22,384 |
-| paid: EIP-7976's floor `64 · 570 + PCS_GAS` (5,000) | **41,480** (standard 38,064) | **41,480** (standard 38,732) |
+| PIOP execution | 21,748 | 22,415 |
+| paid: EIP-7976's floor `64 · 570 + PCS_GAS` (5,000) | **41,480** (standard 38,096) | **41,480** (standard 38,763) |
 
 The versions before: [`PI2.md`](PI2.md), "Before π2v10" (π2v8, π2v9), and [`docs/HISTORY.md`](../../HISTORY.md),
 "leanVM" (π2v5 on D16v, 67,936 gas; π2v4 on version 1, 63,328; the night's steps).
@@ -233,7 +233,7 @@ permutation, 121,344 for a digest (the last round's Χ rows of plane 0 only). De
 in Horner windows of 7 bits and a top window of 3, `E` units whose slot operand is copied first, free bits, ports)
 costs about what it cost in rows of 16. **No constant column** ([`docs/night/rgas2.md`](../../night/rgas2.md) §2):
 ones are the slots of the `one` region (every role's formula the constant 1; 4,096 rows), a `K` constant is packed
-from ones. At 128 signatures: 16,024,504 positions (95.5% of `2^24`; 97.1% at 400) with π1's three claim hashes
+from ones. At 128 signatures: 16,025,416 positions (95.5% of `2^24`; 97.1% at 400) with π1's three claim hashes
 (π2v8, each claim's untagged `K320`: 16,023,880 positions, 119 selector pairs, 131 formula terms and 21 products;
 D16v: 16,450,528, 197, 454 and 176). Soundness of the gadget: `rd8t.md` §3, `rgas2.md` §3; the Lean proves
 its rows compute Keccak-f[1600] and its sponge Keccak-256 (`formal/RecCircuit/README.md`, "D8t"). Rows of 4 (four fold
@@ -320,7 +320,7 @@ self-loop pushing `b²` and a slot that produces `b`, 2 positions a bit.
 #### 2.4.5 Totals (measured, `tests/circuit.rs`, `tests/pi2_real.rs`)
 
 D8t at 128 signatures, π1-rec4's 107 Keccak-f, π1's three claim hashes, the free bits, packings, later blocks' XORs,
-`E` units and ports: **16,024,504 of `2^24` (95.5%)**; at 400 signatures 16,288,088 (97.1%). D16v (π2v5, each claim's
+`E` units and ports: **16,025,416 of `2^24` (95.5%)**; at 400 signatures 16,289,000 (97.1%). D16v (π2v5, each claim's
 `K320`): 16,450,528 (98.1%) and 16,714,528 (99.6%) ([`LEANPCS.md`](LEANPCS.md) §3 tabulates its steps from version 1's
 16,413,312, 97.8%). On version 1, π1-rec3's 116 Keccak-f with the three claims' hashes would have needed 17,972,736
 positions in D16v, 1.2M over `2^24`: π1-rec4's 10 fewer permutations and the trimmed last rounds made the room.
@@ -499,10 +499,10 @@ challenges offline, as it could on chain: the per-query bounds above hold, with 
 **π2v10** (`tests/pi2_real.rs`, `real_end_to_end`, `real_gas`; [`docs/night/eipfaithful.md`](../../night/eipfaithful.md)
 §7). **The proof frame**, 570 B: the claim 66 (lengths 2, key 32, π1's public input 32), the statement 40, the
 transcript 464 (π1's three claim hashes 120; π2's `W` and `Q` commitments 2 · 64, the 8 fold values and `σ(t)` 216).
-**The contract**: 9,700 B of code (10,017 B at 400 signatures), under EIP-170's 24,576; PIOP execution 21,716 (22,384
-at 400) in the pure context, `limits.execution` 24,316 with `COLD_ACCOUNT_ACCESS`; the execution depends on the circuit,
+**The contract**: 9,787 B of code (10,102 B at 400 signatures), under EIP-170's 24,576; PIOP execution 21,748 (22,415
+at 400) in the pure context, `limits.execution` 24,348 with `COLD_ACCOUNT_ACCESS`; the execution depends on the circuit,
 not on the proof. **Pricing** (`evm_link::frame::proof_frame_gas`; EIP-8141 with EIP-7976's floor, without the 21,000
-base and the per-transaction and per-frame costs): standard `4 · tokens + execution + PCS_GAS` 38,064 (38,732 at 400),
+base and the per-transaction and per-frame costs): standard `4 · tokens + execution + PCS_GAS` 38,096 (38,763 at 400),
 floor `64 · 570 + 5,000` = **41,480**, paid at both shapes: the bytes set the price, at 64 gas each. With `F`'s claim
 dropped (§2.4.6): 794 B, 55,816 (PIOP 22,219). Earlier versions: [`PI2.md`](PI2.md), "Before π2v10", and
 [`docs/HISTORY.md`](../../HISTORY.md), "leanVM".

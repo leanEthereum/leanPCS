@@ -111,9 +111,9 @@ claims as π1's verifier leaves them (the argument: `eipfaithful.md` §7). The c
 |---|---:|
 | proof frame | **570 B**: claim 66 (lengths 2, key 32, π1's public input 32), statement 40, transcript 464 (claim hashes 120, π2's stream 344) |
 | claims (π1's + π2's) | 6 |
-| PIOP execution | 21,716 (22,384 at 400 signatures); `limits.execution` 24,316 (with `COLD_ACCOUNT_ACCESS`) |
-| paid: the floor `64 · 570 + 5,000` | **41,480** at 128 and 400 signatures (standard 38,064; 38,732 at 400) |
-| contract code | 9,700 B (10,017 at 400) |
+| PIOP execution | 21,748 (22,415 at 400 signatures); `limits.execution` 24,348 (with `COLD_ACCOUNT_ACCESS`) |
+| paid: the floor `64 · 570 + 5,000` | **41,480** at 128 and 400 signatures (standard 38,096; 38,763 at 400) |
+| contract code | 9,787 B (10,102 at 400) |
 | positions used of `2^24` | 95.5% (97.1% at 400) |
 | π2's soundness (`Q/ε`) | 148.20 bits |
 | with `F`'s claim dropped (`dropped_claim_end_to_end`) | 794 B, 55,816 gas (PIOP 22,219) |

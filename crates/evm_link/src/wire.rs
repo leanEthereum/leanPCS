@@ -31,13 +31,30 @@ pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
 /// The bytes of [`h40`]: a claim's hash, a statement.
 pub const H40_BYTES: usize = 40;
 
+/// The bytes of [`h40`]'s tag as hashed: the tag's bytes, then zeros (one word, so that `x` starts on a word in the
+/// EVM's memory and in leanVM's Keccak).
+pub const TAG_BYTES: usize = 32;
+
+/// A tag of at most 32 bytes, then zeros to 32 bytes: `tag32` in [`h40`].
+pub const fn tag32(tag: &[u8]) -> [u8; TAG_BYTES] {
+    assert!(tag.len() <= TAG_BYTES, "a tag of at most 32 bytes");
+    let mut out = [0; TAG_BYTES];
+    let mut i = 0;
+    while i < tag.len() {
+        out[i] = tag[i];
+        i += 1;
+    }
+    out
+}
+
 /// The EIP draft's `MAX_PCS_CLAIMS_PER_STATEMENT`: one leanVM proof verifies every opening of a statement, so a
 /// statement must fit one proof. `16` is provisional (leanVM has not measured it); change it here only.
 pub const MAX_PCS_CLAIMS_PER_STATEMENT: usize = 16;
 
-/// The EIP draft's `h40(tag, x) = keccak256(tag || x || 0x00) || keccak256(tag || x || 0x01)[:8]`.
+/// The EIP draft's `h40(tag, x) = keccak256(tag32 || x || 0x00) || keccak256(tag32 || x || 0x01)[:8]`, `tag32` the
+/// tag's bytes then zeros to 32 bytes ([`tag32`]).
 pub fn h40(tag: &[u8], x: &[u8]) -> [u8; H40_BYTES] {
-    let mut tagged = [tag, x, &[0]].concat();
+    let mut tagged = [&tag32(tag)[..], x, &[0]].concat();
     let h0 = primitives::hash::hash(&tagged);
     *tagged.last_mut().expect("the suffix") = 1;
     let h1 = primitives::hash::hash(&tagged);

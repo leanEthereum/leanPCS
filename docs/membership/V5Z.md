@@ -63,7 +63,7 @@ alone iff `c_23 = τ = s + c_0/(1 + c_0)`. On that curve, with `t` drawn after t
   ([`../night/mtsplit.md`](../night/mtsplit.md) §4).
 - **Figures**: as v5d, one proof frame of **386 B** (claim 98, statement 40, transcript 248: the roots 80, the
   scalars `X, C, S, next_u, next_v` and two out-of-domain answers 168), **29,704 gas** (the floor, `64 · 386 + 5,000`);
-  4,995 B of code ([`V5Z160.md`](V5Z160.md)). In the earlier frame-of-claims model: v5c 313 B and 35,776 gas (27,656
+  5,082 B of code ([`V5Z160.md`](V5Z160.md)). In the earlier frame-of-claims model: v5c 313 B and 35,776 gas (27,656
   with the list hash), v5z 337 B and 37,312 ([`../HISTORY.md`](../HISTORY.md)).
 - **The Lean of v5c** (to do; `mgas.md` §5): `Statement5`'s placement and identity, the conic claim, (P5z) with the
   new owners, the anchors, `N2Claims` at the conic point, the one-stage `ε_rev`; the pruned masks' Theorems 1 and 5

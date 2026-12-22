@@ -22,7 +22,7 @@ bytes). `tests/eip_vectors.rs` reproduces **every vector of the draft's Test Cas
 words, and the claims at `n = 7, 24, 32`. One difference of scope: the draft's well-formedness is `1 ≤ n ≤ 32`;
 leanPCS's verifier (`decode`) also asks `n` in its tables (`16..=32`). `evm_link::wire::well_formed` is the draft's.
 
-**The statement** (`evm_link::wire`): `h40(tag, x) = keccak256(tag ‖ x ‖ 0x00) ‖ keccak256(tag ‖ x ‖ 0x01)[:8]`,
+**The statement** (`evm_link::wire`): `h40(tag, x) = keccak256(tag32 ‖ x ‖ 0x00) ‖ keccak256(tag32 ‖ x ‖ 0x01)[:8]` (`tag32` the tag then zeros to 32 bytes, since 2026-12-22),
 `claim_hash(c) = h40("leanPCS-claim", c)`, `pcs_statement(claims) = h40("leanPCS-statement", claim_hash(c_1) ‖ … ‖
 claim_hash(c_k))`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (one named constant in `evm_link::wire`, provisional:
 leanVM has not measured it; 256 until 2026-12-21); `pcs_claim::lean_pcs::{PcsClaim::hash, pcs_statement,

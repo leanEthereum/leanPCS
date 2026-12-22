@@ -494,8 +494,8 @@ fn boundaries(code: &[u8]) -> Vec<bool> {
 
 /// The code's straight line: a stack far from its limit, every jump to the one revert, after it, deployable size, the
 /// gas revm charges equal to an independent pricing of each instruction, and the hashes of the contract's statement:
-/// the three claims' leanPCS encodings after `leanPCS-claim` (13 bytes) and a suffix byte, twice each, then the
-/// statement's 17-byte tag, three 40-byte hashes and a suffix byte, twice. Prints both contracts' gas by opcode:
+/// the three claims' leanPCS encodings after `leanPCS-claim`'s 32-byte `tag32` and a suffix byte, twice each, then the
+/// statement's `tag32`, three 40-byte hashes and a suffix byte, twice. Prints both contracts' gas by opcode:
 /// `cargo test --release -p evm -- --nocapture gas_by_opcode`.
 #[test]
 fn gas_by_opcode() {
@@ -540,8 +540,8 @@ fn gas_by_opcode() {
         let hashed = walk(&stating.code).hashed;
         let sizes: Vec<u64> = hashed[hashed.len() - 8..].iter().map(|&(_, size)| size).collect();
         let vars = quotient::v5z::table_vars(log_rows);
-        let claim = |k: usize| (13 + evm_link::wire::lean_claim_len(vars[k]) + 1) as u64;
-        let statement_size = 17 + 3 * 40 + 1;
+        let claim = |k: usize| (evm_link::wire::TAG_BYTES + evm_link::wire::lean_claim_len(vars[k]) + 1) as u64;
+        let statement_size = (evm_link::wire::TAG_BYTES + 3 * 40 + 1) as u64;
         assert_eq!(
             sizes,
             [

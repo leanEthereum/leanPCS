@@ -75,7 +75,7 @@ pub type Committed = crate::Committed;
 pub type Proof = Vec<u8>;
 
 /// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: 320 bits from the EVM's one hash (`h40(tag, x)` is
-/// `K320(tag || x)`; π2's circuit computes it, `Sponge::k320`).
+/// `K320(tag32 || x)`, the tag then zeros to 32 bytes; π2's circuit computes it, `Sponge::k320`).
 pub fn k320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
     let mut buf = Vec::with_capacity(m.len() + 1);
     buf.extend_from_slice(m);

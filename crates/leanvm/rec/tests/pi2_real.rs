@@ -381,7 +381,8 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     // compiler compute cannot change a byte of what is proved or deployed (re-pinned 2026-12-19 for π2v10: π1's claims
     // hashed one by one with the EIP draft's tag, the seed over the resolved claim (its key 32 bytes, its empty
     // `piop_key` checked), the statement returned; `docs/night/eipfaithful.md`); the openings' digest re-pinned
-    // 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`).
+    // 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`); all re-pinned 2026-12-22 for `h40`'s 32-byte
+    // tag (`evm_link::wire::tag32`).
     if name == "keccak128_rec4" && max_positions.is_none() {
         let code = contract::compile_verifier(&inst, &recorded, false).code;
         println!("pi2 bytecode keccak {} ({} B)", hex(&primitives::hash::hash(&code)), code.len());
@@ -394,14 +395,14 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
                 hex(&primitives::hash::hash(&code)),
             ],
             [
-                "14de9120a0f603b356b6dc7ab42489a5b8218ea9a39c04d02c2b445f3996f38c",
-                "c7b0c65e9f64254db62ae49e448bc6bd5cec69ea19ad581f277b5657e28fa0a583b3194ddc81ce44",
-                "6cdf9be2120fbf6c28a5415f36632ffb8dfe31080e410fe53322d0c131931a7701e52c2db1047d39",
-                "0f91c24e817b040c324d787f194f03c0cf832207c0d72211d449e1ca32243e99",
-                "bda82194a3f98c795fe6068f79e4fb46d7286dfe559885b16316fcfe510fdec8",
+                "c93b9b4a17093a5bbcc0ccd70b0bea13796dd81d7ca75140dfa83944adf420fd",
+                "cbee70b2c1150ca506873dc8d243fdb634f42151edb4fe1a3babf521b616a2f9134e29a81ec89307",
+                "6c2efbd382e85c2b1e88da49ca7edd01acc6de5f9abcee595512eaaf35a62d31726a2432804d6fdb",
+                "ab9f9b3e6a35f80e354e5feaf275bf018d1862409bb72cdc5e87b07606f4406d",
+                "fdd8efcb3575e20e11d8a261326baac26f13f1fbb8568623a242c194bb9d665c",
             ],
             "π2's proof and contract at the reference"
         );
-        assert_eq!((execution, with.standard, with.total), (24_316, 38_064, 41_480), "π2's proof frame gas at the reference");
+        assert_eq!((execution, with.standard, with.total), (24_348, 38_096, 41_480), "π2's proof frame gas at the reference");
     }
 }
