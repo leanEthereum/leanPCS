@@ -43,7 +43,8 @@ fn max_rss() -> u64 {
 #[cfg(target_vendor = "apple")]
 fn footprint() -> Option<(u64, u64)> {
     // `struct task_vm_info` (`<mach/task_info.h>`, `#pragma pack(4)`) to revision 3's first field, then room for the
-    // later revisions' fields: the kernel fills a revision's fields only if the count asked for holds them all.
+    // later revisions' fields: the kernel fills a revision's fields only if the count asked for holds them all, and
+    // warns past its `TASK_VM_INFO_COUNT` (93 words in the iOS 18.5 SDK; this struct is 92).
     #[repr(C, packed(4))]
     #[allow(dead_code)]
     struct TaskVmInfo {
@@ -55,7 +56,7 @@ fn footprint() -> Option<(u64, u64)> {
         min_address: u64,
         max_address: u64,
         ledger_phys_footprint_peak: i64,
-        later: [i64; 64],
+        later: [i64; 24],
     }
     const TASK_VM_INFO: i32 = 22;
     unsafe extern "C" {

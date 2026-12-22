@@ -20,3 +20,10 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
 
 On iOS, `prover_alloc` uses the system allocator (jemalloc is not built), and the vendored crates' Apple-silicon
 tuning applies (`crates/upstream/README.md`).
+
+Memory: iOS kills an app whose physical footprint passes its per-app limit, and the prover's footprint on iOS is
+larger than its resident peak on Linux (2.4 GiB): on Device Farm (2026-12-22) it was killed at 2,098 MB on an
+iPhone 13 (4 GB, iOS 17.6.1) and at 3,072 MB on an iPhone 13 Pro Max (6 GB) during the first reduction, and on an
+iPhone 16 Pro (8 GB, iOS 18.3.1, limit 3.30 GiB) during the first openings, after a reduction of 4.56 s at 2.99 GiB.
+The entitlement `com.apple.developer.kernel.increased-memory-limit` (the `-mem` app) did not survive Device Farm's
+re-signing (same limit).
