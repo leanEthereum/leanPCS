@@ -148,11 +148,12 @@ impl Oracle {
     }
 }
 
-/// Zero `words`, returning the memory of their whole pages to the system (Linux: `MADV_DONTNEED`, the pages read as
-/// zeros and cost nothing until written again; elsewhere, and the partial pages at the ends, written with zeros): for a
-/// buffer kept between proofs whose zero region is large (π2's `Q`, its four zero slots, 0.5 GB at `2^24` positions).
+/// Zero `words`, returning the memory of their whole pages to the system (Linux, Android: `MADV_DONTNEED`, the pages
+/// read as zeros and cost nothing until written again; elsewhere, and the partial pages at the ends, written with
+/// zeros): for a buffer kept between proofs whose zero region is large (π2's `Q`, its four zero slots, 0.5 GB at
+/// `2^24` positions).
 pub fn zero_words(words: &mut [F64]) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         const PAGE: usize = 4096;
         let base = words.as_mut_ptr() as usize;
