@@ -1,14 +1,18 @@
 # The provers on phones
 
-One proof, AWS Device Farm, 2026-12-22, commit `aaa1e9b1` (the iPhone: `ace87a0a`, the same provers); every proof
-byte-identical to x86's. Median of 3 interleaved runs (the 4 GB phones: one), the best build (SHA3 where the phone
-has it), 8 threads (the iPhone: 6).
+Time of one proof, AWS Device Farm, 2026-12-22, commit `aaa1e9b1` (the iPhone: `ace87a0a`, the same provers); every
+proof byte-identical to x86's. Median of 3 interleaved runs (the 4 GB phones: one), the best build (SHA3 where the
+phone has it), 8 threads (the iPhone: 6).
 
-- **Membership**: the v5d proof (the index, made once per circuit, excluded).
-- **leanVM 2.a / 2.b**: leanVM by recursion at 8 signatures, π1-rec4 and π2 with their openings; 2.a gas-optimized
-  (π2 in rows of 8, 41,480 gas), 2.b prover-optimized (rows of 32, 78,344 gas).
+The three benchmarks, each with the gas it costs on chain (the proof frame's paid gas):
+- **Membership** (29,704 gas): a zero-knowledge proof that a value is a leaf of a Keccak-256 Merkle tree of depth 32,
+  without revealing which (v5d; the index, made once per circuit, excluded).
+- **leanVM 2.a** (41,480 gas): leanVM verifying 8 leanXMSS signatures, proven by recursion (π1-rec4, then π2 proving
+  π1's verifier, with their openings); gas-optimized: π2's circuit in rows of 8.
+- **leanVM 2.b** (78,344 gas): the same, prover-optimized: π2's circuit in rows of 32, half the size, for 576 more
+  bytes of calldata.
 
-| Phone | Released | RAM | Membership | leanVM 2.a | leanVM 2.b |
+| Phone | Released | RAM | Membership (29,704 gas) | leanVM 2.a (41,480 gas) | leanVM 2.b (78,344 gas) |
 |---|---|---|---|---|---|
 | Galaxy S25 | 2025 | 12 GB | 4.8 s | 4.4 s | **2.7 s** |
 | iPhone 13 | 2021 | 4 GB | 10.9 s | out of memory | **6.4 s** |
@@ -17,7 +21,6 @@ has it), 8 threads (the iPhone: 6).
 | Galaxy A14 5G | 2023 | 4 GB | 53.0 s | out of memory | **18.0 s** |
 | Pixel 3a | 2019 | 4 GB | 40.5 s | out of memory | **23.6 s** |
 | Galaxy A15 5G | 2023 | 4 GB | 69.8 s | out of memory | **30.7 s** |
-| x86 (Core Ultra 7 265) | | | 1.8 s | 2.0 s | 1.2 s |
 
 Peak memory: membership 2.5 GiB (the iPhone 1.91 GiB of its 2.05), 2.a 3.4 GB, 2.b 1.8 GB (the iPhone 1.53 GiB). A
 4 GB phone runs one such proof at a time: 2.a there, or a second proof right after another, stalls.
