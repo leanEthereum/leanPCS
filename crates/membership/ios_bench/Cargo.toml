@@ -4,7 +4,7 @@ name = "ios_bench"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "The membership prover's benchmark (quotient's `v5z_bench`) as a C function, for the iOS app of mobile/ios"
+description = "The membership prover's benchmark (quotient's `v5z_bench`) and the recursion's pipeline (leanvm_rec's) as C functions, for the iOS app of mobile/ios"
 
 [lints]
 workspace = true
@@ -14,6 +14,7 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 quotient.workspace = true
+leanvm_rec.workspace = true
 pcs_claim.workspace = true
 primitives.workspace = true
 rand.workspace = true

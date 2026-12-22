@@ -7,6 +7,8 @@
 //! takes every core (`parallel`'s default topology). Peak memory is `ru_maxrss` and, on Apple targets, the
 //! kernel's peak physical footprint (`task_vm_info`'s `ledger_phys_footprint_peak`, what iOS's memory limit counts),
 //! with each phase's footprint and peak (`phases`).
+//!
+//! [`recursion::run`] does the same for the recursion's pipeline (`leanvm_rec::pipeline`), from a trace in a directory.
 
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::ffi::{CString, c_char};
@@ -23,14 +25,16 @@ use quotient::v5z::verifier::{open, verify, verify_openings};
 #[global_allocator]
 static ALLOC: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
 
+pub mod recursion;
+
 const GIB: f64 = (1u64 << 30) as f64;
 
-fn median(mut v: Vec<f64>) -> f64 {
+pub(crate) fn median(mut v: Vec<f64>) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     v[v.len() / 2]
 }
 
-fn hex8(bytes: &[u8]) -> String {
+pub(crate) fn hex8(bytes: &[u8]) -> String {
     bytes[..8].iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -43,7 +47,7 @@ fn max_rss() -> u64 {
     if cfg!(target_vendor = "apple") { max } else { max * 1024 }
 }
 
-fn memory() -> String {
+pub(crate) fn memory() -> String {
     let mut s = format!("max RSS {:.2} GiB", max_rss() as f64 / GIB);
     if let Some((now, peak)) = prover_alloc::footprint() {
         s += &format!(
@@ -67,7 +71,7 @@ fn memory() -> String {
 
 /// The prover's phases' footprint, on Apple targets: at the close of each span of [`PHASES`], the footprint then and its
 /// peak while the span ran, sampled every millisecond.
-mod phases {
+pub(crate) mod phases {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use tracing::span::Id;
@@ -139,6 +143,14 @@ mod phases {
         });
     }
 
+    /// The footprint now and its peak since the last mark (or the last phase's start), as a line `name: …`.
+    pub fn mark(name: &str) -> String {
+        let at = now();
+        let peak = PEAK.swap(at, Ordering::Relaxed).max(at);
+        let gib = |b: u64| b as f64 / (1u64 << 30) as f64;
+        format!("{name}: footprint {:.2} GiB, peak {:.2} GiB", gib(at), gib(peak))
+    }
+
     /// The lines of the phases closed since the last call.
     pub fn take() -> Vec<String> {
         std::mem::take(&mut *LINES.lock().unwrap())
@@ -146,7 +158,7 @@ mod phases {
 }
 
 /// The machine's name (`hw.machine`, e.g. `iPhone14,5`), on Apple targets.
-fn machine() -> String {
+pub(crate) fn machine() -> String {
     #[cfg(target_vendor = "apple")]
     {
         let mut buf = [0u8; 64];
@@ -285,12 +297,36 @@ pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
 /// with [`lpq_free_string`].
 #[unsafe(no_mangle)]
 pub extern "C" fn lpq_membership_bench(repeat: u32, log: Option<extern "C" fn(*const c_char)>) -> *mut c_char {
+    c_run(log, |emit| run(repeat.max(1) as usize, emit))
+}
+
+/// The C entry point of the recursion's pipeline: [`recursion::run`] on the trace in the directory `trace` (a
+/// NUL-terminated path), as [`lpq_membership_bench`].
+///
+/// # Safety
+/// `trace` is a valid NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lpq_recursion_bench(
+    trace: *const c_char,
+    repeat: u32,
+    log: Option<extern "C" fn(*const c_char)>,
+) -> *mut c_char {
+    // SAFETY: the caller's contract.
+    let dir = unsafe { std::ffi::CStr::from_ptr(trace) }.to_string_lossy().into_owned();
+    c_run(log, |emit| recursion::run(std::path::Path::new(&dir), repeat.max(1) as usize, emit))
+}
+
+/// Runs `f` with a logger calling `log`, and returns its summary line (or `panic: <message>`) as a C string.
+fn c_run(
+    log: Option<extern "C" fn(*const c_char)>,
+    f: impl FnOnce(&mut dyn FnMut(&str)) -> String,
+) -> *mut c_char {
     let mut emit = |line: &str| {
         if let (Some(f), Ok(c)) = (log, CString::new(line)) {
             f(c.as_ptr());
         }
     };
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(repeat.max(1) as usize, &mut emit)));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut emit)));
     let line = match result {
         Ok(summary) => summary,
         Err(e) => {
@@ -305,10 +341,10 @@ pub extern "C" fn lpq_membership_bench(repeat: u32, log: Option<extern "C" fn(*c
     CString::new(line).unwrap_or_default().into_raw()
 }
 
-/// Frees a string [`lpq_membership_bench`] returned.
+/// Frees a string [`lpq_membership_bench`] or [`lpq_recursion_bench`] returned.
 ///
 /// # Safety
-/// `s` is null or a pointer `lpq_membership_bench` returned, not freed before.
+/// `s` is null or a pointer one of them returned, not freed before.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lpq_free_string(s: *mut c_char) {
     if !s.is_null() {

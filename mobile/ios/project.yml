@@ -30,7 +30,13 @@ targets:
   LPQBenchTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    sources:
+      - Tests
+      # The recursion's trace (README.md), copied into the test bundle as the folder `xmss8`.
+      - path: traces/xmss8
+        type: folder
+        buildPhase: resources
+        optional: true
     dependencies:
       - target: LPQBench
     settings:

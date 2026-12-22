@@ -28,6 +28,8 @@ pcs_claim.workspace = true
 primitives.workspace = true
 leanvm_verifier.workspace = true
 parallel.workspace = true
+# The pipeline's spans (src/pipeline.rs).
+tracing.workspace = true
 
 [dev-dependencies]
 # This crate with its tests' cheating prover (`test-support`), for the integration tests.
@@ -37,5 +39,3 @@ bench_harness.workspace = true
 allocator.workspace = true
 # The provers' allocator (jemalloc, the big buffers from an arena: `tests/memprof` wraps it).
 prover_alloc.workspace = true
-# The trace tree of the pipeline's last pass (`PIPELINE_TRACING`).
-tracing.workspace = true

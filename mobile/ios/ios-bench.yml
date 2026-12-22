@@ -1,7 +1,8 @@
 # The iOS benchmark's build (README.md). Kept here, outside .github/workflows, so that it never runs in this
 # repository: copied to .github/workflows/ of a private copy, it builds the Rust staticlib and the XcodeGen app on a
 # macOS runner and uploads Device Farm's XCTEST packages (app.ipa, tests.zip; also ad-hoc signed variants, `-mem`
-# with the increased-memory-limit entitlement).
+# with the increased-memory-limit entitlement). With a trace in mobile/ios/traces/xmss8, the job `host` also runs the
+# recursion's benchmark on the runner (its footprint step by step).
 name: ios-bench
 on:
   push:
@@ -66,3 +67,16 @@ jobs:
           name: devicefarm
           path: mobile/ios/out/
           retention-days: 3
+  host:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: The recursion's benchmark on the runner
+        env:
+          RUSTFLAGS: "-C target-cpu=apple-m1"
+        run: |
+          [ -d mobile/ios/traces/xmss8 ] || { echo "no trace"; exit 0; }
+          rustup toolchain install stable --profile minimal && rustup default stable
+          sysctl -n machdep.cpu.brand_string hw.memsize hw.ncpu
+          REPEAT=1 cargo run --release --locked -p ios_bench --example recursion -- mobile/ios/traces/xmss8

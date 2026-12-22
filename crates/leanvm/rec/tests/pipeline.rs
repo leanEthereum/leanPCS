@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The recursion end to end, from a Keccak VM trace (leanVM 9d50c92a3, `crates/leanvm/univariate/src/prover/
-//! dump_keccak`) to π2's proof and openings, timed: π1-rec4's proof (with its three openings), π2's witness (replayed
+//! dump_keccak`) to π2's proof and openings (`leanvm_rec::pipeline`), timed: π1-rec4's proof (with its three openings), π2's witness (replayed
 //! on π1's stream from the circuit's witness plan, `circuit::plan`), π2's proof and its three openings. π2 runs on its own
 //! thread from π1's stream on: its witness is replayed while π1's openings run, then its proof waits for them (overlapping
 //! them was no faster, on x86 and on phones: `docs/PERF_PROVER.md`, "Rejected"; `docs/night/ppipe.md`). The first pass,
@@ -40,14 +40,8 @@ use std::time::Instant;
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, log_width_from_env, pi2};
-use leanvm_rec::circuit::plan::WitnessPlan;
-use leanvm_rec::pi2::adapt;
-use leanvm_rec::pi2::prover::{self, Setup, open, prove, verify_openings};
-use leanvm_rec::pi2::verifier::Spec;
-use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_univariate::prover::prove::{Config, prove_streaming_with};
-use leanvm_univariate::prover::trace::Trace;
+use leanvm_rec::circuit::compile::{LOG_WIDTH, log_width_from_env};
+use leanvm_rec::pipeline::{Options, Pipeline, Proofs};
 
 /// At the reference trace (the 128-signature trace whose π1-rec4 proof is `keccak128_rec4.txt`), the leading bytes of
 /// the Keccak-256s of π1's stream, π1's openings, π2's stream and π2's openings (the openings as their `Debug` text).
@@ -135,67 +129,27 @@ fn trace_to_recursion() {
         }
 
         // The per-circuit setup.
-        let started = Instant::now();
-        let mut trace = Trace::load(std::path::Path::new(&dir)).expect("a trace");
-        trace.place();
-        let loaded = started.elapsed().as_secs_f64();
-        let started = Instant::now();
-        let shape = trace.shape();
-        // π1's setup commitment `F`, made once (its root the contract's), for every proof's opening of it.
-        let pi1_f = leanvm_univariate::prover::setup::SetupCommitment::new(
-            &shape,
-            &leanvm_univariate::prover::columns::setup_polys(&trace),
-        );
-        let roots = pi1_f.roots();
-        let config = Config {
-            variant: leanvm_rec::PI1,
-            low_memory: !fast,
-            check: false,
-            garbage: false,
-            roots,
-        };
-        let recorded = leanvm_univariate::contract::record_verifier_with(&shape, leanvm_rec::PI1, &roots);
-        let pi1_setup = started.elapsed().as_secs_f64();
-        let public = trace.public_input();
-        // π2's circuit and its witness plan depend on π1's verifier only: compiled on a zero stream.
-        let started = Instant::now();
-        let zeros = vec![0u8; recorded.stream_len];
         let log_width = log_width_from_env();
-        let (compiled, plan) = WitnessPlan::compile(
-            &recorded,
-            &Inputs {
-                program_iv: PROGRAM_IV,
-                public,
-                stream: &zeros,
+        let pipeline = Pipeline::new(
+            std::path::Path::new(&dir),
+            Options {
+                log_width,
+                fast,
+                late_stripe,
             },
-            log_width,
-        );
+        )
+        .expect("a trace");
+        println!("{}", pipeline.described);
+        let t = pipeline.times;
         println!(
-            "π2's circuit: rows of {}, 2^{} positions ({} used), π1's claims hashed {:?}",
-            1 << log_width,
-            compiled.finished.stats.log_n,
-            compiled.finished.stats.positions_used,
-            compiled.finished.circuit.hashed
+            "{}: loaded and placed in {:.2} s; per circuit: π1's setup root and recorded verifier {:.2} s, π2's circuit, witness plan, spec, setup commitment and IV {:.2} s (circuit and plan {:.2} s)",
+            std::path::Path::new(&dir).display(),
+            t.loaded,
+            t.pi1,
+            t.pi2,
+            t.planned
         );
-        let planned = started.elapsed().as_secs_f64();
-        let circuit = adapt::adapt(&compiled.finished.circuit);
-        let spec = Spec::of(&circuit);
-        let setup = Setup::with_memory(
-            &circuit,
-            if fast {
-                prover::Memory::Fast
-            } else {
-                prover::Memory::Low
-            },
-        );
-        let digest = circuit.digest();
-        let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), setup.ood(), circuit.log_n);
-        let pi2_setup = started.elapsed().as_secs_f64();
-        drop(compiled);
-        println!(
-            "{}: loaded and placed in {loaded:.2} s; per circuit: π1's setup root and recorded verifier {pi1_setup:.2} s, π2's circuit, witness plan, spec, setup commitment and IV {pi2_setup:.2} s (circuit and plan {planned:.2} s)",
-            std::path::Path::new(&dir).display()
-        );
+        let shape = pipeline.shape;
 
         memprof::report("the per-circuit setup");
         println!("RSS after the per-circuit setup {:.2} GB", memprof::rss() as f64 / 1e9);
@@ -205,7 +159,6 @@ fn trace_to_recursion() {
             memprof::take_peak() as f64 / 1e9
         );
         let peaks: std::sync::Mutex<Vec<(&str, usize, usize, usize)>> = std::sync::Mutex::new(vec![]);
-        let peaks = &peaks;
         let mark = |name: &'static str| {
             let peak = memprof::take_peak();
             peaks
@@ -214,10 +167,8 @@ fn trace_to_recursion() {
                 .push((name, peak, memprof::live(), memprof::rss()));
             memprof::report(name);
         };
-        let mark = &mark;
         let mut phases: Vec<(&str, Vec<f64>)> = Vec::new();
-        // The first pass's π1 stream and openings, π2 stream and openings.
-        type Proofs = (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>);
+        // The first pass's proofs.
         let mut first: Option<Proofs> = None;
         for pass in 0..=repeat {
             std::thread::sleep(std::time::Duration::from_secs(cooldown));
@@ -227,106 +178,29 @@ fn trace_to_recursion() {
             memprof::take_peak();
             memprof::report("before the pass");
 
-            let started = Instant::now();
-            // π2 on its own thread from π1's stream on (`prove_streaming` hands it over before π1's openings): its
-            // witness replayed, its proof and its openings, while π1's openings run.
-            let (stream_tx, stream_rx) = std::sync::mpsc::channel::<Vec<u8>>();
-            let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
-            let (plan, circuit, spec, setup, iv) = (&plan, &circuit, &spec, &setup, &iv);
-            let (pi1_proof, streamed, pi1_done, out2) = std::thread::scope(|s| {
-                // The senders moved in here, so that a failure of π1's proof drops them as it unwinds: π2's thread
-                // then fails on its `recv` instead of waiting forever, and the scope's join reports both.
-                let (stream_tx, done_tx) = (stream_tx, done_tx);
-                let prover2 = s.spawn(move || {
-                    let stream = stream_rx.recv().expect("π1's stream: π1's proof failed before it");
-                    let clock = Instant::now();
-                    let (witness, public2) = adapt::replay(
-                        plan,
-                        &Inputs {
-                            program_iv: PROGRAM_IV,
-                            public,
-                            stream: &stream,
-                        },
-                    );
-                    let (public_input, values) = adapt::public_values(&public2);
-                    let replayed = clock.elapsed().as_secs_f64();
-                    mark("π2's witness replayed");
-                    // π2's proof waits for π1's openings.
-                    done_rx
-                        .recv()
-                        .expect("π1's openings: π1's proof failed after its stream");
-                    let clock = Instant::now();
-                    let proved = tracing::info_span!("π2: proof").in_scope(|| {
-                        prove(
-                            circuit,
-                            spec,
-                            setup,
-                            iv,
-                            &leanvm_rec::pi2::contract::claim_of(&public_input),
-                            &values,
-                            &witness,
-                        )
-                    });
-                    let proving = clock.elapsed().as_secs_f64();
-                    // The witness kept for the first pass's check alone: a prover frees it here (134 MB).
-                    let witness = (pass == 0).then_some(witness);
-                    mark("π2's proof");
-                    if std::env::var_os("PI2_PROFILE").is_some() {
-                        for (name, secs) in &proved.timings {
-                            eprintln!("    prove: {secs:7.3} s  {name}");
-                        }
-                    }
-                    let clock = Instant::now();
-                    let stream2 = proved.stream.clone();
-                    let (reduced, roots2, openings) =
-                        tracing::info_span!("π2: openings").in_scope(|| open(proved, setup));
-                    let opening = clock.elapsed().as_secs_f64();
-                    mark("π2's openings");
-                    (
-                        witness,
-                        public2,
-                        stream2,
-                        reduced,
-                        roots2,
-                        openings,
-                        [replayed, proving, opening],
-                    )
-                });
-                let mut streamed = 0.0;
-                let (proof, report) = tracing::info_span!("π1-rec4").in_scope(|| {
-                    prove_streaming_with(
-                        &trace,
-                        trace.keccak_flock_with(!late_stripe),
-                        &PROGRAM_IV,
-                        config,
-                        Some(&pi1_f),
-                        |stream| {
-                            streamed = started.elapsed().as_secs_f64();
-                            mark("π1's proof to its stream");
-                            stream_tx.send(stream.to_vec()).expect("π2 waits")
-                        },
-                    )
-                    .expect("π1's proof")
-                });
-                let pi1_done = started.elapsed().as_secs_f64();
-                if std::env::var_os("PIPELINE_NOTES").is_some() {
-                    for (phase, secs) in &report.phases {
-                        eprintln!("    π1 phase: {secs:7.3} s  {phase}");
-                    }
-                    for note in &report.notes {
-                        eprintln!("    π1: {note}");
-                    }
-                }
-                mark("π1's openings");
-                // π2 may have failed: its `join` says so.
-                let _ = done_tx.send(());
-                (proof, streamed, pi1_done, prover2.join().expect("no panic"))
-            });
+            // The witness kept for the first pass's check alone.
+            let out = pipeline.prove(pass == 0, &mark);
             // With `purge`, the freed pages returned after each proof, inside its time.
-            if purge {
+            let total = if purge {
+                let clock = Instant::now();
                 prover_alloc::release();
+                out.laps.total + clock.elapsed().as_secs_f64()
+            } else {
+                out.laps.total
+            };
+            if std::env::var_os("PI2_PROFILE").is_some() {
+                for (name, secs) in &out.pi2_timings {
+                    eprintln!("    prove: {secs:7.3} s  {name}");
+                }
             }
-            let total = started.elapsed().as_secs_f64();
+            if std::env::var_os("PIPELINE_NOTES").is_some() {
+                for (phase, secs) in &out.report.phases {
+                    eprintln!("    π1 phase: {secs:7.3} s  {phase}");
+                }
+                for note in &out.report.notes {
+                    eprintln!("    π1: {note}");
+                }
+            }
             if pass == 0 || pass == repeat {
                 for (name, peak, live, rss) in peaks.lock().unwrap().iter() {
                     println!(
@@ -343,63 +217,45 @@ fn trace_to_recursion() {
                     memprof::live() as f64 / 1e9
                 );
             }
-
-            let (witness, public2, stream, reduced, roots2, openings, [replayed, proving, opening]) = out2;
+            let l = out.laps;
             let laps: Vec<(&str, f64)> = vec![
-                ("π1-rec4: proof, to its stream", streamed),
+                ("π1-rec4: proof, to its stream", l.streamed),
                 (
                     "π1-rec4: its openings (π2's witness replayed meanwhile)",
-                    pi1_done - streamed,
+                    l.pi1_done - l.streamed,
                 ),
-                ("π2: its witness, replayed", replayed),
-                ("π2: proof", proving),
-                ("π2: openings", opening),
+                ("π2: its witness, replayed", l.replayed),
+                ("π2: proof", l.proving),
+                ("π2: openings", l.opening),
                 ("total", total),
             ];
 
             // Outside the timing: the first pass's witness and public inputs are the compiler's on its stream, and its
             // circuit the cached one; π2's openings verify; the proofs are the first's.
             if pass == 0 {
-                let compiled = pi2(
-                    &recorded,
-                    &Inputs {
-                        program_iv: PROGRAM_IV,
-                        public,
-                        stream: &pi1_proof.stream,
-                    },
-                    log_width,
-                );
-                assert!(
-                    adapt::adapt(&compiled.finished.circuit).digest() == digest,
-                    "the circuit is the cached one"
-                );
-                assert!(
-                    witness.as_ref().expect("the first pass's witness") == &adapt::witness(&compiled.finished.witness)
-                        && public2 == compiled.public,
-                    "the replayed witness is the compiler's"
-                );
+                pipeline.check_replay(&out);
             }
-            assert_eq!(
-                verify_openings(circuit.log_n, &reduced, &roots2, &setup.root(), setup.ood(), &openings),
-                Ok(())
-            );
-            let opened = format!("{:?}", &openings.proofs).into_bytes();
-            let opened1 = format!("{:?}", pi1_proof.openings.iter().map(|o| &o.proof).collect::<Vec<_>>()).into_bytes();
+            assert_eq!(pipeline.verify_openings(&out), Ok(()));
+            let proofs = out.proofs();
+            drop(out);
             match &first {
-                None => first = Some((pi1_proof.stream.clone(), opened1, stream, opened)),
-                Some((s1, o1, s2, o2)) => {
+                None => first = Some(proofs),
+                Some(f) => {
                     assert!(
-                        s1 == &pi1_proof.stream && o1 == &opened1,
+                        f.pi1_stream == proofs.pi1_stream && f.pi1_openings == proofs.pi1_openings,
                         "π1's proof is the first pass's"
                     );
-                    assert!(s2 == &stream && o2 == &opened, "π2's proof is the first pass's");
+                    assert!(
+                        f.pi2_stream == proofs.pi2_stream && f.pi2_openings == proofs.pi2_openings,
+                        "π2's proof is the first pass's"
+                    );
                 }
             }
-            drop((pi1_proof, witness));
             if pass == 0 {
                 // The first pass, cold (its pages faulted): a phone's single proof.
                 println!(
-                    "first pass (cold): total {total:.3} s (π1 to its stream {streamed:.3} s, π2's proof {proving:.3} s, its openings {opening:.3} s)"
+                    "first pass (cold): total {total:.3} s (π1 to its stream {:.3} s, π2's proof {:.3} s, its openings {:.3} s)",
+                    l.streamed, l.proving, l.opening
                 );
                 // The warm passes' resident peak apart: the first pass's checks (π2's circuit compiled again) freed,
                 // their pages returned, and the high-water mark reset (Linux: `clear_refs` 5).
@@ -428,22 +284,16 @@ fn trace_to_recursion() {
         }
         // The proofs' fingerprints: at the reference trace, π1's stream is the committed vector's
         // (`keccak128_rec4.txt`), and the four Keccak-256s below are pinned (the provers are deterministic).
-        let (s1, o1, s2, o2) = first.expect("a pass");
-        let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
-        let prints = [
-            ("pi1 stream", hex(&primitives::hash::hash(&s1))),
-            ("pi1 openings", hex(&primitives::hash::hash(&o1))),
-            ("pi2 stream", hex(&primitives::hash::hash(&s2))),
-            ("pi2 openings", hex(&primitives::hash::hash(&o2))),
-        ];
+        let first = first.expect("a pass");
+        let prints = first.prints();
         for (name, print) in &prints {
             println!("{name} keccak {print}");
         }
         // The committed vector read at the reference shape only (from the source tree, which a phone does not have).
         let reference = (shape == leanvm_rec::REFERENCE).then(|| vectors::committed(leanvm_rec::PI1_VECTOR_128));
         let d8t = log_width == LOG_WIDTH;
-        if let Some(reference) = reference.filter(|r| d8t && r.shape == shape && r.public == public) {
-            assert_eq!(reference.stream(), &s1[..], "π1's stream is the committed vector's");
+        if let Some(reference) = reference.filter(|r| d8t && r.shape == shape && r.public == pipeline.public) {
+            assert_eq!(reference.stream(), &first.pi1_stream[..], "π1's stream is the committed vector's");
             println!("π1's stream is the committed vector {}'s", leanvm_rec::PI1_VECTOR_128);
             for ((name, print), pinned) in prints.iter().zip(REFERENCE_PRINTS) {
                 assert!(print.starts_with(pinned), "{name}: {print}, pinned {pinned}…");

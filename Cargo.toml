@@ -69,6 +69,7 @@ prover_alloc = { path = "crates/prover_alloc" }
 quotient = { path = "crates/membership/quotient" }
 leanvm_statement = { path = "crates/leanvm/statement" }
 leanvm_univariate = { path = "crates/leanvm/univariate" }
+leanvm_rec = { path = "crates/leanvm/rec" }
 gf2_linear = { path = "crates/leanvm/gf2_linear" }
 libc = "0.2"
 rand = "0.9"

@@ -1609,6 +1609,7 @@ dependencies = [
 name = "ios_bench"
 version = "0.1.0"
 dependencies = [
+ "leanvm_rec",
  "libc",
  "pcs_claim",
  "primitives",

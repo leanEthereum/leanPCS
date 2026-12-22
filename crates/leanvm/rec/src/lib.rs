@@ -13,12 +13,14 @@
 //!   PIOP's interface (SPEC-REC.md §10).
 //! - [`pi2`]: `π2`'s PIOP: prover, verifier, contract.
 //! - [`statement`]: the EIP draft's claim hashes and statement (`h40`, `pcs_statement`), which π2 returns.
+//! - [`pipeline`]: the recursion end to end, from a Keccak VM trace to π2's proof and openings.
 
 #![forbid(unsafe_code)]
 
 pub mod circuit;
 pub mod eval;
 pub mod pi2;
+pub mod pipeline;
 pub mod statement;
 
 use leanvm_univariate::{KECCAK_REC4, Shape, Variant};
