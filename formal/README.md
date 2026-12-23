@@ -205,3 +205,24 @@ the counts proved so far, `envCalls`, `maskedCost_holds`, are generic, `2^84` to
 `SimExtractable` is not proved: its simulated proofs program `H`, and the verifier of the challenge frame may read
 the programmed answers (the weak notion in the fully programmable model, which the previous formalization did not
 prove either).
+
+## π1-rec4: knowledge soundness (`Proofs/pi1`)
+
+**`Pi1.Sound.knowledgeSoundness_holds : Security.Pi1.KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode)`**,
+with no hypothesis, at `ksBound Q` (about 136 bits as `Q/ε`), for every deployment in scope (both reference shapes,
+128 and 8 signatures; a valid program): `C1`'s words, extracted by leanPCS's extractor under the commitment the
+stream names and decoded (`Pi1.Sound.decode`: the memory read off `C1`'s columns, the halting step count), satisfy
+`Spec.KeccakVm.KvHolds` but with probability at most `ksBound Q`. Its parts:
+
+| Module | What it proves |
+|---|---|
+| `Pi1.Sound.{Game,Pcs,End}` | the experiment as a game with openings, its PCS layer (`knowledgeSoundness_of`) |
+| `Pi1.Sound.Code`, `Pi1.Sound.Link`, `Pi1.Sound.Chain` | the reduction as a chain program (`reduce_obsEq`), the Fiat–Shamir chain theorem over `n` rounds (`Pr_lostWon_le`) and π1's instance of it |
+| `Pi1.Piop`, `Pi1.Rounds`, `Pi1.Flock` | π1-rec4's round-by-round PIOP from its identity model: round `0`'s bus (`mainSoundSq`), Flock on the Keccak-f block, the identities at `t`, the ring switch, the batch; its errors (`piop_count`) and last link (`lostWon`) |
+| `Pi1.Ids.{HeapRead,Realize*,MainOk,Cvec,BusModel}` | the bus model read off `C1` (`busModel`): the heap (`hdOf`) realizing the Keccak VM's bus, the constraint vectors' vanishing giving its constraints, counts, public lines and the lanes' copies (`cvec_ok`), the identities as polynomials giving round `0`'s state (`mainOfPolys`) |
+| `Pi1.Ids.Eval*`, `Pi1.Ids.Slots` | the relations at `t` vanishing give the identities at `t` (`diffsEval`), the slots' points (`slotsShort`) |
+| `Pi1.Ids.{FunctionalsData,Functionals,ZbNe}` | `coordinateFunctionals` at `SHA3`'s heights `15` and `11` checked by the kernel (about 4 min): `y_l(ω_x) = x_l` (`eval_yP_pointE`), `Z_bad ≠ 0` |
+| `Pi1.Ids.{DegBound,RelCount,Nums}`, `Pi1.Sound.Holds` | the identities' degrees (`degTotal ≤ 2^31`), the relations' number (`187`, `189`), the rounds (`rounds_rec4_of`), the chain's sum over rounds `≤ 3 · 2^950` with leanPCS's level-0 lists `86` (`C1`, `C2` at 128 signatures) and `171` (8 signatures) (`hcs_of`), the assembly (`knowledgeSoundness_of_ids`) |
+
+The identities' degrees bound is evaluated by the kernel at the reference shape in about 6 minutes
+(`degTotal_reference`). Left: π1's completeness.
