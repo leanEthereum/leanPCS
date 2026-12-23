@@ -32,6 +32,7 @@ open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk.Masked.Calls (HashCost blocks cost_bind cost_pure commitCost openCost foldsCost)
 open LeanVM.Prover (grindTries)
+open LeanVM.Protocol.Verifier (levelHeight)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -412,6 +413,207 @@ theorem proofCostR_holds : ProofCostR (2 ^ 33) where
   deployed _ _ h := honestProof_cost h
   masked _ _ h := maskedNone_cost h
 
+/-! ## The simulator's proof -/
+
+/-- **An environment's query read in the game and back** (`toE ∘ embedE`): as itself, a reprogramming three calls
+(`H` asked at the point, then reprogrammed). -/
+def embedCost : ESpec.Domain → Nat
+  | .inl t => envCost (.inl t)
+  | .inr _ => 3
+
+/-- **The game's query in an environment** (`lspecToE`): a query of `ZSpec` as itself, a programming two, a record
+of leaves nothing. -/
+def lCost : LSpec.Domain → Nat
+  | .inl t => envCost (.inl t)
+  | .inr (.inl _) => 2
+  | .inr (.inr _) => 0
+
+theorem askE_cost (t : ESpec.Domain) : Common.QueryCostAtMost (askE t) lCost (embedCost t) := by
+  rcases t with t | ⟨data, digest⟩
+  · exact Common.isWeightBound_query lCost (.inl t)
+  · exact (Common.isWeightBound_query lCost (.inl (.inr (.inl data)))).bind fun _ ↦
+      Common.isWeightBound_query lCost (.inr (.inl (data, digest)))
+
+theorem lspecToE_cost (t : LSpec.Domain) : Common.QueryCostAtMost (lspecToE t) envCost (lCost t) := by
+  rcases t with t | ⟨data, digest⟩ | leaves
+  · exact Common.isWeightBound_query envCost (.inl t)
+  · exact Common.isWeightBound_query envCost (.inr (data, digest))
+  · exact Common.isWeightBound_pure _ _ _
+
+/-- **An environment's computation read in the game and back** costs at most its calls, a reprogramming three. -/
+theorem toE_embedE_cost {α : Type} {x : OracleComp ESpec α} {Q : Nat} (h : Common.QueryCostAtMost x embedCost Q) :
+    Common.QueryCostAtMost (toE (embedE x)) envCost Q :=
+  Common.isWeightBound_simulateQ lspecToE lCost envCost lspecToE_cost
+    (Common.isWeightBound_simulateQ askE embedCost lCost askE_cost h)
+
+theorem mem_support_toE_embedE {α : Type} {x : OracleComp ESpec α} {a : α} (h : a ∈ support (toE (embedE x))) :
+    a ∈ support x :=
+  support_simulateQ_subset askE x (support_simulateQ_subset lspecToE _ h)
+
+/-- An environment's tree hash and permutation cost one call each, read in the game and back. -/
+theorem hashCost_embed : HashCost embedCost envOps.hash envOps.perm where
+  hash data := (Common.isWeightBound_query (spec := ESpec) embedCost (.inl (.inr (.inl data)))).mono (by
+    simp only [embedCost, envCost, blocks]; omega)
+  perm x := Common.isWeightBound_query (spec := ESpec) embedCost (.inl (.inr (.inr (.forward x))))
+
+/-- **The Merkle-lazy commitment's budget** an attempt: the planted tree's leaves and the two out-of-domain points. -/
+def lazyCommitCost (shape : Shape) : Nat :=
+  match ladder shape.n shape.logInvRate with
+  | some (first :: _) => 2 ^ levelHeight shape.n first.whir + 2 * shape.n
+  | _ => 0
+
+/-- **The Merkle-lazy opening's budget**: the out-of-domain point, the claim's seed, the prover's moves run by the
+driver at its costs (`lazyCostsE`), the verifier's run. -/
+def lazyOpenCost (shape : Shape) : Nat :=
+  shape.n + 8 + Calls.programCost lazyCostsE shape + foldsCost shape
+
+section Lazy
+
+variable [ZkLayout]
+
+/-- **The Merkle-lazy commitment** on `k` masks within `k · lazyCommitCost`. -/
+theorem lazyCommitE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
+    ∀ masks : List (Vector K (2 ^ (n + 2))),
+      Common.QueryCostAtMost (lazyCommit envOps pick logInvRate masks) envCost
+        (masks.length * lazyCommitCost ⟨n + 2, logInvRate⟩)
+  | [] => by
+    unfold lazyCommit
+    exact cost_pure _ _
+  | masks :: rest => by
+    unfold lazyCommit
+    rw [List.length_cons, Nat.succ_mul]
+    split
+    · exact cost_pure _ _
+    · obtain ⟨first, rest', hl, -⟩ := Calls.ladder_fits hv.zk.1
+      have hl' : ladder (n + 2) logInvRate = some (first :: rest') := hl
+      have hc : lazyCommitCost ⟨n + 2, logInvRate⟩ = 2 ^ levelHeight (n + 2) first.whir + 2 * (n + 2) := by
+        simp only [lazyCommitCost, hl']
+      simp only [hl']
+      rw [hc]
+      set L := 2 ^ levelHeight (n + 2) first.whir
+      set R := rest.length * (L + 2 * (n + 2))
+      refine cost_bind (a := 0) (b := L + 2 * (n + 2) + R) (cost_pure _ _) (fun _ ↦ ?_) (by omega)
+      refine cost_bind (a := L) (b := 2 * (n + 2) + R) (plantLevelsE_cost _) (fun _ ↦ ?_) (by omega)
+      refine cost_bind (a := n + 2) (b := (n + 2) + R) (Calls.oodPointWith_cost hashCost_envOps _ _)
+        (fun _ ↦ ?_) (by omega)
+      refine cost_bind (a := n + 2) (b := R) (Calls.oodPointWith_cost hashCost_envOps _ _) (fun _ ↦ ?_) (by omega)
+      split
+      · exact cost_pure _ _
+      · exact (lazyCommitE_cost' pick logInvRate hv rest).mono (by rw [hc])
+
+/-- **The Merkle-lazy opening** within `lazyOpenCost`. -/
+theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate)
+    (committed : LazyCommitted n) (p : Vector E n) (value : E) :
+    Common.QueryCostAtMost (lazyProve envOps pick logInvRate committed p value) envCost
+      (lazyOpenCost ⟨n + 2, logInvRate⟩) := by
+  unfold lazyProve
+  split
+  · exact cost_pure _ _
+  · obtain ⟨first, rest, hl, hf⟩ := Calls.ladder_fits hv.zk.1
+    have hl' : ladder (n + 2) logInvRate = some (first :: rest) := hl
+    have hn : n + 2 ≤ 32 := by
+      have := hv.zk.1.2.1
+      unfold LeanPcs.maxVariables at this
+      exact this
+    have hc : lazyOpenCost ⟨n + 2, logInvRate⟩ = (n + 2) + (8 + ((lazyCostsE.sample +
+        Calls.levelsCost lazyCostsE (n + 2) 0 (first :: rest)) + foldsCost ⟨n + 2, logInvRate⟩)) := by
+      simp only [lazyOpenCost, Calls.programCost, hl']
+      omega
+    simp only [hl']
+    rw [hc]
+    refine cost_bind (a := n + 2) (Calls.oodPointWith_cost hashCost_envOps _ _) (fun _ ↦ ?_) le_rfl
+    refine cost_bind (a := 8) ((Calls.claimSeedWith_cost hashCost_envOps _ _ _).mono
+      (Calls.claimSeed_le hv.zk.1)) (fun _ ↦ ?_) le_rfl
+    refine cost_bind (interpE_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
+    · exact Calls.pCost_stopInK _ 1 Whir.initialFold _ (Calls.verifyWhir_cost' (c := lazyCostsE)
+        (fun _ _ h ↦ Nat.mul_le_mul_left 2 h) (first :: rest) _ _ _ _ _ (Calls.fits_costs hf hn le_rfl le_rfl))
+    · rcases hp : r.2.proof with _ | proof
+      · exact cost_pure _ _
+      · refine cost_bind (Calls.verifyFoldsH_cost' hashCost_envOps hv.zk.1 _ _ _) (fun w ↦ ?_) (b := 0)
+          (by omega)
+        rcases w with _ | folds
+        · exact cost_pure _ _
+        · exact cost_pure _ _
+
+end Lazy
+
+/-- `alphaE` is `alphaWith` at an environment's permutation. -/
+theorem alphaE_eq (statement : Statement) (indexCom wCom : Commitment) :
+    alphaE statement indexCom wCom = alphaWith envOps.perm statement indexCom wCom := rfl
+
+/-- **The simulator's proof's budget**: the index's commitment, `W`'s Merkle-lazy commitment, `α`, `T`'s, `s`, the
+verifier's run, `W`'s Merkle-lazy opening, the index's, `T`'s. -/
+def fakeBudget : Nat :=
+  commitCost indexShapeD + (zkAttempts * lazyCommitCost wShapeD + ((2 + 2) + (zkAttempts * lazyCommitCost tShapeD +
+    (2 + ((2 + 8) + (lazyOpenCost wShapeD + (openCost grindTries indexShapeD + lazyOpenCost tShapeD)))))))
+
+theorem lazyCommitCost_w : lazyCommitCost wShapeD = 2 ^ 21 + 52 := by decide +kernel
+
+theorem lazyCommitCost_t : lazyCommitCost tShapeD = 2 ^ 23 + 56 := by decide +kernel
+
+theorem lazyOpenCost_w : lazyOpenCost wShapeD ≤ 25 * 2 ^ 26 + 2 ^ 20 := by decide +kernel
+
+theorem lazyOpenCost_t : lazyOpenCost tShapeD ≤ 31 * 2 ^ 26 + 2 ^ 22 := by decide +kernel
+
+theorem fakeBudget_le : fakeBudget ≤ 2 ^ 33 := by
+  have h1 : commitCost indexShapeD = 5 * 2 ^ 19 + 24 := by rw [indexShapeD_eq]; decide +kernel
+  have h2 : openCost grindTries indexShapeD ≤ 25 * 2 ^ 26 + 2 ^ 23 := by
+    rw [indexShapeD_eq]; exact Calls.openCost_24
+  have h3 := lazyCommitCost_w
+  have h4 := lazyCommitCost_t
+  have h5 := lazyOpenCost_w
+  have h6 := lazyOpenCost_t
+  unfold fakeBudget zkAttempts
+  omega
+
+/-- **The simulator's proof, as an environment's, makes at most `2^33` calls** for a statement in scope. -/
+theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
+    Common.QueryCostAtMost (toE (fakeProof st)) envCost (2 ^ 33) := by
+  have _ : ZkLayout := wZkLayout
+  have hl : ∀ index, blocks (label index st).length ≤ 2 := fun index ↦ (blocks_label_inScope h index).le
+  refine Common.QueryCostAtMost.mono ?_ fakeBudget_le
+  unfold fakeProof fakeBudget
+  simp only [@toE_bind wZkLayout Membership.Zk.W.w_facts, @toE_lazyCommit wZkLayout Membership.Zk.W.w_facts,
+    @toE_lazyProve wZkLayout Membership.Zk.W.w_facts,
+    @toE_lazyProve tZkLayout Membership.Zk.T.t_facts, @toE_lazyOps_lift wZkLayout Membership.Zk.W.w_facts]
+  refine cost_bind (toE_embedE_cost (Calls.commitH_cost' hashCost_embed indexShapeD _)) (fun index ↦ ?_) le_rfl
+  refine liftE_liftCoins_bind_cost _ _ _ fun wm hwm ↦ ?_
+  refine cost_bind (@lazyCommitE_cost' wZkLayout _ _ _ ⟨rfl, rfl⟩ wm |>.mono (by
+    rw [length_of_mem_support_draws _ _ wm hwm])) (fun wc ↦ ?_) le_rfl
+  rw [alphaE_eq]
+  refine Calls.cost_bind_of_support (a := 2 + 2) (toE_embedE_cost ((alphaWithG_cost hashCost_embed _ _ _).mono
+    (Nat.add_le_add_right (hl _) 2))) fun a ha ↦ ?_
+  obtain ⟨h1, h2⟩ := mem_support_alphaWithG (mem_support_toE_embedE ha)
+  obtain ⟨_, ch⟩ := a
+  dsimp only at h1 h2 ⊢
+  refine liftE_liftCoins_bind_cost _ _ _ fun tm htm ↦ ?_
+  refine cost_bind (@lazyCommitE_cost' tZkLayout _ _ _ ⟨rfl, rfl⟩ tm |>.mono (by
+    rw [length_of_mem_support_draws _ _ tm htm])) (fun tc ↦ ?_) le_rfl
+  refine cost_bind (a := 2) (toE_embedE_cost (sampleWithG_cost hashCost_embed (chainOk_absorbAll h1 h2 (by simp))))
+    (fun sp ↦ ?_) le_rfl
+  obtain ⟨_, _⟩ := sp
+  dsimp only
+  rw [show Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount =
+    Rpm.liftCoins (LeanPcs.draws paddingCount LeanPcs.uniformWord) from rfl]
+  refine liftE_liftCoins_bind_cost _ _ _ fun _ _ ↦ ?_
+  refine cost_bind (a := 2 + 8) (toE_embedE_cost ((verifyWithG_cost hashCost_embed _ _ _ _).mono
+    (Nat.add_le_add_right (hl _) 8))) (fun r ↦ ?_) le_rfl
+  refine cost_bind (a := lazyOpenCost wShapeD) (b := openCost grindTries indexShapeD + lazyOpenCost tShapeD)
+    (@lazyProveE_cost' wZkLayout _ _ _ ⟨rfl, rfl⟩ _ _ _) (fun wO ↦ ?_) le_rfl
+  obtain ⟨_, _⟩ := wO
+  refine cost_bind (a := openCost grindTries indexShapeD) (b := lazyOpenCost tShapeD)
+    (toE_embedE_cost (indexOpenWithG_cost hashCost_embed _ _)) (fun _ ↦ ?_) le_rfl
+  refine cost_bind (a := lazyOpenCost tShapeD) (b := 0) (@lazyProveE_cost' tZkLayout _ _ _ ⟨rfl, rfl⟩ _ _ _)
+    (fun tO ↦ ?_) (by omega)
+  obtain ⟨_, _⟩ := tO
+  exact cost_pure _ _
+
+/-- **A proof's calls**: the simulator's proof and `hybW1`'s prover make at most `2^33` calls as an environment's,
+for a request in scope. -/
+theorem proofCost_holds : ProofCost maskedE (2 ^ 33) where
+  fake _ _ h := fakeProof_cost h
+  honest _ _ h := maskedE_cost h
+
 end Membership.Zk.Compose.Multi
 
 /-- info: 'Membership.Zk.Compose.Multi.maskedE_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -421,6 +623,10 @@ end Membership.Zk.Compose.Multi
 /-- info: 'Membership.Zk.Compose.Multi.proofCostR_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Zk.Compose.Multi.proofCostR_holds
+
+/-- info: 'Membership.Zk.Compose.Multi.proofCost_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Zk.Compose.Multi.proofCost_holds
 
 /-- info: 'Membership.Zk.Compose.Multi.maskedZ_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

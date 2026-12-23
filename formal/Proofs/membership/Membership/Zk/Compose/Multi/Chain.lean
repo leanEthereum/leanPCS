@@ -15,7 +15,7 @@ With an honest prover `honestE` as an environment's computation (any: the hybrid
 * **`MultiTransfer honestE eT`**: the real world of several proofs, against the lazily sampled permutation, is within
   `eT k Q` of `D` with every request answered by `honestE` in the game (`restE`).
 * `ProofCost honestE C`: the simulator's proof (as an environment's, `toE fakeProof`) and the honest one make at
-  most `C` calls each.
+  most `C` calls each, for a request in scope.
 * **`zeroKnowledgeMulti_of`**: from the three, `Security.Membership.ZeroKnowledgeMulti simulator` within
   `eT k Q + k · e (Q + k · C)`, if that is at most `zkMultiBound k Q`. Hybrid `j` (`hyb`) simulates the first `j`
   requests in scope; hybrids `j` and `j + 1` are the two sides of `StepClose` after the cut at request `j`
@@ -118,10 +118,13 @@ def MultiTransfer (eT : Nat → Nat → Rat) : Prop :=
         ENNReal.ofReal (Rpm.Pr (Rpm.run (D.interp Security.Membership.realAnswer)) (· = true)) +
           ENNReal.ofReal (eT k Q)
 
-/-- **A proof's calls**: the simulator's proof, as an environment's, and the honest one make at most `C` calls. -/
+/-- **A proof's calls**: the simulator's proof, as an environment's, and the honest one make at most `C` calls, for
+a request in scope. -/
 structure ProofCost (C : Nat) : Prop where
-  fake : ∀ statement, Common.QueryCostAtMost (toE (fakeProof statement)) envCost C
-  honest : ∀ statement witness, Common.QueryCostAtMost (honestE statement witness) envCost C
+  fake : ∀ statement witness, InScope statement witness →
+    Common.QueryCostAtMost (toE (fakeProof statement)) envCost C
+  honest : ∀ statement witness, InScope statement witness →
+    Common.QueryCostAtMost (honestE statement witness) envCost C
 
 /-! ## The calls -/
 
@@ -161,7 +164,7 @@ theorem restE_cost (hC : ProofCost honestE C) : ∀ (D : MultiDistinguisher) (Q 
     have hle : (r - 1) * C ≤ r * C := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
     by_cases h : InScope statement witness
     · rw [ite_eq_left h]
-      exact ((hC.honest statement witness).bind hk).mono (le_of_eq hsplit)
+      exact ((hC.honest statement witness h).bind hk).mono (le_of_eq hsplit)
     · rw [ite_eq_right h, pure_bind]
       exact (hk none).mono (by omega)
 
@@ -192,7 +195,7 @@ theorem cut_cost (hC : ProofCost honestE C) (j : Nat) (proof : Option Proof) :
             (Q + (r - 1) * C) := fun p ↦ by
           simpa [MultiQuery.callCost, MultiQuery.proofCost] using
             cut_cost hC j proof (k p) (n + 1) _ _ (hc.2 p) (hp.2 p)
-        exact ((hC.fake statement).bind hk).mono (le_of_eq hsplit)
+        exact ((hC.fake statement witness h).bind hk).mono (le_of_eq hsplit)
       · simp only [cut, h, hj, ↓reduceIte, ↓reduceDIte, pure_bind]
         refine (restE_cost hC (k proof) _ _ (hc.2 proof) (hp.2 proof)).mono ?_
         simp only [MultiQuery.callCost, MultiQuery.proofCost]

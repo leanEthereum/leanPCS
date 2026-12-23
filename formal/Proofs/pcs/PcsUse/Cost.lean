@@ -363,23 +363,31 @@ end Counts
 
 /-! ## The numbers at leanPCS's shapes of `2^24`, `2^26` and `2^28` words at rate `1/2` -/
 
+omit [ZkLayout] in
 /-- `2^24` words: `21` fold grinds, `4` query grinds. -/
 theorem openCost_24 : openCost grindTries ⟨24, 1⟩ ≤ 25 * 2 ^ 26 + 2 ^ 23 := by decide +kernel
 
+omit [ZkLayout] in
 /-- `2^26` words: `21` fold grinds, `4` query grinds. -/
 theorem openCost_26 : openCost grindTries ⟨26, 1⟩ ≤ 25 * 2 ^ 26 + 2 ^ 23 := by decide +kernel
 
+omit [ZkLayout] in
 /-- `2^28` words: `26` fold grinds, `5` query grinds. -/
 theorem openCost_28 : openCost grindTries ⟨28, 1⟩ ≤ 31 * 2 ^ 26 + 2 ^ 25 := by decide +kernel
 
+omit [ZkLayout] in
 theorem foldsCost_26 : foldsCost ⟨26, 1⟩ ≤ 2 ^ 15 := by decide +kernel
 
+omit [ZkLayout] in
 theorem foldsCost_28 : foldsCost ⟨28, 1⟩ ≤ 2 ^ 15 := by decide +kernel
 
+omit [ZkLayout] in
 theorem commitCost_24 : commitCost ⟨24, 1⟩ ≤ 5 * 2 ^ 19 + 24 := by decide +kernel
 
+omit [ZkLayout] in
 theorem commitCost_26 : commitCost ⟨26, 1⟩ ≤ 5 * 2 ^ 21 + 26 := by decide +kernel
 
+omit [ZkLayout] in
 theorem commitCost_28 : commitCost ⟨28, 1⟩ ≤ 5 * 2 ^ 23 + 28 := by decide +kernel
 
 end LeanPcs.Zk.Masked.Calls
@@ -439,7 +447,7 @@ end PcsUse
 #guard_msgs in
 #print axioms PcsUse.prove_cost'
 
-/-- info: 'LeanPcs.Zk.Masked.Calls.openCost_28' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'LeanPcs.Zk.Masked.Calls.openCost_28' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms LeanPcs.Zk.Masked.Calls.openCost_28
 

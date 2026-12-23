@@ -6,8 +6,8 @@ public import Membership.Zk.Compose.Multi.Abort
 /-!
 # Several proofs: the errors fit `zkMultiBound`
 
-`multi_arith`: with each proof of at most `2^33` calls (an environment's and the model's) and `hybW1`'s prover of at
-most `2^90` calls of the transfer's oracles, the errors of `zeroKnowledgeMulti_of` are at most `zkMultiBound k Q`.
+`multi_arith`: with each proof of at most `2^33` calls (an environment's, the model's and the transfer's oracles'), the
+errors of `zeroKnowledgeMulti_of` are at most `zkMultiBound k Q`.
 With no request, they are the transfer of the distinguisher's own calls, `Q² / 2^508`, which `zkMultiBound 0 Q` is.
 -/
 
@@ -19,7 +19,7 @@ set_option exponentiation.threshold 1100 in
 /-- **The errors fit `zkMultiBound`**, with each proof of at most `2^33` calls. -/
 theorem multi_arith (k Q : Nat) :
     (k * (gapError (Q + k * 2 ^ 33) + (Multi.chainError (Q + k * 2 ^ 33) +
-        ((Q + k * 2 ^ 90 + 2 ^ 90 : Nat) : Rat) ^ 2 / 2 ^ 508)) + ((Q + k * 2 ^ 90 : Nat) : Rat) ^ 2 / 2 ^ 508) +
+        ((Q + k * 2 ^ 33 + 2 ^ 33 : Nat) : Rat) ^ 2 / 2 ^ 508)) + ((Q + k * 2 ^ 33 : Nat) : Rat) ^ 2 / 2 ^ 508) +
       k * (2 * Multi.chainError (Q + k * 2 ^ 33)) ≤ Security.Membership.zkMultiBound k Q := by
   rcases Nat.eq_zero_or_pos k with rfl | hk
   · simp [Security.Membership.zkMultiBound]
@@ -64,16 +64,16 @@ theorem multi_arith (k Q : Nat) :
       _ ≤ K * (X / 2 ^ 122) := mul_le_mul_of_nonneg_left hin hK0
       _ = K * X / 2 ^ 122 := by ring
   -- the transfer's terms
-  have h5 : K * ((q + K * 2 ^ 90 + 2 ^ 90) ^ 2 / 2 ^ 508) + (q + K * 2 ^ 90) ^ 2 / 2 ^ 508 ≤
+  have h5 : K * ((q + K * 2 ^ 33 + 2 ^ 33) ^ 2 / 2 ^ 508) + (q + K * 2 ^ 33) ^ 2 / 2 ^ 508 ≤
       K * X ^ 2 / 2 ^ 198 := by
-    have hb1 : q + K * 2 ^ 90 + 2 ^ 90 ≤ 2 ^ 57 * X := by rw [hX_def]; nlinarith
-    have hb2 : q + K * 2 ^ 90 ≤ 2 ^ 57 * X := by linarith
-    have hs1 : (q + K * 2 ^ 90 + 2 ^ 90) ^ 2 ≤ (2 ^ 57 * X) ^ 2 := pow_le_pow_left₀ (by positivity) hb1 2
-    have hs2 : (q + K * 2 ^ 90) ^ 2 ≤ (2 ^ 57 * X) ^ 2 := pow_le_pow_left₀ (by positivity) hb2 2
+    have hb1 : q + K * 2 ^ 33 + 2 ^ 33 ≤ 2 ^ 57 * X := by rw [hX_def]; nlinarith
+    have hb2 : q + K * 2 ^ 33 ≤ 2 ^ 57 * X := by linarith
+    have hs1 : (q + K * 2 ^ 33 + 2 ^ 33) ^ 2 ≤ (2 ^ 57 * X) ^ 2 := pow_le_pow_left₀ (by positivity) hb1 2
+    have hs2 : (q + K * 2 ^ 33) ^ 2 ≤ (2 ^ 57 * X) ^ 2 := pow_le_pow_left₀ (by positivity) hb2 2
     have hX2 : 0 ≤ X ^ 2 := sq_nonneg X
-    have : K * ((q + K * 2 ^ 90 + 2 ^ 90) ^ 2 / 2 ^ 508) ≤ K * ((2 ^ 57 * X) ^ 2 / 2 ^ 508) :=
+    have : K * ((q + K * 2 ^ 33 + 2 ^ 33) ^ 2 / 2 ^ 508) ≤ K * ((2 ^ 57 * X) ^ 2 / 2 ^ 508) :=
       mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right hs1 (by positivity)) hK0
-    have h' : (q + K * 2 ^ 90) ^ 2 / 2 ^ 508 ≤ K * ((2 ^ 57 * X) ^ 2 / 2 ^ 508) := by
+    have h' : (q + K * 2 ^ 33) ^ 2 / 2 ^ 508 ≤ K * ((2 ^ 57 * X) ^ 2 / 2 ^ 508) := by
       calc _ ≤ (2 ^ 57 * X) ^ 2 / 2 ^ 508 := div_le_div_of_nonneg_right hs2 (by positivity)
         _ ≤ _ := le_mul_of_one_le_left (by positivity) hK
     have e : K * ((2 ^ 57 * X) ^ 2 / 2 ^ 508) = K * X ^ 2 / 2 ^ 394 := by ring
