@@ -4,6 +4,7 @@ module
 
 public import LeanVM.Parameters.Field
 public import KeccakVmProofs.Prelude
+public import Common.KBits
 
 /-!
 # The words `Lv42` reads

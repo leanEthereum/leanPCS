@@ -76,7 +76,7 @@ def honestBit (st : ℕ → KeccakState) (w z : ℕ) : Bool :=
   else false
 
 /-- The honest word `w`, its bits as a cell of `K`. -/
-def honestCell (st : ℕ → KeccakState) (w : ℕ) : K := BF64.ofBitVec (BitVec.ofFnLE fun z : Fin 64 ↦ honestBit st w z)
+def honestCell (st : ℕ → KeccakState) (w : ℕ) : K := K.ofBitVec (BitVec.ofFnLE fun z : Fin 64 ↦ honestBit st w z)
 
 /-- The states of a block, from the vector of the 25 computed once: `stateAfter s j` for `j ≤ 24`. -/
 def stOf (sts : Vector KeccakState 25) (s : KeccakState) (j : ℕ) : KeccakState :=
@@ -99,7 +99,7 @@ theorem stOf_ofFn (s : KeccakState) {j : ℕ} (hj : j < 25) :
 
 theorem honestCell_bit (st : ℕ → KeccakState) (w : ℕ) {z : ℕ} (hz : z < 64) :
     (honestCell st w).toBitVec.getLsbD z = honestBit st w z := by
-  simp [honestCell, BF64.toBitVec_ofBitVec, hz]
+  simp [honestCell, K.toBitVec_ofBitVec, hz]
 
 theorem kBlockCell_genColumn {κ : ℕ} (states : Vector KeccakState (2 ^ κ)) (t : Fin (2 ^ κ))
     (w : Fin (2 ^ KeccakVm.kWords)) :
