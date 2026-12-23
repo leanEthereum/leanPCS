@@ -24,6 +24,7 @@ public import Pi1.Ids.FinalE
 public import Pi1.Ids.BPolys
 public import Pi1.Ids.BTower
 public import Pi1.Ids.BTarget
+public import Pi1.Ids.BWeight
 public import Pi1.Ids.FinalBatch
 public import Pi1.Ids.Final
 public import Pi1.Ids.Proved
