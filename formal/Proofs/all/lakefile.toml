@@ -114,6 +114,23 @@ root = "Test.EipVectors"
 name = "evm-graph-diff"
 root = "Test.EvmGraph"
 
+# π1-rec4's verifier, its recorder and the Keccak-f block's terminals against the Rust
+# (`crates/leanvm/univariate/tests/lean_keccak_vectors.rs`, `crates/leanvm/rec/tests/lean_graph_keccak.rs`).
+[[lean_exe]]
+name = "pi1-differential"
+root = "Test.Pi1Differential"
+
+# π2's verifier (both folds) against the Rust's real proofs (`crates/leanvm/rec/tests/lean_statement_keccak.rs`).
+[[lean_exe]]
+name = "pi2-differential"
+root = "Test.Pi2Differential"
+
+# π2's circuit compiler (`Spec.Pi2.Compile`) against the Rust's, on the vectors of
+# `crates/leanvm/rec/tests/{lean_circuit_keccak,lean_d8_circuit,lean_pad_counts}.rs`.
+[[lean_exe]]
+name = "pi2-circuit-diff"
+root = "Test.Pi2CircuitDiff"
+
 # The membership specification against the Rust's vectors (`v5z_statement_vectors`).
 [[lean_exe]]
 name = "membership-differential"

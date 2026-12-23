@@ -1,12 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The vectors of `formal/KeccakFlock/KeccakFlockTest/Rows.lean`: the Keccak-f block's rows (`keccak_flock::row_values`,
+//! The vectors of `formal/Spec/Pi1/Terminal.lean` (checked by `formal/Proofs/all/Test/Pi1Differential.lean`,
+//! `lake exe pi1-differential <this test's output>`): the Keccak-f block's rows (`keccak_flock::row_values`,
 //! the verifier's walk of `crates/leanvm/flock/src/keccak.rs`'s block) on column weights `w[p] = (r_p, 0, 0)`, `r_p` the
 //! `p`-th output of a xorshift64 generator. The walk only adds, so limb 0 of every row value is the XOR of the `r_p`
 //! over the row's positions: 64 independent GF(2) column vectors at once. Printed per seed: an FNV-style digest
 //! (`h ← h · 0x100000001b3 ⊕ v`, from `0xcbf29ce484222325`) of limb 0 of `A w` and of `B w` over the `2^17` rows, and
-//! limb 0 of both at sample rows (one of each kind). The Lean test recomputes them from `KeccakFlock.r1cs.rows`.
+//! limb 0 of both at sample rows (one of each kind). The Lean runner recomputes them by `Spec.Pi1.rowValues`.
 //!
-//! The vectors of `formal/KeccakFlock/KeccakFlockTest/Terminal.lean`: the structured terminal (`structured_terminal`)
+//! And the structured terminal (`structured_terminal`)
 //! and the walked one (`walked_terminal_with::<_, KeccakWalked>`) at skips `0..=6`, their inputs drawn from xorshift64
 //! from `0x5eed ⊕ k` in `keccak_terminal.rs`'s order (`z_skip` when `k > 0`, `row_low` of `6 − k`, `chi_in` and
 //! `chi_in'` of 11, `s` of 64, `α`), each element of `E` three successive draws `c0, c1, c2`. Printed: `k`, then both

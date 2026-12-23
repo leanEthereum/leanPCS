@@ -1,7 +1,7 @@
 module
 
 public import Security.Frame
-public import Spec.Pi1.Oracle
+public import Spec.Pi1.Prover
 public import Spec.Pi1.Data.Shapes
 
 /-!
@@ -31,8 +31,9 @@ structure Deployment where
   program : Spec.KeccakVm.Program
   deriving Inhabited
 
-/-- The program's IV. -/
-def Deployment.programIv (deployment : Deployment) : Bytes := Spec.Pi1.programIv deployment.program
+/-- The program's IV, the contract's parameter (`PROGRAM_IV`, the same for every program: the setup commitment binds
+the program). -/
+def Deployment.programIv (_ : Deployment) : Bytes := Spec.Pi1.Data.programIv
 
 /-- **The reference shapes**: 128 signatures (the reference) and 8 (the benchmark's). -/
 def shapes : List Spec.Pi1.Shape := [Spec.Pi1.Data.reference, Spec.Pi1.Data.bench8]
@@ -54,7 +55,7 @@ openings are of exactly those claims, each well-formed, and leanPCS's verifier o
 every opening. -/
 def acceptsWith (fs : KeccakState → Rpm.Comp KeccakState) (deployment : Deployment) (setup : LeanPcs.Commitment)
     (attempt : Attempt) : Rpm.Comp Bool := do
-  match ← Spec.Pi1.verifyWith fs deployment.shape deployment.programIv setup attempt.publicInput attempt.stream with
+  match ← Spec.Pi1.verifyWith fs deployment.shape setup deployment.programIv attempt.publicInput attempt.stream with
   | none => pure false
   | some claims =>
     let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
@@ -91,7 +92,7 @@ def knowledgeSoundnessExperiment (deployment : Deployment) (adversary : Adversar
 of the program on the public input (`KvHolds`). -/
 def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (outcome : Outcome) : Prop :=
   outcome.accepted = true ∧
-    ¬ Spec.KeccakVm.KvHolds deployment.programIv outcome.attempt.publicInput
+    ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
       (extractor deployment.shape outcome.attempt.publicInput outcome.log)
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-137` a call (π1-rec4's weakest round after its
@@ -120,7 +121,7 @@ structure CompletenessChoice where
 
 /-- **In scope**: the witness is a valid execution of the program on the public input, and it fits the shape. -/
 def CompletenessChoice.Valid (deployment : Deployment) (choice : CompletenessChoice) : Prop :=
-  Spec.KeccakVm.KvHolds deployment.programIv choice.publicInput choice.witness ∧
+  Spec.KeccakVm.KvHolds deployment.program choice.publicInput choice.witness ∧
     Spec.Pi1.Fits deployment.shape deployment.program choice.witness = true
 
 /-- A completeness adversary: given the setup commitment, a choice, with coins, `π` and `π⁻¹`. -/
@@ -135,8 +136,8 @@ def completenessExperiment (deployment : Deployment) (adversary : CompletenessAd
   | none => return (← adversary default, false)
   | some commitment =>
     let choice ← adversary commitment
-    match ← Spec.Pi1.proveWith Rpm.queryPermutation Rpm.queryPermutation deployment.shape deployment.program
-        choice.publicInput choice.witness with
+    match ← Spec.Pi1.proveWith Rpm.queryPermutation Rpm.queryPermutation deployment.shape deployment.programIv
+        deployment.program choice.publicInput choice.witness with
     | none => return (choice, false)
     | some proof =>
       return (choice, ← acceptsWith Rpm.queryPermutation deployment commitment
