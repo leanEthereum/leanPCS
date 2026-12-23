@@ -44,12 +44,12 @@ theorem eval_mlePoly (m : ℕ) (A : ℕ → E) (x : E) :
   unfold mlePoly mleAt eqW
   rw [eval_finsetSum]
   refine sum_congr rfl fun k _ ↦ ?_
-  rw [eval_mul, eval_C, eval_prod, mul_comm]
+  rw [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_prod, mul_comm]
   congr 1
   refine prod_congr rfl fun l _ ↦ ?_
   split
   · exact QuotientSecurity.digitPoly_eval l x
-  · rw [eval_add, eval_one, QuotientSecurity.digitPoly_eval]
+  · rw [Polynomial.eval_add, Polynomial.eval_one, QuotientSecurity.digitPoly_eval]
 
 theorem sum_two_pow_range (m : ℕ) : ∑ l ∈ range m, 2 ^ l + 1 = 2 ^ m := by
   induction m with
@@ -85,6 +85,7 @@ theorem eval_mlePoly_omega (m : ℕ) (words : List K) {i : ℕ} (hi : i < 2 ^ ex
   rw [map_mul, map_prod, mul_comm, ← algebraMap_apply_eq_ofK]
   congr 1
   refine prod_congr rfl fun l _ ↦ ?_
+  dsimp only
   rw [sq_iterate_omega cantorOK l hi, omega, kE_eq_algebraMap]
   split
   · rfl
@@ -121,10 +122,6 @@ theorem multilinearEval_eq_mleAt {m : ℕ} (W : Vector K (2 ^ m)) (pt : List E) 
   rw [eqW_bitsToNat, mul_comm, algebraMap_apply_eq_ofK]
   unfold tableOf LeanPcs.ZkAlg.cubeEq
   congr 1
-  refine prod_congr rfl fun b _ ↦ ?_
-  split
-  · rfl
-  · exact CharTwo.sub_eq_add _ _
 
 /-- `mleAt` is `QuotientSecurity.mle` of the table on the cube. -/
 theorem mleAt_eq_qsMle (m : ℕ) (A : ℕ → E) (z : ℕ → E) :
@@ -149,7 +146,7 @@ theorem rhos_toList (rho : E) (r : ℕ) :
       (List.range r).map fun l ↦ rho ^ (2 ^ l) := by
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
   simp only [List.length_map, List.length_range] at h2
-  simp [Array.getElem_toList, Array.getElem_take]
+  simp
 
 theorem digits_drop_take (t : E) {m r : ℕ} (hr : r ≤ m) :
     List.take (m - r) (List.drop r ((List.range (m + 1)).map fun j ↦ sq^[j] t)) =
@@ -163,7 +160,7 @@ theorem witnessPoint_eq (a : Array E) (rho t : E) {m r : ℕ} (hr : r ≤ m) (hm
     (witnessByValues a rho (digits t m) r m).1 =
       (List.range m).map fun l ↦ if l < r then rho ^ (2 ^ l) else sq^[l] t := by
   unfold witnessByValues padded stackVars
-  simp only [rhoSquares_eq, digits_eq, max_eq_left hm, Array.toList_toArray]
+  simp only [rhoSquares_eq, digits_eq, max_eq_left hm, List.toList_toArray]
   rw [rhos_toList, digits_drop_take t hr]
   have hlen : ((List.range r).map (fun l ↦ rho ^ (2 ^ l)) ++
       (List.range (m - r)).map fun l ↦ sq^[r + l] t).length = m := by simp; omega
@@ -227,7 +224,7 @@ theorem valuesCells_eq {c : Circuit} (hrow : c.logRow ≤ c.logN) (hext : c.logN
 theorem setupPoint_eq (t : E) {m : ℕ} (hm : minLogStack ≤ m) :
     padded ((digits t m).toList.take m) (stackVars m).2.2 = (List.range m).map fun l ↦ sq^[l] t := by
   unfold padded stackVars
-  simp only [digits_eq, max_eq_left hm, Array.toList_toArray]
+  simp only [digits_eq, max_eq_left hm, List.toList_toArray]
   have ht : List.take m ((List.range (m + 1)).map fun j ↦ sq^[j] t) = (List.range m).map fun l ↦ sq^[l] t := by
     refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
     simp only [List.getElem_take, List.getElem_map, List.getElem_range]

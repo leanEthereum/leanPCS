@@ -23,6 +23,8 @@ for at most `maxGamma`; off both, the state after `α, γ` fails (`not_lcOK_of_g
 
 @[expose] public section
 
+set_option linter.unusedSectionVars false
+
 namespace Pi2.Sound
 
 open Finset Polynomial Pi2.Piop
@@ -68,9 +70,9 @@ theorem natDegree_poleG_le (T : Finset ℕ) (rG : ℕ → F[X]) (α : F) {d : �
 theorem coeff_poleG (T : Finset ℕ) (rG : ℕ → F[X]) (α : F) (j : ℕ) :
     (poleG T ω rG α).coeff j = ∑ k ∈ T, (rG k).coeff j / (α + ω k) := by
   unfold poleG
-  rw [finset_sum_coeff]
+  rw [← lcoeff_apply, map_sum]
   refine sum_congr rfl fun k _ ↦ ?_
-  rw [coeff_C_mul, div_eq_inv_mul]
+  rw [lcoeff_apply, coeff_C_mul, div_eq_inv_mul]
 
 variable [Fintype F] [DecidableEq F]
 
@@ -99,7 +101,7 @@ theorem card_lcOK_all_le (hσ : ∀ i < n, σ i ∈ tags n J τ) (hω : Set.InjO
   obtain ⟨j₀, hj₀⟩ : ∃ j, (rG k₀).coeff j ≠ 0 := by
     by_contra h
     push Not at h
-    exact hr₀ (Polynomial.ext fun j ↦ by rw [h j, coeff_zero])
+    exact hr₀ (by ext j; rw [h j, coeff_zero])
   set S1 := univ.filter fun α : F ↦ ∃ k ∈ T, α = ω k
   set S2 := univ.filter fun α : F ↦ (∀ k ∈ T, α + ω k ≠ 0) ∧ ∑ k ∈ T, (rG k).coeff j₀ / (α + ω k) = 0
   have hsub : (univ.filter fun α : F ↦ ∀ γ, LCOK ω n σ J τ w (P γ) (pub γ) α) ⊆ S1 ∪ S2 := by
@@ -114,14 +116,14 @@ theorem card_lcOK_all_le (hσ : ∀ i < n, σ i ∈ tags n J τ) (hω : Set.InjO
       exact hp (pole_iff.mpr h)
     have hz : poleG T ω rG α = 0 := by
       refine Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero' _ univ (fun γ _ ↦ ?_)
-        (lt_of_le_of_lt (natDegree_poleG_le T rG α hdeg) (by rwa [card_univ]))
+        (lt_of_le_of_lt (natDegree_poleG_le (ω := ω) T rG α hdeg) (by rwa [card_univ]))
       rw [eval_poleG]
       rw [← (lcOK_iff_poleSum hσ hα').mp (hall γ)]
       exact sum_congr rfl fun k hk ↦ by rw [hrG k hk]
     refine mem_filter.mpr ⟨mem_univ _, hα', ?_⟩
     rw [← coeff_poleG, hz, coeff_zero]
   have c1 : S1.card ≤ T.card := by
-    refine (card_le_card fun α hα ↦ ?_).trans card_image_le (s := T) (f := ω)
+    refine (card_le_card fun α hα ↦ ?_).trans (card_image_le (s := T) (f := ω))
     obtain ⟨k, hk, rfl⟩ := (mem_filter.mp hα).2
     exact mem_image_of_mem ω hk
   have c2 : S2.card ≤ T.card - 1 :=
@@ -151,7 +153,7 @@ theorem card_lcOK_gamma_le (hσ : ∀ i < n, σ i ∈ tags n J τ)
     intro h0
     exact hα fun γ ↦ (hev γ).mpr (by rw [h0, eval_zero])
   refine (card_le_card fun γ hγ ↦ ?_).trans
-    (((Multiset.toFinset_card_le _).trans (card_roots' _)).trans (natDegree_poleG_le T rG α hdeg))
+    (((Multiset.toFinset_card_le _).trans (card_roots' _)).trans (natDegree_poleG_le (ω := ω) T rG α hdeg))
   rw [Multiset.mem_toFinset, mem_roots hne, IsRoot.def, ← hev]
   exact (mem_filter.mp hγ).2
 
@@ -216,7 +218,7 @@ theorem card_badAlpha_le (S : Shape c)
     unfold Satisfies at hs
     push Not at hs
     obtain ⟨γ, hγ⟩ := hs
-    unfold Balanced at hγ
+    unfold Pi2.Piop.Balanced at hγ
     push Not at hγ
     obtain ⟨k, hk, hr⟩ := hγ
     refine ⟨k, hk, fun h0 ↦ hr ?_⟩
