@@ -4,6 +4,9 @@ module
 public import Pi1.Piop.Flock
 public import Pi1.Piop.Model3
 public import Pi1.Piop.Sound3
+public import Pi1.Piop.Op4
+public import Pi1.Piop.Sound4a
+public import Pi1.Piop.Sound4b
 
 /-!
 # π1-rec4's round-by-round PIOP
