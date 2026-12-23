@@ -35,9 +35,10 @@ theorem memPull_row (hs : D.shape ∈ Security.Pi1.shapes) :
   simp only [hx0, ↓reduceDIte]
   apply Vector.ext
   intro k hk
-  interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs, Fin.val_cast,
-    Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, channelSep_mem_pull, channelSep_mem]
+  interval_cases k <;> simp [bndAt, List.cons_append, List.nil_append, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs,
+    Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, channelSep_mem_pull, channelSep_mem] <;> rfl
 
+include hp in
 theorem tupleSlot_tail {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk11 : 11 ≤ k) (hk : k < 16) :
     tupleSlot D.program k x = 0 := by
   have hxs : x < D.program.code.size := by rw [hp.1]; exact hx
@@ -53,23 +54,6 @@ theorem tupleSlot_tail {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk1
   simp only [show k ≠ 0 by omega, show k ≠ 1 by omega, show k ≠ 2 by omega, ↓reduceIte]
   rw [e1, e2]
 
-theorem bcCoords (i : Fin 6) (hi : i = 2 ∨ i = 5) {k : ℕ} (h3 : 3 ≤ k) (h11 : k < 11) :
-    (bndAt D hp s i).coords[k]'(by omega) =
-      .known (KeccakVm.KeccakIsa.entryColumn (KeccakVmProofs.progOf D.program hp) ⟨k - 3, by omega⟩) := by
-  rcases hi with rfl | rfl <;>
-  · simp only [bndAt, KeccakVm.KeccakIsa.coords, Vector.getElem_ofFn,
-      List.getElem_cons_succ, List.getElem_cons_zero]
-    rw [List.getD_append_right _ _ _ _ (by simp; omega), List.getD_eq_getElem _ _ (by simp; omega),
-      List.getElem_map, List.getElem_finRange]
-    simp
-
-theorem bcCoordsTail (i : Fin 6) (hi : i = 2 ∨ i = 5) {k : ℕ} (h11 : 11 ≤ k) (h16 : k < 16) :
-    (bndAt D hp s i).coords[k]'h16 = .const 0 := by
-  rcases hi with rfl | rfl <;>
-  · simp only [bndAt, KeccakVm.KeccakIsa.coords, Vector.getElem_ofFn,
-      List.getElem_cons_succ, List.getElem_cons_zero]
-    rw [List.getD_eq_default _ _ (by simp; omega)]
-
 /-- A bytecode boundary row's slots `3 …` are the program's tuple slots. -/
 theorem bc_slot (i : Fin 6) (hi : i = 2 ∨ i = 5) {x : ℕ} (hx : x < 2 ^ (bndAt D hp s i).κ)
     (hxl : x < 2 ^ D.program.logSize) (cnt : K) {k : ℕ} (h3 : 3 ≤ k) (h16 : k < 16) :
@@ -77,11 +61,16 @@ theorem bc_slot (i : Fin 6) (hi : i = 2 ∨ i = 5) {x : ℕ} (hx : x < 2 ^ (bndA
   unfold Heap.boundaryRow
   simp only [hx, ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn, show k ≠ 2 by omega,
     ↓reduceIte, add_zero]
-  by_cases h11 : k < 11
-  · rw [bcCoords D hp s i hi h3 h11, tupleSlot_entry D hp hxl h3 h11]
-    simp [M3Instance.coordCell, KeccakVm.KeccakIsa.entryColumn]
-  · rw [bcCoordsTail D hp s i hi (by omega) h16, tupleSlot_tail D hp hxl (by omega) h16]
-    rfl
+  rcases hi with rfl | rfl <;>
+  · simp only [bndAt, KeccakVm.KeccakIsa.coords, Vector.getElem_ofFn]
+    by_cases h11 : k < 11
+    · rw [List.getD_append_right _ _ _ _ (by simp; omega),
+        List.getD_eq_getElem _ _ (by simp [bndEntries]; omega)]
+      simp only [bndEntries, List.getElem_map, List.getElem_finRange]
+      rw [tupleSlot_entry D hp hxl h3 h11]
+      simp [M3Instance.coordCell, KeccakVm.KeccakIsa.entryColumn]
+    · rw [List.getD_eq_default _ _ (by simp [bndEntries]; omega), tupleSlot_tail D hp hxl (by omega) h16]
+      rfl
 
 set_option linter.unusedSimpArgs false in
 theorem bcPush_row (hlb : D.program.logSize = D.shape.logBytecode) :
@@ -95,9 +84,11 @@ theorem bcPush_row (hlb : D.program.logSize = D.shape.logBytecode) :
   by_cases h3 : 3 ≤ k
   · exact bc_slot D hp s c 2 (Or.inl rfl) hx hxl 1 h3 hk
   · unfold Heap.boundaryRow
-    simp only [hx, ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn]
-    interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, tupleSlot, channelSep_bc_push, Spec.KeccakVm.gk,
-      Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, KeccakVmProofs.progOf]
+    have hx' : x < 2 ^ (KeccakVmProofs.progOf D.program hp).logSize := hxl
+    simp only [bndAt, KeccakVm.KeccakIsa.coords, hx', ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn]
+    rw [List.getD_append _ _ _ _ (by simp; omega)]
+    interval_cases k <;> simp [M3Instance.coordCell, tupleSlot, channelSep_bc_push, Spec.KeccakVm.gk,
+      Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, KeccakVmProofs.progOf, Vector.get_ofFn]
 
 set_option linter.unusedSimpArgs false in
 theorem bcPull_row (hlb : D.program.logSize = D.shape.logBytecode) :
@@ -112,9 +103,13 @@ theorem bcPull_row (hlb : D.program.logSize = D.shape.logBytecode) :
   by_cases h3 : 3 ≤ k
   · exact bc_slot D hp s c 5 (Or.inr rfl) hx hxl _ h3 hk
   · unfold Heap.boundaryRow
-    simp only [hx, ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn]
-    interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, tupleSlot, channelSep_bc_pull, Spec.KeccakVm.gk,
-      Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, KeccakVmProofs.progOf, column_bfcnt D hp s c, hlb, Fin.val_cast]
+    have hx' : x < 2 ^ (KeccakVmProofs.progOf D.program hp).logSize := hxl
+    simp only [bndAt, KeccakVm.KeccakIsa.coords, hx', ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn]
+    rw [List.getD_append _ _ _ _ (by simp; omega)]
+    interval_cases k <;> simp [M3Instance.coordCell, tupleSlot, channelSep_bc_pull, Spec.KeccakVm.gk,
+      Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, KeccakVmProofs.progOf, Vector.get_ofFn,
+      column_bfcnt D hp s c, hlb]
+    rfl
 
 end Rows
 
@@ -129,9 +124,10 @@ theorem flushTuples_tables (σ : Side) :
     (instK D hp s).flushTuples (stackK D hp s c) σ =
       (List.finRange 6).flatMap fun t ↦
         Heap.tableTuples (instK D hp s) (stackK D hp s c) (Lv42.Protocol.LeanIsa.opIdx t) σ := by
-  rw [Heap.flushTuples_eq, ← Heap.LeanIsa.flatMap_filter_of_nil (fun j : Fin 9 ↦ decide (3 ≤ j.val)) _ _
+  rw [Heap.flushTuples_eq]
+  show (List.finRange 9).flatMap (fun j : Fin 9 ↦ Heap.tableTuples (instK D hp s) (stackK D hp s c) j σ) = _
+  rw [← Heap.LeanIsa.flatMap_filter_of_nil (fun j : Fin 9 ↦ decide (3 ≤ j.val)) _ _
     (fun j _ hj ↦ ?_), Heap.LeanIsa.finRange_filter, List.flatMap_map]
-  · rfl
   · simp only [decide_eq_false_iff_not, not_le] at hj
     rcases j with ⟨_ | _ | _ | j, hj'⟩
     · rfl

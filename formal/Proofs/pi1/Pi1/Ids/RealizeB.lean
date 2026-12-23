@@ -209,8 +209,8 @@ theorem memPush_row (hs : D.shape ∈ Security.Pi1.shapes) :
   simp only [hx0, ↓reduceDIte]
   apply Vector.ext
   intro k hk
-  interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs, Fin.val_cast,
-    Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable]
+  interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, Vector.getElem_map, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs,
+    Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable] <;> rfl
 
 end Rows
 
