@@ -3,6 +3,7 @@ module
 public import Pi1
 public import Spec.Pi2.Contract
 public import Pi2.Piop
+public import Pi2.Circuit
 
 /-!
 # Pi2

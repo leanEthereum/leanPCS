@@ -1,0 +1,21 @@
+module
+
+public import Pi2.Circuit.Bits
+public import Pi2.Circuit.Poly
+public import Pi2.Circuit.Rounds
+public import Pi2.Circuit.D8t
+public import Pi2.Circuit.S32
+public import Pi2.Circuit.Sem
+public import Pi2.Circuit.Flow
+public import Pi2.Circuit.Cert
+public import Pi2.Circuit.Rows
+public import Pi2.Circuit.D8Check
+public import Pi2.Circuit.S32Roles
+public import Pi2.Circuit.S32Check
+public import Pi2.Circuit.Facts
+
+/-!
+# π2's circuit (WP-π2b)
+
+What a witness satisfying π2's compiled circuit (`Spec.Pi2.compileLayout`, both row widths) computes.
+-/
