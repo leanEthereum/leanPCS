@@ -614,3 +614,11 @@ theorem sideProduct_collision {P Q : Multiset (Vector K 16)} (hne : P ≠ Q) {N 
 
 end
 end LeanVM.Protocol.Eq4
+
+/-- info: 'LeanVM.Protocol.Eq4.card_sideProduct_collision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Protocol.Eq4.card_sideProduct_collision_le
+
+/-- info: 'LeanVM.Protocol.Eq4.sideProduct_collision' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Protocol.Eq4.sideProduct_collision

@@ -125,3 +125,11 @@ theorem HeapData.sat_of_perm (D : HeapData) (hD : D.WellFormed) (hp : D.pushes.P
 end Heap
 
 end
+
+/-- info: 'Heap.treeHolds_heapOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.treeHolds_heapOf
+
+/-- info: 'Heap.HeapData.sat_of_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.HeapData.sat_of_perm

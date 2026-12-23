@@ -83,3 +83,7 @@ end BusModel
 end UniSound
 
 end
+
+/-- info: 'UniSound.BusModel.card_fin_five' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.BusModel.card_fin_five

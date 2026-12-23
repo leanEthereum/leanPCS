@@ -346,3 +346,23 @@ theorem prEvent_twoLevel_le (ds : List (List E)) (n m : ℕ) (hn : ∀ d ∈ ds,
 end UniSound
 
 end
+
+/-- info: 'UniSound.prEvent_draws_card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.prEvent_draws_card
+
+/-- info: 'UniSound.prEvent_draws_append_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.prEvent_draws_append_le
+
+/-- info: 'UniSound.prEvent_root_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.prEvent_root_le
+
+/-- info: 'UniSound.card_powComb_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.card_powComb_le
+
+/-- info: 'UniSound.prEvent_twoLevel_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.prEvent_twoLevel_le

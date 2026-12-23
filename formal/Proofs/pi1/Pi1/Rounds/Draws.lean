@@ -98,3 +98,11 @@ theorem prEvent_draws_fubini (a b : ℕ) (P : List E → List E → Prop) (ε : 
 end UniKeccakSound.Rec4
 
 end
+
+/-- info: 'UniKeccakSound.Rec4.draws_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniKeccakSound.Rec4.draws_split
+
+/-- info: 'UniKeccakSound.Rec4.prEvent_draws_fubini' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniKeccakSound.Rec4.prEvent_draws_fubini

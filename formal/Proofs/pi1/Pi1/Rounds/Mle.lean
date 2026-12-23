@@ -88,3 +88,11 @@ def Pending.Llift (p : Flock.Pending) (u : ℕ) : E := Pending.L p (u % 2 ^ p.ro
 end UniSound
 
 end
+
+/-- info: 'UniSound.foldAll_eq_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.foldAll_eq_sum
+
+/-- info: 'UniSound.mleStk_eq_foldAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.mleStk_eq_foldAll

@@ -158,3 +158,19 @@ theorem prob_exists_candidate_le (L : List (LeanVM.Protocol.Column I.μ))
 end Heap
 
 end
+
+/-- info: 'Heap.card_sat_not_balanced_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.card_sat_not_balanced_le
+
+/-- info: 'Heap.prob_sat_not_balanced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.prob_sat_not_balanced
+
+/-- info: 'Heap.card_exists_candidate_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.card_exists_candidate_le
+
+/-- info: 'Heap.prob_exists_candidate_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.prob_exists_candidate_le

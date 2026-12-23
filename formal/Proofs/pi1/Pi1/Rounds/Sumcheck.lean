@@ -250,3 +250,15 @@ theorem SumOracle.step_sound (O : SumOracle) (target : E) (rs : List (List E × 
 end UniSound
 
 end
+
+/-- info: 'UniSound.SumOracle.round_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.SumOracle.round_sound
+
+/-- info: 'UniSound.SumOracle.step_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.SumOracle.step_sound
+
+/-- info: 'UniSound.ProdSum.T_full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.ProdSum.T_full

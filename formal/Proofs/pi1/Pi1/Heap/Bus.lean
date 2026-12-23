@@ -162,3 +162,15 @@ end HeapData
 end Heap
 
 end
+
+/-- info: 'Heap.prob_fpProd_eq_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.prob_fpProd_eq_le
+
+/-- info: 'Heap.HeapData.card_sat_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.HeapData.card_sat_le
+
+/-- info: 'Heap.HeapData.prob_sat_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.HeapData.prob_sat_le

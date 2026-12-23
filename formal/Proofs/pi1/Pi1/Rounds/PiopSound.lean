@@ -63,3 +63,7 @@ theorem doneFits_take_succ (rs : List Compose.RoundSpec) (j : ℕ) (h : j < rs.l
 end UniSound
 
 end
+
+/-- info: 'UniSound.doneFits_take_succ' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniSound.doneFits_take_succ

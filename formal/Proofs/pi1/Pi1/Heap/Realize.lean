@@ -148,3 +148,15 @@ theorem boundaryRows_of_kappa_zero (b : BoundaryBlock I.toShape) (h : b.κ = 0) 
 end Heap
 
 end
+
+/-- info: 'Heap.allPush_tableBlocks_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.allPush_tableBlocks_perm
+
+/-- info: 'Heap.allPull_tableBlocks_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.allPull_tableBlocks_perm
+
+/-- info: 'Heap.boundaryTuples_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Heap.boundaryTuples_eq
