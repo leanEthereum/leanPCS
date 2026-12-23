@@ -249,4 +249,24 @@ theorem lagrangeWeights_eq (count : Nat) (point : E) :
 
 end Pi1.Flock
 
+/-- info: 'Pi1.Flock.sumList_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Flock.sumList_eq
+
+/-- info: 'Pi1.Flock.sumMap_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Flock.sumMap_eq
+
+/-- info: 'Pi1.Flock.eqEval_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Flock.eqEval_eq
+
+/-- info: 'Pi1.Flock.dot_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Flock.dot_eq
+
+/-- info: 'Pi1.Flock.forIn_option_pure'' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Flock.forIn_option_pure'
+
 end
