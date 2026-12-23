@@ -112,7 +112,8 @@ plan (`Spec.Pi2.StreamCell`), which the proofs compute from the compiler's run. 
 abbrev StreamCells : Type := Spec.Recursion.Deployment → LeanPcs.Commitment → List Spec.Pi2.StreamCell
 
 /-- **π2's extractor**, explicit: π1's stream as π2's witness holds it, read at its cells (`Spec.Pi2.pi1StreamOf`)
-from the words leanPCS's extractor `pcsExtractor` reads under `W`'s commitment (`Instance.witnessCommitment` of the
+from the positions' values (`Spec.Pi2.positionValues`) of the words leanPCS's extractor `pcsExtractor` reads under
+`W`'s commitment (`Instance.witnessCommitment` of the
 frame's transcript) from the calls of the setups and the adversary; empty where there is no commitment or no words. It
 neither calls the permutation nor runs the adversary again. -/
 def pi2Extractor (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
@@ -123,7 +124,8 @@ def pi2Extractor (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtract
   | some witness =>
     match pcsExtractor inst.circuit.witnessShape witness log with
     | none => []
-    | some words => Spec.Pi2.pi1StreamOf (cells deployment setup.pi1) words.toList
+    | some words =>
+      Spec.Pi2.pi1StreamOf (cells deployment setup.pi1) (Spec.Pi2.positionValues inst.circuit.logN words.toList)
 
 /-- An adversary: given the setups, a frame and its openings, with coins, `π` and `π⁻¹`. -/
 abbrev Adversary : Type := Setup → Rpm.Comp Frame.Attempt
@@ -244,14 +246,14 @@ def H40Collision (c : Bytes × Bytes × Bytes) : Prop :=
 
 /-- **The `h40` inputs a frame's statement compares** (`statementOf` against the block's `pcs_statement`): the
 statement's, of the declared claims' hashes and of those π2's contract hashes (the stream's π1 claim hashes, then its
-own claims'); then each declared claim against the claim π2's contract hashes at its place: π1's hashed claims against
-`pi1Claims`, then π2's own claims. -/
+own claims'); then each declared claim against the claim π2's contract hashes at its place, π2's own claims the last
+ones: those before them against π1's hashed claims `pi1Claims`, then π2's own. -/
 def h40Inputs (inst : Spec.Pi2.Instance) (reduced : Spec.Pi2.Reduced) (declared pi1Claims : List Bytes) :
     List (Bytes × Bytes × Bytes) :=
-  let h := reduced.hashes.length
+  let k := declared.length - (inst.claims reduced).length
   (Spec.Frame.statementTag, (declared.map Spec.Frame.claimHash).flatten,
       (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten) ::
-    ((declared.take h).zip (pi1Claims.take h) ++ (declared.drop h).zip (inst.claims reduced)).map
+    ((declared.take k).zip (pi1Claims.take reduced.hashes.length) ++ (declared.drop k).zip (inst.claims reduced)).map
       fun (x, y) ↦ (Spec.Frame.claimTag, x, y)
 
 /-- **The collision adversary**: the adversary, its calls recorded; then π2's verifier in the model on the frame
