@@ -47,9 +47,10 @@ bits). Only χ's AND is not linear, and the componentwise AND of two packed cell
   `χ'(a, b, c) = swap(a) + swap_and(b + ω², c) = ω (a + c)² + ω bc + ω² bc (b + c)`.
 
 The formula is symmetric in the instances, so every round applies the same one: the packing alternates and 24 rounds
-give back the input's. Packing `k` instances costs degree `2^{k-1} + 1` at best (the output's `k` scalars kill `k − 1` of the top
-coefficients; whether such a twist chains from round to round was not looked at beyond `k = 2`): a quotient word a bit `3 (d + 1) / k` is 9 at `(k, d) = (1, 2)`, **6 at `(2, 3)`**, 6 at
-`(3, 5)`, 7.5 at `(4, 9)`. Two instances at degree 3 is the optimum, and `W` halves.
+give back the input's. Packing `k` instances costs degree `2^{k-1} + 1` at best (the output's `k` scalars kill
+`k − 1` of the top coefficients; whether such a twist chains from round to round was not looked at beyond `k = 2`):
+`Q`'s words a state bit, `3 (d + 1) / k`, are 9 at `(k, d) = (1, 2)`, **6 at `(2, 3)`**, 6 at `(3, 5)`, 7.5 at
+`(4, 9)`. Two instances at degree 3 is the optimum, and `W` halves.
 
 `circuit/pack4.rs`: the identities on every input of `GF(4)`, and Keccak-f on two random states in packed cells
 against the reference.
