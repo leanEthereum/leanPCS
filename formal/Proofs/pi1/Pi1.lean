@@ -25,6 +25,7 @@ public import Pi1.Sound.Rate
 -- The Fiat–Shamir chain of n rounds (WP-π1s, fork E).
 public import Pi1.Sound.Chain.Defs
 public import Pi1.Sound.Chain.Count
+public import Pi1.Sound.Chain.Core
 
 /-!
 # Pi1
