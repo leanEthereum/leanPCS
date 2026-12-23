@@ -23,6 +23,12 @@ public import Pi1.Flock.Core.All
 public import Pi1.Flock.Keccak.Setup
 public import Pi1.Sound.Rate
 public import Pi1.Flock.Bridge
+-- WP-π1s fork D1, part 2
+public import Pi1.Rounds.BusSq
+public import Pi1.Rounds.RingSplit
+public import Pi1.Flock.Uni.Catch
+public import Pi1.Flock.Uni.Transcription
+public import Pi1.Flock.Keccak.Terminal
 
 /-!
 # Pi1
