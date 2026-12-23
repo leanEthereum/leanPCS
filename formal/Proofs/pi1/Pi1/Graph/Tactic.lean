@@ -345,18 +345,28 @@ theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
 
 /-! ## Tactics -/
 
-/-- **`rel`**: a related pair of values from the hypotheses, structurally. -/
-macro "rel" : tactic => `(tactic| repeat' (first
+/-- **`rel`**: a related pair of values from the hypotheses, structurally; fails unless it closes the goal. -/
+syntax "rel_core" : tactic
+macro_rules | `(tactic| rel_core) => `(tactic| repeat' (first
   | assumption
   | exact Rel.default
   | exact List.Forall₂.nil
   | exact rel_nil
+  | exact (trivial : True)
   | refine List.Forall₂.cons ?_ ?_
   | refine rel_push ?_ ?_
   | refine rel_append ?_ ?_
   | refine rel_arr_append ?_ ?_
+  | refine rel_arr_getElem! Rel.default ?_ _
+  | refine rel_getElem! Rel.default ?_ _
+  | refine rel_take _ ?_
+  | refine rel_drop _ ?_
+  | refine rel_toList ?_
+  | refine rel_set! ?_ _ ?_
   | refine ⟨?_, ?_⟩
   | rfl))
+
+macro "rel" : tactic => `(tactic| (rel_core <;> done))
 
 /-- **`sstep e`**: the next step of the code is simulated by `e` (its relation hypotheses from the context); the
 continuation's values are related at the new valuation, and the hypotheses moved there. -/
@@ -365,6 +375,25 @@ macro "sstep " e:term : tactic =>
 
 /-- **`sdone`**: the code returns related values. -/
 macro "sdone" : tactic => `(tactic| (refine SimAt.pure ?_; rel))
+
+/-- **`sop`**: the next step is an operation of the machine or a generic function with a simulation lemma (the
+`macro_rules` below and in the files after this one). -/
+syntax "sop" : tactic
+
+macro_rules | `(tactic| sop) => `(tactic| sstep (sim_add ?_ ?_))
+macro_rules | `(tactic| sop) => `(tactic| sstep (sim_mul ?_ ?_))
+macro_rules | `(tactic| sop) => `(tactic| sstep (sim_const _))
+macro_rules | `(tactic| sop) => `(tactic| sstep (sim_bits ?_ _ _))
+macro_rules | `(tactic| sop) => `(tactic| sstep (sim_ringWeight ?_ ?_ ?_))
+macro_rules | `(tactic| sop) => `(tactic| sstep (sim_requireZero ?_))
+macro_rules | `(tactic| sop) => `(tactic| sstep sim_nextScalar)
+macro_rules | `(tactic| sop) => `(tactic| sstep (sim_nextInteger _))
+macro_rules | `(tactic| sop) => `(tactic| sstep sim_sample)
+macro_rules | `(tactic| sop) => `(tactic| sstep sim_sampleNarrow)
+macro_rules | `(tactic| sop) => `(tactic| sstep (sim_sampleWide _))
+
+/-- **`sauto`**: `sop` while it applies, then `sdone` if the code returns. -/
+macro "sauto" : tactic => `(tactic| ((repeat sop) <;> try sdone))
 
 end Pi1.Graph
 
