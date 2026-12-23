@@ -18,14 +18,25 @@ its signature, and says so.
 
 namespace Spec.Pi2
 
-/-- **A proof**: the transcript, and each own claim's bytes with its opening. -/
+open LeanVM.Semantics
+
+/-- **A proof**: the transcript (π1's claim hashes, then π2's stream), and each own claim's bytes with its opening. -/
 structure Proof where
   transcript : Bytes
   openings : List (Bytes × Bytes)
   deriving Inhabited
 
-/-- The honest prover of a fold on π1's proof (its public input and stream). STUB(WP-RC) -/
-opaque prove (fold : Fold) (circuit : Circuit) (publicInput pi1Stream : Bytes) : Option Proof
+/-- The honest prover of a fold at the deployment over `π` (`prover::prove`, `prover::open`), on π1's public input,
+stream and claims: its Fiat–Shamir and its claims' hashes through `π`. STUB(WP-RC): a placeholder that proves
+nothing; the transcription of `crates/leanvm/rec/src/pi2/prover.rs` (the witness by the compiler, `Q` by the linear
+copy argument, the sumcheck's rounds, leanPCS's commitments and openings by `Spec.Schemes.LeanPcsProver`) is WP-RC's. -/
+def proveWith {m : Type → Type} [Monad m] (_π : KeccakState → m KeccakState) (_fold : Fold)
+    (_publicInput _pi1Stream : Bytes) (_pi1Claims : List Bytes) : m (Option Proof) :=
+  pure none
+
+/-- The honest prover at the deployed chain. STUB(WP-RC) -/
+def prove (fold : Fold) (publicInput pi1Stream : Bytes) (pi1Claims : List Bytes) : Option Proof :=
+  Id.run (proveWith (fun s ↦ pure (keccakF1600 s)) fold publicInput pi1Stream pi1Claims)
 
 end Spec.Pi2
 
