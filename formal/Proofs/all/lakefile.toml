@@ -113,3 +113,13 @@ root = "Test.EipVectors"
 [[lean_exe]]
 name = "evm-graph-diff"
 root = "Test.EvmGraph"
+
+# The membership specification against the Rust's vectors (`v5z_statement_vectors`).
+[[lean_exe]]
+name = "membership-differential"
+root = "Test.MembershipDifferential"
+
+# The membership specification's generated data, evaluated at `2^22` rows.
+[[lean_exe]]
+name = "membership-data-check"
+root = "Test.MembershipDataCheck"

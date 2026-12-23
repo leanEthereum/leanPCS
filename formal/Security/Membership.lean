@@ -1,7 +1,7 @@
 module
 
 public import Security.Frame
-public import Spec.Membership.Oracle
+public import Spec.Membership.Prover
 
 /-!
 # Membership v5d's security statements
