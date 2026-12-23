@@ -167,6 +167,8 @@ theorem vals_absorb {k s : Nat} {xs : List Nat} (h : nodesL[k]? = some (.absorb 
       .sponge (Id.run (keccakStateWith keccakPerm ((s :: xs).flatMap fun i ↦ wordBytes (W data i)))) :=
   vals_getD h
 
+attribute [irreducible] W
+
 end Membership.Contract
 
 end

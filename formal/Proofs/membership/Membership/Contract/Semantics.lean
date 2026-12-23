@@ -275,8 +275,7 @@ theorem foldO_spec {f : Nat → Nat → Option Nat} (g : E → Nat → E) (ks : 
     apply Holds.bind
     refine (hf acc k List.mem_cons_self).weaken fun acc' h' ↦ ?_
     refine (ih (fun a j hj ↦ hf a j (List.mem_cons_of_mem _ hj)) acc').weaken fun r hr ↦ ?_
-    rw [hr, h']
-    rfl
+    rw [hr, h', List.foldl_cons]
 
 theorem mapO_spec {f : Nat → Option Nat} (g : Nat → E) (ks : List Nat)
     (hf : ∀ k ∈ ks, Holds (f k) fun r ↦ V data r = g k) :
@@ -292,10 +291,10 @@ theorem mapO_spec {f : Nat → Option Nat} (g : Nat → E) (ks : List Nat)
     apply Holds.pure
     simp [hr, hrs]
 
-theorem squareN_spec (x : Nat) : ∀ n, Holds (squareN x n) fun r ↦ V data r = V data x ^ 2 ^ n
+theorem squareN_spec (x : Nat) : ∀ n, Holds (Program.squareN x n) fun r ↦ V data r = V data x ^ 2 ^ n
   | 0 => Holds.some (by simp)
   | n + 1 => by
-    unfold squareN
+    unfold Program.squareN
     apply Holds.bind
     refine (squareN_spec x n).weaken fun y hy ↦ ?_
     refine (MUL _ _).weaken fun r hr ↦ ?_
@@ -412,7 +411,7 @@ theorem K.pow_eq_inv (a : K) : a ^ (2 ^ 64 - 2) = a⁻¹ := by
   · have h := FiniteField.pow_card_sub_one_eq_one a ha
     rw [K.card] at h
     apply eq_inv_of_mul_eq_one_left
-    rw [← pow_succ, ← h]
+    rw [← pow_succ, show 2 ^ 64 - 2 + 1 = 2 ^ 64 - 1 by norm_num, h]
 
 /-- **The inversion is `x⁻¹`**: `m · N^(2^64 - 2)` with `m = σ(x) σ²(x)` and `N = x m` in `K`, `0` at `0`
 (`E.inv_def`). -/
@@ -437,11 +436,13 @@ theorem inverse_spec (x : Nat) (hx : isWord x = true) : Holds (inverse x) fun r 
   set a := V data x
   have hmv : V data m = E.frobenius a * E.frobenius (E.frobenius a) := by rw [hm, hf1.1, hf2.1, hf1.1]
   have hNv : V data norm = ofK (a * (E.frobenius a * E.frobenius (E.frobenius a))).c0 := by
-    rw [hnorm, hmv, mul_conj]
-  rw [hr, hs, hp1, hmv, hNv, E.inv_def, ← pow_add, show 2 ^ 63 - 1 + (2 ^ 63 - 1) = 2 ^ 64 - 2 by norm_num,
-    ← K.pow_eq_inv]
-  congr 1
-  exact (map_pow ofKHom _ _).symm
+    rw [hnorm, hmv]
+    exact mul_conj a
+  have hpow : ∀ N : K, ofK N ^ (2 ^ 64 - 2) = ofK N⁻¹ := fun N ↦ by
+    rw [← K.pow_eq_inv]
+    exact (map_pow ofKHom N _).symm
+  rw [hr, hs, hp1, hmv, hNv, ← pow_add, show 2 ^ 63 - 1 + (2 ^ 63 - 1) = 2 ^ 64 - 2 by norm_num, hpow,
+    E.inv_def]
 
 end Membership.Contract
 
