@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.Real.Pieces
+public import Membership.Zk.Compose.Real.Report
 
 /-!
 # Membership v5d's zero knowledge: the first step (WP-ZK4)
@@ -16,4 +16,6 @@ public import Membership.Zk.Compose.Real.Pieces
   prover's degenerate runs (`DeployedBad`): `deployedClose_of`, `realClosePre_of_parts`.
 * `Pieces.lean`: the masked commitment and opening are the deployed ones off the degenerate runs, at a function
   (`maskedCommitH_first`, `zkProveStopH_eq_proveH`).
+* `Report.lean`: the reporting prover's proof is the deployed prover's at every fixed permutation; `RealClosePre` from
+  the coupling (`DeployedCoupling`) and the bad runs (`DeployedBad`): `realClosePre_of_coupling`.
 -/
