@@ -148,6 +148,102 @@ theorem pushesR_is (spec : VerifierSpec) {cells : Array Nat} {ce : Array E} (hc 
     obtain ⟨n, d⟩ := nd
     exact Holds.pure ⟨hv0, hnd.1, hnd.2⟩
 
+/-- The replay's head stands for the verifier's. -/
+def HeadRel (h : HeadR) (he : Head) : Prop :=
+  C.IsL h.scalars he.scalars ∧ List.Forall₂ C.At h.hashes he.hashes ∧ C.At h.witnessRoot he.witnessRoot ∧
+    C.At h.quotientRoot he.quotientRoot ∧ C.Is h.witnessOod he.witnessOod ∧ C.Is h.quotientOod he.quotientOod ∧
+    C.Is h.alpha he.alpha ∧ C.Is h.gamma he.gamma ∧ C.Is h.t he.t
+
+/-- A claim's nodes. -/
+def ClaimIs (c : List Nat × Nat) (ce : Spec.Pi2.Claim) : Prop := C.IsL c.1 ce.1 ∧ C.Is c.2 ce.2
+
+/-- An optional claim's nodes. -/
+def OptClaimIs : Option (List Nat × Nat) → Option Spec.Pi2.Claim → Prop
+  | none, none => True
+  | some c, some ce => C.ClaimIs c ce
+  | _, _ => False
+
+/-- **What the replay leaves stands for what the verifier's reduction leaves.** -/
+def RedRel (R : ReducedR) (r : Reduced) : Prop :=
+  List.Forall₂ C.At R.head.hashes r.hashes ∧ C.At R.head.witnessRoot r.witnessRoot ∧
+    C.At R.head.quotientRoot r.quotientRoot ∧ C.Is R.head.witnessOod r.witnessOod ∧
+    C.Is R.head.quotientOod r.quotientOod ∧ C.ClaimIs R.witness r.witness ∧ C.ClaimIs R.quotient r.quotient ∧
+    C.ClaimIs R.setup r.setup ∧ C.OptClaimIs R.witness2 r.witness2
+
+/-- **The reduction with the fold values.** -/
+theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : HeadR} {he : Head}
+    (hh : C.HeadRel h he) : C.Sim (reduceValuesR C.ix spec h) (reduceValuesWith keccakPerm spec he) C.RedRel := by
+  obtain ⟨hsc, hhs, hwr, hqr, hwo, hqo, ha, hg, ht⟩ := hh
+  refine Sim.congr_right C (fun c ↦ by rw [reduceValuesWith_eq]) ?_
+  unfold reduceValuesR
+  refine Sim.bind C (Sim.nextScalars C _) (by rmono) fun as asE has ↦ ?_
+  refine Sim.bind C (Sim.nextScalar C) (by rmono) fun sigmaT sigmaTE hs ↦ ?_
+  refine Sim.bind C (Sim.sample C) (by rmono) fun rho rhoE hrho ↦ ?_
+  have hA : C.IsA as.toArray asE.toArray := by simpa [IsA] using has
+  refine Sim.liftL C (Q := fun x ↦ C.IsA x.1 (digits he.t spec.logN) ∧
+      C.IsA x.2.1 (foldCells (digits he.t spec.logN) asE.toArray spec.logRow) ∧
+      C.IsA x.2.2.1 (blockVanishing spec he.t) ∧
+      List.Forall₂ C.IsP x.2.2.2.1 (spec.groups.map (groupFraction spec (blockVanishing spec he.t))) ∧
+      C.IsA x.2.2.2.2.1 (powers he.gamma (spec.maxGamma + 1)) ∧
+      C.Is x.2.2.2.2.2.1 (publicSide spec he.scalars.toArray he.alpha (at! (powers he.gamma (spec.maxGamma + 1)))).1 ∧
+      C.Is x.2.2.2.2.2.2 (publicSide spec he.scalars.toArray he.alpha (at! (powers he.gamma (spec.maxGamma + 1)))).2)
+    ?_ (by rmono) fun x hx ↦ ?_
+  · apply Holds.bind
+    refine (C.digitsR_is ht _).weaken fun w hw ↦ ?_
+    apply Holds.bind
+    refine (C.foldCellsR_is hw hA _).weaken fun cells hcells ↦ ?_
+    apply Holds.bind
+    refine (C.blockVanishingR_is spec ht).weaken fun zt hzt ↦ ?_
+    apply Holds.bind
+    refine (holds_mapM (R := C.IsP) _ fun g _ ↦ C.groupFractionR_is spec hzt g).weaken fun groups hgroups ↦ ?_
+    apply Holds.bind
+    refine (C.powersR_is hg _).weaken fun gammas hgammas ↦ ?_
+    apply Holds.bind
+    refine (C.publicSideR_is hgammas spec (sc := h.scalars.toArray) (se := he.scalars.toArray)
+      (by simpa [IsA] using hsc) ha).weaken fun cs hcs ↦ ?_
+    obtain ⟨cNum, cDen⟩ := cs
+    exact Holds.pure ⟨hw, hcells, hzt, hgroups, hgammas, hcs.1, hcs.2⟩
+  obtain ⟨w, cells, zt, groups, gammas, cNum, cDen⟩ := x
+  obtain ⟨hw, hcells, hzt, hgroups, hgammas, hcn, hcd⟩ := hx
+  simp only
+  refine Sim.liftL C (C.pushesR_is spec hcells hgammas hzt hgroups) (by rmono) fun vnd hvnd ↦ ?_
+  obtain ⟨v0, num, den⟩ := vnd
+  obtain ⟨hv0, hnum, hden⟩ := hvnd
+  simp only
+  refine Sim.bind C (Sim.quotientClaim C hw ha ht hs hden hcd ?_) (fun _ ↦ RMono.lift _) fun q qe hq ↦ ?_
+  · intro z aT aS cH ze aTe aSe cHe hz haT haS hcH
+    apply Holds.bind
+    refine (C.mul_is hz hcH).weaken fun m1 hm1 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hm1 hcn).weaken fun m2 hm2 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hm2 hden).weaken fun l hl ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hv0 haS).weaken fun a1 ha1 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hv0 haT).weaken fun a2 ha2 ↦ ?_
+    apply Holds.bind
+    refine (C.add_is ha1 ha2).weaken fun a3 ha3 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hden ha3).weaken fun a4 ha4 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hz hnum).weaken fun a5 ha5 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is ha5 haT).weaken fun a6 ha6 ↦ ?_
+    apply Holds.bind
+    refine (C.add_is ha4 ha6).weaken fun inner hinner ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is ht hcd).weaken fun a7 ha7 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is ha7 hinner).weaken fun a8 ha8 ↦ ?_
+    exact C.add_is hl ha8
+  refine Sim.lift C ?_
+  apply Holds.bind
+  refine (C.witnessByValuesR_is hA hrho hw hr spec.logN).weaken fun wit hwit ↦ ?_
+  apply Holds.bind
+  refine (C.paddedR_is (List.forall₂_take _ hw) _).weaken fun sp hsp ↦ ?_
+  exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, hwit, hq, ⟨hsp, hs⟩, trivial⟩
+
 end Ctx
 
 end Pi2.Contract
