@@ -48,6 +48,12 @@ path = "../pcs"
 name = "eip-keccak-vm"
 path = "../keccak_vm"
 
+# The additive transform's facts (`Membership.Claims.Ntt`): `Spec.Pi1.setupWords` interpolates its columns with
+# `Spec.Membership.coefficients`, the transform `crates/membership/quotient` gives the univariate prover.
+[[require]]
+name = "eip-membership"
+path = "../membership"
+
 
 # The pins are leanVM `3f48028f`'s (`Proofs/lean_vm/lakefile.toml`), exactly: one revision of each in `formal/`.
 [[require]]

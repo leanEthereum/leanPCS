@@ -12,9 +12,9 @@ the row's cells. `σ` is a setup column of tags (`ω_j`, inside `V_m` for `j < N
 setup's constants. A pull-less pair's positions (the holes) push to outside tags; the public side gives each outside
 tag `τ_J` its value `F_J`, a linear form in the public scalars (`PublicTerm`).
 
-`σ` and `κ` enter `Circuit` by their hashes (`sigmaHash`, `kappaHash`: `pi2::circuit::Circuit::digest` hashes them
-so, and nothing else of π2's verifier reads them but `κ`'s nonzero entries, `kappa`); the compiler's `σ` is
-`Layout.Circuit.sigma`.
+The digest takes `σ` and `κ` by their hashes (`sigmaHash`, `kappaHash`: `pi2::circuit::Circuit::digest` hashes them
+so), π2's verifier `κ` by its nonzero entries (`kappa`); `σ` itself (`sigma`, the compiler's `Layout.Circuit.sigma`) is
+what the setup commits (`setupWords`).
 -/
 
 @[expose] public section
@@ -162,8 +162,10 @@ structure PublicTerm where
   deriving Inhabited, DecidableEq
 
 /-- **The circuit** (`pi2::circuit::Circuit`): the shape, the formulas and pairs, the reads and the public side; the
-setup's `κ` by its nonzero entries (increasing positions), and its `σ` and `κ` columns by their Keccak-256 hashes
-(of `σ`'s little-endian `u32`s, of `κ`'s `N` little-endian `u64`s), as the digest takes them. -/
+setup's `κ` by its nonzero entries (increasing positions), its `σ` and `κ` columns by their Keccak-256 hashes (of
+`σ`'s little-endian `u32`s, of `κ`'s `N` little-endian `u64`s), as the digest takes them, and `σ` itself: position
+`i`'s tag index (the tag is `ω_(σ(i))`), which the setup commits. A circuit only a verifier reads may leave `σ`
+empty: the verifier reads it by its hash. -/
 structure Circuit where
   logN : Nat
   logRow : Nat
@@ -174,6 +176,7 @@ structure Circuit where
   kappa : List (Nat × K)
   sigmaHash : Bytes
   kappaHash : Bytes
+  sigma : Array Nat := #[]
   deriving Inhabited, DecidableEq
 
 /-- The public scalars: the public input's four words, then the reads' (`public_scalars`). -/

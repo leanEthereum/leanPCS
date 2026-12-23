@@ -100,13 +100,6 @@ def publicInputOf (data : Bytes) : Bytes := ((Spec.Frame.resolvedClaim data).map
 
 /-! ## Knowledge soundness -/
 
-/-- **An extractor**: the Keccak VM's witness from the deployment, the public input and the calls of the setups and
-the adversary with their answers. -/
-abbrev Extractor : Type := Spec.Recursion.Deployment → Bytes → Rpm.Log → Spec.KeccakVm.Witness
-
-/-- **The recursion's extractor**: π1's, at the deployment's shape. -/
-def extractorOf (pi1Extractor : Pi1.Extractor) : Extractor := fun deployment ↦ pi1Extractor deployment.pi1Shape
-
 /-- **Where π2's witness holds π1's stream**, at a deployment and π1's setup commitment: the cells of π2's circuit's
 plan (`Spec.Pi2.StreamCell`), which the proofs compute from the compiler's run. -/
 abbrev StreamCells : Type := Spec.Recursion.Deployment → LeanPcs.Commitment → List Spec.Pi2.StreamCell
@@ -127,25 +120,39 @@ def pi2Extractor (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtract
     | some words =>
       Spec.Pi2.pi1StreamOf (cells deployment setup.pi1) (Spec.Pi2.positionValues inst.circuit.logN words.toList)
 
+/-- **An extractor**: the Keccak VM's witness from the deployment and the program (the statement), the setups, the
+frame and the calls of the setups and the adversary with their answers. -/
+abbrev Extractor : Type :=
+  Spec.Recursion.Deployment → Spec.KeccakVm.Program → Setup → Frame.Attempt → Rpm.Log → Spec.KeccakVm.Witness
+
+/-- **The recursion's extractor**: π1's, at π1's deployment (`pi1Deployment`), on the frame's public input and the
+stream π2's extractor reads off the frame (`pi2Extractor`). -/
+def extractorOf (pi1Extractor : Pi1.Extractor) (pcsExtractor : LeanPcs.CommitmentExtractor) (cells : StreamCells) :
+    Extractor :=
+  fun deployment program setup attempt log ↦ pi1Extractor (pi1Deployment deployment program)
+    (publicInputOf attempt.data) (pi2Extractor cells pcsExtractor deployment setup attempt log) log
+
 /-- An adversary: given the setups, a frame and its openings, with coins, `π` and `π⁻¹`. -/
 abbrev Adversary : Type := Setup → Rpm.Comp Frame.Attempt
 
-/-- What the experiment outputs: the frame, the calls of the setups and the adversary, the verdict. -/
+/-- What the experiment outputs: the frame, the calls of the setups and the adversary, the verdict, the setups (the
+default where a setup has no commitment). -/
 structure Outcome where
   attempt : Frame.Attempt
   log : Rpm.Log
   accepted : Bool
+  setup : Setup
 
 /-- **The knowledge-soundness experiment**: the setups, the adversary given them (its calls recorded), then the frame
 checked. A setup with no commitment makes the frame rejected. -/
 def experiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (adversary : Adversary) :
     Rpm.Comp Outcome := do
   match ← setup deployment program with
-  | none => return ⟨default, [], false⟩
+  | none => return ⟨default, [], false, default⟩
   | some setup =>
     let (attempt, log) ← Frame.recorded (adversary setup)
     let accepted ← accepts deployment setup attempt
-    return ⟨attempt, setup.log ++ log, accepted⟩
+    return ⟨attempt, setup.log ++ log, accepted, setup⟩
 
 /-- **The adversary breaks knowledge soundness**: the frame is accepted, and the extracted witness is not a valid
 execution of the program on the frame's public input (`KvHolds`). -/
@@ -153,7 +160,7 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Spec.Recursio
     (program : Spec.KeccakVm.Program) (outcome : Outcome) : Prop :=
   outcome.accepted = true ∧
     ¬ Spec.KeccakVm.KvHolds program (publicInputOf outcome.attempt.data)
-      (extractor deployment (publicInputOf outcome.attempt.data) outcome.log)
+      (extractor deployment program outcome.setup outcome.attempt outcome.log)
 
 /-! ### π2's bound -/
 
@@ -222,7 +229,8 @@ def Pi1Breaks (pi1Extractor : Pi1.Extractor) (deployment : Spec.Recursion.Deploy
     (program : Spec.KeccakVm.Program) (outcome : Pi1Outcome) : Prop :=
   outcome.accepted = true ∧
     ¬ Spec.KeccakVm.KvHolds program outcome.attempt.publicInput
-      (pi1Extractor deployment.pi1Shape outcome.attempt.publicInput outcome.log)
+      (pi1Extractor (pi1Deployment deployment program) outcome.attempt.publicInput outcome.attempt.stream
+        outcome.log)
 
 /-- **The merge hazard** on a public input and a stream: π1's recorded graph (what π2's circuit is compiled from,
 `Spec.Pi1.record`, run at π1's contract IV) returns claims, and π1's verifier, with Keccak-f[1600] as its
@@ -294,7 +302,7 @@ def KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (pi1Extractor : Pi1.Extra
   ∀ deployment ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
     (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
     Rpm.Pr (Rpm.run (experiment deployment program adversary))
-        (BreaksKnowledgeSoundness (extractorOf pi1Extractor) deployment program) ≤
+        (BreaksKnowledgeSoundness (extractorOf pi1Extractor pcsExtractor cells) deployment program) ≤
       pi2Bound fold Q +
         Rpm.Pr (Rpm.run (pi1KeccakExperiment deployment program (pi1Adversary cells pcsExtractor deployment adversary)))
           (Pi1Breaks pi1Extractor deployment program) +

@@ -136,29 +136,72 @@ the whole bound (`zero`: a choice in scope rejected otherwise never happens); `n
 
 ## Membership v5d: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
-`Membership.Zk.Compose.zeroKnowledge_both_of_steps : ClaimBounded → RealClosePre → EndClose →
-ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator` (`Security.Membership`; the one-proof first step is the
+`Membership.Zk.Compose.zeroKnowledge_both_of_steps : RealClosePre → EndClose →
+ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator` (`Security.Membership`, for well-formed statements,
+`WellFormed`: a 32-byte key with no `piop_key`, as the deployed contract requires; the one-proof first step is the
 pre-proof one with no call before the choice, `realClose_of_pre`): the simulator
 (`simulator`, `End/Ideal.lean`) answers every call of `π`, `π⁻¹` in leanPCS's two-oracle random-oracle model and makes
-a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's simulator's tables, `X, C, S`
-uniform, the openings at the verifier's points and values). The chain, its errors summing to at most `zkBound`
+a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's simulator's tables, the revealed
+values of columns with no cell and fresh padding words, `blankColumns`, the openings at the verifier's points and
+values). The chain, its errors summing to at most `zkBound`
 (`zkPreBound`):
 
 | Step | From | To | Status |
 |---|---|---|---|
-| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | stated: the transfer of leanPCS's hash, the deployed prover's single attempts and openings against `maskedCommitH`/`zkProveStopH`, its runs with no proof |
+| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved from `UnifCoupling` and `DeployedBad` (`realClosePre_of_unif`, `Compose/Real/`): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
-| `EndClose` | `hybT2` | the ideal world | stated: the claimed values the verifier's (`Completeness.Claims`), `T`'s data degenerate rarely, `X, C, S` uniform by the padding rows (`revealed_uniform`), `s ∉ K` |
+| `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck`, `AlphaFresh` and `VerifierAccepts` (`endClose_of_fresh`, `Compose/EndClose/`; `s`'s part proved, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
 | `envCost_holds` | | | proved: the environments make at most `2^84` calls besides the distinguisher's, for statements of at most `2^80` bytes (`End/Cost.lean`) |
 
-`ClaimBounded` (the statements in the relation have resolved claims of at most `2^80` bytes) is a hypothesis because
-`Spec.Membership.Relation` does not bound the key `piop` (the Rust's is 32 bytes) and the honest prover hashes the
-statement in the transcript's chain: fixing the key's length in the relation discharges it.
+The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
+`claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
 
-The steps after the first are stated after any first phase (`envWWith`, `GoodStart`), so the pre-proof statement uses
-them unchanged. The ideal worlds are the simulator's games (`idealWorld_toProbComp`, `idealPre_Pr`). Not yet:
-`ZeroKnowledgeMulti` (a hybrid over the proofs, each step this chain after a first phase that holds the earlier
-simulated proofs; it needs `RealClose`'s and `EndClose`'s errors linear in the calls at a freshness scale, or the
-prover's calls counted at `2^33` a proof) and `SimExtractable`.
+**What is left of `EndClose`** besides the evaluated `wiringCheck` (which `completeness_holds` also takes) are two
+statements on the honest run of `hybT2` up to the verifier's claims, after a first phase in scope of at most `Q`
+calls, each within `halfError Q = (Q + 2^33) / 2^124 + (Q + 2^33)^2 / 2^199 + 2^-128` (`Compose/EndClose/Final.lean`,
+stated, not proved): **`AlphaFresh`**, `α ∈ alphaBadC` but rarely (`α` is the indifferentiability simulator's answer
+at the chain state that absorbs `W`'s fresh planted root, but the label's calls come between the planting and `α`'s
+call); **`VerifierAccepts`**, off `α ∈ alphaBadC` and `s` degenerate, the verifier returns claims but rarely not (the
+converse of `verifier_agrees`, and the verifier's `t ≠ 1 + s`, `t` a fresh answer after the state `s` leaves). The
+third part is proved with no hypothesis: `s` is the simulator's answer after `T`'s two commitment attempts
+(`FreshS.lean`: `commit_chal_le`, the challenge's inputs new after a fresh planted root and its out-of-domain calls,
+`commitBoundF`; `FreshSRun.lean`: `pr_preA_s_le`, the run's calls before `s` counted, `sCalls Q`), so `s ∈ K`
+(`freshS`, within `runError Q`) and `s` degenerate at `α` (`pr_preA_sBad_le`, `Completeness.card_sBad_le`'s
+`5 · 2^23 + 12` roots, within `(Q + 2^33) / 2^123`) are rare. `honestAccepts_of : AlphaFresh → VerifierAccepts →
+HonestAccepts`; `zeroKnowledge_both_of_fresh : RealClosePre → wiringCheck = true → AlphaFresh → VerifierAccepts →
+ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`.
+
+The steps after the first are stated after any first phase (`envWWith`, `GoodStart`: in scope, or a constant
+decision), so the pre-proof statement uses them unchanged. The ideal worlds are the simulator's games
+(`idealWorld_toProbComp`, `idealPre_Pr`). `Compose/Holds.lean` puts them together:
+`zeroKnowledge_both_of_open : UnifCoupling → DeployedBad → wiringCheck = true → AlphaFresh → VerifierAccepts →
+ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`.
+
+**What is left of `RealClose`** (`Compose/Real/`, stated, not proved): **`UnifCoupling`**, at a fixed permutation the
+reporting deployed prover on uniform tables and `hybW1`'s prover couple (the deployed proof is the masked one unless
+reported): the masks' first tables coupled, the tables equal through the layouts (`toWords_wTable`,
+`toWords_tTable`, `T`'s data round trip), the points (`wPoint_eq`, `tPoint_eq`, `verifyWith_claimsAt`), the openings
+(`zkProveStopH_eq_proveH`); a whole-goal `simp` of the two provers times out in the kernel, so it goes branch by branch
+for a generic index; **`DeployedBad`**, the reported runs (a first commitment attempt refused, an opening's point not
+hiding, a level-0 fold challenge in `K`, `T`'s data degenerate) within `gapError N`, fresh challenges (`fresh_le`,
+completeness's `Staged`, `BadS`, `Chain`).
+
+**Several proofs** (`Compose/Multi/`, `zeroKnowledgeMulti_of`, `zeroKnowledgeMulti_of_open`): `ZeroKnowledgeMulti
+simulator` from `DeployedClose`, `EndClose` and the provers' calls (`ProofCost maskedE C` in an environment's calls, `ProofCostR Cd` in the model's,
+`maskedZ` within `Cz`), when the errors fit `zkMultiBound`:
+
+| Step | Statement | Status |
+|---|---|---|
+| every deployed proof to `hybW1`'s prover, in the model | `chainR` (`hybR`, `cutR`, `stepR`: `DeployedClose` at each cut, `hybW1`'s refusal charged) | proved from `DeployedClose` |
+| the refusals at the cuts | `abortBound_of_end` (the cut moved to the random-oracle model, `abort_le`: the one-proof chain at the constant decision `true`) | proved from `EndClose` |
+| the hash transfer, once | `multiTransfer_of` (`transferZ`) | proved |
+| the hybrid over the requests in the random-oracle model | `zeroKnowledgeMulti_of` (`Multi/Chain.lean`: `hyb`, `cut`, `cut_honest`, `cut_fake`; `stepClose_of_end`: one request is the one-proof chain after a first phase holding the earlier simulated proofs) | proved from `EndClose` |
+
+The errors fit `zkMultiBound k Q` when a proof's calls are at most `2^33` (`C`, `Cd`; `multi_arith`, for `k ≥ 1`;
+the counts proved so far, `envCalls`, `maskedCost_holds`, are generic, `2^84` to `2^90`), and not at `k = 0`, where
+`zkMultiBound 0 Q = 0` while the ideal world's simulator is only indifferentiable (the transfer's `Q²/2^508`).
+`SimExtractable` is not proved: its simulated proofs program `H`, and the verifier of the challenge frame may read
+the programmed answers (the weak notion in the fully programmable model, which the previous formalization did not
+prove either).

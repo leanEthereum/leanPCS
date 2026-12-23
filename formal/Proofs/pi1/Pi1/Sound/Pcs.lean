@@ -25,10 +25,11 @@ open Spec Security.Pi1 LeanVM.Parameters
 open Security.Frame (recorded)
 open PcsUse (Always)
 
-/-- **The verifier's calls**: at the reference shapes, on public inputs of 32 bytes, at most `Qv`. -/
+/-- **The verifier's calls**: at the reference shapes and the deployed program IV, on public inputs of 32 bytes, at
+most `Qv`. -/
 def VerifierCost (Qv : ℕ) : Prop :=
-  ∀ shape ∈ shapes, ∀ (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes), publicInput.length = 32 →
-    (Spec.Pi1.verifyWith Rpm.queryPermutation shape setup programIv publicInput stream).QueryCostAtMost
+  ∀ shape ∈ shapes, ∀ (setup : LeanPcs.Commitment) (publicInput stream : Bytes), publicInput.length = 32 →
+    (Spec.Pi1.verifyWith Rpm.queryPermutation shape setup Spec.Pi1.Data.programIv publicInput stream).QueryCostAtMost
       Rpm.permutationCallCost Qv
 
 variable (deployment : Deployment)
@@ -67,7 +68,7 @@ theorem preC_cost {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ s
   split_ifs with h
   · rcases a with ⟨_ | setup, attempt⟩
     · exact trivial
-    · exact hv _ hd _ _ _ _ h
+    · exact hv _ hd _ _ _ h
   · exact trivial
 
 /-- An all-true list's entries are true. -/

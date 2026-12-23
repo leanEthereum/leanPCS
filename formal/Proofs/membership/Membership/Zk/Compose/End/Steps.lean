@@ -5,6 +5,7 @@ module
 public import Membership.Zk.Compose.End.Ideal
 public import Membership.Zk.Compose.End.Boundary
 public import Membership.Zk.Compose.End.Cost
+public import Membership.Completeness.Accept
 
 /-!
 # Membership's zero knowledge from its steps
@@ -18,19 +19,20 @@ hybrids of `Games.lean`:
 | `layout_close` (`W`) | `hybW1` | `hybW2` | `layoutError (Q + envCalls)` |
 | `boundaryEq` | `hybW2` | `hybT1` | `0` |
 | `layout_close` (`T`) | `hybT1` | `hybT2` | `layoutError (Q + envCalls)` |
-| `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` |
+| `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` (`Compose/EndClose/`) |
 
 * **`layout_close`** is proved: leanPCS's three one-opening steps for every environment (`rom_close_lazy`,
   `lazy_close_fake`, `refuse_close`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
   `t_layoutReq`), within `layoutError`, for an environment of at most `Q + envCalls` calls (`envCost_holds`: the
-  environments make at most `2^84` calls besides the first phase's, for statements of bounded size, `ClaimBounded`).
+  environments make at most `2^84` calls besides the first phase's, for statements of bounded size, which the
+  well-formed statements in the relation are, `claimBounded`).
 * **`boundaryEq`** is proved (`Boundary.lean`), after any first phase.
 * **`RealClose`** (the deployed prover to the masked one in the random-oracle model: the transfer of leanPCS's hash,
   the prover's single attempts against `maskedCommitH`'s, its openings against `zkProveStopH`, the runs where it
   gives no proof) and **`EndClose`** (the values the openings claim, the revealed values by the padding rows, `T`'s
-  data) are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them, and `ClaimBounded`. The
-  steps after the first are stated after any first phase in scope (`GoodStart`), so that the pre-proof and
-  multi-proof statements reuse them.
+  data) are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them. The steps after the
+  first are stated after any first phase in scope (`GoodStart`: a well-formed statement and a witness in the
+  relation, or a decision that is a constant bit), so that the pre-proof and multi-proof statements reuse them.
 * **`zeroKnowledge_of_steps`**: `Security.Membership.ZeroKnowledge simulator`, the errors summing to at most
   `Security.Membership.zkBound Q` (`errors_le`).
 -/
@@ -144,8 +146,10 @@ theorem endError_nonneg (Q : Nat) : 0 ≤ endError Q := by unfold endError; posi
 def Budget (distinguisher : Security.Membership.Distinguisher) (Q : Nat) : Prop :=
   ∀ proof, (distinguisher proof).QueryCostAtMost Rpm.permutationCallCost Q
 
-/-- **A first phase in scope**: its pair is in the relation, or its decision ignores the proof and is `false`. -/
-def Start.Good (s : Start) : Prop := Relation s.1 s.2.1 ∨ ∀ proof, s.2.2 proof = pure false
+/-- **A first phase in scope**: its pair is in the relation and its statement well-formed, or its decision ignores
+the proof and is a constant bit. -/
+def Start.Good (s : Start) : Prop :=
+  (Relation s.1 s.2.1 ∧ Security.Membership.WellFormed s.1) ∨ ∃ b : Bool, ∀ proof, s.2.2 proof = pure b
 
 /-- A first phase's result in scope. -/
 abbrev GoodStart : Type := {s : Start // s.Good}
@@ -167,17 +171,31 @@ def EnvCost (C : Nat) : Prop :=
 theorem envCost_holds : EnvCost envCalls := fun _ _ hQ hst ↦
   ⟨envWWith_callsAtMost hQ hst, envTWith_callsAtMost hQ hst⟩
 
-/-- **The statements in the relation are of bounded size**: their resolved claims have at most `2^80` bytes. The
-relation (`Spec.Membership.Relation`) fixes `y` and `root` at 32 bytes but not the frame's key `piop` (the Rust's is
-32 bytes): the honest prover hashes the label, and so the statement, in the transcript's chain, and the bounds of
-leanPCS's steps charge those calls. -/
+/-- **The statements in scope are of bounded size**: their resolved claims have at most `2^80` bytes. The honest
+prover hashes the label, and so the statement, in the transcript's chain, and the bounds of leanPCS's steps charge
+those calls. -/
 def ClaimBounded : Prop :=
-  ∀ (statement : Statement) (witness : Witness), Relation statement witness →
+  ∀ (statement : Statement) (witness : Witness), Relation statement witness → Security.Membership.WellFormed statement →
     statement.resolvedClaim.bytes.length ≤ 2 ^ 80
 
-/-- **The real world is close to `hybW1`**, within `realError Q`, for a statement and witness in the relation. -/
+/-- **A well-formed statement in the relation has a resolved claim of `98` bytes**: `y` and `root` are Keccak-256
+digests (the relation), the key `32` bytes (`WellFormed`). -/
+theorem resolvedClaim_length {statement : Statement} {witness : Witness} (hrel : Relation statement witness)
+    (hwf : Security.Membership.WellFormed statement) : statement.resolvedClaim.bytes.length = 98 := by
+  have hy : statement.y.length = 32 := by rw [hrel.2.2.2.2.1]; exact Membership.Completeness.pair_length _ _
+  have hr : statement.root.length = 32 := by rw [hrel.2.2.2.2.2]; exact Membership.Completeness.root_length _
+  have hk : statement.piop.length = 32 := (Membership.Completeness.emptyKey_facts hwf).1
+  simp [Statement.resolvedClaim, Statement.msg, Spec.Frame.ResolvedClaim.bytes, hy, hr, hk]
+
+/-- **The statements in scope are of bounded size.** -/
+theorem claimBounded : ClaimBounded := fun _ _ hrel hwf ↦ by
+  rw [resolvedClaim_length hrel hwf]
+  norm_num
+
+/-- **The real world is close to `hybW1`**, within `realError Q`, for a well-formed statement and a witness in the
+relation. -/
 def RealClose : Prop :=
-  ∀ (statement : Statement) (witness : Witness), Relation statement witness →
+  ∀ (statement : Statement) (witness : Witness), Relation statement witness → Security.Membership.WellFormed statement →
     ∀ (distinguisher : Security.Membership.Distinguisher) (Q : Nat), Budget distinguisher Q →
       ENNReal.ofReal (Rpm.Pr (Rpm.run (Security.Membership.realWorld statement witness distinguisher)) (· = true)) ≤
           Pr{let b ← hybW1 statement witness distinguisher}[b = true] + ENNReal.ofReal (realError Q) ∧
@@ -210,13 +228,13 @@ def EndClose : Prop :=
 
 /-- **One proof's first phase**: the statement, the witness, the distinguisher, nothing asked. -/
 def startOne (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher)
-    (h : Relation statement witness) : OracleComp ESpec GoodStart :=
+    (h : Relation statement witness ∧ Security.Membership.WellFormed statement) : OracleComp ESpec GoodStart :=
   pure ⟨(statement, witness, fun proof ↦ liftE (distinguisher proof)), Or.inl h⟩
 
 section One
 
 variable (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher)
-  (h : Relation statement witness)
+  (h : Relation statement witness ∧ Security.Membership.WellFormed statement)
 
 theorem val_startOne : Subtype.val <$> startOne statement witness distinguisher h =
     pure (statement, witness, fun proof ↦ liftE (distinguisher proof)) := by
@@ -288,22 +306,22 @@ theorem rat_le_of_ofReal {a b e : Rat} (hb : 0 ≤ b) (he : 0 ≤ e)
   rw [ofReal_add_rat hb he, ENNReal.ofReal_le_ofReal_iff (by exact_mod_cast add_nonneg hb he)] at h
   exact_mod_cast h
 
-/-- **Membership's zero knowledge, from its steps**: for statements of bounded size (`ClaimBounded`), given the first
-step (`RealClose`) and the last step (`EndClose`), the simulator `simulator` is zero knowledge within `zkBound`
-(`Security.Membership.ZeroKnowledge`). leanPCS's steps for `W` and `T` (`layout_close`), the boundary between them
-(`boundaryEq`) and the environments' calls (`envCost_holds`) are proved. -/
-theorem zeroKnowledge_of_steps (hb : ClaimBounded) (hreal : RealClose) (hend : EndClose) :
+/-- **Membership's zero knowledge, from its steps**: given the first step (`RealClose`) and the last step
+(`EndClose`), the simulator `simulator` is zero knowledge within `zkBound` (`Security.Membership.ZeroKnowledge`).
+leanPCS's steps for `W` and `T` (`layout_close`), the boundary between them (`boundaryEq`) and the environments'
+calls (`envCost_holds`, for the statements in scope, `claimBounded`) are proved. -/
+theorem zeroKnowledge_of_steps (hreal : RealClose) (hend : EndClose) :
     Security.Membership.ZeroKnowledge simulator := by
-  intro statement witness hrel distinguisher Q hD
+  intro statement witness hrel hwf distinguisher Q hD
   have hC : envCalls ≤ 2 ^ 84 := le_rfl
-  have hval := val_startOne statement witness distinguisher hrel
-  obtain ⟨hWc, hTc⟩ := envCost_holds _ Q (startBudget_one_val statement witness distinguisher hrel hD)
+  have hval := val_startOne statement witness distinguisher ⟨hrel, hwf⟩
+  obtain ⟨hWc, hTc⟩ := envCost_holds _ Q (startBudget_one_val statement witness distinguisher ⟨hrel, hwf⟩ hD)
     (fun s hs ↦ by
       rw [hval, support_pure, Set.mem_singleton_iff] at hs
       subst hs
-      exact hb statement witness hrel)
+      exact claimBounded statement witness hrel hwf)
   rw [hval] at hWc hTc
-  have h0 := hreal statement witness hrel distinguisher Q hD
+  have h0 := hreal statement witness hrel hwf distinguisher Q hD
   have hW : Pr{let b ← hybW1 statement witness distinguisher}[b = true] ≤
         Pr{let b ← hybW2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) ∧
       Pr{let b ← hybW2 statement witness distinguisher}[b = true] ≤
@@ -319,7 +337,7 @@ theorem zeroKnowledge_of_steps (hb : ClaimBounded) (hreal : RealClose) (hend : E
   have hB : Pr{let b ← hybW2 statement witness distinguisher}[b = true] =
       Pr{let b ← hybT1 statement witness distinguisher}[b = true] := by
     exact boundaryEq (pure (statement, witness, fun proof ↦ liftE (distinguisher proof)))
-  have hE := hend _ Q (startBudget_one statement witness distinguisher hrel hD)
+  have hE := hend _ Q (startBudget_one statement witness distinguisher ⟨hrel, hwf⟩ hD)
   rw [hval, idealWith_one] at hE
   change Pr{let b ← hybT2 statement witness distinguisher}[b = true] ≤ _ + _ ∧
     _ ≤ Pr{let b ← hybT2 statement witness distinguisher}[b = true] + _ at hE
@@ -356,6 +374,10 @@ theorem zeroKnowledge_of_steps (hb : ClaimBounded) (hreal : RealClose) (hend : E
 /-- info: 'Membership.Zk.Compose.layout_close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms layout_close
+
+/-- info: 'Membership.Zk.Compose.claimBounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms claimBounded
 
 end Membership.Zk.Compose
 

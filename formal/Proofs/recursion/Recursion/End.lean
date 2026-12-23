@@ -94,7 +94,7 @@ theorem accepted_facts {st : Setup} {a : Security.Frame.Attempt}
 
 /-- **A break at a fixed permutation is one of four events.** -/
 theorem break_cases (x : Pre)
-    (hb : BreaksKnowledgeSoundness (extractorOf pi1Extractor) deployment program
+    (hb : BreaksKnowledgeSoundness (extractorOf pi1Extractor pcsExtractor cells) deployment program
       ((mainAt deployment σ x).outcome deployment)) :
     Pi2Fails cells pcsExtractor deployment (mainAt deployment σ x) ∨
       Pi1Breaks pi1Extractor deployment program (pi1At cells pcsExtractor deployment σ x) ∨
@@ -206,7 +206,8 @@ theorem knowledgeSoundnessReduction_of (fold : Spec.Pi2.Fold) (h : Pi2Sound fold
   rw [Pr_experiment]
   have key : ∀ σ : Equiv.Perm KeccakState,
       Pr{let o ← atPerm σ (pre deployment program adversary >>= mainSuffix deployment)}[
-          BreaksKnowledgeSoundness (extractorOf pi1Extractor) deployment program (o.outcome deployment)] ≤
+          BreaksKnowledgeSoundness (extractorOf pi1Extractor pcsExtractor cells) deployment program
+            (o.outcome deployment)] ≤
         Pr{let o ← atPerm σ (pre deployment program adversary >>= mainSuffix deployment)}[
             Pi2Fails cells pcsExtractor deployment o] +
           Pr{let o ← atPerm σ (pre deployment program adversary >>=
@@ -222,7 +223,7 @@ theorem knowledgeSoundnessReduction_of (fold : Spec.Pi2.Fold) (h : Pi2Sound fold
       Pr_atPerm_bind σ _ _ _ (atPerm_pi1Suffix cells pcsExtractor deployment program σ),
       Pr_atPerm_bind σ _ _ _ (atPerm_collisionSuffix cells pcsExtractor deployment σ)]
     have e1 : Pr{let x ← atPerm σ (pre deployment program adversary)}[
-          BreaksKnowledgeSoundness (extractorOf pi1Extractor) deployment program
+          BreaksKnowledgeSoundness (extractorOf pi1Extractor pcsExtractor cells) deployment program
             ((mainAt deployment σ x).outcome deployment)] ≤
         Pr{let x ← atPerm σ (pre deployment program adversary)}[
           Pi2Fails cells pcsExtractor deployment (mainAt deployment σ x) ∨
