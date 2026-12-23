@@ -3,6 +3,7 @@ module
 
 public import Pi1.Sound.Inst.Claims
 public import Pi1.Sound.Inst.Parts
+public import Pi1.Sound.Inst.Rounds
 
 /-!
 # π1's instance of the chain, assembled
