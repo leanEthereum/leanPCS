@@ -19,6 +19,8 @@ its commitment from the calls of the setups and the adversary, but with probabil
   setups' (`PcsUse.pcsExtractor_prefix`: the setups' log holds π2's commitment's root and out-of-domain point,
   `always_experimentF_setup`). `PcsUse.capBad_le` and `PcsUse.fresh_le` bound it on the setups and the adversary
   (`Pr_logBad_le`).
+
+**`needs_of`**: `Needs` from `Algebra` and the chain's bound alone (`NeedsChain`, `Needs.chain`'s statement).
 -/
 
 @[expose] public section
@@ -298,10 +300,28 @@ theorem needs_setup {fold : Fold} (hN : ∀ d ∈ deployments fold, ∀ pi1, (ci
   exact PcsUse.honest_extracted (setupShape0 fold) _ (setupWordsAt d hsh) (fun _ _ ↦ (pure () : Rpm.Comp Unit)) hv
     (Qpre := 2 ^ 40) (Qcont := 0) (PcsUse.honestCommitment_cost _ _) (fun _ _ ↦ trivial) (by norm_num)
 
+/-- **`Needs.chain`'s statement**: the chain's challenges miss their bad sets but with probability `chainBound Q`. -/
+def NeedsChain (fold : Fold) (bad : BadSets) : Prop :=
+  ∀ d ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
+    Budget adversary Q → Q < 2 ^ 128 →
+    Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (ChainHit LeanPcs.pcsExtractor fold bad d) ≤
+      chainBound Q
+
+/-- **`Needs`, its setup part proved** (`needs_setup` at `Algebra`'s circuits), from the chain's bound. -/
+theorem needs_of {fold : Fold} {cells : Security.Recursion.StreamCells} {bad : BadSets}
+    (alg : Algebra fold cells bad) (chain : NeedsChain fold bad) : Needs fold bad :=
+  ⟨needs_setup fun d hd pi1 ↦ by
+    have h := alg.hLogN d hd ⟨pi1, default, []⟩
+    rwa [instanceAt_circuit] at h, chain⟩
+
 end Pi2.Sound
 
 /-- info: 'Pi2.Sound.needs_setup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi2.Sound.needs_setup
+
+/-- info: 'Pi2.Sound.needs_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Sound.needs_of
 
 end
