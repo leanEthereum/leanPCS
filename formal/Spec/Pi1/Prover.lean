@@ -33,10 +33,10 @@ prover draws no coins.
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
+open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm Spec.Pi1.Prover
 
 /-- `squares(first, count)` on `E`: `first, first², first⁴, …`, `count` terms. -/
-def squaresE (first : E) (count : Nat) : List E :=
+def busSquares (first : E) (count : Nat) : List E :=
   (List.range count).map fun k ↦ (List.range k).foldl (fun x _ ↦ x * x) first
 
 /-- The point's first `n` coordinates as a vector (zero past its end). -/
@@ -64,14 +64,14 @@ def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakSt
   let seed ← seedWith fs name iv publicInput
   let run : WriterM m (Option (Σ c2 : C2Data, LeanPcs.Prover.Committed (c2Shape shape c2) ×
       List Commitment × List E)) := do
-    for rows in shape.tableRows do sendInteger rows 4
+    for rows in trace.shape.tableRows do sendInteger rows 4
     sendRoot (LeanPcs.digestBytes c1.commitment.root)
     send c1.commitment.oodValue
     let bus ← sampleWideW fs 4
-    let alphas := squaresE (bus.getD 0 0) 4
+    let alphas := busSquares (bus.getD 0 0) 4
     let (beta, gamma, eqFirst) := (bus.getD 1 0, bus.getD 2 0, bus.getD 3 0)
     let some _ ← flockProve fs (keccakR1csLogSize + shape.heights.getD opSha3 0) eqFirst z | pure none
-    let some c2 := c2Of trace z alphas beta gamma | pure none
+    let some c2 := c2Of trace program z alphas beta gamma | pure none
     let some committed2 ← StateT.lift (LeanPcs.Prover.commit pcs (c2Shape shape c2) (Vector.ofFn fun i ↦
         c2.words.getD i.val 0)) | pure none
     sendRoot (LeanPcs.digestBytes committed2.commitment.root)
@@ -79,14 +79,13 @@ def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakSt
     let pointDraw ← sampleWideW fs 5
     sendAll (valuesAt trace c1.words.toArray f.words.toArray c2 alphas beta (pointDraw.getD 0 0))
     let _ ← sampleWideW fs 4
-    let some (combined, layouts, ringMap, lambda) ←
-      StateT.lift (combinedOn fs shape seed publicInput (← get).stream.toList) | pure none
+    let some out ← StateT.lift (combinedOn fs shape seed publicInput (← get).stream.toList) | pure none
     let stacks : Commitment → Array K
       | .c1 => c1.words.toArray
       | .c2 => c2.words
       | .setup => f.words.toArray
-    let some (point, _) ← batchProve fs combined layouts ringMap lambda stacks | pure none
-    pure (some ⟨c2, committed2, combined.map (·.1), point⟩)
+    let some (point, _) ← batchProve fs out.combined out.layouts out.ringMap out.lambda stacks | pure none
+    pure (some ⟨c2, committed2, out.combined.map (·.1), point⟩)
   let (result, channel) ← run.run (KeccakChannel.writer seed)
   let some ⟨_, committed2, order, point⟩ := result | pure none
   let openings ← order.mapM fun commitment ↦ match commitment with

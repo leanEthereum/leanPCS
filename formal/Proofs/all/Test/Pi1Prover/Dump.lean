@@ -16,7 +16,7 @@ phase, the combined claims) and the proof (the stream, the three claims and open
 
 namespace Pi1Prover
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Prover
 
 /-- A line of `meta.txt`: its key and its words. -/
 abbrev Meta := List (String × List String)

@@ -22,7 +22,7 @@ lean_pi1_prover -- --ignored`). The phases (all by default):
 It fails if any check fails.
 -/
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Prover
 
 namespace Pi1Prover
 

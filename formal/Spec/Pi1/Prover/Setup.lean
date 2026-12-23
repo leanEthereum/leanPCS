@@ -44,13 +44,15 @@ def bCoefficients (m : Nat) (values : Array K) : Array K := subsetSums m (novelC
 def sepBytecode : K := K.ofLane 4
 
 /-- **Slot `s` of instruction `i`'s bytecode tuple** (`setup_polys`): `SEP_BYTECODE`, the pc `g^i`, a zero (the count
-is the prover's), then the stacked bytecode's slots `3 … 15` (`Program.tuples`: the instruction's entry at slots
-`3 … 10`, zeros after); zero past the program. -/
+is the prover's), then the stacked bytecode's slots `3 … 15` (`Program.tuples`' entry `i`, `encodeSlots` of instruction
+`i`: its entry at slots `3 … 10`, zeros after); zero past the program. -/
 def tupleSlot (program : KeccakVm.Program) (s i : Nat) : K :=
   if s = 0 then sepBytecode
   else if s = 1 then KeccakVm.gk i
   else if s = 2 then 0
-  else (program.tuples.getD i #[]).getD s 0
+  else match program.code[i]? with
+    | some ins => (KeccakVm.encodeSlots ins).getD s 0
+    | none => 0
 
 /-- **The setup's committed words** at a shape (`f_stack` of `setup_polys`, `Stack::filled`): the bytecode's sixteen
 tuple slots' `B` coefficients interleaved (word `slot + 16 k` the `k`-th coefficient of slot `slot`, over the shape's
