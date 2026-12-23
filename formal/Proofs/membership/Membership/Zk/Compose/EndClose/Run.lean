@@ -29,10 +29,10 @@ open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
-/-- **The run's challenges are good**: the decision is constant, or `α ∉ alphaBad`, `s ∉ K`, and the verifier's
-claims are `claimsAt` at the prover's `α` and `s` (some `t`, `r`) and the revealed values. -/
+/-- **The run's challenges are good**: the decision is constant, or `α ∉ alphaBad` and the verifier's claims are
+`claimsAt` at the prover's `α` and `s` (some `t`, `r`) and the revealed values. -/
 def ChallengesGood (x : Run) : Prop :=
-  IsConst x.g ∨ (x.m.alpha ∉ Membership.Completeness.alphaBad ∧ x.m.s ∉ Set.range (algebraMap K E) ∧
+  IsConst x.g ∨ (x.m.alpha ∉ Membership.Completeness.alphaBad ∧
     ∃ (t r : E) (cm : Commitments) (cl : Claims), x.r = some (cm, cl) ∧
       claimsAt logRows x.g.1.1.words x.m.alpha x.m.s t r (x.revealed.getD 0 0) (x.revealed.getD 1 0)
         (x.revealed.getD 2 0) (x.revealed.getD 3 0) (x.revealed.getD 4 0) = some cl)
@@ -41,7 +41,7 @@ def ChallengesGood (x : Run) : Prop :=
 of `hybT2` up to the verifier's claims (`preAWith wCommitLazy`) has good challenges (`ChallengesGood`) except with
 probability `runError Q`. Argued, not proved: each challenge is a fresh answer of the indifferentiability simulator
 (`α` after `W`'s fresh planted root, `s` after `T`'s, `t` after the fresh chain state `s` leaves), and lands in its
-degenerate set (`alphaBad`, `K`, the roots of `claimsAt`'s factors: `Completeness.card_alphaBadC_le`,
+degenerate set (`alphaBad`, the roots of `claimsAt`'s factors: `Completeness.card_alphaBadC_le`,
 `card_sBad_le`) rarely; the verifier's recomputation of `α` and `s` calls `π` at the prover's inputs, edges of the
 simulator, answered as before. -/
 def HonestChallenges : Prop :=
@@ -75,11 +75,10 @@ theorem mem_support_preA (wc : WCommit) (start : OracleComp ESpec GoodStart) {σ
 end W
 
 /-- **A run of the shape with good challenges is good**, given the evaluated `wiringCheck`. -/
-theorem runGoodS_of (hW : Membership.Completeness.wiringCheck = true) {x : Run} (hs : RunShape x)
-    (hc : ChallengesGood x) : RunGoodS x := by
-  rcases hc with hc | ⟨hα, hsK, t, r, cm, cl, hr, hcl⟩
-  · exact ⟨Or.inl hc, Or.inl hc⟩
-  refine ⟨?_, Or.inr hsK⟩
+theorem runGood_of (hW : Membership.Completeness.wiringCheck = true) {x : Run} (hs : RunShape x)
+    (hc : ChallengesGood x) : RunGood x := by
+  rcases hc with hc | ⟨hα, t, r, cm, cl, hr, hcl⟩
+  · exact Or.inl hc
   by_cases hconst : IsConst x.g
   · exact Or.inl hconst
   have hrel : Relation x.g.1.1 x.g.1.2.1 := by
@@ -104,28 +103,20 @@ theorem runGoodS_of (hW : Membership.Completeness.wiringCheck = true) {x : Run} 
     rw [hcols]
     exact hd
 
-/-- **`HonestRun` from the challenges' statement**, given the evaluated `wiringCheck`. -/
-theorem honestRun_of (hW : Membership.Completeness.wiringCheck = true) (h : HonestChallenges) : HonestRun := by
+/-- **`HonestRunGood` from the challenges' statement**, given the evaluated `wiringCheck`. -/
+theorem honestRunGood_of_challenges (hW : Membership.Completeness.wiringCheck = true) (h : HonestChallenges) :
+    HonestRunGood := by
   intro start Q hQ
   have _ : ZkLayout := wZkLayout
   refine le_trans ?_ (h start Q hQ)
   rw [pr_runRom, pr_runRom]
-  refine prEvent_mono_of_support _ _ _ fun z hz hn hg ↦ hn (runGoodS_of hW (mem_support_preA _ _ hz) hg)
-
-/-- **The last step from the challenges' statement**, given the evaluated `wiringCheck`. -/
-theorem endClose_of_challenges (hW : Membership.Completeness.wiringCheck = true) (h : HonestChallenges) :
-    EndClose :=
-  endClose_of_run (honestRun_of hW h)
-
-/-- info: 'Membership.Zk.Compose.honestRun_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms honestRun_of
+  refine prEvent_mono_of_support _ _ _ fun z hz hn hg ↦ hn (runGood_of hW (mem_support_preA _ _ hz) hg)
 
 /--
-info: 'Membership.Zk.Compose.endClose_of_challenges' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Membership.Zk.Compose.honestRunGood_of_challenges' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms endClose_of_challenges
+#print axioms honestRunGood_of_challenges
 
 end Membership.Zk.Compose
 

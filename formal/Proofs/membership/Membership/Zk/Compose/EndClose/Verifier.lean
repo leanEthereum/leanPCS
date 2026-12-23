@@ -246,8 +246,8 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
     ∃ t r : E, claimsAt logRows z.1.1.g.1.1.words z.1.1.m.alpha z.1.1.m.s t r (z.1.1.revealed.getD 0 0)
       (z.1.1.revealed.getD 1 0) (z.1.1.revealed.getD 2 0) (z.1.1.revealed.getD 3 0) (z.1.1.revealed.getD 4 0) =
         some cl := by
-  simp only [preAWith, midWith, embedE_alphaE_verifier, embedE_sampleWith, verifyL_hp, runR_bind, runR_pure,
-    mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
+  simp only [preAWith, midWith, embedE_alphaE_verifier, embedE_sampleWith, verifyL_hp, runR_bind,
+    runR_pure, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
   obtain ⟨zg, -, zi, -, zp, -, zm, ⟨zwm, -, zw, -, za, ha, ztm, htm, zc, hc, zs, hs, rfl⟩, zr, hrr, rfl⟩ := hz
   -- the oracles' states keep the forward calls
   obtain ⟨hEa, -, hXa⟩ := frozen _ _ _ za ha
@@ -289,17 +289,17 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
   rw [ea', es'] at hcl
   exact ⟨_, _, hcl⟩
 
-/-- **The honest run is accepted**: the decision is constant, or `α ∉ alphaBad`, `s ∉ K`, and the verifier returns
-claims. -/
+/-- **The honest run is accepted**: the decision is constant, or `α ∉ alphaBad` and the verifier returns claims. -/
 def Accepted (x : Run) : Prop :=
-  IsConst x.g ∨ (x.m.alpha ∉ Membership.Completeness.alphaBad ∧ x.m.s ∉ Set.range (algebraMap K E) ∧ x.r.isSome)
+  IsConst x.g ∨ (x.m.alpha ∉ Membership.Completeness.alphaBad ∧ x.r.isSome)
 
 /-- **The honest run of `hybT2` is accepted, but rarely not.** After a first phase in scope of at most `Q` calls, the
 run of `hybT2` up to the verifier's claims (`preAWith wCommitLazy`) is accepted (`Accepted`) except with probability
 `runError Q`. Argued, not proved: the verifier rejects the honest stream only at a degenerate `s` or `t` (the roots of
 `claimsAt`'s factors), and each challenge is a fresh answer of the indifferentiability simulator (`α` after `W`'s fresh
 planted root, `s` after `T`'s, `t` after the fresh chain state `s` leaves) that lands in its degenerate set (`alphaBad`,
-`K`, `Completeness.card_sBad_le`'s roots, `1 + s`) rarely. -/
+`Completeness.card_sBad_le`'s roots, `1 + s`) rarely; `Final.lean` proves it from `AlphaFresh` and
+`VerifierAccepts`, `s`'s part proved. -/
 def HonestAccepts : Prop :=
   ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
     Pr{let x ← runRom (simulateQ (lazyImpl plainBase) (preAWith wCommitLazy start))}[¬ Accepted x] ≤
@@ -311,38 +311,17 @@ theorem honestChallenges_of (h : HonestAccepts) : HonestChallenges := by
   refine le_trans ?_ (h start Q hQ)
   rw [pr_runRom, pr_runRom]
   refine prEvent_mono_of_support _ _ _ fun z hz hn ha ↦ hn ?_
-  rcases ha with hc | ⟨hα, hs, hr⟩
+  rcases ha with hc | ⟨hα, hr⟩
   · exact Or.inl hc
   · obtain ⟨⟨cm, cl⟩, hr'⟩ := Option.isSome_iff_exists.mp hr
     obtain ⟨t, r, hcl⟩ := verifier_agrees start hz hr'
-    exact Or.inr ⟨hα, hs, t, r, cm, cl, hr', hcl⟩
+    exact Or.inr ⟨hα, t, r, cm, cl, hr', hcl⟩
 
 end W
-
-/-- **The last step from `HonestAccepts`**, given the evaluated `wiringCheck`. -/
-theorem endClose_of_accepts (hW : Membership.Completeness.wiringCheck = true) (h : HonestAccepts) : EndClose :=
-  endClose_of_challenges hW (honestChallenges_of h)
-
-/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the first step with a first phase,
-the evaluated `wiringCheck` and `HonestAccepts`. -/
-theorem zeroKnowledge_both_of_accepts (hreal : RealClosePre) (hW : Membership.Completeness.wiringCheck = true)
-    (h : HonestAccepts) :
-    Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  zeroKnowledge_both_of_steps hreal (endClose_of_accepts hW h)
 
 /-- info: 'Membership.Zk.Compose.verifier_agrees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms verifier_agrees
-
-/-- info: 'Membership.Zk.Compose.endClose_of_accepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms endClose_of_accepts
-
-/--
-info: 'Membership.Zk.Compose.zeroKnowledge_both_of_accepts' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zeroKnowledge_both_of_accepts
 
 end Membership.Zk.Compose
 
