@@ -29,6 +29,7 @@ public import Pi1.Sound.Chain.Core
 public import Pi1.Sound.Chain.Words
 public import Pi1.Sound.Chain.Main
 public import Pi1.Sound.Chain.Bound
+public import Pi1.Sound.Chain.Sound
 
 /-!
 # Pi1

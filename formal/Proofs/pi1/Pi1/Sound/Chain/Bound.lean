@@ -120,15 +120,16 @@ theorem ncard_rootBad_le (H : RateEvals) (m : Spec.Bytes) :
 
 /-- **The transcript's bad rate answers.** -/
 theorem ncard_allBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
-    (hB : ∀ j s p mm, {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)}.ncard ≤ B j)
+    (hB : ∀ j < S.rounds.length, ∀ s p mm, p.length = j →
+      {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)}.ncard ≤ B j)
     (H : RateEvals) (m : Spec.Bytes) :
     {a | allBad S R H m a}.ncard ≤
       chainSum L B S.rounds.length + (2 * H.length + 1) * 2 ^ 832 + H.length * S.rounds.length * 2 ^ 768 := by
   have h1 : {a | chainBad S R H m a}.ncard ≤ chainSum L B S.rounds.length := by
     classical
-    have := card_chainBad_le S R hL (fun j s p mm ↦ by
+    have := card_chainBad_le S R hL (fun j hj s p mm hp ↦ by
       rw [← Set.ncard_coe_finset, Finset.coe_filter_univ]
-      exact hB j s p mm) H m
+      exact hB j hj s p mm hp) H m
     rwa [← Set.ncard_coe_finset, Finset.coe_filter_univ] at this
   have e1 := ncard_or_le (chainBad S R H m) fun a ↦ stateBad H m a ∨ rootBad S H m a ∨ keccakBad H m a
   have e2 := ncard_or_le (stateBad H m) fun a ↦ rootBad S H m a ∨ keccakBad H m a
@@ -161,7 +162,8 @@ open Classical in
 the start and won at the end, read with the extracted words, with probability at most `chainBound L B n Q`. -/
 theorem Pr_lostWon_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostAtMost Rpm.permutationCallCost Q)
     {L B : ℕ → ℕ} (hL : ListBound S L)
-    (hB : ∀ j s p mm, {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)}.ncard ≤ B j) :
+    (hB : ∀ j < S.rounds.length, ∀ s p mm, p.length = j →
+      {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)}.ncard ≤ B j) :
     Rpm.Pr (Rpm.run (Security.Frame.recorded G)) (fun p ↦ LostWonIn S R (LeanPcs.commitQueries p.2)) ≤
       chainBound L B S.rounds.length Q := by
   have himp : ∀ p : α × Rpm.Log, LostWonIn S R (LeanPcs.commitQueries p.2) →

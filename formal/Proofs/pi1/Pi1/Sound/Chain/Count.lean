@@ -55,8 +55,9 @@ theorem forall₂_choiceList {L : ℕ → ℕ} (hL : ListBound S L) (H : RateEva
 open Classical in
 /-- **Round `j`'s bad answers.** -/
 theorem card_badAt_le {L B : ℕ → ℕ} (hL : ListBound S L)
-    (hB : ∀ j s p mm, (Finset.univ.filter fun a : RateAns ↦ ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)).card ≤ B j)
-    (j : ℕ) (H : RateEvals) (m : Bytes) :
+    (hB : ∀ j < S.rounds.length, ∀ s p mm, p.length = j →
+      (Finset.univ.filter fun a : RateAns ↦ ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)).card ≤ B j)
+    {j : ℕ} (hj : j < S.rounds.length) (H : RateEvals) (m : Bytes) :
     (Finset.univ.filter (BadAt S R j H m)).card ≤ ((List.range (j + 1)).map L).prod * B j := by
   rcases hw : walk H j m.dropLast with _ | ⟨lab, prev⟩
   · rw [Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun a _ ⟨_, lab', prev', hw', _⟩ ↦ by
@@ -73,7 +74,9 @@ theorem card_badAt_le {L B : ℕ → ℕ} (hL : ListBound S L)
     rfl
   refine (Finset.card_le_card fun a ha ↦ ?_).trans (hlen ▸ card_forall₂_le _ _ (forall₂_choiceList S hL H _)
     (fun ws a ↦ ¬ R.pre s (S.opened ws prev) (S.openedAt ws j m.dropLast) ∧
-      R.post s (S.opened ws prev) (S.openedAt ws j m.dropLast) (S.chals j a)) fun ws ↦ by convert hB j s (S.opened ws prev) (S.openedAt ws j m.dropLast))
+      R.post s (S.opened ws prev) (S.openedAt ws j m.dropLast) (S.chals j a)) fun ws ↦ by
+      convert hB j hj s (S.opened ws prev) (S.openedAt ws j m.dropLast) (by
+        simp [ChainSpec.opened, length_walk hw]))
   obtain ⟨_, lab', prev', hw', s', hs', ws, hws, hpre, hpost⟩ := (Finset.mem_filter.mp ha).2
   rw [hw] at hw'
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hw')
@@ -84,7 +87,8 @@ theorem card_badAt_le {L B : ℕ → ℕ} (hL : ListBound S L)
 open Classical in
 /-- **The chain's bad answers.** -/
 theorem card_chainBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
-    (hB : ∀ j s p mm, (Finset.univ.filter fun a : RateAns ↦ ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)).card ≤ B j)
+    (hB : ∀ j < S.rounds.length, ∀ s p mm, p.length = j →
+      (Finset.univ.filter fun a : RateAns ↦ ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)).card ≤ B j)
     (H : RateEvals) (m : Bytes) :
     (Finset.univ.filter (chainBad S R H m)).card ≤ chainSum L B S.rounds.length := by
   calc _ ≤ ((Finset.range S.rounds.length).biUnion fun j ↦ Finset.univ.filter (BadAt S R j H m)).card :=
@@ -92,14 +96,15 @@ theorem card_chainBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
           obtain ⟨j, hj, hb⟩ := (Finset.mem_filter.mp ha).2
           exact Finset.mem_biUnion.mpr ⟨j, Finset.mem_range.mpr hj, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hb⟩⟩
     _ ≤ ∑ j ∈ Finset.range S.rounds.length, (Finset.univ.filter (BadAt S R j H m)).card := Finset.card_biUnion_le
-    _ ≤ _ := Finset.sum_le_sum fun j _ ↦ card_badAt_le S R hL hB j H m
+    _ ≤ _ := Finset.sum_le_sum fun j hj ↦ card_badAt_le S R hL hB (Finset.mem_range.mp hj) H m
 
 open Classical in
 /-- **The chain's bad answers are fresh**: a recorded game of at most `Q` calls gives a message its first rate
 answer in the chain's bad set with probability at most `Q · chainSum L B n / 2^1088 + Q² / 2^508`. -/
 theorem Pr_chainBad_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostAtMost Rpm.permutationCallCost Q)
     {L B : ℕ → ℕ} (hL : ListBound S L)
-    (hB : ∀ j s p mm, (Finset.univ.filter fun a : RateAns ↦ ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)).card ≤ B j) :
+    (hB : ∀ j < S.rounds.length, ∀ s p mm, p.length = j →
+      (Finset.univ.filter fun a : RateAns ↦ ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)).card ≤ B j) :
     Rpm.Pr (Rpm.run (Security.Frame.recorded G)) (fun p ↦ FreshRateBad (chainBad S R) (commitQueries p.2)) ≤
       (Q : ℚ) * (chainSum L B S.rounds.length : ℕ) / 2 ^ 1088 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
   freshRate_le G hG _ fun H m _ ↦ by
