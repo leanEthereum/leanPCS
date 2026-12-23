@@ -141,8 +141,9 @@ ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator` (`Security.Membership`, 
 `WellFormed`: a 32-byte key with no `piop_key`, as the deployed contract requires; the one-proof first step is the
 pre-proof one with no call before the choice, `realClose_of_pre`): the simulator
 (`simulator`, `End/Ideal.lean`) answers every call of `π`, `π⁻¹` in leanPCS's two-oracle random-oracle model and makes
-a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's simulator's tables, `X, C, S`
-uniform, the openings at the verifier's points and values). The chain, its errors summing to at most `zkBound`
+a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's simulator's tables, the revealed
+values of columns with no cell and fresh padding words, `blankColumns`, the openings at the verifier's points and
+values). The chain, its errors summing to at most `zkBound`
 (`zkPreBound`):
 
 | Step | From | To | Status |
@@ -151,11 +152,20 @@ uniform, the openings at the verifier's points and values). The chain, its error
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
-| `EndClose` | `hybT2` | the ideal world | stated: the claimed values the verifier's (`Completeness.Claims`), `T`'s data degenerate rarely, `X, C, S` uniform by the padding rows (`revealed_uniform`), `s ∉ K` |
+| `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` and `HonestAccepts` (`endClose_of_accepts`, `Compose/EndClose/`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
 | `envCost_holds` | | | proved: the environments make at most `2^84` calls besides the distinguisher's, for statements of at most `2^80` bytes (`End/Cost.lean`) |
 
 The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
+
+**`HonestAccepts`** (`Compose/EndClose/Verifier.lean`, stated, not proved) is what is left of `EndClose` besides the
+evaluated `wiringCheck` (which `completeness_holds` also takes): after a first phase in scope, the honest run of
+`hybT2` up to the verifier's claims has `α ∉ alphaBad`, `s ∉ K` and the verifier accepting, except with probability
+`runError Q`. Its proof needs each challenge (`α`, `s`, the verifier's `t`) to be a fresh answer of the
+indifferentiability simulator after a fresh planted root, landing in its degenerate set rarely (as
+`PcsUse.Zk.Step.FreshRoot`, `FreshOod`, `RefuseBound` do for the out-of-domain point).
+`zeroKnowledge_both_of_accepts : RealClosePre → wiringCheck = true → HonestAccepts → ZeroKnowledge simulator ∧
+ZeroKnowledgePre simulator`.
 
 The steps after the first are stated after any first phase (`envWWith`, `GoodStart`: in scope, or a constant
 decision), so the pre-proof statement uses them unchanged. The ideal worlds are the simulator's games

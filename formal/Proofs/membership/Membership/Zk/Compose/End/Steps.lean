@@ -19,7 +19,7 @@ hybrids of `Games.lean`:
 | `layout_close` (`W`) | `hybW1` | `hybW2` | `layoutError (Q + envCalls)` |
 | `boundaryEq` | `hybW2` | `hybT1` | `0` |
 | `layout_close` (`T`) | `hybT1` | `hybT2` | `layoutError (Q + envCalls)` |
-| `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` |
+| `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` (`Compose/EndClose/`) |
 
 * **`layout_close`** is proved: leanPCS's three one-opening steps for every environment (`rom_close_lazy`,
   `lazy_close_fake`, `refuse_close`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
@@ -32,7 +32,7 @@ hybrids of `Games.lean`:
   gives no proof) and **`EndClose`** (the values the openings claim, the revealed values by the padding rows, `T`'s
   data) are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them. The steps after the
   first are stated after any first phase in scope (`GoodStart`: a well-formed statement and a witness in the
-  relation, or a constant decision), so that the pre-proof and multi-proof statements reuse them.
+  relation, or a decision that is a constant bit), so that the pre-proof and multi-proof statements reuse them.
 * **`zeroKnowledge_of_steps`**: `Security.Membership.ZeroKnowledge simulator`, the errors summing to at most
   `Security.Membership.zkBound Q` (`errors_le`).
 -/
@@ -147,7 +147,7 @@ def Budget (distinguisher : Security.Membership.Distinguisher) (Q : Nat) : Prop 
   ∀ proof, (distinguisher proof).QueryCostAtMost Rpm.permutationCallCost Q
 
 /-- **A first phase in scope**: its pair is in the relation and its statement well-formed, or its decision ignores
-the proof and is constant. -/
+the proof and is a constant bit. -/
 def Start.Good (s : Start) : Prop :=
   (Relation s.1 s.2.1 ∧ Security.Membership.WellFormed s.1) ∨ ∃ b : Bool, ∀ proof, s.2.2 proof = pure b
 
