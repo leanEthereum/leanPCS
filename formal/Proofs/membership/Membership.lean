@@ -10,7 +10,7 @@ public import Membership.Soundness.Deployed
 public import Membership.Soundness.Bytes
 public import Membership.Contract.Main
 public import Membership.Zk.All
-public import Membership.Completeness.Accept
+public import Membership.Completeness.Experiment
 public import Membership.Completeness.Iface
 public import Membership.Completeness.Cells
 
