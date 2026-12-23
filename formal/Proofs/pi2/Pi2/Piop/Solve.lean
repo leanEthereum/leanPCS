@@ -1,6 +1,8 @@
 module
 
 public import Pi2.Piop.Sumcheck
+-- `StateT.failure` is not exposed: its unfolding gives `failure_bind`.
+import all Init.Control.State
 
 /-!
 # π2's sumcheck fold: `σ(t)` solved from the last round
@@ -45,11 +47,13 @@ theorem failure_bind {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type
   simp only [StateT.bind]
   show (failure : OptionT m (α × Chan)) >>= _ = (failure : OptionT m (β × Chan))
   apply OptionT.ext
-  simp [OptionT.run_bind, OptionT.run_failure]
+  simp [OptionT.run_failure]
 
-theorem liftOpt_bind {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (o : Option α)
-    (f : α → ChanM m β) : liftOpt o >>= f = liftOpt (o.bind fun a ↦ some a) >>= f := by
-  cases o <;> rfl
+theorem liftOpt_bind_pure {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (o : Option α)
+    (g : α → β) : (liftOpt o >>= fun a ↦ (pure (g a) : ChanM m β)) = liftOpt (o.map g) := by
+  cases o
+  · exact failure_bind _
+  · exact pure_bind _ _
 
 /-! ## The claim on `Q`, pure -/
 
@@ -92,9 +96,10 @@ theorem quotientClaim_eq {m : Type → Type} [Monad m] [LawfulMonad m] (w : Arra
     (quotientClaim w alpha t sigmaT den cDen num1 : ChanM m Claim) =
       liftOpt (quotientClaimPure w alpha t sigmaT den cDen num1) := by
   unfold quotientClaim quotientClaimPure requireNonzero
+  dsimp only
   split
   · rw [failure_bind]; rfl
-  · simp only [pure_bind]; rfl
+  · rw [pure_bind]; rfl
 
 /-- The claim on `Q` requires its denominators nonzero: `w_m`, `B`, `C_d`. -/
 theorem quotientClaimPure_ne_zero {w : Array E} {alpha t sigmaT den cDen : E} {num1 : E → E → E → E → E}
@@ -106,11 +111,6 @@ theorem quotientClaimPure_ne_zero {w : Array E} {alpha t sigmaT den cDen : E} {n
   · cases h
   · rename_i hall
     refine ⟨fun h0 ↦ hall ?_, fun h0 ↦ hall ?_, fun h0 ↦ hall ?_⟩ <;> simp [h0]
-
-/-- The claim on `Q` depends on `σ(t)` and the numerator only through their values. -/
-theorem quotientClaimPure_some {w : Array E} {alpha t sigmaT den cDen : E} {num1 : E → E → E → E → E} {c : Claim}
-    (h : quotientClaimPure w alpha t sigmaT den cDen num1 = some c) :
-    ∃ hne : True, quotientClaimPure w alpha t sigmaT den cDen num1 = some c := ⟨trivial, h⟩
 
 /-! ## The tail of `reduce_sumcheck` -/
 
@@ -208,14 +208,12 @@ theorem reduceSumcheckWith_eq (spec : VerifierSpec) (head : Head) :
   unfold reduceSumcheckWith
   refine congrArg (sumcheckRounds π (2 * spec.logRow) >>= ·) (funext fun ⟨theta, pointX, last⟩ ↦ ?_)
   refine congrArg (nextScalar >>= ·) (funext fun g1 ↦ congrArg (nextScalar >>= ·) (funext fun g2 ↦ ?_))
-  simp only
   unfold sumcheckTail sumcheckFinish Tail.solved Tail.solve Tail.e12 Tail.p0 Tail.of requireNonzero
+  dsimp only
   split
-  · rw [failure_bind]; rfl
-  · simp only [pure_bind, quotientClaim_eq]
-    rename_i h
-    simp only [h, ite_false]
-    cases quotientClaimPure _ _ _ _ _ _ _ <;> rfl
+  · rw [failure_bind]
+    rfl
+  · rw [pure_bind, quotientClaim_eq, ← liftOpt_bind_pure]
 
 end Reduce
 
@@ -227,15 +225,15 @@ theorem solved_eq_iff {F : Type} [Field F] [CharP F 2] (e t cD B p Y A last sigm
     (hs : e * t * cD * B * p ≠ 0) :
     t + (last + e * Y * A) * (e * t * cD * B * p)⁻¹ = sigma ↔ last = e * (t * cD * B * (sigma + t) * p + Y * A) := by
   have h2 : (2 : F) = 0 := CharTwo.two_eq_zero
+  have key : (last + e * Y * A) * (e * t * cD * B * p)⁻¹ = sigma + t ↔
+      last + e * Y * A = (sigma + t) * (e * t * cD * B * p) := mul_inv_eq_iff_eq_mul₀ hs
   constructor
   · intro h
-    rw [← h]
-    field_simp
-    linear_combination (-(t * cD * B * e * p) - last - e * Y * A) * h2
+    have h' := key.mp (by linear_combination h - t * h2)
+    linear_combination h' - (e * Y * A) * h2
   · intro h
-    rw [h]
-    field_simp
-    linear_combination (sigma * (e * t * cD * B * p) + t * (e * t * cD * B * p)) * h2
+    have h' := key.mpr (by linear_combination h + (e * Y * A) * h2)
+    linear_combination h' + t * h2
 
 /-- `w_m ≠ 0` forces `t ≠ 0`: `w_m(0) = S^m(0) = 0`. -/
 theorem t_ne_zero_of_digits {t : E} {mm : ℕ} (h : at! (digits t mm) ((digits t mm).size - 1) ≠ 0) : t ≠ 0 := by
@@ -273,6 +271,7 @@ theorem sumcheckTail_eq_some_iff (spec : VerifierSpec) (head : Head) (theta : E)
   have hsolve : tl.solve head.t = tl.e12 * head.t * tl.at_.cDen * tl.den * tl.p0 := rfl
   unfold sumcheckTail sumcheckTailRead
   rw [← htl]
+  dsimp only
   constructor
   · rintro ⟨h, rfl⟩
     split at h
@@ -283,7 +282,7 @@ theorem sumcheckTail_eq_some_iff (spec : VerifierSpec) (head : Head) (theta : E)
       have hs' : tl.e12 * head.t * tl.at_.cDen * tl.den * tl.p0 ≠ 0 := hsolve ▸ hs
       have hcheck : tl.check head.t last (tl.solved head.t last) :=
         (solved_eq_iff tl.e12 head.t tl.at_.cDen tl.den tl.p0 tl.yCoefficient tl.num last _ hs').mp rfl
-      refine ⟨by rw [if_pos hcheck]; exact h, fun h0 ↦ hs' (by rw [h0, mul_zero]), fun h0 ↦ hs' (by simp [h0])⟩
+      refine ⟨by rw [ite_eq_left hcheck]; exact h, fun h0 ↦ hs' (by rw [h0, mul_zero]), fun h0 ↦ hs' (by simp [h0])⟩
   · rintro ⟨h, hp, he⟩
     split at h
     · rename_i hcheck
@@ -292,7 +291,7 @@ theorem sumcheckTail_eq_some_iff (spec : VerifierSpec) (head : Head) (theta : E)
         simp [he, ht, hd, hc, hp]
       have hsol : tl.solved head.t last = sigma :=
         (solved_eq_iff tl.e12 head.t tl.at_.cDen tl.den tl.p0 tl.yCoefficient tl.num last sigma hs').mpr hcheck
-      rw [if_neg (hsolve ▸ hs'), hsol]
+      rw [ite_eq_right (hsolve ▸ hs'), hsol]
       exact ⟨h, sumcheckFinish_setup h⟩
     · cases h
 
@@ -304,7 +303,7 @@ theorem num1_eq {F : Type} [Field F] [CharP F 2] (z cH cNum den cDen t alpha sig
     z * cH * cNum * den + (t * cDen * den * (sigma + t) * v0 + t * cDen * z * (alpha + t) * A) =
       z * cH * cNum * den + t * cDen * (den * (v0 * (alpha + sigma) + v0 * (alpha + t)) + z * A * (alpha + t)) := by
   have h2 : (2 : F) = 0 := CharTwo.two_eq_zero
-  linear_combination (t * cDen * den * v0 * alpha) * h2
+  linear_combination (-(t * cDen * den * v0 * alpha)) * h2
 
 end Pi2.Piop
 
