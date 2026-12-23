@@ -4,6 +4,7 @@ public import PcsUse
 public import Security.Membership
 public import Security.Contracts
 public import Membership.F1.Cantor
+public import Membership.Claims.Accepts
 
 /-!
 # Membership

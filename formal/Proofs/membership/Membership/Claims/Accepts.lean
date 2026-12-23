@@ -103,15 +103,21 @@ theorem nonDeg_of {α s t nU nV : E} (h : (dens α s t nU nV).foldl (· * ·) 1 
   have hmem : ∀ e ∈ dens α s t nU nV, e ≠ 0 := fun e he h0 => h1 (List.prod_eq_zero (h0 ▸ he))
   rw [wk_eq s (by norm_num)] at hz
   refine ⟨fun k hk => ?_, ?_, ?_, fun k hk => ?_, ?_, hs, hz⟩
-  · have := hmem (1 + wk s k) (by simp [dens]; exact Or.inl (Or.inl ⟨k, hk, rfl⟩))
+  · have := hmem (1 + wk s k) (by
+      unfold dens; dsimp only
+      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩))))
     rwa [wk_eq s (by omega)] at this
   · have := hmem (1 + wk s 23 * s) (by simp [dens])
     rwa [wk_eq s (by norm_num)] at this
   · have := hmem (wk s 23 * s + (α + s) * (α + nU) * ((α + s + gammaE) * (α + nV))) (by simp [dens])
     rwa [wk_eq s (by norm_num)] at this
   · refine hmem _ ?_
-    simp only [dens, List.mem_append, List.mem_map, List.mem_cons]
-    exact Or.inl (Or.inr ⟨_, List.getD_mem (by rw [pinPoints_length]; exact hk), rfl⟩)
+    have hm : pinPoints.getD k 0 ∈ pinPoints := by
+      rw [List.getD_eq_getElem _ _ (by rw [pinPoints_length]; exact hk)]
+      exact List.getElem_mem _
+    unfold dens; dsimp only
+    exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, hm, rfl⟩))
   · exact hmem _ (by simp [dens])
 
 /-! ## The points as data points with coordinates inserted -/
@@ -133,7 +139,7 @@ theorem take_ofFn_insert {α : Type*} (L : List α) (x : α) {i : ℕ} (hi : i �
 
 theorem drop_ofFn_insert {α : Type*} (L : List α) (x : α) {i : ℕ} (hi : i ≤ L.length) :
     (L.take i ++ x :: L.drop i).drop i = x :: L.drop i := by
-  rw [List.drop_append_of_le_length (by simp; omega), List.drop_eq_nil_of_le (by simp; omega), List.nil_append]
+  rw [List.drop_append_of_le_length (by simp; omega), List.drop_eq_nil_of_le (by simp), List.nil_append]
 
 /-- The witness claim's data point: `(c₀, p₁ … p₂₂, t)`. -/
 def witnessData (s t : E) : Fin 24 → E :=
@@ -147,7 +153,9 @@ theorem witnessPoint_eq (s t : E) :
       List.ofFn (witnessData s t) := by
     rw [witnessData, ofFn_snoc', List.ofFn_succ, coords_eq, List.ofFn_succ (f := coordFn s)]
     simp
-  rw [hL, ofFn_insertNth, ofFn_insertNth, take_ofFn_insert _ _ (by simp), drop_ofFn_insert _ _ (by simp)]
+  rw [hL, ofFn_insertNth, ofFn_insertNth]
+  simp only [show ((19 : Fin 26) : ℕ) = 19 from rfl, show ((19 : Fin 25) : ℕ) = 19 from rfl]
+  rw [take_ofFn_insert _ _ (by simp), drop_ofFn_insert _ _ (by simp)]
   unfold embedPoint inLane laneFold
   simp
 
@@ -160,8 +168,10 @@ theorem copyPoint_eq (s e0 e1 z k : E) :
     ((List.range 23).map fun k ↦ wk s k * (1 + wk s k)⁻¹).take 20 ++ [e0, e1, 0] ++
         ((List.range 23).map fun k ↦ wk s k * (1 + wk s k)⁻¹).drop 20 ++ [z, k] =
       List.ofFn (copyFn s e0 e1 z k) := by
-  rw [coords_eq, copyFn, ofFn_snoc', ofFn_snoc', ofFn_insertNth, ofFn_insertNth, ofFn_insertNth,
-    take_ofFn_insert _ _ (by simp), drop_ofFn_insert _ _ (by simp), take_ofFn_insert _ _ (by simp),
+  rw [coords_eq, copyFn, ofFn_snoc', ofFn_snoc', ofFn_insertNth, ofFn_insertNth, ofFn_insertNth]
+  simp only [show ((20 : Fin 26) : ℕ) = 20 from rfl, show ((20 : Fin 25) : ℕ) = 20 from rfl,
+    show ((20 : Fin 24) : ℕ) = 20 from rfl]
+  rw [take_ofFn_insert _ _ (by simp), drop_ofFn_insert _ _ (by simp), take_ofFn_insert _ _ (by simp),
     drop_ofFn_insert _ _ (by simp)]
   simp
 
@@ -209,9 +219,9 @@ theorem y3_not_mem_range : y3 ∉ Set.range (algebraMap K E) := by
     show ey.c1 + (1 : E).c1 = 1
     show (1 : K) + 0 = 1
     exact add_zero 1
-  simp only at h
-  rw [h0, h1] at h
-  exact zero_ne_one h
+  have h' : (algebraMap K E a).c1 = y3.c1 := h
+  rw [h0, h1] at h'
+  exact zero_ne_one h'
 
 /-! ## The algebra of the claims -/
 
@@ -333,9 +343,10 @@ theorem wRead_trueVals (c0 : E) :
   have two : (2 : E) = 0 := CharTwo.two_eq_zero
   unfold Membership.F1.wRead
   rw [Fin.sum_univ_four]
-  simp only [Membership.F1.rankOne, Membership.F1.partials, Membership.F1.trueVals, u_eval, v_eval, u_eval_one,
-    v_eval_one, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val_three,
+  simp only [Membership.F1.rankOne, Membership.F1.partials, Membership.F1.trueVals,
+    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.cons_val_three,
     Matrix.head_cons, Matrix.tail_cons]
+  rw [u_eval_one, v_eval_one, u_eval, v_eval]
   set Au := half W s false false
   set Bu := half W s true false
   set Av := half W s false true
@@ -405,8 +416,8 @@ theorem accepts_of_claims
   split_ifs at h with hdeg
   obtain rfl := (Option.some.inj h).symm
   have ND := nonDeg_of hdeg
-  have hΠ := normProd_ne_zero ND.one_add
-  have hΠ' := normProd'_ne_zero ND.one_add
+  have hN0 := normProd_ne_zero ND.one_add
+  have hN1 := normProd'_ne_zero ND.one_add
   have hc : ∀ c : (Fin 23 → Bool) → E, mle c (coordFn s) = (tablePoly c).eval s / normProd s := fun c =>
     mle_eq_tablePoly_eval c s (fun k => ND.one_add k k.isLt)
   refine ⟨⟨ND.conic, ?_⟩, ?_, ?_⟩
@@ -416,14 +427,18 @@ theorem accepts_of_claims
     have hv : (claimsBody stmt.words α s t r x c sum nU nV).witness.value =
         (normProd' s)⁻¹ * (1 + t + s)⁻¹ * ((1 + t * t) * x + t * t * c + (t + t * t) * sum) := by
       rw [← nRest_eq]; rfl
-    rw [hv, div_eq_iff hΠ'] at h1
+    rw [hv, div_eq_iff hN1] at h1
     apply mul_left_cancel₀ ND.conic
     rw [wRead_trueVals, Membership.F1.wRead_conic t s ND.conic]
     unfold Membership.F1.conicC0
-    rw [h1]
+    have hK : ∀ K0 : E, (1 + t + s) * ((normProd' s)⁻¹ * (1 + t + s)⁻¹ * K0 * normProd' s) = K0 := by
+      intro K0
+      have e1 := mul_inv_cancel₀ hN1
+      have e2 := mul_inv_cancel₀ ND.conic
+      linear_combination (K0 * normProd' s * (normProd' s)⁻¹) * e2 + K0 * e1
+    rw [h1, hK]
     simp only [Membership.F1.expand, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
       Matrix.cons_val_three, Matrix.head_cons, Matrix.tail_cons]
-    field_simp
     ring
   · -- the wiring claim
     have h2 := (holds_iff_mle iw _ _ (wiringPoint_eq s r)).mp hI
@@ -441,7 +456,7 @@ theorem accepts_of_claims
       show (Polynomial.map (algebraMap K E) (tablePoly svTab)).eval s = _
       rw [map_tablePoly]; rfl
     rw [hsu, hsv]
-    apply mul_left_cancel₀ (inv_ne_zero hΠ)
+    apply mul_left_cancel₀ (inv_ne_zero hN0)
     linear_combination h2
   · -- the copy claim
     have h3 := (holds_iff_mle T _ _ (copyPoint_eq s limbCoordinates.1.1 limbCoordinates.1.2
@@ -472,7 +487,7 @@ theorem accepts_of_claims
     have key : z * s * ((tablePoly (tCol T false false)).eval s + z * s * (tablePoly (tCol T true false)).eval s) +
         dd * ((tablePoly (tCol T false true)).eval s + z * s * (tablePoly (tCol T true true)).eval s) = s * R := by
       have hf : (z * s + dd)⁻¹ * (1 + z * s)⁻¹ * limbCoordinates.2 * (normProd s)⁻¹ ≠ 0 :=
-        mul_ne_zero (mul_ne_zero (mul_ne_zero (inv_ne_zero hcp) (inv_ne_zero hz)) hε) (inv_ne_zero hΠ)
+        mul_ne_zero (mul_ne_zero (mul_ne_zero (inv_ne_zero hcp) (inv_ne_zero hz)) hε) (inv_ne_zero hN0)
       apply mul_left_cancel₀ hf
       linear_combination h3
     unfold Membership.F1.copyCheck
