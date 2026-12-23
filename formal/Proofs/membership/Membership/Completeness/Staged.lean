@@ -57,17 +57,20 @@ def drawsT (index : Index) : m (Array (Array K)) := do
     tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
   return tMasks
 
+/-- **A value, or the stop `e`.** -/
+def someOr {α ε' : Type} (x : m (Option α)) (e : ε') : ExceptT ε' m α := do
+  let some a ← (x : m _) | throw e
+  pure a
+
 /-- **A commitment, or a stop.** -/
 def commitS (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (f : Fail) :
-    ExceptT ε m (LeanPcs.Prover.Committed shape) := do
-  let some c ← (LeanPcs.Prover.commit π shape words : m _) | throw (err f)
-  pure c
+    ExceptT ε m (LeanPcs.Prover.Committed shape) :=
+  someOr (LeanPcs.Prover.commit π shape words) (err f)
 
 /-- **An opening, or a stop.** -/
 def proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (point : Vector E shape.n) (f : Fail) :
-    ExceptT ε m Bytes := do
-  let some o ← (LeanPcs.Prover.prove π c point : m _) | throw (err f)
-  pure o
+    ExceptT ε m Bytes :=
+  someOr (LeanPcs.Prover.prove π c point) (err f)
 
 /-- The columns of the padded cells' coefficients. -/
 abbrev coeffsOf (index : Index) (cells : Array K) (padding : List K) : Array K × Array K :=
@@ -156,7 +159,7 @@ theorem commitS_bind (π : KeccakState → m KeccakState) (err : Fail → ε) (s
     commitS π err shape w f >>= k = (do
       let some c ← (LeanPcs.Prover.commit π shape w : m _) | throw (err f)
       k c) := by
-  unfold commitS
+  unfold commitS someOr
   rw [bind_assoc]
   refine bind_congr fun o ↦ ?_
   rcases o with _ | c
@@ -169,7 +172,7 @@ theorem proveS_bind (π : KeccakState → m KeccakState) (err : Fail → ε) {sh
     proveS π err c z f >>= k = (do
       let some o ← (LeanPcs.Prover.prove π c z : m _) | throw (err f)
       k o) := by
-  unfold proveS
+  unfold proveS someOr
   rw [bind_assoc]
   refine bind_congr fun o ↦ ?_
   rcases o with _ | a
@@ -188,7 +191,7 @@ theorem res_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fa
       LeanPcs.Prover.commit π shape w >>= fun o ↦ match o with
         | some c => Except.toOption <$> (k c).run
         | none => pure none := by
-  unfold commitS
+  unfold commitS someOr
   rw [bind_assoc, run_lift_bind, map_bind]
   refine bind_congr fun o ↦ ?_
   rcases o with _ | c
@@ -201,7 +204,7 @@ theorem res_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) 
       LeanPcs.Prover.prove π c z >>= fun o ↦ match o with
         | some a => Except.toOption <$> (k a).run
         | none => pure none := by
-  unfold proveS
+  unfold proveS someOr
   rw [bind_assoc, run_lift_bind, map_bind]
   refine bind_congr fun o ↦ ?_
   rcases o with _ | a
@@ -333,7 +336,7 @@ variable (err : Fail → ε)
 
 theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : Fail) :
     AlwaysE (commitS Rpm.queryPermutation err shape w f) fun e ↦ e = err f := by
-  unfold commitS
+  unfold commitS someOr
   refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_
   rcases o with _ | c
   · exact alwaysE_throw rfl
@@ -341,7 +344,7 @@ theorem alwaysE_commitS (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f 
 
 theorem alwaysE_proveS {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n)
     (f : Fail) : AlwaysE (proveS Rpm.queryPermutation err c z f) fun e ↦ e = err f := by
-  unfold proveS
+  unfold proveS someOr
   refine alwaysE_bind (alwaysE_lift _ _) fun o ↦ ?_
   rcases o with _ | a
   · exact alwaysE_throw rfl
