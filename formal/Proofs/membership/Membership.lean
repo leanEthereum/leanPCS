@@ -4,8 +4,9 @@ public import PcsUse
 public import Security.Membership
 public import Security.Contracts
 public import Membership.F1.Cantor
-public import Membership.F0.Basis
+public import Membership.F0.Deployed
 public import Membership.Soundness.End
+public import Membership.Soundness.Bytes
 
 /-!
 # Membership
