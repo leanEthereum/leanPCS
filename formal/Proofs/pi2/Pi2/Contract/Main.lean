@@ -54,6 +54,33 @@ structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : Reduced
       LeanPcs.digestBytes (referenceInstance fold).setup.root ++ elementBytes (referenceInstance fold).setup.oodValue
   calls : (referenceInstance fold).pi1Calls = []
 
+/-- **The facts, as one evaluation**: the replay's run and every fact of `Facts` but the nodes' list. -/
+def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat × Nat × Nat) : Bool :=
+  match verifyR (Index.of L) spec with
+  | none => false
+  | some (R, rsF) =>
+    checkNodes L fold.graph.kernels && decide (spec.fold = .values) && spec.reads.all (· == .hash) &&
+      decide (1 ≤ spec.logRow) && decide (fold.graph.inputLen = base + rsF.cursor) &&
+      decide (fold.graph.keyLen = 32) && decide (fold.graph.msgLen = 32) && decide (fold.graph.seedLen = base) &&
+      decide (fold.graph.zero = []) && decide (fold.graph.nonzero = rsF.nonzero) && rsF.nonzero.all (isWord L) &&
+      decide (fold.graph.given = (base, 3)) && decide (R.head.hashes = [0, 40, 80]) &&
+      decide (fold.graph.claims = claimsOfR R setup) &&
+      decide (wordBytes (setup.1 % wordModulus) ++
+        wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
+          LeanPcs.digestBytes (referenceInstance fold).setup.root ++
+            elementBytes (referenceInstance fold).setup.oodValue) &&
+      decide ((referenceInstance fold).pi1Calls = [])
+
+theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setup : Nat × Nat × Nat}
+    (hL : fold.graph.nodes.toList = L) (h : factsCheck fold L spec setup = true) :
+    ∃ R rsF, Facts fold L spec R rsF setup := by
+  unfold factsCheck at h
+  rcases hv : verifyR (Index.of L) spec with _ | ⟨R, rsF⟩ <;> rw [hv] at h
+  · cases h
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hn, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
+  exact ⟨R, rsF, Replayable.of_check hL hn, hv, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
+
 /-- **The deployment's facts the kernel does not evaluate**: the instance's verifier view (`VerifierSpec.of` of the
 circuit, by `GF(2^64)` arithmetic) is `spec`, and the graph's seed prefix is the transcript's name and the instance's
 IV (Keccak-256 of the circuit's encoding). Evaluated by `lake exe pi2-contract-check`. -/
