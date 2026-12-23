@@ -16,9 +16,11 @@ renumbered. **`combineEq`** (the bridge `CombineEq`): the claim's value is `Σ_i
 terms at their points, additive in the coefficients, is `Σ_i ρ^i` of the relations' terms read at their merged points.
 
 * `mergeTermE_phi`: merging a term adds it to every additive reading (`phi`);
-* `value_foldl`: the value;
-* the points: an array without repetitions, extended by pushes (`combinePoints`); a term's point found at its index;
-* `longest_idem`: the longest point extending a point is its own longest, so it is kept.
+* `outer_value`: the value;
+* the points: an array without repetitions (`combinePoints_nodup`), extended by pushes (`Pre`), a term's point found
+  at its index (`ix`); `outer_phi`: every additive reading of the fold's terms at the points' indices;
+* `longestIdx_idem`: the longest point extending a point is its own longest, so it is kept (`renum_get`);
+* `combineEq`: the bridge.
 -/
 
 namespace Pi1.Ids
@@ -289,6 +291,161 @@ theorem combinePoints_eq (ρ : E) (ms : List (Relation E)) :
 theorem combinePoints_nodup (ms : List (Relation E)) : (combinePoints ms).toList.Nodup := by
   rw [combinePoints_eq 0]
   exact (outer_pre 0 ms _).2 List.nodup_nil
+
+/-! ## The longest points -/
+
+/-- The points having point `p` as a prefix. -/
+def cand (P : Array (List E)) (p : ℕ) : List ℕ :=
+  (List.range P.size).filter fun q ↦
+    P[q]!.length ≥ P[p]!.length && samePointE (P[q]!.take P[p]!.length) P[p]!
+
+/-- Their largest length. -/
+def top (P : Array (List E)) (p : ℕ) : ℕ := (cand P p).foldl (fun m q ↦ max m P[q]!.length) 0
+
+theorem longestIdx_def (P : Array (List E)) (p : ℕ) :
+    longestIdx P p = ((cand P p).find? fun q ↦ P[q]!.length == top P p).getD p := rfl
+
+theorem mem_cand {P : Array (List E)} {p q : ℕ} : q ∈ cand P p ↔ q < P.size ∧ P[p]! <+: P[q]! := by
+  unfold cand
+  simp only [List.mem_filter, List.mem_range, Bool.and_eq_true, decide_eq_true_eq, samePointE_iff]
+  refine and_congr_right fun _ ↦ ⟨fun h ↦ List.prefix_iff_eq_take.mpr h.2.symm, fun h ↦
+    ⟨h.length_le, (List.prefix_iff_eq_take.mp h).symm⟩⟩
+
+theorem foldl_max (g : ℕ → ℕ) : ∀ (l : List ℕ) (m : ℕ),
+    (∀ q ∈ l, g q ≤ l.foldl (fun m q ↦ max m (g q)) m) ∧ m ≤ l.foldl (fun m q ↦ max m (g q)) m ∧
+      (l.foldl (fun m q ↦ max m (g q)) m = m ∨ ∃ q ∈ l, l.foldl (fun m q ↦ max m (g q)) m = g q)
+  | [], m => ⟨by simp, le_rfl, Or.inl rfl⟩
+  | a :: l, m => by
+    obtain ⟨h1, h2, h3⟩ := foldl_max g l (max m (g a))
+    simp only [List.foldl_cons]
+    refine ⟨fun q hq ↦ ?_, le_trans (le_max_left _ _) h2, ?_⟩
+    · rcases List.mem_cons.mp hq with rfl | hq
+      · exact le_trans (le_max_right _ _) h2
+      · exact h1 q hq
+    · rcases h3 with h | ⟨q, hq, h⟩
+      · rcases le_total (g a) m with hle | hle
+        · exact Or.inl (h.trans (max_eq_left hle))
+        · exact Or.inr ⟨a, List.mem_cons_self, h.trans (max_eq_right hle)⟩
+      · exact Or.inr ⟨q, List.mem_cons_of_mem _ hq, h⟩
+
+/-- **The longest point extending point `p`**: a point, extending `p`'s, at least as long as any that does. -/
+theorem longestIdx_spec (P : Array (List E)) {p : ℕ} (hp : p < P.size) :
+    longestIdx P p < P.size ∧ P[p]! <+: P[longestIdx P p]! ∧
+      ∀ q < P.size, P[p]! <+: P[q]! → P[q]!.length ≤ P[longestIdx P p]!.length := by
+  obtain ⟨h1, -, h3⟩ := foldl_max (fun q ↦ P[q]!.length) (cand P p) 0
+  have hpc : p ∈ cand P p := mem_cand.mpr ⟨hp, List.prefix_refl _⟩
+  have hex : ∃ q ∈ cand P p, P[q]!.length = top P p := by
+    rcases h3 with h | h
+    · exact ⟨p, hpc, le_antisymm ((h1 p hpc).trans_eq h) (Nat.zero_le _) |>.trans h.symm⟩
+    · obtain ⟨q, hq, h⟩ := h
+      exact ⟨q, hq, h.symm⟩
+  rw [longestIdx_def]
+  rcases hf : (cand P p).find? (fun q ↦ P[q]!.length == top P p) with _ | q
+  · obtain ⟨q, hq, hl⟩ := hex
+    have := List.find?_eq_none.mp hf q hq
+    simp [hl] at this
+  · have hq := mem_cand.mp (List.mem_of_find?_eq_some hf)
+    have hl : P[q]!.length = top P p := by simpa using List.find?_some hf
+    simp only [hf, Option.getD_some]
+    refine ⟨hq.1, hq.2, fun q' hq' hpre ↦ ?_⟩
+    rw [hl]
+    exact h1 q' (mem_cand.mpr ⟨hq', hpre⟩)
+
+theorem eq_of_getElem! {P : Array (List E)} (hP : P.toList.Nodup) {i j : ℕ} (hi : i < P.size) (hj : j < P.size)
+    (h : P[i]! = P[j]!) : i = j := by
+  rw [getElem!_pos P i hi, getElem!_pos P j hj] at h
+  exact (List.Nodup.getElem_inj_iff hP (i := i) (j := j) (hi := by simpa using hi)
+    (hj := by simpa using hj)).mp (by simpa using h)
+
+/-- **The longest point extending a longest point is itself.** -/
+theorem longestIdx_idem {P : Array (List E)} (hP : P.toList.Nodup) {p : ℕ} (hp : p < P.size) :
+    longestIdx P (longestIdx P p) = longestIdx P p := by
+  obtain ⟨hq, hpq, hmax⟩ := longestIdx_spec P hp
+  obtain ⟨hq2, hqq2, -⟩ := longestIdx_spec P hq
+  have hle := hmax _ hq2 (hpq.trans hqq2)
+  exact eq_of_getElem! hP hq2 hq (hqq2.eq_of_length (le_antisymm hqq2.length_le hle)).symm
+
+/-! ## The claim -/
+
+/-- Each point's longest extension. -/
+def longestArr (P : Array (List E)) : Array ℕ := (Array.range P.size).map (longestIdx P)
+
+/-- The kept points: their own longest. -/
+def keptOf (P : Array (List E)) : List ℕ := (List.range P.size).filter fun p ↦ (longestArr P)[p]! == p
+
+/-- A point's index among the kept ones. -/
+def renum (P : Array (List E)) (p : ℕ) : ℕ := (keptOf P).idxOf (longestArr P)[p]!
+
+/-- The final merge's step. -/
+def mstep (ren : ℕ → ℕ) (merged : Array TermT) : TermT → Array TermT
+  | (column, p, twist, coefficient) => mergeTermE merged column (ren p) twist coefficient
+
+/-- `combineE`'s claim from its fold. -/
+def finalizeE (len : ℕ) (R : Array (List E) × Array TermT × E × E) : Combined E :=
+  ⟨(keptOf R.1).map (R.1[·]!), (R.2.1.foldl (mstep (renum R.1)) #[]).toList, R.2.2.1, len⟩
+
+theorem combineE_eq (rels : List (Relation E)) (c : Commitment) (ρ : E) :
+    combineE rels c ρ = if (mine rels c).isEmpty then none
+      else some (finalizeE (mine rels c).length ((mine rels c).foldl (outerStep ρ) (#[], #[], 0, 1))) := rfl
+
+theorem longestArr_get (P : Array (List E)) {p : ℕ} (hp : p < P.size) : (longestArr P)[p]! = longestIdx P p := by
+  rw [getElem!_pos (longestArr P) p (by simp [longestArr, hp])]
+  simp [longestArr]
+
+/-- **A term's renumbered point is its point's longest extension.** -/
+theorem renum_get {P : Array (List E)} (hP : P.toList.Nodup) {p : ℕ} (hp : p < P.size) :
+    ((keptOf P).map (P[·]!)).getD (renum P p) [] = P[longestIdx P p]! := by
+  have hq := (longestIdx_spec P hp).1
+  have hmem : longestIdx P p ∈ keptOf P := by
+    unfold keptOf
+    simp only [List.mem_filter, List.mem_range, beq_iff_eq]
+    exact ⟨hq, (longestArr_get P hq).trans (longestIdx_idem hP hp)⟩
+  have hlt := List.idxOf_lt_length_of_mem hmem
+  unfold renum
+  rw [longestArr_get P hp, List.getD_eq_getElem _ _ (by simpa using hlt), List.getElem_map,
+    List.getElem_idxOf hlt]
+
+theorem phi_empty (G : Column → ℕ → ℕ → E) : phi G #[] = 0 := by simp [phi]
+
+theorem merge_fold (G : Column → ℕ → ℕ → E) (ren : ℕ → ℕ) : ∀ (l : List TermT) (acc : Array TermT),
+    phi G (l.foldl (mstep ren) acc) = phi G acc + (l.map fun x ↦ x.2.2.2 * G x.1 (ren x.2.1) x.2.2.1).sum
+  | [], _ => by simp
+  | x :: l, acc => by
+    rw [List.foldl_cons, merge_fold G ren l]
+    obtain ⟨a, b, k, e⟩ := x
+    simp only [mstep, mergeTermE_phi, List.map_cons, List.sum_cons]
+    ring
+
+/-- **`combineEq`**: the bridge `CombineEq` holds. -/
+theorem combineEq : CombineEq := by
+  intro rels c ρ hne
+  have he : ¬ ((mine rels c).isEmpty = true) := by simpa using hne
+  rw [combineE_eq]
+  simp only [he]
+  have hPR : combinePoints (mine rels c) = ((mine rels c).foldl (outerStep ρ) (#[], #[], 0, 1)).1 :=
+    combinePoints_eq ρ _
+  have hnd := combinePoints_nodup (mine rels c)
+  rw [hPR] at hnd
+  obtain ⟨hb, hphi⟩ := outer_phi ρ _ hnd (mine rels c) (#[], #[], 0, 1) (Pre.refl _)
+  refine ⟨_, rfl, ?_, fun F ↦ ?_⟩
+  · show ((mine rels c).foldl (outerStep ρ) (#[], #[], 0, 1)).2.2.1 = _
+    rw [outer_value]
+    ring
+  · generalize hR : (mine rels c).foldl (outerStep ρ) (#[], #[], 0, 1) = R at hPR hnd hb hphi
+    show phi (fun c q tw ↦ F c (((keptOf R.1).map (R.1[·]!)).getD q []) tw)
+      (R.2.1.foldl (mstep (renum R.1)) #[]) = _
+    rw [← Array.foldl_toList, merge_fold, phi_empty, zero_add]
+    have : (R.2.1.toList.map fun x ↦ x.2.2.2 * F x.1 (((keptOf R.1).map (R.1[·]!)).getD (renum R.1 x.2.1) [])
+        x.2.2.1).sum = phi (fun c q tw ↦ F c (((keptOf R.1).map (R.1[·]!)).getD (renum R.1 q) []) tw) R.2.1 := rfl
+    rw [this, hphi, phi_empty, zero_add, one_mul]
+    refine congrArg List.sum (List.map_congr_left fun ri hri ↦ ?_)
+    refine congrArg (ρ ^ ri.2 * ·) (congrArg List.sum (List.map_congr_left fun tm htm ↦ ?_))
+    rw [renum_get hnd (hb ri.1 (List.fst_mem_of_mem_zipIdx hri) tm htm)]
+    simp only [mergedPoint, hPR]
+    rfl
+
+/-- info: 'Pi1.Ids.combineEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Ids.combineEq
 
 end Pi1.Ids
 
