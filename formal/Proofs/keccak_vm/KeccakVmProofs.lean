@@ -88,6 +88,8 @@ The Keccak VM (π1's statement, `Spec.KeccakVm`): leanVM `42422001`'s instructio
   `KeccakFlock.keccakFlockSpec`.
 * `KeccakVmProofs.Bridge`: the proofs' machine (`KeccakVm.Program`, `Trace`, `ValidExecution`, on Lv42's) is
   `Spec.KeccakVm`'s (`validExecution_iff`, `count_eq`, `sentinelSafe_iff`).
+* `KeccakVmProofs.Tables`: the Spec's six tables (`Spec.KeccakVm.tables`) are the instance's: their flush forms, in
+  order and by side (`flushes_eq`), their constraints (`constraints_eq`), count columns and widths, on every row.
 * `KeccakVmProofs.Lv42`: leanVM `42422001`'s instruction set without its hash, its tables as Clean components, the
   M3 model of the stacked relation (`Lv42.Protocol`), and the arithmetization's shared lemmas; `Lv42.Flat` reads a
   witness as tables of rows over Clean `b41c196b`'s components.
@@ -97,7 +99,8 @@ The Keccak VM (π1's statement, `Spec.KeccakVm`): leanVM `42422001`'s instructio
   `kvCompleteness`.
 * `KeccakVmProofs.KeccakFlock`: the Keccak-f block's R1CS (`r1cs`), its soundness `step_of_holds`, its honest column
   (`holds_gen`, `in_gen`), the inhabitant `keccakFlockSpec`, and its lincheck terminal (`structuredTerminal_eq_walked`,
-  `walkedTerminal_eq_bilinear`).
+  `walkedTerminal_eq_bilinear`), on the terminal's pure transcription (`KeccakFlock.Terminal`) and the pure helpers of
+  `KeccakVmProofs.UniStatement` (`eqKernel`, `lagrangeWeights`, …).
 * `KeccakVmProofsTest` (a separate library): the block's rows against the Rust's walk, and its honest column,
   evaluated.
 -/
