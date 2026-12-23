@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Sound.CircuitSound
+public import Pi2.Sound.CircuitSetup
 
 /-!
 # π2's checks, from evaluated ones
@@ -8,7 +9,7 @@ public import Pi2.Sound.CircuitSound
 `Checks fold cells` (`Pi2.Sound.Holds`) asks, at every deployment of the fold and every π1 setup commitment (the
 model's is random), the instance's `Facts`, its shape, and the circuit part (`CircuitSound`). Each is a consequence
 of one evaluable check at that setup commitment (`setupCheck`: the compiled circuit's, `Pi2.Circuit.acceptsCheck`,
-and its layout's, `layoutCheck`) and of `σ`'s setup words taking the layout's tags (`SetupWordsHold`):
+and its layout's, `layoutCheck`), `σ`'s setup words taking the layout's tags (`sigmaPolyOf_eval_omega`):
 `checks_of`.
 
 The check is evaluated at the deployed setup commitments (`deployedSetups`, `lake exe pi2-checks`). It is **not**
@@ -35,11 +36,6 @@ def setupCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool :
     layoutCheck d.fold graph (compileLayout d.fold.rows graph iv) (runFlow d.fold.rows graph iv)
       (runTrace d.fold.rows graph iv)
 
-/-- **`σ`'s setup words take the circuit's tags** on `V_m` (`Spec.Pi2.setupWords`). -/
-def SetupWordsHold : Prop :=
-  ∀ inst : Instance, minLogStack ≤ inst.circuit.logN → inst.circuit.logN ≤ extBasis →
-    ∀ i < 2 ^ inst.circuit.logN, (sigmaPolyOf inst).eval (omega i) = omega (inst.circuit.sigma.getD i 0)
-
 section Of
 
 variable {d : Spec.Recursion.Deployment} {st : Security.Recursion.Setup}
@@ -58,17 +54,17 @@ theorem setupCheck_spec (h : setupCheck d st.pi1 = true) :
         = true :=
   (Bool.and_eq_true _ _).mp h
 
-theorem sigma_of (h : setupCheck d st.pi1 = true) (hσ : SetupWordsHold) :
+theorem sigma_of (h : setupCheck d st.pi1 = true) :
     ∀ i < 2 ^ (instanceAt d st).circuit.logN, (sigmaPolyOf (instanceAt d st)).eval (omega i) =
       omega ((instanceAt d st).circuit.sigma.getD i 0) := by
   obtain ⟨h16, h24, -⟩ := shapeOk_spec (layoutCheck_spec (setupCheck_spec h).2).2.2.2.2.2.2.2.2.2.2.1
   rw [← instanceAt_circuit] at h16 h24
-  exact hσ _ h16 (by unfold extBasis; omega)
+  exact fun i hi ↦ sigmaPolyOf_eval_omega _ h16 (by unfold extBasis; omega) hi
 
 /-- **The facts the bad sets take**, from the check. -/
-theorem facts_of (h : setupCheck d st.pi1 = true) (hσ : SetupWordsHold) : Facts (instanceAt d st) := by
+theorem facts_of (h : setupCheck d st.pi1 = true) : Facts (instanceAt d st) := by
   obtain ⟨-, -, -, -, -, -, -, hK, -, -, hS, hsig, -, -⟩ := layoutCheck_spec (setupCheck_spec h).2
-  have hσ' := sigma_of h hσ
+  have hσ' := sigma_of h
   obtain ⟨h16, h24, h5, -, -, -, -, hJ, -, hmg, hgr⟩ := shapeOk_spec hS
   have hinst := instanceAt_circuit d st
   rw [← hinst] at h16 h24 h5 hJ hmg hgr
@@ -104,18 +100,18 @@ theorem facts_of (h : setupCheck d st.pi1 = true) (hσ : SetupWordsHold) : Facts
     omega
 
 /-- **The circuit part**, from the check. -/
-theorem circuitSound_of (h : setupCheck d st.pi1 = true) (hσ : SetupWordsHold) :
+theorem circuitSound_of (h : setupCheck d st.pi1 = true) :
     CircuitSound d st (streamCells d st.pi1) := by
   intro W P hashes hP hlen h40 hsat
-  exact circuit_sound (instanceAt_circuit d st) (setupCheck_spec h).1 (setupCheck_spec h).2 (sigma_of h hσ) W P hashes
+  exact circuit_sound (instanceAt_circuit d st) (setupCheck_spec h).1 (setupCheck_spec h).2 (sigma_of h) W P hashes
     hP hlen h40 hsat
 
 end Of
 
 /-- **`Checks` from the evaluated check at every setup commitment.** -/
-theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupCheck d s = true) (hσ : SetupWordsHold) :
+theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupCheck d s = true) :
     Checks fold streamCells where
-  facts d hd st := facts_of (h d hd st.pi1) hσ
+  facts d hd st := facts_of (h d hd st.pi1)
   fold_eq d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.2.1.trans (by
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
@@ -132,7 +128,7 @@ theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupChe
     · rcases List.mem_singleton.mp hd with rfl; rfl
   reads d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.2.2.1
   calls d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.2.2.2.1
-  circuit d hd st := circuitSound_of (h d hd st.pi1) hσ
+  circuit d hd st := circuitSound_of (h d hd st.pi1)
 
 /-! ## At the deployed setup commitments -/
 
@@ -146,9 +142,9 @@ its value at every setup commitment is its value at the deployed one. -/
 def SetupUniform (fold : Fold) : Prop := ∀ p ∈ deployedSetups fold, ∀ s, setupCheck p.1 s = setupCheck p.1 p.2
 
 /-- **`Checks` from the uniformity and the checks evaluated at the deployed setup commitments.** -/
-theorem checks {fold : Fold} (hu : SetupUniform fold) (he : ∀ p ∈ deployedSetups fold, setupCheck p.1 p.2 = true)
-    (hσ : SetupWordsHold) : Checks fold streamCells := by
-  refine checks_of (fun d hd s ↦ ?_) hσ
+theorem checks {fold : Fold} (hu : SetupUniform fold) (he : ∀ p ∈ deployedSetups fold, setupCheck p.1 p.2 = true) :
+    Checks fold streamCells := by
+  refine checks_of fun d hd s ↦ ?_
   rcases List.mem_cons.mp hd with rfl | hd
   · exact (hu _ List.mem_cons_self s).trans (he _ List.mem_cons_self)
   · rcases List.mem_singleton.mp hd with rfl

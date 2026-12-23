@@ -161,6 +161,11 @@ root = "Test.Pi2ContractCheck"
 name = "membership-data-check"
 root = "Test.MembershipDataCheck"
 
+# π2's setup commitments computed in Lean (`Spec.Pi2.setupWords`, leanPCS's prover) against the deployed ones.
+[[lean_exe]]
+name = "pi2-setup-check"
+root = "Test.Pi2SetupCheck"
+
 # Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis of its
 # completeness.
 [[lean_exe]]
