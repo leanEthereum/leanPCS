@@ -53,6 +53,12 @@ public import Pi1.Piop
 public import Pi1.Ids.ZbNe
 public import Pi1.Ids.Points
 public import Pi1.Ids.HeapRead
+public import Pi1.Ids.Layout1
+public import Pi1.Ids.C1Read
+public import Pi1.Ids.MainTree
+public import Pi1.Ids.MainLeaf
+public import Pi1.Ids.MainHeap
+public import Pi1.Ids.MainOk
 
 /-!
 # Pi1
