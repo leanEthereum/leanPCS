@@ -331,6 +331,54 @@ theorem t_existsOodMask (z : List E) (hlen : z.length = 20 + 6 + 2)
     exact key _ _ _ _ hc
   rw [h2, CharTwo.add_self_eq_zero]
 
+/-- `κ`-bumps at the first cell of the data lanes of the groups `0 … 16`. -/
+def bumps (t : Fin 17 → K) : (Fin 6 → Bool) → (Fin 20 → Bool) → K := fun u x'' ↦
+  if h : u 0 = false ∧ bitsToNat (Fin.tail u) < 17 ∧ x'' = (fun _ ↦ false) then
+    t ⟨bitsToNat (Fin.tail u), h.2.1⟩ else 0
+
+theorem bumps_supp (t : Fin 17 → K) (u : Fin 6 → Bool) (x'' : Fin 20 → Bool)
+    (h : bumps t u x'' ≠ 0) : inLT u = true ∧ bitsToNat x'' < 2 ^ runBits := by
+  unfold bumps at h
+  split_ifs at h with hc
+  · obtain ⟨h0, hg, rfl⟩ := hc
+    refine ⟨by simp [inLT, h0]; omega, by simp [bitsToNat, runBits, lowBits]⟩
+  · exact absurd rfl h
+
+/-- **Shifts by masks of no data, free, in `T`'s layout**: `2^1088` masks whose tables of no data
+have pairwise different rows at a leaf of level `0`, by the `κ`-masks of the data lanes of the
+groups `0 … 16` at their first cell ((C2): the `κ`-masks reach every row). -/
+theorem t_freeRows (x : Nat) (hx : x < 2 ^ (20 + 6 - 4 + 1)) :
+    ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (20 + 6 + 2))),
+      2 ^ 1088 ≤ Fintype.card T ∧
+        ∀ t t', LeanVM.Prover.stackWordFast (20 + 6 + 2) 1
+            (tTab (n := 20 + 6) (Vector.replicate _ 0) (κ t)).toArray x =
+          LeanVM.Prover.stackWordFast (20 + 6 + 2) 1
+            (tTab (n := 20 + 6) (Vector.replicate _ 0) (κ t')).toArray x → t = t' := by
+  choose κ hκ using fun t : Fin 17 → K ↦
+    exists_masks_cells (fun _ _ _ _ ↦ 0) (bumps t) (fun _ _ _ _ h ↦ absurd rfl h) (bumps_supp t)
+  refine ⟨Fin 17 → K, inferInstance, κ, ?_, fun t t' h ↦ ?_⟩
+  · rw [Fintype.card_fun, K.card, Fintype.card_fin, ← pow_mul]
+  · have hc : ∀ t, ∀ x h u, cell (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) (κ t)) x h u =
+        tCells (fun _ _ _ _ ↦ 0) (fun _ _ _ _ ↦ 0) (bumps t) x h u := fun t x h u ↦ by
+      rw [hκ t, tD_zero]
+    have hrow0 : ∀ u y, rowDS (d := 20) (fun _ _ _ _ ↦ 0) (fun _ _ _ _ ↦ 0) u y = 0 := fun u y ↦ by
+      simp [rowDS, dsPart, laneEval, LeanPcs.ZkAlg.novel]
+    have hlane : ∀ t (g : Fin 17) y, laneEval (hatW 20)
+        (bumps t (Fin.cons false (natBits 5 g.val))) y = t g := fun t g y ↦ by
+      have hg : bitsToNat (natBits 5 g.val) = g.val := bitsToNat_testBit (by omega)
+      unfold laneEval LeanPcs.ZkAlg.novel
+      rw [Finset.sum_eq_single (fun _ ↦ false) (fun x'' _ hx'' ↦ ?_) (by simp)]
+      · simp only [bumps, Fin.cons_zero, Fin.tail_cons, hg, true_and, and_true]
+        rw [dite_eq_left (by omega)]
+        simp [prodW]
+      · simp [bumps, hx'']
+    funext g
+    have hb := LeanPcs.Zk.M2.laneAt_eq_of_bytes_eq (e := 20 + 1) (by norm_num) 1 _ _ hx hx
+      (congrArg (List.flatMap K.toBytes) h) (Fin.cons false (natBits 5 g.val))
+    rw [laneAt_tCells _ _ _ _ (hc t), laneAt_tCells _ _ _ _ (hc t'), hrow0, zero_add, zero_add,
+      hlane, hlane] at hb
+    exact mul_left_cancel₀ (cTwo_ofBits_ne_zero x (by simpa using hx)) hb
+
 end Facts
 
 end Membership.Zk.T
