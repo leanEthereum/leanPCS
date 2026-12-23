@@ -154,3 +154,9 @@ root = "Test.Pi2ContractCheck"
 [[lean_exe]]
 name = "membership-data-check"
 root = "Test.MembershipDataCheck"
+
+# Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis of its
+# completeness.
+[[lean_exe]]
+name = "eip-check-wiring"
+root = "Test.WiringCheck"
