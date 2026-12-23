@@ -306,6 +306,317 @@ theorem symFrobenius_res : ∀ (t : Nat) {r : Rec}, Good r → ∀ {i : Nat} {x 
     intro r hg i x hv
     exact Res.bind iv P S (symMul_res iv P S hg hv hv) fun r' j hg' _ hj ↦ ih hg' hj
 
+/-! ## Programs on the recorder -/
+
+/-- `m` run on `r` satisfies `Q`. -/
+def Spec' {α : Type} (m : RM α) (r : Rec) (Q : α → Rec → Prop) : Prop := Q (m.run r).1 (m.run r).2
+
+theorem Spec'.bind {α β : Type} {m : RM α} {f : α → RM β} {r : Rec} {Q : β → Rec → Prop}
+    (h : Spec' m r fun a r' ↦ Spec' (f a) r' Q) : Spec' (m >>= f) r Q := h
+
+theorem Spec'.pure {α : Type} {a : α} {r : Rec} {Q : α → Rec → Prop} (h : Q a r) : Spec' (Pure.pure a) r Q := h
+
+theorem Spec'.mono {α : Type} {m : RM α} {r : Rec} {Q Q' : α → Rec → Prop} (h : Spec' m r Q)
+    (hQ : ∀ a r', Q a r' → Q' a r') : Spec' m r Q' := hQ _ _ h
+
+theorem Spec'.of_res {m : RM Nat} {r : Rec} {x : E} (h : Res iv P S m r x) :
+    Spec' m r fun i r' ↦ Good r' ∧ Ext r r' ∧ ValE iv P S r' i x := h
+
+/-- **A loop over a list**, by an invariant indexed by the elements done. -/
+theorem Spec'.forList {α β : Type} (l : List α) (f : α → β → RM (ForInStep β)) (I : Nat → β → Rec → Prop)
+    (hstep : ∀ i (hi : i < l.length) b r, I i b r → Spec' (f l[i] b) r fun s r' ↦ ∃ b', s = .yield b' ∧ I (i + 1) b' r')
+    (b : β) (r : Rec) (h0 : I 0 b r) : Spec' (ForIn.forIn l b f) r fun b' r' ↦ I l.length b' r' := by
+  have key : ∀ (rest : List α) (off : Nat) (hoff : off + rest.length = l.length), (∀ i (hi : i < rest.length),
+      rest[i] = l[off + i]'(by omega)) → ∀ b r, I off b r →
+        Spec' (ForIn.forIn rest b f) r fun b' r' ↦ I l.length b' r' := by
+    intro rest
+    induction rest with
+    | nil => intro off hoff _ b r h; simp only [List.length_nil, Nat.add_zero] at hoff; subst hoff; exact h
+    | cons a as ih =>
+      intro off hoff hget b r h
+      rw [List.forIn_cons]
+      apply Spec'.bind
+      have ha : a = l[off]'(by simp at hoff; omega) := by have := hget 0 (by simp); simpa using this
+      have hs := hstep off (by simp at hoff; omega) b r h
+      rw [← ha] at hs
+      refine Spec'.mono hs fun s r' ⟨b', hs', hI⟩ ↦ ?_
+      subst hs'
+      exact ih (off + 1) (by simp at hoff; omega) (fun i hi ↦ by
+        have := hget (i + 1) (by simp; omega); simp at this; rw [this]; congr 1; omega) b' r' hI
+  exact key l 0 (by simp) (fun i hi ↦ by simp) b r h0
+
+/-! ## Lists of nodes holding lists of elements -/
+
+/-- Nodes `ix` hold the elements `xs`. -/
+def ListE (r : Rec) (ix : List Nat) (xs : List E) : Prop :=
+  ix.length = xs.length ∧ ∀ k < ix.length, ValE iv P S r (ix.getD k 0) (xs.getD k 0)
+
+theorem ListE.ext {r r' : Rec} (h : Ext r r') {ix : List Nat} {xs : List E} (hl : ListE iv P S r ix xs) :
+    ListE iv P S r' ix xs := ⟨hl.1, fun k hk ↦ (hl.2 k hk).ext iv P S h⟩
+
+theorem ListE.get {r : Rec} {ix : List Nat} {xs : List E} (hl : ListE iv P S r ix xs) {k : Nat} (hk : k < ix.length) :
+    ValE iv P S r ix[k] (xs[k]'(by rw [← hl.1]; exact hk)) := by
+  have := hl.2 k hk
+  rwa [List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ (by rw [← hl.1]; exact hk)] at this
+
+theorem ListE.nil (r : Rec) : ListE iv P S r [] [] := ⟨rfl, fun k hk ↦ by simp at hk⟩
+
+theorem ListE.cons {r : Rec} {i : Nat} {x : E} {ix : List Nat} {xs : List E} (h1 : ValE iv P S r i x)
+    (h2 : ListE iv P S r ix xs) : ListE iv P S r (i :: ix) (x :: xs) := by
+  refine ⟨by simp [h2.1], fun k hk ↦ ?_⟩
+  cases k with
+  | zero => simpa using h1
+  | succ k => simpa using h2.2 k (by simpa using hk)
+
+theorem ListE.zip {r : Rec} {ia ib : List Nat} {xa xb : List E} (ha : ListE iv P S r ia xa)
+    (hb : ListE iv P S r ib xb) {k : Nat} (hk : k < (ia.zip ib).length) :
+    ValE iv P S r (ia.zip ib)[k].1 ((xa.zip xb)[k]'(by simp at hk ⊢; rw [← ha.1, ← hb.1]; omega)).1 ∧
+      ValE iv P S r (ia.zip ib)[k].2 ((xa.zip xb)[k]'(by simp at hk ⊢; rw [← ha.1, ← hb.1]; omega)).2 := by
+  simp only [List.getElem_zip]
+  simp only [List.length_zip] at hk
+  exact ⟨ha.get iv P S (by omega), hb.get iv P S (by omega)⟩
+
+/-- `List.mapM` of squarings. -/
+theorem mapM_sq_spec : ∀ (ix : List Nat) (xs : List E) (r : Rec), Good r → ListE iv P S r ix xs →
+    Spec' (ix.mapM fun c ↦ symMul c c) r fun ix' r' ↦ Good r' ∧ Ext r r' ∧ ListE iv P S r' ix' (xs.map fun c ↦ c * c)
+  | [], [], r, hg, _ => Spec'.pure ⟨hg, Ext.refl r, ListE.nil iv P S r⟩
+  | [], _ :: _, _, _, hl => absurd hl.1 (by simp)
+  | _ :: _, [], _, _, hl => absurd hl.1 (by simp)
+  | i :: ix, x :: xs, r, hg, hl => by
+    rw [List.mapM_cons]
+    have hi : ValE iv P S r i x := by simpa using hl.2 0 (by simp)
+    have hrest : ListE iv P S r ix xs := ⟨by simpa using hl.1, fun k hk ↦ by simpa using hl.2 (k + 1) (by simp; omega)⟩
+    apply Spec'.bind
+    refine Spec'.mono (Spec'.of_res iv P S (symMul_res iv P S hg hi hi)) fun j r1 ⟨hg1, he1, hj⟩ ↦ ?_
+    apply Spec'.bind
+    refine Spec'.mono (mapM_sq_spec ix xs r1 hg1 (hrest.ext iv P S he1)) fun l r2 ⟨hg2, he2, hl2⟩ ↦ ?_
+    exact Spec'.pure ⟨hg2, he1.trans he2, ListE.cons iv P S (hj.ext iv P S he2) hl2⟩
+
+/-! ## The ring weight on symbols -/
+
+/-- `ringWeightE`'s first phase, a step: the chain squared after the first, the twisted product appended. -/
+def phase1 (xo : List E) : List E × Array E → Nat → List E × Array E := fun x k ↦
+  match x with
+  | (chain, g) =>
+    let chain := if k > 0 then chain.map fun c ↦ c * c else chain
+    (chain, g.push ((chain.zip xo).foldl (fun acc x ↦ match x with | (c, a) => acc * (a + c)) 1))
+
+/-- `ringWeightE`'s second phase, an inner step. -/
+def inner2 (step : Nat) : E × Array E → Nat → E × Array E := fun x kk ↦
+  match x with
+  | (power, g) =>
+    let k := kk * (2 * step)
+    let power := if k > 0 then Tower.frob power (2 * step) else power
+    (power, g.set! k (g.getD k 0 + power * g.getD (k + step) 0))
+
+/-- `ringWeightE`'s second phase, a stage. -/
+def phase2 (xm : List E) : Array E → Nat → Array E := fun g j ↦
+  (List.foldl (inner2 (2 ^ j)) (xm.getD j 0, g) (List.range (Tower.kBits / (2 * 2 ^ j)))).2
+
+theorem ringWeightE_eq (xp xo xm : List E) : Tower.ringWeightE xp xo xm =
+    ((List.range Tower.stages).foldl (phase2 xm) ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2).getD 0 0 :=
+  rfl
+
+theorem forIn_range_eq {β : Type} (n : Nat) (b : β) (f : Nat → β → RM (ForInStep β)) :
+    ForIn.forIn [:n] b f = ForIn.forIn (List.range n) b f := by
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', List.range_eq_range']
+  simp [Std.Legacy.Range.size]
+
+theorem ListE.append1 {r : Rec} {ix : List Nat} {xs : List E} {i : Nat} {x : E} (h : ListE iv P S r ix xs)
+    (hi : ValE iv P S r i x) : ListE iv P S r (ix ++ [i]) (xs ++ [x]) := by
+  refine ⟨by simp [h.1], fun k hk ↦ ?_⟩
+  simp only [List.length_append, List.length_singleton] at hk
+  by_cases hk' : k < ix.length
+  · rw [List.getD_append _ _ _ _ hk', List.getD_append _ _ _ _ (by rw [← h.1]; exact hk')]
+    exact h.2 k hk'
+  · have : k = ix.length := by omega
+    subst this
+    rw [List.getD_append_right _ _ _ _ le_rfl, List.getD_append_right _ _ _ _ (by rw [h.1]), h.1]
+    simpa using hi
+
+theorem ListE.set {r : Rec} {ix : List Nat} {xs : List E} {k i : Nat} {x : E} (h : ListE iv P S r ix xs)
+    (hi : ValE iv P S r i x) : ListE iv P S r (ix.set k i) (xs.set k x) := by
+  refine ⟨by simp [h.1], fun j hj ↦ ?_⟩
+  simp only [List.length_set] at hj
+  rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getD_eq_getElem _ _ (by simp; rw [← h.1]; exact hj),
+    List.getElem_set, List.getElem_set]
+  split
+  · exact hi
+  · have := h.2 j hj
+    rwa [List.getD_eq_getElem _ _ hj, List.getD_eq_getElem _ _ (by rw [← h.1]; exact hj)] at this
+
+theorem inner2_size (step : Nat) (x : E × Array E) (kk : Nat) : (inner2 step x kk).2.size = x.2.size := by
+  obtain ⟨p, g⟩ := x
+  simp [inner2]
+
+theorem foldl_inner2_size (step : Nat) (l : List Nat) (x : E × Array E) :
+    (l.foldl (inner2 step) x).2.size = x.2.size := by
+  induction l generalizing x with
+  | nil => rfl
+  | cons a l ih => rw [List.foldl_cons, ih, inner2_size]
+
+theorem phase2_size (xm : List E) (l : List Nat) (g : Array E) : (l.foldl (phase2 xm) g).size = g.size := by
+  induction l generalizing g with
+  | nil => rfl
+  | cons a l ih => rw [List.foldl_cons, ih]; unfold phase2; rw [foldl_inner2_size]
+
+theorem arr_getD_toList {α : Type} (g : Array α) (i : Nat) (d : α) : g.getD i d = g.toList.getD i d := by
+  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
+
+theorem phase1_size (xo : List E) (xp : List E) (i : Nat) :
+    ((List.range i).foldl (phase1 xo) (xp, #[])).2.size = i := by
+  induction i with
+  | zero => rfl
+  | succ i ih => rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]; simp [phase1, ih]
+
+/-- The twisted product's loop. -/
+theorem zipLoop_spec {r : Rec} (hg : Good r) {ch io : List Nat} {cE xo : List E} {one : Nat}
+    (hc : ListE iv P S r ch cE) (ho : ListE iv P S r io xo) (hone : ValE iv P S r one 1) :
+    Spec' (ForIn.forIn (ch.zip io) one fun x s ↦ do
+            let d ← symAdd x.2 x.1
+            let y ← symMul s d
+            pure (ForInStep.yield y)) r
+      fun acc r' ↦ Good r' ∧ Ext r r' ∧ ValE iv P S r' acc ((cE.zip xo).foldl (fun acc x ↦ acc * (x.2 + x.1)) 1) := by
+  have hlen : (ch.zip io).length = (cE.zip xo).length := by simp [hc.1, ho.1]
+  refine Spec'.mono (Spec'.forList (ch.zip io) _ (fun j acc r' ↦ Good r' ∧ Ext r r' ∧
+      ValE iv P S r' acc (((cE.zip xo).take j).foldl (fun acc x ↦ acc * (x.2 + x.1)) 1)) ?_ one r
+    ⟨hg, Ext.refl r, by simpa using hone⟩) fun acc r' ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, by
+      rwa [hlen, List.take_length] at h3⟩
+  intro j hj acc r' ⟨hg', he', hacc⟩
+  obtain ⟨h1, h2⟩ := ListE.zip iv P S (hc.ext iv P S he') (ho.ext iv P S he') hj
+  apply Spec'.bind
+  refine Spec'.mono (Spec'.of_res iv P S (symAdd_res iv P S hg' h2 h1)) fun d r2 ⟨hg2, he2, hd⟩ ↦ ?_
+  apply Spec'.bind
+  refine Spec'.mono (Spec'.of_res iv P S (symMul_res iv P S hg2 (hacc.ext iv P S he2) hd))
+    fun y r3 ⟨hg3, he3, hy⟩ ↦ ?_
+  refine Spec'.pure ⟨y, rfl, hg3, (he'.trans he2).trans he3, ?_⟩
+  rw [List.take_add_one, List.foldl_append, List.getElem?_eq_getElem (by rw [← hlen]; exact hj)]
+  exact hy
+
+/-- **`ring_tower::weight_at` on symbols** holds the ring weight of its operands' elements. -/
+theorem symWeightAt_res {r : Rec} (hg : Good r) {ip io im : List Nat} {xp xo xm : List E}
+    (hp : ListE iv P S r ip xp) (ho : ListE iv P S r io xo) (hm : ListE iv P S r im xm) (h6 : im.length = 6) :
+    Res iv P S (symWeightAt ip io im) r (Tower.ringWeightE xp xo xm) := by
+  rw [ringWeightE_eq]
+  show Spec' _ r fun i r' ↦ Good r' ∧ Ext r r' ∧ ValE iv P S r' i _
+  unfold symWeightAt
+  apply Spec'.bind
+  refine Spec'.mono (Spec'.of_res iv P S (symConst_res iv P S hg 1)) fun one r1 ⟨hg1, he1, hone⟩ ↦ ?_
+  dsimp only
+  rw [forIn_range_eq]
+  apply Spec'.bind
+  -- Phase 1.
+  refine Spec'.mono (Spec'.forList (List.range 64) _
+    (fun i st r' ↦ Good r' ∧ Ext r1 r' ∧
+      ListE iv P S r' st.1 ((List.range i).foldl (phase1 xo) (xp, #[])).1 ∧
+      ListE iv P S r' st.2.toList ((List.range i).foldl (phase1 xo) (xp, #[])).2.toList) ?_ (ip, #[]) r1
+    ⟨hg1, Ext.refl r1, hp.ext iv P S he1, by simpa using ListE.nil iv P S r1⟩) ?_
+  · intro i hi st r' ⟨hg', he', hc, hgl⟩
+    rw [List.getElem_range]
+    have ho' := ho.ext iv P S (he1.trans he')
+    have hone' := hone.ext iv P S he'
+    generalize hF : List.foldl (phase1 xo) (xp, #[]) (List.range i) = F at hc hgl
+    obtain ⟨cE, gE⟩ := F
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, hF]
+    simp only [phase1]
+    split
+    · rename_i hi0
+      apply Spec'.bind
+      refine Spec'.mono (mapM_sq_spec iv P S st.1 _ r' hg' hc) fun ch r2 ⟨hg2, he2, hch⟩ ↦ ?_
+      apply Spec'.bind
+      refine Spec'.mono (zipLoop_spec iv P S hg2 hch (ho'.ext iv P S he2) (hone'.ext iv P S he2))
+        fun acc r3 ⟨hg3, he3, hacc⟩ ↦ ?_
+      refine Spec'.pure ⟨_, rfl, hg3, (he'.trans he2).trans he3, hch.ext iv P S he3, ?_⟩
+      simp only [Array.toList_push]
+      exact ListE.append1 iv P S ((hgl.ext iv P S he2).ext iv P S he3) hacc
+    · rename_i hi0
+      apply Spec'.bind
+      refine Spec'.mono (zipLoop_spec iv P S hg' hc ho' hone') fun acc r3 ⟨hg3, he3, hacc⟩ ↦ ?_
+      refine Spec'.pure ⟨_, rfl, hg3, he'.trans he3, ?_, ?_⟩
+      · simp only; exact hc.ext iv P S he3
+      · simp only [Array.toList_push]
+        exact ListE.append1 iv P S (hgl.ext iv P S he3) hacc
+  · intro st r' ⟨hg', he', _, hgl⟩
+    rw [List.length_range] at hgl
+    have hsz : ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2.size = 64 := phase1_size xo xp 64
+    generalize hG1 : ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2 = G1 at hsz
+    have hgl' : ListE iv P S r' st.2.toList G1.toList := by rw [← hG1]; exact hgl
+    have hm' := hm.ext iv P S (he1.trans he')
+    apply Spec'.bind
+    refine Spec'.mono (Spec'.forList im.zipIdx _ (fun j g r'' ↦ Good r'' ∧ Ext r' r'' ∧
+        ListE iv P S r'' g.toList ((List.range j).foldl (phase2 xm) G1).toList) ?_ st.2 r'
+      ⟨hg', Ext.refl r', hgl'⟩) ?_
+    · intro j hj g r'' ⟨hg2, he2, hg2l⟩
+      simp only [List.length_zipIdx] at hj
+      rw [List.getElem_zipIdx]
+      simp only [Nat.zero_add]
+      rw [forIn_range_eq]
+      have hGs : ((List.range j).foldl (phase2 xm) G1).size = 64 := by rw [phase2_size, hsz]
+      generalize hGj : (List.range j).foldl (phase2 xm) G1 = Gj at hg2l hGs
+      have hmj : ValE iv P S r'' im[j] (xm.getD j 0) := by
+        have := (hm'.ext iv P S he2).get iv P S hj
+        rwa [List.getD_eq_getElem _ _ (by rw [← hm.1]; exact hj)]
+      have hstep : 0 < 2 * 2 ^ j := by positivity
+      apply Spec'.bind
+      refine Spec'.mono (Spec'.forList (List.range (64 / (2 * 2 ^ j))) _ (fun q st3 r3 ↦ Good r3 ∧ Ext r'' r3 ∧
+          ListE iv P S r3 st3.1.toList ((List.range q).foldl (inner2 (2 ^ j)) (xm.getD j 0, Gj)).2.toList ∧
+          ValE iv P S r3 st3.2 ((List.range q).foldl (inner2 (2 ^ j)) (xm.getD j 0, Gj)).1) ?_ (g, im[j]) r''
+        ⟨hg2, Ext.refl r'', hg2l, hmj⟩) ?_
+      · intro q hq st3 r3 ⟨hg3, he3, hl3, hp3⟩
+        rw [List.length_range] at hq
+        rw [List.getElem_range]
+        have hqk : (q + 1) * (2 * 2 ^ j) ≤ 64 := (Nat.le_div_iff_mul_le hstep).mp hq
+        have hsz3 : ((List.range q).foldl (inner2 (2 ^ j)) (xm.getD j 0, Gj)).2.size = 64 := by
+          rw [foldl_inner2_size]; exact hGs
+        generalize hI : (List.range q).foldl (inner2 (2 ^ j)) (xm.getD j 0, Gj) = I3 at hl3 hp3 hsz3
+        obtain ⟨pE, gE⟩ := I3
+        simp only at hsz3
+        rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, hI]
+        simp only [inner2]
+        have hk : 2 * 2 ^ j * q + 2 ^ j < 64 := by
+          have : 2 * 2 ^ j * q + 2 * 2 ^ j ≤ 64 := by rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm] at hqk; omega
+          have : 0 < 2 ^ j := by positivity
+          omega
+        have hlen3 : st3.1.toList.length = gE.toList.length := hl3.1
+        have hget : ∀ idx < 64, ValE iv P S r3 (st3.1.getD idx 0) (gE.getD idx 0) := fun idx hidx ↦ by
+          rw [arr_getD_toList, arr_getD_toList]
+          exact hl3.2 idx (by rw [hlen3]; simpa using (show idx < gE.size by omega))
+        rw [show q * (2 * 2 ^ j) = 2 * 2 ^ j * q from Nat.mul_comm _ _]
+        split
+        · rename_i hk0
+          apply Spec'.bind
+          refine Spec'.mono (Spec'.of_res iv P S (symFrobenius_res iv P S _ hg3 hp3)) fun p' r4 ⟨hg4, he4, hp'⟩ ↦ ?_
+          apply Spec'.bind
+          refine Spec'.mono (Spec'.of_res iv P S (symMul_res iv P S hg4 hp' ((hget _ (by omega)).ext iv P S he4)))
+            fun mm r5 ⟨hg5, he5, hmm⟩ ↦ ?_
+          apply Spec'.bind
+          refine Spec'.mono (Spec'.of_res iv P S (symAdd_res iv P S hg5
+            (((hget _ (by omega)).ext iv P S he4).ext iv P S he5) hmm)) fun d r6 ⟨hg6, he6, hd⟩ ↦ ?_
+          refine Spec'.pure ⟨_, rfl, hg6, ((he3.trans he4).trans he5).trans he6, ?_, hp'.ext iv P S (he5.trans he6)⟩
+          simp only [Array.set!, Array.toList_setIfInBounds]
+          exact ListE.set iv P S (((hl3.ext iv P S he4).ext iv P S he5).ext iv P S he6) hd
+        · rename_i hk0
+          apply Spec'.bind
+          refine Spec'.mono (Spec'.of_res iv P S (symMul_res iv P S hg3 hp3 (hget _ (by omega))))
+            fun mm r5 ⟨hg5, he5, hmm⟩ ↦ ?_
+          apply Spec'.bind
+          refine Spec'.mono (Spec'.of_res iv P S (symAdd_res iv P S hg5 ((hget _ (by omega)).ext iv P S he5) hmm))
+            fun d r6 ⟨hg6, he6, hd⟩ ↦ ?_
+          refine Spec'.pure ⟨_, rfl, hg6, (he3.trans he5).trans he6, ?_, hp3.ext iv P S (he5.trans he6)⟩
+          simp only [Array.set!, Array.toList_setIfInBounds]
+          exact ListE.set iv P S ((hl3.ext iv P S he5).ext iv P S he6) hd
+      · intro st3 r3 ⟨hg3, he3, hl3, _⟩
+        refine Spec'.pure ⟨_, rfl, hg3, he2.trans he3, ?_⟩
+        rw [List.length_range] at hl3
+        rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, hGj]
+        exact hl3
+    · intro g r'' ⟨hg2, he2, hg2l⟩
+      refine Spec'.pure ⟨hg2, (he1.trans he').trans he2, ?_⟩
+      rw [List.length_zipIdx, h6] at hg2l
+      have hs : ((List.range 6).foldl (phase2 xm) G1).size = 64 := by rw [phase2_size, hsz]
+      rw [arr_getD_toList, arr_getD_toList]
+      exact hg2l.2 0 (by rw [hg2l.1, Array.length_toList, hs]; decide)
+
 end Pi2.Circuit
 
 end
