@@ -96,6 +96,16 @@ theorem readK_congr {v v' : Array K} {s : Src} (h : ∀ r', s = .row r' → v.ge
   | row r' => exact h r' rfl
   | _ => rfl
 
+theorem readK_row (v : Array K) (r : ℕ) : readK v (.row r) = v.getD r 0 := rfl
+
+theorem readK_zero (v : Array K) : readK v .zero = 0 := rfl
+
+theorem readK_one (v : Array K) : readK v .one = 1 := rfl
+
+theorem readK_three (v : Array K) : readK v .three = three := rfl
+
+theorem readBit_row (v : Array Bool) (r : ℕ) : readBit v (.row r) = v.getD r false := rfl
+
 /-! ## The order of the rows -/
 
 /-- Row `r` of the deployed circuit reads row `r'`. -/
@@ -111,7 +121,7 @@ theorem dReads_reads {r r' : ℕ} (hr : r < 2 ^ 22) (h : DReads r r') : Reads r 
   rw [rows_getD r hr]
   unfold v5cRow at h
   split_ifs at h with h11
-  · simp only [reduceCtorEq, false_or] at h
+  · simp only [false_or] at h
     exact Or.inr (Or.inr h)
   · exact h
 
@@ -122,7 +132,7 @@ theorem dReads_self {a : ℕ} (ha : a < 2 ^ 22) (h : DReads a a) :
   refine ⟨h1, h2, h3, ?_⟩
   rw [drows_getD a ha]
   unfold v5cRow
-  rw [if_neg (show ¬ a < 11 by omega), h4]
+  rw [ite_eq_right (show ¬ a < 11 by omega), h4]
 
 /-- The loops' lists: no row of the deployed circuit reads one set after it. -/
 theorem dOrder_pairwise (lo n : ℕ) (hlo : 11 ≤ lo) (hn : lo + n ≤ 2 ^ 22) :
@@ -246,7 +256,8 @@ theorem readK_bit (ins : List Bool) {s : Src} {B : ℕ} (hB : B ≤ qr.2.rows.si
   rcases hs with rfl | rfl | ⟨r', rfl, h1, h2⟩
   · simp [readK, readBit, bK]
   · simp [readK, readBit, bK]
-  · exact (K_facts ins).2 r' (by omega)
+  · rw [readK_row, readBit_row]
+    exact (K_facts ins).2 r' (by omega)
 
 /-- **Every used row holds its gate's output over `K`** on what it reads. -/
 theorem outK_gate (ins : List Bool) (r : ℕ) (hr : r < usedR) :
@@ -259,7 +270,7 @@ theorem outK_gate (ins : List Bool) (r : ℕ) (hr : r < usedR) :
   · have h3 : r < qr.2.rows.size := by omega
     rw [(K_facts ins).2 r hL, (bits_facts ins).1 r (by omega)]
     unfold gBits gK
-    rw [drows_getD r (by omega), v5cRow, if_neg (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h3,
+    rw [drows_getD r (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h3,
       gateBits_K]
     rcases builder_row r (by omega) h3 with ⟨-, hrow⟩ | ⟨-, hs⟩
     · rw [hrow]
@@ -281,8 +292,21 @@ theorem cellsOf_getD (c : Circuit) (ins : List Bool) (r j : ℕ) (hr : r < c.row
   have h2 : (4 * r + j) % 4 = j := by omega
   unfold Circuit.cellsOf
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, show 4 * r + j < 4 * c.rows.size by omega,
-    dif_pos, Option.getD_some, h1, h2]
+    dite_true, Option.getD_some, h1, h2]
   interval_cases j <;> rfl
+
+/-- A reading cell holds what it reads. -/
+theorem cellsOf_src (c : Circuit) (ins : List Bool) (r j : ℕ) (hr : r < c.rows.size) (hj : j < 3) :
+    (c.cellsOf ins).getD (4 * r + j) 0 = readK (c.outputsK ins)
+      (if j = 0 then (c.rows.getD r idle).x else if j = 1 then (c.rows.getD r idle).y else (c.rows.getD r idle).c) := by
+  rw [cellsOf_getD c ins r j hr (by omega)]
+  interval_cases j <;> rfl
+
+/-- A `V` cell holds its row's output. -/
+theorem cellsOf_out (c : Circuit) (ins : List Bool) (r : ℕ) (hr : r < c.rows.size) :
+    (c.cellsOf ins).getD (4 * r + 3) 0 = (c.outputsK ins).getD r 0 := by
+  rw [cellsOf_getD c ins r 3 hr (by omega)]
+  rfl
 
 end Membership.Completeness.Honest
 

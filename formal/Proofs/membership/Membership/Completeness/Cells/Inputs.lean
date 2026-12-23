@@ -31,11 +31,12 @@ theorem mapRange_getD {α : Type} (f : ℕ → α) (n t : ℕ) (d : α) (ht : t 
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range ht]
   rfl
 
-theorem bitsOf_length (bytes : Bytes) : (bitsOf bytes).length = 256 := by simp [bitsOf]
+theorem bitsOf_length (bytes : Spec.Bytes) : (Spec.Membership.bitsOf bytes).length = 256 := by
+  simp [Spec.Membership.bitsOf]
 
-theorem bitsOf_getD (bytes : Bytes) (t : ℕ) (ht : t < 256) :
-    (bitsOf bytes).getD t false = (bytes.getD (t / 8) 0).toNat.testBit (t % 8) := by
-  unfold bitsOf
+theorem bitsOf_getD (bytes : Spec.Bytes) (t : ℕ) (ht : t < 256) :
+    (Spec.Membership.bitsOf bytes).getD t false = (bytes.getD (t / 8) 0).toNat.testBit (t % 8) := by
+  unfold Spec.Membership.bitsOf
   rw [mapRange_getD _ _ _ _ ht, Bool.eq_iff_iff, decide_eq_true_iff]
   exact Kc3Bridge.u8_bit _ _ (Nat.mod_lt _ (by norm_num))
 
@@ -76,7 +77,7 @@ theorem inputs_x (w : Witness) (t : ℕ) (ht : t < 256) :
 
 theorem inputs_level (w : Witness) (i t : ℕ) (hi : i < 32) (ht : t < 257) :
     (membershipInputs w).getD (256 + 257 * i + t) false =
-      (bitsOf (w.siblings.getD i []) ++ [w.directions.testBit i]).getD t false := by
+      (Spec.Membership.bitsOf (w.siblings.getD i []) ++ [w.directions.testBit i]).getD t false := by
   unfold membershipInputs
   rw [List.getD_append_right _ _ _ _ (by rw [bitsOf_length]; omega), bitsOf_length,
     show 256 + 257 * i + t - 256 = 257 * i + t by omega]
@@ -94,7 +95,7 @@ theorem byteOfBits_testBit_self (b : UInt8) : PcsCircuit.byteOfBits (fun t => b.
       Nat.testBit_lt_two_pow (lt_of_lt_of_le h2 (Nat.pow_le_pow_right (by norm_num) (by omega)))]
 
 /-- The `32` bytes whose bits are a list's own are the list. -/
-theorem bytesOfBits_eq (b : Bytes) (hb : b.length = 32) (f : ℕ → Bool)
+theorem bytesOfBits_eq (b : Spec.Bytes) (hb : b.length = 32) (f : ℕ → Bool)
     (hf : ∀ t < 256, f t = (b.getD (t / 8) 0).toNat.testBit (t % 8)) : PcsCircuit.bytesOfBits f = b := by
   unfold PcsCircuit.bytesOfBits
   apply List.ext_getElem (by simp [hb])
@@ -146,18 +147,22 @@ theorem secretOfBits_inputs {st : Statement} {w : Witness} (h : Relation st w) :
 /-- **The secret of bits reads only the first `8480` bits.** -/
 theorem secretOfBits_congr {B B' : ℕ → Bool} (h : ∀ k < 8480, B k = B' k) :
     PcsCircuit.secretOfBits B = PcsCircuit.secretOfBits B' := by
-  unfold PcsCircuit.secretOfBits
-  congr 1
-  · exact Kc3Bridge.bytesOfBits_congr fun t ht => h t (by omega)
-  · refine List.map_congr_left fun i hi => Kc3Bridge.bytesOfBits_congr fun j hj => h _ ?_
+  have e1 : PcsCircuit.bytesOfBits B = PcsCircuit.bytesOfBits B' :=
+    Kc3Bridge.bytesOfBits_congr fun t ht => h t (by omega)
+  have e2 : (List.range PcsCircuit.depth).map (fun i => PcsCircuit.bytesOfBits fun j => B (256 + 257 * i + j)) =
+      (List.range PcsCircuit.depth).map (fun i => PcsCircuit.bytesOfBits fun j => B' (256 + 257 * i + j)) := by
+    refine List.map_congr_left fun i hi => Kc3Bridge.bytesOfBits_congr fun j hj => h _ ?_
     have := List.mem_range.mp hi
     unfold PcsCircuit.depth at this
     omega
-  · congr 1
+  have e3 : (List.range PcsCircuit.depth).map (fun i => B (256 + 257 * i + 256)) =
+      (List.range PcsCircuit.depth).map (fun i => B' (256 + 257 * i + 256)) := by
     refine List.map_congr_left fun i hi => h _ ?_
     have := List.mem_range.mp hi
     unfold PcsCircuit.depth at this
     omega
+  unfold PcsCircuit.secretOfBits
+  rw [e1, e2, e3]
 
 /-- The witness's secret hashes to the statement's `y`. -/
 theorem secret_y {st : Statement} {w : Witness} (h : Relation st w) :
