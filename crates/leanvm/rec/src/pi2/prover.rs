@@ -224,6 +224,11 @@ impl Setup {
         }
     }
 
+    /// Whether the proofs' big tables are in files ([`Setup::map_files`]).
+    pub fn has_files(&self) -> bool {
+        self.files.is_some()
+    }
+
     /// A buffer of `len` words for `Q`'s stack, the spare if it is that long, else zeros.
     fn stack(&self, len: usize) -> Vec<F64> {
         let spare = std::mem::take(&mut *self.spare.lock().expect("no panic held the spare"));
@@ -1003,7 +1008,15 @@ fn quotient_on_extension(
     }
     lap(""); // the clock, from here
     // The three columns' transforms in the same dispatches.
-    ntt::coefficients_cols(&mut [l0, l1, l2], offset);
+    // With files, one column at a time: each transform's passes stay within its own `2N` words (a working set a third
+    // as large, for a system short of memory).
+    if setup.files.is_some() {
+        for l in [l0, l1, l2] {
+            ntt::coefficients_cols(&mut [l], offset);
+        }
+    } else {
+        ntt::coefficients_cols(&mut [l0, l1, l2], offset);
+    }
     lap("q's coefficients");
 }
 
@@ -1419,7 +1432,13 @@ fn prove_inner(
         // Not read again (freed here if taken).
         drop(w);
         // The three columns' transforms in the same dispatches.
-        ntt::coefficients_cols(&mut [&mut *h0, &mut *h1, &mut *h2], F64::ZERO);
+        if files.is_some() {
+            for h in [&mut *h0, &mut *h1, &mut *h2] {
+                ntt::coefficients_cols(&mut [h], F64::ZERO);
+            }
+        } else {
+            ntt::coefficients_cols(&mut [&mut *h0, &mut *h1, &mut *h2], F64::ZERO);
+        }
         // `Σ_V h` is `h`'s top novel coefficient (`Σ_V X_(N-1) = 1`): `H = x h'` fits its slot, and the claim on `Q`
         // holds, exactly when it is the public side's `c(α)`.
         let top = F192::new(h0[n - 1].0, h1[n - 1].0, h2[n - 1].0);
@@ -1478,6 +1497,9 @@ fn prove_inner(
         None => Stack::Heap(commit_quotient(stack, qv, setup.memory)),
         Some([q, h]) => {
             setup.keep_words(Words::Shared(h));
+            // The allocators' freed pages returned before `Q`'s commitment sweeps its file: a system short of memory
+            // then keeps `Q`'s pages rather than swapping those.
+            prover_alloc::release();
             // The lanes inside `G`'s slots (3 and 7) zero.
             let lane = 1usize << (qv - pcs_claim::LANE_FOLD);
             let shapes: Vec<LaneShape> = (0..q.len() / lane)

@@ -30,6 +30,8 @@ leanvm_verifier.workspace = true
 parallel.workspace = true
 # The pipeline's spans (src/pipeline.rs).
 tracing.workspace = true
+# With π2's tables in files, the allocators' freed pages returned between steps (`pi2::prover::Setup::map_files`).
+prover_alloc.workspace = true
 
 [dev-dependencies]
 # This crate with its tests' cheating prover (`test-support`), for the integration tests.
@@ -37,5 +39,3 @@ leanvm_rec = { path = ".", features = ["test-support"] }
 # The allocator of the proving runs: jemalloc, freed pages kept (leanVM's `allocator`), as crates/leanvm/univariate's.
 bench_harness.workspace = true
 allocator.workspace = true
-# The provers' allocator (jemalloc, the big buffers from an arena: `tests/memprof` wraps it).
-prover_alloc.workspace = true

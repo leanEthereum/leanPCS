@@ -261,6 +261,10 @@ impl Pipeline {
                 done_rx
                     .recv()
                     .expect("π1's openings: π1's proof failed after its stream");
+                // With files, π1's freed pages returned (and π2's before its openings, below).
+                if self.setup.has_files() {
+                    prover_alloc::release();
+                }
                 let clock = Instant::now();
                 let claim = crate::pi2::contract::claim_of(&public_input);
                 let (c, sp, st, iv) = (&self.circuit, &self.spec, &self.setup, &self.iv);
@@ -276,6 +280,9 @@ impl Pipeline {
                 mark("π2's proof");
                 let timings = proved.timings.clone();
                 let clock = Instant::now();
+                if self.setup.has_files() {
+                    prover_alloc::release();
+                }
                 let stream2 = proved.stream.clone();
                 let (reduced, roots2, openings) =
                     tracing::info_span!("π2: openings").in_scope(|| open(proved, &self.setup));
