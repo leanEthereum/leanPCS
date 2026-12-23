@@ -35,10 +35,10 @@
 //! 7. one inversion of `w_m · Y_1 Y_2 · B C_d · c_h` (nonzero required; `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`),
 //!    and the digits' inverses down from `1/w_m`: `1/w_l = (1 + w_l) / w_{l+1}`;
 //!
-//! and leaves three claims, each a point of a commitment's whole stack (its coordinates past the table's zero:
-//! [`stack_vars`]): `W` at `(ρ, ρ², …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, value `Σ_k eq(ρ⃗, k) a_k`; the setup (`σ`) at
-//! `(w_0, …, w_{m-1})`, value `σ(t)`; `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`,
-//! `u_l = w_l / (1 + w_l)`, the identity's value.
+//! and leaves three claims (the sumcheck four: `W` twice), each a point of a commitment's whole stack (its coordinates
+//! past the table's zero: [`stack_vars`]): `W` at `(ρ, ρ², …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, value `Σ_k eq(ρ⃗, k)
+//! a_k`; the setup (`σ`) at `(w_0, …, w_{m-1})`, value `σ(t)`; `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`, `u_l =
+//! w_l / (1 + w_l)`, the identity's value.
 
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
@@ -593,8 +593,8 @@ impl Spec {
     }
 }
 
-/// What [`reduce`] leaves: the public scalars, `W`'s and `Q`'s commitments, and the three claims, each a point of its
-/// commitment's whole stack and a value.
+/// What [`reduce`] leaves: the public scalars, `W`'s and `Q`'s commitments, and the claims (three; four with the sumcheck
+/// fold), each a point of its commitment's whole stack and a value.
 #[derive(Clone, Debug)]
 pub struct Reduced<S> {
     pub public: Vec<S>,
