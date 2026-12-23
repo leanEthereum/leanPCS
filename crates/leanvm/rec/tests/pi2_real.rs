@@ -2,7 +2,8 @@
 //! π2 on the real instance (PI2.md): the circuit compiled from π1's recorded verifier with the witness of a real
 //! Keccak VM π1-rec4 proof (`leanvm_rec::PI1`; `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`, the
 //! reference shape, 128 signatures, the default; `keccak8_rec4.txt`, 8; `keccak_rec4.txt`, 400), through the adapter
-//! (`pi2::adapt`), in D8t's rows of 8 (deployed) or, with `PI2_ROWS=32`, S32's (`docs/night/s32gas.md`):
+//! (`pi2::adapt`), in D8t's rows of 8 (deployed) or, with `PI2_ROWS=32`, S32's (`docs/night/s32gas.md`); with
+//! `PI2_ROWS=16`, S16's (`docs/night/s16.md`):
 //!
 //! - `real_gas`: the contract's gas on the real circuits (the verifier's gas depends on the circuit alone), parity
 //!   with the Rust verifier;
@@ -28,7 +29,9 @@ static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, S32_LOG_WIDTH, log_width_from_env, pi2, pi2_within};
+use leanvm_rec::circuit::compile::{
+    Compiled, Inputs, S16_LOG_WIDTH, S32_LOG_WIDTH, log_width_from_env, pi2, pi2_within,
+};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
@@ -67,10 +70,12 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
     (v, c, iv)
 }
 
-/// The rows' name: D8t's (8, deployed) or S32's (32).
+/// The rows' name: D8t's (8, deployed), S16's (16) or S32's (32).
 fn rows(log_row: usize) -> &'static str {
     if log_row == S32_LOG_WIDTH as usize {
         "S32"
+    } else if log_row == S16_LOG_WIDTH as usize {
+        "S16"
     } else {
         "D8t"
     }
@@ -90,6 +95,17 @@ fn gas(name: &str) {
         .map(|g| g.formula.lin.terms.len() + 2 * g.formula.products.len())
         .sum();
     let products: usize = spec.groups.iter().map(|g| g.formula.products.len()).sum();
+    // The cells of the row at `t` the verifier reads (`c ^ role` over every group's formula, and `t`'s own): every one of
+    // the row's `2^r` in every width, so no width sends a value at `t` it does not need (`docs/night/s16.md` §4).
+    let mut read = std::collections::BTreeSet::from([0usize]);
+    for g in &spec.groups {
+        read.extend(g.formula.cells().into_iter().map(|c| c ^ g.role));
+    }
+    assert_eq!(
+        read.len(),
+        1 << circuit.log_row,
+        "{name}: the verifier reads every cell of the row at t"
+    );
     println!(
         "{name} × {}: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; π1: {} calls",
         rows(circuit.log_row),
@@ -486,7 +502,8 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 /// (`limits.execution`, standard, paid). D8t's at 128 signatures re-pinned 2026-12-19 for π2v10 (π1's claims hashed
 /// one by one with the EIP draft's tag, the seed over the resolved claim, the statement returned;
 /// `docs/night/eipfaithful.md`), its openings 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`), all
-/// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); S32's and the 8-signature vector's pinned 2026-12-22.
+/// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); S32's and the 8-signature vector's pinned 2026-12-22;
+/// S16's (`docs/night/s16.md`) 2026-12-23.
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [
@@ -517,4 +534,18 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "a4c187bcb9a485e0819bb265a1f6c125a0164cf2b5d6a5f06e08c61871a54179",
         "a3826066d3d4a3d771e106504b40fb4a0c30cb6064943ee6cced2a4ad9439c60",
     ], (51_739, 74_703, 78_344)),
+    ("keccak8_rec4", "S16", [
+        "53f4d67b2bcab779f392bdf1de14a3b50a2a3666b9cada7bb9eaaf5ac3c31c3f",
+        "7e61b4d813347a3d46dee90339a9ed4dc382022aac49334560eb78623b7c4e2d089909716bf51abb",
+        "e6c01c1dbcb5c809678a52630c27508e9af3826c113a5ced834284c14e5f3929a1d00f7dd266cfcd",
+        "f2875734e5c418312e0da461ef70a12aa3ddc6588fdbcbda089f90b164d05995",
+        "dde20cd4a0b955d5148617cd70e6d2e5881c568b8d9bd3ab4cf66a13294ab178",
+    ], (36_281, 53_101, 53_768)),
+    ("keccak128_rec4", "S16", [
+        "b5a70ef160ed189fb58e2eaf433c0e34351cde8ea1f62fdeef266a39425007ab",
+        "c9e3057e552e2940625ed9f3bebd62d44e4a423eac4cb8d9360eee48a4960fa93877d00854e7aebe",
+        "ceaf1b6f822e53ccc2ff350f003243476f1e1e552581052f14fe44f12e057457ce7c164581a08939",
+        "49184918faf07f3b89870706ea7923ec057834a5ef7686bd0c091fa897c25eab",
+        "d3864ff5f12524bb84144f174c13ea9b8f3b21b3b1a629c6f89a7aee68b51804",
+    ], (36_508, 53_328, 53_768)),
 ];

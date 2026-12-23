@@ -154,6 +154,34 @@ fn s32_keccak_on_random_inputs() {
     k320_random(5);
 }
 
+/// S16's template (`keccak16`, rows of 16, four rows a slice: `docs/night/s16.md`): Keccak-256, the rate lanes and
+/// `K320` on random inputs, the circuit holding and every wired change caught.
+#[test]
+fn s16_keccak_on_random_inputs() {
+    check_keccak(4);
+    rate_lanes(4);
+    k320_random(4);
+}
+
+/// S16's rows a permutation: `4 · 64` θ rows (two `theta_a`, one `theta_b`, one `c` a slice), `23 · 64` slices of two
+/// `a`, one `b` and one `c` rows; a digest's last round 32 `chi` rows (plane 0's 64 plane-rows, two a row). So 98,304 +
+/// 512 positions a digest's permutation; no constant has a row of its own.
+#[test]
+fn s16_rows_a_permutation() {
+    let perms = 4;
+    let messages: Vec<Vec<u8>> = (0..perms).map(|k| vec![k as u8; 100]).collect();
+    let (f, _) = hash_all(&messages, 4);
+    let rows = |name: &str| f.stats.rows.get(name).copied().unwrap_or(0);
+    assert_eq!(rows("keccak16/theta_a"), 2 * 64 * perms);
+    assert_eq!(rows("keccak16/theta_b"), 64 * perms);
+    assert_eq!(rows("keccak16/a"), 2 * 23 * 64 * perms);
+    assert_eq!(rows("keccak16/b"), 23 * 64 * perms);
+    assert_eq!(rows("keccak16/c"), 24 * 64 * perms);
+    assert_eq!(rows("keccak16/chi"), 32 * perms);
+    assert_eq!(rows("const"), 0);
+    assert_eq!(16 * (24 * 64 * 4 + 32), 98_816);
+}
+
 /// S32's rows a permutation: 64 θ rows and `23 · 64` slice rows; a digest's last round 13 `chi` rows (plane 0's 64
 /// plane-rows, five a row), a whole state's 64. So 49,152 + 416 positions a digest's permutation.
 #[test]

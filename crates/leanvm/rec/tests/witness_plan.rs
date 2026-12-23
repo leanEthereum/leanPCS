@@ -14,7 +14,7 @@ mod vectors;
 
 use std::time::Instant;
 
-use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2};
+use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, S16_LOG_WIDTH, S32_LOG_WIDTH, pi2};
 use leanvm_rec::circuit::plan::WitnessPlan;
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::sample_stream;
@@ -104,6 +104,35 @@ fn replay_is_the_compilers_s32() {
             };
             check(&plan, &recorded, &inputs, S32_LOG_WIDTH);
         }
+    });
+}
+
+/// π1-rec4's committed proof at 8 signatures (`keccak8_rec4`) under S16's rows of 16 (`compile::S16_LOG_WIDTH`,
+/// `docs/night/s16.md`), the plan made on a sample stream and replayed on the real one.
+#[test]
+fn replay_is_the_compilers_s16() {
+    vectors::deep(|| {
+        let (recorded, public, stream) = real("keccak8_rec4");
+        let sample = sample_stream(stream.len(), 7);
+        let sample = Inputs {
+            program_iv: PROGRAM_IV,
+            public: [3; 32],
+            stream: &sample,
+        };
+        let (compiled, plan) = WitnessPlan::compile(&recorded, &sample, S16_LOG_WIDTH);
+        assert_eq!(compiled.finished.circuit.log_width, S16_LOG_WIDTH);
+        println!(
+            "keccak8_rec4: {} Keccak-f templates, 2^{} positions",
+            plan.templates(),
+            compiled.finished.stats.log_n
+        );
+        assert!((2..=4).contains(&plan.templates()), "S16's Keccak-f templates");
+        let inputs = Inputs {
+            program_iv: PROGRAM_IV,
+            public,
+            stream: &stream,
+        };
+        check(&plan, &recorded, &inputs, S16_LOG_WIDTH);
     });
 }
 

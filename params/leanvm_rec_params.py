@@ -279,7 +279,8 @@ def leanpcs(lists):
         v7 = pi2v7_bound(), pi2v7_rounds()
         v8 = pi2v8_bound(), pi2v8_rounds()
         s32 = pi2v8_bound(23, 32), pi2v8_rounds(23, 32)
-        return pi1, (worst, pi2_bits), calc, v7, v8, s32
+        s16 = pi2v8_bound(24, 16), pi2v8_rounds(24, 16)
+        return pi1, (worst, pi2_bits), calc, v7, v8, s32, s16
     finally:
         uni.CERTIFIED_L0.clear()
         uni.CERTIFIED_L0.update(saved[0])
@@ -329,7 +330,7 @@ def main():
               f" D16v, {d8t:,} ({100 * d8t / 2 ** LOG_N:.1f}%) in D8t's rows of {ROW} (deployed, pi2v8), pi1's three"
               f" claims hashed into their K320 payloads")
     for name, lists in (("listHi", LEANPCS_LIST_HI), ("jl", LEANPCS_JL)):
-        pi1, (worst, pi2_bits), calc, ((w7, b7), (lw7, lq7, rs7)), ((w8, b8), (lw8, lq8, rs8)), s32 = leanpcs(lists)
+        pi1, (worst, pi2_bits), calc, ((w7, b7), (lw7, lq7, rs7)), ((w8, b8), (lw8, lq8, rs8)), s32, s16 = leanpcs(lists)
         print(f"  lists {name}: pi1-rec4 {pi1[128]['total']:.2f} (128 signatures; weakest: {pi1[128]['weakest'][0]},"
               f" {bits(pi1[128]['weakest'][1]):.2f}), {pi1[400]['total']:.2f} (400), {pi1[8]['total']:.2f} (8); pi2 {pi2_bits:.2f} (weakest"
               f" {bits(worst):.2f}); the recursion {calc:.2f} bits as Q / ε at Q = 2^64")
@@ -345,6 +346,11 @@ def main():
         print(f"    pi2v8 in S32's rows of 32 (docs/night/s32gas.md: N = 2^23, W at 2^23, Q at 2^27, lists {lws} · {lqs}):"
               f" {bs:.2f} bits (weakest {bits(ws):.2f})")
         for label, num, union in rss:
+            print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
+        (w16, b16), (lw16, lq16, rs16) = s16
+        print(f"    pi2v8 in S16's rows of 16 (docs/night/s16.md: N = 2^24, W at 2^24, Q at 2^28, lists {lw16} · {lq16}):"
+              f" {b16:.2f} bits (weakest {bits(w16):.2f})")
+        for label, num, union in rs16:
             print(f"      {label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
 
     print("\n== the arithmetizations (SPEC-REC.md §3), pi1-rec3 at 128 signatures (MODELLED: the rest as D16v's)")

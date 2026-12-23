@@ -61,3 +61,6 @@ history describe code that is no longer deployed.
   π1-rec4 and π2, the costs before and after, soundness.
 - [`night/s32gas.md`](night/s32gas.md): **S32**, π2's circuit in rows of 32 (`2^23`), the prover-optimized option
   (benchmark 2.b: 78,344 gas, the recursion's prover −41%).
+- [`night/s16.md`](night/s16.md): **S16**, π2's circuit in rows of 16, an option (`PI2_ROWS=16`): 762 B and 53,768
+  gas, but `2^24` at 8 signatures (D8t's prover); `2^23` only below 80 Keccak-f. Why no width or layout between D8t
+  and S32 keeps `2^23` for less calldata.

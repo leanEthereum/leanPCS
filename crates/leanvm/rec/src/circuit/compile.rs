@@ -79,13 +79,19 @@ pub const LOG_WIDTH: u8 = 3;
 /// hashes `log_row`).
 pub const S32_LOG_WIDTH: u8 = 5;
 
-/// The rows `PI2_ROWS` names for the tests and `bench.sh`: `8` (D8t's, [`LOG_WIDTH`], when unset) or `32` (S32's,
-/// [`S32_LOG_WIDTH`]).
+/// S16's rows: 16 positions ([`super::keccak16::S16`]: four rows a slice, 98,304 positions a permutation;
+/// `docs/night/s16.md`): 8 more values at `t` than D8t (192 B of calldata) for 20% fewer Keccak-f positions, which
+/// reach `2^23` only below about 79 permutations (π2 at 8 signatures has 117: `2^24`, as D8t).
+pub const S16_LOG_WIDTH: u8 = 4;
+
+/// The rows `PI2_ROWS` names for the tests and `bench.sh`: `8` (D8t's, [`LOG_WIDTH`], when unset), `16` (S16's,
+/// [`S16_LOG_WIDTH`]) or `32` (S32's, [`S32_LOG_WIDTH`]).
 pub fn log_width_from_env() -> u8 {
     match std::env::var("PI2_ROWS").as_deref() {
         Err(_) | Ok("8") => LOG_WIDTH,
+        Ok("16") => S16_LOG_WIDTH,
         Ok("32") => S32_LOG_WIDTH,
-        Ok(other) => panic!("PI2_ROWS={other}: 8 or 32"),
+        Ok(other) => panic!("PI2_ROWS={other}: 8, 16 or 32"),
     }
 }
 

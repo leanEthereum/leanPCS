@@ -19,7 +19,9 @@
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2, pi2_with, pi2_within};
+use leanvm_rec::circuit::compile::{
+    Compiled, Inputs, LOG_WIDTH, S16_LOG_WIDTH, S32_LOG_WIDTH, pi2, pi2_with, pi2_within,
+};
 use leanvm_rec::circuit::spec::{CallWord, Failure};
 use leanvm_rec::eval::{Value, evaluate};
 use leanvm_statement::evm::record::Node;
@@ -538,6 +540,40 @@ fn s32_counts() {
             let c = pi2(&recorded, &inputs, S32_LOG_WIDTH);
             assert_eq!(c.finished.circuit.hashed, [0, 1, 2], "{name}: π1's three claims hashed");
             report(name, "S32", &c);
+            println!("  compiled in {:.1?}", t.elapsed());
+            c.finished
+                .circuit
+                .check(&c.finished.witness, &c.public)
+                .expect("the circuit holds");
+            let hashes: Vec<[u8; 40]> = (0..3)
+                .map(|i| leanvm_rec::statement::claim_hash(&v.claims[i]))
+                .collect();
+            assert_eq!(c.public.claim_hashes, hashes, "{name}: the claim hashes");
+        }
+    });
+}
+
+/// S16's count (`docs/night/s16.md`, ignored): π1-rec4's real proofs (`S16_VECTORS`, default `keccak8_rec4` and
+/// `keccak128_rec4`) compiled in rows of 16 (`keccak16`: four rows a slice) with π1's three claims hashed; the circuit's
+/// pulls and pushes checked (`spec::Circuit::check`) and its claim hashes the vector's. At 8 signatures it needs `2^24`
+/// positions, as D8t: S16 reaches `2^23` only below about 79 permutations.
+#[test]
+#[ignore = "compiles the real circuit in rows of 16"]
+fn s16_counts() {
+    vectors::deep(|| {
+        let names = std::env::var("S16_VECTORS").unwrap_or_else(|_| "keccak8_rec4,keccak128_rec4".into());
+        for name in names.split(',') {
+            let (v, recorded, stream, _iv) = real(name);
+            let inputs = Inputs {
+                program_iv: PROGRAM_IV,
+                public: v.public,
+                stream: &stream,
+            };
+            let t = std::time::Instant::now();
+            let c = pi2(&recorded, &inputs, S16_LOG_WIDTH);
+            assert_eq!(c.finished.circuit.hashed, [0, 1, 2], "{name}: π1's three claims hashed");
+            assert_eq!(c.finished.circuit.log_n, 24, "{name}: 2^24 positions in rows of 16");
+            report(name, "S16", &c);
             println!("  compiled in {:.1?}", t.elapsed());
             c.finished
                 .circuit

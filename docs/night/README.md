@@ -57,6 +57,9 @@ Every protocol change was reviewed adversarially by an agent that did not write 
   big.LITTLE (a big-core default rejected), overlap (rejected), the fast provers on Android with 6 GiB available.
 
 **Superseded or rejected:**
+- [`s16.md`](s16.md) (2026-12-23): **S16**, π2's circuit in rows of 16, kept as an option (`PI2_ROWS=16`): 762 B,
+  53,768 gas, but `2^24` at 8 signatures, so D8t's prover (dominated until π1's Keccak-f count falls to 79); split
+  openings and fewer values at `t` for S32, rejected.
 - [`fscan.md`](fscan.md): a frame scan without the index byte, reverted the same night (one proof a transaction, an
   unchecked frame length); the frame of PCS claims itself was then replaced by the proof frame.
 - [`listhash.md`](listhash.md): one `K320` payload of the claims' list a frame, π2v9 (377 B, 34,376 gas); replaced by
