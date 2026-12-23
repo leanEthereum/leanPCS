@@ -60,13 +60,13 @@ theorem pushesAt_inPair (S : Shape c) (γ : E) {i j : Nat} (hi : i < c.pairs.siz
     pushesAt c wP γ j = (formulaAt c i).eval (fun x ↦ wP.eval (omega (j ^^^ (x ^^^ (pairAt c i).role))))
       (gammasOf (VerifierSpec.of c) γ) := by
   unfold pushesAt
-  rw [pushPoly_eval_inPair c S.cantor S.shaped wP _ hi hj hin (fun i' hi' h' ↦ S.onePair j hj i' hi' i hi h' hin),
+  rw [pushPoly_eval_inPair c cantorOK S.shaped wP _ hi hj hin (fun i' hi' h' ↦ S.onePair j hj i' hi' i hi h' hin),
     eval_exprPoly]
-  simp only [omega_xor S.cantor]
+  simp only [omega_xor cantorOK]
 
 theorem pushesAt_free (S : Shape c) (γ : E) {j : Nat} (hj : j < 2 ^ c.logN)
     (hno : ∀ i < c.pairs.size, ¬ InPairAt c i j) : pushesAt c wP γ j = wP.eval (omega j) :=
-  pushPoly_eval_free c S.cantor S.shaped wP _ hj hno
+  pushPoly_eval_free c cantorOK S.shaped wP _ hj hno
 
 open Classical in
 /-- **The round of `α, γ` on a circuit**: unless the relation holds for all but `D` values of `γ`, at most
@@ -89,7 +89,7 @@ theorem card_alphaGamma_le
     · exact lt_of_lt_of_le (Finset.mem_range.mp h) (Nat.pow_le_pow_right (by norm_num) S.logN_le_ext)
     · obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp h
       exact htags j (Finset.mem_range.mp hj)
-  exact omega_injOn S.cantor (hlt a ha) (hlt b hb) hab
+  exact omega_injOn cantorOK (hlt a ha) (hlt b hb) hab
 
 /-- **The layout lemma on a circuit**: `I = 0` for `H` below `N` gives the state after `α, γ`. -/
 theorem lcOK_of_iPoly_circuit (S : Shape c)

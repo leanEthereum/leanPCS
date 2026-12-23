@@ -119,7 +119,7 @@ theorem pushPoly_eval_sumcheck {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRo
       rw [← hk.1, ← hr]
     have hden' : ((atT (VerifierSpec.of c) scalars alpha gamma t).groups.getD gi default).2 ≠ 0 := by
       rw [hentry]; exact hD _ hg
-    obtain ⟨h1, h2⟩ := atT_group S.cantor c S.logN_le_ext hrel scalars alpha gamma t hgi hshape hdist hwf.1 hwf.2 hden'
+    obtain ⟨h1, h2⟩ := atT_group cantorOK c S.logN_le_ext hrel scalars alpha gamma t hgi hshape hdist hwf.1 hwf.2 hden'
     rw [hentry] at h2
     exact ⟨h1, h2⟩
   obtain ⟨-, hsum⟩ := fractionOf_foldl_addFraction (groupsOf c) V D hD
@@ -168,7 +168,7 @@ theorem pushPoly_eval_sumcheck {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRo
     rw [hVD, (hrun g hg).2, ← List.sum_map_mul_left]
     refine congrArg List.sum (List.map_congr_left fun i hi ↦ ?_)
     rw [hval g hg i hi, div_eq_mul_inv]
-  rw [hgsum, sum_groupsOf, ← finset_sum_range_eq, pushPoly_eval_t c S.cantor S.logN_le_ext S.shaped wP gammas t hpd,
+  rw [hgsum, sum_groupsOf, ← finset_sum_range_eq, pushPoly_eval_t c cantorOK S.logN_le_ext S.shaped wP gammas t hpd,
     Finset.mul_sum]
   refine congrArg (wP.eval t + ·) (Finset.sum_congr rfl fun i _ ↦ ?_)
   ring

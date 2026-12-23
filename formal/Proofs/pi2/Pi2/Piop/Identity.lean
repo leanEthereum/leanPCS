@@ -166,7 +166,7 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
     refine congrArg List.sum (List.map_congr_left fun i hi ↦ ?_)
     simp only [Function.comp, hval g hg i hi]
     ring
-  rw [hgsum, sum_groupsOf, ← finset_sum_range_eq, pushPoly_eval_t c S.cantor S.logN_le_ext S.shaped wP gammas t hpd,
+  rw [hgsum, sum_groupsOf, ← finset_sum_range_eq, pushPoly_eval_t c cantorOK S.logN_le_ext S.shaped wP gammas t hpd,
     Finset.mul_sum]
   refine congrArg (wP.eval t + ·) (Finset.sum_congr rfl fun i _ ↦ ?_)
   ring

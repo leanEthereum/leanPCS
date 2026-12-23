@@ -12,10 +12,10 @@ import Mathlib.Tactic.LinearCombination
 
 A circuit `c` (`Spec.Pi2.Circuit`) with the setup's column `sigma` is a copy system (`Pi2.Piop.Copy`): the positions
 `i < N = 2^logN` pull `w(ω_i)` and push `P_v(ω_i)` (`pushPoly`) to `sigma i`; the public side's terms (`portTerms`,
-`PublicTerm`) give `F_J` at their tags (`pubOf`). The facts about `c` the soundness argument takes (`Shape`): `CantorOK`,
-the sizes, `κ` empty, the pairs shaped and their formulas reading their row, each position in at most one pair — what
-`Circuit::validate` checks, and `κ` is empty in both deployed circuits. With them `Z_V = S^m` is `Vanishing` on the
-points (`vanishing_omega`).
+`PublicTerm`) give `F_J` at their tags (`pubOf`). The facts about `c` the soundness argument takes (`Shape`): the sizes,
+`κ` empty, the pairs shaped and their formulas reading their row, each position in at most one pair — what
+`Circuit::validate` checks, and `κ` is empty in both deployed circuits; the basis is Cantor (`cantorOK`). With them
+`Z_V = S^m` is `Vanishing` on the points (`vanishing_omega`).
 -/
 
 @[expose] public section
@@ -32,7 +32,6 @@ def FormulasInRow (c : Circuit) : Prop := ∀ i < c.pairs.size, ∀ x ∈ (formu
 
 /-- **What the soundness argument takes of a circuit.** -/
 structure Shape (c : Circuit) : Prop where
-  cantor : CantorOK
   logN_pos : 1 ≤ c.logN
   logN_le : c.logN + 3 ≤ tagBits
   noKappa : c.kappa = []
@@ -45,8 +44,8 @@ theorem Shape.logN_le_ext {c : Circuit} (S : Shape c) : c.logN ≤ extBasis := b
 
 /-- **`Z_V = S^m` on the deployed points.** -/
 theorem vanishing_omega {c : Circuit} (S : Shape c) : Vanishing (2 ^ c.logN) omega (digitPoly c.logN) := by
-  have h := vanishing_digitPoly (cantorBasis S.cantor) S.logN_le_ext S.logN_pos
-  have e : (Heap.omega (cantorBasis S.cantor) : Nat → E) = omega := funext fun i ↦ (omega_eq S.cantor i).symm
+  have h := vanishing_digitPoly (cantorBasis cantorOK) S.logN_le_ext S.logN_pos
+  have e : (Heap.omega (cantorBasis cantorOK) : Nat → E) = omega := funext fun i ↦ (omega_eq cantorOK i).symm
   rwa [e] at h
 
 /-- The public side's term `J`: its tag and value at the public scalars. -/

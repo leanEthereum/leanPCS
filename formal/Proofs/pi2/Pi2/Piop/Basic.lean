@@ -10,7 +10,7 @@ public import Base.Heap.Cantor
 The PIOP's polynomials live over `E = Spec.Field.E`, a field of characteristic two (`Common.FieldLaws`). Position `i`
 is the point `ω_i = point i` of the Cantor basis `beta` (`Spec.Pi2.Cantor`, `crates/membership/quotient/src/domain.rs`).
 
-**The one evaluated fact** about the basis is `CantorOK`: `β_0 = 1` and `S(β_(k+1)) = β_k` (`S(x) = x² + x`) for the
+**The one fact** about the basis is `CantorOK`, decided by the kernel (`cantorOK`): `β_0 = 1` and `S(β_(k+1)) = β_k` (`S(x) = x² + x`) for the
 36 vectors `beta_ext` computes. With it the basis is a `QuotientSecurity.CantorBasis` (`cantorBasis`) and `ω` is
 `Heap.omega` of it (`omega_eq`): additive in the positions' bits, injective on `[0, 2^36)`, and the digits
 `w_l = S^l` send `ω_i` to `ω_(i >> l)`. The verifier's digits `w_l(t)` are `S^l(t)` (`digits_getD`).
@@ -29,6 +29,10 @@ local notation "sq" => QuotientSecurity.sq
 def CantorOK : Prop := beta 0 = 1 ∧ ∀ k < extBasis - 1, sMap (beta (k + 1)) = beta k
 
 instance : Decidable CantorOK := inferInstanceAs (Decidable (_ ∧ ∀ k < extBasis - 1, _))
+
+set_option maxRecDepth 100000 in
+/-- **The deployed basis is a Cantor basis**, evaluated by the kernel (`decide`: `beta_ext`'s 36 vectors in `K`). -/
+theorem cantorOK : CantorOK := by decide
 
 /-- `S` commutes with `K ↪ E`. -/
 theorem kE_sMap (x : K) : kE (sMap x) = sq (kE x) := by
@@ -132,6 +136,10 @@ theorem digits_getD (t : E) (m : Nat) {l : Nat} (hl : l ≤ m) : (digits t m).ge
   rw [digits_eq, Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map,
     List.getElem?_range (by omega)]
   rfl
+
+/-- info: 'Pi2.Piop.cantorOK' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.cantorOK
 
 end Pi2.Piop
 
