@@ -2,13 +2,13 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 # Reproduces the EIP draft's two benchmarks (eip-draft_leanPCS.md, "Benchmarks"): `sh bench.sh`.
 #
-# 1. Zero-knowledge Keccak-256 Merkle membership (v5z, docs/membership/V5Z.md): the prover's time, then the
+# 1. Zero-knowledge Keccak-256 Merkle membership (v5d, docs/membership.md): the prover's time, then the
 #    contract's gas.
 # 2. leanVM by recursion, at XMSS leanXMSS signatures (default 8): the prover's time from leanVM's execution trace to
 #    the recursive proof and its openings, then the contract's gas, in two variants of π2's circuit: 2.a in D8t's rows
-#    of 8 (deployed, gas-optimized) and 2.b in S32's rows of 32 with the sumcheck fold (prover-optimized,
-#    docs/night/s32gas.md, docs/night/s32diet.md). The trace is written once, by leanVM at commit 9d50c92a3 (the
-#    Keccak VM) patched by crates/leanvm/univariate/src/prover/dump_keccak/apply.sh, and kept in $BENCH_DIR. The gas is measured on the
+#    of 8 (gas-optimized) and 2.b in S32's rows of 32 with the sumcheck fold (prover-optimized; docs/recursion.md).
+#    The trace is written once, by leanVM at commit 9d50c92a3 (the Keccak VM) patched by
+#    crates/leanvm/univariate/src/prover/dump_keccak/apply.sh, and kept in $BENCH_DIR. The gas is measured on the
 #    committed π1 proof at XMSS signatures (crates/leanvm/univariate/tests/vectors/keccak<XMSS>_rec4.txt).
 #
 # It ends with the figures of the EIP draft's table: the prover column (the measured prover time plus 0.1 s a PCS

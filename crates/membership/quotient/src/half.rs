@@ -1,8 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The pole condition of v5z, the half-domain membership proof whose gate and pins are merged into the quotient with
-//! the fixed constant `Y^3` (`docs/membership/V5Z_POLES.md`, `docs/membership/V5.md`).
+//! the fixed constant `Y^3` (`docs/membership.md`).
 //!
-//! **Labels** (v5c, `docs/night/mgas.md`). Cell `c` of a domain of `n = 2^m` cells sits at position `c >> 1` of the
+//! **Labels** (v5c, `docs/membership.md`). Cell `c` of a domain of `n = 2^m` cells sits at position `c >> 1` of the
 //! column `ũ` or `ṽ` ([`column()`]) over `T' = span(β_0 .. β_{m-2})`, and its label is
 //! [`label`]`(c) = point(c >> 1) + column(c) γ`, `γ = β_{m-1}`: a bijection of the cells onto
 //! `span(β_0 .. β_{m-1})`. Row `r`'s cells `X, Y, C, V` (`4r .. 4r + 3`) are `ũ(y)`, `ṽ(y)`, `ṽ(y + 1)`, `ũ(y + 1)`
@@ -15,11 +15,11 @@
 //!
 //! `D(c) = (α + ℓ(c))(α + ℓ(σ c))`, `G_r` row `r`'s gate error, `p` the pinned cells. Each error term **owns**
 //! the edges `c → σ c` of the cells in its denominator: a row's term its `X` and `C` cells' edges, a pin's its cell's
-//! ([`owner`]). **Lemma** (`V5Z_POLES.md` §2): if at some cell exactly one term whose error is not yet known to be
+//! ([`owner`]). **Lemma** (`docs/membership.md`): if at some cell exactly one term whose error is not yet known to be
 //! zero owns one of the cell's two edges (in and out), that term's top coefficient at the cell's label is its error
 //! times a nonzero constant, and nothing else has a pole there, so `B ≡ 0` forces that error to zero. [`peel`] applies
 //! the lemma until nothing changes: when it leaves no term, `B ≡ 0` forces every gate and pin error to zero.
-//! [`seeded`] states the same condition by cycles (`V5Z_POLES.md` §3), an independent computation of it.
+//! [`seeded`] states the same condition by cycles (`docs/membership.md`), an independent computation of it.
 
 use primitives::field::F64;
 
@@ -163,7 +163,7 @@ pub fn peel(sigma: &[u32]) -> Peeling {
     }
 }
 
-/// The same condition by cycles (`V5Z_POLES.md` §3): join each term to the cycles of the edges it owns; a component
+/// The same condition by cycles (`docs/membership.md`): join each term to the cycles of the edges it owns; a component
 /// is **seeded** if one of its cycles has an edge no term owns, or a cell whose two edges one term owns. Returns the
 /// number of terms in unseeded components (zero exactly when [`peel`] is complete).
 pub fn seeded(sigma: &[u32]) -> usize {
@@ -362,7 +362,7 @@ mod tests {
             .filter(|&c| padded[c] as usize == c)
             .count();
         assert_eq!(fixed, 4 * ((1 << LOG_ROWS) - circuit.used_rows));
-        // V5.md §6's variant: a padding row's two `ṽ`-cells (`Y`, `C` in v5c's placement) swapped by the wiring.
+        // docs/membership.md's variant: a padding row's two `ṽ`-cells (`Y`, `C` in v5c's placement) swapped by the wiring.
         let mut swapped = padded.clone();
         for r in circuit.used_rows..1 << LOG_ROWS {
             swapped[4 * r + 1] = 4 * r as u32 + 2;

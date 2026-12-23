@@ -1,5 +1,5 @@
 // New in this repository: adversarial and differential tests of the zerocheck's skipping of copied blocks
-// (`flock::zerocheck::multilinear::Dedup`, `flock::keccak::block_dedup`; docs/night/pi1speed.md §1), written for its
+// (`flock::zerocheck::multilinear::Dedup`, `flock::keccak::block_dedup`; docs/pi1.md), written for its
 // review. MIT OR Apache-2.0; see AGENTS.md.
 //! The zerocheck with copied blocks skipped against the zerocheck without, message by message:
 //!

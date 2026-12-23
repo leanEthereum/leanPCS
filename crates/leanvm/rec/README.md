@@ -11,9 +11,9 @@ leanPCS proof frame (`pi2::contract`): it runs π2's verifier on `claim ‖ tran
 π1's three claims (their hashes read from the transcript) and π2's three.
 
 On the real 128-signature proof (`crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`): a proof frame of
-570 B and 41,480 gas ([`AGENTS.md`](../../../AGENTS.md), "Numbers"). Design: [`SPEC-REC.md`](../../../docs/leanvm/rec/SPEC-REC.md)
-(the recursion), [`PI2.md`](../../../docs/leanvm/rec/PI2.md) (π2's PIOP),
-[`docs/night/eipfaithful.md`](../../../docs/night/eipfaithful.md) §7 (the proof frame).
+570 B and 41,480 gas ([`AGENTS.md`](../../../AGENTS.md), "Numbers"). Design:
+[`docs/recursion.md`](../../../docs/recursion.md) (π2, its circuit and PIOP) and
+[`docs/frame.md`](../../../docs/frame.md) (the proof frame).
 
 ```sh
 cargo test --release -p leanvm_rec                                                          # circuit, PIOP, contract

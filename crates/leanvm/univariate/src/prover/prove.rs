@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The prover (SPEC.md §3–§8), phase by phase, on a Keccak VM trace: `C1`, the challenges, Flock, the heap
+//! The prover (docs/pi1.md), phase by phase, on a Keccak VM trace: `C1`, the challenges, Flock, the heap
 //! and the quotients, `C2`, the values at `t`, the batching sumcheck, and the openings.
 //!
 //! It writes the stream the verifier reads (`crate::verifier::reduce`, through the contract's Keccak-256 chain) and
@@ -115,14 +115,14 @@ fn reads_unsent(tuple: &[Form], sent: &[bool]) -> bool {
 /// The prover's configuration.
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
-    /// Flock's variant (with it, the Fiat–Shamir shape): `KECCAK_MAIN`, `KECCAK_REC3` or `KECCAK_REC4`.
+    /// Flock's variant: `KECCAK_REC4`.
     pub variant: Variant,
     /// Check every combined claim against the committed stacks (slower).
     pub check: bool,
     /// Fill every stack's words past its blocks with pseudo-random words instead of zeros (a test that the verifier
     /// relies on nothing there).
     pub garbage: bool,
-    /// The setup commitment the contract's IV binds (SPEC.md §13, F2): `F`'s, which must be this program's and shape's
+    /// The setup commitment the contract's IV binds (docs/pi1.md): `F`'s, which must be this program's and shape's
     /// (`setup::shape_roots`; at the reference shape `SetupRoots::REFERENCE`).
     pub roots: SetupRoots,
     /// Commit `C1` and `C2` without keeping their codewords (twice their stacks) until their openings, which then
@@ -242,7 +242,7 @@ pub fn prove_streaming_with(
         .push((Commitment::Setup, stack_f.placed(), stack_f.layout.vars));
     clock.lap(&mut report, "C1 and setup: WHIR commits");
 
-    // 0. The seed (the contract's IV binds the setup root), then the six row counts (SPEC.md §13, F1), absorbed with
+    // 0. The seed (the contract's IV binds the setup root), then the six row counts (docs/pi1.md), absorbed with
     // C1's root.
     let seed = keccak_seed(&NAME, &contract_iv(&shape, config.variant, iv, &roots), &public);
     let mut writer = KeccakWriter::new(seed);
@@ -250,21 +250,20 @@ pub fn prove_streaming_with(
         writer.send_integer(rows, 4);
     }
     // C1's commitment: its root, then its out-of-domain answer, which binds the root to one polynomial before any
-    // challenge (docs/PCS_CLAIM.md).
+    // challenge (docs/pcs.md).
     writer.send_root(&committed1.root);
     writer.send(committed1.ood.into());
 
     // 2. The bus's and the constraints' challenges, as the verifier draws them (`verifier::bus_challenges`, squared in
     // E as the verifier squares them).
-    let fs = config.variant.fs;
-    let (alphas, beta, gamma, eq_first) = bus_challenges(fs, &mut writer);
+    let (alphas, beta, gamma, eq_first) = bus_challenges(&mut writer);
     let alphas: Vec<F192> = alphas.into_iter().map(F192::from).collect();
     let (beta, gamma) = (F192::from(beta), F192::from(gamma));
 
     // 3. Flock on the Keccak-f block, one block a SHA3 row (`flock.rs`), the walked (structured) terminal.
     {
         let log_n = leanvm_statement::layout::KECCAK_R1CS_LOG_SIZE + trace.heights[leanvm_statement::layout::OP_SHA3];
-        let out = super::flock::prove(&mut writer, flock, config.variant, log_n, eq_first)?;
+        let out = super::flock::prove(&mut writer, flock, config.variant, log_n, Some(eq_first))?;
         report
             .notes
             .push(format!("Flock's zerocheck and lincheck: {:.3} s", out.reduction_secs));
@@ -422,7 +421,7 @@ pub fn prove_streaming_with(
         stack2.fill_unused(0xC2);
     }
     // With `low_memory`, `C2`'s codeword is not kept either (its opening encodes the rows its queries open again):
-    // −0.69 GB at π1's openings for about 25 ms on AVX2 (`docs/night/rmem2.md`).
+    // −0.69 GB at π1's openings for about 25 ms on AVX2 (`docs/prover.md`).
     stack2.commit(!config.low_memory);
     let committed2 = stack2.committed();
     report
@@ -434,7 +433,7 @@ pub fn prove_streaming_with(
 
     // 7. The point and the values at it, in the verifier's order. π1-rec4: t with the ring switch's map's f_0 … f_3
     // (the verifier's; the prover's batch weights take the map from the verifier's replay below).
-    let t = F192::from(point_challenge(fs, &mut writer).0);
+    let t = F192::from(point_challenge(&mut writer).0);
     let digit_count = layout.h.max(r_w + 4) + 2;
     let w: Vec<F192> = std::iter::successors(Some(t), |&x| Some(x * x + x))
         .take(digit_count)
@@ -506,12 +505,7 @@ pub fn prove_streaming_with(
 
     // 8. ρ (π1-rec4: with the batch's λ and the map's f_4, f_5), then the combined claims: the verifier's own, on the
     // stream so far (`reduce_combined`, which reads nothing after ρ), the ring switch's weight as its 64 twisted terms.
-    let drawn_lambda = if fs.wide() {
-        Some(late_challenges(&mut writer).1)
-    } else {
-        writer.sample();
-        None
-    };
+    let lambda = F192::from(late_challenges(&mut writer).1);
     let combined: Vec<(Commitment, Combined<E>)> = {
         let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::collect());
         let c = reduce_combined(&shape, statement_words(&public), &mut channel, config.variant)
@@ -567,7 +561,6 @@ pub fn prove_streaming_with(
     }
 
     // 9. The point claims: the batching sumcheck.
-    let lambda = F192::from(drawn_lambda.unwrap_or_else(|| writer.sample()));
     let stacks: Vec<(&[F64], usize)> = combined
         .iter()
         .map(|(c, _)| {
@@ -575,16 +568,12 @@ pub fn prove_streaming_with(
             (&s.words[..], s.layout.vars)
         })
         .collect();
-    let (point, values) = if fs.paired_batch() {
-        // π1-rec3, π1-rec4: the batch two variables a round (SPEC.md §14.1), its claim the combined claims' values.
-        let target: F192 = combined
-            .iter()
-            .rev()
-            .fold(F192::ZERO, |acc, (_, claim)| acc * lambda + F192::from(claim.value));
-        super::batch::prove_pairs(&mut writer, &stacks, weights, lambda, target)?
-    } else {
-        super::batch::prove(&mut writer, &stacks, weights, lambda)?
-    };
+    // The batch two variables a round (docs/pi1.md), its claim the combined claims' values.
+    let target: F192 = combined
+        .iter()
+        .rev()
+        .fold(F192::ZERO, |acc, (_, claim)| acc * lambda + F192::from(claim.value));
+    let (point, values) = super::batch::prove_pairs(&mut writer, &stacks, weights, lambda, target)?;
     clock.lap(&mut report, "batching sumcheck");
     on_stream(&writer.stream);
     let mut openings = Vec::new();

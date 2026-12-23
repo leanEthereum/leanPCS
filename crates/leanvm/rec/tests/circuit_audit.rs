@@ -16,7 +16,7 @@
 //!    independent path encodes (`eval::call_inputs`: the recorded graph evaluated, `Claim::words`, the reference
 //!    encoder).
 //!
-//! 5. S32 (rows of 32, `audit_s32_*`, `docs/night/s32gas.md`): 1–4 on π1-rec4's real proofs,
+//! 5. S32 (rows of 32, `audit_s32_*`, `docs/recursion.md`): 1–4 on π1-rec4's real proofs,
 //!    and from the description alone every S32 role's formula against an independent transcription, each round's θ
 //!    sums a cycle of 64 rows (one row a slice), ρπ's wiring (lane `l` of slice `z` to lane `π(l)` of slice
 //!    `z + ρ(l)` of the next round's rows), ι's ones exactly at `RC_j`'s bits; a wrong push at every role of the
@@ -320,13 +320,7 @@ fn audit_rec4_400() {
     vectors::deep(|| audit("keccak_rec4", 8, LOG_WIDTH));
 }
 
-#[test]
-#[ignore]
-fn audit_rec3_128() {
-    vectors::deep(|| audit("keccak128_rec3", 8, LOG_WIDTH));
-}
-
-/// π2v8's constants on a real circuit (from the adversarial review of π2v8, `docs/night/rgas2.md`), from its
+/// π2v8's constants on a real circuit (from the adversarial review of π2v8, `docs/recursion.md`), from its
 /// description alone: no setup constant `κ`; the `one` region is one block without a padding row, its every role the
 /// constant 1, and no other formula has a constant; every live Χ row's cell 7 (ι's bit, read by role 0) holds the push
 /// of a `one` slot or of the row's own role 6 (formula 0), the ones 86 a permutation; a one feeding ι made zero and a
@@ -465,7 +459,7 @@ fn monomials_of(poly: &leanvm_rec::circuit::spec::Poly) -> Monomials {
     m
 }
 
-/// S32's formulas, transcribed again from `docs/night/s32gas.md` §1 (lane `x + 5y` at cell `x + 5y`; `25 + x` the
+/// S32's formulas, transcribed again from `docs/recursion.md` (lane `x + 5y` at cell `x + 5y`; `25 + x` the
 /// column sums; 30 ι's bit): `χ[x, y] = c(x, y) + c(x + 2, y) + c(x + 1, y) c(x + 2, y)` (`+ c_30` at `(0, 0)`).
 fn s32_expected(region: &str, role: usize) -> Monomials {
     let mut m = Monomials::new();

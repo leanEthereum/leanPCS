@@ -99,7 +99,7 @@ impl Stack {
     }
 
     /// Fill the words past every block (inside the committed lanes) with pseudo-random words: nothing the verifier
-    /// checks may depend on them (`PROVER.md`, "the stacks' unused words").
+    /// checks may depend on them (`docs/pi1.md`).
     pub fn fill_unused(&mut self, seed: u64) {
         let placed = self.placed() as usize;
         let mut state = seed | 1;

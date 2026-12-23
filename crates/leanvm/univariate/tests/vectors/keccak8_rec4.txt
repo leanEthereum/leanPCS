@@ -1,5 +1,5 @@
 # leanvm_univariate Rust->EVM test vector (tests/vectors/mod.rs): a real proof
-# the Keccak VM (leanVM 9d50c92a3, KECCAK.md), its run without the fill blocks: rows [2630, 3289, 2066, 3112, 1095, 1122]
+# the Keccak VM (leanVM 9d50c92a3, docs/pi1.md), its run without the fill blocks: rows [2630, 3289, 2066, 3112, 1095, 1122]
 config keccak_rec4
 shape 16 18 2630 3289 2066 3112 1095 1122
 public 423adb0f26acf65b34e91ee221a3ae877c62b214088d55dabfb7ad3cfcc2b766
