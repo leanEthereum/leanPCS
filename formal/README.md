@@ -82,9 +82,10 @@ files in place); then bring the sources in by `rsync` (leaving out `.lake` and `
 
 ## Membership v5d: knowledge soundness (`Proofs/membership`)
 
-`Membership.Soundness.knowledgeSoundness : Needs LeanPcs.pcsExtractor → Security.Membership.KnowledgeSoundness
-membershipExtractor`: membership's knowledge soundness at `ksBound`, given three bounds the PCS layer (`PcsUse`) proves
-on the traced experiment (`Membership.Soundness.Needs`). Its parts:
+**`Membership.Soundness.knowledgeSoundness_holds : Security.Membership.KnowledgeSoundness membershipExtractor`**, with
+no hypothesis, at `ksBound Q = (Q+2^33)/2^126 + (Q+2^33)²/2^255 + 3·extractionBound(Q+2^33)` (about 126 bits as
+`Q/ε`): from `knowledgeSoundness_of_needs` and `needs_holds : Needs LeanPcs.pcsExtractor` (`frame_le`, `pcs_le`,
+`chain_le`, on `PcsUse`). Its parts:
 
 | Module | What it proves |
 |---|---|
@@ -93,11 +94,9 @@ on the traced experiment (`Membership.Soundness.Needs`). Its parts:
 | `Membership.Claims.*` | the three claims of `Spec.Membership.claimsAt` holding of `W`, the index's committed words and `T` only if F1's verifier accepts their polynomials (`accepts_of_claims`), `W` and `T` read as F1's messages (`readW`, `readT`), the committed index as F1's (`index`, the additive transform `coefficients` inverted), `Y³ ∉ K` |
 | `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s three terms; off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
 
-**What `Needs` asks of `PcsUse`** (WP-P1), each on `experimentT`, for an adversary of at most `Q` calls: `frame`, an
-accepted frame whose openings are of other claims than the PIOP's (an `h40` collision over `π`), at most
-`(Q + 2^33)/2^128 + (Q + 2^33)²/2^256`; `pcs`, an accepted frame of the PIOP's claims that do not hold of the words
-leanPCS's extractor reads at `W` and `T` (or of the index's committed words), at most
-`3 · extractionBound (Q + 2^33) + (Q + 2^33)/2^128` (`PcsUse.Multi`, `PcsUse.Frame`, the honest index's extraction);
-`chain`, for any bad sets of at most `2^27`, `2^27`, `2^193` challenges chosen from the words extracted at the roots
-absorbed before them, an accepted frame whose challenges fall in them, at most
-`(Q + 2^33)/2^127 + (Q + 2^33)²/2^256` (`PcsUse.Fs`, `PcsUse.Stable`).
+**`Needs`**, each field on `experimentT` for an adversary of at most `Q < 2^126` calls (above it `ksBound Q ≥ 1`):
+`frame` (an accepted frame whose openings are of other claims than the PIOP's: an `h40` collision over `π`;
+`FrameBound`), `pcs` (an accepted frame of the PIOP's claims that do not hold of the words leanPCS's extractor reads at
+`W` and `T`, or of the index's committed words; `PcsBound`), `chain` (for bad sets of at most `2^27` challenges each,
+the third challenge's split into the conic's `t` and the wiring's `r`, chosen from the words extracted at the roots
+absorbed before them: an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound`).
