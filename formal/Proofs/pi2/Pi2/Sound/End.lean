@@ -9,9 +9,9 @@ import Mathlib.Tactic.Linarith
 
 π2 failing is an opening not extracted (`Pr_openingsBroken_le`, proved: leanPCS's extraction of the frame's
 openings), a setup whose honest words are not extracted, or a challenge in its bad set. **`pi2Sound_of`**: with
-`Algebra` (π2's PIOP on the compiled circuit) and the games' two bounds still taken (`Needs`: the setup's honest words
-extracted, `setupBound`; the chain's challenges off their bad sets, `chainBound`), π2's soundness
-`Pi2Sound fold cells LeanPcs.pcsExtractor` at `pi2Bound fold Q` (`bounds_le`).
+`Algebra` (π2's PIOP on the compiled circuit) and the games' two bounds (`Needs`: the setup's honest words extracted,
+`setupBound`, proved in `NeedsSetup`; the chain's challenges off their bad sets, `chainBound`, proved in `ChainEnd`),
+π2's soundness `Pi2Sound fold cells LeanPcs.pcsExtractor` at `pi2Bound fold Q` (`bounds_le`).
 -/
 
 @[expose] public section
