@@ -1,9 +1,9 @@
 module
 
-public import Membership.Zk.Compose.Real.Points
+public import Membership.Zk.Compose.Real.Unif
 
 /-!
-# Membership v5d's zero knowledge: the first step (WP-ZK4)
+# Membership v5d's zero knowledge: the first step
 
 * `Honest.lean`: the deployed prover with leanPCS's tree hash a call (`proveCellsH`), in the transfer's oracles
   (`honestZ`) and an environment's (`honestE`), and after a first phase in the random-oracle model (`honestWith`).
@@ -26,4 +26,6 @@ public import Membership.Zk.Compose.Real.Points
   (`DeployedBad`): `realClosePre_of_unif`.
 * `Points.lean`: the layouts' points of the data points are the deployed prover's (`wPoint_eq`, `tPoint_eq`);
   `toWords` read back (`toWords_toArray_of_size`).
+* `Unif.lean`: `UnifCoupling` holds (`unifCoupling_holds`), so `RealClosePre` follows from `DeployedBad`
+  (`realClosePre_of_bad`).
 -/
