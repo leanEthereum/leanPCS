@@ -439,6 +439,122 @@ theorem mle_ring (V : ℕ) (hV : V ≤ 64) (L : StackLayout) (rm : List E) (col 
   refine Mle.congr (mle_ringsel V (lv L col) off (by omega) pt rm) fun p _ ↦ ?_
   simp only [rowVal, ↓reduceIte]
 
+/-! ## A slot's contribution -/
+
+/-- `p_k` as the point of `V` coordinates reads it. -/
+def bangF (V k : ℕ) (y : E) : E := if k < V then y else default
+
+/-- A slot's row factor: its bits below `sb`, its point's from `sb`. -/
+def slotR (V j sb : ℕ) (P : List E) (k : ℕ) (y : E) : E :=
+  if k < sb then (if j.testBit k then bangF V k y else oprF V k y)
+  else if k - sb < min P.length (V - sb) then 1 + y + P.getD (k - sb) 0 else 1
+
+theorem aff_slotR (V j sb : ℕ) (P : List E) (k : ℕ) : Aff (slotR V j sb P k) := by
+  unfold slotR bangF oprF
+  intro y
+  split_ifs
+  · ring
+  · exact aff_const _ y
+  · linear_combination (-y) * (CharTwo.two_eq_zero : (2 : E) = 0)
+  · exact aff_const _ y
+  · linear_combination (-y - y * P.getD (k - sb) 0) * (CharTwo.two_eq_zero : (2 : E) = 0)
+  · exact aff_const _ y
+
+theorem bitsV_eq {V : ℕ} {p : List E} (hp : p.length = V) (j sb : ℕ) :
+    bitsV p j sb = ∏ k ∈ range sb, (if j.testBit k then bangF V k (p.getD k 0) else oprF V k (p.getD k 0)) := by
+  unfold bitsV
+  rw [foldl_mul_range (fun b ↦ if j.testBit b then p[b]! else (opr p)[b]!)]
+  refine Finset.prod_congr rfl fun k _ ↦ ?_
+  rw [bang_eq, opr_bang_V hp, hp]
+  rfl
+
+theorem getD_drop_opr {V : ℕ} {p : List E} (hp : p.length = V) (sb n : ℕ) (hn : n < V - sb) :
+    ((opr p).drop sb).getD n 0 = 1 + p.getD (sb + n) 0 := by
+  have h1 : sb + n < p.length := by omega
+  simp [opr, List.getD_eq_getElem?_getD, h1]
+
+theorem rowFromProd_eq {V : ℕ} {p : List E} (hp : p.length = V) (P : List E) (sb : ℕ) :
+    rowFromProd p P sb = ∏ n ∈ range (min P.length (V - sb)), (1 + p.getD (sb + n) 0 + P.getD n 0) := by
+  unfold rowFromProd
+  rw [zip_prod, one_mul]
+  have hl : ((opr p).drop sb).length = V - sb := by simp [opr, hp]
+  rw [hl]
+  exact Finset.prod_congr rfl fun n hn ↦ by
+    rw [getD_drop_opr hp sb n (by have := Finset.mem_range.mp hn; omega)]
+
+/-- **A slot's contribution** is multilinear where its point has at most `q_flock`'s variables. -/
+theorem mle_slot (V : ℕ) (hV : V ≤ 64) (L : StackLayout) (j : ℕ) (P : List E) (hP : P.length ≤ lv L .qflock)
+    (c : E) :
+    Mle V (fun p ↦ slotG p L P * (c * bitsV p j (lv L .qflock - P.length))) := by
+  set qv := lv L .qflock with hqv
+  set sb := qv - P.length with hsb
+  have hmle := mle_limbs V L .qflock c (fun p ↦ bitsV p j sb * rowFromProd p P sb) fun off ↦
+    Mle.congr (mle_rowsel V qv off (slotR V j sb P) (aff_slotR V j sb P) (by omega)) fun p hp ↦ by
+      congr 1
+      have hq : qv = sb + P.length := by omega
+      rw [hq, Finset.prod_range_add, bitsV_eq hp, rowFromProd_eq hp]
+      congr 1
+      · exact Finset.prod_congr rfl fun k hk ↦ by
+          simp only [slotR, Finset.mem_range.mp hk, ↓reduceIte]
+      · have e : ∏ n ∈ range (min P.length (V - sb)), (1 + p.getD (sb + n) 0 + P.getD n 0) =
+            ∏ n ∈ range P.length, (if n < min P.length (V - sb) then 1 + p.getD (sb + n) 0 + P.getD n 0 else 1) := by
+          rw [prod_ite_range P.length (min P.length (V - sb)) (fun n ↦ 1 + p.getD (sb + n) 0 + P.getD n 0)
+            (fun n ↦ n < min P.length (V - sb)) (by omega) fun n h ↦ h]
+          exact Finset.prod_congr rfl fun n hn ↦ (ite_eq_left (Finset.mem_range.mp hn)).symm
+        rw [e]
+        refine Finset.prod_congr rfl fun n _ ↦ ?_
+        simp only [slotR, show ¬ sb + n < sb by omega, ↓reduceIte, Nat.add_sub_cancel_left]
+  refine Mle.congr hmle fun p _ ↦ ?_
+  simp only [slotG]
+  ring
+
+/-- **A term's contribution is multilinear**, a slot's where its point has at most `q_flock`'s variables. -/
+theorem mle_contrib (V : ℕ) (hV : V ≤ 64) (L : StackLayout) (rm : List E) (col : Column) (pt : List E) (tw : ℕ)
+    (c : E) (hslot : ∀ j, col = .qflockSlot j → pt.length ≤ lv L .qflock) :
+    Mle V (fun p ↦ contrib p rm L col pt tw c) := by
+  by_cases hs : ∃ j, col = .qflockSlot j
+  · obtain ⟨j, rfl⟩ := hs
+    exact mle_slot V hV L j pt (hslot j rfl) c
+  · have hcol : ∀ j, col ≠ .qflockSlot j := fun j h ↦ hs ⟨j, h⟩
+    refine Mle.congr (?_ : Mle V (fun p ↦ rowVal p rm pt (lv L col) tw * (c * partSum p L col)))
+      fun p _ ↦ (contrib_row p rm L col pt tw c hcol).symm
+    by_cases htw : tw = ringTwist
+    · subst htw; exact mle_ring V hV L rm col pt c
+    · exact mle_row V hV L rm col pt tw htw c
+
+/-! ## A claim's weight -/
+
+/-- **A claim's weight is multilinear** in the batch's point, where its slots' points have at most `q_flock`'s
+variables. -/
+theorem mle_weightAt (V : ℕ) (hV : V ≤ 64) (claim : Combined E) (L : StackLayout) (hL : LimbsSmall L)
+    (rm : List E) (hslot : ∀ tm ∈ claim.terms, ∀ j, tm.1 = .qflockSlot j →
+      (claim.points.getD tm.2.1 []).length ≤ lv L .qflock) :
+    Mle V (fun p ↦ weightAtE claim L p 0 rm) :=
+  Mle.congr (Mle.listSum claim.terms
+    (fun tm p ↦ contrib p rm L tm.1 (claim.points.getD tm.2.1 []) tm.2.2.1 tm.2.2.2)
+    fun tm htm ↦ mle_contrib V hV L rm tm.1 _ tm.2.2.1 tm.2.2.2 (hslot tm htm))
+    fun p hp ↦ (weightAtE_eq claim L p 0 rm (by omega) hL).symm
+
+/-- **The slots' points are short**: in a commitment's combined claim, off `Z_bad`'s roots, every `q_flock` slot's
+point has at most `q_flock`'s variables (legacy `y_selfK`, `relsAtK_kinds`: the slots are at `y(t)`, its own merged
+point). -/
+def SlotsShort (D : Dep) : Prop :=
+  ∀ s ch fd t vals ρ c, CountsFit D.shape s.2 → FlockGood D.κ fd → (zb D fd).eval t ≠ 0 →
+    ∀ tm ∈ (combAt D s ch fd t vals ρ c).terms, ∀ j, tm.1 = .qflockSlot j →
+      ((combAt D s ch fd t vals ρ c).points.getD tm.2.1 []).length ≤ lv (layoutOf D.shape c) .qflock
+
+/-- **`weightMle`** from the batch's variables and the slots' points. -/
+theorem weightMle_of (D : Dep) (hV : batchV D.shape ≤ 64) (hS : SlotsShort D) (s : St4) (ch : List E)
+    (fd : Done) (t : E) (vals : List E) (ρ : E) (r : List E) (c : Commitment) (hc : CountsFit D.shape s.2)
+    (hf : FlockGood D.κ fd) (hz : (zb D fd).eval t ≠ 0) (hr : r.length = batchV D.shape) :
+    foldAll (fun u ↦ weightAtE (combAt D s ch fd t vals ρ c) (layoutOf D.shape c) (bitsE u (batchV D.shape)) 0
+      (ringMapAt D.κ fd)) r 0 =
+      weightAtE (combAt D s ch fd t vals ρ c) (layoutOf D.shape c) r 0 (ringMapAt D.κ fd) :=
+  mle_weightAt _ hV _ _ (limbsSmall_of D.shape hV c) _ (hS s ch fd t vals ρ c hc hf hz) r hr
+
+/-- info: 'Pi1.Ids.weightMle_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Ids.weightMle_of
+
 end Pi1.Ids
 
 end

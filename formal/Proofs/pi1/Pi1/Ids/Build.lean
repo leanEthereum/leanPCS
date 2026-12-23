@@ -91,7 +91,8 @@ s.2's counts)`, `stack s c = kvStack … c` (`Pi1.Stack.Mapping`), `input s = in
 
 **`FinalBridges D`** (`Pi1.Ids.FinalBatch`): `allCommitted` (proved, `Pi1.Ids.allCommitted`), `batchSmall`
 (as in `Bridges4`; the base id then unread, `weightBase_of_linear weightAtLinear`), `stackFold` (proved, `Pi1.Ids.stackFold`), `layoutVars` (proved,
-`Pi1.Ids.layoutVars`), `weightMle` (legacy `WeightMleK`, `IdsW/WeightMle.lean`) — owner A.
+`Pi1.Ids.layoutVars`), `slotsShort : SlotsShort D` (with `batchSmall` it gives the former `weightMle`,
+`Pi1.Ids.weightMle_of`; legacy `y_selfK`, `relsAtK_kinds`, `IdsW/WeightMle.lean`) — owner A.
 
 **`hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np`**: from the shapes' numbers (`Pi1.Sound.Link.Shapes`).
 -/
