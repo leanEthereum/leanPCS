@@ -1,6 +1,9 @@
 module
 
 public import Base.Field.Bridge
+public import Base.Rpm.Absorb
+public import Base.Rpm.Prob
+public import Base.Rpm.Rerun
 
 /-!
 # Base
