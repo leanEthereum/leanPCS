@@ -19,7 +19,7 @@ hybrids of `Games.lean`:
 | `layout_close` (`W`) | `hybW1` | `hybW2` | `layoutError (Q + envCalls)` |
 | `boundaryEq` | `hybW2` | `hybT1` | `0` |
 | `layout_close` (`T`) | `hybT1` | `hybT2` | `layoutError (Q + envCalls)` |
-| `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` |
+| `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` (`Compose/EndClose/`) |
 
 * **`layout_close`** is proved: leanPCS's three one-opening steps for every environment (`rom_close_lazy`,
   `lazy_close_fake`, `refuse_close`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
