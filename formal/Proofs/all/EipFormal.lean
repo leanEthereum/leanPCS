@@ -21,7 +21,9 @@ public import Spec.KeccakVm.Machine
 public import Spec.KeccakVm.Tables
 public import Spec.Membership.Circuit
 public import Spec.Membership.Contract
+public import Spec.Membership.Domain
 public import Spec.Membership.Data.Circuit
+public import Spec.Membership.Data.Layout
 public import Spec.Membership.Data.Graph
 public import Spec.Membership.Data.Index
 public import Spec.Membership.Half

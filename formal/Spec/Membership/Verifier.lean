@@ -1,25 +1,42 @@
 module
 
 public import Spec.Membership.Transcript
+public import Spec.Membership.Data.Index
 
 /-!
 # Membership: the verifier
 
-`crates/membership/quotient/src/v5z/verifier.rs`: the label `membership-v5d ‖ index ‖ resolved claim`, the reduction
-to three claims (on `W`, the index, `T`) and the revealed values `X, C, V + Y`; the PIOP contract's function on
-`claim ‖ transcript` (346 bytes), which returns `pcs_statement` of the three claims.
+`crates/membership/quotient/src/v5z/verifier.rs` (`label`, `stream`, `limb_coordinates`, `y3`, `reduce`,
+`embed_point`, `verify`, `Claims::pcs_claims`), `v5z/mod.rs` (`NAME`, `supported`) and the PIOP contract's function
+(`crates/membership/evm/src/v5z.rs`, `codegen.rs`'s entry).
 
-Port in progress (WP0 froze the names): what is marked `STUB(WP-…)` is a placeholder, an `opaque`
-constant or a placeholder body, which the named work package replaces by the transcription of the Rust,
-keeping the name. The signatures are WP0's best reading of the Rust; the package that fills a stub may refine
-its signature, and says so.
+**Transcript** (label `membership-v5d ‖ index root ‖ index ood ‖ resolved claim`): `W` (root, answer) → `α` → `T`
+(root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`.
+
+**Claims**, `p_k = w_k(s) / (1 + w_k(s))` (`k < h = m − 1`):
+* **witness**, on `W` at `embedPoint (c₀, p₁ … p_{h−1}, t)`, `c₀ = (t + s)/(1 + t + s)`, value
+  `N'/(1 + t + s) · [(1 + t²) X + t² C + (t + t²) S]`, `N' = Π_{1 ≤ k < h} 1/(1 + w_k(s))`;
+* **wiring**, on the index at `(p₀ … p_{h−1}, r)`: `N ((1 + r) next_u + r next_v)`, `N = N'/(1 + w₀(s))`;
+* **copy**, on `T` at `(p₀ … p_{xb−1}, ε₀, ε₁, 0, p_{xb} … p_{h−1}, ζ/(1 + ζ), κ)`, `ε₀ = Y²/(1 + Y²)`,
+  `ε₁ = Y/(1 + Y)`, `ζ = Z'(s) s`, `κ = D_u D_v/(ζ + D_u D_v)`: `ε N/(1 + ζ) · s · rest/(ζ + D_u D_v)`,
+  `ε = 1/((1 + Y)(1 + Y²))`, `rest = X S_u D_v + C S_v D_u + Y³ [Z' (X + v)/Z_{P'} D_v + Z_{R'}(s + 1) G]`.
+
+It rejects (`none`) a size outside `2^14 … 2^22` rows, a stream of other than eleven scalars, a root whose first
+scalar has a third limb, and a degenerate challenge (a zero among `1 + w_k(s)`, `1 + ζ`, `ζ + D_u D_v`, `s + p_k`,
+`1 + t + s`, `s`, `Z'(s)`). The Rust inverts one product after that check; here each inverse is taken alone, the
+same values.
+
+**The PIOP contract's function** (`verifyFrameAt`): on `claim ‖ transcript` (346 bytes: `32, 64`, the key, `y`,
+`root`, two 40-byte roots, seven 24-byte scalars) it returns `pcs_statement` of the three claims, or reverts: input
+of another length, other lengths than `32, 64`, a nonempty `piop_key`, a proof the verifier rejects. (It also
+reverts on value, which a pure call never carries.)
 -/
 
 @[expose] public section
 
 namespace Spec.Membership
 
-open LeanVM.Parameters
+open LeanVM.Parameters LeanVM.Semantics
 
 /-- The transcript's name (`v5z::NAME`). -/
 def name : Bytes := ascii "membership-v5d"
@@ -28,11 +45,14 @@ def name : Bytes := ascii "membership-v5d"
 def minLogRows : Nat := 14
 def maxLogRows : Nat := 22
 
+/-- `supported`. -/
+def supported (logRows : Nat) : Bool := decide (minLogRows ≤ logRows ∧ logRows ≤ maxLogRows)
+
 /-- **A claim** on a commitment: a point and a value. -/
 structure Claim where
   point : List E
   value : E
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
 /-- The commitments a proof names. -/
 structure Commitments where
@@ -45,10 +65,10 @@ structure Claims where
   witness : Claim
   wiring : Claim
   copy : Claim
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
-/-- **What the reduction leaves** (`Reduced`): the roots' scalars, the out-of-domain answers, the three claims and the
-revealed values `X, C, V + Y`. -/
+/-- **What the reduction leaves** (`Reduced`): the roots' scalars, the out-of-domain answers, the three claims, the
+revealed `X, C, S`. -/
 structure Reduced where
   roots : (E × E) × (E × E)
   oods : E × E
@@ -56,22 +76,153 @@ structure Reduced where
   revealed : E × E × E
   deriving Inhabited
 
-/-- The label (`verifier::label`). STUB(WP-S2) -/
-opaque label (index : LeanPcs.Commitment) (statement : Statement) : Bytes
+/-- `Y`. -/
+def ey : E := E.ofLimbs 0 1 0
 
-/-- The reduction on a proof's bytes (`verifier::reduce`). STUB(WP-S2) -/
-opaque reduce (index : LeanPcs.Commitment) (statement : Statement) (proof : Bytes) (logRows : Nat) : Option Reduced
+/-- `y3`: `Y³ = Y + 1`. -/
+def y3 : E := ey + 1
 
-/-- The verifier down to the commitments and the three claims (`verifier::verify`). STUB(WP-S2) -/
-opaque verify (index : LeanPcs.Commitment) (statement : Statement) (proof : Bytes) (logRows : Nat) :
-    Option (Commitments × Claims)
+/-- `limb_coordinates`: `(ε₀, ε₁) = (Y²/(1 + Y²), Y/(1 + Y))` and the scale `1/((1 + Y)(1 + Y²))`. -/
+def limbCoordinates : (E × E) × E :=
+  let d0 := 1 + ey
+  let d1 := 1 + ey * ey
+  ((ey * ey * d1⁻¹, ey * d0⁻¹), (d0 * d1)⁻¹)
 
-/-- The three claims' bytes, in order `W`, index, `T` (`Claims::pcs_claims`). STUB(WP-S2) -/
-opaque Claims.pcsClaims (claims : Claims) (index : LeanPcs.Commitment) (commitments : Commitments) : List Bytes
+/-- **`label`**: `NAME`, the index commitment (its root, its answer), the proof frame's resolved claim. -/
+def label (index : LeanPcs.Commitment) (statement : Statement) : Bytes :=
+  name ++ LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++ statement.resolvedClaim.bytes
 
-/-- **The PIOP contract's function**: on `claim ‖ transcript`, the statement `pcs_statement` of the three claims, or
-`none`. STUB(WP-S2) -/
-opaque verifyFrame (input : Bytes) : Option Bytes
+/-- The statement as the Rust's types hold it: 32-byte `y` and `root`, a 32-byte key whose `piop_key` (its bytes
+after the 20-byte address) is empty (`key_is_empty`). -/
+def Statement.wellFormed (s : Statement) : Bool :=
+  s.y.length == 32 && s.root.length == 32 && s.piop.length == 32 && (s.piop.drop 20).all (· == 0)
+
+/-- **The claims at the challenges** (`reduce` after its reads), or `none` on a degenerate challenge. -/
+def claimsAt (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV : E) : Option Claims :=
+  let m := logRows + 2
+  let h := m - 1
+  let xb := kernelBits m
+  let w := chain s (h + 1)
+  let wk (k : Nat) : E := w.getD k 0
+  let z := wk h
+  let zeta := z * s
+  let gamma := ofK (gamma1 (2 ^ h))
+  let du := (alpha + s) * (alpha + nextU)
+  let dv := (alpha + s + gamma) * (alpha + nextV)
+  let dd := du * dv
+  let denominators := (List.range h).map (fun k ↦ 1 + wk k) ++ [1 + zeta, zeta + dd] ++
+    pinPoints.map (fun p ↦ s + ofK p) ++ [1 + t + s]
+  if denominators.foldl (· * ·) 1 * s * z = 0 then none
+  else
+    let p := (List.range h).map fun k ↦ wk k * (1 + wk k)⁻¹
+    let nRest := (List.range' 1 (h - 1)).foldl (fun acc k ↦ acc * (1 + wk k)⁻¹) 1
+    let nAll := nRest * (1 + wk 0)⁻¹
+    let conicInverse := (1 + t + s)⁻¹
+    let c0 := (t + s) * conicInverse
+    let t2 := t * t
+    let witnessValue := nRest * conicInverse * ((1 + t2) * x + t2 * c + (t + t2) * sum)
+    let witnessPoint := embedPoint ([c0] ++ p.drop 1 ++ [t])
+    let wiringValue := nAll * ((1 + r) * nextU + r * nextV)
+    let gate := sum + c + x * c
+    let tau := rowsVanishing h
+    let zRowsNext := (List.range h).foldl (fun acc k ↦ acc + ofK (tau.getD k 0) * wk k) (ofK (tau.getD 0 0))
+    let pinInverse (k : Nat) : E := (s + ofK (pinPoints.getD k 0))⁻¹
+    let pinned := (List.range publicRows).foldl
+      (fun acc k ↦
+        if k < publicWords then acc + ofK (words.getD k 0) * ofK (pinWeights.getD k 0) * pinInverse k
+        else if anchorValues [] k = 0 then acc
+        else acc + ofK (pinWeights.getD k 0 * anchorValues [] k) * pinInverse k)
+      (x * (List.range publicRows).foldl (fun acc k ↦ acc * pinInverse k) 1)
+    let rest := x * (s + nextU) * dv + c * (s + gamma + nextV) * du + y3 * (z * pinned * dv + zRowsNext * gate)
+    let ((e0, e1), scale) := limbCoordinates
+    let copyInverse := (zeta + dd)⁻¹
+    let copyValue := scale * nAll * (1 + zeta)⁻¹ * s * rest * copyInverse
+    let copyPoint := p.take xb ++ [e0, e1, 0] ++ p.drop xb ++ [zeta * (1 + zeta)⁻¹, dd * copyInverse]
+    some ⟨⟨witnessPoint, witnessValue⟩, ⟨p ++ [r], wiringValue⟩, ⟨copyPoint, copyValue⟩⟩
+
+section With
+
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- **The reduction** over `π` (`reduce`): the stream `W` root's two scalars, `W`'s answer, `T`'s three, `X, C, S`,
+`next_u`, `next_v` read through the chain seeded by `label`, down to three claims. -/
+def reduceWith (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+    m (Option Reduced) := do
+  let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
+  if !supported logRows || w0.c2 != 0 || t0.c2 != 0 then return none
+  let chain ← Chain.initWith π (label index statement)
+  let (alpha, chain) ← (chain.absorbAll [w0, w1, wOod]).sampleWith π
+  let (s, chain) ← (chain.absorbAll [t0, t1, tOod]).sampleWith π
+  let (t, chain) ← (chain.absorbAll [x, c, sum, nextU, nextV]).sampleWith π
+  let (r, _) ← chain.sampleWith π
+  return (claimsAt logRows statement.words alpha s t r x c sum nextU nextV).map fun claims ↦
+    ⟨((w0, w1), (t0, t1)), (wOod, tOod), claims, (x, c, sum)⟩
+
+/-- **The verifier down to the commitments and the three claims** over `π` (`verify`): the statement well-formed
+(`Statement.wellFormed`), then `reduceWith`. -/
+def verifyWith (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+    m (Option (Commitments × Claims)) := do
+  if !statement.wellFormed then return none
+  let some reduced ← reduceWith π index statement stream logRows | return none
+  let some wRoot := halvesRoot reduced.roots.1 | return none
+  let some tRoot := halvesRoot reduced.roots.2 | return none
+  return some (⟨⟨LeanPcs.digestOfBytes wRoot, reduced.oods.1⟩, ⟨LeanPcs.digestOfBytes tRoot, reduced.oods.2⟩⟩,
+    reduced.claims)
+
+end With
+
+/-- `reduceWith` over Keccak-f[1600]. -/
+def reduce (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+    Option Reduced :=
+  Id.run (reduceWith Frame.keccakPermutation index statement stream logRows)
+
+/-- `verifyWith` over Keccak-f[1600] (`verify`). -/
+def verify (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+    Option (Commitments × Claims) :=
+  Id.run (verifyWith Frame.keccakPermutation index statement stream logRows)
+
+/-- A claim's bytes on a commitment (`Commitment::pcs_claim`, `PcsClaim::encode`): leanPCS's. -/
+def Claim.bytes (claim : Claim) (on : LeanPcs.Commitment) : Bytes :=
+  LeanPcs.claimBytes ⟨claim.point.length, Frame.logInvRate⟩ on ⟨⟨⟨claim.point⟩, rfl⟩, claim.value⟩
+
+/-- **The three claims' bytes** in order `W`, index, `T` (`Claims::pcs_claims`). -/
+def Claims.pcsClaims (claims : Claims) (index : LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=
+  [claims.witness.bytes commitments.witness, claims.wiring.bytes index, claims.copy.bytes commitments.table]
+
+/-- The contract's input's length: the resolved claim (98), two roots (80), seven scalars (168). -/
+def inputLen : Nat := 346
+
+/-- The statement and the stream of the contract's input (`parse`): the key, `y`, `root` from the claim; each
+root's two scalars (`rootHalves`) then its answer, then the five other scalars. -/
+def parseInput (input : Bytes) : Statement × List E :=
+  let scalar (i : Nat) : E := elementOfBytes ((input.drop (178 + 24 * i)).take 24)
+  let root (k : Nat) : E × E := rootHalves ((input.drop (98 + 40 * k)).take 40)
+  (⟨(input.drop 34).take 32, (input.drop 66).take 32, (input.drop 2).take 32⟩,
+    [(root 0).1, (root 0).2, scalar 0, (root 1).1, (root 1).2, scalar 1] ++ (List.range 5).map (scalar ∘ (· + 2)))
+
+section With
+
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- **The PIOP contract's function** over `π`, at an index commitment and a size: on `claim ‖ transcript`, the three
+claims' bytes (`W`'s, the index's, `T`'s), whose `pcs_statement` the contract returns, or `none` where it reverts. -/
+def verifyFrameAt (index : LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) := do
+  if input.length != inputLen || input.take 2 != [32, 64] then return none
+  let (statement, stream) := parseInput input
+  let some (commitments, claims) ← verifyWith π index statement stream logRows | return none
+  return some (claims.pcsClaims index commitments)
+
+/-- **The deployed PIOP contract's function over `π`**, at the index commitment `index` (deployed:
+`Data.indexCommitment`), `2^22` rows: the three claims' bytes, or `none`. -/
+def verifyFrameWith (index : LeanPcs.Commitment) (input : Bytes) : m (Option (List Bytes)) :=
+  verifyFrameAt π index logRows input
+
+end With
+
+/-- **The PIOP contract's function**: over Keccak-f[1600], at `Data.indexCommitment`, the statement
+`pcs_statement` of the three claims, or `none`. -/
+def verifyFrame (input : Bytes) : Option Bytes :=
+  (Id.run (verifyFrameWith Frame.keccakPermutation Data.indexCommitment input)).map Frame.pcsStatement
 
 end Spec.Membership
 

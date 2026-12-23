@@ -23,12 +23,12 @@ use crate::codegen::{CLAIM_BYTES, COMMITMENT, Ending, ROOT_BYTES, SCALAR_BYTES, 
 use crate::record::Node;
 use crate::v5z::{INPUT_LEN, contract, deployed, index_words, input};
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// A word of the contract's outputs: `n<node>`, `c<32 bytes>`, `d<calldata offset>`.
-fn word(w: &Word) -> String {
+pub(crate) fn word(w: &Word) -> String {
     match w {
         Word::Node(id) => format!("n{id}"),
         Word::Calldata(offset) => format!("d{offset}"),
@@ -37,7 +37,7 @@ fn word(w: &Word) -> String {
 }
 
 /// A node as `Spec.Evm.Node` (`crate::codegen`'s `Dag::code`).
-fn node(n: &Node) -> String {
+pub(crate) fn node(n: &Node) -> String {
     match *n {
         Node::Const([c0, c1, c2]) => format!("c {c0} {c1} {c2}"),
         Node::Statement(k) => format!("d {} 8", STATEMENT + 8 * k as usize),

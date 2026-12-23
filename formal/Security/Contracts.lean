@@ -1,7 +1,7 @@
 module
 
 public import Spec.Membership.Contract
-public import Spec.Membership.Oracle
+public import Spec.Membership.Prover
 public import Spec.Pi2.Oracle
 
 /-!
