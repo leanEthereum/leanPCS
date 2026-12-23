@@ -21,6 +21,8 @@
 //! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`). `PIPELINE_FILES`: π2's big tables in files
 //! (by default on Android below 3 GiB available; `docs/night/mem2a.md`). `PI2_ROWS=32`: π2's circuit in S32's rows of
 //! 32 (`docs/night/s32gas.md`), `PI2_ROWS=16` in S16's rows of 16 (`docs/night/s16.md`), D8t's rows of 8 by default.
+//! `PI1_FS=rec5`: π1-rec5, the values at `t` carried in
+//! Flock's calls (`docs/night/pi1fs.md`), π1-rec4 by default.
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;
@@ -152,6 +154,7 @@ fn trace_to_recursion() {
             std::path::Path::new(&dir),
             Options {
                 log_width,
+                pi1: leanvm_rec::pi1_from_env(),
                 fast,
                 late_stripe,
                 files,
@@ -262,10 +265,22 @@ fn trace_to_recursion() {
                 warm_anon = warm_anon.max(pass_anon);
             }
             let l = out.laps;
+            let rec4 = pipeline.options.pi1 == leanvm_rec::PI1;
             let laps: Vec<(&str, f64)> = vec![
-                ("π1-rec4: proof, to its stream", l.streamed),
                 (
-                    "π1-rec4: its openings (π2's witness replayed meanwhile)",
+                    if rec4 {
+                        "π1-rec4: proof, to its stream"
+                    } else {
+                        "π1-rec5: proof, to its stream"
+                    },
+                    l.streamed,
+                ),
+                (
+                    if rec4 {
+                        "π1-rec4: its openings (π2's witness replayed meanwhile)"
+                    } else {
+                        "π1-rec5: its openings (π2's witness replayed meanwhile)"
+                    },
                     l.pi1_done - l.streamed,
                 ),
                 ("π2: its witness, replayed", l.replayed),
@@ -334,7 +349,9 @@ fn trace_to_recursion() {
             println!("{name} keccak {print}");
         }
         // The committed vector read at the reference shape only (from the source tree, which a phone does not have).
-        let reference = (shape == leanvm_rec::REFERENCE).then(|| vectors::committed(leanvm_rec::PI1_VECTOR_128));
+        // π1-rec4's only: π1-rec5 (`PI1_FS=rec5`) has no vector at the reference shape.
+        let reference = (shape == leanvm_rec::REFERENCE && pipeline.options.pi1 == leanvm_rec::PI1)
+            .then(|| vectors::committed(leanvm_rec::PI1_VECTOR_128));
         let d8t = log_width == LOG_WIDTH;
         if let Some(reference) = reference.filter(|r| d8t && r.shape == shape && r.public == pipeline.public) {
             assert_eq!(

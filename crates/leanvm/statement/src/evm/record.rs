@@ -272,4 +272,8 @@ impl Channel<Sym> for Recorder {
     fn next_narrow(&mut self) -> Result<Sym, VerifierError> {
         Ok(self.input(20))
     }
+
+    fn unabsorbed(&self) -> usize {
+        (self.cursor - self.absorbed) as usize
+    }
 }

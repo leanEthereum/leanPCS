@@ -17,7 +17,7 @@ use leanvm_statement::layout::{
 use leanvm_statement::multilinear::{eq_kernel, log2_ceil};
 use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::{Scalar, enter};
-use leanvm_statement::transcript::{Channel, Draws, FsShape, squares, sumcheck, sumcheck_pairs_drawn};
+use leanvm_statement::transcript::{Channel, Draws, Filler, FsShape, squares, sumcheck, sumcheck_pairs_drawn};
 
 use crate::claims::{COMMITMENTS, Column, Combined, Commitment, Relations, Term, term};
 use crate::domain::{
@@ -112,6 +112,34 @@ pub fn sent_columns(table: &Table) -> Vec<usize> {
             .map(|&name| column_index(table, name)),
     );
     sent
+}
+
+/// `tuple`'s fingerprint needs a sent value: one of its monomials reads an unsent column ([`linearise`] leaves terms).
+pub fn reads_unsent(tuple: &[Form], sent: &[bool]) -> bool {
+    tuple.iter().any(|form| {
+        form.terms()
+            .any(|(monomial, c)| *c != E::default() && monomial.iter().any(|&i| !sent[i]))
+    })
+}
+
+/// The values at `t` the stream holds (SPEC.md §8), a constant of the tables: each table's sent columns and the
+/// fingerprints they leave unknown, the memory's three, the bytecode's two, `T(t)` and `Q_W(t)`. π1-rec5 carries
+/// them in Flock's calls ([`FsShape::Rec5`]).
+pub fn values_at_t() -> usize {
+    let mut count = 3 + 2 + 2;
+    for table in tables() {
+        let columns = sent_columns(&table);
+        let mut sent = vec![false; table.width()];
+        for &c in &columns {
+            sent[c] = true;
+        }
+        count += columns.len();
+        for (pulled, pushed) in table.flushes.pull.iter().zip(&table.flushes.push) {
+            count += reads_unsent(pulled, &sent) as usize;
+            count += reads_unsent(&flush_difference(pushed, pulled), &sent) as usize;
+        }
+    }
+    count
 }
 
 /// `Σ_s weights[s] · tuple[s]` split into what the sent values give and the terms in the other columns.
@@ -395,6 +423,13 @@ pub const KECCAK_REC4: Variant = Variant {
     fs: FsShape::Rec4,
 };
 
+/// π1-rec5 (`docs/night/pi1fs.md`): [`KECCAK_REC4`] with `C2`'s commitment and `t` before Flock, and the values at
+/// `t` carried in Flock's calls (`FsShape::Rec5`): the same stream bytes in another order, fewer Keccak-f in π2.
+pub const KECCAK_REC5: Variant = Variant {
+    skip: 3,
+    fs: FsShape::Rec5,
+};
+
 /// The challenges after `C1`'s commitment: the bus's `α` (one by one, or with π1-rec3 `c, c², c⁴, c⁸` of one `c`),
 /// `β`, the constraints' `γ`; under π1-rec4 one wide draw that also gives Flock's zerocheck its first eq coordinate.
 pub fn bus_challenges<S: Scalar>(fs: FsShape, draws: &mut impl Draws<S>) -> (Vec<S>, S, S, Option<S>) {
@@ -420,10 +455,17 @@ pub fn point_challenge<S: Scalar>(fs: FsShape, draws: &mut impl Draws<S>) -> (S,
     }
 }
 
-/// π1-rec4's draw after the values at `t`: `ρ`, the batch's `λ` and the ring switch's map's last two challenges.
-pub fn late_challenges<S: Scalar>(draws: &mut impl Draws<S>) -> (S, S, [S; 2]) {
-    let [rho, lambda, f4, f5]: [S; 4] = draws.wide(4).try_into().unwrap_or_else(|_| panic!("four challenges"));
-    (rho, lambda, [f4, f5])
+/// π1-rec4's draw after the values at `t`: `ρ`, the batch's `λ` and the ring switch's map's last two challenges;
+/// π1-rec5's: `ρ`, `λ` and the map's last one (its `f_0 … f_4` drawn after the slices, [`slices_challenges`]).
+pub fn late_challenges<S: Scalar>(fs: FsShape, draws: &mut impl Draws<S>) -> (S, S, Vec<S>) {
+    let mut drawn = draws.wide(if fs.fills() { 3 } else { 4 });
+    let tail = drawn.split_off(2);
+    (drawn[0], drawn[1], tail)
+}
+
+/// π1-rec5's draw after the slices (with the values at `t` they carry): the ring switch's map's `f_0 … f_4`.
+pub fn slices_challenges<S: Scalar>(draws: &mut impl Draws<S>) -> Vec<S> {
+    draws.wide(5)
 }
 
 /// The verifier (SPEC.md §4–§8): `public_words` are the public input's four 64-bit words, low first. Its claims: one
@@ -450,6 +492,24 @@ pub fn reduce<S: Scalar + PartialEq, C: Channel<S>>(
 /// combination of each commitment's into one weighted claim. It reads nothing after `ρ`, so a prover runs it on its
 /// stream so far to learn the claims.
 pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
+    shape: &Shape,
+    public_words: [S; 4],
+    channel: &mut C,
+    variant: Variant,
+) -> Result<Combination<S>, VerifierError> {
+    if variant.fs.fills() {
+        // π1-rec5: the values at t carried by Flock's calls, read through a filler.
+        let mut filler = Filler::new(channel);
+        let combination = reduce_walk(shape, public_words, &mut filler, variant)?;
+        filler.finish()?;
+        Ok(combination)
+    } else {
+        reduce_walk(shape, public_words, channel, variant)
+    }
+}
+
+/// [`reduce_combined`]'s walk.
+fn reduce_walk<S: Scalar + PartialEq, C: Channel<S>>(
     shape: &Shape,
     public_words: [S; 4],
     channel: &mut C,
@@ -488,15 +548,36 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
     // 2. Flock, on C1's q_flock: the zerocheck and the lincheck on the Keccak-f block (one permutation a `SHA3`
     // row), its terminal by the block's structure, the slices sent; its ring switch's map and target (FLOCK.md).
     // π1-rec4: the ring switch's map is drawn later (with t, then with ρ).
+    // π1-rec5: C2's commitment and t first (3 below), and Flock's calls carry the values at t (docs/night/pi1fs.md).
+    let early = if variant.fs.fills() {
+        let root2 = channel.next_root()?;
+        let ood2 = channel.next_scalar()?;
+        let t = channel.sample();
+        channel.carry(values_at_t());
+        Some((root2, ood2, t))
+    } else {
+        None
+    };
     let log_flock = KECCAK_R1CS_LOG_SIZE + heights[OP_SHA3];
     let (flock_point, flock_slices) = flock_min::verify_walked::<S, Keccak>(log_flock, variant, channel, eq_first)?;
     let mut flock_end = (!variant.fs.wide()).then(|| flock_min::ring_end(&flock_slices, channel));
 
     // 3. C2, then the point. π1-rec4: t and the ring switch's map's f_0 … f_3 are one wide draw, which absorbs the
-    // slices and C2's commitment.
-    let root2 = channel.next_root()?;
-    let ood2 = channel.next_scalar()?;
-    let (t, mut ring_map_drawn) = point_challenge(variant.fs, channel);
+    // slices and C2's commitment. π1-rec5: the map's f_0 … f_4 are drawn after the slices, then the reads take the
+    // carried values.
+    let (root2, ood2, t, mut ring_map_drawn) = match early {
+        Some((root2, ood2, t)) => {
+            let map = slices_challenges(channel);
+            channel.carried();
+            (root2, ood2, t, map)
+        }
+        None => {
+            let root2 = channel.next_root()?;
+            let ood2 = channel.next_scalar()?;
+            let (t, map) = point_challenge(variant.fs, channel);
+            (root2, ood2, t, map)
+        }
+    };
     let digit_count = h.max(r_w + 4) + 2;
     let w = {
         let _phase = enter("digits, vanishing polynomials, coordinates");
@@ -702,10 +783,10 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
         relations.push(terms, constraint_value);
     }
 
-    // 8 (π1-rec4). ρ, the batch's λ and the map's f_4, f_5: one wide draw after the values at t. The ring switch's
-    // relation, whose target the map gives, is then pushed where 7 pushes it, before the combination.
-    let late = variant.fs.wide().then(|| late_challenges(channel));
-    if let Some((_, _, tail)) = late {
+    // 8 (π1-rec4). ρ, the batch's λ and the map's f_4, f_5 (π1-rec5: f_5): one wide draw after the values at t. The
+    // ring switch's relation, whose target the map gives, is then pushed where 7 pushes it, before the combination.
+    let late = variant.fs.wide().then(|| late_challenges(variant.fs, channel));
+    if let Some((_, _, tail)) = &late {
         ring_map_drawn.extend(tail);
         flock_end = Some(flock_min::ring_end_at(&flock_slices, ring_map_drawn));
     }

@@ -72,6 +72,21 @@ pub trait Channel<S: Scalar> {
     fn sample_wide(&mut self, _count: usize) -> Vec<S> {
         unimplemented!("this channel draws no wide challenges")
     }
+
+    /// The stream bytes read since the last challenge, which the next one absorbs ([`Filler`]'s rule).
+    fn unabsorbed(&self) -> usize {
+        unimplemented!("this channel does not count its absorbed bytes")
+    }
+
+    /// π1-rec5 ([`Filler::start`]): the next challenges carry `count` scalars.
+    fn carry(&mut self, _count: usize) {
+        unimplemented!("this channel carries no scalars: wrap it in a Filler")
+    }
+
+    /// π1-rec5 ([`Filler::values`]): the next reads take the carried scalars first.
+    fn carried(&mut self) {
+        unimplemented!("this channel carries no scalars: wrap it in a Filler")
+    }
 }
 
 /// What draws challenges: a verifier's [`Channel`], or the prover's [`KeccakWriter`] (the same chain), so that the
@@ -166,6 +181,12 @@ pub enum FsShape {
     /// `f_4`, `f_5`. 107 Keccak-f in π1's transcript at the reference shape on leanPCS (106 on version 1's 32-byte
     /// roots, against π1-rec3's 116 there).
     Rec4 = 4,
+    /// `π1-rec5`'s (`docs/night/pi1fs.md`): [`FsShape::Rec4`] with `C2`'s commitment and `t` before Flock, and the
+    /// values at `t` carried in the room the Keccak-f blocks of Flock's calls leave ([`Filler`], [`fill_count`]):
+    /// `C2`'s commitment absorbed alone, `t` drawn from it; Flock's calls each carry as many of the values as fill
+    /// their last block; the slices' call draws the ring map's `f_0 … f_4` (wide); the values left, then `f_5`, `ρ`
+    /// and the batch's `λ` (wide). The stream holds π1-rec4's bytes in another order.
+    Rec5 = 5,
 }
 
 /// The narrow challenge of a hash's challenge: its limb 2 cut to 32 bits, 160 bits in all. Soundness: a sumcheck round
@@ -181,8 +202,8 @@ impl FsShape {
     pub fn draw<S: Scalar>(self, draws: &mut impl Draws<S>, count: usize) -> Vec<S> {
         match self {
             FsShape::Main => (0..count).map(|_| draws.one()).collect(),
-            FsShape::Rec3 | FsShape::Rec4 if count == 0 => Vec::new(),
-            FsShape::Rec3 | FsShape::Rec4 => squares(draws.one(), count),
+            FsShape::Rec3 | FsShape::Rec4 | FsShape::Rec5 if count == 0 => Vec::new(),
+            FsShape::Rec3 | FsShape::Rec4 | FsShape::Rec5 => squares(draws.one(), count),
         }
     }
 
@@ -192,9 +213,146 @@ impl FsShape {
         self != FsShape::Main
     }
 
-    /// The challenges no message separates come from one wide draw ([`Channel::sample_wide`]; π1-rec4).
+    /// The challenges no message separates come from one wide draw ([`Channel::sample_wide`]; π1-rec4, π1-rec5).
     pub fn wide(self) -> bool {
-        self == FsShape::Rec4
+        matches!(self, FsShape::Rec4 | FsShape::Rec5)
+    }
+
+    /// `C2`'s commitment and `t` come before Flock, whose calls carry the values at `t` ([`Filler`]; π1-rec5).
+    pub fn fills(self) -> bool {
+        self == FsShape::Rec5
+    }
+}
+
+/// How many 24-byte scalars a call that absorbs `absorbed` stream bytes (besides the 32-byte state) can carry at no
+/// Keccak-f more: the room its last block leaves after the state, the bytes and pad10*1's at least one byte.
+pub fn fill_count(absorbed: usize) -> usize {
+    let used = 32 + absorbed + 1;
+    let room = used.div_ceil(RATE_BYTES) * RATE_BYTES - used;
+    room / 24
+}
+
+/// π1-rec5's channel ([`FsShape::Rec5`], `docs/night/pi1fs.md`): it carries `count` scalars (the values at `t`) in the
+/// room of the calls it draws through. Before each challenge it reads, while any are left, as many scalars as
+/// [`fill_count`] gives for the bytes the call absorbs, so that they are absorbed with it; [`Filler::values`] then
+/// makes the next reads take them, in order, and the stream's after them. The prover's side is
+/// [`KeccakWriter::carry`].
+pub struct Filler<'a, S, C> {
+    inner: &'a mut C,
+    left: usize,
+    carried: std::collections::VecDeque<S>,
+    reading: bool,
+    failed: Option<VerifierError>,
+}
+
+impl<'a, S: Scalar, C: Channel<S>> Filler<'a, S, C> {
+    /// A channel that carries nothing until [`Filler::start`].
+    pub fn new(inner: &'a mut C) -> Self {
+        Self {
+            inner,
+            left: 0,
+            carried: std::collections::VecDeque::new(),
+            reading: false,
+            failed: None,
+        }
+    }
+
+    /// The next challenges carry `count` scalars, as many each as [`fill_count`] gives, until they are all carried.
+    pub fn start(&mut self, count: usize) {
+        assert!(!self.reading && self.left == 0, "one run of carried scalars");
+        self.left = count;
+    }
+
+    /// The next reads take the carried scalars first; no challenge carries any more.
+    pub fn values(&mut self) {
+        self.reading = true;
+        self.left = 0;
+    }
+
+    /// Every carried scalar was read.
+    pub fn finish(&self) -> Result<(), VerifierError> {
+        if let Some(error) = self.failed {
+            return Err(error);
+        }
+        require(self.carried.is_empty(), VerifierError::StreamNotConsumed)
+    }
+
+    fn carry(&mut self) {
+        if self.reading || self.left == 0 {
+            return;
+        }
+        let n = self.left.min(fill_count(self.inner.unabsorbed()));
+        let _phase = crate::scalar::enter("values at t, carried by Flock's calls");
+        for _ in 0..n {
+            match self.inner.next_scalar() {
+                Ok(x) => self.carried.push_back(x),
+                Err(e) => {
+                    self.failed.get_or_insert(e);
+                }
+            }
+        }
+        self.left -= n;
+    }
+}
+
+impl<S: Scalar, C: Channel<S>> Channel<S> for Filler<'_, S, C> {
+    fn next_scalar(&mut self) -> Result<S, VerifierError> {
+        if self.reading {
+            if let Some(error) = self.failed {
+                return Err(error);
+            }
+            if let Some(x) = self.carried.pop_front() {
+                return Ok(x);
+            }
+        }
+        self.inner.next_scalar()
+    }
+
+    fn next_root(&mut self) -> Result<[S; 2], VerifierError> {
+        self.inner.next_root()
+    }
+
+    fn sample(&mut self) -> S {
+        self.carry();
+        self.inner.sample()
+    }
+
+    fn sample_narrow(&mut self) -> S {
+        self.carry();
+        self.inner.sample_narrow()
+    }
+
+    fn sample_wide(&mut self, count: usize) -> Vec<S> {
+        self.carry();
+        self.inner.sample_wide(count)
+    }
+
+    fn require_zero(&mut self, value: S, error: VerifierError) -> Result<(), VerifierError> {
+        self.inner.require_zero(value, error)
+    }
+
+    fn require_nonzero(&mut self, value: S, error: VerifierError) -> Result<(), VerifierError> {
+        self.inner.require_nonzero(value, error)
+    }
+
+    fn next_integer(&mut self, bytes: usize) -> Result<S, VerifierError> {
+        self.inner.next_integer(bytes)
+    }
+
+    fn next_narrow(&mut self) -> Result<S, VerifierError> {
+        self.inner.next_narrow()
+    }
+
+    fn unabsorbed(&self) -> usize {
+        self.inner.unabsorbed()
+    }
+
+    fn carry(&mut self, count: usize) {
+        self.start(count);
+    }
+
+    fn carried(&mut self) {
+        self.values();
     }
 }
 
@@ -534,6 +692,10 @@ impl Channel<E> for KeccakChannel<'_> {
         let word = |r: &[u8]| r.iter().fold(0u64, |acc, &b| acc << 8 | b as u64);
         Ok(E::new(word(&bytes[12..20]), word(&bytes[4..12]), word(&bytes[0..4])))
     }
+
+    fn unabsorbed(&self) -> usize {
+        self.cursor - self.absorbed
+    }
 }
 
 /// The contract's chain, prover side: writes the calldata stream and draws the same challenges.
@@ -541,6 +703,8 @@ pub struct KeccakWriter {
     pub stream: Vec<u8>,
     absorbed: usize,
     state: [u8; 32],
+    /// The scalars still to carry ([`KeccakWriter::carry`]), next first.
+    carried: std::collections::VecDeque<E>,
 }
 
 impl KeccakWriter {
@@ -549,6 +713,29 @@ impl KeccakWriter {
             stream: Vec::new(),
             absorbed: 0,
             state: seed,
+            carried: std::collections::VecDeque::new(),
+        }
+    }
+
+    /// π1-rec5's carried scalars ([`Filler`]): before each challenge, as many of `values` as [`fill_count`] gives
+    /// for the bytes the call absorbs are sent, in order, until [`KeccakWriter::carry_rest`].
+    pub fn carry(&mut self, values: Vec<E>) {
+        assert!(self.carried.is_empty(), "one run of carried scalars at a time");
+        self.carried = values.into();
+    }
+
+    /// The carried scalars left, sent now (after them the verifier reads the stream's).
+    pub fn carry_rest(&mut self) {
+        while let Some(x) = self.carried.pop_front() {
+            self.send(x);
+        }
+    }
+
+    fn carry_some(&mut self) {
+        let n = self.carried.len().min(fill_count(self.stream.len() - self.absorbed));
+        for _ in 0..n {
+            let x = self.carried.pop_front().expect("a carried scalar");
+            self.send(x);
         }
     }
 
@@ -575,6 +762,7 @@ impl KeccakWriter {
     }
 
     pub fn sample(&mut self) -> E {
+        self.carry_some();
         let input = [&self.state[..], &self.stream[self.absorbed..]].concat();
         self.absorbed = self.stream.len();
         self.state = keccak256(&input);
@@ -588,6 +776,7 @@ impl KeccakWriter {
 
     /// [`Channel::sample_wide`]'s challenges.
     pub fn sample_wide(&mut self, count: usize) -> Vec<E> {
+        self.carry_some();
         let input = [&self.state[..], &self.stream[self.absorbed..]].concat();
         self.absorbed = self.stream.len();
         let (state, challenges) = wide_draw(&input, count);
@@ -654,6 +843,105 @@ mod tests {
         assert_eq!(plain.sample(), a[0]);
         plain.send(E::new(5, 6, 7));
         assert_eq!(plain.sample(), b);
+    }
+
+    /// π1-rec5's carried scalars ([`Filler`], [`KeccakWriter::carry`]): each call carries what fills its last block
+    /// ([`fill_count`]); the writer and a filled channel agree on the stream and the challenges, the carried scalars
+    /// read back in order, the ones left read from the stream; a carried scalar flipped changes the challenge of the
+    /// call that carried it; a stream cut short is refused.
+    #[test]
+    fn filler_carries_values_in_the_calls_room() {
+        assert_eq!(
+            fill_count(48),
+            2,
+            "a sumcheck round of two scalars: 81 bytes, room for two"
+        );
+        assert_eq!(
+            fill_count(192),
+            1,
+            "the skip's eight scalars: 225 bytes in two blocks, room for one"
+        );
+        assert_eq!(
+            fill_count(1536),
+            2,
+            "the slices: 1,569 bytes in twelve blocks, room for two"
+        );
+        assert_eq!(fill_count(103), 0, "a full block");
+        let seed = keccak_seed(b"leanVM-filled-v1", &[3; 32], &[4; 32]);
+        let values: Vec<E> = (0..9).map(|i| E::new(100 + i, i, 7)).collect();
+        let messages = [2usize, 8, 2, 4];
+        let write = |values: &[E]| {
+            let mut writer = KeccakWriter::new(seed);
+            writer.send(E::new(1, 2, 3));
+            let first = writer.sample();
+            writer.carry(values.to_vec());
+            let mut drawn = vec![first];
+            for (k, &n) in messages.iter().enumerate() {
+                for i in 0..n {
+                    writer.send(E::new(k as u64, i as u64, 9));
+                }
+                drawn.push(if k == 1 {
+                    writer.sample_wide(3)[2]
+                } else {
+                    writer.sample()
+                });
+            }
+            writer.carry_rest();
+            drawn.push(writer.sample());
+            (writer.stream, drawn)
+        };
+        let (stream, drawn) = write(&values);
+        assert_eq!(stream.len(), 24 * (1 + messages.iter().sum::<usize>() + values.len()));
+        let read = |stream: &[u8]| -> Result<(Vec<E>, Vec<E>), VerifierError> {
+            let mut channel = KeccakChannel::new(seed, stream, Checks::Enforce);
+            let mut filler = Filler::new(&mut channel);
+            filler.next_scalar()?;
+            let mut drawn = vec![filler.sample()];
+            filler.start(values.len());
+            for (k, &n) in messages.iter().enumerate() {
+                filler.next_scalars(n)?;
+                drawn.push(if k == 1 {
+                    filler.sample_wide(3)[2]
+                } else {
+                    filler.sample()
+                });
+            }
+            filler.values();
+            let got = filler.next_scalars(values.len())?;
+            drawn.push(filler.sample());
+            filler.finish()?;
+            channel.finish()?;
+            Ok((got, drawn))
+        };
+        let (got, theirs) = read(&stream).expect("the filled stream reads back");
+        assert_eq!(got, values, "the carried scalars, in order");
+        assert_eq!(theirs, drawn, "the same challenges");
+        // Carried: two, one, two, none (a call of four scalars has no room for one); four left for the last call.
+        let carried: usize = messages.iter().map(|&n| fill_count(24 * n)).sum();
+        assert_eq!(carried, 5);
+        let mut plain = KeccakWriter::new(seed);
+        plain.send(E::new(1, 2, 3));
+        plain.sample();
+        for (k, &n) in messages.iter().enumerate() {
+            for i in 0..n {
+                plain.send(E::new(k as u64, i as u64, 9));
+            }
+            plain.sample();
+        }
+        assert_ne!(
+            plain.stream,
+            stream[..plain.stream.len()],
+            "the carried scalars sit inside the calls"
+        );
+        // A carried scalar flipped: the next challenge changes.
+        let mut bad = stream.clone();
+        bad[24 + 2 * 24 + 23] ^= 1;
+        let (got, theirs) = read(&bad).expect("reads");
+        assert_ne!(got[0], values[0]);
+        assert_eq!(theirs[..1], drawn[..1]);
+        assert_ne!(theirs[1], drawn[1], "the call that carried it draws another challenge");
+        // Cut short: refused.
+        assert!(read(&stream[..stream.len() - 24]).is_err());
     }
 
     use crate::field::ONE;

@@ -59,7 +59,7 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// hashes none (its circuit fits `2^24` so, at 32 signatures: `tests/circuit.rs`, `keccak_32_d8t_fits`).
 pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
     match fs {
-        FsShape::Rec4 => &[0, 1, 2],
+        FsShape::Rec4 | FsShape::Rec5 => &[0, 1, 2],
         FsShape::Rec3 => &[0],
         FsShape::Main => &[],
     }

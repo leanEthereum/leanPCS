@@ -17,7 +17,7 @@ use leanvm_univariate::contract::{SetupRoots, calldata, compile_verifier, record
 use leanvm_univariate::prover::check::on_domain;
 use leanvm_univariate::prover::prove::{Config, OpeningProof, Proof, prove, verify};
 use leanvm_univariate::prover::trace::Trace;
-use leanvm_univariate::{KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, Variant};
+use leanvm_univariate::{KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, KECCAK_REC5, Variant};
 use primitives::field::F192;
 
 fn dir() -> Option<std::path::PathBuf> {
@@ -218,7 +218,8 @@ fn end_to_end(variant: Variant) {
     let inputs: Vec<Vec<u8>> = proof.openings.iter().map(|o| o.claim().encode()).collect();
     let data = calldata(&public, &proof.stream);
     let stream = proof.stream.clone();
-    // π1-rec4 has no contract (its wide draws are no `KECCAK256`): the Rust verifier's claims are the openings'.
+    // π1-rec4 and π1-rec5 have no contract (their wide draws are no `KECCAK256`): the Rust verifier's claims are the
+    // openings'.
     let wide = variant.fs.wide();
     if wide {
         let (reduced, zero, nonzero) =
@@ -231,7 +232,10 @@ fn end_to_end(variant: Variant) {
             .map(|c| c.encode())
             .collect();
         assert_eq!(claims, inputs, "the Rust verifier's claims are the openings'");
-        println!("  π1-rec4: no contract; the Rust verifier's claims are the openings'");
+        println!(
+            "  {:?}: no contract; the Rust verifier's claims are the openings'",
+            variant.fs
+        );
     }
     let (accepted, rejected, gas, calls) = if wide {
         (Some(vec![0; 40]), 0, 0, inputs.clone())
@@ -269,7 +273,10 @@ fn end_to_end(variant: Variant) {
         })
     };
     if wide {
-        println!("  π1-rec4 has no contract: checked against the Rust verifier (its claims, the openings' above)");
+        println!(
+            "  {:?} has no contract: checked against the Rust verifier (its claims, the openings' above)",
+            variant.fs
+        );
     } else {
         println!(
             "  the contract returns the statement of its {} claims on the real proof, {gas} gas of execution; parity with the Rust verifier",
@@ -357,6 +364,15 @@ fn proves_and_verifies_keccak_rec3() {
 #[ignore]
 fn proves_and_verifies_keccak_rec4() {
     end_to_end(KECCAK_REC4);
+}
+
+/// The Keccak VM's π1-rec5 (`docs/night/pi1fs.md`): π1-rec4 with `C2`'s commitment and `t` before Flock and the values
+/// at `t` carried in Flock's calls (`FsShape::Rec5`). No contract either: the Rust verifier's claims are checked against
+/// the openings'.
+#[test]
+#[ignore]
+fn proves_and_verifies_keccak_rec5() {
+    end_to_end(KECCAK_REC5);
 }
 
 /// The setup commitment a contract for this trace's program and shape is generated with (SPEC.md §13, F2): `F`'s root

@@ -8,35 +8,37 @@
 //!
 //! `cargo test --release -p leanvm_rec --test counts -- --include-ignored --nocapture`
 
-#[path = "../../univariate/tests/vectors/mod.rs"]
-mod vectors;
 #[path = "counts/count.rs"]
 mod count;
+#[path = "../../univariate/tests/vectors/mod.rs"]
+mod vectors;
 
-use leanvm_statement::evm::record::Node;
-use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::keccak_seed;
 use count::{Counts, count, shared};
 use leanvm_rec::eval::{call_inputs, checks, evaluate};
 use leanvm_rec::{REFERENCE, permutations};
+use leanvm_statement::evm::record::Node;
+use leanvm_statement::shapes::PROGRAM_IV;
+use leanvm_statement::transcript::keccak_seed;
 use leanvm_univariate::contract::{NAME, Recorded, record_verifier};
-use leanvm_univariate::{KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, Variant};
+use leanvm_univariate::{KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, KECCAK_REC5, Shape, Variant};
 
 #[test]
 fn the_graph_is_the_verifier_on_real_proofs() {
     vectors::deep(|| {
-        for name in ["keccak", "keccak128_rec3", "keccak_rec3", "keccak128_rec4", "keccak_rec4"] {
+        for name in [
+            "keccak",
+            "keccak128_rec3",
+            "keccak_rec3",
+            "keccak128_rec4",
+            "keccak_rec4",
+        ] {
             let v = vectors::committed(name);
             let variant = vectors::variant_of(&v.config);
             let roots = vectors::setup_roots(&v);
             let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, variant, &roots);
             let stream = &v.calldata[vectors::PI1_STREAM_AT..];
             assert_eq!(stream.len(), recorded.stream_len);
-            let seed = keccak_seed(
-                &NAME,
-                &recorded.iv(&PROGRAM_IV),
-                &v.public,
-            );
+            let seed = keccak_seed(&NAME, &recorded.iv(&PROGRAM_IV), &v.public);
             let values = evaluate(&recorded.graph, seed, &v.public, stream);
             let inputs = call_inputs(&recorded, &values, stream);
             assert_eq!(
@@ -90,7 +92,51 @@ fn configs() -> Vec<Config> {
             name: "Keccak VM π1-rec4 (KECCAK_REC4)".into(),
             variant: KECCAK_REC4,
         },
+        Config {
+            name: "Keccak VM π1-rec5 (KECCAK_REC5)".into(),
+            variant: KECCAK_REC5,
+        },
     ]
+}
+
+/// The shape of leanVM's trace of 8 leanXMSS signatures (13,314 cycles; `docs/night/shape8.md`).
+const SHAPE8: Shape = Shape {
+    log_memory: 16,
+    log_bytecode: 18,
+    table_rows: [2630, 3289, 2066, 3112, 1095, 1122],
+};
+
+/// π1-rec5 (`docs/night/pi1fs.md`) against π1-rec4 at 128 and 8 signatures: the same stream bytes, every one hashed
+/// but the batch's three end values, the same challenges, fewer Keccak-f; the values at `t` carried in Flock's calls.
+#[test]
+fn rec5_carries_the_values_at_t() {
+    vectors::deep(|| {
+        // (shape, π1-rec4's Keccak-f, π1-rec5's).
+        for (name, shape, perms) in [
+            ("128 signatures", REFERENCE, (107, 92)),
+            ("8 signatures", SHAPE8, (99, 85)),
+        ] {
+            let rec4 = count(&record_verifier(&shape, KECCAK_REC4));
+            let rec5 = count(&record_verifier(&shape, KECCAK_REC5));
+            println!(
+                "{name}: stream {} B; Keccak-256 calls {} → {}; Keccak-f {} → {}; values at t {}",
+                rec4.stream_bytes,
+                rec4.hash_lengths.len(),
+                rec5.hash_lengths.len(),
+                rec4.permutations,
+                rec5.permutations,
+                leanvm_univariate::verifier::values_at_t()
+            );
+            assert_eq!(rec5.stream_bytes, rec4.stream_bytes, "{name}: the same stream");
+            assert_eq!(
+                rec5.hashed_stream_bytes, rec4.hashed_stream_bytes,
+                "{name}: every byte hashed as before"
+            );
+            assert_eq!(rec5.challenges, rec4.challenges, "{name}: the same challenges");
+            assert_eq!(rec5.claims.len(), rec4.claims.len(), "{name}: the same claims");
+            assert_eq!((rec4.permutations, rec5.permutations), perms, "{name}: Keccak-f");
+        }
+    });
 }
 
 fn print_counts(name: &str, recorded: &Recorded, c: &Counts) {

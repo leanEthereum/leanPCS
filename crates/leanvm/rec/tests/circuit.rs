@@ -365,6 +365,69 @@ fn keccak_rec4_400_d8t() {
     vectors::deep(|| run("keccak_rec4", 24, (0.90, 1.0), 1 << 24, &[0, 1, 2]));
 }
 
+/// π1-rec5 at 8 signatures (`docs/night/pi1fs.md`), D8t: the values at `t` carried in Flock's calls, 14 Keccak-f fewer
+/// than π1-rec4's on the same trace; `N` stays `2^24`. Both real proofs' circuits hold, their calls are the vectors'
+/// claims, and mutations are caught (`run`).
+#[test]
+fn keccak_rec5_8_d8t() {
+    vectors::deep(|| {
+        let rec5 = run("keccak8_rec5", 24, (0.70, 0.85), 1 << 24, &[0, 1, 2]);
+        let rec4 = run("keccak8_rec4", 24, (0.85, 0.92), 1 << 24, &[0, 1, 2]);
+        println!(
+            "8 signatures, D8t: π1-rec4 {rec4} positions, π1-rec5 {rec5} ({} fewer)",
+            rec4 - rec5
+        );
+        assert_eq!((rec4, rec5), REC5_8_D8T, "the positions used");
+    });
+}
+
+/// π1-rec4's and π1-rec5's positions at 8 signatures in D8t (`keccak_rec5_8_d8t`).
+const REC5_8_D8T: (usize, usize) = (14_771_440, 13_049_200);
+
+/// π1-rec4 against π1-rec5 (`docs/night/pi1fs.md`, ignored): their recorded verifiers at 8, 128, 400 and 1,000
+/// signatures compiled on sample streams (the circuit depends on the graph only) in D8t's rows and S32's, π1's three
+/// claims hashed if they fit: `N` and the positions used.
+#[test]
+#[ignore = "compiles sixteen circuits on sample streams"]
+fn rec5_budget() {
+    vectors::deep(|| {
+        let shapes = [
+            ("8", vectors::committed("keccak8_rec4").shape),
+            ("128", leanvm_rec::REFERENCE),
+            ("400", vectors::committed("keccak_rec4").shape),
+            (
+                "1000",
+                leanvm_univariate::Shape::of(&leanvm_statement::shapes::by_xmss(1000).shape),
+            ),
+        ];
+        for (name, shape) in shapes {
+            for variant in [leanvm_univariate::KECCAK_REC4, leanvm_univariate::KECCAK_REC5] {
+                let recorded =
+                    record_verifier_with(&shape, variant, &leanvm_univariate::contract::SetupRoots::REFERENCE);
+                let stream = leanvm_univariate::contract::sample_stream(recorded.stream_len, 0x5eed);
+                let inputs = Inputs {
+                    program_iv: PROGRAM_IV,
+                    public: [0x5a; 32],
+                    stream: &stream,
+                };
+                for (rows, log_width) in [("D8t", LOG_WIDTH), ("S32", S32_LOG_WIDTH)] {
+                    let c = pi2(&recorded, &inputs, log_width);
+                    let s = &c.finished.stats;
+                    println!(
+                        "BUDGET {name} signatures, {:?}, {rows}: Keccak-f {}, N = 2^{}, {} positions used ({:.1}%), claims hashed {:?}",
+                        variant.fs,
+                        c.permutations,
+                        s.log_n,
+                        s.positions_used,
+                        100.0 * s.fill(),
+                        c.finished.circuit.hashed
+                    );
+                }
+            }
+        }
+    });
+}
+
 /// π1-rec3 (the Lean's) at the reference shape: `compile::hashed_claims` gives its longer transcript room for `C1`'s
 /// claim alone (D16v: 94.6%).
 #[test]

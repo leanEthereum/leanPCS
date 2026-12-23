@@ -20,6 +20,7 @@ fn main() {
         pcs_claim::threads_from_env();
         let options = Options {
             log_width: log_width_from_env(),
+            pi1: leanvm_rec::pi1_from_env(),
             fast: false,
             late_stripe: false,
             files: false,
