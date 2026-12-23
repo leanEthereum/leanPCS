@@ -3,6 +3,7 @@ module
 
 public import Pi1.Sound.Chain.Bound
 public import Pi1.Rounds.Prob
+public import Pi1.Rounds.RecStatement
 
 /-!
 # The rounds' counts from the round-by-round errors
@@ -54,7 +55,30 @@ theorem ncard_turn_le_of_sound {n : ℕ} (hn : n ≤ 5) (P : List E → Prop) {c
   rw [ENNReal.div_mul_cancel hE hE', ENNReal.div_mul_cancel hE hE'] at h2
   exact_mod_cast h2
 
+open Classical in
+/-- **A narrow round's count**: a set of challenges `x` whose narrow cut has `P`, at most `c` of them, is at most
+`c · 2^(1088 − 192)` rate answers of a plain draw, the challenge narrowed (`Spec.Pi1.narrow`, which is
+`UniStatement.narrowE`). -/
+theorem ncard_narrow_le (P : E → Prop) {c : ℕ}
+    (h : (Finset.univ.filter fun x : E ↦ P (UniStatement.narrowE x)).card ≤ c) :
+    {a : RateAns | P (UniStatement.narrowE ((chalsOf 1 a).headD 0))}.ncard ≤ c * 2 ^ (1088 - 192 * 1) := by
+  refine ncard_chals_le (count := 1) (by norm_num) (fun l ↦ P (UniStatement.narrowE (l.headD 0))) ?_
+  refine le_trans (le_of_eq ?_) h
+  refine Finset.card_bij (fun v _ ↦ v 0) (fun v hv ↦ ?_) (fun v _ w _ hvw ↦ ?_) (fun x hx ↦ ?_)
+  · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hv ⊢
+    simpa [List.ofFn_succ] using hv
+  · funext i
+    fin_cases i
+    exact hvw
+  · refine ⟨fun _ ↦ x, ?_, rfl⟩
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx ⊢
+    simpa [List.ofFn_succ] using hx
+
 end Pi1.Sound.Chain
+
+/-- info: 'Pi1.Sound.Chain.ncard_narrow_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.Chain.ncard_narrow_le
 
 /-- info: 'Pi1.Sound.Chain.ncard_turn_le_of_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
