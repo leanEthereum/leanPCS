@@ -162,3 +162,15 @@ end Ring
 end UniKeccakSound.Rec4
 
 end
+
+/-- info: 'UniKeccakSound.Rec4.card_exists_bad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniKeccakSound.Rec4.card_exists_bad_le
+
+/-- info: 'UniKeccakSound.Rec4.ringBad_split_first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniKeccakSound.Rec4.ringBad_split_first
+
+/-- info: 'UniKeccakSound.Rec4.ringBad_split_second' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniKeccakSound.Rec4.ringBad_split_second

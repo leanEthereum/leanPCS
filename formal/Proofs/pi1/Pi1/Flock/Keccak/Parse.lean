@@ -424,3 +424,7 @@ end
 /-- info: 'UniKeccakSound.KF.badAtK_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms UniKeccakSound.KF.badAtK_congr
+
+/-- info: 'UniKeccakSound.KF.card_kBad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms UniKeccakSound.KF.card_kBad
