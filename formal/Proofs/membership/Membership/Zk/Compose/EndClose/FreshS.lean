@@ -330,6 +330,56 @@ theorem attempt_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c
     rw [attemptBoundF, show N + (N + 2 ^ (k + 1)) + 1 = 2 * N + 2 ^ (k + 1) + 1 by omega]
     ring
 
+/-- An event after a draw bounded by `1` on `A` and by `ε` on `B`, null elsewhere. -/
+theorem pr_bind_le_two {α β : Type} (mx : ProbComp α) (f : α → ProbComp β) (q : β → Prop) (A B : α → Prop)
+    (ε : ℝ≥0∞) [DecidablePred A] [DecidablePred B]
+    (h : ∀ a ∈ support mx, Pr{let y ← f a}[q y] ≤ (if A a then 1 else 0) + (if B a then ε else 0)) :
+    Pr{let y ← mx >>= f}[q y] ≤ Pr{let a ← mx}[A a] + Pr{let a ← mx}[B a] * ε := by
+  rw [prEvent_bind_eq_tsum, prEvent_eq_tsum_ite mx A, prEvent_eq_tsum_ite mx B, ← ENNReal.tsum_mul_right,
+    ← tsum_add]
+  refine tsum_le_tsum fun a ↦ ?_
+  by_cases ha : a ∈ support mx
+  · calc Pr{let z ← mx}[z = a] * Pr{let y ← f a}[q y]
+        ≤ Pr{let z ← mx}[z = a] * ((if A a then 1 else 0) + (if B a then ε else 0)) := by gcongr; exact h a ha
+      _ = _ := by split_ifs <;> ring
+  · rw [prEvent_eq_zero_of_not_mem_support mx ha, zero_mul]
+    exact zero_le
+
+/-- **Two attempts give a commitment whose challenge's inputs are new**, from states of bounded size, except with
+probability `attemptBoundF` of the first, or the first refused and then the second's `attemptBoundF` or refusal. -/
+theorem commit_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
+    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    (m₁ m₂ : Vector K (2 ^ (n + 2))) {st : Bytes} (hst : st.length = 32) :
+    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂]) s c}[
+        w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)] ≤
+      attemptBoundF n (n - 4 + logInvRate) N + attemptBound n (n - 4 + logInvRate) N *
+        (attemptBoundF n (n - 4 + logInvRate) (N + 2 ^ 32) + attemptBound n (n - 4 + logInvRate) (N + 2 ^ 32)) := by
+  classical
+  rw [lazyCommit_cons lazyOps pick hv m₁ [m₂], runS_bind]
+  refine (pr_bind_le_two _ _ _
+    (fun w ↦ ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root))
+    (fun w ↦ w.1.1 = none) _ fun w hw ↦ ?_).trans (add_le_add (attempt_readyF_le h hv pick m₁ hst)
+      (by gcongr; exact attempt_refused_le_exact h hv pick m₁))
+  split_ifs with hA hB hB
+  · exact (prEvent_le_one _).trans le_self_add
+  · exact (prEvent_le_one _).trans (by rw [add_zero])
+  · have hsz := sized_of_mem_support_runS _ (lazyCommit_callCost hv pick m₁) h w hw
+    rw [zero_add, hB]
+    refine (prEvent_or_le _ _ _).trans ?_
+    rw [add_comm (attemptBoundF _ _ _)]
+    exact add_le_add (attempt_refused_le_exact hsz hv pick m₂) (attempt_readyF_le hsz hv pick m₂ hst)
+  · obtain ⟨C, hC⟩ := Option.ne_none_iff_exists'.mp hB
+    rw [hC]
+    simp only [runS_pure]
+    refine (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz hzq ↦ ?_).le.trans zero_le
+    simp only [support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    rcases hzq with hn | ⟨C', hC', hn⟩
+    · exact Option.some_ne_none _ hn
+    · simp only [Option.some.injEq] at hC'
+      subst hC'
+      exact hA ⟨C, hC, hn⟩
+
 end LeanPcs.Zk.Masked
 
 end
