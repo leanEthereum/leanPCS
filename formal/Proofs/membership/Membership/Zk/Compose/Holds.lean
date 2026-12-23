@@ -54,12 +54,36 @@ theorem zeroKnowledgeMulti_of {C Cd Cz : Nat} (hd : DeployedClose) (hend : EndCl
       positivity)
     (Multi.multiTransfer_of hd hCd hz (Multi.abortBound_of_end hend hC hz)) hC harith
 
+/-- **The deployed prover's step**, from the uniform tables' coupling and the deployed prover's bad runs
+(`Real/`). -/
+theorem deployedClose_of_unif (hu : UnifCoupling) (hb : DeployedBad) : DeployedClose :=
+  deployedClose_of (deployedCoupled_of (deployedCoupling_of (proverCoupling_of_unif hu))) hb
+
 /-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from what is left of the first step
-(`DeployedClose`) and of the last (`HonestAccepts`), and the evaluated `wiringCheck`. -/
-theorem zeroKnowledge_both_of_open (hd : DeployedClose) (hc : MaskedCost)
+(`UnifCoupling`, `DeployedBad`) and of the last (`HonestAccepts`), and the evaluated `wiringCheck`. -/
+theorem zeroKnowledge_both_of_open (hu : UnifCoupling) (hb : DeployedBad)
     (hW : Membership.Completeness.wiringCheck = true) (ha : HonestAccepts) :
     Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  zeroKnowledge_both_of hd hc (endClose_of_accepts hW ha)
+  zeroKnowledge_both_of_steps (realClosePre_of_unif hu hb) (endClose_of_accepts hW ha)
+
+/-- **Membership's zero knowledge for several proofs**, from what is left of the first and last steps, the evaluated
+`wiringCheck` and the provers' calls (`C` an environment's, `Cd` the model's), when the errors fit `zkMultiBound`
+(`hybW1`'s prover makes at most `2^90` calls of the transfer's oracles, `maskedCost_holds`). -/
+theorem zeroKnowledgeMulti_of_open {C Cd : Nat} (hu : UnifCoupling) (hb : DeployedBad)
+    (hW : Membership.Completeness.wiringCheck = true) (ha : HonestAccepts)
+    (hC : Multi.ProofCost Multi.maskedE C) (hCd : Multi.ProofCostR Cd)
+    (harith : ∀ k Q : Nat,
+      (k * (gapError (Q + k * Cd) + (Multi.chainError (Q + k * C) +
+          ((Q + k * 2 ^ 90 + 2 ^ 90 : Nat) : Rat) ^ 2 / 2 ^ 508)) + ((Q + k * 2 ^ 90 : Nat) : Rat) ^ 2 / 2 ^ 508) +
+        k * (2 * Multi.chainError (Q + k * C)) ≤ Security.Membership.zkMultiBound k Q) :
+    Security.Membership.ZeroKnowledgeMulti simulator :=
+  zeroKnowledgeMulti_of (deployedClose_of_unif hu hb) (endClose_of_accepts hW ha) hC hCd
+    (fun st w h ↦ maskedCost_holds st w (claimBounded _ _ h.1 h.2)) harith
+
+/-- info: 'Membership.Zk.Compose.zeroKnowledgeMulti_of_open' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms zeroKnowledgeMulti_of_open
 
 /-- info: 'Membership.Zk.Compose.zeroKnowledge_both_of_open' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
