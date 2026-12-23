@@ -467,8 +467,8 @@ theorem sum_rowDS (D S : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool
 at `Q`, for data `D` in the groups below `25`, there are free words `S` and `κ`-masks `A` on the
 lanes `T`'s pruned layout masks such that the view of every table with the cells
 `tCells D S A` whose value at the claim is zero vanishes. -/
-theorem exists_cells_cancelling (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
-    (hN : TConds c₁ c₂ α z (rowPoints Q) q)
+theorem exists_cells_cancelling {R : ℕ} (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
+    (hN : TConds c₁ c₂ α z (rowPoints (inRange (2 ^ (d + 1 + 1 + R)) Q)) q)
     (D : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K)
     (hD : ∀ v x'' f₀ f₁, ¬ bitsToNat v < 25 → D v x'' f₀ f₁ = 0) :
     ∃ (S : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K)
@@ -476,7 +476,7 @@ theorem exists_cells_cancelling (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
       (∀ v x'' f₀ f₁, S v x'' f₀ f₁ ≠ 0 →
         inD v = true ∨ (inS v = true ∧ bitsToNat x'' < 2 ^ hRunBits)) ∧
       (∀ u x, A u x ≠ 0 → inLT u = true ∧ bitsToNat x < 2 ^ runBits) ∧
-      ∀ (R : ℕ) (Δ : Vector K (2 ^ (d + 1 + 7))), (∀ x h u, cell Δ x h u = tCells D S A x h u) →
+      ∀ Δ : Vector K (2 ^ (d + 1 + 7)), (∀ x h u, cell Δ x h u = tCells D S A x h u) →
         tableEval Δ (tPointFn c₁ c₂ q) = 0 →
         ViewVanishes (d + 1 + 7) R (List.ofFn (tPointFn c₁ c₂ q)) (List.ofFn z) (List.ofFn α) Q Δ := by
   classical
@@ -502,7 +502,8 @@ theorem exists_cells_cancelling (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
       simp only [rowDS, hds0 u hu]
       simp [laneEval, LeanPcs.ZkAlg.novel]
     simp [T, this]
-  have hT : ∀ y ∈ rowPoints Q, ∑ u, algebraMap K E (T u y) * cubeEq α u = 0 := fun y _ ↦ by
+  have hT : ∀ y ∈ rowPoints (inRange (2 ^ (d + 1 + 1 + R)) Q),
+      ∑ u, algebraMap K E (T u y) * cubeEq α u = 0 := fun y _ ↦ by
     have h := sum_rowDS D S hDS y
     calc ∑ u, algebraMap K E (T u y) * cubeEq α u
         = -(algebraMap K E (cTwo d y)⁻¹ * ∑ u, algebraMap K E (rowDS D S u y) * cubeEq α u) := by
@@ -511,7 +512,7 @@ theorem exists_cells_cancelling (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
       _ = 0 := by rw [h, mul_zero, neg_zero]
   obtain ⟨A₂, hA₂s, hA₂row, hA₂F⟩ := stage2T hN T hT0 hT
   obtain ⟨A, hAs, hAF, hArow, hAz⟩ := stage3T hN (fun u ↦ dsAt D S u z) A₂ hA₂F
-  refine ⟨S, A, hS, fun u x h ↦ ?_, fun R Δ hcell hP ↦ ?_⟩
+  refine ⟨S, A, hS, fun u x h ↦ ?_, fun Δ hcell hP ↦ ?_⟩
   · by_cases h2 : A u x = A₂ u x
     · exact hA₂s u x (h2 ▸ h)
     · exact hAs u x h2
@@ -548,10 +549,11 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
   have h64 : (2 : ℕ) ^ (d + 1 + 1 + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hR
   have hyπ : ∀ q ∈ Q, K.ofBits q ≠ K.ofBits π := fun q hq h ↦
     (hQπ q hq).2 (K.ofBits_injOn (lt_of_lt_of_le (hQπ q hq).1 h64) (lt_of_lt_of_le hπ h64) h)
-  have hmemQ : ∀ y ∈ rowPoints Q, y ∈ rowPoints (π :: Q) := fun y ⟨q, hq, hy⟩ ↦
-    ⟨q, List.mem_cons_of_mem _ hq, hy⟩
+  have hmemQ : ∀ y ∈ rowPoints (inRange (2 ^ (d + 1 + 1 + R)) Q), y ∈ rowPoints (π :: Q) :=
+    fun y ⟨q, hq, hy⟩ ↦ ⟨q, List.mem_cons_of_mem _ (List.mem_filter.1 hq).1, hy⟩
   have hmemπ : K.ofBits π ∈ rowPoints (π :: Q) := ⟨π, List.mem_cons_self, rfl⟩
-  have hneQ : ∀ y ∈ rowPoints Q, y ≠ K.ofBits π := fun y ⟨q, hq, hy⟩ ↦ hy ▸ hyπ q hq
+  have hneQ : ∀ y ∈ rowPoints (inRange (2 ^ (d + 1 + 1 + R)) Q), y ≠ K.ofBits π :=
+    fun y ⟨q, hq, hy⟩ ↦ hy ▸ hyπ q (List.mem_filter.1 hq).1
   have hu64 : ∀ u : Fin 6 → Bool, bitsToNat u < 64 := fun u ↦ by simpa using bitsToNat_lt u
   have hc := hN.c2ne _ hmemπ
   let tv : (Fin 6 → Bool) → K := fun u ↦

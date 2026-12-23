@@ -78,6 +78,9 @@ theorem linePoint_d (α : Fin 6 → E) (w : Fin (d + 1 + 7) → E) (j : ℕ) :
   have := linePoint_lo α w j ⟨d, by omega⟩
   simpa [lo] using this
 
+/-- The positions below a bound: the rows of level `0` the opening can show. -/
+def inRange (B : ℕ) (Q : List ℕ) : List ℕ := Q.filter fun π ↦ decide (π < B)
+
 section View
 
 variable (D S : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K)
@@ -105,7 +108,8 @@ theorem viewVanishes_tCells {R : ℕ} (he : d + 1 + 7 ≤ 64) (hk : eKap c₁ c�
     (hP : tableEval Δ (tPointFn c₁ c₂ q) = 0)
     (hDS : ∀ x'' f₀ f₁, ∑ u, cubeEq α u * algebraMap K E (dsPart D S u x'' f₀ f₁) = 0)
     (hA : ∀ x'', ∑ u, cubeEq α u * algebraMap K E (A u x'') = 0)
-    (hRow : ∀ u, ∀ y ∈ rowPoints Q, rowDS D S u y + cTwo d y * laneEval (hatW d) (A u) y = 0)
+    (hRow : ∀ u, ∀ y ∈ rowPoints (inRange (2 ^ (d + 1 + 1 + R)) Q),
+      rowDS D S u y + cTwo d y * laneEval (hatW d) (A u) y = 0)
     (hLP : ∀ j, 1 ≤ j → j < 6 →
       ∑ u, cubeEq (Rpt α (tPointFn c₁ c₂ q) j) u * dsAt D S u (tPointFn c₁ c₂ q) = 0)
     (hLZ : ∀ j < 6, ∑ u, cubeEq (Rpt α z j) u *
@@ -133,9 +137,12 @@ theorem viewVanishes_tCells {R : ℕ} (he : d + 1 + 7 ≤ 64) (hk : eKap c₁ c�
       · rw [tPointFn_laneC_succ]; exact hlp b'
     · exact hlz b
   · intro π hπ
-    refine stackWordFast_eq_zero he R Δ π fun u ↦ ?_
-    rw [laneAt_tCells D S A Δ hcell]
-    exact hRow u _ ⟨π, hπ, rfl⟩
+    by_cases hr : π < 2 ^ (d + 1 + 1 + R)
+    · refine stackWordFast_eq_zero he R Δ π fun u ↦ ?_
+      rw [laneAt_tCells D S A Δ hcell]
+      exact hRow u _ ⟨π, List.mem_filter.2 ⟨hπ, by simpa using hr⟩, rfl⟩
+    · rw [stackWordFast_eq_laneAt he]
+      simp [hr]
 
 end View
 
