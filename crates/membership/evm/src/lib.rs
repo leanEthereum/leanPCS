@@ -15,5 +15,7 @@ mod codegen;
 mod contract;
 #[cfg(test)]
 mod lean5;
+#[cfg(test)]
+mod lean_evm;
 mod record;
 pub mod v5z;

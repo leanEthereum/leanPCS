@@ -59,3 +59,13 @@ machine: copy its `formal/.packages` by hard links (`cp -al`), and its packages'
 (`Spec/.lake`, `Security/.lake`, `Proofs/{common,fast,lean_vm}/.lake`) by a real copy (`cp -a`, not `-l`: Lake rewrites
 files in place); then bring the sources in by `rsync` (leaving out `.lake` and `.packages`) and build. Never
 `lake update` or `lake clean` in a tree whose `.packages` is linked.
+
+## Differential runners
+
+`Proofs/all/Test/` holds runners that check `Spec` against the Rust (the `Test` library, `lake build Test`):
+
+| Runner | Checks | Vectors |
+|---|---|---|
+| `lake exe eip-vectors` | `Spec.Frame` (`h40`, `pcsStatement`, `wellFormed`, `proofStart`, `statement`, `piopInput`, `blockProves`), leanPCS's SHAKE256-320 and out-of-domain point, the elements' bytes, `Spec.Evm`'s word of an element, `FIELD_MUL` and Frobenius on it, `Spec.Chacha`'s words and KDF | checked in: `Test/EipVectors/Data.lean` (`crates/pcs_claim/tests/lean_eip_vectors.rs`, the EIP draft's test cases and more), `Test/Chacha/Data.lean` (`crates/membership/quotient/tests/lean_chacha_vectors.rs`); their `*_lean_is_current` tests fail when stale, `LEAN_WRITE=1` rewrites them |
+| `lake exe evm-graph-diff FILE` | `Spec.Evm.run` of a deployed contract's graph = its bytecode's return on revm, on the honest proof, flipped bytes, random transcripts, the entry's failures | written on demand (`LEAN_EVM_GRAPH=FILE`): membership's (`crates/membership/evm/src/lean_evm.rs`, `cargo test --release -p evm -- --ignored write_lean_evm_graph`), π2's (`crates/leanvm/rec/tests/lean_evm_graph.rs`, `PI2_ROWS=32` for S32) |
+
