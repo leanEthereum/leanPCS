@@ -54,14 +54,9 @@ whose challenge lies in `fixedSet`, or a duplex challenge of it in `K`. -/
 def Ev (T : PermutationTranscript) : Prop :=
   ∀ f, FwdAgree f T → (∃ x d, KRun T x d ∧ chalOf d ∈ fixedSet) ∨ ∃ c, DuplexChal T c ∧ inK c = true
 
-theorem dupChal_mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : E} (hc : DuplexChal T c) :
-    DuplexChal T' c :=
-  let ⟨bs, t, hr, hne, hnf, he⟩ := hc
-  ⟨bs, t, hr.mono fun _ hp ↦ PcsUse.FwdIn.mono h hp, hne, hnf, he⟩
-
 theorem Ev.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hT : Ev T) : Ev T' := fun f hf ↦
   (hT f (hf.mono h)).imp (fun ⟨x, d, hr, hd⟩ ↦ ⟨x, d, hr.mono h, hd⟩)
-    fun ⟨c, hc, hk⟩ ↦ ⟨c, dupChal_mono h hc, hk⟩
+    fun ⟨c, hc, hk⟩ ↦ ⟨c, PcsUse.DuplexChal.mono h hc, hk⟩
 
 theorem ev_of_kRun {T : PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
     (hd : chalOf d ∈ fixedSet) : Ev T := fun _ _ ↦ Or.inl ⟨x, d, hr, hd⟩
@@ -161,7 +156,7 @@ theorem always_recorded_openBad {shape : LeanPcs.Shape} (hs : shape.Valid) {k : 
   · rw [hf] at h
     have h1 : ((folds.take Whir.initialFold).all fun x ↦ !inK x) = false := by simpa using h
     obtain ⟨z, hz, hk⟩ := List.all_eq_false.mp h1
-    exact Or.inr (Or.inr ⟨z, dupChal_mono sub_left (hdup folds hf z hz), by simpa using hk⟩)
+    exact Or.inr (Or.inr ⟨z, PcsUse.DuplexChal.mono sub_left (hdup folds hf z hz), by simpa using hk⟩)
 
 /-! ## The reporting prover -/
 
@@ -290,7 +285,7 @@ theorem good_proveCellsHFG
       obtain ⟨folds, hfo⟩ := PcsUse.verifyFoldsH_id_proveH hv2 f _ hc _ hp
       rw [hn f (hf.mono sub_right)] at hfo
       cases hfo
-    · exact fun f _ ↦ Or.inr ⟨c', dupChal_mono sub_right hd, hk⟩
+    · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono sub_right hd, hk⟩
   -- the index's opening
   refine good_bind' fun p15 ↦ ?_
   obtain ⟨r15, L15⟩ := p15
@@ -313,7 +308,7 @@ theorem good_proveCellsHFG
     obtain ⟨folds, hfo⟩ := PcsUse.verifyFoldsH_id_proveH hv4 f _ hc _ hp
     rw [hn f (hf.mono sub_right)] at hfo
     cases hfo
-  · exact fun f _ ↦ Or.inr ⟨c', dupChal_mono sub_right hd, hk⟩
+  · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono sub_right hd, hk⟩
 
 end Prover
 

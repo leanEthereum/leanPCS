@@ -20,6 +20,7 @@ public import PcsUse.Zk.Instance
 public import PcsUse.Cost
 public import PcsUse.RawFresh
 public import PcsUse.Agree
+public import PcsUse.FoldChal
 
 /-!
 # PcsUse
