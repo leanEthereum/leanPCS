@@ -8,6 +8,7 @@ public import Pi1.Graph.Main
 public import Pi1.Sound.Statement
 public import Pi1.Sound.Game
 public import Pi1.Sound.Pcs
+public import Pi1.Sound.End
 
 /-!
 # Pi1
