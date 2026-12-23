@@ -10,8 +10,9 @@ public import Membership.Zk.Compose.EndClose.FreshS
 with probability `commitBoundF` (`LeanPcs.Zk.Masked.commit_chal_le`), from states of the size the run's calls before
 it give (the first phase's `Q`, the index's commitment, `W`'s two attempts, `α`'s chain).
 
-* `pr_preA_s_le`: `s ∈ K` or `s` degenerate at `α` (`Completeness.SBad`), the decision not constant, with probability
-  at most `commitBoundF … + 2^-128 + (5 · 2^23 + 12) / 2^192`.
+* `pr_preA_s_le`: the decision not constant and `s` in a set `Bad α` of uniform probability `δ`, within
+  `commitBoundF … (sCalls Q) + δ`; `commitBoundF_s_le`: at most `2^-116 + Q / 2^198` for `Q < 2^123`.
+* `freshS`: `FreshS` proved, `s ∈ K` within `runError Q`.
 -/
 
 @[expose] public section
@@ -351,6 +352,18 @@ theorem freshS : FreshS := by
       fun _ ↦ prEvent_oodCoord_range_le).trans (sBound_le (not_le.mp hbig))
 
 end W2
+
+/-- info: 'Membership.Zk.Compose.pr_tChal_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms pr_tChal_le
+
+/-- info: 'Membership.Zk.Compose.commitBoundF_s_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms commitBoundF_s_le
+
+/-- info: 'Membership.Zk.Compose.sBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms sBound_le
 
 end Membership.Zk.Compose
 
