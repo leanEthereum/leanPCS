@@ -182,6 +182,12 @@ theorem length_fixLen {β : Type} [Inhabited β] : ∀ (n : ℕ) (xs : List β),
   | n + 1, [] => congrArg Nat.succ (length_fixLen n [])
   | n + 1, _ :: xs => congrArg Nat.succ (length_fixLen n xs)
 
+theorem fixLen_fixLen {β : Type} [Inhabited β] : ∀ (n : ℕ) (xs : List β),
+    fixLen n (fixLen n xs) = fixLen n xs
+  | 0, _ => rfl
+  | n + 1, [] => congrArg (default :: ·) (fixLen_fixLen n [])
+  | n + 1, _ :: xs => congrArg (_ :: ·) (fixLen_fixLen n xs)
+
 /-- **A list's `mapM` returns as many elements as the list has**, in a form that shows it. -/
 theorem mapM_fixLen {δ β : Type} [Inhabited β] (f : δ → Rpm.Comp β) :
     ∀ l : List δ, l.mapM f = fixLen l.length <$> l.mapM f
@@ -374,23 +380,18 @@ section Openings
 variable {α β γ : Type} (game : Rpm.Comp α) (pre : α → Rpm.Comp β) (gate : α → β → Bool)
   (openings : α → List (List UInt8 × List UInt8)) (post : α → β → List Bool → Rpm.Comp γ)
 
-/-- **Several openings in one game, for an extractor with leanPCS's extraction.** A game of at most
-`Q` calls, a check of at most `Qpre` and at most `k` openings: some accepted opening's claim does
-not hold of the words the extractor reads from the game's log with probability at most
+/-- **The first `k` openings, for an extractor with leanPCS's extraction.** A game of at most `Q`
+calls and a check of at most `Qpre`: one of the first `k` openings is accepted while its claim does
+not hold of the words the extractor reads from the game's log, with probability at most
 `k · extractionBound (Q + Qpre + k · verifierCallBound)`. -/
-theorem openings_extracted (extractor : LeanPcs.CommitmentExtractor)
-    (hext : LeanPcs.Extraction extractor) {Q Qpre k : ℕ}
+theorem openings_extracted_lt (extractor : LeanPcs.CommitmentExtractor)
+    (hext : LeanPcs.Extraction extractor) {Q Qpre : ℕ} (k : ℕ)
     (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
-    (hpre : ∀ a, (pre a).QueryCostAtMost Rpm.permutationCallCost Qpre)
-    (hk : ∀ a, (openings a).length ≤ k) :
+    (hpre : ∀ a, (pre a).QueryCostAtMost Rpm.permutationCallCost Qpre) :
     Rpm.Pr (Rpm.run (openingExperiment game pre gate openings post))
-        (OpeningBroken openings extractor) ≤
+        (fun z ↦ ∃ i < k, BrokenAt openings extractor i z) ≤
       k * LeanPcs.extractionBound (Q + (Qpre + k * LeanPcs.verifierCallBound)) := by
-  calc _ ≤ Rpm.Pr (Rpm.run (openingExperiment game pre gate openings post))
-          (fun z ↦ ∃ i < k, BrokenAt openings extractor i z) :=
-        Pr_run_mono _ fun z ⟨i, o, hv, ho, hno⟩ ↦
-          ⟨i, lt_of_lt_of_le (List.getElem?_eq_some_iff.mp ho).1 (hk _), o, hv, ho, hno⟩
-    _ ≤ ∑ i ∈ Finset.range k, Rpm.Pr (Rpm.run (openingExperiment game pre gate openings post))
+  calc _ ≤ ∑ i ∈ Finset.range k, Rpm.Pr (Rpm.run (openingExperiment game pre gate openings post))
           (BrokenAt openings extractor i) := Pr_run_exists_lt_le _ k _
     _ ≤ ∑ _i ∈ Finset.range k,
           LeanPcs.extractionBound (Q + (Qpre + k * LeanPcs.verifierCallBound)) := by
@@ -402,6 +403,22 @@ theorem openings_extracted (extractor : LeanPcs.CommitmentExtractor)
           Nat.mul_le_mul_right _ this.le
         omega
     _ = _ := by rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+
+/-- **Several openings in one game, for an extractor with leanPCS's extraction.** A game of at most
+`Q` calls, a check of at most `Qpre` and at most `k` openings: some accepted opening's claim does
+not hold of the words the extractor reads from the game's log with probability at most
+`k · extractionBound (Q + Qpre + k · verifierCallBound)`. -/
+theorem openings_extracted (extractor : LeanPcs.CommitmentExtractor)
+    (hext : LeanPcs.Extraction extractor) {Q Qpre k : ℕ}
+    (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
+    (hpre : ∀ a, (pre a).QueryCostAtMost Rpm.permutationCallCost Qpre)
+    (hk : ∀ a, (openings a).length ≤ k) :
+    Rpm.Pr (Rpm.run (openingExperiment game pre gate openings post))
+        (OpeningBroken openings extractor) ≤
+      k * LeanPcs.extractionBound (Q + (Qpre + k * LeanPcs.verifierCallBound)) :=
+  (Pr_run_mono _ fun _ ⟨i, o, hv, ho, hno⟩ ↦
+    ⟨i, lt_of_lt_of_le (List.getElem?_eq_some_iff.mp ho).1 (hk _), o, hv, ho, hno⟩).trans
+    (openings_extracted_lt game pre gate openings post extractor hext k hgame hpre)
 
 /-- **Several openings in one game**, for leanPCS's extractor (`LeanPcs.pcsExtractor`). -/
 theorem openings_extracted_pcs {Q Qpre k : ℕ}
@@ -415,6 +432,34 @@ theorem openings_extracted_pcs {Q Qpre k : ℕ}
 
 end Openings
 
+
+/-! ## The verdicts' length -/
+
+section Length
+
+variable {α β γ : Type} (game : Rpm.Comp α) (pre : α → Rpm.Comp β) (gate : α → β → Bool)
+  (openings : α → List (List UInt8 × List UInt8)) (post : α → β → List Bool → Rpm.Comp γ)
+
+/-- The verdicts, as many as the openings when the gate opens. -/
+def fixVerdicts (z : OpeningOutcome α β γ) : OpeningOutcome α β γ :=
+  { z with verdicts :=
+      if gate z.value z.checked then fixLen (openings z.value).length z.verdicts else z.verdicts }
+
+/-- **A game with openings returns one verdict an opening when the gate opens**, in a form that
+shows it. -/
+theorem openingExperiment_fixVerdicts :
+    openingExperiment game pre gate openings post =
+      fixVerdicts gate openings <$> openingExperiment game pre gate openings post := by
+  unfold openingExperiment
+  simp only [map_bind, map_pure]
+  refine bind_congr fun p ↦ bind_congr fun b ↦ ?_
+  by_cases hg : gate p.1 b = true
+  · simp only [hg, ite_true]
+    rw [mapM_fixLen verifyOpening (openings p.1)]
+    simp only [bind_map_left, fixVerdicts, hg, ite_true, fixLen_fixLen]
+  · simp only [hg, Bool.false_eq_true, ite_false, pure_bind, fixVerdicts]
+
+end Length
 
 end PcsUse
 

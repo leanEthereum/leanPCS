@@ -5,6 +5,7 @@ public import Security.Frame
 public import PcsUse.Basic
 public import PcsUse.Run
 public import PcsUse.Multi
+public import PcsUse.Frame
 
 /-!
 # PcsUse
