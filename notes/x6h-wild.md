@@ -9,8 +9,8 @@ recursion (π1, π2, the aggregation of the frame's openings) that is faster end
 **Answer.** No new architecture beats the two-layer one: every chain with a third proof, every sumcheck or lookup
 replacement of π2 and every way to merge claims loses, with the bounds of §4. What the search did find is a better
 fold for rows of 32, **built and measured here as an option** (`PI2_FOLD=block`, §2): 2.b's seven claims and 23
-values become **six claims and 20 values, 834 B and 58,376 gas (−7.3%)**, the prover 3% faster, one opening fewer to
-aggregate (end to end −4% at full memory, −11% in low memory). It is also the fold that makes a packed S32 at `2^22` affordable (§3, a model: the packing is the branch
+values become **six claims and 20 values, 834 B and 58,376 gas (−7.3%)**, the prover 4% faster, one opening fewer to
+aggregate (end to end −4% at full memory, −10% in low memory). It is also the fold that makes a packed S32 at `2^22` affordable (§3, a model: the packing is the branch
 `x6h-arith`'s). 2.a and 2.b are unchanged (their pins pass).
 
 ## 0. Figures
@@ -28,21 +28,22 @@ aggregate (end to end −4% at full memory, −11% in low memory). It is also th
 | claims (openings to aggregate) | 6 | 7 | **6** | 6 |
 | contract code | 8,584 B | 18,586 B | 17,240 B | — |
 | π2's soundness (`Q/ε`) | 148.20 | 148.62 | 148.62 | about 149 |
-| pipeline (π1 + π2), interleaved | 1.97 s | 1.174 s | **1.135 s** | about 0.75 s |
+| pipeline (π1 + π2), interleaved | 1.97 s | 1.195 s | **1.146 s** | about 0.75 s |
 | aggregation, full / low memory | (6 openings) | 0.866 / 1.376 s | **0.829 / 1.156 s** | as the block fold's |
-| **end to end**, full / low memory | | 2.04 / 2.55 s | **1.96 / 2.29 s** | about 1.6 / 1.9 s |
+| **end to end**, full / low memory | | 2.06 / 2.57 s | **1.98 / 2.30 s** | about 1.6 / 1.9 s |
 
 At 128 and 400 signatures the block fold's frame and paid gas are the same (834 B, 58,376; execution 37,213 and
-36,988, code 17,345 and 17,240 B). The pipeline figures are one quiet round of 5 warm passes each, run one after the
-other (2.b's passes 1.171–1.193 s, the block fold's 1.134–1.150 s; π2's proof 0.707 against 0.695 s, its openings
-0.258 against 0.231 s: three instead of four); the host was shared, and a loaded round gave 1.52 against 1.33 s.
-Peak RSS 1.87 GB in both.
+36,988, code 17,345 and 17,240 B). **The pipeline**: six rounds of 2.b then the block fold, 5 warm passes each
+(`tests/pipeline.rs`, low memory, `taskset -c 0-7`). The host was shared, so a pass counts only if π1's proof, the
+same code in both, took at most 0.145 s (0.138–0.143 s when alone): 23 passes of 2.b, 1.171–1.204 s, median 1.195 s;
+13 of the block fold, 1.134–1.169 s, median **1.146 s** (−4%: π2's proof 0.71 s in both, its openings 0.26 → 0.23 s,
+three instead of four). Peak RSS 1.87 GB in both.
 
 **The aggregation** (`mobile/aggregate` on the two statement files `recursion_statement` writes, 8 threads, three
 interleaved rounds of 5 warm proofs, the medians' median; leanVM's verifier accepts every opening and its statement
 is the contract's): seven openings 0.866 s (4.84 GB) and 1.376 s in low memory (1.63 GB); the block fold's six
-0.829 s (4.47 GB) and 1.156 s (1.53 GB): −4% and −16%. **End to end** on the Core Ultra: 2.04 → 1.96 s at full
-memory, 2.55 → 2.29 s in low memory (−10%).
+0.829 s (4.47 GB) and 1.156 s (1.53 GB): −4% and −16%. **End to end** on the Core Ultra: 2.06 → 1.98 s at full
+memory, 2.57 → 2.30 s in low memory (−10%).
 
 Estimates beyond that. With the guest of `x5h-guest` (−12% `MUL` rows an opening), six openings fall under the
 aggregation's `2^19` step and seven do not (`7 · 82K > 2^19`): if six then aggregate as five do today (`x5h-e2e`
@@ -118,8 +119,10 @@ the true cubic at `x`, drawn after it: `P` is the true cubic but with `3/|E|`, a
 | `ρ`: the half row's fold, degree 15 | `15/|E|` | 169.7 |
 
 **148.62 bits** (`params/leanvm_rec_params.py`, "the block fold"); the recursion stays π1-rec4's 137.63 at 8
-signatures. Completeness: 2.b's nonzero requirements with `p_0 = (1 + x) u_0` for `e_1 e_2 p̂_0`. Not reviewed by a
-second reader, and not in the Lean.
+signatures. Completeness: 2.b's nonzero requirements with `p_0 = (1 + x) u_0` for `e_1 e_2 p̂_0`. Reviewed once by an
+independent reader (2026-12-23: the identity re-derived and tested against the cube formula of the cells, the
+Fiat–Shamir order, the claim's point, the unchanged path of 2.a and 2.b: no flaw found; its tests are in
+`tests/pi2.rs`). Not in the Lean.
 
 **Against `x6h-agg`'s route to one claim on `W`** (send `g_1` after the sumcheck's round 4, draw `λ`, fold
 `λ (eq(r_1, ·) g − g_1)` into rounds 5–9):
@@ -138,18 +141,22 @@ three values. If only one is kept, this one dominates on gas at the same claims.
 
 **Tests** (all pass): `tests/pi2.rs`: `small_d16v_block` (honest and mutated on `synth::small_block`),
 `block_fold_rejects_a_false_theta` (a false `Θ`, a broken witness, every value after `t` changed: a false claim each),
-`contract_d16v_block` (the contract = the Rust verifier word for word, every calldata byte flipped);
+`contract_d16v_block` (the contract = the Rust verifier word for word, every calldata byte flipped),
+`block_identity_on_random_values` and `block_identity_on_formulas_with_constants` (`P(0) + P(1) = Θ` against the
+cells' cube formula, `P` a cubic, with constants, several cells and `γ` in the products' factors; a product across
+the halves breaks it), `block_fold_refuses_products_across_the_halves`;
 `tests/pi2_real.rs` with `PI2_ROWS=32 PI2_FOLD=block`: `real_gas` at 8, 128 and 400 signatures and `real_end_to_end`
 at 8 and 128 (the openings verified by `lean_pcs_verifier`, the statement the six claims', the frame's attacks and
-every calldata byte flipped rejected); `tests/pipeline.rs` with the same variables. 2.a's and 2.b's pins at 8 and 128
+every calldata byte flipped rejected; the proofs, bytecode and gas pinned as `S32-block`); `tests/pipeline.rs` with the same variables. 2.a's and 2.b's pins at 8 and 128
 signatures pass with the variable unset.
 
 `tests/circuit_audit.rs`'s `audit_s32_8` passes in both layouts (with `PI2_FOLD=block` its transcription places the
 tables' cells by its own copy of the map, `s32_at`): the witness from the description alone, every role's formula,
 the sums' cycles, ρπ, ι, 179 wrong pushes and 6 wire swaps rejected, the claim hashes.
 
-**Status: a measured prototype.** Left: the option is an environment variable read once a process (to become an
-argument of the compiler, as the width is); an independent review; the Lean.
+**Status: a measured prototype, reviewed once.** Left: the option is an environment variable read once a process
+(to become an argument of the compiler, as the width is); a false-`Θ` cheat on the real circuit (the synthetic one
+has it); the phones; the Lean.
 
 ## 3. Packed S32 with the block fold (a model)
 
@@ -177,7 +184,7 @@ Paid gas, the pipeline on the Core Ultra, claims. "Model" rows are estimates fro
 
 | # | design | gas | pipeline | claims | verdict |
 |---|---|---:|---:|---:|---|
-| 1 | **S32 + block fold** (§2, built) | 58,376 | 1.135 s | 6 | dominates 2.b |
+| 1 | **S32 + block fold** (§2, built) | 58,376 | 1.146 s | 6 | dominates 2.b |
 | 2 | packed S32 + block fold (§3, model) | about 60–62K | about 0.75 s | 6 | the best point seen, if it fits |
 | 3 | 2.b with `x6h-agg`'s single claim (model) | 62,984 | about 1.15 s | 6 | dominated by 1 |
 | 4 | three layers: π1 → S32 π2 (off chain) → D8t π3 at `2^22` | 49,160 | about 1.6 s | 9 | on the line between 2.a and 2.b before the aggregation, behind it after |
