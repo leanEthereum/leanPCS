@@ -2,6 +2,7 @@ module
 
 public import Spec.Membership.Half
 public import Spec.Schemes.LeanPcsProver
+public import Spec.Frame.Oracle
 
 /-!
 # Membership: the index
@@ -22,9 +23,6 @@ correction's denominator is not the zero polynomial in `α` (`Index.checks`); ne
 namespace Spec.Membership
 
 open LeanVM.Parameters LeanVM.Semantics
-
-/-- leanPCS's rate exponent (`pcs_claim::lean_pcs::LOG_INV_RATE`). -/
-def logInvRate : Nat := 1
 
 /-- **The index** (`Index`, with `HalfCircuit`): the circuit (its size, rows and inputs, for the prover's cells),
 its padded wiring, and `σ_u`'s and `σ_v`'s coefficients (`n'` each). -/
@@ -95,8 +93,8 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The index's commitment** over `π` (`Index::new`'s `opening::commit`): leanPCS's commitment of the table, `m`
 variables at rate `1/2`, with its words and tree for the wiring claim's opening. -/
-def Index.commitWith (index : Index) : m (Option (LeanPcs.Prover.Committed ⟨index.vars, logInvRate⟩)) :=
-  LeanPcs.Prover.commit π ⟨index.vars, logInvRate⟩ (toWords index.vars index.table)
+def Index.commitWith (index : Index) : m (Option (LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)) :=
+  LeanPcs.Prover.commit π ⟨index.vars, Frame.logInvRate⟩ (toWords index.vars index.table)
 
 /-- The index commitment over `π` (`Index::commitment`). -/
 def indexCommitmentWith (index : Index) : m (Option LeanPcs.Commitment) := do
@@ -107,7 +105,16 @@ end With
 /-- **The index commitment** (`Index::commitment`) over Keccak-f[1600]; `default` if leanPCS has no shape of `m`
 variables. -/
 def indexCommitment (index : Index) : LeanPcs.Commitment :=
-  (Id.run (indexCommitmentWith (fun s ↦ pure (keccakF1600 s)) index)).getD default
+  (Id.run (indexCommitmentWith Frame.keccakPermutation index)).getD default
+
+/-- **The deployed index**: the membership circuit's at `2^22` rows. -/
+def deployedIndex : Index := Index.of (membership logRows)
+
+/-- The deployed index commitment's shape: `2^24` words at leanPCS's rate. -/
+def indexShape : LeanPcs.Shape := ⟨logRows + 2, Frame.logInvRate⟩
+
+/-- The deployed index's committed words (`Index::new`'s table): `σ_u`'s then `σ_v`'s coefficients. -/
+def indexWords : Vector K (2 ^ indexShape.n) := toWords indexShape.n deployedIndex.table
 
 end Spec.Membership
 

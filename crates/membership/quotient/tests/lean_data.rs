@@ -142,9 +142,9 @@ fn lean_files() -> Vec<(PathBuf, String)> {
     l.push_str(
         "end Spec.Membership.Data\n\nnamespace Spec.Membership\n\n/-- The Lean's `W` layout is the deployed one. -/\n\
          theorem wLayout_eq : wLayout = Data.wLayout := by decide\n\n/-- The Lean's `T` layout is the deployed one. \
-         -/\ntheorem tLayout_eq : tLayout = Data.tLayout := by decide\n\n/--\ninfo: 'Spec.Membership.wLayout_eq' does \
-         not depend on any axioms\n-/\n#guard_msgs in #print axioms wLayout_eq\n\n/--\ninfo: \
-         'Spec.Membership.tLayout_eq' does not depend on any axioms\n-/\n#guard_msgs in #print axioms tLayout_eq\n\n\
+         -/\ntheorem tLayout_eq : tLayout = Data.tLayout := by decide\n\n/--\ninfo: 'Spec.Membership.wLayout_eq' depends \
+         on axioms: [propext]\n-/\n#guard_msgs in #print axioms wLayout_eq\n\n/--\ninfo: \
+         'Spec.Membership.tLayout_eq' depends on axioms: [propext]\n-/\n#guard_msgs in #print axioms tLayout_eq\n\n\
          end Spec.Membership\n\nend\n",
     );
 

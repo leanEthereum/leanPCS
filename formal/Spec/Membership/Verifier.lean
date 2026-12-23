@@ -174,16 +174,16 @@ end With
 /-- `reduceWith` over Keccak-f[1600]. -/
 def reduce (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
     Option Reduced :=
-  Id.run (reduceWith (fun s ↦ pure (keccakF1600 s)) index statement stream logRows)
+  Id.run (reduceWith Frame.keccakPermutation index statement stream logRows)
 
 /-- `verifyWith` over Keccak-f[1600] (`verify`). -/
 def verify (index : LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
     Option (Commitments × Claims) :=
-  Id.run (verifyWith (fun s ↦ pure (keccakF1600 s)) index statement stream logRows)
+  Id.run (verifyWith Frame.keccakPermutation index statement stream logRows)
 
 /-- A claim's bytes on a commitment (`Commitment::pcs_claim`, `PcsClaim::encode`): leanPCS's. -/
 def Claim.bytes (claim : Claim) (on : LeanPcs.Commitment) : Bytes :=
-  LeanPcs.claimBytes ⟨claim.point.length, logInvRate⟩ on ⟨⟨⟨claim.point⟩, rfl⟩, claim.value⟩
+  LeanPcs.claimBytes ⟨claim.point.length, Frame.logInvRate⟩ on ⟨⟨⟨claim.point⟩, rfl⟩, claim.value⟩
 
 /-- **The three claims' bytes** in order `W`, index, `T` (`Claims::pcs_claims`). -/
 def Claims.pcsClaims (claims : Claims) (index : LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=
@@ -204,24 +204,25 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **The PIOP contract's function** over `π`, at an index commitment and a size: on `claim ‖ transcript`, the
-statement `pcs_statement` of the three claims, or `none`. -/
-def verifyFrameAt (index : LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option Bytes) := do
+/-- **The PIOP contract's function** over `π`, at an index commitment and a size: on `claim ‖ transcript`, the three
+claims' bytes (`W`'s, the index's, `T`'s), whose `pcs_statement` the contract returns, or `none` where it reverts. -/
+def verifyFrameAt (index : LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) := do
   if input.length != inputLen || input.take 2 != [32, 64] then return none
   let (statement, stream) := parseInput input
   let some (commitments, claims) ← verifyWith π index statement stream logRows | return none
-  return some (Frame.pcsStatement (claims.pcsClaims index commitments))
+  return some (claims.pcsClaims index commitments)
 
-/-- **The deployed PIOP contract's function** over `π`: the circuit's commitment `Data.indexCommitment`, `2^22`
-rows. -/
-def verifyFrameWith (input : Bytes) : m (Option Bytes) :=
-  verifyFrameAt π Data.indexCommitment logRows input
+/-- **The deployed PIOP contract's function over `π`**, at the index commitment `index` (deployed:
+`Data.indexCommitment`), `2^22` rows: the three claims' bytes, or `none`. -/
+def verifyFrameWith (index : LeanPcs.Commitment) (input : Bytes) : m (Option (List Bytes)) :=
+  verifyFrameAt π index logRows input
 
 end With
 
-/-- **The PIOP contract's function** over Keccak-f[1600]. -/
+/-- **The PIOP contract's function**: over Keccak-f[1600], at `Data.indexCommitment`, the statement
+`pcs_statement` of the three claims, or `none`. -/
 def verifyFrame (input : Bytes) : Option Bytes :=
-  Id.run (verifyFrameWith (fun s ↦ pure (keccakF1600 s)) input)
+  (Id.run (verifyFrameWith Frame.keccakPermutation Data.indexCommitment input)).map Frame.pcsStatement
 
 end Spec.Membership
 

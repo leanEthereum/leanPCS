@@ -65,7 +65,7 @@ def partnerMasked (g : Nat) : Bool := partnerDense.contains g || partnerShort.co
 
 /-- leanPCS's first-level queries on `n` variables (`first_level_queries`): `0` without a ladder. -/
 def firstLevelQueries (n : Nat) : Nat :=
-  match LeanPcs.ladder n logInvRate with
+  match LeanPcs.ladder n Frame.logInvRate with
   | some (first :: _) => first.whir.queries
   | _ => 0
 

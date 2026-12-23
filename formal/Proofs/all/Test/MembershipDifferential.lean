@@ -117,7 +117,7 @@ def checkR (t : Array String) : Bool :=
 def checkF (t : Array String) : Bool :=
   let logRows := (t.getD 1 "0").toNat!
   let index : LeanPcs.Commitment := ⟨LeanPcs.digestOfBytes (hexBytes (t.getD 2 "")), hexE (t.getD 3 "")⟩
-  match Id.run (verifyFrameAt perm index logRows (hexBytes (t.getD 4 ""))), t.getD 5 "" with
+  match (Id.run (verifyFrameAt perm index logRows (hexBytes (t.getD 4 "")))).map Frame.pcsStatement, t.getD 5 "" with
   | none, "REJECT" => true
   | some statement, "ACCEPT" => statement == hexBytes (t.getD 6 "")
   | _, _ => false
@@ -130,7 +130,7 @@ def checkP (t : Array String) : Bool :=
     | none => false
     | some (cs, claims) =>
       ((claims.pcsClaims index cs).zip openings).all fun (claim, opening) ↦
-        Id.run (LeanPcs.verifyBytesWith perm logInvRate claim opening)
+        Id.run (LeanPcs.verifyBytesWith perm Frame.logInvRate claim opening)
   t.getD (at_ + 6) "" == (if accepts then "ACCEPT" else "REJECT")
 
 /-- An `I` line. -/

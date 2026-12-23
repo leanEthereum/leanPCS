@@ -170,7 +170,7 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   for (lane, stream, count) in highDraws do
     maskHigh := maskHigh.set! lane (← draw stream count).toArray
   let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
-  let some wCommitted ← LeanPcs.Prover.commit π ⟨mv + 2, logInvRate⟩ (toWords (mv + 2) wWords) | return none
+  let some wCommitted ← LeanPcs.Prover.commit π ⟨mv + 2, Frame.logInvRate⟩ (toWords (mv + 2) wWords) | return none
   let wRoot := LeanPcs.digestBytes wCommitted.commitment.root
   let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
@@ -186,7 +186,7 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   for (lane, c, stream, count) in tDraws mv do
     tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
   let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
-  let some tCommitted ← LeanPcs.Prover.commit π ⟨mv + 4, logInvRate⟩ (toWords (mv + 4) tWords) | return none
+  let some tCommitted ← LeanPcs.Prover.commit π ⟨mv + 4, Frame.logInvRate⟩ (toWords (mv + 4) tWords) | return none
   let tRoot := LeanPcs.digestBytes tCommitted.commitment.root
   let tOod := tCommitted.commitment.oodValue
   let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
@@ -202,9 +202,14 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   return some ⟨wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes,
     pcsClaims.zip [wOpening, iOpening, tOpening]⟩
 
-/-- **The honest prover** over `π` with the coins `draw`, on a witness. -/
-def proveWith (index : Index) (statement : Statement) (witness : Witness) : m (Option Proof) :=
+/-- **The honest prover** over `π` with the coins `draw`, of an index, on a witness. -/
+def proveIndexWith (index : Index) (statement : Statement) (witness : Witness) : m (Option Proof) :=
   proveCellsWith π draw index statement (cells index.circuit witness)
+
+/-- **The deployed honest prover** over `π` with the coins `draw` (`count` words of stream `stream`: ChaCha12's when
+deployed, `prove`): `deployedIndex`, committed by the prover itself. -/
+def proveWith (statement : Statement) (witness : Witness) : m (Option Proof) :=
+  proveIndexWith π draw deployedIndex statement witness
 
 end With
 
@@ -224,7 +229,7 @@ system): the key `Chacha.kdf seed label (cellsDigest cells)` (`Randomness::deriv
 its streams (`random_fill`), Keccak-f[1600]. -/
 def proveCells (index : Index) (statement : Statement) (cells : Array K) (seed : Bytes) : Option Proof :=
   let key := Chacha.kdf seed (label (indexCommitment index) statement) (cellsDigest cells)
-  Id.run (proveCellsWith (fun s ↦ pure (keccakF1600 s)) (fun stream count ↦ pure (Chacha.words key stream count))
+  Id.run (proveCellsWith Frame.keccakPermutation (fun stream count ↦ pure (Chacha.words key stream count))
     index statement cells)
 
 /-- The deployed prover on a witness. -/
