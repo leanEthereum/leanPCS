@@ -617,6 +617,237 @@ theorem symWeightAt_res {r : Rec} (hg : Good r) {ip io im : List Nat} {xp xo xm 
       rw [arr_getD_toList, arr_getD_toList]
       exact hg2l.2 0 (by rw [hg2l.1, Array.length_toList, hs]; decide)
 
+/-! ## The expansion -/
+
+/-- A fold over a list, by an invariant indexed by the elements done. -/
+theorem Spec'.foldList {α β : Type} (l : List α) (f : β → α → RM β) (I : Nat → β → Rec → Prop)
+    (hstep : ∀ i (hi : i < l.length) b r, I i b r → Spec' (f b l[i]) r fun b' r' ↦ I (i + 1) b' r')
+    (b : β) (r : Rec) (h0 : I 0 b r) : Spec' (l.foldlM f b) r fun b' r' ↦ I l.length b' r' := by
+  have key : ∀ (rest : List α) (off : Nat) (hoff : off + rest.length = l.length), (∀ i (hi : i < rest.length),
+      rest[i] = l[off + i]'(by omega)) → ∀ b r, I off b r →
+        Spec' (rest.foldlM f b) r fun b' r' ↦ I l.length b' r' := by
+    intro rest
+    induction rest with
+    | nil => intro off hoff _ b r h; simp only [List.length_nil, Nat.add_zero] at hoff; subst hoff; exact h
+    | cons a as ih =>
+      intro off hoff hget b r h
+      rw [List.foldlM_cons]
+      apply Spec'.bind
+      have ha : a = l[off]'(by simp at hoff; omega) := by have := hget 0 (by simp); simpa using this
+      have hs := hstep off (by simp at hoff; omega) b r h
+      rw [← ha] at hs
+      refine Spec'.mono hs fun b' r' hI ↦ ?_
+      exact ih (off + 1) (by simp at hoff; omega) (fun i hi ↦ by
+        have := hget (i + 1) (by simp; omega); simp at this; rw [this]; congr 1; omega) b' r' hI
+  exact key l 0 (by simp) (fun i hi ↦ by simp) b r h0
+
+/-- An element node: not a seed or a hash. -/
+def isElemOf (g : Graph) (j : Nat) : Bool := !isHashNode (g.nodes.getD j default)
+
+/-- **π1's graph is typed** (`compile.rs`'s `assert_typed`): every node reads earlier nodes; sums, products, bit fields
+and ring weights read elements; a ring weight's kernel has `2n + 6` operands (six stages). -/
+def typedOk (g : Graph) : Bool :=
+  (List.range g.nodes.size).all fun i ↦
+    let n := g.nodes.getD i default
+    (nodeReads g n).all (· < i) &&
+      match n with
+      | .add a b | .mul a b => isElemOf g a && isElemOf g b
+      | .bits v _ _ => isElemOf g v
+      | .ringWeight k m => (g.kernels[k]!).length == 2 * m + 6 && (g.kernels[k]!).all (isElemOf g)
+      | _ => true
+
+theorem eval_elem (g : Graph) (n : Spec.Pi1.Node) (hn : isHashNode n = false) (V : Array Value) :
+    ∃ x, (Id.run (n.evalWith Spec.keccakPerm g iv P S V)) = .elem x := by
+  cases n <;> simp [isHashNode, Node.evalWith] at hn ⊢
+
+/-- A new node holds its evaluation. -/
+theorem symNew_val {r : Rec} (hg : Good r) (n : Spec.Pi1.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) :
+    Good ((symNew n).run r).2 ∧ Ext r ((symNew n).run r).2 ∧ ((symNew n).run r).1 < ((symNew n).run r).2.nodes.size ∧
+      Val iv P S ((symNew n).run r).2 ((symNew n).run r).1 =
+        Id.run (n.evalWith Spec.keccakPerm default iv P S (valuesOf default r.nodes iv P S)) := by
+  obtain ⟨hg', hext, hlt, hnode⟩ := symNew_spec hg n hn
+  exact ⟨hg', hext, hlt, by rw [Val_eval iv P S hg' hlt, hnode, eval_ext iv P S hext n hn]⟩
+
+theorem ListE.map {r : Rec} {l : List Nat} {m : Nat → Nat} {v : Nat → E}
+    (h : ∀ j ∈ l, ValE iv P S r (m j) (v j)) : ListE iv P S r (l.map m) (l.map v) := by
+  induction l with
+  | nil => exact ListE.nil iv P S r
+  | cons a l ih =>
+    exact ListE.cons iv P S (h a (by simp)) (ih fun j hj ↦ h j (by simp [hj]))
+
+theorem ListE.take {r : Rec} {ix : List Nat} {xs : List E} (h : ListE iv P S r ix xs) (n : Nat) :
+    ListE iv P S r (ix.take n) (xs.take n) := by
+  refine ⟨by simp [h.1], fun k hk ↦ ?_⟩
+  simp only [List.length_take] at hk
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_take,
+    ite_eq_left (by omega), ite_eq_left (by omega), ← List.getD_eq_getElem?_getD, ← List.getD_eq_getElem?_getD]
+  exact h.2 k (by omega)
+
+theorem ListE.drop {r : Rec} {ix : List Nat} {xs : List E} (h : ListE iv P S r ix xs) (n : Nat) :
+    ListE iv P S r (ix.drop n) (xs.drop n) := by
+  refine ⟨by simp [h.1], fun k hk ↦ ?_⟩
+  simp only [List.length_drop] at hk
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop, List.getElem?_drop,
+    ← List.getD_eq_getElem?_getD, ← List.getD_eq_getElem?_getD]
+  exact h.2 (n + k) (by omega)
+
+/-- One node of the expansion (`compile::expand`'s loop body, as `expand` writes it). -/
+def expandBody (g : Pi1Record) (map : Array Nat) (node : Spec.Pi1.Node) : RM (Array Nat) := do
+    let m := fun (id : Nat) ↦ map.getD id 0
+    let s ← match node with
+      | .const a b c => symConst ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩
+      | .statement _ | .input _ _ | .seed => symNew node
+      | .add a b => symAdd (m a) (m b)
+      | .mul a b => symMul (m a) (m b)
+      | .hash s f t => symNew (.hash (m s) f t)
+      | .low h => symNew (.low (m h))
+      | .narrow h => symNew (.narrow (m h))
+      | .wide h k => symNew (.wide (m h) k)
+      | .bits v shift width => symBits (m v) shift width
+      | .ringWeight k n =>
+        let ops := (g.kernels.getD k []).map m
+        symWeightAt (ops.take n) ((ops.drop n).take n) (ops.drop (2 * n))
+    return map.push s
+
+/-- The expansion's run. -/
+def expandRun (g : Pi1Record) : RM (Array Nat) := g.nodes.foldlM (init := #[]) (expandBody g)
+
+theorem expand_eq (g : Pi1Record) :
+    expand g = match (expandRun g).run Rec.empty with | (map, r) => (r.nodes, map) := rfl
+
+theorem typedOk_spec {g : Graph} (h : typedOk g = true) {i : Nat} (hi : i < g.nodes.size) :
+    (∀ a ∈ nodeReads g g.nodes[i], a < i) ∧
+      match g.nodes[i] with
+      | .add a b | .mul a b => isElemOf g a = true ∧ isElemOf g b = true
+      | .bits v _ _ => isElemOf g v = true
+      | .ringWeight k m => (g.kernels[k]!).length = 2 * m + 6 ∧ ∀ j ∈ g.kernels[k]!, isElemOf g j = true
+      | _ => True := by
+  unfold typedOk at h
+  rw [List.all_eq_true] at h
+  have := h i (List.mem_range.mpr hi)
+  rw [getD_eq_getElem' _ hi] at this
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at this
+  obtain ⟨h1, h2⟩ := this
+  refine ⟨h1, ?_⟩
+  revert h2
+  cases g.nodes[i] <;> simp
+
+/-- **The expansion keeps every node's value** (`compile::expand`): node `i` of π1's typed graph and its image hold the
+same value, on every IV, public input and stream. -/
+theorem expand_sound (graph : Graph) (pi1 : Pi1Record) (hnodes : pi1.nodes = graph.nodes)
+    (hker : pi1.kernels = graph.kernels) (ht : typedOk graph = true) :
+    ∀ i < graph.nodes.size, (expand pi1).2.getD i 0 < (expand pi1).1.size ∧
+      (valuesOf default (expand pi1).1 iv P S)[(expand pi1).2.getD i 0]! = (valuesOf graph graph.nodes iv P S)[i]! := by
+  generalize hV : valuesOf graph graph.nodes iv P S = V
+  have hVi : ∀ i (hi : i < graph.nodes.size), V[i]! = Id.run (graph.nodes[i].evalWith Spec.keccakPerm graph iv P S V) :=
+    fun i hi ↦ by rw [← hV]; exact valuesOf_get _ _ _ _ _ hi (typedOk_spec ht hi).1
+  have helem : ∀ j < graph.nodes.size, isElemOf graph j = true → ∃ x, V[j]! = .elem x := fun j hj he ↦ by
+    rw [hVi j hj]
+    unfold isElemOf at he
+    rw [getD_eq_getElem' _ hj] at he
+    exact eval_elem iv P S graph _ (by simpa using he) V
+  -- The invariant: the first `i` nodes' images hold their values.
+  let I : Nat → Array Nat → Rec → Prop := fun i map r ↦ map.size = i ∧ Good r ∧
+    ∀ j < i, map.getD j 0 < r.nodes.size ∧ Val iv P S r (map.getD j 0) = V[j]!
+  have h := Spec'.foldList pi1.nodes.toList (expandBody pi1) I ?_ #[] Rec.empty ⟨rfl, ⟨fun n i h ↦ by simp [Rec.empty] at h, fun k hk ↦ by simp [Rec.empty] at hk⟩,
+        fun j hj ↦ absurd hj (by omega)⟩
+  · rw [expand_eq]
+    have e : (expandRun pi1).run Rec.empty = (pi1.nodes.toList.foldlM (expandBody pi1) #[]).run Rec.empty := by
+      unfold expandRun; rw [Array.foldlM_toList]
+    rw [e]
+    unfold Spec' at h
+    generalize (pi1.nodes.toList.foldlM (expandBody pi1) #[]).run Rec.empty = p at h
+    obtain ⟨map, r⟩ := p
+    obtain ⟨_, _, hall⟩ := h
+    intro i hi
+    exact hall i (by rw [Array.length_toList, hnodes]; exact hi)
+  · intro i hi map r ⟨hsz, hg, hmap⟩
+    have hi' : i < graph.nodes.size := by simpa [hnodes] using hi
+    have hnode : pi1.nodes.toList[i] = graph.nodes[i] := by simp [hnodes]
+    rw [hnode]
+    obtain ⟨hreads, htyp⟩ := typedOk_spec ht hi'
+    have hVi' := hVi i hi'
+    have post : ∀ s r', Good r' → Ext r r' → s < r'.nodes.size → Val iv P S r' s = V[i]! →
+        I (i + 1) (map.push s) r' := by
+      intro s r' hg' he' hs hv
+      refine ⟨by simp [hsz], hg', fun j hj ↦ ?_⟩
+      by_cases hj' : j < i
+      · rw [arr_getD_toList, Array.toList_push, List.getD_append _ _ _ _ (by simp; omega), ← arr_getD_toList]
+        exact ⟨lt_of_lt_of_le (hmap j hj').1 he'.size_le, by rw [Val_ext iv P S he' (hmap j hj').1]; exact (hmap j hj').2⟩
+      · have : j = i := by omega
+        subst this
+        rw [arr_getD_toList, Array.toList_push, List.getD_append_right _ _ _ _ (by simp; omega)]
+        simpa [hsz] using ⟨hs, hv⟩
+    -- An operand's image holds its element.
+    have hop : ∀ j, j < i → isElemOf graph j = true → ValE iv P S r (map.getD j 0) (V[j]!).toE := by
+      intro j hj he
+      obtain ⟨x, hx⟩ := helem j (by omega) he
+      exact ⟨(hmap j hj).1, by rw [(hmap j hj).2, hx]; rfl⟩
+    have hval : ∀ j, j < i → (valuesOf default r.nodes iv P S)[map.getD j 0]! = V[j]! := fun j hj ↦ (hmap j hj).2
+    have finish_res : ∀ {m : RM Nat} {x : E}, Res iv P S m r x → V[i]! = .elem x →
+        Spec' (m >>= fun s ↦ pure (map.push s)) r (I (i + 1)) := by
+      intro m x hres hx
+      apply Spec'.bind
+      exact Spec'.mono (Spec'.of_res iv P S hres) fun s r' ⟨hg', he', hv⟩ ↦
+        Spec'.pure (post s r' hg' he' hv.1 (by rw [hv.2, hx]))
+    have finish_new : ∀ (n : Spec.Pi1.Node), (∀ a ∈ operandsOf n, a < r.nodes.size) →
+        Id.run (n.evalWith Spec.keccakPerm default iv P S (valuesOf default r.nodes iv P S)) = V[i]! →
+        Spec' (symNew n >>= fun s ↦ pure (map.push s)) r (I (i + 1)) := by
+      intro n hn hx
+      apply Spec'.bind
+      obtain ⟨hg', he', hlt, hv⟩ := symNew_val iv P S hg n hn
+      exact Spec'.pure (post _ _ hg' he' hlt (by rw [hv, hx]))
+    unfold expandBody
+    generalize hN : graph.nodes[i] = n at hreads htyp hVi'
+    cases n with
+    | const a b c => exact finish_res (symConst_res iv P S hg _) (by rw [hVi']; rfl)
+    | statement k => exact finish_new _ (by simp [operandsOf]) (by rw [hVi']; rfl)
+    | input o l => exact finish_new _ (by simp [operandsOf]) (by rw [hVi']; rfl)
+    | seed => exact finish_new _ (by simp [operandsOf]) (by rw [hVi']; rfl)
+    | add a b =>
+      have ha := hreads a (by simp [nodeReads]); have hb := hreads b (by simp [nodeReads])
+      refine finish_res (symAdd_res iv P S hg (hop a ha htyp.1) (hop b hb htyp.2)) ?_
+      rw [hVi']; rfl
+    | mul a b =>
+      have ha := hreads a (by simp [nodeReads]); have hb := hreads b (by simp [nodeReads])
+      refine finish_res (symMul_res iv P S hg (hop a ha htyp.1) (hop b hb htyp.2)) ?_
+      rw [hVi']; rfl
+    | bits v sh wd =>
+      have hv := hreads v (by simp [nodeReads])
+      refine finish_res (symBits_res iv P S hg (hop v hv htyp) sh wd) ?_
+      rw [hVi']; rfl
+    | hash s0 f t =>
+      have hs := hreads s0 (by simp [nodeReads])
+      refine finish_new _ (by simp only [operandsOf, List.mem_singleton, forall_eq]; exact (hmap s0 hs).1) ?_
+      rw [hVi']; simp only [Node.evalWith]; rw [hval s0 hs]
+    | low h =>
+      have hh := hreads h (by simp [nodeReads])
+      refine finish_new _ (by simp only [operandsOf, List.mem_singleton, forall_eq]; exact (hmap h hh).1) ?_
+      rw [hVi']; simp only [Node.evalWith]; rw [hval h hh]
+    | narrow h =>
+      have hh := hreads h (by simp [nodeReads])
+      refine finish_new _ (by simp only [operandsOf, List.mem_singleton, forall_eq]; exact (hmap h hh).1) ?_
+      rw [hVi']; simp only [Node.evalWith]; rw [hval h hh]
+    | wide h k =>
+      have hh := hreads h (by simp [nodeReads])
+      refine finish_new _ (by simp only [operandsOf, List.mem_singleton, forall_eq]; exact (hmap h hh).1) ?_
+      rw [hVi']; simp only [Node.evalWith]; rw [hval h hh]
+    | ringWeight k n =>
+      obtain ⟨hklen, hkel⟩ := htyp
+      have hkr : ∀ j ∈ graph.kernels[k]!, j < i := fun j hj ↦ hreads j (by simpa [nodeReads] using hj)
+      have hker' : pi1.kernels.getD k [] = graph.kernels[k]! := by
+        rw [hker, Array.getD_eq_getD_getElem?, getElem!_def]; cases graph.kernels[k]? <;> rfl
+      have hops : ListE iv P S r ((graph.kernels[k]!).map fun j ↦ map.getD j 0)
+          ((graph.kernels[k]!).map fun j ↦ (V[j]!).toE) :=
+        ListE.map iv P S fun j hj ↦ hop j (hkr j hj) (hkel j hj)
+      dsimp only
+      rw [hker']
+      refine finish_res (symWeightAt_res iv P S hg (hops.take iv P S n) ((hops.drop iv P S n).take iv P S n)
+        (hops.drop iv P S (2 * n)) (by simp [hklen])) ?_
+      rw [hVi']
+      rfl
+
 end Pi2.Circuit
+
 
 end
