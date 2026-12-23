@@ -166,12 +166,13 @@ def pi2RoundError : Spec.Pi2.Fold → Rat
   | .sumcheck => 824 * 414 * (4 * 2 ^ 23 + 1) / 2 ^ 192
 
 /-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its weakest round and `2^-156` for the openings (leanPCS's extraction,
-`W`'s and `Q`'s out-of-domain binding) a call, charged on the adversary's calls and `2^33` more (the setups', the
-verifier's, the block's), and the transcript's Keccak-256 collisions:
-`(Q + 2^33) (pi2RoundError fold + 2^-156) + (Q + 2^33)² / 2^255`. At `Q = 2^64`: 148.20 bits as `Q/ε` with the fold
-values, 148.62 with the sumcheck. -/
+`W`'s and `Q`'s out-of-domain binding) a call, charged on the adversary's calls and `2^42` more (the setups' two
+commitments, the verifier's, the block's), the transcript's Keccak-256 collisions, and `2^-96` for the setups'
+honest commitments, whose words the openings must extract:
+`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^255 + 2^-96`. At `Q = 2^64`: 148.20 bits as `Q/ε` with
+the fold values, 148.62 with the sumcheck. -/
 def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 33) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 255
+  ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 255 + 1 / 2 ^ 96
 
 /-! ### The adversaries the reduction builds -/
 
