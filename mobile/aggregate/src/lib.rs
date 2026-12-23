@@ -49,10 +49,10 @@ pub struct Proved {
 }
 
 /// One node of leanVM's `aggregation::aggregate` on `statements`, each its claims with their openings in its order
-/// (no signatures, no children), at the rate exponent `rate`, in leanVM's low-memory mode if `low_memory`. The
-/// openings are not checked first (the guest's execution fails on a false one). Panics if leanVM refuses.
-pub fn prove(statements: &[Vec<(PcsClaim, Vec<u8>)>], low_memory: bool, rate: usize) -> Proved {
-    TieredProver::set_low_memory(low_memory);
+/// (no signatures, no children), at the rate exponent `rate`, in the memory mode `memory` (the same proof in each).
+/// The openings are not checked first (the guest's execution fails on a false one). Panics if leanVM refuses.
+pub fn prove(statements: &[Vec<(PcsClaim, Vec<u8>)>], memory: Memory, rate: usize) -> Proved {
+    TieredProver::set_memory(memory);
     let (claims, proof, _) = aggregate(&[], vec![], vec![], statements.to_vec(), None, OutputClaims::All, rate)
         .unwrap_or_else(|e| panic!("leanVM refuses to aggregate: {e}"));
     Proved { claims, proof }

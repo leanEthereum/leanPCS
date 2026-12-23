@@ -1,5 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! `LEANVM_TRACE=<dir of one trace> e2e [--repeat N] [--low-memory] [--fast] [--once] [--sequential]`: the recursion
+//! `LEANVM_TRACE=<dir of one trace> e2e [--repeat N] [--memory full|medium|low] [--low-memory] [--fast] [--once]
+//! [--sequential]`: the recursion
 //! end to end in one process, from a Keccak VM trace to the leanVM proof of its statement: π1-rec4 and π2
 //! (`leanvm_rec::pipeline`), then the aggregation of the frame's openings (`mobile/aggregate`). `PI2_ROWS=32` for
 //! S32's rows (benchmark 2.b), `LEANVM_NUM_THREADS` for the pool.
@@ -12,13 +13,14 @@
 //! (default 3). The proofs are the same bytes either way (their Keccak-256s are printed); the openings are checked
 //! by π2's contract's statement and leanVM's verifier of the aggregate, outside the timing.
 //!
-//! Memory: `--low-memory` is the aggregation's low-memory mode; `--fast` the pipeline's fast provers (codewords
+//! Memory: `--memory` is the aggregation's memory mode (`full` by default; `--low-memory` is `--memory low`); `--fast` the pipeline's fast provers (codewords
 //! kept: faster, about 1.5 GB more, under the full-memory aggregation's peak); `--once` proves once and frees the
 //! pipeline's tables and pages before the aggregation (`prover_alloc::release`), so that the process's peak is the
 //! larger of the two steps', not more: for a phone of 4 GB.
 
 use std::time::Instant;
 
+use aggregate::Memory;
 use leanvm_rec::circuit::compile::log_width_from_env;
 use leanvm_rec::pipeline::{Options, Pass, Pipeline};
 
@@ -41,16 +43,27 @@ fn median(x: &[f64]) -> f64 {
 
 fn main() {
     let start = Instant::now();
-    let (mut repeat, mut low_memory, mut sequential, mut fast, mut once) = (3usize, false, false, false, false);
+    let (mut repeat, mut memory, mut sequential, mut fast, mut once) = (3usize, Memory::Full, false, false, false);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--repeat" => repeat = args.next().and_then(|v| v.parse().ok()).expect("--repeat: a count"),
-            "--low-memory" => low_memory = true,
+            "--low-memory" => memory = Memory::Low,
+            "--memory" => {
+                memory = match args.next().as_deref() {
+                    Some("full") => Memory::Full,
+                    Some("medium") => Memory::Medium,
+                    Some("low") => Memory::Low,
+                    other => panic!("--memory: full, medium or low, not {other:?}"),
+                }
+            }
             "--sequential" => sequential = true,
             "--fast" => fast = true,
             "--once" => once = true,
-            other => panic!("usage: e2e [--repeat N] [--low-memory] [--fast] [--once] [--sequential], not {other}"),
+            other => panic!(
+                "usage: e2e [--repeat N] [--memory full|medium|low] [--low-memory] [--fast] [--once] [--sequential], \
+                 not {other}"
+            ),
         }
     }
     let trace = std::env::var_os("LEANVM_TRACE").expect("LEANVM_TRACE: a trace's directory");
@@ -96,7 +109,11 @@ fn main() {
         // Outside the timing: the statement is π2's contract's, and its openings verify.
         let claims: Vec<_> = pipeline.opened(&pass).into_iter().map(|(c, _)| c).collect();
         let statement = pcs_claim::lean_pcs::pcs_statement(&claims);
-        assert_eq!(pipeline.contract_statement(&pass), Some(statement), "the contract's statement");
+        assert_eq!(
+            pipeline.contract_statement(&pass),
+            Some(statement),
+            "the contract's statement"
+        );
         assert_eq!(pipeline.verify_openings(&pass), Ok(()));
         let prints = pass.proofs().prints();
         let (t, described, pass_total) = (pipeline.times, pipeline.described.clone(), pass.laps.total);
@@ -111,12 +128,12 @@ fn main() {
         } else {
             Some(pipeline)
         };
-        let first = aggregate::prove(&statements, low_memory, rate);
+        let first = aggregate::prove(&statements, memory, rate);
         let aggregation = since(clock);
         let cold = ready + aggregation;
         println!("{described}");
         println!(
-            "COLD mode={} threads={threads} low_memory={low_memory} fast={fast} once={once} total={cold:.3} \
+            "COLD mode={} threads={threads} memory={memory:?} fast={fast} once={once} total={cold:.3} \
              proved_at={proved_at:.3} aggregation_from={ready:.3} aggregation={aggregation:.3} pi1_setup={:.3} \
              pi2_setup={:.3} guest={guest:.3} pipeline_pass={pass_total:.3}",
             if sequential { "sequential" } else { "overlapped" },
@@ -124,7 +141,10 @@ fn main() {
             t.pi2,
         );
         // Outside the timing: the aggregate proof verifies and attests the statement.
-        assert!(first.proves(&[statement]), "the aggregate proof verifies and attests the statement");
+        assert!(
+            first.proves(&[statement]),
+            "the aggregate proof verifies and attests the statement"
+        );
         let aggregate_print = first.print();
 
         // Warm proofs.
@@ -133,10 +153,16 @@ fn main() {
             let clock = Instant::now();
             let pass = pipeline.prove(false, &|_| {});
             let proved = since(clock);
-            let proof = aggregate::prove(&[opened(pipeline, &pass)], low_memory, rate);
+            let proof = aggregate::prove(&[opened(pipeline, &pass)], memory, rate);
             let all = since(clock);
-            assert!(pass.proofs().prints() == prints, "the pipeline's proofs are the first pass's");
-            assert!(proof.print() == aggregate_print, "the aggregate proof is the first pass's");
+            assert!(
+                pass.proofs().prints() == prints,
+                "the pipeline's proofs are the first pass's"
+            );
+            assert!(
+                proof.print() == aggregate_print,
+                "the aggregate proof is the first pass's"
+            );
             proving.push(proved);
             aggregating.push(all - proved);
             both.push(all);

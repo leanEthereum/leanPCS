@@ -198,22 +198,10 @@ impl Pi1Side {
 }
 
 /// π1-rec4's proof with its openings; `on_stream` is called with its stream, before the openings.
-fn prove1(
-    trace: &Trace,
-    config: Config,
-    pi1_f: &SetupCommitment,
-    on_stream: impl FnOnce(&[u8]),
-) -> (Proof, Report) {
+fn prove1(trace: &Trace, config: Config, pi1_f: &SetupCommitment, on_stream: impl FnOnce(&[u8])) -> (Proof, Report) {
     tracing::info_span!("π1-rec4").in_scope(|| {
-        prove_streaming_with(
-            trace,
-            trace.keccak_flock(),
-            &PROGRAM_IV,
-            config,
-            Some(pi1_f),
-            on_stream,
-        )
-        .expect("π1's proof")
+        prove_streaming_with(trace, trace.keccak_flock(), &PROGRAM_IV, config, Some(pi1_f), on_stream)
+            .expect("π1's proof")
     })
 }
 
@@ -233,6 +221,10 @@ struct Pi2Side {
     planned: f64,
 }
 
+/// What π2's setup makes of the compiled circuit, its witness plan apart: the adapted circuit, its spec, the setup
+/// commitment, the circuit's digest and the IV.
+type Made = (Circuit, Spec, Setup, [u8; 32], [u8; 32]);
+
 impl Pi2Side {
     /// `overlapped`: the witness plan made while the rest is made of the compiled circuit (its adapted form, spec,
     /// setup commitment and IV), on two threads; the same setup.
@@ -246,7 +238,7 @@ impl Pi2Side {
             stream: &zeros,
         };
         // What the setup makes of the compiled circuit, its witness plan apart.
-        let rest = |compiled: &Compiled| -> std::io::Result<(Circuit, Spec, Setup, [u8; 32], [u8; 32])> {
+        let rest = |compiled: &Compiled| -> std::io::Result<Made> {
             let circuit = adapt::adapt(&compiled.finished.circuit);
             let spec = Spec::of(&circuit);
             let memory = if options.fast {
@@ -490,8 +482,7 @@ impl Pipeline {
             prover_alloc::release();
         }
         let stream2 = proved.stream.clone();
-        let (reduced, roots2, openings) =
-            tracing::info_span!("π2: openings").in_scope(|| open(proved, &self.setup));
+        let (reduced, roots2, openings) = tracing::info_span!("π2: openings").in_scope(|| open(proved, &self.setup));
         let opening = clock.elapsed().as_secs_f64();
         mark("π2's openings");
         Out2 {
