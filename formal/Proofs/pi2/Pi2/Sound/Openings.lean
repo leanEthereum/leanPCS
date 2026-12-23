@@ -215,6 +215,67 @@ theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
     refine Nat.mul_le_mul_right _ ((length_segs_le _ _ _).trans ?_)
     cases fold <;> decide
 
+theorem setup_cost (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
+    (Security.Recursion.setup d program).QueryCostAtMost Rpm.permutationCallCost (2 ^ 41) := by
+  unfold Security.Recursion.setup
+  refine cost_mono (cost_bind (b := 2 ^ 40) (PcsUse.honestCommitment_cost _ _) fun p ↦ ?_) (by norm_num)
+  obtain ⟨pi1, l1⟩ := p
+  rcases pi1 with _ | pi1
+  · exact trivial
+  · dsimp only
+    generalize Security.Recursion.circuitAt d pi1 = C
+    rw [← Nat.add_zero (2 ^ 40)]
+    exact cost_bind (PcsUse.honestCommitment_cost _ _) fun _ ↦ cost_pure _ 0
+
+theorem setupAdv_cost {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {adversary : Adversary}
+    {Q : ℕ} (hb : Budget adversary Q) :
+    (setupAdv d program adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 41 + Q) := by
+  refine cost_bind (setup_cost d program) fun s ↦ ?_
+  rcases s with _ | st
+  · exact trivial
+  · exact cost_map _ (hb st)
+
+theorem piopAt_cost {fold : Fold} {d : Spec.Recursion.Deployment} (h : ∀ st, Shaped fold (instanceAt d st))
+    (a : Option Setup × Security.Frame.Attempt) (input : Bytes) :
+    (piopAt d a input).QueryCostAtMost Rpm.permutationCallCost (2 ^ 6) := by
+  obtain ⟨s, attempt⟩ := a
+  rcases s with _ | st
+  · exact trivial
+  · show (Security.Recursion.piop d st input).QueryCostAtMost Rpm.permutationCallCost (2 ^ 6)
+    unfold Security.Recursion.piop
+    rw [reduceOf_eq (h st)]
+    exact cost_map _ (cost_map _ (reduceF_cost fold _ input))
+
+/-- An accepted frame with an opening whose claim leanPCS's extractor does not extract, on the experiment's
+outcome. -/
+def OpeningsBrokenOut (out : Security.Recursion.Outcome) : Prop :=
+  out.accepted = true ∧ ∃ op ∈ out.attempt.openings, ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor out.log op.1
+
+/-- **The openings' bound**: an accepted frame with an opening not extracted, at most
+`16 · extractionBound (2^41 + Q + 2^6 + 16 · verifierCallBound)`. -/
+theorem Pr_openingsBroken_le {fold : Fold} {d : Spec.Recursion.Deployment} (h : ∀ st, Shaped fold (instanceAt d st))
+    (program : Spec.KeccakVm.Program) (adversary : Adversary) {Q : ℕ} (hb : Budget adversary Q) :
+    Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (OpeningsBroken d) ≤
+      16 * LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) := by
+  have e1 := Pr_traced h program adversary fun t ↦ OpeningsBrokenOut (t.outcome d)
+  have e2 := Pr_experiment d program adversary OpeningsBrokenOut
+  rw [experiment_frame, PcsUse.Pr_run_map] at e2
+  calc _ = Rpm.Pr (Rpm.run (experimentF fold d program adversary)) fun o ↦ OpeningsBrokenOut (o.coarse.outcome d) :=
+        rfl
+    _ = _ := e1.symm
+    _ = _ := e2.symm
+    _ ≤ Rpm.Pr (Rpm.run (PcsUse.frameExperiment (setupAdv d program adversary) (piopAt d)
+          Security.Frame.concretePcsStatement Prod.snd)) (fun z ↦ z.2.2 = true ∧ ∃ o ∈ z.1.2.openings,
+            ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) := by
+        refine PcsUse.Pr_run_mono _ fun z hz ↦ ?_
+        unfold gOut OpeningsBrokenOut at hz
+        split at hz
+        · exact absurd hz.1 (by simp)
+        · exact hz
+    _ ≤ _ := by
+        exact_mod_cast PcsUse.frame_extracted (setupAdv d program adversary) (piopAt d)
+          Security.Frame.concretePcsStatement Prod.snd (setupAdv_cost hb) (piopAt_cost h)
+
 end Pi2.Sound
 
 end
