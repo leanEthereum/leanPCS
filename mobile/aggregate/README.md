@@ -18,7 +18,7 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
   every file's statement in one node of `aggregation::aggregate` (no signatures, no children), verifies the proof,
   and prints its size and Keccak-256, the time (the setup apart, the median of the warm proofs after a cold one) and
   the peak resident memory. A node takes at most 16 openings (`RAW_PCS_WEIGHT`). The proof is byte-identical to
-  leanVM `6a633f64`'s, with or without `--low-memory`.
+  leanVM `6a633f64`'s, in every memory mode.
 
 ```sh
 RUSTFLAGS="-C target-cpu=native" cargo run --release -p evm --example membership_statement -- membership.pcs
@@ -29,9 +29,14 @@ taskset -c 0-7 target/release/aggregate --threads 8 --repeat 5 membership.pcs b.
 BENCH=aggregate NDK=/path/to/android-ndk-r27c sh mobile/android/build.sh               # -> aggregate_base (Android)
 ```
 
-Options: `--threads N` (0, the default: leanVM's count), `--repeat N` (warm proofs, 5), `--low-memory` (leanVM's
-`set_low_memory`: the same proof, a lower peak, slower; [`crates/upstream/README.md`](../../crates/upstream/README.md)),
-`--log-inv-rate R` (1, the default, to 4: a smaller proof, slower).
+Options: `--threads N` (0, the default: leanVM's count), `--repeat N` (warm proofs, 5), `--memory
+full|medium|low|auto` (`dispatch::TieredProver::set_memory`, `full` by default: the same proof, a lower peak, slower;
+[`crates/upstream/README.md`](../../crates/upstream/README.md)); `--low-memory` is `--memory low`, `--log-inv-rate R`
+(1, the default, to 4: a smaller proof, slower), `--keep I,J,...` (a measurement: only those openings of each file,
+under their own statement). `BENCH_TRACING=1` prints the last proof's trace tree; the first proof's line gives the
+guest's rows by table ([`notes/x6h-agg.md`](../../notes/x6h-agg.md)). `medium` is for phones of 8 GB (3.7 GB
+available), `low` for those of 4 GB; `auto` picks by `MemAvailable`: `full` from 6 GiB, `medium` from 3.5 GiB, else
+`low`.
 
 x86 (AMD Ryzen 7 PRO 8700GE, 8 threads, `taskset -c 0-7`; 2026-12-23; the median of 3 warm proofs, the process's peak
 resident memory), the same proofs in both modes and as leanVM `6a633f64`'s:

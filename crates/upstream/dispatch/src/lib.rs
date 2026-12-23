@@ -1,5 +1,7 @@
 //! The prover, compiled once more per CPU tier (`crates/tiers`), run in the fastest tier this CPU supports.
 
+/// The proofs' memory modes ([`TieredProver::set_memory`]). [Added here.]
+pub use base::Memory;
 use isa::{Program, Stats};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -66,6 +68,14 @@ macro_rules! tiers {
                     $tier::BaseProver::set_low_memory(on);
                 })*
                 base::BaseProver::set_low_memory(on);
+            }
+
+            /// [`Self::set_low_memory`] for a [`Memory`] mode. [Added here.]
+            fn set_memory(memory: Memory) {
+                $(#[$cfg] if Tier::$tier.runs_here() {
+                    $tier::BaseProver::set_memory(memory);
+                })*
+                base::BaseProver::set_memory(memory);
             }
 
             fn dot_rows(self, rows: &[u64], weights: &[E]) -> Vec<E> {
@@ -179,6 +189,12 @@ impl TieredProver {
     /// Sets whether proofs trade proving time for lower peak memory.
     pub fn set_low_memory(on: bool) {
         Tier::set_low_memory(on)
+    }
+
+    /// Sets the memory mode of the proofs that follow: [`Memory::Low`] is [`Self::set_low_memory`]'s, [`Memory::Medium`]
+    /// keeps more for a shorter proving time. The same proofs in each. [Added here.]
+    pub fn set_memory(memory: Memory) {
+        Tier::set_memory(memory)
     }
 
     /// [`base::BaseProver::prove`].

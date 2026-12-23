@@ -257,6 +257,11 @@ fn runs<'a>(range: Range<usize>, ones: &'a [Range<usize>]) -> impl Iterator<Item
     })
 }
 
+/// The least folded layer [`QuaternaryLayerState::fold_scalar`] writes with streaming stores, in bytes: a smaller one is
+/// read again from the cache. [Added here.]
+#[cfg(target_arch = "x86_64")]
+const STREAM_MIN_BYTES: usize = 1 << 25;
+
 /// Below this logical height a layer runs the scalar kernels.
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "vpclmulqdq"))]
 const VERTICAL_ROWS: usize = 1 << 10;
@@ -393,21 +398,26 @@ impl QuaternaryLayerState {
         // overwrites the pair is staged and published with streaming stores.
         // Where it does not, the stage buys nothing and costs a real call, the
         // `slot.len()` being one the compiler cannot fold away.
+        //
+        // A layer that fits the cache, a low-memory leaf window's (`rebuilt_leaf_layer`), is read again while it is
+        // still there: it is stored as usual. [Changed here.]
         #[cfg(target_arch = "x86_64")]
+        let streamed = 4 * rows * size_of::<F192>() >= STREAM_MIN_BYTES;
         let window = |base: usize, destination: &mut [MaybeUninit<F192>]| {
-            // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
-            let stream = unsafe { Stream::new() };
-            let mut rows = folded(base, destination.len() / 4);
-            for slot in destination.chunks_mut(8) {
-                let mut both = [F192::ZERO; 8];
-                for (half, row) in both[..slot.len()].chunks_mut(4).zip(&mut rows) {
-                    half.copy_from_slice(&row);
+            #[cfg(target_arch = "x86_64")]
+            if streamed {
+                // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+                let stream = unsafe { Stream::new() };
+                let mut rows = folded(base, destination.len() / 4);
+                for slot in destination.chunks_mut(8) {
+                    let mut both = [F192::ZERO; 8];
+                    for (half, row) in both[..slot.len()].chunks_mut(4).zip(&mut rows) {
+                        half.copy_from_slice(&row);
+                    }
+                    stream.copy(slot, &both[..slot.len()]);
                 }
-                stream.copy(slot, &both[..slot.len()]);
+                return;
             }
-        };
-        #[cfg(not(target_arch = "x86_64"))]
-        let window = |base: usize, destination: &mut [MaybeUninit<F192>]| {
             let rows = folded(base, destination.len() / 4);
             for (slot, row) in destination.chunks_mut(4).zip(rows) {
                 slot.write_copy_of_slice(&row);
