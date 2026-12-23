@@ -86,7 +86,7 @@ theorem M2.Plants.map {α β : Type} {x : OracleComp LSpec α} {R : α → List 
 theorem plants_leafGame (env : Environment) :
     M2.Plants (leafGame env) fun a w ↦ ∀ data ∈ w, data ∈ a.2 := by
   unfold leafGame
-  refine M2.Quiet.bind (M2.quiet_lift _) fun choice ↦ ?_
+  refine M2.Quiet.bind (M2.quiet_env _) fun choice ↦ ?_
   by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
   · simp only [hvalid, ↓reduceIte]
     refine M2.Quiet.bind (M2.quiet_lift _) fun masks ↦ ?_

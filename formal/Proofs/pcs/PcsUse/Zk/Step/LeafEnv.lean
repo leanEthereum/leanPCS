@@ -75,15 +75,6 @@ of the choice read through `hidePoint`. Reducible, so that its layout is the cho
   ⟨c.n, c.logInvRate, c.data,
     fun commitment ↦ c.choosePoint commitment >>= fun pd ↦ pure (hidePoint pd.1, pd.2)⟩
 
-/-- A sequence of the statement's model in the game. -/
-theorem lazyOps_lift_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) :
-    lazyOps.lift (c >>= f) = lazyOps.lift c >>= fun a ↦ lazyOps.lift (f a) := by
-  simp only [lazyOps, Rpm.Free.bind_def, Rpm.Free.interp_bind]
-
-/-- A value of the statement's model in the game. -/
-theorem lazyOps_lift_pure {α : Type} (a : α) :
-    lazyOps.lift (pure a : Rpm.Comp α) = pure a := rfl
-
 /-! ## What a computation of the game returns -/
 
 /-- **A computation of the game returns values with `P`**, from every state of its run over
@@ -212,9 +203,9 @@ theorem keeps_announce_hiding (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.log
   have hn := ZkLayoutFacts.existsHiding hvalid
   rw [gameMove_announce_run]
   show Keeps (lazyOps.env (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _) _
-  rw [lazyOps_lift_bind, bind_assoc]
-  refine Keeps.bind (hashOnly_lift _) fun pd ↦ ?_
-  rw [lazyOps_lift_pure, pure_bind]
+  rw [lazyOps_env, embedE_bind, bind_assoc]
+  refine Keeps.bind (logs_env _) fun pd ↦ ?_
+  rw [embedE_pure, pure_bind]
   simp only [hides_hidePoint hn pd.1, ↓reduceIte]
   exact Keeps.bind (hashOnly_openStep _ _ _ _ _) fun w ↦
     keeps_pure ⟨treeInv_openDriver hvalid _ _ _ _ _ _, Option.some_ne_none _⟩

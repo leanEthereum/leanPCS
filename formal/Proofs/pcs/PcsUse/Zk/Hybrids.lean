@@ -146,6 +146,51 @@ def ZeroKnowledgeChoice.toEnv (c : ZeroKnowledgeChoice) : EnvChoice where
 def envOf (distinguisher : ZeroKnowledgeDistinguisher) : Environment :=
   ZeroKnowledgeChoice.toEnv <$> liftE distinguisher
 
+/-- **A phase of a distinguisher, then an environment's continuation**: the phase within `B` and
+what it leaves for the continuation. -/
+theorem liftE_bind_cost {α β : Type} (c : Rpm.Comp α) (B : Nat) (next : α → Nat → Prop)
+    (hc : c.QueryCostWithin Rpm.permutationCallCost B next) (f : α → OracleComp ESpec β)
+    (hf : ∀ a r, next a r → Common.QueryCostAtMost (f a) envCost r) :
+    Common.QueryCostAtMost (liftE c >>= f) envCost B := by
+  induction c generalizing B with
+  | pure a => exact hf a B hc
+  | query q k ih =>
+    obtain ⟨hq, hk⟩ := hc
+    have e : liftE (Rpm.Free.query q k) >>= f = askEnv q >>= fun r ↦ liftE (k r) >>= f := by
+      simp only [liftE, Rpm.Free.interp_query, bind_assoc]
+    rw [e]
+    rcases q with n | x | y <;>
+    · simp only [askEnv]
+      rw [Common.isWeightBound_query_bind_iff]
+      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
+        simp only [envCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
+
+/-- The last phase of a distinguisher, as an environment's. -/
+theorem liftE_cost {α : Type} (c : Rpm.Comp α) (B : Nat)
+    (hc : c.QueryCostAtMost Rpm.permutationCallCost B) :
+    Common.QueryCostAtMost (liftE c) envCost B := by
+  induction c generalizing B with
+  | pure a => trivial
+  | query q k ih =>
+    obtain ⟨hq, hk⟩ := hc
+    have e : liftE (Rpm.Free.query q k) = askEnv q >>= fun r ↦ liftE (k r) := by
+      simp only [liftE, Rpm.Free.interp_query]
+    rw [e]
+    rcases q with n | x | y <;>
+    · simp only [askEnv]
+      rw [Common.isWeightBound_query_bind_iff]
+      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
+        simp only [envCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
+
+/-- **A distinguisher's environment makes as many calls as the distinguisher.** -/
+theorem envOf_callsAtMost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q) : (envOf distinguisher).CallsAtMost Q := by
+  intro commitment proof
+  simp only [envOf, ZeroKnowledgeChoice.toEnv, map_eq_bind_pure_comp, bind_assoc,
+    Function.comp_apply, pure_bind]
+  refine liftE_bind_cost _ Q _ hD _ fun choice rest h ↦ ?_
+  exact liftE_bind_cost _ rest _ (h commitment) _ fun pd left h' ↦ liftE_cost _ _ (h' proof)
+
 /-! ## The Merkle-lazy prover -/
 
 /-- A uniform lane, from one coin with `2^64` answers. -/
@@ -461,27 +506,42 @@ theorem embedE_induction {P : ∀ {α : Type}, OracleComp LSpec α → Prop}
     exact hbind (hask t) ih
 
 /-- **An environment's phase, then a continuation, in the game's costs.** For a cost `w` of the
-game's queries under which an environment's query costs at most `envCost`: if the phase `x` and a
-continuation `g` of the environment cost at most `B` together, and in the game the continuation
-`f` costs at most `E` more than `g`, then `x` in the game, then `f`, cost at most `B + E`. -/
-theorem embedE_bind_cost {α β γ : Type} (w : LSpec.Domain → Nat)
+game's queries under which an environment's query costs at most `envCost`: if the phase `x`
+followed by any of the environment's continuations `G i` costs at most `B`, and in the game the
+continuation `f` costs at most `E` more than the `G i` do, then `x` in the game, then `f`, cost at
+most `B + E`. -/
+theorem embedE_bind_cost {α β γ ι : Type} (w : LSpec.Domain → Nat)
     (hw : ∀ t, Common.QueryCostAtMost (askE t) w (envCost t)) (x : OracleComp ESpec α)
-    (g : α → OracleComp ESpec γ) (f : α → OracleComp LSpec β) (B E : Nat)
-    (hx : Common.QueryCostAtMost (x >>= g) envCost B)
-    (hf : ∀ a r, Common.QueryCostAtMost (g a) envCost r → Common.QueryCostAtMost (f a) w (r + E)) :
+    (G : ι → α → OracleComp ESpec γ) (f : α → OracleComp LSpec β) (B E : Nat) (i₀ : ι)
+    (hx : ∀ i, Common.QueryCostAtMost (x >>= G i) envCost B)
+    (hf : ∀ a r, (∀ i, Common.QueryCostAtMost (G i a) envCost r) →
+      Common.QueryCostAtMost (f a) w (r + E)) :
     Common.QueryCostAtMost (embedE x >>= f) w (B + E) := by
   induction x using OracleComp.inductionOn generalizing B with
   | pure a =>
     rw [embedE_pure, pure_bind]
-    exact hf a B (by simpa using hx)
+    exact hf a B fun i ↦ by simpa using hx i
   | query_bind t k ih =>
-    rw [bind_assoc, Common.isWeightBound_query_bind_iff] at hx
+    have hx' : ∀ i, envCost t ≤ B ∧ ∀ u, Common.QueryCostAtMost (k u >>= G i) envCost
+        (B - envCost t) := fun i ↦ by
+      have := hx i
+      rwa [bind_assoc, Common.isWeightBound_query_bind_iff] at this
     rw [embedE_bind, bind_assoc]
     have hq : embedE (liftM (ESpec.query t) : OracleComp ESpec (ESpec.Range t)) = askE t := by
       simp [embedE]
     rw [hq]
-    refine ((hw t).bind (b := B - envCost t + E) fun u ↦ ih u (B - envCost t) (hx.2 u)).mono ?_
+    refine ((hw t).bind (b := B - envCost t + E) fun u ↦
+      ih u (B - envCost t) fun i ↦ (hx' i).2 u).mono ?_
+    have := (hx' i₀).1
     omega
+
+/-- **An environment's computation in the game's costs**: at most its `envCost`. -/
+theorem embedE_cost {α : Type} (w : LSpec.Domain → Nat)
+    (hw : ∀ t, Common.QueryCostAtMost (askE t) w (envCost t)) (x : OracleComp ESpec α) (B : Nat)
+    (hx : Common.QueryCostAtMost x envCost B) : Common.QueryCostAtMost (embedE x) w B := by
+  have h := embedE_bind_cost w hw x (fun (_ : Unit) a ↦ (pure a : OracleComp ESpec α)) pure B 0
+    () (fun _ ↦ by rwa [bind_pure]) fun _ _ _ ↦ Common.isWeightBound_pure _ _ _
+  rwa [bind_pure, Nat.add_zero] at h
 
 /-- **The Merkle-lazy game** as a computation with the oracles `LSpec`. -/
 def lazyGame (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)

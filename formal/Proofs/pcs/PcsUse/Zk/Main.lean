@@ -22,7 +22,7 @@ stops at the first fold challenge of level `0` in `K`, on both sides of the Fiat
 | step | from | to | error |
 | --- | --- | --- | --- |
 | `RealCloseRom` | the real world | `romWorld` | `(Q + 2^82)² / 2^508` |
-| `RomCloseLazy` | `romWorld` | `lazyWorld false realPick` | `lazyError Q` |
+| `RomCloseLazy` | `romWorldE` | `lazyWorld false realPick` | `lazyError Q` |
 | `LazyCloseFake` | `lazyWorld false realPick` | `lazyWorld false fakePick` | `wordsError Q` |
 | `RefuseClose` | `lazyWorld false fakePick` | `lazyWorld true fakePick` | `refuseError Q` |
 | `IdealEq` | `lazyWorld true fakePick` | the ideal world | `0` |
@@ -122,10 +122,11 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
     ZeroKnowledge zkSimulator zkBound := by
   intro distinguisher Q hD
   have h1 := hreal distinguisher Q hD
-  rw [transferError_eq] at h1
-  have h2 := hlazy distinguisher Q hD
-  have h3 := hwords distinguisher Q hD
-  have h4 := hrefuse distinguisher Q hD
+  rw [transferError_eq, romWorld_eq_romWorldE] at h1
+  have hE := envOf_callsAtMost hD
+  have h2 := hlazy (envOf distinguisher) Q hE
+  have h3 := hwords (envOf distinguisher) Q hE
+  have h4 := hrefuse (envOf distinguisher) Q hE
   rw [← hideal distinguisher] at h4
   have hl : (0 : Rat) ≤ lazyError Q := lazyError_nonneg Q
   have hw : (0 : Rat) ≤ wordsError Q := wordsError_nonneg Q

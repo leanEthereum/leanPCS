@@ -71,7 +71,9 @@ theorem lazyPre_cost {env : Environment} {Q : Nat}
     (hD : env.CallsAtMost Q) :
     Common.QueryCostAtMost (lazyPre lazyOps env) callCost Q := by
   unfold lazyPre
-  refine embedE_bind_cost callCost askE_callCost env _ _ Q 0 (hD ⟨default, 0⟩ none) fun choice r _ ↦ ?_
+  refine embedE_bind_cost callCost askE_callCost env
+    (fun (i : Commitment × Option Proof) c ↦ c.choosePoint i.1 >>= fun pd ↦ pd.2 i.2) _ Q 0
+    (⟨default, 0⟩, none) (fun i ↦ hD i.1 i.2) fun choice r _ ↦ ?_
   split
   · refine ((lift_liftCoins_cost _).bind (b := 0) fun a ↦
       ((lift_liftCoins_cost _).bind (b := 0) fun b ↦ Common.isWeightBound_pure _ _ _).mono

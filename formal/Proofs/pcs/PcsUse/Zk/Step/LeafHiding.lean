@@ -44,21 +44,18 @@ noncomputable def hidingDistinguisher (env : Environment) :
 /-- The environment whose point hides the data makes as many calls. -/
 theorem hidingDistinguisher_callsAtMost {env : Environment} {Q : Nat}
     (hD : env.CallsAtMost Q) : (hidingDistinguisher env).CallsAtMost Q := by
-  refine Rpm.Free.queryCostWithin_map _ hidingChoice _ env Q
-    (Rpm.Free.QueryCostWithin.mono (fun c rest h commitment ↦ ?_) env Q hD)
-  refine Rpm.Free.queryCostWithin_map _ (fun pd ↦ (hidePoint pd.1, pd.2)) _ _ rest
-    (Rpm.Free.QueryCostWithin.mono (fun pd left h ↦ ?_) _ _ (h commitment))
-  obtain ⟨p, decide⟩ := pd
-  exact h
+  intro commitment proof
+  simpa only [hidingDistinguisher, hidingChoice, bind_assoc, pure_bind] using hD commitment proof
 
 /-- **The choice of the environment whose point hides the data**, in the run: the
 environment's choice read through `hidingChoice`, with the state it leaves. -/
 theorem choiceRun_hiding (env : Environment) (s : RomSim × RomCache) :
     choiceRun plainBase (hidingDistinguisher env) s =
       choiceRun plainBase env s >>= fun c ↦ pure (hidingChoice c.1, c.2) := by
-  rw [choiceRun, choiceRun, hidingDistinguisher, lazyOps_lift_bind, inRom_bind, StateT.run_bind]
+  rw [choiceRun, choiceRun, hidingDistinguisher, lazyOps_env, lazyOps_env, embedE_bind, inRom_bind,
+    StateT.run_bind]
   refine bind_congr fun c ↦ ?_
-  rw [lazyOps_lift_pure, inRom_pure, StateT.run_pure]
+  rw [embedE_pure, inRom_pure, StateT.run_pure]
 
 /-! ## The two environments -/
 
@@ -126,9 +123,9 @@ theorem gameMove_announce_hiding (c : EnvChoice) (hn : ∃ q : Vector E c.n, ZkL
         announceOpen c o g (hidePoint pd.1) pd.2 := by
   rw [gameMove_announce_run]
   show lazyOps.env (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _ = _
-  rw [lazyOps_lift_bind, bind_assoc]
+  rw [lazyOps_env, lazyOps_env, embedE_bind, bind_assoc]
   refine bind_congr fun pd ↦ ?_
-  rw [lazyOps_lift_pure, pure_bind]
+  rw [embedE_pure, pure_bind]
   simp only [hides_hidePoint hn pd.1, ↓reduceIte]
   rfl
 

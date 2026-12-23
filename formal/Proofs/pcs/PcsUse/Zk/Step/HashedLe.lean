@@ -215,42 +215,15 @@ theorem hashCost_lazyOps : HashCost askCost lazyOps.hash lazyOps.perm where
     (by simp [askCost, blocks])
   perm x := Common.isWeightBound_query (spec := LSpec) askCost (.inl (.inr (.inr (.forward x))))
 
-/-- **A phase of the environment, then a continuation**: the phase's budget `B` and what it
-leaves for the continuation, with `E` more. -/
-theorem liftL_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α → Nat → Prop)
-    (hc : c.QueryCostWithin Rpm.permutationCallCost B next) (f : α → OracleComp LSpec β)
-    (hf : ∀ a r, next a r → Common.QueryCostAtMost (f a) askCost (r + E)) :
-    Common.QueryCostAtMost (lazyOps.lift c >>= f) askCost (B + E) := by
-  induction c generalizing B with
-  | pure a => simpa [lazyOps] using hf a B hc
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hc
-    have e : lazyOps.lift (Rpm.Free.query q k) >>= f =
-        askL q >>= fun r ↦ lazyOps.lift (k r) >>= f := by
-      simp only [lazyOps, Rpm.Free.interp_query, bind_assoc]
-    rw [e]
-    rcases q with n | x | y <;>
-    · simp only [askL]
-      rw [Common.isWeightBound_query_bind_iff]
-      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [askCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
-
-/-- The last phase of the environment. -/
-theorem liftL_cost {α : Type} (c : Rpm.Comp α) (B : Nat)
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost B) :
-    Common.QueryCostAtMost (lazyOps.lift c) askCost B := by
-  induction c generalizing B with
-  | pure a => trivial
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hc
-    have e : lazyOps.lift (Rpm.Free.query q k) = askL q >>= fun r ↦ lazyOps.lift (k r) := by
-      simp only [lazyOps, Rpm.Free.interp_query]
-    rw [e]
-    rcases q with n | x | y <;>
-    · simp only [askL]
-      rw [Common.isWeightBound_query_bind_iff]
-      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [askCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
+/-- An environment's query costs, in queries of `H`, at most its `envCost`: a reprogramming asks
+`H` once. -/
+theorem askE_askCost (t : ESpec.Domain) : Common.QueryCostAtMost (askE t) askCost (envCost t) := by
+  rcases t with t | ⟨data, digest⟩
+  · exact (Common.isWeightBound_query (spec := LSpec) askCost (.inl t)).mono
+      (by rcases t with _ | _ | _ <;> simp [askCost, envCost])
+  · exact ((Common.isWeightBound_query (spec := LSpec) askCost (.inl (.inr (.inl data)))).bind
+      fun _ ↦ Common.isWeightBound_query (spec := LSpec) askCost (.inr (.inl (data, digest)))).mono
+        (by simp [askCost, envCost])
 
 /-- **Coins cost nothing.** -/
 theorem liftL_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
@@ -625,7 +598,9 @@ theorem lazyGame_cost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pi
     (env : Environment) (Q : Nat) (hD : env.CallsAtMost Q) :
     Common.QueryCostAtMost (lazyGame false pick env) askCost (Q + 2 ^ 82) := by
   unfold lazyGame lazyWorldWith
-  refine liftL_bind_cost env Q (2 ^ 82) _ hD _ fun choice rest hrest ↦ ?_
+  refine embedE_bind_cost askCost askE_askCost env
+    (fun (i : Commitment × Option Proof) c ↦ c.choosePoint i.1 >>= fun pd ↦ pd.2 i.2) _ Q
+    (2 ^ 82) (⟨default, 0⟩, none) (fun i ↦ hD i.1 i.2) fun choice rest hrest ↦ ?_
   split
   · next hvalid =>
     refine liftL_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
@@ -644,10 +619,12 @@ theorem lazyGame_cost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pi
         omega)
     rcases c with _ | committed
     · exact cost_pure _ _
-    · refine liftL_bind_cost _ rest (2 ^ 81) _ (hrest committed.commitment) _
-        fun ⟨p, decide⟩ left hleft ↦ ?_
+    · refine embedE_bind_cost askCost askE_askCost (choice.choosePoint committed.commitment)
+        (fun (proof : Option Proof) pd ↦ pd.2 proof) _ rest (2 ^ 81) none
+        (fun proof ↦ hrest (committed.commitment, proof)) fun ⟨p, decide⟩ left hleft ↦ ?_
       refine (cost_bind (a := 2 ^ 81) (b := left) (lazyProve_cost _ _ hvalid _ _ _)
-        (fun ⟨proof, _⟩ ↦ liftL_cost _ _ (hleft proof)) le_rfl).mono (by omega)
+        (fun ⟨proof, _⟩ ↦ embedE_cost askCost askE_askCost _ _ (hleft proof)) le_rfl).mono
+        (by omega)
   · exact cost_pure _ _
 
 /-- **The logged world makes at most `Q + 2^82` queries of `H`**, for an environment of at most
