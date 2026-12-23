@@ -153,6 +153,73 @@ theorem reduceSumcheck_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .
 
 end Script
 
+/-! ## The verifier -/
+
+/-- A fold's blocks. -/
+def blocksOf : Spec.Pi2.Fold → List (List Nat)
+  | .values => valuesBlocks
+  | .sumcheck => sumcheckBlocks
+
+/-- A fold's reads after the last challenge. -/
+def tailOf : Spec.Pi2.Fold → List Nat
+  | .values => []
+  | .sumcheck => [24, 24]
+
+/-- A fold's reduction read off the script's reads. -/
+def coreOf : Spec.Pi2.Fold → VerifierSpec → List E → List (List Bytes × E) → List Bytes → Option Reduced
+  | .values => coreValues
+  | .sumcheck => coreSumcheck
+
+/-- **The stream's length** a fold's verifier reads whole: `464` bytes with the fold values, `800` with the sumcheck. -/
+def streamLen (fold : Spec.Pi2.Fold) : Nat := ((blocksOf fold).map List.sum).sum + (tailOf fold).sum
+
+/-- **The verifier read off the chain's states**: the reduction, where the stream has the fold's length. -/
+def verifyCore (fold : Spec.Pi2.Fold) (spec : VerifierSpec) (statement : List E) (stream : Bytes) (sts : List Bytes) :
+    Option Reduced :=
+  if streamLen fold = stream.length then
+    coreOf fold spec statement (results stream 0 (blocksOf fold) sts)
+      (chunks stream ((blocksOf fold).map List.sum).sum (tailOf fold))
+  else none
+
+section Verify
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
+
+theorem reduce_script (fold : Spec.Pi2.Fold) (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash, .hash])
+    (hf : spec.fold = fold) (hl : spec.logRow = foldLogRow fold) (statement : List E) :
+    (do let r ← reduceAnyWith π spec statement; (finish : ChanM m Unit); pure r) =
+      script π (blocksOf fold) (tailOf fold) (coreOf fold spec statement) := by
+  cases fold with
+  | values => exact reduceValues_script π spec hr hf hl statement
+  | sumcheck => exact reduceSumcheck_script π spec hr hf hl statement
+
+/-- **π2's verifier is a chain of Keccak-256 calls, then arithmetic**: the seed of the claim, then the chain over the
+segments of the fold's blocks that fit in the stream, the reduction read off the chain's states
+(`verifyCore`). -/
+theorem verifyWith_eq (inst : Instance) (fold : Spec.Pi2.Fold) (hr : inst.spec.reads = [.hash, .hash, .hash])
+    (hf : inst.spec.fold = fold) (hl : inst.spec.logRow = foldLogRow fold) (claim stream : Bytes) :
+    inst.verifyWith π claim stream =
+      (match publicInputOf claim with
+      | none => pure none
+      | some publicInput => do
+        let seed ← keccak256With π (fold.name ++ inst.iv ++ claim)
+        verifyCore fold inst.spec (statementWords publicInput) stream <$>
+          chainWith π seed (segs stream 0 0 (blocksOf fold))) := by
+  unfold Instance.verifyWith
+  cases publicInputOf claim with
+  | none => rfl
+  | some publicInput =>
+    simp only [hf]
+    refine bind_congr fun seed ↦ ?_
+    have h := runC_script π (blocksOf fold) (tailOf fold) (coreOf fold inst.spec (statementWords publicInput))
+      (Chan.init seed stream) (Nat.zero_le _)
+    rw [← reduce_script π fold inst.spec hr hf hl] at h
+    unfold runC at h
+    simp only [map_eq_bind_pure_comp, Chan.init, Nat.zero_add] at h ⊢
+    exact Eq.trans (by rfl) (h.trans (by rfl))
+
+end Verify
+
 end Pi2.Sound
 
 end
