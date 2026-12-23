@@ -100,3 +100,8 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "EipFormal"
+
+# π2's verifier (both folds) against the Rust's real proofs (`crates/leanvm/rec/tests/lean_statement_keccak.rs`).
+[[lean_exe]]
+name = "pi2-differential"
+root = "Test.Pi2Differential"
