@@ -177,6 +177,64 @@ theorem always_reach (adversary : Adversary) :
     rw [ho]
     exact hlw
 
+/-! ## The bound -/
+
+/-- The capacity-bad steps' bound at `Q` calls (`PcsUse.capBad_le`). -/
+def capTerm (Q : ℕ) : ℚ := (Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508
+
+theorem gameV_cost {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes) {adversary : Adversary} {Q : ℕ}
+    (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) :
+    (gameV deployment adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40 + Q + Qv) :=
+  Pi1.Sound.cost_bind (PcsUse.queryCostAtMost_recorded (game_cost deployment h)) fun p ↦
+    Pi1.Sound.cost_map _ (preC_cost deployment hv hd p.1)
+
+/-- **The rounds' break's bound** at a deployment, from π1's instance: the capacity-bad steps' and the chain
+theorem's, on the game of the setup, the adversary and the verifier. -/
+theorem Pr_roundsBreak_le {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes) {L B : ℕ → ℕ}
+    (hL : ListBound pa.spec L)
+    (hB : ∀ j < pa.rounds.length, ∀ s p mm, p.length = j →
+      {a : RateAns | ¬ pa.R.pre s p mm ∧ pa.R.post s p mm (pa.spec.chals j a)}.ncard ≤ B j)
+    (adversary : Adversary) {Q : ℕ} (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) :
+    Rpm.Pr (Rpm.run (experimentO deployment (preC deployment) adversary)) (RoundsBreak deployment pa.decode) ≤
+      capTerm (2 ^ 40 + Q + Qv) + chainBound L B pa.rounds.length (2 ^ 40 + Q + Qv) := by
+  refine (Pr_roundsBreak_le_reach deployment pa.decode adversary).trans ?_
+  rw [PcsUse.Pr_run_recorded]
+  refine (Pr_le_of_always _ (always_reach pa adversary) fun _ hP hE ↦ hP hE).trans
+    ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add ?_ ?_))
+  · exact PcsUse.capBad_le _ (gameV_cost hv hd h)
+  · exact Pr_lostWon_le pa.spec pa.R _ (gameV_cost hv hd h) hL hB
+
+/-- **The rounds' bound** (`RoundsBound`) from π1's instance at each deployment in scope, every instance decoding
+alike, its two terms within `err`. -/
+theorem roundsBound_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode)
+    (pa : ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid → Parts deployment)
+    (hdec : ∀ deployment hd hval, (pa deployment hd hval).decode = decode) (L B : Spec.Pi1.Shape → ℕ → ℕ)
+    (hL : ∀ deployment hd hval, ListBound (pa deployment hd hval).spec (L deployment.shape))
+    (hB : ∀ deployment hd hval, ∀ j < (pa deployment hd hval).rounds.length, ∀ s p mm, p.length = j →
+      {a : RateAns | ¬ (pa deployment hd hval).R.pre s p mm ∧
+        (pa deployment hd hval).R.post s p mm ((pa deployment hd hval).spec.chals j a)}.ncard ≤ B deployment.shape j)
+    (n : Spec.Pi1.Shape → ℕ) (hn : ∀ deployment hd hval, (pa deployment hd hval).rounds.length = n deployment.shape)
+    {err : ℕ → ℚ}
+    (herr : ∀ shape ∈ shapes, ∀ Q, capTerm (2 ^ 40 + Q + Qv) + chainBound (L shape) (B shape) (n shape)
+      (2 ^ 40 + Q + Qv) ≤ err Q) :
+    RoundsBound decode err := by
+  intro deployment hd hval adversary Q h
+  have := Pr_roundsBreak_le (pa deployment hd hval) hv hd (hL deployment hd hval) (hB deployment hd hval) adversary h
+  rw [hdec, hn] at this
+  exact this.trans (herr _ hd Q)
+
 end Pi1.Sound.Link
 
 end
+
+/-- info: 'Pi1.Sound.Link.always_reach' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.Link.always_reach
+
+/-- info: 'Pi1.Sound.Link.Pr_roundsBreak_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.Link.Pr_roundsBreak_le
+
+/-- info: 'Pi1.Sound.Link.roundsBound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.Link.roundsBound_of

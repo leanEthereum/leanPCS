@@ -40,6 +40,8 @@ public import Pi1.Sound.Chain.Words
 public import Pi1.Sound.Chain.Main
 public import Pi1.Sound.Chain.Bound
 public import Pi1.Sound.Chain.Sound
+-- π1's instance of the chain (WP-π1s2)
+public import Pi1.Sound.Link
 
 /-!
 # Pi1
