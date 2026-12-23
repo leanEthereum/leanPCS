@@ -91,6 +91,11 @@ theorem getD_foldl_add2 (o₁ o₂ : Nat → Nat) (t₁ t₂ : Nat → E) (off :
       Array.size_setIfInBounds, hi.1, hi.2, ite_true]
     by_cases h₂ : o₂ i = off <;> by_cases h₁ : o₁ i = off <;> simp [h₁, h₂, add_assoc]
 
+theorem size_foldl_set (C : Nat → E) : ∀ (l : List Nat) (c : Array E),
+    (l.foldl (fun c b ↦ c.set! b (C b)) c).size = c.size
+  | [], _ => rfl
+  | b :: l, c => by rw [List.foldl_cons, size_foldl_set C l]; simp
+
 /-- Values set one by one: the last set at `off`, else the start. -/
 theorem getD_foldl_set (C : Nat → E) (off : Nat) :
     ∀ (l : List Nat) (c : Array E), off < c.size →
@@ -163,6 +168,110 @@ theorem source_lt : ∀ i < 25, (KeccakFlock.Terminal.source.getD i (0, 0)).1 < 
 theorem rcBits_eq : ∀ z < 64, (List.range Keccak.rounds).filter (fun j ↦ decide (Keccak.rc j >>> z.toUInt64 &&& 1 = 1)) =
     (List.range 24).filter fun j ↦ KeccakFlock.Terminal.rcBitR j z := by
   decide +kernel
+
+theorem needed_lt {off : Nat} (h : KeccakFlock.Terminal.needed off = true) : off < 64 := by
+  have h63 : ∀ r ∈ KeccakFlock.Terminal.rhoTable, r < 63 := by decide
+  obtain ⟨rot, hrot, h⟩ := List.any_eq_true.mp h
+  have := h63 rot hrot
+  simp only [Bool.or_eq_true, beq_iff_eq] at h
+  omega
+
+/-! ## The correlations and `g` -/
+
+theorem getD_map_range_mod {α : Type} (f : Nat → α) (k x : Nat) (d : α) :
+    (Array.map f (List.range (2 ^ k)).toArray).getD (x % 2 ^ k) d = f (x % 2 ^ k) :=
+  getD_map_range_of_lt f d (Nat.mod_lt _ (Nat.two_pow_pos k))
+
+/-- **The correlations**, memoised by partial correlation and set at the needed offsets, read at any offset: the
+correlation `KeccakFlock.Terminal.correlation` computes. -/
+theorem corr_getD (p : Nat) (eLow eHigh sA : Array E) (off : Nat) :
+    (List.foldl
+        (fun (s_1 : Array (Option (Array E)) × Array E) b ↦
+          (s_1.1.getD (b % 2 ^ p) default).elim
+            (s_1.1.set! (b % 2 ^ p)
+                (some
+                  (Array.map
+                    (fun x ↦
+                      UniStatement.esum
+                        (List.map (fun a ↦ eLow.getD a 0 * sA.getD ((2 ^ p * x + a + 64 - b % 2 ^ p) % 64) 0)
+                          (List.range (2 ^ p))))
+                    (List.range (2 ^ (6 - p))).toArray)),
+              s_1.2.set! b
+                (UniStatement.esum
+                  (List.map
+                    (fun a ↦
+                      eHigh.getD a 0 *
+                        (Array.map
+                              (fun x ↦
+                                UniStatement.esum
+                                  (List.map
+                                    (fun a ↦ eLow.getD a 0 * sA.getD ((2 ^ p * x + a + 64 - b % 2 ^ p) % 64) 0)
+                                    (List.range (2 ^ p))))
+                              (List.range (2 ^ (6 - p))).toArray).getD
+                          ((a + 2 ^ (6 - p) - b / 2 ^ p) % 2 ^ (6 - p)) 0)
+                    (List.range (2 ^ (6 - p))))))
+            fun q ↦
+            (s_1.1.set! (b % 2 ^ p) (some q),
+              s_1.2.set! b
+                (UniStatement.esum
+                  (List.map (fun a ↦ eHigh.getD a 0 * q.getD ((a + 2 ^ (6 - p) - b / 2 ^ p) % 2 ^ (6 - p)) 0)
+                    (List.range (2 ^ (6 - p)))))))
+        (Array.replicate (2 ^ p) none, Array.replicate 64 0) Keccak.neededOffsets).2.getD off 0 =
+      if KeccakFlock.Terminal.needed off = true then
+        UniStatement.esum
+          (List.map
+            (fun zh ↦
+              eHigh.getD zh 0 *
+                UniStatement.esum
+                  (List.map
+                    (fun zl ↦
+                      eLow.getD zl 0 *
+                        sA.getD ((2 ^ p * ((zh + 2 ^ (6 - p) - off / 2 ^ p) % 2 ^ (6 - p)) + zl + 64 - off % 2 ^ p) % 64)
+                          0)
+                    (List.range (2 ^ p))))
+            (List.range (2 ^ (6 - p))))
+      else 0 := by
+  rw [memo_foldl (fun b ↦ b % 2 ^ p) (fun b ↦ Array.map
+      (fun x ↦ UniStatement.esum (List.map (fun a ↦ eLow.getD a 0 * sA.getD ((2 ^ p * x + a + 64 - b % 2 ^ p) % 64) 0)
+        (List.range (2 ^ p)))) (List.range (2 ^ (6 - p))).toArray)
+      (fun b b' h ↦ by simp only [h])
+      (fun b q ↦ UniStatement.esum (List.map (fun a ↦ eHigh.getD a 0 * q.getD ((a + 2 ^ (6 - p) - b / 2 ^ p) %
+        2 ^ (6 - p)) 0) (List.range (2 ^ (6 - p)))))
+      _ _ _ (fun i q h ↦ by
+        simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate] at h
+        split_ifs at h <;> simp at h)]
+  by_cases hoff : off < 64
+  · rw [getD_foldl_set _ off _ _ (by simpa using hoff), neededOffsets_eq]
+    by_cases hn : KeccakFlock.Terminal.needed off = true
+    · simp only [hn, ite_true, List.mem_filter, List.mem_range, hoff, and_self, getD_map_range_mod]
+    · simp [hn, hoff]
+  · have hn : KeccakFlock.Terminal.needed off = false := by
+      by_contra h
+      exact hoff (needed_lt (by simpa using h))
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [size_foldl_set]; simpa using hoff)]
+    simp [hn]
+
+/-- **`g`**, the 25 lanes' terms added at their two offsets, read at any offset. -/
+theorem g_getD (t₁ t₂ : Nat → E) (off : Nat) :
+    ((List.range Keccak.lanes).foldl (fun b i ↦
+        (b.set! (Keccak.source.getD i default).2 (b.getD (Keccak.source.getD i default).2 0 + t₁ i)).set!
+          (((Keccak.source.getD i default).2 + 1) % 64)
+          ((b.set! (Keccak.source.getD i default).2 (b.getD (Keccak.source.getD i default).2 0 + t₁ i)).getD
+            (((Keccak.source.getD i default).2 + 1) % 64) 0 + t₂ i)) (Array.replicate 64 0)).getD off 0 =
+      UniStatement.esum ((List.range 25).map fun i ↦
+        (if (Keccak.source.getD i default).2 = off then t₁ i else 0) +
+          (if ((Keccak.source.getD i default).2 + 1) % 64 = off then t₂ i else 0)) := by
+  rw [getD_foldl_add2 _ _ t₁ t₂ off _ _ fun i hi ↦ ?_]
+  · have : (Array.replicate 64 (0 : E)).getD off 0 = 0 := by
+      simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+      split_ifs <;> rfl
+    rw [this, zero_add]
+    rfl
+  · have hi : i < 25 := List.mem_range.mp hi
+    have := (source_lt i hi).2
+    rw [source_eq i hi]
+    simp only [Array.size_replicate]
+    omega
 
 end Pi1.Flock
 

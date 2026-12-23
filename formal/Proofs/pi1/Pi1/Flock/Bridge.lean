@@ -32,6 +32,11 @@ example (zSkip : Option E) (rowLow chiIn chiInPrime s : List E) (alpha : E) :
     generalize UniStatement.eqKernel (List.drop 6 chiInPrime) = rh
     generalize chiIn[5]?.getD 0 = kr5
     generalize chiInPrime[5]?.getD 0 = kh5
+    simp only [Spec.Pi1.packing]
+    generalize 6 - rowLow.length = k
+    generalize max k 3 = p
+    generalize hlow : (List.flatMap _ (UniStatement.eqKernel (List.take (p - k) rowLow)).toList).toArray = eLow
+    generalize UniStatement.eqKernel (List.drop (p - k) rowLow) = eHigh
     show False
 
 end Pi1.Flock
