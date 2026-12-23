@@ -6,13 +6,14 @@ public import Membership.Zk.Compose.EndClose.Algebra
 /-!
 # The honest run's challenges
 
-`HonestRun` (`Close.lean`) asks that the run of `hybT2` up to the verifier's claims be good (`RunGoodS`). By the
+`HonestRunGood` (`Close.lean`) asks that the run of `hybT2` up to the verifier's claims be good (`RunGood`). By the
 algebra (`claims_good`, given the evaluated `wiringCheck`), it is wherever its challenges are (`ChallengesGood`): the
-decision is constant, or `α ∉ alphaBad`, `s ∉ K`, and the verifier's claims are `claimsAt` at the prover's `α` and `s`
-and the revealed values (the verifier recomputes the prover's challenges and finds no degenerate one).
+decision is constant, or `α ∉ alphaBad` and the verifier's claims are `claimsAt` at the prover's `α` and `s` and the
+revealed values (the verifier recomputes the prover's challenges and finds no degenerate one).
 
 * `mem_support_preA`: every run's columns are the witness's with some padding words, and its revealed values theirs;
-* **`honestRun_of`**: `HonestRun` from `HonestChallenges`, the challenges' statement, and `wiringCheck`.
+* **`honestRunGood_of_challenges`**: `HonestRunGood` from `HonestChallenges`, the challenges' statement, and
+  `wiringCheck`.
 -/
 
 @[expose] public section
@@ -39,11 +40,7 @@ def ChallengesGood (x : Run) : Prop :=
 
 /-- **The honest run's challenges are good, but rarely.** After a first phase in scope of at most `Q` calls, the run
 of `hybT2` up to the verifier's claims (`preAWith wCommitLazy`) has good challenges (`ChallengesGood`) except with
-probability `runError Q`. Argued, not proved: each challenge is a fresh answer of the indifferentiability simulator
-(`α` after `W`'s fresh planted root, `s` after `T`'s, `t` after the fresh chain state `s` leaves), and lands in its
-degenerate set (`alphaBad`, the roots of `claimsAt`'s factors: `Completeness.card_alphaBadC_le`,
-`card_sBad_le`) rarely; the verifier's recomputation of `α` and `s` calls `π` at the prover's inputs, edges of the
-simulator, answered as before. -/
+probability `runError Q`: it follows from `HonestAccepts` (`honestChallenges_of`), proved (`honestAccepts`). -/
 def HonestChallenges : Prop :=
   ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
     Pr{let x ← runRom (simulateQ (lazyImpl plainBase) (preAWith wCommitLazy start))}[¬ ChallengesGood x] ≤

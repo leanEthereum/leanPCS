@@ -6,16 +6,15 @@ public import Membership.Zk.Compose.EndClose.Padding
 /-!
 # The last step
 
-`EndClose` (`hybT2` to the ideal world, within `endError`) from **one statement on the honest run of `hybT2`** in the
-two-oracle random-oracle model, `HonestRun`: the run up to the verifier's claims is good (`RunGoodS`: the decision is
-constant, or the verifier's claimed values are the data's, `T`'s data exists and `s ∉ K`) except with probability
-`runError Q` (`2 · runError Q + 2^-126 = endError Q`).
+`EndClose` (`hybT2` to the ideal world, within `endError`) from **two statements on the honest run of `hybT2`** in
+the two-oracle random-oracle model: the run up to the verifier's claims is good (`HonestRunGood`: the decision is
+constant, or the verifier's claimed values are the data's and `T`'s data exists), and `s ∉ K` (`FreshS`), each except
+with probability `runError Q` (`2 · runError Q + 2^-126 = endError Q`).
 
 The chain (`endClose_of`): `hybT2_pr` (`hybT2` is `gameA`), `gameA_le` (`gameA` to `gameB`, the claimed values the
 verifier's, off `HonestRunGood`'s event), `gameB_pr` (the padding words drawn after `s`), `gameLate_le` (the revealed
-values of no cell, off `FreshS`'s event and `badX ≤ 2^-126`), `ideal_pr` (the simulator's game). Both events are
-`HonestRun`'s (`honestRunGood_of`, `freshS_of`: `s` is the same with the padding words drawn before or after it,
-`pr_preL_sInK`).
+values of no cell, off `FreshS`'s event and `badX ≤ 2^-126`), `ideal_pr` (the simulator's game). `s` is the same with
+the padding words drawn before or after it (`pr_preL_sInK`).
 -/
 
 @[expose] public section
@@ -48,10 +47,7 @@ theorem endError_eq (Q : Nat) : endError Q = runError Q + runError Q + 1 / 2 ^ 1
 `T` committed Merkle-lazily, the run of `hybT2` up to the verifier's claims (`preAWith wCommitLazy`) is good
 (`RunGood`: the decision is constant, or the verifier accepts the honest stream, `T`'s data exists, and the values the
 verifier's witness and copy claims claim are the data's at their points) except with probability `runError Q`.
-Argued: off `α ∈ alphaBad` and the degenerate challenges `s, t` of `claimsAt`, the verifier recomputes the prover's
-challenges, `T`'s data exists and satisfies F1's identity (`Completeness.consistentHonest`, given the evaluated
-`wiringCheck`), and the claims hold of the data (`Completeness.Claims.holds_of_consistentAt`); each challenge is a
-fresh answer of the indifferentiability simulator after a fresh planted root. -/
+Proved given the evaluated `wiringCheck` (`honestRunGood_of_challenges`, `honestChallenges_of`, `honestAccepts`). -/
 def HonestRunGood : Prop :=
   ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
     Pr{let x ← runRom (simulateQ (lazyImpl plainBase) (preAWith wCommitLazy start))}[¬ RunGood x] ≤
@@ -59,29 +55,11 @@ def HonestRunGood : Prop :=
 
 /-- **`s` is in `K` but rarely.** After a first phase in scope of at most `Q` calls, with `W` and `T` committed
 Merkle-lazily (`preL`), the decision is not constant and the challenge `s` drawn after `T`'s commitment is in `K`
-(`SInK`) with probability at most `runError Q`. Argued: `s` is a fresh answer of the indifferentiability simulator
-after `T`'s fresh planted root. -/
+(`SInK`) with probability at most `runError Q`: `s` is a fresh answer of the indifferentiability simulator after
+`T`'s fresh planted root (proved, `freshS`). -/
 def FreshS : Prop :=
   ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
     Pr{let y ← runRom (simulateQ (lazyImpl plainBase) (preL start))}[SInK y] ≤ ENNReal.ofReal (runError Q)
-
-/-- **A good run, `s` included**: `RunGood`, and the decision is constant or `s ∉ K`. -/
-def RunGoodS (x : Run) : Prop := RunGood x ∧ (IsConst x.g ∨ x.m.s ∉ Set.range (algebraMap K E))
-
-/-- **The honest run of `hybT2` is good, but rarely.** After a first phase in scope of at most `Q` calls, with `W` and
-`T` committed Merkle-lazily, the run of `hybT2` up to the verifier's claims (`preAWith wCommitLazy`) is good
-(`RunGoodS`: the decision is constant, or the verifier accepts the honest stream, `T`'s data exists, the values the
-verifier's witness and copy claims claim are the data's at their points, and `s ∉ K`) except with probability
-`runError Q`. Argued, not proved: off `α ∈ alphaBad` and the degenerate challenges `s, t` of `claimsAt`, the verifier
-recomputes the prover's challenges (the simulator answers an input again as before), `T`'s data exists and satisfies
-F1's identity (`Completeness.consistentHonest`, given the evaluated `wiringCheck`, as completeness does), and the
-claims hold of the data (`Completeness.Claims.holds_of_consistentAt`, read through `W`'s and `T`'s layouts by
-`layoutEval`); each challenge is a fresh answer of the indifferentiability simulator, `α` after `W`'s fresh planted
-root, `s` after `T`'s, `t` after the fresh chain state `s` leaves, except with probability about (calls)/2^256. -/
-def HonestRun : Prop :=
-  ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
-    Pr{let x ← runRom (simulateQ (lazyImpl plainBase) (preAWith wCommitLazy start))}[¬ RunGoodS x] ≤
-      ENNReal.ofReal (runError Q)
 
 /-- **An event after a draw that each continuation decides surely** as a predicate of the draw has its probability. -/
 theorem pr_bind_eq_of_support {α β : Type} (mx : ProbComp α) (f : α → ProbComp β) (p : α → Prop) (q : β → Prop)
@@ -136,18 +114,6 @@ theorem pr_preL_sInK (start : OracleComp ESpec GoodStart) :
 
 end W
 
-/-- `HonestRun` bounds `HonestRunGood`'s event. -/
-theorem honestRunGood_of (h : HonestRun) : HonestRunGood := fun start Q hQ ↦
-  (prEvent_mono _ _ _ fun _ hx hg ↦ hx hg.1).trans (h start Q hQ)
-
-/-- `HonestRun` bounds `FreshS`'s event. -/
-theorem freshS_of (h : HonestRun) : FreshS := fun start Q hQ ↦ by
-  rw [pr_preL_sInK]
-  refine (prEvent_mono _ _ _ fun x hx hg ↦ ?_).trans (h start Q hQ)
-  rcases hg.2 with hc | hs
-  · exact hx.1 hc
-  · exact hs hx.2
-
 /-- Three hops, the middle one an equality. -/
 theorem chain3 {a b c d s₁ s₂ x e₁ e₂ ex : ℝ≥0∞} (h₁ : a ≤ b + s₁) (h₂ : b = c) (h₃ : c ≤ d + s₂ + x)
     (hs₁ : s₁ ≤ e₁) (hs₂ : s₂ ≤ e₂) (hx : x ≤ ex) : a ≤ d + (e₁ + e₂ + ex) :=
@@ -179,28 +145,9 @@ theorem endClose_of (hgood : HonestRunGood) (hs : FreshS) : EndClose := by
   exact ⟨chain3 (gameA_le start) (gameB_pr start) (gameLate_le witnessCells (fun _ ↦ #[]) start) h1 h2 badX_le,
     chain3' (gameLate_le (fun _ ↦ #[]) witnessCells start) (gameB_pr start).symm (gameB_le start) h1 h2 badX_le⟩
 
-/-- **The last step from `HonestRun`.** -/
-theorem endClose_of_run (h : HonestRun) : EndClose := endClose_of (honestRunGood_of h) (freshS_of h)
-
-/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the first step with a first phase and
-the honest run of `hybT2` (`HonestRun`). -/
-theorem zeroKnowledge_both_of_run (hreal : RealClosePre) (h : HonestRun) :
-    Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  zeroKnowledge_both_of_steps hreal (endClose_of_run h)
-
 /-- info: 'Membership.Zk.Compose.endClose_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms endClose_of
-
-/-- info: 'Membership.Zk.Compose.endClose_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms endClose_of_run
-
-/--
-info: 'Membership.Zk.Compose.zeroKnowledge_both_of_run' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zeroKnowledge_both_of_run
 
 end Membership.Zk.Compose
 

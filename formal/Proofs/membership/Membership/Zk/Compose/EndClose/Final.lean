@@ -1,4 +1,4 @@
--- New here: membership's last zero-knowledge step, assembled; `s`'s part proved.
+-- New here: membership's last zero-knowledge step, assembled and proved given the evaluated `wiringCheck`.
 module
 
 public import Membership.Zk.Compose.EndClose.VerifierRun
@@ -7,14 +7,14 @@ public import Membership.Completeness.BadS
 /-!
 # The last step, assembled
 
-`FreshS` is proved (`freshS`), so `EndClose` follows from `HonestRunGood` alone, and from `HonestAccepts`, which
-follows from two named statements, on `α` and on the verifier's acceptance; `s`'s degenerate set at `α` is proved rare
-(`pr_preA_sBad_le`).
+`EndClose` follows from `HonestAccepts` (`endClose_of_accepts`, `FreshS` proved), which follows from three bad events
+of the honest run, each proved rare: `α` degenerate (`alphaFresh`), `s` degenerate at `α` (`pr_preA_sBad_le`, within
+`sError Q = (Q + 2^33) / 2^123`), the verifier returning no claims (`verifierAccepts`).
 
-* `endClose_of_good`, `endClose_of_challenges`, `endClose_of_accepts`, `zeroKnowledge_both_of_accepts`.
-* `pr_preA_sBad_le`: `s` degenerate at `α` (`Completeness.SBad`) within `sError Q = (Q + 2^33) / 2^123`.
-* `AlphaFresh`, `VerifierAccepts` (each within `halfError Q`): `honestAccepts_of`, `endClose_of_fresh`,
-  `zeroKnowledge_both_of_fresh`.
+* `honestAccepts_of`, **`honestAccepts`**: `HonestAccepts` proved;
+* **`endClose`**: the last step, given the evaluated `wiringCheck`;
+* **`zeroKnowledge_both`**: membership's zero knowledge, one proof and with a pre-proof phase, from the first step
+  with a first phase and the evaluated `wiringCheck`.
 -/
 
 @[expose] public section
@@ -31,28 +31,13 @@ open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
-/-- **The last step from `HonestRunGood`**, `FreshS` proved. -/
-theorem endClose_of_good (h : HonestRunGood) : EndClose := endClose_of h freshS
-
-/-- **The last step from the challenges' statement**, given the evaluated `wiringCheck`. -/
-theorem endClose_of_challenges (hW : Membership.Completeness.wiringCheck = true) (h : HonestChallenges) :
-    EndClose :=
-  endClose_of_good (honestRunGood_of_challenges hW h)
-
 section W
 
 attribute [local instance] wZkLayout Membership.Zk.W.w_facts
 
 /-- **The last step from `HonestAccepts`**, given the evaluated `wiringCheck`. -/
 theorem endClose_of_accepts (hW : Membership.Completeness.wiringCheck = true) (h : HonestAccepts) : EndClose :=
-  endClose_of_challenges hW (honestChallenges_of h)
-
-/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the first step with a first phase,
-the evaluated `wiringCheck` and `HonestAccepts`. -/
-theorem zeroKnowledge_both_of_accepts (hreal : RealClosePre) (hW : Membership.Completeness.wiringCheck = true)
-    (h : HonestAccepts) :
-    Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  zeroKnowledge_both_of_steps hreal (endClose_of_accepts hW h)
+  endClose_of (honestRunGood_of_challenges hW (honestChallenges_of h)) freshS
 
 /-! ## `s` degenerate at `α` -/
 
@@ -127,17 +112,17 @@ theorem honestAccepts_of (ha : AlphaFresh) (hv : VerifierAccepts) : HonestAccept
   | some _ =>
     exact absurd (Or.inr ⟨fun h ↦ hα (Finset.mem_union_left _ h), by rw [hr]; rfl⟩) hx
 
-/-- **The last step from `α`'s and the verifier's statements**, given the evaluated `wiringCheck`. -/
-theorem endClose_of_fresh (hW : Membership.Completeness.wiringCheck = true) (ha : AlphaFresh)
-    (hv : VerifierAccepts) : EndClose :=
-  endClose_of_accepts hW (honestAccepts_of ha hv)
+/-- **`HonestAccepts`, proved.** -/
+theorem honestAccepts : HonestAccepts := honestAccepts_of alphaFresh verifierAccepts
 
-/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the first step with a first phase,
-the evaluated `wiringCheck`, and `α`'s and the verifier's statements. -/
-theorem zeroKnowledge_both_of_fresh (hreal : RealClosePre) (hW : Membership.Completeness.wiringCheck = true)
-    (ha : AlphaFresh) (hv : VerifierAccepts) :
+/-- **The last step**, given the evaluated `wiringCheck`: `hybT2` and the ideal world are within `endError Q`. -/
+theorem endClose (hW : Membership.Completeness.wiringCheck = true) : EndClose := endClose_of_accepts hW honestAccepts
+
+/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the first step with a first phase and
+the evaluated `wiringCheck`. -/
+theorem zeroKnowledge_both (hreal : RealClosePre) (hW : Membership.Completeness.wiringCheck = true) :
     Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  zeroKnowledge_both_of_steps hreal (endClose_of_fresh hW ha hv)
+  zeroKnowledge_both_of_steps hreal (endClose hW)
 
 end W
 
@@ -153,10 +138,6 @@ end W
 #guard_msgs in
 #print axioms pr_preA_sBad_le
 
-/-- info: 'Membership.Zk.Compose.endClose_of_good' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms endClose_of_good
-
 /-- info: 'Membership.Zk.Compose.endClose_of_accepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms endClose_of_accepts
@@ -165,15 +146,17 @@ end W
 #guard_msgs in
 #print axioms honestAccepts_of
 
-/-- info: 'Membership.Zk.Compose.endClose_of_fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Membership.Zk.Compose.honestAccepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms endClose_of_fresh
+#print axioms honestAccepts
 
-/--
-info: 'Membership.Zk.Compose.zeroKnowledge_both_of_fresh' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
+/-- info: 'Membership.Zk.Compose.endClose' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms zeroKnowledge_both_of_fresh
+#print axioms endClose
+
+/-- info: 'Membership.Zk.Compose.zeroKnowledge_both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms zeroKnowledge_both
 
 end Membership.Zk.Compose
 
