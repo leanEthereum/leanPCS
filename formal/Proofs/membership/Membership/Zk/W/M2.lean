@@ -177,6 +177,82 @@ theorem collide_pair_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e + 
     rw [← add_zero (laneAt (table δ (pruneW ρ)) u (K.ofBits π)), ← mul_zero (dataShift t' u)] at hl'
     exact shift_unique zero_ne_one hl hl'
 
+/-- The number of data-lane shifts, `|K|^32 = 2^2048`. -/
+theorem card_dataShifts : Fintype.card ((Fin 5 → Bool) → K) = 2 ^ (64 * 2 ^ 5) := by
+  rw [Fintype.card_fun, K.card, Fintype.card_fun, Fintype.card_bool, Fintype.card_fin, ← pow_mul]
+
+/-- **Two planted leaves of `W`'s tables are equal rarely**: the leanPCS layout's planted leaves
+of `W`'s pruned masks, with probability at most `m2Error` over the masks. -/
+theorem plantedCollide_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e + 1 + R ≤ 30)
+    (data : Vector K (2 ^ (e + 5))) :
+    Pr{let masks ← masksLaw (e + 5 + 2)}[PlantedCollide (e + 5) R data (masks.map pruneW)] ≤
+      ENNReal.ofReal m2Error := by
+  have hN : e + 5 - 4 + R = e + 1 + R := by omega
+  refine (prEvent_mono_of_support _ _ (fun masks ↦
+    ∃ g ∈ M2.pairs zkAttempts (2 ^ (e + 5 - 4 + R)),
+      g.1 ≠ g.2 ∧ CollideW R data g.1.1 g.1.2 g.2.1 g.2.2 masks)
+    fun masks hm hc ↦ ?_).trans ?_
+  · have := M2.exists_collide R data (masks.map pruneW) hc
+    rwa [List.length_map, length_of_mem_support_masksLaw hm] at this
+  refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _
+    (ε := ((Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞))⁻¹) fun g hg ↦ ?_).trans ?_
+  · by_cases hne : g.1 = g.2
+    · exact le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun masks h ↦ h.1 hne) zero_le
+    · obtain ⟨⟨i, π⟩, ⟨i', π'⟩⟩ := g
+      simp only [M2.pairs, List.mem_product, List.mem_range, hN] at hg
+      exact (prEvent_mono _ _ _ fun masks h ↦ h.2).trans
+        (collide_pair_le_W he he0 (by omega) data hg.1.2 hg.2.2 hne)
+  · have hlen : (M2.pairs zkAttempts (2 ^ (e + 5 - 4 + R))).length * 2 ^ 200 ≤
+        Fintype.card ((Fin 5 → Bool) → K) := by
+      have hp : 2 ^ (e + 5 - 4 + R) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) (by omega)
+      rw [card_dataShifts]
+      simp only [M2.pairs, List.length_product, List.length_range, zkAttempts]
+      calc 2 * 2 ^ (e + 5 - 4 + R) * (2 * 2 ^ (e + 5 - 4 + R)) * 2 ^ 200
+          ≤ 2 * 2 ^ 30 * (2 * 2 ^ 30) * 2 ^ 200 := by gcongr
+        _ = 2 ^ (30 + 1 + (30 + 1) + 200) := by rw [← pow_succ', ← pow_add, ← pow_add]
+        _ ≤ 2 ^ (64 * 2 ^ 5) := pow_le_pow_right₀ (by norm_num) (by norm_num)
+    have hm : ENNReal.ofReal m2Error = ((2 : ℝ≥0∞) ^ 200)⁻¹ := by
+      unfold m2Error
+      rw [Rat.cast_div, Rat.cast_one, Rat.cast_pow, Rat.cast_ofNat, one_div,
+        ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
+        ENNReal.ofReal_ofNat]
+    rw [hm, ENNReal.le_inv_iff_mul_le]
+    calc ((M2.pairs zkAttempts (2 ^ (e + 5 - 4 + R))).length : ℝ≥0∞) *
+          (Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞)⁻¹ * 2 ^ 200
+        = (((M2.pairs zkAttempts (2 ^ (e + 5 - 4 + R))).length * 2 ^ 200 : ℕ) : ℝ≥0∞) *
+            (Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞)⁻¹ := by
+          push_cast
+          ring
+      _ ≤ (Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞) *
+            (Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞)⁻¹ := by
+          gcongr
+      _ = 1 := ENNReal.mul_inv_cancel (Nat.cast_ne_zero.2 Fintype.card_ne_zero)
+          (ENNReal.natCast_ne_top _)
+
+set_option exponentiation.threshold 2100 in
+/-- **Shifts by masks of no data, free, in `W`'s layout**: a family of `2^2048` masks no two of
+which have tables of no data with one row at a given leaf. -/
+theorem free_family_W (he : e + 7 ≤ 64) {R : ℕ} (x : ℕ) (hx : x < 2 ^ (e + 1 + R)) :
+    ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (e + 5 + 2))),
+      2 ^ 1088 ≤ Fintype.card T ∧
+        ∀ t t', stackWordFast (e + 5 + 2) R
+            (table (Vector.replicate _ 0) (pruneW (κ t))).toArray x =
+          stackWordFast (e + 5 + 2) R (table (Vector.replicate _ 0) (pruneW (κ t'))).toArray x →
+            t = t' := by
+  refine ⟨(Fin 5 → Bool) → K, inferInstance, fun t ↦ bump (fun _ ↦ false) (dataShift t), ?_,
+    fun t t' h ↦ ?_⟩
+  · rw [card_dataShifts]
+    exact Nat.pow_le_pow_right (by norm_num) (by norm_num)
+  · refine dataShift_unique fun u _ ↦ ?_
+    have hl := laneAt_eq_of_bytes_eq he R _ _ hx hx (congrArg (List.flatMap K.toBytes) h) u
+    simp only at hl
+    rw [← zero_addWords (bump (fun _ ↦ false) (dataShift t)),
+      ← zero_addWords (bump (fun _ ↦ false) (dataShift t')),
+      laneAt_table_bump_W _ _ _ bitsToNat_first _ (dataShift_of_not_inL t),
+      laneAt_table_bump_W _ _ _ bitsToNat_first _ (dataShift_of_not_inL t'), prodW_first,
+      mul_one, mul_one] at hl
+    exact add_left_cancel hl
+
 end Membership.Zk.W
 
 end
