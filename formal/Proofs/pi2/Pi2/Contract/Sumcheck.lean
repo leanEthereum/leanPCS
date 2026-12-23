@@ -315,7 +315,7 @@ theorem groupValueR_is (spec : VerifierSpec) {atoms : Array Nat} {atomsE : Array
 
 theorem pushesBilinearR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E} (hz : C.IsA zt zte)
     (hg : C.IsA gs ge) {groups : List (Option Nat × Nat)} {groupsE : List (Option E × E)}
-    (hgr : List.Forall₂ (fun r e ↦ C.OptIs r.1 e.1 ∧ C.Is r.2 e.2) groups groupsE) {p q : Array Nat}
+    (hgr : List.Forall₂ (fun (r : Option Nat × Nat) (e : Option E × E) ↦ C.OptIs r.1 e.1 ∧ C.Is r.2 e.2) groups groupsE) {p q : Array Nat}
     {pe qe : Array E} (hp : C.IsA p pe) (hq : C.IsA q qe) (at_ : AtT) (hzt : at_.zt = zte) (hgs : at_.gammas = at! ge)
     (hgroups : at_.groups = groupsE) :
     Holds (pushesBilinearR C.ix spec zt gs groups p q) fun r ↦
@@ -446,6 +446,160 @@ theorem Sim.sumcheckRounds (vars : Nat) :
     exact Sim.roundTail C vars round (co := (c0, c1, c2)) (coe := (c0e, se.2.1 + c2e, c2e)) ⟨h0, hc1, h2⟩ h.2.2.2.2
   · simp only [hr, ↓reduceIte]
     exact Sim.roundTail C vars round ⟨h.1, h.2.1, h.2.2.1⟩ h.2.2.2.2
+
+/-! ## The reduction -/
+
+theorem atTR_is (spec : VerifierSpec) {h : HeadR} {he : Head} (hh : C.HeadRel h he) :
+    Holds (atTR C.ix spec h) fun x ↦
+      C.IsA x.1 (atT spec he.scalars.toArray he.alpha he.gamma he.t).w ∧
+      C.IsA x.2.1 (atT spec he.scalars.toArray he.alpha he.gamma he.t).zt ∧
+      List.Forall₂ (fun (r : Option Nat × Nat) (e : Option E × E) ↦ C.OptIs r.1 e.1 ∧ C.Is r.2 e.2) x.2.2.1
+        (atT spec he.scalars.toArray he.alpha he.gamma he.t).groups ∧
+      C.IsA x.2.2.2.1 (powers he.gamma (spec.maxGamma + 1)) ∧
+      (atT spec he.scalars.toArray he.alpha he.gamma he.t).gammas = at! (powers he.gamma (spec.maxGamma + 1)) ∧
+      C.Is x.2.2.2.2.1 (atT spec he.scalars.toArray he.alpha he.gamma he.t).cNum ∧
+      C.Is x.2.2.2.2.2 (atT spec he.scalars.toArray he.alpha he.gamma he.t).cDen := by
+  obtain ⟨hsc, -, -, -, -, -, ha, hg, ht⟩ := hh
+  rw [atT_eq]
+  unfold atTR
+  apply Holds.bind
+  refine (C.digitsR_is ht _).weaken fun w hw ↦ ?_
+  apply Holds.bind
+  refine (C.blockVanishingR_is spec ht).weaken fun zt hzt ↦ ?_
+  apply Holds.bind
+  refine (holds_mapM (R := fun (r : Option Nat × Nat) (e : Option E × E) ↦ C.OptIs r.1 e.1 ∧ C.Is r.2 e.2) _
+    fun runs _ ↦
+    C.runGroupR_is spec hzt runs).weaken fun groups hgroups ↦ ?_
+  apply Holds.bind
+  refine (C.powersR_is hg _).weaken fun gammas hgammas ↦ ?_
+  apply Holds.bind
+  refine (C.publicSideR_is hgammas spec (sc := h.scalars.toArray) (se := he.scalars.toArray)
+    (by simpa [IsA] using hsc) ha).weaken fun cs hcs ↦ ?_
+  obtain ⟨cNum, cDen⟩ := cs
+  exact Holds.pure ⟨hw, hzt, hgroups, hgammas, rfl, hcs.1, hcs.2⟩
+
+/-- **The reduction with the sumcheck fold.** -/
+theorem Sim.reduceSumcheck (spec : VerifierSpec) {h : HeadR} {he : Head} (hh : C.HeadRel h he) :
+    C.Sim (reduceSumcheckR C.ix spec h) (reduceSumcheckWith keccakPerm spec he) C.RedRel := by
+  have hh' := hh
+  obtain ⟨hsc, hhs, hwr, hqr, hwo, hqo, ha, hgam, ht⟩ := hh'
+  refine Sim.congr_right C (fun c ↦ by rw [reduceSumcheckWith_eq]) ?_
+  unfold reduceSumcheckR
+  refine Sim.bind C (Sim.sumcheckRounds C _) (fun _ ↦ by rmono) fun tpl tple htpl ↦ ?_
+  obtain ⟨theta, pointX, last⟩ := tpl
+  obtain ⟨thetaE, pointXE, lastE⟩ := tple
+  obtain ⟨hth, hpx, hlast⟩ := htpl
+  dsimp only
+  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun g1 g1e hg1 ↦ ?_
+  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun g2 g2e hg2 ↦ ?_
+  refine Sim.liftL C (C.atTR_is spec hh) (fun _ ↦ by rmono) fun x hx ↦ ?_
+  obtain ⟨w, zt, groups, gammas, cNum, cDen⟩ := x
+  obtain ⟨hw, hzt, hgroups, hgammas, hgs, hcn, hcd⟩ := hx
+  dsimp only
+  have hr1 : C.IsL (pointX.toList.take spec.logRow) (pointXE.toList.take spec.logRow) := List.forall₂_take _ hpx
+  have hr2 : C.IsL (pointX.toList.drop spec.logRow) (pointXE.toList.drop spec.logRow) := List.forall₂_drop _ hpx
+  generalize hat : atT spec he.scalars.toArray he.alpha he.gamma he.t = at_ at hw hzt hgroups hgs hcn hcd ⊢
+  have hwd : at_.w = digits he.t spec.logN := by rw [← hat, atT_eq]
+  generalize pointXE.toList.take spec.logRow = r1e at hr1 ⊢
+  generalize pointXE.toList.drop spec.logRow = r2e at hr2 ⊢
+  have hfold : ∀ {rs : List Nat} {re : List E}, C.IsL rs re → ∀ {one : Nat}, C.Is one 1 →
+      Holds (rs.foldlM (fun acc x ↦ do mul C.ix acc (← add C.ix one x)) one) fun k ↦
+        C.Is k (re.foldl (fun acc x ↦ acc * (1 + x)) 1) := fun hrs one hone ↦
+    holds_foldlM₂ (R := C.Is) hrs (fun x y hxy a b hab ↦ by
+      apply Holds.bind
+      exact (C.add_is hone hxy).weaken fun s hs ↦ C.mul_is hab hs) _ _ hone
+  refine Sim.liftL C (Q := fun x ↦
+      C.Is x.1 (pushesBilinear spec at_ (eqCells at_.w r1e g1e) (eqCells at_.w r2e g2e)).1 ∧
+      C.Is x.2.1 (pushesBilinear spec at_ (eqCells at_.w r1e g1e) (eqCells at_.w r2e g2e)).2 ∧
+      C.Is x.2.2.1 (r1e.foldl (fun acc x ↦ acc * (1 + x)) 1) ∧
+      C.Is x.2.2.2.1 (r2e.foldl (fun acc x ↦ acc * (1 + x)) 1) ∧
+      C.Is x.2.2.2.2.1 (r1e.foldl (fun acc x ↦ acc * (1 + x)) 1 * r2e.foldl (fun acc x ↦ acc * (1 + x)) 1 * he.t *
+        at_.cDen * (pushesBilinear spec at_ (eqCells at_.w r1e g1e) (eqCells at_.w r2e g2e)).2 *
+        at! (eqCells at_.w r1e g1e) 0) ∧
+      C.Is x.2.2.2.2.2.1 (he.t * at_.cDen * at_.w.back! * (he.alpha + he.t)) ∧
+      C.Is x.2.2.2.2.2.2 (r1e.foldl (fun acc x ↦ acc * (1 + x)) 1 * r2e.foldl (fun acc x ↦ acc * (1 + x)) 1))
+    ?_ (fun _ ↦ by rmono) fun x hx ↦ ?_
+  · apply Holds.bind
+    refine (C.eqCellsR_is hw hr1 hg1).weaken fun p hp ↦ ?_
+    apply Holds.bind
+    refine (C.eqCellsR_is hw hr2 hg2).weaken fun q hq ↦ ?_
+    apply Holds.bind
+    refine (C.pushesBilinearR_is spec hzt hgammas hgroups hp hq at_ rfl hgs rfl).weaken fun nd hnd ↦ ?_
+    obtain ⟨num, den⟩ := nd
+    dsimp only
+    apply Holds.bind
+    refine (C.cnst_is 1).weaken fun one hone ↦ ?_
+    apply Holds.bind
+    refine (hfold hr1 hone).weaken fun e1 he1 ↦ ?_
+    apply Holds.bind
+    refine (hfold hr2 hone).weaken fun e2 he2 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is he1 he2).weaken fun e12 he12 ↦ ?_
+    apply Holds.bind
+    refine (C.back?_is hw).weaken fun zm hzm ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is ht hcd).weaken fun y1 hy1 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hy1 hzm).weaken fun y2 hy2 ↦ ?_
+    apply Holds.bind
+    refine (C.add_is ha ht).weaken fun at' hat' ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hy2 hat').weaken fun yc hyc ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is he12 ht).weaken fun s1 hs1 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hs1 hcd).weaken fun s2 hs2 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hs2 hnd.2).weaken fun s3 hs3 ↦ ?_
+    apply Holds.bind
+    refine (C.atR_is hp 0).weaken fun p0 hp0 ↦ ?_
+    apply Holds.bind
+    exact (C.mul_is hs3 hp0).weaken fun solve hsolve ↦ Holds.pure ⟨hnd.1, hnd.2, he1, he2, hsolve, hyc, he12⟩
+  obtain ⟨num, den, e1, e2, solve, yc, e12⟩ := x
+  obtain ⟨hnum, hden, he1, he2, hsolve, hyc, he12⟩ := hx
+  dsimp only
+  refine Sim.bind C (Sim.requireNonzero C hsolve.1) (fun _ ↦ by rmono) fun _ _ _ ↦ ?_
+  refine Sim.liftL C (Q := fun s ↦ C.Is s (he.t + (lastE + r1e.foldl (fun acc x ↦ acc * (1 + x)) 1 *
+      r2e.foldl (fun acc x ↦ acc * (1 + x)) 1 * (he.t * at_.cDen * at_.w.back! * (he.alpha + he.t)) *
+      (pushesBilinear spec at_ (eqCells at_.w r1e g1e) (eqCells at_.w r2e g2e)).1) *
+      (r1e.foldl (fun acc x ↦ acc * (1 + x)) 1 * r2e.foldl (fun acc x ↦ acc * (1 + x)) 1 * he.t * at_.cDen *
+        (pushesBilinear spec at_ (eqCells at_.w r1e g1e) (eqCells at_.w r2e g2e)).2 *
+        at! (eqCells at_.w r1e g1e) 0)⁻¹)) ?_ (fun _ ↦ by rmono) fun sigmaT hsig ↦ ?_
+  · apply Holds.bind
+    refine (C.mul_is he12 hyc).weaken fun m1 hm1 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hm1 hnum).weaken fun m2 hm2 ↦ ?_
+    apply Holds.bind
+    refine (C.add_is hlast hm2).weaken fun a1 ha1 ↦ ?_
+    apply Holds.bind
+    refine (C.inverseR_is hsolve).weaken fun inv hinv ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is ha1 hinv).weaken fun m3 hm3 ↦ ?_
+    exact C.add_is ht hm3
+  refine Sim.bind C (Sim.quotientClaim C hw ha ht hsig hden hcd ?_) (fun _ ↦ RMono.lift _) fun q qe hq ↦ ?_
+  · intro z aT aS cH ze aTe aSe cHe hz _ _ hcH
+    apply Holds.bind
+    refine (C.mul_is hz hcH).weaken fun m1 hm1 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hm1 hcn).weaken fun m2 hm2 ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hm2 hden).weaken fun m3 hm3 ↦ ?_
+    exact C.add_is hm3 hth
+  refine Sim.lift C ?_
+  rw [hwd] at hw
+  apply Holds.bind
+  refine (C.paddedR_is (List.rel_append hr1 (List.forall₂_take _ (List.forall₂_drop _ hw))) _).weaken
+    fun w1 hw1 ↦ ?_
+  apply Holds.bind
+  refine (C.paddedR_is (List.rel_append hr2 (List.forall₂_take _ (List.forall₂_drop _ hw))) _).weaken
+    fun w2 hw2 ↦ ?_
+  apply Holds.bind
+  refine (C.paddedR_is (List.forall₂_take _ hw) _).weaken fun sp hsp ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hg1 he1).weaken fun v1 hv1 ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hg2 he2).weaken fun v2 hv2 ↦ ?_
+  exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, ⟨hw1, hv1⟩, hq, ⟨hsp, hsig⟩, ⟨hw2, hv2⟩⟩
 
 end Ctx
 
