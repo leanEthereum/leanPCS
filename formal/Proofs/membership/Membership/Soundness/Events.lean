@@ -17,9 +17,9 @@ Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves, WP-P
 * `FrameMismatch`: the frame is accepted with openings of other claims than the PIOP's (`h40` collides);
 * `PcsBreak`: it is accepted with the PIOP's claims, and they do not hold of the words extracted at `W`, `T` (and of
   the index's committed words);
-* `ChainHit bad₁ bad₂ bad₃`: it is accepted and a challenge falls in its bad set, the bad sets read the words
-  extracted at the commitments the transcript absorbed before the challenge (`α` after `W`, `s` after `T`, `(t, r)`
-  after the revealed values), of at most `2^27`, `2^27` and `2^193` elements.
+* `ChainHit bad₁ bad₂ bad₃t bad₃r`: it is accepted and a challenge falls in its bad set, the bad sets read the words
+  extracted at the commitments the transcript absorbed before the challenge (`α` after `W`, `s` after `T`, `t` and `r`
+  after the revealed values), each of at most `2^27` elements.
 -/
 
 @[expose] public section
@@ -159,14 +159,15 @@ abbrev WWords : Type := Vector K (2 ^ (logRows + 4))
 abbrev TWords : Type := Vector K (2 ^ (logRows + 6))
 
 /-- **A challenge falls in its bad set**: the frame is accepted, the words extracted at `W` and `T` are `W` and `T`,
-and `α` is in `bad₁` of the statement and `W`, or `s` in `bad₂` of those, `α` and `T`, or `(t, r)` in `bad₃` of those,
-`s` and the stream. -/
+and `α` is in `bad₁` of the statement and `W`, or `s` in `bad₂` of those, `α` and `T`, or `t` in `bad₃t` of those, `s`
+and the stream, or `r` in `bad₃r` of the same. -/
 def ChainHit (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statement → WWords → E → TWords → E → Prop)
-    (bad₃ : Statement → WWords → E → TWords → E → List E → E × E → Prop) (o : TraceOutcome) : Prop :=
+    (bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop) (o : TraceOutcome) : Prop :=
   o.accepted = true ∧ ∃ v W T, o.view = some v ∧ pcsExt shapeW v.commitments.witness o.log = some W ∧
     pcsExt shapeT v.commitments.table o.log = some T ∧
     (bad₁ v.parsed.1 W v.reads.chals.1 ∨ bad₂ v.parsed.1 W v.reads.chals.1 T v.reads.chals.2.1 ∨
-      bad₃ v.parsed.1 W v.reads.chals.1 T v.reads.chals.2.1 v.parsed.2 (v.reads.chals.2.2.1, v.reads.chals.2.2.2))
+      bad₃t v.parsed.1 W v.reads.chals.1 T v.reads.chals.2.1 v.parsed.2 v.reads.chals.2.2.1 ∨
+      bad₃r v.parsed.1 W v.reads.chals.1 T v.reads.chals.2.1 v.parsed.2 v.reads.chals.2.2.2)
 
 /-! ## What the PCS layer must prove -/
 
@@ -175,30 +176,31 @@ def Budget (adversary : Security.Membership.Adversary) (Q : Nat) : Prop :=
   ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q
 
 open Classical in
-/-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt` (WP-P1's
-`PcsUse.Frame`, `PcsUse.Multi`, `PcsUse.Fs` at membership's transcript):
+/-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt`, below `2^126` calls
+(above, `ksBound` exceeds one):
 
-* `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.Frame`);
+* `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`);
 * `pcs`: leanPCS's extraction of the three claims, the index's extracted words its committed ones
-  (`PcsUse.Multi`, `PcsUse.Stable`);
-* `chain`: the challenges miss bad sets of at most `2^27`, `2^27` and `2^193` elements, chosen from the words
-  extracted at the roots absorbed before them (`PcsUse.Fs`, `PcsUse.Stable`).
+  (`PcsUse.Frame`, `PcsUse.Complete`);
+* `chain`: the challenges miss bad sets of at most `2^27` elements each, chosen from the words extracted at the roots
+  absorbed before them (`PcsUse.Fs`, `PcsUse.Stable`).
 
 Their bounds add up to `Security.Membership.ksBound`. -/
 structure Needs : Prop where
-  frame : ∀ adversary Q, Budget adversary Q →
+  frame : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
     Rpm.Pr (Rpm.run (experimentT adversary)) FrameMismatch ≤
       ((Q : Rat) + 2 ^ 33) / 2 ^ 128 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256
-  pcs : ∀ adversary Q, Budget adversary Q →
+  pcs : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak pcsExt) ≤
       3 * LeanPcs.extractionBound (Q + 2 ^ 33) + ((Q : Rat) + 2 ^ 33) / 2 ^ 128
   chain : ∀ (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statement → WWords → E → TWords → E → Prop)
-      (bad₃ : Statement → WWords → E → TWords → E → List E → E × E → Prop),
+      (bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop),
       (∀ st W, (Finset.univ.filter (bad₁ st W)).card ≤ 2 ^ 27) →
       (∀ st W α T, (Finset.univ.filter (bad₂ st W α T)).card ≤ 2 ^ 27) →
-      (∀ st W α T s stream, (Finset.univ.filter (bad₃ st W α T s stream)).card ≤ 2 ^ 193) →
-      ∀ adversary Q, Budget adversary Q →
-        Rpm.Pr (Rpm.run (experimentT adversary)) (ChainHit pcsExt bad₁ bad₂ bad₃) ≤
+      (∀ st W α T s stream, (Finset.univ.filter (bad₃t st W α T s stream)).card ≤ 2 ^ 27) →
+      (∀ st W α T s stream, (Finset.univ.filter (bad₃r st W α T s stream)).card ≤ 2 ^ 27) →
+      ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
+        Rpm.Pr (Rpm.run (experimentT adversary)) (ChainHit pcsExt bad₁ bad₂ bad₃t bad₃r) ≤
           ((Q : Rat) + 2 ^ 33) / 2 ^ 127 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256
 
 end Membership.Soundness
