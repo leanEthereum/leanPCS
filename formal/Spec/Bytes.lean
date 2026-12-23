@@ -1,0 +1,51 @@
+module
+
+public import Spec.Schemes.LeanPcsVerifier
+
+/-!
+# Bytes
+
+Byte strings as the Rust and the EVM hold them: big-endian numbers, the 24 bytes of an element of `E`
+(`LeanPcs.elementBytes`, `crates/pcs_claim/src/lib.rs`'s `element_bytes`), Keccak-256 as bytes, and taking a prefix.
+-/
+
+@[expose] public section
+
+namespace Spec
+
+/-- Bytes, as everywhere in `Spec` (`List UInt8`, as leanVM's `Bytes`). -/
+abbrev Bytes : Type := List UInt8
+
+/-- The bytes of an ASCII string (a tag or a transcript's name). -/
+def ascii (s : String) : Bytes := s.toList.map fun c ↦ c.toNat.toUInt8
+
+/-- A big-endian number. -/
+def beNat (bytes : Bytes) : Nat := bytes.foldl (fun acc b ↦ acc * 256 + b.toNat) 0
+
+/-- The `width` low bytes of `n`, big-endian. -/
+def beBytes (width n : Nat) : Bytes := (List.range width).reverse.map fun i ↦ (n / 256 ^ i % 256).toUInt8
+
+/-- The first `n` bytes and the rest, if there are `n`. -/
+def takeBytes (n : Nat) (bytes : Bytes) : Option (Bytes × Bytes) :=
+  if n ≤ bytes.length then some (bytes.take n, bytes.drop n) else none
+
+/-- The 24 bytes of an element of `E`, big-endian (`LeanPcs.elementBytes`). -/
+def elementBytes (x : LeanVM.Parameters.E) : Bytes := LeanPcs.elementBytes x
+
+/-- The element of `E` of 24 bytes (`LeanPcs.elementOfBytes`). -/
+def elementOfBytes (bytes : Bytes) : LeanVM.Parameters.E := LeanPcs.elementOfBytes bytes
+
+/-- Keccak-256, its 32 bytes (`primitives::hash::hash`). -/
+def keccak256 (data : Bytes) : Bytes :=
+  LeanVM.Protocol.KeccakHash.digestBytes (LeanVM.Protocol.KeccakHash.keccak256 data)
+
+/-- Eight bytes as a `K`-word, big-endian (`crates/membership/quotient/src/statement.rs`'s `words`). -/
+def wordOfBytes (bytes : Bytes) : LeanVM.Parameters.K := LeanVM.Parameters.K.ofBits (beNat bytes)
+
+/-- 32 bytes as four `K`-words, eight bytes each, big-endian. -/
+def wordsOf32 (bytes : Bytes) : List LeanVM.Parameters.K :=
+  (List.range 4).map fun k ↦ wordOfBytes ((bytes.drop (8 * k)).take 8)
+
+end Spec
+
+end
