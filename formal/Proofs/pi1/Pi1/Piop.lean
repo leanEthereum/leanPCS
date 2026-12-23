@@ -27,6 +27,7 @@ public import Pi1.Ids.Proved
 public import Pi1.Ids.Counts
 public import Pi1.Ids.Shapes
 public import Pi1.Ids.Combine
+public import Pi1.Ids.Weight
 
 /-!
 # π1-rec4's round-by-round PIOP
