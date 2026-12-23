@@ -22,6 +22,7 @@ public import Pi2.Circuit.XSem
 public import Pi2.Circuit.Graph
 public import Pi2.Circuit.Words
 public import Pi2.Circuit.Nodes
+public import Pi2.Circuit.Expand
 
 /-!
 # π2's circuit (WP-π2b)
