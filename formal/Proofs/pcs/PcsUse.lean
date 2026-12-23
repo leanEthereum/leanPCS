@@ -16,6 +16,7 @@ public import PcsUse.Claim
 public import PcsUse.Games
 public import PcsUse.Zk.Layouts
 public import PcsUse.Zk.Instance
+public import PcsUse.Cost
 
 /-!
 # PcsUse
