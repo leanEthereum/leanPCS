@@ -23,6 +23,7 @@ public import Pi2.Sound.Holds
 public import Pi2.Sound.Cells
 public import Pi2.Sound.CommitRun
 public import Pi2.Sound.ChainDefs
+public import Pi2.Sound.ChainRounds
 
 /-!
 # π2's soundness in the recursion
