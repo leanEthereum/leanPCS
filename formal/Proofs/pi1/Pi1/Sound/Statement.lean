@@ -34,14 +34,14 @@ def c1Commitment (stream : Bytes) : LeanPcs.Commitment :=
   ⟨LeanPcs.digestOfBytes ((stream.drop 24).take 40), Spec.Pi1.scalarOfBytes ((stream.drop 64).take 24)⟩
 
 /-- **The π1 extractor**: `C1`'s words, extracted by `pcsExt` at the commitment the stream names from the calls of the
-setup and the adversary, decoded by `decode` (with the shape and the stream's row counts); the default witness where
-nothing is extracted. -/
+setup and the adversary, decoded by `decode` (with the deployment and the stream's row counts); the default witness
+where nothing is extracted. -/
 noncomputable def extractor (pcsExt : LeanPcs.CommitmentExtractor)
-    (decode : (shape : Spec.Pi1.Shape) → Bytes → Vector LeanVM.Parameters.K (2 ^ (c1Shape shape).n) →
+    (decode : (deployment : Deployment) → Bytes → Vector LeanVM.Parameters.K (2 ^ (c1Shape deployment.shape).n) →
       Spec.KeccakVm.Witness) : Extractor :=
-  fun shape _ stream log ↦
-    match pcsExt (c1Shape shape) (c1Commitment stream) log with
-    | some words => decode shape (stream.take 24) words
+  fun deployment _ stream log ↦
+    match pcsExt (c1Shape deployment.shape) (c1Commitment stream) log with
+    | some words => decode deployment (stream.take 24) words
     | none => default
 
 end Pi1.Sound

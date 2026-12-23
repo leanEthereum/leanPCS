@@ -24,8 +24,10 @@ namespace Pi1.Sound
 
 open Spec Security.Pi1 LeanVM.Parameters
 
-/-- The decoding of `C1`'s words into a witness, with the shape and the stream's row counts. -/
-abbrev Decode : Type := (shape : Spec.Pi1.Shape) → Bytes → Vector K (2 ^ (c1Shape shape).n) → Spec.KeccakVm.Witness
+/-- The decoding of `C1`'s words into a witness, with the deployment (the shape and the program) and the stream's
+row counts. -/
+abbrev Decode : Type :=
+  (deployment : Deployment) → Bytes → Vector K (2 ^ (c1Shape deployment.shape).n) → Spec.KeccakVm.Witness
 
 variable (deployment : Deployment)
 
@@ -35,7 +37,7 @@ def RoundsBreak (decode : Decode) (z : GOutcome) : Prop :=
   verdict z.value z.checked z.verdicts = true ∧ z.value.2.publicInput.length = 32 ∧ ¬ OpeningsBroken z ∧
     ¬ SetupNotExtracted deployment z ∧
     ¬ Spec.KeccakVm.KvHolds deployment.program z.value.2.publicInput
-      (extractor LeanPcs.pcsExtractor decode deployment.shape z.value.2.publicInput z.value.2.stream z.log)
+      (extractor LeanPcs.pcsExtractor decode deployment z.value.2.publicInput z.value.2.stream z.log)
 
 /-- **What the rounds must bound**: at each reference shape and program in scope, an adversary of at most `Q` calls
 makes the rounds' break with probability at most `err Q`. -/

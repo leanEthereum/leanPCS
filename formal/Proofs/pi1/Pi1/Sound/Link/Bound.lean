@@ -37,7 +37,7 @@ def Reach (decode : Decode) (q : ((Option LeanPcs.Commitment × Attempt) × Rpm.
     (∀ setup, q.1.1.1 = some setup → LeanPcs.pcsExtractor (setupShape deployment.shape) setup q.1.2 =
       some (setupWords deployment.program deployment.shape)) ∧
     ¬ Spec.KeccakVm.KvHolds deployment.program q.1.1.2.publicInput
-      (extractor LeanPcs.pcsExtractor decode deployment.shape q.1.1.2.publicInput q.1.1.2.stream q.1.2)
+      (extractor LeanPcs.pcsExtractor decode deployment q.1.1.2.publicInput q.1.1.2.stream q.1.2)
 
 theorem experimentO_eq (adversary : Adversary) :
     experimentO deployment (preC deployment) adversary = gameV deployment adversary >>= fun pb ↦

@@ -94,7 +94,7 @@ structure Parts (deployment : Deployment) where
     LeanPcs.pcsExtractor (setupShape deployment.shape) setup log =
       some (setupWords deployment.program deployment.shape) →
     ¬ Spec.KeccakVm.KvHolds deployment.program pi
-      (extractor LeanPcs.pcsExtractor decode deployment.shape pi stream log) →
+      (extractor LeanPcs.pcsExtractor decode deployment pi stream log) →
     ∃ ws : List (Option Words), (∀ k < rounds.length,
         WordsOn (specOf rounds layout shapes labelOf) log k ((chunksFrom layout 0 rounds stream).getD k [])
           (ws.getD k none)) ∧ R.LostWon pi (openedOf ws done)
