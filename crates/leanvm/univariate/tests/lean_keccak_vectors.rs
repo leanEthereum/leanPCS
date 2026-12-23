@@ -529,7 +529,12 @@ fn lean_keccak_vectors() {
 
         // The full sets: at the reference shape (128 signatures), at 400 signatures, and at the smallest in both
         // modes.
-        let full = [(1, rec4, point), (2, rec4, point), (0, rec4, point), (0, rec4, weighted)];
+        let full = [
+            (1, rec4, point),
+            (2, rec4, point),
+            (0, rec4, point),
+            (0, rec4, weighted),
+        ];
         for (c, &(run_index, flock, claims)) in full.iter().enumerate() {
             let config = config(run_index, flock, claims);
             let len = stream_len(&config.shape, flock.1, claims.1);

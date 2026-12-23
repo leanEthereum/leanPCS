@@ -213,7 +213,10 @@ fn proves_and_verifies_keccak_rec4() {
         pcs_claim::element_bytes(c1.ood),
         "C1's out-of-domain answer in the stream"
     );
-    assert_eq!(proof.openings[2].root, roots.f, "the setup claim's root is the verifier's F");
+    assert_eq!(
+        proof.openings[2].root, roots.f,
+        "the setup claim's root is the verifier's F"
+    );
     let inputs: Vec<Vec<u8>> = proof.openings.iter().map(|o| o.claim().encode()).collect();
     // The Rust verifier's claims are the openings'.
     let (reduced, zero, nonzero) =

@@ -45,7 +45,8 @@ fn replay(v: Vector) {
     let claims_of = |data: &[u8]| -> Option<Vec<Vec<u8>>> {
         let public: [u8; 32] = data[4..36].try_into().unwrap();
         let stream = &data[vectors::PI1_STREAM_AT..];
-        let (reduced, zero, nonzero) = rust_verifier_with(&v.shape, &PROGRAM_IV, &roots, &public, stream, variant).ok()?;
+        let (reduced, zero, nonzero) =
+            rust_verifier_with(&v.shape, &PROGRAM_IV, &roots, &public, stream, variant).ok()?;
         let holds = zero.iter().all(|x| *x == Default::default()) && nonzero.iter().all(|x| *x != Default::default());
         holds.then(|| {
             expected_claims(&recorded, &reduced, stream)

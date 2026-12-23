@@ -130,15 +130,7 @@ fn trace_to_recursion() {
 
         // The per-circuit setup.
         let log_width = log_width_from_env();
-        let pipeline = Pipeline::new(
-            std::path::Path::new(&dir),
-            Options {
-                log_width,
-                fast,
-                files,
-            },
-        )
-        .expect("a trace");
+        let pipeline = Pipeline::new(std::path::Path::new(&dir), Options { log_width, fast, files }).expect("a trace");
         println!("{}", pipeline.described);
         let t = pipeline.times;
         println!(

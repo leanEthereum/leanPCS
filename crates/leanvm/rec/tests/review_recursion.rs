@@ -535,15 +535,9 @@ fn trace_to_contract_with_every_opening() {
                 garbage: false,
                 roots,
             };
-            let (proof, _) = prove_streaming_with(
-                &trace,
-                trace.keccak_flock(),
-                &PROGRAM_IV,
-                config,
-                Some(&pi1_f),
-                |_| {},
-            )
-            .expect("π1's proof");
+            let (proof, _) =
+                prove_streaming_with(&trace, trace.keccak_flock(), &PROGRAM_IV, config, Some(&pi1_f), |_| {})
+                    .expect("π1's proof");
             // π1: the Rust verifier's checks hold and each opening proves the claim the verifier leaves.
             verify(&shape, &PROGRAM_IV, &roots, &public, &proof, leanvm_rec::PI1)
                 .expect("π1's proof and openings verify");

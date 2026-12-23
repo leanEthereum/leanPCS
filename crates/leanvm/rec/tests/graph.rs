@@ -23,11 +23,7 @@ fn the_graph_is_the_verifier_on_real_proofs() {
             let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, variant, &roots);
             let stream = &v.calldata[vectors::PI1_STREAM_AT..];
             assert_eq!(stream.len(), recorded.stream_len);
-            let seed = keccak_seed(
-                &NAME,
-                &recorded.iv(&PROGRAM_IV),
-                &v.public,
-            );
+            let seed = keccak_seed(&NAME, &recorded.iv(&PROGRAM_IV), &v.public);
             let values = evaluate(&recorded.graph, seed, &v.public, stream);
             let inputs = call_inputs(&recorded, &values, stream);
             assert_eq!(

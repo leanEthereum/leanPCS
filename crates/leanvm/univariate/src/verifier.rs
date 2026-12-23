@@ -466,7 +466,8 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
     // row), its terminal by the block's structure, the slices sent; its ring switch's map and target (docs/pi1.md).
     // π1-rec4: the ring switch's map is drawn later (with t, then with ρ).
     let log_flock = KECCAK_R1CS_LOG_SIZE + heights[OP_SHA3];
-    let (flock_point, flock_slices) = flock_min::verify_walked::<S, Keccak>(log_flock, variant, channel, Some(eq_first))?;
+    let (flock_point, flock_slices) =
+        flock_min::verify_walked::<S, Keccak>(log_flock, variant, channel, Some(eq_first))?;
 
     // 3. C2, then the point. π1-rec4: t and the ring switch's map's f_0 … f_3 are one wide draw, which absorbs the
     // slices and C2's commitment.
