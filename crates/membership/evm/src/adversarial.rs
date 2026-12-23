@@ -1,7 +1,7 @@
 // Part of this repository: adversarial tests (commit 5ff0904), adapted to the entry by calldata's length (no selector),
 // the test of calldata dropping a root's third limb turned around; moved from the earlier membership contract to v5z's
 // (the degenerate proofs made from the Rust verifier's claims, not the transcript); since 2026-12-19 the PIOP contract
-// of a leanPCS proof frame (`docs/night/eipfaithful.md`): its input the resolved claim and the transcript, run in the
+// of a leanPCS proof frame (`docs/frame.md`): its input the resolved claim and the transcript, run in the
 // pure context, the statement of its claims returned. MIT OR Apache-2.0; see AGENTS.md.
 //! Adversarial tests of the v5z PIOP contract, none of which needs a proof: the contracts' claims and statement are
 //! compared with the Rust verifier's on random and tampered inputs, degenerate proofs are built from the Rust

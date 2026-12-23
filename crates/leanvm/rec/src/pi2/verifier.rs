@@ -4,14 +4,14 @@
 // crates/leanvm_statement's Keccak-256 chain (`KeccakChannel`). MIT OR Apache-2.0; see AGENTS.md.
 //! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the Keccak-256 chain it is
 //! the contract's verifier in Rust ([`verify`]); on the recorder's symbol it is the graph the contract is compiled from
-//! (`pi2::contract`). See `PI2.md`, "π2v10", and `docs/night/rlcvp.md` for the protocol (the linear copy argument with
+//! (`pi2::contract`). See `docs/recursion.md` for the protocol (the linear copy argument with
 //! virtual pushes).
 //!
 //! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ`; `Q`'s
-//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/night/rgas2.md`: the setup
+//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/recursion.md`: the setup
 //! commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's own sum `κ(t) = w_m Σ_i κ_i /
 //! (t + ω_i)`, a pair of one position each). In rows of 32 (S32) a sumcheck replaces what follows `t`
-//! ([`Fold::Sumcheck`], `reduce_sumcheck`, `docs/night/s32diet.md`). The copy argument is linear:
+//! ([`Fold::Sumcheck`], `reduce_sumcheck`, `docs/recursion.md`). The copy argument is linear:
 //! on `V_m`, `h = w / (α + x) + (P_v + κ) / (α + σ)` (`P_v` every position's push: its pair's formula of its row, a
 //! port's fingerprint at a hole, its own pull at a forward), and `Σ_V h = c(α) = Σ_J F_J / (α + τ_J)` over the ports of
 //! nonzero value. At `t` the verifier computes, as fractions with one inversion at the end:
@@ -23,7 +23,7 @@
 //! 4. the pushes `P_v(t) = v_0 + w_m A / B`, `A / B = Σ_g (N_g / D_g)(E_g(v_{c ⊕ k_g}) + v_0)` over every group (the
 //!    ports' too: their fingerprints are their pushes), accumulated as one fraction;
 //! 5. the public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`;
-//! 6. the claim on `Q` (`docs/night/rlcvp.md` §2): `Q`'s sixteen slots of `2^m` are `slot = b_0 + 2 b_1 + 4 limb`
+//! 6. the claim on `Q` (`docs/recursion.md`): `Q`'s sixteen slots of `2^m` are `slot = b_0 + 2 b_1 + 4 limb`
 //!    ([`QUOTIENT_SLOTS`]): `H = x h'` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)`, a zero slot `G` at
 //!    `(1, 1)`, for limbs 0..2; limb code 3 zero. `h' = h + c(α) L_0` (`L_0 = Z_V / x`, the Lagrange polynomial of `0`)
 //!    sums to zero on `V_m`; the identity `Z_V q = h D + w (α + σ) + (P_v + κ)(α + x)` (`D = (α + x)(α + σ)`) reads
@@ -51,7 +51,7 @@ use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants, vanishing};
 
-/// The transcript's name (π2v10, `docs/night/eipfaithful.md`: the EIP draft's proof frame): the seed hashes the name,
+/// The transcript's name (π2v10, `docs/frame.md`: the EIP draft's proof frame): the seed hashes the name,
 /// the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP contract's
 /// address, the message π1's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of π1's claims
 /// hashed in π2's circuit (`Read::Hash`), and the verifier returns the statement ([`statement`]) of those and of π2's
@@ -70,7 +70,7 @@ pub const NAME_SUMCHECK: &[u8] = b"leanvm-rec-pi2v10-sumcheck";
 pub enum Fold {
     /// The `2^r` fold values `a_k` (π2v10), bound by one claim on `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …)`.
     Values,
-    /// A sumcheck over the fold values' cube (`docs/night/s32diet.md`): the identity reads the row's cells only through
+    /// A sumcheck over the fold values' cube (`docs/recursion.md`): the identity reads the row's cells only through
     /// one quadratic form `Θ(v)` (its pushes and `v_0`), which is `Σ_{k_1, k_2} M(k_1, k_2) a_{k_1} a_{k_2} + Σ_k
     /// L(k) a_k + Θ_0` in the fold values `a_k = ĝ(k)` (`ĝ` the multilinear `W`'s claims evaluate at `(·, w_r, …)`).
     /// The stream after `t`: `2r` rounds of a degree-2 sumcheck over `(k_1, k_2) ∈ {0,1}^{2r}` (three coefficients
@@ -123,7 +123,7 @@ pub fn public_input_of(claim: &[u8]) -> Result<[u8; MSG_BYTES], VerifierError> {
 /// The smallest stack leanPCS takes (its tables start at `2^16` words). Every stack is at least this, whatever the
 /// circuit's size. (Until 2026-12-22 circuits of `2^20` positions or more committed no stack below `2^24`, PCS claim
 /// version 1's certified ladder, which leanPCS does not have. No D8t circuit is in `2^20 … 2^23`, so their proofs are
-/// unchanged; S32's, at `2^23`, commit `W` and the setup at 23 variables: `docs/night/s32gas.md`.)
+/// unchanged; S32's, at `2^23`, commit `W` and the setup at 23 variables: `docs/recursion.md`.)
 const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
 
 /// The variables of π2's three committed stacks at `2^log_n` positions: `W` (its `2^m` words), `Q` (sixteen slots of
@@ -136,7 +136,7 @@ pub fn stack_vars(log_n: usize) -> [usize; 3] {
     ]
 }
 
-/// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 limb` (`docs/night/rlcvp.md` §2). For limbs 0, 1, 2:
+/// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 limb` (`docs/recursion.md`). For limbs 0, 1, 2:
 /// `H = x h'` (one digit) at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)` (slots `4 l + 1`, `4 l + 2`:
 /// contiguous), a zero slot `G` at `(1, 1)`; limb code 3 (slots 12 … 15) zero.
 pub const QUOTIENT_SLOTS: usize = 16;
@@ -217,7 +217,7 @@ pub struct Spec {
 /// there) is `w_m c_R / Z_R(X)`, `Z_R` the subspace polynomial of `γ(R)` (`Z_{j+1}(x) = Z_j(x) (Z_j(x) + Z_j(g_j))`)
 /// and `c_R = Π_j Z_j(g_j)` its linear coefficient: the same value as the pairs' fractions, with `2 dim R` products
 /// for `2^{dim R}` pairs. In rows of 32 a glue region's units share a formula relative to their role, so its pairs come
-/// in such runs (`docs/night/s32diet.md` §3).
+/// in such runs (`docs/recursion.md`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct IndicatorRun {
     /// The run's first pair (its coset's base `c_k`, its block size `s`).
@@ -227,7 +227,7 @@ pub struct IndicatorRun {
 }
 
 /// The groups' formulas (relative to their role, [`Spec::of`]) as sums of shared atoms, in rows of 32 or more
-/// (`docs/night/s32gas.md`): atoms `0 .. 2^r` the row's cells, then the products of two cells the formulas read, then
+/// (`docs/recursion.md`): atoms `0 .. 2^r` the row's cells, then the products of two cells the formulas read, then
 /// sums of two earlier atoms, chosen greedily (the pair of atoms the most groups' sums hold, while one is held by two):
 /// S32's θ and slice rows of a role share their column sums, so the contract computes each once. The values are the
 /// formulas' (`formula`): the sums only reassociate.
@@ -491,7 +491,7 @@ impl Spec {
             })
             .collect();
         let mut groups: Vec<Group> = Vec::new();
-        // In rows of 32 or more (S32, `docs/night/s32gas.md`), pairs are grouped by their formula **relative to their
+        // In rows of 32 or more (S32, `docs/recursion.md`), pairs are grouped by their formula **relative to their
         // role** (every cell `c` read as `c ^ role`, the cell the verifier reads it at), role 0: a group's value
         // `E_g(y_(c ^ role))` depends on that alone, so the four units of a region in rows of 32 (roles `8u + k`, cells
         // `8u + k'`: relative cells `k ^ k'`), and the cell-free formulas of every role, are one group each. The identity
@@ -605,7 +605,7 @@ pub struct Reduced<S> {
     /// `W`'s and `Q`'s out-of-domain answers (`crates/pcs_claim`), read after their roots.
     pub oods: [S; 2],
     pub witness: (Vec<S>, S),
-    /// `Q`'s identity, which also gives `Σ_V h = c(α)` (`docs/night/rlcvp.md` §3).
+    /// `Q`'s identity, which also gives `Σ_V h = c(α)` (`docs/recursion.md`).
     pub quotient: (Vec<S>, S),
     /// The setup's `σ(t)`.
     pub setup: (Vec<S>, S),
@@ -751,7 +751,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         }
     }
     // Each commitment: its root, then its out-of-domain answer, which binds the root to one polynomial before the
-    // challenges (docs/PCS_CLAIM.md).
+    // challenges (docs/pcs.md).
     let witness_root = channel.next_root()?;
     let witness_ood = channel.next_scalar()?;
     let [alpha, gamma] = [(); 2].map(|_| channel.sample());
@@ -777,7 +777,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
 
     // The row's cells: fold the top variable first, each fold splitting by the next bit of `c`. Siblings `2k`, `2k + 1`
     // fold at `z` and `z + 1` (`ω_{2k+1} = ω_{2k} + β_0`, `β_0 = 1`): the odd one is the even one plus the difference
-    // `p_j + p_{j+half}`, no product (`PI2.md` §9, lever 3a): `r 2^(r-1)` products, not `r 2^r`.
+    // `p_j + p_{j+half}`, no product (`docs/recursion.md`, lever 3a): `r 2^(r-1)` products, not `r 2^r`.
     let cells = {
         let _phase = enter("pi2: the row's cells (fold)");
         let mut layer: Vec<Vec<S>> = vec![a.clone()];
@@ -851,7 +851,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     };
 
     let _phase = enter("pi2: identity and claims");
-    // The identity at `t` (`docs/night/rlcvp.md` §2): `c_h h'(t) + w_m q(t) = R`, `R = c(α) (w_m / t) c_h + v_0 (α +
+    // The identity at `t` (`docs/recursion.md`): `c_h h'(t) + w_m q(t) = R`, `R = c(α) (w_m / t) c_h + v_0 (α +
     // σ(t)) + (P_v(t) + κ(t))(α + t)`, `c_h = (α + t)(α + σ(t))`. Times `t B C_d`: `R t B C_d = num_1 = w_m c_h C_n B +
     // t C_d (B (v_0 (α + σ(t)) + (v_0 + κ(t))(α + t)) + w_m A (α + t))`. A slot's weighted value at the position
     // coordinates `u` is `(t / w_m)` times its polynomial's value at `t` (`Π_{l < m} (1 + w_l)^{-1}` telescopes); the
@@ -938,7 +938,7 @@ fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (
     }
 }
 
-/// The identity at `t` as the claim on `Q` (its point and value; `docs/night/rlcvp.md` §2): `num_1` given `w_m`,
+/// The identity at `t` as the claim on `Q` (its point and value; `docs/recursion.md`): `num_1` given `w_m`,
 /// `α + t`, `α + σ(t)` and `c_h`, then one inversion, of `w_m`, `Y_1`, `Y_2`, `B`, `C_d` and `c_h` (nonzero: `1 + z_0`,
 /// `1 + z_1` are not zero, so the claim binds `H(t)`), and the digits' inverses down from it.
 #[allow(clippy::too_many_arguments)]
@@ -1136,7 +1136,7 @@ pub fn pushes_bilinear<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S]) -> 
     (acc.0.unwrap_or(S::zero()), acc.1.unwrap_or(one))
 }
 
-/// The identity's coefficients of `v_0` and `A` (`docs/night/s32diet.md` §1): `num_1 = w_m c_h C_n B + Θ`, `Θ = X v_0 +
+/// The identity's coefficients of `v_0` and `A` (`docs/recursion.md`): `num_1 = w_m c_h C_n B + Θ`, `Θ = X v_0 +
 /// Y A`, `X = t C_d B ((α + σ(t)) + (α + t))`, `Y = t C_d w_m (α + t)`.
 pub fn theta_coefficients<S: Scalar>(at: &AtT<S>, alpha: S, t: S, sigma_t: S, den: S) -> (S, S) {
     let z = at.w[at.w.len() - 1];
@@ -1164,7 +1164,7 @@ pub fn eq_cells<S: Scalar>(w: &[S], rho: &[S], root: S) -> Vec<S> {
     layer
 }
 
-/// The sumcheck fold's reduction after `t` ([`Fold::Sumcheck`], `docs/night/s32diet.md`).
+/// The sumcheck fold's reduction after `t` ([`Fold::Sumcheck`], `docs/recursion.md`).
 fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
     spec: &Spec,
     head: Head<S>,
@@ -1327,7 +1327,7 @@ mod tests {
         }
     }
 
-    /// What the claim on `Q` takes of `H = x h'` (`docs/night/rlcvp.md` §2): for any `h` of degree below `N`, its top
+    /// What the claim on `Q` takes of `H = x h'` (`docs/recursion.md`): for any `h` of degree below `N`, its top
     /// novel coefficient is `Σ_V h`, and `quotient::poly::mul_x` (`x h` without its coefficient `N`) is `x (h + Σ_V h ·
     /// L_0)`, `L_0 = Z_V / x` the Lagrange polynomial of `0` (`Z_V = w_m`, monic, its linear coefficient one), so that
     /// `h' = h + Σ_V h · L_0` sums to zero on `V_m` and `h(t) = H(t) / t + Σ_V h · w_m(t) / t`.

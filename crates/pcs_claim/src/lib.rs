@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The commitment and the opening are leanPCS's own prover
 // (`lean_pcs_prover`, leanVM 10a632c8, https://github.com/leanEthereum/leanVM, vendored in `crates/upstream`), as
 // crates/membership/quotient/src/opening.rs calls it.
-//! The EIP draft's PCS claims (`eip-draft_leanPCS.md`, "PCS claims"; `docs/PCS_CLAIM.md`): leanPCS's
+//! The EIP draft's PCS claims (`eip-draft_leanPCS.md`, "PCS claims"; `docs/pcs.md`): leanPCS's
 //! ([`lean_pcs`], leanVM `10a632c8`), that the multilinear polynomial `f` over `K = GF(2^64)` in `n` variables
 //! committed to as `commitment` takes the value `value` (in `E = GF(2^192)`) at `point` (in `E^n`).
 //!
@@ -510,7 +510,7 @@ impl std::ops::Deref for Words {
     }
 }
 
-/// The masked layout that makes a plain opening reveal nothing beyond the claim (`docs/ZK_PLAIN_WHIR.md`).
+/// The masked layout that makes a plain opening reveal nothing beyond the claim (`docs/membership.md`).
 pub mod mask;
 
 mod threads;

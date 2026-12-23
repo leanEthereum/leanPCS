@@ -1,4 +1,4 @@
-// Part of this repository (from the adversarial review of D8t, `docs/night/rd8t.md`). The evaluator is
+// Part of this repository (from the adversarial review of D8t, `docs/recursion.md`). The evaluator is
 // `tests/support`'s (`Audit`), with several forced pushes. MIT OR Apache-2.0; see AGENTS.md.
 //! Attacks on D8t's Keccak-f gadget (`circuit::keccak8`, rows of 8) and on π2's PIOP in rows of 8 (`r = 3`), on a
 //! small circuit built with the compiler's own units: a one-block Keccak-256 whose digest is the statement's port, a
@@ -23,9 +23,9 @@
 //!   formula reads, which is free and changes nothing;
 //! - other message bits, recomputed: the witness holds and its ports are Keccak-256's and the sponge's of the new
 //!   message (the gadget computes Keccak-f on the prover's bits, whatever they are);
-//! - the stream: each of the 8 fold values and `σ(t)` changed leaves its claim false (π2v7, `docs/night/rlcvp.md`).
+//! - the stream: each of the 8 fold values and `σ(t)` changed leaves its claim false (π2v7, `docs/recursion.md`).
 //!
-//! `v8_attacks` (from the adversarial review of π2v8, `docs/night/rgas2.md`: no setup constant): the `one` region and
+//! `v8_attacks` (from the adversarial review of π2v8, `docs/recursion.md`: no setup constant): the `one` region and
 //! ι's cell audited from the description; a wrong one, a wrong ι bit, a nonzero spare; a wrong pull source for ι (a
 //! prover on another `σ`); `σ(t)` sent off and the setup opened at another point, against the openings and the
 //! contract; and a circuit with setup constants `κ` in rows of 8 (the contract is the verifier; a prover on another
@@ -709,7 +709,7 @@ fn attacks() {
     println!("other messages, recomputed from their bits: Keccak-256 and the sponge's lanes at the ports");
 }
 
-// π2v8 (`docs/night/rgas2.md`: no setup constant), from its adversarial review: the constant-free circuit (the `one`
+// π2v8 (`docs/recursion.md`: no setup constant), from its adversarial review: the constant-free circuit (the `one`
 // region, ι's cell 7 of a Χ row, the spare zeros), the setup's claim at `t`'s digits with no `ρ` round, and `κ` as
 // the verifier's own sum, attacked on the same small circuit, end to end (π2's claims, their openings, the contract).
 

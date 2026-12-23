@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! π2's circuit as the PIOP sees it (SPEC-REC.md §2.3–§2.4): the local form of the interface the circuit compiler
+//! π2's circuit as the PIOP sees it (docs/recursion.md): the local form of the interface the circuit compiler
 //! defines (`crate::circuit::spec`), which [`Circuit`] is built from (`pi2::adapt`).
 //!
 //! **Positions.** `N = 2^log_n` positions on the Cantor subspace `V_m`, position `i` at the point `ω_i`; a row is
@@ -15,9 +15,9 @@
 //! plus `κ(ω_i)`, the setup's constants column (zero off the constant positions). So
 //! `P = w + Σ_p I_p · (E_p + w) + κ`, `I_p` the indicator of pair `p`'s coset.
 //!
-//! **Pull-less positions** (`PI2.md` §1): a pair may be marked as pulling nothing. Its positions (the holes) push to
+//! **Pull-less positions** (`docs/recursion.md`): a pair may be marked as pulling nothing. Its positions (the holes) push to
 //! outside tags only, and their own value is read by no formula; the circuit has exactly as many pull-less positions as
-//! outside pushes. The linear copy argument (`docs/night/rlcvp.md`) has every position pull: nothing pushes to a
+//! outside pushes. The linear copy argument (`docs/recursion.md`) has every position pull: nothing pushes to a
 //! hole, so its value must be zero ([`Circuit::check`]).
 //!
 //! **The public side.** The verifier reads the public scalars (the public input's four words, then [`Read`]s from
@@ -604,7 +604,7 @@ pub fn vanishing(x: F64, e: &[F64], s: usize) -> F64 {
 }
 
 /// A pair's constants: its coset's base `c = ω_{first_row · 2^r + role}` and `Z_{U_s}(c)`, and the indicator's
-/// normalisation `Π_{j ≤ s} e_j`, so that `I_p(x) = Z_V(x) · norm / (Z_{U_s}(x) + Z_{U_s}(c))` (SPEC-REC.md §2.3:
+/// normalisation `Π_{j ≤ s} e_j`, so that `I_p(x) = Z_V(x) · norm / (Z_{U_s}(x) + Z_{U_s}(c))` (docs/recursion.md:
 /// the product over `V \ U_s` is `lin(Z_V) / lin(Z_{U_s})`, the ratio of the linear coefficients, `1 / Π e_j`).
 pub fn pair_constants(pair: &Pair, log_row: usize, e: &[F64]) -> (F64, F64) {
     let base = point((pair.first_row << log_row) + pair.role);

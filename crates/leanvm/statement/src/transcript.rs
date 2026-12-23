@@ -1,7 +1,7 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/transcript.rs:
 // its `sumcheck`, behind a `Channel` trait; new here: that trait, the Keccak-256 chain the contract runs, adapted from
-// this repository's `crates/membership/quotient/src/transcript.rs`, and the Fiat–Shamir shapes (`FsShape`, π1-rec). MIT OR
-// Apache-2.0; see AGENTS.md.
+// this repository's `crates/membership/quotient/src/transcript.rs`, and π1-rec4's draws (squares, narrow and wide
+// challenges, paired sumcheck rounds). MIT OR Apache-2.0; see AGENTS.md.
 //! Proof transport and Fiat-Shamir.
 //!
 //! A verifier reads its scalars and draws its challenges through a [`Channel`].
@@ -36,8 +36,8 @@ pub trait Channel<S: Scalar> {
 
     fn sample(&mut self) -> S;
 
-    /// A narrow challenge ([`narrow`]: the batching sumcheck of π1-rec3 and π1-rec4, `docs/leanvm/rec/SPEC-REC.md`
-    /// §12): the hash's low 160 bits instead of 192, so that its 24 calldata bytes start with four zeros.
+    /// A narrow challenge ([`narrow`]: π1-rec4's batching sumcheck, `docs/pi1.md`): the hash's low 160 bits instead of
+    /// 192, so that its 24 calldata bytes start with four zeros.
     fn sample_narrow(&mut self) -> S {
         unimplemented!("this channel draws no narrow challenges")
     }
@@ -59,7 +59,7 @@ pub trait Channel<S: Scalar> {
 
     /// A narrow element (160 bits, `c2 < 2^32`) as its low 20 bytes, big-endian (`c2`'s low four bytes,
     /// `c1`, `c0`): another proof's [`Channel::sample_narrow`] challenge carried as public data without its four zero
-    /// bytes (`docs/leanvm/rec/SPEC-REC.md` §2.4.6). Absorbed like every byte of the stream.
+    /// bytes (`docs/recursion.md`). Absorbed like every byte of the stream.
     fn next_narrow(&mut self) -> Result<S, VerifierError> {
         unimplemented!("this channel reads no narrow elements")
     }
@@ -67,15 +67,14 @@ pub trait Channel<S: Scalar> {
     /// `count` challenges (at most [`WIDE_MAX`]) from one Keccak-256 of the state and the bytes since the last
     /// challenge, as [`Channel::sample`] hashes them: the sponge's whole rate after its last permutation
     /// ([`keccak256_rate`]), challenge `k` its bytes `8 + 24k .. 32 + 24k` ([`challenge_at`]). Challenge 0 is
-    /// [`Channel::sample`]'s and the state becomes the digest, as there (π1-rec4, `FsShape::Rec4`:
-    /// `docs/leanvm/univariate/SPEC.md` §14.4).
+    /// [`Channel::sample`]'s and the state becomes the digest, as there (π1-rec4's wide draws, `docs/pi1.md`).
     fn sample_wide(&mut self, _count: usize) -> Vec<S> {
         unimplemented!("this channel draws no wide challenges")
     }
 }
 
 /// What draws challenges: a verifier's [`Channel`], or the prover's [`KeccakWriter`] (the same chain), so that the
-/// Fiat–Shamir shapes' runs of challenges ([`FsShape::draw`], `leanvm_univariate`'s draws) are written once for both.
+/// runs of challenges (`leanvm_univariate`'s draws) are written once for both.
 pub trait Draws<S: Scalar> {
     /// One challenge ([`Channel::sample`]).
     fn one(&mut self) -> S;
@@ -139,63 +138,11 @@ pub fn challenge_at(out: &[u8; RATE_BYTES], k: usize) -> E {
     E::new(limb(0), limb(1), limb(2))
 }
 
-/// The verifier's Fiat–Shamir shape: which runs of challenges are drawn one by one, and which derived
-/// (`docs/leanvm/rec/SPEC-REC.md` §1.4). The discriminant is the shape's code in the contract's IV
-/// (`leanvm_univariate`'s `variant_bytes`, which the Lean reads); codes 1 and 2 were π1-rec's and π1-rec2's, which
-/// no variant uses any more.
-///
-/// Two runs may be derived: Flock's zerocheck eq point after its seven fixed coordinates (`flock_min`), and the bus's
-/// tuple weights `α` (`crates/leanvm/univariate`'s `reduce`). Every other challenge is drawn in every shape, and the
-/// stream, the claims and their points' structure are the same; only the challenges' values differ.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum FsShape {
-    /// Every challenge drawn, one Keccak-256 each: leanVM's shape, the main line's.
-    #[default]
-    Main = 0,
-    /// `π1-rec3`'s (SPEC-REC.md §1.4, §12, univariate `SPEC.md` §14.1): in each of the two runs, the first challenge
-    /// `c` is drawn and the others are `c², c⁴, …`, each the square of the one before (no hash); the batching
-    /// sumcheck's challenges are narrow ([`Channel::sample_narrow`]: the claims' point, which the
-    /// recursion carries, has four zero bytes a coordinate) and take two variables a round ([`sumcheck_pairs_drawn`]):
-    /// one narrow challenge `z_j` a pair, the point's two coordinates [`pair_point`]`(z_j)`, so 14 challenges for 27
-    /// coordinates.
-    Rec3 = 3,
-    /// `π1-rec4`'s (`docs/leanvm/univariate/SPEC.md` §14.4): [`FsShape::Rec3`] with the challenges no message separates
-    /// drawn from one Keccak-f ([`Channel::sample_wide`]), and the ring switch's map drawn after `C2`'s commitment:
-    /// `α`'s `c`, `β`, `γ` and the zerocheck's `c` from the call that absorbs `C1`'s commitment; the slices absorbed
-    /// with `C2`'s commitment, then `t` and the map's `f_0 … f_3`; after the values at `t`, `ρ`, the batch's `λ` and
-    /// `f_4`, `f_5`. 107 Keccak-f in π1's transcript at the reference shape on leanPCS (106 on version 1's 32-byte
-    /// roots, against π1-rec3's 116 there).
-    Rec4 = 4,
-}
-
 /// The narrow challenge of a hash's challenge: its limb 2 cut to 32 bits, 160 bits in all. Soundness: a sumcheck round
 /// of degree 2 errs with probability `2/2^160`; the paired batch, 27 rounds over `C1`'s and `C2`'s lists (`2^24.3`),
 /// at `2^-130`.
 pub fn narrow(x: E) -> E {
     E::new(x.c0, x.c1, x.c2 & 0xFFFF_FFFF)
-}
-
-impl FsShape {
-    /// A run of `count` challenges: drawn one by one ([`FsShape::Main`]), or the first drawn and each next the square
-    /// of the one before (π1-rec3, π1-rec4).
-    pub fn draw<S: Scalar>(self, draws: &mut impl Draws<S>, count: usize) -> Vec<S> {
-        match self {
-            FsShape::Main => (0..count).map(|_| draws.one()).collect(),
-            FsShape::Rec3 | FsShape::Rec4 if count == 0 => Vec::new(),
-            FsShape::Rec3 | FsShape::Rec4 => squares(draws.one(), count),
-        }
-    }
-
-    /// The batching sumcheck takes two variables a round with narrow challenges ([`sumcheck_pairs_drawn`],
-    /// [`narrow`]); on the main line, one variable a round with whole challenges.
-    pub fn paired_batch(self) -> bool {
-        self != FsShape::Main
-    }
-
-    /// The challenges no message separates come from one wide draw ([`Channel::sample_wide`]; π1-rec4).
-    pub fn wide(self) -> bool {
-        self == FsShape::Rec4
-    }
 }
 
 /// `first, first², first⁴, …`: `count` terms, each the square of the one before (no square past the last, so that a
@@ -297,12 +244,12 @@ fn pair_round_poly<S: Scalar>(
     Ok([low, vec![c3], high].concat())
 }
 
-/// The paired batching sumcheck (`docs/leanvm/univariate/SPEC.md` §14.1): `vars` variables of a summand of degree `degree`
+/// The paired batching sumcheck (`docs/pi1.md`): `vars` variables of a summand of degree `degree`
 /// in each, two at a time, low variables first. Pair `j`'s round polynomial is
 /// `G_j(X) = Σ_rest f(r_(<2j), y_0(X), y_1(X), rest)`, so that `Σ_(x ∈ V_2) G_j(x)` is the sum over the pair's four
 /// corners; one challenge `z_j` a pair, the point's coordinates `(y_0(z_j), y_1(z_j))` ([`pair_point`]). With `vars`
 /// odd, the last variable is an ordinary round ([`sumcheck`]'s). Its challenges are narrow
-/// ([`Channel::sample_narrow`]) when `narrow` (π1-rec3, π1-rec4). Returns the point, the challenges (a pair's `z_j`,
+/// ([`Channel::sample_narrow`]) when `narrow` (π1-rec4's batch). Returns the point, the challenges (a pair's `z_j`,
 /// then the last plain round's), and the last claim.
 pub fn sumcheck_pairs_drawn<S: Scalar>(
     transcript: &mut impl Channel<S>,
@@ -812,7 +759,7 @@ mod tests {
         }
     }
 
-    /// What the batching sumcheck costs π2 (`docs/leanvm/rec/SPEC-REC.md` §12 item 8), recorded: over the batch's 27
+    /// What the batching sumcheck costs π2 (`docs/recursion.md` item 8), recorded: over the batch's 27
     /// variables at degree 2, the paired rounds take as many Keccak-f permutations as the plain ones (a pair's 8 scalars
     /// and the state are 224 bytes, two blocks; a plain round's 2 and the state 80, one), 14 challenges instead of 27,
     /// and these operations.

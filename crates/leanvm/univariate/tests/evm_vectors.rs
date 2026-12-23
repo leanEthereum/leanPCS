@@ -1,117 +1,67 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The Rust→EVM test vectors, replayed with no prover and no trace: each file of `tests/vectors/` holds a real Keccak
-//! VM proof's calldata, the claims the contract checks (which the proof's WHIR openings prove), and the verdict and
-//! gas it was recorded with. The contract is built from the verifier for the vector's shape and configuration, then,
-//! on the proof's calldata (since 2026-12-19, `docs/night/eipfaithful.md`: it returns the EIP draft's statement):
+//! The committed real π1-rec4 proofs (`tests/vectors/`), replayed with no prover and no trace: each file holds a real
+//! Keccak VM proof's input and the PCS claims its openings prove. The verifier is recorded for the vector's shape and
+//! setup commitment, then the Rust verifier, its checks held to account, on the proof's input:
 //!
-//! - it returns, at the recorded gas, `pcs_statement` of exactly the recorded claims, in order; their commitments are
-//!   the stream's (`C1`'s and `C2`'s roots and out-of-domain answers) and the contract's (`F`);
-//! - on mutations it reverts or returns another statement: a byte of the stream flipped (a root, an out-of-domain
-//!   answer, a Flock scalar, a value at `t`, a round of the batching sumcheck, the last byte), a row count changed, the
-//!   public input changed; and the statement is not that of the claims with one left out or a byte flipped.
+//! - gives exactly the recorded claims, in order; their commitments are the stream's (`C1`'s and `C2`'s roots and
+//!   out-of-domain answers) and the setup's (`F`);
+//! - on mutations fails a check or gives other claims: a byte of the stream flipped (a row count, a root, an
+//!   out-of-domain answer, scalars a third and half way in, a round of the batching sumcheck, the last bytes), the
+//!   public input changed; and the statement (`pcs_statement`) is not that of the claims with one left out or a byte
+//!   flipped.
 //!
-//! A π1-rec4 vector (`keccak*_rec4`, `FsShape::Rec4`: no EVM contract of its own, its wide draws are no `KECCAK256`;
-//! π2's circuit runs its verifier) is replayed by the Rust verifier instead: it gives exactly the recorded claims, and
-//! the stream's mutations change them or are rejected. A vector holds no opening proofs (nor does π1's contract check
-//! any: its statement hashes the claims, the block proves them), so the claims' three WHIR openings are verified where
-//! the vector is written: `tests/prove_real.rs` (`prover::prove::verify`: the reduction and each opening's WHIR proof
-//! against its claim, the claims the openings' own), on the real trace; π2's by `leanvm_rec`'s `tests/pi2_real.rs`.
+//! π1 has no EVM contract of its own (its wide draws are no `KECCAK256`): π2's circuit runs its verifier
+//! (`crates/leanvm/rec`, whose `tests/pi2_real.rs` runs π2's contract on these proofs). A vector holds no opening
+//! proofs, so the claims' openings are verified where the vector is written: `tests/prove_real.rs`
+//! (`prover::prove::verify`: the reduction and each opening against its claim), on the real trace.
 //!
-//! `cargo test --release -p leanvm_univariate --test evm_vectors -- --nocapture`; with `UPDATE_VECTOR_GAS=1` it
-//! rewrites the vectors' `gas_straight` line to what it measures, and nothing else.
+//! `cargo test --release -p leanvm_univariate --test evm_vectors -- --nocapture`
 
 mod vectors;
 
-use leanvm_statement::evm::machine::call;
-use leanvm_univariate::contract::{compile_verifier, expected_claims, record_verifier_with, rust_verifier_with};
+use leanvm_univariate::contract::{expected_claims, record_verifier_with, rust_verifier_with};
 use vectors::{PROGRAM_IV, Vector, read, setup_roots, variant_of};
 
 fn statement(claims: &[Vec<u8>]) -> [u8; 40] {
     evm_link::wire::pcs_statement(claims)
 }
 
-/// Replay `v`: the gas it measures.
-fn replay(v: Vector) -> u64 {
+/// Replay `v`.
+fn replay(v: Vector) {
     let variant = variant_of(&v.config);
-    // The contract binds the proof's setup commitment `F` (the third claim's: its program's and shape's own).
+    // The verifier binds the proof's setup commitment `F` (the third claim's: its program's and shape's own).
     let roots = setup_roots(&v);
     let recorded = record_verifier_with(&v.shape, variant, &roots);
     assert_eq!(
         vectors::PI1_STREAM_AT + recorded.stream_len,
         v.calldata.len(),
-        "{}: the calldata is the shape's",
+        "{}: the input is the shape's",
         v.config
     );
-    if variant.fs.wide() {
-        // π1-rec4: the Rust verifier, its checks held to account, gives the recorded claims; a flipped stream byte or
-        // public input byte fails a check or changes a claim.
-        let claims_of = |data: &[u8]| -> Option<Vec<Vec<u8>>> {
-            let public: [u8; 32] = data[4..36].try_into().unwrap();
-            let stream = &data[vectors::PI1_STREAM_AT..];
-            let (reduced, zero, nonzero) =
-                rust_verifier_with(&v.shape, &PROGRAM_IV, &roots, &public, stream, variant).ok()?;
-            let holds =
-                zero.iter().all(|x| *x == Default::default()) && nonzero.iter().all(|x| *x != Default::default());
-            holds.then(|| {
-                expected_claims(&recorded, &reduced, stream)
-                    .iter()
-                    .map(|c| c.encode())
-                    .collect()
-            })
-        };
-        assert_eq!(
-            claims_of(&v.calldata),
-            Some(v.claims.clone()),
-            "{}: the Rust verifier's claims",
-            v.config
-        );
-        let len = recorded.stream_len;
-        let ats = [3, 24 + 5, 24 + 32 + 3, len / 3, len / 2, len - 200, len - 80, len - 1]
-            .map(|at| vectors::PI1_STREAM_AT + at);
-        for at in ats.into_iter().chain([4 + 7]) {
-            let mut data = v.calldata.clone();
-            data[at] ^= 1;
-            assert_ne!(
-                claims_of(&data),
-                Some(v.claims.clone()),
-                "{}: calldata byte {at} flipped",
-                v.config
-            );
-        }
-        println!(
-            "{}: the Rust verifier gives its {} claims; 9 mutations change them",
-            v.config,
-            v.claims.len()
-        );
-        assert_eq!(v.gas_straight, 0, "{}: no contract, no gas", v.config);
-        return 0;
-    }
-    let straight = compile_verifier(&recorded, &PROGRAM_IV, false);
-    // The contract's calldata: the vector's after its selector.
-    let unselected = |data: &[u8]| {
-        assert_eq!(data[..4], vectors::SELECTOR);
-        data[4..].to_vec()
+    assert!(v.accepts, "{}: a vector is an accepted proof", v.config);
+    assert_eq!(v.gas_straight, 0, "{}: no contract, no gas", v.config);
+    // The Rust verifier, its checks held to account, gives the recorded claims; a flipped stream byte or public input
+    // byte fails a check or changes a claim.
+    let claims_of = |data: &[u8]| -> Option<Vec<Vec<u8>>> {
+        let public: [u8; 32] = data[4..36].try_into().unwrap();
+        let stream = &data[vectors::PI1_STREAM_AT..];
+        let (reduced, zero, nonzero) =
+            rust_verifier_with(&v.shape, &PROGRAM_IV, &roots, &public, stream, variant).ok()?;
+        let holds = zero.iter().all(|x| *x == Default::default()) && nonzero.iter().all(|x| *x != Default::default());
+        holds.then(|| {
+            expected_claims(&recorded, &reduced, stream)
+                .iter()
+                .map(|c| c.encode())
+                .collect()
+        })
     };
-    let run_straight = |data: &[u8]| call(&straight.code, &[], &unselected(data));
-
-    let update = std::env::var_os("UPDATE_VECTOR_GAS").is_some();
-    let outcome = run_straight(&v.calldata);
-    let honest = statement(&v.claims);
     assert_eq!(
-        outcome.output.as_deref() == Some(&honest[..]),
-        v.accepts,
-        "{}: the verdict, the claims' statement",
+        claims_of(&v.calldata),
+        Some(v.claims.clone()),
+        "{}: the Rust verifier's claims",
         v.config
     );
-    if !update {
-        assert_eq!(outcome.execution, v.gas_straight, "{}: the gas of execution", v.config);
-    }
-    println!(
-        "{}: accepts, {} gas of execution, {} claims",
-        v.config,
-        outcome.execution,
-        v.claims.len()
-    );
+
     // The claims' commitments: `C1`'s and `C2`'s roots are the stream's 40 bytes as they are, their out-of-domain
     // answers the stream's 24 bytes after them (the prover's commitments); the setup's is `F`'s.
     assert_eq!(v.claims.len(), 3, "{}: one claim per commitment", v.config);
@@ -136,34 +86,33 @@ fn replay(v: Vector) -> u64 {
         }
     }
 
-    // Mutations, each of which it must revert on.
+    // Mutations, each of which must fail a check or change the claims.
     let stream_len = recorded.stream_len;
-    let mut mutants: Vec<(String, Vec<u8>)> = Vec::new();
     let flip = |at: usize| {
         let mut data = v.calldata.clone();
         data[at] ^= 1;
         data
     };
-    for (what, at) in [
+    let mutants = [
         ("a row count", vectors::PI1_STREAM_AT + 3),
         ("C1's root", vectors::PI1_STREAM_AT + 24 + 5),
         ("C1's out-of-domain answer", vectors::PI1_STREAM_AT + 24 + 32 + 3),
         ("a scalar a third in", vectors::PI1_STREAM_AT + stream_len / 3),
         ("a scalar half way", vectors::PI1_STREAM_AT + stream_len / 2),
         ("a batching round", vectors::PI1_STREAM_AT + stream_len - 200),
+        ("a value of the batch's end", vectors::PI1_STREAM_AT + stream_len - 80),
         ("the last byte", vectors::PI1_STREAM_AT + stream_len - 1),
         ("the public input", 4 + 7),
-    ] {
-        mutants.push((format!("{what} flipped"), flip(at)));
-    }
-    for (what, data) in &mutants {
+    ];
+    for (what, at) in mutants {
         assert_ne!(
-            run_straight(data).output.as_deref(),
-            Some(&honest[..]),
-            "{}: {what}",
+            claims_of(&flip(at)),
+            Some(v.claims.clone()),
+            "{}: {what} flipped",
             v.config
         );
     }
+    let honest = statement(&v.claims);
     for k in 0..v.claims.len() {
         let mut claims = v.claims.clone();
         claims.remove(k);
@@ -173,8 +122,12 @@ fn replay(v: Vector) -> u64 {
         claims[k][last] ^= 1;
         assert_ne!(statement(&claims), honest, "{}: claim {k}'s value flipped", v.config);
     }
-    println!("{}: {} mutations give no honest statement", v.config, mutants.len());
-    outcome.execution
+    println!(
+        "{}: the Rust verifier gives its {} claims; {} mutations change them",
+        v.config,
+        v.claims.len(),
+        mutants.len()
+    );
 }
 
 /// Every vector file, replayed.
@@ -189,20 +142,8 @@ fn vectors_replay() {
     files.sort();
     assert!(!files.is_empty(), "the vectors are committed");
     for path in files {
-        let text = std::fs::read_to_string(&path).expect("a vector");
-        let v = read(&text);
-        println!("{}: {} calldata bytes", path.display(), v.calldata.len());
-        let straight = vectors::deep(move || replay(v));
-        if std::env::var_os("UPDATE_VECTOR_GAS").is_some() {
-            // The gas line only: the proof, its claims and its roots are the prover's.
-            let text: String = text
-                .lines()
-                .map(|line| match line.split_once(' ') {
-                    Some(("gas_straight", _)) => format!("gas_straight {straight}\n"),
-                    _ => format!("{line}\n"),
-                })
-                .collect();
-            std::fs::write(&path, text).expect("the vector rewritten");
-        }
+        let v = read(&std::fs::read_to_string(&path).expect("a vector"));
+        println!("{}: {} bytes of input", path.display(), v.calldata.len());
+        vectors::deep(move || replay(v));
     }
 }

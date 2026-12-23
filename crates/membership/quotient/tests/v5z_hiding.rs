@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The rank conditions of the revealed values' uniformity (`docs/membership/V5Z_HIDING.md`, in v5c's layout:
-//! `docs/night/mgas.md`), checked exactly at a random `s`: the values v5c reveals, `X = ũ(s)`, `C = ṽ(s + 1)`,
+//! The rank conditions of the revealed values' uniformity (`docs/membership.md`, in v5c's layout:
+//! `docs/membership.md`), checked exactly at a random `s`: the values v5c reveals, `X = ũ(s)`, `C = ṽ(s + 1)`,
 //! `S = ũ(s + 1) + ṽ(s)` (`V + Y`), computed black-box from the cells (the two columns over `T'`, row `r`'s `X, Y, C,
 //! V` at `ũ[2r], ṽ[2r], ṽ[2r + 1], ũ[2r + 1]`, their novel-basis coefficients by `ntt::coefficients`, evaluated at `s`
 //! and `s + 1`), as functions of the padding rows' words. A padding row `r` (from `used_rows` on) holds `X = x_r`,

@@ -1,0 +1,295 @@
+<!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
+
+# Membership: a zero-knowledge Keccak-256 Merkle membership proof (v5d)
+
+A prover knows a leaf `x` and a depth-32 Keccak-256 Merkle path to a public `root`, and proves it in zero knowledge.
+The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (v5c's PIOP,
+deployed as v5d: transcript `membership-v5d`) and returns `pcs_statement` of three PCS claims. The openings are
+leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and from random padding rows.
+Figures: `AGENTS.md`, "Numbers" (386 B, 29,704 gas). Code: `crates/membership/quotient` (module `v5z`, the domain
+`half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
+
+Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 2^192`. `n = 2^24` cells, `n' = n/2`.
+
+## 1. Statement and circuit
+
+- **Statement** (`quotient::statement`): `y = H(x ‖ 0x11…)`, and a 32-step path from the leaf `H(x ‖ 0x22…)` to
+  `root`, `H` Keccak-256: 34 Keccak-256 in all. The statement stays Keccak-256 (so a contract can maintain the tree;
+  collisions at `2^128` matter only where an attacker inserts leaves, a forgery against existing leaves needs a second
+  preimage). `msg = y ‖ root` (64 B).
+- **Rows** (`circuit::membership`): four cells `X, Y, C, V` and one gate **`V = Y + C + X·C`**; on bits
+  `Y ⊕ (C ∧ ¬X)`: Keccak's χ with `(X, Y, C) = (a[x+1], a[x], a[x+2])`, an XOR with `(0, a, b)`, a NOT with
+  `(0, 1, a)`. A free input bit is a row whose three inputs are wired to its own output (`v = v + v + v²`, so
+  `v² = v`); every other row reads constants or earlier rows, so every cell is a bit. 3,878,615 rows of `2^22`.
+- **Public values** as eight pinned `K`-words (`Statement::words`), each packed from its 64 bits by 63 Horner rows
+  `(X, Y, C) = (3, b, acc)`, `V = b + 2·acc`.
+- **Anchors**: the first 11 rows, `(0, 0, c)` for the eight words and the constants `0, 1, 3`; the pin fixes the
+  anchor's `V` cell (`pinned_cell(k) = 4k + 3`) and its gate gives `C_k = V_k`, `C_k` on the value's cycle.
+- **Padding rows**: the 315,689 rows past the circuit (at the end of the rows' set) are random: `X, C, Y` uniform in
+  `K`, `V = Y + C + X C`, every cell a fixed point of the wiring (`half::padded_sigma`). They make the revealed
+  values uniform (§6.5).
+
+## 2. The half domain
+
+`S(x) = x² + x` maps the cells' subspace `span(β_0 … β_23)` (Cantor basis, `β_0 = 1`) two to one onto
+`T' = span(β_0 … β_22)` (`n'` points); the rows are `R' = span(β_1 … β_22)`, `γ = β_23`. The witness is two columns
+over `T'` of degree `< n'`, placed so the copy slot holds the gate's two factors (`half::cell_at`, `half::column`):
+
+  `X = ũ(y)`, `Y = ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)`,  `y = point(2r) ∈ R'`.
+
+A `ũ`-position is labelled `y`, a `ṽ`-position `y + γ`; `σ_u(y)`, `σ_v(y)` are the labels of the successors on the
+wiring's cycles of the cell at `y` and of the `ṽ`-cell at `y + 1` (the index). `S_u = y + σ_u`,
+`S_v = y + 1 + γ + σ_v`, `D_u = (α + y)(α + σ_u)`, `D_v = (α + y + 1 + γ)(α + σ_v)`. `Z'`, `Z_{R'}` vanish on `T'`,
+`R'`; `Z_{R'+1}(y) = Z_{R'}(y + 1)` (zero on `R' + 1`, the nonzero constant `Z_{R'}(1)` on `R'`); `Z_{P'}` vanishes on
+the pins' points (`ũ`-positions on `R' + 1`), `v` the public values' interpolant there.
+
+## 3. Commitments, identity, claims
+
+**Tables** (each a PCS claim's commitment, [`pcs.md`](pcs.md)):
+
+- `W` (`2^26` words): `(ũ, ṽ)`'s coefficients (`2^24`) in the masked layout (§6.2), data at `h = 1, a = 0`.
+- the index (`2^24`): `(σ_u, σ_v)`'s coefficients, public; its root and answer are two constants of the contract's
+  code (one contract a circuit). `Index::new` asserts the pole condition (§5) and that the `b` correction's
+  denominator is a nonzero quadratic in `α` (completeness).
+- `T` (`2^28`): `q = A_0 + ζ A_1` and `P = y h = B_0 + ζ B_1`, `ζ = Z' y`, in the kernel layout with partner lanes
+  (§6.3). Bits 0–19 the coefficient's 0–19, 20 limb bit 0 (weight `Y²`), 21 limb bit 1 (weight `Y`), 22 `a` (lane
+  bit 0, folded first), 23–25 the coefficient's 20–22, 26 the digit, 27 the kind; data at `a = 0` in the limb slots
+  `(0,0), (1,0), (0,1)` (`c_0, c_2, c_1` of `c_0 + c_1 Y + c_2 Y²`).
+
+**The identity** (gate and pins merged by the fixed `Y³`):
+
+  `Z' q = h D_u D_v + ũ S_u D_v + ṽ⁺ S_v D_u + Y³ [ (Z'/Z_{P'}) (ũ + v) D_v + Z_{R'+1} G ]`,  `Σ_{T'} h = 0`,
+
+`ṽ⁺(y) = ṽ(y + 1)`, `G(y) = ṽ(y) + ũ(y + 1) + ṽ(y + 1) + ũ(y) ṽ(y + 1)` (the gate error). Degrees: right side
+`< 3n'`, `q < 2n'` (two digits), `h ≤ n' − 2`. The honest `q`'s coefficient `n'` is cancelled by the `b` correction:
+`b D_u D_v` added to `q`'s values, `b ∈ E` solving `b((D_u D_v)_{n'} + c_u c_v) = q_{n'} + q_{2n'}`, `B_1 = b`
+(the index keeps the denominator's three scalars; completeness error `≤ 2/|E|`).
+
+**Transcript** (`quotient::transcript`, Keccak-256, 32-byte state): the label
+`"membership-v5d" ‖ index root (40) ‖ index answer (24) ‖ resolved claim (98)`; then `W` (root, answer) → `α` →
+`T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`. A 40-byte root rides as two scalars (its first 16
+bytes as a 128-bit number, then 24); a first root scalar above 128 bits is rejected (`NotARoot`). Revealed at `s`:
+`X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` (the gate reads `Y`, `V` only through `S`), `next_u = σ_u(s)`,
+`next_v = σ_v(s)`.
+
+**Claims** (one PCS claim each, one opening each):
+
+- **witness**, on `W` at the conic point `(c_0, p_1 … p_22, c_23)` (`p` the coordinates of `s`, embedded at
+  `h = 1, a = 0`), `c_23 = t`, `c_0 = (t + s)/(1 + t + s)`: it reads
+  `N' [(1 + t²) X + t² C + (t + t²) S] / (1 + t + s)`. The claim is a function of `X, C, S` alone iff
+  `c_23 = s + c_0/(1 + c_0)`; on that conic, with `t` drawn after the revealed values, the coefficients
+  `(1,0,1), (0,0,1), (0,1,1)` in the basis `(1, t, t²)` are independent, so a wrong triple makes a nonzero quadratic
+  in `t`: binding error `≤ 2/|E|`.
+- **wiring**, on the index at `s` with coordinate 23 `= r`: `(1 + r) next_u + r next_v`.
+- **copy**, on `T` at `s`'s coefficient coordinates, the limbs' fixed coordinates, `a = 0`, digit coordinate
+  `ζ(s)/(1 + ζ(s))`, kind coordinate `k_s` with `k_s/(1 + k_s) = (D_u D_v)(s)/(s Z'(s))`: it reads
+  `Z'(s) q(s) + ((D_u D_v)(s)/s) P(s)` up to a public scale, and the verifier sets its value to
+  `rest(s) = X S_u D_v + C S_v D_u + Y³[(Z'/Z_{P'})(X + v) D_v + Z_{R'}(s + 1) G(s)]`, `G(s) = S + C + X C`.
+
+The verifier (`v5z::verifier::reduce`, generic in its scalar: the same code records the contract) makes one batched
+inversion and rejects degenerate coins: `s = 0`, `Z'(s) = 0`, `1 + ζ(s) = 0`, a kind ratio of 1, the witness and
+wiring claims' denominators `1 + Ŵ_k(s)`, the pins' `s + p_k`, `1 + t + s = 0`. It does not reject `s ∈ K`
+(soundness does not need it; zero knowledge counts it).
+
+## 4. Soundness
+
+Fix `W`, `α`, `T`; extract (one table a commitment, by the out-of-domain answers, [`pcs.md`](pcs.md) §3) `ũ*, ṽ*`
+(`W`'s data positions), `q*`, `P*` (`T`'s limb slots at `a = 0` read through the claim's fixed limb weights, limb
+`(1,1)` included; `a = 1` is never read), and the index.
+
+1. **The witness claim** binds `X, C, S` to `ũ*, ṽ*` (`2/|E|`); the wiring claim binds `next_u, next_v` (`1/|E|`).
+2. **The copy claim**: with `I = y Z' q* + (D_u D_v) P* + y · rest` (characteristic 2) the claim holds iff
+   `I(s) = 0`; `deg I ≤ 4n'`: `≤ 4n'/|E| ≈ 2^-167`.
+3. **The sum, by the layout**: `I ≡ 0` at `y = 0` gives `(D_u D_v)(0) B_0*(0) = 0`, so `B_0*(0) = 0` unless `α` is a
+   label of `0` (`4/|E|`); `h* := P*/y` has `Σ_{T'} h* = 0`, and the identity holds as polynomials.
+4. **The copy round.** On `T'` the identity fixes `h*`, and `Σ_{T'} h* = A(α) + Y³ B(α)`,
+   `A = Σ_c (w(c) + w(σ⁻¹c))/(α + ℓ(c))` (the copies; residues in `K`),
+   `B = Σ_r ε_r / (D(X_r) D(C_r)) + Σ_k π_k / D(V_k)` (the gate errors `ε_r = Z_{R'}(1) G(y_r)` on all rows, the pin
+   errors `π_k`; `D(c) = (α + ℓ(c))(α + ℓ(σc))`). `1, Y³` are `K(α)`-independent, so `A + Y³ B ≡ 0` iff `A ≡ 0`
+   (every copy) and `B ≡ 0`; otherwise it vanishes for fewer than `n + d` values of `α` (`d` double-pole labels),
+   `≤ (2n + d)/|E| ≈ 2^-167` with `α` a label. `B ≡ 0` forces every gate and pin under the pole condition (§5).
+
+The masks do not enter soundness: the claims read data positions only. The openings are at `2^-160` a verifier
+message; the PIOP is the limit: **about 126 bits as `Q/ε`**, the transcript at 128 bits. The statement's `h40` at 160
+bits ([`frame.md`](frame.md) §4).
+
+## 5. The pole condition (P5z)
+
+**Owned edges** (`half::owner`, `half::edges`): the edge of a cell `c` is `c → σc`; row `r`'s term owns the edges of
+its `X` and `C` cells (the slot's two factors); pin `k`'s term owns its `V` cell's edge; no other edge is owned. A term
+has a pole at `ℓ(x)` of multiplicity `μ_t(x) = [t owns in(x)] + [t owns out(x)] ∈ {0, 1, 2}`; partial fractions in
+`K(α)` are unique, so `B ≡ 0` iff at every cell `x`, with `s`, `t` the owners of `in(x)`, `out(x)`:
+(R1) `ε_s ρ_{s,x} + ε_t ρ_{t,x} = 0` if both are owned by different terms; (R1′) `ε_t ρ_{t,x} = 0` if only one is
+owned; (R2) `ε_t ρ_{t,x} = 0` at order 2 if `s = t` (a double pole); `ρ_{t,x} ≠ 0` the reduced denominator at
+`ℓ(x)`.
+
+**Peeling**: start with `Z = ∅`; while at some cell exactly one term outside `Z` owns `in(x)` or `out(x)`, add it.
+**(P5z)**: the peeling ends with every term in `Z`. **Theorem**: under (P5z), `B ≡ 0` forces every `ε_r` and `π_k` to
+zero (by induction along the peeling, each added term's equation reduces to `ε_t ρ_{t,x} = 0`). Equivalently (by
+cycles, `half::seeded`): every component of the graph of cycles and terms that holds a term has a cycle with an
+unowned edge or a cell whose two edges have one owner. The smallest failure: two rows with `X_r ↔ X_s`, `C_r ↔ C_s`
+have one denominator and `ε_r = ε_s` cancels for every `α` (`Index::new` refuses it).
+
+**On the membership circuit** it holds by structure (a row's output cycle holds its unowned `V` cell; the zero, one
+and three cycles and the anchors' chains seed the constants; padding rows are fixed points, double poles): `half::peel`
+resolves all 4,194,315 terms (rows and pins), `d = 631,389`, `half::seeded` agrees, and `Index::new` asserts it
+(`v5z::circuit::pole_condition_holds`).
+
+## 6. Zero knowledge over plain WHIR
+
+### 6.1 What a plain opening reveals
+
+A table `f ∈ K^{2^n}` (`d = n − 6` in-lane bits; lane `s` the polynomial `L_s` in the NTT's novel basis) opened at a
+claim point `P` with out-of-domain points `z_k` (one in leanPCS) and weight `Σ_c γ_c eq(c, ·)`:
+(V1) the answers `f(z_k)` and the value; (V2) level 0's six round polynomials on the lane bits, each a sum of
+`eq(c^lane, ·) φ_c` with `φ_c(u) = f(c^in, u)`; (V3) level 0's rows at the query positions `Q` (`|Q|` = 287–289),
+row `π` = `(L_s(y_π))_s`; (V4) everything else, a function of `f_1 = Σ_s eq(α, s) L_s` (the lanes folded) and the
+coins; (V5) level 0's Merkle data. (V1)–(V3) and `f_1` are `K`-linear in `f` for fixed coins; unmasked each leaks.
+
+**Lemma 2 (coupling).** If for every data difference `δ` with `δ(P) = 0` there is a mask difference `ρ` with
+`V(embed(δ) + ρ) = 0`, then `R ↦ R + ρ` (a bijection of uniform masks) makes the views of two data with the same
+claim value identical. So each theorem below is a construction of `ρ`, outside a set `Bad` of coins.
+
+### 6.2 `W`: the masked layout (Theorem 1)
+
+Two more variables: `h` (the top in-lane bit; data at `h = 1`, the half `h = 0` random) and `a` (lane bit 0, **the
+first variable WHIR folds**; data at `a = 0`, lanes `a = 1` random). A claim `D(p) = v` becomes `f(P) = v` at
+`P = (p_{<d−1}, 1, 0, p_{≥d−1})`.
+
+**Theorem 1** (one opening a commitment, the claim point and data fixed independently of the mask): except for coins
+in `Bad`, the views for `D, D'` with `D(p) = D'(p)` are identical; with (V5) in the random-permutation model the
+openings are within `ε_Bad + ε_ROM`.
+
+**Lemma 3** (the construction), in three stages. With `c_u = eq(α, u)`:
+- **Stage 1** (`f_1`'s data half and (P), the claim's round polynomials): `Σ_u c_u B_u = 0` is solved coefficientwise
+  in three `a = 1` lanes whose weights are a `K`-basis of `E` (N1); the free moves `ν ⊗ H` (`ν` in the 29-dimensional
+  `K`-relations of `eq(α_B, ·)`, `H(P^{x'})` onto `E`: N2) span the annihilator of `{eq(φ^t(α_B), ·)}_{t<3}` (Lemma
+  4c), which sets the five values (P) asks when `eq(R'_0 … R'_4, ·)` are independent modulo those (N3). `a` folded
+  first is what makes (P)'s last line end at `α_B`, where stage 1 already holds.
+- **Stage 2** (the rows and `f_1`'s random half): each lane's `h = 0` half interpolates the rows' prescribed values at
+  the `|Q|` points (degree `< |Q|`), three basis lanes solve `Σ c_u A_u = 0`.
+- **Stage 3** (the out-of-domain answers (Z)): moves `ν ⊗ G`, `G` vanishing on `Q` and of degree `< 2^r`
+  (`2^r ≥ |Q| + 2`) in the low bits times a high-bit factor (N4), span the annihilator of `{eq(φ^t(α), ·)}`, which
+  sets the six points' values when they are independent modulo it (N5).
+
+**Lemma 4** (tools): (a) a `K`-linear map `x ↦ (Σ x_n e_k(n))_k` is onto `E^m` if the `3m` Frobenius conjugates
+`φ^t(e_k)` are `E`-independent; (b) **separation**: `eq(p_1, ·) … eq(p_M, ·)` are independent if each `p_i` has a
+multilinear product of factors `(t_b − κ_b)` nonzero at `p_i` and zero at the others; (c) the `K`-relations `N` of a
+spanning family `w` have `N ⊗ E` = the annihilator of `φ^t(w)`, `t < 3`.
+
+**The bad set**: every condition is "a coordinate of `α` or `z` not in `K`" (`2^-128` each) or "`x ≠ φ^t(y)`"
+(`3 · 2^-192`), plus (N4)'s `m r/|E|`: `ε_Bad` below about `2^-122`, given (N2) at the claim point (true for the
+membership points unless a rational function of `s`, `t` lands in `K`). **What does not work**: `a` folded last
+(rounds 1–5 reveal five partial evaluations of the data); the limb kernel instead of `a` (one `E`-value leaks); no
+`h` (rows show data lanes); no `a` (`f_1`'s data half has no free part).
+
+### 6.3 `T`: the kernel layout with partner lanes (Theorem 5)
+
+A table whose claims read some bits with **fixed weights** has free room: `T`'s two limb bits (read with `Y²`, `Y`)
+and `a`. Per lane group `g` and in-lane position the eight slots `(f, a)` get a mask in
+`N = {k : Σ w(f, a) k(f, a) = 0}` (dimension 5: a multiple `μ κ` of the one `K`-relation `κ` of the limb weights on
+the `a = 0` slots, the four `a = 1` slots free). Every claim with these constants reads the data alone. Constants'
+conditions: (C1) the limb weights span `E` (one relation `κ`); (C2) `⟨X(y), κ⟩ ≠ 0` at every value of the limb
+polynomials on the encoding domain (the order `(Y², Y)` meets it, `(Y, Y²)` fails: `mask::tests::limb_basis_search`,
+`the_layout_constants_meet_k3a`).
+
+**Theorem 5**: as Theorem 1 for this layout. **Lemma 6**: stage 1 solves `f_1` modulo `E κ` and (P) with `N'`-masks
+in three groups (a `3 × 3` determinant over `E` nonzero, `≤ 3/|E|`); `N_κ` is invisible to the claim's whole sumcheck
+(it reads `⟨e_P, κ⟩ = 0`) and plays `h`'s role; stage 2 interpolates every row by `N_κ` masks (degree `< 2^r`) and
+fixes `f_1`'s `κ`-part; stage 3 is Lemma 3's with the factor `⟨e_z, κ⟩` (nonzero but on a curve, `2/|E|`). `T` at
+`2^27` is not possible by masks: the data's density is at most `3/8` (the claim reads one `E`-value of `2^F` slots of
+`F` fixed bits, and a Boolean partner bit halves it again).
+
+### 6.4 The pruned masks (Theorems 1′, 5′)
+
+The deployed prover draws its masks from a smaller space `M'` (`quotient::v5z::layout`, `pcs_claim::mask`): only the
+lanes the constructions use carry masks. Lane `a + 2g`; partner groups `G = D ∪ S`, `D = {0, 1, 2, 3}` dense,
+`S = {4, 8, 16, 17, 18, 19}` in short runs of `R = 2^{r+3} = 4096` positions (`r = 9`: `2^r ≥ |Q| + 2` at
+`|Q| = 289`; one out-of-domain answer; two would need `2^{r+5}`).
+
+- `W` (`layout::masked_witness`): data lanes' `h = 0` halves uniform at `x < R`; partner lanes of `D` uniform (`h = 0`
+  at `x < R`); of `S`, `h = 0` at `x < R` and `h = 1` at `x < 64`; the 22 other partner lanes zero: 42 of 64 lanes
+  nonzero.
+- `T` (`layout::kernel_masks`): dense in the groups `D`; at `x'' < R` at `a = 0` of the groups `4 ..= 24` (the data's
+  and `B_1`'s) and at `a = 1` of `S`; nothing at `a = 0` of the groups `25 .. 31` (no data; masked if
+  `layout::MASK_EMPTY_GROUPS`, off as deployed) nor at `a = 1` of the 22 groups outside `G`: 35 lanes nonzero.
+
+**Lemmas 3′, 6′** are Lemmas 3 and 6's stages on these lanes: (N1′) `{c'_g}_{g ∈ D}` spans `E` (the 2-cube on lane
+bits 1, 2: fails only if `α_1` or `α_2 ∈ K`); stage 2 uses each nonzero lane's own short run; zero lanes have zero rows
+in both worlds. **(N3′) and (N5′) by triangular separation** (Lemma 4b on a subset): for (N3′), in the order
+`φ(α_B), φ²(α_B), α_B, R'_4, …, R'_0`, the products `(t_5 − P_5)(t_1 − α_1)(t_2 − φ²α_2)`, `(t_5 − P_5)(t_1 − α_1)`,
+`(t_5 − P_5)`, `(t_4 − P_4)`, `(t_3 − P_3)`, `(t_2 − P_2)`, `(t_1 − P_1)`, `1` are supported in the groups
+`{0,1,2,3,16,17,18,19}`, `{0,1,16,17}`, `{0,16}`, `{0,8}`, `{0,4}`, `{0,2}`, `{0,1}`, `{0}`, each nonzero at its point
+and zero at the later ones: their union is exactly `G` (which is how `S` was chosen). (N5′) likewise on the lane bits
+(supports in the nonzero lanes). The conditions are a subset of the full layouts' (`α_0, α_1, α_2 ∉ K`, (N2), (N4))
+plus a few dozen distinctness conditions (`2^-190`-type): the same `ε_Bad`. Five partner groups, or the 3-cube of
+eight, fail (`five_partner_groups_are_too_few`, `a_three_cube_of_partner_groups_does_not_separate`).
+
+### 6.5 The Merkle hybrid (V5)
+
+Keccak-f[1600] is a random permutation. Replace every unopened leaf's sponge chain by uniform strings and program the
+opened ones; the real and hybrid openings differ only if the distinguisher queries the permutation on an unopened
+row's absorbed block, so that block must be uniform given the view (Lemma 3 or 6 with one more query `π` prescribing a
+shift `τ` there, `δ = 0`). `W`'s first block (17 words, lanes 47..63) holds 8 masked lanes: `2^192 · 2^-512` a call.
+`T`'s first block holds one masked lane only, so `T`'s hybrid starts at a leaf's **second** absorption: every chain's
+first call stays real, and `s_1 ⊕ B_2` is unpredictable because `B_2` (lanes 30..46, 13 masked lanes) is uniform given
+the view and `B_1`: `2^-640` a call. (`MASK_EMPTY_GROUPS` on restores 8 masked lanes in `T`'s first block, at about
++42 ms on AVX2.)
+
+### 6.6 The revealed values
+
+`(X, C, S)` is uniform on `E³` given the statement, by the padding rows, in one stage. A padding row `r` holds
+`ũ[2r] = X_r`, `ṽ[2r] = Y_r`, `ṽ[2r+1] = C_r`, `ũ[2r+1] = V_r = Y_r + C_r(1 + X_r)`; with `a, b = L_{2r}(s),
+L_{2r+1}(s)` (`L_j(s + 1) = L_{j⊕1}(s)`), a `C` word moves `(X, C, S)` by `((1 + X_r) b, a, (1 + X_r) a + b)`, affine
+given the `X` and `Y` words. Over the 315,689 rows' `C` words the map is onto `E³` (rank 9 over `K`) for `s ∉ K`, but
+for `X` words in a set of probability about `|K|^{9 − rows}`: by the two lemmas of the hiding argument (Lemma A: a
+`K`-linear map `e ↦ Σ e_i g(i)/(σ + τ_i)` is onto iff the third divided differences of `τ^k g` span; Lemma B: that
+fails iff a nonzero quadratic relation `Σ ℓ_j(τ_i) g_j(i) = r(τ_i)` holds at every row, which fixes the `X` words).
+`ε_rev ≤ 2^-128` (`s ∈ K`) plus that term. `next_u, next_v` are public functions of `s`; the claims' values are
+functions of the revealed values and the coins. Checked at full size (`tests/v5z_hiding.rs`: rank 9 and the closed
+forms against the prover; `v5z::tests::revealed_values_are_uniform_by_the_padding_rows`).
+
+### 6.7 The proof's zero knowledge
+
+The simulator, in transcript order: `W`'s root (uniform, by the hybrid) and answer (uniform over the mask: stage 3
+with `δ = 0` sets it to anything, and the coupling keeps it); `α`; `T`'s likewise; `s`; the revealed values (uniform);
+`t, r`; the claims; then each opening run honestly on a table with that value and that answer. The theorems are used
+**conditioned on the out-of-domain answers** (the claim point depends on them through the transcript). The witness
+claim's point lies on the conic; Theorem 1's bad coins are genericity conditions it meets as an independent point
+does (only (N2), on in-lane coordinates, concerns the point). The bound: about **`2^-86.6 + Q · 2^-119`** for `Q`
+permutation calls on leanPCS (the floor: the grinding of the opening's first challenge, `2^-124` a call, charged on
+the prover's own calls, at most `2^32.4` with leanPCS's fold grinds); `ε_W`, `ε_T` (`≈ 9 · 2^-128` an opening each),
+the Merkle hybrid and `ε_rev` far below. Argued and tested, not yet proved for v5d.
+
+- **Each masked commitment is opened exactly once.** A second opening of `W` or `T`, or a batching of its claim with
+  another, shows `2|Q|` rows and two folds: outside Theorems 1 and 5, and may leak the witness. The API enforces it:
+  `Tables` is opaque and not `Clone`, `verifier::open` takes it by value and opens `W` and `T` once each,
+  `quotient::opening::open` is crate-private, `prove_with_seed` (deterministic) is for tests and vectors only.
+- **Randomness**: masks and padding words come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and
+  the cells' digest (`prover::Randomness::derive`): deployed zero knowledge is computational; the statistical
+  statement needs true randomness.
+
+## 7. The contract
+
+`crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
+graph to straight-line code (5,082 B). **Input** (346 B, no selector): the resolved claim (`32, 64`,
+`piop ‖ bytes(12)`, `y`, `root`; 98 B), `W`'s and `T`'s roots (98..178), seven scalars (178..346: `W`'s and `T`'s
+answers, `X, C, S, next_u, next_v`). It reverts on another length, on value, on lengths other than `32, 64`, on a
+nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s, the index's and `T`'s claims.
+
+## 8. Tests
+
+- `quotient` (`cargo test --release -p quotient`): `claims_hold_for_a_witness` (true claims, verified openings,
+  swapped openings and each changed revealed value fail), `absorbed_errors_fail_the_copy_claim` (cheating provers
+  absorbing gate, pin, copy or padding errors into `h` or `P`; the negative control refused by `Index::new`),
+  `the_tables_are_laid_out` (masks where §6.4 puts them, zero lanes zero), `the_openings_rows_carry_the_masks`,
+  `a_degenerate_copy_denominator_is_rejected`, `proofs_are_pinned`; `half`'s pole tests (the closed pair cancels,
+  `membership()` peels); `tests/v5z_hiding.rs`; ignored at full size: `completeness_on_membership`.
+- `pcs_claim::mask`: Lemmas 3, 6, 3′, 6′ on real leanPCS encodings (the view cancelled: `f_1`, every opened row, the
+  round polynomials, the answers and the claim zero; `ρ ∈ M'`), at `2^18`–`2^22` and, ignored, at `2^26` and `2^28`;
+  the whole opening's inventory equal at the same coins but for level 0's siblings; the unopened rows' blocks; Lemmas
+  3′, 6′ at the coins of real proofs.
+- `evm` (`v5z_tests.rs`, `adversarial.rs`): the contract = the Rust verifier on every input byte flipped (bits 0 and
+  7), the honest frame accepted with exactly its `limits.execution` and its statement proven by the three real
+  openings (`lean_pcs_verifier`); every statement, `msg`, key and transcript byte, the lengths, degenerate proofs
+  rejected; random inputs; the gas walk; bytecode pins; `gas_report` (ignored).

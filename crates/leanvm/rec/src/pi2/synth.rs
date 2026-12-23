@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! Synthetic circuits built with the interface ([`Circuit`]), and their witnesses: the PIOP's and the contract's
-//! tests on circuits other than the real one (SPEC-REC.md §2.4.5–§2.4.6, §2.6).
+//! tests on circuits other than the real one (docs/recursion.md).
 //!
 //! A [`Design`] lists row types (a role kind for each of a row's `2^r` positions) and regions (a row type on aligned
 //! blocks of rows). [`build`] places the blocks (largest first, so each is aligned), makes the pairs, and wires the
@@ -40,7 +40,7 @@ pub enum Free {
     U32,
 }
 
-/// The public elements a sink binds (SPEC-REC.md §2.4.6), each one public term.
+/// The public elements a sink binds (docs/recursion.md), each one public term.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sink {
     /// An element of `E` from three `K` limbs (a claim's coordinate or value): `v_a + Y v_b + Y² v_c`.
@@ -352,7 +352,7 @@ fn chi(a: [usize; 5], d: [usize; 5], x: usize, rc: bool) -> Formula {
     Formula::linear(lin).plus_product(Coeff::ONE, b(x + 1), b(x + 2))
 }
 
-/// The row types of D16v (SPEC-REC.md §2.4.1, §2.4.3, §2.4.4) and the sinks of §2.4.6, 16 cells a row.
+/// The row types of a synthetic circuit in rows of 16 (D16v's, an earlier layout) and its sinks, for the tests.
 fn d16v_types() -> Vec<RowType> {
     let a = [0, 1, 2, 3, 4];
     let d = [5, 6, 7, 8, 9];
@@ -439,7 +439,7 @@ fn d16v_types() -> Vec<RowType> {
     types
 }
 
-/// `E` products and sums on limbs: units of six pulls, three pushes and three forwards (SPEC-REC.md §2.4.4).
+/// `E` products and sums on limbs: units of six pulls, three pushes and three forwards (docs/recursion.md).
 fn e_units(width: usize) -> Vec<RowType> {
     let units = width / 6;
     let mut mul = vec![];
@@ -522,7 +522,7 @@ fn index(types: &[RowType], name: &str) -> usize {
 
 /// The sinks of π1's public data, the ports of the circuit compiler (`circuit::spec::Source`): the public input,
 /// π1's two roots, its claims' 51 distinct elements (46 coordinates, 5 values), its 13 zero checks: 67 public
-/// terms (SPEC-REC.md §2.4.6 counted the six row counts too; they are π1's proof, not public). Its regions, in order.
+/// terms (docs/recursion.md counted the six row counts too; they are π1's proof, not public). Its regions, in order.
 fn pi1_sinks(types: &[RowType]) -> Vec<Region> {
     let region = |name: &str, blocks: Vec<usize>| Region {
         row_type: index(types, name),

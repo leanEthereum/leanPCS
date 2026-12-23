@@ -1,7 +1,7 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
 // file crates/membership/evm/src/codegen.rs; new here: the entry by calldata's length (no selector), the compilation and
 // the assembly now `crates/evm_link`'s (`front`, `assemble`), this file the code of each node, the entry and the
-// outputs; with leanPCS, 40-byte roots; since 2026-12-19 (`docs/night/eipfaithful.md`) the PIOP contract of a leanPCS
+// outputs; with leanPCS, 40-byte roots; since 2026-12-19 (`docs/frame.md`) the PIOP contract of a leanPCS
 // proof frame: its input the frame's resolved claim and transcript, the circuit's commitment in its code, and the
 // statement `pcs_statement` of its claims returned (`evm_link::Item::Statement`). MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode: straight-line code, a value used once left on the stack and a shared one

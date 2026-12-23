@@ -1,5 +1,5 @@
 // Part of this repository. Reads what `dump_keccak/trace_dump.rs` writes from a leanVM 9d50c92a3 tree (the Keccak
-// VM, docs/leanvm/univariate/KECCAK.md): its run without the fill blocks, the tables' executed rows. MIT OR Apache-2.0;
+// VM, docs/pi1.md): its run without the fill blocks, the tables' executed rows. MIT OR Apache-2.0;
 // see AGENTS.md.
 //! An execution trace of the Keccak VM (leanVM 9d50c92a3): the tables of `layout::tables`, padded here to their
 //! heights, the memory image and its final counts, the bytecode's final counts, the stacked bytecode, and `q_flock`
@@ -165,13 +165,6 @@ impl Trace {
     /// [`super::check::on_domain`]). The witness (`z`, `A z`, `B z`, the lincheck's stripes) is `flock::keccak`'s,
     /// for `flock::prove`.
     pub fn keccak_flock(&self) -> FlockWitness {
-        self.keccak_flock_with(true)
-    }
-
-    /// [`Self::keccak_flock`], with the lincheck's stripe (`stripe`) or without it: then the prover makes it from `z`
-    /// after the zerocheck (`prover::flock`), so that the two are not held at once (0.54 GB less at π1's peak at 128
-    /// signatures, the stripe made in a pass of its own; night `rmem2`).
-    pub fn keccak_flock_with(&self, stripe: bool) -> FlockWitness {
         assert!(self.placed, "the trace, placed");
         let table = &tables()[OP_SHA3];
         let lane = |prefix: &str, l: usize| {
@@ -192,11 +185,7 @@ impl Trace {
         parallel::init();
         // `a = A z`, `b = B z` not stored: the zerocheck makes them from `z` where it reads them (1.07 GB less at 128
         // signatures; `flock::keccak::derive_ab`).
-        let (z, z_lincheck) = if stripe {
-            block::generate_witness_z_and_lincheck(&inputs, self.heights[OP_SHA3])
-        } else {
-            (block::generate_witness_z(&inputs, self.heights[OP_SHA3]), Vec::new())
-        };
+        let (z, z_lincheck) = block::generate_witness_z_and_lincheck(&inputs, self.heights[OP_SHA3]);
         FlockWitness {
             n_blocks: n,
             z,
@@ -206,7 +195,7 @@ impl Trace {
         }
     }
 
-    /// The rows at the verifier's positions (SPEC.md §13, F1b and F1): table `t`'s active rows, in order, at
+    /// The rows at the verifier's positions (docs/pi1.md): table `t`'s active rows, in order, at
     /// `domain::active_positions(rows, r)`, its padding rows at the others, in order ([`placement`]); the padding
     /// rows' counters 1, so that every row's are nonzero. leanVM puts the active rows first; the rows' order is no part
     /// of its statement (the bus is a multiset, padding rows are free). Flock's witness is built after

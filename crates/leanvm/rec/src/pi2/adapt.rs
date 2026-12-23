@@ -4,7 +4,7 @@
 //!
 //! - Every (block, role) pair whose formula is not a forward is a [`Pair`]; a `Port` pair is marked pull-less
 //!   (its positions are the holes, to which nothing pushes: the linear copy argument forces their values to zero,
-//!   `docs/night/rlcvp.md` §1; [`adapt`] checks that no formula reads a hole).
+//!   `docs/recursion.md`; [`adapt`] checks that no formula reads a hole).
 //! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as the proof frame
 //!   carries it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is
 //!   the element itself; four limbs (the statement) as `(L_0 + Y L_1) + γ (L_2 + Y L_3)`, its two 16-byte halves; five
@@ -13,7 +13,7 @@
 //!   limbs (the first is injective on `K³`, the others for all but one `γ`), as the interface's `Σ γ^l L_l` does: its
 //!   `Circuit::check` compares the limbs.
 //! - The public data: the hashes `h40("leanPCS-claim", claim)` of π1's claims hashed in the circuit (40 bytes each,
-//!   in the stream, `Read::Hash`; π2v10, `docs/night/eipfaithful.md`), π1's roots (40 bytes each, as π1's stream
+//!   in the stream, `Read::Hash`; π2v10, `docs/frame.md`), π1's roots (40 bytes each, as π1's stream
 //!   carries them and a claim encodes them), then its claims' elements (24 bytes each); the statement is the public
 //!   input, the proof frame's message, which the seed hashes with the resolved claim.
 
