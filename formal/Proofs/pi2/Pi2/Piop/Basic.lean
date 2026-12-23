@@ -25,6 +25,9 @@ open QuotientSecurity (CantorBasis)
 
 local notation "sq" => QuotientSecurity.sq
 
+/-- `S(x) = x² + x` on `K`, the map a Cantor basis is closed under (`β_k = S(β_(k+1))`). -/
+def sMap (x : K) : K := x * x + x
+
 /-- **The Cantor property of the deployed basis** (evaluated, `beta_ext`): `β_0 = 1`, `S(β_(k+1)) = β_k`. -/
 def CantorOK : Prop := beta 0 = 1 ∧ ∀ k < extBasis - 1, sMap (beta (k + 1)) = beta k
 
