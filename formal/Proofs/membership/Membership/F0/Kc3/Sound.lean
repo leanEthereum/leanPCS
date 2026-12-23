@@ -250,7 +250,7 @@ theorem word_bit (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx
 
 /-! ## The relation -/
 
-/-- The secret the input rows' bits spell, in `formal/Circuit`'s layout. -/
+/-- The secret the input rows' bits spell, in `PcsCircuit`'s layout. -/
 def secretOfW (w : ℕ → E) : PcsCircuit.Secret :=
   PcsCircuit.secretOfBits fun k => vOf w (qr.2.inputs.getD k 0)
 

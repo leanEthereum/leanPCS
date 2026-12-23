@@ -13,9 +13,8 @@ public import Membership.F0.Circ.Keccak256Spec
 # Bytes as bits, and the statement bit by bit
 
 `bitOf bytes q` is bit `q % 8` of byte `q / 8`. `pair_bits`: the bits of `H(A ‖ B)` for two 32-byte
-strings are `KeccakBits.hash` of the concatenated bits (`keccak256_bits`); `half_testBit`: bit `j` of a
-public word (sixteen bytes read big-endian) is bit `j % 8` of byte `15 - j / 8`. `secretOfBits`
-decodes the circuit's input bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
+strings are `KeccakBits.hash` of the concatenated bits (`keccak256_bits`); `foldl_bytes_testBit`: bit `j` of a
+big-endian number of bytes is bit `j % 8` of the byte `j / 8` from the end. `secretOfBits` decodes the circuit's input bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
 -/
 
 set_option maxRecDepth 10000

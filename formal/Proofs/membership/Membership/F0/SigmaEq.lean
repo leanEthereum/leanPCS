@@ -12,12 +12,11 @@ public import Membership.F0.Kc5.Padded
 /-!
 # The two padded wirings are equal (proved)
 
-v5c's padded wiring (`half::padded_sigma`) is transcribed twice: `Spec.Membership.paddedSigma` (Statement5, the Rust's
-loop: each padding cell spliced out of its cycle, then fixed) and `Kc5Circuit.paddedSigma` (the Statement's `wiring`
+v5c's padded wiring (`half::padded_sigma`) is transcribed twice: `Spec.Membership.paddedSigma` (the Rust's
+loop: each padding cell spliced out of its cycle, then fixed) and `Kc5Circuit.paddedSigma` (Spec's `wiring`
 of the rows with the padding rows free). **`paddedSigma_eq`** proves them equal for any circuit whose `σ` is the
-Statement's wiring of its rows, whose rows read slots in range, and whose used rows read only used rows; the deployed
-circuit is one, v5c's (`Spec.Membership.membership 22`, `paddedSigma_membership`, so `Spec.Membership.paddedSigmaAgree`, the evaluated check
-`PaddedSigmaAgree`, is a theorem).
+`wiring` of its rows, whose rows read slots in range, and whose used rows read only used rows; the deployed
+circuit is one (`Spec.Membership.membership 22`, `paddedSigma_membership`, `Membership.F0.paddedSigma_agree`).
 
 The proof is program reasoning on the loop, not evaluation. The wiring is the cyclic successor in each slot's list of
 cells (`Kc3Wiring.joins_inv`). The loop's invariant (`Inv`) after the cells `[m, k)` are spliced out: `σ` is the

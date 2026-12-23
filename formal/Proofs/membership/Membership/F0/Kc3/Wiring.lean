@@ -16,7 +16,7 @@ public import Membership.F0.Circ.Wiring
 
 The Statement's `wiring` (`formal/Statement/Spec.Membership/Circuit.lean`, `finishT`): every row's `V` cell joins its row's
 slot, then every row's `X`, `Y`, `C` cell the slot of what it reads (`0`, `1`, `3`, or a row), a free cell none.
-`wiring_eq_joins`: it is the fold of `PcsCircuit.join` over that list of joins (`joins`), so `formal/Circuit`'s
+`wiring_eq_joins`: it is the fold of `PcsCircuit.join` over that list of joins (`joins`), so `PcsCircuit`'s
 `JoinInv` describes it (`joins_inv`): **on the cells, σ is the cyclic successor in its slot's list of cells, and fixes
 a free cell** (`sigma_lt`, `sigma_inj`, `sigma_slot`, `sigma_free`, `slot_reach`).
 -/
@@ -103,7 +103,7 @@ theorem getElem!_eq_getD (a : Array ℕ) (i : ℕ) : a[i]! = a.getD i 0 := by
   simp only [Array.getD_eq_getD_getElem?, getElem!_def]
   cases a[i]? <;> rfl
 
-/-- The statement's state (numbers, the sentinel `4n`) and `formal/Circuit`'s (`Option`s), `n + 3` slots. -/
+/-- The statement's state (numbers, the sentinel `4n`) and `PcsCircuit`'s (`Option`s), `n + 3` slots. -/
 structure JRel (n : ℕ) (s : Array ℕ × Array ℕ × Array ℕ) (st : Joins) : Prop where
   sigma : s.2.2 = st.sigma
   fsize : s.1.size = n + 3
@@ -191,7 +191,7 @@ def readJoins (rows : Array Spec.Membership.Row) (n : ℕ) : List (ℕ × ℕ) :
 /-- The joins, in `finishT`'s order. -/
 def joins (rows : Array Spec.Membership.Row) (n : ℕ) : List (ℕ × ℕ) := outJoins n ++ readJoins rows n
 
-/-- The initial state of `formal/Circuit`'s joins on `n` rows. -/
+/-- The initial state of `PcsCircuit`'s joins on `n` rows. -/
 def joins₀ (n : ℕ) : Joins := ⟨Array.replicate (n + 3) none, Array.replicate (n + 3) none, Array.range (4 * n)⟩
 
 theorem qJoinO_rel {n : ℕ} {s : Array ℕ × Array ℕ × Array ℕ} {st : Joins} (h : JRel n s st) (o : Option ℕ)

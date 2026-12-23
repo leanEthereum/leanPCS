@@ -8,7 +8,7 @@ public import Membership.F0.Kc5.Deployed
 @[expose] public section
 
 /-!
-# (P5z) of the deployed v5c wiring, by the structure (WP-K2; `docs/membership/V5Z_POLES.md` §3–4, `docs/night/mgas.md`
+# (P5z) of the deployed v5c wiring, by the structure (`docs/membership/V5Z_POLES.md` §3–4, `docs/night/mgas.md`
 §2.1)
 
 The peeling of `Membership.F1.Wiring.Peeled` on `Kc5Deployed.wiring5` reaches every term, proved from the circuit's
