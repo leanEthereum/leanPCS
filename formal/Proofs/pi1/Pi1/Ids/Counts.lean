@@ -3,6 +3,7 @@ module
 
 public import Pi1.Ids.Proved
 public import Common.FieldLaws
+public import Pi1.Sound.Stack
 
 @[expose] public section
 
@@ -16,7 +17,7 @@ times the bits below) vanish only for counts at most `2^r`: on integers read as 
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code
+open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code UniSound Pi1.Piop
 
 theorem eK_eq_zero (w : UInt64) : eK w = 0 ↔ w = 0 := by
   constructor
@@ -102,6 +103,31 @@ theorem countsFit_of_zeros (S : Shape) (ints : List E) (hlen : ints.length = S.h
   have hz2 := hz (eBits (ints.getD j 0) (S.heights.getD j 0) 1 * eBits (ints.getD j 0) 0 (S.heights.getD j 0))
     (List.mem_flatMap.mpr ⟨_, hpair, List.mem_cons_of_mem _ List.mem_cons_self⟩)
   exact ⟨_, count_le_of_zeros _ _ (hh _ hr) h3 hz1 hz2, h3, eK_toNat _ h1 h2⟩
+
+/-- **The identity model's counts in range are `Pi1.Sound`'s**, as integers. -/
+theorem soundCountsFit (S : Shape) (ints : List E) (h6 : S.heights.length = 6) (h : CountsFit S (ints.take 6)) :
+    Pi1.Sound.CountsFit S (Pi1.Sound.countsOf ints) := by
+  obtain ⟨hl, hj⟩ := h
+  refine ⟨by simp [Pi1.Sound.countsOf] at hl ⊢; omega, fun j hj6 ↦ ?_⟩
+  have hjl : j < (ints.take 6).length := by rw [hl, h6]; exact hj6
+  obtain ⟨n, hn, hn32, he⟩ := hj j hjl
+  have : (Pi1.Sound.countsOf ints).getD j 0 = n := by
+    simp only [Pi1.Sound.countsOf, List.getD_eq_getElem?_getD, List.getElem?_map]
+    rw [List.getD_eq_getElem?_getD] at he
+    rw [List.getElem?_eq_getElem hjl] at he ⊢
+    simp only [Option.getD_some] at he
+    simp only [Option.map_some, Option.getD_some, he, eK, eNew]
+    simp
+  rw [this]
+  exact hn
+
+/-- **Round `0`'s relation**: `Pi1.Sound.RelK` of the words, at the counts as integers. -/
+def rel4 (deployment : Security.Pi1.Deployment) : St4 → Stk → Prop := relOfWords (Pi1.Sound.RelK deployment)
+
+theorem not_rel4 (deployment : Security.Pi1.Deployment) (pi : Spec.Bytes) (vals : List E)
+    (w : Pi1.Sound.Chain.Words) (h : ¬ Pi1.Sound.RelK deployment pi (Pi1.Sound.countsOf vals) w) :
+    ¬ rel4 deployment (pi, vals.take 6) (stk w) :=
+  not_relOfWords pi vals w h
 
 end Pi1.Ids
 
