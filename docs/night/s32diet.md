@@ -214,3 +214,17 @@ proof (332,272 B, `ee4b82b1`) equal to x86's. Prover + aggregation (7 openings) 
 | Pixel 3a | 36.9 + 24.9 = **61.8** | 48.6 | 89.6 |
 
 The fold costs 4–16% over 2.b on the 8 GB phones (one run on the Pixel 3a: +27%) and is 20–31% faster than 2.a.
+
+## 10. The last three values (2026-12-23)
+
+860 B is 21 values after `t` (858 B, 59,912 gas). Checked and dead, each for one reason:
+
+- **Round 0's third value.** `Θ` and `Q`'s claim value are two unknowns of one identity at `t`: one is sent.
+- **One `W` claim instead of two (`r_1 = r_2`).** Binding bit `i` of `k_1` and of `k_2` by one challenge sums `F` over
+  the diagonal only (`(0,0), (1,1)`), not over `{0,1}²`: unsound. Over the full square the rounds are the 2r of §2.
+- **`σ(t)`.** A claim on the setup needs its value; `σ` cannot share `W`'s commitment (it is the circuit's).
+- **`g_2` derived** from the last round's check: +6K execution (§7), so the standard side binds at about 65K.
+- **π1's three claim hashes (120 B).** `pcs_statement` needs each `h40("leanPCS-claim", c)`; a sponge state carried
+  instead is 200 B. Two π1 claims would need one commitment for π1's two stages, which its challenges forbid.
+- **The phones' aggregation by fewer threads** (low memory, 4 GB phones, `b.pcs`, 8 / 6 / 4 / 2 threads): A14 17.7 /
+  19.2 / 20.9 / 23.5 s, A15 17.4 / 18.0 / 20.1 / 23.4 s; 8 stays.
