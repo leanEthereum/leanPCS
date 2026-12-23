@@ -310,7 +310,11 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         peak_memory()
     );
     let start = std::time::Instant::now();
-    let setup = Setup::new(&circuit);
+    // `PI2_MEMORY=low`: the pipeline's default mode (`prover::Memory::Low`), the same proofs.
+    let setup = match std::env::var("PI2_MEMORY").as_deref() {
+        Ok("low") => Setup::with_memory(&circuit, prover::Memory::Low),
+        _ => Setup::new(&circuit),
+    };
     let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &pi1_iv, &calls);
     let iv = inst.iv;
     assert_eq!(

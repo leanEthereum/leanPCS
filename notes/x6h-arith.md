@@ -164,6 +164,12 @@ transforms are slower against its hashing (2.a's quotient pass is 0.69 s there),
 them (in transforms of `2^23` words: 36 in the quotient and the slots, against 2.a's equivalent of 28): its proof
 takes 2.a's time (1.59 s against 1.53) and the gain is the openings' (0.24 s against 0.44).
 
+**`Memory::Low`** (`PI2_MEMORY=low`, the pipeline's default mode) takes the option as it is: the same test passes
+(the claims, the openings, the contract; 2.a and 2.b pinned in this mode too). One cold proof on the Ryzen: 2.a
+1.85 + 0.50 = 2.35 s at 4.28 GB of peak RSS, **packed 1.76 + 0.28 = 2.03 s (−13%) at 3.42 GB (−20%)**, 2.b 0.96 + 0.29 =
+1.25 s at 2.14 GB (the test keeps the compiler's tables, so its peaks are above the pipeline's). The warm rounds in
+this mode were run on a machine too loaded to read (other jobs).
+
 The packed prover halves `W`, `h`, `Q`'s commitment and the openings (D8t's 1.13 s of them become 0.66 s on the Core
 Ultra). The quotient pass does not shrink (three cosets of `2^23` with the cubic groups cost D8t's two cosets of
 `2^24`: the work a state bit is the same), and the slots' step adds 0.22 s (15 transforms of `N` and three passes).
