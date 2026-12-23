@@ -6,7 +6,7 @@ public import PcsUse.Zk.Stop.Real
 public import PcsUse.Zk.Step.RomCloseLazy
 public import PcsUse.Zk.Step.EverBad
 public import PcsUse.Zk.Step.RefuseClose
-public import PcsUse.Zk.Step.EnvLift
+public import PcsUse.Zk.Step.EnvNatural
 
 /-!
 # One leanPCS opening in a masked layout is zero knowledge
