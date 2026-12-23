@@ -434,6 +434,101 @@ theorem always_recorded_pcsHashWith (x : Bytes) :
   rw [pcsHashWith_eq_kit, SpongeKit.hashWith, Common.spongeWith, recorded_map, recorded_map]
   exact always_map (always_map ((always_recorded_absorbAll _ _).mono fun p hp ↦ ⟨p.1, hp, rfl⟩))
 
+/-! ## A step of the simulator -/
+
+/-- `F` has been queried at recorded inputs only. -/
+abbrev FDom (σ : SimSt) (c : Hfs.QueryCache) : Prop := Common.FDom (Msg := Bytes) σ c
+
+/-- There are `2^512` capacities. -/
+theorem card_kCap : Fintype.card Common.KCap = 2 ^ 512 := by
+  rw [Common.card_vector_uInt8, show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul]
+
+/-- **A uniform state's capacity falls in a set of `k` capacities with probability `k / 2^512`.** -/
+theorem prEvent_uniform_cap_le {A : Type} [Fintype A] [Nonempty A] [SampleableType A]
+    [SampleableType (A × Common.KCap)] (F : Finset Common.KCap) :
+    Pr{let u ← $ᵗ (A × Common.KCap)}[u.2 ∈ F] ≤ (F.card : ℝ≥0∞) / 2 ^ 512 := by
+  classical
+  rw [SampleableType.prEvent_uniformSample, Fintype.card_prod, card_kCap]
+  have hf : (Finset.univ.filter fun u : A × Common.KCap ↦ u.2 ∈ F) = Finset.univ ×ˢ F := by
+    ext u
+    simp
+  rw [hf, Finset.card_product, Finset.card_univ, Nat.cast_mul, Nat.cast_mul]
+  have hA : (Fintype.card A : ℝ≥0∞) ≠ 0 := by
+    exact_mod_cast Fintype.card_ne_zero
+  rw [ENNReal.mul_div_mul_left _ _ hA (ENNReal.natCast_ne_top _), Nat.cast_pow, Nat.cast_ofNat]
+
+/-- The capacities a step from `σ` with the query capacity `k` must avoid: at most
+`2 · |edges| + 2`. -/
+theorem card_caps_le (σ : SimSt) (k : Common.KCap) :
+    ((k :: capsOf σ).toFinset.card : ℝ≥0∞) ≤ ((2 * σ.edges.length + 2 : ℕ) : ℝ≥0∞) := by
+  refine Nat.cast_le.mpr ((List.toFinset_card_le _).trans (le_of_eq ?_))
+  simp only [capsOf, List.length_cons, List.length_flatMap, List.map_const', List.sum_replicate,
+    smul_eq_mul, List.length_nil]
+  ring
+
+/-- **A step of the simulator is bad with probability at most `(2 · |edges| + 2) / 2^512`**, from a
+state whose `F` holds only edge inputs. -/
+theorem prEvent_capStep_le (q : SpQuery) (σ : SimSt) (c : Hfs.QueryCache) (hF : FDom σ c) :
+    Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run σ)).run c}[
+        CapStep σ (q, v.1.1)] ≤ ((2 * σ.edges.length + 2 : ℕ) : ℝ≥0∞) / 2 ^ 512 := by
+  classical
+  cases q with
+  | forward x =>
+    have e := Common.simulator2_fwd_run pcsKit.pad x (σ, c)
+    have h1 : Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad
+        (.forward x)).run σ)).run c}[CapStep σ (.forward x, v.1.1)] =
+        Pr{let z ← Common.fwdStep2 pcsKit.pad x (σ, c)}[CapStep σ (.forward x, z.1)] := by
+      rw [← e, prEvent_map]
+    rw [h1]
+    unfold Common.fwdStep2
+    rcases hx : Common.forwardLookup σ.edges x with _ | y
+    · have hev : ∀ z : SpSt × Common.FState Bytes Common.DigestBytes320 Common.KRest320 Common.KCap,
+          CapStep σ (.forward x, z.1) → z.1.2 ∈ (x.2 :: capsOf σ).toFinset := fun z hz ↦ by
+        simp only [CapStep, hx] at hz
+        simp only [List.mem_toFinset, List.mem_cons]
+        tauto
+      refine le_trans (prEvent_mono _ _ _ hev) (le_trans ?_
+        (ENNReal.div_le_div_right (card_caps_le σ x.2) _))
+      dsimp only
+      have hfs : Pr{let z ← Common.fStep x (σ, c)}[z.1.2 ∈ (x.2 :: capsOf σ).toFinset] ≤
+          ((x.2 :: capsOf σ).toFinset.card : ℝ≥0∞) / 2 ^ 512 := by
+        have hcx : c (.inr x) = none := by
+          by_contra hne
+          exact (Common.fwdLookup_eq_none_iff.mp hx) (hF x hne)
+        unfold Common.fStep
+        rw [prEvent_map, Common.roStep_of_none hcx, bind_pure_comp, prEvent_map]
+        exact prEvent_uniform_cap_le _
+      split
+      · rename_i r β _
+        split
+        · refine prEvent_bind_le_of_forall_le _ _ _ fun w ↦ ?_
+          rw [bind_pure_comp, prEvent_map]
+          exact prEvent_uniform_cap_le _
+        · exact hfs
+      · exact hfs
+    · dsimp only
+      rw [prEvent_pure]
+      simp [CapStep, hx]
+  | inverse y =>
+    have e := Common.simulator2_inv_run pcsKit.pad (Msg := Bytes) y (σ, c)
+    have h1 : Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad
+        (.inverse y)).run σ)).run c}[CapStep σ (.inverse y, v.1.1)] =
+        Pr{let z ← Common.invStep2 (Msg := Bytes) y (σ, c)}[CapStep σ (.inverse y, z.1)] := by
+      rw [← e, prEvent_map]
+    rw [h1]
+    unfold Common.invStep2
+    rcases hy : Common.inverseLookup σ.edges y with _ | x
+    · dsimp only
+      rw [prEvent_map]
+      refine le_trans (prEvent_mono _ _ _ fun u hu ↦ ?_) (le_trans (prEvent_uniform_cap_le
+        (y.2 :: capsOf σ).toFinset) (ENNReal.div_le_div_right (card_caps_le σ y.2) _))
+      simp only [CapStep, hy] at hu
+      simp only [List.mem_toFinset, List.mem_cons]
+      tauto
+    · dsimp only
+      rw [prEvent_pure]
+      simp [CapStep, hy]
+
 end PcsUse
 
 end
