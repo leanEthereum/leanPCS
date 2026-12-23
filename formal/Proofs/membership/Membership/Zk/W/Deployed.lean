@@ -137,6 +137,75 @@ theorem w_table (data : Vector K (2 ^ wDataVars)) (masks : Vector K (2 ^ (wDataV
           Bool.true_and, decide_true, decide_false, ↓reduceIte, hRun, Bool.false_eq_true,
           OfNat.ofNat_ne_zero] <;> exact hhigh hxh
 
+/-- **`W`'s point is `embedPoint`**: `1` at the top cell coordinate, `0` at the first lane
+coordinate, after the first `19` coordinates of the data's point. -/
+theorem w_point (p : Vector E wDataVars) : (LeanPcs.Zk.point p).toList = embedPoint p.toList := by
+  have hl : p.toList.length = 24 := by rw [Vector.length_toList]; rfl
+  have h5 : wDataVars - 5 = 19 := rfl
+  have h4 : wDataVars - 4 = 20 := rfl
+  have hd : inLane (24 + 2) - 1 = 19 := rfl
+  unfold embedPoint
+  simp only [hl, hd]
+  apply List.ext_getElem
+  · simp only [Vector.length_toList, List.length_append, List.length_take, hl, List.length_cons,
+      List.length_nil, List.length_drop]
+    rfl
+  · intro i h1 h2
+    have h2' : i < 26 := by simpa [hl] using h2
+    simp only [LeanPcs.Zk.point, Vector.toList_ofFn, List.getElem_ofFn, h5, h4]
+    have hw : ∀ k, k < 24 → k < wDataVars := fun k hk ↦ by rw [show wDataVars = 24 from rfl]; exact hk
+    rcases lt_or_ge i 19 with h19 | h19
+    · have hiw := hw i (by omega)
+      simp [h19, hl, Array.getD_eq_getD_getElem?, List.getElem_take, hiw]
+    · rcases (show i = 19 ∨ i = 20 ∨ 21 ≤ i by omega) with rfl | rfl | h21
+      · simp [hl]
+      · simp [hl]
+      · have hiw := hw (i - 2) (by omega)
+        simp only [show ¬ i < 19 by omega, show i ≠ 19 by omega, show i ≠ 20 by omega,
+          ↓reduceIte, Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, hiw,
+          getElem?_pos, Option.getD_some]
+        rw [List.getElem_append_right (by simp [hl]; omega)]
+        simp only [List.length_append, List.length_take, List.length_cons, List.length_nil, hl,
+          List.getElem_drop, Vector.getElem_toList]
+        exact getElem_congr_idx (by simp; omega)
+
+section Req
+
+attribute [local instance] wZkLayout
+
+/-- **`wZkLayout` is `W`'s deployed layout.** -/
+theorem w_isWLayout : IsWLayout where
+  valid _ _ := Iff.rfl
+  dataLen := rfl
+  table data masks := w_table data masks
+  point p := w_point p
+
+/-- **`W`'s bad challenges' bounds**: leanPCS's, below `2^-120` and `2^-150`. -/
+theorem w_errors : MembershipErrors := by
+  show (69 / 2 ^ 192 + 1024 / 2 ^ 256 : ℚ) ≤ 1 / 2 ^ 120 ∧ (2 ^ 36 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 150
+  constructor <;> norm_num
+
+/-- **What `W`'s layout must satisfy holds** (Lemma 3′): `wZkLayout` is `W`'s deployed layout,
+with the facts of leanPCS's zero-knowledge proof and the bounds. -/
+theorem w_layoutReq : WLayoutReq :=
+  ⟨w_isWLayout, w_facts, w_m2, @w_rare, w_errors⟩
+
+/-- **One opening of `W` in its pruned layout is zero knowledge**: leanPCS's simulator, from the
+claim's value, within `zkBound` (at most `3 · 2^-120 + (Q + 2^35)/2^189 + (Q + 2^82)²/2^508`). -/
+theorem w_zeroKnowledge :
+    ZeroKnowledge zkSimulator zkBound :=
+  zeroKnowledge_of_req (.inl w_layoutReq)
+
+/-- info: 'Membership.Zk.W.w_layoutReq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms w_layoutReq
+
+/-- info: 'Membership.Zk.W.w_zeroKnowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms w_zeroKnowledge
+
+end Req
+
 end Membership.Zk.W
 
 end
