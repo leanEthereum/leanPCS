@@ -158,8 +158,8 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         Ok(())
     );
 
-    // A flipped byte of the stream: rejected (the sumcheck fold's last round), or the claims are not the ones the
-    // openings prove.
+    // A flipped byte of the stream: the claims are not the ones the openings prove (with the sumcheck fold, the
+    // `σ(t)` the verifier solves for is not the setup's).
     for at in [0, stream.len() / 2, stream.len() - 1] {
         let mut bad = stream.clone();
         bad[at] ^= 0x20;
@@ -282,7 +282,8 @@ fn small_d16v_sumcheck() {
 /// The sumcheck fold against a prover that sends a false `Θ` (what a broken witness needs for `Q`'s claim): the later
 /// rounds honest, so their sums carry the error, and `ĝ(r_1) / eq(0, r_1)` solved so that the last round checks. The
 /// verifier accepts the stream, but `W`'s first claim (its value `ĝ(r_1)` no longer `W`'s) and `Q`'s are false. On a
-/// broken witness, likewise. A stream with a round's coefficient changed is rejected outright (the last round).
+/// broken witness, likewise. A stream with a round's coefficient or an evaluation changed: the `σ(t)` the verifier solves
+/// for is not the setup's, so the setup's claim is false.
 #[test]
 fn sumcheck_fold_rejects_a_false_theta() {
     let f = built_with(&synth::small_d16v(11), Fold::Sumcheck);
@@ -735,6 +736,30 @@ fn contract_checks(design: Design, fold: Fold) {
             None,
             "calldata extended"
         );
+        // The sumcheck fold: `g_1 = 0` makes `p_0`, so the denominator `σ(t)` is solved with, zero: the verifier and the
+        // contract reject (`RecDegenerate`), the one reject path a flipped byte does not reach.
+        if fold == Fold::Sumcheck {
+            let mut zeroed = stream.clone();
+            let g1_at = stream.len() - 2 * 24;
+            zeroed[g1_at..g1_at + 24].fill(0);
+            assert_eq!(
+                leanvm_rec::pi2::verifier::verify(
+                    &f.spec,
+                    &f.iv,
+                    &contract::claim_of(&f.public_input),
+                    &zeroed,
+                    leanvm_statement::transcript::Checks::Enforce,
+                )
+                .err(),
+                Some(leanvm_statement::VerifierError::RecDegenerate),
+                "g_1 = 0"
+            );
+            assert_eq!(
+                contract::run(&inst, &recorded, &calldata(&contract::claim_of(&f.public_input), &zeroed)),
+                None,
+                "g_1 = 0: reverted"
+            );
+        }
     });
 }
 

@@ -77,7 +77,7 @@ eq(k, r) = eq(y, r)`). Dividing by `e_1 e_2 = eq(0, r_1) eq(0, r_2)`, the weight
 `(g_1 p_a)(g_2 q_b)`, a constant 1. So the verifier evaluates **the same pushes' fraction as π2v10**, its atoms
 substituted (a cell → `p̂_c`, a product → `p̂_a q̂_b`, `v_0 → p̂_0`; `verifier::pushes_bilinear`,
 `formula_bilinear` for products of linear forms with constants), and checks `F(r) = e_1 e_2 (X p̂_0 + Y A(p̂, q̂))`
-(`RecSumcheck`), no inversion. `p̂ = g_1 eq(y(·), r_1)` is a tree of 31 products (`verifier::eq_cells`: the odd child
+(`RecSumcheck`), no inversion (§12: on `x5h-s32diet-2` the check is solved for `σ(t)` instead). `p̂ = g_1 eq(y(·), r_1)` is a tree of 31 products (`verifier::eq_cells`: the odd child
 is the even one plus the parent, as π2v10's fold). Sending `g_i` rather than `ĝ(r_i)` is what keeps one accumulation:
 deriving one of them would need the bilinear and the other parts apart (two numerators a group, +2 products × 110
 groups ≈ +6K execution against 1,536 gas of calldata).
@@ -160,12 +160,12 @@ on an A56 or S21, end to end; π2's prover alone +0.1 s / +0.3 s. Not run on a p
 ## 6. Tests
 
 - `tests/pi2.rs`: `small_d16v_sumcheck` (the honest proof's four claims hold and the openings prove them; a flipped
-  stream byte is rejected (`RecSumcheck`) or gives claims the openings do not prove; 24 broken pushes, a public
+  stream byte is rejected (`RecSumcheck`; §12: none since `σ(t)` is solved for) or gives claims the openings do not prove; 24 broken pushes, a public
   element or the public input changed: a false claim), `contract_d16v_sumcheck` (the contract = the Rust verifier word
   for word, its statement the honest claims', flipped and cut calldata rejected), `sumcheck_fold_rejects_a_false_theta`
   (the generic attack: `Θ` sent off, the later rounds honest, `g_1` solved so that the last round checks: the verifier
   accepts the stream, and `W`'s first claim and `Q`'s are false, on a witness and on a broken one; a round's
-  coefficient changed: `RecSumcheck`).
+  coefficient changed: `RecSumcheck`; §12: the solved `σ(t)` not the setup's, its claim false).
 - `tests/pi2_real.rs` with `PI2_ROWS=32 PI2_FOLD=sumcheck`: `real_gas` (parity on the real circuits at 8, 128, 400
   signatures), `real_end_to_end` (the four openings verified by `lean_pcs_verifier`, the contract's statement the
   seven claims', every one of 890 calldata bytes flipped at two bits rejected, the frame attacks), **pinned at 8
@@ -254,10 +254,10 @@ nothing before it (`Y`, `A`, the points do not read it). So the stream drops `σ
 `σ(t) = t + (F(r) + e_1 e_2 Y A) / (e_1 e_2 t C_d B p_0)`, requiring the denominator nonzero,
 
 and the setup's claim asserts the solution. **Soundness is unchanged**: the verifier accepts iff the old one would
-have on the stream with the true `σ(t)` inserted (the setup's claim holds iff the solution is the true `σ(t)`, iff the
+have on the stream with the true `σ(t)` inserted and `p_0 ≠ 0` (the setup's claim holds iff the solution is the true `σ(t)`, iff the
 old check holds with it; the setup is a fixed table, its root bound to it by its out-of-domain answer, so `σ(t)` is a
 function of `t` and absorbing it into the transcript bound nothing). Completeness loses `p_0 ≠ 0`, at most
-`(r + 2) / |E|` more. The transcript is renamed `leanvm-rec-pi2v10-sumcheck2`.
+`2r / |E|` more (`ĝ(r_1) = 0` or a factor of `eq(y(0), r_1)` zero). Reviewed independently (2026-12-23): sound. The transcript is renamed `leanvm-rec-pi2v10-sumcheck2`.
 
 | 8 signatures (`keccak8_rec4`) | §0 | **σ(t) solved for** |
 |---|---:|---:|
