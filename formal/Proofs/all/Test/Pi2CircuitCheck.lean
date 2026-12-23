@@ -5,7 +5,9 @@ import Spec.Recursion
 # `pi2-circuit-check`: the checks π2's circuit facts take, on the deployed circuits
 
 For each fold and shape (`Spec.Recursion.deploymentsAgree`'s four deployments), the circuit `Spec.Pi2.compileLayout`
-makes of π1's recorded graph, and the certificates of the same run (`Pi2.Circuit.Cert`): prints each check's verdict.
+makes of π1's recorded graph, and the certificates of the same run (`Pi2.Circuit.Cert`): prints each check's verdict
+and `Pi2.Circuit.circuitCheck`, the hypothesis of `Pi2.Circuit.{placements_sound, keccak8_sound, keccak32_sound}`.
+Arguments: label prefixes to run (default: all four).
 -/
 
 open Spec Spec.Pi2 Pi2.Circuit
@@ -42,6 +44,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"  S32 instances: {insts32.length}, failing {bad32.map (·.2) |>.take 5} ({t6 - t5} ms)"
     if !bad32.isEmpty then failed := true
     (← IO.getStdout).flush
+    let verdict := circuitCheck d.fold.rows g d.inst.pi1Iv
+    IO.println s!"  circuitCheck: {verdict}"
+    (← IO.getStdout).flush
+    if !verdict then failed := true
     if !ok then
       failed := true
       let bad := (List.range (Lay.size c)).filter (fun q ↦ !(f.placeOk c q)) |>.take 5
