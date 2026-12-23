@@ -7,6 +7,7 @@ public import Membership.Completeness.Cells
 public import Membership.Completeness.Quotient
 public import PcsUse.Games
 public import PcsUse.Complete
+public import Membership.Completeness.Bound
 
 /-!
 # Membership's completeness
@@ -21,10 +22,10 @@ probability zero):
 * the frame check drew a degenerate `α` (`alphaBad`);
 * neither, which never happens.
 
-**`Needs`**: what the PCS layer must bound (`PcsUse.Complete`'s honest openings, `PcsUse.Fs`'s fresh challenges): the
-first two events, their bounds adding up to `Security.Membership.completenessBound`. **`completeness_of_needs`**:
+**`Needs`** (`Bound.lean`): the first two events have probability at most `needsBound Q`, proved by the PCS layer
+(`needs_holds`: `PcsUse.Complete`'s honest openings, `PcsUse.Fs`'s fresh challenges). **`completeness_of_needs`**:
 `Security.Membership.Completeness`, given `Needs`, the algebra's `ConsistentHonest` and the evaluated `wiringCheck`
-(`SatHonest` is proved, `Cells.lean`).
+(`SatHonest` is proved, `Cells.lean`). **`completeness_holds`**: given the evaluated `wiringCheck` alone.
 -/
 
 @[expose] public section
@@ -112,12 +113,6 @@ theorem setup_index (g : KeccakState → KeccakState) {index : LeanPcs.Commitmen
 def Zero (o : TOut) : Prop :=
   o.choice.Valid ∧ o.made = true ∧ (∀ ch, o.chals = some ch → ch.1 ∉ alphaBad) ∧ o.verdict = false
 
-theorem setupF_cost : (embed setupF).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) := by
-  rw [embed_setupF, map_eq_bind_pure_comp]
-  exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (b := 0)
-    (PcsUse.honestCommitment_cost indexShape indexWords)
-    (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by omega)
-
 theorem mem_support_runFrom_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {E : PcsUse.Edges} {y : β}
     (h : y ∈ support (PcsUse.runFrom (c >>= f) E)) :
     ∃ p ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E),
@@ -196,25 +191,6 @@ theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
 
 /-! ## Completeness -/
 
-/-- **What the PCS layer must bound** on the traced experiment (`PcsUse.Complete`'s honest openings and leanPCS's
-completeness; `PcsUse.Fs`'s fresh challenges at the chain's challenges' degenerate sets):
-
-* `made`: a choice in scope and no proof made (the prover refuses at a degenerate challenge, `α` a root of the `b`
-  correction's denominator, `s` or `t` degenerate for the reduction, or at an opening's proof of work);
-* `alpha`: a choice in scope, a proof made, and the frame check's `α` in `alphaBad` (`≤ 2^24 + 2` values).
-
-Their bounds add up to `Security.Membership.completenessBound`. -/
-structure Needs : Prop where
-  made : ∀ (adversary : Security.Membership.CompletenessAdversary) (Q : ℕ),
-    (∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) →
-    Rpm.Pr (Rpm.run (expT adversary)) (fun o ↦ o.choice.Valid ∧ o.made = false) ≤
-      ((Q : ℚ) + 1) / 2 ^ 144 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33)
-  alpha : ∀ (adversary : Security.Membership.CompletenessAdversary) (Q : ℕ),
-    (∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) →
-    Rpm.Pr (Rpm.run (expT adversary))
-        (fun o ↦ o.choice.Valid ∧ o.made = true ∧ ∃ ch, o.chals = some ch ∧ ch.1 ∈ alphaBad) ≤
-      ((Q : ℚ) + 1) / 2 ^ 144
-
 theorem Pr_le_one {α : Type} : ∀ (c : Rpm.Coins α) (p : α → Prop), Rpm.Pr c p ≤ 1
   | .pure a, p => by
     rw [Rpm.Pr_pure]
@@ -233,50 +209,55 @@ theorem Pr_run_le_one {α : Type} (c : Rpm.Comp α) (p : α → Prop) : Rpm.Pr (
 theorem completenessBound_nonneg (Q : ℕ) : 0 ≤ LeanPcs.completenessBound Q := by
   unfold LeanPcs.completenessBound; positivity
 
-/-- **Membership v5d's completeness**, given the PCS layer's bounds (`Needs`), the algebra's `ConsistentHonest` and the
+/-- **Membership v5d's completeness**, given the PCS layer's bound (`Needs`), the algebra's `ConsistentHonest` and the
 evaluated `wiringCheck`. -/
 theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) (h : Needs) :
     Security.Membership.Completeness := by
   intro adversary Q hQ
   rw [expT_eq, PcsUse.Pr_run_map]
+  unfold Security.Membership.completenessBound
   by_cases hQs : Q < 2 ^ 200
   · have hev : ∀ o : TOut, (o.choice, o.verdict).1.Valid ∧ (o.choice, o.verdict).2 = false →
-        (o.choice.Valid ∧ o.made = false) ∨
-          ((o.choice.Valid ∧ o.made = true ∧ ∃ ch, o.chals = some ch ∧ ch.1 ∈ alphaBad) ∨ Zero o) := by
+        (o.choice.Valid ∧ (o.made = false ∨ ∃ ch, o.chals = some ch ∧ ch.1 ∈ alphaBad)) ∨ Zero o := by
       intro o ⟨hv, hr⟩
       cases hm : o.made
-      · exact Or.inl ⟨hv, rfl⟩
+      · exact Or.inl ⟨hv, Or.inl rfl⟩
       · by_cases ha : ∃ ch, o.chals = some ch ∧ ch.1 ∈ alphaBad
-        · exact Or.inr (Or.inl ⟨hv, rfl, ha⟩)
-        · refine Or.inr (Or.inr ⟨hv, hm, fun ch hch hb ↦ ha ⟨ch, hch, hb⟩, hr⟩)
-    refine (PcsUse.Pr_run_mono _ hev).trans ?_
-    refine (PcsUse.Pr_run_or_le _ _ _).trans ?_
-    refine (add_le_add le_rfl (PcsUse.Pr_run_or_le _ _ _)).trans ?_
-    rw [zero (sat_honest) hC hW adversary Q hQ hQs, add_zero]
-    have h1 := h.made adversary Q hQ
-    have h2 := h.alpha adversary Q hQ
-    unfold Security.Membership.completenessBound
-    have e : ((Q : ℚ) + 1) / 2 ^ 143 = ((Q : ℚ) + 1) / 2 ^ 144 + ((Q : ℚ) + 1) / 2 ^ 144 := by ring
-    rw [e]
-    linarith
+        · exact Or.inl ⟨hv, Or.inr ha⟩
+        · exact Or.inr ⟨hv, hm, fun ch hch hb ↦ ha ⟨ch, hch, hb⟩, hr⟩
+    refine (PcsUse.Pr_run_mono _ hev).trans ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
+    rw [zero sat_honest hC hW adversary Q hQ hQs, add_zero]
+    exact h.bad adversary Q hQ hQs
   · refine (Pr_run_le_one _ _).trans ?_
-    unfold Security.Membership.completenessBound
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
-    have h3 := completenessBound_nonneg (Q + 2 ^ 33)
-    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + 1) / 2 ^ 143 := by
+    have h3 := completenessBound_nonneg (Q + 2 ^ 62)
+    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 62) / 2 ^ 160 := by
       rw [le_div_iff₀ (by positivity)]
-      have : (2 : ℚ) ^ 143 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
+      have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
       linarith
-    calc (1 : ℚ) ≤ ((Q : ℚ) + 1) / 2 ^ 143 := h4
-      _ ≤ ((Q : ℚ) + 1) / 2 ^ 143 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33) :=
-        le_add_of_nonneg_right (by linarith)
+    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 62) ^ 2 / 2 ^ 250 := by positivity
+    exact h4.trans (le_add_of_le_of_nonneg (le_add_of_nonneg_right h5) (by positivity))
 
 /-- **Membership v5d's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`) and the PCS
-layer's bounds (`Needs`). -/
+layer's bound (`Needs`). -/
 theorem completeness (hW : wiringCheck = true) (h : Needs) : Security.Membership.Completeness :=
   completeness_of_needs consistentHonest hW h
 
+/-- **Membership v5d's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`): an adversary of
+at most `Q` calls of `π`, `π⁻¹` chooses a statement and a witness in scope, and the honest frame is rejected, or none
+is made, with probability at most `Security.Membership.completenessBound Q`. -/
+theorem completeness_holds (hW : wiringCheck = true) : Security.Membership.Completeness :=
+  completeness hW (needs_holds hW)
+
 end Membership.Completeness
+
+/-- info: 'Membership.Completeness.completeness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.completeness_holds
+
+/-- info: 'Membership.Completeness.needs_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.needs_holds
 
 /-- info: 'Membership.Completeness.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -12,7 +12,8 @@ permutation, its verifier's Fiat–Shamir over the permutation, and its three cl
 accepted by leanPCS's verifier (`acceptsWith`).
 
 * **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), for a
-  straight-line extractor, at the reference shapes and every program; bound `ksBound Q`, about `Q · 2^-137`.
+  straight-line extractor, at the reference shapes and every program in scope (`Deployment.Valid`: `2^logBytecode`
+  instructions, the last not a `JUMP`); bound `ksBound Q`, about `Q · 2^-137`.
 * **Completeness** (`Completeness`) of the honest prover; bound `completenessBound Q`.
 
 π1 has no contract of its own: in the recursion π2's circuit runs its verifier with Keccak-f[1600] itself
@@ -37,6 +38,14 @@ def Deployment.programIv (_ : Deployment) : Bytes := Spec.Pi1.Data.programIv
 
 /-- **The reference shapes**: 128 signatures (the reference) and 8 (the benchmark's). -/
 def shapes : List Spec.Pi1.Shape := [Spec.Pi1.Data.reference, Spec.Pi1.Data.bench8]
+
+/-- **A program in scope**: `2^logBytecode` instructions, the shape's bytecode size (`Spec.KeccakVm.Program.Valid`),
+its last instruction not a `JUMP` (`Spec.KeccakVm.SentinelSafe`: leanVM's compiler pads the last slot with a `SET`;
+the verifier does not check it, and for a program ending in a `JUMP` its constraints accept runs that are not
+executions). The memory's and the tables' sizes are the shape's, admissible at the reference shapes. -/
+def Deployment.Valid (deployment : Deployment) : Prop :=
+  deployment.program.Valid ∧ Spec.KeccakVm.SentinelSafe deployment.program ∧
+    deployment.program.logSize = deployment.shape.logBytecode
 
 /-- **The setup**: π1's setup words committed by leanPCS over the random permutation, and the calls it made. -/
 def setup (deployment : Deployment) : Rpm.Comp (Option LeanPcs.Commitment × Rpm.Log) :=
@@ -102,11 +111,11 @@ calls and `2^33` more, the transcript's Keccak-256 collisions, and leanPCS's ext
 def ksBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 33) / 2 ^ 137 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 255 + 3 * LeanPcs.extractionBound (Q + 2 ^ 33)
 
-/-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program: an
-adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1 accepted while the extracted
-witness does not satisfy `KvHolds` with probability at most `ksBound Q`. -/
+/-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program in
+scope (`Deployment.Valid`): an adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1
+accepted while the extracted witness does not satisfy `KvHolds` with probability at most `ksBound Q`. -/
 def KnowledgeSoundness (extractor : Extractor) : Prop :=
-  ∀ deployment : Deployment, deployment.shape ∈ shapes →
+  ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid →
   ∀ (adversary : Adversary) (Q : Nat), (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
     Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment deployment adversary))
         (BreaksKnowledgeSoundness extractor deployment) ≤ ksBound Q
