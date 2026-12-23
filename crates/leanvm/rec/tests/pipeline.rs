@@ -21,8 +21,7 @@
 //! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`). `PIPELINE_FILES`: π2's big tables in files
 //! (by default on Android below 3 GiB available; `docs/night/mem2a.md`). `PI2_ROWS=32`: π2's circuit in S32's rows of
 //! 32 (`docs/night/s32gas.md`), `PI2_ROWS=16` in S16's rows of 16 (`docs/night/s16.md`), D8t's rows of 8 by default.
-//! `PI1_FS=rec5`: π1-rec5, the values at `t` carried in
-//! Flock's calls (`docs/night/pi1fs.md`), π1-rec4 by default.
+//! `PI1_FS=rec5`: π1-rec5, the values at `t` carried in Flock's calls (`docs/night/pi1fs.md`), π1-rec4 by default.
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;
