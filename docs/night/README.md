@@ -62,6 +62,8 @@ Every protocol change was reviewed adversarially by an agent that did not write 
 - [`listhash.md`](listhash.md): one `K320` payload of the claims' list a frame, π2v9 (377 B, 34,376 gas); replaced by
   the proof frame.
 - [`mxor.md`](mxor.md): XOR nets in the copy argument do not fit `2^21` rows (a negative result).
+- [`gkr.md`](gkr.md) (2026-12-23): π2 by sumcheck (a GKR for its Keccak-f, a zerocheck over its rows, hybrids) does
+  not fit 70K gas: a prover about 5× faster, but kilobytes of rounds in calldata, 259K gas at best (a negative result).
 - π2v6 (one claim on `Q` at `2^29` words: −5.1K gas for +20% prover time) is on branch `night-pi2v6`, not merged;
   rows of 4 (−6K gas, about 2× π2's prover) were left as a decision.
 
