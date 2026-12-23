@@ -336,6 +336,8 @@ BYTE_VALUES = 256
 # g^(n >> (b + 1)) and g^(2^QW), no window's shift, where bit b of n is 0; 0 and g^(n >> (b + 1)) where it is 1.
 SPLIT_TAB = WIN_TAB_LEN
 SPLIT_TAB_LEN = QW * 2 ** QW
+# Then a path window's part below a bit b it has at 1, for `pcs_merge`: g^(2^b - 2 + its bits below b).
+PART_TAB = SPLIT_TAB + 2 * SPLIT_TAB_LEN
 LIG_N_LEVELS = LIG_N_LEVELS_PLACEHOLDER
 LIG_YR_LEVEL = LIG_YR_LEVEL_PLACEHOLDER
 LIG_YR_LOG_LEN = LIG_YR_LOG_LEN_PLACEHOLDER
@@ -577,7 +579,7 @@ PCS_HEAD = 3
 SH_MID = 0     # g^(levels - 2), the levels between the first and the final
 SH_YR = 1      # g^(the final polynomial's variables - 1)
 SH_REST = 2    # g^(n - PCS_FOLD_0)
-PCS_LS = 10
+PCS_LS = 12
 LS_Q = 0       # g^queries
 LS_QB = 1      # g^(queries // RES_BATCH)
 LS_QR = 2      # g^(queries % RES_BATCH)
@@ -588,6 +590,8 @@ LS_CAP = 6     # g^(cap depth - PCS_CAP_MIN)
 LS_W = 7       # g^(windows - 1)
 LS_MUSEL = 8   # g^(mu - PCS_MU_MIN)
 LS_MU = 9      # g^mu
+LS_QP = 10     # g^(queries // 2): `pcs_queries` opens two queries an iteration
+LS_QO = 11     # g^(queries % 2)
 # A level's record in the opening's chain: what it starts from, then what the terminal check reads of it.
 LV_FS = 0
 LV_CURSOR = 1
@@ -618,12 +622,17 @@ PCS_RUN = PCS_TOP + KECCAK_STATE
 PCS_PART_ARMS = 2 ** QW - 2
 # A path's record: the runs of the windows it hashes, then its position's windows, its row's fold, its leaf's node,
 # and its rest, g^(the levels below the cap it does not hash): a path hashes the levels from its leaf's up to one, so
-# it has hashed the level d levels below the cap's leaves exactly when its rest is at most d.
-REC_WINS = PCS_WINDOWS
-REC_FOLD = PCS_WINDOWS + 1
-REC_LEAF = PCS_WINDOWS + 2
-REC_REST = PCS_WINDOWS + 3
+# it has hashed the level d levels below the cap's leaves exactly when its rest is at most d. The records of a level
+# are interleaved, a field PCS_RS cells from the next: the record of the path at place p of the level's walk is at
+# links * g^(p + 1), the one before the first at links, so a record is one product of a place away and the next
+# record one cell on. Window v's run is its field v, at PCS_RS * v.
+PCS_RS = PCS_Q_CAP + 1
+REC_WINS = PCS_WINDOWS * PCS_RS
+REC_FOLD = (PCS_WINDOWS + 1) * PCS_RS
+REC_LEAF = (PCS_WINDOWS + 2) * PCS_RS
+REC_REST = (PCS_WINDOWS + 3) * PCS_RS
 PCS_REC = PCS_WINDOWS + 4
+PCS_RECS = PCS_REC * PCS_RS
 # A path's tie to the one before it in position order (`pcs_path`): none for the first, two cap leaves, one position,
 # or PCS_TIE_LEVEL + d where the positions part d levels below the cap's leaves, at the level whose node above is the
 # first the two paths share.
@@ -873,7 +882,7 @@ def exponent_tables():
     # powers of two into field products. It spans SIZE_BITS because
     # `log2_ceil_in_the_exponent` bounds its result there and indexes it at g^L.
     # Past them, the opening selector's nibble shares: g^(u 2^(4j)) at SIZE_BITS + 16j + u.
-    g_squares = HeapBuf(WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)
+    g_squares = HeapBuf(WIN_TAB_AT + PART_TAB + SPLIT_TAB_LEN)
     sq_run = GEN
     for j in unroll(0, SIZE_BITS):
         g_squares[GEN ** j] = sq_run
@@ -905,6 +914,15 @@ def exponent_tables():
             else:
                 g_squares[GEN ** at] = 0
                 g_squares[GEN ** (at + SPLIT_TAB_LEN)] = GEN ** (n // 2 ** (b + 1))
+    # A window's part below bit b, b > 0, where its bit b is 1: the arm of `shake_part` hashing its levels below b,
+    # g^(2^b - 2 + (n mod 2^b)), below PCS_PART_ARMS. Where the bit is 0, which `pcs_parted` rules out, the arm 0.
+    for b in unroll(1, QW):
+        for n in unroll(0, 2 ** QW):
+            at = WIN_TAB_AT + PART_TAB + 2 ** QW * b + n
+            if const((n // 2 ** b) % 2 == 0):
+                g_squares[GEN ** at] = GEN ** 0
+            else:
+                g_squares[GEN ** at] = GEN ** (2 ** b - 2 + n % 2 ** b)
     return g_squares
 
 
@@ -4622,19 +4640,20 @@ def pcs_walk(leaf, wins, rec, w: Const):
         window = wins[GEN ** v]
         assert log(window) < PCS_WINDOW_ARMS
         walked = match(log(window), range(0, PCS_WINDOW_ARMS), lambda k: shake_window(up, k))
-        rec[GEN ** v] = walked
+        rec[GEN ** (PCS_RS * v)] = walked
         up = walked * GEN ** PCS_TOP
     return up
 
 
-def pcs_same_digest(n0, n1, n2, s0, s1, s2):
-    # The node (0, d0) (d1, d2) (d3, d4) and the sibling (d0, d1) (d2, d3) (d4, 0) are one digest: the sibling's
-    # first two cells split into their limbs, which weigh back to the node's cells.
+@inline
+def pcs_same_digest(node, s0, s1, s2):
+    # The node (0, d0) (d1, d2) (d3, d4) at `node` and the sibling (d0, d1) (d2, d3) (d4, 0) are one digest: the
+    # sibling's first two cells split into their limbs, which weigh back to the node's cells, written over them.
     a0, a1 = split_limbs(s0)
     a2, a3 = split_limbs(s1)
-    assert n0 == Y_TOWER * a0
-    assert n1 == a1 + Y_TOWER * a2
-    assert n2 == a3 + Y_TOWER * s2
+    node[GEN ** 0] = Y_TOWER * a0
+    node[GEN ** 1] = a1 + Y_TOWER * a2
+    node[GEN ** 2] = a3 + Y_TOWER * s2
     return
 
 
@@ -4642,14 +4661,14 @@ def pcs_same_digest(n0, n1, n2, s0, s1, s2):
 def pcs_parted(owins, wins, tabs, i: Const, above: Const, b: Const):
     # The position of windows `wins` follows that of `owins`, and they part at bit b of window i: the same `above`
     # windows above it, the cap leaf's index the last of them, and the same bits of it above b, which is 0 there
-    # and 1 here (`exponent_tables`' split tables). Returns g^(the window's bits above b).
+    # and 1 here (`exponent_tables`' split tables). Each equality is a write over a written cell. Returns the
+    # tables at window i's pattern here.
     for j in unroll(i + 1, i + 1 + above):
-        assert wins[GEN ** j] == owins[GEN ** j]
+        wins[GEN ** j] = owins[GEN ** j]
     there = tabs * owins[GEN ** i]
     here = tabs * wins[GEN ** i]
-    upper = here[GEN ** (SPLIT_TAB + SPLIT_TAB_LEN + 2 ** QW * b)]
-    assert upper == there[GEN ** (SPLIT_TAB + 2 ** QW * b)]
-    return upper
+    here[GEN ** (SPLIT_TAB + SPLIT_TAB_LEN + 2 ** QW * b)] = there[GEN ** (SPLIT_TAB + 2 ** QW * b)]
+    return here
 
 
 @inline
@@ -4683,12 +4702,69 @@ def pcs_same(leaf, rec, prev, w: Const):
     wins = rec[GEN ** REC_WINS]
     pwins = prev[GEN ** REC_WINS]
     for j in unroll(0, w + 1):
-        assert wins[GEN ** j] == pwins[GEN ** j]
-    assert rec[GEN ** REC_FOLD] == prev[GEN ** REC_FOLD]
+        wins[GEN ** j] = pwins[GEN ** j]
+    rec[GEN ** REC_FOLD] = prev[GEN ** REC_FOLD]
     pleaf = prev[GEN ** REC_LEAF]
     for j in unroll(0, 3):
-        assert leaf[GEN ** j] == pleaf[GEN ** j]
+        leaf[GEN ** j] = pleaf[GEN ** j]
     rec[GEN ** REC_REST] = GEN ** (QW * w)
+    return
+
+
+@inline
+def assert_rest(r, d: Const):
+    # log(r) <= d, the bound spelled out per d (a range check takes a literal bound): a path's rest, at most the
+    # levels below the cap's leaves that four windows walk.
+    if const(d == 0):
+        assert log(r) < 1
+    elif const(d == 1):
+        assert log(r) < 2
+    elif const(d == 2):
+        assert log(r) < 3
+    elif const(d == 3):
+        assert log(r) < 4
+    elif const(d == 4):
+        assert log(r) < 5
+    elif const(d == 5):
+        assert log(r) < 6
+    elif const(d == 6):
+        assert log(r) < 7
+    elif const(d == 7):
+        assert log(r) < 8
+    elif const(d == 8):
+        assert log(r) < 9
+    elif const(d == 9):
+        assert log(r) < 10
+    elif const(d == 10):
+        assert log(r) < 11
+    elif const(d == 11):
+        assert log(r) < 12
+    elif const(d == 12):
+        assert log(r) < 13
+    elif const(d == 13):
+        assert log(r) < 14
+    elif const(d == 14):
+        assert log(r) < 15
+    elif const(d == 15):
+        assert log(r) < 16
+    elif const(d == 16):
+        assert log(r) < 17
+    elif const(d == 17):
+        assert log(r) < 18
+    elif const(d == 18):
+        assert log(r) < 19
+    elif const(d == 19):
+        assert log(r) < 20
+    elif const(d == 20):
+        assert log(r) < 21
+    elif const(d == 21):
+        assert log(r) < 22
+    elif const(d == 22):
+        assert log(r) < 23
+    elif const(d == 23):
+        assert log(r) < 24
+    else:
+        assert 0 == 1  # no path walks more levels
     return
 
 
@@ -4711,36 +4787,31 @@ def pcs_merge(leaf, rec, prev, links, xi, tabs, d: Const, w: Const):
     i = const(w - 1 - above)
     b = const(QW - 1 - d % QW)
     wins = rec[GEN ** REC_WINS]
-    upper = pcs_parted(prev[GEN ** REC_WINS], wins, tabs, i, above + 1, b)
+    here = pcs_parted(prev[GEN ** REC_WINS], wins, tabs, i, above + 1, b)
     owner = hint_witness("pcs_owners")
     assert log(owner) < log(xi)
-    orec = links * (owner * GEN) ** PCS_REC
-    reach = StackBuf(1)
-    reach[0] = GEN ** d
-    assert log(orec[GEN ** REC_REST]) < log(reach[0] * GEN)
+    oprev = links * owner
+    orec = oprev * GEN
+    assert_rest(orec[GEN ** REC_REST], d)
     again = pcs_parted(orec[GEN ** REC_WINS], wins, tabs, i, above + 1, b)
     node = pcs_walk(leaf, wins, rec, i)
     if const(b != 0):
-        if const(b + 1 == QW):
-            part = wins[GEN ** i] * INV_GEN * INV_GEN
-        else:
-            power = upper
-            for sq in unroll(0, b + 1):
-                power = power * power
-            part = wins[GEN ** i] / power * INV_GEN * INV_GEN
-        assert log(part) < PCS_PART_ARMS
+        # The arm of the window's bits below b, its bit b 1 (`pcs_parted`): a table entry, below PCS_PART_ARMS.
+        part = here[GEN ** (PART_TAB + 2 ** QW * b)]
         run = match(log(part), range(0, PCS_PART_ARMS), lambda a: shake_part(node, a))
-        rec[GEN ** i] = run
+        rec[GEN ** (PCS_RS * i)] = run
         node = run * GEN ** (PCS_BLK * b)
-    orun = orec[GEN ** i]
+    orun = orec[GEN ** (PCS_RS * i)]
     sib = const(PCS_BLK * b + PCS_SIB)
-    pcs_same_digest(node[GEN ** 0], node[GEN ** 1], node[GEN ** 2], orun[GEN ** sib], orun[GEN ** (sib + 2)], orun[GEN ** (sib + 1)])
+    pcs_same_digest(node, orun[GEN ** sib], orun[GEN ** (sib + 2)], orun[GEN ** (sib + 1)])
     rec[GEN ** REC_REST] = GEN ** (d + 1)
     return
 
 
-def pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c: Const, w: Const):
-    # A query's path of w windows from its leaf's node, by its tie c to the path before it in position order, prev.
+def pcs_path(leaf, prev, links, xi, tabs, cap, flags, c: Const, w: Const):
+    # A query's path of w windows from its leaf's node, by its tie c to the path before it in position order, prev,
+    # its record the next one, rec.
+    rec = prev * GEN
     if const(c // 2 == 0):
         pcs_reach(leaf, rec, prev, xi, cap, flags, c, w)
     elif const(c == PCS_TIE_SAME):
@@ -4804,42 +4875,149 @@ def pcs_cap(cap, flags, nodes_g):
     return
 
 
-def pcs_queries(cap, flags, eqw, queries, tabs, n_g, base: Const, w: Const):
+@inline
+def pcs_record(rec, query, leaf):
+    # A path's record: its query's windows and fold, and its leaf's node.
+    rec[GEN ** REC_WINS] = query[GEN ** Q_WINS]
+    rec[GEN ** REC_FOLD] = query[GEN ** Q_FOLD]
+    rec[GEN ** REC_LEAF] = leaf
+    return
+
+
+@inline
+def pcs_tie(leaf, prev, links, xi, tabs, cap, flags, met, w: Const):
+    # A query's path, by its hinted tie g^met to the path before it, prev (`pcs_path`), below PCS_TIE_LEVEL + QW w,
+    # a literal for each w.
+    if const(w == 1):
+        assert log(met) < 9
+        tied = match(log(met), range(0, 9), lambda c: pcs_path(leaf, prev, links, xi, tabs, cap, flags, c, 1))
+    elif const(w == 2):
+        assert log(met) < 15
+        tied = match(log(met), range(0, 15), lambda c: pcs_path(leaf, prev, links, xi, tabs, cap, flags, c, 2))
+    elif const(w == 3):
+        assert log(met) < 21
+        tied = match(log(met), range(0, 21), lambda c: pcs_path(leaf, prev, links, xi, tabs, cap, flags, c, 3))
+    else:
+        assert log(met) < 27
+        tied = match(log(met), range(0, 27), lambda c: pcs_path(leaf, prev, links, xi, tabs, cap, flags, c, 4))
+    return
+
+
+@inline
+def pcs_leaf0_pair(eqw, qa, qb):
+    # `pcs_leaf0` for two queries, their folds reading each entry of the eq table once. Returns pointers to their
+    # leaves' nodes.
+    row_a = StackBuf(LANES_0)
+    row_b = StackBuf(LANES_0)
+    hint_witness(row_a, "pcs_rows")
+    hint_witness(row_b, "pcs_rows")
+    msg_a = StackBuf(LANES_0 // 2 + 2)
+    msg_b = StackBuf(LANES_0 // 2 + 2)
+    for jb in unroll(0, LANES_0 // 2):
+        msg_a[jb] = pack64x2(row_a[2 * jb], row_a[2 * jb + 1])
+        msg_b[jb] = pack64x2(row_b[2 * jb], row_b[2 * jb + 1])
+    msg_a[LANES_0 // 2] = PCS_PAD
+    msg_a[LANES_0 // 2 + 1] = PCS_CLOSE_HI
+    msg_b[LANES_0 // 2] = PCS_PAD
+    msg_b[LANES_0 // 2 + 1] = PCS_CLOSE_HI
+    st_a = sponge_blocks(msg_a, 4, 1)
+    st_b = sponge_blocks(msg_b, 4, 1)
+    acc_a = StackBuf(LANES_0)
+    acc_b = StackBuf(LANES_0)
+    e = eqw[GEN ** 0]
+    acc_a[0] = e * row_a[LANES_0 - 1]
+    acc_b[0] = e * row_b[LANES_0 - 1]
+    for l in unroll(1, LANES_0):
+        e = eqw[GEN ** l]
+        acc_a[l] = acc_a[l - 1] + e * row_a[LANES_0 - 1 - l]
+        acc_b[l] = acc_b[l - 1] + e * row_b[LANES_0 - 1 - l]
+    qa[GEN ** Q_FOLD] = acc_a[LANES_0 - 1]
+    qb[GEN ** Q_FOLD] = acc_b[LANES_0 - 1]
+    leaf_a = addr(st_a)
+    leaf_b = addr(st_b)
+    return leaf_a, leaf_b
+
+
+@inline
+def pcs_leaf1_pair(eqw, qa, qb):
+    # `pcs_leaf1` for two queries, their folds reading each entry of the eq table once. Returns pointers to their
+    # leaves' nodes.
+    cells_a = StackBuf(PCS_ROW_CELLS + 3)
+    cells_b = StackBuf(PCS_ROW_CELLS + 3)
+    hint_witness(cells_a[0:PCS_ROW_CELLS], "pcs_rows")
+    hint_witness(cells_b[0:PCS_ROW_CELLS], "pcs_rows")
+    cells_a[PCS_ROW_CELLS] = PCS_PAD
+    cells_a[PCS_ROW_CELLS + 1] = 0
+    cells_a[PCS_ROW_CELLS + 2] = PCS_CLOSE_HI
+    cells_b[PCS_ROW_CELLS] = PCS_PAD
+    cells_b[PCS_ROW_CELLS + 1] = 0
+    cells_b[PCS_ROW_CELLS + 2] = PCS_CLOSE_HI
+    st_a = sponge_blocks(cells_a, 6, 1)
+    st_b = sponge_blocks(cells_b, 6, 1)
+    row_a = StackBuf(PCS_ROW)
+    row_b = StackBuf(PCS_ROW)
+    for p in unroll(0, PCS_ROW // 2):
+        lo, hi = split_limbs(cells_a[3 * p + 1])
+        row_a[2 * p] = cells_a[3 * p] + Y_SQ * lo
+        row_a[2 * p + 1] = hi + Y_TOWER * cells_a[3 * p + 2]
+        lo, hi = split_limbs(cells_b[3 * p + 1])
+        row_b[2 * p] = cells_b[3 * p] + Y_SQ * lo
+        row_b[2 * p + 1] = hi + Y_TOWER * cells_b[3 * p + 2]
+    acc_a = StackBuf(PCS_ROW)
+    acc_b = StackBuf(PCS_ROW)
+    e = eqw[GEN ** 0]
+    acc_a[0] = e * row_a[0]
+    acc_b[0] = e * row_b[0]
+    for l in unroll(1, PCS_ROW):
+        e = eqw[GEN ** l]
+        acc_a[l] = acc_a[l - 1] + e * row_a[l]
+        acc_b[l] = acc_b[l - 1] + e * row_b[l]
+    qa[GEN ** Q_FOLD] = acc_a[PCS_ROW - 1]
+    qb[GEN ** Q_FOLD] = acc_b[PCS_ROW - 1]
+    leaf_a = addr(st_a)
+    leaf_b = addr(st_b)
+    return leaf_a, leaf_b
+
+
+def pcs_queries(cap, flags, eqw, queries, tabs, n_g, pairs_g, odd_g, base: Const, w: Const):
     # A level's n_g = g^n queries, each opened once (`open_query`), in the order of their positions: its row hashed
-    # (`pcs_leaf0` at level 0, base = 1), then its path, of w windows below the cap, by its hinted tie g^met to the
-    # path before it (`pcs_path`), below PCS_TIE_LEVEL + QW w, a literal for each w. A path's record follows the
-    # one before it in links. The first one's follows a record whose windows pointer is 0, through which no tie but
-    # PCS_TIE_FIRST can read.
-    links = HeapBuf((n_g * GEN) ** PCS_REC)
+    # (`pcs_leaf0` at level 0, base = 1), then its path, of w windows below the cap, by its hinted tie to the path
+    # before it (`pcs_tie`). Two queries an iteration, pairs_g = g^(n // 2) iterations, their rows hashed and folded
+    # together, then their paths; the last query alone when odd_g = g^(n % 2) is g. The path at place p of the walk
+    # has its record at links * g^(p + 1) (PCS_RS) and is marked g^p. The first one's follows a record whose windows
+    # pointer is 0, through which no tie but PCS_TIE_FIRST can read.
+    links = HeapBuf(GEN ** PCS_RECS)
     links[GEN ** REC_WINS] = 0
     n_last = n_g * INV_GEN
-    for xi in mul_range(1, n_g):
-        prev = links * xi ** PCS_REC
-        rec = prev * GEN ** PCS_REC
-        query, met = open_query(queries, n_last, xi)
+    for xp in mul_range(1, pairs_g):
+        xa = xp * xp
+        xb = xa * GEN
+        prev = links * xa
+        rec_a = prev * GEN
+        rec_b = prev * GEN ** 2
+        query_a, met_a = open_query(queries, n_last, xa)
+        query_b, met_b = open_query(queries, n_last, xb)
+        if const(base == 1):
+            leaf_a, leaf_b = pcs_leaf0_pair(eqw, query_a, query_b)
+        else:
+            leaf_a, leaf_b = pcs_leaf1_pair(eqw, query_a, query_b)
+        pcs_record(rec_a, query_a, leaf_a)
+        pcs_record(rec_b, query_b, leaf_b)
+        pcs_tie(leaf_a, prev, links, xa, tabs, cap, flags, met_a, w)
+        pcs_tie(leaf_b, rec_a, links, xb, tabs, cap, flags, met_b, w)
+    if odd_g != 1:
+        prev = links * n_last
+        query, met = open_query(queries, n_last, n_last)
         if const(base == 1):
             leaf = pcs_leaf0(eqw, query)
         else:
             leaf = pcs_leaf1(eqw, query)
-        rec[GEN ** REC_WINS] = query[GEN ** Q_WINS]
-        rec[GEN ** REC_FOLD] = query[GEN ** Q_FOLD]
-        rec[GEN ** REC_LEAF] = leaf
-        if const(w == 1):
-            assert log(met) < 9
-            tied = match(log(met), range(0, 9), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c, 1))
-        elif const(w == 2):
-            assert log(met) < 15
-            tied = match(log(met), range(0, 15), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c, 2))
-        elif const(w == 3):
-            assert log(met) < 21
-            tied = match(log(met), range(0, 21), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c, 3))
-        else:
-            assert log(met) < 27
-            tied = match(log(met), range(0, 27), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c, 4))
+        pcs_record(prev * GEN, query, leaf)
+        pcs_tie(leaf, prev, links, n_last, tabs, cap, flags, met, w)
     return 0
 
 
-def pcs_tree(queries, alphas, tabs, n_g, capsel, wsel, base: Const, folds: Const):
+def pcs_tree(queries, alphas, tabs, n_g, pairs_g, odd_g, capsel, wsel, base: Const, folds: Const):
     # A level's tree: its cap hinted and checked up to its root, and its queries opened and walked into it, which
     # leaves every query's fold in its cell. Every opened row folds by the eq table of the level's challenges.
     # capsel = g^(depth - PCS_CAP_MIN). Returns the root's node.
@@ -4849,7 +5027,7 @@ def pcs_tree(queries, alphas, tabs, n_g, capsel, wsel, base: Const, folds: Const
     eqtree(alphas, eqs, folds)
     eqw = eqs * GEN ** (2 ** folds - 2)
     cap, leaves, reached = match(log(capsel), range(0, PCS_CAPS), lambda c: pcs_cap_hints(c + PCS_CAP_MIN))
-    opened = match(log(wsel), range(0, PCS_WINDOWS), lambda w: pcs_queries(leaves, reached, eqw, queries, tabs, n_g, base, w + 1))
+    opened = match(log(wsel), range(0, PCS_WINDOWS), lambda w: pcs_queries(leaves, reached, eqw, queries, tabs, n_g, pairs_g, odd_g, base, w + 1))
     return cap[GEN ** 3], cap[GEN ** 4], cap[GEN ** 5]
 
 
@@ -4947,7 +5125,7 @@ def pcs_level(lv, ls, pt, tabs, base: Const, folds: Const):
     no_rate = StackBuf(8)
     sl, lam = squeeze(fs0, no_rate, 0)
     lam_inv = 1 / (lam + is_zero(lam))  # any value at lam = 0, which scales every use
-    r0, r1, r2 = pcs_tree(queries, pt, tabs, n_g, ls[GEN ** LS_CAP], wsel, base, folds)
+    r0, r1, r2 = pcs_tree(queries, pt, tabs, n_g, ls[GEN ** LS_QP], ls[GEN ** LS_QO], ls[GEN ** LS_CAP], wsel, base, folds)
     assert lv[GEN ** LV_ROOT_LO] == r0 * Y_INV + r1 * Y_TOWER
     assert lv[GEN ** LV_ROOT_HI] == r2
     lv[GEN ** LV_QUERIES] = queries
@@ -5017,7 +5195,7 @@ def pcs_final(lv, ls, pt, tabs, yrsel):
     grind_check(pow0, tabs, QUERY_GRIND_BITS)
     fs0 = match(log(pair), range(0, PCS_PAIRS), lambda p: level_positions(word0, fs0, queries, tabs, sqz_g, PCS_PAIR_DEPTH[p], PCS_PAIR_CAP[p]))
     scaled = match(log(yrsel), range(0, PCS_YR_CAP), lambda y: pcs_final_scaled(final_msg, hs, y + 1))
-    r0, r1, r2 = pcs_tree(queries, pt, tabs, n_g, ls[GEN ** LS_CAP], wsel, 0, PCS_FOLD)
+    r0, r1, r2 = pcs_tree(queries, pt, tabs, n_g, ls[GEN ** LS_QP], ls[GEN ** LS_QO], ls[GEN ** LS_CAP], wsel, 0, PCS_FOLD)
     assert lv[GEN ** LV_ROOT_LO] == r0 * Y_INV + r1 * Y_TOWER
     assert lv[GEN ** LV_ROOT_HI] == r2
     checked = match(log(yrsel), range(0, PCS_YR_CAP), lambda y: pcs_final_folds(queries, hs, n_g, y + 1))
@@ -5107,6 +5285,8 @@ def pcs_shape(shape, i: Const):
         shape[GEN ** (at + LS_Q)] = GEN ** PCS_Q[il]
         shape[GEN ** (at + LS_QB)] = GEN ** (PCS_Q[il] // RES_BATCH)
         shape[GEN ** (at + LS_QR)] = GEN ** (PCS_Q[il] % RES_BATCH)
+        shape[GEN ** (at + LS_QP)] = GEN ** (PCS_Q[il] // 2)
+        shape[GEN ** (at + LS_QO)] = GEN ** (PCS_Q[il] % 2)
         shape[GEN ** (at + LS_SQZ)] = GEN ** (PCS_SQZ[il] - 2)
         shape[GEN ** (at + LS_GRIND)] = GEN ** PCS_GRIND[il]
         shape[GEN ** (at + LS_PAIR)] = GEN ** PCS_PAIR[il]

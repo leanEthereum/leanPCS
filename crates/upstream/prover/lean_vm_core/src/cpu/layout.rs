@@ -365,3 +365,36 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
         keccak_reduction,
     }
 }
+
+#[cfg(test)]
+mod committed_size_tests {
+    /// The committed words of a run of `LAYOUT_ROWS` (six table heights, comma separated) rows, `2^LAYOUT_LOG_MEM`
+    /// cells and `2^LAYOUT_LOG_BC` instructions, and what each table's columns take of them: a measurement.
+    #[test]
+    #[ignore = "a measurement"]
+    fn print_committed_size() {
+        let rows: Vec<usize> = std::env::var("LAYOUT_ROWS")
+            .unwrap()
+            .split(',')
+            .map(|r| r.trim().parse().unwrap())
+            .collect();
+        let rows: [usize; super::tables::N_TABLES] = rows.try_into().unwrap();
+        let log_mem: usize = std::env::var("LAYOUT_LOG_MEM").unwrap().parse().unwrap();
+        let log_bc: usize = std::env::var("LAYOUT_LOG_BC").map_or(16, |b| b.parse().unwrap());
+        let size = |rows| -> usize {
+            super::layout_of(log_bc, log_mem, rows)
+                .placements
+                .iter()
+                .flatten()
+                .map(|p| 1usize << p.variables)
+                .sum()
+        };
+        let total = size(rows);
+        eprintln!("committed {total} (2^{:.3})", (total as f64).log2());
+        for t in 0..super::tables::N_TABLES {
+            let mut doubled = rows;
+            doubled[t] = rows[t].next_power_of_two() * 2;
+            eprintln!("table {t}: rows {} (2^{}), its columns {} words", rows[t], rows[t].next_power_of_two().ilog2(), size(doubled) - total);
+        }
+    }
+}

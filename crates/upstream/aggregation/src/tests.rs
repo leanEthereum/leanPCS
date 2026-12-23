@@ -3947,6 +3947,33 @@ fn print_pcs_opening_costs() {
     }
 }
 
+/// The guest's rows for one opening of `2^PCS_N` words (default 23) alone, `pcs_open` without the claim's bytes, the
+/// exponent tables' rows subtracted. With `DBG_PROF=1 DBG_PROF_DUMP=<file>` the run writes its per-pc profile.
+#[test]
+#[ignore = "a measurement, on the openings cache"]
+fn print_pcs_open_rows() {
+    let n = std::env::var("PCS_N").map_or(23, |n| n.parse().unwrap());
+    if std::env::var("PCS_PLACEHOLDERS").is_ok() {
+        for (k, v) in placeholder_map(20).iter().filter(|(k, _)| k.starts_with("PCS_") || k.starts_with("LANES") || k.starts_with("QW") || k.starts_with("LIG")) {
+            eprintln!("{k} = {v}");
+        }
+    }
+    let tables = guest_snippet("    g_squares = exponent_tables()\n    return\n", 20);
+    let opening = pcs_open_guest();
+    let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
+    let hints = pcs_open_hints(&claim, &proof).unwrap().0;
+    let base = execute(&tables, &[], [F192::ZERO, F192::ZERO]).unwrap();
+    let alone = execute(&opening, &hints, [F192::ZERO, F192::ZERO]).unwrap();
+    let rows: Vec<usize> = (alone.rows().iter().zip(base.rows()))
+        .map(|(rows, base)| rows - base)
+        .collect();
+    eprintln!(
+        "n = {n}: pcs_open {} cycles, rows [XOR, MUL, SET, DEREF, JUMP, KECCAK] {rows:?}, {} cells",
+        alone.cycles - base.cycles,
+        alone.mem_used - base.mem_used,
+    );
+}
+
 /// A statement of the most claims, each the opening of `2^32` words, aggregates in one node.
 #[test]
 #[ignore = "on the openings cache; the largest node of leanPCS openings"]
