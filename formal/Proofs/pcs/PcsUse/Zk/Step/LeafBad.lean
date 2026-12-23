@@ -80,8 +80,9 @@ theorem leafBad_le_proved :
   have hideal := run_le_ideal (hidingDistinguisher_callsAtMost hD)
     (fun n logInvRate ↦ LeafOpen n logInvRate)
     (ENNReal.ofReal (goodError + leafError))
-    fun n logInvRate hvalid choose hchoose queries hqueries ↦
-      idealOpening_leafOpen_le hvalid choose hchoose queries hqueries
+    (fun n logInvRate hvalid choose hchoose queries hqueries ↦
+      idealOpening_leafOpen_le hvalid choose hchoose queries hqueries)
+    fun _ _ _ _ _ hz ↦ .inl fun ⟨_, _, hg⟩ ↦ hz (ZkLayoutFacts.oodOk_of_good hg)
   rw [choiceRun_hiding, bind_assoc] at hideal
   simp only [pure_bind] at hideal
   refine ((prEvent_bind_mono _ _ _ fun c ↦

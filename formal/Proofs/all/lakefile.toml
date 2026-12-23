@@ -131,6 +131,11 @@ root = "Test.Pi2Differential"
 name = "pi2-circuit-diff"
 root = "Test.Pi2CircuitDiff"
 
+# π2's circuit facts' evaluated checks (WP-π2b), on the deployed circuits.
+[[lean_exe]]
+name = "pi2-circuit-check"
+root = "Test.Pi2CircuitCheck"
+
 # The membership specification against the Rust's vectors (`v5z_statement_vectors`).
 [[lean_exe]]
 name = "membership-differential"

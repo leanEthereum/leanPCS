@@ -21,7 +21,8 @@ assume.
   completed by masks into an invisible table (`cancel`); masks alone make an invisible table with
   any words `rowBlock` of the row of a leaf that is not opened, for challenges that are good with
   that leaf among the opened positions (`moveBlock`); masks of no data make `2^1088` distinct rows
-  at a leaf (`freeRows`) and any first round message (`firstMessage`); and the facts on the
+  at a leaf (`freeRows`) and any first round message at an out-of-domain point the layout admits
+  (`firstMessage`, `oodOk`, which good challenges have: `oodOk_of_good`); and the facts on the
   layout's points and values.
 -/
 
@@ -74,6 +75,9 @@ class ZkLayoutFacts : Prop where
   /-- Good challenges are at a point that hides the data. -/
   hides_of_good : ∀ {n logInvRate : Nat} {p : Vector E n} {oodPoint : List E} {coins : Level0Coins},
     ZkLayout.good n logInvRate p oodPoint coins → ZkLayout.hides p = true
+  /-- Good challenges are at an out-of-domain point where masks set the first round message. -/
+  oodOk_of_good : ∀ {n logInvRate : Nat} {p : Vector E n} {oodPoint : List E} {coins : Level0Coins},
+    ZkLayout.good n logInvRate p oodPoint coins → ZkLayout.oodOk oodPoint
   /-- Some point hides the data. -/
   existsHiding : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate →
     ∃ p : Vector E n, ZkLayout.hides p = true
@@ -112,11 +116,12 @@ class ZkLayoutFacts : Prop where
       ∀ t t', stackWordFast (n + 2) logInvRate (ZkLayout.table (Vector.replicate _ 0) (κ t)).toArray x =
         stackWordFast (n + 2) logInvRate (ZkLayout.table (Vector.replicate _ 0) (κ t')).toArray x →
           t = t'
-  /-- At an out-of-domain point with no coordinate in `K` and a nonzero batching challenge, masks
-  alone, zero at the out-of-domain point, give the first round message of level `0` any constant
-  coefficient. -/
+  /-- At an out-of-domain point with no coordinate in `K` that the layout admits (`oodOk`), and a
+  nonzero batching challenge, masks alone, zero at the out-of-domain point, give the first round
+  message of level `0` any constant coefficient. -/
   firstMessage : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate → ∀ (p : Vector E n)
     (oodPoint : List E), oodPoint.length = n + 2 → (∀ x ∈ oodPoint, inK x = false) →
+    ZkLayout.oodOk oodPoint →
     ∀ epsilon : E, epsilon ≠ 0 → ∀ c : E,
     ∃ masks : Vector K (2 ^ (n + 2)),
       evalWords (ZkLayout.table (Vector.replicate _ 0) masks) oodPoint = 0 ∧
