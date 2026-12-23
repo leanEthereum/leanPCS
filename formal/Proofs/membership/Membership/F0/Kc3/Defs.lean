@@ -16,7 +16,7 @@ public import Membership.F0.Circ.Bytes
 /-!
 # The membershipT circuit's builder, in the form the proofs read
 
-A second transcription of `quotient::circuit::Builder` (`crates/membershipT/quotient/src/circuit.rs`), next to the
+A second transcription of `quotient::circuit::Builder` (`crates/membership/quotient/src/circuit.rs`), next to the
 Statement's (`formal/Statement/Spec.Membership/Circuit.lean`): the same rows in the same order, its loops written as
 `mapM` over `List.range` (the Statement's as `for` loops filling arrays). `Sim.lean`, `Loops.lean`, `Keccak.lean`,
 `Build.lean` prove the two make the same rows; `Semantics.lean`, `KeccakGadget.lean`, `Membership.lean` prove what
