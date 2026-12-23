@@ -21,10 +21,11 @@ namespace Pi2.Sound
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
 
-/-- **The setup's bound**: the honest words of π2's setup extracted (`PcsUse.honest_extracted`'s form, the setups'
-`2^41` calls and the honest opening's `2^60` added). -/
-def setupBound (Q : Nat) : Rat :=
-  LeanPcs.completenessBound (Q + 2 ^ 42) + LeanPcs.extractionBound (Q + 2 ^ 62) + 1 / 2 ^ 180
+/-- **The setup's bound**: π2's setup's honest words extracted from the setups' own log (`PcsUse.honest_extracted`:
+π1's commitment's `2^40` calls before π2's, the honest opening's `2^60`; below `2^-99`), then from the log of the setups
+and the adversary (no bad step and no fresh answer in `PcsUse.stableBad`: `PcsUse.capBad_le`, `PcsUse.fresh_le` on
+their `2^41 + Q` calls). -/
+def setupBound (Q : Nat) : Rat := 1 / 2 ^ 99 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 318
 
 /-- **The chain's bound**: bad sets of at most `2^43` challenges a call, and the transcript's collisions. -/
 def chainBound (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 42) / 2 ^ 149 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 256
@@ -49,21 +50,31 @@ theorem bounds_le (fold : Fold) (Q : Nat) :
   have hr := roundError_ge fold
   have hq : (0 : Rat) ≤ Q := Nat.cast_nonneg _
   set A : Rat := (Q : Rat) + 2 ^ 42 with hA
-  have hA0 : (2 : Rat) ^ 42 ≤ A := by rw [hA]; linarith
-  have h1 : A * ((2 ^ 43 + 2 ^ 41) / 2 ^ 192) ≤ A * pi2RoundError fold := mul_le_mul_of_nonneg_left hr (by positivity)
-  unfold setupBound chainBound pi2Bound LeanPcs.extractionBound LeanPcs.completenessBound LeanPcs.verifierCallBound
-  rw [← hA]
-  push_cast
-  have e1 : ((2 : Rat) ^ 41 + Q + (2 ^ 6 + 16 * (2 ^ 15 - 2)) + 2 ^ 15) ≤ A := by rw [hA]; norm_num; linarith
-  have e2 : ((Q : Rat) + 2 ^ 42 + 2 ^ 52) ≤ 2 ^ 11 * A := by rw [hA]; nlinarith
-  have e3 : ((Q : Rat) + 2 ^ 42 + 2 ^ 82) ≤ 2 ^ 41 * A := by rw [hA]; nlinarith
-  have e4 : ((Q : Rat) + 2 ^ 62 + 2 ^ 15) ≤ A + 2 ^ 63 := by rw [hA]; linarith
-  have s1 : (2 ^ 41 + Q + (2 ^ 6 + 16 * (2 ^ 15 - 2)) + 2 ^ 15 : Rat) ^ 2 ≤ A ^ 2 :=
-    pow_le_pow_left₀ (by positivity) e1 2
-  have s2 : ((Q : Rat) + 2 ^ 42 + 2 ^ 82) ^ 2 ≤ (2 ^ 41 * A) ^ 2 := pow_le_pow_left₀ (by positivity) e3 2
-  have s3 : ((Q : Rat) + 2 ^ 62 + 2 ^ 15) ^ 2 ≤ (A + 2 ^ 63) ^ 2 := pow_le_pow_left₀ (by positivity) e4 2
-  nlinarith [s1, s2, s3, e1, e2, e4, h1, sq_nonneg A, mul_pos (show (0 : Rat) < 2 ^ 42 by norm_num)
-    (show (0 : Rat) < 2 ^ 42 by norm_num)]
+  have hA0 : (0 : Rat) ≤ A := by rw [hA]; positivity
+  have hE : 16 * LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) ≤
+      A / 2 ^ 156 + A ^ 2 / 2 ^ 315 := by
+    unfold LeanPcs.extractionBound LeanPcs.verifierCallBound
+    set Y : Rat := ((2 ^ 41 + Q + (2 ^ 6 + 16 * (2 ^ 15 - 2)) : Nat) : Rat) + 2 ^ 15 with hY
+    have hY0 : 0 ≤ Y := by rw [hY]; positivity
+    have hYA : Y ≤ A := by rw [hY, hA]; push_cast; norm_num; linarith
+    have hY2 : Y ^ 2 ≤ A ^ 2 := pow_le_pow_left₀ hY0 hYA 2
+    have e : 16 * (Y / 2 ^ 160 + Y ^ 2 / 2 ^ 319) = Y / 2 ^ 156 + Y ^ 2 / 2 ^ 315 := by ring
+    rw [e]
+    exact add_le_add (div_le_div_of_nonneg_right hYA (by positivity))
+      (div_le_div_of_nonneg_right hY2 (by positivity))
+  have h1 : A / 2 ^ 149 ≤ A * pi2RoundError fold :=
+    le_trans (by rw [div_eq_mul_one_div]; exact mul_le_mul_of_nonneg_left (by norm_num) hA0)
+      (mul_le_mul_of_nonneg_left hr hA0)
+  have hmul : A * (pi2RoundError fold + 1 / 2 ^ 156) = A * pi2RoundError fold + A / 2 ^ 156 := by ring
+  unfold setupBound chainBound pi2Bound
+  rw [← hA, hmul]
+  have hsq : A ^ 2 / 2 ^ 315 + A ^ 2 / 2 ^ 318 + A ^ 2 / 2 ^ 256 ≤ A ^ 2 / 2 ^ 255 := by
+    have e : A ^ 2 / 2 ^ 255 - (A ^ 2 / 2 ^ 315 + A ^ 2 / 2 ^ 318 + A ^ 2 / 2 ^ 256) =
+        A ^ 2 * (1 / 2 ^ 255 - 1 / 2 ^ 315 - 1 / 2 ^ 318 - 1 / 2 ^ 256) := by ring
+    have hc : (0 : Rat) ≤ 1 / 2 ^ 255 - 1 / 2 ^ 315 - 1 / 2 ^ 318 - 1 / 2 ^ 256 := by norm_num
+    linarith [mul_nonneg (sq_nonneg A) hc]
+  have hcst : (1 : Rat) / 2 ^ 99 ≤ 1 / 2 ^ 96 := by norm_num
+  linarith [hE, h1, hsq, hcst]
 
 /-- **π2's soundness in the recursion**, from `Algebra` and the games' two remaining bounds. -/
 theorem pi2Sound_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algebra fold cells bad)

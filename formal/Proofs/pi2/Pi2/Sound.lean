@@ -12,6 +12,7 @@ public import Pi2.Sound.Claims
 public import Pi2.Sound.PcsSplit
 public import Pi2.Sound.Openings
 public import Pi2.Sound.End
+public import Pi2.Sound.NeedsSetup
 public import Pi2.Sound.Bad
 public import Pi2.Sound.Rel
 public import Pi2.Sound.Table
