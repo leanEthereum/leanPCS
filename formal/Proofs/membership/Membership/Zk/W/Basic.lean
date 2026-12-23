@@ -203,10 +203,10 @@ def wOn (e i : ℕ) : Bool :=
   if h = 0 then (lane % 2 == 0 || gG (lane / 2)) && decide (x < 2 ^ runBits)
   else lane % 2 == 1 && (gD (lane / 2) || (gS (lane / 2) && decide (x < 2 ^ hRunBits)))
 
-/-- **`W`'s pruned masks**: the words of `ρ` where `W`'s layout has masks (`wOn`), zero
-elsewhere. -/
-def pruneW {e : ℕ} (ρ : Vector K (2 ^ (e + 7))) : Vector K (2 ^ (e + 7)) :=
-  Vector.ofFn fun i ↦ if wOn e i.val then ρ[i] else 0
+/-- **`W`'s pruned masks**: the words of `ρ` where `W`'s layout has masks (`wOn`, the data of `2^n`
+words, `e = n − 5`), zero elsewhere. -/
+def pruneW {n : ℕ} (ρ : Vector K (2 ^ (n + 2))) : Vector K (2 ^ (n + 2)) :=
+  Vector.ofFn fun i ↦ if wOn (n - 5) i.val then ρ[i] else 0
 
 /-- `wOn` at the index of a cell is `wSupp`. -/
 theorem wOn_idx {e : ℕ} (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
@@ -229,20 +229,27 @@ theorem wOn_idx {e : ℕ} (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
   cases h <;> cases hu : u 0 <;> simp
 
 /-- **The cells of `pruneW`**: `ρ`'s where `W`'s layout has masks (`wSupp`), zero elsewhere. -/
-theorem cell_pruneW {e : ℕ} (ρ : Vector K (2 ^ (e + 7))) (x : Fin e → Bool) (h : Bool)
+theorem cell_pruneW {e : ℕ} (ρ : Vector K (2 ^ (e + 5 + 2))) (x : Fin e → Bool) (h : Bool)
     (u : Fin 6 → Bool) :
     cell (pruneW ρ) x h u = if wSupp x h u then cell ρ x h u else 0 := by
   unfold pruneW
   rw [← wOn_idx x h u]
   unfold cell
-  rw [Vector.getElem_ofFn]
+  rw [Vector.getElem_ofFn, Nat.add_sub_cancel]
   rfl
+
+/-- `pruneW` is additive. -/
+theorem pruneW_add {n : ℕ} (ρ ρ' : Vector K (2 ^ (n + 2))) :
+    pruneW (Vector.zipWith (· + ·) ρ ρ') = Vector.zipWith (· + ·) (pruneW ρ) (pruneW ρ') := by
+  ext i hi
+  simp only [pruneW, Vector.getElem_ofFn, Vector.getElem_zipWith]
+  split_ifs <;> simp
 
 /-- **Masks of `W`'s pruned layout with any cells where it has masks**: for words `M` by cells,
 zero where `W`'s layout has no masks, some `ρ` has `pruneW ρ`'s cells outside the data `M`. -/
 theorem exists_masks_W {e : ℕ} (M : (Fin e → Bool) → Bool → (Fin 6 → Bool) → K)
     (hM : ∀ x h u, ¬ (h = true ∧ u 0 = false) → wSupp x h u = false → M x h u = 0) :
-    ∃ ρ : Vector K (2 ^ (e + 7)),
+    ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
       ∀ x h u, ¬ (h = true ∧ u 0 = false) → cell (pruneW ρ) x h u = M x h u := by
   obtain ⟨ρ, -, hρ⟩ := exists_masks (e := e) M
   refine ⟨ρ, fun x h u hc ↦ ?_⟩
