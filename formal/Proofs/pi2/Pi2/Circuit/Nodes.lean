@@ -504,6 +504,307 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
     by_cases hA : shift + j < 8 * len <;> by_cases hW : j < width <;>
       first | (exfalso; omega) | simp [hA, hW]
 
+/-! ## Keccak-256 calls -/
+
+theorem rateBytes_length (s : KeccakState) : (Spec.rateBytes s).length = 136 := by
+  simp [Spec.rateBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+
+theorem val_of_producer {u p : Nat} (h1 : F.producerOf u = p) (h2 : p ≠ noneV) : F.val c w u = push c w p := by
+  unfold Flow.val
+  rw [h1, ite_eq_right (by simpa using h2)]
+
+variable {insts : Array InstIO}
+
+/-- **A checked Keccak-256 call holds its rate**: on a satisfying witness whose message values hold `data`'s bits,
+the call's digest (and rate) bits are those of Spec's sponge's rate on `data`. -/
+theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w) {id : Nat}
+    {msg : Array Bit} (h : callOk c F tr insts id msg = true) {data : Spec.Bytes} (hlen : msg.size = 8 * data.length)
+    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (msgBit data j)) :
+    HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
+      (Spec.rateBytes (Id.run (Spec.keccakStateWith Spec.keccakPerm data))) := by
+  unfold callOk at h
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, bne_iff_ne,
+    ne_eq] at h
+  obtain ⟨⟨⟨⟨⟨hchain, hd⟩, hr⟩, hr64⟩, hdp⟩, hrp⟩ := h
+  have hcs := chain_sound hok hw hchain hI hlen hmsg
+  have hT : msg.size / 1088 = data.length / 136 := by omega
+  rw [keccakStateWith_eq]
+  -- The last instance's outputs.
+  have hout : ∀ i, i / 64 < max 4 ((tr.rates.getD id #[]).size / 64) → i < 1088 →
+      push c w ((insts.getD (tr.perm.getD id 0 + (msg.size / 1088 + 1) - 1) default).outPos (i / 64) (i % 64)) =
+        ofBool (msgBit (Spec.rateBytes (spongeAfter data (data.length / 136))) i) := by
+    intro i hi hi'
+    have := hcs (msg.size / 1088) (by omega) (i / 64) (by omega) (fun _ ↦ hi) (i % 64) (Nat.mod_lt _ (by decide))
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega), Option.map_some,
+      Option.getD_some] at this
+    rw [show tr.perm.getD id 0 + (msg.size / 1088 + 1) - 1 = tr.perm.getD id 0 + msg.size / 1088 by omega, this,
+      hT, msgBit_rateBytes _ hi', wordsOf, show 64 * (i / 64) + i % 64 = i by omega]
+  refine ⟨rateBytes_length _, hd, fun i hi ↦ ?_, by omega, fun i hi ↦ ?_⟩
+  · rw [val_of_producer (hdp i hi).2 (by rw [← (hdp i hi).2]; exact (hdp i hi).1)]
+    exact hout i (by omega) (by omega)
+  · rw [val_of_producer (hrp i hi).2 (by rw [← (hrp i hi).2]; exact (hrp i hi).1)]
+    exact hout i (by have := Nat.div_lt_div_of_lt_of_dvd (Nat.dvd_of_mod_eq_zero hr64) hi; omega) (by omega)
+
+/-! ## Messages -/
+
+theorem array_getD_append {α : Type} (A B : Array α) (j : Nat) (d : α) :
+    (A ++ B).getD j d = if j < A.size then A.getD j d else B.getD (j - A.size) d := by
+  simp only [Array.getD_eq_getD_getElem?]
+  split
+  · rw [Array.getElem?_append_left (by omega)]
+  · rw [Array.getElem?_append_right (by omega)]
+
+theorem constantBits_size (B : Spec.Bytes) : (constantBits B).size = 8 * B.length := by
+  unfold constantBits
+  simp only [List.size_toArray, List.length_flatMap]
+  have : ∀ b : UInt8, (byteBits b).length = 8 := fun b ↦ by simp [byteBits]
+  simp only [this, List.map_const', List.sum_replicate, smul_eq_mul]
+  ring
+
+theorem constantBits_val (B : Spec.Bytes) {i : Nat} (hi : i < 8 * B.length) :
+    bitVal c F w ((constantBits B).getD i .zero) = ofBool (msgBit B i) := by
+  rw [constantBits_getD B hi]
+  cases msgBit B i <;> rfl
+
+/-- **Messages concatenate**: two messages holding two byte strings' bits hold their concatenation's. -/
+theorem msg_append {A B : Array Bit} {DA DB : Spec.Bytes} (hA : A.size = 8 * DA.length)
+    (hB : B.size = 8 * DB.length)
+    (hA' : ∀ j < A.size, bitVal c F w (A.getD j .zero) = ofBool (msgBit DA j))
+    (hB' : ∀ j < B.size, bitVal c F w (B.getD j .zero) = ofBool (msgBit DB j)) :
+    (A ++ B).size = 8 * (DA ++ DB).length ∧
+      ∀ j < (A ++ B).size, bitVal c F w ((A ++ B).getD j .zero) = ofBool (msgBit (DA ++ DB) j) := by
+  refine ⟨by simp [hA, hB]; ring, fun j hj ↦ ?_⟩
+  rw [array_getD_append, msgBit_append]
+  rw [Array.size_append] at hj
+  by_cases h1 : j < A.size
+  · rw [ite_eq_left h1, ite_eq_left (by omega)]
+    exact hA' j h1
+  · rw [ite_eq_right h1, ite_eq_right (by omega), hA]
+    exact hB' _ (by omega)
+
+/-- **The public input's facts the statement port gives**: 32 bytes, its words the statement limbs', its bits the
+public bits'. -/
+structure PublicOk (bv : Nat → K) (tr : Trace) (P : Spec.Bytes) : Prop where
+  len : P.length = 32
+  words : ∀ k < 4, (P.drop (8 * k)).take 8 = Spec.beBytes 8 (bv (tr.statementLimb.getD k 0)).lane.toNat
+  bits : ∀ j < 256, bv (tr.publicSelf.getD j 0) = ofBool (msgBit P j)
+
+/-! ## Every live node holds its value -/
+
+theorem getD_eq_getElem' {α : Type} [Inhabited α] (A : Array α) {i : Nat} (h : i < A.size) :
+    A.getD i default = A[i] := by
+  simp [Array.getD, h]
+
+/-- **Every live node of the expanded graph holds its value** on the public input `P` and the stream the witness
+spells, given the node checks and the free bits' checks. -/
+theorem nodes_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w)
+    (hb : bitsCheck c F tr = true) {stop : Nat → Bool} {iv P : Spec.Bytes} (hP : PublicOk (F.val c w) tr P)
+    (hchk : ∀ id < tr.nodes.size, tr.live.getD id false = true → nodeCheck c F tr insts stop iv id = true) :
+    ∀ id < tr.nodes.size, tr.live.getD id false = true →
+      NodeOk (F.val c w) tr (valuesOf default tr.nodes iv P (streamOf c F tr w)) id := by
+  intro id
+  induction id using Nat.strong_induction_on with
+  | _ id ih =>
+  intro hid hlive
+  have hc := hchk id hid hlive
+  dsimp only [nodeCheck] at hc
+  rw [Bool.and_eq_true, List.all_eq_true] at hc
+  obtain ⟨hops, hc⟩ := hc
+  have hops' : ∀ j ∈ operandsOf (tr.nodes.getD id default), j < id ∧ tr.live.getD j false = true := fun j hj ↦ by
+    have := hops j hj; simp only [Bool.and_eq_true, decide_eq_true_eq] at this; exact this
+  generalize hS : streamOf c F tr w = S
+  generalize hXd : valuesOf default tr.nodes iv P S = X
+  have hX : X[id]! = Id.run ((tr.nodes.getD id default).evalWith Spec.keccakPerm default iv P S X) := by
+    rw [← hXd, getD_eq_getElem' _ hid]
+    refine valuesOf_get _ _ _ _ _ hid fun a ha ↦ ?_
+    rw [nodeReads_default, ← getD_eq_getElem' _ hid] at ha
+    exact (hops' a ha).1
+  have IH : ∀ j ∈ operandsOf (tr.nodes.getD id default), NodeOk (F.val c w) tr X j := fun j hj ↦ by
+    have := ih j (hops' j hj).1 (by have := (hops' j hj).1; omega) (hops' j hj).2
+    rwa [hS, hXd] at this
+  have hXop : ∀ j, j < id → (tr.nodes.getD j default = tr.nodes.getD j default) → True := fun _ _ _ ↦ trivial
+  clear hXop
+  unfold NodeOk
+  generalize hN : tr.nodes.getD id default = n at hc hX IH hops'
+  cases n with
+  | const c0 c1 c2 =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at hc
+    obtain ⟨⟨⟨hL, h0⟩, h1⟩, h2⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    rw [hX]
+    exact ⟨hL, by rw [linEq_const hok hw h0, linEq_const hok hw h1, linEq_const hok hw h2]; rfl⟩
+  | statement k =>
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+    obtain ⟨⟨⟨⟨hL, hk⟩, h0⟩, h1⟩, h2⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    rw [hX]
+    exact statement_ok hok hw hk hL h0 h1 h2 (hP.words k hk)
+  | input offset len =>
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+    obtain ⟨⟨hL, hlen⟩, hc⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    rw [hX]
+    show ElemOk _ _ (inputOf (Spec.bytesAt S offset len) len)
+    rw [← hS]
+    split at hc
+    · rename_i hall
+      simp only [List.all_eq_true, List.mem_range] at hall
+      exact input_hashed hok hw hb hlen hall hL hc
+    · simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range, Bool.not_eq_true'] at hc
+      obtain ⟨h24, hq⟩ := hc
+      subst h24
+      exact input_free hlen (fun q hq' ↦ by
+        have := hq q hq'; exact this) hN hL
+  | add a b =>
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', List.all_eq_true, List.mem_range] at hc
+    obtain ⟨⟨⟨⟨⟨ha, hb'⟩, hL⟩, hLa⟩, hLb⟩, hl⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    have IHa := IH a (by simp [operandsOf])
+    have IHb := IH b (by simp [operandsOf])
+    unfold NodeOk at IHa IHb
+    rw [ha] at IHa
+    rw [hb'] at IHb
+    simp only [Bool.false_eq_true, ↓reduceIte] at IHa IHb
+    rw [hX]
+    exact add_limbs hok hw hl IHa IHb hL
+  | mul a b =>
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', Bool.or_eq_true] at hc
+    obtain ⟨⟨⟨⟨⟨ha, hb'⟩, hL⟩, hLa⟩, hLb⟩, hm⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    have IHa := IH a (by simp [operandsOf])
+    have IHb := IH b (by simp [operandsOf])
+    unfold NodeOk at IHa IHb
+    rw [ha] at IHa
+    rw [hb'] at IHb
+    simp only [Bool.false_eq_true, ↓reduceIte] at IHa IHb
+    rw [hX]
+    show ElemOk _ _ ((X[a]!).toE * (X[b]!).toE)
+    rcases hm with hm | hm
+    · exact mul_limbs hok hw hm IHa IHb hL
+    · rw [mul_comm]; exact mul_limbs hok hw hm IHb IHa hL
+  | low h =>
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hc
+    obtain ⟨⟨hL, hh⟩, hp⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    have IHh := IH h (by simp [operandsOf])
+    unfold NodeOk at IHh
+    rw [hh, ite_eq_left rfl] at IHh
+    obtain ⟨hl136, _, hdig, _⟩ := IHh
+    rw [hX]
+    exact challenge_ok (k := 0) hok hw hL (by omega) (fun p hp' ↦ hdig p (by omega)) (fun i hi ↦ by
+      simpa using hp i hi)
+  | wide h k =>
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hc
+    obtain ⟨⟨hL, hh⟩, hp⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    have IHh := IH h (by simp [operandsOf])
+    unfold NodeOk at IHh
+    rw [hh, ite_eq_left rfl] at IHh
+    obtain ⟨hl136, _, _, hr, hrate⟩ := IHh
+    have hp0 := hp 0 (by decide)
+    unfold packBytes at hp0
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hp0
+    rw [hX]
+    exact challenge_ok hok hw hL (by omega) (fun p hp' ↦ hrate p (by omega)) hp
+  | narrow h =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at hc
+    obtain ⟨⟨⟨⟨hL, hh⟩, h0⟩, h1⟩, h2⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    have IHh := IH h (by simp [operandsOf])
+    unfold NodeOk at IHh
+    rw [hh, ite_eq_left rfl] at IHh
+    obtain ⟨hl136, _, hdig, _⟩ := IHh
+    rw [hX]
+    exact narrow_ok hok hw hL (by omega) hdig h0 h1 h2
+  | bits v shift width =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at hc
+    obtain ⟨⟨⟨hL, h1⟩, h2⟩, hc⟩ := hc
+    simp only [isHashNode, Bool.false_eq_true, ↓reduceIte]
+    have hv : v < id := (hops' v (by simp [operandsOf])).1
+    split at hc
+    · rename_i offset len hvn
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true] at hc
+      obtain ⟨⟨⟨⟨⟨hlen, hall⟩, hs⟩, hwd⟩, _⟩, hp⟩ := hc
+      have hvlt : v < tr.nodes.size := by omega
+      have hXv : X[v]! = .elem (inputOf (Spec.bytesAt S offset len) len) := by
+        rw [← hXd, valuesOf_get _ _ _ _ _ hvlt (fun a ha ↦ by
+          rw [nodeReads_default, ← getD_eq_getElem' _ hvlt, hvn] at ha; simp [operandsOf] at ha),
+          ← getD_eq_getElem' _ hvlt, hvn]
+        rfl
+      rw [hX]
+      show ElemOk _ _ (eBits (X[v]!).toE shift width)
+      rw [hXv, ← hS]
+      exact bits_ok hok hw hb hL h1 h2 hlen hall hs (by simpa using hwd) hp
+    · cases hc
+  | seed =>
+    simp only [Bool.and_eq_true, beq_iff_eq] at hc
+    obtain ⟨hpc, hcall⟩ := hc
+    simp only [isHashNode, ↓reduceIte]
+    rw [hX]
+    show HashOk _ _ _ (Spec.rateBytes (Id.run (Spec.keccakStateWith Spec.keccakPerm (Spec.Pi1.name ++ iv ++ P))))
+    obtain ⟨_, _, _, _, _, hpub⟩ := bitsCheck_spec hb
+    have hC : ∀ j < (tr.publicCopy.map Bit.v).size, bitVal c F w ((tr.publicCopy.map Bit.v).getD j .zero) =
+        ofBool (msgBit P j) := by
+      intro j hj
+      rw [Array.size_map, hpc] at hj
+      rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (by omega), Option.map_some,
+        Option.getD_some, ← hP.bits j hj]
+      have e : tr.publicCopy[j]'(by omega) = tr.publicCopy.getD j 0 := by simp [Array.getD, show j < tr.publicCopy.size by omega]
+      show F.val c w _ = _
+      rw [e, ← linAll_val hok hw, linEq_eval (hpub j hj).2, LinForm.eval_atom]
+    obtain ⟨h12s, h12⟩ := msg_append (c := c) (F := F) (w := w) (constantBits_size _) (constantBits_size _)
+      (fun j hj ↦ constantBits_val _ (by rwa [constantBits_size] at hj))
+      (fun j hj ↦ constantBits_val _ (by rwa [constantBits_size] at hj)) (DA := pi1Name) (DB := iv)
+    obtain ⟨hs, hm⟩ := msg_append h12s (by rw [Array.size_map, hpc, hP.len]) h12 hC
+    exact call_ok hok hw hI hcall hs hm
+  | hash st f t =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hc
+    obtain ⟨⟨⟨⟨⟨hst, hft⟩, htn⟩, h8t⟩, hhash⟩, hcall⟩ := hc
+    simp only [isHashNode, ↓reduceIte]
+    have IHs := IH st (by simp [operandsOf])
+    unfold NodeOk at IHs
+    rw [hst, ite_eq_left rfl] at IHs
+    obtain ⟨hl136, hds, hdig, _⟩ := IHs
+    rw [hX]
+    show HashOk _ _ _ (Spec.rateBytes (Id.run (Spec.keccakStateWith Spec.keccakPerm
+      ((X[st]!).bytes.take 32 ++ (S.drop f).take (t - f)))))
+    have hA : ((tr.digests.getD st #[]).map Bit.v).size = 8 * ((X[st]!).bytes.take 32).length := by
+      simp [hds, hl136]
+    have hA' : ∀ j < ((tr.digests.getD st #[]).map Bit.v).size,
+        bitVal c F w (((tr.digests.getD st #[]).map Bit.v).getD j .zero) =
+          ofBool (msgBit ((X[st]!).bytes.take 32) j) := by
+      intro j hj
+      rw [Array.size_map, hds] at hj
+      rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (by omega), Option.map_some,
+        Option.getD_some]
+      show F.val c w _ = _
+      have := hdig j hj
+      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega), Option.getD_some] at this
+      rw [this]
+      unfold msgBit
+      rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega)]
+    have hBs : (((List.range (8 * (t - f))).map fun k ↦ streamMsgBit tr (8 * f + k)).toArray).size =
+        8 * ((S.drop f).take (t - f)).length := by
+      rw [← hS]; simp [streamOf_length]; omega
+    have hB' : ∀ j < (((List.range (8 * (t - f))).map fun k ↦ streamMsgBit tr (8 * f + k)).toArray).size,
+        bitVal c F w ((((List.range (8 * (t - f))).map fun k ↦ streamMsgBit tr (8 * f + k)).toArray).getD j .zero) =
+          ofBool (msgBit ((S.drop f).take (t - f)) j) := by
+      intro j hj
+      simp only [List.size_toArray, List.length_map, List.length_range] at hj
+      rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map, List.getElem?_range hj,
+        Option.map_some, Option.getD_some]
+      have hi := hhash (j / 8) (by omega)
+      have := streamMsgBit_val hok hw hb (i := f + j / 8) (j := j % 8) (by omega) hi (Nat.mod_lt _ (by decide))
+      rw [show 8 * (f + j / 8) + j % 8 = 8 * f + j by omega, hS] at this
+      rw [this]
+      unfold msgBit
+      rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),
+        List.getElem?_drop, show (8 * f + j) / 8 = f + j / 8 by omega, show (8 * f + j) % 8 = j % 8 by omega]
+    obtain ⟨hs, hm⟩ := msg_append hA hBs hA' hB'
+    exact call_ok hok hw hI hcall hs hm
+  | ringWeight k n =>
+    simp at hc
+
 end Pi2.Circuit
 
 end

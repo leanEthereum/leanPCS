@@ -195,10 +195,12 @@ def nodeCheck (id : Nat) : Bool :=
         len == 24 && (List.range 24).all fun q ↦
           !(tr.hashed.getD (offset + q) false) && (freeOwner tr).getD (offset + q) noneV == id)
   | .add a b =>
+    !isHashNode (tr.nodes.getD a default) && !isHashNode (tr.nodes.getD b default) &&
     L.size == 3 && (limbsOf tr a).size == 3 && (limbsOf tr b).size == 3 &&
       (List.range 3).all fun l ↦ linEq (linE c F stop (L.getD l 0))
         ((LinForm.atom ((limbsOf tr a).getD l 0)).add (.atom ((limbsOf tr b).getD l 0)))
   | .mul a b =>
+    !isHashNode (tr.nodes.getD a default) && !isHashNode (tr.nodes.getD b default) &&
     L.size == 3 && (limbsOf tr a).size == 3 && (limbsOf tr b).size == 3 &&
       (eMulOk c F stop L (limbsOf tr a) (limbsOf tr b) || eMulOk c F stop L (limbsOf tr b) (limbsOf tr a))
   | .low h =>
