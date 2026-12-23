@@ -37,6 +37,17 @@ open Membership.Zk.T (tZkLayout)
 -- The deployed index is a large computation: never unfold it.
 attribute [local irreducible] deployedIndex
 
+/-! ## The budgets -/
+
+/-- The honest commitment's bound (`Calls.commitH_cost`). -/
+def commitCalls : Nat := 2 ^ 54 * 5 + 32
+
+/-- `T`'s honest commitment on `zkAttempts` masks (`Calls.zkCommitH_cost`). -/
+def tCommitCalls : Nat := 2 * (2 ^ 54 * 5 + 64)
+
+/-- **The environments' own calls**: at most `2^84`. -/
+def envCalls : Nat := 2 ^ 84
+
 section Generic
 
 -- `PcsUse.Zk.Calls`' counts are stated under a layout; any serves.
@@ -279,7 +290,7 @@ theorem indexOpenE_cost (index : Option (Prover.Committed indexShapeD)) (r : Opt
 theorem prefixE_bind_cost {β : Type} (witness : Witness)
     (f : Option (Prover.Committed indexShapeD) × Columns → OracleComp ESpec β) (E : Nat)
     (hf : ∀ x, Common.QueryCostAtMost (f x) envCost E) :
-    Common.QueryCostAtMost (prefixE witness >>= f) envCost (2 ^ 54 * 5 + 32 + E) := by
+    Common.QueryCostAtMost (prefixE witness >>= f) envCost (commitCalls + E) := by
   unfold prefixE
   simp only [bind_assoc, pure_bind]
   refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := E) indexCommit_cost (fun index ↦ ?_) (Nat.le_refl _)
@@ -298,18 +309,18 @@ attribute [local instance] tZkLayout
 theorem tValid : ZkValid tDataVars Spec.Frame.logInvRate :=
   ZkLayout.Valid.zk (show ZkLayout.Valid tDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
 
-/-- **`T`'s honest commitment** on its masks drawn costs at most `2 (5 · 2^54 + 64)`, then the continuation. -/
+/-- **`T`'s honest commitment** on its masks drawn costs at most `tCommitCalls`, then the continuation. -/
 theorem tCommit_bind_cost {β : Type} (data : Vector K tDataLen)
     (f : Option (Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) → OracleComp ESpec β) (E : Nat)
     (hf : ∀ x, Common.QueryCostAtMost (f x) envCost E) :
     Common.QueryCostAtMost (liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>= fun masks ↦
       maskedCommitH envOps.hash envOps.perm (n := tDataVars) Spec.Frame.logInvRate data masks >>= f) envCost
-      (2 * (2 ^ 54 * 5 + 64) + E) := by
+      (tCommitCalls + E) := by
   refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
   have hlen : masks.length = zkAttempts := length_of_mem_support_draws _ _ masks hmasks
   refine cost_bind ((Calls.zkCommitH_cost hashCost_envOps _ tValid data masks).mono ?_) hf le_rfl
   rw [hlen]
-  rfl
+  exact Nat.le_refl _
 
 /-- **`T`'s honest opening** costs at most `openCalls + foldsCalls`. -/
 theorem tProve_cost (committed : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E tDataVars) :
@@ -318,6 +329,83 @@ theorem tProve_cost (committed : Prover.Committed ⟨tDataVars + 2, Spec.Frame.l
   Calls.zkProveStopH_cost' hashCost_envOps tValid committed p grindTries
 
 end T
+
+/-! ## A first phase, the environment's work, a decision -/
+
+/-- **A phase, then a continuation**: if the phase followed by any of the decisions `G i` costs at most `B`, and after
+each possible result of the phase the continuation costs at most `E` more than the decisions do, then the phase and
+the continuation cost at most `B + E`. -/
+theorem phase_bind_cost {ι α β γ : Type} {ι' : Type} {spec : OracleSpec.{0, 0} ι'} {w : ι' → Nat} (x : OracleComp spec α)
+    (G : ι → α → OracleComp spec γ) (f : α → OracleComp spec β) (B E : Nat) (i₀ : ι)
+    (hx : ∀ i, Common.QueryCostAtMost (x >>= G i) w B)
+    (hf : ∀ a ∈ support x, ∀ r, (∀ i, Common.QueryCostAtMost (G i a) w r) →
+      Common.QueryCostAtMost (f a) w (r + E)) :
+    Common.QueryCostAtMost (x >>= f) w (B + E) := by
+  induction x using OracleComp.inductionOn generalizing B with
+  | pure a =>
+    rw [pure_bind]
+    exact hf a (by simp) B fun i ↦ by simpa using hx i
+  | query_bind t k ih =>
+    have hx' : ∀ i, w t ≤ B ∧ ∀ u, Common.QueryCostAtMost (k u >>= G i) w (B - w t) := fun i ↦ by
+      have := hx i
+      rwa [bind_assoc, Common.isWeightBound_query_bind_iff] at this
+    rw [bind_assoc, Common.isWeightBound_query_bind_iff]
+    have hB := (hx' i₀).1
+    refine ⟨by omega, fun u ↦ ?_⟩
+    refine (ih u (B - w t) (fun i ↦ (hx' i).2 u) fun a ha ↦ hf a ?_).mono (by omega)
+    simp only [mem_support_bind_iff]
+    exact ⟨u, by simp, ha⟩
+
+theorem ownW_le : commitCalls + (labelCalls + 2) + tCommitCalls + (labelCalls + 10) + openCalls +
+    (openCalls + foldsCalls) ≤ envCalls := by
+  simp only [commitCalls, tCommitCalls, envCalls, labelCalls, openCalls, foldsCalls, Calls.levelCost,
+    Calls.proverCosts, Calls.verifierCosts, blocks, grindTries]
+  norm_num
+
+section W
+
+attribute [local instance] wZkLayout
+
+/-- **`W`'s environment after a first phase makes at most `Q + 2^84` calls**, if the first phase followed by any of
+its decisions makes at most `Q`, and its statements' resolved claims have at most `2^80` bytes. -/
+theorem envWWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
+    (hQ : ∀ proof, Common.QueryCostAtMost (start >>= fun s ↦ s.2.2 proof) envCost Q)
+    (hst : ∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 2 ^ 80) :
+    (envWWith start).CallsAtMost (Q + envCalls) := by
+  intro commitment proof
+  unfold envWWith
+  simp only [bind_assoc, pure_bind]
+  refine phase_bind_cost start (fun (p : Option Spec.Membership.Proof) s ↦ s.2.2 p) _ Q envCalls none hQ
+    fun s hs r hr ↦ ?_
+  have hl : ∀ index, blocks (label index s.1).length ≤ labelCalls := blocks_label_le (hst s hs)
+  have hown := ownW_le
+  refine (prefixE_bind_cost s.2.1 _ ((labelCalls + 2) + (tCommitCalls + ((labelCalls + 10) + (openCalls +
+    ((openCalls + foldsCalls) + r))))) fun x ↦ ?_).mono (by omega)
+  refine (Calls.cost_bind_of_support (b := tCommitCalls + ((labelCalls + 10) + (openCalls +
+    ((openCalls + foldsCalls) + r)))) ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (hl _) 2))
+    fun ach hach ↦ ?_).mono le_rfl
+  obtain ⟨hc1, hc2⟩ := mem_support_alphaE hach
+  refine (tCommit_bind_cost _ _ ((labelCalls + 10) + (openCalls + ((openCalls + foldsCalls) + r)))
+    fun t ↦ ?_).mono (by omega)
+  rcases t with _ | tCommitted
+  · simp only [pure_bind]
+    exact cost_pure _ _
+  · simp only [bind_assoc, pure_bind]
+    refine (Calls.cost_bind_of_support (b := openCalls + ((openCalls + foldsCalls) + r))
+      ((claimsE_cost _ _ _ _ hc1 hc2 _).mono (Nat.add_le_add_right (hl _) 10)) fun c _ ↦ ?_).mono le_rfl
+    refine cost_bind (indexOpenE_cost _ _) (fun _ ↦ ?_) le_rfl
+    exact cost_bind (tProve_cost _ _) (fun _ ↦ hr _) le_rfl
+
+/-- **`W`'s environment of a distinguisher of at most `Q` calls makes at most `Q + 2^84` calls**, for a statement
+whose resolved claim has at most `2^80` bytes. -/
+theorem envW_callsAtMost {distinguisher : Security.Membership.Distinguisher} {Q : Nat}
+    (hD : ∀ proof, (distinguisher proof).QueryCostAtMost Rpm.permutationCallCost Q) (statement : Statement)
+    (witness : Witness) (hst : statement.resolvedClaim.bytes.length ≤ 2 ^ 80) :
+    (envW statement witness distinguisher).CallsAtMost (Q + envCalls) :=
+  envWWith_callsAtMost (fun proof ↦ by simpa using liftE_cost _ _ (hD proof))
+    fun s hs ↦ by simp only [support_pure, Set.mem_singleton_iff] at hs; subst hs; exact hst
+
+end W
 
 end Membership.Zk.Compose
 
