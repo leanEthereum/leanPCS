@@ -148,7 +148,7 @@ values). The chain, its errors summing to at most `zkBound`
 
 | Step | From | To | Status |
 |---|---|---|---|
-| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | stated: the transfer of leanPCS's hash, the deployed prover's single attempts and openings against `maskedCommitH`/`zkProveStopH`, its runs with no proof |
+| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved from `UnifCoupling` and `DeployedBad` (`realClosePre_of_unif`, `Compose/Real/`): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
@@ -175,11 +175,21 @@ ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`.
 
 The steps after the first are stated after any first phase (`envWWith`, `GoodStart`: in scope, or a constant
 decision), so the pre-proof statement uses them unchanged. The ideal worlds are the simulator's games
-(`idealWorld_toProbComp`, `idealPre_Pr`). `Compose/Holds.lean` puts them together: `zeroKnowledge_both_of`
-(one proof and pre-proof, from `DeployedClose`, `MaskedCost` and `EndClose`; `Compose/Real/`: `realClosePre_of`).
+(`idealWorld_toProbComp`, `idealPre_Pr`). `Compose/Holds.lean` puts them together:
+`zeroKnowledge_both_of_open : UnifCoupling → DeployedBad → wiringCheck = true → AlphaFresh → VerifierAccepts →
+ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`.
 
-**Several proofs** (`Compose/Multi/`, `zeroKnowledgeMulti_of`): `ZeroKnowledgeMulti simulator` from `DeployedClose`,
-`EndClose` and the provers' calls (`ProofCost maskedE C` in an environment's calls, `ProofCostR Cd` in the model's,
+**What is left of `RealClose`** (`Compose/Real/`, stated, not proved): **`UnifCoupling`**, at a fixed permutation the
+reporting deployed prover on uniform tables and `hybW1`'s prover couple (the deployed proof is the masked one unless
+reported): the masks' first tables coupled, the tables equal through the layouts (`toWords_wTable`,
+`toWords_tTable`, `T`'s data round trip), the points (`wPoint_eq`, `tPoint_eq`, `verifyWith_claimsAt`), the openings
+(`zkProveStopH_eq_proveH`); a whole-goal `simp` of the two provers times out in the kernel, so it goes branch by branch
+for a generic index; **`DeployedBad`**, the reported runs (a first commitment attempt refused, an opening's point not
+hiding, a level-0 fold challenge in `K`, `T`'s data degenerate) within `gapError N`, fresh challenges (`fresh_le`,
+completeness's `Staged`, `BadS`, `Chain`).
+
+**Several proofs** (`Compose/Multi/`, `zeroKnowledgeMulti_of`, `zeroKnowledgeMulti_of_open`): `ZeroKnowledgeMulti
+simulator` from `DeployedClose`, `EndClose` and the provers' calls (`ProofCost maskedE C` in an environment's calls, `ProofCostR Cd` in the model's,
 `maskedZ` within `Cz`), when the errors fit `zkMultiBound`:
 
 | Step | Statement | Status |
@@ -189,7 +199,8 @@ decision), so the pre-proof statement uses them unchanged. The ideal worlds are 
 | the hash transfer, once | `multiTransfer_of` (`transferZ`) | proved |
 | the hybrid over the requests in the random-oracle model | `zeroKnowledgeMulti_of` (`Multi/Chain.lean`: `hyb`, `cut`, `cut_honest`, `cut_fake`; `stepClose_of_end`: one request is the one-proof chain after a first phase holding the earlier simulated proofs) | proved from `EndClose` |
 
-The errors fit `zkMultiBound k Q` when a proof's calls are at most `2^33` (`C`, `Cd`), and not at `k = 0`, where
+The errors fit `zkMultiBound k Q` when a proof's calls are at most `2^33` (`C`, `Cd`; `multi_arith`, for `k ≥ 1`;
+the counts proved so far, `envCalls`, `maskedCost_holds`, are generic, `2^84` to `2^90`), and not at `k = 0`, where
 `zkMultiBound 0 Q = 0` while the ideal world's simulator is only indifferentiable (the transfer's `Q²/2^508`).
 `SimExtractable` is not proved: its simulated proofs program `H`, and the verifier of the challenge frame may read
 the programmed answers (the weak notion in the fully programmable model, which the previous formalization did not

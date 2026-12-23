@@ -14,6 +14,10 @@ public import Membership.Zk.Compose.EndClose.All
 * **`zeroKnowledgeMulti_of_end`**: several proofs (`Security.Membership.ZeroKnowledgeMulti`) from the last step, the
   transfer for the whole game with `hybW1`'s prover (`MultiTransfer maskedE`) and a proof's calls (`ProofCost`),
   when their errors fit `zkMultiBound`.
+* **`zeroKnowledge_both_of_open`**, **`zeroKnowledgeMulti_of_open`**: from what is left of the first step
+  (`UnifCoupling`, `DeployedBad`, `Real/`) and of the last (`AlphaFresh`, `VerifierAccepts`, `EndClose/`), the
+  evaluated `wiringCheck`, and for several proofs the provers' calls (`multi_arith`: the errors fit from one request on
+  with `2^33` calls a proof).
 * **`zeroKnowledgeMulti_of`**: the same with the transfer proved (`multiTransfer_of`, `abortBound_of_end`): from
   `DeployedClose`, `EndClose` and the provers' calls (an environment's `C`, the model's `Cd`, the transfer's oracles'
   `Cz` a proof), when the errors fit `zkMultiBound`.
@@ -60,24 +64,24 @@ theorem deployedClose_of_unif (hu : UnifCoupling) (hb : DeployedBad) : DeployedC
   deployedClose_of (deployedCoupled_of (deployedCoupling_of (proverCoupling_of_unif hu))) hb
 
 /-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from what is left of the first step
-(`UnifCoupling`, `DeployedBad`) and of the last (`HonestAccepts`), and the evaluated `wiringCheck`. -/
+(`UnifCoupling`, `DeployedBad`) and of the last (`AlphaFresh`, `VerifierAccepts`), and the evaluated `wiringCheck`. -/
 theorem zeroKnowledge_both_of_open (hu : UnifCoupling) (hb : DeployedBad)
-    (hW : Membership.Completeness.wiringCheck = true) (ha : HonestAccepts) :
+    (hW : Membership.Completeness.wiringCheck = true) (hα : AlphaFresh) (hv : VerifierAccepts) :
     Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  zeroKnowledge_both_of_steps (realClosePre_of_unif hu hb) (endClose_of_accepts hW ha)
+  zeroKnowledge_both_of_steps (realClosePre_of_unif hu hb) (endClose_of_accepts hW (honestAccepts_of hα hv))
 
-/-- **Membership's zero knowledge for several proofs**, from what is left of the first and last steps, the evaluated
-`wiringCheck` and the provers' calls (`C` an environment's, `Cd` the model's), when the errors fit `zkMultiBound`
-(`hybW1`'s prover makes at most `2^90` calls of the transfer's oracles, `maskedCost_holds`). -/
+/-- **Membership's zero knowledge for several proofs**, from what is left of the first and last steps (as above), the
+evaluated `wiringCheck` and the provers' calls (`C` an environment's, `Cd` the model's), when the errors fit
+`zkMultiBound` (`hybW1`'s prover makes at most `2^90` calls of the transfer's oracles, `maskedCost_holds`). -/
 theorem zeroKnowledgeMulti_of_open {C Cd : Nat} (hu : UnifCoupling) (hb : DeployedBad)
-    (hW : Membership.Completeness.wiringCheck = true) (ha : HonestAccepts)
+    (hW : Membership.Completeness.wiringCheck = true) (hα : AlphaFresh) (hv : VerifierAccepts)
     (hC : Multi.ProofCost Multi.maskedE C) (hCd : Multi.ProofCostR Cd)
     (harith : ∀ k Q : Nat,
       (k * (gapError (Q + k * Cd) + (Multi.chainError (Q + k * C) +
           ((Q + k * 2 ^ 90 + 2 ^ 90 : Nat) : Rat) ^ 2 / 2 ^ 508)) + ((Q + k * 2 ^ 90 : Nat) : Rat) ^ 2 / 2 ^ 508) +
         k * (2 * Multi.chainError (Q + k * C)) ≤ Security.Membership.zkMultiBound k Q) :
     Security.Membership.ZeroKnowledgeMulti simulator :=
-  zeroKnowledgeMulti_of (deployedClose_of_unif hu hb) (endClose_of_accepts hW ha) hC hCd
+  zeroKnowledgeMulti_of (deployedClose_of_unif hu hb) (endClose_of_accepts hW (honestAccepts_of hα hv)) hC hCd
     (fun st w h ↦ maskedCost_holds st w (claimBounded _ _ h.1 h.2)) harith
 
 /-- info: 'Membership.Zk.Compose.zeroKnowledgeMulti_of_open' depends on axioms: [propext, Classical.choice, Quot.sound]
