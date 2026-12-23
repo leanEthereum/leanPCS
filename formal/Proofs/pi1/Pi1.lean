@@ -71,12 +71,10 @@ one run pairs the recorder's nodes with their values on the stream (`PM`), and e
 simulated by the verifier on `E` (`sim_*`, by the tactics of `Pi1.Graph.Tactic`), `reduce` included (`sim_reduce`);
 the claims' bytes are compared in `Pi1.Graph.Bytes` and `claims_eq`.
 
-**Knowledge soundness, down to the identity model** (`Pi1.Sound`). The proof targets
-`Security.Pi1.KnowledgeSoundness` for the extractor `Pi1.Sound.extractor` (`C1`'s words, extracted under the
-commitment the stream names, decoded by `Pi1.Sound.decode`: the memory read off `C1`'s columns, the halting step
-count). **`Pi1.Sound.Inst.knowledgeSoundness_of_pieces`** proves it from π1-rec4's PIOP's pieces (`Inst.Pieces`:
-the identity model's bridges at each deployment in scope) and the numeric check of the chain's sum over rounds
-(`chainSum ≤ 3 · 2^950`). Proved on the way, with no hypothesis:
+**Knowledge soundness** (`Pi1.Sound`): **`Pi1.Sound.knowledgeSoundness_holds :
+Security.Pi1.KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode)`**, with no hypothesis, at `ksBound Q`
+(about 136 bits as `Q/ε`), for the extractor `C1`'s words extracted under the commitment the stream names, decoded
+by `Pi1.Sound.decode` (the memory read off `C1`'s columns, the halting step count). Its parts:
 
 * the experiment as a game with openings and its PCS layer (`Pi1.Sound.Game`, `Pcs`, `End`: `knowledgeSoundness_of`);
 * the code link (`Pi1.Sound.Code.reduce_obsEq`: the reduction is the chain program `prog`, observationally;
@@ -89,8 +87,15 @@ the identity model's bridges at each deployment in scope) and the numeric check 
   the addresses (`Pi1.Stack`), the reference shapes evaluated (`Pi1.Sound.Link.Shapes`), the arithmetic
   (`Pi1.Sound.Inst.arith_le`);
 * π1-rec4's PIOP from its identity model, its errors, counts and last link (`Pi1.Ids`, `Pi1.Piop`: `piop`,
-  `piop_count`, `lostWon`).
+  `piop_count`, `lostWon`; `Pi1.Sound.Inst.knowledgeSoundness_of_pieces`);
+* the identity model's bridges (`Pi1.Ids.Bridges4`, `FinalBridges`; their catalog in `Pi1.Ids.Build`): the bus model
+  read off `C1` (`Pi1.Ids.busModel`: the heap `hdOf`, its realizing the Keccak VM's bus, the constraint vectors
+  `cvecOf` and `cvec_ok`), the identities as polynomials (`polys`) and their vanishing at `t` (`diffsEval`) or as
+  polynomials (`mainOfPolys`), the coordinate functionals at `SHA3`'s heights (`eval_yP_pointE`, kernel-checked),
+  `Z_bad ≠ 0`, the slots' points (`slotsShort`), the degrees (`degBound`, `2^31`), the relations' number
+  (`relCount`, `187` and `189`), the rounds (`rounds_rec4_of`);
+* the chain's sum over rounds at both reference shapes (`Pi1.Sound.hcs_of`, by the kernel, with leanPCS's level-0
+  lists `86` and `171`); the assembly `Pi1.Sound.knowledgeSoundness_of_ids`.
 
-Left: the identity model's bridges (`Pi1.Ids.Bridges4`, the bus model `Pi1.Piop.BusModelG`, the identities as
-polynomials, `FinalBridges`; their catalog is in `Pi1.Ids.Build`), then the sum over rounds evaluated; completeness.
+Left: completeness.
 -/
