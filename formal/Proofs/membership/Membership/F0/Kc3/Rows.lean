@@ -90,11 +90,11 @@ theorem rows_getD (r : ℕ) (hr : r < 2 ^ 22) : (membershipT 22).rows.getD r idl
   rw [membership_eq, finish_rows_getD 22 pw qr.2 r hr, run_pw]
   unfold closedRow anchorRow sources
   by_cases h11 : r < 11
-  · rw [if_pos h11, if_pos h11]
-  · rw [if_neg h11, if_neg h11]
+  · rw [ite_eq_left h11, ite_eq_left h11]
+  · rw [ite_eq_right h11, ite_eq_right h11]
     by_cases hR : 2 ^ 22 - 16 ≤ r
-    · rw [if_pos hR, if_pos hR]
-    · rw [if_neg hR, if_neg hR]
+    · rw [ite_eq_left hR, ite_eq_left hR]
+    · rw [ite_eq_right hR, ite_eq_right hR]
       exact append_getD_rows _ _ _
 
 theorem rows_size : (membershipT 22).rows.size = 2 ^ 22 := by

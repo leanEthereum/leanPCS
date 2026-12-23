@@ -73,19 +73,19 @@ theorem length_packAll_pw : (packAll pw qr.2.rows.size).length = 504 := by
   rw [length_packAll pw _ pw_length, pw_len]
 
 theorem closedRow_anchor {r : ℕ} (h : r < 11) : closedRow r = anchorRow r := by
-  unfold closedRow; rw [if_pos h]
+  unfold closedRow; rw [ite_eq_left h]
 
 theorem closedRow_random {r : ℕ} (h1 : ¬ r < 11) (h2 : 2 ^ 22 - 16 ≤ r) :
     closedRow r = (RandomShape.of (2 ^ 22 - 1 - r)).row := by
-  unfold closedRow; rw [if_neg h1, if_pos h2]
+  unfold closedRow; rw [ite_eq_right h1, ite_eq_left h2]
 
 theorem closedRow_built {r : ℕ} (h1 : ¬ r < 11) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : r < qr.2.rows.size) :
     closedRow r = qr.2.rows.getD r idle := by
-  unfold closedRow; rw [if_neg h1, if_neg h2, if_pos h3]
+  unfold closedRow; rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
 
 theorem closedRow_pack {r : ℕ} (h1 : ¬ r < 11) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : ¬ r < qr.2.rows.size) :
     closedRow r = (packAll pw qr.2.rows.size).getD (r - qr.2.rows.size) idle := by
-  unfold closedRow; rw [if_neg h1, if_neg h2, if_neg h3]
+  unfold closedRow; rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
 
 /-- **Every row of the closed circuit reads rows below `S + 504` only.** -/
 theorem closedRow_reads (r : ℕ) :
@@ -172,14 +172,14 @@ theorem cell_slots_lt : ∀ c < 4 * (membershipT 22).rows.size, ∀ a,
   unfold slotOfCell at h
   have hr : c / 4 < (membershipT 22).rows.size := by omega
   by_cases h0 : c % 4 = 0
-  · rw [if_pos h0] at h; exact slots_lt _ hr a (Or.inl h)
-  rw [if_neg h0] at h
+  · rw [ite_eq_left h0] at h; exact slots_lt _ hr a (Or.inl h)
+  rw [ite_eq_right h0] at h
   by_cases h1 : c % 4 = 1
-  · rw [if_pos h1] at h; exact slots_lt _ hr a (Or.inr (Or.inl h))
-  rw [if_neg h1] at h
+  · rw [ite_eq_left h1] at h; exact slots_lt _ hr a (Or.inr (Or.inl h))
+  rw [ite_eq_right h1] at h
   by_cases h2 : c % 4 = 2
-  · rw [if_pos h2] at h; exact slots_lt _ hr a (Or.inr (Or.inr h))
-  rw [if_neg h2] at h
+  · rw [ite_eq_left h2] at h; exact slots_lt _ hr a (Or.inr (Or.inr h))
+  rw [ite_eq_right h2] at h
   cases h; omega
 
 /-- The circuit's σ as a function (irreducible: unfolding it would evaluate the circuit). -/
@@ -196,7 +196,7 @@ def ErrIdx (d : ℕ) : Prop := d % 4 = 0 ∨ (d % 4 = 2 ∧ d / 4 < 11) ∨ 2 ^ 
 
 theorem slotOfCell_out (r : ℕ) : slotOfCell (membershipT 22).rows (4 * r + 3) = some (3 + r) := by
   unfold slotOfCell
-  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), show (4 * r + 3) / 4 = r by omega]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show (4 * r + 3) / 4 = r by omega]
 
 /-- A reading cell's slot is a row's only if it reads that row. -/
 theorem slot_read_row {c r' : ℕ} (hc : c < 4 * 2 ^ 22) (h3 : c % 4 ≠ 3)
@@ -218,21 +218,21 @@ theorem slot_read_row {c r' : ℕ} (hc : c < 4 * 2 ^ 22) (h3 : c % 4 ≠ 3)
       subst e
       exact hs r'' rfl
   by_cases h0 : c % 4 = 0
-  · rw [if_pos h0] at h; exact key _ hb.1 h
-  rw [if_neg h0] at h
+  · rw [ite_eq_left h0] at h; exact key _ hb.1 h
+  rw [ite_eq_right h0] at h
   by_cases h1 : c % 4 = 1
-  · rw [if_pos h1] at h; exact key _ hb.2.1 h
-  rw [if_neg h1] at h
+  · rw [ite_eq_left h1] at h; exact key _ hb.2.1 h
+  rw [ite_eq_right h1] at h
   by_cases h2 : c % 4 = 2
-  · rw [if_pos h2] at h; exact key _ hb.2.2 h
+  · rw [ite_eq_left h2] at h; exact key _ hb.2.2 h
   omega
 
 theorem anchor_y (k : ℕ) (hk : 8 ≤ k) (hk' : k < 11) :
     slotOfCell (membershipT 22).rows (4 * k + 1) = some (k - 8) := by
   unfold slotOfCell
-  rw [if_neg (by omega), if_pos (by omega), show (4 * k + 1) / 4 = k by omega, rows_getD k (by omega)]
+  rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * k + 1) / 4 = k by omega, rows_getD k (by omega)]
   unfold closedRow anchorRow sources
-  rw [if_pos (by omega)]
+  rw [ite_eq_left (by omega)]
   have e : ((List.range 8).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [Src.zero, Src.one, Src.three]).getD
       k .zero = [Src.zero, Src.one, Src.three].getD (k - 8) .zero := by
     rw [List.getD_append_right _ _ _ _ (by simp; omega)]

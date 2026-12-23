@@ -5,6 +5,7 @@ module
 
 public import Membership.F0.Kc3.Pole
 public import Base.Kc3.Protocol
+public import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -80,7 +81,7 @@ def valE (w : ℕ → E) : Src → E
 theorem anchor_c (k : ℕ) (hk : 8 ≤ k) (hk' : k < 11) :
     slotOfCell (membershipT 22).rows (4 * k + 2) = some (k - 8) := by
   unfold slotOfCell
-  rw [if_neg (by omega), if_neg (by omega), if_pos (by omega), show (4 * k + 2) / 4 = k by omega,
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show (4 * k + 2) / 4 = k by omega,
     rows_getD k (by omega), closedRow_anchor (by omega)]
   unfold anchorRow sources
   have e : ((List.range 8).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [Src.zero, Src.one, Src.three]).getD
@@ -130,16 +131,16 @@ theorem read_cell {w : ℕ → E} (hc : CopiesIdx w) (hp : PinsC w) {c : ℕ} (h
 
 theorem slot_x (r : ℕ) (hr : r < 2 ^ 22) :
     slotOfCell (membershipT 22).rows (4 * r) = kSlot (closedRow r).x := by
-  unfold slotOfCell; rw [if_pos (by omega), show 4 * r / 4 = r by omega, rows_getD r hr]
+  unfold slotOfCell; rw [ite_eq_left (by omega), show 4 * r / 4 = r by omega, rows_getD r hr]
 
 theorem slot_y (r : ℕ) (hr : r < 2 ^ 22) :
     slotOfCell (membershipT 22).rows (4 * r + 1) = kSlot (closedRow r).y := by
-  unfold slotOfCell; rw [if_neg (by omega), if_pos (by omega), show (4 * r + 1) / 4 = r by omega, rows_getD r hr]
+  unfold slotOfCell; rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 1) / 4 = r by omega, rows_getD r hr]
 
 theorem slot_c (r : ℕ) (hr : r < 2 ^ 22) :
     slotOfCell (membershipT 22).rows (4 * r + 2) = kSlot (closedRow r).c := by
   unfold slotOfCell
-  rw [if_neg (by omega), if_neg (by omega), if_pos (by omega), show (4 * r + 2) / 4 = r by omega, rows_getD r hr]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 2) / 4 = r by omega, rows_getD r hr]
 
 theorem rowBelow_lt {s : Src} (h : RowBelow (qr.2.rows.size + 504) s) : ∀ r', s = .row r' → r' < 2 ^ 22 := by
   intro r' hr

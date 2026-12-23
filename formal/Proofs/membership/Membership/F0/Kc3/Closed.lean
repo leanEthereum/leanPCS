@@ -139,7 +139,7 @@ theorem packRows_getD : ∀ (l : List Src) (acc : Src) (base i : ℕ), i < l.len
     rw [packRows_getD l _ (base + 1) i (by omega)]
     by_cases hi : i = 0
     · subst hi; simp
-    · first | (simp [hi]; done) | (simp [hi]; omega)
+    · simp [hi]
 
 theorem packEnd_cons : ∀ (l : List Src) (acc : Src) (base : ℕ), l ≠ [] →
     packEnd l acc base = .row (base + l.length - 1)
@@ -157,7 +157,7 @@ theorem reverse_take_getD (bits : List Src) (h : bits.length = 64) (i : ℕ) (hi
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_reverse (by simp [h]; omega)]
   simp only [List.length_take, h, show min 63 64 = 63 from rfl]
   rw [List.getElem?_take]
-  simp [show 63 - 1 - i < 63 by omega, show 63 - 1 - i = 62 - i by omega]
+  simp [show 63 - 1 - i < 63 by omega]
 
 /-- **One word's packing rows.** -/
 theorem run_packWord (bits : List Src) (h : bits.length = 64) (b : Builder) :
@@ -223,7 +223,7 @@ theorem packAll_getD : ∀ (ws : List (List Src)) (base J i : ℕ), (∀ bits �
       packAll_getD ws (base + 63) J i (fun x hx => h x (List.mem_cons_of_mem _ hx)) (by simpa using hJ) hi]
     congr 2
     by_cases h0 : i = 0
-    · subst h0; simp <;> omega
+    · subst h0; simp; omega
     · congr 1; omega
 
 end Membership.F0.Kc3Closed
