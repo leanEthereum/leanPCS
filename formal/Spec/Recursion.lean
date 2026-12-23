@@ -7,16 +7,16 @@ public import Spec.Pi2.Data.S32Circuit
 public import Spec.Pi2.Data.Setup
 public import Spec.Pi1.Data.Shapes
 public import Spec.Pi1.Data.Graph
+public import Spec.Pi2.Compile
 
 /-!
 # The recursion's deployment
 
-π1-rec4 under π2v10: the reference shapes (8 and 128 signatures), the setup commitments, the IV (`leanvm-rec-iv-v4`).
-
-Port in progress (WP0 froze the names): what is marked `STUB(WP-…)` is a placeholder, an `opaque`
-constant or a placeholder body, which the named work package replaces by the transcription of the Rust,
-keeping the name. The signatures are WP0's best reading of the Rust; the package that fills a stub may refine
-its signature, and says so.
+π1-rec4 under π2v10 (`crates/leanvm/rec`): for each fold (D8t's fold values, S32's sumcheck), the instance π2's PIOP
+contract is built for (`Pi2.Instance`: the compiled circuit, its setup commitment of `σ`, π1's contract IV, π1's
+claims the contract encodes), at the reference shape (128 signatures, π1's setup roots `SetupRoots::REFERENCE`:
+deployed) and at the benchmark's (8 signatures). The IV is `keccak256("leanvm-rec-iv-v4" ‖ π1's contract IV ‖ the
+setup's root ‖ its out-of-domain answer ‖ the circuit's digest ‖ log N)` (`prover::iv`).
 -/
 
 @[expose] public section
@@ -24,23 +24,32 @@ its signature, and says so.
 namespace Spec.Recursion
 
 /-- The IV's tag (`leanvm-rec-iv-v4`). -/
-def ivTag : Bytes := ascii "leanvm-rec-iv-v4"
+def ivTag : Bytes := Pi2.ivTag
 
-/-- **A deployment**: π1's shape and setup commitment, π2's fold. STUB(WP-S4) -/
+/-- **A deployment**: π1's shape, π2's fold and the instance of its contract. -/
 structure Deployment where
   pi1Shape : Pi1.Shape
-  pi1Setup : LeanPcs.Commitment
   fold : Pi2.Fold
+  inst : Pi2.Instance
   deriving Inhabited
 
-/-- The deployment's IV (binds the circuit, its width and the setup). STUB(WP-S4) -/
-opaque Deployment.iv (deployment : Deployment) : Bytes
+/-- The deployment's IV (`prover::iv`, `Pi2.Instance.iv`): it binds π1's contract IV, the setup, the circuit (its
+digest hashes the row width) and `log N`. -/
+def Deployment.iv (d : Deployment) : Bytes := d.inst.iv
 
-/-- The reference deployment of a fold (128 signatures). STUB(WP-S4) -/
-def reference (fold : Pi2.Fold) : Deployment := ⟨Pi1.Data.reference, default, fold⟩
+/-- π1's contract IV of the deployment is the one π1's verifier derives at its shape, program IV and setup
+(`Pi1.contractIv`), as an evaluable check. -/
+def Deployment.pi1IvAgrees (d : Deployment) (programIv : Bytes) (pi1Setup : LeanPcs.Commitment) : Bool :=
+  Pi1.contractIv d.pi1Shape programIv pi1Setup == d.inst.pi1Iv
 
-/-- The benchmark's deployment of a fold (8 signatures). STUB(WP-S4) -/
-def bench8 (fold : Pi2.Fold) : Deployment := ⟨Pi1.Data.bench8, default, fold⟩
+/-- The PIOP contract's function of the deployment (`Pi2.Instance.verifyFrame`). -/
+def Deployment.verifyFrame (d : Deployment) (input : Bytes) : Option Bytes := d.inst.verifyFrame input
+
+/-- **The reference deployment** of a fold (128 signatures): the deployed contracts. -/
+def reference (fold : Pi2.Fold) : Deployment := ⟨Pi1.Data.reference, fold, Pi2.referenceInstance fold⟩
+
+/-- The benchmark's deployment of a fold (8 signatures, the committed proof's setup roots). -/
+def bench8 (fold : Pi2.Fold) : Deployment := ⟨Pi1.Data.bench8, fold, Pi2.bench8Instance fold⟩
 
 end Spec.Recursion
 

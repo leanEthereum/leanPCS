@@ -113,3 +113,14 @@ root = "Test.EipVectors"
 [[lean_exe]]
 name = "evm-graph-diff"
 root = "Test.EvmGraph"
+
+# π2's verifier (both folds) against the Rust's real proofs (`crates/leanvm/rec/tests/lean_statement_keccak.rs`).
+[[lean_exe]]
+name = "pi2-differential"
+root = "Test.Pi2Differential"
+
+# π2's circuit compiler (`Spec.Pi2.Compile`) against the Rust's, on the vectors of
+# `crates/leanvm/rec/tests/{lean_circuit_keccak,lean_d8_circuit,lean_pad_counts}.rs`.
+[[lean_exe]]
+name = "pi2-circuit-diff"
+root = "Test.Pi2CircuitDiff"
