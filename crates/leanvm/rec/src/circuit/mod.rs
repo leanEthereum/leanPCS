@@ -11,6 +11,7 @@ pub mod keccak;
 pub mod keccak32;
 pub mod keccak8;
 pub mod layout;
+pub mod pack4;
 pub mod plan;
 pub mod spec;
 pub mod units;
