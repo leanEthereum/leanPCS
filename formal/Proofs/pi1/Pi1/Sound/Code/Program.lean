@@ -125,6 +125,34 @@ def mainRelsE (shape : Shape) (publicWords alphas weights : List E) (beta gamma 
 
 /-! ## `C2`: the heap and the quotients -/
 
+/-- **A heap block's relation** (`reduce`'s step 6): an unused block's leaves are one; a used block's
+`R_b(o_b + t) P_pull + scale · Q_b(t) = P_push`, its leaf quotient's chunks recorded. -/
+def heapBlockStepE (h : Nat) (active w : List E) (m : MainRels)
+    (acc : Array (Relation E) × Array (Nat × List Nat)) (bi : Block × Nat) :
+    Array (Relation E) × Array (Nat × List Nat) :=
+  let (relations, leafChunks) := acc
+  let (block, index) := bi
+  let mixed := (List.range h).map fun l ↦
+    let constant := pointE (block.position >>> l)
+    if l < block.r then w[l]! + constant else constant
+  let n := 2 ^ block.r
+  let wr := w[block.r]!
+  match block.leaves with
+  | .unused => (relations.push ⟨[term .heap mixed 1], 1⟩, leafChunks)
+  | leaves =>
+    let (pull, push, count, scale) : E × E × Nat × E := match leaves with
+      | .memory => (m.memoryPull, m.memoryPush, degree (2 * (n - 1)) n + 1, wr)
+      | .bytecode => (m.bytecodePull, m.bytecodePush, degree (2 * (n - 1)) n + 1, wr)
+      | .table tIdx =>
+        let part := m.parts.toArray[tIdx]!
+        let z := active[tIdx]!
+        let sq := z * z
+        (part.pull * wr + sq, part.push * wr + sq, tableLeafCount (tables.getD tIdx default) block.r, wr * z)
+      | .unused => (1, 1, 0, 1)
+    let sizes := chunks count
+    let quotient := quotientTermsE (fun chunk ↦ .leafQuotient index chunk) sizes w scale
+    (relations.push ⟨term .heap mixed pull :: quotient, push⟩, leafChunks.push (index, sizes))
+
 /-- **`C2`'s relations** (`reduce`'s step 6): the heap's value, its tree, its root, each block's leaves (a used
 block's leaf quotient's chunks recorded), the constraint quotient's chunks. Returns the relations after `relations`
 and the leaf chunks. -/
@@ -145,29 +173,7 @@ def heapRelationsE (shape : Shape) (active : List E) (weights : List E) (beta : 
   let init := beta + weights[0]! * sepState + weights[1]! + weights[2]!
   let fin := beta + weights[0]! * sepState + weights[1]! * gpow (2 ^ lb - 1) + weights[2]!
   let relations := relations.push ⟨[term .heap atOne init], fin⟩
-  let (relations, leafChunks) := heap.blocks.zipIdx.foldl
-    (fun (acc : Array (Relation E) × Array (Nat × List Nat)) (block, index) ↦
-      let (relations, leafChunks) := acc
-      let mixed := (List.range h).map fun l ↦
-        let constant := pointE (block.position >>> l)
-        if l < block.r then w[l]! + constant else constant
-      let n := 2 ^ block.r
-      let wr := w[block.r]!
-      match block.leaves with
-      | .unused => (relations.push ⟨[term .heap mixed 1], 1⟩, leafChunks)
-      | leaves =>
-        let (pull, push, count, scale) : E × E × Nat × E := match leaves with
-          | .memory => (m.memoryPull, m.memoryPush, degree (2 * (n - 1)) n + 1, wr)
-          | .bytecode => (m.bytecodePull, m.bytecodePush, degree (2 * (n - 1)) n + 1, wr)
-          | .table tIdx =>
-            let part := m.parts.toArray[tIdx]!
-            let z := active[tIdx]!
-            let sq := z * z
-            (part.pull * wr + sq, part.push * wr + sq, tableLeafCount (tables.getD tIdx default) block.r, wr * z)
-          | .unused => (1, 1, 0, 1)
-        let sizes := chunks count
-        let quotient := quotientTermsE (fun chunk ↦ .leafQuotient index chunk) sizes w scale
-        (relations.push ⟨term .heap mixed pull :: quotient, push⟩, leafChunks.push (index, sizes)))
+  let (relations, leafChunks) := heap.blocks.zipIdx.foldl (heapBlockStepE h active w m)
     (relations, (#[] : Array (Nat × List Nat)))
   (relations.push ⟨quotientTermsE .constraintQuotient constraintChunks w 1, m.constraintValue⟩, leafChunks)
 
