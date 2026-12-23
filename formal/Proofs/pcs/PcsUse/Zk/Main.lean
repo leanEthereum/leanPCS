@@ -6,6 +6,7 @@ public import PcsUse.Zk.Stop.Real
 public import PcsUse.Zk.Step.RomCloseLazy
 public import PcsUse.Zk.Step.EverBad
 public import PcsUse.Zk.Step.RefuseClose
+public import PcsUse.Zk.Step.EnvLift
 
 /-!
 # One leanPCS opening in a masked layout is zero knowledge
@@ -16,10 +17,10 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Main.lean` 
 `zeroKnowledge_holds : ZeroKnowledge zkSimulator zkBound`, for any `ZkLayout` with its facts
 (`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`), from the steps of `Stop/Real.lean`, `Step/` and
 `Simulator.lean` (`zeroKnowledge_of_steps`). The three steps between `romWorldE` and the ideal
-world hold for every environment (`Environment`, `Hybrids.lean`); the distinguisher's
-(`envOf`) is the one used here (`romWorld_eq_romWorldE`, `envOf_callsAtMost`). Every world after the real one runs the opening that
-stops at the first fold challenge of level `0` in `K`, on both sides of the Fiat-Shamir run
-(`stopInK`, `stopScript`), and so does the simulator:
+world hold for every environment (`Environment`, `Hybrids.lean`); the distinguisher's (`envOf`)
+is the one used here (`romWorld_eq_romWorldE`, `envOf_callsAtMost`). Every world after the real
+one runs the opening that stops at the first fold challenge of level `0` in `K`, on both sides of
+the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator:
 
 | step | from | to | error |
 | --- | --- | --- | --- |

@@ -57,7 +57,8 @@ theorem lift_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
     exact ⟨Nat.zero_le _, fun i ↦ ih i⟩
 
 /-- An environment's query costs, in the game, its `envCost`. -/
-theorem askE_callCost (t : ESpec.Domain) : Common.QueryCostAtMost (askE t) callCost (envCost t) := by
+theorem askE_callCost (t : ESpec.Domain) :
+    Common.QueryCostAtMost (askE t) callCost (envCost t) := by
   rcases t with t | ⟨data, digest⟩
   · exact (Common.isWeightBound_query (spec := LSpec) callCost (.inl t)).mono
       (by rcases t with _ | _ | _ <;> simp [callCost, envCost])

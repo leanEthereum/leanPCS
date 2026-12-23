@@ -215,7 +215,8 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) :
             by_cases hall : (o2.all fun x ↦ !inK x) = true
             · simp only [hall, ↓reduceIte]
               exact Coupled.pure_pure fun c s h ↦
-                ⟨h.1, ⟨rfl, rfl, first, tail, hl, rfl, h.2.1⟩, fun _ hcm ↦ by cases hcm; exact h.2.2⟩
+                ⟨h.1, ⟨rfl, rfl, first, tail, hl, rfl, h.2.1⟩,
+                  fun _ hcm ↦ by cases hcm; exact h.2.2⟩
             · simp only [hall]
               exact (Coupled.zkCommit data rest).mono (fun c s h ↦ h.1) fun _ _ _ _ h ↦ h
 
@@ -305,7 +306,7 @@ theorem Coupled.envQuery_tree (t : ESpec.Domain) (tree : Tree) :
       runL (lazyOps.hash data) σ s >>= fun z ↦ runL (lazyOps.program data digest) z.1.2 z.2 :=
     runL_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ s
   rw [hR, hL, runR_hash, runL_hash, bind_map_left, bind_map_left]
-  simp only [runR_program', runL_program]
+  simp only [runR_program, runL_program]
   by_cases hp : Pending [] s.2 data
   · refine relTriple_of_bad fun w hw ↦ ?_
     rw [mem_support_bind_iff] at hw

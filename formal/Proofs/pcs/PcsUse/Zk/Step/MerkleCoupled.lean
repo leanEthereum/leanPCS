@@ -912,7 +912,7 @@ theorem runL_hash (data : Bytes) (σ : RomSim) (s : RomCache × List LazyEvent) 
   rfl
 
 /-- The programming of a point in the real run: written in the cache of `H`. -/
-theorem runR_program' (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache) :
+theorem runR_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache) :
     runR (lazyOps.program data digest) σ c =
       pure (((), σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)) := by
   simp [runR, lazyOps, lazyImpl, plainBase]
@@ -995,7 +995,7 @@ theorem Coupled.envQuery (e : List Bytes) (t : ESpec.Domain) :
       runL (lazyOps.hash data) σ s >>= fun z ↦ runL (lazyOps.program data digest) z.1.2 z.2 := by
     exact runL_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ s
   rw [hR, hL, runR_hash, runL_hash, bind_map_left, bind_map_left]
-  simp only [runR_program', runL_program]
+  simp only [runR_program, runL_program]
   by_cases hp : Pending e s.2 data
   · refine relTriple_of_bad fun w hw ↦ ?_
     rw [mem_support_bind_iff] at hw
@@ -1027,7 +1027,8 @@ theorem Coupled.envQuery (e : List Bytes) (t : ESpec.Domain) :
 /-- **An environment's computation runs alike in the two runs**, from related caches: the same
 value and state of the simulator, the caches related, or the log turns bad. -/
 theorem Coupled.ofE (e : List Bytes) (x : OracleComp ESpec α) :
-    Coupled e (lazyOps.env x) (lazyOps.env x) (CacheRel e) fun a b c s ↦ a = b ∧ CacheRel e c s := by
+    Coupled e (lazyOps.env x) (lazyOps.env x) (CacheRel e)
+      fun a b c s ↦ a = b ∧ CacheRel e c s := by
   show Coupled e (embedE x) (embedE x) _ _
   induction x using OracleComp.inductionOn with
   | pure a => rw [embedE_pure]; exact Coupled.pure_pure fun c s h ↦ ⟨rfl, h⟩
