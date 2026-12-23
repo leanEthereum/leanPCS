@@ -126,8 +126,9 @@ a proof made and the frame check's `α` in `alphaBad`, at most `(Q + 1)/2^144` (
 
 ## Membership v5d: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
-`Membership.Zk.Compose.zeroKnowledge_both_of_steps : ClaimBounded → RealClosePre → EndClose →
-ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator` (`Security.Membership`; the one-proof first step is the
+`Membership.Zk.Compose.zeroKnowledge_both_of_steps : RealClosePre → EndClose →
+ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator` (`Security.Membership`, for well-formed statements,
+`WellFormed`: a 32-byte key with no `piop_key`, as the deployed contract requires; the one-proof first step is the
 pre-proof one with no call before the choice, `realClose_of_pre`): the simulator
 (`simulator`, `End/Ideal.lean`) answers every call of `π`, `π⁻¹` in leanPCS's two-oracle random-oracle model and makes
 a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's simulator's tables, `X, C, S`
@@ -143,9 +144,8 @@ uniform, the openings at the verifier's points and values). The chain, its error
 | `EndClose` | `hybT2` | the ideal world | stated: the claimed values the verifier's (`Completeness.Claims`), `T`'s data degenerate rarely, `X, C, S` uniform by the padding rows (`revealed_uniform`), `s ∉ K` |
 | `envCost_holds` | | | proved: the environments make at most `2^84` calls besides the distinguisher's, for statements of at most `2^80` bytes (`End/Cost.lean`) |
 
-`ClaimBounded` (the statements in the relation have resolved claims of at most `2^80` bytes) is a hypothesis because
-`Spec.Membership.Relation` does not bound the key `piop` (the Rust's is 32 bytes) and the honest prover hashes the
-statement in the transcript's chain: fixing the key's length in the relation discharges it.
+The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
+`claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
 
 The steps after the first are stated after any first phase (`envWWith`, `GoodStart`), so the pre-proof statement uses
 them unchanged. The ideal worlds are the simulator's games (`idealWorld_toProbComp`, `idealPre_Pr`). Not yet:

@@ -7,9 +7,9 @@ public import Membership.Zk.Compose.End.Steps
 # Zero knowledge with a pre-proof phase
 
 A distinguisher that first calls `π`, `π⁻¹`, then chooses the statement and the witness (`Security.Membership.
-ZeroKnowledgePre`) is a first phase of the hybrids (`startPre`: a pair outside the relation decides `false`, as the
-real and ideal worlds do). The steps after the first are the one-proof chain's (`EndClose`, `boundaryEq`,
-`layout_close`, `EnvCost`), stated after any first phase; the first is `RealClosePre`.
+ZeroKnowledgePre`) is a first phase of the hybrids (`startPre`: a pair outside the relation, or a statement not
+well-formed, decides `false`, as the real and ideal worlds do). The steps after the first are the one-proof chain's
+(`EndClose`, `boundaryEq`, `layout_close`, `EnvCost`), stated after any first phase; the first is `RealClosePre`.
 
 * `idealPre_Pr`: the ideal world with a first phase is `idealWith (startPre …)`.
 * **`zeroKnowledgePre_of_steps`**: `ZeroKnowledgePre simulator`, within `zkPreBound`.
@@ -31,31 +31,31 @@ open Security.Membership (PreDistinguisher ZkChoice)
 open scoped ENNReal
 
 open Classical in
-/-- **A choice as a first phase's result**: a pair in the relation decides by the distinguisher; another is replaced by
-the default pair, deciding `false`. -/
+/-- **A choice as a first phase's result**: a pair in the relation, of a well-formed statement, decides by the
+distinguisher; another is replaced by the default pair, deciding `false`. -/
 noncomputable def goodOf (c : ZkChoice) : GoodStart :=
-  if h : Relation c.statement c.witness then
+  if h : Relation c.statement c.witness ∧ Security.Membership.WellFormed c.statement then
     ⟨(c.statement, c.witness, fun proof ↦ liftE (c.distinguish proof)), Or.inl h⟩
   else ⟨(default, default, fun _ ↦ pure false), Or.inr fun _ ↦ rfl⟩
 
 /-- A choice's statement as a first phase's is of bounded size. -/
-theorem goodOf_bounded (hb : ClaimBounded) (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
+theorem goodOf_bounded (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
   classical
   unfold goodOf
   split
-  · exact hb _ _ ‹_›
+  · rename_i h
+    exact claimBounded _ _ h.1 h.2
   · decide
-
 
 /-- **A pre-proof phase as a first phase**: the distinguisher's calls and choice. -/
 noncomputable def startPre (pre : PreDistinguisher) : OracleComp ESpec GoodStart := goodOf <$> liftE pre
 
-theorem support_startPre_bounded (hb : ClaimBounded) (pre : PreDistinguisher) :
+theorem support_startPre_bounded (pre : PreDistinguisher) :
     ∀ s ∈ support (Subtype.val <$> startPre pre), s.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
   intro s hs
   simp only [startPre, Functor.map_map, support_map, Set.mem_image] at hs
   obtain ⟨c, -, rfl⟩ := hs
-  exact goodOf_bounded hb c
+  exact goodOf_bounded c
 
 /-- **The real world with a first phase is close to `hybW1`** after it, within `realError N`, for `N` calls in all. -/
 def RealClosePre : Prop :=
@@ -94,10 +94,11 @@ theorem startBudget_pre_val {pre : PreDistinguisher} {N : Nat} (h : pre.CallsAtM
 
 open Classical in
 /-- **The ideal world with a first phase, as a game**: the distinguisher's calls and choice; if its pair is in the
-relation, the simulator's proof and its bit; `false` otherwise. -/
+relation and its statement well-formed, the simulator's proof and its bit; `false` otherwise. -/
 noncomputable def idealPreGame (pre : PreDistinguisher) : OracleComp LSpec Bool :=
   lazyOps.lift pre >>= fun c ↦
-    if Relation c.statement c.witness then fakeProof c.statement >>= fun proof ↦ lazyOps.lift (c.distinguish proof)
+    if Relation c.statement c.witness ∧ Security.Membership.WellFormed c.statement then
+      fakeProof c.statement >>= fun proof ↦ lazyOps.lift (c.distinguish proof)
     else pure false
 
 /-- The ideal world with a first phase, read in VCVio, is `idealPreGame` in the random-oracle model. -/
@@ -113,16 +114,15 @@ theorem idealWorldPre_toProbComp (pre : PreDistinguisher) :
       funext world
       exact Rpm.Coins.toProbComp_ofProbComp _
   have hall : Rpm.liftState (pre.interp simulator.handle >>= fun c ↦
-      if Relation c.statement c.witness then
+      if Relation c.statement c.witness ∧ Security.Membership.WellFormed c.statement then
         simulator.simulate c.statement >>= fun proof ↦ (c.distinguish proof).interp simulator.handle
       else pure false) = memRun (idealPreGame pre) := by
     rw [Rpm.liftState_bind, liftState_interp_handle, idealPreGame, memRun_bind]
     refine bind_congr fun c ↦ ?_
-    by_cases h : Relation c.statement c.witness
-    · simp only [h, ↓reduceIte]
-      rw [Rpm.liftState_bind, memRun_bind, hsim]
+    by_cases h : Relation c.statement c.witness ∧ Security.Membership.WellFormed c.statement
+    · rw [ite_eq_left h, ite_eq_left h, Rpm.liftState_bind, memRun_bind, hsim]
       exact bind_congr fun proof ↦ liftState_interp_handle fakeProof _
-    · simp only [h, ↓reduceIte]
+    · rw [ite_eq_right h, ite_eq_right h]
       exact (memRun_pure false).symm
   unfold Security.Membership.idealWorldPre
   rw [hrun, hall]
@@ -141,10 +141,10 @@ theorem idealPre_Pr (pre : PreDistinguisher) :
     unfold idealPreGame startPre
     rw [embedE_map, embedE_liftE, bind_map_left]
     refine OEq.bind (REq.refl _) fun c ↦ ?_
-    by_cases h : Relation c.statement c.witness
-    · simp only [h, ↓reduceIte, goodOf, ↓reduceDIte, embedE_liftE]
+    by_cases h : Relation c.statement c.witness ∧ Security.Membership.WellFormed c.statement
+    · simp only [goodOf, dite_eq_left h, ite_eq_left h, embedE_liftE]
       exact OEq.refl _
-    · simp only [h, ↓reduceIte, goodOf, ↓reduceDIte, embedE_pure]
+    · simp only [goodOf, dite_eq_right h, ite_eq_right h, embedE_pure]
       exact (OEq.then_false _).symm
   rw [idealWith, runRom_eq_runR, runRom_eq_runR]
   exact prEvent_eq_of_relTriple_eqRel (relTriple_map (hO _ _)) fun b ↦ b = true
@@ -157,14 +157,14 @@ theorem zkBound_le_pre (N : Nat) : Security.Membership.zkBound N ≤ Security.Me
   have : (1 : Rat) / 2 ^ 123 ≤ 1 / 2 ^ 109 := by norm_num
   linarith
 
-/-- **Membership's zero knowledge with a pre-proof phase, from its steps**: for statements of bounded size
-(`ClaimBounded`), given the first step with a first phase (`RealClosePre`) and the last step (`EndClose`), the
-simulator `simulator` is zero knowledge with a pre-proof phase within `zkPreBound`. -/
-theorem zeroKnowledgePre_of_steps (hb : ClaimBounded) (hreal : RealClosePre) (hend : EndClose) :
+/-- **Membership's zero knowledge with a pre-proof phase, from its steps**: given the first step with a first phase
+(`RealClosePre`) and the last step (`EndClose`), the simulator `simulator` is zero knowledge with a pre-proof phase
+within `zkPreBound`. -/
+theorem zeroKnowledgePre_of_steps (hreal : RealClosePre) (hend : EndClose) :
     Security.Membership.ZeroKnowledgePre simulator := by
   intro pre N hN
   have hC : envCalls ≤ 2 ^ 84 := le_rfl
-  obtain ⟨hWc, hTc⟩ := envCost_holds _ N (startBudget_pre_val hN) (support_startPre_bounded hb pre)
+  obtain ⟨hWc, hTc⟩ := envCost_holds _ N (startBudget_pre_val hN) (support_startPre_bounded pre)
   have h0 := hreal pre N hN
   have hW := @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
     Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
@@ -195,25 +195,25 @@ theorem zeroKnowledgePre_of_steps (hb : ClaimBounded) (hreal : RealClosePre) (he
 /-- **The first step for one proof is the pre-proof one** with no call before the choice. -/
 theorem realClose_of_pre (h : RealClosePre) : RealClose := by
   classical
-  intro statement witness hrel distinguisher Q hD
+  intro statement witness hrel hwf distinguisher Q hD
   have hpre := h (pure ⟨statement, witness, distinguisher⟩) Q hD
   have hreal : Security.Membership.realWorldPre (pure ⟨statement, witness, distinguisher⟩) =
       Security.Membership.realWorld statement witness distinguisher := by
     simp only [Security.Membership.realWorldPre, pure_bind]
-    rw [ite_eq_left hrel]
+    rw [ite_eq_left ⟨hrel, hwf⟩]
     rfl
   have hstart : Subtype.val <$> startPre (pure ⟨statement, witness, distinguisher⟩) =
       pure (statement, witness, fun proof ↦ liftE (distinguisher proof)) := by
     have _ : ZkLayout := wZkLayout
-    simp [startPre, goodOf, hrel, liftE]
+    simp [startPre, goodOf, hrel, hwf, liftE]
   rw [hreal, hstart] at hpre
   exact hpre
 
-/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, for statements of bounded size, from the
-first step with a first phase and the last step. -/
-theorem zeroKnowledge_both_of_steps (hb : ClaimBounded) (hreal : RealClosePre) (hend : EndClose) :
+/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the first step with a first phase and
+the last step. -/
+theorem zeroKnowledge_both_of_steps (hreal : RealClosePre) (hend : EndClose) :
     Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  ⟨zeroKnowledge_of_steps hb (realClose_of_pre hreal) hend, zeroKnowledgePre_of_steps hb hreal hend⟩
+  ⟨zeroKnowledge_of_steps (realClose_of_pre hreal) hend, zeroKnowledgePre_of_steps hreal hend⟩
 
 /--
 info: 'Membership.Zk.Compose.zeroKnowledge_both_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound]
