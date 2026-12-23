@@ -8,6 +8,7 @@ public import PcsUse.Multi
 public import PcsUse.Frame
 public import PcsUse.Fs
 public import PcsUse.Stable
+public import PcsUse.Complete
 
 /-!
 # PcsUse
@@ -27,5 +28,8 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   at most `Q · b / 2^320 + Q² / 2^508`: the Fiat–Shamir challenges of the transcript's evaluations;
 * `PcsUse.Stable`: **the words under a root are fixed when the root is known** (`stable_le`,
   `wordUnder_prefix_eq`), and the extractor's words are a candidate's of that word
-  (`pcsExtractor_mem_candidates`).
+  (`pcsExtractor_mem_candidates`);
+* `PcsUse.Complete`: **an honest opening is accepted, however late it is verified** (`honestOpening_accepted`,
+  bound `completenessBound`), and **an honest commitment extracts to its words** (`honest_extracted`: leanPCS's
+  extraction at a uniform point, its completeness and Schwartz–Zippel).
 -/
