@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.W.Deployed
-public import Membership.Zk.T.Conds
+public import Membership.Zk.T.Table
 
 /-!
 # Membership v5d's zero knowledge (WP-M3)
