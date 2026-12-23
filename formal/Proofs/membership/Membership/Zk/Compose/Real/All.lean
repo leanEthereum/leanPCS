@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.Real.Couple
+public import Membership.Zk.Compose.Real.Points
 
 /-!
 # Membership v5d's zero knowledge: the first step (WP-ZK4)
@@ -24,4 +24,6 @@ public import Membership.Zk.Compose.Real.Couple
 * `Couple.lean`: the deployed prover has the law of its form on uniform tables (`deployedF_relTriple_unif`);
   `RealClosePre` from that form's coupling with the masked prover (`UnifCoupling`) and the bad runs
   (`DeployedBad`): `realClosePre_of_unif`.
+* `Points.lean`: the layouts' points of the data points are the deployed prover's (`wPoint_eq`, `tPoint_eq`);
+  `toWords` read back (`toWords_toArray_of_size`).
 -/
