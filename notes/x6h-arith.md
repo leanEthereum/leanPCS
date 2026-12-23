@@ -19,7 +19,8 @@ option, proved end to end on the real 8-signature proof. 2.a and 2.b are unchang
 | contract code | 8,584 B | 18,586 B | 10,352 B |
 | PCS claims (openings to aggregate) | 6 | 7 | **6** |
 | π2's soundness (`Q/ε`, `listHi`) | 148.20 | 148.62 | **148.62** |
-| π2 alone, proof + openings (§5): cold / warm | 1.51 / 1.41 s | 0.86 / 0.81 s | **1.25 / 1.19 s (−18% / −15% on 2.a)** |
+| π2 alone, proof + openings (§5), Core Ultra: cold / warm | 1.51 / 1.41 s | 0.86 / 0.81 s | **1.25 / 1.19 s (−18% / −15% on 2.a)** |
+| the same on the Ryzen, warm | 1.98 s | 1.13 s | **1.83 s (−7% on 2.a)** |
 
 The gas is 2.a's to the unit (the floor binds, 64 · 570 + 5,000). Status: the circuit, π2's prover, verifier and
 contract run end to end on the real proof (openings verified, the contract's statement the six claims', every
@@ -155,18 +156,27 @@ slower (and 34% cheaper in gas).
 2.a 1.405, 1.409, 1.381 s (proof 1.05 + openings 0.355); 2.b 0.804, 0.807, 0.848 s; **packed 1.189, 1.189, 1.245 s**
 (0.99 + 0.20; the third round disturbed): **−15% on 2.a** (peak RSS 5.3 GB against 7.0 and 3.5).
 
-The packed prover halves `W`, `h`, `Q`'s commitment and the openings (D8t's 1.13 s of them become 0.66 s). The
-quotient pass does not shrink (three cosets of `2^23` with the cubic groups cost D8t's two cosets of `2^24`: the work
-a state bit is the same), and the slots' step adds 0.22 s (15 transforms of `N` and three passes). So the gain is 15 to 18%
-on π2, not the 40% of 2.b: **the point is 2.a's gas with half of 2.a's `W` and `Q`**. What is left to take: the
-slots' transforms shared with the quotient's (`σ` and `r_1` on a common coset), a cubic form for the χ groups'
-numerators (as the quadratic one), buffers reused: perhaps 0.1 s more.
+**On the AMD Ryzen 7 PRO 8700GE** (AVX-512; the same test, warm, three interleaved rounds, the machine under load 8
+to 10): 2.a 1.975, 2.143, 1.972 s; 2.b 1.094, 1.125, 1.153 s; **packed 1.923, 1.808, 1.830 s: −3%, −16%, −7%**. Its
+transforms are slower against its hashing (2.a's quotient pass is 0.69 s there), and the packed prover makes more of
+them (in transforms of `2^23` words: 36 in the quotient and the slots, against 2.a's equivalent of 28): its proof
+takes 2.a's time (1.59 s against 1.53) and the gain is the openings' (0.24 s against 0.44).
 
-**Estimates, not measured**: the pipeline (π1 + π2, warm, low memory) is 1.959 s for 2.a on this machine, of which
-π2 about 1.75: with −15% on π2, about **1.70 s** (2.b: 1.195 s). With the aggregation (six openings, at 23, 23, 27
-variables against 2.a's 24, 24, 28: about 2.a's 0.89 s) on the Ryzen: about **3.1 s** end to end against 2.a's 3.43
-and 2.b's 2.44. The witness plan and `Memory::Low` do not take the option (§7), so neither the pipeline nor a phone
-was run.
+The packed prover halves `W`, `h`, `Q`'s commitment and the openings (D8t's 1.13 s of them become 0.66 s on the Core
+Ultra). The quotient pass does not shrink (three cosets of `2^23` with the cubic groups cost D8t's two cosets of
+`2^24`: the work a state bit is the same), and the slots' step adds 0.22 s (15 transforms of `N` and three passes).
+So the gain on π2 is **15 to 18% on the Core Ultra and about 7% on the Ryzen**, not 2.b's 40%: the point is 2.a's
+gas with half of 2.a's `W` and `Q`. What is left to take: a cubic form for the χ groups' numerators (as the quadratic
+one), buffers reused, the low-memory mode's layout; the slots' 15 transforms look inherent to slots whose weights
+are a product (one of `H`'s row must be divided by `D` against `x Z`).
+
+**Estimates, not measured**: the pipeline (π1 + π2, warm, low memory) is 1.959 s for 2.a on the Core Ultra, of which
+π2 about 1.75: with −15% on π2, about **1.70 s** (2.b: 1.195 s); on the Ryzen, 2.a's 2.536 s would become about
+2.4 s. With the aggregation (six openings, at 23, 23, 27 variables against 2.a's 24, 24, 28: about 2.a's 0.89 s) on
+the Ryzen: about **3.3 s** end to end against 2.a's 3.43 and 2.b's 2.44. The witness plan and `Memory::Low` do not
+take the option (§7), so neither the pipeline nor a phone was run. On phones the encode and the trees' hashing
+dominate (`docs/prover.md`), which is where the packing gains (`W`, `Q` and the openings halved): the gain there
+may be nearer the Core Ultra's or above; unknown until run.
 
 ## 6. What was counted and set aside
 
