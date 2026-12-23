@@ -4,6 +4,10 @@ module
 public import Pi1.Ids.Nums
 public import Pi1.Ids.Shapes
 public import Pi1.Sound.Inst.End
+public import Pi1.Ids.BFlock
+public import Pi1.Ids.Proved
+public import Pi1.Ids.Limbs
+public import Pi1.Flock.Keccak.Terminal
 
 @[expose] public section
 
@@ -91,6 +95,64 @@ theorem hcs_of {ncv : Shape → ℕ} (h : ∀ S ∈ shapes, ncv S ≤ 1000) :
   · exact hcs_reference (h _ hS)
   · exact hcs_bench8 (h _ hS)
 
+/-! ## The assembly -/
+
+section Glue
+
+open Pi1.Piop UniSound
+
+/-- **π1-rec4's knowledge soundness from the identity model's last bridges**: a bus model at every deployment in
+scope (its bound the bus bound, its copies `CopiesK`, its constraint vectors of `ncv ≤ 1000` entries) whose round-`0`
+state follows from the identities as polynomials (`mainOfPolys`); the relations at `t` vanishing give the identities
+at `t` (`diffsEval`); the slots' points short (`SlotsShort`); `Z_bad ≠ 0`. Every other piece is proved. -/
+theorem knowledgeSoundness_of_ids
+    (B : ∀ (D : Dep) (hp : D.program.Valid), D.program.logSize = D.shape.logBytecode → D.shape ∈ shapes →
+      BusModelG (instK D hp) (stackK D hp) (inputK D hp))
+    (ncv : Shape → ℕ) (hncv1000 : ∀ S ∈ shapes, ncv S ≤ 1000)
+    (hN : ∀ D hp hlb hs, (B D hp hlb hs).N = busBound D.shape)
+    (hncv : ∀ D hp hlb hs, (B D hp hlb hs).ncv = ncv D.shape)
+    (hcp : ∀ D hp hlb hs, (B D hp hlb hs).Copies = CopiesK D)
+    (hmain : ∀ D hp hlb hs, ∀ s c1 ch fd c2, (∀ Q ∈ polys D s c1 ch fd c2, Q = 0) →
+      (B D hp hlb hs).MainOK s c1 (expandCh ch))
+    (hev : ∀ D : Dep, D.shape ∈ shapes → ∀ s c1 ch fd c2 t vals,
+      (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) → ∀ Q ∈ polys D s c1 ch fd c2, Q.eval t = 0)
+    (hss : ∀ D : Dep, D.shape ∈ shapes → SlotsShort D)
+    (hzb : ∀ D : Dep, D.shape ∈ shapes → ∀ fd, zb D fd ≠ 0) :
+    KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) := by
+  refine knowledgeSoundness_of_pieces (fun S ↦ numsOf (ncv S) S) (fun deployment hd hval ↦ ?_) (hcs_of hncv1000)
+  have hV := batchSmall_of hd
+  exact
+    { F := KeccakVmProofs.flock
+      hT := UniKeccakSound.KF.terminalSpecK
+      inst := instK (depOf deployment) hval.1
+      stack := stackK (depOf deployment) hval.1
+      input := inputK (depOf deployment) hval.1
+      B := B (depOf deployment) hval.1 hval.2.2 hd
+      hN := hN _ _ _ _
+      hncv := hncv _ _ _ _
+      P := polys (depOf deployment)
+      br :=
+        { batchSmall := hV
+          relOf := fun s c hm hf ↦ relOf deployment hval.1 (heights_six hd) _ (hcp _ _ _ _) s c hm hf
+          mainOfPolys := hmain _ _ _ _
+          degBound := fun s c1 ch fd c2 ↦ (degBound _ s c1 ch fd c2).trans (degTotal_le hd)
+          diffsEval := hev _ hd
+          diffsFlock := diffsFlock_of UniKeccakSound.KF.terminalSpecK _ (ringInner_holds _ hV)
+          relCount := relCount _
+          zbNe := hzb _ hd
+          zbDeg := zb_natDegree_le _
+          vars := batchV_odd hd }
+      hr := rounds_rec4_of hd
+      hP := fun s c1 ch fd x y c2 h ↦ polys_front _ s c1 ch fd x y c2 h
+      fb :=
+        { allCommitted := allCommitted _
+          batchSmall := hV
+          slotsShort := hss _ hd
+          stackFold := fun w V r hn hr ↦ stackFold w V r hn hr
+          layoutVars := fun c ↦ layoutVars _ c } }
+
+end Glue
+
 end Pi1.Sound
 
 end
@@ -98,3 +160,7 @@ end
 /-- info: 'Pi1.Sound.hcs_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Sound.hcs_of
+
+/-- info: 'Pi1.Sound.knowledgeSoundness_of_ids' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.knowledgeSoundness_of_ids
