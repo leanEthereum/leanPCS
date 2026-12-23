@@ -161,6 +161,15 @@ theorem maskedProverWith_natural (statement : Statement) (witness : Witness) :
 
 end Natural
 
+/-- `false` where no proof is made (`none`), the decision on the proof otherwise. -/
+def orFalse {m : Type → Type} [Monad m] (d : Option Proof → m Bool) : Option (Option Proof) → m Bool
+  | none => pure false
+  | some p => d p
+
+theorem orFalse_false {m : Type → Type} [Monad m] : orFalse (m := m) (fun _ ↦ pure false) = fun _ ↦ pure false := by
+  funext r
+  rcases r with _ | p <;> rfl
+
 /-! ## In the game, the transfer's oracles and the model -/
 
 /-- **`hybW1`'s prover in the transfer's oracles.** -/
@@ -247,21 +256,19 @@ theorem embedE_indexOpenE (index : Option (Prover.Committed indexShapeD)) (r : O
 /-- **`hybW1`'s game is the first phase, the masked prover, and `false` or the decision.** -/
 theorem realGameE_envWWith (start : OracleComp ESpec Start) :
     @realGameE wZkLayout (envWWith start) =
-      embedE start >>= fun s ↦ maskedProverWith lazyOps.hash lazyOps.perm lazyOps.lift s.1 s.2.1 >>= fun r ↦
-        match r with
-        | none => pure false
-        | some p => embedE (s.2.2 p) := by
+      embedE start >>= fun s ↦ maskedProverWith lazyOps.hash lazyOps.perm lazyOps.lift s.1 s.2.1 >>=
+        orFalse fun p ↦ embedE (s.2.2 p) := by
   have _ : ZkLayout := wZkLayout
   have hv : @ZkLayout.Valid wZkLayout wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
   simp only [realGameE, lazyOps_env, envWWith, maskedProverWith, prefixWith, embedE_bind', embedE_pure',
     bind_assoc, pure_bind, embedE_liftE', hv, ↓reduceIte, embedE_prefixE, embedE_alphaE, embedE_maskedCommitH]
   refine bind_congr fun s ↦ bind_congr fun i ↦ bind_congr fun pad ↦ bind_congr fun wm ↦ bind_congr fun c ↦ ?_
   rcases c with _ | wC
-  · simp only [pure_bind]
+  · simp only [pure_bind, orFalse]
   simp only [bind_assoc]
   refine bind_congr fun a ↦ bind_congr fun tm ↦ bind_congr fun c ↦ ?_
   rcases c with _ | tC
-  · simp only [embedE_pure', pure_bind, bind_assoc]
+  · simp only [embedE_pure', pure_bind, bind_assoc, orFalse]
   simp only [embedE_bind', embedE_pure', bind_assoc, pure_bind, embedE_claimsE, embedE_indexOpenE,
     embedE_zkProveStopH]
   refine bind_congr fun y ↦ ?_
