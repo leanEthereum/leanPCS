@@ -163,6 +163,20 @@ the setup's claim asserts the solution. Claims: `W` at `(r_1, w_5, …)`, the se
 in the statement. Indicators by runs (`verifier::IndicatorRun`): a group's pairs whose roles form a coset `k + R` sum
 to `c_R/Z_R(X)` in `dim R` products.
 
+**An option: the sumcheck fold with one claim on `W`** (`Fold::SumcheckOne`, `Spec::with_sumcheck_fold`;
+`PI2_FOLD=one` in the tests and benchmarks; transcript `leanvm-rec-pi2v10-sumcheck-one`; not 2.b, whose proofs are
+unchanged; [`notes/x6h-agg.md`](../notes/x6h-agg.md)).
+The first five rounds bind `k_2` to `r_2`; what is left to sum is linear in the `a_{k_1}`, with `ĝ(r_2)` its only other
+unknown. The prover sends `g_2 = ĝ(r_2)/eq(0, r_2)` there (not at the end), the verifier draws `λ` and adds `λ ĝ(r_2)`
+to the running sum, and the last five rounds run on `F(k_1, r_2) + λ eq(r_2, k_1) a_{k_1}`
+(`Σ_k eq(r_2, k) a_k = ĝ(r_2)`): they prove the claim at `r_2` with the sum. The last round's check gains
+`λ eq(r_1, r_2) ĝ(r_1)` and is solved for `σ(t)` as before. The same 23 values, so the same 906 B and 62,984 gas
+(PIOP 39,243; 18,392 B of code at 8 signatures); **claims: `W` at `(r_1, w_5, …)`, the setup, `Q`: six in the
+statement**, one opening fewer for the prover and for the aggregation. Soundness, for `W`'s list element `ĝ`: a false
+`Θ` leaves a false sum after five rounds (`10/|E|`); then a false `g_2` makes the batched sum false but for one `λ`
+(`1/|E|`), a true one leaves it false; the last five rounds (`10/|E|`) end in `W`'s claim: `21/|E|` over `L_W L_Q`,
+169.2 bits, and no term for two claims on one table. π2 stays at 148.62 bits (`params/leanvm_rec_params.py`).
+
 ## 7. Soundness
 
 As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`). Fix `W`'s and `Q`'s list elements.
@@ -229,7 +243,10 @@ compiler drops claim hashes, the last first. `2^22` is out of reach (below one p
   constants, a raw change at every role).
 - `tests/pi2.rs` (synthetic circuits, both folds): honest claims hold and their openings verify; a broken copy,
   formula, hole or public element leaves a false claim; the copy sum from the layout and its negative control;
-  `sumcheck_fold_rejects_a_false_theta`; the contract = the Rust verifier word for word.
+  `sumcheck_fold_rejects_a_false_theta`; the contract = the Rust verifier word for word. The one-claim option:
+  `small_d16v_sumcheck_one`, `contract_d16v_sumcheck_one`, `sumcheck_one_rejects_a_false_folded_claim` (a prover
+  sending a false `ĝ(r_2)`, or a false `Θ` and the `ĝ(r_2)` that absorbs its error, is accepted with `W`'s claim
+  false; a false `Θ` alone; every value after `t` changed).
 - `tests/pi2_real.rs` (ignored; `PI2_VECTOR`, `PI2_ROWS`): `real_gas`; `real_end_to_end` and
   `dropped_claim_end_to_end`: π2's openings verified by `lean_pcs_verifier`, the contract's statement
   `pcs_statement` of exactly the claims the openings prove, `LEANPCS_VERIFIER` accepting with exactly its

@@ -33,7 +33,7 @@ use leanvm_rec::circuit::compile::{Compiled, Inputs, S32_LOG_WIDTH, log_width_fr
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
-use leanvm_rec::pi2::verifier::Spec;
+use leanvm_rec::pi2::verifier::{Fold, Spec, sumcheck_fold_from_env};
 use leanvm_statement::shapes::PROGRAM_IV;
 use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F192;
@@ -73,7 +73,7 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
 fn rows(log_row: usize) -> &'static str {
     if log_row != S32_LOG_WIDTH as usize {
         "D8t"
-    } else if leanvm_rec::pi2::verifier::sumcheck_fold_from_env() == leanvm_rec::pi2::verifier::Fold::SumcheckOne {
+    } else if sumcheck_fold_from_env() == Fold::SumcheckOne {
         "S32-one"
     } else {
         "S32"
@@ -87,7 +87,7 @@ fn peak_memory() -> String {
 fn gas(name: &str) {
     let (_, c, pi1_iv) = real(name);
     let circuit = adapt::adapt(&c.finished.circuit);
-    let spec = Spec::of(&circuit);
+    let spec = Spec::of(&circuit).with_sumcheck_fold(&circuit, sumcheck_fold_from_env());
     let terms: usize = spec
         .groups
         .iter()
@@ -298,7 +298,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     circuit
         .check(&witness, &public_scalars(&public_input, &values), F192::new(3, 5, 7))
         .expect("the adapted circuit holds");
-    let spec = Spec::of(&circuit);
+    let spec = Spec::of(&circuit).with_sumcheck_fold(&circuit, sumcheck_fold_from_env());
     println!(
         "{name} × {}: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
         rows(circuit.log_row),

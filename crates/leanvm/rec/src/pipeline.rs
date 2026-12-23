@@ -32,7 +32,7 @@ use crate::pi2::adapt;
 use crate::pi2::circuit::Circuit;
 use crate::pi2::contract::{self, Instance};
 use crate::pi2::prover::{self, Openings, Setup, open, prove, verify_openings};
-use crate::pi2::verifier::{Reduced, Spec};
+use crate::pi2::verifier::{Fold, Reduced, Spec};
 
 /// How the pipeline proves.
 #[derive(Clone, Copy, Debug)]
@@ -40,6 +40,9 @@ pub struct Options {
     /// π2's rows: `compile::LOG_WIDTH` (D8t's rows of 8) or `compile::S32_LOG_WIDTH` (S32's rows of 32, with the
     /// sumcheck fold).
     pub log_width: u8,
+    /// In rows of 32, the sumcheck fold: `Fold::Sumcheck` (2.b's) or `Fold::SumcheckOne` (one claim on `W`, an
+    /// option; `docs/recursion.md`). Not read in rows of 8.
+    pub sumcheck: Fold,
     /// The fast provers (π1's `C1` codeword and π2's `Q` codeword kept for their openings, `Q`'s stack kept between
     /// proofs) rather than the low-memory ones (`docs/prover.md`).
     pub fast: bool,
@@ -190,7 +193,7 @@ impl Pipeline {
         );
         let planned = started.elapsed().as_secs_f64();
         let circuit = adapt::adapt(&compiled.finished.circuit);
-        let spec = Spec::of(&circuit);
+        let spec = Spec::of(&circuit).with_sumcheck_fold(&circuit, options.sumcheck);
         let memory = if options.fast {
             prover::Memory::Fast
         } else {

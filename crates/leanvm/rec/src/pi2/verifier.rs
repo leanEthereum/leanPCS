@@ -82,7 +82,7 @@ pub enum Fold {
     /// in it, and the verifier solves it for `σ(t)`, which the setup's claim then asserts. `W` has two claims, at
     /// `(r_1, w_r, …)` and `(r_2, w_r, …)`.
     Sumcheck,
-    /// [`Fold::Sumcheck`] with **one claim on `W`** (an option, `PI2_FOLD=one`; `notes/x6h-agg.md`): the same `4r + 3`
+    /// [`Fold::Sumcheck`] with **one claim on `W`** (an option, [`Spec::with_sumcheck_fold`]; `notes/x6h-agg.md`): the same `4r + 3`
     /// values in another order. After the first `r` rounds (which bind `k_2` to `r_2`) the summand is linear in the
     /// `a_{k_1}`, with `ĝ(r_2)` its only other unknown: the prover sends `ĝ(r_2) / eq(0, r_2)` there, the verifier
     /// draws `λ`, and the last `r` rounds run on `F(k_1, r_2) + λ eq(r_2, k_1) a_{k_1}`, whose sum is the running
@@ -92,13 +92,15 @@ pub enum Fold {
     SumcheckOne,
 }
 
-/// The fold `PI2_FOLD` names for the tests and the benchmarks in rows of 32: `two` (the deployed 2.b's
+/// The sumcheck fold `PI2_FOLD` names, for the tests, the examples and the benchmarks (which pass it to
+/// [`Spec::with_sumcheck_fold`] or the pipeline's options; the library reads no environment): `two` (2.b's
 /// [`Fold::Sumcheck`], when unset) or `one` ([`Fold::SumcheckOne`]).
 pub fn sumcheck_fold_from_env() -> Fold {
-    match std::env::var("PI2_FOLD").as_deref() {
-        Err(_) | Ok("two") => Fold::Sumcheck,
-        Ok("one") => Fold::SumcheckOne,
-        Ok(other) => panic!("PI2_FOLD={other}: two or one"),
+    match std::env::var("PI2_FOLD") {
+        Err(std::env::VarError::NotPresent) => Fold::Sumcheck,
+        Ok(name) if name == "two" => Fold::Sumcheck,
+        Ok(name) if name == "one" => Fold::SumcheckOne,
+        other => panic!("PI2_FOLD={other:?}: two or one"),
     }
 }
 
@@ -565,7 +567,7 @@ impl Spec {
             fold: Fold::Values,
             runs: Vec::new(),
         }
-        .with_fold(circuit, if relative { sumcheck_fold_from_env() } else { Fold::Values })
+        .with_fold(circuit, if relative { Fold::Sumcheck } else { Fold::Values })
     }
 
     /// The verifier with `fold` ([`Fold`]; the tests run both on rows of 16): with the sumcheck, its groups' indicators
@@ -583,7 +585,18 @@ impl Spec {
         self
     }
 
-    /// The transcript's name: π2v10's, or [`NAME_SUMCHECK`].
+    /// In rows that take a sumcheck fold (32 or more), the verifier with the sumcheck fold `fold` ([`Fold::Sumcheck`],
+    /// [`Spec::of`]'s, or [`Fold::SumcheckOne`]); in other rows, unchanged.
+    pub fn with_sumcheck_fold(self, circuit: &Circuit, fold: Fold) -> Self {
+        assert!(fold != Fold::Values, "a sumcheck fold");
+        if self.fold == Fold::Values {
+            self
+        } else {
+            self.with_fold(circuit, fold)
+        }
+    }
+
+    /// The transcript's name: π2v10's, [`NAME_SUMCHECK`] or [`NAME_SUMCHECK_ONE`].
     pub fn name(&self) -> &'static [u8] {
         match self.fold {
             Fold::Values => NAME,

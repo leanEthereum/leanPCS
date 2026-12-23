@@ -362,10 +362,14 @@ fn small_d16v_sumcheck_one() {
 
 /// The one-claim sumcheck fold against its attacks. **The folded claim**: a prover that sends a false `ĝ(r_2)` after
 /// round `r - 1` (the later rounds honest for the value sent, `ĝ(r_1) / eq(0, r_1)` solved so that the last round
-/// checks) is accepted by the verifier, and `W`'s one claim is false: the last `r` rounds bind the value sent to `W`
-/// through `λ`. A false `Θ` (as `sumcheck_fold_rejects_a_false_theta`): `W`'s claim and `Q`'s false. A broken witness:
-/// `Q`'s claim false. A value of the stream changed (a round's coefficient, `g_2` in the middle, `g_1` at the end):
-/// the `σ(t)` solved for is not the setup's.
+/// checks) is accepted by the verifier, and `W`'s one claim is false. **A false `Θ` absorbed in the folded value**
+/// (`Cheat::AbsorbTheta`, the attack `λ` is there for): `Θ` is sent off, and after round `r - 1` the prover sends the
+/// `ĝ(r_2)` for which what is left to sum equals the running sum, error included; without `λ` every later round and
+/// the last check would then hold with the true `ĝ(r_1)`, so `W`'s claim would be true with a false `Θ` (the prover
+/// asserts that the error is absorbed before `λ`). With `λ` the sum stays false and `W`'s claim is false. A false `Θ`
+/// alone (as `sumcheck_fold_rejects_a_false_theta`): `W`'s claim and `Q`'s false. A broken witness: `Q`'s claim
+/// false. A value of the stream changed: the `σ(t)` solved for is not the setup's (a regression check: any changed
+/// byte moves the later challenges).
 #[test]
 fn sumcheck_one_rejects_a_false_folded_claim() {
     let f = built_with(&synth::small_d16v(11), Fold::SumcheckOne);
@@ -382,12 +386,21 @@ fn sumcheck_one_rejects_a_false_folded_claim() {
             cheat,
         )
     };
-    assert_eq!(claims_hold(&prove_as(&f.witness, Cheat::None), &f.setup), [true, true, true]);
+    assert_eq!(
+        claims_hold(&prove_as(&f.witness, Cheat::None), &f.setup),
+        [true, true, true]
+    );
     for e in [F192::new(1, 0, 0), F192::new(0, 7, 3), F192::new(9, 0, 1)] {
         let proved = prove_as(&f.witness, Cheat::ShiftFolded(e));
         assert_eq!(claims_hold(&proved, &f.setup), [false, true, true], "ĝ(r_2) + {e:?}");
         let proved = prove_as(&f.witness, Cheat::ShiftTheta(e));
         assert_eq!(claims_hold(&proved, &f.setup), [false, true, false], "Θ + {e:?}");
+        let proved = prove_as(&f.witness, Cheat::AbsorbTheta(e));
+        assert_eq!(
+            claims_hold(&proved, &f.setup),
+            [false, true, false],
+            "Θ + {e:?}, absorbed in ĝ(r_2)"
+        );
     }
     let free = unconstrained(&f.circuit);
     let i = (0..f.circuit.n())
@@ -400,6 +413,11 @@ fn sumcheck_one_rejects_a_false_folded_claim() {
         claims_hold(&prove_as(&bad, Cheat::None), &f.setup),
         only_q_false(&f.spec),
         "a broken witness"
+    );
+    assert_eq!(
+        claims_hold(&prove_as(&bad, Cheat::AbsorbTheta(F192::new(0, 0, 5))), &f.setup),
+        [false, true, false],
+        "a broken witness, Θ off and absorbed"
     );
     assert_eq!(
         claims_hold(&prove_as(&bad, Cheat::ShiftTheta(F192::new(0, 0, 5))), &f.setup),
@@ -430,8 +448,14 @@ fn sumcheck_one_rejects_a_false_folded_claim() {
         let mut bad_stream = stream.clone();
         bad_stream[values_at + 24 * k + 23] ^= 1;
         let other = verify(&bad_stream);
-        assert_eq!(other.setup.0, honest.setup.0, "value {k}: the setup's point is fixed before the sumcheck");
-        assert_ne!(other.setup.1, honest.setup.1, "value {k} after t changed: σ(t) not the setup's");
+        assert_eq!(
+            other.setup.0, honest.setup.0,
+            "value {k}: the setup's point is fixed before the sumcheck"
+        );
+        assert_ne!(
+            other.setup.1, honest.setup.1,
+            "value {k} after t changed: σ(t) not the setup's"
+        );
     }
     // The two folds' transcripts differ from the first challenge on (their names).
     let two = built_with(&synth::small_d16v(11), Fold::Sumcheck);

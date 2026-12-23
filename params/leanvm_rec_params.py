@@ -73,6 +73,21 @@ def pi2_sumcheck_rounds(log_n, row, table):
     return lw, lq, rounds
 
 
+def pi2_sumcheck_one_rounds(log_n, row, table):
+    """pi2's rounds with the one-claim sumcheck fold (an option, transcript `leanvm-rec-pi2v10-sumcheck-one`,
+    notes/x6h-agg.md): as the sumcheck fold, but after the first r rounds the prover sends ĝ(r_2), the verifier draws
+    λ, and the last r rounds run on the summand plus λ eq(r_2, k_1) a_{k_1}. For W's list element ĝ: a false Θ leaves
+    a false sum after the first r rounds (2r / |E|); a false ĝ(r_2) makes the batched sum false but for one λ
+    (1 / |E|), and a true one leaves it false; the last r rounds (2r / |E|) end in the one claim on W, at
+    (r_1, w_r, …). W has one claim: no out-of-domain term."""
+    lw, lq, rs = pi2_rounds(log_n, row, table)
+    r = row.bit_length() - 1
+    rounds = [x for x in rs if "W's fold" not in x[0]]
+    rounds.append((f"the one-claim sumcheck fold: {2 * r} rounds of degree 2 and λ (Θ, then W's claim)",
+                   2 * 2 * r + 1, lw * lq))
+    return lw, lq, rounds
+
+
 def bound(rs):
     """The weakest round after its lists, and its bits at Q = 2^64 with the openings charged once."""
     worst = max(err(num, LOGQ) * union for _, num, union in rs)
@@ -96,6 +111,7 @@ def main():
         for label, (log_n, row), rounds in (
             ("2.a, D8t's rows of 8", D8T, pi2_rounds),
             ("2.b, S32's rows of 32 with the sumcheck fold", S32, pi2_sumcheck_rounds),
+            ("option, S32's rows of 32 with the one-claim sumcheck fold", S32, pi2_sumcheck_one_rounds),
         ):
             lw, lq, rs = rounds(log_n, row, table)
             worst, pi2_bits = bound(rs)

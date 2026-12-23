@@ -10,7 +10,8 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
   computed by running it on the proof's input in EIP-8141's pure context.
   - membership (3 claims): `crates/membership/evm/examples/membership_statement.rs`;
   - leanVM 2.a (6 claims: π1's three, then π2's three) and 2.b (7: π2's four, `W` twice):
-    `crates/leanvm/rec/examples/recursion_statement.rs`, on an 8-signature trace, `PI2_ROWS=32` for 2.b.
+    `crates/leanvm/rec/examples/recursion_statement.rs`, on an 8-signature trace, `PI2_ROWS=32` for 2.b
+    (`PI2_FOLD=one` with it: the one-claim sumcheck fold, an option, 6 claims; `docs/recursion.md` §6).
 - **Aggregate** (this directory): leanVM's aggregation (branch `lean-pcs-zk-for-free` at `6a633f64`, vendored in
   [`crates/upstream`](../../crates/upstream/README.md)), called as leanVM's API `lean_vm` calls it, with the
   provers' allocator (`prover_alloc`). It checks each opening with leanVM's `lean_pcs_verifier::verify` and each
@@ -25,6 +26,7 @@ RUSTFLAGS="-C target-cpu=native" cargo run --release -p evm --example membership
 LEANVM_TRACE=<trace> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec --example recursion_statement -- a.pcs
 PI2_ROWS=32 LEANVM_TRACE=<trace> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec --example recursion_statement -- b.pcs
 RUSTFLAGS="-C target-cpu=native" cargo build --release --locked -p aggregate
+RUSTFLAGS="-C target-cpu=native" cargo build --release --locked -p aggregate --features guest-v15   # the candidate guest
 taskset -c 0-7 target/release/aggregate --threads 8 --repeat 5 membership.pcs b.pcs   # one node, two statements
 BENCH=aggregate NDK=/path/to/android-ndk-r27c sh mobile/android/build.sh               # -> aggregate_base (Android)
 ```
@@ -46,3 +48,9 @@ resident memory), the same proofs in both modes and as leanVM `6a633f64`'s:
 | default | 0.47 s, 2.19 GB | 0.89 s, 4.13 GB | 0.94 s, 4.44 GB |
 | `--low-memory` | 0.68 s, **0.88 GB** | 1.38 s, **1.53 GB** | 1.49 s, **1.63 GB** |
 | leanVM `6a633f64`'s `--low-memory` (jemalloc) | 0.47 s, 2.27 GB | 0.95 s, 2.92 GB | |
+
+The table above is the base's (`7e391f8e`). With this branch's prover changes (the same proofs; the same host, medians
+of 3 rounds; [`notes/x6h-agg.md`](../../notes/x6h-agg.md)): 2.a 0.84 s full, 0.96 s `--memory medium` (2.80 GB), 1.15 s
+low; 2.b's seven openings 0.89 / 1.01 (3.11 GB) / 1.23 s. With the option `PI2_FOLD=one` (2.b with six claims) 0.84 /
+0.96 / 1.15 s, and with `--features guest-v15` too (other aggregate proofs) **0.61 / 0.69 / 0.84 s** at 3.05 / 2.12 /
+1.15 GB.

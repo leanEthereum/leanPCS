@@ -54,7 +54,7 @@ fn main() {
 
 /// The fastest memory mode whose peak, at a node of 6 openings of `2^23` to `2^28` words, the system's available memory
 /// (`MemAvailable`) holds with a margin: full (a 4.5 GB peak) from 6 GiB available, medium (3.2 GB) from 3.5 GiB (a
-/// phone of 8 GB has about 3.7), low (1.6 GB) below, or where the system does not say (`docs/night/e2e.md`).
+/// phone of 8 GB has about 3.7), low (1.6 GB) below, or where the system does not say (`notes/x6h-agg.md`).
 fn auto() -> Memory {
     let available = std::fs::read_to_string("/proc/meminfo").ok().and_then(|info| {
         let kb = info.lines().find_map(|line| line.strip_prefix("MemAvailable:"))?;

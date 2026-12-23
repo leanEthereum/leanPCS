@@ -4,7 +4,8 @@
 //! contract returns on the proof's input in EIP-8141's pure context.
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo run --release -p leanvm_rec --example recursion_statement -- leanvm.pcs`
-//! (`PI2_ROWS=32` for S32's rows, benchmark 2.b; D8t's, 2.a, by default).
+//! (`PI2_ROWS=32` for S32's rows, benchmark 2.b; D8t's, 2.a, by default; with `PI2_ROWS=32`, `PI2_FOLD=one` for the
+//! one-claim sumcheck fold, an option with six claims: `docs/recursion.md`).
 
 use leanvm_rec::circuit::compile::log_width_from_env;
 use leanvm_rec::pipeline::{Options, Pipeline};
@@ -20,6 +21,7 @@ fn main() {
         pcs_claim::threads_from_env();
         let options = Options {
             log_width: log_width_from_env(),
+            sumcheck: leanvm_rec::pi2::verifier::sumcheck_fold_from_env(),
             fast: false,
             files: false,
         };

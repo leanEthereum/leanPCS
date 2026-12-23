@@ -1297,6 +1297,12 @@ mod cheat {
         /// `r - 1`, the later rounds' polynomials the honest ones for the value sent (so their sums carry the error),
         /// and `ĝ(r_1) / eq(0, r_1)` the value that makes the last round check: the generic way to fold a false claim.
         ShiftFolded(F192),
+        /// The one-claim sumcheck fold, the attack `λ` is there for: `Θ` sent off by this, the first `r` rounds honest
+        /// (their sum `s` carries the error `ε`), then the folded value chosen to absorb it, `ĝ(r_2) + ε / A` (`A` the
+        /// coefficient of `ĝ(r_2)` in what is left to sum): without `λ` the sum would then be true for the value sent
+        /// and every claim on `W` could hold with a false `Θ`. With `λ` the sum is off by `λ ε / A`; the later rounds
+        /// are the honest ones for the value sent and `ĝ(r_1) / eq(0, r_1)` makes the last round check.
+        AbsorbTheta(F192),
     }
 }
 
@@ -1536,7 +1542,11 @@ fn prove_inner(
             }
         }
         match cheat {
-            Cheat::None | Cheat::ShiftSigma(_) | Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_) => {}
+            Cheat::None
+            | Cheat::ShiftSigma(_)
+            | Cheat::ShiftTheta(_)
+            | Cheat::ShiftFolded(_)
+            | Cheat::AbsorbTheta(_) => {}
             Cheat::AbsorbInG => (h0[0], h1[0], h2[0]) = (F64(delta.c0), F64(delta.c1), F64(delta.c2)),
             Cheat::AbsorbInK(slot) => k_words[(slot - 12) * n] = F64(delta.c0),
             Cheat::OverflowInQ => {
@@ -1764,6 +1774,11 @@ fn sumcheck_fold(
     let mut sum = (0..size).fold(E::default(), |acc, x| {
         acc + tp[x] * ta[x] * tb[x] + tr[x] * ta[x] + ts[x]
     });
+    // The cheats that leave the rounds' sums off.
+    let off = matches!(
+        cheat,
+        Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_) | Cheat::AbsorbTheta(_)
+    );
     let mut point_x = vec![E::default(); 2 * r];
     let eq0 = |rho: &[E]| rho.iter().fold(one, |acc, &x| acc * (one + x));
     // With one claim on `W` ([`Fold::SumcheckOne`]): `λ`, drawn after round `r - 1`.
@@ -1778,6 +1793,20 @@ fn sumcheck_fold(
             if let Cheat::ShiftFolded(e) = cheat {
                 g_r2 += E::from(e);
                 tb.iter_mut().for_each(|x| *x = g_r2);
+            }
+            if let Cheat::AbsorbTheta(_) = cheat {
+                // What is left to sum is `A ĝ(r_2) + B`, `A = Σ_k M(k, r_2) a_k`; the running sum is that plus `ε`.
+                let coefficient = (0..tp.len()).fold(E::default(), |acc, j| acc + tp[j] * ta[j]);
+                let truth = (0..tp.len()).fold(E::default(), |acc, j| {
+                    acc + tp[j] * ta[j] * tb[j] + tr[j] * ta[j] + ts[j]
+                });
+                g_r2 += (sum + truth) * coefficient.inv();
+                tb.iter_mut().for_each(|x| *x = g_r2);
+                // Checked in every build: it is what makes this the attack `λ` answers.
+                let absorbed = (0..tp.len()).fold(E::default(), |acc, j| {
+                    acc + tp[j] * ta[j] * tb[j] + tr[j] * ta[j] + ts[j]
+                });
+                assert!(sum == absorbed, "the error is absorbed (before λ)");
             }
             writer.send(g_r2 * eq0(r2).inv());
             lambda = writer.sample();
@@ -1800,15 +1829,12 @@ fn sumcheck_fold(
         }
         assert!(c[3].is_zero(), "the rounds are of degree 2");
         if round == 0 {
-            if let Cheat::ShiftTheta(e) = cheat {
+            if let Cheat::ShiftTheta(e) | Cheat::AbsorbTheta(e) = cheat {
                 c[1] += E::from(e);
             }
             [c[0], c[1], c[2]].into_iter().for_each(|x| writer.send(x));
         } else {
-            debug_assert!(
-                matches!(cheat, Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_)) || c[1] + c[2] == sum,
-                "round {round}'s sum"
-            );
+            debug_assert!(off || c[1] + c[2] == sum, "round {round}'s sum");
             // The verifier's `c_1`: the honest one, unless `Θ` was sent off.
             c[1] = sum + c[2];
             [c[0], c[2]].into_iter().for_each(|x| writer.send(x));
@@ -1824,7 +1850,7 @@ fn sumcheck_fold(
         sum = c[0] + x * (c[1] + x * c[2]);
     }
     debug_assert!(
-        matches!(cheat, Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_)) || sum == tp[0] * ta[0] * tb[0] + tr[0] * ta[0] + ts[0],
+        off || sum == tp[0] * ta[0] * tb[0] + tr[0] * ta[0] + ts[0],
         "the last round"
     );
     // `r_1`'s coordinates are `x`'s low bits, `r_2`'s its high bits.
@@ -1832,7 +1858,7 @@ fn sumcheck_fold(
     let (r1, r2) = point_x.split_at(r);
     let mut g1 = alpha1 * eq0(r1).inv();
     let g2 = alpha2 * eq0(r2).inv();
-    if let Cheat::ShiftTheta(_) | Cheat::ShiftFolded(_) = cheat {
+    if off {
         // The verifier's last round, `e_1 e_2 (X p_0 + Y A(p, q))` with `p = g eq(y(·), r_1)`, is affine in `g`: solved
         // for the round's value `sum` (which carries the error).
         let [alpha, gamma, t] = challenges;
