@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.W.Deployed
-public import Membership.Zk.T.Cancel
+public import Membership.Zk.T.Kernel
 
 /-!
 # Membership v5d's zero knowledge (WP-M3)
