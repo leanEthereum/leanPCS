@@ -55,7 +55,7 @@ static NSString *lpq_done(char *summary) {
     XCTAssertFalse([result hasPrefix:@"panic"], @"%@", result);
 }
 
-// S32's rows of 32; D8t's of 8 (π2 at twice the positions: about twice the memory, above a 4 GB iPhone's limit).
+// S32's rows of 32; D8t's of 8 (π2 at twice the positions: its big tables in files, `docs/night/mem2a.md`).
 - (void)testRecursionS32 {
     [self recursionWithRows:32];
 }

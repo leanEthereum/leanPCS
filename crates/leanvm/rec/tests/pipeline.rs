@@ -18,7 +18,8 @@
 //! `PIPELINE_MEMPROF` for the big allocations at each phase's peak). Low memory (the default): `Q` committed in
 //! parts, the allocations of at least `PIPELINE_ARENA` MiB (2) from the provers' allocator's first-fit arena
 //! (`prover_alloc`); the trees and the openings' deeper codewords are `lean_pcs_prover`'s to keep or not.
-//! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`). `PI2_ROWS=32`: π2's circuit in S32's rows of
+//! `PIPELINE_SMAPS` lists the resident mappings (`docs/night/rmem2.md`). `PIPELINE_FILES`: π2's big tables in files
+//! (by default on Android below 3 GiB available; `docs/night/mem2a.md`). `PI2_ROWS=32`: π2's circuit in S32's rows of
 //! 32 (`docs/night/s32gas.md`), D8t's rows of 8 by default.
 
 #[global_allocator]
@@ -52,6 +53,11 @@ const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "14de9120", "4d2e67
 /// A Galaxy S25 (12 GB, 6.7 GB available) runs them without swapping, 15% faster; an 8 GB phone (3.7 GB available)
 /// cannot (`docs/night/ppipe.md`).
 const FAST_MIN_AVAILABLE: u64 = 6 << 30;
+
+/// The memory available below which, on Android, the low-memory pipeline keeps π2's big tables in files: a 4 GB phone
+/// (1.5–1.7 GB available) cannot hold the 3.4 GB of the low-memory provers, and proves with files (a Galaxy A14 5G,
+/// a Pixel 3a: `docs/night/mem2a.md`); an 8 GB phone (3.7 GB available) keeps them in memory.
+const FILES_BELOW_AVAILABLE: u64 = 3 << 30;
 
 /// `MemAvailable` from `/proc/meminfo`, in bytes, where the system has it.
 fn mem_available() -> Option<u64> {
@@ -125,9 +131,13 @@ fn trace_to_recursion() {
         // With `PIPELINE_LATE_STRIPE`, Flock's lincheck stripe made from `z` after the zerocheck.
         let late_stripe = std::env::var_os("PIPELINE_LATE_STRIPE").is_some();
         // With `PIPELINE_FILES` (low memory), π2's big tables in files in the temporary directory
-        // (`prover::Setup::map_files`); `PIPELINE_ANON` samples the anonymous resident memory's peak (which those leave
-        // out) either way.
-        let files = !fast && std::env::var_os("PIPELINE_FILES").is_some();
+        // (`prover::Setup::map_files`), and on Android by default below `FILES_BELOW_AVAILABLE` (`PIPELINE_NO_FILES`
+        // to refuse); `PIPELINE_ANON` samples the anonymous resident memory's peak (which those leave out) either way.
+        let files = !fast
+            && (std::env::var_os("PIPELINE_FILES").is_some()
+                || (cfg!(target_os = "android")
+                    && std::env::var_os("PIPELINE_NO_FILES").is_none()
+                    && available.is_some_and(|a| a < FILES_BELOW_AVAILABLE)));
         let anon = files || std::env::var_os("PIPELINE_ANON").is_some();
         if anon {
             memprof::sample_anon();
