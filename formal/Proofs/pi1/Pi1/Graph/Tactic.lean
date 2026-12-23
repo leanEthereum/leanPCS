@@ -105,6 +105,26 @@ theorem SimAt.forIn {w : Val} {ι ι' σ σ' : Type} [Rel ι ι'] [Rel σ σ'] {
       · exact SimAt.pure hs
       · exact SimAt.forIn (fun w'' x x' a b hw' ↦ hf w'' x x' a b (hw.trans hw')) (Rel.mono hw hxs) hs
 
+/-! ## Conditionals -/
+
+theorem SimAt.ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] {x₁ x₂ : PM env α}
+    {y₁ y₂ : ChannelM Id β} (h₁ : c → SimAt env w x₁ y₁) (h₂ : ¬c → SimAt env w x₂ y₂) :
+    SimAt env w (if c then x₁ else x₂) (if c then y₁ else y₂) := by
+  by_cases h : c
+  · rw [ite_pos h, ite_pos h]; exact h₁ h
+  · rw [ite_neg h, ite_neg h]; exact h₂ h
+
+/-- **A join point after a conditional** (the do-notation's `__do_jp`, inlined by `dsimp only`): both branches
+continue with the same code. -/
+theorem SimAt.jp_ite {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] (c : Prop) [Decidable c] {x₁ x₂ : PM env α}
+    {y₁ y₂ : ChannelM Id β} {k : α → PM env γ} {k' : β → ChannelM Id δ}
+    (h : SimAt env w (if c then x₁ else x₂) (if c then y₁ else y₂))
+    (hk : ∀ w' a b, w.Le w' → Rel.R w' a b → SimAt env w' (k a) (k' b)) :
+    SimAt env w (if c then x₁ >>= k else x₂ >>= k) (if c then y₁ >>= k' else y₂ >>= k') := by
+  by_cases hc : c
+  · rw [ite_pos hc, ite_pos hc] at h ⊢; exact SimAt.bind h hk
+  · rw [ite_neg hc, ite_neg hc] at h ⊢; exact SimAt.bind h hk
+
 /-! ## Related lists and arrays -/
 
 section Lists
@@ -130,6 +150,12 @@ theorem rel_take (n : Nat) {l : List α} {l' : List β} (h : Rel.R w l l') : Rel
 
 theorem rel_drop (n : Nat) {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w (l.drop n) (l'.drop n) :=
   List.forall₂_drop n h
+
+theorem rel_arr_append {l₁ l₂ : Array α} {l₁' l₂' : Array β} (h₁ : Rel.R w l₁ l₁') (h₂ : Rel.R w l₂ l₂') :
+    Rel.R w (l₁ ++ l₂) (l₁' ++ l₂') := by
+  show List.Forall₂ _ (l₁ ++ l₂).toList (l₁' ++ l₂').toList
+  rw [Array.toList_append, Array.toList_append]
+  exact List.rel_append h₁ h₂
 
 theorem rel_reverse {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w l.reverse l'.reverse :=
   List.forall₂_reverse_iff.mpr h
@@ -251,6 +277,29 @@ theorem SimAt.flatMapM {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
       exact SimAt.bind (hf w x x' (Val.Le.refl w) hx) fun w' as bs hw habs ↦
         SimAt.bind (SimAt.flatMapM (fun w'' x x' hw' ↦ hf w'' x x' (hw.trans hw')) (Rel.mono hw hxs))
           fun w'' cs ds hw' hcds ↦ SimAt.pure (List.rel_append (Rel.mono hw' habs) hcds)
+
+/-! ## Tactics -/
+
+/-- **`rel`**: a related pair of values from the hypotheses, structurally. -/
+macro "rel" : tactic => `(tactic| repeat' (first
+  | assumption
+  | exact Rel.default
+  | exact List.Forall₂.nil
+  | exact rel_nil
+  | refine List.Forall₂.cons ?_ ?_
+  | refine rel_push ?_ ?_
+  | refine rel_append ?_ ?_
+  | refine rel_arr_append ?_ ?_
+  | refine ⟨?_, ?_⟩
+  | rfl))
+
+/-- **`sstep e`**: the next step of the code is simulated by `e` (its relation hypotheses from the context); the
+continuation's values are related at the new valuation, and the hypotheses moved there. -/
+macro "sstep " e:term : tactic =>
+  `(tactic| ((refine SimAt.bind $e (fun _ _ _ hw _ ↦ ?_)) <;> (first | (rel_up hw) | rel)))
+
+/-- **`sdone`**: the code returns related values. -/
+macro "sdone" : tactic => `(tactic| (refine SimAt.pure ?_; rel))
 
 end Pi1.Graph
 
