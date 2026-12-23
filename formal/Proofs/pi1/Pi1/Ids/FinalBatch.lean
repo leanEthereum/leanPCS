@@ -4,7 +4,7 @@
 module
 
 public import Pi1.Ids.FinalE
-public import Pi1.Ids.Weight
+public import Pi1.Ids.WMle
 
 @[expose] public section
 
@@ -17,10 +17,11 @@ commitments' words (`HoldsW`: `C1`'s `w1`, `C2`'s `w2`, the setup's words), the 
 `FinalBridges` (each a `Prop` about the code link's definitions):
 
 * `allCommitted`: every commitment has relations (`combineE` returns a claim);
-* `batchSmall`, `limbsSmall`: the batch over at most `64` variables, every limb's below `2^62` (so `weightAtE` does
-  not read its cache's base id, `weightBase_of_linear weightAtLinear`);
-* `weightMle`: a combined claim's weight at the batch's point is the fold of its values on the cube, off `Z_bad`'s
-  roots (legacy `WeightMleK`);
+* `batchSmall`: the batch over at most `64` variables (so `weightAtE` does not read its cache's base id,
+  `weightBase_of_linear weightAtLinear`, `limbsSmall_of`);
+* `slotsShort`: off `Z_bad`'s roots, every `q_flock` slot's point in a combined claim has at most `q_flock`'s
+  variables (`SlotsShort`), so a combined claim's weight at the batch's point is the fold of its values on the cube
+  (`weightMle_of`, legacy `WeightMleK`);
 * `stackFold`: a zero-extended stack's fold at a point is its multilinear extension at the point's first coordinates
   times the extension's factors `Π_j (1 + r_j)`;
 * `layoutVars`: every stack has at most the batch's variables.
@@ -52,11 +53,7 @@ def extOf (vars V : ℕ) (r : List E) : E := (List.range' vars (V - vars)).foldl
 structure FinalBridges (D : Dep) : Prop where
   allCommitted : ∀ s ch fd t vals ρ c, (combineE (relsAt D s ch fd t vals) c ρ).isSome
   batchSmall : batchV D.shape ≤ 64
-  limbsSmall : ∀ c, LimbsSmall (layoutOf D.shape c)
-  weightMle : ∀ s ch fd t vals ρ (r : List E) c, CountsFit D.shape s.2 → FlockGood D.κ fd → (zb D fd).eval t ≠ 0 →
-    r.length = batchV D.shape →
-    foldAll (fun u ↦ weightAtE (combAt D s ch fd t vals ρ c) (layoutOf D.shape c) (bitsE u (batchV D.shape)) 0
-      (ringMapAt D.κ fd)) r 0 = weightAtE (combAt D s ch fd t vals ρ c) (layoutOf D.shape c) r 0 (ringMapAt D.κ fd)
+  slotsShort : SlotsShort D
   stackFold : ∀ (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E), w.1 ≤ V → r.length = V →
     foldAll (stE (stk w) w.1) r 0 = extOf w.1 V r * LeanVM.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1)
   layoutVars : ∀ c, (layoutOf D.shape c).vars ≤ batchV D.shape
@@ -196,10 +193,11 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
   rw [(batchState3_full_np _ np _ _ _ rs hvars hrl).2, ← htg]
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, cm, commitments, List.getD_cons_zero,
     List.getD_cons_succ]
-  rw [fb.weightMle _ _ _ _ _ _ pt .c1 hgood.1 hgood.2 hzb hptl, fb.weightMle _ _ _ _ _ _ pt .c2 hgood.1 hgood.2 hzb hptl,
-    fb.weightMle _ _ _ _ _ _ pt .setup hgood.1 hgood.2 hzb hptl, hB _ _ hc0, hB _ _ hc1, hB _ _ hc2,
-    weightBase_of_linear weightAtLinear _ _ pt 10000 _ (by rw [hptl]; exact fb.batchSmall) (fb.limbsSmall .c2),
-    weightBase_of_linear weightAtLinear _ _ pt 20000 _ (by rw [hptl]; exact fb.batchSmall) (fb.limbsSmall .setup)] at *
+  have hM := weightMle_of D fb.batchSmall fb.slotsShort
+  rw [hM _ _ _ _ _ _ pt .c1 hgood.1 hgood.2 hzb hptl, hM _ _ _ _ _ _ pt .c2 hgood.1 hgood.2 hzb hptl,
+    hM _ _ _ _ _ _ pt .setup hgood.1 hgood.2 hzb hptl, hB _ _ hc0, hB _ _ hc1, hB _ _ hc2,
+    weightBase_of_linear weightAtLinear _ _ pt 10000 _ (by rw [hptl]; exact fb.batchSmall) (limbsSmall_of D.shape fb.batchSmall .c2),
+    weightBase_of_linear weightAtLinear _ _ pt 20000 _ (by rw [hptl]; exact fb.batchSmall) (limbsSmall_of D.shape fb.batchSmall .setup)] at *
   rw [← sub_eq_zero, CharTwo.sub_eq_add]
   linear_combination hzero
 
