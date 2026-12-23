@@ -52,6 +52,7 @@ public import Pi1.Piop
 -- WP-π1s3 fork BUS
 public import Pi1.Ids.ZbNe
 public import Pi1.Ids.Points
+public import Pi1.Ids.HeapRead
 
 /-!
 # Pi1
