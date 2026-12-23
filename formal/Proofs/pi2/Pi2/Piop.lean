@@ -25,6 +25,7 @@ public import Pi2.Piop.Sumcheck
 public import Pi2.Piop.Solve
 public import Pi2.Piop.Theta
 public import Pi2.Piop.ThetaSpec
+public import Pi2.Piop.S32
 
 /-!
 # π2's PIOP

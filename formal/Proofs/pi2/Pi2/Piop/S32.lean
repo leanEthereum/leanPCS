@@ -177,6 +177,112 @@ theorem pushPoly_eval_sumcheck {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRo
 #guard_msgs in
 #print axioms Pi2.Piop.pushPoly_eval_sumcheck
 
+/-- `at_t`'s public side is `public_side`'s. -/
+theorem atT_public (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E) :
+    ((atT spec scalars alpha gamma t).cNum, (atT spec scalars alpha gamma t).cDen) =
+      publicSide spec scalars alpha (gammasOf spec gamma) := by
+  unfold atT gammasOf
+  dsimp only
+
+theorem digits_back (t : E) (m : Nat) : (digits t m).back! = sq^[m] t := by
+  rw [digits_eq, Array.back!, getElem!_pos _ _ (by simp)]
+  simp only [List.getElem_toArray, List.getElem_map, List.getElem_range, List.size_toArray, List.length_map,
+    List.length_range, Nat.add_sub_cancel]
+
+/-- **S32: the verifier's claim on `Q`, with `Θ` the true form, is the identity at `t`.** If the tail returns `red`
+at `σ(t) = σ` (`sumcheckFinish`, which the deployed tail reaches iff the last round checks: `sumcheckTail_eq_some_iff`),
+`Θ = X v_0 + Y A(v)` for the cells `v = w(t + ω_x)` (what the sumcheck binds), `σ` is the setup's and `Q`'s claim reads
+its slots at `t`, then `I(t) = 0`. -/
+theorem s32_identity {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head : Head) (pointX : Array E)
+    (g1 g2 theta sigma : E) (red : Reduced) (wP σP H A0 A1 G : E[X]) (v : Array E)
+    (hfin : sumcheckFinish (VerifierSpec.of c) head theta (Tail.of (VerifierSpec.of c) head pointX g1 g2) g1 g2 sigma =
+      some red)
+    (hcells : ∀ x < 2 ^ c.logRow, at! v x = wP.eval (head.t + omega x))
+    (hden : (Tail.of (VerifierSpec.of c) head pointX g1 g2).den =
+      (pushesAtCells (VerifierSpec.of c) (atT (VerifierSpec.of c) head.scalars.toArray head.alpha head.gamma head.t)
+        v).2)
+    (hΘ : theta = (Tail.of (VerifierSpec.of c) head pointX g1 g2).xCoefficient head.t sigma * at! v 0 +
+      (Tail.of (VerifierSpec.of c) head pointX g1 g2).yCoefficient *
+        (pushesAtCells (VerifierSpec.of c) (atT (VerifierSpec.of c) head.scalars.toArray head.alpha head.gamma head.t)
+          v).1)
+    (hσ : sigma = σP.eval head.t)
+    (hQ : red.quotient.2 =
+      SlotsValue extScale head.t (sq^[c.logN] head.t)
+        (head.t * sq^[c.logN] head.t /
+          ((head.alpha + head.t) * (head.alpha + sigma) + head.t * sq^[c.logN] head.t))
+        (head.t * sq^[c.logN] head.t * sq^[c.logN] head.t /
+          ((head.alpha + head.t) * (head.alpha + sigma) + head.t * sq^[c.logN] head.t * sq^[c.logN] head.t))
+        (H.eval head.t) (A0.eval head.t) (A1.eval head.t) (G.eval head.t)) :
+    (iPoly (QuotientSecurity.digitPoly c.logN) σP wP (pushPoly c wP (gammasOf (VerifierSpec.of c) head.gamma)) H
+      (A0 + QuotientSecurity.digitPoly c.logN * A1) G head.alpha
+      (cOf omega (VerifierSpec.of c).portTerms.length (tauOf (VerifierSpec.of c))
+        (pubOf (VerifierSpec.of c) head.scalars.toArray (gammasOf (VerifierSpec.of c) head.gamma)) head.alpha)).eval
+      head.t = 0 := by
+  set tl := Tail.of (VerifierSpec.of c) head pointX g1 g2
+  set t := head.t
+  set α := head.alpha
+  set at_ := atT (VerifierSpec.of c) head.scalars.toArray α head.gamma t
+  set gammas := gammasOf (VerifierSpec.of c) head.gamma
+  set pa := pushesAtCells (VerifierSpec.of c) at_ v
+  set ps := publicSide (VerifierSpec.of c) head.scalars.toArray α gammas
+  set w := digits t c.logN
+  have hw : tl.at_.w = w := rfl
+  have hat : tl.at_ = at_ := rfl
+  have hps : (at_.cNum, at_.cDen) = ps := atT_public _ _ _ _ _
+  have hz : topDigit w = sq^[c.logN] t := topDigit_digits t c.logN
+  set Zt := sq^[c.logN] t
+  unfold sumcheckFinish at hfin
+  obtain ⟨q, hq, hred⟩ := Option.map_eq_some_iff.mp hfin
+  have hrq : red.quotient = q := by rw [← hred]
+  rw [hrq] at hQ
+  unfold quotientOpt at hq
+  split at hq
+  · cases hq
+  rename_i hall0
+  cases hq
+  have hall : quotientAll w α t sigma tl.den at_.cDen ≠ 0 := hall0
+  have hall2 := hall
+  unfold quotientAll at hall2
+  simp only at hall2
+  rw [show at! w (w.size - 1) = Zt from hz] at hall2
+  have hcd : at_.cDen ≠ 0 := right_ne_zero_of_mul (left_ne_zero_of_mul hall2)
+  have htd : tl.den ≠ 0 := right_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul hall2))
+  have hy2 := right_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul hall2)))
+  have hy1 := right_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul
+    (left_ne_zero_of_mul hall2))))
+  have hZ := left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul (left_ne_zero_of_mul
+    (left_ne_zero_of_mul hall2))))
+  have ht : t ≠ 0 := fun h0 ↦ hZ (by simp only [Zt, h0]; exact QuotientSecurity.sq_iterate_zero _)
+  have hpd : pa.2 ≠ 0 := hden ▸ htd
+  have hv0 : at! v 0 = wP.eval t := by rw [hcells 0 (Nat.two_pow_pos _), omega_zero, add_zero]
+  have hval := quotientPure_value (num1 := fun z _ _ cH ↦ z * cH * tl.at_.cNum * tl.den + theta) hall
+  rw [hz] at hval
+  change (quotientPure w α t sigma tl.den at_.cDen _).2 = _ at hQ
+  rw [hval] at hQ
+  have hzm : tl.zm = Zt := by
+    show (digits t c.logN).back! = Zt
+    rw [digits_back]
+  have hcNum : at_.cNum = ps.1 := by rw [← hps]
+  have hcDen : at_.cDen = ps.2 := by rw [← hps]
+  have hn1 : Zt * ((α + t) * (α + sigma)) * tl.at_.cNum * tl.den + theta = Zt * ((α + t) * (α + sigma)) * ps.1 * pa.2 +
+        t * ps.2 * (pa.2 * (at! v 0 * (α + sigma) + at! v 0 * (α + t)) + Zt * pa.1 * (α + t)) := by
+    have hY : tl.yCoefficient = t * at_.cDen * tl.zm * (α + t) := rfl
+    rw [show tl.at_.cNum = at_.cNum from rfl, hΘ, hden, hcNum, hY]
+    unfold Tail.xCoefficient
+    rw [show tl.at_.cDen = at_.cDen from rfl, hcDen, hden, hzm]
+    exact num1_eq _ _ _ _ _ _ _ _ _ _
+  rw [hn1, hcDen, hden] at hQ
+  have hclaim := qClaim_of_value extScale_ne_zero ht hZ hpd (hcDen ▸ hcd) hy1 hy2 hQ
+  rw [publicSide_cOf _ _ _ _ (hcDen ▸ hcd), hv0,
+    ← pushPoly_eval_sumcheck S hrel wP head.scalars.toArray α head.gamma t v hcells hpd] at hclaim
+  refine iPoly_eval_eq_zero_of_qClaim (vanishing_omega S) ht ?_
+  rw [QuotientSecurity.digitPoly_eval, eval_add, eval_mul, QuotientSecurity.digitPoly_eval, ← hσ]
+  exact hclaim
+
+/-- info: 'Pi2.Piop.s32_identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.s32_identity
+
 end Pi2.Piop
 
 end
