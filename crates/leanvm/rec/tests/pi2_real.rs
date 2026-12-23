@@ -336,7 +336,12 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         let all: Vec<String> = times.iter().map(|(p, o)| format!("{:.3}", p + o)).collect();
         times.sort_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
         let (p, o) = times[n / 2];
-        println!("WARM {}: median prove {p:.3} s + open {o:.3} s = {:.3} s; {}", all.join(" "), p + o, peak_memory());
+        println!(
+            "WARM {}: median prove {p:.3} s + open {o:.3} s = {:.3} s; {}",
+            all.join(" "),
+            p + o,
+            peak_memory()
+        );
     }
     let start = std::time::Instant::now();
     let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
