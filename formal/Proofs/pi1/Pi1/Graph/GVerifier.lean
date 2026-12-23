@@ -78,6 +78,38 @@ theorem sim_weightPart {w : Val} (layout : StackLayout) {basis : List (Nat × E)
   unfold weightPart
   sauto
 
+theorem sim_weightAt {w : Val} {claim : Combined (Nat × E)} {claim' : Combined E} (hc : Rel.R w claim claim')
+    (layout : StackLayout) {r : List (Nat × E)} {r' : List E} (hr : Rel.R w r r') (baseId : Nat)
+    {ringMap : List (Nat × E)} {ringMap' : List E} (hm : Rel.R w ringMap ringMap') :
+    SimAt env w (weightAt (M := PM env) claim layout r baseId ringMap)
+      (weightAt (M := ChannelM Id) claim' layout r' baseId ringMap') := by
+  have hl : ∀ p, (claim'.points.getD p []).length = (claim.points.getD p []).length := fun p ↦
+    (rel_length' (rel_getD hc.1 p (List.Forall₂.nil))).symm
+  unfold weightAt
+  simp only [hl]
+  sauto
+
+theorem sim_batch {w : Val} {combined : List (Commitment × Combined (Nat × E))}
+    {combined' : List (Commitment × Combined E)} (hc : Rel.R w combined combined')
+    (layouts : List (Commitment × StackLayout)) {ringMap : List (Nat × E)} {ringMap' : List E}
+    (hm : Rel.R w ringMap ringMap') {lambda : Nat × E} {lambda' : E} (hl : Rel.R w lambda lambda') :
+    SimAt env w (batch (M := PM env) combined layouts ringMap lambda)
+      (batch (M := ChannelM Id) combined' layouts ringMap' lambda') := by
+  have hlen : combined'.length = combined.length := (rel_length' hc).symm
+  unfold batch
+  simp only [hlen]
+  sauto
+
+theorem sim_constraintRelation {w : Val} (shape : Shape) {parts : List (TablePart (Nat × E))}
+    {parts' : List (TablePart E)} (hp : Rel.R w parts parts') {pub : List (Nat × E)} {pub' : List E}
+    (hpub : Rel.R w pub pub') {gamma t : Nat × E} {gamma' t' : E} (hg : Rel.R w gamma gamma')
+    (ht : Rel.R w t t') {ws : List (Nat × E)} {ws' : List E} (hw : Rel.R w ws ws') {cv : Nat × E} {cv' : E}
+    (hcv : Rel.R w cv cv') :
+    SimAt env w (constraintRelation (M := PM env) shape parts pub gamma t ws cv)
+      (constraintRelation (M := ChannelM Id) shape parts' pub' gamma' t' ws' cv') := by
+  unfold constraintRelation
+  sauto
+
 end Pi1.Graph
 
 end

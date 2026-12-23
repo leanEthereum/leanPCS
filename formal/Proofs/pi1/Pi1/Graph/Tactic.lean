@@ -469,6 +469,12 @@ theorem rel_default_prod {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] 
     [Inhabited γ] [Inhabited δ] (h₁ : Rel.R w (default : α) (default : β)) (h₂ : Rel.R w (default : γ) (default : δ)) :
     Rel.R w (default : α × γ) (default : β × δ) := ⟨h₁, h₂⟩
 
+theorem rel_ite {w : Val} {α β : Type} [Rel α β] (c : Prop) [Decidable c] {a b : α} {a' b' : β}
+    (h₁ : c → Rel.R w a a') (h₂ : ¬c → Rel.R w b b') : Rel.R w (if c then a else b) (if c then a' else b') := by
+  by_cases h : c
+  · simp only [h, ↓reduceIte]; exact h₁ h
+  · simp only [h, ↓reduceIte]; exact h₂ h
+
 theorem rel_none {w : Val} {σ σ' : Type} [Rel σ σ'] : Rel.R w (none : Option σ) (none : Option σ') := trivial
 
 open Lean Meta in
@@ -512,7 +518,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     return
   unless ty.isAppOfArity ``Rel.R 6 do
     -- An equality of data, or `True`.
-    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | exact trivial)))
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | exact trivial | assumption)))
     unless gs.isEmpty do throwError "rel: cannot close {ty}"
     return
   let a ← reduceProj (ty.getArg! 4)
@@ -560,6 +566,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     | ``List.replicate => some ``rel_replicate
     | ``Array.replicate => some ``rel_arr_replicate
     | ``List.zip => some ``rel_zip
+    | ``List.zipIdx => some ``rel_zipIdx
     | ``Option.some => some ``rel_some
     | ``Option.none => some ``rel_none
     | ``ForInStep.yield => some ``rel_yield
@@ -601,6 +608,11 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
   | none =>
     if fn == ``Prod.mk then
       let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
+      for g' in gs do relGoal g'
+      return
+    -- A conditional value: each branch.
+    if fn == ``ite then
+      let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine rel_ite _ (fun _ ↦ ?_) (fun _ ↦ ?_))))
       for g' in gs do relGoal g'
       return
     -- A list map: of `getElem!`s, of `some`, or by related values.
