@@ -93,8 +93,8 @@ include hf
 
 /-- **A root a chain message names has its answers from that message's birth on.** -/
 theorem known_of_named {x : Spec.Bytes} {a : RateAns} {k : ℕ} (hb : Born T (x ++ [keccakTag]) a k)
-    {i : ℕ} {sh : LeanPcs.Shape} {cm : LeanPcs.Commitment} (hc : S.commit i (x.drop 32) = some (sh, cm))
-    {Kt : ℕ} (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) :
+    {i : ℕ} (hi : i < S.rounds.length) {sh : LeanPcs.Shape} {cm : LeanPcs.Commitment}
+    (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) :
     ∀ z, PcsUse.shakeAt T z = some cm.root → PcsUse.shakeAt (T.take Kt) z = some cm.root := by
   intro z hz
   have hzr : ∀ {t : ℕ} {r : Digest320}, PcsUse.shakeAt (T.take t) z = some r → r = cm.root := fun {t r} h ↦ by
@@ -124,14 +124,14 @@ theorem known_of_named {x : Spec.Bytes} {a : RateAns} {k : ℕ} (hb : Born T (x 
         simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or] at this
         have ht : keccakTag = LeanPcs.shakeTag := Option.some.inj this
         exact absurd ht (by decide)
-    refine not_bad_of_born S R hf hbz (Or.inr (Or.inr (Or.inl ⟨_, hb.mem hkb, i, sh, cm, ?_, hd.symm⟩)))
+    refine not_bad_of_born S R hf hbz (Or.inr (Or.inr (Or.inl ⟨_, hb.mem hkb, i, hi, sh, cm, ?_, hd.symm⟩)))
     simpa using hc
   · exact congrArg some (hzr hzj)
 
 /-- **The words the extractor reads under a named root** are among `candsOf` from the naming message's birth on. -/
 theorem mem_candsOf (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : RateAns} {k : ℕ}
-    (hb : Born T (x ++ [keccakTag]) a k) {i : ℕ} {sh : LeanPcs.Shape} {cm : LeanPcs.Commitment}
-    (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) {log : Rpm.Log}
+    (hb : Born T (x ++ [keccakTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : LeanPcs.Shape}
+    {cm : LeanPcs.Commitment} (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) {log : Rpm.Log}
     {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) {W : Vector K (2 ^ sh.n)}
     (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     W ∈ candsOf sh (rateEvals (T.take Kt)) cm.root := by
@@ -146,7 +146,7 @@ theorem mem_candsOf (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : 
   by_cases hknown : ∃ z, PcsUse.shakeAt (T.take tc) z = some cm.root
   · obtain ⟨z, hz⟩ := hknown
     rw [PcsUse.wordUnder_take_eq hs htc sh hz,
-      ← wordUnder_take_eq' hs hKT sh (known_of_named S R hf hb hc hkK hKT)] at hq
+      ← wordUnder_take_eq' hs hKT sh (known_of_named S R hf hb hi hc hkK hKT)] at hq
     exact Or.inl ⟨q, hq, rfl⟩
   · rw [wordUnder_of_unknown _ sh fun z hz ↦ hknown ⟨z, hz⟩] at hq
     exact Or.inr ⟨q, hq, rfl⟩

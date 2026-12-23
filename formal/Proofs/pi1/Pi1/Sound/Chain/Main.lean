@@ -182,7 +182,7 @@ theorem not_lostWon {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S 
     · rename_i sh cm hcs
       obtain ⟨W, hW, hwe⟩ := hw
       rw [hcs, hwe]
-      refine ⟨W, mem_candsOf S R hf hstab (hkb i (by omega)) hcs ?_ hKT hlog htc hW, rfl⟩
+      refine ⟨W, mem_candsOf S R hf hstab (hkb i (by omega)) (by omega) hcs ?_ hKT hlog htc hW, rfl⟩
       rcases Nat.lt_succ_iff_lt_or_eq.mp hi with h | rfl
       · exact ((hord j hjl).2 i h).le
       · exact le_rfl

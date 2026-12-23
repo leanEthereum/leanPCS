@@ -36,7 +36,8 @@ def stateBad : RateBadSet := fun H m a ↦ (∃ p ∈ H, p.1.take 32 = stateOfA 
 
 /-- **A root named before its tree**: the answer's digest is a root an earlier chain message names. -/
 def rootBad : RateBadSet := fun H _ a ↦
-  ∃ p ∈ H, ∃ k sh cm, S.commit k (p.1.dropLast.drop 32) = some (sh, cm) ∧ cm.root = a.digest
+  ∃ p ∈ H, ∃ k < S.rounds.length, ∃ sh cm, S.commit k (p.1.dropLast.drop 32) = some (sh, cm) ∧
+    cm.root = a.digest
 
 /-- **Two Keccak-256 messages of one state.** -/
 def keccakBad : RateBadSet := fun H m a ↦
