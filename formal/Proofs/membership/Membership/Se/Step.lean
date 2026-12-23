@@ -14,12 +14,10 @@ a function of the answer (`stepW`: the simulator's bookkeeping `Common.replaySte
 
 * **`run_askL_perm`**, **`answer_eq`**: a call is `drawW`, then `stepW`;
 * **`drawW_congr`**: two states draw alike when their lookups for the call agree (`Agree`);
-* **`fDom_stepW`**: `F` stays queried at inputs with an edge only (`Common.FDom`).
+* **`fInv_stepW`**: `F` stays queried at inputs with an edge only (`Common.FDom`).
 -/
 
 @[expose] public section
-
-set_option warningAsError false -- WIP
 
 namespace Membership.Se
 
@@ -63,11 +61,55 @@ def cacheStep (w : MemWorld) : Common.PermutationQuery Common.KState320 → Comm
 def stepW (w : MemWorld) (q : Common.PermutationQuery Common.KState320) (a : Common.KState320) : MemWorld :=
   ⟨Common.replayStep w.sim (q, a), cacheStep w q a⟩
 
+/-- The forward step of the two-oracle simulator: its answer drawn, then `stepW`. -/
+theorem fwdStep2_eq (w : MemWorld) (x : Common.KState320) :
+    Common.fwdStep2 Common.padding320 x (w.sim, w.cache) =
+      (fun a ↦ (a, ((stepW w (.forward x) a).sim, (stepW w (.forward x) a).cache))) <$>
+        drawW w (.forward x) := by
+  simp only [drawW, stepW, cacheStep, Functor.map_map]
+  rcases hy : Common.forwardLookup w.sim.edges x with _ | y
+  · rcases hch : Common.chainOf w.sim.chains x with _ | ⟨r, β⟩
+    · rcases hc : w.cache (.inr x) with _ | u
+      · simp [Common.fwdStep2, Common.fStep, Common.replayStep, hy, hch, fCache, hc, Common.roStep]
+      · simp [Common.fwdStep2, Common.fStep, Common.replayStep, hy, hch, fCache, hc, Common.roStep]
+    · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
+      · rcases hc : w.cache (.inr x) with _ | u
+        · simp [Common.fwdStep2, Common.fStep, Common.replayStep, hy, hch, hm, fCache, hc, Common.roStep]
+        · simp [Common.fwdStep2, Common.fStep, Common.replayStep, hy, hch, hm, fCache, hc, Common.roStep]
+      · rcases hc : w.cache (.inl m) with _ | u
+        · simp [Common.fwdStep2, Common.replayStep, hy, hch, hm, hc, Common.roStep, map_bind]
+        · simp [Common.fwdStep2, Common.replayStep, hy, hch, hm, hc, Common.roStep]
+  · simp [Common.fwdStep2, Common.replayStep, hy]
+
+/-- The inverse step of the two-oracle simulator: its answer drawn, then `stepW`. -/
+theorem invStep2_eq (w : MemWorld) (y : Common.KState320) :
+    Common.invStep2 y (w.sim, w.cache) =
+      (fun a ↦ (a, ((stepW w (.inverse y) a).sim, (stepW w (.inverse y) a).cache))) <$>
+        drawW w (.inverse y) := by
+  simp only [drawW, stepW, cacheStep, Functor.map_map]
+  rcases hx : Common.inverseLookup w.sim.edges y with _ | x
+  · simp [Common.invStep2, Common.replayStep, hx, Functor.map_map]
+  · simp [Common.invStep2, Common.replayStep, hx]
+
 /-- **A call of `π`, `π⁻¹` in the simulator's world** is its answer drawn, then the state stepped. -/
 theorem run_askL_perm (w : MemWorld) (q : Rpm.PermutationQuery) :
     w.run (askL (.permutation q)) =
       (fun a ↦ (LeanPcs.state320Equiv.symm a, stepW w (toLanes q) a)) <$> drawW w (toLanes q) := by
-  sorry
+  rcases q with x | y
+  · have e : w.run (askL (.permutation (.forward x))) =
+        (fun r ↦ (LeanPcs.state320Equiv.symm r.1, (⟨r.2.1, r.2.2⟩ : MemWorld))) <$>
+          Common.fwdStep2 Common.padding320 (LeanPcs.state320Equiv x) (w.sim, w.cache) := by
+      rw [← Common.simulator2_fwd_run]
+      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanVM.RpmVcv.mapQ, Common.advImpl2, Functor.map_map]
+    rw [e, fwdStep2_eq, Functor.map_map]
+    rfl
+  · have e : w.run (askL (.permutation (.inverse y))) =
+        (fun r ↦ (LeanPcs.state320Equiv.symm r.1, (⟨r.2.1, r.2.2⟩ : MemWorld))) <$>
+          Common.invStep2 (LeanPcs.state320Equiv y) (w.sim, w.cache) := by
+      rw [← Common.simulator2_inv_run Common.padding320]
+      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanVM.RpmVcv.mapQ, Common.advImpl2, Functor.map_map]
+    rw [e, invStep2_eq, Functor.map_map]
+    rfl
 
 /-- **Membership's simulator answers a call** by `drawW`, then `stepW`. -/
 theorem answer_eq (fake : Spec.Membership.Statement → OracleComp LSpec (Option Spec.Membership.Proof))
@@ -92,33 +134,100 @@ def Agree (P T : MemWorld) : Common.PermutationQuery Common.KState320 → Prop
 /-- **States whose lookups agree draw alike.** -/
 theorem drawW_congr {P T : MemWorld} {q : Common.PermutationQuery Common.KState320} (h : Agree P T q) :
     drawW P q = drawW T q := by
-  sorry
+  rcases q with x | y
+  · obtain ⟨hl, hn⟩ := h
+    simp only [drawW]
+    rcases hy : Common.forwardLookup T.sim.edges x with _ | y
+    · have hyP : Common.forwardLookup P.sim.edges x = none := hl.trans hy
+      obtain ⟨hch, hF, hH⟩ := hn hyP
+      rcases hc : Common.chainOf T.sim.chains x with _ | ⟨r, β⟩
+      · have hcP : Common.chainOf P.sim.chains x = none := hch.trans hc
+        rcases hu : T.cache (.inr x) with _ | u
+        · simp [Common.fwdStep2, Common.fStep, hy, hyP, hc, hcP, hu, hF, Common.roStep]
+        · simp [Common.fwdStep2, Common.fStep, hy, hyP, hc, hcP, hu, hF, Common.roStep]
+      · have hcP : Common.chainOf P.sim.chains x = some (r, β) := hch.trans hc
+        rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
+        · rcases hu : T.cache (.inr x) with _ | u
+          · simp [Common.fwdStep2, Common.fStep, hy, hyP, hc, hcP, hm, hu, hF, Common.roStep]
+          · simp [Common.fwdStep2, Common.fStep, hy, hyP, hc, hcP, hm, hu, hF, Common.roStep]
+        · have hHm := hH r β m hcP hm
+          rcases hu : T.cache (.inl m) with _ | u
+          · simp [Common.fwdStep2, hy, hyP, hc, hcP, hm, hu, hHm, Common.roStep, map_bind]
+          · simp [Common.fwdStep2, hy, hyP, hc, hcP, hm, hu, hHm, Common.roStep]
+    · simp [Common.fwdStep2, hy, hl.trans hy]
+  · simp only [drawW]
+    have hl : Common.inverseLookup P.sim.edges y = Common.inverseLookup T.sim.edges y := h
+    rcases hx : Common.inverseLookup T.sim.edges y with _ | x
+    · simp [Common.invStep2, hl, hx, Functor.map_map]
+    · simp [Common.invStep2, hl, hx]
 
 /-- **`F` queried at inputs with an edge only**, in a state of the simulator. -/
 def FInv (w : MemWorld) : Prop := Common.FDom w.sim w.cache
 
 theorem fInv_start : FInv MemWorld.start := by
-  sorry
+  intro x hx
+  exact absurd rfl hx
 
 /-- **A step keeps `F` queried at inputs with an edge only.** -/
 theorem fInv_stepW {w : MemWorld} (h : FInv w) (q : Common.PermutationQuery Common.KState320)
     (a : Common.KState320) : FInv (stepW w q a) := by
-  sorry
+  refine Common.fDom_replayStep h (q, a) fun x' hx' ↦ ?_
+  rcases q with x | y
+  · simp only [stepW, cacheStep] at hx'
+    split at hx'
+    · exact Or.inl hx'
+    · split at hx'
+      · split at hx'
+        · split at hx'
+          · exact Or.inl hx'
+          · left
+            rwa [QueryCache.cacheQuery_of_ne _ _ (by simp)] at hx'
+        · simp only [fCache] at hx'
+          split at hx'
+          · exact Or.inl hx'
+          · by_cases hxx : x' = x
+            · exact Or.inr (by rw [hxx])
+            · left
+              rwa [QueryCache.cacheQuery_of_ne _ _ (by simpa using hxx)] at hx'
+      · simp only [fCache] at hx'
+        split at hx'
+        · exact Or.inl hx'
+        · by_cases hxx : x' = x
+          · exact Or.inr (by rw [hxx])
+          · left
+            rwa [QueryCache.cacheQuery_of_ne _ _ (by simpa using hxx)] at hx'
+  · exact Or.inl hx'
 
 /-- A call answered by an edge leaves the state as it is. -/
 theorem stepW_of_forwardLookup {w : MemWorld} {x y : Common.KState320}
     (h : Common.forwardLookup w.sim.edges x = some y) (a : Common.KState320) : stepW w (.forward x) a = w := by
-  sorry
+  obtain ⟨σ, c⟩ := w
+  simp only at h
+  simp [stepW, cacheStep, Common.replayStep, h]
 
 theorem stepW_of_inverseLookup {w : MemWorld} {x y : Common.KState320}
     (h : Common.inverseLookup w.sim.edges y = some x) (a : Common.KState320) : stepW w (.inverse y) a = w := by
-  sorry
+  obtain ⟨σ, c⟩ := w
+  simp only at h
+  simp [stepW, cacheStep, Common.replayStep, h]
 
 /-- An answer drawn for a call answered by an edge is the edge's. -/
 theorem drawW_of_forwardLookup {w : MemWorld} {x y : Common.KState320}
     (h : Common.forwardLookup w.sim.edges x = some y) : drawW w (.forward x) = pure y := by
-  sorry
+  simp [drawW, Common.fwdStep2, h]
 
 end Membership.Se
+
+/-- info: 'Membership.Se.run_askL_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Se.run_askL_perm
+
+/-- info: 'Membership.Se.drawW_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Se.drawW_congr
+
+/-- info: 'Membership.Se.fInv_stepW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Se.fInv_stepW
 
 end
