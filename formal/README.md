@@ -1,0 +1,61 @@
+<!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
+
+# formal/: Lean 4 statements and proofs of the deployed protocols
+
+**Status: port in progress** (since 2026-12-23). `formal/` is being rewritten to state and prove the deployed
+protocols on leanPCS: membership v5d, π1-rec4, π2v10 in its two folds (D8t's fold values, S32's sumcheck) and the
+recursion, each PCS claim opened by leanPCS, each proof a proof frame of the EIP draft. The Lean states the Rust at
+commit `272b233f`. Until the port is done, the theorems of the previous tree (on the previous PCS) are in
+[`legacy/`](legacy/README.md), unbuilt and read-only, and AGENTS.md's "What is proved" describes them.
+
+## Layout
+
+The layout is leanVM's `formal/`: definitions transcribed from the Rust in `Spec/`, games and end statements in
+`Security/`, proofs in `Proofs/`, one Lake package each. Dependencies point one way: Spec ← Security ← Proofs. leanPCS's
+own statements and proofs are vendored from leanVM `3f48028f` ([`VENDORED.md`](VENDORED.md)).
+
+| Directory | Lake package | Library | Contents |
+|---|---|---|---|
+| `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: leanVM's (vendored: fields, Keccak, leanPCS's verifier and prover) and this repository's: `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion` |
+| `Security/` | `security` | `Security` | the random-permutation model and leanPCS's statements (vendored), and `Security.{Frame,Membership,Pi1,Recursion,Contracts,EipTheorems}` |
+| `Proofs/common`, `fast`, `lean_vm` | `common`, `fast`, `lean-vm` | `Common`, `Fast`, `LeanVM` | vendored: leanPCS's proofs, `LeanPcs.theorems_hold` |
+| `Proofs/base` | `eip-base` | `Base` | generic lemmas the proofs share |
+| `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it (extraction, several openings, the frame, zero knowledge on masked layouts) |
+| `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
+| `Proofs/membership` | `eip-membership` | `Membership` | membership v5d |
+| `Proofs/pi1` | `eip-pi1` | `Pi1` | π1-rec4 |
+| `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v10, both folds |
+| `Proofs/recursion` | `eip-recursion` | `Recursion` | the recursion's end theorems |
+| `Proofs/all` | `eip-formal` | `EipFormal` | the build root: every package; the end theorem `Security.EipTheorems` (to come) |
+
+Proof packages depend as `base ← pcs ← membership`, `base ← keccak_vm ← pi1 ← pi2 ← recursion`, `pcs ← pi1`. Every
+package has `warningAsError = true` and `autoImplicit = false`, and the module style of leanVM's files (`module`,
+`public import`, `@[expose] public section`). Every git dependency is pinned at leanVM `3f48028f`'s revision (Lean and
+Mathlib `v4.36.0`, CompPoly `afb9b136`, ArkLib `608f550b`, VCVio `de1c84d6`, PolyFun `7f64d8b2`, Clean `b41c196b`) and
+cloned once into `formal/.packages`.
+
+**Stubs.** The names of `Spec` and `Security` are fixed; what is not yet transcribed is a placeholder marked
+`STUB(WP-…)`: an `opaque` constant (which no proof can unfold) or a placeholder body, with the work package that fills
+it. No `sorry`, no `native_decide`, no axiom beyond `propext`, `Classical.choice`, `Quot.sound`.
+
+## Build
+
+On a Linux machine with at least 48 GB of RAM. Copying the repository there, leave out `.lake` and `.packages`.
+
+```sh
+cd formal/Proofs/all
+lake update && lake exe cache get          # once: clones every dependency into formal/.packages, Mathlib's cache
+export LEAN_NUM_THREADS=16
+systemd-run --scope -p MemoryMax=48G lake build \
+  Spec Security Fast Common LeanVM Base PcsUse KeccakVmProofs Membership Pi1 Pi2 Recursion EipFormal
+```
+
+`lake build LeanVM` alone builds the vendored closure and checks `LeanPcs.theorems_hold`'s axioms (10,075 jobs from
+scratch, Mathlib from its cache); the whole list is 10,204 jobs. Build from `Proofs/all` only: Lake reads `packagesDir`
+of the root package alone.
+
+**Working from a prepared tree.** A tree where the commands above ran once serves as a seed for others on the same
+machine: copy its `formal/.packages` by hard links (`cp -al`), and its packages' `.lake/build` directories
+(`Spec/.lake`, `Security/.lake`, `Proofs/{common,fast,lean_vm}/.lake`) by a real copy (`cp -a`, not `-l`: Lake rewrites
+files in place); then bring the sources in by `rsync` (leaving out `.lake` and `.packages`) and build. Never
+`lake update` or `lake clean` in a tree whose `.packages` is linked.

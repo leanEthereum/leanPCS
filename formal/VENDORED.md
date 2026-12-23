@@ -1,10 +1,15 @@
-# formal/LeanPcs: leanPCS's Lean statements and proofs, from leanVM
+# The files vendored from leanVM: leanPCS's Lean statements and proofs
 
 Vendored from leanVM (<https://github.com/leanEthereum/leanVM>) commit `3f48028f8570e86aedb7bb8178b95a481dcbdb70`
 (branch `lean-pcs-zk-for-free`, `formal/`), Copyright (c) 2026 leanEthereum, MIT OR Apache-2.0
-([`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)). The layout is leanVM's: `Spec/`, `Security/`,
-`Proofs/{common,fast,lean_vm}/`, each its own Lake package. Its explanation is
-[`docs/leanpcs/zk_for_free.tex`](../../docs/leanpcs/zk_for_free.tex).
+([`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE), leanVM's, for these files). The layout is leanVM's:
+`Spec/`, `Security/`, `Proofs/{common,fast,lean_vm}/`, each its own Lake package, and `formal/` is built on it
+([`README.md`](README.md)). Its explanation is [`docs/leanpcs/zk_for_free.tex`](../docs/leanpcs/zk_for_free.tex).
+
+The vendored files: `Spec/{Field,Keccak,LeanIsa,LeanVm}.lean`, `Spec/{Verifier,Prover,Schemes}/`,
+`Security/{Probability,LeanPcs,CostMachine,LeanVmSoundness,LeanVmCompleteness}.lean`, `Proofs/common/`, `Proofs/fast/`,
+`Proofs/lean_vm/`, and the packages' `lakefile.toml`, `lake-manifest.json` and `lean-toolchain`. Every other file of
+`Spec/`, `Security/` and `Proofs/` is this repository's.
 
 ## What is here
 
@@ -36,26 +41,29 @@ signature proofs, the CLI executables, the tests) is vendored.
   - `Pcs/Ladder.lean`: `LadderFacts` for two to six levels, later folds of 5, 1 to 5 variables left.
   - `Pcs/Params/Table.lean`: `pcsCertTable` written by the Rust search
     (`cargo test --release -p lean_pcs_verifier --test whir_table write_lean_cert_table -- --ignored`, in
-    `crates/upstream`); `pcsShapeOK` checks it in exact arithmetic at every shape.
+    `crates/upstream`; its output path still names `formal/LeanPcs/Proofs/lean_vm/…`, to follow the move); `pcsShapeOK` checks it in exact arithmetic at every shape.
   - Later leaves are `3 · 2^5 = 96` words, above the 64 of leanVM's cost calculus: `Pcs/Complete/CostProgram.lean`
     adds `RCosts W` (`VerifierProgram.Costs` with rows of `W` words), which `Complete/{Cost,CostRun,CostVerify}`
     use at 96, and `Sound/Calls.lean` counts the verifier's calls at widths of 96. Every bound of `Security/` is
     unchanged.
+- **The move to `formal/`'s root** (2026-12-23): `formal/LeanPcs/{Spec,Security,Proofs/common,Proofs/fast,Proofs/lean_vm}`
+  moved to `formal/{Spec,Security,Proofs/common,Proofs/fast,Proofs/lean_vm}`, unchanged; with `srcDir = ".."` the
+  module names are unchanged. The lakefiles' relative paths are unchanged (the packages keep their relative places).
+  - `Spec/lakefile.toml`: the `Spec` library's globs drop the leanVM modules that are not vendored (`Spec.Aggregate`,
+    `Spec.Data.+`, `Spec.Guest.+`) and add this repository's (`Spec.Bytes`, `Spec.Chacha`, `Spec.Recursion`,
+    `Spec.{Frame,Evm,Membership,KeccakVm,Pi1,Pi2}.+`).
+  - `Security/lakefile.toml`: the `Security` library's globs drop the modules not vendored (`Security.Guest*`,
+    `Security.Theorems`, `Security.Corollaries`) and add this repository's (`Security.{Frame,Membership,Pi1,Recursion,
+    Contracts,EipTheorems}`).
+  - `Proofs/common/lakefile.toml`: `globs = ["Common.+"]` for the `Common` library, which has no root module, so that
+    `lake build Common` builds it.
+  - The packages are built from the root package `Proofs/all` (`README.md`), whose `packagesDir` is `formal/.packages`;
+    the vendored packages' own manifests are kept, unused.
 - No other proof is changed. Everything this is not about is absent as whole modules.
 
 ## Build
 
-On a Linux machine with at least 48 GB of RAM (Lean `v4.36.0`, Mathlib `v4.36.0`; the dependencies are cloned by Lake):
-
-```sh
-cd formal/LeanPcs/Proofs/lean_vm
-lake update && lake exe cache get      # once
-LEAN_NUM_THREADS=8 systemd-run --scope -p MemoryMax=48G lake build LeanVM
-```
-
-Built on an AMD EPYC 9575F (2026-12-20, the new shape, a fresh directory): 10,069 jobs, 30 s wall, no error (35 modules
-compiled, the others restored from Lake's artifact cache by their hashes); `LeanPcs.theorems_hold` depends on
-`[propext, Classical.choice, Quot.sound]` only (`#guard_msgs` in the build). Before the shape, on an AMD EPYC 9355P:
-10,069 jobs,
-1 min 32 s wall, Mathlib from the cache.
-Not part of the other `formal/` builds, which use the previous toolchain (leanerVM `mumbai`, Lean `v4.34.1`).
+From the root package (`README.md`): `cd formal/Proofs/all && lake build LeanVM`, which builds the vendored closure
+and checks `LeanPcs.theorems_hold`'s axioms (`#guard_msgs`). From scratch with Mathlib from its cache: 10,075 jobs.
+Before the move (2026-12-20, `cd formal/LeanPcs/Proofs/lean_vm && lake build LeanVM`, on an AMD EPYC 9575F): 10,069
+jobs, 30 s wall, Lake's artifact cache restoring all but 35 modules; on an AMD EPYC 9355P, 1 min 32 s wall.

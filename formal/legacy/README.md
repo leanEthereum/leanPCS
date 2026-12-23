@@ -1,3 +1,5 @@
+> **The pre-port tree** (the old `formal/`, on the previous PCS; unbuilt, read-only, the port's source): deleted when the port to `formal/{Spec,Security,Proofs}` is done.
+
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 
 # formal/: Lean 4 proofs of the membership proof and of the leanVM recursion
