@@ -552,6 +552,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     | ``ForInStep.yield => some ``rel_yield
     | ``List.lookup => some `Pi1.Graph.rel_lookup'
     | ``List.getD => some `Pi1.Graph.rel_getD
+    | `Spec.Pi1.term => some `Pi1.Graph.rel_term
     | ``Array.getD => some `Pi1.Graph.rel_arr_getD
     | ``Option.getD => some `Pi1.Graph.rel_opt_getD
     | ``Option.join => some `Pi1.Graph.rel_join
@@ -599,7 +600,8 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
       return
     -- Data, or a hypothesis up to unfolding.
     let done ← try
-        let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | (with_reducible assumption))))
+        let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | (with_reducible assumption) |
+          exact Rel.Data.refl _ _)))
         pure gs.isEmpty
       catch _ => pure false
     if done then return
@@ -728,6 +730,9 @@ elab "sop" : tactic => withMainContext do
   if ← isMatcher n then
     evalTactic (← `(tactic| smatch))
     return
+  if n == ``Bind.bind then
+    evalTactic (← `(tactic| simp only [bind_assoc]))
+    return
   unless more do
     if n == ``Pure.pure then
       evalTactic (← `(tactic| sdone))
@@ -744,15 +749,15 @@ elab "sop" : tactic => withMainContext do
     let some mk := stepLemma n | throwError "sop: no simulation lemma for {n}"
     evalTactic (← `(tactic| sstep $(← mk)))
 
-macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _))) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _))) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ _ ↦ ?_) (by rel) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ _ ↦ ?_) (by rel) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sauto) => `(tactic| repeat sop)
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sauto) => `(tactic| repeat' sop)
 
 end Pi1.Graph
 

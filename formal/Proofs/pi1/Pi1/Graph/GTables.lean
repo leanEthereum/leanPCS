@@ -59,6 +59,10 @@ instance : Rel (Reduced (Nat × E)) (Reduced E) where
 
 instance : Rel.Data (Column × Nat × Nat) := inferInstance
 
+theorem rel_term {w : Val} (column : Column) {point : List (Nat × E)} {point' : List E}
+    (hp : Rel.R w point point') {c : Nat × E} {c' : E} (hc : Rel.R w c c') :
+    Rel.R w (term column point c) (term column point' c') := ⟨rfl, hp, rfl, hc⟩
+
 /-! ## Searches on related lists -/
 
 section Search
@@ -175,15 +179,26 @@ elab_rules : tactic
     evalTactic (← `(tactic| split <;> (try dsimp only)))
     return
   let ws ← Term.exprToSyntax w
-  for i in [0:mx.discrs.size] do
+  let n := mx.discrs.size
+  let isOpt ← (List.range n).mapM fun i ↦ do return (← whnfR (← inferType mx.discrs[i]!)).isAppOf ``Option
+  for i in [0:n] do
     let xs ← Term.exprToSyntax mx.discrs[i]!
     let ys ← Term.exprToSyntax my.discrs[i]!
-    evalTactic (← `(tactic| obtain ⟨o, o', ho, hX, hY⟩ : ∃ o o', Rel.R $ws o o' ∧ $xs = o ∧ $ys = o' :=
+    let o := mkIdent (.mkSimple s!"o{i}")
+    let o' := mkIdent (.mkSimple s!"o'{i}")
+    let ho := mkIdent (.mkSimple s!"ho{i}")
+    let hX := mkIdent (.mkSimple s!"hX{i}")
+    let hY := mkIdent (.mkSimple s!"hY{i}")
+    evalTactic (← `(tactic| obtain ⟨$o, $o', $ho, $hX, $hY⟩ : ∃ o o', Rel.R $ws o o' ∧ $xs = o ∧ $ys = o' :=
       ⟨_, _, by rel, rfl, rfl⟩))
-    evalTactic (← `(tactic| rw [hX, hY]))
-    if (← whnfR (← inferType mx.discrs[i]!)).isAppOf ``Option then
-      evalTactic (← `(tactic| rcases o with _ | o <;> rcases o' with _ | o' <;> (try exact (ho : False).elim) <;>
-        (try rw [rel_some_iff] at ho)))
+    evalTactic (← `(tactic| rw [$hX:ident, $hY:ident]))
+  for i in [0:n] do
+    if isOpt[i]! then
+      let o := mkIdent (.mkSimple s!"o{i}")
+      let o' := mkIdent (.mkSimple s!"o'{i}")
+      let ho := mkIdent (.mkSimple s!"ho{i}")
+      evalTactic (← `(tactic| all_goals (rcases $o:ident with _ | $o:ident <;> rcases $o':ident with _ | $o':ident <;>
+        (try exact ($ho : False).elim) <;> (try rw [rel_some_iff] at $ho:ident))))
   evalTactic (← `(tactic| all_goals (rel_split; try dsimp only)))
 
 /-! ## The stacks' eq products -/

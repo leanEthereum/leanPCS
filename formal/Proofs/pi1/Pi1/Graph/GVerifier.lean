@@ -35,13 +35,32 @@ theorem sim_mergeTerm {w : Val} {terms : Array (Column × Nat × Nat × (Nat × 
   unfold mergeTerm
   smatch
   · sauto
-  · rename_i i _ _ _
-    have hd : Rel.R w (default : Column × Nat × Nat × (Nat × E)) (default : Column × Nat × Nat × E) :=
+  · have hd : Rel.R w (default : Column × Nat × Nat × (Nat × E)) (default : Column × Nat × Nat × E) :=
       ⟨rfl, rfl, rfl, Rel.default⟩
-    have hi := rel_arr_getElem! hd h i
+    have hi := rel_arr_getElem! hd h o0
     refine SimAt.bind (sim_add (rel_snd (rel_snd (rel_snd hi))) hc) fun w1 x x' hw1 hx ↦ ?_
-    exact SimAt.pure (rel_set! (Rel.mono hw1 h) i ⟨(Rel.mono hw1 hi).1, (Rel.mono hw1 hi).2.1,
+    exact SimAt.pure (rel_set! (Rel.mono hw1 h) o0 ⟨(Rel.mono hw1 hi).1, (Rel.mono hw1 hi).2.1,
       (Rel.mono hw1 hi).2.2.1, hx⟩)
+
+theorem sim_equalRelation {w : Val} (column : Column) {point : List (Nat × E)} {point' : List E}
+    (hp : Rel.R w point point') {v : Nat × E} {v' : E} (hv : Rel.R w v v') :
+    SimAt env w (equalRelation (M := PM env) column point v) (equalRelation (M := ChannelM Id) column point' v') := by
+  unfold equalRelation
+  sauto
+
+theorem sim_quotientTerms {w : Val} (column : Nat → Column) (sizes : List Nat) {ws : List (Nat × E)} {ws' : List E}
+    (hw : Rel.R w ws ws') {scale : Nat × E} {scale' : E} (hs : Rel.R w scale scale') :
+    SimAt env w (quotientTerms (M := PM env) column sizes ws scale)
+      (quotientTerms (M := ChannelM Id) column sizes ws' scale') := by
+  unfold quotientTerms
+  sauto
+
+theorem sim_linearise {w : Val} (tuple : List KeccakVm.Form) {weights : List (Nat × E)} {weights' : List E}
+    (hw : Rel.R w weights weights') {sent : Array (Option (Nat × E))} {sent' : Array (Option E)}
+    (hs : Rel.R w sent sent') :
+    SimAt env w (linearise (M := PM env) tuple weights sent) (linearise (M := ChannelM Id) tuple weights' sent') := by
+  unfold linearise
+  sauto
 
 end Pi1.Graph
 
