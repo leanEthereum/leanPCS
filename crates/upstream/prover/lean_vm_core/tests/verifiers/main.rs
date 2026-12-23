@@ -6,4 +6,5 @@
 //! but only for a target that links the ordinary library.
 
 mod fixture;
+mod low_memory;
 mod portable_verifier;

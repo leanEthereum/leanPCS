@@ -153,8 +153,8 @@ impl<'a, const N: usize, H> From<&'a ProverData<N, H>> for Oracle<'a, N, H> {
     }
 }
 
-/// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes, a quarter of it when
-/// [`set_low_memory`] is on.
+/// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes. With
+/// [`set_low_memory`] on, none is kept, on every target.
 ///
 /// - Up to it, the commit keeps the codeword before its deep layers: its size adds to the peak memory, and it saves
 ///   the opening a rebuild from the stack and the encode a second stage fill.
@@ -164,9 +164,23 @@ const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 32;
 
 static LOW_MEMORY: AtomicBool = AtomicBool::new(false);
 
-/// Sets whether commits keep an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory, slower proving.
+/// The pieces [`commit`] encodes each coset of the L0 codeword in when [`set_low_memory`] is on: a coset at a time in
+/// halves, not one coset, as [`CommitOptions::parts`] says.
+const LOW_MEMORY_PARTS: usize = 2;
+
+/// Sets whether proofs trade time for a lower peak memory: commits keep no codeword where the opening can rebuild the
+/// rows its queries read (level 0's, and the deeper levels' of [`stack_open::open_batch_mixed_whir_stacked`]),
+/// [`commit`] encodes level 0 in [`LOW_MEMORY_PARTS`] pieces a coset, and the callers that read [`low_memory`] do as
+/// they say. The same proofs.
+///
+/// [`stack_open::open_batch_mixed_whir_stacked`]: crate::stack_open::open_batch_mixed_whir_stacked
 pub fn set_low_memory(on: bool) {
     LOW_MEMORY.store(on, Ordering::Relaxed);
+}
+
+/// Whether [`set_low_memory`] is on.
+pub fn low_memory() -> bool {
+    LOW_MEMORY.load(Ordering::Relaxed)
 }
 
 /// Commit to the `F64` message of a `2^log_n`-word witness: the message is its
@@ -187,7 +201,16 @@ pub fn set_low_memory(on: bool) {
 /// in front, so the NTT has no masked tail. The padding is the image's zeros and
 /// never rides the proof.
 pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
-    let oracle = commit_oracle(message, log_n, log_inv_rate, &CommitOptions::default());
+    let options = if low_memory() {
+        CommitOptions {
+            keep_codeword: false,
+            parts: LOW_MEMORY_PARTS,
+            ..CommitOptions::default()
+        }
+    } else {
+        CommitOptions::default()
+    };
+    let oracle = commit_oracle(message, log_n, log_inv_rate, &options);
     (Commitment { root: oracle.root() }, oracle)
 }
 
@@ -236,7 +259,7 @@ pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
     let max_keep = match (options.keep_codeword, LOW_MEMORY.load(Ordering::Relaxed)) {
         (false, _) => None,
         (true, false) => Some(KEEP_CODEWORD_MAX_BYTES),
-        (true, true) => Some(KEEP_CODEWORD_MAX_BYTES / 4),
+        (true, true) => None,
     };
     commit_keeping(message, options.shapes, options.parts, log_n, log_inv_rate, max_keep)
 }
