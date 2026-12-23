@@ -20,6 +20,7 @@ public import Pi2.Sound.Good
 public import Pi2.Sound.S32
 public import Pi2.Sound.Holds
 public import Pi2.Sound.Cells
+public import Pi2.Sound.CircuitSetup
 
 /-!
 # π2's soundness in the recursion
@@ -31,4 +32,5 @@ public import Pi2.Sound.Cells
 * The algebra: `Bad`, `Rel` (the rounds of `α` then `γ`), `Table`, `Slots` (the committed words as the verifier's
   polynomials), `Good`, `S32` (each fold's chain to the relation), `Cells` (where W holds π1's stream), `Holds`
   (`algebra_holds` from `Checks`).
+* `CircuitSetup`: the setup's words (`Spec.Pi2.setupWords`) take `σ`'s points on `V_m`.
 -/
