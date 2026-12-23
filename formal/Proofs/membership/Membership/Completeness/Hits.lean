@@ -93,9 +93,6 @@ theorem alwaysR_throw (e : ε) {P : Except ε α → PermutationTranscript → P
   rw [ExceptT.run_throw]
   exact h
 
-theorem alwaysR_true (x : ExceptT ε Rpm.Comp α) : AlwaysR x fun _ _ ↦ True :=
-  (Membership.Soundness.always_true _).mono fun _ _ ↦ trivial
-
 end AlwaysR
 
 theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
@@ -104,8 +101,6 @@ theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
   | .query _ k, h => fun r ↦ always_of_map (c := k r) (h r)
 
 /-- A transcript's part is in the transcript. -/
-theorem sub_left (T T' : PermutationTranscript) : ∀ e ∈ T, e ∈ T ++ T' := fun _ h ↦ List.mem_append_left _ h
-
 theorem sub_right (T T' : PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h
 
 /-! ## The chain's draws -/
@@ -524,5 +519,13 @@ theorem Pr_chain_le (hW : wiringCheck = true) (adversary : Security.Membership.C
     ring
 
 end Membership.Completeness
+
+/-- info: 'Membership.Completeness.always_hit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.always_hit
+
+/-- info: 'Membership.Completeness.Pr_chain_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.Pr_chain_le
 
 end

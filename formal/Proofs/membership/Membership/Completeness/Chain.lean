@@ -239,4 +239,12 @@ theorem hit_bad {T : PermutationTranscript} (h : HitA T ∨ HitV T) : PcsUse.Cap
 
 end Membership.Completeness
 
+/-- info: 'Membership.Completeness.card_cBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.card_cBad_le
+
+/-- info: 'Membership.Completeness.hit_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.hit_bad
+
 end

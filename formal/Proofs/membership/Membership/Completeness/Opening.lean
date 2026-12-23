@@ -189,4 +189,8 @@ end Game
 
 end Membership.Completeness
 
+/-- info: 'Membership.Completeness.openingGame_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.openingGame_le
+
 end

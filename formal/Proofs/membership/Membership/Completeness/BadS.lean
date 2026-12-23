@@ -204,4 +204,16 @@ theorem card_alphaBadC_le : alphaBadC.card ≤ 2 ^ 24 + 6 := by
 
 end Membership.Completeness
 
+/-- info: 'Membership.Completeness.claimsAt_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.claimsAt_none
+
+/-- info: 'Membership.Completeness.card_sBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.card_sBad_le
+
+/-- info: 'Membership.Completeness.card_alphaBadC_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.card_alphaBadC_le
+
 end

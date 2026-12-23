@@ -96,7 +96,7 @@ theorem Pr_expI_le (adversary : Security.Membership.CompletenessAdversary) (p : 
 
 /-! ## The guarded experiment's calls -/
 
-theorem setupF_cost' : (embed setupF).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) := by
+theorem setupF_cost : (embed setupF).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) := by
   rw [embed_setupF, map_eq_bind_pure_comp]
   exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (b := 0)
     (PcsUse.honestCommitment_cost indexShape indexWords)
@@ -106,7 +106,7 @@ theorem stage0_cost {adversary : Security.Membership.CompletenessAdversary} {Q :
     (hQ : ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (stage0 adversary) (2 ^ 40 + Q) := by
   unfold stage0
-  refine costE_bind (costE_lift setupF_cost') fun i ↦ ?_
+  refine costE_bind (costE_lift setupF_cost) fun i ↦ ?_
   rcases i with _ | index
   · rw [← Nat.add_zero Q]
     exact costE_bind (costE_lift (hQ _)) fun _ ↦ costE_throw _ _
@@ -525,5 +525,25 @@ theorem Pr_tProve_le :
 end Bounds
 
 end Membership.Completeness
+
+/-- info: 'Membership.Completeness.Pr_expI_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.Pr_expI_le
+
+/-- info: 'Membership.Completeness.expG_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.expG_cost
+
+/-- info: 'Membership.Completeness.Pr_wProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.Pr_wProve_le
+
+/-- info: 'Membership.Completeness.Pr_iProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.Pr_iProve_le
+
+/-- info: 'Membership.Completeness.Pr_tProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.Pr_tProve_le
 
 end

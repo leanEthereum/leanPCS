@@ -474,4 +474,12 @@ theorem expT_eq_expI (adversary : Security.Membership.CompletenessAdversary) :
 
 end Membership.Completeness
 
+/-- info: 'Membership.Completeness.proveCellsWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.proveCellsWith_eq
+
+/-- info: 'Membership.Completeness.expT_eq_expI' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.expT_eq_expI
+
 end

@@ -147,12 +147,14 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Compl
     | none => return (choice, false)
     | some proof => return (choice, ← accepts index (← honestFrame choice.statement proof))
 
-/-- **The completeness bound** at `Q` calls of the adversary: `2^-143` for the honest run's degenerate challenges (the
-conic's third query among them), once and again for each call the adversary may grind its choice with, and leanPCS's
-completeness for the three openings, the prover's `2^33` calls added to the adversary's:
-`(Q + 1) / 2^143 + 3 · LeanPcs.completenessBound (Q + 2^33)`. -/
+/-- **The completeness bound** at `Q` calls of the adversary: the honest run's degenerate challenges (`α`: `2^24 + 6`
+values; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; the conic's `t = 1 + s`), each a fresh
+Keccak-256 answer, `2^-166` a call of the game, and the transcript's capacity collisions and changed answers; and
+leanPCS's completeness for the three openings; every call of the game charged, the adversary's and `2^62` more (the
+setup's, the honest prover's, `2^60` an opening, and the frame check's):
+`(Q + 2^62) / 2^160 + (Q + 2^62)² / 2^250 + 3 · LeanPcs.completenessBound (Q + 2^62)`, about `2^-98` at `Q = 0`. -/
 def completenessBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 1) / 2 ^ 143 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33)
+  ((Q : Rat) + 2 ^ 62) / 2 ^ 160 + ((Q : Rat) + 2 ^ 62) ^ 2 / 2 ^ 250 + 3 * LeanPcs.completenessBound (Q + 2 ^ 62)
 
 /-- **Completeness**: an adversary of at most `Q` calls of `π`, `π⁻¹` chooses a statement and a witness; the choice
 is in scope and yet the honest frame is rejected, or none is made, with probability at most `completenessBound Q`. -/
