@@ -243,3 +243,35 @@ mode, median of 5. π2's prints and the aggregate proofs as on the phones.
 | **end to end**, default / low memory | 2.35 / 2.82 s | **2.44 / 3.00 s** (+3.8% / +6.4%) |
 
 §5's estimate (+0.04 s for the prover) was high: `W`'s second opening costs about 0.02 s here.
+
+## 12. `σ(t)` solved for: 906 B, 62,984 gas (branch `x5h-s32diet-2`)
+
+§10 counted the identity at `t` as the only equation. With the sumcheck fold there are two: the identity (which gives
+`Q`'s value from `Θ`) and **the last round's check**, `F(r) = e_1 e_2 (X p_0 + Y A(p, q))` with
+`X = t C_d B ((α + σ(t)) + (α + t)) = t C_d B (σ(t) + t)` (characteristic 2). It is affine in `σ(t)`, and `σ(t)` enters
+nothing before it (`Y`, `A`, the points do not read it). So the stream drops `σ(t)` and the verifier solves:
+
+`σ(t) = t + (F(r) + e_1 e_2 Y A) / (e_1 e_2 t C_d B p_0)`, requiring the denominator nonzero,
+
+and the setup's claim asserts the solution. **Soundness is unchanged**: the verifier accepts iff the old one would
+have on the stream with the true `σ(t)` inserted (the setup's claim holds iff the solution is the true `σ(t)`, iff the
+old check holds with it; the setup is a fixed table, its root bound to it by its out-of-domain answer, so `σ(t)` is a
+function of `t` and absorbing it into the transcript bound nothing). Completeness loses `p_0 ≠ 0`, at most
+`(r + 2) / |E|` more. The transcript is renamed `leanvm-rec-pi2v10-sumcheck2`.
+
+| 8 signatures (`keccak8_rec4`) | §0 | **σ(t) solved for** |
+|---|---:|---:|
+| values after `t` | 24 | **23** |
+| proof frame (transcript) | 930 B (824) | **906 B (800)** |
+| PIOP execution | 37,330 | 39,777 (+2,447: one inversion, its products); 128 signatures 40,003, the same 906 B and 62,984 |
+| standard / floor | 59,438 / 64,520 | 61,501 / **62,984** |
+| **paid gas** | 64,520 | **62,984 (−1,536)** |
+| contract code | 18,253 B | 18,586 B |
+
+The prover only stops sending `σ(t)`: its time and memory are §11's. Tests: `tests/pi2.rs` (the flipped-byte and the
+changed-coefficient tests now see the solved `σ(t)` differ from the setup's: the setup's claim false; the false `Θ`
+attack as before), `pi2_real`'s `real_end_to_end` (every one of 866 calldata bytes flipped at 2 bits rejected, the
+frame attacks rejected, the seven claims proven by the openings), re-pinned (`S32sc`).
+
+**What is left toward 860 B**: two values. `g_2` solved from the same check costs +6K execution (§7), and the
+standard side, already 61.5K, would then bind near 67K: worse. No third equation exists.

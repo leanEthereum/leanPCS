@@ -146,7 +146,7 @@ def pi2v8_rounds(log_n=LOG_N, row=ROW, ports=128):
 
 
 def pi2sc_rounds(log_n=23, row=32, ports=128):
-    """pi2v8's rounds with the sumcheck fold (docs/night/s32diet.md, transcript `leanvm-rec-pi2v10-sumcheck`): no ρ
+    """pi2v8's rounds with the sumcheck fold (docs/night/s32diet.md, transcript `leanvm-rec-pi2v10-sumcheck2`, `σ(t)` solved for): no ρ
     fold of W; instead, after σ(t), a sumcheck over the fold values' cube (k_1, k_2) ∈ {0,1}^{2r} of the row's
     quadratic form Θ (degree 2 in each variable, 2r rounds: 2 / |E| each), ending in two claims on W at (r_1, w_r, …)
     and (r_2, w_r, …). W and Q are bound before t, so the union is over both lists."""

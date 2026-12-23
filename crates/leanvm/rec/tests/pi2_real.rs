@@ -523,12 +523,13 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "a4c187bcb9a485e0819bb265a1f6c125a0164cf2b5d6a5f06e08c61871a54179",
         "a3826066d3d4a3d771e106504b40fb4a0c30cb6064943ee6cced2a4ad9439c60",
     ], (51_739, 74_703, 78_344)),
-    // S32 with the sumcheck fold (`PI2_FOLD=sumcheck`, `docs/night/s32diet.md`), pinned 2026-12-23.
+    // S32 with the sumcheck fold (`PI2_FOLD=sumcheck`, `docs/night/s32diet.md`), pinned 2026-12-23; `σ(t)` solved for
+    // by the verifier (§12), re-pinned the same day.
     ("keccak8_rec4", "S32sc", [
-        "a01c7928379d806f3211ed7f42054f26d4328b3ac387f4cd87b22f974ac245c2",
+        "2318512cfce17254c216b9ee20fe20ee0966b1182c59b194a7cc11180cfc995c",
         "6ef09faa1be27e6e3afd1b80144ce7a9bdf2a6685cf51bf100b7fe7b1b6f427371a2d175f3a38bb3",
-        "3edb012568169f48cb34bdf6d53fba5dcc0b3b5ff58bb4d7dcdfee1a23baca800bb149a7a9ef597d",
-        "74871ba0c2ad8346655c15a29de699f57dde894e037184ad6c1029403012c7da",
-        "75f8ac9b4c7a8eeec65e9a4e212a8b8b5e70ee8f2a15a6cf218151ad64756f35",
-    ], (39_930, 59_438, 64_520)),
+        "eda8d973a7c6d5a53ce914b0f6def7c13e7ff26a60cfcb43d296e121dc8919447dccdc8c17c493c5",
+        "b1ca8dfd5f1aad1f6541c1108c154d8d2db4fa68d4093b98ed3e50f70166d2cb",
+        "ff942f1e5538c3d0d30404d3fdf0229c5d654b953cb90336d2f92374322aa0d7",
+    ], (42_377, 61_501, 62_984)),
 ];

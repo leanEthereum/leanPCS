@@ -60,7 +60,7 @@ pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
 
 /// The transcript's name with the sumcheck fold ([`Fold::Sumcheck`], `docs/night/s32diet.md`): its stream after `t` is
 /// not π2v10's, and the name keeps the two apart (the IV binds the circuit, not the fold).
-pub const NAME_SUMCHECK: &[u8] = b"leanvm-rec-pi2v10-sumcheck";
+pub const NAME_SUMCHECK: &[u8] = b"leanvm-rec-pi2v10-sumcheck2";
 
 /// How the verifier learns the row's cells at `t`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -71,9 +71,10 @@ pub enum Fold {
     /// A sumcheck over the fold values' cube (`docs/night/s32diet.md`): the identity reads the row's cells only through
     /// one quadratic form `Θ(v)` (its pushes and `v_0`), which is `Σ_{k_1, k_2} M(k_1, k_2) a_{k_1} a_{k_2} + Σ_k
     /// L(k) a_k + Θ_0` in the fold values `a_k = ĝ(k)` (`ĝ` the multilinear `W`'s claims evaluate at `(·, w_r, …)`).
-    /// The stream after `t`: `σ(t)`, then `2r` rounds of a degree-2 sumcheck over `(k_1, k_2) ∈ {0,1}^{2r}` (three
-    /// coefficients the first round, whose sum is `Θ`, two the others), then `ĝ(r_1) / eq(0, r_1)` and
-    /// `ĝ(r_2) / eq(0, r_2)`: `4r + 4` values (24 at `r = 5`, against `2^r + 1 = 33`). `W` has two claims, at
+    /// The stream after `t`: `2r` rounds of a degree-2 sumcheck over `(k_1, k_2) ∈ {0,1}^{2r}` (three coefficients
+    /// the first round, whose sum is `Θ`, two the others), then `ĝ(r_1) / eq(0, r_1)` and `ĝ(r_2) / eq(0, r_2)`:
+    /// `4r + 3` values (23 at `r = 5`, against `2^r + 1 = 33`). `σ(t)` is not sent: the last round's check is affine
+    /// in it, and the verifier solves it for `σ(t)`, which the setup's claim then asserts. `W` has two claims, at
     /// `(r_1, w_r, …)` and `(r_2, w_r, …)`.
     Sumcheck,
 }
@@ -585,7 +586,7 @@ impl Spec {
     pub fn values(&self) -> usize {
         match self.fold {
             Fold::Values => (1 << self.log_row) + 1,
-            Fold::Sumcheck => 4 * self.log_row + 4,
+            Fold::Sumcheck => 4 * self.log_row + 3,
         }
     }
 
@@ -1208,7 +1209,6 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
         gamma,
         t,
     } = head;
-    let sigma_t = channel.next_scalar()?;
     // The sumcheck over `x = k_1 + 2^r k_2`, its top bit first: round `i` binds bit `2r - 1 - i`. The first round's three
     // coefficients sum to `Θ` (`p(0) + p(1) = c_1 + c_2`); the others' `c_1` is the previous round's value plus `c_2`.
     let vars = 2 * r;
@@ -1244,17 +1244,23 @@ fn reduce_sumcheck<S: Limbs, C: Channel<S>>(
         (eq_cells(w, r1, g1), eq_cells(w, r2, g2))
     };
     let (num, den) = pushes_bilinear(spec, &at, &p, &q);
-    let (x_coefficient, y_coefficient) = theta_coefficients(&at, alpha, t, sigma_t, den);
     let _phase = enter("pi2: identity and claims");
-    // The last round: `F(r_1, r_2) = eq(0, r_1) eq(0, r_2) (X p_0 + Y A(p, q))`, `p, q` scaled by `g_1, g_2`.
+    // The last round: `F(r_1, r_2) = eq(0, r_1) eq(0, r_2) (X p_0 + Y A(p, q))`, `p, q` scaled by `g_1, g_2`, with
+    // `X = t C_d B (σ(t) + t)` and `Y = t C_d w_m (α + t)` ([`theta_coefficients`]; `(α + σ) + (α + t)` in
+    // characteristic 2). The check is affine in `σ(t)`: the verifier solves it,
+    // `σ(t) = t + (F(r) + e_1 e_2 Y A) / (e_1 e_2 t C_d B p_0)`, and the setup's claim asserts the solution. A prover
+    // whose last round would not check for the true `σ(t)` makes that claim false (`σ` is the setup's fixed table).
     let e1 = r1.iter().fold(one, |acc, &x| acc * (one + x));
     let e2 = r2.iter().fold(one, |acc, &x| acc * (one + x));
     let e12 = e1 * e2;
-    channel.require_zero(
-        last + e12 * (x_coefficient * p[0] + y_coefficient * num),
-        VerifierError::RecSumcheck,
-    )?;
-    channel.require_nonzero(e12, VerifierError::RecDegenerate)?;
+    let z_m = at.w[at.w.len() - 1];
+    let y_coefficient = t * at.c_den * z_m * (alpha + t);
+    let solve = e12 * t * at.c_den * den * p[0];
+    channel.require_nonzero(solve, VerifierError::RecDegenerate)?;
+    let sigma_t = t + (last + e12 * y_coefficient * num) * {
+        let _phase = enter("pi2: σ(t)'s inversion");
+        inverse(solve)
+    };
 
     // The identity at `t`, as [`reduce`]'s with `Θ` for the cells' share.
     let z = w[m];

@@ -1575,7 +1575,7 @@ fn prove_inner(
             let _rho = writer.sample();
         }
         Fold::Sumcheck => {
-            writer.send(E::from(sigma_t));
+            // `σ(t)` is not sent: the verifier solves the last round's check for it.
             let public: Vec<E> = public.iter().map(|&x| E::from(x)).collect();
             let at = [alpha, gamma, t].map(E::from);
             sumcheck_fold(spec, &public, at, E::from(sigma_t), &folds, &mut writer, cheat);

@@ -171,11 +171,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
             leanvm_statement::transcript::Checks::Enforce,
         ) {
             Ok((other, _)) => other,
-            Err(e) => {
-                assert_eq!(e, leanvm_statement::VerifierError::RecSumcheck, "byte {at} flipped");
-                assert_eq!(f.spec.fold, Fold::Sumcheck);
-                continue;
-            }
+            Err(e) => panic!("byte {at} flipped: {e:?}"),
         };
         assert!(
             verify_openings(
@@ -277,8 +273,8 @@ fn small_d16v_sumcheck() {
     let f = built_with(&synth::small_d16v(11), Fold::Sumcheck);
     assert_eq!(
         f.spec.values(),
-        4 * 4 + 4,
-        "σ(t), 4r + 1 coefficients, two scaled evaluations"
+        4 * 4 + 3,
+        "4r + 1 coefficients, two scaled evaluations (σ(t) solved for)"
     );
     honest_and_mutated(&f, 24);
 }
@@ -326,24 +322,28 @@ fn sumcheck_fold_rejects_a_false_theta() {
         [false, true, false, true],
         "a broken witness, Θ off"
     );
-    // A round's coefficient changed (after `σ(t)`: round 0's `c_0`, then later ones): the last round does not check.
-    let stream = &honest.stream;
+    // A round's coefficient or an evaluation changed (round 0's `c_0`, `c_1`, then later ones, `g_1`, `g_2`): the
+    // `σ(t)` the verifier solves for is not the setup's, so the setup's claim (at the same point) is false.
+    let stream = &prove_as(&f.witness, Cheat::None).stream;
+    let verify = |s: &[u8]| {
+        leanvm_rec::pi2::verifier::verify(
+            &f.spec,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            s,
+            leanvm_statement::transcript::Checks::Enforce,
+        )
+        .expect("a stream of the right length")
+        .0
+    };
+    let honest_setup = verify(stream).setup;
     let values_at = stream.len() - 24 * f.spec.values();
-    for k in [1usize, 2, 4, 9, 4 * 4 + 1] {
+    for k in [0usize, 1, 3, 8, 4 * 4, 4 * 4 + 1, 4 * 4 + 2] {
         let mut bad_stream = stream.clone();
         bad_stream[values_at + 24 * k + 23] ^= 1;
-        assert_eq!(
-            leanvm_rec::pi2::verifier::verify(
-                &f.spec,
-                &f.iv,
-                &contract::claim_of(&f.public_input),
-                &bad_stream,
-                leanvm_statement::transcript::Checks::Enforce,
-            )
-            .err(),
-            Some(leanvm_statement::VerifierError::RecSumcheck),
-            "value {k} after t changed"
-        );
+        let setup = verify(&bad_stream).setup;
+        assert_eq!(setup.0, honest_setup.0, "value {k}: the setup's point is fixed before the sumcheck");
+        assert_ne!(setup.1, honest_setup.1, "value {k} after t changed: σ(t) not the setup's");
     }
 }
 
