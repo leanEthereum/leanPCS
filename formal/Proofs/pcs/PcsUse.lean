@@ -9,6 +9,7 @@ public import PcsUse.Frame
 public import PcsUse.Fs
 public import PcsUse.Stable
 public import PcsUse.Sponge
+public import PcsUse.Prefix
 public import PcsUse.FrameRpm
 public import PcsUse.Complete
 public import PcsUse.Claim
