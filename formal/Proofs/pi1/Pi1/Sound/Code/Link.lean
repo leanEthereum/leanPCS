@@ -146,6 +146,156 @@ theorem rounds_eq : rounds shape = ⟨true, shape.heights.length + 1, 3⟩ :: (�
 end Shape
 
 
+/-! ## The chain program's run, unrolled -/
+
+/-- A round with no root of the transcript. -/
+def toRound (r : List E × List E) : UMsg × List E := ((none, r.1), r.2)
+
+theorem layout_plain (shape : Shape) (j : Nat) (h0 : 1 ≤ j) (h1 : j < c2Round shape) :
+    (layout shape).ints j = 0 ∧ (layout shape).pre j = 0 ∧ (layout shape).draw j = .plain := by
+  simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, h1]
+
+theorem prog_zeros_mid (shape : Shape) (pw : List E) (dn : Done) (msg : UMsg) (h0 : dn.length ≠ 0)
+    (h1 : dn.length ≠ c2Round shape) : (prog shape pw).zeros dn msg = [] := by
+  simp only [prog, h1, ↓reduceIte, ite_eq_right_iff]
+  intro h; exact absurd h h0
+
+
+theorem layout_draw_zero (shape : Shape) : (layout shape).draw 0 = .wide 4 := by simp [layout]
+
+/-- **Flock's rounds of two coefficients in the chain program**: sumcheck rounds. -/
+theorem runRoundsW_flock (shape : Shape) (pw : List E) (n : Nat) (done : Done) (h1 : 1 ≤ done.length)
+    (h2 : done.length + n ≤ c2Round shape) :
+    runRoundsW (m := m) (prog shape pw) (layout shape) (List.replicate n ⟨false, 2, 0⟩) done =
+      (fun rs ↦ done ++ rs.map fun p ↦ (((none, p.1) : UMsg), [p.2])) <$>
+        (List.range n).mapM fun _ ↦ sumcheckRound (m := m) 3 false := by
+  rw [runRoundsW_replicate _ _ 2 .plain n done (fun j hj1 hj2 ↦ layout_plain shape j (by omega) (by omega))
+    (fun dn msg hd1 hd2 ↦ prog_zeros_mid shape pw dn msg (by omega) (by omega))]
+  have he : (fun (_ : Nat) ↦ (do
+      let vals ← nextScalars (S := E) (M := ChannelM m) 2
+      let chs ← Draw.plain.run (m := m)
+      pure (vals, chs))) = fun _ ↦ (fun p : List E × E ↦ (p.1, [p.2])) <$> sumcheckRound (m := m) 3 false := by
+    funext _
+    simp [sumcheckRound, Draw.run, map_eq_bind_pure_comp]
+  rw [he, mapM_map_result, Functor.map_map]
+  simp [Function.comp_def]
+
+
+theorem layout_c2 (shape : Shape) : (layout shape).ints (c2Round shape) = 0 ∧
+    (layout shape).pre (c2Round shape) = Spec.Pi1.kBits ∧ (layout shape).draw (c2Round shape) = .wide 5 := by
+  have := c2Round_eq shape
+  simp [layout, show c2Round shape ≠ 0 by omega]
+
+theorem layout_vals (shape : Shape) : (layout shape).ints (c2Round shape + 1) = 0 ∧
+    (layout shape).pre (c2Round shape + 1) = 0 ∧ (layout shape).draw (c2Round shape + 1) = .wide 4 := by
+  simp [layout]
+
+theorem requireZero_bind {β : Type} (x : E) (k : Unit → ChannelM m β) :
+    (Channel.requireZero (S := E) (M := ChannelM m) x >>= k) = (requireZeros [x] >>= k) := by
+  simp [requireZeros_cons, requireZeros_nil]
+
+theorem nextScalars_one : nextScalars (S := E) (M := ChannelM m) 1 =
+    (fun a ↦ [a]) <$> Channel.nextScalar (S := E) (M := ChannelM m) := by
+  rw [nextScalars_succ, nextScalars_zero]; simp [map_eq_bind_pure_comp]
+
+
+theorem nextScalars_seven_bind {β : Type} (f : List E → ChannelM m β) :
+    (nextScalars (S := E) (M := ChannelM m) 7 >>= f) = (do
+      let a1 ← Channel.nextScalar (S := E) (M := ChannelM m)
+      let a2 ← Channel.nextScalar (S := E) (M := ChannelM m)
+      let a3 ← Channel.nextScalar (S := E) (M := ChannelM m)
+      let a4 ← Channel.nextScalar (S := E) (M := ChannelM m)
+      let a5 ← Channel.nextScalar (S := E) (M := ChannelM m)
+      let a6 ← Channel.nextScalar (S := E) (M := ChannelM m)
+      let a7 ← Channel.nextScalar (S := E) (M := ChannelM m)
+      f [a1, a2, a3, a4, a5, a6, a7]) := by
+  simp [nextScalars_succ, nextScalars_zero, bind_assoc]
+
+
+theorem filterMapM_pure {α β : Type} (f : α → Option β) (l : List α) :
+    l.filterMapM (fun a ↦ (pure (f a) : ChannelM m (Option β))) = pure (l.filterMap f) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.filterMapM_cons, pure_bind, List.filterMap_cons]
+    cases f a <;> simp [ih]
+
+/-- The leaf-quotient chunks of a heap block, as `reduce` records them. -/
+def leafChunkOf (bi : Block × Nat) : Option (Nat × List Nat) :=
+  match bi.1.leaves with
+  | .unused => none
+  | .memory => some (bi.2, chunks (degree (2 * (2 ^ bi.1.r - 1)) (2 ^ bi.1.r) + 1))
+  | .bytecode => some (bi.2, chunks (degree (2 * (2 ^ bi.1.r - 1)) (2 ^ bi.1.r) + 1))
+  | .table tIdx => some (bi.2, chunks (tableLeafCount (KeccakVm.tables.getD tIdx default) bi.1.r))
+
+/-- **The heap's leaf chunks do not depend on the values.** -/
+theorem heapFold_snd (h : Nat) (active w : List E) (mr : MainRels) :
+    ∀ (l : List (Block × Nat)) (acc : Array (Relation E) × Array (Nat × List Nat)),
+      (l.foldl (heapBlockStepE h active w mr) acc).2 = acc.2 ++ (l.filterMap leafChunkOf).toArray
+  | [], acc => by simp
+  | bi :: l, acc => by
+    rw [List.foldl_cons, heapFold_snd h active w mr l]
+    obtain ⟨block, index⟩ := bi
+    obtain ⟨rels, lcs⟩ := acc
+    unfold heapBlockStepE leafChunkOf
+    rcases hb : block.leaves with _ | _ | t | _ <;> simp [hb]
+
+theorem leafChunksOf_eq (shape : Shape) : leafChunksOf shape = shape.heap.blocks.zipIdx.filterMap leafChunkOf := by
+  rfl
+
+
+theorem layout_batch (shape : Shape) (j : Nat) (h : c2Round shape + 2 ≤ j) :
+    (layout shape).ints j = 0 ∧ (layout shape).pre j = 0 ∧ (layout shape).draw j = .narrow := by
+  have := c2Round_eq shape
+  simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, show ¬ j < c2Round shape by omega,
+    show j ≠ c2Round shape + 1 by omega]
+
+theorem runRoundsW_last (shape : Shape) (pw : List E) (done : Done) (h : c2Round shape + 2 ≤ done.length) :
+    runRoundsW (m := m) (prog shape pw) (layout shape) [⟨false, 2, 0⟩] done =
+      (fun p ↦ done ++ [(((none, p.1) : UMsg), [p.2])]) <$> sumcheckRound (m := m) 3 true := by
+  have hz : ∀ msg, (prog shape pw).zeros done msg = [] := fun msg ↦
+    prog_zeros_mid shape pw _ msg (by have := c2Round_eq shape; omega) (by have := c2Round_eq shape; omega)
+  rw [runRoundsW_cons, readRound_noRoot _ _ _ _ (layout_batch shape _ h).1 (layout_batch shape _ h).2.1,
+    (layout_batch shape _ h).2.2]
+  simp [hz, requireZeros_nil, runRoundsW_nil, Draw.run, sumcheckRound]
+
+/-- **The batch's rounds in the chain program** are the batch's reads. -/
+theorem runRoundsW_batch (shape : Shape) (pw : List E) (vars : Nat) (done : Done)
+    (h : c2Round shape + 2 ≤ done.length) :
+    runRoundsW (m := m) (prog shape pw) (layout shape) (batchRounds vars) done =
+      (fun rs ↦ done ++ rs.map fun p ↦ (((none, p.1) : UMsg), [p.2])) <$> batchRoundsRead (m := m) vars := by
+  have hc := c2Round_eq shape
+  unfold batchRounds batchRoundsRead
+  rw [runRoundsW_append, runRoundsW_replicate _ _ 8 .narrow _ done (fun j hj1 _ ↦ layout_batch shape j (by omega))
+    (fun dn msg hd1 _ ↦ prog_zeros_mid shape pw dn msg (by omega) (by omega))]
+  have he : (fun (_ : Nat) ↦ (do
+      let vals ← nextScalars (S := E) (M := ChannelM m) 8
+      let chs ← Draw.narrow.run (m := m)
+      pure (vals, chs))) = fun _ ↦ (fun p : List E × E ↦ (p.1, [p.2])) <$> pairRound (m := m) := by
+    funext _
+    simp [pairRound, Draw.run, map_eq_bind_pure_comp]
+  rw [he, mapM_map_result]
+  simp only [bind_map_left, map_bind]
+  refine mapM_bind_congr (m := m) _ _ fun ps hps ↦ ?_
+  split_ifs with hodd
+  · rw [runRoundsW_last shape pw _ (by simp; omega)]
+    simp [Function.comp_def]
+  · simp [runRoundsW_nil, Function.comp_def]
+
+
+theorem ObsEq.mapM_bind {α β γ : Type} (f : α → ChannelM m β) (l : List α) {g h : List β → ChannelM m γ}
+    (hgh : ∀ r : List β, r.length = l.length → ObsEq (g r) (h r)) : ObsEq (l.mapM f >>= g) (l.mapM f >>= h) := by
+  rw [mapM_eq_mapMLen, bind_map_left, bind_map_left]
+  exact ObsEq.bind_right _ fun r ↦ hgh r.1 r.2
+
+theorem ObsEq.nextScalars_bind {γ : Type} (n : Nat) {g h : List E → ChannelM m γ}
+    (hgh : ∀ r : List E, r.length = n → ObsEq (g r) (h r)) :
+    ObsEq (nextScalars (S := E) (M := ChannelM m) n >>= g) (nextScalars (S := E) (M := ChannelM m) n >>= h) := by
+  rw [nextScalars_eq_vec, bind_map_left, bind_map_left]
+  exact ObsEq.bind_right _ fun r ↦ hgh r.1 r.2
+
+/-! ## The link -/
+
 end Pi1.Sound.Code
 
 end
