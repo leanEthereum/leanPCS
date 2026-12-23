@@ -72,6 +72,44 @@ theorem keccak32_sound (h : circuitCheck .thirtyTwo graph iv = true)
 
 end Pi2.Circuit
 
+/-! ## What remains: the circuit computes π1's recorded graph (a target, not proved) -/
+
+namespace Pi2.Circuit
+
+open LeanVM.Parameters Spec.Pi2 Lay
+
+/-- Port `J`'s limb `l`: the word role `l` of its row holds (`Ports::port` places the limbs at roles `0 .. L`). -/
+def portLimb (c : Layout.Circuit) (w : Nat → K) (J l : Nat) : K :=
+  w ((c.ports.getD J default).position / width c * width c + l)
+
+/-- The index of the first port of a source. -/
+def portOf (c : Layout.Circuit) (src : Layout.Source) : Nat := (c.ports.findIdx? (·.source == src)).getD 0
+
+/-- The 32 bytes the statement port's four limbs spell (`Source.statement`: four 64-bit words, big-endian). -/
+def statementBytes (c : Layout.Circuit) (w : Nat → K) : Spec.Bytes :=
+  (List.range 4).flatMap fun l ↦ Spec.beBytes 8 (portLimb c w (portOf c .statement) l).lane.toNat
+
+/-- **The fact the recursion's soundness takes of π2's circuit (`Pi2CircuitAccepts`), not proved here**: on a witness
+satisfying the compiled circuit whose zero and padding ports carry zeros (the public side gives them zero), π1's
+recorded graph, run on the public input the statement port spells and the stream the witness holds (`streamOf`, the
+plan's cell map: `Spec.Pi2.pi1StreamOf`'s), accepts; and the port of the `i`-th hashed claim carries
+`h40("leanPCS-claim", ·)` of the claim it returns, limb `l` the big-endian word of bytes `8l .. 8l + 8`
+(`Source.claimHash`). Proved so far: every placement carries its value's word and every Keccak-f instance computes
+`keccakF1600` (`placements_sound`, `keccak8_sound`, `keccak32_sound`); left: the sponges, packings, `E` units and
+claim hashes above them, the graph's nodes in order, the expansion of the ring weights. -/
+def Pi2CircuitAccepts (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) (streamOf : (Nat → K) → Spec.Bytes) :
+    Prop :=
+  let c := compileLayout rows graph iv
+  ∀ w, Satisfied c w →
+    (∀ J < c.ports.length, ∀ l < 3, ((c.ports.getD J default).source = .zero ∨ (c.ports.getD J default).source = .pad) →
+      portLimb c w J l = 0) →
+    ∃ claims, graph.run iv (statementBytes c w) (streamOf w) = some claims ∧
+      ∀ i < c.hashed.length, ∀ l < 5,
+        portLimb c w (portOf c (.claimHash i)) l =
+          K.ofBits (Spec.beNat (((Spec.Frame.claimHash (claims.getD (c.hashed.getD i 0) [])).drop (8 * l)).take 8))
+
+end Pi2.Circuit
+
 end
 
 /-- info: 'Pi2.Circuit.placements_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
