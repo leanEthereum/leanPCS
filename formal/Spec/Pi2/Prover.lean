@@ -1,26 +1,47 @@
 module
 
 public import Spec.Pi2.Contract
+public import Spec.Pi2.Plan
 public import Spec.Schemes.LeanPcsProver
-public import Spec.Membership.Domain
+public import Spec.Membership.Prover
+public import Spec.Pi1.Data.Shapes
 
 /-!
 # π2v10: the honest prover
 
-`crates/leanvm/rec/src/pi2/prover.rs` (`Setup::new`, `prove`, `open`), `crates/membership/quotient/src/ntt.rs`
-(`coefficients_cols_of`, `subset_sums`) and `crates/leanvm/rec/src/circuit/plan.rs`: the
-setup's committed words, the honest prover, and where π2's witness holds π1's stream. For completeness and for the
-recursion's extractor.
+`crates/leanvm/rec/src/pi2/prover.rs` (`Setup::new`, `prove`, `h_on_v`, `quotient_on_extension`, `claims`, `open`),
+`crates/membership/quotient/src/ntt.rs` (`coefficients_cols_of`, `subset_sums`, `values`) and
+`crates/leanvm/rec/src/circuit/plan.rs`: the setup's committed words, the honest prover, and where π2's witness holds
+π1's stream. For completeness and for the recursion's extractor. Over a permutation `π` (`proveWith`), the deployed
+prover at `π = keccakPerm` (`prove`):
 
-What is marked `STUB(WP-…)` is a placeholder, which the named work package replaces by the transcription of the Rust,
-keeping the name.
+1. **`W`**: the witness's novel coefficients on `V_m` (`coefficients m 0`), then their `B` coefficients (`subsetSums`),
+   committed; `α, γ`.
+2. **`h`** on `V_m`: `h_i = w_i / (α + ω_i) + (P_i + κ_i) / (α + ω_(σ(i)))`, `P_i` position `i`'s push (its pair's
+   formula on its row's cells, its own word at a forward), taken as one quotient
+   `(w_i (α + σ_i) + p_i (α + x_i)) / ((α + x_i)(α + σ_i))`; its novel coefficients.
+3. **`q`** on the coset `D = β_(m+1) + V_(m+1)` (`2N` points): `w`, `h`, `σ`, `κ` there by transforms; the row's cells
+   `w(x + ω_c)`; each pair's indicator `Z_V(x) / (Ẑ_s(x) + z_p)` (`Ẑ_s` by its recursion, the pairs' denominators
+   inverted at once, `batchInverse`); `P = w + Σ_g S_g (E_g + w) + κ` over the verifier's groups;
+   `q = (h (α + x)(α + σ) + w (α + σ) + P (α + x)) / Z_V`; its novel coefficients at the coset (degree below `2N`).
+4. **`Q`**: sixteen slots of `N` words: for each limb `l < 3`, `H = x h` (`mulX`, coefficient `N` dropped), `q`'s
+   `2N`, a zero slot; limb code `3` zero; committed; `t`.
+5. **The fold**: with the fold values (D8t), the row's `2^r` values `a_k` (`W`'s words `(j << r) + k` at `t`'s digits
+   `r … m − 1`) and `σ(t)`, then `ρ`; the sumcheck fold's stage is not here (`foldStage`).
+6. **The claims**: the verifier's reduction of the stream; π2's own claims opened by leanPCS's prover, one opening
+   each: `W`, the setup (committed again), `Q`.
+
+The transforms of elements of `E` are taken limb by limb (as the Rust's columns). The Rust's batched inversions (`h`'s
+runs, `q`'s chunks) are one inversion a position for `h` and one a point for `q`'s indicators: the same values unless a
+denominator vanishes (`α ∈ K`, a degenerate case completeness counts). The Rust's panics (the verifier rejecting its
+own stream) are `none`.
 -/
 
 @[expose] public section
 
 namespace Spec.Pi2
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 
 /-- **Novel to `B` coefficients** (`ntt::subset_sums` on `2^m` words): `b_k = Σ_(j ⊆ k) a_j`, one variable at a time. -/
 def subsetSums (m : Nat) (a : Array K) : Array K :=
@@ -69,24 +90,229 @@ def StreamCell.byte (words : List K) : StreamCell → UInt8
 extractor, which reads it from the words extracted under `W`'s commitment. -/
 def pi1StreamOf (cells : List StreamCell) (words : List K) : Bytes := cells.map (·.byte words)
 
+
 /-- **A proof**: the transcript (π1's claim hashes, then π2's stream), and each own claim's bytes with its opening. -/
 structure Proof where
   transcript : Bytes
   openings : List (Bytes × Bytes)
   deriving Inhabited
 
-/-- **The honest prover** of an instance over `π` (`prover::prove`, `prover::open`), on π1's public input, stream and
-claims: its Fiat–Shamir and its claims' hashes through `π`. STUB(WP-RC): a placeholder that proves nothing; the
-transcription of `crates/leanvm/rec/src/pi2/prover.rs` (the witness by the compiler, `Q` by the linear copy argument,
-the sumcheck's rounds, leanPCS's commitments and openings by `Spec.Schemes.LeanPcsProver`) is WP-RC's. (WP0's
-signature took the fold; the prover needs the instance, as the verifier.) -/
-def proveWith {m : Type → Type} [Monad m] (_π : KeccakState → m KeccakState) (_inst : Instance)
-    (_publicInput _pi1Stream : Bytes) (_pi1Claims : List Bytes) : m (Option Proof) :=
-  pure none
+/-! ## The prover's arithmetic -/
 
-/-- The honest prover of a fold at the deployment, at the deployed chain. STUB(WP-RC) -/
-def prove (fold : Fold) (publicInput pi1Stream : Bytes) (pi1Claims : List Bytes) : Option Proof :=
-  Id.run (proveWith keccakPerm (referenceInstance fold) publicInput pi1Stream pi1Claims)
+/-- An array of `E` limb by limb through a `K`-linear map of arrays (the transforms, `Scalable`'s). -/
+def limbwise (f : Array K → Array K) (a : Array E) : Array E :=
+  let ls := (List.range 3).map fun l ↦ f (a.map (Membership.limbOf · l))
+  Array.ofFn (n := a.size) fun i ↦ ⟨(ls.getD 0 #[]).getD i 0, (ls.getD 1 #[]).getD i 0, (ls.getD 2 #[]).getD i 0⟩
+
+/-- **Inverses at once** (Montgomery's trick): the running products, one inversion of their product, back down. The
+elementwise inverses where none is zero. -/
+def batchInverse (xs : Array K) : Array K := Id.run do
+  let mut pre : Array K := Array.emptyWithCapacity xs.size
+  let mut acc : K := 1
+  for x in xs do
+    pre := pre.push acc
+    acc := acc * x
+  let mut inv := acc⁻¹
+  let mut out : Array K := Array.replicate xs.size 0
+  for i in (List.range xs.size).reverse do
+    out := out.set! i (inv * pre.getD i 0)
+    inv := inv * xs.getD i 0
+  return out
+
+/-- `D`'s offset `β_(m+1)` (`extension_offset`): `D = β_(m+1) + V_(m+1)`, `2N` points disjoint from `V_m`. -/
+def extensionOffset (m : Nat) : K := beta (m + 1)
+
+/-- A table of `2^m` words as a stack's `2^n` (zeros past it, `commit_leading`). -/
+def stackOf (n : Nat) (words : Array K) : Vector K (2 ^ n) := Vector.ofFn fun i ↦ words.getD i.val 0
+
+/-- `Ẑ_0(x) … Ẑ_s(x)` by `Ẑ_(s+1) = Ẑ_s + c_s Ẑ_s²` (`zhats`). -/
+def zhats (spec : VerifierSpec) (x : K) : Array K :=
+  (List.range spec.maxLogRows).foldl (fun zt s ↦ let z := zt.back!; zt.push (z + spec.c.getD s 0 * (z * z))) #[x]
+
+/-- **Position `i`'s push before `κ`** (`h_on_v`'s `push`): the formula of the pair of `i`'s role covering its row on
+the row's cells (`pairAt`: the pair's index plus one, `0` for none), its own word at a forward. -/
+def pushAt (c : Circuit) (pairAt : Array Nat) (w : Array K) (gammas : Nat → E) (i : Nat) : E :=
+  match pairAt.getD i 0 with
+  | 0 => ofK (w.getD i 0)
+  | p + 1 =>
+    let base := i / 2 ^ c.logRow * 2 ^ c.logRow
+    (c.formulas.getD (c.pairs.getD p default).formula default).eval (fun cell ↦ ofK (w.getD (base + cell) 0)) gammas
+
+/-- Each position's covering pair, plus one (`0` for none). -/
+def pairCover (c : Circuit) : Array Nat :=
+  c.pairs.toList.zipIdx.foldl (fun (a : Array Nat) (p, k) ↦
+    (List.range (2 ^ p.logRows)).foldl (fun a row ↦ a.set! ((p.firstRow + row) * 2 ^ c.logRow + p.role) (k + 1)) a)
+    (Array.replicate (2 ^ c.logN) 0)
+
+/-- `κ` on `V_m`, dense. -/
+def kappaValues (c : Circuit) : Array K :=
+  c.kappa.foldl (fun (a : Array K) (i, k) ↦ a.set! i k) (Array.replicate (2 ^ c.logN) 0)
+
+/-- **`h` on `V_m`** (`h_on_v`): `(w_i (α + σ_i) + p_i (α + x_i)) / ((α + x_i)(α + σ_i))`, `x_i = ω_i`,
+`σ_i = ω_(σ(i))`, `p_i` the push plus `κ_i`. -/
+def hValues (c : Circuit) (w : Array K) (alpha : E) (gammas : Nat → E) : Array E :=
+  let pairAt := pairCover c
+  let kappa := kappaValues c
+  Array.ofFn (n := 2 ^ c.logN) fun i ↦
+    let x := kE (point i.val)
+    let sigma := kE (point (c.sigma.getD i.val 0))
+    let p := pushAt c pairAt w gammas i.val + kE (kappa.getD i.val 0)
+    let wi := kE (w.getD i.val 0)
+    (wi * (alpha + sigma) + p * (alpha + x)) * ((alpha + x) * (alpha + sigma))⁻¹
+
+/-- **`q` on `D`** (`quotient_on_extension`, before its transform): at `x = β_(m+1) + ω_i`, `i < 2N`, from `w`, `h`,
+`σ`, `κ` there (`wD`, `hD`, `sD`, `kD`), the row's cells `w(x + ω_c) = wD[i ⊕ c]`, the pairs' indicators
+`Z_V(x) / (Ẑ_s(x) + z_p)` (`Z_V(x) = w_m(β_(m+1)) + ω_(i >> m)`): `(h D + w (α + σ) + P (α + x)) / Z_V`,
+`D = (α + x)(α + σ)`, `P = w + Σ_g S_g (E_g + w) + κ`. -/
+def qValues (spec : VerifierSpec) (wD sD kD : Array K) (hD : Array E) (alpha : E) (gammas : Nat → E) : Array E :=
+  let m := spec.logN
+  let offset := extensionOffset m
+  let zvOffset := (Membership.chain offset (m + 1)).getD m 0
+  Array.ofFn (n := 2 ^ (m + 1)) fun i ↦
+    let i := i.val
+    let x := offset + point i
+    let zv := zvOffset + point (i >>> m)
+    let zt := zhats spec x
+    let inverses := batchInverse (spec.pairs.map fun p ↦ zt.getD p.logRows 0 + p.z)
+    let wx := wD.getD i 0
+    let cell := fun (c : Nat) ↦ kE (wD.getD (i ^^^ c) 0)
+    let pushes := spec.groups.foldl (fun acc g ↦
+      let selector := g.pairs.foldl (fun s p ↦ s + zv * inverses.getD p 0) 0
+      acc + kE selector * (g.formula.eval (fun c ↦ cell (c ^^^ g.role)) gammas + kE wx)) 0
+    let p := kE wx + pushes + kE (kD.getD i 0)
+    let (ax, asg) := (alpha + kE x, alpha + kE (sD.getD i 0))
+    (hD.getD i 0 * ax * asg + kE wx * asg + p * ax) * kE zv⁻¹
+
+/-- **`Q`'s words** (`QUOTIENT_SLOTS`): slot `4l` limb `l` of `H = x h` (`mulX` of `h`'s `N` coefficients), slots
+`4l + 1, 4l + 2` limb `l` of `q`'s `2N` coefficients, `l < 3`; every other slot zero. -/
+def quotientWords (m : Nat) (hC qC : Array E) : Array K :=
+  let n := 2 ^ m
+  let hh := Membership.mulX hC
+  Array.ofFn (n := 16 * n) fun j ↦
+    let (slot, k) := (j.val / n, j.val % n)
+    let l := slot / 4
+    if l < 3 ∧ slot % 4 = 0 then Membership.limbOf (hh.getD k 0) l
+    else if l < 3 ∧ (slot % 4 = 1 ∨ slot % 4 = 2) then Membership.limbOf (qC.getD ((slot % 4 - 1) * n + k) 0) l
+    else 0
+
+/-! ## The prover -/
+
+/-- What the fold's stage reads: `W`'s committed words, the setup's, `t`'s digits `w_0 … w_m`. -/
+structure FoldInputs where
+  logN : Nat
+  logRow : Nat
+  witnessWords : Array K
+  setupWords : Array K
+  digits : Array E
+
+/-- **The fold values** (`Fold::Values`): `a_k = Σ_j eq(w_r … w_(m−1); j) W[(j << r) + k]`, `k < 2^r`, the row's
+values at `t` (`folds`). -/
+def foldValues (x : FoldInputs) : List E :=
+  let high := (x.digits.toList.drop x.logRow).take (x.logN - x.logRow)
+  (List.range (2 ^ x.logRow)).map fun k ↦
+    multilinearEval ((List.range (2 ^ (x.logN - x.logRow))).map fun j ↦
+      ofK (x.witnessWords.getD (j * 2 ^ x.logRow + k) 0)) high
+
+/-- `σ(t)`: the setup's words at `t`'s digits `w_0 … w_(m−1)` (`mle_eval_par`). -/
+def sigmaAt (x : FoldInputs) : E :=
+  multilinearEval ((List.range (2 ^ x.logN)).map fun j ↦ ofK (x.setupWords.getD j 0)) (x.digits.toList.take x.logN)
+
+section With
+
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- Send bytes: the stream grows, the cursor at its end (the channel a writer, `KeccakWriter`). -/
+def send (bytes : Bytes) : ChanM m Unit :=
+  modify fun c ↦ { c with data := c.data ++ bytes, cursor := c.cursor + bytes.length }
+
+/-- A computation of `m` in the channel. -/
+def liftChan {α : Type} (x : m α) : ChanM m α := liftM (m := m) (n := ChanM m) x
+
+/-- **The fold values' stage** (`Fold::Values`): `a_0 … a_(2^r − 1)`, `σ(t)`, then `ρ`. -/
+def valuesStage (x : FoldInputs) : ChanM m Unit := do
+  for a in foldValues x do send (Pi1.scalarBytes a)
+  send (Pi1.scalarBytes (sigmaAt x))
+  let _ ← sampleWith π
+
+/-- **The fold's stage** after `t`. STUB(WP-RC): the sumcheck fold's (S32's), which a block fold replaces, is not
+transcribed: no proof. -/
+def foldStage : Fold → FoldInputs → ChanM m Unit
+  | .values, x => valuesStage π x
+  | .sumcheck, _ => failure
+
+/-- **The honest prover on a witness** (`prove`, then `open`): `claim` the frame's resolved claim, `reads` the public
+reads' bytes (`Plan.reads`), `w` the `N` words. The stream (the reads first), then π2's own claims with their
+openings. -/
+def proveWitnessWith (inst : Instance) (claim reads : Bytes) (w : Array K) : m (Option Proof) := do
+  let c := inst.circuit
+  let spec := inst.spec
+  let mm := c.logN
+  let n := 2 ^ mm
+  let (_, qv, _) := stackVars mm
+  let offset := extensionOffset mm
+  let seed ← keccak256With π (spec.fold.name ++ inst.iv ++ claim)
+  let wNovel := Membership.coefficients mm 0 (Membership.padTo w n)
+  let wWords := subsetSums mm wNovel
+  let sWords := (setupWords c).toArray
+  let sigmaNovel := Membership.coefficients mm 0 (Array.ofFn (n := n) fun i ↦ point (c.sigma.getD i.val 0))
+  let kappaNovel := Membership.coefficients mm 0 (kappaValues c)
+  let onD := fun (novel : Array K) ↦ Membership.values (mm + 1) offset (Membership.padTo novel (2 * n))
+  let run : ChanM m (LeanPcs.Prover.Committed c.witnessShape × LeanPcs.Prover.Committed ⟨qv, Frame.logInvRate⟩) := do
+    send reads
+    -- 1. `W`.
+    let some wCom ← liftChan (LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
+    send (LeanPcs.digestBytes wCom.commitment.root ++ Pi1.scalarBytes wCom.commitment.oodValue)
+    let alpha ← sampleWith π
+    let gamma ← sampleWith π
+    let gammas := at! (powers gamma (spec.maxGamma + 1))
+    -- 2. `h` on `V_m`, its coefficients.
+    let hC := limbwise (Membership.coefficients mm 0) (hValues c w alpha gammas)
+    -- 3. `q` on `D`, its coefficients.
+    let qD := qValues spec (onD wNovel) (onD sigmaNovel) (onD kappaNovel)
+      (limbwise onD hC) alpha gammas
+    let qC := limbwise (Membership.coefficients (mm + 1) offset) qD
+    -- 4. `Q`.
+    let some qCom ← liftChan (LeanPcs.Prover.commit π ⟨qv, Frame.logInvRate⟩ (stackOf qv (quotientWords mm hC qC)))
+      | failure
+    send (LeanPcs.digestBytes qCom.commitment.root ++ Pi1.scalarBytes qCom.commitment.oodValue)
+    let t ← sampleWith π
+    -- 5. The fold.
+    foldStage π spec.fold ⟨mm, c.logRow, wWords, sWords, digits t mm⟩
+    return (wCom, qCom)
+  let some ((wCom, qCom), chan) ← (run.run (Chan.init seed [])).run | return none
+  let stream := chan.data
+  -- 6. The claims, opened.
+  let some reduced ← inst.verifyWith π claim stream | return none
+  let some sCom ← LeanPcs.Prover.commit π c.setupShape (setupWords c) | return none
+  let some pw ← LeanPcs.Prover.prove π wCom (Membership.toPoint _ reduced.witness.1) | return none
+  let some ps ← LeanPcs.Prover.prove π sCom (Membership.toPoint _ reduced.setup.1) | return none
+  let some pq ← LeanPcs.Prover.prove π qCom (Membership.toPoint _ reduced.quotient.1) | return none
+  return some ⟨stream, ((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]⟩
+
+/-- **The honest prover** over `π` of an instance whose circuit is the plan's (`compile::pi2` and
+`WitnessPlan::witness`, then `prove` and `open`), on the frame's resolved claim (its message π1's public input) and
+π1's stream: the witness and the public reads from the plan (`Plan.words`, `Plan.witness`, `Plan.reads`), then
+`proveWitnessWith`. None if the claim is not π2's (`publicInputOf`). (WP0's stub took π1's public input and claims:
+the seed hashes the whole resolved claim, and the claims' hashes are the circuit's, read off the witness.) -/
+def proveWith (inst : Instance) (plan : Plan) (claim pi1Stream : Bytes) : m (Option Proof) :=
+  match publicInputOf claim with
+  | none => pure none
+  | some publicInput =>
+    let w := plan.witness (plan.words publicInput pi1Stream)
+    proveWitnessWith π inst claim (plan.reads w) w
+
+end With
+
+/-- **The plan at π1's shape, program IV and setup commitment**, in the fold's rows (`Spec.Recursion.layoutAt`'s
+compilation, `planOf`). -/
+def planAt (fold : Fold) (pi1Shape : Pi1.Shape) (programIv : Bytes) (pi1Setup : LeanPcs.Commitment) : Plan :=
+  planOf fold.rows (Pi1.record pi1Shape pi1Setup) (Pi1.contractIv pi1Shape programIv pi1Setup)
+
+/-- **The deployed honest prover** of a fold at the reference deployment (`referenceInstance`, its plan at
+`Pi1.Data.setupReference`), at the deployed chain. -/
+def prove (fold : Fold) (claim pi1Stream : Bytes) : Option Proof :=
+  Id.run (proveWith keccakPerm (referenceInstance fold)
+    (planAt fold Pi1.Data.reference Pi1.Data.programIv Pi1.Data.setupReference) claim pi1Stream)
 
 end Spec.Pi2
 

@@ -340,8 +340,9 @@ structure CompletenessOutcome where
 
 /-- **The completeness experiment**: the setups, the adversary's choice, π1's honest prover (its Fiat–Shamir with
 Keccak-f[1600], its commitments and openings over the random permutation), π2's honest prover over the random
-permutation, then the frame (`claim ‖ pcs_statement of the claims ‖ π2's transcript`, π1's and π2's openings)
-checked. -/
+permutation (on the frame's resolved claim and π1's stream, its witness by the plan of π2's circuit at π1's setup
+commitment, `Spec.Pi2.planAt`), then the frame (`claim ‖ pcs_statement of the claims ‖ π2's transcript`, π1's and
+π2's openings) checked. -/
 def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : Rpm.Comp CompletenessOutcome := do
   match ← setup deployment program with
@@ -357,13 +358,13 @@ def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : S
         Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape setup.pi1 programIv
             choice.publicInput pi1.stream) != some pi1Claims ||
           mergeHazard deployment setup.pi1 choice.publicInput pi1.stream
-      match ← Spec.Pi2.proveWith Rpm.queryPermutation (instanceAt deployment setup) choice.publicInput pi1.stream
-          pi1Claims with
+      let claim : Spec.Frame.ResolvedClaim := ⟨Spec.Frame.emptyKey choice.address, choice.publicInput⟩
+      match ← Spec.Pi2.proveWith Rpm.queryPermutation (instanceAt deployment setup)
+          (Spec.Pi2.planAt deployment.fold deployment.pi1Shape programIv setup.pi1) claim.bytes pi1.stream with
       | none => return ⟨choice, false, pi1Fails⟩
       | some pi2 =>
         let claims := pi1Claims ++ pi2.openings.map Prod.fst
-        let data := Spec.Frame.proofFrame ⟨Spec.Frame.emptyKey choice.address, choice.publicInput⟩
-          (Spec.Frame.pcsStatement claims) pi2.transcript
+        let data := Spec.Frame.proofFrame claim (Spec.Frame.pcsStatement claims) pi2.transcript
         let accepted ← accepts deployment setup ⟨data, pi1.openings ++ pi2.openings⟩
         return ⟨choice, accepted, pi1Fails⟩
 
