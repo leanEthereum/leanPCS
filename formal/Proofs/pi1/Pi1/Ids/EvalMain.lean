@@ -310,7 +310,9 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
     ((mOf D s ch t vals).parts.toArray[o]!).pull = (pullP (tables.getD o default) (weightsOf (ch.getD 0 0))
       (ch.getD 1 0) fun c ↦ c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t ∧
     ((mOf D s ch t vals).parts.toArray[o]!).push = (pushP (tables.getD o default) (weightsOf (ch.getD 0 0))
-      (ch.getD 1 0) fun c ↦ c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t := by
+      (ch.getD 1 0) fun c ↦ c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t ∧
+    ∀ c ∈ sentColumns (tables.getD o default), (((mOf D s ch t vals).parts.toArray[o]!).sent.getD c none).getD default =
+      (c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t := by
   have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun r h ↦ mem_main h
   rw [mOf_relations] at hm
   obtain ⟨-, -, -, h4⟩ := mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
@@ -337,7 +339,7 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
     fun rel h ↦ H.of (hrel rel h) .c1 fun tm htm ↦ by
       obtain ⟨c, k, rfl⟩ := tablePartE_terms _ _ _ _ _ _ rel h tm htm
       exact ⟨rfl, rfl⟩
-  obtain ⟨e1, e2, -⟩ := tablePartE_spec _ hlin _ _ _ _ _ _ hv1 hold
+  obtain ⟨e1, e2, e3⟩ := tablePartE_spec _ hlin _ _ _ _ _ _ hv1 hold
   obtain ⟨c0, hc0⟩ := List.exists_mem_of_ne_nil _ (sentColumns_ne o ho)
   obtain ⟨v0, hv0⟩ := tablePartE_sentRel _ hlin (D.shape.heights.getD (tables.getD o default).opcode 0)
     (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t) v hv1 c0 hc0
@@ -350,9 +352,9 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
       (evAt D s c1 ch fd c2 t vals) = fun c ↦ (c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t :=
     funext fun c ↦ ev_c1w H (.table _ c) rfl (fun _ h ↦ by cases h) _ hr le_rfl hp
   rw [hparts, e1, e2, hX]
-  simp only [pullP, pushP, Polynomial.eval_list_prod, List.map_map]
-  constructor <;> exact congrArg List.prod (List.map_congr_left fun fl _ ↦ by
-    simp [tupleP_eval])
+  refine ⟨?_, ?_, fun c hc ↦ by rw [e3 c hc, hX]⟩ <;>
+    simp only [pullP, pushP, Polynomial.eval_list_prod, List.map_map] <;>
+    exact congrArg List.prod (List.map_congr_left fun fl _ ↦ by simp [tupleP_eval])
 
 /-- **Each heap block's leaf identity at `t`.** -/
 theorem blockP_eval (hS : MainShape D.shape) (hH : HeapOK D.shape) (hfit : CountsFit D.shape s.2)
@@ -387,7 +389,7 @@ theorem blockP_eval (hS : MainShape D.shape) (hH : HeapOK D.shape) (hfit : Count
     grind
   | table o =>
     have ho : o < 6 := hS.blocks _ hbm o rfl
-    obtain ⟨pl, ps⟩ := part_eval H hS hlen o ho
+    obtain ⟨pl, ps, -⟩ := part_eval H hS hlen o ho
     have hz := active_eval (t := t) hS hfit o ho
     simp only [blockPPCS, hwr, pl, ps, hz] at hb
     simp only [blockP, hW, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_pow]
