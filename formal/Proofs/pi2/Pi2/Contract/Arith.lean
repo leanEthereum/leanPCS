@@ -334,6 +334,114 @@ theorem inverseR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (inverseR C.ix x) 
   have := C.frobR_is (x := a) ⟨rfl, ha⟩ k hk
   exact ⟨this.1, this.2⟩
 
+/-! ## The row's cells and `W`'s claim (the fold values) -/
+
+omit C in
+theorem holds_mapM₂ {α β γ δ : Type} {f : γ → Option α} {F : δ → β} {S : γ → δ → Prop} {R : α → β → Prop}
+    {l : List γ} {lE : List δ} (hl : List.Forall₂ S l lE)
+    (hf : ∀ x y, S x y → Holds (f x) fun a ↦ R a (F y)) :
+    Holds (l.mapM f) fun as ↦ List.Forall₂ R as (lE.map F) := by
+  induction hl with
+  | nil => exact Holds.some List.Forall₂.nil
+  | cons hxy _ ih =>
+    simp only [List.mapM_cons, List.map_cons]
+    apply Holds.bind
+    refine (hf _ _ hxy).weaken fun a ha ↦ ?_
+    apply Holds.bind
+    exact ih.weaken fun as has ↦ Holds.pure (List.Forall₂.cons ha has)
+
+omit C in
+theorem forall₂_zipIdx {α β : Type} {S : α → β → Prop} {l : List α} {lE : List β} (h : List.Forall₂ S l lE)
+    (n : Nat) : List.Forall₂ (fun x y ↦ S x.1 y.1 ∧ x.2 = y.2) (l.zipIdx n) (lE.zipIdx n) := by
+  induction h generalizing n with
+  | nil => exact List.Forall₂.nil
+  | cons hxy _ ih => exact List.Forall₂.cons ⟨hxy, rfl⟩ (ih (n + 1))
+
+theorem getD_is {is : List Nat} {es : List E} (h : C.IsL is es) {j : Nat} (hj : j < is.length) :
+    C.Is (is.getD j 0) (es.getD j 0) := by
+  have hl := h.length_eq
+  rw [List.getD_eq_getElem _ _ hj, List.getD_eq_getElem _ _ (by omega)]
+  exact List.forall₂_iff_get.mp h |>.2 j hj (by omega)
+
+omit C in
+/-- A parent's two children in the verifier's fold of the row's cells. -/
+def parentCells (we : Array E) (l : Nat) : Array E × Nat → List (Array E)
+  | (parent, k) =>
+    let half := 2 ^ l
+    let z := at! we l + kE (point (2 * k))
+    let d := (List.range half).map fun j ↦ at! parent j + at! parent (j + half)
+    let even := (List.range half).map fun j ↦ at! parent j + z * d.getD j 0
+    let odd := (List.range half).map fun j ↦ even.getD j 0 + d.getD j 0
+    [even.toArray, odd.toArray]
+
+omit C in
+theorem foldCells_eq (we ae : Array E) (r : Nat) : foldCells we ae r =
+    (((List.range r).reverse.foldl (fun layer l ↦ layer.zipIdx.flatMap (parentCells we l)) [ae]).map
+      fun v ↦ at! v 0).toArray := rfl
+
+theorem parentCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) (l : Nat) {p : Array Nat × Nat}
+    {pe : Array E × Nat} (hp : C.IsA p.1 pe.1) (hk : p.2 = pe.2) :
+    Holds (parentCellsR C.ix w l p) fun cs ↦ List.Forall₂ C.IsA cs (parentCells we l pe) := by
+  obtain ⟨parent, k⟩ := p
+  obtain ⟨pe, k'⟩ := pe
+  simp only at hp hk
+  subst hk
+  unfold parentCellsR parentCells
+  apply Holds.bind
+  refine (C.atR_is hw l).weaken fun x hx ↦ ?_
+  apply Holds.bind
+  refine (C.cnst_is _).weaken fun c hc ↦ ?_
+  apply Holds.bind
+  refine (C.add_is hx hc).weaken fun z hz ↦ ?_
+  apply Holds.bind
+  refine (holds_mapM (R := C.Is) (F := fun j ↦ at! pe j + at! pe (j + 2 ^ l)) _ fun j _ ↦
+    Holds.bind ((C.atR_is hp j).weaken fun x hx ↦ Holds.bind ((C.atR_is hp _).weaken fun y hy ↦
+      C.add_is hx hy))).weaken fun d hd ↦ ?_
+  apply Holds.bind
+  have hdl : d.length = 2 ^ l := by have := hd.length_eq; simpa using this
+  refine (holds_mapM (R := C.Is) (F := fun j ↦ at! pe j + (at! we l + kE (point (2 * k))) *
+      ((List.range (2 ^ l)).map fun j ↦ at! pe j + at! pe (j + 2 ^ l)).getD j 0) _ ?_).weaken
+    fun even he ↦ ?_
+  · intro j hj
+    have hj' : j < d.length := by rw [hdl]; simpa using hj
+    apply Holds.bind
+    refine (C.atR_is hp j).weaken fun x hx ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hz (C.getD_is hd hj')).weaken fun y hy ↦ ?_
+    exact C.add_is hx hy
+  have hel : even.length = 2 ^ l := by have := he.length_eq; simpa using this
+  apply Holds.bind
+  refine (holds_mapM (R := C.Is) _ fun j hj ↦ C.add_is
+    (C.getD_is he (by rw [hel]; simpa using hj))
+    (C.getD_is hd (by rw [hdl]; simpa using hj))).weaken fun odd ho ↦ ?_
+  exact Holds.pure (List.Forall₂.cons (by simpa [IsA] using he)
+    (List.Forall₂.cons (by simpa [IsA] using ho) List.Forall₂.nil))
+
+omit C in
+theorem forall₂_flatten {α β : Type} {R : α → β → Prop} {xss : List (List α)} {yss : List (List β)}
+    (h : List.Forall₂ (List.Forall₂ R) xss yss) : List.Forall₂ R xss.flatten yss.flatten := by
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | cons hxy _ ih => exact List.rel_append hxy ih
+
+theorem foldCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {a : Array Nat} {ae : Array E}
+    (ha : C.IsA a ae) (r : Nat) : Holds (foldCellsR C.ix w a r) fun k ↦ C.IsA k (foldCells we ae r) := by
+  rw [foldCells_eq]
+  unfold foldCellsR
+  apply Holds.bind
+  refine (holds_foldlM (R := List.Forall₂ C.IsA)
+    (F := fun layer l ↦ layer.zipIdx.flatMap (parentCells we l)) _ (fun l _ layer layerE h ↦ ?_) _ _
+    (List.Forall₂.cons ha List.Forall₂.nil)).weaken fun layers hl ↦ ?_
+  · apply Holds.bind
+    refine (holds_mapM₂ (forall₂_zipIdx h 0) (R := List.Forall₂ C.IsA) (F := parentCells we l)
+      fun p pe hpe ↦ C.parentCellsR_is hw l hpe.1 hpe.2).weaken fun next hn ↦ Holds.pure ?_
+    rw [List.flatMap_def]
+    exact forall₂_flatten hn
+  · refine Holds.map ?_
+    refine (holds_mapM₂ hl (R := C.Is) (F := fun v ↦ at! v 0) fun v ve hv ↦ C.atR_is hv 0).weaken
+      fun ks hks ↦ ?_
+    simpa [IsA] using hks
+
 end Ctx
 
 end Pi2.Contract

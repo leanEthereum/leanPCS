@@ -245,17 +245,20 @@ structure ReducedR where
   witness2 : Option (List Nat × Nat)
   deriving Inhabited, DecidableEq
 
+/-- A parent's two children in the fold of the row's cells: siblings at `z` and `z + 1`. -/
+def parentCellsR (w : Array Nat) (l : Nat) : Array Nat × Nat → Option (List (Array Nat))
+  | (parent, k) => do
+    let half := 2 ^ l
+    let z ← add g (← atR w l) (← cnst g (kE (point (2 * k))))
+    let d ← (List.range half).mapM fun j ↦ do add g (← atR parent j) (← atR parent (j + half))
+    let even ← (List.range half).mapM fun j ↦ do add g (← atR parent j) (← mul g z (d.getD j 0))
+    let odd ← (List.range half).mapM fun j ↦ add g (even.getD j 0) (d.getD j 0)
+    pure [even.toArray, odd.toArray]
+
 /-- The row's cells from the fold values (`reduce`'s fold). -/
 def foldCellsR (w a : Array Nat) (r : Nat) : Option (Array Nat) := do
   let layers ← (List.range r).reverse.foldlM (fun (layer : List (Array Nat)) l ↦ do
-    let half := 2 ^ l
-    let next ← layer.zipIdx.mapM fun (parent, k) ↦ do
-      let z ← add g (← atR w l) (← cnst g (kE (point (2 * k))))
-      let d ← (List.range half).mapM fun j ↦ do add g (← atR parent j) (← atR parent (j + half))
-      let even ← (List.range half).mapM fun j ↦ do add g (← atR parent j) (← mul g z (d.getD j 0))
-      let odd ← (List.range half).mapM fun j ↦ add g (even.getD j 0) (d.getD j 0)
-      pure [even.toArray, odd.toArray]
-    pure next.flatten) [a]
+    pure (← layer.zipIdx.mapM (parentCellsR g w l)).flatten) [a]
   (layers.mapM fun v ↦ atR v 0).map List.toArray
 
 /-- `W`'s claim with the fold values: `ρ, ρ², …, ρ^(2^(r−1))`, then `t`'s digits `r … m−1`; the value folds the
