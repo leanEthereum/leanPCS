@@ -41,8 +41,9 @@ def channelTable : List (String × ℕ) :=
 
 /-- The eight components of the ensemble emit on the six channels only, with their arities. -/
 private theorem tables_channels :
-    ∀ c ∈ ([(component xorTable), (component mulTable), (component setTable), (component derefTable), (component jumpTable), (component sha3Table),
-      (component memTable), (component bytecodeTable)] : List (Component K)),
+    ∀ c ∈ ([component xorTable, component mulTable, component setTable, component derefTable,
+      component jumpTable, component sha3Table, component memTable, component bytecodeTable] :
+        List (Component K)),
       ∀ ai ∈ c.rowOperations.interactions, (ai.channel.name, ai.channel.arity) ∈ channelTable := by
   decide +kernel
 
@@ -101,8 +102,8 @@ def channelOf : Side → Fin 3 → RawChannel K
 def arityOf (k : Fin 3) : ℕ := ![2, 5, 10] k
 
 /-- The three separators are distinct and nonzero. -/
-private theorem gpow_facts : addressOfIndex 0 ≠ addressOfIndex 1 ∧ addressOfIndex 0 ≠ addressOfIndex 2 ∧ addressOfIndex 1 ≠ addressOfIndex 2 ∧ addressOfIndex 0 ≠ 0 ∧
-    addressOfIndex 1 ≠ 0 ∧ addressOfIndex 2 ≠ 0 := by
+private theorem gpow_facts : addressOfIndex 0 ≠ addressOfIndex 1 ∧ addressOfIndex 0 ≠ addressOfIndex 2 ∧
+    addressOfIndex 1 ≠ addressOfIndex 2 ∧ addressOfIndex 0 ≠ 0 ∧ addressOfIndex 1 ≠ 0 ∧ addressOfIndex 2 ≠ 0 := by
   decide +kernel
 
 /-- An interaction's side and separator are those of pair `k` exactly on pair `k`'s channel of

@@ -1,5 +1,7 @@
--- Ported from `formal/legacy/UniStatement/UniStatement/FlockFacts.lean` (WP-K): module path `KeccakVmProofs.UniStatement.FlockFacts`, on leanVM `3f48028f`'s pins.
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved from `formal/FlockSound`'s
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/UniStatement/UniStatement/FlockFacts.lean` (the leanerVM-`mumbai`-based tree) onto
+-- leanVM `3f48028f`'s pins and Clean `b41c196b`.
+-- Moved from `formal/FlockSound`'s
 -- `FlockSoundUni/TxBasic.lean` (`sub_eq_add_E`, `ofLane_zero`, `ofLane_xor`,
 -- `eK_eq`) and `FlockSoundUni/Transcription.lean` (the PHI points and the skip's Lagrange weights, `tx_dot_eq`), which
 -- import this module; the declarations keep their names and namespaces.
@@ -13,10 +15,10 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 /-!
 # Facts about Flock's PHI points and the skip's Lagrange weights
 
-The code's `phi` is `φ_8` (`Lv42.Parameters.Flock.phi8`, injective below `128`: `FlockSound.phi8_injOn`) (`phi_eq`); the window denominator is every node's (`windowDenominator_eq`); the code's
-`lagrangeWeights` are the Lagrange basis values at the nodes (`lagrangeWeights_getD`); `dot` as a sum (`tx_dot_eq`).
-Instruction-set-independent: the Flock soundness of both blocks and the Keccak-f block's terminal
-(`formal/KeccakFlock`) read them.
+The code's `phi` is `φ_8` (`Lv42.Parameters.Flock.phi8`, injective below `128`: `FlockSound.phi8_injOn`) (`phi_eq`);
+the window denominator is every node's (`windowDenominator_eq`); the code's `lagrangeWeights` are the Lagrange basis
+values at the nodes (`lagrangeWeights_getD`); `dot` as a sum (`tx_dot_eq`). Instruction-set-independent: the Flock
+soundness of both blocks and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) read them.
 -/
 
 -- The proofs are moved unchanged from `FlockSoundUni` (built without `warningAsError`).

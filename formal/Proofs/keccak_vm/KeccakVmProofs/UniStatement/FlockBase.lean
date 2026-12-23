@@ -1,4 +1,5 @@
--- Ported from `formal/legacy/UniStatement/UniStatement/FlockBase.lean` (WP-K): module path `KeccakVmProofs.UniStatement.FlockBase`, on leanVM `3f48028f`'s pins.
+-- Ported (WP-K) from `formal/UniStatement/UniStatement/FlockBase.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
 -- Part of this repository. Moved from `formal/UniStatement`'s `UniStatement/Flock.lean`, which imports this module (the
 -- declarations keep their names and namespace): its constants and weights that do not depend on the block,
 -- transcribed from `crates/leanvm/statement/src/flock_min.rs` and `flock.rs` (`PHI_BASIS`, `fixed_challenges`,
@@ -13,7 +14,7 @@ public import KeccakVmProofs.UniStatement.Basic
 
 The packing (`packing`, `kBits`), the PHI basis and points (`phi`, `fixedChallenges`), the skip's Lagrange weights
 (`lagrangeWeights`) and the packing weights (`rowLowWeights`): the parts of `UniStatement.Flock` that do not depend on
-the block's size, which the Keccak-f block's terminal (`formal/KeccakFlock`) reads too.
+the block's size, which the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) reads too.
 -/
 
 @[expose] public section

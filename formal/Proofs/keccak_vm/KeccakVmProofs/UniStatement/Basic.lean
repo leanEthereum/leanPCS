@@ -1,5 +1,6 @@
--- Ported from `formal/legacy/UniStatement/UniStatement/Basic.lean` (WP-K): module path `KeccakVmProofs.UniStatement.Basic`, on leanVM `3f48028f`'s pins.
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/UniStatement/UniStatement/Basic.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
 -- Transcribed from `crates/leanvm/statement/src/{field,multilinear,scalar}.rs` (adapted there from leanVM
 -- (https://github.com/leanEthereum/leanVM), commit 42422001, `crates/verifier/src/{field,multilinear}.rs`).
 -- The fields are leanerVM's (`Statement/Field.lean`, branch `mumbai`, commit 6175f1a0, MIT OR Apache-2.0).

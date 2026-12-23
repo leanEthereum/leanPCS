@@ -1,5 +1,7 @@
--- Ported from `formal/legacy/UniStatement/UniStatement/BasicFacts.lean` (WP-K): module path `KeccakVmProofs.UniStatement.BasicFacts`, on leanVM `3f48028f`'s pins.
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved from `formal/UniSound`'s `UniSound/Ids/Facts.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/UniStatement/UniStatement/BasicFacts.lean` (the leanerVM-`mumbai`-based tree) onto
+-- leanVM `3f48028f`'s pins and Clean `b41c196b`.
+-- Moved from `formal/UniSound`'s `UniSound/Ids/Facts.lean`
 -- (`eqKernel_snoc`, `size_eqKernel`, `eqKernel_getElem`, `eqKernel_getD`) and `formal/FlockSound`'s
 -- `FlockSoundUni/Transcription.lean` (`tx_array_getD`, `tx_eqEval_foldl`), which import this module; the declarations
 -- keep their names and namespaces.
@@ -13,7 +15,7 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 `eqKernel`'s size and entries (`size_eqKernel`, `eqKernel_getD`: the entry `x` is `Π_j (r_j if bit j of x else
 1 + r_j)`), and `eqEval`'s fold as a product (`tx_eqEval_foldl`). Instruction-set-independent: the univariate
-verifier's soundness and the Keccak-f block's terminal (`formal/KeccakFlock`) read them.
+verifier's soundness and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) read them.
 -/
 
 @[expose] public section

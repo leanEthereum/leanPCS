@@ -61,8 +61,8 @@ def kBytecodeRowOf (prog : KeccakVm.Program) (i : Fin (2 ^ prog.logSize)) (cntFi
 
 /-- The Keccak VM ensemble of the public program `prog`. -/
 def kEnsemble (prog : KeccakVm.Program) : Ensemble PublicIO where
-  tables := [(component xorTable), (component mulTable), (component setTable), (component derefTable), (component jumpTable), (component sha3Table),
-    (component memTable), (component bytecodeTable)]
+  tables := [component xorTable, component mulTable, component setTable, component derefTable,
+    component jumpTable, component sha3Table, component memTable, component bytecodeTable]
   channels := [StatePull.toRaw, StatePush.toRaw, MemPull.toRaw, MemPush.toRaw,
     BytecodePull.toRaw, BytecodePush.toRaw]
   verifier := kVerifier prog
