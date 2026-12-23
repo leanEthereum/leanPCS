@@ -91,6 +91,12 @@ theorem pcsStatement_eq (claims : List Bytes) :
   rw [hmap]
   rfl
 
+/-- info: 'Spec.Frame.h40_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms h40_eq
+
+/-- info: 'Spec.Frame.pcsStatement_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms pcsStatement_eq
+
 end Spec.Frame
 
 end

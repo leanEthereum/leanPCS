@@ -109,3 +109,7 @@ globs = ["Test.+"]
 [[lean_exe]]
 name = "eip-vectors"
 root = "Test.EipVectors"
+
+[[lean_exe]]
+name = "evm-graph-diff"
+root = "Test.EvmGraph"

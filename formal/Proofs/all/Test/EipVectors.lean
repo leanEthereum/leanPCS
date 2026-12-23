@@ -4,6 +4,7 @@ public import Spec.Evm.Run
 public import Spec.Chacha
 public import Test.EipVectors.Data
 public import Test.Chacha.Data
+public import Test.Hex
 
 /-!
 # `lake exe eip-vectors`
@@ -20,18 +21,7 @@ also checks that the EVM's word of an element (`Evm.ofE`) is its 24 bytes as a n
 
 namespace Test.EipVectors
 
-open Spec LeanVM.Parameters
-
-/-- A hexadecimal digit's value. -/
-def hexDigit (c : Char) : Nat :=
-  if c.isDigit then c.toNat - '0'.toNat else if 'a' ≤ c ∧ c ≤ 'f' then c.toNat - 'a'.toNat + 10 else 0
-
-/-- The bytes of a hexadecimal string. -/
-def unhex (s : String) : Bytes :=
-  let rec go : List Char → Bytes
-    | a :: b :: rest => (16 * hexDigit a + hexDigit b).toUInt8 :: go rest
-    | _ => []
-  go s.toList
+open Spec Test LeanVM.Parameters
 
 /-- An element of `E` from its limbs. -/
 def element (c0 c1 c2 : UInt64) : E := ⟨K.ofLane c0, K.ofLane c1, K.ofLane c2⟩

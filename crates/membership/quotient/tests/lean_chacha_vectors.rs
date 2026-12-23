@@ -67,7 +67,11 @@ fn render() -> String {
     ));
     let mut kdfs = vec![];
     for (seed, label, digest) in [(32, 0, 0), (32, 175, 32), (32, 230, 32)] {
-        let (seed, label, digest) = (bytes(&mut state, seed), bytes(&mut state, label), bytes(&mut state, digest));
+        let (seed, label, digest) = (
+            bytes(&mut state, seed),
+            bytes(&mut state, label),
+            bytes(&mut state, digest),
+        );
         let key = primitives::hash::hash(&[KDF_KEY, &seed, &label, &digest].concat());
         kdfs.push(format!("({}, {}, {}, {})", s(&seed), s(&label), s(&digest), s(&key)));
     }

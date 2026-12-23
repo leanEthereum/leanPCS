@@ -112,7 +112,16 @@ fn render() -> String {
 
     // h40 on tags of 0 to 32 bytes and inputs across the 136-byte block.
     let mut h40s = vec![];
-    for (tag, len) in [(0, 0), (1, 1), (13, 103), (17, 104), (31, 105), (32, 239), (32, 240), (5, 400)] {
+    for (tag, len) in [
+        (0, 0),
+        (1, 1),
+        (13, 103),
+        (17, 104),
+        (31, 105),
+        (32, 239),
+        (32, 240),
+        (5, 400),
+    ] {
         let tag = rng.bytes(tag);
         let x = rng.bytes(len);
         h40s.push(format!("({}, {}, {})", s(&tag), s(&x), s(&h40(&tag, &x))));
@@ -154,12 +163,17 @@ fn render() -> String {
         "`pcs_statement`: `(claims, statement)`, the draft's two first.",
         "statements",
         "List (List String × String)",
-        list(statements.iter().map(|claims| {
-            format!("({}, {})", list(claims.iter().map(|c| s(c))), s(&pcs_statement(claims)))
-        })),
+        list(
+            statements
+                .iter()
+                .map(|claims| format!("({}, {})", list(claims.iter().map(|c| s(c))), s(&pcs_statement(claims)))),
+        ),
     );
     let draft = pcs_statement(&[&c0, &c1]);
-    let words: Vec<u64> = draft.chunks(8).map(|w| u64::from_be_bytes(w.try_into().unwrap())).collect();
+    let words: Vec<u64> = draft
+        .chunks(8)
+        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+        .collect();
     def(
         "The draft's statement's five `K` words, 8-byte big-endian.",
         "kWords",
@@ -190,7 +204,12 @@ fn render() -> String {
             let msg = rng.bytes(m);
             let len = rng.below(70);
             let transcript = rng.bytes(len);
-            frames.push(evm_link::frame::proof_frame(&key, &msg, &rng.bytes(40).try_into().unwrap(), &transcript));
+            frames.push(evm_link::frame::proof_frame(
+                &key,
+                &msg,
+                &rng.bytes(40).try_into().unwrap(),
+                &transcript,
+            ));
         }
     }
     // `k = 32`, `m = 64`: the claim is 98 bytes.
@@ -273,9 +292,11 @@ fn render() -> String {
         "Elements of `E`: `(c0, c1, c2, their 24 bytes)`.",
         "elements",
         "List (UInt64 × UInt64 × UInt64 × String)",
-        list(elements.iter().map(|x| {
-            format!("({:#x}, {:#x}, {:#x}, {})", x.c0, x.c1, x.c2, s(&element_bytes(*x)))
-        })),
+        list(
+            elements
+                .iter()
+                .map(|x| format!("({:#x}, {:#x}, {:#x}, {})", x.c0, x.c1, x.c2, s(&element_bytes(*x)))),
+        ),
     );
 
     out.push_str("end Test.EipVectors.Data\n\nend\n");
