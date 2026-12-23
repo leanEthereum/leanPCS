@@ -1,6 +1,6 @@
 // Part of this repository. The harness (`bench`, the allocator, tracing) is leanVM's
 // (https://github.com/leanEthereum/leanVM, commit c445e3d5), MIT OR Apache-2.0; see AGENTS.md.
-//! One v5z membership proof (`docs/membership/V5Z.md`) at the real size, timed: the prover (reduction and openings)
+//! One v5z membership proof (`docs/membership.md`) at the real size, timed: the prover (reduction and openings)
 //! and the verifier (reduction and openings), with the tables' sizes and the prover's peak memory.
 //!
 //! `LEANVM_NUM_THREADS=4 taskset -c 4-7 cargo run --release -p quotient --example v5z_bench`; `REPEAT=5` for the

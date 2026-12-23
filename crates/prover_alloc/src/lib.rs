@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The provers' global allocator: leanVM's jemalloc (`allocator`, its freed pages kept), with the big buffers (at
 //! least 2 MiB by default) served from one arena on Linux and Android (night runs `rmem2`, `mmem2`:
-//! `docs/night/mmem2.md`).
+//! `docs/prover.md`).
 //!
 //! A proof allocates its big buffers phase after phase in other sizes. jemalloc keeps the freed extents it cannot
 //! reuse for them (1–2 GB above the live bytes in the recursion's pipeline), and mapping each afresh faults its pages

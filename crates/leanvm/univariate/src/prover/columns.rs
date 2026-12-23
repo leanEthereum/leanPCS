@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The first commitment's polynomials and the setup's (SPEC.md §3), from a trace: every column's novel
+//! The first commitment's polynomials and the setup's (docs/pi1.md), from a trace: every column's novel
 //! coefficients (for the quotients' cosets) and its `B` coefficients (what the stack holds).
 
 use leanvm_statement::N_TABLES;
@@ -83,7 +83,7 @@ pub fn c1_polys(trace: &Trace) -> C1Polys {
         ));
         let n = 1usize << trace.heights[t];
         let counters: Vec<usize> = table.count_columns().collect();
-        // Every row's counters are nonzero (the placed trace's padding rows hold 1: SPEC.md §13, F1).
+        // Every row's counters are nonzero (the placed trace's padding rows hold 1: docs/pi1.md).
         let mut z: Vec<F64> =
             parallel::map_collect(n, |i| counters.iter().fold(F64::ONE, |acc, &c| acc * columns[c][i]));
         // One inversion a chunk.

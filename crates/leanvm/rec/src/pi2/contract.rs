@@ -3,10 +3,10 @@
 // Apache-2.0; see AGENTS.md.
 //! π2's verifier as a contract: [`super::verifier::reduce`] recorded on `leanvm_statement`'s symbol, compiled to
 //! straight-line EVM code (`leanvm_statement::evm::codegen`, `crates/evm_link`): the PIOP contract of a leanPCS proof
-//! frame (`docs/night/eipfaithful.md` §7), run on revm with `FIELD_MUL` in EIP-8141's pure context, as the mock
+//! frame (`docs/frame.md`), run on revm with `FIELD_MUL` in EIP-8141's pure context, as the mock
 //! `LEANPCS_VERIFIER` runs it (`leanvm_statement::evm::machine`).
 //!
-//! **Calldata** (no selector: the verifier is the only entry; π2v10, `docs/night/eipfaithful.md`): what the EIP
+//! **Calldata** (no selector: the verifier is the only entry; π2v10, `docs/frame.md`): what the EIP
 //! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (66 bytes:
 //! `k = 32`, `m = 32`, the key this contract's address then 12 zero bytes, the message π1's public input), then the transcript, the
 //! stream: the hashes `h40("leanPCS-claim", c)` of π1's claims hashed in π2's circuit (40 bytes each), `W`'s commitment
@@ -266,7 +266,7 @@ pub fn compile_verifier(inst: &Instance, recorded: &Recorded, measure: bool) -> 
 }
 
 /// Calldata verifying a proof: the proof frame's resolved claim (`verifier::resolved_claim`, 66 bytes), then the
-/// transcript (the stream). No selector: the verifier is the contract's only entry (`docs/leanvm/rec/SPEC-REC.md` §12).
+/// transcript (the stream). No selector: the verifier is the contract's only entry (`docs/recursion.md`).
 pub fn calldata(claim: &[u8], stream: &[u8]) -> Vec<u8> {
     assert_eq!(claim.len(), CLAIM_BYTES, "π2's resolved claim");
     [claim, stream].concat()

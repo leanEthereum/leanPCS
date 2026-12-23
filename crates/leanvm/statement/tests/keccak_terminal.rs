@@ -1,22 +1,19 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The Keccak-f block's structured lincheck terminal (`keccak_flock::structured_terminal`, docs/leanvm/univariate/FLOCK.md
-//! §4.2, M3) against the walked one (`flock_min::walked_terminal_with::<_, KeccakWalked>`, M1's walk), and its cost:
+//! The Keccak-f block's structured lincheck terminal (`keccak_flock::structured_terminal`, docs/pi1.md) against the
+//! walked one (`flock_min::walked_terminal_with::<_, KeccakWalked>`), and its cost:
 //!
 //! - equal at random points, challenges and slices, at every skip `0..=6` (many trials at 3 and 6), and for each of
 //!   the 64 packing positions alone (`s` a unit vector) at skips 3 and 6;
-//! - its `E` operations, recorded (the recorder's `Mul` and `Add` nodes), at skips 3 and 6;
-//! - (ignored) the Flock-for-Keccak verifier at `log_n = 29`, skip 3, `FsShape::Rec3`, recorded, compiled and run on
-//!   revm (`measure_fragment`): scalars, Keccak-256 calls and Keccak-f, `FIELD_MUL`s, the terminal's share.
+//! - its `E` operations, recorded (the recorder's `Mul` and `Add` nodes), at skips 3 and 6.
 //!
-//! `cargo test --release -p leanvm_statement --test keccak_terminal -- --include-ignored --nocapture`.
+//! `cargo test --release -p leanvm_statement --test keccak_terminal -- --nocapture`.
 
-use leanvm_statement::evm::deploy::measure_fragment;
 use leanvm_statement::evm::record::{Node, Recorder, Sym, record};
 use leanvm_statement::field::E;
-use leanvm_statement::flock_min::{self, End, Variant, WalkedCircuit, walked_terminal_with};
+use leanvm_statement::flock_min::{WalkedCircuit, walked_terminal_with};
 use leanvm_statement::keccak_flock::{Keccak, KeccakWalked, structured_terminal};
 use leanvm_statement::scalar::enter;
-use leanvm_statement::transcript::{Channel, FsShape};
+use leanvm_statement::transcript::Channel;
 
 const LINCHECK_ROUNDS: usize = 11;
 
@@ -170,85 +167,4 @@ fn structured_terminal_ops() {
         );
         assert!(muls + adds <= 15_000, "skip {k}: within M3's 15K");
     }
-}
-
-/// Flock's verifier with its ring switch right after the slices, recorded.
-fn walked(log_n: usize, variant: Variant, recorder: &mut Recorder) -> (Vec<Sym>, End<Sym>) {
-    let (point, slices) = flock_min::verify_walked::<Sym, Keccak>(log_n, variant, recorder, None).expect("recorded");
-    (point, flock_min::ring_end(&slices, recorder))
-}
-
-fn deep<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(f)
-        .expect("a thread")
-        .join()
-        .expect("no panic")
-}
-
-/// The walk's count, for comparison (about 1.4M sums).
-#[test]
-#[ignore]
-fn walked_terminal_ops() {
-    deep(|| {
-        for k in [3] {
-            let (muls, const_muls, adds) = terminal_ops(k, walked_terminal_with::<Sym, KeccakWalked>);
-            println!(
-                "Keccak walked terminal, skip {k}: {} E ops ({muls} products, {const_muls} by a constant; {adds} sums)",
-                muls + adds
-            );
-        }
-    });
-}
-
-/// Flock for 4,096 Keccak-f (`log_n = 29`) with the structured terminal, as π2 would record it: π1-rec3's shape.
-#[test]
-#[ignore]
-fn flock_keccak_verifier_fragment() {
-    deep(|| {
-        for (skip, fs) in [(3, FsShape::Rec3), (6, FsShape::Rec3)] {
-            let log_n = 29;
-            let variant = Variant { skip, fs };
-            let mut keccak_f = 0;
-            let mut ops = (0, 0);
-            let fragment = measure_fragment(|recorder| {
-                let (point, end) = walked(log_n, variant, recorder);
-                let mut outputs = point;
-                let End { map, target } = end;
-                outputs.extend(map.into_iter().chain([target]));
-                outputs
-            });
-            // Keccak-f blocks of each hash, and the arithmetic, from a second recording (measure_fragment keeps its
-            // graph).
-            let (_, graph) = record(|| {
-                let mut recorder = Recorder::new();
-                walked(log_n, variant, &mut recorder)
-            });
-            for node in &graph.nodes {
-                match *node {
-                    Node::Hash(_, from, to) => keccak_f += (32 + (to - from) as usize + 1).div_ceil(136),
-                    Node::Seed => keccak_f += 1,
-                    Node::Mul(..) => ops.0 += 1,
-                    Node::Add(..) => ops.1 += 1,
-                    _ => {}
-                }
-            }
-            println!(
-                "Flock for Keccak-f, log_n {log_n}, skip {skip}, {fs:?}, structured terminal: stream {} B ({} scalars), \
-                 KECCAK256 {}, Keccak-f {keccak_f}, FIELD_MUL {}, XOR {}, execution {}; recorded products {}, sums {}",
-                fragment.stream_bytes,
-                fragment.stream_bytes / 24,
-                fragment.hashes,
-                fragment.field_muls,
-                fragment.xors,
-                fragment.execution,
-                ops.0,
-                ops.1
-            );
-            for phase in &fragment.phases {
-                println!("  {}: {} gas", phase.phase, phase.gas);
-            }
-        }
-    });
 }

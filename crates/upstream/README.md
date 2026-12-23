@@ -98,15 +98,15 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
 - **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
   cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
   about 104 GB) proves, verifies, and rejects a wrong value.
-- `prover/pcs/src/whir.rs`, `ntt/openings.rs` (mobile-benchmark, `docs/mobile/openings.md`): spans `Rebuild`, `Finish`,
+- `prover/pcs/src/whir.rs`, `ntt/openings.rs` (mobile-benchmark, `docs/mobile/PHONES.md`): spans `Rebuild`, `Finish`,
   `Split rows`, `Merkle open` in level 0's opening. (The rebuild's padding lanes are skipped by the encode's
   `run_layers_skipping`, below.)
 - `keccak256` (`src/lanes.rs`): on AArch64 the batched permutation runs three states, two in NEON and one in the
   integer registers (`Pair`): `Pair<Neon<false>, u64>` without SHA3, `Pair<Neon<true, 0>, u64>` with it (χ in `BCAX`;
   `Neon<true, 4>`, four of a row's χ lanes in `BIC`/`EOR`, is 10% slower on the Galaxy S25 and A56); upstream runs
   two in NEON. A batch's remainder is hashed as one
-  zero-extended group, not one state at a time. Same digests; [`docs/mobile/keccak.md`](../../docs/mobile/keccak.md).
-- `prover/pcs/src/ntt` (the commitments' encode on aarch64, `docs/mobile/encode.md`): the NEON product's reduction by
+  zero-extended group, not one state at a time. Same digests; [`docs/mobile/PHONES.md`](../../docs/mobile/PHONES.md).
+- `prover/pcs/src/ntt` (the commitments' encode on aarch64, `docs/mobile/PHONES.md`): the NEON product's reduction by
   PMULL2 and a `TBL` lookup (`kernels.rs`, `reduce_pair_tbl`, the default `NTT_RED=tbl` off macOS); the leading zero
   words of a lane-major message's rows (`Plan::pad`) left out of the NEON sweeps (`run_layers_skipping`, the sweeps'
   `zero` mask); sweeps that fuse only layers whose blocks are all live when some rows are wanted (`layers.rs`,
@@ -123,7 +123,7 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
 - `lean_pcs_prover::open_claim_parts` (2026-12-22): an opening from a commitment's oracle and its words lent back
   (the membership index's words in a file mapping).
 - `lean_pcs_prover::commit_leading_lent` and `CommittedOracle::commitment` (2026-12-23): a commitment of words lent
-  (π2's `W`, `Q` and setup in file mappings, `docs/night/mem2a.md`), its oracle opened by `open_claim_parts`; the
+  (π2's `W`, `Q` and setup in file mappings, `docs/prover.md`), its oracle opened by `open_claim_parts`; the
   same commitment (`commit_leading_at_rate` is it on owned words). `pcs::ntt::hold_one_coset` (re-exported by
   `lean_pcs_prover`): a process-wide switch to iOS's one coset at a time in `encode_interleaved_with` (off by
   default; the same codewords).

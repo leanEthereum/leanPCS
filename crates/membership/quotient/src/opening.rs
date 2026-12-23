@@ -1,10 +1,10 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The commitments the membership proof's claims are on, and their openings: leanPCS's claims (leanVM `10a632c8`,
-//! `crates/pcs_claim`'s `lean_pcs`, `docs/PCS_CLAIM.md`). A table is committed as the multilinear of its `2^n` words
+//! `crates/pcs_claim`'s `lean_pcs`, `docs/pcs.md`). A table is committed as the multilinear of its `2^n` words
 //! (WHIR at rate `1/2` in a SHAKE256-320 tree), with its out-of-domain answer, which binds the root to one table; a
 //! claim is a plain evaluation of that multilinear at a point, one point a claim, each opened by one leanPCS opening.
 //!
-//! The openings are not zero-knowledge: v5z's zero knowledge comes from what it commits (`docs/membership/V5Z.md`).
+//! The openings are not zero-knowledge: v5z's zero knowledge comes from what it commits (`docs/membership.md`).
 
 pub use pcs_claim::Oracle;
 pub use pcs_claim::lean_pcs::{Committed, MAX_VARIABLES, MIN_VARIABLES, Options, PcsClaim, Root};

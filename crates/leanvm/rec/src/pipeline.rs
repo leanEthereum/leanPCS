@@ -8,7 +8,7 @@
 //! commitment (its `F`), π1's recorded verifier, π2's circuit (adapted) and its witness plan, its spec, its setup
 //! commitment (`σ`, `κ`) and its IV. [`Pipeline::prove`] is one proof: π2 runs on its own thread from π1's stream on,
 //! its witness replayed while π1's openings run, then its proof waits for them (overlapping them was no faster, on x86
-//! and on phones: `docs/PERF_PROVER.md`, "Rejected"; `docs/night/ppipe.md`). [`Pipeline::opened`] lists a proof's six
+//! and on phones: `docs/prover.md`). [`Pipeline::opened`] lists a proof's six
 //! claims with their openings, [`Pipeline::contract_statement`] runs π2's contract on it (`examples/recursion_statement.rs`).
 
 use std::path::Path;
@@ -41,10 +41,8 @@ pub struct Options {
     /// sumcheck fold).
     pub log_width: u8,
     /// The fast provers (π1's `C1` codeword and π2's `Q` codeword kept for their openings, `Q`'s stack kept between
-    /// proofs) rather than the low-memory ones (`docs/night/rprov.md`).
+    /// proofs) rather than the low-memory ones (`docs/prover.md`).
     pub fast: bool,
-    /// Flock's lincheck stripe made from `z` after the zerocheck.
-    pub late_stripe: bool,
     /// With the low-memory provers, π2's big tables in files in the system's temporary directory
     /// (`prover::Setup::map_files`: file pages, which iOS does not count and Android can drop; for phones of 4 GB).
     pub files: bool,
@@ -304,7 +302,7 @@ impl Pipeline {
             let (proof, report) = tracing::info_span!("π1-rec4").in_scope(|| {
                 prove_streaming_with(
                     &self.trace,
-                    self.trace.keccak_flock_with(!self.options.late_stripe),
+                    self.trace.keccak_flock(),
                     &PROGRAM_IV,
                     self.config,
                     Some(&self.pi1_f),
