@@ -101,3 +101,26 @@ leanPCS's extractor reads at `W` and `T` (or of the index's committed words), at
 `chain`, for any bad sets of at most `2^27`, `2^27`, `2^193` challenges chosen from the words extracted at the roots
 absorbed before them, an accepted frame whose challenges fall in them, at most
 `(Q + 2^33)/2^127 + (Q + 2^33)²/2^256` (`PcsUse.Fs`, `PcsUse.Stable`).
+
+## Membership v5d: completeness (`Proofs/membership`, `Membership.Completeness`)
+
+`Membership.Completeness.completeness_of_needs : ConsistentHonest → wiringCheck = true → Needs →
+Security.Membership.Completeness`: the honest frame, made with uniform coins by the deployed prover of a statement it
+has a witness for, is rejected with probability at most `completenessBound`, given the evaluated `wiringCheck`
+(`lake exe eip-check-wiring`: the `b` correction's denominator `Index.bDenominator` is not the zero polynomial), the
+honest second message's consistency (`ConsistentHonest`) and two bounds the PCS layer proves on the traced experiment
+(`Needs`). Its parts:
+
+| Module | What it proves |
+|---|---|
+| `Completeness.Iface` | the honest prover's arrays as F1's messages (`padCells`, `msg₁`, `tData`, `msg₂`), the degenerate `α` (`alphaBad`: the labels and the roots of the `b` correction's denominator), the algebra's two halves `SatHonest`, `ConsistentHonest` |
+| `Completeness.Cells` | `sat_honest`: the padded cells of a witness (`Spec.Membership.cells` of the deployed circuit, padding rows of any words) satisfy the deployed instance, directly on the deployed circuit's cells (gates, padded copies, pins by Horner's rule on the packing rows) |
+| `Completeness.Tables` | the padded cells are the cells F1 reads off `msg₁` (`cells_msg₁`); `W`'s and `T`'s masked layouts read at their data positions are `msg₁` and `msg₂`, `T`'s masks weighing `1 + Y + Y³ = 0` (`readW_wWords`, `readT_tWords`) |
+| `Completeness.Claims` | the revealed values are the true ones (`revealedAt_eq`, `novelEval_eq`); where `claimsAt` returns claims at the true values and `T`'s message satisfies the identity at `s`, the three claims hold of `W`, the index's words and `T` (`holds_of_consistentAt`, WP-M1's `accepts_of_claims` the other way) |
+| `Completeness.Natural`, `Run`, `Frame`, `Accept` | the prover and the verifier through monad morphisms; the honest run at a function `g` for the permutation (`walk`); the honest frame's bytes parse back, its openings are accepted (`verifyBytes_honest`), its claims well-formed; **`honest_accepts`**: at any `g` and any coins, every proof the deployed prover makes gives a frame the frame check at `g` accepts, unless the frame's `α` is in `alphaBad` |
+| `Completeness.Bridge`, `Experiment`, `End` | a run against the lazily sampled permutation of a computation of coins and forward calls is its run at any function agreeing with the final edges (`bridge`); the experiment traced (`expT_eq`); a choice in scope rejected with a proof made and no degenerate `α` never happens (`zero`); `Needs`; `completeness_of_needs` |
+
+**What `Needs` asks of `PcsUse`**, on `expT`, for an adversary of at most `Q` calls: `made`, a choice in scope and no
+proof made (a degenerate `α`, `s` or `t`, or an opening's proof of work), at most
+`(Q + 1)/2^144 + 3 · LeanPcs.completenessBound (Q + 2^33)` (`PcsUse.Complete`, `PcsUse.Fs`); `alpha`, a choice in scope,
+a proof made and the frame check's `α` in `alphaBad`, at most `(Q + 1)/2^144` (`PcsUse.Fs`).
