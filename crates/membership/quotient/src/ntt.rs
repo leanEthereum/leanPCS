@@ -378,7 +378,7 @@ mod lanes {
     }
 
     /// [`reduce_u`] by a lookup, as leanPCS's encode on the phones (`pcs::ntt::kernels`, `reduce_pair_tbl`,
-    /// `docs/mobile/encode.md`): `q_i = H_i · 0x1B` by PMULL2 on the products as they are (no zip first), its high word
+    /// `docs/mobile/PHONES.md`): `q_i = H_i · 0x1B` by PMULL2 on the products as they are (no zip first), its high word
     /// `O_i < 8`, then `L_i ^ M_i ^ O_i · 0x1B`, the last one `TBL`.
     #[inline(always)]
     pub fn reduce_u_tbl(p: U) -> V {
@@ -1689,7 +1689,7 @@ impl Mul for Ex8 {
 }
 
 /// An [`Ex8`] product's limb reduced: on AArch64 by the shift fold, which takes no PMULL, where the six lane products
-/// already load the PMULL pipes (the lookup is 10% slower here on the Galaxy S25 and A56, `docs/mobile/recursion.md`).
+/// already load the PMULL pipes (the lookup is 10% slower here on the Galaxy S25 and A56, `docs/mobile/PHONES.md`).
 #[inline(always)]
 fn reduce_ext(p: U) -> V {
     #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]

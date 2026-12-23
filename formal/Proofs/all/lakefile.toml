@@ -101,6 +101,24 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 [[lean_lib]]
 name = "EipFormal"
 
+# Differential runners and evaluators (`Test/`), each against vectors the Rust writes.
+[[lean_lib]]
+name = "Test"
+globs = ["Test.+"]
+
+[[lean_exe]]
+name = "eip-vectors"
+root = "Test.EipVectors"
+
+[[lean_exe]]
+name = "evm-graph-diff"
+root = "Test.EvmGraph"
+
+# π2's verifier (both folds) against the Rust's real proofs (`crates/leanvm/rec/tests/lean_statement_keccak.rs`).
+[[lean_exe]]
+name = "pi2-differential"
+root = "Test.Pi2Differential"
+
 # π2's circuit compiler (`Spec.Pi2.Compile`) against the Rust's, on the vectors of
 # `crates/leanvm/rec/tests/{lean_circuit_keccak,lean_d8_circuit,lean_pad_counts}.rs`.
 [[lean_exe]]

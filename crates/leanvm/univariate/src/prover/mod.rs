@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The prover of SPEC.md (`PROVER.md`): on an execution trace of the Keccak VM (leanVM 9d50c92a3's own execution,
+//! The prover of docs/pi1.md (`docs/pi1.md`): on an execution trace of the Keccak VM (leanVM 9d50c92a3's own execution,
 //! dumped by `dump_keccak/`), the stream the verifier reads and one WHIR opening per commitment.
 //!
 //! - [`trace`]: the trace leanVM wrote;

@@ -1,7 +1,7 @@
 // Derived from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/flock/src/lib.rs.
 // Changed: its one circuit, the BLAKE2s block (`hash`, with the `gf2` adder gadgets), is left out, and `slice`
 // keeps that module's circuit-agnostic `SliceClaim`; the module `keccak` is new in this repository (the Keccak-f[1600]
-// block, docs/leanvm/univariate/FLOCK.md). Ported onto leanVM 10a632c8's `primitives` and `parallel` in place
+// block, docs/pi1.md). Ported onto leanVM 10a632c8's `primitives` and `parallel` in place
 // of 42422001's own copies: the parts of those and of 42422001's `pcs` that they lack are modules here, `field`
 // (GF(2^8) and φ₈), `lagrange` (the φ₈ barycentric weights), `ntt` (the GF(2^8) additive NTT) and `pack`, and the transcript
 // is the trait of `transcript` (formerly the crate `lv42_fiat_shamir`).

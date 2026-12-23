@@ -2,32 +2,20 @@
 
 # leanvm_univariate (π1)
 
-A univariate PIOP for the Keccak VM's statement (leanVM `9d50c92a3`): two proof commitments and one setup commitment
-(each a root and an out-of-domain answer, leanPCS's, `crates/pcs_claim`), the bus as a grand product in a committed
-heap, every identity checked at one point, Flock on the Keccak-f block, one PCS claim per commitment (a point of its
-whole stack).
+π1-rec4, the recursion's inner proof: a univariate PIOP for the Keccak VM's statement (leanVM `9d50c92a3`): two proof
+commitments and one setup commitment (each a root and an out-of-domain answer, leanPCS's, `crates/pcs_claim`), the bus
+as a grand product in a committed heap, every identity checked at one point, Flock on the Keccak-f block, one PCS claim
+per commitment (a point of its whole stack). Design: [`docs/pi1.md`](../../../docs/pi1.md).
 
-- `verifier`: the verifier (`reduce`), generic over the scalar; `contract`: it compiled to EVM code, a test contract
-  (calldata the public input and the stream; it returns `pcs_statement` of its three claims); `prover`: the prover, on
-  traces leanVM writes (`prover/dump_keccak`).
-- Variants: `KECCAK_MAIN`; `KECCAK_REC4` (π1-rec4, the inner proof of `crates/leanvm/rec`, `SPEC.md` §14.4, no
-  contract of its own); `KECCAK_REC3` (π1-rec3, the inner proof before it, kept because the Lean proves it).
-- Design: [`SPEC.md`](../../../docs/leanvm/univariate/SPEC.md) (the PIOP),
-  [`FLOCK.md`](../../../docs/leanvm/univariate/FLOCK.md) (Flock and the Keccak-f block),
-  [`PROVER.md`](../../../docs/leanvm/univariate/PROVER.md),
-  [`KECCAK.md`](../../../docs/leanvm/univariate/KECCAK.md) (the VM, workloads, capacity, vectors).
-
-The contract (about 86 KB) exceeds EIP-170 and is built only to test it against the Rust verifier; its gas:
-[`AGENTS.md`](../../../AGENTS.md), "Numbers".
+- `verifier`: the verifier (`reduce`, `KECCAK_REC4`), generic over the scalar; `contract`: it recorded (the graph π2's
+  circuit is compiled from, `crates/leanvm/rec`), its IV and its claims; `prover`: the prover, on traces leanVM writes
+  (`prover/dump_keccak`). π1 has no EVM contract of its own: π2's circuit runs its verifier.
+- `tests/vectors/` holds the committed real π1-rec4 proofs (the input and the claims): `keccak8_rec4.txt` (8
+  signatures, the benchmark), `keccak128_rec4.txt` (128, the reference) and `keccak_rec4.txt` (400); replayed by
+  `tests/evm_vectors.rs` against the Rust verifier, written by `tests/prove_real.rs` (`WRITE_VECTORS=<dir>`).
+  `tests/lean_keccak_vectors.rs` writes the vectors of `formal/UniKeccak`'s differential runner.
 
 ```sh
-cargo test --release -p leanvm_univariate                                                  # contract == Rust verifier, vectors, Flock
-cargo test --release -p leanvm_univariate --test keccak_vm -- --ignored --nocapture keccak_gas_report
+cargo test --release -p leanvm_univariate                                    # vectors, Flock, stacks
 LEANVM_TRACE=<trace> cargo test --release -p leanvm_univariate --test prove_real -- --ignored --nocapture --test-threads 1
 ```
-
-`tests/vectors/` holds real proofs (calldata, the claims, gas): `keccak.txt` (32 signatures, `KECCAK_MAIN`),
-`keccak128_rec4.txt` (128, `KECCAK_REC4`, the reference) and `keccak_rec4.txt` (400, `KECCAK_REC4`), and
-`keccak128_rec3.txt`, `keccak_rec3.txt` (the same with `KECCAK_REC3`, which the Lean proves), replayed by
-`tests/evm_vectors.rs` (π1-rec4's against the Rust verifier) and written by `tests/prove_real.rs` (`WRITE_VECTORS=<dir>`). `tests/lean_keccak_vectors.rs`
-writes the vectors of `formal/UniKeccak`'s differential runner.

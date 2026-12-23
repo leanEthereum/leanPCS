@@ -1,6 +1,6 @@
 // Part of this repository. The harness (`bench`, the allocator, tracing) is leanVM's
 // (https://github.com/leanEthereum/leanVM, commit c445e3d5), MIT OR Apache-2.0; see AGENTS.md.
-//! One v5z membership proof (`docs/membership/V5Z.md`) at the real size, timed stage by stage, with its sizes and
+//! One v5z membership proof (`docs/membership.md`) at the real size, timed stage by stage, with its sizes and
 //! the prover's peak memory.
 //!
 //! `cargo bench -p quotient --bench membership`; `TRACING=1` for the span tree. `bench.sh` reads its line
@@ -24,13 +24,6 @@ fn main() {
     bench_harness::init_tracing_from_env();
     println!("{:<34}: {threads}", "threads");
     quotient::v5z::prover::set_memory_defaults();
-    // Experiment knob (night `mmem2`): the allocator's arena from `PROVER_ARENA` MiB on (default off).
-    if let Some(mib) = std::env::var("PROVER_ARENA")
-        .ok()
-        .map(|v| v.parse::<usize>().expect("PROVER_ARENA: MiB"))
-    {
-        prover_alloc::set_arena(mib);
-    }
     let mut rng = StdRng::seed_from_u64(0x5EC);
     let time = |label: &str, start: Instant| {
         let secs = start.elapsed().as_secs_f64();

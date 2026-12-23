@@ -1,7 +1,7 @@
 // Part of this repository. Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
 // PCS-openings-aggregation, commit 651453c6 (`flock::quotient`). MIT OR Apache-2.0; see AGENTS.md.
 //! Zero-knowledge Merkle membership with Keccak-256: the membership protocol **v5z** ([`v5z`],
-//! `docs/membership/V5Z.md`), the statement reduced to three one-point PCS claims (the EIP's, `pcs_claim`: on the
+//! `docs/membership.md`), the statement reduced to three one-point PCS claims (the EIP's, `pcs_claim`: on the
 //! witness table `W`, the circuit's wiring and the quotient table `T`) by a few field elements and no sumcheck, the
 //! claims opened by leanVM's plain WHIR ([`opening`]) and the proof statistically zero knowledge by what is committed
 //! (`W` masked, `T` in its kernel layout, random padding rows).

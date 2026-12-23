@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The second commitment's quotients (SPEC.md §5.2, §6), each from its numerator's values on the first points of an
+//! The second commitment's quotients (docs/pi1.md), each from its numerator's values on the first points of an
 //! extension coset `D_M = ω_(2^M) + V_M`, which avoids its domain: there over the vanishing polynomial's, interpolated
 //! back to novel coefficients ([`ntt::interpolate_prefix`]). The points are the count rounded up, in blocks of cosets
 //! (`Σ 2^(e_j)` of them), so a quotient of degree below its count is their interpolant. A numerator that does not
@@ -28,7 +28,7 @@ use quotient::ntt::{self, ESplat, Ex8, K8, Kx8, MixedSum};
 
 /// The active rows of a height-`r` table of `rows` rows as aligned cosets `ω_a + V_b`, the factors `(b, a)` of
 /// `Z_act = Π (w_b + ω_a)`: bit `b < r` of `rows` owns `[2^r - 2^(b+1), 2^r - 2^b)`, `a = 2^(r-b) - 2`, and a full
-/// table is `V_r` (`crate::domain::active_positions`, SPEC.md §13, F1b).
+/// table is `V_r` (`crate::domain::active_positions`, docs/pi1.md).
 fn active_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
     if rows == 1 << r {
         return vec![(r, 0)];
@@ -56,7 +56,7 @@ fn padding_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
 }
 
 /// Table `t`'s vanishing polynomials' factors `(b, a)`, `Π (w_b + ω_a)`: of its active rows (`Z_act`) and of its
-/// padding rows (`Z_pad`), the rows' fixed cosets (SPEC.md §13, F1b).
+/// padding rows (`Z_pad`), the rows' fixed cosets (docs/pi1.md).
 pub fn vanishing_factors(trace: &Trace, t: usize) -> (Vec<(usize, u64)>, Vec<(usize, u64)>) {
     let (rows, r) = (trace.rows[t], trace.heights[t]);
     (active_factors(rows, r), padding_factors(rows, r))
@@ -816,7 +816,7 @@ const SCALAR_COLUMNS: usize = 128;
 
 /// Table `t`'s leaf quotient's numerator, for [`prefix_quotients`]: the quotient is `((R P + P') Z_pad + (R + 1) Z_act)
 /// / w_r`, `R` the heap's block (its novel coefficients `r_novel`, limb by limb), `P`, `P'` the row's pull and push
-/// products, `Z_act`, `Z_pad` the vanishing polynomials of the active and the padding rows' fixed cosets (SPEC.md §13,
+/// products, `Z_act`, `Z_pad` the vanishing polynomials of the active and the padding rows' fixed cosets (docs/pi1.md,
 /// F1b; the verifier checks it times `Z_act`).
 pub fn table_leaf_numerator<'a>(
     trace: &Trace,
@@ -1179,7 +1179,7 @@ impl ConstraintPart {
                     sum.add(g1, b + cond * w);
                     sum.add(g2, cond * (b + one));
                 }
-                // The counters are nonzero on every row (SPEC.md §13, F1): z Π c + 1, without Z_pad.
+                // The counters are nonzero on every row (docs/pi1.md): z Π c + 1, without Z_pad.
                 let product = counter_slots.iter().fold(v.at(slot(0), j), |acc, &s| acc * v.at(s, j));
                 sum.add(&g_counter, product + one);
                 let mut sum = sum.reduce();

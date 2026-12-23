@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The membership circuit on v5z's half domain (`docs/membership/V5Z.md` §1, `V5.md` §1): the
+//! The membership circuit on v5z's half domain (`docs/membership.md`): the
 //! [`crate::circuit::Circuit`] relabelled, its idle rows and random rows made **padding rows**.
 //!
 //! **Labels** ([`crate::half::label`]): cell `c` is position `c >> 1` of the column `ũ` or `ṽ`
@@ -9,7 +9,7 @@
 //! **Padding rows**: every row from the circuit's `used_rows` on (the circuit's idle rows and its 16 random rows):
 //! its four cells fixed points of the wiring ([`crate::half::padded_sigma`]), `X, C, Y` uniform and `V = Y + C + X C`
 //! (the gate holds), drawn per proof ([`super::prover::Randomness`]). They make the revealed values uniform
-//! (`V5Z.md` §4); the masked layouts do not need them.
+//! (`docs/membership.md`); the masked layouts do not need them.
 //!
 //! **Pins**: the eleven anchors' `V` cells ([`pinned_cell`]), `ũ`-positions at `point(2k + 1)`.
 
@@ -59,7 +59,7 @@ pub(crate) fn gamma1(np: usize) -> F64 {
     point(np) + F64::ONE
 }
 
-/// The pole condition on v5's wiring (`docs/membership/V5Z_POLES.md`): `B ≡ 0` (the errors' part of `Σ_{T'} h`)
+/// The pole condition on v5's wiring (`docs/membership.md`): `B ≡ 0` (the errors' part of `Σ_{T'} h`)
 /// forces every gate and pin error to zero, by the peeling lemma ([`crate::half::peel`]). [`super::index::Index::new`]
 /// asserts it, so no circuit that fails it is indexed.
 pub fn pole_condition_holds(sigma: &[u32]) -> bool {

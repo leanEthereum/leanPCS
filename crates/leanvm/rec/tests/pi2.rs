@@ -1,11 +1,11 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! π2's PIOP (`src/pi2`, `PI2.md`), end to end on synthetic circuits built with the interface, in rows of 16 (D16v's
+//! π2's PIOP (`src/pi2`, `docs/recursion.md`), end to end on synthetic circuits built with the interface, in rows of 16 (D16v's
 //! row types; the PIOP is generic in the rows' width, `tests/d8t_attacks.rs` runs it in rows of 8):
 //!
 //! - `small_*`: the honest proof's three claims hold and their openings verify (`pcs_claim::verify_claim`, what the
 //!   block proves); a witness that breaks one copy, one formula, one hole or one public element leaves a false claim;
 //!   a flipped byte of the stream gives claims the openings do not prove;
-//! - `the_copy_sum_from_the_layout`: no claim reads the copy argument's sum (`docs/night/rlcvp.md` §3): a dishonest
+//! - `the_copy_sum_from_the_layout`: no claim reads the copy argument's sum (`docs/recursion.md`): a dishonest
 //!   port leaves the identity's claim false whatever the prover does with `x h`'s coefficient `N`; the negative
 //!   control: the same cheat meets the relation of a layout reading `G` through `Z_V`; `G` or limb code 3 filled in an
 //!   honest `Q`: a false claim; `σ(t)` or `κ(t)` sent off: the setup's claim false;
@@ -234,7 +234,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         &f.witness,
         false,
     );
-    // The copy argument's sum is not the public side's (`docs/night/rlcvp.md` §3), so `x h'` does not fit `H`'s slot,
+    // The copy argument's sum is not the public side's (`docs/recursion.md`), so `x h'` does not fit `H`'s slot,
     // and the claim on `Q` is the false one.
     assert_eq!(
         claims_hold(&proved, &f.setup),
@@ -265,7 +265,7 @@ fn small_d16v() {
     honest_and_mutated(&built(&synth::small_d16v(11)), 24);
 }
 
-/// The sumcheck fold (`docs/night/s32diet.md`) on the small circuit: the honest proof's four claims hold and the
+/// The sumcheck fold (`docs/recursion.md`) on the small circuit: the honest proof's four claims hold and the
 /// openings prove them; a flipped stream byte, a broken push, a public element or the public input changed: a false
 /// claim.
 #[test]
@@ -503,7 +503,7 @@ fn identity_relations(proved: &Proved) -> (bool, bool) {
     (this == target, other == target)
 }
 
-/// No claim reads the copy argument's sum (`docs/night/rlcvp.md` §3): `H = x h'` in one slot of `N` words, the
+/// No claim reads the copy argument's sum (`docs/recursion.md`): `H = x h'` in one slot of `N` words, the
 /// claim reading `G` through `t² Z_V³ / c_h` (as the polynomial `x² Z_V³` after its product by `c_h`), force `H(0) =
 /// 0`, so `h' = H / x` has degree below `N - 1` and sums to zero on `V_m`: `Σ_V h = c(α)`.
 ///
@@ -627,7 +627,7 @@ fn the_copy_sum_from_the_layout() {
         "H's constant moved: a dishonest port"
     );
     // `σ(t)` off: the setup's claim, `σ(t)`, is false (and the claim on `Q`, whose point and value the verifier computes
-    // from it). `κ(t)` is the verifier's own (π2v8, `docs/night/rgas2.md`): nothing to send off.
+    // from it). `κ(t)` is the verifier's own (π2v8, `docs/recursion.md`): nothing to send off.
     for cheat in [
         Cheat::ShiftSigma(F192::new(0, 0, 9)),
         Cheat::ShiftSigma(F192::new(1, 0, 0)),

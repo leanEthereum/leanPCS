@@ -2,12 +2,12 @@
 // (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6, file
 // crates/membership/evm/src/quotient.rs, through the earlier membership contract (`quotient.rs` here, removed); new
 // here: v5z's reduction, transcript name and stream, the entry by calldata's length (no selector); with leanPCS (leanVM
-// `10a632c8`), 40-byte roots; since 2026-12-19 (`docs/night/eipfaithful.md`) the PIOP contract of a leanPCS proof
+// `10a632c8`), 40-byte roots; since 2026-12-19 (`docs/frame.md`) the PIOP contract of a leanPCS proof
 // frame (the EIP draft's model): its input the frame's resolved claim and transcript, the circuit's commitment in its
 // code (no storage, no owner, no `setIndexCommitment`), `pcs_statement` of its three claims returned. MIT OR
 // Apache-2.0; see AGENTS.md.
-//! The membership verifier (`quotient::v5z::verifier::reduce`, `docs/membership/V5Z.md`) as the PIOP contract of a
-//! leanPCS proof frame (the EIP draft, `docs/night/eipfaithful.md`), its ABI, and its deployment.
+//! The membership verifier (`quotient::v5z::verifier::reduce`, `docs/membership.md`) as the PIOP contract of a
+//! leanPCS proof frame (the EIP draft, `docs/frame.md`), its ABI, and its deployment.
 //!
 //! The recorder runs v5z's `reduce` and the graph is compiled. The contract ([`contract`]) returns the EIP draft's
 //! `pcs_statement` of the three leanPCS claims a proof leaves ([`pcs_claims`], in order: the witness claim on `W`, the

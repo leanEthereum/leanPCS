@@ -3,7 +3,7 @@
 //! Attack tests of the recursion end to end, on the real π1-rec4 proofs.
 //!
 //! - `the_graph_is_the_rust_verifier_on_any_stream`: π2's circuit is compiled from π1's *recorded* verifier, and the
-//!   existing tests tie the graph to the Rust verifier on accepted proofs only (`counts.rs`). Here the graph, evaluated
+//!   existing tests tie the graph to the Rust verifier on accepted proofs only (`graph.rs`). Here the graph, evaluated
 //!   (`eval::evaluate`), and the Rust verifier (`contract::rust_verifier_with`, its checks collected) are compared on
 //!   streams that are no proof: every value required zero, in order, and every claim, on the real stream with one
 //!   byte changed (every region of the stream), on random streams and on other public inputs. A data-dependent branch
@@ -85,7 +85,7 @@ fn both(
 #[test]
 fn the_graph_is_the_rust_verifier_on_any_stream() {
     vectors::deep(|| {
-        for name in ["keccak128_rec4", "keccak_rec4", "keccak128_rec3", "keccak"] {
+        for name in ["keccak8_rec4", "keccak128_rec4", "keccak_rec4"] {
             let v = vectors::committed(name);
             let variant = vectors::variant_of(&v.config);
             let recorded = record_verifier_with(&v.shape, variant, &vectors::setup_roots(&v));
@@ -535,15 +535,9 @@ fn trace_to_contract_with_every_opening() {
                 garbage: false,
                 roots,
             };
-            let (proof, _) = prove_streaming_with(
-                &trace,
-                trace.keccak_flock_with(true),
-                &PROGRAM_IV,
-                config,
-                Some(&pi1_f),
-                |_| {},
-            )
-            .expect("π1's proof");
+            let (proof, _) =
+                prove_streaming_with(&trace, trace.keccak_flock(), &PROGRAM_IV, config, Some(&pi1_f), |_| {})
+                    .expect("π1's proof");
             // π1: the Rust verifier's checks hold and each opening proves the claim the verifier leaves.
             verify(&shape, &PROGRAM_IV, &roots, &public, &proof, leanvm_rec::PI1)
                 .expect("π1's proof and openings verify");

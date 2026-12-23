@@ -1028,7 +1028,7 @@ mod neon {
     ///
     /// That is `NTT_RED=shift`. The default, `tbl`, reduces with two more PMULLs and a lookup instead
     /// ([`reduce_pair_tbl`]): twelve instructions a vector without EOR3 where `shift` takes seventeen, 29% less time on
-    /// the Galaxy S21's Cortex-A78 (`docs/mobile/encode.md`). [Changed here.]
+    /// the Galaxy S21's Cortex-A78 (`docs/mobile/PHONES.md`). [Changed here.]
     #[inline]
     #[target_feature(enable = "neon,aes")]
     pub(super) fn mul_xor(u: uint64x2_t, v: uint64x2_t, tw: uint64x2_t) -> uint64x2_t {

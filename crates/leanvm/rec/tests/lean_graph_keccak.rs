@@ -113,7 +113,7 @@ fn render(recorded: &Recorded) -> String {
     writeln!(w, "`leanvm_univariate::contract::record_verifier` at the Keccak VM's 128-signature shape (`leanvm_rec::REFERENCE`), with").unwrap();
     writeln!(
         w,
-        "`KECCAK_REC4` (`FsShape::Rec4`, a skip of 3) and `Claims::Point`: {} nodes ({ops} additions",
+        "`KECCAK_REC4` (a skip of 3) and `Claims::Point`: {} nodes ({ops} additions",
         graph.nodes.len()
     )
     .unwrap();
@@ -271,7 +271,7 @@ fn keccak_128_shape() {
 
 /// The checked-in Lean graph is the Keccak VM's π1-rec4 recorded verifier: `UPDATE_LEAN=1` rewrites it. Ignored
 /// while `formal/` states the previous PCS (32-byte roots): the leanPCS graph reads 40-byte roots
-/// (`docs/leanvm/rec/LEANPCS.md`, "Lean").
+/// (`docs/pcs.md`).
 #[test]
 #[ignore = "formal/ states the previous PCS until it is adapted to leanPCS"]
 fn keccak_graph_lean_is_current() {
