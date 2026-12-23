@@ -382,6 +382,147 @@ theorem alwaysR_proveOf (hW : wiringCheck = true) {choice : Security.Membership.
     (fun e T h ↦ h.cast) fun _ T₉ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₉ T') h
   exact alwaysR_pure _ fun e he ↦ by cases he
 
+/-! ## The frame check's `α` -/
+
+theorem always_recorded_of {α : Type} {c : Rpm.Comp α} {P : α → Prop} (h : Always c P) :
+    Always (recorded c) fun p ↦ P p.1 := by
+  rw [← PcsUse.fst_recorded c] at h
+  exact always_of_map h
+
+theorem always_recorded_checkTWith (index : LeanPcs.Commitment) (att : Security.Frame.Attempt) :
+    Always (recorded (checkTWith Rpm.queryPermutation index att)) fun p ↦
+      ∀ ch, p.1.1 = some ch → ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ chalOf d = ch.1 := by
+  unfold checkTWith
+  split
+  · refine PcsUse.always_recorded_bind (Membership.Soundness.always_recorded_chalsWith _ _) fun p hp ↦ ?_
+    obtain ⟨o, L⟩ := p
+    rcases o with _ | chals
+    · intro ch h
+      cases h
+    · obtain ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, -, d0, dα, ds, dt, dr, -, hα, -, -, -, hch⟩ :=
+        hp chals rfl
+      dsimp only
+      refine (always_recorded_of (P := fun r ↦ r.1 = some chals) ?_).mono fun p' hp' ch hch' ↦ ?_
+      · split
+        · rfl
+        · refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+          split
+          · exact PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ rfl
+          · rfl
+      · rw [hp'] at hch'
+        cases hch'
+        exact ⟨_, dα, hα.mono fun e he ↦ PcsUse.mem_commitQueries_append_left he, by rw [hch]⟩
+  · intro ch h
+    cases h
+
+/-- **The frame check's degenerate `α` is a hit.** -/
+theorem alwaysR_frameS (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) (proof : Proof) :
+    AlwaysR (frameS index choice proof) fun r T ↦ (mergeE r).fail = none ∧
+      ∀ ch, (mergeE r).chals = some ch → ch.1 ∈ alphaBad → HitA T := by
+  unfold frameS
+  refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((Membership.Soundness.always_true _).mono fun _ _ ↦ trivial)
+    fun att T _ ↦ ?_
+  refine alwaysR_lift_bind (R := fun r T' ↦ ∀ ch, r.1 = some ch → ∃ x d, KRun T' x d ∧ chalOf d = ch.1) _
+    (always_recorded_checkTWith _ _) fun r T' hr ↦ alwaysR_pure _ ⟨rfl, fun ch hch hb ↦ ?_⟩
+  obtain ⟨x, d, hd, he⟩ := hr ch hch
+  exact ⟨x, d, hd.mono fun e he' ↦ by simp [he'], he ▸ Finset.mem_union_left _ hb⟩
+
+/-! ## The guarded experiment -/
+
+/-- **The chain's degenerate events**: a choice in scope, and a stop at `T`'s data or at the verifier's refusal, or
+the frame check's `α` degenerate. -/
+def ChainEv (o : IOut) : Prop :=
+  o.choice.Valid ∧ (o.fail = some .tData ∨ o.fail = some .verify ∨
+    (o.fail = none ∧ ∃ ch, o.chals = some ch ∧ ch.1 ∈ alphaBad))
+
+theorem alwaysR_of_always {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P : Except ε α → Prop} (h : Always x.run P) :
+    AlwaysR x fun r _ ↦ P r := by
+  unfold AlwaysR
+  rw [← PcsUse.fst_recorded x.run] at h
+  exact always_of_map h
+
+theorem alwaysR_and {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → PermutationTranscript → Prop}
+    (h1 : AlwaysR x P) (h2 : AlwaysR x Q) : AlwaysR x fun r T ↦ P r T ∧ Q r T :=
+  always_and h1 h2
+
+/-- **The guarded experiment's degenerate events are hits of its record.** -/
+theorem always_hit (hW : wiringCheck = true) (adversary : Security.Membership.CompletenessAdversary) :
+    Always (recorded (mergeE <$> (expG adversary).run)) fun p ↦ ChainEv p.1 → Hit (LeanPcs.commitQueries p.2) := by
+  rw [PcsUse.recorded_map]
+  refine PcsUse.always_map ?_
+  show AlwaysR (expG adversary) fun r T ↦ ChainEv (mergeE r) → Hit T
+  unfold expG
+  have h0 : AlwaysE (stage0 adversary) fun z ↦ z.fail = some .setup := by
+    unfold stage0
+    refine alwaysE_bind (alwaysE_lift _ _) fun i ↦ ?_
+    rcases i with _ | index
+    · exact alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_throw rfl
+    · exact alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_pure _ _
+  refine alwaysR_bind (alwaysR_of_alwaysE h0) (fun e T h hc ↦ ?_) fun b T _ ↦ ?_
+  · rcases hc.2 with h' | h' | h' <;> simp [mergeE, h e rfl] at h'
+  split
+  · rename_i hwf
+    by_cases hv : b.2.Valid
+    · refine alwaysR_bind (alwaysR_and (alwaysR_proveOf hW hv)
+        (alwaysR_of_alwaysE (alwaysE_proveAll (failOut b.2) Security.Membership.uniformDraw _ _ _)))
+        (fun e T' h hc ↦ ?_) fun proof T' _ ↦ ?_
+      · obtain ⟨hs, hf⟩ := h
+        obtain ⟨f, rfl⟩ := hf _ rfl
+        rcases hc.2 with h' | h' | h'
+        · exact (hs _ rfl (Or.inl h')).mono (sub_right _ _)
+        · exact (hs _ rfl (Or.inr h')).mono (sub_right _ _)
+        · exact absurd h'.1 (by simp [mergeE, failOut])
+      · refine (alwaysR_frameS b.1 b.2 proof).mono fun r T'' h hc ↦ ?_
+        obtain ⟨hn, ha⟩ := h
+        rcases hc.2 with h' | h' | h'
+        · rw [hn] at h'; cases h'
+        · rw [hn] at h'; cases h'
+        · obtain ⟨-, ch, hch, hb⟩ := h'
+          exact Or.inl ((ha ch hch hb).mono fun e he ↦ by simp [he])
+    · refine (alwaysR_of_always (always_choice b.1 b.2)).mono fun r T' h hc ↦ ?_
+      exact absurd (h ▸ hc.1) hv
+  · exact alwaysR_throw _ fun hc ↦ by
+      rcases hc.2 with h' | h' | h' <;> simp [mergeE, failOut] at h'
+
+set_option exponentiation.threshold 1024 in
+/-- The chain's arithmetic. -/
+theorem chain_arith (q : ℚ) (hq : 0 ≤ q) :
+    q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 154 + (2 * q + 1) * 2 ^ 64) / 2 ^ 320 + q ^ 2 / 2 ^ 508) ≤
+      q / 2 ^ 160 + q ^ 2 / 2 ^ 250 := by
+  have e : q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 154 + (2 * q + 1) * 2 ^ 64) / 2 ^ 320 +
+      q ^ 2 / 2 ^ 508) = q * (1 / 2 ^ 166 + 1 / 2 ^ 256) + q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 2 / 2 ^ 256) := by
+    ring
+  rw [e]
+  have h1 : q * (1 / 2 ^ 166 + 1 / 2 ^ 256) ≤ q / 2 ^ 160 := by
+    rw [div_eq_mul_one_div q (2 ^ 160)]
+    exact mul_le_mul_of_nonneg_left (by norm_num) hq
+  have h2 : q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 2 / 2 ^ 256) ≤ q ^ 2 / 2 ^ 250 := by
+    rw [div_eq_mul_one_div (q ^ 2) (2 ^ 250)]
+    exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
+  linarith
+
+set_option exponentiation.threshold 1024 in
+open Classical in
+/-- **The chain's degenerate events**, in the guarded experiment: at most `(Q + 2^62) / 2^160 + (Q + 2^62)² / 2^250`
+(`PcsUse.fresh_le` on `cBad`, `PcsUse.capBad_le`, the experiment's `Q + 2^62` calls). -/
+theorem Pr_chain_le (hW : wiringCheck = true) (adversary : Security.Membership.CompletenessAdversary) {Q : ℕ}
+    (hQ : ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) :
+    Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) ChainEv ≤
+      ((Q : ℚ) + 2 ^ 62) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 62) ^ 2 / 2 ^ 250 := by
+  rw [PcsUse.Pr_run_recorded]
+  refine (PcsUse.Pr_run_le_of_always (always_hit hW adversary)
+    (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ PcsUse.FreshBad cBad (LeanPcs.commitQueries p.2))
+    fun p hp hm ↦ hit_bad (hp hm)).trans ?_
+  have hc : (mergeE <$> (expG adversary).run).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 62) :=
+    Membership.Soundness.cost_map _ (expG_cost hQ)
+  refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
+    (PcsUse.fresh_le _ hc cBad (b := 2 ^ 154 + (2 * (Q + 2 ^ 62) + 1) * 2 ^ 64) fun L m hL ↦ ?_)).trans ?_)
+  · refine (card_cBad_le L m).trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _)
+    exact Nat.add_le_add_right (Nat.mul_le_mul_left 2 hL.le) 1
+  · refine le_of_eq_of_le ?_ (chain_arith ((Q : ℚ) + 2 ^ 62) (by positivity))
+    push_cast
+    ring
+
 end Membership.Completeness
 
 end
