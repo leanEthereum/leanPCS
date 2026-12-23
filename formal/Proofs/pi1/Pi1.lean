@@ -4,6 +4,7 @@ public import PcsUse
 public import KeccakVmProofs
 public import Security.Pi1
 public import Pi1.Graph.Main
+public import Pi1.Flock.Bridge
 
 /-!
 # Pi1
