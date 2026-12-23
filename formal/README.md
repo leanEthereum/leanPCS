@@ -103,11 +103,18 @@ absorbed before them: an accepted frame whose challenges fall in them; `ChainBad
 
 ## Membership v5d: completeness (`Proofs/membership`, `Membership.Completeness`)
 
-`Membership.Completeness.completeness : wiringCheck = true → Needs → Security.Membership.Completeness`: the honest
-frame, made with uniform coins by the deployed prover of a statement it has a witness for, is rejected with probability
-at most `completenessBound`, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`, about 3.5 min: the `b`
-correction's denominator `Index.bDenominator` is not the zero polynomial; it is not) and two bounds the PCS layer proves
-on the traced experiment (`Needs`). Its parts:
+`Membership.Completeness.completeness_holds : wiringCheck = true → Security.Membership.Completeness`: the honest frame,
+made with uniform coins by the deployed prover of a statement it has a witness for, is rejected, or none is made, with
+probability at most `completenessBound Q = (Q + 2^62)/2^160 + (Q + 2^62)²/2^250 + 3 · LeanPcs.completenessBound (Q + 2^62)`
+(about `2^-98` at `Q = 0`), given the evaluated `wiringCheck` (`lake exe eip-check-wiring`, about 3.5 min: the `b`
+correction's denominator `Index.bDenominator` is not the zero polynomial; it is not). Every call of the game is
+charged: the adversary's `Q` and `2^62` more, the setup's and the three commitments' `2^40` each, the three openings'
+`2^60` each (`PcsUse.prove_cost`, grinding included), the chain's and the frame check's (`Games.expG_cost`). The terms:
+the chain's degenerate challenges, each a fresh Keccak-256 answer (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at most
+`2^24 + 6`; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; `t = 1 + s`), `2^-166` a call, with the
+transcript's state reuses, Keccak-256 collisions, capacity collisions and changed answers (`PcsUse.fresh_le`,
+`PcsUse.capBad_le`); leanPCS's completeness for each of the three openings, the calls before its commitment and between
+it and its point (`PcsUse.honestOpening_accepted`). Its parts:
 
 | Module | What it proves |
 |---|---|
@@ -117,12 +124,15 @@ on the traced experiment (`Needs`). Its parts:
 | `Completeness.Tables` | the padded cells are the cells F1 reads off `msg₁` (`cells_msg₁`); `W`'s and `T`'s masked layouts read at their data positions are `msg₁` and `msg₂`, `T`'s masks weighing `1 + Y + Y³ = 0` (`readW_wWords`, `readT_tWords`) |
 | `Completeness.Claims` | the revealed values are the true ones (`revealedAt_eq`, `novelEval_eq`); where `claimsAt` returns claims at the true values and `T`'s message satisfies the identity at `s`, the three claims hold of `W`, the index's words and `T` (`holds_of_consistentAt`, WP-M1's `accepts_of_claims` the other way) |
 | `Completeness.Natural`, `Run`, `Frame`, `Accept` | the prover and the verifier through monad morphisms; the honest run at a function `g` for the permutation (`walk`); the honest frame's bytes parse back, its openings are accepted (`verifyBytes_honest`), its claims well-formed; **`honest_accepts`**: at any `g` and any coins, every proof the deployed prover makes gives a frame the frame check at `g` accepts, unless the frame's `α` is in `alphaBad` |
-| `Completeness.Bridge`, `Experiment`, `End` | a run against the lazily sampled permutation of a computation of coins and forward calls is its run at any function agreeing with the final edges (`bridge`); the experiment traced (`expT_eq`); a choice in scope rejected with a proof made and no degenerate `α` never happens (`zero`); `Needs`; `completeness_of_needs` |
+| `Completeness.Bridge`, `Experiment`, `End` | a run against the lazily sampled permutation of a computation of coins and forward calls is its run at any function agreeing with the final edges (`bridge`); the experiment traced (`expT_eq`); a choice in scope rejected with a proof made and no degenerate `α` never happens (`zero`); `completeness_of_needs`, `completeness_holds` |
+| `Completeness.Staged` | the deployed prover in `ExceptT`, each stop named (`Fail`: a commitment, `T`'s data, the verifier's refusal, each opening), equal to the prover with its stops forgotten (`proveCellsWith_eq`); the experiment with its stop named (`expI`, `expT_eq_expI`) |
+| `Completeness.Opening`, `Costs`, `Games` | a staged game with one honest opening refuses it at most as often as `PcsUse.honestOpeningGame` (`openingGame_le`); the honest run's calls; the experiment guarded by the statement's form (`expG`, `Pr_expI_le`, `expG_cost`), written three ways as a game with one opening (`expG_eqW`, `expG_eqI`, `expG_eqT`): each opening refused at most `LeanPcs.completenessBound (Q + 2^62)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`) |
+| `Completeness.BadS`, `Chain`, `Hits` | on the honest stream the reduction refuses only a degenerate `α`, `s` or `t` (`claimsAt_none`, `card_sBad_le`); the bad answers `cBad` (`card_cBad_le`), a degenerate challenge of the honest chain in the transcript a fresh bad answer or a capacity collision (`hit_bad`); the honest run's degenerate stops and the frame check's degenerate `α` are such hits of the record (`always_hit`), at most `(Q + 2^62)/2^160 + (Q + 2^62)²/2^250` (`Pr_chain_le`) |
+| `Completeness.Bound` | the stops that never happen (`always_noStop`: a commitment of a valid shape, a statement in scope well-formed); `Needs` and `needs_holds`, the PCS layer's bound `needsBound` |
 
-**What `Needs` asks of `PcsUse`**, on `expT`, for an adversary of at most `Q` calls: `made`, a choice in scope and no
-proof made (a degenerate `α`, `s` or `t`, or an opening's proof of work), at most
-`(Q + 1)/2^144 + 3 · LeanPcs.completenessBound (Q + 2^33)` (`PcsUse.Complete`, `PcsUse.Fs`); `alpha`, a choice in scope,
-a proof made and the frame check's `α` in `alphaBad`, at most `(Q + 1)/2^144` (`PcsUse.Fs`).
+**`Needs`**, on `expT`, for an adversary of at most `Q < 2^200` calls: a choice in scope with no proof made (a
+degenerate `α`, `s` or `t`, or an opening refused) or with the frame check's `α` in `alphaBad`, at most `needsBound Q`,
+the whole bound (`zero`: a choice in scope rejected otherwise never happens); `needs_holds` proves it.
 
 ## Membership v5d: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
