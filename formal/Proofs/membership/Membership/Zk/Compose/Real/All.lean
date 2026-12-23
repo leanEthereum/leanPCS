@@ -3,6 +3,7 @@ module
 public import Membership.Zk.Compose.Real.Unif
 public import Membership.Zk.Compose.Real.BadHit
 public import Membership.Zk.Compose.Real.Hides
+public import Membership.Zk.Compose.Real.Bad
 
 /-!
 # Membership v5d's zero knowledge: the first step
