@@ -3,6 +3,8 @@ module
 
 public import Membership.Completeness.Games
 public import Membership.Completeness.Chain
+public import Membership.Completeness.Quotient
+public import Membership.Completeness.Cells
 
 /-!
 # The honest run's degenerate stops in the transcript
@@ -20,6 +22,9 @@ set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
 
 namespace Membership.Completeness
+
+attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
+  Spec.Membership.membershipBuilder
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
 open PcsUse (Always)
@@ -93,6 +98,11 @@ theorem alwaysR_true (x : ExceptT ε Rpm.Comp α) : AlwaysR x fun _ _ ↦ True :
 
 end AlwaysR
 
+theorem always_of_map {α β : Type} {f : α → β} {P : β → Prop} :
+    ∀ {c : Rpm.Comp α}, Always (f <$> c) P → Always c fun a ↦ P (f a)
+  | .pure _, h => h
+  | .query _ k, h => fun r ↦ always_of_map (c := k r) (h r)
+
 /-- A transcript's part is in the transcript. -/
 theorem sub_left (T T' : PermutationTranscript) : ∀ e ∈ T, e ∈ T ++ T' := fun _ h ↦ List.mem_append_left _ h
 
@@ -141,6 +151,236 @@ theorem alwaysR_stageA {ε : Type} (err : Fail → ε) (index : Index) (st : Sta
       fun tm T'' _ ↦ alwaysR_pure _ ?_
     refine ⟨d0, dα, h0.mono fun e he ↦ by simp [he], hα.mono fun e he ↦ by simp [he], fun _ h ↦ (by cases h),
       fun a ha ↦ (by cases ha; rfl)⟩
+
+/-! ## The verifier's reduction -/
+
+section Reduce
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
+
+/-- **The reduction past its checks is the five calls, then `claimsAt`.** -/
+theorem reduceWith_body (index : LeanPcs.Commitment) (st : Statement) (w0 w1 wOod t0 t1 tOod x c sum nU nV : E)
+    (h3 : (!supported logRows || w0.c2 != 0 || t0.c2 != 0) = false) :
+    reduceWith π index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV] logRows =
+      (fun o ↦ o.bind fun ch ↦ (claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV).map
+        fun claims ↦ (⟨((w0, w1), (t0, t1)), (wOod, tOod), claims, (x, c, sum)⟩ : Reduced)) <$>
+        Membership.Soundness.chalsBody π (label index st) [w0, w1, wOod] [t0, t1, tOod] [x, c, sum, nU, nV] := by
+  unfold reduceWith
+  simp only [h3, Bool.false_eq_true, ↓reduceIte, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb,
+    List.foldl_cons, List.foldl_nil, List.nil_append, List.cons_append, Membership.Soundness.chalsBody, bind_assoc,
+    pure_bind, List.flatMap_nil, List.append_nil, Membership.Soundness.pend, Membership.Soundness.chalOfDigest,
+    map_bind, map_pure, Option.bind_some]
+
+end Reduce
+
+/-- **The five calls computed in a game return challenges, runs of its transcript.** -/
+theorem always_recorded_chalsBody' (lab : Bytes) (ws ts xs : List E) :
+    Always (recorded (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs)) fun p ↦
+      ∃ ch, p.1 = some ch ∧ Membership.Soundness.BodyRuns (LeanPcs.commitQueries p.2) lab ws ts xs ch := by
+  have h1 := Membership.Soundness.always_recorded_chalsBody lab ws ts xs
+  have h2 : Always (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs) fun o ↦ o.isSome := by
+    unfold Membership.Soundness.chalsBody
+    refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+    refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+    refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+    refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+    exact PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ rfl
+  have h2' : Always (recorded (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs))
+      fun p ↦ p.1.isSome := by
+    rw [← PcsUse.fst_recorded (Membership.Soundness.chalsBody Rpm.queryPermutation lab ws ts xs)] at h2
+    exact always_of_map h2
+  refine (always_and h1 h2').mono fun p ⟨hb, hs⟩ ↦ ?_
+  obtain ⟨ch, hch⟩ := Option.isSome_iff_exists.mp hs
+  exact ⟨ch, hch, hb ch hch⟩
+
+theorem rootHalves_c2 {r : Bytes} (h : r.length = 40) : (rootHalves r).1.c2 = 0 := by
+  have := Membership.Contract.halvesRoot_rootHalves h
+  unfold halvesRoot at this
+  split at this
+  · assumption
+  · cases this
+
+/-- **The verifier refusing an honest-shaped stream refuses its challenges**, runs of the transcript. -/
+theorem always_recorded_verifyWith (index : LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true)
+    {wR tR : Bytes} (hw : wR.length = 40) (ht : tR.length = 40) (wOod tOod x c sum nU nV : E) :
+    Always (recorded (verifyWith Rpm.queryPermutation index st
+        [(rootHalves wR).1, (rootHalves wR).2, wOod, (rootHalves tR).1, (rootHalves tR).2, tOod, x, c, sum, nU, nV]
+        logRows)) fun p ↦ p.1 = none → ∃ ch,
+      Membership.Soundness.BodyRuns (LeanPcs.commitQueries p.2) (label index st)
+        [(rootHalves wR).1, (rootHalves wR).2, wOod] [(rootHalves tR).1, (rootHalves tR).2, tOod] [x, c, sum, nU, nV]
+        ch ∧ claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV = none := by
+  have h3 : (!supported logRows || (rootHalves wR).1.c2 != 0 || (rootHalves tR).1.c2 != 0) = false := by
+    simp [rootHalves_c2 hw, rootHalves_c2 ht, supported, Spec.Membership.minLogRows, Spec.Membership.maxLogRows, logRows]
+  unfold verifyWith
+  simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  rw [reduceWith_body _ _ _ _ _ _ _ _ _ _ _ _ _ _ h3, bind_map_left]
+  refine PcsUse.always_recorded_bind (always_recorded_chalsBody' _ _ _ _) fun p hp ↦ ?_
+  obtain ⟨ch, hch, hb⟩ := hp
+  rw [hch]
+  simp only [Option.bind_some]
+  rcases hcl : claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV with _ | cl
+  · intro _
+    refine ⟨ch, ?_, hcl⟩
+    simpa [PcsUse.recorded_pure] using hb
+  · simp only [Option.map_some, Membership.Contract.halvesRoot_rootHalves hw,
+      Membership.Contract.halvesRoot_rootHalves ht]
+    intro h
+    cases h
+
+/-! ## `s` and the verifier -/
+
+theorem revealedAt_five (index : Index) (uC vC : Array K) (s : E) :
+    ∃ x c sum nU nV, revealedAt index uC vC s = [x, c, sum, nU, nV] :=
+  ⟨_, _, _, _, _, rfl⟩
+
+/-- **What `stageS` leaves**: `s`'s run, after the chain's state; at a stop, the verifier's challenges, runs of the
+transcript, refused on the stream. -/
+theorem alwaysR_stageS {ε : Type} (err : Fail → ε) (index : Index) (hl : index.circuit.logRows = logRows)
+    {st : Statement} (hwf : st.wellFormed = true) (cells : Array K) (padding : List K) (icom wcom : LeanPcs.Commitment)
+    (dα : Digest320) (tcom : LeanPcs.Commitment) :
+    AlwaysR (stageS Rpm.queryPermutation err index st cells padding icom wcom ⟨stateOf dα, []⟩ tcom) fun r T ↦
+      ∃ ds, KRun T (stateOf dα ++ pend (sentOf tcom)) ds ∧ ∀ e, r = .error e →
+        ∃ x c sum nU nV, revAt index cells padding (chalOf ds) = [x, c, sum, nU, nV] ∧ ∃ ch,
+          Membership.Soundness.BodyRuns T (label icom st) (sentOf wcom) (sentOf tcom) [x, c, sum, nU, nV] ch ∧
+          claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV = none := by
+  unfold stageS
+  refine alwaysR_lift_bind (R := fun q T ↦ ∃ ds, KRun T (stateOf dα ++ pend (sentOf tcom)) ds ∧
+    q = (chalOf ds, ⟨stateOf ds, []⟩)) _ (always_recorded_sampleWith _ _) fun q T hq ↦ ?_
+  obtain ⟨ds, hs, rfl⟩ := hq
+  obtain ⟨x, c, sum, nU, nV, hrev⟩ := revealedAt_five index (coeffsOf index cells padding).1
+    (coeffsOf index cells padding).2 (chalOf ds)
+  have hrev' : revAt index cells padding (chalOf ds) = [x, c, sum, nU, nV] := hrev
+  dsimp only
+  rw [hrev', hl]
+  refine alwaysR_lift_bind (R := fun o T' ↦ o = none → ∃ ch, Membership.Soundness.BodyRuns T' (label icom st)
+    (sentOf wcom) (sentOf tcom) [x, c, sum, nU, nV] ch ∧
+    claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV = none) _ ?_ fun o T' ho ↦ ?_
+  · have := always_recorded_verifyWith icom hwf (LeanPcs.digestBytes_length wcom.root)
+      (LeanPcs.digestBytes_length tcom.root) wcom.oodValue tcom.oodValue x c sum nU nV
+    simpa [sentOf] using this
+  · rcases o with _ | r
+    · refine alwaysR_throw _ ⟨ds, hs.mono fun e he ↦ by simp [he], fun e _ ↦ ⟨x, c, sum, nU, nV, hrev', ?_⟩⟩
+      obtain ⟨ch, hb, hcl⟩ := ho rfl
+      exact ⟨ch, hb.mono fun e he ↦ by simp [he], hcl⟩
+    · exact alwaysR_pure _ ⟨ds, hs.mono fun e he ↦ by simp [he], fun e h ↦ (by cases h)⟩
+
+/-! ## The honest prover's degenerate stops -/
+
+/-- A hit of the honest chain. -/
+def Hit (T : PermutationTranscript) : Prop := HitA T ∨ HitV T
+
+theorem Hit.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') : Hit T → Hit T'
+  | .inl hA => .inl (hA.mono h)
+  | .inr hV => .inr (hV.mono h)
+
+theorem alwaysR_of_alwaysE {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P : ε → Prop} (h : AlwaysE x P) :
+    AlwaysR x fun r _ ↦ ∀ e, r = .error e → P e := by
+  unfold AlwaysR
+  unfold AlwaysE at h
+  rw [← PcsUse.fst_recorded x.run] at h
+  exact always_of_map h
+
+/-- `T`'s data at the deployed index is `tData`'s. -/
+theorem tdAt_eq (st : Statement) (cs : Array K) (padding : List K) (α : E) :
+    tdAt deployedIndex st cs padding α = tData st (cols cs padding.toArray).1 (cols cs padding.toArray).2 α := by
+  simp only [tdAt, tData, coeffsOf, colsOf, cols, vars_sub_one, sigmaTop]
+
+/-- The revealed values at the deployed index. -/
+theorem revAt_eq (cs : Array K) (padding : List K) (s : E) :
+    revAt deployedIndex cs padding s =
+      [(Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).u).eval s,
+        (Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).v).eval (s + 1),
+        (Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).u).eval (s + 1) +
+          (Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).v).eval s,
+        sigmaUE.eval s, sigmaVE.eval s] := by
+  simp only [revAt, coeffsOf, colsOf, cols, vars_sub_one]
+  rw [revealedAt_eq]
+  rfl
+
+/-- **A choice in scope makes `T`'s data at every `α` off `alphaBad`.** -/
+theorem tdAt_some (hW : wiringCheck = true) {choice : Security.Membership.CompletenessChoice} (hv : choice.Valid)
+    (padding : List K) {α : E} (hα : α ∉ alphaBad) :
+    tdAt deployedIndex choice.statement (cells deployedIndex.circuit choice.witness) padding α ≠ none := by
+  rw [tdAt_eq, deployedIndex_circuit]
+  obtain ⟨data, hd, -⟩ := consistentHonest hW choice.statement _ _ (cols_fst_size _ _) (cols_snd_size _ _)
+    (sat_msg₁ sat_honest hv.1 padding.toArray) α hα
+  rw [hd]
+  simp
+
+/-- What a stop of the honest prover leaves, for `alwaysR_proveOf`. -/
+def StopHit {α : Type} (r : Except IOut α) (T : PermutationTranscript) : Prop :=
+  ∀ e, r = .error e → e.fail = some .tData ∨ e.fail = some .verify → Hit T
+
+theorem StopHit.up {α : Type} {r : Except IOut α} {T T' : PermutationTranscript} (h : ∀ x ∈ T', x ∈ T)
+    (hs : StopHit r T') : StopHit r T :=
+  fun e he hf ↦ (hs e he hf).mono h
+
+theorem StopHit.cast {α β : Type} {e : IOut} {T : PermutationTranscript} (h : StopHit (.error e : Except IOut α) T) :
+    StopHit (.error e : Except IOut β) T :=
+  fun e' he' hf ↦ by cases he'; exact h e rfl hf
+
+/-- **The honest prover's degenerate stops are hits of the transcript**: for a choice in scope, a stop at `T`'s data
+or at the verifier's refusal leaves a hit of its record. -/
+theorem alwaysR_proveOf (hW : wiringCheck = true) {choice : Security.Membership.CompletenessChoice}
+    (hv : choice.Valid) : AlwaysR (proveOf choice) StopHit := by
+  have hwf := wellFormed_of_valid hv
+  -- a stop that is neither, any record
+  have other : ∀ {α : Type} (x : ExceptT IOut Rpm.Comp α) (f : Fail), f ≠ .tData → f ≠ .verify →
+      AlwaysE x (fun e ↦ e = failOut choice f) → AlwaysR x StopHit :=
+    fun x f h1 h2 hx ↦ (alwaysR_of_alwaysE hx).mono fun r T h e he hf ↦ by
+      rw [h e he] at hf
+      rcases hf with hf | hf
+      · exact (h1 (Option.some.inj hf)).elim
+      · exact (h2 (Option.some.inj hf)).elim
+  unfold proveOf proveAll
+  refine alwaysR_bind (other _ .commit (by decide) (by decide) (alwaysE_commitS _ _ _ _))
+    (fun e T h ↦ h.cast) fun ic T _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T T') h
+  refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((Membership.Soundness.always_true _).mono fun _ _ ↦ trivial)
+    fun d T₁ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₁ T') h
+  refine alwaysR_bind (other _ .commit (by decide) (by decide) (alwaysE_commitS _ _ _ _))
+    (fun e T h ↦ h.cast) fun wc T₂ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₂ T') h
+  refine alwaysR_bind (alwaysR_stageA _ _ _ _ _ _ _) (fun e T₃ h ↦ ?_) fun a T₃ ha ↦ ?_
+  · -- the stop at `T`'s data: a degenerate `α`
+    intro e' _ _
+    obtain ⟨d0, dα, -, hα, hnone, -⟩ := h
+    have hbad : chalOf dα ∈ alphaBad := by
+      by_contra hn
+      exact tdAt_some hW hv d.1 hn (hnone e rfl)
+    exact Or.inl ⟨_, dα, hα, Finset.mem_union_left _ hbad⟩
+  obtain ⟨d0, dα, h0, hα, -, hach⟩ := ha
+  obtain ⟨chain, data, tm⟩ := a
+  have hc : chain = ⟨stateOf dα, []⟩ := hach _ rfl
+  subst hc
+  refine alwaysR_bind (other _ .commit (by decide) (by decide) (alwaysE_commitS _ _ _ _))
+    (fun e T h ↦ (h.cast).up fun x hx ↦ by simp [hx]) fun tc T₄ _ ↦ ?_
+  refine alwaysR_bind (alwaysR_stageS _ _ logRows_circuit hwf _ _ _ _ _ _) (fun e T₅ h ↦ ?_) fun v T₅ hvs ↦ ?_
+  · -- the verifier's stop: a hit `HitV`
+    intro e' _ _
+    obtain ⟨ds, hs, herr⟩ := h
+    obtain ⟨x, c, sum, nU, nV, hrev, ch, hb, hcl⟩ := herr e rfl
+    rw [revAt_eq] at hrev
+    simp only [List.cons.injEq] at hrev
+    obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := hrev
+    obtain ⟨d0', dα', ds', dt', dr', g0, gα, gs, gt, gr, rfl⟩ := hb
+    right
+    refine ⟨label ic.commitment choice.statement, sentOf wc.commitment, sentOf tc.commitment, _, _, _, d0, dα, ds,
+      d0', dα', ds', dt', dr', choice.statement.words, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, rfl, hcl⟩
+    · exact h0.mono fun e he ↦ by simp [he]
+    · exact hα.mono fun e he ↦ by simp [he]
+    · exact hs.mono fun e he ↦ by simp [he]
+    · exact g0.mono fun e he ↦ by simp [he]
+    · exact gα.mono fun e he ↦ by simp [he]
+    · exact gs.mono fun e he ↦ by simp [he]
+    · exact gt.mono fun e he ↦ by simp [he]
+    · exact gr.mono fun e he ↦ by simp [he]
+  refine AlwaysR.mono (P := StopHit) ?_ fun r T' h ↦ StopHit.up (fun x hx ↦ by simp [hx]) h
+  refine alwaysR_bind (other _ .wProve (by decide) (by decide) (alwaysE_proveS _ _ _ _))
+    (fun e T h ↦ h.cast) fun _ T₇ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₇ T') h
+  refine alwaysR_bind (other _ .iProve (by decide) (by decide) (alwaysE_proveS _ _ _ _))
+    (fun e T h ↦ h.cast) fun _ T₈ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₈ T') h
+  refine alwaysR_bind (other _ .tProve (by decide) (by decide) (alwaysE_proveS _ _ _ _))
+    (fun e T h ↦ h.cast) fun _ T₉ _ ↦ AlwaysR.mono ?_ fun r T' h ↦ StopHit.up (sub_right T₉ T') h
+  exact alwaysR_pure _ fun e he ↦ by cases he
 
 end Membership.Completeness
 
