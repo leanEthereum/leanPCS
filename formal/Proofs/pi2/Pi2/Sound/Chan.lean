@@ -100,7 +100,7 @@ theorem runC_takes (ns : List Nat) (c : Chan) (hc : c.cursor ≤ c.data.length) 
     · simp only [h1, ↓reduceIte, pure_bind, runC_bind]
       rw [ih ⟨c.data, c.cursor + n, c.absorbed, c.state⟩ h1]
       by_cases h2 : c.cursor + n + ns.sum ≤ c.data.length
-      · simp only [h2, ↓reduceIte, pure_bind, runC_pure, List.sum_cons,
+      · simp only [↓reduceIte, pure_bind, runC_pure, List.sum_cons,
           show c.cursor + (n + ns.sum) ≤ c.data.length by omega, chunks, Nat.add_assoc]
       · simp only [h2, ↓reduceIte, pure_bind, List.sum_cons,
           show ¬ c.cursor + (n + ns.sum) ≤ c.data.length by omega]
@@ -171,6 +171,7 @@ theorem runC_block (ns : List Nat) (c : Chan) (hc : c.cursor ≤ c.data.length) 
   split
   · simp only [pure_bind, runC_bind, runC_sample, map_eq_bind_pure_comp, bind_assoc, Function.comp_apply,
       runC_pure]
+    rfl
   · simp
 
 /-- **A run of blocks, run**: the chain over the segments of the blocks that fit, and its result when all fit. -/

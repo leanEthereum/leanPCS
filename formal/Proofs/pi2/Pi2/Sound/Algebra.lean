@@ -109,7 +109,7 @@ structure Algebra (fold : Spec.Pi2.Fold) (cells : StreamCells) (bad : BadSets) :
     ¬ bad.t (instanceAt d st) head.scalars W head.alpha head.gamma Q head.t →
     ¬ bad.rho (instanceAt d st) head.scalars W head.alpha head.gamma Q head.t a sigmaT rho →
     ∃ claims, (Spec.Pi1.record d.pi1Shape st.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1) P
-        (pi1StreamOf (cells d st.pi1) W.toList) = some claims ∧
+        (pi1StreamOf (cells d st.pi1) (positionValues (instanceAt d st).circuit.logN W.toList)) = some claims ∧
       claims.length = 3 ∧ head.hashes = claims.map Spec.Frame.claimHash
   /-- **S32**: at challenges outside the bad sets, the sumcheck's reduction accepted and π2's claims holding (`W`'s
   two), π2's part holds. -/
@@ -130,7 +130,7 @@ structure Algebra (fold : Spec.Pi2.Fold) (cells : StreamCells) (bad : BadSets) :
     (∀ i < 2 * foldLogRow fold, ¬ bad.x (instanceAt d st) head.scalars W head.alpha head.gamma Q head.t i first
       (msgs.take i) (xs.take i) (xs.getD i 0)) →
     ∃ claims, (Spec.Pi1.record d.pi1Shape st.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1) P
-        (pi1StreamOf (cells d st.pi1) W.toList) = some claims ∧
+        (pi1StreamOf (cells d st.pi1) (positionValues (instanceAt d st).circuit.logN W.toList)) = some claims ∧
       claims.length = 3 ∧ head.hashes = claims.map Spec.Frame.claimHash
 
 end Pi2.Sound
