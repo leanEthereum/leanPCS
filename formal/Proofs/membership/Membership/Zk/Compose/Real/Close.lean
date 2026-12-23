@@ -3,6 +3,7 @@
 module
 
 public import Membership.Zk.Compose.Real.Masked
+public import Membership.Completeness.Games
 
 /-!
 # The first step: the real world to `hybW1`
