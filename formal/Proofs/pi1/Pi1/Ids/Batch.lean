@@ -25,9 +25,12 @@ namespace Pi1.Ids
 
 open LeanVM.Parameters UniSound Spec Spec.Pi1 Pi1.Sound.Code Finset
 
-/-- **`weightAtE` is linear in its claim's terms.** -/
+/-- Every limb's variables below `2^62` (the cache's row keys apart from its slot keys). -/
+def LimbsSmall (L : StackLayout) : Prop := ∀ col, ∀ x ∈ L.limbs col, x.2.1 < 2 ^ 62
+
+/-- **`weightAtE` is linear in its claim's terms**, at points of at most `64` coordinates (its selectors' fuel). -/
 def WeightAtLinear : Prop :=
-  ∀ (claim : Combined E) (L : StackLayout) (r : List E) (b : ℕ) (rm : List E),
+  ∀ (claim : Combined E) (L : StackLayout) (r : List E) (b : ℕ) (rm : List E), r.length ≤ 64 → LimbsSmall L →
     weightAtE claim L r b rm = (claim.terms.map fun tm ↦
       tm.2.2.2 * weightAtE ⟨[claim.points.getD tm.2.1 []], [(tm.1, 0, tm.2.2.1, 1)], 0, 1⟩ L r 0 rm).sum
 
@@ -43,8 +46,8 @@ def CombineEq : Prop :=
 
 /-- **The cache's base id is not read**, given `WeightAtLinear`. -/
 theorem weightBase_of_linear (hW : WeightAtLinear) (claim : Combined E) (L : StackLayout) (r : List E) (k : ℕ)
-    (rm : List E) : weightAtE claim L r k rm = weightAtE claim L r 0 rm := by
-  rw [hW claim L r k rm, hW claim L r 0 rm]
+    (rm : List E) (hr : r.length ≤ 64) (hL : LimbsSmall L) : weightAtE claim L r k rm = weightAtE claim L r 0 rm := by
+  rw [hW claim L r k rm hr hL, hW claim L r 0 rm hr hL]
 
 /-! ## Powers -/
 
@@ -96,7 +99,7 @@ theorem sum_range_list {α : Type} (l : List α) (f : α → ℕ → E) (n : ℕ
 /-- **One commitment's product and value**: its combined claim's weight against the zero-extended stack, plus its
 value, is `Σ_i ρ^i` of its relations' differences. -/
 theorem comm_start (hW : WeightAtLinear) (hC : CombineEq) (rels : List (Relation E)) (c : Commitment) (ρ : E)
-    (L : StackLayout) (rm : List E) (V : ℕ) (Cs : Stk) :
+    (L : StackLayout) (rm : List E) (V : ℕ) (Cs : Stk) (hV : V ≤ 64) (hL : LimbsSmall L) :
     ∑ u ∈ range (2 ^ V), weightAtE ((combineE rels c ρ).getD zeroClaim) L (bitsE u V) 0 rm * stE Cs L.vars u +
         ((combineE rels c ρ).getD zeroClaim).value =
       powComb ((mine rels c).map (relDiff L rm V Cs (mergedPoint (mine rels c)))) ρ := by
@@ -107,7 +110,7 @@ theorem comm_start (hW : WeightAtLinear) (hC : CombineEq) (rels : List (Relation
       simp [hm]
     rw [hnone, hm]
     have hw : ∀ u, weightAtE zeroClaim L (bitsE u V) 0 rm = 0 := fun u ↦ by
-      rw [hW]
+      rw [hW _ _ _ _ _ (by simpa [bitsE] using hV) hL]
       rfl
     simp only [Option.getD_none, hw, zero_mul, Finset.sum_const_zero, zero_add, List.map_nil, powComb_nil]
     rfl
@@ -115,7 +118,7 @@ theorem comm_start (hW : WeightAtLinear) (hC : CombineEq) (rels : List (Relation
     rw [hcb, Option.getD_some]
     have hw : ∀ u, weightAtE cb L (bitsE u V) 0 rm =
         (cb.terms.map fun tm ↦ tm.2.2.2 * termW L rm V tm.1 (cb.points.getD tm.2.1 []) tm.2.2.1 u).sum :=
-      fun u ↦ hW cb L (bitsE u V) 0 rm
+      fun u ↦ hW cb L (bitsE u V) 0 rm (by simpa [bitsE] using hV) hL
     simp_rw [hw, ← sum_list_mul]
     rw [sum_range_list]
     simp_rw [mul_assoc, ← Finset.mul_sum]

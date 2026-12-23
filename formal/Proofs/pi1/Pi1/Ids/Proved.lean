@@ -114,20 +114,43 @@ theorem length_decodeSC : ∀ (c : E) (es : List (Option E)) (d : Done),
     omega
   | _, _ :: _, [] => by simp [FlockSound.Uni.decodeSC]
 
-/-- **`FlockGood`**: Flock's point on a transcript of its `29 + κ` rounds has `11 + κ` coordinates. -/
-theorem flockGood_of_length (κ : ℕ) (fd : Done) (h : fd.length = 29 + κ) : FlockGood κ fd := by
-  unfold FlockGood UniKeccakSound.KF.kOutT UniKeccakSound.KF.kOutOf
+/-- Flock's point on a transcript of its `29 + κ` rounds has `11 + κ` coordinates. -/
+theorem flockPoint_length (κ : ℕ) (fd : Done) (h : fd.length = 29 + κ) :
+    (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ := by
+  unfold UniKeccakSound.KF.kOutT UniKeccakSound.KF.kOutOf
   simp only [List.length_append, List.length_reverse, length_decodeSC, List.length_drop, List.length_map,
     List.length_take, List.length_replicate, UniKeccakSound.KF.sampRec3, FlockSound.Uni.length_squares,
     FlockSound.Uni.length_fixedChallenges, h]
   show _ = 11 + κ
   omega
 
+/-- Flock's last round on a transcript of its rounds: `64` slices, a ring map of `6`. -/
+theorem flockLast_lengths (κ : ℕ) (fd : Done) (h : DoneFits (UniKeccakSound.KF.kProg3 κ).rounds fd) :
+    (flockLast κ fd).1.2.length = 64 ∧ (ringMapAt κ fd).length = 6 := by
+  have e : (UniKeccakSound.KF.kProg3 κ).rounds = (UniKeccakSound.KF.r0Rec3 :: kRoundsMid κ) ++
+      [⟨false, 64, 5⟩] := rfl
+  have hl := length_kProg3_rounds κ
+  rw [e] at h hl
+  simp only [List.length_append, List.length_singleton] at hl
+  obtain ⟨d1, d2, rfl, h1, h2⟩ := doneFits_append_split _ _ _ h
+  have l1 := FlockSound.Uni.doneFits_length h1
+  rcases d2 with _ | ⟨⟨m, c⟩, _ | ⟨y, d2⟩⟩
+  · exact h2.elim
+  · obtain ⟨⟨-, hm⟩, hc, -⟩ := h2
+    have hx : (d1 ++ [(m, c)]).getD (28 + κ) ((none, []), []) = (m, c) := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega)]
+      simp [show 28 + κ - d1.length = 0 by omega]
+    unfold ringMapAt flockLast
+    rw [hx]
+    exact ⟨hm, hc⟩
+  · exact h2.2.2.elim
+
 /-- **`FlockGood` on a completed run.** -/
 theorem flockGood_fdD {n0 nV np : ℕ} (D : Dep) (done : Done) (hd : DoneFits (rec4Rounds n0 D.κ nV np) done) :
     FlockGood D.κ (fdD D.κ done) := by
-  refine flockGood_of_length D.κ _ ?_
-  rw [FlockSound.Uni.doneFits_length (doneFits_fdD done hd), length_kProg3_rounds]
+  have h := doneFits_fdD done hd
+  refine ⟨flockPoint_length D.κ _ ?_, flockLast_lengths D.κ _ h⟩
+  rw [FlockSound.Uni.doneFits_length h, length_kProg3_rounds]
 
 /-! ## The claims -/
 
