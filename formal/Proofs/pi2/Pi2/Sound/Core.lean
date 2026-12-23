@@ -277,6 +277,82 @@ def ChainHit (fold : Fold) (bad : BadSets) (d : Spec.Recursion.Deployment) (o : 
     pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) o.log = some Q ∧
     badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.states W Q
 
+/-! ## Off the events, π2's part -/
+
+variable {pcsExt}
+
+theorem pi2Extractor_eq {cells : StreamCells} {fold : Fold} {d : Spec.Recursion.Deployment} {o : OutcomeF}
+    {v : ViewF} (hv : Viewed fold d o v) (hsh : Shaped fold (instanceAt d v.st)) (hlen : 184 ≤ v.stream.length)
+    (hw : wCommit v.reduced = ⟨LeanPcs.digestOfBytes (slice v.stream 120 136 ++ slice v.stream 136 160),
+      Pi1.scalarOfBytes (slice v.stream 160 184)⟩) {W : WWords (instanceAt d v.st)}
+    (hW : pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W) :
+    Security.Recursion.pi2Extractor cells pcsExt d v.st o.attempt o.log =
+      pi1StreamOf (cells d v.st.pi1) (positionValues (instanceAt d v.st).circuit.logN W.toList) := by
+  obtain ⟨-, hin, -, hP, -⟩ := hv
+  obtain ⟨htr, -, -⟩ := frame_parts hin hP
+  unfold Security.Recursion.pi2Extractor
+  simp only [htr, Option.bind]
+  rw [witnessCommitment_eq _ hsh.hReads (v.input.drop claimBytesLen) hlen]
+  simp only [ViewF.stream] at hw
+  rw [← hw]
+  simp only [hW]
+
+/-- **Off the events, `Algebra` gives π2's part.** -/
+theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algebra fold cells bad)
+    {d : Spec.Recursion.Deployment} (hd : d ∈ deployments fold) {o : OutcomeF} {v : ViewF}
+    (hv : Viewed fold d o v) (hc : ClaimsHold pcsExt d o.log v)
+    (hnb : ∀ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W →
+      pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) o.log = some Q →
+      ¬ badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.states W Q) :
+    Pi2Good cells pcsExt d o.coarse := by
+  obtain ⟨W, Q, hW, hQ, hhW, hhW2, hhS, hhQ⟩ := hc
+  have hnb' := hnb W Q hW hQ
+  have hv' := hv
+  obtain ⟨hs, hin, -, hP, hreads, -, -, hcore, -, -⟩ := hv'
+  obtain ⟨-, hpub, hPlen⟩ := frame_parts hin hP
+  have hsh := alg.shaped hd v.st
+  have hred : o.coarse.reduced = some v.reduced := by
+    simp [OutcomeF.coarse, TraceOutcome.reduced, hreads, ReadsF.coarse]
+  unfold verifyCore at hcore
+  split_ifs at hcore with hlen
+  cases fold with
+  | values =>
+    obtain ⟨vv, hvv, hhead, hsize⟩ := viewValues_results (statementWords v.publicInput) v.stream v.chain.states
+    simp only [coreOf, coreValues, blocksOf, hvv, Option.bind_some] at hcore
+    split_ifs at hcore with hall
+    have hR : v.reduced = valuesReduced (instanceAt d v.st).spec vv.head vv.a vv.sigmaT vv.rho :=
+      (Option.some.inj hcore).symm
+    have hl : v.stream.length = 464 := hlen.symm
+    have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) vv.head.alpha vv.head.gamma
+      vv.head.t
+    rw [← hhead] at HF
+    simp only [badHit, hvv, not_or] at hnb'
+    obtain ⟨C, hrun, hC, hH⟩ := alg.values rfl d hd v.st v.publicInput vv.head vv.a vv.sigmaT vv.rho W Q hPlen
+      HF.hashes HF.hashLen HF.scalars HF.roots (by rw [hsize]; rfl) hall (hR ▸ hhW) (hR ▸ hhS) (hR ▸ hhQ)
+      hnb'.1 hnb'.2.1 hnb'.2.2.1 hnb'.2.2.2
+    refine ⟨v.st, v.reduced, C, hs, hred, ?_, hC, by rw [hR]; exact hH⟩
+    simp only [OutcomeF.coarse]
+    rw [hpub, pi2Extractor_eq hv hsh (by omega) (by rw [hR]; simp only [wCommit, valuesReduced, HF.wRoot, HF.wOod])
+      hW]
+    exact hrun
+  | sumcheck =>
+    obtain ⟨sv, hsv, hhead, hfirst, hmsgs, hxs⟩ :=
+      viewSumcheck_results (statementWords v.publicInput) v.stream v.chain.states
+    simp only [coreOf, coreSumcheck, blocksOf, tailOf, hsv, Option.bind_some] at hcore
+    have hl : v.stream.length = 800 := hlen.symm
+    have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) sv.head.alpha sv.head.gamma
+      sv.head.t
+    rw [← hhead] at HF
+    obtain ⟨hhash, hwr, hwo, -, -⟩ := sumcheckTail_head hcore
+    simp only [badHit, hsv, not_or, not_exists, not_and] at hnb'
+    obtain ⟨C, hrun, hC, hH⟩ := alg.sumcheck rfl d hd v.st v.publicInput sv.head sv.first sv.msgs sv.xs sv.g1 sv.g2
+      v.reduced W Q hPlen HF.hashes HF.hashLen HF.scalars HF.roots hfirst hmsgs hxs hcore hhW hhW2 hhS hhQ
+      hnb'.1 hnb'.2.1 hnb'.2.2.1 hnb'.2.2.2
+    refine ⟨v.st, v.reduced, C, hs, hred, ?_, hC, by rw [hhash]; exact hH⟩
+    simp only [OutcomeF.coarse]
+    rw [hpub, pi2Extractor_eq hv hsh (by omega) (by simp only [wCommit, hwr, hwo, HF.wRoot, HF.wOod]) hW]
+    exact hrun
+
 end Pi2.Sound
 
 end
