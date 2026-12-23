@@ -99,10 +99,12 @@ structure Proof where
 
 /-! ## The prover's arithmetic -/
 
-/-- An array of `E` limb by limb through a `K`-linear map of arrays (the transforms, `Scalable`'s). -/
+/-- An array of `E` limb by limb through a `K`-linear map of arrays (the transforms, `Scalable`'s), as long as its
+results. -/
 def limbwise (f : Array K → Array K) (a : Array E) : Array E :=
   let ls := (List.range 3).map fun l ↦ f (a.map (Membership.limbOf · l))
-  Array.ofFn (n := a.size) fun i ↦ ⟨(ls.getD 0 #[]).getD i 0, (ls.getD 1 #[]).getD i 0, (ls.getD 2 #[]).getD i 0⟩
+  Array.ofFn (n := (ls.getD 0 #[]).size) fun i ↦
+    ⟨(ls.getD 0 #[]).getD i 0, (ls.getD 1 #[]).getD i 0, (ls.getD 2 #[]).getD i 0⟩
 
 /-- **Inverses at once** (Montgomery's trick): the running products, one inversion of their product, back down. The
 elementwise inverses where none is zero. -/
@@ -240,15 +242,16 @@ def foldStage : Fold → FoldInputs → ChanM m Unit
   | .values, x => valuesStage π x
   | .sumcheck, _ => failure
 
-/-- **The honest prover on a witness** (`prove`, then `open`): `claim` the frame's resolved claim, `reads` the public
-reads' bytes (`Plan.reads`), `w` the `N` words. The stream (the reads first), then π2's own claims with their
-openings. -/
-def proveWitnessWith (inst : Instance) (claim reads : Bytes) (w : Array K) : m (Option Proof) := do
+/-- **The honest prover's stream on a witness** (`prove`): `claim` the frame's resolved claim, `reads` the public
+reads' bytes (`Plan.reads`), `w` the `N` words. The stream (the reads first), and `W`'s and `Q`'s commitments. -/
+def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
+    m (Option (Bytes × LeanPcs.Prover.Committed inst.circuit.witnessShape ×
+      LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩)) := do
   let c := inst.circuit
   let spec := inst.spec
   let mm := c.logN
   let n := 2 ^ mm
-  let (_, qv, _) := stackVars mm
+  let qv := (stackVars mm).2.1
   let offset := extensionOffset mm
   let seed ← keccak256With π (spec.fold.name ++ inst.iv ++ claim)
   let wNovel := Membership.coefficients mm 0 (Membership.padTo w n)
@@ -268,8 +271,7 @@ def proveWitnessWith (inst : Instance) (claim reads : Bytes) (w : Array K) : m (
     -- 2. `h` on `V_m`, its coefficients.
     let hC := limbwise (Membership.coefficients mm 0) (hValues c w alpha gammas)
     -- 3. `q` on `D`, its coefficients.
-    let qD := qValues spec (onD wNovel) (onD sigmaNovel) (onD kappaNovel)
-      (limbwise onD hC) alpha gammas
+    let qD := qValues spec (onD wNovel) (onD sigmaNovel) (onD kappaNovel) (limbwise onD hC) alpha gammas
     let qC := limbwise (Membership.coefficients (mm + 1) offset) qD
     -- 4. `Q`.
     let some qCom ← liftChan (LeanPcs.Prover.commit π ⟨qv, Frame.logInvRate⟩ (stackOf qv (quotientWords mm hC qC)))
@@ -279,11 +281,15 @@ def proveWitnessWith (inst : Instance) (claim reads : Bytes) (w : Array K) : m (
     -- 5. The fold.
     foldStage π spec.fold ⟨mm, c.logRow, wWords, sWords, digits t mm⟩
     return (wCom, qCom)
-  let some ((wCom, qCom), chan) ← (run.run (Chan.init seed [])).run | return none
-  let stream := chan.data
-  -- 6. The claims, opened.
+  return (← (run.run (Chan.init seed [])).run).map fun ((wCom, qCom), chan) ↦ (chan.data, wCom, qCom)
+
+/-- **The honest prover on a witness** (`prove`, then `open`): the stream (`streamWith`), the verifier's reduction of
+it, and π2's own claims (`Instance.claims`, the last ones), each opened by leanPCS's prover: `W`, the setup (committed
+again), `Q`. -/
+def proveWitnessWith (inst : Instance) (claim reads : Bytes) (w : Array K) : m (Option Proof) := do
+  let some (stream, wCom, qCom) ← streamWith π inst claim reads w | return none
   let some reduced ← inst.verifyWith π claim stream | return none
-  let some sCom ← LeanPcs.Prover.commit π c.setupShape (setupWords c) | return none
+  let some sCom ← LeanPcs.Prover.commit π inst.circuit.setupShape (setupWords inst.circuit) | return none
   let some pw ← LeanPcs.Prover.prove π wCom (Membership.toPoint _ reduced.witness.1) | return none
   let some ps ← LeanPcs.Prover.prove π sCom (Membership.toPoint _ reduced.setup.1) | return none
   let some pq ← LeanPcs.Prover.prove π qCom (Membership.toPoint _ reduced.quotient.1) | return none
