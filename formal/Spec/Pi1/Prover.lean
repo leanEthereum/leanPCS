@@ -71,7 +71,7 @@ def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakSt
     let alphas := squaresE (bus.getD 0 0) 4
     let (beta, gamma, eqFirst) := (bus.getD 1 0, bus.getD 2 0, bus.getD 3 0)
     let some _ ← flockProve fs (keccakR1csLogSize + shape.heights.getD opSha3 0) eqFirst z | pure none
-    let some c2 := c2Of trace z alphas beta gamma | pure none
+    let some c2 := c2Of trace program z alphas beta gamma | pure none
     let some committed2 ← StateT.lift (LeanPcs.Prover.commit pcs (c2Shape shape c2) (Vector.ofFn fun i ↦
         c2.words.getD i.val 0)) | pure none
     sendRoot (LeanPcs.digestBytes committed2.commitment.root)
