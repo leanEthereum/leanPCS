@@ -334,7 +334,7 @@ theorem word_tDataOf_add (a b : Vector K tDataLen) (f g x : ℕ) :
     <;> (try split_ifs) <;> first | simp only [getD_addWords'] | simp
 
 /-- **`T`'s words are additive** in the data and the masks together. -/
-theorem tWord_add (a b : Vector K tDataLen) (m m' : Vector K (2 ^ (20 + 1 + 5 + 2))) (X F L : ℕ) :
+theorem tWord_add {M : ℕ} (a b : Vector K tDataLen) (m m' : Vector K M) (X F L : ℕ) :
     tWord (tDataOf (LeanPcs.Zk.addWords a b).toArray) (LeanPcs.Zk.addWords m m').toArray X F L =
       tWord (tDataOf a.toArray) m.toArray X F L + tWord (tDataOf b.toArray) m'.toArray X F L := by
   unfold tWord
@@ -353,11 +353,25 @@ theorem eq_of_cells {e : ℕ} (a b : Vector K (2 ^ (e + 7))) (h : ∀ x hb u, ce
   exact this
 
 /-- **`T`'s table is additive** in the data and the masks together. -/
-theorem tTab_add (a b : Vector K tDataLen) (m m' : Vector K (2 ^ (20 + 1 + 5 + 2))) :
-    tTab (n := 20 + 1 + 5) (LeanPcs.Zk.addWords a b) (LeanPcs.Zk.addWords m m') =
+theorem tTab_add {n : ℕ} (a b : Vector K tDataLen) (m m' : Vector K (2 ^ (n + 2))) :
+    tTab (LeanPcs.Zk.addWords a b) (LeanPcs.Zk.addWords m m') =
       LeanPcs.Zk.addWords (tTab a m) (tTab b m') := by
-  refine eq_of_cells (e := 20 + 1) _ _ fun x h u ↦ ?_
-  rw [cell_tTab, LeanPcs.Zk.M2.cell_addWords, cell_tTab, cell_tTab, tWord_add]
+  refine Vector.ext fun i hi ↦ ?_
+  rw [LeanPcs.Zk.addWords_getElem _ _ i hi]
+  simp only [tTab, Vector.getElem_ofFn]
+  by_cases hlt : i < 268435456
+  · obtain ⟨L, F, X, hX, hF, hL, rfl⟩ : ∃ L F X, X < 1048576 ∧ F < 4 ∧ L < 64 ∧
+        i = X + 1048576 * F + 4194304 * L :=
+      ⟨i / 4194304, i / 1048576 % 4, i % 1048576, Nat.mod_lt _ (by norm_num),
+        Nat.mod_lt _ (by norm_num), by omega, by omega⟩
+    rw [tTable_getD _ _ _ _ _ hX hF hL, tTable_getD _ _ _ _ _ hX hF hL,
+      tTable_getD _ _ _ _ _ hX hF hL, tWord_add]
+  · have hsz : ∀ dt (ms : Array K), (tTable tKernel dt (tMaskWords tKernel ms)).size ≤ i :=
+      fun dt ms ↦ by simp [tTable, show tKernel + 4 = 28 from rfl]; omega
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (hsz _ _),
+      Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (hsz _ _),
+      Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (hsz _ _)]
+    simp
 
 end Membership.Zk.T
 
