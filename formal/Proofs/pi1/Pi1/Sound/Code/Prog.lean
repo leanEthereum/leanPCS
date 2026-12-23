@@ -1,81 +1,62 @@
 module
 
 public import Pi1.Sound.Code.Base
+public import Pi1.Flock.Uni.Prog
 
 /-!
-# Wide chain programs
+# Chain programs on `Spec.Pi1`'s channel
 
-π1-rec4's verifier reads the stream and draws its challenges in an order the shape fixes, not the values. Such a
-verifier is a **chain program** (`Prog`): a list of rounds (`Round`: 4-byte integers, scalars, a root, scalars, then
-one draw), the values each round requires zero (a function of the rounds before and of the round's message, required
-after the message and before the draw), a tail of scalars read after the last draw with the values it requires zero,
-and the result, each a **function of the transcript so far** (`Done`: each round's message and challenges).
+A chain program (`UniSound.ChainProg`, `Pi1/Flock/Uni/Prog.lean`: rounds of `Compose.RoundSpec`, each round's zeros,
+a tail and its zeros, the result, each a function of the transcript so far, `UniSound.Done`) is run here on
+`Spec.Pi1.ChannelM m` (any monad `m`, any permutation). π1-rec4's stream says more than the rounds do: a round may
+start with 4-byte integers (the row counts) and read scalars before its root (`C2`'s slices), and a round draws its
+challenges one way (`sample`, `sampleNarrow`, or one `sampleWide`). That is the **layout** (`Layout`, by the round's
+index); a round's message (`UniSound.UMsg`) is its root's two scalars and all its values in the order read (the
+integers, as `eK` scalars, then the scalars).
 
-`Prog.run P` is its canonical channel program: round by round the integers, the scalars before the root, the root,
-the scalars after, the zeros, the draw (`Draw.run`: `sample`, `sampleNarrow` or `sampleWide n`); then the tail, its
-zeros, the result. That a verifier is a chain program is an observational equality of channel programs
-(`Code.ObsEq`), for every lawful monad and permutation: the code-level link between the verifier and the
-round-by-round argument, whose states are stated on `Done`.
+`runRoundsW P L`, `runW P L`: round by round the integers, the scalars before the root, the root, the other scalars,
+the round's zeros, the draw; then the tail, its zeros, the result. That a phase of the verifier is a chain program is
+an observational equality (`Code.ObsEq`) of the phase with `runW`: the code-level link.
 
-A round's bytes (`Round.bytes`): `4` an integer, `24` a scalar, `40` a root (`next_root`: 16 bytes, then a scalar).
+A round's bytes (`Layout.roundBytes`): `4` an integer, `24` a scalar, `40` a root (`next_root`: 16 bytes, then a
+scalar).
 -/
 
 @[expose] public section
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound
 
-/-- **How a round draws its challenges**: one challenge (`sample`), one narrow (`sampleNarrow`), or `n` from one
-hash's rate (`sampleWide n`). -/
+/-- **How a round draws its challenges**: one (`sample`), one narrow (`sampleNarrow`), or `n` from one hash's rate
+(`sampleWide n`). -/
 inductive Draw where
   | plain
   | narrow
   | wide (n : Nat)
   deriving DecidableEq, Repr, Inhabited
 
-/-- The number of challenges a draw gives. -/
+/-- The challenges a draw gives. -/
 def Draw.count : Draw → Nat
   | .plain => 1
   | .narrow => 1
   | .wide n => n
 
-/-- **A round**: `ints` 4-byte integers, `pre` scalars, the root if `root`, `post` scalars, then its draw. -/
-structure Round where
-  ints : Nat
-  pre : Nat
-  root : Bool
-  post : Nat
-  draw : Draw
-  deriving DecidableEq, Repr, Inhabited
+/-- **A chain program's layout in the stream**, by round index: its 4-byte integers (read first), its scalars read
+before its root, its draw. -/
+structure Layout where
+  ints : Nat → Nat
+  pre : Nat → Nat
+  draw : Nat → Draw
 
 /-- A round's bytes in the stream. -/
-def Round.bytes (r : Round) : Nat := 4 * r.ints + 24 * (r.pre + r.post) + if r.root then 40 else 0
+def Layout.roundBytes (L : Layout) (j : Nat) (s : Compose.RoundSpec) : Nat :=
+  4 * L.ints j + 24 * (s.nv - L.ints j) + if s.root then 40 else 0
 
-/-- **A round's message** as the channel reads it: its integers, its root's two scalars, its scalars (those before
-the root, then those after). -/
-structure Msg where
-  ints : List E
-  root : Option (E × E)
-  vals : List E
-  deriving Inhabited
-
-/-- **The transcript so far**: each completed round's message and its challenges. -/
-abbrev Done := List (Msg × List E)
-
-/-- A message fits its round. -/
-def Msg.Fits (r : Round) (msg : Msg) : Prop :=
-  msg.ints.length = r.ints ∧ msg.root.isSome = r.root ∧ msg.vals.length = r.pre + r.post
-
-/-- **A chain program**: its rounds, the values each round requires zero (after its message, before its draw), the
-tail of scalars read after the last draw and the values it requires zero, and the result; each a function of the
-transcript so far. -/
-structure Prog (α : Type) where
-  rounds : List Round
-  zeros : Done → Msg → List E
-  tail : Nat
-  tailZeros : Done → List E → List E
-  out : Done → List E → α
+/-- **A layout fits rounds**: each round's integers and scalars before its root are among its values, and its draw
+gives its `ns + 1` challenges. -/
+def Layout.Fits (L : Layout) (rounds : List Compose.RoundSpec) : Prop :=
+  ∀ j (h : j < rounds.length), L.ints j + L.pre j ≤ rounds[j].nv ∧ (L.draw j).count = rounds[j].ns + 1
 
 section With
 
@@ -92,48 +73,86 @@ def Draw.run : Draw → ChannelM m (List E)
   | .narrow => (fun x ↦ [x]) <$> Channel.sampleNarrow (S := E) (M := ChannelM m)
   | .wide n => Channel.sampleWide (S := E) (M := ChannelM m) n
 
-/-- A round's message: its integers, the scalars before the root, the root, the scalars after. -/
-def Round.read (r : Round) : ChannelM m Msg := do
-  let ints ← (List.range r.ints).mapM fun _ ↦ Channel.nextInteger (S := E) (M := ChannelM m) 4
-  let pre ← nextScalars (S := E) (M := ChannelM m) r.pre
-  let root ← if r.root then some <$> Channel.nextRoot (S := E) (M := ChannelM m) else pure none
-  let post ← nextScalars (S := E) (M := ChannelM m) r.post
-  pure ⟨ints, root, pre ++ post⟩
+/-- **Round `j`'s message**: its integers, its scalars before its root, the root, its other scalars. -/
+def readRound (L : Layout) (j : Nat) (s : Compose.RoundSpec) : ChannelM m UMsg := do
+  let ints ← (List.range (L.ints j)).mapM fun _ ↦ Channel.nextInteger (S := E) (M := ChannelM m) 4
+  let pre ← nextScalars (S := E) (M := ChannelM m) (L.pre j)
+  let root ← if s.root then some <$> Channel.nextRoot (S := E) (M := ChannelM m) else pure none
+  let post ← nextScalars (S := E) (M := ChannelM m) (s.nv - L.ints j - L.pre j)
+  pure (root, ints ++ pre ++ post)
 
-namespace Prog
+variable {α : Type} (P : ChainProg α) (L : Layout)
 
-variable {α : Type} (P : Prog α)
-
-/-- The rounds from `rs` on, after the transcript `done`. -/
-def runRounds : List Round → Done → ChannelM m Done
+/-- The rounds from `rs` on, after the transcript `done`: each round's message, its zeros, its draw. -/
+def runRoundsW : List Compose.RoundSpec → Done → ChannelM m Done
   | [], done => pure done
-  | r :: rs, done => do
-    let msg ← r.read
+  | s :: rs, done => do
+    let msg ← readRound L done.length s
     requireZeros (P.zeros done msg)
-    let chs ← r.draw.run
-    runRounds rs (done ++ [(msg, chs)])
+    let chs ← (L.draw done.length).run
+    runRoundsW rs (done ++ [(msg, chs)])
 
-/-- **The canonical channel program** of `P`: its rounds, its tail, its result. -/
-def run : ChannelM m α := do
-  let done ← P.runRounds P.rounds []
+/-- **The canonical channel program** of `P` laid out by `L`: its rounds, its tail, its result. -/
+def runW : ChannelM m α := do
+  let done ← runRoundsW P L P.rounds []
   let tl ← nextScalars (S := E) (M := ChannelM m) P.tail
   requireZeros (P.tailZeros done tl)
   pure (P.out done tl)
 
-/-- **Every value the program requires zero is zero**, on a transcript and its tail. -/
-def ZerosVanish (done : Done) (tl : List E) : Prop :=
-  (∀ j (h : j < done.length), ∀ z ∈ P.zeros (done.take j) (done[j]'h).1, z = 0) ∧ ∀ z ∈ P.tailZeros done tl, z = 0
-
-end Prog
-
 end With
 
-/-- **The rounds' fit**: one message fitting each round, as many challenges as its draw gives. -/
-def DoneFits : List Round → Done → Prop
-  | [], [] => True
-  | r :: rs, (msg, c) :: d => msg.Fits r ∧ c.length = r.draw.count ∧ DoneFits rs d
-  | _, _ => False
+/-! ## Running the pieces -/
+
+section Lemmas
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m]
+
+theorem runC_requireZeros (zs : List E) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
+    runC (requireZeros (m := m) zs) π c = pure (.ok (), zs.foldl pushZero c) := by
+  induction zs generalizing c with
+  | nil => rfl
+  | cons z zs ih =>
+    simp only [requireZeros, runC_bind, runC_requireZero, pure_bind, ih]
+    rfl
+
+theorem runC_drawPlain (π : KeccakState → m KeccakState) (c : KeccakChannel) :
+    runC (Draw.plain.run (m := m)) π c =
+      (fun s ↦ (.ok [challengeOf s], afterDraw c s)) <$> keccak256With π c.absorbing := by
+  rw [Draw.run, runC_map, runC_sample, Functor.map_map]
+  rfl
+
+theorem runC_drawNarrow (π : KeccakState → m KeccakState) (c : KeccakChannel) :
+    runC (Draw.narrow.run (m := m)) π c =
+      (fun s ↦ (.ok [narrow (challengeOf s)], afterDraw c s)) <$> keccak256With π c.absorbing := by
+  rw [Draw.run, runC_map, runC_sampleNarrow, Functor.map_map]
+  rfl
+
+theorem runC_drawWide (n : Nat) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
+    runC ((Draw.wide n).run (m := m)) π c =
+      (fun out ↦ (.ok ((List.range n).map (challengeAt out)), afterDraw c (out.take 32))) <$>
+        keccak256RateWith π c.absorbing :=
+  runC_sampleWide n π c
+
+/-- **A draw is blind to the values required zero**, and never rejects. -/
+theorem zeroBlind_draw (d : Draw) : ZeroBlind (d.run (m := m)) := by
+  intro π c x
+  cases d with
+  | plain =>
+    rw [runC_drawPlain, runC_drawPlain, Functor.map_map]
+    rfl
+  | narrow =>
+    rw [runC_drawNarrow, runC_drawNarrow, Functor.map_map]
+    rfl
+  | wide n =>
+    rw [runC_drawWide, runC_drawWide, Functor.map_map]
+    rfl
+
+end Lemmas
 
 end Pi1.Sound.Code
 
 end
+
+/-- info: 'Pi1.Sound.Code.zeroBlind_draw' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.Code.zeroBlind_draw

@@ -272,3 +272,11 @@ end Obs
 end Pi1.Sound.Code
 
 end
+
+/-- info: 'Pi1.Sound.Code.obsEq_requireZero_read' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.Code.obsEq_requireZero_read
+
+/-- info: 'Pi1.Sound.Code.runC_sampleWide' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.Code.runC_sampleWide

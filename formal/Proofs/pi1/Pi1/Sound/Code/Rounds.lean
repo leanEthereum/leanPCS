@@ -29,7 +29,7 @@ values, then each flush's fingerprints that the sent values do not give).
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters LeanVM.Semantics UniSound
 
 /-! ## The values' count -/
 
@@ -80,32 +80,44 @@ def flockLogN (shape : Shape) : Nat := keccakR1csLogSize + shape.heights.getD op
 /-- The zerocheck's rounds: the seven fixed coordinates and the drawn ones. -/
 def zerocheckRounds (shape : Shape) : Nat := nFixedChallenges + (flockLogN shape - skip - nFixedChallenges)
 
-/-- A round of `n` scalars and one challenge. -/
-def plainRound (n : Nat) : Round := ⟨0, n, false, 0, .plain⟩
+/-- **The batch's rounds** (`sumcheck_pairs_drawn(…, 2, vars, true)`): `⌊vars / 2⌋` pair rounds of eight
+coefficients, then, `vars` odd, one round of two. -/
+def batchRounds (vars : Nat) : List Compose.RoundSpec :=
+  List.replicate (vars / 2) ⟨false, 8, 0⟩ ++ if vars % 2 = 1 then [⟨false, 2, 0⟩] else []
 
-/-- A round of `n` scalars and one narrow challenge. -/
-def narrowRound (n : Nat) : Round := ⟨0, n, false, 0, .narrow⟩
+/-- **Flock's rounds** (`verify_walked` up to its slices): the skip's `2^3` coset values, the zerocheck's rounds of two
+coefficients, `v_a, v_b` (then `α`), the lincheck's rounds of two coefficients; one challenge each. -/
+def flockRounds (shape : Shape) : List Compose.RoundSpec :=
+  [⟨false, 2 ^ skip, 0⟩] ++ List.replicate (zerocheckRounds shape) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++
+    List.replicate lincheckRounds ⟨false, 2, 0⟩
 
-/-- **Flock's rounds** (`verify_walked` up to its slices): the skip's, the zerocheck's, `v_a, v_b`'s, the
-lincheck's. -/
-def flockRounds (shape : Shape) : List Round :=
-  [plainRound (2 ^ skip)] ++ List.replicate (zerocheckRounds shape) (plainRound 2) ++ [plainRound 2] ++
-    List.replicate lincheckRounds (plainRound 2)
+/-- **π1-rec4's rounds at a shape**: `C1`'s (the row counts and the out-of-domain answer; four challenges), Flock's,
+`C2`'s (the 64 slices and the out-of-domain answer; five), the values at `t` (four), the batch's. -/
+def rounds (shape : Shape) : List Compose.RoundSpec :=
+  [⟨true, shape.heights.length + 1, 3⟩] ++ flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩] ++
+    batchRounds (batchVars shape)
 
-/-- **The batch's rounds** (`sumcheck_pairs_drawn(…, 2, vars, true)`). -/
-def batchRounds (vars : Nat) : List Round :=
-  List.replicate (vars / 2) (narrowRound 8) ++ if vars % 2 = 1 then [narrowRound 2] else []
+/-- The index of `C2`'s round. -/
+def c2Round (shape : Shape) : Nat := 1 + (flockRounds shape).length
 
-/-- **π1-rec4's rounds at a shape.** -/
-def rounds (shape : Shape) : List Round :=
-  [⟨shape.heights.length, 0, true, 1, .wide 4⟩] ++ flockRounds shape ++
-    [⟨0, kBits, true, 1, .wide 5⟩, ⟨0, valuesCount, false, 0, .wide 4⟩] ++ batchRounds (batchVars shape)
+/-- **π1-rec4's layout**: `C1`'s round starts with the row counts, `C2`'s reads the slices before its root; the
+rounds of `C1`, `C2` and the values draw wide, Flock's plain, the batch's narrow. -/
+def layout (shape : Shape) : Layout where
+  ints j := if j = 0 then shape.heights.length else 0
+  pre j := if j = c2Round shape then Spec.Pi1.kBits else 0
+  draw j :=
+    if j = 0 then .wide 4
+    else if j < c2Round shape then .plain
+    else if j = c2Round shape then .wide 5
+    else if j = c2Round shape + 1 then .wide 4
+    else .narrow
 
 /-- The tail: the three stacks' values at the batch's point. -/
 def tailCount : Nat := 3
 
 /-- **The stream's length** the rounds and the tail read: a valid proof's. -/
-def streamBytes (shape : Shape) : Nat := ((rounds shape).map Round.bytes).sum + 24 * tailCount
+def streamBytes (shape : Shape) : Nat :=
+  ((rounds shape).zipIdx.map fun (s, j) ↦ (layout shape).roundBytes j s).sum + 24 * tailCount
 
 /-- **The draws** of the rounds (the verifier's Keccak-256 calls but the seed's and the IV's). -/
 def drawCount (shape : Shape) : Nat := (rounds shape).length

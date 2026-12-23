@@ -6,6 +6,7 @@ public import Security.Pi1
 public import Pi1.Graph.Main
 -- π1's code-level link (fork B)
 public import Pi1.Sound.Code.Rounds
+public import Pi1.Sound.Code.Sumcheck
 -- WP-π1s: knowledge soundness
 public import Pi1.Sound.Statement
 public import Pi1.Sound.Game
