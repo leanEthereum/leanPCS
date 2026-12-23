@@ -16,7 +16,7 @@ public import Test.Pi1Prover.Dump
 
 namespace Pi1Prover.FlockPhase
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Prover
 
 /-- Keccak-f[1600] in `Id`. -/
 def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)

@@ -18,7 +18,7 @@ evaluates it by one `GF(2)`-linear map (`Weight.lean`) where the Rust expands it
 
 @[expose] public section
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
 
@@ -174,6 +174,6 @@ def combinedOn (shape : Shape) (seed publicInput stream : Bytes) : m (Option (Co
 
 end With
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end

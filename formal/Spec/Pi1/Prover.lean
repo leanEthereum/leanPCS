@@ -33,7 +33,7 @@ prover draws no coins.
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
+open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm Spec.Pi1.Prover
 
 /-- `squares(first, count)` on `E`: `first, first², first⁴, …`, `count` terms. -/
 def busSquares (first : E) (count : Nat) : List E :=

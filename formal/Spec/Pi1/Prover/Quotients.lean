@@ -22,7 +22,7 @@ public import Spec.Pi1.Prover.Heap
 
 @[expose] public section
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
 
@@ -420,6 +420,6 @@ def c2Of (trace : Trace) (program : KeccakVm.Program) (z : Array K) (alphas : Li
     words
   pure ⟨constraintChunks, leafChunks, words⟩
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end

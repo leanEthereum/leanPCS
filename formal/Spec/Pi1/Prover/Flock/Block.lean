@@ -21,7 +21,7 @@ and `crates/leanvm/univariate/src/prover/trace.rs` (`Trace::keccak_flock`):
 
 namespace Spec.Pi1.FlockBlock
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Keccak
+open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Keccak Spec.Pi1.Prover
 
 /-- `u64::rotate_left`. -/
 def rotl (x : UInt64) (r : Nat) : UInt64 :=
@@ -79,7 +79,7 @@ def rowInput (trace : Trace) (row : Nat) : Array UInt64 :=
 
 end Spec.Pi1.FlockBlock
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -90,11 +90,11 @@ def qflockOf (trace : Trace) : Array K :=
   (List.range rows).foldl (fun acc i ↦
     acc ++ (FlockBlock.blockWords (FlockBlock.rowInput trace i)).map K.ofLane) #[]
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 namespace Spec.Pi1.FlockBlock
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Keccak
+open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Keccak Spec.Pi1.Prover
 
 /-- **`derive_block`**: one block's `A₀ z` and `B₀ z` words from its `z` words. A word's `(a, b)` is `(z, z)` on the
 constant rows, `(z, !0)` on the lin-id rows (inputs, states, outputs, copies), `(!b[x+1, y], b[x+2, y])` on `t_j`'s

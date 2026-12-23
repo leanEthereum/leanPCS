@@ -16,7 +16,7 @@ public import Spec.Pi1.Prover.Trace
 
 @[expose] public section
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
 
@@ -53,6 +53,6 @@ def c1Words (trace : Trace) (z : Array K) : Vector K (2 ^ (c1Shape trace.shape).
   fillStack layout.vars (layout.blocks.map fun (column, _, vars, offset) ↦
     (offset, (c1ColumnWords trace z column vars).extract 0 (2 ^ vars)))
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end

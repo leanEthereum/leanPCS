@@ -15,7 +15,7 @@ over Keccak-f[1600]: its root and out-of-domain answer in the stream after Flock
 
 namespace Pi1Prover.C2Phase
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Prover
 
 /-- **The placed trace from the dump**: the tables (table by table, column by column, `2^height` words each), the
 memory's limbs and final counts, the bytecode's final counts, the public input. -/

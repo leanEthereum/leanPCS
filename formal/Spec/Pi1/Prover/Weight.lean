@@ -20,7 +20,7 @@ stack's `2^vars` words, written out, whose multilinear extension is the verifier
 
 @[expose] public section
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -104,6 +104,6 @@ def weightTable (claim : Combined E) (layout : StackLayout) (ringMap : List E) :
     (Array.replicate (2 ^ layout.vars) (0 : E), ([] : List ((Nat × Nat × Nat) × Array E)))
   table
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end

@@ -18,7 +18,7 @@ active row stops the prover (`none`).
 
 @[expose] public section
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
 
@@ -149,6 +149,6 @@ def heapOf (trace : Trace) (program : KeccakVm.Program) (weights : Array E) (bet
         heap.set! (block.position + i) (values.getD i 0)) heap)) (Array.replicate (2 ^ layout.h) (1 : E))
   pure (treeLevels layout.h leaves)
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end

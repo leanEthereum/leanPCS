@@ -14,7 +14,7 @@ verifier's order (`Spec.Pi1.reduce`, `tablePart`).
 
 @[expose] public section
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
 
@@ -78,6 +78,6 @@ def valuesAt (trace : Trace) (c1 setup : Array K) (c2 : C2Data) (alphas : List E
     (sum + factor * mleLimbs c2Layout c2.words (.constraintQuotient c) w, factor * w.getD e 0)) ((0 : E), (1 : E))
   tableValues ++ [memAt.getD 3 0, addressAt, memoryPull, finalAt, bytecodePull, heapAt, constraintAt]
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end

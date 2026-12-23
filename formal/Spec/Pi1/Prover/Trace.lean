@@ -25,7 +25,7 @@ bytecode's final counts.
 
 @[expose] public section
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
 
@@ -190,6 +190,6 @@ def traceOf (shape : Shape) (program : Program) (publicInput : Bytes) (witness :
       #[s.memoryReads.map env.pow],
     s.bytecodeReads.map env.pow, publicInput⟩
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end

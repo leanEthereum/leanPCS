@@ -23,7 +23,7 @@ Rust interpolates it from four plain rounds: the same polynomial, so the same co
 
 @[expose] public section
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -147,6 +147,6 @@ def batchProve {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState
   sendAll t.values.toList
   pure (some (point, t.values.toList))
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end

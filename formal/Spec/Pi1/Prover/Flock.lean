@@ -27,7 +27,7 @@ byte of the packed tables).
 
 namespace Spec.Pi1.FlockProver
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Keccak
+open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Keccak Spec.Pi1.Prover
 
 /-- `eq_table(point)`: `eq(point, i)` at every `i < 2^len`, bit `k` of `i` for `point[k]` (`eqKernel`'s stages). -/
 def eqTable (point : List E) : Array E :=
@@ -226,7 +226,7 @@ end With
 
 end Spec.Pi1.FlockProver
 
-namespace Spec.Pi1
+namespace Spec.Pi1.Prover
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -241,6 +241,6 @@ def flockProve {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState
   let (zSkip, chi, _, _, _) ← FlockProver.zerocheckProve π logN eqFirst words
   some <$> FlockProver.lincheckProve π zSkip chi words
 
-end Spec.Pi1
+end Spec.Pi1.Prover
 
 end
