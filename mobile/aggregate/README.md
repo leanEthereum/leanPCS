@@ -32,3 +32,12 @@ BENCH=aggregate NDK=/path/to/android-ndk-r27c sh mobile/android/build.sh        
 Options: `--threads N` (0, the default: leanVM's count), `--repeat N` (warm proofs, 5), `--low-memory` (leanVM's
 `set_low_memory`: the same proof, a lower peak, slower; [`crates/upstream/README.md`](../../crates/upstream/README.md)),
 `--log-inv-rate R` (1, the default, to 4: a smaller proof, slower).
+
+x86 (AMD Ryzen 7 PRO 8700GE, 8 threads, `taskset -c 0-7`; 2026-12-23; the median of 3 warm proofs, the process's peak
+resident memory), the same proofs in both modes and as leanVM `6a633f64`'s:
+
+| | Membership (3 openings) | 2.a (6) | 2.b (6) |
+|---|---|---|---|
+| default | 0.47 s, 2.19 GB | 0.89 s, 4.13 GB | 0.89 s, 4.13 GB |
+| `--low-memory` | 0.68 s, **0.88 GB** | 1.38 s, **1.53 GB** | 1.38 s, **1.53 GB** |
+| leanVM `6a633f64`'s `--low-memory` (jemalloc) | 0.47 s, 2.27 GB | 0.95 s, 2.92 GB | 0.95 s, 2.92 GB |

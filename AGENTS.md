@@ -139,7 +139,8 @@ commitments and claims are leanPCS's ([`docs/leanvm/rec/LEANPCS.md`](docs/leanvm
   built only to test it against its Rust verifier.
 - `crates/prover_alloc`: the provers' global allocator (jemalloc, and on Linux one first-fit arena for allocations of
   at least 2 MiB; [`docs/night/mmem2.md`](docs/night/mmem2.md)).
-- `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change).
+- `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change),
+  and leanVM `6a633f64`'s aggregation, with a low-memory mode, which `mobile/aggregate` runs on the benchmarks' openings.
 - `params/`: the soundness models of WHIR, π1 and π2 (Python). `formal/`: the Lean 4 proofs
   ([`formal/README.md`](formal/README.md)).
 
@@ -387,6 +388,10 @@ derived file lists its changes against upstream in its header.
   2026-12-20): `lean_pcs_verifier`, `lean_pcs_prover`, `verifier` (as `leanvm_verifier`), `primitives`, `parallel`,
   `keccak256`, `allocator`, `fiat_shamir_prover`, `bench_harness`, `isa` and `pcs` (in `pcs_claim`'s masked-layout
   tests only). Its README lists what each is used for and every change against upstream.
+- **leanVM `6a633f64`, vendored in `crates/upstream`** (branch `lean-pcs-zk-for-free`, 2026-12-23; a git dependency of
+  `mobile/aggregate` before): `aggregation`, `claims`, `dispatch`, `isa`, `zkdsl_compiler`, `lean_xmss`,
+  `lean_sphincs`, `lean_da`, `prover/lean_vm_core`, `prover/keccak_gkr` and the guest `guests/lean_ethereum.py`, on the
+  shared crates above (6a633f64's `verifier`); the same README.
 - **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): `formal/LeanPcs` (the import closure of leanPCS's end
   theorems; origin, changes and build in its README) and `docs/leanpcs/zk_for_free.tex` (unchanged).
 - **From leanVM `42422001`**: `crates/leanvm/flock` (its Flock prover, the last leanVM commit that has one, without

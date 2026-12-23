@@ -1,10 +1,10 @@
 # leanVM, vendored
 
-leanVM's crates this repository builds on, copied unchanged from [leanVM](https://github.com/leanEthereum/leanVM),
+leanVM's crates this repository builds on, copied from [leanVM](https://github.com/leanEthereum/leanVM),
 branch `lean-pcs-zk-for-free`, commit `10a632c8554e5152299b1c6fa61f9b54863a2fc4` (MIT OR Apache-2.0,
 [`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE); Copyright (c) 2026 leanEthereum), in leanVM's own
-layout (`crates/<x>` there is `crates/upstream/<x>` here), so that they can be changed here. Each change against
-upstream is listed below.
+layout (`crates/<x>` there is `crates/upstream/<x>` here, and `guests/` is `crates/upstream/guests`), so that they
+can be changed here. Each change against upstream is listed below.
 
 | Crate | Path | Used for |
 |---|---|---|
@@ -18,31 +18,67 @@ upstream is listed below.
 | `allocator` | `allocator` | jemalloc's configuration |
 | `bench_harness` | `bench_harness` | the benches' and tests' harness: peak memory, the trace tree |
 
+**leanVM's aggregation** (2026-12-23), from the same branch at commit `6a633f6480f553e8170bd88910618d4507bbcb65`, for
+[`mobile/aggregate`](../../mobile/aggregate/README.md), which aggregates the benchmarks' leanPCS openings into one
+leanVM proof (42k lines of Rust and the guest's 6.7k of zkDSL):
+
+| Crate | Path | Used for |
+|---|---|---|
+| `aggregation` | `aggregation` | one node of an aggregation tree: its guest's witness, the proof, its check |
+| `claims` | `claims` | what an aggregate proof attests |
+| `dispatch` | `dispatch` | the prover as `aggregation` calls it |
+| `lean_vm_core` | `prover/lean_vm_core` | leanVM's prover of an execution |
+| `keccak_gkr` | `prover/keccak_gkr` | its Keccak-f GKR |
+| `isa`, `zkdsl_compiler` | `isa`, `zkdsl_compiler` | the VM's instruction set, the guest's compiler |
+| `lean_xmss`, `lean_sphincs`, `lean_da` | `lean_xmss`, `lean_sphincs`, `lean_da` | the signatures and blobs a node may also take |
+| the guest | `guests/lean_ethereum.py` | the program every node proves |
+
+Not vendored: leanVM's API crate `lean_vm` (the aggregator calls `aggregation` and `dispatch` as it does), `lean_vrf`,
+the CPU tiers (`crates/tiers`), the bindings and `bench`.
+
 ## Changes against upstream
 
-- **Removed: what this repository does not reach** (2026-12-21):
-  - the crate `isa`: its `pretty_f64`, which `bench_harness`'s trace tree prints its percentages with, is now private
-    to `bench_harness/src/trace.rs`;
+- **The aggregation, on these crates** (2026-12-23): the crates above are 6a633f64's but for `dispatch` (no CPU
+  tiers: the build's own prover, `base`, is the only tier; its `Cargo.toml` and `src/tiers.rs`), `aggregation`'s path
+  to the guest (`src/guest.rs`) and `keccak_gkr` (its bench `hash_batch` and the dev-dependencies only it used
+  removed). The shared crates stay 10a632c8's with the changes below, and gain what the aggregation reads:
+  - `verifier` is 6a633f64's (10a632c8's execution-proof verifier, removed below on 2026-12-21, back, and the WHIR
+    ladder of leanPCS's shape, below), its path to `formal/` this directory's;
+  - `lean_pcs_verifier`: 6a633f64's statement (`src/statement.rs`: `h40`, `statement`, `STATEMENT_BYTES`), the replay
+    of an opening (`replay`, `Replay`, `RecordedTree`, `ShakePath`) and `OOD_TAG`; `element_bytes` and
+    `element_of_bytes` stay public (`pcs_claim`);
+  - `keccak256`: 10a632c8's `lib.rs` (SHAKE256 and Keccak-256 of secrets, leanXMSS's tweakable hash, `pad`,
+    `permutations`) and module `positions`, back;
+  - `primitives`: `F64::div_by_g`, `log2_ceil_usize`, `multilinear::{eq_eval, shrink_eq_high, poly_eval}`,
+    `field::x8` and the re-exports `F64x8`, `mul2`, back;
+  - `pcs`: the module `ood` and the re-export `RingSwitchOpen`, back; `fiat_shamir_prover`:
+    `merkle::{hash_words, hash_pair}`, back.
+
+  This repository's proofs are unchanged, and the aggregate proofs of the benchmarks' openings byte-identical to
+  leanVM 6a633f64's.
+- **The low-memory mode** (2026-12-23; `pcs::whir::set_low_memory`, `dispatch::TieredProver::set_low_memory`, the
+  aggregator's `--low-memory`; off by default): the same proofs (`lean_vm_core`'s `tests/verifiers/low_memory.rs`), a
+  lower peak, slower. Upstream it keeps a level-0 codeword up to 1 GiB, and keeps one whole on Apple's targets. Here:
+  - `pcs`: no level-0 codeword kept, on every target (`whir.rs`, `commit_oracle`); `whir::commit` encodes level 0
+    two pieces a coset (`LOW_MEMORY_PARTS`, `CommitOptions::parts`); `open_batch_mixed_whir_stacked`'s deeper levels
+    keep no codeword (their openings rebuild the rows they read, `stack_open.rs`); `whir::low_memory`;
+  - `lean_vm_core`: the bus GKR stores no leaf level, its largest. `leaf.rs`'s `LeafWindows` builds the leaves `2^18`
+    at a time (`LOW_MEMORY_WINDOW`), for levels two and four, then for the leaf layer, which
+    `gkr::prove_products_rebuilt` runs in three passes over the windows: round 0's messages, round 1's on each window
+    folded once, and the fold by both challenges, a quarter of the level, which the later rounds take
+    (`rebuilt_leaf_layer`). `build_leaves` and the windows share their plan (`LeafPlan`). Tested in `leaf::tests`.
+
+- **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
+  above):
+  - `bench_harness` prints its trace tree's percentages with its own `pretty_f64` (`src/trace.rs`), not `isa`'s;
   - the benches of `keccak256`, `lean_pcs_prover` and `pcs`, and the dev-dependencies only they used (`pcs` keeps
     `allocator` for `mobile-benchmark`'s `examples/ntt_bench.rs`);
   - `bench_harness`'s timing (`Plan`, `Timing`, `env_usize`, `bencher_json`): `peak_rss_bytes` and the trace tree
     are left.
-  - `verifier`: leanVM's execution-proof verifier (`bus`, `bytecode`, `da`, `keccak`, `layout`, `ring_switch`,
-    `merkle`, `verify_execution`, `replay_unchecked`, `verify_keccak_batch`), its Keccak-256 tree (`KeccakTree`,
-    `Transcript::{merkle, next_digest, scalars_read}`, `Read::openings`), the error variants only they raised,
-    `E::{inv, frobenius, GEN, square, pow}` and the unused multilinear helpers: leanPCS's field, transcript and WHIR are left,
-    `MIN_STACKED_LOG` and `MAX_STACKED_LOG` moved to `whir.rs`;
-  - `keccak256`: SHAKE256 and Keccak-256 of secrets (`shake256`, `shake256_many`, `hash_secret`, `wipe`), leanXMSS's
-    tweakable hash (`th`, `adrs`, `frame`, `path_fold`, `truncate`), `pad`, `permutations` and the module
-    `positions`; the batched SHAKE256's test checks it against `sha3`'s, and `lanes.rs`'s comments name the removed
-    `shake256_many` and `hash_secret` without linking them;
   - `lean_pcs_prover`: `commit_leading` (the tests call `commit_leading_with`) and `CommittedOracle`'s `commitment`,
     `open`, `open_many` (`Committed::from_parts`, then `open`);
-  - `fiat_shamir_prover`: `merkle::{hash_words, hash_pair}` and the re-export `SECURITY_BITS`;
-  - `pcs`: the module `ood` and the re-export `RingSwitchOpen`;
-  - `primitives`: `F64::div_by_g`, `F192::pow` (its test now checks products against the verifier's), `log2_ceil_usize`,
-    `multilinear::{eq_eval, shrink_eq_high, poly_eval}`, the re-exports `F64x8` and `mul2`, and the module
-    `field::x8` (AVX-512's coefficient-major lanes, which only its tests used);
+  - `fiat_shamir_prover`: the re-export `SECURITY_BITS`;
+  - `primitives`: `F192::pow` (its test now checks products against the verifier's);
   - `allocator`: the feature `library` (for a host program's `dlopen`).
 - `formal/`: the three Lean files of leanVM's `formal/` that tests read (`Spec/Prover/Run.lean`,
   `Spec/Schemes/LeanPcsVerifier.lean`, `Spec/Verifier/Parameters.lean`), copied unchanged but for leanPCS's tables
