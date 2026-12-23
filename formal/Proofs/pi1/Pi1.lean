@@ -7,6 +7,7 @@ public import Pi1.Graph.Main
 -- WP-π1s: knowledge soundness
 public import Pi1.Sound.Statement
 public import Pi1.Sound.Game
+public import Pi1.Sound.Pcs
 
 /-!
 # Pi1
