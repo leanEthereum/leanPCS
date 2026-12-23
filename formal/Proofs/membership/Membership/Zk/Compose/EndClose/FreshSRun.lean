@@ -74,7 +74,188 @@ theorem embedE_sampleWith_lazy (ch : Chain) : embedE (ch.sampleWith envOps.perm)
   rw [Membership.Completeness.sampleWith_natural (fun {_} x ↦ embedE x) embedE_pure' embedE_bind']
   congr 1
 
+/-- `W`'s layout admits its shape. -/
+theorem wValidL : ZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+
+/-! ## Steps and events -/
+
+/-- A coin's value is one the coins give. -/
+theorem mem_support_runR_liftCoins_val {α : Type} {coins : Rpm.Coins α} {σ : RomSim} {c : RomCache}
+    {w : (α × RomSim) × RomCache} (hw : w ∈ support (runR (lazyOps.lift (Rpm.liftCoins coins)) σ c)) :
+    w.1.1 ∈ support coins.toProbComp := by
+  have h : runR (lazyOps.lift (Rpm.liftCoins coins)) σ c = (fun a ↦ ((a, σ), c)) <$> coins.toProbComp :=
+    runS_liftCoins coins σ c
+  rw [h, support_map] at hw
+  obtain ⟨a, ha, rfl⟩ := hw
+  exact ha
+
+/-- **Two attempts of a Merkle-lazy commitment cost at most `2^33` entries.** -/
+theorem lazyCommit_two_cost [ZkLayout] {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    (m₁ m₂ : Vector K (2 ^ (n + 2))) :
+    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m₁, m₂]) callCost (2 ^ 33) := by
+  rw [lazyCommit_cons lazyOps pick hv m₁ [m₂]]
+  refine ((lazyCommit_callCost hv pick m₁).bind (b := 2 ^ 32) fun res ↦ ?_).mono (by norm_num)
+  rcases res with _ | c
+  · exact lazyCommit_callCost hv pick m₂
+  · exact Common.isWeightBound_pure _ _ _
+
+/-- An event after a step that implies one of the step's. -/
+theorem pr_bind_le_of_support {α β : Type} (mx : ProbComp α) (f : α → ProbComp β) (p : α → Prop) (q : β → Prop)
+    (h : ∀ a, ∀ b ∈ support (f a), q b → p a) :
+    Pr{let y ← mx >>= f}[q y] ≤ Pr{let a ← mx}[p a] := by
+  classical
+  rw [prEvent_bind_eq_tsum, prEvent_eq_tsum_ite mx p]
+  refine tsum_le_tsum fun a ↦ ?_
+  by_cases hp : p a
+  · rw [ite_eq_left hp]
+    calc Pr{let z ← mx}[z = a] * Pr{let y ← f a}[q y] ≤ Pr{let z ← mx}[z = a] * 1 := by
+          gcongr; exact prEvent_le_one _
+      _ = _ := mul_one _
+  · rw [ite_eq_right hp, prEvent_eq_zero_of_forall_mem_support _ _ fun b hb hq ↦ hp (h a b hb hq), mul_zero]
+
+/-- Events after a first draw, bounded draw by draw. -/
+theorem pr_bind_mono_le {α β γ : Type} (mx : ProbComp α) (f : α → ProbComp β) (g : α → ProbComp γ)
+    (q : β → Prop) (p : γ → Prop) (h : ∀ a ∈ support mx, Pr{let y ← f a}[q y] ≤ Pr{let y ← g a}[p y]) :
+    Pr{let y ← mx >>= f}[q y] ≤ Pr{let y ← mx >>= g}[p y] := by
+  rw [prEvent_bind_eq_tsum, prEvent_bind_eq_tsum]
+  refine tsum_le_tsum fun a ↦ ?_
+  by_cases ha : a ∈ support mx
+  · gcongr
+    exact h a ha
+  · rw [prEvent_eq_zero_of_not_mem_support mx ha, zero_mul, zero_mul]
+
+/-- A uniform coordinate is in `K` with probability at most `2^-128`. -/
+theorem prEvent_oodCoord_range_le :
+    Pr{let y ← $ᵗ Common.KState320}[oodCoord (state320Equiv.symm y) ∈ Set.range (algebraMap K E)] ≤
+      1 / 2 ^ 128 :=
+  (prEvent_mono _ _ _ fun _ hy ↦ (LeanPcs.ZkAlg.inK_iff _).mpr hy).trans prEvent_oodCoord_inK
+
 end W
+
+/-! ## `s` after `T`'s commitment -/
+
+section T
+
+attribute [local instance] tZkLayout
+
+/-- `T`'s layout admits its shape. -/
+theorem tValidL : ZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+
+/-- **`s` after `T`'s masks, its two attempts and the chain state `⟨st, []⟩`**: from states of size at most `N`, an
+event that implies `P s` has probability at most `commitBoundF` plus a uniform coordinate's of `P`. -/
+theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Sized N σ c) (st : Spec.Bytes)
+    (hst : st.length = 32) (K' : Option (LazyCommitted tDataVars) → E × Chain → OracleComp LSpec γ)
+    (Ev : (γ × RomSim) × RomCache → Prop) (P : E → Prop) {δ : ℝ≥0∞}
+    (hK : ∀ made sc σ' c', ∀ z ∈ support (runR (K' made sc) σ' c'), Ev z → P sc.1)
+    (hB : Pr{let y ← $ᵗ Common.KState320}[P (oodCoord (state320Equiv.symm y))] ≤ δ) :
+    Pr{let z ← runR (lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>=
+        fun tMasks ↦ lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks >>=
+        fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
+          [(rootHalves (digestBytes (made.getD (LazyCommitted.none tDataVars)).commitment.root)).1,
+            (rootHalves (digestBytes (made.getD (LazyCommitted.none tDataVars)).commitment.root)).2,
+            (made.getD (LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
+        fun sc ↦ K' made sc) σ c}[Ev z] ≤
+      commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) N + δ := by
+  rw [runR_bind]
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zt hzt ↦ ?_
+  have hsz : Sized N zt.1.2 zt.2 := by
+    have := sized_of_mem_support_runS _ (lift_liftCoins_cost _) hσ zt hzt
+    rwa [Nat.add_zero] at this
+  have hlen : zt.1.1.length = 2 := length_of_mem_support_draws _ _ _ (mem_support_runR_liftCoins_val hzt)
+  obtain ⟨m₁, m₂, hm⟩ : ∃ m₁ m₂, zt.1.1 = [m₁, m₂] := by
+    match zt.1.1, hlen with
+    | [a, b], _ => exact ⟨a, b, rfl⟩
+  rw [hm]
+  refine le_trans ?_ (commit_chal_le hsz tValidL (@fakePick tZkLayout tDataVars) m₁ m₂ hst P hB)
+  rw [runS_bind, runR_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun w _ ↦ ?_
+  rw [runR_bind, embedE_sampleWith_lazy]
+  exact pr_bind_le_of_support _ _ _ _ fun v z hz hev ↦ hK _ _ _ _ z hz hev
+
+end T
+
+/-! ## `s` on the honest run -/
+
+section W2
+
+attribute [local instance] wZkLayout Membership.Zk.W.w_facts
+
+/-- `sized_of_mem_support_runS` on `runR`, for any computation (no unfolding of it). -/
+theorem sized_of_mem_runR {α : Type} (X : OracleComp LSpec α) {Q N : Nat} {s : RomSim} {c : RomCache}
+    (hX : Common.QueryCostAtMost X callCost Q) (h : Sized N s c) :
+    ∀ w ∈ support (runR X s c), Sized (N + Q) w.1.2 w.2 :=
+  sized_of_mem_support_runS X hX h
+
+/-- **A step**: an event after it is bounded by its bound after each of the step's results. -/
+theorem pr_step {α β : Type} (A : OracleComp LSpec α) (K : α → OracleComp LSpec β) (σ : RomSim) (c : RomCache)
+    (E : (β × RomSim) × RomCache → Prop) {ε : ℝ≥0∞}
+    (h : ∀ z ∈ support (runR A σ c), Pr{let w ← runR (K z.1.1) z.1.2 z.2}[E w] ≤ ε) :
+    Pr{let w ← runR (A >>= K) σ c}[E w] ≤ ε := by
+  rw [runR_bind]
+  exact prEvent_bind_le_of_forall_le_of_support _ _ _ h
+
+/-- The calls before `s`: the first phase's, the index's commitment, `W`'s two attempts and `α`'s chain. -/
+def sCalls (Q : Nat) : Nat := Q + commitCalls + 2 ^ 33 + (labelCalls + 2)
+
+/-- **`s` on the honest run of `hybT2`**: after a first phase of at most `Q` calls, the decision is not constant and
+`s` lies in a set `Bad α` (of uniform probability at most `δ` at every `α`) with probability at most
+`commitBoundF … (sCalls Q) + δ`. -/
+theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartBudget start (fun s ↦ s.1.2.2) Q)
+    (Bad : E → E → Prop) {δ : ℝ≥0∞}
+    (hB : ∀ a, Pr{let y ← $ᵗ Common.KState320}[Bad a (oodCoord (state320Equiv.symm y))] ≤ δ) :
+    Pr{let z ← runR (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
+      ¬ IsConst z.1.1.g ∧ Bad z.1.1.m.alpha z.1.1.m.s] ≤
+        commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) + δ := by
+  unfold preAWith midWith padL
+  simp only [bind_assoc, pure_bind]
+  rw [runR_bind]
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zg hzg ↦ ?_
+  have hg : Sized Q zg.1.2 zg.2 := by
+    have := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ Q (hQ none).of_bind) sized_init zg hzg
+    rwa [Nat.zero_add] at this
+  by_cases hc : IsConst zg.1.1
+  · refine (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz he ↦ he.1 ?_)).trans zero_le
+    have hz' := mem_support_runR_fst hz
+    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
+    obtain ⟨_, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, he'⟩ := hz'
+    rw [he']
+    exact hc
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
+    rcases zg.1.1.2 with h | h
+    · exact claimBounded _ _ h.1 h.2
+    · exact absurd h hc
+  refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
+  have hi := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
+  generalize paddingCount = n
+  refine pr_step _ _ _ _ _ fun zp hzp ↦ ?_
+  have hp := sized_of_mem_runR _ (lift_liftCoins_cost (LeanPcs.draws n LeanPcs.uniformWord)) hi zp hzp
+  refine pr_step _ _ _ _ _ fun zw hzw ↦ ?_
+  have hw := sized_of_mem_runR _
+    (lift_liftCoins_cost (draws zkAttempts (uniformTable (wDataVars + 2)))) hp zw hzw
+  have hlen : zw.1.1.length = 2 := length_of_mem_support_draws _ _ _ (mem_support_runR_liftCoins_val hzw)
+  obtain ⟨m₁, m₂, hm⟩ : ∃ m₁ m₂, zw.1.1 = [m₁, m₂] := by
+    match zw.1.1, hlen with
+    | [a, b], _ => exact ⟨a, b, rfl⟩
+  refine pr_step _ _ _ _ _ fun zc hzc ↦ ?_
+  have hcm := sized_of_mem_runR _
+    (show Common.QueryCostAtMost (wCommitLazy zw.1.1) callCost (2 ^ 33) by
+      rw [hm]; exact lazyCommit_two_cost wValidL _ m₁ m₂) hw zc hzc
+  refine pr_step _ _ _ _ _ fun za hza ↦ ?_
+  have ha := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ _ (alphaE_cost _ _ _)) hcm za hza
+  obtain ⟨hac, hst32⟩ := alphaRun_chain hza
+  have hsz : Sized (sCalls Q) za.1.2 za.2 := ha.mono (by
+    have := blocks_label_le hst (indexComOf zi.1.1)
+    unfold sCalls commitCalls
+    omega)
+  rw [hac]
+  refine pr_tChal_le hsz _ hst32 _ _ (Bad za.1.1.1) (fun made sc σ' c' z hz he ↦ ?_) (hB _)
+  have hz' := mem_support_runR_fst hz
+  simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
+  obtain ⟨_, -, he'⟩ := hz'
+  rw [he'] at he
+  exact he.2
+
+end W2
 
 end Membership.Zk.Compose
 
