@@ -46,6 +46,7 @@ theorem card_fixedBad_le (S : Finset E) (H : PcsUse.Evals) (m : Bytes) :
   have h2 : (Finset.univ.filter fun e : E ↦ e ∈ S).card ≤ S.card :=
     Finset.card_le_card fun e he ↦ (Finset.mem_filter.mp he).2
   convert h.trans (Nat.mul_le_mul_right _ (by convert h2)) using 3
+  exact Iff.rfl
 
 /-- **A Keccak-256 run whose challenge lies in `S`** is a capacity collision or a fresh answer in `fixedBad S`. -/
 theorem kRun_bad {S : Finset E} {T : PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
@@ -169,9 +170,8 @@ theorem always_recorded_verifyWith_some (index : LeanPcs.Commitment) (st : State
       · rw [PcsUse.recorded_pure]
         intro r hr
         cases hr
-        refine ⟨_, _, _, _, _, _, ds, dt, hcl, ?_, rfl, ?_, rfl⟩
-        · exact hs.mono fun e he ↦ by rw [List.append_nil]; exact he
-        · exact ht.mono fun e he ↦ by rw [List.append_nil]; exact he
+        exact ⟨_, _, _, _, _, _, ds, dt, hcl, hs.mono fun e he ↦ by rw [List.append_nil]; exact he, rfl,
+          ht.mono fun e he ↦ by rw [List.append_nil]; exact he, rfl⟩
       · rw [PcsUse.recorded_pure]
         intro r hr
         cases hr
