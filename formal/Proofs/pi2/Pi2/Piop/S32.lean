@@ -283,6 +283,70 @@ theorem s32_identity {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head :
 #guard_msgs in
 #print axioms Pi2.Piop.s32_identity
 
+/-! ## What the sumcheck binds -/
+
+/-- **The last round's form**: `X p̂_0 + Y A(p̂, q̂)` is biaffine in the cells, and `B` is independent of them
+(`pushesBilinear_biaffine`). -/
+theorem tail_form (spec : VerifierSpec) (head : Head) (pointX : Array E) (g1 g2 sigma : E) :
+    ∃ (B : Biaffine E) (D : E),
+      (∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
+        (Tail.of spec head pointX g1 g2).xCoefficient head.t sigma * at! p 0 +
+          (Tail.of spec head pointX g1 g2).yCoefficient *
+            (pushesBilinear spec (Tail.of spec head pointX g1 g2).at_ p q).1 =
+          B.eval (2 ^ spec.logRow) (at! p) (at! q)) ∧
+      ∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
+        (pushesBilinear spec (Tail.of spec head pointX g1 g2).at_ p q).2 = D := by
+  obtain ⟨D, N, hN, hpb⟩ := pushesBilinear_biaffine spec (Tail.of spec head pointX g1 g2).at_
+  obtain ⟨B, hB⟩ := (((isAffOn_at (2 ^ spec.logRow) 0).left.const_mul
+    ((Tail.of spec head pointX g1 g2).xCoefficient head.t sigma)).add
+      (hN.const_mul (Tail.of spec head pointX g1 g2).yCoefficient))
+  refine ⟨B, D, fun p q hp hq ↦ ?_, fun p q hp hq ↦ by rw [hpb p q hp hq]⟩
+  rw [hpb p q hp hq]
+  exact hB p q hp hq
+
+/-- **What the sumcheck binds is `Θ = X v_0 + Y A(v)` at the true cells**: if `Θ` is the sum over the cube of
+`F̂ = thetaZ B` (the state before round `0` good, `good_init_iff`), `B` the last round's form (`tail_form`), the fold
+values `a` (`ĝ` on the cube) giving the cells `v_c = ĝ(y(c))` and the sum plan exact (`PlanDiag`), then `Θ =
+X v_0 + Y A(v)` and the tail's `B` is the pushes' denominator at `v`: the hypotheses `hΘ`, `hden` of `s32_identity`. -/
+theorem s32_theta (spec : VerifierSpec) (head : Head) (pointX : Array E) (g1 g2 sigma theta : E)
+    (hsize : pointX.size = 2 * spec.logRow) (B : Biaffine E) (D : E)
+    (hB : ∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
+      (Tail.of spec head pointX g1 g2).xCoefficient head.t sigma * at! p 0 +
+        (Tail.of spec head pointX g1 g2).yCoefficient *
+          (pushesBilinear spec (Tail.of spec head pointX g1 g2).at_ p q).1 =
+        B.eval (2 ^ spec.logRow) (at! p) (at! q))
+    (hD : ∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
+      (pushesBilinear spec (Tail.of spec head pointX g1 g2).at_ p q).2 = D)
+    (hplan : PlanDiag spec (Tail.of spec head pointX g1 g2).at_.gammas)
+    (a : ℕ → E) (v : Array E) (hv : v.size = 2 ^ spec.logRow)
+    (hcells : ∀ c < 2 ^ spec.logRow,
+      at! v c = mleAt spec.logRow a (fun l ↦ at! (digits head.t spec.logN) l + omega (c >>> l)))
+    (hΘ : theta = psum (thetaZ B spec.logRow (fun c l ↦ at! (digits head.t spec.logN) l + omega (c >>> l)) a)
+      (2 * spec.logRow) (fun _ ↦ 0)) :
+    theta = (Tail.of spec head pointX g1 g2).xCoefficient head.t sigma * at! v 0 +
+        (Tail.of spec head pointX g1 g2).yCoefficient *
+          (pushesAtCells spec (Tail.of spec head pointX g1 g2).at_ v).1 ∧
+      (Tail.of spec head pointX g1 g2).den = (pushesAtCells spec (Tail.of spec head pointX g1 g2).at_ v).2 := by
+  have hdiag := pushesBilinear_diag spec (Tail.of spec head pointX g1 g2).at_ hplan v hv
+  have hlen1 : ((pointX.toList.take spec.logRow)).length = spec.logRow := by simp [hsize]; omega
+  have hlen2 : ((pointX.toList.drop spec.logRow)).length = spec.logRow := by simp [hsize]; omega
+  refine ⟨?_, ?_⟩
+  · rw [hΘ, psum_thetaZ, ← hdiag]
+    rw [hB v v hv hv]
+    exact Biaffine.eval_congr B _ (fun c hc ↦ (hcells c hc).symm) (fun c hc ↦ (hcells c hc).symm)
+  · rw [← hdiag, hD v v hv hv]
+    have hp : (Tail.of spec head pointX g1 g2).p.size = 2 ^ spec.logRow := by
+      show (eqCells _ (pointX.toList.take spec.logRow) g1).size = _
+      rw [eqCells_size cantorOK, hlen1]
+    have hq : (Tail.of spec head pointX g1 g2).q.size = 2 ^ spec.logRow := by
+      show (eqCells _ (pointX.toList.drop spec.logRow) g2).size = _
+      rw [eqCells_size cantorOK, hlen2]
+    exact hD _ _ hp hq
+
+/-- info: 'Pi2.Piop.s32_theta' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.s32_theta
+
 end Pi2.Piop
 
 end
