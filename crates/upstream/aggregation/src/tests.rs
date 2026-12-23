@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "3197ce602ba0a684cb388d712f70c9fd49e8536d8d7afb7112791e9ad6308667"),
+        (15, "90516b1ba2a8db0cde24f70c0681db792f3f0a5447c9d07afd2f7d10a287748b"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -3897,7 +3897,10 @@ fn forged_pcs_opening_hints_are_rejected() {
 #[ignore = "on the openings cache; proving these openings takes much memory"]
 fn forged_large_pcs_opening_hints_are_rejected() {
     let guest = pcs_open_guest();
-    for n in [25, 31] {
+    // `PCS_FORGE_N`: the sizes, comma separated (25 and 31 by default).
+    let sizes: Vec<usize> = std::env::var("PCS_FORGE_N")
+        .map_or(vec![25, 31], |n| n.split(',').map(|n| n.trim().parse().unwrap()).collect());
+    for n in sizes {
         pcs_open_refuses_forgeries(&guest, n);
     }
 }

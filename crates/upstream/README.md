@@ -84,6 +84,17 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     stores a folded layer under `STREAM_MIN_BYTES` (32 MiB) as usual, not with streaming stores (a low-memory window's
     is read again from the cache).
 
+- **The guest's leanPCS openings in fewer rows** (2026-12-23, branch `x5h-guest` only, an exploration for leanVM;
+  [`docs/night/guest.md`](../../docs/night/guest.md)): `guests/lean_ethereum.py`'s `pcs_queries` opens two queries an
+  iteration (their rows folded together, each eq-table entry read once; shape fields `LS_QP`, `LS_QO`), a level's
+  path records are interleaved (`PCS_RS`), equalities on written cells are written over them, a merge's part is one
+  lookup in `exponent_tables`' new `PART_TAB`, its rest bound a literal (`assert_rest`), a right sibling's copy a
+  `DEREF`. The same openings accepted; the hints unchanged; the bytecode, the IV and every aggregate proof changed:
+  `aggregation::PROTOCOL_VERSION` 14 → 15 and its pin. An opening of `2^23` words: `MUL` −12%, `DEREF` −21%, `SET`
+  −14%; six openings fit `2^19` `MUL` and `DEREF` and `2^18` `SET`. Measurement helpers: `lean_vm_core`'s
+  `DBG_PROF_DUMP` writes each pc's table and source line, `cpu::layout`'s ignored test `print_committed_size`,
+  `aggregation`'s ignored test `print_pcs_open_rows`, `PCS_FORGE_N` for `forged_large_pcs_opening_hints_are_rejected`.
+
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
   above):
   - `bench_harness` prints its trace tree's percentages with its own `pretty_f64` (`src/trace.rs`), not `isa`'s;

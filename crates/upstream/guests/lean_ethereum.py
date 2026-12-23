@@ -4578,7 +4578,7 @@ def pcs_leaf1(eqw, query):
 
 
 @inline
-def shake_levels(run, node, k: Const, levels: Const):
+def shake_levels(run, runp, node, k: Const, levels: Const):
     # The first `levels` levels of a window, from the node at `node`, their order bits k's: each hashes its node with
     # its hinted sibling, on the side the bit names, into the node above. A node on the left goes as it lies, in the
     # odd layout, before its sibling's cells and the padding. A node on the right follows its sibling's cells in the
@@ -4597,7 +4597,7 @@ def shake_levels(run, node, k: Const, levels: Const):
             run[sib + 5] = 0
             keccak_row([run[at], run[at + 1], run[at + 2], run[sib], run[sib + 2], run[sib + 3], run[sib + 4], run[sib + 5], PCS_CLOSE_HI], run[at + PCS_BLK:at + PCS_BLK + KECCAK_STATE], odd=1, out_odd=1, state=1)
         else:
-            run[sib + 3] = run[at + 2]
+            run[sib + 3] = runp[GEN ** (at + 2)]  # read through the run's pointer: a DEREF, not a MUL
             run[sib + 4] = PCS_PAD
             run[sib + 5] = 0
             run[sib + 6] = 0
@@ -4608,8 +4608,8 @@ def shake_levels(run, node, k: Const, levels: Const):
 def shake_window(node, k: Const):
     # A window of a path, QW levels whose order bits are k's. Returns a pointer to its run.
     run = StackBuf(PCS_RUN)
-    shake_levels(run, node, k, QW)
     p = addr(run)
+    shake_levels(run, p, node, k, QW)
     return p
 
 
@@ -4617,17 +4617,17 @@ def shake_part(node, a: Const):
     # A path's part of a window: its first L levels, whose order bits are k's, for a = 2^L - 2 + k. Returns a pointer
     # to its run.
     run = StackBuf(PCS_RUN)
-    if const(a // 30 != 0):
-        shake_levels(run, node, a - 30, 5)
-    elif const(a // 14 != 0):
-        shake_levels(run, node, a - 14, 4)
-    elif const(a // 6 != 0):
-        shake_levels(run, node, a - 6, 3)
-    elif const(a // 2 != 0):
-        shake_levels(run, node, a - 2, 2)
-    else:
-        shake_levels(run, node, a, 1)
     p = addr(run)
+    if const(a // 30 != 0):
+        shake_levels(run, p, node, a - 30, 5)
+    elif const(a // 14 != 0):
+        shake_levels(run, p, node, a - 14, 4)
+    elif const(a // 6 != 0):
+        shake_levels(run, p, node, a - 6, 3)
+    elif const(a // 2 != 0):
+        shake_levels(run, p, node, a - 2, 2)
+    else:
+        shake_levels(run, p, node, a, 1)
     return p
 
 
@@ -4669,6 +4669,16 @@ def pcs_parted(owins, wins, tabs, i: Const, above: Const, b: Const):
     here = tabs * wins[GEN ** i]
     here[GEN ** (SPLIT_TAB + SPLIT_TAB_LEN + 2 ** QW * b)] = there[GEN ** (SPLIT_TAB + 2 ** QW * b)]
     return here
+
+
+@inline
+def pcs_parted_again(owins, wins, here, tabs, i: Const, above: Const, b: Const):
+    # `pcs_parted` for a second earlier position, `here` the tables at window i's pattern that it returned.
+    for j in unroll(i + 1, i + 1 + above):
+        wins[GEN ** j] = owins[GEN ** j]
+    there = tabs * owins[GEN ** i]
+    here[GEN ** (SPLIT_TAB + SPLIT_TAB_LEN + 2 ** QW * b)] = there[GEN ** (SPLIT_TAB + 2 ** QW * b)]
+    return 0
 
 
 @inline
@@ -4793,7 +4803,7 @@ def pcs_merge(leaf, rec, prev, links, xi, tabs, d: Const, w: Const):
     oprev = links * owner
     orec = oprev * GEN
     assert_rest(orec[GEN ** REC_REST], d)
-    again = pcs_parted(orec[GEN ** REC_WINS], wins, tabs, i, above + 1, b)
+    again = pcs_parted_again(orec[GEN ** REC_WINS], wins, here, tabs, i, above + 1, b)
     node = pcs_walk(leaf, wins, rec, i)
     if const(b != 0):
         # The arm of the window's bits below b, its bit b 1 (`pcs_parted`): a table entry, below PCS_PART_ARMS.
