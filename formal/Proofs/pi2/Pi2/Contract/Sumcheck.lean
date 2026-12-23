@@ -246,6 +246,81 @@ theorem bilinearR_is (hg : C.IsA gs ge) (f : Formula) {p q : Nat → Option Nat}
     apply Holds.bind
     exact (C.mul_is hk2 hx').weaken fun m2 hm2 ↦ C.add_is h hm2
 
+theorem atomsR_is (plan : SumPlan) {p q : Array Nat} {pe qe : Array E} (hp : C.IsA p pe) (hq : C.IsA q qe) :
+    Holds (atomsR C.ix plan p q) fun a ↦ C.IsA a (atomsE plan pe qe) := by
+  unfold atomsR atomsE
+  apply Holds.bind
+  refine (holds_foldlM (R := C.IsA) (F := fun (atoms : Array E) (ab : Nat × Nat) ↦
+      atoms.push (at! pe ab.1 * at! qe ab.2)) _ (fun ab _ x xe h ↦ ?_) _ _ hp).weaken fun at1 h1 ↦ ?_
+  · apply Holds.bind
+    refine (C.atR_is hp ab.1).weaken fun u hu ↦ ?_
+    apply Holds.bind
+    refine (C.atR_is hq ab.2).weaken fun v hv ↦ ?_
+    apply Holds.bind
+    exact (C.mul_is hu hv).weaken fun m hm ↦ Holds.pure (Ctx.IsA.push C h hm)
+  · refine holds_foldlM (R := C.IsA) (F := fun (atoms : Array E) (ab : Nat × Nat) ↦
+      atoms.push (at! atoms ab.1 + at! atoms ab.2)) _ (fun ab _ x xe h ↦ ?_) _ _ h1
+    apply Holds.bind
+    refine (C.atR_is h ab.1).weaken fun u hu ↦ ?_
+    apply Holds.bind
+    refine (C.atR_is h ab.2).weaken fun v hv ↦ ?_
+    apply Holds.bind
+    exact (C.add_is hu hv).weaken fun m hm ↦ Holds.pure (Ctx.IsA.push C h hm)
+
+theorem groupValueR_is (spec : VerifierSpec) {atoms : Array Nat} {atomsE : Array E} (ha : C.IsA atoms atomsE)
+    (hg : C.IsA gs ge) {p q : Array Nat} {pe qe : Array E} (hp : C.IsA p pe) (hq : C.IsA q qe) (grp : Group)
+    (gi : Nat) :
+    Holds (groupValueR C.ix spec atoms gs p q grp gi) fun k ↦ C.Is k (groupValue spec atomsE (at! ge) pe qe grp gi) := by
+  unfold groupValueR groupValue
+  rcases spec.sums.bind fun plan ↦ plan.groups.getD gi none with _ | ⟨constant, set⟩
+  · exact C.bilinearR_is hg grp.formula (fun c ↦ C.atR_is hp _) (fun c ↦ C.atR_is hq _)
+  · unfold plannedR
+    apply Holds.bind
+    refine (C.cnst_is _).weaken fun c hc ↦ ?_
+    refine holds_foldlM (R := C.Is) _ (fun a _ x xe h ↦ ?_) _ _ hc
+    apply Holds.bind
+    exact (C.atR_is ha a).weaken fun v hv ↦ C.add_is h hv
+
+theorem pushesBilinearR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E} (hz : C.IsA zt zte)
+    (hg : C.IsA gs ge) {groups : List (Option Nat × Nat)} {groupsE : List (Option E × E)}
+    (hgr : List.Forall₂ (fun r e ↦ C.OptIs r.1 e.1 ∧ C.Is r.2 e.2) groups groupsE) {p q : Array Nat}
+    {pe qe : Array E} (hp : C.IsA p pe) (hq : C.IsA q qe) (at_ : AtT) (hzt : at_.zt = zte) (hgs : at_.gammas = at! ge)
+    (hgroups : at_.groups = groupsE) :
+    Holds (pushesBilinearR C.ix spec zt gs groups p q) fun r ↦
+      C.Is r.1 (pushesBilinear spec at_ pe qe).1 ∧ C.Is r.2 (pushesBilinear spec at_ pe qe).2 := by
+  rw [pushesBilinear_eq, hzt, hgs, hgroups]
+  unfold pushesBilinearR
+  apply Holds.bind
+  refine (C.atR_is hp 0).weaken fun v0 hv0 ↦ ?_
+  apply Holds.bind
+  refine (show Holds (atomsOfR C.ix spec p q) fun a ↦ C.IsA a (atomsOf spec pe qe) from ?_).weaken
+    fun atoms hatoms ↦ ?_
+  · unfold atomsOf atomsOfR
+    rcases spec.sums with _ | plan
+    · exact Holds.pure List.Forall₂.nil
+    · exact C.atomsR_is plan hp hq
+  apply Holds.bind
+  refine (holds_foldlM₂ (R := C.IsF) (S := fun (x : (Group × (Option Nat × Nat)) × Nat)
+      (y : (Group × (Option E × E)) × Nat) ↦ (x.1.1 = y.1.1 ∧ (C.OptIs x.1.2.1 y.1.2.1 ∧
+      C.Is x.1.2.2 y.1.2.2)) ∧ x.2 = y.2)
+    (F := fun (acc : Option (E × E)) (x : (Group × (Option E × E)) × Nat) ↦ addFraction acc (optMul x.1.2.1 (groupValue spec (atomsOf spec pe qe) (at! ge) pe qe x.1.1 x.2 +
+      at! pe 0)) x.1.2.2)
+    (forall₂_zipIdx (forall₂_zip spec.groups hgr) 0) (fun x y hxy acc accE h ↦ ?_) none none trivial).weaken
+    fun acc hacc ↦ ?_
+  · obtain ⟨⟨h1, h2, h3⟩, h4⟩ := hxy
+    rw [← h1, ← h4]
+    apply Holds.bind
+    refine (C.groupValueR_is spec hatoms hg hp hq x.1.1 x.2).weaken fun e he ↦ ?_
+    apply Holds.bind
+    refine (C.add_is he hv0).weaken fun v hv ↦ ?_
+    apply Holds.bind
+    exact (C.optMulR_is h2 hv).weaken fun t ht ↦ C.addFractionR_is h ht h3
+  · apply Holds.bind
+    refine (C.atR_is hz 0).weaken fun z0 hz0 ↦ ?_
+    apply Holds.bind
+    refine (C.kappaShareR_is spec hz0 hacc).weaken fun acc' hacc' ↦ ?_
+    exact C.fractionOfR_is hacc'
+
 /-- **A `for` loop whose every step yields** is simulated by a fold. -/
 theorem Sim.forIn {α β γ : Type} {fR : α → γ → RecM α} {F : γ → β → ChanM Id (ForInStep β)} {R : α → β → Prop}
     (l : List γ) (hm : ∀ a x, RMono (fR a x))

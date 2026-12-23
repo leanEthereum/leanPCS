@@ -447,6 +447,12 @@ def atomsR (plan : SumPlan) (p q : Array Nat) : Option (Array Nat) := do
   plan.pairs.foldlM (fun (atoms : Array Nat) (a, b) ↦ do
     pure (atoms.push (← add g (← atR atoms a) (← atR atoms b)))) atoms
 
+/-- The atoms, if the spec has a sum plan. -/
+def atomsOfR (spec : VerifierSpec) (p q : Array Nat) : Option (Array Nat) :=
+  match spec.sums with
+  | none => pure #[]
+  | some plan => atomsR g plan p q
+
 /-- A planned group's value: its constant and atoms summed. -/
 def plannedR (atoms : Array Nat) (constant : K) (set : List Nat) : Option Nat := do
   set.foldlM (fun acc a ↦ do add g acc (← atR atoms a)) (← cnst g (kE constant))
@@ -462,9 +468,7 @@ def groupValueR (spec : VerifierSpec) (atoms : Array Nat) (gammas : Array Nat) (
 def pushesBilinearR (spec : VerifierSpec) (zt gammas : Array Nat) (groups : List (Option Nat × Nat))
     (p q : Array Nat) : Option (Nat × Nat) := do
   let v0 ← atR p 0
-  let atoms ← match spec.sums with
-    | none => pure #[]
-    | some plan => atomsR g plan p q
+  let atoms ← atomsOfR g spec p q
   let acc ← ((spec.groups.zip groups).zipIdx).foldlM (fun acc x ↦ do
     let value ← add g (← groupValueR g spec atoms gammas p q x.1.1 x.2) v0
     addFractionR g acc (← optMulR g x.1.2.1 value) x.1.2.2) none
