@@ -379,6 +379,86 @@ theorem t_freeRows (x : Nat) (hx : x < 2 ^ (20 + 6 - 4 + 1)) :
       hlane, hlane] at hb
     exact mul_left_cancel₀ (cTwo_ofBits_ne_zero x (by simpa using hx)) hb
 
+/-- Data on the first `2^6` positions of the slot `0` of group `0`. -/
+def lowData (H : (Fin hRunBits → Bool) → K) : Vector K tDataLen :=
+  Vector.ofFn fun i ↦ if i.val < 64 then H (natBits hRunBits i.val) else 0
+
+theorem lowData_getD (H : (Fin hRunBits → Bool) → K) (i : ℕ) :
+    (lowData H).toArray.getD i 0 = if i < 64 then H (natBits hRunBits i) else 0 := by
+  rw [Array.getD_eq_getD_getElem?]
+  by_cases hi : i < tDataLen
+  · rw [Vector.getElem?_toArray, Vector.getElem?_eq_getElem hi, Option.getD_some]
+    simp [lowData]
+  · rw [Vector.getElem?_toArray, Vector.getElem?_eq_none (by omega)]
+    have : ¬ i < 64 := by simp [tDataLen, tKernel, kernelBits, logRows] at hi; omega
+    simp [this]
+
+/-- **`lowData`'s cells**: on the slot `(0, 0)` of group `0`, the table of its first `2^6` cells. -/
+theorem tD_lowData (H : (Fin hRunBits → Bool) → K) (v : Fin 5 → Bool) (x'' : Fin 20 → Bool)
+    (f₀ f₁ : Bool) :
+    tD (tDataOf (lowData H).toArray) v x'' f₀ f₁ =
+      if v = (fun _ ↦ false) ∧ f₀ = false ∧ f₁ = false then
+        lowExt hRunBits (by simp [hRunBits]) H x'' else 0 := by
+  have hX := bitsToNat_lt x''
+  have hv := bitsToNat_lt v
+  have hv0 : v = (fun _ ↦ false) ↔ bitsToNat v = 0 := by
+    constructor
+    · rintro rfl; simp [bitsToNat]
+    · intro h; rw [← natBits_bitsToNat v, h]; funext b; simp [natBits]
+  have hlow : lowExt hRunBits (by simp [hRunBits]) H x'' =
+      if bitsToNat x'' < 64 then H (natBits hRunBits (bitsToNat x'')) else 0 := by
+    unfold lowExt
+    by_cases h : bitsToNat x'' < 64
+    · have hb : ∀ b : Fin 20, hRunBits ≤ b.val → x'' b = false := fun b hb ↦ by
+        rw [← testBit_bitsToNat x'' b]
+        exact Nat.testBit_lt_two_pow (lt_of_lt_of_le h
+          (by have := Nat.pow_le_pow_right (by norm_num : 0 < 2) hb; simpa [hRunBits] using this))
+      rw [ite_eq_left hb, ite_eq_left h]
+      congr 1; funext b
+      simp only [natBits]
+      exact (testBit_bitsToNat x'' (Fin.castLE (by simp [hRunBits]) b)).symm
+    · have hb : ¬ ∀ b : Fin 20, hRunBits ≤ b.val → x'' b = false := fun hb ↦
+        h (by simpa [hRunBits] using bitsToNat_lt_of_high (r := hRunBits) x'' hb)
+      rw [ite_eq_right hb, ite_eq_right h]
+  have hsl : ∀ F : ℕ, slotLimb F < 3 := fun F ↦ by unfold slotLimb; split_ifs <;> omega
+  unfold tD
+  by_cases h11 : f₀ = true ∧ f₁ = true
+  · obtain ⟨rfl, rfl⟩ := h11
+    simp
+  · rw [ite_eq_right h11]
+    have hF : slotLimb (f₀.toNat + 2 * f₁.toNat) = 0 ↔ f₀ = false ∧ f₁ = false := by
+      cases f₀ <;> cases f₁ <;> simp [slotLimb] at h11 ⊢
+    set F := f₀.toNat + 2 * f₁.toNat
+    unfold TData.word tDataOf
+    rw [kernelBits_t]
+    norm_num only
+    by_cases hg : bitsToNat v < 24
+    · rw [ite_eq_left hg, getD_ofFn' _ _ _, dite_eq_left (by omega), getD_ofFn' _ _ _,
+        dite_eq_left (hsl F), getD_ofFn' _ _ _, dite_eq_left (by omega), lowData_getD]
+      simp only
+      by_cases hc : v = (fun _ ↦ false) ∧ f₀ = false ∧ f₁ = false
+      · have hv' : bitsToNat v = 0 := hv0.1 hc.1
+        have hF' : slotLimb F = 0 := hF.2 hc.2
+        rw [ite_eq_left hc, hv', hF', hlow]
+        simp only [zero_add, Nat.zero_div, mul_zero, Nat.zero_mod, zero_mul]
+      · rw [ite_eq_right hc]
+        have : ¬ (3 * (bitsToNat v / 8) + slotLimb F) * 8388608 +
+            (bitsToNat v % 8 * 1048576 + bitsToNat x'') < 64 := by
+          intro hlt
+          apply hc
+          have h1 : bitsToNat v / 8 = 0 := by omega
+          have h2 : slotLimb F = 0 := by omega
+          have h3 : bitsToNat v % 8 = 0 := by omega
+          exact ⟨hv0.2 (by omega), hF.1 h2⟩
+        rw [ite_eq_right this]
+    · rw [ite_eq_right hg]
+      have hc : ¬ (v = (fun _ ↦ false) ∧ f₀ = false ∧ f₁ = false) := fun h ↦ by
+        have := hv0.1 h.1; omega
+      rw [ite_eq_right hc]
+      split_ifs with h1
+      · rw [getD_ofFn' _ _ _, dite_eq_left (hsl F), lowData_getD, ite_eq_right (by omega)]
+      · rfl
+
 end Facts
 
 end Membership.Zk.T
