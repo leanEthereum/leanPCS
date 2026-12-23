@@ -2,6 +2,7 @@
 module
 
 public import Membership.Zk.Compose.Multi.Chain
+public import Membership.Zk.Compose.Real.Masked
 
 /-!
 # Several proofs: one step from the one-proof chain
@@ -11,7 +12,8 @@ The hybrid over the requests (`Chain.lean`) is generic in the honest prover. Her
 opened by `zkProveStopH`, the tree hash a call of `H`; `none` where `hybW1` decides `false` without the distinguisher
 (`W` or `T` refused at every attempt, `maskedA` returning `none`).
 
-* `realGameE_envW_oeq`: `hybW1` after a first phase is the phase, `maskedA`, then the decision (`false` on a refusal).
+* `realGameE_envW_oeq`: `hybW1` after a first phase is the phase, `maskedA` (`Real/Masked.lean`'s
+  `maskedProverWith`), then the decision (`false` on a refusal, `orFalse`).
 * `hybW1_close`: from `EndClose`, `hybW1` and the ideal world are within `chainError N` after any first phase in
   scope (the chain of `Steps.lean`: `layout_close` for `W` and `T`, `boundaryEq`, `EndClose`).
 * `abort_le`: a refusal has probability at most `chainError N` (the chain at the constant decision `true`).
@@ -37,89 +39,23 @@ attribute [local instance] wZkLayout
 
 /-! ## The prover of `hybW1` -/
 
-/-- **`hybW1`'s prover** of a statement from a witness, as an environment's computation: `none` if `W` or `T` is
-refused at every attempt, else its proof (`none` if it makes none). -/
-noncomputable def maskedA (statement : Statement) (witness : Witness) : OracleComp ESpec (Option (Option Proof)) := do
-  let (index, cols) ← prefixE witness
-  let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
-  match ← @maskedCommitH wZkLayout _ _ envOps.hash envOps.perm wDataVars Spec.Frame.logInvRate (wDataOf cols)
-      wMasks with
-  | none => return none
-  | some wCommitted =>
-    let (alpha, ch) ← alphaE statement (indexComOf index) wCommitted.commitment
-    let data := tDataAt statement cols alpha
-    let tMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
-    match ← @maskedCommitH tZkLayout _ _ envOps.hash envOps.perm tDataVars Spec.Frame.logInvRate
-        (tWordsOf data) tMasks with
-    | none => return none
-    | some tCommitted =>
-      let (revealed, r) ← claimsE statement (indexComOf index) wCommitted.commitment tCommitted.commitment ch cols
-      let wO ← @zkProveStopH wZkLayout _ _ envOps.hash envOps.perm _ _ wCommitted
-        (match r with
-          | some (_, claims) => wPointOf claims.witness.point
-          | none => default) grindTries
-      let iO ← indexOpenE index r
-      let tO ← @zkProveStopH tZkLayout _ _ envOps.hash envOps.perm _ _ tCommitted
-        (match r with
-          | some (_, claims) => tPointOf claims.copy.point
-          | none => default) grindTries
-      return some (proofOfAll index data wCommitted.commitment tCommitted.commitment revealed r wO iO tO)
+/-- **`hybW1`'s prover** of a statement from a witness, as an environment's computation (`maskedProverWith`): `none`
+if `W` or `T` is refused at every attempt, else its proof (`none` if it makes none). -/
+noncomputable def maskedA (statement : Statement) (witness : Witness) : OracleComp ESpec (Option (Option Proof)) :=
+  maskedProverWith envOps.hash envOps.perm (fun c ↦ liftE c) statement witness
 
 /-- **`hybW1`'s prover**, a refusal read as no proof. -/
 noncomputable def maskedE (statement : Statement) (witness : Witness) : OracleComp ESpec (Option Proof) :=
   (fun o ↦ o.getD none) <$> maskedA statement witness
 
-/-- The decision on `maskedA`'s result: `false` on a refusal. -/
-noncomputable def orFalse (decide : Option Proof → OracleComp ESpec Bool) : Option (Option Proof) →
-    OracleComp LSpec Bool
-  | none => pure false
-  | some p => embedE (decide p)
-
-/-- `W`'s honest commitment as an environment's, in the game. -/
-theorem embedE_maskedCommitHW {n : Nat} (logInvRate : Nat) (data : Vector K (@ZkLayout.dataLen wZkLayout n))
-    (masks : List (Vector K (2 ^ (n + 2)))) :
-    embedE (@maskedCommitH wZkLayout _ _ envOps.hash envOps.perm n logInvRate data masks) =
-      @maskedCommitH wZkLayout _ _ lazyOps.hash lazyOps.perm n logInvRate data masks := by
-  rw [@maskedCommitH_natural wZkLayout _ _ _ _ _ _ (fun {_} x ↦ embedE x) (fun a ↦ embedE_pure' a)
-    (fun x f ↦ embedE_bind' x f), embedE_envOps_hash, embedE_envOps_perm]
-
-/-- `W`'s honest opening as an environment's, in the game. -/
-theorem embedE_zkProveStopHW {n logInvRate : Nat} (committed : Prover.Committed ⟨n + 2, logInvRate⟩)
-    (p : Vector E n) (fuel : Nat) :
-    embedE (@zkProveStopH wZkLayout _ _ envOps.hash envOps.perm n logInvRate committed p fuel) =
-      @zkProveStopH wZkLayout _ _ lazyOps.hash lazyOps.perm n logInvRate committed p fuel := by
-  rw [@zkProveStopH_natural wZkLayout _ _ _ _ _ _ (fun {_} x ↦ embedE x) (fun a ↦ embedE_pure' a)
-    (fun x f ↦ embedE_bind' x f), embedE_envOps_hash, embedE_envOps_perm]
-
-section W
-
 /-- **`hybW1` after a first phase** is the phase, `hybW1`'s prover, then the decision (`false` on a refusal), as the
 game's output from every state. -/
 theorem realGameE_envW_oeq (start : OracleComp ESpec Start) :
-    OEq (realGameE (envWWith start))
-      (embedE start >>= fun s ↦ embedE (maskedA s.1 s.2.1) >>= orFalse s.2.2) := by
-  have hv : ZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
-  simp only [realGameE, lazyOps_env, envWWith, maskedA, embedE_bind', embedE_pure', bind_assoc, pure_bind,
-    embedE_liftE', hv, ↓reduceIte, embedE_maskedCommitHW, embedE_maskedCommitH]
-  refine OEq.bind (REq.refl _) fun st ↦ ?_
-  refine OEq.bind (REq.refl _) fun x ↦ ?_
-  refine OEq.bind (REq.refl _) fun masks ↦ ?_
-  refine OEq.bind (REq.refl _) fun m ↦ ?_
-  rcases m with _ | wc
-  · exact OEq.refl _
-  · simp only [embedE_bind', bind_assoc, embedE_liftE', embedE_maskedCommitH]
-    refine OEq.bind (REq.refl _) fun a ↦ ?_
-    refine OEq.bind (REq.refl _) fun tm ↦ ?_
-    refine OEq.bind (REq.refl _) fun m ↦ ?_
-    rcases m with _ | tc
-    · simp only [orFalse, embedE_pure', pure_bind]
-      exact OEq.then_false _
-    · simp only [orFalse, embedE_bind', embedE_pure', bind_assoc, pure_bind, embedE_zkProveStopHW,
-        embedE_zkProveStopH]
-      refine OEq.bind (REq.refl _) fun y ↦ ?_
-      exact OEq.refl _
-
-end W
+    OEq (@realGameE wZkLayout (envWWith start))
+      (embedE start >>= fun s ↦ embedE (maskedA s.1 s.2.1) >>= orFalse fun p ↦ embedE (s.2.2 p)) := by
+  rw [realGameE_envWWith]
+  simp only [maskedA, embedE_maskedProverWith]
+  exact OEq.refl _
 
 /-! ## Up to a refusal -/
 
@@ -255,7 +191,8 @@ theorem abort_le (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : Nat
       Pr{let a ← runRom (simulateQ (lazyImpl plainBase) (proverRun start))}[a.2.isSome = true] := by
     unfold hybW1With romWorldE
     rw [pr_eq_of_oeq (realGameE_envW_oeq _)]
-    have e : (embedE (Subtype.val <$> st) >>= fun s ↦ embedE (maskedA s.1 s.2.1) >>= orFalse s.2.2) =
+    have e : (embedE (Subtype.val <$> st) >>= fun s ↦
+        embedE (maskedA s.1 s.2.1) >>= orFalse fun p ↦ embedE (s.2.2 p)) =
         proverRun start >>= fun a ↦ pure a.2.isSome := by
       simp only [st, proverRun, embedE_map, bind_map_left, trueStart, bind_assoc, pure_bind]
       refine bind_congr fun s ↦ bind_congr fun o ↦ ?_
@@ -284,12 +221,12 @@ theorem stepClose_of_end (hend : EndClose) : StepClose maskedE (fun N ↦ 2 * ch
     simp only [honestWithG, proverRun, maskedE, embedE_map, bind_map_left, bind_assoc, pure_bind]
   have eW : Pr{let b ← hybW1With (Subtype.val <$> start)}[b = true] =
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase)
-        (proverRun start >>= fun a ↦ orFalse a.1.1.2.2 a.2))}[b = true] := by
+        (proverRun start >>= fun a ↦ orFalse (fun p ↦ embedE (a.1.1.2.2 p)) a.2))}[b = true] := by
     unfold hybW1With romWorldE
     rw [pr_eq_of_oeq (realGameE_envW_oeq _)]
     simp only [proverRun, embedE_map, bind_map_left, bind_assoc, pure_bind]
   have hagree : ∀ a : GoodStart × Option (Option Proof), ¬ ¬ a.2.isSome = true →
-      embedE (a.1.1.2.2 (a.2.getD none)) = orFalse a.1.1.2.2 a.2 := by
+      embedE (a.1.1.2.2 (a.2.getD none)) = orFalse (fun p ↦ embedE (a.1.1.2.2 p)) a.2 := by
     intro a ha
     rcases a with ⟨s, _ | p⟩
     · simp at ha
