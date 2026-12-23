@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.Real.Close
+public import Membership.Zk.Compose.Real.Couple
 
 /-!
 # Membership v5d's zero knowledge: the first step (WP-ZK4)
@@ -11,4 +11,17 @@ public import Membership.Zk.Compose.Real.Close
 * `Masked.lean`: `hybW1`'s prover in any monad (`maskedProverWith`; `realGameE_envWWith`).
 * `Close.lean`: `RealClosePre` from the deployed prover's step in the random-permutation model (`DeployedClose`) and
   the masked prover's calls (`MaskedCost`): `realClosePre_of`.
+* `Cost.lean`: the masked prover's calls, `maskedCost_holds`.
+* `Deployed.lean`: `DeployedClose` from a coupling at every fixed permutation (`DeployedCoupled`) and the deployed
+  prover's degenerate runs (`DeployedBad`): `deployedClose_of`, `realClosePre_of_parts`.
+* `Pieces.lean`: the masked commitment and opening are the deployed ones off the degenerate runs, at a function
+  (`maskedCommitH_first`, `zkProveStopH_eq_proveH`).
+* `Report.lean`: the reporting prover's proof is the deployed prover's at every fixed permutation; `RealClosePre` from
+  the provers' coupling (`ProverCoupling`) and the bad runs (`DeployedBad`): `realClosePre_of_provers`.
+* `Coins.lean`: the model's coins at a fixed permutation; the deployed and masked provers' tables of `W` and `T`
+  coupled equal (`wTables_coupled`, `tTables_coupled`).
+* `Pure.lean`: the provers' pieces at functions for the oracles, as values; the mask draws at a fixed permutation.
+* `Couple.lean`: the deployed prover has the law of its form on uniform tables (`deployedF_relTriple_unif`);
+  `RealClosePre` from that form's coupling with the masked prover (`UnifCoupling`) and the bad runs
+  (`DeployedBad`): `realClosePre_of_unif`.
 -/
