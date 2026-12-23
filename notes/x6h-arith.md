@@ -129,7 +129,8 @@ Keccak-f[1600] exactly on both instances (§2), cells are in `GF(4)` by the form
 
 Tests: `tests/packed.rs` (a small packed circuit with a port: honest claims hold, openings verify, the contract is
 the verifier word for word; each fold value and `σ(t)` changed, and 256 changed cells over every Keccak region's
-roles — the other elements of `GF(4)` and a word outside it — each leave a false claim); `tests/pi2_real.rs` with
+roles — the other elements of `GF(4)` and a word outside it — each leave a false claim; another statement on the
+honest witness leaves a false claim on `Q`); `tests/pi2_real.rs` with
 `PI2_PACKED=1` (the real proof, end to end as for 2.a, not pinned).
 
 ## 5. Prover (measured)

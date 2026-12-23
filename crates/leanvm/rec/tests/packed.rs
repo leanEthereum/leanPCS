@@ -10,6 +10,7 @@
 //!   instance's bit, both bits; and a word outside `GF(4)`) is rejected by `spec::Circuit::check` and leaves a false
 //!   claim on `Q`;
 //! - a changed fold value or `σ(t)` in the stream leaves a false claim.
+//! - another statement on the honest witness (a dishonest public side) leaves a false claim on `Q`.
 //!
 //! `cargo test --release -p leanvm_rec --test packed -- --nocapture`
 
@@ -135,6 +136,22 @@ fn packed_piop() {
         }
     }
     println!("the stream's 8 fold values and σ(t): each changed leaves a false claim");
+
+    // Another statement on the honest witness (the port pushes the true digest, the public side claims another): the
+    // copy sum is not `c(α)`, and no slot of `Q` absorbs the difference (the layout lemma, `notes/x6h-arith.md` §4).
+    for byte in [0usize, 13, 31] {
+        let mut other = public.clone();
+        other.statement[byte] ^= 0x40;
+        let (statement, values) = adapt::public_values(&other);
+        let claim = contract::claim_of(&statement);
+        let proved = prove_with(&circuit, &spec, &setup, &iv, &claim, &values, &witness, false);
+        let holds = claims_hold(&proved, &setup);
+        assert!(
+            !holds[2],
+            "another statement (byte {byte}): the claim on Q is false ({holds:?})"
+        );
+    }
+    println!("another statement on the honest witness: the claim on Q is false");
 
     // A changed word at a wired cell of every role of every Keccak region.
     let w = 8usize;
