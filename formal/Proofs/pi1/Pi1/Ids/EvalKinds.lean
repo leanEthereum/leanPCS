@@ -154,6 +154,94 @@ theorem constraintRelationE_cterms (S : Shape) (parts : List (TablePart E)) (pw 
   exact lineStep_cterms _ _ _ _ _ _ _ _ (tablesStep_cterms S gamma t w _ _ (by simp)) tm htm
 
 
+/-! ## Every relation's terms -/
+
+/-- **A relation's kind**: on `C1`, its terms at prefixes of the digits, `y(t)` or Flock's point; its slots at
+`y(t)`. -/
+def Kind (w y fp : List E) (r : Relation E) : Prop :=
+  (r.commitment = .c1 → ∀ tm ∈ r.terms, (∃ k, tm.point = w.take k) ∨ tm.point = y ∨ tm.point = fp) ∧
+    ∀ tm ∈ r.terms, ∀ j, tm.column = .qflockSlot j → tm.point = y
+
+theorem kind_of_other {w y fp : List E} {r : Relation E} {c : Commitment} (hc : c ≠ .c1)
+    (h : ∀ tm ∈ r.terms, tm.column.commitment = c) : Kind w y fp r := by
+  refine ⟨fun h1 tm htm ↦ absurd ((h tm htm).symm.trans ((commitment_of h tm htm).trans h1)) hc,
+    fun tm htm j hj ↦ ?_⟩
+  have := h tm htm
+  rw [hj] at this
+  exact absurd this.symm hc
+
+theorem kind_of_pts {w y fp : List E} {r : Relation E}
+    (h : ∀ tm ∈ r.terms, (∃ k, tm.point = w.take k) ∧ ∀ j, tm.column ≠ .qflockSlot j) : Kind w y fp r :=
+  ⟨fun _ tm htm ↦ Or.inl (h tm htm).1, fun tm htm j hj ↦ absurd hj ((h tm htm).2 j)⟩
+
+theorem mem_relsAt_cases (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E) (r : Relation E)
+    (hr : r ∈ relsAt D s ch fd t vals) :
+    r = ringRel D fd ∨ r ∈ (mOf D s ch t vals).relations ∨ r = heapValRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∨
+      r = treeRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∨
+      r = rootRel D.shape (weightsOf (ch.getD 0 0)) (ch.getD 1 0) ∨
+      r = cqRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∨
+      ∃ bi ∈ D.shape.heap.blocks.zipIdx, r = blockRelE D.shape.heap.h (activeOf D s t) (wOf D.shape t)
+        (mOf D s ch t vals) bi := by
+  rw [relsAt_eq, Array.toList_push] at hr
+  rcases List.mem_append.mp hr with hr | hr
+  · exact Or.inr (heapRelationsE_back _ _ _ _ _ _ _ r (Array.mem_toList_iff.mp hr))
+  · exact Or.inl (List.mem_singleton.mp hr)
+
+/-- **The relations at `t`, every one, by kind.** -/
+theorem relsAt_kinds (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E) :
+    ∀ r ∈ relsAt D s ch fd t vals, Kind (wOf D.shape t) (yOf D.shape t) (flockPointAt D.κ fd) r := by
+  intro r hr
+  rcases mem_relsAt_cases D s ch fd t vals r hr with rfl | hm | rfl | rfl | rfl | rfl | ⟨bi, -, rfl⟩
+  · refine ⟨fun _ tm htm ↦ ?_, fun tm htm j hj ↦ ?_⟩
+    · simp only [ringRel, List.mem_singleton] at htm
+      subst htm
+      exact Or.inr (Or.inr rfl)
+    · simp only [ringRel, List.mem_singleton] at htm
+      subst htm
+      cases hj
+  · rw [mOf_relations] at hm
+    simp only [Array.mem_push] at hm
+    rcases hm with (((((hm | rfl) | rfl) | rfl) | rfl) | rfl) | rfl
+    · rcases mfold_back _ _ _ _ _ _ _ r hm with hm | ⟨tab, -, v, hv⟩
+      · simp at hm
+      · exact kind_of_pts fun tm htm ↦ by
+          obtain ⟨c, k, rfl⟩ := tablePartE_terms _ _ _ _ _ _ r hv tm htm
+          exact ⟨⟨_, rfl⟩, fun _ h ↦ by cases h⟩
+    · exact kind_of_pts fun tm htm ↦ by
+        simp only [List.mem_singleton] at htm; subst htm; exact ⟨⟨_, rfl⟩, fun _ h ↦ by cases h⟩
+    · exact kind_of_other (c := .setup) (by decide) fun tm htm ↦ by
+        simp only [List.mem_singleton] at htm; subst htm; rfl
+    · exact kind_of_pts fun tm htm ↦ by
+        obtain ⟨k, -, rfl⟩ := List.mem_map.mp htm; exact ⟨⟨_, rfl⟩, fun _ h ↦ by cases h⟩
+    · exact kind_of_pts fun tm htm ↦ by
+        simp only [List.mem_singleton] at htm; subst htm; exact ⟨⟨_, rfl⟩, fun _ h ↦ by cases h⟩
+    · exact kind_of_other (c := .setup) (by decide) fun tm htm ↦ by
+        simp only [List.mem_singleton] at htm; subst htm; rfl
+    · refine ⟨fun _ tm htm ↦ ?_, fun tm htm j hj ↦ ?_⟩
+      · obtain ⟨-, -, h | ⟨j, -, h⟩⟩ := constraintRelationE_cterms _ _ _ _ _ _ _ tm htm
+        · exact Or.inl ⟨h.choose, h.choose_spec.1⟩
+        · exact Or.inr (Or.inl h)
+      · obtain ⟨-, -, ⟨k, -, h⟩ | ⟨j', -, h⟩⟩ := constraintRelationE_cterms _ _ _ _ _ _ _ tm htm
+        · exact absurd hj (h j)
+        · exact h
+  · exact kind_of_other (c := .c2) (by decide) fun tm htm ↦ by
+      simp only [heapValRel, List.mem_singleton] at htm; subst htm; rfl
+  · exact kind_of_other (c := .c2) (by decide) fun tm htm ↦ by
+      simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
+      rcases htm with rfl | rfl | rfl | rfl <;> rfl
+  · exact kind_of_other (c := .c2) (by decide) fun tm htm ↦ by
+      simp only [rootRel, List.mem_singleton] at htm; subst htm; rfl
+  · exact kind_of_other (c := .c2) (by decide) fun tm htm ↦ by
+      simp only [cqRel, quotientTermsE_eq] at htm
+      obtain ⟨i, -, h1, -, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
+      rw [h1]; rfl
+  · exact kind_of_other (c := .c2) (by decide) fun tm htm ↦ by
+      rw [blockRelE_eq] at htm
+      rcases List.mem_cons.mp htm with rfl | htm
+      · rfl
+      · obtain ⟨i, -, h1, -, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
+        rw [h1]; rfl
+
 end Pi1.Ids
 
 end
