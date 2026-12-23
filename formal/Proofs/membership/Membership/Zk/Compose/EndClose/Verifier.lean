@@ -198,7 +198,7 @@ theorem embedE_sampleWith (ch : Chain) :
     Membership.Completeness.sampleWith_natural (fun {_} x ↦ hpGame x) hpGame_pure hpGame_bind]
   congr 1
 
-theorem embedE_alphaE (statement : Statement) (indexCom wCom : Commitment) :
+theorem embedE_alphaE_verifier (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = hpGame (do
       let chain ← Chain.initWith hpPerm (label indexCom statement)
       (chain.absorbAll [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2,
@@ -246,7 +246,7 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
     ∃ t r : E, claimsAt logRows z.1.1.g.1.1.words z.1.1.m.alpha z.1.1.m.s t r (z.1.1.revealed.getD 0 0)
       (z.1.1.revealed.getD 1 0) (z.1.1.revealed.getD 2 0) (z.1.1.revealed.getD 3 0) (z.1.1.revealed.getD 4 0) =
         some cl := by
-  simp only [preAWith, midWith, embedE_alphaE, embedE_sampleWith, verifyL_hp, runR_bind, runR_pure,
+  simp only [preAWith, midWith, embedE_alphaE_verifier, embedE_sampleWith, verifyL_hp, runR_bind, runR_pure,
     mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
   obtain ⟨zg, -, zi, -, zp, -, zm, ⟨zwm, -, zw, -, za, ha, ztm, htm, zc, hc, zs, hs, rfl⟩, zr, hrr, rfl⟩ := hz
   -- the oracles' states keep the forward calls
