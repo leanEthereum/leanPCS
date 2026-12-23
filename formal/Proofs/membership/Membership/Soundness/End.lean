@@ -1,0 +1,69 @@
+module
+
+public import Membership.Soundness.Core
+
+/-!
+# Membership's knowledge soundness, from the PCS layer's bounds
+
+**`knowledgeSoundness_of_needs`**: given the circuit's and the claims' facts (`Ingredients`) and the PCS layer's three
+bounds (`Needs`, for leanPCS's extractor `pcsExt`), `Security.Membership.KnowledgeSoundness` holds of the extractor
+that decodes the words `pcsExt` extracts at `W`'s commitment: a break is an accepted frame from which the extractor
+finds no witness, so one of `FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets (`extracts_of`), whose bounds add
+up to `ksBound`.
+-/
+
+@[expose] public section
+
+namespace Membership.Soundness
+
+/-- **The union bound.** -/
+theorem Pr_or_le {α : Type} (c : Rpm.Coins α) (p q : α → Prop) :
+    Rpm.Pr c (fun a ↦ p a ∨ q a) ≤ Rpm.Pr c p + Rpm.Pr c q := by
+  induction c with
+  | pure a =>
+    simp only [Rpm.Pr_pure]
+    split_ifs <;> simp_all
+  | query n k ih =>
+    rw [Rpm.Pr_query, Rpm.Pr_query, Rpm.Pr_query, ← add_div]
+    refine div_le_div_of_nonneg_right ?_ (by positivity)
+    rw [List.sum_ofFn, List.sum_ofFn, List.sum_ofFn, ← Finset.sum_add_distrib]
+    exact Finset.sum_le_sum fun i _ ↦ ih i
+
+variable (ing : Ingredients) (pcsExt : LeanPcs.CommitmentExtractor)
+
+/-- The three bounds add up to `ksBound`. -/
+theorem bounds_eq (Q : Nat) :
+    (((Q : Rat) + 2 ^ 33) / 2 ^ 128 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256) +
+        ((3 * LeanPcs.extractionBound (Q + 2 ^ 33) + ((Q : Rat) + 2 ^ 33) / 2 ^ 128) +
+          (((Q : Rat) + 2 ^ 33) / 2 ^ 127 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256)) =
+      Security.Membership.ksBound Q := by
+  unfold Security.Membership.ksBound
+  generalize LeanPcs.extractionBound (Q + 2 ^ 33) = b
+  ring
+
+/-- A break is one of the three events. -/
+theorem break_imp {o : TraceOutcome}
+    (hb : Security.Membership.BreaksKnowledgeSoundness (extractor pcsExt ing.decode) o.outcome) :
+    FrameMismatch o ∨ (PcsBreak pcsExt o ∨ ChainHit pcsExt (bad₁ ing) (bad₂ ing) (bad₃ ing) o) := by
+  obtain ⟨hacc, hne⟩ := hb
+  by_contra hno
+  simp only [not_or] at hno
+  exact hne (extracts_of ing pcsExt hacc hno.1 hno.2.1 hno.2.2)
+
+/-- **Membership's knowledge soundness, from the PCS layer's three bounds.** -/
+theorem knowledgeSoundness_of_needs (h : Needs pcsExt) :
+    Security.Membership.KnowledgeSoundness (extractor pcsExt ing.decode) := by
+  intro adversary Q hQ
+  rw [Pr_experiment adversary, ← bounds_eq Q]
+  refine (Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
+  refine (Pr_or_le _ _ _).trans ((add_le_add le_rfl (Pr_or_le _ _ _)).trans ?_)
+  exact add_le_add (h.frame adversary Q hQ) (add_le_add (h.pcs adversary Q hQ)
+    (h.chain _ _ _ (card_bad₁ ing) (card_bad₂ ing) (card_bad₃ ing) adversary Q hQ))
+
+end Membership.Soundness
+
+/-- info: 'Membership.Soundness.knowledgeSoundness_of_needs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.knowledgeSoundness_of_needs
+
+end
