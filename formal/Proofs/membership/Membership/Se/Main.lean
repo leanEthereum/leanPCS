@@ -16,7 +16,6 @@ again, which the extractor ignores (**`se_le_ideal`**).
 
 @[expose] public section
 
-set_option warningAsError false -- WIP
 
 namespace Membership.Se
 
@@ -109,7 +108,7 @@ theorem ksAnswer_coin (n : Nat) (t : RState × Rpm.Log × MemWorld) :
   show (fun z ↦ (z.1.1.1, (z.1.1.2, z.1.2, z.2))) <$>
     (((((rAnswer _).run t.1).interp Rpm.recordQuery).run t.2.1).interp simulator.handle).run t.2.2 = _
   rw [e]
-  simp only [Rpm.Free.interp_map, StateT.run_map, Rpm.Free.interp_ask, PcsUse.run_recordQuery, Functor.map_map]
+  simp only [Rpm.Free.interp_map, StateT.run_map, Rpm.Free.interp_ask, Functor.map_map]
   rfl
 
 theorem ksAnswer_from {q : Rpm.PermutationQuery} {t : RState × Rpm.Log × MemWorld} (h : t.1.fromProofs q = true) :
@@ -119,7 +118,7 @@ theorem ksAnswer_from {q : Rpm.PermutationQuery} {t : RState × Rpm.Log × MemWo
   have e : (rAnswer (.model (.permutation q))).run t.1 =
       (fun r ↦ (r.1, { t.1 with world := r.2 })) <$> Rpm.liftCoins (simulator.answer t.1.world q) := by
     show (if t.1.fromProofs q then _ else _) = _
-    rw [if_pos h]
+    rw [ite_eq_left h]
   show (fun z ↦ (z.1.1.1, (z.1.1.2, z.1.2, z.2))) <$>
     (((((rAnswer _).run t.1).interp Rpm.recordQuery).run t.2.1).interp simulator.handle).run t.2.2 = _
   rw [e]
@@ -134,7 +133,7 @@ theorem ksAnswer_pub {q : Rpm.PermutationQuery} {t : RState × Rpm.Log × MemWor
       (fun a ↦ (a, { t.1 with world := stepW t.1.world (toLanes q) (LeanPcs.state320Equiv a) })) <$>
         (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp LeanVM.Semantics.KeccakState) := by
     show (if t.1.fromProofs q then _ else _) = _
-    rw [if_neg (by simp [h])]
+    rw [ite_eq_right (by simp [h])]
   show (fun z ↦ (z.1.1.1, (z.1.1.2, z.1.2, z.2))) <$>
     (((((rAnswer _).run t.1).interp Rpm.recordQuery).run t.2.1).interp simulator.handle).run t.2.2 = _
   rw [e]
@@ -151,7 +150,7 @@ theorem ksAnswer_sim {st : Statement} (h : Simulable st) (t : RState × Rpm.Log 
   have e : (rAnswer (.simulate st)).run t.1 =
       (fun r ↦ (r.1, ⟨r.2, t.1.proofs ++ [(t.1.world, r.2)]⟩)) <$> Rpm.liftCoins (simulator.prove t.1.world st) := by
     show (if Simulable st then _ else _) = _
-    rw [if_pos h]
+    rw [ite_eq_left h]
   show (fun z ↦ (z.1.1.1, (z.1.1.2, z.1.2, z.2))) <$>
     (((((rAnswer _).run t.1).interp Rpm.recordQuery).run t.2.1).interp simulator.handle).run t.2.2 = _
   rw [e]
@@ -163,7 +162,7 @@ theorem ksAnswer_not_sim {st : Statement} (h : ¬ Simulable st) (t : RState × R
     (ksAnswer (.simulate st)).run t = pure (none, t) := by
   have e : (rAnswer (.simulate st)).run t.1 = pure (none, t.1) := by
     show (if Simulable st then _ else _) = _
-    rw [if_neg h]
+    rw [ite_eq_right h]
   show (fun z ↦ (z.1.1.1, (z.1.1.2, z.1.2, z.2))) <$>
     (((((rAnswer _).run t.1).interp Rpm.recordQuery).run t.2.1).interp simulator.handle).run t.2.2 = _
   rw [e]
@@ -302,6 +301,158 @@ theorem bad_check (q : Rpm.Query) (s : SeState simulator) (h : s.touched = true)
     · rw [seModel_pub (by simpa using hf)]
       exact Rpm.Free.allLeaves_map ((allLeaves_true _).mono fun _ _ ↦ h)
 
+/-! ## The setup -/
+
+theorem interp_bind' {Q : Type} {A : Q → Type} {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type}
+    (answer : (q : Q) → m (A q)) (c : Rpm.Free Q A α) (f : α → Rpm.Free Q A β) :
+    (c >>= f).interp answer = c.interp answer >>= fun a ↦ (f a).interp answer :=
+  Rpm.Free.interp_bind answer c f
+
+theorem seModel_nil_step (q : Rpm.Query) (W : MemWorld) (L : Rpm.Log) (b : Bool) :
+    (seModel simulator q).run ⟨W, [], L, b⟩ =
+      (fun r ↦ (r.1, (⟨r.2, [], L ++ [⟨q, r.1⟩], b⟩ : SeState simulator))) <$> (simulator.handle q).run W := by
+  rcases q with n | q <;> rfl
+
+/-- **Before any proof, the experiment's state is the simulator's with the calls recorded.** -/
+theorem seModel_nil {α : Type} : ∀ (c : Rpm.Comp α) (W : MemWorld) (L : Rpm.Log) (b : Bool),
+    (c.interp (seModel simulator)).run ⟨W, [], L, b⟩ =
+      (fun z ↦ (z.1.1, (⟨z.2, [], L ++ z.1.2, b⟩ : SeState simulator))) <$>
+        ((recorded c).interp simulator.handle).run W
+  | .pure a, W, L, b => by
+    rw [show (Rpm.Free.pure a : Rpm.Comp α) = pure a from rfl, PcsUse.recorded_pure]
+    change Rpm.Free.pure _ = Rpm.Free.pure ((a, (⟨W, [], L ++ [], b⟩ : SeState simulator)))
+    rw [List.append_nil]
+  | .query q k, W, L, b => by
+    have hq : Rpm.Free.query q k = Rpm.Free.ask q >>= k := rfl
+    rw [hq, PcsUse.recorded_ask_bind, interp_bind', Rpm.Free.interp_ask, StateT.run_bind, seModel_nil_step,
+      bind_map_left, interp_bind', Rpm.Free.interp_ask, StateT.run_bind, map_bind]
+    refine bind_congr fun r ↦ ?_
+    rw [Rpm.Free.interp_map, StateT.run_map, Functor.map_map, seModel_nil (k r.1)]
+    simp only [List.append_assoc]
+
+/-- The setup's record is its own log. -/
+theorem recorded_setup :
+    recorded Security.Membership.setup = (fun p ↦ (p, p.2)) <$> Security.Membership.setup :=
+  PcsUse.recorded_recorded _
+
+/-- **The setup's run in the simulator's world.** -/
+noncomputable abbrev setupRun : Rpm.Coins ((Option LeanPcs.Commitment × Rpm.Log) × MemWorld) :=
+  (Security.Membership.setup.interp simulator.handle).run MemWorld.start
+
+theorem se_setup :
+    (Security.Membership.setup.interp (seModel simulator)).run ⟨MemWorld.start, [], [], false⟩ =
+      (fun z ↦ (z.1, (⟨z.2, [], z.1.2, false⟩ : SeState simulator))) <$> setupRun := by
+  rw [seModel_nil, recorded_setup, Rpm.Free.interp_map, StateT.run_map, Functor.map_map]
+  simp only [List.nil_append]
+
+/-! ## The two experiments after the setup -/
+
+/-- **Simulation-extractability's experiment after the setup**: the adversary, the calls recorded so far, the frame
+check. -/
+noncomputable def seRest (adversary : SeAdversary) :
+    (Option LeanPcs.Commitment × Rpm.Log) × MemWorld → Rpm.Coins (SeOutcome × SeState simulator)
+  | ((none, L0), W) => pure (SeOutcome.mk default false false [], ⟨W, [], L0, false⟩)
+  | ((some index, L0), W) =>
+    ((adversary index).interp (seAnswer simulator)).run ⟨W, [], L0, false⟩ >>= fun p ↦
+      ((Security.Membership.accepts index p.1).interp (seModel simulator)).run { p.2 with touched := false } >>=
+        fun r ↦ pure (SeOutcome.mk p.1 r.1 r.2.touched p.2.log, r.2)
+
+theorem seExperiment_eq (adversary : SeAdversary) :
+    seExperiment simulator adversary = Prod.fst <$> (setupRun >>= seRest adversary) := by
+  unfold seExperiment
+  rw [StateT.run'_eq, StateT.run_bind, se_setup, bind_map_left]
+  congr 1
+  refine bind_congr fun z ↦ ?_
+  obtain ⟨⟨index, L0⟩, W⟩ := z
+  cases index <;> rfl
+
+/-- **Knowledge soundness's experiment after the setup**, with the adversary `B`. -/
+noncomputable def ksRest (B : Security.Membership.Adversary) :
+    (Option LeanPcs.Commitment × Rpm.Log) × MemWorld → Rpm.Coins (Security.Membership.Outcome × MemWorld)
+  | ((none, L0), W) => pure (⟨default, L0, false⟩, W)
+  | ((some index, L0), W) =>
+    ((recorded (B index)).interp simulator.handle).run W >>= fun p ↦
+      ((Security.Membership.accepts index p.1.1).interp simulator.handle).run p.2 >>= fun r ↦
+        pure (⟨p.1.1, L0 ++ p.1.2, r.1⟩, r.2)
+
+theorem idealExperiment_eq (B : Security.Membership.Adversary) :
+    idealExperiment B = Prod.fst <$> (setupRun >>= ksRest B) := by
+  unfold idealExperiment Security.Membership.knowledgeSoundnessExperiment
+  rw [StateT.run'_eq]
+  simp only [interp_bind', StateT.run_bind]
+  congr 1
+  refine bind_congr fun z ↦ ?_
+  obtain ⟨⟨index, L0⟩, W⟩ := z
+  cases index
+  · rfl
+  · simp only [interp_bind', StateT.run_bind]
+    rfl
+
+/-! ## The reduction after the setup -/
+
+/-- **The reduction's run after the setup**, recorded and run in the simulator's world: the adversary answered by
+`ksAnswer`, from the reduction's copy rebuilt from the setup's log (when `full`), the setup's calls asked again in
+front of the record. -/
+theorem ks_after (adversary : SeAdversary) (full : Bool) (index : LeanPcs.Commitment)
+    (z : (Option LeanPcs.Commitment × Rpm.Log) × MemWorld)
+    (hz : (Security.Membership.setup.interp simulator.handle).run z.2 = pure z ∧
+      z.2 = replayLog MemWorld.start z.1.2 ∧ FInv z.2) :
+    ((recorded (reduction adversary full index)).interp simulator.handle).run z.2 =
+      (fun w ↦ ((w.1, (if full then z.1.2 else []) ++ w.2.2.1), w.2.2.2)) <$>
+        ((adversary index).interp ksAnswer).run (⟨if full then z.2 else MemWorld.start, []⟩, [], z.2) := by
+  have hY : ∀ b : RState, ((recorded (Prod.fst <$> ((adversary index).interp rAnswer).run b)).interp
+      simulator.handle).run z.2 = (fun w ↦ ((w.1, w.2.2.1), w.2.2.2)) <$>
+        ((adversary index).interp ksAnswer).run (b, [], z.2) := by
+    intro b
+    rw [PcsUse.recorded_map, Rpm.Free.interp_map, StateT.run_map]
+    unfold recorded
+    rw [PcsUse.run_interp_compose, Functor.map_map]
+  cases full
+  · show ((recorded (Prod.fst <$> ((adversary index).interp rAnswer).run ⟨MemWorld.start, []⟩)).interp
+      simulator.handle).run z.2 = _
+    rw [hY]
+    simp only [Bool.false_eq_true, ↓reduceIte, List.nil_append]
+  · show ((recorded ((fun r ↦ replayLog MemWorld.start r.2) <$> Security.Membership.setup >>= fun world ↦
+      Prod.fst <$> ((adversary index).interp rAnswer).run ⟨world, []⟩)).interp simulator.handle).run z.2 = _
+    rw [PcsUse.recorded_bind, interp_bind', StateT.run_bind, PcsUse.recorded_map, recorded_setup,
+      Functor.map_map, Rpm.Free.interp_map, StateT.run_map, hz.1, map_pure, pure_bind]
+    simp only [← hz.2.1, ↓reduceIte]
+    rw [Rpm.Free.interp_map, StateT.run_map, hY, Functor.map_map]
+
+/-! ## The extractor's log -/
+
+/-- The extractor reads only the calls of `π`, `π⁻¹` of a log. -/
+theorem extractor_congr {l₁ l₂ : Rpm.Log} (h : LeanPcs.commitQueries l₁ = LeanPcs.commitQueries l₂)
+    (st : Statement) (data : Spec.Bytes) :
+    Soundness.membershipExtractor st data l₁ = Soundness.membershipExtractor st data l₂ := by
+  have hp : ∀ shape c, LeanPcs.pcsExtractor shape c l₁ = LeanPcs.pcsExtractor shape c l₂ := fun shape c ↦ by
+    unfold LeanPcs.pcsExtractor LeanPcs.commitEvals
+    rw [h]
+  simp only [Soundness.membershipExtractor, Soundness.extractor, hp]
+
+/-- **The knowledge-soundness log extracts as the simulation-extractability one**: the setup's calls asked again
+change nothing, nor do coins. -/
+theorem extract_logs (full : Bool) (L0 X₁ X₂ : Rpm.Log)
+    (hX : LeanPcs.commitQueries X₁ = LeanPcs.commitQueries X₂) (st : Statement) (data : Spec.Bytes) :
+    Soundness.membershipExtractor st data (L0 ++ ((if full then L0 else []) ++ X₂)) =
+      Soundness.membershipExtractor st data (L0 ++ X₁) := by
+  have h₂ : LeanPcs.commitQueries (L0 ++ X₂) = LeanPcs.commitQueries (L0 ++ X₁) := by
+    rw [commitQueries_app, commitQueries_app, hX]
+  cases full
+  · simp only [Bool.false_eq_true, ↓reduceIte, List.nil_append]
+    exact extractor_congr h₂ st data
+  · simp only [↓reduceIte]
+    rw [← List.append_assoc]
+    have hins : ∀ shape c, LeanPcs.pcsExtractor shape c (L0 ++ L0 ++ X₂) = LeanPcs.pcsExtractor shape c (L0 ++ X₂) :=
+      fun shape c ↦ PcsUse.pcsExtractor_insert shape c fun e he ↦ ⟨e, he, rfl⟩
+    refine Eq.trans ?_ (extractor_congr h₂ st data)
+    simp only [Soundness.membershipExtractor, Soundness.extractor, hins]
+
+theorem allQueries_true {Q : Type} {A : Q → Type} {α : Type} :
+    ∀ c : Rpm.Free Q A α, c.AllQueries fun _ ↦ True
+  | .pure _ => trivial
+  | .query _ k => ⟨trivial, fun r ↦ allQueries_true (k r)⟩
+
 /-- **Simulation-extractability's experiment is no likelier to be won than knowledge soundness's in the simulator's
 world is broken by the reduction**, when the adversary asks for proofs only if `full`. -/
 theorem se_le_ideal (adversary : SeAdversary) (full : Bool)
@@ -309,8 +460,50 @@ theorem se_le_ideal (adversary : SeAdversary) (full : Bool)
     Rpm.Pr (seExperiment simulator adversary) (BreaksSimExtractability Soundness.membershipExtractor) ≤
       Rpm.Pr (idealExperiment (reduction adversary full))
         (BreaksKnowledgeSoundness Soundness.membershipExtractor) := by
-  sorry
+  classical
+  rw [seExperiment_eq, idealExperiment_eq, Soundness.Pr_map, Soundness.Pr_map]
+  refine PcsUse.Pr_bind_le_of_allLeaves allLeaves_setup fun z hz ↦ ?_
+  obtain ⟨⟨index, L0⟩, W⟩ := z
+  cases index with
+  | none =>
+    show Rpm.Pr (Rpm.Free.pure _) _ ≤ _
+    rw [Rpm.Pr_pure, ite_eq_right (by simp [BreaksSimExtractability])]
+    exact Rpm.Pr_nonneg _ _
+  | some index =>
+    show Rpm.Pr (((adversary index).interp (seAnswer simulator)).run ⟨W, [], L0, false⟩ >>= _) _ ≤
+      Rpm.Pr (((recorded (reduction adversary full index)).interp simulator.handle).run W >>= _) _
+    rw [ks_after adversary full index ((some index, L0), W) hz, bind_map_left]
+    refine PcsUse.Pr_interp_le (seAnswer simulator) ksAnswer (SeGood full) (RelA full L0 []) (fun _ ↦ False)
+      (fun q hq s t h ↦ coupled_step full L0 [] q hq s t h) (fun _ _ h ↦ h.elim) _ _ _ _ ?_ (fun _ _ h ↦ h.elim)
+      (adversary index) (hgood index) _ _
+      (Or.inl ⟨rfl, fun h ↦ by simp [h], fun _ ↦ rfl, inv_nil hz.2.2, [], [], (List.append_nil L0).symm, rfl, rfl⟩)
+    intro attempt s t h
+    obtain ⟨-, -, -, hinv, X₁, X₂, h₁, h₂, hX⟩ := h
+    refine PcsUse.Pr_interp_le (seModel simulator) simulator.handle (fun _ ↦ True) RelC
+      (fun s ↦ s.touched = true) (fun q _ s T h ↦ coupled_check q s T h) (fun q s h ↦ bad_check q s h) _ _ _ _ ?_ ?_
+      (Security.Membership.accepts index attempt) (allQueries_true _) _ _ (Or.inl ⟨rfl, hinv⟩)
+    · intro acc s' T' hC
+      simp only [Rpm.Free.pure_def, Rpm.Pr_pure]
+      by_cases hw : BreaksSimExtractability Soundness.membershipExtractor ⟨attempt, acc, s'.touched, s.log⟩
+      · obtain ⟨ha, ht, hn⟩ := hw
+        rw [ite_eq_left ⟨ha, ht, hn⟩, ite_eq_left]
+        refine ⟨ha, fun he ↦ hn ?_⟩
+        rw [h₂, List.nil_append] at he
+        rw [h₁]
+        unfold Security.Membership.Extracts at he ⊢
+        simpa only [extract_logs full L0 X₁ X₂ hX] using he
+      · rw [ite_eq_right hw]
+        split_ifs <;> norm_num
+    · intro acc s' hb
+      simp only [Rpm.Free.pure_def, Rpm.Pr_pure]
+      rw [ite_eq_right]
+      rintro ⟨-, ht, -⟩
+      simp_all
 
 end Membership.Se
+
+/-- info: 'Membership.Se.se_le_ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Se.se_le_ideal
 
 end

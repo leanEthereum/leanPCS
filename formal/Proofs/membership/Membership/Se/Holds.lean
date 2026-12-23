@@ -16,9 +16,7 @@ asked, no setup run again): within `seBound k Q`.
 
 @[expose] public section
 
-set_option warningAsError false -- WIP
 
-set_option warningAsError false -- WIP
 
 namespace Membership.Se
 
@@ -99,5 +97,9 @@ theorem simExtractable_holds :
     linarith
 
 end Membership.Se
+
+/-- info: 'Membership.Se.simExtractable_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Se.simExtractable_holds
 
 end
