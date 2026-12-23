@@ -168,3 +168,23 @@ theorem run_simulateQ_liftM_of_coins {σ : Type}
 end Coins
 
 end Common
+
+/-- info: 'Common.run_rerun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.run_rerun
+
+/-- info: 'Common.QueryCostAtMost.of_bind' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.QueryCostAtMost.of_bind
+
+/-- info: 'Common.QueryCostAtMost.of_bind_mem_support' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.QueryCostAtMost.of_bind_mem_support
+
+/-- info: 'Common.isWeightBound_simulateQ' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.isWeightBound_simulateQ
+
+/-- info: 'Common.run_simulateQ_liftM_of_coins' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.run_simulateQ_liftM_of_coins

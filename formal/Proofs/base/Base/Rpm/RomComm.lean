@@ -77,3 +77,11 @@ theorem run_query_bind_evalDistEq (t : ι) (oa : OracleComp (unifSpec + hs) α)
   exact lhsRun_eq_rhsRun t oa c
 
 end Common
+
+/-- info: 'Common.le_of_mem_support_roStep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.le_of_mem_support_roStep
+
+/-- info: 'Common.run_query_bind_evalDistEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.run_query_bind_evalDistEq

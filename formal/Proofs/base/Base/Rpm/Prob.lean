@@ -162,3 +162,15 @@ theorem inv_of_mem_support_run
 end Invariant
 
 end Common
+
+/-- info: 'Common.prEvent_run_and_not_bad_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.prEvent_run_and_not_bad_eq
+
+/-- info: 'Common.prEvent_run_bad_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.prEvent_run_bad_eq
+
+/-- info: 'Common.inv_of_mem_support_run' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.inv_of_mem_support_run

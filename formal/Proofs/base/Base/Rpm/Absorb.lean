@@ -95,3 +95,15 @@ theorem isWeightBound_absorbWith_inv {β : Type} {g : LState → OracleComp Rand
     simpa [permutationCallCost, show Q - 1 - (n + 1) = Q - (n + 1 + 1) by omega] using this
 
 end Common
+
+/-- info: 'Common.simulateQ_absorbWith' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.simulateQ_absorbWith
+
+/-- info: 'Common.isWeightBound_absorbWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.isWeightBound_absorbWith
+
+/-- info: 'Common.isWeightBound_absorbWith_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Common.isWeightBound_absorbWith_inv
