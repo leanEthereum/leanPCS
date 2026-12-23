@@ -8,7 +8,8 @@ public import Membership.Zk.Compose.Real.Pieces
 
 With the tree hash and the permutation functions (the oracles `pure`), the reports of `proveCellsHF` are values
 (`oodBad_pure`, `openBad_pure`), and its proof is `proveCellsH`'s (**`fst_proveCellsHF_pure`**), in any monad: the
-reports change no draw. So at a permutation fixed from the start (`atPerm`), the deployed game is the reporting one's
+reports change no draw. So at a permutation fixed from the start (`atPerm`; the provers there, `atPerm_deployedF`,
+`atPerm_maskedRpm`), the deployed game is the reporting one's
 first output (`fst_atPerm_deployedGameF`), the first half of `DeployedCoupled`; what is left of it is the coupling
 (`DeployedCoupling`), which follows from the provers' (`ProverCoupling`, `deployedCoupling_of`):
 **`realClosePre_of_provers`**: `RealClosePre` from `ProverCoupling` and `DeployedBad`.
@@ -181,6 +182,24 @@ theorem realClosePre_of_coupling (hc : DeployedCoupling) (hb : DeployedBad) : Re
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms realClosePre_of_coupling
+
+/-- **At a fixed permutation, the reporting deployed prover** is `proveCellsHF` with its oracles functions (`pure`)
+and its draws the model's coins. -/
+theorem atPerm_deployedF (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
+    atPerm σ (deployedF st w) =
+      proveCellsHF (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
+        (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) deployedIndex st
+        (cells deployedIndex.circuit w) := by
+  rw [deployedF, proveCellsHF_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a) (fun x f ↦ atPerm_bind σ x f),
+    funext (atPerm_shake σ), funext (atPerm_queryPermutation σ)]
+
+/-- **At a fixed permutation, `hybW1`'s masked prover** is `maskedProverWith` with its oracles functions (`pure`). -/
+theorem atPerm_maskedRpm (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
+    atPerm σ (maskedRpm st w) =
+      maskedProverWith (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
+        (fun c ↦ atPerm σ c) st w := by
+  rw [maskedRpm, maskedProverWith_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a)
+    (fun x f ↦ atPerm_bind σ x f), funext (atPerm_shake σ), funext (atPerm_queryPermutation σ)]
 
 /-- **The provers' coupling, what is left of `DeployedCoupling`**: at every permutation fixed from the start, the
 reporting deployed prover and `hybW1`'s masked prover are coupled so that the masked one makes the deployed one's proof

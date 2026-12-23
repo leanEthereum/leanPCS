@@ -13,7 +13,7 @@ For a pre-proof distinguisher `pre` (`Security.Membership.ZeroKnowledgePre`):
 | --- | --- | --- |
 | `realWorldPre pre` | `deployedGame` (the deployed prover in the random-permutation model) | definition |
 | `deployedGame` | `maskedGame` (`hybW1`'s masked prover, `maskedRpm`) | `DeployedClose`, within `gapError` |
-| `maskedGame` | the same game of the transfer's oracles (`maskedGameZ`) in the random-permutation model | `toOracleComp_maskedGame` |
+| `maskedGame` | `maskedGameZ` (the transfer's oracles) in the random-permutation model | `toOracleComp_maskedGame` |
 | that | `maskedGameZ` in the two-oracle random-oracle model | `transferZ`, within `(N + 2^90)²/2^508` |
 | that | `hybW1With (startPre pre)` | `realGameE_envWWith` (a pair out of scope: both `false`) |
 
