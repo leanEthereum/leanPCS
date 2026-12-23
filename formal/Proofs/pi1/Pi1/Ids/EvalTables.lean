@@ -315,14 +315,6 @@ theorem flushStepE_spec (cols : List ℕ) (hS : SentOK sent (xOf t pt ev))
   unfold flushStepE
   dsimp only
   simp only [hA, hB, hC]
-  have hT : ∀ (ts : List (ℕ × E)) (v : E) (r : Relation E),
-      r ∈ (#[] : Array (Relation E)).push ⟨ts.map fun ck ↦ term (.table t.opcode ck.1) pt ck.2, v⟩ →
-        ∀ tm ∈ r.terms, ∃ c k, tm = term (.table t.opcode c) pt k := by
-    intro ts v r hr tm htm
-    simp only [Array.push_empty, Array.mem_singleton] at hr
-    subst hr
-    obtain ⟨ck, -, rfl⟩ := List.mem_map.mp htm
-    exact ⟨_, _, rfl⟩
   by_cases hE : terms.isEmpty <;> by_cases hD : dterms.isEmpty <;>
     simp only [hE, hD, ↓reduceIte, Bool.false_eq_true]
   · have ht : terms = [] := List.isEmpty_iff.mp hE

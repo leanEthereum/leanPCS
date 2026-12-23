@@ -246,3 +246,7 @@ theorem relsAt_kinds (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals
 end Pi1.Ids
 
 end
+
+/-- info: 'Pi1.Ids.relsAt_kinds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Ids.relsAt_kinds

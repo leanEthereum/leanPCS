@@ -52,7 +52,8 @@ theorem isPt_table (hlen : (tables.map tableReadsE).sum ≤ vals.length) (o : �
   have hr : _ ∈ relsAt D s ch fd t vals := mem_main (by
     rw [mOf_relations]
     have h' : _ ∈ (tfOf D ch t vals).2 := hv3 _ hv0
-    exact Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (h')))))))))))))
+    exact Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl
+      (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl (Array.mem_push.mpr (Or.inl h'))))))))))))
   have := isPt_of (c := .c1) hr (by simp [term, Column.commitment]) (List.mem_singleton_self _)
   rw [tables_opcode o ho] at this
   exact this
@@ -194,3 +195,7 @@ end
 /-- info: 'Pi1.Ids.diffsEval_of_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Ids.diffsEval_of_len
+
+/-- info: 'Pi1.Ids.wP_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Ids.wP_eval
