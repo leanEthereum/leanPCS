@@ -9,7 +9,7 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
   and its opening's, each after its length (`u32`, little-endian). The statement is what the contract returns,
   computed by running it on the proof's input in EIP-8141's pure context.
   - membership (3 claims): `crates/membership/evm/examples/membership_statement.rs`;
-  - leanVM 2.a (6 claims: π1's three, then π2's three) and 2.b (7: π2's four, `W` twice):
+  - leanVM 2.a and 2.b (6 claims each: π1's three, then π2's three):
     `crates/leanvm/rec/examples/recursion_statement.rs`, on an 8-signature trace, `PI2_ROWS=32` for 2.b.
 - **Aggregate** (this directory): leanVM's aggregation (branch `lean-pcs-zk-for-free` at `6a633f64`, vendored in
   [`crates/upstream`](../../crates/upstream/README.md)), called as leanVM's API `lean_vm` calls it, with the
@@ -43,7 +43,7 @@ of 3 warm proofs; the process's peak resident memory). In parentheses: before th
 hints a task of the pool, the low-memory leaves rebuilt a chunk a task), measured in the same runs. Every mode gives
 the same proof bytes, and they are leanVM `6a633f64`'s:
 
-| | Membership (3 openings) | 2.a (6) | 2.b (7) |
+| | Membership (3 openings) | 2.a (6) | 2.b (7; the sumcheck fold) |
 |---|---|---|---|
 | `full` (default) | 0.47 s (0.51), 2.20 GB | 0.89 s (0.90), 4.14 GB | 0.89 s (0.95), 4.45 GB |
 | `medium` | 0.53 s, 1.52 GB | 0.97 s, 2.81 GB | 1.02 s, 3.11 GB |
@@ -51,6 +51,9 @@ the same proof bytes, and they are leanVM `6a633f64`'s:
 | leanVM `6a633f64`'s `--low-memory` (jemalloc; 2026-12-23) | 0.47 s, 2.27 GB | 0.95 s, 2.92 GB | |
 
 The host was shared with other jobs during these runs: the runs of one configuration spread by up to 15%.
+
+2.b in the block fold (six openings; 2026-12-24, before the prover's speedups, medians of 5 interleaved rounds):
+0.94 s, 4.13 GB by default; 1.36 s, **1.53 GB** with `--low-memory`.
 
 The recursion and its aggregation in one process, their setups overlapped (from a cold start, the same proofs):
 [`mobile/e2e`](../e2e/src/main.rs), [`docs/prover.md`](../../docs/prover.md). `BENCH=e2e sh mobile/android/build.sh`

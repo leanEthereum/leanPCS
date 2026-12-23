@@ -310,8 +310,11 @@ impl Arith {
         let w = b.width();
         let names = ["mul", "add"];
         let ops = [Op::Mul, Op::Add];
+        // In rows of 32 or more, the block fold's layout (`pi2::verifier::Fold::Block`): a unit an aligned block of 8
+        // cells, so that its products lie in one half of the row (a unit of 6 at cells 12 .. 18 would straddle them).
+        let block = w >= 32;
         let ended = std::array::from_fn(|k| {
-            let size = 6;
+            let size = if block { 8 } else { 6 };
             let mut roles = forwards(w);
             for u in 0..w / size {
                 let base = size * u;

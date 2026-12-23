@@ -549,6 +549,38 @@ fn small_sinks(types: &[RowType]) -> Vec<Region> {
     sinks
 }
 
+/// [`small_d16v`] with every product in one half of its row (cells `0 .. 8` or `8 .. 16`), for the block fold's tests
+/// (`verifier::Fold::Block`): the Keccak rows' products read cells 5 and 6 for 8 and 9, the second product unit's
+/// read 12 and 13 for 6 and 7. A synthetic circuit: its formulas need mean nothing.
+pub fn small_block(log_n: usize) -> Design {
+    let mut design = small_d16v(log_n);
+    for row_type in &mut design.types {
+        let rename: fn(u16) -> u16 = match row_type.name.as_str() {
+            "K1" | "K0a" | "K0b" => |c| match c {
+                8 => 5,
+                9 => 6,
+                c => c,
+            },
+            "Emul" => |c| match c {
+                6 => 12,
+                7 => 13,
+                c => c,
+            },
+            _ => continue,
+        };
+        for role in &mut row_type.roles {
+            if let Role::Expr(f) = role {
+                for (_, a, b) in &mut f.products {
+                    for (_, cell) in a.terms.iter_mut().chain(&mut b.terms) {
+                        *cell = rename(*cell);
+                    }
+                }
+            }
+        }
+    }
+    design
+}
+
 /// A small D16v circuit with every row type, for tests: `2^log_n` positions (at least `2^11`).
 pub fn small_d16v(log_n: usize) -> Design {
     let types = d16v_types();

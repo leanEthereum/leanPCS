@@ -38,7 +38,7 @@ use crate::pi2::verifier::{Reduced, Spec};
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
     /// π2's rows: `compile::LOG_WIDTH` (D8t's rows of 8) or `compile::S32_LOG_WIDTH` (S32's rows of 32, with the
-    /// sumcheck fold).
+    /// block fold).
     pub log_width: u8,
     /// The fast provers (π1's `C1` codeword and π2's `Q` codeword kept for their openings, `Q`'s stack kept between
     /// proofs) rather than the low-memory ones (`docs/prover.md`).
