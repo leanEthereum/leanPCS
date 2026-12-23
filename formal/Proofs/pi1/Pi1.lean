@@ -42,6 +42,8 @@ public import Pi1.Sound.Chain.Bound
 public import Pi1.Sound.Chain.Sound
 -- WP-π1s2 fork DECODE: C1's words as the Keccak VM's stack, RelK, decode.
 public import Pi1.Stack
+-- π1's instance of the chain (WP-π1s2)
+public import Pi1.Sound.Link
 
 /-!
 # Pi1
