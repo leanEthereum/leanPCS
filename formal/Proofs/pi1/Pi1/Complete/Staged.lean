@@ -9,7 +9,8 @@ public import Mathlib.Control.Lawful
 
 The honest prover (`Spec.Pi1.proveWith`) stops (`none`) when the witness has no placed trace, a commitment is
 missing, a phase of the writer refuses (Flock's prover or `C2`'s data before `C2`'s commitment: `front`; the
-verifier's combined claims or the batching sumcheck after it: `back`), or an opening is refused. **`proveAll`** is
+verifier's combined claims or the batching sumcheck after it: `back`), or an opening is refused (`opening`, naming
+which; `order` when the combined claims are not `C1`'s, `C2`'s and the setup's in this order). **`proveAll`** is
 the same run in `ExceptT`, each stop thrown with its name (`Fail`), cut at the commitments: the writer's run before
 `C2`'s commitment (`front`) and after it (`back`), each over the channel the previous one leaves, and the openings
 (`openOf`) in the order of the combined claims. **`proveWith_eq`**: `proveWith = Except.toOption <$> proveAll`.
@@ -26,7 +27,9 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.KeccakVm
 
 /-- **Where the honest run stops.** -/
 inductive Fail where
-  | trace | commit | front | back | opening
+  | setup | trace | commit | front | back | order
+  /-- An opening refused: which of `C1`'s, `C2`'s and the setup's. -/
+  | opening (c1 c2 setup : Bool)
   deriving DecidableEq
 
 section Stages
@@ -104,8 +107,17 @@ def proveAll (shape : Shape) (programIv : Bytes) (program : KeccakVm.Program) (p
   let r' ← ((back fs shape seed publicInput trace c1.words.toArray f.words.toArray c2 alphas beta
     c2c.commitment).run r.2 : m _)
   let some (order, point) := r'.1 | throw (err .back)
-  let openings ← (order.mapM (openOf pcs c1 c2c f point) : m _)
-  if openings.all Option.isSome then pure ⟨r'.2.stream.toList, openings.filterMap id⟩ else throw (err .opening)
+  match order with
+  | [.c1, .c2, .setup] => do
+    let o1 ← (openingWith pcs c1 point : m _)
+    let o2 ← (openingWith pcs c2c point : m _)
+    let o3 ← (openingWith pcs f point : m _)
+    match o1, o2, o3 with
+    | some a1, some a2, some a3 => pure ⟨r'.2.stream.toList, [a1, a2, a3]⟩
+    | _, _, _ => throw (err (.opening o1.isNone o2.isNone o3.isNone))
+  | _ => do
+    let openings ← (order.mapM (openOf pcs c1 c2c f point) : m _)
+    if openings.all Option.isSome then pure ⟨r'.2.stream.toList, openings.filterMap id⟩ else throw (err .order)
 
 end Stages
 
@@ -191,11 +203,20 @@ theorem proveWith_eq (shape : Shape) (programIv : Bytes) (program : KeccakVm.Pro
     refine bind_congr fun q8 ↦ ?_
     rcases q8 with ⟨_ | ⟨point, _⟩, ch8⟩
     · simp only [StateT.run_pure, pure_bind, res_throw]
-    simp only [StateT.run_pure, pure_bind, res_liftM]
-    refine bind_congr fun openings ↦ ?_
+    simp only [StateT.run_pure, pure_bind]
     split
-    · exact (res_pure _).symm
-    · exact (res_throw _).symm
+    · rename_i hord
+      rw [hord]
+      simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, res_liftM]
+      refine bind_congr fun o1 ↦ ?_
+      refine bind_congr fun o2 ↦ ?_
+      refine bind_congr fun o3 ↦ ?_
+      rcases o1 with _ | a1 <;> rcases o2 with _ | a2 <;> rcases o3 with _ | a3 <;> simp [Except.toOption]
+    · simp only [res_liftM]
+      refine bind_congr fun openings ↦ ?_
+      split
+      · exact (res_pure _).symm
+      · exact (res_throw _).symm
 
 end Eq
 
