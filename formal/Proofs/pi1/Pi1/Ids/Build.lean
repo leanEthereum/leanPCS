@@ -3,7 +3,7 @@
 -- π1-rec4's transcript read as π1-rec3's, from named bridges.
 module
 
-public import Pi1.Ids.Weight
+public import Pi1.Ids.Limbs
 public import Pi1.Piop.Bus
 public import Pi1.Piop.Sound4b
 
@@ -18,8 +18,8 @@ the merge polynomial, `q_flock`), round `0`'s bus model `B` (`Pi1.Piop.BusModelG
 vectors read off `C1`), the identities as polynomials `P`, and the bridges `br : Bridges4` — each a `Prop` about the
 verifier's (`Pi1.Sound.Code`), the Keccak VM's or the deployment's definitions:
 
-* `batchSmall`, `limbsSmall`: the batch over at most `64` variables, every limb's below `2^62`, where the batch's
-  algebra (`Pi1.Ids.weightAtLinear`, `Pi1.Ids.combineEq`, proved) gives the batch's start;
+* `batchSmall`: the batch over at most `64` variables (so every limb's below `2^62`, `limbsSmall_of`), where the
+  batch's algebra (`Pi1.Ids.weightAtLinear`, `Pi1.Ids.combineEq`, proved) gives the batch's start;
 * `relOf`: `MainHolds` and Flock's predicate on `q_flock` give round `0`'s relation;
 * `diffsEval`: the relations at `t` vanishing give the identities at `t`; `mainOfPolys`: the identities as
   polynomials give `MainOK`; `diffsFlock`: the ring-switch relation gives Flock's claim on `q_flock`;
@@ -40,7 +40,6 @@ structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3
     (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
     (d n degBad np : ℕ) : Prop where
   batchSmall : batchV D.shape ≤ 64
-  limbsSmall : ∀ c, LimbsSmall (layoutOf D.shape c)
   relOf : ∀ s c, B.MainHolds s c → UniKeccakSound.KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c
   mainOfPolys : ∀ s c1 ch fd c2, (∀ Q ∈ P s c1 ch fd c2, Q = 0) → B.MainOK s c1 (expandCh ch)
   degBound : ∀ s c1 ch fd c2, ((P s c1 ch fd c2).map Polynomial.natDegree).sum ≤ d
@@ -72,8 +71,8 @@ s.2's counts)`, `stack s c = kvStack … c` (`Pi1.Stack.Mapping`), `input s = in
   `IdsMain/{Cvec,Constraints}.lean`, `UniSound/Ids/Cvec*.lean`).
 
 **`Bridges4 D hT (rel4 deployment) B P d n degBad np`** (this file):
-* `batchSmall : batchV D.shape ≤ 64`, `limbsSmall : ∀ c, LimbsSmall (layoutOf D.shape c)` (where `WeightAtLinear` and
-  `CombineEq` are proved: `Pi1.Ids.weightAtLinear`, `Pi1.Ids.combineEq`) — owner A (PIOP);
+* `batchSmall : batchV D.shape ≤ 64` (`27`, `23`: `Pi1.Sound.Link.batchVars_reference`, `batchVars_bench8`; with it
+  `WeightAtLinear` and `CombineEq` hold: `Pi1.Ids.weightAtLinear`, `Pi1.Ids.combineEq`, `limbsSmall_of`) — owner A;
 * `relOf : ∀ s c, B.MainHolds s c → KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c` (legacy `AuxOfFlockK`, `rel_of`,
   `IdsReal/LaneSlots.lean`) — owner B-bus;
 * `P` (the identities as polynomials in `t`: tree, root, constraint quotient times `zBad`, each heap block's leaf
@@ -90,7 +89,7 @@ s.2's counts)`, `stack s c = kvStack … c` (`Pi1.Stack.Mapping`), `input s = in
   `zBad_ne_zero` from `FunctionalsCorrect`), `zbDeg : (zb D fd).natDegree ≤ degBad`, `vars : batchV D.shape = 2 np + 1`
   (`27 = 2·13 + 1`, `23 = 2·11 + 1`) — owner A.
 
-**`FinalBridges D`** (`Pi1.Ids.FinalBatch`): `allCommitted` (proved, `Pi1.Ids.allCommitted`), `batchSmall`, `limbsSmall`
+**`FinalBridges D`** (`Pi1.Ids.FinalBatch`): `allCommitted` (proved, `Pi1.Ids.allCommitted`), `batchSmall`
 (as in `Bridges4`; the base id then unread, `weightBase_of_linear weightAtLinear`), `stackFold` (proved, `Pi1.Ids.stackFold`), `layoutVars` (proved,
 `Pi1.Ids.layoutVars`), `weightMle` (legacy `WeightMleK`, `IdsW/WeightMle.lean`) — owner A.
 
@@ -180,7 +179,7 @@ noncomputable def ids4 {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protoco
   prod := prod D
   prod_vars s c1 ch fd c2 t vals ρ l := by rw [prod_vars]; exact br.vars
   target := target D
-  batch_start s c1 ch fd c2 t vals ρ l _ := batch_start D br.batchSmall br.limbsSmall s c1 ch fd c2 t vals ρ l
+  batch_start s c1 ch fd c2 t vals ρ l _ := batch_start D br.batchSmall (limbsSmall_of D.shape br.batchSmall) s c1 ch fd c2 t vals ρ l
 
 end Pi1.Ids
 
