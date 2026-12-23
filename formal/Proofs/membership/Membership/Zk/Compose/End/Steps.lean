@@ -4,6 +4,7 @@ module
 
 public import Membership.Zk.Compose.End.Ideal
 public import Membership.Zk.Compose.End.Boundary
+public import Membership.Zk.Compose.End.Cost
 
 /-!
 # Membership's zero knowledge from its steps
@@ -14,24 +15,24 @@ hybrids of `Games.lean`:
 | step | from | to | error |
 | --- | --- | --- | --- |
 | `RealClose` | the real world (`realWorld`) | `hybW1` | `realError Q` |
-| `layout_close` (`W`) | `hybW1` | `hybW2` | `layoutError (Q + C)` |
+| `layout_close` (`W`) | `hybW1` | `hybW2` | `layoutError (Q + envCalls)` |
 | `boundaryEq` | `hybW2` | `hybT1` | `0` |
-| `layout_close` (`T`) | `hybT1` | `hybT2` | `layoutError (Q + C)` |
+| `layout_close` (`T`) | `hybT1` | `hybT2` | `layoutError (Q + envCalls)` |
 | `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` |
 
 * **`layout_close`** is proved: leanPCS's three one-opening steps for every environment (`rom_close_lazy`,
   `lazy_close_fake`, `refuse_close`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
-  `t_layoutReq`), within `layoutError`, for an environment of at most `Q + C` calls (`EnvCost C`: the environments
-  make at most `C` calls besides the distinguisher's).
+  `t_layoutReq`), within `layoutError`, for an environment of at most `Q + envCalls` calls (`envCost_holds`: the
+  environments make at most `2^84` calls besides the first phase's, for statements of bounded size, `ClaimBounded`).
 * **`boundaryEq`** is proved (`Boundary.lean`), after any first phase.
 * **`RealClose`** (the deployed prover to the masked one in the random-oracle model: the transfer of leanPCS's hash,
   the prover's single attempts against `maskedCommitH`'s, its openings against `zkProveStopH`, the runs where it
-  gives no proof), **`EndClose`** (the values the openings claim, the revealed values by the padding rows, `T`'s
-  data) and **`EnvCost`** are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them. The
+  gives no proof) and **`EndClose`** (the values the openings claim, the revealed values by the padding rows, `T`'s
+  data) are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them, and `ClaimBounded`. The
   steps after the first are stated after any first phase in scope (`GoodStart`), so that the pre-proof and
   multi-proof statements reuse them.
 * **`zeroKnowledge_of_steps`**: `Security.Membership.ZeroKnowledge simulator`, the errors summing to at most
-  `Security.Membership.zkBound Q` (`errors_le`) for `C ≤ 2^84`.
+  `Security.Membership.zkBound Q` (`errors_le`).
 -/
 
 @[expose] public section
@@ -155,11 +156,24 @@ def StartBudget {α : Type} (start : OracleComp ESpec α) (decide : α → Optio
   ∀ proof, Common.QueryCostAtMost (start >>= fun s ↦ decide s proof) envCost Q
 
 /-- **The environments' calls**: besides the first phase's and the decision's, `envWWith` and `envTWith` make at most
-`C` calls. -/
+`C` calls, for statements whose resolved claims have at most `2^80` bytes. -/
 def EnvCost (C : Nat) : Prop :=
   ∀ (start : OracleComp ESpec Start) (Q : Nat), StartBudget start (fun s ↦ s.2.2) Q →
+    (∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 2 ^ 80) →
     @Environment.CallsAtMost wZkLayout (envWWith start) (Q + C) ∧
       @Environment.CallsAtMost tZkLayout (envTWith start) (Q + C)
+
+/-- **The environments' calls are proved** (`Cost.lean`): at most `envCalls = 2^84`. -/
+theorem envCost_holds : EnvCost envCalls := fun _ _ hQ hst ↦
+  ⟨envWWith_callsAtMost hQ hst, envTWith_callsAtMost hQ hst⟩
+
+/-- **The statements in the relation are of bounded size**: their resolved claims have at most `2^80` bytes. The
+relation (`Spec.Membership.Relation`) fixes `y` and `root` at 32 bytes but not the frame's key `piop` (the Rust's is
+32 bytes): the honest prover hashes the label, and so the statement, in the transcript's chain, and the bounds of
+leanPCS's steps charge those calls. -/
+def ClaimBounded : Prop :=
+  ∀ (statement : Statement) (witness : Witness), Relation statement witness →
+    statement.resolvedClaim.bytes.length ≤ 2 ^ 80
 
 /-- **The real world is close to `hybW1`**, within `realError Q`, for a statement and witness in the relation. -/
 def RealClose : Prop :=
@@ -274,27 +288,32 @@ theorem rat_le_of_ofReal {a b e : Rat} (hb : 0 ≤ b) (he : 0 ≤ e)
   rw [ofReal_add_rat hb he, ENNReal.ofReal_le_ofReal_iff (by exact_mod_cast add_nonneg hb he)] at h
   exact_mod_cast h
 
-/-- **Membership's zero knowledge, from its steps**: given the environments' calls (`EnvCost C`, `C ≤ 2^84`), the
-first step (`RealClose`) and the last step (`EndClose`), the simulator `simulator` is zero knowledge within `zkBound`
-(`Security.Membership.ZeroKnowledge`). leanPCS's steps for `W` and `T` (`layout_close`) and the boundary between them
-(`boundaryEq`) are proved. -/
-theorem zeroKnowledge_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C) (hreal : RealClose)
-    (hend : EndClose) : Security.Membership.ZeroKnowledge simulator := by
+/-- **Membership's zero knowledge, from its steps**: for statements of bounded size (`ClaimBounded`), given the first
+step (`RealClose`) and the last step (`EndClose`), the simulator `simulator` is zero knowledge within `zkBound`
+(`Security.Membership.ZeroKnowledge`). leanPCS's steps for `W` and `T` (`layout_close`), the boundary between them
+(`boundaryEq`) and the environments' calls (`envCost_holds`) are proved. -/
+theorem zeroKnowledge_of_steps (hb : ClaimBounded) (hreal : RealClose) (hend : EndClose) :
+    Security.Membership.ZeroKnowledge simulator := by
   intro statement witness hrel distinguisher Q hD
+  have hC : envCalls ≤ 2 ^ 84 := le_rfl
   have hval := val_startOne statement witness distinguisher hrel
-  obtain ⟨hWc, hTc⟩ := hcost _ Q (startBudget_one_val statement witness distinguisher hrel hD)
+  obtain ⟨hWc, hTc⟩ := envCost_holds _ Q (startBudget_one_val statement witness distinguisher hrel hD)
+    (fun s hs ↦ by
+      rw [hval, support_pure, Set.mem_singleton_iff] at hs
+      subst hs
+      exact hb statement witness hrel)
   rw [hval] at hWc hTc
   have h0 := hreal statement witness hrel distinguisher Q hD
   have hW : Pr{let b ← hybW1 statement witness distinguisher}[b = true] ≤
-        Pr{let b ← hybW2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + C)) ∧
+        Pr{let b ← hybW2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) ∧
       Pr{let b ← hybW2 statement witness distinguisher}[b = true] ≤
-        Pr{let b ← hybW1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + C)) := by
+        Pr{let b ← hybW1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) := by
     exact @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
       Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
   have hT : Pr{let b ← hybT1 statement witness distinguisher}[b = true] ≤
-        Pr{let b ← hybT2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + C)) ∧
+        Pr{let b ← hybT2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) ∧
       Pr{let b ← hybT2 statement witness distinguisher}[b = true] ≤
-        Pr{let b ← hybT1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + C)) := by
+        Pr{let b ← hybT1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) := by
     exact @layout_close tZkLayout Membership.Zk.T.t_facts Membership.Zk.T.t_m2 Membership.Zk.T.t_rare
       Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
   have hB : Pr{let b ← hybW2 statement witness distinguisher}[b = true] =
@@ -306,7 +325,7 @@ theorem zeroKnowledge_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C)
     _ ≤ Pr{let b ← hybT2 statement witness distinguisher}[b = true] + _ at hE
   rw [← ideal_Pr] at hE
   have hr := realError_nonneg Q
-  have hl := layoutError_nonneg (Q + C)
+  have hl := layoutError_nonneg (Q + envCalls)
   have he := endError_nonneg Q
   have hsum : ∀ e1 e2 e3 e4 : Rat, 0 ≤ e1 → 0 ≤ e2 → 0 ≤ e3 → 0 ≤ e4 →
       ENNReal.ofReal (e1 : ℝ) + ENNReal.ofReal (e2 : ℝ) + ENNReal.ofReal (e3 : ℝ) + ENNReal.ofReal (e4 : ℝ) =

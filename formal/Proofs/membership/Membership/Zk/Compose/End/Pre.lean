@@ -31,13 +31,30 @@ open Security.Membership (PreDistinguisher ZkChoice)
 open scoped ENNReal
 
 open Classical in
-/-- **A choice as a first phase's result**: a pair in the relation decides by the distinguisher, another `false`. -/
+/-- **A choice as a first phase's result**: a pair in the relation decides by the distinguisher; another is replaced by
+the default pair, deciding `false`. -/
 noncomputable def goodOf (c : ZkChoice) : GoodStart :=
   if h : Relation c.statement c.witness then ⟨(c.statement, c.witness, fun proof ↦ liftE (c.distinguish proof)), Or.inl h⟩
-  else ⟨(c.statement, c.witness, fun _ ↦ pure false), Or.inr fun _ ↦ rfl⟩
+  else ⟨(default, default, fun _ ↦ pure false), Or.inr fun _ ↦ rfl⟩
+
+/-- A choice's statement as a first phase's is of bounded size. -/
+theorem goodOf_bounded (hb : ClaimBounded) (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
+  classical
+  unfold goodOf
+  split
+  · exact hb _ _ ‹_›
+  · decide
+
 
 /-- **A pre-proof phase as a first phase**: the distinguisher's calls and choice. -/
 noncomputable def startPre (pre : PreDistinguisher) : OracleComp ESpec GoodStart := goodOf <$> liftE pre
+
+theorem support_startPre_bounded (hb : ClaimBounded) (pre : PreDistinguisher) :
+    ∀ s ∈ support (Subtype.val <$> startPre pre), s.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
+  intro s hs
+  simp only [startPre, Functor.map_map, support_map, Set.mem_image] at hs
+  obtain ⟨c, -, rfl⟩ := hs
+  exact goodOf_bounded hb c
 
 /-- **The real world with a first phase is close to `hybW1`** after it, within `realError N`, for `N` calls in all. -/
 def RealClosePre : Prop :=
@@ -139,13 +156,14 @@ theorem zkBound_le_pre (N : Nat) : Security.Membership.zkBound N ≤ Security.Me
   have : (1 : Rat) / 2 ^ 123 ≤ 1 / 2 ^ 109 := by norm_num
   linarith
 
-/-- **Membership's zero knowledge with a pre-proof phase, from its steps**: given the environments' calls
-(`EnvCost C`, `C ≤ 2^84`), the first step with a first phase (`RealClosePre`) and the last step (`EndClose`), the
+/-- **Membership's zero knowledge with a pre-proof phase, from its steps**: for statements of bounded size
+(`ClaimBounded`), given the first step with a first phase (`RealClosePre`) and the last step (`EndClose`), the
 simulator `simulator` is zero knowledge with a pre-proof phase within `zkPreBound`. -/
-theorem zeroKnowledgePre_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C) (hreal : RealClosePre)
-    (hend : EndClose) : Security.Membership.ZeroKnowledgePre simulator := by
+theorem zeroKnowledgePre_of_steps (hb : ClaimBounded) (hreal : RealClosePre) (hend : EndClose) :
+    Security.Membership.ZeroKnowledgePre simulator := by
   intro pre N hN
-  obtain ⟨hWc, hTc⟩ := hcost _ N (startBudget_pre_val hN)
+  have hC : envCalls ≤ 2 ^ 84 := le_rfl
+  obtain ⟨hWc, hTc⟩ := envCost_holds _ N (startBudget_pre_val hN) (support_startPre_bounded hb pre)
   have h0 := hreal pre N hN
   have hW := @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
     Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
@@ -155,7 +173,7 @@ theorem zeroKnowledgePre_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost
   have hE := hend _ N (startBudget_pre hN)
   rw [← idealPre_Pr] at hE
   have hr := realError_nonneg N
-  have hl := layoutError_nonneg (N + C)
+  have hl := layoutError_nonneg (N + envCalls)
   have he := endError_nonneg N
   have hsum : ∀ e1 e2 e3 e4 : Rat, 0 ≤ e1 → 0 ≤ e2 → 0 ≤ e3 → 0 ≤ e4 →
       ENNReal.ofReal (e1 : ℝ) + ENNReal.ofReal (e2 : ℝ) + ENNReal.ofReal (e3 : ℝ) + ENNReal.ofReal (e4 : ℝ) =
@@ -190,12 +208,11 @@ theorem realClose_of_pre (h : RealClosePre) : RealClose := by
   rw [hreal, hstart] at hpre
   exact hpre
 
-/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, from the environments' calls, the first
-step with a first phase and the last step. -/
-theorem zeroKnowledge_both_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C) (hreal : RealClosePre)
-    (hend : EndClose) :
+/-- **Membership's zero knowledge, one proof and with a pre-proof phase**, for statements of bounded size, from the
+first step with a first phase and the last step. -/
+theorem zeroKnowledge_both_of_steps (hb : ClaimBounded) (hreal : RealClosePre) (hend : EndClose) :
     Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
-  ⟨zeroKnowledge_of_steps hC hcost (realClose_of_pre hreal) hend, zeroKnowledgePre_of_steps hC hcost hreal hend⟩
+  ⟨zeroKnowledge_of_steps hb (realClose_of_pre hreal) hend, zeroKnowledgePre_of_steps hb hreal hend⟩
 
 /-- info: 'Membership.Zk.Compose.zeroKnowledge_both_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

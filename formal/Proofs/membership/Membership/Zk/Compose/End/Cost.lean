@@ -495,7 +495,7 @@ theorem forM_costE {α : Type} (f : α → OracleComp ESpec PUnit) (c : Nat)
 variable (fallback : History → Nat × List Nat)
 
 /-- A send is a read of the program: one call. -/
-theorem stepE_send (x : E) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
+theorem driveStepE_send (x : E) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
     ∃ s, StepOkE b s ((driveLazy envOps grindTries fallback (.send x)).run d) := by
   simp only [driveLazy, StateT.run]
   split
@@ -511,7 +511,7 @@ theorem stepE_send (x : E) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
   · exact ⟨0, StepOkE.stop _ _ _ _⟩
 
 /-- A sample is one squeeze. -/
-theorem stepE_sample (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
+theorem driveStepE_sample (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
     ∃ s, StepOkE b s ((driveLazy envOps grindTries fallback .sample).run d) := by
   simp only [driveLazy, StateT.run]
   split
@@ -528,7 +528,7 @@ theorem stepE_sample (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
   · exact ⟨0, StepOkE.stop _ _ _ _⟩
 
 /-- A grind is a search of `grindTries` nonces and the nonce's absorption. -/
-theorem stepE_grind (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
+theorem driveStepE_grind (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
     ∃ s, StepOkE b s ((driveLazy envOps grindTries fallback .grind).run d) := by
   simp only [driveLazy, StateT.run]
   split
@@ -548,7 +548,7 @@ theorem stepE_grind (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
   · exact ⟨0, StepOkE.stop _ _ _ _⟩
 
 /-- A commitment builds the tree and absorbs its root. -/
-theorem stepE_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
+theorem driveStepE_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
     ∃ s, StepOkE b s ((driveLazy envOps grindTries fallback (.commit word)).run d) := by
   simp only [driveLazy, StateT.run]
   split
@@ -566,7 +566,7 @@ theorem stepE_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : DriverOkE 
   · exact ⟨0, StepOkE.stop _ _ _ _⟩
 
 /-- A query asks for an opening and costs nothing. -/
-theorem stepE_query (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
+theorem driveStepE_query (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
     ∃ s, StepOkE b s ((driveLazy envOps grindTries fallback .query).run d) := by
   simp only [driveLazy, StateT.run]
   split
@@ -580,7 +580,7 @@ theorem stepE_query (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
   · exact ⟨0, StepOkE.stop _ _ _ _⟩
 
 /-- The rows of an opening program their leaves, two calls each, within the opening's budget. -/
-theorem stepE_rows (opened : List (List K)) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
+theorem driveStepE_rows (opened : List (List K)) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
     ∃ s, StepOkE b s ((driveLazy envOps grindTries fallback (.rows opened)).run d) := by
   simp only [driveLazy, StateT.run]
   split
@@ -601,15 +601,15 @@ theorem stepE_rows (opened : List (List K)) (d : LazyDriver A) (b : Nat) (hd : D
   · exact ⟨0, StepOkE.stop _ _ _ _⟩
 
 /-- **A step of the driver within the budget** of its program. -/
-theorem stepE (q : Move Word) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
+theorem driveStepE (q : Move Word) (d : LazyDriver A) (b : Nat) (hd : DriverOkE b d) :
     ∃ s, StepOkE b s ((driveLazy envOps grindTries fallback q).run d) := by
   cases q with
-  | send x => exact stepE_send fallback x d b hd
-  | sample => exact stepE_sample fallback d b hd
-  | grind => exact stepE_grind fallback d b hd
-  | commit word => exact stepE_commit fallback word d b hd
-  | query => exact stepE_query fallback d b hd
-  | rows opened => exact stepE_rows fallback opened d b hd
+  | send x => exact driveStepE_send fallback x d b hd
+  | sample => exact driveStepE_sample fallback d b hd
+  | grind => exact driveStepE_grind fallback d b hd
+  | commit word => exact driveStepE_commit fallback word d b hd
+  | query => exact driveStepE_query fallback d b hd
+  | rows opened => exact driveStepE_rows fallback opened d b hd
 
 /-- **The script's moves, run by the driver, cost at most the budget of the program.** -/
 theorem interpE_cost {β : Type} :
@@ -617,7 +617,7 @@ theorem interpE_cost {β : Type} :
       Common.QueryCostAtMost ((X.interp (driveLazy envOps grindTries fallback)).run d) envCost b
   | .pure a, d, b, _ => by simp [Common.isWeightBound_pure]
   | .query q k, d, b, hd => by
-    obtain ⟨s, hs, hx, hz⟩ := stepE fallback q d b hd
+    obtain ⟨s, hs, hx, hz⟩ := driveStepE fallback q d b hd
     rw [Rpm.Free.interp_query, StateT.run_bind]
     refine (cost_bind_of_support (b := b - s) hx fun z hz' ↦
       interpE_cost (k z.1) z.2 (b - s) (hz z hz')).mono ?_
