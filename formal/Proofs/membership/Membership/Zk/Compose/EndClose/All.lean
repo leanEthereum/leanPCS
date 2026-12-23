@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.Compose.EndClose.Final
-public import Membership.Zk.Compose.EndClose.AlphaCommit
+
 
 /-!
 # Membership v5d's zero knowledge: the last step (WP-ZK4)

@@ -1,7 +1,7 @@
 -- New here: membership's last zero-knowledge step, assembled; `s`'s part proved.
 module
 
-public import Membership.Zk.Compose.EndClose.FreshSRun
+public import Membership.Zk.Compose.EndClose.AlphaRun
 public import Membership.Completeness.BadS
 
 /-!
@@ -102,27 +102,10 @@ theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : Sta
 
 /-! ## `α` and the verifier -/
 
-/-- The error of each of `α`'s and the verifier's statements: `(Q + 2^33) / 2^124 + (Q + 2^33)^2 / 2^199 + 2^-128`. -/
-def halfError (Q : Nat) : Rat :=
-  ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 124 +
-    ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 + 1 / 2 ^ 128
-
 /-- `runError` is two `halfError`s and `sError`. -/
 theorem runError_split (Q : Nat) : runError Q = halfError Q + sError Q + halfError Q := by
   unfold runError halfError sError
   ring
-
-/-- **`α` is degenerate but rarely.** After a first phase in scope of at most `Q` calls, the decision is not constant
-and `α` lies in `Completeness.alphaBadC` (the domain's points, the roots of `bPoly`, four more) with probability at most
-`halfError Q`. Argued, not proved: `α` is the indifferentiability simulator's answer at the chain state that absorbs
-`W`'s root, planted fresh after the first phase; between the planting and `α`'s call, the label's absorption calls
-`π` at inputs the planting did not make, so `α`'s input is new and its answer uniform (`prEvent_oodCoord_eq`,
-`card_alphaBadC_le`: `(2^24 + 6) / 2^192`), but with the planting's and the commitment's freshness errors (as
-`commit_readyF_le` for `s`). -/
-def AlphaFresh : Prop :=
-  ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
-    Pr{let x ← runRom (simulateQ (lazyImpl plainBase) (preAWith wCommitLazy start))}[
-      ¬ IsConst x.g ∧ x.m.alpha ∈ Membership.Completeness.alphaBadC] ≤ ENNReal.ofReal (halfError Q)
 
 /-- **The verifier accepts the honest stream, off the degenerate challenges, but rarely not.** After a first phase in
 scope of at most `Q` calls, the decision is not constant, `α ∉ alphaBadC`, `s` not degenerate at `α`, and the
