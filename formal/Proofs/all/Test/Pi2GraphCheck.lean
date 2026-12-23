@@ -1,4 +1,4 @@
-import Pi2
+import Pi2.Circuit
 import Spec.Recursion
 
 /-!

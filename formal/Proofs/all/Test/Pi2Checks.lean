@@ -1,4 +1,4 @@
-import Pi2
+import Pi2.Sound.Checks
 
 /-!
 # `pi2-checks`: π2's checks at the deployed setup commitments
