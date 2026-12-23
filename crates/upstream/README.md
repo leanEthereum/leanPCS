@@ -138,3 +138,6 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   (`par_log` no more than the rate), so the commit told to keep nothing kept the codeword before its deep layers and the
   test failed on 8-core hosts (h1); 40-word rows make the lanes more than an L3 sub-block, so the plan rebuilds at
   every pool size. A test change: no code and no proof changes.
+- **Added: `keccak_gkr`'s ignored test `batch_timing`** (2026-12-23, [`docs/night/gkr.md`](../../docs/night/gkr.md)):
+  a batch's prover timed by phase (witness, commitment, reduction, opening) and its proof's size, at
+  `GKR_INSTANCES` and `GKR_DEPTHS`. A test: no code and no proof changes.

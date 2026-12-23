@@ -353,3 +353,69 @@ fn a_broken_committed_state_is_rejected() {
 fn an_extent_too_large_to_address_is_refused() {
     Extent::new(0, 1 << 55);
 }
+
+/// A batch's prover timed by phase (the witness, the commitment, the reduction, the opening) and its proof's size:
+/// what `docs/night/gkr.md` measures of a GKR for π2's Keccak-f (116 permutations at 8 signatures, padded to the
+/// batch's floor of 512). `GKR_INSTANCES` (default 116), `GKR_DEPTHS` (default `6,4,3,2,1`; at 512 instances, depths
+/// 12 and 24 commit a block below WHIR's smallest configuration), `GKR_REPEAT` (default 5, the median kept). This
+/// repository's addition (`crates/upstream/README.md`).
+#[test]
+#[ignore]
+fn batch_timing() {
+    use std::time::Instant;
+    let env = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
+    let n: usize = env("GKR_INSTANCES", "116").parse().expect("a count");
+    let repeat: usize = env("GKR_REPEAT", "5").parse().expect("a count");
+    let mut rng = StdRng::seed_from_u64(116);
+    let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| rng.random()).collect();
+    for depth in env("GKR_DEPTHS", "6,4,3,2,1")
+        .split(',')
+        .map(|d| d.parse::<usize>().expect("a depth"))
+    {
+        let shape = Shape::new(n, depth);
+        let config = verifier::derive_config(shape.stack_log(), MIN_LOG_INV_RATE).expect("WHIR configuration");
+        let mut runs: Vec<[f64; 4]> = Vec::new();
+        let mut proof = Vec::new();
+        for _ in 0..repeat {
+            let t0 = Instant::now();
+            let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
+            let witness = Witness::generate_over(shape, &inputs, &mut committed);
+            let t1 = Instant::now();
+            let mut ps = batch_transcript(shape);
+            let held = committed[..shape.committed_len()].to_vec();
+            let (prover_data, ood) = commit_stack(&mut ps, shape, &held);
+            let t2 = Instant::now();
+            let output = batch_output(&mut ps, shape, &inputs);
+            ps.add_scalar(output.value);
+            let opening = witness.prove(&mut ps, &committed, &output);
+            let t3 = Instant::now();
+            open_commitment(&mut ps, shape, held, prover_data, &config, opening, ood);
+            let t4 = Instant::now();
+            proof = ps.into_proof();
+            let ms = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
+            runs.push([ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4)]);
+        }
+        verify(shape, &proof).expect("an honest proof verifies");
+        let median = |k: usize| {
+            let mut v: Vec<f64> = runs.iter().map(|r| r[k]).collect();
+            v.sort_by(f64::total_cmp);
+            v[v.len() / 2]
+        };
+        let (reduction, _) = keccak_checks(shape);
+        println!(
+            "keccak_gkr: {n} instances (batch 2^{}), depth {depth}: committed 2^{} words ({} held); witness {:.2} ms, \
+             commit {:.2} ms, reduction {:.2} ms, opening {:.2} ms, total {:.2} ms; reduction {reduction} scalars \
+             ({} B), proof {} B",
+            shape.n_log(),
+            shape.stack_log(),
+            shape.committed_len(),
+            median(0),
+            median(1),
+            median(2),
+            median(3),
+            median(0) + median(1) + median(2) + median(3),
+            24 * reduction,
+            proof.len(),
+        );
+    }
+}
