@@ -156,6 +156,58 @@ theorem viewed_of_accepted {fold : Fold} {d : Spec.Recursion.Deployment} {o : Ou
   simp only at hc hR hv
   rw [hc, hR, hv]
 
+/-! ## The head's facts -/
+
+theorem length_slice {s : Bytes} {a b : Nat} (h : b ≤ s.length) (hab : a ≤ b) : (slice s a b).length = b - a := by
+  unfold slice
+  simp only [List.length_take, List.length_drop]
+  omega
+
+/-- What `Algebra` asks of the head, and `W`'s commitment's parts. -/
+structure HeadFacts (statement : List E) (s : Bytes) (head : Head) : Prop where
+  hashes : head.hashes.length = 3
+  hashLen : ∀ h ∈ head.hashes, h.length = 40
+  scalars : head.scalars = statement ++ head.hashes.flatMap hashLimbs
+  roots : head.publicRoots = []
+  wRoot : head.witnessRoot = slice s 120 136 ++ slice s 136 160
+  wOod : head.witnessOod = Pi1.scalarOfBytes (slice s 160 184)
+  qRoot : head.quotientRoot = slice s 184 200 ++ slice s 200 224
+  qOod : head.quotientOod = Pi1.scalarOfBytes (slice s 224 248)
+
+theorem headFacts (statement : List E) {s : Bytes} (hs : 248 ≤ s.length) (alpha gamma t : E) :
+    HeadFacts statement s (headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
+      (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) alpha gamma t) where
+  hashes := rfl
+  hashLen := by
+    intro h hh
+    simp only [headOf, List.mem_cons, List.not_mem_nil, or_false] at hh
+    rcases hh with rfl | rfl | rfl <;> exact length_slice (by omega) (by omega)
+  scalars := by simp [headOf, List.append_assoc]
+  roots := rfl
+  wRoot := rfl
+  wOod := rfl
+  qRoot := rfl
+  qOod := rfl
+
+/-- **D8t's reads, viewed**: off the chain's states, the head of the stream's slices. -/
+theorem viewValues_results (statement : List E) (s : Bytes) (sts : List Bytes) :
+    ∃ vv, viewValues statement (results s 0 valuesBlocks sts) = some vv ∧
+      vv.head = headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
+        (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) vv.head.alpha
+        vv.head.gamma vv.head.t ∧ vv.a.size = 8 := by
+  refine ⟨_, rfl, ?_, rfl⟩
+  rfl
+
+/-- **S32's reads, viewed.** -/
+theorem viewSumcheck_results (statement : List E) (s : Bytes) (sts : List Bytes) :
+    ∃ sv, viewSumcheck statement (results s 0 sumcheckBlocks sts)
+        (chunks s ((sumcheckBlocks.map List.sum).sum) [24, 24]) = some sv ∧
+      sv.head = headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
+        (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) sv.head.alpha
+        sv.head.gamma sv.head.t ∧ sv.first.length = 3 ∧ sv.msgs.length = 9 ∧ sv.xs.length = 10 := by
+  refine ⟨_, rfl, ?_, rfl, rfl, rfl⟩
+  rfl
+
 end Pi2.Sound
 
 end
