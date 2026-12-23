@@ -9,7 +9,7 @@ public import Membership.Claims.Accepts
 public import Membership.Soundness.Deployed
 public import Membership.Soundness.Bytes
 public import Membership.Contract.Main
-public import Membership.Completeness.Frame
+public import Membership.Completeness.Run
 
 /-!
 # Membership
