@@ -222,6 +222,8 @@ macro_rules
     | exact RMono.nextRootR _
     | exact RMono.hashWordsR _
     | exact RMono.bind (by rmono) (fun _ ↦ by rmono)
+    | exact RMono.foldlM _ (fun _ _ ↦ by rmono) _
+    | exact RMono.mapM _ (fun _ ↦ by rmono)
     | (split <;> rmono))
 
 end Pi2.Contract
