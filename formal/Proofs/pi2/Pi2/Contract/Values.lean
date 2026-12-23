@@ -109,6 +109,45 @@ theorem groupFractionR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E}
       apply Holds.bind
       exact (C.mul_is h.2 hxy).weaken fun dd hdd ↦ Holds.pure ⟨hn, hdd⟩) _ _ ⟨hone, hh⟩
 
+theorem pushesR_is (spec : VerifierSpec) {cells : Array Nat} {ce : Array E} (hc : C.IsA cells ce)
+    {gs : Array Nat} {ge : Array E} (hg : C.IsA gs ge) {zt : Array Nat} {zte : Array E} (hz : C.IsA zt zte)
+    {groups : List (Nat × Nat)} {groupsE : List (E × E)} (hgr : List.Forall₂ C.IsP groups groupsE) :
+    Holds (pushesR C.ix spec cells gs zt groups) fun r ↦
+      C.Is r.1 (pushes spec ce (at! ge) zte groupsE).1 ∧ C.Is r.2.1 (pushes spec ce (at! ge) zte groupsE).2.1 ∧
+        C.Is r.2.2 (pushes spec ce (at! ge) zte groupsE).2.2 := by
+  unfold pushesR pushes
+  apply Holds.bind
+  refine (C.atR_is hc 0).weaken fun v0 hv0 ↦ ?_
+  apply Holds.bind
+  refine (holds_foldlM₂ (R := C.IsF) (F := fun (acc : Option (E × E)) (x : Group × (E × E)) ↦
+      let value := x.1.formula.eval (fun c ↦ at! ce (c ^^^ x.1.role)) (at! ge) + at! ce 0
+      addFraction acc (if x.1.pairs.length = 1 then value else x.2.1 * value) x.2.2)
+    (forall₂_zip spec.groups hgr) (fun x y hxy a b h ↦ ?_) none none (by simp [IsF])).weaken fun acc hacc ↦ ?_
+  · obtain ⟨grp, n, d⟩ := x
+    obtain ⟨grp', ne, de⟩ := y
+    obtain ⟨rfl, hn, hd⟩ := hxy
+    simp only at hn hd ⊢
+    apply Holds.bind
+    refine (C.formulaR_is hg grp.formula (cellE := fun c ↦ at! ce (c ^^^ grp.role))
+      fun c ↦ C.atR_is hc _).weaken fun f hf ↦ ?_
+    apply Holds.bind
+    refine (C.add_is hf hv0).weaken fun value hvalue ↦ ?_
+    by_cases h1 : grp.pairs.length = 1
+    · simp only [h1, ↓reduceIte]
+      apply Holds.bind
+      exact Holds.pure (C.addFractionR_is h hvalue hd)
+    · simp only [h1, ↓reduceIte]
+      apply Holds.bind
+      exact (C.mul_is hn hvalue).weaken fun t ht ↦ C.addFractionR_is h ht hd
+  · apply Holds.bind
+    refine (C.atR_is hz 0).weaken fun z0 hz0 ↦ ?_
+    apply Holds.bind
+    refine (C.kappaShareR_is spec hz0 hacc).weaken fun acc' hacc' ↦ ?_
+    apply Holds.bind
+    refine (C.fractionOfR_is hacc').weaken fun nd hnd ↦ ?_
+    obtain ⟨n, d⟩ := nd
+    exact Holds.pure ⟨hv0, hnd.1, hnd.2⟩
+
 end Ctx
 
 end Pi2.Contract
