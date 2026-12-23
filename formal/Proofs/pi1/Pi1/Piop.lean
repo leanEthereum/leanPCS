@@ -16,6 +16,7 @@ public import Pi1.Ids.Model
 public import Pi1.Ids.Batch
 public import Pi1.Ids.Build
 public import Pi1.Ids.Assemble
+public import Pi1.Ids.Errors
 
 /-!
 # π1-rec4's round-by-round PIOP
