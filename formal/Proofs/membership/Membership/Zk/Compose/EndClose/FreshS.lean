@@ -416,6 +416,33 @@ theorem prEvent_chal_le {st : Bytes} (hst : st.length = 32) {s : RomSim} {c : Ro
   rw [show state320Equiv (blockInput (chalData st root v)) = chalState st root v from rfl] at *
   rw [prEvent_map, prEvent_map, hdist.prEvent_eq, prEvent_map]
 
+/-- **The bound of two commitment attempts keeping the challenge's inputs new.** -/
+noncomputable def commitBoundF (n h N : Nat) : ℝ≥0∞ :=
+  attemptBoundF n h N + attemptBound n h N * (attemptBoundF n h (N + 2 ^ 32) + attemptBound n h (N + 2 ^ 32))
+
+/-- **A challenge drawn after a commitment of two attempts**, from states of bounded size, falls in a set `Bad` with
+probability at most `commitBoundF` plus a uniform coordinate's. -/
+theorem commit_chal_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
+    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    (m₁ m₂ : Vector K (2 ^ (n + 2))) {st : Bytes} (hst : st.length = 32) (Bad : E → Prop) {δ : ℝ≥0∞}
+    (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (oodCoord (state320Equiv.symm y))] ≤ δ) :
+    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂] >>= fun made ↦
+        ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll
+          [(Spec.Membership.rootHalves (LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).1,
+            (Spec.Membership.rootHalves (LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).2,
+            (made.getD (LazyCommitted.none n)).commitment.oodValue]).sampleWith lazyOps.perm) s c}[Bad w.1.1.1] ≤
+      commitBoundF n (n - 4 + logInvRate) N + δ := by
+  rw [runS_bind]
+  refine (prEvent_bind_le_prEvent_add _ _
+    (fun w ↦ w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)) _
+    (ε := δ) fun w hw ↦ ?_).trans (add_le_add (commit_readyF_le h hv pick m₁ m₂ hst) le_rfl)
+  obtain ⟨C, hC⟩ := Option.ne_none_iff_exists'.mp fun hn ↦ hw (Or.inl hn)
+  have hr : ReadyF w.1.2 w.2 (chalFamily st C.commitment.root) := by
+    by_contra hn
+    exact hw (Or.inr ⟨C, hC, hn⟩)
+  rw [hC, Option.getD_some, prEvent_chal_le hst _ _ hr]
+  exact hB
+
 end LeanPcs.Zk.Masked
 
 end
