@@ -1,25 +1,35 @@
-// Part of this repository. MIT OR Apache-2.0; see AGENTS.md. leanVM's API (https://github.com/leanEthereum/leanVM,
-// branch `lean-pcs-zk-for-free`), used as its `crates/lean_vm/tests/api.rs` and `bench/` use it.
+// Part of this repository. MIT OR Apache-2.0; see AGENTS.md. leanVM's aggregation (https://github.com/leanEthereum/leanVM,
+// branch `lean-pcs-zk-for-free`, vendored in `crates/upstream`), called as its API `lean_vm` calls it.
 //! Aggregates leanPCS statements, each with the openings of its claims, into one leanVM proof: what the block's
 //! recursive proof does for the proof frames of this repository's benchmarks.
 //!
 //! A statement file (`pcs_claim::lean_pcs::statement_file`) holds the 40-byte statement a PIOP contract returned, the
 //! number of claims, then each claim's bytes and its opening's, each after its length (`u32`, little-endian). Each
-//! opening is checked with leanVM's `lean_pcs::verify`, and each statement with leanVM's `lean_pcs::statement` against
-//! the file's 40 bytes: the statement the contract returns is the one leanVM's proof attests. Then one node of
-//! `lean_vm::aggregate` proves every statement (no signatures, no children), timed apart from `setup`, and its proof
-//! is verified against the statements.
+//! opening is checked with leanVM's `lean_pcs_verifier::verify`, and each statement with leanVM's
+//! `lean_pcs_verifier::statement` against the file's 40 bytes: the statement the contract returns is the one leanVM's
+//! proof attests. Then one node of leanVM's `aggregation::aggregate` proves every statement (no signatures, no
+//! children), timed apart from the setup, and its proof is verified against the statements.
 //!
 //! `aggregate [--threads N] [--repeat N] [--low-memory] [--log-inv-rate R] FILE...`: `--repeat` proofs after a first,
-//! cold one (default 5; their median is reported), `--threads 0` (the default) leanVM's own count.
+//! cold one (default 5; their median is reported), `--threads 0` (the default) leanVM's own count. `--low-memory` is
+//! leanVM's low-memory mode (`dispatch::TieredProver::set_low_memory`): the same proof, a lower peak, slower.
 
 use std::time::Instant;
 
-use lean_vm::lean_pcs::{PcsClaim, STATEMENT_BYTES, statement as statement_of, verify};
-use lean_vm::{AggregateClaims, MIN_LOG_INV_RATE, OutputClaims, aggregate, set_low_memory, setup};
+use aggregation::{AggregateClaims, AggregateProof, OutputClaims, aggregate, unified_guest};
+use dispatch::TieredProver;
+use lean_pcs_verifier::{PcsClaim, STATEMENT_BYTES, statement as statement_of, verify};
+use verifier::MIN_LOG_INV_RATE;
 
 #[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
+static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
+
+/// leanVM's `lean_vm::setup`: the thread pool with `threads` threads (0: leanVM's count), the tier, the guest compiled.
+fn setup(threads: usize) {
+    TieredProver::set_num_threads(threads);
+    TieredProver::init();
+    unified_guest();
+}
 
 /// A statement file's contents: the statement, and its claims with their openings, in its order.
 struct Statement {
@@ -127,7 +137,7 @@ fn main() {
 
     let clock = Instant::now();
     setup(threads);
-    set_low_memory(low_memory);
+    TieredProver::set_low_memory(low_memory);
     println!(
         "setup ({threads} threads asked, 0 for leanVM's count; low memory {low_memory}; log inverse rate {rate}): {:.2} s, \
          peak RSS {:.2} GB",
@@ -136,17 +146,17 @@ fn main() {
     );
 
     let mut times = Vec::new();
-    let mut last: Option<(AggregateClaims, lean_vm::AggregateProof)> = None;
+    let mut last: Option<(AggregateClaims, AggregateProof)> = None;
     for pass in 0..=repeat {
         let clock = Instant::now();
-        let proved = aggregate(&[], vec![], vec![], raw.clone(), None, OutputClaims::All, rate)
+        let (claims, proof, _) = aggregate(&[], vec![], vec![], raw.clone(), None, OutputClaims::All, rate)
             .unwrap_or_else(|e| panic!("leanVM refuses to aggregate: {e}"));
         let secs = clock.elapsed().as_secs_f64();
         println!("  proof {pass}{}: {secs:.3} s", if pass == 0 { " (cold)" } else { "" });
         if pass > 0 {
             times.push(secs);
         }
-        last = Some(proved);
+        last = Some((claims, proof));
     }
     let (claims, proof) = last.expect("a proof");
     assert_eq!(claims.lean_pcs, wanted, "the proof's statements are the files'");
@@ -154,11 +164,13 @@ fn main() {
     assert!(proof.verify(&claims), "the proof verifies");
     let verified = clock.elapsed().as_secs_f64();
     let openings: usize = statements.iter().map(|s| s.opened.len()).sum();
+    let bytes = proof.to_bytes();
     println!(
-        "aggregated {} statements, {openings} openings: proof {} B, median of {repeat} {:.3} s, verified in {:.1} ms; \
-         peak RSS {:.2} GB",
+        "aggregated {} statements, {openings} openings: proof {} B (Keccak-256 {}), median of {repeat} {:.3} s, \
+         verified in {:.1} ms; peak RSS {:.2} GB",
         statements.len(),
-        proof.to_bytes().len(),
+        bytes.len(),
+        hex(&keccak256::hash(&bytes)),
         if times.is_empty() { f64::NAN } else { median(times) },
         1e3 * verified,
         peak_rss() as f64 / 1e9

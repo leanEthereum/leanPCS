@@ -8,6 +8,7 @@ members = [
     "crates/membership/*",
     "crates/leanvm/*",
     "crates/prover_alloc",
+    "mobile/aggregate",
     # leanVM, vendored (crates/upstream/README.md).
     "crates/upstream/aggregation",
     "crates/upstream/allocator",
@@ -30,8 +31,6 @@ members = [
     "crates/upstream/prover/primitives",
     "crates/upstream/zkdsl_compiler",
 ]
-# Its own workspace: leanVM's aggregation of the benchmarks' openings, on leanVM's `lean_vm` crate by git.
-exclude = ["mobile/aggregate"]
 resolver = "3"
 
 [workspace.package]

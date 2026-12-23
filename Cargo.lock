@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "aggregate"
+version = "0.1.0"
+dependencies = [
+ "aggregation",
+ "dispatch",
+ "keccak256",
+ "lean_pcs_verifier",
+ "libc",
+ "prover_alloc",
+ "verifier",
+]
+
+[[package]]
 name = "aggregation"
 version = "0.1.0"
 dependencies = [
