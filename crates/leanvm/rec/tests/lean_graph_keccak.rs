@@ -1,20 +1,26 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The Keccak VM's π1-rec4 graph as Lean data (`formal/RecGraphKeccak`).
+//! The Keccak VM's π1-rec4 graphs and shapes as Lean data (`formal/Spec/Pi1/Data`).
 //!
-//! - `keccak_graph_lean_is_current`: the checked-in `formal/RecGraphKeccak/RecGraphKeccak/Emitted.lean` is what
-//!   [`render`] writes for the Keccak VM's π1-rec4 recorded verifier now (`record_verifier(&REFERENCE, KECCAK_REC4)`:
-//!   π1-rec4's Fiat–Shamir shape, the wide draws, at the 128-signature reference workload); `UPDATE_LEAN=1` rewrites
-//!   it.
+//! - `keccak_graph_lean_is_current`: the checked-in `formal/Spec/Pi1/Data/{Graph,Graph8,Shapes}.lean` are what
+//!   [`render_graph`] and [`render_shapes`] write now: π1-rec4's recorded verifier
+//!   (`record_verifier_with(shape, KECCAK_REC4, setup)`: the wide draws, leanPCS's 40-byte roots) at the 128-signature
+//!   reference shape (`leanvm_rec::REFERENCE`, `SetupRoots::REFERENCE`) and at the benchmark's 8-signature shape (the
+//!   committed proof `keccak8_rec4.txt`'s shape and setup commitment), and the shapes, setup commitments and program
+//!   IV they are built with. `UPDATE_LEAN=1` rewrites them. The Lean side records the same graphs from its own
+//!   verifier (`Spec.Pi1.record`) and compares (`lake exe pi1-differential`).
 //! - `keccak_128_shape`: `leanvm_rec::REFERENCE` is the 128-signature workload's shape
-//!   (`leanvm_statement::shapes::reference()`: `⌈log₂ cells⌉`, `2^18`), which the Lean side's `Pi1.keccak128` pins.
+//!   (`leanvm_statement::shapes::reference()`: `⌈log₂ cells⌉`, `2^18`).
 //!
-//! Self-contained: the renderer is here (the format of `RecGraph.Node`'s `Node`, `Word` and `Graph`), on
-//! `leanvm_univariate::contract::{record_verifier, calls, Recorded}` and `leanvm_statement::evm::{record::Node,
+//! Self-contained: the renderer is here (the format of `Spec.Pi1.Node`, `Word` and `Graph`), on
+//! `leanvm_univariate::contract::{record_verifier_with, calls, Recorded, SetupRoots}` and `leanvm_statement::evm::{record::Node,
 //! codegen::Word}` only.
 //!
 //! `cargo test --release -p leanvm_rec --test lean_graph_keccak`
 
 mod support;
+
+#[path = "../../univariate/tests/vectors/mod.rs"]
+mod vectors;
 
 use support::deep;
 
@@ -23,24 +29,28 @@ use std::fmt::Write;
 use leanvm_rec::REFERENCE;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
+use leanvm_statement::field::E;
 use leanvm_statement::shapes::{PROGRAM_IV, reference};
-use leanvm_univariate::KECCAK_REC4;
-use leanvm_univariate::contract::{Recorded, calls, record_verifier};
+use leanvm_univariate::contract::{Recorded, SetupRoots, calls, record_verifier_with};
+use leanvm_univariate::{KECCAK_REC4, Shape};
 
-/// The memory cells of the 128-signature run, whose `⌈log₂⌉` is `REFERENCE.log_memory` (`Pi1.keccak128` on the Lean
-/// side is `UniKeccak.keccakShapeOf 721598 [..]`).
+/// The memory cells of the 128-signature run, whose `⌈log₂⌉` is `REFERENCE.log_memory`.
 const KECCAK_128_CELLS: usize = 721_598;
 
 /// The nodes of one Lean definition: the file's definitions stay small enough to elaborate quickly.
 const CHUNK: usize = 1000;
 
-fn graph_path() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../formal/RecGraphKeccak/RecGraphKeccak/Emitted.lean")
+/// The committed proof whose shape and setup commitment are the benchmark's (8 signatures).
+const BENCH8: &str = "keccak8_rec4";
+
+fn data_path(file: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../formal/Spec/Pi1/Data").join(file)
 }
 
-/// The Keccak VM's π1-rec4, recorded.
-fn recorded() -> Recorded {
-    record_verifier(&REFERENCE, KECCAK_REC4)
+/// The benchmark's shape and setup commitment: the committed 8-signature proof's.
+fn bench8() -> (Shape, SetupRoots) {
+    let v = vectors::committed(BENCH8);
+    (v.shape, vectors::setup_roots(&v))
 }
 
 fn word_nat(bytes: &[u8; 32]) -> String {
@@ -56,33 +66,32 @@ fn list<T>(items: impl IntoIterator<Item = T>, show: impl Fn(T) -> String) -> St
 
 fn node_text(node: &Node) -> String {
     match *node {
-        Node::Const([c0, c1, c2]) => format!("const 0x{c0:x} 0x{c1:x} 0x{c2:x}"),
-        Node::Statement(k) => format!("statement {k}"),
-        Node::Input { offset, len } => format!("input {offset} {len}"),
-        Node::Add(a, b) => format!("add {a} {b}"),
-        Node::Mul(a, b) => format!("mul {a} {b}"),
-        Node::Seed => "seed".to_string(),
-        Node::Hash(state, from, to) => format!("hash {state} {from} {to}"),
-        Node::Low(h) => format!("low {h}"),
-        Node::Narrow(h) => format!("narrow {h}"),
-        // A wide draw's challenge `k ≥ 1` (π1-rec4).
-        Node::Wide(h, k) => format!("wide {h} {k}"),
-        Node::Bits(v, shift, width) => format!("bits {v} {shift} {width}"),
-        Node::RingWeight(kernel, n) => format!("ringWeight {kernel} {n}"),
+        Node::Const([c0, c1, c2]) => format!(".const 0x{c0:x} 0x{c1:x} 0x{c2:x}"),
+        Node::Statement(k) => format!(".statement {k}"),
+        Node::Input { offset, len } => format!(".input {offset} {len}"),
+        Node::Add(a, b) => format!(".add {a} {b}"),
+        Node::Mul(a, b) => format!(".mul {a} {b}"),
+        Node::Seed => ".seed".to_string(),
+        Node::Hash(state, from, to) => format!(".hash {state} {from} {to}"),
+        Node::Low(h) => format!(".low {h}"),
+        Node::Narrow(h) => format!(".narrow {h}"),
+        Node::Wide(h, k) => format!(".wide {h} {k}"),
+        Node::Bits(v, shift, width) => format!(".bits {v} {shift} {width}"),
+        Node::RingWeight(kernel, n) => format!(".ringWeight {kernel} {n}"),
     }
 }
 
 fn word_text(word: &Word) -> String {
     match word {
-        Word::Node(id) => format!("Word.node {id}"),
-        Word::Const(bytes) => format!("Word.const {}", word_nat(bytes)),
-        Word::Stream(at) => format!("Word.stream {at}"),
+        Word::Node(id) => format!(".node {id}"),
+        Word::Const(bytes) => format!(".const {}", word_nat(bytes)),
+        Word::Stream(at) => format!(".stream {at}"),
     }
 }
 
-/// The Lean file: the graph's nodes in creation order, its checks, its ring-weight kernels, the words of its
-/// claims (which the contract checks declared), the stream's length and where it holds `C1`'s and `C2`'s roots.
-fn render(recorded: &Recorded) -> String {
+/// The Lean file of one recorded graph: its nodes in creation order (in chunks), its checks, its ring-weight
+/// kernels, its claims' words, the stream's length.
+fn render_graph(recorded: &Recorded, def: &str, what: &str) -> String {
     let graph = &recorded.graph;
     let call_words = calls(recorded);
     let hashes = graph.nodes.iter().filter(|n| matches!(n, Node::Hash(..))).count();
@@ -94,57 +103,36 @@ fn render(recorded: &Recorded) -> String {
     let mut out = String::new();
     let w = &mut out;
     writeln!(w, "-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.").unwrap();
-    writeln!(
-        w,
-        "-- Generated by `crates/leanvm/rec/tests/lean_graph_keccak.rs` (`render`) from the Keccak VM's π1-rec4"
-    )
-    .unwrap();
-    writeln!(
-        w,
-        "-- recorded verifier. Do not edit: `UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_graph_keccak`"
-    )
-    .unwrap();
-    writeln!(w, "-- rewrites it, and the test fails while it is stale.").unwrap();
-    writeln!(w, "import RecGraph.Node").unwrap();
+    writeln!(w, "-- Generated by `crates/leanvm/rec/tests/lean_graph_keccak.rs`. Do not edit: `UPDATE_LEAN=1 cargo test").unwrap();
+    writeln!(w, "-- --release -p leanvm_rec --test lean_graph_keccak` rewrites it, and the test fails while it is stale.").unwrap();
+    writeln!(w, "module").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "public import Spec.Pi1.Record").unwrap();
     writeln!(w).unwrap();
     writeln!(w, "/-!").unwrap();
-    writeln!(w, "# The Keccak VM's π1-rec4 recorded graph").unwrap();
+    writeln!(w, "# π1-rec4's recorded graph {what} (generated)").unwrap();
     writeln!(w).unwrap();
-    writeln!(w, "`leanvm_univariate::contract::record_verifier` at the Keccak VM's 128-signature shape (`leanvm_rec::REFERENCE`), with").unwrap();
     writeln!(
         w,
-        "`KECCAK_REC4` (a skip of 3) and `Claims::Point`: {} nodes ({ops} additions",
+        "`leanvm_univariate::contract::record_verifier_with` with `KECCAK_REC4`: {} nodes ({ops} additions and products",
         graph.nodes.len()
     )
     .unwrap();
     writeln!(
         w,
-        "and products of `E`, {hashes} Keccak-256 calls), {} values required zero and {} nonzero, {} ring-weight kernels, {} claims",
+        "of `E`, {hashes} Keccak-256 calls), {} values required zero, {} ring-weight kernels, {} claims of {} words, a",
         graph.zero.len(),
-        graph.nonzero.len(),
         graph.kernels.len(),
-        call_words.len()
-    )
-    .unwrap();
-    writeln!(
-        w,
-        "calls of {} words, a stream of {} bytes.",
+        call_words.len(),
         list(call_words.iter().map(|c| c.words().len()), |n| n.to_string()),
-        recorded.stream_len
     )
     .unwrap();
-    writeln!(w).unwrap();
-    writeln!(w, "Data only: nothing here is evaluated by the kernel; `RecGraph.Semantics` gives it its meaning, and the differential").unwrap();
-    writeln!(
-        w,
-        "check (`RecGraphKeccakTest/Pi1Check.lean`) reads it with `lake env lean`."
-    )
-    .unwrap();
+    writeln!(w, "stream of {} bytes. `Spec.Pi1.record` records the same graph.", recorded.stream_len).unwrap();
     writeln!(w, "-/").unwrap();
     writeln!(w).unwrap();
-    writeln!(w, "namespace RecGraphKeccak.Emitted").unwrap();
+    writeln!(w, "@[expose] public section").unwrap();
     writeln!(w).unwrap();
-    writeln!(w, "open RecGraph Node").unwrap();
+    writeln!(w, "namespace Spec.Pi1.Data").unwrap();
     writeln!(w).unwrap();
     let chunks: Vec<&[Node]> = graph.nodes.chunks(CHUNK).collect();
     for (c, chunk) in chunks.iter().enumerate() {
@@ -155,7 +143,7 @@ fn render(recorded: &Recorded) -> String {
             c * CHUNK + chunk.len() - 1
         )
         .unwrap();
-        writeln!(w, "def nodes{c} : List Node := [").unwrap();
+        writeln!(w, "def {def}Nodes{c} : List Node := [").unwrap();
         for (i, node) in chunk.iter().enumerate() {
             let comma = if i + 1 < chunk.len() { "," } else { "" };
             writeln!(w, "  {}{comma}", node_text(node)).unwrap();
@@ -163,96 +151,103 @@ fn render(recorded: &Recorded) -> String {
         writeln!(w, "]").unwrap();
         writeln!(w).unwrap();
     }
+    let parts: Vec<String> = (0..chunks.len()).map(|c| format!("{def}Nodes{c}")).collect();
+    writeln!(w, "/-- **π1-rec4's recorded graph** {what}. -/").unwrap();
+    writeln!(w, "def {def} : Graph where").unwrap();
+    writeln!(w, "  nodes := ({}).toArray", parts.join(" ++ ")).unwrap();
+    writeln!(w, "  zero := {}", list(graph.zero.iter(), |(id, _)| id.to_string())).unwrap();
+    writeln!(w, "  nonzero := {}", list(graph.nonzero.iter(), |(id, _)| id.to_string())).unwrap();
     writeln!(
         w,
-        "/-- The nodes, in the order recorded: node `i` reads only nodes below `i`. -/"
+        "  kernels := #{}",
+        list(graph.kernels.iter(), |k| list(k.iter(), |x| x.to_string()))
     )
     .unwrap();
-    let parts: Vec<String> = (0..chunks.len()).map(|c| format!("nodes{c}")).collect();
-    writeln!(w, "def nodes : Array Node := ({}).toArray", parts.join(" ++ ")).unwrap();
-    writeln!(w).unwrap();
-    writeln!(
-        w,
-        "/-- The values the verifier requires zero, in the order required. -/"
-    )
-    .unwrap();
-    writeln!(
-        w,
-        "def zero : List Nat := {}",
-        list(graph.zero.iter(), |(id, _)| id.to_string())
-    )
-    .unwrap();
-    writeln!(w).unwrap();
-    writeln!(
-        w,
-        "/-- The values the verifier requires nonzero, in the order required. -/"
-    )
-    .unwrap();
-    writeln!(
-        w,
-        "def nonzero : List Nat := {}",
-        list(graph.nonzero.iter(), |(id, _)| id.to_string())
-    )
-    .unwrap();
-    writeln!(w).unwrap();
-    writeln!(
-        w,
-        "/-- Each ring-weight kernel's operands: the point, `1 + r`, the map (`Node.ringWeight k n`: `n` coordinates). -/"
-    )
-    .unwrap();
-    writeln!(w, "def kernels : Array (List Nat) := #[").unwrap();
-    for (k, kernel) in graph.kernels.iter().enumerate() {
-        let comma = if k + 1 < graph.kernels.len() { "," } else { "" };
-        writeln!(w, "  {}{comma}", list(kernel.iter(), |x| x.to_string())).unwrap();
-    }
-    writeln!(w, "]").unwrap();
-    writeln!(w).unwrap();
+    writeln!(w, "  calls := [").unwrap();
     for (c, claim) in call_words.iter().enumerate() {
-        let call = claim.words();
-        writeln!(
-            w,
-            "/-- The words of claim {c}: its root, its out-of-domain answer, its point, its value. -/"
-        )
-        .unwrap();
-        writeln!(w, "def call{c} : List Word := [").unwrap();
-        for (i, word) in call.iter().enumerate() {
-            let comma = if i + 1 < call.len() { "," } else { "" };
-            writeln!(w, "  {}{comma}", word_text(word)).unwrap();
-        }
-        writeln!(w, "]").unwrap();
-        writeln!(w).unwrap();
+        let comma = if c + 1 < call_words.len() { "," } else { "" };
+        writeln!(w, "    {}{comma}", list(claim.words().iter(), word_text)).unwrap();
     }
-    let call_names: Vec<String> = (0..call_words.len()).map(|c| format!("call{c}")).collect();
-    writeln!(w, "/-- The claims' words, in order: `C1`, `C2`, the setup. -/").unwrap();
-    writeln!(w, "def calls : List (List Word) := [{}]", call_names.join(", ")).unwrap();
+    writeln!(w, "  ]").unwrap();
+    writeln!(w, "  streamLen := {}", recorded.stream_len).unwrap();
     writeln!(w).unwrap();
-    writeln!(
-        w,
-        "/-- The stream's bytes (calldata after the selector and the public input). -/"
-    )
-    .unwrap();
-    writeln!(w, "def streamLen : Nat := {}", recorded.stream_len).unwrap();
+    writeln!(w, "end Spec.Pi1.Data").unwrap();
     writeln!(w).unwrap();
-    writeln!(w, "/-- Where the stream holds `C1`'s and `C2`'s roots. -/").unwrap();
-    writeln!(
-        w,
-        "def rootsAt : List Nat := {}",
-        list(recorded.roots_at.iter(), |x| x.to_string())
-    )
-    .unwrap();
-    writeln!(w).unwrap();
-    writeln!(w, "/-- **The Keccak VM's π1-rec4 graph.** -/").unwrap();
-    writeln!(w, "def graph : Graph where").unwrap();
-    for field in ["nodes", "zero", "nonzero", "kernels", "calls", "streamLen"] {
-        writeln!(w, "  {field} := {field}").unwrap();
-    }
-    writeln!(w).unwrap();
-    writeln!(w, "end RecGraphKeccak.Emitted").unwrap();
+    writeln!(w, "end").unwrap();
     out
 }
 
-/// `REFERENCE` is the 128-signature workload (`leanvm_statement::shapes::reference()`): its rows, and its memory
-/// `⌈log₂⌉` of the run's 721,598 cells, which the Lean side's `Pi1.keccak128` pins.
+fn shape_text(shape: &Shape) -> String {
+    format!(
+        "⟨{}, {}, {}⟩",
+        shape.log_memory,
+        shape.log_bytecode,
+        list(shape.table_rows.iter(), |r| r.to_string())
+    )
+}
+
+fn bytes_text(bytes: &[u8]) -> String {
+    list(bytes.iter(), |b| format!("0x{b:02x}"))
+}
+
+fn element_text(x: E) -> String {
+    format!("eNew 0x{:x} 0x{:x} 0x{:x}", x.c0, x.c1, x.c2)
+}
+
+fn setup_text(roots: &SetupRoots) -> String {
+    format!(
+        "⟨LeanPcs.digestOfBytes {}, {}⟩",
+        bytes_text(&roots.f),
+        element_text(roots.f_ood)
+    )
+}
+
+/// The Lean file of the shapes, the setup commitments and the program's IV the graphs are recorded with.
+fn render_shapes(bench: &(Shape, SetupRoots)) -> String {
+    let mut out = String::new();
+    let w = &mut out;
+    writeln!(w, "-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.").unwrap();
+    writeln!(w, "-- Generated by `crates/leanvm/rec/tests/lean_graph_keccak.rs`. Do not edit: `UPDATE_LEAN=1 cargo test").unwrap();
+    writeln!(w, "-- --release -p leanvm_rec --test lean_graph_keccak` rewrites it, and the test fails while it is stale.").unwrap();
+    writeln!(w, "module").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "public import Spec.Pi1.Shape").unwrap();
+    writeln!(w, "public import Spec.Pi1.Scalar").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "/-!").unwrap();
+    writeln!(w, "# π1: the deployments' shapes (generated)").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "The reference shape (`leanvm_rec::REFERENCE`, 128 signatures) and the benchmark's (the committed proof").unwrap();
+    writeln!(w, "`{BENCH8}.txt`, 8 signatures), the setup commitments their contracts bind (`SetupRoots::REFERENCE`, and the").unwrap();
+    writeln!(w, "benchmark proof's own `F`), and the program's IV (`leanvm_statement::shapes::PROGRAM_IV`).").unwrap();
+    writeln!(w, "-/").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "@[expose] public section").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "namespace Spec.Pi1.Data").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "/-- The reference shape (128 signatures). -/").unwrap();
+    writeln!(w, "def reference : Shape := {}", shape_text(&REFERENCE)).unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "/-- The benchmark's shape (8 signatures). -/").unwrap();
+    writeln!(w, "def bench8 : Shape := {}", shape_text(&bench.0)).unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "/-- The setup commitment the reference contract binds (`SetupRoots::REFERENCE`). -/").unwrap();
+    writeln!(w, "def setupReference : LeanPcs.Commitment := {}", setup_text(&SetupRoots::REFERENCE)).unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "/-- The setup commitment of the benchmark's proof (its `F`). -/").unwrap();
+    writeln!(w, "def setupBench8 : LeanPcs.Commitment := {}", setup_text(&bench.1)).unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "/-- The program's IV (`PROGRAM_IV`). -/").unwrap();
+    writeln!(w, "def programIv : Bytes := {}", bytes_text(&PROGRAM_IV)).unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "end Spec.Pi1.Data").unwrap();
+    writeln!(w).unwrap();
+    writeln!(w, "end").unwrap();
+    out
+}
+
+/// `REFERENCE` is the 128-signature workload (`leanvm_statement::shapes::reference()`).
 #[test]
 fn keccak_128_shape() {
     let w = reference();
@@ -269,33 +264,41 @@ fn keccak_128_shape() {
     assert_eq!(REFERENCE.log_bytecode, 18);
 }
 
-/// The checked-in Lean graph is the Keccak VM's π1-rec4 recorded verifier: `UPDATE_LEAN=1` rewrites it. Ignored
-/// while `formal/` states the previous PCS (32-byte roots): the leanPCS graph reads 40-byte roots
-/// (`docs/pcs.md`).
+/// The checked-in Lean data are π1-rec4's recorded verifier at both shapes, and the shapes: `UPDATE_LEAN=1` rewrites
+/// them.
 #[test]
-#[ignore = "formal/ states the previous PCS until it is adapted to leanPCS"]
 fn keccak_graph_lean_is_current() {
-    let (text, iv) = deep(|| {
-        let r = recorded();
-        (render(&r), r.iv(&PROGRAM_IV))
+    let files = deep(|| {
+        let bench = bench8();
+        let reference_graph = record_verifier_with(&REFERENCE, KECCAK_REC4, &SetupRoots::REFERENCE);
+        let bench_graph = record_verifier_with(&bench.0, KECCAK_REC4, &bench.1);
+        vec![
+            (
+                "Graph.lean",
+                render_graph(&reference_graph, "graph", "at the reference shape (128 signatures)"),
+            ),
+            (
+                "Graph8.lean",
+                render_graph(&bench_graph, "graph8", "at the benchmark's shape (8 signatures)"),
+            ),
+            ("Shapes.lean", render_shapes(&bench)),
+        ]
     });
-    eprintln!(
-        "the Keccak graph: {} bytes, {} lines; its contract IV {}",
-        text.len(),
-        text.lines().count(),
-        iv.iter().map(|b| format!("{b:02x}")).collect::<String>()
-    );
-    let path = graph_path();
-    if std::env::var_os("UPDATE_LEAN").is_some() {
-        std::fs::create_dir_all(path.parent().expect("a directory")).expect("the directory");
-        std::fs::write(&path, &text).expect("the Lean graph written");
-        return;
+    let update = std::env::var_os("UPDATE_LEAN").is_some();
+    let mut stale = Vec::new();
+    for (file, text) in files {
+        let path = data_path(file);
+        eprintln!("{}: {} bytes, {} lines", path.display(), text.len(), text.lines().count());
+        if update {
+            std::fs::create_dir_all(path.parent().expect("a directory")).expect("the directory");
+            std::fs::write(&path, &text).expect("the Lean data written");
+        } else if std::fs::read_to_string(&path).unwrap_or_default() != text {
+            stale.push(path.display().to_string());
+        }
     }
-    let current = std::fs::read_to_string(&path).unwrap_or_default();
     assert!(
-        current == text,
-        "{} is stale: run `UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_graph_keccak \
-         keccak_graph_lean_is_current`",
-        path.display()
+        stale.is_empty(),
+        "{stale:?} stale: run `UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_graph_keccak \
+         keccak_graph_lean_is_current`"
     );
 }
