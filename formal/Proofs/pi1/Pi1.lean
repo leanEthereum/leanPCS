@@ -51,6 +51,7 @@ public import Pi1.Sound.Code.Out
 public import Pi1.Piop
 -- WP-π1s3 fork BUS
 public import Pi1.Ids.ZbNe
+public import Pi1.Ids.Points
 
 /-!
 # Pi1
