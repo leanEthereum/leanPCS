@@ -63,6 +63,10 @@ public import Pi1.Ids.RowPos
 public import Pi1.Ids.Realize
 public import Pi1.Ids.RealizeB
 public import Pi1.Ids.RealizeC
+-- WP-π1s3: the constraint vectors
+public import Pi1.Ids.FunctionalsData
+public import Pi1.Ids.Functionals
+public import Pi1.Ids.Cvec
 public import Pi1.Ids.BusModel
 
 /-!
