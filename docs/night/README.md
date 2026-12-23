@@ -55,6 +55,9 @@ Every protocol change was reviewed adversarially by an agent that did not write 
 - [`final-bench.md`](final-bench.md): the night's baseline against `night-opt`.
 - [`ppipe.md`](ppipe.md) (2026-12-22): the recursion's pipeline at 8 signatures on phones: thermal state, threads on
   big.LITTLE (a big-core default rejected), overlap (rejected), the fast provers on Android with 6 GiB available.
+- [`e2e.md`](e2e.md) (2026-12-23): the recursion end to end, π1, π2 and the aggregation of its six openings: the
+  aggregation's step at six claims (five aggregate 31% faster; no five-claim protocol within the gas cap; leanVM's
+  guest 6.5% leaner would do it), its prover in the vendored leanVM (low memory −14%, a medium memory mode).
 
 **Superseded or rejected:**
 - [`fscan.md`](fscan.md): a frame scan without the index byte, reverted the same night (one proof a transaction, an
