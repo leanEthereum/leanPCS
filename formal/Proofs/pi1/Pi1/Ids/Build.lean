@@ -3,7 +3,7 @@
 -- π1-rec4's transcript read as π1-rec3's, from named bridges.
 module
 
-public import Pi1.Ids.Batch
+public import Pi1.Ids.Weight
 public import Pi1.Piop.Bus
 public import Pi1.Piop.Sound4b
 
@@ -18,7 +18,8 @@ the merge polynomial, `q_flock`), round `0`'s bus model `B` (`Pi1.Piop.BusModelG
 vectors read off `C1`), the identities as polynomials `P`, and the bridges `br : Bridges4` — each a `Prop` about the
 verifier's (`Pi1.Sound.Code`), the Keccak VM's or the deployment's definitions:
 
-* `weightLinear`, `combineEq`: the batch's algebra (`Pi1.Ids.Batch`), which gives the batch's start;
+* `batchSmall`, `limbsSmall`: the batch over at most `64` variables, every limb's below `2^62`, where the batch's
+  algebra (`Pi1.Ids.weightAtLinear`, `Pi1.Ids.combineEq`, proved) gives the batch's start;
 * `relOf`: `MainHolds` and Flock's predicate on `q_flock` give round `0`'s relation;
 * `diffsEval`: the relations at `t` vanishing give the identities at `t`; `mainOfPolys`: the identities as
   polynomials give `MainOK`; `diffsFlock`: the ring-switch relation gives Flock's claim on `q_flock`;
@@ -38,8 +39,8 @@ structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3
     {stack : (s : St4) → Stk → LeanVM.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
     (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
     (d n degBad np : ℕ) : Prop where
-  weightLinear : WeightAtLinear
-  combineEq : CombineEq
+  batchSmall : batchV D.shape ≤ 64
+  limbsSmall : ∀ c, LimbsSmall (layoutOf D.shape c)
   relOf : ∀ s c, B.MainHolds s c → UniKeccakSound.KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c
   mainOfPolys : ∀ s c1 ch fd c2, (∀ Q ∈ P s c1 ch fd c2, Q = 0) → B.MainOK s c1 (expandCh ch)
   degBound : ∀ s c1 ch fd c2, ((P s c1 ch fd c2).map Polynomial.natDegree).sum ≤ d
@@ -71,8 +72,8 @@ s.2's counts)`, `stack s c = kvStack … c` (`Pi1.Stack.Mapping`), `input s = in
   `IdsMain/{Cvec,Constraints}.lean`, `UniSound/Ids/Cvec*.lean`).
 
 **`Bridges4 D hT (rel4 deployment) B P d n degBad np`** (this file):
-* `weightLinear : WeightAtLinear`, `combineEq : CombineEq` (`Pi1.Ids.Batch`; legacy `UniSound/Ids/Weights.lean`) —
-  owner A (PIOP);
+* `batchSmall : batchV D.shape ≤ 64`, `limbsSmall : ∀ c, LimbsSmall (layoutOf D.shape c)` (where `WeightAtLinear` and
+  `CombineEq` are proved: `Pi1.Ids.weightAtLinear`, `Pi1.Ids.combineEq`) — owner A (PIOP);
 * `relOf : ∀ s c, B.MainHolds s c → KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c` (legacy `AuxOfFlockK`, `rel_of`,
   `IdsReal/LaneSlots.lean`) — owner B-bus;
 * `P` (the identities as polynomials in `t`: tree, root, constraint quotient times `zBad`, each heap block's leaf
@@ -89,8 +90,8 @@ s.2's counts)`, `stack s c = kvStack … c` (`Pi1.Stack.Mapping`), `input s = in
   `zBad_ne_zero` from `FunctionalsCorrect`), `zbDeg : (zb D fd).natDegree ≤ degBad`, `vars : batchV D.shape = 2 np + 1`
   (`27 = 2·13 + 1`, `23 = 2·11 + 1`) — owner A.
 
-**`FinalBridges D`** (`Pi1.Ids.FinalBatch`): `allCommitted` (proved, `Pi1.Ids.allCommitted`), `weightBase` (from
-`WeightAtLinear`, `weightBase_of_linear`), `stackFold` (proved, `Pi1.Ids.stackFold`), `layoutVars` (proved,
+**`FinalBridges D`** (`Pi1.Ids.FinalBatch`): `allCommitted` (proved, `Pi1.Ids.allCommitted`), `batchSmall`, `limbsSmall`
+(as in `Bridges4`; the base id then unread, `weightBase_of_linear weightAtLinear`), `stackFold` (proved, `Pi1.Ids.stackFold`), `layoutVars` (proved,
 `Pi1.Ids.layoutVars`), `weightMle` (legacy `WeightMleK`, `IdsW/WeightMle.lean`) — owner A.
 
 **`hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np`**: from the shapes' numbers (`Pi1.Sound.Link.Shapes`).
@@ -127,18 +128,18 @@ theorem prod_vars (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (c2 : Stk) (t :
 
 /-- **The batch's start**: `Σ_u g(u) + target` is the `λ`-combination of the commitments' `ρ`-combinations of their
 relations' differences. -/
-theorem batch_start (hW : WeightAtLinear) (hC : CombineEq) (s : St4) (c1 : Stk) (ch : List E) (fd : Done)
+theorem batch_start (hV : batchV D.shape ≤ 64) (hL : ∀ c, LimbsSmall (layoutOf D.shape c)) (s : St4) (c1 : Stk) (ch : List E) (fd : Done)
     (c2 : Stk) (t : E) (vals : List E) (ρ l : E) :
     (prod D s c1 ch fd c2 t vals ρ l).T [] + target D s c1 ch fd c2 t vals ρ l =
       powComb ((diffs D s c1 ch fd c2 t vals).map fun d ↦ powComb d ρ) l := by
   unfold prod target diffs
   split_ifs with hg
-  · have h0 := comm_start hW hC (relsAt D s ch fd t vals) .c1 ρ (layoutOf D.shape .c1)
-      (ringMapAt D.κ fd) (batchV D.shape) (stackFor D c1 c2 .c1)
-    have h1 := comm_start hW hC (relsAt D s ch fd t vals) .c2 ρ (layoutOf D.shape .c2)
-      (ringMapAt D.κ fd) (batchV D.shape) (stackFor D c1 c2 .c2)
-    have h2 := comm_start hW hC (relsAt D s ch fd t vals) .setup ρ (layoutOf D.shape .setup)
-      (ringMapAt D.κ fd) (batchV D.shape) (stackFor D c1 c2 .setup)
+  · have h0 := comm_start weightAtLinear combineEq (relsAt D s ch fd t vals) .c1 ρ (layoutOf D.shape .c1)
+      (ringMapAt D.κ fd) (batchV D.shape) (stackFor D c1 c2 .c1) hV (hL _)
+    have h1 := comm_start weightAtLinear combineEq (relsAt D s ch fd t vals) .c2 ρ (layoutOf D.shape .c2)
+      (ringMapAt D.κ fd) (batchV D.shape) (stackFor D c1 c2 .c2) hV (hL _)
+    have h2 := comm_start weightAtLinear combineEq (relsAt D s ch fd t vals) .setup ρ (layoutOf D.shape .setup)
+      (ringMapAt D.κ fd) (batchV D.shape) (stackFor D c1 c2 .setup) hV (hL _)
     simp only [ProdSum.T, List.length_nil, Nat.sub_zero, foldAll, List.foldl_nil,
       Finset.sum_range_succ, Finset.sum_range_zero, zero_add, commitments, List.map_cons,
       List.map_nil, powComb_cons, powComb_nil, mul_zero, add_zero]
@@ -179,7 +180,7 @@ noncomputable def ids4 {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protoco
   prod := prod D
   prod_vars s c1 ch fd c2 t vals ρ l := by rw [prod_vars]; exact br.vars
   target := target D
-  batch_start s c1 ch fd c2 t vals ρ l _ := batch_start D br.weightLinear br.combineEq s c1 ch fd c2 t vals ρ l
+  batch_start s c1 ch fd c2 t vals ρ l _ := batch_start D br.batchSmall br.limbsSmall s c1 ch fd c2 t vals ρ l
 
 end Pi1.Ids
 
