@@ -36,7 +36,7 @@ namespace Spec.Pi1
 open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
 
 /-- `squares(first, count)` on `E`: `first, first², first⁴, …`, `count` terms. -/
-def squaresE (first : E) (count : Nat) : List E :=
+def busSquares (first : E) (count : Nat) : List E :=
   (List.range count).map fun k ↦ (List.range k).foldl (fun x _ ↦ x * x) first
 
 /-- The point's first `n` coordinates as a vector (zero past its end). -/
@@ -68,7 +68,7 @@ def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakSt
     sendRoot (LeanPcs.digestBytes c1.commitment.root)
     send c1.commitment.oodValue
     let bus ← sampleWideW fs 4
-    let alphas := squaresE (bus.getD 0 0) 4
+    let alphas := busSquares (bus.getD 0 0) 4
     let (beta, gamma, eqFirst) := (bus.getD 1 0, bus.getD 2 0, bus.getD 3 0)
     let some _ ← flockProve fs (keccakR1csLogSize + shape.heights.getD opSha3 0) eqFirst z | pure none
     let some c2 := c2Of trace z alphas beta gamma | pure none
