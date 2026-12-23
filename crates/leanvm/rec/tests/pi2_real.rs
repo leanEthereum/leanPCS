@@ -78,7 +78,11 @@ fn real_rows(name: &str, max_positions: Option<usize>, log_width: u8) -> (vector
 
 /// The rows' name: D8t's (8, deployed) or S32's (32, with the block fold).
 fn rows(log_row: usize) -> &'static str {
-    if log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" }
+    if log_row == S32_LOG_WIDTH as usize {
+        "S32"
+    } else {
+        "D8t"
+    }
 }
 
 fn peak_memory() -> String {
@@ -580,12 +584,18 @@ fn real_block_fold() {
             plan.pairs.len(),
             spec.kappa.len()
         );
-        assert!(planned > 0 && !plan.products.is_empty(), "the planned branch is exercised");
+        assert!(
+            planned > 0 && !plan.products.is_empty(),
+            "the planned branch is exercised"
+        );
 
         // The identity on random values.
         let r = spec.log_row;
         let (n, half) = (1usize << r, 1usize << (r - 1));
-        let public: Vec<E> = public_scalars(&public_input, &values).into_iter().map(E::from).collect();
+        let public: Vec<E> = public_scalars(&public_input, &values)
+            .into_iter()
+            .map(E::from)
+            .collect();
         let mut seed = 0x5eed_b10c_f01d_0001u64;
         let mut rnd = move || {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -609,14 +619,19 @@ fn real_block_fold() {
             let (x, y) = theta_coefficients(&at, alpha, t, sigma, den);
             let theta = x * cells[0] + y * num;
             let p_at = |mu: E| {
-                let b: Vec<E> = (0..half).map(|k| a[k] + (at.w[r - 1] + mu) * (a[k] + a[k + half])).collect();
+                let b: Vec<E> = (0..half)
+                    .map(|k| a[k] + (at.w[r - 1] + mu) * (a[k] + a[k + half]))
+                    .collect();
                 let u = block_cells(&at.w, &b);
                 let (p, konst) = block_atoms(&u, mu);
                 let (num, den2) = pushes_weighted(&spec, &at, &p, &u, Some(konst));
                 assert!(den2 == den, "B reads no cell");
                 x * p[0] + y * num
             };
-            assert!(p_at(E::default()) + p_at(one) == theta, "round {round}: P(0) + P(1) = Θ");
+            assert!(
+                p_at(E::default()) + p_at(one) == theta,
+                "round {round}: P(0) + P(1) = Θ"
+            );
             let g = E::new(2, 0, 0);
             let xs = [E::default(), one, g, g + one];
             let ys = xs.map(&p_at);
@@ -647,14 +662,23 @@ fn real_block_fold() {
         };
         assert_eq!(prove_as(&witness, Cheat::None), [true; 3], "the honest proof");
         for e in [F192::new(1, 0, 0), F192::new(0, 7, 3)] {
-            assert_eq!(prove_as(&witness, Cheat::ShiftTheta(e)), [true, false, false], "Θ + {e:?}");
+            assert_eq!(
+                prove_as(&witness, Cheat::ShiftTheta(e)),
+                [true, false, false],
+                "Θ + {e:?}"
+            );
         }
         let free = unconstrained(&circuit);
         let mut bad = witness.clone();
         // A position in the middle of the circuit (a Keccak-f row's), and the last constrained one.
         for i in [
-            (circuit.n() / 2..circuit.n()).find(|&i| !free[i]).expect("a constrained position"),
-            (0..circuit.n()).rev().find(|&i| !free[i]).expect("a constrained position"),
+            (circuit.n() / 2..circuit.n())
+                .find(|&i| !free[i])
+                .expect("a constrained position"),
+            (0..circuit.n())
+                .rev()
+                .find(|&i| !free[i])
+                .expect("a constrained position"),
         ] {
             bad.clone_from(&witness);
             bad[i] += F64(3);

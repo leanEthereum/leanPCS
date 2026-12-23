@@ -40,8 +40,8 @@ use quotient::ntt::{self, ESplat, Ex8, Kx8, Kx8U, MixedSum};
 
 use super::circuit::{Circuit, Formula, Lin, Read};
 use super::verifier::{
-    EMPTY_SLOTS, Fold, Pi2Stack, QUOTIENT_SLOTS, Reduced, Spec, at_t, claim, h_slot, q_slot,
-    stack_vars, theta_coefficients,
+    EMPTY_SLOTS, Fold, Pi2Stack, QUOTIENT_SLOTS, Reduced, Spec, at_t, claim, h_slot, q_slot, stack_vars,
+    theta_coefficients,
 };
 
 /// The leading slots of `Q`'s stack the prover holds and commits (`H`, `q`, `G` for limbs 0, 1; `H`, `q` for limb 2):
@@ -1771,7 +1771,13 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
             })
         }
     };
-    (reduced, roots, Openings { proofs: vec![pw, ps, pq] })
+    (
+        reduced,
+        roots,
+        Openings {
+            proofs: vec![pw, ps, pq],
+        },
+    )
 }
 
 /// What the block's openings prove of π2's claims (three): one opening a claim, each with

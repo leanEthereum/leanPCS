@@ -1278,10 +1278,11 @@ fn reduce_block<S: Limbs, C: Channel<S>>(
     let y_coefficient = t * at.c_den * z_m * (alpha + t);
     let solve = t * at.c_den * den * p[0];
     channel.require_nonzero(solve, VerifierError::RecDegenerate)?;
-    let sigma_t = t + (last + y_coefficient * num) * {
-        let _phase = enter("pi2: σ(t)'s inversion");
-        inverse(solve)
-    };
+    let sigma_t = t
+        + (last + y_coefficient * num) * {
+            let _phase = enter("pi2: σ(t)'s inversion");
+            inverse(solve)
+        };
     let quotient = quotient_claim(channel, w, alpha, t, sigma_t, den, at.c_den, |z, _, _, c_h| {
         z * c_h * at.c_num * den + theta
     })?;

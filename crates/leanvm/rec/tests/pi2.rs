@@ -270,7 +270,11 @@ fn small_d16v() {
 #[test]
 fn small_d16v_block() {
     let f = built_with(&synth::small_block(11), Fold::Block);
-    assert_eq!(f.spec.values(), 8 + 4, "P's four coefficients and the half row's eight values");
+    assert_eq!(
+        f.spec.values(),
+        8 + 4,
+        "P's four coefficients and the half row's eight values"
+    );
     assert_eq!(f.spec.claims(), 3, "W once");
     honest_and_mutated(&f, 24);
 }
@@ -337,9 +341,15 @@ fn block_fold_rejects_a_false_theta() {
         let mut bad_stream = stream.clone();
         bad_stream[values_at + 24 * k + 23] ^= 1;
         let reduced = verify(&bad_stream);
-        assert_eq!(reduced.setup.0, honest_reduced.setup.0, "value {k}: the setup's point is fixed before the fold");
+        assert_eq!(
+            reduced.setup.0, honest_reduced.setup.0,
+            "value {k}: the setup's point is fixed before the fold"
+        );
         if k < 4 {
-            assert_ne!(reduced.setup.1, honest_reduced.setup.1, "coefficient {k} changed: σ(t) not the setup's");
+            assert_ne!(
+                reduced.setup.1, honest_reduced.setup.1,
+                "coefficient {k} changed: σ(t) not the setup's"
+            );
         } else {
             let (point, value) = leanvm_rec::pi2::verifier::claim(&reduced.witness);
             assert_ne!(
@@ -431,7 +441,12 @@ fn block_identity_on_random_values() {
     let with_const = spec
         .groups
         .iter()
-        .filter(|g| g.formula.products.iter().any(|(_, a, b)| a.constant.is_some() || b.constant.is_some()))
+        .filter(|g| {
+            g.formula
+                .products
+                .iter()
+                .any(|(_, a, b)| a.constant.is_some() || b.constant.is_some())
+        })
         .count();
     let products = spec.groups.iter().filter(|g| !g.formula.products.is_empty()).count();
     let lin_const = spec.groups.iter().filter(|g| g.formula.lin.constant.is_some()).count();
@@ -456,8 +471,7 @@ fn block_fold_refuses_products_across_the_halves() {
 fn block_identity_on_formulas_with_constants() {
     use leanvm_rec::pi2::circuit::{Coeff, Lin};
     use leanvm_rec::pi2::verifier::{
-        at_t, block_atoms, block_cells, formula, formula_bilinear, pushes_bilinear, pushes_weighted,
-        theta_coefficients,
+        at_t, block_atoms, block_cells, formula, formula_bilinear, pushes_bilinear, pushes_weighted, theta_coefficients,
     };
     use quotient::domain::point;
     let f = built_with(&synth::small_block(11), Fold::Block);
@@ -474,12 +488,24 @@ fn block_identity_on_formulas_with_constants() {
             let other = |k: usize| (((first ^ (1 + (gi + k) % (half - 1))) & (half - 1)) | (first & half)) as u16;
             let kind = (gi + pi) % 4;
             touched[kind] += 1;
-            let k1 = Coeff { value: [5 + gi as u64, 7, 9], gamma: g1 };
-            let k2 = Coeff { value: [3, 0, 0], gamma: 0 };
+            let k1 = Coeff {
+                value: [5 + gi as u64, 7, 9],
+                gamma: g1,
+            };
+            let k2 = Coeff {
+                value: [3, 0, 0],
+                gamma: 0,
+            };
             match kind {
                 0 => {
-                    *a = Lin { terms: a.terms.clone(), constant: Some(k1) };
-                    *b = Lin { terms: b.terms.clone(), constant: Some(k2) };
+                    *a = Lin {
+                        terms: a.terms.clone(),
+                        constant: Some(k1),
+                    };
+                    *b = Lin {
+                        terms: b.terms.clone(),
+                        constant: Some(k2),
+                    };
                 }
                 1 => {
                     a.constant = Some(k2);
@@ -488,7 +514,13 @@ fn block_identity_on_formulas_with_constants() {
                 2 => {
                     b.constant = Some(k1);
                     b.terms.push((k2, other(1)));
-                    a.terms.push((Coeff { value: [1, 0, 0], gamma: 0 }, other(2)));
+                    a.terms.push((
+                        Coeff {
+                            value: [1, 0, 0],
+                            gamma: 0,
+                        },
+                        other(2),
+                    ));
                 }
                 _ => {
                     a.constant = Some(k1);
@@ -498,7 +530,10 @@ fn block_identity_on_formulas_with_constants() {
             }
         }
         if gi % 3 == 0 {
-            g.formula.lin.constant = Some(Coeff { value: [11, 0, gi as u64], gamma: g1 });
+            g.formula.lin.constant = Some(Coeff {
+                value: [11, 0, gi as u64],
+                gamma: g1,
+            });
         }
     }
     println!("mutated products by kind {touched:?}");
@@ -545,7 +580,10 @@ fn block_identity_on_formulas_with_constants() {
             let (num, _) = pushes_weighted(&spec, &at, &p, &u, Some(konst));
             x * p[0] + y * num
         };
-        assert!(p_at(E::default()) + p_at(one) == theta, "round {round}: P(0) + P(1) = Θ (mutated spec)");
+        assert!(
+            p_at(E::default()) + p_at(one) == theta,
+            "round {round}: P(0) + P(1) = Θ (mutated spec)"
+        );
     }
     // Negative control: one product across the halves, and the identity fails (so the test can fail).
     let mut bad = spec.clone();
@@ -581,7 +619,10 @@ fn block_identity_on_formulas_with_constants() {
         let (num, _) = pushes_weighted(&bad, &at, &p, &u, Some(konst));
         x * p[0] + y * num
     };
-    assert!(p_at(E::default()) + p_at(one) != theta, "a cross product breaks the identity");
+    assert!(
+        p_at(E::default()) + p_at(one) != theta,
+        "a cross product breaks the identity"
+    );
 }
 
 /// `Memory::Low` (`Q`'s codeword encoded again, `σ` and `κ` on the extension coset made again, no stack kept) proves
@@ -991,7 +1032,11 @@ fn contract_checks(design: Design, fold: Fold) {
                 "b = 0"
             );
             assert_eq!(
-                contract::run(&inst, &recorded, &calldata(&contract::claim_of(&f.public_input), &zeroed)),
+                contract::run(
+                    &inst,
+                    &recorded,
+                    &calldata(&contract::claim_of(&f.public_input), &zeroed)
+                ),
                 None,
                 "b = 0: reverted"
             );
@@ -1009,4 +1054,3 @@ fn contract_d16v() {
 fn contract_d16v_block() {
     contract_checks(synth::small_block(11), Fold::Block);
 }
-
