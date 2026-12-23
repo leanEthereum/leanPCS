@@ -310,6 +310,42 @@ theorem weightAt_eq (claim : Combined E) (layout : StackLayout) (r : List E) (ba
       split <;> rename_i hf <;> simp [hf]
 
 
+set_option linter.unusedSimpArgs false in
+theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publicWords : List E) (gamma t : E)
+    (w : List E) (constraintValue : E) :
+    (constraintRelation shape parts publicWords gamma t w constraintValue : ChannelM m (Relation E)) =
+      pure (constraintRelationE shape parts publicWords gamma t w constraintValue) := by
+  unfold constraintRelation constraintRelationE
+  simp only [one_eq, zero_eq, pure_bind]
+  rw [foldlM_congr_pure _ (constraintTableStepE shape gamma t w) (fun acc tp ↦ ?_)]
+  · simp only [pure_bind, vanishingRatio_eq]
+    rw [foldlM_congr_pure _ (constraintLineStepE shape.logMemory w (vanishingRatioE w 1 shape.constraintVars) gamma t)
+      (fun acc l ↦ ?_)]
+    · simp
+    · obtain ⟨known, terms, power⟩ := acc
+      obtain ⟨⟨low, high⟩, k⟩ := l
+      unfold constraintLineStepE
+      simp
+  · obtain ⟨known, terms, power⟩ := acc
+    obtain ⟨table, part⟩ := tp
+    unfold constraintTableStepE
+    simp only [vanishingRatio_eq, pure_bind]
+    rw [foldlM_congr_pure _ (fun (acc : E) c ↦ acc * (part.sent.getD c none).getD default) (fun _ _ ↦ by simp)]
+    by_cases hj : table.opcode = opJump
+    · have hs : ¬ table.opcode = opSha3 := by rw [hj]; decide
+      simp [hj, hs]
+    · by_cases hs : table.opcode = opSha3
+      · simp only [hj, hs, ↓reduceIte, pure_bind, mul_eq, add_eq, coordinatesAt_eq]
+        refine foldlM_congr_pure _ _ (fun acc nc ↦ ?_) _ _
+        obtain ⟨known, terms, power⟩ := acc
+        obtain ⟨name, column⟩ := nc
+        unfold constraintSlotStepE
+        rcases hk : keccakSlot name with _ | slot
+        · simp [hk]
+        · by_cases ho : keccakSlotOffset name ≠ 0 <;> simp [hk, ho]
+      · simp [hj, hs]
+
+
 end Pi1.Sound.Code
 
 end

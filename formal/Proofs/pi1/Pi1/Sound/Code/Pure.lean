@@ -370,55 +370,68 @@ def batchEndE (combined : List (Commitment × Combined E)) (layouts : List (Comm
     ((0 : E), (1 : E), (#[] : Array (Commitment × List E × E))))
   (openings.toList, sum + last)
 
+/-- The constraint relation's accumulator: what the sent values give, the terms, the next power of `γ`. -/
+abbrev ConstraintAcc : Type := E × Array (Term E) × E
+
+/-- The constraint relation's step on one of `SHA3`'s columns: a lane is tied to its `q_flock` slot. -/
+def constraintSlotStepE (table : KeccakVm.Table) (r : Nat) (w y : List E) (lift gamma : E) (acc : ConstraintAcc)
+    (nc : String × Nat) : ConstraintAcc :=
+  let (known, terms, power) := acc
+  let (name, column) := nc
+  match keccakSlot name with
+  | none => (known, terms, power)
+  | some slot =>
+    let g := power * lift
+    let terms := (terms.push (term (.table table.opcode column) (w.take r) g)).push (term (.qflockSlot slot) y g)
+    let offset := keccakSlotOffset name
+    let known := if offset ≠ 0 then known + g * eK offset else known
+    (known, terms, power * gamma)
+
+/-- The constraint relation's step on a table: `JUMP`'s two constraints, the counters nonzero, `SHA3`'s lanes. -/
+def constraintTableStepE (shape : Shape) (gamma t : E) (w : List E) (acc : ConstraintAcc)
+    (tp : KeccakVm.Table × TablePart E) : ConstraintAcc :=
+  let (known, terms, power) := acc
+  let (table, part) := tp
+  let r := shape.heights.getD table.opcode 0
+  let lift := vanishingRatioE w r shape.constraintVars
+  let sentOf := fun name ↦ (part.sent.getD (colIndex table.columns name) none).getD default
+  let (known, terms, power) := if table.opcode = opJump then
+      let (cond, flag) := (sentOf "v_cond", sentOf "b")
+      let g1 := power * lift
+      let known := known + g1 * flag
+      let terms := terms.push (term (.table table.opcode (colIndex table.columns "w")) (w.take r) (g1 * cond))
+      let power := power * gamma
+      let g2 := power * lift
+      let known := known + g2 * cond * (flag + 1)
+      (known, terms, power * gamma)
+    else (known, terms, power)
+  let counters := table.countColumns.foldl (fun acc c ↦ acc * (part.sent.getD c none).getD default) 1
+  let g := power * lift
+  let terms := terms.push (term (.inverse table.opcode) (w.take r) (g * counters))
+  let known := known + g
+  let power := power * gamma
+  if table.opcode = opSha3 then
+    table.columns.zipIdx.foldl
+      (constraintSlotStepE table r w (coordinatesAtE t (coordinateFunctionals r)) lift gamma) (known, terms, power)
+  else (known, terms, power)
+
+/-- The constraint relation's step on a public line. -/
+def constraintLineStepE (lm : Nat) (w : List E) (lift gamma t : E) (acc : ConstraintAcc) (line : (E × E) × Nat) :
+    ConstraintAcc :=
+  let (known, terms, power) := acc
+  let ((low, high), k) := line
+  let g := power * lift
+  (known + g * (low + t * (low + high)), terms.push (term (.memory k) (w.take lm) g), power * gamma)
+
 /-- **The constraint quotient's identity** (`constraintRelation`). -/
 def constraintRelationE (shape : Shape) (parts : List (TablePart E)) (publicWords : List E) (gamma t : E)
     (w : List E) (constraintValue : E) : Relation E :=
-  let heights := shape.heights
-  let rW := shape.constraintVars
-  let lm := shape.logMemory
-  let (known, terms, power) := (tables.zip parts).foldl
-    (fun (acc : E × Array (Term E) × E) (table, part) ↦
-      let (known, terms, power) := acc
-      let r := heights.getD table.opcode 0
-      let lift := vanishingRatioE w r rW
-      let at_ := fun c ↦ Column.table table.opcode c
-      let sentOf := fun name ↦ (part.sent.getD (colIndex table.columns name) none).getD default
-      let (known, terms, power) := if table.opcode = opJump then
-          let (cond, flag) := (sentOf "v_cond", sentOf "b")
-          let g1 := power * lift
-          let known := known + g1 * flag
-          let terms := terms.push (term (at_ (colIndex table.columns "w")) (w.take r) (g1 * cond))
-          let power := power * gamma
-          let g2 := power * lift
-          let known := known + g2 * cond * (flag + 1)
-          (known, terms, power * gamma)
-        else (known, terms, power)
-      let counters := table.countColumns.foldl (fun acc c ↦ acc * (part.sent.getD c none).getD default) 1
-      let g := power * lift
-      let terms := terms.push (term (.inverse table.opcode) (w.take r) (g * counters))
-      let known := known + g
-      let power := power * gamma
-      if table.opcode = opSha3 then
-        let y := coordinatesAtE t (coordinateFunctionals r)
-        table.columns.zipIdx.foldl (fun (acc : E × Array (Term E) × E) (name, column) ↦
-          let (known, terms, power) := acc
-          match keccakSlot name with
-          | none => (known, terms, power)
-          | some slot =>
-            let g := power * lift
-            let terms := (terms.push (term (at_ column) (w.take r) g)).push (term (.qflockSlot slot) y g)
-            let offset := keccakSlotOffset name
-            let known := if offset ≠ 0 then known + g * eK offset else known
-            (known, terms, power * gamma)) (known, terms, power)
-      else (known, terms, power)) ((0 : E), (#[] : Array (Term E)), (1 : E))
+  let acc := (tables.zip parts).foldl (constraintTableStepE shape gamma t w) ((0 : E), (#[] : Array (Term E)), (1 : E))
   let lines := [(publicWords[0]!, publicWords[2]!), (publicWords[1]!, publicWords[3]!), ((0 : E), (0 : E))]
-  let lift := vanishingRatioE w 1 rW
-  let (known, terms, _) := lines.zipIdx.foldl (fun (acc : E × Array (Term E) × E) ((low, high), k) ↦
-    let (known, terms, power) := acc
-    let g := power * lift
-    (known + g * (low + t * (low + high)), terms.push (term (.memory k) (w.take lm) g), power * gamma))
-    (known, terms, power)
-  ⟨terms.toList, constraintValue * w[rW]! + known⟩
+  let acc := lines.zipIdx.foldl
+    (constraintLineStepE shape.logMemory w (vanishingRatioE w 1 shape.constraintVars) gamma t) acc
+  ⟨acc.2.1.toList, constraintValue * w[shape.constraintVars]! + acc.1⟩
+
 
 end Pi1.Sound.Code
 
