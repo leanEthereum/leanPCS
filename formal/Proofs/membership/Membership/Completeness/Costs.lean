@@ -331,10 +331,9 @@ theorem proveS_cost {shape : LeanPcs.Shape} (c : LeanPcs.Prover.Committed shape)
     CostE (proveS Rpm.queryPermutation err c z f) (2 ^ 60) :=
   costE_someOr (PcsUse.prove_cost _ c z) _
 
-theorem stageA_cost {st : Statement} (hwf : st.wellFormed = true) (cells : Array K) (icom : LeanPcs.Commitment)
-    (padding : List K) (wcom : LeanPcs.Commitment) :
-    CostE (stageA Rpm.queryPermutation Security.Membership.uniformDraw err deployedIndex st cells icom padding wcom)
-      3 := by
+theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true) (cells : Array K)
+    (icom : LeanPcs.Commitment) (padding : List K) (wcom : LeanPcs.Commitment) :
+    CostE (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom) 3 := by
   unfold stageA
   refine costE_bind_always (a := 2) (b := 1) (costE_lift (cost_mono (initWith_cost (label icom st) (n := 176)
     (Membership.Soundness.length_label icom hwf).le) (by decide))) (alwaysOk_lift _ (always_initWith _))
@@ -342,7 +341,7 @@ theorem stageA_cost {st : Statement} (hwf : st.wellFormed = true) (cells : Array
   rw [← Nat.add_zero 1]
   refine costE_bind (costE_lift (cost_mono (sampleWith_cost hch _ (n := 128) (by simp [sentOf])) (by decide)))
     fun p ↦ ?_
-  rcases tdAt deployedIndex st cells padding p.1 with _ | data
+  rcases tdAt index st cells padding p.1 with _ | data
   · exact costE_throw _ _
   · rw [← Nat.add_zero 0]
     exact costE_bind (costE_lift (drawsT_cost _)) fun _ ↦ costE_pure _ 0
@@ -358,19 +357,96 @@ theorem alwaysOk_stageA (index : Index) (st : Statement) (cells : Array K) (icom
   · exact alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_pure hp
   · exact alwaysOk_throw _ _
 
-theorem stageS_cost (st : Statement) (cells : Array K) (padding : List K) (icom wcom : LeanPcs.Commitment)
-    {chain : Chain} (hc : freshChain chain) (tcom : LeanPcs.Commitment) :
-    CostE (stageS Rpm.queryPermutation err deployedIndex st cells padding icom wcom chain tcom) 8 := by
+theorem stageS_cost (index : Index) (hl : index.circuit.logRows = logRows) (st : Statement) (cells : Array K)
+    (padding : List K) (icom wcom : LeanPcs.Commitment) {chain : Chain} (hc : freshChain chain)
+    (tcom : LeanPcs.Commitment) :
+    CostE (stageS Rpm.queryPermutation err index st cells padding icom wcom chain tcom) 8 := by
   unfold stageS
   refine costE_bind (a := 1) (b := 7) (costE_lift (cost_mono (sampleWith_cost hc _ (n := 128) (by simp [sentOf]))
     (by decide))) fun q ↦ ?_
   rw [← Nat.add_zero 7]
   refine costE_bind (costE_lift ?_) fun o ↦ ?_
-  · rw [logRows_circuit]
+  · rw [hl]
     exact verifyWith_cost _ _ _
   · rcases o with _ | r
     · exact costE_throw _ _
     · exact costE_pure _ _
+
+/-! ## The honest proof's shape -/
+
+/-- **The verifier's claims have `26`, `24` and `28` coordinates.** -/
+def ClaimLengths (cl : Claims) : Prop :=
+  cl.witness.point.length = 26 ∧ cl.wiring.point.length = 24 ∧ cl.copy.point.length = 28
+
+theorem always_verifyWith (index : LeanPcs.Commitment) (st : Statement) (stream : List E) :
+    Always (verifyWith Rpm.queryPermutation index st stream logRows) fun o ↦ ∀ r, o = some r → ClaimLengths r.2 := by
+  unfold verifyWith
+  split
+  · exact fun r hr ↦ by cases hr
+  · refine PcsUse.always_bind (P := fun o ↦ ∀ red, o = some red → ClaimLengths red.claims) ?_ fun o ho ↦ ?_
+    · unfold reduceWith
+      rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
+        ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try exact fun r hr ↦ by cases hr
+      dsimp only
+      split
+      · exact fun r hr ↦ by cases hr
+      · refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+        refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+        refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+        refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+        refine PcsUse.always_bind (Membership.Soundness.always_true _) fun _ _ ↦ ?_
+        intro r hr
+        obtain ⟨cl, hcl, rfl⟩ := Option.map_eq_some_iff.mp hr
+        exact Membership.Claims.claimsAt_lengths hcl
+    · rcases o with _ | red
+      · exact fun r hr ↦ by cases hr
+      · dsimp only
+        split
+        · split
+          · intro r hr
+            cases hr
+            exact ho red rfl
+          · exact fun r hr ↦ by cases hr
+        · exact fun r hr ↦ by cases hr
+
+theorem alwaysOk_stageS (index : Index) (hl : index.circuit.logRows = logRows) (st : Statement) (cells : Array K)
+    (padding : List K) (icom wcom : LeanPcs.Commitment) (chain : Chain) (tcom : LeanPcs.Commitment) :
+    AlwaysOk (stageS Rpm.queryPermutation err index st cells padding icom wcom chain tcom)
+      fun v ↦ ClaimLengths v.2.2 := by
+  unfold stageS
+  rw [hl]
+  refine alwaysOk_bind (alwaysOk_true _) fun _ _ ↦
+    alwaysOk_bind (alwaysOk_lift _ (always_verifyWith _ _ _)) fun o ho ↦ ?_
+  split
+  · exact alwaysOk_pure (ho _ rfl)
+  · exact alwaysOk_throw _ _
+
+theorem claimBytes_length (cl : Claim) (on : LeanPcs.Commitment) :
+    (cl.bytes on).length = 90 + 24 * cl.point.length := by
+  unfold Claim.bytes
+  rw [Membership.Soundness.length_claimBytes]
+
+/-- **The honest proof's three claims.** -/
+theorem proofShape_proofAt (icom wcom tcom : LeanPcs.Commitment) (rev : List E) (cm : Commitments) {cl : Claims}
+    (h : ClaimLengths cl) (ow oi ot : Bytes) : ProofShape (proofAt icom wcom tcom rev cm cl ow oi ot) := by
+  have hmap : ((cl.pcsClaims icom cm).zip [ow, oi, ot]).map Prod.fst = cl.pcsClaims icom cm := by
+    simp [Claims.pcsClaims]
+  refine ⟨by rw [hmap]; rfl, fun c hc ↦ ?_⟩
+  rw [hmap] at hc
+  simp only [Claims.pcsClaims, List.mem_cons, List.not_mem_nil, or_false] at hc
+  obtain ⟨h1, h2, h3⟩ := h
+  rcases hc with rfl | rfl | rfl <;> rw [claimBytes_length] <;> omega
+
+theorem alwaysOk_proveAll (draw : UInt64 → ℕ → Rpm.Comp (List K)) (index : Index)
+    (hl : index.circuit.logRows = logRows) (st : Statement) (cells : Array K) :
+    AlwaysOk (proveAll Rpm.queryPermutation draw err index st cells) ProofShape := by
+  unfold proveAll
+  refine alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ ?_
+  refine alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ ?_
+  refine alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_stageS err index hl _ _ _ _ _ _ _)
+    fun v hv ↦ ?_
+  refine alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ ?_
+  exact alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_pure (proofShape_proofAt _ _ _ _ _ hv _ _ _)
 
 end Membership.Completeness
 

@@ -26,7 +26,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 
 /-- **Where the honest run stops.** -/
 inductive Fail where
-  | setup | commit | tData | verify | wProve | iProve | tProve
+  | setup | scope | commit | tData | verify | wProve | iProve | tProve
   deriving DecidableEq
 
 /-! ## The stages -/
