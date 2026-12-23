@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.Compose.Reveal.Table
-public import Membership.Zk.Compose.Coupling.W
+public import Membership.Zk.Compose.Coupling.T
 
 /-!
 # Membership v5d's zero knowledge: the composition (WP-M3c)

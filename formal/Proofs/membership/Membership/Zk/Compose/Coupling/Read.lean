@@ -235,6 +235,14 @@ theorem nodup_blocks {β : Type} (L : List β) (blk cnt : β → Nat) (B : Nat) 
   simp only [hd _ _ (lt_of_lt_of_le hy (hc e₂ h₂)), hd _ _ (lt_of_lt_of_le hx (hc e₁ h₁))] at this
   exact hne this.symm
 
+/-- **Lists in distinct blocks have distinct entries**: every entry `p` of `f e` in block `p / B = blk e`. -/
+theorem nodup_flatMap_div {β : Type} (L : List β) (blk : β → Nat) (f : β → List Nat) (B : Nat)
+    (hb : (L.map blk).Nodup) (hf : ∀ e ∈ L, (f e).Nodup) (hdiv : ∀ e ∈ L, ∀ p ∈ f e, p / B = blk e) :
+    (L.flatMap f).Nodup := by
+  rw [List.nodup_flatMap]
+  refine ⟨hf, List.Pairwise.imp_of_mem (fun {e₁ e₂} h₁ h₂ hne p hp₁ hp₂ ↦ ?_) (List.pairwise_map.mp hb)⟩
+  exact hne ((hdiv e₁ h₁ p hp₁).symm.trans (hdiv e₂ h₂ p hp₂))
+
 /-- The positions in blocks lie below `nb · B` when the blocks do below `nb`. -/
 theorem lt_of_mem_blocks {β : Type} {L : List β} {blk cnt : β → Nat} {B nb : Nat}
     (hb : ∀ e ∈ L, blk e < nb) (hc : ∀ e ∈ L, cnt e ≤ B) {p : Nat}
