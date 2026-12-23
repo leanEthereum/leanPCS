@@ -1,14 +1,16 @@
 module
 
 public import Spec.Membership.Prover
+public import Spec.Membership.Contract
 public import Spec.Membership.Data.Circuit
 public import Spec.Membership.Data.Layout
 public import Std.Data.HashMap
+public import Test.Hex
 
 /-!
 # The differential test of the membership specification against the Rust
 
-`lake exe membership-differential VECTORS [--prover] [--index]` reads the vectors
+`lake exe membership-differential VECTORS [--prover] [--index] [--evm FILE]` reads the vectors
 `crates/membership/quotient/examples/v5z_statement_vectors.rs` writes (`cargo run --release -p quotient --example
 v5z_statement_vectors -- VECTORS [--index]`) and checks the Lean's `Spec.Membership` against each line:
 
@@ -18,6 +20,9 @@ v5z_statement_vectors -- VECTORS [--index]`) and checks the Lean's `Spec.Members
 * `I`: the circuits `small14`, `toy` (`--index`: `membership` too), their size, and `indexCommitment`;
 * `K`: `peel`'s counts on the padded and plain wirings (`membership` with `--index`);
 * `C`: `Chacha.words`;
+* with `--evm FILE` (`crates/membership/evm/src/lean_evm.rs`'s `LEAN_EVM_GRAPH` file: calldata and what the
+  deployed bytecode returns on revm, at the deployed index commitment): `verifyFrame` and `contract` (`Evm.run` of
+  `Data.graph`) return exactly what the bytecode returns, or revert where it reverts;
 * `Q`: the KDF's key of the honest prover (`Chacha.kdf`, `cellsDigest`, `label`), and with `--prover` its whole
   proof: the transcript and the three openings, byte for byte.
 
@@ -28,19 +33,11 @@ open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics
 
 namespace MembershipDifferential
 
-/-- A hex digit's value. -/
-def hexDigit (c : Char) : Nat :=
-  if '0' ≤ c ∧ c ≤ '9' then c.toNat - '0'.toNat
-  else if 'a' ≤ c ∧ c ≤ 'f' then c.toNat - 'a'.toNat + 10
-  else c.toNat - 'A'.toNat + 10
-
 /-- A hexadecimal number. -/
-def hexNat (s : String) : Nat := s.foldl (fun acc c ↦ 16 * acc + hexDigit c) 0
+def hexNat (s : String) : Nat := s.foldl (fun acc c ↦ 16 * acc + Test.hexDigit c) 0
 
 /-- Hex bytes. -/
-def hexBytes (s : String) : Bytes :=
-  let cs := s.toList
-  (List.range (cs.length / 2)).map fun i ↦ (16 * hexDigit (cs.getD (2 * i) '0') + hexDigit (cs.getD (2 * i + 1) '0')).toUInt8
+def hexBytes (s : String) : Bytes := Test.unhex s
 
 /-- An element `c0:c1:c2` in hex. -/
 def hexE (s : String) : E :=
@@ -219,7 +216,7 @@ end MembershipDifferential
 open MembershipDifferential in
 public def main (args : List String) : IO UInt32 := do
   let some path := args.head? | do
-    IO.eprintln "usage: membership-differential VECTORS [--prover] [--index]"
+    IO.eprintln "usage: membership-differential VECTORS [--prover] [--index] [--evm FILE]"
     return 2
   let prover := args.contains "--prover"
   let index := args.contains "--index"
@@ -236,6 +233,23 @@ public def main (args : List String) : IO UInt32 := do
       failed := failed.insert kind (failed.getD kind 0 + 1)
       IO.eprintln s!"FAIL {String.ofList (line.toList.take 160)}"
     | none => pure ()
-  for kind in ["R", "F", "P", "I", "K", "C", "Q"] do
+  -- The deployed contract's cases: what the bytecode returns, the specification's verifier and graph.
+  match args.dropWhile (· ≠ "--evm") with
+  | _ :: file :: _ =>
+    let evmLines := (← IO.FS.lines file).toList
+    let cases := (evmLines.dropWhile fun l ↦ !l.startsWith "cases ").drop 1
+    for c in cases do
+      let kind := "E"
+      let ok := match c.splitOn " " with
+        | [calldata, output] =>
+          let expected := if output = "-" then none else some (hexBytes output)
+          verifyFrame (hexBytes calldata) == expected && contract (hexBytes calldata) == expected
+        | _ => false
+      if ok then passed := passed.insert kind (passed.getD kind 0 + 1)
+      else
+        failed := failed.insert kind (failed.getD kind 0 + 1)
+        IO.eprintln s!"FAIL E {String.ofList (c.toList.take 160)}"
+  | _ => pure ()
+  for kind in ["R", "F", "P", "I", "K", "C", "Q", "E"] do
     IO.println s!"{kind}: {passed.getD kind 0} agree, {failed.getD kind 0} disagree"
   return if failed.isEmpty then 0 else 1

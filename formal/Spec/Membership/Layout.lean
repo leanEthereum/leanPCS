@@ -1,6 +1,7 @@
 module
 
 public import Spec.Membership.Index
+public import Spec.Chacha
 
 /-!
 # Membership: the pruned masked layouts
@@ -74,11 +75,6 @@ def ceilLog2 (x : Nat) : Nat := ((List.range 64).find? fun r ↦ x ≤ 2 ^ r).ge
 /-- `short_run`: `2^(r+3)` in-lane positions, `2^r` the least power of two `≥ |Q| + 2`. -/
 def shortRun (n : Nat) : Nat := 2 ^ (ceilLog2 (firstLevelQueries n + 2) + 3)
 
-/-- The streams of the key (`STREAM_W`, `STREAM_T`, `STREAM_PADDING`). -/
-def streamW : UInt64 := (1 : UInt64) <<< 56
-def streamT : UInt64 := (2 : UInt64) <<< 56
-def streamPadding : UInt64 := (3 : UInt64) <<< 56
-
 /-- **A lane's shape** (`lean_pcs_prover::LaneShape`), as a commitment is told it: zero, dense, or a run of `len`
 words at `offset` in each period of `2^logPeriod`. -/
 inductive LaneShape where
@@ -135,9 +131,9 @@ def wDraws (n : Nat) : List (Nat × UInt64 × Nat) × List (Nat × UInt64 × Nat
   let half := 2 ^ (d - 1)
   let run := min (shortRun n) half
   let masked := (List.range 64).filter wLaneMasked
-  (masked.map fun lane ↦ (lane, streamW + lane.toUInt64, run),
+  (masked.map fun lane ↦ (lane, Chacha.streamW + lane.toUInt64, run),
    (masked.filter (· % 2 = 1)).map fun lane ↦
-     (lane, streamW + 64 + lane.toUInt64, if partnerDense.contains (lane / 2) then half else hRun))
+     (lane, Chacha.streamW + 64 + lane.toUInt64, if partnerDense.contains (lane / 2) then half else hRun))
 
 /-! ## `T` -/
 
@@ -195,7 +191,7 @@ def tDraws (m : Nat) : List (Nat × Nat × UInt64 × Nat) :=
     (List.range (2 ^ kernelBits m / maskChunk m)).filterMap fun c ↦
       let masked := maskedInChunk m (lane / 2) c
       if masked = 0 then none
-      else some (lane, c, streamT + (lane.toUInt64 <<< 24) + c.toUInt64,
+      else some (lane, c, Chacha.streamT + (lane.toUInt64 <<< 24) + c.toUInt64,
         if lane % 2 = 1 then 4 * masked else masked)
 
 /-- **`T`'s data**: three columns (`q`'s digit `0` `A₀`, its digit `1` `A₁`, `P`'s digit `0` `B₀`), each three

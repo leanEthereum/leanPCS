@@ -159,7 +159,7 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   let some indexCommitted ← index.commitWith π | return none
   let indexCom := indexCommitted.commitment
   -- 1. The columns and `W`.
-  let padding := (← draw streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
+  let padding := (← draw Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
   let (lowDraws, highDraws) := wDraws (mv + 2)
