@@ -232,6 +232,60 @@ theorem collide_pair_le_T (δ : Vector K tDataLen) {i π i' π' : ℕ} (hπ : π
     rw [← add_zero (laneAt (tTab (n := 20 + 1 + 5) δ ρ) _ (K.ofBits π)), ← mul_zero (t' k)] at hl'
     exact M2.shift_unique zero_ne_one hl hl'
 
+/-- The number of shifts, `|K|^5 = 2^320`. -/
+theorem card_shifts : Fintype.card (Fin 5 → K) = 2 ^ (64 * 5) := by
+  rw [Fintype.card_fun, K.card, Fintype.card_fin, ← pow_mul]
+
+/-- **Some pair of leaves of `T`'s tables is equal rarely**: the union bound over the pairs. -/
+theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ (20 + 1 + 1 + 1)) :
+    Pr{let masks ← LeanPcs.Zk.masksLaw (20 + 6 + 2)}[∃ g ∈ M2.pairs zkAttempts N,
+        g.1 ≠ g.2 ∧ CollideT data g.1.1 g.1.2 g.2.1 g.2.2 masks] ≤ ENNReal.ofReal Masked.m2Error := by
+  refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _
+    (ε := ((Fintype.card (Fin 5 → K) : ℝ≥0∞))⁻¹) fun g hg ↦ ?_).trans ?_
+  · by_cases hne : g.1 = g.2
+    · exact le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun masks h ↦ h.1 hne) zero_le
+    · obtain ⟨⟨i, π⟩, ⟨i', π'⟩⟩ := g
+      simp only [M2.pairs, List.mem_product, List.mem_range] at hg
+      exact (prEvent_mono _ _ _ fun masks h ↦ h.2).trans
+        (collide_pair_le_T data (lt_of_lt_of_le hg.1.2 hN) (lt_of_lt_of_le hg.2.2 hN) hne)
+  · have hlen : (M2.pairs zkAttempts N).length * 2 ^ 200 ≤ Fintype.card (Fin 5 → K) := by
+      have hp : N ≤ 2 ^ 30 := hN.trans (Nat.pow_le_pow_right (by norm_num) (by norm_num))
+      rw [card_shifts]
+      simp only [M2.pairs, List.length_product, List.length_range, zkAttempts]
+      calc 2 * N * (2 * N) * 2 ^ 200
+          ≤ 2 * 2 ^ 30 * (2 * 2 ^ 30) * 2 ^ 200 := by gcongr
+        _ = 2 ^ (30 + 1 + (30 + 1) + 200) := by rw [← pow_succ', ← pow_add, ← pow_add]
+        _ ≤ 2 ^ (64 * 5) := pow_le_pow_right₀ (by norm_num) (by norm_num)
+    have hm : ENNReal.ofReal Masked.m2Error = ((2 : ℝ≥0∞) ^ 200)⁻¹ := by
+      unfold Masked.m2Error
+      rw [Rat.cast_div, Rat.cast_one, Rat.cast_pow, Rat.cast_ofNat, one_div,
+        ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
+        ENNReal.ofReal_ofNat]
+    rw [hm, ENNReal.le_inv_iff_mul_le]
+    calc ((M2.pairs zkAttempts N).length : ℝ≥0∞) *
+          (Fintype.card (Fin 5 → K) : ℝ≥0∞)⁻¹ * 2 ^ 200
+        = (((M2.pairs zkAttempts N).length * 2 ^ 200 : ℕ) : ℝ≥0∞) *
+            (Fintype.card (Fin 5 → K) : ℝ≥0∞)⁻¹ := by
+          push_cast
+          ring
+      _ ≤ (Fintype.card (Fin 5 → K) : ℝ≥0∞) * (Fintype.card (Fin 5 → K) : ℝ≥0∞)⁻¹ := by
+          gcongr
+      _ = 1 := ENNReal.mul_inv_cancel (Nat.cast_ne_zero.2 Fintype.card_ne_zero)
+          (ENNReal.natCast_ne_top _)
+
+/-- **Two planted leaves of `T`'s tables are equal rarely** (`ZkLayoutM2` for `tZkLayout`). -/
+theorem t_m2 : Masked.ZkLayoutM2 where
+  plantedCollide {n logInvRate} hv data := by
+    obtain ⟨rfl, rfl⟩ := valid_eq hv
+    exact (prEvent_mono_of_support _ _ _ fun masks hm hc ↦ by
+      have := exists_collideT data masks hc
+      rwa [length_of_mem_support_masksLaw hm] at this).trans
+      (pairs_collide_le_T data _ (by norm_num))
+
+/-- info: 'Membership.Zk.T.t_m2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms t_m2
+
 end M2
 
 end Membership.Zk.T
