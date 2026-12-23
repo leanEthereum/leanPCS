@@ -6,6 +6,7 @@ public import Security.Pi1
 public import Pi1.Graph.Main
 -- Flock's soundness (WP-π1s, fork D1)
 public import Pi1.Flock.Core.All
+public import Pi1.Flock.Keccak.Setup
 
 /-!
 # Pi1
