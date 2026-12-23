@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.W.Deployed
+public import Membership.Zk.T.Cells
 
 /-!
 # Membership v5d's zero knowledge (WP-M3)
