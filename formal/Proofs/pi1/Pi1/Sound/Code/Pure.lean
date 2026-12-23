@@ -195,52 +195,106 @@ def addTermE (terms : Array (Nat × E)) (column : Nat) (coefficient : E) : Array
   | some i => terms.set! i (column, terms[i]!.2 + coefficient)
   | none => terms.push (column, coefficient)
 
+/-- `linearise`'s step on one monomial of a form of weight `weight`. -/
+def lineariseStepE (sent : Array (Option E)) (weight : E) (acc : E × Array (Nat × E)) (mc : List Nat × E) :
+    E × Array (Nat × E) :=
+  let (known, terms) := acc
+  if mc.2 = 0 then (known, terms)
+  else
+    let c := weight * mc.2
+    match mc.1 with
+    | [] => (known + c, terms)
+    | [i] => match sent[i]?.join with
+      | some value => (known + c * value, terms)
+      | none => (known, addTermE terms i c)
+    | [i, j] => match sent[i]?.join, sent[j]?.join with
+      | some a, some b => (known + c * a * b, terms)
+      | some a, none => (known, addTermE terms j (c * a))
+      | none, some b => (known, addTermE terms i (c * b))
+      | none, none => (known, terms)
+    | _ => (known, terms)
+
 /-- `linearise(tuple, weights, sent)`. -/
 def lineariseE (tuple : List Form) (weights : List E) (sent : Array (Option E)) : E × List (Nat × E) :=
-  let (known, terms) := (tuple.zip weights).foldl (fun (acc : E × Array (Nat × E)) (form, weight) ↦
-    form.terms.foldl (fun (acc : E × Array (Nat × E)) (monomial, coefficient) ↦
-      let (known, terms) := acc
-      if coefficient = 0 then (known, terms)
-      else
-        let c := weight * coefficient
-        match monomial with
-        | [] => (known + c, terms)
-        | [i] => match sent[i]?.join with
-          | some value => (known + c * value, terms)
-          | none => (known, addTermE terms i c)
-        | [i, j] => match sent[i]?.join, sent[j]?.join with
-          | some a, some b => (known + c * a * b, terms)
-          | some a, none => (known, addTermE terms j (c * a))
-          | none, some b => (known, addTermE terms i (c * b))
-          | none, none => (known, terms)
-        | _ => (known, terms)) acc) ((0 : E), (#[] : Array (Nat × E)))
-  (known, terms.toList)
+  let acc := (tuple.zip weights).foldl (fun acc fw ↦ fw.1.terms.foldl (lineariseStepE sent fw.2) acc)
+    ((0 : E), (#[] : Array (Nat × E)))
+  (acc.1, acc.2.toList)
+
+
+/-- `linearise`'s `add` on the columns alone. -/
+def addColE (cols : Array Nat) (column : Nat) : Array Nat :=
+  match cols.findIdx? (· == column) with
+  | some _ => cols
+  | none => cols.push column
+
+/-- One monomial's step of `linearise` on the columns alone (`sent` the sent columns). -/
+def lineariseColStepE (sent : Array Bool) (cols : Array Nat) (mc : List Nat × E) : Array Nat :=
+  if mc.2 = 0 then cols
+  else
+    match mc.1 with
+    | [i] => if sent.getD i false then cols else addColE cols i
+    | [i, j] => match sent.getD i false, sent.getD j false with
+      | true, false => addColE cols j
+      | false, true => addColE cols i
+      | _, _ => cols
+    | _ => cols
+
+/-- **The columns `linearise(tuple, weights, sent)` leaves**, from the weights' number and the sent columns. -/
+def lineariseColsE (tuple : List Form) (nw : Nat) (sent : Array Bool) : Array Nat :=
+  (tuple.take nw).foldl (fun cols form ↦ form.terms.foldl (lineariseColStepE sent) cols) #[]
+
+/-- **A fold that reads**: each item `a` takes the next `k a` values. -/
+def foldReads {σ α : Type} (step : σ → α → List E → σ) (k : α → Nat) : List α → σ → List E → σ
+  | [], s, _ => s
+  | a :: l, s, vs => foldReads step k l (step s a (vs.take (k a))) (vs.drop (k a))
+
+/-- A table's sent columns. -/
+def sentPatternE (t : KeccakVm.Table) : Array Bool :=
+  (sentColumns t).foldl (fun s c ↦ s.set! c true) (Array.replicate t.width false)
+
+/-- The fingerprints a flush reads: its pull's where `linearise` leaves terms, its push's where the difference's
+does (the bus's 16 weights). -/
+def flushReadsE (pattern : Array Bool) (pp : List Form × List Form) : Nat :=
+  (if (lineariseColsE pp.1 16 pattern).isEmpty then 0 else 1) +
+    if (lineariseColsE (flushDifference pp.2 pp.1) 16 pattern).isEmpty then 0 else 1
+
+/-- **The values a table part reads**: its sent values and its flushes' fingerprints. -/
+def tableReadsE (t : KeccakVm.Table) : Nat :=
+  (sentColumns t).length + ((t.flushes.pull.zip t.flushes.push).map (flushReadsE (sentPatternE t))).sum
+
+/-- A table's sent values (each bound by a relation at the point). -/
+def tableSentE (t : KeccakVm.Table) (pt : List E) (vals : List E) : Array (Option E) × Array (Relation E) :=
+  ((sentColumns t).zip vals).foldl (fun (acc : Array (Option E) × Array (Relation E)) cv ↦
+    (acc.1.set! cv.1 (some cv.2), acc.2.push ⟨[term (.table t.opcode cv.1) pt 1], cv.2⟩))
+    (Array.replicate t.width (none : Option E), (#[] : Array (Relation E)))
+
+/-- **A flush's step** on the fingerprints it reads (`vs`): its pull and push fingerprints, read where the sent values
+do not give them, the products updated. -/
+def flushStepE (t : KeccakVm.Table) (pt weights : List E) (beta : E) (sent : Array (Option E))
+    (acc : E × E × Array (Relation E)) (pp : List Form × List Form) (vs : List E) : E × E × Array (Relation E) :=
+  let (pull, push, rels) := acc
+  let (pulled, pushed) := pp
+  let boundTerms := fun (terms : List (Nat × E)) ↦ terms.map fun (c, k) ↦ term (.table t.opcode c) pt k
+  let (known, terms) := lineariseE pulled weights sent
+  let (dPull, rels, i) := if terms.isEmpty then (beta + known, rels, 0)
+    else (vs.getD 0 0, rels.push ⟨boundTerms terms, vs.getD 0 0 + beta + known⟩, 1)
+  let (knownDifference, differenceTerms) := lineariseE (flushDifference pushed pulled) weights sent
+  let (dPush, rels) := if differenceTerms.isEmpty then (dPull + knownDifference, rels)
+    else
+      let (known, terms) := lineariseE pushed weights sent
+      (vs.getD i 0, rels.push ⟨boundTerms terms, vs.getD i 0 + beta + known⟩)
+  (pull * dPull, push * dPush, rels)
 
 /-- **`table_part`** on the values it reads: the table's part, its relations, the values left. -/
 def tablePartE (t : KeccakVm.Table) (logHeight : Nat) (weights : List E) (beta : E) (point : List E)
     (vals : List E) : (TablePart E × List (Relation E)) × List E :=
-  let at_ := fun c ↦ Column.table t.opcode c
   let pt := point.take logHeight
-  let (sent, rels, vals) := (sentColumns t).foldl
-    (fun (acc : Array (Option E) × Array (Relation E) × List E) c ↦
-      let (sent, rels, vals) := acc
-      let value := vals.headD 0
-      (sent.set! c (some value), rels.push ⟨[term (at_ c) pt 1], value⟩, vals.tail))
-    (Array.replicate t.width (none : Option E), (#[] : Array (Relation E)), vals)
-  let boundTerms := fun (terms : List (Nat × E)) ↦ terms.map fun (c, coefficient) ↦ term (at_ c) pt coefficient
-  let (pull, push, rels, vals) := (t.flushes.pull.zip t.flushes.push).foldl
-    (fun (acc : E × E × Array (Relation E) × List E) (pulled, pushed) ↦
-      let (pull, push, rels, vals) := acc
-      let (known, terms) := lineariseE pulled weights sent
-      let (dPull, rels, vals) := if terms.isEmpty then (beta + known, rels, vals)
-        else (vals.headD 0, rels.push ⟨boundTerms terms, vals.headD 0 + beta + known⟩, vals.tail)
-      let (knownDifference, differenceTerms) := lineariseE (flushDifference pushed pulled) weights sent
-      let (dPush, rels, vals) := if differenceTerms.isEmpty then (dPull + knownDifference, rels, vals)
-        else
-          let (known, terms) := lineariseE pushed weights sent
-          (vals.headD 0, rels.push ⟨boundTerms terms, vals.headD 0 + beta + known⟩, vals.tail)
-      (pull * dPull, push * dPush, rels, vals)) ((1 : E), (1 : E), rels, vals)
-  ((⟨pull, push, sent⟩, rels.toList), vals)
+  let n := (sentColumns t).length
+  let (sent, rels) := tableSentE t pt (vals.take n)
+  let (pull, push, rels) := foldReads (flushStepE t pt weights beta sent) (flushReadsE (sentPatternE t))
+    (t.flushes.pull.zip t.flushes.push) ((1 : E), (1 : E), rels) (vals.drop n)
+  ((⟨pull, push, sent⟩, rels.toList), vals.drop (tableReadsE t))
+
 
 /-- `quotient_terms(column, sizes, w, scale)`. -/
 def quotientTermsE (column : Nat → Column) (sizes : List Nat) (w : List E) (scale : E) : List (Term E) :=
@@ -262,50 +316,65 @@ def weightPartE (layout : StackLayout) (basis : List E) (parts : List (Column ×
       (sum + v, cache)) ((0 : E), cache)
     ((vars, sum), parts ++ [(column, vars, sum)], cache)
 
+/-- `weight_at`'s accumulator over the claim's terms: the rows' sums, the slots' sums, each slot point's bits, the
+columns summed so far, the cache. -/
+abbrev WeightAcc : Type :=
+  Array ((Nat × Nat × Nat) × E) × Array (Nat × E) × List (Nat × Nat) × List (Column × Nat × E) × EqCache E
+
+/-- `weight_at`'s step on a term. -/
+def weightTermStepE (claim : Combined E) (layout : StackLayout) (r : List E) (qflockVars : Nat) (acc : WeightAcc)
+    (t : Column × Nat × Nat × E) : WeightAcc :=
+  let (rows, slots, slotBitsOf, parts, cache) := acc
+  let (column, p, twist, coefficient) := t
+  match column with
+  | .qflockSlot j =>
+    let slotBits := qflockVars - (claim.points.getD p []).length
+    let bits := (List.range slotBits).foldl (fun acc b ↦
+      acc * (if j.testBit b then r[b]! else cache.onePlusR[b]!)) 1
+    let c := coefficient * bits
+    let slotBitsOf := if slotBitsOf.any (·.1 == p) then slotBitsOf else slotBitsOf ++ [(p, slotBits)]
+    let slots := match slots.findIdx? (·.1 == p) with
+      | some i => slots.set! i (p, slots[i]!.2 + c)
+      | none => slots.push (p, c)
+    (rows, slots, slotBitsOf, parts, cache)
+  | _ =>
+    let ((vars, sum), parts, cache) := weightPartE layout limbBasisE parts cache column
+    let c := coefficient * sum
+    let rows := match rows.findIdx? (·.1 == (p, vars, twist)) with
+      | some i => rows.set! i ((p, vars, twist), rows[i]!.2 + c)
+      | none => rows.push ((p, vars, twist), c)
+    (rows, slots, slotBitsOf, parts, cache)
+
+/-- `weight_at`'s step on a row sum. -/
+def weightRowStepE (claim : Combined E) (baseId : Nat) (ringMap : List E) (acc : E × EqCache E)
+    (x : (Nat × Nat × Nat) × E) : E × EqCache E :=
+  let (total, cache) := acc
+  let ((p, len, twist), sum) := x
+  let point := claim.points.getD p []
+  let (row, cache) := if twist = ringTwist then
+      (Tower.ringWeightE (point.take len) (cache.onePlusR.take len) ringMap, cache)
+    else cacheRowE cache (baseId + p) point len twist
+  (total + row * sum, cache)
+
+/-- `weight_at`'s step on a slot sum. -/
+def weightSlotStepE (claim : Combined E) (layout : StackLayout) (baseId : Nat) (slotBitsOf : List (Nat × Nat))
+    (acc : E × List (Column × Nat × E) × EqCache E) (x : Nat × E) : E × List (Column × Nat × E) × EqCache E :=
+  let (total, parts, cache) := acc
+  let (p, sum) := x
+  let point := claim.points.getD p []
+  let ((_, qflock), parts, cache) := weightPartE layout limbBasisE parts cache .qflock
+  let slotBits := ((slotBitsOf.find? (·.1 == p)).map (·.2)).getD 0
+  let (inst, cache) := cacheRowFromE cache (baseId + 1000 + p) point slotBits
+  (total + sum * inst * qflock, parts, cache)
+
 /-- **`weight_at(claim, layout, r, base_id, ring_map)`**. -/
 def weightAtE (claim : Combined E) (layout : StackLayout) (r : List E) (baseId : Nat) (ringMap : List E) : E :=
-  let cache := cacheNewE r
-  let basis := limbBasisE
-  let qflockVars := ((layout.limbs .qflock).head?.map (·.2.1)).getD 0
-  let (rows, slots, slotBitsOf, parts, cache) := claim.terms.foldl
-    (fun (acc : Array ((Nat × Nat × Nat) × E) × Array (Nat × E) × List (Nat × Nat) × List (Column × Nat × E) ×
-        EqCache E) (column, p, twist, coefficient) ↦
-      let (rows, slots, slotBitsOf, parts, cache) := acc
-      match column with
-      | .qflockSlot j =>
-        let slotBits := qflockVars - (claim.points.getD p []).length
-        let bits := (List.range slotBits).foldl (fun acc b ↦
-          acc * (if j.testBit b then r[b]! else cache.onePlusR[b]!)) 1
-        let c := coefficient * bits
-        let slotBitsOf := if slotBitsOf.any (·.1 == p) then slotBitsOf else slotBitsOf ++ [(p, slotBits)]
-        let slots := match slots.findIdx? (·.1 == p) with
-          | some i => slots.set! i (p, slots[i]!.2 + c)
-          | none => slots.push (p, c)
-        (rows, slots, slotBitsOf, parts, cache)
-      | _ =>
-        let ((vars, sum), parts, cache) := weightPartE layout basis parts cache column
-        let c := coefficient * sum
-        let rows := match rows.findIdx? (·.1 == (p, vars, twist)) with
-          | some i => rows.set! i ((p, vars, twist), rows[i]!.2 + c)
-          | none => rows.push ((p, vars, twist), c)
-        (rows, slots, slotBitsOf, parts, cache))
+  let acc := claim.terms.foldl (weightTermStepE claim layout r ((layout.limbs .qflock).head?.map (·.2.1) |>.getD 0))
     ((#[] : Array ((Nat × Nat × Nat) × E)), (#[] : Array (Nat × E)), ([] : List (Nat × Nat)),
-      ([] : List (Column × Nat × E)), cache)
-  let (total, cache) := rows.foldl (fun (acc : E × EqCache E) ((p, len, twist), sum) ↦
-    let (total, cache) := acc
-    let point := claim.points.getD p []
-    let (row, cache) := if twist = ringTwist then
-        (Tower.ringWeightE (point.take len) (cache.onePlusR.take len) ringMap, cache)
-      else cacheRowE cache (baseId + p) point len twist
-    (total + row * sum, cache)) ((0 : E), cache)
-  let (total, _, _) := slots.foldl (fun (acc : E × List (Column × Nat × E) × EqCache E) (p, sum) ↦
-    let (total, parts, cache) := acc
-    let point := claim.points.getD p []
-    let ((_, qflock), parts, cache) := weightPartE layout basis parts cache .qflock
-    let slotBits := ((slotBitsOf.find? (·.1 == p)).map (·.2)).getD 0
-    let (inst, cache) := cacheRowFromE cache (baseId + 1000 + p) point slotBits
-    (total + sum * inst * qflock, parts, cache)) (total, parts, cache)
-  total
+      ([] : List (Column × Nat × E)), cacheNewE r)
+  let rowsDone := acc.1.foldl (weightRowStepE claim baseId ringMap) ((0 : E), acc.2.2.2.2)
+  (acc.2.1.foldl (weightSlotStepE claim layout baseId acc.2.2.1) (rowsDone.1, acc.2.2.2.1, rowsDone.2)).1
+
 
 /-- `pair_point(z)`. -/
 def pairPointE (z : E) : E × E := (z + cantorBeta1 * (z * z + z), z * z + z)
@@ -340,70 +409,90 @@ def batchTargetE (combined : List (Commitment × Combined E)) (lambda : E) : E :
 /-- The batch's largest stack. -/
 def batchVarsOf (layouts : List (Commitment × StackLayout)) : Nat := layouts.foldl (fun m (_, l) ↦ max m l.vars) 0
 
-/-- **`batch`'s end** on the sumcheck's point `r`, its last claim `last` and the stacks' values. -/
+/-- `batch`'s step on a stack's claim and value: its weight at the point, extended to the batch's variables. -/
+def batchStepE (layouts : List (Commitment × StackLayout)) (ringMap : List E) (lambda : E) (r : List E)
+    (acc : E × E × Array (Commitment × List E × E)) (x : ((Commitment × Combined E) × E) × Nat) :
+    E × E × Array (Commitment × List E × E) :=
+  let (sum, scale, openings) := acc
+  let (((commitment, claim), value), k) := x
+  let layout := ((layouts.find? (·.1 == commitment)).map (·.2)).getD default
+  let weight := weightAtE claim layout r (10000 * k) ringMap
+  let extension := (List.range' layout.vars (batchVarsOf layouts - layout.vars)).foldl
+    (fun (acc : E) j ↦ acc * (1 + r[j]!)) 1
+  (sum + scale * weight * extension * value, scale * lambda, openings.push (commitment, r.take layout.vars, value))
+
+/-- **`batch`'s end** on the sumcheck's point `r`, its last claim `last` and the stacks' values: the openings, the
+value required zero. -/
 def batchEndE (combined : List (Commitment × Combined E)) (layouts : List (Commitment × StackLayout))
     (ringMap : List E) (lambda : E) (r : List E) (last : E) (values : List E) :
     List (Commitment × List E × E) × E :=
-  let vars := batchVarsOf layouts
-  let (sum, _, openings) := ((combined.zip values).zipIdx.foldl
-    (fun (acc : E × E × Array (Commitment × List E × E)) (((commitment, claim), value), k) ↦
-      let (sum, scale, openings) := acc
-      let layout := ((layouts.find? (·.1 == commitment)).map (·.2)).getD default
-      let weight := weightAtE claim layout r (10000 * k) ringMap
-      let extension := (List.range' layout.vars (vars - layout.vars)).foldl (fun (acc : E) j ↦ acc * (1 + r[j]!)) 1
-      (sum + scale * weight * extension * value, scale * lambda, openings.push (commitment, r.take layout.vars, value)))
-    ((0 : E), (1 : E), (#[] : Array (Commitment × List E × E))))
-  (openings.toList, sum + last)
+  let acc := (combined.zip values).zipIdx.foldl (batchStepE layouts ringMap lambda r)
+    ((0 : E), (1 : E), (#[] : Array (Commitment × List E × E)))
+  (acc.2.2.toList, acc.1 + last)
+
+
+/-- The constraint relation's accumulator: what the sent values give, the terms, the next power of `γ`. -/
+abbrev ConstraintAcc : Type := E × Array (Term E) × E
+
+/-- The constraint relation's step on one of `SHA3`'s columns: a lane is tied to its `q_flock` slot. -/
+def constraintSlotStepE (table : KeccakVm.Table) (r : Nat) (w y : List E) (lift gamma : E) (acc : ConstraintAcc)
+    (nc : String × Nat) : ConstraintAcc :=
+  let (known, terms, power) := acc
+  let (name, column) := nc
+  match keccakSlot name with
+  | none => (known, terms, power)
+  | some slot =>
+    let g := power * lift
+    let terms := (terms.push (term (.table table.opcode column) (w.take r) g)).push (term (.qflockSlot slot) y g)
+    let offset := keccakSlotOffset name
+    let known := if offset ≠ 0 then known + g * eK offset else known
+    (known, terms, power * gamma)
+
+/-- The constraint relation's step on a table: `JUMP`'s two constraints, the counters nonzero, `SHA3`'s lanes. -/
+def constraintTableStepE (shape : Shape) (gamma t : E) (w : List E) (acc : ConstraintAcc)
+    (tp : KeccakVm.Table × TablePart E) : ConstraintAcc :=
+  let (known, terms, power) := acc
+  let (table, part) := tp
+  let r := shape.heights.getD table.opcode 0
+  let lift := vanishingRatioE w r shape.constraintVars
+  let sentOf := fun name ↦ (part.sent.getD (colIndex table.columns name) none).getD default
+  let (known, terms, power) := if table.opcode = opJump then
+      let (cond, flag) := (sentOf "v_cond", sentOf "b")
+      let g1 := power * lift
+      let known := known + g1 * flag
+      let terms := terms.push (term (.table table.opcode (colIndex table.columns "w")) (w.take r) (g1 * cond))
+      let power := power * gamma
+      let g2 := power * lift
+      let known := known + g2 * cond * (flag + 1)
+      (known, terms, power * gamma)
+    else (known, terms, power)
+  let counters := table.countColumns.foldl (fun acc c ↦ acc * (part.sent.getD c none).getD default) 1
+  let g := power * lift
+  let terms := terms.push (term (.inverse table.opcode) (w.take r) (g * counters))
+  let known := known + g
+  let power := power * gamma
+  if table.opcode = opSha3 then
+    table.columns.zipIdx.foldl
+      (constraintSlotStepE table r w (coordinatesAtE t (coordinateFunctionals r)) lift gamma) (known, terms, power)
+  else (known, terms, power)
+
+/-- The constraint relation's step on a public line. -/
+def constraintLineStepE (lm : Nat) (w : List E) (lift gamma t : E) (acc : ConstraintAcc) (line : (E × E) × Nat) :
+    ConstraintAcc :=
+  let (known, terms, power) := acc
+  let ((low, high), k) := line
+  let g := power * lift
+  (known + g * (low + t * (low + high)), terms.push (term (.memory k) (w.take lm) g), power * gamma)
 
 /-- **The constraint quotient's identity** (`constraintRelation`). -/
 def constraintRelationE (shape : Shape) (parts : List (TablePart E)) (publicWords : List E) (gamma t : E)
     (w : List E) (constraintValue : E) : Relation E :=
-  let heights := shape.heights
-  let rW := shape.constraintVars
-  let lm := shape.logMemory
-  let (known, terms, power) := (tables.zip parts).foldl
-    (fun (acc : E × Array (Term E) × E) (table, part) ↦
-      let (known, terms, power) := acc
-      let r := heights.getD table.opcode 0
-      let lift := vanishingRatioE w r rW
-      let at_ := fun c ↦ Column.table table.opcode c
-      let sentOf := fun name ↦ (part.sent.getD (colIndex table.columns name) none).getD default
-      let (known, terms, power) := if table.opcode = opJump then
-          let (cond, flag) := (sentOf "v_cond", sentOf "b")
-          let g1 := power * lift
-          let known := known + g1 * flag
-          let terms := terms.push (term (at_ (colIndex table.columns "w")) (w.take r) (g1 * cond))
-          let power := power * gamma
-          let g2 := power * lift
-          let known := known + g2 * cond * (flag + 1)
-          (known, terms, power * gamma)
-        else (known, terms, power)
-      let counters := table.countColumns.foldl (fun acc c ↦ acc * (part.sent.getD c none).getD default) 1
-      let g := power * lift
-      let terms := terms.push (term (.inverse table.opcode) (w.take r) (g * counters))
-      let known := known + g
-      let power := power * gamma
-      if table.opcode = opSha3 then
-        let y := coordinatesAtE t (coordinateFunctionals r)
-        table.columns.zipIdx.foldl (fun (acc : E × Array (Term E) × E) (name, column) ↦
-          let (known, terms, power) := acc
-          match keccakSlot name with
-          | none => (known, terms, power)
-          | some slot =>
-            let g := power * lift
-            let terms := (terms.push (term (at_ column) (w.take r) g)).push (term (.qflockSlot slot) y g)
-            let offset := keccakSlotOffset name
-            let known := if offset ≠ 0 then known + g * eK offset else known
-            (known, terms, power * gamma)) (known, terms, power)
-      else (known, terms, power)) ((0 : E), (#[] : Array (Term E)), (1 : E))
+  let acc := (tables.zip parts).foldl (constraintTableStepE shape gamma t w) ((0 : E), (#[] : Array (Term E)), (1 : E))
   let lines := [(publicWords[0]!, publicWords[2]!), (publicWords[1]!, publicWords[3]!), ((0 : E), (0 : E))]
-  let lift := vanishingRatioE w 1 rW
-  let (known, terms, _) := lines.zipIdx.foldl (fun (acc : E × Array (Term E) × E) ((low, high), k) ↦
-    let (known, terms, power) := acc
-    let g := power * lift
-    (known + g * (low + t * (low + high)), terms.push (term (.memory k) (w.take lm) g), power * gamma))
-    (known, terms, power)
-  ⟨terms.toList, constraintValue * w[rW]! + known⟩
+  let acc := lines.zipIdx.foldl
+    (constraintLineStepE shape.logMemory w (vanishingRatioE w 1 shape.constraintVars) gamma t) acc
+  ⟨acc.2.1.toList, constraintValue * w[shape.constraintVars]! + acc.1⟩
+
 
 end Pi1.Sound.Code
 

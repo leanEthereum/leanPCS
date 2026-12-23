@@ -1,6 +1,7 @@
 module
 
 public import Pi1.Sound.Code.Prog
+public import Pi1.Sound.Code.Pure
 
 /-!
 # π1-rec4's rounds
@@ -21,8 +22,7 @@ The rounds `Spec.Pi1.reduce` reads and draws, at a shape (`rounds`), in the Rust
 | the batch's last round, `vars` odd | two coefficients | narrow, one |
 
 then the tail: the three stacks' values at the batch's point. `logN = 17 + h_SHA3`; `vars` the largest stack's
-variables (`batchVars`). Each count is a function of the shape: `tableReads` mirrors `tablePart`'s reads (the sent
-values, then each flush's fingerprints that the sent values do not give).
+variables (`batchVars`). Each count is a function of the shape (`tableReadsE`, `Pure.lean`).
 -/
 
 @[expose] public section
@@ -33,30 +33,10 @@ open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters LeanVM.Semantics UniSound
 
 /-! ## The values' count -/
 
-/-- Whether `linearise(tuple, weights, sent)` leaves a term in an unsent column: a monomial of nonzero coefficient
-with one variable unsent, or two of which exactly one is sent (`linearise`, `Spec/Pi1/Verifier.lean`; `weights`
-has `nWeights` entries). -/
-def leavesTerms (tuple : List Form) (sent : Nat → Bool) (nWeights : Nat) : Bool :=
-  (tuple.take nWeights).any fun form ↦ form.terms.any fun (monomial, coefficient) ↦
-    coefficient != 0 && match monomial with
-      | [i] => !sent i
-      | [i, j] => (sent i && !sent j) || (!sent i && sent j)
-      | _ => false
-
-/-- The bus's weights: `eq_kernel` of the four powers of `α`'s `c`. -/
-def nWeights : Nat := 16
-
-/-- **The scalars `tablePart` reads**: the sent values, then for each flush its pull fingerprint if the sent values
-do not give it, and its push fingerprint if the difference's terms do not vanish. -/
-def tableReads (t : Table) : Nat :=
-  let sent := fun c ↦ (sentColumns t).contains c
-  (sentColumns t).length + ((t.flushes.pull.zip t.flushes.push).map fun (pulled, pushed) ↦
-    (if leavesTerms pulled sent nWeights then 1 else 0) +
-      if leavesTerms (flushDifference pushed pulled) sent nWeights then 1 else 0).sum
-
-/-- **The values at `t`**: the tables' reads, the memory's three (final count, address, pull), the bytecode's two
-(final count, pull), the heap's value, the constraint quotient's value. -/
-def valuesCount : Nat := (tables.map tableReads).sum + 7
+/-- **The values at `t`**: each table part's reads (`tableReadsE`: its sent values, then each flush's fingerprints the
+sent values do not give), the memory's three (final count, address, pull), the bytecode's two (final count, pull),
+the heap's value, the constraint quotient's value. -/
+def valuesCount : Nat := (tables.map tableReadsE).sum + 7
 
 /-! ## The batch's variables -/
 

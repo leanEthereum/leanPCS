@@ -4,6 +4,8 @@ module
 public import Pi1.Sound.Link.Bound
 public import Pi1.Sound.Link.Cost
 public import Pi1.Sound.Link.Glue
+public import Pi1.Sound.Link.First
+public import Pi1.Sound.Link.Shapes
 
 /-!
 # π1's instance of the Fiat–Shamir chain
