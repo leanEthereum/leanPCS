@@ -17,20 +17,27 @@ namespace Pi2.Contract
 
 open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
 
+/-- `o · x`, `x` if `o` is none. -/
+def optMul (o : Option E) (x : E) : E :=
+  match o with
+  | none => x
+  | some n => n * x
+
+/-- A run's numerator, none if it is one. -/
+def numOf (c : K) : Option E := if c = 1 then none else some (kE c)
+
+/-- A group's running fraction with one more run. -/
+def combine (acc : Option (Option E × E)) (n : Option E) (d : E) : Option (Option E × E) :=
+  some (match acc with
+    | none => (n, d)
+    | some (an, ad) => (some (optMul an d + optMul n ad), ad * d))
+
 /-- One run's step of a group's indicators, on `E` (`at_t`). -/
 def runStep (spec : VerifierSpec) (zt : Array E) (acc : Option (Option E × E)) (run : IndicatorRun) :
     Option (Option E × E) :=
   let pair := spec.pairs.getD run.pair default
-  let x := at! zt pair.logRows + kE pair.z
-  let d := run.steps.foldl (fun z kap ↦ z * (z + kE kap)) x
-  let c := run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K)
-  let n : Option E := if c = 1 then none else some (kE c)
-  some (match acc with
-    | none => (n, d)
-    | some (an, ad) =>
-      let left := match an with | none => d | some an => an * d
-      let right := match n with | none => ad | some n => n * ad
-      (some (left + right), ad * d))
+  combine acc (numOf (run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K)))
+    (run.steps.foldl (fun z kap ↦ z * (z + kE kap)) (at! zt pair.logRows + kE pair.z))
 
 /-- A group's indicators by runs, on `E`. -/
 def runGroup (spec : VerifierSpec) (zt : Array E) (runs : List IndicatorRun) : Option E × E :=
@@ -40,7 +47,9 @@ theorem atT_eq (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E) : a
     ⟨digits t spec.logN, blockVanishing spec t, spec.runs.map (runGroup spec (blockVanishing spec t)),
       at! (powers gamma (spec.maxGamma + 1)),
       (publicSide spec scalars alpha (at! (powers gamma (spec.maxGamma + 1)))).1,
-      (publicSide spec scalars alpha (at! (powers gamma (spec.maxGamma + 1)))).2⟩ := rfl
+      (publicSide spec scalars alpha (at! (powers gamma (spec.maxGamma + 1)))).2⟩ := by
+  unfold atT runGroup runStep combine numOf optMul
+  rfl
 
 namespace Ctx
 
@@ -58,23 +67,61 @@ def RunAcc : Option (Option Nat × Nat) → Option (Option E × E) → Prop
   | some (n, d), some (ne, de) => C.OptIs n ne ∧ C.Is d de
   | _, _ => False
 
+theorem optMulR_is {o : Option Nat} {oe : Option E} (ho : C.OptIs o oe) {x : Nat} {xe : E} (hx : C.Is x xe) :
+    Holds (optMulR C.ix o x) fun k ↦ C.Is k (optMul oe xe) := by
+  rcases o with _ | n <;> rcases oe with _ | ne <;> simp only [OptIs] at ho
+  · exact Holds.some hx
+  · exact C.mul_is ho hx
+
+theorem runStepR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E} (hz : C.IsA zt zte)
+    {acc : Option (Option Nat × Nat)} {accE : Option (Option E × E)} (h : C.RunAcc acc accE) (run : IndicatorRun) :
+    Holds (runStepR C.ix spec zt acc run) fun r ↦ C.RunAcc r (runStep spec zte accE run) := by
+  unfold runStepR runStep
+  apply Holds.bind
+  refine (C.atR_is hz _).weaken fun a ha ↦ ?_
+  apply Holds.bind
+  refine (C.cnst_is _).weaken fun b hb ↦ ?_
+  apply Holds.bind
+  refine (C.add_is ha hb).weaken fun x hx ↦ ?_
+  apply Holds.bind
+  refine (holds_foldlM (R := C.Is) (F := fun z kap ↦ z * (z + kE kap)) _ (fun kap _ z ze hz' ↦ ?_) _ _ hx).weaken
+    fun d hd ↦ ?_
+  · apply Holds.bind
+    refine (C.cnst_is _).weaken fun c hc ↦ ?_
+    apply Holds.bind
+    exact (C.add_is hz' hc).weaken fun s hs ↦ C.mul_is hz' hs
+  apply Holds.bind
+  have hn : Holds (numOfR C.ix (run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K))) fun n ↦
+      C.OptIs n (numOf (run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K))) := by
+    unfold numOfR numOf
+    split_ifs
+    · exact Holds.some trivial
+    · exact Holds.map (C.cnst_is _)
+  refine hn.weaken fun n hn' ↦ ?_
+  unfold combineR combine
+  rcases acc with _ | ⟨an, ad⟩ <;> rcases accE with _ | ⟨ane, ade⟩ <;> simp only [RunAcc] at h
+  · exact Holds.some ⟨hn', hd⟩
+  · apply Holds.bind
+    refine (C.optMulR_is h.1 hd).weaken fun l hl ↦ ?_
+    apply Holds.bind
+    refine (C.optMulR_is hn' h.2).weaken fun r hr ↦ ?_
+    apply Holds.bind
+    refine (C.add_is hl hr).weaken fun s hs ↦ ?_
+    apply Holds.bind
+    exact (C.mul_is h.2 hd).weaken fun m hm ↦ Holds.pure ⟨hs, hm⟩
+
 theorem runGroupR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E} (hz : C.IsA zt zte)
     (runs : List IndicatorRun) :
     Holds (runGroupR C.ix spec zt runs) fun r ↦ C.OptIs r.1 (runGroup spec zte runs).1 ∧
       C.Is r.2 (runGroup spec zte runs).2 := by
   unfold runGroupR runGroup
   apply Holds.bind
-  refine (holds_foldlM (R := C.RunAcc) (F := runStep spec zte) _ (fun run _ acc accE h ↦ ?_) none none
-    trivial).weaken fun acc hacc ↦ ?_
-  · unfold runStep
-    apply Holds.bind
-    refine (Holds.bind ((C.atR_is hz _).weaken fun a ha ↦ Holds.bind ((C.cnst_is _).weaken fun b hb ↦
-      C.add_is ha hb))).weaken fun x hx ↦ ?_
-    sorry
-  · rcases acc with _ | ⟨n, d⟩ <;> rcases hae : (List.foldl (runStep spec zte) none runs) with _ | ⟨ne, de⟩ <;>
-      rw [hae] at hacc <;> simp only [RunAcc] at hacc
-    · exact Holds.none
-    · exact Holds.some ⟨hacc.1, hacc.2⟩
+  refine (holds_foldlM (R := C.RunAcc) (F := runStep spec zte) _ (fun run _ acc accE h ↦
+    C.runStepR_is spec hz h run) none none trivial).weaken fun acc hacc ↦ ?_
+  generalize List.foldl (runStep spec zte) none runs = accE at hacc ⊢
+  rcases acc with _ | ⟨n, d⟩ <;> rcases accE with _ | ⟨ne, de⟩ <;> simp only [RunAcc] at hacc
+  · exact Holds.none
+  · exact Holds.some ⟨hacc.1, hacc.2⟩
 
 /-- **A `for` loop whose every step yields** is simulated by a fold. -/
 theorem Sim.forIn {α β γ : Type} {fR : α → γ → RecM α} {F : γ → β → ChanM Id (ForInStep β)} {R : α → β → Prop}
