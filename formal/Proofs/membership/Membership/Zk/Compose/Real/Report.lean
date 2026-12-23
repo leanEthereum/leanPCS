@@ -32,7 +32,7 @@ theorem idPure_bind {α β : Type} (x : Id α) (f : α → Id β) :
   rw [pure_bind]
   rfl
 
-theorem oodBad_pure {shape : Shape} (c : Committed shape) :
+theorem oodBad_pure {shape : LeanPcs.Shape} (c : Committed shape) :
     oodBad (m := m) (fun x ↦ pure (p x)) c = pure (oodBad (m := Id) p c).run := by
   have e := LeanPcs.Natural.oodPointWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
     (fun x f ↦ idPure_bind x f) p shape c.commitment.root
@@ -40,7 +40,7 @@ theorem oodBad_pure {shape : Shape} (c : Committed shape) :
   rw [show (fun x ↦ (pure (p x) : m KeccakState)) = fun x ↦ pure (Id.run (p x)) from rfl, ← e, pure_bind]
   rfl
 
-theorem openBad_pure {shape : Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
+theorem openBad_pure {shape : LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
     openBad (m := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c point dataPoint proof =
       pure (openBad (m := Id) h p c point dataPoint proof).run := by
@@ -56,8 +56,8 @@ theorem fst_proveCellsHF_pure (draw : UInt64 → Nat → m (List K)) (index : In
     (cells : Array K) :
     Prod.fst <$> proveCellsHF (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) draw index statement cells =
       proveCellsH (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) draw index statement cells := by
-  unfold proveCellsHF proveCellsHFAt proveCellsH
-  simp only [oodBad_pure, openBad_pure, map_bind, pure_bind]
+  unfold proveCellsHF proveCellsHFAt proveCellsH wMasksWith tMasksWith
+  simp only [oodBad_pure, openBad_pure, map_bind, pure_bind, bind_assoc]
   repeat' (first
     | (refine bind_congr fun _ ↦ ?_)
     | (split <;> simp_all only [map_bind, map_pure]))
@@ -71,11 +71,11 @@ variable {m' n' : Type → Type} [Monad m'] [Monad n'] [LawfulMonad m'] [LawfulM
 
 include hpure hbind
 
-theorem oodBad_natural {shape : Shape} (c : Committed shape) :
+theorem oodBad_natural {shape : LeanPcs.Shape} (c : Committed shape) :
     φ (oodBad π c) = oodBad (fun x ↦ φ (π x)) c := by
   simp only [oodBad, hbind, hpure, LeanPcs.Natural.oodPointWith_natural φ hpure hbind]
 
-theorem openBad_natural {shape : Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
+theorem openBad_natural {shape : LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
     φ (openBad H π c point dataPoint proof) = openBad (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c point dataPoint proof := by
   simp only [openBad, hbind, hpure, LeanPcs.verifyFoldsH_natural φ hpure hbind]
@@ -85,7 +85,7 @@ theorem proveCellsHF_natural (draw : UInt64 → Nat → m' (List K)) (index : In
     (cells : Array K) :
     φ (proveCellsHF H π draw index statement cells) =
       proveCellsHF (fun x ↦ φ (H x)) (fun y ↦ φ (π y)) (fun s c ↦ φ (draw s c)) index statement cells := by
-  unfold proveCellsHF proveCellsHFAt
+  unfold proveCellsHF proveCellsHFAt wMasksWith tMasksWith
   repeat' (first
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)

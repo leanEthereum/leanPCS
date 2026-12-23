@@ -2,6 +2,7 @@
 module
 
 public import Membership.Zk.Compose.Real.Cost
+public import Membership.Zk.Compose.Coupling.Deployed
 
 /-!
 # The deployed prover's step: a coupling and its bad runs
@@ -47,13 +48,13 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
   (draw : UInt64 → Nat → m (List K))
 
 /-- **A commitment's out-of-domain point has a coordinate in `K`.** -/
-def oodBad {shape : Shape} (committed : Prover.Committed shape) : m Bool := do
+def oodBad {shape : LeanPcs.Shape} (committed : Prover.Committed shape) : m Bool := do
   let z ← oodPointWith π shape committed.commitment.root
   return !(z.all fun x ↦ !inK x)
 
 /-- **An opening made where the stopped opening gives none**: its point does not hide the data, or the verifier's
 run on it gives no fold values or a fold challenge of level `0` in `K`. -/
-def openBad {shape : Shape} {k : Nat} (committed : Prover.Committed shape) (point : Vector E shape.n)
+def openBad {shape : LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) : m Bool := do
   let folds ← verifyFoldsH H π shape committed.commitment (committed.claimAt point) proof
   return !wHides dataPoint || match folds with
@@ -73,14 +74,8 @@ def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : A
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
-  let (lowDraws, highDraws) := wDraws (mv + 2)
-  let mut maskLow : Array (Array K) := Array.replicate 64 #[]
-  for (lane, stream, count) in lowDraws do
-    maskLow := maskLow.set! lane (← draw stream count).toArray
-  let mut maskHigh : Array (Array K) := Array.replicate 64 #[]
-  for (lane, stream, count) in highDraws do
-    maskHigh := maskHigh.set! lane (← draw stream count).toArray
-  let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
+  let mk ← wMasksWith draw (mv + 2)
+  let wWords := wTable (mv + 2) (uC ++ vC) (mk.1.getD · #[]) (mk.2.getD · #[])
   let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
     | return (none, true)
   let wBad ← oodBad π wCommitted
@@ -94,9 +89,7 @@ def proveCellsHFAt (mv : Nat) (index : Index) (statement : Statement) (cells : A
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
     | return (none, true)
   let chunks := 2 ^ kernelBits mv / maskChunk mv
-  let mut tMasks : Array (Array K) := Array.replicate (64 * chunks) #[]
-  for (lane, c, stream, count) in tDraws mv do
-    tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
+  let tMasks ← tMasksWith draw mv
   let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
   let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
     | return (none, true)
