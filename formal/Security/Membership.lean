@@ -323,10 +323,13 @@ noncomputable def idealAnswer (simulator : Simulator) : (q : MultiQuery) → Sta
     if Relation statement witness ∧ WellFormed statement then simulator.simulate statement else pure none
 
 /-- **The bound for `k` proofs** at `Q` calls of the distinguisher: `k` times the pre-proof bound at
-`N = 2 Q + k · 2^33` calls, with `2^-108` for its constant. -/
+`N = 2 Q + k · 2^33` calls, with `2^-108` for its constant, and `(Q + k · 2^33)² / 2^508` for the game's calls,
+the distinguisher's and the proofs': the simulator answers them by an indifferentiability simulator, which only
+approximates the permutation. -/
 def zkMultiBound (k Q : Nat) : Rat :=
   let N : Rat := 2 * (Q : Rat) + (k : Rat) * proofCalls
-  (k : Rat) * ((N + proofCalls) / 2 ^ 119 + (N + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 108)
+  (k : Rat) * ((N + proofCalls) / 2 ^ 119 + (N + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 108) +
+    ((Q : Rat) + (k : Rat) * proofCalls) ^ 2 / 2 ^ 508
 
 /-- **Zero knowledge for several proofs**, for the simulator `simulator`: a distinguisher that interleaves at most `Q`
 calls of `π`, `π⁻¹` with at most `k` requests for proofs of statements and witnesses of its choice (answered `none`

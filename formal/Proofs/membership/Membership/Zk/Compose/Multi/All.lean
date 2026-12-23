@@ -8,6 +8,7 @@ public import Membership.Zk.Compose.Multi.StepR
 public import Membership.Zk.Compose.Multi.ChainR
 public import Membership.Zk.Compose.Multi.Transfer
 public import Membership.Zk.Compose.Multi.Abort
+public import Membership.Zk.Compose.Multi.Arith
 
 /-!
 # Membership v5d's zero knowledge for several proofs (WP-ZK4)
