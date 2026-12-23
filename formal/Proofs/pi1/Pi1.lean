@@ -41,6 +41,8 @@ public import Pi1.Sound.Chain.Words
 public import Pi1.Sound.Chain.Main
 public import Pi1.Sound.Chain.Bound
 public import Pi1.Sound.Chain.Sound
+-- WP-π1s2 fork DECODE: C1's words as the Keccak VM's stack, RelK, decode.
+public import Pi1.Stack
 -- π1's instance of the chain (WP-π1s2)
 public import Pi1.Sound.Link
 -- WP-π1s2, fork PIOP: the round-by-round PIOP, its identity model, the last link.

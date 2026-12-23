@@ -98,15 +98,16 @@ def pi2Extractor (pcsExtractor : LeanPcs.CommitmentExtractor) (deployment : Spec
     | none => []
     | some words => Spec.Pi2.pi1StreamOf inst words
 
-/-- **An extractor**: the Keccak VM's witness from the deployment, the setups, the frame and the calls of the setups
-and the adversary with their answers. -/
-abbrev Extractor : Type := Spec.Recursion.Deployment → Setup → Frame.Attempt → Rpm.Log → Spec.KeccakVm.Witness
+/-- **An extractor**: the Keccak VM's witness from the deployment and the program (the statement), the setups, the
+frame and the calls of the setups and the adversary with their answers. -/
+abbrev Extractor : Type :=
+  Spec.Recursion.Deployment → Spec.KeccakVm.Program → Setup → Frame.Attempt → Rpm.Log → Spec.KeccakVm.Witness
 
-/-- **The recursion's extractor**: π1's, at the deployment's shape, on the frame's public input and the stream π2's
-extractor reads off the frame (`pi2Extractor`). -/
+/-- **The recursion's extractor**: π1's, at π1's deployment (`pi1Deployment`), on the frame's public input and the
+stream π2's extractor reads off the frame (`pi2Extractor`). -/
 def extractorOf (pi1Extractor : Pi1.Extractor) (pcsExtractor : LeanPcs.CommitmentExtractor) : Extractor :=
-  fun deployment setup attempt log ↦ pi1Extractor deployment.pi1Shape (publicInputOf attempt.data)
-    (pi2Extractor pcsExtractor deployment setup attempt log) log
+  fun deployment program setup attempt log ↦ pi1Extractor (pi1Deployment deployment program)
+    (publicInputOf attempt.data) (pi2Extractor pcsExtractor deployment setup attempt log) log
 
 /-- An adversary: given the setups, a frame and its openings, with coins, `π` and `π⁻¹`. -/
 abbrev Adversary : Type := Setup → Rpm.Comp Frame.Attempt
@@ -136,7 +137,7 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Spec.Recursio
     (program : Spec.KeccakVm.Program) (outcome : Outcome) : Prop :=
   outcome.accepted = true ∧
     ¬ Spec.KeccakVm.KvHolds program (publicInputOf outcome.attempt.data)
-      (extractor deployment outcome.setup outcome.attempt outcome.log)
+      (extractor deployment program outcome.setup outcome.attempt outcome.log)
 
 /-! ### π2's bound -/
 
@@ -192,7 +193,8 @@ def Pi1Breaks (pi1Extractor : Pi1.Extractor) (deployment : Spec.Recursion.Deploy
     (program : Spec.KeccakVm.Program) (outcome : Pi1Outcome) : Prop :=
   outcome.accepted = true ∧
     ¬ Spec.KeccakVm.KvHolds program outcome.attempt.publicInput
-      (pi1Extractor deployment.pi1Shape outcome.attempt.publicInput outcome.attempt.stream outcome.log)
+      (pi1Extractor (pi1Deployment deployment program) outcome.attempt.publicInput outcome.attempt.stream
+        outcome.log)
 
 /-- **The merge hazard** on a public input and a stream: π1's recorded graph (what π2's circuit is compiled from,
 `Spec.Pi1.record`, run at π1's contract IV) returns claims, and π1's verifier, with Keccak-f[1600] as its

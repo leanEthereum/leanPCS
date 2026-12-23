@@ -8,9 +8,9 @@ public import Security.Pi1
 
 `Security.Pi1.KnowledgeSoundness`'s extractor reads the proof's stream, and its breaks are on public inputs of 32 bytes
 (`statement_words`'; the recursion's frames carry 32). π1's extractor reads `C1`'s commitment off the stream
-(`c1Commitment`: its root is the stream's bytes `24 … 64` after the six row counts, its out-of-domain answer the scalar
-after), extracts its words from the calls with leanPCS's extractor at `C1`'s shape (`c1Shape`), and decodes a witness
-from them (`extractor`).
+(`c1Commitment`: its root is the stream's bytes `24 … 64` after the six row counts, its out-of-domain answer the
+scalar after), extracts its words from the calls with leanPCS's extractor at `C1`'s shape (`c1Shape`), and decodes a
+witness from them (`extractor`).
 
 Why the stream and the length: without the stream the extractor must find `C1`'s root among every root the
 adversary's calls name, and the verifier hashes the whole public input, so its calls grow with it.
@@ -34,14 +34,14 @@ def c1Commitment (stream : Bytes) : LeanPcs.Commitment :=
   ⟨LeanPcs.digestOfBytes ((stream.drop 24).take 40), Spec.Pi1.scalarOfBytes ((stream.drop 64).take 24)⟩
 
 /-- **The π1 extractor**: `C1`'s words, extracted by `pcsExt` at the commitment the stream names from the calls of the
-setup and the adversary, decoded by `decode` (with the shape and the stream's row counts); the default witness where
-nothing is extracted. -/
+setup and the adversary, decoded by `decode` (with the deployment and the stream's row counts); the default witness
+where nothing is extracted. -/
 noncomputable def extractor (pcsExt : LeanPcs.CommitmentExtractor)
-    (decode : (shape : Spec.Pi1.Shape) → Bytes → Vector LeanVM.Parameters.K (2 ^ (c1Shape shape).n) →
+    (decode : (deployment : Deployment) → Bytes → Vector LeanVM.Parameters.K (2 ^ (c1Shape deployment.shape).n) →
       Spec.KeccakVm.Witness) : Extractor :=
-  fun shape _ stream log ↦
-    match pcsExt (c1Shape shape) (c1Commitment stream) log with
-    | some words => decode shape (stream.take 24) words
+  fun deployment _ stream log ↦
+    match pcsExt (c1Shape deployment.shape) (c1Commitment stream) log with
+    | some words => decode deployment (stream.take 24) words
     | none => default
 
 end Pi1.Sound

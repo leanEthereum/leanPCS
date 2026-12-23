@@ -55,11 +55,13 @@ def Ok {α : Type} (p : ChannelM Rpm.Comp α) (c : KeccakChannel) (Post : α →
     Prop :=
   Always (recorded (runC p Rpm.queryPermutation c)) fun q ↦ ∀ a, q.1.1 = .ok a → Post a q.1.2 q.2
 
-theorem Ok.mono {α : Type} {p : ChannelM Rpm.Comp α} {c : KeccakChannel} {P Q : α → KeccakChannel → Rpm.Log → Prop}
+theorem Ok.mono {α : Type} {p : ChannelM Rpm.Comp α} {c : KeccakChannel}
+    {P Q : α → KeccakChannel → Rpm.Log → Prop}
     (h : Ok p c P) (hPQ : ∀ a c' L, P a c' L → Q a c' L) : Ok p c Q :=
   Always.mono (fun _ hq a ha ↦ hPQ _ _ _ (hq a ha)) h
 
-theorem ok_pure {α : Type} (a : α) (c : KeccakChannel) {P : α → KeccakChannel → Rpm.Log → Prop} (h : P a c []) :
+theorem ok_pure {α : Type} (a : α) (c : KeccakChannel) {P : α → KeccakChannel → Rpm.Log → Prop}
+    (h : P a c []) :
     Ok (pure a) c P := by
   unfold Ok
   rw [runC_pure, PcsUse.recorded_pure]
@@ -163,7 +165,8 @@ theorem ok_nextRoot (c : KeccakChannel) :
 
 /-! ## Reads of fixed size, rounds' messages -/
 
-theorem take_drop_take {l : Bytes} {M a b : Nat} (h : a + b ≤ M) : ((l.take M).drop a).take b = (l.drop a).take b := by
+theorem take_drop_take {l : Bytes} {M a b : Nat} (h : a + b ≤ M) :
+    ((l.take M).drop a).take b = (l.drop a).take b := by
   rw [List.drop_take, List.take_take, Nat.min_eq_left (by omega)]
 
 /-- The stream's bytes from the cursor. -/

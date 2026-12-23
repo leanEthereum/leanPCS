@@ -37,7 +37,7 @@ def Reach (decode : Decode) (q : ((Option LeanPcs.Commitment × Attempt) × Rpm.
     (∀ setup, q.1.1.1 = some setup → LeanPcs.pcsExtractor (setupShape deployment.shape) setup q.1.2 =
       some (setupWords deployment.program deployment.shape)) ∧
     ¬ Spec.KeccakVm.KvHolds deployment.program q.1.1.2.publicInput
-      (extractor LeanPcs.pcsExtractor decode deployment.shape q.1.1.2.publicInput q.1.1.2.stream q.1.2)
+      (extractor LeanPcs.pcsExtractor decode deployment q.1.1.2.publicInput q.1.1.2.stream q.1.2)
 
 theorem experimentO_eq (adversary : Adversary) :
     experimentO deployment (preC deployment) adversary = gameV deployment adversary >>= fun pb ↦
@@ -77,7 +77,8 @@ theorem drop_label {iv pi : Bytes} (h : pi.length = 32) : labelOf (name ++ iv ++
 /-- `doneOf`'s entries: each round's message read off its chunk, and its draw's challenges. -/
 theorem getElem_doneOf (L : Layout) (rounds : List Compose.RoundSpec) (xs : List (Bytes × SpSt))
     (hl : xs.length = rounds.length) (k : ℕ) (hk : k < (doneOf L [] rounds xs).length) :
-    (doneOf L [] rounds xs)[k] = (parseRound L k (rounds.getD k ⟨false, 0, 0⟩) ((xs.map fun p ↦ p.1.drop 32).getD k []),
+    (doneOf L [] rounds xs)[k] =
+      (parseRound L k (rounds.getD k ⟨false, 0, 0⟩) ((xs.map fun p ↦ p.1.drop 32).getD k []),
       drawChals (L.draw k) (xs[k]'(by simp [doneOf, hl] at hk; omega)).2.1) := by
   have hk' : k < xs.length := by simp [doneOf, hl] at hk; omega
   simp [doneOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk',
@@ -139,7 +140,8 @@ theorem always_reach (adversary : Adversary) :
     exact ⟨fun j hj z hz ↦ h3 j hj (Nat.zero_le _) z hz, hzt⟩
   have hdl : done.length = pa.rounds.length := by
     rw [hdone]; simp [doneOf, hxl]
-  obtain ⟨ws, hws, hlw⟩ := pa.link a.publicInput a.stream setup Lg' done (scalarsAt (rest c₁) (pa.prog pw).tail) h32 hdl
+  obtain ⟨ws, hws, hlw⟩ := pa.link a.publicInput a.stream setup Lg' done (scalarsAt (rest c₁) (pa.prog pw).tail)
+    h32 hdl
     (fun k hk ↦ by
       have hk' : k < xs.length := by omega
       refine ⟨?_, ?_, ?_⟩
@@ -149,9 +151,8 @@ theorem always_reach (adversary : Adversary) :
           Option.getD_some, hchl k hk', Nat.zero_add, List.getD_eq_getElem?_getD,
           List.getElem?_eq_getElem (show k < pa.rounds.length by omega), Option.getD_some]
       · simp only [hdone]
-        rw [getElem_doneOf pa.layout pa.rounds xs hxl, length_drawChals,
-          (pa.fits k (by omega)).2, List.getD_eq_getElem?_getD,
-          List.getElem?_eq_getElem (show k < pa.rounds.length by omega), Option.getD_some])
+        rw [getElem_doneOf pa.layout pa.rounds xs hxl]
+        exact ⟨_, rfl⟩)
     (by simp only [scalarsAt, List.length_map, List.length_range]; rfl) hzv
     (fun i hi c hc ↦ by
       rw [← hcl', ← hmap, List.getElem?_map] at hc
@@ -182,7 +183,8 @@ theorem always_reach (adversary : Adversary) :
 /-- The capacity-bad steps' bound at `Q` calls (`PcsUse.capBad_le`). -/
 def capTerm (Q : ℕ) : ℚ := (Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508
 
-theorem gameV_cost {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes) {adversary : Adversary} {Q : ℕ}
+theorem gameV_cost {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes) {adversary : Adversary}
+    {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) :
     (gameV deployment adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40 + Q + Qv) :=
   Pi1.Sound.cost_bind (PcsUse.queryCostAtMost_recorded (game_cost deployment h)) fun p ↦
@@ -213,7 +215,8 @@ theorem roundsBound_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode)
     (hB : ∀ deployment hd hval, ∀ j < (pa deployment hd hval).rounds.length, ∀ s p mm, p.length = j →
       {a : RateAns | ¬ (pa deployment hd hval).R.pre s p mm ∧
         (pa deployment hd hval).R.post s p mm ((pa deployment hd hval).spec.chals j a)}.ncard ≤ B deployment.shape j)
-    (n : Spec.Pi1.Shape → ℕ) (hn : ∀ deployment hd hval, (pa deployment hd hval).rounds.length = n deployment.shape)
+    (n : Spec.Pi1.Shape → ℕ)
+    (hn : ∀ deployment hd hval, (pa deployment hd hval).rounds.length = n deployment.shape)
     {err : ℕ → ℚ}
     (herr : ∀ shape ∈ shapes, ∀ Q, capTerm (2 ^ 40 + Q + Qv) + chainBound (L shape) (B shape) (n shape)
       (2 ^ 40 + Q + Qv) ≤ err Q) :

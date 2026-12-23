@@ -42,7 +42,8 @@ variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Rpm.Log)
 theorem trace_chunks : ∀ {rs : List Compose.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
       xs.map (fun p ↦ p.1.drop 32) = chunksFrom L done.length rs (rest c) ∧
-        ∀ k (hk : k < xs.length), (xs[k].1.drop 32).length = L.roundBytes (done.length + k) (rs.getD k ⟨false, 0, 0⟩)
+        ∀ k (hk : k < xs.length),
+          (xs[k].1.drop 32).length = L.roundBytes (done.length + k) (rs.getD k ⟨false, 0, 0⟩)
   | [], _, _, _, _, _, ⟨rfl, _, _⟩, _ => ⟨rfl, fun k hk ↦ absurd hk (by simp)⟩
   | s :: rs, done, c, _, done', c', ⟨t, xs', rfl, hle, _, hr⟩, hs => by
     obtain ⟨h1, h2⟩ := trace_chunks hr (length_rateOf_take _)
@@ -88,7 +89,8 @@ theorem chainIn_of_trace {T : LeanVM.PermutationTranscript} (hc : ¬ PcsUse.CapB
 
 /-- **The chain specification's opened transcript of a traced run's messages is the run's.** -/
 theorem opened_eq {St : Type} (rounds : List Compose.RoundSpec) (shapes : Nat → Option LeanPcs.Shape)
-    (label : Bytes → Option St) (ws : List (Option Words)) (xs : List (Bytes × SpSt)) (hl : xs.length = rounds.length) :
+    (label : Bytes → Option St) (ws : List (Option Words)) (xs : List (Bytes × SpSt))
+    (hl : xs.length = rounds.length) :
     (specOf rounds L shapes label).opened ws (xs.map fun p ↦ (p.1, p.2.1)) = openedOf ws (doneOf L [] rounds xs) := by
   refine List.ext_getElem (by simp [ChainSpec.opened, openedOf, doneOf, hl]) fun k h1 h2 ↦ ?_
   have hk : k < xs.length := by simpa [ChainSpec.opened] using h1

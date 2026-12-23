@@ -59,7 +59,8 @@ def labelOf (lab : Bytes) : Option Bytes := some (lab.drop (lab.length - 32))
 `WordsAt`, on the chunk). -/
 def WordsOn (S : ChainSpec Bytes) (log : Rpm.Log) (k : ℕ) (chunk : Bytes) (w : Option Words) : Prop :=
   (S.commit k chunk = none → w = none) ∧
-    ∀ sh cm, S.commit k chunk = some (sh, cm) → ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
+    ∀ sh cm, S.commit k chunk = some (sh, cm) →
+      ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
 
 /-- **What π1's instance of the chain provides**, at a deployment. -/
 structure Parts (deployment : Deployment) where
@@ -86,7 +87,7 @@ structure Parts (deployment : Deployment) where
     (∀ k (hk : k < done.length), (done[k]).1 = parseRound layout k (rounds.getD k ⟨false, 0, 0⟩)
         ((chunksFrom layout 0 rounds stream).getD k []) ∧
       ((chunksFrom layout 0 rounds stream).getD k []).length = layout.roundBytes k (rounds.getD k ⟨false, 0, 0⟩) ∧
-      (done[k]).2.length = (rounds.getD k ⟨false, 0, 0⟩).ns + 1) →
+      ∃ a, (done[k]).2 = drawChals (layout.draw k) a) →
     tl.length = (prog (publicWords pi)).tail →
     (prog (publicWords pi)).ZerosVanish done tl →
     (∀ i < 3, ∀ c, (claims setup ((prog (publicWords pi)).out done tl))[i]? = some c →
@@ -94,7 +95,7 @@ structure Parts (deployment : Deployment) where
     LeanPcs.pcsExtractor (setupShape deployment.shape) setup log =
       some (setupWords deployment.program deployment.shape) →
     ¬ Spec.KeccakVm.KvHolds deployment.program pi
-      (extractor LeanPcs.pcsExtractor decode deployment.shape pi stream log) →
+      (extractor LeanPcs.pcsExtractor decode deployment pi stream log) →
     ∃ ws : List (Option Words), (∀ k < rounds.length,
         WordsOn (specOf rounds layout shapes labelOf) log k ((chunksFrom layout 0 rounds stream).getD k [])
           (ws.getD k none)) ∧ R.LostWon pi (openedOf ws done)
