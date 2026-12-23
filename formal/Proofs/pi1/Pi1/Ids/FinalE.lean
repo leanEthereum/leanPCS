@@ -38,7 +38,7 @@ theorem heapRelationsE_snd (S : Shape) (active weights : List E) (beta : E) (w :
   obtain ⟨b1, b2⟩ := b
   simp only at hab
   subst hab
-  cases lv <;> dsimp only
+  cases lv <;> rfl
 
 /-! ## A completed run, read -/
 

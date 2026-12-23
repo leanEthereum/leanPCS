@@ -83,7 +83,7 @@ theorem batchEndE_three (S : Shape) (X : Commitment → Combined E) (rm : List E
           l * weightAtE (X .c2) (layoutOf S .c2) r 10000 rm * extOf (layoutOf S .c2).vars (batchV S) r * v1 +
           l * l * weightAtE (X .setup) (layoutOf S .setup) r 20000 rm * extOf (layoutOf S .setup).vars (batchV S) r *
             v2 + last) := by
-  simp only [batchEndE, commitments, List.map_cons, List.map_nil, List.zip_cons_cons, List.zip_nil_left,
+  simp only [batchEndE, batchStepE, commitments, List.map_cons, List.map_nil, List.zip_cons_cons, List.zip_nil_left,
     List.zipIdx_cons, List.zipIdx_nil, List.foldl_cons, List.foldl_nil]
   refine Prod.ext ?_ ?_
   · simp [layoutOf]

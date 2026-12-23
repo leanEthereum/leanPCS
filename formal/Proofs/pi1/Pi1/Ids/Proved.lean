@@ -38,10 +38,10 @@ theorem heapRelationsE_mem (S : Shape) (active weights : List E) (beta : E) (w :
   refine ⟨fun r hr ↦ Or.inl (mem_foldl_fst _ _ (fun acc x y hy ↦ ?_) _ _ ?_),
     Or.inl (mem_foldl_fst _ _ (fun acc x y hy ↦ ?_) _ _ ?_)⟩
   · obtain ⟨⟨lv, r, pos⟩, i⟩ := x
-    cases lv <;> simp [hy]
+    cases lv <;> simp [heapBlockStepE, hy]
   · simp [hr]
   · obtain ⟨⟨lv, r, pos⟩, i⟩ := x
-    cases lv <;> simp [hy]
+    cases lv <;> simp [heapBlockStepE, hy]
   · simp
 
 theorem mainRelsE_c1 (S : Shape) (pw alphas weights : List E) (beta gamma t : E) (w vals : List E) :
