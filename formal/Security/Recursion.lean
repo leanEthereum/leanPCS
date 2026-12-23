@@ -331,7 +331,8 @@ def CompletenessChoice.Valid (deployment : Spec.Recursion.Deployment) (program :
     choice.address.length = Spec.Frame.piopBytes ∧ choice.address.any (· != 0) = true
 
 /-- What the completeness experiment outputs: the choice, the verdict, and whether π1's honest run at Keccak-f[1600]
-failed on its own (no proof, π1's verifier at Keccak-f[1600] not returning the proof's claims, or the merge hazard). -/
+failed on its own (no proof, or π1's verifier at Keccak-f[1600] or π1's recorded graph, which π2's circuit computes,
+not returning the proof's claims: the graph differs from the verifier only by the merge hazard). -/
 structure CompletenessOutcome where
   choice : CompletenessChoice
   accepted : Bool
@@ -357,7 +358,9 @@ def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : S
       let pi1Fails :=
         Id.run (Spec.Pi1.verifyWith Spec.Frame.keccakPermutation deployment.pi1Shape setup.pi1 programIv
             choice.publicInput pi1.stream) != some pi1Claims ||
-          mergeHazard deployment setup.pi1 choice.publicInput pi1.stream
+          (Spec.Pi1.record deployment.pi1Shape setup.pi1).run
+              (Spec.Pi1.contractIv deployment.pi1Shape programIv setup.pi1) choice.publicInput pi1.stream !=
+            some pi1Claims
       let claim : Spec.Frame.ResolvedClaim := ⟨Spec.Frame.emptyKey choice.address, choice.publicInput⟩
       match ← Spec.Pi2.proveWith Rpm.queryPermutation (instanceAt deployment setup)
           (Spec.Pi2.planAt deployment.fold deployment.pi1Shape programIv setup.pi1) claim.bytes pi1.stream with

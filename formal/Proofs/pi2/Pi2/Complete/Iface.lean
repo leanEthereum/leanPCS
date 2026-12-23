@@ -1,0 +1,118 @@
+module
+
+public import Pi2.Sound
+public import Spec.Pi2.Prover
+
+/-!
+# π2's completeness: the parts and how they meet
+
+The honest prover (`Spec.Pi2.proveWith`) runs on the witness of its plan (`Spec.Pi2.Plan.witness`) and the public
+reads off its ports (`Spec.Pi2.Plan.reads`), then `Spec.Pi2.streamWith` (`W`, `h`, `q`, `Q`, the fold) and the openings.
+Completeness splits in three:
+
+* **The witness** (`WitnessFacts`): whenever π1's recorded graph accepts π1's public input and stream with some claims,
+  the plan's witness holds π2's relation (`Holds`: the copy argument balanced at every `γ`, `Pi2.Piop.Satisfies`, with
+  the reads' scalars), and the reads are the claims' hashes (every claim hashed, none encoded by the contract).
+* **The algebra** (`AlgebraFacts`): at any permutation, a witness holding π2's relation, the honest stream: off a few
+  degenerate `α` (`alphaBad`) and, given `α`, a few `t`, the verifier reduces it; off the degenerate `α`, the claims of
+  any reduction of it hold on the committed words and name the commitments.
+* **The games**: the recursion's experiment traced at a permutation, the frame accepted off those events and the
+  openings' refusals, the events' probabilities (`Recursion.Complete`).
+-/
+
+@[expose] public section
+
+namespace Pi2.Complete
+
+open Polynomial LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+
+/-- **The public scalars of the reads** as the verifier reads them (`readPublic`): the public input's four words, then
+each read's. -/
+def scalarsOf (spec : VerifierSpec) (publicInput reads : Bytes) : List E :=
+  (((readPublic (m := Id) spec.reads (statementWords publicInput)).run' (Chan.init [] reads)).run.map (·.1)).getD []
+
+/-- **The witness's polynomial**: the multilinear extension of its `B` coefficients, `W`'s words
+(`Spec.Pi2.streamWith`), read at `t`'s digits (`Pi2.Sound.wPolyOf`). -/
+noncomputable def wPoly (m : Nat) (w : Array K) : E[X] :=
+  mlePoly m (tableOf (subsetSums m (Membership.coefficients m 0 (Membership.padTo w (2 ^ m)))).toList)
+
+/-- **π2's relation** for a witness of `N` words and the public scalars: the copy argument balanced at every `γ`
+(`Pi2.Piop.Satisfies`), `σ` the circuit's. -/
+def Holds (c : Circuit) (w : Array K) (scalars : List E) : Prop :=
+  w.size = 2 ^ c.logN ∧ Satisfies c (fun i ↦ c.sigma.getD i 0) scalars.toArray (wPoly c.logN w)
+
+/-- **(A) The witness**: at each deployment of a fold and every π1 setup commitment, whenever π1's recorded graph
+(what π2's circuit is compiled from) accepts a 32-byte public input and a stream with claims `claims`, the plan's
+witness holds π2's relation with the reads' scalars, its reads are the claims' hashes, and the contract encodes no
+claim. -/
+def WitnessFacts (fold : Fold) : Prop :=
+  ∀ d ∈ Security.Recursion.deployments fold, ∀ (s : LeanPcs.Commitment) (publicInput stream : Bytes)
+    (claims : List Bytes), publicInput.length = 32 →
+    (Spec.Pi1.record d.pi1Shape s).run (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s) publicInput
+        stream = some claims →
+    let plan := planAt d.fold d.pi1Shape Security.Recursion.programIv s
+    let w := plan.witness (plan.words publicInput stream)
+    plan.layout.calls = [] ∧ plan.reads w = (claims.map Frame.claimHash).flatten ∧
+      Holds (adapt plan.layout) w (scalarsOf (VerifierSpec.of (adapt plan.layout)) publicInput (plan.reads w))
+
+/-- **What the reduction draws up to `t`** at a permutation (`reduceAnyWith`'s head): none if the claim is not π2's or
+the stream is short. -/
+def headOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stream : Bytes) : Option Head :=
+  match publicInputOf claim with
+  | none => none
+  | some publicInput =>
+    let seed := Id.run (keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
+    let run : ChanM Id Head := do
+      let (scalars, hashes, publicRoots) ← readPublic inst.spec.reads (statementWords publicInput)
+      let (_, witnessRoot) ← nextRoot
+      let witnessOod ← nextScalar
+      let alpha ← sampleWith π
+      let gamma ← sampleWith π
+      let (_, quotientRoot) ← nextRoot
+      let quotientOod ← nextScalar
+      let t ← sampleWith π
+      return ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
+    (run.run' (Chan.init seed stream)).run
+
+/-- **The degenerate `α`s** of a circuit: the positions' points `ω_i`, their tags' `ω_(σ(i))` and the public tags'
+`ω_(τ_J)` (some `α + x` vanishes there: `h`'s denominators, the public side's). -/
+def alphaBad (c : Circuit) : Finset E :=
+  ((Finset.range (2 ^ c.logN)).image fun i ↦ kE (point i)) ∪
+    ((Finset.range (2 ^ c.logN)).image fun i ↦ kE (point (c.sigma.getD i 0))) ∪
+    ((VerifierSpec.of c).portTerms.map fun j ↦ kE (point j.tag)).toFinset
+
+/-- **(B) The algebra**, for an instance of the fold whose circuit is shaped (`Pi2.Sound.Facts`), a witness holding
+π2's relation with the reads' scalars, and the honest stream at a permutation `g`: there are sets of degenerate `t`,
+at most `2^28` for each `α` (`tBad`), such that
+
+* off `alphaBad` and `tBad`, the verifier at `g` reduces the honest stream;
+* off `alphaBad`, any reduction of it names `W`'s and `Q`'s commitments (their roots' bytes and out-of-domain
+  answers), reads the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s
+  (`Committed.claimAt`) and the setup's words (`setupWords`, their multilinear extension at the point). -/
+def AlgebraFacts (fold : Fold) : Prop :=
+  ∃ tBad : Circuit → E → Finset E, (∀ c α, (tBad c α).card ≤ 2 ^ 28) ∧
+    ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
+      stream wCom qCom head,
+      inst.spec.fold = fold → Facts inst → publicInputOf claim = some publicInput →
+      Holds inst.circuit w (scalarsOf inst.spec publicInput reads) →
+      Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom) →
+      headOf (fun x ↦ pure (g x)) inst claim stream = some head → head.alpha ∉ alphaBad inst.circuit →
+      (head.t ∉ tBad inst.circuit head.alpha →
+        ∃ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced) ∧
+      ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
+        reduced.witnessRoot = LeanPcs.digestBytes wCom.commitment.root ∧
+        reduced.witnessOod = wCom.commitment.oodValue ∧
+        reduced.quotientRoot = LeanPcs.digestBytes qCom.commitment.root ∧
+        reduced.quotientOod = qCom.commitment.oodValue ∧
+        reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
+        reduced.witness.1.length = inst.circuit.witnessShape.n ∧
+        reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
+        reduced.setup.1.length = inst.circuit.setupShape.n ∧
+        reduced.setup.2 =
+          multilinearEval ((setupWords inst.circuit).toList.map ofK) reduced.setup.1 ∧
+        reduced.quotient.1.length = (stackVars inst.circuit.logN).2.1 ∧
+        reduced.quotient.2 = (qCom.claimAt (Membership.toPoint _ reduced.quotient.1)).value
+
+end Pi2.Complete
+
+end
