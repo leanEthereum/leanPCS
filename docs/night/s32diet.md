@@ -199,3 +199,18 @@ aggregation (`mobile/aggregate`, low memory, the e2e branch's aggregator) = tota
 
 The fold costs 5–6% over 2.b end to end (`W`'s second opening, a seventh opening aggregated) for 13,824 less gas, and
 is 21–26% faster than 2.a.
+
+## 9. Against today's table (2026-12-23, Device Farm, `docs/mobile/PHONES.md`'s method)
+
+The same phones, builds and aggregation modes as `PHONES.md` at `0a4af615` (the default mode on the 8 GB phones, the
+low-memory mode on the 4 GB ones; medians of 2 rounds, the Pixel 3a one). π2's print `a01c7928` and the aggregate
+proof (332,272 B, `ee4b82b1`) equal to x86's. Prover + aggregation (7 openings) = total, seconds, and `PHONES.md`'s:
+
+| phone | S32 + fold (64,520 gas) | 2.b (78,344 gas) | 2.a (41,480 gas) |
+|---|---:|---:|---:|
+| Galaxy S25 | 2.56 + 2.21 = **4.8** | 4.6 | 6.3 |
+| Galaxy A56 | 8.63 + 6.46 = **15.1** | 13.9 | 21.2 |
+| Galaxy S21 | 9.03 + 7.52 = **16.5** | 14.2 | 20.7 |
+| Pixel 3a | 36.9 + 24.9 = **61.8** | 48.6 | 89.6 |
+
+The fold costs 4–16% over 2.b on the 8 GB phones (one run on the Pixel 3a: +27%) and is 20–31% faster than 2.a.
