@@ -46,6 +46,9 @@ Every protocol change was reviewed adversarially by an agent that did not write 
 - [`s32diet.md`](s32diet.md): S32 with **the sumcheck fold** (`PI2_FOLD=sumcheck`): the row's 32 values replaced by a
   sumcheck over the fold values' cube and a second claim on `W`, the indicators summed by subspace runs: 930 B and
   64,520 gas (S32: 78,344).
+- [`s64.md`](s64.md): S64, π2's circuit in rows of 64 (two slices a row) with the sumcheck fold, an option
+  (`PI2_ROWS=64`): S32's 49,152 positions a Keccak-f, so `2^23`, for 1,026 B, 84,003 gas and a contract over EIP-170
+  (a negative result: no width puts π2 at `2^22`).
 - [`nowhir.md`](nowhir.md): one WHIR prover: every commitment and opening by leanVM's `lean_pcs_prover`,
   `crates/whir` removed (membership +3.4% on AVX2).
 
