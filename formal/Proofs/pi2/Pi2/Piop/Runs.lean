@@ -162,6 +162,14 @@ theorem mem_zip_map_self {g : Nat → List Nat} : ∀ {ls : List Nat} {z : Nat �
     · rfl
     · exact mem_zip_map_self h
 
+theorem echelon_foldl (step : List Nat × Nat → Nat × List Nat → List Nat × Nat)
+    (hstep : ∀ bs p l f, (∀ b ∈ f, b < l) → ∃ v, (step (bs, p) (l, f)).1 = bs ++ [v] ∧ TopBit l v)
+    (zs : List (Nat × List Nat)) (p : Nat) (hz : ∀ z ∈ zs, ∀ b ∈ z.2, b < z.1)
+    (hp : (zs.map (·.1)).Pairwise (· < ·)) : Echelon 0 (zs.foldl step ([], p)).1 := by
+  obtain ⟨X, hX, hF⟩ := forall2_foldl step hstep zs [] p hz
+  rw [hX, List.nil_append]
+  exact echelon_of_forall2 0 hF hp (fun _ _ ↦ Nat.zero_le _)
+
 /-- **The subspaces' bases are in reduced echelon form**: every listed subspace is the span of its basis, with
 distinct points. -/
 theorem subspaces_spec (r : Nat) : ∀ e ∈ subspaces r, e.1 = spanPoints e.2 ∧ (spanPoints e.2).Nodup := by
@@ -171,22 +179,19 @@ theorem subspaces_spec (r : Nat) : ∀ e ∈ subspaces r, e.1 = spanPoints e.2 �
   rw [List.mem_mergeSort] at he
   simp only [List.mem_flatMap, List.mem_map] at he
   obtain ⟨leads, -, pick, -, rfl⟩ := he
-  refine ⟨rfl, nodup_spanPoints ?_⟩
-  have hlead : ((List.range r).filter fun b ↦ decide (leads / 2 ^ b % 2 = 1)).Pairwise (· < ·) :=
-    List.Pairwise.filter _ List.pairwise_lt_range
-  obtain ⟨X, hX, hF⟩ := forall2_foldl _ (fun bs p l f hf ↦ ⟨_, rfl, topBit_foldl _ (fun v p b ↦ by
-      dsimp only
-      split
-      · exact Or.inr rfl
-      · exact Or.inl rfl) f _ p hf ⟨le_refl _, Nat.pow_lt_pow_right (by norm_num) (by omega)⟩⟩)
-    (((List.range r).filter fun b ↦ decide (leads / 2 ^ b % 2 = 1)).zip
-      (((List.range r).filter fun b ↦ decide (leads / 2 ^ b % 2 = 1)).map fun l ↦
-        (List.range l).filter fun b ↦ decide (leads / 2 ^ b % 2 = 0))) [] pick (fun z hz b hb ↦ by
-      rw [mem_zip_map_self hz] at hb
-      exact List.mem_range.mp (List.mem_filter.mp hb).1)
-  rw [hX, List.nil_append]
-  rw [List.map_fst_zip (by simp)] at hF
-  exact echelon_of_forall2 0 hF hlead (fun _ _ ↦ Nat.zero_le _)
+  refine ⟨rfl, nodup_spanPoints (echelon_foldl _ ?_ _ _ ?_ ?_)⟩
+  · intro bs p l f hf
+    refine ⟨_, rfl, topBit_foldl _ (fun v p b ↦ ?_) f _ p hf
+      ⟨le_refl _, Nat.pow_lt_pow_right (by norm_num) (by omega)⟩⟩
+    dsimp only
+    split
+    · exact Or.inr rfl
+    · exact Or.inl rfl
+  · intro z hz b hb
+    rw [mem_zip_map_self hz] at hb
+    exact List.mem_range.mp (List.mem_filter.mp hb).1
+  · rw [List.map_fst_zip (by simp)]
+    exact List.Pairwise.filter _ List.pairwise_lt_range
 
 /-! ## `blockRuns` -/
 
@@ -207,7 +212,8 @@ theorem blockRuns_cons (all : List (List Nat × List Nat)) (g : Nat → K) (fuel
         blockRuns all g fuel ((e :: rest).filter fun x ↦
           !((spanPoints ((runFind all (e :: rest)).getD (e.1, [])).2).any fun y ↦
             decide (x.1 = ((runFind all (e :: rest)).getD (e.1, [])).1 ^^^ y))) := by
-  unfold blockRuns
+  conv_lhs => rw [blockRuns]
+  dsimp only
   rfl
 
 /-- What a run's choice satisfies: its base role is left, every role of its coset is left, its span has distinct
@@ -221,8 +227,9 @@ theorem runFind_spec {all : List (List Nat × List Nat)}
       (spanPoints ((runFind all left).getD (first, [])).2).Nodup := by
   cases hf : runFind all left with
   | none =>
+    simp only [Option.getD_none]
     refine ⟨hfirst, fun x hx ↦ ?_, List.nodup_singleton 0⟩
-    simp only [Option.getD_none, spanPoints, List.foldl_nil, List.mem_singleton] at hx ⊢
+    rw [show spanPoints ([] : List Nat) = [0] from rfl, List.mem_singleton] at hx
     rw [hx, Nat.xor_zero]
     exact hfirst
   | some kb =>
@@ -238,12 +245,57 @@ theorem runFind_spec {all : List (List Nat × List Nat)}
     obtain ⟨z, hz, hzk⟩ := List.any_eq_true.mp this
     exact List.mem_map.mpr ⟨z, hz, of_decide_eq_true hzk⟩
 
+theorem sum_filter_add {β : Type} (l : List β) (p : β → Bool) (f : β → E) :
+    (l.map f).sum = ((l.filter p).map f).sum + ((l.filter fun x ↦ !p x).map f).sum := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    by_cases hp : p a = true
+    · rw [List.filter_cons_of_pos hp, List.filter_cons_of_neg (by simp [hp])]
+      simp only [List.map_cons, List.sum_cons, ih]
+      ring
+    · rw [List.filter_cons_of_neg hp, List.filter_cons_of_pos (by simpa using hp)]
+      simp only [List.map_cons, List.sum_cons, ih]
+      ring
+
+theorem kE_eq_ofKHom' : (kE : K → E) = ofKHom := rfl
+
+theorem foldl_kE (l : List K) (x : E) : l.foldl (fun z kap ↦ z * (z + kE kap)) x = subZ (l.map kE) x := by
+  rw [subZ, List.foldl_map]
+  rfl
+
 /-- A run's value: `c_R / Z_R(X)`, `X = D(run.pair)` the denominator of its first pair (`at_t`). -/
 def runVal (D : Nat → E) (run : IndicatorRun) : E :=
   kE (run.steps.foldl (fun acc kap ↦ acc * kap) 1) / run.steps.foldl (fun z kap ↦ z * (z + kE kap)) (D run.pair)
 
 theorem foldl_mul_eq_prod (l : List K) : l.foldl (fun acc kap ↦ acc * kap) 1 = l.prod :=
   (List.prod_eq_foldl).symm
+
+/-- **A run's value is its coset's sum** `Σ_(y ∈ span) 1/(X + γ(y))`, `X = A + γ(k)`, `γ = kE ∘ g` additive. -/
+theorem runVal_coset (g : Nat → K) (hg0 : g 0 = 0) (hg : ∀ a b, g (a ^^^ b) = g a + g b) (A : E) (D : Nat → E)
+    (k p : Nat) (basis : List Nat) (hX : D p = A + kE (g k))
+    (hne : ∀ y ∈ spanPoints basis, A + kE (g (k ^^^ y)) ≠ 0) :
+    runVal D ⟨p, basis.foldl (fun steps b ↦ steps ++ [steps.foldl (fun z kap ↦ z * (z + kap)) (g b)]) []⟩ =
+      ((spanPoints basis).map fun y ↦ (A + kE (g (k ^^^ y)))⁻¹).sum := by
+  have hG0 : kE (g 0) = 0 := by rw [hg0]; exact kE_zero
+  have hGx : ∀ a b, kE (g (a ^^^ b)) = kE (g a) + kE (g b) := fun a b ↦ by rw [hg, kE_add]
+  have hsteps : (basis.foldl (fun steps b ↦ steps ++ [steps.foldl (fun z kap ↦ z * (z + kap)) (g b)]) []).map
+      kE = stepsOf (basis.map fun x ↦ kE (g x)) := by
+    rw [stepsOf_map, kE_eq_ofKHom', map_stepsOf, List.map_map]
+    rfl
+  have hspanL : spanList (basis.map fun x ↦ kE (g x)) = (spanPoints basis).map fun x ↦ kE (g x) :=
+    (map_spanPoints _ hG0 hGx basis).symm
+  have hval : ∀ y, D p + kE (g y) = A + kE (g (k ^^^ y)) := fun y ↦ by rw [hX, hGx, add_assoc]
+  unfold runVal
+  dsimp only
+  rw [foldl_mul_eq_prod, kE_prod, foldl_kE, hsteps, ← sum_inv_spanList]
+  · rw [hspanL, List.map_map]
+    exact congrArg List.sum (List.map_congr_left fun y _ ↦ by simp only [Function.comp, hval])
+  · rw [subZ_stepsOf, hspanL, List.map_map]
+    intro h0
+    obtain ⟨y, hy, hy0⟩ := List.mem_map.mp ((List.prod_eq_zero_iff).mp h0)
+    simp only [Function.comp, hval] at hy0
+    exact hne y hy hy0
 
 /-- **The runs of a block add up to its pairs' `1/d_p`**: for pairs `(role, p)` of distinct roles whose
 denominators are `D p = A + γ(role)`, `γ = Ẑ_s ∘ ω` additive, all nonzero. -/
@@ -252,20 +304,30 @@ theorem blockRuns_sum {all : List (List Nat × List Nat)}
     (hg0 : g 0 = 0) (hg : ∀ a b, g (a ^^^ b) = g a + g b) (A : E) (D : Nat → E) :
     ∀ (fuel : Nat) (left : List (Nat × Nat)), left.length < fuel → (left.map (·.1)).Nodup →
       (∀ e ∈ left, D e.2 = A + kE (g e.1)) → (∀ e ∈ left, D e.2 ≠ 0) →
-      ((blockRuns all g fuel left).map (runVal D)).sum = (left.map fun e ↦ (D e.2)⁻¹).sum
-  | 0, _, h, _, _, _ => absurd h (Nat.not_lt_zero _)
-  | _ + 1, [], _, _, _, _ => by unfold blockRuns; rfl
-  | fuel + 1, e :: rest, hlen, hnd, hD, hD0 => by
+      ((blockRuns all g fuel left).map (runVal D)).sum = (left.map fun e ↦ (D e.2)⁻¹).sum := by
+  intro fuel
+  induction fuel with
+  | zero => intro _ h; exact absurd h (Nat.not_lt_zero _)
+  | succ fuel ih =>
+  intro left
+  cases left with
+  | nil => intro _ _ _ _; unfold blockRuns; rfl
+  | cons e rest =>
+    intro hlen hnd hD hD0
     obtain ⟨hk, hspan, hnodup⟩ := runFind_spec hall (e :: rest) (List.mem_map_of_mem List.mem_cons_self)
     rw [blockRuns_cons]
     generalize hkb : (runFind all (e :: rest)).getD (e.1, []) = kb at hk hspan hnodup ⊢
     obtain ⟨k, basis⟩ := kb
     simp only at hk hspan hnodup ⊢
-    set left := e :: rest with hleft
-    set S := (spanPoints basis).map (k ^^^ ·) with hS
-    have hSnd : S.Nodup := hnodup.map_on fun a _ b _ hab ↦ by
-      rw [← Nat.xor_xor_cancel_left k a, hab, Nat.xor_xor_cancel_left]
+    generalize hleft : e :: rest = left at hk hspan hlen hnd hD hD0 ⊢
+    obtain ⟨S, hS⟩ : ∃ S, S = (spanPoints basis).map (k ^^^ ·) := ⟨_, rfl⟩
+    have hSnd : S.Nodup := by
+      rw [hS]
+      refine hnodup.map_on fun a _ b _ hab ↦ ?_
+      have := congrArg (k ^^^ ·) hab
+      simpa only [Nat.xor_xor_cancel_left] using this
     have hSsub : ∀ x ∈ S, ∃ e ∈ left, e.1 = x := fun x hx ↦ by
+      rw [hS] at hx
       obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
       obtain ⟨e', he', h'⟩ := List.mem_map.mp (hspan y hy)
       exact ⟨e', he', h'⟩
@@ -277,39 +339,52 @@ theorem blockRuns_sum {all : List (List Nat × List Nat)}
     obtain ⟨ek, hek, hek1⟩ := List.mem_map.mp hk
     have hfind : ((left.find? fun x ↦ decide (x.1 = k)).map (·.2)).getD 0 = ek.2 := by
       cases hfd : left.find? fun x ↦ decide (x.1 = k) with
-      | none => exact absurd hfd (List.find?_eq_none.not.mpr (by push Not; exact ⟨ek, hek, by simpa using hek1⟩))
+      | none =>
+        have := List.find?_eq_none.mp hfd ek hek
+        simp [hek1] at this
       | some e' =>
-        have h1 := of_decide_eq_true (List.find?_some hfd)
+        have h0 := List.find?_some hfd
+        have h1 : e'.1 = k := of_decide_eq_true h0
         have h2 := List.mem_of_find?_eq_some hfd
         simp only [Option.map_some, Option.getD_some]
         have := (List.inj_on_of_nodup_map hnd) h2 hek (h1.trans hek1.symm)
         rw [this]
     -- the run's value
-    have hG0 : kE (g 0) = 0 := by rw [hg0]; exact kE_zero
-    have hGx : ∀ a b, kE (g (a ^^^ b)) = kE (g a) + kE (g b) := fun a b ↦ by rw [hg, kE_add]
-    have hsteps : (basis.foldl (fun steps b ↦ steps ++ [steps.foldl (fun z kap ↦ z * (z + kap)) (g b)]) []).map
-        kE = stepsOf (basis.map fun x ↦ kE (g x)) := by
-      rw [stepsOf_map, kE_eq_ofKHom', map_stepsOf, List.map_map]
-      rfl
-    have hspanL : spanList (basis.map fun x ↦ kE (g x)) = (spanPoints basis).map fun x ↦ kE (g x) :=
-      (map_spanPoints _ hG0 hGx basis).symm
-    have hX : D ek.2 = A + kE (g k) := by rw [hD ek hek, hek1]
-    have hrun : runVal D ⟨ek.2, basis.foldl
+    have hrun := runVal_coset g hg0 hg A D k ek.2 basis (by rw [hD ek hek, hek1]) (fun y hy h0 ↦ by
+      obtain ⟨e', he', h1, h2⟩ := hδ (k ^^^ y) (hS ▸ List.mem_map_of_mem hy)
+      exact hD0 e' he' (h2.trans h0))
+    replace hrun : runVal D ⟨ek.2, basis.foldl
         (fun steps b ↦ steps ++ [steps.foldl (fun z kap ↦ z * (z + kap)) (g b)]) []⟩ =
-        (S.map fun x ↦ (A + kE (g x))⁻¹).sum := by
-      unfold runVal
-      dsimp only
-      rw [foldl_mul_eq_prod, kE_prod, ← List.foldl_map, show (fun z kap ↦ z * (z + kap)) = (zStep : E → E → E)
-        from rfl, ← subZ, hsteps, ← sum_inv_spanList]
-      · rw [hspanL, hS, List.map_map, List.map_map]
-        congr 1
-        apply List.map_congr_left
-        intro y _
-        simp only [Function.comp]
-        rw [hX, hGx, add_assoc]
-      · rw [subZ_stepsOf, hspanL, List.map_map, List.prod_ne_zero_iff? ]
-        sorry
-    sorry
+        (S.map fun x ↦ (A + kE (g x))⁻¹).sum := by rw [hrun, hS, List.map_map]; rfl
+    -- the rest
+    have hfilt : (left.filter fun x ↦ !((spanPoints basis).any fun y ↦ decide (x.1 = k ^^^ y))) =
+        left.filter fun x ↦ !(S.contains x.1) := by
+      apply List.filter_congr
+      intro x _
+      congr 1
+      rw [hS, Bool.eq_iff_iff, List.any_eq_true, List.contains_iff_mem, List.mem_map]
+      constructor
+      · rintro ⟨y, hy, hxy⟩; exact ⟨y, hy, (of_decide_eq_true hxy).symm⟩
+      · rintro ⟨y, hy, hxy⟩; exact ⟨y, hy, decide_eq_true hxy.symm⟩
+    have hek_rm : S.contains ek.1 = true := by
+      rw [List.contains_iff_mem, hS]
+      refine List.mem_map.mpr ⟨0, ?_, by rw [Nat.xor_zero, hek1]⟩
+      rw [spanPoints_eq_cons]
+      exact List.mem_cons_self
+    have hlen' : (left.filter fun x ↦ !(S.contains x.1)).length < fuel := by
+      have h1 := (List.length_filter_lt_length_iff_exists (p := fun x ↦ !(S.contains x.1))).mpr
+        ⟨ek, hek, by rw [hek_rm]; decide⟩
+      have h2 : left.length ≤ fuel := Nat.lt_succ_iff.mp hlen
+      omega
+    have hsub := List.filter_sublist (p := fun x ↦ !(S.contains x.1)) (l := left)
+    rw [hfilt, List.map_cons, List.sum_cons, hfind, hrun,
+      ih _ hlen' ((hsub.map _).nodup hnd) (fun e' he' ↦ hD e' (hsub.mem he'))
+        (fun e' he' ↦ hD0 e' (hsub.mem he')), sum_filter_add left (fun x ↦ S.contains x.1),
+      ← sum_filter_of_nodup left hnd S hSnd hSsub (fun x ↦ (A + kE (g x))⁻¹)]
+    have hmap : ((left.filter fun e ↦ S.contains e.1).map fun e ↦ (D e.2)⁻¹) =
+        (left.filter fun e ↦ S.contains e.1).map fun e ↦ (A + kE (g e.1))⁻¹ :=
+      List.map_congr_left fun e' he' ↦ by rw [hD e' (List.mem_of_mem_filter he')]
+    rw [hmap]
 
 end Pi2.Piop
 

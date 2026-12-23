@@ -53,6 +53,22 @@ theorem fractionOf_foldl_addFraction {ι : Type} (l : List ι) (v d : ι → E) 
   have := foldl_addFraction l v d hd none (by simp [fractionOf])
   simpa [fractionOf] using this
 
+/-- **A fold of `addFraction`'s denominator is the product of the terms'** (from `none`, `0 / 1`). -/
+theorem fractionOf_foldl_den {ι : Type} (l : List ι) (v d : ι → E) (acc : Option (E × E)) :
+    (fractionOf (l.foldl (fun acc x ↦ addFraction acc (v x) (d x)) acc)).2 = (fractionOf acc).2 * (l.map d).prod := by
+  induction l generalizing acc with
+  | nil => simp
+  | cons _ l ih =>
+    rw [List.foldl_cons, ih, List.map_cons, List.prod_cons, ← mul_assoc]
+    congr 1
+    cases acc with
+    | none => simp [addFraction, fractionOf]
+    | some p => obtain ⟨a, b⟩ := p; simp [addFraction, fractionOf]
+
+/-- A nonzero product: every factor nonzero. -/
+theorem ne_zero_of_prod_ne_zero {l : List E} (h : l.prod ≠ 0) : ∀ x ∈ l, x ≠ 0 :=
+  fun _ hx h0 ↦ h (List.prod_eq_zero (h0 ▸ hx))
+
 /-- **The public side is the sum of its terms** (`public_side`), every `α + ω_(τ_J)` nonzero. -/
 theorem publicSide_div (spec : VerifierSpec) (scalars : Array E) (alpha : E) (gammas : Nat → E)
     (hd : ∀ j ∈ spec.portTerms, alpha + kE (point j.tag) ≠ 0) :
@@ -60,6 +76,14 @@ theorem publicSide_div (spec : VerifierSpec) (scalars : Array E) (alpha : E) (ga
       (publicSide spec scalars alpha gammas).1 / (publicSide spec scalars alpha gammas).2 =
         (spec.portTerms.map fun j ↦ j.value.eval (at! scalars) gammas / (alpha + kE (point j.tag))).sum :=
   fractionOf_foldl_addFraction spec.portTerms _ _ hd
+
+/-- The public side's denominator: `Π_J (α + ω_(τ_J))`. -/
+theorem publicSide_den (spec : VerifierSpec) (scalars : Array E) (alpha : E) (gammas : Nat → E) :
+    (publicSide spec scalars alpha gammas).2 = (spec.portTerms.map fun j ↦ alpha + kE (point j.tag)).prod := by
+  have := fractionOf_foldl_den spec.portTerms (fun j ↦ j.value.eval (at! scalars) gammas)
+    (fun j ↦ alpha + kE (point j.tag)) none
+  unfold publicSide
+  simpa [fractionOf] using this
 
 /-- info: 'Pi2.Piop.fractionOf_foldl_addFraction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

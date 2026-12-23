@@ -58,6 +58,31 @@ theorem foldl_map_hom {α β γ : Type} (φ : α → β) (f : α → γ → α) 
   | [], _ => rfl
   | x :: l, a => by rw [List.foldl_cons, List.foldl_cons, foldl_map_hom φ f g h l, h]
 
+/-- A linear form reads only its cells. -/
+theorem Lin_eval_congr (l : Lin) {g₁ g₂ : Nat → E} (h : ∀ x ∈ l.cells, g₁ x = g₂ x) (gammas : Nat → E) :
+    l.eval g₁ gammas = l.eval g₂ gammas := by
+  unfold Lin.eval
+  apply List.foldl_ext
+  rintro acc ⟨c, i⟩ hp
+  show acc + c.eval gammas * g₁ i = acc + c.eval gammas * g₂ i
+  rw [h i (List.mem_map_of_mem (f := fun x : Coeff × Nat ↦ x.2) hp)]
+
+/-- **A formula reads only its cells** (`Formula::cells`). -/
+theorem Formula_eval_congr (f : Formula) {g₁ g₂ : Nat → E} (h : ∀ x ∈ f.cells, g₁ x = g₂ x) (gammas : Nat → E) :
+    f.eval g₁ gammas = f.eval g₂ gammas := by
+  have hmem : ∀ x, x ∈ f.lin.cells ++ f.products.flatMap (fun (_, a, b) ↦ a.cells ++ b.cells) → g₁ x = g₂ x := by
+    intro x hx
+    exact h x (by unfold Formula.cells; rw [List.mem_mergeSort, List.mem_eraseDups]; exact hx)
+  unfold Formula.eval
+  rw [Lin_eval_congr f.lin (fun x hx ↦ hmem x (List.mem_append_left _ hx))]
+  apply List.foldl_ext
+  rintro acc ⟨c, a, b⟩ hp
+  show acc + c.eval gammas * a.eval g₁ gammas * b.eval g₁ gammas = acc + c.eval gammas * a.eval g₂ gammas * b.eval g₂ gammas
+  rw [Lin_eval_congr a (fun x hx ↦ hmem x (List.mem_append_right _
+      (List.mem_flatMap.mpr ⟨_, hp, List.mem_append_left _ hx⟩))),
+    Lin_eval_congr b (fun x hx ↦ hmem x (List.mem_append_right _
+      (List.mem_flatMap.mpr ⟨_, hp, List.mem_append_right _ hx⟩)))]
+
 /-! ## In `x` -/
 
 /-- A coefficient's value at `γ`'s powers, the constant of a linear form. -/
