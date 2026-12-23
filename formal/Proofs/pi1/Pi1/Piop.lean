@@ -13,6 +13,8 @@ public import Pi1.Piop.Narrow4
 public import Pi1.Piop.Bus
 public import Pi1.Ids.Poly
 public import Pi1.Ids.Model
+public import Pi1.Ids.Batch
+public import Pi1.Ids.Build
 
 /-!
 # π1-rec4's round-by-round PIOP
