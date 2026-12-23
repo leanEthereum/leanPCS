@@ -10,6 +10,11 @@
 //! failures. Run with `LEAN_EVM_GRAPH=<file>` (ignored: it proves); the file is a test input, not checked in.
 //!
 //! `LEAN_EVM_GRAPH=<file> cargo test --release -p leanvm_rec --test lean_evm_graph -- --ignored --nocapture`
+//!
+//! The same graphs, in the same mapping, are the deployed contracts' as `formal/Spec/Pi2/Data/{D8tGraph,S32Graph}.lean`
+//! has them (`Spec.Pi2.Fold.graph`): at the reference shape (128 signatures, `SetupRoots::REFERENCE`), in both widths.
+//! `pi2_graph_lean_is_current` (ignored: it compiles both circuits and commits their setups) checks the checked-in
+//! files are what [`lean_graph`] writes now; `UPDATE_LEAN=1` rewrites them.
 
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
@@ -17,7 +22,7 @@ static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
-use leanvm_rec::circuit::compile::{Inputs, log_width_from_env, pi2};
+use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, S32_LOG_WIDTH, log_width_from_env, pi2};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::Read;
 use leanvm_rec::pi2::contract::{self, Instance, STREAM_AT, calldata, record_verifier, sample_stream};
@@ -26,6 +31,7 @@ use leanvm_rec::pi2::verifier::{KEY_BYTES, Spec};
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::shapes::PROGRAM_IV;
+use leanvm_univariate::contract::SetupRoots;
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -160,4 +166,142 @@ fn write_lean_evm_graph() {
         std::fs::write(&path, out).expect("write the graph");
         println!("{name}: {} nodes, {} cases", graph.nodes.len(), cases.len());
     });
+}
+
+/// A word of [`word`]'s text as Lean (`Spec.Evm.Word`).
+fn lean_word(text: &str) -> String {
+    let (kind, rest) = text.split_at(1);
+    match kind {
+        "n" => format!(".node {rest}"),
+        "d" => format!(".calldata {rest}"),
+        "c" => {
+            let digits = rest.trim_start_matches('0');
+            format!(".const 0x{}", if digits.is_empty() { "0" } else { digits })
+        }
+        other => panic!("no word kind {other}"),
+    }
+}
+
+/// A node of [`node`]'s text as Lean (`Spec.Evm.Node`).
+fn lean_node(text: &str) -> String {
+    let t: Vec<&str> = text.split(' ').collect();
+    let args = t[1..].join(" ");
+    match t[0] {
+        "c" => format!(".const ⟨.ofLane {}, .ofLane {}, .ofLane {}⟩", t[1], t[2], t[3]),
+        "d" => format!(".calldata {args}"),
+        "+" => format!(".add {args}"),
+        "*" => format!(".mul {args}"),
+        "s" => ".seed".into(),
+        "h" => format!(".hash {args}"),
+        "l" => format!(".low {args}"),
+        "n" => format!(".narrow {args}"),
+        "w" => format!(".wide {args}"),
+        "b" => format!(".bits {args}"),
+        "r" => format!(".ringWeight {args}"),
+        other => panic!("no node kind {other}"),
+    }
+}
+
+/// Nodes per Lean definition: the definitions stay small enough to elaborate quickly.
+const CHUNK: usize = 512;
+
+/// The deployed contract's graph in `rows` (`log_width`) at the reference shape, as Lean data.
+fn lean_graph(rows: &str, log_width: u8) -> String {
+    use std::fmt::Write;
+    let pi1 = leanvm_univariate::contract::record_verifier_with(&leanvm_rec::REFERENCE, leanvm_rec::PI1, &SetupRoots::REFERENCE);
+    let stream: Vec<u8> = (0..pi1.stream_len).map(|i| (i * 37 + 11) as u8).collect();
+    let inputs = Inputs {
+        program_iv: PROGRAM_IV,
+        public: [3; 32],
+        stream: &stream,
+    };
+    let c = pi2(&pi1, &inputs, log_width);
+    let circuit = adapt::adapt(&c.finished.circuit);
+    let calls = c.finished.circuit.calls.clone();
+    let spec = Spec::of(&circuit);
+    let setup = Setup::new(&circuit);
+    let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &c.pi1_iv, &calls);
+    let recorded = record_verifier(&spec);
+    let graph = &recorded.graph;
+    let claims = contract::calls(&inst, &recorded);
+    let given = spec.reads.iter().filter(|r| **r == Read::Hash).count();
+    let lower = rows.to_lowercase();
+    let bytes = |b: &[u8]| format!("[{}]", b.iter().map(|x| format!("0x{x:02x}")).collect::<Vec<_>>().join(", "));
+    let list = |v: Vec<String>| v.join(", ");
+    let mut w = String::new();
+    writeln!(w, "module\n\npublic import Spec.Evm.Graph\n\n/-!\n# π2: {rows}'s contract graph (generated)\n").unwrap();
+    writeln!(
+        w,
+        "π2v10's PIOP contract in {rows}'s rows at the reference shape (`pi2::contract::compile_verifier`: `record_verifier`,\n\
+         its claims `contract::calls`): {} nodes, {} zero and {} nonzero checks, {given} claim hashes given, {} claims encoded.\n\
+         Written by `crates/leanvm/rec/tests/lean_evm_graph.rs` (`pi2_graph_lean_is_current`, which fails while it is stale;\n\
+         `UPDATE_LEAN=1` rewrites it). Do not edit.\n-/\n",
+        graph.nodes.len(),
+        graph.zero.len(),
+        graph.nonzero.len(),
+        claims.len()
+    )
+    .unwrap();
+    writeln!(w, "@[expose] public section\n\nnamespace Spec.Pi2.Data\n\nopen LeanVM.Parameters Spec.Evm\n").unwrap();
+    let chunks: Vec<&[Node]> = graph.nodes.chunks(CHUNK).collect();
+    for (k, chunk) in chunks.iter().enumerate() {
+        writeln!(w, "/-- Nodes {}..{}. -/", k * CHUNK, k * CHUNK + chunk.len()).unwrap();
+        let items: Vec<String> = chunk.iter().map(|n| format!("  {}", lean_node(&node(n)))).collect();
+        writeln!(w, "def {lower}Nodes{k} : Array Node := #[\n{}]\n", items.join(",\n")).unwrap();
+    }
+    let names: Vec<String> = (0..chunks.len()).map(|k| format!("{lower}Nodes{k}")).collect();
+    let claim_texts: Vec<String> = claims
+        .iter()
+        .map(|c| {
+            let point: Vec<String> = c.point.iter().map(|x| lean_word(&word(x))).collect();
+            format!(
+                "    ⟨{}, {}, {}, [{}], {}⟩",
+                lean_word(&word(&c.root[0])),
+                lean_word(&word(&c.root[1])),
+                lean_word(&word(&c.ood)),
+                point.join(", "),
+                lean_word(&word(&c.value))
+            )
+        })
+        .collect();
+    let kernels: Vec<String> = (graph.kernels.iter())
+        .map(|k| format!("[{}]", list(k.iter().map(|x| x.to_string()).collect())))
+        .collect();
+    writeln!(w, "/-- {rows}'s contract graph at the reference shape. -/").unwrap();
+    writeln!(w, "def {lower}Graph : Graph where").unwrap();
+    writeln!(w, "  nodes := {}", names.join(" ++ ")).unwrap();
+    writeln!(w, "  kernels := #[{}]", kernels.join(", ")).unwrap();
+    writeln!(w, "  zero := [{}]", list(graph.zero.iter().map(|z| z.0.to_string()).collect())).unwrap();
+    writeln!(w, "  nonzero := [{}]", list(graph.nonzero.iter().map(|z| z.0.to_string()).collect())).unwrap();
+    writeln!(w, "  given := ({STREAM_AT}, {given})").unwrap();
+    writeln!(w, "  claims := [\n{}]", claim_texts.join(",\n")).unwrap();
+    writeln!(w, "  seedPrefix := {}", bytes(&[spec.name(), &inst.iv[..]].concat())).unwrap();
+    writeln!(w, "  seedLen := {STREAM_AT}").unwrap();
+    writeln!(w, "  keyLen := {KEY_BYTES}").unwrap();
+    writeln!(w, "  msgLen := 32").unwrap();
+    writeln!(w, "  inputLen := {}\n", STREAM_AT + recorded.stream_len).unwrap();
+    writeln!(w, "end Spec.Pi2.Data\n\nend").unwrap();
+    w
+}
+
+/// The checked-in contract graphs are the deployed contracts': `UPDATE_LEAN=1` rewrites them.
+#[test]
+#[ignore = "compiles π2's circuit in both widths and commits their setups"]
+fn pi2_graph_lean_is_current() {
+    for (rows, log_width) in [("D8t", LOG_WIDTH), ("S32", S32_LOG_WIDTH)] {
+        let text = vectors::deep(move || lean_graph(rows, log_width));
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../../formal/Spec/Pi2/Data/{rows}Graph.lean"));
+        if std::env::var_os("UPDATE_LEAN").is_some() {
+            std::fs::write(&path, &text).expect("the Lean graph written");
+            continue;
+        }
+        let current = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(
+            current == text,
+            "{} is stale: run `UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_evm_graph -- --ignored \
+             pi2_graph_lean_is_current`",
+            path.display()
+        );
+    }
 }
