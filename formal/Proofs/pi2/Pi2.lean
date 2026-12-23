@@ -5,6 +5,7 @@ public import Spec.Pi2.Contract
 public import Pi2.Piop
 public import Pi2.Circuit
 public import Pi2.Contract
+public import Pi2.Sound
 
 /-!
 # Pi2

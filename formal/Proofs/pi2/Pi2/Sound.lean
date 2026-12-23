@@ -1,0 +1,34 @@
+module
+
+public import Pi2.Sound.Trace
+public import Pi2.Sound.Algebra
+public import Pi2.Sound.Chan
+public import Pi2.Sound.Chals
+public import Pi2.Sound.View
+public import Pi2.Sound.Frame
+public import Pi2.Sound.Core
+public import Pi2.Sound.Bound
+public import Pi2.Sound.Claims
+public import Pi2.Sound.PcsSplit
+public import Pi2.Sound.Openings
+public import Pi2.Sound.End
+public import Pi2.Sound.Bad
+public import Pi2.Sound.Rel
+public import Pi2.Sound.Table
+public import Pi2.Sound.Slots
+public import Pi2.Sound.Good
+public import Pi2.Sound.S32
+public import Pi2.Sound.Holds
+public import Pi2.Sound.Cells
+
+/-!
+# π2's soundness in the recursion
+
+* `Trace`: the recursion's experiment traced, and the event π2's soundness bounds (`Pi2Fails`, `Pi2Sound`).
+* The games: `Chan`, `Chals` (the verifier as a Keccak-256 chain, then arithmetic), `View`, `Frame`, `Core`
+  (`PcsBreak`, `ChainHit`, `good_of`), `Claims`, `PcsSplit`, `Openings` (leanPCS's extraction of the openings),
+  `Bound`, `End` (`pi2Sound_of` from `Algebra` and `Needs`). The interface: `Algebra`.
+* The algebra: `Bad`, `Rel` (the rounds of `α` then `γ`), `Table`, `Slots` (the committed words as the verifier's
+  polynomials), `Good`, `S32` (each fold's chain to the relation), `Cells` (where W holds π1's stream), `Holds`
+  (`algebra_holds` from `Checks`).
+-/
