@@ -49,40 +49,21 @@ theorem mem_hashedOf {g : Bytes} {w : List LazyEvent} (h : LazyEvent.hashed (hKe
     g ∈ hashedOf w :=
   List.mem_filterMap.mpr ⟨_, h, by simp only [hMsg_hKey]⟩
 
-/-- **`M1On` on a log with more events**, appended by a step that makes queries of `H` only or
-programs points only, and with no `M1On` before: one of the queries of `H` of the step is one of
-the leaves, and no event of the log opens it. -/
+/-- **`M1On` on a log with more events**, with no `M1On` before: one of the queries of `H` of the
+events is one of the leaves, and no event of the log opens it. -/
 theorem m1On_append {leaves : List Bytes} {log w : List LazyEvent}
-    (hM : M1On leaves (log ++ w)) (hnot : ¬M1On leaves log) (hw : AllHashed w ∨ AllOpened w) :
-    ∃ g, g ∈ hashedOf w ∧ g ∈ leaves ∧ LazyEvent.opened g ∉ log ++ w := by
+    (hM : M1On leaves (log ++ w)) (hnot : ¬M1On leaves log) :
+    ∃ g, g ∈ hashedOf w ∧ g ∈ leaves ∧ LazyEvent.opened g ∉ log := by
   obtain ⟨g, before, after, hlog, hopen, hg⟩ := hM
   rcases List.append_eq_append_iff.mp hlog with ⟨a', rfl, hw'⟩ | ⟨c', hlog', hc'⟩
   · have hmem : LazyEvent.hashed (hKey g) ∈ w := by rw [hw']; simp
-    have hall : AllHashed w := by
-      rcases hw with h | h
-      · exact h
-      · obtain ⟨d, hd⟩ := h _ hmem
-        exact nomatch hd
-    refine ⟨g, mem_hashedOf hmem, hg, fun hmem' ↦ ?_⟩
-    rcases List.mem_append.mp hmem' with h | h
-    · exact hopen (List.mem_append_left _ h)
-    · obtain ⟨d, hd⟩ := hall _ h
-      exact nomatch hd
+    exact ⟨g, mem_hashedOf hmem, hg, fun h ↦ hopen (List.mem_append_left _ h)⟩
   · rcases c' with _ | ⟨e, c''⟩
     · rw [List.append_nil] at hlog'
       subst hlog'
       have hw' : w = LazyEvent.hashed (hKey g) :: after := by simpa using hc'.symm
       have hmem : LazyEvent.hashed (hKey g) ∈ w := by rw [hw']; simp
-      have hall : AllHashed w := by
-        rcases hw with h | h
-        · exact h
-        · obtain ⟨d, hd⟩ := h _ hmem
-          exact nomatch hd
-      refine ⟨g, mem_hashedOf hmem, hg, fun hmem' ↦ ?_⟩
-      rcases List.mem_append.mp hmem' with h | h
-      · exact hopen h
-      · obtain ⟨d, hd⟩ := hall _ h
-        exact nomatch hd
+      exact ⟨g, mem_hashedOf hmem, hg, hopen⟩
     · obtain ⟨rfl, -⟩ := List.cons.inj hc'
       exact absurd ⟨g, before, c'', hlog', hopen, hg⟩ hnot
 
@@ -118,7 +99,7 @@ def M1Inv {n : Nat} (N : Nat) (leaves : List Bytes) (τ : GHistory n)
   EnvInv τ s ∧ ((hashedOf (logOf s)).length ≤ N → ¬M1On leaves (logOf s))
 
 /-- **A step keeps `M1Inv`, unless the history is bad or a guess of the step hits.** -/
-theorem m1Inv_step (choice : ZeroKnowledgeChoice) (N : Nat) (leaves : List Bytes)
+theorem m1Inv_step (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
     (τ : GHistory choice.n) (q : GMove choice.n) (s : GameState choice.n × (RomSim × QState))
     (h : M1Inv N leaves τ s) :
     ∀ z ∈ support ((gameEnv quietBase choice q).run s),
@@ -134,30 +115,33 @@ theorem m1Inv_step (choice : ZeroKnowledgeChoice) (N : Nat) (leaves : List Bytes
   refine .inr ⟨hinv, fun hcount hM ↦ ?_⟩
   rw [hw, hashedOf_append, List.length_append] at hcount
   rw [hw] at hM
-  obtain ⟨g, hgw, hg, hopen⟩ := m1On_append hM (h.2 (by omega)) hkind
-  refine hhit ⟨g, ?_, hbad, hg, fun hsent ↦ hopen ?_⟩
+  obtain ⟨g, hgw, hg, hopen⟩ := m1On_append hM (h.2 (by omega))
+  refine hhit ⟨g, ?_, hbad, hg, fun hsent ↦ ?_⟩
   · rw [stepGuesses, hw, List.drop_left, List.take_of_length_le (by omega)]
     exact hgw
-  · rw [← hw]
-    exact hinv.1 g ((sentRow_concat_iff τ q z.1 g).mpr hsent)
+  · rcases hsent with hsent | ⟨τ₀, ps, opened, row, -, hq, -, -⟩
+    · exact hopen (h.1.1 g hsent)
+    · obtain ⟨e, he, hge⟩ := List.mem_filterMap.mp hgw
+      obtain ⟨d, rfl⟩ := hkind opened hq e he
+      exact nomatch hge
 
 /-- **`M1On` after the end of the game is a guess of the end that hits, or a bad history**, from
 a state with `M1Inv`. -/
-theorem m1Inv_end (choice : ZeroKnowledgeChoice) (N : Nat) (leaves : List Bytes)
+theorem m1Inv_end (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
     (τ : GHistory choice.n) (s : GameState choice.n × (RomSim × QState))
     (h : M1Inv N leaves τ s) (out : Bool × (RomSim × QState))
     (hout : out ∈ support (gamePost quietBase choice ((), s))) (hM : M1On leaves out.2.2.2)
     (hN : (hashedOf out.2.2.2).length ≤ N) :
     LeafBad choice.logInvRate choice.data τ ∨
       ∃ g ∈ endGuesses N s out, leafHitEnd choice.logInvRate choice.data leaves τ g := by
-  obtain ⟨w, hw, hall⟩ := gamePost_log choice ((), s) out hout
+  obtain ⟨w, hw⟩ := gamePost_log choice ((), s) out hout
   have hw' : out.2.2.2 = logOf s ++ w := hw
   by_cases hbad : LeafBad choice.logInvRate choice.data τ
   · exact .inl hbad
   rw [hw', hashedOf_append, List.length_append] at hN
   rw [hw'] at hM
-  obtain ⟨g, hgw, hg, hopen⟩ := m1On_append hM (h.2 (by omega)) (.inl hall)
-  refine .inr ⟨g, ?_, hbad, hg, fun hsent ↦ hopen (List.mem_append_left _ (h.1.1 g hsent))⟩
+  obtain ⟨g, hgw, hg, hopen⟩ := m1On_append hM (h.2 (by omega))
+  refine .inr ⟨g, ?_, hbad, hg, fun hsent ↦ hopen (h.1.1 g hsent)⟩
   rw [endGuesses, hw', List.drop_left, List.take_of_length_le (by omega)]
   exact hgw
 
@@ -191,7 +175,7 @@ theorem everBad_of_any {Q σ : Type} {A : Q → Type} {bad : Rpm.Free.Transcript
 `quietBase` and of the end of the game, if the last log has `M1On` for some leaves and at most `N`
 queries of `H`: a query of `H` of the first log is one of the leaves, or a guess of a step hits,
 or a guess of the end hits, or the history turns bad. -/
-theorem m1On_hits (choice : ZeroKnowledgeChoice) (N : Nat) (leaves : List Bytes)
+theorem m1On_hits (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
     (s₀ : GameState choice.n × (RomSim × QState))
     (c : Rpm.Free (GMove choice.n) GMove.Answer Unit)
     (y : Trace (GMove choice.n) GMove.Answer (GameState choice.n × (RomSim × QState)) × Unit)

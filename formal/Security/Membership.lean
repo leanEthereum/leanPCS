@@ -14,11 +14,12 @@ Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a cal
   calls the setup and the adversary made, and finds a witness whenever the frame is accepted; bound `ksBound Q`, about
   `Q · 2^-126`, 126 bits as `Q/ε`.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
-* **Zero knowledge** in the programmable random-permutation model (`ProgState`, `handle`): one proof
-  (`ZeroKnowledge`), with a phase of calls before the statement is chosen (`ZeroKnowledgePre`), for several proofs
-  under one permutation (`ZeroKnowledgeMulti`); bound about `2^-86 + Q · 2^-119`.
-* **Simulation-extractability** (`SimExtractable`): knowledge soundness while the adversary asks for simulated proofs
-  of statements of its choice, the challenge frame verified without programmed edges.
+* **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `LeanPcs.Simulator`): in the ideal world a
+  stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
+  (`ZeroKnowledge`), with a phase of calls before the statement is chosen (`ZeroKnowledgePre`), several proofs on one
+  state of the simulator (`ZeroKnowledgeMulti`); bound about `2^-86 + Q · 2^-119`.
+* **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
+  gives simulated proofs of statements of the adversary's choice, for a frame of a statement it asked no proof for.
 
 The honest prover's coins are uniform words (`uniformDraw`): the deployed prover draws them from ChaCha12 under a
 Keccak-256 key (`Spec.Chacha`), so the deployed prover's zero knowledge rests on ChaCha12's pseudorandomness too.
@@ -161,82 +162,30 @@ def Completeness : Prop :=
     Rpm.Pr (Rpm.run (completenessExperiment adversary)) (fun outcome ↦ outcome.1.Valid ∧ outcome.2 = false) ≤
       completenessBound Q
 
-/-! ## The programmable random-permutation model -/
+/-! ## The simulator -/
 
-/-- **The state of the programmable permutation**: the permutation's own edges (newest first), the programmed edges
-behind them, every call answered by the own edges or freshly (not by a programmed edge) with its answer, oldest first,
-and the number of calls a programmed edge answered. -/
-structure ProgState where
-  own : Rpm.Edges := []
-  programmed : Rpm.Edges := []
-  log : Rpm.Log := []
-  programmedHits : Nat := 0
+/-- **A simulator**, as leanPCS's (`LeanPcs.Simulator`): its state, from `start`; how it answers a call of `π` or
+`π⁻¹`; and a proof of a statement, or none. Each step flips coins and updates the state. It is given the statement
+alone, never a witness. In the ideal worlds it answers every call of `π`, `π⁻¹` of the distinguisher, so it may
+program the permutation as it likes, as long as the distinguisher cannot tell. -/
+structure Simulator where
+  State : Type
+  start : State
+  answer : State → Rpm.PermutationQuery → Rpm.Coins (KeccakState × State)
+  prove : State → Statement → Rpm.Coins (Option Proof × State)
 
-/-- **A call of the programmable permutation**: answered by an own edge; else by a programmed edge (counted in
-`programmedHits`, not recorded); else by a uniform state outside the ranges (for `π⁻¹`, the domains) of both, recorded
-as an own edge. With no programmed edge it is the lazily sampled permutation (`Rpm.lazyPermutation`). -/
-noncomputable def progPermutation : Rpm.PermutationQuery → StateT ProgState Rpm.Coins KeccakState
-  | .forward x => fun s ↦
-    match s.own.lookup x with
-    | some y => pure (y, { s with log := s.log ++ [⟨.permutation (.forward x), y⟩] })
-    | none =>
-      match s.programmed.lookup x with
-      | some y => pure (y, { s with programmedHits := s.programmedHits + 1 })
-      | none =>
-        (fun y ↦ (y, { s with own := (x, y) :: s.own, log := s.log ++ [⟨.permutation (.forward x), y⟩] })) <$>
-          Rpm.freshState ((s.own ++ s.programmed).map Prod.snd)
-  | .inverse y => fun s ↦
-    match (s.own.map Prod.swap).lookup y with
-    | some x => pure (x, { s with log := s.log ++ [⟨.permutation (.inverse y), x⟩] })
-    | none =>
-      match (s.programmed.map Prod.swap).lookup y with
-      | some x => pure (x, { s with programmedHits := s.programmedHits + 1 })
-      | none =>
-        (fun x ↦ (x, { s with own := (x, y) :: s.own, log := s.log ++ [⟨.permutation (.inverse y), x⟩] })) <$>
-          Rpm.freshState ((s.own ++ s.programmed).map Prod.fst)
-
-/-- The model's queries in the programmable model: a coin flipped, a call of the programmable permutation. -/
-noncomputable def handle : (q : Rpm.Query) → StateT ProgState Rpm.Coins q.Answer
+/-- The ideal worlds' queries: a coin flipped, a call of `π` or `π⁻¹` answered by the simulator. -/
+def Simulator.handle (simulator : Simulator) : (q : Rpm.Query) → StateT simulator.State Rpm.Coins q.Answer
   | .coin n => StateT.lift (Rpm.coin n)
-  | .permutation q => progPermutation q
+  | .permutation q => fun state ↦ simulator.answer state q
 
-/-- **A simulator's query**: a query of the model (answered in the programmable model), or edges to program behind
-the permutation's own. -/
-inductive SimQuery where
-  | model (q : Rpm.Query)
-  | program (edges : Rpm.Edges)
+/-- A simulated proof of `statement`, on the simulator's state. -/
+def Simulator.simulate (simulator : Simulator) (statement : Statement) :
+    StateT simulator.State Rpm.Coins (Option Proof) :=
+  fun state ↦ simulator.prove state statement
 
-/-- The answer to a simulator's query. -/
-@[reducible] def SimQuery.Answer : SimQuery → Type
-  | .model q => q.Answer
-  | .program _ => Unit
-
-/-- A simulator's query's cost: a call of the permutation one, an edge programmed one, a coin nothing. -/
-def SimQuery.cost : SimQuery → Nat
-  | .model q => Rpm.permutationCallCost q
-  | .program edges => edges.length
-
-/-- A simulator's query answered in the programmable model. -/
-noncomputable def simHandle : (q : SimQuery) → StateT ProgState Rpm.Coins q.Answer
-  | .model q => handle q
-  | .program edges => fun s ↦ pure ((), { s with programmed := edges ++ s.programmed })
-
-/-- **A simulator**: from a statement alone, a proof (or none), with coins, calls of the programmable permutation and
-edges programmed. It never sees a witness. -/
-abbrev Simulator : Type := Statement → Rpm.Free SimQuery SimQuery.Answer (Option Proof)
-
-/-- A simulator's budget a proof: `2^33` calls of the permutation and edges programmed. -/
-def simulatorBudget : Nat := 2 ^ 33
-
-/-- **The simulator keeps to its budget**: on every statement and every path, its calls and programmed edges number
-at most `simulatorBudget`. -/
-def Simulator.WithinBudget (simulator : Simulator) : Prop :=
-  ∀ statement, (simulator statement).QueryCostAtMost SimQuery.cost simulatorBudget
-
-/-- A simulated proof in the programmable model. -/
-noncomputable def simulate (simulator : Simulator) (statement : Statement) :
-    StateT ProgState Rpm.Coins (Option Proof) :=
-  (simulator statement).interp simHandle
+/-- **The prover's calls a proof**, `2^33`: the bounds charge each proof, honest or simulated, as that many calls. -/
+def proofCalls : Nat := 2 ^ 33
 
 /-! ## Zero knowledge, one proof -/
 
@@ -247,25 +196,23 @@ abbrev Distinguisher : Type := Option Proof → Rpm.Comp Bool
 def realWorld (statement : Statement) (witness : Witness) (distinguisher : Distinguisher) : Rpm.Comp Bool := do
   distinguisher (← honestProof statement witness)
 
-/-- **The ideal world**: the simulator's proof, then the distinguisher, every call answered by the programmable
-permutation, from no edge. -/
-noncomputable def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : Distinguisher) :
-    Rpm.Coins Bool :=
-  (do (distinguisher (← simulate simulator statement)).interp handle).run' {}
+/-- **The ideal world**: the simulator's proof of the statement, then the distinguisher, its calls of `π`, `π⁻¹`
+answered by the simulator, one state throughout. -/
+def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : Distinguisher) : Rpm.Coins Bool :=
+  (do (distinguisher (← simulator.simulate statement)).interp simulator.handle).run' simulator.start
 
 /-- **The zero-knowledge bound** at `Q` calls of the distinguisher: `2^-119` a call (the field's, through `λ`'s and
 the masks' bad events, `docs/night/mmask.md` §3) charged on its calls and the prover's `2^33`, the Merkle hybrid's
 quadratic term, and `2^-123`: `(Q + 2^33) / 2^119 + (Q + 2^33)² / 2^195 + 2^-123`; about `2^-86` at `Q = 0`. -/
 def zkBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 33) / 2 ^ 119 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 195 + 1 / 2 ^ 123
+  ((Q : Rat) + proofCalls) / 2 ^ 119 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 123
 
-/-- **Zero knowledge, one proof**, for the simulator `simulator`: it keeps to its budget, and for every statement and
-witness in the relation and every distinguisher of at most `Q` calls of `π`, `π⁻¹`, the probabilities of `true` in
-the real and the ideal world differ by at most `zkBound Q`. The statement and the witness are fixed before the
-permutation; the distinguisher's calls follow the proof. -/
+/-- **Zero knowledge, one proof**, for the simulator `simulator`: for every statement and witness in the relation and
+every distinguisher of at most `Q` calls of `π`, `π⁻¹` on every path, the probabilities of `true` in the real
+world, against the lazily sampled permutation, and in the ideal world differ by at most `zkBound Q`. The statement
+and the witness are fixed before the permutation; the distinguisher's calls follow the proof. -/
 def ZeroKnowledge (simulator : Simulator) : Prop :=
-  simulator.WithinBudget ∧
-    ∀ (statement : Statement) (witness : Witness), Relation statement witness →
+  ∀ (statement : Statement) (witness : Witness), Relation statement witness →
     ∀ (distinguisher : Distinguisher) (Q : Nat),
       (∀ proof, (distinguisher proof).QueryCostAtMost Rpm.permutationCallCost Q) →
       Rpm.Pr (Rpm.run (realWorld statement witness distinguisher)) (· = true) -
@@ -299,29 +246,29 @@ noncomputable def realWorldPre (distinguisher : PreDistinguisher) : Rpm.Comp Boo
   else pure false
 
 open Classical in
-/-- **The ideal world with a first phase**: the distinguisher's choice, its calls answered by the programmable
-permutation; if its pair is in the relation, the simulator's proof of the statement and its bit; `false` otherwise. -/
+/-- **The ideal world with a first phase**: the distinguisher's choice, its calls answered by the simulator; if its
+pair is in the relation, the simulator's proof of the statement and its bit; `false` otherwise. One state
+throughout. -/
 noncomputable def idealWorldPre (simulator : Simulator) (distinguisher : PreDistinguisher) : Rpm.Coins Bool :=
   (do
-    let choice ← distinguisher.interp handle
+    let choice ← distinguisher.interp simulator.handle
     if Relation choice.statement choice.witness then
-      (choice.distinguish (← simulate simulator choice.statement)).interp handle
-    else pure false).run' {}
+      (choice.distinguish (← simulator.simulate choice.statement)).interp simulator.handle
+    else pure false).run' simulator.start
 
 /-- **The bound with a first phase** at `N` calls in all: `zkBound`'s with `2^-109` for its constant. -/
 def zkPreBound (N : Nat) : Rat :=
-  ((N : Rat) + 2 ^ 33) / 2 ^ 119 + ((N : Rat) + 2 ^ 33) ^ 2 / 2 ^ 195 + 1 / 2 ^ 109
+  ((N : Rat) + proofCalls) / 2 ^ 119 + ((N : Rat) + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 109
 
-/-- **Zero knowledge with a pre-proof phase**: the simulator keeps to its budget, and a distinguisher that first
-calls `π`, `π⁻¹`, then chooses the statement and the witness from their answers, receives the proof and calls again,
-`N` calls in all, sees the real and the ideal world differ by at most `zkPreBound N`. -/
+/-- **Zero knowledge with a pre-proof phase**, for the simulator `simulator`: a distinguisher that first calls `π`,
+`π⁻¹`, then chooses the statement and the witness from their answers, receives the proof and calls again, `N` calls
+in all, sees the real and the ideal world differ by at most `zkPreBound N`. -/
 def ZeroKnowledgePre (simulator : Simulator) : Prop :=
-  simulator.WithinBudget ∧
-    ∀ (distinguisher : PreDistinguisher) (N : Nat), distinguisher.CallsAtMost N →
-      Rpm.Pr (Rpm.run (realWorldPre distinguisher)) (· = true) -
-          Rpm.Pr (idealWorldPre simulator distinguisher) (· = true) ≤ zkPreBound N ∧
-        Rpm.Pr (idealWorldPre simulator distinguisher) (· = true) -
-          Rpm.Pr (Rpm.run (realWorldPre distinguisher)) (· = true) ≤ zkPreBound N
+  ∀ (distinguisher : PreDistinguisher) (N : Nat), distinguisher.CallsAtMost N →
+    Rpm.Pr (Rpm.run (realWorldPre distinguisher)) (· = true) -
+        Rpm.Pr (idealWorldPre simulator distinguisher) (· = true) ≤ zkPreBound N ∧
+      Rpm.Pr (idealWorldPre simulator distinguisher) (· = true) -
+        Rpm.Pr (Rpm.run (realWorldPre distinguisher)) (· = true) ≤ zkPreBound N
 
 /-! ## Zero knowledge for several proofs -/
 
@@ -358,30 +305,29 @@ noncomputable def realAnswer : (q : MultiQuery) → Rpm.Comp q.Answer
     if Relation statement witness then honestProof statement witness else pure none
 
 open Classical in
-/-- The ideal world's answers: every call by the programmable permutation, a proof request in the relation by the
-simulator on the statement, all from one state. -/
-noncomputable def idealAnswer (simulator : Simulator) : (q : MultiQuery) → StateT ProgState Rpm.Coins q.Answer
-  | .model q => handle q
+/-- The ideal world's answers: every call by the simulator, a proof request in the relation by the simulator's proof
+of the statement, `none` outside it, all on one state. -/
+noncomputable def idealAnswer (simulator : Simulator) : (q : MultiQuery) → StateT simulator.State Rpm.Coins q.Answer
+  | .model q => simulator.handle q
   | .prove statement witness =>
-    if Relation statement witness then simulate simulator statement else pure none
+    if Relation statement witness then simulator.simulate statement else pure none
 
 /-- **The bound for `k` proofs** at `Q` calls of the distinguisher: `k` times the pre-proof bound at
 `N = 2 Q + k · 2^33` calls, with `2^-108` for its constant. -/
 def zkMultiBound (k Q : Nat) : Rat :=
-  let N : Rat := 2 * (Q : Rat) + (k : Rat) * 2 ^ 33
-  (k : Rat) * ((N + 2 ^ 33) / 2 ^ 119 + (N + 2 ^ 33) ^ 2 / 2 ^ 195 + 1 / 2 ^ 108)
+  let N : Rat := 2 * (Q : Rat) + (k : Rat) * proofCalls
+  (k : Rat) * ((N + proofCalls) / 2 ^ 119 + (N + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 108)
 
-/-- **Zero knowledge for several proofs under one permutation**: the simulator keeps to its budget, and a
-distinguisher that interleaves at most `Q` calls of `π`, `π⁻¹` with at most `k` requests for proofs of statements and
-witnesses of its choice sees the real world (the honest prover, fresh coins each time) and the ideal world (the
-simulator on the statements, one programmable permutation throughout) differ by at most `zkMultiBound k Q`. -/
+/-- **Zero knowledge for several proofs**, for the simulator `simulator`: a distinguisher that interleaves at most `Q`
+calls of `π`, `π⁻¹` with at most `k` requests for proofs of statements and witnesses of its choice sees the real
+world (the honest prover, fresh coins each time, over the random permutation) and the ideal world (the simulator
+answering every call and proving the statements, one state throughout) differ by at most `zkMultiBound k Q`. -/
 def ZeroKnowledgeMulti (simulator : Simulator) : Prop :=
-  simulator.WithinBudget ∧
-    ∀ (distinguisher : MultiDistinguisher) (k Q : Nat),
-      distinguisher.QueryCostAtMost MultiQuery.callCost Q → distinguisher.QueryCostAtMost MultiQuery.proofCost k →
-      let real := Rpm.Pr (Rpm.run (distinguisher.interp realAnswer)) (· = true)
-      let ideal := Rpm.Pr ((distinguisher.interp (idealAnswer simulator)).run' {}) (· = true)
-      real - ideal ≤ zkMultiBound k Q ∧ ideal - real ≤ zkMultiBound k Q
+  ∀ (distinguisher : MultiDistinguisher) (k Q : Nat),
+    distinguisher.QueryCostAtMost MultiQuery.callCost Q → distinguisher.QueryCostAtMost MultiQuery.proofCost k →
+    let real := Rpm.Pr (Rpm.run (distinguisher.interp realAnswer)) (· = true)
+    let ideal := Rpm.Pr ((distinguisher.interp (idealAnswer simulator)).run' simulator.start) (· = true)
+    real - ideal ≤ zkMultiBound k Q ∧ ideal - real ≤ zkMultiBound k Q
 
 /-! ## Simulation-extractability -/
 
@@ -410,53 +356,66 @@ def SeQuery.proofCost : SeQuery → Nat
 then outputs a frame and its openings. -/
 abbrev SeAdversary : Type := LeanPcs.Commitment → Rpm.Free SeQuery SeQuery.Answer Frame.Attempt
 
-/-- The adversary's queries in the programmable model, the simulator answering its requests. -/
-noncomputable def seAnswer (simulator : Simulator) : (q : SeQuery) → StateT ProgState Rpm.Coins q.Answer
-  | .model q => handle q
-  | .simulate statement => simulate simulator statement
+/-- **The experiment's state**: the simulator's, every query of the model asked outside the simulator with its
+answer (the setup's, the adversary's, the verifier's), oldest first, and the statements of the simulated proofs. -/
+structure SeState (simulator : Simulator) where
+  sim : simulator.State
+  log : Rpm.Log
+  asked : List Statement
 
-/-- What the experiment outputs: the frame, the verdict, whether a programmed edge answered one of the verifier's
-calls, and every call no programmed edge answered (the setup's, the adversary's, the simulator's, the verifier's),
-oldest first. -/
+/-- A query of the model answered as in the ideal world (a coin, or the simulator's answer), and recorded. -/
+def seModel (simulator : Simulator) (q : Rpm.Query) : StateT (SeState simulator) Rpm.Coins q.Answer :=
+  fun s ↦ (fun r ↦ (r.1, { s with sim := r.2, log := s.log ++ [⟨q, r.1⟩] })) <$> simulator.handle q s.sim
+
+/-- The adversary's queries: a query of the model by `seModel`, a request by the simulator's proof, its statement
+recorded. -/
+def seAnswer (simulator : Simulator) : (q : SeQuery) → StateT (SeState simulator) Rpm.Coins q.Answer
+  | .model q => seModel simulator q
+  | .simulate statement => fun s ↦
+    (fun r ↦ (r.1, { s with sim := r.2, asked := s.asked ++ [statement] })) <$> simulator.prove s.sim statement
+
+/-- What the experiment outputs: the frame, the verdict, the statements of the simulated proofs, and the recorded
+queries (`SeState.log`). -/
 structure SeOutcome where
   attempt : Frame.Attempt
   accepted : Bool
-  verifierProgrammed : Bool
+  asked : List Statement
   log : Rpm.Log
 
-/-- **The simulation-extractability experiment**, in the programmable model from no edge: the setup, the adversary
-given the index commitment (its requests answered by the simulator), then its frame checked. -/
-noncomputable def seExperiment (simulator : Simulator) (adversary : SeAdversary) : Rpm.Coins SeOutcome :=
+/-- **The simulation-extractability experiment**, every call answered by the simulator from its first state: the
+setup, the adversary given the index commitment (its requests answered by the simulator's proofs), then its frame
+checked; the setup's, the adversary's and the verifier's queries recorded. -/
+def seExperiment (simulator : Simulator) (adversary : SeAdversary) : Rpm.Coins SeOutcome :=
   (do
-    let (index, _) ← setup.interp handle
+    let (index, _) ← setup.interp (seModel simulator)
     match index with
-    | none => return SeOutcome.mk default false false []
+    | none => return SeOutcome.mk default false [] []
     | some index =>
       let attempt ← (adversary index).interp (seAnswer simulator)
-      let before ← ProgState.programmedHits <$> get
-      let accepted ← (accepts index attempt).interp handle
-      let after ← get
-      return SeOutcome.mk attempt accepted (after.programmedHits != before) after.log).run' {}
+      let accepted ← (accepts index attempt).interp (seModel simulator)
+      let s ← get
+      return SeOutcome.mk attempt accepted s.asked s.log).run' (SeState.mk simulator.start [] [])
 
-/-- **The adversary wins**: its frame is accepted, no programmed edge answered a call of the verifier, and the
-extractor finds no witness from the calls no programmed edge answered. -/
+/-- **The adversary wins**: its frame is accepted, names a statement for which it asked no simulated proof, and the
+extractor finds no witness from the recorded queries. -/
 def BreaksSimExtractability (extractor : Extractor) (outcome : SeOutcome) : Prop :=
-  outcome.accepted = true ∧ outcome.verifierProgrammed = false ∧
+  outcome.accepted = true ∧
+    (∀ claim, Spec.Frame.resolvedClaim outcome.attempt.data = some claim → statementOf claim ∉ outcome.asked) ∧
     ¬ Extracts extractor outcome.attempt.data outcome.log
 
-/-- **The simulation-extractability bound** at `Q` calls and `k` simulated proofs: knowledge soundness's at the
-calls the experiment makes outside the verifier, `ksBound (Q + k · simulatorBudget)`. -/
-def seBound (k Q : Nat) : Rat := ksBound (Q + k * simulatorBudget)
+/-- **The simulation-extractability bound** at `Q` calls and `k` simulated proofs: knowledge soundness's with each
+simulated proof charged as the prover's calls, `ksBound (Q + k · 2^33)`. -/
+def seBound (k Q : Nat) : Rat := ksBound (Q + k * proofCalls)
 
-/-- **Simulation-extractability**, the challenge frame verified without programmed edges: the simulator keeps to its
-budget, and an adversary of at most `Q` calls of `π`, `π⁻¹` and `k` requests for simulated proofs of statements of its
-choice wins (`BreaksSimExtractability`) with probability at most `seBound k Q`. No freshness is asked of its frame. -/
+/-- **Simulation-extractability**, for the extractor `extractor` and the simulator `simulator`: an adversary of at
+most `Q` calls of `π`, `π⁻¹` and `k` requests for simulated proofs of statements of its choice, every call answered
+by the simulator, wins (`BreaksSimExtractability`: an accepted frame of a statement it asked no proof for, from which
+the extractor finds no witness) with probability at most `seBound k Q`. -/
 def SimExtractable (extractor : Extractor) (simulator : Simulator) : Prop :=
-  simulator.WithinBudget ∧
-    ∀ (adversary : SeAdversary) (k Q : Nat),
-      (∀ index, (adversary index).QueryCostAtMost SeQuery.callCost Q) →
-      (∀ index, (adversary index).QueryCostAtMost SeQuery.proofCost k) →
-      Rpm.Pr (seExperiment simulator adversary) (BreaksSimExtractability extractor) ≤ seBound k Q
+  ∀ (adversary : SeAdversary) (k Q : Nat),
+    (∀ index, (adversary index).QueryCostAtMost SeQuery.callCost Q) →
+    (∀ index, (adversary index).QueryCostAtMost SeQuery.proofCost k) →
+    Rpm.Pr (seExperiment simulator adversary) (BreaksSimExtractability extractor) ≤ seBound k Q
 
 end Security.Membership
 

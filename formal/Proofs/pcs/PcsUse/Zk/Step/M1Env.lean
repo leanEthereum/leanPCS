@@ -188,6 +188,17 @@ theorem hashOnly_lift (c : Rpm.Comp α) : HashOnly (lazyOps.lift c) := by
     refine HashOnly.bind ?_ ih
     rcases q with n | x | y <;> exact hashOnly_inl _
 
+/-- **An environment's computation appends to the log**: queries of `H`, and the points it
+reprograms. -/
+theorem logs_env (x : OracleComp ESpec α) : Logs (lazyOps.env x) fun _ _ ↦ True := by
+  refine embedE_induction (P := fun y ↦ Logs y fun _ _ ↦ True)
+    (fun a ↦ (logs_pure a).mono fun _ _ _ ↦ trivial)
+    (fun hx hf ↦ Logs.bind hx hf fun _ _ _ _ _ _ ↦ trivial) (fun t ↦ ?_) x
+  rcases t with t | ⟨data, digest⟩
+  · exact (hashOnly_inl t).mono fun _ _ _ ↦ trivial
+  · exact Logs.bind (hashOnly_inl _) (fun _ ↦ logs_program data digest)
+      fun _ _ _ _ _ _ ↦ trivial
+
 /-! ## The computations that append queries of `H` only, a monad -/
 
 /-- **The computations of the game that append queries of `H` only.** -/
@@ -378,7 +389,7 @@ theorem hashOnly_openStep (n logInvRate : Nat) (commitment : Commitment) (p : Ve
     hashOnly_pure _
 
 /-- **A move of the script in the game appends what it appends in the run of the opening.** -/
-theorem logs_gameMove_iop (choice : ZeroKnowledgeChoice) (mv : Move Word)
+theorem logs_gameMove_iop (choice : EnvChoice) (mv : Move Word)
     (g : GameState choice.n) {R : mv.Answer × LazyDriver (List E) → List LazyEvent → Prop}
     (h : Logs ((driveLazy lazyOps grindTries (fun _ ↦ (0, [])) mv).run g.driver) R) :
     Logs ((gameMove choice (.iop mv)).run g) fun y w ↦
@@ -387,24 +398,26 @@ theorem logs_gameMove_iop (choice : ZeroKnowledgeChoice) (mv : Move Word)
     (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) mv).run g.driver) _
   exact h.map _
 
-/-- A move of the game other than a `query` and a `rows` move of the script appends queries of
-`H` only. -/
-theorem hashOnly_gameMove (choice : ZeroKnowledgeChoice) (q : GMove choice.n)
+/-- A move of the game other than a `query` and a `rows` move of the script appends to the log:
+queries of `H`, and for `announce` what the environment's choice of the point appends. -/
+theorem logs_gameMove (choice : EnvChoice) (q : GMove choice.n)
     (hq : q ≠ .iop .query) (hrows : ∀ opened, q ≠ .iop (.rows opened))
-    (g : GameState choice.n) : HashOnly ((gameMove choice q).run g) := by
+    (g : GameState choice.n) : Logs ((gameMove choice q).run g) fun _ _ ↦ True := by
   cases q with
   | plant =>
     rw [gameMove_plant_run]
-    exact (hashOnly_plantStep _ _).bind fun _ ↦ hashOnly_pure _
+    exact ((hashOnly_plantStep _ _).bind fun _ ↦ hashOnly_pure _).mono fun _ _ _ ↦ trivial
   | announce o =>
     rw [gameMove_announce_run]
-    refine (hashOnly_lift _).bind fun pd ↦ ?_
+    refine Logs.bind (logs_env _) (S := fun _ _ _ ↦ True) (fun pd ↦ ?_)
+      fun _ _ _ _ _ _ ↦ trivial
     split
-    · exact (hashOnly_openStep _ _ _ _ _).bind fun _ ↦ hashOnly_pure _
-    · exact hashOnly_pure _
+    · exact ((hashOnly_openStep _ _ _ _ _).bind fun _ ↦ hashOnly_pure _).mono
+        fun _ _ _ ↦ trivial
+    · exact (hashOnly_pure _).mono fun _ _ _ ↦ trivial
   | iop mv =>
     exact (logs_gameMove_iop choice mv g (hashOnly_driveLazy _ _ mv (fun h ↦ hq (congrArg _ h))
-      (fun opened h ↦ hrows opened (congrArg _ h)) g.driver)).mono fun _ _ ⟨_, _, h⟩ ↦ h
+      (fun opened h ↦ hrows opened (congrArg _ h)) g.driver)).mono fun _ _ _ ↦ trivial
 
 theorem hashOnly_lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
     (value : E) (driver : LazyDriver (List E)) :
@@ -415,20 +428,22 @@ theorem hashOnly_lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vec
   · refine (hashOnly_verifyFoldsH _ _ _ _).bind fun r ↦ ?_
     split <;> exact hashOnly_pure _
 
-/-- The end of the game appends queries of `H` only. -/
-theorem hashOnly_gameEnd (choice : ZeroKnowledgeChoice) (g : GameState choice.n) :
-    HashOnly (gameEnd choice g) := by
+/-- The end of the game appends to the log: the verifier's queries of `H`, and what the
+environment's decision appends. -/
+theorem logs_gameEnd (choice : EnvChoice) (g : GameState choice.n) :
+    Logs (gameEnd choice g) fun _ _ ↦ True := by
   unfold gameEnd
   split
-  · exact hashOnly_pure _
+  · exact (logs_pure _).mono fun _ _ _ ↦ trivial
   · split
-    · exact hashOnly_lift _
-    · exact (hashOnly_lazyEnd _ _ _ _ _ _).bind fun _ ↦ hashOnly_lift _
+    · exact logs_env _
+    · exact Logs.bind (hashOnly_lazyEnd _ _ _ _ _ _) (fun _ ↦ logs_env _)
+        fun _ _ _ _ _ _ ↦ trivial
 
 /-! ## The environment -/
 
 /-- **A `query` of the script in the game** returns one answer and state, with no call. -/
-theorem gameMove_query_run (choice : ZeroKnowledgeChoice) (g : GameState choice.n) :
+theorem gameMove_query_run (choice : EnvChoice) (g : GameState choice.n) :
     ∃ v : Move.Answer (Move.query : Move Word) × LazyDriver (List E),
       (gameMove choice (.iop .query)).run g = pure (v.1, { g with driver := v.2 }) ∧
         ∀ ps : List Nat, v.1 = ((0, ps) : Move.Answer (Move.query : Move Word)) →
@@ -441,7 +456,7 @@ theorem gameMove_query_run (choice : ZeroKnowledgeChoice) (g : GameState choice.
   rfl
 
 /-- The support of a move of the environment over `quietBase`. -/
-theorem mem_support_gameEnv {choice : ZeroKnowledgeChoice} {q : GMove choice.n}
+theorem mem_support_gameEnv {choice : EnvChoice} {q : GMove choice.n}
     {s : GameState choice.n × (RomSim × QState)}
     {z : q.Answer × GameState choice.n × (RomSim × QState)}
     (hz : z ∈ support ((gameEnv quietBase choice q).run s)) :
@@ -450,31 +465,32 @@ theorem mem_support_gameEnv {choice : ZeroKnowledgeChoice} {q : GMove choice.n}
   obtain ⟨r, hr, rfl⟩ := hz
   exact hr
 
-/-- **A move of the environment keeps `EnvInv` and appends to the log** queries of `H` only, or
-programmed points only. -/
-theorem envInv_step (choice : ZeroKnowledgeChoice) (τ : GHistory choice.n) (q : GMove choice.n)
+/-- **A move of the environment keeps `EnvInv` and appends to the log**: a `rows` move programmed
+points only. -/
+theorem envInv_step (choice : EnvChoice) (τ : GHistory choice.n) (q : GMove choice.n)
     (s : GameState choice.n × (RomSim × QState)) (h : EnvInv τ s) :
     ∀ z ∈ support ((gameEnv quietBase choice q).run s),
       EnvInv (τ ++ [⟨q, z.1⟩]) z.2 ∧
-        ∃ w, logOf z.2 = logOf s ++ w ∧ (AllHashed w ∨ AllOpened w) := by
+        ∃ w, logOf z.2 = logOf s ++ w ∧ ∀ opened, q = .iop (.rows opened) → AllOpened w := by
   intro z hz
   have hz' := mem_support_gameEnv hz
   -- what the move appends
-  have hkind : ∃ w, logOf z.2 = logOf s ++ w ∧ (AllHashed w ∨ AllOpened w) := by
+  have hkind : ∃ w, logOf z.2 = logOf s ++ w ∧
+      ∀ opened, q = .iop (.rows opened) → AllOpened w := by
     by_cases hq : q = .iop .query
     · subst hq
       obtain ⟨v, hrun, -⟩ := gameMove_query_run choice s.1
       rw [hrun] at hz'
       obtain ⟨w, hw, -, rfl⟩ := logs_pure _ _ _ hz'
-      exact ⟨[], hw, .inl allHashed_nil⟩
+      exact ⟨[], hw, fun _ _ ↦ allOpened_nil⟩
     by_cases hrows : ∃ opened, q = .iop (.rows opened)
     · obtain ⟨opened, rfl⟩ := hrows
       obtain ⟨w, hw, -, -, hall, -⟩ :=
         logs_gameMove_iop choice _ s.1 (logs_rows grindTries opened s.1.driver) _ _ hz'
-      exact ⟨w, hw, .inr hall⟩
-    · obtain ⟨w, hw, hall⟩ := hashOnly_gameMove choice q hq
+      exact ⟨w, hw, fun _ _ ↦ hall⟩
+    · obtain ⟨w, hw, -⟩ := logs_gameMove choice q hq
         (fun opened h ↦ hrows ⟨opened, h⟩) s.1 _ _ hz'
-      exact ⟨w, hw, .inl hall⟩
+      exact ⟨w, hw, fun opened h ↦ absurd ⟨opened, h⟩ hrows⟩
   refine ⟨⟨fun g hg ↦ ?_, fun τ₀ ps hlast ↦ ?_⟩, hkind⟩
   · obtain ⟨w, hw, -⟩ := hkind
     rw [hw]
@@ -501,12 +517,11 @@ theorem envInv_step (choice : ZeroKnowledgeChoice) (τ : GHistory choice.n) (q :
       rw [h2]
       exact hawait
 
-/-- **The end of the game appends queries of `H` only.** -/
-theorem gamePost_log (choice : ZeroKnowledgeChoice)
+/-- **The end of the game appends to the log.** -/
+theorem gamePost_log (choice : EnvChoice)
     (z : Unit × GameState choice.n × (RomSim × QState)) :
-    ∀ out ∈ support (gamePost quietBase choice z),
-      ∃ w, out.2.2.2 = logOf z.2 ++ w ∧ AllHashed w :=
-  fun out hout ↦ hashOnly_gameEnd choice z.2.1 z.2.2 out hout
+    ∀ out ∈ support (gamePost quietBase choice z), ∃ w, out.2.2.2 = logOf z.2 ++ w :=
+  fun out hout ↦ (logs_gameEnd choice z.2.1 z.2.2 out hout).imp fun _ h ↦ h.1
 
 end LeanPcs.Zk.Masked
 

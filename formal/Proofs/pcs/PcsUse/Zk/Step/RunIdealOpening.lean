@@ -269,7 +269,7 @@ theorem prEvent_bind_mono_support {α β : Type} (mx : ProbComp α) (f : α → 
 
 /-- **The script's move of the environment is the driver's move in the oracles**, the game's own
 state keeping all but the driver's. -/
-theorem gameEnv_iop_run (choice : ZeroKnowledgeChoice) (q : Move Word) (st : GState choice.n) :
+theorem gameEnv_iop_run (choice : EnvChoice) (q : Move Word) (st : GState choice.n) :
     (gameEnv plainBase choice (.iop q)).run st =
       (fun w ↦ (w.1.1.1, ({ st.1 with driver := w.1.1.2 }, (w.1.2, w.2)))) <$>
         runS ((driveLazy lazyOps grindTries (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1
@@ -282,7 +282,7 @@ theorem gameEnv_iop_run (choice : ZeroKnowledgeChoice) (q : Move Word) (st : GSt
 /-- **The run of a script in the environment is the driver's run in the oracles**: an event of
 the history of the driver, which is its history at the start and then the script's moves, and
 of whether a proof of work failed. -/
-theorem opening_run_le {choice : ZeroKnowledgeChoice}
+theorem opening_run_le {choice : EnvChoice}
     (c : Rpm.Free (Move Word) Move.Answer Unit) (st : GState choice.n)
     (Ev : History → Bool → Prop) :
     Pr{let b ← (fun y ↦ Ev (st.1.driver.heard ++ iopPart y.1.transcript)

@@ -10,7 +10,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/EverBa
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 `everBad_le : EverBadLe`: in the run of the honest table's strategy in the environment, after the
-choice of a distinguisher of at most `Q` calls, the history turns bad with probability at most
+choice of an environment of at most `Q` calls, the history turns bad with probability at most
 `wordsError Q`; and `lazy_close_fake`, the tables' step, from it.
 
 A history that turns bad has a mismatch or an opening whose challenges no good challenges complete
@@ -62,15 +62,15 @@ theorem prEvent_mono_of_support {α : Type} (mx : ProbComp α) (p q : α → Pro
     _ = Pr{let x ← mx}[q x] := by rw [h0, add_zero]
 
 /-- An event of the run that implies another on the histories the strategy follows is at most
-as likely, after any draw of the distinguisher's choice. -/
+as likely, after any draw of the environment's choice. -/
 theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    {event₁ event₂ : (choice : ZeroKnowledgeChoice) → GHistory choice.n → GameState choice.n →
+    {event₁ event₂ : (choice : EnvChoice) → GHistory choice.n → GameState choice.n →
       Prop}
-    (h : ∀ (choice : ZeroKnowledgeChoice) (masks : List (Vector K (2 ^ (choice.n + 2))))
+    (h : ∀ (choice : EnvChoice) (masks : List (Vector K (2 ^ (choice.n + 2))))
       (τ : GHistory choice.n) (g : GameState choice.n),
       (gameStrategy (pick choice.n choice.data) choice.logInvRate masks).Follows τ () →
         event₁ choice τ g → event₂ choice τ g)
-    (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache))) :
+    (mx : ProbComp (EnvChoice × (RomSim × RomCache))) :
     Pr{let b ← mx >>= runHas pick event₁}[b] ≤ Pr{let b ← mx >>= runHas pick event₂}[b] := by
   refine prEvent_bind_mono _ _ _ fun c ↦ ?_
   unfold runHas
@@ -92,7 +92,7 @@ theorem goodError_add_le (Q : Nat) :
 
 /-- **The history turns bad rarely** (`EverBadLe`). -/
 theorem everBad_le : EverBadLe := by
-  intro distinguisher Q hD
+  intro env Q hD
   rw [turnsBad_eq_runHas]
   refine (prEvent_runHas_mono realPick (fun choice masks τ g _ h ↦ ?_) _).trans
     ((run_le_ideal hD (fun n logInvRate p z' c ↦ ¬goodStop n logInvRate p z' c)

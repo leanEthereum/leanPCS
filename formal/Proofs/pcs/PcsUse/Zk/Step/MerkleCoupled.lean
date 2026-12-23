@@ -175,6 +175,40 @@ theorem runR_cache_le {X : OracleComp LSpec α} (hX : IsZ X) (σ : RomSim) (c : 
   rw [runR, simulateQ_embedZ_run] at hz
   exact Common.le_of_mem_support_run _ c hz
 
+/-- **The logged run of a computation appends queries of `H` only.** -/
+def HashedL (Y : OracleComp LSpec α) : Prop :=
+  ∀ σ s, ∀ w ∈ support (runL Y σ s), ∃ w', w.2.2 = s.2 ++ w' ∧
+    ∀ ev ∈ w', ∃ i, ev = LazyEvent.hashed i
+
+/-- A computation of `ZSpec` appends queries of `H` only. -/
+theorem hashedL_of_isZ {Y : OracleComp LSpec α} (hY : IsZ Y) : HashedL Y := by
+  obtain ⟨Z, rfl⟩ := hY
+  intro σ s w hw
+  rw [runL, simulateQ_embedZ_run'] at hw
+  refine forall_mem_support_simulateQ_run_of_bad loggedBase.oracle
+    (fun s' ↦ ∃ w', s'.2 = s.2 ++ w' ∧ ∀ ev ∈ w', ∃ i, ev = LazyEvent.hashed i)
+    (fun t s' hs' z hz ↦ ?_) _ ⟨[], (List.append_nil _).symm, fun _ h ↦ absurd h List.not_mem_nil⟩
+    w hw
+  rw [loggedBase_oracle_run, support_map] at hz
+  obtain ⟨r, -, rfl⟩ := hz
+  obtain ⟨w', hw', hall⟩ := hs'
+  refine ⟨w' ++ hashedEvent t, by rw [hw', List.append_assoc], fun ev hev ↦ ?_⟩
+  rcases List.mem_append.mp hev with h | h
+  · exact hall ev h
+  · rcases t with _ | i | _ <;> simp [hashedEvent] at h
+    exact ⟨i, h⟩
+
+/-- Pending leaves stay pending when queries of `H` are logged. -/
+theorem pending_append_allHashed (e : List Bytes) (log w : List LazyEvent)
+    (hw : ∀ ev ∈ w, ∃ i, ev = LazyEvent.hashed i) (d : Bytes) :
+    Pending e (log ++ w) d ↔ Pending e log d := by
+  induction w using List.reverseRecOn with
+  | nil => simp
+  | append_singleton w ev ih =>
+    obtain ⟨i, rfl⟩ := hw ev (by simp)
+    rw [← List.append_assoc, pending_append_hashed]
+    exact ih fun ev' h ↦ hw ev' (List.mem_append_left _ h)
+
 /-! ## Coupled computations -/
 
 /-- **Two computations of the game are coupled**: from every state of the simulator and caches
@@ -286,6 +320,19 @@ theorem ofZ {X : OracleComp LSpec α} (hX : IsZ X) (e : List Bytes) :
   intro σ c s hg
   refine relTriple_post_mono (relTriple_embedZ e Z σ c s hg) fun z w h ↦ h.imp id fun h ↦ ?_
   exact ⟨congrArg Prod.snd h.1, congrArg Prod.fst h.1, h.2⟩
+
+/-- **The frame rule for a fact kept by queries of `H`**: beside a computation of `ZSpec` on the
+left and a computation that appends queries of `H` only on the right, a fact of the real cache
+and of the log that stays as the cache grows and queries of `H` are logged is kept. -/
+theorem frameH (hX : IsZ X) (hY : HashedL Y) {I : RomCache → List LazyEvent → Prop}
+    (hI : ∀ c c' l w, c ≤ c' → (∀ ev ∈ w, ∃ i, ev = LazyEvent.hashed i) → I c l → I c' (l ++ w))
+    (h : Coupled e X Y pre post) :
+    Coupled e X Y (fun c s ↦ pre c s ∧ I c s.2) fun a b c s ↦ post a b c s ∧ I c s.2 := by
+  intro σ c s hp
+  refine relTriple_post_mono (relTriple_support (h σ c s hp.1)) fun z w h ↦ ?_
+  obtain ⟨hR, hz, hw⟩ := h
+  obtain ⟨w', hw', hall⟩ := hY σ s w hw
+  exact hR.imp id fun h ↦ ⟨h.1, h.2, hw' ▸ hI _ _ _ _ (runR_cache_le hX σ c z hz) hall hp.2⟩
 
 /-- **The frame rule**: beside a computation of `ZSpec`, a fact of the real cache and of the log
 that stays as they grow is kept. -/
@@ -401,13 +448,10 @@ theorem BadX.note {L : List Bytes} {log : List LazyEvent} (h : BadX L log) :
   · refine Or.inr fun hnd ↦ h ?_
     simpa [LazyEvent.leaves] using hnd
 
-/-- The opened leaves were planted before, after an event that opens none is logged. -/
+/-- `OpenedOK` is kept when an event that opens nothing is logged. -/
 theorem opened_append_of_ne {log : List LazyEvent} {event : LazyEvent}
-    (hne : ∀ d, LazyEvent.opened d ≠ event)
-    (h : ∀ before after data, log = before ++ LazyEvent.opened data :: after →
-      ∃ event ∈ before, data ∈ event.leaves) :
-    ∀ before after data, log ++ [event] = before ++ LazyEvent.opened data :: after →
-      ∃ event ∈ before, data ∈ event.leaves := by
+    (hne : ∀ d, LazyEvent.opened d ≠ event) (h : OpenedOK log) :
+    OpenedOK (log ++ [event]) := by
   intro before after data heq
   rcases append_singleton_eq_split heq with ⟨-, h2, -⟩ | ⟨after', -, h1⟩
   · exact absurd h2.symm (hne data)
@@ -479,8 +523,23 @@ theorem CacheRel.program {c : RomCache} {s : RomCache × List LazyEvent} (hg : C
   opened before after d heq := by
     rcases append_singleton_eq_split heq with ⟨-, h2, h3⟩ | ⟨after', -, h1⟩
     · obtain rfl : data = d := by simpa using h2
-      exact h3 ▸ hpl
+      exact Or.inl (h3 ▸ hpl)
     · exact hg.opened before after' d h1
+
+/-- **The first occurrence of an element**: a list that holds `a` is some list without `a`, then
+`a`, then the rest. -/
+theorem _root_.List.split_first {α : Type} {a : α} {l : List α} (h : a ∈ l) :
+    ∃ before after, l = before ++ a :: after ∧ a ∉ before := by
+  induction l with
+  | nil => exact absurd h List.not_mem_nil
+  | cons x xs ih =>
+    by_cases hx : x = a
+    · exact ⟨[], xs, by rw [hx]; rfl, List.not_mem_nil⟩
+    · obtain ⟨before, after, rfl, hb⟩ := ih ((List.mem_cons.mp h).resolve_left (Ne.symm hx))
+      refine ⟨x :: before, after, rfl, fun hm ↦ ?_⟩
+      rcases List.mem_cons.mp hm with h' | h'
+      · exact hx h'.symm
+      · exact hb h'
 
 /-! ## Planting a tree -/
 
@@ -502,9 +561,13 @@ theorem CacheRel.plant_pre {L : List Bytes} {c : RomCache} {s : RomCache × List
     exact (List.nodup_append.mp hnd).2.2 d (List.mem_flatMap.mpr ⟨event, hev, hde⟩) d hd rfl
   have hno : ∀ d ∈ L, LazyEvent.opened d ∉ s.2 := by
     intro d hd hmem
-    obtain ⟨before, after, heq⟩ := List.append_of_mem hmem
-    obtain ⟨event, hev, hde⟩ := hg.opened before after d heq
-    exact hnp d hd ⟨event, heq ▸ List.mem_append_left _ hev, hde⟩
+    obtain ⟨before, after, heq, hfirst⟩ := List.split_first hmem
+    rcases hg.opened before after d heq with ⟨event, hev, hde⟩ | hh
+    · exact hnp d hd ⟨event, heq ▸ List.mem_append_left _ hev, hde⟩
+    · obtain ⟨b₁, b₂, hb₁⟩ := List.append_of_mem hh
+      refine hb (Or.inl ⟨d, b₁, b₂ ++ LazyEvent.opened d :: after, ?_,
+        fun h ↦ hfirst (hb₁ ▸ List.mem_append_left _ h), Or.inl hd⟩)
+      rw [heq, hb₁, List.append_assoc, List.cons_append]
   have hnh : ∀ d ∈ L, LazyEvent.hashed (hKey d) ∉ s.2 := by
     intro d hd hmem
     obtain ⟨before, after, heq⟩ := List.append_of_mem hmem
@@ -828,6 +891,157 @@ theorem badKeeps_note_bind (L : List Bytes) (g : Unit → OracleComp LSpec δ) :
   rw [runL_note, support_pure, Set.mem_singleton_iff] at hw
   subst hw
   exact hb.note
+
+/-! ## The environment's queries -/
+
+/-- The Merkle hash in the logged run: a step of the random oracle `H` at the input of the hash
+for the data, read on lanes, and the query logged. -/
+theorem runL_hash (data : Bytes) (σ : RomSim) (s : RomCache × List LazyEvent) :
+    runL (lazyOps.hash data) σ s =
+      (fun r ↦ ((digest320Equiv.symm r.1, σ), (r.2, s.2 ++ [LazyEvent.hashed (hKey data)]))) <$>
+        Common.roStep (hs := HFS) (.inl (hKey data)) s.1 := by
+  rw [show lazyOps.hash data = liftM (LSpec.query (.inl (.inr (.inl data)))) from rfl,
+    runL_query_inl]
+  simp only [toRSpec, Common.advImpl2, simulateQ_map, simulateQ_query, OracleQuery.input_query,
+    OracleQuery.cont_query, id_map, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+    Functor.map_map, StateT.run_map, Common.hQuery, Common.hq]
+  rw [show (liftM (HFS.query (Sum.inl (hKey data))) : OracleComp HFSpec _) =
+    liftM (HFSpec.query (.inr (.inl (hKey data)))) from rfl, simulateQ_query]
+  simp only [OracleQuery.input_query, OracleQuery.cont_query, id_map, loggedBase, StateT.run_mk,
+    Functor.map_map, Common.romImpl_inr_run]
+  rfl
+
+/-- The programming of a point in the real run: written in the cache of `H`. -/
+theorem runR_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache) :
+    runR (lazyOps.program data digest) σ c =
+      pure (((), σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)) := by
+  simp [runR, lazyOps, lazyImpl, plainBase]
+
+/-- The pending leaves after a point is asked of `H`, then opened: the others. -/
+theorem pending_append_reprogram (e : List Bytes) (log : List LazyEvent) (d data : Bytes) :
+    Pending e (log ++ [LazyEvent.hashed (hKey d), LazyEvent.opened d]) data ↔
+      Pending e log data ∧ data ≠ d := by
+  rw [show log ++ [LazyEvent.hashed (hKey d), LazyEvent.opened d] =
+      (log ++ [LazyEvent.hashed (hKey d)]) ++ [LazyEvent.opened d] by simp,
+    pending_append_opened, pending_append_hashed]
+
+/-- **A point that is not a pending leaf, asked of `H` and then programmed alike in the two runs,
+keeps the caches related**: the caches after the query (`c₁`, `s₁`) differ from the first ones at
+the point at most, and the point is set to the same answer on both sides. -/
+theorem CacheRel.reprogram {e : List Bytes} {c c₁ : RomCache} {s : RomCache × List LazyEvent}
+    {s₁ : RomCache} (hg : CacheRel e c s) {d : Bytes} (hd : ¬Pending e s.2 d)
+    (hc₁ : ∀ i, i ≠ .inl (hKey d) → c₁ i = c i) (hs₁ : ∀ i, i ≠ .inl (hKey d) → s₁ i = s.1 i)
+    (u : Common.DigestBytes320) :
+    CacheRel e (c₁.cacheQuery (.inl (hKey d)) u)
+      (s₁.cacheQuery (.inl (hKey d)) u,
+        s.2 ++ [LazyEvent.hashed (hKey d), LazyEvent.opened d]) where
+  other x := by
+    show (c₁.cacheQuery (.inl (hKey d)) u) (.inr x) = (s₁.cacheQuery (.inl (hKey d)) u) (.inr x)
+    rw [QueryCache.cacheQuery_of_ne _ _ (by simp), QueryCache.cacheQuery_of_ne _ _ (by simp),
+      hc₁ _ (by simp), hs₁ _ (by simp)]
+    exact hg.other x
+  same k hk := by
+    show (c₁.cacheQuery (.inl (hKey d)) u) (.inl k) = (s₁.cacheQuery (.inl (hKey d)) u) (.inl k)
+    by_cases hkk : k = hKey d
+    · subst hkk
+      rw [QueryCache.cacheQuery_self, QueryCache.cacheQuery_self]
+    · have hne : (.inl k : HFS.Domain) ≠ .inl (hKey d) := by simpa using hkk
+      rw [QueryCache.cacheQuery_of_ne _ _ hne, QueryCache.cacheQuery_of_ne _ _ hne,
+        hc₁ _ hne, hs₁ _ hne]
+      refine hg.same k fun x hx hkx ↦ ?_
+      have hxd : x ≠ d := fun h ↦ hkk (h ▸ hkx)
+      exact hk x ((pending_append_reprogram e s.2 d x).mpr ⟨hx, hxd⟩) hkx
+  hidden x hx := by
+    rw [pending_append_reprogram] at hx
+    have hne : (.inl (hKey x) : HFS.Domain) ≠ .inl (hKey d) := by
+      simpa using fun h ↦ hx.2 (hKey_injective h)
+    show (s₁.cacheQuery (.inl (hKey d)) u) (.inl (hKey x)) = none
+    rw [QueryCache.cacheQuery_of_ne _ _ hne, hs₁ _ hne]
+    exact hg.hidden x hx.1
+  touched x hx := by
+    by_cases hxd : x = d
+    · subst hxd; exact Or.inr (by simp)
+    · have hne : (.inl (hKey x) : HFS.Domain) ≠ .inl (hKey d) := by
+        simpa using fun h ↦ hxd (hKey_injective h)
+      have hx' : s.1 (.inl (hKey x)) ≠ none := by
+        rwa [show (s₁.cacheQuery (.inl (hKey d)) u,
+            s.2 ++ [LazyEvent.hashed (hKey d), LazyEvent.opened d]).1 (.inl (hKey x)) =
+            s.1 (.inl (hKey x)) by
+          show (s₁.cacheQuery (.inl (hKey d)) u) (.inl (hKey x)) = _
+          rw [QueryCache.cacheQuery_of_ne _ _ hne, hs₁ _ hne]] at hx
+      rcases hg.touched x hx' with h | h
+      · exact Or.inl (List.mem_append_left _ h)
+      · exact Or.inr (List.mem_append_left _ h)
+  opened before after x heq := by
+    rw [show s.2 ++ [LazyEvent.hashed (hKey d), LazyEvent.opened d] =
+        (s.2 ++ [LazyEvent.hashed (hKey d)]) ++ [LazyEvent.opened d] by simp] at heq
+    rcases append_singleton_eq_split heq with ⟨-, h2, h3⟩ | ⟨after', -, h1⟩
+    · obtain rfl : x = d := by simpa using h2.symm
+      exact Or.inr (h3 ▸ by simp)
+    · exact opened_append_hashed hg.opened before after' x h1
+
+/-- **An environment's query runs alike in the two runs**, from related caches: the same answer
+and state of the simulator, the caches related, or the log turns bad. A reprogrammed point is
+asked of `H` first: if it is a pending leaf, the query is `M1`. -/
+theorem Coupled.envQuery (e : List Bytes) (t : ESpec.Domain) :
+    Coupled e (askE t) (askE t) (CacheRel e) fun a b c s ↦ a = b ∧ CacheRel e c s := by
+  rcases t with t | ⟨data, digest⟩
+  · exact Coupled.ofZ ⟨liftM (ZSpec.query t), by simp [embedZ, LeanPcs.Zk.Masked.askE]⟩ e
+  intro σ c s hg
+  have hR : runR (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ c =
+      runR (lazyOps.hash data) σ c >>= fun z ↦ runR (lazyOps.program data digest) z.1.2 z.2 := by
+    exact runR_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ c
+  have hL : runL (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ s =
+      runL (lazyOps.hash data) σ s >>= fun z ↦ runL (lazyOps.program data digest) z.1.2 z.2 := by
+    exact runL_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ s
+  rw [hR, hL, runR_hash, runL_hash, bind_map_left, bind_map_left]
+  simp only [runR_program, runL_program]
+  by_cases hp : Pending e s.2 data
+  · refine relTriple_of_bad fun w hw ↦ ?_
+    rw [mem_support_bind_iff] at hw
+    obtain ⟨r, -, hw⟩ := hw
+    rw [support_pure, Set.mem_singleton_iff] at hw
+    subst hw
+    refine Or.inl ⟨data, s.2, [LazyEvent.opened data], by simp, hp.2,
+      hp.1.mono (List.Subset.refl _) ?_⟩
+    intro x hx
+    simp only [List.append_assoc, List.cons_append, List.nil_append, List.mem_append, List.mem_cons]
+    exact Or.inl hx
+  · have hsame : c (.inl (hKey data)) = s.1 (.inl (hKey data)) :=
+      hg.same _ fun x hx h ↦ hp ((hKey_injective h) ▸ hx)
+    refine relTriple_bind (relTriple_roStep _ c s.1 hsame) fun p q h ↦ ?_
+    refine relTriple_pure_pure (Or.inr ⟨rfl, rfl, ?_⟩)
+    · have hc₁ : ∀ i, i ≠ (.inl (hKey data) : HFS.Domain) → p.2 i = c i := by
+        intro i hi
+        rcases h.2 with ⟨-, h2, -⟩ | ⟨-, h2, -⟩
+        · rw [h2]
+        · rw [h2, QueryCache.cacheQuery_of_ne _ _ hi]
+      have hs₁ : ∀ i, i ≠ (.inl (hKey data) : HFS.Domain) → q.2 i = s.1 i := by
+        intro i hi
+        rcases h.2 with ⟨-, -, h3⟩ | ⟨-, -, h3⟩
+        · rw [h3]
+        · rw [h3, QueryCache.cacheQuery_of_ne _ _ hi]
+      have := hg.reprogram hp hc₁ hs₁ (digest320Equiv digest)
+      simpa only [List.append_assoc, List.cons_append, List.nil_append] using this
+
+/-- **An environment's computation runs alike in the two runs**, from related caches: the same
+value and state of the simulator, the caches related, or the log turns bad. -/
+theorem Coupled.ofE (e : List Bytes) (x : OracleComp ESpec α) :
+    Coupled e (lazyOps.env x) (lazyOps.env x) (CacheRel e)
+      fun a b c s ↦ a = b ∧ CacheRel e c s := by
+  show Coupled e (embedE x) (embedE x) _ _
+  induction x using OracleComp.inductionOn with
+  | pure a => rw [embedE_pure]; exact Coupled.pure_pure fun c s h ↦ ⟨rfl, h⟩
+  | query_bind t k ih =>
+    rw [embedE_bind]
+    have hq : embedE (liftM (ESpec.query t) : OracleComp ESpec (ESpec.Range t)) =
+        LeanPcs.Zk.Masked.askE t := by
+      simp [embedE]
+    rw [hq]
+    refine Coupled.bind' (Coupled.envQuery e t) fun a b ↦ ?_
+    refine Coupled.of_pre (P := a = b) (fun c s h ↦ h.1) ?_
+    rintro rfl
+    exact (ih a).mono (fun c s h ↦ h.2) fun _ _ _ _ h ↦ h
 
 end LeanPcs.Zk.Masked
 

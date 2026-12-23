@@ -44,13 +44,6 @@ theorem runR_query_inl (t : ZSpec.Domain) (σ : RomSim) (c : RomCache) :
         ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ)).run c := by
   simp [runR, lazyImpl, plainBase]
 
-/-- A programmed point in the real run: written in the cache of `H`, at its input of the
-hash. -/
-theorem runR_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache) :
-    runR (lazyOps.program data digest) σ c =
-      pure (((), σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)) := by
-  simp [runR, lazyOps, lazyImpl, plainBase]
-
 /-- A record of planted leaves does nothing in the real run. -/
 theorem runR_note (leaves : List Bytes) (σ : RomSim) (c : RomCache) :
     runR (lazyOps.note leaves) σ c = pure (((), σ), c) := by
@@ -105,6 +98,27 @@ theorem embedZ_zkGame (distinguisher : ZeroKnowledgeDistinguisher) :
     exact (lazyOps_lift c).symm
   rw [hL]
 
+/-- **A distinguisher's real game with an environment** is its real world on the calls of the
+Merkle-lazy game. -/
+theorem realGameE_envOf (distinguisher : ZeroKnowledgeDistinguisher) :
+    realGameE (envOf distinguisher) =
+      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher := by
+  unfold realGameE realWorldStopWith
+  simp only [lazyOps_env, embedE_envOf, bind_map_left]
+  refine bind_congr fun choice ↦ ?_
+  by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
+  · simp only [ZeroKnowledgeChoice.toEnv, hvalid, ↓reduceIte]
+    refine bind_congr fun masks ↦ bind_congr fun made ↦ ?_
+    rcases made with _ | committed
+    · rfl
+    · simp only [embedE_map, embedE_liftE, bind_map_left]
+  · simp only [ZeroKnowledgeChoice.toEnv, hvalid, ↓reduceIte]
+
+/-- **Hybrid `H1` at a distinguisher's environment is `romWorld`.** -/
+theorem romWorld_eq_romWorldE (distinguisher : ZeroKnowledgeDistinguisher) :
+    romWorld distinguisher = romWorldE (envOf distinguisher) := by
+  rw [romWorld_eq, embedZ_zkGame, romWorldE, realGameE_envOf]
+
 /-- The empty caches are related. -/
 theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
   other _ := rfl
@@ -115,21 +129,20 @@ theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
 
 /-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
 theorem merkleLazy_untilBad : MerkleUntilBad := by
-  intro distinguisher
+  intro env
   set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
-  set R := realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher with hR
-  set L := lazyWorldWith lazyOps false realPick distinguisher with hL
-  have hrom : romWorld distinguisher = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by
-    rw [romWorld_eq, embedZ_zkGame]
-    simp [runRom, runR, StateT.run'_eq, hσ₀, hR]
-  have hhyb : lazyWorld false realPick distinguisher = (fun z ↦ z.1.1) <$> runR L σ₀ ∅ := by
+  set R := realGameE env with hR
+  set L := lazyWorldWith lazyOps false realPick env with hL
+  have hrom : romWorldE env = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by
+    simp [romWorldE, runRom, runR, StateT.run'_eq, hσ₀, hR]
+  have hhyb : lazyWorld false realPick env = (fun z ↦ z.1.1) <$> runR L σ₀ ∅ := by
     simp [lazyWorld, lazyGame, runRom, runR, StateT.run'_eq, hσ₀, hL]
-  have hlog : lazyWorldLogged distinguisher =
+  have hlog : lazyWorldLogged env =
       (fun w ↦ (w.1.1, w.2.2)) <$> runL L σ₀ (∅, []) := by
     simp [lazyWorldLogged, lazyGame, runL, StateT.run'_eq, hσ₀, hL]
   have hcoupled : RelTriple (runR R σ₀ ∅) (runL L σ₀ (∅, []))
       fun z w ↦ BadX [] w.2.2 ∨ (z.1.2 = w.1.2 ∧ z.1.1 = w.1.1) :=
-    Coupled.game distinguisher σ₀ ∅ (∅, []) cacheRel_empty
+    Coupled.game env σ₀ ∅ (∅, []) cacheRel_empty
   have herase : Pr{let z ← runR L σ₀ ∅}[z.1.1 = true] =
       Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true] := by
     have h := relTriple_runR_runL L σ₀ (∅, [])

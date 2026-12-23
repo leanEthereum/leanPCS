@@ -16,7 +16,7 @@ from any state with the properties it names, so they do not depend on one anothe
 
 | step | statement | what it says |
 | --- | --- | --- |
-| S0 | `choice_step` | the distinguisher's choice leaves states of bounded size with `SimInv` |
+| S0 | `choice_step` | the environment's choice leaves states of bounded size with `SimInv` |
 | S1 | `plant_step` | the planted point is at most as likely as a uniform point |
 | S2 | `announce_step` | the point is computed again alike, and the opening starts |
 | S3 | `sample_step` | the batching challenge is not zero, and what a fresh start needs |
@@ -54,23 +54,23 @@ theorem simInv_kept {α : Type} (X : OracleComp LSpec α) {N M : Nat} {s : RomSi
     Pr{let w ← runS X s c}[¬SimInv w.1.2 w.2] ≤ ENNReal.ofReal (invErr N M) :=
   simInv_kept_proved X hX hs hinv
 
-/-! ## S0: the distinguisher's choice -/
+/-! ## S0: the environment's choice -/
 
-/-- **The distinguisher's choice.** Let an event after the choice have probability at most `β`
+/-- **The environment's choice.** Let an event after the choice have probability at most `β`
 plus `Q₂ / 2^192` whenever the choice leaves states of size `Q₁` with the invariant of the
 simulator and chooses its point in at most `Q₂` calls, `Q₁ + Q₂ ≤ Q`. Then after the choice of a
-distinguisher of at most `Q` calls the event has probability at most `β`, `Q / 2^192` and the
+environment of at most `Q` calls the event has probability at most `β`, `Q / 2^192` and the
 coincidences of capacities: a call of the choice is paid once, by the invariant if the choice
 makes it and by the event if it is left for the point. -/
-theorem choice_step {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q)
-    (K : ZeroKnowledgeChoice × (RomSim × RomCache) → ProbComp Prop) (β : ℝ≥0∞)
-    (h : ∀ (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
+theorem choice_step {env : Environment} {Q : Nat}
+    (hD : env.CallsAtMost Q)
+    (K : EnvChoice × (RomSim × RomCache) → ProbComp Prop) (β : ℝ≥0∞)
+    (h : ∀ (c : EnvChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
       Sized3 Q₁ c.2.1 c.2.2 → SimInv c.2.1 c.2.2 →
-      (∀ commitment, Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost
+      (∀ commitment, Common.QueryCostAtMost (lazyOps.env (c.1.choosePoint commitment)) callCost
         Q₂) →
       Pr{let b ← K c}[b] ≤ β + ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192)) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         K}[b] ≤
       β + ENNReal.ofReal ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) :=
   choice_step_proved hD K β h
@@ -81,7 +81,7 @@ theorem choice_step {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 `u`: both points of the answer are `u`, only the planted levels of the game's own state change,
 the simulator holds the point of the planted root, the states have grown by at most `plantCost`
 and have the invariant of the simulator. -/
-def PlantPost (choice : ZeroKnowledgeChoice) (N : Nat) (st : GState choice.n)
+def PlantPost (choice : EnvChoice) (N : Nat) (st : GState choice.n)
     (w : (List E × List E) × GState choice.n) (u : Fin (choice.n + 2) → E) : Prop :=
   w.1.1 = List.ofFn u ∧ w.1.2 = List.ofFn u ∧ w.2.1 = { st.1 with levels := w.2.1.levels } ∧
     PointAt choice.n choice.logInvRate w.2.2.1
@@ -91,11 +91,11 @@ def PlantPost (choice : ZeroKnowledgeChoice) (N : Nat) (st : GState choice.n)
 /-! ## S2: the announcement -/
 
 /-- **What `announce` leaves**, from the state `st` that holds the point `z` of the planted
-root: the states have grown by at most the distinguisher's calls and `openCost` and have the
+root: the states have grown by at most the environment's calls and `openCost` and have the
 invariant of the simulator; if the point does not hide the data the opening's run is untouched;
 otherwise the claimed value is the data's, the point hides the data, the out-of-domain point is
 `z` again, and the opening's run starts from a seed that the simulator holds. -/
-def AnnouncePost (choice : ZeroKnowledgeChoice) (N Q₂ : Nat) (st : GState choice.n) (z : List E)
+def AnnouncePost (choice : EnvChoice) (N Q₂ : Nat) (st : GState choice.n) (z : List E)
     (o : E) (w : Option (Vector E choice.n × E × List E) × GState choice.n) : Prop :=
   Sized3 (N + Q₂ + openCost) w.2.2.1 w.2.2.2 ∧ SimInv w.2.2.1 w.2.2.2 ∧
     match w.1 with
@@ -112,7 +112,7 @@ def AnnouncePost (choice : ZeroKnowledgeChoice) (N Q₂ : Nat) (st : GState choi
 a state `state` of the sponge and is not zero, the opening's run is `sampledDriver`, the states
 have one entry more and the invariant of the simulator, and the opening starts fresh
 (`FreshStartAt`) at every scalar that no edge has in the first three lanes of its input. -/
-def SamplePost (choice : ZeroKnowledgeChoice) (N : Nat) (st : GState choice.n)
+def SamplePost (choice : EnvChoice) (N : Nat) (st : GState choice.n)
     (w : E × GState choice.n) : Prop :=
   ∃ state : KeccakState, w.1 = challengeOf state ∧ w.1 ≠ 0 ∧
     w.2.1 = { st.1 with driver := sampledDriver st.1.driver w.1 state } ∧

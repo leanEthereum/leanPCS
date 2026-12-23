@@ -11,13 +11,13 @@ public import PcsUse.Zk.Shapes
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/Strategy.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-After the distinguisher's choice, the Merkle-lazy game reads the masks only through the table the
+After the environment's choice, the Merkle-lazy game reads the masks only through the table the
 prover holds (`Pick`). This module writes it as `Common.Interactive` wants it: a strategy whose
 secret is the masks, in an environment that never sees them.
 
 * **The moves** (`GMove`): `plant`, answered by the out-of-domain point of the root of a tree
   planted now, computed twice as `lazyCommit` does; `announce` of the committed value at that
-  point, answered by the distinguisher's point, the claimed value and the out-of-domain point of
+  point, answered by the environment's point, the claimed value and the out-of-domain point of
   the opening, or by nothing if the point does not hide the data; and the prover's moves of the
   opening (`iop`).
 * **The strategy** (`gameStrategy`): for each masks, `plant`, and if the second point has no
@@ -26,9 +26,9 @@ secret is the masks, in an environment that never sees them.
 * **The environment** (`gameMove`, `gameEnv`): the game's own state (`GameState`) with the state of
   the random oracles. It is stated for any way of holding the two random oracles (`RomBase`), the
   state of which is a parameter.
-* **The end** (`gameEnd`): the verifier's run on the driver's proof and the distinguisher's bit.
+* **The end** (`gameEnd`): the verifier's run on the driver's proof and the environment's bit.
 * **The factorization** (`inRom_lazyGame`, `lazyWorld_eq_strategyWorld`): the Merkle-lazy world
-  that is false when no commitment is made is the distinguisher's choice, then on admitted layouts
+  that is false when no commitment is made is the environment's choice, then on admitted layouts
   the masks, the strategy in the environment and the end.
 -/
 
@@ -59,7 +59,7 @@ inductive GMove (n : Nat) where
   | iop (move : Move Word)
 
 /-- The answer to a move of the game: to `plant`, the out-of-domain point of the planted root,
-computed twice; to `announce`, the distinguisher's point, the claimed value and the out-of-domain
+computed twice; to `announce`, the environment's point, the claimed value and the out-of-domain
 point of the opening, or nothing if the point does not hide the data; to a move of the script, its
 answer. Reducible, so that an answer has its type to `rw` and `simp`. -/
 @[reducible] def GMove.Answer {n : Nat} : GMove n → Type
@@ -83,7 +83,7 @@ def zkLevels (n logInvRate : Nat) : List LeanPcs.Level := (ladder (n + 2) logInv
 def zkHeight (n logInvRate : Nat) : Nat :=
   levelHeight (n + 2) (((zkLevels n logInvRate).head?.map (·.whir)).getD ⟨0, 0, 0⟩)
 
-/-- **The prover's moves once the distinguisher's point is known**: none if the point does not
+/-- **The prover's moves once the environment's point is known**: none if the point does not
 hide the data, and otherwise the moves of the opening of the table that `pick` opens. -/
 def openingMoves {n : Nat} (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2))) :
     Option (Vector E n × E × List E) → Rpm.Free (GMove n) GMove.Answer Unit
@@ -176,12 +176,12 @@ end Rom
 /-! ## The environment -/
 
 /-- **The game's own state**: the levels of the tree planted last, the commitment made, how the
-distinguisher decides, once it chose its point, the point and the claimed value, once an opening
+environment decides, once it chose its point, the point and the claimed value, once an opening
 started, and the state of the Merkle-lazy run of the opening. -/
 structure GameState (n : Nat) where
   levels : Array (Array Digest320)
   commitment : Commitment
-  decide : Option (Option Proof → Rpm.Comp Bool)
+  decide : Option (Option Proof → OracleComp ESpec Bool)
   claim : Option (Vector E n × E)
   driver : LazyDriver (List E)
 
@@ -236,10 +236,10 @@ def lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n) (val
 
 /-- **The environment of the game's moves**, on the game's own state. `plant` plants a tree and
 computes the out-of-domain point of its root twice. `announce` forms the commitment of the last
-planted root and the announced value, runs the distinguisher's choice of the point, and if the
+planted root and the announced value, runs the environment's choice of the point, and if the
 point hides the data starts the opening of the claim of the data's value. A move of the script is
 answered by `driveLazy`. The masks are read by no move. -/
-def gameMove (choice : ZeroKnowledgeChoice) :
+def gameMove (choice : EnvChoice) :
     (q : GMove choice.n) → StateT (GameState choice.n) (OracleComp LSpec) q.Answer
   | .plant => fun g ↦ do
     let y ← plantStep choice.n choice.logInvRate
@@ -247,7 +247,7 @@ def gameMove (choice : ZeroKnowledgeChoice) :
   | .announce oodValue => fun g ↦ do
     let commitment : Commitment :=
       ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩
-    let pd ← lazyOps.lift (choice.choosePoint commitment)
+    let pd ← lazyOps.env (choice.choosePoint commitment)
     let value := ZkLayout.value choice.data pd.1
     if ZkLayout.hides pd.1 then do
       let w ← openStep choice.n choice.logInvRate commitment pd.1 value
@@ -262,37 +262,37 @@ def gameMove (choice : ZeroKnowledgeChoice) :
       (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) move).run g.driver
 
 /-- **The end of the game**, from its own last state: false if no commitment was made; the
-distinguisher's bit on no proof if its point does not hide the data; otherwise its bit on the
+environment's bit on no proof if its point does not hide the data; otherwise its bit on the
 proof of the opening (`lazyEnd`). -/
-def gameEnd (choice : ZeroKnowledgeChoice) (g : GameState choice.n) : OracleComp LSpec Bool :=
+def gameEnd (choice : EnvChoice) (g : GameState choice.n) : OracleComp LSpec Bool :=
   match g.decide with
   | none => pure false
   | some decide =>
     match g.claim with
-    | none => lazyOps.lift (decide none)
+    | none => lazyOps.env (decide none)
     | some (p, value) => do
       let proof ← lazyEnd choice.n choice.logInvRate g.commitment p value g.driver
-      lazyOps.lift (decide proof)
+      lazyOps.env (decide proof)
 
 /-! ## The game after the commitment, on the game's own state -/
 
 /-- **The Merkle-lazy game after the commitment**: false if none was made; otherwise the
-distinguisher's point, the Merkle-lazy opening of the claim of the data's value there, and the
-distinguisher's bit. -/
-def commitTail (choice : ZeroKnowledgeChoice) (pick : Pick choice.n) :
+environment's point, the Merkle-lazy opening of the claim of the data's value there, and the
+environment's bit. -/
+def commitTail (choice : EnvChoice) (pick : Pick choice.n) :
     Option (LazyCommitted choice.n) → OracleComp LSpec Bool
   | none => pure false
   | some committed =>
-    lazyOps.lift (choice.choosePoint committed.commitment) >>= fun pd ↦
+    lazyOps.env (choice.choosePoint committed.commitment) >>= fun pd ↦
       lazyProve lazyOps pick choice.logInvRate committed pd.1
-        (ZkLayout.value choice.data pd.1) >>= fun y ↦ lazyOps.lift (pd.2 y.1)
+        (ZkLayout.value choice.data pd.1) >>= fun y ↦ lazyOps.env (pd.2 y.1)
 
-/-- **The Merkle-lazy game that is false when no commitment is made**: the distinguisher's choice,
+/-- **The Merkle-lazy game that is false when no commitment is made**: the environment's choice,
 and on an admitted layout the masks, the commitment and the game after it. -/
 theorem lazyGame_eq_commitTail (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) :
-    lazyGame false pick distinguisher =
-      lazyOps.lift distinguisher >>= fun choice ↦
+    (env : Environment) :
+    lazyGame false pick env =
+      lazyOps.env env >>= fun choice ↦
         if ZkLayout.Valid choice.n choice.logInvRate then
           lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
             fun masks ↦ lazyCommit lazyOps (pick choice.n choice.data) choice.logInvRate masks >>=
@@ -339,7 +339,7 @@ theorem onDriver_bind {n : Nat} {α β : Type}
 
 /-- **A script in the environment of the game's moves** runs as in `driveLazy`, on the state of
 the opening's run. -/
-theorem interp_iop_run {α : Type} (choice : ZeroKnowledgeChoice)
+theorem interp_iop_run {α : Type} (choice : EnvChoice)
     (c : Rpm.Free (Move Word) Move.Answer α) (g : GameState choice.n) :
     (c.interp fun q ↦ gameMove choice (.iop q)).run g =
       (fun y ↦ (y.1, { g with driver := y.2 })) <$>
@@ -390,15 +390,15 @@ theorem lazyProve_bind {n logInvRate : Nat} {first : LeanPcs.Level} {rest : List
     refine bind_congr fun folds ↦ ?_
     cases folds <;> simp only [pure_bind]
 
-theorem gameMove_plant_run (choice : ZeroKnowledgeChoice) (g : GameState choice.n) :
+theorem gameMove_plant_run (choice : EnvChoice) (g : GameState choice.n) :
     (gameMove choice .plant).run g =
       plantStep choice.n choice.logInvRate >>= fun y ↦
         pure ((y.2.1, y.2.2), { g with levels := y.1 }) := rfl
 
-theorem gameMove_announce_run (choice : ZeroKnowledgeChoice) (oodValue : E)
+theorem gameMove_announce_run (choice : EnvChoice) (oodValue : E)
     (g : GameState choice.n) :
     (gameMove choice (.announce oodValue)).run g =
-      lazyOps.lift (choice.choosePoint
+      lazyOps.env (choice.choosePoint
         ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩) >>= fun pd ↦
         if ZkLayout.hides pd.1 then
           openStep choice.n choice.logInvRate
@@ -419,7 +419,7 @@ theorem gameMove_announce_run (choice : ZeroKnowledgeChoice) (oodValue : E)
 
 /-- **The game after an accepted commitment is the attempt's moves in the environment, then the
 end**, from a state of the game that holds the planted levels. -/
-theorem commitTail_some {choice : ZeroKnowledgeChoice}
+theorem commitTail_some {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate) (pick : Pick choice.n)
     (masks : Vector K (2 ^ (choice.n + 2))) (oodPoint : List E) (g : GameState choice.n) :
     commitTail choice pick (some ⟨masks, g.levels,
@@ -435,7 +435,7 @@ theorem commitTail_some {choice : ZeroKnowledgeChoice}
   · rw [lazyProve_of_not_hides _ _ _ _ _ hh, pure_bind]
     simp only [Bool.false_eq_true, ↓reduceIte, pure_bind, openingMoves, Rpm.Free.interp_pure,
       StateT.run_pure, gameEnd]
-  · refine (lazyProve_bind hladder pick _ pd.1 _ hh fun proof ↦ lazyOps.lift (pd.2 proof)).trans ?_
+  · refine (lazyProve_bind hladder pick _ pd.1 _ hh fun proof ↦ lazyOps.env (pd.2 proof)).trans ?_
     simp only [↓reduceIte, bind_assoc, pure_bind, openingMoves, interp_iopMoves, interp_iop_run,
       bind_map_left, gameEnd]
 
@@ -445,21 +445,21 @@ variable {κ : Type} (base : RomBase (StateT κ ProbComp))
 
 /-- **The environment of the game's moves in the random-oracle run**: its state is the game's own
 with the indifferentiability simulator's and the two random oracles'. -/
-noncomputable def gameEnv (choice : ZeroKnowledgeChoice) (q : GMove choice.n) :
+noncomputable def gameEnv (choice : EnvChoice) (q : GMove choice.n) :
     StateT (GameState choice.n × (RomSim × κ)) ProbComp q.Answer :=
   inRomS base (gameMove choice q)
 
 /-- **The end of the game in the random-oracle run**, from the last state of the strategy's run:
 the bit and the last state of the random oracles. -/
-noncomputable def gamePost (choice : ZeroKnowledgeChoice)
+noncomputable def gamePost (choice : EnvChoice)
     (z : Unit × GameState choice.n × (RomSim × κ)) : ProbComp (Bool × (RomSim × κ)) :=
   (inRom base (gameEnd choice z.2.1)).run z.2.2
 
-/-- **The game after the distinguisher's choice, as a strategy in the environment**: on an
+/-- **The game after the environment's choice, as a strategy in the environment**: on an
 admitted layout the masks, the strategy's run from the game's first state, and the end; false
 otherwise. -/
 noncomputable def strategyTail (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (c : ZeroKnowledgeChoice × (RomSim × κ)) : ProbComp (Bool × (RomSim × κ)) :=
+    (c : EnvChoice × (RomSim × κ)) : ProbComp (Bool × (RomSim × κ)) :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then do
     let masks ← masksLaw (c.1.n + 2)
     let z ← ((gameStrategy (pick c.1.n c.1.data) c.1.logInvRate masks).interp
@@ -467,17 +467,17 @@ noncomputable def strategyTail (pick : (n : Nat) → Vector K (ZkLayout.dataLen 
     gamePost base c.1 z
   else pure (false, c.2)
 
-/-- **The distinguisher's choice in the random-oracle run**, with the state it leaves. -/
-noncomputable def choiceRun (distinguisher : ZeroKnowledgeDistinguisher) (s : RomSim × κ) :
-    ProbComp (ZeroKnowledgeChoice × (RomSim × κ)) :=
-  (inRom base (lazyOps.lift distinguisher)).run s
+/-- **The environment's choice in the random-oracle run**, with the state it leaves. -/
+noncomputable def choiceRun (env : Environment) (s : RomSim × κ) :
+    ProbComp (EnvChoice × (RomSim × κ)) :=
+  (inRom base (lazyOps.env env)).run s
 
 /-- **The Merkle-lazy game as a strategy in the environment**, from a state of the random
-oracles: the distinguisher's choice, then `strategyTail`. -/
+oracles: the environment's choice, then `strategyTail`. -/
 noncomputable def strategyRun (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) (s : RomSim × κ) :
+    (env : Environment) (s : RomSim × κ) :
     ProbComp (Bool × (RomSim × κ)) :=
-  choiceRun base distinguisher s >>= strategyTail base pick
+  choiceRun base env s >>= strategyTail base pick
 
 /-- A record of a planted tree's leaves does nothing in the run, if the random oracles' does
 nothing. -/
@@ -533,7 +533,7 @@ theorem inRom_lazyCommit_cons (hnote : ∀ leaves, base.note leaves = pure ()) {
 /-- **The Merkle-lazy commitment and the game after it are the strategy in the environment, then
 the end**, in the run, from a state of the game where no commitment was made. -/
 theorem inRom_commitTail (hnote : ∀ leaves, base.note leaves = pure ())
-    (choice : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+    (choice : EnvChoice) (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
     (pick : Pick choice.n) :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (g : GameState choice.n), g.decide = none →
       inRom base (lazyCommit lazyOps pick choice.logInvRate masks >>= commitTail choice pick) =
@@ -556,15 +556,15 @@ theorem inRom_commitTail (hnote : ∀ leaves, base.note leaves = pure ())
 
 /-- **The factorization of the Merkle-lazy game.** For random oracles whose record of a planted
 tree does nothing and whose coins are uniform and keep the state, the run of the game that is
-false when no commitment is made is the distinguisher's choice, then on admitted layouts the
+false when no commitment is made is the environment's choice, then on admitted layouts the
 masks, the strategy in the environment and the end. -/
 theorem inRom_lazyGame (hnote : ∀ leaves, base.note leaves = pure ())
     (hcoin : ∀ (n : Nat) (s : RomSim × κ),
       (inRom base (askL (.coin n))).run s = (·, s) <$> ($[0..n] : ProbComp _))
-    (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) (distinguisher : ZeroKnowledgeDistinguisher)
+    (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) (env : Environment)
     (s : RomSim × κ) :
-    (inRom base (lazyGame false pick distinguisher)).run s =
-      strategyRun base pick distinguisher s := by
+    (inRom base (lazyGame false pick env)).run s =
+      strategyRun base pick env s := by
   rw [lazyGame_eq_commitTail, strategyRun, choiceRun, inRom_bind, StateT.run_bind]
   refine bind_congr fun c ↦ ?_
   by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
@@ -581,9 +581,9 @@ end Rom
 /-- **The Merkle-lazy game as a strategy in the environment**, over the two random oracles lazily
 sampled, from their first state: the bit. -/
 noncomputable def strategyWorld (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
+    (env : Environment) : ProbComp Bool :=
   Prod.fst <$>
-    strategyRun plainBase pick distinguisher (Common.SimState.init Common.KState320.zero, ∅)
+    strategyRun plainBase pick env (Common.SimState.init Common.KState320.zero, ∅)
 
 /-- A coin of the game in the run over the two random oracles lazily sampled. -/
 theorem inRom_plainBase_coin (n : Nat) (s : RomSim × RomCache) :
@@ -591,11 +591,11 @@ theorem inRom_plainBase_coin (n : Nat) (s : RomSim × RomCache) :
   rw [inRom_run, simulateQ_coin_run, Functor.map_map]
 
 /-- **Lemma A.** The Merkle-lazy world that is false when no commitment is made is the
-distinguisher's choice followed, on admitted layouts, by the masks, the strategy in the
+environment's choice followed, on admitted layouts, by the masks, the strategy in the
 environment and the end. -/
 theorem lazyWorld_eq_strategyWorld (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) :
-    lazyWorld false pick distinguisher = strategyWorld pick distinguisher := by
+    (env : Environment) :
+    lazyWorld false pick env = strategyWorld pick env := by
   rw [strategyWorld, ← inRom_lazyGame plainBase (fun _ ↦ rfl) inRom_plainBase_coin, lazyWorld,
     runRom, inRom_run]
   simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]

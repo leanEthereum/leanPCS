@@ -20,7 +20,7 @@ reaches (`Reachable`).
 `headRefused_le`: the commitment stage of the Merkle-lazy world on any table is refused, every
 attempt included, with probability at most the product of the two attempts' bounds
 (`attempt_refused_le_sharp`, the second from the state the first leaves, of size at most
-`Q + 2^32`: `lazyCommit_callCost`), at most `(Q + 2^41) / 2^200` for a distinguisher of at most `Q`
+`Q + 2^32`: `lazyCommit_callCost`), at most `(Q + 2^41) / 2^200` for an environment of at most `Q`
 calls. `refuse_close` follows.
 -/
 
@@ -56,33 +56,25 @@ theorem lift_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
     rw [e, Common.isWeightBound_query_bind_iff]
     exact ⟨Nat.zero_le _, fun i ↦ ih i⟩
 
-/-- **A phase of the distinguisher, then a continuation**: the phase's budget `B` and what it
-leaves for the continuation, with `E` more. -/
-theorem lift_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α → Nat → Prop)
-    (hc : c.QueryCostWithin Rpm.permutationCallCost B next) (f : α → OracleComp LSpec β)
-    (hf : ∀ a r, next a r → Common.QueryCostAtMost (f a) callCost (r + E)) :
-    Common.QueryCostAtMost (lazyOps.lift c >>= f) callCost (B + E) := by
-  induction c generalizing B with
-  | pure a => simpa [lazyOps] using hf a B hc
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hc
-    have e : lazyOps.lift (Rpm.Free.query q k) >>= f =
-        askL q >>= fun r ↦ lazyOps.lift (k r) >>= f := by
-      simp only [lazyOps, Rpm.Free.interp_query, bind_assoc]
-    rw [e]
-    rcases q with n | x | y <;>
-    · simp only [askL]
-      rw [Common.isWeightBound_query_bind_iff]
-      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [callCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
+/-- An environment's query costs, in the game, its `envCost`. -/
+theorem askE_callCost (t : ESpec.Domain) :
+    Common.QueryCostAtMost (askE t) callCost (envCost t) := by
+  rcases t with t | ⟨data, digest⟩
+  · exact (Common.isWeightBound_query (spec := LSpec) callCost (.inl t)).mono
+      (by rcases t with _ | _ | _ <;> simp [callCost, envCost])
+  · exact ((Common.isWeightBound_query (spec := LSpec) callCost (.inl (.inr (.inl data)))).bind
+      fun _ ↦ Common.isWeightBound_query (spec := LSpec) callCost (.inr (.inl (data, digest)))).mono
+        (by simp [callCost, envCost])
 
-/-- **The choice and the masks cost at most the distinguisher's calls**: they call neither `H`
-nor its programming. -/
-theorem lazyPre_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Common.QueryCostAtMost (lazyPre lazyOps distinguisher) callCost Q := by
+/-- **The choice and the masks cost at most the environment's calls**: the masks call neither
+`H` nor its programming. -/
+theorem lazyPre_cost {env : Environment} {Q : Nat}
+    (hD : env.CallsAtMost Q) :
+    Common.QueryCostAtMost (lazyPre lazyOps env) callCost Q := by
   unfold lazyPre
-  refine lift_bind_cost distinguisher Q 0 _ hD _ fun choice r _ ↦ ?_
+  refine embedE_bind_cost callCost askE_callCost env
+    (fun (i : Commitment × Option Proof) c ↦ c.choosePoint i.1 >>= fun pd ↦ pd.2 i.2) _ Q 0
+    (⟨default, 0⟩, none) (fun i ↦ hD i.1 i.2) fun choice r _ ↦ ?_
   split
   · refine ((lift_liftCoins_cost _).bind (b := 0) fun a ↦
       ((lift_liftCoins_cost _).bind (b := 0) fun b ↦ Common.isWeightBound_pure _ _ _).mono
@@ -419,8 +411,8 @@ private theorem lazyOps_pure {α : Type} (a : α) :
 
 /-- The commitment stage from the first states of the two random oracles. -/
 noncomputable def headRunS (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp ((HeadResult × RomSim) × RomCache) :=
-  runS (lazyHead lazyOps pick distinguisher) (Common.SimState.init Common.KState320.zero) ∅
+    (env : Environment) : ProbComp ((HeadResult × RomSim) × RomCache) :=
+  runS (lazyHead lazyOps pick env) (Common.SimState.init Common.KState320.zero) ∅
 
 /-- An event computed after a draw, zero where the draw is outside a set and at most `c` inside
 it, for each value the draw takes, is at most the probability of the set times `c`. -/
@@ -485,9 +477,9 @@ theorem refuse_arith (n Q : Nat) (hn : n ≤ 30) (hQ : (Q : ℝ) + 2 ^ 41 < 2 ^ 
 /-- **The commitment stage is refused rarely**: the first attempt is refused with probability at
 most `c + L` and the second, from any state the first leaves, with probability at most `c + L'`,
 so both are, with probability at most the product. -/
-theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
-    Pr{let w ← headRunS pick distinguisher}[Refused w.1.1] ≤
+theorem headRefused_le {env : Environment} {Q : Nat}
+    (hD : env.CallsAtMost Q) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
+    Pr{let w ← headRunS pick env}[Refused w.1.1] ≤
       ENNReal.ofReal (((Q : ℝ) + 2 ^ 41) / 2 ^ 200) := by
   by_cases hQ : (2 : ℝ) ^ 200 ≤ (Q : ℝ) + 2 ^ 41
   · refine (prEvent_le_one _).trans ?_
@@ -498,7 +490,7 @@ theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
   rw [lazyHead_eq lazyOps lazyOps_bind lazyOps_pure, runS_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun w hw ↦ ?_
   obtain ⟨⟨r, s⟩, c⟩ := w
-  have hreach : Reachable Q s c := ⟨_, lazyPre lazyOps distinguisher, r, lazyPre_cost hD, hw⟩
+  have hreach : Reachable Q s c := ⟨_, lazyPre lazyOps env, r, lazyPre_cost hD, hw⟩
   rcases r with _ | ⟨choice, a, b⟩
   · simp [lazyPost, runS, Refused]
   · by_cases hv : ZkLayout.Valid choice.n choice.logInvRate

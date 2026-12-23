@@ -215,42 +215,15 @@ theorem hashCost_lazyOps : HashCost askCost lazyOps.hash lazyOps.perm where
     (by simp [askCost, blocks])
   perm x := Common.isWeightBound_query (spec := LSpec) askCost (.inl (.inr (.inr (.forward x))))
 
-/-- **A phase of the distinguisher, then a continuation**: the phase's budget `B` and what it
-leaves for the continuation, with `E` more. -/
-theorem liftL_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α → Nat → Prop)
-    (hc : c.QueryCostWithin Rpm.permutationCallCost B next) (f : α → OracleComp LSpec β)
-    (hf : ∀ a r, next a r → Common.QueryCostAtMost (f a) askCost (r + E)) :
-    Common.QueryCostAtMost (lazyOps.lift c >>= f) askCost (B + E) := by
-  induction c generalizing B with
-  | pure a => simpa [lazyOps] using hf a B hc
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hc
-    have e : lazyOps.lift (Rpm.Free.query q k) >>= f =
-        askL q >>= fun r ↦ lazyOps.lift (k r) >>= f := by
-      simp only [lazyOps, Rpm.Free.interp_query, bind_assoc]
-    rw [e]
-    rcases q with n | x | y <;>
-    · simp only [askL]
-      rw [Common.isWeightBound_query_bind_iff]
-      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [askCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
-
-/-- The last phase of the distinguisher. -/
-theorem liftL_cost {α : Type} (c : Rpm.Comp α) (B : Nat)
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost B) :
-    Common.QueryCostAtMost (lazyOps.lift c) askCost B := by
-  induction c generalizing B with
-  | pure a => trivial
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hc
-    have e : lazyOps.lift (Rpm.Free.query q k) = askL q >>= fun r ↦ lazyOps.lift (k r) := by
-      simp only [lazyOps, Rpm.Free.interp_query]
-    rw [e]
-    rcases q with n | x | y <;>
-    · simp only [askL]
-      rw [Common.isWeightBound_query_bind_iff]
-      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [askCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
+/-- An environment's query costs, in queries of `H`, at most its `envCost`: a reprogramming asks
+`H` once. -/
+theorem askE_askCost (t : ESpec.Domain) : Common.QueryCostAtMost (askE t) askCost (envCost t) := by
+  rcases t with t | ⟨data, digest⟩
+  · exact (Common.isWeightBound_query (spec := LSpec) askCost (.inl t)).mono
+      (by rcases t with _ | _ | _ <;> simp [askCost, envCost])
+  · exact ((Common.isWeightBound_query (spec := LSpec) askCost (.inl (.inr (.inl data)))).bind
+      fun _ ↦ Common.isWeightBound_query (spec := LSpec) askCost (.inr (.inl (data, digest)))).mono
+        (by simp [askCost, envCost])
 
 /-- **Coins cost nothing.** -/
 theorem liftL_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
@@ -619,13 +592,15 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayo
 
 /-! ## The game -/
 
-/-- **The Merkle-lazy game's queries of `H`**: the distinguisher's `Q` and the honest side's,
+/-- **The Merkle-lazy game's queries of `H`**: the environment's `Q` and the honest side's,
 at most `2^82`. -/
 theorem lazyGame_cost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat) (hD : distinguisher.CallsAtMost Q) :
-    Common.QueryCostAtMost (lazyGame false pick distinguisher) askCost (Q + 2 ^ 82) := by
+    (env : Environment) (Q : Nat) (hD : env.CallsAtMost Q) :
+    Common.QueryCostAtMost (lazyGame false pick env) askCost (Q + 2 ^ 82) := by
   unfold lazyGame lazyWorldWith
-  refine liftL_bind_cost distinguisher Q (2 ^ 82) _ hD _ fun choice rest hrest ↦ ?_
+  refine embedE_bind_cost askCost askE_askCost env
+    (fun (i : Commitment × Option Proof) c ↦ c.choosePoint i.1 >>= fun pd ↦ pd.2 i.2) _ Q
+    (2 ^ 82) (⟨default, 0⟩, none) (fun i ↦ hD i.1 i.2) fun choice rest hrest ↦ ?_
   split
   · next hvalid =>
     refine liftL_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
@@ -644,21 +619,23 @@ theorem lazyGame_cost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pi
         omega)
     rcases c with _ | committed
     · exact cost_pure _ _
-    · refine liftL_bind_cost _ rest (2 ^ 81) _ (hrest committed.commitment) _
-        fun ⟨p, decide⟩ left hleft ↦ ?_
+    · refine embedE_bind_cost askCost askE_askCost (choice.choosePoint committed.commitment)
+        (fun (proof : Option Proof) pd ↦ pd.2 proof) _ rest (2 ^ 81) none
+        (fun proof ↦ hrest (committed.commitment, proof)) fun ⟨p, decide⟩ left hleft ↦ ?_
       refine (cost_bind (a := 2 ^ 81) (b := left) (lazyProve_cost _ _ hvalid _ _ _)
-        (fun ⟨proof, _⟩ ↦ liftL_cost _ _ (hleft proof)) le_rfl).mono (by omega)
+        (fun ⟨proof, _⟩ ↦ embedE_cost askCost askE_askCost _ _ (hleft proof)) le_rfl).mono
+        (by omega)
   · exact cost_pure _ _
 
-/-- **The logged world makes at most `Q + 2^82` queries of `H`**, for a distinguisher of at most
-`Q` calls of `π` and `π⁻¹`: the indifferentiability simulator asks `H` at most once for each call
+/-- **The logged world makes at most `Q + 2^82` queries of `H`**, for an environment of at most
+`Q` calls: the indifferentiability simulator asks `H` at most once for each call
 of the game, and the honest side makes at most `2^82`. -/
 theorem hashed_le_proved : HashedLe fun Q ↦ Q + 2 ^ 82 := by
-  intro distinguisher Q hD z hz
+  intro env Q hD z hz
   simp only [lazyWorldLogged, StateT.run', StateT.run_map, support_map, Set.mem_image,
     Functor.map_map] at hz
   obtain ⟨w, hw, rfl⟩ := hz
-  have h := hashedCount_le_of_cost _ _ (lazyGame_cost realPick distinguisher Q hD) _ (∅, []) w hw
+  have h := hashedCount_le_of_cost _ _ (lazyGame_cost realPick env Q hD) _ (∅, []) w hw
   show (hashedOf w.2.2).length ≤ Q + 2 ^ 82
   rw [hashedOf_length]
   simpa [hashedCount] using h

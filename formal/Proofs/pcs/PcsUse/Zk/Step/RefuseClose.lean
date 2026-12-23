@@ -37,14 +37,14 @@ theorem refuseError_eq (Q : Nat) :
 /-- The Merkle-lazy world on the simulator's table, false or going on when no commitment is made
 (`RefuseClose`). -/
 theorem refuse_close : RefuseClose := by
-  intro distinguisher Q hD
-  have h : Pr{let z ← headRun (fun n _ ↦ fakePick n) distinguisher}[Refused z.1] ≤
+  intro env Q hD
+  have h : Pr{let z ← headRun (fun n _ ↦ fakePick n) env}[Refused z.1] ≤
       ENNReal.ofReal (refuseError Q) := by
     rw [refuseError_eq]
     refine le_trans ?_ (headRefused_le hD (fun n _ ↦ fakePick n))
     simp only [headRun, headRunS, runS, prEvent_map]
     exact le_rfl
-  exact refuseClose_of_head _ distinguisher h
+  exact refuseClose_of_head _ env h
 
 end LeanPcs.Zk.Masked
 

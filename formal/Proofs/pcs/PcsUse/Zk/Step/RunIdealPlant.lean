@@ -741,7 +741,7 @@ def plantOut {n : Nat} (st : GState n)
   ((z.2.1.1, z.2.1.1), ({ st.1 with levels := z.1.1.toArray }, (z.2.1.2, z.2.2)))
 
 /-- **The step `plant` of the environment** is `plantRun`, read by `plantOut`. -/
-theorem gameEnv_plant_run (choice : ZeroKnowledgeChoice) (st : GState choice.n) :
+theorem gameEnv_plant_run (choice : EnvChoice) (st : GState choice.n) :
     (gameEnv plainBase choice .plant).run st =
       plantOut st <$> plantRun ⟨choice.n + 2, choice.logInvRate⟩
         (zkHeight choice.n choice.logInvRate) st.2.1 st.2.2 := by
@@ -751,7 +751,7 @@ theorem gameEnv_plant_run (choice : ZeroKnowledgeChoice) (st : GState choice.n) 
 
 /-- **What `plant` leaves on the whole support**, where the invariant of the simulator is kept:
 `PlantPost` at the point of the answer. -/
-theorem plantOut_post {choice : ZeroKnowledgeChoice}
+theorem plantOut_post {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
     (hs : Sized3 N st.2.1 st.2.2) :
     ∀ z ∈ support (plantRun ⟨choice.n + 2, choice.logInvRate⟩
@@ -868,7 +868,7 @@ the invariant of the simulator, an event computed after `plant` is at most as li
 computed after a uniform point, plus `plantErr N`, if it is so for each answer of `plant` with
 what `plant` leaves (`PlantPost`), up to `η`, and up to `η'` more at the points outside `P`,
 which is paid only as often as a uniform point is outside `P`. -/
-theorem plant_step_proved {choice : ZeroKnowledgeChoice}
+theorem plant_step_proved {choice : EnvChoice}
     (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
     {N : Nat} (st : GState choice.n) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (K : (List E × List E) × GState choice.n → ProbComp Prop)

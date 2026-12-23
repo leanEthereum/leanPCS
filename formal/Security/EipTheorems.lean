@@ -15,8 +15,8 @@ for both folds, and the contracts', at the given extractors and simulators.
 
 namespace Security
 
-/-- **Every end statement** of `formal/`, at leanPCS's extractor and simulator, membership's extractor and simulator,
-π1-rec4's extractor (leanPCS's runs π2's in the recursion's reduction). -/
+/-- **Every end statement** of `formal/`, at leanPCS's extractor and simulator, membership's extractor and simulator
+(stateful, as leanPCS's), π1-rec4's extractor (leanPCS's runs π2's in the recursion's reduction). -/
 structure EipTheorems (pcsExtractor : LeanPcs.CommitmentExtractor) (pcsSimulator : LeanPcs.Simulator)
     (membershipExtractor : Membership.Extractor) (membershipSimulator : Membership.Simulator)
     (pi1Extractor : Pi1.Extractor) : Prop where
@@ -26,13 +26,15 @@ structure EipTheorems (pcsExtractor : LeanPcs.CommitmentExtractor) (pcsSimulator
   membershipKnowledgeSoundness : Membership.KnowledgeSoundness membershipExtractor
   /-- Membership: the honest frame is accepted. -/
   membershipCompleteness : Membership.Completeness
-  /-- Membership: one proof is simulated from the statement, within about `2^-86 + Q · 2^-119`. -/
+  /-- Membership: one proof is simulated from the statement, the simulator answering every call of `π`, `π⁻¹`,
+  within about `2^-86 + Q · 2^-119`. -/
   membershipZeroKnowledge : Membership.ZeroKnowledge membershipSimulator
   /-- Membership: likewise when the statement is chosen after calls of the permutation. -/
   membershipZeroKnowledgePre : Membership.ZeroKnowledgePre membershipSimulator
-  /-- Membership: likewise for several proofs under one permutation. -/
+  /-- Membership: likewise for several proofs, on one state of the simulator. -/
   membershipZeroKnowledgeMulti : Membership.ZeroKnowledgeMulti membershipSimulator
-  /-- Membership: knowledge soundness while simulated proofs are given. -/
+  /-- Membership: knowledge soundness while the simulator answers every call and gives simulated proofs, for a frame of
+  a statement no simulated proof was asked for. -/
   membershipSimExtractable : Membership.SimExtractable membershipExtractor membershipSimulator
   /-- Membership's contract is its verifier. -/
   membershipContract : Contracts.MembershipContractIsVerifier

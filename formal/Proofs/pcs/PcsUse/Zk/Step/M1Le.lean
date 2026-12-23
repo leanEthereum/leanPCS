@@ -96,19 +96,19 @@ theorem leaf_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) (dat
 
 /-! ## The run and its end, together -/
 
-/-- The honest table's strategy after a choice of the distinguisher. -/
-def honestStrategy (c : ZeroKnowledgeChoice × (RomSim × QState)) :
+/-- The honest table's strategy after a choice of the environment. -/
+def honestStrategy (c : EnvChoice × (RomSim × QState)) :
     List (Vector K (2 ^ (c.1.n + 2))) → Rpm.Free (GMove c.1.n) GMove.Answer Unit :=
   gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate
 
-/-- The first state of the strategy's run after a choice of the distinguisher. -/
-def runStart (c : ZeroKnowledgeChoice × (RomSim × QState)) :
+/-- The first state of the strategy's run after a choice of the environment. -/
+def runStart (c : EnvChoice × (RomSim × QState)) :
     GameState c.1.n × (RomSim × QState) :=
   (GameState.start c.1.n, c.2)
 
 /-- **The masks, the trace of the strategy's run over `quietBase` and the end of the game**, after
-a choice of the distinguisher. -/
-noncomputable def leafJoint (c : ZeroKnowledgeChoice × (RomSim × QState)) :
+a choice of the environment. -/
+noncomputable def leafJoint (c : EnvChoice × (RomSim × QState)) :
     ProbComp (List (Vector K (2 ^ (c.1.n + 2))) ×
       (Trace (GMove c.1.n) GMove.Answer (GameState c.1.n × (RomSim × QState)) × Unit) ×
         (Bool × (RomSim × QState))) :=
@@ -118,7 +118,7 @@ noncomputable def leafJoint (c : ZeroKnowledgeChoice × (RomSim × QState)) :
         pure (ρ, y, out)
 
 /-- On an admitted layout, `leafTail` reads `leafJoint`. -/
-theorem leafTail_eq (c : ZeroKnowledgeChoice × (RomSim × QState))
+theorem leafTail_eq (c : EnvChoice × (RomSim × QState))
     (hvalid : ZkLayout.Valid c.1.n c.1.logInvRate) :
     leafTail c = (fun t ↦ ((t.2.2.1, allLeaves c.1.n c.1.logInvRate c.1.data t.1), t.2.2.2)) <$>
       leafJoint c := by
@@ -126,7 +126,7 @@ theorem leafTail_eq (c : ZeroKnowledgeChoice × (RomSim × QState))
     Rpm.Free.interp_run_eq_map_runTrace, map_bind, bind_map_left, map_pure]
 
 /-- The support of `leafJoint`. -/
-theorem mem_support_leafJoint {c : ZeroKnowledgeChoice × (RomSim × QState)}
+theorem mem_support_leafJoint {c : EnvChoice × (RomSim × QState)}
     {t : List (Vector K (2 ^ (c.1.n + 2))) ×
       (Trace (GMove c.1.n) GMove.Answer (GameState c.1.n × (RomSim × QState)) × Unit) ×
         (Bool × (RomSim × QState))}
@@ -138,11 +138,11 @@ theorem mem_support_leafJoint {c : ZeroKnowledgeChoice × (RomSim × QState)}
   obtain ⟨ρ, -, y, hy, out, hout, rfl⟩ := ht
   exact ⟨hy, hout⟩
 
-/-! ## The bound after a choice of the distinguisher -/
+/-! ## The bound after a choice of the environment -/
 
-/-- **`M1On` after a choice of the distinguisher**: at most the probability that the history turns
+/-- **`M1On` after a choice of the environment**: at most the probability that the history turns
 bad, plus `3 N leafProb` for the guesses, if the last log has at most `N` queries of `H`. -/
-theorem leafTail_le (c : ZeroKnowledgeChoice × (RomSim × QState)) (N : Nat) :
+theorem leafTail_le (c : EnvChoice × (RomSim × QState)) (N : Nat) :
     Pr{let z ← leafTail c}[M1On z.1.2 z.2.2.2 ∧ (hashedOf z.2.2.2).length ≤ N] ≤
       Pr{let b ← turnsLeafBad c}[b] + 3 * N * leafProb := by
   classical
@@ -275,26 +275,26 @@ theorem leafTail_le (c : ZeroKnowledgeChoice × (RomSim × QState)) (N : Nat) :
 
 /-- **`M1` is rare.** If the history of the strategy's run over `quietBase` turns bad with
 probability at most `ε Q` and the logged world makes at most `N Q` queries of `H`, then `M1` has
-probability at most `m1Bound (ε Q) (N Q)`, for a distinguisher of at most `Q` calls. -/
+probability at most `m1Bound (ε Q) (N Q)`, for an environment of at most `Q` calls. -/
 theorem prEvent_m1_le {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBadLe ε) (hN : HashedLe N)
-    (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat)
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2] ≤ m1Bound (ε Q) (N Q) := by
-  refine (prEvent_m1_le_quiet distinguisher (N Q) (hN distinguisher Q hD)).trans ?_
+    (env : Environment) (Q : Nat)
+    (hD : env.CallsAtMost Q) :
+    Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤ m1Bound (ε Q) (N Q) := by
+  refine (prEvent_m1_le_quiet env (N Q) (hN env Q hD)).trans ?_
   refine (prEvent_bind_le_add_const _ leafTail turnsLeafBad _ _ fun c ↦
     leafTail_le c (N Q)).trans ?_
-  exact add_le_add (hbad distinguisher Q hD) le_rfl
+  exact add_le_add (hbad env Q hD) le_rfl
 
 /-- **`M1` within `m1Bound`, from the bad histories over `plainBase`.** If the history of the
 strategy's run over `plainBase` turns bad (`LeafBad`) with probability at most `ε Q` and the
 logged world makes at most `N Q` queries of `H`, then `M1` has probability at most
-`m1Bound (ε Q) (N Q)`, for a distinguisher of at most `Q` calls: the bound for any error of the
+`m1Bound (ε Q) (N Q)`, for an environment of at most `Q` calls: the bound for any error of the
 bad histories and any count of the queries. -/
 theorem m1_le_weak {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBadPlainLe ε) (hN : HashedLe N)
-    (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat)
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2] ≤ m1Bound (ε Q) (N Q) :=
-  prEvent_m1_le (leafBadLe_of_plain hbad) hN distinguisher Q hD
+    (env : Environment) (Q : Nat)
+    (hD : env.CallsAtMost Q) :
+    Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤ m1Bound (ε Q) (N Q) :=
+  prEvent_m1_le (leafBadLe_of_plain hbad) hN env Q hD
 
 /-! ## At `m1Error` -/
 
@@ -345,8 +345,8 @@ queries of `H`, within `hashedRoom Q`. -/
 theorem m1_le_proved {N : Nat → Nat}
     (hbad : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q)) (hN : HashedLe N)
     (hroom : ∀ Q, N Q ≤ hashedRoom Q) : M1Le :=
-  fun distinguisher Q hD ↦
-    (prEvent_m1_le (leafBadLe_of_plain hbad) hN distinguisher Q hD).trans
+  fun env Q hD ↦
+    (prEvent_m1_le (leafBadLe_of_plain hbad) hN env Q hD).trans
       (m1Bound_le_m1Error Q (N Q) (hroom Q))
 
 end LeanPcs.Zk.Masked

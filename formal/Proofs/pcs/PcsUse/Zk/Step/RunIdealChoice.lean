@@ -2,22 +2,23 @@ module
 
 public import PcsUse.Zk.Step.RunIdealInv
 public import PcsUse.Zk.Step.RefuseBound
+public import Base.Rpm.Rerun
 
 /-!
-# The run against the ideal opening: the distinguisher's choice
+# The run against the ideal opening: the environment's choice
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealChoice.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-`choice_step_proved`: after the choice of a distinguisher of at most `Q` calls, an event that is
+`choice_step_proved`: after the choice of an environment of at most `Q` calls, an event that is
 bounded whenever the choice leaves states of bounded size with the invariant of the simulator
 (`SimInv`) is bounded, with the error of the calls of the choice.
 
 * `simInv_init`, `sized3_init`: the first states have the invariant and size `0`.
-* `choiceErr`: the error of `B` calls of a distinguisher of at most `Q` calls; `choiceErr_step`:
+* `choiceErr`: the error of `B` calls of an environment of at most `Q` calls; `choiceErr_step`:
   the error of a call and of the calls after it.
 * `choice_query`: one call of the choice, then the rest of it.
-* `choice_run_le`: by induction on the distinguisher, with the budget left and the size of the
+* `choice_run_le`: by induction on the environment, with the budget left and the size of the
   states.
 -/
 
@@ -54,7 +55,7 @@ theorem sized3_init : Sized3 0 (Common.SimState.init Common.KState320.zero) ∅ 
 
 /-! ## The error of the calls of the choice -/
 
-/-- **The error of `B` calls of a distinguisher of at most `Q` calls**: a fresh answer of `F`
+/-- **The error of `B` calls of an environment of at most `Q` calls**: a fresh answer of `F`
 has a zero challenge, `1 / 2^192` a call; or the invariant of the simulator is lost by a
 coincidence of capacities, at most `(2 Q + 3) / 2^512` a call. -/
 noncomputable def choiceErr (Q B : Nat) : ℝ :=
@@ -119,77 +120,94 @@ theorem choice_query {γ : Type} (G : (γ × RomSim) × RomCache → ProbComp Pr
 
 /-! ## The choice -/
 
-/-- **The choice from any states**, by induction on the distinguisher. From states of size `N`
-with the invariant of the simulator, for a distinguisher whose calls cost at most `B`,
-`N + B ≤ Q`, and leave a budget within which the point is chosen: an event that has probability
-at most `β` and `Q₂ / 2^192` whenever the choice leaves states of size `Q₁` with the invariant
-and chooses its point in at most `Q₂` calls, `Q₁ + Q₂ ≤ Q`, has after the choice probability at
-most `β` and the error of `B` calls. -/
-theorem choice_run_le {Q : Nat} (K : ZeroKnowledgeChoice × (RomSim × RomCache) → ProbComp Prop)
+/-- **The choice from any states**, by induction on the environment. From states of size `N`
+with the invariant of the simulator, for an environment whose three phases cost at most `B`
+together, `N + B ≤ Q`: an event that has probability at most `β` and `Q₂ / 2^192` whenever the
+choice leaves states of size `Q₁` with the invariant and chooses its point in at most `Q₂` calls,
+`Q₁ + Q₂ ≤ Q`, has after the choice probability at most `β` and the error of `B` calls. -/
+theorem choice_run_le {Q : Nat} (K : EnvChoice × (RomSim × RomCache) → ProbComp Prop)
     (β : ℝ≥0∞)
-    (h : ∀ (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
+    (h : ∀ (c : EnvChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
       Sized3 Q₁ c.2.1 c.2.2 → SimInv c.2.1 c.2.2 →
-      (∀ commitment, Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost
+      (∀ commitment, Common.QueryCostAtMost (lazyOps.env (c.1.choosePoint commitment)) callCost
         Q₂) →
       Pr{let b ← K c}[b] ≤ β + ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192))
-    (next : ZeroKnowledgeChoice → Nat → Prop)
-    (hnext : ∀ choice rest, next choice rest → ∀ commitment,
-      Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost rest)
-    (D : Rpm.Comp ZeroKnowledgeChoice) (B N : Nat) (s : RomSim) (c : RomCache)
+    (D : OracleComp ESpec EnvChoice) (B N : Nat) (s : RomSim) (c : RomCache)
     (hNB : N + B ≤ Q) (hs : Sized3 N s c) (hinv : SimInv s c)
-    (hD : D.QueryCostWithin Rpm.permutationCallCost B next) :
-    Pr{let b ← runS (lazyOps.lift D) s c >>= fun r ↦ K (r.1.1, (r.1.2, r.2))}[b] ≤
+    (hD : ∀ commitment proof, Common.QueryCostAtMost
+      (D >>= fun c ↦ c.choosePoint commitment >>= fun pd ↦ pd.2 proof) envCost B) :
+    Pr{let b ← runS (lazyOps.env D) s c >>= fun r ↦ K (r.1.1, (r.1.2, r.2))}[b] ≤
       β + ENNReal.ofReal (choiceErr Q B) := by
-  induction D generalizing B N s c with
+  induction D using OracleComp.inductionOn generalizing B N s c with
   | pure choice =>
-    have e : runS (lazyOps.lift (Rpm.Free.pure choice)) s c = pure ((choice, s), c) :=
-      runS_pure choice s c
+    have e : runS (lazyOps.env (pure choice : OracleComp ESpec EnvChoice)) s c =
+        pure ((choice, s), c) := by
+      rw [lazyOps_env, embedE_pure]
+      exact runS_pure choice s c
     rw [e, pure_bind]
-    refine (h (choice, (s, c)) N B hNB hs hinv (hnext choice B hD)).trans
+    refine (h (choice, (s, c)) N B hNB hs hinv fun commitment ↦ ?_).trans
       (add_le_add le_rfl (ENNReal.ofReal_le_ofReal ?_))
-    unfold choiceErr
-    exact le_add_of_nonneg_right (by positivity)
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hD
-    rcases q with n | x | y
-    · exact choice_query _ (.inl (.inl n)) (fun r ↦ lazyOps.lift (k r)) hNB hq hs hinv
-        fun u s' c' hs' hinv' ↦ ih u _ _ s' c' (by
-          have := hq
-          simp only [callCost, Rpm.permutationCallCost] at this ⊢
-          omega) hs' hinv' (hk u)
-    · exact choice_query _ (.inl (.inr (.inr (.forward x)))) (fun r ↦ lazyOps.lift (k r)) hNB hq
-        hs hinv fun u s' c' hs' hinv' ↦ ih u _ _ s' c' (by
-          have := hq
-          simp only [callCost, Rpm.permutationCallCost] at this ⊢
-          omega) hs' hinv' (hk u)
-    · exact choice_query _ (.inl (.inr (.inr (.inverse y)))) (fun r ↦ lazyOps.lift (k r)) hNB hq
-        hs hinv fun u s' c' hs' hinv' ↦ ih u _ _ s' c' (by
-          have := hq
-          simp only [callCost, Rpm.permutationCallCost] at this ⊢
-          omega) hs' hinv' (hk u)
+    · exact embedE_cost callCost askE_callCost _ B
+        ((by simpa using hD commitment none : Common.QueryCostAtMost
+          (choice.choosePoint commitment >>= fun pd ↦ pd.2 none) envCost B).of_bind)
+    · unfold choiceErr
+      exact le_add_of_nonneg_right (by positivity)
+  | query_bind t k ih =>
+    have hD' : ∀ commitment proof, envCost t ≤ B ∧ ∀ u, Common.QueryCostAtMost
+        (k u >>= fun c ↦ c.choosePoint commitment >>= fun pd ↦ pd.2 proof) envCost
+          (B - envCost t) := fun commitment proof ↦
+      (Common.isWeightBound_query_bind_iff _ _ _ _).mp (by
+        simpa only [bind_assoc] using hD commitment proof)
+    have hB : envCost t ≤ B := (hD' ⟨default, 0⟩ none).1
+    rw [lazyOps_env, embedE_bind]
+    have hq : embedE (liftM (ESpec.query t) : OracleComp ESpec (ESpec.Range t)) = askE t := by
+      simp [embedE]
+    rw [hq]
+    rcases t with t | ⟨data, digest⟩
+    · have hc : callCost (.inl t) = envCost (.inl t) := by
+        rcases t with _ | _ | _ <;> rfl
+      refine choice_query _ (.inl t) (fun r ↦ embedE (k r)) hNB (hc ▸ hB) hs hinv
+        fun u s' c' hs' hinv' ↦ ?_
+      rw [hc]
+      exact ih u _ _ s' c' (by omega) (hc ▸ hs') hinv' fun commitment proof ↦
+        (hD' commitment proof).2 u
+    · have hB2 : 2 ≤ B := hB
+      have e : askE (.inr (data, digest)) >>= (fun r ↦ embedE (k r)) =
+          liftM (LSpec.query (.inl (.inr (.inl data)))) >>= fun _ ↦
+            liftM (LSpec.query (.inr (.inl (data, digest)))) >>= fun r ↦ embedE (k r) := by
+        simp only [askE, bind_assoc]
+        rfl
+      rw [e]
+      refine choice_query _ (.inl (.inr (.inl data))) _ hNB (by simp only [callCost]; omega) hs
+        hinv fun u s' c' hs' hinv' ↦ ?_
+      have hNB' : N + callCost (.inl (.inr (.inl data)) : LSpec.Domain) + (B - 1) ≤ Q := by
+        simp only [callCost]; omega
+      have h2 := choice_query (fun r ↦ K (r.1.1, (r.1.2, r.2))) (.inr (.inl (data, digest)))
+        (fun r ↦ embedE (k r)) hNB' (by simp only [callCost]; omega) hs' hinv'
+        fun u' s'' c'' hs'' hinv'' ↦ by
+          have := ih u' (B - 2) (N + 2) s'' c'' (by omega) (by simpa [callCost] using hs'')
+            hinv'' fun commitment proof ↦ (hD' commitment proof).2 u'
+          simpa [callCost, envCost, show B - 1 - 1 = B - 2 by omega] using this
+      simpa [callCost] using h2
 
-/-- **The distinguisher's choice.** Let an event after the choice have probability at most `β`
+/-- **The environment's choice.** Let an event after the choice have probability at most `β`
 plus `Q₂ / 2^192` whenever the choice leaves states of size `Q₁` with the invariant of the
 simulator and chooses its point in at most `Q₂` calls, `Q₁ + Q₂ ≤ Q`. Then after the choice of a
-distinguisher of at most `Q` calls the event has probability at most `β`, `Q / 2^192` and the
+environment of at most `Q` calls the event has probability at most `β`, `Q / 2^192` and the
 coincidences of capacities: a call of the choice is paid once, by the invariant if the choice
 makes it and by the event if it is left for the point. -/
-theorem choice_step_proved {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q)
-    (K : ZeroKnowledgeChoice × (RomSim × RomCache) → ProbComp Prop) (β : ℝ≥0∞)
-    (h : ∀ (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
+theorem choice_step_proved {env : Environment} {Q : Nat}
+    (hD : env.CallsAtMost Q)
+    (K : EnvChoice × (RomSim × RomCache) → ProbComp Prop) (β : ℝ≥0∞)
+    (h : ∀ (c : EnvChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
       Sized3 Q₁ c.2.1 c.2.2 → SimInv c.2.1 c.2.2 →
-      (∀ commitment, Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost
+      (∀ commitment, Common.QueryCostAtMost (lazyOps.env (c.1.choosePoint commitment)) callCost
         Q₂) →
       Pr{let b ← K c}[b] ≤ β + ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192)) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         K}[b] ≤
       β + ENNReal.ofReal ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) := by
-  have hrun := choice_run_le K β h _ (fun choice rest hc commitment ↦ by
-    have hl := lift_bind_cost (choice.choosePoint commitment) rest 0 _ (hc commitment) pure
-      fun a r _ ↦ Common.isWeightBound_pure _ _ _
-    rwa [bind_pure, Nat.add_zero] at hl) distinguisher Q 0 _ _ (by omega) sized3_init
-    simInv_init hD
+  have hrun := choice_run_le K β h env Q 0 _ _ (by omega) sized3_init simInv_init hD
   rw [choiceRun, inRom_run, bind_map_left]
   exact hrun
 

@@ -10,7 +10,7 @@ public import PcsUse.Zk.Step.RunIdealPlant
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdeal.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-`run_le_ideal`: in the Merkle-lazy run on the honest table, after the choice of a distinguisher
+`run_le_ideal`: in the Merkle-lazy run on the honest table, after the choice of an environment
 of at most `Q` calls, the history has a mismatch, or the challenges of its opening are in a set
 `B`, or a proof of work of the opening finds no nonce, with probability at most that of a view of
 the challenges of the ideal opening (`StopView`) being in `B`, plus the freshness term and the
@@ -24,7 +24,7 @@ term of the proofs of work. It is assembled here from the steps of `RunIdealStep
 * `strategy_le`: the attempts in turn, each `plant` against a uniform point (`plant_step`), give
   the out-of-domain point of the ideal commitment (`idealPoint`).
 * `runHas_le`: the masks drawn; an edge holds the first round message rarely (`hit_le`).
-* `run_le_ideal`: the distinguisher's choice (`choice_step`), and the terms (`fresh_terms_le`).
+* `run_le_ideal`: the environment's choice (`choice_step`), and the terms (`fresh_terms_le`).
 -/
 
 @[expose] public section
@@ -262,7 +262,7 @@ end Shape
 
 /-! ## One attempt -/
 
-/-- **The error of an attempt** from states of size `N`, for a distinguisher that chooses its
+/-- **The error of an attempt** from states of size `N`, for an environment that chooses its
 point in at most `Q₂` calls: the terms of `announce_step`, `sample_step` and `opening_step`. -/
 noncomputable def attErr (N Q₂ : Nat) : ℝ≥0∞ :=
   ENNReal.ofReal (announceErr N Q₂) + (ENNReal.ofReal (invErr (N + Q₂ + openCost) 1) +
@@ -270,11 +270,11 @@ noncomputable def attErr (N Q₂ : Nat) : ℝ≥0∞ :=
 
 section Attempt
 
-variable {choice : ZeroKnowledgeChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+variable {choice : EnvChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
   (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
   {Nmax Q₂ : Nat}
   (hcalls : ∀ commitment,
-    Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂)
+    Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
   (hmax : ∀ (z : List E) (p : Vector E choice.n) (ε : E), ZkLayout.hides p = true →
     Pr{let b ← idealCoins choice.logInvRate
         (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] ≤ Pr{let b ← G z}[b])
@@ -411,7 +411,7 @@ end Attempt
 /-- **The bad runs of the strategy** from the state `st`: the history is bad (`EvTail`) or a
 proof of work finds no nonce, and no edge holds the first round message that the masks give at
 the opening's first challenge. -/
-def RunBad {choice : ZeroKnowledgeChoice} (B : Vector E choice.n → List E → Level0Coins → Prop)
+def RunBad {choice : EnvChoice} (B : Vector E choice.n → List E → Level0Coins → Prop)
     (masks : List (Vector K (2 ^ (choice.n + 2)))) (st : GState choice.n)
     (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer (GState choice.n) × Unit) : Prop :=
   (EvTail choice.data B y.1.transcript ∨
@@ -454,11 +454,11 @@ theorem idealPoint_succ_bind (m k : Nat) (g : (Fin m → E) → ProbComp Prop) :
 
 section Strategy
 
-variable {choice : ZeroKnowledgeChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+variable {choice : EnvChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
   (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
   {Nmax Q₂ : Nat}
   (hcalls : ∀ commitment,
-    Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂)
+    Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
   (hmax : ∀ (z : List E) (p : Vector E choice.n) (ε : E), ZkLayout.hides p = true →
     Pr{let b ← idealCoins choice.logInvRate
         (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] ≤ Pr{let b ← G z}[b])
@@ -591,13 +591,13 @@ theorem prEvent_bind_le_add2 {α : Type} (mx : ProbComp α) (f g k : α → Prob
     (by simpa only [id_map'] using h)
   simpa only [id_map'] using h'
 
-/-- **The run after the distinguisher's choice against the ideal commitment**: the event of the opening is on the challenges of the history (`OpenedIn`), and `G`
+/-- **The run after the environment's choice against the ideal commitment**: the event of the opening is on the challenges of the history (`OpenedIn`), and `G`
 bounds the views of the ideal challenges that are in `B`. -/
 theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop)
-    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (hvalid : ZkLayout.Valid c.1.n c.1.logInvRate)
+    (c : EnvChoice × (RomSim × RomCache)) (hvalid : ZkLayout.Valid c.1.n c.1.logInvRate)
     (G : List E → ProbComp Prop) {Q₁ Q₂ : Nat}
     (hcalls : ∀ commitment,
-      Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost Q₂)
+      Common.QueryCostAtMost (lazyOps.env (c.1.choosePoint commitment)) callCost Q₂)
     (hmax : ∀ (z : List E) (p : Vector E c.1.n) (ε : E), ZkLayout.hides p = true →
       Pr{let b ← idealCoins c.1.logInvRate
           (fun p z coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p z c') p z ε}[b] ≤
@@ -713,7 +713,7 @@ theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q
   linarith
 
 set_option exponentiation.threshold 600 in
-/-- **The terms of the steps are within the freshness term**, for a distinguisher of at most `Q`
+/-- **The terms of the steps are within the freshness term**, for an environment of at most `Q`
 calls, `Q₁` of them in its choice and `Q₂` for its point, where the first part of the freshness
 term is below one. -/
 theorem fresh_terms_le {Q Q₁ Q₂ : Nat} (hQ : Q₁ + Q₂ ≤ Q) (hsmall : Q + 2 ^ 34 ≤ 2 ^ 191) :
@@ -732,7 +732,7 @@ theorem fresh_terms_le {Q Q₁ Q₂ : Nat} (hQ : Q₁ + Q₂ ≤ Q) (hsmall : Q 
   linarith
 
 set_option exponentiation.threshold 600 in
-/-- **The part of the freshness term that the distinguisher's choice pays**, `tail`, and the rest,
+/-- **The part of the freshness term that the environment's choice pays**, `tail`, and the rest,
 which is not negative and holds the terms of the steps, where the first part of the freshness
 term is below one. -/
 theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 34 ≤ 2 ^ 191) :
@@ -767,11 +767,11 @@ set_option exponentiation.threshold 600 in
 challenges that a view (`StopView`) of the challenges of the ideal opening meets with
 probability at most `δ`, and that holds at the out-of-domain points the layout does not admit
 (`ZkLayout.oodOk`). Then in the Merkle-lazy run of the strategy on the honest
-table, after the choice of a distinguisher of at most `Q` calls, the history has a mismatch, or
+table, after the choice of an environment of at most `Q` calls, the history has a mismatch, or
 the challenges of its opening are in `B`, or a proof of work of the opening finds no nonce, with
 probability at most `δ` plus the freshness term and the term of the proofs of work. -/
-theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q)
+theorem run_le_ideal {env : Environment} {Q : Nat}
+    (hD : env.CallsAtMost Q)
     (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
     (hB : ∀ (n logInvRate : Nat), ZkLayout.Valid n logInvRate →
       ∀ choose : List E → Vector E n × E, (∀ z, ZkLayout.hides (choose z).1 = true) →
@@ -781,7 +781,7 @@ theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
             choose queries}[b] ≤ δ)
     (hood : ∀ (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins),
       ¬ZkLayout.oodOk z → B n logInvRate p z c) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas realPick fun choice τ g ↦
           Mismatch choice.data τ ∨ OpenedIn (B choice.n choice.logInvRate) τ ∨
             g.driver.failed = true}[b] ≤

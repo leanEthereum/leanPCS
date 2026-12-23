@@ -6,6 +6,7 @@ public import PcsUse.Zk.Stop.Real
 public import PcsUse.Zk.Step.RomCloseLazy
 public import PcsUse.Zk.Step.EverBad
 public import PcsUse.Zk.Step.RefuseClose
+public import PcsUse.Zk.Step.EnvLift
 
 /-!
 # One leanPCS opening in a masked layout is zero knowledge
@@ -15,14 +16,16 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Main.lean` 
 
 `zeroKnowledge_holds : ZeroKnowledge zkSimulator zkBound`, for any `ZkLayout` with its facts
 (`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`), from the steps of `Stop/Real.lean`, `Step/` and
-`Simulator.lean` (`zeroKnowledge_of_steps`). Every world after the real one runs the opening that
-stops at the first fold challenge of level `0` in `K`, on both sides of the Fiat-Shamir run
-(`stopInK`, `stopScript`), and so does the simulator:
+`Simulator.lean` (`zeroKnowledge_of_steps`). The three steps between `romWorldE` and the ideal
+world hold for every environment (`Environment`, `Hybrids.lean`); the distinguisher's (`envOf`)
+is the one used here (`romWorld_eq_romWorldE`, `envOf_callsAtMost`). Every world after the real
+one runs the opening that stops at the first fold challenge of level `0` in `K`, on both sides of
+the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator:
 
 | step | from | to | error |
 | --- | --- | --- | --- |
 | `RealCloseRom` | the real world | `romWorld` | `(Q + 2^82)² / 2^508` |
-| `RomCloseLazy` | `romWorld` | `lazyWorld false realPick` | `lazyError Q` |
+| `RomCloseLazy` | `romWorldE` | `lazyWorld false realPick` | `lazyError Q` |
 | `LazyCloseFake` | `lazyWorld false realPick` | `lazyWorld false fakePick` | `wordsError Q` |
 | `RefuseClose` | `lazyWorld false fakePick` | `lazyWorld true fakePick` | `refuseError Q` |
 | `IdealEq` | `lazyWorld true fakePick` | the ideal world | `0` |
@@ -122,10 +125,11 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
     ZeroKnowledge zkSimulator zkBound := by
   intro distinguisher Q hD
   have h1 := hreal distinguisher Q hD
-  rw [transferError_eq] at h1
-  have h2 := hlazy distinguisher Q hD
-  have h3 := hwords distinguisher Q hD
-  have h4 := hrefuse distinguisher Q hD
+  rw [transferError_eq, romWorld_eq_romWorldE] at h1
+  have hE := envOf_callsAtMost hD
+  have h2 := hlazy (envOf distinguisher) Q hE
+  have h3 := hwords (envOf distinguisher) Q hE
+  have h4 := hrefuse (envOf distinguisher) Q hE
   rw [← hideal distinguisher] at h4
   have hl : (0 : Rat) ≤ lazyError Q := lazyError_nonneg Q
   have hw : (0 : Rat) ≤ wordsError Q := wordsError_nonneg Q
@@ -142,6 +146,28 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
 for the simulator `zkSimulator`, within `zkBound`, given the layout's facts. -/
 theorem zeroKnowledge_holds : ZeroKnowledge zkSimulator zkBound :=
   zeroKnowledge_of_steps real_close_rom rom_close_lazy lazy_close_fake refuse_close ideal_eq
+
+/-! ## The steps, for every environment -/
+
+/-- info: 'LeanPcs.Zk.Masked.rom_close_lazy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms rom_close_lazy
+
+/-- info: 'LeanPcs.Zk.Masked.lazy_close_fake' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms lazy_close_fake
+
+/-- info: 'LeanPcs.Zk.Masked.refuse_close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms refuse_close
+
+/-- info: 'LeanPcs.Zk.Masked.romWorld_eq_romWorldE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms romWorld_eq_romWorldE
+
+/-- info: 'LeanPcs.Zk.Masked.envOf_callsAtMost' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms envOf_callsAtMost
 
 end LeanPcs.Zk.Masked
 
