@@ -37,7 +37,7 @@ def foldLow (t : Array E) (r : E) : Array E :=
 /-- The coefficients `g[i][j]` of `u_0^i u_1^j` (`i, j ≤ 2`), `3 i + j`, of `Σ_rest W(u_0, u_1, rest) C(u_0, u_1, rest)`
 for one stack's tables (the pair's variables the low two). -/
 def pairCoefficients (w c : Array E) : Array E :=
-  (List.range (w.size / 4)).foldl (fun g q ↦
+  Nat.fold (w.size / 4) (fun q _ g ↦
     let at_ := fun (t : Array E) (k : Nat) ↦ t.getD (4 * q + k) 0
     let (w0, w1, w2, w3) := (at_ w 0, at_ w 1, at_ w 2, at_ w 3)
     let (c0, c1, c2, c3) := (at_ c 0, at_ c 1, at_ c 2, at_ c 3)
@@ -119,7 +119,7 @@ def batchRounds {m : Type → Type} [Monad m] (π : KeccakState → m KeccakStat
       let (q0, q2) := (List.range t.stacks.size).foldl (fun (q0, q2) k ↦
         let w := t.weights.getD k #[]
         let s := t.stacks.getD k #[]
-        let (a, b) := (List.range (w.size / 2)).foldl (fun (a, b) i ↦
+        let (a, b) := Nat.fold (w.size / 2) (fun i _ (a, b) ↦
           let (w0, w1, c0, c1) := (w.getD (2 * i) 0, w.getD (2 * i + 1) 0, s.getD (2 * i) 0, s.getD (2 * i + 1) 0)
           (a + w0 * c0, b + (w0 + w1) * (c0 + c1))) ((0 : E), (0 : E))
         (q0 + scales.getD k 0 * a, q2 + scales.getD k 0 * b)) ((0 : E), (0 : E))

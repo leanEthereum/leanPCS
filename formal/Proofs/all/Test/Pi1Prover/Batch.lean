@@ -29,6 +29,11 @@ def commitmentName : Commitment → String
 /-- The milliseconds since `start`. -/
 def since (start : Nat) : IO Nat := do pure ((← IO.monoMsNow) - start)
 
+/-- Print a line now. -/
+def say (line : String) : IO Unit := do
+  IO.println line
+  (← IO.getStdout).flush
+
 /-- The phase's checks. -/
 def check (d : Dump) : IO Bool := do
   let seed := Test.unhex ((d.field "seed").headD "")
@@ -40,16 +45,18 @@ def check (d : Dump) : IO Bool := do
   let run : ChannelM Id (CombinedOut E) := reduceCombined d.shape (publicWords d.publicInput)
   let (result, channel) := Id.run ((run.run perm).run.run (KeccakChannel.start seed (stream.take cut)))
   let .ok out := result | do
-    IO.println "FAIL batch: reduceCombined rejects the stream so far"
+    say "FAIL batch: reduceCombined rejects the stream so far"
     pure false
-  IO.println s!"     batch: reduceCombined in {← since start} ms"
+  say s!"     batch: reduceCombined in {← since start} ms"
   let late := d.challenges "late"
   ok := (← report "batch: λ, f_4, f_5" ([out.lambda, out.ringMap.getD 4 0, out.ringMap.getD 5 0].map showE)
     ((late.drop 1).map showE)) && ok
   ok := (← report "batch: channel consumed" [channel.cursor] [cut]) && ok
+  (← IO.getStdout).flush
   let combinedLean := out.combined.map fun (c, claim) ↦ s!"{commitmentName c} {claim.relations} {showE claim.value}"
   let combinedRust := (d.fields "combined").map fun w ↦ " ".intercalate w
   ok := (← report "batch: combined claims" combinedLean combinedRust) && ok
+  (← IO.getStdout).flush
   -- The batch.
   let c1 ← d.kWords "c1.bin"
   let c2 ← d.kWords "c2.bin"
@@ -58,15 +65,23 @@ def check (d : Dump) : IO Bool := do
     | .c1 => c1
     | .c2 => c2
     | .setup => setup
+  for (c, claim) in out.combined do
+    let layout := ((out.layouts.find? (·.1 == c)).map (·.2)).getD default
+    let start ← IO.monoMsNow
+    let table := weightTable claim layout out.ringMap
+    let total := table.foldl (· + ·) 0
+    say s!"     batch: {commitmentName c}'s weight table, {table.size} words (sum {showE total}), in {← since start} ms"
   let start ← IO.monoMsNow
   let (batched, after) := Id.run ((batchProve perm out.combined out.layouts out.ringMap out.lambda stacks).run
     channel)
   let some (point, _) := batched | do
-    IO.println "FAIL batch: batchProve gives none"
+    say "FAIL batch: batchProve gives none"
     pure false
-  IO.println s!"     batch: batchProve in {← since start} ms"
+  say s!"     batch: batchProve in {← since start} ms"
   ok := (← report "batch: messages" (after.stream.toList.drop cut) (stream.drop cut)) && ok
+  (← IO.getStdout).flush
   ok := (← report "batch: point" (point.map showE) ((d.challenges "batch").map showE)) && ok
+  (← IO.getStdout).flush
   -- The openings.
   let claims := (d.fields "claim").map fun w ↦ Test.unhex (w.headD "")
   let proofs := (d.fields "proof").map fun w ↦ Test.unhex (w.headD "")
@@ -78,20 +93,22 @@ def check (d : Dump) : IO Bool := do
     let shape : LeanPcs.Shape := ⟨layout.vars, Frame.logInvRate⟩
     let start ← IO.monoMsNow
     let some committed := Id.run (LeanPcs.Prover.commit perm shape (Vector.ofFn fun i ↦ words.getD i.val 0)) | do
-      IO.println s!"FAIL batch: {commitmentName c} not committed"
+      say s!"FAIL batch: {commitmentName c} not committed"
       return false
     let committedMs ← since start
     let start ← IO.monoMsNow
     let some (claim, proof) := Id.run (openingWith perm committed point) | do
-      IO.println s!"FAIL batch: {commitmentName c} not opened"
+      say s!"FAIL batch: {commitmentName c} not opened"
       return false
-    IO.println s!"     batch: {commitmentName c} committed in {committedMs} ms, opened in {← since start} ms"
+    say s!"     batch: {commitmentName c} committed in {committedMs} ms, opened in {← since start} ms"
     leanClaims := leanClaims ++ [claim]
     leanProofs := leanProofs ++ [proof]
   for (label, lean, rust) in [("claim", leanClaims, claims), ("opening", leanProofs, proofs)] do
     ok := (← report s!"batch: {label}s' count" [lean.length] [rust.length]) && ok
+    (← IO.getStdout).flush
     for ((a, b), k) in (lean.zip rust).zipIdx do
       ok := (← report s!"batch: {label} {k} bytes" a b) && ok
+      (← IO.getStdout).flush
   pure ok
 
 end Pi1Prover.BatchPhase

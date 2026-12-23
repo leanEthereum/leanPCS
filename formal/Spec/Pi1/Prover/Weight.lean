@@ -61,7 +61,7 @@ def linearImages (coefficients : Array E) : Array E :=
 /-- A `GF(2)`-linear map of `E` applied, from its basis images. -/
 def applyLinear (images : Array E) (x : E) : E :=
   let limb := fun (base : Nat) (lane : UInt64) (acc : E) ↦
-    (List.range 64).foldl (fun acc i ↦
+    Nat.fold 64 (fun i _ acc ↦
       if (lane >>> i.toUInt64) &&& 1 = 1 then acc + images.getD (base + i) 0 else acc) acc
   limb 128 x.c2.lane (limb 64 x.c1.lane (limb 0 x.c0.lane 0))
 
@@ -70,7 +70,7 @@ def limbBasisE : List E := [eNew 1 0 0, eNew 0 1 0, eNew 0 0 1]
 
 /-- Add `scale · values[i]` at `offset + i`. -/
 def addScaledAt (table : Array E) (offset : Nat) (scale : E) (values : Array E) : Array E :=
-  (List.range values.size).foldl (fun t i ↦ t.modify (offset + i) (· + scale * values.getD i 0)) table
+  Nat.fold values.size (fun i _ t ↦ t.modify (offset + i) (· + scale * values.getD i 0)) table
 
 /-- **The weight table** of a combined claim on a stack of `layout` (`Weight::new`, written out over `2^vars` words),
 the ring switch's term by `ringMap`. -/
@@ -93,7 +93,7 @@ def weightTable (claim : Combined E) (layout : StackLayout) (ringMap : List E) :
       let point := claim.points.getD p []
       let slotBits := qflockVars - point.length
       let e := eqTable point
-      ((List.range e.size).foldl (fun t m ↦
+      (Nat.fold e.size (fun m _ t ↦
         t.modify (qflockOffset + j + 2 ^ slotBits * m) (· + coefficient * e.getD m 0)) table, cache)
     | _ =>
       let limbs := layout.limbs column
