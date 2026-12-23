@@ -442,6 +442,71 @@ theorem foldCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {a : Arra
       fun ks hks ↦ ?_
     simpa [IsA] using hks
 
+omit C in
+/-- `ρ, ρ², …`, `n` squarings. -/
+def sqFold (rho : E) (n : Nat) : Array E :=
+  (List.range n).foldl (fun (out : Array E) _ ↦ out.push (let x := out.back!; x * x)) #[rho]
+
+omit C in
+theorem size_sqFold (rho : E) (n : Nat) : (sqFold rho n).size = n + 1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [sqFold, List.range_succ, List.foldl_append] at ih ⊢; exact ih
+
+omit C in
+theorem sqFold_take (rho : E) {r : Nat} (hr : 1 ≤ r) : (sqFold rho r).take r = sqFold rho (r - 1) := by
+  obtain ⟨n, rfl⟩ : ∃ n, r = n + 1 := ⟨r - 1, by omega⟩
+  have e : sqFold rho (n + 1) = (sqFold rho n).push (let x := (sqFold rho n).back!; x * x) := by
+    simp [sqFold, List.range_succ, List.foldl_append]
+  rw [e, Nat.add_sub_cancel]
+  apply Array.ext'
+  rw [Array.take_eq_extract, Array.toList_extract, Array.toList_push, List.extract_eq_take_drop]
+  simp only [Nat.sub_zero, List.drop_zero]
+  rw [List.take_append_of_le_length (by simp [size_sqFold]), List.take_of_length_le (by simp [size_sqFold])]
+
+theorem witnessByValuesR_is {a : Array Nat} {ae : Array E} (ha : C.IsA a ae) {rho : Nat} {re : E}
+    (hrho : C.Is rho re) {w : Array Nat} {we : Array E} (hw : C.IsA w we) {r : Nat} (hr : 1 ≤ r) (mm : Nat) :
+    Holds (witnessByValuesR C.ix a rho w r mm) fun c ↦
+      C.IsL c.1 (witnessByValues ae re we r mm).1 ∧ C.Is c.2 (witnessByValues ae re we r mm).2 := by
+  unfold witnessByValuesR witnessByValues
+  have hrhos : Holds ((List.range (r - 1)).foldlM (fun (out : Array Nat) _ ↦ do
+      let x ← out.back?
+      pure (out.push (← mul C.ix x x))) #[rho]) fun k ↦ C.IsA k (sqFold re (r - 1)) := by
+    refine holds_foldlM (R := C.IsA) _ (fun _ _ out oe h ↦ ?_) _ _ (List.Forall₂.cons hrho List.Forall₂.nil)
+    apply Holds.bind
+    refine (C.back?_is h).weaken fun x hx ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hx hx).weaken fun y hy ↦ Holds.pure (Ctx.IsA.push C h hy)
+  rw [show ((List.range r).foldl (fun (out : Array E) _ ↦ out.push (let x := out.back!; x * x)) #[re]).take r =
+    sqFold re (r - 1) from sqFold_take re hr]
+  apply Holds.bind
+  refine hrhos.weaken fun rhos hrh ↦ ?_
+  simp only [stackVars]
+  apply Holds.bind
+  refine (holds_foldlM (R := C.IsA) (F := fun f l ↦ ((List.range (2 ^ l)).map fun j ↦
+      at! f j + at! (sqFold re (r - 1)) l * (at! f j + at! f (j + 2 ^ l))).toArray) _
+    (fun l _ f fe h ↦ ?_) _ _ ha).weaken fun fold hf ↦ ?_
+  · apply Holds.bind
+    refine (holds_mapM (R := C.Is) _ fun j _ ↦ ?_).weaken fun next hn ↦ Holds.pure (by simpa [IsA] using hn)
+    apply Holds.bind
+    refine (C.atR_is h j).weaken fun x hx ↦ ?_
+    apply Holds.bind
+    refine (C.atR_is hrh l).weaken fun q hq ↦ ?_
+    apply Holds.bind
+    refine (C.atR_is h j).weaken fun x' hx' ↦ ?_
+    apply Holds.bind
+    refine (C.atR_is h _).weaken fun y hy ↦ ?_
+    apply Holds.bind
+    refine (C.add_is hx' hy).weaken fun s hs ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hq hs).weaken fun m hm ↦ ?_
+    exact C.add_is hx hm
+  · apply Holds.bind
+    refine (C.paddedR_is (List.rel_append hrh (List.forall₂_take _ (List.forall₂_drop _ hw))) _).weaken
+      fun pt hpt ↦ ?_
+    apply Holds.bind
+    exact (C.atR_is hf 0).weaken fun v hv ↦ Holds.pure ⟨hpt, hv⟩
+
 end Ctx
 
 end Pi2.Contract
