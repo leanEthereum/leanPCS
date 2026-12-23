@@ -21,28 +21,6 @@ open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters
 
 /-! ## The columns `linearise` leaves -/
 
-/-- `linearise`'s `add` on the columns alone. -/
-def addColE (cols : Array Nat) (column : Nat) : Array Nat :=
-  match cols.findIdx? (· == column) with
-  | some _ => cols
-  | none => cols.push column
-
-/-- One monomial's step of `linearise` on the columns alone (`sent` the sent columns). -/
-def lineariseColStepE (sent : Array Bool) (cols : Array Nat) (mc : List Nat × E) : Array Nat :=
-  if mc.2 = 0 then cols
-  else
-    match mc.1 with
-    | [i] => if sent.getD i false then cols else addColE cols i
-    | [i, j] => match sent.getD i false, sent.getD j false with
-      | true, false => addColE cols j
-      | false, true => addColE cols i
-      | _, _ => cols
-    | _ => cols
-
-/-- **The columns `linearise(tuple, weights, sent)` leaves**, from the weights' number and the sent columns. -/
-def lineariseColsE (tuple : List Form) (nw : Nat) (sent : Array Bool) : Array Nat :=
-  (tuple.take nw).foldl (fun cols form ↦ form.terms.foldl (lineariseColStepE sent) cols) #[]
-
 theorem findIdx?_map_fst (terms : Array (Nat × E)) (column : Nat) :
     (terms.map Prod.fst).findIdx? (· == column) = terms.findIdx? (·.1 == column) := by
   rw [Array.findIdx?_map]
@@ -54,7 +32,6 @@ theorem map_fst_addTermE (terms : Array (Nat × E)) (column : Nat) (c : E) :
   rw [findIdx?_map_fst]
   split
   · rename_i i hi
-    simp only [hi]
     have hlt : i < terms.size := (Array.findIdx?_eq_some_iff_getElem.mp hi).1
     have hcol : terms[i].1 = column := by
       have := (Array.findIdx?_eq_some_iff_getElem.mp hi).2.1
@@ -64,8 +41,7 @@ theorem map_fst_addTermE (terms : Array (Nat × E)) (column : Nat) (c : E) :
     by_cases hk : i = k
     · subst hk; simp [hcol]
     · rw [Array.getElem_setIfInBounds_ne _ hk]
-  · rename_i hi
-    simp [hi]
+  · simp_all
 
 
 

@@ -221,31 +221,80 @@ def lineariseE (tuple : List Form) (weights : List E) (sent : Array (Option E)) 
   (acc.1, acc.2.toList)
 
 
+/-- `linearise`'s `add` on the columns alone. -/
+def addColE (cols : Array Nat) (column : Nat) : Array Nat :=
+  match cols.findIdx? (· == column) with
+  | some _ => cols
+  | none => cols.push column
+
+/-- One monomial's step of `linearise` on the columns alone (`sent` the sent columns). -/
+def lineariseColStepE (sent : Array Bool) (cols : Array Nat) (mc : List Nat × E) : Array Nat :=
+  if mc.2 = 0 then cols
+  else
+    match mc.1 with
+    | [i] => if sent.getD i false then cols else addColE cols i
+    | [i, j] => match sent.getD i false, sent.getD j false with
+      | true, false => addColE cols j
+      | false, true => addColE cols i
+      | _, _ => cols
+    | _ => cols
+
+/-- **The columns `linearise(tuple, weights, sent)` leaves**, from the weights' number and the sent columns. -/
+def lineariseColsE (tuple : List Form) (nw : Nat) (sent : Array Bool) : Array Nat :=
+  (tuple.take nw).foldl (fun cols form ↦ form.terms.foldl (lineariseColStepE sent) cols) #[]
+
+/-- **A fold that reads**: each item `a` takes the next `k a` values. -/
+def foldReads {σ α : Type} (step : σ → α → List E → σ) (k : α → Nat) : List α → σ → List E → σ
+  | [], s, _ => s
+  | a :: l, s, vs => foldReads step k l (step s a (vs.take (k a))) (vs.drop (k a))
+
+/-- A table's sent columns. -/
+def sentPatternE (t : KeccakVm.Table) : Array Bool :=
+  (sentColumns t).foldl (fun s c ↦ s.set! c true) (Array.replicate t.width false)
+
+/-- The fingerprints a flush reads: its pull's where `linearise` leaves terms, its push's where the difference's
+does (the bus's 16 weights). -/
+def flushReadsE (pattern : Array Bool) (pp : List Form × List Form) : Nat :=
+  (if (lineariseColsE pp.1 16 pattern).isEmpty then 0 else 1) +
+    if (lineariseColsE (flushDifference pp.2 pp.1) 16 pattern).isEmpty then 0 else 1
+
+/-- **The values a table part reads**: its sent values and its flushes' fingerprints. -/
+def tableReadsE (t : KeccakVm.Table) : Nat :=
+  (sentColumns t).length + ((t.flushes.pull.zip t.flushes.push).map (flushReadsE (sentPatternE t))).sum
+
+/-- A table's sent values (each bound by a relation at the point). -/
+def tableSentE (t : KeccakVm.Table) (pt : List E) (vals : List E) : Array (Option E) × Array (Relation E) :=
+  ((sentColumns t).zip vals).foldl (fun (acc : Array (Option E) × Array (Relation E)) cv ↦
+    (acc.1.set! cv.1 (some cv.2), acc.2.push ⟨[term (.table t.opcode cv.1) pt 1], cv.2⟩))
+    (Array.replicate t.width (none : Option E), (#[] : Array (Relation E)))
+
+/-- **A flush's step** on the fingerprints it reads (`vs`): its pull and push fingerprints, read where the sent values
+do not give them, the products updated. -/
+def flushStepE (t : KeccakVm.Table) (pt weights : List E) (beta : E) (sent : Array (Option E))
+    (acc : E × E × Array (Relation E)) (pp : List Form × List Form) (vs : List E) : E × E × Array (Relation E) :=
+  let (pull, push, rels) := acc
+  let (pulled, pushed) := pp
+  let boundTerms := fun (terms : List (Nat × E)) ↦ terms.map fun (c, k) ↦ term (.table t.opcode c) pt k
+  let (known, terms) := lineariseE pulled weights sent
+  let (dPull, rels, i) := if terms.isEmpty then (beta + known, rels, 0)
+    else (vs.getD 0 0, rels.push ⟨boundTerms terms, vs.getD 0 0 + beta + known⟩, 1)
+  let (knownDifference, differenceTerms) := lineariseE (flushDifference pushed pulled) weights sent
+  let (dPush, rels) := if differenceTerms.isEmpty then (dPull + knownDifference, rels)
+    else
+      let (known, terms) := lineariseE pushed weights sent
+      (vs.getD i 0, rels.push ⟨boundTerms terms, vs.getD i 0 + beta + known⟩)
+  (pull * dPull, push * dPush, rels)
+
 /-- **`table_part`** on the values it reads: the table's part, its relations, the values left. -/
 def tablePartE (t : KeccakVm.Table) (logHeight : Nat) (weights : List E) (beta : E) (point : List E)
     (vals : List E) : (TablePart E × List (Relation E)) × List E :=
-  let at_ := fun c ↦ Column.table t.opcode c
   let pt := point.take logHeight
-  let (sent, rels, vals) := (sentColumns t).foldl
-    (fun (acc : Array (Option E) × Array (Relation E) × List E) c ↦
-      let (sent, rels, vals) := acc
-      let value := vals.headD 0
-      (sent.set! c (some value), rels.push ⟨[term (at_ c) pt 1], value⟩, vals.tail))
-    (Array.replicate t.width (none : Option E), (#[] : Array (Relation E)), vals)
-  let boundTerms := fun (terms : List (Nat × E)) ↦ terms.map fun (c, coefficient) ↦ term (at_ c) pt coefficient
-  let (pull, push, rels, vals) := (t.flushes.pull.zip t.flushes.push).foldl
-    (fun (acc : E × E × Array (Relation E) × List E) (pulled, pushed) ↦
-      let (pull, push, rels, vals) := acc
-      let (known, terms) := lineariseE pulled weights sent
-      let (dPull, rels, vals) := if terms.isEmpty then (beta + known, rels, vals)
-        else (vals.headD 0, rels.push ⟨boundTerms terms, vals.headD 0 + beta + known⟩, vals.tail)
-      let (knownDifference, differenceTerms) := lineariseE (flushDifference pushed pulled) weights sent
-      let (dPush, rels, vals) := if differenceTerms.isEmpty then (dPull + knownDifference, rels, vals)
-        else
-          let (known, terms) := lineariseE pushed weights sent
-          (vals.headD 0, rels.push ⟨boundTerms terms, vals.headD 0 + beta + known⟩, vals.tail)
-      (pull * dPull, push * dPush, rels, vals)) ((1 : E), (1 : E), rels, vals)
-  ((⟨pull, push, sent⟩, rels.toList), vals)
+  let n := (sentColumns t).length
+  let (sent, rels) := tableSentE t pt (vals.take n)
+  let (pull, push, rels) := foldReads (flushStepE t pt weights beta sent) (flushReadsE (sentPatternE t))
+    (t.flushes.pull.zip t.flushes.push) ((1 : E), (1 : E), rels) (vals.drop n)
+  ((⟨pull, push, sent⟩, rels.toList), vals.drop (tableReadsE t))
+
 
 /-- `quotient_terms(column, sizes, w, scale)`. -/
 def quotientTermsE (column : Nat → Column) (sizes : List Nat) (w : List E) (scale : E) : List (Term E) :=
