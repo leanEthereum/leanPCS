@@ -72,7 +72,7 @@ theorem keccak32_sound (h : circuitCheck .thirtyTwo graph iv = true)
 
 end Pi2.Circuit
 
-/-! ## What remains: the circuit computes π1's recorded graph (a target, not proved) -/
+/-! ## The end fact: the circuit computes π1's recorded graph (proved in `Pi2.Circuit.Accepts`) -/
 
 namespace Pi2.Circuit
 
@@ -89,14 +89,13 @@ def portOf (c : Layout.Circuit) (src : Layout.Source) : Nat := (c.ports.findIdx?
 def statementBytes (c : Layout.Circuit) (w : Nat → K) : Spec.Bytes :=
   (List.range 4).flatMap fun l ↦ Spec.beBytes 8 (portLimb c w (portOf c .statement) l).lane.toNat
 
-/-- **The fact the recursion's soundness takes of π2's circuit (`Pi2CircuitAccepts`), not proved here**: on a witness
+/-- **The fact the recursion's soundness takes of π2's circuit (`Pi2CircuitAccepts`)**: on a witness
 satisfying the compiled circuit whose zero and padding ports carry zeros (the public side gives them zero), π1's
 recorded graph, run on the public input the statement port spells and the stream the witness holds (`streamOf`, the
 plan's cell map: `Spec.Pi2.pi1StreamOf`'s), accepts; and the port of the `i`-th hashed claim carries
 `h40("leanPCS-claim", ·)` of the claim it returns, limb `l` the big-endian word of bytes `8l .. 8l + 8`
-(`Source.claimHash`). Proved so far: every placement carries its value's word and every Keccak-f instance computes
-`keccakF1600` (`placements_sound`, `keccak8_sound`, `keccak32_sound`); left: the sponges, packings, `E` units and
-claim hashes above them, the graph's nodes in order, the expansion of the ring weights. -/
+(`Source.claimHash`). Proved, with `streamOf` the stream the witness's free bits and free limbs spell
+(`Pi2.Circuit.streamOf`), from the evaluated `Pi2.Circuit.acceptsCheck` (`Pi2.Circuit.pi2CircuitAccepts_of_check`). -/
 def Pi2CircuitAccepts (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) (streamOf : (Nat → K) → Spec.Bytes) :
     Prop :=
   let c := compileLayout rows graph iv
