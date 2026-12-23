@@ -31,6 +31,7 @@ namespace PcsUse
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open Security.Frame (recorded)
 
 /-! ## Capacity freshness -/
 
@@ -260,6 +261,178 @@ theorem mem_simEvals_of_run {L : SimLog} (h : CapFree L) {m : Bytes} {t : SpSt}
   refine List.mem_map.mpr ⟨(m, t.1.1), List.mem_filterMap.mpr ⟨_, hc, ?_⟩, rfl⟩
   rw [(pcsKit.pad.unpad_eq_some_iff _ m).mpr rfl]
   rfl
+
+/-! ## On the transcript -/
+
+/-- **A forward query of the transcript and its answer**, on states with a digest part of 40
+bytes. -/
+def FwdIn (T : PermutationTranscript) (p : SpSt × SpSt) : Prop :=
+  (Common.PermutationQuery.forward p.1, p.2) ∈ T.map pcsKit.entryTo
+
+/-- **A bad step of the transcript**: its replay is not capacity-fresh. -/
+def CapBad (T : PermutationTranscript) : Prop := ¬ CapFree (T.map pcsKit.entryTo)
+
+/-- **A sponge run of a message's padding in a transcript is an evaluation of it**, unless the
+transcript has a bad step. -/
+theorem mem_pcsEvaluations_of_run {T : PermutationTranscript} (h : ¬ CapBad T) {m : Bytes}
+    {t : SpSt} (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad m) t) :
+    (m, pcsKit.digest.symm t.1.1) ∈ pcsEvaluations T := by
+  rw [pcsEvaluations_eq]
+  exact mem_simEvals_of_run (not_not.mp h) hrun
+
+/-- A step of the replay adds at most one evaluation. -/
+theorem simEvals_replayStep_le (σ : SimSt) (e : SpQuery × SpSt) :
+    ∃ l : Evals, l.length ≤ 1 ∧ simEvals (Common.replayStep σ e) = l ++ simEvals σ := by
+  obtain ⟨l, hl⟩ := simEvals_replayStep σ e
+  refine ⟨l, ?_, hl⟩
+  have h := length_simPaths_replayStep σ e
+  have hlen := congrArg List.length hl
+  simp only [simEvals, List.length_map, List.length_append] at hlen
+  omega
+
+/-- **Without a changed answer, an evaluation of the transcript is its answer.** -/
+theorem answersOf_of_mem {Bad : BadSet} {T : PermutationTranscript} (hT : ¬ FreshBad Bad T)
+    {m : Bytes} {d : Digest320} (hm : (m, d) ∈ pcsEvaluations T) : answersOf T m = some d := by
+  suffices h : ∀ n, n ≤ T.length → (m, d) ∈ pcsEvaluations (T.take n) →
+      ∃ k, answersOf (T.take k) m = some d by
+    obtain ⟨k, hk⟩ := h T.length le_rfl (by rwa [List.take_length])
+    exact answersOf_take_end hT hk
+  intro n
+  induction n with
+  | zero =>
+    intro _ h0
+    rw [List.take_zero, pcsEvaluations_eq, List.map_nil] at h0
+    have : simEvals (Common.replay pcsKit.iv []) = [] := by
+      rw [simEvals, List.map_eq_nil_iff, ← List.length_eq_zero_iff]
+      exact length_simPaths_init
+    rw [this] at h0
+    cases h0
+  | succ n ih =>
+    intro hn hmem
+    have hnT : n < T.length := by omega
+    rw [pcsEvaluations_eq, List.take_add_one, List.getElem?_eq_getElem hnT, Option.toList_some,
+      List.map_append, List.map_singleton, replay_append] at hmem
+    obtain ⟨l, hl1, hl⟩ := simEvals_replayStep_le
+      (Common.replay pcsKit.iv ((T.take n).map pcsKit.entryTo)) (pcsKit.entryTo T[n])
+    rw [hl] at hmem
+    rcases List.mem_append.mp hmem with hin | hold
+    · refine ⟨n + 1, ?_⟩
+      obtain ⟨p, rfl⟩ : ∃ p, l = [p] := by
+        rcases l with _ | ⟨p, _ | ⟨q, l⟩⟩
+        · cases hin
+        · exact ⟨p, rfl⟩
+        · simp at hl1
+      rw [List.mem_singleton] at hin
+      subst hin
+      rw [answersOf_take_succ T hnT, simAnswers, hl]
+      simp [lookupEval]
+    · exact ih (by omega) (by rwa [pcsEvaluations_eq])
+
+/-- **A sponge run of a message's padding in a transcript is its answer**, unless the transcript
+has a bad step or a changed answer. -/
+theorem answersOf_of_run {Bad : BadSet} {T : PermutationTranscript} (hcap : ¬ CapBad T)
+    (hT : ¬ FreshBad Bad T) {m : Bytes} {t : SpSt}
+    (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad m) t) :
+    answersOf T m = some (pcsKit.digest.symm t.1.1) :=
+  answersOf_of_mem hT (mem_pcsEvaluations_of_run hcap hrun)
+
+/-- More queries, more runs. -/
+theorem FwdIn.mono {T T' : PermutationTranscript} (h : T <+: T') {p : SpSt × SpSt}
+    (hp : FwdIn T p) : FwdIn T' p :=
+  (h.map _).subset hp
+
+/-! ## Every path of a computation -/
+
+/-- **Every path of a computation ends in a value with `P`**, whatever the answers. -/
+def Always {α : Type} : Rpm.Comp α → (α → Prop) → Prop
+  | .pure a, P => P a
+  | .query _ k, P => ∀ r, Always (k r) P
+
+theorem Always.mono {α : Type} {P Q : α → Prop} (hPQ : ∀ a, P a → Q a) :
+    ∀ {c : Rpm.Comp α}, Always c P → Always c Q
+  | .pure a, h => hPQ a h
+  | .query _ k, h => fun r ↦ Always.mono hPQ (c := k r) (h r)
+
+theorem always_pure {α : Type} {P : α → Prop} {a : α} (h : P a) : Always (pure a : Rpm.Comp α) P :=
+  h
+
+theorem always_bind {α β : Type} {P : α → Prop} {Q : β → Prop} :
+    ∀ {c : Rpm.Comp α} {f : α → Rpm.Comp β}, Always c P → (∀ a, P a → Always (f a) Q) →
+      Always (c >>= f) Q
+  | .pure a, _, h, hf => hf a h
+  | .query _ k, _, h, hf => fun r ↦ always_bind (c := k r) (h r) hf
+
+theorem always_map {α β : Type} {P : β → Prop} {f : α → β} {c : Rpm.Comp α}
+    (h : Always c fun a ↦ P (f a)) : Always (f <$> c) P := by
+  rw [map_eq_bind_pure_comp]
+  exact always_bind h fun _ ha ↦ ha
+
+/-- **A recorded sequence**: what the first part's record satisfies, the second's continues. -/
+theorem always_recorded_bind {α β : Type} {P : α × Rpm.Log → Prop} {Q : β × Rpm.Log → Prop}
+    {c : Rpm.Comp α} {f : α → Rpm.Comp β} (h : Always (recorded c) P)
+    (hf : ∀ p, P p → Always (recorded (f p.1)) fun p' ↦ Q (p'.1, p.2 ++ p'.2)) :
+    Always (recorded (c >>= f)) Q := by
+  rw [recorded_bind]
+  exact always_bind h fun p hp ↦ always_map (hf p hp)
+
+/-- The values of a game's run are values of its paths. -/
+theorem mem_support_of_always {α : Type} {P : α → Prop} :
+    ∀ {c : Rpm.Comp α}, Always c P → ∀ a ∈ support (Rpm.toOracleComp c), P a
+  | .pure a, h, a', ha => by
+    have e : Rpm.toOracleComp (Rpm.Free.pure a) = pure a := rfl
+    rw [e, support_pure, Set.mem_singleton_iff] at ha
+    rwa [ha]
+  | .query q k, h, a, ha => by
+    have e : Rpm.toOracleComp (Rpm.Free.query q k) =
+        Rpm.askOracle q >>= fun r ↦ Rpm.toOracleComp (k r) := rfl
+    rw [e, mem_support_bind_iff] at ha
+    obtain ⟨r, -, ha⟩ := ha
+    exact mem_support_of_always (c := k r) (h r) a ha
+
+/-- **A game's probabilities read a property of every path off its outcomes.** -/
+theorem Pr_run_le_of_always {α : Type} {c : Rpm.Comp α} {P p q : α → Prop} (h : Always c P)
+    (himp : ∀ a, P a → p a → q a) : Rpm.Pr (Rpm.run c) p ≤ Rpm.Pr (Rpm.run c) q := by
+  refine (Pr_run_le_Pr_run_iff _ _ _ _).2 (prEvent_mono_of_support _ _ _ fun a ha hp ↦
+    himp a (mem_support_of_always h a ?_) hp)
+  exact support_simulateQ_run'_subset _ _ _ ha
+
+/-! ## A hash computed in a game -/
+
+/-- The model's `π` on states with a digest part of 40 bytes. -/
+def splitPerm (y : SpSt) : Rpm.Comp SpSt := pcsKit.state <$> Rpm.queryPermutation (pcsKit.state.symm y)
+
+/-- **An absorbing computed in a game is a run of its transcript.** -/
+theorem always_recorded_absorbAll :
+    ∀ (bs : List (Common.DigestBytes320 × Common.KRest320)) (s : SpSt),
+      Always (recorded (Common.absorbAll splitPerm s bs)) fun p ↦
+        RunIn (FwdIn (commitQueries p.2)) s bs p.1
+  | [], s => by
+    show Always (recorded (pure s : Rpm.Comp SpSt)) _
+    rw [recorded_pure]
+    exact RunIn.nil s
+  | B :: bs, s => by
+    have e : Common.absorbAll splitPerm s (B :: bs) =
+        Rpm.Free.ask (.permutation (.forward (pcsKit.state.symm (Common.absorb s B)))) >>=
+          fun a ↦ Common.absorbAll splitPerm (pcsKit.state a) bs := by
+      show splitPerm (Common.absorb s B) >>= _ = _
+      rw [splitPerm, bind_map_left]
+      rfl
+    rw [e, recorded_ask_bind]
+    intro a
+    refine always_map ((always_recorded_absorbAll bs (pcsKit.state a)).mono fun p hp ↦ ?_)
+    refine RunIn.cons s B bs (pcsKit.state a) p.1 ?_ (hp.mono fun q hq ↦ ?_)
+    · simp [FwdIn, commitQueries, SpongeKit.entryTo, mapQ]
+    · simp only [FwdIn, commitQueries, List.singleton_append, List.filterMap_cons] at hq ⊢
+      exact List.mem_cons_of_mem _ hq
+
+/-- **A hash computed in a game over the model's `π` is a sponge run of its transcript**: the run
+of its input's padding from the initial state, its result the digest part of the run's end. -/
+theorem always_recorded_pcsHashWith (x : Bytes) :
+    Always (recorded (pcsHashWith Rpm.queryPermutation x)) fun p ↦
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad x) t ∧
+        p.1 = pcsKit.digest.symm t.1.1 := by
+  rw [pcsHashWith_eq_kit, SpongeKit.hashWith, Common.spongeWith, recorded_map, recorded_map]
+  exact always_map (always_map ((always_recorded_absorbAll _ _).mono fun p hp ↦ ⟨p.1, hp, rfl⟩))
 
 end PcsUse
 
