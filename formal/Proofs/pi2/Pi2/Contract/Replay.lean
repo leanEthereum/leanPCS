@@ -346,6 +346,137 @@ def reduceValuesR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
     let setupPoint ← paddedR g (w.toList.take mm) (stackVars mm).2.2
     pure { head, witness, quotient, setup := (setupPoint, sigmaT), witness2 := none }
 
+/-! ## The sumcheck fold -/
+
+/-- One round of the sumcheck (`reduce_sumcheck`'s loop): the round's coefficients after the first, its challenge,
+the sum at it. -/
+def roundR (vars : Nat) (st : (Nat × Nat × Nat) × Nat × Array Nat) (round : Nat) :
+    RecM ((Nat × Nat × Nat) × Nat × Array Nat) := do
+  let coefficients ← if round > 0 then do
+      let c0 ← inputR g 24
+      let c2 ← inputR g 24
+      pure (c0, ← lift (add g st.2.1 c2), c2)
+    else pure st.1
+  let x ← sampleR g
+  let sum ← lift do
+    add g coefficients.1 (← mul g x (← add g coefficients.2.1 (← mul g x coefficients.2.2)))
+  pure (coefficients, sum, st.2.2.set! (vars - 1 - round) x)
+
+/-- The sumcheck's rounds: `Θ`, the point, the last sum. -/
+def sumcheckRoundsR (vars : Nat) : RecM (Nat × Array Nat × Nat) := do
+  let first ← nextScalarsR g 3
+  let (f0, f1, f2, theta, z0) ← lift do
+    let f0 ← first[0]?
+    let f1 ← first[1]?
+    let f2 ← first[2]?
+    pure (f0, f1, f2, ← add g f1 f2, ← cnst g 0)
+  let st ← (List.range vars).foldlM (roundR g vars) ((f0, f1, f2), theta, Array.replicate vars z0)
+  pure (theta, st.2.2, st.2.1)
+
+/-- A group's indicators by runs (`at_t`). -/
+def runGroupR (spec : VerifierSpec) (zt : Array Nat) (runs : List IndicatorRun) : Option (Option Nat × Nat) := do
+  let acc ← runs.foldlM (fun (acc : Option (Option Nat × Nat)) run ↦ do
+    let pair := spec.pairs.getD run.pair default
+    let x ← add g (← atR zt pair.logRows) (← cnst g (kE pair.z))
+    let d ← run.steps.foldlM (fun z kap ↦ do mul g z (← add g z (← cnst g (kE kap)))) x
+    let c := run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K)
+    let n ← if c = 1 then pure none else some <$> cnst g (kE c)
+    match acc with
+    | none => pure (some (n, d))
+    | some (an, ad) => do
+      let left ← match an with | none => pure d | some an => mul g an d
+      let right ← match n with | none => pure ad | some n => mul g n ad
+      pure (some (some (← add g left right), ← mul g ad d))) none
+  acc
+
+/-- `at_t`'s quantities that read no cell: digits, `Ẑ_s(t)`, the groups' indicators, `γ`'s powers, the public
+side. -/
+def atTR (spec : VerifierSpec) (head : HeadR) :
+    Option (Array Nat × Array Nat × List (Option Nat × Nat) × Array Nat × Nat × Nat) := do
+  let w ← digitsR g head.t spec.logN
+  let zt ← blockVanishingR g spec head.t
+  let groups ← spec.runs.mapM (runGroupR g spec zt)
+  let gammas ← powersR g head.gamma (spec.maxGamma + 1)
+  let (cNum, cDen) ← publicSideR g spec head.scalars.toArray head.alpha gammas
+  pure (w, zt, groups, gammas, cNum, cDen)
+
+/-- A parent's two children in `eq_cells`. -/
+def eqParentR (w : Array Nat) (rho : List Nat) (l : Nat) : Nat × Nat → Option (List Nat)
+  | (parent, k) => do
+    let f ← add g (← add g (← add g (← cnst g 1) (← atR w l)) (← rho[l]?)) (← cnst g (kE (point (2 * k))))
+    let even ← mul g parent f
+    pure [even, ← add g even parent]
+
+/-- `eq_cells`: `p_c = root · eq(y(c), ρ)` for the row's cells. -/
+def eqCellsR (w : Array Nat) (rho : List Nat) (root : Nat) : Option (Array Nat) := do
+  let layers ← (List.range rho.length).reverse.foldlM (fun (layer : List Nat) l ↦ do
+    pure (← layer.zipIdx.mapM (eqParentR g w rho l)).flatten) [root]
+  pure layers.toArray
+
+/-- `formula_bilinear`: the linear part at `p`, each product `(a(p) + a_c)(b(q) + b_c) + a_c (b(p) + b(q))`. -/
+def bilinearR (f : Formula) (p q : Nat → Option Nat) (gammas : Array Nat) : Option Nat := do
+  f.products.foldlM (fun acc (c, a, b) ↦ do
+    let x ← mul g (← linR g a p gammas) (← linR g b q gammas)
+    let x ← match a.constant with
+      | none => pure x
+      | some ac => do
+        let bare : Lin := ⟨b.terms, none⟩
+        add g x (← mul g (← coeffR g gammas ac) (← add g (← linR g bare p gammas) (← linR g bare q gammas)))
+    add g acc (← mul g (← coeffR g gammas c) x)) (← linR g f.lin p gammas)
+
+/-- `pushes_bilinear`: the pushes' fraction `A / B` in the sumcheck's last round. -/
+def pushesBilinearR (spec : VerifierSpec) (zt gammas : Array Nat) (groups : List (Option Nat × Nat))
+    (p q : Array Nat) : Option (Nat × Nat) := do
+  let v0 ← atR p 0
+  let atoms ← match spec.sums with
+    | none => pure #[]
+    | some plan => do
+      let atoms ← plan.products.foldlM (fun (atoms : Array Nat) (a, b) ↦ do
+        pure (atoms.push (← mul g (← atR p a) (← atR q b)))) p
+      plan.pairs.foldlM (fun (atoms : Array Nat) (a, b) ↦ do
+        pure (atoms.push (← add g (← atR atoms a) (← atR atoms b)))) atoms
+  let acc ← ((spec.groups.zip groups).zipIdx).foldlM (fun acc ((grp, (numerator, denominator)), gi) ↦ do
+    let planned := match spec.sums with | none => none | some plan => plan.groups.getD gi none
+    let e ← match planned with
+      | some (constant, set) => do set.foldlM (fun acc a ↦ do add g acc (← atR atoms a)) (← cnst g (kE constant))
+      | none => bilinearR g grp.formula (fun c ↦ atR p (c ^^^ grp.role)) (fun c ↦ atR q (c ^^^ grp.role)) gammas
+    let value ← add g e v0
+    addFractionR g acc (← match numerator with | none => pure value | some n => mul g n value) denominator) none
+  fractionOfR g (← kappaShareR g spec (← atR zt 0) acc)
+
+/-- **The reduction with the sumcheck fold** after `t` (`reduce_sumcheck`, S32). -/
+def reduceSumcheckR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
+  let (mm, r) := (spec.logN, spec.logRow)
+  let (theta, pointX, last) ← sumcheckRoundsR g (2 * r)
+  let g1 ← inputR g 24
+  let g2 ← inputR g 24
+  let r1 := pointX.toList.take r
+  let r2 := pointX.toList.drop r
+  let (w, zt, groups, gammas, cNum, cDen) ← lift (atTR g spec head)
+  let (num, den, e1, e2, solve, yc, e12) ← lift do
+    let p ← eqCellsR g w r1 g1
+    let q ← eqCellsR g w r2 g2
+    let (num, den) ← pushesBilinearR g spec zt gammas groups p q
+    let one ← cnst g 1
+    let e1 ← r1.foldlM (fun acc x ↦ do mul g acc (← add g one x)) one
+    let e2 ← r2.foldlM (fun acc x ↦ do mul g acc (← add g one x)) one
+    let e12 ← mul g e1 e2
+    let zm ← w.back?
+    let yc ← mul g (← mul g (← mul g head.t cDen) zm) (← add g head.alpha head.t)
+    let solve ← mul g (← mul g (← mul g (← mul g e12 head.t) cDen) den) (← atR p 0)
+    pure (num, den, e1, e2, solve, yc, e12)
+  requireNonzeroR solve
+  let sigmaT ← lift do
+    add g head.t (← mul g (← add g last (← mul g (← mul g e12 yc) num)) (← inverseR g solve))
+  let quotient ← quotientClaimR g w head.alpha head.t sigmaT den cDen fun z _ _ cH ↦ do
+    add g (← mul g (← mul g (← mul g z cH) cNum) den) theta
+  lift do
+    let w1 ← paddedR g (r1 ++ (w.toList.drop r).take (mm - r)) (stackVars mm).1
+    let w2 ← paddedR g (r2 ++ (w.toList.drop r).take (mm - r)) (stackVars mm).1
+    let setupPoint ← paddedR g (w.toList.take mm) (stackVars mm).2.2
+    pure { head, witness := (w1, ← mul g g1 e1), quotient, setup := (setupPoint, sigmaT),
+           witness2 := some (w2, ← mul g g2 e2) }
+
 /-- **The verifier's reduction** (`reduce`). -/
 def reduceR (spec : VerifierSpec) (statement : List Nat) : RecM ReducedR := do
   let (scalars, hashes, publicRoots) ← readPublicR g spec.reads statement
@@ -359,7 +490,7 @@ def reduceR (spec : VerifierSpec) (statement : List Nat) : RecM ReducedR := do
   let head : HeadR := ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
   match spec.fold with
   | .values => reduceValuesR g spec head
-  | .sumcheck => failure
+  | .sumcheck => reduceSumcheckR g spec head
 
 /-- The public input's four words (`Recorder::statement`): calldata nodes of the message. -/
 def statementR : Option (List Nat) :=
