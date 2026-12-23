@@ -12,5 +12,20 @@ public import PcsUse.Stable
 /-!
 # PcsUse
 
-leanPCS as the protocols use it (WP-P1, WP-P2 fill it). Port in progress: for now it only imports what it is built on.
+leanPCS as the protocols use it, from `LeanPcs.theorems_hold` and leanPCS's transfer, in the statement's
+random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
+
+* `PcsUse.Basic`, `PcsUse.Run`: recorded games (`Security.Frame.recorded` composes), the model's probabilities
+  (monotone, subadditive, read in VCVio), leanPCS's verifier's calls (`verifyBytesWith_cost`);
+* `PcsUse.Multi`: **several openings in one game** (`openings_extracted`, `openings_extracted_lt`): every accepted
+  opening's claim holds of the words leanPCS's extractor reads under its commitment from the game's log, but with
+  probability `k · extractionBound (Q + Qpre + k · 2^15)`; claims on one commitment read one set of words;
+* `PcsUse.Frame`: **the frame** at Keccak-f[1600] (`pcsStatement_inj`: one `pcs_statement`, one list of claims, or a
+  Keccak-256 collision) and **a frame accepted, its openings extracted** (`frame_extracted`, at most 16 claims);
+* `PcsUse.Fs`: **fresh answers** (`fresh_le`): at some query of a recorded game's transcript a message gets its first
+  hash answer in a bad set of at most `b` digests of the evaluations before it, or a changed answer, with probability
+  at most `Q · b / 2^320 + Q² / 2^508`: the Fiat–Shamir challenges of the transcript's evaluations;
+* `PcsUse.Stable`: **the words under a root are fixed when the root is known** (`stable_le`,
+  `wordUnder_prefix_eq`), and the extractor's words are a candidate's of that word
+  (`pcsExtractor_mem_candidates`).
 -/
