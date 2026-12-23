@@ -9,6 +9,7 @@ public import Pi1.Sound.Code.Chain
 public import Pi1.Sound.Code.PureEq
 public import Pi1.Sound.Code.Values
 public import Pi1.Sound.Code.FlockLink
+public import Pi1.Sound.Code.BatchLink
 
 /-!
 # π1-rec4's code-level link

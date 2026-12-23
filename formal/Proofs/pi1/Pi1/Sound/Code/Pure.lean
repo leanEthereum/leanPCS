@@ -409,20 +409,27 @@ def batchTargetE (combined : List (Commitment × Combined E)) (lambda : E) : E :
 /-- The batch's largest stack. -/
 def batchVarsOf (layouts : List (Commitment × StackLayout)) : Nat := layouts.foldl (fun m (_, l) ↦ max m l.vars) 0
 
-/-- **`batch`'s end** on the sumcheck's point `r`, its last claim `last` and the stacks' values. -/
+/-- `batch`'s step on a stack's claim and value: its weight at the point, extended to the batch's variables. -/
+def batchStepE (layouts : List (Commitment × StackLayout)) (ringMap : List E) (lambda : E) (r : List E)
+    (acc : E × E × Array (Commitment × List E × E)) (x : ((Commitment × Combined E) × E) × Nat) :
+    E × E × Array (Commitment × List E × E) :=
+  let (sum, scale, openings) := acc
+  let (((commitment, claim), value), k) := x
+  let layout := ((layouts.find? (·.1 == commitment)).map (·.2)).getD default
+  let weight := weightAtE claim layout r (10000 * k) ringMap
+  let extension := (List.range' layout.vars (batchVarsOf layouts - layout.vars)).foldl
+    (fun (acc : E) j ↦ acc * (1 + r[j]!)) 1
+  (sum + scale * weight * extension * value, scale * lambda, openings.push (commitment, r.take layout.vars, value))
+
+/-- **`batch`'s end** on the sumcheck's point `r`, its last claim `last` and the stacks' values: the openings, the
+value required zero. -/
 def batchEndE (combined : List (Commitment × Combined E)) (layouts : List (Commitment × StackLayout))
     (ringMap : List E) (lambda : E) (r : List E) (last : E) (values : List E) :
     List (Commitment × List E × E) × E :=
-  let vars := batchVarsOf layouts
-  let (sum, _, openings) := ((combined.zip values).zipIdx.foldl
-    (fun (acc : E × E × Array (Commitment × List E × E)) (((commitment, claim), value), k) ↦
-      let (sum, scale, openings) := acc
-      let layout := ((layouts.find? (·.1 == commitment)).map (·.2)).getD default
-      let weight := weightAtE claim layout r (10000 * k) ringMap
-      let extension := (List.range' layout.vars (vars - layout.vars)).foldl (fun (acc : E) j ↦ acc * (1 + r[j]!)) 1
-      (sum + scale * weight * extension * value, scale * lambda, openings.push (commitment, r.take layout.vars, value)))
-    ((0 : E), (1 : E), (#[] : Array (Commitment × List E × E))))
-  (openings.toList, sum + last)
+  let acc := (combined.zip values).zipIdx.foldl (batchStepE layouts ringMap lambda r)
+    ((0 : E), (1 : E), (#[] : Array (Commitment × List E × E)))
+  (acc.2.2.toList, acc.1 + last)
+
 
 /-- The constraint relation's accumulator: what the sent values give, the terms, the next power of `γ`. -/
 abbrev ConstraintAcc : Type := E × Array (Term E) × E
