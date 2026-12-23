@@ -107,6 +107,8 @@ open Lean Elab Tactic Meta in
 /-- **`rel_split`**: every related pair of local pairs `Rel.R w p q` is split into its components (and the code's
 `match` on them reduced). -/
 elab "rel_split" : tactic => do
+  let structs : List (Name × Nat) := [(`Spec.Pi1.Term, 4), (`Spec.Pi1.Relation, 2), (`Spec.Pi1.Combined, 4),
+    (`Spec.Pi1.TablePart, 3), (`Spec.Pi1.EqCache, 5), (`Spec.Pi1.Reduced, 5)]
   let mut progress := true
   let mut any := false
   while progress do
@@ -118,18 +120,34 @@ elab "rel_split" : tactic => do
         unless ty.isAppOfArity ``Rel.R 6 do continue
         let p := ty.getArg! 4
         let q := ty.getArg! 5
+        let pTy ← whnfR (← inferType p)
+        -- A structure of the claims: its relation split into its fields'.
+        if let some n := pTy.getAppFn.constName? then
+          if let some (_, k) := structs.find? (·.1 == n) then
+            return some (some (none, k), ldecl.userName)
         unless p.isFVar && q.isFVar && p != q do continue
-        unless (← whnfR (← inferType p)).isAppOf ``Prod do continue
+        unless pTy.isAppOf ``Prod do continue
         unless (← whnfR (← inferType q)).isAppOf ``Prod do continue
-        return some (← p.fvarId!.getUserName, ← q.fvarId!.getUserName, ldecl.userName)
+        return some (some (some (← p.fvarId!.getUserName, ← q.fvarId!.getUserName), 0), ldecl.userName)
       return none
-    if let some (pn, qn, hn) := found then
+    match found with
+    | some (some (some (pn, qn), _), hn) =>
       evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent pn)))
       evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent qn)))
       evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent hn)))
       evalTactic (← `(tactic| try dsimp only at *))
       progress := true
       any := true
+    | some (some (none, k), hn) =>
+      let h := mkIdent hn
+      match k with
+      | 2 => evalTactic (← `(tactic| obtain ⟨_, _⟩ := $h))
+      | 3 => evalTactic (← `(tactic| obtain ⟨_, _, _⟩ := $h))
+      | 4 => evalTactic (← `(tactic| obtain ⟨_, _, _, _⟩ := $h))
+      | _ => evalTactic (← `(tactic| obtain ⟨_, _, _, _, _⟩ := $h))
+      progress := true
+      any := true
+    | _ => pure ()
   if any then evalTactic (← `(tactic| try dsimp only))
 
 /-! ## Loops -/
@@ -415,6 +433,10 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     if ← withReducible (isDefEq ldecl.type ty) then
       g.assign ldecl.toExpr
       return
+  if ty.isAppOfArity ``And 2 then
+    let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| refine ⟨?_, ?_⟩)))
+    for g' in gs do relGoal g'
+    return
   unless ty.isAppOfArity ``Rel.R 6 do
     -- An equality of data, or `True`.
     let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact rfl | exact trivial)))
@@ -448,6 +470,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     | ``Option.some => some ``rel_some
     | ``Option.none => some ``rel_none
     | ``ForInStep.yield => some ``rel_yield
+    | ``List.lookup => some `Pi1.Graph.rel_lookup'
     | _ => none
   match lem with
   | some l =>
@@ -516,6 +539,8 @@ syntax "ssum" : tactic
 syntax "sgroup" : tactic
 /-- **`sauto`**: `sop` while it applies. -/
 syntax "sauto" : tactic
+/-- A fold over data or related values, each step by `sauto`. -/
+syntax "sfold" : tactic
 
 open Lean Elab Tactic Meta in
 /-- The constant at the head of the paired code's next step, and whether more code follows it. -/
@@ -611,13 +636,21 @@ elab "sop" : tactic => withMainContext do
   | ``Spec.Pi1.sumMap => evalTactic (← `(tactic| ssum))
   | ``Array.mapM => evalTactic (← `(tactic| smapA))
   | ``List.mapM => evalTactic (← `(tactic| smapL))
+  | ``List.foldlM => evalTactic (← `(tactic| sfold))
+  | ``Array.foldlM => evalTactic (← `(tactic| sfold))
   | ``Spec.Pi1.grouped => evalTactic (← `(tactic| sgroup))
   | _ =>
     let some mk := stepLemma n | throwError "sop: no simulation lemma for {n}"
     evalTactic (← `(tactic| sstep $(← mk)))
 
-macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _))) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | rel_up hw'))
-macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | rel_up hw'))
+macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _))) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ _ ↦ ?_) (by rel) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ _ ↦ ?_) (by rel) (by rel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| sauto) => `(tactic| repeat sop)
 
 end Pi1.Graph
