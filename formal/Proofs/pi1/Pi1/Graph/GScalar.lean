@@ -133,6 +133,125 @@ theorem sim_eqKernel {w : Val} {point : List (Nat × E)} {point' : List E} (h : 
   exact SimAt.foldlM (fun _ _ _ _ _ _ ha hx ↦ sim_eqKernelStage ha hx) (by assumption) (rel_push rel_nil
     (by assumption))
 
+theorem sim_eqEval {w : Val} {l m : List (Nat × E)} {l' m' : List E} (hl : Rel.R w l l') (hm : Rel.R w m m') :
+    SimAt env w (eqEval (M := PM env) l m) (eqEval (M := ChannelM Id) l' m') := by
+  unfold eqEval
+  sstep sim_one
+  refine SimAt.foldlM (fun w1 acc acc' p p' hw1 hacc hp ↦ ?_) (rel_zip hl hm) (by assumption)
+  obtain ⟨x, y⟩ := p
+  obtain ⟨x', y'⟩ := p'
+  obtain ⟨hx, hy⟩ := hp
+  dsimp only
+  sstep sim_one
+  sstep (sim_add (by assumption) hx)
+  sstep (sim_add (by assumption) hy)
+  exact sim_mul (by assumption) (by assumption)
+
+theorem sim_dot {w : Val} {l m : List (Nat × E)} {l' m' : List E} (hl : Rel.R w l l') (hm : Rel.R w m m') :
+    SimAt env w (dot (M := PM env) l m) (dot (M := ChannelM Id) l' m') := by
+  unfold dot
+  sstep sim_zero
+  refine SimAt.foldlM (fun w1 acc acc' p p' hw1 hacc hp ↦ ?_) (rel_zip hl hm) (by assumption)
+  obtain ⟨x, y⟩ := p
+  obtain ⟨x', y'⟩ := p'
+  obtain ⟨hx, hy⟩ := hp
+  dsimp only
+  sstep (sim_mul hx hy)
+  exact sim_add hacc (by assumption)
+
+theorem sim_polyEval {w : Val} {l : List (Nat × E)} {l' : List E} (hl : Rel.R w l l') {a : Nat × E} {a' : E}
+    (ha : Rel.R w a a') : SimAt env w (polyEval (M := PM env) l a) (polyEval (M := ChannelM Id) l' a') := by
+  unfold polyEval
+  sstep sim_zero
+  refine SimAt.foldlM (fun w1 acc acc' c c' hw1 hacc hc ↦ ?_) (rel_reverse hl) (by assumption)
+  rel_up hw1
+  sstep (sim_mul hacc ha)
+  exact sim_add (by assumption) hc
+
+theorem sim_nextScalars {w : Val} (count : Nat) :
+    SimAt env w (nextScalars (S := Nat × E) (M := PM env) count) (nextScalars (S := E) (M := ChannelM Id) count) :=
+  SimAt.mapM (fun _ _ _ _ _ ↦ sim_nextScalar) (rel_data_list _)
+
+theorem sim_samples {w : Val} (count : Nat) :
+    SimAt env w (samples (S := Nat × E) (M := PM env) count) (samples (S := E) (M := ChannelM Id) count) :=
+  SimAt.mapM (fun _ _ _ _ _ ↦ sim_sample) (rel_data_list _)
+
+/-! ## `Domain.lean` -/
+
+theorem sim_successorsTake {w : Val} {first : Nat × E} {first' : E} (h : Rel.R w first first')
+    {next : Nat × E → PM env (Nat × E)} {next' : E → ChannelM Id E}
+    (hn : ∀ w' a a', w.Le w' → Rel.R w' a a' → SimAt env w' (next a) (next' a')) (count : Nat) :
+    SimAt env w (successorsTake (M := PM env) first next count) (successorsTake (M := ChannelM Id) first' next' count) := by
+  unfold successorsTake
+  refine SimAt.ite _ (fun _ ↦ SimAt.pure List.Forall₂.nil) fun _ ↦ ?_
+  refine SimAt.bind (SimAt.foldlM (σ := Array (Nat × E) × (Nat × E)) (σ' := Array E × E)
+    (fun w2 p p' x x' hw2 hp _ ↦ ?_) (rel_data_list _) ⟨List.Forall₂.nil, h⟩) fun w3 p p' _ hp ↦ ?_
+  · obtain ⟨out, cur⟩ := p
+    obtain ⟨out', cur'⟩ := p'
+    obtain ⟨hout, hcur⟩ := hp
+    dsimp only
+    sstep (hn w2 cur cur' hw2 hcur)
+    sdone
+  · obtain ⟨out, cur⟩ := p
+    obtain ⟨out', cur'⟩ := p'
+    exact SimAt.pure hp.1
+
+theorem sim_digits {w : Val} {t : Nat × E} {t' : E} (h : Rel.R w t t') (count : Nat) :
+    SimAt env w (digits (M := PM env) t count) (digits (M := ChannelM Id) t' count) :=
+  sim_successorsTake h (fun _ _ _ _ ha ↦ by
+    sstep (sim_mul ha ha)
+    exact sim_add (by assumption) (by assumption)) count
+
+theorem sim_coordinatesAt {w : Val} {t : Nat × E} {t' : E} (h : Rel.R w t t') (functionals : Array (Array K)) :
+    SimAt env w (coordinatesAt (M := PM env) t functionals) (coordinatesAt (M := ChannelM Id) t' functionals) := by
+  unfold coordinatesAt
+  sstep (sim_successorsTake h (fun _ _ _ _ ha ↦ sim_square ha) _)
+  refine SimAt.mapM (fun w1 row row' hw1 hrow ↦ ?_) (rel_data_list _)
+  rel_up hw1
+  obtain rfl := Rel.Data.eq hrow
+  refine sim_sumMap (rel_filter (rel_zip (rel_data_list _) (by assumption)) fun a b hab ↦ ?_)
+    fun w2 p p' hw2 hp ↦ ?_
+  · obtain ⟨x, y⟩ := a
+    obtain ⟨x', y'⟩ := b
+    obtain ⟨hx, -⟩ := hab
+    obtain rfl := Rel.Data.eq hx
+    rfl
+  · obtain ⟨x, y⟩ := p
+    obtain ⟨x', y'⟩ := p'
+    obtain ⟨hx, hy⟩ := hp
+    obtain rfl := Rel.Data.eq hx
+    dsimp only
+    sstep (sim_const _)
+    exact sim_mul (by assumption) hy
+
+theorem sim_activeVanishingFromBits {w : Val} {ws bs : List (Nat × E)} {ws' bs' : List E} (hw : Rel.R w ws ws')
+    (hb : Rel.R w bs bs') (r : Nat) :
+    SimAt env w (activeVanishingFromBits (M := PM env) ws bs r) (activeVanishingFromBits (M := ChannelM Id) ws' bs' r) := by
+  unfold activeVanishingFromBits
+  sstep sim_one
+  sstep (sim_add (rel_getElem! Rel.default (by assumption) r) (by assumption))
+  sstep (sim_mul (rel_getElem! Rel.default (by assumption) r) (by assumption))
+  sstep (sim_add (by assumption) (by assumption))
+  refine SimAt.foldlM (fun w1 acc acc' b b' hw1 hacc hb ↦ ?_) (rel_data_list _) (by assumption)
+  obtain rfl := Rel.Data.eq hb
+  rel_up hw1
+  sstep (sim_const _)
+  sstep (sim_add (rel_getElem! Rel.default (by assumption) _) (by assumption))
+  sstep (sim_mul (rel_getElem! Rel.default (by assumption) _) (by assumption))
+  sstep (sim_add (by assumption) (by assumption))
+  exact sim_mul (by assumption) (by assumption)
+
+theorem sim_vanishingRatio {w : Val} {ws : List (Nat × E)} {ws' : List E} (hw : Rel.R w ws ws') (r m : Nat) :
+    SimAt env w (vanishingRatio (M := PM env) ws r m) (vanishingRatio (M := ChannelM Id) ws' r m) := by
+  unfold vanishingRatio
+  sstep sim_one
+  refine SimAt.foldlM (fun w1 acc acc' j j' hw1 hacc hj ↦ ?_) (rel_data_list _) (by assumption)
+  obtain rfl := Rel.Data.eq hj
+  rel_up hw1
+  sstep sim_one
+  sstep (sim_add (rel_getElem! Rel.default (by assumption) _) (by assumption))
+  exact sim_mul (by assumption) (by assumption)
+
 end Pi1.Graph
 
 end

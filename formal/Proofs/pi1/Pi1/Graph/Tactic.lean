@@ -39,6 +39,33 @@ instance {σ σ' : Type} [Rel σ σ'] : Rel (ForInStep σ) (ForInStep σ') where
 /-- Data that is not a scalar, related by equality (a lower priority than the structural instances). -/
 instance (priority := low) Rel.refl' {α : Type} : Rel α α := Rel.eq α
 
+/-- **Data**: a relation that is equality. -/
+class Rel.Data (α : Type) [Rel α α] : Prop where
+  eq : ∀ {w : Val} {a b : α}, Rel.R w a b → a = b
+  refl : ∀ (w : Val) (a : α), Rel.R w a a
+
+instance {α : Type} : @Rel.Data α Rel.refl' := @Rel.Data.mk α Rel.refl' (fun h ↦ h) (fun _ _ ↦ rfl)
+instance : Rel.Data Nat := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+instance : Rel.Data Bool := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+instance : Rel.Data E := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+instance : Rel.Data Column := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+instance : Rel.Data Commitment := ⟨fun h ↦ h, fun _ _ ↦ rfl⟩
+
+instance {α : Type} [Rel α α] [Rel.Data α] : Rel.Data (List α) where
+  eq h := by
+    induction h with
+    | nil => rfl
+    | cons hx _ ih => rw [Rel.Data.eq hx, ih]
+  refl w l := List.forall₂_same.mpr fun a _ ↦ Rel.Data.refl w a
+
+instance {α : Type} [Rel α α] [Rel.Data α] : Rel.Data (Array α) where
+  eq h := Array.toList_inj.mp (Rel.Data.eq (α := List α) h)
+  refl w l := Rel.Data.refl (α := List α) w l.toList
+
+instance {α β : Type} [Rel α α] [Rel.Data α] [Rel β β] [Rel.Data β] : Rel.Data (α × β) where
+  eq h := Prod.ext (Rel.Data.eq h.1) (Rel.Data.eq h.2)
+  refl w p := ⟨Rel.Data.refl w p.1, Rel.Data.refl w p.2⟩
+
 theorem Rel.default {w : Val} : Rel.R w (default : Nat × E) (default : E) :=
   ⟨rfl, w.zero, w.pos⟩
 
@@ -134,8 +161,8 @@ variable {w : Val} {α β : Type} [Rel α β]
 theorem rel_refl_list {γ : Type} [Rel γ γ] (hrefl : ∀ a : γ, Rel.R w a a) (l : List γ) : Rel.R w l l :=
   List.forall₂_same.mpr fun a _ ↦ hrefl a
 
-theorem rel_data_list {γ : Type} (l : List γ) : Rel.R (self := @instRelList γ γ Rel.refl') w l l :=
-  rel_refl_list (fun _ ↦ rfl) l
+theorem rel_data_list {γ : Type} [Rel γ γ] [Rel.Data γ] (l : List γ) : Rel.R w l l :=
+  rel_refl_list (Rel.Data.refl w) l
 
 theorem rel_nil : Rel.R w ([] : List α) ([] : List β) := List.Forall₂.nil
 
@@ -156,6 +183,37 @@ theorem rel_arr_append {l₁ l₂ : Array α} {l₁' l₂' : Array β} (h₁ : R
   show List.Forall₂ _ (l₁ ++ l₂).toList (l₁' ++ l₂').toList
   rw [Array.toList_append, Array.toList_append]
   exact List.rel_append h₁ h₂
+
+theorem rel_zip {γ δ : Type} [Rel γ δ] {l : List α} {l' : List β} {m : List γ} {m' : List δ}
+    (h : Rel.R w l l') (hm : Rel.R w m m') : Rel.R w (l.zip m) (l'.zip m') := by
+  induction h generalizing m m' with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih =>
+    cases hm with
+    | nil => exact List.Forall₂.nil
+    | cons hy hm => exact List.Forall₂.cons ⟨hx, hy⟩ (ih hm)
+
+theorem rel_zipIdx {l : List α} {l' : List β} (h : Rel.R w l l') (n : Nat) :
+    Rel.R w (l.zipIdx n) (l'.zipIdx n) := by
+  induction h generalizing n with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih => exact List.Forall₂.cons ⟨hx, rfl⟩ (ih (n + 1))
+
+theorem rel_filter {l : List α} {l' : List β} (h : Rel.R w l l') {p : α → Bool} {p' : β → Bool}
+    (hp : ∀ a b, Rel.R w a b → p a = p' b) : Rel.R w (l.filter p) (l'.filter p') := by
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih =>
+    simp only [List.filter_cons, hp _ _ hx]
+    split
+    · exact List.Forall₂.cons hx ih
+    · exact ih
+
+theorem rel_map {γ δ : Type} [Rel γ δ] {l : List α} {l' : List β} (h : Rel.R w l l') {f : α → γ} {g : β → δ}
+    (hf : ∀ a b, Rel.R w a b → Rel.R w (f a) (g b)) : Rel.R w (l.map f) (l'.map g) := by
+  induction h with
+  | nil => exact List.Forall₂.nil
+  | cons hx _ ih => exact List.Forall₂.cons (hf _ _ hx) ih
 
 theorem rel_reverse {l : List α} {l' : List β} (h : Rel.R w l l') : Rel.R w l.reverse l'.reverse :=
   List.forall₂_reverse_iff.mpr h
