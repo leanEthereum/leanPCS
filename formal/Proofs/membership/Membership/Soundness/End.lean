@@ -86,6 +86,14 @@ theorem knowledgeSoundness_of_needs (h : Needs pcsExt) :
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.Pr_le_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.Pr_le_one
+
+/-- info: 'Membership.Soundness.one_le_ksBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.one_le_ksBound
+
 /-- info: 'Membership.Soundness.knowledgeSoundness_of_needs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Soundness.knowledgeSoundness_of_needs

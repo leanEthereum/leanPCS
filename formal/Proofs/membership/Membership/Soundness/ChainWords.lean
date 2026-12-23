@@ -245,4 +245,28 @@ end Bad
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.wordUnder_of_unknown' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.wordUnder_of_unknown
+
+/-- info: 'Membership.Soundness.wordUnder_take_eq'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.wordUnder_take_eq'
+
+/-- info: 'Membership.Soundness.born_before' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.born_before
+
+/-- info: 'Membership.Soundness.prevOf_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.prevOf_eq
+
+/-- info: 'Membership.Soundness.known_of_named' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.known_of_named
+
+/-- info: 'Membership.Soundness.mem_candsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.mem_candsOf
+
 end

@@ -74,6 +74,10 @@ theorem frame_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Bud
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.colliding_of_mismatch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.colliding_of_mismatch
+
 /-- info: 'Membership.Soundness.frame_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Soundness.frame_le

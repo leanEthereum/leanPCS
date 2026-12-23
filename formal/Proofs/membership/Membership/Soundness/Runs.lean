@@ -197,4 +197,16 @@ theorem always_experimentC (adversary : Security.Membership.Adversary) :
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.always_recorded_chalsWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.always_recorded_chalsWith
+
+/-- info: 'Membership.Soundness.always_recorded_acceptsT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.always_recorded_acceptsT
+
+/-- info: 'Membership.Soundness.always_experimentC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.always_experimentC
+
 end

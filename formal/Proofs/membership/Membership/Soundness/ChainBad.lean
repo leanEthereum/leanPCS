@@ -403,4 +403,16 @@ end All
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.candsOf_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.candsOf_facts
+
+/-- info: 'Membership.Soundness.card_chalOf_eq_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.card_chalOf_eq_le
+
+/-- info: 'Membership.Soundness.card_allBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.card_allBad_le
+
 end

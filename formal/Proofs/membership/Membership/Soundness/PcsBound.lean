@@ -207,6 +207,22 @@ theorem pcs_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budge
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.pcsBreak_imp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.pcsBreak_imp
+
+/-- info: 'Membership.Soundness.ksExperiment_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.ksExperiment_eq
+
+/-- info: 'Membership.Soundness.Pr_openingsBroken_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.Pr_openingsBroken_le
+
+/-- info: 'Membership.Soundness.Pr_indexNotExtracted_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.Pr_indexNotExtracted_le
+
 /-- info: 'Membership.Soundness.pcs_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Soundness.pcs_le

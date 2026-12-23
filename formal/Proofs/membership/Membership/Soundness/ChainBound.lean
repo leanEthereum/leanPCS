@@ -258,6 +258,14 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
 
 end Membership.Soundness
 
+/-- info: 'Membership.Soundness.stOfLabel_label' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.stOfLabel_label
+
+/-- info: 'Membership.Soundness.chainHit_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.chainHit_bad
+
 /-- info: 'Membership.Soundness.chain_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Membership.Soundness.chain_le

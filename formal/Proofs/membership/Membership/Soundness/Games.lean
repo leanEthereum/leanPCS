@@ -10,9 +10,7 @@ public import PcsUse
 The traced experiment (`experimentT`) is the setup's record, the adversary's record, then the frame check
 (`experimentT_eq`, the shape of `PcsUse.recordedSeq`). Its events that need an accepted frame are no likelier than
 in the **capped experiment** (`experimentC`, `Pr_capped`), which verifies the openings only when the frame could be
-accepted: at most sixteen claims, each well-formed. The capped experiment makes at most `Q + 2^40 + 2^20` calls
-(`experimentC_cost`): the adversary's, the setup's (`PcsUse.honestCommitment_cost`) and the verifier's (the
-challenges, two `pcs_statement`s, sixteen openings).
+accepted: at most sixteen claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
 
 * `Pr_bind_le_prefix`: an event decided by a game's first part is no likelier than that part's event;
 * `cost_bind_always`: a sequence's calls, the second part's counted on the first part's values only.
@@ -286,5 +284,21 @@ theorem adv_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (h : Budg
   | none => trivial
 
 end Membership.Soundness
+
+/-- info: 'Membership.Soundness.Pr_bind_le_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.Pr_bind_le_prefix
+
+/-- info: 'Membership.Soundness.experimentT_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.experimentT_eq
+
+/-- info: 'Membership.Soundness.Pr_capped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.Pr_capped
+
+/-- info: 'Membership.Soundness.pcsStatement_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.pcsStatement_cost
 
 end

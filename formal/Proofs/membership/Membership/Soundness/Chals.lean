@@ -7,9 +7,10 @@ public import Membership.Soundness.Games
 
 Past its checks, the PIOP contract's draw of the challenges (`chalsWith`) is five Keccak-256 calls (`chalsBody`,
 `chalsWith_cases`): of the label, then of each state with the scalars sent since (`pend`), the challenge the last 24
-bytes of each new state. So it makes at most `8` calls (`chalsWith_cost`), and, computed in a game over the model's
-`π`, each call is a sponge run of the game's transcript (`always_recorded_chalsBody`, `KRun`): the challenges are
-read off five hash answers of the transcript.
+bytes of each new state. So it makes at most `8` calls (`chalsWith_cost`); the PIOP contract at most `2^9`
+(`piop_cost`: the challenges, then `pcs_statement` of claims of `26`, `24`, `28` coordinates); the capped frame check
+at most `2^20` (`acceptsC_cost`: sixteen openings' and two `pcs_statement`s' calls besides); the capped experiment at
+most `Q + 2^40 + 2^20` (`experimentC_cost`).
 -/
 
 @[expose] public section
@@ -209,5 +210,25 @@ theorem experimentC_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (
   · exact cost_map _ (acceptsC_cost _ _)
 
 end Membership.Soundness
+
+/-- info: 'Membership.Soundness.chalsWith_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.chalsWith_cases
+
+/-- info: 'Membership.Soundness.chalsWith_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.chalsWith_cost
+
+/-- info: 'Membership.Soundness.piop_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.piop_cost
+
+/-- info: 'Membership.Soundness.acceptsC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.acceptsC_cost
+
+/-- info: 'Membership.Soundness.experimentC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Soundness.experimentC_cost
 
 end
