@@ -75,7 +75,8 @@ def RunGood (x : Run) : Prop :=
 /-- The proof made reads only whether `T`'s data exists. -/
 theorem proofOfAll_some (index : Option (Prover.Committed indexShapeD)) (d d' : TData) (wCom tCom : Commitment)
     (revealed : List E) (r : Option (Commitments × Claims)) (wO iO tO : Option Spec.Bytes) :
-    proofOfAll index (some d) wCom tCom revealed r wO iO tO = proofOfAll index (some d') wCom tCom revealed r wO iO tO := by
+    proofOfAll index (some d) wCom tCom revealed r wO iO tO =
+      proofOfAll index (some d') wCom tCom revealed r wO iO tO := by
   unfold proofOfAll
   rcases index with _ | _ <;> rcases r with _ | ⟨_, _⟩ <;> rcases wO with _ | _ <;> rcases iO with _ | _ <;>
     rcases tO with _ | _ <;> rfl

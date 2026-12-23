@@ -90,7 +90,8 @@ theorem mem_range_padList {l : List K} (hl : l.length = paddingCount) : l ∈ Se
     · rw [show 3 * (k / 3) + 2 = k by omega]; exact key k h2
 
 /-- The lists of `paddingCount` words are the padding words of the three tables. -/
-theorem range_padList : Set.range padList = {w : List K | w.length = paddingCount ∧ ∀ x ∈ w, x ∈ (Set.univ : Set K)} := by
+theorem range_padList :
+    Set.range padList = {w : List K | w.length = paddingCount ∧ ∀ x ∈ w, x ∈ (Set.univ : Set K)} := by
   ext l
   constructor
   · rintro ⟨t, rfl⟩
