@@ -3,9 +3,26 @@ module
 public import PcsUse
 public import KeccakVmProofs
 public import Security.Pi1
+public import Pi1.Graph.Main
 
 /-!
 # Pi1
 
-π1-rec4's proofs (WP-π1, WP-π1c fill it). Port in progress: for now it only imports what it is built on.
+π1-rec4's proofs (WP-π1, WP-π1c fill it).
+
+**The recorded graph = the verifier** (`Pi1.Graph`): `Spec.Pi1.record shape setup` run on a stream
+(`Graph.runWith`, `Graph.run`) gives the claims `Spec.Pi1.verifyWith` (`verify`) gives, for every valid shape, over
+any permutation of the identity monad, on every stream with no merge hazard (`Pi1.Graph.graph_eq_verifier`,
+`graph_run_eq_verifyWith`, `graph_run_eq_verify`; `NoMergeHazard`: the paired run, `same` by value, records
+`record`'s graph). The Rust's recorded graphs at the reference and benchmark shapes are `record`'s
+(`GraphsAgree`, evaluated by `lake exe pi1-differential`), so they too run to the verifier's claims
+(`data_graph_run_eq_verify`, `data_graph8_run_eq_verify`).
+
+The proof is a simulation (`Pi1.Graph.SimAt`, `SimG`): the verifier is generic in its channel (`Spec.Pi1.Channel`), so
+one run pairs the recorder's nodes with their values on the stream (`PM`), and every function of the verifier is
+simulated by the verifier on `E` (`sim_*`, by the tactics of `Pi1.Graph.Tactic`), `reduce` included (`sim_reduce`);
+the claims' bytes are compared in `Pi1.Graph.Bytes` and `claims_eq`.
+
+Not yet here: π1-rec4's knowledge soundness (`Security.Pi1.KnowledgeSoundness`) and completeness, and the monadic
+structured terminal's equality with `KeccakFlock.Terminal.structuredTerminal`.
 -/
