@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.Compose.Real.Unif
+public import Membership.Zk.Compose.Real.BadHit
 
 /-!
 # Membership v5d's zero knowledge: the first step
