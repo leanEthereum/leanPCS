@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.Real.Deployed
+public import Membership.Zk.Compose.Real.Pieces
 
 /-!
 # Membership v5d's zero knowledge: the first step (WP-ZK4)
@@ -14,4 +14,6 @@ public import Membership.Zk.Compose.Real.Deployed
 * `Cost.lean`: the masked prover's calls, `maskedCost_holds`.
 * `Deployed.lean`: `DeployedClose` from a coupling at every fixed permutation (`DeployedCoupled`) and the deployed
   prover's degenerate runs (`DeployedBad`): `deployedClose_of`, `realClosePre_of_parts`.
+* `Pieces.lean`: the masked commitment and opening are the deployed ones off the degenerate runs, at a function
+  (`maskedCommitH_first`, `zkProveStopH_eq_proveH`).
 -/
