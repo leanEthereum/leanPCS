@@ -30,6 +30,12 @@ namespace Pi1.Graph
 
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
+theorem ite_pos {α : Sort _} {c : Prop} [Decidable c] (h : c) {a b : α} : (if c then a else b) = a := by
+  simp only [h, ↓reduceIte]
+
+theorem ite_neg {α : Sort _} {c : Prop} [Decidable c] (h : ¬c) {a b : α} : (if c then a else b) = b := by
+  simp only [h, ↓reduceIte]
+
 /-- **What a run reads**: the permutation, the contract's IV, the public input and the stream. -/
 structure Env where
   π : KeccakState → Id KeccakState
