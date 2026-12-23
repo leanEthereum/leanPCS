@@ -199,9 +199,11 @@ simulator` from `DeployedClose`, `EndClose` and the provers' calls (`ProofCost m
 | the hash transfer, once | `multiTransfer_of` (`transferZ`) | proved |
 | the hybrid over the requests in the random-oracle model | `zeroKnowledgeMulti_of` (`Multi/Chain.lean`: `hyb`, `cut`, `cut_honest`, `cut_fake`; `stepClose_of_end`: one request is the one-proof chain after a first phase holding the earlier simulated proofs) | proved from `EndClose` |
 
-The errors fit `zkMultiBound k Q` when a proof's calls are at most `2^33` (`C`, `Cd`; `multi_arith`, for `k ≥ 1`;
-the counts proved so far, `envCalls`, `maskedCost_holds`, are generic, `2^84` to `2^90`), and not at `k = 0`, where
-`zkMultiBound 0 Q = 0` while the ideal world's simulator is only indifferentiable (the transfer's `Q²/2^508`).
-`SimExtractable` is not proved: its simulated proofs program `H`, and the verifier of the challenge frame may read
-the programmed answers (the weak notion in the fully programmable model, which the previous formalization did not
-prove either).
+The errors fit `zkMultiBound k Q` for every `k` (`multi_arith`; the bound charges the transfer's
+`(Q + k · 2^33)²/2^508`): a proof's calls are at most `2^33` (`Multi/Cost.lean`: `proofCost_holds`,
+`proofCostR_holds`, `maskedZ_cost`, from leanPCS's counts level by level in `PcsUse.Cost`; about `2^32.4`, the
+openings' 81 grinds of `2^25` nonces nearly all of it). So `zeroKnowledgeMulti_of_open` takes only the first and last
+steps' open statements and the evaluated `wiringCheck`. `SimExtractable` is stated for a frame whose check reads no
+answer a simulated proof programmed (`Simulator.fromProof`; membership's `memFromProof`: a call reading `H` at a point
+the proof wrote) and is not proved: the reduction to knowledge soundness needs the private emulation of the
+simulator's programming in the random-permutation model, through the indifferentiability simulator.

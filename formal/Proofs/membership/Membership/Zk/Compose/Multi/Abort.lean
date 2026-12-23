@@ -266,7 +266,7 @@ theorem abortBound_of_end {C Cz : Nat} (hend : EndClose) (hC : ProofCost maskedE
   intro D k Q j hc hp _
   set start := goodOfCut <$> cutWith askEnv maskedE j D 0
   have hcutE := cutWith_cost envCost askEnv maskedE (C := C) (fun q f B hq hf ↦ askEnv_bind_cost q f B hq hf)
-    (fun st w _ ↦ hC.honest st w) j D 0 Q k hc hp
+    (fun st w h ↦ hC.honest st w h) j D 0 Q k hc hp
   have hN : StartBudget start (fun s ↦ s.1.2.2) (Q + k * C) := fun proof ↦ by
     simp only [start, map_eq_bind_pure_comp, bind_assoc, Function.comp_apply, pure_bind]
     refine (Common.QueryCostAtMost.bind (b := 0) hcutE fun c ↦ ?_).mono ?_
