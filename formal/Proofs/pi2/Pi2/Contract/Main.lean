@@ -46,11 +46,11 @@ structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : Reduced
   zero : fold.graph.zero = []
   nonzero : fold.graph.nonzero = rsF.nonzero
   nonzeroWord : ∀ i ∈ rsF.nonzero, isWord L i = true
-  given : fold.graph.given = (base, R.head.hashes.length)
-  hashes : R.head.hashes = (List.range R.head.hashes.length).map (40 * ·)
+  given : fold.graph.given = (base, 3)
+  hashes : R.head.hashes = [0, 40, 80]
   claims : fold.graph.claims = claimsOfR R setup
   setupBytes : wordBytes (setup.1 % wordModulus) ++
-    wordBytes ((setup.2.1 % wordModulus >>> 192 <<< 192) ||| setup.2.2 % wordModulus) =
+    wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
       LeanPcs.digestBytes (referenceInstance fold).setup.root ++ elementBytes (referenceInstance fold).setup.oodValue
   calls : (referenceInstance fold).pi1Calls = []
 
@@ -216,6 +216,53 @@ theorem root_words {p o : Nat} {root : Bytes} {ood : E} (hr : C.At p root) (ho :
     rw [List.take_append_of_le_length (by simp; omega), List.take_take]
     rfl
   rw [t8, bytesAt_eq (by omega), show (40 : Nat) = 32 + 8 from rfl, List.take_add, List.drop_drop]
+
+/-- **The claims the contract packs** are the verifier's, when it encodes none of π1's. -/
+theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat × Nat × Nat}
+    (hsetup : wordBytes (setup.1 % wordModulus) ++
+      wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
+        LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue)
+    {R : ReducedR} {r : Reduced} (h : C.RedRel R r) :
+    (claimsOfR R setup).map (claimBytes C.d (vals C.g C.d)) = inst.claims r := by
+  obtain ⟨-, hwr, hqr, hwo, hqo, hw, hq, hs, hw2⟩ := h
+  have cw := C.claimBytes_eq (claimOfR R.head.witnessRoot R.head.witnessOod R.witness) rfl rfl
+    (C.root_words hwr hwo) (cl := r.witness) hw
+  have cq := C.claimBytes_eq (claimOfR R.head.quotientRoot R.head.quotientOod R.quotient) rfl rfl
+    (C.root_words hqr hqo) (cl := r.quotient) hq
+  have hw : ∀ w, wordValue C.d (vals C.g C.d) (.const w) = w % wordModulus := fun _ ↦ rfl
+  have hroot : wordBytes (wordValue C.d (vals C.g C.d) (.const setup.1)) ++
+      wordBytes ((wordValue C.d (vals C.g C.d) (.const setup.2.1) >>> 192 <<< 192) |||
+        wordValue C.d (vals C.g C.d) (.const setup.2.2)) =
+      LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue := by
+    simp only [hw]
+    exact hsetup
+  have cs := C.claimBytes_eq ⟨.const setup.1, .const setup.2.1, .const setup.2.2, R.setup.1.map .node,
+    .node R.setup.2⟩ (pts := R.setup.1) (v := R.setup.2) rfl rfl hroot (cl := r.setup) hs
+  have cw2 : (R.witness2.map (claimOfR R.head.witnessRoot R.head.witnessOod)).toList.map
+      (claimBytes C.d (vals C.g C.d)) =
+      (r.witness2.map fun c ↦ claimBytesOf r.witnessRoot r.witnessOod c).toList := by
+    revert hw2
+    rcases R.witness2 with _ | c <;> rcases r.witness2 with _ | ce <;> intro hw2 <;> simp only [OptClaimIs] at hw2
+    · rfl
+    · exact congrArg (fun x ↦ [x]) (C.claimBytes_eq (claimOfR R.head.witnessRoot R.head.witnessOod c) rfl rfl
+        (C.root_words hwr hwo) hw2)
+  unfold Instance.claims claimsOfR
+  rw [hcalls, List.map_append, ← cw2]
+  simp only [List.map_nil, List.nil_append, List.map_cons]
+  rw [cw, cq, cs]
+
+/-- **The claim hashes the stream carries** are its bytes after the resolved claim. -/
+theorem hashes_eq {hs : List Bytes} (h : List.Forall₂ C.At [0, 40, 80] hs) :
+    hs.flatten = bytesAt C.d base (40 * 3) := by
+  rcases h with _ | ⟨h0, _ | ⟨h1, _ | ⟨h2, h3⟩⟩⟩
+  rcases h3
+  obtain ⟨rfl, -⟩ := h0
+  obtain ⟨rfl, -⟩ := h1
+  obtain ⟨rfl, hb⟩ := h2
+  rw [bytesAt_eq (by omega)]
+  simp only [List.flatten_cons, List.flatten_nil, List.append_nil]
+  rw [show 40 * 3 = 40 + (40 + 40) from rfl, List.take_add, List.take_add, List.drop_drop, List.drop_drop]
+  simp only [Nat.add_zero]
 
 end Ctx
 
