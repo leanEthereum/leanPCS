@@ -9,13 +9,14 @@ public import Membership.Zk.Compose.End.Games
 `fakeProof`: the proof `hybT2` makes (`W` and `T` simulated, Merkle-lazy on the simulator's tables), with what it
 still reads of the witness replaced:
 
-* the revealed values `X, C, S` are uniform elements of `E` (the padding rows make them so, `revealed_uniform`), the
-  two others `σ_u(s)`, `σ_v(s)` the index's;
+* the revealed values are those of columns with no cell (`blankColumns`: the zero cells, fresh padding words): the
+  padding rows make `X, C, S` uniform whatever the cells (`revealed_uniform`), and `σ_u(s)`, `σ_v(s)` are the
+  index's;
 * `W`'s and `T`'s openings claim the verifier's values (`claims.witness.value`, `claims.copy.value`), which are the
   data's at the honest run's points;
 * the proof is made whatever `T`'s data (`tableData`), which the simulator cannot compute.
 
-No padding, no column, no `T` data: it reads the statement alone. `simulator`: membership's simulator,
+No cell, no `T` data: it reads the statement alone. `simulator`: membership's simulator,
 `memSimulator fakeProof` (`Sim.lean`).
 -/
 
@@ -28,20 +29,17 @@ open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
-/-- A uniform element of `E`: its three limbs uniform words. -/
-def uniformE : Rpm.Coins E := do
-  let a ← uniformWord
-  let b ← uniformWord
-  let c ← uniformWord
-  return E.ofLimbs a b c
+/-- **The columns of the cells `cells`** with the padding words (`columnsOf`), and their coefficients. -/
+def colsOf (cells padding : Array K) : Columns :=
+  let uv := columnsOf deployedIndex cells padding
+  ⟨uv.1, uv.2, coefficients (deployedIndex.vars - 1) 0 uv.1, coefficients (deployedIndex.vars - 1) 0 uv.2⟩
 
-/-- **The revealed values `σ_u(s)`, `σ_v(s)`**: the index's, the last two of `revealedAt` (which reads no column for
-them). -/
-def publicRevealed (s : E) : List E := (revealedAt deployedIndex #[] #[] s).drop 3
+/-- **The columns the simulator reveals from**: no cell (all zero), the padding rows' words `padding`. -/
+def blankColumns (padding : Array K) : Columns := colsOf #[] padding
 
 /-- **The simulator's proof** of a statement, as a computation of the game: the index committed and opened
 honestly; `W` and `T` committed and opened Merkle-lazily on the simulator's tables (`fakePick`), the openings at the
-verifier's points with the verifier's values; `X, C, S` uniform. -/
+verifier's points with the verifier's values; the revealed values of `blankColumns` of fresh padding words. -/
 noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option Proof) := do
   let index ← embedE (Prover.commitH envOps.hash envOps.perm indexShapeD
     (toWords deployedIndex.vars deployedIndex.table))
@@ -55,8 +53,9 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
   let tCom := tCommitted.commitment
   let (s, _) ← embedE ((ch.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
     tCom.oodValue]).sampleWith envOps.perm)
-  let xcs ← lazyOps.lift (Rpm.liftCoins (draws 3 uniformE))
-  let revealed := xcs ++ publicRevealed s
+  let padding ← lazyOps.lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount)
+  let cols := blankColumns padding.toArray
+  let revealed := revealedAt deployedIndex cols.uC cols.vC s
   let r ← embedE (verifyWith envOps.perm (indexComOf index) statement (streamOf wCommitted.commitment tCom revealed)
     deployedIndex.circuit.logRows)
   let (wO, _) ← @lazyProve wZkLayout _ _ lazyOps _ (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wCommitted
