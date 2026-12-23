@@ -577,6 +577,12 @@ theorem tables_length : tables.length = 6 := rfl
 set_option maxRecDepth 100000 in
 theorem sentColumns_ne : ∀ o < 6, sentColumns (tables.getD o default) ≠ [] := by decide +kernel
 
+set_option maxRecDepth 100000 in
+/-- `JUMP`'s flag `b` and condition `v_cond` are sent. -/
+theorem jump_sent : tables.all (fun tab ↦ tab.opcode != opJump ||
+    ((sentColumns tab).contains (colIndex tab.columns "b") &&
+      (sentColumns tab).contains (colIndex tab.columns "v_cond"))) = true := by decide +kernel
+
 end Pi1.Ids
 
 end

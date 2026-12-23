@@ -174,6 +174,61 @@ theorem tableStep_spec (y : List E) (hev : EvOK S c1 t w ev y)
         Polynomial.eval_one, ← hP]
       ring
 
+/-- **The constraint relation's fold over the tables.** -/
+theorem tablesFold_spec (y : List E) (hev : EvOK S c1 t w ev y)
+    (hy : y = coordinatesAtE t (coordinateFunctionals (S.heights.getD opSha3 0))) :
+    ∀ (L : List (Table × TablePart E)),
+      (∀ tp ∈ L, (∀ c ∈ sentColumns tp.1, sentVal tp.2 c = (c1P S c1 (.table tp.1.opcode c)).eval t) ∧
+        (tp.1.opcode = opJump → colIndex tp.1.columns "b" ∈ sentColumns tp.1 ∧
+          colIndex tp.1.columns "v_cond" ∈ sentColumns tp.1) ∧
+        vanishingRatioE w (S.heights.getD tp.1.opcode 0) S.constraintVars =
+          (liftP (S.heights.getD tp.1.opcode 0) S.constraintVars).eval t) →
+      ∀ (known : E) (terms : Array (Term E)) (k : ℕ),
+      (L.foldl (constraintTableStepE S gamma t w) (known, terms, gamma ^ k)).1 +
+          readC ev (L.foldl (constraintTableStepE S gamma t w) (known, terms, gamma ^ k)).2.1 =
+        known + readC ev terms + cSum gamma t k (L.flatMap fun tp ↦ tableConstraintsP S c1 tp.1) ∧
+      (L.foldl (constraintTableStepE S gamma t w) (known, terms, gamma ^ k)).2.2 =
+        gamma ^ (k + (L.flatMap fun tp ↦ tableConstraintsP S c1 tp.1).length)
+  | [], _, known, terms, k => by simp [cSum_nil]
+  | tp :: L, hL, known, terms, k => by
+    obtain ⟨h1, h2, h3⟩ := hL tp List.mem_cons_self
+    obtain ⟨s1, s2⟩ := tableStep_spec S c1 gamma t w ev y hev hy tp.1 tp.2 h1 h2 h3 known terms k
+    rw [List.foldl_cons]
+    have hstep : constraintTableStepE S gamma t w (known, terms, gamma ^ k) tp =
+        ((constraintTableStepE S gamma t w (known, terms, gamma ^ k) (tp.1, tp.2)).1,
+          (constraintTableStepE S gamma t w (known, terms, gamma ^ k) (tp.1, tp.2)).2.1,
+          gamma ^ (k + (tableConstraintsP S c1 tp.1).length)) := by
+      rw [← s2]
+    rw [hstep]
+    obtain ⟨i1, i2⟩ := tablesFold_spec y hev hy L (fun tp' h ↦ hL tp' (List.mem_cons_of_mem _ h)) _ _
+      (k + (tableConstraintsP S c1 tp.1).length)
+    rw [i1, i2, List.flatMap_cons, cSum_append, List.length_append]
+    refine ⟨?_, by rw [add_assoc]⟩
+    linear_combination s1
+
+/-- **The constraint relation's fold over the public lines.** -/
+theorem linesFold_spec (y : List E) (hev : EvOK S c1 t w ev y)
+    (hl : vanishingRatioE w 1 S.constraintVars = (liftP 1 S.constraintVars).eval t) :
+    ∀ (L : List ((E × E) × ℕ)) (known : E) (terms : Array (Term E)) (k : ℕ),
+      (L.foldl (constraintLineStepE S.logMemory w (vanishingRatioE w 1 S.constraintVars) gamma t)
+          (known, terms, gamma ^ k)).1 +
+        readC ev (L.foldl (constraintLineStepE S.logMemory w (vanishingRatioE w 1 S.constraintVars) gamma t)
+          (known, terms, gamma ^ k)).2.1 =
+      known + readC ev terms + cSum gamma t k (L.map fun lk ↦
+        (liftP 1 S.constraintVars, c1P S c1 (.memory lk.2) + C lk.1.1 + X * C (lk.1.1 + lk.1.2)))
+  | [], known, terms, k => by simp [cSum_nil]
+  | ((low, high), j) :: L, known, terms, k => by
+    rw [List.foldl_cons]
+    have e : constraintLineStepE S.logMemory w (vanishingRatioE w 1 S.constraintVars) gamma t
+        (known, terms, gamma ^ k) ((low, high), j) =
+        (known + gamma ^ k * vanishingRatioE w 1 S.constraintVars * (low + t * (low + high)),
+          terms.push (term (.memory j) (w.take S.logMemory) (gamma ^ k * vanishingRatioE w 1 S.constraintVars)),
+          gamma ^ (k + 1)) := by
+      simp [constraintLineStepE, pow_succ]
+    rw [e, linesFold_spec y hev hl L _ _ (k + 1), List.map_cons, cSum_cons, readC_push]
+    simp only [term, hev.memory, Polynomial.eval_mul, Polynomial.eval_add, eval_C, Polynomial.eval_X, hl]
+    ring
+
 end Fold
 
 end Pi1.Ids
