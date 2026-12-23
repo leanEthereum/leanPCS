@@ -2,6 +2,8 @@ module
 
 public import Pi2.Piop.BlockForm
 public import Pi2.Piop.S32
+public import Pi2.Piop.Multilinear
+public import Pi2.Piop.Tail
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.LinearCombination
 
@@ -95,7 +97,7 @@ def blockFinish (spec : VerifierSpec) (head : Head) (theta : E) (tl : BlockTail)
       publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
       witnessOod := head.witnessOod, quotientOod := head.quotientOod
       witness := witnessByValues b rho (tl.at_.w.set! (r - 1) (at! tl.at_.w (r - 1) + x)) (r - 1) mm, quotient
-      setup := (padded (tl.at_.w.toList.take mm) sv, sigma), witness2 := none }
+      setup := (padded (tl.at_.w.toList.take mm) sv, sigma) }
 
 /-- **The deployed tail** (`reduce_block` after the reads): `solve ≠ 0` required, `σ(t)` solved. -/
 def blockTail (spec : VerifierSpec) (head : Head) (c : List E) (x : E) (b : Array E) (rho : E) : Option Reduced :=
@@ -623,7 +625,7 @@ theorem block_identity {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head
   rw [hn1, hcDen, hden] at hQ
   have hclaim := qClaim_of_value extScale_ne_zero ht hZ hpd (hcDen ▸ hcd) hy1 hy2 hQ
   rw [publicSide_cOf _ _ _ _ (hcDen ▸ hcd), hv0,
-    ← pushPoly_eval_sumcheck S hrel wP head.scalars.toArray α head.gamma t v hcells hpd] at hclaim
+    ← pushPoly_eval_rows S hrel wP head.scalars.toArray α head.gamma t v hcells hpd] at hclaim
   refine iPoly_eval_eq_zero_of_qClaim (vanishing_omega S) ht ?_
   rw [QuotientSecurity.digitPoly_eval, eval_add, eval_mul, QuotientSecurity.digitPoly_eval, ← hσ]
   exact hclaim

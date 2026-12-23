@@ -10,8 +10,9 @@ public import Spec.Pi2.Validate
 (role, formula), or in rows of 32 or more by their formula relative to their role (every cell `c` read as
 `c ⊕ role`), with the groups' formulas as sums of shared atoms (`SumPlan`); the ports of nonzero value (the public
 side's terms); `κ`'s nonzero entries (none in the deployed circuits); the normalised vanishing polynomials'
-constants; the fold (`Fold::Values` in rows below 32, `Fold::Sumcheck` from 32) and, with the sumcheck, each group's
-pairs as indicator runs (`IndicatorRun`); `stack_vars`.
+constants; the fold (`Fold::Values` in rows below 32, `Fold::Block` from 32) and, with the block fold, each group's
+pairs as indicator runs (`IndicatorRun`); whether every product lies in one half of the row (`block_diagonal`, which
+the block fold needs); `stack_vars`.
 -/
 
 @[expose] public section
@@ -20,11 +21,11 @@ namespace Spec.Pi2
 
 open LeanVM.Parameters
 
-/-- **The fold**: the row's cells at `t` from the fold values (D8t, π2v10) or by a sumcheck over the fold values'
-cube (S32) (`Fold`). -/
+/-- **The fold**: the row's cells at `t` from the fold values (D8t, π2v10) or by the one-round block fold, for
+circuits whose products lie in one half of the row (S32) (`Fold`). -/
 inductive Fold where
   | values
-  | sumcheck
+  | block
   deriving Inhabited, DecidableEq
 
 /-- A pair as the verifier needs it: its block size `s` and `Ẑ_s(c_p)` (`SpecPair`). -/
@@ -181,7 +182,7 @@ def SumPlan.new (groups : List Group) (width : Nat) : SumPlan :=
   let (pairs, sets) := pairAtoms fuel (width + products.length) [] sets
   ⟨products, pairs, sets⟩
 
-/-! ## Indicator runs (the sumcheck fold) -/
+/-! ## Indicator runs (the block fold) -/
 
 /-- The points of the span of `basis` (`subspaces`' order: each vector doubles the list). -/
 def spanPoints (basis : List Nat) : List Nat :=
@@ -247,11 +248,12 @@ def groupsOf (c : Circuit) : List Group :=
     | some i => groups.modify i fun g ↦ { g with pairs := g.pairs ++ [index] }
     | none => groups.push ⟨role, formula, p.pulls, [index]⟩) #[]).toList
 
-/-- The view with `fold` (`Spec::with_fold`): with the sumcheck, the groups' indicator runs. -/
+/-- The view with `fold` (`Spec::with_fold`): with the block fold, the groups' indicator runs. The Rust asserts the
+view block-diagonal there (`blockDiagonal`). -/
 def VerifierSpec.withFold (spec : VerifierSpec) (c : Circuit) (fold : Fold) : VerifierSpec :=
-  { spec with fold, runs := match fold with | .values => [] | .sumcheck => indicatorRuns c spec.groups }
+  { spec with fold, runs := match fold with | .values => [] | .block => indicatorRuns c spec.groups }
 
-/-- **The view of a circuit** (`Spec::of`): the fold values in rows below 32, the sumcheck from 32. The Rust asserts
+/-- **The view of a circuit** (`Spec::of`): the fold values in rows below 32, the block fold from 32. The Rust asserts
 the circuit valid first (`Circuit.validate`, with its `σ`). -/
 def VerifierSpec.of (c : Circuit) : VerifierSpec :=
   let (m, r) := (c.logN, c.logRow)
@@ -272,7 +274,7 @@ def VerifierSpec.of (c : Circuit) : VerifierSpec :=
       sums := if relative then some (SumPlan.new groups (2 ^ r)) else none
       fold := .values
       runs := [] }
-  spec.withFold c (if relative then .sumcheck else .values)
+  spec.withFold c (if relative then .block else .values)
 
 /-- **The block fold's condition** (`Spec::block_diagonal`): every product the formulas read is of two cells of one
 half of the row (`0 .. 2^(r−1)` or the rest; a product of constants reads none), the sum plan's products likewise. -/

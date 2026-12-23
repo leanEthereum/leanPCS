@@ -1,6 +1,6 @@
 module
 
-public import Pi2.Piop.ThetaSpec
+public import Pi2.Piop.Cells
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.LinearCombination
 

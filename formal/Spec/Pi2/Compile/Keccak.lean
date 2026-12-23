@@ -131,15 +131,24 @@ def permute8 (input : Array Bit) (lanes : Nat) : BM (Array Nat) := do
 
 /-! ## S32 (`keccak32::S32`) -/
 
-/-- The cell of `(x, y)`, lane `x + 5y`. -/
-def cell32 (x y : Nat) : Nat := x % 5 + 5 * y
+/-- **Where the table's cell (or role) `i` is in the row** (`at`, the block fold's layout: every product, χ's inside
+a plane-row, in one half of the row): plane-rows 0, 1, 2 at `0 .. 15`, cell 30 (ι, or a spare) at 15, plane-rows
+3, 4 at `16 .. 26`, cells `25 .. 30` (the sums, or the last round's ι bits) at `26 .. 31`, 31 itself. -/
+def at32 (i : Nat) : Nat := if i ≤ 14 ∨ i = 31 then i else if i ≤ 29 then i + 1 else 15
+
+/-- The table's roles (in its order) at their places in the row (`placed`). -/
+def placed32 (roles : Array Layout.Formula) : Array Layout.Formula :=
+  roles.zipIdx.foldl (fun out (r, i) ↦ out.set! (at32 i) r) (Array.replicate roles.size spare)
+
+/-- The cell of `(x, y)`, lane `x + 5y`, placed. -/
+def cell32 (x y : Nat) : Nat := at32 (x % 5 + 5 * y)
 
 /-- `χ[x, y]` on a slice row's cells (`+ c_30` at `(0, 0)`, ι). -/
 def chi32 (x y : Nat) : PolyBuilder :=
   let x := x % 5
   let p := (PolyBuilder.mk []).linear (cell32 x y) 1 |>.linear (cell32 (x + 2) y) 1
     |>.quadratic (cell32 (x + 1) y) (cell32 (x + 2) y) 1
-  if x == 0 && y == 0 then p.linear 30 1 else p
+  if x == 0 && y == 0 then p.linear (at32 30) 1 else p
 
 /-- `Σ_y χ[x, y]`, or `Σ_y c_(x,y)` for the linear θ row. -/
 def column32 (x : Nat) (lin : Bool) : PolyBuilder :=
@@ -151,19 +160,19 @@ def rows32 (lin : Bool) : Array Layout.Formula := Id.run do
   for y in [0:5] do
     for x in [0:5] do
       let p := if lin then (PolyBuilder.mk []).linear (cell32 x y) 1 else chi32 x y
-      roles := roles.push (expr ((p.add (column32 (x + 4) lin)).linear (25 + (x + 1) % 5) 1))
+      roles := roles.push (expr ((p.add (column32 (x + 4) lin)).linear (at32 (25 + (x + 1) % 5)) 1))
   for x in [0:5] do roles := roles.push (expr (column32 x lin))
-  return roles ++ #[spare, spare]
+  return placed32 (roles ++ #[spare, spare])
 
 /-- The roles of a `chi` row: five plane-rows `k`, `χ_x` at `5k + x` (`+ c_(25+k)` at `x = 0`), spares. -/
 def chiRows32 : Array Layout.Formula := Id.run do
   let mut roles : Array Layout.Formula := #[]
   for k in [0:5] do
     for x in [0:5] do
-      let (x1, x2) := (5 * k + (x + 1) % 5, 5 * k + (x + 2) % 5)
-      let p := (PolyBuilder.mk []).linear (5 * k + x) 1 |>.linear x2 1 |>.quadratic x1 x2 1
-      roles := roles.push (expr (if x == 0 then p.linear (25 + k) 1 else p))
-  return roles ++ Array.replicate 7 spare
+      let (x1, x2) := (at32 (5 * k + (x + 1) % 5), at32 (5 * k + (x + 2) % 5))
+      let p := (PolyBuilder.mk []).linear (at32 (5 * k + x)) 1 |>.linear x2 1 |>.quadratic x1 x2 1
+      roles := roles.push (expr (if x == 0 then p.linear (at32 (25 + k)) 1 else p))
+  return placed32 (roles ++ Array.replicate 7 spare)
 
 /-- `S32::new`: the regions `keccak32/theta`, `keccak32/slice`, `keccak32/chi`. -/
 def initS32 : BM Unit := do
@@ -188,51 +197,51 @@ def permute32 (input : Array Bit) (lanes : Nat) : BM (Array Nat) := do
   let planeRow := fun (yp z : Nat) ↦ (chiRows.getD ((64 * yp + z) / 5) 0, (64 * yp + z) % 5)
   for (rs, j) in slices.zipIdx do
     for (r, z) in rs.zipIdx do
-      if rcBit j z then offer r 30
-      offer r 31
+      if rcBit j z then offer r (at32 30)
+      offer r (at32 31)
   for (r, i) in chiRows.zipIdx do
     for k in [0:5] do
       let n := 5 * i + k
-      if n < 64 * planes && n / 64 == 0 && rcBit 23 (n % 64) then offer r (25 + k)
-    offer r 30
-    offer r 31
+      if n < 64 * planes && n / 64 == 0 && rcBit 23 (n % 64) then offer r (at32 (25 + k))
+    offer r (at32 30)
+    offer r (at32 31)
   for r in theta.reverse do
-    offer r 30
-    offer r 31
+    offer r (at32 30)
+    offer r (at32 31)
   let a ← inputValues input
   for z in [0:64] do
-    for l in [0:25] do place (theta.getD z 0) l (a.getD (64 * l + z) 0)
+    for l in [0:25] do place (theta.getD z 0) (at32 l) (a.getD (64 * l + z) 0)
   let mut rows := theta
   for j in [0:24] do
     if j > 0 then
       for z in [0:64] do
-        let iota ← if rcBit (j - 1) z then fresh true else produce (rows.getD z 0) 30
-        place (rows.getD z 0) 30 iota
+        let iota ← if rcBit (j - 1) z then fresh true else produce (rows.getD z 0) (at32 30)
+        place (rows.getD z 0) (at32 30) iota
     let mut sums : Array (Array Nat) := #[]
     for z in [0:64] do
       let mut sz : Array Nat := #[]
-      for x in [0:5] do sz := sz.push (← produce (rows.getD z 0) (25 + x))
+      for x in [0:5] do sz := sz.push (← produce (rows.getD z 0) (at32 (25 + x)))
       sums := sums.push sz
     for z in [0:64] do
-      for x in [0:5] do place (rows.getD ((z + 1) % 64) 0) (25 + x) ((sums.getD z #[]).getD x 0)
+      for x in [0:5] do place (rows.getD ((z + 1) % 64) 0) (at32 (25 + x)) ((sums.getD z #[]).getD x 0)
     for z in [0:64] do
       for l in [0:25] do
         let (xp, yp, zp) := (keccakPi l % 5, keccakPi l / 5, (z + rho l) % 64)
         if j < 23 then
-          let v ← produce (rows.getD z 0) l
+          let v ← produce (rows.getD z 0) (at32 l)
           place ((slices.getD j #[]).getD zp 0) (cell32 xp yp) v
         else if yp < planes then
-          let v ← produce (rows.getD z 0) l
+          let v ← produce (rows.getD z 0) (at32 l)
           let (r, k) := planeRow yp zp
-          place r (5 * k + xp) v
+          place r (at32 (5 * k + xp)) v
     if j < 23 then rows := slices.getD j #[]
   let mut out : Array Nat := Array.replicate 1600 noneV
   for yp in [0:planes] do
     for z in [0:64] do
       let (r, k) := planeRow yp z
-      let iota ← if yp == 0 && rcBit 23 z then fresh true else produce r (25 + k)
-      place r (25 + k) iota
-      for x in [0:5] do out := out.set! (64 * (x + 5 * yp) + z) (← produce r (5 * k + x))
+      let iota ← if yp == 0 && rcBit 23 z then fresh true else produce r (at32 (25 + k))
+      place r (at32 (25 + k)) iota
+      for x in [0:5] do out := out.set! (64 * (x + 5 * yp) + z) (← produce r (at32 (5 * k + x)))
   return out
 
 /-! ## The sponge (`keccak::Sponge`) -/
