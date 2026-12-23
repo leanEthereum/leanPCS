@@ -28,6 +28,8 @@ def termValue (cells : Nat → K) (t : (Nat × Nat) × UInt64) : K :=
 /-- **A builder's value**: the sum of its terms. -/
 def _root_.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K) : K := (p.terms.map (termValue cells)).sum
 
+theorem ofLane_one : K.ofLane 1 = 1 := rfl
+
 theorem ofLane_xor (a b : UInt64) : K.ofLane (a ^^^ b) = K.ofLane a + K.ofLane b := rfl
 
 theorem sem_insertTerm (cells : Nat → K) (key : Nat × Nat) (k : UInt64) (l : List ((Nat × Nat) × UInt64)) :

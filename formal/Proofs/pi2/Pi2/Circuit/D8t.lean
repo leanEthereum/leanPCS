@@ -60,8 +60,6 @@ def d8DRoles : Array Layout.Formula := (Array.range 8).map fun c ↦ if c % 2 ==
 
 /-! ### What the formulas evaluate to -/
 
-theorem ofLane_one : K.ofLane 1 = 1 := rfl
-
 theorem theta_b_eval (y : ℕ) (c : ℕ → K) :
     ((PolyBuilder.mk []).linear y 1 |>.linear 7 1).build.eval c = thB c y := by
   rw [build_eval, sem_linear, sem_linear, sem_empty, ofLane_one, thB]; ring

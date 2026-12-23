@@ -28,6 +28,12 @@ def main (args : List String) : IO UInt32 := do
     let ok := f.ok c
     let t2 ← IO.monoMsNow
     IO.println s!"  flow ok: {ok} (compile {t1 - t0} ms, check {t2 - t1} ms)"
+    let t3 ← IO.monoMsNow
+    let insts := if d.fold.rows == .eight then d8InstsOf s else []
+    let bad := insts.zipIdx.filter fun (I, _) ↦ !(d8InstOk c f I)
+    let t4 ← IO.monoMsNow
+    IO.println s!"  D8t instances: {insts.length}, failing {bad.map (·.2) |>.take 5} ({t4 - t3} ms)"
+    if !bad.isEmpty then failed := true
     if !ok then
       failed := true
       let bad := (List.range (Lay.size c)).filter (fun q ↦ !(f.placeOk c q)) |>.take 5

@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Circuit.Flow
+public import Pi2.Circuit.D8Check
 public import Spec.Pi2.Compile
 
 /-!
@@ -98,6 +99,36 @@ def flowOf (c : Layout.Circuit) (s : St) : Flow := Id.run do
     let t := c.sigma.getD i 0
     if t < n then inv := inv.set! t i
   return ⟨cell, producer, anchor, rank, inv⟩
+
+/-- **The D8t Keccak-f instances of a run** (`permute8` makes, at once, round by round, 320 Θ rows then the Χ rows:
+320, the last round's `64 · planes`), at their final rows. -/
+def d8InstsOf (s : St) : List D8Inst := Id.run do
+  let rowMap := rowMapOf s
+  let n := s.rowRegion.size
+  let regionOf := fun (r : Nat) ↦ s.rowRegion.getD r noneV
+  let mut out : Array D8Inst := #[]
+  let mut r := 0
+  for _ in [0:n] do
+    if r ≥ n then break
+    if regionOf r != s.t0 then
+      r := r + 1
+      continue
+    let mut theta : Array Nat := #[]
+    let mut chi : Array Nat := #[]
+    let mut planes := 0
+    for j in [0:24] do
+      for k in [0:320] do theta := theta.push (rowMap.getD (r + k) 0)
+      r := r + 320
+      let mut cnt := 0
+      for _ in [0:320] do
+        if regionOf r == s.t1 then
+          chi := chi.push (rowMap.getD r 0)
+          r := r + 1
+          cnt := cnt + 1
+        else break
+      if j == 23 then planes := cnt / 64
+    out := out.push ⟨theta, chi, planes⟩
+  return out.toList
 
 /-- The deployed circuit's run: the circuit `Spec.Pi2.compileLayout` makes of π1's recorded graph, and the builder's
 final state of the same run. -/
