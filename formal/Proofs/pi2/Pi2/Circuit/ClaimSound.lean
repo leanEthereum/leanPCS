@@ -30,31 +30,34 @@ theorem flatMap_drop_last (l : List Spec.Bytes) :
   · subst h; rfl
   · simp
 
-theorem restChunks_bytes (map : Array Nat) (S : Spec.Bytes) (X : Array Value) (V : Array Value)
-    (hXV : ∀ id, X[map.getD id 0]! = V[id]!) :
-    ∀ (rest : List Spec.Pi1.Word) (chunks : List Chunk), restChunks map rest = some chunks →
+theorem restChunks_bytes (map : Array Nat) (S : Spec.Bytes) (X : Array Value) (V : Array Value) :
+    ∀ (rest : List Spec.Pi1.Word), (∀ id, Spec.Pi1.Word.node id ∈ rest → X[map.getD id 0]! = V[id]!) →
+      ∀ (chunks : List Chunk), restChunks map rest = some chunks →
       chunks.flatMap (chunkBytes S X) = (rest.map (Word.bytes S V)).flatMap (·.drop 8) := by
   intro rest
   induction rest with
-  | nil => intro chunks h; simp [restChunks] at h; subst h; rfl
+  | nil => intro _ chunks h; simp [restChunks] at h; subst h; rfl
   | cons w rest ih =>
-    intro chunks h
+    intro hXV chunks h
+    have hXV' : ∀ id, Spec.Pi1.Word.node id ∈ rest → X[map.getD id 0]! = V[id]! :=
+      fun id hid ↦ hXV id (List.mem_cons_of_mem _ hid)
     cases w with
     | const x =>
       simp only [restChunks, Option.map_eq_some_iff] at h
       obtain ⟨cs, hcs, rfl⟩ := h
-      simp only [List.flatMap_cons, List.map_cons, ih cs hcs]
+      simp only [List.flatMap_cons, List.map_cons, ih hXV' cs hcs]
       rfl
     | node id =>
       simp only [restChunks, Option.map_eq_some_iff] at h
       obtain ⟨cs, hcs, rfl⟩ := h
-      simp only [List.flatMap_cons, List.map_cons, ih cs hcs, chunkBytes, Word.bytes, hXV]
+      simp only [List.flatMap_cons, List.map_cons, ih hXV' cs hcs, chunkBytes, Word.bytes,
+        hXV id List.mem_cons_self]
       simp
     | stream a => simp [restChunks] at h
 
 /-- **A claim's chunks spell `tag32 ‖ claim`**, the claim π1's graph run encodes. -/
-theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) (hXV : ∀ id, X[map.getD id 0]! = V[id]!)
-    {words : List Spec.Pi1.Word} (hw : 4 ≤ words.length) {chunks : List Chunk}
+theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {words : List Spec.Pi1.Word}
+    (hXV : ∀ id, Spec.Pi1.Word.node id ∈ words → X[map.getD id 0]! = V[id]!) (hw : 4 ≤ words.length) {chunks : List Chunk}
     (h : claimChunks map words = some chunks)
     (hroot : ∀ a, words.head? = some (.stream a) → a + 40 ≤ S.length) :
     chunks.flatMap (chunkBytes S X) =
@@ -76,7 +79,7 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) (hXV
         simp only [Option.map_eq_some_iff] at h
         obtain ⟨cs, hcs, rfl⟩ := h
         have ha := hroot a rfl
-        simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V hXV _ cs hcs, Word.bytes]
+        simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
         have e1 : Spec.bytesAt S a 32 = (S.drop a).take 32 := bytesAt_eq S (by omega)
         have e2 : (Spec.bytesAt S (a + 32) 32).take 8 = (S.drop (a + 32)).take 8 := by
           unfold Spec.bytesAt
@@ -91,7 +94,7 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) (hXV
       obtain ⟨rfl, rfl, rfl⟩ := heq
       simp only [Option.map_eq_some_iff] at h
       obtain ⟨cs, hcs, rfl⟩ := h
-      simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V hXV _ cs hcs, Word.bytes]
+      simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
       simp only [List.append_assoc, List.map_cons, List.flatMap_cons]
       rfl
     · cases h
@@ -414,6 +417,99 @@ theorem chunks_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
       exact h2 j hj1
     · rw [List.getD_append_right _ _ _ _ (by omega), ite_eq_right (by omega), ← h1]
       exact h4 _ (by simp at hj; omega)
+
+/-- The bytes a hashed claim's message spells: `tag32("leanPCS-claim") ‖ claim`, the claim π1's graph run encodes. -/
+def claimData (graph : Graph) (S : Spec.Bytes) (V : Array Value) (cr : ClaimRec) : Spec.Bytes :=
+  Spec.Frame.tag32 Spec.Frame.claimTag ++ claimOfWords ((graph.calls.getD cr.call []).map (Word.bytes S V))
+
+/-- **A hashed claim's message spells its claim**, on a satisfying witness whose zero ports carry zeros. -/
+theorem claim_msg (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true) {insts : Array InstIO}
+    {stop : Nat → Bool} {graph : Graph} {i : Nat} {cr : ClaimRec} (h : claimOk c F tr insts stop graph i cr = true)
+    (hz : ZeroPorts c w) {iv P : Spec.Bytes} {X V : Array Value}
+    (hXc : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] →
+      X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P (streamOf c F tr w) X))
+    (hnodes : ∀ x < tr.nodes.size, tr.live.getD x false = true → NodeOk (F.val c w) tr X x)
+    (hXV : ∀ id, Spec.Pi1.Word.node id ∈ graph.calls.getD cr.call [] → X[tr.map.getD id 0]! = V[id]!) :
+    cr.message.size = 8 * (claimData graph (streamOf c F tr w) V cr).length ∧
+      ∀ j < cr.message.size, bitVal c F w (cr.message.getD j .zero) =
+        ofBool (msgBit (claimData graph (streamOf c F tr w) V cr) j) := by
+  obtain ⟨hW, -⟩ := bitsCheck_spec hb
+  unfold claimOk at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨h4, _⟩, h⟩ := h
+  split at h
+  · cases h
+  · rename_i chunks hch
+    generalize hbf : chunksBits tr chunks 0 = bf at h
+    obtain ⟨bits, frees⟩ := bf
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
+    obtain ⟨⟨⟨⟨⟨hsz, hfl⟩, hmb⟩, hfr⟩, hel⟩, _⟩ := h
+    have hmb' : ∀ j < bits.length, mbitOk c F tr cr (cr.message.getD j .zero) (bits.getD j default) = true := by
+      intro j hj
+      have := hmb (bits[j], j) (List.mem_zipIdx_iff_getElem?.mpr (by simp [List.getElem?_eq_getElem hj]))
+      rwa [List.getD_eq_getElem _ _ hj]
+    have hstream : ∀ k, MBit.stream k ∈ bits → tr.hashed.getD (k / 8) false = true := by
+      intro k hk
+      obtain ⟨j, hj, hjk⟩ := List.getElem_of_mem hk
+      have := hmb' j hj
+      rw [List.getD_eq_getElem _ _ hj, hjk] at this
+      simp only [mbitOk, Bool.and_eq_true] at this
+      exact this.1
+    have hfree : ∀ e' < frees.length, ∀ q < 192, mval c F w tr cr (.free (0 + e') q) =
+        ofBool (msgBit (scalarBytes (X[frees.getD e' 0]!).toE) q) := by
+      intro e' he' q hq
+      have hfe := hfr (cr.free[e']'(by omega), frees[e']) (List.mem_iff_getElem.mpr ⟨e', by simp; omega, by simp⟩)
+      have hfo := hfe
+      unfold freeOk at hfo
+      simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq] at hfo
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, _⟩, hnh⟩, hlv⟩, hxs⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hfo
+      have hno := hnodes _ hxs hlv
+      unfold NodeOk at hno
+      rw [hnh] at hno
+      simp only [Bool.false_eq_true, ↓reduceIte] at hno
+      have := free_bits hok hw hfe hz hW hno q hq
+      simp only [mval, Nat.zero_add]
+      rw [List.getD_eq_getElem _ _ he', List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
+        Option.getD_some]
+      exact this
+    have hx : ∀ x, Chunk.elem x ∈ chunks → x < tr.nodes.size := fun x hx ↦ by
+      have := hel _ hx; simpa using this
+    have hcb := chunks_bits hok hw hb (cr := cr) hXc chunks 0 hx (by rw [hbf]; exact hfree)
+      (by rw [hbf]; exact hstream)
+    rw [hbf] at hcb
+    obtain ⟨hl, hbitsv⟩ := hcb
+    -- The root, if the stream's, is in range.
+    have hroot : ∀ a, (graph.calls.getD cr.call []).head? = some (.stream a) → a + 40 ≤ (streamOf c F tr w).length := by
+      intro a ha
+      have hbits : (chunksBits tr chunks 0).1 = bits := by rw [hbf]
+      have hmem : MBit.stream (8 * a + 319) ∈ bits := by
+        rw [← hbits]
+        unfold claimChunks at hch
+        split at hch
+        · rename_i a' b rest heq
+          rw [heq] at ha
+          simp only [List.head?_cons, Option.some.injEq, Spec.Pi1.Word.stream.injEq] at ha
+          subst ha
+          split at hch
+          · simp only [Option.map_eq_some_iff] at hch
+            obtain ⟨cs, _, rfl⟩ := hch
+            rw [chunksBits_cons, chunksBits_cons]
+            simp only [chunkBits, streamMBits, List.mem_append, List.mem_map, List.mem_range]
+            exact Or.inr (Or.inl ⟨319, by decide, rfl⟩)
+          · cases hch
+        · rename_i x y rest heq
+          rw [heq] at ha
+          simp at ha
+        · cases hch
+      have := getD_true_lt (hstream _ hmem)
+      rw [streamOf_length]
+      omega
+    have hD := chunks_bytes tr.map (streamOf c F tr w) X V hXV h4 hch hroot
+    rw [hD] at hl hbitsv
+    refine ⟨by rw [hsz, hl]; rfl, fun j hj ↦ ?_⟩
+    have hj' : j < bits.length := by rw [← hsz]; exact hj
+    rw [mbitOk_val hok hw (hmb' j hj'), hbitsv j hj']
+    rfl
 
 end Pi2.Circuit
 
