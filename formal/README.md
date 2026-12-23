@@ -79,3 +79,25 @@ files in place); then bring the sources in by `rsync` (leaving out `.lake` and `
 | `lake exe pi2-differential Test/Pi2Vectors/*.txt` | `Spec.Pi2`: on π2's real proofs (both folds, 8 and 128 signatures, and a claim encoded by the contract) the circuit's digest, the IV, the encoded claims, the statement `verifyFrame` returns, the deployed contract's graph (`contract`) returning it too, and no statement on a cut or flipped transcript | checked in (`crates/leanvm/rec/tests/lean_statement_keccak.rs`, which also writes `Spec/Pi2/Data/*`: `pi2_data_lean_is_current`, `pi2_vectors_lean_is_current`; and `lean_evm_graph.rs`, `pi2_graph_lean_is_current`, the contracts' graphs) |
 | `lake exe pi2-circuit-diff graph G C… \| sponge C… \| pad P \| deployed` | `Spec.Pi2.Compile`: the compiler's circuit of π1's recording `G` at each width = the Rust's, line for line (regions, blocks, ports, calls, `σ`'s hash, the digest); D8t's and S32's sponges; `pad_counts`; `deployed`: `Spec.Recursion.deploymentsAgree`, the circuit `Spec.Pi2.compile` makes of `Spec.Pi1.Data.graph` (and `graph8`) = the generated instances' (`Spec.Pi2.Data`), with their encoded claims, and π1's contract IVs = `Spec.Pi1.contractIv` | written on demand: `LEAN_CIRCUIT_OUT=DIR cargo test --release -p leanvm_rec --test lean_circuit_keccak -- --ignored` (and `--test lean_d8_circuit -- --ignored`, `--test lean_pad_counts`) |
 | `lake exe pi2-circuit-check [LABEL…]` | `Pi2.Circuit.circuitCheck`, the evaluated hypothesis of `Pi2.Circuit.{placements_sound, keccak8_sound, keccak32_sound}`, on the four deployed circuits (D8t and S32, 8 and 128 signatures): the flow of the compiler's run (`Pi2.Circuit.Flow.ok`: every placement reached by `σ` from its value's producer) and every Keccak-f instance of the run (`d8InstOk`, `s32InstOk`) | none: it runs the compiler (`Spec.Pi2.compileLayout`) on `Spec.Pi1.Data.graph`, `graph8` |
+
+## Membership v5d: knowledge soundness (`Proofs/membership`)
+
+`Membership.Soundness.knowledgeSoundness : Needs LeanPcs.pcsExtractor → Security.Membership.KnowledgeSoundness
+membershipExtractor`: membership's knowledge soundness at `ksBound`, given three bounds the PCS layer (`PcsUse`) proves
+on the traced experiment (`Membership.Soundness.Needs`). Its parts:
+
+| Module | What it proves |
+|---|---|
+| `Membership.F1.*` | the reduction's algebra on the half domain, generic in `K ⊂ E`: the linear copy argument (`linearCopyResidues`), the merge by `Y³ ∉ K` (`mergeY3`), the errors forced to zero by peeling under (P5z) (`errorsZero`), the identity on `T'`, the conic witness claim (`wRead_conic`), the rounds' bad sets (`card_state₂_le`, `card_state₄_le`, `card_state₆_le`: `E1`, `D2`, `2 \|E\|`), the half domain on a Cantor basis (`Params.ofCantor5`) |
+| `Membership.F0.*` | the deployed circuit (`Spec.Membership.membership 22`): `beta` a Cantor basis (`isCantorBasis`, kernel evaluation), the labels (`label_eq_cellLabel`), the padded wiring (`idx_sigma`; `paddedSigma_agree`, the Rust's splice equal to the wiring of the padded rows, by reasoning on the loop), the instance `deployedParams`, its pole condition by the circuit's structure (`p5z_deployed`), cells satisfying it spelling a witness of the statement (`relation_of_sat`, Keccak-256 bit by bit) |
+| `Membership.Claims.*` | the three claims of `Spec.Membership.claimsAt` holding of `W`, the index's committed words and `T` only if F1's verifier accepts their polynomials (`accepts_of_claims`), `W` and `T` read as F1's messages (`readW`, `readT`), the committed index as F1's (`index`, the additive transform `coefficients` inverted), `Y³ ∉ K` |
+| `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s three terms; off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
+
+**What `Needs` asks of `PcsUse`** (WP-P1), each on `experimentT`, for an adversary of at most `Q` calls: `frame`, an
+accepted frame whose openings are of other claims than the PIOP's (an `h40` collision over `π`), at most
+`(Q + 2^33)/2^128 + (Q + 2^33)²/2^256`; `pcs`, an accepted frame of the PIOP's claims that do not hold of the words
+leanPCS's extractor reads at `W` and `T` (or of the index's committed words), at most
+`3 · extractionBound (Q + 2^33) + (Q + 2^33)/2^128` (`PcsUse.Multi`, `PcsUse.Frame`, the honest index's extraction);
+`chain`, for any bad sets of at most `2^27`, `2^27`, `2^193` challenges chosen from the words extracted at the roots
+absorbed before them, an accepted frame whose challenges fall in them, at most
+`(Q + 2^33)/2^127 + (Q + 2^33)²/2^256` (`PcsUse.Fs`, `PcsUse.Stable`).
