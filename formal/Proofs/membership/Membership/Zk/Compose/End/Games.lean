@@ -209,7 +209,8 @@ noncomputable def envT : Environment := do
       let wPoint := match r with
         | some (_, claims) => wPointOf claims.witness.point
         | none => default
-      let (wO, _) ← lazyProve envOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wCommitted wPoint
+      let (wO, _) ← @lazyProve wZkLayout _ _ envOps _ (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
+        wCommitted wPoint
         (@ZkLayout.value wZkLayout _ (wDataOf cols) wPoint)
       let iO ← indexOpenE index r
       return (match r with

@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.End.Games
+public import Membership.Zk.Compose.End.Steps
 
 /-!
 # Membership v5d's zero knowledge: the end-to-end composition (WP-ZK3)
@@ -8,4 +8,8 @@ public import Membership.Zk.Compose.End.Games
 * `Sim.lean`: the simulator (`memSimulator`) from a witness-free prover of the game, and its ideal world
   (`idealWorld_toProbComp`).
 * `Games.lean`: the hybrids, as environments of leanPCS's one-opening steps around `W` (`envW`) and `T` (`envT`).
+* `Ideal.lean`: the simulator's proof (`fakeProof`), the simulator (`simulator`) and its ideal world as a game
+  (`idealGame`, `ideal_Pr`).
+* `Steps.lean`: leanPCS's steps for `W` and `T` (`layout_close`), the other steps as statements (`RealClose`,
+  `BoundaryEq`, `EndClose`, `EnvCost`), and zero knowledge from them (`zeroKnowledge_of_steps`).
 -/
