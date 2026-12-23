@@ -1118,21 +1118,39 @@ fn batch_inverse<T: Copy + std::ops::Mul<Output = T>>(d: &[T], one: T, inv: impl
     out
 }
 
-/// With cubic formulas (`Circuit::cubic`, `notes/x6h-arith.md`): `q`, of degree below `3N`, as `Q`'s three slots.
+/// [`cubic_slots_reference`]'s slots with the constant `c` from sums over `V` (16 transforms of `N` words, not 23).
 ///
-/// `l` holds `q`'s novel coefficients, limb by limb (`4N` each, the last `N` zero): `q = d_0 + Z d_1 + (Z² + Z) d_2 =
-/// r_0 + Z r_1 + Z² r_2` (`Z = W_m`, `r_1 = d_1 + d_2`, `r_2 = d_2`). The slots' weights at `t` are a product
-/// (`verifier::quotient_claim`): `H`, `A`, `C`, `B` with `D H + x Z A + Z² D C + x Z³ B = x R`, so
-///
-/// `q = A + Z² B + (Z D / x) C`, each below `N`.
-///
-/// With `L = Z / x` and a constant `c`: `A = r_0 + c L`, `B = r_2 + B'`, and `x Z B' + D C = x r_1 + c`: on `V`,
-/// `C = (x r_1 + c) / D` (`C = C_0 + c C_1`, interpolated), and `B' = (x r_1 + c + D C) / (x Z)` is a polynomial iff
-/// `M = (x r_1 + c + D C) / Z` vanishes at 0, iff `Σ M / x` over a coset of `V` is zero, which is linear in `c`. On
-/// return `l` holds `A`, `C`, `B` in its first `3N` words. A first version: 23 transforms of `N` words, none shared
-/// with the quotient's.
+/// `N = x r_1 + c + D C` vanishes on `V`; `B' = N / (x Z)` is a polynomial iff `N'(0) = 0`. For `f` below `N`,
+/// `f'(0) = Σ_{v ≠ 0} f(v) / v + κ f(0)` (Lagrange on `V`, `Z' = a_0` constant; `κ = Σ_{v ≠ 0} 1 / v`, from `f = 1`).
+/// With `C(v) = (v r_1(v) + c) / D(v)`: `C(0) = c / D(0)`, `C'(0) = S_g + c (S_e + κ / D(0))`, `S_g = Σ_{v ≠ 0} r_1(v) /
+/// D(v)`, `S_e = Σ_{v ≠ 0} 1 / (v D(v))`, and `N'(0) = r_1(0) + D'(0) C(0) + D(0) C'(0) = 0` gives
+/// `c (D'(0) / D(0) + D(0) S_e + κ) = r_1(0) + D(0) S_g`, `D'(0) = α + σ(0) + α σ'(0)`.
 fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3]) {
     let (m, n) = (circuit.log_n, circuit.n());
+    if std::env::var_os("PI2_SLOTS_CHECK").is_some() {
+        let mut copy = [l0.to_vec(), l1.to_vec(), l2.to_vec()];
+        let [a, b, c] = &mut copy;
+        cubic_slots_reference(circuit, setup, alpha, [&mut a[..], &mut b[..], &mut c[..]]);
+        cubic_slots_fast(circuit, setup, alpha, [&mut *l0, &mut *l1, &mut *l2]);
+        for (l, r) in [&*l0, &*l1, &*l2].into_iter().zip(&copy) {
+            assert!(l[..3 * n] == r[..3 * n], "the slots are the reference's");
+        }
+        eprintln!("    slots: checked against the reference (m = {m})");
+    } else {
+        cubic_slots_fast(circuit, setup, alpha, [l0, l1, l2]);
+    }
+}
+
+fn cubic_slots_fast(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3]) {
+    let (m, n) = (circuit.log_n, circuit.n());
+    let profile = std::env::var_os("PI2_PROFILE").is_some();
+    let mut clock = Instant::now();
+    let mut lap = |name: &str| {
+        if profile {
+            eprintln!("    slots: {:7.3} s  {name}", clock.elapsed().as_secs_f64());
+        }
+        clock = Instant::now();
+    };
     let run = n.min(1 << 12);
     let e3 = |c: &[Vec<F64>], i: usize| F192::new(c[0][i].0, c[1][i].0, c[2][i].0);
     let zeros3 = || -> Vec<Vec<F64>> { (0..3).map(|_| ntt::zeros(n)).collect() };
@@ -1154,6 +1172,201 @@ fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mu
             }
         });
     }
+    let sv: &[F64] = &setup.sigma_on_v;
+    assert_eq!(sv.len(), n, "σ on V");
+    let d_at = |x: F64, sigma: F64| (alpha + F192::from(x)) * (alpha + F192::from(sigma));
+    // r_1 on V; 1 / D on V.
+    let mut cv = zeros3();
+    {
+        let r1: [&[F64]; 3] = [&l0[n..2 * n], &l1[n..2 * n], &l2[n..2 * n]];
+        let mut dsts: Vec<&mut [F64]> = cv.iter_mut().map(|b| &mut b[..]).collect();
+        ntt::values_from_cols(&r1, &mut dsts, F64::ZERO);
+    }
+    let mut dinv = zeros3();
+    {
+        let [a, b, c] = &mut dinv[..] else { unreachable!() };
+        chunks_mut3(&mut a[..], &mut b[..], &mut c[..], run, |chunk, a, b, c| {
+            let start = chunk * run;
+            let d: Vec<F192> = (0..a.len()).map(|j| d_at(point(start + j), sv[start + j])).collect();
+            for (j, x) in batch_inverse(&d, F192::ONE, |x| x.inv()).iter().enumerate() {
+                (a[j], b[j], c[j]) = (F64(x.c0), F64(x.c1), F64(x.c2));
+            }
+        });
+    }
+    // The sums over `V` without 0: `S_g`, `S_e`, `κ`, `Σ σ(v) / v`.
+    let (s_g, s_e, kappa, s_sigma) = parallel::map_reduce(
+        n / run,
+        || (F192::ZERO, F192::ZERO, F64::ZERO, F64::ZERO),
+        |chunk| {
+            let start = chunk * run;
+            // `v = 0` (the first point) takes no share: its inverse is replaced by zero.
+            let x: Vec<F64> = (0..run)
+                .map(|j| if start + j == 0 { F64::ONE } else { point(start + j) })
+                .collect();
+            let mut inv = batch_inverse(&x, F64::ONE, |x| x.inv());
+            if start == 0 {
+                inv[0] = F64::ZERO;
+            }
+            let mut acc = (F192::ZERO, F192::ZERO, F64::ZERO, F64::ZERO);
+            for j in 0..run {
+                let i = start + j;
+                let di = e3(&dinv, i);
+                if i != 0 {
+                    acc.0 += e3(&cv, i) * di;
+                }
+                acc.1 += di.mul_base(inv[j]);
+                acc.2 += inv[j];
+                acc.3 += sv[i] * inv[j];
+            }
+            acc
+        },
+        |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3),
+    );
+    let d0 = d_at(F64::ZERO, sv[0]);
+    let r1_0 = F192::new(l0[n].0, l1[n].0, l2[n].0);
+    let sigma_prime = s_sigma + kappa * sv[0];
+    let d_prime = alpha + F192::from(sv[0]) + alpha.mul_base(sigma_prime);
+    let den = d_prime * d0.inv() + d0 * s_e + F192::from(kappa);
+    assert!(den != F192::ZERO, "the cubic slots: a degenerate α");
+    let c = (r1_0 + d0 * s_g) * den.inv();
+    lap("r_1 on V, 1 / D, the sums, c");
+    // C on V, then its coefficients.
+    {
+        let [a, b, cc] = &mut cv[..] else { unreachable!() };
+        let dinv = &dinv;
+        chunks_mut3(&mut a[..], &mut b[..], &mut cc[..], run, |chunk, a, b, cc| {
+            for j in 0..a.len() {
+                let i = chunk * run + j;
+                let v = (F192::new(a[j].0, b[j].0, cc[j].0).mul_base(point(i)) + c) * e3(dinv, i);
+                (a[j], b[j], cc[j]) = (F64(v.c0), F64(v.c1), F64(v.c2));
+            }
+        });
+    }
+    drop(dinv);
+    {
+        let mut cols: Vec<&mut [F64]> = cv.iter_mut().map(|b| &mut b[..]).collect();
+        ntt::coefficients_cols(&mut cols, F64::ZERO);
+    }
+    lap("C: values, coefficients");
+    // On the coset `β_m + V`: r_1, C, σ; then B' = (x r_1 + c + D C) / (x Z) there, and its coefficients.
+    let o = beta()[m];
+    let z_inv = chain(o, m + 1)[m].inv();
+    let sigma_novel = ntt::subset_sums_of_cols(&[&setup.words()[..n]]);
+    let mut on: Vec<Vec<F64>> = (0..7).map(|_| ntt::zeros(n)).collect();
+    {
+        let mut srcs: Vec<&[F64]> = vec![&l0[n..2 * n], &l1[n..2 * n], &l2[n..2 * n]];
+        srcs.extend(cv.iter().map(|c| &c[..]));
+        srcs.push(&sigma_novel[0]);
+        let mut dsts: Vec<&mut [F64]> = on.iter_mut().map(|b| &mut b[..]).collect();
+        ntt::values_from_cols(&srcs, &mut dsts, o);
+    }
+    drop(sigma_novel);
+    lap("r_1, C, σ on the coset");
+    {
+        let (r1o, rest) = on.split_at_mut(3);
+        let (co, so) = rest.split_at(3);
+        let so = &so[0];
+        let [a, b, cc] = r1o else { unreachable!() };
+        chunks_mut3(&mut a[..], &mut b[..], &mut cc[..], run, |chunk, a, b, cc| {
+            let start = chunk * run;
+            let x: Vec<F64> = (0..a.len()).map(|j| o + point(start + j)).collect();
+            let inv = batch_inverse(&x, F64::ONE, |x| x.inv());
+            for j in 0..a.len() {
+                let i = start + j;
+                let r1 = F192::new(a[j].0, b[j].0, cc[j].0);
+                let v = (r1.mul_base(x[j]) + c + d_at(x[j], so[i]) * e3(co, i)).mul_base(inv[j] * z_inv);
+                (a[j], b[j], cc[j]) = (F64(v.c0), F64(v.c1), F64(v.c2));
+            }
+        });
+    }
+    {
+        let mut cols: Vec<&mut [F64]> = on[..3].iter_mut().map(|b| &mut b[..]).collect();
+        ntt::coefficients_cols(&mut cols, o);
+    }
+    lap("B': values, coefficients");
+    // L = Z / x: `X_N = W_m` divided by `x` in the novel basis.
+    let mut l_over_x = ntt::zeros(2 * n);
+    {
+        let mut zm = ntt::zeros(2 * n);
+        zm[n] = F64::ONE;
+        let rest = quotient::poly::div_x(&zm, &mut l_over_x);
+        assert_eq!(rest, F64::ZERO);
+    }
+    // A = r_0 + c L, C, B = r_2 + B'.
+    let (a0, rest0) = l0.split_at_mut(n);
+    let (a1, rest1) = l1.split_at_mut(n);
+    let (a2, rest2) = l2.split_at_mut(n);
+    let (cc0, rest0) = rest0.split_at_mut(n);
+    let (cc1, rest1) = rest1.split_at_mut(n);
+    let (cc2, rest2) = rest2.split_at_mut(n);
+    let (b0, b1, b2) = (&mut rest0[..n], &mut rest1[..n], &mut rest2[..n]);
+    let (lx, cv, on) = (&l_over_x, &cv, &on);
+    chunks_mut3(a0, a1, a2, run, |chunk, x0, x1, x2| {
+        for j in 0..x0.len() {
+            let v = c.mul_base(lx[chunk * run + j]);
+            (x0[j], x1[j], x2[j]) = (x0[j] + F64(v.c0), x1[j] + F64(v.c1), x2[j] + F64(v.c2));
+        }
+    });
+    chunks_mut3(cc0, cc1, cc2, run, |chunk, x0, x1, x2| {
+        let at = chunk * run;
+        x0.copy_from_slice(&cv[0][at..at + x0.len()]);
+        x1.copy_from_slice(&cv[1][at..at + x1.len()]);
+        x2.copy_from_slice(&cv[2][at..at + x2.len()]);
+    });
+    chunks_mut3(b0, b1, b2, run, |chunk, x0, x1, x2| {
+        for j in 0..x0.len() {
+            let i = chunk * run + j;
+            (x0[j], x1[j], x2[j]) = (x0[j] + on[0][i], x1[j] + on[1][i], x2[j] + on[2][i]);
+        }
+    });
+    lap("L, the slots written");
+}
+
+/// With cubic formulas (`Circuit::cubic`, `notes/x6h-arith.md`): `q`, of degree below `3N`, as `Q`'s three slots.
+///
+/// `l` holds `q`'s novel coefficients, limb by limb (`4N` each, the last `N` zero): `q = d_0 + Z d_1 + (Z² + Z) d_2 =
+/// r_0 + Z r_1 + Z² r_2` (`Z = W_m`, `r_1 = d_1 + d_2`, `r_2 = d_2`). The slots' weights at `t` are a product
+/// (`verifier::quotient_claim`): `H`, `A`, `C`, `B` with `D H + x Z A + Z² D C + x Z³ B = x R`, so
+///
+/// `q = A + Z² B + (Z D / x) C`, each below `N`.
+///
+/// With `L = Z / x` and a constant `c`: `A = r_0 + c L`, `B = r_2 + B'`, and `x Z B' + D C = x r_1 + c`: on `V`,
+/// `C = (x r_1 + c) / D` (`C = C_0 + c C_1`, interpolated), and `B' = (x r_1 + c + D C) / (x Z)` is a polynomial iff
+/// `M = (x r_1 + c + D C) / Z` vanishes at 0, iff `Σ M / x` over a coset of `V` is zero, which is linear in `c`. On
+/// return `l` holds `A`, `C`, `B` in its first `3N` words. The first version (23 transforms of `N` words), which
+/// [`cubic_slots`] is checked against (`PI2_SLOTS_CHECK`).
+fn cubic_slots_reference(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3]) {
+    let (m, n) = (circuit.log_n, circuit.n());
+    let profile = std::env::var_os("PI2_PROFILE").is_some();
+    let mut clock = Instant::now();
+    let mut lap = |name: &str| {
+        if profile {
+            eprintln!("    slots: {:7.3} s  {name}", clock.elapsed().as_secs_f64());
+        }
+        clock = Instant::now();
+    };
+    let run = n.min(1 << 12);
+    let e3 = |c: &[Vec<F64>], i: usize| F192::new(c[0][i].0, c[1][i].0, c[2][i].0);
+    let zeros3 = || -> Vec<Vec<F64>> { (0..3).map(|_| ntt::zeros(n)).collect() };
+    for l in [&*l0, &*l1, &*l2] {
+        let clean = parallel::map_reduce(
+            n / run,
+            || true,
+            |chunk| l[3 * n + chunk * run..3 * n + (chunk + 1) * run].iter().all(|&x| x == F64::ZERO),
+            |a, b| a && b,
+        );
+        assert!(clean, "q is below 3N: the cubic identity holds on V");
+    }
+    // r_1 = d_1 + d_2, in d_1's place.
+    for l in [&mut *l0, &mut *l1, &mut *l2] {
+        let (low, high) = l.split_at_mut(2 * n);
+        parallel::chunks_mut(&mut low[n..], run, |chunk, out| {
+            for (i, o) in out.iter_mut().enumerate() {
+                *o += high[chunk * run + i];
+            }
+        });
+    }
+    lap("digits checked, r_1");
     let sv: &[F64] = &setup.sigma_on_v;
     assert_eq!(sv.len(), n, "σ on V");
     let d_at = |x: F64, sigma: F64| (alpha + F192::from(x)) * (alpha + F192::from(sigma));
@@ -1187,9 +1400,11 @@ fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mu
                 }
             });
         }
+        lap("r_1 on V, C_0, C_1 on V");
         let mut cols: Vec<&mut [F64]> = c0.iter_mut().chain(c1.iter_mut()).map(|b| &mut b[..]).collect();
         ntt::coefficients_cols(&mut cols, F64::ZERO);
     }
+    lap("C_0, C_1: coefficients");
     // On the coset `β_m + V`: r_1, C_0, C_1, σ.
     let o = beta()[m];
     let z = chain(o, m + 1)[m];
@@ -1203,6 +1418,7 @@ fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mu
         ntt::values_from_cols(&srcs, &mut dsts, o);
     }
     drop(sigma_novel);
+    lap("r_1, C_0, C_1, σ on the coset");
     let (r1o, rest) = on.split_at(3);
     let (c0o, rest) = rest.split_at(3);
     let (c1o, so) = rest.split_at(3);
@@ -1246,6 +1462,7 @@ fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mu
             |a, b| a + b,
         )
     };
+    lap("t_0, t_1");
     let (s0, s1) = (sum(&t0), sum(&t1));
     assert!(s1 != F192::ZERO, "the cubic slots: a degenerate α");
     let c = s0 * s1.inv();
@@ -1276,6 +1493,7 @@ fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mu
         cols.push(&mut l_over_x[..]);
         ntt::coefficients_cols(&mut cols, o);
     }
+    lap("B', L: values, coefficients");
     // A = r_0 + c L, C = C_0 + c C_1, B = r_2 + B'.
     let (a0, rest0) = l0.split_at_mut(n);
     let (a1, rest1) = l1.split_at_mut(n);

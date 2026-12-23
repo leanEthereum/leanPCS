@@ -53,17 +53,46 @@ fn expr(poly: &spec::Poly) -> Formula {
     for &(c, k) in &poly.linear {
         f.lin.terms.push((Coeff::k(k.0), c as u16));
     }
-    for &(a, b, k) in &poly.quadratic {
-        f.products
-            .push((Coeff::k(k.0), Lin::cell(a as usize), Lin::cell(b as usize)));
-    }
-    for &(a, b, c, k) in &poly.cubic {
-        f.cubics.push((
-            Coeff::k(k.0),
-            Lin::cell(a as usize),
-            Lin::cell(b as usize),
-            Lin::cell(c as usize),
-        ));
+    if poly.cubic.is_empty() {
+        for &(a, b, k) in &poly.quadratic {
+            f.products
+                .push((Coeff::k(k.0), Lin::cell(a as usize), Lin::cell(b as usize)));
+        }
+    } else {
+        // The packed χ (`circuit::keccak8p`), with fewer products: the squares of one coefficient are one square of
+        // their cells' sum (characteristic 2), and `k a² b + k a b²` is `k a b (a + b)`.
+        let mut squares: std::collections::BTreeMap<u64, Vec<usize>> = Default::default();
+        for &(a, b, k) in &poly.quadratic {
+            if a == b {
+                squares.entry(k.0).or_default().push(a as usize);
+            } else {
+                f.products
+                    .push((Coeff::k(k.0), Lin::cell(a as usize), Lin::cell(b as usize)));
+            }
+        }
+        for (k, cells) in squares {
+            let sum = Lin::sum(cells);
+            f.products.push((Coeff::k(k), sum.clone(), sum));
+        }
+        let mut rest = poly.cubic.clone();
+        while let Some((a, b, c, k)) = rest.pop() {
+            let partner = if a == b && b != c {
+                Some((a, c, c, k))
+            } else if b == c && a != b {
+                Some((a, a, c, k))
+            } else {
+                None
+            };
+            let cell = |x: u8| Lin::cell(x as usize);
+            match partner.and_then(|p| rest.iter().position(|&t| t == p)) {
+                Some(i) => {
+                    rest.swap_remove(i);
+                    f.cubics
+                        .push((Coeff::k(k.0), cell(a), cell(c), Lin::sum([a as usize, c as usize])));
+                }
+                None => f.cubics.push((Coeff::k(k.0), cell(a), cell(b), cell(c))),
+            }
+        }
     }
     if poly.constant != leanvm_statement::field::K(0) {
         f.lin.constant = Some(Coeff::k(poly.constant.0));
