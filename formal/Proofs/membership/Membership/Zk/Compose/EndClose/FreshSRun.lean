@@ -51,11 +51,28 @@ leaves. -/
 theorem pr_peel {α β : Type} (A : OracleComp LSpec α) (K : α → OracleComp LSpec β) {N Q : Nat}
     (hA : Common.QueryCostAtMost A callCost Q) {σ : RomSim} {c : RomCache} (hσ : Sized N σ c)
     (E : (β × RomSim) × RomCache → Prop) {ε : ℝ≥0∞}
-    (h : ∀ a σ' c', a ∈ support A → Sized (N + Q) σ' c' → Pr{let z ← runR (K a) σ' c'}[E z] ≤ ε) :
-    Pr{let z ← runR (A >>= K) σ c}[E z] ≤ ε := by
+    (h : ∀ z ∈ support (runR A σ c), Sized (N + Q) z.1.2 z.2 →
+      Pr{let w ← runR (K z.1.1) z.1.2 z.2}[E w] ≤ ε) :
+    Pr{let w ← runR (A >>= K) σ c}[E w] ≤ ε := by
   rw [runR_bind]
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun z hz ↦ ?_
-  exact h z.1.1 z.1.2 z.2 (mem_support_runR_fst hz) (sized_of_mem_support_runS A hA hσ z hz)
+  exact prEvent_bind_le_of_forall_le_of_support _ _ _ fun z hz ↦
+    h z hz (sized_of_mem_support_runS A hA hσ z hz)
+
+/-- The chain after `α` has a 32-byte state and nothing pending. -/
+theorem alphaRun_chain {statement : Statement} {indexCom wCom : Commitment} {σ : RomSim} {c : RomCache}
+    {z : ((E × Chain) × RomSim) × RomCache} (hz : z ∈ support (runR (embedE (alphaE statement indexCom wCom)) σ c)) :
+    z.1.1.2 = ⟨z.1.1.2.state, []⟩ ∧ z.1.1.2.state.length = 32 := by
+  rw [embedE_alphaE_verifier] at hz
+  obtain ⟨-, -, hX⟩ := frozen _ σ c z hz
+  obtain ⟨H, π, hH, hπ⟩ := exists_ext z.1.2 z.2
+  rw [← hX H π hH hπ]
+  simp only [hpId_bind, hpId_initWith, hpId_sampleWith]
+  exact ⟨rfl, Membership.Contract.length_digestBytes _⟩
+
+/-- An environment's chain challenge in the game is the game's. -/
+theorem embedE_sampleWith_lazy (ch : Chain) : embedE (ch.sampleWith envOps.perm) = ch.sampleWith lazyOps.perm := by
+  rw [Membership.Completeness.sampleWith_natural (fun {_} x ↦ embedE x) embedE_pure' embedE_bind']
+  congr 1
 
 end W
 
