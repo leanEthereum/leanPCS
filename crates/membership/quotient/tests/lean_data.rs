@@ -77,7 +77,12 @@ fn lean_files() -> Vec<(PathBuf, String)> {
          which `lake exe membership-data-check` checks the Lean's\n`paddedSigma (membership logRows)` against.\n-/\n\n",
     );
     c.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\n");
-    writeln!(c, "/-- The rows the deployed circuit uses. -/\ndef circuitUsedRows : Nat := {}\n", circuit.used_rows).unwrap();
+    writeln!(
+        c,
+        "/-- The rows the deployed circuit uses. -/\ndef circuitUsedRows : Nat := {}\n",
+        circuit.used_rows
+    )
+    .unwrap();
     writeln!(
         c,
         "/-- `sigmaDigest` of the deployed circuit's padded wiring. -/\ndef circuitDigest : Bytes :=\n  {}\n",
@@ -98,7 +103,12 @@ fn lean_files() -> Vec<(PathBuf, String)> {
          its\n40-byte root and its out-of-domain answer, a constant of the deployed contract's code.\n-/\n\n",
     );
     i.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\nopen LeanVM.Parameters\n\n");
-    writeln!(i, "/-- The index commitment's root. -/\ndef indexRoot : Bytes :=\n  {}\n", bytes(&commitment.root)).unwrap();
+    writeln!(
+        i,
+        "/-- The index commitment's root. -/\ndef indexRoot : Bytes :=\n  {}\n",
+        bytes(&commitment.root)
+    )
+    .unwrap();
     let ood = commitment.ood;
     writeln!(
         i,

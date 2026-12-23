@@ -40,10 +40,10 @@
 
 use std::fmt::Write as _;
 
+use pcs_claim::{element_bytes, element_of};
 use primitives::field::{F64, F192};
 use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
 use quotient::half;
-use pcs_claim::{element_bytes, element_of};
 use quotient::opening::{Claim, Commitment};
 use quotient::statement::{DEPTH, Secret, Statement, key_of, pair};
 use quotient::transcript::{Proof, halves_root, root_halves};
@@ -153,7 +153,9 @@ fn frame_verdict(log_rows: usize, index: &Commitment, input: &[u8]) -> Option<[u
         root: input[66..98].try_into().unwrap(),
     };
     let (commitments, claims) = verify(index, &statement, &Proof { stream }, log_rows).ok()?;
-    Some(pcs_claim::lean_pcs::pcs_statement(&claims.pcs_claims(index, &commitments)))
+    Some(pcs_claim::lean_pcs::pcs_statement(
+        &claims.pcs_claims(index, &commitments),
+    ))
 }
 
 /// An `F` line.
