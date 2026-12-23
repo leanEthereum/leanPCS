@@ -3,6 +3,7 @@ module
 
 public import Membership.Zk.Compose.Real.BadHit
 public import Membership.Zk.Compose.Real.Hides
+public import PcsUse.FoldChal
 
 /-!
 # The reports of the deployed prover in the transcript
@@ -176,10 +177,12 @@ theorem good_proveCellsHFG
     (hv2 : (⟨mv + 2, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
     (hv4 : (⟨mv + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
     (hlog : index.circuit.logRows = logRows)
-    (htd : ∀ (u v : Array K) (α : E) (qd : Array E × Array E),
-      quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
-        (hCoefficients index u v α) α = qd →
-      tableData (2 ^ (mv - 1)) qd.1 qd.2 (hCoefficients index u v α)
+    (htd : ∀ (u v : Array K) (α : E),
+      tableData (2 ^ (mv - 1))
+        (quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
+          (hCoefficients index u v α) α).1
+        (quotientCoefficients index statement.words (coefficients (mv - 1) 0 u) (coefficients (mv - 1) 0 v)
+          (hCoefficients index u v α) α).2 (hCoefficients index u v α)
         (index.sigmaU.getD (2 ^ (mv - 1) - 1) 0 * index.sigmaV.getD (2 ^ (mv - 1) - 1) 0) = none →
       α ∈ Completeness.alphaBad)
     (hhide : ∀ {words : List K} {α s t r x c sum nU nV : E} {cl : Claims},
@@ -200,9 +203,6 @@ theorem good_proveCellsHFG
   dsimp only
   -- the padding and `W`'s table
   refine good_bind' fun p2 ↦ ?_
-  split
-  next u v hcol =>
-  dsimp only
   refine good_bind' fun p3 ↦ ?_
   -- `W`'s commitment
   refine good_bind (PcsUse.always_recorded_commitH_agree _ _) fun p4 hp4 ↦ ?_
@@ -227,14 +227,12 @@ theorem good_proveCellsHFG
   rw [hch7]
   dsimp only
   split
-  next qC ddC hqd =>
-  split
+  rotate_left
   · -- `T`'s data missing: `α ∈ alphaBad`
-    next htdn =>
+    next _ hnone =>
     exact good_pure _ _ fun _ ↦ ev_of_kRun (hα.mono sub_right)
-      (mem_fixedSet_alpha (htd u v _ (qC, ddC) hqd htdn))
+      (mem_fixedSet_alpha (htd _ _ _ (Option.eq_none_iff_forall_ne_some.mpr fun d h ↦ hnone d h)))
   next data htdd =>
-  dsimp only
   refine good_bind' fun p8 ↦ ?_
   -- `T`'s commitment
   refine good_bind (PcsUse.always_recorded_commitH_agree _ _) fun p9 hp9 ↦ ?_
@@ -253,8 +251,9 @@ theorem good_proveCellsHFG
   refine good_bind' fun p11 ↦ ?_
   obtain ⟨⟨s, chain'⟩, L11⟩ := p11
   dsimp only
-  obtain ⟨x, c, sum, nU, nV, hrev⟩ := Completeness.revealedAt_five index (coefficients (mv - 1) 0 u)
-    (coefficients (mv - 1) 0 v) s
+  obtain ⟨x, c, sum, nU, nV, hrev⟩ := Completeness.revealedAt_five index
+    (coefficients (mv - 1) 0 (columnsOf index cells p2.1.toArray).1)
+    (coefficients (mv - 1) 0 (columnsOf index cells p2.1.toArray).2) s
   rw [hrev, hlog]
   simp only [List.cons_append, List.nil_append]
   refine good_bind (always_recorded_verifyWith_some _ _ _ _ _ _ _ _ _ _ _ _ _) fun p12 hp12 ↦ ?_

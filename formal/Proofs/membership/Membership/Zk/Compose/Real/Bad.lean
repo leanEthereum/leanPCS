@@ -4,6 +4,7 @@ module
 
 public import Membership.Zk.Compose.Real.BadRun
 public import Membership.Zk.Compose.Real.BadCost
+public import Membership.Zk.Compose.Real.Unif
 
 /-!
 # The deployed prover's reported runs are rare
@@ -43,8 +44,7 @@ theorem good_deployedF (hW : Completeness.wiringCheck = true) (st : Statement) (
   · rw [Completeness.deployedIndex_vars]; decide
   · rw [Completeness.deployedIndex_vars]; decide
   · rw [Completeness.deployedIndex_vars]; decide
-  · intro u v α qd hqd h
-    subst hqd
+  · intro u v α h
     simp only [Completeness.vars_sub_one] at h
     exact tData_none_mem hW (st := st) (u := u) (v := v) h
   · intro words α s t r x c sum nU nV cl hcl hs ht
@@ -57,11 +57,10 @@ theorem always_recorded_deployedGameF (hW : Completeness.wiringCheck = true) {γ
   unfold deployedGameF
   refine PcsUse.always_recorded_bind (Membership.Soundness.always_true _) fun p _ ↦ ?_
   rcases hs : sel p.1 with _ | ⟨st, w⟩
-  · simp only [hs, PcsUse.recorded_pure]
+  · simp only [PcsUse.recorded_pure]
     intro h
     cases h
-  · simp only [hs]
-    refine PcsUse.always_recorded_bind (good_deployedF hW st w) fun q hq ↦ ?_
+  · refine PcsUse.always_recorded_bind (good_deployedF hW st w) fun q hq ↦ ?_
     rw [PcsUse.recorded_map]
     refine PcsUse.always_map ((Membership.Soundness.always_true _).mono fun r _ h ↦ ?_)
     exact (hq h).mono fun e he ↦ by
@@ -73,6 +72,7 @@ theorem always_recorded_deployedGameF (hW : Completeness.wiringCheck = true) {γ
 theorem card_fixedSet_le : fixedSet.card ≤ 2 ^ 68 := by
   have hA : Completeness.alphaBad.card ≤ 2 ^ 24 + 6 :=
     (Finset.card_le_card Finset.subset_union_left).trans Completeness.card_alphaBadC_le
+  have _ : LeanPcs.Zk.Masked.ZkLayout := Membership.Zk.W.wZkLayout
   have hK : (Finset.univ.filter fun e : E ↦ inK e = true).card ≤ 2 ^ 64 := LeanPcs.Zk.Masked.card_filter_inK_le
   have hS := card_sNear_le
   have h1 := Finset.card_union_le (Completeness.alphaBad ∪ sNear ∪ {1}) (Finset.univ.filter fun e : E ↦ inK e = true)
@@ -100,6 +100,7 @@ theorem bad_arith (q : ℚ) (hq : 0 ≤ q) :
   have h3 : (0 : ℚ) ≤ 1 / 2 ^ 126 := by positivity
   linarith
 
+set_option exponentiation.threshold 1024 in
 open Classical in
 /-- **The deployed prover's reported runs are rare**, given `wiringCheck`. -/
 theorem deployedBad_holds (hW : Completeness.wiringCheck = true) : DeployedBad := by
@@ -122,8 +123,8 @@ theorem deployedBad_holds (hW : Completeness.wiringCheck = true) : DeployedBad :
   refine le_of_eq_of_le ?_ ((bad_arith ((N : ℚ) + 2 ^ 33) (by positivity)).trans (le_of_eq ?_))
   · push_cast
     ring
-  · unfold gapError
-    simp [Security.Membership.proofCalls]
+  · unfold gapError Security.Membership.proofCalls
+    norm_num
 
 /-- **The deployed prover's step**, given `wiringCheck`. -/
 theorem deployedClose_holds (hW : Completeness.wiringCheck = true) : DeployedClose :=
