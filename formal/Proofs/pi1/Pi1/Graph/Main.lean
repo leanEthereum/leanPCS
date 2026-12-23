@@ -2,15 +2,22 @@ module
 
 public import Pi1.Graph.Reduce
 public import Pi1.Graph.Bytes
+public import Spec.Pi1.Data.Graph
+public import Spec.Pi1.Data.Graph8
+public import Spec.Pi1.Data.Shapes
 
 /-!
 # The recorded graph = the verifier
 
-`record shape setup` is the recorder's run of the verifier (`topR`: the seed's node, the public input's four nodes,
-`reduce`). The paired run (`topP`) is the same with each node's value attached and `same` decided by value, and
-it simulates the verifier on `E` (`sim_top`). The two runs differ only where `same` does, on two nodes of equal
-values (`combine`'s merge of equal points): `NoMergeHazard` asks that they do not, on the stream at hand. Under it,
-the graph's run is the verifier's (`graph_eq_verifier`).
+`record shape setup` is the recorder's run of the verifier (the seed's node, the public input's four nodes,
+`reduce`). The paired run (`topP`) is the same with each node's value attached and `same` decided by value; it
+simulates the verifier on `E` (`sim_top`). The two runs differ only where `same` does, on two nodes of equal values
+(`combine`'s merge of equal points): `NoMergeHazard` asks that the paired run record `record`'s graph on the
+stream at hand. Under it, the graph's run is the verifier's (`graph_eq_verifier`, `graph_run_eq_verify`).
+
+`GraphsAgree`: `record` at the reference and benchmark shapes is the Rust's recorded graph (`Data/Graph.lean`,
+`Data/Graph8.lean`). It is evaluated by `lake exe pi1-differential`, not proved in the kernel (the recorder's hash map
+hashes by `mixHash`, which the kernel does not reduce); `data_graph_run_eq_verify` takes it as a hypothesis.
 -/
 
 @[expose] public section
@@ -22,25 +29,7 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 /-- The recorder's start (`record`'s). -/
 def start0 : Recorder := ⟨#[], {}, #[], #[], 0, 0, 0, #[]⟩
 
-/-- **The recorder's run** (`record`'s `run`). -/
-def topR (shape : Shape) : RecordM (Reduced Nat) := do
-  let seed ← Record.node .seed
-  modify fun r ↦ { r with state := seed }
-  let words ← (List.range 4).mapM fun k ↦ Record.node (.statement k)
-  reduce shape words
-
-theorem record_eq {shape : Shape} {setup : LeanPcs.Commitment} {red : Reduced Nat} {r : Recorder}
-    (h : runR (topR shape) start0 = (.ok red, r)) :
-    record shape setup = ⟨r.nodes, r.zero.toList, [], r.kernels, callWords setup r.roots.toList red, r.cursor⟩ := by
-  unfold record
-  dsimp only
-  split
-  rename_i result r' heq
-  have h' : ((Except.ok red, r) : Except Error (Reduced Nat) × Recorder) = (result, r') := h.symm.trans heq
-  cases h'
-  rfl
-
-/-- **The paired run** of `topR`. -/
+/-- **The paired run** of `record`'s: the seed's node, the public input's four nodes, `reduce`. -/
 def topP (env : Env) (shape : Shape) : PM env (Reduced (Nat × E)) := do
   let seed ← PM.lift (Record.node .seed)
   PM.lift (modify fun r ↦ { r with state := seed } : RecordM Unit)
@@ -52,10 +41,12 @@ def fstR (red : Reduced (Nat × E)) : Reduced Nat :=
   ⟨((red.roots.1.1.1, red.roots.1.2.1), (red.roots.2.1.1, red.roots.2.2.1)), (red.oods.1.1, red.oods.2.1),
     red.openings.map (fun o ↦ (o.1, o.2.1.map (·.1), o.2.2.1)), red.relations, red.stackVars⟩
 
-/-- **No merge hazard on a stream**: the paired run completes, and the recorder alone makes the same nodes and
-reduction (where `same` compares two nodes, by node in the recorder, by value in the paired run, they agree). -/
-def NoMergeHazard (env : Env) (shape : Shape) : Prop :=
-  ∃ red rF, runP (topP env shape) start0 = (.ok red, rF) ∧ runR (topR shape) start0 = (.ok (fstR red), rF)
+/-- **No merge hazard on a stream**: the paired run completes and records the graph `record` records. The two runs
+differ only where `same` does (by node in the recorder, by value in the paired run: `combine`'s merge of equal
+points), and then in the nodes they make. -/
+def NoMergeHazard (env : Env) (shape : Shape) (setup : LeanPcs.Commitment) : Prop :=
+  ∃ red rF, runP (topP env shape) start0 = (.ok red, rF) ∧
+    record shape setup = ⟨rF.nodes, rF.zero.toList, [], rF.kernels, callWords setup rF.roots.toList (fstR red), rF.cursor⟩
 
 /-! ## The seed -/
 
@@ -298,11 +289,11 @@ theorem zeros_all {env : Env} {rF : Recorder} :
 /-- **The recorded graph runs to the verifier's claims**, over any permutation, on every stream with no merge
 hazard. -/
 theorem graph_eq_verifier (env : Env) (shape : Shape) (setup : LeanPcs.Commitment) (hvalid : shape.validate = true)
-    (h : NoMergeHazard env shape) :
+    (h : NoMergeHazard env shape setup) :
     Id.run ((record shape setup).runWith env.π env.iv env.publicInput env.stream) =
       (accepted (Id.run (reduceWith env.π shape env.iv env.publicInput env.stream))).map (claims setup) := by
   obtain ⟨red, rF, hP, hR⟩ := h
-  rw [record_eq hR]
+  rw [hR]
   have hsim := sim_top (env := env) shape hvalid r0 good_r0 (Val.Le.refl _) (Nat.zero_le _)
   rw [← runP_topP, hP] at hsim
   obtain ⟨hgF, -, -, hcase⟩ := hsim
@@ -348,7 +339,7 @@ theorem graph_eq_verifier (env : Env) (shape : Shape) (setup : LeanPcs.Commitmen
 merge hazard, the graph run on the contract's IV gives the claims `verifyWith` gives. -/
 theorem graph_run_eq_verifyWith (π : KeccakState → Id KeccakState) (shape : Shape) (setup : LeanPcs.Commitment)
     (programIv publicInput stream : Bytes) (hvalid : shape.validate = true)
-    (h : NoMergeHazard ⟨π, Id.run (contractIvWith π shape programIv setup), publicInput, stream⟩ shape) :
+    (h : NoMergeHazard ⟨π, Id.run (contractIvWith π shape programIv setup), publicInput, stream⟩ shape setup) :
     Id.run ((record shape setup).runWith π (Id.run (contractIvWith π shape programIv setup)) publicInput stream) =
       Id.run (verifyWith π shape setup programIv publicInput stream) :=
   graph_eq_verifier ⟨π, Id.run (contractIvWith π shape programIv setup), publicInput, stream⟩ shape setup hvalid h
@@ -356,10 +347,33 @@ theorem graph_run_eq_verifyWith (π : KeccakState → Id KeccakState) (shape : S
 /-- **π1-rec4's recorded graph = its verifier**, over Keccak-f[1600] (`Graph.run`, `verify`). -/
 theorem graph_run_eq_verify (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes)
     (hvalid : shape.validate = true)
-    (h : NoMergeHazard ⟨keccakPerm, contractIv shape programIv setup, publicInput, stream⟩ shape) :
+    (h : NoMergeHazard ⟨keccakPerm, contractIv shape programIv setup, publicInput, stream⟩ shape setup) :
     (record shape setup).run (contractIv shape programIv setup) publicInput stream =
       verify shape setup programIv publicInput stream :=
   graph_run_eq_verifyWith keccakPerm shape setup programIv publicInput stream hvalid h
+
+/-- **The recorded graphs are the Rust's** at the reference and benchmark shapes (evaluated by
+`lake exe pi1-differential`). -/
+def GraphsAgree : Prop :=
+  record Data.reference Data.setupReference = Data.graph ∧ record Data.bench8 Data.setupBench8 = Data.graph8
+
+/-- **The Rust's recorded graph = the verifier** at the reference shape (128 signatures), given `GraphsAgree`. -/
+theorem data_graph_run_eq_verify (hagree : GraphsAgree) (programIv publicInput stream : Bytes)
+    (h : NoMergeHazard ⟨keccakPerm, contractIv Data.reference programIv Data.setupReference, publicInput, stream⟩
+      Data.reference Data.setupReference) :
+    Data.graph.run (contractIv Data.reference programIv Data.setupReference) publicInput stream =
+      verify Data.reference Data.setupReference programIv publicInput stream := by
+  rw [← hagree.1]
+  exact graph_run_eq_verify _ _ _ _ _ (by decide) h
+
+/-- **The Rust's recorded graph = the verifier** at the benchmark shape (8 signatures), given `GraphsAgree`. -/
+theorem data_graph8_run_eq_verify (hagree : GraphsAgree) (programIv publicInput stream : Bytes)
+    (h : NoMergeHazard ⟨keccakPerm, contractIv Data.bench8 programIv Data.setupBench8, publicInput, stream⟩
+      Data.bench8 Data.setupBench8) :
+    Data.graph8.run (contractIv Data.bench8 programIv Data.setupBench8) publicInput stream =
+      verify Data.bench8 Data.setupBench8 programIv publicInput stream := by
+  rw [← hagree.2]
+  exact graph_run_eq_verify _ _ _ _ _ (by decide) h
 
 end Pi1.Graph
 
@@ -373,3 +387,9 @@ end
 
 /-- info: 'Pi1.Graph.graph_run_eq_verify' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Graph.graph_run_eq_verify
+
+/-- info: 'Pi1.Graph.data_graph_run_eq_verify' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Graph.data_graph_run_eq_verify
+
+/-- info: 'Pi1.Graph.data_graph8_run_eq_verify' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Graph.data_graph8_run_eq_verify
