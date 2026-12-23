@@ -22,6 +22,7 @@ public import Pi1.Rounds.Draws
 public import Pi1.Flock.Core.All
 public import Pi1.Flock.Keccak.Setup
 public import Pi1.Sound.Rate
+public import Pi1.Flock.Bridge
 
 /-!
 # Pi1
@@ -49,7 +50,8 @@ it), on 32-byte public inputs. The experiment is a game with openings (`experime
 (`RoundsBound`: π1-rec4's round-by-round soundness through the code link and the Fiat–Shamir chain) and the
 arithmetic. The rounds' parts ported so far: the round-by-round framework, the heap's bus, sumchecks, narrow and
 paired rounds, π1-rec3's batch (`Pi1.Rounds`, `Pi1.Heap`), Flock's generic soundness and the Keccak-f block's setup
-(`Pi1.Flock`), and the freshness of a Keccak-256 sponge's whole rate for the wide draws (`Pi1.Sound.Rate`).
+(`Pi1.Flock`), the verifier's structured terminal on `E` equal to `KeccakFlock`'s and to its bilinear form
+(`Pi1.Flock.structuredTerminal_eq`, `structuredTerminal_eq_bilinear`), and the freshness of a Keccak-256 sponge's whole rate for the wide draws (`Pi1.Sound.Rate`).
 
 Not yet here: the code link, the identity model, the chain theorem, completeness.
 -/
