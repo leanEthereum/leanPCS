@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.Real.Report
+public import Membership.Zk.Compose.Real.Coins
 
 /-!
 # Membership v5d's zero knowledge: the first step (WP-ZK4)
@@ -18,4 +18,6 @@ public import Membership.Zk.Compose.Real.Report
   (`maskedCommitH_first`, `zkProveStopH_eq_proveH`).
 * `Report.lean`: the reporting prover's proof is the deployed prover's at every fixed permutation; `RealClosePre` from
   the provers' coupling (`ProverCoupling`) and the bad runs (`DeployedBad`): `realClosePre_of_provers`.
+* `Coins.lean`: the model's coins at a fixed permutation; the deployed and masked provers' tables of `W` and `T`
+  coupled equal (`wTables_coupled`, `tTables_coupled`).
 -/
