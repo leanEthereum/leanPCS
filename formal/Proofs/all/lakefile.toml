@@ -100,3 +100,12 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "EipFormal"
+
+# Differential runners and evaluators (`Test/`), each against vectors the Rust writes.
+[[lean_lib]]
+name = "Test"
+globs = ["Test.+"]
+
+[[lean_exe]]
+name = "eip-vectors"
+root = "Test.EipVectors"
