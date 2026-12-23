@@ -266,6 +266,51 @@ theorem hashes_eq {hs : List Bytes} (h : List.Forall₂ C.At [0, 40, 80] hs) :
 
 end Ctx
 
+/-! ## The replay's and the verifier's runs -/
+
+theorem verifyR_parts {ix : Index} {spec : VerifierSpec} {R : ReducedR} {rsF : RS}
+    (h : verifyR ix spec = some (R, rsF)) : ∃ seed st rs1, look ix .seed = some seed ∧ statementR ix = some st ∧
+      reduceR ix spec st ⟨0, 0, seed, [], false⟩ = some (R, rs1) ∧ rsF.cursor = rs1.cursor ∧
+        rsF.nonzero = rs1.nonzero := by
+  unfold verifyR at h
+  rcases hs : look ix .seed with _ | seed
+  · simp [hs] at h
+  rcases hst : statementR ix with _ | st
+  · simp [hs, hst] at h
+  simp only [hs, hst, Option.bind_eq_bind, Option.bind_some] at h
+  rw [StateT.run, rec_bind] at h
+  rcases hr : reduceR ix spec st ⟨0, 0, seed, [], false⟩ with _ | ⟨R', rs1⟩ <;> rw [hr] at h
+  · cases h
+  have e : (finishR >>= fun _ ↦ Pure.pure R' : RecM ReducedR) rs1 = some (R', { rs1 with finished := true }) := rfl
+  simp only at h
+  rw [e] at h
+  cases h
+  exact ⟨seed, st, rs1, rfl, rfl, hr, rfl, rfl⟩
+
+theorem runS_finish (c : Chan) : runS (Spec.Pi2.finish (m := Id)) c = if c.cursor = c.data.length then some ((), c)
+    else none := by
+  unfold runS Spec.Pi2.finish
+  by_cases h : c.cursor = c.data.length
+  · show (if c.cursor = c.data.length then _ else _ : ChanM Id Unit) c = _
+    simp only [h, ↓reduceIte]
+    rfl
+  · show (if c.cursor = c.data.length then _ else _ : ChanM Id Unit) c = _
+    simp only [h, ↓reduceIte]
+    show (StateT.run (failure : ChanM Id Unit) c).run = none
+    rw [StateT.run_failure, OptionT.run_failure]
+    rfl
+
+theorem runS_reduce_finish {β : Type} (s : ChanM Id β) (c : Chan) :
+    runS (do let r ← s; Spec.Pi2.finish; Pure.pure r) c = match runS s c with
+      | none => none
+      | some (r, c') => if c'.cursor = c'.data.length then some (r, c') else none := by
+  rw [runS_bind]
+  rcases runS s c with _ | ⟨r, c'⟩
+  · rfl
+  · simp only
+    rw [runS_bind, runS_finish]
+    by_cases h : c'.cursor = c'.data.length <;> simp [h, runS_pure]
+
 end Pi2.Contract
 
 end
