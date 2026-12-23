@@ -1,12 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The vectors of `formal/UniStatement/UniStatementTest/KeccakTables.lean`: the Keccak VM's six tables
+//! The vectors of `formal/Spec/KeccakVm/Tables.lean` (checked by `formal/Proofs/all/Test/Pi1Differential.lean`,
+//! `lake exe pi1-differential <this test's output>`): the Keccak VM's six tables
 //! (`layout::tables_keccak`) as the verifier reads them, their columns, their flushes' forms term by term in the
 //! map's order, and each column's `q_flock` word (`keccak_slot`) and offset (`keccak_slot_offset`). One record a line:
 //! `table <opcode> <width>`, `col <name> <slot or -> <offset hex>`, `push <k> <form> ; <form> ; …` and
 //! `pull <k> …`, a form `<monomial>=<c0>:<c1>:<c2>` (hex limbs, the monomial's columns joined by `.`, `c` the
 //! constant), terms separated by one space, `0` the empty form.
 //!
-//! `cargo test --release -p leanvm_statement --test lean_keccak_tables -- --nocapture`
+//! `cargo test --release -p leanvm_statement --test lean_keccak_tables -- --nocapture`, its standard output the file.
 
 use leanvm_statement::layout::{Form, keccak_slot, keccak_slot_offset, tables};
 
