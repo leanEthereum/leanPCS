@@ -34,7 +34,8 @@ open Lv42.Protocol (M3Instance Side M3Holds M3Honest)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 /-! ## Reading a committed column -/
 
@@ -155,7 +156,7 @@ section Agree
 
 variable {F : KeccakFlockSpec} {prog : KeccakVm.Program} {w : EnsembleWitness (kEnsemble prog)}
 
-private theorem cellOf_eq (t : Air.Flat.Table K) {x : ℕ} (hx : x < t.table.length) (i : ℕ) :
+private theorem cellOf_eq (t : Lv42.Flat.Table K) {x : ℕ} (hx : x < t.table.length) (i : ℕ) :
     cellOf t x i = (t.table[x]'hx)[i]?.getD 0 := by
   rw [cellOf, List.getElem?_eq_getElem hx]
   rfl
@@ -391,7 +392,7 @@ private theorem inState_eq (f : ℕ → K) :
   split_ifs with h16
   · subst h16
     rw [lane_eq_getElem _ _ (by decide), laneState_getElem _ _ (by decide), laneOffset_endLane, lane_add]
-    simp [K.lane, K.ofLane]
+    simp
   · rw [laneState_getElem _ _ hl, laneOffset_ne _ (fun h ↦ h16 h.symm), add_zero]
     simp
 

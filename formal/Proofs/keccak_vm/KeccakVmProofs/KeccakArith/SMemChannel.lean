@@ -20,7 +20,8 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 variable {prog : KeccakVm.Program} {input : PublicInput} {w : EnsembleWitness (kEnsemble prog)}
 
@@ -57,7 +58,7 @@ theorem toElements_memMsg (m : MemMsg K) :
 /-! ## The memory pair -/
 
 /-- The memory reads of the six tables. -/
-def opReads (w : EnsembleWitness (kEnsemble prog)) (f : Air.Flat.Table K × Array K → RowRec) :
+def opReads (w : EnsembleWitness (kEnsemble prog)) (f : Lv42.Flat.Table K × Array K → RowRec) :
     List (K × K × Vector K 3) :=
   (opPairs w).flatMap fun p ↦ (f p).reads
 
@@ -77,7 +78,7 @@ theorem chanOf_rowRec_memPush (x : RowRec) :
 
 /-- **The memory pair of a satisfying witness, as triples**: the bumped reads and the seeds are a
 permutation of the reads and the finalizes. -/
-theorem mem_triples_perm (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
+theorem mem_triples_perm (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec}
     {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
     (hall : allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
       memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin) :

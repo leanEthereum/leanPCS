@@ -21,7 +21,8 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 /-! ## The prover data of an image -/
 
@@ -113,7 +114,7 @@ theorem mem_mkRows_sk {κ : ℕ} {img : MemImage κ} {sm sb : K → ℕ} {S : Li
 
 /-- The table of an opcode: the raw rows of the rows of `R` whose instruction has the opcode. -/
 noncomputable def skOpTable {κ : ℕ} (img : MemImage κ) (data : ProverData K) (R : List PRow)
-    (op : Opcode) : Air.Flat.Table K where
+    (op : Opcode) : Lv42.Flat.Table K where
   component := opComponent op
   width := opWidth op
   table := (R.filter fun r ↦ r.sk.ins.opcode = op).map (PRow.raw img)
@@ -127,8 +128,8 @@ noncomputable def skOpTable {κ : ℕ} (img : MemImage κ) (data : ProverData K)
 
 /-- The memory block: one row per cell, `(g^i, g^(fin (g^i)), the word at i)`. -/
 noncomputable def memBlock {κ : ℕ} (img : MemImage κ) (data : ProverData K) (fin : K → ℕ) :
-    Air.Flat.Table K where
-  component := ⟨memTable⟩
+    Lv42.Flat.Table K where
+  component := (component memTable)
   width := size MemRow
   table := List.ofFn fun i : Fin (2 ^ κ) ↦ rawRow (memRowOf img i (g ^ fin (addressOfIndex i)))
   data := data
@@ -140,8 +141,8 @@ noncomputable def memBlock {κ : ℕ} (img : MemImage κ) (data : ProverData K) 
 
 /-- The bytecode block: one row per slot of the program. -/
 noncomputable def bcBlock (prog : KeccakVm.Program) (data : ProverData K) (fin : K → ℕ) :
-    Air.Flat.Table K where
-  component := ⟨bytecodeTable⟩
+    Lv42.Flat.Table K where
+  component := (component bytecodeTable)
   width := size BytecodeRow
   table := List.ofFn fun i : Fin (2 ^ prog.logSize) ↦
     rawRow (kBytecodeRowOf prog i (g ^ fin (addressOfIndex i)))

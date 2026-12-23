@@ -43,6 +43,7 @@ namespace KeccakArith
 
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm
+open Lv42.Flat (component)
 abbrev KState := LeanVM.Semantics.KeccakState
 
 /-! ## The row -/
@@ -194,7 +195,7 @@ theorem stateOfCells_cellsOfState (s : KState) : stateOfCells (cellsOfState s) =
   intro l hl
   simp only [stateOfCells, Vector.getElem_ofFn]
   interval_cases l <;>
-    simp [laneCell, cellsOfState, sha3CellLanes, lane_eq_getElem, K.lane, K.ofLane]
+    simp [laneCell, cellsOfState, sha3CellLanes, lane_eq_getElem]
 
 /-- The state of the cell words is the lanes' state. -/
 theorem stateOfCells_cellWord (lane : Vector K 25) :
@@ -264,8 +265,6 @@ theorem laneState_lanesOf (cells : Fin 13 → E) : laneState (lanesOf cells) = s
   apply Vector.ext
   intro l hl
   simp [laneState, lanesOf]
-  generalize (stateOfCells cells)[l] = w
-  rfl
 
 /-- The thirteen words of the image at the frame-relative offsets `offset`, `0` where a read fails. -/
 noncomputable def cellsAt {κ : ℕ} (mem : MemImage κ) (fp : K) (offset : Fin 13 → K) : Fin 13 → E :=
@@ -528,12 +527,12 @@ def treeForms (l : List (Lv42.Protocol.Side × List (Expression K))) : List (Lv4
   l.map fun f ↦ (f.1, f.2.map toTree)
 
 /-- The table's flushes as trees are `KeccakVm.Sha3Table.flushExprs`', by the kernel. -/
-theorem flushForms_trees : treeForms (flushForms ⟨sha3Table⟩) = treeForms Sha3Table.flushExprs := by
+theorem flushForms_trees : treeForms (flushForms (component sha3Table)) = treeForms Sha3Table.flushExprs := by
   decide +kernel
 
 /-- **The table's flushes are `KeccakVm.Sha3Table.flushExprs`**, expression for expression: each interaction of the
 component is the flush `flushExprs` lists at its place, on its channel's side, its separator first. -/
-theorem flushForms_eq : flushForms ⟨sha3Table⟩ = Sha3Table.flushExprs := by
+theorem flushForms_eq : flushForms (component sha3Table) = Sha3Table.flushExprs := by
   have hinj : Function.Injective fun f : Lv42.Protocol.Side × List (Expression K) ↦ (f.1, f.2.map toTree) := by
     intro a b h
     simp only [Prod.mk.injEq] at h
@@ -546,7 +545,7 @@ open LeanVM.Protocol in
 /-- The `SHA3` table as one table of the M3 model, as Lv42 reads its opcode tables (`Component.toM3` with leanISA's
 separators, directions and counted channels). -/
 def sha3M3 : M3Table K Lv42.Arithmetization.Direction :=
-  (⟨sha3Table⟩ : Air.Flat.Component K).toM3 channelSep channelDir Lv42.Protocol.LeanIsa.counted
+  ((component sha3Table) : Air.Flat.Component K).toM3 channelSep channelDir Lv42.Protocol.LeanIsa.counted
 
 /-- The component has `86` columns. -/
 theorem sha3M3_width : sha3M3.width = Sha3Table.width := rfl

@@ -30,12 +30,13 @@ namespace KeccakArith
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm
 open Air.Flat (Component)
+open Lv42.Flat (component)
 
 /-- A Keccak-VM opcode-table row: it sends a record's messages, reads at most 26 cells, and under its table's
 assumptions, constraints and pull guarantees it is a step of the Keccak VM. -/
 def KOpRow (c : Component K) (env : Environment K) : Prop :=
   ∃ x : RowRec, rowSends c env = x.sends ∧ x.reads.length ≤ 26 ∧
-    (c.Assumptions env → c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
+    (c.CircuitAssumptions env → c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
       ∃ ins : KeccakVm.Instr, x.e = KeccakVm.entry ins ∧
         KeccakVm.execute (imageOf env.data).2 x.src ins = some x.next ∧
         (ins.opcode ≠ .jump → x.next = ⟨g * x.pc, x.fp⟩))
@@ -122,8 +123,8 @@ theorem sha3_sends_gen (x : Var Sha3Row K) (env : Environment K) (n : ℕ) (r : 
 
 /-- **A `SHA3` row is a step of the Keccak VM**: it sends `sha3Reads`' record, and under `Sha3Relation` (its
 `Assumptions`) and its pulls' guarantees the `SHA3` it names executes to the fall-through (`sha3_row_sound`). -/
-theorem sha3_opRow (env : Environment K) : KOpRow ⟨sha3Table⟩ env := by
-  set r := (⟨sha3Table⟩ : Component K).rowInput env with hr
+theorem sha3_opRow (env : Environment K) : KOpRow (component sha3Table) env := by
+  set r := ((component sha3Table) : Component K).rowInput env with hr
   have hx : eval env (varFromOffset Sha3Row 0) = r := eval_varFromOffset_valueFromOffset ..
   refine ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.cntBc, KeccakVm.entry r.instr, sha3Reads r⟩, ?_, by simp [sha3Reads],
     fun ha _ hg ↦ ⟨r.instr, rfl, (sha3_row_sound env ha hg).2, fun _ ↦ rfl⟩⟩
@@ -133,8 +134,8 @@ theorem sha3_opRow (env : Environment K) : KOpRow ⟨sha3Table⟩ env := by
 /-! ## The five shared tables -/
 
 /-- An `XOR` row is a step of the Keccak VM. -/
-theorem xor_kOpRow (env : Environment K) : KOpRow ⟨xorTable⟩ env := by
-  set r := (⟨xorTable⟩ : Component K).rowInput env with hr
+theorem xor_kOpRow (env : Environment K) : KOpRow (component xorTable) env := by
+  set r := ((component xorTable) : Component K).rowInput env with hr
   have hx : eval env (varFromOffset XorRow 0) = r := eval_varFromOffset_valueFromOffset ..
   refine ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, Lv42.Arithmetization.entry (.xor r.oA r.oB r.oC),
     [(r.fp * r.oA, r.rA, r.vA), (r.fp * r.oB, r.rB, r.vB),
@@ -144,15 +145,15 @@ theorem xor_kOpRow (env : Environment K) : KOpRow ⟨xorTable⟩ env := by
     simp [RowRec.sends, sendsOf, memMsgOf, bcMsgOf, Lv42.Arithmetization.entry]
   · intro ha hc hg
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
-    have hs' : XorRefines (imageOf env.data).2 r ((⟨xorTable⟩ : Component K).rowOutput env) := hs
+    have hs' : XorRefines (imageOf env.data).2 r (((component xorTable) : Component K).rowOutput env) := hs
     obtain ⟨-, -, hnext⟩ := (xor_refines_iff _ _ _).mp hs'
     refine ⟨.xor r.oA r.oB r.oC, rfl, ?_, fun _ ↦ rfl⟩
-    rw [← show ((⟨xorTable⟩ : Component K).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
+    rw [← show (((component xorTable) : Component K).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
     exact hs'.exec_eq
 
 /-- A `SET_CONSTANT` row is a step of the Keccak VM. -/
-theorem set_kOpRow (env : Environment K) : KOpRow ⟨setTable⟩ env := by
-  set r := (⟨setTable⟩ : Component K).rowInput env with hr
+theorem set_kOpRow (env : Environment K) : KOpRow (component setTable) env := by
+  set r := ((component setTable) : Component K).rowInput env with hr
   have hx : eval env (varFromOffset SetRow 0) = r := eval_varFromOffset_valueFromOffset ..
   refine ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
     #v[Lv42.Parameters.Opcode.setConstant.code, r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0],
@@ -161,16 +162,16 @@ theorem set_kOpRow (env : Environment K) : KOpRow ⟨setTable⟩ env := by
     simp [RowRec.sends, sendsOf, memMsgOf, bcMsgOf]
   · intro ha hc hg
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
-    have hs' : SetRefines (imageOf env.data).2 r ((⟨setTable⟩ : Component K).rowOutput env) := hs
+    have hs' : SetRefines (imageOf env.data).2 r (((component setTable) : Component K).rowOutput env) := hs
     obtain ⟨-, hnext⟩ := (set_refines_iff _ _ _).mp hs'
     refine ⟨.setConstant r.o (E.ofLimbs r.k[0] r.k[1] r.k[2]),
       by simp [KeccakVm.entry, Lv42.Arithmetization.entry, limb_ofLimbs], ?_, fun _ ↦ rfl⟩
-    rw [← show ((⟨setTable⟩ : Component K).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
+    rw [← show (((component setTable) : Component K).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
     exact hs'.exec_eq
 
 /-- A `MUL_NATIVE` row is a step of the Keccak VM. -/
-theorem mul_kOpRow (env : Environment K) : KOpRow ⟨mulTable⟩ env := by
-  set r := (⟨mulTable⟩ : Component K).rowInput env with hr
+theorem mul_kOpRow (env : Environment K) : KOpRow (component mulTable) env := by
+  set r := ((component mulTable) : Component K).rowInput env with hr
   have hx : eval env (varFromOffset MulRow 0) = r := eval_varFromOffset_valueFromOffset ..
   refine ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, Lv42.Arithmetization.entry (.mulNative r.oA r.oB r.oC),
     [(r.fp * r.oA, r.rA, r.vA), (r.fp * r.oB, r.rB, r.vB),
@@ -183,15 +184,15 @@ theorem mul_kOpRow (env : Environment K) : KOpRow ⟨mulTable⟩ env := by
     simp [RowRec.sends, sendsOf, memMsgOf, bcMsgOf, Lv42.Arithmetization.entry]
   · intro ha hc hg
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
-    have hs' : MulRefines (imageOf env.data).2 r ((⟨mulTable⟩ : Component K).rowOutput env) := hs
+    have hs' : MulRefines (imageOf env.data).2 r (((component mulTable) : Component K).rowOutput env) := hs
     obtain ⟨-, -, hnext⟩ := (mul_refines_iff _ _ _).mp hs'
     refine ⟨.mulNative r.oA r.oB r.oC, rfl, ?_, fun _ ↦ rfl⟩
-    rw [← show ((⟨mulTable⟩ : Component K).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
+    rw [← show (((component mulTable) : Component K).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
     exact hs'.exec_eq
 
 /-- A `DEREF` row is a step of the Keccak VM: the mode is the one its flags name. -/
-theorem deref_kOpRow (env : Environment K) : KOpRow ⟨derefTable⟩ env := by
-  set r := (⟨derefTable⟩ : Component K).rowInput env with hr
+theorem deref_kOpRow (env : Environment K) : KOpRow (component derefTable) env := by
+  set r := ((component derefTable) : Component K).rowInput env with hr
   have hx : eval env (varFromOffset DerefRow 0) = r := eval_varFromOffset_valueFromOffset ..
   refine ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
     #v[Lv42.Parameters.Opcode.deref.code, r.o1, r.o2, r.o3, r.fpc, r.ffp, 0, 0],
@@ -205,7 +206,7 @@ theorem deref_kOpRow (env : Environment K) : KOpRow ⟨derefTable⟩ env := by
   · intro ha hc hg
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
     have hs' : DerefRefines (imageOf env.data).2 r
-      ((⟨derefTable⟩ : Component K).rowOutput env) := hs
+      (((component derefTable) : Component K).rowOutput env) := hs
     obtain ⟨mode, hb, -, hnext⟩ := (deref_refines_iff _ _ _).mp hs'
     obtain ⟨mode', hb', hexec⟩ := hs'
     have hflags := hb.flags_eq
@@ -218,32 +219,32 @@ theorem deref_kOpRow (env : Environment K) : KOpRow ⟨derefTable⟩ env := by
     subst hm
     refine ⟨.deref r.o1 r.o2 r.o3 mode', ?_, ?_, fun _ ↦ rfl⟩
     · simp [KeccakVm.entry, Lv42.Arithmetization.entry, hflags]
-    · rw [← show ((⟨derefTable⟩ : Component K).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
+    · rw [← show (((component derefTable) : Component K).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
       exact hexec
 
 /-- A `JUMP` row is a step of the Keccak VM, its pushed successor the table's output. -/
-theorem jump_kOpRow (env : Environment K) : KOpRow ⟨jumpTable⟩ env := by
-  set r := (⟨jumpTable⟩ : Component K).rowInput env with hr
+theorem jump_kOpRow (env : Environment K) : KOpRow (component jumpTable) env := by
+  set r := ((component jumpTable) : Component K).rowInput env with hr
   have hx : eval env (varFromOffset JumpRow 0) = r := eval_varFromOffset_valueFromOffset ..
-  refine ⟨⟨r.pc, r.fp, (⟨jumpTable⟩ : Component K).rowOutput env, r.rbc,
+  refine ⟨⟨r.pc, r.fp, ((component jumpTable) : Component K).rowOutput env, r.rbc,
     Lv42.Arithmetization.entry (.jump r.oc r.od r.of),
     [(r.fp * r.oc, r.rc, #v[r.vcond, 0, 0]), (r.fp * r.od, r.rd, #v[r.vpc, 0, 0]),
      (r.fp * r.of, r.rf, #v[r.vfp, 0, 0])]⟩, ?_, by simp, ?_⟩
-  · have ho : (⟨jumpTable⟩ : Component K).rowOutput env = _ :=
+  · have ho : ((component jumpTable) : Component K).rowOutput env = _ :=
       jump_output_gen _ env (size JumpRow) r hx _ rfl
     rw [rowSends_mk, jump_sends_gen _ _ _ _ hx _ rfl, ho]
     simp [RowRec.sends, sendsOf, memMsgOf, bcMsgOf, Lv42.Arithmetization.entry]
   · intro ha hc hg
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
     have hs' : JumpRefines (imageOf env.data).2 r
-      ((⟨jumpTable⟩ : Component K).rowOutput env) := hs
+      (((component jumpTable) : Component K).rowOutput env) := hs
     exact ⟨.jump r.oc r.od r.of, rfl, hs'.exec_eq, fun h ↦ absurd rfl h⟩
 
 /-! ## The channels -/
 
 /-- Every interaction of the `SHA3` table is on one of the six channels (Lv42's `ChannelOk`): the two lookup pulls,
 or a channel guaranteeing nothing. -/
-theorem sha3_channelOk : ∀ a ∈ (⟨sha3Table⟩ : Component K).operations.interactions, ChannelOk a.channel := by
+theorem sha3_channelOk : ∀ a ∈ ((component sha3Table) : Component K).operations.interactions, ChannelOk a.channel := by
   have h1 : ChannelOk MemPull.toRaw := Or.inl rfl
   have h2 : ChannelOk BytecodePull.toRaw := Or.inr (Or.inl rfl)
   have h3 : ChannelOk StatePull.toRaw := Or.inr (Or.inr fun _ _ _ _ ↦ trivial)
@@ -251,7 +252,7 @@ theorem sha3_channelOk : ∀ a ∈ (⟨sha3Table⟩ : Component K).operations.in
   have h5 : ChannelOk MemPush.toRaw := Or.inr (Or.inr fun _ _ _ _ ↦ trivial)
   have h6 : ChannelOk BytecodePush.toRaw := Or.inr (Or.inr fun _ _ _ _ ↦ trivial)
   rw [Component.interactions_eq]
-  simp only [Component.rowOperations_mk, circuit_norm, sha3Table, memRead, bytecodeRead, -BitVec.reduceNeg]
+  simp only [circuit_norm, sha3Table, memRead, bytecodeRead, -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, ChannelInteraction.toRaw_channel, h1, h2, h3, h4, h5, h6, and_self]
 
 end KeccakArith

@@ -17,6 +17,7 @@
 module
 
 public import KeccakVmProofs.Lv42.Arithmetization.Completeness.RowsBase
+public import KeccakVmProofs.Lv42.Arithmetization.Flat
 
 @[expose] public section
 
@@ -65,6 +66,7 @@ namespace Lv42.Arithmetization
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
+open Lv42.Flat (component)
 
 /-! ## The shape of a row -/
 
@@ -124,50 +126,50 @@ private theorem channelOk_bytecodePush : ChannelOk BytecodePush.toRaw :=
   Or.inr (Or.inr fun _ _ _ _ ↦ trivial)
 
 /-- Every interaction of the `XOR` table is on one of the six channels. -/
-theorem xor_channelOk : ∀ a ∈ (⟨xorTable⟩ : Component K).operations.interactions,
+theorem xor_channelOk : ∀ a ∈ ((component xorTable) : Component K).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]
-  simp only [Component.rowOperations_mk, circuit_norm, xorTable, memRead, bytecodeRead,
+  simp only [circuit_norm, xorTable, memRead, bytecodeRead,
     -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, ChannelInteraction.toRaw_channel, channelOk_memPull,
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,
     channelOk_bytecodePush, and_self]
 
 /-- Every interaction of the `MUL_NATIVE` table is on one of the six channels. -/
-theorem mul_channelOk : ∀ a ∈ (⟨mulTable⟩ : Component K).operations.interactions,
+theorem mul_channelOk : ∀ a ∈ ((component mulTable) : Component K).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]
-  simp only [Component.rowOperations_mk, circuit_norm, mulTable, memRead, bytecodeRead,
+  simp only [circuit_norm, mulTable, memRead, bytecodeRead,
     -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, ChannelInteraction.toRaw_channel, channelOk_memPull,
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,
     channelOk_bytecodePush, and_self]
 
 /-- Every interaction of the `SET_CONSTANT` table is on one of the six channels. -/
-theorem set_channelOk : ∀ a ∈ (⟨setTable⟩ : Component K).operations.interactions,
+theorem set_channelOk : ∀ a ∈ ((component setTable) : Component K).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]
-  simp only [Component.rowOperations_mk, circuit_norm, setTable, memRead, bytecodeRead,
+  simp only [circuit_norm, setTable, memRead, bytecodeRead,
     -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, ChannelInteraction.toRaw_channel, channelOk_memPull,
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,
     channelOk_bytecodePush, and_self]
 
 /-- Every interaction of the `DEREF` table is on one of the six channels. -/
-theorem deref_channelOk : ∀ a ∈ (⟨derefTable⟩ : Component K).operations.interactions,
+theorem deref_channelOk : ∀ a ∈ ((component derefTable) : Component K).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]
-  simp only [Component.rowOperations_mk, circuit_norm, derefTable, memRead, bytecodeRead,
+  simp only [circuit_norm, derefTable, memRead, bytecodeRead,
     -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, ChannelInteraction.toRaw_channel, channelOk_memPull,
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,
     channelOk_bytecodePush, and_self]
 
 /-- Every interaction of the `JUMP` table is on one of the six channels. -/
-theorem jump_channelOk : ∀ a ∈ (⟨jumpTable⟩ : Component K).operations.interactions,
+theorem jump_channelOk : ∀ a ∈ ((component jumpTable) : Component K).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]
-  dsimp only [Component.rowOperations_mk, jumpTable]
+  dsimp only [Lv42.Flat.rowOperations_component, jumpTable]
   simp only [circuit_norm, memRead, bytecodeRead, -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, ChannelInteraction.toRaw_channel, channelOk_memPull,
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,

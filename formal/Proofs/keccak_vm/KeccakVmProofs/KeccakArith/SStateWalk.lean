@@ -22,17 +22,18 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 variable {prog : KeccakVm.Program} {input : PublicInput} {w : EnsembleWitness (kEnsemble prog)}
 
 /-! ## The rows are steps -/
 
 /-- An interaction of a table is sent by one of its rows. -/
-theorem mem_rowSends_of_mem_interactions {t : Air.Flat.Table K} {i : Interaction K}
+theorem mem_rowSends_of_mem_interactions {t : Lv42.Flat.Table K} {i : Interaction K}
     (hi : i ∈ t.interactions) :
     ∃ row ∈ t.table, i.msg ∈ chanOf i.channel.name (rowSends t.component (t.environment row)) := by
-  unfold Air.Flat.Table.interactions at hi
+  unfold Lv42.Flat.Table.interactions at hi
   obtain ⟨row, hrow, hi⟩ := List.mem_flatMap.mp hi
   refine ⟨row, hrow, ?_⟩
   rw [Component.interactionsValues_eq] at hi
@@ -41,19 +42,19 @@ theorem mem_rowSends_of_mem_interactions {t : Air.Flat.Table K} {i : Interaction
   exact List.mem_map_of_mem hi
 
 /-- The interactions of a row of a witness's table are interactions of the witness. -/
-theorem eval_mem_interactions {t : Air.Flat.Table K} (ht : t ∈ w.tables) {row : Array K}
+theorem eval_mem_interactions {t : Lv42.Flat.Table K} (ht : t ∈ w.tables) {row : Array K}
     (hrow : row ∈ t.table) {a : AbstractInteraction K}
     (ha : a ∈ t.component.operations.interactions) :
     a.eval (t.environment row) ∈ w.interactions := by
   unfold EnsembleWitness.interactions
   refine List.mem_flatMap.mpr ⟨t, w.mem_allTables_of_mem_tables ht, ?_⟩
-  unfold Air.Flat.Table.interactions
+  unfold Lv42.Flat.Table.interactions
   exact List.mem_flatMap.mpr ⟨row, hrow, List.mem_map_of_mem ha⟩
 
 /-- The pulls of a row of the six tables have their guarantees: the memory reads are the image's
 words (`mem_channel_sound`) and the bytecode entry decodes (`bytecode_guarantee`). -/
-theorem opRecs_guarantees (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
-    (hf : OpRecs w f) {p : Air.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
+theorem opRecs_guarantees (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec}
+    (hf : OpRecs w f) {p : Lv42.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
     p.1.component.operations.FullGuarantees (p.1.environment p.2) := by
   obtain ⟨ht, hrow⟩ := mem_opPairs hp
   have ht' := List.mem_of_mem_take ht
@@ -80,8 +81,8 @@ theorem opRecs_guarantees (h : SatisfiedByB prog input w) {f : Air.Flat.Table K 
 /-- **Every row of the six tables is a step of the program** over the image the data names, from
 its pulled state to its pushed state; its counter is a slot `g^k` of the program, and unless the
 program holds a `JUMP` there the successor is the fall-through. -/
-theorem opRecs_step (h : SatisfiedBy prog input w) {f : Air.Flat.Table K × Array K → RowRec}
-    (hf : OpRecs w f) {p : Air.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
+theorem opRecs_step (h : SatisfiedBy prog input w) {f : Lv42.Flat.Table K × Array K → RowRec}
+    (hf : OpRecs w f) {p : Lv42.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
     KeccakVm.step prog (imageOf w.data).2 (f p).src = some (f p).next ∧
       ∃ k : Fin (2 ^ prog.logSize), (f p).pc = addressOfIndex k ∧
         ((prog.code k).opcode ≠ .jump → (f p).next = ⟨g * (f p).pc, (f p).fp⟩) := by
@@ -112,7 +113,7 @@ theorem arrRegs_regsArr (r : Regs K) : arrRegs (regsArr r) = r := rfl
 
 /-- **The states a satisfying witness pushes**: the verifier's `(1, 1)` and the rows'
 successors. -/
-theorem statePush_eq (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
+theorem statePush_eq (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec}
     (hf : OpRecs w f) :
     messagesOn w StatePush.toRaw =
       regsArr Regs.initial :: (opPairs w).map fun p ↦ regsArr (f p).next := by
@@ -127,7 +128,7 @@ theorem statePush_eq (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Ar
 
 /-- **The states a satisfying witness pulls**: the verifier's final registers and the rows'
 states. -/
-theorem statePull_eq (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
+theorem statePull_eq (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec}
     (hf : OpRecs w f) :
     messagesOn w StatePull.toRaw =
       regsArr (finalRegs prog) :: (opPairs w).map fun p ↦ regsArr (f p).src := by
@@ -149,7 +150,7 @@ theorem two_pow_logSize_lt (prog : KeccakVm.Program) : 2 ^ prog.logSize < 2 ^ 64
 /-- **No row of the six tables sits at the sentinel counter**: its instruction is not a `JUMP`, so it would push
 `(g^N_prog, fp)`, which no pull balances. -/
 theorem opRecs_pc_ne_finalPc (hsafe : SentinelSafe prog) (h : SatisfiedBy prog input w)
-    {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) {p : Air.Flat.Table K × Array K}
+    {f : Lv42.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) {p : Lv42.Flat.Table K × Array K}
     (hp : p ∈ opPairs w) : (f p).pc ≠ prog.finalPc := by
   intro hfin
   have hN := two_pow_logSize_lt prog
@@ -237,7 +238,7 @@ theorem regs_eq_map {t : KeccakVm.Trace prog}
     simp only [run_stateAt hv (Nat.lt_succ_iff.mp (List.mem_range.mp hk))]
 
 /-- A row's messages on a channel are the sends with that channel's name. -/
-theorem rowMessagesOn_eq_rowSends (t : Air.Flat.Table K) (row : Array K) (c : RawChannel K) :
+theorem rowMessagesOn_eq_rowSends (t : Lv42.Flat.Table K) (row : Array K) (c : RawChannel K) :
     rowMessagesOn t row c =
       ((rowSends t.component (t.environment row)).filter (·.1 = c.name)).map (·.2) := by
   rw [rowMessagesOn, Operations.interactionValues, Component.interactions_eq]

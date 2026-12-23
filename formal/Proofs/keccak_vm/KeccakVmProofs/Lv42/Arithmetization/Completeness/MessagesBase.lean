@@ -52,6 +52,7 @@ namespace Lv42.Arithmetization
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
+open Lv42.Flat (component)
 
 /-! ## Messages as arrays -/
 
@@ -282,10 +283,10 @@ theorem bytecode_sends_gen (x : Var BytecodeRow K) (env : Environment K) (n : �
 /-- The sends of the verifier: the push of the initial state and the pull of the final one, in
 every environment. -/
 theorem verifier_sends (prog : Program) (env : Environment K) :
-    rowSends ⟨leanIsaVerifier prog⟩ env =
+    rowSends (component (leanIsaVerifier prog)) env =
       [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.finalPc, 1])] := by
   unfold rowSends
-  simp only [Component.rowOperations_mk, circuit_norm, leanIsaVerifier, AbstractInteraction.eval,
+  simp only [circuit_norm, leanIsaVerifier, AbstractInteraction.eval,
     Vector.toArray_map, regs_toArray, -BitVec.reduceNeg]
 
 end Lv42.Arithmetization

@@ -22,6 +22,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Tables.SetConstant
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.Deref
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.Jump
 public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
+public import KeccakVmProofs.Lv42.Arithmetization.Flat
 
 namespace Lv42.Protocol
 open LeanVM.Protocol
@@ -29,6 +30,7 @@ open LeanVM.Protocol
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization CompPoly CPoly
 open Air.Flat (Component)
+open Lv42.Flat (component)
 
 @[expose] public section
 
@@ -79,11 +81,11 @@ instance (ρ : ℕ) : Decidable (validRate ρ) := inferInstanceAs (Decidable (_ 
 /-- The five opcode tables both instruction sets have, in the ensemble's order: `XOR`,
 `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP` (`opcodeComponent`'s first five). -/
 def baseComponent : Fin 5 → Component K
-  | 0 => ⟨xorTable⟩
-  | 1 => ⟨mulTable⟩
-  | 2 => ⟨setTable⟩
-  | 3 => ⟨derefTable⟩
-  | 4 => ⟨jumpTable⟩
+  | 0 => (component xorTable)
+  | 1 => (component mulTable)
+  | 2 => (component setTable)
+  | 3 => (component derefTable)
+  | 4 => (component jumpTable)
 
 /-- Shared opcode table `j` as an M3 table. -/
 def baseTable (j : Fin 5) : M3Table K Arithmetization.Direction :=

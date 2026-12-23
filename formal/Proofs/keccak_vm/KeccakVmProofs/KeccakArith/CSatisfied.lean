@@ -21,7 +21,8 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 /-! ## What the bus carries -/
 
@@ -38,7 +39,7 @@ theorem messagesOn_eq_sends {prog : KeccakVm.Program} (w : EnsembleWitness (kEns
   unfold EnsembleWitness.interactions
   rw [List.map_flatMap]
   refine List.flatMap_congr fun t _ ↦ ?_
-  unfold Air.Flat.Table.interactions
+  unfold Lv42.Flat.Table.interactions
   rw [List.map_flatMap]
   refine List.flatMap_congr fun row _ ↦ ?_
   rw [Component.interactionsValues_eq]
@@ -73,7 +74,7 @@ theorem memBlock_sends {κ : ℕ} (img : MemImage κ) (data : ProverData K) (fin
         (fun row ↦ rowSends (memBlock img data fin).component
           ((memBlock img data fin).environment row)) = memBlockSends img fin := by
   show (List.ofFn fun i : Fin (2 ^ κ) ↦ rawRow (memRowOf img i (g ^ fin (addressOfIndex i)))).flatMap
-    (fun row ↦ rowSends ⟨memTable⟩ (Environment.fromArray row data)) = _
+    (fun row ↦ rowSends (component memTable) (Environment.fromArray row data)) = _
   rw [List.ofFn_eq_map, List.flatMap_map]
   refine List.flatMap_congr fun i _ ↦ ?_
   rw [rowSends_mk, mem_sends_gen _ _ _ _ (eval_rowVar _ data)]
@@ -92,7 +93,7 @@ theorem bcBlock_sends (prog : KeccakVm.Program) (data : ProverData K) (fin : K �
           ((bcBlock prog data fin).environment row)) = bcBlockSends prog fin := by
   show (List.ofFn fun i : Fin (2 ^ prog.logSize) ↦
       rawRow (kBytecodeRowOf prog i (g ^ fin (addressOfIndex i)))).flatMap
-    (fun row ↦ rowSends ⟨bytecodeTable⟩ (Environment.fromArray row data)) = _
+    (fun row ↦ rowSends (component bytecodeTable) (Environment.fromArray row data)) = _
   rw [List.ofFn_eq_map, List.flatMap_map]
   refine List.flatMap_congr fun i _ ↦ ?_
   rw [rowSends_mk, bytecode_sends_gen _ _ _ _ (eval_rowVar _ data)]
@@ -408,10 +409,10 @@ theorem jumpRaw_get_witness (r : JumpRow K) (w b : K) (data : ProverData K) :
 /-- A `JUMP` raw row satisfies the table's constraints exactly when its witnesses satisfy the two
 residuals. -/
 theorem jumpRaw_constraints_iff (r : JumpRow K) (w b : K) (data : ProverData K) :
-    (⟨jumpTable⟩ : Component K).operations.ConstraintsHold
+    ((component jumpTable) : Component K).operations.ConstraintsHold
         (Environment.fromArray (jumpRaw r w b) data) ↔
       b + r.vcond * w = 0 ∧ r.vcond * (b + 1) = 0 := by
-  rw [Component.constraintsHold_iff, Component.rowOperations_mk]
+  rw [Component.constraintsHold_iff, Lv42.Flat.rowOperations_component]
   exact jump_constraints_iff (varFromOffset JumpRow 0) _ (size JumpRow) r
     (eval_rowVar_append r #[w, b] data) w b (jumpRaw_get_witness r w b data)
     (jumpRaw_get_indicator r w b data)
@@ -420,13 +421,13 @@ theorem jumpRaw_constraints_iff (r : JumpRow K) (w b : K) (data : ProverData K) 
 constraints. -/
 theorem jumpRaw_constraints (r : JumpRow K) (w b : K) (h1 : b + r.vcond * w = 0)
     (h2 : r.vcond * (b + 1) = 0) (data : ProverData K) :
-    (⟨jumpTable⟩ : Component K).operations.ConstraintsHold
+    ((component jumpTable) : Component K).operations.ConstraintsHold
       (Environment.fromArray (jumpRaw r w b) data) :=
   (jumpRaw_constraints_iff r w b data).mpr ⟨h1, h2⟩
 
 /-- The verifier asserts nothing. -/
 theorem kVerifier_constraints (prog : KeccakVm.Program) (env : Environment K) :
-    (⟨kVerifier prog⟩ : Component K).operations.ConstraintsHold env := by
+    ((component (kVerifier prog)) : Component K).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, kVerifier, -BitVec.reduceNeg]
 
@@ -492,11 +493,11 @@ theorem PRow.sends_counts_ne_zero {κ : ℕ} (img : MemImage κ) (r : PRow) :
   exact pow_ne_zero _ g_ne_zero
 
 /-- An interaction of a table is among the sends of its rows. -/
-theorem mem_interactions_sends (t : Air.Flat.Table K) {i : Interaction K}
+theorem mem_interactions_sends (t : Lv42.Flat.Table K) {i : Interaction K}
     (hi : i ∈ t.interactions) :
     (i.channel.name, i.msg) ∈ t.table.flatMap fun row ↦
       rowSends t.component (t.environment row) := by
-  unfold Air.Flat.Table.interactions at hi
+  unfold Lv42.Flat.Table.interactions at hi
   obtain ⟨row, hrow, hi⟩ := List.mem_flatMap.mp hi
   rw [Component.interactionsValues_eq] at hi
   exact List.mem_flatMap.mpr ⟨row, hrow,

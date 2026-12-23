@@ -21,6 +21,7 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Air.Flat (Component)
+open Lv42.Flat (component)
 
 /-! ## Rows with counts -/
 

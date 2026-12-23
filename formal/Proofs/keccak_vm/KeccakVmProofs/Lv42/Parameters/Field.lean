@@ -9,8 +9,7 @@ public import Common.KBits
 /-!
 # The words `Lv42` reads
 
-`IsCanonical128 x`: the word's `y²` limb is zero (a cell of two lanes); `E.ofCell v`: the word of two limbs;
-`E.ext`: a word is its three limbs.
+`IsCanonical128 x`: the word's `y²` limb is zero (a cell of two lanes); and `E.ofCell v`, the word of two limbs.
 -/
 
 @[expose] public section
@@ -26,10 +25,6 @@ instance : DecidablePred IsCanonical128 := fun x ↦ inferInstanceAs (Decidable 
 
 /-- The word of a cell of two limbs, `v₀ + v₁ y`. -/
 def E.ofCell (v : Vector K 2) : E := E.ofLimbs v[0] v[1] 0
-
-/-- Two words with the same limbs are equal. -/
-theorem E.ext {x z : E} (h : ∀ i, x.limb i = z.limb i) : x = z := by
-  rw [← ofLimbs_limb x, ← ofLimbs_limb z, h 0, h 1, h 2]
 
 end Lv42.Parameters
 

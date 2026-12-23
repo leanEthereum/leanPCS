@@ -25,7 +25,8 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 variable {prog : KeccakVm.Program}
 
@@ -42,12 +43,12 @@ theorem chanOf_map_interactions (l : List (Interaction K)) (n : String) :
     by_cases h : i.channel.name = n <;> simp [h, ih]
 
 /-- The messages named `n` a table sends are its interactions named `n`. -/
-theorem chanOf_table (t : Air.Flat.Table K) (n : String) :
+theorem chanOf_table (t : Lv42.Flat.Table K) (n : String) :
     chanOf n (t.table.flatMap fun row ↦ rowSends t.component (t.environment row)) =
       (t.interactions.filter (·.channel.name = n)).map (·.msg) := by
   have : (t.table.flatMap fun row ↦ rowSends t.component (t.environment row)) =
       t.interactions.map fun i ↦ (i.channel.name, i.msg) := by
-    unfold Air.Flat.Table.interactions
+    unfold Lv42.Flat.Table.interactions
     rw [List.map_flatMap]
     refine List.flatMap_congr fun row _ ↦ ?_
     rw [Component.interactionsValues_eq]
@@ -56,7 +57,7 @@ theorem chanOf_table (t : Air.Flat.Table K) (n : String) :
   rw [this, chanOf_map_interactions]
 
 /-- A message on the channel named `n` of a table's sends is an interaction of the table. -/
-theorem mem_interactions_of_chanOf {t : Air.Flat.Table K} {n : String} {msg : Array K}
+theorem mem_interactions_of_chanOf {t : Lv42.Flat.Table K} {n : String} {msg : Array K}
     (h : msg ∈ chanOf n (t.table.flatMap fun row ↦ rowSends t.component (t.environment row))) :
     ∃ i ∈ t.interactions, i.channel.name = n ∧ i.msg = msg := by
   rw [chanOf_table] at h
@@ -77,7 +78,7 @@ theorem messagesOn_eq_chanOf (w : EnsembleWitness (kEnsemble prog)) (c : RawChan
   unfold EnsembleWitness.interactions
   rw [List.map_flatMap]
   refine List.flatMap_congr fun t _ ↦ ?_
-  unfold Air.Flat.Table.interactions
+  unfold Lv42.Flat.Table.interactions
   rw [List.map_flatMap]
   refine List.flatMap_congr fun row _ ↦ ?_
   rw [Component.interactionsValues_eq]
@@ -103,7 +104,7 @@ theorem tables_eq (w : EnsembleWitness (kEnsemble prog)) :
   interval_cases i <;> simp [tableAt]
 
 /-- A table among the first six is the table of an index below six. -/
-theorem mem_take_six {w : EnsembleWitness (kEnsemble prog)} {t : Air.Flat.Table K}
+theorem mem_take_six {w : EnsembleWitness (kEnsemble prog)} {t : Lv42.Flat.Table K}
     (ht : t ∈ w.tables.take 6) : ∃ j : Fin 8, (j : ℕ) < 6 ∧ tableAt w j = t := by
   have hlen : w.tables.length = 8 := w.same_length.symm
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
@@ -112,19 +113,19 @@ theorem mem_take_six {w : EnsembleWitness (kEnsemble prog)} {t : Air.Flat.Table 
   simp [tableAt]
 
 /-- The rows of the six opcode tables, each with its table. -/
-def opPairs (w : EnsembleWitness (kEnsemble prog)) : List (Air.Flat.Table K × Array K) :=
+def opPairs (w : EnsembleWitness (kEnsemble prog)) : List (Lv42.Flat.Table K × Array K) :=
   (w.tables.take 6).flatMap fun t ↦ t.table.map fun row ↦ (t, row)
 
 /-- A row of `opPairs` is a row of a table among the first six. -/
 theorem mem_opPairs {w : EnsembleWitness (kEnsemble prog)}
-    {p : Air.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
+    {p : Lv42.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
     p.1 ∈ w.tables.take 6 ∧ p.2 ∈ p.1.table := by
   obtain ⟨t, ht, hp⟩ := List.mem_flatMap.mp hp
   obtain ⟨row, hrow, rfl⟩ := List.mem_map.mp hp
   exact ⟨ht, hrow⟩
 
 /-- The environment of a row of a witness's table reads the witness's data. -/
-theorem environment_data {w : EnsembleWitness (kEnsemble prog)} {t : Air.Flat.Table K}
+theorem environment_data {w : EnsembleWitness (kEnsemble prog)} {t : Lv42.Flat.Table K}
     (ht : t ∈ w.tables) (row : Array K) : (t.environment row).data = w.data :=
   w.same_data t ht
 
@@ -149,12 +150,12 @@ theorem tableAt_opRow (w : EnsembleWitness (kEnsemble prog)) (j : Fin 8) (hj : (
 /-- What the rows of the six tables are: each sends its record, reads at most nine cells, emits
 on the six channels only, and is a step under its table's assumptions, constraints and pull
 guarantees. -/
-def OpRecs (w : EnsembleWitness (kEnsemble prog)) (f : Air.Flat.Table K × Array K → RowRec) :
+def OpRecs (w : EnsembleWitness (kEnsemble prog)) (f : Lv42.Flat.Table K × Array K → RowRec) :
     Prop :=
   ∀ p ∈ opPairs w,
     rowSends p.1.component (p.1.environment p.2) = (f p).sends ∧ (f p).reads.length ≤ 26 ∧
       (∀ a ∈ p.1.component.operations.interactions, ChannelOk a.channel) ∧
-      (p.1.component.Assumptions (p.1.environment p.2) →
+      (p.1.component.CircuitAssumptions (p.1.environment p.2) →
         p.1.component.operations.ConstraintsHold (p.1.environment p.2) →
         p.1.component.operations.FullGuarantees (p.1.environment p.2) →
         ∃ ins : KeccakVm.Instr, (f p).e = KeccakVm.entry ins ∧
@@ -234,16 +235,16 @@ theorem SatisfiedByB.toSatisfiedBy {input : PublicInput}
 /-- A row written from a typed row sends what the row circuit sends at that row. -/
 theorem rowSends_toElements {Input Output : TypeMap} [ProvableType Input] [ProvableType Output]
     (c : GeneralFormalCircuit K Input Output) (data : ProverData K) (r : Input K) :
-    rowSends ⟨c⟩ (Environment.fromArray (toElements r).toArray data) =
+    rowSends (component c) (Environment.fromArray (toElements r).toArray data) =
       (((c.main (varFromOffset Input 0)).operations (size Input)).interactionValues
         (Environment.fromArray (rawRow r) data)).map (fun i ↦ (i.channel.name, i.msg)) := rfl
 
 /-- The sends of the verifier: the push of the initial state and the pull of the final one. -/
 theorem kVerifier_sends (prog : KeccakVm.Program) (env : Environment K) :
-    rowSends ⟨kVerifier prog⟩ env =
+    rowSends (component (kVerifier prog)) env =
       [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.finalPc, 1])] := by
   unfold rowSends
-  simp only [Component.rowOperations_mk, circuit_norm, kVerifier, AbstractInteraction.eval,
+  simp only [circuit_norm, kVerifier, AbstractInteraction.eval,
     Vector.toArray_map, regs_toArray, -BitVec.reduceNeg]
 
 /-- What the verifier sends: the push of the initial registers and the pull of the final ones. -/
@@ -270,7 +271,7 @@ def bcSeedSends (prog : KeccakVm.Program) (fin : Fin (2 ^ prog.logSize) → K) :
       (BytecodePull.name, bcMsgOf (addressOfIndex i) (fin i) (KeccakVm.entry (prog.code i)))]
 
 /-- The sends of a table's rows. -/
-def tableSends (t : Air.Flat.Table K) : List (String × Array K) :=
+def tableSends (t : Lv42.Flat.Table K) : List (String × Array K) :=
   t.table.flatMap fun row ↦ rowSends t.component (t.environment row)
 
 /-- The memory block of a satisfying witness sends the seed and the finalize of every word of the
@@ -286,11 +287,11 @@ theorem memBlock_sends_eq {input : PublicInput} {w : EnsembleWitness (kEnsemble 
     have := h.index_columns i (by rw [hlen]; exact i.isLt)
     simp only [hmem, List.getElem_ofFn, memRowAt_toElements] at this
     exact this
-  have hc : (tableAt w 6).component = ⟨memTable⟩ := tableAt_component w 6
+  have hc : (tableAt w 6).component = (component memTable) := tableAt_component w 6
   show (memBlockRows w).flatMap _ = _
   rw [hmem, List.ofFn_eq_map, List.flatMap_map]
   refine List.flatMap_congr fun i _ ↦ ?_
-  rw [hc, Air.Flat.Table.environment, rowSends_toElements,
+  rw [hc, Lv42.Flat.Table.environment, rowSends_toElements,
     mem_sends_gen _ _ _ _ (eval_rowVar _ _)]
   simp [memMsgOf, limbsOf, hidx]
 
@@ -301,11 +302,11 @@ theorem bcBlock_sends_eq {input : PublicInput} {w : EnsembleWitness (kEnsemble p
     ∃ bfin : Fin (2 ^ prog.logSize) → K, tableSends (tableAt w 7) = bcSeedSends prog bfin := by
   obtain ⟨bfin, hbc⟩ := h.bytecode_rows
   refine ⟨bfin, ?_⟩
-  have hc : (tableAt w 7).component = ⟨bytecodeTable⟩ := tableAt_component w 7
+  have hc : (tableAt w 7).component = (component bytecodeTable) := tableAt_component w 7
   show (bytecodeBlockRows w).flatMap _ = _
   rw [hbc, List.ofFn_eq_map, List.flatMap_map]
   refine List.flatMap_congr fun i _ ↦ ?_
-  rw [hc, Air.Flat.Table.environment, rowSends_toElements,
+  rw [hc, Lv42.Flat.Table.environment, rowSends_toElements,
     bytecode_sends_gen _ _ _ _ (eval_rowVar _ _)]
   simp [bcMsgOf, kBytecodeRowOf]
 
@@ -313,7 +314,7 @@ theorem bcBlock_sends_eq {input : PublicInput} {w : EnsembleWitness (kEnsemble p
 of the six tables, the memory block's seed and finalize of the image the data names, and the
 bytecode block's seed and finalize of the program. -/
 theorem allSends_eq {input : PublicInput} {w : EnsembleWitness (kEnsemble prog)}
-    (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
+    (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
     ∃ (mfin : Fin (2 ^ (imageOf w.data).1) → K) (bfin : Fin (2 ^ prog.logSize) → K),
       allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
         memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin := by
@@ -347,7 +348,7 @@ theorem chanOf_flatMap' {α : Type*} (n : String) (l : List α) (F : α → List
 
 /-- The messages on a channel are those of each piece of `allSends_eq`. -/
 theorem chanOf_allSends {w : EnsembleWitness (kEnsemble prog)} (n : String)
-    {f : Air.Flat.Table K × Array K → RowRec} {mfin : Fin (2 ^ (imageOf w.data).1) → K}
+    {f : Lv42.Flat.Table K × Array K → RowRec} {mfin : Fin (2 ^ (imageOf w.data).1) → K}
     {bfin : Fin (2 ^ prog.logSize) → K}
     (h : allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
       memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin) :
@@ -425,8 +426,8 @@ theorem chanOf_bcSeed_eq_nil (fin : Fin (2 ^ prog.logSize) → K) {n : String}
 /-- **The nonzero count product, per row**: every memory read count and the bytecode count of a
 row of the six tables is nonzero (`CountsNonzero`). -/
 theorem opRecs_counts_nonzero {input : PublicInput} {w : EnsembleWitness (kEnsemble prog)}
-    (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f)
-    {p : Air.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
+    (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec} (hf : OpRecs w f)
+    {p : Lv42.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
     (∀ x ∈ (f p).reads, x.2.1 ≠ 0) ∧ (f p).rbc ≠ 0 := by
   obtain ⟨ht, hrow⟩ := mem_opPairs hp
   have hsends := (hf p hp).1
@@ -470,7 +471,7 @@ theorem opPairs_length_le {input : PublicInput} {w : EnsembleWitness (kEnsemble 
 /-- The rows of the six tables read at most `26 · 6 · 2^32` cells, fewer than `2^64 - 1`: the read
 bound of specification Lemma 6.3, derived from the caps. -/
 theorem opReads_length_lt {input : PublicInput} {w : EnsembleWitness (kEnsemble prog)}
-    (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
+    (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
     ((opPairs w).flatMap fun p ↦ (f p).reads).length < 2 ^ 64 - 1 := by
   rw [List.length_flatMap]
   have hb : ∀ x ∈ (opPairs w).map fun p ↦ (f p).reads.length, x ≤ 26 := by

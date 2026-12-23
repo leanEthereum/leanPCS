@@ -25,6 +25,7 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput DerefMode)
 open Air.Flat (Component)
+open Lv42.Flat (component)
 
 /-! ## Skeletons -/
 
@@ -176,7 +177,7 @@ theorem kInAddr_sha3RowOf {κ : ℕ} (mem : MemImage κ) (pc fp : K) (om : Fin 4
 theorem sha3_exec_sends {κ : ℕ} {mem : MemImage κ} {pc fp : K} {om : Fin 4 → K} {otail ocap oout : K}
     {next : Regs K} (hexec : KeccakVm.execute mem ⟨pc, fp⟩ (.sha3 om otail ocap oout) = some next)
     (cnt : ℕ → K) (rbc : K) (data : ProverData K) :
-    rowSends ⟨sha3Table⟩
+    rowSends (component sha3Table)
         (Environment.fromArray (rawRow (sha3RowOf mem pc fp om otail ocap oout (sha3Cnt cnt) rbc)) data) =
       sendsOf pc fp next rbc (KeccakVm.entry (.sha3 om otail ocap oout))
         (readsOf mem fp cnt (.sha3 om otail ocap oout)) := by
@@ -264,12 +265,12 @@ theorem readAddrs_valid {κ : ℕ} {mem : MemImage κ} {pc fp : K} {ins : Keccak
 
 /-- The table of each opcode, in the ensemble's order (`kEnsemble`). -/
 def opComponent : Opcode → Component K
-  | .xor => ⟨xorTable⟩
-  | .mulNative => ⟨mulTable⟩
-  | .setConstant => ⟨setTable⟩
-  | .deref => ⟨derefTable⟩
-  | .jump => ⟨jumpTable⟩
-  | .sha3 => ⟨sha3Table⟩
+  | .xor => (component xorTable)
+  | .mulNative => (component mulTable)
+  | .setConstant => (component setTable)
+  | .deref => (component derefTable)
+  | .jump => (component jumpTable)
+  | .sha3 => (component sha3Table)
 
 /-- The width of a raw row of each opcode's table. -/
 def opWidth : Opcode → ℕ
