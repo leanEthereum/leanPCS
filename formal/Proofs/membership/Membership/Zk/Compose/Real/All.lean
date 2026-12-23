@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.Real.Close
+public import Membership.Zk.Compose.Real.Cost
 
 /-!
 # Membership v5d's zero knowledge: the first step (WP-ZK4)
@@ -11,4 +11,5 @@ public import Membership.Zk.Compose.Real.Close
 * `Masked.lean`: `hybW1`'s prover in any monad (`maskedProverWith`; `realGameE_envWWith`).
 * `Close.lean`: `RealClosePre` from the deployed prover's step in the random-permutation model (`DeployedClose`) and
   the masked prover's calls (`MaskedCost`): `realClosePre_of`.
+* `Cost.lean`: the masked prover's calls, `maskedCost_holds`.
 -/
