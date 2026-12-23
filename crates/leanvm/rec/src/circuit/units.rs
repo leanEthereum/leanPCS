@@ -310,8 +310,11 @@ impl Arith {
         let w = b.width();
         let names = ["mul", "add"];
         let ops = [Op::Mul, Op::Add];
+        // The block fold's layout (`compile::block_fold_from_env`): a unit an aligned block of 8 cells, so that its
+        // products lie in one half of a row of 32 (a unit of 6 at cells 12 .. 18 would straddle the halves).
+        let block = w >= 32 && super::compile::block_fold_from_env();
         let ended = std::array::from_fn(|k| {
-            let size = 6;
+            let size = if block { 8 } else { 6 };
             let mut roles = forwards(w);
             for u in 0..w / size {
                 let base = size * u;

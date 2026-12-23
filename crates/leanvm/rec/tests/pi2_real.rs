@@ -70,7 +70,12 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
 
 /// The rows' name: D8t's (8, deployed) or S32's (32, with the sumcheck fold).
 fn rows(log_row: usize) -> &'static str {
-    if log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" }
+    match log_row == S32_LOG_WIDTH as usize {
+        // The block fold's layout (`PI2_FOLD=block`, `notes/x6h-wild.md`): another circuit, not pinned.
+        true if leanvm_rec::circuit::compile::block_fold_from_env() => "S32-block",
+        true => "S32",
+        false => "D8t",
+    }
 }
 
 fn peak_memory() -> String {

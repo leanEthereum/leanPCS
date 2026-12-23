@@ -348,6 +348,86 @@ fn sumcheck_fold_rejects_a_false_theta() {
     }
 }
 
+/// The block fold (`notes/x6h-wild.md`) on the small circuit: the honest proof's three claims hold and the openings
+/// prove them; a flipped stream byte, a broken push, a public element or the public input changed: a false claim.
+#[test]
+fn small_d16v_block() {
+    let f = built_with(&synth::small_d16v(11), Fold::Block);
+    assert_eq!(f.spec.values(), 8 + 4, "P's four coefficients and the half row's eight values");
+    assert_eq!(f.spec.claims(), 3, "W once");
+    honest_and_mutated(&f, 24);
+}
+
+/// The block fold against a prover that sends a false `Θ` (`P`'s `c_1` off, the half row's values honest): the
+/// verifier accepts the stream, `W`'s claim holds, but the `σ(t)` it solves for is not the setup's and `Q`'s claim is
+/// false. A broken witness proved honestly: `Q`'s claim false. A stream with a coefficient changed: the setup's claim
+/// false; with a value of the half row changed: `W`'s claim false.
+#[test]
+fn block_fold_rejects_a_false_theta() {
+    let f = built_with(&synth::small_d16v(11), Fold::Block);
+    let prove_as = |w: &[F64], cheat: Cheat| {
+        prove_cheating(
+            &f.circuit,
+            &f.spec,
+            &f.setup,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            &f.values,
+            w,
+            false,
+            cheat,
+        )
+    };
+    for e in [F192::new(1, 0, 0), F192::new(0, 7, 3)] {
+        let proved = prove_as(&f.witness, Cheat::ShiftTheta(e));
+        assert_eq!(claims_hold(&proved, &f.setup), [true, false, false], "Θ + {e:?}");
+    }
+    let free = unconstrained(&f.circuit);
+    let i = (0..f.circuit.n())
+        .rev()
+        .find(|&i| !free[i])
+        .expect("a constrained position");
+    let mut bad = f.witness.clone();
+    bad[i] += F64(3);
+    let honest = prove_as(&bad, Cheat::None);
+    assert_eq!(
+        claims_hold(&honest, &f.setup),
+        only_q_false(&f.spec),
+        "a broken witness"
+    );
+    let honest_proved = prove_as(&f.witness, Cheat::None);
+    let stream = &honest_proved.stream;
+    let verify = |s: &[u8]| {
+        leanvm_rec::pi2::verifier::verify(
+            &f.spec,
+            &f.iv,
+            &contract::claim_of(&f.public_input),
+            s,
+            leanvm_statement::transcript::Checks::Enforce,
+        )
+        .expect("a stream of the right length")
+        .0
+    };
+    let honest_reduced = verify(stream);
+    let values_at = stream.len() - 24 * f.spec.values();
+    for k in 0..f.spec.values() {
+        let mut bad_stream = stream.clone();
+        bad_stream[values_at + 24 * k + 23] ^= 1;
+        let reduced = verify(&bad_stream);
+        assert_eq!(reduced.setup.0, honest_reduced.setup.0, "value {k}: the setup's point is fixed before the fold");
+        if k < 4 {
+            assert_ne!(reduced.setup.1, honest_reduced.setup.1, "coefficient {k} changed: σ(t) not the setup's");
+        } else {
+            let (point, value) = leanvm_rec::pi2::verifier::claim(&reduced.witness);
+            assert_ne!(
+                pcs_claim::evaluate_lanes(honest_proved.witness.words(), &point),
+                value,
+                "value {k} of the half row changed: W's claim false"
+            );
+        }
+    }
+}
+
 /// `Memory::Low` (`Q`'s codeword encoded again, `σ` and `κ` on the extension coset made again, no stack kept) proves
 /// what `Memory::Fast` proves, byte for byte, twice in a row (the second `Fast` proof on the stack the first kept); so
 /// does `Memory::Low` with its tables in files (`Setup::map_files`; the second proof in the files the first handed
@@ -766,6 +846,12 @@ fn contract_checks(design: Design, fold: Fold) {
 #[test]
 fn contract_d16v() {
     contract_checks(synth::small_d16v(11), Fold::Values);
+}
+
+/// The block fold's contract = its Rust verifier (word for word), its statement the honest claims'.
+#[test]
+fn contract_d16v_block() {
+    contract_checks(synth::small_d16v(11), Fold::Block);
 }
 
 /// The sumcheck fold's contract = its Rust verifier (word for word), its statement the honest claims'.

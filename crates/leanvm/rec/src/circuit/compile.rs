@@ -80,6 +80,19 @@ pub fn log_width_from_env() -> u8 {
     }
 }
 
+/// The block fold's layout (`PI2_FOLD=block`, with `PI2_ROWS=32`; `notes/x6h-wild.md`): S32's cells renumbered so
+/// that every product a formula reads lies in one half of its row (cells `0 .. 16` or `16 .. 32`), which
+/// `pi2::verifier::Fold::Block` needs. An option of the tests: unset, the circuits, proofs and contracts of 2.a and 2.b
+/// are unchanged. Read once a process.
+pub fn block_fold_from_env() -> bool {
+    static BLOCK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *BLOCK.get_or_init(|| match std::env::var("PI2_FOLD").as_deref() {
+        Err(_) | Ok("sumcheck") => false,
+        Ok("block") => true,
+        Ok(other) => panic!("PI2_FOLD={other}: sumcheck or block"),
+    })
+}
+
 /// What the Lean compiler checks before the expansion (`formal/RecCircuit/RecCircuit/Expand.lean`, `Graph.typed`):
 /// node 0 is the seed (π1's recorder makes it first, `Recorder::new`, and the expansion replays the graph from it);
 /// every node reads earlier nodes; a hash and a challenge read a state (the seed, a hash), a sum, a product, a bit
