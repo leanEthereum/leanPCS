@@ -27,6 +27,7 @@ public import Pi2.Sound.ChainDefs
 public import Pi2.Sound.ChainGame
 public import Pi2.Sound.ChainRounds
 public import Pi2.Sound.ChainMain
+public import Pi2.Sound.ChainEnd
 
 /-!
 # π2's soundness in the recursion
