@@ -1,0 +1,340 @@
+-- The replay transcribes `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_sumcheck`, `quotient_claim`,
+-- `at_t`, `formula_bilinear`, `pushes_bilinear`, `eq_cells`, `inverse`, `frobenius`) on the recorder's symbol
+-- (`crates/leanvm/statement/src/evm/record.rs`: `Sym`, `Recorder`) and `pi2/contract.rs`'s `claim_words`.
+module
+
+public import Base.Evm.Look
+public import Spec.Pi2.Contract
+
+/-!
+# π2's verifier, replayed against its contract's graph
+
+The deployed contract is compiled from π2's verifier recorded on a symbol (`pi2::contract::record_verifier`). Here the
+verifier is run again over node indices of the deployed graph (`Base.Evm.look`): every read of the stream is a
+calldata node at the stream's cursor, every challenge a `hash` node of the state and the bytes read since the last
+then its `low` node, every operation on scalars the node the recorder's folds give (`Base.Evm.add`, `mul`, …). The
+program follows `Spec.Pi2`'s verifier step by step, in the Rust's order where the two differ (a product's coefficient
+multiplies the product, `c · (a · b)`; `ρ`'s squares stop at `ρ^(2^(r−1))`).
+
+The replay depends on no calldata: it either finds every node and gives the claims' words and the nodes required
+nonzero, or fails. `Pi2.Contract.Check` evaluates it at the deployed graphs.
+-/
+
+@[expose] public section
+
+namespace Pi2.Contract
+
+open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
+
+/-- The bytes before the stream: the resolved claim `k ‖ m ‖ key ‖ msg` (`CLAIM_BYTES`). -/
+abbrev base : Nat := claimBytesLen
+
+/-- **The replay's channel**: the stream's cursor and the bytes absorbed, the state's node, the nodes required
+nonzero, in order, and whether the stream was finished. -/
+structure RS where
+  cursor : Nat
+  absorbed : Nat
+  state : Nat
+  nonzero : List Nat
+  finished : Bool
+  deriving Inhabited, DecidableEq
+
+/-- The replay's monad: its channel, and a node the graph lacks (`none`). -/
+abbrev RecM := StateT RS Option
+
+section Replay
+
+variable (g : Index)
+
+/-- A replay step that reads no channel. -/
+def lift {α : Type} (p : Option α) : RecM α := fun s ↦ p.map (·, s)
+
+/-! ## The channel -/
+
+/-- The next `n` bytes' position in the stream. -/
+def takeR (n : Nat) : RecM Nat := fun s ↦ some (s.cursor, { s with cursor := s.cursor + n })
+
+/-- The next `len` bytes as a calldata node (`Recorder::input`). -/
+def inputR (len : Nat) : RecM Nat := do
+  let p ← takeR len
+  lift (look g (.calldata (base + p) len))
+
+/-- `next_root`: its two calldata nodes and its position. -/
+def nextRootR : RecM ((Nat × Nat) × Nat) := do
+  let p := (← get).cursor
+  let head ← inputR g 16
+  let tail ← inputR g 24
+  pure ((head, tail), p)
+
+/-- `sample`: the state hashed with the bytes read since the last challenge, its low 192 bits. -/
+def sampleR : RecM Nat := fun s ↦ do
+  let h ← look g (.hash s.state (base + s.absorbed) (base + s.cursor))
+  let l ← look g (.low h)
+  pure (l, { s with state := h, absorbed := s.cursor })
+
+/-- `require_nonzero`. -/
+def requireNonzeroR (x : Nat) : RecM Unit := fun s ↦ some ((), { s with nonzero := s.nonzero ++ [x] })
+
+/-- `finish`. -/
+def finishR : RecM Unit := fun s ↦ some ((), { s with finished := true })
+
+/-- `next_scalars`. -/
+def nextScalarsR (count : Nat) : RecM (List Nat) := (List.range count).mapM fun _ ↦ inputR g 24
+
+/-! ## Arithmetic -/
+
+/-- `xs[i]`. -/
+def atR (xs : Array Nat) (i : Nat) : Option Nat := xs[i]?
+
+/-- `x + y + z`. -/
+def add3 (a b c : Nat) : Option Nat := do add g (← add g a b) c
+
+/-- `Limbs::shifted` and `frobenius`: `x + (Y + Y²)(x >> 64) + (1 + Y²)(x >> 128)`. -/
+def frobR (x : Nat) : Option Nat := do
+  let u ← bits g x 64 64
+  let v ← bits g x 128 64
+  let cu ← mul g (← cnst g (yE + yE * yE)) u
+  let cv ← mul g (← cnst g (1 + yE * yE)) v
+  add g (← add g x cu) cv
+
+/-- `inverse`. -/
+def inverseR (x : Nat) : Option Nat := inverseWith g (frobR g) x
+
+/-- `powers`. -/
+def powersR (x count : Nat) : Option (Array Nat) := do
+  let one ← cnst g 1
+  let r ← (List.range count).foldlM (fun (p : Array Nat × Nat) _ ↦ do
+    pure (p.1.push p.2, ← mul g p.2 x)) (#[], one)
+  pure r.1
+
+/-- `digits`. -/
+def digitsR (t m : Nat) : Option (Array Nat) :=
+  (List.range m).foldlM (fun (w : Array Nat) _ ↦ do
+    let x ← w.back?
+    pure (w.push (← add g (← mul g x x) x))) #[t]
+
+/-- `block_vanishing`. -/
+def blockVanishingR (spec : VerifierSpec) (t : Nat) : Option (Array Nat) :=
+  (List.range spec.maxLogRows).foldlM (fun (zt : Array Nat) s ↦ do
+    let z ← zt.back?
+    let c ← cnst g (kE (spec.c.getD s 0))
+    pure (zt.push (← add g z (← mul g c (← mul g z z))))) #[t]
+
+/-- `N ← N d + D v`, `D ← D d`. -/
+def addFractionR (acc : Option (Nat × Nat)) (value denominator : Nat) : Option (Option (Nat × Nat)) :=
+  match acc with
+  | none => pure (some (value, denominator))
+  | some (a, b) => do
+    let n ← add g (← mul g a denominator) (← mul g b value)
+    pure (some (n, ← mul g b denominator))
+
+/-- A fraction's numerator and denominator, `0 / 1` if empty. -/
+def fractionOfR : Option (Nat × Nat) → Option (Nat × Nat)
+  | none => do pure (← cnst g 0, ← cnst g 1)
+  | some p => pure p
+
+/-- `coeff`. -/
+def coeffR (gammas : Array Nat) (c : Coeff) : Option Nat := do mul g (← cnst g c.value) (← atR gammas c.gamma)
+
+/-- `lin`. -/
+def linR (l : Lin) (cell : Nat → Option Nat) (gammas : Array Nat) : Option Nat := do
+  let init ← match l.constant with
+    | none => cnst g 0
+    | some c => coeffR g gammas c
+  l.terms.foldlM (fun acc (c, i) ↦ do add g acc (← mul g (← coeffR g gammas c) (← cell i))) init
+
+/-- `formula`: a product's coefficient times the product. -/
+def formulaR (f : Formula) (cell : Nat → Option Nat) (gammas : Array Nat) : Option Nat := do
+  f.products.foldlM (fun acc (c, a, b) ↦ do
+    let p ← mul g (← linR g a cell gammas) (← linR g b cell gammas)
+    add g acc (← mul g (← coeffR g gammas c) p)) (← linR g f.lin cell gammas)
+
+/-- `public_side`. -/
+def publicSideR (spec : VerifierSpec) (scalars : Array Nat) (alpha : Nat) (gammas : Array Nat) :
+    Option (Nat × Nat) := do
+  let acc ← spec.portTerms.foldlM (fun acc j ↦ do
+    addFractionR g acc (← linR g j.value (atR scalars) gammas) (← add g alpha (← cnst g (kE (point j.tag)))))
+    none
+  fractionOfR g acc
+
+/-- `κ(t)`'s share of the pushes. -/
+def kappaShareR (spec : VerifierSpec) (t : Nat) (acc : Option (Nat × Nat)) : Option (Option (Nat × Nat)) :=
+  spec.kappa.foldlM (fun acc (pair, k) ↦ do
+    addFractionR g acc (← cnst g (kE k)) (← add g t (← cnst g (kE pair.z)))) acc
+
+/-- A point padded with zeros. -/
+def paddedR (point : List Nat) (vars : Nat) : Option (List Nat) := do
+  pure (point ++ List.replicate (vars - point.length) (← cnst g 0))
+
+/-- `quotient_claim`: the claim on `Q` from the identity at `t`, `num₁` given. -/
+def quotientClaimR (w : Array Nat) (alpha t sigmaT den cDen : Nat)
+    (num1 : Nat → Nat → Nat → Nat → Option Nat) : RecM (List Nat × Nat) := do
+  let mm := w.size - 1
+  let z ← lift (atR w mm)
+  let aT ← lift (add g alpha t)
+  let aS ← lift (add g alpha sigmaT)
+  let cH ← lift (mul g aT aS)
+  let tz ← lift (mul g t z)
+  let y1 ← lift (add g cH tz)
+  let y2 ← lift (do add g cH (← mul g tz z))
+  let n1 ← lift (num1 z aT aS cH)
+  let p1 ← lift (mul g z y1)
+  let p2 ← lift (mul g p1 y2)
+  let p3 ← lift (mul g p2 den)
+  let p4 ← lift (mul g p3 cDen)
+  let all ← lift (mul g p4 cH)
+  requireNonzeroR all
+  lift do
+    let invAll ← inverseR g all
+    let invP4 ← mul g invAll cH
+    let invP3 ← mul g invP4 cDen
+    let invP2 ← mul g invP3 den
+    let invY2 ← mul g invP2 p1
+    let invP1 ← mul g invP2 y2
+    let invY1 ← mul g invP1 z
+    let invZ ← mul g invP1 y1
+    let one ← cnst g 1
+    let wInvs ← (List.range mm).reverse.foldlM (fun (acc : List Nat) l ↦ do
+      pure ((← mul g (← add g one (← atR w l)) (acc.headD 0)) :: acc)) [invZ]
+    let ((ey0, ey1), scale) := extension
+    let z0 ← mul g tz invY1
+    let z1 ← mul g (← mul g tz z) invY2
+    let value ← mul g (← mul g (← mul g (← mul g (← cnst g scale) t) cH) n1) invP4
+    let u ← (List.range mm).mapM fun l ↦ add3 g one (wInvs.getD l 0) (wInvs.getD (l + 1) 0)
+    let point ← paddedR g (u ++ [z0, z1, ← cnst g ey0, ← cnst g ey1]) (stackVars mm).2.1
+    pure (point, value)
+
+/-! ## The reduction -/
+
+/-- `reduce`'s reads of the public data: the scalars, and the positions of the claim hashes and of π1's roots. -/
+def readPublicR (reads : List Read) (statement : List Nat) : RecM (List Nat × List Nat × List Nat) :=
+  reads.foldlM (fun (acc : List Nat × List Nat × List Nat) r ↦ match r with
+    | .integer b => do return (acc.1 ++ [← inputR g b], acc.2)
+    | .root => do
+      let ((head, tail), p) ← nextRootR g
+      return (acc.1 ++ [head, tail], acc.2.1, acc.2.2 ++ [p])
+    | .scalar => do return (acc.1 ++ [← inputR g 24], acc.2)
+    | .narrow => do return (acc.1 ++ [← inputR g 20], acc.2)
+    | .hash => do
+      let p := (← get).cursor
+      let ws ← (List.range 5).mapM fun _ ↦ inputR g 8
+      return (acc.1 ++ ws, acc.2.1 ++ [p], acc.2.2))
+    (statement, [], [])
+
+/-- What the replay has read and drawn up to `t` (`Head`): node indices, and the positions of the claim hashes and of
+`W`'s and `Q`'s roots. -/
+structure HeadR where
+  scalars : List Nat
+  hashes : List Nat
+  publicRoots : List Nat
+  witnessRoot : Nat
+  quotientRoot : Nat
+  witnessOod : Nat
+  quotientOod : Nat
+  alpha : Nat
+  gamma : Nat
+  t : Nat
+  deriving Inhabited, DecidableEq
+
+/-- What the replay leaves (`Reduced`): the head, and the claims' points and values. -/
+structure ReducedR where
+  head : HeadR
+  witness : List Nat × Nat
+  quotient : List Nat × Nat
+  setup : List Nat × Nat
+  witness2 : Option (List Nat × Nat)
+  deriving Inhabited, DecidableEq
+
+/-- The row's cells from the fold values (`reduce`'s fold). -/
+def foldCellsR (w a : Array Nat) (r : Nat) : Option (Array Nat) := do
+  let layers ← (List.range r).reverse.foldlM (fun (layer : List (Array Nat)) l ↦ do
+    let half := 2 ^ l
+    let next ← layer.zipIdx.mapM fun (parent, k) ↦ do
+      let z ← add g (← atR w l) (← cnst g (kE (point (2 * k))))
+      let d ← (List.range half).mapM fun j ↦ do add g (← atR parent j) (← atR parent (j + half))
+      let even ← (List.range half).mapM fun j ↦ do add g (← atR parent j) (← mul g z (d.getD j 0))
+      let odd ← (List.range half).mapM fun j ↦ add g (even.getD j 0) (d.getD j 0)
+      pure [even.toArray, odd.toArray]
+    pure next.flatten) [a]
+  (layers.mapM fun v ↦ atR v 0).map List.toArray
+
+/-- `W`'s claim with the fold values: `ρ, ρ², …, ρ^(2^(r−1))`, then `t`'s digits `r … m−1`; the value folds the
+`a_k`. -/
+def witnessByValuesR (a : Array Nat) (rho : Nat) (w : Array Nat) (r mm : Nat) : Option (List Nat × Nat) := do
+  let rhos ← (List.range (r - 1)).foldlM (fun (out : Array Nat) _ ↦ do
+    let x ← out.back?
+    pure (out.push (← mul g x x))) #[rho]
+  let fold ← (List.range r).reverse.foldlM (fun (f : Array Nat) l ↦ do
+    let half := 2 ^ l
+    let next ← (List.range half).mapM fun j ↦ do
+      add g (← atR f j) (← mul g (← atR rhos l) (← add g (← atR f j) (← atR f (j + half))))
+    pure next.toArray) a
+  let point ← paddedR g (rhos.toList ++ (w.toList.drop r).take (mm - r)) (stackVars mm).1
+  pure (point, ← atR fold 0)
+
+/-- **The reduction with the fold values** after `t` (`reduce`, D8t). -/
+def reduceValuesR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
+  let (mm, r) := (spec.logN, spec.logRow)
+  let a := (← nextScalarsR g (2 ^ r)).toArray
+  let sigmaT ← inputR g 24
+  let rho ← sampleR g
+  let (w, cells, zt, groups, gammas, cNum, cDen) ← lift do
+    let w ← digitsR g head.t mm
+    let cells ← foldCellsR g w a r
+    let zt ← blockVanishingR g spec head.t
+    let groups ← spec.groups.mapM fun grp ↦ do
+      let dens ← grp.pairs.mapM fun p ↦ do
+        let sp := spec.pairs.getD p default
+        add g (← atR zt sp.logRows) (← cnst g (kE sp.z))
+      let one ← cnst g 1
+      (dens.drop 1).foldlM (fun (nd : Nat × Nat) x ↦ do
+        pure (← add g (← mul g nd.1 x) nd.2, ← mul g nd.2 x)) (one, dens.headD 0)
+    let gammas ← powersR g head.gamma (spec.maxGamma + 1)
+    let (cNum, cDen) ← publicSideR g spec head.scalars.toArray head.alpha gammas
+    pure (w, cells, zt, groups, gammas, cNum, cDen)
+  let (v0, num, den) ← lift do
+    let v0 ← atR cells 0
+    let acc ← (spec.groups.zip groups).foldlM (fun acc (grp, (numerator, denominator)) ↦ do
+      let value ← add g (← formulaR g grp.formula (fun c ↦ atR cells (c ^^^ grp.role)) gammas) v0
+      addFractionR g acc (← if grp.pairs.length = 1 then pure value else mul g numerator value) denominator) none
+    let (num, den) ← fractionOfR g (← kappaShareR g spec (← atR zt 0) acc)
+    pure (v0, num, den)
+  let quotient ← quotientClaimR g w head.alpha head.t sigmaT den cDen fun z aT aS cH ↦ do
+    let l ← mul g (← mul g (← mul g z cH) cNum) den
+    let inner ← add g (← mul g den (← add g (← mul g v0 aS) (← mul g v0 aT))) (← mul g (← mul g z num) aT)
+    add g l (← mul g (← mul g head.t cDen) inner)
+  lift do
+    let witness ← witnessByValuesR g a rho w r mm
+    let setupPoint ← paddedR g (w.toList.take mm) (stackVars mm).2.2
+    pure { head, witness, quotient, setup := (setupPoint, sigmaT), witness2 := none }
+
+/-- **The verifier's reduction** (`reduce`). -/
+def reduceR (spec : VerifierSpec) (statement : List Nat) : RecM ReducedR := do
+  let (scalars, hashes, publicRoots) ← readPublicR g spec.reads statement
+  let (_, witnessRoot) ← nextRootR g
+  let witnessOod ← inputR g 24
+  let alpha ← sampleR g
+  let gamma ← sampleR g
+  let (_, quotientRoot) ← nextRootR g
+  let quotientOod ← inputR g 24
+  let t ← sampleR g
+  let head : HeadR := ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
+  match spec.fold with
+  | .values => reduceValuesR g spec head
+  | .sumcheck => failure
+
+/-- The public input's four words (`Recorder::statement`): calldata nodes of the message. -/
+def statementR : Option (List Nat) :=
+  (List.range 4).mapM fun k ↦ look g (.calldata (2 + keyBytes + 8 * k) 8)
+
+/-- **The replayed verifier**: the seed's node, the public input's, the reduction and `finish`. -/
+def verifyR (spec : VerifierSpec) : Option (ReducedR × RS) := do
+  let seed ← look g .seed
+  let statement ← statementR g
+  (do let r ← reduceR g spec statement; finishR; pure r).run ⟨0, 0, seed, [], false⟩
+
+end Replay
+
+end Pi2.Contract
+
+end
