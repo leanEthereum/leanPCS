@@ -1,11 +1,13 @@
 import Spec.Recursion
+import Test.Pi2Dropped
 
 /-!
 # `pi2-differential`: π2's Lean verifier against the Rust's real proofs
 
 Reads the vectors `crates/leanvm/rec/tests/lean_statement_keccak.rs` writes (`Test/Pi2Vectors/*.txt`: π2's proof of
 a committed π1 proof, in D8t's or S32's rows) and checks, for the matching instance of `Spec.Pi2` (the reference
-shape at 128 signatures, the benchmark's at 8): the circuit's digest and the IV; the claims the contract encodes
+shape at 128 signatures, the benchmark's at 8; and, as test data, the reference shape with `F`'s claim encoded by
+the contract, `Test/Pi2Dropped.lean`): the circuit's digest and the IV; the claims the contract encodes
 (`Instance.claims` of `Instance.verify`), byte-equal; the statement `Instance.verifyFrame` returns on
 `claim ‖ transcript`, byte-equal; and no statement, or another, on the transcript cut or with a byte flipped.
 
@@ -45,7 +47,9 @@ def runVector (ok : IO.Ref Bool) (path : String) : IO Unit := do
   let rows := get "rows"
   IO.println s!"{name} × {rows}"
   let fold : Fold := if rows = "s32" then .sumcheck else .values
-  let inst := if name = "keccak8_rec4" then bench8Instance fold else referenceInstance fold
+  let inst := if name = "keccak8_rec4" then bench8Instance fold
+    else if name = "keccak128_rec4_dropped" then Pi2Test.Dropped.dropped
+    else referenceInstance fold
   let claim := unhex (get "claim")
   let stream := unhex (get "stream")
   let encoded := (fs.filter (·.1 = "encoded")).map (unhex ·.2)

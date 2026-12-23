@@ -105,3 +105,8 @@ name = "EipFormal"
 [[lean_exe]]
 name = "pi2-differential"
 root = "Test.Pi2Differential"
+
+# The runners' test data (generated Lean modules).
+[[lean_lib]]
+name = "Test"
+globs = ["Test.Pi2Dropped"]

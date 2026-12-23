@@ -30,7 +30,7 @@ use std::fmt::Write;
 
 use leanvm_rec::PI1;
 use leanvm_rec::REFERENCE;
-use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2};
+use leanvm_rec::circuit::compile::{Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2, pi2_within};
 use leanvm_rec::circuit::spec::CallWord;
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::{Circuit, Coeff, Formula, Lin, Read};
@@ -45,6 +45,9 @@ use primitives::field::F192;
 fn formal(path: &str) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../formal").join(path)
 }
+
+/// The generated data's namespace.
+const DATA: &str = "Spec.Pi2.Data";
 
 const REGENERATE: &str =
     "UPDATE_LEAN=1 cargo test --release -p leanvm_rec --test lean_statement_keccak -- --ignored --test-threads 1";
@@ -195,7 +198,7 @@ fn column_hashes(c: &Circuit) -> ([u8; 32], [u8; 32]) {
     (keccak256(&sigma), keccak256(&kappa))
 }
 
-fn header(w: &mut String, title: &str, imports: &[&str]) {
+fn header(w: &mut String, title: &str, imports: &[&str], ns: &str) {
     writeln!(w, "module").unwrap();
     writeln!(w).unwrap();
     for i in imports {
@@ -207,7 +210,8 @@ fn header(w: &mut String, title: &str, imports: &[&str]) {
     writeln!(w).unwrap();
     writeln!(
         w,
-        "Written by `crates/leanvm/rec/tests/lean_statement_keccak.rs` (`pi2_data_lean_is_current`, which fails while it is"
+        "Written by `crates/leanvm/rec/tests/lean_statement_keccak.rs` (`{}`, which fails while it is",
+        if ns == DATA { "pi2_data_lean_is_current" } else { "pi2_vectors_lean_is_current" }
     )
     .unwrap();
     writeln!(w, "stale; `UPDATE_LEAN=1` rewrites it). Do not edit.").unwrap();
@@ -215,12 +219,12 @@ fn header(w: &mut String, title: &str, imports: &[&str]) {
     writeln!(w).unwrap();
     writeln!(w, "@[expose] public section").unwrap();
     writeln!(w).unwrap();
-    writeln!(w, "namespace Spec.Pi2.Data").unwrap();
+    writeln!(w, "namespace {ns}").unwrap();
     writeln!(w).unwrap();
 }
 
-fn footer(w: &mut String) {
-    writeln!(w, "end Spec.Pi2.Data").unwrap();
+fn footer(w: &mut String, ns: &str) {
+    writeln!(w, "end {ns}").unwrap();
     writeln!(w).unwrap();
     writeln!(w, "end").unwrap();
 }
@@ -229,19 +233,26 @@ fn footer(w: &mut String) {
 fn render_circuits(rows: &str, made: &[(&Shape, Made)]) -> String {
     let mut out = String::new();
     let w = &mut out;
-    header(w, &format!("{rows}'s circuits"), &["Spec.Pi2.Circuit"]);
+    header(w, &format!("{rows}'s circuits"), &["Spec.Pi2.Circuit"], DATA);
     writeln!(w, "open LeanVM.Parameters").unwrap();
     writeln!(w).unwrap();
-    let lower = rows.to_lowercase();
     for (shape, m) in made {
-        let c = &m.circuit;
-        let spec = Spec::of(c);
-        let (sigma_hash, kappa_hash) = column_hashes(c);
         let at = if shape.suffix.is_empty() {
             "the reference shape (128 signatures, `SetupRoots::REFERENCE`)"
         } else {
             "8 signatures (`keccak8_rec4`'s setup roots)"
         };
+        circuit_def(w, rows, &format!("{}Circuit{}", rows.to_lowercase(), shape.suffix), at, &m.circuit);
+    }
+    footer(w, DATA);
+    out
+}
+
+/// One circuit's Lean definition.
+fn circuit_def(w: &mut String, rows: &str, name: &str, at: &str, c: &Circuit) {
+    {
+        let spec = Spec::of(c);
+        let (sigma_hash, kappa_hash) = column_hashes(c);
         writeln!(
             w,
             "/-- {rows}'s circuit at {at}: `2^{}` positions, rows of `2^{}`, {} formulas, {} pairs ({} pull-less) in {} groups, {} reads, {} public terms. -/",
@@ -255,7 +266,7 @@ fn render_circuits(rows: &str, made: &[(&Shape, Made)]) -> String {
             c.public.len()
         )
         .unwrap();
-        writeln!(w, "def {lower}Circuit{} : Circuit where", shape.suffix).unwrap();
+        writeln!(w, "def {name} : Circuit where").unwrap();
         writeln!(w, "  logN := {}", c.log_n).unwrap();
         writeln!(w, "  logRow := {}", c.log_row).unwrap();
         let formulas: Vec<String> = c.formulas.iter().map(|f| format!("    {}", formula_text(f))).collect();
@@ -292,15 +303,13 @@ fn render_circuits(rows: &str, made: &[(&Shape, Made)]) -> String {
         writeln!(w, "  kappaHash := {}", bytes_text(&kappa_hash)).unwrap();
         writeln!(w).unwrap();
     }
-    footer(w);
-    out
 }
 
 /// The instances' setup commitments, π1's contract IVs and calls.
 fn render_setup(made: &[(&str, &Shape, Made)]) -> String {
     let mut out = String::new();
     let w = &mut out;
-    header(w, "the instances' constants", &["Spec.Pi2.Layout"]);
+    header(w, "the instances' constants", &["Spec.Pi2.Layout"], DATA);
     writeln!(w, "open LeanVM.Parameters").unwrap();
     writeln!(w).unwrap();
     let mut ivs: Vec<(&str, [u8; 32])> = Vec::new();
@@ -349,7 +358,7 @@ fn render_setup(made: &[(&str, &Shape, Made)]) -> String {
         writeln!(w, "def pi1Iv{suffix} : Bytes := {}", bytes_text(&iv)).unwrap();
         writeln!(w).unwrap();
     }
-    footer(w);
+    footer(w, DATA);
     out
 }
 
@@ -377,20 +386,24 @@ fn pi2_data_lean_is_current() {
 }
 
 /// π2's real proof of a committed π1 proof in one width, as the differential runner reads it.
-fn vector_text(name: &str, log_width: u8) -> String {
+fn vector_text(name: &str, log_width: u8, drop_one: bool) -> (String, Option<String>) {
     let v = vectors::committed(name);
     let roots = vectors::setup_roots(&v);
     let recorded = record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);
     let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
-    let c = pi2(
-        &recorded,
-        &Inputs {
-            program_iv: PROGRAM_IV,
-            public: v.public,
-            stream: &stream,
-        },
-        log_width,
-    );
+    let inputs = Inputs {
+        program_iv: PROGRAM_IV,
+        public: v.public,
+        stream: &stream,
+    };
+    let mut c = pi2(&recorded, &inputs, log_width);
+    if drop_one {
+        // Compiled within one position fewer than it uses: the last hashed claim dropped, encoded by the contract.
+        let used = c.finished.stats.positions_used;
+        drop(c);
+        c = pi2_within(&recorded, &inputs, used - 1, log_width);
+        assert_eq!(c.finished.circuit.hashed, [0, 1], "the last claim dropped first");
+    }
     let circuit = adapt::adapt(&c.finished.circuit);
     let witness = adapt::witness(&c.finished.witness);
     let (public_input, values) = adapt::public_values(&c.public);
@@ -413,6 +426,7 @@ fn vector_text(name: &str, log_width: u8) -> String {
     let mut out = String::new();
     let w = &mut out;
     let rows = if log_width == LOG_WIDTH { "d8t" } else { "s32" };
+    let name = if drop_one { format!("{name}_dropped") } else { name.to_string() };
     writeln!(w, "vector {name}").unwrap();
     writeln!(w, "rows {rows}").unwrap();
     writeln!(w, "digest {}", hex(&circuit.digest())).unwrap();
@@ -423,8 +437,36 @@ fn vector_text(name: &str, log_width: u8) -> String {
         writeln!(w, "encoded {}", hex(&c.encode())).unwrap();
     }
     writeln!(w, "statement {}", hex(&expected)).unwrap();
-    out
+    // The dropped claim's instance, as test data (`Test/Pi2Dropped.lean`).
+    let instance = drop_one.then(|| {
+        let mut t = String::new();
+        let w = &mut t;
+        header(w, "the reference shape with a claim dropped, D8t (test data)", &["Spec.Pi2.Verifier"], TEST);
+        writeln!(w, "open LeanVM.Parameters Spec.Pi2").unwrap();
+        writeln!(w).unwrap();
+        circuit_def(w, "D8t", "circuit", "128 signatures, `F`'s claim encoded by the contract", &circuit);
+        writeln!(
+            w,
+            "def dropped : Instance := ⟨circuit, ⟨LeanPcs.digestOfBytes {}, {}⟩, {},\n  [{}]⟩",
+            bytes_text(&setup.root()),
+            e_text([setup.ood().c0, setup.ood().c1, setup.ood().c2]),
+            bytes_text(&c.pi1_iv),
+            calls
+                .iter()
+                .map(|c| format!("[{}]", c.iter().map(call_word_text).collect::<Vec<_>>().join(", ")))
+                .collect::<Vec<_>>()
+                .join(",\n   ")
+        )
+        .unwrap();
+        writeln!(w).unwrap();
+        footer(w, TEST);
+        t
+    });
+    (out, instance)
 }
+
+/// The test data's namespace.
+const TEST: &str = "Pi2Test.Dropped";
 
 /// π2's real proofs the differential runner replays: `UPDATE_LEAN=1` rewrites them.
 #[test]
@@ -432,9 +474,15 @@ fn vector_text(name: &str, log_width: u8) -> String {
 fn pi2_vectors_lean_is_current() {
     for name in ["keccak8_rec4", leanvm_rec::PI1_VECTOR_128] {
         for log_width in [LOG_WIDTH, S32_LOG_WIDTH] {
-            let text = deep(move || vector_text(name, log_width));
+            let (text, _) = deep(move || vector_text(name, log_width, false));
             let rows = if log_width == LOG_WIDTH { "d8t" } else { "s32" };
             current(formal(&format!("Proofs/all/Test/Pi2Vectors/{name}_{rows}.txt")), &text);
         }
     }
+    // The reference proof with `F`'s claim encoded by the contract (`pi2_real.rs`'s `dropped_claim_end_to_end`): the
+    // stream then carries π1's roots and elements, and the contract encodes a claim of π1's calls.
+    let name = leanvm_rec::PI1_VECTOR_128;
+    let (text, instance) = deep(move || vector_text(name, LOG_WIDTH, true));
+    current(formal(&format!("Proofs/all/Test/Pi2Vectors/{name}_dropped_d8t.txt")), &text);
+    current(formal("Proofs/all/Test/Pi2Dropped.lean"), &instance.expect("the instance"));
 }
