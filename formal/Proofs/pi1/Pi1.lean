@@ -49,6 +49,8 @@ public import Pi1.Sound.Inst
 public import Pi1.Sound.Code.Out
 -- WP-π1s2, fork PIOP: the round-by-round PIOP, its identity model, the last link.
 public import Pi1.Piop
+-- WP-π1s3: the numbers, the assembly
+public import Pi1.Ids.Nums
 
 /-!
 # Pi1
