@@ -1,0 +1,14 @@
+module
+
+public import Membership.Zk.Compose.Real.Close
+
+/-!
+# Membership v5d's zero knowledge: the first step (WP-ZK4)
+
+* `Honest.lean`: the deployed prover with leanPCS's tree hash a call (`proveCellsH`), in the transfer's oracles
+  (`honestZ`) and an environment's (`honestE`), and after a first phase in the random-oracle model (`honestWith`).
+* `Transfer.lean`: the transfer of leanPCS's hash for any game of the transfer's oracles (`transferZ`).
+* `Masked.lean`: `hybW1`'s prover in any monad (`maskedProverWith`; `realGameE_envWWith`).
+* `Close.lean`: `RealClosePre` from the deployed prover's step in the random-permutation model (`DeployedClose`) and
+  the masked prover's calls (`MaskedCost`): `realClosePre_of`.
+-/

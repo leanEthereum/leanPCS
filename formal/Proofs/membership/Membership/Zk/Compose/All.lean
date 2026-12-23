@@ -4,6 +4,7 @@ public import Membership.Zk.Compose.Reveal.Table
 public import Membership.Zk.Compose.Coupling.Deployed
 public import Membership.Zk.Compose.Link.Reveal
 public import Membership.Zk.Compose.End.All
+public import Membership.Zk.Compose.Real.All
 public import Membership.Zk.Compose.Multi.All
 
 /-!
