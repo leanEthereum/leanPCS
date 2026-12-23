@@ -10,6 +10,7 @@ public import Membership.Soundness.Deployed
 public import Membership.Soundness.Bytes
 public import Membership.Contract.Main
 public import Membership.Completeness.Iface
+public import Membership.Completeness.Quotient
 
 /-!
 # Membership
