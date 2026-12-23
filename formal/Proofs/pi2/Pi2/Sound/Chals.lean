@@ -34,36 +34,58 @@ def headBlocks : List (List Nat) := [[40, 40, 40, 16, 24, 24], [], [16, 24, 24]]
 /-- **D8t's blocks**: the head's, then the eight fold values and `σ(t)`, then `ρ`. -/
 def valuesBlocks : List (List Nat) := headBlocks ++ [List.replicate 9 24]
 
+/-- **D8t's reads**: the head, the fold values, `σ(t)`, `ρ`. -/
+structure ValuesView where
+  head : Head
+  a : Array E
+  sigmaT : E
+  rho : E
+
+/-- D8t's reads off the script's. -/
+def viewValues (statement : List E) (rs : List (List Bytes × E)) : Option ValuesView :=
+  match rs with
+  | [([h1, h2, h3, wh, wt, wo], alpha), (_, gamma), ([qh, qt, qo], t), ([a0, a1, a2, a3, a4, a5, a6, a7, s], rho)] =>
+    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t,
+      ([a0, a1, a2, a3, a4, a5, a6, a7].map Pi1.scalarOfBytes).toArray, Pi1.scalarOfBytes s, rho⟩
+  | _ => none
+
 /-- **D8t's reduction read off the script's reads.** -/
 def coreValues (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × E)) (_tl : List Bytes) :
     Option Reduced :=
-  match rs with
-  | [([h1, h2, h3, wh, wt, wo], alpha), (_, gamma), ([qh, qt, qo], t), ([a0, a1, a2, a3, a4, a5, a6, a7, s], rho)] =>
-    let head := headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t
-    let a := ([a0, a1, a2, a3, a4, a5, a6, a7].map Pi1.scalarOfBytes).toArray
-    if valuesAll spec head a (Pi1.scalarOfBytes s) = 0 then none
-    else some (valuesReduced spec head a (Pi1.scalarOfBytes s) rho)
-  | _ => none
+  (viewValues statement rs).bind fun v ↦
+    if valuesAll spec v.head v.a v.sigmaT = 0 then none else some (valuesReduced spec v.head v.a v.sigmaT v.rho)
 
 /-- **S32's blocks**: the head's, then round `0`'s three coefficients and its challenge, then each later round's two
 coefficients and its challenge. -/
 def sumcheckBlocks : List (List Nat) := headBlocks ++ [[24, 24, 24]] ++ List.replicate 9 [24, 24]
 
-/-- **S32's reduction read off the script's reads**: `g_1, g_2` the reads after the last round. -/
-def coreSumcheck (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × E)) (tl : List Bytes) :
-    Option Reduced :=
+/-- **S32's reads**: the head, round `0`'s coefficients, the later rounds' messages, the challenges, `g_1, g_2`. -/
+structure SumcheckView where
+  head : Head
+  first : List E
+  msgs : List (E × E)
+  xs : List E
+  g1 : E
+  g2 : E
+
+/-- S32's reads off the script's. -/
+def viewSumcheck (statement : List E) (rs : List (List Bytes × E)) (tl : List Bytes) : Option SumcheckView :=
   match rs, tl with
   | [([h1, h2, h3, wh, wt, wo], alpha), (_, gamma), ([qh, qt, qo], t), ([f0, f1, f2], x0), ([a1, b1], x1),
       ([a2, b2], x2), ([a3, b3], x3), ([a4, b4], x4), ([a5, b5], x5), ([a6, b6], x6), ([a7, b7], x7), ([a8, b8], x8),
       ([a9, b9], x9)], [g1, g2] =>
-    let head := headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t
-    let first := [f0, f1, f2].map Pi1.scalarOfBytes
-    let msgs := [(a1, b1), (a2, b2), (a3, b3), (a4, b4), (a5, b5), (a6, b6), (a7, b7), (a8, b8), (a9, b9)].map
-      fun p ↦ (Pi1.scalarOfBytes p.1, Pi1.scalarOfBytes p.2)
-    let st := roundsPure 10 first msgs [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9]
-    sumcheckTail spec head (first.getD 1 0 + first.getD 2 0) st.2.2 st.2.1 (Pi1.scalarOfBytes g1)
-      (Pi1.scalarOfBytes g2)
+    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t, [f0, f1, f2].map Pi1.scalarOfBytes,
+      [(a1, b1), (a2, b2), (a3, b3), (a4, b4), (a5, b5), (a6, b6), (a7, b7), (a8, b8), (a9, b9)].map
+        fun p ↦ (Pi1.scalarOfBytes p.1, Pi1.scalarOfBytes p.2),
+      [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9], Pi1.scalarOfBytes g1, Pi1.scalarOfBytes g2⟩
   | _, _ => none
+
+/-- **S32's reduction read off the script's reads**: `g_1, g_2` the reads after the last round. -/
+def coreSumcheck (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × E)) (tl : List Bytes) :
+    Option Reduced :=
+  (viewSumcheck statement rs tl).bind fun v ↦
+    sumcheckTail spec v.head (v.first.getD 1 0 + v.first.getD 2 0) (roundsPure 10 v.first v.msgs v.xs).2.2
+      (roundsPure 10 v.first v.msgs v.xs).2.1 v.g1 v.g2
 
 theorem roundsPure_ten (first : List E) (m1 m2 m3 m4 m5 m6 m7 m8 m9 : E × E) (x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 : E) :
     roundsPure 10 first [m1, m2, m3, m4, m5, m6, m7, m8, m9] [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9] =
@@ -129,7 +151,7 @@ theorem reduceValues_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .ha
     map_eq_bind_pure_comp, Function.comp_apply, check_finish]
   simp only [script, runBlocks, block, takes, valuesBlocks, headBlocks, List.cons_append, List.nil_append,
     replicate_nine, List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
-  simp only [coreValues, headOf, hashLimbs, List.map_cons, List.map_nil]
+  simp only [coreValues, viewValues, Option.bind_some, headOf, hashLimbs, List.map_cons, List.map_nil]
 
 theorem range_ten : List.range 10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] := rfl
 
@@ -149,7 +171,8 @@ theorem reduceSumcheck_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .
     gt_iff_lt, Nat.lt_irrefl, ↓reduceIte, Nat.zero_lt_succ]
   simp only [script, runBlocks, block, takes, sumcheckBlocks, headBlocks, List.cons_append, List.nil_append,
     replicate_nine_pairs, List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
-  simp only [coreSumcheck, headOf, hashLimbs, List.map_cons, List.map_nil, roundsPure_ten, liftOpt_finish]
+  simp only [coreSumcheck, viewSumcheck, Option.bind_some, headOf, hashLimbs, List.map_cons, List.map_nil,
+    roundsPure_ten, liftOpt_finish]
 
 end Script
 
