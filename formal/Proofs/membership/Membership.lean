@@ -16,13 +16,13 @@ public import Membership.Completeness.End
 /-!
 # Membership
 
-Membership v5d's proofs (WP-M1 to WP-M4 and WP-SE fill it). Port in progress.
+Membership v5d's proofs.
 
-* `Membership.F1`, `Membership.F0`, `Membership.Claims`, `Membership.Soundness`: knowledge soundness
-  (`Membership.Soundness.knowledgeSoundness`, given the PCS layer's bounds `Membership.Soundness.Needs`).
+* `Membership.F1`, `Membership.F0`, `Membership.Claims`, `Membership.Soundness`: knowledge soundness, with no
+  hypothesis (`Membership.Soundness.knowledgeSoundness_holds`).
 * `Membership.Contract`: the deployed contract is its verifier on every input
   (`Membership.Contract.contractIsVerifier`, `Security.Contracts.MembershipContractIsVerifier`).
-* `Membership.Completeness`: completeness (`Membership.Completeness.completeness_of_needs`, given the evaluated
-  `wiringCheck`, the honest second message's consistency `ConsistentHonest` and the PCS layer's bounds
-  `Membership.Completeness.Needs`; the honest cells satisfy the instance, `sat_honest`).
+* `Membership.Completeness`: completeness, given the evaluated `wiringCheck`
+  (`Membership.Completeness.completeness_holds`).
+* `Membership.Zk`: zero knowledge (in progress).
 -/
