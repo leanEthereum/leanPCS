@@ -11,8 +11,10 @@ public import Pi2.Piop
 An instance's polynomials (`wPolyOf`, `sigmaPolyOf`, `hPolyOf`, `aPolyOf`, `gPolyOf`: `W`'s and the setup's tables read
 at `t`'s digits, `Q`'s slots), the tags `σ` sends the positions to as the setup's polynomial gives them on `V_m`
 (`sigmaOf`), and what the bad sets take of an instance (`Facts`). **The bad sets** (`badSets`), each empty off `Facts`:
-`α` and `γ` (`Pi2.Sound.Rel`), `t` a root of a nonzero identity polynomial (`iPolyOf`), `ρ` folding wrong fold values
-to the true ones' fold; their sizes (`card_*`).
+`α` and `γ` (`Pi2.Sound.Rel`), `t` a root of a nonzero identity polynomial (`iPolyOf`), D8t's `ρ` folding wrong fold
+values to the true ones' fold; the block fold's `x` a point where a wrong cubic `P` agrees with the true one
+(`Pi2.Piop.blockPoly`, at the true fold values and `σ(t)`), its `ρ` folding a wrong half row to the fold of the true
+one (the line `bLine` through the true fold values at `w_(r−1) + x`); their sizes (`card_*`).
 
 **D8t's chain** (`values_satAll`): at challenges outside the bad sets, where the reduction accepted and π2's claims
 hold, π2's relation with every public term holds (`SatAll`): `ρ` makes the fold values the true ones, so the cells are
@@ -72,47 +74,24 @@ noncomputable def iPolyOf (scalars : List E) (W : WWords inst) (α γ : E) (Q : 
     (cOf omega (VerifierSpec.of inst.circuit).portTerms.length (tauOf (VerifierSpec.of inst.circuit))
       (pubOf (VerifierSpec.of inst.circuit) scalars.toArray (gammasOf (VerifierSpec.of inst.circuit) γ)) α)
 
-/-! ## The sumcheck's rounds -/
+/-! ## The block fold's true values -/
 
-/-- A head of the four values the sumcheck's tail reads: the public scalars, `α`, `γ`, `t`. -/
+/-- A head of the four values the block fold's tail reads: the public scalars, `α`, `γ`, `t`. -/
 def tailHeadOf (scalars : List E) (α γ t : E) : Head := ⟨scalars, [], [], [], [], 0, 0, α, γ, t⟩
 
 /-- The cells' points `y_l(c) = w_l + ω_(c >> l)`. -/
 def ySum (m : ℕ) (t : E) : ℕ → ℕ → E := fun c l ↦ at! (digits t m) l + omega (c >>> l)
 
-/-- A point of the sumcheck's `2r` variables, all zero. -/
-def pointZero (r : ℕ) : Array E := Array.replicate (2 * r) 0
+/-- **The true half row at `x`**: the line through `W`'s fold values at `t` (`bLine`), at `w_(r−1) + x`. -/
+noncomputable def lineOf (W : WWords inst) (t x : E) : ℕ → E :=
+  bLine (foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) t) (2 ^ (inst.circuit.logRow - 1))
+    (at! (digits t inst.circuit.logN) (inst.circuit.logRow - 1) + x)
 
-/-- **The last round's biaffine form** (`Pi2.Piop.tail_form`), chosen at the zero point. -/
-noncomputable def formOf (spec : VerifierSpec) (head : Head) (sigma : E) : Biaffine E :=
-  Classical.choose (tail_form spec head (pointZero spec.logRow) 0 0 sigma)
-
-/-- The pushes' denominator in the last round (`Pi2.Piop.tail_form`'s `D`). -/
-noncomputable def denOf (spec : VerifierSpec) (head : Head) (sigma : E) : E :=
-  Classical.choose (Classical.choose_spec (tail_form spec head (pointZero spec.logRow) 0 0 sigma))
-
-theorem formOf_spec (spec : VerifierSpec) (head : Head) (sigma : E) :
-    (∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
-      (Tail.of spec head (pointZero spec.logRow) 0 0).xCoefficient head.t sigma * at! p 0 +
-        (Tail.of spec head (pointZero spec.logRow) 0 0).yCoefficient *
-          (pushesBilinear spec (Tail.of spec head (pointZero spec.logRow) 0 0).at_ p q).1 =
-        (formOf spec head sigma).eval (2 ^ spec.logRow) (at! p) (at! q)) ∧
-      ∀ p q : Array E, p.size = 2 ^ spec.logRow → q.size = 2 ^ spec.logRow →
-        (pushesBilinear spec (Tail.of spec head (pointZero spec.logRow) 0 0).at_ p q).2 = denOf spec head sigma :=
-  Classical.choose_spec (Classical.choose_spec (tail_form spec head (pointZero spec.logRow) 0 0 sigma))
-
-/-- **The sumcheck's polynomial** `F̂`, at the true fold values of `W` at `t` and `σ(t) = sigma`. -/
-noncomputable def fOf (W : WWords inst) (scalars : List E) (α γ t sigma : E) : (ℕ → E) → E :=
-  thetaZ (formOf (VerifierSpec.of inst.circuit) (tailHeadOf scalars α γ t) sigma) inst.circuit.logRow
-    (ySum inst.circuit.logN t) (foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) t)
-
-/-- Round `round`'s message: `msgs[round − 1]`, none for round `0`. -/
-def msgOf (msgs : List (E × E)) (round : ℕ) : E × E := if round > 0 then msgs.getD (round - 1) (0, 0) else (0, 0)
-
-/-- **The state before round `i`**. -/
-def partialState (vars : ℕ) (first : List E) (msgs : List (E × E)) (xs : List E) (i : ℕ) : RoundState :=
-  (List.range i).foldl (fun st round ↦ roundStep vars round st (msgOf msgs round) (xs.getD round 0))
-    (initState vars first)
+/-- **The true cubic** of the block fold (`Pi2.Piop.blockPoly`), at `W`'s fold values at `t` and the setup's
+`σ(t)`. -/
+noncomputable def cubicTrue (W : WWords inst) (scalars : List E) (α γ t : E) : E[X] :=
+  blockPoly (VerifierSpec.of inst.circuit) (tailHeadOf scalars α γ t)
+    (foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) t) ((sigmaPolyOf inst).eval t)
 
 /-- **What the bad sets take of an instance**: the circuit's shape, `σ` into the tags on `V_m` (read from the setup's
 polynomial), the tags below `2^36`, the sizes, the stacks' variables. -/
@@ -143,12 +122,11 @@ noncomputable def badSets : BadSets where
       at! a k ≠ foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) t k) ∧
     foldAt inst.circuit.logRow (at! a) ρ =
       foldAt inst.circuit.logRow (foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) t) ρ
-  x inst scalars W α γ _ t i first msgs xs x := Facts inst ∧ i < 2 * inst.circuit.logRow ∧
-    ¬ Good (fOf inst W scalars α γ t ((sigmaPolyOf inst).eval t)) (2 * inst.circuit.logRow) i
-      (partialState (2 * inst.circuit.logRow) first msgs xs i) ∧
-    Good (fOf inst W scalars α γ t ((sigmaPolyOf inst).eval t)) (2 * inst.circuit.logRow) (i + 1)
-      (roundStep (2 * inst.circuit.logRow) i (partialState (2 * inst.circuit.logRow) first msgs xs i) (msgOf msgs i)
-        x)
+  x inst scalars W α γ _ t c x := Facts inst ∧ cubicOf c ≠ cubicTrue inst W scalars α γ t ∧
+    (cubicOf c).eval x = (cubicTrue inst W scalars α γ t).eval x
+  rhoBlock inst _ W _ _ _ t _ x b ρ := Facts inst ∧
+    (∃ j < 2 ^ (inst.circuit.logRow - 1), at! b j ≠ lineOf inst W t x j) ∧
+    foldAt (inst.circuit.logRow - 1) (at! b) ρ = foldAt (inst.circuit.logRow - 1) (lineOf inst W t x) ρ
 
 open Classical in
 theorem card_alpha (scalars : List E) (W : WWords inst) :
@@ -216,27 +194,26 @@ theorem card_rho (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords in
     · rw [filter_false_of_mem fun ρ _ h ↦ hne h.2.1]; exact Nat.zero_le _
   · rw [filter_false_of_mem fun ρ _ h ↦ hf h.1]; exact Nat.zero_le _
 
-theorem partialState_size (vars : ℕ) (first : List E) (msgs : List (E × E)) (xs : List E) :
-    ∀ i, (partialState vars first msgs xs i).2.2.size = vars
-  | 0 => by simp [partialState, initState]
-  | i + 1 => by
-    unfold partialState
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, roundStep_size]
-    exact partialState_size vars first msgs xs i
+open Classical in
+theorem card_x (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) (t : E) (c : List E) :
+    (univ.filter (badSets.x inst scalars W α γ Q t c)).card ≤ 2 ^ 10 := by
+  by_cases hne : cubicOf c ≠ cubicTrue inst W scalars α γ t
+  · refine (card_le_card fun x hx ↦ ?_).trans ((card_eval_eq_le (cubicOf_natDegree c) blockPoly_natDegree hne).trans
+      (by norm_num))
+    exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hx).2.2.2⟩
+  · rw [filter_false_of_mem fun x _ h ↦ hne h.2.1]; exact Nat.zero_le _
 
 open Classical in
-theorem card_x (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) (t : E) (i : ℕ) (first : List E)
-    (msgs : List (E × E)) (xs : List E) :
-    (univ.filter (badSets.x inst scalars W α γ Q t i first msgs xs)).card ≤ 2 ^ 10 := by
-  by_cases h : Facts inst ∧ i < 2 * inst.circuit.logRow ∧
-      ¬ Good (fOf inst W scalars α γ t ((sigmaPolyOf inst).eval t)) (2 * inst.circuit.logRow) i
-        (partialState (2 * inst.circuit.logRow) first msgs xs i)
-  · obtain ⟨-, hi, hbad⟩ := h
-    refine (card_le_card fun x hx ↦ ?_).trans ((card_sumcheckRound_le (thetaZ_deg2 _ _ _ _) hi _
-      (partialState_size _ _ _ _ i) (fun h0 ↦ by subst h0; exact initState_coeffs _ _) (msgOf msgs i) hbad).trans
-      (by norm_num))
-    exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hx).2.2.2.2⟩
-  · rw [filter_false_of_mem fun x _ hx ↦ h ⟨hx.1, hx.2.1, hx.2.2.1⟩]; exact Nat.zero_le _
+theorem card_rhoBlock (scalars : List E) (W : WWords inst) (α γ : E) (Q : QWords inst) (t : E) (c : List E) (x : E)
+    (b : Array E) : (univ.filter (badSets.rhoBlock inst scalars W α γ Q t c x b)).card ≤ 2 ^ 10 := by
+  by_cases hf : Facts inst
+  · by_cases hne : ∃ j < 2 ^ (inst.circuit.logRow - 1), at! b j ≠ lineOf inst W t x j
+    · refine (card_le_card fun ρ hρ ↦ ?_).trans ((card_foldAt_eq_le _ hne).trans ?_)
+      · exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hρ).2.2.2⟩
+      · have : 2 ^ (inst.circuit.logRow - 1) ≤ 2 ^ 5 := Nat.pow_le_pow_right (by norm_num) (by have := hf.logRow; omega)
+        omega
+    · rw [filter_false_of_mem fun ρ _ h ↦ hne h.2.1]; exact Nat.zero_le _
+  · rw [filter_false_of_mem fun ρ _ h ↦ hf h.1]; exact Nat.zero_le _
 
 /-! ## The claims on words of `n` variables -/
 

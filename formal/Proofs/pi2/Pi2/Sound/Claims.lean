@@ -8,7 +8,7 @@ public import Base.Evm.Words
 
 π2's contract encodes its claims (`Spec.Pi2.claimBytesOf`) as leanPCS's claim bytes (`LeanPcs.claimBytes`) on the
 commitment of the root's `40` bytes (`claimBytesOf_eq`); the claims π2's verifier returns have the points of their
-stacks' variables (`ValuesFacts`, `SumcheckFacts`), so a declared claim extracted by leanPCS's extractor holds of
+stacks' variables (`valuesReduced_lengths`, `blockTail_lengths`), so a declared claim extracted by leanPCS's extractor holds of
 words of its stack (`extracted_of`).
 -/
 
@@ -84,41 +84,32 @@ theorem valuesReduced_lengths (spec : VerifierSpec) (head : Head) (a : Array E) 
     omega
 
 /-- **S32's claims have their stacks' variables.** -/
-theorem sumcheckTail_lengths {spec : VerifierSpec} {head : Head} {theta : E} {pointX : Array E} {last g1 g2 : E}
-    {red : Reduced} (h : sumcheckTail spec head theta pointX last g1 g2 = some red)
-    (hr : 2 * spec.logRow ≤ spec.logN) (h16 : 16 ≤ spec.logN) (hp : pointX.size ≤ 2 * spec.logRow) :
-    red.witness.1.length = spec.logN ∧ (∀ c, red.witness2 = some c → c.1.length = spec.logN) ∧
-      red.setup.1.length = spec.logN ∧ red.quotient.1.length = spec.logN + 4 := by
-  unfold sumcheckTail sumcheckFinish at h
-  by_cases hz : (Tail.of spec head pointX g1 g2).solve head.t = 0
-  · simp only [hz, ↓reduceIte, reduceCtorEq] at h
-  · simp only [hz, ↓reduceIte] at h
-    obtain ⟨q, hq, hred⟩ := Option.map_eq_some_iff.mp h
-    subst hred
-    have hw : (Tail.of spec head pointX g1 g2).at_.w = digits head.t spec.logN := rfl
-    have hq' : q = quotientPure (Tail.of spec head pointX g1 g2).at_.w head.alpha head.t
-        ((Tail.of spec head pointX g1 g2).solved head.t last) (Tail.of spec head pointX g1 g2).den
-        (Tail.of spec head pointX g1 g2).at_.cDen
-        (fun z _ _ cH ↦ z * cH * (Tail.of spec head pointX g1 g2).at_.cNum * (Tail.of spec head pointX g1 g2).den +
-          theta) := by
-      unfold quotientOpt at hq
-      split at hq
-      · cases hq
-      · exact (Option.some.inj hq).symm
-    simp only [stackVars, minLogStack]
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · simp only [length_padded', List.length_append, Tail.of, List.length_take, Array.length_toList,
-        List.length_drop]
-      omega
-    · rintro c hc
-      cases hc
-      simp only [length_padded', List.length_append, Tail.of, List.length_take, Array.length_toList,
-        List.length_drop]
-      omega
-    · simp only [length_padded', List.length_take, Array.length_toList, hw, digits_size]
-      omega
-    · rw [hq', quotientPure_length, hw, digits_size]
-      omega
+theorem blockTail_lengths {spec : VerifierSpec} {head : Head} {c : List E} {x : E} {b : Array E} {rho : E}
+    {red : Reduced} (h : blockTail spec head c x b rho = some red) (hr : spec.logRow ≤ spec.logN)
+    (h16 : 16 ≤ spec.logN) :
+    red.witness.1.length = spec.logN ∧ red.setup.1.length = spec.logN ∧ red.quotient.1.length = spec.logN + 4 := by
+  unfold blockTail at h
+  split at h
+  · cases h
+  unfold blockFinish at h
+  obtain ⟨q, hq, hred⟩ := Option.map_eq_some_iff.mp h
+  subst hred
+  have hw : (BlockTail.of spec head x b).at_.w = digits head.t spec.logN := rfl
+  have hq' : q = quotientPure (BlockTail.of spec head x b).at_.w head.alpha head.t
+      ((BlockTail.of spec head x b).solved head.t (lastOf c x)) (BlockTail.of spec head x b).den
+      (BlockTail.of spec head x b).at_.cDen
+      (fun z _ _ cH ↦ z * cH * (BlockTail.of spec head x b).at_.cNum * (BlockTail.of spec head x b).den +
+        thetaOf c) := by
+    unfold quotientOpt at hq
+    split at hq
+    · cases hq
+    · exact (Option.some.inj hq).symm
+  refine ⟨?_, ?_, ?_⟩
+  · exact witnessByValues_length _ _ _ _ _ (by omega) (by rw [Array.size_set!, hw, digits_size]; omega) h16
+  · simp only [stackVars, minLogStack, length_padded', List.length_take, Array.length_toList, hw, digits_size]
+    omega
+  · rw [hq', quotientPure_length, hw, digits_size]
+    omega
 
 end Pi2.Sound
 

@@ -3,15 +3,15 @@ module
 public import Pi2.Sound.Good
 
 /-!
-# S32's chain: the sumcheck, then the identity
+# S32's chain: the block fold, then the identity
 
-**`sumcheck_satAll`**: at challenges outside the bad sets, where the sumcheck's reduction accepted (`sumcheckTail`)
-and π2's claims hold (`W`'s two, the setup's, `Q`'s), π2's relation with every public term holds. The setup's claim
-is `σ(t)`, and the deployed tail solves exactly it (`sumcheckTail_eq_some_iff`), so the last round checks at the true
-`σ(t)`; `W`'s two claims are `ĝ(r_1) = g_1 e(r_1)`, `ĝ(r_2) = g_2 e(r_2)` of the true fold values, so the last round's
-running sum is `F̂` at the point (`last_good`); no round's challenge being bad, round `0`'s `Θ` is `F̂`'s sum over the
-cube (`init_good`), which is `X v_0 + Y A(v)` at the true cells (`Pi2.Piop.s32_theta`); so `I(t) = 0`
-(`Pi2.Piop.s32_identity`), and as for D8t the relation.
+**`block_satAll`**: at challenges outside the bad sets, where the block fold's reduction accepted (`blockTail`) and
+π2's claims hold (`W`'s, the setup's, `Q`'s), π2's relation with every public term holds. The setup's claim is
+`σ(t)`, and the deployed tail solves exactly it (`blockTail_eq_some_iff`), so `P(x)` is checked at the true `σ(t)`.
+`W`'s claim is the fold at `ρ` of the line through the true fold values at `w_(r−1) + x` (`block_witness_claim`), so,
+`ρ` not bad, the half row `b` is that line; then the check is `P(x) = P*(x)` for the true cubic
+(`Pi2.Piop.blockTail_check`), so, `x` not bad, `P = P*`, which gives `Θ = X v_0 + Y A(v)` at the true cells
+(`Pi2.Piop.block_theta`); so `I(t) = 0` (`Pi2.Piop.block_identity`), and as for D8t the relation.
 -/
 
 @[expose] public section
@@ -24,46 +24,31 @@ variable (inst : Instance)
 
 local notation "sq" => QuotientSecurity.sq
 
-/-! ## The rounds -/
+/-! ## The groups of rows of 32 -/
 
-theorem partialState_succ (vars : ℕ) (first : List E) (msgs : List (E × E)) (xs : List E) (i : ℕ) :
-    partialState vars first msgs xs (i + 1) =
-      roundStep vars i (partialState vars first msgs xs i) (msgOf msgs i) (xs.getD i 0) := by
-  unfold partialState
-  rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-
-theorem partialState_take (vars : ℕ) (first : List E) (msgs : List (E × E)) (xs : List E) :
-    ∀ i j, i ≤ j → partialState vars first (msgs.take j) (xs.take j) i = partialState vars first msgs xs i
-  | 0, _, _ => rfl
-  | i + 1, j, h => by
-    rw [partialState_succ, partialState_succ, partialState_take vars first msgs xs i j (by omega)]
-    have hm : msgOf (msgs.take j) i = msgOf msgs i := by
-      unfold msgOf
-      split
-      · rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt (by omega)]
+/-- **In rows of 32 or more every group has role `0`** (`groupsOf`). -/
+theorem groupsOf_role (c : Circuit) (h : 5 ≤ c.logRow) : ∀ g ∈ groupsOf c, g.role = 0 := by
+  rw [groupsOf_eq]
+  suffices H : ∀ (xs : List (Pair × Nat)) (gs : Array Group), (∀ g ∈ gs.toList, g.role = 0) →
+      ∀ g ∈ (xs.foldl (groupStep c) gs).toList, g.role = 0 from H _ _ (by simp)
+  intro xs
+  induction xs with
+  | nil => exact fun _ h ↦ h
+  | cons x xs ih =>
+    intro gs hgs
+    refine ih _ fun g hg ↦ ?_
+    obtain ⟨p, index⟩ := x
+    unfold groupStep at hg
+    simp only [ge_iff_le, h, ↓reduceIte] at hg
+    split at hg
+    · rw [Array.toList_modify] at hg
+      rcases mem_modify_of hg with hg' | ⟨hi, rfl⟩
+      · exact hgs g hg'
+      · exact hgs _ (List.getElem_mem hi)
+    · rw [Array.toList_push, List.mem_append, List.mem_singleton] at hg
+      rcases hg with hg' | rfl
+      · exact hgs g hg'
       · rfl
-    have hx : (xs.take j).getD i 0 = xs.getD i 0 := by
-      rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt (by omega)]
-    rw [hm, hx]
-
-/-- **No bad challenge, a good end**: the start is good. -/
-theorem init_good (f : (ℕ → E) → E) (vars : ℕ) (first : List E) (msgs : List (E × E)) (xs : List E)
-    (hx : ∀ i < vars, ¬ (¬ Good f vars i (partialState vars first msgs xs i) ∧
-      Good f vars (i + 1) (roundStep vars i (partialState vars first msgs xs i) (msgOf msgs i) (xs.getD i 0))))
-    (hend : Good f vars vars (partialState vars first msgs xs vars)) :
-    Good f vars 0 (partialState vars first msgs xs 0) := by
-  have : ∀ k ≤ vars, Good f vars (vars - k) (partialState vars first msgs xs (vars - k)) := by
-    intro k hk
-    induction k with
-    | zero => simpa using hend
-    | succ k ih =>
-      have hk' := ih (by omega)
-      by_contra hbad
-      have i_eq : vars - (k + 1) + 1 = vars - k := by omega
-      refine hx (vars - (k + 1)) (by omega) ⟨hbad, ?_⟩
-      rw [← partialState_succ, i_eq]
-      exact hk'
-  simpa using this vars le_rfl
 
 /-! ## The claims at a point of `r` coordinates, then `t`'s digits -/
 
@@ -103,18 +88,6 @@ theorem witness_claim_mle {n m r : ℕ} (hn : n = m) (hr : r ≤ m) (hm : minLog
     simp [List.getD_eq_getElem?_getD, show r + l < n by omega]
   · simp [List.getD_eq_getElem?_getD, show l < n by omega, hl]
 
-theorem foldl_one_add (l : List E) :
-    l.foldl (fun acc x ↦ acc * (1 + x)) 1 = ∏ i ∈ range l.length, (1 + l.getD i 0) := by
-  have h : ∀ (a : E), l.foldl (fun acc x ↦ acc * (1 + x)) a = a * ∏ i ∈ range l.length, (1 + l.getD i 0) := by
-    induction l with
-    | nil => simp
-    | cons x l ih =>
-      intro a
-      rw [List.foldl_cons, ih, List.length_cons, prod_range_succ']
-      simp only [List.getD_cons_succ, List.getD_cons_zero]
-      ring
-  rw [h, one_mul]
-
 /-- **A true cell**: the fold values' extension at `y(x)` is `w(t + ω_x)`. -/
 theorem cell_eq {m r : ℕ} (hrow : r ≤ m) (hext : m ≤ extBasis) (A : ℕ → E) (t : E) {x : ℕ} (hx : x < 2 ^ r) :
     mleAt r (foldValues m r A t) (fun l ↦ at! (digits t m) l + omega (x >>> l)) = (mlePoly m A).eval (t + omega x) := by
@@ -135,21 +108,67 @@ theorem cell_eq {m r : ℕ} (hrow : r ≤ m) (hext : m ≤ extBasis) (A : ℕ �
       exact Nat.div_eq_of_lt (lt_of_lt_of_le hx (Nat.pow_le_pow_right (by norm_num) (by omega)))
     rw [hsq, h0, omega_zero, add_zero]
 
+/-- `W`'s claim's point, the rows' coordinates `ρ, …, ρ^(2^(r−1))` then the digits from `r`. -/
+theorem witnessByValues_fst (a : Array E) (rho : E) (w : Array E) (r mm : ℕ) :
+    (witnessByValues a rho w r mm).1 =
+      padded (((List.range r).map fun l ↦ rho ^ (2 ^ l)) ++ (w.toList.drop r).take (mm - r)) (stackVars mm).1 := by
+  unfold witnessByValues
+  simp only [rhoSquares_eq]
+  rw [rhos_toList]
+
+theorem set_drop_take (L : List E) (v : E) : ∀ (i n : ℕ), i < L.length →
+    ((L.set i v).drop i).take (n + 1) = v :: (L.drop (i + 1)).take n := by
+  induction L with
+  | nil => intro i n h; simp at h
+  | cons a L ih =>
+    intro i n h
+    cases i with
+    | zero => simp
+    | succ i =>
+      simp only [List.set_cons_succ, List.drop_succ_cons]
+      exact ih i n (by simpa using h)
+
+/-- **The block fold's claim on `W`** at `(ρ, …, ρ^(2^(r−2)), w_(r−1) + x, w_r, …)` is the fold at `ρ` of the line
+through the true fold values at `w_(r−1) + x`. -/
+theorem block_witness_claim {n m r : ℕ} (hn : n = m) (hr1 : 1 ≤ r) (hr : r ≤ m) (hm : minLogStack ≤ m)
+    (W : Vector K (2 ^ n)) (b : Array E) (rho x t : E) :
+    multilinearEval (W.toList.map ofK)
+        (witnessByValues b rho ((digits t m).set! (r - 1) (at! (digits t m) (r - 1) + x)) (r - 1) m).1 =
+      foldAt (r - 1) (bLine (foldValues m r (tableOf W.toList) t) (2 ^ (r - 1)) (at! (digits t m) (r - 1) + x))
+        rho := by
+  obtain ⟨s, rfl⟩ : ∃ s, r = s + 1 := ⟨r - 1, by omega⟩
+  simp only [Nat.add_sub_cancel]
+  set v := at! (digits t m) s + x with hv
+  have hset : (((digits t m).set! s v).toList.drop s).take (m - s) =
+      v :: ((digits t m).toList.drop (s + 1)).take (m - (s + 1)) := by
+    rw [show m - s = (m - (s + 1)) + 1 by omega, Array.toList_set!,
+      set_drop_take _ _ _ _ (by rw [Array.length_toList, digits_size]; omega)]
+  rw [witnessByValues_fst, hset, ← List.singleton_append, ← List.append_assoc,
+    witness_claim_mle hn hr hm W _ (by simp) t, mleAt_succ, foldAt_eq_mleAt]
+  have hz : ∀ l < s, (((List.range s).map fun l ↦ rho ^ (2 ^ l)) ++ [v]).getD l 0 = rho ^ (2 ^ l) :=
+    fun l hl ↦ by simp [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hl : l < _), hl]
+  have hzs : (((List.range s).map fun l ↦ rho ^ (2 ^ l)) ++ [v]).getD s 0 = v := by
+    simp [List.getD_eq_getElem?_getD, List.getElem?_append_right]
+  simp only [hzs]
+  rw [mleAt_congr_x s _ hz]
+  refine mleAt_congr s (fun j _ ↦ ?_) _
+  unfold bLine
+  rw [Nat.add_comm j]
+  ring
+
 /-! ## The tail -/
 
-/-- **What the tail returns**: `Q`'s claim behind its check, `W`'s two claims, the setup's. -/
-theorem finish_fields {spec : VerifierSpec} {head : Head} {theta : E} {tl : Tail} {g1 g2 sigma : E} {red : Reduced}
-    (h : sumcheckFinish spec head theta tl g1 g2 sigma = some red) :
+/-- **What the tail returns**: `Q`'s claim behind its check, `W`'s claim, the setup's. -/
+theorem blockFinish_fields {spec : VerifierSpec} {head : Head} {theta : E} {tl : BlockTail} {x : E} {b : Array E}
+    {rho sigma : E} {red : Reduced} (h : blockFinish spec head theta tl x b rho sigma = some red) :
     quotientOpt tl.at_.w head.alpha head.t sigma tl.den tl.at_.cDen
         (fun z _ _ cH ↦ z * cH * tl.at_.cNum * tl.den + theta) = some red.quotient ∧
-      red.witness = (padded (tl.r1 ++ (tl.at_.w.toList.drop spec.logRow).take (spec.logN - spec.logRow))
-        (stackVars spec.logN).1, g1 * tl.e1) ∧
-      red.witness2 = some (padded (tl.r2 ++ (tl.at_.w.toList.drop spec.logRow).take (spec.logN - spec.logRow))
-        (stackVars spec.logN).1, g2 * tl.e2) ∧
+      red.witness = witnessByValues b rho (tl.at_.w.set! (spec.logRow - 1) (at! tl.at_.w (spec.logRow - 1) + x))
+        (spec.logRow - 1) spec.logN ∧
       red.setup = (padded (tl.at_.w.toList.take spec.logN) (stackVars spec.logN).2.2, sigma) := by
-  unfold sumcheckFinish at h
+  unfold blockFinish at h
   obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
-  exact ⟨hq, rfl, rfl, rfl⟩
+  exact ⟨hq, rfl, rfl⟩
 
 theorem quotientOpt_some {w : Array E} {alpha t sigmaT den cDen : E} {num1 : E → E → E → E → E} {q : Spec.Pi2.Claim}
     (h : quotientOpt w alpha t sigmaT den cDen num1 = some q) :
@@ -160,53 +179,39 @@ theorem quotientOpt_some {w : Array E} {alpha t sigmaT den cDen : E} {num1 : E �
   · rename_i hall
     exact ⟨hall, (Option.some.inj h).symm⟩
 
-theorem getD_take (l : List E) {r i : ℕ} (hi : i < r) : (l.take r).getD i 0 = l.getD i 0 := by
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hi]
-
-theorem getD_drop (l : List E) (r i : ℕ) : (l.drop r).getD i 0 = l.getD (r + i) 0 := by
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop]
-
-theorem getD_toList (a : Array E) (i : ℕ) : a.toList.getD i 0 = a.getD i 0 := by
-  rw [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, Array.getElem?_toList]
-
-/-- **S32's chain**: off the bad sets, the sumcheck's reduction accepted and π2's claims holding, π2's relation
+/-- **S32's chain**: off the bad sets, the block fold's reduction accepted and π2's claims holding, π2's relation
 holds. -/
-theorem sumcheck_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow) (head : Head) (first : List E)
-    (msgs : List (E × E)) (xs : List E) (g1 g2 : E) (red : Reduced) (W : WWords inst) (Q : QWords inst)
-    (htail : sumcheckTail (VerifierSpec.of inst.circuit) head (first.getD 1 0 + first.getD 2 0)
-        (partialState (2 * inst.circuit.logRow) first msgs xs (2 * inst.circuit.logRow)).2.2
-        (partialState (2 * inst.circuit.logRow) first msgs xs (2 * inst.circuit.logRow)).2.1 g1 g2 = some red)
-    (hW1 : Holds W red.witness) (hW2 : ∀ c, red.witness2 = some c → Holds W c)
-    (hS : Holds (setupWords inst.circuit) red.setup) (hQ : Holds Q red.quotient)
+theorem block_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow)
+    (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) (head : Head) (c : List E) (x : E) (b : Array E)
+    (rho : E) (red : Reduced) (W : WWords inst) (Q : QWords inst)
+    (htail : blockTail (VerifierSpec.of inst.circuit) head c x b rho = some red)
+    (hW : Holds W red.witness) (hS : Holds (setupWords inst.circuit) red.setup) (hQ : Holds Q red.quotient)
     (h1 : ¬ badSets.alpha inst head.scalars W head.alpha)
     (h2 : ¬ badSets.gamma inst head.scalars W head.alpha head.gamma)
     (h3 : ¬ badSets.t inst head.scalars W head.alpha head.gamma Q head.t)
-    (hx : ∀ i < 2 * inst.circuit.logRow, ¬ badSets.x inst head.scalars W head.alpha head.gamma Q head.t i first
-      (msgs.take i) (xs.take i) (xs.getD i 0)) :
+    (h4 : ¬ badSets.x inst head.scalars W head.alpha head.gamma Q head.t c x)
+    (h5 : ¬ badSets.rhoBlock inst head.scalars W head.alpha head.gamma Q head.t c x b rho) :
     SatAll inst.circuit (sigmaOf inst) head.scalars (wPolyOf inst W) := by
   have hm16 : minLogStack ≤ inst.circuit.logN := hf.logN_ge
   have hr : inst.circuit.logRow ≤ inst.circuit.logN := by have := hf.logRow; have := hf.logN_ge; omega
   have hext : inst.circuit.logN ≤ extBasis := hf.shape.logN_le_ext
   set r := inst.circuit.logRow with hrdef
   set m := inst.circuit.logN with hmdef
-  set vars := 2 * r with hvars
   set spec := VerifierSpec.of inst.circuit with hspec
-  set pointX := (partialState vars first msgs xs vars).2.2 with hpX
-  set last := (partialState vars first msgs xs vars).2.1 with hlast
-  set theta := first.getD 1 0 + first.getD 2 0 with htheta
-  have hsize : pointX.size = vars := partialState_size _ _ _ _ _
   set sigma := red.setup.2 with hsig
+  have hr1 : 1 ≤ spec.logRow := by show 1 ≤ r; omega
+  have hrole : ∀ g ∈ spec.groups, g.role = 0 := groupsOf_role inst.circuit hrel
   -- the tail at the solved `σ(t)`
-  obtain ⟨hread, -, -⟩ := (sumcheckTail_eq_some_iff spec head theta pointX last g1 g2 sigma red).mp ⟨htail, rfl⟩
-  unfold sumcheckTailRead at hread
+  obtain ⟨hread, -⟩ := (blockTail_eq_some_iff spec head c x b rho sigma red).mp ⟨htail, rfl⟩
+  unfold blockTailRead at hread
   dsimp only at hread
   split at hread
   swap
   · cases hread
   rename_i hcheck
-  set tl := Tail.of spec head pointX g1 g2 with htl
-  obtain ⟨hq, hwit, hwit2, hset⟩ := finish_fields hread
-  simp only [show spec.logN = m from rfl, show spec.logRow = r from rfl] at hwit hwit2 hset
+  set tl := BlockTail.of spec head x b with htl
+  obtain ⟨hq, hwit, hset⟩ := blockFinish_fields hread
+  simp only [show spec.logN = m from rfl, show spec.logRow = r from rfl] at hwit hset
   have hw : tl.at_.w = digits head.t m := rfl
   -- the setup's claim: `σ(t)`
   have hσ : sigma = (sigmaPolyOf inst).eval head.t := by
@@ -215,119 +220,49 @@ theorem sumcheck_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow) (he
     unfold Holds at this
     rw [hset, hw] at this
     exact this.symm
-  -- `W`'s claims: `ĝ(x_i) = g_i e(x_i)`
+  -- `W`'s claim and `ρ`: the half row is the line through the true fold values
   set a := foldValues m r (tableOf W.toList) head.t with ha
-  have hr1 : tl.r1.length = r := by
-    show (pointX.toList.take r).length = r
-    rw [List.length_take, Array.length_toList, hsize, hvars, Nat.min_eq_left (by omega)]
-  have hr2 : tl.r2.length = r := by
-    show (pointX.toList.drop r).length = r
-    rw [List.length_drop, Array.length_toList, hsize, hvars]
-    omega
-  set x1 : ℕ → E := pointOf pointX with hx1
-  set x2 : ℕ → E := fun l ↦ pointOf pointX (r + l) with hx2
-  have hx1r : ∀ l < r, tl.r1.getD l 0 = x1 l := fun l hl ↦ by
-    show (pointX.toList.take r).getD l 0 = _
-    rw [getD_take _ hl, getD_toList]; rfl
-  have hx2r : ∀ l, tl.r2.getD l 0 = x2 l := fun l ↦ by
-    show (pointX.toList.drop r).getD l 0 = _
-    rw [getD_drop, getD_toList]; rfl
-  have he1 : tl.e1 = e0 r x1 := by
-    show tl.r1.foldl (fun acc x ↦ acc * (1 + x)) 1 = _
-    rw [foldl_one_add, hr1]
-    exact prod_congr rfl fun l hl ↦ by rw [hx1r l (mem_range.mp hl)]
-  have he2 : tl.e2 = e0 r x2 := by
-    show tl.r2.foldl (fun acc x ↦ acc * (1 + x)) 1 = _
-    rw [foldl_one_add, hr2]
-    exact prod_congr rfl fun l _ ↦ by rw [hx2r l]
-  have hg1 : mleAt r a x1 = g1 * e0 r x1 := by
-    have := hW1
+  have hWv : foldAt (r - 1) (at! b) rho = foldAt (r - 1) (lineOf inst W head.t x) rho := by
+    have := hW
     unfold Holds at this
-    rw [hwit, hw, witness_claim_mle (witnessVars inst hf) hr hm16 W tl.r1 hr1 head.t, he1] at this
-    exact (mleAt_congr_x _ _ fun l hl ↦ (hx1r l hl).symm).trans this
-  have hg2 : mleAt r a x2 = g2 * e0 r x2 := by
-    have := hW2 _ hwit2
-    unfold Holds at this
-    rw [hw, witness_claim_mle (witnessVars inst hf) hr hm16 W tl.r2 hr2 head.t, he2] at this
-    exact (mleAt_congr_x _ _ fun l _ ↦ (hx2r l).symm).trans this
-  -- the last round's form, the same at every point
+    rw [hwit, witnessByValues_value, hw, block_witness_claim (witnessVars inst hf) (by omega) hr hm16 W b rho x
+      head.t] at this
+    exact this.symm
+  have hb : ∀ j < 2 ^ (r - 1), at! b j = lineOf inst W head.t x j := by
+    by_contra hne
+    push Not at hne
+    exact h5 ⟨hf, hne, hWv⟩
+  -- `x`: `P` is the true cubic
   set head' := tailHeadOf head.scalars head.alpha head.gamma head.t with hhead'
-  obtain ⟨hB0, hD0⟩ := formOf_spec spec head' sigma
-  set B := formOf spec head' sigma
-  set D := denOf spec head' sigma
-  have hpq : tl.p.size = 2 ^ r ∧ tl.q.size = 2 ^ r := by
-    refine ⟨?_, ?_⟩
-    · show (eqCells _ tl.r1 g1).size = _; rw [eqCells_size cantorOK, hr1]
-    · show (eqCells _ tl.r2 g2).size = _; rw [eqCells_size cantorOK, hr2]
-  set tl0 := Tail.of spec head' (pointZero r) 0 0 with htl0
-  have hpq0 : tl0.p.size = 2 ^ r ∧ tl0.q.size = 2 ^ r := by
-    have h0 : (pointZero r).size = 2 * r := by simp [pointZero]
-    refine ⟨?_, ?_⟩
-    · show (eqCells _ ((pointZero r).toList.take r) 0).size = _
-      rw [eqCells_size cantorOK, List.length_take, Array.length_toList, h0, Nat.min_eq_left (by omega)]
-    · show (eqCells _ ((pointZero r).toList.drop r) 0).size = _
-      rw [eqCells_size cantorOK, List.length_drop, Array.length_toList, h0, show 2 * r - r = r by omega]
-  have hden : tl.den = D := hD0 _ _ hpq.1 hpq.2
-  have hden0 : tl0.den = D := hD0 _ _ hpq0.1 hpq0.2
-  have hX : tl.xCoefficient head.t sigma = tl0.xCoefficient head.t sigma := by
-    unfold Tail.xCoefficient
-    rw [hden, hden0]
-    rfl
-  have hBt : ∀ p q : Array E, p.size = 2 ^ r → q.size = 2 ^ r →
-      tl.xCoefficient head.t sigma * at! p 0 + tl.yCoefficient * (pushesBilinear spec tl.at_ p q).1 =
-        B.eval (2 ^ r) (at! p) (at! q) := fun p q hp hq ↦ by
-    rw [hX]
-    exact hB0 p q hp hq
-  have hDt : ∀ p q : Array E, p.size = 2 ^ r → q.size = 2 ^ r →
-      (pushesBilinear spec tl.at_ p q).2 = D := fun p q hp hq ↦ hD0 p q hp hq
-  -- the end is good
-  set f := fOf inst W head.scalars head.alpha head.gamma head.t ((sigmaPolyOf inst).eval head.t) with hfdef
-  have hfB : f = thetaZ B r (ySum m head.t) a := by rw [hfdef, fOf, ← hσ]
-  have hend : Good f vars vars (partialState vars first msgs xs vars) := by
-    rw [good_last_iff]
-    show last = f x1
-    rw [hfB]
-    unfold thetaZ
-    rw [thetaPoly_last B r _ a x1 x2 g1 g2 hg1 hg2]
-    unfold Tail.check at hcheck
-    rw [hcheck]
-    unfold Tail.e12 Tail.p0
-    rw [show tl.num = (pushesBilinear spec tl.at_ tl.p tl.q).1 from rfl, hBt _ _ hpq.1 hpq.2, he1, he2]
-    refine congrArg (e0 r x1 * e0 r x2 * ·) (Biaffine.eval_congr B _ (fun c hc ↦ ?_) (fun c hc ↦ ?_))
-    · show at! (eqCells _ tl.r1 g1) c = _
-      rw [eqCells_eq cantorOK _ _ _ (by rw [hr1]; exact hc), hr1]
-      unfold eqY ySum
-      congr 1
-      refine prod_congr rfl fun l hl ↦ ?_
-      rw [hx1r l (mem_range.mp hl),
-        show (atT spec head.scalars.toArray head.alpha head.gamma head.t).w = digits head.t m from rfl]
-    · show at! (eqCells _ tl.r2 g2) c = _
-      rw [eqCells_eq cantorOK _ _ _ (by rw [hr2]; exact hc), hr2]
-      unfold eqY ySum
-      congr 1
-      refine prod_congr rfl fun l _ ↦ ?_
-      rw [hx2r l, show (atT spec head.scalars.toArray head.alpha head.gamma head.t).w = digits head.t m from rfl]
-  -- no bad round: `Θ` is the sum over the cube
-  have hgood0 := init_good f vars first msgs xs (fun i hi hb ↦ hx i hi ⟨hf, hi, by
-      rw [partialState_take _ _ _ _ i i le_rfl]; exact hb.1, by
-      rw [partialState_take _ _ _ _ i i le_rfl]
-      have hm : msgOf (msgs.take i) i = msgOf msgs i := by
-        unfold msgOf
-        split
-        · rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt (by omega)]
-        · rfl
-      rw [hm]; exact hb.2⟩) hend
-  have hΘsum : theta = psum f vars (fun _ ↦ 0) := (good_init_iff f vars first).mp hgood0
-  -- the true cells
+  have hcheck' : (BlockTail.of spec head' x b).check head'.t (lastOf c x) sigma := hcheck
+  have hPx := blockTail_check hd hrole hr1 head' a sigma c x b hb hcheck'
+  have hP : cubicOf c = blockPoly spec head' a sigma := by
+    by_contra hne
+    refine h4 ⟨hf, ?_, ?_⟩
+    · rw [cubicTrue, ← hσ]; exact hne
+    · rw [cubicTrue, ← hσ]; exact hPx
+  -- the true cells, `Θ` and the pushes' denominator
   set v : Array E := ((List.range (2 ^ r)).map fun c ↦ mleAt r a (ySum m head.t c)).toArray with hv
-  have hvs : v.size = 2 ^ r := by simp [hv]
-  have hcv : ∀ c < 2 ^ r, at! v c = mleAt r a (fun l ↦ at! (digits head.t m) l + omega (c >>> l)) :=
-    fun c hc ↦ by rw [hv, at!_map_range _ _ hc]; rfl
-  have hplan : PlanDiag spec tl.at_.gammas := planDiag_of inst.circuit head.gamma hf.groupsInRow
-  obtain ⟨hΘ, hden'⟩ := s32_theta spec head pointX g1 g2 sigma theta hsize B D hBt hDt hplan a v hvs hcv
-    (by rw [hΘsum, hfB]; rfl)
-  have hcells : ∀ x < 2 ^ r, at! v x = (wPolyOf inst W).eval (head.t + omega x) :=
-    fun x hx ↦ by rw [hcv x hx]; exact cell_eq hr hext _ head.t hx
+  have hvs : v.size = 2 ^ spec.logRow := by simp [hv]; rfl
+  have hcv : ∀ y < 2 ^ spec.logRow,
+      at! v y = mleAt spec.logRow a (fun l ↦ at! (digits head.t spec.logN) l + omega (y >>> l)) :=
+    fun y hy ↦ by rw [hv, at!_map_range _ _ hy]; rfl
+  have hplan : PlanDiag spec (atT spec head'.scalars.toArray head'.alpha head'.gamma head'.t).gammas :=
+    planDiag_of inst.circuit head.gamma hf.groupsInRow
+  have hΘ' := block_theta hd hrole hr1 head' a sigma hplan v hvs hcv c hP x
+  have hden : tl.den = (pushesAtCells spec (atT spec head.scalars.toArray head.alpha head.gamma head.t) v).2 :=
+    (blockPoly_theta hd hrole hr1 head' a sigma hplan v hvs hcv x).2 b
+  have hdenv : (BlockTail.of spec head' x v).den =
+      (pushesAtCells spec (atT spec head.scalars.toArray head.alpha head.gamma head.t) v).2 :=
+    (blockPoly_theta hd hrole hr1 head' a sigma hplan v hvs hcv x).2 v
+  have hΘ : thetaOf c = tl.xCoefficient head.t sigma * at! v 0 +
+      tl.yCoefficient * (pushesAtCells spec (atT spec head.scalars.toArray head.alpha head.gamma head.t) v).1 := by
+    rw [hΘ']
+    unfold BlockTail.xCoefficient
+    rw [hden, hdenv]
+    rfl
+  have hcells : ∀ y < 2 ^ r, at! v y = (wPolyOf inst W).eval (head.t + omega y) :=
+    fun y hy ↦ by rw [hcv y hy]; exact cell_eq hr hext _ head.t hy
   -- `Q`'s claim
   obtain ⟨hall, hqe⟩ := quotientOpt_some hq
   have hQv : red.quotient.2 =
@@ -342,9 +277,9 @@ theorem sumcheck_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow) (he
     rw [← this, hqe]
     rw [hw] at hall ⊢
     exact quotient_claim_slots_of (quotientVars inst hf) (by have := hf.logN_ge; omega) hall Q
-  have hI := s32_identity hf.shape hrel head pointX g1 g2 theta sigma red (wPolyOf inst W) (sigmaPolyOf inst)
+  have hI := block_identity hf.shape hrel head x b rho (thetaOf c) sigma red (wPolyOf inst W) (sigmaPolyOf inst)
     (hPolyOf inst Q) (slotPoly m (tableOf Q.toList) 1) (slotPoly m (tableOf Q.toList) 2) (gPolyOf inst Q) v hread
-    hcells hden' hΘ hσ hQv
+    hcells hden hΘ hσ hQv
   have hI0 : iPolyOf inst head.scalars W head.alpha head.gamma Q = 0 := by
     by_contra hne
     exact h3 ⟨hf, hne, hI⟩
@@ -359,13 +294,17 @@ theorem sumcheck_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow) (he
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.sumcheck_satAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi2.Sound.block_satAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Pi2.Sound.sumcheck_satAll
+#print axioms Pi2.Sound.block_satAll
 
-/-- info: 'Pi2.Sound.init_good' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi2.Sound.block_witness_claim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Pi2.Sound.init_good
+#print axioms Pi2.Sound.block_witness_claim
+
+/-- info: 'Pi2.Sound.groupsOf_role' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Sound.groupsOf_role
 
 /-- info: 'Pi2.Sound.witness_claim_mle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -7,11 +7,12 @@ public import Pi2.Sound.ChainDefs
 
 * **`badHit_roundBad`**: a challenge of the verifier's chain in its bad set (`badHit`) is round `j`'s, for some
   `j < roundCount fold`, in `roundBad`'s terms: the fold's view of the stream and the states (`viewValues_eq`,
-  `viewSumcheck_eq`) is the public scalars, the challenges `chOf`, the fold values or the sumcheck's messages.
+  `viewBlock_eq`) is the public scalars, the challenges `chOf`, the fold values or `P`'s coefficients and the half
+  row.
 * **Locality** (`roundBad_take`): round `j`'s bad set reads the stream up to round `j`'s segment's end (`segEnd`) and
   the states of the rounds before it; the chain's messages' segments are the stream's (`streamOf_take`,
   `segs_length_eq`, `segs_getD_length`).
-* **`card_roundBad_le`**: round `j`'s bad challenges are at most `roundB j` (`card_alpha` … `card_x`).
+* **`card_roundBad_le`**: round `j`'s bad challenges are at most `roundB j` (`card_alpha` … `card_rhoBlock`).
 * **`badHit_instOf`**: the bad sets read the circuit only, not π2's setup commitment (`facts_iff_circuit`).
 * **The lists** (`listMax0_wShape0`, `listMax0_qShape0`, kernel-checked from the certificates), the chain's lists'
   bound (`listBound`), and **`chainSum_le`**: at most `2^43` bad challenges a call, counted over the lists.
@@ -53,23 +54,20 @@ theorem viewValues_eq (statement : List E) (s : Bytes) (sts : List Bytes) :
   simp only [chOf_iter]
 
 /-- **S32's view of the stream and the states.** -/
-theorem viewSumcheck_eq (statement : List E) (s : Bytes) (sts : List Bytes) :
-    viewSumcheck statement (results s 0 sumcheckBlocks sts) (chunks s ((sumcheckBlocks.map List.sum).sum) [24, 24]) =
+theorem viewBlock_eq (statement : List E) (s : Bytes) (sts : List Bytes) :
+    viewBlock statement (results s 0 blockBlocks sts) =
       some ⟨headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136) (slice s 136 160)
         (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) (chOf sts 0) (chOf sts 1)
-        (chOf sts 2), firstOf s, msgsOf s, xsOf sts, Pi1.scalarOfBytes (slice s 752 776),
-        Pi1.scalarOfBytes (slice s 776 800)⟩ := by
-  have e : viewSumcheck statement (results s 0 sumcheckBlocks sts)
-      (chunks s ((sumcheckBlocks.map List.sum).sum) [24, 24]) =
+        (chOf sts 2), coeffsOf s, chOf sts 3, halfRowOf s, chOf sts 4⟩ := by
+  have e : viewBlock statement (results s 0 blockBlocks sts) =
       some ⟨headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136) (slice s 136 160)
         (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248)
         (Pi1.challengeOf ((List.tail^[0] sts).headD [])) (Pi1.challengeOf ((List.tail^[1] sts).headD []))
-        (Pi1.challengeOf ((List.tail^[2] sts).headD [])), firstOf s, msgsOf s,
-        (List.range 10).map fun k ↦ Pi1.challengeOf ((List.tail^[3 + k] sts).headD []),
-        Pi1.scalarOfBytes (slice s 752 776), Pi1.scalarOfBytes (slice s 776 800)⟩ := rfl
+        (Pi1.challengeOf ((List.tail^[2] sts).headD [])), coeffsOf s,
+        Pi1.challengeOf ((List.tail^[3] sts).headD []), halfRowOf s,
+        Pi1.challengeOf ((List.tail^[4] sts).headD [])⟩ := rfl
   rw [e]
   simp only [chOf_iter]
-  rfl
 
 /-- **A challenge in its bad set is a round's.** -/
 theorem badHit_roundBad {fold : Fold} {inst : Instance} {statement : List E} {s : Bytes} {sts : List Bytes}
@@ -83,18 +81,14 @@ theorem badHit_roundBad {fold : Fold} {inst : Instance} {statement : List E} {s 
     · exact ⟨1, by decide, by unfold roundBad; exact ⟨W, rfl, h⟩⟩
     · exact ⟨2, by decide, by unfold roundBad; exact ⟨W, rfl, Q, rfl, h⟩⟩
     · exact ⟨3, by decide, by unfold roundBad; exact ⟨W, rfl, Q, rfl, rfl, h⟩⟩
-  | sumcheck =>
-    simp only [badHit, viewSumcheck_eq] at h
-    rcases h with h | h | h | ⟨i, hi, h⟩
+  | block =>
+    simp only [badHit, viewBlock_eq] at h
+    rcases h with h | h | h | h | h
     · exact ⟨0, by decide, by unfold roundBad; exact ⟨W, rfl, h⟩⟩
     · exact ⟨1, by decide, by unfold roundBad; exact ⟨W, rfl, h⟩⟩
     · exact ⟨2, by decide, by unfold roundBad; exact ⟨W, rfl, Q, rfl, h⟩⟩
-    · refine ⟨i + 3, by show i + 3 < 13; omega, ?_⟩
-      unfold roundBad
-      have hx : (xsOf sts).getD i 0 = chOf sts (i + 3) := by
-        simp [xsOf, List.getD_eq_getElem?_getD, List.getElem?_range hi, Nat.add_comm]
-      rw [← hx]
-      exact ⟨W, rfl, Q, rfl, hi, h⟩
+    · exact ⟨3, by decide, by unfold roundBad; exact ⟨W, rfl, Q, rfl, Or.inl ⟨rfl, h⟩⟩⟩
+    · exact ⟨4, by decide, by unfold roundBad; exact ⟨W, rfl, Q, rfl, Or.inr ⟨rfl, h⟩⟩⟩
 
 /-! ## Slices of a prefix -/
 
@@ -131,31 +125,22 @@ theorem sigmaTOf_take {s : Bytes} {e : ℕ} (h : 464 ≤ e) : sigmaTOf (s.take e
   unfold sigmaTOf
   rw [slice_take h]
 
-theorem firstOf_take {s : Bytes} {e : ℕ} (h : 320 ≤ e) : firstOf (s.take e) = firstOf s := by
-  unfold firstOf
+theorem coeffsOf_take {s : Bytes} {e : ℕ} (h : 344 ≤ e) : coeffsOf (s.take e) = coeffsOf s := by
+  unfold coeffsOf
   refine List.map_congr_left fun k hk ↦ ?_
   have := List.mem_range.mp hk
   rw [slice_take (by omega)]
 
-theorem msgsOf_take {s : Bytes} {e i : ℕ} (h : 320 + 48 * i ≤ e) :
-    (msgsOf (s.take e)).take i = (msgsOf s).take i := by
-  unfold msgsOf
-  rw [← List.map_take, ← List.map_take, List.take_range]
+theorem halfRowOf_take {s : Bytes} {e : ℕ} (h : 728 ≤ e) : halfRowOf (s.take e) = halfRowOf s := by
+  unfold halfRowOf
+  congr 1
   refine List.map_congr_left fun k hk ↦ ?_
-  have hk' := List.mem_range.mp hk
-  have : k < i := by omega
-  rw [slice_take (by omega), slice_take (by omega)]
+  have := List.mem_range.mp hk
+  rw [slice_take (by omega)]
 
 theorem chOf_take {sts : List Bytes} {j k : ℕ} (hk : k < j) : chOf (sts.take j) k = chOf sts k := by
   unfold chOf
   simp [List.getD_eq_getElem?_getD, hk]
-
-theorem xsOf_take (sts : List Bytes) (i : ℕ) : (xsOf (sts.take (i + 3))).take i = (xsOf sts).take i := by
-  unfold xsOf
-  rw [← List.map_take, ← List.map_take, List.take_range]
-  refine List.map_congr_left fun k hk ↦ ?_
-  have hk' := List.mem_range.mp hk
-  exact chOf_take (by omega)
 
 /-! ## The segments -/
 
@@ -237,8 +222,7 @@ theorem streamOf_take {fold : Fold} {s : Bytes} {msgs : List Bytes} {j : ℕ} (h
 
 theorem segEnd_values : ∀ j < 4, segEnd .values j = [184, 184, 248, 464].getD j 0 := by decide
 
-theorem segEnd_sumcheck (i : ℕ) (hi : i < 10) : segEnd .sumcheck (i + 3) = 320 + 48 * i := by
-  interval_cases i <;> rfl
+theorem segEnd_block : ∀ j < 5, segEnd .block j = [184, 184, 248, 344, 728].getD j 0 := by decide
 
 /-- **Round `j`'s bad set reads the stream up to its segment's end, the states before it.** -/
 theorem roundBad_take {fold : Fold} {bad : BadSets} {inst : Instance} {statement : List E} {s : Bytes}
@@ -268,11 +252,16 @@ theorem roundBad_take {fold : Fold} {bad : BadSets} {inst : Instance} {statement
       have h : 464 ≤ e := he
       simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, h2,
         foldValuesOf_take h, sigmaTOf_take h]
-    | sumcheck =>
-      have hi : i < 10 := by simp only [roundCount] at hj; omega
-      have h : 320 + 48 * i ≤ e := segEnd_sumcheck i hi ▸ he
-      simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, h2,
-        firstOf_take (s := s) (by omega : 320 ≤ e), msgsOf_take h, xsOf_take]
+    | block =>
+      have hi : i < 2 := by simp only [roundCount] at hj; omega
+      interval_cases i
+      · have h : 344 ≤ e := he
+        simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, h2,
+          coeffsOf_take h]
+      · have h : 728 ≤ e := he
+        have h3 := chOf_take (sts := sts) (by omega : 3 < 4)
+        simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, h2, h3,
+          coeffsOf_take (s := s) (by omega : 344 ≤ e), halfRowOf_take h]
 
 /-! ## Counting a round's bad challenges -/
 
@@ -335,16 +324,34 @@ theorem card_roundBad_le (fold : Fold) (inst : Instance) (statement : List E) (s
         cases hW
         cases hQ
         exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
-      | sumcheck =>
-        refine (Finset.card_le_card fun c hc ↦ ?_).trans
-          (card_x inst (scalarsOf statement s) W0 (chOf sts 0) (chOf sts 1) Q0 (chOf sts 2) i (firstOf s)
-            ((msgsOf s).take i) ((xsOf sts).take i))
-        have h := (Finset.mem_filter.mp hc).2
-        simp only [roundBad] at h
-        obtain ⟨W', hW, Q', hQ, -, h⟩ := h
-        cases hW
-        cases hQ
-        exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
+      | block =>
+        rcases i with _ | _ | i
+        · refine (Finset.card_le_card fun c hc ↦ ?_).trans
+            (card_x inst (scalarsOf statement s) W0 (chOf sts 0) (chOf sts 1) Q0 (chOf sts 2) (coeffsOf s))
+          have h := (Finset.mem_filter.mp hc).2
+          simp only [roundBad] at h
+          obtain ⟨W', hW, Q', hQ, h⟩ := h
+          cases hW
+          cases hQ
+          rcases h with ⟨-, h⟩ | ⟨h, -⟩
+          · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
+          · cases h
+        · refine (Finset.card_le_card fun c hc ↦ ?_).trans
+            (card_rhoBlock inst (scalarsOf statement s) W0 (chOf sts 0) (chOf sts 1) Q0 (chOf sts 2) (coeffsOf s)
+              (chOf sts 3) (halfRowOf s))
+          have h := (Finset.mem_filter.mp hc).2
+          simp only [roundBad] at h
+          obtain ⟨W', hW, Q', hQ, h⟩ := h
+          cases hW
+          cases hQ
+          rcases h with ⟨h, -⟩ | ⟨-, h⟩
+          · cases h
+          · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
+        · rw [Finset.filter_false_of_mem fun c _ h ↦ by
+            simp only [roundBad] at h
+            obtain ⟨W', -, Q', -, h⟩ := h
+            rcases h with ⟨h, -⟩ | ⟨h, -⟩ <;> omega]
+          exact Nat.zero_le _
 
 /-! ## The bad sets read the circuit only -/
 
@@ -375,13 +382,14 @@ theorem badHit_instOf {fold : Fold} {d : Spec.Recursion.Deployment} {st : Setup}
     · exact Or.inr (Or.inl ⟨facts_instOf hf, h⟩)
     · exact Or.inr (Or.inr (Or.inl ⟨facts_instOf hf, h⟩))
     · exact Or.inr (Or.inr (Or.inr ⟨facts_instOf hf, h⟩))
-  | sumcheck =>
-    simp only [badHit, viewSumcheck_eq, badSets] at h ⊢
-    rcases h with ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨i, hi, hf, h⟩
+  | block =>
+    simp only [badHit, viewBlock_eq, badSets] at h ⊢
+    rcases h with ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩
     · exact Or.inl ⟨facts_instOf hf, h⟩
     · exact Or.inr (Or.inl ⟨facts_instOf hf, h⟩)
     · exact Or.inr (Or.inr (Or.inl ⟨facts_instOf hf, h⟩))
-    · exact Or.inr (Or.inr (Or.inr ⟨i, hi, facts_instOf hf, h⟩))
+    · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨facts_instOf hf, h⟩)))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨facts_instOf hf, h⟩)))
 
 /-! ## The lists -/
 
@@ -406,24 +414,24 @@ theorem listMax0_wShape0 (fold : Fold) : LeanPcs.listMax0 (wShape0 fold) = 171 :
 theorem listMax0_qShape0_values : LeanPcs.listMax0 (qShape0 .values) = 58 := by
   rw [listMax0_eq _ (by decide +kernel)]; decide +kernel
 
-/-- **`Q`'s level-`0` list with the sumcheck**: `86` (`n = 27`). -/
-theorem listMax0_qShape0_sumcheck : LeanPcs.listMax0 (qShape0 .sumcheck) = 86 := by
+/-- **`Q`'s level-`0` list with the block fold**: `86` (`n = 27`). -/
+theorem listMax0_qShape0_block : LeanPcs.listMax0 (qShape0 .block) = 86 := by
   rw [listMax0_eq _ (by decide +kernel)]; decide +kernel
 
 theorem listB_values : listB .values = fun k ↦ if k = 0 then 342 else if k = 2 then 116 else 1 := by
   funext k
   simp only [listB, listMax0_wShape0, listMax0_qShape0_values]
 
-theorem listB_sumcheck : listB .sumcheck = fun k ↦ if k = 0 then 342 else if k = 2 then 172 else 1 := by
+theorem listB_block : listB .block = fun k ↦ if k = 0 then 342 else if k = 2 then 172 else 1 := by
   funext k
-  simp only [listB, listMax0_wShape0, listMax0_qShape0_sumcheck]
+  simp only [listB, listMax0_wShape0, listMax0_qShape0_block]
 
 /-- **The chain's lists**: its commitments at valid shapes, twice their level-`0` lists within `listB`. -/
 theorem listBound (fold : Fold) : ListBound (chainSpec fold) (listB fold) := by
   refine ⟨fun k ↦ ?_, fun k chunk sh cm h ↦ ?_⟩
   · cases fold
     · rw [listB_values]; dsimp only; split_ifs <;> omega
-    · rw [listB_sumcheck]; dsimp only; split_ifs <;> omega
+    · rw [listB_block]; dsimp only; split_ifs <;> omega
   · simp only [chainSpec, commitOfSeg] at h
     split_ifs at h with h0 h2
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
@@ -437,7 +445,7 @@ theorem listBound (fold : Fold) : ListBound (chainSpec fold) (listB fold) := by
 theorem chainSum_le (fold : Fold) : chainSum (listB fold) roundB (roundCount fold) ≤ 2 ^ 43 := by
   cases fold
   · rw [listB_values]; decide +kernel
-  · rw [listB_sumcheck]; decide +kernel
+  · rw [listB_block]; decide +kernel
 
 end Pi2.Sound
 

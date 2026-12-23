@@ -8,7 +8,7 @@ public import Pi2.Sound.Chan
 At an instance whose verifier reads three claim hashes (`Algebra.hReads`), π2's reduction followed by `finish` is a
 script (`Pi2.Sound.script`): blocks of reads each ended by a challenge, then reads with no challenge, then the stream
 read whole, then the reduction read off what was read (`reduceValues_script` with the fold values, D8t:
-`valuesBlocks`, `coreValues`; `reduceSumcheck_script` with the sumcheck, S32: `sumcheckBlocks`, `coreSumcheck`).
+`valuesBlocks`, `coreValues`; `reduceBlock_script` with the block fold, S32: `blockBlocks`, `coreBlock`).
 -/
 
 @[expose] public section
@@ -55,43 +55,30 @@ def coreValues (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes
   (viewValues statement rs).bind fun v ↦
     if valuesAll spec v.head v.a v.sigmaT = 0 then none else some (valuesReduced spec v.head v.a v.sigmaT v.rho)
 
-/-- **S32's blocks**: the head's, then round `0`'s three coefficients and its challenge, then each later round's two
-coefficients and its challenge. -/
-def sumcheckBlocks : List (List Nat) := headBlocks ++ [[24, 24, 24]] ++ List.replicate 9 [24, 24]
+/-- **S32's blocks**: the head's, then `P`'s four coefficients and `x`, then the half row's sixteen values and `ρ`. -/
+def blockBlocks : List (List Nat) := headBlocks ++ [List.replicate 4 24, List.replicate 16 24]
 
-/-- **S32's reads**: the head, round `0`'s coefficients, the later rounds' messages, the challenges, `g_1, g_2`. -/
-structure SumcheckView where
+/-- **S32's reads**: the head, `P`'s coefficients, `x`, the half row, `ρ`. -/
+structure BlockView where
   head : Head
-  first : List E
-  msgs : List (E × E)
-  xs : List E
-  g1 : E
-  g2 : E
+  c : List E
+  x : E
+  b : Array E
+  rho : E
 
 /-- S32's reads off the script's. -/
-def viewSumcheck (statement : List E) (rs : List (List Bytes × E)) (tl : List Bytes) : Option SumcheckView :=
-  match rs, tl with
-  | [([h1, h2, h3, wh, wt, wo], alpha), (_, gamma), ([qh, qt, qo], t), ([f0, f1, f2], x0), ([a1, b1], x1),
-      ([a2, b2], x2), ([a3, b3], x3), ([a4, b4], x4), ([a5, b5], x5), ([a6, b6], x6), ([a7, b7], x7), ([a8, b8], x8),
-      ([a9, b9], x9)], [g1, g2] =>
-    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t, [f0, f1, f2].map Pi1.scalarOfBytes,
-      [(a1, b1), (a2, b2), (a3, b3), (a4, b4), (a5, b5), (a6, b6), (a7, b7), (a8, b8), (a9, b9)].map
-        fun p ↦ (Pi1.scalarOfBytes p.1, Pi1.scalarOfBytes p.2),
-      [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9], Pi1.scalarOfBytes g1, Pi1.scalarOfBytes g2⟩
-  | _, _ => none
+def viewBlock (statement : List E) (rs : List (List Bytes × E)) : Option BlockView :=
+  match rs with
+  | [([h1, h2, h3, wh, wt, wo], alpha), (_, gamma), ([qh, qt, qo], t), ([c0, c1, c2, c3], x),
+      ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], rho)] =>
+    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t, [c0, c1, c2, c3].map Pi1.scalarOfBytes, x,
+      ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15].map Pi1.scalarOfBytes).toArray, rho⟩
+  | _ => none
 
-/-- **S32's reduction read off the script's reads**: `g_1, g_2` the reads after the last round. -/
-def coreSumcheck (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × E)) (tl : List Bytes) :
+/-- **S32's reduction read off the script's reads.** -/
+def coreBlock (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × E)) (_tl : List Bytes) :
     Option Reduced :=
-  (viewSumcheck statement rs tl).bind fun v ↦
-    sumcheckTail spec v.head (v.first.getD 1 0 + v.first.getD 2 0) (roundsPure 10 v.first v.msgs v.xs).2.2
-      (roundsPure 10 v.first v.msgs v.xs).2.1 v.g1 v.g2
-
-theorem roundsPure_ten (first : List E) (m1 m2 m3 m4 m5 m6 m7 m8 m9 : E × E) (x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 : E) :
-    roundsPure 10 first [m1, m2, m3, m4, m5, m6, m7, m8, m9] [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9] =
-      roundStep 10 9 (roundStep 10 8 (roundStep 10 7 (roundStep 10 6 (roundStep 10 5 (roundStep 10 4
-        (roundStep 10 3 (roundStep 10 2 (roundStep 10 1 (roundStep 10 0 (initState 10 first) (0, 0) x0) m1 x1)
-          m2 x2) m3 x3) m4 x4) m5 x5) m6 x6) m7 x7) m8 x8) m9 x9 := rfl
+  (viewBlock statement rs).bind fun v ↦ blockTail spec v.head v.c v.x v.b v.rho
 
 section Script
 
@@ -153,26 +140,26 @@ theorem reduceValues_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .ha
     replicate_nine, List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
   simp only [coreValues, viewValues, Option.bind_some, headOf, hashLimbs, List.map_cons, List.map_nil]
 
-theorem range_ten : List.range 10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] := rfl
+theorem replicate_four : List.replicate 4 (24 : Nat) = [24, 24, 24, 24] := rfl
 
-theorem replicate_nine_pairs : List.replicate 9 [24, 24] =
-    [[24, 24], [24, 24], [24, 24], [24, 24], [24, 24], [24, 24], [24, 24], [24, 24], [(24 : Nat), 24]] := rfl
+theorem replicate_sixteen : List.replicate (2 ^ (5 - 1)) (24 : Nat) =
+    [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24] := rfl
+
+theorem replicate_sixteen' : List.replicate 16 (24 : Nat) =
+    [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24] := rfl
 
 /-- **S32's reduction is a script**: at an instance reading three claim hashes, rows of thirty-two. -/
-theorem reduceSumcheck_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash, .hash])
-    (hf : spec.fold = .sumcheck) (hl : spec.logRow = 5) (statement : List E) :
+theorem reduceBlock_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash, .hash])
+    (hf : spec.fold = .block) (hl : spec.logRow = 5) (statement : List E) :
     (do let r ← reduceAnyWith π spec statement; (finish : ChanM m Unit); pure r) =
-      script π sumcheckBlocks [24, 24] (coreSumcheck spec statement) := by
+      script π blockBlocks [] (coreBlock spec statement) := by
   unfold reduceAnyWith
-  simp only [hr, hf, reduceSumcheckWith_eq, hl, sumcheckRounds_eq, nextScalars_eq,
-    show 2 * 5 = 10 from rfl, range_ten, List.foldlM_cons, List.foldlM_nil, sumcheckRound]
+  simp only [hr, hf, reduceBlockWith_eq, hl, nextScalars_eq, replicate_four, replicate_sixteen, replicate_sixteen']
   simp only [readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, bind_assoc, pure_bind,
-    map_eq_bind_pure_comp, Function.comp_apply, List.replicate, takes, List.mapM_cons, List.mapM_nil,
-    gt_iff_lt, Nat.lt_irrefl, ↓reduceIte, Nat.zero_lt_succ]
-  simp only [script, runBlocks, block, takes, sumcheckBlocks, headBlocks, List.cons_append, List.nil_append,
-    replicate_nine_pairs, List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
-  simp only [coreSumcheck, viewSumcheck, Option.bind_some, headOf, hashLimbs, List.map_cons, List.map_nil,
-    roundsPure_ten, liftOpt_finish]
+    map_eq_bind_pure_comp, Function.comp_apply, liftOpt_finish]
+  simp only [script, runBlocks, block, takes, blockBlocks, headBlocks, List.cons_append, List.nil_append,
+    replicate_four, replicate_sixteen', List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
+  simp only [coreBlock, viewBlock, Option.bind_some, headOf, hashLimbs, List.map_cons, List.map_nil]
 
 end Script
 
@@ -181,19 +168,19 @@ end Script
 /-- A fold's blocks. -/
 def blocksOf : Spec.Pi2.Fold → List (List Nat)
   | .values => valuesBlocks
-  | .sumcheck => sumcheckBlocks
+  | .block => blockBlocks
 
-/-- A fold's reads after the last challenge. -/
+/-- A fold's reads after the last challenge: none. -/
 def tailOf : Spec.Pi2.Fold → List Nat
   | .values => []
-  | .sumcheck => [24, 24]
+  | .block => []
 
 /-- A fold's reduction read off the script's reads. -/
 def coreOf : Spec.Pi2.Fold → VerifierSpec → List E → List (List Bytes × E) → List Bytes → Option Reduced
   | .values => coreValues
-  | .sumcheck => coreSumcheck
+  | .block => coreBlock
 
-/-- **The stream's length** a fold's verifier reads whole: `464` bytes with the fold values, `800` with the sumcheck. -/
+/-- **The stream's length** a fold's verifier reads whole: `464` bytes with the fold values, `728` with the block fold. -/
 def streamLen (fold : Spec.Pi2.Fold) : Nat := ((blocksOf fold).map List.sum).sum + (tailOf fold).sum
 
 /-- **The verifier read off the chain's states**: the reduction, where the stream has the fold's length. -/
@@ -214,7 +201,7 @@ theorem reduce_script (fold : Spec.Pi2.Fold) (spec : VerifierSpec) (hr : spec.re
       script π (blocksOf fold) (tailOf fold) (coreOf fold spec statement) := by
   cases fold with
   | values => exact reduceValues_script π spec hr hf hl statement
-  | sumcheck => exact reduceSumcheck_script π spec hr hf hl statement
+  | block => exact reduceBlock_script π spec hr hf hl statement
 
 /-- **π2's verifier is a chain of Keccak-256 calls, then arithmetic**: the seed of the claim, then the chain over the
 segments of the fold's blocks that fit in the stream, the reduction read off the chain's states
