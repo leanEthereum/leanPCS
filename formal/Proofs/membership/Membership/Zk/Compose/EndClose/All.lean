@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.Compose.EndClose.Final
-public import Membership.Zk.Compose.EndClose.TChal
+public import Membership.Zk.Compose.EndClose.VerifierRun
 
 
 /-!

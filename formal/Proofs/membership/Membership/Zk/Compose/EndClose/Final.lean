@@ -1,7 +1,7 @@
 -- New here: membership's last zero-knowledge step, assembled; `s`'s part proved.
 module
 
-public import Membership.Zk.Compose.EndClose.AlphaRun
+public import Membership.Zk.Compose.EndClose.VerifierRun
 public import Membership.Completeness.BadS
 
 /-!
@@ -106,19 +106,6 @@ theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : Sta
 theorem runError_split (Q : Nat) : runError Q = halfError Q + sError Q + halfError Q := by
   unfold runError halfError sError
   ring
-
-/-- **The verifier accepts the honest stream, off the degenerate challenges, but rarely not.** After a first phase in
-scope of at most `Q` calls, the decision is not constant, `α ∉ alphaBadC`, `s` not degenerate at `α`, and the
-verifier returns no claims with probability at most `halfError Q`. Argued, not proved: the verifier recomputes the
-prover's `α` and `s` (the converse of `verifier_agrees`: its calls of `π` are the prover's, edges of the simulator),
-so it returns `claimsAt` at the prover's challenges, which is `some` off `t = 1 + s` (`Completeness.claimsAt_none`);
-`t` is the simulator's answer at the fresh chain state `s` leaves, so `t = 1 + s` with probability `2^-192` but with
-freshness errors. -/
-def VerifierAccepts : Prop :=
-  ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
-    Pr{let x ← runRom (simulateQ (lazyImpl plainBase) (preAWith wCommitLazy start))}[
-      ¬ IsConst x.g ∧ x.m.alpha ∉ Membership.Completeness.alphaBadC ∧
-        ¬ Membership.Completeness.SBad x.m.alpha x.m.s ∧ x.r = none] ≤ ENNReal.ofReal (halfError Q)
 
 /-- **`HonestAccepts` from `α`'s and the verifier's statements**, `s`'s part proved (`pr_preA_sBad_le`). -/
 theorem honestAccepts_of (ha : AlphaFresh) (hv : VerifierAccepts) : HonestAccepts := by
