@@ -107,7 +107,8 @@ commitments and claims are leanPCS's.
 - `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change),
   and leanVM `6a633f64`'s aggregation, with a low-memory mode, which `mobile/aggregate` runs on the benchmarks' openings.
 - `mobile/`: the phone benchmarks (`android`, `ios`, with `crates/membership/ios_bench`) and the aggregation of the
-  openings (`aggregate`); [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md).
+  openings (`aggregate`), and the recursion with its aggregation in one process, their setups overlapped (`e2e`);
+  [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md).
 - `params/`: the soundness models of π1-rec4 and π2 on leanPCS's lists (Python, `python3 -I params/<file>.py`).
 - `formal/`: the Lean 4 proofs ([`formal/README.md`](formal/README.md)).
 
