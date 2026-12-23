@@ -350,6 +350,133 @@ theorem prEvent_simRun_le (Bad : (Bytes → Option Digest320) → Bytes → Dige
             add_le_add h1 le_rfl
         _ = _ := add_mul_pred_eq hQ _
 
+/-- The simulator's log read on lanes, its answers replayed. -/
+theorem answersOf_map_entryOf (L : SimLog) :
+    answersOf (L.map pcsKit.entryOf) = simAnswers (Common.replay pcsKit.iv L) := by
+  rw [answersOf_eq, List.map_map]
+  congr 2
+  conv_rhs => rw [← List.map_id L]
+  exact List.map_congr_left fun e _ ↦ pcsKit.entryTo_entryOf e
+
+/-- **A fresh answer in the bad set, on the simulator's log, is a bad step.** -/
+theorem freshBad_imp {Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop} {L : SimLog}
+    (h : FreshBad Bad (L.map pcsKit.entryOf)) :
+    ∃ t, 0 ≤ t ∧ ∃ h : t < L.length, StepBad Bad (Common.replay pcsKit.iv (L.take t)) L[t] := by
+  obtain ⟨t, ht, m, d, hnone, hsome, hbad⟩ := h
+  rw [List.length_map] at ht
+  refine ⟨t, Nat.zero_le _, ht, m, d, ?_, ?_, ?_⟩
+  · rwa [← List.map_take, answersOf_map_entryOf] at hnone
+  · rwa [← List.map_take, answersOf_map_entryOf, List.take_add_one, List.getElem?_eq_getElem ht,
+      Option.toList_some, replay_append] at hsome
+  · rwa [← List.map_take, answersOf_map_entryOf] at hbad
+
+open Classical in
+/-- **The simulated run of an adversary of at most `Q` queries brings a fresh answer in the bad set
+with probability at most `Q · b / 2^320`.** -/
+theorem prEvent_simRun_freshBad_le (Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop)
+    {b : ℕ} (hb : ∀ H m, Fintype.card {d // Bad H m d} ≤ b) {α : Type}
+    {A : OracleComp (Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
+    (hA : A.IsTotalQueryBound Q) :
+    Pr{let w ← simRun A ((Common.SimState.init pcsKit.iv, []), ∅)}[
+        FreshBad Bad (w.2.1.2.map pcsKit.entryOf)] ≤ Q * ((b : ℝ≥0∞) / 2 ^ 320) :=
+  (prEvent_mono_of_support _ _ _ fun _ _ h ↦
+    let ⟨t, _, ht, hbad⟩ := freshBad_imp h; ⟨t, Nat.zero_le _, ht, hbad⟩).trans
+    (prEvent_simRun_le Bad hb A Q hA ((Common.SimState.init pcsKit.iv, []), ∅)
+      ⟨rfl, fun m d hd ↦ by simp at hd⟩)
+
+/-! ## The transfer -/
+
+/-- Nothing after the adversary. -/
+def noPost {α : Type} : α → OracleComp PcsCalls Unit := fun _ ↦ pure ()
+
+/-- The transfer game of a recorded deterministic adversary, with nothing after it, is the
+simulated run, read through its log. -/
+theorem romGame_recordPerm {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
+    ((simulateQ Hfs.romImpl (Common.advS2 pcsKit.pad pcsKit.iv
+        (pcsKit.advRG ((simulateQ recordPerm A).run [])))).run ∅ >>= fun p ↦
+      (simulateQ Hfs.romImpl (pcsKit.postG noPost p.1)).run' p.2) =
+      (fun w ↦ ((w.1, w.2.1.2.map pcsKit.entryOf), ())) <$>
+        simRun A ((Common.SimState.init pcsKit.iv, []), ∅) := by
+  have h1 : pcsKit.advRG ((simulateQ recordPerm A).run []) =
+      (fun p ↦ (p, p.2)) <$> pcsKit.advRG A := logRel_recordPerm A []
+  have h2 : Common.advS2 pcsKit.pad pcsKit.iv ((fun p ↦ (p, p.2)) <$> pcsKit.advRG A) =
+      (fun p ↦ (p, p.2)) <$> Common.advS2 pcsKit.pad pcsKit.iv (pcsKit.advRG A) := by
+    simp only [Common.advS2, simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map]
+  rw [h1, h2, pcsKit.advS2_advRG, Functor.map_map, simulateQ_map, StateT.run_map,
+    Common.run_simulateQ_foldRO, Functor.map_map, bind_map_left, map_eq_bind_pure_comp]
+  refine bind_congr fun w ↦ ?_
+  simp [SpongeKit.postG, noPost]
+
+open Classical in
+/-- **A deterministic adversary of at most `Q` queries brings a fresh answer in the bad set with
+probability at most `Q · b / 2^320 + rpmError Q`**, in the random-permutation model. -/
+theorem prEvent_detRun_freshBad_le (Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop)
+    {b : ℕ} (hb : ∀ H m, Fintype.card {d // Bad H m d} ≤ b) {α : Type}
+    {A : OracleComp (Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
+    (hA : A.IsTotalQueryBound Q) :
+    Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[FreshBad Bad p.2.2] ≤
+      Q * ((b : ℝ≥0∞) / 2 ^ 320) + rpmError Q := by
+  have hA' : ((simulateQ recordPerm A).run []).IsTotalQueryBound Q := by
+    have h := isTotalQueryBound_recordPerm (fun a ↦ (pure a : OracleComp PermSpec α)) A [] Q
+      (by simpa using hA)
+    rw [← isTotalQueryBound_map_iff _ Prod.fst]
+    simpa [map_eq_bind_pure_comp] using h
+  have e : pcsDetRun ((simulateQ recordPerm A).run []) noPost =
+      (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ loggedPermDet A).run ([], []) := by
+    rw [pcsDetRun, loggedPermDet_recordPerm A [] []]
+    simp [noPost]
+  have h1 : Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[FreshBad Bad p.2.2] =
+      Pr{let z ← pcsDetRun ((simulateQ recordPerm A).run []) noPost}[FreshBad Bad z.1.2] := by
+    rw [e, prEvent_map]
+  have h2 := pcsKit.detRun_le_romGame pcsKit_laws ((simulateQ recordPerm A).run []) noPost
+    (fun _ ↦ trivial) hA' (fun _ ↦ Common.isWeightBound_pure _ _ 0) (fun z ↦ FreshBad Bad z.1.2)
+  rw [romGame_recordPerm, prEvent_map, ← pcsDetRun_eq, Nat.add_zero] at h2
+  rw [h1]
+  exact h2.trans (add_le_add (prEvent_simRun_freshBad_le Bad hb hA) le_rfl)
+
+/-! ## In the random-permutation model -/
+
+/-- The bound `Q · b / 2^320 + Q² / 2^508` of `Rat`, read in `ℝ≥0∞`. -/
+theorem ofReal_freshBound (Q b : ℕ) :
+    ENNReal.ofReal ((((Q : ℚ) * b / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 : ℚ)) : ℝ) =
+      Q * ((b : ℝ≥0∞) / 2 ^ 320) + rpmError Q := by
+  rw [Rpm.ofReal_ratCast_add (by positivity) (by positivity), Rpm.ofReal_ratCast_div_two_pow,
+    Rpm.ofReal_ratCast_div_two_pow, rpmError]
+  have hm : ENNReal.ofReal (((Q : ℚ) * b : ℚ) : ℝ) = (Q : ℝ≥0∞) * b := by
+    rw [← Nat.cast_mul, Rpm.ofReal_ratCast_natCast, Nat.cast_mul]
+  have hp : ENNReal.ofReal (((Q : ℚ) ^ 2 : ℚ) : ℝ) = (Q : ℝ≥0∞) ^ 2 := by
+    rw [← Nat.cast_pow, Rpm.ofReal_ratCast_natCast, Nat.cast_pow]
+  rw [hm, hp, ENNReal.div_eq_inv_mul, ← ENNReal.inv_pow, ENNReal.div_eq_inv_mul, ← ENNReal.inv_pow]
+  ring
+
+open Classical in
+/-- **Fresh answers, in the random-permutation model.** A recorded game of at most `Q` calls of
+`π`, `π⁻¹`: at some query of its transcript a message gets its first answer, in a bad set of at
+most `b` digests of the answers before it and the message, with probability at most
+`Q · b / 2^320 + Q² / 2^508`. -/
+theorem fresh_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
+    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q)
+    (Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop) {b : ℕ}
+    (hb : ∀ H m, Fintype.card {d // Bad H m d} ≤ b) :
+    Rpm.Pr (Rpm.run (Security.Frame.recorded G)) (fun p ↦ FreshBad Bad (commitQueries p.2)) ≤
+      (Q : ℚ) * b / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 := by
+  rw [Rpm.Pr_run_le_iff _ _ (by positivity), ofReal_freshBound]
+  have h1 : Rpm.toOracleComp (Security.Frame.recorded G) =
+      (fun p ↦ (p.1, transcriptOfVcv p.2)) <$>
+        (simulateQ Common.loggedOracles (Rpm.toOracleComp G)).run [] :=
+    toOracleComp_run_interp_recordQuery G [] [] rfl
+  have hl := congrArg (fun X ↦ Pr{let w ← X}[FreshBad Bad w.2.2])
+    (logged_run (Rpm.toOracleComp G) [] [])
+  simp only [prEvent_map, permutationQueriesVcv_nil] at hl
+  rw [h1, Common.runWithRandomPermutation_map, prEvent_map, Common.runWithRandomPermutation,
+    StateT.run'_eq, prEvent_map]
+  simp only [commitQueries_transcriptOfVcv]
+  rw [hl]
+  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ pure p) (fun y ↦ FreshBad Bad y.2.2)
+    ((Rpm.queryCostAtMost_permutationCallCost_iff G Q).1 hG)
+  simp only [bind_pure] at hle
+  exact hle.trans (prEvent_detRun_freshBad_le Bad hb hA)
+
 end PcsUse
 
 end
