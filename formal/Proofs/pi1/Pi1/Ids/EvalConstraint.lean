@@ -53,22 +53,65 @@ variable (S : Shape) (c1 : Stk) (gamma t : E) (w : List E) (ev : Column → List
 
 /-- **What the constraint relation's terms read**: each table column at its table's digits, its counters' inverse,
 the memory's limbs, `q_flock`'s slots at `y`. -/
-structure EvOK (y : List E) : Prop where
+structure EvOK (y : List E) (InF : Term E → Prop) : Prop where
   table : ∀ o < 6, ∀ c, ev (.table o c) (w.take (S.heights.getD o 0)) = (c1P S c1 (.table o c)).eval t
   inverse : ∀ o < 6, ev (.inverse o) (w.take (S.heights.getD o 0)) = (c1P S c1 (.inverse o)).eval t
   memory : ∀ k, ev (.memory k) (w.take S.logMemory) = (c1P S c1 (.memory k)).eval t
-  slot : ∀ j, ev (.qflockSlot j) y = (slotP S c1 j).eval t
+  slot : ∀ j g, InF (term (.qflockSlot j) y g) → ev (.qflockSlot j) y = (slotP S c1 j).eval t
 
 /-- A sent value of a table's part. -/
 def sentVal (part : TablePart E) (c : ℕ) : E := (part.sent.getD c none).getD default
 
 theorem eK_zero' : eK 0 = 0 := rfl
 
+/-! ## The folds keep their terms -/
+
+theorem slotFold_mono (table : Table) (r : ℕ) (y : List E) (lift : E) :
+    ∀ (L : List (String × ℕ)) (acc : ConstraintAcc), ∀ tm ∈ acc.2.1,
+      tm ∈ (L.foldl (constraintSlotStepE table r w y lift gamma) acc).2.1
+  | [], _, _, h => h
+  | (name, col) :: L, ⟨known, terms, power⟩, tm, h => by
+    rw [List.foldl_cons]
+    refine slotFold_mono table r y lift L _ tm ?_
+    unfold constraintSlotStepE
+    dsimp only
+    rcases keccakSlot name with _ | slot
+    · exact h
+    · simp [h]
+
+theorem tableStep_mono (acc : ConstraintAcc) (tp : Table × TablePart E) :
+    ∀ tm ∈ acc.2.1, tm ∈ (constraintTableStepE S gamma t w acc tp).2.1 := by
+  obtain ⟨known, terms, power⟩ := acc
+  obtain ⟨tab, part⟩ := tp
+  intro tm h
+  unfold constraintTableStepE
+  dsimp only
+  split_ifs
+  · exact absurd (by assumption : tab.opcode = opJump) (by
+      intro hj; have hk : tab.opcode = opSha3 := by assumption
+      rw [hj] at hk; exact absurd hk (by decide))
+  · exact slotFold_mono gamma w tab _ _ _ _ _ tm (by simp [h])
+  · simp [h]
+  · simp [h]
+
+theorem tablesFold_mono : ∀ (L : List (Table × TablePart E)) (acc : ConstraintAcc), ∀ tm ∈ acc.2.1,
+    tm ∈ (L.foldl (constraintTableStepE S gamma t w) acc).2.1
+  | [], _, _, h => h
+  | tp :: L, acc, tm, h => tablesFold_mono L _ tm (tableStep_mono S gamma t w acc tp tm h)
+
+theorem linesFold_mono (lm : ℕ) (lift : E) : ∀ (L : List ((E × E) × ℕ)) (acc : ConstraintAcc), ∀ tm ∈ acc.2.1,
+    tm ∈ (L.foldl (constraintLineStepE lm w lift gamma t) acc).2.1
+  | [], _, _, h => h
+  | ((low, high), k) :: L, ⟨known, terms, power⟩, tm, h => by
+    rw [List.foldl_cons]
+    exact linesFold_mono lm lift L _ tm (by simp [constraintLineStepE, h])
+
 /-- **The slots' fold**: each lane tied to its `q_flock` slot. -/
-theorem slotFold_spec (y : List E) (hev : EvOK S c1 t w ev y) (table : Table) (h6 : table.opcode < 6) (r : ℕ)
-    (hr : r = S.heights.getD table.opcode 0)
+theorem slotFold_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w ev y InF) (table : Table)
+    (h6 : table.opcode < 6) (r : ℕ) (hr : r = S.heights.getD table.opcode 0)
     (lift : E) (hlift : lift = (liftP r S.constraintVars).eval t) :
     ∀ (L : List (String × ℕ)) (known : E) (terms : Array (Term E)) (k : ℕ),
+      (∀ tm ∈ (L.foldl (constraintSlotStepE table r w y lift gamma) (known, terms, gamma ^ k)).2.1, InF tm) →
       (L.foldl (constraintSlotStepE table r w y lift gamma) (known, terms, gamma ^ k)).1 +
           readC ev (L.foldl (constraintSlotStepE table r w y lift gamma) (known, terms, gamma ^ k)).2.1 =
         known + readC ev terms + cSum gamma t k (L.filterMap fun nc ↦ (keccakSlot nc.1).map fun slot ↦
@@ -78,28 +121,31 @@ theorem slotFold_spec (y : List E) (hev : EvOK S c1 t w ev y) (table : Table) (h
         gamma ^ (k + (L.filterMap fun nc ↦ (keccakSlot nc.1).map fun slot ↦
           (liftP r S.constraintVars, c1P S c1 (.table table.opcode nc.2) + slotP S c1 slot +
             C (eK (keccakSlotOffset nc.1)))).length)
-  | [], known, terms, k => by simp [cSum_nil]
-  | (name, col) :: L, known, terms, k => by
-    rw [List.foldl_cons]
+  | [], known, terms, k, _ => by simp [cSum_nil]
+  | (name, col) :: L, known, terms, k, hF => by
+    rw [List.foldl_cons] at hF ⊢
     rcases hs : keccakSlot name with _ | slot
     · have e : constraintSlotStepE table r w y lift gamma (known, terms, gamma ^ k) (name, col) =
           (known, terms, gamma ^ k) := by simp [constraintSlotStepE, hs]
-      rw [e, List.filterMap_cons]
+      rw [e] at hF ⊢
+      rw [List.filterMap_cons]
       simp only [hs, Option.map_none]
-      exact slotFold_spec y hev table h6 r hr lift hlift L known terms k
+      exact slotFold_spec y InF hev table h6 r hr lift hlift L known terms k hF
     · have e : constraintSlotStepE table r w y lift gamma (known, terms, gamma ^ k) (name, col) =
           (if keccakSlotOffset name ≠ 0 then known + gamma ^ k * lift * eK (keccakSlotOffset name) else known,
             (terms.push (term (.table table.opcode col) (w.take r) (gamma ^ k * lift))).push
               (term (.qflockSlot slot) y (gamma ^ k * lift)), gamma ^ (k + 1)) := by
         simp [constraintSlotStepE, hs, pow_succ]
-      rw [e, List.filterMap_cons]
+      rw [e] at hF ⊢
+      rw [List.filterMap_cons]
       simp only [hs, Option.map_some]
-      obtain ⟨i1, i2⟩ := slotFold_spec y hev table h6 r hr lift hlift L _ _ (k + 1)
+      have hin := hF (term (.qflockSlot slot) y (gamma ^ k * lift)) (slotFold_mono gamma w table r y lift L _ _ (by simp))
+      obtain ⟨i1, i2⟩ := slotFold_spec y InF hev table h6 r hr lift hlift L _ _ (k + 1) hF
       refine ⟨?_, by rw [i2]; simp [List.length_cons]; ring_nf⟩
       rw [i1, cSum_cons, readC_push, readC_push]
       simp only [term, Polynomial.eval_mul, Polynomial.eval_add, eval_C, ← hlift]
       subst hr
-      rw [hev.table _ h6, hev.slot]
+      rw [hev.table _ h6, hev.slot _ _ hin]
       split_ifs with ho
       · ring
       · simp only [not_not] at ho
@@ -124,7 +170,7 @@ theorem vanishingRatioE_eval (S : Shape) (t : E) (r : ℕ) (hr : S.constraintVar
   exact key _ fun j hj ↦ by simp at hj; omega
 
 /-- **A table's step** of the constraint relation: its constraints, each at the next power of `γ`. -/
-theorem tableStep_spec (y : List E) (hev : EvOK S c1 t w ev y)
+theorem tableStep_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w ev y InF)
     (hy : y = coordinatesAtE t (coordinateFunctionals (S.heights.getD opSha3 0))) (tab : Table) (h6 : tab.opcode < 6)
     (part : TablePart E)
     (hsent : ∀ c ∈ sentColumns tab, sentVal part c = (c1P S c1 (.table tab.opcode c)).eval t)
@@ -132,7 +178,8 @@ theorem tableStep_spec (y : List E) (hev : EvOK S c1 t w ev y)
       colIndex tab.columns "v_cond" ∈ sentColumns tab)
     (hlift : vanishingRatioE w (S.heights.getD tab.opcode 0) S.constraintVars =
       (liftP (S.heights.getD tab.opcode 0) S.constraintVars).eval t)
-    (known : E) (terms : Array (Term E)) (k : ℕ) :
+    (known : E) (terms : Array (Term E)) (k : ℕ)
+    (hF : ∀ tm ∈ (constraintTableStepE S gamma t w (known, terms, gamma ^ k) (tab, part)).2.1, InF tm) :
     (constraintTableStepE S gamma t w (known, terms, gamma ^ k) (tab, part)).1 +
         readC ev (constraintTableStepE S gamma t w (known, terms, gamma ^ k) (tab, part)).2.1 =
       known + readC ev terms + cSum gamma t k (tableConstraintsP S c1 tab) ∧
@@ -160,9 +207,9 @@ theorem tableStep_spec (y : List E) (hev : EvOK S c1 t w ev y)
   · by_cases hK : tab.opcode = opSha3
     · have hy' : y = coordinatesAtE t (coordinateFunctionals (S.heights.getD tab.opcode 0)) := by rw [hK]; exact hy
       simp only [constraintTableStepE, tableConstraintsP, ite_eq_right hJ, ite_eq_left hK, hcount, hlift,
-        List.nil_append, ← hy', ← pow_succ]
-      obtain ⟨i1, i2⟩ := slotFold_spec S c1 gamma t w ev y hev tab h6 (S.heights.getD tab.opcode 0) rfl _ rfl
-        tab.columns.zipIdx _ _ (k + 1)
+        List.nil_append, ← hy', ← pow_succ] at hF ⊢
+      obtain ⟨i1, i2⟩ := slotFold_spec S c1 gamma t w ev y InF hev tab h6 (S.heights.getD tab.opcode 0) rfl _ rfl
+        tab.columns.zipIdx _ _ (k + 1) hF
       refine ⟨?_, ?_⟩
       · rw [i1, List.singleton_append, cSum_cons, readC_push]
         simp only [term, hev.inverse _ h6, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_one, ← hP]
@@ -176,7 +223,7 @@ theorem tableStep_spec (y : List E) (hev : EvOK S c1 t w ev y)
       ring
 
 /-- **The constraint relation's fold over the tables.** -/
-theorem tablesFold_spec (y : List E) (hev : EvOK S c1 t w ev y)
+theorem tablesFold_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w ev y InF)
     (hy : y = coordinatesAtE t (coordinateFunctionals (S.heights.getD opSha3 0))) :
     ∀ (L : List (Table × TablePart E)),
       (∀ tp ∈ L, tp.1.opcode < 6 ∧ (∀ c ∈ sentColumns tp.1, sentVal tp.2 c = (c1P S c1 (.table tp.1.opcode c)).eval t) ∧
@@ -185,30 +232,32 @@ theorem tablesFold_spec (y : List E) (hev : EvOK S c1 t w ev y)
         vanishingRatioE w (S.heights.getD tp.1.opcode 0) S.constraintVars =
           (liftP (S.heights.getD tp.1.opcode 0) S.constraintVars).eval t) →
       ∀ (known : E) (terms : Array (Term E)) (k : ℕ),
+      (∀ tm ∈ (L.foldl (constraintTableStepE S gamma t w) (known, terms, gamma ^ k)).2.1, InF tm) →
       (L.foldl (constraintTableStepE S gamma t w) (known, terms, gamma ^ k)).1 +
           readC ev (L.foldl (constraintTableStepE S gamma t w) (known, terms, gamma ^ k)).2.1 =
         known + readC ev terms + cSum gamma t k (L.flatMap fun tp ↦ tableConstraintsP S c1 tp.1) ∧
       (L.foldl (constraintTableStepE S gamma t w) (known, terms, gamma ^ k)).2.2 =
         gamma ^ (k + (L.flatMap fun tp ↦ tableConstraintsP S c1 tp.1).length)
-  | [], _, known, terms, k => by simp [cSum_nil]
-  | tp :: L, hL, known, terms, k => by
+  | [], _, known, terms, k, _ => by simp [cSum_nil]
+  | tp :: L, hL, known, terms, k, hF => by
     obtain ⟨h0, h1, h2, h3⟩ := hL tp List.mem_cons_self
-    obtain ⟨s1, s2⟩ := tableStep_spec S c1 gamma t w ev y hev hy tp.1 h0 tp.2 h1 h2 h3 known terms k
-    rw [List.foldl_cons]
+    rw [List.foldl_cons] at hF ⊢
+    obtain ⟨s1, s2⟩ := tableStep_spec S c1 gamma t w ev y InF hev hy tp.1 h0 tp.2 h1 h2 h3 known terms k
+      fun tm htm ↦ hF tm (tablesFold_mono S gamma t w L _ tm htm)
     have hstep : constraintTableStepE S gamma t w (known, terms, gamma ^ k) tp =
         ((constraintTableStepE S gamma t w (known, terms, gamma ^ k) (tp.1, tp.2)).1,
           (constraintTableStepE S gamma t w (known, terms, gamma ^ k) (tp.1, tp.2)).2.1,
           gamma ^ (k + (tableConstraintsP S c1 tp.1).length)) := by
       rw [← s2]
-    rw [hstep]
-    obtain ⟨i1, i2⟩ := tablesFold_spec y hev hy L (fun tp' h ↦ hL tp' (List.mem_cons_of_mem _ h)) _ _
-      (k + (tableConstraintsP S c1 tp.1).length)
+    rw [hstep] at hF ⊢
+    obtain ⟨i1, i2⟩ := tablesFold_spec y InF hev hy L (fun tp' h ↦ hL tp' (List.mem_cons_of_mem _ h)) _ _
+      (k + (tableConstraintsP S c1 tp.1).length) hF
     rw [i1, i2, List.flatMap_cons, cSum_append, List.length_append]
     refine ⟨?_, by rw [add_assoc]⟩
     linear_combination s1
 
 /-- **The constraint relation's fold over the public lines.** -/
-theorem linesFold_spec (y : List E) (hev : EvOK S c1 t w ev y)
+theorem linesFold_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w ev y InF)
     (hl : vanishingRatioE w 1 S.constraintVars = (liftP 1 S.constraintVars).eval t) :
     ∀ (L : List ((E × E) × ℕ)) (known : E) (terms : Array (Term E)) (k : ℕ),
       (L.foldl (constraintLineStepE S.logMemory w (vanishingRatioE w 1 S.constraintVars) gamma t)
@@ -226,22 +275,29 @@ theorem linesFold_spec (y : List E) (hev : EvOK S c1 t w ev y)
           terms.push (term (.memory j) (w.take S.logMemory) (gamma ^ k * vanishingRatioE w 1 S.constraintVars)),
           gamma ^ (k + 1)) := by
       simp [constraintLineStepE, pow_succ]
-    rw [e, linesFold_spec y hev hl L _ _ (k + 1), List.map_cons, cSum_cons, readC_push]
+    rw [e, linesFold_spec y InF hev hl L _ _ (k + 1), List.map_cons, cSum_cons, readC_push]
     simp only [term, hev.memory, Polynomial.eval_mul, Polynomial.eval_add, eval_C, Polynomial.eval_X, hl]
     ring
 
 /-- **The constraint relation's terms and value at `t`**: `Σ_i γ^i M_i(t) W_i(t)` and the quotient's term. -/
-theorem constraintRelationE_read (pw : List E) (parts : List (TablePart E)) (hparts : parts.length = 6)
+theorem constraintRelationE_read (pw : List E) (cv : E) (parts : List (TablePart E)) (hparts : parts.length = 6)
     (hsent : ∀ o < 6, ∀ c ∈ sentColumns (tables.getD o default),
       sentVal (parts.getD o default) c = (c1P S c1 (.table (tables.getD o default).opcode c)).eval t)
-    (hw : w = wOf S t) (y : List E) (hev : EvOK S c1 t w ev y)
-    (hy : y = coordinatesAtE t (coordinateFunctionals (S.heights.getD opSha3 0))) (cv : E) :
+    (hw : w = wOf S t) (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w ev y InF)
+    (hF : ∀ tm ∈ (constraintRelationE S parts pw gamma t w cv).terms, InF tm)
+    (hy : y = coordinatesAtE t (coordinateFunctionals (S.heights.getD opSha3 0))) :
     ((constraintRelationE S parts pw gamma t w cv).terms.map fun tm ↦ tm.coefficient * ev tm.column tm.point).sum +
         (constraintRelationE S parts pw gamma t w cv).value =
       cSum gamma t 0 (constraintsP S c1 pw) + cv * w[S.constraintVars]! := by
   have hrw : S.constraintVars ≤ nD S := by unfold nD; omega
   have hlen6 : tables.length = 6 := tables_length
-  obtain ⟨a1, a2⟩ := tablesFold_spec S c1 gamma t w ev y hev hy (tables.zip parts) (fun tp htp ↦ by
+  have hF' : ∀ tm ∈ ((tables.zip parts).foldl (constraintTableStepE S gamma t w) ((0 : E), (#[] : Array (Term E)),
+      gamma ^ 0)).2.1, InF tm := fun tm htm ↦ hF tm (by
+    unfold constraintRelationE
+    dsimp only
+    rw [Array.mem_toList_iff]
+    exact linesFold_mono gamma t w _ _ _ _ tm (by rw [← pow_zero gamma]; exact htm))
+  obtain ⟨a1, a2⟩ := tablesFold_spec S c1 gamma t w ev y InF hev hy (tables.zip parts) (fun tp htp ↦ by
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp htp
     simp only [List.length_zip, hlen6, hparts, min_self] at hi
     simp only [List.getElem_zip]
@@ -254,7 +310,7 @@ theorem constraintRelationE_read (pw : List E) (parts : List (TablePart E)) (hpa
       rw [tables_opcode i hi] at this
       simp only [hj, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, List.contains_iff_mem] at this
       rw [hj]; exact this
-    · rw [hw]; exact vanishingRatioE_eval S t _ hrw) 0 #[] 0
+    · rw [hw]; exact vanishingRatioE_eval S t _ hrw) 0 #[] 0 hF'
   have hzip : (tables.zip parts).flatMap (fun tp ↦ tableConstraintsP S c1 tp.1) =
       tables.flatMap (tableConstraintsP S c1) := by
     rw [← List.flatMap_map (f := Prod.fst) (g := tableConstraintsP S c1), List.map_fst_zip (by omega)]
@@ -271,7 +327,7 @@ theorem constraintRelationE_read (pw : List E) (parts : List (TablePart E)) (hpa
   obtain ⟨A1, A2, A3⟩ := A
   simp only at a2
   rw [a2]
-  have b1 := linesFold_spec S c1 gamma t w ev y hev (by rw [hw]; exact vanishingRatioE_eval S t 1 hrw)
+  have b1 := linesFold_spec S c1 gamma t w ev y InF hev (by rw [hw]; exact vanishingRatioE_eval S t 1 hrw)
     (linesOf pw).zipIdx A1 A2 (0 + (tables.flatMap (tableConstraintsP S c1)).length)
   have hcs : cSum gamma t 0 (constraintsP S c1 pw) = cSum gamma t 0 (tables.flatMap (tableConstraintsP S c1)) +
       cSum gamma t (0 + (tables.flatMap (tableConstraintsP S c1)).length) (linesP S c1 pw) := by
