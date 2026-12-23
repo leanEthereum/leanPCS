@@ -58,10 +58,54 @@ theorem mapM_congr_pure {α β : Type} (f : α → ChannelM m β) (g : α → β
   | nil => rfl
   | cons a l ih => simp [List.mapM_cons, h, ih]
 
+omit [LawfulMonad m] in
+@[simp] theorem ite_pure {α : Type} (c : Prop) [Decidable c] (a b : α) :
+    (if c then (pure a : ChannelM m α) else pure b) = pure (if c then a else b) := by
+  split <;> rfl
+
+@[simp] theorem ite_yield {σ : Type} (c : Prop) [Decidable c] (a b : σ) :
+    (if c then ForInStep.yield a else ForInStep.yield b) = ForInStep.yield (if c then a else b) := by
+  split <;> rfl
+
+/-- A loop whose body matches on an option and is pure in each case. -/
+theorem forIn_option_pure {β σ α : Type} (l : List β) (init : σ) (get : β → σ → Option α) (F : β → σ → α → σ)
+    (G : β → σ → σ) :
+    forIn (m := ChannelM m) l init (fun b s ↦ match get b s with
+        | some q => pure (ForInStep.yield (F b s q))
+        | none => pure (ForInStep.yield (G b s))) =
+      pure (l.foldl (fun s b ↦ (get b s).elim (G b s) (F b s)) init) := by
+  rw [← List.forIn_pure_yield_eq_foldl]
+  congr 1
+  funext b s
+  cases get b s <;> rfl
+
+/-- `forIn_option_pure` for a body equal to such a match. -/
+theorem forIn_option_pure' {β σ α : Type} (l : List β) (init : σ) (get : β → σ → Option α) (F : β → σ → α → σ)
+    (G : β → σ → σ) (f : β → σ → ChannelM m (ForInStep σ))
+    (hf : ∀ b s, f b s = match get b s with
+        | some q => pure (ForInStep.yield (F b s q))
+        | none => pure (ForInStep.yield (G b s))) :
+    forIn l init f = pure (l.foldl (fun s b ↦ (get b s).elim (G b s) (F b s)) init) := by
+  rw [← forIn_option_pure]
+  congr 1
+  funext b s
+  exact hf b s
+
 /-! ## The sums -/
 
 /-- `UniStatement.esum`, by `foldl`. -/
 theorem esum_def (l : List E) : UniStatement.esum l = l.foldl (· + ·) 0 := rfl
+
+@[simp] theorem sumMap_pure {α : Type} (items : List α) (g : α → E) :
+    (sumMap items (fun a ↦ pure (g a)) : ChannelM m E) = pure (UniStatement.esum (items.map g)) := by
+  simp only [sumMap, zero_eq, pure_bind, esum_def, List.foldl_map]
+  exact foldlM_congr_pure _ _ (fun b a ↦ by simp) items 0
+
+theorem flatMapM_pure' {α β : Type} (l : List α) (f : α → List β) :
+    l.flatMapM (m := ChannelM m) (fun a ↦ pure (f a)) = pure (l.flatMap f) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp [List.flatMapM_cons, ih]
 
 theorem sumList_eq (l : List E) : (sumList l : ChannelM m E) = pure (UniStatement.esum l) := by
   simp only [sumList, zero_eq, pure_bind]
