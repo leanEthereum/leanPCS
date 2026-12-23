@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.End.Steps
+public import Membership.Zk.Compose.End.Pre
 
 /-!
 # Membership v5d's zero knowledge: the end-to-end composition (WP-ZK3)
@@ -13,4 +13,5 @@ public import Membership.Zk.Compose.End.Steps
 * `Boundary.lean`: the end of `W`'s hybrids is the start of `T`'s (`boundary_eq_with`).
 * `Steps.lean`: leanPCS's steps for `W` and `T` (`layout_close`), the other steps as statements (`RealClose`,
   `BoundaryEq`, `EndClose`, `EnvCost`), and zero knowledge from them (`zeroKnowledge_of_steps`).
+* `Pre.lean`: zero knowledge with a pre-proof phase from the same steps (`zeroKnowledgePre_of_steps`).
 -/
