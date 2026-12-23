@@ -5,14 +5,28 @@ public import Spec.Frame.Frame
 /-!
 # Recorded verifier graphs
 
-The language the PIOP contracts are generated from (`crates/evm_link`, `crates/membership/evm/src/record.rs`,
-`crates/leanvm/statement`'s recorder): a straight-line graph of field operations, Keccak-256 transcript steps and
-calldata reads, with the values it requires zero or nonzero and the words of the claims it returns.
+The language the PIOP contracts are compiled from, and the language of π1's recorded verifier, which π2's circuit
+compiles: a straight-line graph of operations on 256-bit EVM words, Keccak-256 transcript steps and calldata reads,
+with the values it requires zero and nonzero, and the PCS claims whose `pcs_statement` the contract returns.
 
-Port in progress (WP0 froze the names): what is marked `STUB(WP-…)` is a placeholder, an `opaque`
-constant or a placeholder body, which the named work package replaces by the transcription of the Rust,
-keeping the name. The signatures are WP0's best reading of the Rust; the package that fills a stub may refine
-its signature, and says so.
+The nodes are the union of the two recorders' (`crates/membership/evm/src/record.rs`'s `Node`, for membership;
+`crates/leanvm/statement/src/evm/record.rs`'s `Node`, for π1 and π2), each as the code the generator gives it
+(`crates/membership/evm/src/codegen.rs`, `crates/leanvm/statement/src/evm/codegen.rs`, their `Dag::code`), with
+calldata offsets made absolute:
+
+| membership's node | leanVM's node | here |
+|---|---|---|
+| `Const` | `Const` | `const` |
+| `Statement(k)`: 8 bytes at `msg + 8 k` | `Statement(k)`: 8 bytes at `msg + 8 k` | `calldata (msg + 8 k) 8` |
+| `Root(2 j)`, `Root(2 j + 1)`: root `j`'s first 16 bytes, its last 24 | `Input { offset, len }`: `len` bytes at the stream's `offset` | `calldata offset len` |
+| `Input(i)`: 24 bytes at `SCALARS + 24 i` | | `calldata offset 24` |
+| `Add`, `Mul`, `Frobenius` | `Add`, `Mul` | `add`, `mul`, `frob` |
+| `Seed`: the name, the circuit's commitment, the resolved claim | `Seed`: the name, the IV, the bytes before the stream | `seed` (`Graph.seedPrefix`, `Graph.seedLen`) |
+| `Hash(state, scalars, n)`: the state and `n` scalars' words | `Hash(state, from, to)`: the state and a run of the stream | `absorb`, `hash` |
+| `Low` | `Low`, `Narrow`, `Wide`, `Bits`, `RingWeight` | `low`, `narrow`, `wide`, `bits`, `ringWeight` |
+
+The outputs are `codegen::Word`s (membership's `Calldata` and `Index`, leanVM's `Stream` and `Const`), and the claims
+`evm_link::LeanClaim`s of them (`crates/evm_link/src/lib.rs`). `Spec.Evm.run` gives a graph its meaning.
 -/
 
 @[expose] public section
@@ -21,46 +35,98 @@ namespace Spec.Evm
 
 open LeanVM.Parameters
 
-/-- **A node** of a recorded graph; operands are indices of earlier nodes. STUB(WP-S1): the constructors are the old
-graphs' (`legacy/RecGraph/RecGraph/Node.lean`, `legacy/Implementation/Node.lean`), to be aligned with the deployed
-recorders. -/
+/-- **A node** of a recorded graph; operands are indices of earlier nodes. Its value is a 256-bit EVM word (an
+element `c0 + c1 y + c2 y²` of `E` is the word `c0 + 2^64 c1 + 2^128 c2`, `ofE`), or for a hash the Keccak state
+whose digest is the word. -/
 inductive Node where
-  /-- A constant of `E`. -/
+  /-- A constant of `E` (`PUSH`). -/
   | const (x : E)
-  /-- The scalar of `len` bytes, big-endian, at byte `offset` of the calldata. -/
+  /-- The big-endian number of the `len ≤ 32` bytes at byte `offset` of the calldata (`CALLDATALOAD`, shifted or
+  masked). -/
   | calldata (offset len : Nat)
+  /-- `a + b` in `E`: the words' `XOR`. -/
   | add (a b : Nat)
+  /-- `a · b` in `E`: `FIELD_MUL`, the product of the words' low 192 bits. -/
   | mul (a b : Nat)
-  /-- `a⁻¹` (`0` to `0`). -/
-  | inv (a : Nat)
-  /-- `a^(2^64)`. -/
+  /-- `a^(2^64)`: `(c0, c1, c2) ↦ (c0, c2, c1 + c2)` by shifts and masks (membership's `Frobenius`). -/
   | frob (a : Nat)
-  /-- The transcript's seed: the hash of its label. -/
+  /-- The transcript's seed: Keccak-256 of `Graph.seedPrefix` and the calldata's first `Graph.seedLen` bytes. -/
   | seed
-  /-- The transcript's step: the hash of the state `state` and of the calldata bytes `from .. to`. -/
+  /-- The transcript's step: Keccak-256 of the state `state`'s word and of the calldata's bytes `from .. to`
+  (leanVM's `Hash`). -/
   | hash (state «from» to : Nat)
-  /-- The low 192 bits of a state: a challenge. -/
+  /-- The transcript's step: Keccak-256 of the state `state`'s word and of the scalars' words, in order (membership's
+  `Hash`). -/
+  | absorb (state : Nat) (scalars : List Nat)
+  /-- A state's low 192 bits: a challenge. -/
   | low (h : Nat)
-  /-- Challenge `k` of the wide draw whose hash is the node `h`. -/
+  /-- A state's low 160 bits: a narrow challenge. -/
+  | narrow (h : Nat)
+  /-- Challenge `k` (`1 ≤ k < 5`) of the wide draw whose hash is the node `h`: the sponge's rate bytes
+  `8 + 24 k .. 32 + 24 k` after its last permutation, big-endian (π1-rec4's; no EVM code computes it). -/
   | wide (h k : Nat)
-  deriving Inhabited
+  /-- `(v >> shift) mod 2^width` of the word `v` (no mask when `width ≥ 64`). -/
+  | bits (v shift width : Nat)
+  /-- The ring switch's weight at a point (`ring_tower::weight_at`, `evm::kernel`'s code): kernel `kernel` of
+  `Graph.kernels`, the point's `n` coordinates, `1 + r`'s `n`, then the map's six. -/
+  | ringWeight (kernel n : Nat)
+  deriving Inhabited, DecidableEq
 
-/-- **A word** the contract writes: a node's value, a constant, a calldata word. -/
+/-- The nodes a node reads (a ring-weight node's are its kernel's). -/
+def Node.operands (kernels : Array (List Nat)) : Node → List Nat
+  | .add a b | .mul a b => [a, b]
+  | .frob a | .low a | .narrow a | .wide a _ | .bits a _ _ | .hash a _ _ => [a]
+  | .absorb s scalars => s :: scalars
+  | .ringWeight k _ => kernels.getD k []
+  | _ => []
+
+/-- **A word** the contract writes: a node's value, a constant, the 32 bytes of the calldata at an offset. -/
 inductive Word where
   | node (i : Nat)
   | const (w : Nat)
   | calldata (offset : Nat)
   deriving Inhabited, DecidableEq
 
-/-- **A recorded graph**: its nodes in creation order, the values required zero and then nonzero, the words of the
-claims whose `pcs_statement` the contract returns (in order), and the calldata's length. -/
+/-- **A leanPCS claim's fields** as words (`evm_link::LeanClaim`): the root's first 32 bytes, a word whose top 8 bytes
+are the root's last 8, the out-of-domain answer, the point's coordinates and the value (elements: the words' low 24
+bytes). -/
+structure Claim where
+  rootHead : Word
+  rootTail : Word
+  ood : Word
+  point : List Word
+  value : Word
+  deriving Inhabited, DecidableEq
+
+/-- **A recorded graph** with how its contract is entered and seeded and what it returns: its nodes in creation order,
+the ring-weight kernels' operands, the values required zero and then nonzero; the statement's `given` claim hashes
+(calldata offset, count: 40 bytes each, which the contract copies unchecked) and its `claims`; the seed's constant
+prefix (the transcript's name, then the circuit's commitment or the program's IV) and how many calldata bytes it then
+hashes; the resolved claim's key and message lengths `k`, `m`; the calldata's length.
+
+Refines WP0's stub: `claims` are `Claim`s, and `kernels`, `given`, `seedPrefix`, `seedLen`, `keyLen`, `msgLen` are
+added. -/
 structure Graph where
   nodes : Array Node
+  kernels : Array (List Nat)
   zero : List Nat
   nonzero : List Nat
-  claims : List (List Word)
+  given : Nat × Nat
+  claims : List Claim
+  seedPrefix : Bytes
+  seedLen : Nat
+  keyLen : Nat
+  msgLen : Nat
   inputLen : Nat
   deriving Inhabited
+
+/-- **A well-formed graph**: every node reads only nodes before it, and every check and claim word names a node. The
+recorders write only such graphs. -/
+def Graph.WellFormed (g : Graph) : Prop :=
+  (∀ i (h : i < g.nodes.size), ∀ a ∈ (g.nodes[i]).operands g.kernels, a < i) ∧
+  (∀ a ∈ g.zero ++ g.nonzero, a < g.nodes.size) ∧
+  (∀ c ∈ g.claims, ∀ id, Word.node id ∈ c.rootHead :: c.rootTail :: c.ood :: c.value :: c.point →
+    id < g.nodes.size)
 
 end Spec.Evm
 
