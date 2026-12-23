@@ -67,8 +67,9 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     `gkr::prove_products_rebuilt` runs in three passes over the windows: round 0's messages, round 1's on each window
     folded once, and the fold by both challenges, a quarter of the level, which the later rounds take
     (`rebuilt_leaf_layer`). `build_leaves` and the windows share their plan (`LeafPlan`). Tested in `leaf::tests`.
-- **The memory modes and the aggregation's prover time** (2026-12-23, [`notes/x6h-agg.md`](../../notes/x6h-agg.md);
-  the same proofs, the aggregate proofs still byte-identical to leanVM 6a633f64's):
+- **The memory modes and the aggregation's prover time** (2026-12-23, measured in
+  [`mobile/aggregate`](../../mobile/aggregate/README.md); the same proofs, the aggregate proofs still byte-identical
+  to leanVM 6a633f64's):
   - `pcs::whir::Memory` (`Full`, `Medium`, `Low`), `whir::set_memory` and `memory`,
     `lean_vm_core::BaseProver::set_memory` and `dispatch::TieredProver::set_memory` (`Memory` re-exported by both),
     the aggregator's `--memory`.

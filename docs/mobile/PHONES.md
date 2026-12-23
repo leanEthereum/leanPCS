@@ -80,6 +80,12 @@ them in one leanVM node. On a phone: `BENCH=aggregate NDK=... sh mobile/android/
 `./aggregate_base --threads 8 --repeat 1 membership.pcs` (likewise `a.pcs`, `b.pcs`; `--low-memory` on 4 GB phones); on the iPhone,
 `testAggregation` ([`mobile/ios`](../../mobile/ios/README.md)) with the files in `mobile/ios/pcs/`.
 
+The figures above are warm proofs, with π2's per-circuit setup and the aggregation guest's compilation apart. A
+process that proves once pays both (each mostly one thread's work); `mobile/e2e` runs the pipeline and the
+aggregation in one process and overlaps them ([`../prover.md`](../prover.md)): `BENCH=e2e NDK=... sh
+mobile/android/build.sh`, then `LEANVM_TRACE=. ./e2e_base --once` (`--memory low` on 4 GB phones). Not yet run on a
+phone.
+
 The devices (us-west-2): Galaxy S21 `BD033A4151EB4C06BB755BBB0715C3C9`, Pixel 3a `F1C3B0D61013491A8EE2FA19FAA80306`,
 Galaxy A14 5G `79F9A58D576F4D2AB1A8AAF683201ADB`, Galaxy A15 `9B74AD95597D4BF39827A4EAD83B9F6D`,
 Galaxy S25 (Android 15) `69977E819F314BD481F194580E8EFC16`, Galaxy A56

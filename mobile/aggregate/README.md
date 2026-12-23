@@ -33,16 +33,25 @@ Options: `--threads N` (0, the default: leanVM's count), `--repeat N` (warm proo
 full|medium|low|auto` (`dispatch::TieredProver::set_memory`, `full` by default: the same proof, a lower peak, slower;
 [`crates/upstream/README.md`](../../crates/upstream/README.md)); `--low-memory` is `--memory low`, `--log-inv-rate R`
 (1, the default, to 4: a smaller proof, slower), `--keep I,J,...` (a measurement: only those openings of each file,
-under their own statement). `BENCH_TRACING=1` prints the last proof's trace tree; the first proof's line gives the
-guest's rows by table ([`notes/x6h-agg.md`](../../notes/x6h-agg.md)). `medium` is for phones of 8 GB (3.7 GB
-available), `low` for those of 4 GB; `auto` picks by `MemAvailable`: `full` from 6 GiB, `medium` from 3.5 GiB, else
-`low`.
+under their own statement). `BENCH_TRACING=1` prints the last proof's trace tree. The first proof's line gives the
+guest's rows by table: the aggregation's cost is a step function of them, since its tables are padded to powers of
+two. `medium` is for phones of 8 GB (3.7 GB available), `low` for those of 4 GB; `auto` picks by `MemAvailable`:
+`full` from 6 GiB, `medium` from 3.5 GiB, else `low`.
 
-x86 (AMD Ryzen 7 PRO 8700GE, 8 threads, `taskset -c 0-7`; 2026-12-23; the median of 3 warm proofs, the process's peak
-resident memory), the same proofs in both modes and as leanVM `6a633f64`'s:
+x86 (AMD Ryzen 7 PRO 8700GE, 8 threads, `taskset -c 0-7`; 2026-12-24; medians of 5 interleaved runs, each the median
+of 3 warm proofs; the process's peak resident memory). In parentheses: before the prover's speedups (each opening's
+hints a task of the pool, the low-memory leaves rebuilt a chunk a task), measured in the same runs. Every mode gives
+the same proof bytes, and they are leanVM `6a633f64`'s:
 
 | | Membership (3 openings) | 2.a (6) | 2.b (7) |
 |---|---|---|---|
-| default | 0.47 s, 2.19 GB | 0.89 s, 4.13 GB | 0.94 s, 4.44 GB |
-| `--low-memory` | 0.68 s, **0.88 GB** | 1.38 s, **1.53 GB** | 1.49 s, **1.63 GB** |
-| leanVM `6a633f64`'s `--low-memory` (jemalloc) | 0.47 s, 2.27 GB | 0.95 s, 2.92 GB | |
+| `full` (default) | 0.47 s (0.51), 2.20 GB | 0.89 s (0.90), 4.14 GB | 0.89 s (0.95), 4.45 GB |
+| `medium` | 0.53 s, 1.52 GB | 0.97 s, 2.81 GB | 1.02 s, 3.11 GB |
+| `low` | 0.62 s (0.75), **0.88 GB** | 1.17 s (1.40), **1.54 GB** | 1.29 s (1.51), **1.64 GB** |
+| leanVM `6a633f64`'s `--low-memory` (jemalloc; 2026-12-23) | 0.47 s, 2.27 GB | 0.95 s, 2.92 GB | |
+
+The host was shared with other jobs during these runs: the runs of one configuration spread by up to 15%.
+
+The recursion and its aggregation in one process, their setups overlapped (from a cold start, the same proofs):
+[`mobile/e2e`](../e2e/src/main.rs), [`docs/prover.md`](../../docs/prover.md). `BENCH=e2e sh mobile/android/build.sh`
+builds it for Android.
