@@ -15,7 +15,9 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Main.lean` 
 
 `zeroKnowledge_holds : ZeroKnowledge zkSimulator zkBound`, for any `ZkLayout` with its facts
 (`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`), from the steps of `Stop/Real.lean`, `Step/` and
-`Simulator.lean` (`zeroKnowledge_of_steps`). Every world after the real one runs the opening that
+`Simulator.lean` (`zeroKnowledge_of_steps`). The three steps between `romWorldE` and the ideal
+world hold for every environment (`Environment`, `Hybrids.lean`); the distinguisher's
+(`envOf`) is the one used here (`romWorld_eq_romWorldE`, `envOf_callsAtMost`). Every world after the real one runs the opening that
 stops at the first fold challenge of level `0` in `K`, on both sides of the Fiat-Shamir run
 (`stopInK`, `stopScript`), and so does the simulator:
 
@@ -143,6 +145,28 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
 for the simulator `zkSimulator`, within `zkBound`, given the layout's facts. -/
 theorem zeroKnowledge_holds : ZeroKnowledge zkSimulator zkBound :=
   zeroKnowledge_of_steps real_close_rom rom_close_lazy lazy_close_fake refuse_close ideal_eq
+
+/-! ## The steps, for every environment -/
+
+/-- info: 'LeanPcs.Zk.Masked.rom_close_lazy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms rom_close_lazy
+
+/-- info: 'LeanPcs.Zk.Masked.lazy_close_fake' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms lazy_close_fake
+
+/-- info: 'LeanPcs.Zk.Masked.refuse_close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms refuse_close
+
+/-- info: 'LeanPcs.Zk.Masked.romWorld_eq_romWorldE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms romWorld_eq_romWorldE
+
+/-- info: 'LeanPcs.Zk.Masked.envOf_callsAtMost' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms envOf_callsAtMost
 
 end LeanPcs.Zk.Masked
 

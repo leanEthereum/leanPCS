@@ -48,7 +48,7 @@ noncomputable def turnsBad (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) �
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 
-/-- **The history turns bad rarely**: for an environment of at most `Q` calls of `π` and `π⁻¹`,
+/-- **The history turns bad rarely**: for an environment of at most `Q` calls,
 in the run of the honest table's strategy in the environment after the environment's choice,
 the history turns bad (`GBad`) with probability at most `wordsError Q`. -/
 def EverBadLe : Prop :=

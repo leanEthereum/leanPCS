@@ -97,7 +97,7 @@ noncomputable def turnsLeafBadPlain (c : EnvChoice × (RomSim × RomCache)) :
   else pure False
 
 /-- **The history turns bad with probability at most `ε Q`, over `plainBase`**: for a
-environment of at most `Q` calls of `π` and `π⁻¹`, in the run of the honest table's strategy in
+environment of at most `Q` calls, in the run of the honest table's strategy in
 the environment after the environment's choice, the history turns bad (`LeafBad`) with
 probability at most `ε Q`. It is `EverBadLe` with the bad histories of `M1` and the error `ε`. -/
 def LeafBadPlainLe (ε : Nat → ℝ≥0∞) : Prop :=

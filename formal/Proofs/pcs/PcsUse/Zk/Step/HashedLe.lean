@@ -628,7 +628,7 @@ theorem lazyGame_cost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pi
   · exact cost_pure _ _
 
 /-- **The logged world makes at most `Q + 2^82` queries of `H`**, for an environment of at most
-`Q` calls of `π` and `π⁻¹`: the indifferentiability simulator asks `H` at most once for each call
+`Q` calls: the indifferentiability simulator asks `H` at most once for each call
 of the game, and the honest side makes at most `2^82`. -/
 theorem hashed_le_proved : HashedLe fun Q ↦ Q + 2 ^ 82 := by
   intro env Q hD z hz

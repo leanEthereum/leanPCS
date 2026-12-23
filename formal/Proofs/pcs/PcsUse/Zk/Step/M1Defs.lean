@@ -121,7 +121,7 @@ noncomputable def turnsLeafBad (c : EnvChoice × (RomSim × QState)) : ProbComp 
   else pure False
 
 /-- **The history turns bad with probability at most `ε Q`**: for an environment of at most `Q`
-calls of `π` and `π⁻¹`, in the run of the honest table's strategy in the environment over
+calls, in the run of the honest table's strategy in the environment over
 `quietBase` after the environment's choice, the history turns bad (`LeafBad`) with probability
 at most `ε Q`. -/
 def LeafBadLe (ε : Nat → ℝ≥0∞) : Prop :=
@@ -129,7 +129,7 @@ def LeafBadLe (ε : Nat → ℝ≥0∞) : Prop :=
     Pr{let b ← choiceRun quietBase env quietStart >>= turnsLeafBad}[b] ≤ ε Q
 
 /-- **The logged world makes at most `N Q` queries of `H`**, for an environment of at most `Q`
-calls of `π` and `π⁻¹`. -/
+calls. -/
 def HashedLe (N : Nat → Nat) : Prop :=
   ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
     ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N Q

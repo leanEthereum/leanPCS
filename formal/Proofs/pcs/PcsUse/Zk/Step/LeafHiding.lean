@@ -9,8 +9,8 @@ public import PcsUse.Zk.Step.LeafEnv
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LeafHiding.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-An environment is turned into one whose point always hides the data (`hidingDistinguisher`), of
-the same number of calls (`hidingDistinguisher_callsAtMost`). The history of its run turns bad
+An environment is turned into one whose point always hides the data (`hidingEnv`), of
+the same number of calls (`hidingEnv_callsAtMost`). The history of its run turns bad
 (`LeafBad`) at least as often (`turnsLeafBadPlain_le_hiding`): the two runs are one until an
 `announce`, which the first answers by nothing where its point does not hide the data, ending the
 history, and the second by a point; a history that is bad when it ends so is bad however it goes
@@ -37,22 +37,22 @@ open scoped ENNReal
 /-! ## The environment -/
 
 /-- **An environment whose point hides the data**: its choice read through `hidingChoice`. -/
-noncomputable def hidingDistinguisher (env : Environment) :
+noncomputable def hidingEnv (env : Environment) :
     Environment :=
   env >>= fun c ↦ pure (hidingChoice c)
 
 /-- The environment whose point hides the data makes as many calls. -/
-theorem hidingDistinguisher_callsAtMost {env : Environment} {Q : Nat}
-    (hD : env.CallsAtMost Q) : (hidingDistinguisher env).CallsAtMost Q := by
+theorem hidingEnv_callsAtMost {env : Environment} {Q : Nat}
+    (hD : env.CallsAtMost Q) : (hidingEnv env).CallsAtMost Q := by
   intro commitment proof
-  simpa only [hidingDistinguisher, hidingChoice, bind_assoc, pure_bind] using hD commitment proof
+  simpa only [hidingEnv, hidingChoice, bind_assoc, pure_bind] using hD commitment proof
 
 /-- **The choice of the environment whose point hides the data**, in the run: the
 environment's choice read through `hidingChoice`, with the state it leaves. -/
 theorem choiceRun_hiding (env : Environment) (s : RomSim × RomCache) :
-    choiceRun plainBase (hidingDistinguisher env) s =
+    choiceRun plainBase (hidingEnv env) s =
       choiceRun plainBase env s >>= fun c ↦ pure (hidingChoice c.1, c.2) := by
-  rw [choiceRun, choiceRun, hidingDistinguisher, lazyOps_env, lazyOps_env, embedE_bind, inRom_bind,
+  rw [choiceRun, choiceRun, hidingEnv, lazyOps_env, lazyOps_env, embedE_bind, inRom_bind,
     StateT.run_bind]
   refine bind_congr fun c ↦ ?_
   rw [embedE_pure, inRom_pure, StateT.run_pure]

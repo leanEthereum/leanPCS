@@ -77,7 +77,7 @@ theorem turnsLeafBadPlain_hiding_le (c : EnvChoice × (RomSim × RomCache)) :
 theorem leafBad_le_proved :
     LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q) := by
   intro env Q hD
-  have hideal := run_le_ideal (hidingDistinguisher_callsAtMost hD)
+  have hideal := run_le_ideal (hidingEnv_callsAtMost hD)
     (fun n logInvRate ↦ LeafOpen n logInvRate)
     (ENNReal.ofReal (goodError + leafError))
     (fun n logInvRate hvalid choose hchoose queries hqueries ↦
