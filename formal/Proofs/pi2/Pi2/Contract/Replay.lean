@@ -61,10 +61,14 @@ def inputR (len : Nat) : RecM Nat := do
 
 /-- `next_root`: its two calldata nodes and its position. -/
 def nextRootR : RecM ((Nat × Nat) × Nat) := do
-  let p := (← get).cursor
-  let head ← inputR g 16
-  let tail ← inputR g 24
-  pure ((head, tail), p)
+  let p ← takeR 40
+  lift do pure ((← look g (.calldata (base + p) 16), ← look g (.calldata (base + p + 16) 24)), p)
+
+/-- A claim hash's 40 bytes as five 8-byte words (`next_integer(8)` five times), and its position. -/
+def hashWordsR : RecM (List Nat × Nat) := do
+  let p ← takeR 40
+  let ws ← lift ((List.range 5).mapM fun k ↦ look g (.calldata (base + p + 8 * k) 8))
+  pure (ws, p)
 
 /-- `sample`: the state hashed with the bytes read since the last challenge, its low 192 bits. -/
 def sampleR : RecM Nat := fun s ↦ do
@@ -216,8 +220,7 @@ def readPublicR (reads : List Read) (statement : List Nat) : RecM (List Nat × L
     | .scalar => do return (acc.1 ++ [← inputR g 24], acc.2)
     | .narrow => do return (acc.1 ++ [← inputR g 20], acc.2)
     | .hash => do
-      let p := (← get).cursor
-      let ws ← (List.range 5).mapM fun _ ↦ inputR g 8
+      let (ws, p) ← hashWordsR g
       return (acc.1 ++ ws, acc.2.1 ++ [p], acc.2.2))
     (statement, [], [])
 
@@ -275,6 +278,25 @@ def witnessByValuesR (a : Array Nat) (rho : Nat) (w : Array Nat) (r mm : Nat) : 
   let point ← paddedR g (rhos.toList ++ (w.toList.drop r).take (mm - r)) (stackVars mm).1
   pure (point, ← atR fold 0)
 
+/-- A group's indicators summed, `Σ_p 1/d_p = N_g / D_g`, by `N ← N d + D`, `D ← D d`. -/
+def groupFractionR (spec : VerifierSpec) (zt : Array Nat) (grp : Group) : Option (Nat × Nat) := do
+  let dens ← grp.pairs.mapM fun p ↦ do
+    let sp := spec.pairs.getD p default
+    add g (← atR zt sp.logRows) (← cnst g (kE sp.z))
+  let one ← cnst g 1
+  (dens.drop 1).foldlM (fun (nd : Nat × Nat) x ↦ do
+    pure (← add g (← mul g nd.1 x) nd.2, ← mul g nd.2 x)) (one, ← dens.head?)
+
+/-- The pushes' fraction `A / B` with the fold values, and `v_0`. -/
+def pushesR (spec : VerifierSpec) (cells gammas zt : Array Nat) (groups : List (Nat × Nat)) :
+    Option (Nat × Nat × Nat) := do
+  let v0 ← atR cells 0
+  let acc ← (spec.groups.zip groups).foldlM (fun acc (grp, (numerator, denominator)) ↦ do
+    let value ← add g (← formulaR g grp.formula (fun c ↦ atR cells (c ^^^ grp.role)) gammas) v0
+    addFractionR g acc (← if grp.pairs.length = 1 then pure value else mul g numerator value) denominator) none
+  let (num, den) ← fractionOfR g (← kappaShareR g spec (← atR zt 0) acc)
+  pure (v0, num, den)
+
 /-- **The reduction with the fold values** after `t` (`reduce`, D8t). -/
 def reduceValuesR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
   let (mm, r) := (spec.logN, spec.logRow)
@@ -285,23 +307,11 @@ def reduceValuesR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
     let w ← digitsR g head.t mm
     let cells ← foldCellsR g w a r
     let zt ← blockVanishingR g spec head.t
-    let groups ← spec.groups.mapM fun grp ↦ do
-      let dens ← grp.pairs.mapM fun p ↦ do
-        let sp := spec.pairs.getD p default
-        add g (← atR zt sp.logRows) (← cnst g (kE sp.z))
-      let one ← cnst g 1
-      (dens.drop 1).foldlM (fun (nd : Nat × Nat) x ↦ do
-        pure (← add g (← mul g nd.1 x) nd.2, ← mul g nd.2 x)) (one, dens.headD 0)
+    let groups ← spec.groups.mapM (groupFractionR g spec zt)
     let gammas ← powersR g head.gamma (spec.maxGamma + 1)
     let (cNum, cDen) ← publicSideR g spec head.scalars.toArray head.alpha gammas
     pure (w, cells, zt, groups, gammas, cNum, cDen)
-  let (v0, num, den) ← lift do
-    let v0 ← atR cells 0
-    let acc ← (spec.groups.zip groups).foldlM (fun acc (grp, (numerator, denominator)) ↦ do
-      let value ← add g (← formulaR g grp.formula (fun c ↦ atR cells (c ^^^ grp.role)) gammas) v0
-      addFractionR g acc (← if grp.pairs.length = 1 then pure value else mul g numerator value) denominator) none
-    let (num, den) ← fractionOfR g (← kappaShareR g spec (← atR zt 0) acc)
-    pure (v0, num, den)
+  let (v0, num, den) ← lift (pushesR g spec cells gammas zt groups)
   let quotient ← quotientClaimR g w head.alpha head.t sigmaT den cDen fun z aT aS cH ↦ do
     let l ← mul g (← mul g (← mul g z cH) cNum) den
     let inner ← add g (← mul g den (← add g (← mul g v0 aS) (← mul g v0 aT))) (← mul g (← mul g z num) aT)
