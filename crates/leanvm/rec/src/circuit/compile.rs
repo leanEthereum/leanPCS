@@ -65,9 +65,11 @@ const FIT_LOG_N: u8 = 24;
 pub const LOG_WIDTH: u8 = 3;
 
 /// S32's rows: 32 positions ([`super::keccak32::S32`]: one row a slice, 49,152 positions a permutation;
-/// `docs/recursion.md`). π2's circuit in them fits `2^23` positions where D8t's needs `2^24`, for 24 more values at
-/// `t` in the transcript (576 B of calldata). The PIOP is generic in the width; the IV binds it (`Circuit::digest`
-/// hashes `log_row`).
+/// `docs/recursion.md`). π2's circuit in them fits `2^23` positions where D8t's needs `2^24`, for 11 more values at
+/// `t` in the transcript (264 B of calldata: the block fold's 20, `pi2::verifier::Fold::Block`). Every product a
+/// formula reads lies in one half of the row (S32's cells placed so, `E` units aligned blocks of 8), which the block
+/// fold needs. The PIOP is generic in the width; the IV binds it and the layout (`Circuit::digest` hashes `log_row`
+/// and the formulas).
 pub const S32_LOG_WIDTH: u8 = 5;
 
 /// The rows `PI2_ROWS` names for the tests and `bench.sh`: `8` (D8t's, [`LOG_WIDTH`], when unset) or `32` (S32's,
@@ -78,19 +80,6 @@ pub fn log_width_from_env() -> u8 {
         Ok("32") => S32_LOG_WIDTH,
         Ok(other) => panic!("PI2_ROWS={other}: 8 or 32"),
     }
-}
-
-/// The block fold's layout (`PI2_FOLD=block`, with `PI2_ROWS=32`; `notes/x6h-wild.md`): S32's cells renumbered so
-/// that every product a formula reads lies in one half of its row (cells `0 .. 16` or `16 .. 32`), which
-/// `pi2::verifier::Fold::Block` needs. An option of the tests: unset, the circuits, proofs and contracts of 2.a and 2.b
-/// are unchanged. Read once a process.
-pub fn block_fold_from_env() -> bool {
-    static BLOCK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *BLOCK.get_or_init(|| match std::env::var("PI2_FOLD").as_deref() {
-        Err(_) | Ok("sumcheck") => false,
-        Ok("block") => true,
-        Ok(other) => panic!("PI2_FOLD={other}: sumcheck or block"),
-    })
 }
 
 /// What the Lean compiler checks before the expansion (`formal/RecCircuit/RecCircuit/Expand.lean`, `Graph.typed`):

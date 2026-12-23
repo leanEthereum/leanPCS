@@ -459,9 +459,9 @@ fn monomials_of(poly: &leanvm_rec::circuit::spec::Poly) -> Monomials {
     m
 }
 
-/// Where the cell (or role) `i` of S32's tables (`docs/recursion.md`) is in the row: `i`, or with the block fold's
-/// layout (`PI2_FOLD=block`; transcribed again from `notes/x6h-wild.md`) plane-rows 0, 1, 2 at cells 0–14, the table's
-/// cell 30 at 15, plane-rows 3, 4 at 16–25, the table's cells 25–29 at 26–30, 31 itself.
+/// Where the cell (or role) `i` of S32's tables (`docs/recursion.md`) is in the row, the block fold's layout
+/// (transcribed again from `docs/recursion.md`): plane-rows 0, 1, 2 at cells 0–14, the table's cell 30 at 15,
+/// plane-rows 3, 4 at 16–25, the table's cells 25–29 at 26–30, 31 itself.
 fn s32_at(i: usize) -> usize {
     #[rustfmt::skip]
     const BLOCK: [usize; 32] = [
@@ -470,7 +470,7 @@ fn s32_at(i: usize) -> usize {
         26, 27, 28, 29, 30,
         15, 31,
     ];
-    if leanvm_rec::circuit::compile::block_fold_from_env() { BLOCK[i] } else { i }
+    BLOCK[i]
 }
 
 /// The table's cell at the row's cell `cell` ([`s32_at`]'s inverse).

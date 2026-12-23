@@ -12,7 +12,8 @@
 //! | `slice` | `23 · 64` (rounds 0 … 22) | `x + 5y`: `B_j[x, y, z]` (after ρπ); `25 + x`: `C_(j+1)[x][z−1]`; 30: `RC_j[z]` at lane 0 | `x + 5y`: `χ[x, y] + Σ_y' χ[x−1, y'] + C_(j+1)[x+1][z−1]` (θ of round `j + 1` on χ's output), to round `j + 1`'s row of `ρπ(x, y, z)`; `25 + x`: `C_(j+1)[x][z] = Σ_y χ[x, y]`, to slice `z + 1`; 30, 31: spare |
 //! | `chi` | `⌈64 · planes / 5⌉` (round 23) | five plane-rows `k`: `5k + x`: `B_23`; `25 + k`: plane-row `k`'s ι bit | `5k + x`: `χ_x` (+ ι), the output; `25 .. 32`: spare |
 //!
-//! with `χ[x, y] = c_(x,y) + c_(x+2,y) + c_(x+1,y) c_(x+2,y)` (+ `c_30` at `(0, 0)`, ι). Every value has fan-out one:
+//! with `χ[x, y] = c_(x,y) + c_(x+2,y) + c_(x+1,y) c_(x+2,y)` (+ `c_30` at `(0, 0)`, ι). The table's cells are placed
+//! in the row by [`at`] (the block fold's layout: every product in one half of the row). Every value has fan-out one:
 //! `C_(j+1)[·][z]` is pushed once (to slice `z + 1`, which reads it for `D[x+1]`, and its own copy of it for `D[x−1]`
 //! is the row's own sum). The slices' chain is a cycle of rows, not of values: a row's sums read its `B` cells only, so
 //! they are produced before any row's outputs (the witness in value order).
@@ -35,14 +36,11 @@ pub struct S32 {
     chi: u16,
 }
 
-/// Where the table's cell (or role) `i` is in the row: `i` itself, or with the block fold's layout
-/// (`compile::block_fold_from_env`, `notes/x6h-wild.md`) the renumbering that puts every product in one half of the
-/// row: plane-rows 0, 1, 2 at `0 .. 15`, cell 30 (ι, or a spare) at 15, plane-rows 3, 4 at `16 .. 26`, cells
-/// `25 .. 30` (the sums, or the last round's ι bits) at `26 .. 31`, 31 itself.
+/// Where the table's cell (or role) `i` is in the row: the block fold's layout (`pi2::verifier::Fold::Block`,
+/// `docs/recursion.md`), which puts every product (χ's, inside a plane-row) in one half of the row: plane-rows 0, 1, 2
+/// at `0 .. 15`, cell 30 (ι, or a spare) at 15, plane-rows 3, 4 at `16 .. 26`, cells `25 .. 30` (the sums, or the last
+/// round's ι bits) at `26 .. 31`, 31 itself.
 fn at(i: usize) -> usize {
-    if !super::compile::block_fold_from_env() {
-        return i;
-    }
     match i {
         0..=14 | 31 => i,
         15..=29 => i + 1,

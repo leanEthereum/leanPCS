@@ -158,8 +158,8 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
         Ok(())
     );
 
-    // A flipped byte of the stream: the claims are not the ones the openings prove (with the sumcheck fold, the
-    // `σ(t)` the verifier solves for is not the setup's).
+    // A flipped byte of the stream: the claims are not the ones the openings prove (with the block fold, the
+    // `σ(t)` the verifier solves for may not be the setup's).
     for at in [0, stream.len() / 2, stream.len() - 1] {
         let mut bad = stream.clone();
         bad[at] ^= 0x20;
@@ -265,90 +265,7 @@ fn small_d16v() {
     honest_and_mutated(&built(&synth::small_d16v(11)), 24);
 }
 
-/// The sumcheck fold (`docs/recursion.md`) on the small circuit: the honest proof's four claims hold and the
-/// openings prove them; a flipped stream byte, a broken push, a public element or the public input changed: a false
-/// claim.
-#[test]
-fn small_d16v_sumcheck() {
-    let f = built_with(&synth::small_d16v(11), Fold::Sumcheck);
-    assert_eq!(
-        f.spec.values(),
-        4 * 4 + 3,
-        "4r + 1 coefficients, two scaled evaluations (σ(t) solved for)"
-    );
-    honest_and_mutated(&f, 24);
-}
-
-/// The sumcheck fold against a prover that sends a false `Θ` (what a broken witness needs for `Q`'s claim): the later
-/// rounds honest, so their sums carry the error, and `ĝ(r_1) / eq(0, r_1)` solved so that the last round checks. The
-/// verifier accepts the stream, but `W`'s first claim (its value `ĝ(r_1)` no longer `W`'s) and `Q`'s are false. On a
-/// broken witness, likewise. A stream with a round's coefficient or an evaluation changed: the `σ(t)` the verifier solves
-/// for is not the setup's, so the setup's claim is false.
-#[test]
-fn sumcheck_fold_rejects_a_false_theta() {
-    let f = built_with(&synth::small_d16v(11), Fold::Sumcheck);
-    let prove_as = |w: &[F64], cheat: Cheat| {
-        prove_cheating(
-            &f.circuit,
-            &f.spec,
-            &f.setup,
-            &f.iv,
-            &contract::claim_of(&f.public_input),
-            &f.values,
-            w,
-            false,
-            cheat,
-        )
-    };
-    for e in [F192::new(1, 0, 0), F192::new(0, 7, 3)] {
-        let proved = prove_as(&f.witness, Cheat::ShiftTheta(e));
-        assert_eq!(claims_hold(&proved, &f.setup), [false, true, false, true], "Θ + {e:?}");
-    }
-    let free = unconstrained(&f.circuit);
-    let i = (0..f.circuit.n())
-        .rev()
-        .find(|&i| !free[i])
-        .expect("a constrained position");
-    let mut bad = f.witness.clone();
-    bad[i] += F64(3);
-    let honest = prove_as(&bad, Cheat::None);
-    assert_eq!(
-        claims_hold(&honest, &f.setup),
-        only_q_false(&f.spec),
-        "a broken witness"
-    );
-    let shifted = prove_as(&bad, Cheat::ShiftTheta(F192::new(0, 0, 5)));
-    assert_eq!(
-        claims_hold(&shifted, &f.setup),
-        [false, true, false, true],
-        "a broken witness, Θ off"
-    );
-    // A round's coefficient or an evaluation changed (round 0's `c_0`, `c_1`, then later ones, `g_1`, `g_2`): the
-    // `σ(t)` the verifier solves for is not the setup's, so the setup's claim (at the same point) is false.
-    let stream = &prove_as(&f.witness, Cheat::None).stream;
-    let verify = |s: &[u8]| {
-        leanvm_rec::pi2::verifier::verify(
-            &f.spec,
-            &f.iv,
-            &contract::claim_of(&f.public_input),
-            s,
-            leanvm_statement::transcript::Checks::Enforce,
-        )
-        .expect("a stream of the right length")
-        .0
-    };
-    let honest_setup = verify(stream).setup;
-    let values_at = stream.len() - 24 * f.spec.values();
-    for k in [0usize, 1, 3, 8, 4 * 4, 4 * 4 + 1, 4 * 4 + 2] {
-        let mut bad_stream = stream.clone();
-        bad_stream[values_at + 24 * k + 23] ^= 1;
-        let setup = verify(&bad_stream).setup;
-        assert_eq!(setup.0, honest_setup.0, "value {k}: the setup's point is fixed before the sumcheck");
-        assert_ne!(setup.1, honest_setup.1, "value {k} after t changed: σ(t) not the setup's");
-    }
-}
-
-/// The block fold (`notes/x6h-wild.md`) on the small circuit: the honest proof's three claims hold and the openings
+/// The block fold (`docs/recursion.md`) on the small circuit: the honest proof's three claims hold and the openings
 /// prove them; a flipped stream byte, a broken push, a public element or the public input changed: a false claim.
 #[test]
 fn small_d16v_block() {
@@ -394,6 +311,12 @@ fn block_fold_rejects_a_false_theta() {
         claims_hold(&honest, &f.setup),
         only_q_false(&f.spec),
         "a broken witness"
+    );
+    let shifted = prove_as(&bad, Cheat::ShiftTheta(F192::new(0, 0, 5)));
+    assert_eq!(
+        claims_hold(&shifted, &f.setup),
+        [true, false, false],
+        "a broken witness, Θ off"
     );
     let honest_proved = prove_as(&f.witness, Cheat::None);
     let stream = &honest_proved.stream;
@@ -493,7 +416,7 @@ fn block_identity_on_random_values() {
                     term = term * (z + xs[j]) * leanvm_rec::pi2::verifier::inverse(xs[i] + xs[j]);
                 }
             }
-            want = want + term;
+            want += term;
         }
         assert!(want == p_at(z), "round {round}: P is a cubic");
         // The zero cells: Θ's constant part (the constants' share) is not zero somewhere, so the weights matter.
@@ -1049,12 +972,12 @@ fn contract_checks(design: Design, fold: Fold) {
             None,
             "calldata extended"
         );
-        // The sumcheck fold: `g_1 = 0` makes `p_0`, so the denominator `σ(t)` is solved with, zero: the verifier and the
-        // contract reject (`RecDegenerate`), the one reject path a flipped byte does not reach.
-        if fold == Fold::Sumcheck {
+        // The block fold: the half row's values all zero make `p_0`, so the denominator `σ(t)` is solved with, zero:
+        // the verifier and the contract reject (`RecDegenerate`), the one reject path a flipped byte does not reach.
+        if fold == Fold::Block {
             let mut zeroed = stream.clone();
-            let g1_at = stream.len() - 2 * 24;
-            zeroed[g1_at..g1_at + 24].fill(0);
+            let b_at = stream.len() - 24 * (1 << (f.spec.log_row - 1));
+            zeroed[b_at..].fill(0);
             assert_eq!(
                 leanvm_rec::pi2::verifier::verify(
                     &f.spec,
@@ -1065,12 +988,12 @@ fn contract_checks(design: Design, fold: Fold) {
                 )
                 .err(),
                 Some(leanvm_statement::VerifierError::RecDegenerate),
-                "g_1 = 0"
+                "b = 0"
             );
             assert_eq!(
                 contract::run(&inst, &recorded, &calldata(&contract::claim_of(&f.public_input), &zeroed)),
                 None,
-                "g_1 = 0: reverted"
+                "b = 0: reverted"
             );
         }
     });
@@ -1087,8 +1010,3 @@ fn contract_d16v_block() {
     contract_checks(synth::small_block(11), Fold::Block);
 }
 
-/// The sumcheck fold's contract = its Rust verifier (word for word), its statement the honest claims'.
-#[test]
-fn contract_d16v_sumcheck() {
-    contract_checks(synth::small_d16v(11), Fold::Sumcheck);
-}
