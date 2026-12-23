@@ -9,9 +9,9 @@ import Mathlib.Tactic.Linarith
 
 π2 failing is an opening not extracted (`Pr_openingsBroken_le`, proved: leanPCS's extraction of the frame's
 openings), a setup whose honest words are not extracted, or a challenge in its bad set. **`pi2Sound_of`**: with
-`Algebra` (π2's PIOP on the compiled circuit) and the games' two bounds still taken (`Needs`: the setup's honest words
-extracted, `setupBound`; the chain's challenges off their bad sets, `chainBound`), π2's soundness
-`Pi2Sound fold cells LeanPcs.pcsExtractor` at `pi2Bound fold Q` (`bounds_le`).
+`Algebra` (π2's PIOP on the compiled circuit) and the games' two bounds (`Needs`: the setup's honest words extracted,
+`setupBound`, proved in `NeedsSetup`; the chain's challenges off their bad sets, `chainBound`, proved in `ChainEnd`),
+π2's soundness `Pi2Sound fold cells LeanPcs.pcsExtractor` at `pi2Bound fold Q` (`bounds_le`).
 -/
 
 @[expose] public section
@@ -27,8 +27,10 @@ and the adversary (no bad step and no fresh answer in `PcsUse.stableBad`: `PcsUs
 their `2^41 + Q` calls). -/
 def setupBound (Q : Nat) : Rat := 1 / 2 ^ 99 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 318
 
-/-- **The chain's bound**: bad sets of at most `2^43` challenges a call, and the transcript's collisions. -/
-def chainBound (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 42) / 2 ^ 149 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 256
+/-- **The chain's bound**: bad sets of at most `2^43 + 2^41` challenges a call (`Pi2.Sound.chainSum_le`: lists and
+rounds below `2^43`, the rest a leaf's start and the stream's answers), and the transcript's collisions. -/
+def chainBound (Q : Nat) : Rat :=
+  ((Q : Rat) + 2 ^ 42) * (2 ^ 43 + 2 ^ 41) / 2 ^ 192 + ((Q : Rat) + 2 ^ 42) ^ 2 * (2 ^ 59 - 1) / 2 ^ 314
 
 /-- **What the games must still bound**, below `2^128` calls, at leanPCS's extractor. -/
 structure Needs (fold : Fold) (bad : BadSets) : Prop where
@@ -62,16 +64,16 @@ theorem bounds_le (fold : Fold) (Q : Nat) :
     rw [e]
     exact add_le_add (div_le_div_of_nonneg_right hYA (by positivity))
       (div_le_div_of_nonneg_right hY2 (by positivity))
-  have h1 : A / 2 ^ 149 ≤ A * pi2RoundError fold :=
-    le_trans (by rw [div_eq_mul_one_div]; exact mul_le_mul_of_nonneg_left (by norm_num) hA0)
-      (mul_le_mul_of_nonneg_left hr hA0)
+  have h1 : A * (2 ^ 43 + 2 ^ 41) / 2 ^ 192 ≤ A * pi2RoundError fold := by
+    rw [mul_div_assoc]
+    exact mul_le_mul_of_nonneg_left hr hA0
   have hmul : A * (pi2RoundError fold + 1 / 2 ^ 156) = A * pi2RoundError fold + A / 2 ^ 156 := by ring
   unfold setupBound chainBound pi2Bound
   rw [← hA, hmul]
-  have hsq : A ^ 2 / 2 ^ 315 + A ^ 2 / 2 ^ 318 + A ^ 2 / 2 ^ 256 ≤ A ^ 2 / 2 ^ 255 := by
-    have e : A ^ 2 / 2 ^ 255 - (A ^ 2 / 2 ^ 315 + A ^ 2 / 2 ^ 318 + A ^ 2 / 2 ^ 256) =
-        A ^ 2 * (1 / 2 ^ 255 - 1 / 2 ^ 315 - 1 / 2 ^ 318 - 1 / 2 ^ 256) := by ring
-    have hc : (0 : Rat) ≤ 1 / 2 ^ 255 - 1 / 2 ^ 315 - 1 / 2 ^ 318 - 1 / 2 ^ 256 := by norm_num
+  have hsq : A ^ 2 / 2 ^ 315 + A ^ 2 / 2 ^ 318 + A ^ 2 * (2 ^ 59 - 1) / 2 ^ 314 ≤ A ^ 2 / 2 ^ 255 := by
+    have e : A ^ 2 / 2 ^ 255 - (A ^ 2 / 2 ^ 315 + A ^ 2 / 2 ^ 318 + A ^ 2 * (2 ^ 59 - 1) / 2 ^ 314) =
+        A ^ 2 * (1 / 2 ^ 314 - 1 / 2 ^ 315 - 1 / 2 ^ 318) := by ring
+    have hc : (0 : Rat) ≤ 1 / 2 ^ 314 - 1 / 2 ^ 315 - 1 / 2 ^ 318 := by norm_num
     linarith [mul_nonneg (sq_nonneg A) hc]
   have hcst : (1 : Rat) / 2 ^ 99 ≤ 1 / 2 ^ 96 := by norm_num
   linarith [hE, h1, hsq, hcst]
