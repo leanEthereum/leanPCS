@@ -23,11 +23,21 @@ pub mod pi2;
 pub mod pipeline;
 pub mod statement;
 
-use leanvm_univariate::{KECCAK_REC4, Shape, Variant};
+use leanvm_univariate::{KECCAK_REC4, KECCAK_REC5, Shape, Variant};
 
 /// π1's variant under the recursion: π1-rec4 (`docs/leanvm/univariate/SPEC.md` §14.4; π1-rec3 before it, which `formal/`
 /// states).
 pub const PI1: Variant = KECCAK_REC4;
+
+/// The π1 variant `PI1_FS` names for the tests and `bench.sh`: `rec4` ([`PI1`], when unset) or `rec5` (π1-rec5,
+/// `KECCAK_REC5`: the values at `t` carried in Flock's calls, `docs/night/pi1fs.md`).
+pub fn pi1_from_env() -> Variant {
+    match std::env::var("PI1_FS").as_deref() {
+        Err(_) | Ok("rec4") => PI1,
+        Ok("rec5") => KECCAK_REC5,
+        Ok(other) => panic!("PI1_FS={other}: rec4 or rec5"),
+    }
+}
 
 /// The committed real π1 proofs the recursion's tests read (`crates/leanvm/univariate/tests/vectors/`): at the
 /// reference shape (128 signatures) and at 400.

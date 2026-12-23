@@ -62,7 +62,7 @@ pub struct FlockOut {
 fn eq_point(variant: Variant) -> EqPoint {
     match variant.fs {
         FsShape::Main => EqPoint::Sampled,
-        FsShape::Rec3 | FsShape::Rec4 => EqPoint::Squares,
+        FsShape::Rec3 | FsShape::Rec4 | FsShape::Rec5 => EqPoint::Squares,
     }
 }
 

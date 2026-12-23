@@ -35,6 +35,10 @@ crates/leanvm/statement/src/layout.rs):
   gives 4/|E| and 2/|E|: each f_j has at most one bad value given the earlier ones, formal/FlockSound's `ringBad`,
   formal/UniKeccakSound/UniKeccakSound/Rec4/RingSplit.lean; the Lean's closed bound charges Flock's coarser kBad3
   instead, 60/|E| and 30/|E| in the two rounds, under its uniform 2^35/|E| cap).
+- pi1-rec5 (`KECCAK_REC5`, docs/night/pi1fs.md) is pi1-rec4 with C2's commitment and t drawn before Flock, and the
+  values at t carried in Flock's calls: t alone after C2; Flock's rounds after C2 (so over L1 L2); the ring map's
+  f_0 .. f_4 from the slices' call and f_5 with rho and lambda (the whole 6/|E| charged to both again). A carried
+  value is absorbed by a call of Flock's, before rho: no challenge's polynomial changes.
 
 The Fiat-Shamir composition is the Lean's (formal/UniSound/UniSound/Fs128.lean, `uniBound128`): an adversary of Q
 permutation queries breaks pi1 with probability about Q (eps_WHIR + max over rounds of the round's error times its
@@ -252,9 +256,28 @@ def lists(a):
 def rounds(a, variant, l1, l2):
     """pi1's rounds: (label, error numerator, log2 of the field it is over, how many such rounds, the lists' union).
     Each round's error is numerator / 2^bits; a row of several rounds has that error each."""
-    rec3 = variant in ("rec3", "rec4")
+    rec3 = variant in ("rec3", "rec4", "rec5")
     drawn = a["log_n"] - FLOCK_SKIP - FLOCK_FIXED
     k = FLOCK_SKIP
+    if variant == "rec5":
+        # pi1-rec4's queries, C2 and t before Flock: Flock's rounds over both lists, the ring map after the slices.
+        out = [
+            ("α's c, β, γ, the zerocheck's c: one Keccak-f (bus, γ, the drawn coordinates)",
+             16 * a["side"] + a["constraints"] - 1 + (1 << drawn) - 1, LOGQ, 1, l1),
+            ("t, after C2 (before Flock)", sum(a["ids"].values()), LOGQ, 1, l1 * l2),
+            (f"Flock: the skip's z (k = {k}), after C2", (1 << (k + 1)) - 1, LOGQ, 1, l1 * l2),
+            (f"Flock: the zerocheck's {a['log_n'] - k} rounds, degree 3, after C2", 3, LOGQ, a["log_n"] - k, l1 * l2),
+            ("Flock: the lincheck's α (4 claims), after C2", 3, LOGQ, 1, l1 * l2),
+            (f"Flock: the lincheck's {LINCHECK_ROUNDS} rounds, degree 2, after C2", 2, LOGQ, LINCHECK_ROUNDS, l1 * l2),
+            ("the ring map's f_0 … f_4, after the slices: one Keccak-f", RING_MAP, LOGQ, 1, l1 * l2),
+            (f"ρ (C1's {a['rel']['C1']} relations), λ (3 claims), the ring map's f_5: one Keccak-f",
+             a["rel"]["C1"] - 1 + 2 + RING_MAP, LOGQ, 1, l1 * l2),
+        ]
+        v = a["batch_vars"]
+        out.append((f"batch: {v // 2} pairs, degree 8, narrow", 8, NARROW, v // 2, l1 * l2))
+        if v % 2:
+            out.append(("batch: the plain round, degree 2, narrow", 2, NARROW, 1, l1 * l2))
+        return out
     if variant == "rec4":
         # One query a wide draw: its error is its challenges' summed (`Channel::sample_wide`).
         out = [

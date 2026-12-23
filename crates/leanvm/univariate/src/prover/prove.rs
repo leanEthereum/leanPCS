@@ -29,7 +29,8 @@ use crate::heap::Leaves;
 use crate::stacks::StackLayout;
 use crate::verifier::{
     Variant, bus_challenges, c1_columns, c2_columns, chunks, constraint_count, expand_ring, flush_difference,
-    late_challenges, point_challenge, reduce_combined, sent_columns, table_leaf_count,
+    late_challenges, point_challenge, reads_unsent, reduce_combined, sent_columns, slices_challenges, table_leaf_count,
+    values_at_t,
 };
 
 /// What a proof is: the verifier's stream (calldata after the selector and the public input) and one WHIR opening
@@ -102,14 +103,6 @@ impl Clock {
         }
         self.last = Instant::now();
     }
-}
-
-/// `tuple`'s fingerprint needs a sent value: one of its monomials reads an unsent column (`verifier::linearise`).
-fn reads_unsent(tuple: &[Form], sent: &[bool]) -> bool {
-    tuple.iter().any(|form| {
-        form.terms()
-            .any(|(monomial, c)| *c != E::default() && monomial.iter().any(|&i| !sent[i]))
-    })
 }
 
 /// The prover's configuration.
@@ -261,10 +254,11 @@ pub fn prove_streaming_with(
     let alphas: Vec<F192> = alphas.into_iter().map(F192::from).collect();
     let (beta, gamma) = (F192::from(beta), F192::from(gamma));
 
-    // 3. Flock on the Keccak-f block, one block a SHA3 row (`flock.rs`), the walked (structured) terminal.
-    {
-        let log_n = leanvm_statement::layout::KECCAK_R1CS_LOG_SIZE + trace.heights[leanvm_statement::layout::OP_SHA3];
-        let out = super::flock::prove(&mut writer, flock, config.variant, log_n, eq_first)?;
+    // 3. Flock on the Keccak-f block, one block a SHA3 row (`flock.rs`), the walked (structured) terminal. π1-rec5:
+    // after the values at t (7), which its calls carry.
+    let log_flock = leanvm_statement::layout::KECCAK_R1CS_LOG_SIZE + trace.heights[leanvm_statement::layout::OP_SHA3];
+    let flock_step = |writer: &mut KeccakWriter, flock: FlockWitness, report: &mut Report, clock: &mut Clock| {
+        let out = super::flock::prove(writer, flock, config.variant, log_flock, eq_first)?;
         report
             .notes
             .push(format!("Flock's zerocheck and lincheck: {:.3} s", out.reduction_secs));
@@ -273,7 +267,12 @@ pub fn prove_streaming_with(
                 .notes
                 .push(format!("  the skip's zerocheck, {stage}: {secs:.3} s"));
         }
-        clock.lap(&mut report, "Flock: zerocheck, lincheck, slices");
+        clock.lap(report, "Flock: zerocheck, lincheck, slices");
+        Ok::<(), String>(())
+    };
+    let mut flock = Some(flock);
+    if !fs.fills() {
+        flock_step(&mut writer, flock.take().expect("the witness"), &mut report, &mut clock)?;
     }
 
     // 4. The heap.
@@ -434,7 +433,11 @@ pub fn prove_streaming_with(
 
     // 7. The point and the values at it, in the verifier's order. π1-rec4: t with the ring switch's map's f_0 … f_3
     // (the verifier's; the prover's batch weights take the map from the verifier's replay below).
-    let t = F192::from(point_challenge(fs, &mut writer).0);
+    let t = F192::from(if fs.fills() {
+        writer.sample()
+    } else {
+        point_challenge(fs, &mut writer).0
+    });
     let digit_count = layout.h.max(r_w + 4) + 2;
     let w: Vec<F192> = std::iter::successors(Some(t), |&x| Some(x * x + x))
         .take(digit_count)
@@ -495,10 +498,20 @@ pub fn prove_streaming_with(
         sum
     };
     sent_values.extend([heap_at, constraint_at]);
-    for &v in &sent_values {
-        writer.send(v.into());
+    assert_eq!(sent_values.len(), values_at_t(), "the values at t the verifier reads");
+    if fs.fills() {
+        // π1-rec5: Flock's calls carry the values, the slices' call draws the map's f_0 … f_4, the values left follow.
+        writer.carry(sent_values.iter().map(|&v| v.into()).collect());
+        clock.lap(&mut report, "values at t");
+        flock_step(&mut writer, flock.take().expect("the witness"), &mut report, &mut clock)?;
+        slices_challenges(&mut writer);
+        writer.carry_rest();
+    } else {
+        for &v in &sent_values {
+            writer.send(v.into());
+        }
+        clock.lap(&mut report, "values at t");
     }
-    clock.lap(&mut report, "values at t");
 
     // Past the values at t, the proof reads the stacks and their commitments alone (the heap and the quotients are
     // in C2's stack since step 6).
@@ -507,7 +520,7 @@ pub fn prove_streaming_with(
     // 8. ρ (π1-rec4: with the batch's λ and the map's f_4, f_5), then the combined claims: the verifier's own, on the
     // stream so far (`reduce_combined`, which reads nothing after ρ), the ring switch's weight as its 64 twisted terms.
     let drawn_lambda = if fs.wide() {
-        Some(late_challenges(&mut writer).1)
+        Some(late_challenges(fs, &mut writer).1)
     } else {
         writer.sample();
         None
