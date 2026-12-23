@@ -225,6 +225,149 @@ theorem free_bits (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Boo
     · rename_i _ h1; exact (key 1 (by decide) (by omega)).symm
     · rename_i h0 h1; exact (key 0 (by decide) (by omega)).symm
 
+/-! ## Chunks' bits -/
+
+theorem uint8_ext_bits {a b : UInt8} (h : ∀ t < 8, a.toNat.testBit t = b.toNat.testBit t) : a = b := by
+  apply UInt8.toNat_inj.mp
+  apply Nat.eq_of_testBit_eq
+  intro t
+  by_cases ht : t < 8
+  · exact h t ht
+  · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le a.toNat_lt (Nat.pow_le_pow_right (by decide) (by omega))),
+      Nat.testBit_lt_two_pow (lt_of_lt_of_le b.toNat_lt (Nat.pow_le_pow_right (by decide) (by omega)))]
+
+theorem wordBe_beWord (B : Spec.Bytes) (hB : B.length = 8) : wordBe (beWord B) = B := by
+  apply List.ext_getElem
+  · simp [wordBe, hB]
+  · intro q h1 h2
+    have hq : q < 8 := by simpa [wordBe] using h1
+    rw [← List.getD_eq_getElem _ 0 h1, ← List.getD_eq_getElem _ 0 h2, wordBe_getD _ hq]
+    apply uint8_ext_bits
+    intro t ht
+    rw [shift_byte_bit _ (by omega) ht, beWord_bit _ (by omega), hB]
+    simp only [show 8 * (7 - q) + t < 8 * 8 by omega, decide_true, Bool.true_and]
+    unfold byteBit
+    rw [show 8 - 1 - (8 * (7 - q) + t) / 8 = q by omega, show (8 * (7 - q) + t) % 8 = t by omega]
+
+/-- **An element's bytes of its 24 bytes are those bytes.** -/
+theorem scalarBytes_scalarOfBytes (B : Spec.Bytes) (hB : B.length = 24) : scalarBytes (scalarOfBytes B) = B := by
+  unfold scalarOfBytes scalarBytes eNew
+  simp only
+  rw [wordBe_beWord _ (by simp; omega), wordBe_beWord _ (by simp; omega), wordBe_beWord _ (by simp; omega)]
+  conv_rhs => rw [← List.take_append_drop 8 B, ← List.take_append_drop 8 (B.drop 8)]
+  rw [List.drop_drop, List.take_of_length_le (l := B.drop 16) (by simp; omega)]
+  simp [List.append_assoc]
+
+/-- A constant element's word, past its first 8 bytes, is its bytes. -/
+theorem elementWord_drop (x : E) : (elementWord x).drop 8 = scalarBytes x := by
+  unfold elementWord scalarBytes
+  simp only [List.drop_left' (by simp : (List.replicate 8 (0 : UInt8)).length = 8), List.append_assoc,
+    beBytes_eq_wordBe, UInt64.ofNat_toNat]
+
+theorem constMBits_ok {cr : ClaimRec} (b : Spec.Bytes) :
+    (constMBits b).length = 8 * b.length ∧
+      ∀ j < (constMBits b).length, mval c F w tr cr ((constMBits b).getD j default) = ofBool (msgBit b j) := by
+  refine ⟨by simp [constMBits], fun j hj ↦ ?_⟩
+  simp only [constMBits, List.length_map, List.length_range] at hj
+  simp [constMBits, List.getD_eq_getElem?_getD, List.getElem?_range hj, mval]
+
+theorem getD_true_lt {a : Array Bool} {i : Nat} (h : a.getD i false = true) : i < a.size := by
+  by_contra hc
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)] at h
+  cases h
+
+theorem streamMBits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true)
+    {cr : ClaimRec} (a len : Nat) (hh : ∀ k < 8 * len, tr.hashed.getD ((8 * a + k) / 8) false = true) :
+    (streamMBits a len).length = 8 * ((streamOf c F tr w).drop a |>.take len).length ∧
+      ∀ j < (streamMBits a len).length, mval c F w tr cr ((streamMBits a len).getD j default) =
+        ofBool (msgBit ((streamOf c F tr w).drop a |>.take len) j) := by
+  have hS : len = 0 ∨ a + len ≤ (streamOf c F tr w).length := by
+    rcases Nat.eq_zero_or_pos len with h | h
+    · exact Or.inl h
+    · right
+      have := getD_true_lt (hh (8 * (len - 1)) (by omega))
+      rw [streamOf_length]; omega
+  refine ⟨by simp only [streamMBits, List.length_map, List.length_range, List.length_take, List.length_drop]; omega,
+    fun j hj ↦ ?_⟩
+  simp only [streamMBits, List.length_map, List.length_range] at hj
+  simp only [streamMBits, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj, Option.map_some,
+    Option.getD_some, mval]
+  have hi := hh j hj
+  have := streamOf_bit hok hw hb (i := (8 * a + j) / 8) (j := (8 * a + j) % 8) (getD_true_lt hi) hi
+    (Nat.mod_lt _ (by decide))
+  rw [Nat.div_add_mod] at this
+  rw [this]
+  congr 1
+  unfold msgBit
+  rw [getD_take_drop' _ (by omega), show (8 * a + j) / 8 = a + j / 8 by omega, show (8 * a + j) % 8 = j % 8 by omega]
+
+theorem hashed_range {i len : Nat} (hh : ∀ k < len, tr.hashed.getD (i + k) false = true) (hl : 0 < len) :
+    i + len ≤ tr.hashed.size := by
+  have := getD_true_lt (hh (len - 1) (by omega)); omega
+
+/-- An element chunk's three cases. -/
+theorem chunkBits_elem (tr : Trace) (e x : Nat) :
+    (∃ c0 c1 c2, tr.nodes.getD x default = .const c0 c1 c2 ∧
+      chunkBits tr e (.elem x) = (constMBits ((elementWord ⟨⟨c0⟩, ⟨c1⟩, ⟨c2⟩⟩).drop 8), [])) ∨
+    (∃ o, tr.nodes.getD x default = .input o 24 ∧ (∀ i < 24, tr.hashed.getD (o + i) false = true) ∧
+      chunkBits tr e (.elem x) = (streamMBits o 24, [])) ∨
+    chunkBits tr e (.elem x) = ((List.range 192).map (.free e ·), [x]) := by
+  simp only [chunkBits]
+  split
+  · rename_i c0 c1 c2 h; exact Or.inl ⟨c0, c1, c2, h, rfl⟩
+  · rename_i o h
+    split
+    · rename_i hall
+      simp only [List.all_eq_true, List.mem_range] at hall
+      exact Or.inr (Or.inl ⟨o, h, hall, rfl⟩)
+    · exact Or.inr (Or.inr rfl)
+  · exact Or.inr (Or.inr rfl)
+
+/-- **A chunk's bits hold its bytes.** -/
+theorem chunk_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F tr = true) {cr : ClaimRec}
+    {iv P : Spec.Bytes} {X : Array Value} {e : Nat} (ch : Chunk)
+    (hXc : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] →
+      X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P (streamOf c F tr w) X))
+    (hx : ∀ x, ch = .elem x → x < tr.nodes.size)
+    (hfree : ∀ e' < (chunkBits tr e ch).2.length, ∀ q < 192, mval c F w tr cr (.free (e + e') q) =
+      ofBool (msgBit (scalarBytes (X[(chunkBits tr e ch).2.getD e' 0]!).toE) q))
+    (hstream : ∀ k, MBit.stream k ∈ (chunkBits tr e ch).1 → tr.hashed.getD (k / 8) false = true) :
+    (chunkBits tr e ch).1.length = 8 * (chunkBytes (streamOf c F tr w) X ch).length ∧
+      ∀ j < (chunkBits tr e ch).1.length, mval c F w tr cr ((chunkBits tr e ch).1.getD j default) =
+        ofBool (msgBit (chunkBytes (streamOf c F tr w) X ch) j) := by
+  have hsl : ∀ y : E, (scalarBytes y).length = 24 := fun y ↦ by simp [scalarBytes, wordBe]
+  have hst : ∀ a len, chunkBits tr e ch = (streamMBits a len, []) → ∀ k < 8 * len,
+      tr.hashed.getD ((8 * a + k) / 8) false = true := fun a len h k hk ↦
+    hstream _ (by rw [h]; simp only [streamMBits, List.mem_map, List.mem_range]; exact ⟨k, hk, rfl⟩)
+  cases ch with
+  | bytes b => exact constMBits_ok b
+  | stream a len => exact streamMBits_ok hok hw hb a len (hst a len rfl)
+  | elem x =>
+    have hxs := hx x rfl
+    rcases chunkBits_elem tr e x with ⟨c0, c1, c2, hN, hcb⟩ | ⟨o, hN, hall, hcb⟩ | hcb
+    · have hX : X[x]! = .elem ⟨⟨c0⟩, ⟨c1⟩, ⟨c2⟩⟩ := by rw [hXc x hxs (by rw [hN]; rfl), hN]; rfl
+      rw [hcb]
+      simp only [chunkBytes, hX]
+      rw [elementWord_drop]
+      exact constMBits_ok _
+    · have hlen := hashed_range hall (by decide)
+      have hX : X[x]! = .elem (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) := by
+        rw [hXc x hxs (by rw [hN]; rfl), hN]; rfl
+      have hB : scalarBytes (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) = ((streamOf c F tr w).drop o).take 24 := by
+        rw [bytesAt_eq _ (by rw [streamOf_length]; exact hlen)]
+        exact scalarBytes_scalarOfBytes _ (by simp [streamOf_length]; omega)
+      rw [hcb]
+      simp only [chunkBytes, hX, Value.toE, hB]
+      exact streamMBits_ok hok hw hb o 24 (hst o 24 (by rw [hcb]))
+    · rw [hcb] at hfree ⊢
+      refine ⟨by simp [chunkBytes, hsl], fun j hj ↦ ?_⟩
+      simp only [List.length_map, List.length_range] at hj
+      have := hfree 0 (by simp) j hj
+      simp only [Nat.add_zero, List.getD_cons_zero] at this
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj, Option.map_some,
+        Option.getD_some, chunkBytes]
+      exact this
+
 end Pi2.Circuit
 
 end
