@@ -52,6 +52,50 @@ structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3
   zbDeg : ∀ fd, (zb D fd).natDegree ≤ degBad
   vars : batchV D.shape = 2 * np + 1
 
+/-! ## The open bridges
+
+What remains to instantiate `ids4` (and `piop`, `lostWon`) at a deployment `D : Dep` of a reference shape
+(`D.shape = Spec.Pi1.Data.reference`: `κ = 15`, `np = 13`, the batch over `27` variables; `Data.bench8`: `κ = 11`,
+`np = 11`, `23` variables), at `F = KeccakFlock.keccakFlockSpec` (its `TerminalSpecK`), `rel = rel4 deployment`
+(`Pi1.Sound.RelK` through `relOfWords`). Each target is stated here as it must be proved; the legacy counterpart is
+under `formal/legacy/`; the owner is the work package's fork that holds it.
+
+**The bus model** `B : BusModelG inst stack input` (`Pi1.Piop.Bus`), with `inst s = keccakIsaInstance program (sizes at
+s.2's counts)`, `stack s c = kvStack … c` (`Pi1.Stack.Mapping`), `input s = inputOf s.1` — owner B-bus (DECODE):
+* `hd : St4 → Stk → Heap.HeapData`: the heap read off `C1` (legacy `UniKeccakSound/Ids/Model.lean` `hdK`), with
+  `wf` (`hdK_wf`, from `HeapGood`);
+* `Copies` (legacy `CopiesK`), `realizes : Copies s c → Heap.Realizes (stack s c) (hd s c)` (legacy `KvRealizesK`,
+  `IdsReal/Realize.lean`);
+* `N`, `hpush`, `hpull` (legacy `KvBusCountK`, `IdsNum/Counts.lean`);
+* `nrows`, `cvec`, `ncv`, `cvec_len`, `cvec_ok` (legacy `cvecK`, `CvecOkK` and `KvConstraintsK`,
+  `IdsMain/{Cvec,Constraints}.lean`, `UniSound/Ids/Cvec*.lean`).
+
+**`Bridges4 D hT (rel4 deployment) B P d n degBad np`** (this file):
+* `weightLinear : WeightAtLinear`, `combineEq : CombineEq` (`Pi1.Ids.Batch`; legacy `UniSound/Ids/Weights.lean`) —
+  owner A (PIOP);
+* `relOf : ∀ s c, B.MainHolds s c → KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c` (legacy `AuxOfFlockK`, `rel_of`,
+  `IdsReal/LaneSlots.lean`) — owner B-bus;
+* `P` (the identities as polynomials in `t`: tree, root, constraint quotient times `zBad`, each heap block's leaf
+  identity; legacy `polysK`, `UniKeccakSound/Ids/Model.lean`) and `hP` (it reads Flock's transcript but its last
+  round: legacy `hpolys_uniIdsK3`) — owner B-identities (CODE);
+* `mainOfPolys : (∀ Q ∈ P s c1 ch fd c2, Q = 0) → B.MainOK s c1 (expandCh ch)` (legacy `MainOfPolysK`,
+  `IdsMain/Main.lean`) — owner B-identities;
+* `degBound : ((P s c1 ch fd c2).map natDegree).sum ≤ d` (legacy `DegBoundK`, `IdsNum/Degrees.lean`) — owner A;
+* `diffsEval : (∀ x ∈ diffs D …, ∀ y ∈ x, y = 0) → ∀ Q ∈ P …, Q.eval t = 0` (legacy `DiffsEvalK`, `IdsEval/*`) —
+  owner B-identities;
+* `diffsFlock : (∀ x ∈ diffs D …, ∀ y ∈ x, y = 0) → FlockEndHoldsK (qf D.shape D.κ c1) ((kFlockRbr3 F hT D.κ).prog.out
+  fd [])` (legacy `DiffsFlockK`, `Ids/FlockEnd.lean`; needs `targetE = Flock.towerTarget`) — owner B-identities;
+* `relCount : (relsAt D s ch fd t vals).length ≤ n` (legacy `RelCountK`), `zbNe : zb D fd ≠ 0` (legacy
+  `zBad_ne_zero` from `FunctionalsCorrect`), `zbDeg : (zb D fd).natDegree ≤ degBad`, `vars : batchV D.shape = 2 np + 1`
+  (`27 = 2·13 + 1`, `23 = 2·11 + 1`) — owner A.
+
+**`FinalBridges D`** (`Pi1.Ids.FinalBatch`): `allCommitted` (proved, `Pi1.Ids.allCommitted`), `weightBase` (from
+`WeightAtLinear`, `weightBase_of_linear`), `stackFold` (proved, `Pi1.Ids.stackFold`), `layoutVars` (proved,
+`Pi1.Ids.layoutVars`), `weightMle` (legacy `WeightMleK`, `IdsW/WeightMle.lean`) — owner A.
+
+**`hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np`**: from the shapes' numbers (`Pi1.Sound.Link.Shapes`).
+-/
+
 /-! ## Proved fields -/
 
 theorem length_mine_le (rels : List (Relation E)) (c : Commitment) : (mine rels c).length ≤ rels.length :=
