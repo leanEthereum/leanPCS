@@ -30,18 +30,19 @@ open Lv42.Protocol (M3Instance Side)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 /-! ## The opcode tables -/
 
 /-- The six opcode tables of the Keccak VM, in the ensemble's order. -/
 def kOpComponent : Fin 6 → Component K
-  | 0 => ⟨xorTable⟩
-  | 1 => ⟨mulTable⟩
-  | 2 => ⟨setTable⟩
-  | 3 => ⟨derefTable⟩
-  | 4 => ⟨jumpTable⟩
-  | 5 => ⟨sha3Table⟩
+  | 0 => (component xorTable)
+  | 1 => (component mulTable)
+  | 2 => (component setTable)
+  | 3 => (component derefTable)
+  | 4 => (component jumpTable)
+  | 5 => (component sha3Table)
 
 /-- Opcode table `j` as an M3 table. -/
 def kOpTable (j : Fin 6) : M3Table K Lv42.Arithmetization.Direction :=
@@ -178,32 +179,32 @@ def publicInputOf : PublicIO K :=
   ⟨#v[cell0 prog s q 0, cell0 prog s q 1, cell1 prog s q 0, cell1 prog s q 1]⟩
 
 /-- The memory block has five columns. -/
-theorem width_memTable : (⟨memTable⟩ : Component K).width = 5 := by decide +kernel
+theorem width_memTable : ((component memTable) : Component K).width = 5 := by decide +kernel
 
 /-- The bytecode block has ten columns. -/
-theorem width_bytecodeTable : (⟨bytecodeTable⟩ : Component K).width = 10 := by decide +kernel
+theorem width_bytecodeTable : ((component bytecodeTable) : Component K).width = 10 := by decide +kernel
 
 /-- A table of the witness: a component, its rows of its width, the data. -/
 def tableOf (c : Component K) (rows : List (Array K)) (data : ProverData K)
-    (h : ∀ r ∈ rows, r.size = c.width) : Air.Flat.Table K :=
+    (h : ∀ r ∈ rows, r.size = c.width) : Lv42.Flat.Table K :=
   ⟨c, c.width, rows, data, h⟩
 
 /-- **The witness a stack carries.** -/
 def witnessOf : EnsembleWitness (kEnsemble prog) :=
   let data := dataOf (imageRows prog s q)
-  let op (j : Fin 6) : Air.Flat.Table K :=
+  let op (j : Fin 6) : Lv42.Flat.Table K :=
     tableOf (kOpComponent j) (opcodeRows prog s q j) data (by
       simp only [opcodeRows, List.mem_ofFn, forall_exists_index]
       rintro _ x rfl
       rw [Array.size_ofFn]
       exact kw prog s j)
   { tables := [op 0, op 1, op 2, op 3, op 4, op 5,
-      tableOf ⟨memTable⟩ (memBlockRowsOf prog s q) data (by
+      tableOf (component memTable) (memBlockRowsOf prog s q) data (by
         simp only [memBlockRowsOf, List.mem_ofFn, forall_exists_index]
         rintro _ x rfl
         rw [Vector.size_toArray, width_memTable]
         rfl),
-      tableOf ⟨bytecodeTable⟩ (bytecodeBlockRowsOf prog s q) data (by
+      tableOf (component bytecodeTable) (bytecodeBlockRowsOf prog s q) data (by
         simp only [bytecodeBlockRowsOf, List.mem_ofFn, forall_exists_index]
         rintro _ x rfl
         rw [Vector.size_toArray, width_bytecodeTable]

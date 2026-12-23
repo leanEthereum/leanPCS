@@ -20,7 +20,8 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 variable {prog : KeccakVm.Program} {input : PublicInput} {w : EnsembleWitness (kEnsemble prog)}
 
@@ -100,7 +101,7 @@ theorem chanOf_rowRec_bcPush (x : RowRec) :
 
 /-- **The bytecode pair of a satisfying witness, as triples**: the bumped reads and the seeds are a
 permutation of the reads and the finalizes. -/
-theorem bc_triples_perm (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
+theorem bc_triples_perm (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec}
     {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
     (hall : allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
       memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin) :
@@ -217,8 +218,8 @@ theorem bytecode_guarantee (h : SatisfiedByB prog input w) :
 
 /-- The bytecode read of every row of the six tables is the program's: its counter is `g^k` for a
 slot `k` and its coordinates are the entry there. -/
-theorem opRecs_bc_sound (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
-    (hf : OpRecs w f) {p : Air.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
+theorem opRecs_bc_sound (h : SatisfiedByB prog input w) {f : Lv42.Flat.Table K × Array K → RowRec}
+    (hf : OpRecs w f) {p : Lv42.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
     ∃ k : Fin (2 ^ prog.logSize), (f p).pc = addressOfIndex k ∧ (f p).e = KeccakVm.entry (prog.code k) := by
   obtain ⟨mfin, bfin, hall⟩ := allSends_eq h hf
   have hm : bcMsgOfTriple (bcReadOf (f p)) ∈ messagesOn w BytecodePull.toRaw := by

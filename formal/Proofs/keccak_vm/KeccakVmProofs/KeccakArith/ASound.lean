@@ -29,7 +29,8 @@ open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 @[expose] public section
 
@@ -98,7 +99,7 @@ theorem imageOf_witnessOf (h : s.logMem ≤ maxLogMem) :
   have hi : (i : ℕ) < 2 ^ s.logMem := hsz ▸ (i.isLt.trans_le (by
     rw [hsz, Nat.log_pow (by norm_num), Nat.min_eq_left h]))
   simp [imageRows, hi]
-  rfl
+  exact ⟨rfl, rfl, rfl⟩
 
 /-- The three public lines fix the first two cells of the three memory columns. -/
 theorem publicLines_cells {input : PublicInput}

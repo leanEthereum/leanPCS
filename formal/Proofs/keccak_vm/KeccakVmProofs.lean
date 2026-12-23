@@ -47,6 +47,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Completeness.Balance
 public import KeccakVmProofs.Lv42.Arithmetization.Completeness.BasicsBase
 public import KeccakVmProofs.Lv42.Arithmetization.Completeness.MessagesBase
 public import KeccakVmProofs.Lv42.Arithmetization.Completeness.RowsBase
+public import KeccakVmProofs.Lv42.Arithmetization.Flat
 public import KeccakVmProofs.Lv42.Arithmetization.Soundness.Lookup
 public import KeccakVmProofs.Lv42.Arithmetization.Soundness.RowsBase
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.Basic

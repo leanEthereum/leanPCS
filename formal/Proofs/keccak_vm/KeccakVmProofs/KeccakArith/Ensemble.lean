@@ -28,7 +28,8 @@ open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Ensemble EnsembleWitness Component)
+open Air.Flat (Component)
+open Lv42.Flat (Ensemble EnsembleWitness component)
 
 /-! ## The verifier and the bytecode block's rows -/
 
@@ -57,20 +58,19 @@ def kBytecodeRowOf (prog : KeccakVm.Program) (i : Fin (2 ^ prog.logSize)) (cntFi
 /-! ## The ensemble -/
 
 /-- The Keccak VM ensemble of the public program `prog`. -/
-def kEnsemble (prog : KeccakVm.Program) : Ensemble K PublicIO where
-  tables := [⟨xorTable⟩, ⟨mulTable⟩, ⟨setTable⟩, ⟨derefTable⟩, ⟨jumpTable⟩, ⟨sha3Table⟩,
-    ⟨memTable⟩, ⟨bytecodeTable⟩]
+def kEnsemble (prog : KeccakVm.Program) : Ensemble PublicIO where
+  tables := [(component xorTable), (component mulTable), (component setTable), (component derefTable), (component jumpTable), (component sha3Table),
+    (component memTable), (component bytecodeTable)]
   channels := [StatePull.toRaw, StatePush.toRaw, MemPull.toRaw, MemPush.toRaw,
     BytecodePull.toRaw, BytecodePush.toRaw]
   verifier := kVerifier prog
-  verifier_length_zero _ := by simp only [circuit_norm, kVerifier]
 
 /-! ## Reading a witness -/
 
 variable {prog : KeccakVm.Program}
 
 /-- The witness's table of component `j`. -/
-def tableAt (w : EnsembleWitness (kEnsemble prog)) (j : Fin 8) : Air.Flat.Table K :=
+def tableAt (w : EnsembleWitness (kEnsemble prog)) (j : Fin 8) : Lv42.Flat.Table K :=
   w.tables[(j : ℕ)]'(by rw [← w.same_length]; exact j.isLt)
 
 /-- The rows of the `SHA3` table. -/
@@ -152,7 +152,7 @@ structure SatisfiedBy (prog : KeccakVm.Program) (input : PublicInput) (w : Ensem
 /-! ## The trace a witness represents -/
 
 /-- The messages one row of a table sends on the channel `c`. -/
-def rowMessagesOn (t : Air.Flat.Table K) (row : Array K) (c : RawChannel K) : List (Array K) :=
+def rowMessagesOn (t : Lv42.Flat.Table K) (row : Array K) (c : RawChannel K) : List (Array K) :=
   ((t.component.operations.interactionValues (t.environment row)).filter
     (·.channel.name = c.name)).map (·.msg)
 
@@ -176,7 +176,7 @@ theorem memRowAt_toElements (w : EnsembleWitness (kEnsemble prog)) (r : MemRow K
   rowAt_toElements w.data r
 
 /-- A table of the witness is `tableAt w j` for some `j`. -/
-theorem mem_tables_iff {w : EnsembleWitness (kEnsemble prog)} {t : Air.Flat.Table K} :
+theorem mem_tables_iff {w : EnsembleWitness (kEnsemble prog)} {t : Lv42.Flat.Table K} :
     t ∈ w.tables ↔ ∃ j : Fin 8, tableAt w j = t := by
   rw [List.mem_iff_getElem]
   constructor
@@ -200,7 +200,7 @@ theorem assumptions_of_sha3RowsValid {w : EnsembleWitness (kEnsemble prog)}
   · have hd : t.data = w.data := w.same_data t ht
     obtain ⟨j, rfl⟩ := mem_tables_iff.mp ht
     intro row hrow
-    rw [tableAt_component, Air.Flat.Table.environment, hd]
+    rw [tableAt_component, Lv42.Flat.Table.environment, hd]
     fin_cases j
     · exact trivial
     · exact trivial

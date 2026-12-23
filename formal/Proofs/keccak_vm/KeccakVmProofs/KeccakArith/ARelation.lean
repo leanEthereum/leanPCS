@@ -25,7 +25,8 @@ open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness Ensemble)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness Ensemble component)
 
 @[expose] public section
 
@@ -65,7 +66,7 @@ private theorem msg_one_of_countVar' {n : ℕ} {i : AbstractInteraction K} {k : 
   · exact absurd h (by simp)
 
 /-- A row of a table of known length, by its index. -/
-private theorem forall_mem_table {t : Air.Flat.Table K} {n : ℕ} (hn : t.table.length = n)
+private theorem forall_mem_table {t : Lv42.Flat.Table K} {n : ℕ} (hn : t.table.length = n)
     {P : Array K → Prop} :
     (∀ row ∈ t.table, P row) ↔ ∀ x : Fin n, P (t.table[x.val]'(by rw [hn]; exact x.isLt)) := by
   constructor
@@ -101,9 +102,9 @@ theorem opcode_constraints_iff (h : Agrees s q w) (j : Fin 6) :
       ∀ x : Fin ((keccakIsaInstance prog s).rows (opIdx j)), ∀ C ∈ (kOpTable j).constraints,
         C.eval (kRow ((keccakIsaInstance prog s).row q (opIdx j)
           (Fin.castLE ((keccakIsaInstance prog s).rows_le _) x))) = 0 := by
-  rw [Air.Flat.Table.Constraints, forall_mem_table (h.length j)]
+  rw [Lv42.Flat.Table.Constraints, forall_mem_table (h.length j)]
   refine forall_congr' fun x ↦ ?_
-  rw [Air.Flat.Table.environment, opTable_component]
+  rw [Lv42.Flat.Table.environment, opTable_component]
   refine opcode_constraintsHold_iff j _ _ (fun i ↦ ?_) _
   rw [kRow, ← h.cells j x (Fin.cast (kw prog s j).symm i), cellOf, List.getElem?_eq_getElem]
   rfl
@@ -155,7 +156,7 @@ private theorem m3_countsNonzero_iff :
       exact hc ⟨j, by omega⟩ _ ((mem_inst_counts prog s ⟨j, by omega⟩ k).mp hk) ⟨x.val, hx⟩
 
 /-- An interaction of a table of known length: one of its component's, on one of its rows. -/
-private theorem forall_mem_interactions {t : Air.Flat.Table K} {n : ℕ} (hn : t.table.length = n)
+private theorem forall_mem_interactions {t : Lv42.Flat.Table K} {n : ℕ} (hn : t.table.length = n)
     {P : Interaction K → Prop} :
     (∀ i ∈ t.interactions, P i) ↔
       ∀ x : Fin n, ∀ ai ∈ t.component.rowOperations.interactions,
@@ -163,11 +164,11 @@ private theorem forall_mem_interactions {t : Air.Flat.Table K} {n : ℕ} (hn : t
   constructor
   · intro hP x ai hai
     refine hP _ ?_
-    simp only [Air.Flat.Table.interactions, List.mem_flatMap, Operations.interactionValues,
+    simp only [Lv42.Flat.Table.interactions, List.mem_flatMap, Operations.interactionValues,
       List.mem_map, Air.Flat.Component.interactions_eq]
     exact ⟨_, List.getElem_mem _, ai, hai, rfl⟩
   · intro hP i hi
-    simp only [Air.Flat.Table.interactions, List.mem_flatMap, Operations.interactionValues,
+    simp only [Lv42.Flat.Table.interactions, List.mem_flatMap, Operations.interactionValues,
       List.mem_map, Air.Flat.Component.interactions_eq] at hi
     obtain ⟨row, hrow, ai, hai, rfl⟩ := hi
     obtain ⟨x, hx, rfl⟩ := List.getElem_of_mem hrow

@@ -25,7 +25,8 @@ open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
-open Air.Flat (Component EnsembleWitness Ensemble)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness Ensemble component)
 
 @[expose] public section
 
@@ -38,8 +39,8 @@ def channelTable : List (String × ℕ) :=
 
 /-- The eight components of the ensemble emit on the six channels only, with their arities. -/
 private theorem tables_channels :
-    ∀ c ∈ ([⟨xorTable⟩, ⟨mulTable⟩, ⟨setTable⟩, ⟨derefTable⟩, ⟨jumpTable⟩, ⟨sha3Table⟩,
-      ⟨memTable⟩, ⟨bytecodeTable⟩] : List (Component K)),
+    ∀ c ∈ ([(component xorTable), (component mulTable), (component setTable), (component derefTable), (component jumpTable), (component sha3Table),
+      (component memTable), (component bytecodeTable)] : List (Component K)),
       ∀ ai ∈ c.rowOperations.interactions, (ai.channel.name, ai.channel.arity) ∈ channelTable := by
   decide +kernel
 
@@ -69,7 +70,7 @@ private theorem mem_interactions {w : EnsembleWitness (kEnsemble prog)} {i : Int
     (hi : i ∈ w.interactions) :
     ∃ t ∈ w.allTables, ∃ row ∈ t.table, ∃ ai ∈ t.component.rowOperations.interactions,
       i = ai.eval (t.environment row) := by
-  simp only [EnsembleWitness.interactions, List.mem_flatMap, Air.Flat.Table.interactions,
+  simp only [EnsembleWitness.interactions, List.mem_flatMap, Lv42.Flat.Table.interactions,
     Operations.interactionValues, List.mem_map, Air.Flat.Component.interactions_eq] at hi
   obtain ⟨t, ht, row, hrow, ai, hai, rfl⟩ := hi
   exact ⟨t, ht, row, hrow, ai, hai, rfl⟩
@@ -302,7 +303,7 @@ private theorem vec_ten {α : Type} (a b c d e f g h i j : α) :
 /-- The memory block's two messages on a row: the seed push `(idx, 1, m)` and the finalize pull
 `(idx, cntFin, m)`. -/
 theorem memTable_messages (idx cnt a b c : K) (data : ProverData K) :
-    ((⟨memTable⟩ : Component K).operations.interactionValues
+    (((component memTable) : Component K).operations.interactionValues
       (Environment.fromArray (toElements (⟨idx, cnt, #v[a, b, c]⟩ : MemRow K)).toArray data)).map
         (fun i ↦ (i.channel.name, i.msg)) =
       [(MemPush.name, #[idx, 1, a, b, c]), (MemPull.name, #[idx, cnt, a, b, c])] := by
@@ -317,7 +318,7 @@ theorem memTable_messages (idx cnt a b c : K) (data : ProverData K) :
 /-- The bytecode block's two messages on a row: the seed push `(idx, 1, opcode, op)` and the
 finalize pull `(idx, cntFin, opcode, op)`. -/
 theorem bytecodeTable_messages (idx cnt opc o₁ o₂ o₃ o₄ o₅ o₆ o₇ : K) (data : ProverData K) :
-    ((⟨bytecodeTable⟩ : Component K).operations.interactionValues
+    (((component bytecodeTable) : Component K).operations.interactionValues
       (Environment.fromArray (toElements (⟨idx, cnt, opc, #v[o₁, o₂, o₃, o₄, o₅, o₆, o₇]⟩ :
         BytecodeRow K)).toArray data)).map (fun i ↦ (i.channel.name, i.msg)) =
       [(BytecodePush.name, #[idx, 1, opc, o₁, o₂, o₃, o₄, o₅, o₆, o₇]),
@@ -351,7 +352,7 @@ theorem verifier_messages (prog : KeccakVm.Program) (env : Environment K) :
 /-! ## The opcode tables -/
 
 /-- Opcode table `j` of a witness. -/
-abbrev opTable (w : EnsembleWitness (kEnsemble prog)) (j : Fin 6) : Air.Flat.Table K :=
+abbrev opTable (w : EnsembleWitness (kEnsemble prog)) (j : Fin 6) : Lv42.Flat.Table K :=
   tableAt w ⟨j, by omega⟩
 
 /-- Opcode table `j` of a witness runs the ensemble's opcode component `j`. -/
@@ -441,7 +442,7 @@ private theorem flatMap_eq_finRange {α β : Type} (l : List α) {n : ℕ} (hn :
 /-! ## A stack and a witness that agree -/
 
 /-- Cell `i` of row `x` of a table, `0` when missing. -/
-def cellOf (t : Air.Flat.Table K) (x i : ℕ) : K := ((t.table[x]?).bind (·[i]?)).getD 0
+def cellOf (t : Lv42.Flat.Table K) (x i : ℕ) : K := ((t.table[x]?).bind (·[i]?)).getD 0
 
 section Agrees
 
@@ -473,9 +474,9 @@ theorem tuplesOn_opTable {w : EnsembleWitness (kEnsemble prog)} (h : Agrees s q 
         ((kOpTable j).flushes.filter fun f ↦ decide (sideOf f.1 = side)).map fun f ↦
           f.2.map (·.eval (kRow ((keccakIsaInstance prog s).row q (opIdx j)
             (Fin.castLE ((keccakIsaInstance prog s).rows_le _) x)))) := by
-  rw [Air.Flat.Table.interactions, tuplesOn_flatMap, flatMap_eq_finRange _ (h.length j)]
+  rw [Lv42.Flat.Table.interactions, tuplesOn_flatMap, flatMap_eq_finRange _ (h.length j)]
   refine List.flatMap_congr fun x _ ↦ ?_
-  rw [Air.Flat.Table.environment, opTable_component]
+  rw [Lv42.Flat.Table.environment, opTable_component]
   refine (tuplesOn_truncate (kOpComponent j) (opcode_withinWidth j) _
     (kRow ((keccakIsaInstance prog s).row q (opIdx j)
       (Fin.castLE ((keccakIsaInstance prog s).rows_le _) x))) (fun i ↦ ?_) _ side).trans
@@ -610,7 +611,7 @@ theorem tuplesOn_memBlock {w : EnsembleWitness (kEnsemble prog)} (h : Agrees s q
       (List.finRange (2 ^ s.logMem)).map fun x : Fin (2 ^ s.logMem) ↦
         tupleOf (addressOfIndex 1) ((if side = .push then #[addressOfIndex x, 1]
           else #[addressOfIndex x, cell prog s q (memCol 3) x]) ++ (memLimbs s q x).toArray) := by
-  rw [Air.Flat.Table.interactions, tuplesOn_flatMap,
+  rw [Lv42.Flat.Table.interactions, tuplesOn_flatMap,
     show (tableAt w 6).table = memBlockRowsOf prog s q from h.memRows, memBlockRowsOf,
     List.ofFn_eq_map, List.flatMap_map, tableAt_component]
   rw [← List.flatMap_pure_eq_map]
@@ -627,7 +628,7 @@ theorem tuplesOn_bytecodeBlock {w : EnsembleWitness (kEnsemble prog)} (h : Agree
       (List.finRange (2 ^ prog.logSize)).map fun i : Fin (2 ^ prog.logSize) ↦
         tupleOf (addressOfIndex 2) ((if side = .push then #[addressOfIndex i, 1]
           else #[addressOfIndex i, cell prog s q bfcntCol i]) ++ (entryList i).toArray) := by
-  rw [Air.Flat.Table.interactions, tuplesOn_flatMap,
+  rw [Lv42.Flat.Table.interactions, tuplesOn_flatMap,
     show (tableAt w 7).table = bytecodeBlockRowsOf prog s q from h.bytecodeRows,
     bytecodeBlockRowsOf, List.ofFn_eq_map, List.flatMap_map, tableAt_component]
   rw [← List.flatMap_pure_eq_map]
@@ -640,8 +641,8 @@ theorem tuplesOn_bytecodeBlock {w : EnsembleWitness (kEnsemble prog)} (h : Agree
 theorem tuplesOn_verifier (w : EnsembleWitness (kEnsemble prog)) (side : Side) :
     tuplesOn w.verifierTable.interactions side =
       [tupleOf (addressOfIndex 0) (if side = .push then #[1, 1] else #[prog.finalPc, 1])] := by
-  rw [Air.Flat.Table.interactions, tuplesOn_flatMap]
-  simp only [Air.Flat.EnsembleWitness.verifierTable, List.flatMap_cons, List.flatMap_nil,
+  rw [Lv42.Flat.Table.interactions, tuplesOn_flatMap]
+  simp only [Lv42.Flat.EnsembleWitness.verifierTable, List.flatMap_cons, List.flatMap_nil,
     List.append_nil]
   exact tuplesOn_pair (verifier_messages prog _) (nameView_six _).1 (nameView_six _).2.1 side
 

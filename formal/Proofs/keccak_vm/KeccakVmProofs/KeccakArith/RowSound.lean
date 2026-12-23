@@ -9,6 +9,7 @@ public import KeccakVmProofs.KeccakArith.Sha3Table
 namespace KeccakArith
 
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Lv42.Flat (component)
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm
 
 /-- The typed row of 86 cells, in `SHA3_COLUMNS`' order. -/
@@ -30,10 +31,10 @@ theorem valueFromOffset_ofFn (f : Fin 86 → K) (data : ProverData K) :
 
 /-- The component has neither a constraint nor a lookup: its Clean constraints hold on every row. -/
 theorem sha3_constraintsHold (env : Environment K) :
-    (⟨sha3Table⟩ : Air.Flat.Component K).operations.ConstraintsHold env := by
-  have h₁ : (⟨sha3Table⟩ : Air.Flat.Component K).rowOperations.constraints = [] :=
+    ((component sha3Table) : Air.Flat.Component K).operations.ConstraintsHold env := by
+  have h₁ : ((component sha3Table) : Air.Flat.Component K).rowOperations.constraints = [] :=
     List.eq_nil_of_length_eq_zero (by decide +kernel)
-  have h₂ : (⟨sha3Table⟩ : Air.Flat.Component K).rowOperations.lookups = [] :=
+  have h₂ : ((component sha3Table) : Air.Flat.Component K).rowOperations.lookups = [] :=
     List.eq_nil_of_length_eq_zero (by decide +kernel)
   rw [Air.Flat.Component.constraintsHold_iff, Operations.ConstraintsHold, h₁, h₂]
   simp
@@ -44,18 +45,18 @@ the bytecode tuple decodes), its cells are bound to the image and the Keccak VM 
 pulled state to the fall-through `(g·pc, fp)`; the read cells are canonical and the written cells are `sha3Step` of
 the read state, `END_BIT` included (`Sha3Cells`). -/
 theorem sha3_row_sound (env : Environment K)
-    (hA : Sha3Relation ((⟨sha3Table⟩ : Air.Flat.Component K).rowInput env))
-    (hg : (⟨sha3Table⟩ : Air.Flat.Component K).operations.FullGuarantees env) :
-    Sha3Bindings (imageOf env.data).2 ((⟨sha3Table⟩ : Air.Flat.Component K).rowInput env) ∧
+    (hA : Sha3Relation (((component sha3Table) : Air.Flat.Component K).rowInput env))
+    (hg : ((component sha3Table) : Air.Flat.Component K).operations.FullGuarantees env) :
+    Sha3Bindings (imageOf env.data).2 (((component sha3Table) : Air.Flat.Component K).rowInput env) ∧
       KeccakVm.executeWith (imageOf env.data).2.read
-          ⟨((⟨sha3Table⟩ : Air.Flat.Component K).rowInput env).pc,
-            ((⟨sha3Table⟩ : Air.Flat.Component K).rowInput env).fp⟩
-          ((⟨sha3Table⟩ : Air.Flat.Component K).rowInput env).instr =
-        some ⟨g * ((⟨sha3Table⟩ : Air.Flat.Component K).rowInput env).pc,
-          ((⟨sha3Table⟩ : Air.Flat.Component K).rowInput env).fp⟩ := by
+          ⟨(((component sha3Table) : Air.Flat.Component K).rowInput env).pc,
+            (((component sha3Table) : Air.Flat.Component K).rowInput env).fp⟩
+          (((component sha3Table) : Air.Flat.Component K).rowInput env).instr =
+        some ⟨g * (((component sha3Table) : Air.Flat.Component K).rowInput env).pc,
+          (((component sha3Table) : Air.Flat.Component K).rowInput env).fp⟩ := by
   obtain ⟨hs, -⟩ := Air.Flat.Component.weakSoundness hA (sha3_constraintsHold env) hg
-  have hs' : Sha3Refines (imageOf env.data).2 ((⟨sha3Table⟩ : Air.Flat.Component K).rowInput env)
-      ((⟨sha3Table⟩ : Air.Flat.Component K).rowOutput env) := hs
+  have hs' : Sha3Refines (imageOf env.data).2 (((component sha3Table) : Air.Flat.Component K).rowInput env)
+      (((component sha3Table) : Air.Flat.Component K).rowOutput env) := hs
   obtain ⟨hb, -, hnext⟩ := (sha3_refines_iff _ _ _).mp hs'
   refine ⟨hb, ?_⟩
   have he := hs'.exec_eq
@@ -133,7 +134,7 @@ theorem sha3Relation_stackRow (h : KeccakAux F prog s q) (t : Fin (2 ^ s.τ 5)) 
     · subst h16
       rw [lane_eq_getElem _ _ (by decide), laneState_getElem _ _ (by decide), stackRow_inLane _ _ _ _ _ (by decide),
         hl', laneOffset_endLane, lane_add, UInt64.xor_assoc]
-      simp [K.lane, K.ofLane]
+      simp
     · rw [laneState_getElem _ _ hl, stackRow_inLane _ _ _ _ _ hl, hl', laneOffset_ne _ (fun h ↦ h16 h.symm), add_zero]
   unfold Sha3Relation sha3Step
   rw [hout, hin]
@@ -144,13 +145,13 @@ guarantees (its 26 memory pulls are reads of the image the data names, as Lv42's
 its cells are bound to the image and the Keccak VM executes its `SHA3` to `(g·pc, fp)`. -/
 theorem sha3_stackRow_sound (h : KeccakAux F prog s q) (t : Fin (2 ^ s.τ 5)) (ht : t.val < s.rows 5)
     (data : ProverData K)
-    (hg : (⟨sha3Table⟩ : Air.Flat.Component K).operations.FullGuarantees
+    (hg : ((component sha3Table) : Air.Flat.Component K).operations.FullGuarantees
       (Environment.fromArray (Array.ofFn (stackCells prog s q t)) data)) :
     Sha3Bindings (imageOf data).2 (stackRow prog s q t) ∧
       KeccakVm.executeWith (imageOf data).2.read ⟨(stackRow prog s q t).pc, (stackRow prog s q t).fp⟩
           (stackRow prog s q t).instr =
         some ⟨g * (stackRow prog s q t).pc, (stackRow prog s q t).fp⟩ := by
-  have hr : (⟨sha3Table⟩ : Air.Flat.Component K).rowInput
+  have hr : ((component sha3Table) : Air.Flat.Component K).rowInput
       (Environment.fromArray (Array.ofFn (stackCells prog s q t)) data) = stackRow prog s q t :=
     valueFromOffset_ofFn _ _
   have := sha3_row_sound _ (hr ▸ sha3Relation_stackRow F prog s q h t ht) hg

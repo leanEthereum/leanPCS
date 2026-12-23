@@ -53,6 +53,7 @@ namespace Lv42.Arithmetization
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
+open Lv42.Flat (component)
 
 /-! ## Reading a word back as limbs -/
 
@@ -93,7 +94,7 @@ def sendsOf (pc fp : K) (next : Regs K) (rbc : K) (e : Vector K 8)
 /-- A row circuit's sends are those of its main at the row variable. -/
 theorem rowSends_mk {Input Output : TypeMap} [ProvableType Input] [ProvableType Output]
     (c : GeneralFormalCircuit K Input Output) (env : Environment K) :
-    rowSends ⟨c⟩ env =
+    rowSends (component c) env =
       (((c.main (varFromOffset Input 0)).operations (size Input)).interactionValues env).map
         (fun i ↦ (i.channel.name, i.msg)) := rfl
 
@@ -104,7 +105,7 @@ the word at `fp·o_C`, which the execution makes the sum. -/
 theorem xor_exec_sends {κ : ℕ} {mem : MemImage κ} {pc fp oA oB oC : K} {next : Regs K}
     (hexec : execute mem ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K)
     (data : ProverData K) :
-    rowSends ⟨xorTable⟩
+    rowSends (component xorTable)
         (Environment.fromArray (rawRow (xorRowOf mem pc fp oA oB oC rA rB rC rbc)) data) =
       sendsOf pc fp next rbc (entry (.xor oA oB oC))
         [(fp * oA, rA, mem.limbsAt (fp * oA)), (fp * oB, rB, mem.limbsAt (fp * oB)),
@@ -123,7 +124,7 @@ the limbs of the word at `fp·o_C`, which the execution makes the product. -/
 theorem mul_exec_sends {κ : ℕ} {mem : MemImage κ} {pc fp oA oB oC : K} {next : Regs K}
     (hexec : execute mem ⟨pc, fp⟩ (.mulNative oA oB oC) = some next) (rA rB rC rbc : K)
     (data : ProverData K) :
-    rowSends ⟨mulTable⟩
+    rowSends (component mulTable)
         (Environment.fromArray (rawRow (mulRowOf mem pc fp oA oB oC rA rB rC rbc)) data) =
       sendsOf pc fp next rbc (entry (.mulNative oA oB oC))
         [(fp * oA, rA, mem.limbsAt (fp * oA)), (fp * oB, rB, mem.limbsAt (fp * oB)),
@@ -142,7 +143,7 @@ the limbs of the immediate. -/
 theorem set_exec_sends {κ : ℕ} {mem : MemImage κ} {pc fp o : K} {k : E} {next : Regs K}
     (hexec : execute mem ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K)
     (data : ProverData K) :
-    rowSends ⟨setTable⟩ (Environment.fromArray (rawRow (setRowOf pc fp o k rc rbc)) data) =
+    rowSends (component setTable) (Environment.fromArray (rawRow (setRowOf pc fp o k rc rbc)) data) =
       sendsOf pc fp next rbc (entry (.setConstant o k)) [(fp * o, rc, mem.limbsAt (fp * o))] := by
   obtain ⟨hk, rfl⟩ := (set_refines_iff _ _ _).mp (setRowOf_refines hexec rc rbc)
   rw [rowSends_mk, set_sends_gen _ _ _ _ (eval_rowVar _ data)]
@@ -157,7 +158,7 @@ theorem set_exec_sends {κ : ℕ} {mem : MemImage κ} {pc fp o : K} {k : E} {nex
 theorem deref_exec_sends {κ : ℕ} {mem : MemImage κ} {pc fp o1 o2 o3 : K} {mode : DerefMode}
     {next : Regs K} (hexec : execute mem ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
     (r1 r2 r3 rbc : K) (data : ProverData K) :
-    rowSends ⟨derefTable⟩
+    rowSends (component derefTable)
         (Environment.fromArray (rawRow (derefRowOf mem pc fp o1 o2 o3 mode r1 r2 r3 rbc)) data) =
       sendsOf pc fp next rbc (entry (.deref o1 o2 o3 mode))
         [(fp * o1, r1, mem.limbsAt (fp * o1)),
@@ -188,7 +189,7 @@ theorem jumpRaw_get_indicator (r : JumpRow K) (w b : K) (data : ProverData K) :
 
 /-- The sends of a `JUMP` raw row, in closed form: the pushed successor reads the indicator `b`. -/
 theorem jumpRaw_sends (r : JumpRow K) (w b : K) (data : ProverData K) :
-    rowSends ⟨jumpTable⟩ (Environment.fromArray (jumpRaw r w b) data) =
+    rowSends (component jumpTable) (Environment.fromArray (jumpRaw r w b) data) =
       [(StatePull.name, #[r.pc, r.fp]),
        (StatePush.name, #[b * r.vpc + b * (g * r.pc) + g * r.pc, b * r.vfp + b * r.fp + r.fp]),
        (BytecodePull.name, #[r.pc, r.rbc, Opcode.jump.code, r.oc, r.od, r.of, 0, 0, 0, 0]),
@@ -209,7 +210,7 @@ fall-through otherwise. -/
 theorem jump_exec_sends {κ : ℕ} {mem : MemImage κ} {pc fp oc od of : K} {next : Regs K}
     (hexec : execute mem ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K)
     (data : ProverData K) :
-    rowSends ⟨jumpTable⟩
+    rowSends (component jumpTable)
         (Environment.fromArray
           (jumpRaw (jumpRowOf mem pc fp oc od of rc rd rf rbc)
             (if (mem.limbsAt (fp * oc))[0] = 0 then 0 else ((mem.limbsAt (fp * oc))[0])⁻¹)

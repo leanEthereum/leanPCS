@@ -23,6 +23,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Tables.SetConstant
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.Deref
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.Jump
 public import Clean.Air.FlatEnsemble
+public import KeccakVmProofs.Lv42.Arithmetization.Flat
 
 @[expose] public section
 
@@ -58,7 +59,8 @@ namespace Lv42.Arithmetization
 
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Parameters Lv42.Semantics
-open Air.Flat (Component EnsembleWitness)
+open Air.Flat (Component)
+open Lv42.Flat (EnsembleWitness component)
 
 /-! ## Raw rows -/
 
@@ -83,34 +85,34 @@ theorem rawRows_size {Row : TypeMap} [ProvableType Row] (rs : List (Row K)) :
 /-- A table's interactions through the row circuit (Clean's `Component.interactions_eq`): the
 form the kernel evaluates, `Component.operations` reaching them through `instantiate` and
 `toSubcircuit`, which it does not unfold. -/
-theorem table_interactions_eq (t : Air.Flat.Table K) :
+theorem table_interactions_eq (t : Lv42.Flat.Table K) :
     t.interactions = t.table.flatMap fun row ↦
       t.component.rowOperations.interactions.map (·.eval (t.environment row)) := by
-  simp only [Air.Flat.Table.interactions, Operations.interactionValues, Component.interactions_eq]
+  simp only [Lv42.Flat.Table.interactions, Operations.interactionValues, Component.interactions_eq]
 
 /-- The memory block's two interactions, on a row's variables. -/
 theorem memTable_rowOps :
-    (⟨memTable⟩ : Component K).rowOperations.interactions =
-      [⟨MemPush.toRaw, 1, toElements (⟨var ⟨0⟩, 1, #v[var ⟨2⟩, var ⟨3⟩, var ⟨4⟩]⟩ :
-          MemMsg (Expression K)), false⟩,
-       ⟨MemPull.toRaw, -1, toElements (⟨var ⟨0⟩, var ⟨1⟩, #v[var ⟨2⟩, var ⟨3⟩, var ⟨4⟩]⟩ :
-          MemMsg (Expression K)), true⟩] := by
+    ((component memTable) : Component K).rowOperations.interactions =
+      [⟨MemPush.toRaw, .push, 1, toElements (⟨var ⟨0⟩, 1, #v[var ⟨2⟩, var ⟨3⟩, var ⟨4⟩]⟩ :
+          MemMsg (Expression K))⟩,
+       ⟨MemPull.toRaw, .pull, 1, toElements (⟨var ⟨0⟩, var ⟨1⟩, #v[var ⟨2⟩, var ⟨3⟩, var ⟨4⟩]⟩ :
+          MemMsg (Expression K))⟩] := by
   with_unfolding_all rfl
 
 /-- The bytecode block's two interactions, on a row's variables. -/
 theorem bytecodeTable_rowOps :
-    (⟨bytecodeTable⟩ : Component K).rowOperations.interactions =
-      [⟨BytecodePush.toRaw, 1, toElements (⟨var ⟨0⟩, 1, var ⟨2⟩,
+    ((component bytecodeTable) : Component K).rowOperations.interactions =
+      [⟨BytecodePush.toRaw, .push, 1, toElements (⟨var ⟨0⟩, 1, var ⟨2⟩,
           #v[var ⟨3⟩, var ⟨4⟩, var ⟨5⟩, var ⟨6⟩, var ⟨7⟩, var ⟨8⟩, var ⟨9⟩]⟩ :
-          BytecodeMsg (Expression K)), false⟩,
-       ⟨BytecodePull.toRaw, -1, toElements (⟨var ⟨0⟩, var ⟨1⟩, var ⟨2⟩,
+          BytecodeMsg (Expression K))⟩,
+       ⟨BytecodePull.toRaw, .pull, 1, toElements (⟨var ⟨0⟩, var ⟨1⟩, var ⟨2⟩,
           #v[var ⟨3⟩, var ⟨4⟩, var ⟨5⟩, var ⟨6⟩, var ⟨7⟩, var ⟨8⟩, var ⟨9⟩]⟩ :
-          BytecodeMsg (Expression K)), true⟩] := by
+          BytecodeMsg (Expression K))⟩] := by
   with_unfolding_all rfl
 
 /-- A table whose row circuit interacts on no channel named `c` sends nothing on `c`, whatever
 its rows. -/
-theorem filter_eq_nil_of_rowOps (t : Air.Flat.Table K) (c : RawChannel K)
+theorem filter_eq_nil_of_rowOps (t : Lv42.Flat.Table K) (c : RawChannel K)
     (h : ∀ i ∈ t.component.rowOperations.interactions, i.channel.name ≠ c.name) :
     t.interactions.filter (·.channel.name = c.name) = [] := by
   rw [List.filter_eq_nil_iff, table_interactions_eq]
@@ -125,43 +127,43 @@ theorem filter_eq_nil_of_rowOps (t : Air.Flat.Table K) (c : RawChannel K)
 
 /-- The `XOR` table asserts nothing: its constraints hold in every environment. -/
 theorem xor_constraints (env : Environment K) :
-    (⟨xorTable⟩ : Component K).operations.ConstraintsHold env := by
+    ((component xorTable) : Component K).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, xorTable, memRead, bytecodeRead, -BitVec.reduceNeg]
 
 /-- The `MUL_NATIVE` table asserts nothing. -/
 theorem mul_constraints (env : Environment K) :
-    (⟨mulTable⟩ : Component K).operations.ConstraintsHold env := by
+    ((component mulTable) : Component K).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, mulTable, memRead, bytecodeRead, -BitVec.reduceNeg]
 
 /-- The `SET_CONSTANT` table asserts nothing. -/
 theorem set_constraints (env : Environment K) :
-    (⟨setTable⟩ : Component K).operations.ConstraintsHold env := by
+    ((component setTable) : Component K).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, setTable, memRead, bytecodeRead, -BitVec.reduceNeg]
 
 /-- The `DEREF` table asserts nothing. -/
 theorem deref_constraints (env : Environment K) :
-    (⟨derefTable⟩ : Component K).operations.ConstraintsHold env := by
+    ((component derefTable) : Component K).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, derefTable, memRead, bytecodeRead, -BitVec.reduceNeg]
 
 /-- The memory block asserts nothing. -/
 theorem mem_constraints (env : Environment K) :
-    (⟨memTable⟩ : Component K).operations.ConstraintsHold env := by
+    ((component memTable) : Component K).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, memTable, -BitVec.reduceNeg]
 
 /-- The bytecode block asserts nothing. -/
 theorem bytecode_constraints (env : Environment K) :
-    (⟨bytecodeTable⟩ : Component K).operations.ConstraintsHold env := by
+    ((component bytecodeTable) : Component K).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, bytecodeTable, -BitVec.reduceNeg]
 
 /-- The verifier asserts nothing, for any program. -/
 theorem verifier_constraints (prog : Program) (env : Environment K) :
-    (⟨leanIsaVerifier prog⟩ : Component K).operations.ConstraintsHold env := by
+    ((component (leanIsaVerifier prog)) : Component K).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, leanIsaVerifier, -BitVec.reduceNeg]
 
