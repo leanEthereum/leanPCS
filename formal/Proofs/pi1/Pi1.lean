@@ -22,6 +22,9 @@ public import Pi1.Rounds.Draws
 public import Pi1.Flock.Core.All
 public import Pi1.Flock.Keccak.Setup
 public import Pi1.Sound.Rate
+-- The Fiat–Shamir chain of n rounds (WP-π1s, fork E).
+public import Pi1.Sound.Chain.Defs
+public import Pi1.Sound.Chain.Count
 
 /-!
 # Pi1
