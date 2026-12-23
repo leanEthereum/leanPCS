@@ -184,3 +184,18 @@ on an A56 or S21, end to end; π2's prover alone +0.1 s / +0.3 s. Not run on a p
 - The runs (§3) could go to S32 and D8t's contracts (D8t's groups are one role each: nothing to merge).
 - Phones: not run (the prover differs from S32's by the sumcheck's tables and one more opening of `W`; estimate from
   §5's x86 ratio).
+
+## 8. On phones (2026-12-23, Device Farm; proof + aggregation of the openings, low memory)
+
+Every proof and aggregate proof byte-identical to x86's (π2's prints `a01c7928` / `b64b0870`). Seconds, prover (π1 + π2) +
+aggregation (`mobile/aggregate`, low memory, the e2e branch's aggregator) = total:
+
+| phone | 2.a (41,480 gas) | 2.b (78,344 gas) | S32 + fold (64,520 gas) |
+|---|---:|---:|---:|
+| Galaxy S25 | 4.41 + 2.92 = 7.33 | 2.56 + 2.90 = 5.46 | 2.68 + 3.11 = **5.79** |
+| iPhone 13 | — | 7.95 + 7.71 = 15.7 | 8.18 + 8.21 = **16.4** |
+| Galaxy A56 | 15.52 + 9.31 = 24.8 | 8.44 + 9.01 = 17.5 | 8.71 + 9.72 = **18.4** |
+| Galaxy S21 | 16.54 + 9.77 = 26.3 | 9.97 + 9.35 = 19.3 | 10.35 + 9.96 = **20.3** |
+
+The fold costs 5–6% over 2.b end to end (`W`'s second opening, a seventh opening aggregated) for 13,824 less gas, and
+is 21–26% faster than 2.a.
