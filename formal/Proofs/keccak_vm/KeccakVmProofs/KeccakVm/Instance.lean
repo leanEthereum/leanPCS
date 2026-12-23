@@ -1,5 +1,7 @@
--- Ported from `formal/legacy/KeccakVm/KeccakVm/Instance.lean` (WP-K): module path `KeccakVmProofs.KeccakVm.Instance`, on leanVM `3f48028f`'s pins.
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The instance follows `formal/Lv42`'s
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/KeccakVm/KeccakVm/Instance.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
+-- The instance follows `KeccakVmProofs.Lv42`'s
 -- `Protocol/LeanIsa.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0): its five opcode tables, its column groups,
 -- its boundary blocks, public lines and stacking are reused or repeated; the `SHA3` table's flushes are
 -- `crates/leanvm/statement/src/layout.rs::flushes_sha3` (leanVM `9d50c92a3`'s `Sha3Table`).
@@ -38,7 +40,7 @@ The relation the Keccak VM's univariate verifier proves knowledge of, in the for
 of `2^17` bits, its constant position, the input and output port words of each lane, and the two directions
 between the region predicate and Keccak-f (`step_of_holds`: every block of a column satisfying the predicate holds
 Keccak-f[1600] of its input port at its output port; `gen`, `holds_gen`, `in_gen`: the honest column). Its
-inhabitant is the Keccak-f block of `crates/vendor/flock-42422001/src/keccak.rs`, `formal/KeccakFlock`'s `keccakFlockSpec`.
+inhabitant is the Keccak-f block of `crates/vendor/flock-42422001/src/keccak.rs`, `KeccakVmProofs.KeccakFlock`'s `keccakFlockSpec`.
 
 **The relation** `KvHolds F prog s input q`: `M3Holds` of the instance (constraints, bus balance, counts nonzero,
 public lines) and `KeccakAux F` (every block of `QFLOCK` satisfies the block R1CS with `1` at its constant

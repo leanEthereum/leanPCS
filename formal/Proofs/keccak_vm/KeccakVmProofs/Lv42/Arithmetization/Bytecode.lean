@@ -1,4 +1,5 @@
--- Ported from `formal/legacy/Lv42/Lv42/Arithmetization/Bytecode.lean` (WP-K): module path `KeccakVmProofs.Lv42.Arithmetization.Bytecode`, on leanVM `3f48028f`'s pins.
+-- Ported (WP-K) from `formal/Lv42/Lv42/Arithmetization/Bytecode.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Arithmetization.Bytecode
 
@@ -221,7 +222,7 @@ theorem _root_.Lv42.Parameters.Opcode.code_ne_hash (o : Opcode) : o.code ≠ add
   cases o <;> exact by decide +kernel
 
 /-- **A well-formed bytecode entry**, the bytecode pull's guarantee (`BytecodePull`): it decodes to one of the
-five instructions, or its opcode is `g^5`, the hash instruction's (the Keccak VM's `SHA3`, `formal/KeccakVm`,
+five instructions, or its opcode is `g^5`, the hash instruction's (the Keccak VM's `SHA3`, `KeccakVmProofs.KeccakVm`,
 whose seven operand slots are free). -/
 def EntryOk (v : Vector K 8) : Prop := (∃ ins, decode v = some ins) ∨ v[0] = addressOfIndex 5
 

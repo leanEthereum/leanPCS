@@ -1,5 +1,7 @@
--- Ported from `formal/legacy/KeccakVm/KeccakVm/Lemmas.lean` (WP-K): module path `KeccakVmProofs.KeccakVm.Lemmas`, on leanVM `3f48028f`'s pins.
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The machine lemmas are `formal/Lv42`'s
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/KeccakVm/KeccakVm/Lemmas.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
+-- The machine lemmas are `KeccakVmProofs.Lv42`'s
 -- `Semantics/Lemmas.lean` and `Arithmetization/Bytecode.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), at
 -- the Keccak VM's `Program`, `step` and `run`.
 module

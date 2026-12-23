@@ -1,6 +1,8 @@
--- Ported from `formal/legacy/KeccakVm/KeccakVm/Isa.lean` (WP-K): module path `KeccakVmProofs.KeccakVm.Isa`, on leanVM `3f48028f`'s pins.
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The five instructions other than the hash are
--- `formal/Lv42`'s (leanerVM `mumbai` f0393df4, leanVM 42422001), reused; the `SHA3` instruction is leanVM
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/KeccakVm/KeccakVm/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
+-- pins and Clean `b41c196b`.
+-- The five instructions other than the hash are
+-- `KeccakVmProofs.Lv42`'s (leanerVM `mumbai` f0393df4, leanVM 42422001), reused; the `SHA3` instruction is leanVM
 -- `9d50c92a3`'s (`crates/leanvm_core/src/cpu/isa.rs`, `cpu/execute.rs`, `tables.rs::sha3_cells`,
 -- `hash_flock.rs::{CELL_LANES, state_of_cells, cells_of_state, step_cells}`, `crates/primitives/src/hash.rs::step`),
 -- its Keccak-f[1600] leanerVM 6175f1a0's (`Statement/Keccak.lean`).

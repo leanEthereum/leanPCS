@@ -1,5 +1,6 @@
--- Ported from `formal/legacy/KeccakArith/KeccakArith/RowSound.lean` (WP-K): module path `KeccakVmProofs.KeccakArith.RowSound`, on leanVM `3f48028f`'s pins.
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/KeccakArith/KeccakArith/RowSound.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
 module
 
 public import KeccakVmProofs.KeccakArith.Sha3Table

@@ -1,4 +1,5 @@
--- Ported from `formal/legacy/Lv42/Lv42/Protocol/LeanIsaBase.lean` (WP-K): module path `KeccakVmProofs.Lv42.Protocol.LeanIsaBase`, on leanVM `3f48028f`'s pins.
+-- Ported (WP-K) from `formal/Lv42/Lv42/Protocol/LeanIsaBase.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
 /-
   Lv42.Protocol.LeanIsaBase
 

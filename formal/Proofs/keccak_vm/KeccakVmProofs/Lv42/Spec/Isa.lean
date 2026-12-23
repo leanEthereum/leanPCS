@@ -1,11 +1,12 @@
--- Ported from `formal/legacy/Lv42/Lv42/Spec/Isa.lean` (WP-K): module path `KeccakVmProofs.Lv42.Spec.Isa`, on leanVM `3f48028f`'s pins.
+-- Ported (WP-K) from `formal/Lv42/Lv42/Spec/Isa.lean` (the leanerVM-`mumbai`-based tree) onto leanVM `3f48028f`'s
+-- pins and Clean `b41c196b`.
 /-
   Lv42.Spec.Isa
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
   f0393df4, file lean_vm/LeanVM/Spec/Isa.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanVM` renamed
   `Lv42`. Changed: the docstring of `run` cites the halting rule of leanVM `42422001`'s Rust
-  executor; the hash instruction is not ported (the Keccak VM, `formal/KeccakVm`, has its `SHA3`
+  executor; the hash instruction is not ported (the Keccak VM, `KeccakVmProofs.KeccakVm`, has its `SHA3`
   at opcode `g^5`).
 
   leanISA, the leanVM instruction set without its hash instruction: memory, instructions, programs, one step, valid
@@ -21,7 +22,7 @@ public import KeccakVmProofs.Lv42.Parameters.Field
 
 The leanVM instruction set, from §2 of the leanVM specification at
 `3f7dc2196e43ca60034c5803eb307c050b4f91d9`, without its hash instruction: the five instructions
-the Keccak VM (`formal/KeccakVm`) shares, which adds its own hash instruction `SHA3` at opcode `g^5`.
+the Keccak VM (`KeccakVmProofs.KeccakVm`) shares, which adds its own hash instruction `SHA3` at opcode `g^5`.
 
 Words are elements of `E = K[y]/(y³ + y + 1)`, `K = GF(2^64)`. Addresses are powers of the
 generator `g` of `K*`: memory word `i` and bytecode slot `i` both sit at `g^i`. The machine has two

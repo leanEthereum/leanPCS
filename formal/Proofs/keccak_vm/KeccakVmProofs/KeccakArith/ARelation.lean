@@ -1,5 +1,7 @@
--- Ported from `formal/legacy/KeccakArith/KeccakArith/ARelation.lean` (WP-K): module path `KeccakVmProofs.KeccakArith.ARelation`, on leanVM `3f48028f`'s pins.
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `formal/Lv42`'s `Protocol/LeanIsa/Relation.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/KeccakArith/KeccakArith/ARelation.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
+-- `KeccakVmProofs.Lv42`'s `Protocol/LeanIsa/Relation.lean`
 -- (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble and instance.
 module
 

@@ -1,5 +1,7 @@
--- Ported from `formal/legacy/KeccakArith/KeccakArith/SMemChannel.lean` (WP-K): module path `KeccakVmProofs.KeccakArith.SMemChannel`, on leanVM `3f48028f`'s pins.
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `formal/Lv42`'s `Arithmetization/Soundness/MemChannel.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Ported (WP-K) from `formal/KeccakArith/KeccakArith/SMemChannel.lean` (the leanerVM-`mumbai`-based tree) onto leanVM
+-- `3f48028f`'s pins and Clean `b41c196b`.
+-- `KeccakVmProofs.Lv42`'s `Arithmetization/Soundness/MemChannel.lean`
 -- (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble.
 module
 

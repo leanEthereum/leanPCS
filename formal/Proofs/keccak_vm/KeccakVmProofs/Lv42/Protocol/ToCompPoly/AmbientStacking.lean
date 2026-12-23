@@ -1,4 +1,5 @@
--- Ported from `formal/legacy/Lv42/Lv42/Protocol/ToCompPoly/AmbientStacking.lean` (WP-K): module path `KeccakVmProofs.Lv42.Protocol.ToCompPoly.AmbientStacking`, on leanVM `3f48028f`'s pins.
+-- Ported (WP-K) from `formal/Lv42/Lv42/Protocol/ToCompPoly/AmbientStacking.lean` (the leanerVM-`mumbai`-based tree)
+-- onto leanVM `3f48028f`'s pins and Clean `b41c196b`.
 /-
 Copyright (c) 2026 leanerVM Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
