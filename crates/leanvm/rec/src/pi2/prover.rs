@@ -1125,9 +1125,24 @@ fn batch_inverse<T: Copy + std::ops::Mul<Output = T>>(d: &[T], one: T, inv: impl
 /// With `C(v) = (v r_1(v) + c) / D(v)`: `C(0) = c / D(0)`, `C'(0) = S_g + c (S_e + κ / D(0))`, `S_g = Σ_{v ≠ 0} r_1(v) /
 /// D(v)`, `S_e = Σ_{v ≠ 0} 1 / (v D(v))`, and `N'(0) = r_1(0) + D'(0) C(0) + D(0) C'(0) = 0` gives
 /// `c (D'(0) / D(0) + D(0) S_e + κ) = r_1(0) + D(0) S_g`, `D'(0) = α + σ(0) + α σ'(0)`.
-fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3]) {
+///
+/// `check`: `q` is asserted below `3N` (a witness's is); else its fourth digit is dropped (the tests' dishonest
+/// witnesses: the claim on `Q` is then false).
+fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3], check: bool) {
     let (m, n) = (circuit.log_n, circuit.n());
-    if std::env::var_os("PI2_SLOTS_CHECK").is_some() {
+    if check {
+        let run = n.min(1 << 12);
+        for l in [&*l0, &*l1, &*l2] {
+            let clean = parallel::map_reduce(
+                n / run,
+                || true,
+                |chunk| l[3 * n + chunk * run..3 * n + (chunk + 1) * run].iter().all(|&x| x == F64::ZERO),
+                |a, b| a && b,
+            );
+            assert!(clean, "q is below 3N: the cubic identity holds on V");
+        }
+    }
+    if check && std::env::var_os("PI2_SLOTS_CHECK").is_some() {
         let mut copy = [l0.to_vec(), l1.to_vec(), l2.to_vec()];
         let [a, b, c] = &mut copy;
         cubic_slots_reference(circuit, setup, alpha, [&mut a[..], &mut b[..], &mut c[..]]);
@@ -1154,15 +1169,6 @@ fn cubic_slots_fast(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]:
     let run = n.min(1 << 12);
     let e3 = |c: &[Vec<F64>], i: usize| F192::new(c[0][i].0, c[1][i].0, c[2][i].0);
     let zeros3 = || -> Vec<Vec<F64>> { (0..3).map(|_| ntt::zeros(n)).collect() };
-    for l in [&*l0, &*l1, &*l2] {
-        let clean = parallel::map_reduce(
-            n / run,
-            || true,
-            |chunk| l[3 * n + chunk * run..3 * n + (chunk + 1) * run].iter().all(|&x| x == F64::ZERO),
-            |a, b| a && b,
-        );
-        assert!(clean, "q is below 3N: the cubic identity holds on V");
-    }
     // r_1 = d_1 + d_2, in d_1's place.
     for l in [&mut *l0, &mut *l1, &mut *l2] {
         let (low, high) = l.split_at_mut(2 * n);
@@ -1348,15 +1354,6 @@ fn cubic_slots_reference(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1,
     let run = n.min(1 << 12);
     let e3 = |c: &[Vec<F64>], i: usize| F192::new(c[0][i].0, c[1][i].0, c[2][i].0);
     let zeros3 = || -> Vec<Vec<F64>> { (0..3).map(|_| ntt::zeros(n)).collect() };
-    for l in [&*l0, &*l1, &*l2] {
-        let clean = parallel::map_reduce(
-            n / run,
-            || true,
-            |chunk| l[3 * n + chunk * run..3 * n + (chunk + 1) * run].iter().all(|&x| x == F64::ZERO),
-            |a, b| a && b,
-        );
-        assert!(clean, "q is below 3N: the cubic identity holds on V");
-    }
     // r_1 = d_1 + d_2, in d_1's place.
     for l in [&mut *l0, &mut *l1, &mut *l2] {
         let (low, high) = l.split_at_mut(2 * n);
@@ -1982,7 +1979,7 @@ fn prove_inner(
                 let (hd, ab) = ([&*h0, &*h1, &*h2], [alpha, gamma]);
                 quotient_on_extension(circuit, spec, setup, &w_novel, hd, ab, [&mut *a, &mut *b, &mut *c], false);
                 lap("q on the extension coset (four cosets), its coefficients", &mut timings);
-                cubic_slots(circuit, setup, alpha, [a, b, c]);
+                cubic_slots(circuit, setup, alpha, [a, b, c], check);
             }
             cubic_b = ntt::zeros(3 * n);
             for (k, q) in [&mut *q0, &mut *q1, &mut *q2].into_iter().enumerate() {
