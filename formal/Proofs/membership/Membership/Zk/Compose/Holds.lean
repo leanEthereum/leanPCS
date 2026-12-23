@@ -13,6 +13,9 @@ public import Membership.Zk.Compose.Multi.All
 * **`zeroKnowledgeMulti_of_end`**: several proofs (`Security.Membership.ZeroKnowledgeMulti`) from the last step, the
   transfer for the whole game with `hybW1`'s prover (`MultiTransfer maskedE`) and a proof's calls (`ProofCost`),
   when their errors fit `zkMultiBound`.
+* **`zeroKnowledgeMulti_of`**: the same with the transfer proved (`multiTransfer_of`, `abortBound_of_end`): from
+  `DeployedClose`, `EndClose` and the provers' calls (an environment's `C`, the model's `Cd`, the transfer's oracles'
+  `Cz` a proof), when the errors fit `zkMultiBound`.
 -/
 
 @[expose] public section
@@ -33,6 +36,26 @@ theorem zeroKnowledgeMulti_of_end {C : Nat} {eT : Nat → Nat → Rat} (hend : E
     Security.Membership.ZeroKnowledgeMulti simulator :=
   Multi.zeroKnowledgeMulti_of Multi.maskedE (fun N ↦ by have := Multi.chainError_nonneg N; positivity) heT
     (Multi.stepClose_of_end hend) htr hC harith
+
+/-- **Membership's zero knowledge for several proofs** from the deployed prover's step, the last step and the provers'
+calls, when the errors fit `zkMultiBound`. -/
+theorem zeroKnowledgeMulti_of {C Cd Cz : Nat} (hd : DeployedClose) (hend : EndClose)
+    (hC : Multi.ProofCost Multi.maskedE C) (hCd : Multi.ProofCostR Cd)
+    (hz : ∀ st w, Multi.InScope st w → Common.QueryCostAtMost (maskedZ st w) LeanPcs.Zk.Masked.zCost Cz)
+    (harith : ∀ k Q : Nat,
+      (k * (gapError (Q + k * Cd) + (Multi.chainError (Q + k * C) +
+          ((Q + k * Cz + Cz : Nat) : Rat) ^ 2 / 2 ^ 508)) + ((Q + k * Cz : Nat) : Rat) ^ 2 / 2 ^ 508) +
+        k * (2 * Multi.chainError (Q + k * C)) ≤ Security.Membership.zkMultiBound k Q) :
+    Security.Membership.ZeroKnowledgeMulti simulator :=
+  zeroKnowledgeMulti_of_end hend (fun k Q ↦ by
+      have := gapError_nonneg (Q + k * Cd)
+      have := Multi.chainError_nonneg (Q + k * C)
+      positivity)
+    (Multi.multiTransfer_of hd hCd hz (Multi.abortBound_of_end hend hC hz)) hC harith
+
+/-- info: 'Membership.Zk.Compose.zeroKnowledgeMulti_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms zeroKnowledgeMulti_of
 
 /-- info: 'Membership.Zk.Compose.zeroKnowledge_both_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

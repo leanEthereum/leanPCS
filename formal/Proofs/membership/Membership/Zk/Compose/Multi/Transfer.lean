@@ -110,23 +110,23 @@ theorem maskedInterpZ_cost {Cz : Nat}
       exact (hk none).mono (by have := Nat.mul_le_mul_right Cz (Nat.sub_le r 1); omega)
 
 /-- **The refusals are rare at every cut**: `hybW1`'s prover refuses at the request a cut stops at with probability
-at most `eA (Q + k · C)`, for `D` of `Q` calls and `k` requests. -/
-def AbortBound (C : Nat) (eA : Nat → Rat) : Prop :=
+at most `eA k Q`, for `D` of `Q` calls and `k` requests. -/
+def AbortBound (eA : Nat → Nat → Rat) : Prop :=
   ∀ (D : MultiDistinguisher) (k Q j : Nat), D.QueryCostAtMost MultiQuery.callCost Q →
-    D.QueryCostAtMost MultiQuery.proofCost k → j < k → abortR (cutR j D 0) ≤ eA (Q + k * C)
+    D.QueryCostAtMost MultiQuery.proofCost k → j < k → abortR (cutR j D 0) ≤ eA k Q
 
 set_option exponentiation.threshold 1100 in
 /-- **The transfer for several proofs with `hybW1`'s prover**, from the deployed prover's step, the provers' calls
-and the refusals' bound: within `k · (gapError N + eA N) + (Q + k · Cz)² / 2^508`, `N = Q + k · C`. -/
-theorem multiTransfer_of {C Cz : Nat} {eA : Nat → Rat} (hd : DeployedClose) (hC : ProofCostR C)
-    (hz : ∀ st w, InScope st w → Common.QueryCostAtMost (maskedZ st w) zCost Cz) (hA : AbortBound C eA) :
+and the refusals' bound: within `k · (gapError (Q + k · C) + eA k Q) + (Q + k · Cz)² / 2^508`. -/
+theorem multiTransfer_of {C Cz : Nat} {eA : Nat → Nat → Rat} (hd : DeployedClose) (hC : ProofCostR C)
+    (hz : ∀ st w, InScope st w → Common.QueryCostAtMost (maskedZ st w) zCost Cz) (hA : AbortBound eA) :
     MultiTransfer maskedE fun k Q ↦
-      k * (gapError (Q + k * C) + eA (Q + k * C)) + ((Q + k * Cz : Nat) : Rat) ^ 2 / 2 ^ 508 := by
+      k * (gapError (Q + k * C) + eA k Q) + ((Q + k * Cz : Nat) : Rat) ^ 2 / 2 ^ 508 := by
   intro D k Q hc hp
   obtain ⟨c1, c2⟩ := chainR hd hC D k Q hc hp
   have hsum : ∑ j ∈ Finset.range k, (gapError (Q + k * C) + abortR (cutR j D 0)) ≤
-      k * (gapError (Q + k * C) + eA (Q + k * C)) := by
-    calc _ ≤ ∑ _j ∈ Finset.range k, (gapError (Q + k * C) + eA (Q + k * C)) :=
+      k * (gapError (Q + k * C) + eA k Q) := by
+    calc _ ≤ ∑ _j ∈ Finset.range k, (gapError (Q + k * C) + eA k Q) :=
           Finset.sum_le_sum fun j hj ↦ by
             have := hA D k Q j hc hp (Finset.mem_range.mp hj)
             linarith
