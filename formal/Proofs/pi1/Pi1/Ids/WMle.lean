@@ -251,6 +251,194 @@ theorem mle_rowsel (V len off : ℕ) (R : ℕ → E → E) (hR : ∀ k, Aff (R k
     · refine Finset.prod_congr rfl fun k _ ↦ ?_
       simp only [selF, hp]
 
+/-! ## A row's contribution -/
+
+/-- A limb's scale. -/
+def limbSc (x : ℕ × ℕ × ℕ) : E := if x.1 = 0 then 1 else limbBasisE[x.1]!
+
+theorem limbVal_eq (r : List E) (L : StackLayout) (col : Column) (x : ℕ × ℕ × ℕ) :
+    limbVal r L col x = limbSc x * selT r (lv L col) x.2.2 64 := by
+  unfold limbVal limbSc
+  split_ifs <;> ring
+
+/-- `1 + p_k` as the point of `V` coordinates reads it. -/
+def oprF (V k : ℕ) (y : E) : E := if k < V then 1 + y else default
+
+theorem aff_oprF_add (V k : ℕ) (q : E) : Aff fun y ↦ oprF V k y + q := by
+  unfold oprF
+  split_ifs
+  · intro y; linear_combination (-y - y * q) * (CharTwo.two_eq_zero : (2 : E) = 0)
+  · exact aff_const _
+
+theorem opr_bang_V {V : ℕ} {p : List E} (hp : p.length = V) (k : ℕ) : (opr p)[k]! = oprF V k (p.getD k 0) := by
+  rw [opr_bang, hp]; rfl
+
+theorem rowProd_eq {V : ℕ} {p : List E} (hp : p.length = V) (Q : List E) (len : ℕ) :
+    rowProd p Q len = ∏ k ∈ range len, (oprF V k (p.getD k 0) + Q[k]!) := by
+  unfold rowProd
+  rw [foldl_mul_range (fun k ↦ (opr p)[k]! + Q[k]!)]
+  exact Finset.prod_congr rfl fun k _ ↦ by rw [opr_bang_V hp]
+
+/-- **A selector-weighted sum is multilinear** where each limb's row-times-selector is. -/
+theorem mle_limbs (V : ℕ) (L : StackLayout) (col : Column) (c : E) (Rw : List E → E)
+    (h : ∀ off, Mle V (fun p ↦ Rw p * selT p (lv L col) off 64)) :
+    Mle V (fun p ↦ Rw p * (c * partSum p L col)) := by
+  refine Mle.congr (Mle.listSum (L.limbs col) (fun x p ↦ (c * limbSc x) * (Rw p * selT p (lv L col) x.2.2 64))
+    fun x _ ↦ (h x.2.2).const_mul _) fun p _ ↦ ?_
+  simp only [partSum, limbVal_eq, ← List.sum_map_mul_left]
+  exact congrArg List.sum (List.map_congr_left fun x _ ↦ by ring)
+
+/-- **An untwisted or twisted row's contribution** (not the ring's) is multilinear. -/
+theorem mle_row (V : ℕ) (hV : V ≤ 64) (L : StackLayout) (rm : List E) (col : Column) (pt : List E) (tw : ℕ)
+    (htw : tw ≠ ringTwist) (c : E) :
+    Mle V (fun p ↦ rowVal p rm pt (lv L col) tw * (c * partSum p L col)) := by
+  refine mle_limbs V L col c _ fun off ↦ ?_
+  refine Mle.congr (mle_rowsel V (lv L col) off (fun k y ↦ oprF V k y + (sqIter tw pt)[k]!)
+    (fun k ↦ aff_oprF_add V k _) (by omega)) fun p hp ↦ ?_
+  simp only [rowVal, htw, ↓reduceIte, rowProd_eq hp]
+
+/-! ## The ring's contribution -/
+
+/-- `ring_weight`'s twisted products, step `k`. -/
+def rwStep1 (onePlusR : List E) : List E × Array E → ℕ → List E × Array E
+  | (chain, g), k =>
+    let chain := if k > 0 then chain.map fun c ↦ c * c else chain
+    (chain, g.push ((chain.zip onePlusR).foldl (fun acc (c, a) ↦ acc * (a + c)) 1))
+
+/-- `ring_weight`'s stage step. -/
+def rwInner (step : ℕ) : E × Array E → ℕ → E × Array E
+  | (power, g), kk =>
+    let k := kk * (2 * step)
+    let power := if k > 0 then Tower.frob power (2 * step) else power
+    (power, g.set! k (g.getD k 0 + power * g.getD (k + step) 0))
+
+/-- `ring_weight`'s stage `j`. -/
+def rwStage (map : List E) (g : Array E) (j : ℕ) : Array E :=
+  let step := 2 ^ j
+  let (_, g) := (List.range (Tower.kBits / (2 * step))).foldl (rwInner step) (map.getD j 0, g)
+  g
+
+/-- `ring_weight`, by its steps. -/
+def ringW (point onePlusR map : List E) : E :=
+  let (_, g) := (List.range Tower.kBits).foldl (rwStep1 onePlusR) (point, (#[] : Array E))
+  let g := (List.range Tower.stages).foldl (rwStage map) g
+  g.getD 0 0
+
+theorem ringWeightE_eq (point onePlusR map : List E) : Tower.ringWeightE point onePlusR map = ringW point onePlusR map :=
+  rfl
+
+/-- **Entries multilinear times `S`**, of a size independent of the point. -/
+def Good (V : ℕ) (S : List E → E) (G : List E → Array E) : Prop :=
+  (∀ p q, (G p).size = (G q).size) ∧ ∀ i, Mle V (fun p ↦ (G p).getD i 0 * S p)
+
+theorem getD_set! (arr : Array E) (k i : ℕ) (v : E) :
+    (arr.set! k v).getD i 0 = if i = k ∧ k < arr.size then v else arr.getD i 0 := by
+  simp only [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds]
+  by_cases h1 : k = i
+  · subst h1
+    by_cases h2 : k < arr.size
+    · simp [h2]
+    · simp [h2]
+  · simp [h1, Ne.symm h1]
+
+theorem getD_push (arr : Array E) (i : ℕ) (v : E) :
+    (arr.push v).getD i 0 = if i = arr.size then v else arr.getD i 0 := by
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
+  split_ifs <;> rfl
+
+theorem Good.congr {V : ℕ} {S : List E → E} {G G' : List E → Array E} (h : Good V S G) (e : ∀ p, G' p = G p) :
+    Good V S G' :=
+  ⟨fun p q ↦ by rw [e, e]; exact h.1 p q, fun i ↦ Mle.congr (h.2 i) fun p _ ↦ by rw [e]⟩
+
+theorem Good.set {V : ℕ} {S : List E → E} {G : List E → Array E} (hG : Good V S G) (k step : ℕ) (pw : E) :
+    Good V S (fun p ↦ (G p).set! k ((G p).getD k 0 + pw * (G p).getD (k + step) 0)) := by
+  refine ⟨fun p q ↦ by simp [hG.1 p q], fun i ↦ ?_⟩
+  obtain ⟨q0⟩ : Nonempty (List E) := ⟨[]⟩
+  by_cases h : i = k ∧ k < (G q0).size
+  · refine Mle.congr ((hG.2 k).add ((hG.2 (k + step)).const_mul pw)) fun p _ ↦ ?_
+    rw [getD_set!, ite_eq_left (show i = k ∧ k < (G p).size from ⟨h.1, by rw [hG.1 p q0]; exact h.2⟩)]
+    ring
+  · refine Mle.congr (hG.2 i) fun p _ ↦ ?_
+    rw [getD_set!, ite_eq_right (show ¬ (i = k ∧ k < (G p).size) from
+      fun h' ↦ h ⟨h'.1, by rw [← hG.1 p q0]; exact h'.2⟩)]
+
+theorem good_inner {V : ℕ} {S : List E → E} (step : ℕ) : ∀ (l : List ℕ) (pw : E) (G : List E → Array E),
+    Good V S G → (∃ pw', ∀ p, (l.foldl (rwInner step) (pw, G p)).1 = pw') ∧
+      Good V S (fun p ↦ (l.foldl (rwInner step) (pw, G p)).2)
+  | [], pw, _, hG => ⟨⟨pw, fun _ ↦ rfl⟩, hG⟩
+  | kk :: l, pw, G, hG =>
+    good_inner step l (if kk * (2 * step) > 0 then Tower.frob pw (2 * step) else pw)
+      (fun p ↦ (G p).set! (kk * (2 * step)) ((G p).getD (kk * (2 * step)) 0 +
+        (if kk * (2 * step) > 0 then Tower.frob pw (2 * step) else pw) * (G p).getD (kk * (2 * step) + step) 0))
+      (hG.set _ _ _)
+
+theorem good_stages {V : ℕ} {S : List E → E} (map : List E) : ∀ (l : List ℕ) (G : List E → Array E),
+    Good V S G → Good V S (fun p ↦ l.foldl (rwStage map) (G p))
+  | [], G, hG => hG
+  | j :: l, G, hG => by
+    refine good_stages map l _ ?_
+    refine (good_inner (V := V) (S := S) (2 ^ j) (List.range (Tower.kBits / (2 * 2 ^ j))) (map.getD j 0) G
+      hG).2.congr fun p ↦ ?_
+    simp only [rwStage]
+
+theorem good_step1 {V : ℕ} {S : List E → E} (opr' : List E → List E)
+    (hnew : ∀ ch : List E, Mle V (fun p ↦ (ch.zip (opr' p)).foldl (fun acc (c, a) ↦ acc * (a + c)) 1 * S p)) :
+    ∀ (l : List ℕ) (ch : List E) (G : List E → Array E), Good V S G →
+      (∃ ch', ∀ p, (l.foldl (rwStep1 (opr' p)) (ch, G p)).1 = ch') ∧
+        Good V S (fun p ↦ (l.foldl (rwStep1 (opr' p)) (ch, G p)).2)
+  | [], ch, G, hG => ⟨⟨ch, fun _ ↦ rfl⟩, hG⟩
+  | k :: l, ch, G, hG => by
+    let ch1 := if k > 0 then ch.map fun c ↦ c * c else ch
+    have hG1 : Good V S (fun p ↦ (G p).push ((ch1.zip (opr' p)).foldl (fun acc (c, a) ↦ acc * (a + c)) 1)) := by
+      refine ⟨fun p q ↦ by simp [hG.1 p q], fun i ↦ ?_⟩
+      obtain ⟨q0⟩ : Nonempty (List E) := ⟨[]⟩
+      by_cases h : i = (G q0).size
+      · refine Mle.congr (hnew ch1) fun p _ ↦ ?_
+        rw [getD_push, ite_eq_left (show i = (G p).size by rw [hG.1 p q0]; exact h)]
+      · refine Mle.congr (hG.2 i) fun p _ ↦ ?_
+        rw [getD_push, ite_eq_right (show ¬ i = (G p).size by rw [hG.1 p q0]; exact h)]
+    exact good_step1 opr' hnew l ch1 _ hG1
+
+theorem getD_take_opr {V : ℕ} {p : List E} (hp : p.length = V) (len k : ℕ) (hk : k < min len V) :
+    ((opr p).take len).getD k 0 = 1 + p.getD k 0 := by
+  have h1 : k < p.length := by omega
+  simp [opr, List.getD_eq_getElem?_getD, show k < len by omega, h1]
+
+/-- **The ring's weight times a selector above** is multilinear. -/
+theorem mle_ringsel (V len off : ℕ) (hV : V ≤ len + 64) (pt rm : List E) :
+    Mle V (fun p ↦ Tower.ringWeightE (pt.take len) ((opr p).take len) rm * selT p len off 64) := by
+  have hnew : ∀ ch : List E, Mle V (fun p ↦ (ch.zip ((opr p).take len)).foldl (fun acc (c, a) ↦ acc * (a + c)) 1 *
+      selT p len off 64) := by
+    intro ch
+    refine Mle.congr (mle_rowsel V len off
+      (fun k y ↦ if k < min ch.length (min len V) then 1 + y + ch.getD k 0 else 1) (fun k ↦ ?_) hV) fun p hp ↦ ?_
+    · by_cases hk : k < min ch.length (min len V)
+      · simp only [hk, ↓reduceIte]
+        exact fun y ↦ by linear_combination (-y - y * ch.getD k 0) * (CharTwo.two_eq_zero : (2 : E) = 0)
+      · simp only [hk, ↓reduceIte]; exact aff_const 1
+    · rw [zip_prod, one_mul]
+      congr 1
+      have hl : ((opr p).take len).length = min len V := by simp [opr, hp]
+      rw [hl, prod_ite_range len (min ch.length (min len V)) _ (fun k ↦ k < min ch.length (min len V)) (by omega)
+        fun k h ↦ h]
+      refine Finset.prod_congr rfl fun k hk ↦ ?_
+      have hk' := Finset.mem_range.mp hk
+      rw [ite_eq_left hk', getD_take_opr hp len k (by omega)]
+  have hG0 : Good V (fun p ↦ selT p len off 64) (fun _ ↦ (#[] : Array E)) :=
+    ⟨fun _ _ ↦ rfl, fun i ↦ Mle.congr (Mle.zero V) fun p _ ↦ by simp⟩
+  obtain ⟨-, h1⟩ := good_step1 (fun p ↦ (opr p).take len) hnew (List.range Tower.kBits) (pt.take len) _ hG0
+  have h2 := good_stages rm (List.range Tower.stages) _ h1
+  refine Mle.congr (h2.2 0) fun p _ ↦ ?_
+  rw [ringWeightE_eq]
+  simp only [ringW]
+
+/-- **The ring's contribution** is multilinear. -/
+theorem mle_ring (V : ℕ) (hV : V ≤ 64) (L : StackLayout) (rm : List E) (col : Column) (pt : List E) (c : E) :
+    Mle V (fun p ↦ rowVal p rm pt (lv L col) ringTwist * (c * partSum p L col)) := by
+  refine mle_limbs V L col c _ fun off ↦ ?_
+  refine Mle.congr (mle_ringsel V (lv L col) off (by omega) pt rm) fun p _ ↦ ?_
+  simp only [rowVal, ↓reduceIte]
+
 end Pi1.Ids
 
 end
