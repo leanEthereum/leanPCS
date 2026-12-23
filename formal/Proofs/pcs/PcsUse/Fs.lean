@@ -42,12 +42,14 @@ open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
 def answersOf (T : PermutationTranscript) : Bytes → Option Digest320 :=
   lookupEval (pcsEvaluations T)
 
-/-- **A fresh answer in a bad set**: at some query of the transcript, a message with no answer
-before it gets one, `d`, in the bad set `Bad H m d` of the answers `H` before it and the message. -/
+/-- **A new answer in a bad set, or a changed answer**: at some query of the transcript, a message
+gets the answer `d`, and it had none before and `d` is in the bad set `Bad H m d` of the answers
+`H` before it and the message, or it had another. -/
 def FreshBad (Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop)
     (T : PermutationTranscript) : Prop :=
-  ∃ t < T.length, ∃ m d, answersOf (T.take t) m = none ∧ answersOf (T.take (t + 1)) m = some d ∧
-    Bad (answersOf (T.take t)) m d
+  ∃ t < T.length, ∃ m d, answersOf (T.take (t + 1)) m = some d ∧
+    ((answersOf (T.take t) m = none ∧ Bad (answersOf (T.take t)) m d) ∨
+      ∃ d₀, answersOf (T.take t) m = some d₀ ∧ d₀ ≠ d)
 
 /-! ## The simulator's answers -/
 
@@ -68,12 +70,13 @@ def simAnswers (σ : SimSt) : Bytes → Option Digest320 :=
 theorem answersOf_eq (T : PermutationTranscript) :
     answersOf T = simAnswers (Common.replay pcsKit.iv (T.map pcsKit.entryTo)) := rfl
 
-/-- **A step brings a fresh answer in the bad set**: replayed from the simulator's state `σ`, the
-query and its answer `e` give a message with no answer before an answer in `Bad`. -/
+/-- **A step brings a new answer in the bad set, or changes an answer**: replayed from the
+simulator's state `σ`, the query and its answer `e` give a message with no answer before an answer
+in `Bad`, or another answer than before. -/
 def StepBad (Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop) (σ : SimSt)
     (e : SpQuery × SpSt) : Prop :=
-  ∃ m d, simAnswers σ m = none ∧ simAnswers (Common.replayStep σ e) m = some d ∧
-    Bad (simAnswers σ) m d
+  ∃ m d, simAnswers (Common.replayStep σ e) m = some d ∧
+    ((simAnswers σ m = none ∧ Bad (simAnswers σ) m d) ∨ ∃ d₀, simAnswers σ m = some d₀ ∧ d₀ ≠ d)
 
 /-- A state whose chains are those of `σ` has its answers. -/
 theorem simAnswers_of_chains {σ σ' : SimSt} (h : σ'.chains = σ.chains) :
@@ -110,12 +113,17 @@ theorem stepBad_imp {Bad : (Bytes → Option Digest320) → Bytes → Digest320 
     {q : SpQuery} {y : SpSt} (h : StepBad Bad σ (q, y)) :
     ∃ x s β m, q = .forward x ∧ Common.forwardLookup σ.edges x = none ∧
       Common.chainOf σ.chains x = some (s, β) ∧
-      pcsKit.pad.unpad (β ++ [Common.blockTo s x]) = some m ∧ simAnswers σ m = none ∧
-      Bad (simAnswers σ) m (pcsKit.digest.symm y.1.1) := by
-  obtain ⟨m, d, hnone, hsome, hbad⟩ := h
+      pcsKit.pad.unpad (β ++ [Common.blockTo s x]) = some m ∧
+      ((simAnswers σ m = none ∧ Bad (simAnswers σ) m (pcsKit.digest.symm y.1.1)) ∨
+        ∃ d₀, simAnswers σ m = some d₀ ∧ d₀ ≠ pcsKit.digest.symm y.1.1) := by
+  obtain ⟨m, d, hsome, hcase⟩ := h
   have hkeep : (Common.replayStep σ (q, y)).chains = σ.chains → False := fun hc ↦ by
-    rw [simAnswers_of_chains hc, hnone] at hsome
-    cases hsome
+    rw [simAnswers_of_chains hc] at hsome
+    rcases hcase with ⟨hnone, -⟩ | ⟨d₀, hd₀, hne⟩
+    · rw [hnone] at hsome
+      cases hsome
+    · rw [hd₀] at hsome
+      exact hne (Option.some.inj hsome)
   cases q with
   | inverse y' => exact (hkeep (replayStep_inverse_chains σ y' y)).elim
   | forward x =>
@@ -126,16 +134,25 @@ theorem stepBad_imp {Bad : (Bytes → Option Digest320) → Bytes → Digest320 
         simp only [simAnswers, Common.simPaths, List.filterMap_cons] at hsome
         rcases hm : pcsKit.pad.unpad (β ++ [Common.blockTo s x]) with _ | m'
         · rw [hm] at hsome
-          exact absurd (hnone.symm.trans hsome) (by simp)
+          exact (hkeep (by
+            rw [replayStep_forward_rooted y hx hch]
+            exact absurd hsome (by
+              rcases hcase with ⟨hnone, -⟩ | ⟨d₀, hd₀, hne⟩
+              · exact fun h ↦ by
+                  have := hnone.symm.trans h
+                  simp at this
+              · exact fun h ↦ hne (Option.some.inj (hd₀.symm.trans h))))).elim
         · rw [hm] at hsome
           simp only [Option.map_some, List.map_cons, lookupEval, List.find?_cons] at hsome
           by_cases hmm : m' = m
           · subst hmm
             simp only [decide_true, Option.map_some, Option.some.injEq] at hsome
             subst hsome
-            exact ⟨x, s, β, m', rfl, hx, hch, hm, hnone, hbad⟩
+            exact ⟨x, s, β, m', rfl, hx, hch, hm, hcase⟩
           · simp only [hmm, decide_false] at hsome
-            exact absurd (hnone.symm.trans hsome) (by simp)
+            rcases hcase with ⟨hnone, -⟩ | ⟨d₀, hd₀, hne⟩
+            · exact absurd (hnone.symm.trans hsome) (by simp)
+            · exact absurd (Option.some.inj (hd₀.symm.trans hsome)) hne
     · exact (hkeep (by rw [replayStep_forward_some y hx])).elim
 
 /-! ## One step of the simulator -/
@@ -162,39 +179,58 @@ theorem cache_none_of_simAnswers {σ : SimSt} {c : Hfs.QueryCache} (hc : pcsKit.
 theorem card_digestBytes320 : Fintype.card Common.DigestBytes320 = 2 ^ 320 := by
   rw [Common.card_vector_uInt8, show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul]
 
+/-- An answer of the simulator's paths is the digest of one of them. -/
+theorem simAnswers_some_imp {σ : SimSt} {m : Bytes} {d₀ : Digest320}
+    (h : simAnswers σ m = some d₀) :
+    ∃ u, (m, u) ∈ Common.simPaths pcsKit.pad σ ∧ pcsKit.digest.symm u = d₀ := by
+  unfold simAnswers lookupEval at h
+  rw [Option.map_eq_some_iff] at h
+  obtain ⟨p, hp, rfl⟩ := h
+  have hmem := List.mem_of_find?_eq_some hp
+  have hpm := List.find?_some hp
+  obtain ⟨md, hmd, rfl⟩ := List.mem_map.mp hmem
+  simp only [decide_eq_true_eq] at hpm
+  subst hpm
+  exact ⟨md.2, hmd, rfl⟩
+
+/-- The simulator's paths' answers are cached. -/
+abbrev Good (σ : SimSt) (c : Hfs.QueryCache) : Prop :=
+  ∀ md ∈ Common.simPaths pcsKit.pad σ, c (.inl md.1) = some md.2
+
 open Classical in
-/-- **A step brings a fresh answer in the bad set with probability at most `b / 2^320`**, from a
-state whose cache holds only the answers of its paths. -/
+/-- **A step brings a new answer in the bad set, or changes an answer, with probability at most
+`b / 2^320`**, from a state whose cache holds exactly its paths' answers. -/
 theorem prEvent_stepBad_le (Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop) {b : ℕ}
     (hb : ∀ H m, Fintype.card {d // Bad H m d} ≤ b) (q : SpQuery) (σ : SimSt) (c : Hfs.QueryCache)
-    (hc : pcsKit.CacheInv σ c) :
+    (hc : pcsKit.CacheInv σ c) (hg : Good σ c) :
     Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run σ)).run c}[
         StepBad Bad σ (q, v.1.1)] ≤ (b : ℝ≥0∞) / 2 ^ 320 := by
-  -- the step brings no answer, outside one case
-  have hzero : ∀ (P : Prop), (∀ x s β m, q = .forward x → Common.forwardLookup σ.edges x = none →
+  -- the step changes no answer, outside one case
+  have hzero : (∀ x s β m, q = .forward x → Common.forwardLookup σ.edges x = none →
       Common.chainOf σ.chains x = some (s, β) →
-      pcsKit.pad.unpad (β ++ [Common.blockTo s x]) = some m → simAnswers σ m = none → P) →
-      ¬ P → Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run
-        σ)).run c}[StepBad Bad σ (q, v.1.1)] ≤ (b : ℝ≥0∞) / 2 ^ 320 := fun P hP hnP ↦
+      pcsKit.pad.unpad (β ++ [Common.blockTo s x]) = some m → False) →
+      Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run
+        σ)).run c}[StepBad Bad σ (q, v.1.1)] ≤ (b : ℝ≥0∞) / 2 ^ 320 := fun hP ↦
     le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun v hv ↦ by
-      obtain ⟨x, s, β, m, hq, hx, hch, hm, hans, -⟩ := stepBad_imp hv
-      exact hnP (hP x s β m hq hx hch hm hans)) zero_le
+      obtain ⟨x, s, β, m, hq, hx, hch, hm, -⟩ := stepBad_imp hv
+      exact hP x s β m hq hx hch hm) zero_le
   rcases q with x | y
   · rcases hx : Common.forwardLookup σ.edges x with _ | z
     · rcases hch : Common.chainOf σ.chains x with _ | ⟨s, β⟩
-      · refine hzero False (fun x' s' β' m' hq hx' hch' _ _ ↦ ?_) id
+      · refine hzero fun x' s' β' m' hq hx' hch' _ ↦ ?_
         cases hq
         rw [hch] at hch'
         cases hch'
       · rcases hm : pcsKit.pad.unpad (β ++ [Common.blockTo s x]) with _ | m
-        · refine hzero False (fun x' s' β' m' hq _ hch' hm' _ ↦ ?_) id
+        · refine hzero fun x' s' β' m' hq _ hch' hm' ↦ ?_
           cases hq
           rw [hch] at hch'
           cases hch'
           rw [hm] at hm'
           cases hm'
-        · by_cases hans : simAnswers σ m = none
-          · have hcm := cache_none_of_simAnswers hc hans
+        · rcases hans : simAnswers σ m with _ | d₀
+          · -- the message's first answer: fresh
+            have hcm := cache_none_of_simAnswers hc hans
             simp only [Common.simulator2, StateT.run_mk, hx, hch]
             rw [simulateQ_bind, StateT.run_bind, Common.rootedAnswer2_run_some _ hm,
               Common.roStep_of_none hcm]
@@ -204,13 +240,16 @@ theorem prEvent_stepBad_le (Bad : (Bytes → Option Digest320) → Bytes → Dig
             · refine prEvent_eq_zero_of_forall_mem_support _ _ fun v hv hbad ↦ hu ?_
               simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hv
               obtain ⟨ec, -, rfl⟩ := hv
-              obtain ⟨x', s', β', m', hq, -, hch', hm', -, hbad'⟩ := stepBad_imp hbad
+              obtain ⟨x', s', β', m', hq, -, hch', hm', hcase⟩ := stepBad_imp hbad
               cases hq
               rw [hch] at hch'
               cases hch'
               rw [hm] at hm'
               cases hm'
-              exact hbad'
+              rcases hcase with ⟨-, hbad'⟩ | ⟨d₀, hd₀, -⟩
+              · exact hbad'
+              · rw [hans] at hd₀
+                cases hd₀
             · change Pr{let u ← $ᵗ Common.DigestBytes320}[Bad (simAnswers σ) m
                 (pcsKit.digest.symm u)] ≤ _
               rw [SampleableType.prEvent_uniformSample]
@@ -221,18 +260,34 @@ theorem prEvent_stepBad_le (Bad : (Bytes → Option Digest320) → Bytes → Dig
                   (hb _ _)
               refine ENNReal.div_le_div (by exact_mod_cast hcard) (le_of_eq ?_)
               rw [card_digestBytes320, Nat.cast_pow, Nat.cast_ofNat]
-          · refine hzero False (fun x' s' β' m' hq _ hch' hm' hans' ↦ ?_) id
+          · -- the message had an answer: the cached one, unchanged
+            obtain ⟨u₀, hu₀, hd₀⟩ := simAnswers_some_imp hans
+            have hcm : c (.inl m) = some u₀ := hg _ hu₀
+            simp only [Common.simulator2, StateT.run_mk, hx, hch]
+            rw [simulateQ_bind, StateT.run_bind, Common.rootedAnswer2_run_some _ hm,
+              Common.roStep_of_some hcm]
+            simp only [bind_assoc, pure_bind, simulateQ_pure, StateT.run_pure]
+            refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun v hv hbad ↦ ?_)
+              zero_le
+            simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hv
+            obtain ⟨ec, -, rfl⟩ := hv
+            obtain ⟨x', s', β', m', hq, -, hch', hm', hcase⟩ := stepBad_imp hbad
             cases hq
             rw [hch] at hch'
             cases hch'
             rw [hm] at hm'
             cases hm'
-            exact hans hans'
-    · refine hzero False (fun x' _ _ _ hq hx' _ _ _ ↦ ?_) id
+            rcases hcase with ⟨hn, -⟩ | ⟨d₀', hd₀', hne⟩
+            · rw [hans] at hn
+              cases hn
+            · rw [hans] at hd₀'
+              cases hd₀'
+              exact hne hd₀.symm
+    · refine hzero fun x' _ _ _ hq hx' _ _ ↦ ?_
       cases hq
       rw [hx] at hx'
       cases hx'
-  · exact hzero False (fun _ _ _ _ hq _ _ _ _ ↦ by cases hq) id
+  · exact hzero fun _ _ _ _ hq _ _ _ ↦ by cases hq
 
 /-! ## The adversary's run with the simulator -/
 
@@ -247,7 +302,7 @@ noncomputable def simRun {α : Type} (A : OracleComp (Common.permutationOracleSp
 
 /-- The simulator's state is replayed from its log, and its cache holds only its paths' answers. -/
 def SimInv (s : (SimSt × SimLog) × Hfs.QueryCache) : Prop :=
-  s.1.1 = Common.replay pcsKit.iv s.1.2 ∧ pcsKit.CacheInv s.1.1 s.2
+  s.1.1 = Common.replay pcsKit.iv s.1.2 ∧ pcsKit.CacheInv s.1.1 s.2 ∧ Good s.1.1 s.2
 
 theorem replay_append (L : SimLog) (e : SpQuery × SpSt) :
     Common.replay pcsKit.iv (L ++ [e]) = Common.replayStep (Common.replay pcsKit.iv L) e := by
@@ -277,7 +332,8 @@ theorem simInv_step {s : (SimSt × SimLog) × Hfs.QueryCache} (hs : SimInv s) (q
     (hv : v ∈ support ((simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run
       s.1.1)).run s.2)) :
     SimInv ((v.1.2, s.1.2 ++ [(q, v.1.1)]), v.2) := by
-  refine ⟨?_, pcsKit.cacheInv_step q s.1.1 s.2 hs.2 hv⟩
+  refine ⟨?_, pcsKit.cacheInv_step q s.1.1 s.2 hs.2.1 hv,
+    Common.simulator2_good pcsKit.pad q s.1.1 s.2 hs.2.2 _ hv⟩
   rw [replay_append, ← hs.1]
   exact Common.simulator2_step_replay pcsKit.pad q s.1.1 (Common.fst_mem_support_of_mem_support_rom hv)
 
@@ -345,10 +401,19 @@ theorem prEvent_simRun_le (Bad : (Bytes → Option Digest320) → Bytes → Dige
           List.getElem_cons_zero] at hbad
         rwa [← hs.1] at hbad
       · exact ⟨t, by simpa using hge, h, hbad⟩
-    · have h1 := prEvent_stepBad_le Bad hb (mapQ pcsKit.state q) s.1.1 s.2 hs.2
+    · have h1 := prEvent_stepBad_le Bad hb (mapQ pcsKit.state q) s.1.1 s.2 hs.2.1 hs.2.2
       calc _ ≤ (b : ℝ≥0∞) / 2 ^ 320 + ((Q - 1 : ℕ) : ℝ≥0∞) * ((b : ℝ≥0∞) / 2 ^ 320) :=
             add_le_add h1 le_rfl
         _ = _ := add_mul_pred_eq hQ _
+
+/-- The initial state has no path. -/
+theorem simPaths_init : Good (Common.SimState.init pcsKit.iv) ∅ := by
+  intro md hmd
+  simp only [Common.simPaths, Common.SimState.init, List.filterMap_cons, List.filterMap_nil] at hmd
+  rcases h : pcsKit.pad.unpad [] with _ | a
+  · rw [h] at hmd
+    simp at hmd
+  · exact absurd ((pcsKit.pad.unpad_eq_some_iff _ _).mp h) (pcsKit.pad.pad_ne_nil a)
 
 /-- The simulator's log read on lanes, its answers replayed. -/
 theorem answersOf_map_entryOf (L : SimLog) :
@@ -358,17 +423,16 @@ theorem answersOf_map_entryOf (L : SimLog) :
   conv_rhs => rw [← List.map_id L]
   exact List.map_congr_left fun e _ ↦ pcsKit.entryTo_entryOf e
 
-/-- **A fresh answer in the bad set, on the simulator's log, is a bad step.** -/
+/-- **A new answer in the bad set, or a changed answer, on the simulator's log, is a bad step.** -/
 theorem freshBad_imp {Bad : (Bytes → Option Digest320) → Bytes → Digest320 → Prop} {L : SimLog}
     (h : FreshBad Bad (L.map pcsKit.entryOf)) :
     ∃ t, 0 ≤ t ∧ ∃ h : t < L.length, StepBad Bad (Common.replay pcsKit.iv (L.take t)) L[t] := by
-  obtain ⟨t, ht, m, d, hnone, hsome, hbad⟩ := h
+  obtain ⟨t, ht, m, d, hsome, hcase⟩ := h
   rw [List.length_map] at ht
-  refine ⟨t, Nat.zero_le _, ht, m, d, ?_, ?_, ?_⟩
-  · rwa [← List.map_take, answersOf_map_entryOf] at hnone
+  refine ⟨t, Nat.zero_le _, ht, m, d, ?_, ?_⟩
   · rwa [← List.map_take, answersOf_map_entryOf, List.take_add_one, List.getElem?_eq_getElem ht,
       Option.toList_some, replay_append] at hsome
-  · rwa [← List.map_take, answersOf_map_entryOf] at hbad
+  · rwa [← List.map_take, answersOf_map_entryOf] at hcase
 
 open Classical in
 /-- **The simulated run of an adversary of at most `Q` queries brings a fresh answer in the bad set
@@ -382,7 +446,7 @@ theorem prEvent_simRun_freshBad_le (Bad : (Bytes → Option Digest320) → Bytes
   (prEvent_mono_of_support _ _ _ fun _ _ h ↦
     let ⟨t, _, ht, hbad⟩ := freshBad_imp h; ⟨t, Nat.zero_le _, ht, hbad⟩).trans
     (prEvent_simRun_le Bad hb A Q hA ((Common.SimState.init pcsKit.iv, []), ∅)
-      ⟨rfl, fun m d hd ↦ by simp at hd⟩)
+      ⟨rfl, fun m d hd ↦ by simp at hd, simPaths_init⟩)
 
 /-! ## The transfer -/
 
