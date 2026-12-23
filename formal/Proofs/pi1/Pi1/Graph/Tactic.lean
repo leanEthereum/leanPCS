@@ -131,6 +131,10 @@ elab "rel_split" : tactic => do
         return some (some (some (← p.fvarId!.getUserName, ← q.fvarId!.getUserName), 0), ldecl.userName)
       return none
     match found with
+    | some (some (some _, 1), hn) =>
+      evalTactic (← `(tactic| cases Rel.Data.eq $(mkIdent hn)))
+      progress := true
+      any := true
     | some (some (some (pn, qn), _), hn) =>
       evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent pn)))
       evalTactic (← `(tactic| obtain ⟨_, _⟩ := $(mkIdent qn)))
@@ -471,6 +475,11 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     | ``Option.none => some ``rel_none
     | ``ForInStep.yield => some ``rel_yield
     | ``List.lookup => some `Pi1.Graph.rel_lookup'
+    | ``List.getD => some `Pi1.Graph.rel_getD
+    | ``Array.getD => some `Pi1.Graph.rel_arr_getD
+    | ``Option.getD => some `Pi1.Graph.rel_opt_getD
+    | ``Option.join => some `Pi1.Graph.rel_join
+    | ``GetElem?.getElem? => if (a.getArg! 0).isAppOf ``Array then some `Pi1.Graph.rel_arr_getElem? else none
     | _ => none
   match lem with
   | some l =>
@@ -541,6 +550,8 @@ syntax "sgroup" : tactic
 syntax "sauto" : tactic
 /-- A fold over data or related values, each step by `sauto`. -/
 syntax "sfold" : tactic
+/-- A `match` of the code, on related or equal discriminants. -/
+syntax "smatch" : tactic
 
 open Lean Elab Tactic Meta in
 /-- The constant at the head of the paired code's next step, and whether more code follows it. -/
@@ -626,6 +637,9 @@ elab "sop" : tactic => withMainContext do
     return
   if n == ``ite then
     evalTactic (← `(tactic| ((refine SimAt.bind (SimAt.ite _ (fun _ ↦ ?_) (fun _ ↦ ?_)) (fun _ _ _ hw _ ↦ ?_)) <;> first | (rel_up hw; rel_split) | sauto)))
+    return
+  if ← isMatcher n then
+    evalTactic (← `(tactic| smatch))
     return
   unless more do
     if n == ``Pure.pure then

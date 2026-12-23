@@ -98,10 +98,45 @@ end Search
 theorem rel_some_iff {w : Val} {α β : Type} [Rel α β] {a : α} {b : β} :
     Rel.R w (some a) (some b) ↔ Rel.R w a b := Iff.rfl
 
+theorem rel_getD {w : Val} {α β : Type} [Rel α β] {l : List α} {l' : List β} (h : Rel.R w l l') (i : Nat) {d : α}
+    {d' : β} (hd : Rel.R w d d') : Rel.R w (l.getD i d) (l'.getD i d') := by
+  induction h generalizing i with
+  | nil => exact hd
+  | cons hx _ ih => cases i with
+    | zero => exact hx
+    | succ i => exact ih i
+
+theorem rel_arr_getD {w : Val} {α β : Type} [Rel α β] {l : Array α} {l' : Array β} (h : Rel.R w l l') (i : Nat)
+    {d : α} {d' : β} (hd : Rel.R w d d') : Rel.R w (l.getD i d) (l'.getD i d') := by
+  rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, ← Array.getElem?_toList, ← Array.getElem?_toList,
+    ← List.getD_eq_getElem?_getD, ← List.getD_eq_getElem?_getD]
+  exact rel_getD h i hd
+
+theorem rel_opt_getD {w : Val} {α β : Type} [Rel α β] {o : Option α} {o' : Option β} (h : Rel.R w o o')
+    {d : α} {d' : β} (hd : Rel.R w d d') : Rel.R w (o.getD d) (o'.getD d') := by
+  cases o <;> cases o' <;> first | exact (h : False).elim | exact hd | exact h
+
+theorem rel_join {w : Val} {α β : Type} [Rel α β] {o : Option (Option α)} {o' : Option (Option β)}
+    (h : Rel.R w o o') : Rel.R w o.join o'.join := by
+  cases o <;> cases o' <;> first | exact (h : False).elim | exact trivial | exact h
+
+theorem rel_arr_getElem? {w : Val} {α β : Type} [Rel α β] {l : Array α} {l' : Array β} (h : Rel.R w l l')
+    (i : Nat) : Rel.R w l[i]? l'[i]? := by
+  rw [← Array.getElem?_toList, ← Array.getElem?_toList]
+  have h' : List.Forall₂ (Rel.R w) l.toList l'.toList := h
+  generalize l.toList = L at h' ⊢
+  generalize l'.toList = L' at h' ⊢
+  induction h' generalizing i with
+  | nil => exact trivial
+  | cons hx _ ih => cases i with
+    | zero => exact hx
+    | succ i => exact ih i
+
 open Lean Elab Tactic Meta in
-/-- **`smatch`**: the code's next step is a `match` on options (on both sides, related): each pair of discriminants
-generalized with its relation, both `none` or both `some` (related values). -/
-elab "smatch" : tactic => do
+/-- **`smatch`**: the code's next step is a `match` on both sides: on related options, each pair of discriminants
+generalized with its relation, both `none` or both `some` (related values); on equal data, split once. -/
+elab_rules : tactic
+  | `(tactic| smatch) => do
   evalTactic (← `(tactic| rel_split))
   withMainContext do
   let goal ← instantiateMVars (← getMainTarget)
@@ -113,6 +148,14 @@ elab "smatch" : tactic => do
   let y := if y.isAppOfArity ``Bind.bind 6 then (y.getArg! 4).consumeMData else y
   let some mx ← matchMatcherApp? x | throwError "smatch: no match in {x}"
   let some my ← matchMatcherApp? y | throwError "smatch: no match in {y}"
+  if mx.discrs == my.discrs then
+    -- Equal data: generalized, then split on its cases.
+    for d in mx.discrs do
+      unless d.isFVar do
+        let ds ← Term.exprToSyntax d
+        evalTactic (← `(tactic| generalize $ds:term = o))
+    evalTactic (← `(tactic| split <;> (try dsimp only)))
+    return
   let ws ← Term.exprToSyntax w
   for i in [0:mx.discrs.size] do
     let xs ← Term.exprToSyntax mx.discrs[i]!
@@ -122,7 +165,7 @@ elab "smatch" : tactic => do
     evalTactic (← `(tactic| rw [hX, hY]))
     evalTactic (← `(tactic| rcases o with _ | o <;> rcases o' with _ | o' <;> (try exact (ho : False).elim) <;>
       (try rw [rel_some_iff] at ho)))
-  evalTactic (← `(tactic| all_goals dsimp only))
+  evalTactic (← `(tactic| all_goals (rel_split; try dsimp only)))
 
 /-! ## The stacks' eq products -/
 
