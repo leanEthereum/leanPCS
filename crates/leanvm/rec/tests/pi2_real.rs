@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! π2 on the real instance (PI2.md): the circuit compiled from π1's recorded verifier with the witness of a real
+//! π2 on the real instance (docs/recursion.md): the circuit compiled from π1's recorded verifier with the witness of a real
 //! Keccak VM π1-rec4 proof (`leanvm_rec::PI1`; `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`, the
 //! reference shape, 128 signatures, the default; `keccak8_rec4.txt`, 8; `keccak_rec4.txt`, 400), through the adapter
 //! (`pi2::adapt`), in D8t's rows of 8 (deployed) or, with `PI2_ROWS=32`, S32's with the sumcheck fold
-//! (`docs/night/s32gas.md`, `docs/night/s32diet.md`):
+//! (`docs/recursion.md`):
 //!
 //! - `real_gas`: the contract's gas on the real circuits (the verifier's gas depends on the circuit alone), parity
 //!   with the Rust verifier;
@@ -486,9 +486,9 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 /// the Keccak-256 of its openings and of its contract's bytecode (which binds π2's setup commitment), and its gas
 /// (`limits.execution`, standard, paid). D8t's at 128 signatures re-pinned 2026-12-19 for π2v10 (π1's claims hashed
 /// one by one with the EIP draft's tag, the seed over the resolved claim, the statement returned;
-/// `docs/night/eipfaithful.md`), its openings 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`), all
+/// `docs/frame.md`), its openings 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`), all
 /// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); the 8-signature vector's pinned 2026-12-22; S32's
-/// 2026-12-23, with the sumcheck fold (`docs/night/s32diet.md`).
+/// 2026-12-23, with the sumcheck fold (`docs/recursion.md`).
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [

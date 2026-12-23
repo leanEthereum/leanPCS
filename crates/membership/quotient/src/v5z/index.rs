@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! v5z's index: what depends on the circuit alone, made once (`docs/membership/V5Z.md` §2).
+//! v5z's index: what depends on the circuit alone, made once (`docs/membership.md`).
 //!
 //! - The wiring's two half polynomials `σ_u`, `σ_v` (degree `< n'`): `σ_u(y)` the label of the successor of the
 //!   `ũ`-cell at `y`, `σ_v(y)` that of the `ṽ`-cell at `y + 1` (the copy slot at `y`, v5c). The committed table is their coefficients, `σ_u` then `σ_v` (`2^m`

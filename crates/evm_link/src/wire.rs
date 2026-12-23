@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The EIP draft's PCS claim on the wire (`eip-draft_leanPCS.md`, `docs/PCS_CLAIM.md`), leanPCS's (leanVM
+//! The EIP draft's PCS claim on the wire (`eip-draft_leanPCS.md`, `docs/pcs.md`), leanPCS's (leanVM
 //! `10a632c8`): `version || n || root (40) || ood || point || value`, `90 + 24 n` bytes, an element of `E` in 24 bytes;
 //! a claim's hash and a statement's (`h40`, [`claim_hash`], [`pcs_statement`]), which a PIOP contract of a leanPCS
 //! proof frame returns ([`crate::Item::Statement`], [`crate::frame`]). `crates/pcs_claim` encodes, decodes and opens

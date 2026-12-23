@@ -3,7 +3,7 @@
 // rounds copied, the rest called), and the round-1 kernel follows crates/flock/src/zerocheck/
 // univariate_skip_optimized.rs (the fixed small and medium eq coordinates, the shift-reduce, the C part on S lifted
 // to Λ). New here: a univariate skip of any `k` in 3..=6, the round-1 kernel for it, the bit passes' schedule, and the
-// eq point's sampled coordinates as successive squares of one (`EqPoint::Squares`, the univariate PIOP's π1-rec).
+// eq point's sampled coordinates as successive squares of one (`EqPoint::Squares`, π1-rec4's).
 // Without AVX-512 and GFNI (aarch64), level 0 at a skip of 3 is `bit_round_pair_bytes_scaled` (eq-scaled products'
 // tables); with AVX2 and GFNI, round 1 at a skip of 3 is `round1_rows` (GFNI on 256-bit registers, `avx2_rows`) and
 // level 0 `bit_round_pair_bytes`' `bytes_gfni_avx2`. `a` and `b` may be made from `c` where each pass reads them
@@ -17,8 +17,8 @@
 //!
 //! - The eq point `r` on the `m - k` variables after the skip: leanVM's seven fixed coordinates (three small, four
 //!   medium), then `m - k - 7` sampled ([`EqPoint::Sampled`], leanVM's), or the first of them sampled and each next
-//!   the square of the one before ([`EqPoint::Squares`]: π1-rec, `docs/leanvm/rec/SPEC-REC.md` §1.4, which
-//!   `leanvm_statement::flock_min`'s `FsShape::Rec3` and `Rec4` verify). The kernels take any point.
+//!   the square of the one before ([`EqPoint::Squares`]: π1-rec4's, `docs/pi1.md`, which
+//!   `leanvm_statement::flock_min` verifies). The kernels take any point.
 //! - Round 1: `P(λ) = Σ_x eq(r, x) (â(λ, x) b̂(λ, x) + ĉ(λ, x))` on the coset `Λ = φ_8(2^k + i)`, `i < 2^k`, where
 //!   `â(·, x)` extends the `2^k` bits of group `x` from `S = φ_8(i)`; `P` vanishes on `S`.
 //! - Then `z`, `m - k` rounds of degree 3 (the low variable first, `G(0)` left to the verifier), `â`, `b̂`.
@@ -59,7 +59,7 @@ pub enum EqPoint {
     /// One challenge each: leanVM's.
     #[default]
     Sampled,
-    /// The first a challenge `c`, the others `c², c⁴, …`, each the square of the one before (π1-rec).
+    /// The first a challenge `c`, the others `c², c⁴, …`, each the square of the one before (π1-rec4).
     Squares,
 }
 

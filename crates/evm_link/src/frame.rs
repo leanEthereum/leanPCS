@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The EIP draft's **leanPCS proof frame** (`eip-draft_leanPCS.md`, "The proof frame"; `docs/night/eipfaithful.md`):
+//! The EIP draft's **leanPCS proof frame** (`eip-draft_leanPCS.md`, "The proof frame"; `docs/frame.md`):
 //! an EIP-8141 proof frame whose verifier is `LEANPCS_VERIFIER`, its `data` a claim and a proof,
 //!
 //! ```text

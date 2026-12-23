@@ -3,7 +3,7 @@
 // branch PCS-openings-aggregation, commit 651453c6), without its hiding; the transforms are crates/membership/quotient's
 // (`ntt`, AVX-512), the commitments and openings the EIP draft's PCS claims (`crates/pcs_claim`, leanPCS's by
 // leanVM's `lean_pcs_prover`). MIT OR Apache-2.0; see AGENTS.md.
-//! π2's prover (`PI2.md`, "π2v10"; the linear copy argument with virtual pushes: `docs/night/rlcvp.md`), for any
+//! π2's prover (`docs/recursion.md`; the linear copy argument with virtual pushes: `docs/recursion.md`), for any
 //! [`Circuit`]:
 //!
 //! 1. `w`'s novel coefficients (one transform on `V_m`), then its `B` coefficients (subset sums): the table `W`,
@@ -20,7 +20,7 @@
 //! 4. the stack `Q`: `H = x h'` (`h' = h + c(α) L_0`, degree below `N`: `quotient::poly::mul_x`, which drops `x h`'s
 //!    coefficient `N`) and `q`'s two chunks, three limbs each, in sixteen slots of `N` words
 //!    (`verifier::QUOTIENT_SLOTS`, seven of them zero: `G` and limb code 3), committed;
-//! 5. `t`; the fold values and `σ(t)` (`κ(t)` is the verifier's, `docs/night/rgas2.md`); `ρ`; the claims (the verifier's three, each a point of its commitment's
+//! 5. `t`; the fold values and `σ(t)` (`κ(t)` is the verifier's, `docs/recursion.md`); `ρ`; the claims (the verifier's three, each a point of its commitment's
 //!    whole stack), opened: one opening per claim (`pcs_claim`).
 
 use std::sync::Mutex;
@@ -112,7 +112,7 @@ fn commit_quotient(words: Vec<F64>, vars: usize, memory: Memory) -> Committed {
     }
 }
 
-/// What the prover keeps between its steps: the same proofs either way (`docs/night/rprov.md`).
+/// What the prover keeps between its steps: the same proofs either way (`docs/prover.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Memory {
     /// `Q`'s codeword kept from its commitment to its openings (3.2 GB at `2^24` positions), whose level-0 rows are
@@ -126,7 +126,7 @@ pub enum Memory {
 
 /// The setup: `σ` and `κ` on the prover's extension coset `D` (`extension_offset`; fixed by the circuit, so
 /// computed once here, not per proof), and the committed stack of `σ`'s `B` coefficients
-/// (`docs/night/rgas2.md`: `κ` is not committed; the verifier sums it, and D8t's circuits have none).
+/// (`docs/recursion.md`: `κ` is not committed; the verifier sums it, and D8t's circuits have none).
 pub struct Setup {
     /// `σ`'s values on `V_m`, the points `ω_(σ(i))`.
     pub sigma_on_v: Words,
@@ -396,7 +396,7 @@ pub struct Proved {
 
 /// The holes whose port does not hold: each hole `i` whose push (its pair's formula of its row, the port's fingerprint)
 /// is not its public term's value `F_J`, or whose own value is not zero (no push reaches a hole: the linear copy argument
-/// forces its pull to zero, `docs/night/rlcvp.md` §1). Empty for a witness.
+/// forces its pull to zero, `docs/recursion.md`). Empty for a witness.
 fn broken_holes(circuit: &Circuit, w: &[F64], public: &[F192], gammas: &[F192]) -> Vec<usize> {
     let values: std::collections::HashMap<u32, F192> = circuit
         .public
@@ -1264,7 +1264,7 @@ pub fn prove_owned(
 mod cheat {
     use primitives::field::{F64, F192};
 
-    /// What a test's prover does to `Q` besides the honest steps (`prove_cheating`; `docs/night/rlcvp.md` §3).
+    /// What a test's prover does to `Q` besides the honest steps (`prove_cheating`; `docs/recursion.md`).
     /// For a `w` whose copy sum `Σ_V h` is not the public side's `c(α)` (a dishonest port, a broken copy), `δ = Σ_V h −
     /// c(α)` is what `H = x (h + c(α) L_0)` would need beyond its slot: `x h + c(α) Z_V` has a coefficient `N` of `δ`.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1704,7 +1704,7 @@ fn theta_form(spec: &Spec, public: &[E], [alpha, gamma, t]: [E; 3], sigma_t: E) 
     }
 }
 
-/// The sumcheck fold's stream after `σ(t)` ([`super::verifier::Fold::Sumcheck`], `docs/night/s32diet.md`): the
+/// The sumcheck fold's stream after `σ(t)` ([`super::verifier::Fold::Sumcheck`], `docs/recursion.md`): the
 /// degree-2 sumcheck of `F(k_1, k_2) = M(k_1, k_2) a_{k_1} a_{k_2} + L(k_1) a_{k_1} [k_2 = 0] + Θ_0 [k_1 = k_2 = 0]`
 /// over `x = k_1 + 2^r k_2`, its top bit first (`M`, `L` the form's coefficients in the fold values' basis: the cell
 /// `c` is `Σ_k eq(k, y(c)) a_k`), then `ĝ(r_1) / eq(0, r_1)` and `ĝ(r_2) / eq(0, r_2)`.
@@ -1958,7 +1958,7 @@ mod tests {
 
     /// `Q`'s slots: `H`, `q` (two digits) of three limbs and seven zero slots, sixteen in all, each where its bits say
     /// (`b_0 + 2 b_1 + 4 limb`): `H` at `(0, 0)`, the two digits at `(1, 0)` and `(0, 1)` (contiguous slots), `G` at
-    /// `(1, 1)`, limb code 3 zero (`docs/night/rlcvp.md` §2).
+    /// `(1, 1)`, limb code 3 zero (`docs/recursion.md`).
     #[test]
     fn quotient_slots_are_their_bits() {
         let mut used = vec![false; QUOTIENT_SLOTS];

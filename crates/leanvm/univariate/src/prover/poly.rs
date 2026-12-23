@@ -1,6 +1,6 @@
 // Part of this repository. The additive transform is crates/membership/quotient/src/domain.rs's (adapted there from leanVM's
 // branch PCS-openings-aggregation, commit 651453c6). MIT OR Apache-2.0; see AGENTS.md.
-//! Polynomials on the Cantor subspaces (SPEC.md §2), prover side.
+//! Polynomials on the Cantor subspaces (docs/pi1.md), prover side.
 //!
 //! - `values` ↔ `novel`: the additive transform of `crates/membership/quotient/src/domain.rs`, novel basis
 //!   `X_k = Π_{l : k_l = 1} w_l`, values at `offset + ω_i`.

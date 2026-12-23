@@ -6,7 +6,7 @@ least `DEFAULT_ARENA_MIB` = 2 MiB, `set_arena` to change it, `0` for none), so t
 one instead of faulting fresh ones; `release` returns the free pages to the system. Used by the recursion's pipeline and
 the membership bench. On iOS the system allocator, each buffer of 8 MiB or more a mapping of its own
 (`mobile/ios`); `footprint` reads the physical footprint on Apple targets. Design:
-[`docs/night/mmem2.md`](../../docs/night/mmem2.md).
+[`docs/prover.md`](../../docs/prover.md).
 
 ```sh
 cargo test --release -p prover_alloc

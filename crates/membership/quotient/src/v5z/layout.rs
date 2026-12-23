@@ -1,14 +1,14 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! v5z's two committed layouts and their masks, **pruned** (`docs/night/mmask.md`): only the lanes Lemmas 3' and 6'
+//! v5z's two committed layouts and their masks, **pruned** (`docs/membership.md`): only the lanes Lemmas 3' and 6'
 //! use carry masks; every other partner lane is zero, and so neither encoded nor read by the openings' lane passes.
 //!
-//! - **`W`** in the masked layout of `docs/ZK_PLAIN_WHIR.md` §2 ([`pcs_claim::mask::data_index`]): `(ũ, ṽ)`'s
+//! - **`W`** in the masked layout of `docs/membership.md` ([`pcs_claim::mask::data_index`]): `(ũ, ṽ)`'s
 //!   coefficients (`2^m` words) at `h = 1, a = 0` of a `2^(m+2)`-word table. The masks: every data lane's `h = 0`
 //!   half at its first [`pcs_claim::mask::short_run`] positions; the partner lanes (`a = 1`) of the groups
 //!   [`pcs_claim::mask::PARTNER_DENSE`] dense at `h = 1` and short at `h = 0`, those of
 //!   [`pcs_claim::mask::PARTNER_SHORT`] at their first [`pcs_claim::mask::H_RUN`] positions of `h = 1` and short
 //!   at `h = 0`; the other 22 partner lanes zero. 42 lanes of 64 are not zero (64 in v5z).
-//! - **`T`** in the kernel layout with partner lanes (§9 there; `V5Z.md` §2), `2^(m+4)` words, `x'' = m − 4`
+//! - **`T`** in the kernel layout with partner lanes (`docs/membership.md`), `2^(m+4)` words, `x'' = m − 4`
 //!   in-lane coefficient bits: word `x'' + 2^{x''bits} (f_0 + 2 f_1) + 2^{x''bits + 2} (a + 2 g)`, the group
 //!   `g = c_hi + 8 digit + 16 kind` (`c_hi` the coefficient's top three bits). Data at `a = 0` only: slot
 //!   `f = (0,0), (1,0), (0,1)` holds limb `0, 2, 1` of the `E`-coefficient (`f_0` is read with weight `Y^2`, `f_1`
@@ -23,7 +23,7 @@
 //!
 //! **Randomness.** Every mask word, and the padding rows' words, come from ChaCha12 keyed by the proof's 32-byte key
 //! ([`super::prover::Randomness`]), one stream a task. This is a **CSPRNG**: zero knowledge is then computational
-//! (statistical zero knowledge, as `V5Z.md` §4 states it, needs the masks truly random).
+//! (statistical zero knowledge, as `docs/membership.md` states it, needs the masks truly random).
 
 use pcs_claim::lean_pcs::LaneShape;
 use pcs_claim::mask::{H_RUN, PARTNER_DENSE, PARTNER_SHORT};
@@ -31,13 +31,13 @@ use primitives::field::F64;
 use rand_chacha::ChaCha12Rng;
 use rand_chacha::rand_core::{RngCore, SeedableRng};
 
-/// `T`'s groups whose masks are dense ([`self`], `ZK_PLAIN_WHIR.md` §9.4): [`PARTNER_DENSE`], groups `0 .. 3`.
+/// `T`'s groups whose masks are dense ([`self`], `docs/membership.md`): [`PARTNER_DENSE`], groups `0 .. 3`.
 pub const MASK_GROUPS: usize = 4;
 
 /// Whether `T`'s `a = 0` lanes of the groups `25 ..` (no data) carry short `μ` masks: then a leaf's first sponge block
 /// (lanes `47 .. 63`) holds 8 masked lanes and the Merkle hybrid keeps v5z's first-block form; without them (as
 /// deployed, 42 ms faster on AVX2) it holds one (`B_1`'s) and the hybrid starts at the second block, 13 masked lanes
-/// (`docs/night/mmask.md` §3, (V5)). Both are tested (`pcs_claim::mask`'s `Support::pruned_t*`).
+/// (`docs/membership.md`, (V5)). Both are tested (`pcs_claim::mask`'s `Support::pruned_t*`).
 pub const MASK_EMPTY_GROUPS: bool = false;
 
 /// `T`'s groups whose `a = 0` lane holds data: `0 .. 24`, and `B_1` in `24`.
@@ -56,7 +56,7 @@ pub fn t_lane_masked(a: usize, g: usize) -> bool {
 
 const _: () = assert!(PARTNER_DENSE[0] == 0 && PARTNER_DENSE[3] == MASK_GROUPS - 1);
 
-/// The in-lane positions of `T`'s sparse masks for `2^m` cells (`ZK_PLAIN_WHIR.md` §9.4): `2^{r+3}` for the one
+/// The in-lane positions of `T`'s sparse masks for `2^m` cells (`docs/membership.md`): `2^{r+3}` for the one
 /// out-of-domain answer a commitment carries (two would need `2^{r+5}`), `2^r ≥ |Q| + 2` with `|Q|` leanPCS's
 /// first-level queries on `T`'s `m + 4` variables (`pcs_claim::lean_pcs::first_level_queries`). Lemma 6's
 /// construction stays inside it (`pcs_claim::mask`'s `check_kernel_cancellation_at` asserts it). `2^12` at leanPCS's
@@ -304,7 +304,7 @@ pub(crate) fn kernel_masks(m: usize, t: &mut [F64], key: &[u8; 32]) {
     assert_eq!(t.len(), 1 << (m + 4));
     const CHUNK: usize = 1 << 14;
     let chunk = CHUNK.min(run);
-    // The sparse run §9.4 asks for: one answer a commitment, `|Q|` from WHIR's configuration of `T`; it holds stage
+    // The sparse run `docs/membership.md` asks for: one answer a commitment, `|Q|` from WHIR's configuration of `T`; it holds stage
     // 1's three positions `< 64`.
     let mask_run = mask_run(m);
     assert!(

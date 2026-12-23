@@ -1,10 +1,10 @@
 # The provers on phones
 
 Time to make what a benchmark needs on chain, on the phone: **its proof plus the aggregation of its leanPCS openings
-into one leanVM proof** (leanVM `lean-pcs-zk-for-free` at `6a633f64`, vendored in `crates/upstream`; `mobile/aggregate`,
-one node). AWS Device Farm, 2026-12-23, commit `0a4af615` (2.b: `eb96ae4d`); every proof byte-identical to x86's, every
-opening accepted and every statement equal to leanVM's. Medians of 2 rounds (the 4 GB phones: one), the best build (SHA3 where the
-phone has it), 8 threads (the iPhone: 6).
+into one leanVM proof** (leanVM `6a633f64`'s aggregation, vendored in `crates/upstream`; `mobile/aggregate`, one
+node). AWS Device Farm; every proof byte-identical to x86's, every opening accepted and every statement equal to
+leanVM's. Medians of 2 rounds (the 4 GB phones: one), the best build (SHA3 where the phone has it), 8 threads (the
+iPhone: 6).
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas |
 |---|---|---|---|
@@ -30,9 +30,16 @@ more (peak 2.2 / 4.1 / 4.4 GB): S25 1.0 / 2.1 / 2.2 s, A56 3.1 / 5.5 / 5.9 s, S2
 runs in this repository's low-memory mode (`--low-memory`, `crates/upstream/README.md`; the same proof, peak 0.85 / 1.5
 / 1.6 GB): iPhone 13 3.6 / 7.6–8.0 / 9.7 s, the Androids 8–11 / 17–24 / 18–25 s. The provers peak at 2.5 GB
 (membership; the iPhone 1.91 GiB), 3.4 GB for 2.a (2.0–2.4 GB on 4 GB phones, its buffers in files) and 1.7–1.8 GB for
-2.b (the iPhone 1.47 GiB). A 4 GB phone runs one step at a time. The iPhone 13's
-figures are from the same code's runs of 2026-12-23 (`mobile/ios`). The Galaxy A14 5G was not free on Device Farm for
-2.b's run at `eb96ae4d` (an hour waiting); with the fold values it took 46.3 s.
+2.b (the iPhone 1.47 GiB). A 4 GB phone runs one step at a time. The Galaxy A14 5G was not available on Device Farm
+for 2.b's run.
+
+**What bounds the phones.** At 8 signatures π2 is most of the recursion's time (its circuit is `2^24` positions in
+D8t, `2^23` in S32, whatever π1's size): `Q`'s commitment and opening lead, then `q` on the extension coset. The
+encode and the trees' SHAKE256 dominate the profiles (NEON reductions by table lookup, a NEON + scalar Keccak hybrid
+without SHA3, SHA3's `BCAX` with it). The phones throttle within one configuration (the S21 from 37 °C to 66 °C in
+80 s): compare interleaved runs only. On Android the pipeline runs the fast provers when 6 GiB are available, the
+low-memory ones otherwise, and puts π2's tables in files below 3 GiB available (`PIPELINE_FILES`;
+[`../prover.md`](../prover.md)).
 
 ## Reproduce
 

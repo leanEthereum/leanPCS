@@ -1,7 +1,7 @@
 // Part of this repository. Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
 // PCS-openings-aggregation, commit 651453c6, crates/flock/src/quotient/circuit.rs: the wiring is the same; the
 // gate (one χ on bits instead of a full adder on GF(4)), the Keccak-256 statement, the anchors with the packing of
-// the public words and the random rows' shapes are new; the gate's roles swapped (`docs/membership/PROTOCOL.md`).
+// the public words and the random rows' shapes are new; the gate's roles swapped (`docs/membership.md`).
 // MIT OR Apache-2.0; see AGENTS.md.
 //! Rows of one gate and the permutation that wires them, and the circuit of the membership statement.
 //!
@@ -26,7 +26,7 @@
 //! ([`crate::v5z::circuit::pole_condition_holds`]), which the membership circuit meets.
 //!
 //! **The random rows**, the last [`RANDOM_ROWS`], are rows of two free cells ([`Src::Free`], each its own cycle), of
-//! three shapes in turn ([`RandomShape`]). The earlier membership protocol (`docs/membership/PROTOCOL.md`) filled
+//! three shapes in turn ([`RandomShape`]). The earlier membership protocol (`docs/membership.md`) filled
 //! them with random words; v5z makes them, as every row from [`Circuit::used_rows`] on, padding rows
 //! ([`crate::v5z::circuit`]). They stay in the circuit's wiring, which its Lean transcription reads
 //! (`examples/dump_circuit.rs`).

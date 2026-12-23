@@ -1,6 +1,6 @@
 // Part of this repository. The node semantics are those of `leanvm_statement::evm::record` and of
 // `leanvm_statement::transcript::KeccakChannel` (as in `crate::eval`). MIT OR Apache-2.0; see AGENTS.md.
-//! The compiler from `π1`'s recorded verifier ([`Recorded`]) to `π2`'s circuit, and its witness (SPEC-REC.md §7 R2,
+//! The compiler from `π1`'s recorded verifier ([`Recorded`]) to `π2`'s circuit, and its witness (docs/recursion.md R2,
 //! steps 4–5):
 //!
 //! - the graph is first **expanded**: replayed on the recorder's symbol with the ring switch's kernel computed
@@ -21,12 +21,11 @@
 //! - `Add`, `Mul` → `E` units on limbs (a product, a square, a sum), constants → zero slots and the `one` region's
 //!   ones (`keccak::Constants`);
 //! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
-//! - π1's claims [`hashed_claims`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
+//! - π1's claims [`HASHED_CLAIMS`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
 //!   draft's `h40("leanPCS-claim", claim) = keccak256(tag32 ‖ claim ‖ 0x00) ‖ keccak256(tag32 ‖ claim ‖ 0x01)[0..8]`
 //!   ([`Sponge::k320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
-//!   and the contract encodes the other claims only (π2v10, `docs/night/eipfaithful.md`; `docs/leanvm/rec/SPEC-REC.md`
-//!   §2.4.6).
+//!   and the contract encodes the other claims only (π2v10, `docs/frame.md`; `docs/recursion.md`).
 //!
 //! The witness is the framework's: the free bits and limbs given, everything else computed by the formulas.
 
@@ -37,7 +36,7 @@ use leanvm_statement::evm::record::{Graph, Node, Sym, record};
 use leanvm_statement::field::{E, K};
 use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::Scalar;
-use leanvm_statement::transcript::{FsShape, PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
+use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
 use leanvm_univariate::contract::{NAME, Recorded, calls};
 
 use super::keccak::{Bit, Constants, Sponge};
@@ -45,36 +44,28 @@ use super::layout::{Builder, Finished, Value};
 use super::spec::{CallWord, PublicInputs, Source};
 use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 
-/// π1's claims (their indices among `calls(recorded)`, increasing) that π2's circuit hashes for π1's Fiat–Shamir
-/// shape, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
+/// π1's claims (their indices among `calls(recorded)`, increasing) that π2's circuit hashes, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
 /// tag, `h40("leanPCS-claim", claim)`, a public word ([`Source::ClaimHash`]) that π2's transcript carries and its
 /// verifier hashes into the statement, so that the claims' own words (their roots, out-of-domain answers, values, the
-/// coordinates no other claim has) leave calldata (π2v10, `docs/night/eipfaithful.md`; SPEC-REC.md §2.4.6). The compiler
+/// coordinates no other claim has) leave calldata (π2v10, `docs/frame.md`; docs/recursion.md). The compiler
 /// hashes as many of them as fit `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and,
 /// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
 /// encodes and hashes, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables
 /// at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: tagged, 751, 727 and 655 bytes, twenty permutations;
 /// 95.5% of `2^24` at 128 signatures, 97.1% at 400), with its transcript and the trimmed last rounds
-/// (`docs/leanvm/rec/SPEC-REC.md` §2.4.5); π1-rec3's longer transcript is given room for `C1`'s alone; the main line
-/// hashes none (its circuit fits `2^24` so, at 32 signatures: `tests/circuit.rs`, `keccak_32_d8t_fits`).
-pub fn hashed_claims(fs: FsShape) -> &'static [usize] {
-    match fs {
-        FsShape::Rec4 => &[0, 1, 2],
-        FsShape::Rec3 => &[0],
-        FsShape::Main => &[],
-    }
-}
+/// (`docs/recursion.md`).
+pub const HASHED_CLAIMS: [usize; 3] = [0, 1, 2];
 
 /// The positions `π2`'s circuit must fit: `2^24`, D8t's design point; its quotient commitment `Q` is then a `2^28` stack
 /// (sixteen slots of `N` words, the leading `11N` committed, `pi2::prover`; leanPCS commits up to `2^32` words).
 const FIT_LOG_N: u8 = 24;
 
 /// D8t's rows, the deployed default: 8 positions ([`super::keccak8::D8`]: Keccak-f in 122,880 positions, two row
-/// arrays a round; `docs/night/rd8t.md`).
+/// arrays a round; `docs/recursion.md`).
 pub const LOG_WIDTH: u8 = 3;
 
 /// S32's rows: 32 positions ([`super::keccak32::S32`]: one row a slice, 49,152 positions a permutation;
-/// `docs/night/s32gas.md`). π2's circuit in them fits `2^23` positions where D8t's needs `2^24`, for 24 more values at
+/// `docs/recursion.md`). π2's circuit in them fits `2^23` positions where D8t's needs `2^24`, for 24 more values at
 /// `t` in the transcript (576 B of calldata). The PIOP is generic in the width; the IV binds it (`Circuit::digest`
 /// hashes `log_row`).
 pub const S32_LOG_WIDTH: u8 = 5;
@@ -206,7 +197,7 @@ pub struct Compiled {
 }
 
 /// The values of a big-endian integer of `nbytes` bytes starting at byte `first`, as `(exponent, bit)`.
-/// A constant word `c`: a zero or a one ([`Constants::fresh`]), else packed from ones (`docs/night/rgas2.md`: no
+/// A constant word `c`: a zero or a one ([`Constants::fresh`]), else packed from ones (`docs/recursion.md`: no
 /// setup constant `κ`), `Σ x^e` over `c`'s set bits.
 fn konst(b: &mut Builder, consts: &mut Constants, packer: &mut Packer, c: u64) -> Value {
     if c <= 1 {
@@ -225,7 +216,7 @@ fn be_bits(bit: &dyn Fn(usize) -> Value, first: usize, nbytes: usize) -> Vec<(us
         .collect()
 }
 
-/// A call word's node as π1-rec3's paired batch makes it (`transcript::pair_point`): `y_1(z) = z·z + z` or
+/// A call word's node as π1's paired batch makes it (`transcript::pair_point`): `y_1(z) = z·z + z` or
 /// `y_0(z) = z + β_1 · y_1(z)` of a challenge `z`: `(z, the coordinate)`. Then `z` is the port, not the coordinate.
 fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
     let node = |id: u32| g.nodes[id as usize];
@@ -254,14 +245,13 @@ fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
 /// `π2`'s circuit for `recorded` in rows of `2^log_width` ([`LOG_WIDTH`], D8t's, deployed; or [`S32_LOG_WIDTH`]),
 /// with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the regions and blocks, the ports and calls, the
 /// claims it hashes) depends on `recorded` and the width only. π1's claims hashed in it are as many of
-/// [`hashed_claims`] as fit `2^FIT_LOG_N` positions, the last dropped first (`Circuit::hashed`); the contract
-/// encodes the others. It panics if the circuit does not fit even with none hashed (π1's main line fits with none in
-/// D8t's rows, at 32 signatures).
+/// [`HASHED_CLAIMS`] as fit `2^FIT_LOG_N` positions, the last dropped first (`Circuit::hashed`); the contract
+/// encodes the others. It panics if the circuit does not fit even with none hashed.
 pub fn pi2(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> Compiled {
     compile(recorded, inputs, false, 1 << FIT_LOG_N, log_width).0
 }
 
-/// [`pi2`] within `max_positions` used positions (and `2^FIT_LOG_N`): π1's claims of [`hashed_claims`] dropped,
+/// [`pi2`] within `max_positions` used positions (and `2^FIT_LOG_N`): π1's claims of [`HASHED_CLAIMS`] dropped,
 /// the last first, until the circuit's used positions (`Stats::positions_used`) are at most `max_positions`. [`pi2`]
 /// is `pi2_within(…, 2^FIT_LOG_N, …)`; a smaller bound is for tests of the drop on the real shapes, which fit with all
 /// their claims hashed.
@@ -320,7 +310,7 @@ pub struct Trace {
     pub claim_hashes: Vec<[Value; PAYLOAD_WORDS]>,
 }
 
-/// Compile `recorded` on a real proof's inputs, as many of π1's claims [`hashed_claims`] hashed in the circuit as fit
+/// Compile `recorded` on a real proof's inputs, as many of π1's claims [`HASHED_CLAIMS`] hashed in the circuit as fit
 /// `2^FIT_LOG_N` positions and `max_positions` used ones, the last dropped first; with `keep`, its [`Trace`].
 /// Whether a circuit fits depends on `recorded` alone (the layout does not read the stream), so every proof of
 /// `recorded` gets the same circuit.
@@ -332,11 +322,7 @@ fn compile(
     log_width: u8,
 ) -> (Compiled, Option<Trace>) {
     let claims = calls(recorded).len();
-    let mut hashed: Vec<usize> = hashed_claims(recorded.variant.fs)
-        .iter()
-        .copied()
-        .filter(|&ci| ci < claims)
-        .collect();
+    let mut hashed: Vec<usize> = HASHED_CLAIMS.into_iter().filter(|&ci| ci < claims).collect();
     loop {
         let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed, log_width);
         let stats = &compiled.finished.stats;
@@ -345,11 +331,10 @@ fn compile(
         }
         assert!(
             !hashed.is_empty(),
-            "π2's circuit does not fit 2^{FIT_LOG_N} positions: 2^{} ({} positions used, at most {max_positions}) for \
-             {:?}, none of its claims hashed",
+            "π2's circuit does not fit 2^{FIT_LOG_N} positions: 2^{} ({} positions used, at most {max_positions}), \
+             none of π1's claims hashed",
             stats.log_n,
             stats.positions_used,
-            recorded.variant.fs
         );
         hashed.pop();
     }
@@ -674,7 +659,7 @@ fn compile_hashing(
         endable.insert(id, can_end);
     }
 
-    // π1's claims hashed here (`hashed_claims`), each on its own (π2v10, `docs/night/eipfaithful.md`): the EIP draft's
+    // π1's claims hashed here (`hashed_claims`), each on its own (π2v10, `docs/frame.md`): the EIP draft's
     // claim hash `h40("leanPCS-claim", claim)` (`crate::statement::claim_hash`), the tag's 32 bytes (`tag32`) then the claim's
     // encoding as message bits, in byte order, low bit first; its five big-endian words, a port (`ClaimHash(k)`, the
     // `k`-th hashed claim), which π2's transcript carries and its verifier hashes into the statement. A root's bytes and a hashed read's are the stream's bits
@@ -814,7 +799,7 @@ fn compile_hashing(
     assert_eq!(unused, 0, "every fused free bit is XORed once");
 
     // Ports: the zero checks first, padded with constant zeros to a power of two, so that their outside tags
-    // `N … N + 2^k` are an aligned coset (PI2.md §9, lever 3c: π2v1's verifier summed them in closed form; π2v2's reads
+    // `N … N + 2^k` are an aligned coset (docs/recursion.md, lever 3c: π2v1's verifier summed them in closed form; π2v2's reads
     // no zero port, and the padding stays so that the circuit is the same); then the statement, the roots, the calls'
     // elements.
     let mut zero_ports = 0usize;
@@ -882,7 +867,7 @@ fn compile_hashing(
                 },
                 Word::Node(id) => match (g.nodes[id as usize], pair_coordinate(&g, id)) {
                     (Node::Const([c0, c1, c2]), _) => CallWord::Const(super::spec::element_word(E::new(c0, c1, c2))),
-                    // π1-rec3: a pair's coordinate, its challenge the port (univariate SPEC.md §14.1).
+                    // π1's paired batch: a pair's coordinate, its challenge the port (univariate docs/pi1.md).
                     (_, Some((z, coordinate))) => {
                         let next = element_nodes.len() as u32;
                         let element = *element_of.entry(z).or_insert_with(|| {

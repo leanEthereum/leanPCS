@@ -7,7 +7,7 @@
 //! is (its one public element a scalar read), a variant reads that element narrow (`Read::Narrow`, 20 bytes) and
 //! declares one hashed claim (`Read::Hash`: its 40-byte hash in the stream, five public scalars before the element's;
 //! no port reads it), so that the runner checks the hash's bytes and the narrow element's. Since π2v10
-//! (`docs/night/eipfaithful.md`) the seed hashes the proof frame's resolved claim (`CLAIM`), not the public input
+//! (`docs/frame.md`) the seed hashes the proof frame's resolved claim (`CLAIM`), not the public input
 //! alone: the Lean runner (`formal/`, not edited here) still reads π2v9's seed and is to be adapted. The circuits are
 //! of `2^10` and `2^11` positions (`2^9` and `2^10` before leanPCS): a commitment's words are whole lanes of
 //! `2^(n - 6)` words, `n` at least 16, so `W` and the setup need `2^10` words at least.
