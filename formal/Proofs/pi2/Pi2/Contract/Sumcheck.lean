@@ -17,9 +17,64 @@ namespace Pi2.Contract
 
 open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
 
+/-- One run's step of a group's indicators, on `E` (`at_t`). -/
+def runStep (spec : VerifierSpec) (zt : Array E) (acc : Option (Option E × E)) (run : IndicatorRun) :
+    Option (Option E × E) :=
+  let pair := spec.pairs.getD run.pair default
+  let x := at! zt pair.logRows + kE pair.z
+  let d := run.steps.foldl (fun z kap ↦ z * (z + kE kap)) x
+  let c := run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K)
+  let n : Option E := if c = 1 then none else some (kE c)
+  some (match acc with
+    | none => (n, d)
+    | some (an, ad) =>
+      let left := match an with | none => d | some an => an * d
+      let right := match n with | none => ad | some n => n * ad
+      (some (left + right), ad * d))
+
+/-- A group's indicators by runs, on `E`. -/
+def runGroup (spec : VerifierSpec) (zt : Array E) (runs : List IndicatorRun) : Option E × E :=
+  (runs.foldl (runStep spec zt) none).getD (none, 1)
+
+theorem atT_eq (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E) : atT spec scalars alpha gamma t =
+    ⟨digits t spec.logN, blockVanishing spec t, spec.runs.map (runGroup spec (blockVanishing spec t)),
+      at! (powers gamma (spec.maxGamma + 1)),
+      (publicSide spec scalars alpha (at! (powers gamma (spec.maxGamma + 1)))).1,
+      (publicSide spec scalars alpha (at! (powers gamma (spec.maxGamma + 1)))).2⟩ := rfl
+
 namespace Ctx
 
 variable (C : Ctx)
+
+/-- An optional node. -/
+def OptIs : Option Nat → Option E → Prop
+  | none, none => True
+  | some i, some e => C.Is i e
+  | _, _ => False
+
+/-- A group's running fraction by runs. -/
+def RunAcc : Option (Option Nat × Nat) → Option (Option E × E) → Prop
+  | none, none => True
+  | some (n, d), some (ne, de) => C.OptIs n ne ∧ C.Is d de
+  | _, _ => False
+
+theorem runGroupR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E} (hz : C.IsA zt zte)
+    (runs : List IndicatorRun) :
+    Holds (runGroupR C.ix spec zt runs) fun r ↦ C.OptIs r.1 (runGroup spec zte runs).1 ∧
+      C.Is r.2 (runGroup spec zte runs).2 := by
+  unfold runGroupR runGroup
+  apply Holds.bind
+  refine (holds_foldlM (R := C.RunAcc) (F := runStep spec zte) _ (fun run _ acc accE h ↦ ?_) none none
+    trivial).weaken fun acc hacc ↦ ?_
+  · unfold runStep
+    apply Holds.bind
+    refine (Holds.bind ((C.atR_is hz _).weaken fun a ha ↦ Holds.bind ((C.cnst_is _).weaken fun b hb ↦
+      C.add_is ha hb))).weaken fun x hx ↦ ?_
+    sorry
+  · rcases acc with _ | ⟨n, d⟩ <;> rcases hae : (List.foldl (runStep spec zte) none runs) with _ | ⟨ne, de⟩ <;>
+      rw [hae] at hacc <;> simp only [RunAcc] at hacc
+    · exact Holds.none
+    · exact Holds.some ⟨hacc.1, hacc.2⟩
 
 /-- **A `for` loop whose every step yields** is simulated by a fold. -/
 theorem Sim.forIn {α β γ : Type} {fR : α → γ → RecM α} {F : γ → β → ChanM Id (ForInStep β)} {R : α → β → Prop}

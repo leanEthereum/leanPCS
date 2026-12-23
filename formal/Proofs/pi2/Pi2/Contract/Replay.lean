@@ -373,20 +373,36 @@ def sumcheckRoundsR (vars : Nat) : RecM (Nat × Array Nat × Nat) := do
   let st ← (List.range vars).foldlM (roundR g vars) ((f0, f1, f2), theta, Array.replicate vars z0)
   pure (theta, st.2.2, st.2.1)
 
+/-- `o · x`, `x` if `o` is none (a numerator `None` is one). -/
+def optMulR (o : Option Nat) (x : Nat) : Option Nat :=
+  match o with
+  | none => some x
+  | some n => mul g n x
+
+/-- A run's numerator `c_R`, none if it is one. -/
+def numOfR (c : K) : Option (Option Nat) := if c = 1 then some none else (cnst g (kE c)).map some
+
+/-- A group's running fraction with one more run's `(n, d)`. -/
+def combineR (acc : Option (Option Nat × Nat)) (n : Option Nat) (d : Nat) : Option (Option (Option Nat × Nat)) :=
+  match acc with
+  | none => some (some (n, d))
+  | some (an, ad) => do
+    let left ← optMulR g an d
+    let right ← optMulR g n ad
+    pure (some (some (← add g left right), ← mul g ad d))
+
+/-- One run of a group's indicators (`at_t`). -/
+def runStepR (spec : VerifierSpec) (zt : Array Nat) (acc : Option (Option Nat × Nat)) (run : IndicatorRun) :
+    Option (Option (Option Nat × Nat)) := do
+  let pair := spec.pairs.getD run.pair default
+  let x ← add g (← atR zt pair.logRows) (← cnst g (kE pair.z))
+  let d ← run.steps.foldlM (fun z kap ↦ do mul g z (← add g z (← cnst g (kE kap)))) x
+  let n ← numOfR g (run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K))
+  combineR g acc n d
+
 /-- A group's indicators by runs (`at_t`). -/
 def runGroupR (spec : VerifierSpec) (zt : Array Nat) (runs : List IndicatorRun) : Option (Option Nat × Nat) := do
-  let acc ← runs.foldlM (fun (acc : Option (Option Nat × Nat)) run ↦ do
-    let pair := spec.pairs.getD run.pair default
-    let x ← add g (← atR zt pair.logRows) (← cnst g (kE pair.z))
-    let d ← run.steps.foldlM (fun z kap ↦ do mul g z (← add g z (← cnst g (kE kap)))) x
-    let c := run.steps.foldl (fun acc kap ↦ acc * kap) (1 : K)
-    let n ← if c = 1 then pure none else some <$> cnst g (kE c)
-    match acc with
-    | none => pure (some (n, d))
-    | some (an, ad) => do
-      let left ← match an with | none => pure d | some an => mul g an d
-      let right ← match n with | none => pure ad | some n => mul g n ad
-      pure (some (some (← add g left right), ← mul g ad d))) none
+  let acc ← runs.foldlM (runStepR g spec zt) none
   acc
 
 /-- `at_t`'s quantities that read no cell: digits, `Ẑ_s(t)`, the groups' indicators, `γ`'s powers, the public
@@ -424,24 +440,34 @@ def bilinearR (f : Formula) (p q : Nat → Option Nat) (gammas : Array Nat) : Op
         add g x (← mul g (← coeffR g gammas ac) (← add g (← linR g bare p gammas) (← linR g bare q gammas)))
     add g acc (← mul g (← coeffR g gammas c) x)) (← linR g f.lin p gammas)
 
+/-- The sum plan's atoms: the row's cells at `p`, the products `p_a q_b`, the sums of two atoms. -/
+def atomsR (plan : SumPlan) (p q : Array Nat) : Option (Array Nat) := do
+  let atoms ← plan.products.foldlM (fun (atoms : Array Nat) (a, b) ↦ do
+    pure (atoms.push (← mul g (← atR p a) (← atR q b)))) p
+  plan.pairs.foldlM (fun (atoms : Array Nat) (a, b) ↦ do
+    pure (atoms.push (← add g (← atR atoms a) (← atR atoms b)))) atoms
+
+/-- A planned group's value: its constant and atoms summed. -/
+def plannedR (atoms : Array Nat) (constant : K) (set : List Nat) : Option Nat := do
+  set.foldlM (fun acc a ↦ do add g acc (← atR atoms a)) (← cnst g (kE constant))
+
+/-- A group's value in the last round. -/
+def groupValueR (spec : VerifierSpec) (atoms : Array Nat) (gammas : Array Nat) (p q : Array Nat) (grp : Group)
+    (gi : Nat) : Option Nat :=
+  match spec.sums.bind fun plan ↦ plan.groups.getD gi none with
+  | some (constant, set) => plannedR g atoms constant set
+  | none => bilinearR g grp.formula (fun c ↦ atR p (c ^^^ grp.role)) (fun c ↦ atR q (c ^^^ grp.role)) gammas
+
 /-- `pushes_bilinear`: the pushes' fraction `A / B` in the sumcheck's last round. -/
 def pushesBilinearR (spec : VerifierSpec) (zt gammas : Array Nat) (groups : List (Option Nat × Nat))
     (p q : Array Nat) : Option (Nat × Nat) := do
   let v0 ← atR p 0
   let atoms ← match spec.sums with
     | none => pure #[]
-    | some plan => do
-      let atoms ← plan.products.foldlM (fun (atoms : Array Nat) (a, b) ↦ do
-        pure (atoms.push (← mul g (← atR p a) (← atR q b)))) p
-      plan.pairs.foldlM (fun (atoms : Array Nat) (a, b) ↦ do
-        pure (atoms.push (← add g (← atR atoms a) (← atR atoms b)))) atoms
-  let acc ← ((spec.groups.zip groups).zipIdx).foldlM (fun acc ((grp, (numerator, denominator)), gi) ↦ do
-    let planned := match spec.sums with | none => none | some plan => plan.groups.getD gi none
-    let e ← match planned with
-      | some (constant, set) => do set.foldlM (fun acc a ↦ do add g acc (← atR atoms a)) (← cnst g (kE constant))
-      | none => bilinearR g grp.formula (fun c ↦ atR p (c ^^^ grp.role)) (fun c ↦ atR q (c ^^^ grp.role)) gammas
-    let value ← add g e v0
-    addFractionR g acc (← match numerator with | none => pure value | some n => mul g n value) denominator) none
+    | some plan => atomsR g plan p q
+  let acc ← ((spec.groups.zip groups).zipIdx).foldlM (fun acc x ↦ do
+    let value ← add g (← groupValueR g spec atoms gammas p q x.1.1 x.2) v0
+    addFractionR g acc (← optMulR g x.1.2.1 value) x.1.2.2) none
   fractionOfR g (← kappaShareR g spec (← atR zt 0) acc)
 
 /-- **The reduction with the sumcheck fold** after `t` (`reduce_sumcheck`, S32). -/
