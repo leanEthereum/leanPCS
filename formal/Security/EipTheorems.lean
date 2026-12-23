@@ -9,32 +9,47 @@ public import Security.Contracts
 
 `Security.EipTheorems`: leanPCS's end statements (`Security.LeanPcsTheorems`), membership's, π1-rec4's, the recursion's
 for both folds, and the contracts', at the given extractors and simulators.
-
-Port in progress (WP0 froze the names): what is marked `STUB(WP-…)` is a placeholder, an `opaque`
-constant or a placeholder body, which the named work package replaces by the transcription of the Rust,
-keeping the name. The signatures are WP0's best reading of the Rust; the package that fills a stub may refine
-its signature, and says so.
 -/
 
 @[expose] public section
 
 namespace Security
 
-/-- **Every end statement** of `formal/`. STUB(WP-Sec): its fields may grow (pre-proof and multi-proof zero knowledge,
-simulation-extractability). -/
+/-- **Every end statement** of `formal/`, at leanPCS's extractor and simulator, membership's extractor and simulator,
+π1-rec4's extractor (leanPCS's runs π2's in the recursion's reduction). -/
 structure EipTheorems (pcsExtractor : LeanPcs.CommitmentExtractor) (pcsSimulator : LeanPcs.Simulator)
     (membershipExtractor : Membership.Extractor) (membershipSimulator : Membership.Simulator)
-    (pi1Extractor : Pi1.Extractor) (recursionExtractor : Recursion.Extractor) : Prop where
+    (pi1Extractor : Pi1.Extractor) : Prop where
+  /-- leanPCS: extraction, completeness, and in its zero-knowledge layout completeness and zero knowledge. -/
   leanPcs : LeanPcsTheorems pcsExtractor pcsSimulator
+  /-- Membership: an accepted frame yields a witness, but with probability about `Q · 2^-126`. -/
   membershipKnowledgeSoundness : Membership.KnowledgeSoundness membershipExtractor
+  /-- Membership: the honest frame is accepted. -/
   membershipCompleteness : Membership.Completeness
+  /-- Membership: one proof is simulated from the statement, within about `2^-86 + Q · 2^-119`. -/
   membershipZeroKnowledge : Membership.ZeroKnowledge membershipSimulator
+  /-- Membership: likewise when the statement is chosen after calls of the permutation. -/
+  membershipZeroKnowledgePre : Membership.ZeroKnowledgePre membershipSimulator
+  /-- Membership: likewise for several proofs under one permutation. -/
+  membershipZeroKnowledgeMulti : Membership.ZeroKnowledgeMulti membershipSimulator
+  /-- Membership: knowledge soundness while simulated proofs are given. -/
+  membershipSimExtractable : Membership.SimExtractable membershipExtractor membershipSimulator
+  /-- Membership's contract is its verifier. -/
   membershipContract : Contracts.MembershipContractIsVerifier
+  /-- Membership's verifier in the games is the deployed one. -/
+  membershipModel : Contracts.MembershipModelIsDeployed
+  /-- π1-rec4: an accepted proof yields a valid execution, but with probability about `Q · 2^-137`. -/
   pi1KnowledgeSoundness : Pi1.KnowledgeSoundness pi1Extractor
+  /-- π1-rec4: the honest proof is accepted. -/
   pi1Completeness : Pi1.Completeness
-  recursionKnowledgeSoundness : ∀ fold, Recursion.KnowledgeSoundnessReduction fold recursionExtractor
+  /-- The recursion, each fold: a break is π2's (148 bits as `Q/ε`) or one of three explicit adversaries'. -/
+  recursionKnowledgeSoundness : ∀ fold, Recursion.KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor
+  /-- The recursion, each fold: the honest frame is accepted unless π1's honest run fails on its own. -/
   recursionCompleteness : ∀ fold, Recursion.Completeness fold
+  /-- π2's contract of each fold is its verifier. -/
   pi2Contracts : ∀ fold, Contracts.Pi2ContractIsVerifier fold
+  /-- π2's verifier of each fold in the games is the deployed one. -/
+  pi2Model : ∀ fold, Contracts.Pi2ModelIsDeployed fold
 
 end Security
 
