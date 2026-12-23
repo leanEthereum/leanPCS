@@ -36,7 +36,6 @@ public import KeccakVmProofs.KeccakFlock.TerminalMain
 public import KeccakVmProofs.KeccakFlock.TerminalShifts
 public import KeccakVmProofs.KeccakFlock.TerminalStruct
 public import KeccakVmProofs.KeccakFlock.TerminalWalk
-public import KeccakVmProofs.KeccakFlushes
 public import KeccakVmProofs.KeccakVm.Block
 public import KeccakVmProofs.KeccakVm.Instance
 public import KeccakVmProofs.KeccakVm.Isa
@@ -76,9 +75,7 @@ public import KeccakVmProofs.UniStatement.Basic
 public import KeccakVmProofs.UniStatement.BasicFacts
 public import KeccakVmProofs.UniStatement.FlockBase
 public import KeccakVmProofs.UniStatement.FlockFacts
-public import KeccakVmProofs.UniStatement.FormPoly
-public import KeccakVmProofs.UniStatement.KeccakTables
-public import KeccakVmProofs.UniStatement.TablesBase
+public import KeccakVmProofs.Tables
 
 /-!
 # KeccakVmProofs
