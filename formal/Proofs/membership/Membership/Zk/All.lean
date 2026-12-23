@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.W.Sep
+public import Membership.Zk.W.Cancel
 
 /-!
 # Membership v5d's zero knowledge (WP-M3)
