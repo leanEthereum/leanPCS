@@ -4,6 +4,7 @@ public import Pi2.Sound.Trace
 public import Pi2.Sound.Algebra
 public import Pi2.Sound.Chan
 public import Pi2.Sound.Chals
+public import Pi2.Sound.View
 
 /-!
 # π2's soundness in the recursion
