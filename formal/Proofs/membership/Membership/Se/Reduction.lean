@@ -20,11 +20,11 @@ In the knowledge-soundness experiment in the simulator's world (`idealExperiment
 public part of `P` (`Inv`), so every call `A` makes, and every call of the frame check that no proof programmed, is
 answered as in the simulation-extractability experiment; the calls recorded are the same but for coins and the
 setup's calls asked again, which leanPCS's extractor ignores (`PcsUse.pcsExtractor_insert`). So `A` wins with
-probability at most the knowledge-soundness adversary's (**`se_le_ideal`**), which makes the setup's calls and `A`'s.
+probability at most the knowledge-soundness adversary breaks (`Main.lean`, `se_le_ideal`); it makes the setup's calls
+and `A`'s (**`reduction_budget`**).
 -/
 
 @[expose] public section
-
 
 namespace Membership.Se
 

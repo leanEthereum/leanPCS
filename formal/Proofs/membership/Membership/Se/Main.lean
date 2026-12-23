@@ -16,7 +16,6 @@ again, which the extractor ignores (**`se_le_ideal`**).
 
 @[expose] public section
 
-
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose

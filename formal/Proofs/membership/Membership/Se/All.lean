@@ -11,6 +11,7 @@ public import Membership.Se.Holds
   the game extends its state;
 * `Taint.lean`: the public part of the simulator's state, without what simulated proofs programmed;
 * `Setup.lean`: the setup run again in the simulator's world;
-* `Reduction.lean`: the reduction to knowledge soundness in the simulator's world (`se_le_ideal`);
+* `Reduction.lean`: the reduction to knowledge soundness in the simulator's world (`reduction`), and its calls;
+* `Main.lean`: the two experiments coupled (`se_le_ideal`);
 * `Holds.lean`: **`simExtractable_holds`**.
 -/
