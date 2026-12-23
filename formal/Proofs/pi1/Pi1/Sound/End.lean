@@ -7,14 +7,14 @@ public import Pi1.Sound.Pcs
 /-!
 # π1's knowledge soundness from the rounds' bound
 
-A break of `KnowledgeSoundnessS` (an accepted attempt on 32 bytes whose extracted witness is not a valid execution)
-is, in the capped game, one of `OpeningsBroken`, `SetupNotExtracted`, or **`RoundsBreak`**: the attempt accepted with
-its three openings' claims and the setup's words extracted, and yet no valid execution decoded from `C1`'s words
-(`breaks_imp`). The PCS layer bounds the first two (`Pcs.lean`); **`RoundsBound decode err`** names what the rounds
+A break of `Security.Pi1.KnowledgeSoundness` (an accepted attempt on 32 bytes whose extracted witness is not a valid
+execution) is, in the capped game, one of `OpeningsBroken`, `SetupNotExtracted`, or **`RoundsBreak`**: the attempt
+accepted with its three openings' claims and the setup's words extracted, and yet no valid execution decoded from
+`C1`'s words (`breaks_imp`). The PCS layer bounds the first two (`Pcs.lean`); **`RoundsBound decode err`** names what the rounds
 must bound (π1-rec4's round-by-round soundness against the extracted words, through the code link and the
 Fiat–Shamir chain, WP-π1s's remaining work).
 
-**`knowledgeSoundnessS_le`**: with a verifier of at most `Qv` calls and the rounds' bound `err`, a break has
+**`knowledgeSoundness_le`**: with a verifier of at most `Qv` calls and the rounds' bound `err`, a break has
 probability at most `pcsTerm Qv Q + setupTerm deployment Q + err Q`.
 -/
 
@@ -24,8 +24,10 @@ namespace Pi1.Sound
 
 open Spec Security.Pi1 LeanVM.Parameters
 
-/-- The decoding of `C1`'s words into a witness, with the shape and the stream's row counts. -/
-abbrev Decode : Type := (shape : Spec.Pi1.Shape) → Bytes → Vector K (2 ^ (c1Shape shape).n) → Spec.KeccakVm.Witness
+/-- The decoding of `C1`'s words into a witness, with the deployment (the shape and the program) and the stream's
+row counts. -/
+abbrev Decode : Type :=
+  (deployment : Deployment) → Bytes → Vector K (2 ^ (c1Shape deployment.shape).n) → Spec.KeccakVm.Witness
 
 variable (deployment : Deployment)
 
@@ -35,7 +37,7 @@ def RoundsBreak (decode : Decode) (z : GOutcome) : Prop :=
   verdict z.value z.checked z.verdicts = true ∧ z.value.2.publicInput.length = 32 ∧ ¬ OpeningsBroken z ∧
     ¬ SetupNotExtracted deployment z ∧
     ¬ Spec.KeccakVm.KvHolds deployment.program z.value.2.publicInput
-      (extractor LeanPcs.pcsExtractor decode deployment.shape z.value.2.publicInput z.value.2.stream z.log)
+      (extractor LeanPcs.pcsExtractor decode deployment z.value.2.publicInput z.value.2.stream z.log)
 
 /-- **What the rounds must bound**: at each reference shape and program in scope, an adversary of at most `Q` calls
 makes the rounds' break with probability at most `err Q`. -/
@@ -54,7 +56,7 @@ def setupTerm (Q : ℕ) : ℚ :=
 
 /-- **A break is one of the three events.** -/
 theorem breaks_imp (decode : Decode) {z : GOutcome}
-    (h : BreaksS (extractor LeanPcs.pcsExtractor decode) deployment (toOutcome z)) :
+    (h : BreaksKnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) deployment (toOutcome z)) :
     OpeningsBroken z ∨ SetupNotExtracted deployment z ∨ RoundsBreak deployment decode z := by
   obtain ⟨hacc, hlen, hno⟩ := h
   by_cases h1 : OpeningsBroken z
@@ -64,12 +66,12 @@ theorem breaks_imp (decode : Decode) {z : GOutcome}
   exact Or.inr (Or.inr ⟨hacc, hlen, h1, h2, hno⟩)
 
 /-- **π1's knowledge soundness from the rounds' bound**, at a deployment, its bound the three terms'. -/
-theorem knowledgeSoundnessS_le {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
+theorem knowledgeSoundness_le {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
     (hr : RoundsBound decode err) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid)
     (hs : (Spec.Pi1.setupShape deployment.shape).Valid) (adversary : Adversary) {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) (hQ : Q < 2 ^ 250) :
     Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment deployment adversary))
-        (BreaksS (extractor LeanPcs.pcsExtractor decode) deployment) ≤
+        (BreaksKnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) deployment) ≤
       pcsTerm Qv Q + setupTerm deployment Q + err Q := by
   rw [experiment_eq, PcsUse.Pr_run_map]
   refine (Pr_capped deployment adversary _ fun z hz ↦ hz.2.1).trans ?_
@@ -121,39 +123,37 @@ theorem setupShape_valid : ∀ shape ∈ shapes, (Spec.Pi1.setupShape shape).Val
     rw [vars_new]
     decide
 
-/-- From `2^137` calls on, `ksBound` is at least one. -/
-theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 137 ≤ Q) : 1 ≤ ksBound Q := by
-  have hQ' : (2 : ℚ) ^ 137 ≤ Q := by exact_mod_cast hQ
+/-- From `2^136` calls on, `ksBound` is at least one. -/
+theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 136 ≤ Q) : 1 ≤ ksBound Q := by
+  have hQ' : (2 : ℚ) ^ 136 ≤ Q := by exact_mod_cast hQ
   unfold ksBound
-  have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 33) / 2 ^ 137 := by
+  have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 136 := by
     rw [le_div_iff₀ (by positivity)]
     linarith
-  refine le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 (by positivity)) ?_
-  unfold LeanPcs.extractionBound
-  positivity
+  exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 (by positivity)) (by positivity)
 
-/-- **π1's knowledge soundness from the rounds' bound**: `KnowledgeSoundnessS` of the extractor that decodes `C1`'s
+/-- **π1's knowledge soundness from the rounds' bound**: `KnowledgeSoundness` of the extractor that decodes `C1`'s
 words with `decode`, given a verifier of at most `Qv` calls, the rounds' bound `err`, and the three terms within
-`ksBound` below `2^137` calls (above, `ksBound` is at least one). -/
-theorem knowledgeSoundnessS_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
+`ksBound` below `2^136` calls (above, `ksBound` is at least one). -/
+theorem knowledgeSoundness_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
     (hr : RoundsBound decode err)
-    (harith : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 137,
+    (harith : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 136,
       pcsTerm Qv Q + setupTerm deployment Q + err Q ≤ ksBound Q) :
-    KnowledgeSoundnessS (extractor LeanPcs.pcsExtractor decode) := by
+    KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) := by
   intro deployment hd hval adversary Q h
-  by_cases hQ : Q < 2 ^ 137
-  · exact (knowledgeSoundnessS_le deployment hv decode hr hd hval (setupShape_valid _ hd) adversary h
+  by_cases hQ : Q < 2 ^ 136
+  · exact (knowledgeSoundness_le deployment hv decode hr hd hval (setupShape_valid _ hd) adversary h
       (lt_trans hQ (by norm_num))).trans (harith deployment hd Q hQ)
   · exact (Pr_le_one _ _).trans (one_le_ksBound (Nat.le_of_not_lt hQ))
 
 end Pi1.Sound
 
-/-- info: 'Pi1.Sound.knowledgeSoundnessS_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi1.Sound.knowledgeSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Pi1.Sound.knowledgeSoundnessS_of
+#print axioms Pi1.Sound.knowledgeSoundness_of
 
-/-- info: 'Pi1.Sound.knowledgeSoundnessS_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Pi1.Sound.knowledgeSoundness_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Pi1.Sound.knowledgeSoundnessS_le
+#print axioms Pi1.Sound.knowledgeSoundness_le
 
 end

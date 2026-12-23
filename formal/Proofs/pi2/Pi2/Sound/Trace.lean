@@ -105,7 +105,7 @@ def TraceOutcome.accepted (deployment : Spec.Recursion.Deployment) (o : TraceOut
 
 /-- The experiment's outcome of a traced outcome. -/
 def TraceOutcome.outcome (deployment : Spec.Recursion.Deployment) (o : TraceOutcome) : Outcome :=
-  ⟨o.attempt, o.log, o.accepted deployment⟩
+  ⟨o.attempt, o.log, o.accepted deployment, o.setup.getD default⟩
 
 /-- The frame's declared claims. -/
 def TraceOutcome.declared (o : TraceOutcome) : List Bytes := o.attempt.openings.map Prod.fst

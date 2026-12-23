@@ -11,9 +11,10 @@ In the random-permutation model (`Probability.lean`), π1-rec4 on its own: its s
 permutation, its verifier's Fiat–Shamir over the permutation, and its three claims proven by the block, each opening
 accepted by leanPCS's verifier (`acceptsWith`).
 
-* **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), for a
-  straight-line extractor, at the reference shapes and every program in scope (`Deployment.Valid`: `2^logBytecode`
-  instructions, the last not a `JUMP`); bound `ksBound Q`, about `Q · 2^-137`.
+* **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
+  public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
+  every program in scope (`Deployment.Valid`: `2^logBytecode`
+  instructions, the last not a `JUMP`); bound `ksBound Q`, about `Q · 2^-136`.
 * **Completeness** (`Completeness`) of the honest prover; bound `completenessBound Q`.
 
 π1 has no contract of its own: in the recursion π2's circuit runs its verifier with Keccak-f[1600] itself
@@ -73,9 +74,11 @@ def acceptsWith (fs : KeccakState → Rpm.Comp KeccakState) (deployment : Deploy
 
 /-! ## Knowledge soundness -/
 
-/-- **A straight-line extractor**: the Keccak VM's witness from the shape, the public input and the calls of the setup
-and the adversary with their answers, oldest first. -/
-abbrev Extractor : Type := Spec.Pi1.Shape → Bytes → Rpm.Log → Spec.KeccakVm.Witness
+/-- **A straight-line extractor**: the Keccak VM's witness from the deployment (the shape and the program: the
+statement), the public input, the proof's stream and the calls of the setup and the adversary with their answers,
+oldest first. It runs nothing again: it reads the stream for the commitment it extracts under (`C1`'s root and
+out-of-domain answer), and the program for the execution's step count. -/
+abbrev Extractor : Type := Deployment → Bytes → Bytes → Rpm.Log → Spec.KeccakVm.Witness
 
 /-- An adversary: given the setup commitment, a public input, a stream and openings, with coins, `π` and `π⁻¹`. -/
 abbrev Adversary : Type := LeanPcs.Commitment → Rpm.Comp Attempt
@@ -97,23 +100,28 @@ def knowledgeSoundnessExperiment (deployment : Deployment) (adversary : Adversar
     let accepted ← acceptsWith Rpm.queryPermutation deployment commitment attempt
     return ⟨attempt, setupLog ++ log, accepted⟩
 
-/-- **The adversary breaks knowledge soundness**: π1 is accepted, and the extracted witness is not a valid execution
-of the program on the public input (`KvHolds`). -/
+/-- **The adversary breaks knowledge soundness**: π1 is accepted on a public input of 32 bytes (the deployed one's
+length: the recursion's frames carry 32), and the extracted witness is not a valid execution of the program on it
+(`KvHolds`). -/
 def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (outcome : Outcome) : Prop :=
-  outcome.accepted = true ∧
+  outcome.accepted = true ∧ outcome.attempt.publicInput.length = 32 ∧
     ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
-      (extractor deployment.shape outcome.attempt.publicInput outcome.log)
+      (extractor deployment outcome.attempt.publicInput outcome.attempt.stream outcome.log)
 
-/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-137` a call (π1-rec4's weakest round after its
-lists, its narrow batch challenges: 137.63 bits at 8 signatures, 139.61 at 128, `params/`), charged on the adversary's
-calls and `2^33` more, the transcript's Keccak-256 collisions, and leanPCS's extraction of the three claims:
-`(Q + 2^33) / 2^137 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`. -/
+/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-136` a call, charged on the adversary's calls
+and `2^41` more (the setup's commitment, the verifier's `2^8 + 2`), for π1-rec4's rounds after the Fiat–Shamir
+chain's lists (the honest sum over its rounds of each round's error times the lists of the commitments before it,
+twice leanPCS's level-0 Johnson lists: about `2^-136.7` at 8 signatures and `2^-138.4` at 128 by
+`params/leanvm_univariate_params.py`'s round errors, its narrow batch rounds dominant); `2^-157` a call for leanPCS's
+extraction of the three claims and of the setup (its honest opening's `2^60` calls); the collisions, quadratic:
+`(Q + 2^41) / 2^136 + (Q + 2^61) / 2^157 + (Q + 2^41)² / 2^250`; 136 bits as `Q/ε`. -/
 def ksBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 33) / 2 ^ 137 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 255 + 3 * LeanPcs.extractionBound (Q + 2 ^ 33)
+  ((Q : Rat) + 2 ^ 41) / 2 ^ 136 + ((Q : Rat) + 2 ^ 61) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
 
 /-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program in
 scope (`Deployment.Valid`): an adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1
-accepted while the extracted witness does not satisfy `KvHolds` with probability at most `ksBound Q`. -/
+accepted on a 32-byte public input while the extracted witness does not satisfy `KvHolds` with probability at most
+`ksBound Q`. -/
 def KnowledgeSoundness (extractor : Extractor) : Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid →
   ∀ (adversary : Adversary) (Q : Nat), (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →

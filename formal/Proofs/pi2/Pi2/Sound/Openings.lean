@@ -80,8 +80,8 @@ def piopAt (d : Spec.Recursion.Deployment) (a : Option Setup × Security.Frame.A
 /-- The experiment's outcome of the frame game's. -/
 def gOut (z : (Option Setup × Security.Frame.Attempt) × Rpm.Log × Bool) : Security.Recursion.Outcome :=
   match z.1.1 with
-  | none => ⟨default, [], false⟩
-  | some _ => ⟨z.1.2, z.2.1, z.2.2⟩
+  | none => ⟨default, [], false, default⟩
+  | some st => ⟨z.1.2, z.2.1, z.2.2, st⟩
 
 theorem frameAccepts_none (pso : List Bytes → Rpm.Comp Bytes) (data : Bytes) (openings : List (Bytes × Bytes)) :
     Security.Frame.frameAccepts (fun _ ↦ pure none) pso data openings = pure false := by
