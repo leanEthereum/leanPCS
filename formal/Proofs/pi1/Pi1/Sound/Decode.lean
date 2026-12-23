@@ -103,7 +103,7 @@ theorem kvHolds_decode_of_admissible (hval : deployment.Valid) (bytes : Bytes)
     (hadm : ∀ hp : deployment.program.Valid,
       KeccakArith.Admissible (KeccakVmProofs.progOf deployment.program hp) (sizesAt deployment counts)) :
     Spec.KeccakVm.KvHolds deployment.program publicInput (decode deployment bytes w) := by
-  obtain ⟨-, hp, -, hkv⟩ := h
+  obtain ⟨-, hp, hkv⟩ := h
   set prog := KeccakVmProofs.progOf deployment.program hp
   set s := sizesAt deployment counts
   set q := Pi1.Stack.kvStack prog s deployment.shape (Pi1.Stack.stackOf w)

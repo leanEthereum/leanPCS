@@ -37,11 +37,11 @@ def CountsFit (shape : Spec.Pi1.Shape) (counts : List ℕ) : Prop :=
 abbrev sizesAt (deployment : Deployment) (counts : List ℕ) : Lv42.Protocol.LeanIsa.Sizes :=
   Pi1.Stack.sizesOf deployment.shape counts
 
-/-- **The Keccak VM's relation on `C1`'s words** (legacy `RelK`): the program is a program, the words are `C1`'s
-(`c1Shape`'s size), and read as the Keccak VM's stack at the row counts they satisfy `KeccakVm.KvHolds` with the
+/-- **The Keccak VM's relation on `C1`'s words** (legacy `RelK`): the program is a program, and
+the words read as the Keccak VM's stack at the row counts they satisfy `KeccakVm.KvHolds` with the
 Keccak-f block on the public input. -/
 def KvRel (deployment : Deployment) (publicInput : Bytes) (counts : List ℕ) (w : Chain.Words) : Prop :=
-  ∃ hp : deployment.program.Valid, w.1 = (c1Shape deployment.shape).n ∧
+  ∃ hp : deployment.program.Valid,
     KeccakVm.KvHolds KeccakVmProofs.flock (KeccakVmProofs.progOf deployment.program hp) (sizesAt deployment counts)
       (KeccakVmProofs.inputOf publicInput)
       (Pi1.Stack.kvStack (KeccakVmProofs.progOf deployment.program hp) (sizesAt deployment counts) deployment.shape

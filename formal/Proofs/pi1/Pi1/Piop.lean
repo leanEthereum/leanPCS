@@ -28,6 +28,8 @@ public import Pi1.Ids.Counts
 public import Pi1.Ids.Shapes
 public import Pi1.Ids.Combine
 public import Pi1.Ids.Weight
+public import Pi1.Ids.BusRel
+public import Pi1.Ids.BusCount
 
 /-!
 # π1-rec4's round-by-round PIOP
