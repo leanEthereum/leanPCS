@@ -163,7 +163,7 @@ structure BOK (I : Vals) (B : StageB) : Prop where
   check : V data B.check = V data B.all * I.s * z I
 
 /-- A step of a program: bind, with the specification of its first operation. -/
-macro "stp " h:term:max " => " x:ident hx:ident : tactic =>
+local macro "stp " h:term:max " => " x:ident hx:ident : tactic =>
   `(tactic| ((try dsimp only); apply Holds.bind; refine Holds.weaken $h fun $x $hx => ?_))
 
 theorem one_val : V data leaves₀.one = 1 := V_const (c := 1) (by decide +kernel)
