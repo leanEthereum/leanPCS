@@ -2,6 +2,7 @@ module
 
 public import Recursion.End
 public import Pi2.Sound.End
+public import Pi2.Sound.NeedsSetup
 public import Pi2.Sound.Holds
 public import Pi2.Sound.Cells
 
@@ -15,6 +16,8 @@ extractor: π2's soundness (`Pi2.Sound.pi2Sound_of`), then the reduction
 (`Pi2.Sound.streamCells`), the algebra from the facts of the compiled circuits at every π1 setup commitment
 (`Pi2.Sound.Checks`, `Pi2.Sound.algebra_holds`); its hypotheses are `Checks` (with `CircuitSound`, not yet proved)
 and the games' `Needs` (π2's setup's honest words extracted; the chain's challenges off their bad sets).
+**`knowledgeSoundness_of_chain`**: the same with `Needs.setup` proved (`Pi2.Sound.needs_of`), from `Checks` and the
+chain's bound (`Pi2.Sound.NeedsChain`).
 -/
 
 @[expose] public section
@@ -36,6 +39,14 @@ theorem knowledgeSoundness {fold : Spec.Pi2.Fold} (h : Pi2.Sound.Checks fold Pi2
     KnowledgeSoundnessReduction fold pi1Extractor LeanPcs.pcsExtractor Pi2.Sound.streamCells :=
   knowledgeSoundness_of (Pi2.Sound.algebra_holds h) needs pi1Extractor
 
+/-- **The recursion's knowledge soundness as an explicit reduction**, of a fold, at π2's witness's cells, `Needs.setup`
+proved (`Pi2.Sound.needs_of`): given the compiled circuits' facts (`Pi2.Sound.Checks`) and the chain's bound
+(`Pi2.Sound.NeedsChain`). -/
+theorem knowledgeSoundness_of_chain {fold : Spec.Pi2.Fold} (h : Pi2.Sound.Checks fold Pi2.Sound.streamCells)
+    (chain : Pi2.Sound.NeedsChain fold Pi2.Sound.badSets) (pi1Extractor : Security.Pi1.Extractor) :
+    KnowledgeSoundnessReduction fold pi1Extractor LeanPcs.pcsExtractor Pi2.Sound.streamCells :=
+  knowledgeSoundness h (Pi2.Sound.needs_of (Pi2.Sound.algebra_holds h) chain) pi1Extractor
+
 end Recursion
 
 /-- info: 'Recursion.knowledgeSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -45,5 +56,9 @@ end Recursion
 /-- info: 'Recursion.knowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.knowledgeSoundness
+
+/-- info: 'Recursion.knowledgeSoundness_of_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.knowledgeSoundness_of_chain
 
 end
