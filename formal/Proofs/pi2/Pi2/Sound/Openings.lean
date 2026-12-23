@@ -110,6 +110,111 @@ theorem experiment_frame (d : Spec.Recursion.Deployment) (program : Spec.KeccakV
     simp only [piopAt, Security.Recursion.accepts, map_eq_bind_pure_comp, bind_assoc]
     rfl
 
+/-! ## Calls -/
+
+theorem cost_mono {α : Type} {c : Rpm.Comp α} {a b : ℕ} (hc : c.QueryCostAtMost Rpm.permutationCallCost a)
+    (h : a ≤ b) : c.QueryCostAtMost Rpm.permutationCallCost b :=
+  PcsUse.queryCostAtMost_mono _ hc h
+
+theorem cost_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b : ℕ}
+    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost b) :
+    (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
+  PcsUse.queryCostAtMost_bind _ hc hf
+
+theorem cost_pure {α : Type} (x : α) (a : ℕ) : (pure x : Rpm.Comp α).QueryCostAtMost Rpm.permutationCallCost a :=
+  trivial
+
+theorem cost_map {α β : Type} {c : Rpm.Comp α} (g : α → β) {a : ℕ}
+    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) : (g <$> c).QueryCostAtMost Rpm.permutationCallCost a := by
+  rw [map_eq_bind_pure_comp, ← Nat.add_zero a]
+  exact cost_bind hc fun _ ↦ cost_pure _ 0
+
+/-- A sequence's calls, the second part's counted on the values the first part can return. -/
+theorem cost_bind_always {α β : Type} :
+    ∀ {c : Rpm.Comp α} {f : α → Rpm.Comp β} {P : α → Prop} {a b : ℕ},
+      c.QueryCostAtMost Rpm.permutationCallCost a → Always c P →
+      (∀ x, P x → (f x).QueryCostAtMost Rpm.permutationCallCost b) →
+      (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b)
+  | .pure x, _, _, _, _, _, hP, hf => PcsUse.queryCostAtMost_mono _ (hf x hP) (Nat.le_add_left _ _)
+  | .query q k, f, P, a, b, hc, hP, hf => ⟨by have := hc.1; omega, fun r ↦ by
+      have h := cost_bind_always (c := k r) (f := f) (hc.2 r) (hP r) hf
+      rw [show a + b - Rpm.permutationCallCost q = a - Rpm.permutationCallCost q + b by
+        have := hc.1; omega]
+      exact h⟩
+
+/-- **Keccak-256 over the model's `π` makes one call a block.** -/
+theorem keccak_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
+    (keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.VCalls.blocks n) := by
+  refine cost_map _ (cost_mono ?_ (LeanPcs.VCalls.blocks_mono h))
+  rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_keccak256With]
+  exact PcsUse.keccak256With_cost d
+
+theorem always_keccak (d : Bytes) : Always (keccak256With Rpm.queryPermutation d) fun h ↦ h.length = 32 :=
+  PcsUse.always_map ((always_true _).mono fun d _ ↦ LeanVM.Protocol.KeccakHash.digestBytes_length d)
+
+theorem length_slice_le (s : Bytes) (a b : Nat) : (slice s a b).length ≤ b - a := by
+  unfold slice
+  simp only [List.length_take]
+  omega
+
+/-- The segments of blocks of at most `M` bytes each, from the last challenge: at most `M` bytes each. -/
+theorem segs_length {s : Bytes} {M : Nat} : ∀ {bl : List (List Nat)} (p : Nat), (∀ ns ∈ bl, ns.sum ≤ M) →
+    ∀ seg ∈ segs s p p bl, seg.length ≤ M
+  | [], _, _, seg, h => by simp [segs] at h
+  | ns :: bl, p, hM, seg, h => by
+    unfold segs at h
+    split at h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact (length_slice_le _ _ _).trans (by have := hM ns List.mem_cons_self; omega)
+      · exact segs_length _ (fun ns' h' ↦ hM ns' (List.mem_cons_of_mem _ h')) seg h
+    · cases h
+
+theorem length_segs_le {s : Bytes} : ∀ (bl : List (List Nat)) (a p : Nat), (segs s a p bl).length ≤ bl.length
+  | [], _, _ => by simp [segs]
+  | ns :: bl, a, p => by
+    unfold segs
+    split
+    · simp only [List.length_cons]
+      have := length_segs_le (s := s) bl (p + ns.sum) (p + ns.sum)
+      omega
+    · simp
+
+/-- **A chain of Keccak-256 calls** from a 32-byte state over segments of at most `M` bytes. -/
+theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.length = 32 →
+    (∀ seg ∈ segs, seg.length ≤ M) →
+    (chainWith Rpm.queryPermutation st segs).QueryCostAtMost Rpm.permutationCallCost
+      (segs.length * LeanPcs.VCalls.blocks (32 + M))
+  | [], _, _, _ => trivial
+  | seg :: segs, st, hst, hM => by
+    unfold chainWith
+    rw [List.length_cons, Nat.succ_mul, Nat.add_comm]
+    refine cost_bind_always (keccak_cost _ (by rw [List.length_append, hst]; have := hM seg List.mem_cons_self; omega))
+      (always_keccak _) fun st' hst' ↦ ?_
+    rw [← Nat.add_zero (segs.length * _)]
+    exact cost_bind (chainWith_cost segs st' hst' fun s hs ↦ hM s (List.mem_cons_of_mem _ hs)) fun _ ↦ cost_pure _ 0
+
+theorem blocks_le (fold : Fold) : ∀ ns ∈ blocksOf fold, ns.sum ≤ 216 := by
+  cases fold <;> decide
+
+/-- **π2's verifier in the model makes at most `2^6` calls.** -/
+theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
+    (reduceF fold inst input).QueryCostAtMost Rpm.permutationCallCost (2 ^ 6) := by
+  unfold reduceF
+  split
+  · exact trivial
+  · rename_i P hP
+    have hcl : (input.take claimBytesLen).length ≤ 66 := by simp [claimBytesLen, keyBytes, msgBytes]
+    have hn : fold.name.length ≤ 26 := by cases fold <;> decide
+    refine cost_mono (cost_bind_always (b := 13 * LeanPcs.VCalls.blocks (32 + 216))
+      (keccak_cost _ (n := 135) (by
+        simp only [List.length_append, Instance.iv, PcsUse.length_keccak256]; omega))
+      (always_keccak _) fun seed hseed ↦ ?_) (by decide)
+    rw [← Nat.add_zero (13 * _)]
+    refine cost_bind (cost_mono (chainWith_cost _ seed hseed (segs_length 0 (blocks_le fold))) ?_)
+      fun _ ↦ cost_pure _ 0
+    refine Nat.mul_le_mul_right _ ((length_segs_le _ _ _).trans ?_)
+    cases fold <;> decide
+
 end Pi2.Sound
 
 end
