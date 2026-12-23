@@ -17,6 +17,7 @@ public import Pi2.Circuit.Lin
 public import Pi2.Circuit.Trace
 public import Pi2.Circuit.SpongeMath
 public import Pi2.Circuit.Sponge
+public import Pi2.Circuit.Pack
 
 /-!
 # π2's circuit (WP-π2b)
