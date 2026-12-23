@@ -59,6 +59,10 @@ public import Pi1.Ids.MainTree
 public import Pi1.Ids.MainLeaf
 public import Pi1.Ids.MainHeap
 public import Pi1.Ids.MainOk
+-- WP-π1s3: the constraint vectors
+public import Pi1.Ids.FunctionalsData
+public import Pi1.Ids.Functionals
+public import Pi1.Ids.Cvec
 
 /-!
 # Pi1
