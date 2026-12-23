@@ -1163,23 +1163,36 @@ fn batch_inverse<T: Copy + std::ops::Mul<Output = T>>(d: &[T], one: T, inv: impl
 ///
 /// `check`: the witness is one (the tests' dishonest witnesses leave a `q` that is no polynomial below `3N`, and a
 /// false claim on `Q`).
-fn cubic_slots(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3], check: bool) {
+fn cubic_slots(
+    circuit: &Circuit,
+    setup: &Setup,
+    alpha: F192,
+    [l0, l1, l2]: [&mut [F64]; 3],
+    dinv: [&[F64]; 3],
+    check: bool,
+) {
     let (m, n) = (circuit.log_n, circuit.n());
     if check && std::env::var_os("PI2_SLOTS_CHECK").is_some() {
         let mut copy = [l0.to_vec(), l1.to_vec(), l2.to_vec()];
         let [a, b, c] = &mut copy;
         cubic_slots_reference(circuit, setup, alpha, [&mut a[..], &mut b[..], &mut c[..]]);
-        cubic_slots_fast(circuit, setup, alpha, [&mut *l0, &mut *l1, &mut *l2]);
+        cubic_slots_fast(circuit, setup, alpha, [&mut *l0, &mut *l1, &mut *l2], dinv);
         for (l, r) in [&*l0, &*l1, &*l2].into_iter().zip(&copy) {
             assert!(l[..3 * n] == r[..3 * n], "the slots are the reference's");
         }
         eprintln!("    slots: checked against the reference (m = {m})");
     } else {
-        cubic_slots_fast(circuit, setup, alpha, [l0, l1, l2]);
+        cubic_slots_fast(circuit, setup, alpha, [l0, l1, l2], dinv);
     }
 }
 
-fn cubic_slots_fast(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]: [&mut [F64]; 3]) {
+fn cubic_slots_fast(
+    circuit: &Circuit,
+    setup: &Setup,
+    alpha: F192,
+    [l0, l1, l2]: [&mut [F64]; 3],
+    dinv: [&[F64]; 3],
+) {
     let (m, n) = (circuit.log_n, circuit.n());
     let profile = std::env::var_os("PI2_PROFILE").is_some();
     let mut clock = Instant::now();
@@ -1189,80 +1202,90 @@ fn cubic_slots_fast(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]:
         }
         clock = Instant::now();
     };
-    let run = n.min(1 << 12);
-    let e3 = |c: &[Vec<F64>], i: usize| F192::new(c[0][i].0, c[1][i].0, c[2][i].0);
-    let zeros3 = || -> Vec<Vec<F64>> { (0..3).map(|_| ntt::zeros(n)).collect() };
+    // Chunks of whole blocks of `BLOCK` vectors of eight points (one batched inversion a block).
+    const BLOCK: usize = 128;
+    let run = n.min(8 * BLOCK);
+    assert!(n >= 8, "eight points a vector");
     let sv: &[F64] = &setup.sigma_on_v;
     assert_eq!(sv.len(), n, "σ on V");
-    let d_at = |x: F64, sigma: F64| (alpha + F192::from(x)) * (alpha + F192::from(sigma));
-    // r_1 on V; 1 / D on V.
-    let mut cv = zeros3();
+    let load3 = |c: [&[F64]; 3], i: usize| Ex8::from_limbs([Kx8::load(&c[0][i..]), Kx8::load(&c[1][i..]), Kx8::load(&c[2][i..])]);
+    let lane_sum = |x: Ex8| x.to_array().into_iter().fold(F192::ZERO, |a, b| a + b);
+    let k_sum = |x: Kx8| x.to_row().0.into_iter().fold(F64::ZERO, |a, b| a + b);
+    // The points of a chunk's vectors: `offset + ω_start + ω_(8 j + l)`.
+    let x_low: Vec<Kx8> = (0..run / 8)
+        .map(|j| Kx8::new(std::array::from_fn(|l| point(8 * j + l))))
+        .collect();
+    let (alpha8, alpha2) = (Ex8::splat(alpha), Ex8::splat(alpha * alpha));
+    // r_1 on V.
+    let mut cv: Vec<Vec<F64>> = (0..3).map(|_| ntt::zeros(n)).collect();
     {
         let r1: [&[F64]; 3] = [&l0[n..2 * n], &l1[n..2 * n], &l2[n..2 * n]];
         let mut dsts: Vec<&mut [F64]> = cv.iter_mut().map(|b| &mut b[..]).collect();
         ntt::values_from_cols(&r1, &mut dsts, F64::ZERO);
     }
-    let mut dinv = zeros3();
-    {
-        let [a, b, c] = &mut dinv[..] else { unreachable!() };
-        chunks_mut3(&mut a[..], &mut b[..], &mut c[..], run, |chunk, a, b, c| {
-            let start = chunk * run;
-            let d: Vec<F192> = (0..a.len()).map(|j| d_at(point(start + j), sv[start + j])).collect();
-            for (j, x) in batch_inverse(&d, F192::ONE, |x| x.inv()).iter().enumerate() {
-                (a[j], b[j], c[j]) = (F64(x.c0), F64(x.c1), F64(x.c2));
-            }
-        });
-    }
-    // The sums over `V` without 0: `S_g`, `S_e`, `κ`, `Σ σ(v) / v`.
-    let (s_g, s_e, kappa, s_sigma) = parallel::map_reduce(
-        n / run,
-        || (F192::ZERO, F192::ZERO, F64::ZERO, F64::ZERO),
-        |chunk| {
-            let start = chunk * run;
-            // `v = 0` (the first point) takes no share: its inverse is replaced by zero.
-            let x: Vec<F64> = (0..run)
-                .map(|j| if start + j == 0 { F64::ONE } else { point(start + j) })
-                .collect();
-            let mut inv = batch_inverse(&x, F64::ONE, |x| x.inv());
-            if start == 0 {
-                inv[0] = F64::ZERO;
-            }
-            let mut acc = (F192::ZERO, F192::ZERO, F64::ZERO, F64::ZERO);
-            for j in 0..run {
-                let i = start + j;
-                let di = e3(&dinv, i);
-                if i != 0 {
-                    acc.0 += e3(&cv, i) * di;
+    lap("r_1 on V");
+    // The sums over `V` without 0: `S_g`, `S_e`, `κ`, `Σ σ(v) / v` (`1 / D` on `V` is `h_on_v`'s).
+    let (s_g, s_e, kappa, s_sigma) = {
+        let cv: [&[F64]; 3] = [&cv[0], &cv[1], &cv[2]];
+        parallel::map_reduce(
+            n / run,
+            || (F192::ZERO, F192::ZERO, F64::ZERO, F64::ZERO),
+            |chunk| {
+                let start = chunk * run;
+                let x_start = Kx8::splat(point(start));
+                // `v = 0` (the first point) takes no share: its inverse is replaced by zero.
+                let mask = Kx8::new(std::array::from_fn(|l| if start == 0 && l == 0 { F64::ZERO } else { F64::ONE }));
+                let fix = Kx8::new(std::array::from_fn(|l| if start == 0 && l == 0 { F64::ONE } else { F64::ZERO }));
+                let (mut g, mut e) = (Ex8::splat(F192::ZERO), Ex8::splat(F192::ZERO));
+                let (mut k, mut s) = (Kx8::splat(F64::ZERO), Kx8::splat(F64::ZERO));
+                for block in 0..(run / 8).div_ceil(BLOCK) {
+                    let vectors = block * BLOCK..((block + 1) * BLOCK).min(run / 8);
+                    let mut inv: Vec<Kx8> = vectors
+                        .clone()
+                        .map(|j| x_start + x_low[j] + if j == 0 { fix } else { Kx8::splat(F64::ZERO) })
+                        .collect();
+                    ntt::invert_lanes_scaled(&mut inv, Kx8::splat(F64::ONE));
+                    for (j, &inv) in vectors.zip(&inv) {
+                        let i = start + 8 * j;
+                        let inv = if j == 0 { inv * mask } else { inv };
+                        let di = load3(dinv, i);
+                        let r1 = load3(cv, i);
+                        g = g + (r1 * di).mul_k(if j == 0 { mask } else { Kx8::splat(F64::ONE) });
+                        e = e + di.mul_k(inv);
+                        k = k + inv;
+                        s = s + Kx8::load(&sv[i..]) * inv;
+                    }
                 }
-                acc.1 += di.mul_base(inv[j]);
-                acc.2 += inv[j];
-                acc.3 += sv[i] * inv[j];
-            }
-            acc
-        },
-        |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3),
-    );
-    let d0 = d_at(F64::ZERO, sv[0]);
+                (lane_sum(g), lane_sum(e), k_sum(k), k_sum(s))
+            },
+            |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3),
+        )
+    };
+    let d0 = (alpha + F192::from(F64::ZERO)) * (alpha + F192::from(sv[0]));
     let r1_0 = F192::new(l0[n].0, l1[n].0, l2[n].0);
     let sigma_prime = s_sigma + kappa * sv[0];
     let d_prime = alpha + F192::from(sv[0]) + alpha.mul_base(sigma_prime);
     let den = d_prime * d0.inv() + d0 * s_e + F192::from(kappa);
     assert!(den != F192::ZERO, "the cubic slots: a degenerate α");
     let c = (r1_0 + d0 * s_g) * den.inv();
-    lap("r_1 on V, 1 / D, the sums, c");
-    // C on V, then its coefficients.
+    let c8 = Ex8::splat(c);
+    lap("the sums over V, c");
+    // C = (x r_1 + c) / D on V, then its coefficients.
     {
         let [a, b, cc] = &mut cv[..] else { unreachable!() };
-        let dinv = &dinv;
         chunks_mut3(&mut a[..], &mut b[..], &mut cc[..], run, |chunk, a, b, cc| {
-            for j in 0..a.len() {
-                let i = chunk * run + j;
-                let v = (F192::new(a[j].0, b[j].0, cc[j].0).mul_base(point(i)) + c) * e3(dinv, i);
-                (a[j], b[j], cc[j]) = (F64(v.c0), F64(v.c1), F64(v.c2));
+            let start = chunk * run;
+            let x_start = Kx8::splat(point(start));
+            for j in 0..a.len() / 8 {
+                let r1 = Ex8::from_limbs([Kx8::load(&a[8 * j..]), Kx8::load(&b[8 * j..]), Kx8::load(&cc[8 * j..])]);
+                let v = (r1.mul_k(x_start + x_low[j]) + c8) * load3(dinv, start + 8 * j);
+                let [v0, v1, v2] = v.limbs();
+                v0.store_to(&mut a[8 * j..8 * j + 8]);
+                v1.store_to(&mut b[8 * j..8 * j + 8]);
+                v2.store_to(&mut cc[8 * j..8 * j + 8]);
             }
         });
     }
-    drop(dinv);
     {
         let mut cols: Vec<&mut [F64]> = cv.iter_mut().map(|b| &mut b[..]).collect();
         ntt::coefficients_cols(&mut cols, F64::ZERO);
@@ -1285,17 +1308,28 @@ fn cubic_slots_fast(circuit: &Circuit, setup: &Setup, alpha: F192, [l0, l1, l2]:
     {
         let (r1o, rest) = on.split_at_mut(3);
         let (co, so) = rest.split_at(3);
+        let co: [&[F64]; 3] = [&co[0], &co[1], &co[2]];
         let so = &so[0];
         let [a, b, cc] = r1o else { unreachable!() };
         chunks_mut3(&mut a[..], &mut b[..], &mut cc[..], run, |chunk, a, b, cc| {
             let start = chunk * run;
-            let x: Vec<F64> = (0..a.len()).map(|j| o + point(start + j)).collect();
-            let inv = batch_inverse(&x, F64::ONE, |x| x.inv());
-            for j in 0..a.len() {
-                let i = start + j;
-                let r1 = F192::new(a[j].0, b[j].0, cc[j].0);
-                let v = (r1.mul_base(x[j]) + c + d_at(x[j], so[i]) * e3(co, i)).mul_base(inv[j] * z_inv);
-                (a[j], b[j], cc[j]) = (F64(v.c0), F64(v.c1), F64(v.c2));
+            let x_start = Kx8::splat(o + point(start));
+            for block in 0..(a.len() / 8).div_ceil(BLOCK) {
+                let vectors = block * BLOCK..((block + 1) * BLOCK).min(a.len() / 8);
+                let xs: Vec<Kx8> = vectors.clone().map(|j| x_start + x_low[j]).collect();
+                let mut inv = xs.clone();
+                ntt::invert_lanes_scaled(&mut inv, Kx8::splat(z_inv));
+                for ((j, &x), &inv) in vectors.zip(&xs).zip(&inv) {
+                    let i = start + 8 * j;
+                    let r1 = Ex8::from_limbs([Kx8::load(&a[8 * j..]), Kx8::load(&b[8 * j..]), Kx8::load(&cc[8 * j..])]);
+                    let sigma = Kx8::load(&so[i..]);
+                    let d = alpha2 + alpha8.mul_k(x + sigma) + Ex8::from_k(x * sigma);
+                    let v = (r1.mul_k(x) + c8 + d * load3(co, i)).mul_k(inv);
+                    let [v0, v1, v2] = v.limbs();
+                    v0.store_to(&mut a[8 * j..8 * j + 8]);
+                    v1.store_to(&mut b[8 * j..8 * j + 8]);
+                    v2.store_to(&mut cc[8 * j..8 * j + 8]);
+                }
             }
         });
     }
@@ -1541,6 +1575,7 @@ fn h_on_v(
     gammas: &[F192],
     run: usize,
     [o0, o1, o2]: [&mut [F64]; 3],
+    dinv: Option<&mut [F64]>,
 ) {
     let (r, n, width) = (circuit.log_row, circuit.n(), circuit.width());
     let tile = 8 * width;
@@ -1583,7 +1618,8 @@ fn h_on_v(
     let one8 = Ex8::splat(F192::ONE);
     let lane_x = Kx8::new(std::array::from_fn(|l| point(l << r)));
     let cell_x: Vec<F64> = (0..width).map(point).collect();
-    chunks_mut3(o0, o1, o2, run, |chunk, o0, o1, o2| {
+    // A chunk's `h`, and `1 / D` on `V` limb by limb if asked for (`cubic_slots` reads it).
+    let body = |chunk: usize, o0: &mut [F64], o1: &mut [F64], o2: &mut [F64], mut inverses: Option<[&mut [F64]; 3]>| {
         let start = chunk * run;
         let mut den: Vec<Ex8> = Vec::with_capacity(run / 8);
         let mut num: Vec<Ex8> = Vec::with_capacity(run / 8);
@@ -1650,8 +1686,30 @@ fn h_on_v(
                 let j = t * tile + (l << r) + c;
                 (o0[j], o1[j], o2[j]) = (F64(x.c0), F64(x.c1), F64(x.c2));
             }
+            if let Some([d0, d1, d2]) = &mut inverses {
+                for (l, x) in d.to_array().iter().enumerate() {
+                    let j = t * tile + (l << r) + c;
+                    (d0[j], d1[j], d2[j]) = (F64(x.c0), F64(x.c1), F64(x.c2));
+                }
+            }
         }
-    });
+    };
+    match dinv {
+        None => chunks_mut3(o0, o1, o2, run, |chunk, a, b, c| body(chunk, a, b, c, None)),
+        Some(d) => {
+            assert_eq!(d.len(), 3 * n);
+            let (d0, rest) = d.split_at_mut(n);
+            let (d1, d2) = rest.split_at_mut(n);
+            parallel::map_reduce_chunks_mut(
+                [o0, o1, o2, d0, d1, d2],
+                [run; 6],
+                || (),
+                || (),
+                |(), (), chunk, [a, b, c, x, y, z]| body(chunk, a, b, c, Some([x, y, z])),
+                |(), ()| (),
+            );
+        }
+    }
 }
 
 /// `f`'s values on `offset + V_{m+1}` from its novel coefficients (`2^m` of them: degree below `2^m`): one transform
@@ -1933,6 +1991,8 @@ fn prove_inner(
         // With files, `h` made and transformed on the heap (`3 N` words, before the quotient's buffers), then written
         // to its file once.
         let mut h_heap = if files.is_some() { ntt::zeros(3 * n) } else { Vec::new() };
+        // With cubic formulas, `1 / D` on `V` kept for the slots (`cubic_slots`).
+        let mut cubic_dinv: Vec<F64> = if spec.cubic { ntt::zeros(3 * n) } else { Vec::new() };
         {
             let [a, b, c] = if files.is_some() {
                 let (a, rest) = h_heap.split_at_mut(n);
@@ -1950,6 +2010,7 @@ fn prove_inner(
                 &gammas,
                 run,
                 [&mut *a, &mut *b, &mut *c],
+                spec.cubic.then_some(&mut cubic_dinv[..]),
             );
             // Not read again (freed here if taken).
             drop(w);
@@ -1983,7 +2044,8 @@ fn prove_inner(
                 let (hd, ab) = ([&*h0, &*h1, &*h2], [alpha, gamma]);
                 quotient_on_extension(circuit, spec, setup, &w_novel, hd, ab, [&mut *a, &mut *b, &mut *c], false);
                 lap("q on three cosets, its digits", &mut timings);
-                cubic_slots(circuit, setup, alpha, [a, b, c], check);
+                let dinv = [&cubic_dinv[..n], &cubic_dinv[n..2 * n], &cubic_dinv[2 * n..]];
+                cubic_slots(circuit, setup, alpha, [a, b, c], dinv, check);
             }
             cubic_b = ntt::zeros(3 * n);
             for (k, q) in [&mut *q0, &mut *q1, &mut *q2].into_iter().enumerate() {
