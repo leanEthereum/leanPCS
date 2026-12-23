@@ -24,6 +24,8 @@ public import Pi1.Flock.Keccak.Setup
 -- WP-π1s fork D1, part 2
 public import Pi1.Rounds.BusSq
 public import Pi1.Rounds.RingSplit
+public import Pi1.Flock.Uni.Catch
+public import Pi1.Flock.Uni.Transcription
 
 /-!
 # Pi1
