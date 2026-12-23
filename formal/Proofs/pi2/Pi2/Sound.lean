@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Sound.Trace
+public import Pi2.Sound.Algebra
 
 /-!
 # π2's soundness in the recursion
