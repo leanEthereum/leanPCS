@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.W.Basic
+public import Membership.Zk.W.Sep
 
 /-!
 # Membership v5d's zero knowledge (WP-M3)
