@@ -103,6 +103,65 @@ theorem Sim.nextRoot :
   intro y _
   exact Holds.pure hb
 
+omit C in
+theorem toE_beNat8 {b : Bytes} (h : b.length = 8) : toE (beNat b) = ofK (Pi2.beK b) := by
+  have hb := beNat_lt8 h
+  have := toE_calldata8 h
+  rwa [wordModulus, Nat.mod_eq_of_lt (by omega)] at this
+
+/-- The eight bytes at offset `o` of the calldata: an 8-byte word node, its element. -/
+theorem word8_is {i o : Nat} (h : C.L[i]? = some (.calldata (base + o) 8)) (ho : base + o + 8 ≤ C.d.length) :
+    C.Is i (ofK (Pi2.beK ((C.d.drop (base + o)).take 8))) := by
+  refine ⟨?_, by simp [isWord, h]⟩
+  rw [Ctx.V, Base.Evm.V, ← Ctx.W, C.W_input h (by omega) ho, toE_beNat8 (by simp; omega)]
+
+/-- A claim hash's five words. -/
+def hashLimbs (b : Bytes) : List E := (List.range 5).map fun k ↦ ofK (Pi2.beK (slice b (8 * k) (8 * k + 8)))
+
+theorem hashLimbs_is {p : Nat} {b : Bytes} (hb : C.At p b) :
+    Holds ((List.range 5).mapM fun k ↦ look C.ix (.calldata (base + p + 8 * k) 8)) fun ws ↦ C.IsL ws (hashLimbs b) := by
+  refine holds_mapM _ fun k hk i hi ↦ ?_
+  have hk5 : k < 5 := List.mem_range.mp hk
+  have hl := look_spec C.hix hi
+  rw [show base + p + 8 * k = base + (p + 8 * k) by omega] at hl
+  have e : slice b (8 * k) (8 * k + 8) = (C.d.drop (base + (p + 8 * k))).take 8 := by
+    rw [hb.1]
+    simp only [slice, Nat.add_sub_cancel_left, List.drop_take, List.take_take, List.drop_drop]
+    rw [show min 8 (40 - 8 * k) = 8 by omega, Nat.add_assoc]
+  rw [e]
+  exact C.word8_is hl (by have := hb.2; omega)
+
+/-- **A claim hash**: its 40 bytes at its position, its five words the nodes of its 8-byte reads. -/
+theorem Sim.hashWords :
+    C.Sim (hashWordsR C.ix) (Spec.Pi2.take (m := Id) 40) fun r b ↦ C.At r.2 b ∧ C.IsL r.1 (hashLimbs b) := by
+  refine Sim.congr_right C (s' := Spec.Pi2.take 40 >>= Pure.pure) (fun c ↦ by rw [bind_pure]) ?_
+  unfold hashWordsR
+  refine Sim.bind C (Sim.take C 40) (fun _ ↦ RMono.bind (RMono.lift _) fun _ ↦ RMono.pure _)
+    fun p b hb ↦ Sim.liftL C (C.hashLimbs_is hb) (fun _ ↦ RMono.pure _) fun ws hws ↦ Sim.pure C ⟨hb, hws⟩
+
+/-- The accumulators of the public data's reads, claim hashes only. -/
+def PubRel (acc : List Nat × List Nat × List Nat) (accE : List E × List Bytes × List Bytes) : Prop :=
+  C.IsL acc.1 accE.1 ∧ List.Forall₂ C.At acc.2.1 accE.2.1 ∧ acc.2.2 = [] ∧ accE.2.2 = []
+
+/-- **The public data**, when it is claim hashes only. -/
+theorem Sim.readPublic {reads : List Read} (hreads : ∀ r ∈ reads, r = .hash) {st : List Nat} {ste : List E}
+    (hst : C.IsL st ste) :
+    C.Sim (readPublicR C.ix reads st) (Spec.Pi2.readPublic (m := Id) reads ste) C.PubRel := by
+  unfold readPublicR Spec.Pi2.readPublic
+  refine Sim.foldlM C _ (fun acc r ↦ ?_) (fun r hr acc accE h ↦ ?_) _ _ ⟨hst, List.Forall₂.nil, rfl, rfl⟩
+  · rcases r with _ | _ | _ | _ | _
+    · exact RMono.bind (RMono.bind (Sim.take C _).1 fun _ ↦ RMono.lift _) fun _ ↦ RMono.pure _
+    · exact RMono.bind (Sim.nextRoot C).1 fun _ ↦ RMono.pure _
+    · exact RMono.bind (Sim.input C 24 (le_refl _)).1 fun _ ↦ RMono.pure _
+    · exact RMono.bind (Sim.input C 20 (by omega)).1 fun _ ↦ RMono.pure _
+    · exact RMono.bind (Sim.hashWords C).1 fun _ ↦ RMono.pure _
+  · obtain rfl := hreads r hr
+    obtain ⟨s, hs, rs⟩ := accE
+    obtain ⟨hR1, hR2, hR3, hR4⟩ := h
+    simp only at hR1 hR2 hR3 hR4 ⊢
+    refine Sim.bind C (Sim.hashWords C) (fun _ ↦ RMono.pure _) fun r b hrb ↦ Sim.pure C ?_
+    exact ⟨List.rel_append hR1 hrb.2, List.rel_append hR2 (List.Forall₂.cons hrb.1 List.Forall₂.nil), hR3, hR4⟩
+
 end Ctx
 
 end Pi2.Contract
