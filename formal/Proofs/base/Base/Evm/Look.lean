@@ -53,8 +53,8 @@ def NodeTree.entries : NodeTree → List (Nat × Node)
 def mix (xs : List Nat) : Nat :=
   xs.foldl (fun h x ↦ (h * 0x9E3779B97F4A7C15 + x + 1) % 0x1FFFFFFFFFFFFFFF) 0x2545F4914F6CDD1D
 
-/-- A node's key: a hash of its constructor and fields. -/
-def Node.key : Node → Nat
+/-- A hash of a node's constructor and fields. -/
+def nodeKey0 : Node → Nat
   | .const x => mix [0, x.c0.lane.toNat, x.c1.lane.toNat, x.c2.lane.toNat]
   | .calldata o len => mix [1, o, len]
   | .add a b => mix [2, a, b]
@@ -69,8 +69,11 @@ def Node.key : Node → Nat
   | .bits v s w => mix [11, v, s, w]
   | .ringWeight k n => mix [12, k, n]
 
+/-- A node's key (mixed once more). -/
+def nodeKey (n : Node) : Nat := mix [nodeKey0 n, 0]
+
 /-- An index's key. -/
-def idxKey (i : Nat) : Nat := mix [i]
+def idxKey (i : Nat) : Nat := mix [i, 0]
 
 /-- **The search trees of a graph's nodes**: by node, by index. -/
 structure Index where
@@ -80,7 +83,7 @@ structure Index where
 
 /-- The trees of the nodes `L`. -/
 def Index.of (L : List Node) : Index :=
-  L.zipIdx.foldl (fun ix (n, i) ↦ ⟨ix.byNode.insert n.key i n, ix.byIdx.insert (idxKey i) i n⟩) ⟨.leaf, .leaf⟩
+  L.zipIdx.foldl (fun ix (n, i) ↦ ⟨ix.byNode.insert (nodeKey n) i n, ix.byIdx.insert (idxKey i) i n⟩) ⟨.leaf, .leaf⟩
 
 /-- **An index of the nodes `L`**: every entry of its trees is a node of `L` at its index. -/
 def Index.Sound (ix : Index) (L : List Node) : Prop :=
@@ -91,7 +94,7 @@ def Index.Sound (ix : Index) (L : List Node) : Prop :=
 variable (ix : Index)
 
 /-- **The index of a node** in the graph. -/
-def look (n : Node) : Option Nat := (ix.byNode.find n.key fun _ m ↦ m == n).map (·.1)
+def look (n : Node) : Option Nat := (ix.byNode.find (nodeKey n) fun _ m ↦ m == n).map (·.1)
 
 /-- The node at an index. -/
 def nodeAt (i : Nat) : Option Node := (ix.byIdx.find (idxKey i) fun j _ ↦ j == i).map (·.2)

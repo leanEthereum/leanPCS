@@ -214,6 +214,7 @@ theorem vals_absorb {k s : Nat} {xs : List Nat} (h : L[k]? = some (.absorb s xs)
       .sponge (Id.run (keccakStateWith keccakPerm ((s :: xs).flatMap fun i ↦ wordBytes (W g data i)))) :=
   vals_getD hg data h
 
+omit hg in
 theorem length_bytesAt (d : Bytes) (o len : Nat) : (bytesAt d o len).length = len := by
   simp only [bytesAt, List.length_append, List.length_take, List.length_drop, List.length_replicate]
   omega

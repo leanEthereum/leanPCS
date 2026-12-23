@@ -69,114 +69,167 @@ theorem holds_getElem? {α : Type} {Q : α → Prop} (xs : List α) (i : Nat) (h
 
 /-! ## Lookups -/
 
-theorem findFrom_spec (n : Node) (l : List Node) (i k : Nat) (h : findFrom n l i = some k) :
-    i ≤ k ∧ l[k - i]? = some n := by
-  induction l generalizing i with
-  | nil => cases h
-  | cons x xs ih =>
-    simp only [findFrom] at h
-    split at h
-    · rename_i hx
-      cases h
-      simp [hx]
-    · obtain ⟨h1, h2⟩ := ih (i + 1) h
-      refine ⟨by omega, ?_⟩
-      rw [show k - i = (k - (i + 1)) + 1 by omega, List.getElem?_cons_succ]
-      exact h2
+theorem NodeTree.mem_insert {e : Nat × Node} {key idx : Nat} {n : Node} {t : NodeTree} :
+    e ∈ (t.insert key idx n).entries ↔ e = (idx, n) ∨ e ∈ t.entries := by
+  induction t with
+  | leaf => simp [NodeTree.insert, NodeTree.entries]
+  | node l k i m r ihl ihr =>
+    unfold NodeTree.insert
+    split_ifs <;> simp only [NodeTree.entries, List.mem_cons, List.mem_append, ihl, ihr] <;> tauto
 
-theorem look_spec {L : List Node} {n : Node} {k : Nat} (h : look L n = some k) : L[k]? = some n := by
-  simpa using (findFrom_spec n L 0 k h).2
+theorem NodeTree.find_mem {key : Nat} {ok : Nat → Node → Bool} {t : NodeTree} {e : Nat × Node}
+    (h : t.find key ok = some e) : e ∈ t.entries ∧ ok e.1 e.2 = true := by
+  induction t with
+  | leaf => cases h
+  | node l k i m r ihl ihr =>
+    unfold NodeTree.find at h
+    split_ifs at h with h1 h2
+    · exact ⟨List.mem_cons_of_mem _ (List.mem_append_left _ (ihl h).1), (ihl h).2⟩
+    · cases h; exact ⟨List.mem_cons_self, h2.2⟩
+    · exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ (ihr h).1), (ihr h).2⟩
 
-theorem constAt_spec {L : List Node} {a : Nat} {c : E} (h : constAt L a = some c) : L[a]? = some (.const c) := by
+/-- **The trees of `L` index `L`.** -/
+theorem Index.of_sound (L : List Node) : (Index.of L).Sound L := by
+  suffices h : ∀ (l : List (Node × Nat)) (ix : Index),
+      (∀ i n, (i, n) ∈ ix.byNode.entries ∨ (i, n) ∈ ix.byIdx.entries → (n, i) ∈ L.zipIdx) →
+      (∀ p ∈ l, p ∈ L.zipIdx) →
+      ∀ i n, (i, n) ∈ (l.foldl (fun ix (n, i) ↦ (⟨ix.byNode.insert (nodeKey n) i n,
+        ix.byIdx.insert (idxKey i) i n⟩ : Index)) ix).byNode.entries ∨
+        (i, n) ∈ (l.foldl (fun ix (n, i) ↦ (⟨ix.byNode.insert (nodeKey n) i n,
+        ix.byIdx.insert (idxKey i) i n⟩ : Index)) ix).byIdx.entries → (n, i) ∈ L.zipIdx by
+    intro i n hm
+    have := h L.zipIdx ⟨.leaf, .leaf⟩ (fun _ _ h ↦ by simp [NodeTree.entries] at h) (fun _ h ↦ h) i n hm
+    rw [List.mem_zipIdx_iff_getElem?] at this
+    simpa using this
+  intro l
+  induction l with
+  | nil => intro ix h _; exact h
+  | cons p l ih =>
+    intro ix h hl
+    apply ih
+    · intro i n hm
+      simp only [NodeTree.mem_insert, Prod.mk.injEq] at hm
+      rcases hm with (⟨rfl, rfl⟩ | hm) | (⟨rfl, rfl⟩ | hm)
+      · exact hl p List.mem_cons_self
+      · exact h i n (Or.inl hm)
+      · exact hl p List.mem_cons_self
+      · exact h i n (Or.inr hm)
+    · exact fun q hq ↦ hl q (List.mem_cons_of_mem _ hq)
+
+section Lookups
+
+variable {ix : Index} {L : List Node} (hix : ix.Sound L)
+include hix
+
+theorem look_spec {n : Node} {k : Nat} (h : look ix n = some k) : L[k]? = some n := by
+  unfold look at h
+  rcases hf : ix.byNode.find (nodeKey n) (fun _ m ↦ m == n) with _ | ⟨i, m⟩ <;> rw [hf] at h <;> cases h
+  obtain ⟨hm, hok⟩ := NodeTree.find_mem hf
+  have := hix _ _ (Or.inl hm)
+  simp only [beq_iff_eq] at hok
+  rwa [hok] at this
+
+theorem nodeAt_spec {i : Nat} {m : Node} (h : nodeAt ix i = some m) : L[i]? = some m := by
+  unfold nodeAt at h
+  rcases hf : ix.byIdx.find (idxKey i) (fun j _ ↦ j == i) with _ | ⟨j, m'⟩ <;> rw [hf] at h <;> cases h
+  obtain ⟨hm, hok⟩ := NodeTree.find_mem hf
+  have := hix _ _ (Or.inr hm)
+  simp only [beq_iff_eq] at hok
+  rwa [hok] at this
+
+theorem constAt_spec {a : Nat} {c : E} (h : constAt ix a = some c) : L[a]? = some (.const c) := by
   unfold constAt at h
   split at h
-  · rename_i e; cases h; exact e
+  · rename_i e; cases h; exact nodeAt_spec hix e
   · cases h
+
+end Lookups
 
 section Ops
 
-variable {g : Graph} {L : List Node} (hg : Replayable g L) (data : Bytes)
+variable {g : Graph} {L : List Node} (hg : Replayable g L) {ix : Index} (hix : ix.Sound L) (data : Bytes)
 
-include hg
+include hg hix
 
 local notation "V" => Base.Evm.V g data
 
-theorem constAt_val {a : Nat} {c : E} (h : constAt L a = some c) : V a = c := V_const hg data (constAt_spec h)
+theorem constAt_val {a : Nat} {c : E} (h : constAt ix a = some c) : V a = c := V_const hg data (constAt_spec hix h)
 
-theorem cnst_spec (c : E) : Holds (cnst L c) fun k ↦ V k = c ∧ isWord L k = true := fun _ h ↦ by
-  have hl := look_spec h
+theorem cnst_spec (c : E) : Holds (cnst ix c) fun k ↦ V k = c ∧ isWord L k = true := fun _ h ↦ by
+  have hl := look_spec hix h
   exact ⟨V_const hg data hl, by simp [isWord, hl]⟩
 
-omit hg in
+omit hg hix in
 theorem add_self (x : E) : x + x = 0 := CharTwo.add_self_eq_zero x
 
-theorem isWord_of_constAt {a : Nat} {c : E} (h : constAt L a = some c) : isWord L a = true := by
-  simp [isWord, constAt_spec h]
+omit hg in
+theorem isWord_of_constAt {a : Nat} {c : E} (h : constAt ix a = some c) : isWord L a = true := by
+  simp [isWord, constAt_spec hix h]
 
 /-- **A sum**: a value node, given value nodes. -/
 theorem add_spec {a b : Nat} (ha : isWord L a = true) (hb : isWord L b = true) :
-    Holds (add L a b) fun k ↦ V k = V a + V b ∧ isWord L k = true := by
+    Holds (add ix a b) fun k ↦ V k = V a + V b ∧ isWord L k = true := by
   intro k h
   unfold add at h
-  have hlook : look L (.add (min a b) (max a b)) = some k → V k = V a + V b ∧ isWord L k = true := fun h ↦ by
-    have hl := look_spec h
+  have hlook : look ix (.add (min a b) (max a b)) = some k → V k = V a + V b ∧ isWord L k = true := fun h ↦ by
+    have hl := look_spec hix h
     refine ⟨?_, by simp [isWord, hl]⟩
     rw [V_add hg data hl]
     rcases le_total a b with hle | hle
     · rw [min_eq_left hle, max_eq_right hle]
     · rw [min_eq_right hle, max_eq_left hle, add_comm]
   split_ifs at h with h0 h1 h2
-  · cases h; rw [constAt_val hg data h0, zero_add]; exact ⟨rfl, hb⟩
-  · cases h; rw [constAt_val hg data h1, add_zero]; exact ⟨rfl, ha⟩
-  · subst h2; obtain ⟨e1, e2⟩ := cnst_spec hg data _ k h; rw [e1, add_self]; exact ⟨rfl, e2⟩
-  · rcases hx : constAt L a with _ | x <;> rcases hy : constAt L b with _ | y <;> simp only [hx, hy] at h
+  · cases h; rw [constAt_val hg hix data h0, zero_add]; exact ⟨rfl, hb⟩
+  · cases h; rw [constAt_val hg hix data h1, add_zero]; exact ⟨rfl, ha⟩
+  · subst h2; obtain ⟨e1, e2⟩ := cnst_spec hg hix data _ k h; rw [e1, add_self]; exact ⟨rfl, e2⟩
+  · rcases hx : constAt ix a with _ | x <;> rcases hy : constAt ix b with _ | y <;> simp only [hx, hy] at h
     · exact hlook h
     · exact hlook h
     · exact hlook h
-    · obtain ⟨e1, e2⟩ := cnst_spec hg data _ k h
-      rw [e1, constAt_val hg data hx, constAt_val hg data hy]
+    · obtain ⟨e1, e2⟩ := cnst_spec hg hix data _ k h
+      rw [e1, constAt_val hg hix data hx, constAt_val hg hix data hy]
       exact ⟨rfl, e2⟩
 
 /-- **A product**: a value node, given value nodes. -/
 theorem mul_spec {a b : Nat} (ha : isWord L a = true) (hb : isWord L b = true) :
-    Holds (mul L a b) fun k ↦ V k = V a * V b ∧ isWord L k = true := by
+    Holds (mul ix a b) fun k ↦ V k = V a * V b ∧ isWord L k = true := by
   intro k h
   unfold mul at h
-  have hlook : look L (.mul (min a b) (max a b)) = some k → V k = V a * V b ∧ isWord L k = true := fun h ↦ by
-    have hl := look_spec h
+  have hlook : look ix (.mul (min a b) (max a b)) = some k → V k = V a * V b ∧ isWord L k = true := fun h ↦ by
+    have hl := look_spec hix h
     refine ⟨?_, by simp [isWord, hl]⟩
     rw [V_mul hg data hl]
     rcases le_total a b with hle | hle
     · rw [min_eq_left hle, max_eq_right hle]
     · rw [min_eq_right hle, max_eq_left hle, mul_comm]
   split_ifs at h with h0 h1 h2
-  · obtain ⟨e1, e2⟩ := cnst_spec hg data _ k h
+  · obtain ⟨e1, e2⟩ := cnst_spec hg hix data _ k h
     refine ⟨?_, e2⟩
     rcases h0 with h0 | h0
-    · rw [e1, constAt_val hg data h0, zero_mul]
-    · rw [e1, constAt_val hg data h0, mul_zero]
-  · cases h; rw [constAt_val hg data h1, one_mul]; exact ⟨rfl, hb⟩
-  · cases h; rw [constAt_val hg data h2, mul_one]; exact ⟨rfl, ha⟩
-  · rcases hx : constAt L a with _ | x <;> rcases hy : constAt L b with _ | y <;> simp only [hx, hy] at h
+    · rw [e1, constAt_val hg hix data h0, zero_mul]
+    · rw [e1, constAt_val hg hix data h0, mul_zero]
+  · cases h; rw [constAt_val hg hix data h1, one_mul]; exact ⟨rfl, hb⟩
+  · cases h; rw [constAt_val hg hix data h2, mul_one]; exact ⟨rfl, ha⟩
+  · rcases hx : constAt ix a with _ | x <;> rcases hy : constAt ix b with _ | y <;> simp only [hx, hy] at h
     · exact hlook h
     · exact hlook h
     · exact hlook h
-    · obtain ⟨e1, e2⟩ := cnst_spec hg data _ k h
-      rw [e1, constAt_val hg data hx, constAt_val hg data hy]
+    · obtain ⟨e1, e2⟩ := cnst_spec hg hix data _ k h
+      rw [e1, constAt_val hg hix data hx, constAt_val hg hix data hy]
       exact ⟨rfl, e2⟩
 
 theorem squareN_spec {x : Nat} (hx : isWord L x = true) :
-    ∀ n, Holds (squareN L x n) fun r ↦ V r = V x ^ 2 ^ n ∧ isWord L r = true
+    ∀ n, Holds (squareN ix x n) fun r ↦ V r = V x ^ 2 ^ n ∧ isWord L r = true
   | 0 => Holds.some ⟨by simp, hx⟩
   | n + 1 => by
     unfold squareN
     apply Holds.bind
     refine (squareN_spec hx n).weaken fun y hy ↦ ?_
-    refine (mul_spec hg data hy.2 hy.2).weaken fun r hr ↦ ⟨?_, hr.2⟩
+    refine (mul_spec hg hix data hy.2 hy.2).weaken fun r hr ↦ ⟨?_, hr.2⟩
     rw [hr.1, hy.1, ← pow_add, pow_succ]
     ring_nf
 
-omit hg in
+omit hg hix in
 theorem exp_round (k : Nat) : (2 ^ k - 1) * 2 ^ k + (2 ^ k - 1) + ((2 ^ k - 1) * 2 ^ k + (2 ^ k - 1)) + 1 =
     2 ^ (2 * k + 1) - 1 := by
   have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
@@ -187,17 +240,17 @@ theorem exp_round (k : Nat) : (2 ^ k - 1) * 2 ^ k + (2 ^ k - 1) + ((2 ^ k - 1) *
 
 theorem invRound_spec {norm : Nat} (hn : isWord L norm = true) (p : Nat × Nat)
     (hp : V p.1 = V norm ^ (2 ^ p.2 - 1)) (hw : isWord L p.1 = true) :
-    Holds (invRound L norm p) fun q ↦ q.2 = 2 * p.2 + 1 ∧ V q.1 = V norm ^ (2 ^ q.2 - 1) ∧
+    Holds (invRound ix norm p) fun q ↦ q.2 = 2 * p.2 + 1 ∧ V q.1 = V norm ^ (2 ^ q.2 - 1) ∧
       isWord L q.1 = true := by
   unfold invRound
   apply Holds.bind
-  refine (squareN_spec hg data hw _).weaken fun sh hsh ↦ ?_
+  refine (squareN_spec hg hix data hw _).weaken fun sh hsh ↦ ?_
   apply Holds.bind
-  refine (mul_spec hg data hsh.2 hw).weaken fun o ho ↦ ?_
+  refine (mul_spec hg hix data hsh.2 hw).weaken fun o ho ↦ ?_
   apply Holds.bind
-  refine (mul_spec hg data ho.2 ho.2).weaken fun s hs ↦ ?_
+  refine (mul_spec hg hix data ho.2 ho.2).weaken fun s hs ↦ ?_
   apply Holds.bind
-  refine (mul_spec hg data hs.2 hn).weaken fun o' ho' ↦ ?_
+  refine (mul_spec hg hix data hs.2 hn).weaken fun o' ho' ↦ ?_
   apply Holds.pure
   refine ⟨rfl, ?_, ho'.2⟩
   rw [ho'.1, hs.1, ho.1, hsh.1, hp, ← exp_round p.2]
@@ -205,7 +258,7 @@ theorem invRound_spec {norm : Nat} (hn : isWord L norm = true) (p : Nat × Nat)
 
 theorem invRounds_spec {norm : Nat} (hn : isWord L norm = true) (n : Nat) :
     ∀ (p : Nat × Nat), V p.1 = V norm ^ (2 ^ p.2 - 1) → isWord L p.1 = true →
-    Holds (invRounds L norm n p) fun q ↦ q.2 = (fun k ↦ 2 * k + 1)^[n] p.2 ∧
+    Holds (invRounds ix norm n p) fun q ↦ q.2 = (fun k ↦ 2 * k + 1)^[n] p.2 ∧
       V q.1 = V norm ^ (2 ^ q.2 - 1) ∧ isWord L q.1 = true := by
   induction n with
   | zero => exact fun p hp hw ↦ Holds.some ⟨rfl, hp, hw⟩
@@ -213,11 +266,11 @@ theorem invRounds_spec {norm : Nat} (hn : isWord L norm = true) (n : Nat) :
     intro p hp hw
     unfold invRounds
     apply Holds.bind
-    refine (invRound_spec hg data hn p hp hw).weaken fun q hq ↦ ?_
+    refine (invRound_spec hg hix data hn p hp hw).weaken fun q hq ↦ ?_
     refine (ih q hq.2.1 hq.2.2).weaken fun r hr ↦ ⟨?_, hr.2⟩
     rw [hr.1, hq.1, Function.iterate_succ_apply]
 
-omit hg in
+omit hg hix in
 /-- **`x` times its two conjugates lies in `K`.** -/
 theorem mul_conj (x : E) :
     x * (E.frobenius x * E.frobenius (E.frobenius x)) =
@@ -227,7 +280,7 @@ theorem mul_conj (x : E) :
     simp only [E.c1_ofK, E.c2_ofK, E.mul_def, E.frobenius_def, E.c1_ofLimbs, E.c2_ofLimbs] <;>
     ring_nf <;> reduce_mod_char!
 
-omit hg in
+omit hg hix in
 /-- Fermat in `K`: `a^(2^64 - 2) = a⁻¹`. -/
 theorem K.pow_eq_inv (a : K) : a ^ (2 ^ 64 - 2) = a⁻¹ := by
   by_cases ha : a = 0
@@ -241,21 +294,21 @@ theorem K.pow_eq_inv (a : K) : a ^ (2 ^ 64 - 2) = a⁻¹ := by
 theorem inverseWith_spec {frob : Nat → Option Nat}
     (hf : ∀ a, isWord L a = true → Holds (frob a) fun k ↦ V k = E.frobenius (V a) ∧ isWord L k = true)
     {x : Nat} (hx : isWord L x = true) :
-    Holds (inverseWith L frob x) fun r ↦ V r = (V x)⁻¹ ∧ isWord L r = true := by
+    Holds (inverseWith ix frob x) fun r ↦ V r = (V x)⁻¹ ∧ isWord L r = true := by
   unfold inverseWith
   apply Holds.bind
   refine (hf _ hx).weaken fun f1 hf1 ↦ ?_
   apply Holds.bind
   refine (hf _ hf1.2).weaken fun f2 hf2 ↦ ?_
   apply Holds.bind
-  refine (mul_spec hg data hf1.2 hf2.2).weaken fun m hm ↦ ?_
+  refine (mul_spec hg hix data hf1.2 hf2.2).weaken fun m hm ↦ ?_
   apply Holds.bind
-  refine (mul_spec hg data hx hm.2).weaken fun norm hnorm ↦ ?_
+  refine (mul_spec hg hix data hx hm.2).weaken fun norm hnorm ↦ ?_
   apply Holds.bind
-  refine (invRounds_spec hg data hnorm.2 5 (norm, 1) (by simp) hnorm.2).weaken fun p hp ↦ ?_
+  refine (invRounds_spec hg hix data hnorm.2 5 (norm, 1) (by simp) hnorm.2).weaken fun p hp ↦ ?_
   apply Holds.bind
-  refine (mul_spec hg data hp.2.2 hp.2.2).weaken fun s hs ↦ ?_
-  refine (mul_spec hg data hm.2 hs.2).weaken fun r hr ↦ ⟨?_, hr.2⟩
+  refine (mul_spec hg hix data hp.2.2 hp.2.2).weaken fun s hs ↦ ?_
+  refine (mul_spec hg hix data hm.2 hs.2).weaken fun r hr ↦ ⟨?_, hr.2⟩
   obtain ⟨hp2, hp1, -⟩ := hp
   have h63 : p.2 = 63 := by rw [hp2]; rfl
   rw [h63] at hp1
