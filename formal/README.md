@@ -152,23 +152,24 @@ values). The chain, its errors summing to at most `zkBound`
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
-| `EndClose` | `hybT2` | the ideal world | proved from `HonestRun` (`endClose_of_run`, `Compose/EndClose/`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
+| `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` and `HonestAccepts` (`endClose_of_accepts`, `Compose/EndClose/`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
 | `envCost_holds` | | | proved: the environments make at most `2^84` calls besides the distinguisher's, for statements of at most `2^80` bytes (`End/Cost.lean`) |
 
 The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
 
-**`HonestRun`** (`Compose/EndClose/Close.lean`, stated, not proved) is what is left of `EndClose`: after a first phase
-in scope, the run of `hybT2` up to the verifier's claims is good (`RunGoodS`: the verifier accepts the honest stream,
-`T`'s data exists, the claimed values are the data's, `s ∉ K`) except with probability `runError Q`. Its proof needs
-the evaluated `wiringCheck` and `Completeness`'s algebra (`consistentHonest`, `holds_of_consistentAt`) read through the
-layouts, the verifier's recomputed challenges equal to the prover's, and the challenges `α`, `s`, `t` fresh answers of
-the indifferentiability simulator after fresh planted roots (as `PcsUse.Zk.Step.FreshRoot`, `FreshOod` do for the
-out-of-domain point). `zeroKnowledge_both_of_run : RealClosePre → HonestRun → ZeroKnowledge simulator ∧
+**`HonestAccepts`** (`Compose/EndClose/Verifier.lean`, stated, not proved) is what is left of `EndClose` besides the
+evaluated `wiringCheck` (which `completeness_holds` also takes): after a first phase in scope, the honest run of
+`hybT2` up to the verifier's claims has `α ∉ alphaBad`, `s ∉ K` and the verifier accepting, except with probability
+`runError Q`. Its proof needs each challenge (`α`, `s`, the verifier's `t`) to be a fresh answer of the
+indifferentiability simulator after a fresh planted root, landing in its degenerate set rarely (as
+`PcsUse.Zk.Step.FreshRoot`, `FreshOod`, `RefuseBound` do for the out-of-domain point).
+`zeroKnowledge_both_of_accepts : RealClosePre → wiringCheck = true → HonestAccepts → ZeroKnowledge simulator ∧
 ZeroKnowledgePre simulator`.
 
 The steps after the first are stated after any first phase (`envWWith`, `GoodStart`: in scope, or a decision that
-is a constant bit), so the pre-proof statement uses them unchanged. The ideal worlds are the simulator's games (`idealWorld_toProbComp`, `idealPre_Pr`). Not yet:
+is a constant bit), so the pre-proof statement uses them unchanged. The ideal worlds are the simulator's games
+(`idealWorld_toProbComp`, `idealPre_Pr`). Not yet:
 `ZeroKnowledgeMulti` (a hybrid over the proofs, each step this chain after a first phase that holds the earlier
 simulated proofs; it needs `RealClose`'s and `EndClose`'s errors linear in the calls at a freshness scale, or the
 prover's calls counted at `2^33` a proof) and `SimExtractable`.
