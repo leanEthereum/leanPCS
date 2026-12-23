@@ -79,14 +79,13 @@ def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakSt
     let pointDraw ← sampleWideW fs 5
     sendAll (valuesAt trace c1.words.toArray f.words.toArray c2 alphas beta (pointDraw.getD 0 0))
     let _ ← sampleWideW fs 4
-    let some (combined, layouts, ringMap, lambda) ←
-      StateT.lift (combinedOn fs shape seed publicInput (← get).stream.toList) | pure none
+    let some out ← StateT.lift (combinedOn fs shape seed publicInput (← get).stream.toList) | pure none
     let stacks : Commitment → Array K
       | .c1 => c1.words.toArray
       | .c2 => c2.words
       | .setup => f.words.toArray
-    let some (point, _) ← batchProve fs combined layouts ringMap lambda stacks | pure none
-    pure (some ⟨c2, committed2, combined.map (·.1), point⟩)
+    let some (point, _) ← batchProve fs out.combined out.layouts out.ringMap out.lambda stacks | pure none
+    pure (some ⟨c2, committed2, out.combined.map (·.1), point⟩)
   let (result, channel) ← run.run (KeccakChannel.writer seed)
   let some ⟨_, committed2, order, point⟩ := result | pure none
   let openings ← order.mapM fun commitment ↦ match commitment with
