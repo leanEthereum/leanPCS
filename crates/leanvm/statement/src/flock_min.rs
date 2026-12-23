@@ -1,11 +1,10 @@
 // Part of this repository. Builds on `crate::flock`, adapted from leanVM (https://github.com/leanEthereum/leanVM),
 // commit 42422001, file crates/verifier/src/flock.rs, whose zerocheck, lincheck and ring switch this module re-states
-// with the univariate skip's size as a parameter. New here: the skip of any size `k ≤ 6`, π1-rec's zerocheck point
-// (`FsShape::Rec3`: its sampled coordinates successive squares of one), the ring map in tower order
-// (`crate::ring_tower`), and the lincheck's terminal checked on the sent slices for any block circuit
-// ([`WalkedCircuit`]: `crate::keccak_flock`'s Keccak-f block, docs/leanvm/univariate/FLOCK.md). MIT OR Apache-2.0; see
-// AGENTS.md.
-//! Flock's verifier as π1 runs it (docs/leanvm/univariate/FLOCK.md): the zerocheck with a univariate skip, the
+// with the univariate skip's size as a parameter. New here: the skip of any size `k ≤ 6`, π1-rec4's zerocheck point
+// (its sampled coordinates successive squares of one), the ring map in tower order (`crate::ring_tower`), and the
+// lincheck's terminal checked on the sent slices for any block circuit ([`WalkedCircuit`]: `crate::keccak_flock`'s
+// Keccak-f block, docs/pi1.md). MIT OR Apache-2.0; see AGENTS.md.
+//! Flock's verifier as π1 runs it (docs/pi1.md): the zerocheck with a univariate skip, the
 //! lincheck, the 64 slices sent and the lincheck's terminal checked on them ([`WalkedCircuit::terminal`]), then the
 //! ring switch's map and target, whose weight `Φ(eq(p, ·))` is left to the verifier's batching sumcheck.
 
@@ -15,7 +14,7 @@ use crate::flock::{N_FIXED_CHALLENGES, fixed_challenges, lagrange_interpolate, l
 use crate::layout::K_BITS;
 use crate::multilinear::{dot, eq_eval, eq_kernel};
 use crate::scalar::{Scalar, enter};
-use crate::transcript::{Channel, FsShape, squares, sumcheck};
+use crate::transcript::{Channel, squares, sumcheck};
 
 /// The packing bits of `q_flock`: 64 bits a word.
 pub const PACKING: usize = 6;
@@ -25,10 +24,6 @@ pub const PACKING: usize = 6;
 pub struct Variant {
     /// The univariate skip's variables, `0..=6` (leanVM: 6). `0` is no skip: every round multilinear.
     pub skip: usize,
-    /// The verifier's Fiat–Shamir shape: with [`FsShape::Rec3`] (π1-rec3, docs/leanvm/rec/SPEC-REC.md §1.4) the
-    /// zerocheck's eq point after its seven fixed coordinates is `c, c², c⁴, …` of one challenge `c`. It is also the
-    /// shape of the verifier Flock is part of (`leanvm_univariate`'s `reduce`: the bus's `α`).
-    pub fs: FsShape,
 }
 
 /// A Flock block circuit as the walked terminal reads it: a block's slots, its constant wire, and its rows' values
@@ -75,12 +70,11 @@ pub struct End<S> {
 type Zerocheck<S> = (Option<S>, Vec<S>, [S; 3]);
 
 /// The zerocheck with a skip over `k` variables: `2^k` values on the skip's coset (none for `k = 0`), then
-/// `log_n - k` rounds; seven fixed coordinates first, as leanVM's, then the others drawn as `fs` has it (one by one,
-/// or with [`FsShape::Rec3`] the first drawn and each next the square of the one before).
+/// `log_n - k` rounds; seven fixed coordinates first, as leanVM's, then the others: the first, `c`, given (`eq_first`)
+/// or drawn, and each next the square of the one before (`c, c², c⁴, …`).
 fn zerocheck<S: Scalar>(
     log_n: usize,
     k: usize,
-    fs: FsShape,
     eq_first: Option<S>,
     transcript: &mut impl Channel<S>,
 ) -> Result<Zerocheck<S>, VerifierError> {
@@ -88,9 +82,10 @@ fn zerocheck<S: Scalar>(
     let mut r: Vec<Option<S>> = fixed_challenges().map(|c| Some(S::constant(c))).into();
     let sampled = log_n - k - N_FIXED_CHALLENGES;
     let drawn = match eq_first {
-        // π1-rec4: the first sampled coordinate drawn before Flock (with the bus's challenges), the others its squares.
+        // π1-rec4: the first sampled coordinate drawn before Flock (with the bus's challenges).
         Some(c) => squares(c, sampled),
-        None => fs.draw(transcript, sampled),
+        None if sampled == 0 => Vec::new(),
+        None => squares(transcript.sample(), sampled),
     };
     r.extend(drawn.into_iter().map(Some));
     let (z_skip, claim) = if k > 0 {
@@ -122,8 +117,8 @@ fn row_low_weights<S: Scalar>(z_skip: Option<S>, low: &[S]) -> Vec<S> {
 /// Flock on the block circuit `C`: the zerocheck, the lincheck, the slices and the terminal `r_lc` against
 /// [`WalkedCircuit::terminal`]. What it leaves: the slices' point (`q_flock`'s word coordinates) and the slices, whose
 /// ring switch the caller draws: right after them ([`ring_end`]), or later ([`ring_end_at`]). With `eq_first` the
-/// zerocheck's first sampled coordinate is the caller's (π1-rec4, `FsShape::Rec4`: drawn with the bus's challenges,
-/// the map after `C2`'s commitment, `docs/leanvm/univariate/SPEC.md` §14.4).
+/// zerocheck's first sampled coordinate is the caller's (π1-rec4: drawn with the bus's challenges, the map after
+/// `C2`'s commitment, `docs/pi1.md`).
 pub fn verify_walked<S: Scalar, C: WalkedCircuit>(
     log_n: usize,
     variant: Variant,
@@ -207,7 +202,7 @@ fn zerocheck_and_lincheck<S: Scalar>(
     let k = variant.skip;
     let lincheck_rounds = log_size - PACKING;
     assert!(k <= PACKING && log_n >= log_size + N_FIXED_CHALLENGES);
-    let (z_skip, chi, [v_a, v_b, v_c]) = zerocheck(log_n, k, variant.fs, eq_first, transcript)?;
+    let (z_skip, chi, [v_a, v_b, v_c]) = zerocheck(log_n, k, eq_first, transcript)?;
     // The row point: the skip, the packing bits left to rounds, the 8 slot bits, the instance bits.
     let (row_low, rest) = chi.split_at(PACKING - k);
     let (chi_in, chi_rest) = rest.split_at(lincheck_rounds);

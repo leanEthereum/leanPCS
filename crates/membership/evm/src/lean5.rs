@@ -10,7 +10,7 @@
 //! `graph5_lean_is_current` fails when the checked-in file is not what [`render`] writes now (run it with
 //! `UPDATE_LEAN=1` to rewrite the file).
 //!
-//! **Stale since 2026-12-19** (`docs/night/eipfaithful.md`): the deployed contract is now v5d, the PIOP contract of a
+//! **Stale since 2026-12-19** (`docs/frame.md`): the deployed contract is now v5d, the PIOP contract of a
 //! leanPCS proof frame (the transcript `membership-v5d`, its label the resolved claim, the circuit's commitment a
 //! constant of the code, `pcs_statement` of its claims returned), which `formal/Evm5` (v5c, claims declared in a
 //! frame of PCS claims, the commitment in storage) does not state. [`render`] keeps writing the graph in `Evm5`'s form
@@ -266,7 +266,7 @@ mod tests {
     /// The checked-in Lean graph is the deployed v5c contract's graph in the form `formal/Evm5` states (the previous
     /// PCS's claims, 32-byte roots: [`previous_pcs`]): `UPDATE_LEAN=1` rewrites it.
     #[test]
-    #[ignore = "stale since 2026-12-19: v5d (docs/night/eipfaithful.md) is not what formal/Evm5 states"]
+    #[ignore = "stale since 2026-12-19: v5d (docs/frame.md) is not what formal/Evm5 states"]
     fn graph5_lean_is_current() {
         let rendered = render();
         let path = graph_path();

@@ -1,69 +1,46 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""Soundness of pi1, the univariate PIOP of docs/leanvm/univariate/SPEC.md on the Keccak VM, round by round after
-the union bounds over the level-0 Johnson lists of its two proof commitments, and the sizes of its commitments: the
-main line (`KECCAK_MAIN`), pi1-rec3 (`KECCAK_REC3`) and pi1-rec4 (`KECCAK_REC4`, the recursion's inner
-proof), at the workloads of crates/leanvm/statement/src/shapes.rs (the reference: 128
-signatures).
+"""Soundness of pi1-rec4, the univariate PIOP of docs/pi1.md on the Keccak VM (the recursion's inner proof), round by
+round after the union bounds over leanPCS's level-0 lists of its two proof commitments, and the sizes of its
+commitments, at the workloads of crates/leanvm/statement/src/shapes.rs (the reference: 128 signatures; the benchmark:
+8).
 
     python3 -I params/leanvm_univariate_params.py
 
 Each challenge's error is the Schwartz-Zippel bound of the polynomial it must avoid, times the number of committed
 tables it is drawn against: L1 (C1's list) for those drawn after C1 and before C2, L1 L2 after C2. The setup
 commitment F is computed by anyone from the program: an honest codeword's list within the Johnson radius is itself
-(L = 1). The lists are the certified level-0 lists of leanerVM's WhirBridge (`params/whir_params.py --large`, rate
-1/2), which the Lean bound uses too.
+(L = 1). The lists are leanPCS's level-0 lists by stack variables (`LIST_HI`: leanerVM's `listHi` bound at the level's
+slack; `JL`: the Johnson list leanPCS's parameter search uses), its openings at 2^-160 a query (docs/pcs.md).
 
 As the code states them (crates/leanvm/univariate/src/verifier.rs; tables, flushes and counters from
 crates/leanvm/statement/src/layout.rs):
 - every degree at t is taken with each quotient's committed capacity (`verifier::chunks`, the third chunk rounded up
-  to a power of two), sized for the height's fewest rows 2^(r-1) + 1 (SPEC.md §13, F1), since a cheating prover fills
+  to a power of two), sized for the height's fewest rows 2^(r-1) + 1 (docs/pi1.md), since a cheating prover fills
   the whole capacity;
 - a table's leaf identity is checked times Z_act(t), whose degree is the prover's row count (at most 2^r);
 - the heap's blocks are `heap.rs`'s, the unused blocks included, each an identity of degree < 2^r;
-- the bus's polynomial has degree 4 a tuple (one Schwartz-Zippel over E^5; 16 at pi1-rec3, alpha = (c, c^2, c^4,
-  c^8)), with every table full (the counts are the prover's);
-- Flock on the Keccak-f block (crates/leanvm/flock/src/keccak.rs, docs/leanvm/univariate/FLOCK.md):
-  log_n = 17 + h_SHA3, a univariate skip of 3, seven fixed zerocheck coordinates then the drawn ones (at pi1-rec3 the
-  squares of one), the lincheck's 11 rounds, the slices sent and the terminal computed from the block's structure (no
-  matrix committed, no claim), the ring map in tower order (6/|E|, crates/leanvm/statement/src/ring_tower.rs);
-- rho, lambda and every round of the batching sumcheck are rounds of their own; pi1-rec3's batch runs two variables
-  a round (degree 8) with 160-bit challenges;
-- pi1-rec4 draws several challenges from one Keccak-f (`Channel::sample_wide`): alpha's c, beta, gamma and the
-  zerocheck's c from one query; t and the ring map's f_0 .. f_3 (after C2's commitment) from one; rho, lambda and
-  f_4, f_5 from one. A query's error is then the sum of its challenges' errors, each over the lists of the latest
-  commitment before it (the ring map's whole 6/|E| charged to both of its queries, where the stage-by-stage bound
-  gives 4/|E| and 2/|E|: each f_j has at most one bad value given the earlier ones, formal/FlockSound's `ringBad`,
-  formal/UniKeccakSound/UniKeccakSound/Rec4/RingSplit.lean; the Lean's closed bound charges Flock's coarser kBad3
-  instead, 60/|E| and 30/|E| in the two rounds, under its uniform 2^35/|E| cap).
+- the bus's polynomial has degree 16 a tuple in (c, beta) (alpha = (c, c^2, c^4, c^8)), with every table full (the
+  counts are the prover's);
+- Flock on the Keccak-f block (crates/leanvm/flock/src/keccak.rs, docs/pi1.md): log_n = 17 + h_SHA3, a univariate
+  skip of 3, seven fixed zerocheck coordinates then the drawn ones (the squares of one), the lincheck's 11 rounds, the
+  slices sent and the terminal computed from the block's structure (no matrix committed, no claim), the ring map in
+  tower order (6/|E|, crates/leanvm/statement/src/ring_tower.rs);
+- several challenges are drawn from one Keccak-f (`Channel::sample_wide`): alpha's c, beta, gamma and the zerocheck's
+  c from one query; t and the ring map's f_0 .. f_3 (after C2's commitment) from one; rho, lambda and f_4, f_5 from
+  one. A query's error is then the sum of its challenges' errors, each over the lists of the latest commitment before
+  it (the ring map's whole 6/|E| charged to both of its queries);
+- the batching sumcheck runs two variables a round (degree 8) with 160-bit challenges.
 
-The Fiat-Shamir composition is the Lean's (formal/UniSound/UniSound/Fs128.lean, `uniBound128`): an adversary of Q
-permutation queries breaks pi1 with probability about Q (eps_WHIR + max over rounds of the round's error times its
-lists), the three openings charged once at WhirBridge's exact certified bound 269 * 2^-137. So the figure of merit
-is the weakest round after its lists, not the sum of the rounds (printed too: the interactive protocol's error).
+The Fiat-Shamir composition: an adversary of Q permutation queries breaks pi1 with probability about
+Q (eps_open + max over rounds of the round's error times its lists), the openings charged once (`uni_bound128`). So
+the figure of merit is the weakest round after its lists, not the sum of the rounds (printed too: the interactive
+protocol's error).
 """
 from fractions import Fraction
-import importlib.util
 import math
-import os
-import sys
-
-sys.dont_write_bytecode = True  # loading the other script must not write a __pycache__ next to it
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def load(name):
-    """Another script of params/ as a module (`python3 -I` keeps params/ off the path)."""
-    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, name + ".py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-whir = load("whir_params")
 
 LOGQ = 192  # |E| = 2^192
-NARROW = 160  # pi1-rec3's batch challenges: the hash's low 160 bits
+NARROW = 160  # the batch's challenges: the hash's low 160 bits
 
 # leanVM 42422001's five tables and the Keccak VM's SHA3 (layout.rs): per flush, the degree in the columns of its pull
 # and push tuples (2 for an address fp*o or a product, 1 otherwise; `verifier::tuple_degree`); the counters; the
@@ -99,20 +76,16 @@ QFLOCK_ROW_BITS = FLOCK_LOG_SIZE - PACKING  # 11: q_flock's words a SHA3 row, an
 LINCHECK_ROUNDS = QFLOCK_ROW_BITS
 RING_MAP = 6
 
-# Certified level-0 Johnson lists for public layouts at rate 1/2, by stack variables: `listHi` of leanerVM's level-0
-# certificates (`params/whir_params.py --large`, equal to WhirBridge's `largeList`); the Lean bound takes the largest,
-# 9,952, for every round.
-CERTIFIED_L0 = {m: whir.Cert(*whir.CERT_R1[m][0]).list_hi for m in whir.LARGE}
-assert CERTIFIED_L0 == whir.LEAN_LIST, "listHi = largeList (listHi_large)"
-LEAN_LIST = max(CERTIFIED_L0.values())
-# WhirBridge.εExact: the exact certified per-group bound of an opening (the weakest group at 2^24 ..= 2^28 has
-# 128.95 bits; the setup's 2^23 is certified in formal/UniKeccakSound/UniKeccakSound/Fs/Whir23.lean), charged once for
-# all of a proof's openings in the query-bounded random-permutation model. Every opening is the EIP draft's PCS
-# version 1 (crates/pcs_claim): leanVM's deployed ladder, whose figure this is.
-EPS_WHIR = Fraction(269, 2 ** 137)
-# The Lean's cap on every round's error before the lists (formal/UniKeccakSound/README.md): 2^32/|E| on the main line,
-# 2^35/|E| at pi1-rec3 (its narrow pairs: 8/2^160).
-LEAN_ROUND = {"main": 32, "rec3": 35, "rec4": 35}
+# leanPCS's level-0 lists, by stack variables, from leanPCS's own parameter search (leanVM 7ded2a60,
+# crates/lean_pcs/verifier/tests/whir_table/search.rs, ported; it reproduces leanPCS's WHIR_QUERIES and
+# WHIR_FOLD_GRINDING at rate 1/2): `LIST_HI` = floor(1 / (2 eta sqrt(rho))) at the level's slack (leanerVM's bound,
+# what a Lean port would charge) and the Johnson list `JL` its search uses. Every verifier message of an opening is at
+# 2^-160, charged once a query.
+LIST_HI = {16: 933, 17: 2073, 18: 716, 19: 748, 20: 792, 21: 816, 22: 821, 23: 824, 24: 825, 25: 414, 26: 414,
+           27: 414, 28: 277, 29: 277, 30: 208, 31: 167, 32: 139}
+JL = {16: 194, 17: 429, 18: 148, 19: 155, 20: 164, 21: 169, 22: 170, 23: 171, 24: 171, 25: 86, 26: 86, 27: 86,
+      28: 58, 29: 58, 30: 43, 31: 35, 32: 29}
+EPS_OPEN = Fraction(1, 2 ** 160)
 
 
 def log2_ceil(x):
@@ -241,61 +214,37 @@ def analyse(xmss):
 
 
 def values_at_t():
-    """SPEC.md §8: counters, factors and fingerprints; memory 3, bytecode 2; T(t), Q_W(t)."""
+    """docs/pi1.md: counters, factors and fingerprints; memory 3, bytecode 2; T(t), Q_W(t)."""
     return sum(t["counters"] + t["factors"] + t["fingerprints"] for t in TABLES.values()) + 3 + 2 + 2
 
 
-def lists(a):
-    return CERTIFIED_L0.get(a["s1"]), CERTIFIED_L0.get(a["s2"])
+def lists(a, table=None):
+    table = LIST_HI if table is None else table
+    return table.get(a["s1"]), table.get(a["s2"])
 
 
-def rounds(a, variant, l1, l2):
-    """pi1's rounds: (label, error numerator, log2 of the field it is over, how many such rounds, the lists' union).
-    Each round's error is numerator / 2^bits; a row of several rounds has that error each."""
-    rec3 = variant in ("rec3", "rec4")
+def rounds(a, l1, l2):
+    """pi1-rec4's rounds: (label, error numerator, log2 of the field it is over, how many such rounds, the lists'
+    union). Each round's error is numerator / 2^bits; a row of several rounds has that error each. One query a wide
+    draw: its error is its challenges' summed (`Channel::sample_wide`)."""
     drawn = a["log_n"] - FLOCK_SKIP - FLOCK_FIXED
     k = FLOCK_SKIP
-    if variant == "rec4":
-        # One query a wide draw: its error is its challenges' summed (`Channel::sample_wide`).
-        out = [
-            ("α's c, β, γ, the zerocheck's c: one Keccak-f (bus, γ, the drawn coordinates)",
-             16 * a["side"] + a["constraints"] - 1 + (1 << drawn) - 1, LOGQ, 1, l1),
-            (f"Flock: the skip's z (k = {k})", (1 << (k + 1)) - 1, LOGQ, 1, l1),
-            (f"Flock: the zerocheck's {a['log_n'] - k} rounds, degree 3", 3, LOGQ, a["log_n"] - k, l1),
-            ("Flock: the lincheck's α (4 claims)", 3, LOGQ, 1, l1),
-            (f"Flock: the lincheck's {LINCHECK_ROUNDS} rounds, degree 2", 2, LOGQ, LINCHECK_ROUNDS, l1),
-            ("t and the ring map's f_0 … f_3, after C2: one Keccak-f", sum(a["ids"].values()) + RING_MAP, LOGQ, 1,
-             l1 * l2),
-            (f"ρ (C1's {a['rel']['C1']} relations), λ (3 claims), the ring map's f_4, f_5: one Keccak-f",
-             a["rel"]["C1"] - 1 + 2 + RING_MAP, LOGQ, 1, l1 * l2),
-        ]
-        v = a["batch_vars"]
-        out.append((f"batch: {v // 2} pairs, degree 8, narrow", 8, NARROW, v // 2, l1 * l2))
-        if v % 2:
-            out.append(("batch: the plain round, degree 2, narrow", 2, NARROW, 1, l1 * l2))
-        return out
     out = [
-        ("bus (α, β): multisets, degree 16 a tuple in (c, β), every table full" if rec3 else
-         "bus (α, β): multisets, degree 4 a tuple, every table full", (16 if rec3 else 4) * a["side"], LOGQ, 1, l1),
-        (f"γ: {a['constraints']} C1-only constraints batched", a["constraints"] - 1, LOGQ, 1, l1),
-        (f"Flock: the zerocheck's {drawn} drawn coordinates" + (" as squares of one" if rec3 else ""),
-         (1 << drawn) - 1 if rec3 else drawn, LOGQ, 1, l1),
+        ("α's c, β, γ, the zerocheck's c: one Keccak-f (bus, γ, the drawn coordinates)",
+         16 * a["side"] + a["constraints"] - 1 + (1 << drawn) - 1, LOGQ, 1, l1),
         (f"Flock: the skip's z (k = {k})", (1 << (k + 1)) - 1, LOGQ, 1, l1),
         (f"Flock: the zerocheck's {a['log_n'] - k} rounds, degree 3", 3, LOGQ, a["log_n"] - k, l1),
         ("Flock: the lincheck's α (4 claims)", 3, LOGQ, 1, l1),
         (f"Flock: the lincheck's {LINCHECK_ROUNDS} rounds, degree 2", 2, LOGQ, LINCHECK_ROUNDS, l1),
-        ("Flock: the ring map in tower order", RING_MAP, LOGQ, 1, l1),
-        ("t: every identity at its committed capacity", sum(a["ids"].values()), LOGQ, 1, l1 * l2),
-        (f"ρ: C1's {a['rel']['C1']} relations combined", a["rel"]["C1"] - 1, LOGQ, 1, l1 * l2),
-        ("λ: 3 claims", 2, LOGQ, 1, l1 * l2),
+        ("t and the ring map's f_0 … f_3, after C2: one Keccak-f", sum(a["ids"].values()) + RING_MAP, LOGQ, 1,
+         l1 * l2),
+        (f"ρ (C1's {a['rel']['C1']} relations), λ (3 claims), the ring map's f_4, f_5: one Keccak-f",
+         a["rel"]["C1"] - 1 + 2 + RING_MAP, LOGQ, 1, l1 * l2),
     ]
     v = a["batch_vars"]
-    if rec3:
-        out.append((f"batch: {v // 2} pairs, degree 8, narrow", 8, NARROW, v // 2, l1 * l2))
-        if v % 2:
-            out.append(("batch: the plain round, degree 2, narrow", 2, NARROW, 1, l1 * l2))
-    else:
-        out.append((f"batch: {v} rounds, degree 2", 2, LOGQ, v, l1 * l2))
+    out.append((f"batch: {v // 2} pairs, degree 8, narrow", 8, NARROW, v // 2, l1 * l2))
+    if v % 2:
+        out.append(("batch: the plain round, degree 2, narrow", 2, NARROW, 1, l1 * l2))
     return out
 
 
@@ -317,11 +266,10 @@ def interactive(rs):
 
 
 def uni_bound128(e, q):
-    """formal/UniSound/UniSound/Fs128.lean's `uniBound128 e Q` (also RecCompose's `pi2BoundE`), in exact rationals:
-    N (eps + 5N/2^256) + N (L^2 e + 8N/2^256) + 2N^2/2^256 + (2^81 + Q)^2/2^508, N = 2^33 + Q; here `e` already
-    carries its lists."""
+    """The Fiat-Shamir composition's bound at Q queries, in exact rationals: N (eps_open + 5N/2^256) +
+    N (e + 8N/2^256) + 2N^2/2^256 + (2^81 + Q)^2/2^508, N = 2^33 + Q; `e` already carries its lists."""
     n = 2 ** 33 + q
-    return (n * (EPS_WHIR + Fraction(5 * n, 2 ** 256)) + n * (e + Fraction(8 * n, 2 ** 256))
+    return (n * (EPS_OPEN + Fraction(5 * n, 2 ** 256)) + n * (e + Fraction(8 * n, 2 ** 256))
             + Fraction(2 * n * n, 2 ** 256) + Fraction((2 ** 81 + q) ** 2, 2 ** 508))
 
 
@@ -330,26 +278,20 @@ def per_query(e):
     return 64 + bits(uni_bound128(e, 2 ** 64))
 
 
-def pi1(xmss, variant):
-    """pi1's figures: the analysis, the rounds, the weakest round, the bits at Q = 2^64 (Q / eps)."""
+def pi1(xmss, table=None):
+    """pi1-rec4's figures: the analysis, the rounds, the weakest round, the bits at Q = 2^64 (Q / eps)."""
     a = analyse(xmss)
-    l1, l2 = lists(a)
-    rs = rounds(a, variant, l1, l2)
+    l1, l2 = lists(a, table)
+    rs = rounds(a, l1, l2)
     label, w = weakest(rs)
     return dict(a=a, rounds=rs, weakest=(label, w), total=per_query(w), interactive=interactive(rs))
-
-
-def lean_pi1(variant):
-    e = Fraction(LEAN_LIST ** 2 * 2 ** LEAN_ROUND[variant], 2 ** LOGQ)
-    return e, per_query(e)
 
 
 def main():
     print("== commitments (words) and the stacks (C1, C2: proof; F: setup, L = 1)")
     for xmss in WORKLOADS:
         a = analyse(xmss)
-        flag = "  ** over 2^28 **" if max(a["s1"], a["s2"]) > 28 else (
-            "  ** below 2^24: no certified list **" if min(a["s1"], a["s2"]) < 24 else "")
+        flag = "  ** over 2^32 **" if max(a["s1"], a["s2"]) > 32 else ""
         print(f" {xmss:>5} signatures (heights {' '.join(map(str, a['heights']))}, memory 2^{a['lm']}): C1"
               f" 2^{math.log2(a['c1']):.2f} (stack 2^{a['s1']}), C2 2^{math.log2(a['c2']):.2f} (2^{a['s2']}),"
               f" F 2^{math.log2(a['setup']):.2f} (2^{a['s3']}); heap 2^{a['h']}; Flock log_n {a['log_n']};"
@@ -363,37 +305,20 @@ def main():
     print(f"   relations: C1 {a['rel']['C1']}, C2 {a['rel']['C2']}, F {a['rel']['setup']}; values at t"
           f" {a['values']}; batch over {a['batch_vars']} variables")
 
-    names = {"main": "main line", "rec3": "pi1-rec3", "rec4": "pi1-rec4"}
-    for xmss in [32, 128, 400]:
-        for variant in ("main", "rec3", "rec4"):
-            p = pi1(xmss, variant)
-            a = p["a"]
-            l1, l2 = lists(a)
-            if l1 is None or l2 is None:
-                print(f"\n== {xmss} signatures, {variant}: a stack outside 2^24 ..= 2^28, no certified list")
-                continue
-            print(f"\n== {xmss} signatures, {names[variant]}:"
-                  f" L1 = {l1} (C1, 2^{a['s1']}), L2 = {l2} (C2, 2^{a['s2']}); bits a round, alone and after its lists")
-            for label, num, b, count, union in p["rounds"]:
-                e = err(num, b)
-                print(f"   {label:72s} {bits(e):6.1f} {bits(e * union):6.1f}" + (f"   (x{count})" if count > 1 else ""))
-            label, w = p["weakest"]
-            print(f"   weakest round: {label} ({bits(w):.2f} bits after its lists);"
-                  f" all rounds summed (interactive) {bits(p['interactive']):.2f}")
-            print(f"   with WHIR's openings once (2^{-bits(EPS_WHIR):.2f}): {p['total']:.2f} bits as Q / ε at Q = 2^64")
-
-    print("\n== against the Lean bound (formal/UniKeccakSound, uniBound128 at the reference shape)")
-    for variant in ("main", "rec3", "rec4"):
-        p = pi1(REFERENCE, variant)
-        e, lean = lean_pi1(variant)
-        raw_max = max(err(num, b) for _, num, b, _, _ in p["rounds"])
-        kind = "Lean" if variant != "rec4" else "the Lean bound's form (no Lean proof of pi1-rec4)"
-        print(f"   {names[variant]}: {kind} {lean:.2f} bits (every round"
-              f" ≤ 2^{LEAN_ROUND[variant]}/|E|, lists 9952² for every round: 2^{-bits(e):.2f} a query);"
-              f" the calculator {p['total']:.2f} (largest round before its lists 2^{192 - bits(raw_max):.2f}/|E|,"
-              f" weakest after its lists 2^{-bits(p['weakest'][1]):.2f})")
-    print("   WHIR's term, 2^-128.93 a query, is the same in both and dominates; the gap is the Lean's uniform round cap"
-          "\n   and its uniform list 9,952² (the certified lists at C1's 2^27 and C2's 2^26 stacks are 4,473 and 6,296).")
+    for xmss in [8, 128, 400]:
+        p = pi1(xmss)
+        a = p["a"]
+        l1, l2 = lists(a)
+        print(f"\n== {xmss} signatures, pi1-rec4, lists listHi:"
+              f" L1 = {l1} (C1, 2^{a['s1']}), L2 = {l2} (C2, 2^{a['s2']}); bits a round, alone and after its lists")
+        for label, num, b, count, union in p["rounds"]:
+            e = err(num, b)
+            print(f"   {label:72s} {bits(e):6.1f} {bits(e * union):6.1f}" + (f"   (x{count})" if count > 1 else ""))
+        label, w = p["weakest"]
+        print(f"   weakest round: {label} ({bits(w):.2f} bits after its lists);"
+              f" all rounds summed (interactive) {bits(p['interactive']):.2f}")
+        print(f"   with the openings once (2^{-bits(EPS_OPEN):.0f}): {p['total']:.2f} bits as Q / ε at Q = 2^64;"
+              f" with the lists jl: {pi1(xmss, JL)['total']:.2f}")
 
 
 if __name__ == "__main__":

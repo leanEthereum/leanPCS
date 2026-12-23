@@ -612,7 +612,7 @@ impl Weight {
         (a, b)
     }
 
-    /// A pair round's sums in one read of the words (π1-rec3's paired batch, `batch::prove_pairs`): at round `j`
+    /// A pair round's sums in one read of the words (π1's paired batch, `batch::prove_pairs`): at round `j`
     /// (variables `j` and `j + 1`), `[plain, at 0, at 1, at β]`: `plain` is [`Weight::round`]'s, and `at x` is
     /// [`Weight::round`]'s on the weight folded at `x` with `e ⊗ (1 + x, x)`, the next variable's sums with this
     /// one bound to `x`. With the folded weight `W` and stack `C` in groups of four (`W_ab` at `4 g + a + 2 b`), eight

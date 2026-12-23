@@ -2,14 +2,14 @@
 // (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
 // crates/flock/src/quotient/domain.rs), here for leanVM 42422001's `K` (crates/verifier/src/field.rs at 42422001).
 // MIT OR Apache-2.0; see AGENTS.md.
-//! The Cantor basis of `K`, its subspaces, and the encodings of SPEC.md §2.
+//! The Cantor basis of `K`, its subspaces, and the encodings of docs/pi1.md
 //!
 //! - `ω_i = Σ_k i_k β_k`, `V_r = {ω_i : i < 2^r}`, digits `w_0(x) = x`, `w_{k+1} = w_k^2 + w_k`: `w_r` is the subspace
 //!   polynomial of `V_r` and `w_l(ω_i) = ω_{i >> l}`.
 //! - A column of `2^r` rows is committed as its coefficients in the basis `B_k = Π_l (w_l if k_l else 1 + w_l)`, so
 //!   that `f(t)` is the multilinear extension of its coefficients at `(w_0(t), …, w_{r-1}(t))`.
 //! - `y_l`, the linearised polynomials with `y_l(ω_i) = i_l` on `V_r`: a column committed as values is read at `t`
-//!   through them (SPEC.md §2, "composition").
+//!   through them (docs/pi1.md, "composition").
 
 use std::sync::OnceLock;
 
@@ -136,7 +136,7 @@ pub fn coordinates_at<S: Scalar>(t: S, functionals: &[Vec<K>]) -> Vec<S> {
         .collect()
 }
 
-/// The active rows' fixed cosets (SPEC.md §13): bit `b < r` of a count owns the rows `[2^r - 2^(b+1), 2^r - 2^b)`,
+/// The active rows' fixed cosets (docs/pi1.md): bit `b < r` of a count owns the rows `[2^r - 2^(b+1), 2^r - 2^b)`,
 /// and bit `r` (a count of `2^r`) all of `V_r`. A count's active rows are the cosets of its set bits, the highest
 /// first, so a count above `2^(r-1)` starts with the prefix `[0, 2^(r-1))`; the last row `2^r - 1` is active only
 /// in a full table. This coset's offset is a constant: `ω_(2^(r-b) - 2)`.
@@ -238,7 +238,7 @@ mod tests {
     }
 
     /// The paired batching sumcheck's coordinates (`leanvm_statement::transcript::pair_point`, `crates/leanvm/rec/
-    /// univariate SPEC.md` §14.1) are this basis's `β_1` and `V_2`'s coordinate functionals, at any point.
+    /// univariate docs/pi1.md`) are this basis's `β_1` and `V_2`'s coordinate functionals, at any point.
     #[test]
     fn pair_points_are_v2s_coordinate_functionals() {
         use leanvm_statement::transcript::{cantor_beta1, pair_point};

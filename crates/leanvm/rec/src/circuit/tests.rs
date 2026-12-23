@@ -111,7 +111,7 @@ fn packings_are_the_words() {
     }
 }
 
-/// The compiler's constants are zeros and ones (`docs/night/rgas2.md`: no setup constant `κ`): `fresh` refuses
+/// The compiler's constants are zeros and ones (`docs/recursion.md`: no setup constant `κ`): `fresh` refuses
 /// any other word, which the compiler packs from ones.
 #[test]
 #[should_panic(expected = "a fresh constant is 0 or 1")]
@@ -145,7 +145,7 @@ fn keccak256_on_random_inputs() {
     check_keccak(LOG_WIDTH);
 }
 
-/// S32's template (`keccak32`, rows of 32, one row a slice: `docs/night/s32gas.md`): Keccak-256,
+/// S32's template (`keccak32`, rows of 32, one row a slice: `docs/recursion.md`): Keccak-256,
 /// the rate lanes and `K320` on random inputs, the circuit holding and every wired change caught.
 #[test]
 fn s32_keccak_on_random_inputs() {
@@ -169,7 +169,7 @@ fn s32_rows_a_permutation() {
     println!("{:?} const rows {}", f.stats.positions_used, rows("const"));
 }
 
-/// D8t's rows a permutation (`keccak8`, `docs/night/rd8t.md`): 320 Θ rows and 320 Χ rows a round, 7,680 each; a
+/// D8t's rows a permutation (`keccak8`, `docs/recursion.md`): 320 Θ rows and 320 Χ rows a round, 7,680 each; a
 /// digest's last round makes plane 0's 64 Χ rows alone, its 256 other D values in 64 `d` rows. So 15,360 rows, 122,880
 /// positions a whole permutation; a digest's 121,344.
 #[test]

@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The batching sumcheck's prover (SPEC.md §8, the point-claim ABI; the verifier's `verifier::batch`):
-//! `Σ_k λ^k Σ_u W_k(u) C_k(u) = Σ_k λ^k v_k` over the longest stack, the others zero-extended, two scalars a round
-//! (`q(0)` and `q`'s `X^2` coefficient), then every stack's value at its part of the end point.
+//! The batching sumcheck's prover (docs/pi1.md, the point-claim ABI; the verifier's `verifier::batch`):
+//! `Σ_k λ^k Σ_u W_k(u) C_k(u) = Σ_k λ^k v_k` over the longest stack, the others zero-extended, two variables a round
+//! (a pair's polynomial but its `X^3` coefficient), then every stack's value at its part of the end point.
 //!
 //! Each commitment's combined claim is its weight on the stack, which the verifier's `weight_at` evaluates at the end
 //! point. The rounds go low variable first: the first [`BASE_ROUNDS`] read the stacks' words and the weights' pieces
@@ -152,75 +152,6 @@ impl Folded {
     }
 }
 
-/// The batching sumcheck over `stacks` (each its words and variables) and their `weights`, with `λ`, written to
-/// `writer`: returns the end point and each stack's value at its part of it.
-pub fn prove(
-    writer: &mut KeccakWriter,
-    stacks: &[(&[F64], usize)],
-    weights: Vec<Weight>,
-    lambda: F192,
-) -> Result<(Vec<F192>, Vec<F192>), String> {
-    let vars = stacks.iter().map(|&(_, v)| v).max().expect("stacks");
-    let shortest = stacks.iter().map(|&(_, v)| v).min().expect("stacks");
-    let base_rounds = BASE_ROUNDS.min(shortest - 1);
-    assert!(base_rounds <= super::weight::LOW_VARS);
-    let scales: Vec<F192> = primitives::field::powers(lambda, stacks.len());
-    let mut weights = weights;
-    let mut folded: Vec<Folded> = Vec::new();
-    // eq(r_(<j), ·) at the rounds' challenges so far, while the rounds read the words.
-    let mut e = vec![F192::ONE];
-    let mut values = vec![F192::ZERO; stacks.len()];
-    let mut point = Vec::with_capacity(vars);
-    for round in 0..vars {
-        if round == base_rounds {
-            folded = stacks
-                .iter()
-                .zip(&weights)
-                .map(|(&(words, v), weight)| {
-                    let len = 1 << (v - base_rounds);
-                    Folded::new(weight.dense(len), fold_stack(words, &e, len))
-                })
-                .collect();
-            weights = Vec::new();
-        }
-        let (mut q0, mut q2) = (F192::ZERO, F192::ZERO);
-        for k in 0..stacks.len() {
-            let (a, b) = if round < base_rounds {
-                weights[k].round(stacks[k].0, &e)
-            } else {
-                folded[k].sums
-            };
-            q0 += scales[k] * a;
-            q2 += scales[k] * b;
-        }
-        writer.send(E::from(q0));
-        writer.send(E::from(q2));
-        let r = F192::from(writer.sample());
-        point.push(r);
-        if round < base_rounds {
-            for weight in &mut weights {
-                weight.fold(r);
-            }
-            e = e
-                .iter()
-                .map(|&x| x * (F192::ONE + r))
-                .chain(e.iter().map(|&x| x * r))
-                .collect();
-        } else {
-            for (k, f) in folded.iter_mut().enumerate() {
-                f.fold(r);
-                if round + 1 == stacks[k].1 {
-                    values[k] = f.c[0];
-                }
-            }
-        }
-    }
-    for &v in &values {
-        writer.send(E::from(v));
-    }
-    Ok((point, values))
-}
-
 /// `e ⊗ (1 + r, r)`: the eq table of one more bound variable.
 fn extend(e: &[F192], r: F192) -> Vec<F192> {
     e.iter()
@@ -240,11 +171,12 @@ fn poly_mul(a: &[F192], b: &[F192]) -> Vec<F192> {
     out
 }
 
-/// π1-rec3's batching sumcheck (`docs/leanvm/univariate/SPEC.md` §14.1, the verifier's `transcript::sumcheck_pairs_drawn`
-/// at degree 2, narrow challenges): as [`prove`], two variables a round. Pair `j`'s
+/// The batching sumcheck over `stacks` (each its words and variables) and their `weights`, with `λ`, written to
+/// `writer` (docs/pi1.md, the verifier's `transcript::sumcheck_pairs_drawn` at degree 2, narrow challenges): two
+/// variables a round. Pair `j`'s
 /// polynomial is `G(X) = G̃(y_0(X), y_1(X))`, `G̃(u_0, u_1)` the sum with its two variables free (degree 2 in each),
 /// `(y_0, y_1)` `V_2`'s coordinate functionals (`pair_point`): its stream holds `c_0, c_1, c_2, c_4 … c_8` (the claim
-/// gives `c_3`). `G̃` comes from four rounds on the state as [`prove`] has it: the round on `u_0` (with the claim, all of
+/// gives `c_3`). `G̃` comes from four plain rounds on the state: the round on `u_0` (with the claim, all of
 /// `h(u_0)`), and the round on `u_1` with `u_0` bound to `0`, `1` and `β_1` on clones, whose sums give `G̃(a, ·)` for
 /// those `a` (`h(a)` its sum): then `G̃`'s coefficients in `u_0` by interpolation (`β_1² + β_1 = 1`, no inversion). With
 /// `vars` odd the last variable is a plain round. Returns the point and each stack's value.

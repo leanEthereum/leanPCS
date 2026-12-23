@@ -9,14 +9,14 @@ The Keccak VM's statement and the verifier pieces built on it, generic over the 
   `SHA3`), their bus flushes and constraints;
 - `flock`, `flock_min`, `ring_tower`: Flock's verifier (zerocheck with a univariate skip, lincheck, ring switch with
   the map in tower order); `keccak_flock`: the Keccak-f block's walk and structured terminal
-  ([`docs/leanvm/univariate/FLOCK.md`](../../../docs/leanvm/univariate/FLOCK.md));
-- `transcript`: the Keccak-256 Fiat–Shamir chain (`KeccakChannel`, `KeccakWriter`, the shapes `FsShape`);
+  ([`docs/pi1.md`](../../../docs/pi1.md));
+- `transcript`: the Keccak-256 Fiat–Shamir chain (`KeccakChannel`, `KeccakWriter`; narrow and wide draws, the paired
+  sumcheck rounds);
 - `evm`: the recorder that runs a verifier on a symbolic scalar, the nodes' code for `crates/evm_link`, its machine
-  (`evm_link::machine`), deployment;
+  (`evm_link::machine`), the gas by phase;
 - `shapes`: the measured workloads (leanVM `9d50c92a3`, 32 to 1,000 signatures; the reference is 128) and the
-  program IV the contracts are built with.
+  program IV.
 
 ```sh
-cargo test --release -p leanvm_statement                                                  # reductions, terminals
-cargo test --release -p leanvm_statement --test keccak_terminal -- --nocapture            # Keccak-f terminal == walk
+cargo test --release -p leanvm_statement
 ```

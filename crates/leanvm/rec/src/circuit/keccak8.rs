@@ -1,14 +1,14 @@
 // Part of this repository. The round constants, rotations and lane permutation are Keccak's (FIPS 202), as in leanVM's
-// `keccak256` (`primitives::hash`), with SPEC-REC.md §2.4.1's wiring (lane `x + 5y`, bit `z` at index `z`, lane `i`
+// `keccak256` (`primitives::hash`), with docs/recursion.md's wiring (lane `x + 5y`, bit `z` at index `z`, lane `i`
 // rotated by `RHO[i]` to `PI[i]`). MIT OR Apache-2.0; see AGENTS.md.
-//! D8t's Keccak-f\[1600\] (`docs/night/rd8t.md`): rows of 8 positions, two row arrays a round, each aligned with one
+//! D8t's Keccak-f\[1600\] (`docs/recursion.md`): rows of 8 positions, two row arrays a round, each aligned with one
 //! layer: a **Θ row** is a θ column `(x, ·, z)`, a **Χ row** a χ row `(·, y', z')`; ρπ, which is wiring anyway, joins
 //! them.
 //!
 //! | region | rows a round | roles (pull: push) |
 //! |---|---:|---|
 //! | `theta` | 320 | 0–4 (`A_(j−1)[x, y, z]`): `b = c_y + c_7`, to the Χ row of `ρπ(x, y, z)`; 5, 6 (a free end): `C_j[x][z] = Σ_(y<5) c_y`, to two D slots; 7 (`D_j[x][z]`): a spare slot (a constant, or junk) |
-//! | `chi` | `64 · planes` | 0–4 (`b`): `χ_x = c_x + c_(x+2) + c_(x+1) c_(x+2)` (role 0: `+ c_7`, ι), to round `j + 1`'s Θ row; 5 (`C_j[x−1][z]`): `D_j[x][z] = c_5 + c_6`, to its Θ row's role 7; 6 (`C_j[x+1][z−1]`): a spare slot, pushing 0 to role 7 (but where `RC` is 1); 7 (`RC_j[z']` at plane 0, else 0): a forward, `RC`'s one from the `one` region (`docs/night/rgas2.md`: no setup constant) |
+//! | `chi` | `64 · planes` | 0–4 (`b`): `χ_x = c_x + c_(x+2) + c_(x+1) c_(x+2)` (role 0: `+ c_7`, ι), to round `j + 1`'s Θ row; 5 (`C_j[x−1][z]`): `D_j[x][z] = c_5 + c_6`, to its Θ row's role 7; 6 (`C_j[x+1][z−1]`): a spare slot, pushing 0 to role 7 (but where `RC` is 1); 7 (`RC_j[z']` at plane 0, else 0): a forward, `RC`'s one from the `one` region (`docs/recursion.md`: no setup constant) |
 //! | `d` | the last round's D values no Χ row holds | four D units: `2u` (`C[x−1][z]`): `D = c_(2u) + c_(2u+1)`; `2u + 1` (`C[x+1][z−1]`): a spare slot |
 //!
 //! **Every value has fan-out one**, so no forward carries a Keccak value: `A_(j−1)` ends at its Θ row (the column's
@@ -20,7 +20,7 @@
 //! **Positions**: `24 · 640 · 8 = 122,880` a permutation. The D values of round `j` are made in round
 //! `j`'s Χ rows (one a row: 320 rows, 320 values), so no `kprep` nor `kd` rows.
 //!
-//! **The last round makes the lanes read alone** (`SPEC-REC.md` §2.4.1): a permutation whose caller reads
+//! **The last round makes the lanes read alone** (`docs/recursion.md`): a permutation whose caller reads
 //! lanes `0 .. lanes` makes round 23's Χ rows of planes `0 .. ⌈lanes/5⌉` only; its Θ rows are all made (`C_23`
 //! reads every lane of `A_22`, and each column holds one lane of plane 0), their pushes to planes not made are junk,
 //! and the D values the missing Χ rows would hold are made in `d` rows (four a row): a digest's permutation is

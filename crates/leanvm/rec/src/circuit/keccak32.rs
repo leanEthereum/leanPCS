@@ -1,7 +1,7 @@
 // Part of this repository. The round constants, rotations and lane permutation are Keccak's (FIPS 202), as in leanVM's
 // `keccak256` (`primitives::hash`), with D8t's wiring (lane `x + 5y`, bit `z` at index `64·lane + z`, lane `i` rotated
 // by `RHO[i]` to `PI[i]`). MIT OR Apache-2.0; see AGENTS.md.
-//! S32's Keccak-f\[1600\] (`docs/night/s32gas.md`): rows of 32 positions, **one row a slice** `(·, ·, z)` of χ's
+//! S32's Keccak-f\[1600\] (`docs/recursion.md`): rows of 32 positions, **one row a slice** `(·, ·, z)` of χ's
 //! output, where χ (round `j`, plane-rows `(·, y, z)`) and θ (round `j + 1`, columns `(x, ·, z)`) meet: the row
 //! pulls χ's 25 inputs and the previous slice's column sums, and pushes θ's 25 outputs (before ρπ, which is wiring)
 //! and its own column sums.

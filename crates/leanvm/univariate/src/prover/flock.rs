@@ -1,16 +1,16 @@
 // Part of this repository. The zerocheck, lincheck and slices are leanVM 42422001's Flock prover
 // (crates/leanvm/flock, its `prove_reduction_skip`, this repository's, on the Keccak-f block of
-// `flock::keccak`, docs/leanvm/univariate/FLOCK.md), on the witness the trace's `SHA3` rows give. With π1-rec3
-// (`FsShape::Rec3`) the zerocheck's eq point is the skip module's, as squares. MIT OR Apache-2.0; see AGENTS.md.
-//! Flock's prover (FLOCK.md), behind one call ([`prove`]): the zerocheck (a skip of 3 to 6), the lincheck and
-//! the 64 slices, written to the contract's Keccak-256 chain through [`Chain`], then the ring map's challenges, as
-//! `flock_min::verify_walked` and `flock_min::ring_end` read them.
+// `flock::keccak`, docs/pi1.md), on the witness the trace's `SHA3` rows give, the zerocheck's eq point the skip
+// module's squares (π1-rec4). MIT OR Apache-2.0; see AGENTS.md.
+//! Flock's prover (docs/pi1.md), behind one call ([`prove`]): the zerocheck (a skip of 3 to 6), the lincheck and
+//! the 64 slices, written to the contract's Keccak-256 chain through [`Chain`], as `flock_min::verify_walked` reads
+//! them.
 
 use flock::zerocheck::skip::EqPoint;
 use leanvm_statement::field::E;
 use leanvm_statement::flock::N_FIXED_CHALLENGES;
-use leanvm_statement::flock_min::{PACKING, RING_MAP_LEN, Variant};
-use leanvm_statement::transcript::{FsShape, KeccakWriter};
+use leanvm_statement::flock_min::{PACKING, Variant};
+use leanvm_statement::transcript::KeccakWriter;
 use primitives::field::F192;
 
 /// Flock's prover inputs, as leanVM's witness build leaves them.
@@ -58,14 +58,6 @@ pub struct FlockOut {
     pub reduction_secs: f64,
 }
 
-/// The zerocheck's eq point for the variant's Fiat–Shamir shape.
-fn eq_point(variant: Variant) -> EqPoint {
-    match variant.fs {
-        FsShape::Main => EqPoint::Sampled,
-        FsShape::Rec3 | FsShape::Rec4 => EqPoint::Squares,
-    }
-}
-
 /// The reduction `reduce` runs (the zerocheck and the lincheck of a block with `lincheck_rounds` rounds, on the chain),
 /// checked against the challenges the verifier draws.
 fn reduction(
@@ -88,12 +80,9 @@ fn reduction(
         return Err("Flock's prover did not take the eq coordinate drawn before it".into());
     }
     let samples = chain.samples;
-    // The challenges, as the verifier draws them: the zerocheck's sampled eq coordinates (with π1-rec3 only the first,
-    // the others its squares), the skip's point, its rounds', the lincheck's batching and rounds'.
-    let n_r = match eq_point(variant) {
-        EqPoint::Sampled => log_n - k - N_FIXED_CHALLENGES,
-        EqPoint::Squares => usize::from(log_n > k + N_FIXED_CHALLENGES),
-    };
+    // The challenges, as the verifier draws them: the zerocheck's first sampled eq coordinate (the others its
+    // squares), the skip's point, its rounds', the lincheck's batching and rounds'.
+    let n_r = usize::from(log_n > k + N_FIXED_CHALLENGES);
     let rounds = log_n - k;
     if samples.len() != n_r + 1 + rounds + 1 + lincheck_rounds {
         return Err(format!("Flock's prover drew {} challenges", samples.len()));
@@ -116,9 +105,9 @@ fn reduction(
 }
 
 /// Flock on the Keccak-f block (`flock::keccak`, `k_log = 17`: 11 lincheck rounds) at `log_n = 17 +
-/// log(blocks)` variables, written to `writer` as `flock_min::verify_walked::<_, keccak_flock::Keccak>` reads it, then
-/// the ring map's challenges (`flock_min::ring_end`; π1-rec4: none, the map is drawn after `C2`'s commitment, and the
-/// zerocheck's first eq coordinate is `drawn`, drawn before). `witness` is
+/// log(blocks)` variables, written to `writer` as `flock_min::verify_walked::<_, keccak_flock::Keccak>` reads it (the
+/// ring switch's map is drawn later, after `C2`'s commitment). The zerocheck's first eq coordinate is `drawn`, drawn
+/// before (π1-rec4), or with none drawn here. `witness` is
 /// `flock::keccak::generate_witness_with_ab_packed_and_lincheck`'s.
 pub fn prove(
     writer: &mut KeccakWriter,
@@ -140,7 +129,6 @@ pub fn prove(
             setup.m()
         ));
     }
-    let eq = eq_point(variant);
     // The drawn coordinate is the zerocheck's first sampled one; with none sampled (`log_n = k + 7`) the verifier
     // reads none either.
     let drawn = drawn.filter(|_| log_n > k + N_FIXED_CHALLENGES);
@@ -151,7 +139,7 @@ pub fn prove(
         z, a, b, z_lincheck, ..
     } = witness;
     let out = reduction(writer, variant, log_n, K_LOG - PACKING, drawn, |chain| {
-        let zc = setup.prove_zerocheck_skip(k, eq, &z, &a, &b, chain);
+        let zc = setup.prove_zerocheck_skip(k, EqPoint::Squares, &z, &a, &b, chain);
         drop((a, b));
         let stripe = if z_lincheck.is_empty() {
             flock::keccak::lincheck_stripe(&z, setup.n_blocks_log())
@@ -161,10 +149,5 @@ pub fn prove(
         drop(z);
         setup.prove_lincheck_skip(k, &zc, &stripe, chain)
     })?;
-    if !variant.fs.wide() {
-        for _ in 0..RING_MAP_LEN {
-            writer.sample();
-        }
-    }
     Ok(out)
 }

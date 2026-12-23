@@ -1,23 +1,22 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The prover on real Keccak VM traces (leanVM 9d50c92a3, written by `src/prover/dump_keccak`; KECCAK.md): SPEC.md's
-//! identities on the domain, the quotients' degrees, every combined relation at `t`, the Rust verifier's and the EVM
-//! contract's acceptance of the proof (the claims its statement commits to being exactly those the openings prove),
-//! and the rejection of mutated proofs.
+//! π1-rec4's prover on real Keccak VM traces (leanVM 9d50c92a3, written by `src/prover/dump_keccak`; docs/pi1.md):
+//! the identities on the domain, the quotients' degrees, every combined relation at `t`, the Rust verifier's
+//! acceptance of the proof (its claims exactly those the openings prove, each opening verified), and the rejection of
+//! mutated proofs.
 //!
 //! `LEANVM_TRACE=<dir of one trace>` (the directory `trace_dump.rs` wrote), then, built with
 //! `RUSTFLAGS="-C target-cpu=native"` as leanVM is,
 //! `cargo test --release -p leanvm_univariate --test prove_real -- --ignored --nocapture --test-threads 1`.
-//! `WRITE_VECTORS=<dir>` writes the proof's Rust→EVM vector (`tests/vectors/`) to `<dir>/<config>.txt`, or to
+//! `WRITE_VECTORS=<dir>` writes the proof's vector (`tests/vectors/`) to `<dir>/<config>.txt`, or to
 //! `<dir>/<VECTOR_FILE>.txt`.
 
-use leanvm_statement::evm::machine::call;
 use leanvm_statement::shapes::PROGRAM_IV;
+use leanvm_univariate::KECCAK_REC4;
 use leanvm_univariate::claims::Commitment;
-use leanvm_univariate::contract::{SetupRoots, calldata, compile_verifier, record_verifier_with};
+use leanvm_univariate::contract::{SetupRoots, record_verifier_with};
 use leanvm_univariate::prover::check::on_domain;
 use leanvm_univariate::prover::prove::{Config, OpeningProof, Proof, prove, verify};
 use leanvm_univariate::prover::trace::Trace;
-use leanvm_univariate::{KECCAK_MAIN, KECCAK_REC3, KECCAK_REC4, Variant};
 use primitives::field::F192;
 
 fn dir() -> Option<std::path::PathBuf> {
@@ -54,7 +53,7 @@ use vectors::name_of as vector_name;
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
-/// The root of the trace's contract: its program's and shape's `F`.
+/// The setup commitment the trace's verifier binds: its program's and shape's `F`.
 fn contract_roots(trace: &Trace) -> SetupRoots {
     leanvm_univariate::prover::setup::shape_roots(
         &trace.shape(),
@@ -105,8 +104,11 @@ fn identities_hold_on_the_domain() {
     assert!(!failed, "an identity fails on the domain");
 }
 
-/// Prove, verify (Rust and EVM), mutate.
-fn end_to_end(variant: Variant) {
+/// The Keccak VM's π1-rec4 (docs/pi1.md): prove, verify, mutate. Its claims are checked against the openings'.
+#[test]
+#[ignore]
+fn proves_and_verifies_keccak_rec4() {
+    let variant = KECCAK_REC4;
     let Some((trace, mut placing)) = trace() else {
         println!("LEANVM_TRACE is not set: nothing to prove");
         return;
@@ -191,12 +193,12 @@ fn end_to_end(variant: Variant) {
     let started = std::time::Instant::now();
     verify(&shape, &PROGRAM_IV, &roots, &public, &proof, variant).expect("the verifier accepts");
     println!(
-        "  verified (reduce + 3 WHIR openings) in {:.3} s; the contract binds F {}",
+        "  verified (reduce + 3 openings) in {:.3} s; the verifier binds F {}",
         started.elapsed().as_secs_f64(),
         leanvm_univariate::prover::setup::hex(&roots.f)
     );
     // The claims the openings prove, from the prover's output: the stream carries C1's and C2's roots as they are,
-    // each followed by its out-of-domain answer, so that the contract passes them as the claims encode them.
+    // each followed by its out-of-domain answer, as the claims encode them.
     let order: Vec<Commitment> = proof.openings.iter().map(|o| o.commitment).collect();
     assert_eq!(
         order,
@@ -211,77 +213,21 @@ fn end_to_end(variant: Variant) {
         pcs_claim::element_bytes(c1.ood),
         "C1's out-of-domain answer in the stream"
     );
-    assert_eq!(
-        proof.openings[2].root, roots.f,
-        "the setup claim's root is the contract's F"
-    );
+    assert_eq!(proof.openings[2].root, roots.f, "the setup claim's root is the verifier's F");
     let inputs: Vec<Vec<u8>> = proof.openings.iter().map(|o| o.claim().encode()).collect();
-    let data = calldata(&public, &proof.stream);
-    let stream = proof.stream.clone();
-    // π1-rec4 has no contract (its wide draws are no `KECCAK256`): the Rust verifier's claims are the openings'.
-    let wide = variant.fs.wide();
-    if wide {
-        let (reduced, zero, nonzero) =
-            leanvm_univariate::contract::rust_verifier_with(&shape, &PROGRAM_IV, &roots, &public, &stream, variant)
-                .expect("the Rust verifier accepts");
-        assert!(zero.iter().all(|x| *x == Default::default()) && nonzero.iter().all(|x| *x != Default::default()));
-        let recorded = vectors::deep(move || record_verifier_with(&shape, variant, &roots));
-        let claims: Vec<Vec<u8>> = leanvm_univariate::contract::expected_claims(&recorded, &reduced, &proof.stream)
-            .iter()
-            .map(|c| c.encode())
-            .collect();
-        assert_eq!(claims, inputs, "the Rust verifier's claims are the openings'");
-        println!("  π1-rec4: no contract; the Rust verifier's claims are the openings'");
-    }
-    let (accepted, rejected, gas, calls) = if wide {
-        (Some(vec![0; 40]), 0, 0, inputs.clone())
-    } else {
-        vectors::deep(move || {
-            let recorded = record_verifier_with(&shape, variant, &roots);
-            assert_eq!(
-                recorded.stream_len,
-                stream.len(),
-                "the contract's stream is the proof's"
-            );
-            // The measuring build, word for word against the Rust verifier, on this accepting stream.
-            leanvm_univariate::contract::parity_with(&shape, &PROGRAM_IV, &roots, &public, &stream, variant);
-            let contract = compile_verifier(&recorded, &PROGRAM_IV, false);
-            // The contract returns the statement of the claims the openings prove, in order.
-            let statement = evm_link::wire::pcs_statement(&inputs);
-            let ok = call(&contract.code, &[], &data);
-            assert_eq!(
-                ok.output.as_deref(),
-                Some(&statement[..]),
-                "the statement of the openings' claims"
-            );
-            let returns = |data: &[u8]| leanvm_univariate::contract::statement_of(&contract.code, data);
-            let mut bad = data.clone();
-            let last = bad.len() - 1;
-            bad[last] ^= 1;
-            let mut rejected = (returns(&bad) == Some(statement)) as usize;
-            // Every claim must be in the statement: one left out, or changed, is another statement.
-            for k in 0..inputs.len() {
-                let mut fewer = inputs.clone();
-                fewer.remove(k);
-                rejected += (evm_link::wire::pcs_statement(&fewer) == statement) as usize;
-            }
-            (ok.output.clone(), rejected, ok.execution, inputs.clone())
-        })
-    };
-    if wide {
-        println!("  π1-rec4 has no contract: checked against the Rust verifier (its claims, the openings' above)");
-    } else {
-        println!(
-            "  the contract returns the statement of its {} claims on the real proof, {gas} gas of execution; parity with the Rust verifier",
-            calls.len(),
-        );
-        assert_eq!(
-            accepted.as_ref().map(Vec::len),
-            Some(40),
-            "the contract returns a statement on the real proof"
-        );
-    }
-    // The Rust→EVM test vector (tests/vectors/): the proof's calldata, the claims declared, the verdict and the gas.
+    // The Rust verifier's claims are the openings'.
+    let (reduced, zero, nonzero) =
+        leanvm_univariate::contract::rust_verifier_with(&shape, &PROGRAM_IV, &roots, &public, &proof.stream, variant)
+            .expect("the Rust verifier accepts");
+    assert!(zero.iter().all(|x| *x == Default::default()) && nonzero.iter().all(|x| *x != Default::default()));
+    let recorded = vectors::deep(move || record_verifier_with(&shape, variant, &roots));
+    let claims: Vec<Vec<u8>> = leanvm_univariate::contract::expected_claims(&recorded, &reduced, &proof.stream)
+        .iter()
+        .map(|c| c.encode())
+        .collect();
+    assert_eq!(claims, inputs, "the Rust verifier's claims are the openings'");
+    println!("  the Rust verifier's claims are the openings'");
+    // The vector (tests/vectors/): the proof's input, its claims, the verdict.
     if let Ok(out) = std::env::var("WRITE_VECTORS") {
         let name = vector_name(variant);
         let text = vectors::write(&vectors::Vector {
@@ -289,11 +235,11 @@ fn end_to_end(variant: Variant) {
             shape,
             public,
             calldata: [&vectors::SELECTOR[..], &public, &proof.stream].concat(),
-            claims: calls.clone(),
+            claims: inputs.clone(),
             accepts: true,
-            gas_straight: gas,
+            gas_straight: 0,
             note: format!(
-                "the Keccak VM (leanVM 9d50c92a3, KECCAK.md), its run without the fill blocks: rows {:?}",
+                "the Keccak VM (leanVM 9d50c92a3, docs/pi1.md), its run without the fill blocks: rows {:?}",
                 trace.rows
             ),
         });
@@ -306,10 +252,6 @@ fn end_to_end(variant: Variant) {
         std::fs::write(&path, text).unwrap_or_else(|e| panic!("the vector file {}: {e}", path.display()));
         println!("  test vector written to {}", path.display());
     }
-    assert_eq!(
-        rejected, 0,
-        "a mutated proof, or a claim left out, gives another statement"
-    );
 
     // Mutations: a root, a value early on, the middle, a final value, a sumcheck round.
     let mut refused = 0;
@@ -334,33 +276,8 @@ fn end_to_end(variant: Variant) {
     assert_eq!(refused, 5, "every mutation is rejected");
 }
 
-/// The Keccak VM (KECCAK.md): leanVM 9d50c92a3's `SHA3` table, Flock on the Keccak-f block at a skip of 3, the
-/// structured lincheck terminal, three claims (`KECCAK_MAIN`). On a trace `dump_keccak` wrote.
-#[test]
-#[ignore]
-fn proves_and_verifies_keccak() {
-    end_to_end(KECCAK_MAIN);
-}
-
-/// The Keccak VM's π1-rec3, the recursion's inner proof (`crates/leanvm/rec`): `KECCAK_MAIN` with π1-rec3's Fiat–Shamir
-/// shape (`FsShape::Rec3`: α and the zerocheck's eq point as squares, the batch two variables a round).
-#[test]
-#[ignore]
-fn proves_and_verifies_keccak_rec3() {
-    end_to_end(KECCAK_REC3);
-}
-
-/// The Keccak VM's π1-rec4, the recursion's inner proof (`docs/leanvm/univariate/SPEC.md` §14.4): π1-rec3 with the
-/// challenges no message separates drawn from one Keccak-f each (`FsShape::Rec4`). It has no contract: the Rust
-/// verifier's claims are checked against the openings'.
-#[test]
-#[ignore]
-fn proves_and_verifies_keccak_rec4() {
-    end_to_end(KECCAK_REC4);
-}
-
-/// The setup commitment a contract for this trace's program and shape is generated with (SPEC.md §13, F2): `F`'s root
-/// and out-of-domain answer, from the program and the shape (at the reference trace, `SetupRoots::REFERENCE`).
+/// The setup commitment the verifier for this trace's program and shape binds (docs/pi1.md): `F`'s root and
+/// out-of-domain answer, from the program and the shape (at the reference trace, `SetupRoots::REFERENCE`).
 #[test]
 #[ignore]
 fn setup_roots() {
@@ -388,8 +305,8 @@ fn setup_roots() {
 }
 
 /// The prover's timings, warm, as leanVM's own benchmark measures it (a warm-up pass, then `PI1_REPEAT` passes, 3 by
-/// default, each after `PI1_COOLDOWN` idle seconds, 2 by default, as leanVM's `--cooldown`; the median of each phase): the Keccak VM's main line (`PI1_VARIANT=rec3`: π1-rec3) on a `dump_keccak`
-/// trace, from the placed trace to the openings, the Keccak-f blocks' witness included, no test checks. Each pass's
+/// default, each after `PI1_COOLDOWN` idle seconds, 2 by default, as leanVM's `--cooldown`; the median of each
+/// phase): π1-rec4 on a `dump_keccak` trace, from the placed trace to the openings, the Keccak-f blocks' witness included, no test checks. Each pass's
 /// proof is checked to be the first's, byte for byte.
 #[test]
 #[ignore]
@@ -398,11 +315,7 @@ fn keccak_prover_benchmark() {
         println!("LEANVM_TRACE is not set: nothing to prove");
         return;
     };
-    let variant = match std::env::var("PI1_VARIANT").as_deref() {
-        Ok("rec3") => KECCAK_REC3,
-        Ok("rec4") => KECCAK_REC4,
-        _ => KECCAK_MAIN,
-    };
+    let variant = KECCAK_REC4;
     let repeat: usize = std::env::var("PI1_REPEAT")
         .ok()
         .map_or(3, |x| x.parse().expect("a count"));
@@ -472,7 +385,7 @@ fn unused_words_are_not_relied_on() {
         return;
     };
     let config = Config {
-        variant: KECCAK_MAIN,
+        variant: KECCAK_REC4,
         low_memory: false,
         check: true,
         garbage: true,
@@ -484,7 +397,7 @@ fn unused_words_are_not_relied_on() {
         println!("  stack {c:?}: words {placed}.. up to its last lane pseudo-random (2^{vars})");
     }
     assert!(report.checks.iter().all(|(_, ok)| *ok));
-    // F's unused words hold garbage too: the contract that accepts is the one built for that F.
+    // F's unused words hold garbage too: the verifier that accepts is the one that binds that F.
     let roots = report.roots.expect("the proof's roots");
     verify(
         &trace.shape(),
@@ -492,7 +405,7 @@ fn unused_words_are_not_relied_on() {
         &roots,
         &trace.public_input(),
         &proof,
-        KECCAK_MAIN,
+        KECCAK_REC4,
     )
     .expect("accepted");
     println!("  accepted");
