@@ -6,6 +6,7 @@ public import Membership.Zk.Compose.Link.Reveal
 public import Membership.Zk.Compose.End.All
 public import Membership.Zk.Compose.Real.All
 public import Membership.Zk.Compose.Multi.All
+public import Membership.Zk.Compose.Holds
 
 /-!
 # Membership v5d's zero knowledge: the composition (WP-M3c, WP-ZK2)
