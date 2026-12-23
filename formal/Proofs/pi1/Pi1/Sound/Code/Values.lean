@@ -54,15 +54,20 @@ theorem map_fst_addTermE (terms : Array (Nat × E)) (column : Nat) (c : E) :
   rw [findIdx?_map_fst]
   split
   · rename_i i hi
+    simp only [hi]
     have hlt : i < terms.size := (Array.findIdx?_eq_some_iff_getElem.mp hi).1
-    refine Array.ext (by simp) fun k h1 h2 ↦ ?_
-    simp only [Array.getElem_map, Array.set!_eq_setIfInBounds, Array.getElem_setIfInBounds]
-    split_ifs with hk
-    · subst hk
+    have hcol : terms[i].1 = column := by
       have := (Array.findIdx?_eq_some_iff_getElem.mp hi).2.1
-      simpa using this.symm
-    · rfl
-  · simp
+      simpa using this
+    refine Array.ext (by simp) fun k h1 h2 ↦ ?_
+    simp only [Array.getElem_map, Array.set!_eq_setIfInBounds]
+    by_cases hk : i = k
+    · subst hk; simp [hcol]
+    · rw [Array.getElem_setIfInBounds_ne _ hk]
+  · rename_i hi
+    simp [hi]
+
+
 
 theorem isSome_join (sent : Array (Option E)) (i : Nat) :
     (sent[i]?.join).isSome = (sent.map Option.isSome).getD i false := by
@@ -79,17 +84,15 @@ theorem lineariseStepE_cols (sent : Array (Option E)) (weight : E) (acc : E × A
       lineariseColStepE (sent.map Option.isSome) (acc.2.map Prod.fst) mc := by
   obtain ⟨known, terms⟩ := acc
   obtain ⟨monomial, coefficient⟩ := mc
-  unfold lineariseStepE lineariseColStepE
   by_cases hc : coefficient = 0
-  · simp [hc]
-  · simp only [hc, ↓reduceIte]
-    rcases monomial with _ | ⟨i, _ | ⟨j, _ | ⟨k, rest⟩⟩⟩
-    · rfl
-    · rw [← isSome_join]
+  · simp [lineariseStepE, lineariseColStepE, hc]
+  · rcases monomial with _ | ⟨i, _ | ⟨j, _ | ⟨k, rest⟩⟩⟩
+    · simp [lineariseStepE, lineariseColStepE, hc]
+    · simp only [lineariseStepE, lineariseColStepE, hc, ↓reduceIte, ← isSome_join]
       rcases sent[i]?.join with _ | a <;> simp [map_fst_addTermE]
-    · rw [← isSome_join, ← isSome_join]
+    · simp only [lineariseStepE, lineariseColStepE, hc, ↓reduceIte, ← isSome_join]
       rcases sent[i]?.join with _ | a <;> rcases sent[j]?.join with _ | b <;> simp [map_fst_addTermE]
-    · rfl
+    · simp [lineariseStepE, lineariseColStepE, hc]
 
 /-- **The columns `linearise` leaves do not depend on the values.** -/
 theorem lineariseE_cols (tuple : List Form) (weights : List E) (sent : Array (Option E)) :
@@ -109,11 +112,11 @@ theorem lineariseE_cols (tuple : List Form) (weights : List E) (sent : Array (Op
     intro l
     induction l with
     | nil => intro acc; rfl
-    | cons fw l ih => intro acc; rw [List.foldl_cons, List.foldl_cons, ih, List.map_cons, hform]
+    | cons fw l ih => intro acc; rw [List.map_cons, List.foldl_cons, List.foldl_cons, ih, hform]
   unfold lineariseE lineariseColsE
   simp only [Array.toList_map.symm]
   rw [hall, map_fst_zip_take]
-  rfl
+  simp
 
 
 end Pi1.Sound.Code
