@@ -2,9 +2,10 @@ module
 
 public import Pi2
 public import Security.Recursion
+public import Recursion.Natural
 
 /-!
 # Recursion
 
-The recursion's end theorems (WP-R, WP-RC fill it). Port in progress: for now it only imports what it is built on.
+The recursion's end theorems (WP-R, WP-RC fill it). `Recursion.Natural`: π2's verifier through a monad morphism.
 -/

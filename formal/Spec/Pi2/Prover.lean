@@ -25,6 +25,17 @@ in its stack. STUB(WP-RC): the interpolation of `σ`'s points `ω_(σ(i))` is th
 transcribed. -/
 opaque setupWords (c : Circuit) : Vector K (2 ^ c.setupShape.n) := Vector.replicate _ 0
 
+/-- **Position `i`'s value of a committed table** of `2^m` words: the words are the coefficients of the witness
+polynomial `w` in the novel basis on `V_m` (`prover.rs`), so `w(ω_i) = Σ_k words[k] Π_(l<m) (bit l of k ? S^l(ω_i) :
+1 + S^l(ω_i))`, `S^l(ω_i) = ω_(i >> l)` on the Cantor basis (the multilinear extension of the words at `ω_i`'s
+digits). -/
+def positionValue (m : Nat) (words : List K) (i : Nat) : K :=
+  (List.range (2 ^ m)).foldl (fun acc k ↦ acc + words.getD k 0 *
+    (List.range m).foldl (fun p l ↦ p * (if k.testBit l then point (i >>> l) else 1 + point (i >>> l))) 1) 0
+
+/-- **The positions' values** `w(ω_0), …, w(ω_(2^m − 1))` of a committed table of `2^m` words. -/
+def positionValues (m : Nat) (words : List K) : List K := (List.range (2 ^ m)).map (positionValue m words)
+
 /-- **Where π2's witness holds a byte of π1's stream** (the words `circuit::plan` gives from the stream, read back): a
 hashed byte's eight free bits, low bit first, each the position of a word `0` or `1`; a byte of a read never hashed,
 the position of its limb (a big-endian 64-bit word) and the byte's index in it; or no position (a zero byte). -/
@@ -38,7 +49,7 @@ inductive StreamCell where
 def byteOfBits (bit : Nat → Bool) : UInt8 :=
   UInt8.ofNat ((List.range 8).foldl (fun acc j ↦ acc + if bit j then 2 ^ j else 0) 0)
 
-/-- A stream byte from the witness's words (position `i`'s word `words[i]`, zero past the end). -/
+/-- A stream byte from the positions' values (position `i`'s `values[i]`, zero past the end). -/
 def StreamCell.byte (words : List K) : StreamCell → UInt8
   | .bits positions => byteOfBits fun j ↦ words.getD (positions.getD j 0) 0 != 0
   | .limb position index => ((words.getD position 0).lane >>> (8 * (7 - index)).toUInt64).toUInt8
