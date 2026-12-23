@@ -202,6 +202,152 @@ theorem Sim.mapM {α β γ : Type} {f : γ → RecM α} {F : γ → ChanM Id β}
     exact Sim.bind C (ih fun y hy ↦ hf y (List.mem_cons_of_mem _ hy)) (fun _ ↦ RMono.pure _)
       fun as bs hs ↦ Sim.pure C (List.Forall₂.cons h hs)
 
+/-! ## The channel -/
+
+theorem runS_take (n : Nat) (c : Chan) : runS (Spec.Pi2.take n) c =
+    if c.cursor + n ≤ c.data.length then some (slice c.data c.cursor (c.cursor + n), { c with cursor := c.cursor + n })
+    else none := by
+  unfold runS Spec.Pi2.take
+  by_cases h : c.cursor + n ≤ c.data.length
+  · show (if c.cursor + n ≤ c.data.length then _ else _ : ChanM Id Bytes) c = _
+    simp only [h, ↓reduceIte]
+    rfl
+  · show (if c.cursor + n ≤ c.data.length then _ else _ : ChanM Id Bytes) c = _
+    simp only [h, ↓reduceIte]
+    show (StateT.run (failure : ChanM Id Bytes) c).run = none
+    rw [StateT.run_failure, OptionT.run_failure]
+    rfl
+
+theorem stream_length : C.stream.length = C.d.length - base := by simp [stream]
+
+/-- **Taking `n` bytes**: the replay's position and the verifier's bytes, the stream's there. -/
+theorem Sim.take (n : Nat) :
+    C.Sim (takeR n) (Spec.Pi2.take n) fun p b ↦ b = (C.d.drop (base + p)).take n ∧ base + p + n ≤ C.d.length := by
+  refine ⟨fun rs a rs' h ↦ ?_, fun rs c a rs' hR hr ↦ ?_⟩
+  · unfold takeR at h; cases h; exact ⟨Nat.le_add_right _ _, List.prefix_refl _⟩
+  · unfold takeR at hr
+    cases hr
+    obtain ⟨data, cursor, absorbed, state⟩ := c
+    obtain ⟨hd, hc, ha, hs, hg⟩ := hR
+    simp only at hd hc ha hs
+    subst hd hc
+    have hgood : C.Good { rs with cursor := rs.cursor + n } ↔ rs.cursor + n ≤ C.stream.length :=
+      ⟨fun h ↦ h.1, fun h ↦ ⟨h, hg.2⟩⟩
+    rw [runS_take]
+    refine ⟨fun g ↦ ?_, fun g ↦ ?_⟩
+    · have h := hgood.mp g
+      simp only [h, ↓reduceIte]
+      refine ⟨_, _, rfl, ⟨?_, ?_⟩, ⟨rfl, rfl, ha, hs, g⟩⟩
+      · simp only [slice, stream, List.drop_drop, Nat.add_comm, Nat.add_sub_cancel]
+      · have := C.stream_length; have := C.hd; omega
+    · have h : ¬ rs.cursor + n ≤ C.stream.length := fun h ↦ g (hgood.mpr h)
+      simp only [h, ↓reduceIte]
+
+/-- A calldata node read within the calldata: the number its bytes make. -/
+theorem W_input {i p n : Nat} (h : C.L[i]? = some (.calldata (base + p) n)) (hn : n ≤ 32)
+    (hp : base + p + n ≤ C.d.length) : C.W i = beNat ((C.d.drop (base + p)).take n) := by
+  rw [Ctx.W, W_calldata C.hg C.d h, bytesAt_eq hp, wordModulus]
+  apply Nat.mod_eq_of_lt
+  have := beNat_lt ((C.d.drop (base + p)).take n)
+  have h2 : 256 ^ ((C.d.drop (base + p)).take n).length ≤ 2 ^ 256 := by
+    calc 256 ^ _ ≤ 256 ^ 32 := Nat.pow_le_pow_right (by norm_num) (by simp; omega)
+      _ = 2 ^ 256 := by norm_num
+  omega
+
+/-- **Reading `n ≤ 24` bytes**: a value node, the number they make. -/
+theorem Sim.input (n : Nat) (hn : n ≤ 24) :
+    C.Sim (inputR C.ix n) (Spec.Pi2.take n) fun i b ↦ b.length = n ∧ C.W i = beNat b ∧ isWord C.L i = true := by
+  unfold inputR
+  have hb : ∀ p, RMono (Pi2.Contract.lift (look C.ix (.calldata (base + p) n))) := fun p ↦ RMono.lift _
+  have e : Spec.Pi2.take (m := Id) n = (Spec.Pi2.take n >>= fun b ↦ Pure.pure b) := by simp
+  rw [e]
+  refine Sim.bind C (Sim.take C n) hb fun p b ⟨hb1, hb2⟩ ↦ Sim.lift C fun i hi ↦ ?_
+  have hl := look_spec C.hix hi
+  refine ⟨by rw [hb1]; simp; omega, ?_, by simp [isWord, hl]; omega⟩
+  rw [hb1]
+  exact C.W_input hl (by omega) hb2
+
+theorem runS_sample (c : Chan) : runS (sampleWith keccakPerm) c =
+    let st := Id.run (keccak256With keccakPerm (c.state ++ slice c.data c.absorbed c.cursor))
+    some (Pi1.challengeOf st, { c with absorbed := c.cursor, state := st }) := rfl
+
+/-- A hash node's word is its sponge's digest. -/
+theorem W_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
+    wordBytes (C.W h) = Id.run (keccak256With keccakPerm (wordBytes (C.W s) ++ bytesAt C.d fr (upto - fr))) := by
+  have hw : C.W h = beNat ((rateBytes (Id.run (keccakStateWith keccakPerm
+      (wordBytes (C.W s) ++ bytesAt C.d fr (upto - fr))))).take 32) := by
+    rw [Ctx.W, Base.Evm.W, wordAt, vals_hash C.hg C.d hn]
+    rfl
+  rw [hw, wordBytes_beNat (by simp)]
+  show _ = LeanVM.Protocol.KeccakHash.digestBytes (Id.run (LeanVM.Protocol.KeccakHash.keccak256With keccakPerm _))
+  rw [digestBytes_keccak256]
+
+/-- **A challenge** (`sample`): the low node of the hash of the state and the bytes read since the last one. -/
+theorem Sim.sample : C.Sim (sampleR C.ix) (sampleWith keccakPerm) fun i e ↦ C.Is i e := by
+  refine ⟨fun rs a rs' h ↦ ?_, fun rs c a rs' hR hr ↦ ?_⟩
+  · unfold sampleR at h
+    rcases hh : look C.ix (.hash rs.state (base + rs.absorbed) (base + rs.cursor)) with _ | h'
+    · simp [hh] at h
+    rcases hl : look C.ix (.low h') with _ | l
+    · simp [hh, hl] at h
+    simp only [hh, hl, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨le_refl _, List.prefix_refl _⟩
+  · unfold sampleR at hr
+    rcases hh : look C.ix (.hash rs.state (base + rs.absorbed) (base + rs.cursor)) with _ | h
+    · simp [hh] at hr
+    rcases hl : look C.ix (.low h) with _ | l
+    · simp [hh, hl] at hr
+    simp only [hh, hl, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at hr
+    obtain ⟨rfl, rfl⟩ := hr
+    have hhn := look_spec C.hix hh
+    have hln := look_spec C.hix hl
+    obtain ⟨data, cursor, absorbed, state⟩ := c
+    obtain ⟨hd, hc, ha, hs, hg⟩ := hR
+    simp only at hd hc ha hs
+    subst hd hc ha hs
+    have hsl : slice C.stream rs.absorbed rs.cursor =
+        bytesAt C.d (base + rs.absorbed) (base + rs.cursor - (base + rs.absorbed)) := by
+      rw [show base + rs.cursor - (base + rs.absorbed) = rs.cursor - rs.absorbed by omega]
+      by_cases hle : rs.absorbed ≤ rs.cursor
+      · have := hg.1; have := C.stream_length; have := C.hd
+        rw [bytesAt_eq (by omega), slice, stream, List.drop_drop, Nat.add_comm]
+      · rw [show rs.cursor - rs.absorbed = 0 by omega]
+        simp [slice, bytesAt]
+        omega
+    have hW := C.W_hash hhn
+    rw [← hsl] at hW
+    refine ⟨fun _ ↦ ⟨_, _, runS_sample _, ⟨?_, ?_⟩, ⟨rfl, rfl, rfl, hW.symm, hg⟩⟩, fun g ↦ absurd hg g⟩
+    · simp only
+      rw [← hW, challengeOf_eq (by simp [wordBytes]), Ctx.V, Base.Evm.V, W_low C.hg C.d hln, wordBytes,
+        beNat_beBytes, Nat.and_two_pow_sub_one_eq_mod, Nat.and_two_pow_sub_one_eq_mod,
+        show (256 : Nat) ^ 32 = 2 ^ 64 * 2 ^ 192 by norm_num, Nat.mod_mul_left_mod]
+    · simp [isWord, hln]
+
+/-- **`require_nonzero`**: the replay records the node, the verifier rejects at once if it is zero. -/
+theorem Sim.requireNonzero {i : Nat} {e : E} (h : C.V i = e) :
+    C.Sim (requireNonzeroR i) (Spec.Pi2.requireNonzero e) fun _ _ ↦ True := by
+  refine ⟨fun rs a rs' hr ↦ ?_, fun rs c a rs' hR hr ↦ ?_⟩
+  · cases hr; exact ⟨le_refl _, List.prefix_append _ _⟩
+  · cases hr
+    have hgood : C.Good { rs with nonzero := rs.nonzero ++ [i] } ↔ e ≠ 0 := by
+      refine ⟨fun g ↦ by rw [← h]; exact g.2 i (by simp), fun he ↦ ⟨hR.2.2.2.2.1, fun j hj ↦ ?_⟩⟩
+      rcases List.mem_append.mp hj with hj | hj
+      · exact hR.2.2.2.2.2 j hj
+      · rw [List.mem_singleton.mp hj, h]; exact he
+    refine ⟨fun g ↦ ?_, fun g ↦ ?_⟩
+    · have he := hgood.mp g
+      refine ⟨(), c, ?_, trivial, ⟨hR.1, hR.2.1, hR.2.2.1, hR.2.2.2.1, g⟩⟩
+      show (if e = 0 then failure else Pure.pure () : ChanM Id Unit) c = _
+      simp only [he, ↓reduceIte]
+      rfl
+    · have he : e = 0 := by by_contra he; exact g (hgood.mpr he)
+      show (if e = 0 then failure else Pure.pure () : ChanM Id Unit) c = _
+      simp only [he, ↓reduceIte]
+      show (StateT.run (failure : ChanM Id Unit) c).run = none
+      rw [StateT.run_failure, OptionT.run_failure]
+      rfl
+
 end Ctx
 
 end Pi2.Contract
