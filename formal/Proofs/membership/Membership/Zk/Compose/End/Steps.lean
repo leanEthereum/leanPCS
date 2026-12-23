@@ -345,6 +345,14 @@ theorem zeroKnowledge_of_steps (hb : ClaimBounded) (hreal : RealClose) (hend : E
 #guard_msgs in
 #print axioms zeroKnowledge_of_steps
 
+/-- info: 'Membership.Zk.Compose.envCost_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms envCost_holds
+
+/-- info: 'Membership.Zk.Compose.errors_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms errors_le
+
 /-- info: 'Membership.Zk.Compose.layout_close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms layout_close

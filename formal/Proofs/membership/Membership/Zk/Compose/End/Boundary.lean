@@ -212,7 +212,8 @@ theorem gameWith_oeq (start : OracleComp ESpec Start)
     {c₁ c₂ : List (Vector K (2 ^ (wDataVars + 2))) → OracleComp LSpec (Option (LazyCommitted wDataVars))}
     {p₁ p₂ : LazyCommitted wDataVars → Vector E wDataVars → E → OracleComp LSpec (Option Spec.Bytes × History)}
     {r₁ r₂ : LazyCommitted wDataVars → Columns → OracleComp LSpec Bool}
-    (hc : ∀ masks, REq (c₁ masks) (c₂ masks)) (hp : ∀ committed q value, REq (p₁ committed q value) (p₂ committed q value))
+    (hc : ∀ masks, REq (c₁ masks) (c₂ masks))
+    (hp : ∀ committed q value, REq (p₁ committed q value) (p₂ committed q value))
     (hr : ∀ committed cols, OEq (r₁ committed cols) (r₂ committed cols)) :
     OEq (gameWith start c₁ p₁ r₁) (gameWith start c₂ p₂ r₂) := by
   unfold gameWith

@@ -34,7 +34,8 @@ open Classical in
 /-- **A choice as a first phase's result**: a pair in the relation decides by the distinguisher; another is replaced by
 the default pair, deciding `false`. -/
 noncomputable def goodOf (c : ZkChoice) : GoodStart :=
-  if h : Relation c.statement c.witness then ⟨(c.statement, c.witness, fun proof ↦ liftE (c.distinguish proof)), Or.inl h⟩
+  if h : Relation c.statement c.witness then
+    ⟨(c.statement, c.witness, fun proof ↦ liftE (c.distinguish proof)), Or.inl h⟩
   else ⟨(default, default, fun _ ↦ pure false), Or.inr fun _ ↦ rfl⟩
 
 /-- A choice's statement as a first phase's is of bounded size. -/
@@ -214,11 +215,19 @@ theorem zeroKnowledge_both_of_steps (hb : ClaimBounded) (hreal : RealClosePre) (
     Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
   ⟨zeroKnowledge_of_steps hb (realClose_of_pre hreal) hend, zeroKnowledgePre_of_steps hb hreal hend⟩
 
-/-- info: 'Membership.Zk.Compose.zeroKnowledge_both_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/--
+info: 'Membership.Zk.Compose.zeroKnowledge_both_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
 #guard_msgs in
 #print axioms zeroKnowledge_both_of_steps
 
-/-- info: 'Membership.Zk.Compose.zeroKnowledgePre_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Membership.Zk.Compose.realClose_of_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms realClose_of_pre
+
+/--
+info: 'Membership.Zk.Compose.zeroKnowledgePre_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
 #guard_msgs in
 #print axioms zeroKnowledgePre_of_steps
 

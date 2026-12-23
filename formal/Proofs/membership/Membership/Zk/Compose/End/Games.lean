@@ -198,9 +198,10 @@ section T
 
 attribute [local instance] tZkLayout
 
-/-- **`T`'s environment** after a first phase `start` (as `envWWith`): `W`'s masks and its Merkle-lazy commitment on the simulator's table, `α`, `T`'s data;
-from `T`'s commitment, `s` and the claims, `W`'s Merkle-lazy opening at its point with the data's value there, the
-index's opening, `T`'s point; from `T`'s opening, the distinguisher. `false` if `T` is refused at every attempt (by the game). -/
+/-- **`T`'s environment** after a first phase `start` (as `envWWith`): `W`'s masks and its Merkle-lazy commitment on
+the simulator's table, `α`, `T`'s data; from `T`'s commitment, `s` and the claims, `W`'s Merkle-lazy opening at its
+point with the data's value there, the index's opening, `T`'s point; from `T`'s opening, the decision. `false` if `T`
+is refused at every attempt (by the game). -/
 noncomputable def envTWith (start : OracleComp ESpec Start) : Environment := do
   let (statement, witness, decide) ← start
   let (index, cols) ← prefixE witness
