@@ -87,6 +87,38 @@ theorem pushesBilinear_eq (spec : VerifierSpec) (at_ : AtT) (p q : Array E) : pu
   unfold pushesBilinear groupValue atomsOf atomsE optMul
   rcases spec.sums with _ | plan <;> rfl
 
+/-- The reduction's result with the sumcheck fold. -/
+def sumcheckResult (spec : VerifierSpec) (head : Head) (r1 r2 : List E) (g1 g2 e1 e2 sigmaT : E)
+    (quotient : Spec.Pi2.Claim) : Reduced :=
+  let w := digits head.t spec.logN
+  let witnessPoint := fun (rho : List E) ↦
+    padded (rho ++ (w.toList.drop spec.logRow).take (spec.logN - spec.logRow)) (stackVars spec.logN).1
+  { scalars := head.scalars, pairPoints := head.scalars.map pairPoint, hashes := head.hashes
+    publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
+    witnessOod := head.witnessOod, quotientOod := head.quotientOod
+    witness := (witnessPoint r1, g1 * e1), quotient
+    setup := (padded (w.toList.take spec.logN) (stackVars spec.logN).2.2, sigmaT),
+    witness2 := some (witnessPoint r2, g2 * e2) }
+
+theorem reduceSumcheckWith_eq (spec : VerifierSpec) (head : Head) :
+    reduceSumcheckWith keccakPerm spec head =
+      (Spec.Pi2.sumcheckRounds keccakPerm (2 * spec.logRow) >>= fun tpl ↦ nextScalar >>= fun g1 ↦
+        nextScalar >>= fun g2 ↦
+        let r1 := tpl.2.1.toList.take spec.logRow
+        let r2 := tpl.2.1.toList.drop spec.logRow
+        let at_ := atT spec head.scalars.toArray head.alpha head.gamma head.t
+        let p := eqCells at_.w r1 g1
+        let q := eqCells at_.w r2 g2
+        let nd := pushesBilinear spec at_ p q
+        let e1 := r1.foldl (fun acc x ↦ acc * (1 + x)) 1
+        let e2 := r2.foldl (fun acc x ↦ acc * (1 + x)) 1
+        let yc := head.t * at_.cDen * at_.w.back! * (head.alpha + head.t)
+        let solve := e1 * e2 * head.t * at_.cDen * nd.2 * at! p 0
+        let sigmaT := head.t + (tpl.2.2 + e1 * e2 * yc * nd.1) * solve⁻¹
+        requireNonzero solve >>= fun _ ↦
+        quotientClaim at_.w head.alpha head.t sigmaT nd.2 at_.cDen (fun z _ _ cH ↦ z * cH * at_.cNum * nd.2 + tpl.1)
+          >>= fun quotient ↦ Pure.pure (sumcheckResult spec head r1 r2 g1 g2 e1 e2 sigmaT quotient)) := rfl
+
 namespace Ctx
 
 variable (C : Ctx)
