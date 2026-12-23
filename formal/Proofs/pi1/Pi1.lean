@@ -51,6 +51,7 @@ public import Pi1.Sound.Code.Out
 public import Pi1.Piop
 -- WP-π1s3: the numbers, the assembly
 public import Pi1.Ids.Nums
+public import Pi1.Sound.Holds
 
 /-!
 # Pi1

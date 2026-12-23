@@ -386,13 +386,13 @@ theorem rootP_le (weights : List E) (beta : E) : (rootP S c2 weights beta).natDe
 
 /-! ## The heap's blocks -/
 
-/-- The memory's pull fingerprint's bound. -/
-def memB (S : Shape) : ℕ := 0 + 0 + 2 ^ m3 S + 2 ^ m1 S + 2 ^ m1 S
+/-- The memory's pull fingerprint's bound (`C1`'s and the setup's variables `a1`, `a3`). -/
+def memB (a1 a3 : ℕ) : ℕ := 0 + 0 + 2 ^ a3 + 2 ^ a1 + 2 ^ a1
 
 /-- The bytecode's pull fingerprint's bound. -/
-def bcB (S : Shape) : ℕ := 0 + 2 ^ m3 S + 2 ^ m1 S
+def bcB (a1 a3 : ℕ) : ℕ := 0 + 2 ^ a3 + 2 ^ a1
 
-theorem memPullP_le (weights : List E) (beta : E) : (memPullP S c1 setup weights beta).natDegree ≤ memB S := by
+theorem memPullP_le (weights : List E) (beta : E) : (memPullP S c1 setup weights beta).natDegree ≤ memB (m1 S) (m3 S) := by
   unfold memPullP memB
   refine ndeg_add (ndeg_add (ndeg_add (ndeg_add (ndeg_C _) (ndeg_C _))
     (ndeg_Cmul _ ((suP_le S setup _ _).trans (sum_le_pow _ _ natDegree_digitP))))
@@ -401,7 +401,7 @@ theorem memPullP_le (weights : List E) (beta : E) : (memPullP S c1 setup weights
   exact ndeg_Cmul _ (c1P_le S c1 _ (by simp))
 
 theorem bcPullP_le (alphas weights : List E) (beta : E) :
-    (bcPullP S c1 setup alphas weights beta).natDegree ≤ bcB S := by
+    (bcPullP S c1 setup alphas weights beta).natDegree ≤ bcB (m1 S) (m3 S) := by
   unfold bcPullP bcB
   refine ndeg_add (ndeg_add (ndeg_C _) ((suP_le S setup _ _).trans (sum_le_pow _ _ fun l ↦ ?_)))
     (ndeg_Cmul _ (c1P_le S c1 _ (by simp)))
@@ -409,28 +409,28 @@ theorem bcPullP_le (alphas weights : List E) (beta : E) :
   · rw [natDegree_C]; exact Nat.zero_le _
   · exact (natDegree_digitP _).trans (Nat.pow_le_pow_right (by norm_num) (Nat.sub_le _ _))
 
-/-- A quotient's bound from its chunks. -/
-def quotB (S : Shape) (sizes : List ℕ) : ℕ := 2 ^ m2 S + (sizes.map (2 ^ ·)).sum
+/-- A quotient's bound from its chunks (`C2`'s variables `a2`). -/
+def quotB (a2 : ℕ) (sizes : List ℕ) : ℕ := 2 ^ a2 + (sizes.map (2 ^ ·)).sum
 
-/-- **A heap block's leaf identity's bound.** -/
-def blockB (S : Shape) (b : Block) : ℕ :=
+/-- **A heap block's leaf identity's bound**, at the tables' heights and the stacks' variables `a1, a2, a3`. -/
+def blockB (heights : List ℕ) (a1 a2 a3 : ℕ) (b : Block) : ℕ :=
   match b.leaves with
-  | .unused => 2 ^ m2 S + 0
+  | .unused => 2 ^ a2 + 0
   | .memory =>
-    (2 ^ m2 S + memB S) + (quotB S (chunks (Spec.Pi1.degree (2 * (2 ^ b.r - 1)) (2 ^ b.r) + 1)) + 2 ^ b.r) +
-      (memB S + (0 + 2 ^ m1 S))
+    (2 ^ a2 + memB a1 a3) + (quotB a2 (chunks (Spec.Pi1.degree (2 * (2 ^ b.r - 1)) (2 ^ b.r) + 1)) + 2 ^ b.r) +
+      (memB a1 a3 + (0 + 2 ^ a1))
   | .bytecode =>
-    (2 ^ m2 S + bcB S) + (quotB S (chunks (Spec.Pi1.degree (2 * (2 ^ b.r - 1)) (2 ^ b.r) + 1)) + 2 ^ b.r) +
-      (bcB S + (0 + 2 ^ m1 S))
+    (2 ^ a2 + bcB a1 a3) + (quotB a2 (chunks (Spec.Pi1.degree (2 * (2 ^ b.r - 1)) (2 ^ b.r) + 1)) + 2 ^ b.r) +
+      (bcB a1 a3 + (0 + 2 ^ a1))
   | .table t =>
-    let zB := 2 ^ S.heights.getD t 0 + 2 ^ S.heights.getD t 0
+    let zB := 2 ^ heights.getD t 0 + 2 ^ heights.getD t 0
     let nf := nFlushes (tables.getD t default)
-    (2 ^ m2 S + ((nf * (2 * 2 ^ m1 S) + 2 ^ b.r) + 2 * zB)) +
-      (quotB S (chunks (tableLeafCount (tables.getD t default) b.r)) + (2 ^ b.r + zB)) +
-      ((nf * (2 * 2 ^ m1 S) + 2 ^ b.r) + 2 * zB)
+    (2 ^ a2 + ((nf * (2 * 2 ^ a1) + 2 ^ b.r) + 2 * zB)) +
+      (quotB a2 (chunks (tableLeafCount (tables.getD t default) b.r)) + (2 ^ b.r + zB)) +
+      ((nf * (2 * 2 ^ a1) + 2 ^ b.r) + 2 * zB)
 
 theorem blockP_le (bits : List (List E)) (alphas : List E) (beta : E) (b : Block) (index : ℕ) :
-    (blockP S c1 c2 setup bits alphas beta b index).natDegree ≤ blockB S b := by
+    (blockP S c1 c2 setup bits alphas beta b index).natDegree ≤ blockB S.heights (m1 S) (m2 S) (m3 S) b := by
   have hR : (c2P S c2 .heap (mixP b)).natDegree ≤ 2 ^ m2 S :=
     (c2P_le S c2 _ _).trans (sum_le_pow _ _ (mixP_le b))
   obtain ⟨leaves, r, pos⟩ := b
@@ -460,7 +460,8 @@ end Cons
 
 /-- **The identities' degrees' bound** at a shape. -/
 def degTotal (S : Shape) : ℕ :=
-  treeB S + (0 + (wB S (2 * 2 ^ S.heights.getD opSha3 0) + (S.heap.blocks.map (blockB S)).sum))
+  treeB S + (0 + (wB S (2 * 2 ^ S.heights.getD opSha3 0) +
+    (S.heap.blocks.map (blockB S.heights (m1 S) (m2 S) (m3 S))).sum))
 
 /-- **`degBound`**: the identities' degrees sum to at most `degTotal`. -/
 theorem degBound (D : Dep) :
@@ -474,8 +475,8 @@ theorem degBound (D : Dep) :
     rw [← add_assoc, ← add_assoc, ← add_assoc]
     refine Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (treeP_le _ _) (rootP_le _ _ _ _))
       (wP_le _ _ _ _ _ _ _ (zb_natDegree_le D fd))) ?_
-    have e : D.shape.heap.blocks.map (blockB D.shape) =
-        D.shape.heap.blocks.zipIdx.map fun bi ↦ blockB D.shape bi.1 := by
+    have e : D.shape.heap.blocks.map (blockB D.shape.heights (m1 D.shape) (m2 D.shape) (m3 D.shape)) =
+        D.shape.heap.blocks.zipIdx.map fun bi ↦ blockB D.shape.heights (m1 D.shape) (m2 D.shape) (m3 D.shape) bi.1 := by
       conv_lhs => rw [← List.zipIdx_map_fst 0 D.shape.heap.blocks]
       rw [List.map_map]
       rfl

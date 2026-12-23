@@ -85,6 +85,58 @@ theorem relCountOf_bench8 : relCountOf Data.bench8 = 189 := by
   rw [tablesRels_eq, Pi1.Sound.Link.heap_bench8]
   decide +kernel
 
+/-! ## The identities' degrees -/
+
+theorem m1_reference : m1 Data.reference = 20 := by decide +kernel
+
+theorem m1_bench8 : m1 Data.bench8 = 18 := by decide +kernel
+
+theorem m3_reference : m3 Data.reference = 22 := by decide +kernel
+
+theorem m3_bench8 : m3 Data.bench8 = 22 := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem m2_reference : m2 Data.reference = 22 := by
+  unfold m2
+  rw [leafChunksOf_code]
+  unfold Pi1.Sound.Code.leafChunksOf
+  rw [Pi1.Sound.Link.heap_reference, Pi1.Sound.Link.constraintCount_reference]
+  decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem m2_bench8 : m2 Data.bench8 = 20 := by
+  unfold m2
+  rw [leafChunksOf_code]
+  unfold Pi1.Sound.Code.leafChunksOf
+  rw [Pi1.Sound.Link.heap_bench8, Pi1.Sound.Link.constraintCount_bench8]
+  decide +kernel
+
+set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 100000 in
+/-- **The identities' degrees at the reference shape**: at most `2^31`. -/
+theorem degTotal_reference : degTotal Data.reference ≤ 2 ^ 31 := by
+  unfold degTotal treeB wB consB slotB
+  simp only [m1_reference, m2_reference, m3_reference, Pi1.Sound.Link.heap_reference,
+    Pi1.Sound.Link.constraintCount_reference]
+  decide +kernel
+
+set_option maxRecDepth 100000 in
+/-- **The identities' degrees at the benchmark's shape**: at most `2^31`. -/
+theorem degTotal_bench8 : degTotal Data.bench8 ≤ 2 ^ 31 := by
+  unfold degTotal treeB wB consB slotB
+  simp only [m1_bench8, m2_bench8, m3_bench8, Pi1.Sound.Link.heap_bench8, Pi1.Sound.Link.constraintCount_bench8]
+  decide +kernel
+
+theorem degTotal_le {S : Shape} (hs : S ∈ Security.Pi1.shapes) : degTotal S ≤ 2 ^ 31 := by
+  rcases shapes_cases hs with rfl | rfl
+  · exact degTotal_reference
+  · exact degTotal_bench8
+
+theorem relCountOf_le {S : Shape} (hs : S ∈ Security.Pi1.shapes) : relCountOf S ≤ 189 := by
+  rcases shapes_cases hs with rfl | rfl
+  · rw [relCountOf_reference]; norm_num
+  · rw [relCountOf_bench8]
+
 end Pi1.Ids
 
 end
