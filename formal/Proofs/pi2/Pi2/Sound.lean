@@ -22,6 +22,7 @@ public import Pi2.Sound.S32
 public import Pi2.Sound.Holds
 public import Pi2.Sound.Cells
 public import Pi2.Sound.CommitRun
+public import Pi2.Sound.CommitFacts
 public import Pi2.Sound.ChainDefs
 public import Pi2.Sound.ChainGame
 public import Pi2.Sound.ChainRounds

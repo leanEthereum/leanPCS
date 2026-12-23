@@ -44,23 +44,23 @@ variable (A : Bytes → Option LeanPcs.Digest320)
 def levelsOf : Nat → Array LeanPcs.Digest320 → Option (List (Array LeanPcs.Digest320))
   | 0, level => some [level]
   | k + 1, level => do
-    let parents ← (Array.range (2 ^ k)).mapM fun j ↦
+    let parents ← (List.range (2 ^ k)).mapM fun j ↦
       A (LeanPcs.digestBytes (level.getD (2 * j) default) ++ LeanPcs.digestBytes (level.getD (2 * j + 1) default) ++
         [LeanPcs.shakeTag])
-    let rest ← levelsOf k parents
+    let rest ← levelsOf k parents.toArray
     pure (level :: rest)
 
 /-- The root of the tree of a word's `2^height` leaves (`LeanPcs.Prover.buildTreeM`). -/
 def rootOf (height : Nat) (word : Word) : Option LeanPcs.Digest320 := do
-  let leaves ← (Array.range (2 ^ height)).mapM fun x ↦ A (leafBytes word x ++ [LeanPcs.shakeTag])
-  let levels ← levelsOf A height leaves
+  let leaves ← (List.range (2 ^ height)).mapM fun x ↦ A (leafBytes word x ++ [LeanPcs.shakeTag])
+  let levels ← levelsOf A height leaves.toArray
   pure ((levels.toArray.getD height #[]).getD 0 default)
 
 /-- The out-of-domain point of a root (`LeanPcs.oodPointWith`): coordinate `b` the element of the last `24` bytes of
 the Keccak-256 answer at `LeanPcs.oodInput n root b`. -/
 def oodPointOf (shape : LeanPcs.Shape) (root : LeanPcs.Digest320) : Option (List E) :=
   (List.range shape.n).mapM fun b ↦
-    (fun d ↦ LeanPcs.elementOfBytes ((KeccakHash.digestBytes (LeanPcs.truncate256 d)).drop (32 - 24))) <$>
+    (fun d ↦ LeanPcs.oodCoordinate (LeanPcs.truncate256 d)) <$>
       A (LeanPcs.oodInput shape.n root b ++ [LeanPcs.keccakTag])
 
 /-- **The honest commitment of `words`, recomputed from the answers `A`.** -/
