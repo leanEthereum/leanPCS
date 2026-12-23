@@ -64,13 +64,13 @@ theorem sized_gameEnv {choice : ZeroKnowledgeChoice} (q : GMove choice.n) (st : 
 
 /-- **`plant` costs at most `plantCost`** on an admitted layout. -/
 theorem plantMove_cost {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) (g : GameState choice.n) :
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice .plant).run g) callCost plantCost := by
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hvalid
+  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hvalid.zk
   have hh : zkHeight choice.n choice.logInvRate = choice.n - 4 + choice.logInvRate := by
     simp only [zkHeight, zkLevels, hl, Option.getD_some, List.head?_cons, Option.map_some]
-    exact levelHeight_first hvalid hl
-  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hvalid
+    exact levelHeight_first hvalid.zk hl
+  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hvalid.zk
   dsimp only at h2 h4
   unfold LeanPcs.maxVariables at h2
   have hn : choice.n + 2 ≤ 32 := h2
@@ -91,12 +91,12 @@ theorem plantMove_cost {choice : ZeroKnowledgeChoice}
 /-- **`announce` costs at most the distinguisher's calls and `openCost`** on an admitted
 layout. -/
 theorem announceMove_cost {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {Q₂ : Nat}
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂)
     (o : E) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice (.announce o)).run g) callCost (Q₂ + openCost) := by
-  obtain ⟨⟨-, h2, -, -⟩, -⟩ := hvalid
+  obtain ⟨⟨-, h2, -, -⟩, -⟩ := hvalid.zk
   dsimp only at h2
   unfold LeanPcs.maxVariables at h2
   have hn : choice.n + 2 ≤ 32 := h2
@@ -217,7 +217,7 @@ from states of size `N`, for a distinguisher that chooses its point in at most `
 run of the strategy of the honest table has a step with `Hit` with probability at most
 `hitErr N Q₂`. -/
 theorem hit_le_proved {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {N Q₂ : Nat} (s : RomSim) (c : RomCache)
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (s : RomSim) (c : RomCache)
     (hs : Sized3 N s c)
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂) :

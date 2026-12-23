@@ -127,18 +127,12 @@ theorem grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 /-! ## The bound -/
 
 set_option exponentiation.threshold 400 in
-/-- The terms of the bound are within `wordsError Q`. -/
+/-- The terms of the bound are `wordsError Q`. -/
 theorem goodError_add_le (Q : Nat) :
     goodError + freshError Q + grindError ≤ ((wordsError Q : ℚ) : ℝ) := by
-  have e : ((wordsError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 35) / 2 ^ 191 +
-      ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
-    simp only [wordsError]
-    push_cast
-    ring
-  rw [e]
-  unfold goodError freshError grindError
-  linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 1 / 2 ^ 200 + 2 ^ 34 / 2 ^ 191 +
-    2 ^ 36 / 2 ^ 309 ≤ 2 ^ 35 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
+  unfold goodError freshError grindError wordsError
+  push_cast
+  linarith
 
 /-- **The history turns bad rarely** (`EverBadLe`). -/
 theorem everBad_le : EverBadLe := by
@@ -151,7 +145,7 @@ theorem everBad_le : EverBadLe := by
   · rcases everBad_gBad h with h | h
     · exact .inl h
     · exact .inr (.inl h)
-  · have h0 : (0 : ℝ) ≤ goodError := by unfold goodError; positivity
+  · have h0 : (0 : ℝ) ≤ goodError := goodError_nonneg
     have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
     have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity
     rw [← ENNReal.ofReal_add h0 h1, ← ENNReal.ofReal_add (add_nonneg h0 h1) h2]

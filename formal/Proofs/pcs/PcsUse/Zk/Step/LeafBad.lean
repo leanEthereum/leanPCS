@@ -41,20 +41,13 @@ open scoped ENNReal
 /-! ## The error terms -/
 
 set_option exponentiation.threshold 400 in
-/-- The terms of the bound are within `leafBadError Q`. -/
+/-- The terms of the bound are `leafBadError Q`. -/
 theorem leafTerms_le (Q : Nat) :
     goodError + leafError + freshError Q + grindError ≤
       ((leafBadError Q : ℚ) : ℝ) := by
-  have e : ((leafBadError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 36) / 2 ^ 191 +
-      ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
-    simp only [leafBadError]
-    push_cast
-    ring
-  rw [e]
-  unfold goodError leafError freshError grindError
-  linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
-    1 / 2 ^ 200 + 2 ^ 34 / 2 ^ 191 + 2 ^ 36 / 2 ^ 309 ≤ 2 ^ 36 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by
-    norm_num]
+  unfold goodError leafError freshError grindError leafBadError
+  push_cast
+  linarith
 
 /-! ## The bound -/
 
@@ -94,7 +87,7 @@ theorem leafBad_le_proved :
   refine ((prEvent_bind_mono _ _ _ fun c ↦
     (turnsLeafBadPlain_le_hiding c).trans (turnsLeafBadPlain_hiding_le c)).trans
       hideal).trans ?_
-  have h0 : (0 : ℝ) ≤ goodError + leafError := by unfold goodError leafError; positivity
+  have h0 : (0 : ℝ) ≤ goodError + leafError := add_nonneg goodError_nonneg leafError_nonneg
   have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
   have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity
   rw [← ENNReal.ofReal_add h0 h1, ← ENNReal.ofReal_add (add_nonneg h0 h1) h2]

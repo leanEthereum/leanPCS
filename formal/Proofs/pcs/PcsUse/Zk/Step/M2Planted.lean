@@ -399,15 +399,15 @@ theorem Quiet.prefix {x : OracleComp LSpec α} (hx : Quiet x) (l : List Bytes) :
   hx.mono fun _ _ hw ↦ hw ▸ List.nil_prefix
 
 /-- **The commitment plants the leaves of the first masks it tries.** -/
-theorem plants_lazyCommit {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n) :
+theorem plants_lazyCommit {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Plants (lazyCommit lazyOps pick logInvRate masks) fun _ w ↦
         w <+: masks.flatMap fun m ↦ leafContents (n - 4 + logInvRate)
           (stackWordFast (n + 2) logInvRate (pick.committed m).toArray)
   | [] => (quiet_pure _).prefix _
   | m :: rest => by
-    obtain ⟨first, tail, hl, -⟩ := ladder_zkValid hv
-    have hh := levelHeight_first hv hl
+    obtain ⟨first, tail, hl, -⟩ := ladder_zkValid hv.zk
+    have hh := levelHeight_first hv.zk hl
     unfold lazyCommit
     split
     · exact (quiet_pure _).prefix _
@@ -456,7 +456,7 @@ theorem lazyGame_eq (distinguisher : ZeroKnowledgeDistinguisher) :
 
 /-- **The game after the masks plants the leaves of the first masks the commitment tries.** -/
 theorem plants_afterMasks (choice : ZeroKnowledgeChoice)
-    (hv : ZkValid choice.n choice.logInvRate) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
+    (hv : ZkLayout.Valid choice.n choice.logInvRate) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     Plants (afterMasks choice masks) fun _ w ↦
       w <+: masks.flatMap (plantedLeaves choice.n choice.logInvRate choice.data) := by
   unfold afterMasks
@@ -481,7 +481,7 @@ open scoped ENNReal
 /-- **`M2` from the masks**: a bound on the probability that two leaves among those of all the
 masks are equal, at every shape of the layout, bounds the probability of `M2`. -/
 theorem prEvent_m2_le {ε : ℝ≥0∞}
-    (h : ∀ (n logInvRate : Nat) (data : Vector K (2 ^ n)), ZkValid n logInvRate →
+    (h : ∀ (n logInvRate : Nat) (data : Vector K (2 ^ n)), ZkLayout.Valid n logInvRate →
       Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n logInvRate data masks] ≤ ε)
     (distinguisher : ZeroKnowledgeDistinguisher) :
     Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ε := by

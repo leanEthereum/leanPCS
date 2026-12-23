@@ -390,7 +390,8 @@ good, the leaves whose lane the out-of-domain point vanishes on, a proof of work
 nonce, and the freshness of the oracles' answers, for a leaf of a planted tree to stop being
 hidden. -/
 def leafBadError (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 36) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
+  ZkLayout.goodError + ZkLayout.leafError +
+    (((Q : Rat) + 2 ^ 34) / 2 ^ 191 + ((Q : Rat) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200)
 
 /-- The error of `M1`: each call of `H` meets a planted leaf that is not opened with probability
 at most `2^-1088` for each leaf, for good challenges, and the challenges are good but rarely. -/
@@ -408,7 +409,19 @@ def lazyError (Q : Nat) : Rat := m1Error Q + m2Error
 the first of which holds the first round message, uniform given the commitment; then, every
 challenge fresh, the challenges for which the opening does not hide the data. -/
 def wordsError (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 35) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
+  ZkLayout.goodError + (((Q : Rat) + 2 ^ 34) / 2 ^ 191 + ((Q : Rat) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200)
+
+theorem leafBadError_nonneg (Q : Nat) : 0 ≤ leafBadError Q :=
+  add_nonneg (add_nonneg ZkLayout.goodError_nonneg ZkLayout.leafError_nonneg) (by positivity)
+
+theorem m1Error_nonneg (Q : Nat) : 0 ≤ m1Error Q :=
+  add_nonneg (leafBadError_nonneg Q) (by positivity)
+
+theorem lazyError_nonneg (Q : Nat) : 0 ≤ lazyError Q :=
+  add_nonneg (m1Error_nonneg Q) (by unfold m2Error; positivity)
+
+theorem wordsError_nonneg (Q : Nat) : 0 ≤ wordsError Q :=
+  add_nonneg ZkLayout.goodError_nonneg (by positivity)
 
 /-- **The error of the refusals' step**: every commitment refused, each by an out-of-domain
 point, a fresh hash of its root, with a coordinate in `K`. The first attempt is refused with

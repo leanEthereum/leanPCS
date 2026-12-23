@@ -105,6 +105,15 @@ theorem table_eq_add {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ 
       addWords (ZkLayout.table data (Vector.replicate _ 0)) (ZkLayout.table (Vector.replicate _ 0) masks) := by
   rw [← table_add, addWords_zero, zero_addWords]
 
+/-- **The value of the data is additive**, at an admitted shape. -/
+theorem value_add {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
+    (a b : Vector K (2 ^ n)) (p : Vector E n) :
+    ZkLayout.value (addWords a b) p = ZkLayout.value a p + ZkLayout.value b p := by
+  rw [← ZkLayoutFacts.layoutEval hvalid (addWords a b) (Vector.replicate _ 0) p,
+    ← ZkLayoutFacts.layoutEval hvalid a (Vector.replicate _ 0) p,
+    ← ZkLayoutFacts.layoutEval hvalid b (Vector.replicate _ 0) p, ← evalWords_add, ← table_add,
+    addWords_zero]
+
 /-! ## The shift of the masks -/
 
 /-- **The simulator's masks for the honest prover's**: the honest masks, plus masks that complete

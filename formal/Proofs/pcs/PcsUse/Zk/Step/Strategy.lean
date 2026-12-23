@@ -420,14 +420,14 @@ theorem gameMove_announce_run (choice : ZeroKnowledgeChoice) (oodValue : E)
 /-- **The game after an accepted commitment is the attempt's moves in the environment, then the
 end**, from a state of the game that holds the planted levels. -/
 theorem commitTail_some {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) (pick : Pick choice.n)
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) (pick : Pick choice.n)
     (masks : Vector K (2 ^ (choice.n + 2))) (oodPoint : List E) (g : GameState choice.n) :
     commitTail choice pick (some ⟨masks, g.levels,
         ⟨plantedRoot choice.n choice.logInvRate g.levels,
           evalWords (pick.committed masks) oodPoint⟩⟩) =
       ((attemptMoves pick choice.logInvRate masks oodPoint).interp (gameMove choice)).run g >>=
         fun z ↦ gameEnd choice z.2 := by
-  obtain ⟨first, rest, hladder, -⟩ := ladder_zkValid hvalid
+  obtain ⟨first, rest, hladder, -⟩ := ladder_zkValid hvalid.zk
   rw [attemptMoves, Rpm.Free.interp_query, StateT.run_bind, gameMove_announce_run, commitTail]
   simp only [bind_assoc]
   refine bind_congr fun pd ↦ ?_
@@ -506,7 +506,7 @@ theorem inRom_liftCoins
 planted, and the commitment is made at the first out-of-domain point if the second has no
 coordinate in `K`; otherwise the next masks are taken. -/
 theorem inRom_lazyCommit_cons (hnote : ∀ leaves, base.note leaves = pure ()) {n logInvRate : Nat}
-    (hvalid : ZkValid n logInvRate) (pick : Pick n) (masks : Vector K (2 ^ (n + 2)))
+    (hvalid : ZkLayout.Valid n logInvRate) (pick : Pick n) (masks : Vector K (2 ^ (n + 2)))
     (rest : List (Vector K (2 ^ (n + 2)))) :
     inRom base (lazyCommit lazyOps pick logInvRate (masks :: rest)) =
       inRom base (plantStep n logInvRate >>= fun y ↦
@@ -514,8 +514,8 @@ theorem inRom_lazyCommit_cons (hnote : ∀ leaves, base.note leaves = pure ()) {
           pure (some ⟨masks, y.1,
             ⟨plantedRoot n logInvRate y.1, evalWords (pick.committed masks) y.2.1⟩⟩)
         else lazyCommit lazyOps pick logInvRate rest) := by
-  obtain ⟨first, rest', hladder, -⟩ := ladder_zkValid hvalid
-  have hmin : ¬(n + 2 < Zk.minVariables) := Nat.not_lt.mpr hvalid.2
+  obtain ⟨first, rest', hladder, -⟩ := ladder_zkValid hvalid.zk
+  have hmin : ¬(n + 2 < Zk.minVariables) := Nat.not_lt.mpr hvalid.zk.2
   have hh : zkHeight n logInvRate = levelHeight (n + 2) first.whir := by
     simp only [zkHeight, zkLevels, hladder, Option.getD_some, List.head?_cons, Option.map_some]
   have e : lazyCommit lazyOps pick logInvRate (masks :: rest) =
@@ -533,7 +533,7 @@ theorem inRom_lazyCommit_cons (hnote : ∀ leaves, base.note leaves = pure ()) {
 /-- **The Merkle-lazy commitment and the game after it are the strategy in the environment, then
 the end**, in the run, from a state of the game where no commitment was made. -/
 theorem inRom_commitTail (hnote : ∀ leaves, base.note leaves = pure ())
-    (choice : ZeroKnowledgeChoice) (hvalid : ZkValid choice.n choice.logInvRate)
+    (choice : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
     (pick : Pick choice.n) :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (g : GameState choice.n), g.decide = none →
       inRom base (lazyCommit lazyOps pick choice.logInvRate masks >>= commitTail choice pick) =

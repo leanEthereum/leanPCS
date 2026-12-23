@@ -125,7 +125,7 @@ def SamplePost (choice : ZeroKnowledgeChoice) (N : Nat) (st : GState choice.n)
 
 /-- **The ideal law of the opened positions gives at most `2^9 - 3` positions**, on an admitted
 layout. -/
-theorem zkQueries_length {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) :
+theorem zkQueries_length {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) :
     ∀ positions ∈ support (zkQueries n logInvRate), positions.length + 3 ≤ 2 ^ 9 :=
   zkQueries_length_proved hvalid
 

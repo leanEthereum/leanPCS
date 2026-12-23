@@ -2,7 +2,7 @@ module
 
 public import PcsUse.Zk.Step.MerkleFollows
 public import PcsUse.Zk.Stop.Program
-public import LeanVM.Pcs.Zk.Alg.Layout
+public import PcsUse.Zk.AlgInterface
 
 /-!
 # The real game beside the Merkle-lazy game
@@ -26,7 +26,7 @@ set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanPcs.Natural (claimSeedWith_natural oodPointWith_natural)
 
@@ -98,15 +98,6 @@ theorem Coupled.bindZ_mem {e : List Bytes} {X : OracleComp LSpec α} (hX : IsZ X
   refine Coupled.of_pre (P := a = b ∧ b ∈ support X) (fun c s h ↦ ⟨h.1.1.1, h.2⟩) ?_
   rintro ⟨rfl, hb⟩
   exact (h a hb).mono (fun c s h ↦ ⟨h.1.1.2, h.1.2⟩) fun _ _ _ _ h ↦ h
-
-/-- The value of the layout's table at its point is the data's value at the data's point, on at
-least five variables. -/
-theorem multilinearEval_table_point' {n : Nat} (h5 : 5 ≤ n) (data : Vector K (2 ^ n))
-    (masks : Vector K (2 ^ (n + 2))) (p : Vector E n) :
-    multilinearEval ((ZkLayout.table data masks).toList.map ofK) (ZkLayout.point p).toList =
-      ZkLayout.value data p := by
-  obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by omega⟩
-  exact multilinearEval_table_point data masks p
 
 /-- The building of a tree is a computation of `ZSpec`. -/
 theorem isZ_buildTreeH (height : ℕ) (word : Word) :
@@ -184,7 +175,7 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (2 ^ n)) :
 
 /-- **The openings side by side**: from related caches and the commitments related, the same proof
 and the caches related. -/
-theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
+theorem Coupled.zkProve {n r : Nat} (hz : ZkLayout.Valid n r) (data : Vector K (2 ^ n))
     (cm : Committed ⟨n + 2, r⟩) (lc : LazyCommitted n) (p : Vector E n) :
     Coupled [] (zkProveStopH lazyOps.hash lazyOps.perm cm p grindTries)
       (lazyProve lazyOps (realPick n data) r lc p
@@ -207,14 +198,12 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
     unfold proveStopH
     dsimp only
     simp only [hl, bind_assoc]
-    have h5 : 5 ≤ n := by
-      have := hz.2
-      simp only [minVariables] at this
-      omega
     have hv : cm.claimAt (ZkLayout.point p) =
         ⟨ZkLayout.point p, ZkLayout.value data p⟩ := by
       unfold Committed.claimAt
-      rw [hw, multilinearEval_table_point' h5]
+      rw [hw, show multilinearEval ((ZkLayout.table data lc.masks).toList.map ofK)
+        (ZkLayout.point p).toList = ZkLayout.value data p from
+        ZkLayoutFacts.layoutEval hz data lc.masks p]
     rw [hv, hw, hcomm, htree]
     simp only [realPick, List.head?_cons, Option.map_some, Option.getD_some]
     refine Coupled.bindZ_mem (isZ_oodPoint _ _) (I := fun c l ↦ TreesOK c l
@@ -222,7 +211,7 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
         lc.levels⟩) TreesOK.mono fun oodPoint hood ↦ ?_
     refine Coupled.bindZ (isZ_claimSeed _ _ _) TreesOK.mono fun seed ↦ ?_
     have hF := weakFollows_stopScript _ _ 1 Whir.initialFold _
-      (proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.1 hl (ZkLayout.table data lc.masks)
+      (proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.zk.1 hl (ZkLayout.table data lc.masks)
         (ZkLayout.point p).toList oodPoint (by simp) (length_oodPointWith hood)
         (ZkLayout.value data p) lc.commitment.oodValue)
     have hwalk := Coupled.walk grindTries (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))

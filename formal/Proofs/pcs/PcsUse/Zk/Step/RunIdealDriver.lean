@@ -1410,7 +1410,7 @@ theorem driverLeIdeal : DriverLeIdeal :=
 /-- **The opening's run against the ideal driver's**: the program, ended at the first fold
 challenge of level `0` in `K`, keeps its moves and its budget. -/
 theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
     (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
@@ -1427,25 +1427,25 @@ theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
           (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed)
             ε state)}[Ev w.2.heard] +
         ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
-  obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid
+  obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid.zk
   have hl' : zkLevels choice.n choice.logInvRate = first :: rest' := by
     simp only [zkLevels, hl, Option.getD_some]
   -- the levels' proofs of work and budget
   have hq : ∀ level ∈ first :: rest',
       level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Whir.queryGrindingBits := by
-    obtain ⟨f2, r2, hl2, -, -, -, hq2⟩ := LeanPcs.Complete.exists_ladder hvalid.1
+    obtain ⟨f2, r2, hl2, -, -, -, hq2⟩ := LeanPcs.Complete.exists_ladder hvalid.zk.1
     have e : some (first :: rest') = some (f2 :: r2) := hl.symm.trans hl2
     injection e with e
     rw [e]
     exact hq2
   have hcr : Calls.Crude (first :: rest') := by
-    obtain ⟨f3, r3, hl3, hcr3⟩ := Calls.ladder_crude hvalid.1
+    obtain ⟨f3, r3, hl3, hcr3⟩ := Calls.ladder_crude hvalid.zk.1
     have e : some (first :: rest') = some (f3 :: r3) := hl.symm.trans hl3
     injection e with e
     rw [e]
     exact hcr3
   have hn : choice.n + 2 ≤ 32 := by
-    have := hvalid.1.2.1
+    have := hvalid.zk.1.2.1
     unfold LeanPcs.maxVariables at this
     exact this
   have hM := moves_stopInK _ 1 Whir.initialFold

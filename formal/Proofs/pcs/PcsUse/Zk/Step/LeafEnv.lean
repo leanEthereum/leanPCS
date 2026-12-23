@@ -45,25 +45,25 @@ open scoped ENNReal
 
 /-! ## A point that hides the data -/
 
-/-- An element of `E` outside `K`. -/
-def outsideK : E := ⟨0, 1, 0⟩
+open Classical in
+/-- A point that hides the data, if there is one (`ZkLayoutFacts.existsHiding`). -/
+noncomputable def hidingPoint (n : Nat) : Vector E n :=
+  if h : ∃ q : Vector E n, ZkLayout.hides q = true then h.choose else Vector.replicate n 0
 
-/-- A point all of whose coordinates are outside `K`. -/
-def hidingPoint (n : Nat) : Vector E n := Vector.replicate n outsideK
+/-- `hidingPoint` hides the data if some point does. -/
+theorem hides_hidingPoint {n : Nat} (hn : ∃ q : Vector E n, ZkLayout.hides q = true) :
+    ZkLayout.hides (hidingPoint n) = true := by
+  unfold hidingPoint
+  split
+  · next h => exact h.choose_spec
+  · next h => exact absurd hn h
 
-/-- The point of coordinates outside `K` hides the data, of at least `2^7` words. -/
-theorem hides_hidingPoint {n : Nat} (hn : 7 ≤ n) : ZkLayout.hides (hidingPoint n) = true := by
-  have h : (!inK outsideK) = true := by decide
-  simp only [ZkLayout.hides, hidingPoint, Vector.toList_replicate, List.take_replicate,
-    List.filter_replicate, h, ↓reduceIte, List.length_replicate, decide_eq_true_eq]
-  omega
-
-/-- A point if it hides the data, and the point of coordinates outside `K` otherwise. -/
-def hidePoint {n : Nat} (p : Vector E n) : Vector E n :=
+/-- A point if it hides the data, and `hidingPoint` otherwise. -/
+noncomputable def hidePoint {n : Nat} (p : Vector E n) : Vector E n :=
   if ZkLayout.hides p = true then p else hidingPoint n
 
-/-- `hidePoint` gives a point that hides the data, of at least `2^7` words. -/
-theorem hides_hidePoint {n : Nat} (hn : 7 ≤ n) (p : Vector E n) :
+/-- `hidePoint` gives a point that hides the data, if some point does. -/
+theorem hides_hidePoint {n : Nat} (hn : ∃ q : Vector E n, ZkLayout.hides q = true) (p : Vector E n) :
     ZkLayout.hides (hidePoint p) = true := by
   rw [hidePoint]
   split_ifs with h
@@ -71,7 +71,7 @@ theorem hides_hidePoint {n : Nat} (hn : 7 ≤ n) (p : Vector E n) :
 
 /-- **A choice whose point hides the data**: the same layout, data and decision, and the point
 of the choice read through `hidePoint`. Reducible, so that its layout is the choice's. -/
-@[reducible] def hidingChoice (c : ZeroKnowledgeChoice) : ZeroKnowledgeChoice :=
+@[reducible] noncomputable def hidingChoice (c : ZeroKnowledgeChoice) : ZeroKnowledgeChoice :=
   ⟨c.n, c.logInvRate, c.data,
     fun commitment ↦ c.choosePoint commitment >>= fun pd ↦ pure (hidePoint pd.1, pd.2)⟩
 
@@ -179,14 +179,14 @@ theorem keeps_driveLazy (fuel : Nat) {A : Type} (height : Nat) (q : Move Word)
     · exact keeps_pure (TreeInv.of_stopped rfl)
 
 /-- The height of the tree of level `0`, on an admitted layout. -/
-theorem zkHeight_eq {n logInvRate : Nat} (h : ZkValid n logInvRate) :
+theorem zkHeight_eq {n logInvRate : Nat} (h : ZkLayout.Valid n logInvRate) :
     zkHeight n logInvRate = n - 4 + logInvRate := by
-  obtain ⟨first, rest, hl, -⟩ := ladder_zkValid h
-  rw [← levelHeight_first h hl]
+  obtain ⟨first, rest, hl, -⟩ := ladder_zkValid h.zk
+  rw [← levelHeight_first h.zk hl]
   simp only [zkHeight, zkLevels, hl, Option.getD_some, List.head?_cons, Option.map_some]
 
 /-- The first state of the run of an opening has the planted tree first. -/
-theorem treeInv_openDriver {n logInvRate : Nat} (h : ZkValid n logInvRate)
+theorem treeInv_openDriver {n logInvRate : Nat} (h : ZkLayout.Valid n logInvRate)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E n) (value : E)
     (oodPoint : List E) (seed : KeccakState) :
     TreeInv (n - 4 + logInvRate)
@@ -205,14 +205,11 @@ def AnswerOk {n : Nat} (height : Nat) : (q : GMove n) → q.Answer → Prop
 
 /-- **An `announce` of a hiding choice is answered by a point**, and starts a run with the
 planted tree first. -/
-theorem keeps_announce_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRate)
+theorem keeps_announce_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
     (o : E) (g : GameState c.n) :
     Keeps ((gameMove (hidingChoice c) (.announce o)).run g) fun y ↦
       TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧ y.1 ≠ none := by
-  have hn : 7 ≤ c.n := by
-    have := hvalid.2
-    simp only [Zk.minVariables] at this
-    omega
+  have hn := ZkLayoutFacts.existsHiding hvalid
   rw [gameMove_announce_run]
   show Keeps (lazyOps.lift (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _) _
   rw [lazyOps_lift_bind, bind_assoc]
@@ -224,7 +221,7 @@ theorem keeps_announce_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.
 
 /-- **A move of the environment of a hiding choice keeps the planted tree first and gives an
 answer with `AnswerOk`.** -/
-theorem keeps_gameMove_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRate)
+theorem keeps_gameMove_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
     (q : GMove c.n) (g : GameState c.n) (hg : TreeInv (c.n - 4 + c.logInvRate) g.driver) :
     Keeps ((gameMove (hidingChoice c) q).run g) fun y ↦
       TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧
@@ -275,7 +272,7 @@ theorem keeps_gameMove_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.
 
 /-- **A move of the environment of a hiding choice over `plainBase`** keeps the planted tree
 first and gives an answer with `AnswerOk`, on the support of the move. -/
-theorem answerOk_step (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRate)
+theorem answerOk_step (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
     (q : GMove c.n) (st : GameState c.n × (RomSim × RomCache))
     (hst : TreeInv (c.n - 4 + c.logInvRate) st.1.driver) :
     ∀ z ∈ support ((gameEnv plainBase (hidingChoice c) q).run st),
@@ -293,7 +290,7 @@ theorem answerOk_step (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRa
 /-- **The histories of the run of a hiding choice**, on an admitted layout, from the game's
 first state: each `announce` is answered by a point, and the matrix `0` is opened at leaves of
 the tree of level `0` only. -/
-theorem hiding_run_ok (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRate) {α : Type}
+theorem hiding_run_ok (c : ZeroKnowledgeChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate) {α : Type}
     (strategy : Rpm.Free (GMove c.n) GMove.Answer α) (s : RomSim × RomCache) :
     ∀ y ∈ support (strategy.runTrace (gameEnv plainBase (hidingChoice c))
         (GameState.start c.n, s)),

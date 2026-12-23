@@ -8,14 +8,16 @@ public import PcsUse.Zk.Step.EverBad
 public import PcsUse.Zk.Step.RefuseClose
 
 /-!
-# leanPCS is zero knowledge
+# One leanPCS opening in a masked layout is zero knowledge
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Main.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-`zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Stop/Real.lean`,
-`Step/` and `Simulator.lean` (`zeroKnowledge_of_steps`). Every world after the real one runs the opening that stops at the first fold challenge of level `0` in
-`K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator:
+`zeroKnowledge_holds : ZeroKnowledge zkSimulator zkBound`, for any `ZkLayout` with its facts
+(`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`), from the steps of `Stop/Real.lean`, `Step/` and
+`Simulator.lean` (`zeroKnowledge_of_steps`). Every world after the real one runs the opening that
+stops at the first fold challenge of level `0` in `K`, on both sides of the Fiat-Shamir run
+(`stopInK`, `stopScript`), and so does the simulator:
 
 | step | from | to | error |
 | --- | --- | --- | --- |
@@ -25,9 +27,10 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Main.lean` 
 | `RefuseClose` | `lazyWorld false fakePick` | `lazyWorld true fakePick` | `refuseError Q` |
 | `IdealEq` | `lazyWorld true fakePick` | the ideal world | `0` |
 
-The errors sum to at most the statement's `zeroKnowledgeBound Q` (`errors_le`): its first part is
-the freshness of the oracles' answers, linear in the calls, and the bad challenges of the opening;
-its second is the transfer's.
+The errors sum to at most `zkBound Q` (`errors_le`): the layout's bad challenges, twice
+`ZkLayout.goodError` and once `ZkLayout.leafError`; the freshness of the oracles' answers, linear in
+the calls, `(Q + 2^35) / 2^189`; and the transfer's `(Q + 2^82)² / 2^508`. In leanPCS's own layout
+the first part is below `2^-182`, and the bound is the statement's `zeroKnowledgeBound` but for it.
 -/
 
 @[expose] public section
@@ -54,21 +57,30 @@ theorem transferError_eq (Q : Nat) :
     Rpm.ofReal_ratCast_pow _ (by positivity), Rpm.ofReal_ratCast_ofNat, div_eq_mul_inv,
     ENNReal.inv_pow, Nat.cast_add, Nat.cast_pow, Nat.cast_ofNat]
 
+/-- **The zero-knowledge bound in a masked layout** for `Q` calls of `π` and `π⁻¹`: the layout's
+bad challenges, `2 · goodError + leafError`, then leanPCS's `zeroKnowledgeBound Q`,
+`(Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
+def zkBound (Q : Nat) : Rat :=
+  2 * ZkLayout.goodError + ZkLayout.leafError +
+    (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508)
+
 set_option exponentiation.threshold 1100 in
-/-- **The errors of the steps sum to at most the statement's bound.** -/
+/-- **The errors of the steps sum to at most the bound.** -/
 theorem errors_le (Q : Nat) :
     ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 + (lazyError Q + wordsError Q + refuseError Q) ≤
-      zeroKnowledgeBound Q := by
+      zkBound Q := by
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
-  unfold lazyError m1Error leafBadError m2Error wordsError refuseError zeroKnowledgeBound
-  linarith [show (2 ^ 36 + 2 ^ 35) / 2 ^ 191 + 2 * (2 ^ 37 / 2 ^ 309) +
-    2 ^ 82 / 2 ^ 1000 + 1 / 2 ^ 200 + 2 ^ 41 / 2 ^ 200 ≤ (2 ^ 35 : Rat) / 2 ^ 189 by norm_num,
-    show (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200) ≤ (Q : Rat) / 2 ^ 189 by
-      have : (2 : Rat) / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200 ≤ 1 / 2 ^ 189 := by
-        norm_num
-      calc (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200)
-          ≤ (Q : Rat) * (1 / 2 ^ 189) := mul_le_mul_of_nonneg_left this hQ
-        _ = (Q : Rat) / 2 ^ 189 := by ring]
+  unfold lazyError m1Error leafBadError m2Error wordsError refuseError zkBound
+  have hc : (2 : Rat) ^ 34 / 2 ^ 190 + 2 ^ 36 / 2 ^ 308 + 2 / 2 ^ 200 + 2 ^ 82 / 2 ^ 1000 +
+      1 / 2 ^ 200 + 2 ^ 41 / 2 ^ 200 ≤ 2 ^ 35 / 2 ^ 189 := by norm_num
+  have hq : (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200) ≤
+      (Q : Rat) / 2 ^ 189 := by
+    have : (2 : Rat) / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200 ≤ 1 / 2 ^ 189 := by
+      norm_num
+    calc (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200)
+        ≤ (Q : Rat) * (1 / 2 ^ 189) := mul_le_mul_of_nonneg_left this hQ
+      _ = (Q : Rat) / 2 ^ 189 := by ring
+  linarith
 
 /-! ## The chain -/
 
@@ -103,11 +115,11 @@ theorem bounds_of_chain {real ideal t l w r bound : Rat}
 
 /-! ## Zero knowledge -/
 
-/-- **leanPCS is zero knowledge in the random-permutation model**, for the simulator
-`zkSimulator`, from the steps. -/
+/-- **One opening in the layout is zero knowledge in the random-permutation model**, for the
+simulator `zkSimulator`, from the steps. -/
 theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
     (hwords : LazyCloseFake) (hrefuse : RefuseClose) (hideal : IdealEq) :
-    ZeroKnowledge zkSimulator := by
+    ZeroKnowledge zkSimulator zkBound := by
   intro distinguisher Q hD
   have h1 := hreal distinguisher Q hD
   rw [transferError_eq] at h1
@@ -115,9 +127,8 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
   have h3 := hwords distinguisher Q hD
   have h4 := hrefuse distinguisher Q hD
   rw [← hideal distinguisher] at h4
-  have hl : (0 : Rat) ≤ lazyError Q := by
-    unfold lazyError m1Error leafBadError m2Error; positivity
-  have hw : (0 : Rat) ≤ wordsError Q := by unfold wordsError; positivity
+  have hl : (0 : Rat) ≤ lazyError Q := lazyError_nonneg Q
+  have hw : (0 : Rat) ≤ wordsError Q := wordsError_nonneg Q
   have hr : (0 : Rat) ≤ refuseError Q := by unfold refuseError; positivity
   have ht : (0 : Rat) ≤ ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 :=
     div_nonneg (sq_nonneg _) (pow_nonneg (by norm_num) _)
@@ -127,9 +138,9 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
     (chain h4.2 h3.2 h2.2 h1.2)
   exact bounds_of_chain hri hir (errors_le Q)
 
-/-- **leanPCS is zero knowledge in the random-permutation model**, for the simulator
-`zkSimulator`. -/
-theorem zeroKnowledge_holds : ZeroKnowledge zkSimulator :=
+/-- **One leanPCS opening in a masked layout is zero knowledge in the random-permutation model**,
+for the simulator `zkSimulator`, within `zkBound`, given the layout's facts. -/
+theorem zeroKnowledge_holds : ZeroKnowledge zkSimulator zkBound :=
   zeroKnowledge_of_steps real_close_rom rom_close_lazy lazy_close_fake refuse_close ideal_eq
 
 end LeanPcs.Zk.Masked

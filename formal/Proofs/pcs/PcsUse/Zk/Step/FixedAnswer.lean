@@ -1,6 +1,7 @@
 module
 
 public import PcsUse.Zk.Step.Strategy
+public import PcsUse.Zk.Coupling
 import Mathlib.Algebra.CharP.Two
 
 /-!
@@ -233,7 +234,7 @@ out-of-domain point `z` has `n + 2` coordinates, none in `K`, along a rest of th
 answer to `announce`, if any, claims the data's value, gives the point `z` again and has good
 challenges completing the script's moves, a bijection of the masks carries the honest prover's
 moves to the simulator's. -/
-theorem attemptMoves_same {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem attemptMoves_same {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) (z : List E) (hlen : z.length = n + 2)
     (hall : (z.all fun x ↦ !inK x) = true) (σ : GHistory n)
     (hσ : ∀ (o : E) (p : Vector E n) (v : E) (z' : List E),
@@ -243,7 +244,7 @@ theorem attemptMoves_same {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
     ∃ g : Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2)), Function.Bijective g ∧
       ∀ masks, Same (attemptMoves (realPick n data) logInvRate masks z)
         (attemptMoves (fakePick n) logInvRate (g masks) z) σ := by
-  obtain ⟨κ, hκ⟩ := algFacts'.existsOodMask n logInvRate hvalid z hlen hall data
+  obtain ⟨κ, hκ⟩ := ZkLayoutFacts.existsOodMask hvalid z hlen hall data
   have hshift : ∀ masks, evalWords ((fakePick n).committed (addWords masks κ)) z =
       evalWords ((realPick n data).committed masks) z := fun masks ↦ by
     have e : ZkLayout.table data masks =
@@ -277,18 +278,17 @@ theorem attemptMoves_same {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
         · exact same_query_cons_of_ne (fun h ↦ ho (GMove.announce.inj h))
             (fun h ↦ ho (GMove.announce.inj h))
       · obtain ⟨rfl, rfl, coins, hgood, hwithin⟩ := hσ o p v z' List.mem_cons_self
-        have hp : ZkLayout.hides p = true := hgood.1
-        obtain ⟨first, rest, hladder, hfold, -⟩ := ladder_zkValid hvalid
+        have hp : ZkLayout.hides p = true := ZkLayoutFacts.hides_of_good hgood
+        obtain ⟨first, rest, hladder, hfold, -⟩ := ladder_zkValid hvalid.zk
         have hl : zkLevels n logInvRate = first :: rest := by
           simp only [zkLevels, hladder, Option.getD_some]
-        have hzero : evalWords (addWords data (fakeData p (ZkLayout.value data p))) p.toList =
-            0 := by
-          rw [evalWords_add, evalWords_fakeData algFacts' p hp, CharTwo.add_self_eq_zero]
-        obtain ⟨ρ, hinv⟩ := algFacts'.cancel n logInvRate hvalid p z' coins hgood _ hzero
+        have hzero : ZkLayout.value (addWords data (fakeData p (ZkLayout.value data p))) p = 0 := by
+          rw [value_add hvalid, evalWords_fakeData hvalid p hp, CharTwo.add_self_eq_zero]
+        obtain ⟨ρ, hinv⟩ := ZkLayoutFacts.cancel hvalid p z' coins hgood _ hzero
         refine ⟨shiftMasks z' p (ZkLayout.value data p) ρ,
           (shiftMasks_involutive z' p (ZkLayout.value data p) ρ).bijective, fun masks ↦ ?_⟩
         have hcommit := fake_committed_eval data z' p (ZkLayout.value data p) ρ masks
-          (evalWords_fakeMask algFacts' hvalid z' hlen hall p _) hinv.ood
+          (evalWords_fakeMask hvalid z' hlen hall p _) hinv.ood
         unfold attemptMoves
         rw [hcommit]
         by_cases ho : o = evalWords ((realPick n data).committed masks) z'
@@ -312,7 +312,7 @@ theorem attemptMoves_same {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
 /-- **The strategies of the two tables are followed alike** along a history that is not bad, the
 masks of the simulator's being those of the honest prover's with one table replaced by its image
 under a bijection. -/
-theorem gameStrategy_same {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem gameStrategy_same {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) :
     ∀ τ : GHistory n, ¬GBad logInvRate data τ →
       ∃ (i : Nat) (g : Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2))), Function.Bijective g ∧
@@ -390,7 +390,7 @@ theorem gameStrategy_same {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
 /-- **Lemma E, for any bad histories that hold those of `GBad`.** On an admitted layout, the
 strategies of the honest table and of the simulator's, each cut at the first bad history, follow
 every transcript to every result with the same probability, the masks drawn by `masksLaw`. -/
-theorem gameStrategy_fixedAnswerEquiv_of_bad {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem gameStrategy_fixedAnswerEquiv_of_bad {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) (bad : GHistory n → Prop)
     (hbad : ∀ τ, GBad logInvRate data τ → bad τ) :
     Common.Interactive.FixedAnswerEquiv (masksLaw (n + 2))
@@ -414,7 +414,7 @@ theorem gameStrategy_fixedAnswerEquiv_of_bad {n logInvRate : Nat} (hvalid : ZkVa
 /-- **Lemma E.** On an admitted layout, the strategies of the honest table and of the
 simulator's, each cut at the first bad history (`GBad`), are fixed-answer equivalent, the masks
 drawn by `masksLaw`. -/
-theorem gameStrategy_fixedAnswerEquiv {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem gameStrategy_fixedAnswerEquiv {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) :
     Common.Interactive.FixedAnswerEquiv (masksLaw (n + 2))
       (fun masks ↦ (gameStrategy (realPick n data) logInvRate masks).trim (GBad logInvRate data))

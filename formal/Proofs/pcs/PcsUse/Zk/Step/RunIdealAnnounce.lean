@@ -354,7 +354,7 @@ open Announce
 the point `z` of the planted root, for a distinguisher that chooses its point in at most `Q₂`
 calls, `announce` leaves what `AnnouncePost` says but with probability `announceErr N Q₂`. -/
 theorem announce_step_proved {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {N Q₂ : Nat} (st : GState choice.n)
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (st : GState choice.n)
     (z : List E) (o : E) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (hz : PointAt choice.n choice.logInvRate st.2.1
       (plantedRoot choice.n choice.logInvRate st.1.levels) z)
@@ -362,7 +362,7 @@ theorem announce_step_proved {choice : ZeroKnowledgeChoice}
       Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂) :
     Pr{let w ← (gameEnv plainBase choice (.announce o)).run st}[
         ¬AnnouncePost choice N Q₂ st z o w] ≤ ENNReal.ofReal (announceErr N Q₂) := by
-  have hn : choice.n + 2 ≤ 32 := hvalid.1.2.1
+  have hn : choice.n + 2 ≤ 32 := hvalid.zk.1.2.1
   have hcost := announceMove_cost hvalid hcalls o st.1
   have hsz := sized3_runS _ hcost hs
   have hsim := simInv_kept _ hcost hs hinv

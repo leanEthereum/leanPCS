@@ -35,7 +35,7 @@ set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)

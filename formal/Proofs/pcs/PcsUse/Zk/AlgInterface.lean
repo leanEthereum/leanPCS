@@ -70,6 +70,12 @@ class ZkLayoutFacts : Prop where
   layoutEval : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate →
     ∀ (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) (p : Vector E n),
       evalWords (ZkLayout.table data masks) (ZkLayout.point p).toList = ZkLayout.value data p
+  /-- Good challenges are at a point that hides the data. -/
+  hides_of_good : ∀ {n logInvRate : Nat} {p : Vector E n} {oodPoint : List E} {coins : Level0Coins},
+    ZkLayout.good n logInvRate p oodPoint coins → ZkLayout.hides p = true
+  /-- Some point hides the data. -/
+  existsHiding : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate →
+    ∃ p : Vector E n, ZkLayout.hides p = true
   /-- At a point that hides the data, some data takes any value. -/
   existsData : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate → ∀ p : Vector E n,
     ZkLayout.hides p = true → ∀ value : E, ∃ data : Vector K (2 ^ n), ZkLayout.value data p = value

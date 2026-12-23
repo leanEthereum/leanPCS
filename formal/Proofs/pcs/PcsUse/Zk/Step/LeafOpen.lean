@@ -10,8 +10,8 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LeafOp
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 `LeafOpen` (`Stop/IdealEvent.lean`): the challenges of an opening that no good challenges
-complete, or for which some leaf of the tree of level `0`, added to the opened positions or
-opened alone, makes the challenges `Bad`.
+complete, or good challenges that some leaf of the tree of level `0`, added to the opened positions
+or opened alone, makes not good.
 
 * `everBad_leafBad`: a history that turns bad (`LeafBad`) has a mismatch or an opening whose
   challenges are in `LeafOpen`, if the strategy follows it, each `announce` in it is answered by
@@ -112,12 +112,11 @@ theorem opened_of_plantClause {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pi
   · by_cases hzz : z.1 = z'
     · refine .inr ⟨o, p, v, z', hmem, ?_⟩
       by_contra hB
-      rw [LeafOpen, LeafLane, not_or, not_or, not_not, not_not, not_exists] at hB
-      obtain ⟨⟨coins, -, hgood⟩, -, hlane⟩ := hB
-      have hl := hlane leaf
-      rw [not_and, not_or] at hl
-      exact hno ⟨p, { coins with queries := [leaf] },
-        hzz ▸ good_queries hgood [leaf] (by simp [lowBits]) (hl hleaf).1, rfl⟩
+      rw [LeafOpen, not_or, not_not] at hB
+      obtain ⟨⟨coins, hcomp, hgood⟩, hall⟩ := hB
+      refine hno ⟨p, { coins with queries := [leaf] }, ?_, rfl⟩
+      by_contra hng
+      exact hall ⟨coins, hcomp, hgood, leaf, hleaf, .inl (hzz ▸ hng)⟩
     · exact .inl (.inr ⟨o, p, v, z', hmem, .inr ⟨z, hz, hacc, hzz⟩⟩)
 
 /-- **An opening with no good challenges for some leaf that a prefix of the history does not
@@ -134,22 +133,13 @@ theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ
     OpenedIn (LeafOpen n logInvRate) τ := by
   refine ⟨o, p, v, z', hp.subset hmem, ?_⟩
   by_contra hB
-  rw [LeafOpen, LeafLane, not_or, not_or, not_not, not_not, not_exists] at hB
-  obtain ⟨⟨coins, hcomp, hgood⟩, hlen, hlane⟩ := hB
-  have hq : coins.queries = (coinsOf (iopPart τ)).queries := hcomp.2.1
-  have hl := hlane leaf
-  rw [not_and, not_or] at hl
+  rw [LeafOpen, not_or, not_not] at hB
+  obtain ⟨⟨coins, hcomp, hgood⟩, hall⟩ := hB
   have hw' := (within_of_completes hcomp).of_prefix (iopPart_prefix hp)
-  have hlen' : coins.queries.length + 3 ≤ 2 ^ lowBits := by rw [hq]; exact hlen
-  have hl' : ¬LaneZero z' (leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries) := by
-    rw [hq]
-    exact (hl hleaf).2
-  refine hno ⟨{ coins with queries := otherRows (n - 4 + logInvRate) leaf coins.queries },
-    good_queries hgood _ ?_ hl', ⟨hw'.1, hw'.2.1, fun ps hps x hx ↦ ?_⟩, fun q hq ↦ ?_⟩
-  · have := List.length_filter_le
-      (fun q ↦ decide (q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf)) coins.queries
-    simp only [List.length_cons, otherRows]
-    omega
+  refine hno ⟨{ coins with queries := otherRows (n - 4 + logInvRate) leaf coins.queries }, ?_,
+    ⟨hw'.1, hw'.2.1, fun ps hps x hx ↦ ?_⟩, fun q hq ↦ ?_⟩
+  · by_contra hng
+    exact hall ⟨coins, hcomp, hgood, leaf, hleaf, .inr hng⟩
   · rw [otherRows, List.mem_filter, decide_eq_true_eq]
     exact ⟨hw'.2.2 ps hps x hx, hrows ps (hp.subset (mem_of_mem_iopPart hps)) x hx,
       fun h ↦ hop ⟨ps, hps, h ▸ hx⟩⟩

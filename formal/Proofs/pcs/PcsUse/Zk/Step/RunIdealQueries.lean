@@ -88,9 +88,9 @@ theorem sampleQueriesAux_length (depth : Nat) :
 
 /-- **The ideal law of the opened positions gives at most `2^9 - 3` positions**, on an admitted
 layout. -/
-theorem zkQueries_length_proved {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) :
+theorem zkQueries_length_proved {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) :
     ∀ positions ∈ support (zkQueries n logInvRate), positions.length + 3 ≤ 2 ^ 9 := by
-  obtain ⟨first, rest, hl, -, -, hq, -⟩ := ladder_zkValid hvalid
+  obtain ⟨first, rest, hl, -, -, hq, -⟩ := ladder_zkValid hvalid.zk
   intro positions hp
   simp only [zkQueries, zkLevels, hl, Option.getD_some, List.head?_cons, support_map,
     Set.mem_image] at hp

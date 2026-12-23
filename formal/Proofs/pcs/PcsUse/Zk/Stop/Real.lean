@@ -38,7 +38,7 @@ set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -443,11 +443,11 @@ theorem endOf_none {p : ℕ → Prop} (V : VerifierProgram (List E))
 /-- **For every tree hash and every permutation, the honest prover and the stopped one give the
 same proof**, on an admitted layout: where no fold challenge of level `0` is in `K` the two runs
 are one, and where one is both give none. -/
-theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
+theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvRate)
     (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : ℕ) :
     maskedProveH (M := Id) H π committed p fuel =
       zkProveStopH (M := Id) H π committed p fuel := by
-  obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid
+  obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid.zk
   unfold maskedProveH zkProveStopH
   split
   · rfl
@@ -455,10 +455,10 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
     generalize oodPointWith π _ _ = oodPoint
     generalize claimSeedWith π _ _ _ = seed
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
-      (point p).toList (committed.claimAt (point p)).value oodPoint committed.commitment.oodValue
-    rcases runFromH_stop_cases H π fuel (verifyWhir (first :: rest) (n + 2) (point p).toList
-      (committed.claimAt (point p)).value oodPoint committed.commitment.oodValue) 1 Whir.initialFold
-      (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (point p).toList oodPoint))
+      (ZkLayout.point p).toList (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue
+    rcases runFromH_stop_cases H π fuel (verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
+      (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) 1 Whir.initialFold
+      (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (ZkLayout.point p).toList oodPoint))
       ⟨seed, [], none⟩ [(committed.tree, Shape.lanes ⟨n + 2, logInvRate⟩)] with
       h | ⟨front, hf, hp, hb⟩
     · simp only [Option.map_some] at h
@@ -467,8 +467,8 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
     · simp only [Option.map_some] at hf hp
       rw [hf]
       dsimp only
-      have e := endOf_none H π (verifyWhir (first :: rest) (n + 2) (point p).toList
-        (committed.claimAt (point p)).value oodPoint committed.commitment.oodValue) hT
+      have e := endOf_none H π (verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
+        (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) hT
         ⟨seed, [], none⟩
         [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩,
           Shape.lanes ⟨n + 2, logInvRate⟩)] front (fun back roots ↦ hb back roots)
@@ -487,7 +487,7 @@ stopped one are, whatever the monad. -/
 theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
     (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α)
     (distinguisher : ZeroKnowledgeDistinguisher)
-    (h : ∀ (n logInvRate : ℕ), ZkValid n logInvRate → ∀ (committed : Committed ⟨n + 2, logInvRate⟩)
+    (h : ∀ (n logInvRate : ℕ), ZkLayout.Valid n logInvRate → ∀ (committed : Committed ⟨n + 2, logInvRate⟩)
       (p : Vector E n) (fuel : ℕ),
       maskedProveH H π committed p fuel = zkProveStopH H π committed p fuel) :
     realWorldWith H π lift distinguisher = realWorldStopWith H π lift distinguisher := by

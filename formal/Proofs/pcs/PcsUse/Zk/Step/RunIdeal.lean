@@ -270,7 +270,7 @@ noncomputable def attErr (N Q₂ : Nat) : ℝ≥0∞ :=
 
 section Attempt
 
-variable {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
+variable {choice : ZeroKnowledgeChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
   (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
   {Nmax Q₂ : Nat}
   (hcalls : ∀ commitment,
@@ -426,7 +426,7 @@ theorem idealPoint_succ_bind (m k : Nat) (g : (Fin m → E) → ProbComp Prop) :
 
 section Strategy
 
-variable {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
+variable {choice : ZeroKnowledgeChoice} (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
   (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
   {Nmax Q₂ : Nat}
   (hcalls : ∀ commitment,
@@ -564,7 +564,7 @@ theorem prEvent_bind_le_add2 {α : Type} (mx : ProbComp α) (f g k : α → Prob
 /-- **The run after the distinguisher's choice against the ideal commitment**: the event of the opening is on the challenges of the history (`OpenedIn`), and `G`
 bounds the views of the ideal challenges that are in `B`. -/
 theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop)
-    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (hvalid : ZkValid c.1.n c.1.logInvRate)
+    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (hvalid : ZkLayout.Valid c.1.n c.1.logInvRate)
     (G : List E → ProbComp Prop) {Q₁ Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost Q₂)
@@ -639,7 +639,7 @@ theorem openErr_nonneg (N : Nat) : 0 ≤ openErr N := by unfold openErr; positiv
 
 /-- **A uniform point is refused**, a coordinate in `K`, with probability at most `32 / 2^128`
 on an admitted layout. -/
-theorem prEvent_refused_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) :
+theorem prEvent_refused_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) :
     Pr{let u ← $ᵗ (Fin (n + 2) → E)}[¬((List.ofFn u).all fun x ↦ !inK x) = true] ≤
       ENNReal.ofReal (32 / 2 ^ 128) := by
   refine (prEvent_mono _ _ _ fun u hu ↦ ?_).trans
@@ -650,7 +650,7 @@ theorem prEvent_refused_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) 
     have hf : inK (u i) = false := Bool.eq_false_iff.mpr fun h ↦ hne ⟨i, h⟩
     rw [hf]
     rfl
-  · obtain ⟨⟨-, hmax, -, -⟩, -⟩ := hvalid
+  · obtain ⟨⟨-, hmax, -, -⟩, -⟩ := hvalid.zk
     dsimp only at hmax
     unfold LeanPcs.maxVariables at hmax
     have h32 : ((n + 2 : ℕ) : ℝ) ≤ 32 := by exact_mod_cast hmax
@@ -740,7 +740,7 @@ probability at most `δ` plus the freshness term and the term of the proofs of w
 theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q)
     (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
-    (hB : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
+    (hB : ∀ (n logInvRate : Nat), ZkLayout.Valid n logInvRate →
       ∀ choose : List E → Vector E n × E, (∀ z, ZkLayout.hides (choose z).1 = true) →
       ∀ queries : ProbComp (List Nat),
         (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →

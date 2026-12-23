@@ -37,7 +37,7 @@ open scoped ENNReal
 /-! ## The distinguisher -/
 
 /-- **A distinguisher whose point hides the data**: its choice read through `hidingChoice`. -/
-def hidingDistinguisher (distinguisher : ZeroKnowledgeDistinguisher) :
+noncomputable def hidingDistinguisher (distinguisher : ZeroKnowledgeDistinguisher) :
     ZeroKnowledgeDistinguisher :=
   distinguisher >>= fun c ↦ pure (hidingChoice c)
 
@@ -119,7 +119,7 @@ theorem gameMove_announce_eq (c : ZeroKnowledgeChoice) (o : E) (g : GameState c.
 
 /-- An `announce` in the game of a hiding choice: the distinguisher's point, and the start of an
 opening at the point read through `hidePoint`. -/
-theorem gameMove_announce_hiding (c : ZeroKnowledgeChoice) (hn : 7 ≤ c.n) (o : E)
+theorem gameMove_announce_hiding (c : ZeroKnowledgeChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (o : E)
     (g : GameState c.n) :
     (gameMove (hidingChoice c) (.announce o)).run g =
       lazyOps.lift (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
@@ -168,7 +168,7 @@ theorem prEvent_pure_le_of_imp (P : Prop) (mx : ProbComp Prop) (h : P → ∀ b 
 history that, if it holds when an `announce` answered by nothing ends the history, holds when the
 `announce` is answered by a point, however the history goes on, is at least as likely in the
 environment of the hiding choice. -/
-theorem attempt_le_hiding (c : ZeroKnowledgeChoice) (hn : 7 ≤ c.n) (pick : Pick c.n)
+theorem attempt_le_hiding (c : ZeroKnowledgeChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (pick : Pick c.n)
     (m : Vector K (2 ^ (c.n + 2))) (z₁ : List E) (ev : GHistory c.n → Prop)
     (hev : ∀ (o : E) (x : Vector E c.n × E × List E) (rest : GHistory c.n),
       ev [⟨.announce o, none⟩] → ev (⟨.announce o, some x⟩ :: rest))
@@ -204,7 +204,7 @@ theorem attempt_le_hiding (c : ZeroKnowledgeChoice) (hn : 7 ≤ c.n) (pick : Pic
 when an `announce` answered by nothing ends the history, holds when the `announce` is answered by
 a point, however the history goes on, is at least as likely in the environment of the hiding
 choice. -/
-theorem strategy_le_hiding (c : ZeroKnowledgeChoice) (hn : 7 ≤ c.n) (pick : Pick c.n) :
+theorem strategy_le_hiding (c : ZeroKnowledgeChoice) (hn : ∃ q : Vector E c.n, ZkLayout.hides q = true) (pick : Pick c.n) :
     ∀ (masks : List (Vector K (2 ^ (c.n + 2)))) (ev : GHistory c.n → Prop),
       (∀ (pre : GHistory c.n) (o : E) (x : Vector E c.n × E × List E) (rest : GHistory c.n),
         ev (pre ++ [⟨.announce o, none⟩]) → ev (pre ++ ⟨.announce o, some x⟩ :: rest)) →
@@ -296,10 +296,7 @@ theorem turnsLeafBadPlain_le_hiding (c : ZeroKnowledgeChoice × (RomSim × RomCa
       Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] := by
   rw [turnsLeafBadPlain_hiding, turnsLeafBadPlain]
   by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
-  · have hn : 7 ≤ c.1.n := by
-      have := hvalid.2
-      simp only [Zk.minVariables] at this
-      omega
+  · have hn := ZkLayoutFacts.existsHiding hvalid
     simp only [hvalid, ↓reduceIte]
     refine prEvent_bind_mono _ _ _ fun masks ↦ ?_
     exact strategy_le_hiding c.1 hn _ masks _

@@ -101,14 +101,14 @@ theorem lazyHead_eq [LawfulMonad M]
 /-- **The first attempt decides**: a commitment refused after two masks is refused after the
 first. -/
 theorem lazyCommit_cons [LawfulMonad M] {n logInvRate : Nat} (pick : Pick n)
-    (hv : ZkValid n logInvRate) (m : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2)))) :
+    (hv : ZkLayout.Valid n logInvRate) (m : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2)))) :
     lazyCommit ops pick logInvRate (m :: rest) =
       lazyCommit ops pick logInvRate [m] >>= fun res ↦
         match res with
         | some c => pure (some c)
         | none => lazyCommit ops pick logInvRate rest := by
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.2
+  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
+  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   simp only [lazyCommit, hmin, hl, ite_false, bind_assoc]
   refine bind_congr fun _ ↦ ?_
   refine bind_congr fun _ ↦ ?_

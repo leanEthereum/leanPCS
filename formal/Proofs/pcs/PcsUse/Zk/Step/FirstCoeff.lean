@@ -44,6 +44,17 @@ open LeanVM.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 
+
+/-- The first round message's constant coefficient is additive in the table (vendored
+`FirstMessage.lean`). -/
+theorem firstMessage_add {m : Nat} (epsilon : E) (point oodPoint : List E)
+    (a b : Vector K (2 ^ m)) :
+    (LeanVM.Prover.prodRound (level0Fold epsilon point oodPoint (addWords a b) [])).headD 0 =
+      (LeanVM.Prover.prodRound (level0Fold epsilon point oodPoint a [])).headD 0 +
+        (LeanVM.Prover.prodRound (level0Fold epsilon point oodPoint b [])).headD 0 := by
+  rw [List.headD_eq_getD, List.headD_eq_getD, List.headD_eq_getD]
+  exact prodRound_getD_plus _ (arrayPlus_stackTableA a b).2.2 0
+
 /-! ## A value that shifts of the secret move is uniform -/
 
 section Shift
@@ -189,7 +200,7 @@ history with no mismatch that gives a first round message, at a batching challen
 zero, for each `c` some masks added to those of one attempt keep whether the strategy of the
 honest table reaches the opening's first challenge, and add `c` to the first round message's
 constant coefficient. -/
-theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) (ε : E) (hε : ε ≠ 0) (c : E) :
     ∀ τ : GHistory n, ¬Mismatch data τ →
       (∀ l, firstCoeff data l τ ε = none) ∨
@@ -217,7 +228,7 @@ theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
         have hood : ∀ x ∈ z', inK x = false := fun x hx ↦ by
           have := List.all_eq_true.mp hacc x (by rw [← hz.1, hz']; exact hx)
           simpa using this
-        obtain ⟨ρ, hρ, hc⟩ := exists_masks_firstMessage hvalid p z' (hz' ▸ hz.2) hood ε hε c
+        obtain ⟨ρ, hρ, hc⟩ := ZkLayoutFacts.firstMessage hvalid p z' (hz' ▸ hz.2) hood ε hε c
         have htable : ∀ masks, ZkLayout.table data (addWords masks ρ) =
             addWords (ZkLayout.table data masks) (ZkLayout.table (Vector.replicate _ 0) ρ) := fun masks ↦ by
           rw [← table_add, addWords_zero]
@@ -273,7 +284,7 @@ theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
 challenge.** Among the masks whose strategy reaches the opening's first challenge after a history
 with no mismatch, each value of the first round message's constant coefficient, at a batching
 challenge that is not zero, has probability at most `1 / |E|`. -/
-theorem firstCoeff_uniform {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem firstCoeff_uniform {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) (τ : GHistory n) (hτ : ¬Mismatch data τ) (ε : E) (hε : ε ≠ 0)
     (g : E) :
     Pr{let l ← masksLaw (n + 2)}[
@@ -294,7 +305,7 @@ theorem firstCoeff_uniform {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
           (Function.Involutive.bijective fun masks ↦ addWords_cancel_right masks ρ), h⟩
 
 /-- `firstCoeff_uniform`, with the order of `E`. -/
-theorem firstCoeff_uniform_pow {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem firstCoeff_uniform_pow {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) (τ : GHistory n) (hτ : ¬Mismatch data τ) (ε : E) (hε : ε ≠ 0)
     (g : E) :
     Pr{let l ← masksLaw (n + 2)}[
@@ -314,7 +325,7 @@ def FirstCoeffHit {n : Nat} (data : Vector K (2 ^ n)) (l : List (Vector K (2 ^ (
 
 /-- **No guess hits the first round message but with probability `1 / |E|`**, given that the
 strategy of the honest table reaches the move after the history. -/
-theorem firstCoeffHit_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem firstCoeffHit_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) (τ : GHistory n) (q : GMove n) (guess : E × E) :
     Pr{let l ← masksLaw (n + 2)}[
         (gameStrategy (realPick n data) logInvRate l).Reaches τ q ∧
@@ -333,7 +344,7 @@ moves make guesses in each step, each a batching challenge with a value, paid fr
 the state on the states of an invariant it keeps. Then in the run of the strategy of the honest
 table, the masks drawn by `masksLaw`, some guess hits the first round message (`FirstCoeffHit`)
 with probability at most the budget at the start over `|E|`. -/
-theorem firstCoeff_unpredictable {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem firstCoeff_unpredictable {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) {σ : Type} (env : (q : GMove n) → StateT σ ProbComp q.Answer)
     (guesses : (q : GMove n) → σ → q.Answer → σ → List (E × E)) (inv : σ → Prop)
     (budget : σ → ℕ) (hinv : ∀ q s, inv s → ∀ z ∈ support ((env q).run s), inv z.2)
@@ -440,7 +451,7 @@ theorem tableMoves_eq_sample_send {m logInvRate : Nat} (first : LeanPcs.Level)
 move that the strategy of the honest table reaches after a history that ends with an answer to
 `announce` and the batching challenge `ε` is to send the first round message's constant
 coefficient that the masks give on the history at `ε`. -/
-theorem reaches_after_sample {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem reaches_after_sample {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (2 ^ n)) (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (o : E)
     (p : Vector E n) (v : E) (z' : List E) (ε : E) (q : GMove n)
     (h : (gameStrategy (realPick n data) logInvRate l).Reaches
@@ -450,7 +461,7 @@ theorem reaches_after_sample {n logInvRate : Nat} (hvalid : ZkValid n logInvRate
   obtain ⟨k, hk⟩ := h
   obtain ⟨c, hc, hk⟩ := Rpm.Free.after_append_iff.mp hk
   obtain ⟨masks, -, rfl, hF⟩ := after_announce data o p v z' c l τ hc
-  obtain ⟨first, rest, hladder, hfold, -⟩ := ladder_zkValid hvalid
+  obtain ⟨first, rest, hladder, hfold, -⟩ := ladder_zkValid hvalid.zk
   have hl : zkLevels n logInvRate = first :: rest := by
     simp only [zkLevels, hladder, Option.getD_some]
   obtain ⟨k', hk'⟩ := tableMoves_eq_sample_send (logInvRate := logInvRate) first rest hfold

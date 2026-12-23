@@ -79,7 +79,7 @@ theorem not_leafBad_nil {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
     simp at *
 
 /-- **Fixed bytes are a leaf of one of the masks with probability at most `leafProb`.** -/
-theorem leaf_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) (data : Vector K (2 ^ n))
+theorem leaf_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) (data : Vector K (2 ^ n))
     (g : Bytes) :
     Pr{let ρ ← masksLaw (n + 2)}[g ∈ allLeaves n logInvRate data ρ] ≤ leafProb := by
   have hsent : ¬SentRowAt ([] : GHistory n) .plant g := by
@@ -119,7 +119,7 @@ noncomputable def leafJoint (c : ZeroKnowledgeChoice × (RomSim × QState)) :
 
 /-- On an admitted layout, `leafTail` reads `leafJoint`. -/
 theorem leafTail_eq (c : ZeroKnowledgeChoice × (RomSim × QState))
-    (hvalid : ZkValid c.1.n c.1.logInvRate) :
+    (hvalid : ZkLayout.Valid c.1.n c.1.logInvRate) :
     leafTail c = (fun t ↦ ((t.2.2.1, allLeaves c.1.n c.1.logInvRate c.1.data t.1), t.2.2.2)) <$>
       leafJoint c := by
   simp only [leafTail, hvalid, ↓reduceIte, leafJoint, honestStrategy, runStart,
@@ -334,10 +334,8 @@ theorem m1Bound_le_m1Error (Q N : Nat) (hN : N ≤ hashedRoom Q) :
     push_cast
     rfl
   have hQ : (0 : Real) ≤ Q := Nat.cast_nonneg Q
-  have hL : (0 : Real) ≤ ((leafBadError Q : Rat) : Real) := by
-    unfold leafBadError
-    push_cast
-    positivity
+  have hL : (0 : Real) ≤ ((leafBadError Q : Rat) : Real) :=
+    Rat.cast_nonneg.mpr (leafBadError_nonneg Q)
   rw [m1Bound, hterm, hM, ← ENNReal.ofReal_add hL (by positivity)]
   exact ENNReal.ofReal_le_ofReal (add_le_add le_rfl (guesses_le Q N hN))
 

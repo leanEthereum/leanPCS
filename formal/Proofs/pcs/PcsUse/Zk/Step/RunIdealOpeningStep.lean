@@ -42,7 +42,7 @@ theorem sampledDriver_heard (n logInvRate : Nat) (levels : Array (Array Digest32
 
 /-- **The opening from a fresh start**: the challenges of level `0` of the history are a view (`StopView`) of the ideal ones. -/
 theorem opening_step_proved {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
     (rest : E → Rpm.Free (Move Word) Move.Answer Unit)

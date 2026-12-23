@@ -315,7 +315,7 @@ theorem plantLevels_cost (height : Nat) :
 /-! ## The commitment -/
 
 /-- **The Merkle-lazy commitment** on `k` masks costs at most `k (2^54 + 64)` queries of `H`. -/
-theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkValid n logInvRate) :
+theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate masks) askCost
         (masks.length * (2 ^ 54 + 64))
@@ -327,11 +327,11 @@ theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkVal
     rw [List.length_cons, Nat.succ_mul]
     split
     · exact cost_pure _ _
-    · obtain ⟨first, rest', hl, hcr⟩ := Calls.ladder_crude hv.1
+    · obtain ⟨first, rest', hl, hcr⟩ := Calls.ladder_crude hv.zk.1
       have hl' : ladder (n + 2) logInvRate = some (first :: rest') := hl
-      have hh : levelHeight (n + 2) first.whir ≤ 54 := Calls.levelHeight_le hv.1 hcr
+      have hh : levelHeight (n + 2) first.whir ≤ 54 := Calls.levelHeight_le hv.zk.1 hcr
       have hn : n + 2 ≤ 32 := by
-        have := hv.1.2.1
+        have := hv.zk.1.2.1
         unfold LeanPcs.maxVariables at this
         exact this
       have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 54 :=
@@ -565,7 +565,7 @@ theorem lazyProve_budget :
 
 /-- **The Merkle-lazy opening** costs at most `2^81` queries of `H`: the out-of-domain point and
 the seed, the prover's moves run by the driver, and the verifier's run. -/
-theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkValid n logInvRate)
+theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
     Common.QueryCostAtMost (lazyProve lazyOps pick logInvRate committed p value) askCost
       (2 ^ 81) := by
@@ -574,10 +574,10 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkVali
   unfold lazyProve
   split
   · exact cost_pure _ _
-  · obtain ⟨first, rest, hl, hcr⟩ := Calls.ladder_crude hv.1
+  · obtain ⟨first, rest, hl, hcr⟩ := Calls.ladder_crude hv.zk.1
     have hl' : ladder (n + 2) logInvRate = some (first :: rest) := hl
     have hn : n + 2 ≤ 32 := by
-      have := hv.1.2.1
+      have := hv.zk.1.2.1
       unfold LeanPcs.maxVariables at this
       exact this
     have hcb := hcr.2
@@ -612,7 +612,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkVali
       · exact cost_pure _ _
       · refine cost_bind (a := 32 + 8 + (1 + 7 * Calls.levelCost
           (Calls.verifierCosts 54 192))) (b := 0)
-          (Calls.verifyFoldsH_cost hashCost_lazyOps hv.1 _ _ _) (fun w ↦ ?_) (by omega)
+          (Calls.verifyFoldsH_cost hashCost_lazyOps hv.zk.1 _ _ _) (fun w ↦ ?_) (by omega)
         rcases w with _ | folds
         · exact cost_pure _ _
         · exact cost_pure _ _

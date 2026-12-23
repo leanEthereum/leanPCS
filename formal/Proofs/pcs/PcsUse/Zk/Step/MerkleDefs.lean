@@ -103,7 +103,7 @@ theorem rom_close_lazy_of (huntil : MerkleUntilBad) (hm1 : M1Le) (hm2 : M2Le) :
     refine (prEvent_or_le _ _ _).trans ?_
     refine (add_le_add (hm1 distinguisher Q hD) (hm2 distinguisher)).trans ?_
     rw [← ENNReal.ofReal_add
-      (by unfold m1Error leafBadError; push_cast; positivity)
+      (Rat.cast_nonneg.mpr (m1Error_nonneg Q))
       (by unfold m2Error; positivity)]
     exact ENNReal.ofReal_le_ofReal (by unfold lazyError; push_cast; exact le_rfl)
   obtain ⟨h1, h2⟩ := huntil distinguisher

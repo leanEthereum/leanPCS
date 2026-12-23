@@ -110,13 +110,13 @@ theorem plantLevels_callCost (height : Nat) :
 
 /-- **The commitment of one masks costs at most `2^32` entries** on an admitted layout: the hashes
 of a planted tree of at most `2^30` leaves and the calls of the out-of-domain point, twice. -/
-theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m]) callCost (2 ^ 32) := by
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.2
-  have hh := levelHeight_first hv hl
-  obtain ⟨⟨-, h2, -, h4⟩, h5⟩ := hv
+  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
+  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  have hh := levelHeight_first hv.zk hl
+  obtain ⟨⟨-, h2, -, h4⟩, h5⟩ := hv.zk
   dsimp only at h2 h4
   unfold LeanPcs.maxVariables at h2
   have hn : n + 2 ≤ 32 := h2
@@ -216,15 +216,15 @@ theorem prEvent_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim)
 size at most `N`, on an admitted layout, the first attempt of the commitment (`lazyCommit` on
 one masks) is refused with probability at most `attemptBound`. -/
 theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
       attemptBound n (n - 4 + logInvRate) N := by
   obtain ⟨hs, L, hLN, hL⟩ := h
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.2
-  have hh := levelHeight_first hv hl
-  obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv
+  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
+  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  have hh := levelHeight_first hv.zk hl
+  obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
   dsimp only at h2
   unfold LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
@@ -355,12 +355,12 @@ theorem attemptBound_le {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
 size at most `N`, on an admitted layout, the first attempt of the commitment is refused with
 probability at most `(n + 2) / 2^128 + (94 N + 2^37) / 2^320`. -/
 theorem attempt_refused_le_sharp {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
       ENNReal.ofReal (attemptErrorSharp n N) := by
   have hb := attempt_refused_le_exact h hv pick m
-  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv
+  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv.zk
   dsimp only at h2 h4
   unfold LeanPcs.maxVariables at h2
   exact hb.trans (attemptBound_le_sharp (by omega) (by omega))
@@ -369,12 +369,12 @@ theorem attempt_refused_le_sharp {N : Nat} {s : RomSim} {c : RomCache} (h : Size
 most `N`, on an admitted layout, the first attempt of the commitment is refused with probability
 at most `(n + 2) / 2^128 + (N + 2^40) / 2^200`. -/
 theorem attempt_refused_le_tight {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
       ENNReal.ofReal (attemptErrorTight n N) := by
   have hb := attempt_refused_le_exact h hv pick m
-  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv
+  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv.zk
   dsimp only at h2 h4
   unfold LeanPcs.maxVariables at h2
   exact hb.trans (attemptBound_le (by omega) (by omega))
@@ -396,12 +396,12 @@ theorem attemptErrorTight_le {n : Nat} (hn : n ≤ 30) (N : Nat) :
 most `N` reaches, on an admitted layout, the first attempt of the commitment (`lazyCommit` on
 one masks) is refused with probability at most `attemptError N`. -/
 theorem attempt_refused_le {N : Nat} {s : RomSim} {c : RomCache} (h : Reachable N s c)
-    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
       ENNReal.ofReal (attemptError N) := by
   have hn : n ≤ 30 := by
-    have h2 := hv.1.2.1
+    have h2 := hv.zk.1.2.1
     dsimp only at h2
     unfold LeanPcs.maxVariables at h2
     omega
@@ -505,7 +505,7 @@ theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     · simp only [lazyPost, hv, ite_true]
       rw [lazyCommit_cons lazyOps _ hv, bind_assoc, runS_bind]
       have hn : choice.n ≤ 30 := by
-        have h2 := hv.1.2.1
+        have h2 := hv.zk.1.2.1
         dsimp only at h2
         unfold LeanPcs.maxVariables at h2
         omega

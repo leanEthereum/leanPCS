@@ -1046,7 +1046,7 @@ theorem stopView_of_some {coins c : Level0Coins} {j : Nat}
 /-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
 six uniform fold challenges and positions of the law `zkQueries`. -/
 theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) (levels : Array (Array Digest320))
+    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) (levels : Array (Array Digest320))
     (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
     (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
     (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
@@ -1058,7 +1058,7 @@ theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
           state)}[B p z (coinsOf w.2.heard)] ≤
       Pr{let b ← idealCoins choice.logInvRate
           (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] := by
-  obtain ⟨first, tail, hl, hfold, -, -, htail⟩ := ladder_zkValid hvalid
+  obtain ⟨first, tail, hl, hfold, -, -, htail⟩ := ladder_zkValid hvalid.zk
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
   obtain rfl : fold = Whir.initialFold := hfold
   have hzl : zkLevels choice.n choice.logInvRate =
@@ -1078,7 +1078,7 @@ theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
       [(levelHeight (choice.n + 2) ⟨Whir.initialFold, rate, queries⟩,
         stackWordFast (choice.n + 2) choice.logInvRate table.toArray)] :=
     weakFollows_stopScript _ _ _ _ _
-      (proveWhir_weakFollows (shape := ⟨choice.n + 2, choice.logInvRate⟩) hvalid.1 hl table _ _
+      (proveWhir_weakFollows (shape := ⟨choice.n + 2, choice.logInvRate⟩) hvalid.zk.1 hl table _ _
         (by simp) hz v commitment.oodValue)
   obtain ⟨k0, hk0⟩ : ∃ k0 : E → Script Unit,
       proveWhir (⟨⟨Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2) table.toArray
