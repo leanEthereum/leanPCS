@@ -57,23 +57,32 @@ def valueAt (env : Env) (r : Recorder) (i : Nat) : Value := (vals env r)[i]!
 /-- Node `i`'s value as an element. -/
 def valE (env : Env) (r : Recorder) (i : Nat) : E := (valueAt env r i).toE
 
+/-- The nodes a node reads: its operands, a ring-weight node's kernel's. -/
+def nodeArgs (kernels : Array (List Nat)) : Node → List Nat
+  | .add a b | .mul a b => [a, b]
+  | .hash s _ _ | .low s | .narrow s | .wide s _ | .bits s _ _ => [s]
+  | .ringWeight k _ => kernels[k]!
+  | _ => []
+
 /-- **A well-formed recorder.** -/
 structure Good (r : Recorder) : Prop where
   index : ∀ n i, r.index.get? n = some i → r.nodes[i]? = some n
+  args : ∀ (i : Nat) n, r.nodes[i]? = some n → ∀ a ∈ nodeArgs r.kernels n, a < i
   kernels : ∀ (i : Nat) k n, r.nodes[i]? = some (Node.ringWeight k n) → k < r.kernels.size
   state : r.state < r.nodes.size
   zero : ∀ i ∈ r.zero.toList, i < r.nodes.size
   seed : r.nodes[0]? = some .seed
 
-/-- **`r'` extends `r`**: its nodes and kernels. -/
+/-- **`r'` extends `r`**: its nodes, kernels and roots. -/
 structure Le (r r' : Recorder) : Prop where
   nodes : r.nodes.toList <+: r'.nodes.toList
   kernels : r.kernels.toList <+: r'.kernels.toList
+  roots : r.roots.toList <+: r'.roots.toList
 
-theorem Le.refl (r : Recorder) : Le r r := ⟨List.prefix_refl _, List.prefix_refl _⟩
+theorem Le.refl (r : Recorder) : Le r r := ⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
 
 theorem Le.trans {r r' r'' : Recorder} (h : Le r r') (h' : Le r' r'') : Le r r'' :=
-  ⟨h.nodes.trans h'.nodes, h.kernels.trans h'.kernels⟩
+  ⟨h.nodes.trans h'.nodes, h.kernels.trans h'.kernels, h.roots.trans h'.roots⟩
 
 /-! ## Values -/
 
@@ -195,37 +204,67 @@ theorem valE_zero {env : Env} {r : Recorder} (hg : Good r) : valE env r 0 = 0 :=
 
 /-! ## Valuations -/
 
-/-- **A valuation**: the nodes so far and their values as elements (node `0`, the seed, reads as zero). -/
+/-- **A valuation**: the nodes so far (at least the seed), their values as elements (node `0`, the seed, reads as
+zero), the nodes themselves, and the offsets the roots were read at. -/
 structure Val where
   size : Nat
   v : Nat → E
+  node : Nat → Option Node
+  roots : List Nat
   zero : v 0 = 0
+  pos : 0 < size
 
-/-- `w'` extends `w`. -/
-def Val.Le (w w' : Val) : Prop := w.size ≤ w'.size ∧ ∀ a < w.size, w.v a = w'.v a
+/-- `w'` extends `w`: more nodes, the same before, the same roots. -/
+def Val.Le (w w' : Val) : Prop :=
+  w.size ≤ w'.size ∧ (∀ a < w.size, w.v a = w'.v a ∧ w.node a = w'.node a) ∧ w.roots = w'.roots
 
-theorem Val.Le.refl (w : Val) : w.Le w := ⟨Nat.le_refl _, fun _ _ ↦ rfl⟩
+theorem Val.Le.refl (w : Val) : w.Le w := ⟨Nat.le_refl _, fun _ _ ↦ ⟨rfl, rfl⟩, rfl⟩
 
 theorem Val.Le.trans {w w' w'' : Val} (h : w.Le w') (h' : w'.Le w'') : w.Le w'' :=
-  ⟨Nat.le_trans h.1 h'.1, fun a ha ↦ (h.2 a ha).trans (h'.2 a (Nat.lt_of_lt_of_le ha h.1))⟩
+  ⟨Nat.le_trans h.1 h'.1, fun a ha ↦
+    ⟨(h.2.1 a ha).1.trans (h'.2.1 a (Nat.lt_of_lt_of_le ha h.1)).1,
+      (h.2.1 a ha).2.trans (h'.2.1 a (Nat.lt_of_lt_of_le ha h.1)).2⟩, h.2.2.trans h'.2.2⟩
 
 /-- **A recorder's valuation.** -/
 def valOf (env : Env) (r : Recorder) : Val :=
-  ⟨r.nodes.size, fun a ↦ if a = 0 then 0 else valE env r a, by simp⟩
+  ⟨max r.nodes.size 1, fun a ↦ if a = 0 then 0 else valE env r a, fun a ↦ r.nodes[a]?, r.roots.toList, by simp,
+    by omega⟩
 
 theorem valOf_v {env : Env} {r : Recorder} (hg : Good r) (a : Nat) : (valOf env r).v a = valE env r a := by
   by_cases h : a = 0
   · subst h; simp [valOf, valE_zero hg]
   · simp [valOf, h]
 
-theorem valOf_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') : (valOf env r).Le (valOf env r') := by
-  refine ⟨?_, fun a ha ↦ ?_⟩
-  · have := hle.nodes.length_le
-    simpa [valOf] using this
-  · simp only [valOf]
-    split
-    · rfl
-    · exact (valE_of_le hg hle ha).symm
+theorem size_pos {r : Recorder} (hg : Good r) : 0 < r.nodes.size := by
+  have := hg.seed
+  rw [Array.getElem?_eq_some_iff] at this
+  exact this.1
+
+theorem valOf_size {env : Env} {r : Recorder} (hg : Good r) : (valOf env r).size = r.nodes.size := by
+  have := size_pos hg
+  simp only [valOf]; omega
+
+theorem getElem?_of_le {r r' : Recorder} (hle : Le r r') {a : Nat} (ha : a < r.nodes.size) :
+    r'.nodes[a]? = r.nodes[a]? := by
+  rw [← Array.getElem?_toList, ← Array.getElem?_toList]
+  obtain ⟨t, ht⟩ := hle.nodes
+  rw [← ht, List.getElem?_append_left (by simpa using ha)]
+
+theorem valOf_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') (hroots : r'.roots = r.roots) :
+    (valOf env r).Le (valOf env r') := by
+  have hl := hle.nodes.length_le
+  simp only [Array.length_toList] at hl
+  refine ⟨?_, fun a ha ↦ ?_, ?_⟩
+  · simp only [valOf]; omega
+  · rw [valOf_size hg] at ha
+    refine ⟨?_, ?_⟩
+    · simp only [valOf]
+      split
+      · rfl
+      · exact (valE_of_le hg hle ha).symm
+    · simp only [valOf]
+      exact (getElem?_of_le hle ha).symm
+  · simp only [valOf, hroots]
 
 /-! ## The channel a recorder stands for -/
 
