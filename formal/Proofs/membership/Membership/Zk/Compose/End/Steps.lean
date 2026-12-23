@@ -32,7 +32,7 @@ hybrids of `Games.lean`:
   gives no proof) and **`EndClose`** (the values the openings claim, the revealed values by the padding rows, `T`'s
   data) are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them. The steps after the
   first are stated after any first phase in scope (`GoodStart`: a well-formed statement and a witness in the
-  relation, or a decision that is `false`), so that the pre-proof and multi-proof statements reuse them.
+  relation, or a decision that is a constant bit), so that the pre-proof and multi-proof statements reuse them.
 * **`zeroKnowledge_of_steps`**: `Security.Membership.ZeroKnowledge simulator`, the errors summing to at most
   `Security.Membership.zkBound Q` (`errors_le`).
 -/
@@ -147,9 +147,9 @@ def Budget (distinguisher : Security.Membership.Distinguisher) (Q : Nat) : Prop 
   ∀ proof, (distinguisher proof).QueryCostAtMost Rpm.permutationCallCost Q
 
 /-- **A first phase in scope**: its pair is in the relation and its statement well-formed, or its decision ignores
-the proof and is `false`. -/
+the proof and is a constant bit. -/
 def Start.Good (s : Start) : Prop :=
-  (Relation s.1 s.2.1 ∧ Security.Membership.WellFormed s.1) ∨ ∀ proof, s.2.2 proof = pure false
+  (Relation s.1 s.2.1 ∧ Security.Membership.WellFormed s.1) ∨ ∃ b : Bool, ∀ proof, s.2.2 proof = pure b
 
 /-- A first phase's result in scope. -/
 abbrev GoodStart : Type := {s : Start // s.Good}

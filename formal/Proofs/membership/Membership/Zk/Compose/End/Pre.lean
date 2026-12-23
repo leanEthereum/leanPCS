@@ -36,7 +36,7 @@ distinguisher; another is replaced by the default pair, deciding `false`. -/
 noncomputable def goodOf (c : ZkChoice) : GoodStart :=
   if h : Relation c.statement c.witness ∧ Security.Membership.WellFormed c.statement then
     ⟨(c.statement, c.witness, fun proof ↦ liftE (c.distinguish proof)), Or.inl h⟩
-  else ⟨(default, default, fun _ ↦ pure false), Or.inr fun _ ↦ rfl⟩
+  else ⟨(default, default, fun _ ↦ pure false), Or.inr ⟨false, fun _ ↦ rfl⟩⟩
 
 /-- A choice's statement as a first phase's is of bounded size. -/
 theorem goodOf_bounded (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
