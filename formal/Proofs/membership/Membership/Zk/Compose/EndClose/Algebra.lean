@@ -122,7 +122,8 @@ theorem tTable_tWordsOf (d : TData) (masks : Nat → Nat → Array K) :
 /-- **`T`'s layout's table of some data's words with zero masks is `tWords`.** -/
 theorem tTable_zero (d : TData) :
     @ZkLayout.table tZkLayout tDataVars (tWordsOf (some d)) (Vector.replicate _ 0) =
-      Membership.Completeness.tWords d (tMaskWords tKernel (Vector.replicate (2 ^ (tDataVars + 2)) (0 : K)).toArray) := by
+      Membership.Completeness.tWords d
+        (tMaskWords tKernel (Vector.replicate (2 ^ (tDataVars + 2)) (0 : K)).toArray) := by
   have h := @IsTLayout.table tZkLayout Membership.Zk.T.t_isTLayout (tWordsOf (some d)) (Vector.replicate _ 0)
   rw [tTable_tWordsOf] at h
   rw [Membership.Completeness.tWords_eq, ← toWords_toArray (@ZkLayout.table tZkLayout tDataVars (tWordsOf (some d))
@@ -185,7 +186,57 @@ theorem wValue_eq (cols : Columns) (hu : cols.uC = coefficients 23 0 cols.u) (hv
         (wMaskHigh (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)) (embedPoint q) := by
   have h := @ZkLayoutFacts.layoutEval wZkLayout Membership.Zk.W.w_facts wDataVars Spec.Frame.logInvRate ⟨rfl, rfl⟩
     (wDataOf cols) (Vector.replicate _ 0) (wPointOf (embedPoint q))
-  rw [← h, wTable_zero cols hu hv hus hvs, @IsWLayout.point wZkLayout Membership.Zk.W.w_isWLayout, wPointOf_embedPoint hq]
+  rw [← h, wTable_zero cols hu hv hus hvs, @IsWLayout.point wZkLayout Membership.Zk.W.w_isWLayout,
+    wPointOf_embedPoint hq]
+  rfl
+
+/-- A point read from a list one shorter is the list and `0`. -/
+theorem toPoint_toList_pad {n : Nat} {l : List E} (h : l.length + 1 = n) : (toPoint n l).toList = l ++ [0] := by
+  apply List.ext_getElem
+  · simp [toPoint, h]
+  · intro i h1 h2
+    simp only [toPoint, Vector.toList_ofFn, List.getElem_ofFn]
+    by_cases hi : i < l.length
+    · rw [List.getD_eq_getElem _ _ hi, List.getElem_append_left hi]
+    · have hi' : i = l.length := by simp at h2; omega
+      subst hi'
+      simp
+
+/-- **`T`'s data point of a copy claim's point**, read back by `T`'s layout, is the point. -/
+theorem tEmbed_tPointOf {p : List E} (hp : p.length = 23) (e0 e1 z k : E)
+    (he : (e0, e1) = limbCoordinates.1) :
+    tEmbedPoint (tPointOf (p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k])).toList =
+      p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k] := by
+  have h20 : (p.take 20).length = 20 := by simp [hp]
+  have hd : (p.drop 20 ++ [z, k]).length = 5 := by simp [hp]
+  have e : p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k] = (p.take 20 ++ [e0, e1, 0]) ++ (p.drop 20 ++ [z, k]) := by
+    simp only [List.append_assoc]
+  have l1 : (p.take 20 ++ [e0, e1, 0]).length = 23 := by simp [h20]
+  have hl : (p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k]).take 20 ++
+      (p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k]).drop 23 = p ++ [z, k] := by
+    rw [e, List.drop_left' l1, List.take_append_of_le_length (by omega), List.take_left' h20, ← List.append_assoc,
+      List.take_append_drop]
+  have hq : (tPointOf (p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k])).toList =
+      p.take 20 ++ ((p.drop 20 ++ [z, k]) ++ [0]) := by
+    unfold tPointOf
+    rw [hl, toPoint_toList_pad (by simp [hp, tDataVars, logRows])]
+    conv_lhs => rw [← List.take_append_drop 20 p]
+    simp only [List.append_assoc]
+  have hc : limbCoordinates.1.1 = e0 ∧ limbCoordinates.1.2 = e1 := by rw [← he]; exact ⟨rfl, rfl⟩
+  unfold tEmbedPoint
+  rw [Membership.Zk.T.kernelBits_t, hc.1, hc.2, hq]
+  dsimp only
+  rw [List.take_left' h20, List.drop_left' h20, show (25 : ℕ) - 20 = 5 from rfl, List.take_left' hd, e]
+
+/-- **`T`'s layout's value at the data point of a copy claim's point** is the table's at the point. -/
+theorem tValue_eq (d : TData) {p : List E} (hp : p.length = 23) (e0 e1 z k : E) (he : (e0, e1) = limbCoordinates.1) :
+    @ZkLayout.value tZkLayout tDataVars (tWordsOf (some d))
+        (tPointOf (p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k])) =
+      evalWords (Membership.Completeness.tWords d
+        (tMaskWords tKernel (Vector.replicate (2 ^ (tDataVars + 2)) (0 : K)).toArray))
+        (p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k]) := by
+  show evalWords (@ZkLayout.table tZkLayout tDataVars (tWordsOf (some d)) (Vector.replicate _ 0)) _ = _
+  rw [tTable_zero, Membership.Zk.T.t_point, tEmbed_tPointOf hp e0 e1 z k he]
   rfl
 
 end Membership.Zk.Compose
