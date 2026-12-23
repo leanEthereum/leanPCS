@@ -695,6 +695,34 @@ theorem pushesWeighted_diag (spec : VerifierSpec) (at_ : AtT) (hplan : PlanDiag 
 
 end Pushes
 
+/-- info: 'Pi2.Piop.pushesWeighted_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.pushesWeighted_block
+
+/-- info: 'Pi2.Piop.pushesWeighted_diag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.pushesWeighted_diag
+
+/-- info: 'Pi2.Piop.isBlockOn_weighted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.isBlockOn_weighted
+
+/-- info: 'Pi2.Piop.BlockForm.eval_halves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.BlockForm.eval_halves
+
+/-- info: 'Pi2.Piop.BlockForm.eval_line' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.BlockForm.eval_line
+
+/-- info: 'Pi2.Piop.card_eval_eq_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.card_eval_eq_le
+
+/-- info: 'Pi2.Piop.cubicOf_theta' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.cubicOf_theta
+
 end Pi2.Piop
 
 end
