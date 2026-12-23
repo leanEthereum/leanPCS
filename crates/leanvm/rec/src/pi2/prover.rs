@@ -1631,6 +1631,11 @@ fn prove_inner(
             let at = [alpha, gamma, t].map(E::from);
             sumcheck_fold(spec, &public, at, E::from(sigma_t), &folds, &mut writer, cheat);
         }
+        Fold::Block => {
+            let public: Vec<E> = public.iter().map(|&x| E::from(x)).collect();
+            let at = [alpha, gamma, t].map(E::from);
+            block_fold(spec, &public, at, E::from(sigma_t), &folds, &mut writer, cheat);
+        }
     }
     lap("t: the values", &mut timings);
 
@@ -1823,6 +1828,61 @@ fn sumcheck_fold(
     }
     writer.send(g1);
     writer.send(g2);
+}
+
+/// The block fold's stream after `t` ([`super::verifier::Fold::Block`], `notes/x6h-wild.md`): the four coefficients
+/// of the cubic `P(μ) = X p_0 + Y A(p, q)` (the verifier's own last check, evaluated at four points and interpolated),
+/// a challenge `x`, the `2^{r-1}` values `b(w_{r-1} + x)`, `b(X)_κ = a_κ + X (a_κ + a_{κ + 2^{r-1}})`, and `ρ`.
+fn block_fold(
+    spec: &Spec,
+    public: &[E],
+    challenges: [E; 3],
+    sigma_t: E,
+    folds: &[F192],
+    writer: &mut KeccakWriter,
+    cheat: Cheat,
+) {
+    use super::verifier::{block_atoms, block_cells, pushes_weighted};
+    let r = spec.log_row;
+    let half = 1usize << (r - 1);
+    let one = E::new(1, 0, 0);
+    let [alpha, gamma, t] = challenges;
+    let at = at_t(spec, public, alpha, gamma, t);
+    let a: Vec<E> = folds.iter().map(|&x| E::from(x)).collect();
+    let top = at.w[r - 1];
+    let b_at = |mu: E| -> Vec<E> { (0..half).map(|k| a[k] + (top + mu) * (a[k] + a[k + half])).collect() };
+    let p_at = |mu: E| -> E {
+        let u = block_cells(&at.w, &b_at(mu));
+        let (p, konst) = block_atoms(&u, mu);
+        let (num, den) = pushes_weighted(spec, &at, &p, &u, Some(konst));
+        let (x, y) = theta_coefficients(&at, alpha, t, sigma_t, den);
+        x * p[0] + y * num
+    };
+    // `P` through its values at `0, 1, g, g + 1`.
+    let g = E::new(2, 0, 0);
+    let xs = [E::default(), one, g, g + one];
+    let ys = xs.map(p_at);
+    let mut c = [E::default(); 4];
+    for i in 0..4 {
+        let others: Vec<E> = (0..4).filter(|&j| j != i).map(|j| xs[j]).collect();
+        let scale = ys[i] * others.iter().fold(one, |acc, &x| acc * (xs[i] + x)).inv();
+        let (u, v, w) = (others[0], others[1], others[2]);
+        c[0] += scale * (u * v * w);
+        c[1] += scale * (u * v + u * w + v * w);
+        c[2] += scale * (u + v + w);
+        c[3] += scale;
+    }
+    if let Cheat::ShiftTheta(e) = cheat {
+        c[1] += E::from(e);
+    }
+    c.into_iter().for_each(|x| writer.send(x));
+    let x = writer.sample();
+    debug_assert!(
+        matches!(cheat, Cheat::ShiftTheta(_)) || c[0] + x * (c[1] + x * (c[2] + x * c[3])) == p_at(x),
+        "the block fold's last check"
+    );
+    b_at(x).into_iter().for_each(|v| writer.send(v));
+    let _rho = writer.sample();
 }
 
 /// The openings, one a claim: `W`'s, the setup's, `Q`'s, and with the sumcheck fold `W`'s second (the contract's order).

@@ -73,6 +73,18 @@ def pi2_sumcheck_rounds(log_n, row, table):
     return lw, lq, rounds
 
 
+def pi2_block_rounds(log_n, row, table):
+    """pi2's rounds with the block fold (an option, `PI2_FOLD=block`, notes/x6h-wild.md; transcript
+    `leanvm-rec-pi2v10-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
+    the half row's row / 2 values b(w_{r-1} + x), then ρ and one claim on W at (ρ, …, ρ^(row/4), w_{r-1} + x, w_r, …),
+    the values' fold of degree row / 2 − 1. W and Q are bound before t, so the union is over both lists."""
+    lw, lq, rs = pi2_rounds(log_n, row, table)
+    rounds = [x for x in rs if "W's fold" not in x[0]]
+    rounds.append(("the block fold: one round of degree 3 (Θ = P(0) + P(1))", 3, lw * lq))
+    rounds.append((f"ρ: W's fold of the half row (degree {row // 2 - 1})", row // 2 - 1, lw * lq))
+    return lw, lq, rounds
+
+
 def bound(rs):
     """The weakest round after its lists, and its bits at Q = 2^64 with the openings charged once."""
     worst = max(err(num, LOGQ) * union for _, num, union in rs)
@@ -96,6 +108,7 @@ def main():
         for label, (log_n, row), rounds in (
             ("2.a, D8t's rows of 8", D8T, pi2_rounds),
             ("2.b, S32's rows of 32 with the sumcheck fold", S32, pi2_sumcheck_rounds),
+            ("an option, S32's rows of 32 with the block fold", S32, pi2_block_rounds),
         ):
             lw, lq, rs = rounds(log_n, row, table)
             worst, pi2_bits = bound(rs)

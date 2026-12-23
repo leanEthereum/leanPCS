@@ -70,7 +70,12 @@ fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Co
 
 /// The rows' name: D8t's (8, deployed) or S32's (32, with the sumcheck fold).
 fn rows(log_row: usize) -> &'static str {
-    if log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" }
+    match log_row == S32_LOG_WIDTH as usize {
+        // The block fold's layout (`PI2_FOLD=block`, `notes/x6h-wild.md`): another circuit, not pinned.
+        true if leanvm_rec::circuit::compile::block_fold_from_env() => "S32-block",
+        true => "S32",
+        false => "D8t",
+    }
 }
 
 fn peak_memory() -> String {
@@ -519,4 +524,19 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "5ad22ddc8fbf4a3d1810afd2b915257fe50333e495d9e71e6538661a1a6bb2cc",
         "0d2b318f2cd7dd070fed4244447fbaaf2d76c79ba57349db953ccbb3b637e0dc",
     ], (42_377, 61_501, 62_984)),
+    // The block fold's option (`PI2_FOLD=block`, `notes/x6h-wild.md`), pinned 2026-12-23.
+    ("keccak128_rec4", "S32-block", [
+        "bc0416c0111f7e6804794bddda021dc023dca281e75b1533fbf45d652198762b",
+        "1a9b400aa81167e884c8a6b3bfbe582319df5b3062d2c31aa31e7c1d116dd806a8f3df8d7c365a7d",
+        "a65324976ce3f750e4a9afc919135b9537b04b375a4dcd9e77142f82f75b6ce7f2ed3ec588f8312b",
+        "535ae7e72c32f7aa08efbb09cc614edc7352eb4ae089ec138d17122ada5950bf",
+        "b7bb7ad8254c94ba44c319d8cc90ae424b45762665777b72fc92ecbcd70bd6b8",
+    ], (39_813, 57_785, 58_376)),
+    ("keccak8_rec4", "S32-block", [
+        "57f8dc3ab0d2f61ea91b779a838760371c35afcd3e2b41b33ee209dffb4f22c6",
+        "02aa1b1bc3785e560f0cda7dbeb4dbd2681223274214cee5d19305a051bf014c30d71b3b68e99536",
+        "030f1e03b3897f88934e41bdba34bac8bfd48839d78e71238f6874e3ca8b6fbb0b62b31bf671ad25",
+        "58a82047ad742fa95abd1a6c2d6298471319cafe2e4b8bc5acd74e5efee551d6",
+        "3e6095210519220048c33cd48637778924f520359abf511cba7a5df947343702",
+    ], (39_588, 57_560, 58_376)),
 ];

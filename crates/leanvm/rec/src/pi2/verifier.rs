@@ -64,6 +64,9 @@ pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
 /// values', and the name keeps the two apart (the IV binds the circuit, and the tests run both folds on one circuit).
 pub const NAME_SUMCHECK: &[u8] = b"leanvm-rec-pi2v10-sumcheck";
 
+/// The transcript's name with the block fold ([`Fold::Block`]).
+pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v10-block";
+
 /// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, benchmark 2.a)
 /// and the sumcheck in rows of 32 (S32, benchmark 2.b).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +82,15 @@ pub enum Fold {
     /// in it, and the verifier solves it for `σ(t)`, which the setup's claim then asserts. `W` has two claims, at
     /// `(r_1, w_r, …)` and `(r_2, w_r, …)`.
     Sumcheck,
+    /// The one-round block fold (`notes/x6h-wild.md`; an option, `PI2_FOLD=block`): for a circuit whose formulas
+    /// multiply only cells of one half of the row ([`Spec::block_diagonal`]; the halves are the cosets `t + V_{r-1}`
+    /// and `t + β_{r-1} + V_{r-1}`, whose cells are the multilinear `b(X) = ĝ(·, X)` at `X = w_{r-1}` and
+    /// `w_{r-1} + 1`). `Θ` is then `P(0) + P(1)` for the cubic `P(μ) = X p_0 + Y A(p, q)` at `q` the row's cells made
+    /// of `b(w_{r-1} + μ)` (both halves of the same `2^{r-1}` values), `p = (1 + μ) q` on the first half and `μ q` on
+    /// the second, the constants weighed `1 + μ`. The stream after `t`: `P`'s four coefficients, a challenge `x`, the
+    /// `2^{r-1}` values `b(w_{r-1} + x)`, then `ρ`: `2^{r-1} + 4` values (20 at `r = 5`). `σ(t)` is solved for as with
+    /// the sumcheck. `W` has one claim, at `(ρ, …, ρ^{2^{r-2}}, w_{r-1} + x, w_r, …)`.
+    Block,
 }
 
 /// The proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
@@ -544,20 +556,49 @@ impl Spec {
             fold: Fold::Values,
             runs: Vec::new(),
         }
-        .with_fold(circuit, if relative { Fold::Sumcheck } else { Fold::Values })
+        .with_fold(
+            circuit,
+            match relative {
+                false => Fold::Values,
+                true if crate::circuit::compile::block_fold_from_env() => Fold::Block,
+                true => Fold::Sumcheck,
+            },
+        )
+    }
+
+    /// Whether every product the formulas read is of two cells of one half of the row (`0 .. 2^{r-1}` or the rest):
+    /// what [`Fold::Block`] needs.
+    pub fn block_diagonal(&self) -> bool {
+        let top = 1usize << (self.log_row - 1);
+        let same = |a: usize, b: usize| a & top == b & top;
+        let planned = |gi: usize| self.sums.as_ref().is_some_and(|plan| plan.groups[gi].is_some());
+        self.sums
+            .as_ref()
+            .is_none_or(|plan| plan.products.iter().all(|&(a, b)| same(a, b)))
+            && self.groups.iter().enumerate().all(|(gi, g)| {
+                planned(gi)
+                    || g.formula.products.iter().all(|(_, a, b)| {
+                        let cells = || a.terms.iter().chain(&b.terms).map(|&(_, c)| c as usize);
+                        cells().all(|c| same(c, cells().next().expect("a product reads a cell")))
+                    })
+            })
     }
 
     /// The verifier with `fold` ([`Fold`]; the tests run both on rows of 16): with the sumcheck, its groups' indicators
     /// by runs ([`IndicatorRun`]). In rows of 32 or more, the sumcheck only.
     pub fn with_fold(mut self, circuit: &Circuit, fold: Fold) -> Self {
         assert!(
-            fold == Fold::Sumcheck || self.sums.is_none(),
-            "rows of 32 or more take the sumcheck fold"
+            fold != Fold::Values || self.sums.is_none(),
+            "rows of 32 or more take the sumcheck or the block fold"
+        );
+        assert!(
+            fold != Fold::Block || self.block_diagonal(),
+            "the block fold: a product of cells of both halves of the row"
         );
         self.fold = fold;
         self.runs = match fold {
             Fold::Values => Vec::new(),
-            Fold::Sumcheck => indicator_runs(circuit, &self),
+            Fold::Sumcheck | Fold::Block => indicator_runs(circuit, &self),
         };
         self
     }
@@ -567,13 +608,14 @@ impl Spec {
         match self.fold {
             Fold::Values => NAME,
             Fold::Sumcheck => NAME_SUMCHECK,
+            Fold::Block => NAME_BLOCK,
         }
     }
 
     /// π2's claims: `W`'s, the setup's, `Q`'s, and with the sumcheck `W`'s second.
     pub fn claims(&self) -> usize {
         match self.fold {
-            Fold::Values => CLAIMS,
+            Fold::Values | Fold::Block => CLAIMS,
             Fold::Sumcheck => CLAIMS + 1,
         }
     }
@@ -584,6 +626,7 @@ impl Spec {
         match self.fold {
             Fold::Values => (1 << self.log_row) + 1,
             Fold::Sumcheck => 4 * self.log_row + 3,
+            Fold::Block => (1 << (self.log_row - 1)) + 4,
         }
     }
 
@@ -758,7 +801,7 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
-    if spec.fold == Fold::Sumcheck {
+    if spec.fold != Fold::Values {
         let head = Head {
             public,
             roots: [witness_root, quotient_root],
@@ -767,7 +810,10 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
             gamma,
             t,
         };
-        return reduce_sumcheck(spec, head, channel);
+        return match spec.fold {
+            Fold::Sumcheck => reduce_sumcheck(spec, head, channel),
+            _ => reduce_block(spec, head, channel),
+        };
     }
     let a = channel.next_scalars(1 << r)?;
     let sigma_t = channel.next_scalar()?;
@@ -1087,6 +1133,42 @@ pub fn formula_bilinear<S: Scalar>(f: &Formula, p: &dyn Fn(usize) -> S, q: &dyn 
 /// [`formula_bilinear`] at `(p, q)` (the shared atoms of [`SumPlan`] likewise: a cell `p_c`, a product `p_a q_b`), `v_0`
 /// as `p_0`. At `p = q = u` it is the identity's `A / B` at the row's cells `u`; `B` reads no cell.
 pub fn pushes_bilinear<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S]) -> (S, S) {
+    pushes_weighted(spec, at, p, q, None)
+}
+
+/// A formula's value as [`formula_bilinear`]'s with its constant terms weighed `k`: for a product
+/// `(a(u) + a_c)(b(u) + b_c)`, `a(p) b(q) + b_c a(p) + a_c b(p) + k a_c b_c`.
+fn formula_weighted<S: Scalar>(f: &Formula, p: &dyn Fn(usize) -> S, q: &dyn Fn(usize) -> S, gammas: &[S], k: S) -> S {
+    let bare = |l: &Lin| Lin {
+        terms: l.terms.clone(),
+        constant: None,
+    };
+    let constant = |l: &Lin| l.constant.map(|c| coeff(&c, gammas));
+    let mut acc = lin(&bare(&f.lin), p, gammas);
+    if let Some(c) = constant(&f.lin) {
+        acc += k * c;
+    }
+    for (c, a, b) in &f.products {
+        let (a_bare, b_bare) = (bare(a), bare(b));
+        let a_p = lin(&a_bare, p, gammas);
+        let mut x = a_p * lin(&b_bare, q, gammas);
+        if let Some(bc) = constant(b) {
+            x += bc * a_p;
+        }
+        if let Some(ac) = constant(a) {
+            x += ac * lin(&b_bare, p, gammas);
+            if let Some(bc) = constant(b) {
+                x += k * ac * bc;
+            }
+        }
+        acc += if c.is_one() { x } else { coeff(c, gammas) * x };
+    }
+    acc
+}
+
+/// [`pushes_bilinear`] with the formulas' constant terms (and `κ`'s) weighed `konst` (`None`: one), which the block
+/// fold's last check takes ([`Fold::Block`]).
+pub fn pushes_weighted<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S], konst: Option<S>) -> (S, S) {
     let _phase = enter("pi2: push formulas");
     let one = S::one();
     let v0 = p[0];
@@ -1107,13 +1189,30 @@ pub fn pushes_bilinear<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S]) -> 
     };
     for (gi, (group, &(numerator, denominator))) in spec.groups.iter().zip(&at.groups).enumerate() {
         let planned = spec.sums.as_ref().and_then(|plan| plan.groups[gi].as_ref());
-        let e = match planned {
-            Some((constant, set)) => set.iter().fold(base::<S>(*constant), |acc, &a| acc + atoms[a]),
-            None => formula_bilinear(
+        let e = match (planned, konst) {
+            (Some((constant, set)), None) => set.iter().fold(base::<S>(*constant), |acc, &a| acc + atoms[a]),
+            (Some((constant, set)), Some(k)) => {
+                let sum = set.iter().fold(S::zero(), |acc, &a| acc + atoms[a]);
+                if *constant == F64::ZERO {
+                    sum
+                } else if *constant == F64::ONE {
+                    sum + k
+                } else {
+                    sum + k * base::<S>(*constant)
+                }
+            }
+            (None, None) => formula_bilinear(
                 &group.formula,
                 &|c| p[c ^ group.role],
                 &|c| q[c ^ group.role],
                 &at.gammas,
+            ),
+            (None, Some(k)) => formula_weighted(
+                &group.formula,
+                &|c| p[c ^ group.role],
+                &|c| q[c ^ group.role],
+                &at.gammas,
+                k,
             ),
         };
         let value = e + v0;
@@ -1128,12 +1227,122 @@ pub fn pushes_bilinear<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S]) -> 
     }
     for &(pair, k) in &spec.kappa {
         let (value, denominator) = (base::<S>(k), at.zt[0] + base::<S>(pair.z));
+        let value = konst.map_or(value, |weight| weight * value);
         acc = match acc {
             (Some(a), Some(b)) => (Some(a * denominator + b * value), Some(b * denominator)),
             _ => (Some(value), Some(denominator)),
         };
     }
     (acc.0.unwrap_or(S::zero()), acc.1.unwrap_or(one))
+}
+
+/// The row's cells of the block fold ([`Fold::Block`]): both halves made of the same `2^{r-1}` values `b` (the fold
+/// values of a half's coset), each by [`reduce`]'s folds below the top variable (the first half's subtree, then the
+/// second's).
+pub fn block_cells<S: Scalar>(w: &[S], b: &[S]) -> Vec<S> {
+    let _phase = enter("pi2: the row's cells (fold)");
+    let r = b.len().trailing_zeros() as usize + 1;
+    let mut layer: Vec<Vec<S>> = vec![b.to_vec(), b.to_vec()];
+    for l in (0..r - 1).rev() {
+        let half = 1 << l;
+        let mut next: Vec<Vec<S>> = Vec::with_capacity(2 * layer.len());
+        for (k, parent) in layer.iter().enumerate() {
+            let z = w[l] + base::<S>(point(2 * k));
+            let d: Vec<S> = (0..half).map(|j| parent[j] + parent[j + half]).collect();
+            let even: Vec<S> = (0..half).map(|j| parent[j] + z * d[j]).collect();
+            let odd: Vec<S> = (0..half).map(|j| even[j] + d[j]).collect();
+            next.push(even);
+            next.push(odd);
+        }
+        layer = next;
+    }
+    layer.into_iter().map(|v| v[0]).collect()
+}
+
+/// The block fold's atoms at `μ = x` from the row's virtual cells `u` ([`block_cells`]): `p = (1 + x) u` on the first
+/// half and `x u` on the second, `q = u`, the constants' weight `1 + x`.
+pub fn block_atoms<S: Scalar>(u: &[S], x: S) -> (Vec<S>, S) {
+    let (l0, half) = (S::one() + x, u.len() / 2);
+    let p = u
+        .iter()
+        .enumerate()
+        .map(|(c, &v)| if c < half { l0 * v } else { x * v })
+        .collect();
+    (p, l0)
+}
+
+/// The block fold's reduction after `t` ([`Fold::Block`], `notes/x6h-wild.md`).
+fn reduce_block<S: Limbs, C: Channel<S>>(
+    spec: &Spec,
+    head: Head<S>,
+    channel: &mut C,
+) -> Result<Reduced<S>, VerifierError> {
+    let (m, r) = (spec.log_n, spec.log_row);
+    let Head {
+        public,
+        roots,
+        oods,
+        alpha,
+        gamma,
+        t,
+    } = head;
+    // `P`'s coefficients: `Θ = P(0) + P(1) = c_1 + c_2 + c_3`.
+    let c = channel.next_scalars(4)?;
+    let theta = c[1] + c[2] + c[3];
+    let x = channel.sample();
+    let last = c[0] + x * (c[1] + x * (c[2] + x * c[3]));
+    // `b(w_{r-1} + x)`, then the challenge that folds it into `W`'s claim.
+    let b = channel.next_scalars(1 << (r - 1))?;
+    let rho = channel.sample();
+
+    let at = at_t(spec, &public, alpha, gamma, t);
+    let w = &at.w;
+    let u = block_cells(w, &b);
+    let (p, konst) = block_atoms(&u, x);
+    let (num, den) = pushes_weighted(spec, &at, &p, &u, Some(konst));
+    let _phase = enter("pi2: identity and claims");
+    // The last check, `P(x) = X p_0 + Y A(p, q)`, `X = t C_d B (σ(t) + t)`, `Y = t C_d w_m (α + t)`, is affine in
+    // `σ(t)`: solved for it, as the sumcheck fold's ([`reduce_sumcheck`]), and the setup's claim asserts the solution.
+    let z_m = at.w[at.w.len() - 1];
+    let y_coefficient = t * at.c_den * z_m * (alpha + t);
+    let solve = t * at.c_den * den * p[0];
+    channel.require_nonzero(solve, VerifierError::RecDegenerate)?;
+    let sigma_t = t + (last + y_coefficient * num) * {
+        let _phase = enter("pi2: σ(t)'s inversion");
+        inverse(solve)
+    };
+    let quotient = quotient_claim(channel, w, alpha, t, sigma_t, den, at.c_den, |z, _, _, c_h| {
+        z * c_h * at.c_num * den + theta
+    })?;
+    let [wv, _, sv] = stack_vars(m);
+    let mut rhos = vec![rho];
+    for l in 1..r - 1 {
+        rhos.push(rhos[l - 1].square());
+    }
+    let mut fold = b;
+    for l in (0..r - 1).rev() {
+        let half = 1 << l;
+        for j in 0..half {
+            fold[j] = fold[j] + rhos[l] * (fold[j] + fold[j + half]);
+        }
+        fold.truncate(half);
+    }
+    let witness_point = padded([&rhos[..], &[w[r - 1] + x], &w[r..m]].concat(), wv);
+    let setup_point = padded(w[..m].to_vec(), sv);
+    let pair_points = public
+        .iter()
+        .map(|&x| leanvm_statement::transcript::pair_point(x))
+        .collect();
+    Ok(Reduced {
+        pair_points,
+        public,
+        roots,
+        oods,
+        witness: (witness_point, fold[0]),
+        quotient,
+        setup: (setup_point, sigma_t),
+        witness2: None,
+    })
 }
 
 /// The identity's coefficients of `v_0` and `A` (`docs/recursion.md`): `num_1 = w_m c_h C_n B + Θ`, `Θ = X v_0 +

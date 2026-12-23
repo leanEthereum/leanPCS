@@ -459,8 +459,28 @@ fn monomials_of(poly: &leanvm_rec::circuit::spec::Poly) -> Monomials {
     m
 }
 
-/// S32's formulas, transcribed again from `docs/recursion.md` (lane `x + 5y` at cell `x + 5y`; `25 + x` the
-/// column sums; 30 ι's bit): `χ[x, y] = c(x, y) + c(x + 2, y) + c(x + 1, y) c(x + 2, y)` (`+ c_30` at `(0, 0)`).
+/// Where the cell (or role) `i` of S32's tables (`docs/recursion.md`) is in the row: `i`, or with the block fold's
+/// layout (`PI2_FOLD=block`; transcribed again from `notes/x6h-wild.md`) plane-rows 0, 1, 2 at cells 0–14, the table's
+/// cell 30 at 15, plane-rows 3, 4 at 16–25, the table's cells 25–29 at 26–30, 31 itself.
+fn s32_at(i: usize) -> usize {
+    #[rustfmt::skip]
+    const BLOCK: [usize; 32] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+        16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+        26, 27, 28, 29, 30,
+        15, 31,
+    ];
+    if leanvm_rec::circuit::compile::block_fold_from_env() { BLOCK[i] } else { i }
+}
+
+/// The table's cell at the row's cell `cell` ([`s32_at`]'s inverse).
+fn s32_table(cell: usize) -> usize {
+    (0..32).find(|&i| s32_at(i) == cell).expect("a permutation of the row")
+}
+
+/// S32's formulas, transcribed again from `docs/recursion.md` (lane `x + 5y` at the table's cell `x + 5y`; `25 + x`
+/// the column sums; 30 ι's bit; each at its place in the row, [`s32_at`]), for the table's role `role`:
+/// `χ[x, y] = c(x, y) + c(x + 2, y) + c(x + 1, y) c(x + 2, y)` (`+ c_30` at `(0, 0)`).
 fn s32_expected(region: &str, role: usize) -> Monomials {
     let mut m = Monomials::new();
     let mut add = |k: (u8, u8)| {
@@ -469,13 +489,13 @@ fn s32_expected(region: &str, role: usize) -> Monomials {
             .or_insert(0);
         *e ^= 1;
     };
-    let c = |x: usize, y: usize| ((x % 5) + 5 * y) as u8;
+    let c = |x: usize, y: usize| s32_at((x % 5) + 5 * y) as u8;
     let chi = |add: &mut dyn FnMut((u8, u8)), x: usize, y: usize, iota: bool| {
         add((c(x, y), LIN));
         add((c(x + 2, y), LIN));
         add((c(x + 1, y), c(x + 2, y)));
         if iota && x % 5 == 0 && y == 0 {
-            add((30, LIN));
+            add((s32_at(30) as u8, LIN));
         }
     };
     match (region, role) {
@@ -494,7 +514,7 @@ fn s32_expected(region: &str, role: usize) -> Monomials {
                     chi(&mut add, x + 4, yy, true);
                 }
             }
-            add((25 + ((x + 1) % 5) as u8, LIN));
+            add((s32_at(25 + (x + 1) % 5) as u8, LIN));
         }
         ("keccak32/theta" | "keccak32/slice", 25..30) => {
             let x = role - 25;
@@ -508,12 +528,12 @@ fn s32_expected(region: &str, role: usize) -> Monomials {
         }
         ("keccak32/chi", 0..25) => {
             let (k, x) = (role / 5, role % 5);
-            let cc = |x: usize| (5 * k + x % 5) as u8;
+            let cc = |x: usize| s32_at(5 * k + x % 5) as u8;
             add((cc(x), LIN));
             add((cc(x + 2), LIN));
             add((cc(x + 1), cc(x + 2)));
             if x == 0 {
-                add(((25 + k) as u8, LIN));
+                add((s32_at(25 + k) as u8, LIN));
             }
         }
         _ => {}
@@ -554,7 +574,8 @@ fn audit_s32(name: &str) {
     // The formulas, role by role, against the transcription; roles 30, 31 (and a `chi` row's 25 … 31) push zero.
     for r in [theta, slice, chi] {
         let reg = &circuit.regions[r as usize];
-        for (role, f) in reg.roles.iter().enumerate() {
+        for (at, f) in reg.roles.iter().enumerate() {
+            let role = s32_table(at);
             let Formula::Expr(poly) = f else {
                 panic!("{}: role {role} is not an expression", reg.name)
             };
@@ -596,12 +617,12 @@ fn audit_s32(name: &str) {
     // The θ sums: role `25 + x` of a row pushes to cell `25 + x` of the same next row, a cycle of 64 rows a round.
     let mut next = vec![usize::MAX; n / w];
     for &row in theta_rows.iter().chain(&slice_rows) {
-        let to = circuit.sigma[row * w + 25] as usize;
-        assert_eq!(to % w, 25, "{name}: row {row}'s C[0] to a cell 25");
+        let to = circuit.sigma[row * w + s32_at(25)] as usize;
+        assert_eq!(to % w, s32_at(25), "{name}: row {row}'s C[0] to a cell 25");
         for x in 0..5 {
             assert_eq!(
-                circuit.sigma[row * w + 25 + x] as usize,
-                (to / w) * w + 25 + x,
+                circuit.sigma[row * w + s32_at(25 + x)] as usize,
+                (to / w) * w + s32_at(25 + x),
                 "{name}: row {row}'s C[{x}]"
             );
         }
@@ -639,7 +660,7 @@ fn audit_s32(name: &str) {
     let mut succ = vec![usize::MAX; cycles.len()];
     let mut offset = vec![usize::MAX; cycles.len()];
     for &row in theta_rows.iter().chain(&slice_rows) {
-        let target = |l: usize| circuit.sigma[row * w + l] as usize;
+        let target = |l: usize| circuit.sigma[row * w + s32_at(l)] as usize;
         let t0 = target(0);
         if a.row_regions[t0 / w] == chi {
             // The last round: lane `l` to a `chi` row's slot `5k + x'` (plane 0's lanes, made in every permutation; the
@@ -647,12 +668,12 @@ fn audit_s32(name: &str) {
             for l in (0..25).filter(|&l| PI[l] < 5) {
                 let t = target(l);
                 assert_eq!(a.row_regions[t / w], chi, "{name}: the last round's lane {l}");
-                assert_eq!((t % w) % 5, PI[l], "{name}: the last round's ρπ, lane {l}");
+                assert_eq!(s32_table(t % w) % 5, PI[l], "{name}: the last round's ρπ, lane {l}");
             }
             continue;
         }
         assert_eq!(a.row_regions[t0 / w], slice, "{name}: lane 0 to a slice row");
-        assert_eq!(t0 % w, 0);
+        assert_eq!(t0 % w, s32_at(0));
         let (from, to) = (cycle[row], cycle[t0 / w]);
         assert!(
             succ[from] == usize::MAX || succ[from] == to,
@@ -668,7 +689,7 @@ fn audit_s32(name: &str) {
         for l in 1..25 {
             let t = target(l);
             assert_eq!(a.row_regions[t / w], slice, "{name}: row {row}'s lane {l}");
-            assert_eq!(t % w, PI[l], "{name}: lane {l} to cell π(l)");
+            assert_eq!(t % w, s32_at(PI[l]), "{name}: lane {l} to cell π(l)");
             assert_eq!(cycle[t / w], to, "{name}: lane {l} to the next round");
             assert_eq!(
                 index[t / w],
@@ -693,7 +714,7 @@ fn audit_s32(name: &str) {
         }
         assert_eq!(chain.len(), 23, "{name}: 23 slice cycles after θ's");
         let pulls_one = |row: usize| -> bool {
-            let cell = row * w + 30;
+            let cell = row * w + s32_at(30);
             let o = a.origin[cell];
             assert!(o != FREE && o != HOLE, "{name}: ι's cell is free");
             if o as usize == cell {
@@ -738,7 +759,7 @@ fn audit_s32(name: &str) {
     let mut last_ones = 0;
     for &row in &chi_rows {
         for k in 0..5 {
-            let cell = row * w + 25 + k;
+            let cell = row * w + s32_at(25 + k);
             let o = a.origin[cell];
             if o == FREE || o == HOLE || o as usize == cell {
                 continue;
@@ -774,7 +795,7 @@ fn audit_s32(name: &str) {
         for role in roles {
             let slots: Vec<usize> = rows
                 .iter()
-                .map(|&row| row * w + role)
+                .map(|&row| row * w + s32_at(role))
                 .filter(|&p| in_cone(p) && a.kind[p] == 1)
                 .collect();
             assert!(
@@ -802,12 +823,12 @@ fn audit_s32(name: &str) {
     // ι: a one feeding a slice row's ι made zero, a spare zero feeding it made one, a one made a non-bit.
     let ones_feeding: Vec<usize> = slice_rows
         .iter()
-        .map(|&row| a.origin[row * w + 30] as usize)
+        .map(|&row| a.origin[row * w + s32_at(30)] as usize)
         .filter(|&o| a.row_regions[o / w] == one)
         .collect();
     let spares_feeding: Vec<usize> = slice_rows
         .iter()
-        .map(|&row| row * w + 30)
+        .map(|&row| row * w + s32_at(30))
         .filter(|&cell| a.origin[cell] as usize == cell)
         .collect();
     for (label, pool, delta) in [
@@ -839,7 +860,7 @@ fn audit_s32(name: &str) {
     while swaps < 6 {
         let row = slice_rows[xorshift(&mut seed) as usize % slice_rows.len()];
         let (l1, l2) = (xorshift(&mut seed) as usize % 25, xorshift(&mut seed) as usize % 25);
-        let (p1, p2) = (row * w + l1, row * w + l2);
+        let (p1, p2) = (row * w + s32_at(l1), row * w + s32_at(l2));
         // The two pushes (the words their targets pull) must differ, or the swap changes nothing.
         let push = |p: usize| honest[circuit.sigma[p] as usize];
         if l1 == l2 || push(p1) == push(p2) || !in_cone(p1) || !in_cone(p2) {
