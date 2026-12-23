@@ -15,7 +15,7 @@ public import Pi1.Rounds.Prob
 (`batch_start`), given two facts of the verifier's algebra, stated here as bridges:
 
 * **`WeightAtLinear`**: `weightAtE` is linear in its claim's terms (each term's coefficient times the weight of the
-  term alone at its point);
+  term alone at its point, at the cache's base id `0`; the base id only names cache entries);
 * **`CombineEq`**: `combineE` is the `ρ`-combination: where the commitment has relations, its claim's value is
   `Σ_i ρ^i v_i`, and every additive reading of its terms at their points is `Σ_i ρ^i` of the relations' terms read
   at their merged points (`mergedPoint`).
@@ -27,8 +27,8 @@ open LeanVM.Parameters UniSound Spec Spec.Pi1 Pi1.Sound.Code Finset
 
 /-- **`weightAtE` is linear in its claim's terms.** -/
 def WeightAtLinear : Prop :=
-  ∀ (claim : Combined E) (L : StackLayout) (r : List E) (rm : List E),
-    weightAtE claim L r 0 rm = (claim.terms.map fun tm ↦
+  ∀ (claim : Combined E) (L : StackLayout) (r : List E) (b : ℕ) (rm : List E),
+    weightAtE claim L r b rm = (claim.terms.map fun tm ↦
       tm.2.2.2 * weightAtE ⟨[claim.points.getD tm.2.1 []], [(tm.1, 0, tm.2.2.1, 1)], 0, 1⟩ L r 0 rm).sum
 
 /-- **`combineE` is the `ρ`-combination at the merged points.** -/
@@ -40,6 +40,11 @@ def CombineEq : Prop :=
         (cb.terms.map fun tm ↦ tm.2.2.2 * F tm.1 (cb.points.getD tm.2.1 []) tm.2.2.1).sum =
           ((mine rels c).zipIdx.map fun ri ↦ ρ ^ ri.2 * (ri.1.terms.map fun tm ↦
             tm.coefficient * F tm.column (mergedPoint (mine rels c) tm.point) tm.twist).sum).sum
+
+/-- **The cache's base id is not read**, given `WeightAtLinear`. -/
+theorem weightBase_of_linear (hW : WeightAtLinear) (claim : Combined E) (L : StackLayout) (r : List E) (k : ℕ)
+    (rm : List E) : weightAtE claim L r k rm = weightAtE claim L r 0 rm := by
+  rw [hW claim L r k rm, hW claim L r 0 rm]
 
 /-! ## Powers -/
 
@@ -110,7 +115,7 @@ theorem comm_start (hW : WeightAtLinear) (hC : CombineEq) (rels : List (Relation
     rw [hcb, Option.getD_some]
     have hw : ∀ u, weightAtE cb L (bitsE u V) 0 rm =
         (cb.terms.map fun tm ↦ tm.2.2.2 * termW L rm V tm.1 (cb.points.getD tm.2.1 []) tm.2.2.1 u).sum :=
-      fun u ↦ hW cb L (bitsE u V) rm
+      fun u ↦ hW cb L (bitsE u V) 0 rm
     simp_rw [hw, ← sum_list_mul]
     rw [sum_range_list]
     simp_rw [mul_assoc, ← Finset.mul_sum]
