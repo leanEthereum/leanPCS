@@ -444,6 +444,65 @@ theorem combineEq : CombineEq := by
     simp only [mergedPoint, hPR]
     rfl
 
+/-! ## Every term's point is a point, and its merged point extends it -/
+
+theorem Pre.mem {A B : Array (List E)} (h : Pre A B) {x : List E} (hx : x ∈ A.toList) : x ∈ B.toList := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx
+  have hi' : i < A.size := by simpa using hi
+  have hB := h.2 i hi'
+  rw [getElem!_pos B i (by have := h.1; omega), getElem!_pos A i hi'] at hB
+  rw [Array.getElem_toList, ← hB]
+  exact Array.getElem_mem_toList _
+
+theorem inner_mem (s : E) : ∀ (ts : List (Term E)) (pt : Array (List E) × Array TermT),
+    ∀ t ∈ ts, t.point ∈ (ts.foldl (innerStep s) pt).1.toList
+  | [], _, _, h => absurd h (by simp)
+  | t :: ts, pt, t', h => by
+    rw [List.foldl_cons]
+    rcases List.mem_cons.mp h with rfl | h
+    · refine ((inner_pre s ts (innerStep s pt t')).1).mem ?_
+      obtain ⟨p, h1, hle, hget, -, -⟩ := innerStep_eq s pt t'
+      have hplt : p < (innerStep s pt t').1.size := by
+        rw [h1]; split_ifs with h
+        · exact h
+        · simp; omega
+      rw [getElem!_pos _ p hplt] at hget
+      rw [← hget]
+      exact Array.getElem_mem_toList _
+    · exact inner_mem s ts _ t' h
+
+theorem outer_mem (ρ : E) : ∀ (ms : List (Relation E)) (acc : Array (List E) × Array TermT × E × E),
+    ∀ r ∈ ms, ∀ t ∈ r.terms, t.point ∈ (ms.foldl (outerStep ρ) acc).1.toList
+  | [], _, _, h, _, _ => absurd h (by simp)
+  | r :: ms, acc, r', h, t, ht => by
+    rw [List.foldl_cons]
+    rcases List.mem_cons.mp h with rfl | h
+    · refine ((outer_pre ρ ms (outerStep ρ acc r')).1).mem ?_
+      rw [outerStep_eq]
+      exact inner_mem _ _ _ t ht
+    · exact outer_mem ρ ms _ r' h t ht
+
+theorem mem_combinePoints (ms : List (Relation E)) (r : Relation E) (hr : r ∈ ms) (t : Term E)
+    (ht : t ∈ r.terms) : t.point ∈ (combinePoints ms).toList := by
+  rw [combinePoints_eq 0]
+  exact outer_mem 0 ms _ r hr t ht
+
+/-- **A term's merged point extends its point.** -/
+theorem mergedPoint_take (ms : List (Relation E)) (r : Relation E) (hr : r ∈ ms) (t : Term E)
+    (ht : t ∈ r.terms) : (mergedPoint ms t.point).take t.point.length = t.point := by
+  have hnd := combinePoints_nodup ms
+  obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp (mem_combinePoints ms r hr t ht)
+  have hi' : i < (combinePoints ms).size := by simpa using hi
+  have hix : ix (combinePoints ms) t.point = i :=
+    ix_eq hnd hi' (by rw [getElem!_pos _ i hi']; simpa using he)
+  have hpre := (longestIdx_spec (combinePoints ms) hi').2.1
+  have hpi : (combinePoints ms)[i]! = t.point := by rw [getElem!_pos _ i hi']; simpa using he
+  rw [hpi] at hpre
+  have hm : mergedPoint ms t.point = (combinePoints ms)[longestIdx (combinePoints ms) i]! := by
+    rw [← hix]; rfl
+  rw [hm]
+  exact (List.prefix_iff_eq_take.mp hpre).symm
+
 /-- info: 'Pi1.Ids.combineEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Ids.combineEq
 
