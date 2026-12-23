@@ -226,6 +226,9 @@ theorem RMono.roundR (ix : Index) (vars : Nat) (st : (Nat × Nat × Nat) × Nat 
   dsimp only
   split <;> rmono
 
+macro_rules
+  | `(tactic| rmono) => `(tactic| exact RMono.roundR _ _ _ _)
+
 theorem RMono.sumcheckRoundsR (ix : Index) (vars : Nat) : RMono (sumcheckRoundsR ix vars) := by
   unfold Pi2.Contract.sumcheckRoundsR
   exact RMono.bind (RMono.nextScalarsR ix 3) fun _ ↦ RMono.bind (RMono.lift _) fun _ ↦
