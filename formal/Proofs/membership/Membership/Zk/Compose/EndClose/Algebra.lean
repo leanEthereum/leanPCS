@@ -3,6 +3,8 @@ module
 
 public import Membership.Zk.Compose.EndClose.Close
 public import Membership.Zk.Compose.Coupling.Deployed
+public import Membership.Completeness.Quotient
+public import Membership.Completeness.Cells
 
 /-!
 # The claimed values are the data's
@@ -238,6 +240,86 @@ theorem tValue_eq (d : TData) {p : List E} (hp : p.length = 23) (e0 e1 z k : E) 
   show evalWords (@ZkLayout.table tZkLayout tDataVars (tWordsOf (some d)) (Vector.replicate _ 0)) _ = _
   rw [tTable_zero, Membership.Zk.T.t_point, tEmbed_tPointOf hp e0 e1 z k he]
   rfl
+
+/-! ## The claims -/
+
+/-- The witness claim's point of `claimsAt` is an embedded point of `24` coordinates, and the copy claim's is `T`'s
+shape of `23` coordinates with the limb coordinates and two more. -/
+theorem claims_points {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
+    (h : claimsAt logRows words α s t r x c sum nU nV = some cl) :
+    (∃ q : List E, q.length = 24 ∧ cl.witness.point = embedPoint q) ∧
+      ∃ (p : List E) (z k : E), p.length = 23 ∧
+        cl.copy.point = p.take 20 ++ [limbCoordinates.1.1, limbCoordinates.1.2, 0] ++ p.drop 20 ++ [z, k] := by
+  rw [Membership.Claims.claimsAt_eq] at h
+  split_ifs at h
+  obtain rfl := (Option.some.inj h).symm
+  exact ⟨⟨_, by simp, rfl⟩, ⟨_, _, _, by simp, rfl⟩⟩
+
+/-- **On the honest run, the claims claim the data's values.** For a well-formed statement and a witness in the
+relation, with the padding words `pad`: where `claimsAt` returns claims at the prover's `α ∉ alphaBad`, its `s`, and
+the revealed values of the witness's columns, `T`'s data exists and the values the witness and copy claims claim are
+the data's at `W`'s and `T`'s data points, as their layouts read them (given the evaluated `wiringCheck`). -/
+theorem claims_good (hW : Membership.Completeness.wiringCheck = true) {st : Statement} {w : Witness}
+    (hrel : Relation st w) (pad : Array K) {α s t r : E} {cl : Claims} (hα : α ∉ Membership.Completeness.alphaBad)
+    {X C S NU NV : E}
+    (hrv : revealedAt deployedIndex (columnsFrom w pad).uC (columnsFrom w pad).vC s = [X, C, S, NU, NV])
+    (hcl : claimsAt logRows st.words α s t r X C S NU NV = some cl) :
+    (tDataAt st (columnsFrom w pad) α).isSome ∧
+      @ZkLayout.value wZkLayout wDataVars (wDataOf (columnsFrom w pad)) (wPointOf cl.witness.point) =
+        cl.witness.value ∧
+      @ZkLayout.value tZkLayout tDataVars (tWordsOf (tDataAt st (columnsFrom w pad) α)) (tPointOf cl.copy.point) =
+        cl.copy.value := by
+  have hcu : (columnsFrom w pad).u = (columnsOf deployedIndex (cells deployedIndex.circuit w) pad).1 := by
+    simp only [columnsFrom]
+  have hcv : (columnsFrom w pad).v = (columnsOf deployedIndex (cells deployedIndex.circuit w) pad).2 := by
+    simp only [columnsFrom]
+  have hus : (columnsFrom w pad).u.size = 2 ^ 23 := by
+    rw [hcu]; exact Membership.Completeness.cols_fst_size _ _
+  have hvs : (columnsFrom w pad).v.size = 2 ^ 23 := by
+    rw [hcv]; exact Membership.Completeness.cols_snd_size _ _
+  set cols := columnsFrom w pad with hcols
+  have hu : cols.uC = coefficients 23 0 cols.u := by
+    simp only [hcols, columnsFrom, Membership.Completeness.vars_sub_one]
+  have hv : cols.vC = coefficients 23 0 cols.v := by
+    simp only [hcols, columnsFrom, Membership.Completeness.vars_sub_one]
+  have hrev := Membership.Completeness.revealedAt_eq cols.u cols.v s
+  rw [← hu, ← hv, hrv] at hrev
+  simp only [List.cons.injEq] at hrev
+  obtain ⟨hX, hC, hS, hNU, hNV, -⟩ := hrev
+  have hsat := Membership.Completeness.sat_msg₁ Membership.Completeness.sat_honest hrel pad
+  rw [← Membership.Completeness.deployedIndex_circuit, ← hcu, ← hcv] at hsat
+  obtain ⟨d, hd, hcons⟩ := Membership.Completeness.consistentHonest hW st cols.u cols.v hus hvs hsat α hα
+  have htd : tDataAt st cols α = some d := by
+    rw [← hd]
+    simp only [tDataAt, Membership.Completeness.tData, Membership.Completeness.vars_sub_one,
+      Membership.Completeness.sigmaTop, hcols, columnsFrom]
+  set W := Membership.Completeness.wWords cols.u cols.v
+    (wMaskLow (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)
+    (wMaskHigh (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray) with hW_def
+  set T := Membership.Completeness.tWords d
+    (tMaskWords tKernel (Vector.replicate (2 ^ (tDataVars + 2)) (0 : K)).toArray) with hT_def
+  have hRW : (Membership.Claims.readW Membership.F0.wiring W).1 = Membership.Completeness.msg₁ cols.u cols.v :=
+    Membership.Completeness.readW_wWords _ _ hus hvs _ _
+  have hRT : (Membership.Claims.readT Membership.F0.wiring T).1 = Membership.Completeness.msg₂ d :=
+    Membership.Completeness.readT_tWords _ _
+  have hat : Membership.F1.ConsistentAt5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+      (Membership.F0.stmtOf st) (Membership.Claims.readW Membership.F0.wiring W).1
+      (Membership.Claims.readT Membership.F0.wiring T).1 α s := by
+    rw [hRW, hRT]
+    unfold Membership.F1.ConsistentAt5
+    rw [hcons, Polynomial.eval_zero]
+  obtain ⟨hHW, -, hHT⟩ := Membership.Completeness.holds_of_consistentAt W T hcl (by rw [hRW, hX])
+    (by rw [hRW, hC]) (by rw [hRW, hS]) hNU hNV hat
+  obtain ⟨⟨q, hq, hwp⟩, ⟨p, z, k, hp, htp⟩⟩ := claims_points hcl
+  refine ⟨by rw [htd]; rfl, ?_, ?_⟩
+  · rw [hwp, wValue_eq cols hu hv hus hvs hq, ← hwp]
+    exact hHW
+  · rw [htd, htp, tValue_eq d hp limbCoordinates.1.1 limbCoordinates.1.2 z k rfl, ← htp]
+    exact hHT
+
+/-- info: 'Membership.Zk.Compose.claims_good' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms claims_good
 
 end Membership.Zk.Compose
 
