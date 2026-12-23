@@ -1,9 +1,12 @@
 module
 
 public import Pi2.Sound.Trace
+public import Pi2.Sound.Bad
+public import Pi2.Sound.Table
 
 /-!
 # π2's soundness in the recursion
 
 `Pi2.Sound.Trace`: the recursion's experiment traced, and the event π2's soundness bounds (`Pi2Fails`, `Pi2Sound`).
+`Pi2.Sound.Bad`: the rounds of `α` and then `γ`, each with its own bad set.
 -/
