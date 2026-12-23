@@ -6,6 +6,7 @@ public import PcsUse.Basic
 public import PcsUse.Run
 public import PcsUse.Multi
 public import PcsUse.Frame
+public import PcsUse.Fs
 
 /-!
 # PcsUse
