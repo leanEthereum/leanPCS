@@ -161,6 +161,62 @@ theorem W_seed {i : Nat} (h : C.L[i]? = some .seed) {pre : Bytes} (hpre : C.g.se
   show _ = LeanVM.Protocol.KeccakHash.digestBytes (Id.run (LeanVM.Protocol.KeccakHash.keccak256With keccakPerm _))
   rw [digestBytes_keccak256]
 
+/-! ## The claims' bytes -/
+
+theorem drop_wordBytes {i : Nat} {e : E} (h : C.Is i e) :
+    (wordBytes (wordValue C.d (vals C.g C.d) (.node i))).drop 8 = elementBytes e := by
+  show (wordBytes (Base.Evm.W C.g C.d i)).drop 8 = _
+  have h1 : Base.Evm.V C.g C.d i = e := h.1
+  rw [ofE_V C.hg C.d h.2, wordBytes_ofE, List.drop_left' (by simp), h1]
+
+theorem points_bytes {is : List Nat} {es : List E} (h : C.IsL is es) :
+    (is.map Word.node).flatMap (fun x ↦ (wordBytes (wordValue C.d (vals C.g C.d) x)).drop 8) =
+      es.flatMap elementBytes := by
+  induction h with
+  | nil => rfl
+  | cons hx _ ih =>
+    simp only [List.map_cons, List.flatMap_cons] at ih ⊢
+    rw [C.drop_wordBytes hx, ih]
+
+/-- **A packed claim** is the verifier's encoding, given its root and answer words. -/
+theorem claimBytes_eq (c : Evm.Claim) {pts : List Nat} {v : Nat} (hp : c.point = pts.map .node)
+    (hv : c.value = .node v) {root : Bytes} {ood : E} {cl : Spec.Pi2.Claim}
+    (hroot : wordBytes (wordValue C.d (vals C.g C.d) c.rootHead) ++
+      wordBytes ((wordValue C.d (vals C.g C.d) c.rootTail >>> 192 <<< 192) ||| wordValue C.d (vals C.g C.d) c.ood) =
+        root ++ elementBytes ood)
+    (hcl : C.ClaimIs (pts, v) cl) : claimBytes C.d (vals C.g C.d) c = claimBytesOf root ood cl := by
+  obtain ⟨hpts, hval⟩ := hcl
+  simp only at hpts hval
+  have e1 : ((c.point ++ [c.value]).flatMap fun x ↦ (wordBytes (wordValue C.d (vals C.g C.d) x)).drop 8) =
+      cl.1.flatMap elementBytes ++ elementBytes cl.2 := by
+    rw [hp, hv, List.flatMap_append, C.points_bytes hpts]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    rw [C.drop_wordBytes hval]
+  have hlen : c.point.length = cl.1.length := by rw [hp, List.length_map, hpts.length_eq]
+  unfold claimBytes claimBytesOf
+  simp only [List.append_assoc] at hroot ⊢
+  rw [e1, hlen, ← List.append_assoc (wordBytes _), hroot]
+  simp only [List.append_assoc]
+
+/-- A root the stream carries, as the contract packs it: its two words and the answer's node. -/
+theorem root_words {p o : Nat} {root : Bytes} {ood : E} (hr : C.At p root) (ho : C.Is o ood) :
+    wordBytes (wordValue C.d (vals C.g C.d) (.calldata (base + p))) ++
+      wordBytes ((wordValue C.d (vals C.g C.d) (.calldata (base + p + 32)) >>> 192 <<< 192) |||
+        wordValue C.d (vals C.g C.d) (.node o)) = root ++ elementBytes ood := by
+  obtain ⟨rfl, hb⟩ := hr
+  have l1 : (bytesAt C.d (base + p) 32).length = 32 := length_bytesAt _ _ _
+  have l2 : (bytesAt C.d (base + p + 32) 32).length = 32 := length_bytesAt _ _ _
+  show wordBytes (beNat (bytesAt C.d (base + p) 32)) ++
+    wordBytes ((beNat (bytesAt C.d (base + p + 32) 32) >>> 192 <<< 192) ||| Base.Evm.W C.g C.d o) = _
+  have h1 : Base.Evm.V C.g C.d o = ood := ho.1
+  rw [wordBytes_beNat l1, ofE_V C.hg C.d ho.2, wordBytes_tail l2, h1, ← List.append_assoc]
+  congr 1
+  have t8 : (bytesAt C.d (base + p + 32) 32).take 8 = (C.d.drop (base + p + 32)).take 8 := by
+    unfold bytesAt
+    rw [List.take_append_of_le_length (by simp; omega), List.take_take]
+    rfl
+  rw [t8, bytesAt_eq (by omega), show (40 : Nat) = 32 + 8 from rfl, List.take_add, List.drop_drop]
+
 end Ctx
 
 end Pi2.Contract
