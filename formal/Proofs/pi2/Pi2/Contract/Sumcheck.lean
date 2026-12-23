@@ -51,6 +51,42 @@ theorem atT_eq (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E) : a
   unfold atT runGroup runStep combine numOf optMul
   rfl
 
+/-- A parent's two children in `eq_cells`, on `E`. -/
+def eqParent (w : Array E) (rho : List E) (l : Nat) : E × Nat → List E
+  | (parent, k) =>
+    let f := 1 + at! w l + rho.getD l 0 + kE (point (2 * k))
+    let even := parent * f
+    [even, even + parent]
+
+theorem eqCells_eq (w : Array E) (rho : List E) (root : E) : eqCells w rho root =
+    ((List.range rho.length).reverse.foldl (fun layer l ↦ layer.zipIdx.flatMap (eqParent w rho l)) [root]).toArray :=
+  rfl
+
+/-- The sum plan's atoms, on `E`. -/
+def atomsE (plan : SumPlan) (p q : Array E) : Array E :=
+  let atoms := plan.products.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! p a * at! q b)) p
+  plan.pairs.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! atoms a + at! atoms b)) atoms
+
+/-- A group's value in the last round, on `E`. -/
+def groupValue (spec : VerifierSpec) (atoms : Array E) (gammas : Nat → E) (p q : Array E) (g : Group) (gi : Nat) :
+    E :=
+  match spec.sums.bind fun plan ↦ plan.groups.getD gi none with
+  | some (constant, set) => set.foldl (fun acc a ↦ acc + at! atoms a) (kE constant)
+  | none => g.formula.bilinear (fun c ↦ at! p (c ^^^ g.role)) (fun c ↦ at! q (c ^^^ g.role)) gammas
+
+/-- The atoms, if the spec has a sum plan. -/
+def atomsOf (spec : VerifierSpec) (p q : Array E) : Array E :=
+  match spec.sums with
+  | none => #[]
+  | some plan => atomsE plan p q
+
+theorem pushesBilinear_eq (spec : VerifierSpec) (at_ : AtT) (p q : Array E) : pushesBilinear spec at_ p q =
+    fractionOf (kappaShare spec (at! at_.zt 0) ((spec.groups.zip at_.groups).zipIdx.foldl (fun acc x ↦
+      addFraction acc (optMul x.1.2.1 (groupValue spec (atomsOf spec p q) at_.gammas p q x.1.1 x.2 + at! p 0))
+        x.1.2.2) none)) := by
+  unfold pushesBilinear groupValue atomsOf atomsE optMul
+  rcases spec.sums with _ | plan <;> rfl
+
 namespace Ctx
 
 variable (C : Ctx)
@@ -122,6 +158,93 @@ theorem runGroupR_is (spec : VerifierSpec) {zt : Array Nat} {zte : Array E} (hz 
   rcases acc with _ | ⟨n, d⟩ <;> rcases accE with _ | ⟨ne, de⟩ <;> simp only [RunAcc] at hacc
   · exact Holds.none
   · exact Holds.some ⟨hacc.1, hacc.2⟩
+
+/-! ## `eq_cells`, `formula_bilinear`, `pushes_bilinear` -/
+
+theorem eqParentR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {rho : List Nat} {rhoe : List E}
+    (hr : C.IsL rho rhoe) (l : Nat) {p : Nat × Nat} {pe : E × Nat} (hp : C.Is p.1 pe.1) (hk : p.2 = pe.2) :
+    Holds (eqParentR C.ix w rho l p) fun cs ↦ C.IsL cs (eqParent we rhoe l pe) := by
+  obtain ⟨parent, k⟩ := p
+  obtain ⟨pe, k'⟩ := pe
+  simp only at hp hk
+  subst hk
+  unfold eqParentR eqParent
+  apply Holds.bind
+  refine (C.cnst_is 1).weaken fun one hone ↦ ?_
+  apply Holds.bind
+  refine (C.atR_is hw l).weaken fun x hx ↦ ?_
+  apply Holds.bind
+  refine (C.add_is hone hx).weaken fun a1 ha1 ↦ ?_
+  apply Holds.bind
+  refine (C.getElem?_is hr l).weaken fun y hy ↦ ?_
+  apply Holds.bind
+  refine (C.add_is ha1 hy).weaken fun a2 ha2 ↦ ?_
+  apply Holds.bind
+  refine (C.cnst_is _).weaken fun c hc ↦ ?_
+  apply Holds.bind
+  refine (C.add_is ha2 hc).weaken fun f hf ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hp hf).weaken fun ev hev ↦ ?_
+  apply Holds.bind
+  exact (C.add_is hev hp).weaken fun od hod ↦ Holds.pure (List.Forall₂.cons hev (List.Forall₂.cons hod
+    List.Forall₂.nil))
+
+theorem eqCellsR_is {w : Array Nat} {we : Array E} (hw : C.IsA w we) {rho : List Nat} {rhoe : List E}
+    (hr : C.IsL rho rhoe) {root : Nat} {roote : E} (hroot : C.Is root roote) :
+    Holds (eqCellsR C.ix w rho root) fun k ↦ C.IsA k (eqCells we rhoe roote) := by
+  rw [eqCells_eq]
+  unfold eqCellsR
+  rw [hr.length_eq]
+  apply Holds.bind
+  refine (holds_foldlM (R := C.IsL) (F := fun layer l ↦ layer.zipIdx.flatMap (eqParent we rhoe l)) _
+    (fun l _ layer layerE h ↦ ?_) _ _ (List.Forall₂.cons hroot List.Forall₂.nil)).weaken
+    fun layers hl ↦ Holds.pure (by simpa [IsA] using hl)
+  apply Holds.bind
+  refine (holds_mapM₂ (forall₂_zipIdx h 0) (R := C.IsL) (F := eqParent we rhoe l)
+    fun p pe hpe ↦ C.eqParentR_is hw hr l hpe.1 hpe.2).weaken fun next hn ↦ Holds.pure ?_
+  rw [List.flatMap_def]
+  exact forall₂_flatten hn
+
+variable {gs : Array Nat} {ge : Array E}
+
+theorem bilinearR_is (hg : C.IsA gs ge) (f : Formula) {p q : Nat → Option Nat} {pe qe : Nat → E}
+    (hp : ∀ i, Holds (p i) fun k ↦ C.Is k (pe i)) (hq : ∀ i, Holds (q i) fun k ↦ C.Is k (qe i)) :
+    Holds (bilinearR C.ix f p q gs) fun k ↦ C.Is k (f.bilinear pe qe (at! ge)) := by
+  unfold bilinearR Formula.bilinear
+  apply Holds.bind
+  refine (C.linR_is hg f.lin hp).weaken fun init hinit ↦ ?_
+  refine holds_foldlM (R := C.Is) _ (fun ⟨c, a, b⟩ _ acc accE h ↦ ?_) _ _ hinit
+  apply Holds.bind
+  refine (C.linR_is hg a hp).weaken fun la hla ↦ ?_
+  apply Holds.bind
+  refine (C.linR_is hg b hq).weaken fun lb hlb ↦ ?_
+  apply Holds.bind
+  refine (C.mul_is hla hlb).weaken fun x hx ↦ ?_
+  rcases hac : a.constant with _ | ac
+  · simp only [hac]
+    apply Holds.bind
+    apply Holds.pure
+    apply Holds.bind
+    refine (C.coeffR_is hg c).weaken fun k hk ↦ ?_
+    apply Holds.bind
+    exact (C.mul_is hk hx).weaken fun m hm ↦ C.add_is h hm
+  · simp only [hac]
+    apply Holds.bind
+    refine (C.coeffR_is hg ac).weaken fun k hk ↦ ?_
+    apply Holds.bind
+    refine (C.linR_is hg ⟨b.terms, none⟩ hp).weaken fun u hu ↦ ?_
+    apply Holds.bind
+    refine (C.linR_is hg ⟨b.terms, none⟩ hq).weaken fun v hv ↦ ?_
+    apply Holds.bind
+    refine (C.add_is hu hv).weaken fun s hs ↦ ?_
+    apply Holds.bind
+    refine (C.mul_is hk hs).weaken fun m hm ↦ ?_
+    apply Holds.bind
+    refine (C.add_is hx hm).weaken fun x' hx' ↦ ?_
+    apply Holds.bind
+    refine (C.coeffR_is hg c).weaken fun k2 hk2 ↦ ?_
+    apply Holds.bind
+    exact (C.mul_is hk2 hx').weaken fun m2 hm2 ↦ C.add_is h hm2
 
 /-- **A `for` loop whose every step yields** is simulated by a fold. -/
 theorem Sim.forIn {α β γ : Type} {fR : α → γ → RecM α} {F : γ → β → ChanM Id (ForInStep β)} {R : α → β → Prop}
