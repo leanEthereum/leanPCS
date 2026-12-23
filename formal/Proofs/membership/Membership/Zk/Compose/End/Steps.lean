@@ -3,6 +3,7 @@
 module
 
 public import Membership.Zk.Compose.End.Ideal
+public import Membership.Zk.Compose.End.Boundary
 
 /-!
 # Membership's zero knowledge from its steps
@@ -14,7 +15,7 @@ hybrids of `Games.lean`:
 | --- | --- | --- | --- |
 | `RealClose` | the real world (`realWorld`) | `hybW1` | `realError Q` |
 | `layout_close` (`W`) | `hybW1` | `hybW2` | `layoutError (Q + C)` |
-| `BoundaryEq` | `hybW2` | `hybT1` | `0` |
+| `boundaryEq` | `hybW2` | `hybT1` | `0` |
 | `layout_close` (`T`) | `hybT1` | `hybT2` | `layoutError (Q + C)` |
 | `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` |
 
@@ -22,10 +23,13 @@ hybrids of `Games.lean`:
   `lazy_close_fake`, `refuse_close`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
   `t_layoutReq`), within `layoutError`, for an environment of at most `Q + C` calls (`EnvCost C`: the environments
   make at most `C` calls besides the distinguisher's).
+* **`boundaryEq`** is proved (`Boundary.lean`), after any first phase.
 * **`RealClose`** (the deployed prover to the masked one in the random-oracle model: the transfer of leanPCS's hash,
   the prover's single attempts against `maskedCommitH`'s, its openings against `zkProveStopH`, the runs where it
-  gives no proof), **`BoundaryEq`** and **`EndClose`** (the values the openings claim, the revealed values by the
-  padding rows, `T`'s data) are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them.
+  gives no proof), **`EndClose`** (the values the openings claim, the revealed values by the padding rows, `T`'s
+  data) and **`EnvCost`** are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them. The
+  steps after the first are stated after any first phase in scope (`GoodStart`), so that the pre-proof and
+  multi-proof statements reuse them.
 * **`zeroKnowledge_of_steps`**: `Security.Membership.ZeroKnowledge simulator`, the errors summing to at most
   `Security.Membership.zkBound Q` (`errors_le`) for `C ≤ 2^84`.
 -/
@@ -172,6 +176,9 @@ def BoundaryEq : Prop :=
   ∀ start : OracleComp ESpec Start,
     Pr{let b ← hybW2With start}[b = true] = Pr{let b ← hybT1With start}[b = true]
 
+/-- **The boundary is proved** (`Boundary.lean`). -/
+theorem boundaryEq : BoundaryEq := boundary_eq_with
+
 /-- **The ideal world after a first phase**: the phase, the simulator's proof of its statement, its decision. -/
 noncomputable def idealWith (start : OracleComp ESpec GoodStart) : ProbComp Bool :=
   runRom (simulateQ (lazyImpl plainBase)
@@ -268,11 +275,11 @@ theorem rat_le_of_ofReal {a b e : Rat} (hb : 0 ≤ b) (he : 0 ≤ e)
   exact_mod_cast h
 
 /-- **Membership's zero knowledge, from its steps**: given the environments' calls (`EnvCost C`, `C ≤ 2^84`), the
-first step (`RealClose`), the boundary (`BoundaryEq`) and the last step (`EndClose`), the simulator `simulator` is
-zero knowledge within `zkBound` (`Security.Membership.ZeroKnowledge`). leanPCS's steps for `W` and `T` are proved
-(`layout_close`). -/
+first step (`RealClose`) and the last step (`EndClose`), the simulator `simulator` is zero knowledge within `zkBound`
+(`Security.Membership.ZeroKnowledge`). leanPCS's steps for `W` and `T` (`layout_close`) and the boundary between them
+(`boundaryEq`) are proved. -/
 theorem zeroKnowledge_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C) (hreal : RealClose)
-    (hbound : BoundaryEq) (hend : EndClose) : Security.Membership.ZeroKnowledge simulator := by
+    (hend : EndClose) : Security.Membership.ZeroKnowledge simulator := by
   intro statement witness hrel distinguisher Q hD
   have hval := val_startOne statement witness distinguisher hrel
   obtain ⟨hWc, hTc⟩ := hcost _ Q (startBudget_one_val statement witness distinguisher hrel hD)
@@ -292,8 +299,7 @@ theorem zeroKnowledge_of_steps {C : Nat} (hC : C ≤ 2 ^ 84) (hcost : EnvCost C)
       Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
   have hB : Pr{let b ← hybW2 statement witness distinguisher}[b = true] =
       Pr{let b ← hybT1 statement witness distinguisher}[b = true] := by
-    have := hbound (pure (statement, witness, fun proof ↦ liftE (distinguisher proof)))
-    exact this
+    exact boundaryEq (pure (statement, witness, fun proof ↦ liftE (distinguisher proof)))
   have hE := hend _ Q (startBudget_one statement witness distinguisher hrel hD)
   rw [hval, idealWith_one] at hE
   change Pr{let b ← hybT2 statement witness distinguisher}[b = true] ≤ _ + _ ∧

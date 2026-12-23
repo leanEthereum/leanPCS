@@ -10,6 +10,7 @@ public import Membership.Zk.Compose.End.Steps
 * `Games.lean`: the hybrids, as environments of leanPCS's one-opening steps around `W` (`envW`) and `T` (`envT`).
 * `Ideal.lean`: the simulator's proof (`fakeProof`), the simulator (`simulator`) and its ideal world as a game
   (`idealGame`, `ideal_Pr`).
+* `Boundary.lean`: the end of `W`'s hybrids is the start of `T`'s (`boundary_eq_with`).
 * `Steps.lean`: leanPCS's steps for `W` and `T` (`layout_close`), the other steps as statements (`RealClose`,
   `BoundaryEq`, `EndClose`, `EnvCost`), and zero knowledge from them (`zeroKnowledge_of_steps`).
 -/
