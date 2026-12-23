@@ -267,6 +267,109 @@ theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : LeanPcs.Co
     simp only [Word.bytes, claimCanon, setup_root0, setup_root1, setup_ood, List.append_assoc]
     rw [← List.append_assoc (List.take 32 _), List.take_append_drop]
 
+/-! ## The graph = the verifier -/
+
+theorem chan_r0 (env : Env) :
+    KeccakChannel.start (Id.run (seedWith env.π name env.iv env.publicInput)) env.stream = chanOf env r0 := by
+  unfold chanOf KeccakChannel.start
+  have hv : valueAt env r0 r0.state = .rate (Id.run (keccak256RateWith env.π (name ++ env.iv ++ env.publicInput))) :=
+    valueAt_of_node good_r0 (rfl : r0.nodes[0]? = some .seed)
+  rw [hv]
+  simp only [r0, seedWith, keccak256With_eq, Value.bytes, Array.map_empty]
+  rfl
+
+theorem foldlM_vals {env : Env} {rF : Recorder} (kernels : Array (List Nat)) (hk : kernels = rF.kernels)
+    (zero nonzero : List Nat) (calls : List (List Word)) (len : Nat) :
+    (rF.nodes.foldlM (fun values n ↦ do
+      let x ← Node.evalWith env.π ⟨rF.nodes, zero, nonzero, kernels, calls, len⟩ env.iv env.publicInput env.stream
+        values n
+      pure (values.push x)) #[] : Id (Array Value)) = pure (vals env rF) := by
+  rw [vals, evalList_graph env (g' := ⟨rF.nodes, zero, nonzero, kernels, calls, len⟩) _
+    (fun _ _ _ _ _ ↦ by rw [hk]; rfl), evalList, Array.foldl_toList]
+  rfl
+
+theorem zeros_all {env : Env} {rF : Recorder} :
+    ((chanOf env rF).zeros.all fun x ↦ x == 0) = (rF.zero.toList.all fun i ↦ (vals env rF)[i]!.toE == 0) := by
+  unfold chanOf
+  dsimp only
+  rw [← Array.all_toList, Array.toList_map, List.all_map]
+  rfl
+
+/-- **The recorded graph runs to the verifier's claims**, over any permutation, on every stream with no merge
+hazard. -/
+theorem graph_eq_verifier (env : Env) (shape : Shape) (setup : LeanPcs.Commitment) (hvalid : shape.validate = true)
+    (h : NoMergeHazard env shape) :
+    Id.run ((record shape setup).runWith env.π env.iv env.publicInput env.stream) =
+      (accepted (Id.run (reduceWith env.π shape env.iv env.publicInput env.stream))).map (claims setup) := by
+  obtain ⟨red, rF, hP, hR⟩ := h
+  rw [record_eq hR]
+  have hsim := sim_top (env := env) shape hvalid r0 good_r0 (Val.Le.refl _) (Nat.zero_le _)
+  rw [← runP_topP, hP] at hsim
+  obtain ⟨hgF, -, -, hcase⟩ := hsim
+  rcases hcase with hcase | ⟨-, o, hE, hres, hQ⟩
+  · simp at hcase
+  have hroots := hQ red rfl
+  rcases o with e | red'
+  · exact hres.elim
+  have hrel : Rel.R (valOf env rF) red red' := hres
+  have hEside : Id.run (reduceWith env.π shape env.iv env.publicInput env.stream) =
+      runE env (do
+        let reduced ← reduce shape (publicWords env.publicInput)
+        if (← get).cursor ≠ (← get).stream.size then throw Error.streamNotConsumed
+        pure reduced) (chanOf env r0) := by
+    rw [← chan_r0]
+    rfl
+  rw [hEside, runE_bind, hE]
+  dsimp only
+  have hget : ∀ {α : Type} (f : KeccakChannel → ChannelM Id α) c, runE env (get >>= f) c = runE env (f c) c :=
+    fun _ _ ↦ rfl
+  rw [hget, hget]
+  have hcur : (chanOf env rF).cursor = rF.cursor := rfl
+  have hsz : (chanOf env rF).stream.size = env.stream.length := by simp [chanOf]
+  simp only [hcur, hsz]
+  unfold Graph.runWith
+  dsimp only
+  dsimp only at hgF hroots
+  by_cases hc : rF.cursor = env.stream.length
+  · rw [ite_neg (by omega), ite_neg (by omega), runE_pure, foldlM_vals rF.kernels rfl, pure_bind]
+    unfold accepted
+    dsimp only
+    rw [zeros_all]
+    by_cases hz : (rF.zero.toList.all fun i ↦ (vals env rF)[i]!.toE == 0) = true
+    · simp only [hz, List.all_nil, Bool.and_true, ↓reduceIte, Option.map_some]
+      rw [claims_eq hgF setup hrel hroots]
+      rfl
+    · simp only [hz, List.all_nil, Bool.and_true, Bool.false_eq_true, ↓reduceIte, Option.map_none]
+      rfl
+  · rw [ite_pos (by omega), ite_pos (by omega)]
+    rfl
+
+/-- **π1-rec4's recorded graph = its verifier**, over any permutation of the identity monad: on a stream with no
+merge hazard, the graph run on the contract's IV gives the claims `verifyWith` gives. -/
+theorem graph_run_eq_verifyWith (π : KeccakState → Id KeccakState) (shape : Shape) (setup : LeanPcs.Commitment)
+    (programIv publicInput stream : Bytes) (hvalid : shape.validate = true)
+    (h : NoMergeHazard ⟨π, Id.run (contractIvWith π shape programIv setup), publicInput, stream⟩ shape) :
+    Id.run ((record shape setup).runWith π (Id.run (contractIvWith π shape programIv setup)) publicInput stream) =
+      Id.run (verifyWith π shape setup programIv publicInput stream) :=
+  graph_eq_verifier ⟨π, Id.run (contractIvWith π shape programIv setup), publicInput, stream⟩ shape setup hvalid h
+
+/-- **π1-rec4's recorded graph = its verifier**, over Keccak-f[1600] (`Graph.run`, `verify`). -/
+theorem graph_run_eq_verify (shape : Shape) (setup : LeanPcs.Commitment) (programIv publicInput stream : Bytes)
+    (hvalid : shape.validate = true)
+    (h : NoMergeHazard ⟨keccakPerm, contractIv shape programIv setup, publicInput, stream⟩ shape) :
+    (record shape setup).run (contractIv shape programIv setup) publicInput stream =
+      verify shape setup programIv publicInput stream :=
+  graph_run_eq_verifyWith keccakPerm shape setup programIv publicInput stream hvalid h
+
 end Pi1.Graph
 
 end
+
+/-- info: 'Pi1.Graph.graph_eq_verifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Graph.graph_eq_verifier
+
+/-- info: 'Pi1.Graph.graph_run_eq_verifyWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Graph.graph_run_eq_verifyWith
+
+/-- info: 'Pi1.Graph.graph_run_eq_verify' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Graph.graph_run_eq_verify
