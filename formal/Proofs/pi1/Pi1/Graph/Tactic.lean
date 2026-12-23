@@ -98,7 +98,9 @@ hypotheses keep their order, so a name refers to the latest). -/
 elab "rel_up " hw:term : tactic => withMainContext do
   let hwE ← elabTerm hw none
   let hwTy ← instantiateMVars (← inferType hwE)
-  unless hwTy.isAppOfArity ``Val.Le 2 do throwError "rel_up: {hwTy} is not a `Val.Le`"
+  unless hwTy.isAppOfArity ``Val.Le 2 || hwTy.isAppOfArity ``Val.LeV 2 do
+    throwError "rel_up: {hwTy} is not a `Val.Le`"
+  let monoName := if hwTy.isAppOfArity ``Val.Le 2 then ``Rel.mono else ``Rel.monoV
   let w := hwTy.appFn!.appArg!
   let mut g ← getMainGoal
   let mut moved := false
@@ -107,7 +109,7 @@ elab "rel_up " hw:term : tactic => withMainContext do
     let ty ← instantiateMVars ldecl.type
     if ty.isAppOfArity ``Rel.R 6 then
       if ← isDefEq (ty.getArg! 3) w then
-        let newE ← mkAppM ``Rel.mono #[hwE, ldecl.toExpr]
+        let newE ← mkAppM monoName #[hwE, ldecl.toExpr]
         let g1 ← g.assert ldecl.userName (← inferType newE) newE
         let (_, g2) ← g1.intro1P
         g ← g2.tryClear ldecl.fvarId
@@ -364,6 +366,10 @@ theorem rel_set {l : List α} {l' : List β} (h : Rel.R w l l') (i : Nat) {a : �
     | zero => exact List.Forall₂.cons ha (by assumption)
     | succ i => exact List.Forall₂.cons hx (ih i)
 
+theorem rel_opt_map {γ δ : Type} [Rel γ δ] {o : Option α} {o' : Option β} (h : Rel.R w o o') {f : α → γ}
+    {g : β → δ} (hf : ∀ a b, Rel.R w a b → Rel.R w (f a) (g b)) : Rel.R w (o.map f) (o'.map g) := by
+  cases o <;> cases o' <;> first | exact h.elim | exact trivial | exact hf _ _ h
+
 theorem rel_set! {l : Array α} {l' : Array β} (h : Rel.R w l l') (i : Nat) {a : α} {b : β} (ha : Rel.R w a b) :
     Rel.R w (l.set! i a) (l'.set! i b) := by
   show List.Forall₂ _ (l.set! i a).toList (l'.set! i b).toList
@@ -539,7 +545,9 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
   -- Defaults: a scalar's, data's, a pair's componentwise.
   if a.isAppOf ``Inhabited.default then
     let ok ← try
-        let gs ← Elab.Tactic.run g (evalTactic (← `(tactic| first | exact Rel.default | exact rfl | exact trivial)))
+        let dt := mkIdent `_root_.Pi1.Graph.rel_default_tablePart
+        let gs ← Elab.Tactic.run g (evalTactic
+          (← `(tactic| first | exact Rel.default | exact rfl | exact trivial | exact $dt)))
         pure gs.isEmpty
       catch _ => pure false
     if ok then return
@@ -570,6 +578,8 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     | ``List.nil => some ``rel_nil
     | ``Array.push => some ``rel_push
     | ``Array.set! => some ``rel_set!
+    | ``List.set => some ``rel_set
+    | ``Option.map => some ``rel_opt_map
     | ``GetElem?.getElem! => if (a.getArg! 0).isAppOf ``Array then some ``rel_arr_getElem! else some ``rel_getElem!
     | ``List.take => some ``rel_take
     | ``List.drop => some ``rel_drop
@@ -590,6 +600,9 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
     | ``Array.getD => some `Pi1.Graph.rel_arr_getD
     | ``Option.getD => some `Pi1.Graph.rel_opt_getD
     | ``Option.join => some `Pi1.Graph.rel_join
+    | `Spec.Pi1.TablePart.pull => some `Pi1.Graph.rel_tpull
+    | `Spec.Pi1.TablePart.push => some `Pi1.Graph.rel_tpush
+    | `Spec.Pi1.TablePart.sent => some `Pi1.Graph.rel_tsent
     | ``GetElem?.getElem? => if (a.getArg! 0).isAppOf ``Array then some `Pi1.Graph.rel_arr_getElem? else none
     | _ => none
   -- Searches by a predicate on related values: the predicates agree on related values.
@@ -619,7 +632,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
       if t.isAppOfArity ``Val.Le 2 then continue
       if t.isForall && !(← g'.isAssigned) then
         let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| spred)))
-        unless gs'.isEmpty do throwError "rel: predicates {← gs'[0]!.getType}"
+        for g'' in gs' do relGoal g''
         continue
       if (← g'.isAssigned) then continue
       relGoal g'
@@ -644,7 +657,7 @@ meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
         if (← g'.isAssigned) then continue
         let t ← instantiateMVars (← g'.getType)
         if t.isForall then
-          let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| (intro _ _ _; rel_split))))
+          let gs' ← Elab.Tactic.run g' (evalTactic (← `(tactic| (intro _ _ h; (try cases Rel.Data.eq h); rel_split))))
           for g'' in gs' do relGoal g''
         else relGoal g'
       return
@@ -691,6 +704,8 @@ syntax "sauto" : tactic
 syntax "sfold" : tactic
 /-- A `match` of the code, on related or equal discriminants. -/
 syntax "smatch" : tactic
+/-- A `filterMapM` over data, each element by `sauto`. -/
+syntax "sfilt" : tactic
 
 open Lean Elab Tactic Meta in
 /-- The constant at the head of the paired code's next step, and whether more code follows it. -/
@@ -809,6 +824,7 @@ elab "sop" : tactic => withMainContext do
   | ``Array.mapM => evalTactic (← `(tactic| smapA))
   | ``List.mapM => evalTactic (← `(tactic| smapL))
   | ``List.foldlM => evalTactic (← `(tactic| sfold))
+  | ``List.filterMapM => evalTactic (← `(tactic| sfilt))
   | ``Array.foldlM => evalTactic (← `(tactic| sfold))
   | ``Spec.Pi1.grouped => evalTactic (← `(tactic| sgroup))
   | _ =>
@@ -829,6 +845,30 @@ macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_ar
 macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by srel)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| sauto) => `(tactic| repeat' sop)
+macro_rules | `(tactic| sfilt) => `(tactic| ((refine SimAt.bind (SimAt.filterMapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+
+/-- **`gop`**: a step of the code under `SimG` (the roots read growing): a `let`, or the step by `sauto`. -/
+syntax "gop" : tactic
+
+open Lean Elab Tactic Meta in
+elab_rules : tactic
+  | `(tactic| gop) => withMainContext do
+    let goal := (← instantiateMVars (← getMainTarget)).consumeMData
+    unless goal.isAppOfArity ``SimG 9 do throwError "gop: not a SimG goal"
+    let x := (goal.getArg! 5).consumeMData
+    if x.isLet || x.isAppOf ``letFun then
+      evalTactic (← `(tactic| dsimp only))
+      return
+    unless x.isAppOfArity ``Bind.bind 6 do
+      if isMatcherAppCore (← getEnv) x then evalTactic (← `(tactic| smatch)); return
+      throwError "gop: no step"
+    -- A hypothesis `hroots : w.roots = l` follows the valuation.
+    let hr := mkIdent `hroots
+    evalTactic (← `(tactic| ((refine SimG.bind (fun l ↦ List.prefix_refl l) ?_ (fun _ _ _ hw _ ↦ ?_)) <;>
+      first | (rel_up hw; rel_split; try replace $hr:ident := hw.2.2.symm.trans $hr:ident) | (sauto; done))))
+
+/-- **`gauto`**: `gop` while it applies. -/
+macro "gauto" : tactic => `(tactic| repeat' gop)
 
 end Pi1.Graph
 

@@ -42,6 +42,18 @@ instance : Rel (TablePart (Nat × E)) (TablePart E) where
     intro _ _ h _ _ hp
     exact ⟨Rel.monoV h hp.1, Rel.monoV h hp.2.1, Rel.monoV h hp.2.2⟩
 
+theorem rel_tpull {w : Val} {p : TablePart (Nat × E)} {p' : TablePart E} (h : Rel.R w p p') :
+    Rel.R w p.pull p'.pull := h.1
+
+theorem rel_tpush {w : Val} {p : TablePart (Nat × E)} {p' : TablePart E} (h : Rel.R w p p') :
+    Rel.R w p.push p'.push := h.2.1
+
+theorem rel_tsent {w : Val} {p : TablePart (Nat × E)} {p' : TablePart E} (h : Rel.R w p p') :
+    Rel.R w p.sent p'.sent := h.2.2
+
+theorem rel_default_tablePart {w : Val} : Rel.R w (default : TablePart (Nat × E)) (default : TablePart E) :=
+  ⟨Rel.default, Rel.default, List.Forall₂.nil⟩
+
 instance : Rel (EqCache (Nat × E)) (EqCache E) where
   R w c c' := Rel.R w c.r c'.r ∧ Rel.R w c.onePlusR c'.onePlusR ∧ Rel.R w c.rows c'.rows ∧
     Rel.R w c.selectors c'.selectors ∧ Rel.R w c.twisted c'.twisted
@@ -253,7 +265,7 @@ elab_rules : tactic
   evalTactic (← `(tactic| rel_split))
   withMainContext do
   let goal ← instantiateMVars (← getMainTarget)
-  unless goal.isAppOfArity ``SimAt 7 do throwError "smatch: not a simulation goal"
+  unless goal.isAppOfArity ``SimAt 7 || goal.isAppOfArity ``SimG 9 do throwError "smatch: not a simulation goal"
   let w := goal.getArg! 4
   let x := (goal.getArg! 5).consumeMData
   let y := (goal.getArg! 6).consumeMData

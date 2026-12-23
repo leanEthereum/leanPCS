@@ -231,6 +231,40 @@ theorem SimG.bind_nextRoot {w : Val} {γ δ : Type} [Rel γ δ]
     rw [hread]
     exact ⟨hg, Le.refl r, hR _, Or.inr ⟨hc, .error .streamExhausted, rfl, rfl, fun _ h ↦ by cases h⟩⟩
 
+/-- **What the reduction's roots are**: `C1`'s root read first, `C2`'s second, their nodes reading the stream at the
+offsets the recorder kept. -/
+def RootsRead (w : Val) (red : Reduced (Nat × E)) : Prop :=
+  ∃ o1 o2, Rel.R w (RootTag.mk red.roots.1.1.1 red.roots.1.2.1 0 o1) () ∧
+    Rel.R w (RootTag.mk red.roots.2.1.1 red.roots.2.2.1 1 o2) ()
+
+/-- **The paired run of `reduce` simulates the verifier's**, from no root read: the roots read are `C1`'s and `C2`'s. -/
+theorem sim_reduce {w : Val} (shape : Shape) (hvalid : shape.validate = true) {pub : List (Nat × E)}
+    {pub' : List E} (hpub : Rel.R w pub pub') (hroots : w.roots = []) :
+    SimG env w (reduce (M := PM env) shape pub) (reduce (M := ChannelM Id) shape pub') (· <+: ·) RootsRead := by
+  unfold reduce
+  simp only [hvalid, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  gop
+  refine SimG.bind_nextRoot (fun l ↦ List.prefix_refl l) (fun l o l' h ↦ (List.prefix_append l [o]).trans h)
+    fun w2 root root' o1 hw2 hr2 hroot htag1 ↦ ?_
+  rw [hroots] at htag1
+  replace hroots : w2.roots = [o1] := by rw [hr2, hroots]; rfl
+  rel_up hw2
+  rel_split
+  gauto
+  refine SimG.bind_nextRoot (fun l ↦ List.prefix_refl l) (fun l o l' h ↦ (List.prefix_append l [o]).trans h)
+    fun w3 root2 root2' o2 hw3 hr3 hroot2 htag2 ↦ ?_
+  rw [hroots] at htag2
+  replace hroots : w3.roots = [o1, o2] := by rw [hr3, hroots]; rfl
+  rel_up hw3
+  rel_split
+  gauto
+  refine SimG.pure (fun l ↦ List.prefix_refl l) ⟨by srel, by srel, by srel, ?_, ?_⟩
+    fun w' hw' ↦ ⟨o1, o2, Rel.mono hw' htag1, Rel.mono hw' htag2⟩
+  · dsimp only
+    simp only [Array.size_push, Nat.add_right_cancel_iff]
+    exact rel_arr_size (by assumption)
+  · dsimp only
+
 end Pi1.Graph
 
 end
