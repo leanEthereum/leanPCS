@@ -8,6 +8,9 @@ public import Pi1.Ids.BFlock
 public import Pi1.Ids.Proved
 public import Pi1.Ids.Limbs
 public import Pi1.Flock.Keccak.Terminal
+public import Pi1.Ids.BusModel
+public import Pi1.Ids.EvalShapes
+public import Pi1.Ids.ZbNe
 
 @[expose] public section
 
@@ -153,6 +156,15 @@ theorem knowledgeSoundness_of_ids
 
 end Glue
 
+/-- **π1-rec4's knowledge soundness**, with no hypothesis: `Security.Pi1.KnowledgeSoundness` of π1's extractor
+(`C1`'s words extracted under the commitment the stream names, decoded by `decode`), at `ksBound Q`. -/
+theorem knowledgeSoundness_holds : KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) :=
+  knowledgeSoundness_of_ids (fun D hp hlb hs ↦ busModel D hp hlb hs) (fun _ ↦ ncvOf)
+    (fun _ _ ↦ by rw [ncvOf_eq]; norm_num) (fun D hp hlb hs ↦ busModel_N D hp hlb hs)
+    (fun D hp hlb hs ↦ busModel_ncv D hp hlb hs) (fun D hp hlb hs ↦ busModel_copies D hp hlb hs)
+    (fun D hp hlb hs ↦ mainOfPolys D hp hlb hs) (fun D hs ↦ diffsEval D hs) (fun D hs ↦ slotsShort D hs)
+    (fun D hs ↦ zb_ne_zero D hs)
+
 end Pi1.Sound
 
 end
@@ -164,3 +176,7 @@ end
 /-- info: 'Pi1.Sound.knowledgeSoundness_of_ids' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi1.Sound.knowledgeSoundness_of_ids
+
+/-- info: 'Pi1.Sound.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Sound.knowledgeSoundness_holds

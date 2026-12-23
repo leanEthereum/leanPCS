@@ -49,6 +49,25 @@ public import Pi1.Sound.Inst
 public import Pi1.Sound.Code.Out
 -- WP-π1s2, fork PIOP: the round-by-round PIOP, its identity model, the last link.
 public import Pi1.Piop
+-- WP-π1s3 fork BUS
+public import Pi1.Ids.ZbNe
+public import Pi1.Ids.Points
+public import Pi1.Ids.HeapRead
+public import Pi1.Ids.Layout1
+public import Pi1.Ids.C1Read
+public import Pi1.Ids.MainTree
+public import Pi1.Ids.MainLeaf
+public import Pi1.Ids.MainHeap
+public import Pi1.Ids.MainOk
+public import Pi1.Ids.RowPos
+public import Pi1.Ids.Realize
+public import Pi1.Ids.RealizeB
+public import Pi1.Ids.RealizeC
+-- WP-π1s3: the constraint vectors
+public import Pi1.Ids.FunctionalsData
+public import Pi1.Ids.Functionals
+public import Pi1.Ids.Cvec
+public import Pi1.Ids.BusModel
 -- WP-π1s3 fork EVAL: the identities at `t` (`diffsEval`), the slots' points (`SlotsShort`).
 public import Pi1.Ids.EvalShapes
 -- WP-π1s3: the numbers, the assembly
