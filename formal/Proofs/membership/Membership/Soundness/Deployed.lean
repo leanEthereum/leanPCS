@@ -34,7 +34,7 @@ noncomputable def deployed : Ingredients where
   witnessOf := Membership.F0.witnessOfCells
   p5z := Membership.F0.p5z_deployed
   hY := Membership.Claims.y3_not_mem_range
-  accepts st α s t r x c sum nU nV cl W T h hW hI hT :=
+  accepts _ _ _ _ _ _ _ _ _ _ _ W T h hW hI hT :=
     Membership.Claims.accepts_of_claims Membership.F0.wiring Membership.F0.idx_sigma (fun _ ↦ rfl) h W T hW hI hT
   relation _ hy hr _ h := Membership.F0.relation_of_sat hy hr h
 
