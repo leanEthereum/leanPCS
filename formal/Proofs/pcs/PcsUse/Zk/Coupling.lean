@@ -93,21 +93,21 @@ theorem getD_addWords {m : Nat} (a b : Vector K m) (j : Nat) :
 /-! ## Sums of tables in the layout -/
 
 /-- **The layout's table of sums** of data and of masks is the sum of the tables. -/
-theorem table_add {n : Nat} (data data' : Vector K (2 ^ n)) (masks masks' : Vector K (2 ^ (n + 2))) :
+theorem table_add {n : Nat} (data data' : Vector K (ZkLayout.dataLen n)) (masks masks' : Vector K (2 ^ (n + 2))) :
     ZkLayout.table (addWords data data') (addWords masks masks') =
       addWords (ZkLayout.table data masks) (ZkLayout.table data' masks') :=
   ZkLayout.table_add data data' masks masks'
 
 /-- A table in the layout is the table of its data with no masks plus that of its masks with no
 data. -/
-theorem table_eq_add {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
+theorem table_eq_add {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (masks : Vector K (2 ^ (n + 2))) :
     ZkLayout.table data masks =
       addWords (ZkLayout.table data (Vector.replicate _ 0)) (ZkLayout.table (Vector.replicate _ 0) masks) := by
   rw [← table_add, addWords_zero, zero_addWords]
 
 /-- **The value of the data is additive**, at an admitted shape. -/
 theorem value_add {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (a b : Vector K (2 ^ n)) (p : Vector E n) :
+    (a b : Vector K (ZkLayout.dataLen n)) (p : Vector E n) :
     ZkLayout.value (addWords a b) p = ZkLayout.value a p + ZkLayout.value b p := by
   rw [← ZkLayoutFacts.layoutEval hvalid (addWords a b) (Vector.replicate _ 0) p,
     ← ZkLayoutFacts.layoutEval hvalid a (Vector.replicate _ 0) p,
@@ -133,7 +133,7 @@ theorem shiftMasks_involutive {n : Nat} (oodPoint : List E) (p : Vector E n) (va
 /-- **The simulator opens the honest table plus the completed difference of the data**: at the
 shifted masks, the simulator's opened table is the honest prover's plus the table of the
 difference of the two data with the completing masks. -/
-theorem fake_opened_eq {n : Nat} (data : Vector K (2 ^ n)) (oodPoint : List E) (p : Vector E n)
+theorem fake_opened_eq {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (oodPoint : List E) (p : Vector E n)
     (value : E) (completing masks : Vector K (2 ^ (n + 2))) :
     (fakePick n).opened (shiftMasks oodPoint p value completing masks) oodPoint p value =
       addWords ((realPick n data).opened masks oodPoint p value)
@@ -145,7 +145,7 @@ theorem fake_opened_eq {n : Nat} (data : Vector K (2 ^ n)) (oodPoint : List E) (
 out-of-domain point, and the completing masks cancel the difference of the two data there, then
 at the shifted masks the simulator's committed table takes at that point the value of the honest
 prover's. -/
-theorem fake_committed_eval {n : Nat} (data : Vector K (2 ^ n)) (oodPoint : List E)
+theorem fake_committed_eval {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (oodPoint : List E)
     (p : Vector E n) (value : E) (completing masks : Vector K (2 ^ (n + 2)))
     (hshift : evalWords (ZkLayout.table (fakeData p value) (fakeMask oodPoint p value)) oodPoint = 0)
     (hcompleting :

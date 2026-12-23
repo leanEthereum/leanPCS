@@ -481,7 +481,7 @@ open scoped ENNReal
 /-- **`M2` from the masks**: a bound on the probability that two leaves among those of all the
 masks are equal, at every shape of the layout, bounds the probability of `M2`. -/
 theorem prEvent_m2_le {ε : ℝ≥0∞}
-    (h : ∀ (n logInvRate : Nat) (data : Vector K (2 ^ n)), ZkLayout.Valid n logInvRate →
+    (h : ∀ (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)), ZkLayout.Valid n logInvRate →
       Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n logInvRate data masks] ≤ ε)
     (distinguisher : ZeroKnowledgeDistinguisher) :
     Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ε := by

@@ -168,7 +168,7 @@ theorem PreOpen.of_snoc {n : Nat} {τ : GHistory n} {x : (q : GMove n) × q.Answ
 
 /-- **The masks give a first coefficient only on a history of answers to `plant`, as many as
 the masks at most, and one to `announce`.** -/
-theorem counts_of_firstCoeff {n : Nat} (data : Vector K (2 ^ n)) (ε g : E) :
+theorem counts_of_firstCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (ε g : E) :
     ∀ (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n), firstCoeff data l τ ε = some g →
       τ.countP isIop = 0 ∧ τ.countP isPlant ≤ l.length ∧ τ.countP isAnnounce ≤ 1
   | [], τ, h => by

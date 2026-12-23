@@ -49,7 +49,7 @@ open scoped ENNReal
 it leaves: on an admitted layout the masks are drawn and the strategy on the table that `pick`
 gives runs in the environment; the event is of the choice, the history of the run and the game's
 own last state. Never on another layout. -/
-noncomputable def runHas (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (event : (choice : ZeroKnowledgeChoice) → GHistory choice.n → GameState choice.n → Prop)
     (c : ZeroKnowledgeChoice × (RomSim × RomCache)) : ProbComp Prop :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then
@@ -205,7 +205,7 @@ noncomputable def idealCoins {n : Nat} (logInvRate : Nat)
 /-- **A bad opening after an accepted answer to `plant`** with the out-of-domain point `z`: the
 history starts with an answer to `announce` that claims a value that is not the data's, or gives
 another out-of-domain point, or the challenges of level `0` of the script's moves are in `B`. -/
-def EvAtt {n : Nat} (data : Vector K (2 ^ n)) (B : Vector E n → List E → Level0Coins → Prop)
+def EvAtt {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (B : Vector E n → List E → Level0Coins → Prop)
     (z : List E) : GHistory n → Prop
   | ⟨.announce _, some (p, v, z')⟩ :: τ =>
     v ≠ ZkLayout.value data p ∨ z ≠ z' ∨ B p z' (coinsOf (iopPart τ))
@@ -213,7 +213,7 @@ def EvAtt {n : Nat} (data : Vector K (2 ^ n)) (B : Vector E n → List E → Lev
 
 /-- **A bad history of the strategy**: an answer to `plant` gives two points, or one that has not
 `n + 2` coordinates; or the opening after the accepted one is bad (`EvAtt`). -/
-def EvTail {n : Nat} (data : Vector K (2 ^ n)) (B : Vector E n → List E → Level0Coins → Prop) :
+def EvTail {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (B : Vector E n → List E → Level0Coins → Prop) :
     GHistory n → Prop
   | ⟨.plant, z⟩ :: τ =>
     (z.1 ≠ z.2 ∨ z.1.length ≠ n + 2) ∨
@@ -229,7 +229,7 @@ def sampleOf {n : Nat} : (q : GMove n) → q.Answer → Option E
 answer `ε` to the script's `sample`, and an edge of the simulator after it has, in the first
 three lanes of its input, the first round message's constant coefficient that the masks give on
 the history at `ε` (`FirstCoeffHit`). -/
-def Hit {n : Nat} (data : Vector K (2 ^ n)) (l : List (Vector K (2 ^ (n + 2))))
+def Hit {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (l : List (Vector K (2 ^ (n + 2))))
     (τ : GHistory n) (q : GMove n) (_ : GState n) (r : q.Answer) (st' : GState n) : Prop :=
   ∃ ε, sampleOf q r = some ε ∧ ∃ e ∈ st'.2.1.edges, FirstCoeffHit data l τ q (ε, headOf e.1)
 

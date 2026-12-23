@@ -418,7 +418,7 @@ private theorem lazyOps_pure {α : Type} (a : α) :
     lazyOps.lift (pure a : Rpm.Comp α) = pure a := rfl
 
 /-- The commitment stage from the first states of the two random oracles. -/
-noncomputable def headRunS (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def headRunS (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp ((HeadResult × RomSim) × RomCache) :=
   runS (lazyHead lazyOps pick distinguisher) (Common.SimState.init Common.KState320.zero) ∅
 
@@ -486,7 +486,7 @@ theorem refuse_arith (n Q : Nat) (hn : n ≤ 30) (hQ : (Q : ℝ) + 2 ^ 41 < 2 ^ 
 most `c + L` and the second, from any state the first leaves, with probability at most `c + L'`,
 so both are, with probability at most the product. -/
 theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
+    (hD : distinguisher.CallsAtMost Q) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
     Pr{let w ← headRunS pick distinguisher}[Refused w.1.1] ≤
       ENNReal.ofReal (((Q : ℝ) + 2 ^ 41) / 2 ^ 200) := by
   by_cases hQ : (2 : ℝ) ^ 200 ≤ (Q : ℝ) + 2 ^ 41

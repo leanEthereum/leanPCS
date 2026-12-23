@@ -44,7 +44,7 @@ open scoped ENNReal
 /-! ## Events of the run -/
 
 /-- Whether the history turns bad is an event of the run. -/
-theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
+theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
     turnsBad pick = runHas pick fun choice τ _ ↦
       Rpm.Free.EverBad (GBad choice.logInvRate choice.data) τ :=
   rfl
@@ -63,7 +63,7 @@ theorem prEvent_mono_of_support {α : Type} (mx : ProbComp α) (p q : α → Pro
 
 /-- An event of the run that implies another on the histories the strategy follows is at most
 as likely, after any draw of the distinguisher's choice. -/
-theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     {event₁ event₂ : (choice : ZeroKnowledgeChoice) → GHistory choice.n → GameState choice.n →
       Prop}
     (h : ∀ (choice : ZeroKnowledgeChoice) (masks : List (Vector K (2 ^ (choice.n + 2))))

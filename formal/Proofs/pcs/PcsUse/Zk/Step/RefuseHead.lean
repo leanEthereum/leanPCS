@@ -41,7 +41,7 @@ abbrev HeadResult : Type := Option ((choice : ZeroKnowledgeChoice) × Option (La
 
 /-- **The commitment stage of the Merkle-lazy world**: the distinguisher's choice and, if the
 layout is admitted, the masks and the Merkle-lazy commitment. -/
-def lazyHead (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+def lazyHead (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : M HeadResult := do
   let choice ← ops.lift distinguisher
   if ZkLayout.Valid choice.n choice.logInvRate then
@@ -54,7 +54,7 @@ def lazyHead (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
 /-- **The rest of the Merkle-lazy world** after the commitment stage: false if the layout is not
 admitted or no commitment is made, or, if `total`, the opening on the commitment that stands for
 none. -/
-def lazyTail (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
+def lazyTail (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
     HeadResult → M Bool
   | none => pure false
   | some ⟨choice, made⟩ =>
@@ -72,7 +72,7 @@ def Refused : HeadResult → Prop
   | _ => False
 
 /-- **The tail does not depend on `total` unless the commitment is refused.** -/
-theorem lazyTail_eq (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) {r : HeadResult}
+theorem lazyTail_eq (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) {r : HeadResult}
     (h : ¬Refused r) : lazyTail ops false pick r = lazyTail ops true pick r := by
   rcases r with _ | ⟨choice, _ | committed⟩
   · rfl
@@ -81,7 +81,7 @@ theorem lazyTail_eq (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) {r : Head
 
 /-- **The world is the commitment stage and the rest.** -/
 theorem lazyWorldWith_eq [LawfulMonad M] (total : Bool)
-    (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+    (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) :
     lazyWorldWith ops total pick distinguisher =
       lazyHead ops pick distinguisher >>= lazyTail ops total pick := by
@@ -99,19 +99,19 @@ end Split
 /-! ## The run in the random-oracle model -/
 
 /-- The commitment stage in the two-oracle random-oracle model, with the final states. -/
-noncomputable def headRun (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def headRun (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp (HeadResult × RomSim × RomCache) :=
   (fun z ↦ (z.1.1, z.1.2, z.2)) <$>
     (((simulateQ (lazyImpl plainBase) (lazyHead lazyOps pick distinguisher)).run
       (Common.SimState.init Common.KState320.zero)).run ∅)
 
 /-- The rest, run from the states the commitment stage left. -/
-noncomputable def tailRun (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def tailRun (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (z : HeadResult × RomSim × RomCache) : ProbComp Bool :=
   ((simulateQ (lazyImpl plainBase) (lazyTail lazyOps total pick z.1)).run' z.2.1).run' z.2.2
 
 /-- **The Merkle-lazy world in the random-oracle model is the commitment stage and the rest.** -/
-theorem lazyWorld_eq_head_tail (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+theorem lazyWorld_eq_head_tail (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) :
     lazyWorld total pick distinguisher = headRun pick distinguisher >>= tailRun total pick := by
   simp only [lazyWorld, lazyGame, runRom, lazyWorldWith_eq, simulateQ_bind, headRun, tailRun,
@@ -119,7 +119,7 @@ theorem lazyWorld_eq_head_tail (total : Bool) (pick : (n : Nat) → Vector K (2 
 
 /-- **The two worlds of the refusals' step are within the probability that the commitment is
 refused**, both ways. -/
-theorem refuseClose_of_head (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+theorem refuseClose_of_head (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) {ε : ℝ≥0∞}
     (h : Pr{let z ← headRun pick distinguisher}[Refused z.1] ≤ ε) :
     Pr{let b ← lazyWorld false pick distinguisher}[b = true] ≤

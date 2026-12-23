@@ -95,7 +95,7 @@ def OpenedAt (history : History) (x : Nat) : Prop :=
 /-- **A history of the game along which some leaf that is not opened is not hidden**: a bad
 history (`GBad`), an accepted out-of-domain point with no good challenges for some leaf, or an
 `announce` with no good challenges completing the history for some leaf that is not opened. -/
-def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (τ : GHistory n) : Prop :=
+def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) : Prop :=
   GBad logInvRate data τ ∨
   (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
     (z.2.all fun x ↦ !inK x) = true ∧ ∃ leaf < 2 ^ (n - 4 + logInvRate),

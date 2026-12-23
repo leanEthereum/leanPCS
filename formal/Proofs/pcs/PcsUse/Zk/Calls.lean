@@ -1170,7 +1170,7 @@ theorem commitH_cost {shape : Shape} (hv : shape.Valid) (words : Vector K (2 ^ s
 
 /-- **The commitment in the layout** on `k` masks costs at most `k (5 · 2^54 + 64)` calls. -/
 theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
-    (data : Vector K (2 ^ n)) :
+    (data : Vector K (ZkLayout.dataLen n)) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Common.QueryCostAtMost (maskedCommitH H F logInvRate data masks) w
         (masks.length * (2 ^ 54 * 5 + 64))

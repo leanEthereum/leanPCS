@@ -69,7 +69,7 @@ class ZkLayoutFacts : Prop where
   /-- The table takes at the point of the table the value of the data at the point, whatever the
   masks. -/
   layoutEval : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate →
-    ∀ (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) (p : Vector E n),
+    ∀ (data : Vector K (ZkLayout.dataLen n)) (masks : Vector K (2 ^ (n + 2))) (p : Vector E n),
       evalWords (ZkLayout.table data masks) (ZkLayout.point p).toList = ZkLayout.value data p
   /-- Good challenges are at a point that hides the data. -/
   hides_of_good : ∀ {n logInvRate : Nat} {p : Vector E n} {oodPoint : List E} {coins : Level0Coins},
@@ -79,17 +79,17 @@ class ZkLayoutFacts : Prop where
     ∃ p : Vector E n, ZkLayout.hides p = true
   /-- At a point that hides the data, some data takes any value. -/
   existsData : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate → ∀ p : Vector E n,
-    ZkLayout.hides p = true → ∀ value : E, ∃ data : Vector K (2 ^ n), ZkLayout.value data p = value
+    ZkLayout.hides p = true → ∀ value : E, ∃ data : Vector K (ZkLayout.dataLen n), ZkLayout.value data p = value
   /-- At an out-of-domain point with no coordinate in `K`, some masks cancel any data. -/
   existsOodMask : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate → ∀ oodPoint : List E,
     oodPoint.length = n + 2 → (oodPoint.all fun x ↦ !inK x) = true →
-    ∀ data : Vector K (2 ^ n), ∃ masks : Vector K (2 ^ (n + 2)),
+    ∀ data : Vector K (ZkLayout.dataLen n), ∃ masks : Vector K (2 ^ (n + 2)),
       evalWords (ZkLayout.table data masks) oodPoint = 0
   /-- For good challenges, data that is zero at the point is completed by masks into an
   invisible table. -/
   cancel : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate → ∀ (p : Vector E n)
     (oodPoint : List E) (coins : Level0Coins), ZkLayout.good n logInvRate p oodPoint coins →
-    ∀ data : Vector K (2 ^ n), ZkLayout.value data p = 0 →
+    ∀ data : Vector K (ZkLayout.dataLen n), ZkLayout.value data p = 0 →
     ∃ masks : Vector K (2 ^ (n + 2)),
       Invisible (n + 2) logInvRate (ZkLayout.point p).toList oodPoint coins (ZkLayout.table data masks)
   /-- For challenges that are good with a leaf added to the opened positions, masks alone make an

@@ -39,7 +39,7 @@ open scoped ENNReal
 /-- **Whether the history of the strategy's run turns bad**, after the distinguisher's choice and
 the state it leaves: on an admitted layout the masks are drawn and the strategy on the table that
 `pick` gives runs in the environment, with its trace; never on another layout. -/
-noncomputable def turnsBad (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def turnsBad (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (c : ZeroKnowledgeChoice × (RomSim × RomCache)) : ProbComp Prop :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
@@ -124,7 +124,7 @@ and on the simulator's are close (`LazyCloseFake`). -/
 theorem lazy_close_fake_of (hbad : EverBadLe) : LazyCloseFake := by
   intro distinguisher Q hD
   have hb := hbad distinguisher Q hD
-  have key : ∀ pick : (n : Nat) → Vector K (2 ^ n) → Pick n,
+  have key : ∀ pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n,
       Pr{let b ← lazyWorld false pick distinguisher}[b = true] =
         Pr{let x ← strategyRun plainBase pick distinguisher
             (Common.SimState.init Common.KState320.zero, ∅)}[x.1 = true] := fun pick ↦ by

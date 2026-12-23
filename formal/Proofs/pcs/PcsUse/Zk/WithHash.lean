@@ -41,7 +41,7 @@ section Defs
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
 
 /-- `maskedCommit` with the tree's digests `H`. -/
-def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
+def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
     List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
   | [] => pure none
   | masks :: rest => do
@@ -72,7 +72,7 @@ section Bridge
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
 /-- **The commitment in the layout** is `maskedCommitH` at SHAKE256-320 over `π`. -/
-theorem maskedCommit_eq_commitH {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n))
+theorem maskedCommit_eq_commitH {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
     (masks : List (Vector K (2 ^ (n + 2)))) :
     maskedCommit π logInvRate data masks =
       maskedCommitH (shake256_320With π) π logInvRate data masks := by
@@ -105,7 +105,7 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 /-- **A monad morphism commutes with the commitment in the layout.** -/
-theorem maskedCommitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
+theorem maskedCommitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
     φ (maskedCommitH H π logInvRate data masks) =
       maskedCommitH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) logInvRate data masks

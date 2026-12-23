@@ -42,7 +42,7 @@ open OracleComp OracleSpec
 out-of-domain points, or a point that has not `n + 2` coordinates. Or an answer to `announce`
 claims a value that is not the data's at the point, or gives an out-of-domain point that is not
 the first of an accepted answer to `plant`. -/
-def Mismatch {n : Nat} (data : Vector K (2 ^ n)) (history : GHistory n) : Prop :=
+def Mismatch {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (history : GHistory n) : Prop :=
   (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧
     (z.1 ≠ z.2 ∨ z.1.length ≠ n + 2)) ∨
   ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
@@ -61,7 +61,7 @@ theorem iopPart_prefix {n : Nat} {τ' τ : GHistory n} (h : τ' <+: τ) :
   exact List.prefix_append _ _
 
 /-- A mismatch of a prefix of a history is one of the history. -/
-theorem Mismatch.of_prefix {n : Nat} {data : Vector K (2 ^ n)} {τ' τ : GHistory n}
+theorem Mismatch.of_prefix {n : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ' τ : GHistory n}
     (hp : τ' <+: τ) (h : Mismatch data τ') : Mismatch data τ := by
   rcases h with ⟨z, hz, h⟩ | ⟨o, p, v, z', hmem, h | ⟨z, hz, h⟩⟩
   · exact .inl ⟨z, hp.subset hz, h⟩
@@ -141,7 +141,7 @@ def OpenedIn {n : Nat} (B : Vector E n → List E → Level0Coins → Prop) (his
 
 /-- **A history of the game that turns bad** has a mismatch, or an opening whose
 challenges no good ones complete. -/
-theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (2 ^ n)} {τ : GHistory n}
+theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ : GHistory n}
     (h : Rpm.Free.EverBad (GBad logInvRate data) τ) :
     Mismatch data τ ∨ OpenedIn (fun p z' c ↦ ¬goodStop n logInvRate p z' c) τ := by
   obtain ⟨τ', hp, hbad⟩ := h

@@ -73,13 +73,13 @@ end Prob
 /-! ## A guess made before the masks are drawn -/
 
 /-- The empty history is not bad. -/
-theorem not_leafBad_nil {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
+theorem not_leafBad_nil {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
     ¬LeafBad logInvRate data ([] : GHistory n) := by
   rintro ((⟨z, hz, -⟩ | ⟨o, p, v, z', hmem, -⟩) | ⟨z, hz, -⟩ | ⟨o, p, v, z', hmem, -⟩) <;>
     simp at *
 
 /-- **Fixed bytes are a leaf of one of the masks with probability at most `leafProb`.** -/
-theorem leaf_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) (data : Vector K (2 ^ n))
+theorem leaf_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) (data : Vector K (ZkLayout.dataLen n))
     (g : Bytes) :
     Pr{let ρ ← masksLaw (n + 2)}[g ∈ allLeaves n logInvRate data ρ] ≤ leafProb := by
   have hsent : ¬SentRowAt ([] : GHistory n) .plant g := by

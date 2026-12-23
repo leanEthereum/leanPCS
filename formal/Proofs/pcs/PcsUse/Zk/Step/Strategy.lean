@@ -289,7 +289,7 @@ def commitTail (choice : ZeroKnowledgeChoice) (pick : Pick choice.n) :
 
 /-- **The Merkle-lazy game that is false when no commitment is made**: the distinguisher's choice,
 and on an admitted layout the masks, the commitment and the game after it. -/
-theorem lazyGame_eq_commitTail (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+theorem lazyGame_eq_commitTail (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) :
     lazyGame false pick distinguisher =
       lazyOps.lift distinguisher >>= fun choice ↦
@@ -458,7 +458,7 @@ noncomputable def gamePost (choice : ZeroKnowledgeChoice)
 /-- **The game after the distinguisher's choice, as a strategy in the environment**: on an
 admitted layout the masks, the strategy's run from the game's first state, and the end; false
 otherwise. -/
-noncomputable def strategyTail (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def strategyTail (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (c : ZeroKnowledgeChoice × (RomSim × κ)) : ProbComp (Bool × (RomSim × κ)) :=
   if ZkLayout.Valid c.1.n c.1.logInvRate then do
     let masks ← masksLaw (c.1.n + 2)
@@ -474,7 +474,7 @@ noncomputable def choiceRun (distinguisher : ZeroKnowledgeDistinguisher) (s : Ro
 
 /-- **The Merkle-lazy game as a strategy in the environment**, from a state of the random
 oracles: the distinguisher's choice, then `strategyTail`. -/
-noncomputable def strategyRun (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def strategyRun (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) (s : RomSim × κ) :
     ProbComp (Bool × (RomSim × κ)) :=
   choiceRun base distinguisher s >>= strategyTail base pick
@@ -561,7 +561,7 @@ masks, the strategy in the environment and the end. -/
 theorem inRom_lazyGame (hnote : ∀ leaves, base.note leaves = pure ())
     (hcoin : ∀ (n : Nat) (s : RomSim × κ),
       (inRom base (askL (.coin n))).run s = (·, s) <$> ($[0..n] : ProbComp _))
-    (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) (distinguisher : ZeroKnowledgeDistinguisher)
+    (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) (distinguisher : ZeroKnowledgeDistinguisher)
     (s : RomSim × κ) :
     (inRom base (lazyGame false pick distinguisher)).run s =
       strategyRun base pick distinguisher s := by
@@ -580,7 +580,7 @@ end Rom
 
 /-- **The Merkle-lazy game as a strategy in the environment**, over the two random oracles lazily
 sampled, from their first state: the bit. -/
-noncomputable def strategyWorld (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def strategyWorld (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
   Prod.fst <$>
     strategyRun plainBase pick distinguisher (Common.SimState.init Common.KState320.zero, ∅)
@@ -593,7 +593,7 @@ theorem inRom_plainBase_coin (n : Nat) (s : RomSim × RomCache) :
 /-- **Lemma A.** The Merkle-lazy world that is false when no commitment is made is the
 distinguisher's choice followed, on admitted layouts, by the masks, the strategy in the
 environment and the end. -/
-theorem lazyWorld_eq_strategyWorld (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+theorem lazyWorld_eq_strategyWorld (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) :
     lazyWorld false pick distinguisher = strategyWorld pick distinguisher := by
   rw [strategyWorld, ← inRom_lazyGame plainBase (fun _ ↦ rfl) inRom_plainBase_coin, lazyWorld,

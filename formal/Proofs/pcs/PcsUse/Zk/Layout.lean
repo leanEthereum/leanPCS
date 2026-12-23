@@ -10,8 +10,8 @@ leanPCS's zero-knowledge statement (`Security/LeanPcs.lean`, `LeanPcs.ZeroKnowle
 layout, `LeanPcs.Zk.table`: data of `2^n` words in a table of `2^(n+2)` words whose other words are
 uniform. Its proof (vendored leanVM `3f48028f`, `LeanVM/Pcs/Zk`) reads that layout only through
 the facts `AlgFacts` and a few lemmas on the rows. This module states the same game for any
-**masked layout** (`ZkLayout`): the data of `2^n` words and a table of `2^(n+2)` uniform words, the
-masks, are embedded, `K`-linearly, into the committed table of `2^(n+2)` words; a data point
+**masked layout** (`ZkLayout`): the data of `dataLen n` words and a table of `2^(n+2)` uniform
+words, the masks, are embedded, `K`-linearly, into the committed table of `2^(n+2)` words; a data point
 `p ∈ E^n` is a point `ZkLayout.point p` of the table, at which the table's value is the data's
 value `ZkLayout.value data p`, whatever the masks. One plain leanPCS opening of the table at that
 point is then simulated from that value (`zeroKnowledge_holds`, `Main.lean`), given the
@@ -24,8 +24,8 @@ facts of `Facts.lean`.
   `ZkLayout.table`, `ZkLayout.point`, `ZkLayout.hides`: the prover commits again while the
   out-of-domain point has a coordinate in `K`, and gives no opening when the point does not hide
   the data or a fold challenge of level `0` is in `K`.
-* `realWorld`, `idealWorld`, `ZeroKnowledge`: `LeanPcs.realWorld`, `LeanPcs.idealWorld`,
-  `LeanPcs.ZeroKnowledge` in the layout, the bound a parameter.
+* `ZeroKnowledgeChoice`, `realWorld`, `idealWorld`, `ZeroKnowledge`: `LeanPcs`'s in the layout,
+  the data `dataLen n` words, the bound a parameter.
 
 At `LeanPcs.Zk.table` these are the statement's (`Instance.lean`).
 -/
@@ -51,7 +51,7 @@ def evalWords {m : Nat} (words : Vector K (2 ^ m)) (point : List E) : E :=
 /-- The sum of two tables of words, word by word. -/
 def addWords {m : Nat} (a b : Vector K m) : Vector K m := Vector.zipWith (· + ·) a b
 
-/-- **A masked layout.** For data of `2^n` words, at a rate exponent the layout admits (`Valid`,
+/-- **A masked layout.** For data of `dataLen n` words, at a rate exponent the layout admits (`Valid`,
 which implies leanPCS's `ZkValid`), the committed table of `2^(n+2)` words is `table data masks`,
 `K`-linear in the data and the masks together (`table_add`), the masks a table of `2^(n+2)` uniform
 words of which the layout may use only some. A claim on the data at a point `p` is the claim on
@@ -67,10 +67,13 @@ class ZkLayout where
   decValid : ∀ n logInvRate, Decidable (Valid n logInvRate)
   /-- An admitted shape admits leanPCS's zero-knowledge layout's table size. -/
   valid_zk : ∀ {n logInvRate : Nat}, Valid n logInvRate → ZkValid n logInvRate
+  /-- The number of data words at `n`. -/
+  dataLen : Nat → Nat
   /-- The committed table of the data and the masks. -/
-  table : {n : Nat} → Vector K (2 ^ n) → Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2))
+  table : {n : Nat} → Vector K (dataLen n) → Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2))
   /-- The table is additive in the data and the masks together. -/
-  table_add : ∀ {n : Nat} (data data' : Vector K (2 ^ n)) (masks masks' : Vector K (2 ^ (n + 2))),
+  table_add : ∀ {n : Nat} (data data' : Vector K (dataLen n))
+    (masks masks' : Vector K (2 ^ (n + 2))),
     table (addWords data data') (addWords masks masks') =
       addWords (table data masks) (table data' masks')
   /-- The table's point of a data point. -/
@@ -78,7 +81,7 @@ class ZkLayout where
   /-- Whether a data point hides the data: the honest prover opens only at such points. -/
   hides : {n : Nat} → Vector E n → Bool
   /-- The value of the data at a data point, which the claim reveals. -/
-  value : {n : Nat} → Vector K (2 ^ n) → Vector E n → E
+  value : {n : Nat} → Vector K (dataLen n) → Vector E n → E
   /-- Words of a row (`17` of them in leanPCS's layout) that masks alone move freely (`Facts`). -/
   rowBlock : List K → List K
   /-- The challenges of an opening at which the layout's algebra holds. -/
@@ -109,7 +112,7 @@ variable [ZkLayout] {M : Type → Type} [Monad M] (π : KeccakState → M Keccak
 with the prover's coins `masks`, each a table of uniform words: `LeanPcs.Prover.Zk.commit` with
 `ZkLayout.table`. It commits to the table of the data and the first masks, and takes the next masks
 while the commitment's out-of-domain point has a coordinate in `K`. -/
-def maskedCommit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
+def maskedCommit {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
     List (Vector K (2 ^ (n + 2))) → M (Option (LeanPcs.Prover.Committed ⟨n + 2, logInvRate⟩))
   | [] => pure none
   | masks :: rest => do
@@ -141,6 +144,26 @@ end Run
 section Game
 
 variable [ZkLayout]
+
+/-- **A distinguisher's choice** in the layout: `LeanPcs.ZeroKnowledgeChoice` with data of
+`ZkLayout.dataLen n` words. -/
+structure ZeroKnowledgeChoice where
+  n : Nat
+  logInvRate : Nat
+  data : Vector K (ZkLayout.dataLen n)
+  choosePoint : Commitment → Rpm.Comp (Vector E n × (Option Proof → Rpm.Comp Bool))
+
+/-- A distinguisher in the random-permutation model: a computation of the model that outputs its
+choice. -/
+abbrev ZeroKnowledgeDistinguisher : Type := Rpm.Comp ZeroKnowledgeChoice
+
+/-- **The distinguisher makes at most `Q` calls of `π` and `π⁻¹` on every path**, over its three
+phases together, as `LeanPcs.ZeroKnowledgeDistinguisher.CallsAtMost`. -/
+def ZeroKnowledgeDistinguisher.CallsAtMost (distinguisher : ZeroKnowledgeDistinguisher)
+    (Q : Nat) : Prop :=
+  distinguisher.QueryCostWithin Rpm.permutationCallCost Q fun choice rest ↦
+    ∀ commitment, (choice.choosePoint commitment).QueryCostWithin Rpm.permutationCallCost rest
+      fun (_, decide) left ↦ ∀ proof, (decide proof).QueryCostAtMost Rpm.permutationCallCost left
 
 /-- **The real world** in the layout: `LeanPcs.realWorld` with `ZkLayout.Valid` and the layout's
 prover. -/

@@ -78,7 +78,7 @@ def rowAt (n logInvRate : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) : List K :
   stackWordFast (n + 2) logInvRate t.toArray x
 
 /-- The leaf of the table of the data and masks at a position: the bytes of its row. -/
-def leafOf (n logInvRate : Nat) (data : Vector K (2 ^ n)) (m : Vector K (2 ^ (n + 2)))
+def leafOf (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (m : Vector K (2 ^ (n + 2)))
     (x : Nat) : Bytes :=
   rowBytes (rowAt n logInvRate (ZkLayout.table data m) x)
 
@@ -99,13 +99,13 @@ theorem rowAt_add_cancel {n logInvRate : Nat} (a b b' : Vector K (2 ^ (n + 2))) 
 
 /-- The table of the data and a sum of masks is the table of the data and the first masks plus
 the table of no data and the second. -/
-theorem table_add_masks {n : Nat} (data : Vector K (2 ^ n)) (m κ : Vector K (2 ^ (n + 2))) :
+theorem table_add_masks {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (m κ : Vector K (2 ^ (n + 2))) :
     ZkLayout.table data (addWords m κ) =
       addWords (ZkLayout.table data m) (ZkLayout.table (Vector.replicate _ 0) κ) := by
   rw [← table_add, addWords_zero]
 
 /-- **Two shifts of the masks that give one leaf** have tables of no data with one row there. -/
-theorem rowAt_eq_of_leafOf_eq {n logInvRate : Nat} (data : Vector K (2 ^ n))
+theorem rowAt_eq_of_leafOf_eq {n logInvRate : Nat} (data : Vector K (ZkLayout.dataLen n))
     (m κ κ' : Vector K (2 ^ (n + 2))) (x : Nat)
     (h : leafOf n logInvRate data (addWords m κ) x = leafOf n logInvRate data (addWords m κ') x) :
     rowAt n logInvRate (ZkLayout.table (Vector.replicate _ 0) κ) x =
@@ -115,7 +115,7 @@ theorem rowAt_eq_of_leafOf_eq {n logInvRate : Nat} (data : Vector K (2 ^ n))
   exact rowAt_add_cancel _ _ _ x h'
 
 /-- A leaf of all the masks is the leaf of one of them at a position. -/
-theorem exists_of_mem_allLeaves {n logInvRate : Nat} {data : Vector K (2 ^ n)}
+theorem exists_of_mem_allLeaves {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
     {ρ : List (Vector K (2 ^ (n + 2)))} {g : Bytes} (h : g ∈ allLeaves n logInvRate data ρ) :
     ∃ i < ρ.length, ∃ x < 2 ^ (n - 4 + logInvRate), ∃ m, ρ[i]? = some m ∧
       leafOf n logInvRate data m x = g := by
@@ -130,7 +130,7 @@ theorem exists_of_mem_allLeaves {n logInvRate : Nat} {data : Vector K (2 ^ n)}
 /-- **A family of shifts of the masks `i` that hides the leaf `x` along a history**: at least
 `2^1088` shifts, each of which keeps how the honest table's strategy is followed along the
 history, and no two of which have tables of no data with one row at `x`. -/
-def LeafFamily {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (τ : GHistory n)
+def LeafFamily {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n)
     (i x : Nat) : Prop :=
   ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (n + 2))),
     2 ^ 1088 ≤ Fintype.card T ∧
@@ -142,7 +142,7 @@ def LeafFamily {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (τ : GHis
 /-- **The leaf `x` of the masks `i` is sent along a history**: where the honest table's strategy
 reaches a move after the history, the history and the move send that leaf for the tree of level
 `0`, and where it follows the history to its end, the history sends it. -/
-def LeafSent {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (τ : GHistory n)
+def LeafSent {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n)
     (i x : Nat) : Prop :=
   ∀ l m, l[i]? = some m →
     (∀ q, (gameStrategy (realPick n data) logInvRate l).Reaches τ q →
@@ -191,7 +191,7 @@ theorem card_block : 2 ^ 1088 ≤ Fintype.card (Fin 17 → K) := by
 /-! ## The bound from the families -/
 
 /-- **A leaf hidden by a family of shifts is hit rarely**, given an event that the shifts keep. -/
-theorem leafFamily_le {n logInvRate : Nat} {data : Vector K (2 ^ n)} {τ : GHistory n}
+theorem leafFamily_le {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ : GHistory n}
     {i x : Nat} (hfam : LeafFamily logInvRate data τ i x)
     (C : List (Vector K (2 ^ (n + 2))) → Prop)
     (hC : ∀ l l', Same (gameStrategy (realPick n data) logInvRate l)
@@ -224,7 +224,7 @@ theorem leafFamily_le {n logInvRate : Nat} {data : Vector K (2 ^ n)} {τ : GHist
 /-- **Bytes are a leaf of one of the masks rarely, given an event that the shifts keep**, if each
 leaf of each masks is hidden by a family of shifts or is never those bytes under the event. -/
 theorem leaf_cond_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (τ : GHistory n) (C : List (Vector K (2 ^ (n + 2))) → Prop)
+    (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) (C : List (Vector K (2 ^ (n + 2))) → Prop)
     (hC : ∀ l l', Same (gameStrategy (realPick n data) logInvRate l)
       (gameStrategy (realPick n data) logInvRate l') τ → (C l ↔ C l')) (g : Bytes)
     (hcases : ∀ i x, x < 2 ^ (n - 4 + logInvRate) → LeafFamily logInvRate data τ i x ∨
@@ -384,7 +384,7 @@ theorem moves_sent (W : Word) {α : Type} (S : Script α) :
 /-! ## Each leaf is hidden or sent -/
 
 /-- A bad history stays bad with an answer to `plant` before it. -/
-theorem leafBad_cons_plant {n logInvRate : Nat} {data : Vector K (2 ^ n)} {τ : GHistory n}
+theorem leafBad_cons_plant {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ : GHistory n}
     (z : List E × List E) (h : LeafBad logInvRate data τ) :
     LeafBad logInvRate data (⟨.plant, z⟩ :: τ) := by
   rcases h with h | ⟨z₀, hz₀, hacc, hrest⟩ | ⟨o, p, v, z', hmem, hrest⟩
@@ -431,7 +431,7 @@ theorem same_strategy_of_ne {n : Nat} (pick : Pick n) (logInvRate : Nat)
 /-- A leaf is hidden by a family of shifts along a history that every replacement of the masks
 `i` keeps. -/
 theorem leafFamily_of_same {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) {τ : GHistory n} {i x : Nat} (hx : x < 2 ^ (n - 4 + logInvRate))
+    (data : Vector K (ZkLayout.dataLen n)) {τ : GHistory n} {i x : Nat} (hx : x < 2 ^ (n - 4 + logInvRate))
     (h : ∀ (g : Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2))) l,
       Same (gameStrategy (realPick n data) logInvRate l)
         (gameStrategy (realPick n data) logInvRate (l.modify i g)) τ) :
@@ -445,7 +445,7 @@ for each leaf alone, along a rest of the history whose answer to `announce`, if 
 data's value, gives the point `z` again and has, for each leaf it does not open, good challenges
 with that leaf that complete the script's moves. -/
 theorem attempt_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (z : List E)
+    (data : Vector K (ZkLayout.dataLen n)) (z : List E)
     (hz : ∀ leaf < 2 ^ (n - 4 + logInvRate), ∃ (p : Vector E n) (coins : Level0Coins),
       ZkLayout.good n logInvRate p z coins ∧ coins.queries = [leaf])
     (σ : GHistory n)
@@ -566,7 +566,7 @@ theorem attempt_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate
 /-- **Each leaf of each masks is hidden by a family of shifts or sent**, along a history that is
 not bad. -/
 theorem leaf_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) :
+    (data : Vector K (ZkLayout.dataLen n)) :
     ∀ τ : GHistory n, ¬LeafBad logInvRate data τ → ∀ i x : Nat, x < 2 ^ (n - 4 + logInvRate) →
       LeafFamily logInvRate data τ i x ∨ LeafSent logInvRate data τ i x
   | [], _, i, x, hx =>
@@ -689,7 +689,7 @@ history that is not bad, bytes that the history and the move do not send for the
 `0` are a leaf of one of the masks with probability at most `leafProb`, given that the strategy
 reaches the move. -/
 theorem leaf_reaches_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (τ : GHistory n) (hτ : ¬LeafBad logInvRate data τ) (q : GMove n)
+    (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) (hτ : ¬LeafBad logInvRate data τ) (q : GMove n)
     (g : Bytes) (hg : ¬SentRowAt τ q g) :
     Pr{let ρ ← masksLaw (n + 2)}[(gameStrategy (realPick n data) logInvRate ρ).Reaches τ q ∧
         g ∈ allLeaves n logInvRate data ρ] ≤
@@ -704,7 +704,7 @@ For a history that is not bad, bytes that the history does not send for the tree
 a leaf of one of the masks with probability at most `leafProb`, given that the strategy follows
 the history to its end. -/
 theorem leaf_follows_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (τ : GHistory n) (hτ : ¬LeafBad logInvRate data τ) (a : Unit)
+    (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) (hτ : ¬LeafBad logInvRate data τ) (a : Unit)
     (g : Bytes) (hg : ¬SentRow τ g) :
     Pr{let ρ ← masksLaw (n + 2)}[(gameStrategy (realPick n data) logInvRate ρ).Follows τ a ∧
         g ∈ allLeaves n logInvRate data ρ] ≤

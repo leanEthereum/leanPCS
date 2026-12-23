@@ -317,7 +317,7 @@ def zCost : ZSpec.Domain → Nat
 `zkAttempts` masks makes at most `2^81` permutation calls, and so does `prove`, the stopped
 opening, a call of SHAKE256-320 counted by the blocks of its padded message. -/
 structure HonestCalls : Prop where
-  commit : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (data : Vector K (2 ^ n))
+  commit : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (data : Vector K (ZkLayout.dataLen n))
     (masks : List (Vector K (2 ^ (n + 2)))), masks.length ≤ zkAttempts →
     Common.QueryCostAtMost (maskedCommitH callH callPi logInvRate data masks) zCost (2 ^ 81)
   prove : ∀ (n logInvRate : Nat), ZkValid n logInvRate →

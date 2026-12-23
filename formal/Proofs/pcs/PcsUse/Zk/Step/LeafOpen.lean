@@ -97,7 +97,7 @@ theorem announce_mem_of_plant {n : Nat} (pick : Pick n) (logInvRate : Nat) :
 /-- **An accepted out-of-domain point with no good challenges for some leaf alone** gives a
 mismatch or an opening whose challenges are in `LeafOpen`, in a history that the
 strategy follows and in which each `announce` is answered by a point. -/
-theorem opened_of_plantClause {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pick : Pick n}
+theorem opened_of_plantClause {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)} {pick : Pick n}
     {masks : List (Vector K (2 ^ (n + 2)))} {τ : GHistory n}
     (hf : (gameStrategy pick logInvRate masks).Follows τ ()) (hann : Announced τ)
     {z : List E × List E} (hz : (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ τ)
@@ -149,7 +149,7 @@ theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ
 /-- **A history of the game that turns bad for a leaf** (`LeafBad`) has a mismatch
 or an opening whose challenges are in `LeafOpen`, if the strategy follows it, each
 `announce` in it is answered by a point, and it opens the matrix `0` at leaves only. -/
-theorem everBad_leafBad {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pick : Pick n}
+theorem everBad_leafBad {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)} {pick : Pick n}
     {masks : List (Vector K (2 ^ (n + 2)))} {τ : GHistory n}
     (hf : (gameStrategy pick logInvRate masks).Follows τ ()) (hann : Announced τ)
     (hrows : RowsBelow (n - 4 + logInvRate) τ)

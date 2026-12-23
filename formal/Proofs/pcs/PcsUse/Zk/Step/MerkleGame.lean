@@ -42,7 +42,7 @@ variable {α γ δ : Type}
 /-- **What the real commitment and the Merkle-lazy commitment leave**: both refused, or the same
 masks, commitment and levels, the real tree the tree of level `0` of the table, and its leaves in
 the real cache and in the log. -/
-def CommitRel {n r : Nat} (data : Vector K (2 ^ n)) (c : RomCache) (log : List LazyEvent) :
+def CommitRel {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) (c : RomCache) (log : List LazyEvent) :
     Option (Committed ⟨n + 2, r⟩) → Option (LazyCommitted n) → Prop
   | none, none => True
   | some cm, some lc =>
@@ -54,7 +54,7 @@ def CommitRel {n r : Nat} (data : Vector K (2 ^ n)) (c : RomCache) (log : List L
   | _, _ => False
 
 /-- The relation holds as the real cache and the log grow. -/
-theorem CommitRel.mono {n r : Nat} {data : Vector K (2 ^ n)} {c c' : RomCache}
+theorem CommitRel.mono {n r : Nat} {data : Vector K (ZkLayout.dataLen n)} {c c' : RomCache}
     {l l' : List LazyEvent} (hc : c ≤ c') (hl : l <+: l') :
     ∀ {a : Option (Committed ⟨n + 2, r⟩)} {b : Option (LazyCommitted n)},
       CommitRel data c l a b → CommitRel data c' l' a b
@@ -117,7 +117,7 @@ theorem isZ_oodPoint (shape : Shape) (root : Digest320) :
 
 /-- **The commitments side by side**, from related caches: the same masks tried on both sides, the
 real tree built beside the planted tree. -/
-theorem Coupled.zkCommit {n r : Nat} (data : Vector K (2 ^ n)) :
+theorem Coupled.zkCommit {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) :
     ∀ ms : List (Vector K (2 ^ (n + 2))),
     Coupled [] (maskedCommitH lazyOps.hash lazyOps.perm r data ms)
       (lazyCommit lazyOps (realPick n data) r ms) (CacheRel [])
@@ -175,7 +175,7 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (2 ^ n)) :
 
 /-- **The openings side by side**: from related caches and the commitments related, the same proof
 and the caches related. -/
-theorem Coupled.zkProve {n r : Nat} (hz : ZkLayout.Valid n r) (data : Vector K (2 ^ n))
+theorem Coupled.zkProve {n r : Nat} (hz : ZkLayout.Valid n r) (data : Vector K (ZkLayout.dataLen n))
     (cm : Committed ⟨n + 2, r⟩) (lc : LazyCommitted n) (p : Vector E n) :
     Coupled [] (zkProveStopH lazyOps.hash lazyOps.perm cm p grindTries)
       (lazyProve lazyOps (realPick n data) r lc p

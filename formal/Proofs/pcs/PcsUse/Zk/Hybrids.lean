@@ -57,14 +57,14 @@ structure Pick (n : Nat) where
   opened : Vector K (2 ^ (n + 2)) → List E → Vector E n → E → Vector K (2 ^ (n + 2))
 
 /-- **The honest prover's table**: the data in the layout with the masks. -/
-def realPick (n : Nat) (data : Vector K (2 ^ n)) : Pick n where
+def realPick (n : Nat) (data : Vector K (ZkLayout.dataLen n)) : Pick n where
   committed masks := ZkLayout.table data masks
   opened masks _ _ _ := ZkLayout.table data masks
 
 open Classical in
 /-- **Data with a given value at a point**, if there is any; the zero data otherwise. -/
-noncomputable def fakeData {n : Nat} (p : Vector E n) (value : E) : Vector K (2 ^ n) :=
-  if h : ∃ data : Vector K (2 ^ n), ZkLayout.value data p = value then h.choose
+noncomputable def fakeData {n : Nat} (p : Vector E n) (value : E) : Vector K (ZkLayout.dataLen n) :=
+  if h : ∃ data : Vector K (ZkLayout.dataLen n), ZkLayout.value data p = value then h.choose
   else Vector.replicate _ 0
 
 open Classical in
@@ -295,7 +295,7 @@ the Merkle-lazy commitment (`lazyCommit`), the distinguisher's point, the Merkle
 (`lazyProve`) of the claim of the data's value there, and the distinguisher's bit. If no
 commitment is made, it is false, or, if `total`, the game goes on with the commitment that
 stands for none. -/
-def lazyWorldWith (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+def lazyWorldWith (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
   let choice ← ops.lift distinguisher
   if ZkLayout.Valid choice.n choice.logInvRate then
@@ -335,7 +335,7 @@ def lazyOps : LazyOps (OracleComp LSpec) where
   note leaves := liftM (LSpec.query (.inr (.inr leaves)))
 
 /-- **The Merkle-lazy game** as a computation with the oracles `LSpec`. -/
-def lazyGame (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+def lazyGame (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp LSpec Bool :=
   lazyWorldWith lazyOps total pick distinguisher
 
@@ -379,7 +379,7 @@ noncomputable def runRom {α : Type} (x : StateT RomSim (StateT RomCache ProbCom
   (x.run' (Common.SimState.init Common.KState320.zero)).run' ∅
 
 /-- **The Merkle-lazy world in the two-oracle random-oracle model.** -/
-noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
   runRom (simulateQ (lazyImpl plainBase) (lazyGame total pick distinguisher))
 

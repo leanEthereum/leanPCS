@@ -118,7 +118,7 @@ end Shift
 commitment, a batching challenge and the history after the accepted answer to `plant`: if the
 history is one answered `announce`, the constant coefficient of the first round polynomial of
 level `0` of the table the honest prover opens. None on another history. -/
-def openingCoeff {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) (ε : E) :
+def openingCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (masks : Vector K (2 ^ (n + 2))) (ε : E) :
     GHistory n → Option E
   | [⟨.announce _, some (p, v, z')⟩] =>
     some ((prodRound (level0Fold ε (ZkLayout.point p).toList z'
@@ -129,7 +129,7 @@ def openingCoeff {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n +
 batching challenge. On a history of answers to `plant`, all refused but the last, then one
 answered `announce`, it is that of the opening (`openingCoeff`) on the masks of the accepted
 attempt. None on another history, or if the masks are too few. -/
-def firstCoeff {n : Nat} (data : Vector K (2 ^ n)) :
+def firstCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) :
     List (Vector K (2 ^ (n + 2))) → GHistory n → E → Option E
   | [], _, _ => none
   | _ :: _, [], _ => none
@@ -138,7 +138,7 @@ def firstCoeff {n : Nat} (data : Vector K (2 ^ n)) :
   | _ :: _, ⟨.announce _, _⟩ :: _, _ => none
   | _ :: _, ⟨.iop _, _⟩ :: _, _ => none
 
-theorem firstCoeff_cons_plant {n : Nat} (data : Vector K (2 ^ n))
+theorem firstCoeff_cons_plant {n : Nat} (data : Vector K (ZkLayout.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2))))
     (z : List E × List E) (τ : GHistory n) (ε : E) :
     firstCoeff data (masks :: rest) (⟨.plant, z⟩ :: τ) ε =
@@ -146,7 +146,7 @@ theorem firstCoeff_cons_plant {n : Nat} (data : Vector K (2 ^ n))
       else firstCoeff data rest τ ε := rfl
 
 /-- The opening has no first round message on a history that is not one answered `announce`. -/
-theorem openingCoeff_eq_none {n : Nat} (data : Vector K (2 ^ n))
+theorem openingCoeff_eq_none {n : Nat} (data : Vector K (ZkLayout.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) (ε : E) {τ : GHistory n}
     (h : ∀ (o : E) (p : Vector E n) (v : E) (z' : List E),
       τ ≠ [⟨.announce o, some (p, v, z')⟩]) :
@@ -159,7 +159,7 @@ theorem openingCoeff_eq_none {n : Nat} (data : Vector K (2 ^ n))
 /-! ## The strategy up to the opening's first challenge -/
 
 /-- A mismatch stays with an answer to `plant` before the history. -/
-theorem Mismatch.cons_plant {n : Nat} {data : Vector K (2 ^ n)} {τ : GHistory n}
+theorem Mismatch.cons_plant {n : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ : GHistory n}
     (z : List E × List E) (h : Mismatch data τ) : Mismatch data (⟨.plant, z⟩ :: τ) := by
   rcases h with ⟨z₀, hz₀, h⟩ | ⟨o, p, v, z', hmem, h | ⟨z₀, hz₀, h⟩⟩
   · exact .inl ⟨z₀, List.mem_cons_of_mem _ hz₀, h⟩
@@ -201,7 +201,7 @@ zero, for each `c` some masks added to those of one attempt keep whether the str
 honest table reaches the opening's first challenge, and add `c` to the first round message's
 constant coefficient. -/
 theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (ε : E) (hε : ε ≠ 0) (c : E) :
+    (data : Vector K (ZkLayout.dataLen n)) (ε : E) (hε : ε ≠ 0) (c : E) :
     ∀ τ : GHistory n, ¬Mismatch data τ →
       (∀ l, firstCoeff data l τ ε = none) ∨
         ∃ (i : Nat) (ρ : Vector K (2 ^ (n + 2))), ∀ l,
@@ -285,7 +285,7 @@ challenge.** Among the masks whose strategy reaches the opening's first challeng
 with no mismatch, each value of the first round message's constant coefficient, at a batching
 challenge that is not zero, has probability at most `1 / |E|`. -/
 theorem firstCoeff_uniform {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (τ : GHistory n) (hτ : ¬Mismatch data τ) (ε : E) (hε : ε ≠ 0)
+    (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) (hτ : ¬Mismatch data τ) (ε : E) (hε : ε ≠ 0)
     (g : E) :
     Pr{let l ← masksLaw (n + 2)}[
         (gameStrategy (realPick n data) logInvRate l).Reaches τ (.iop .sample) ∧
@@ -306,7 +306,7 @@ theorem firstCoeff_uniform {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logIn
 
 /-- `firstCoeff_uniform`, with the order of `E`. -/
 theorem firstCoeff_uniform_pow {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (τ : GHistory n) (hτ : ¬Mismatch data τ) (ε : E) (hε : ε ≠ 0)
+    (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) (hτ : ¬Mismatch data τ) (ε : E) (hε : ε ≠ 0)
     (g : E) :
     Pr{let l ← masksLaw (n + 2)}[
         (gameStrategy (realPick n data) logInvRate l).Reaches τ (.iop .sample) ∧
@@ -319,14 +319,14 @@ theorem firstCoeff_uniform_pow {n logInvRate : Nat} (hvalid : ZkLayout.Valid n l
 /-- **A guess hits the first round message**: the move reached is the opening's first challenge,
 the history before it has no mismatch, and the guess is a batching challenge that is not zero
 with the first round message's constant coefficient that the masks give at it. -/
-def FirstCoeffHit {n : Nat} (data : Vector K (2 ^ n)) (l : List (Vector K (2 ^ (n + 2))))
+def FirstCoeffHit {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (l : List (Vector K (2 ^ (n + 2))))
     (τ : GHistory n) (q : GMove n) (guess : E × E) : Prop :=
   q = .iop .sample ∧ ¬Mismatch data τ ∧ guess.1 ≠ 0 ∧ firstCoeff data l τ guess.1 = some guess.2
 
 /-- **No guess hits the first round message but with probability `1 / |E|`**, given that the
 strategy of the honest table reaches the move after the history. -/
 theorem firstCoeffHit_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (τ : GHistory n) (q : GMove n) (guess : E × E) :
+    (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) (q : GMove n) (guess : E × E) :
     Pr{let l ← masksLaw (n + 2)}[
         (gameStrategy (realPick n data) logInvRate l).Reaches τ q ∧
           FirstCoeffHit data l τ q guess] ≤
@@ -345,7 +345,7 @@ the state on the states of an invariant it keeps. Then in the run of the strateg
 table, the masks drawn by `masksLaw`, some guess hits the first round message (`FirstCoeffHit`)
 with probability at most the budget at the start over `|E|`. -/
 theorem firstCoeff_unpredictable {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) {σ : Type} (env : (q : GMove n) → StateT σ ProbComp q.Answer)
+    (data : Vector K (ZkLayout.dataLen n)) {σ : Type} (env : (q : GMove n) → StateT σ ProbComp q.Answer)
     (guesses : (q : GMove n) → σ → q.Answer → σ → List (E × E)) (inv : σ → Prop)
     (budget : σ → ℕ) (hinv : ∀ q s, inv s → ∀ z ∈ support ((env q).run s), inv z.2)
     (hbudget : ∀ q s, inv s → ∀ z ∈ support ((env q).run s),
@@ -388,7 +388,7 @@ theorem not_after_iopMoves_announce {n : Nat} {α : Type}
 of the honest table, answered along a history that ends with an answer to `announce` of a point
 `p` and an out-of-domain point `z'`, continues as `c`, then `c` is the prover's moves on the
 table of the data and one of the masks. -/
-theorem after_announce {n logInvRate : Nat} (data : Vector K (2 ^ n)) (o : E) (p : Vector E n)
+theorem after_announce {n logInvRate : Nat} (data : Vector K (ZkLayout.dataLen n)) (o : E) (p : Vector E n)
     (v : E) (z' : List E) (c : Rpm.Free (GMove n) GMove.Answer Unit)
     (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n)
     (h : (gameStrategy (realPick n data) logInvRate l).After
@@ -452,7 +452,7 @@ move that the strategy of the honest table reaches after a history that ends wit
 `announce` and the batching challenge `ε` is to send the first round message's constant
 coefficient that the masks give on the history at `ε`. -/
 theorem reaches_after_sample {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
-    (data : Vector K (2 ^ n)) (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (o : E)
+    (data : Vector K (ZkLayout.dataLen n)) (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (o : E)
     (p : Vector E n) (v : E) (z' : List E) (ε : E) (q : GMove n)
     (h : (gameStrategy (realPick n data) logInvRate l).Reaches
       (τ ++ [⟨.announce o, some (p, v, z')⟩] ++ [⟨.iop .sample, ε⟩]) q) :

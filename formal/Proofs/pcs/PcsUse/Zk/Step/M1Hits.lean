@@ -96,13 +96,13 @@ def stepGuesses {n : Nat} (N : Nat) (s s' : GameState n × (RomSim × QState)) :
 /-- **A guess hits**, for given leaves, after a history and a move: the history is not bad, the
 guess is one of the leaves, and the history and the move do not send it for the tree of level
 `0`. -/
-def leafHit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (leaves : List Bytes)
+def leafHit {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (leaves : List Bytes)
     (τ : GHistory n) (q : GMove n) (g : Bytes) : Prop :=
   ¬LeafBad logInvRate data τ ∧ g ∈ leaves ∧ ¬SentRowAt τ q g
 
 /-- **A guess hits at the end**, after a whole history: the history is not bad, the guess is one
 of the leaves, and the history does not send it for the tree of level `0`. -/
-def leafHitEnd {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (leaves : List Bytes)
+def leafHitEnd {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (leaves : List Bytes)
     (τ : GHistory n) (g : Bytes) : Prop :=
   ¬LeafBad logInvRate data τ ∧ g ∈ leaves ∧ ¬SentRow τ g
 

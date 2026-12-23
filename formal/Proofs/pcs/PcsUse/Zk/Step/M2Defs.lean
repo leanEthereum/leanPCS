@@ -28,13 +28,13 @@ open LeanVM.Prover (stackWordFast)
 
 /-- **The leaves a commitment plants**: the bytes of the `2^(n - 4 + logInvRate)` rows of level
 `0` of the table of the data and the masks. -/
-def plantedLeaves (n logInvRate : Nat) (data : Vector K (2 ^ n))
+def plantedLeaves (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) : List Bytes :=
   leafContents (n - 4 + logInvRate)
     (stackWordFast (n + 2) logInvRate (ZkLayout.table data masks).toArray)
 
 /-- **Two planted leaves are equal**, among those of all the masks. -/
-def PlantedCollide (n logInvRate : Nat) (data : Vector K (2 ^ n))
+def PlantedCollide (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
     (masks : List (Vector K (2 ^ (n + 2)))) : Prop :=
   ¬ (masks.flatMap (plantedLeaves n logInvRate data)).Nodup
 
@@ -44,7 +44,7 @@ open scoped ENNReal
 /-- **Two planted leaves are equal rarely** over the masks, at every admitted shape: in leanPCS's
 layout, vendored `Step/M2Rows.lean`'s `plantedCollide_le`. -/
 class ZkLayoutM2 : Prop where
-  plantedCollide : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate → ∀ data : Vector K (2 ^ n),
+  plantedCollide : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate → ∀ data : Vector K (ZkLayout.dataLen n),
     Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n logInvRate data masks] ≤
       ENNReal.ofReal m2Error
 

@@ -621,7 +621,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayo
 
 /-- **The Merkle-lazy game's queries of `H`**: the distinguisher's `Q` and the honest side's,
 at most `2^82`. -/
-theorem lazyGame_cost (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+theorem lazyGame_cost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat) (hD : distinguisher.CallsAtMost Q) :
     Common.QueryCostAtMost (lazyGame false pick distinguisher) askCost (Q + 2 ^ 82) := by
   unfold lazyGame lazyWorldWith

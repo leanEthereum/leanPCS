@@ -239,7 +239,7 @@ theorem iopPart_concat_announce {n : Nat} (pre : GHistory n) (o : E)
 
 /-- **A history that an `announce` answered by nothing ends is bad only if the history before
 is.** -/
-theorem leafBad_of_concat_none {n logInvRate : Nat} {data : Vector K (2 ^ n)}
+theorem leafBad_of_concat_none {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
     {pre : GHistory n} {o : E} (h : LeafBad logInvRate data (pre ++ [⟨.announce o, none⟩])) :
     LeafBad logInvRate data pre := by
   have hplant : ∀ z : List E × List E,
@@ -270,7 +270,7 @@ theorem leafBad_of_concat_none {n logInvRate : Nat} {data : Vector K (2 ^ n)}
 
 /-- **A history that turns bad when an `announce` answered by nothing ends it** turns bad when
 the `announce` is answered by a point, however it goes on. -/
-theorem everBad_leafBad_none {n logInvRate : Nat} {data : Vector K (2 ^ n)}
+theorem everBad_leafBad_none {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
     {pre : GHistory n} {o : E} (x : Vector E n × E × List E) (rest : GHistory n)
     (h : Rpm.Free.EverBad (LeafBad logInvRate data) (pre ++ [⟨.announce o, none⟩])) :
     Rpm.Free.EverBad (LeafBad logInvRate data) (pre ++ ⟨.announce o, some x⟩ :: rest) := by

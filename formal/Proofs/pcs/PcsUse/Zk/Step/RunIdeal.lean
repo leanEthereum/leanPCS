@@ -96,7 +96,7 @@ end Trace
 
 section Shape
 
-variable {n : Nat} {data : Vector K (2 ^ n)} {B : Vector E n → List E → Level0Coins → Prop}
+variable {n : Nat} {data : Vector K (ZkLayout.dataLen n)} {B : Vector E n → List E → Level0Coins → Prop}
 
 theorem evAtt_cons_some (z : List E) (o : E) (p : Vector E n) (v : E) (z' : List E)
     (τ : GHistory n) :
@@ -393,7 +393,7 @@ def RunBad {choice : ZeroKnowledgeChoice} (B : Vector E choice.n → List E → 
 
 /-- An edge that holds the first round message of the next masks, after a refused answer to
 `plant` with one point of `n + 2` coordinates, holds that of the masks. -/
-theorem hit_cons_refused {n : Nat} {data : Vector K (2 ^ n)} (m : Vector K (2 ^ (n + 2)))
+theorem hit_cons_refused {n : Nat} {data : Vector K (ZkLayout.dataLen n)} (m : Vector K (2 ^ (n + 2)))
     (rest : List (Vector K (2 ^ (n + 2)))) (z : List E) (hz : z.length = n + 2)
     (hacc : ¬(z.all fun x ↦ !inK x) = true) (τ : GHistory n) (q : GMove n) (s : GState n)
     (r : q.Answer) (s' : GState n) (h : Hit data rest τ q s r s') :

@@ -2,6 +2,7 @@ module
 
 public import PcsUse.Zk.Main
 public import Spec.Membership.Layout
+public import Spec.Membership.Verifier
 
 /-!
 # What the membership proof's two masked layouts must satisfy
@@ -13,10 +14,13 @@ claim's value, for any `ZkLayout` with its facts. This module states, as `Prop`s
 must be and satisfy to stand for `W`'s and for `T`'s layout (`WLayoutReq`, `TLayoutReq`); their
 proofs are WP-M3's, from Lemmas 3′ and 6′ of `docs/night/mmask.md`.
 
-* **The layout** (`IsLayoutOf`): the shapes admitted are the deployed one only (`W`: `2^24` data
-  words in `2^26`, `T`: the kernel layout's data in `2^28`; rate `1/2`); the table and the point
-  are `Spec.Membership.MaskedLayout.embed` and `.embedPoint` there; the value is the table's at the
-  point.
+* **The layout** (`IsWLayout`, `IsTLayout`): the shape admitted is the deployed one only (`W`:
+  `2^24` data words in `2^26`; `T`: `TData`'s `9 · 2^23 + 3` words in `2^28`; rate `1/2`); the table
+  is `Spec.Membership.wTable` / `tTable` of the data and of masks read from the uniform table at
+  distinct positions (`wMaskLow`, `wMaskHigh`, `tMaskWords`: the words `wDraws` / `tDraws` draw,
+  each a uniform word of its own, as the honest prover's `draw` gives them); the point is the
+  verifier's (`embedPoint`; `tEmbedPoint`, the copy claim's point with its constants
+  `limbCoordinates` and `0`).
 * **The algebra** (`ZkLayoutFacts`), field by field, from Lemmas 3′ (`W`) and 6′ (`T`):
   - `layoutEval`: the claim's point reads the data alone (`W`: `h = 1`, `a = 0`; `T`: the kernel
     `N`'s masks vanish under the constants' weights `e_P ⊗ e_B`).
@@ -56,26 +60,81 @@ namespace LeanPcs.Zk.Masked
 
 open LeanVM.Parameters
 
-/-- The rate exponent of the membership proof's openings (`docs/ZK_PLAIN_WHIR.md` §1: rate
-`1/2`). -/
-def membershipLogInvRate : Nat := 1
+open Spec.Membership
 
-/-- `W`'s data variables: `2^24` data words in a table of `2^26` (`v5z/layout.rs`). -/
-def wDataVars : Nat := 24
+/-- `W`'s data variables: `2^24` data words, `logRows + 2`, in its table of `2^26` (`wLayout`). -/
+def wDataVars : Nat := logRows + 2
 
-/-- `T`'s data variables: a table of `2^28` words (`v5z/layout.rs`, the kernel layout with
-partner lanes), its data at most `2^26` words. -/
-def tDataVars : Nat := 26
+/-- `T`'s data variables: its table of `2^28` words is `2^(tDataVars + 2)` (`tLayout`). -/
+def tDataVars : Nat := logRows + 4
 
-/-- **A `ZkLayout` stands for a deployed masked layout**: it admits that layout's shape only, its
-table is the layout's embedding of the data and the masks, and its point the layout's embedding of
-the data point. -/
-structure IsLayoutOf [ZkLayout] (layout : Spec.Membership.MaskedLayout) (n logInvRate : Nat) :
-    Prop where
-  valid : ∀ n' logInvRate', ZkLayout.Valid n' logInvRate' ↔ n' = n ∧ logInvRate' = logInvRate
-  table : ∀ (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))),
-    (ZkLayout.table data masks).toArray = layout.embed data.toArray masks.toArray
-  point : ∀ p : Vector E n, (ZkLayout.point p).toList = layout.embedPoint p.toList
+/-- `T`'s kernel size `m` (`tTable m`, `tLayout = tLayoutOf m`). -/
+def tKernel : Nat := logRows + 2
+
+theorem wLayout_tableVars : wLayout.tableVars = wDataVars + 2 := by decide
+
+theorem tLayout_tableVars : tLayout.tableVars = tDataVars + 2 := by decide
+
+/-- `W`'s masks of the `h = 0` half of lane `lane`, read from a table of `2^n` uniform words at the
+positions they take in `wTable` (`STREAM_W + lane`'s words). -/
+def wMaskLow (n : Nat) (masks : Array K) (lane : Nat) : Array K :=
+  Array.ofFn (n := 2 ^ (inLane n - 1)) fun x ↦ masks.getD (lane * 2 ^ inLane n + x.val) 0
+
+/-- `W`'s masks of the `h = 1` half of lane `lane` (`STREAM_W + 64 + lane`'s words), likewise. -/
+def wMaskHigh (n : Nat) (masks : Array K) (lane : Nat) : Array K :=
+  Array.ofFn (n := 2 ^ (inLane n - 1)) fun x ↦
+    masks.getD (lane * 2 ^ inLane n + 2 ^ (inLane n - 1) + x.val) 0
+
+/-- `T`'s masks of chunk `c` of lane `lane` (`tDraws`' stream of `(lane, c)`), read from a table of
+uniform words at distinct positions: lane `lane`'s block of `4 · 2^xb` words, chunk `c`'s
+`4 · maskChunk m` of them. -/
+def tMaskWords (m : Nat) (masks : Array K) (lane c : Nat) : Array K :=
+  Array.ofFn (n := 4 * maskChunk m) fun k ↦
+    masks.getD (lane * 2 ^ (kernelBits m + 2) + c * (4 * maskChunk m) + k.val) 0
+
+/-- The words of `T`'s data: three columns of three limbs of `8 · 2^xb` words, then `B₁`'s three
+limbs (`TData`). -/
+def tDataLen : Nat := 9 * 2 ^ (kernelBits tKernel + 3) + 3
+
+/-- `T`'s data (`TData`) from its `tDataLen` words, in the order of `tDataLen`. -/
+def tDataOf (words : Array K) : TData :=
+  let len := 2 ^ (kernelBits tKernel + 3)
+  ⟨Array.ofFn (n := 3) fun col ↦ Array.ofFn (n := 3) fun limb ↦
+      Array.ofFn (n := len) fun w ↦ words.getD ((3 * col.val + limb.val) * len + w.val) 0,
+    Array.ofFn (n := 3) fun limb ↦ words.getD (9 * len + limb.val) 0⟩
+
+/-- **`T`'s copy claim's point** (`Verifier.lean`'s `copyPoint`) of a data point: its first `xb`
+coordinates, the limb coordinates `limbCoordinates` and `0`, then the next `25 − xb`. -/
+def tEmbedPoint (q : List E) : List E :=
+  let xb := kernelBits tKernel
+  q.take xb ++ [limbCoordinates.1.1, limbCoordinates.1.2, 0] ++ (q.drop xb).take (25 - xb)
+
+/-- **A `ZkLayout` is `W`'s deployed layout** (`masked_witness`): it admits `W`'s shape only, at
+leanPCS's rate; its data are `2^24` words; its table is `wTable` of the data and of the masks read
+at their own positions; its point is the witness claim's (`embedPoint`). -/
+structure IsWLayout [ZkLayout] : Prop where
+  valid : ∀ n logInvRate,
+    ZkLayout.Valid n logInvRate ↔ n = wDataVars ∧ logInvRate = Spec.Frame.logInvRate
+  dataLen : ZkLayout.dataLen wDataVars = 2 ^ wDataVars
+  table : ∀ (data : Vector K (ZkLayout.dataLen wDataVars))
+    (masks : Vector K (2 ^ (wDataVars + 2))),
+    (ZkLayout.table data masks).toArray = wTable (wDataVars + 2) data.toArray
+      (wMaskLow (wDataVars + 2) masks.toArray) (wMaskHigh (wDataVars + 2) masks.toArray)
+  point : ∀ p : Vector E wDataVars, (ZkLayout.point p).toList = embedPoint p.toList
+
+/-- **A `ZkLayout` is `T`'s deployed layout** (`data_columns`, `put_b1`, `kernel_masks`): it admits
+`T`'s shape only, at leanPCS's rate; its data are `TData`'s `tDataLen` words; its table is `tTable`
+of the data and of the masks read at distinct positions; its point is the copy claim's
+(`tEmbedPoint`, which reads `25` coordinates of the data point). -/
+structure IsTLayout [ZkLayout] : Prop where
+  valid : ∀ n logInvRate,
+    ZkLayout.Valid n logInvRate ↔ n = tDataVars ∧ logInvRate = Spec.Frame.logInvRate
+  dataLen : ZkLayout.dataLen tDataVars = tDataLen
+  table : ∀ (data : Vector K (ZkLayout.dataLen tDataVars))
+    (masks : Vector K (2 ^ (tDataVars + 2))),
+    (ZkLayout.table data masks).toArray =
+      tTable tKernel (tDataOf data.toArray) (tMaskWords tKernel masks.toArray)
+  point : ∀ p : Vector E tDataVars, (ZkLayout.point p).toList = tEmbedPoint p.toList
 
 /-- **The bad challenges' bounds of a membership layout**: `goodError ≤ 2^-120` and
 `leafError ≤ 2^-150` (`docs/night/mmask.md` §3: about `2^-122`, and the leaves' lanes
@@ -86,13 +145,13 @@ def MembershipErrors [ZkLayout] : Prop :=
 /-- **What `W`'s layout must satisfy** (Lemma 3′): a `ZkLayout` of `W`'s deployed layout, with the
 facts of the proof and the bad challenges' bounds. -/
 def WLayoutReq [ZkLayout] : Prop :=
-  IsLayoutOf Spec.Membership.wLayout wDataVars membershipLogInvRate ∧ ZkLayoutFacts ∧
+  IsWLayout ∧ ZkLayoutFacts ∧
     ZkLayoutM2 ∧ ZkLayoutRare ∧ MembershipErrors
 
 /-- **What `T`'s layout must satisfy** (Lemma 6′, masks at `r = 9`): a `ZkLayout` of `T`'s
 deployed layout, with the facts of the proof and the bad challenges' bounds. -/
 def TLayoutReq [ZkLayout] : Prop :=
-  IsLayoutOf Spec.Membership.tLayout tDataVars membershipLogInvRate ∧ ZkLayoutFacts ∧
+  IsTLayout ∧ ZkLayoutFacts ∧
     ZkLayoutM2 ∧ ZkLayoutRare ∧ MembershipErrors
 
 set_option exponentiation.threshold 1100 in
@@ -127,6 +186,10 @@ theorem zeroKnowledge_of_req [ZkLayout] (h : WLayoutReq ∨ TLayoutReq) :
 /-- info: 'LeanPcs.Zk.Masked.zkBound_le_of_errors' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms zkBound_le_of_errors
+
+/-- info: 'LeanPcs.Zk.Masked.wLayout_tableVars' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms wLayout_tableVars
 
 end LeanPcs.Zk.Masked
 

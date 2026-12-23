@@ -38,7 +38,7 @@ abbrev QState : Type := RomCache × List LazyEvent
 
 /-- **The leaves of all the masks**: for each masks of a draw, the leaves its commitment would
 plant. -/
-def allLeaves (n logInvRate : Nat) (data : Vector K (2 ^ n))
+def allLeaves (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
     (masks : List (Vector K (2 ^ (n + 2)))) : List Bytes :=
   masks.flatMap (plantedLeaves n logInvRate data)
 

@@ -39,6 +39,7 @@ noncomputable def leanPcsLayout : ZkLayout where
   Valid := ZkValid
   decValid _ _ := inferInstance
   valid_zk h := h
+  dataLen n := 2 ^ n
   table := LeanPcs.Zk.table
   table_add := LeanPcs.Zk.table_add
   point := LeanPcs.Zk.point
