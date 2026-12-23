@@ -85,6 +85,97 @@ theorem tTable_getD (dt : TData) (masks : Array K) (X F L : ℕ) (hX : X < 10485
   · simp only [ha, ↓reduceIte]
     rw [tMaskWords_getD _ _ _ _ (by omega)]
 
+/-! ## The table by cells -/
+
+/-- **`T`'s table** of data of `tDataLen` words and a uniform table of `2^(n+2)` words: `tTable` of
+the data (`tDataOf`) and of the masks read at their positions (`tMaskWords`). -/
+def tTab {n : ℕ} (data : Vector K tDataLen) (masks : Vector K (2 ^ (n + 2))) :
+    Vector K (2 ^ (n + 2)) :=
+  Vector.ofFn fun i ↦
+    (tTable tKernel (tDataOf data.toArray) (tMaskWords tKernel masks.toArray)).getD i.val 0
+
+/-- The bits of a number as a cube point. -/
+def natBits (m k : ℕ) : Fin m → Bool := fun b ↦ k.testBit b
+
+theorem natBits_bitsToNat {m : ℕ} (v : Fin m → Bool) : natBits m (bitsToNat v) = v :=
+  funext fun b ↦ testBit_bitsToNat v b
+
+/-- **The index of `T`'s cell** `(x, h, u)`: in-lane position `⟨pos x⟩`, slot `f₀ + 2h`, lane
+`⟨u⟩`. -/
+theorem idx_t (x : Fin (20 + 1) → Bool) (h : Bool) (u : Fin 6 → Bool) :
+    idx x h u = bitsToNat (pos x) + 1048576 * ((f0 x).toNat + 2 * h.toNat) +
+      4194304 * bitsToNat u := by
+  have hx : bitsToNat x = bitsToNat (pos x) + 2 ^ 20 * (f0 x).toNat := by
+    conv_lhs => rw [← append_pos_f0 x]
+    exact nat_append_one _ _
+  unfold idx
+  rw [hx]
+  norm_num
+  ring
+
+/-- **`T`'s table by cells**: the word at in-lane position `⟨pos x⟩`, slot `f₀ + 2h`, lane `⟨u⟩`. -/
+theorem cell_tTab (data : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 1 + 5 + 2)))
+    (x : Fin (20 + 1) → Bool) (h : Bool) (u : Fin 6 → Bool) :
+    cell (tTab (n := 20 + 1 + 5) data masks) x h u =
+      tWord (tDataOf data.toArray) masks.toArray (bitsToNat (pos x))
+        ((f0 x).toNat + 2 * h.toNat) (bitsToNat u) := by
+  have hX := bitsToNat_lt (pos x)
+  have hL := bitsToNat_lt u
+  have hF : (f0 x).toNat + 2 * h.toNat < 4 := by
+    cases f0 x <;> cases h <;> simp
+  unfold cell tTab
+  rw [Vector.getElem_ofFn]
+  simp only
+  rw [idx_t, tTable_getD _ _ _ _ _ (by simpa using hX) hF (by simpa using hL)]
+
+/-! ## The parts of the words -/
+
+/-- Whether the uniform table masks in-lane position `X` of lane `L`. -/
+def tOn (L X : ℕ) : Bool :=
+  tLaneMasked (L % 2) (L / 2) && decide (X % 16384 < maskedInChunk tKernel (L / 2) (X / 16384))
+
+/-- The `κ`-mask of in-lane position `X` of a lane `a = 0`. -/
+def tMu (masks : Array K) (L X : ℕ) : K :=
+  if tOn L X then masks.getD (L * 4194304 + X / 16384 * 65536 + X % 16384) 0 else 0
+
+/-- The free word of slot `F` at in-lane position `X` of a lane `a = 1`. -/
+def tFree (masks : Array K) (L X F : ℕ) : K :=
+  if tOn L X then
+    masks.getD (L * 4194304 + X / 16384 * 65536 +
+      (F * maskedInChunk tKernel (L / 2) (X / 16384) + X % 16384)) 0
+  else 0
+
+/-- `T`'s data in the cells: the data words of the slots `0, 1, 2`, nothing at slot `3`. -/
+def tD (dt : TData) : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool → Bool → K := fun v x'' f₀ f₁ ↦
+  if f₀ = true ∧ f₁ = true then 0
+  else dt.word tKernel (f₀.toNat + 2 * f₁.toNat) (bitsToNat v) (bitsToNat x'')
+
+/-- `T`'s `κ`-masks in the cells: on the lanes `a = 0`. -/
+def tA (masks : Array K) : (Fin 6 → Bool) → (Fin 20 → Bool) → K := fun u x'' ↦
+  if u 0 = false then tMu masks (bitsToNat u) (bitsToNat x'') else 0
+
+/-- `T`'s free words in the cells: on the lanes `a = 1`. -/
+def tS (masks : Array K) : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool → Bool → K :=
+  fun v x'' f₀ f₁ ↦ tFree masks (2 * bitsToNat v + 1) (bitsToNat x'') (f₀.toNat + 2 * f₁.toNat)
+
+/-- **`T`'s words are `tCells`** of its data, free words and `κ`-masks. -/
+theorem tWord_eq (dt : TData) (masks : Array K) (x : Fin (20 + 1) → Bool) (h : Bool)
+    (u : Fin 6 → Bool) :
+    tWord dt masks (bitsToNat (pos x)) ((f0 x).toNat + 2 * h.toNat) (bitsToNat u) =
+      tCells (tD dt) (tS masks) (tA masks) x h u := by
+  have hu := bitsToNat_eq_cons u
+  have hmod : bitsToNat u % 2 = (u 0).toNat := bitsToNat_mod_two u
+  have hdiv : bitsToNat u / 2 = bitsToNat (Fin.tail u) := bitsToNat_div_two u
+  unfold tWord tCells dsPart tA tS tD tFree tMu tOn
+  cases hu0 : u 0
+  · have h1 : ¬ bitsToNat u % 2 = 1 := by rw [hmod, hu0]; simp
+    simp only [↓reduceIte, hmod, hu0, hdiv]
+    cases f0 x <;> cases h <;> simp [kap]
+  · have h1 : bitsToNat u % 2 = 1 := by rw [hmod, hu0]; simp
+    have hL : 2 * bitsToNat (Fin.tail u) + 1 = bitsToNat u := by rw [hu, hu0]; simp; ring
+    simp only [h1, ↓reduceIte, hdiv, hL, Bool.true_eq_false]
+    simp
+
 end Membership.Zk.T
 
 end
