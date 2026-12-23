@@ -136,7 +136,7 @@ root = "Test.Pi2CircuitDiff"
 name = "pi2-circuit-check"
 root = "Test.Pi2CircuitCheck"
 
-# The node checks of π2's compiled circuit on the deployed circuits (`Pi2.Circuit.nodeCheck`).
+# π2's compiled circuit computes π1's graph: the evaluated check (`Pi2.Circuit.acceptsCheck`), deployed circuits.
 [[lean_exe]]
 name = "pi2-graph-check"
 root = "Test.Pi2GraphCheck"
