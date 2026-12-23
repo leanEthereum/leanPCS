@@ -254,6 +254,18 @@ theorem foldCell_half (a : ℕ → E) (w : Array E) {r c : ℕ} (hr : 1 ≤ r) (
   rw [Nat.add_comm j]
   ring
 
+/-- **The top variable on the line**: `mleAt r a x` is the line's `mleAt (r−1)` at `X = x_(r−1)` (`W`'s claim at
+`(ρ, …, w_(r−1) + x, w_r, …)` reads the half row's values `bLine a h (w_(r−1) + x)`). -/
+theorem mleAt_top (a : ℕ → E) (x : ℕ → E) {r : ℕ} (hr : 1 ≤ r) :
+    mleAt r a x = mleAt (r - 1) (bLine a (2 ^ (r - 1)) (x (r - 1))) x := by
+  obtain ⟨s, rfl⟩ : ∃ s, r = s + 1 := ⟨r - 1, by omega⟩
+  simp only [Nat.add_sub_cancel]
+  rw [mleAt_succ]
+  refine mleAt_congr s (fun j _ ↦ ?_) _
+  simp only [bLine]
+  rw [Nat.add_comm j]
+  ring
+
 /-- `mleAt` is linear in the table. -/
 theorem mleAt_add_mul (r : ℕ) (f g : ℕ → E) (μ : E) (x : ℕ → E) :
     mleAt r (fun j ↦ f j + μ * g j) x = mleAt r f x + μ * mleAt r g x := by
@@ -644,6 +656,26 @@ theorem blockFinish_witness {spec : VerifierSpec} {head : Head} {theta : E} {tl 
 theorem card_block_rho_le {r : ℕ} {b b' : ℕ → E} (hne : ∃ j < 2 ^ r, b j ≠ b' j) :
     (univ.filter fun ρ ↦ foldAt r b ρ = foldAt r b' ρ).card ≤ 2 ^ r - 1 :=
   card_foldAt_eq_le r hne
+
+/-- info: 'Pi2.Piop.blockCells_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.blockCells_spec
+
+/-- info: 'Pi2.Piop.foldCell_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.foldCell_half
+
+/-- info: 'Pi2.Piop.mleAt_top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.mleAt_top
+
+/-- info: 'Pi2.Piop.exists_blockPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.exists_blockPoly
+
+/-- info: 'Pi2.Piop.card_block_rho_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.card_block_rho_le
 
 /-- info: 'Pi2.Piop.reduceBlockWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
