@@ -99,9 +99,6 @@ def portsOk (L : Layout.Circuit) : Bool :=
     L.sigma.getD pt.position 0 == 2 ^ L.logN + J) &&
   namedSources.all fun src ↦ decide (portOf L src < L.ports.length) && (L.ports.getD (portOf L src) default).source == src
 
-/-- **Where a value sits**: its producer, or a free value's anchor. -/
-def placeOf (F : Flow) (u : Nat) : Nat := if F.producerOf u == noneV then F.anchor.getD u noneV else F.producerOf u
-
 /-- A value sits at its place, a position. -/
 def placedOk (L : Layout.Circuit) (F : Flow) (u : Nat) : Bool :=
   decide (placeOf F u < 2 ^ L.logN) && F.cellAt (placeOf F u) == u && u != noneV
