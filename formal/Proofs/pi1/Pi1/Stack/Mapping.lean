@@ -130,7 +130,7 @@ theorem kvColumn_congr {c c' : Col} (h : c' = c) (x : Fin (2 ^ kappa prog s c'))
 /-- **A column of `C1`'s Keccak VM stack is `kvColumn`'s.** -/
 theorem column_kvStack (c : Col) (x : Fin (2 ^ kappa prog s c)) :
     ((KeccakVm.keccakIsaInstance prog s).column (kvStack prog s shape stack) c).values.get x =
-      (kvColumn prog s shape stack c)[x] := by
+      (kvColumn prog s shape stack c)[x.val] := by
   refine (KeccakArith.column_committed prog s _ c x).trans ?_
   have hsz := size_blockOf prog s c
   have hx : x.val < 2 ^ (blocks prog s).size (blockOf c) := by rw [hsz]; exact x.isLt
