@@ -35,6 +35,16 @@ structure SimOk (s : RomSim) (c : RomCache) : Prop where
     Common.forwardLookup s.edges (Common.absorb q.1 B) ≠ none
   inr : ∀ x, c (.inr x) ≠ none → Common.forwardLookup s.edges x ≠ none
 
+/-- An event that implies another on the support is at most as likely. -/
+theorem prEvent_le_of_support {α : Type} (mx : ProbComp α) (p q : α → Prop)
+    (h : ∀ x ∈ support mx, p x → q x) : Pr{let x ← mx}[p x] ≤ Pr{let x ← mx}[q x] := by
+  classical
+  have h0 : Pr{let x ← mx}[p x ∧ ¬q x] = 0 :=
+    prEvent_eq_zero_of_forall_mem_support mx (fun x ↦ p x ∧ ¬q x) fun x hx hpq ↦ hpq.2 (h x hx hpq.1)
+  calc Pr{let x ← mx}[p x] ≤ Pr{let x ← mx}[q x ∨ (p x ∧ ¬q x)] := prEvent_mono _ _ _ fun x hx ↦ by tauto
+    _ ≤ Pr{let x ← mx}[q x] + Pr{let x ← mx}[p x ∧ ¬q x] := prEvent_or_le _ _ _
+    _ = Pr{let x ← mx}[q x] := by rw [h0, add_zero]
+
 /-- The chain `chainOf` finds is rooted, at the input's capacity. -/
 theorem chainOf_mem {chains : List (Common.KState320 × List Common.KBlock320)} {x r : Common.KState320}
     {β : List Common.KBlock320} (h : Common.chainOf chains x = some (r, β)) : (r, β) ∈ chains ∧ r.2 = x.2 := by
@@ -51,6 +61,19 @@ theorem forwardLookup_cons_ne_none {edges : Common.PermutationEdges Common.KStat
     rw [forwardLookup_cons_self]
     simp
   · rwa [forwardLookup_cons_of_ne e]
+
+/-- An answered input is an edge. -/
+theorem mem_of_lookup : ∀ (edges : Common.PermutationEdges Common.KState320) (x y : Common.KState320),
+    Common.forwardLookup edges x = some y → (x, y) ∈ edges
+  | [], _, _, h => by simp [Common.forwardLookup] at h
+  | (a, b) :: edges, x, y, h => by
+    by_cases e : a = x
+    · subst e
+      rw [forwardLookup_cons_self] at h
+      cases h
+      exact List.mem_cons_self
+    · rw [forwardLookup_cons_of_ne e] at h
+      exact List.mem_cons_of_mem _ (mem_of_lookup edges x y h)
 
 /-- The first states keep the bookkeeping. -/
 theorem simOk_init : SimOk (Common.SimState.init Common.KState320.zero) ∅ where
