@@ -99,15 +99,16 @@ def CountsFit (S : Shape) (ints : List E) : Prop :=
   ints.length = S.heights.length ∧
     ∀ j < ints.length, ∃ n : ℕ, n ≤ 2 ^ S.heights.getD j 0 ∧ n < 2 ^ 32 ∧ ints.getD j 0 = eK n.toUInt64
 
-/-- **Flock's result has its shape**: a point of `q_flock`'s `11 + κ` coordinates. -/
-def FlockGood (κ : ℕ) (fd : Done) : Prop := (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1.length =
-  _root_.KeccakVm.kWords + κ
-
 /-- Flock's last round (the slices and the ring map `f_0 … f_5`) in its transcript. -/
 def flockLast (κ : ℕ) (fd : Done) : UMsg × List E := fd.getD (28 + κ) ((none, []), [])
 
 /-- **The ring map** `f_0 … f_5`. -/
 def ringMapAt (κ : ℕ) (fd : Done) : List E := (flockLast κ fd).2
+
+/-- **`FlockGood`**: Flock's point has `kWords + κ` coordinates, its last round `64` slices and a ring map of `6`. -/
+def FlockGood (κ : ℕ) (fd : Done) : Prop :=
+  (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ ∧
+    (flockLast κ fd).1.2.length = 64 ∧ (ringMapAt κ fd).length = 6
 
 /-- **Flock's point** (`verify_walked`'s). -/
 def flockPointAt (κ : ℕ) (fd : Done) : List E :=
