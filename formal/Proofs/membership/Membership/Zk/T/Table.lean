@@ -176,6 +176,141 @@ theorem tWord_eq (dt : TData) (masks : Array K) (x : Fin (20 + 1) → Bool) (h :
     simp only [h1, ↓reduceIte, hdiv, hL, Bool.true_eq_false]
     simp
 
+/-! ## Masks with any words where `T` masks -/
+
+/-- The masked positions of a chunk are `16384` or `4096` or none. -/
+theorem maskedInChunk_cases (g c : ℕ) :
+    maskedInChunk tKernel g c = 16384 ∨ maskedInChunk tKernel g c = 4096 ∨
+      maskedInChunk tKernel g c = 0 := by
+  rw [maskedInChunk_t]; split_ifs <;> simp
+
+/-- **The uniform table's word at position `i`** for the free words `W1` and the `κ`-masks `μ`:
+position `i` decoded into a lane, a chunk, and a slot and position in the chunk. -/
+def tDecode (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool → Bool → K)
+    (μ : (Fin 5 → Bool) → (Fin 20 → Bool) → K) (i : ℕ) : K :=
+  let L := i / 4194304
+  let c := i % 4194304 / 65536
+  let k := i % 65536
+  let cnt := maskedInChunk tKernel (L / 2) c
+  if L % 2 = 1 then
+    (if cnt = 0 then 0 else W1 (natBits 5 (L / 2)) (natBits 20 (c * 16384 + k % cnt))
+      (k / cnt % 2 == 1) (k / cnt / 2 == 1))
+  else μ (natBits 5 (L / 2)) (natBits 20 (c * 16384 + k))
+
+/-- Decoding a free word's position. -/
+theorem tDecode_free (W1 μ) (g X F : ℕ) (_hg : g < 32) (hX : X < 1048576) (hF : F < 4)
+    (hon : X % 16384 < maskedInChunk tKernel g (X / 16384)) :
+    tDecode W1 μ ((2 * g + 1) * 4194304 + X / 16384 * 65536 +
+        (F * maskedInChunk tKernel ((2 * g + 1) / 2) (X / 16384) + X % 16384)) =
+      W1 (natBits 5 g) (natBits 20 X) (F % 2 == 1) (F / 2 == 1) := by
+  have hg' : (2 * g + 1) / 2 = g := by omega
+  have hc : X / 16384 < 64 := by omega
+  rw [hg']
+  rcases maskedInChunk_cases g (X / 16384) with hcnt | hcnt | hcnt <;> rw [hcnt] at hon ⊢
+  · have e1 : ((2 * g + 1) * 4194304 + X / 16384 * 65536 + (F * 16384 + X % 16384)) / 4194304 =
+        2 * g + 1 := by omega
+    have e2 : ((2 * g + 1) * 4194304 + X / 16384 * 65536 + (F * 16384 + X % 16384)) % 4194304 /
+        65536 = X / 16384 := by omega
+    have e3 : ((2 * g + 1) * 4194304 + X / 16384 * 65536 + (F * 16384 + X % 16384)) % 65536 =
+        F * 16384 + X % 16384 := by omega
+    have hr : X % 16384 < 16384 := hon
+    have e4 : (F * 16384 + X % 16384) % 16384 = X % 16384 := by
+      rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hr]
+    have e5 : (F * 16384 + X % 16384) / 16384 = F := by
+      rw [Nat.mul_comm, Nat.mul_add_div (by norm_num), Nat.div_eq_of_lt hr, add_zero]
+    have e6 : X / 16384 * 16384 + X % 16384 = X := Nat.div_add_mod' X 16384
+    unfold tDecode
+    simp only [e1, e2, e3]
+    simp only [hg', hcnt, show (2 * g + 1) % 2 = 1 by omega, ↓reduceIte,
+      show (16384 : ℕ) ≠ 0 by norm_num, e4, e5, e6]
+  · have e1 : ((2 * g + 1) * 4194304 + X / 16384 * 65536 + (F * 4096 + X % 16384)) / 4194304 =
+        2 * g + 1 := by omega
+    have e2 : ((2 * g + 1) * 4194304 + X / 16384 * 65536 + (F * 4096 + X % 16384)) % 4194304 /
+        65536 = X / 16384 := by omega
+    have e3 : ((2 * g + 1) * 4194304 + X / 16384 * 65536 + (F * 4096 + X % 16384)) % 65536 =
+        F * 4096 + X % 16384 := by omega
+    have hr : X % 16384 < 4096 := hon
+    have e4 : (F * 4096 + X % 16384) % 4096 = X % 16384 := by
+      rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hr]
+    have e5 : (F * 4096 + X % 16384) / 4096 = F := by
+      rw [Nat.mul_comm, Nat.mul_add_div (by norm_num), Nat.div_eq_of_lt hr, add_zero]
+    have e6 : X / 16384 * 16384 + X % 16384 = X := Nat.div_add_mod' X 16384
+    unfold tDecode
+    simp only [e1, e2, e3]
+    simp only [hg', hcnt, show (2 * g + 1) % 2 = 1 by omega, ↓reduceIte,
+      show (4096 : ℕ) ≠ 0 by norm_num, e4, e5, e6]
+  · omega
+
+/-- Decoding a `κ`-mask's position. -/
+theorem tDecode_mu (W1 μ) (g X : ℕ) (_hg : g < 32) (hX : X < 1048576) :
+    tDecode W1 μ (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) =
+      μ (natBits 5 g) (natBits 20 X) := by
+  have e1 : (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) / 4194304 = 2 * g := by omega
+  have e2 : (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) % 4194304 / 65536 = X / 16384 := by
+    omega
+  have e3 : (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) % 65536 = X % 16384 := by omega
+  unfold tDecode
+  simp only [e1, e2, e3, show 2 * g % 2 = 0 by omega, show 2 * g / 2 = g by omega,
+    show ¬ (0 = 1) by omega, ↓reduceIte]
+  rw [show X / 16384 * 16384 + X % 16384 = X by omega]
+
+/-- **Masks with any words where `T` masks**: free words `W1` on the lanes `a = 1` and `κ`-masks
+`μ` on the lanes `a = 0`, zero where the uniform table does not mask, are `tS` and `tA` of some
+uniform table. -/
+theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool → Bool → K)
+    (μ : (Fin 5 → Bool) → (Fin 20 → Bool) → K)
+    (hW1 : ∀ v x'' f₀ f₁, W1 v x'' f₀ f₁ ≠ 0 → tOn (2 * bitsToNat v + 1) (bitsToNat x'') = true)
+    (hμ : ∀ v x'', μ v x'' ≠ 0 → tOn (2 * bitsToNat v) (bitsToNat x'') = true) :
+    ∃ masks : Vector K (2 ^ (20 + 1 + 5 + 2)), tS masks.toArray = W1 ∧
+      ∀ v, tA masks.toArray (Fin.cons false v) = μ v := by
+  refine ⟨Vector.ofFn fun i ↦ tDecode W1 μ i.val, ?_, fun v ↦ ?_⟩
+  · funext v x'' f₀ f₁
+    have hg := bitsToNat_lt v
+    have hX := bitsToNat_lt x''
+    unfold tS tFree
+    by_cases hon : tOn (2 * bitsToNat v + 1) (bitsToNat x'') = true
+    · have hon' := hon
+      simp only [tOn, Bool.and_eq_true, decide_eq_true_eq] at hon'
+      simp only [hon, ↓reduceIte]
+      have hcnt := maskedInChunk_cases ((2 * bitsToNat v + 1) / 2) (bitsToNat x'' / 16384)
+      have hF : f₀.toNat + 2 * f₁.toNat < 4 := by cases f₀ <;> cases f₁ <;> simp
+      have hlt : (2 * bitsToNat v + 1) * 4194304 + bitsToNat x'' / 16384 * 65536 +
+          ((f₀.toNat + 2 * f₁.toNat) *
+            maskedInChunk tKernel ((2 * bitsToNat v + 1) / 2) (bitsToNat x'' / 16384) +
+            bitsToNat x'' % 16384) < 2 ^ (20 + 1 + 5 + 2) := by
+        have : (f₀.toNat + 2 * f₁.toNat) *
+            maskedInChunk tKernel ((2 * bitsToNat v + 1) / 2) (bitsToNat x'' / 16384) ≤
+            3 * 16384 := Nat.mul_le_mul (by omega) (by rcases hcnt with h | h | h <;> omega)
+        norm_num at hg hX ⊢; omega
+      rw [Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, Vector.getElem?_eq_getElem hlt,
+        Option.getD_some, Vector.getElem_ofFn]
+      rw [tDecode_free W1 μ _ _ _ (by norm_num at hg; omega) (by norm_num at hX; omega) hF
+        (by have := hon'.2; rwa [show (2 * bitsToNat v + 1) / 2 = bitsToNat v by omega] at this),
+        natBits_bitsToNat, natBits_bitsToNat]
+      cases f₀ <;> cases f₁ <;> rfl
+    · simp only [hon, Bool.false_eq_true, ↓reduceIte]
+      by_contra hne
+      exact hon (hW1 v x'' f₀ f₁ (Ne.symm hne))
+  · funext x''
+    have hg := bitsToNat_lt v
+    have hX := bitsToNat_lt x''
+    have hL : bitsToNat (Fin.cons false v : Fin 6 → Bool) = 2 * bitsToNat v := by
+      rw [bitsToNat_cons]; simp
+    unfold tA tMu
+    simp only [Fin.cons_zero, ↓reduceIte, hL]
+    by_cases hon : tOn (2 * bitsToNat v) (bitsToNat x'') = true
+    · simp only [hon, ↓reduceIte]
+      have hlt : 2 * bitsToNat v * 4194304 + bitsToNat x'' / 16384 * 65536 +
+          bitsToNat x'' % 16384 < 2 ^ (20 + 1 + 5 + 2) := by
+        norm_num at hg hX ⊢; omega
+      rw [Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, Vector.getElem?_eq_getElem hlt,
+        Option.getD_some, Vector.getElem_ofFn]
+      rw [tDecode_mu W1 μ _ _ (by norm_num at hg; omega) (by norm_num at hX; omega),
+        natBits_bitsToNat, natBits_bitsToNat]
+    · simp only [hon, Bool.false_eq_true, ↓reduceIte]
+      by_contra hne
+      exact hon (hμ v x'' (Ne.symm hne))
+
 end Membership.Zk.T
 
 end
