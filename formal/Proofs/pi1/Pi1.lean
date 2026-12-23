@@ -3,7 +3,7 @@ module
 public import PcsUse
 public import KeccakVmProofs
 public import Security.Pi1
-public import Pi1.Graph.Reduce
+public import Pi1.Graph.Main
 
 /-!
 # Pi1
