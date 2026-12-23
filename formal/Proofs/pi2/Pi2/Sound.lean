@@ -37,6 +37,10 @@ public import Pi2.Sound.ChainEnd
   (`PcsBreak`, `ChainHit`, `good_of`), `Claims`, `PcsSplit`, `Openings` (leanPCS's extraction of the openings),
   `Bound`, `End` (`pi2Sound_of` from `Algebra` and `Needs`), `NeedsSetup` (`Needs.setup` proved: `needs_setup`,
   `needs_of`). The interface: `Algebra`.
+* The chain's bound (`Needs.chain`, `NeedsChain`): `CommitRun`, `CommitFacts` (π1's honest setup commitment read off
+  the hash answers, and its own Keccak-256 evaluations), `ChainDefs` (the bad answers, `allBad2`), `ChainGame` (the
+  event before the openings, the cut experiment's record), `ChainRounds` (each round's bad set, its count, the lists),
+  `ChainMain` (`chainHitV_bad`), `ChainEnd` (`needsChain`).
 * The algebra: `Bad`, `Rel` (the rounds of `α` then `γ`), `Table`, `Slots` (the committed words as the verifier's
   polynomials), `Good`, `S32` (each fold's chain to the relation), `Cells` (where W holds π1's stream), `Holds`
   (`algebra_holds` from `Checks`).

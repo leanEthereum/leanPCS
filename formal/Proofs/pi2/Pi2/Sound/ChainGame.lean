@@ -181,7 +181,6 @@ theorem Pr_runFrom_pure_le {α β : Type} (a : α) (p : α → Prop) (hp : ¬ p 
   le_of_eq_of_le (Pi1.Sound.Pr_runFrom_eq_zero_of_always (PcsUse.always_pure (P := fun b ↦ b = a) rfl) E _
     fun _ hb hp' ↦ hp (hb ▸ hp')) zero_le
 
-set_option maxHeartbeats 1000000 in
 /-- **The chain's event is decided before the openings**: no likelier than `ChainHitV` in the cut experiment. -/
 theorem Pr_chainHit_le (fold : Fold) (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Adversary) :
@@ -307,5 +306,13 @@ theorem always_experimentV (fold : Fold) (d : Spec.Recursion.Deployment) (progra
       exact ⟨[], by simp, hz, fun c r h ↦ by cases h⟩
 
 end Pi2.Sound
+
+/-- info: 'Pi2.Sound.Pr_chainHit_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Sound.Pr_chainHit_le
+
+/-- info: 'Pi2.Sound.always_experimentV' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Sound.always_experimentV
 
 end
