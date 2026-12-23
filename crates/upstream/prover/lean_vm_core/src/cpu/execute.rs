@@ -892,9 +892,19 @@ fn execute_once(
             for (name, entry, len) in &program.fn_ranges {
                 out += &format!("F {name} {entry} {len}\n");
             }
+            // Each pc: its count, its table and the source line that emitted it (0 if none).
             for (pc, c) in p.iter().enumerate() {
                 if *c > 0 {
-                    out += &format!("{pc} {c}\n");
+                    let kind = match program.prog[pc] {
+                        isa::Op::Xor { .. } => "XOR",
+                        isa::Op::Mul { .. } => "MUL",
+                        isa::Op::Set { .. } => "SET",
+                        isa::Op::Deref { .. } => "DEREF",
+                        isa::Op::Jump { .. } => "JUMP",
+                        _ => "KECCAK",
+                    };
+                    let line = program.src_lines.get(pc).copied().unwrap_or(0);
+                    out += &format!("{pc} {c} {kind} {line}\n");
                 }
             }
             let path = if std::path::Path::new(&path).exists() {

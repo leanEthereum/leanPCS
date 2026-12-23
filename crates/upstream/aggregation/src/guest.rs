@@ -8,8 +8,14 @@ use std::sync::OnceLock;
 use zkdsl_compiler::{compile, parse_with_replacements};
 
 /// The aggregation guest's zkDSL source.
+#[cfg(not(feature = "guest-v15"))]
 pub(super) const GUEST_SOURCE: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../guests/lean_ethereum.py"));
+/// The aggregation guest's zkDSL source: the candidate guest of `guest-v15` (fewer rows a leanPCS opening; another
+/// bytecode, so other proofs than leanVM `6a633f64`'s).
+#[cfg(feature = "guest-v15")]
+pub(super) const GUEST_SOURCE: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../guests/lean_ethereum_v15.py"));
 
 /// The aggregation bytecode, compiled to a fixed point on its own size: the one fixed program every node proves, and
 /// whose stacked bytecode every node's bytecode claims are about.

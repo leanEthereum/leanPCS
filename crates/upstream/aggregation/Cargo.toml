@@ -32,6 +32,9 @@ tracing.workspace = true
 [features]
 # `signers_cache` and `pcs_openings_cache`: cached benchmark signers and leanPCS openings, for tests and the CLI.
 signers-cache = ["dep:rand", "dep:lean_pcs_prover"]
+# The candidate guest `guests/lean_ethereum_v15.py` (about 12% fewer `MUL` and 21% fewer `DEREF` rows an opening) and
+# `PROTOCOL_VERSION` 15: other aggregate proofs than leanVM `6a633f64`'s. Off by default.
+guest-v15 = []
 
 [dev-dependencies]
 lean_pcs_prover.workspace = true

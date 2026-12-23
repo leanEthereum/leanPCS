@@ -229,7 +229,11 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "3197ce602ba0a684cb388d712f70c9fd49e8536d8d7afb7112791e9ad6308667"),
+        if cfg!(feature = "guest-v15") {
+            (15, "90516b1ba2a8db0cde24f70c0681db792f3f0a5447c9d07afd2f7d10a287748b")
+        } else {
+            (14, "3197ce602ba0a684cb388d712f70c9fd49e8536d8d7afb7112791e9ad6308667")
+        },
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -3897,7 +3901,10 @@ fn forged_pcs_opening_hints_are_rejected() {
 #[ignore = "on the openings cache; proving these openings takes much memory"]
 fn forged_large_pcs_opening_hints_are_rejected() {
     let guest = pcs_open_guest();
-    for n in [25, 31] {
+    // `PCS_FORGE_N`: the sizes, comma separated (25 and 31 by default).
+    let sizes: Vec<usize> = std::env::var("PCS_FORGE_N")
+        .map_or(vec![25, 31], |n| n.split(',').map(|n| n.trim().parse().unwrap()).collect());
+    for n in sizes {
         pcs_open_refuses_forgeries(&guest, n);
     }
 }
@@ -3945,6 +3952,33 @@ fn print_pcs_opening_costs() {
             alone.rows()[5],
         );
     }
+}
+
+/// The guest's rows for one opening of `2^PCS_N` words (default 23) alone, `pcs_open` without the claim's bytes, the
+/// exponent tables' rows subtracted. With `DBG_PROF=1 DBG_PROF_DUMP=<file>` the run writes its per-pc profile.
+#[test]
+#[ignore = "a measurement, on the openings cache"]
+fn print_pcs_open_rows() {
+    let n = std::env::var("PCS_N").map_or(23, |n| n.parse().unwrap());
+    if std::env::var("PCS_PLACEHOLDERS").is_ok() {
+        for (k, v) in placeholder_map(20).iter().filter(|(k, _)| k.starts_with("PCS_") || k.starts_with("LANES") || k.starts_with("QW") || k.starts_with("LIG")) {
+            eprintln!("{k} = {v}");
+        }
+    }
+    let tables = guest_snippet("    g_squares = exponent_tables()\n    return\n", 20);
+    let opening = pcs_open_guest();
+    let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
+    let hints = pcs_open_hints(&claim, &proof).unwrap().0;
+    let base = execute(&tables, &[], [F192::ZERO, F192::ZERO]).unwrap();
+    let alone = execute(&opening, &hints, [F192::ZERO, F192::ZERO]).unwrap();
+    let rows: Vec<usize> = (alone.rows().iter().zip(base.rows()))
+        .map(|(rows, base)| rows - base)
+        .collect();
+    eprintln!(
+        "n = {n}: pcs_open {} cycles, rows [XOR, MUL, SET, DEREF, JUMP, KECCAK] {rows:?}, {} cells",
+        alone.cycles - base.cycles,
+        alone.mem_used - base.mem_used,
+    );
 }
 
 /// A statement of the most claims, each the opening of `2^32` words, aggregates in one node.

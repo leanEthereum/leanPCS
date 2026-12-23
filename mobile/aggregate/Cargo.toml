@@ -24,3 +24,7 @@ bench_harness.workspace = true
 isa.workspace = true
 # The peak resident memory (`getrusage`).
 libc.workspace = true
+
+[features]
+# leanVM's candidate guest (`aggregation`'s `guest-v15`): fewer rows an opening, other aggregate proofs.
+guest-v15 = ["aggregation/guest-v15"]
