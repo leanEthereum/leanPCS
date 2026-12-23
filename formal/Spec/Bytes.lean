@@ -6,7 +6,8 @@ public import Spec.Schemes.LeanPcsVerifier
 # Bytes
 
 Byte strings as the Rust and the EVM hold them: big-endian numbers, the 24 bytes of an element of `E`
-(`LeanPcs.elementBytes`, `crates/pcs_claim/src/lib.rs`'s `element_bytes`), Keccak-256 as bytes, and taking a prefix.
+(`LeanPcs.elementBytes`, `crates/pcs_claim/src/lib.rs`'s `element_bytes`), Keccak-256 as bytes (over a permutation
+`π`, `keccak256With`, and at Keccak-f[1600], `keccak256`), a sponge's rate, and taking a prefix.
 -/
 
 @[expose] public section
@@ -35,9 +36,39 @@ def elementBytes (x : LeanVM.Parameters.E) : Bytes := LeanPcs.elementBytes x
 /-- The element of `E` of 24 bytes (`LeanPcs.elementOfBytes`). -/
 def elementOfBytes (bytes : Bytes) : LeanVM.Parameters.E := LeanPcs.elementOfBytes bytes
 
-/-- Keccak-256, its 32 bytes (`primitives::hash::hash`). -/
-def keccak256 (data : Bytes) : Bytes :=
-  LeanVM.Protocol.KeccakHash.digestBytes (LeanVM.Protocol.KeccakHash.keccak256 data)
+section With
+
+open LeanVM.Semantics LeanVM.Protocol
+
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- Keccak-256's sponge on `data` over the permutation `π`: its state after the last permutation (pad10*1 with
+`0x01`, rate 136 bytes; `KeccakHash.absorbWith`). -/
+def keccakStateWith (data : Bytes) : m KeccakState :=
+  KeccakHash.absorbWith π (data.length / KeccakHash.rate) (Vector.replicate 25 0) data
+
+/-- Keccak-256 over the permutation `π`, its 32 bytes. -/
+def keccak256With (data : Bytes) : m Bytes := KeccakHash.digestBytes <$> KeccakHash.keccak256With π data
+
+end With
+
+/-- A Keccak state's rate: its 136 bytes, lanes `0 … 16` little-endian, the first 32 the digest
+(`leanvm_statement::transcript::keccak256_rate`). -/
+def rateBytes (state : LeanVM.Semantics.KeccakState) : Bytes :=
+  (List.range 17).flatMap fun i ↦
+    LeanVM.Protocol.KeccakHash.wordBytes (LeanVM.Semantics.Keccak.lane state i)
+
+/-- The deployed permutation, Keccak-f[1600], as an oracle of the identity monad: every pure name of `Spec` that
+hashes is its `…With` form at it. -/
+def keccakPerm (s : LeanVM.Semantics.KeccakState) : Id LeanVM.Semantics.KeccakState :=
+  pure (LeanVM.Semantics.keccakF1600 s)
+
+/-- Keccak-256, its 32 bytes (`primitives::hash::hash`): `keccak256With` at Keccak-f[1600]. -/
+def keccak256 (data : Bytes) : Bytes := Id.run (keccak256With keccakPerm data)
+
+/-- Bytes `offset .. offset + len` of `data`, zeros past its end (the EVM's `CALLDATALOAD`, `CALLDATACOPY`). -/
+def bytesAt (data : Bytes) (offset len : Nat) : Bytes :=
+  ((data.drop offset).take len) ++ List.replicate (len - (data.length - offset)) 0
 
 /-- Eight bytes as a `K`-word, big-endian (`crates/membership/quotient/src/statement.rs`'s `words`). -/
 def wordOfBytes (bytes : Bytes) : LeanVM.Parameters.K := LeanVM.Parameters.K.ofBits (beNat bytes)
