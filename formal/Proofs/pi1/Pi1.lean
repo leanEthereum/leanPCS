@@ -7,6 +7,7 @@ public import Pi1.Graph.Main
 -- π1's code-level link (fork B)
 public import Pi1.Sound.Code.Rounds
 public import Pi1.Sound.Code.Sumcheck
+public import Pi1.Sound.Code
 -- WP-π1s: knowledge soundness
 public import Pi1.Sound.Statement
 public import Pi1.Sound.Game
@@ -44,6 +45,9 @@ public import Pi1.Sound.Chain.Sound
 public import Pi1.Stack
 -- π1's instance of the chain (WP-π1s2)
 public import Pi1.Sound.Link
+public import Pi1.Sound.Inst
+-- WP-π1s2, fork PIOP: the round-by-round PIOP, its identity model, the last link.
+public import Pi1.Piop
 
 /-!
 # Pi1

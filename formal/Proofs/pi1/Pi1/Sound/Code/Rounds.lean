@@ -1,6 +1,7 @@
 module
 
 public import Pi1.Sound.Code.Prog
+public import Pi1.Sound.Code.Pure
 
 /-!
 # π1-rec4's rounds
@@ -21,8 +22,7 @@ The rounds `Spec.Pi1.reduce` reads and draws, at a shape (`rounds`), in the Rust
 | the batch's last round, `vars` odd | two coefficients | narrow, one |
 
 then the tail: the three stacks' values at the batch's point. `logN = 17 + h_SHA3`; `vars` the largest stack's
-variables (`batchVars`). Each count is a function of the shape: `tableReads` mirrors `tablePart`'s reads (the sent
-values, then each flush's fingerprints that the sent values do not give).
+variables (`batchVars`). Each count is a function of the shape (`tableReadsE`, `Pure.lean`).
 -/
 
 @[expose] public section
@@ -33,44 +33,32 @@ open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters LeanVM.Semantics UniSound
 
 /-! ## The values' count -/
 
-/-- Whether `linearise(tuple, weights, sent)` leaves a term in an unsent column: a monomial of nonzero coefficient
-with one variable unsent, or two of which exactly one is sent (`linearise`, `Spec/Pi1/Verifier.lean`; `weights`
-has `nWeights` entries). -/
-def leavesTerms (tuple : List Form) (sent : Nat → Bool) (nWeights : Nat) : Bool :=
-  (tuple.take nWeights).any fun form ↦ form.terms.any fun (monomial, coefficient) ↦
-    coefficient != 0 && match monomial with
-      | [i] => !sent i
-      | [i, j] => (sent i && !sent j) || (!sent i && sent j)
-      | _ => false
-
-/-- The bus's weights: `eq_kernel` of the four powers of `α`'s `c`. -/
-def nWeights : Nat := 16
-
-/-- **The scalars `tablePart` reads**: the sent values, then for each flush its pull fingerprint if the sent values
-do not give it, and its push fingerprint if the difference's terms do not vanish. -/
-def tableReads (t : Table) : Nat :=
-  let sent := fun c ↦ (sentColumns t).contains c
-  (sentColumns t).length + ((t.flushes.pull.zip t.flushes.push).map fun (pulled, pushed) ↦
-    (if leavesTerms pulled sent nWeights then 1 else 0) +
-      if leavesTerms (flushDifference pushed pulled) sent nWeights then 1 else 0).sum
-
-/-- **The values at `t`**: the tables' reads, the memory's three (final count, address, pull), the bytecode's two
-(final count, pull), the heap's value, the constraint quotient's value. -/
-def valuesCount : Nat := (tables.map tableReads).sum + 7
+/-- **The values at `t`**: each table part's reads (`tableReadsE`: its sent values, then each flush's fingerprints the
+sent values do not give), the memory's three (final count, address, pull), the bytecode's two (final count, pull),
+the heap's value, the constraint quotient's value. -/
+def valuesCount : Nat := (tables.map tableReadsE).sum + 7
 
 /-! ## The batch's variables -/
 
-/-- **The batch's variables**: the largest stack's (`batch`'s `vars`), `C2`'s layout at the shape's chunks. -/
-def batchVars (shape : Shape) : Nat :=
-  let h := shape.heap.h
-  let constraintChunks := chunks (constraintCount shape)
-  let leafChunks := shape.heap.blocks.zipIdx.filterMap fun (block, index) ↦
+/-- **Each used heap block's leaf-quotient chunks** (`reduce`'s `leaf_chunks`): the memory's and the bytecode's
+`degree(2 (n − 1), n) + 1` coefficients, a table's `table_leaf_count`, `n = 2^r`. -/
+def leafChunksOf (shape : Shape) : List (Nat × List Nat) :=
+  shape.heap.blocks.zipIdx.filterMap fun (block, index) ↦
     match block.leaves with
     | .unused => none
     | .memory => some (index, chunks (degree (2 * (2 ^ block.r - 1)) (2 ^ block.r) + 1))
     | .bytecode => some (index, chunks (degree (2 * (2 ^ block.r - 1)) (2 ^ block.r) + 1))
     | .table tIdx => some (index, chunks (tableLeafCount (tables.getD tIdx default) block.r))
-  (stackLayouts shape (c2Columns h constraintChunks leafChunks)).foldl (fun m (_, l) ↦ max m l.vars) 0
+
+/-- **`C2`'s columns** as `reduce` lays them out at a shape. -/
+def c2ColumnsOf (shape : Shape) : List (Column × Nat × Bool) :=
+  c2Columns shape.heap.h (chunks (constraintCount shape)) (leafChunksOf shape)
+
+/-- **`C2`'s stack variables** at a shape. -/
+def c2Vars (shape : Shape) : Nat := (StackLayout.new (c2ColumnsOf shape)).vars
+
+/-- **The batch's variables**: the largest stack's (`batch`'s `vars`), `C2`'s layout at the shape's chunks. -/
+def batchVars (shape : Shape) : Nat := (stackLayouts shape (c2ColumnsOf shape)).foldl (fun m (_, l) ↦ max m l.vars) 0
 
 /-! ## The rounds -/
 
