@@ -545,3 +545,46 @@ theorem tablePartE_terms (t : Table) (r : ℕ) (weights : List E) (beta : E) (w 
     simp only [List.mem_singleton] at htm
     exact ⟨i, 1, htm⟩
   exact flushFoldE_rels t (w.take r) weights beta S.1 _ _ _ h0
+
+/-- **A sent column's relation** is among a table's part's, where the values suffice. -/
+theorem tablePartE_sentRel (t : Table) (hlin : LinTable t = true) (r : ℕ) (weights : List E) (beta : E)
+    (w vals : List E) (hlen : (sentColumns t).length ≤ vals.length) (c : ℕ) (hc : c ∈ sentColumns t) :
+    ∃ v, (⟨[term (.table t.opcode c) (w.take r) 1], v⟩ : Relation E) ∈ (tablePartE t r weights beta w vals).1.2 := by
+  simp only [LinTable, Bool.and_eq_true, List.all_eq_true, beq_iff_eq, decide_eq_true_eq] at hlin
+  obtain ⟨⟨hw, -⟩, -⟩ := hlin
+  rw [tablePartE_eq]
+  simp only [Array.mem_toList_iff]
+  generalize hS : tableSentE t (w.take r) (vals.take (sentColumns t).length) = S
+  have hspec := tableSentE_spec t (w.take r) ((sentColumns t).zip (vals.take (sentColumns t).length))
+    (Array.replicate t.width none, #[]) (fun i v h ↦ by
+      simp only [Array.getElem?_replicate] at h; split_ifs at h <;> simp at h) (fun r h ↦ by simp at h)
+  have hSdef : tableSentE t (w.take r) (vals.take (sentColumns t).length) =
+      ((sentColumns t).zip (vals.take (sentColumns t).length)).foldl
+        (fun (acc : Array (Option E) × Array (Relation E)) cv ↦
+          (acc.1.set! cv.1 (some cv.2), acc.2.push ⟨[term (.table t.opcode cv.1) (w.take r) 1], cv.2⟩))
+        (Array.replicate t.width none, #[]) := rfl
+  rw [← hSdef, hS] at hspec
+  obtain ⟨hs1, -, -, hs4⟩ := hspec
+  have hsome := hs4 c (Or.inl ⟨by rw [List.map_fst_zip (by simp; omega)]; exact hc, by simpa using hw c hc⟩)
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hsome
+  exact ⟨v, flushFoldE_mono t (w.take r) weights beta S.1 _ _ _ _ (hs1 c v hv)⟩
+
+/-- The tables are the opcodes' (each its index), each with sent columns. -/
+theorem tables_opcode : ∀ o < 6, (tables.getD o default).opcode = o := by decide +kernel
+
+theorem tables_length : tables.length = 6 := rfl
+
+set_option maxRecDepth 100000 in
+theorem sentColumns_ne : ∀ o < 6, sentColumns (tables.getD o default) ≠ [] := by decide +kernel
+
+end Pi1.Ids
+
+end
+
+/-- info: 'Pi1.Ids.tablePartE_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Ids.tablePartE_spec
+
+/-- info: 'Pi1.Ids.linTable_tables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi1.Ids.linTable_tables
