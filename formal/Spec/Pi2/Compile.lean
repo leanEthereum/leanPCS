@@ -377,10 +377,14 @@ end Spec.Pi2.Compile
 
 namespace Spec.Pi2
 
-/-- **π2's circuit compiled from π1's recording** (`compile::pi2`, then `pi2::adapt`). WP0's stub took an
-`Evm.Graph`; the compiler reads π1's recording (`Compile.Pi1Record`: the graph, its claims' words, the roots'
-offsets, the stream's length, the contract's IV). -/
-def compile (rows : Rows) (pi1 : Compile.Pi1Record) : Circuit := adapt (Compile.compileLayout rows pi1)
+/-- **π2's compiler's circuit of π1's recorded graph** (`compile::pi2`) in rows `rows`, `iv` π1's contract IV (which
+the seed's hash reads). -/
+def compileLayout (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Layout.Circuit :=
+  Compile.compileLayout rows (.ofGraph graph iv)
+
+/-- **π2's circuit compiled from π1's recorded graph** (`compile::pi2`, then `pi2::adapt`), `iv` π1's contract IV.
+(WP0's stub took an `Evm.Graph`; π1's recording is `Spec.Pi1.Graph`, with the contract's IV.) -/
+def compile (rows : Rows) (graph : Pi1.Graph) (iv : Bytes) : Circuit := adapt (compileLayout rows graph iv)
 
 end Spec.Pi2
 

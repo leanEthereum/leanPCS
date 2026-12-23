@@ -19,30 +19,8 @@ namespace Spec.Pi2.Compile
 
 open LeanVM.Parameters
 
-/-- **A recorded value** (`record::Node`); operands are indices of earlier nodes. -/
-inductive Node where
-  | const (c0 c1 c2 : UInt64)
-  /-- Word `k` of the public input. -/
-  | statement (k : Nat)
-  /-- The scalar at byte `offset` of the stream, `len` bytes big-endian. -/
-  | input (offset len : Nat)
-  | add (a b : Nat)
-  | mul (a b : Nat)
-  /-- The transcript's seed. -/
-  | seed
-  /-- The transcript's step: the hash of a state and of the stream's bytes `from .. to`. -/
-  | hash (state frm upto : Nat)
-  /-- A state's low 192 bits: a challenge. -/
-  | low (h : Nat)
-  /-- A hash's low 160 bits: a narrow challenge. -/
-  | narrow (h : Nat)
-  /-- Challenge `k` of the wide draw whose hash is `h`. -/
-  | wide (h k : Nat)
-  /-- `(v >> shift) mod 2^width` of an integer. -/
-  | bits (v shift width : Nat)
-  /-- The ring switch's weight: kernel `kernel`, `n` coordinates. -/
-  | ringWeight (kernel n : Nat)
-  deriving Inhabited, DecidableEq, Hashable
+/-- **A recorded value** (`record::Node`): π1's recorder's (`Spec.Pi1.Node`). -/
+abbrev Node := Spec.Pi1.Node
 
 /-- **A word of a claim** (`codegen::Word`). -/
 inductive Word where
@@ -68,8 +46,33 @@ structure Pi1Record where
   hashable : List Nat
   deriving Inhabited
 
+/-- A claim's word as π1's recorder writes it (`Spec.Pi1.Word`): a constant word as its 32 bytes. -/
+def Word.ofPi1 : Spec.Pi1.Word → Word
+  | .node id => .node id
+  | .const w => .const (beBytes 32 w)
+  | .stream at_ => .stream at_
+
+/-- The claims the circuit may hash (`compile::HASHED_CLAIMS`): π1-rec4's three. -/
+def hashedClaims : List Nat := [0, 1, 2]
+
+/-- **π1's recording as the compiler reads it**, from π1's recorded graph (`Spec.Pi1.record`, `Spec.Pi1.Data.graph`)
+and π1's contract IV (`Spec.Pi1.contractIv`): the roots' offsets are where `C1`'s and `C2`'s claims read their roots
+(each claim's first word, when it is the stream's: `contract::calls`). -/
+def Pi1Record.ofGraph (g : Spec.Pi1.Graph) (iv : Bytes) : Pi1Record where
+  nodes := g.nodes
+  zero := g.zero
+  nonzero := g.nonzero
+  kernels := g.kernels
+  calls := g.calls.map (·.map Word.ofPi1)
+  rootsAt := g.calls.filterMap fun words ↦ match words with
+    | .stream at_ :: _ => some at_
+    | _ => none
+  streamLen := g.streamLen
+  iv := iv
+  hashable := hashedClaims
+
 /-- π1's contract name (`contract::NAME`), which the seed hashes. -/
-def pi1Name : Bytes := ascii "leanVM-univar-v1"
+def pi1Name : Bytes := Spec.Pi1.name
 
 /-! ## The recorder (`record::Sym`) -/
 

@@ -3,7 +3,7 @@ module
 public import Spec.Pi2.VerifierSpec
 public import Spec.Pi2.Stream
 public import Spec.Pi2.Layout
-public import Spec.Frame.Frame
+public import Spec.Frame.Oracle
 
 /-!
 # π2v10: the verifier
@@ -426,6 +426,21 @@ answer, the circuit's digest and `log N`. -/
 def Instance.iv (inst : Instance) : Bytes :=
   keccak256 (ivTag ++ inst.pi1Iv ++ LeanPcs.digestBytes inst.setup.root ++
     elementBytes inst.setup.oodValue ++ inst.circuit.digest ++ [inst.circuit.logN.toUInt8])
+
+/-- **The shape of `W`'s commitment** for a circuit (`stack_vars`), at leanPCS's rate. -/
+def Circuit.witnessShape (c : Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).1, Frame.logInvRate⟩
+
+/-- **The shape of the setup's commitment** for a circuit, `σ` alone (`stack_vars`), at leanPCS's rate. -/
+def Circuit.setupShape (c : Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).2.2, Frame.logInvRate⟩
+
+/-- **`W`'s commitment as a transcript names it** (`reduce`'s reads): its root and out-of-domain answer after the
+public data, if the transcript holds them. -/
+def Instance.witnessCommitment (inst : Instance) (transcript : Bytes) : Option LeanPcs.Commitment :=
+  let read : ChanM Id LeanPcs.Commitment := do
+    let _ ← readPublic (m := Id) inst.spec.reads []
+    let (_, root) ← nextRoot
+    return ⟨LeanPcs.digestOfBytes root, ← nextScalar⟩
+  (read.run' (Chan.init [] transcript)).run
 
 /-- An element's contract word: 8 zero bytes, then its 24 bytes (`element_word`). -/
 def elementWord (x : E) : Bytes := List.replicate 8 0 ++ elementBytes x
