@@ -4,6 +4,8 @@ public import PcsUse
 public import KeccakVmProofs
 public import Security.Pi1
 public import Pi1.Graph.Main
+-- π1's code-level link (fork B)
+public import Pi1.Sound.Code.Rounds
 
 /-!
 # Pi1
