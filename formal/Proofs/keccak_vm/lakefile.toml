@@ -75,3 +75,9 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "KeccakVmProofs"
+
+# Evaluations of the Keccak-f block against the Rust (`crates/leanvm/statement/tests/lean_keccak_block.rs`) and of its
+# honest column: `#guard`s, checked when the library builds.
+[[lean_lib]]
+name = "KeccakVmProofsTest"
+globs = ["KeccakVmProofsTest.+"]
