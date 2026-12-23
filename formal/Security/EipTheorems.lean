@@ -40,7 +40,7 @@ structure EipTheorems (pcsExtractor : LeanPcs.CommitmentExtractor) (pcsSimulator
   membershipContract : Contracts.MembershipContractIsVerifier
   /-- Membership's verifier in the games is the deployed one. -/
   membershipModel : Contracts.MembershipModelIsDeployed
-  /-- π1-rec4: an accepted proof yields a valid execution, but with probability about `Q · 2^-137`. -/
+  /-- π1-rec4: an accepted proof yields a valid execution, but with probability about `Q · 2^-136`. -/
   pi1KnowledgeSoundness : Pi1.KnowledgeSoundness pi1Extractor
   /-- π1-rec4: the honest proof is accepted. -/
   pi1Completeness : Pi1.Completeness

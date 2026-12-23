@@ -123,27 +123,25 @@ theorem setupShape_valid : ∀ shape ∈ shapes, (Spec.Pi1.setupShape shape).Val
     rw [vars_new]
     decide
 
-/-- From `2^137` calls on, `ksBound` is at least one. -/
-theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 137 ≤ Q) : 1 ≤ ksBound Q := by
-  have hQ' : (2 : ℚ) ^ 137 ≤ Q := by exact_mod_cast hQ
+/-- From `2^136` calls on, `ksBound` is at least one. -/
+theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 136 ≤ Q) : 1 ≤ ksBound Q := by
+  have hQ' : (2 : ℚ) ^ 136 ≤ Q := by exact_mod_cast hQ
   unfold ksBound
-  have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 33) / 2 ^ 137 := by
+  have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 136 := by
     rw [le_div_iff₀ (by positivity)]
     linarith
-  refine le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 (by positivity)) ?_
-  unfold LeanPcs.extractionBound
-  positivity
+  exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 (by positivity)) (by positivity)
 
 /-- **π1's knowledge soundness from the rounds' bound**: `KnowledgeSoundness` of the extractor that decodes `C1`'s
 words with `decode`, given a verifier of at most `Qv` calls, the rounds' bound `err`, and the three terms within
-`ksBound` below `2^137` calls (above, `ksBound` is at least one). -/
+`ksBound` below `2^136` calls (above, `ksBound` is at least one). -/
 theorem knowledgeSoundness_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
     (hr : RoundsBound decode err)
-    (harith : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 137,
+    (harith : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 136,
       pcsTerm Qv Q + setupTerm deployment Q + err Q ≤ ksBound Q) :
     KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) := by
   intro deployment hd hval adversary Q h
-  by_cases hQ : Q < 2 ^ 137
+  by_cases hQ : Q < 2 ^ 136
   · exact (knowledgeSoundness_le deployment hv decode hr hd hval (setupShape_valid _ hd) adversary h
       (lt_trans hQ (by norm_num))).trans (harith deployment hd Q hQ)
   · exact (Pr_le_one _ _).trans (one_le_ksBound (Nat.le_of_not_lt hQ))

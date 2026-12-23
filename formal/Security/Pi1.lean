@@ -14,7 +14,7 @@ accepted by leanPCS's verifier (`acceptsWith`).
 * **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
   public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
   every program in scope (`Deployment.Valid`: `2^logBytecode`
-  instructions, the last not a `JUMP`); bound `ksBound Q`, about `Q · 2^-137`.
+  instructions, the last not a `JUMP`); bound `ksBound Q`, about `Q · 2^-136`.
 * **Completeness** (`Completeness`) of the honest prover; bound `completenessBound Q`.
 
 π1 has no contract of its own: in the recursion π2's circuit runs its verifier with Keccak-f[1600] itself
@@ -108,12 +108,15 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (
     ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
       (extractor deployment outcome.attempt.publicInput outcome.attempt.stream outcome.log)
 
-/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-137` a call (π1-rec4's weakest round after its
-lists, its narrow batch challenges: 137.63 bits at 8 signatures, 139.61 at 128, `params/`), charged on the adversary's
-calls and `2^33` more, the transcript's Keccak-256 collisions, and leanPCS's extraction of the three claims:
-`(Q + 2^33) / 2^137 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`. -/
+/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-136` a call, charged on the adversary's calls
+and `2^41` more (the setup's commitment, the verifier's `2^8 + 2`), for π1-rec4's rounds after the Fiat–Shamir
+chain's lists (the honest sum over its rounds of each round's error times the lists of the commitments before it,
+twice leanPCS's level-0 Johnson lists: about `2^-136.7` at 8 signatures and `2^-138.4` at 128 by
+`params/leanvm_univariate_params.py`'s round errors, its narrow batch rounds dominant); `2^-157` a call for leanPCS's
+extraction of the three claims and of the setup (its honest opening's `2^60` calls); the collisions, quadratic:
+`(Q + 2^41) / 2^136 + (Q + 2^61) / 2^157 + (Q + 2^41)² / 2^250`; 136 bits as `Q/ε`. -/
 def ksBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 33) / 2 ^ 137 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 255 + 3 * LeanPcs.extractionBound (Q + 2 ^ 33)
+  ((Q : Rat) + 2 ^ 41) / 2 ^ 136 + ((Q : Rat) + 2 ^ 61) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
 
 /-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program in
 scope (`Deployment.Valid`): an adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1
