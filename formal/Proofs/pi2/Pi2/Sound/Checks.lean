@@ -40,7 +40,7 @@ section Of
 
 variable {d : Spec.Recursion.Deployment} {st : Security.Recursion.Setup}
 
-theorem instanceAt_circuit (d : Spec.Recursion.Deployment) (st : Security.Recursion.Setup) :
+theorem instanceAt_circuit_layout (d : Spec.Recursion.Deployment) (st : Security.Recursion.Setup) :
     (instanceAt d st).circuit = adapt (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1)
       (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1)) := rfl
 
@@ -58,7 +58,7 @@ theorem sigma_of (h : setupCheck d st.pi1 = true) :
     ∀ i < 2 ^ (instanceAt d st).circuit.logN, (sigmaPolyOf (instanceAt d st)).eval (omega i) =
       omega ((instanceAt d st).circuit.sigma.getD i 0) := by
   obtain ⟨h16, h24, -⟩ := shapeOk_spec (layoutCheck_spec (setupCheck_spec h).2).2.2.2.2.2.2.2.2.2.2.1
-  rw [← instanceAt_circuit] at h16 h24
+  rw [← instanceAt_circuit_layout] at h16 h24
   exact fun i hi ↦ sigmaPolyOf_eval_omega _ h16 (by unfold extBasis; omega) hi
 
 /-- **The facts the bad sets take**, from the check. -/
@@ -66,7 +66,7 @@ theorem facts_of (h : setupCheck d st.pi1 = true) : Facts (instanceAt d st) := b
   obtain ⟨-, -, -, -, -, -, -, hK, -, -, hS, hsig, -, -⟩ := layoutCheck_spec (setupCheck_spec h).2
   have hσ' := sigma_of h
   obtain ⟨h16, h24, h5, -, -, -, -, hJ, -, hmg, hgr⟩ := shapeOk_spec hS
-  have hinst := instanceAt_circuit d st
+  have hinst := instanceAt_circuit_layout d st
   rw [← hinst] at h16 h24 h5 hJ hmg hgr
   have hsh := shape_of hS hK
   rw [← hinst] at hsh
@@ -103,7 +103,7 @@ theorem facts_of (h : setupCheck d st.pi1 = true) : Facts (instanceAt d st) := b
 theorem circuitSound_of (h : setupCheck d st.pi1 = true) :
     CircuitSound d st (streamCells d st.pi1) := by
   intro W P hashes hP hlen h40 hsat
-  exact circuit_sound (instanceAt_circuit d st) (setupCheck_spec h).1 (setupCheck_spec h).2 (sigma_of h) W P hashes
+  exact circuit_sound (instanceAt_circuit_layout d st) (setupCheck_spec h).1 (setupCheck_spec h).2 (sigma_of h) W P hashes
     hP hlen h40 hsat
 
 end Of
@@ -117,12 +117,12 @@ theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupChe
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl)
   logRow d hd st := by
-    rw [instanceAt_circuit, adapt_logRow, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.1]
+    rw [instanceAt_circuit_layout, adapt_logRow, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).2.1]
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl
   logN d hd st := by
-    rw [instanceAt_circuit, adapt_logN, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).1]
+    rw [instanceAt_circuit_layout, adapt_logN, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2).1]
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl
