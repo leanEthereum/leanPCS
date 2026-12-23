@@ -285,18 +285,20 @@ variable [ZkLayout] [ZkLayoutFacts] (H : List UInt8 → Id Digest320) (π : Kecc
 
 /-- The stopped opening gives none where the honest proof is none. -/
 theorem stop_none {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n) (fuel : Nat)
-    (hp : proveH H π c (ZkLayout.point q) fuel = none) : zkProveStopH H π c q fuel = none := by
-  rw [← zkProveH_eq_stop H π hv c q fuel]
+    (hp : (proveH H π c (ZkLayout.point q) fuel).run = none) : (zkProveStopH H π c q fuel).run = none := by
+  rw [Id.run, ← zkProveH_eq_stop H π hv c q fuel]
   unfold maskedProveH
   split
   · rfl
-  · simp only [hp]
+  · have hp' : proveH H π c (ZkLayout.point q) fuel = none := hp
+    simp only [hp']
     rfl
 
 /-- The stopped opening is the honest proof where the run is not reported. -/
 theorem stop_some {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n) (fuel : Nat)
-    {proof : Spec.Bytes} (hh : ZkLayout.hides q = wHides q) (hp : proveH H π c (ZkLayout.point q) fuel = some proof)
-    (hb : openBad H π c (ZkLayout.point q) q proof = false) : zkProveStopH H π c q fuel = some proof := by
+    {proof : Spec.Bytes} (hh : ZkLayout.hides q = wHides q)
+    (hp : (proveH H π c (ZkLayout.point q) fuel).run = some proof)
+    (hb : (openBad H π c (ZkLayout.point q) q proof).run = false) : (zkProveStopH H π c q fuel).run = some proof := by
   have hb' : (!wHides q || match (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (ZkLayout.point q)) proof :
       Option (List E)) with
     | none => true
@@ -315,6 +317,7 @@ end Stop
 
 theorem run_some {α : Type} (a : α) : Id.run (some a : Id (Option α)) = some a := rfl
 
+set_option maxHeartbeats 1000000 in
 theorem unif_g (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
     (index : Index) (hlog : index.circuit.logRows = logRows) (st : Statement) (cells : Array K) :
     RelTriple
@@ -369,8 +372,59 @@ theorem unif_g (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p :
         obtain rfl := ha
         refine relTriple_bind_right fun b' ↦ ?_
         rw [tTable_eq]
-        trace_state
-        sorry
+        split
+        next tC hTc =>
+          cases htb : (oodBad (m := Id) p tC).run
+          · rw [map_false_or]
+            have hmT := @maskedCommitH_first tZkLayout h p tDataVars Spec.Frame.logInvRate ⟨rfl, rfl⟩ _ a' [b'] tC hTc
+              (oodAll_of_oodBad p tC htb)
+            rw [hmT, show Id.run (some tC : Id (Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩))) = some tC
+              from rfl]
+            dsimp only
+            generalize (Chain.sampleWith (m := Id) p (ch.absorbAll [(rootHalves (digestBytes tC.commitment.root)).1,
+              (rootHalves (digestBytes tC.commitment.root)).2, tC.commitment.oodValue])).run.1 = s
+            generalize hV : (Spec.Membership.verifyWith (m := Id) p ic.commitment st
+              ([(rootHalves (digestBytes wC.commitment.root)).1, (rootHalves (digestBytes wC.commitment.root)).2,
+                wC.commitment.oodValue, (rootHalves (digestBytes tC.commitment.root)).1,
+                (rootHalves (digestBytes tC.commitment.root)).2, tC.commitment.oodValue] ++
+                revealedAt index (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1)
+                  (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2) s)
+              index.circuit.logRows).run = ov
+            rcases ov with _ | ⟨cm, cl⟩
+            · exact relTriple_pure_pure (Or.inr rfl)
+            have hV' := hV
+            rw [hlog] at hV'
+            obtain ⟨_, _, _, _, _, _, _, _, _, hcl⟩ := verifyWith_claimsAt hV'
+            obtain ⟨hwp, htp⟩ := claims_points hcl
+            dsimp only [indexOpenG]
+            rcases hwo : (proveH (M := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) grindTries).run with
+              _ | wO
+            · rw [@stop_none wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
+                (by rw [hwp]; exact hwo)]
+              exact relTriple_pure_pure (Or.inr rfl)
+            dsimp only
+            cases hwb : (openBad (m := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point)
+              (wPointOf cl.witness.point) wO).run
+            · rw [map_false_or, @stop_some wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
+                wO rfl (by rw [hwp]; exact hwo) (by rw [hwp]; exact hwb)]
+              rcases hio : (proveH (M := Id) h p ic (toPoint index.vars cl.wiring.point) grindTries).run with
+                _ | iO
+              · exact relTriple_pure_pure (Or.inr rfl)
+              rcases hto : (proveH (M := Id) h p tC (toPoint (wDataVars + 4) cl.copy.point) grindTries).run with
+                _ | tO
+              · rw [@stop_none tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
+                  (by rw [htp]; exact hto)]
+                exact relTriple_pure_pure (Or.inr rfl)
+              dsimp only
+              cases htob : (openBad (m := Id) h p tC (toPoint (wDataVars + 4) cl.copy.point)
+                (tPointOf cl.copy.point) tO).run
+              · rw [@stop_some tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
+                  tO rfl (by rw [htp]; exact hto) (by rw [htp]; exact htob)]
+                exact relTriple_pure_pure (Or.inr rfl)
+              · exact relTriple_pure_pure (Or.inl rfl)
+            · exact relTriple_map_bad
+          · exact relTriple_map_bad
+        next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
       · exact relTriple_map_bad
     next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
   next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
