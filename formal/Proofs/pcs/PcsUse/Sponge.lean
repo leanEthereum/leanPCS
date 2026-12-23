@@ -529,6 +529,194 @@ theorem prEvent_capStep_le (q : SpQuery) (σ : SimSt) (c : Hfs.QueryCache) (hF :
       rw [prEvent_pure]
       simp [CapStep, hy]
 
+/-! ## The simulated run -/
+
+/-- A step of the replay adds at most one edge. -/
+theorem length_edges_replayStep (σ : SimSt) (e : SpQuery × SpSt) :
+    (Common.replayStep σ e).edges.length ≤ σ.edges.length + 1 := by
+  obtain ⟨q, a⟩ := e
+  cases q with
+  | inverse y =>
+    rcases hy : Common.inverseLookup σ.edges y with _ | x
+    · rw [replayStep_inverse_none a hy]
+      simp
+    · rw [replayStep_inverse_some a hy]
+      omega
+  | forward x =>
+    rcases hx : Common.forwardLookup σ.edges x with _ | z
+    · rcases hch : Common.chainOf σ.chains x with _ | ⟨s, β⟩
+      · rw [replayStep_forward_unrooted' a hx hch]
+        simp
+      · rw [replayStep_forward_rooted a hx hch]
+        simp
+    · rw [replayStep_forward_some a hx]
+      omega
+
+/-- A replay has at most one edge an entry. -/
+theorem length_edges_replay (L : SimLog) : (Common.replay pcsKit.iv L).edges.length ≤ L.length := by
+  induction L using List.reverseRecOn with
+  | nil => simp [Common.replay, Common.SimState.init]
+  | append_singleton L e ih =>
+    rw [replay_append, List.length_append, List.length_singleton]
+    exact (length_edges_replayStep _ e).trans (Nat.add_le_add_right ih 1)
+
+/-- **A step keeps `F` at recorded inputs.** -/
+theorem fDom_step {σ : SimSt} {c : Hfs.QueryCache} (hF : FDom σ c) (q : SpQuery)
+    {v : (SpSt × SimSt) × Hfs.QueryCache}
+    (hv : v ∈ support ((simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run
+      σ)).run c)) : FDom v.1.2 v.2 := by
+  cases q with
+  | forward x =>
+    have hv' : (v.1.1, (v.1.2, v.2)) ∈ support (Common.fwdStep2 pcsKit.pad x (σ, c)) := by
+      rw [← Common.simulator2_fwd_run, support_map]
+      exact ⟨v, hv, rfl⟩
+    exact Common.fDom_fwdStep2 pcsKit.pad x (σ, c) hF hv'
+  | inverse y =>
+    have hv' : (v.1.1, (v.1.2, v.2)) ∈ support (Common.invStep2 (Msg := Bytes) y (σ, c)) := by
+      rw [← Common.simulator2_inv_run pcsKit.pad, support_map]
+      exact ⟨v, hv, rfl⟩
+    exact Common.fDom_invStep2 y (σ, c) hF hv'
+
+/-- **The run is capacity-bad with probability at most `Q · 2N / 2^512`**, for an adversary of at
+most `Q` queries, from a state with the invariants and a log of at most `N - Q` entries. -/
+theorem prEvent_simRun_capStep_le {α : Type}
+    (A : OracleComp (Common.permutationOracleSpec KeccakState) α) {N : ℕ} :
+    ∀ (Q : ℕ), A.IsTotalQueryBound Q → ∀ s, SimInv s → FDom s.1.1 s.2 →
+      s.1.2.length + Q ≤ N →
+      Pr{let w ← simRun A s}[∃ t, s.1.2.length ≤ t ∧ ∃ h : t < w.2.1.2.length,
+        CapStep (Common.replay pcsKit.iv (w.2.1.2.take t)) w.2.1.2[t]] ≤
+        Q * (((2 * N : ℕ) : ℝ≥0∞) / 2 ^ 512) := by
+  induction A using OracleComp.inductionOn with
+  | pure a =>
+    intro Q _ s _ _ _
+    refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun w hw ⟨t, ht, h, _⟩ ↦ ?_)
+      zero_le
+    simp only [simRun, simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
+    subst hw
+    exact absurd h (by simp; omega)
+  | query_bind q k ih =>
+    intro Q hA s hs hF hN
+    rw [isTotalQueryBound_query_bind_iff] at hA
+    obtain ⟨hQ, hk⟩ := hA
+    rw [simRun_query_bind]
+    refine (prEvent_bind_le_prEvent_add_of_support _ _
+      (fun v ↦ CapStep s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
+        (((2 * N : ℕ) : ℝ≥0∞) / 2 ^ 512)) fun v hv hnot ↦ ?_).trans ?_
+    · have hs' := simInv_step hs _ hv
+      refine (prEvent_mono_of_support _ _ _ fun w hw ⟨t, ht, h, hbad⟩ ↦ ?_).trans
+        (ih _ (Q - 1) (hk _) _ hs' (fDom_step hF _ hv) (by simp; omega))
+      obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw
+      rcases Nat.lt_or_ge t (s.1.2.length + 1) with hlt | hge
+      · exfalso
+        have ht' : t = s.1.2.length := by omega
+        subst ht'
+        refine hnot ?_
+        have hw' : w.2.1.2 = s.1.2 ++ (mapQ pcsKit.state q, v.1.1) :: L := by
+          rw [← hL]
+          simp
+        simp only [hw', List.take_left', List.getElem_append_right (le_refl _), Nat.sub_self,
+          List.getElem_cons_zero] at hbad
+        rwa [← hs.1] at hbad
+      · exact ⟨t, by simpa using hge, h, hbad⟩
+    · have hlen : 2 * s.1.1.edges.length + 2 ≤ 2 * N := by
+        have := length_edges_replay s.1.2
+        rw [← hs.1] at this
+        omega
+      have h1 := (prEvent_capStep_le (mapQ pcsKit.state q) s.1.1 s.2 hF).trans
+        (ENNReal.div_le_div_right (Nat.cast_le.mpr hlen) _)
+      calc _ ≤ ((2 * N : ℕ) : ℝ≥0∞) / 2 ^ 512 +
+            ((Q - 1 : ℕ) : ℝ≥0∞) * (((2 * N : ℕ) : ℝ≥0∞) / 2 ^ 512) := add_le_add h1 le_rfl
+        _ = _ := add_mul_pred_eq hQ _
+
+/-- A capacity-bad log read on lanes has a bad step. -/
+theorem capBad_map_entryOf {L : SimLog} (h : CapBad (L.map pcsKit.entryOf)) :
+    ∃ t, 0 ≤ t ∧ ∃ h : t < L.length, CapStep (Common.replay pcsKit.iv (L.take t)) L[t] := by
+  have e : (L.map pcsKit.entryOf).map pcsKit.entryTo = L := by
+    rw [List.map_map]
+    conv_rhs => rw [← List.map_id L]
+    exact List.map_congr_left fun e _ ↦ pcsKit.entryTo_entryOf e
+  unfold CapBad CapFree at h
+  rw [e] at h
+  push Not at h
+  obtain ⟨t, ht, hbad⟩ := h
+  exact ⟨t, Nat.zero_le _, ht, hbad⟩
+
+/-- **The simulated run of an adversary of at most `Q` queries is capacity-bad with probability at
+most `Q · 2Q / 2^512`.** -/
+theorem prEvent_simRun_capBad_le {α : Type}
+    {A : OracleComp (Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
+    (hA : A.IsTotalQueryBound Q) :
+    Pr{let w ← simRun A ((Common.SimState.init pcsKit.iv, []), ∅)}[
+        CapBad (w.2.1.2.map pcsKit.entryOf)] ≤ Q * (((2 * Q : ℕ) : ℝ≥0∞) / 2 ^ 512) :=
+  (prEvent_mono_of_support _ _ _ fun _ _ h ↦ capBad_map_entryOf h).trans
+    (prEvent_simRun_capStep_le A Q hA ((Common.SimState.init pcsKit.iv, []), ∅)
+      ⟨rfl, fun m d hd ↦ by simp at hd, simPaths_init, length_simPaths_init.le⟩
+      (fun x hx ↦ by simp at hx) (by simp))
+
+/-- **A deterministic adversary of at most `Q` queries makes a capacity-bad transcript with
+probability at most `Q · 2Q / 2^512 + rpmError Q`.** -/
+theorem prEvent_detRun_capBad_le {α : Type}
+    {A : OracleComp (Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
+    (hA : A.IsTotalQueryBound Q) :
+    Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[CapBad p.2.2] ≤
+      Q * (((2 * Q : ℕ) : ℝ≥0∞) / 2 ^ 512) + rpmError Q := by
+  have hA' : ((simulateQ recordPerm A).run []).IsTotalQueryBound Q := by
+    have h := isTotalQueryBound_recordPerm (fun a ↦ (pure a : OracleComp PermSpec α)) A [] Q
+      (by simpa using hA)
+    rw [← isTotalQueryBound_map_iff _ Prod.fst]
+    simpa [map_eq_bind_pure_comp] using h
+  have e : pcsDetRun ((simulateQ recordPerm A).run []) noPost =
+      (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ loggedPermDet A).run ([], []) := by
+    rw [pcsDetRun, loggedPermDet_recordPerm A [] []]
+    simp [noPost]
+  have h1 : Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[CapBad p.2.2] =
+      Pr{let z ← pcsDetRun ((simulateQ recordPerm A).run []) noPost}[CapBad z.1.2] := by
+    rw [e, prEvent_map]
+  have h2 := pcsKit.detRun_le_romGame pcsKit_laws ((simulateQ recordPerm A).run []) noPost
+    (fun _ ↦ trivial) hA' (fun _ ↦ Common.isWeightBound_pure _ _ 0) (fun z ↦ CapBad z.1.2)
+  rw [romGame_recordPerm, prEvent_map, ← pcsDetRun_eq, Nat.add_zero] at h2
+  rw [h1]
+  exact h2.trans (add_le_add (prEvent_simRun_capBad_le hA) le_rfl)
+
+/-- The bound `Q · 2Q / 2^512 + Q² / 2^508` of `Rat`, read in `ℝ≥0∞`. -/
+theorem ofReal_capBound (Q : ℕ) :
+    ENNReal.ofReal ((((Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508 : ℚ)) : ℝ) =
+      Q * (((2 * Q : ℕ) : ℝ≥0∞) / 2 ^ 512) + rpmError Q := by
+  rw [Rpm.ofReal_ratCast_add (by positivity) (by positivity), Rpm.ofReal_ratCast_div_two_pow,
+    Rpm.ofReal_ratCast_div_two_pow, rpmError]
+  have hm : ENNReal.ofReal (((Q : ℚ) * ((2 * Q : ℕ) : ℚ) : ℚ) : ℝ) =
+      (Q : ℝ≥0∞) * ((2 * Q : ℕ) : ℝ≥0∞) := by
+    rw [← Nat.cast_mul, Rpm.ofReal_ratCast_natCast, Nat.cast_mul]
+  have hp : ENNReal.ofReal (((Q : ℚ) ^ 2 : ℚ) : ℝ) = (Q : ℝ≥0∞) ^ 2 := by
+    rw [← Nat.cast_pow, Rpm.ofReal_ratCast_natCast, Nat.cast_pow]
+  rw [hm, hp, ENNReal.div_eq_inv_mul, ← ENNReal.inv_pow, ENNReal.div_eq_inv_mul, ← ENNReal.inv_pow]
+  ring
+
+/-- **Capacity freshness, in the random-permutation model.** A recorded game of at most `Q` calls
+of `π`, `π⁻¹`: some step of its transcript answers a fresh query with a capacity of the initial
+state, of an earlier edge's endpoint or of the query, or a repeated query otherwise than before,
+with probability at most `Q · 2Q / 2^512 + Q² / 2^508`. -/
+theorem capBad_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
+    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) :
+    Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ CapBad (commitQueries p.2)) ≤
+      (Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508 := by
+  rw [Rpm.Pr_run_le_iff _ _ (by positivity), ofReal_capBound]
+  have h1 : Rpm.toOracleComp (recorded G) =
+      (fun p ↦ (p.1, transcriptOfVcv p.2)) <$>
+        (simulateQ Common.loggedOracles (Rpm.toOracleComp G)).run [] :=
+    toOracleComp_run_interp_recordQuery G [] [] rfl
+  have hl := congrArg (fun X ↦ Pr{let w ← X}[CapBad w.2.2])
+    (logged_run (Rpm.toOracleComp G) [] [])
+  simp only [prEvent_map, permutationQueriesVcv_nil] at hl
+  rw [h1, Common.runWithRandomPermutation_map, prEvent_map, Common.runWithRandomPermutation,
+    StateT.run'_eq, prEvent_map]
+  simp only [commitQueries_transcriptOfVcv]
+  rw [hl]
+  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ pure p) (fun y ↦ CapBad y.2.2)
+    ((Rpm.queryCostAtMost_permutationCallCost_iff G Q).1 hG)
+  simp only [bind_pure] at hle
+  exact hle.trans (prEvent_detRun_capBad_le hA)
+
 end PcsUse
 
 end
