@@ -1,6 +1,6 @@
 module
 
-public import Membership.Zk.Compose.Real.Cost
+public import Membership.Zk.Compose.Real.Deployed
 
 /-!
 # Membership v5d's zero knowledge: the first step (WP-ZK4)
@@ -12,4 +12,6 @@ public import Membership.Zk.Compose.Real.Cost
 * `Close.lean`: `RealClosePre` from the deployed prover's step in the random-permutation model (`DeployedClose`) and
   the masked prover's calls (`MaskedCost`): `realClosePre_of`.
 * `Cost.lean`: the masked prover's calls, `maskedCost_holds`.
+* `Deployed.lean`: `DeployedClose` from a coupling at every fixed permutation (`DeployedCoupled`) and the deployed
+  prover's degenerate runs (`DeployedBad`): `deployedClose_of`, `realClosePre_of_parts`.
 -/
