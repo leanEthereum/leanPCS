@@ -8,9 +8,9 @@ public import Security.Pi1
 
 `Security.Pi1.KnowledgeSoundness`'s extractor reads the proof's stream, and its breaks are on public inputs of 32 bytes
 (`statement_words`'; the recursion's frames carry 32). π1's extractor reads `C1`'s commitment off the stream
-(`c1Commitment`: its root is the stream's bytes `24 … 64` after the six row counts, its out-of-domain answer the scalar
-after), extracts its words from the calls with leanPCS's extractor at `C1`'s shape (`c1Shape`), and decodes a witness
-from them (`extractor`).
+(`c1Commitment`: its root is the stream's bytes `24 … 64` after the six row counts, its out-of-domain answer the
+scalar after), extracts its words from the calls with leanPCS's extractor at `C1`'s shape (`c1Shape`), and decodes a
+witness from them (`extractor`).
 
 Why the stream and the length: without the stream the extractor must find `C1`'s root among every root the
 adversary's calls name, and the verifier hashes the whole public input, so its calls grow with it.

@@ -236,7 +236,8 @@ theorem calls_verifyWith (shape : Shape) (hh : shape.heights.length = 6) (setup 
 /-- **The verifier's calls are bounded** when, at each reference shape, its reduction is a chain program of the
 public input's words laid out alike, whose rounds' calls are at most `Qr`. -/
 theorem verifierCost_of (prog : Shape → List E → ChainProg (Reduced E)) (L : Shape → Layout)
-    (hobs : ∀ shape ∈ Security.Pi1.shapes, ∀ pw, ObsEq (m := Rpm.Comp) (reduce shape pw) (runW (prog shape pw) (L shape)))
+    (hobs : ∀ shape ∈ Security.Pi1.shapes, ∀ pw,
+      ObsEq (m := Rpm.Comp) (reduce shape pw) (runW (prog shape pw) (L shape)))
     (hfit : ∀ shape ∈ Security.Pi1.shapes, ∀ pw, (L shape).Fits (prog shape pw).rounds)
     (hh : ∀ shape ∈ Security.Pi1.shapes, shape.heights.length = 6) {Qr : ℕ}
     (hr : ∀ shape ∈ Security.Pi1.shapes, ∀ pw, roundsCost (L shape) 0 (prog shape pw).rounds ≤ Qr) :

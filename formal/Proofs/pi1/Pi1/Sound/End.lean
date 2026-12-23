@@ -7,10 +7,10 @@ public import Pi1.Sound.Pcs
 /-!
 # π1's knowledge soundness from the rounds' bound
 
-A break of `Security.Pi1.KnowledgeSoundness` (an accepted attempt on 32 bytes whose extracted witness is not a valid execution)
-is, in the capped game, one of `OpeningsBroken`, `SetupNotExtracted`, or **`RoundsBreak`**: the attempt accepted with
-its three openings' claims and the setup's words extracted, and yet no valid execution decoded from `C1`'s words
-(`breaks_imp`). The PCS layer bounds the first two (`Pcs.lean`); **`RoundsBound decode err`** names what the rounds
+A break of `Security.Pi1.KnowledgeSoundness` (an accepted attempt on 32 bytes whose extracted witness is not a valid
+execution) is, in the capped game, one of `OpeningsBroken`, `SetupNotExtracted`, or **`RoundsBreak`**: the attempt
+accepted with its three openings' claims and the setup's words extracted, and yet no valid execution decoded from
+`C1`'s words (`breaks_imp`). The PCS layer bounds the first two (`Pcs.lean`); **`RoundsBound decode err`** names what the rounds
 must bound (π1-rec4's round-by-round soundness against the extracted words, through the code link and the
 Fiat–Shamir chain, WP-π1s's remaining work).
 

@@ -59,7 +59,8 @@ def labelOf (lab : Bytes) : Option Bytes := some (lab.drop (lab.length - 32))
 `WordsAt`, on the chunk). -/
 def WordsOn (S : ChainSpec Bytes) (log : Rpm.Log) (k : ℕ) (chunk : Bytes) (w : Option Words) : Prop :=
   (S.commit k chunk = none → w = none) ∧
-    ∀ sh cm, S.commit k chunk = some (sh, cm) → ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
+    ∀ sh cm, S.commit k chunk = some (sh, cm) →
+      ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
 
 /-- **What π1's instance of the chain provides**, at a deployment. -/
 structure Parts (deployment : Deployment) where

@@ -77,7 +77,8 @@ theorem drop_label {iv pi : Bytes} (h : pi.length = 32) : labelOf (name ++ iv ++
 /-- `doneOf`'s entries: each round's message read off its chunk, and its draw's challenges. -/
 theorem getElem_doneOf (L : Layout) (rounds : List Compose.RoundSpec) (xs : List (Bytes × SpSt))
     (hl : xs.length = rounds.length) (k : ℕ) (hk : k < (doneOf L [] rounds xs).length) :
-    (doneOf L [] rounds xs)[k] = (parseRound L k (rounds.getD k ⟨false, 0, 0⟩) ((xs.map fun p ↦ p.1.drop 32).getD k []),
+    (doneOf L [] rounds xs)[k] =
+      (parseRound L k (rounds.getD k ⟨false, 0, 0⟩) ((xs.map fun p ↦ p.1.drop 32).getD k []),
       drawChals (L.draw k) (xs[k]'(by simp [doneOf, hl] at hk; omega)).2.1) := by
   have hk' : k < xs.length := by simp [doneOf, hl] at hk; omega
   simp [doneOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk',
@@ -139,7 +140,8 @@ theorem always_reach (adversary : Adversary) :
     exact ⟨fun j hj z hz ↦ h3 j hj (Nat.zero_le _) z hz, hzt⟩
   have hdl : done.length = pa.rounds.length := by
     rw [hdone]; simp [doneOf, hxl]
-  obtain ⟨ws, hws, hlw⟩ := pa.link a.publicInput a.stream setup Lg' done (scalarsAt (rest c₁) (pa.prog pw).tail) h32 hdl
+  obtain ⟨ws, hws, hlw⟩ := pa.link a.publicInput a.stream setup Lg' done (scalarsAt (rest c₁) (pa.prog pw).tail)
+    h32 hdl
     (fun k hk ↦ by
       have hk' : k < xs.length := by omega
       refine ⟨?_, ?_, ?_⟩
@@ -182,7 +184,8 @@ theorem always_reach (adversary : Adversary) :
 /-- The capacity-bad steps' bound at `Q` calls (`PcsUse.capBad_le`). -/
 def capTerm (Q : ℕ) : ℚ := (Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508
 
-theorem gameV_cost {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes) {adversary : Adversary} {Q : ℕ}
+theorem gameV_cost {Qv : ℕ} (hv : VerifierCost Qv) (hd : deployment.shape ∈ shapes) {adversary : Adversary}
+    {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) :
     (gameV deployment adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40 + Q + Qv) :=
   Pi1.Sound.cost_bind (PcsUse.queryCostAtMost_recorded (game_cost deployment h)) fun p ↦
@@ -213,7 +216,8 @@ theorem roundsBound_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode)
     (hB : ∀ deployment hd hval, ∀ j < (pa deployment hd hval).rounds.length, ∀ s p mm, p.length = j →
       {a : RateAns | ¬ (pa deployment hd hval).R.pre s p mm ∧
         (pa deployment hd hval).R.post s p mm ((pa deployment hd hval).spec.chals j a)}.ncard ≤ B deployment.shape j)
-    (n : Spec.Pi1.Shape → ℕ) (hn : ∀ deployment hd hval, (pa deployment hd hval).rounds.length = n deployment.shape)
+    (n : Spec.Pi1.Shape → ℕ)
+    (hn : ∀ deployment hd hval, (pa deployment hd hval).rounds.length = n deployment.shape)
     {err : ℕ → ℚ}
     (herr : ∀ shape ∈ shapes, ∀ Q, capTerm (2 ^ 40 + Q + Qv) + chainBound (L shape) (B shape) (n shape)
       (2 ^ 40 + Q + Qv) ≤ err Q) :
