@@ -28,9 +28,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
@@ -150,6 +148,6 @@ distinguisher's choice, once among those of the strategy's run and once among th
 and hits a hidden leaf with probability at most `leafProb`. -/
 noncomputable def m1Bound (ε : ℝ≥0∞) (N : Nat) : ℝ≥0∞ := ε + 3 * N * leafProb
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

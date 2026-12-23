@@ -23,16 +23,14 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script stackWordFast)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 
 open LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Prover
 
@@ -340,6 +338,6 @@ theorem proveWhir_weakFollows {shape : Shape} (hvalid : shape.Valid) {first : Le
   · unfold basisTableA; split <;> simp
   · simp [stackTableA]
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

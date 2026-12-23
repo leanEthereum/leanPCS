@@ -12,7 +12,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Stop/Progra
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 The honest prover of the layout gives no opening if a fold challenge of level `0` is in `K`
-(`Prover.Masked.prove`), after it has run the whole opening. The zero-knowledge proof runs instead an
+(`maskedProve`), after it has run the whole opening. The zero-knowledge proof runs instead an
 opening that ends at that challenge, on both sides of the Fiat-Shamir run:
 
 * `stopInK skip n P`: the verifier's program `P` that fails at the first of `n` samples, after
@@ -34,9 +34,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -181,6 +179,6 @@ theorem weakFollows_stopScript [Inhabited B] (P : VerifierProgram A) :
 
 end Scripts
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

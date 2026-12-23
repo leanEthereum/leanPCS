@@ -26,9 +26,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
@@ -392,6 +390,6 @@ theorem idealOpening_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
       (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
     simp [foldError, Whir.initialFold]
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

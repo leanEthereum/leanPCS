@@ -36,9 +36,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
@@ -134,6 +132,6 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
 theorem zeroKnowledge_holds : ZeroKnowledge zkSimulator :=
   zeroKnowledge_of_steps real_close_rom rom_close_lazy lazy_close_fake refuse_close ideal_eq
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

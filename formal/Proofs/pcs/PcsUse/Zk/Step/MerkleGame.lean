@@ -24,9 +24,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -35,7 +33,7 @@ open LeanPcs.Natural (claimSeedWith_natural oodPointWith_natural)
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
 
@@ -130,14 +128,14 @@ theorem isZ_oodPoint (shape : Shape) (root : Digest320) :
 real tree built beside the planted tree. -/
 theorem Coupled.zkCommit {n r : Nat} (data : Vector K (2 ^ n)) :
     ∀ ms : List (Vector K (2 ^ (n + 2))),
-    Coupled [] (Prover.Masked.commitH lazyOps.hash lazyOps.perm r data ms)
+    Coupled [] (maskedCommitH lazyOps.hash lazyOps.perm r data ms)
       (lazyCommit lazyOps (realPick n data) r ms) (CacheRel [])
       fun a b c s ↦ CacheRel [] c s ∧ CommitRel data c s.2 a b
   | [] => by
-    simp only [Prover.Masked.commitH, lazyCommit]
+    simp only [maskedCommitH, lazyCommit]
     exact Coupled.pure_pure fun c s h ↦ ⟨h, trivial⟩
   | masks :: rest => by
-    simp only [Prover.Masked.commitH, lazyCommit]
+    simp only [maskedCommitH, lazyCommit]
     by_cases hmin : n + 2 < LeanPcs.Zk.minVariables
     · simp only [hmin, ↓reduceIte]
       exact Coupled.pure_pure fun c s h ↦ ⟨h, trivial⟩
@@ -298,6 +296,6 @@ theorem Coupled.game (distinguisher : ZeroKnowledgeDistinguisher) :
   · simp only [hv, ↓reduceIte]
     exact Coupled.pure_pure fun _ _ _ ↦ rfl
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

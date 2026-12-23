@@ -30,9 +30,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -118,6 +116,6 @@ class ZkLayoutFacts : Prop where
       (prodRound (level0Fold epsilon (ZkLayout.point p).toList oodPoint
         (ZkLayout.table (Vector.replicate _ 0) masks) [])).headD 0 = c
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

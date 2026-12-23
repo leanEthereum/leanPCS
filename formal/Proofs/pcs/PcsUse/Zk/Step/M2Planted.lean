@@ -31,9 +31,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk.M2
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked.M2
 
 variable [ZkLayout] [ZkLayoutM2]
 
@@ -43,7 +41,7 @@ open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceBelow stackWordFast)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -470,11 +468,9 @@ theorem plants_afterMasks (choice : ZeroKnowledgeChoice)
       (quiet_lazyProve _ _ _ _ _).bind fun ⟨proof, _⟩ ↦ quiet_lift _
 
 
-end PcsUse.Zk.M2
+end LeanPcs.Zk.Masked.M2
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutM2]
 
@@ -520,6 +516,6 @@ theorem prEvent_m2_le {ε : ℝ≥0∞}
     rw [h₁]
     exact List.nodup_nil
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

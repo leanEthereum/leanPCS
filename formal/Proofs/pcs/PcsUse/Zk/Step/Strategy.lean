@@ -38,16 +38,14 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -602,6 +600,6 @@ theorem lazyWorld_eq_strategyWorld (pick : (n : Nat) → Vector K (2 ^ n) → Pi
     runRom, inRom_run]
   simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

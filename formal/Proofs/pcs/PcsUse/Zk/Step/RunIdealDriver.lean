@@ -42,17 +42,15 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open LeanVM.Prover (prodRound grindTries)
-open LeanPcs.Prover PcsUse.Zk.Prover
-open PcsUse.Zk.Calls (cost_bind cost_pure)
+open LeanPcs.Prover
+open LeanPcs.Zk.Masked.Calls (cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -1526,6 +1524,6 @@ theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
   rw [← ENNReal.ofReal_add (by unfold openErr; positivity) (by unfold grindError; positivity)]
   exact ENNReal.ofReal_le_ofReal (hybridErr_le N)
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

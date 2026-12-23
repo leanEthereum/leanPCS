@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Pcs.Zk.Step.M1Plain
 public import PcsUse.Zk.Step.M1Defs
 
 /-!
@@ -23,44 +24,8 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk.Rpm.Free
 
-open Rpm PcsUse.Zk.Rpm Rpm.Free
-
-
-open OracleComp
-
-variable {Q : Type} {A : Q → Type} {α σ₁ σ₂ : Type}
-
-/-- **The history of a run reads the environment's state through a projection**, if each move
-does: two environments, the second the first with its state read through `proj`, give the
-transcript and the result of a computation one law. -/
-theorem map_transcript_runTrace (env₁ : (q : Q) → StateT σ₁ ProbComp (A q))
-    (env₂ : (q : Q) → StateT σ₂ ProbComp (A q)) (proj : σ₁ → σ₂)
-    (hstep : ∀ q s, (fun z ↦ (z.1, proj z.2)) <$> (env₁ q).run s = (env₂ q).run (proj s))
-    (c : Free Q A α) (s : σ₁) :
-    (fun y ↦ (Trace.transcript y.1, y.2)) <$> c.runTrace env₁ s =
-      (fun y ↦ (Trace.transcript y.1, y.2)) <$> c.runTrace env₂ (proj s) := by
-  induction c generalizing s with
-  | pure a =>
-    simp only [runTrace_pure, map_pure]
-    rfl
-  | query q k ih =>
-    have hcons : ∀ {σ : Type} (z : A q × σ),
-        (fun y : Trace Q A σ × α ↦ (Trace.transcript (⟨q, z⟩ :: y.1), y.2)) =
-          (fun y' : Transcript Q A × α ↦ ((⟨q, z.1⟩ :: y'.1, y'.2) : Transcript Q A × α)) ∘
-            fun y ↦ (Trace.transcript y.1, y.2) := fun z ↦ rfl
-    simp only [runTrace_query, map_bind, Functor.map_map]
-    simp only [hcons]
-    rw [← hstep q s, bind_map_left]
-    refine bind_congr fun z ↦ ?_
-    rw [comp_map, comp_map, ih]
-
-end PcsUse.Zk.Rpm.Free
-
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
@@ -170,6 +135,6 @@ theorem leafBadLe_of_plain {ε : Nat → ℝ≥0∞} (h : LeafBadPlainLe ε) : L
   rw [heq]
   exact h distinguisher Q hD
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

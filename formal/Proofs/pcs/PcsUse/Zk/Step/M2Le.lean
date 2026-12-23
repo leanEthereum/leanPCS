@@ -22,9 +22,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
@@ -32,6 +30,6 @@ variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 theorem m2_le_proved : M2Le := fun distinguisher ↦
   prEvent_m2_le (fun _ _ data hv ↦ plantedCollide_le hv data) distinguisher
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

@@ -36,16 +36,14 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -447,10 +445,10 @@ same proof**, on an admitted layout: where no fold challenge of level `0` is in 
 are one, and where one is both give none. -/
 theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
     (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : ℕ) :
-    Prover.Masked.proveH (M := Id) H π committed p fuel =
+    maskedProveH (M := Id) H π committed p fuel =
       zkProveStopH (M := Id) H π committed p fuel := by
   obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid
-  unfold Prover.Masked.proveH zkProveStopH
+  unfold maskedProveH zkProveStopH
   split
   · rfl
   · simp only [Prover.proveH, proveStopH, verifyFoldsH, hl, id_bind_eq]
@@ -491,7 +489,7 @@ theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Dig
     (distinguisher : ZeroKnowledgeDistinguisher)
     (h : ∀ (n logInvRate : ℕ), ZkValid n logInvRate → ∀ (committed : Committed ⟨n + 2, logInvRate⟩)
       (p : Vector E n) (fuel : ℕ),
-      Prover.Masked.proveH H π committed p fuel = zkProveStopH H π committed p fuel) :
+      maskedProveH H π committed p fuel = zkProveStopH H π committed p fuel) :
     realWorldWith H π lift distinguisher = realWorldStopWith H π lift distinguisher := by
   simp only [realWorldWith, realWorldStopWith]
   refine bind_congr fun choice ↦ ?_
@@ -539,7 +537,7 @@ theorem simulateQ_fixedPerm_zkGame (σ : Equiv.Perm KeccakState)
   refine e1.trans (Eq.trans ?_ e2.symm)
   rw [hπ, hH]
   refine realWorldWith_eq_stop _ _ _ _ fun n logInvRate hv committed p fuel ↦ ?_
-  rw [← Prover.Masked.proveH_natural φ0 hp0 hb0, ← zkProveStopH_natural φ0 hp0 hb0,
+  rw [← maskedProveH_natural φ0 hp0 hb0, ← zkProveStopH_natural φ0 hp0 hb0,
     zkProveH_eq_stop _ _ hv]
 
 /-- **The real world and the real world with the stopped opening output `true` with one
@@ -574,6 +572,6 @@ theorem real_close_rom : RealCloseRom := by
   rw [hr]
   exact ⟨h1, h2⟩
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

@@ -33,9 +33,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
@@ -272,6 +270,6 @@ noncomputable def hitErr (N Q₂ : Nat) : ℝ := ((N : ℝ) + Q₂ + 2 ^ 34) / 2
 which the driver's budget allows fewer than `2^81`. -/
 noncomputable def openErr (N : Nat) : ℝ := ((N : ℝ) + 2 ^ 40) / 2 ^ 380
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

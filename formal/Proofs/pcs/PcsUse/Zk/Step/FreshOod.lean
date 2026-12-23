@@ -31,9 +31,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -466,6 +464,6 @@ theorem prEvent_ood_twice_le {ι α : Type} (u : ι → KeccakState) (cap : Comm
       fun _ h ↦ absurd h List.not_mem_nil
     simpa only [List.nil_append] using this
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

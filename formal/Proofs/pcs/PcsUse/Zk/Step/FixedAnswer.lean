@@ -35,9 +35,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
@@ -424,6 +422,6 @@ theorem gameStrategy_fixedAnswerEquiv {n logInvRate : Nat} (hvalid : ZkValid n l
       (fun masks ↦ (gameStrategy (fakePick n) logInvRate masks).trim (GBad logInvRate data)) :=
   gameStrategy_fixedAnswerEquiv_of_bad hvalid data _ fun _ h ↦ h
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

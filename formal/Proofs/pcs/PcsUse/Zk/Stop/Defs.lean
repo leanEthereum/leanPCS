@@ -21,9 +21,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -91,6 +89,6 @@ theorem stopScript_zero [Inhabited B] (S : Script B) : ∀ s : Nat, stopScript s
   | commit w k ih => intro s; exact congrArg (Script.commit w) (ih s)
   | query k _ => intro s; rfl
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

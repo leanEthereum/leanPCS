@@ -29,16 +29,14 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (sibling)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 
 variable {α β : Type}
@@ -464,6 +462,6 @@ theorem openH_openingBytes (t : Tree) {width row : ℕ} (hw : RowShaped width ro
 
 end Open
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

@@ -33,9 +33,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
@@ -546,6 +544,6 @@ theorem tableMoves_add_invisible {m logInvRate : Nat} (first : LeanPcs.Level)
     simpa using this
   · exact hP.2.2 ps (List.mem_cons_of_mem _ hmem) x hx
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

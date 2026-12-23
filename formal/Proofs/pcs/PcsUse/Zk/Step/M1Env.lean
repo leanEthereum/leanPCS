@@ -24,9 +24,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
@@ -36,7 +34,7 @@ open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -510,6 +508,6 @@ theorem gamePost_log (choice : ZeroKnowledgeChoice)
       ∃ w, out.2.2.2 = logOf z.2 ++ w ∧ AllHashed w :=
   fun out hout ↦ hashOnly_gameEnd choice z.2.1 z.2.2 out hout
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

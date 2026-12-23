@@ -32,9 +32,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
@@ -45,6 +43,6 @@ theorem m1_le : M1Le :=
 /-- `H1` and the Merkle-lazy world on the honest table are close (`RomCloseLazy`). -/
 theorem rom_close_lazy : RomCloseLazy := rom_close_lazy_of merkleLazy_untilBad m1_le m2_le_proved
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

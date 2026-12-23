@@ -28,9 +28,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
@@ -38,7 +36,7 @@ open LeanVM.Prover (grindTries)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -195,6 +193,6 @@ theorem sample_step_proved {choice : ZeroKnowledgeChoice} {N : Nat} (st : GState
   · rw [huy]
     exact hfresh
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

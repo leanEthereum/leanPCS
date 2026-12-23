@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Pcs.Zk.Simulator
 public import PcsUse.Zk.Hybrids
 
 /-!
@@ -37,31 +38,8 @@ set_option linter.concreteInstances false
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace PcsUse.Zk.Rpm
 
-open Rpm Rpm.Free
-
-
-/-- **A computation of VCVio's coins as one of the statement's**: each uniform draw of
-`Fin (n + 1)` a coin of `n`, the inverse of `Coins.toProbComp`. -/
-def Coins.ofProbComp {α : Type} : ProbComp α → Coins α
-  | .pure a => .pure a
-  | .liftBind n k => .query n fun r ↦ Coins.ofProbComp (k r)
-
-@[simp] theorem Coins.toProbComp_ofProbComp {α : Type} (oa : ProbComp α) :
-    (Coins.ofProbComp oa).toProbComp = oa := by
-  induction oa with
-  | pure a => rfl
-  | liftBind n k ih =>
-    simp only [Coins.ofProbComp, Coins.toProbComp, Free.interp_query] at ih ⊢
-    simp only [ih]
-    rfl
-
-end PcsUse.Zk.Rpm
-
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -327,6 +305,6 @@ theorem ideal_eq : IdealEq := by
     rfl
   rw [← h, Rpm.prEvent_toProbComp]
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

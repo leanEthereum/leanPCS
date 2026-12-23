@@ -19,9 +19,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -74,4 +72,4 @@ theorem levelHeight_first {n logInvRate : Nat} (h : ZkValid n logInvRate) {first
   simp only [Whir.initialFold]
   omega
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked

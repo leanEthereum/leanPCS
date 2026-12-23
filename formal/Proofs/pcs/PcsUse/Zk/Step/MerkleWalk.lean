@@ -25,9 +25,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -36,7 +34,7 @@ open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNon
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceBelow)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
 variable {α β γ δ : Type}
@@ -594,6 +592,6 @@ theorem Coupled.walk (S : Script B) (T : Tree × ℕ) :
 
 end Walk
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

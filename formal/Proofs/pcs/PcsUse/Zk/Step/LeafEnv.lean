@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Pcs.Zk.Step.LeafEnv
 public import PcsUse.Zk.Step.LeafOpen
 public import PcsUse.Zk.Step.M1Env
 public import PcsUse.Zk.Step.M1Plain
@@ -29,52 +30,15 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk.Rpm.Free
 
-open Rpm PcsUse.Zk.Rpm Rpm.Free PcsUse.Zk.Rpm.Free
-
-
-open OracleComp
-
-variable {Q : Type} {A : Q → Type} {α σ : Type}
-
-/-- **Every answer of a run satisfies `P`**, if from a state with `I` every step the environment
-can take keeps `I` and gives an answer with `P`. -/
-theorem forall_mem_transcript_of_mem_support (env : (q : Q) → StateT σ ProbComp (A q))
-    (I : σ → Prop) (P : (q : Q) → A q → Prop)
-    (hstep : ∀ q s, I s → ∀ z ∈ support ((env q).run s), I z.2 ∧ P q z.1) :
-    ∀ (c : Free Q A α) (s : σ), I s → ∀ y ∈ support (c.runTrace env s),
-      ∀ e ∈ Trace.transcript y.1, P e.1 e.2 := by
-  intro c
-  induction c with
-  | pure a =>
-    intro s _ y hy e he
-    rw [runTrace_pure, support_pure, Set.mem_singleton_iff] at hy
-    subst hy
-    exact absurd he List.not_mem_nil
-  | query q k ih =>
-    intro s hs y hy e he
-    rw [runTrace_query] at hy
-    simp only [support_bind, support_map, Set.mem_iUnion, Set.mem_image, exists_prop] at hy
-    obtain ⟨z, hz, y', hy', rfl⟩ := hy
-    obtain ⟨hI, hP⟩ := hstep q s hs z hz
-    have he : e ∈ (⟨q, z.1⟩ : (q : Q) × A q) :: Trace.transcript y'.1 := he
-    rcases List.mem_cons.mp he with rfl | he'
-    · exact hP
-    · exact ih z.1 z.2 hI y' hy' e he'
-
-end PcsUse.Zk.Rpm.Free
-
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 open Rpm.Free (Trace)
 open scoped ENNReal
@@ -343,6 +307,6 @@ theorem hiding_run_ok (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRa
   exact ⟨fun o r hmem ↦ h ⟨.announce o, r⟩ hmem,
     fun ps hmem ↦ h ⟨.iop .query, (0, ps)⟩ hmem ps rfl⟩
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

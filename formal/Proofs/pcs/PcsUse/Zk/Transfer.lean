@@ -16,7 +16,7 @@ The real world of `LeanPcs.ZeroKnowledge` (`realWorld`) is a game of the two-ora
 leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
 hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
-SHAKE256-320 of its own (`Prover.Masked.commitH`, `Prover.Masked.proveH`), and every other call of `π`
+SHAKE256-320 of its own (`maskedCommitH`, `maskedProveH`), and every other call of `π`
 (the out-of-domain point, the claim's seed, the duplex, the grinds, the distinguisher's) a call of
 `π`. The transfer's random oracle `H` takes an input with the suffix byte of its padding, so a
 call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SHAKE's suffix byte.
@@ -44,9 +44,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -69,11 +67,11 @@ def realWorldWith {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
   let choice ← lift distinguisher
   if ZkLayout.Valid choice.n choice.logInvRate then
     let masks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
-    match ← Prover.Masked.commitH H π choice.logInvRate choice.data masks with
+    match ← maskedCommitH H π choice.logInvRate choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
-      lift (decide (← Prover.Masked.proveH H π committed p grindTries))
+      lift (decide (← maskedProveH H π committed p grindTries))
   else
     pure false
 
@@ -82,13 +80,13 @@ theorem realWorld_eq_with (distinguisher : ZeroKnowledgeDistinguisher) :
     realWorld distinguisher =
       realWorldWith (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation (fun c ↦ c)
         distinguisher := by
-  simp only [realWorld, realWorldWith, Prover.Masked.commit_eq_commitH, Prover.Masked.prove_eq_proveH]
+  simp only [realWorld, realWorldWith, maskedCommit_eq_commitH, maskedProve_eq_proveH]
   rfl
 
 section Defs
 
 open LeanVM.Prover (Script)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
 
@@ -107,7 +105,7 @@ def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E s
     (some (stopScript 1 Whir.initialFold prover)) ⟨seed, [], none⟩
     [(committed.tree, shape.lanes)]
 
-/-- **`Prover.Masked.proveH` with the opening stopped** (`proveStopH`), and the same end: the
+/-- **`maskedProveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
 def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
@@ -125,7 +123,7 @@ def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
   let choice ← lift distinguisher
   if ZkLayout.Valid choice.n choice.logInvRate then
     let masks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
-    match ← Prover.Masked.commitH H π choice.logInvRate choice.data masks with
+    match ← maskedCommitH H π choice.logInvRate choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
@@ -151,20 +149,20 @@ theorem realWorldWith_natural (H : Bytes → m Digest320) (π : KeccakState → 
   split
   · simp only [hbind]
     refine bind_congr fun masks ↦ ?_
-    simp only [Prover.Masked.commitH_natural φ hpure hbind]
+    simp only [maskedCommitH_natural φ hpure hbind]
     refine bind_congr fun c ↦ ?_
     rcases c with _ | committed
     · exact hpure _
     · simp only [hbind]
       refine bind_congr fun ⟨p, decide⟩ ↦ ?_
-      simp only [Prover.Masked.proveH_natural φ hpure hbind]
+      simp only [maskedProveH_natural φ hpure hbind]
   · exact hpure _
 
 end Natural
 
 section NaturalStop
 
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -212,7 +210,7 @@ theorem realWorldStopWith_natural (lift : ∀ {α : Type}, Rpm.Comp α → m α)
   split
   · simp only [hbind]
     refine bind_congr fun masks ↦ ?_
-    simp only [Prover.Masked.commitH_natural φ hpure hbind]
+    simp only [maskedCommitH_natural φ hpure hbind]
     refine bind_congr fun c ↦ ?_
     rcases c with _ | committed
     · exact hpure _
@@ -321,7 +319,7 @@ opening, a call of SHAKE256-320 counted by the blocks of its padded message. -/
 structure HonestCalls : Prop where
   commit : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (data : Vector K (2 ^ n))
     (masks : List (Vector K (2 ^ (n + 2)))), masks.length ≤ zkAttempts →
-    Common.QueryCostAtMost (Prover.Masked.commitH callH callPi logInvRate data masks) zCost (2 ^ 81)
+    Common.QueryCostAtMost (maskedCommitH callH callPi logInvRate data masks) zCost (2 ^ 81)
   prove : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
     ∀ (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n),
     Common.QueryCostAtMost (zkProveStopH callH callPi committed p grindTries) zCost (2 ^ 81)
@@ -433,12 +431,12 @@ theorem zkGame_cost (calls : HonestCalls) {distinguisher : ZeroKnowledgeDistingu
     have hlen : masks.length ≤ zkAttempts :=
       (length_of_mem_support_draws _ _ masks hmasks).le
     refine (cost_bind_of_support (b := rest + 2 ^ 81)
-      (calls.commit _ _ hvalid choice.data masks hlen) fun c hc ↦ ?_).mono (by omega)
+      (calls.commit _ _ hvalid.zk choice.data masks hlen) fun c hc ↦ ?_).mono (by omega)
     rcases c with _ | committed
     · trivial
     · refine liftZ_bind_cost _ rest (2 ^ 81) _ (hrest committed.commitment) _
         fun ⟨p, decide⟩ left hleft ↦ ?_
-      refine ((calls.prove _ _ hvalid committed p).bind
+      refine ((calls.prove _ _ hvalid.zk committed p).bind
         (b := left) fun proof ↦ liftZ_cost _ _ (hleft proof)).mono (by omega)
   · trivial
 
@@ -602,6 +600,6 @@ def RealCloseRom : Prop :=
         ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) +
           ((Q + 2 ^ 82 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

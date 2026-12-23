@@ -24,9 +24,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
@@ -175,6 +173,6 @@ theorem everBad_leafBad {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pick : P
   · exact opened_of_plantClause hf hann (hp.subset hz) hacc hleaf hno
   · exact .inr (opened_of_leafClause hp hrows hmem hleaf hop hno)
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

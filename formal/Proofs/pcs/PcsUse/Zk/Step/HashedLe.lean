@@ -28,17 +28,15 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script Tree findNonceBelow grindTries)
-open LeanPcs.Prover PcsUse.Zk.Prover
-open PcsUse.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
+open LeanPcs.Prover
+open LeanPcs.Zk.Masked.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
 
 /-! ## The queries of `H` in a log -/
@@ -665,6 +663,6 @@ theorem hashed_le_proved : HashedLe fun Q ↦ Q + 2 ^ 82 := by
   rw [hashedOf_length]
   simpa [hashedCount] using h
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

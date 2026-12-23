@@ -37,16 +37,14 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -139,7 +137,7 @@ def plantLevels (height : Nat) : M (Array (Array Digest320)) := do
   let levels ← levelsH ops.hash height leaves
   pure levels.toArray
 
-/-- **The Merkle-lazy commitment in the layout**, as `Prover.Masked.commitH` with the tree of level
+/-- **The Merkle-lazy commitment in the layout**, as `maskedCommitH` with the tree of level
 `0` planted: for each masks, the leaves of the committed table are recorded, a tree is planted,
 and the commitment is its root with the value of the committed table at the out-of-domain point
 of the root; the next masks are taken while that point has a coordinate in `K`. -/
@@ -453,6 +451,6 @@ def RefuseClose : Prop :=
         Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] +
           ENNReal.ofReal (refuseError Q)
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

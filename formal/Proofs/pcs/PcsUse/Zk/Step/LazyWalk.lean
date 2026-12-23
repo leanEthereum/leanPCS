@@ -33,9 +33,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
@@ -48,7 +46,7 @@ open LeanVM.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanVM.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
   moves_sampleQueriesAux)
 open LeanVM.Prover (Script findNonceBelow)
-open LeanPcs.Prover PcsUse.Zk.Prover
+open LeanPcs.Prover
 open OracleComp OracleSpec
 
 variable {α β : Type}
@@ -71,7 +69,7 @@ theorem IsHP.frozen {X : OracleComp LSpec α}
         HashExt z.2 H → PermExt z.1.2 π → XI H π = z.1.1 := by
   obtain ⟨Z, rfl, hZ⟩ := h
   intro z hz
-  obtain ⟨h1, h2, h3⟩ := PcsUse.Zk.frozen Z σ c z hz
+  obtain ⟨h1, h2, h3⟩ := LeanPcs.Zk.Masked.frozen Z σ c z hz
   exact ⟨h1, h2, fun H π hH hπ ↦ (hZ H π).symm.trans (h3 H π hH hπ)⟩
 
 /-- Such a computation that calls the permutation only, in the run. -/
@@ -780,6 +778,6 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
 
 end Walk
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

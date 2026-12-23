@@ -32,9 +32,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
@@ -163,6 +161,6 @@ theorem everBad_le : EverBadLe := by
 (`LazyCloseFake`). -/
 theorem lazy_close_fake : LazyCloseFake := lazy_close_fake_of everBad_le
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

@@ -14,12 +14,12 @@ the facts `AlgFacts` and a few lemmas on the rows. This module states the same g
 masks, are embedded, `K`-linearly, into the committed table of `2^(n+2)` words; a data point
 `p ∈ E^n` is a point `ZkLayout.point p` of the table, at which the table's value is the data's
 value `ZkLayout.value data p`, whatever the masks. One plain leanPCS opening of the table at that
-point is then simulated from that value (`PcsUse.Zk.zeroKnowledge_holds`, `Main.lean`), given the
+point is then simulated from that value (`zeroKnowledge_holds`, `Main.lean`), given the
 facts of `Facts.lean`.
 
 * `ZkLayout`: the layout, its admitted shapes (`Valid`), the points that hide the data, the
   challenges for which the proof's algebra holds (`good`) and the probabilities that they fail.
-* `Prover.Masked.commit`, `Prover.Masked.prove`: the honest commitment and opening in the layout, as
+* `maskedCommit`, `maskedProve`: the honest commitment and opening in the layout, as
   `LeanPcs.Prover.Zk.commit`, `LeanPcs.Prover.Zk.prove` (`Spec/Schemes/LeanPcsProver.lean`) with
   `ZkLayout.table`, `ZkLayout.point`, `ZkLayout.hides`: the prover commits again while the
   out-of-domain point has a coordinate in `K`, and gives no opening when the point does not hide
@@ -32,11 +32,10 @@ At `LeanPcs.Zk.table` these are the statement's (`Instance.lean`).
 
 @[expose] public section
 
-namespace PcsUse.Zk
+namespace LeanPcs.Zk.Masked
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanPcs
 
 /-- **The challenges the view of level `0` depends on**: the batching challenge, the fold
 challenges of level `0`, in order, and the opened positions of level `0`. -/
@@ -102,10 +101,6 @@ theorem ZkLayout.Valid.zk [ZkLayout] {n logInvRate : Nat} (h : ZkLayout.Valid n 
 
 /-! ## The honest prover in the layout -/
 
-namespace Prover
-
-open LeanPcs.Prover
-
 section Run
 
 variable [ZkLayout] {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
@@ -114,8 +109,8 @@ variable [ZkLayout] {M : Type → Type} [Monad M] (π : KeccakState → M Keccak
 with the prover's coins `masks`, each a table of uniform words: `LeanPcs.Prover.Zk.commit` with
 `ZkLayout.table`. It commits to the table of the data and the first masks, and takes the next masks
 while the commitment's out-of-domain point has a coordinate in `K`. -/
-def Masked.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
-    List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
+def maskedCommit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
+    List (Vector K (2 ^ (n + 2))) → M (Option (LeanPcs.Prover.Committed ⟨n + 2, logInvRate⟩))
   | [] => pure none
   | masks :: rest => do
     if n + 2 < LeanPcs.Zk.minVariables then return none
@@ -123,13 +118,14 @@ def Masked.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
       (ZkLayout.table data masks) | pure none
     let oodPoint ← oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root
     if oodPoint.all fun x ↦ !inK x then return some committed
-    Masked.commit logInvRate data rest
+    maskedCommit logInvRate data rest
 
 /-- **The honest opening of data in the layout**, over `π`, at the point `p` of the data: the
 opening of the table at `ZkLayout.point p` (`LeanPcs.Prover.prove`), as
 `LeanPcs.Prover.Zk.prove`. It is none if `p` does not hide the data, if `prove` gives none, or if a
 fold challenge of level `0` of the opening lies in `K`. -/
-def Masked.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) :
+def maskedProve {n logInvRate : Nat} (committed : LeanPcs.Prover.Committed ⟨n + 2, logInvRate⟩)
+    (p : Vector E n) :
     M (Option Proof) := do
   if !ZkLayout.hides p then return none
   let point := ZkLayout.point p
@@ -139,8 +135,6 @@ def Masked.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
   return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Run
-
-end Prover
 
 /-! ## The game -/
 
@@ -154,11 +148,11 @@ def realWorld (distinguisher : ZeroKnowledgeDistinguisher) : Rpm.Comp Bool := do
   let choice ← distinguisher
   if ZkLayout.Valid choice.n choice.logInvRate then
     let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))
-    match ← Prover.Masked.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
+    match ← maskedCommit Rpm.queryPermutation choice.logInvRate choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← choice.choosePoint committed.commitment
-      decide (← Prover.Masked.prove Rpm.queryPermutation committed p)
+      decide (← maskedProve Rpm.queryPermutation committed p)
   else
     pure false
 
@@ -193,6 +187,6 @@ def ZeroKnowledge (simulator : Simulator) (bound : Nat → Rat) : Prop :=
 
 end Game
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

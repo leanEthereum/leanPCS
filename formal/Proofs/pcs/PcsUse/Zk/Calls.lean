@@ -33,9 +33,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk.Calls
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked.Calls
 
 variable [ZkLayout]
 
@@ -1174,11 +1172,11 @@ theorem commitH_cost {shape : Shape} (hv : shape.Valid) (words : Vector K (2 ^ s
 theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
     (data : Vector K (2 ^ n)) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
-      Common.QueryCostAtMost (Prover.Masked.commitH H F logInvRate data masks) w
+      Common.QueryCostAtMost (maskedCommitH H F logInvRate data masks) w
         (masks.length * (2 ^ 54 * 5 + 64))
   | [] => cost_pure _ _
   | masks :: rest => by
-    unfold Prover.Masked.commitH
+    unfold maskedCommitH
     rw [List.length_cons, Nat.succ_mul]
     split
     · exact cost_pure _ _
@@ -1298,15 +1296,13 @@ theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
 
 end Counts
 
-end PcsUse.Zk.Calls
+end LeanPcs.Zk.Masked.Calls
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open PcsUse.Zk.Calls
+open LeanPcs.Zk.Masked.Calls
 open LeanVM.Prover (grindTries)
 
 /-- **The costs of `ZSpec`'s oracles**: the tree hash costs the blocks of its padded message, a
@@ -1333,6 +1329,6 @@ theorem honestCalls : HonestCalls where
     simp only [levelCost, proverCosts, verifierCosts, blocks]
     norm_num
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

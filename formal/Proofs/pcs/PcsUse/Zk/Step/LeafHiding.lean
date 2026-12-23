@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Pcs.Zk.Step.LeafHiding
 public import PcsUse.Zk.Step.LeafEnv
 
 /-!
@@ -22,47 +23,8 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk.Rpm.Free
 
-open Rpm PcsUse.Zk.Rpm Rpm.Free PcsUse.Zk.Rpm.Free
-
-
-open OracleComp
-
-variable {Q : Type} {A : Q → Type} {α β σ : Type}
-
-/-- A cost before a continuation holds for a weaker condition on what the continuation gets. -/
-theorem QueryCostWithin.mono {cost : Q → Nat} {next next' : α → Nat → Prop}
-    (h : ∀ a r, next a r → next' a r) :
-    ∀ (c : Free Q A α) (budget : Nat), c.QueryCostWithin cost budget next →
-      c.QueryCostWithin cost budget next'
-  | .pure a, budget, hc => h a budget hc
-  | .query _ k, _, hc => ⟨hc.1, fun r ↦ QueryCostWithin.mono h (k r) _ (hc.2 r)⟩
-
-/-- A computation whose value is read through `f` has the cost of the computation. -/
-theorem queryCostWithin_map (cost : Q → Nat) (f : α → β) (next : β → Nat → Prop) :
-    ∀ (c : Free Q A α) (budget : Nat),
-      c.QueryCostWithin cost budget (fun a r ↦ next (f a) r) →
-        (c >>= fun a ↦ pure (f a)).QueryCostWithin cost budget next
-  | .pure _, _, hc => hc
-  | .query _ k, _, hc => ⟨hc.1, fun r ↦ queryCostWithin_map cost f next (k r) _ (hc.2 r)⟩
-
-/-- **An event of the transcript of a run that starts with a move**: the move's answer, then the
-event of the rest. -/
-theorem prEvent_runTrace_query (env : (q : Q) → StateT σ ProbComp (A q)) (q : Q)
-    (k : A q → Free Q A α) (s : σ) (ev : Transcript Q A → Prop) :
-    Pr{let y ← (Free.query q k).runTrace env s}[ev (Trace.transcript y.1)] =
-      prEvent ((env q).run s >>= fun z ↦
-        (fun y ↦ ev ((⟨q, z.1⟩ : (q : Q) × A q) :: Trace.transcript y.1)) <$>
-          (k z.1).runTrace env z.2) := by
-  rw [runTrace_query]
-  simp only [map_bind, Functor.map_map, Trace.transcript_cons]
-
-end PcsUse.Zk.Rpm.Free
-
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
@@ -345,6 +307,6 @@ theorem turnsLeafBadPlain_le_hiding (c : ZeroKnowledgeChoice × (RomSim × RomCa
   · simp only [hvalid, ↓reduceIte]
     exact le_rfl
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

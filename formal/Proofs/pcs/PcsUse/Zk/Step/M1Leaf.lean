@@ -21,9 +21,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
@@ -731,6 +729,6 @@ theorem leaf_follows_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
     (leaf_cases hvalid data τ hτ i x hx).imp id fun hsent l m hm hC hgx ↦
       hg (hgx ▸ (hsent l m hm).2 a hC)
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end

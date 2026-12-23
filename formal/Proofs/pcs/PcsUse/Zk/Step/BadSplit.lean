@@ -28,9 +28,7 @@ set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
 
-namespace PcsUse.Zk
-
-open LeanPcs
+namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
@@ -242,6 +240,6 @@ theorem announce_mem_of_follows {n : Nat} (pick : Pick n) (logInvRate : Nat) :
         obtain ⟨o, p, v, z', hmem⟩ := announce_mem_of_follows pick logInvRate rest τ' a hz' hne
         exact ⟨o, p, v, z', List.mem_cons_of_mem _ hmem⟩
 
-end PcsUse.Zk
+end LeanPcs.Zk.Masked
 
 end
