@@ -4,6 +4,7 @@ module
 
 public import Membership.Completeness.Experiment
 public import Membership.Completeness.Cells
+public import Membership.Completeness.Quotient
 public import PcsUse.Games
 public import PcsUse.Complete
 
@@ -270,7 +271,16 @@ theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) 
       _ ≤ ((Q : ℚ) + 1) / 2 ^ 143 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33) :=
         le_add_of_nonneg_right (by linarith)
 
+/-- **Membership v5d's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`) and the PCS
+layer's bounds (`Needs`). -/
+theorem completeness (hW : wiringCheck = true) (h : Needs) : Security.Membership.Completeness :=
+  completeness_of_needs consistentHonest hW h
+
 end Membership.Completeness
+
+/-- info: 'Membership.Completeness.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Membership.Completeness.completeness
 
 /-- info: 'Membership.Completeness.zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
