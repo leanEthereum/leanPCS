@@ -1,0 +1,13 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+module
+
+public import Pi1.Piop.Flock
+public import Pi1.Piop.Model3
+public import Pi1.Piop.Sound3
+
+/-!
+# π1-rec4's round-by-round PIOP
+
+Flock's rounds on the Keccak-f block (`Pi1.Piop.KFlockRbr`, `kFlockRbr3`), π1-rec3's states over an identity model
+(`UniIdsK3`, `uniPiopK3`), read on π1-rec4's rounds.
+-/

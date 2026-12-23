@@ -40,6 +40,8 @@ public import Pi1.Sound.Chain.Words
 public import Pi1.Sound.Chain.Main
 public import Pi1.Sound.Chain.Bound
 public import Pi1.Sound.Chain.Sound
+-- WP-π1s2, fork PIOP: the round-by-round PIOP, its identity model, the last link.
+public import Pi1.Piop
 
 /-!
 # Pi1
