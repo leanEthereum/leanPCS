@@ -154,6 +154,56 @@ theorem groupsOf_key (c : Circuit) {g : Group} (hg : g ∈ groupsOf c) {i : Nat}
 #guard_msgs in
 #print axioms Pi2.Piop.groupsOf_key
 
+/-- What the grouping keeps of the indices: each group's are distinct, nonempty, and below the next index. -/
+theorem groupStep_wf (c : Circuit) :
+    ∀ (xs : List (Pair × Nat)) (gs : Array Group) (k : Nat),
+      (∀ n < xs.length, xs[n]!.2 = k + n) →
+      (∀ g ∈ gs.toList, g.pairs.Nodup ∧ g.pairs ≠ [] ∧ ∀ i ∈ g.pairs, i < k) →
+      ∀ g ∈ (xs.foldl (groupStep c) gs).toList, g.pairs.Nodup ∧ g.pairs ≠ []
+  | [], gs, _, _, hg => fun g hgm ↦ ⟨(hg g hgm).1, (hg g hgm).2.1⟩
+  | x :: xs, gs, k, hx, hg => by
+    obtain ⟨p, index⟩ := x
+    have hi : index = k := by simpa using hx 0 (by simp)
+    subst hi
+    refine groupStep_wf c xs _ (index + 1) (fun n hn ↦ ?_) ?_
+    · have := hx (n + 1) (by simp; omega)
+      simp only [List.getElem!_cons_succ] at this
+      rw [this]; omega
+    · intro g hgm
+      unfold groupStep at hgm
+      simp only at hgm
+      split at hgm
+      · rw [Array.toList_modify] at hgm
+        rcases mem_modify_of hgm with hg' | ⟨hlt, rfl⟩
+        · obtain ⟨h1, h2, h3⟩ := hg g hg'
+          exact ⟨h1, h2, fun i hi ↦ by have := h3 i hi; omega⟩
+        · obtain ⟨h1, h2, h3⟩ := hg _ (List.getElem_mem hlt)
+          refine ⟨List.nodup_append.mpr ⟨h1, List.nodup_singleton _, ?_⟩, by simp, fun i hi ↦ ?_⟩
+          · intro a ha b hb hab
+            rw [List.mem_singleton] at hb
+            subst hb hab
+            exact absurd (h3 _ ha) (lt_irrefl _)
+          · simp only [List.mem_append, List.mem_singleton] at hi
+            rcases hi with hi | rfl
+            · have := h3 i hi; omega
+            · omega
+      · rw [Array.toList_push, List.mem_append, List.mem_singleton] at hgm
+        rcases hgm with hg' | rfl
+        · obtain ⟨h1, h2, h3⟩ := hg g hg'
+          exact ⟨h1, h2, fun i hi ↦ by have := h3 i hi; omega⟩
+        · exact ⟨List.nodup_singleton _, by simp, fun i hi ↦ by simp at hi; omega⟩
+
+/-- **Every group's pairs are distinct and some.** -/
+theorem groupsOf_wf (c : Circuit) : ∀ g ∈ groupsOf c, g.pairs.Nodup ∧ g.pairs ≠ [] := by
+  rw [groupsOf_eq]
+  exact groupStep_wf c _ #[] 0 (fun n hn ↦ by
+    simp only [List.length_zipIdx, Array.length_toList] at hn
+    simp [List.getElem!_eq_getElem?_getD, Array.getElem?_eq_getElem hn]) (by simp)
+
+/-- info: 'Pi2.Piop.groupsOf_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pi2.Piop.groupsOf_wf
+
 end Pi2.Piop
 
 end
