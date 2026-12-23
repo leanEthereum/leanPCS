@@ -3,6 +3,22 @@ module
 
 public import Membership.Zk.Compose.Real.Points
 
+/-!
+# `UnifCoupling`
+
+**`unifCoupling_holds`**: at every permutation fixed from the start, the reporting deployed prover on uniform tables
+and `hybW1`'s masked prover are coupled so that the masked one makes the deployed one's proof off the reported runs;
+so `RealClosePre` follows from `DeployedBad` alone (`realClosePre_of_bad`).
+
+The deployed index is a closed term whose evaluation the kernel must never start (its rows, its wiring), so both
+provers are taken at any index (`maskedG`, `maskedProverWith_eq_G`) and coupled there (`unifCoupling_at`), step by step:
+the index's commitment, the padding (the same draw), `W`'s mask table (the deployed prover's draw is the masked prover's
+first, `wTable_layout`), `W`'s commitment (`maskedCommitH_first` off a reported out-of-domain point), `α`, `T`'s data,
+`T`'s mask table (`tTable_eq`, through `tDataOf ∘ tWordsOf`), `T`'s commitment, the claims (their points are the
+layouts', `claims_points`), and the openings (the stopped opening is the honest one off a reported opening,
+`zkProveStopH_some`, and none where it is none, `zkProveStopH_none`).
+-/
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -14,9 +30,8 @@ namespace Membership.Zk.Compose
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
 open LeanVM.Prover (grindTries)
-open Membership.Zk.W (wZkLayout)
+open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
-open Membership.Zk.W (wHides)
 
 /-! ## The masked prover at any index -/
 
@@ -103,6 +118,8 @@ noncomputable def maskedG (statement : Statement) (cells : Array K) : m (Option 
 
 end G
 
+/-! ## `maskedProverWith` is `maskedG` at the deployed index -/
+
 theorem columnsFrom_eq_G (w : Witness) (padding : Array K) :
     columnsFrom w padding = columnsG deployedIndex (cells deployedIndex.circuit w) padding := rfl
 
@@ -136,6 +153,7 @@ theorem claimsWith_eq_G {m : Type → Type} [Monad m] (π : KeccakState → m Ke
   rcases x with ⟨_, _⟩
   rfl
 
+/-- **`hybW1`'s prover is `maskedG` at the deployed index and the witness's cells.** -/
 theorem maskedProverWith_eq_G {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320)
     (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α) (st : Statement) (w : Witness) :
     maskedProverWith H π lift st w = maskedG H π lift deployedIndex st (cells deployedIndex.circuit w) := by
@@ -191,6 +209,8 @@ theorem map_false_or {x : ProbComp (α × Bool)} : (fun r ↦ (r.1, false || r.2
   simp only [Bool.false_or, Prod.mk.eta, id_map']
 
 end Rel
+
+/-! ## The pieces at functions for the oracles -/
 
 theorem claimsG_pure {m : Type → Type} [Monad m] [LawfulMonad m] (p : KeccakState → KeccakState) (index : Index)
     (st : Statement) (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
@@ -249,10 +269,43 @@ theorem wTable_layout (c : Array K) (hs : c.size = 2 ^ wDataVars) (a : Vector K 
   have e := @toWords_wTable wZkLayout Membership.Zk.W.w_isWLayout (toWords wDataVars c) a
   rwa [toWords_toArray_of_size hs] at e
 
+theorem getD_ofFn {α : Type} {n : Nat} (f : Fin n → α) {i : Nat} (d : α) (h : i < n) :
+    (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
+  simp [Array.getD_eq_getD_getElem?, h]
+
+/-- `T`'s data read back from its words (`tDataOf ∘ tWordsOf`) has the words `tTable` reads. -/
+theorem tDataOf_word (d : TData) (f g x : Nat) (hx : x < 2 ^ kernelBits tKernel) :
+    (tDataOf (tWordsOf (some d)).toArray).word tKernel f g x = d.word tKernel f g x := by
+  have hk : kernelBits tKernel = 20 := rfl
+  have hsl : slotLimb f < 3 := by unfold slotLimb; split_ifs <;> omega
+  rw [hk] at hx
+  unfold TData.word
+  split_ifs with hg hb
+  · have hg8 : g / 8 < 3 := by omega
+    have hi : (g % 8) * 2 ^ kernelBits tKernel + x < 2 ^ (kernelBits tKernel + 3) := by rw [hk]; omega
+    simp only [tDataOf, getD_ofFn _ _ hg8, getD_ofFn _ _ hsl, getD_ofFn _ _ hi, tWordsOf, Vector.toArray_ofFn]
+    have hk' : (3 * (g / 8) + slotLimb f) * 2 ^ (kernelBits tKernel + 3) + ((g % 8) * 2 ^ kernelBits tKernel + x) <
+        tDataLen := by rw [tDataLen, hk]; omega
+    rw [getD_ofFn _ _ hk']
+    have hc : (3 * (g / 8) + slotLimb f) * 2 ^ (20 + 3) + ((g % 8) * 2 ^ 20 + x) < 9 * 2 ^ (20 + 3) := by omega
+    simp only [Option.getD_some, hk, hc, ↓reduceIte]
+    have e1 : ((3 * (g / 8) + slotLimb f) * 2 ^ (20 + 3) + ((g % 8) * 2 ^ 20 + x)) / 2 ^ (20 + 3) / 3 = g / 8 := by
+      omega
+    have e2 : ((3 * (g / 8) + slotLimb f) * 2 ^ (20 + 3) + ((g % 8) * 2 ^ 20 + x)) / 2 ^ (20 + 3) % 3 =
+        slotLimb f := by omega
+    have e3 : ((3 * (g / 8) + slotLimb f) * 2 ^ (20 + 3) + ((g % 8) * 2 ^ 20 + x)) % 2 ^ (20 + 3) =
+        (g % 8) * 2 ^ 20 + x := by omega
+    rw [e1, e2, e3]
+  · have hb' : 9 * 2 ^ (kernelBits tKernel + 3) + slotLimb f < tDataLen := by rw [tDataLen]; omega
+    have hc : ¬ 9 * 2 ^ (kernelBits tKernel + 3) + slotLimb f < 9 * 2 ^ (kernelBits tKernel + 3) := by omega
+    simp only [tDataOf, getD_ofFn _ _ hsl, tWordsOf, Vector.toArray_ofFn, getD_ofFn _ _ hb', Option.getD_some, hc,
+      ↓reduceIte, Nat.add_sub_cancel_left]
+  · rfl
+
 /-- `T`'s data read back from its words, as `tTable` reads it. -/
 theorem tTable_tDataOf (d : TData) (masks : Nat → Nat → Array K) :
     tTable tKernel (tDataOf (tWordsOf (some d)).toArray) masks = tTable tKernel d masks := by
-  sorry
+  simp only [tTable, tDataOf_word d _ _ _ (Nat.mod_lt _ (Nat.two_pow_pos _))]
 
 /-- **`T`'s table**: the deployed prover's is the layout's. -/
 theorem tTable_eq (d : TData) (a : Vector K (2 ^ (tDataVars + 2))) :
@@ -261,12 +314,31 @@ theorem tTable_eq (d : TData) (a : Vector K (2 ^ (tDataVars + 2))) :
   rw [← @toWords_tTable tZkLayout Membership.Zk.T.t_isTLayout, tTable_tDataOf]
   rfl
 
+/-- `T`'s point of a copy claim's point. -/
+theorem tPoint_eq' {P : List E} (hP : P.length = 23) (z1 z2 : E) :
+    Membership.Zk.T.tPt (tPointOf (P.take 20 ++ [limbCoordinates.1.1, limbCoordinates.1.2, 0] ++ P.drop 20 ++
+      [z1, z2])) =
+      toPoint 28 (P.take 20 ++ [limbCoordinates.1.1, limbCoordinates.1.2, 0] ++ P.drop 20 ++ [z1, z2]) := by
+  have := tPoint_eq (A := P.take 20) (B := P.drop 20 ++ [z1, z2]) (by simp; omega) (by simp; omega)
+  simpa only [List.append_assoc] using this
+
 /-- **The claims' points** are the layouts' points of their data points. -/
 theorem claims_points {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
     (h : claimsAt logRows words α s t r x c sum nU nV = some cl) :
     @ZkLayout.point wZkLayout wDataVars (wPointOf cl.witness.point) = toPoint (wDataVars + 2) cl.witness.point ∧
       @ZkLayout.point tZkLayout tDataVars (tPointOf cl.copy.point) = toPoint (wDataVars + 4) cl.copy.point := by
-  sorry
+  have hl := (Membership.Claims.claimsAt_lengths h).1
+  rw [Membership.Claims.claimsAt_eq] at h
+  split_ifs at h
+  obtain rfl := (Option.some.inj h).symm
+  have hw : (Membership.Claims.claimsBody words α s t r x c sum nU nV).witness.point =
+      List.ofFn (Fin.insertNth (19 : Fin 26) 1 (Fin.insertNth (19 : Fin 25) 0 (Membership.Claims.witnessData s t) :
+        Fin 25 → E) : Fin 26 → E) := Membership.Claims.witnessPoint_eq s t
+  refine ⟨wPoint_eq hl ?_ ?_, tPoint_eq' (by simp) _ _⟩
+  · rw [hw, List.getD_eq_getElem _ _ (by simp), List.getElem_ofFn]
+    rfl
+  · rw [hw, List.getD_eq_getElem _ _ (by simp), List.getElem_ofFn]
+    rfl
 
 /-- No reported out-of-domain point: its coordinates are outside `K`. -/
 theorem oodAll_of_oodBad (p : KeccakState → KeccakState) {shape : LeanPcs.Shape} (c : Committed shape)
@@ -284,7 +356,8 @@ section Stop
 variable [ZkLayout] [ZkLayoutFacts] (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
 /-- The stopped opening gives none where the honest proof is none. -/
-theorem stop_none {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n) (fuel : Nat)
+theorem zkProveStopH_none {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
+    (fuel : Nat)
     (hp : (proveH H π c (ZkLayout.point q) fuel).run = none) : (zkProveStopH H π c q fuel).run = none := by
   rw [Id.run, ← zkProveH_eq_stop H π hv c q fuel]
   unfold maskedProveH
@@ -295,7 +368,8 @@ theorem stop_none {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2,
     rfl
 
 /-- The stopped opening is the honest proof where the run is not reported. -/
-theorem stop_some {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n) (fuel : Nat)
+theorem zkProveStopH_some {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
+    (fuel : Nat)
     {proof : Spec.Bytes} (hh : ZkLayout.hides q = wHides q)
     (hp : (proveH H π c (ZkLayout.point q) fuel).run = some proof)
     (hb : (openBad H π c (ZkLayout.point q) q proof).run = false) : (zkProveStopH H π c q fuel).run = some proof := by
@@ -317,8 +391,12 @@ end Stop
 
 theorem run_some {α : Type} (a : α) : Id.run (some a : Id (Option α)) = some a := rfl
 
+/-! ## The coupling -/
+
+/-- **The coupling at any index** of `2^22` rows: the reporting deployed prover on uniform tables (`unifWTbl`,
+`unifTTbl`) and `maskedG`. -/
 set_option maxHeartbeats 1000000 in
-theorem unif_g (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
+theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
     (index : Index) (hlog : index.circuit.logRows = logRows) (st : Statement) (cells : Array K) :
     RelTriple
       (proveCellsHFG (fun x ↦ pure (h x)) (fun x ↦ pure (p x))
@@ -376,10 +454,11 @@ theorem unif_g (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p :
         next tC hTc =>
           cases htb : (oodBad (m := Id) p tC).run
           · rw [map_false_or]
-            have hmT := @maskedCommitH_first tZkLayout h p tDataVars Spec.Frame.logInvRate ⟨rfl, rfl⟩ _ a' [b'] tC hTc
+            have hmT := @maskedCommitH_first tZkLayout h p tDataVars Spec.Frame.logInvRate ⟨rfl, rfl⟩ _ a' [b'] tC
+              hTc
               (oodAll_of_oodBad p tC htb)
-            rw [hmT, show Id.run (some tC : Id (Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩))) = some tC
-              from rfl]
+            rw [hmT, show Id.run (some tC : Id (Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩))) =
+              some tC from rfl]
             dsimp only
             generalize (Chain.sampleWith (m := Id) p (ch.absorbAll [(rootHalves (digestBytes tC.commitment.root)).1,
               (rootHalves (digestBytes tC.commitment.root)).2, tC.commitment.oodValue])).run.1 = s
@@ -399,26 +478,26 @@ theorem unif_g (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p :
             dsimp only [indexOpenG]
             rcases hwo : (proveH (M := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) grindTries).run with
               _ | wO
-            · rw [@stop_none wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
+            · rw [@zkProveStopH_none wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
                 (by rw [hwp]; exact hwo)]
               exact relTriple_pure_pure (Or.inr rfl)
             dsimp only
             cases hwb : (openBad (m := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point)
               (wPointOf cl.witness.point) wO).run
-            · rw [map_false_or, @stop_some wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
-                wO rfl (by rw [hwp]; exact hwo) (by rw [hwp]; exact hwb)]
+            · rw [map_false_or, @zkProveStopH_some wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩
+                wC _ grindTries wO rfl (by rw [hwp]; exact hwo) (by rw [hwp]; exact hwb)]
               rcases hio : (proveH (M := Id) h p ic (toPoint index.vars cl.wiring.point) grindTries).run with
                 _ | iO
               · exact relTriple_pure_pure (Or.inr rfl)
               rcases hto : (proveH (M := Id) h p tC (toPoint (wDataVars + 4) cl.copy.point) grindTries).run with
                 _ | tO
-              · rw [@stop_none tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
+              · rw [@zkProveStopH_none tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
                   (by rw [htp]; exact hto)]
                 exact relTriple_pure_pure (Or.inr rfl)
               dsimp only
               cases htob : (openBad (m := Id) h p tC (toPoint (wDataVars + 4) cl.copy.point)
                 (tPointOf cl.copy.point) tO).run
-              · rw [@stop_some tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
+              · rw [@zkProveStopH_some tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
                   tO rfl (by rw [htp]; exact hto) (by rw [htp]; exact htob)]
                 exact relTriple_pure_pure (Or.inr rfl)
               · exact relTriple_pure_pure (Or.inl rfl)
@@ -428,6 +507,24 @@ theorem unif_g (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p :
       · exact relTriple_map_bad
     next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
   next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
+
+/-- **`UnifCoupling` holds.** -/
+theorem unifCoupling_holds : UnifCoupling := by
+  intro σ st w
+  rw [atPerm_maskedRpm, maskedProverWith_eq_G, show deployedIndex.vars = wDataVars from rfl]
+  exact unifCoupling_at σ _ _ deployedIndex rfl st (cells deployedIndex.circuit w)
+
+/-- **The first step, from the deployed prover's bad runs alone.** -/
+theorem realClosePre_of_bad (hb : DeployedBad) : RealClosePre :=
+  realClosePre_of_unif unifCoupling_holds hb
+
+/-- info: 'Membership.Zk.Compose.unifCoupling_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms unifCoupling_holds
+
+/-- info: 'Membership.Zk.Compose.realClosePre_of_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms realClosePre_of_bad
 
 end Membership.Zk.Compose
 
